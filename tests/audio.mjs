@@ -9,7 +9,7 @@ export async function audioTest(page) {
     const track = await import('./layout.js')
     const car = new Vehicle(CARS.find(s => s.id === 'r35'))
     const trial = new TimeTrial(car, track)
-    const rate = 48000, duration = 18
+    const rate = 48000, duration = 25
     const ctx = new OfflineAudioContext(2, rate * duration, rate)
     const audio = new MotorAudio()
     const pops = new MotorAudio()
@@ -41,6 +41,28 @@ export async function audioTest(page) {
       Math.random = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 2 ** 32
       try {
         if (!t) audio.build(ctx)
+        if (t >= 18) {
+          // Hold each full-throttle note for a second in second gear.
+          // End with simultaneous exhaust, impact, curb and slide sounds.
+          if (t === 18) {
+            car.reset()
+            car.gear = 2
+            car.throttle = 1
+          }
+          const cockpit = t >= 21 && t < 24
+          const note = t >= 24 ? 2 : Math.floor(t - 18) % 3
+          car.rpm = [3500, 6900, car.spec.redline][note]
+          car.speed = car.rpm / car.rpmPerMps(2)
+          if (t >= 24) {
+            car.slip = 1
+            car.tireContacts[0] = {surface:'kerb', index:Math.floor(t*15)}
+            if (t === 24.5) {
+              audio.impact(23)
+              audio.afterfire(1)
+            }
+          }
+          return audio.update(car, 1, cockpit)
+        }
         if (t >= 12) {
           if (t === 12) audio.setEnabled(true)
           return driveSurface(t - 12)
@@ -130,6 +152,9 @@ export async function audioTest(page) {
     const excess = dry.map((power, i) => power - rolling[i])
     const i = excess.indexOf(Math.max(...excess))
     const balance = s => level(s, s+.5, [channels[0]]) - level(s, s+.5, [channels[1]])
+    const revLevels = s => ({
+      midDb:level(s+.5, s+1), highDb:level(s+1.5, s+2), limiterDb:level(s+2.5, s+3)
+    })
     const result = {
       peakDb:db(peak ** 2), idleDb:level(.25, .5), accelerationDb:level(3, 3.5),
       popDb:level(10.25,10.35), cabinPopDb:level(10.75,10.85), mutedPopDb:level(11.75,12),
@@ -138,9 +163,15 @@ export async function audioTest(page) {
       pavementDb:level(12.25,12.75), grassDb:level(13.25,13.75), gravelDb:level(14.25,14.75),
       gravelTrebleDb:db(total(powers(14.25,3200,6400)) / total(powers(13.25,3200,6400))),
       leftKerbDb:+balance(15.25).toFixed(2), rightKerbDb:+(-balance(16.25)).toFixed(2),
-      returnDb:level(17.25,17.75)
+      returnDb:level(17.25,17.75), chase:revLevels(18), cockpit:revLevels(21)
     }
-    if (!(peak < 1 && result.accelerationDb > result.idleDb && result.mutedDb < -80 &&
+    for (const view of [result.chase, result.cockpit]) {
+      if (!(view.midDb > -14 && view.highDb > view.midDb + 2 && view.highDb > -10.5 &&
+            Math.abs(view.limiterDb - view.highDb) < 1)) {
+        throw Error('Unexpected engine dynamics ' + JSON.stringify(result))
+      }
+    }
+    if (!(peak < .94 && result.accelerationDb > result.idleDb && result.mutedDb < -80 &&
           result.popDb > -32 && result.cabinPopDb < result.popDb && result.mutedPopDb < -80 &&
           result.bankToFiringDb > -9 && result.screechHz >= 1700 && result.screechHz < 2450 &&
           Math.min(result.grassDb, result.gravelDb) > result.pavementDb + 1 &&

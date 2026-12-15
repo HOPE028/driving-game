@@ -2,6 +2,18 @@
 
 The game ran in locally installed Chrome with an Apple M3 Metal renderer at a 1440 × 900 CSS viewport. These results describe this machine, build and workload. The game can reduce internal resolution to protect frame rate. Tests used a fresh browser profile.
 
+## Engine volume at redline
+
+I compared identical second-gear runs in Chrome at 48 kHz. Each row measures the last half second of a steady note. Values are stereo RMS in dBFS, with higher values indicating a louder signal.
+
+| Engine state | Chase before | Chase after | Cockpit before | Cockpit after |
+| --- | ---: | ---: | ---: | ---: |
+| 3,500 RPM at full throttle | −16.1 | −12.4 | −15.6 | −11.8 |
+| 6,900 RPM at full throttle | −15.6 | −9.4 | −15.4 | −9.4 |
+| 7,100 RPM on the limiter | −16.1 | −9.4 | −16.1 | −9.5 |
+
+In a separate 1280 × 720 keyboard run, I held first and second at the limiter in both views. The game averaged 60 FPS and the captured output peaked at −0.77 dBFS with zero samples at full scale. The [audio test](tests/audio.mjs) checks that the engine gets louder through the rev range, holds its level on the limiter and leaves headroom when a curb strike, slide, impact and exhaust pop overlap.
+
 ## Surface sound
 
 At 54 km/h in second gear, a 1280 × 720 Chrome run crossed asphalt, grass, sand and both red-and-white curbs in separate rolling starts. I recorded the stereo mix and checked the tire contacts against screenshots. The run averaged 60.0 FPS. The left curb was 5.0 dB louder in the left channel and the right curb was 5.2 dB louder in the right channel. I also checked the muffled cockpit mix and a faster pass over the left curb at 108 km/h.
