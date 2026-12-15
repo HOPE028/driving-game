@@ -9,7 +9,7 @@ export async function audioTest(page) {
     const track = await import('./layout.js')
     const car = new Vehicle(CARS.find(s => s.id === 'r35'))
     const trial = new TimeTrial(car, track)
-    const rate = 48000, duration = 29
+    const rate = 48000, duration = 31
     const ctx = new OfflineAudioContext(2, rate * duration, rate)
     const audio = new MotorAudio()
     const pops = new MotorAudio()
@@ -41,9 +41,9 @@ export async function audioTest(page) {
       Math.random = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 2 ** 32
       try {
         if (!t) audio.build(ctx)
-        if (t >= 25) {
+        if (t >= 27) {
           // A forced third-to-second shift with both pedals released.
-          if (t === 25 || t === 27) {
+          if (t === 27 || t === 29) {
             car.reset()
             car.manual = true
             car.speed = car.forwardSpeed = 130 / 3.6
@@ -53,29 +53,29 @@ export async function audioTest(page) {
             car.shift(-1)
           }
           for (let i = 0; i < 2; i++) car.step(1/120, {})
-          return audio.update(car, 1, t >= 27)
+          return audio.update(car, 1, t >= 29)
         }
         if (t >= 18) {
-          // Hold two fixed notes, then let the car hit the actual limiter.
+          // Hold three fixed notes, then let the car hit the actual limiter.
           // End with simultaneous exhaust, impact, curb and slide sounds.
-          if (t === 18 || t === 21) {
+          if (t === 18 || t === 22) {
             car.reset()
             car.manual = true
             car.gear = 2
             car.throttle = 1
           }
-          const cockpit = t >= 21 && t < 24
-          const note = t >= 24 ? 2 : Math.floor(t - 18) % 3
-          if (note < 2 || t === 20 || t === 23) {
-            car.rpm = [3500, 6900, car.spec.redline][note]
+          const cockpit = t >= 22 && t < 26
+          const note = t >= 26 ? 3 : Math.floor(t - 18) % 4
+          if (note < 3 || t === 21 || t === 25) {
+            car.rpm = [3500, 6200, 6900, car.spec.redline][note]
             car.speed = car.forwardSpeed = car.rpm / car.rpmPerMps(2)
             car.vz = -car.speed
           }
-          if (note === 2) for (let i = 0; i < 2; i++) car.step(1/120, {throttle:1})
-          if (t >= 24) {
+          if (note === 3) for (let i = 0; i < 2; i++) car.step(1/120, {throttle:1})
+          if (t >= 26) {
             car.slip = 1
             car.tireContacts[0] = {surface:'kerb', index:Math.floor(t*15)}
-            if (t === 24.5) {
+            if (t === 26.5) {
               audio.impact(23)
               audio.afterfire(1)
             }
@@ -179,9 +179,11 @@ export async function audioTest(page) {
         level(start + i * .02, start + (i+1) * .02)).sort((a, b) => a - b)
       return +(levels[35] - levels[4]).toFixed(2)
     }
+    const presence = start => total(powers(start, 720, 1680))
     const revLevels = (s, downshift) => ({
-      midDb:level(s+.5, s+1), highDb:level(s+1.5, s+2), limiterDb:level(s+2.25, s+3),
-      steadyDepth:pulseDepth(s+1.2), powerDepth:pulseDepth(s+2.2), liftDepth:pulseDepth(downshift+.5)
+      midDb:level(s+.5, s+1), upperDb:level(s+1.5, s+2), highDb:level(s+2.5, s+3),
+      presenceRiseDb:db(presence(s+2.5) / presence(s+.5)), limiterDb:level(s+3.25, s+4),
+      steadyDepth:pulseDepth(s+2.2), powerDepth:pulseDepth(s+3.2), liftDepth:pulseDepth(downshift+.5)
     })
     const result = {
       peakDb:db(peak ** 2), idleDb:level(.25, .5), accelerationDb:level(3, 3.5),
@@ -191,16 +193,20 @@ export async function audioTest(page) {
       pavementDb:level(12.25,12.75), grassDb:level(13.25,13.75), gravelDb:level(14.25,14.75),
       gravelTrebleDb:db(total(powers(14.25,3200,6400)) / total(powers(13.25,3200,6400))),
       leftKerbDb:+balance(15.25).toFixed(2), rightKerbDb:+(-balance(16.25)).toFixed(2),
-      returnDb:level(17.25,17.75), chase:revLevels(18,25), cockpit:revLevels(21,27)
+      returnDb:level(17.25,17.75), chase:revLevels(18,27), cockpit:revLevels(22,29)
     }
     for (const view of [result.chase, result.cockpit]) {
-      if (!(view.midDb > -14 && view.highDb > view.midDb + 2 && view.highDb > -10.5 &&
+      // The last 700 RPM should still get louder in both views, even
+      // after the compressor has settled. Preserve distinct ignition cuts.
+      if (!(view.midDb > -14 && view.upperDb > view.midDb + 3 &&
+            view.highDb > view.upperDb + 1 && view.highDb > view.midDb + 5 &&
+            view.highDb > -7 && view.presenceRiseDb > 6 &&
             Math.abs(view.limiterDb - view.highDb) < 1 &&
-            Math.min(view.powerDepth, view.liftDepth) > Math.max(5, view.steadyDepth + 3))) {
+            Math.min(view.powerDepth, view.liftDepth) > Math.max(7, view.steadyDepth + 3))) {
         throw Error('Unexpected engine dynamics ' + JSON.stringify(result))
       }
     }
-    if (!(peak < .94 && result.accelerationDb > result.idleDb && result.mutedDb < -80 &&
+    if (!(peak < .87 && result.accelerationDb > result.idleDb && result.mutedDb < -80 &&
           result.popDb > -32 && result.cabinPopDb < result.popDb && result.mutedPopDb < -80 &&
           result.bankToFiringDb > -9 && result.screechHz >= 1700 && result.screechHz < 2450 &&
           Math.min(result.grassDb, result.gravelDb) > result.pavementDb + 1 &&

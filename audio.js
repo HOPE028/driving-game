@@ -110,15 +110,17 @@ function filter(ctx, type, hz, q) {
   return node
 }
 
-// Leave normal samples linear. Round off only the loudest peaks when
-// the engine, curb strikes and exhaust pops arrive at the same time.
+// WaveShaper clamps its input to [-1, 1]. Leave room for overlapping
+// exhaust, tire and impact peaks, restoring the gain inside the curve.
+const trim = .25
 function outputStage(ctx) {
   const node = ctx.createWaveShaper()
-  const curve = new Float32Array(4097)
+  const curve = new Float32Array(16385)
   for (let i = 0; i < curve.length; i++) {
-    const x = (2 * i / (curve.length - 1) - 1) * 1.31
-    const over = Math.max(0, Math.abs(x) - .64)
-    curve[i] = over ? Math.sign(x) * (.64 + .28 * Math.tanh(over / .28)) : x
+    const x = (2 * i / (curve.length - 1) - 1) * 1.31 / trim
+    // Keep the mix linear through .55, then ease toward a .86 ceiling.
+    const over = Math.max(0, Math.abs(x) - .55)
+    curve[i] = over ? Math.sign(x) * (.55 + .31 * over / Math.hypot(.31, over)) : x
   }
   node.curve = curve
   return node
@@ -161,10 +163,16 @@ export class MotorAudio {
     // from the tires, exhaust and wind behind the closed cabin glass.
     this.cabin = filter(ctx, 'lowpass', 8500, -2)
     bus.connect(this.cabin)
-    this.cabin.connect(outputStage(ctx)).connect(this.master)
+    this.output = ctx.createGain()
+    this.output.gain.value = trim
+    this.cabin.connect(this.output).connect(outputStage(ctx)).connect(this.master)
     this.noise = noiseBuffer(ctx)
 
-    const voice = (buffer, type, frequency, q = 0, inlet = null) => {
+    // Open up the upper exhaust harmonics and intake together without
+    // brightening the wind, transmission or tire noise in the cabin.
+    this.presence = filter(ctx, 'peaking', 1270, .72)
+    this.presence.connect(bus)
+    const voice = (buffer, type, frequency, q = 0, inlet = null, output = bus) => {
       const source = buffer ? ctx.createBufferSource() : ctx.createOscillator()
       if (buffer) {
         source.buffer = buffer
@@ -180,14 +188,14 @@ export class MotorAudio {
         source.connect(tone)
       }
       tone.connect(level)
-      level.connect(bus)
+      level.connect(output)
       if (buffer) source.start(0, Math.random() * buffer.duration)
       else source.start()
       return { source, tone, gain: level.gain }
     }
 
-    this.engine = voice(exhaustBuffer(ctx), 'lowpass', 800, 0, filter(ctx, 'highpass', 39, 0))
-    this.intake = voice(this.noise, 'bandpass', 500, 2.2)
+    this.engine = voice(exhaustBuffer(ctx), 'lowpass', 800, 0, filter(ctx, 'highpass', 39, 0), this.presence)
+    this.intake = voice(this.noise, 'bandpass', 500, 2.2, null, this.presence)
     this.resonance = voice(this.noise, 'bandpass', 100, 1.8)
     this.gears = voice(null, 'lowpass', 3200)
     this.spool = voice(this.noise, 'bandpass', 2200, 5)
@@ -304,15 +312,27 @@ export class MotorAudio {
     // Let clutch pickup and sustained engine braking carry through the
     // exhaust and cabin without opening the intake or building boost.
     const overrun = clamp(car.engineBrakeForce / (car.spec.massKg * 3))
+    // Keep climbing through the last 1,500 RPM. The limiter cuts the
+    // exhaust between refires even if the throttle stays wide open.
+    const top = limiting ? 1 : clamp((rev - .60) / .38)
+    const roar = top ** 2.6 * (limiting ? 1 : .48 + .52*load)
+    const drive = 1 + (cut ? 0 : .5*roar)
+    // Recover part of the rise after compression so the compressor
+    // doesn't push the tires and gear changes under the engine.
+    track(this.output.gain, trim * (1 + (cockpit ? .54 : .47)*roar), t, .023)
+    track(this.presence.gain, (cockpit ? 7 : 6) * top, t, .03)
     track(this.engine.source.playbackRate, rpm / 3600 + jitter, t, limiting ? .005 : .016)
     const edge = limiting ? (cut ? -230 : 490) : 0
-    track(this.engine.tone.frequency, 320 + exterior*(200*rev + 1100*pull + 460*rise + 210*overrun + edge), t, responseTime)
-    track(this.engine.gain, limit * (.23 + rev*.23 + load*.67 + .10*overrun) * (1 + .77*rise), t, responseTime)
+    const exhaust = 200*rev + 1100*pull + 460*rise + 210*overrun + edge
+    track(this.engine.tone.frequency, 320 + exterior*exhaust + 820*roar, t, responseTime)
+    const pressure = .23 + rev*.23 + load*.67 + .10*overrun
+    track(this.engine.gain, drive * limit * pressure * (1 + .77*rise), t, responseTime)
 
     // Intake roar opens with the throttle. Boost follows with a lag and
     // the much quieter transmission whine follows road speed in gear.
     track(this.intake.tone.frequency, 290 + rev*700, t)
-    track(this.intake.gain, (.065*rev + pull*(cockpit ? .51 : .68)) * (1 + .51*rise) * (cut ? .37 : 1), t, responseTime)
+    const airflow = .065*rev + pull*(cockpit ? .51 : .68)
+    track(this.intake.gain, drive * airflow * (1 + .51*rise) * (cut ? .37 : 1), t, responseTime)
     track(this.resonance.tone.frequency, 88 + 47*rev, t)
     track(this.resonance.gain, (.33 + (cockpit ? 1.12 : .6)*pull + .22*rev + .14*overrun) * (cut ? .36 : 1), t, responseTime)
     track(this.gears.source.frequency, gear < 0 ? 190 + speed*57 : rpm*.234, t)

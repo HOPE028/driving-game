@@ -2,6 +2,21 @@
 
 The game ran in locally installed Chrome with an Apple M3 Metal renderer at a 1440 × 900 CSS viewport. These results describe this machine, build and workload. The game can reduce internal resolution to protect frame rate. Tests used a fresh browser profile.
 
+## Upper RPM volume in chase and cockpit
+
+I ran the same [48 kHz audio test](tests/audio.mjs) against both mixes in Chrome. Each fixed note lasts one second in second gear at full throttle. The table shows stereo RMS in dBFS for the final half second of each note and the final 750 ms on the limiter, including the cuts.
+
+| Engine state | Chase before | Chase after | Cockpit before | Cockpit after |
+| --- | ---: | ---: | ---: | ---: |
+| 3,500 RPM | −12.25 | −12.28 | −12.07 | −12.13 |
+| 6,200 RPM | −9.75 | −7.92 | −9.65 | −7.89 |
+| 6,900 RPM | −9.49 | −6.01 | −9.48 | −5.94 |
+| Limiter | −9.87 | −6.68 | −9.74 | −6.48 |
+
+The last 700 RPM gained about 1.9 dB in both views. The limiter still produced distinct cuts, with a 7.9–10.6 dB difference between quiet and loud intervals under power and on a forced downshift. The test includes simultaneous tire squeal, curb strikes, exhaust pops and an impact. The highest sample reached −1.32 dBFS.
+
+I also recorded the game output directly while holding first and second on the limiter in both views. That run averaged 59.9 FPS at 1280 × 720 with zero clipped samples. A separate run with automatic shifts, a handbrake slide and a camera switch averaged 60.1 FPS.
+
 ## Smoke and sand trails
 
 At 1280 × 720, I compared chase and trackside captures of the GT-R at 18, 54 and 97 km/h in the same sand trap. The chase run averaged 60.0 FPS. At 18 km/h the tread marks were the clearest part of the trail. At 97 km/h the dust rose above the roof. I also recorded a 97 km/h entry across the grass and a slower run back onto the circuit. The trackside camera was for inspection only.
