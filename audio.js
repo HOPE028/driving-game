@@ -207,6 +207,7 @@ export class MotorAudio {
     if (!enabled) {
       this.gear = undefined
       this.boost = 0
+      this.wasCut = false
     }
     if (!this.ctx) return
     track(this.master.gain, enabled ? 1 : 0, this.ctx.currentTime, .018)
@@ -282,8 +283,14 @@ export class MotorAudio {
     this.boost += (demand - this.boost) * (1 - Math.exp(-dt * response))
     const relief = clamp(this.boost - demand)
 
-    const limiting = rev > .993 && throttle > .85
-    const limit = limiting ? 1 + .19 * Math.sin(t * 124) : 1
+    // Follow the drivetrain's cut and refire, including forced downshifts
+    // with no accelerator. Keep airflow audible between combustion bursts.
+    const limiting = car.limiterPhase >= 0
+    const cut = car.limiterCut
+    if (limiting && this.wasCut && !cut) this.afterfire(.45 + .12*throttle + .12*random(), cockpit)
+    this.wasCut = cut
+    const limit = cut ? .19 : limiting ? 1.24 + .3*(1 - load) : 1
+    const responseTime = limiting ? .005 : .033
     const idle = (1 - rev) ** 6
     const jitter = idle * (.013 * Math.sin(t * 12) + .009 * random())
     const exterior = cockpit ? .62 : 1
@@ -297,16 +304,17 @@ export class MotorAudio {
     // Let clutch pickup and sustained engine braking carry through the
     // exhaust and cabin without opening the intake or building boost.
     const overrun = clamp(car.engineBrakeForce / (car.spec.massKg * 3))
-    track(this.engine.source.playbackRate, rpm / 3600 + jitter, t, .016)
-    track(this.engine.tone.frequency, 320 + exterior*(200*rev + 1100*pull + 460*rise + 210*overrun), t)
-    track(this.engine.gain, limit * (.23 + rev*.23 + load*.67 + .10*overrun) * (1 + .77*rise), t, limiting ? .01 : .033)
+    track(this.engine.source.playbackRate, rpm / 3600 + jitter, t, limiting ? .005 : .016)
+    const edge = limiting ? (cut ? -230 : 490) : 0
+    track(this.engine.tone.frequency, 320 + exterior*(200*rev + 1100*pull + 460*rise + 210*overrun + edge), t, responseTime)
+    track(this.engine.gain, limit * (.23 + rev*.23 + load*.67 + .10*overrun) * (1 + .77*rise), t, responseTime)
 
     // Intake roar opens with the throttle. Boost follows with a lag and
     // the much quieter transmission whine follows road speed in gear.
     track(this.intake.tone.frequency, 290 + rev*700, t)
-    track(this.intake.gain, (.065*rev + pull*(cockpit ? .51 : .68)) * (1 + .51*rise), t)
+    track(this.intake.gain, (.065*rev + pull*(cockpit ? .51 : .68)) * (1 + .51*rise) * (cut ? .37 : 1), t, responseTime)
     track(this.resonance.tone.frequency, 88 + 47*rev, t)
-    track(this.resonance.gain, .33 + (cockpit ? 1.12 : .6)*pull + .22*rev + .14*overrun, t)
+    track(this.resonance.gain, (.33 + (cockpit ? 1.12 : .6)*pull + .22*rev + .14*overrun) * (cut ? .36 : 1), t, responseTime)
     track(this.gears.source.frequency, gear < 0 ? 190 + speed*57 : rpm*.234, t)
     track(this.gears.gain, roll * (gear < 0 ? .022 : .002 + .003*load), t)
     track(this.spool.tone.frequency, 900 + 2220 * this.boost, t)

@@ -2,6 +2,16 @@
 
 The game ran in locally installed Chrome with an Apple M3 Metal renderer at a 1440 × 900 CSS viewport. These results describe this machine, build and workload. The game can reduce internal resolution to protect frame rate. Tests used a fresh browser profile.
 
+## Rev limiter and sand traps
+
+I listened to [Aaron Beckett’s R35 hitting the limiter](https://www.youtube.com/watch?v=adnYu47gltM) and [Over & Out’s tires on loose dirt, sand and gravel](https://www.youtube.com/watch?v=hl2K2rDS5EA&t=133s). The first has distinct cuts and sharp bursts as the engine picks back up. The second moves from separated crunches into a rough rolling sound. Both served as listening references. The game synthesizes the sounds. The pulse timing, RPM drop and clutch response on forced downshifts are gameplay estimates.
+
+In Chrome at 1280 × 720, the old tach stayed at 7,100 RPM after a third-to-second downshift at 130 km/h. With this update the HUD swept from about 6,580 to 7,100 RPM, with 4.8 pulses per second. Engine braking brought the car back into second gear’s speed range after 2.53 s. Holding W in second produced 6.1 pulses per second with road speed between 109.5 and 110.0 km/h. Pressing E ended the cut immediately. Chase and cockpit runs averaged 60 FPS.
+
+The [seeded Web Audio test](tests/audio.mjs) compares loud and quiet 20 ms intervals. On the limiter the difference was 7.9–9.7 dB across both camera mixes, compared with 1.4–1.6 dB at a steady 6,900 RPM. The full render peaked at −0.77 dBFS.
+
+I recorded all four tires on the same sand trap at roughly 18, 54 and 97 km/h, with asphalt passes on either side. In a separate first-gear launch with traction control off, the car accelerated from 18 to 55 km/h in 4.25 s while wheelspin brought the engine to the limiter. Both runs averaged 60 FPS.
+
 ## Engine braking
 
 In Chrome at 1280 × 720, I started each run on the main straight at 55 m with both pedals released. I sent zero, one or two Q presses before the first physics tick. These are speeds after two seconds. Peak deceleration includes rolling resistance and air drag.

@@ -9,7 +9,7 @@ export async function audioTest(page) {
     const track = await import('./layout.js')
     const car = new Vehicle(CARS.find(s => s.id === 'r35'))
     const trial = new TimeTrial(car, track)
-    const rate = 48000, duration = 25
+    const rate = 48000, duration = 29
     const ctx = new OfflineAudioContext(2, rate * duration, rate)
     const audio = new MotorAudio()
     const pops = new MotorAudio()
@@ -41,18 +41,37 @@ export async function audioTest(page) {
       Math.random = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 2 ** 32
       try {
         if (!t) audio.build(ctx)
-        if (t >= 18) {
-          // Hold each full-throttle note for a second in second gear.
-          // End with simultaneous exhaust, impact, curb and slide sounds.
-          if (t === 18) {
+        if (t >= 25) {
+          // A forced third-to-second shift with both pedals released.
+          if (t === 25 || t === 27) {
             car.reset()
+            car.manual = true
+            car.speed = car.forwardSpeed = 130 / 3.6
+            car.vz = -car.speed
+            car.gear = 3
+            car.rpm = car.roadRpm(3)
+            car.shift(-1)
+          }
+          for (let i = 0; i < 2; i++) car.step(1/120, {})
+          return audio.update(car, 1, t >= 27)
+        }
+        if (t >= 18) {
+          // Hold two fixed notes, then let the car hit the actual limiter.
+          // End with simultaneous exhaust, impact, curb and slide sounds.
+          if (t === 18 || t === 21) {
+            car.reset()
+            car.manual = true
             car.gear = 2
             car.throttle = 1
           }
           const cockpit = t >= 21 && t < 24
           const note = t >= 24 ? 2 : Math.floor(t - 18) % 3
-          car.rpm = [3500, 6900, car.spec.redline][note]
-          car.speed = car.rpm / car.rpmPerMps(2)
+          if (note < 2 || t === 20 || t === 23) {
+            car.rpm = [3500, 6900, car.spec.redline][note]
+            car.speed = car.forwardSpeed = car.rpm / car.rpmPerMps(2)
+            car.vz = -car.speed
+          }
+          if (note === 2) for (let i = 0; i < 2; i++) car.step(1/120, {throttle:1})
           if (t >= 24) {
             car.slip = 1
             car.tireContacts[0] = {surface:'kerb', index:Math.floor(t*15)}
@@ -108,11 +127,12 @@ export async function audioTest(page) {
     for (const samples of channels) for (const x of samples) peak = Math.max(peak, Math.abs(x))
     const db = power => Number((10 * Math.log10(Math.max(power, 1e-12))).toFixed(2))
     function level(start, end, selected = channels) {
+      const from = Math.round(start * rate), to = Math.round(end * rate)
       let energy = 0
       for (const samples of selected) {
-        for (let i = start * rate; i < end * rate; i++) energy += samples[i] ** 2
+        for (let i = from; i < to; i++) energy += samples[i] ** 2
       }
-      return db(energy / (selected.length * rate * (end - start)))
+      return db(energy / (selected.length * (to - from)))
     }
 
     // Goertzel power at 40 Hz spacing, averaged across both channels and
@@ -152,8 +172,16 @@ export async function audioTest(page) {
     const excess = dry.map((power, i) => power - rolling[i])
     const i = excess.indexOf(Math.max(...excess))
     const balance = s => level(s, s+.5, [channels[0]]) - level(s, s+.5, [channels[1]])
-    const revLevels = s => ({
-      midDb:level(s+.5, s+1), highDb:level(s+1.5, s+2), limiterDb:level(s+2.5, s+3)
+    // Compare quiet cuts with loud firing intervals. A constant high
+    // note can pass the overall loudness test but should fail this one.
+    function pulseDepth(start) {
+      const levels = Array.from({length:40}, (_, i) =>
+        level(start + i * .02, start + (i+1) * .02)).sort((a, b) => a - b)
+      return +(levels[35] - levels[4]).toFixed(2)
+    }
+    const revLevels = (s, downshift) => ({
+      midDb:level(s+.5, s+1), highDb:level(s+1.5, s+2), limiterDb:level(s+2.25, s+3),
+      steadyDepth:pulseDepth(s+1.2), powerDepth:pulseDepth(s+2.2), liftDepth:pulseDepth(downshift+.5)
     })
     const result = {
       peakDb:db(peak ** 2), idleDb:level(.25, .5), accelerationDb:level(3, 3.5),
@@ -163,11 +191,12 @@ export async function audioTest(page) {
       pavementDb:level(12.25,12.75), grassDb:level(13.25,13.75), gravelDb:level(14.25,14.75),
       gravelTrebleDb:db(total(powers(14.25,3200,6400)) / total(powers(13.25,3200,6400))),
       leftKerbDb:+balance(15.25).toFixed(2), rightKerbDb:+(-balance(16.25)).toFixed(2),
-      returnDb:level(17.25,17.75), chase:revLevels(18), cockpit:revLevels(21)
+      returnDb:level(17.25,17.75), chase:revLevels(18,25), cockpit:revLevels(21,27)
     }
     for (const view of [result.chase, result.cockpit]) {
       if (!(view.midDb > -14 && view.highDb > view.midDb + 2 && view.highDb > -10.5 &&
-            Math.abs(view.limiterDb - view.highDb) < 1)) {
+            Math.abs(view.limiterDb - view.highDb) < 1 &&
+            Math.min(view.powerDepth, view.liftDepth) > Math.max(5, view.steadyDepth + 3))) {
         throw Error('Unexpected engine dynamics ' + JSON.stringify(result))
       }
     }

@@ -2,6 +2,8 @@
 // World forward at zero yaw is -Z, with positive yaw and steering to the left.
 const G = 9.81
 const RPM = 30 / Math.PI
+const cutFraction = .31 // Fraction of each limiter cycle without ignition
+const spinDecay = 3.5 // Free wheelspin decay rate during a cut, per second
 const maxWheelspin = 12 // Excess tread speed in m/s
 const spinGripLoss = 0.7
 const clamp = (x, min = 0, max = 1) => Math.max(min, Math.min(max, x))
@@ -94,6 +96,7 @@ export class Vehicle {
     this.shiftDuration = this.spec.shiftSeconds
     this.shiftTime = this.shiftCooldown = this.reverseTime = this.stick = 0
     this.syncMomentum = this.engineBrakeForce = 0
+    this.limiterPhase = -1
   }
 
   toggleManual() {
@@ -119,10 +122,12 @@ export class Vehicle {
     const targetRpm = this.roadRpm(next)
     if (automatic && direction < 0 && targetRpm > this.spec.redline) return false
     // The throttle blip handles most of the rev match. The wheels supply
-    // the remainder as the new clutch takes up. Rapid taps keep the larger
-    // outstanding match, even if the first tap already pinned the tach.
-    const jump = clamp(Math.min(targetRpm, this.spec.redline) - this.rpm, 0, this.spec.redline / 2)
+    // the remainder as the new clutch takes up. A dip during a limiter
+    // cut doesn't create a fresh rev match if the driver taps Q again.
+    const current = this.limiterPhase >= 0 ? this.spec.redline : this.rpm
+    const jump = clamp(Math.min(targetRpm, this.spec.redline) - current, 0, this.spec.redline / 2)
     this.syncMomentum = direction < 0 ? Math.max(this.syncMomentum, this.spec.syncInertia * jump / RPM) : 0
+    this.limiterPhase = -1
     if (!automatic) this.manual = true
     this.gear = next
     // The limiter clips revs, never road speed. Allow upshifts through any
@@ -136,6 +141,34 @@ export class Vehicle {
     return true
   }
 
+  get limiterCut() {
+    return this.limiterPhase >= 0 && this.limiterPhase % 1 < cutFraction
+  }
+
+  updateLimiter(dt, road, spinRpm) {
+    const max = this.spec.redline
+    // The driven wheels can keep pushing the engine against the limiter
+    // after a forced downshift, even with the accelerator fully released.
+    // Allow a small road-speed dead band during a powered cut.
+    const holding = this.limiterPhase >= 0
+    const driven = road + spinRpm
+    const powered = this.throttle > .2 && driven >= max - (holding ? 145 + .28*spinRpm : 15)
+    if (this.shifting || this.handbrake > .2 || (road < max && !powered)) {
+      this.limiterPhase = -1
+      return
+    }
+    // Count cycles in physics time. Slightly uneven pickup keeps the
+    // exhaust pulses and needle together at any rendering frame rate.
+    const hz = 4.8 + 1.3 * this.throttle + .43 * Math.sin(2.49 * this.limiterPhase)
+    this.limiterPhase = holding ? this.limiterPhase + dt * hz : 0
+    // The engine unloads quickly, then takes longer to spin back up.
+    // Model compliance at the clutch without forcing road speed to jump.
+    const phase = this.limiterPhase % 1
+    const sag = .064 + .009 * Math.sin(1.8 * Math.floor(this.limiterPhase))
+    const x = this.limiterCut ? phase / cutFraction : (1 - phase) / (1 - cutFraction)
+    this.rpm = max * (1 - sag * x * x * (3 - 2*x))
+  }
+
   drivetrain(dt, accelerator, pedal, lever) {
     const s = this.spec
     // Hold the opposite pedal at rest to change direction.
@@ -145,6 +178,7 @@ export class Vehicle {
       this.gear = this.gear < 0 ? 1 : -1
       this.shiftTime = this.shiftCooldown = this.reverseTime = this.brake = 0
       this.syncMomentum = 0
+      this.limiterPhase = -1
     }
     // A firm first bite, then a progressive squeeze. Tapping S reaches
     // partial pressure. Pedals and triggers can hold it indefinitely.
@@ -179,8 +213,12 @@ export class Vehicle {
     const rpm = clamp(Math.max(road + spinRpm, mix(s.idleRpm, launch, this.throttle)), s.idleRpm, s.redline)
     const matchRate = this.shifting ? 17 * s.shiftSeconds / this.shiftDuration : 48
     this.rpm = follow(this.rpm, rpm, matchRate, dt)
+    this.updateLimiter(dt, road, spinRpm)
     const clutch = 1 - 0.75 * Math.sin(Math.PI * this.shiftTime / this.shiftDuration)
-    const cut = clamp((s.redline - road) / 75) * clamp((s.topSpeedKph - this.speed * 3.6) / 0.5)
+    // Let taller gears reach the cut under load. Feather torque on pickup
+    // so a low gear cannot push past its road-speed limit in a single tick.
+    const pickup = this.limiterPhase >= 0 ? 75 : 15
+    const cut = this.limiterCut ? 0 : clamp((s.redline - road) / pickup) * clamp((s.topSpeedKph - this.speed * 3.6) / .5)
     const gearing = rpmRate / RPM
     const drive = this.braking ? 0 : this.throttle * clutch * cut * (1 - this.handbrake) * (1 - this.damage * .22)
     const powered = engineTorque(s, this.rpm) * drive * s.drivetrainEfficiency
@@ -197,11 +235,18 @@ export class Vehicle {
       this.syncMomentum -= impulse
       if (this.syncMomentum < .0001) this.syncMomentum = 0
     }
+    // Under power the cut briefly reverses torque before combustion
+    // resumes. Above the gear's speed range keep the forced shift slipping.
+    const closed = this.limiterCut && road <= s.redline && spinRpm < 145 ? 1 : 1 - this.throttle
     const overrun = this.forwardSpeed * this.gear > 0
-      ? (drag * clutch + impulse / dt) * coupled * (1 - this.throttle) / s.drivetrainEfficiency
+      ? (drag * clutch + impulse / dt) * coupled * closed / s.drivetrainEfficiency
       : 0
-    // Positive drives in the selected direction, negative resists motion.
-    return (powered - overrun) * gearing
+    // A spinning wheel still pushes against loose ground as it slows
+    // during a cut. Reflect the driveline inertia to the tread and add
+    // the four wheels' estimated equivalent mass. Tire limits still apply.
+    const rotatingMass = 65 + s.syncInertia * gearing * gearing
+    const carry = this.limiterCut && !this.braking ? rotatingMass * spinDecay * this.wheelspin : 0
+    return (powered - overrun) * gearing + carry
   }
 
   steer(dt, steer, u, v, traction) {
@@ -306,7 +351,9 @@ export class Vehicle {
     const overspeed = clamp(s.redline / this.rpmPerMps(this.gear) - Math.abs(u), 0, maxWheelspin)
     const extraF = overspeed * spinF
     const extraR = overspeed * spinR
-    this.wheelspin = follow(this.wheelspin, mix(extraR, extraF, this.frontShare), 16, dt)
+    // A spinning axle keeps rolling through a short interruption of drive.
+    const spinRate = this.limiterCut && !this.braking ? spinDecay : 16
+    this.wheelspin = follow(this.wheelspin, mix(extraR, extraF, this.frontShare), spinRate, dt)
 
     // Caliper bias sets the requested force independently of weight transfer.
     // Slip at one end can trigger ABS without releasing the other axle.

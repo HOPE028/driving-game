@@ -30,7 +30,7 @@ test('each downshift increases lift-off deceleration without applying the brakes
       assert.ok(car.rearUsage > car.frontUsage && car.frontUsage > 0)
       assert.ok(!car.braking && !car.brake && !car.absActive && !car.tcActive)
     }
-    if (gear === 2) assert.equal(car.rpm, spec.redline)
+    if (gear === 2) assert.ok(car.limiterPhase >= 0 && car.roadRpm(2) > spec.redline)
     return car.speed * 3.6
   })
   assert.ok(speeds[0] > speeds[1] + 2 && speeds[1] > speeds[2] + 5)

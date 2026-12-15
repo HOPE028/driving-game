@@ -87,9 +87,63 @@ test('rapid downshifts interrupt an automatic upshift and stop at first gear', (
   assert.equal(car.shifting, false)
   drive(car, 0.5, gas)
   assert.equal(car.gear, 1)
-  assert.equal(car.rpm, spec.redline)
+  assert.ok(car.limiterPhase >= 0 && car.rpm <= spec.redline)
   assert.ok(car.speed < speed && car.speed > speed - 1)
   assert.equal(car.damage, 0)
+})
+
+test('a forced downshift bounces off redline with no throttle until road speed catches up', () => {
+  const car = launch(130)
+  car.shift(-1)
+  assert.equal(car.rpm, spec.redline)
+  let cuts = 0, trough = Infinity, peak = 0
+  for (let i = 0; i < 2 / dt; i++) {
+    const before = car.limiterCut
+    car.step(dt, {})
+    if (car.limiterCut && !before) cuts++
+    if (i > 30) {
+      assert.ok(car.throttle < .01 && car.rpm <= spec.redline)
+      trough = Math.min(trough, car.rpm)
+      peak = Math.max(peak, car.rpm)
+    }
+  }
+  assert.ok(cuts >= 8 && cuts <= 11)
+  assert.ok(peak > spec.redline - 10 && peak - trough > 350 && trough > 6500)
+  assert.ok(kph(car) > 110 && kph(car) < 116)
+  drive(car, 1, {})
+  assert.ok(car.limiterPhase < 0 && !car.limiterCut)
+  assert.ok(Math.abs(car.rpm - car.roadRpm(2)) < 30)
+})
+
+test('manual redline cuts and restores torque in every rev-limited gear', () => {
+  for (const gear of [1, 2, 3, 4, 5, 6]) {
+    const car = new Vehicle(spec)
+    car.manual = true
+    car.gear = gear
+    car.rpm = spec.redline - 120
+    car.speed = car.forwardSpeed = car.rpm / car.rpmPerMps(gear)
+    car.vz = -car.speed
+    drive(car, 3, gas)
+    if (gear === 6) {
+      // The separate top-speed cap is reached before the engine redline.
+      assert.ok(car.limiterPhase < 0 && Math.abs(kph(car) - spec.topSpeedKph) < 1)
+      continue
+    }
+    let cuts = 0, pulls = 0
+    const speeds = []
+    for (let i = 0; i < 1 / dt; i++) {
+      const cutting = car.limiterCut, before = car.speed
+      car.step(dt, gas)
+      if (!cutting && car.limiterCut) cuts++
+      if (car.limiterCut) assert.ok(car.speed < before)
+      else if (car.speed > before) pulls++
+      assert.ok(car.roadRpm(gear) <= spec.redline && car.rpm <= spec.redline)
+      speeds.push(kph(car))
+    }
+    assert.ok(cuts >= 5 && cuts <= 7 && pulls > 20)
+    assert.ok(Math.max(...speeds) - Math.min(...speeds) < 1)
+    assert.ok(car.shift(1) && !car.limiterCut && car.limiterPhase < 0)
+  }
 })
 
 test('both shift modes can climb through gears that still exceed redline', () => {
@@ -355,6 +409,26 @@ test('a held turn builds speed on grass and gravel without alternating stall and
     drive(car, 3, gas, grip)
     assert.ok(kph(car) > cornerSpeed + 15)
   }
+})
+
+test('wheelspin can reach the limiter on sand well before the road speed limit', () => {
+  const car = new Vehicle(spec)
+  car.manual = true
+  car.tc = false
+  drive(car, 2, gas, .46)
+  const before = kph(car)
+  let cuts = 0
+  for (let i = 0; i < 2 / dt; i++) {
+    const cutting = car.limiterCut
+    car.step(dt, gas, .46)
+    if (!cutting && car.limiterCut) cuts++
+    assert.ok(car.roadRpm(1) < spec.redline * .75 && car.rpm <= spec.redline)
+  }
+  assert.ok(cuts >= 10 && kph(car) > before + 15)
+  drive(car, .5, {}, .46)
+  assert.ok(!car.limiterCut && car.limiterPhase < 0)
+  car.reset()
+  assert.equal(car.rpm, spec.idleRpm)
 })
 
 test('loose ground slows a coasting car and permits continued acceleration with partial steering', () => {

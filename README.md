@@ -24,13 +24,15 @@ Drag the car in the garage to orbit it, scroll to zoom, choose a paint finish an
 | Pause | Esc or P | Menu |
 | Controls | H | Pause menu |
 
-**Downshifting.** Tap Q or LB once per gear. Each tap selects the next lower gear immediately, even during another shift, and puts you in manual mode. If road speed is too high for that gear, the GT-R holds 7,100 RPM and cuts drive power until you slow down or shift up. Press E or RB to shift up, or M to return to automatic.
+**Downshifting.** Tap Q or LB once per gear. Each tap selects the next lower gear immediately, even during another shift, and puts you in manual mode. Press E or RB to shift up, or M to return to automatic.
+
+**Rev limiter.** Hold W in manual second to hear the engine cut and fire again near 7,100 RPM. The tach drops and rebounds with each pulse. A forced downshift above the new gear’s speed range also hits the limiter with your foot off the gas. Drive power stays cut until you slow down or shift up. Wheelspin can bring the engine to the limiter earlier on loose ground.
 
 **Engine braking.** In third at 100 km/h, lift off W or RT and tap Q or LB. You’ll feel a brief tug as second engages, then stronger deceleration as the wheels turn the engine. Watch the rear grip bar rise while the brake pressure bar stays empty. The effect fades as revs fall. Squeeze the throttle to ease it or add the foot brake for a harder stop. Turning, engine braking and the foot brake all draw on the same tire grip.
 
 **Exhaust flames.** In chase view, accelerate into third, lift off the throttle and tap Q. A high-RPM downshift lights the four pipes and produces a sharp pop followed by a quieter crack. Milder downshifts produce a single smaller burst. Low revs stay quiet. You can hear the muffled pops in the cockpit.
 
-**Track surfaces.** Clip a red-and-white curb with one tire to hear a thump on that side. The front and rear tires strike each painted block separately, so the rumble quickens with speed. The sandy gravel traps crunch and scatter small stones against the wheel arches. Grass makes a softer rustle. Each tire contributes to the mix, and the cockpit muffles the higher frequencies.
+**Track surfaces.** Clip a red-and-white curb with one tire to hear a thump on that side. The front and rear tires strike each painted block separately, so the rumble quickens with speed. In the sand traps, individual crunches blend into a rolling rasp as you pick up speed. Slipping tires throw more grit against the wheel arches. Rain softens the spray. Grass makes a softer rustle. Each tire contributes to the mix, and the cockpit muffles the higher frequencies.
 
 **Wheels and pedals.** The browser must expose the device through the Gamepad API. Connect it, press a device button and open Controls. Select one device, expand Bindings & calibration, and follow the prompts to move and release each control. Independent pedals, shared axes, reversed inputs and steering dead zones are supported. Mappings persist per device. Force feedback, native drivers and combining multiple USB devices are outside this build. Physical hardware compatibility remains untested.
 

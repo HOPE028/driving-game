@@ -270,13 +270,13 @@ function hud(now){
   label('progress',Math.floor(Math.max(0,Math.min(world.track.length,t.distance))))
   label('best',lapTime(t.best))
   label('speed',Math.round(c.speed*3.6));label('gearNum',c.gear<0?'R':c.gear)
-  if(now>nextTelemetry){
+  if(c.limiterPhase>=0||now>nextTelemetry){
     label('rpm',Math.round(c.rpm/10)*10)
     nextTelemetry=now+95
   }
   label('auto',c.manual?'MT':'AT')
   el('revs').style.transform='scaleX('+Math.min(1,c.rpm/c.spec.redline)+')'
-  el('revs').style.background=c.rpm>c.spec.redline*.89?'#ff3448':'#fff'
+  el('revs').style.background=c.limiterCut?'#ff7448':c.rpm>c.spec.redline*.89?'#ff3448':'#fff'
   el('brakePressure').style.transform='scaleX('+c.brake+')'
   for(const id of ['abs','tc'])el(id+'Light').className=c[id+'Active']?'active':c[id]?'on':''
   for(const axle of ['front','rear']){
