@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>APEX · Tsukuba Time Trial</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23ff313b' d='M1 21L8 3h6L7 21zm9 0 7-18h6l-7 18z'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="controls.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+</head>
+<body data-mode="loading">
+<svg xmlns="http://www.w3.org/2000/svg" id="icons" aria-hidden="true">
+  <symbol id="sound" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 8q4 4 0 8m3-11q7 7 0 14"/></symbol>
+  <symbol id="mute" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM17 9l5 6m0-6-5 6"/></symbol>
+  <symbol id="gear" viewBox="0 0 24 24"><path d="M4 7h10m4 0h3M3 17h3m4 0h11"/><circle cx="16" cy="7" r="2.4"/><circle cx="8" cy="17" r="2.4"/></symbol>
+  <symbol id="keyboard" viewBox="0 0 24 24"><rect x="1" y="5" width="22" height="14" rx="2"/><path d="M5 9h.2m3.3 0h.2m3.2 0h.2m3.3 0h.2m3.3 0h.2M5 12h.2m3.3 0h.2m3.2 0h.2m3.3 0h.2m3.3 0h.2M8 15h8"/></symbol>
+  <symbol id="full" viewBox="0 0 24 24"><path d="M3 9V4h5m8 0h5v5m0 6v5h-5m-8 0H3v-5"/></symbol>
+  <symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2.3M12 20v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol>
+  <symbol id="rain" viewBox="0 0 24 24"><path d="M6 15a4.5 4.5 0 0 1-.5-9A6 6 0 0 1 17 8a4 4 0 0 1 1 7M9 14l-2 5m6-5-3 8m7-8-2 5"/></symbol>
+  <symbol id="turn" viewBox="0 0 24 24"><path d="M6 8a10 4 0 1 0 12 0M9 12l4 3.3L9 19"/><path d="M12 5v5"/></symbol>
+  <symbol id="go" viewBox="0 0 24 24"><path d="m4 4 8 8-8 8m8-16 8 8-8 8" stroke-width="3" stroke-linejoin="miter" stroke-linecap="butt"/></symbol>
+  <symbol id="pause" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="4" stroke-linecap="butt"/></symbol>
+  <symbol id="cam" viewBox="0 0 24 24"><path d="M2 7h5l2-3h6l2 3h5v13H2z"/><circle cx="12" cy="13" r="4"/></symbol>
+  <symbol id="reset" viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 1 1 5m-1-5 5-1M4 11 3 6"/></symbol>
+  <symbol id="close" viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5"/></symbol>
+</svg>
+<canvas id="view" aria-label="GT-R driving simulator"></canvas>
+<div id="loading"><div class="brand"><i></i>APEX</div><div id="loadText">PREPARING GARAGE</div></div>
+<main id="garage">
+  <header>
+    <div class="brand"><i></i>APEX</div><span class="divider"></span><span class="small mode">Time Trial</span>
+    <nav>
+      <button data-open="controls" class="navlabel" title="Controls (H)"><svg><use href="#keyboard"/></svg>Controls</button>
+      <button data-sound aria-label="Toggle sound" title="Toggle sound"><svg><use href="#sound"/></svg></button>
+      <button data-open="settings" aria-label="Driving settings" title="Driving settings"><svg><use href="#gear"/></svg></button>
+      <button data-full aria-label="Full screen" title="Full screen"><svg><use href="#full"/></svg></button>
+    </nav>
+  </header>
+  <section id="details">
+    <div class="eyebrow"><span id="make">NISSAN</span><i></i><span id="chassis"></span><i></i><span id="year"></span></div>
+    <h1 id="name" aria-label="Nissan GT-R NISMO">GT-R</h1>
+    <div class="nismo">nism<b>o</b></div>
+    <select id="cars" aria-label="Choose car" hidden></select>
+    <div class="stats">
+      <div><strong id="power"></strong> <span>HP</span><small>Power</small></div>
+      <div><strong id="torque"></strong> <span>Nm</span><small>Torque</small></div>
+      <div><strong id="top"></strong> <span>km/h</span><small>Top speed</small></div>
+    </div>
+    <section id="paint">
+      <div class="paintTitle"><span class="small">Paint</span><span id="colorName"></span></div>
+      <div id="swatches" role="group" aria-label="Paint color"></div>
+    </section>
+  </section>
+  <div id="orbitHint"><svg><use href="#turn"/></svg>Drag to rotate</div>
+  <footer>
+    <svg class="map" aria-label="Course outline"><path/><circle r="6"/></svg>
+    <div class="course"><div><i class="flag"></i> Tsukuba Circuit</div><small>Course 2000 <span>·</span> 2.045 km</small></div>
+    <button id="weather" title="Change weather"><svg><use href="#sun"/></svg><span>Clear</span><b>⌄</b></button>
+    <div class="flex"></div>
+    <button id="drive" class="primary">Drive <svg><use href="#go"/></svg></button>
+  </footer>
+</main>
+<main id="hud">
+  <div class="time">
+    <div class="lap"><i></i> LAP <b id="lap">01</b></div>
+    <div id="time">0:00.000</div>
+    <div class="record">BEST <b id="best">–:––.–––</b></div>
+  </div>
+  <nav>
+    <button data-sound title="Toggle sound" aria-label="Toggle sound"><svg><use href="#sound"/></svg></button>
+    <button data-action="camera" title="Change view (C)" aria-label="Change view"><svg><use href="#cam"/></svg></button>
+    <button data-action="reset" title="Reset run (R)" aria-label="Reset run"><svg><use href="#reset"/></svg></button>
+    <button data-action="pause" title="Pause (Esc)" aria-label="Pause"><svg><use href="#pause"/></svg></button>
+  </nav>
+  <div id="fps" hidden></div>
+  <div id="notice"></div>
+  <div id="status"></div>
+  <div id="mapbox">
+    <svg class="map"><path/><circle r="12"/></svg>
+    <div class="distance" aria-label="Lap progress in metres"><b id="progress">0</b> / <span id="lapLength">2045</span> m</div>
+  </div>
+  <section id="meters">
+    <div class="tach"><div id="revs"></div></div>
+    <div class="digital"><div id="gearbox"><strong id="gearNum">1</strong><small id="auto">AT</small></div><div id="speed">0</div><span>km/h</span></div>
+    <div class="indicators"><b id="absLight">ABS</b><b id="tcLight">TCS</b><span id="rpm"></span> rpm</div>
+  </section>
+  <div class="telemetry"><span id="frontTemp"></span><span id="rearTemp"></span><span id="damage"></span></div>
+  <div class="touch"><button data-key="KeyA">‹</button><button data-key="KeyD">›</button><div class="flex"></div><button data-key="Space">Slide</button><button data-key="KeyS">Brake</button><button data-key="KeyW">Gas</button></div>
+  <div id="tips"><kbd>W</kbd> Gas <kbd>S</kbd> Brake <kbd>A</kbd><kbd>D</kbd> Steer <kbd>Space</kbd> Handbrake <kbd>C</kbd> View</div>
+</main>
+<dialog id="menu">
+  <button id="dismiss" aria-label="Close"><svg><use href="#close"/></svg></button>
+  <section id="pausePanel">
+    <div class="small">Tsukuba Circuit</div>
+    <h2>Paused</h2>
+    <button class="primary" data-action="start">Resume <svg><use href="#go"/></svg></button>
+    <button data-action="reset">Restart run <kbd>R</kbd></button>
+    <button data-open="settings">Driving settings <svg><use href="#gear"/></svg></button>
+    <button data-open="controls">Controls <svg><use href="#keyboard"/></svg></button>
+    <button data-action="garage">Back to garage</button>
+  </section>
+  <section id="controlsPanel">
+    <h2>Controls</h2>
+    <dl>
+      <dt>Accelerate</dt><dd><kbd>W</kbd></dd>
+      <dt>Brake / hold to reverse</dt><dd><kbd>S</kbd></dd>
+      <dt>Steer</dt><dd><kbd>A</kbd><kbd>D</kbd></dd>
+      <dt>Handbrake</dt><dd><kbd>Space</kbd></dd>
+      <dt>Shift down / up</dt><dd><kbd>Q</kbd><kbd>E</kbd></dd>
+      <dt>Auto / manual</dt><dd><kbd>M</kbd></dd>
+      <dt>Chase / cockpit</dt><dd><kbd>C</kbd></dd>
+      <dt>Restart and repair</dt><dd><kbd>R</kbd></dd>
+      <dt>Pause</dt><dd><kbd>Esc</kbd></dd>
+    </dl>
+    <p>Turn into a corner and tap Space to break rear grip. Release the handbrake, steer into the slide and ease back onto the throttle.</p>
+    <div id="hardware"></div>
+  </section>
+  <section id="settingsPanel">
+    <h2>Driving settings</h2>
+    <label>Camera<select id="camera"><option value="chase">Chase</option><option value="cockpit">Cockpit</option></select></label>
+    <label>Transmission<select id="transmission"><option value="auto">Automatic</option><option value="manual">Manual</option></select></label>
+    <label>Anti-lock brakes<input type="checkbox" id="abs"></label>
+    <label>Traction control<input type="checkbox" id="tc"></label>
+    <label>Personal best ghost<input type="checkbox" id="ghost"></label>
+    <label>Show frame rate<input type="checkbox" id="frameRate"></label>
+    <label>Sound<input type="checkbox" id="audio"></label>
+    <p>Complete a lap on the circuit to save a ghost for this car and weather. A lap with all four wheels off track won’t count.</p>
+    <button class="link" data-open="credits">Credits and sources ↗</button>
+  </section>
+  <section id="creditsPanel">
+    <h2>Credits</h2>
+    <p><a href="https://sketchfab.com/3d-models/2023-nissan-gt-r-r35-nismo-5d0613a865884231b538eecd1d262abe" target="_blank" rel="noopener">2023 Nissan GT-R R35 Nismo</a> by Galaxy Car Showroom. The GLB lists <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Adapted with animated wheels, lights, paint, instruments and damage.</p>
+    <p>Reported source game <i>Assoluto Racing</i> by Infinity Vector. Upstream redistribution rights remain unverified.</p>
+    <p>Physics based on Nissan’s 2024 US specifications. The circuit is an original interpretation of Tsukuba Course 2000. Built with Blender and Three.js.</p>
+    <a href="CREDITS.md" target="_blank">Full credits and technical references</a>
+  </section>
+</dialog>
+<script type="module" src="main.js"></script>
+</body>
+</html>

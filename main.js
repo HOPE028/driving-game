@@ -1,0 +1,331 @@
+import * as T from 'three'
+import {CARS} from './cars.js'
+import {MotorAudio} from './audio.js'
+import {Hardware} from './controls.js'
+import {loadVehicle,finishes,contactShadow} from './vehicle-view.js'
+import {showroom} from './showroom.js'
+import {createWorld,Driving} from './driving.js'
+import {lapTime} from './session.js'
+
+const el=id=>document.getElementById(id),all=sel=>document.querySelectorAll(sel)
+function label(id,v){const e=el(id);if(e.textContent!==String(v))e.textContent=v}
+const canvas=el('view'),menu=el('menu'),sound=new MotorAudio()
+const prefs={audio:true,abs:true,tc:true,rain:false,ghost:true,camera:'chase',transmission:'auto',paint:0,frameRate:false,car:0}
+try{Object.assign(prefs,JSON.parse(localStorage.getItem('apex.prefs.2')))}catch{}
+function save(){try{localStorage.setItem('apex.prefs.2',JSON.stringify(prefs))}catch{}}
+let renderer,studio,world,game,view,studioShadow
+let dirty=true,mode='loading',panel='',last=0,scale=1,showUntil=0,driver
+let fps=60,measureStart=0,frames=0,slow=0
+let nextTelemetry=0
+const held=new Set()
+const ready=new Map()
+const hardware=new Hardware(el('hardware'),action)
+function notify(message,seconds=1.6){
+  label('notice',message);showUntil=performance.now()+seconds*1000
+}
+function resize(){
+  // Bound the pixel budget on Retina and 4K panels independently of CSS layout.
+  const budget=mode==='garage'?3500000:2170000
+  const ratio=Math.min(devicePixelRatio,1.8,Math.sqrt(budget/(innerWidth*innerHeight)))
+  renderer.setSize(Math.round(innerWidth*ratio*scale),Math.round(innerHeight*ratio*scale),false)
+  dirty=true
+}
+function setMode(next){
+  mode=next;document.body.dataset.mode=mode
+  scale=1;slow=frames=measureStart=0;nextTelemetry=0
+  resize();syncAudio()
+}
+function syncAudio(){
+  sound.setEnabled(prefs.audio&&mode==='drive'&&!menu.open)
+  for(const icon of all('[data-sound] use'))icon.setAttribute('href',prefs.audio?'#sound':'#mute')
+}
+function audioGesture(){if(prefs.audio&&mode==='drive'&&!menu.open&&sound.ctx?.state!=='running')sound.unlock()}
+function applySettings(){
+  for(const key of ['camera','transmission'])el(key).value=prefs[key]
+  for(const key of ['audio','abs','tc','ghost','frameRate'])el(key).checked=prefs[key]
+  el('fps').hidden=!prefs.frameRate
+  el('weather').classList.toggle('wet',prefs.rain)
+  el('weather').querySelector('use').setAttribute('href',prefs.rain?'#rain':'#sun')
+  el('weather').querySelector('span').textContent=prefs.rain?'Rain':'Clear'
+  if(mode==='drive')game?.configure(prefs)
+  save();syncAudio()
+}
+function paint(i){
+  if(!finishes[i])i=0
+  prefs.paint=i;save()
+  const [name,color]=finishes[i]
+  view.paint(color)
+  label('colorName',name)
+  el('swatches').querySelectorAll('button').forEach((b,j)=>b.setAttribute('aria-pressed',j===i))
+  dirty=true
+}
+async function chooseCar(index){
+  setMode('loading')
+  const spec=CARS[index]||CARS[0]
+  if(!ready.has(spec.id))ready.set(spec.id,await loadVehicle(spec,world.rear.target.texture))
+  if(view){
+    view.root.removeFromParent()
+    game.shadow.removeFromParent()
+    game.ghost.group.removeFromParent()
+    game.ghost.group.children[0].geometry.dispose()
+    for(const shell of game.ghost.group.children)shell.material.dispose()
+    game.shadow.material.map.dispose()
+    game.shadow.geometry.dispose()
+    game.shadow.material.dispose()
+  }
+  view=ready.get(spec.id)
+  prefs.car=CARS.indexOf(spec)
+  el('cars').value=prefs.car
+  label('make',spec.name.split(' ')[0].toUpperCase())
+  label('chassis',spec.chassis);label('year',spec.year)
+  label('power',spec.horsepower);label('torque',spec.torqueNm);label('top',spec.topSpeedKph)
+  const nismo=spec.id==='r35'
+  el('name').classList.toggle('other',!nismo);el('name').ariaLabel=spec.name
+  label('name',nismo?'GT-R':spec.name.split(' ').slice(1).join(' '))
+  document.querySelector('.nismo').hidden=!nismo
+  game=new Driving(world,view,spec,sound,notify)
+  applySettings();paint(prefs.paint)
+  // Warm the road and smoke programs under the loading screen. Switching
+  // from the material preview should not hitch the first use of Space.
+  renderer.toneMapping=T.NoToneMapping
+  game.start(prefs)
+  game.step(0,{})
+  world.tires.prepare()
+  game.ghost.group.position.set(0,0,-8)
+  game.ghost.group.visible=true
+  renderer.render(world.scene,world.camera)
+  game.ghost.group.visible=false
+  // Include the alternate view's glass and gauges in the warm-up. Avoid a
+  // first-use shader compile in the middle of a timed lap.
+  game.configure({...prefs,camera:game.cockpit?'chase':'cockpit'})
+  game.step(0,{})
+  renderer.render(world.scene,world.camera)
+  world.tires.reset()
+  garage()
+}
+function garage(){
+  closeAll()
+  game.trial.reset();view.reset();view.driving(false);view.cockpit(false);view.pose(game.car,0)
+  studio.scene.add(view.root,studioShadow)
+  renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=.83
+  setMode('garage')
+}
+function start(){
+  closeAll()
+  renderer.toneMapping=T.NoToneMapping
+  game.start(prefs)
+  setMode('drive');audioGesture();notify('')
+  last=0
+}
+function openPanel(id){
+  held.clear()
+  panel=id
+  for(const e of menu.querySelectorAll(':scope > section'))e.hidden=e.id!==id+'Panel'
+  if(!menu.open)menu.showModal()
+  el('dismiss').focus()
+  menu.scrollTop=0;syncAudio()
+}
+function closeAll(){
+  if(menu.open)menu.close()
+  if(hardware.recording)hardware.cancel()
+  panel='';held.clear();last=0;syncAudio()
+}
+function back(){
+  if(panel==='credits')openPanel('settings')
+  else if(mode==='drive'&&panel!=='pause')openPanel('pause')
+  else {closeAll();audioGesture()}
+}
+function action(name){
+  if(mode==='loading')return
+  if(menu.open){
+    if(panel==='pause'){
+      if(name==='garage')garage()
+      if(name==='reset')start()
+      if(name==='start'||name==='pause')back()
+    }
+    return
+  }
+  if(mode==='garage'){
+    if(name==='start')start()
+    return
+  }
+  const c=game.car
+  if(name==='reset')start()
+  if(name==='pause')openPanel('pause')
+  if(name==='camera'){
+    prefs.camera=prefs.camera==='chase'?'cockpit':'chase'
+    applySettings();notify(prefs.camera)
+  }
+  if(name==='transmission'||name==='up'||name==='down'){
+    if(name==='transmission')c.toggleManual()
+    else c.shift(name==='up'?1:-1)
+    prefs.transmission=c.manual?'manual':'auto'
+    applySettings();notify(c.manual?'Manual · Q / E':'Automatic')
+  }
+}
+
+function mapSetup(){
+  // Rotate the north-south back straight into a landscape outline.
+  const p=world.track.centerline.map(q=>[-q.z,q.x])
+  const xs=p.map(q=>q[0]),ys=p.map(q=>q[1])
+  const l=Math.min(...xs)-30,t=Math.min(...ys)-30
+  for(const svg of all('.map')){
+    svg.setAttribute('viewBox',[l,t,Math.max(...xs)-l+30,Math.max(...ys)-t+30].join(' '))
+    svg.querySelector('path').setAttribute('d','M'+p.map(q=>q.map(Math.round).join(',')).join(' ')+'Z')
+  }
+  driver=document.querySelector('#mapbox circle')
+  label('lapLength',world.track.length)
+}
+function inputs(){
+  for(const [i,[name,color]] of finishes.entries()){
+    const b=document.createElement('button')
+    b.style.setProperty('--paint',color);b.title=name;b.ariaLabel=name
+    b.onclick=()=>paint(i)
+    el('swatches').append(b)
+  }
+  el('cars').hidden=CARS.length===1
+  CARS.forEach((c,i)=>el('cars').add(new Option(c.name,i)))
+  el('cars').onchange=e=>chooseCar(+e.target.value)
+  for(const b of all('[data-open]'))b.onclick=()=>openPanel(b.dataset.open)
+  for(const b of all('[data-action]'))b.onclick=()=>action(b.dataset.action)
+  for(const b of all('[data-sound]'))b.onclick=()=>{
+    prefs.audio=!prefs.audio;applySettings();audioGesture()
+  }
+  for(const b of all('[data-full]')){
+    b.hidden=!document.fullscreenEnabled
+    b.onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()
+  }
+  for(const b of all('#settingsPanel input,#settingsPanel select'))b.onchange=()=>{
+    prefs[b.id]=b.type==='checkbox'?b.checked:b.value
+    applySettings()
+  }
+  el('dismiss').onclick=back
+  el('drive').onclick=start
+  el('weather').onclick=()=>{prefs.rain=!prefs.rain;applySettings();view.cockpit(false)}
+  menu.oncancel=e=>{e.preventDefault();back()}
+  menu.onclick=e=>{
+    const b=menu.getBoundingClientRect()
+    if(e.target===menu&&(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom))back()
+  }
+  const keys={KeyC:'camera',KeyM:'transmission',KeyQ:'down',KeyE:'up',KeyR:'reset',Escape:'pause',KeyP:'pause',Enter:'start'}
+  const driveKeys=['KeyW','KeyA','KeyS','KeyD','Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight']
+  window.addEventListener('keydown',e=>{
+    if(e.altKey||e.metaKey||e.ctrlKey||mode==='loading')return
+    if(menu.open){
+      if(panel==='pause'&&!e.repeat&&['KeyP','KeyR'].includes(e.code))action(keys[e.code])
+      return
+    }
+    if(e.code==='KeyH'){openPanel('controls');return}
+    if(e.code==='Enter'&&document.activeElement.matches('button:focus-visible,select'))return
+    if(!driveKeys.includes(e.code)&&!keys[e.code])return
+    e.preventDefault()
+    if(mode==='garage'&&e.code==='KeyW')start()
+    if(!e.repeat&&keys[e.code])action(keys[e.code])
+    if(!menu.open)held.add(e.code)
+  })
+  window.addEventListener('keyup',e=>held.delete(e.code))
+  window.addEventListener('blur',()=>{
+    held.clear()
+    if(mode==='drive'&&!menu.open)openPanel('pause')
+  })
+  for(const b of all('[data-key]')){
+    b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);held.add(b.dataset.key);b.classList.add('held')}
+    b.onlostpointercapture=()=>{held.delete(b.dataset.key);b.classList.remove('held')}
+  }
+  let drag
+  canvas.onpointerdown=e=>{
+    if(mode!=='garage')return
+    drag=e;canvas.setPointerCapture(e.pointerId)
+  }
+  canvas.onpointermove=e=>{
+    if(!drag)return
+    studio.orbit((drag.clientX-e.clientX)*.009,(e.clientY-drag.clientY)*.005)
+    dirty=true;drag=e
+  }
+  canvas.onlostpointercapture=()=>drag=null
+  canvas.onwheel=e=>{
+    if(mode!=='garage')return
+    studio.zoom(e.deltaY*.0006);dirty=true
+  }
+  window.addEventListener('resize',resize)
+  window.addEventListener('keydown',audioGesture)
+  window.addEventListener('pointerdown',audioGesture)
+}
+
+function ticks(pad){
+  const pressed=(a,b)=>+(held.has(a)||held.has(b))
+  return {
+    throttle:Math.max(pad.throttle,pressed('KeyW','ArrowUp')),
+    brake:Math.max(pad.brake,pressed('KeyS','ArrowDown')),
+    handbrake:Math.max(pad.handbrake,+held.has('Space')),
+    steer:(pressed('KeyA','ArrowLeft')-pressed('KeyD','ArrowRight'))||pad.steer,
+  }
+}
+function hud(now){
+  const {car:c,trial:t}=game
+  label('lap',String(t.lap).padStart(2,'0'))
+  label('time',lapTime(t.elapsed))
+  label('progress',Math.floor(Math.max(0,Math.min(world.track.length,t.distance))))
+  label('best',lapTime(t.best))
+  label('speed',Math.round(c.speed*3.6));label('gearNum',c.gear<0?'R':c.gear)
+  if(now>nextTelemetry){
+    label('rpm',Math.round(c.rpm/10)*10)
+    nextTelemetry=now+95
+  }
+  label('auto',c.manual?'MT':'AT')
+  el('revs').style.transform='scaleX('+Math.min(1,c.rpm/c.spec.redline)+')'
+  el('revs').style.background=c.rpm>c.spec.redline*.89?'#ff3448':'#fff'
+  for(const id of ['abs','tc'])el(id+'Light').className=c[id+'Active']?'active':c[id]?'on':''
+  for(const axle of ['front','rear']){
+    const key=axle+'Temp',temp=c[key]
+    label(key,axle[0].toUpperCase()+' '+Math.round(temp)+'°C')
+    el(key).style.color=temp>100?'#ff935f':temp<60?'#a6dfff':''
+  }
+  label('damage','DMG '+Math.round(c.damage*100)+'%')
+  el('damage').style.color=c.damage>.3?'#ff7568':''
+  label('status',t.wrong?'Wrong way':c.drifting?'Drift  '+Math.round(Math.abs(c.driftAngle)*180/Math.PI)+'°':c.handbrake>.5?'Handbrake':t.invalid?'Invalid lap':c.slip>.68?'Skid':'')
+  if(now>showUntil)label('notice','')
+  driver.setAttribute('cx',-c.z);driver.setAttribute('cy',c.x)
+  el('tips').style.opacity=t.lap===1&&t.elapsed<4?'1':'0'
+}
+function monitor(now){
+  if(!measureStart)measureStart=now
+  const span=now-measureStart
+  if(span>0)frames++
+  if(span>=1100){
+    fps=Math.round(frames*1000/span)
+    label('fps',fps+' FPS')
+    slow=fps<54?slow+1:0
+    if(slow>=2&&scale>.64){
+      scale=Math.max(.64,scale*.88);resize();slow=0
+    }
+    frames=0;measureStart=now
+  }
+}
+function frame(now){
+  requestAnimationFrame(frame)
+  const pad=hardware.poll()
+  if(mode==='garage'){
+    if(dirty){studio.draw();dirty=false}
+  }else if(mode==='drive'&&!menu.open){
+    // Consume short frame stalls as fixed ticks so they don't slow the lap.
+    // Limit catch-up after a longer interruption or a suspended browser.
+    const dt=last?Math.min(.25,(now-last)*.001):0
+    game.step(dt,ticks(pad))
+    renderer.render(world.scene,world.camera)
+    hud(now);monitor(now)
+  }else{measureStart=frames=0}
+  last=now
+}
+async function init(){
+  renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
+  studio=showroom(renderer);studioShadow=contactShadow()
+  world=createWorld(renderer)
+  mapSetup();inputs()
+  await chooseCar(prefs.car)
+  requestAnimationFrame(frame)
+}
+init().catch(e=>{
+  console.error(e)
+  label('loadText','The game could not start. Check WebGL 2 and open the game through the local server.')
+})

@@ -1,0 +1,189 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { CARS } from '../cars.js'
+import { Vehicle } from '../physics.js'
+import { TimeTrial, stepSize } from '../session.js'
+import * as circuit from '../layout.js'
+
+const spec = CARS.find(c => c.id === 'r35')
+const gas = { throttle: 1 }
+
+// Keep test laps independent of the host's local storage.
+function useStorage(t) {
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+  const data = new Map()
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    value: { getItem: key => data.get(key) ?? null, setItem: (key, value) => data.set(key, value) },
+  })
+  t.after(() => {
+    if (original) Object.defineProperty(globalThis, 'localStorage', original)
+    else delete globalThis.localStorage
+  })
+}
+
+function advance(run, ticks, input) {
+  for (let tick = 0; tick < ticks; tick++) run.step(input)
+}
+
+test('sustained throttle against either wall resolves the impact without tunnelling', () => {
+  for (const side of [-1, 1]) {
+    let hits = 0
+    const car = new Vehicle(spec)
+    const run = new TimeTrial(car, circuit, () => hits++)
+    car.yaw = -side * Math.PI / 2
+    car.vx = side * 40
+    for (let tick = 0; tick < 10 / stepSize; tick++) {
+      const before = hits
+      run.step(gas)
+      const road = circuit.locate(car.x, car.z, run.road.index)
+      assert.ok(Math.abs(road.lateral) + spec.length / 2 <= road.barrier + 0.1)
+      assert.ok(Math.abs(road.lateral - run.road.lateral) < 1e-6)
+      assert.ok(Math.abs(car.speed - Math.hypot(car.vx, car.vz)) < 1e-6)
+      assert.ok(Math.abs(car.forwardSpeed - side * car.vx) < 1e-6)
+      if (hits > before) assert.ok(side * car.vx < 0)
+    }
+    assert.ok(hits >= 1 && car.damage > 0.5 && car.damage <= 1)
+    run.reset()
+    assert.equal(car.damage, 0)
+    assert.equal(car.speed, 0)
+  }
+})
+
+test('a glancing front impact turns the nose away from the struck barrier', () => {
+  for (const side of [-1, 1]) {
+    const car = new Vehicle(spec)
+    const run = new TimeTrial(car, circuit)
+    car.yaw = -side * 0.42
+    car.vx = -40 * Math.sin(car.yaw)
+    car.vz = -40 * Math.cos(car.yaw)
+    for (let i = 0; i < 120 && !car.damage; i++) run.step(gas)
+    assert.ok(car.damage > 0)
+    assert.ok(side * car.yawRate > 0)
+    assert.ok(side * car.vx < 0 && car.vz < 0)
+  }
+})
+
+test('steering away from a sustained wall scrape releases the car on either side', () => {
+  const p = circuit.sample(1300)
+  for (const side of [-1, 1]) {
+    let hits = 0
+    const car = new Vehicle(spec)
+    const run = new TimeTrial(car, circuit, () => hits++)
+    car.reset(p.x + side * 7 * p.nx, p.z + side * 7 * p.nz, p.yaw - side * Math.PI / 3)
+    run.road = circuit.locate(car.x, car.z)
+    advance(run, 4 / stepSize, gas)
+    assert.ok(hits > 0 && car.damage > 0)
+    const damage = car.damage
+    advance(run, 3 / stepSize, { ...gas, steer: side })
+    assert.equal(car.damage, damage)
+    assert.ok(car.forwardSpeed > 5)
+    assert.ok(run.road.barrier - Math.abs(run.road.lateral) > spec.length / 2 + 1)
+  }
+})
+
+test('a narrowing runoff deflects a car travelling parallel to the straight', () => {
+  const p = circuit.sample(1300)
+  const car = new Vehicle(spec)
+  const run = new TimeTrial(car, circuit)
+  car.reset(p.x + 10 * p.nx, p.z + 10 * p.nz, p.yaw)
+  run.road = circuit.locate(car.x, car.z)
+  car.gear = 3
+  car.vx = p.nz * 120 / 3.6
+  car.vz = -p.nx * 120 / 3.6
+  advance(run, 2 / stepSize, gas)
+  assert.ok(car.damage > 0 && car.damage < .1)
+  assert.ok(car.vx * p.nx + car.vz * p.nz < -1)
+  assert.ok(run.road.lateral < 8)
+  assert.ok(car.speed * 3.6 > 120)
+})
+
+test('reversing past the grid and driving back over it cannot score a lap', t => {
+  useStorage(t)
+  const run = new TimeTrial(new Vehicle(spec), circuit)
+  advance(run, 240, { brake: 1 })
+  assert.ok(run.distance < -2 && run.wrong)
+  assert.ok(run.road.s > circuit.length - 10)
+  advance(run, 210, gas)
+  assert.ok(run.distance > 0 && run.distance < 10 && !run.wrong)
+  assert.equal(run.lap, 1)
+  assert.equal(run.best, Infinity)
+  assert.equal(run.ghost.length, 0)
+})
+
+// Repeat timing lines on a straight so replay can be compared against an
+// uninterrupted trajectory. The full circuit is exercised in lap.test.js.
+const strip = {
+  length: 120,
+  locate(x, z) {
+    const s = ((-z % this.length) + this.length) % this.length
+    return { s, lateral: x, halfWidth: 5, barrier: 11, nx: 1, nz: 0, grip: 1 }
+  },
+}
+
+test('a saved ghost interpolates through the final partial sample and is weather-specific', t => {
+  useStorage(t)
+  const run = new TimeTrial(new Vehicle(spec), strip)
+  const z = [0]
+  for (let i = 0; i < 1200 && run.lap === 1; i++) {
+    run.step(gas)
+    z.push(run.car.z)
+  }
+  const finishTick = z.length - 1
+  assert.equal(run.lap, 2)
+  assert.notEqual(finishTick % 12, 0)
+  const retry = new TimeTrial(new Vehicle(spec), strip)
+  assert.equal(retry.best, finishTick * stepSize)
+  const ghost = {}
+  assert.equal(retry.replay(ghost), false)
+  for (let tick = 1; tick <= finishTick; tick++) {
+    retry.step({ throttle: 0.2 })
+    assert.equal(retry.replay(ghost), true)
+    // Linear interpolation of samples at 10 Hz plus centimetre rounding.
+    assert.ok(Math.abs(ghost.z - z[tick]) < 0.025)
+  }
+  assert.ok(Math.abs(ghost.z - z[finishTick]) < 0.006)
+  retry.step(gas)
+  assert.equal(retry.replay(ghost), false)
+  retry.car.wetness = 1
+  retry.reset()
+  assert.equal(retry.best, Infinity)
+  assert.equal(retry.ghost.length, 0)
+})
+
+test('an excursion invalidates only that lap and never saves its time or ghost', t => {
+  useStorage(t)
+  const run = new TimeTrial(new Vehicle(spec), strip)
+  run.car.x = 7
+  run.step(gas)
+  assert.equal(run.invalid, true)
+  run.car.x = 0
+  for (let i = 0; i < 1200 && run.lap === 1; i++) run.step(gas)
+  assert.equal(run.lap, 2)
+  assert.equal(run.invalid, false)
+  assert.equal(run.best, Infinity)
+  assert.equal(run.ghost.length, 0)
+  for (let i = 0; i < 1200 && run.lap === 2; i++) run.step(gas)
+  assert.equal(run.lap, 3)
+  assert.ok(Number.isFinite(run.best) && run.ghost.length > 0)
+})
+
+test('grip and kerb response follow the individual tire contacts at the edge', () => {
+  const car = new Vehicle(spec), trial = new TimeTrial(car, circuit)
+  function probe(s, lateral) {
+    const p = circuit.sample(s)
+    car.reset(p.x + lateral * p.nx, p.z + lateral * p.nz, p.yaw)
+    trial.road = circuit.locate(car.x, car.z)
+    trial.step(gas)
+  }
+  probe(1400, 5)
+  assert.equal(car.surfaceGrip, (1 + .55) / 2)
+  assert.equal(car.kerbLoad, 0)
+  probe(263, 6.5)
+  assert.equal(car.kerbLoad, .5)
+  probe(263, -13)
+  assert.equal(car.surfaceGrip, .46)
+  assert.equal(car.kerbLoad, 0)
+  probe(263, 0)
+  assert.equal(car.surfaceGrip, 1)
+})

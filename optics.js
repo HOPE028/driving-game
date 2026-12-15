@@ -1,0 +1,151 @@
+import * as T from 'three'
+
+// Reuse a low-resolution rear camera for the mirrors and the clear coat.
+// Only update it when the car moves. A mip chain blurs the paint reflections.
+export function rearView(){
+  const target=new T.WebGLRenderTarget(384,216,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
+  const camera=new T.PerspectiveCamera(78,16/9,.1,1100)
+  let lastYaw=999,lastX=999,lastZ=999,elapsed=1
+  return {target,
+    update(renderer,world,view,car,dt){
+      elapsed+=dt
+      if(elapsed<.064||Math.abs(car.x-lastX)+Math.abs(car.z-lastZ)+Math.abs(car.yaw-lastYaw)<.002)return
+      elapsed=0;lastX=car.x;lastZ=car.z;lastYaw=car.yaw
+      const s=Math.sin(car.yaw),c=Math.cos(car.yaw)
+      camera.position.set(car.x+1.9*s,1.2,car.z+1.9*c)
+      camera.rotation.set(-.036,car.yaw+Math.PI,0,'YXZ')
+      view.root.visible=false
+      renderer.setRenderTarget(target)
+      renderer.render(world.scene,camera)
+      renderer.setRenderTarget(null)
+      view.root.visible=true
+    }
+  }
+}
+
+export function lacquer(m,feed){
+  m.onBeforeCompile=shader=>{
+    shader.uniforms.roadFeed=feed.tex
+    shader.uniforms.driveMode=feed.drive
+    shader.vertexShader='varying vec3 bodyPoint;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nbodyPoint=position;')
+    shader.fragmentShader='varying vec3 bodyPoint;uniform sampler2D roadFeed; uniform float driveMode;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+      float ao=smoothstep(.13,.86,bodyPoint.y);
+      outgoingLight*=.68+.32*ao;
+      if(driveMode>.5){
+        vec3 reflected=reflect(-normalize(vViewPosition),normal);
+        float facing=smoothstep(.21,.76,reflected.z);
+        vec2 xy=reflected.xy/vec2(2.88,1.61)/max(.22,reflected.z);
+        vec2 coords=vec2(.5,.52)+xy;
+        vec3 behind=textureLod(roadFeed,clamp(coords,.0,1.),1.85).rgb;
+        float fresnel=pow(1.-abs(dot(normalize(vViewPosition),normal)),3.);
+        outgoingLight=outgoingLight*(.82-.11*facing)+behind*(.17+.63*fresnel)*facing;
+      }
+      #include <opaque_fragment>
+    `)
+  }
+}
+export function mirrorGlass(mesh,tex,side){
+  const pos=mesh.geometry.attributes.position
+  const uv=new T.BufferAttribute(new Float32Array(pos.count*2),2)
+  const raw=[]
+  for(let i=0;i<pos.count;i++){
+    const x=pos.getX(i)
+    const sx=side?x-Math.sign(x)*.914:x+.017
+    raw.push([sx,pos.getY(i)])
+  }
+  const ys=raw.map(v=>v[1]),bottom=Math.min(...ys),height=Math.max(...ys)-bottom
+  for(let i=0;i<pos.count;i++){
+    const x=pos.getX(i),[u,v]=raw[i]
+    uv.setXY(i,.5+u*(side?1.81:2.59)+(side?.278*Math.sign(x):0),.42+.28*(v-bottom)/height)
+  }
+  mesh.geometry.setAttribute('uv',uv)
+  mesh.material=new T.MeshBasicMaterial({map:tex,color:0xc0cede,side:T.DoubleSide})
+}
+
+export function sunShadow(){
+  // Silhouette projected onto the flat road along the afternoon sun.
+  const samples=[]
+  for(const s of [-1,1]){
+    for(const [x,y,z] of [[.84,.34,-2.25],[.95,.77,-1.48],[.94,.3,1.82],[.91,1.01,1.95],[.825,.62,2.32],[.65,1.33,-.25],[.66,1.31,.7],[1.02,1,-.56],[.92,.15,1.39],[.92,.15,-1.39]])samples.push({x:x*s,y,z})
+  }
+  const geometry=new T.BufferGeometry()
+  const pos=new T.BufferAttribute(new Float32Array(samples.length*9),3).setUsage(T.DynamicDrawUsage)
+  geometry.setAttribute('position',pos)
+  const mat=new T.MeshBasicMaterial({color:0x080e19,transparent:true,opacity:.41,side:T.DoubleSide,depthWrite:false})
+  mat.forceSinglePass=true
+  const mesh=new T.Mesh(geometry,mat);mesh.frustumCulled=false
+  const projected=samples.map(()=>({}))
+  const cross=(a,b,c)=>(b.x-a.x)*(c.z-a.z)-(b.z-a.z)*(c.x-a.x)
+  return {mesh,pose(car){
+    mesh.visible=!car.wetness
+    if(!mesh.visible)return
+    const s=Math.sin(car.yaw),c=Math.cos(car.yaw)
+    mesh.position.set(car.x,.01,car.z)
+    for(let i=0;i<samples.length;i++){
+      const {x,y,z}=samples[i]
+      projected[i].x=x*c+z*s+y*.88;projected[i].z=-x*s+z*c+y*.647
+    }
+    projected.sort((a,b)=>a.x-b.x||a.z-b.z)
+    const hull=[]
+    for(const points of [projected,[...projected].reverse()]){
+      const n=hull.length
+      for(const p of points){
+        while(hull.length>=n+2&&cross(hull.at(-2),hull.at(-1),p)<=0)hull.pop()
+        hull.push(p)
+      }
+      hull.pop()
+    }
+    for(let i=0;i<hull.length;i++){
+      const a=hull[i],b=hull[(i+1)%hull.length]
+      pos.setXYZ(3*i+1,a.x,0,a.z);pos.setXYZ(3*i+2,b.x,0,b.z)
+    }
+    geometry.setDrawRange(0,hull.length*3);pos.needsUpdate=true
+  }}
+}
+
+export function makePlate(){
+  const canvas=document.createElement('canvas')
+  canvas.width=512;canvas.height=166
+  const ctx=canvas.getContext('2d')
+  ctx.fillStyle='#080a10';ctx.fillRect(0,0,512,166);ctx.strokeStyle='#565966';ctx.lineWidth=6;ctx.strokeRect(6,6,500,154)
+  ctx.fillStyle='#ed2439';ctx.transform(1,0,-.32,1,25,0)
+  ctx.fillRect(64,40,24,86);ctx.fillRect(98,40,24,86)
+  ctx.fillStyle='#edf1f9';ctx.font='900 119px "Arial Black",Arial';ctx.fillText('APEX',137,128,315)
+  const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace
+  const plate=new T.Mesh(new T.PlaneGeometry(.36,.117),new T.MeshBasicMaterial({map}))
+  plate.rotation.y=Math.PI;plate.position.set(0,.53,-2.341)
+  return plate
+}
+
+// Pick the light clusters in the supplied exterior atlas by their location.
+// The original lens, recess and projector geometry remains intact.
+export function lampInserts(material){
+  const stopping={value:0}
+  material.onBeforeCompile=shader=>{
+    shader.uniforms.stopping=stopping
+    shader.vertexShader='varying vec3 bulb;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nbulb=position;')
+    shader.fragmentShader='varying vec3 bulb;uniform float stopping;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+      vec3 p=vec3(abs(bulb.x),bulb.y,bulb.z);
+      if(p.z>1.8){
+        float dip=distance(p,vec3(.631,.668,1.985));
+        float row=.345+(p.x-.725)*.071;
+        float y=abs(p.y-row);
+        float led=distance(p.xz,vec2(.725,2.126));
+        float strip=step(.623,p.x)*step(p.x,.822)*step(led,.113)*step(y,.029);
+        float brightness=(1.-smoothstep(.037,.046,dip))*1.2+strip*1.95;
+        outgoingLight+=vec3(.69,.88,1.)*brightness*smoothstep(.26,.68,diffuseColor.g+.09);
+      }
+      if(p.z< -2.05){
+        float outer=length((p.xy-vec2(.687,.870))*vec2(.94,1.));
+        float inner=length((p.xy-vec2(.480,.849))*vec2(.955,1.));
+        float lens=min(outer/.095,inner/.074);
+        if(lens<1.){
+          outgoingLight*=vec3(.48,.23,.24);
+          outgoingLight+=vec3(1.,.004,.009)*(.09+stopping*.5+smoothstep(.58,.81,lens)*(.25+stopping*1.6));
+        }
+      }
+      #include <opaque_fragment>
+    `)
+  }
+  return stopping
+}

@@ -1,0 +1,174 @@
+import * as THREE from 'three';
+import { randomSequence } from './scenery.js';
+
+// Low spatial frequencies control how much water pools. Shorter waves
+// perturb the reflection. Reuse the same tile everywhere in world space.
+function surfaceNoise() {
+  const N=256, random=randomSequence(892);
+  const rgba=new Uint8Array(N*N*4);
+  for (let i=0;i<N*N;i++) {
+    rgba[i*4+1]=random()*256;
+    rgba[i*4+2]=random()*256;
+    rgba[i*4+3]=255;
+  }
+  for (const [n,gain] of [[4,127],[16,74],[64,54]]) {
+    const source=Float32Array.from({length:n*n},random);
+    for(let y=0; y<N; y++) {
+      const y0=Math.floor(y*n/N), y1=(y0+1)%n, dy=y*n/N-y0;
+      for(let x=0; x<N; x++) {
+        const x0=Math.floor(x*n/N), x1=(x0+1)%n, dx=x*n/N-x0;
+        const a=source[y0*n+x0]*(1-dx)+source[y0*n+x1]*dx;
+        const b=source[y1*n+x0]*(1-dx)+source[y1*n+x1]*dx;
+        rgba[(y*N+x)*4]+=gain*(a*(1-dy)+b*dy);
+      }
+    }
+  }
+  const t=new THREE.DataTexture(rgba,N,N);
+  t.generateMipmaps=true;
+  t.minFilter=THREE.LinearMipmapLinearFilter;
+  t.magFilter=THREE.LinearFilter;
+  t.wrapS=t.wrapT=THREE.RepeatWrapping;
+  t.needsUpdate=true;
+  return t;
+}
+
+function shaderFor(uniforms) {
+  return shader => {
+    Object.assign(shader.uniforms,uniforms);
+    const varying = 'varying vec3 roadPosition;\n';
+    shader.vertexShader = varying + shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\nroadPosition = position;');
+    shader.fragmentShader = varying + `
+      uniform bool rain;
+      uniform float rippleTime;
+      uniform mat4 mirrorProjection;
+      uniform sampler2D water;
+      uniform sampler2D reflection;
+      uniform vec4 lampHits;
+      uniform vec3 lampStreak;
+      float reflectedLamp(vec2 distanceToLight, vec2 jitter, float pool) {
+        vec2 axis = lampStreak.xy;
+        float along = dot(distanceToLight,axis);
+        float across = dot(distanceToLight,vec2(-axis.y,axis.x));
+        across += jitter.x*(.16-.11*pool);
+        along += jitter.y*.34;
+        float spread = 5.2+1.7*pool;
+        float core = exp2(-across*across*spread*spread-along*along*4.3);
+        float spill = exp2(-across*across*13.0-along*along*.97);
+        return core*.63+spill*.37;
+      }
+    ` + shader.fragmentShader.replace('#include <opaque_fragment>', `
+      vec3 eye = normalize(cameraPosition-roadPosition);
+      float grazing = clamp(1.0-abs(eye.y),0.0,1.0);
+      if(rain) {
+        vec2 uv = roadPosition.xz*.0625;
+        vec3 waterSample = texture2D(water,uv).rgb;
+        vec2 drops = texture2D(water,uv*4.2+vec2(.031,-.017)*rippleTime).gb;
+        float pool = smoothstep(.51,.72,waterSample.r+.08*(waterSample.g-.5));
+        vec4 clip = mirrorProjection * vec4(roadPosition,1.0);
+        vec2 reflectedUV = clip.xy/clip.w*.5+.5;
+        vec2 offset = (waterSample.gb-.5)*.028+(drops-.5)*.018;
+        reflectedUV += offset * (1.0-pool*.8);
+        vec3 reflected = textureLod(reflection, reflectedUV, 2.75-2.6*pool).rgb;
+        float fresnel = .025+.975*pow(grazing,5.0);
+        float strength = (.04+fresnel*.55) * (.52+.47*pool) + .16*pool;
+        vec3 tar = outgoingLight * vec3(.31,.36,.41) * (1.0-.44*pool);
+        outgoingLight = mix(tar,reflected,strength);
+        // A low-cost approximation to a moving light reflection. Restrict
+        // the two glossy streaks to the patch immediately behind the car.
+        vec2 delta = roadPosition.xz-lampHits.xy;
+        if(lampStreak.z>0.0 && dot(delta,delta)<16.0) {
+          vec2 jitter=waterSample.gb+drops-.999;
+          float glow=reflectedLamp(delta,jitter,pool)
+                    +reflectedLamp(roadPosition.xz-lampHits.zw,jitter,pool);
+          glow *= lampStreak.z*(.42+.58*pool)*(.38+waterSample.b);
+          outgoingLight += vec3(.96,.014,.005)*glow;
+        }
+      } else {
+        // A broad glint at grazing angles on dry, rough aggregate.
+        float sky = pow(grazing,4.0);
+        float sunlight = pow(max(0.0,dot(eye,vec3(.806,0.0,.591))),6.0);
+        outgoingLight += sky*(vec3(.025,.032,.043)+sunlight*vec3(.086,.066,.043));
+      }
+      #include <opaque_fragment>
+    `);
+  };
+}
+
+export function bindWeather(scene,meshes) {
+  const uniforms={
+    rain:{value:false}, rippleTime:{value:0}, mirrorProjection:{value:new THREE.Matrix4()},
+    water:{value:null}, reflection:{value:null},
+    lampHits:{value:new THREE.Vector4()}, lampStreak:{value:new THREE.Vector3()},
+  };
+  meshes.road.material.onBeforeCompile=shaderFor(uniforms);
+  // Only static geometry above the road enters the mirror pass. Shares
+  // geometry and materials with the main scene. No duplicate car or rain.
+  const reflected=new THREE.Scene();
+  reflected.background=new THREE.Color(0xb3bec8);
+  for(const k of ['trees','props','metal','signs','fence']) reflected.add(meshes[k].clone());
+  const mirror=new THREE.PerspectiveCamera();
+  mirror.matrixAutoUpdate=false;
+  const prior=scene.onBeforeRender;
+  let target;
+  let lamps;
+  function setRearLights(x,z,yaw,braking) {
+    const sx=Math.sin(yaw), sz=Math.cos(yaw);
+    lamps={x:x+2.25*sx,z:z+2.25*sz,sx,sz,braking};
+  }
+  function projectLamps(camera) {
+    if(!lamps) return;
+    const {x,z,sx,sz,braking}=lamps;
+    const e=camera.matrixWorld.elements;
+    const dx=e[12]-x,dz=e[14]-z,d=Math.max(.01,Math.hypot(dx,dz));
+    const visible=THREE.MathUtils.smoothstep((dx*sx+dz*sz)/d,.12,.68);
+    // Intersection of the ray to a virtual emitter below the road.
+    const t=.84/(Math.max(.1,e[13])+.84);
+    const cx=x+dx*t, cz=z+dz*t, width=.667*(1-t);
+    uniforms.lampHits.value.set(cx+sz*width,cz-sx*width,cx-sz*width,cz+sx*width);
+    uniforms.lampStreak.value.set(dx/d,dz/d,visible*(braking ? .93 : .22));
+  }
+  scene.onBeforeRender=function(renderer,activeScene,camera,...rest) {
+    prior.call(this,renderer,activeScene,camera,...rest);
+    if(!uniforms.rain.value) return;
+    projectLamps(camera);
+    if(!target) {
+      target=new THREE.WebGLRenderTarget(512,288,{
+        generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter,
+      });
+      uniforms.reflection.value=target.texture;
+      uniforms.water.value=surfaceNoise();
+    }
+    // Reflect in y=0 then flip the camera up vector for a right-handed
+    // basis. Project back onto the road with the same matrix.
+    mirror.matrix.copy(camera.matrixWorld);
+    const e=mirror.matrix.elements;
+    for(const i of [1,5,9,13])e[i]*=-1;
+    for(const i of [4,5,6])e[i]*=-1;
+    mirror.projectionMatrix.copy(camera.projectionMatrix);
+    mirror.projectionMatrixInverse.copy(camera.projectionMatrixInverse);
+    mirror.updateMatrixWorld(true);
+    uniforms.mirrorProjection.value.multiplyMatrices(mirror.projectionMatrix,mirror.matrixWorldInverse);
+    uniforms.rippleTime.value=performance.now()*.001;
+    reflected.fog=scene.fog;
+    const previous=renderer.getRenderTarget();
+    renderer.setRenderTarget(target);
+    renderer.render(reflected,mirror);
+    renderer.setRenderTarget(previous);
+  };
+
+  const wetTints={
+    grass:0xb9c8c0, grit:0xb3bfc9, trees:0xa9bfce, props:0xc3d0de,
+    signs:0xd2dbe5, metal:0xc3d0dd, fence:0xc7d5e4, paint:0xc6d3df,
+  };
+  function setWet(wet) {
+    uniforms.rain.value=!!wet;
+    for(const [key,color] of Object.entries(wetTints)) {
+      meshes[key].material.color.setHex(wet ? color : 0xffffff);
+    }
+    meshes.shade.material.opacity=wet ? .46 : 1;
+    meshes.shadows.material.opacity=wet ? .09 : .36;
+    meshes.rubber.material.opacity=wet ? .67 : 1;
+  }
+  return {setWet,setRearLights};
+}

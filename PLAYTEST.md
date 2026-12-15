@@ -1,0 +1,58 @@
+# Playtest log
+
+The game ran in locally installed Chrome with an Apple M3 Metal renderer at a 1440 × 900 CSS viewport. These results describe this machine, build and workload. The game can reduce internal resolution to protect frame rate. Tests used a fresh browser profile.
+
+## Handling, scale and direct GLB loading
+
+A dry run of the 2,045 m layout finished in **1:25.167** with the original supplied GLB rigged at load time. The automated keyboard driver peaked at 188.7 km/h. It recorded a valid ghost and stayed within 41% of the distance from centerline to track edge. Frame rate averaged 59.29 FPS. The 95th percentile interval was 19.2 ms.
+
+- The rendered car measures 4.70 m long. The 1,024 road segments cover 2,044.93 m measured as straight chords. Sampling the curves every 10 cm gives 2,045.00 m.
+- At a displayed 100 km/h, 100 m takes 3.60 s. The first straight’s 150 m, 100 m and 50 m boards are at 62 m, 112 m and 162 m from the grid. The camera widens and moves lower as speed builds. No distance multiplier is applied.
+- In separate browser recovery scenarios, the car started stationary on the left at 1,300 m on grass and 1,688 m on gravel. Holding W and steering right to rejoin gave 36 → 69 km/h on grass and 29 → 45 km/h on gravel at 2 → 4 seconds. Both returned to the road by six seconds without damage. The lap was correctly invalidated.
+- On uniform grass, holding full gas and steering from rest previously produced 20 → 16 → 7 km/h at 2, 4 and 6 s. The revised response gave 26 → 37 → 42 km/h. Gravel changed from 17 → 15 → 5 to 22 → 32 → 35 km/h. The handling tests also exercise wet tires, traction control off and wall contact.
+
+## Earlier browser sessions
+
+The automated driver in [tests/browser.mjs](tests/browser.mjs) sends digital keyboard inputs, reacting to the actual car position and track curvature. It does not teleport the car, write velocities or replace the integrator. Times are standing-start laps. FPS is the number of frame intervals divided by elapsed wall time, including screenshots during the lap where specified.
+
+| Session | Clean lap | Peak | Mean FPS | 95th percentile frame interval |
+| --- | ---: | ---: | ---: | ---: |
+| Dry, before live mirrors | 1:25.100 | 189.3 km/h | 59.93 | 17.5 ms |
+| Dry, mirrors and screenshots | 1:25.125 | 189.4 km/h | 58.43 | 19.2 ms |
+| Rain, mirrors and screenshots | 1:40.300 | 175.4 km/h | 58.26 | 19.7 ms |
+| Dry run before handling changes | 1:25.133 | 189.2 km/h | 59.71 | 18.4 ms |
+
+The first run exposed a frame-time spike when smoke first appeared. The game now prepares the smoke and road programs under the loading screen. The later passes added a rear camera shared by the clear coat and mirrors, projected car shadows and instrument animation. Ghost playback was checked on lap two. The final optimization merges the ghost shell into a depth pass and a single translucent draw, isolates its geometry from impact damage and skips hidden dashboard parts in chase mode.
+
+## Driving and interface
+
+- Accelerated, shifted, turned and used Space at speed. A captured slide reached 24° at 88 km/h, leaving tire marks and smoke. Releasing the handbrake restored rear-wheel rotation.
+- Struck a barrier, checked damage and reset the run. Fixed stale post-impact speed and the direction of yaw from an oblique impact. Added regression checks for both.
+- Started, paused, resumed, returned to the garage, switched paint and weather, orbited the car and switched to the right-hand-drive cockpit. Checked desktop and portrait/landscape phone layouts.
+- Verified per-weather ghost records and fixed interpolation across the last fraction of the recording interval. Reverse crossings and out-of-bounds laps cannot set a best time.
+- Tested simulated controllers, device selection, shared axes and reversed pedals. No physical wheel, pedal set or force feedback was tested. A separate offline Web Audio test exercised idle, acceleration, shifts, drifting, curb noise, off-track noise, an impact and muting.
+
+## Physics checks
+
+The [Node tests](tests/) exercise the 120 Hz simulation independently of rendering. A different steering and braking strategy from the real-time browser test completed a dry lap in 81.39 s and a wet lap in 95.67 s. Example simulation results include a 3.24 s launch to 100 km/h, a 33.52 m dry ABS stop from 100 km/h and a 45.52 m wet ABS stop. These are estimates from the model. Tire, suspension and collision responses have not been calibrated against instrumented real-car runs.
+
+## Repeatable browser checks
+
+Screenshots stay in the local `screenshots/` directory. The speed check sets up a rolling start in third gear, controls the gas pedal and uses wall-clock timestamps at measured world coordinates. It compares physical displacement, the displayed speed and projected lap distance. Use a fresh page for each check.
+
+For a repeatable test, start the server and call `lapTest` on a fresh Playwright page. Use `output: false` to time uninterrupted driving. A typical script, run from this directory where Playwright is already available, follows.
+
+```js
+import { chromium } from 'playwright'
+import { lapTest, speedTest } from './tests/browser.mjs'
+const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-gpu'] })
+try {
+  const page = await browser.newPage({viewport:{width:1440, height:900}})
+  await page.goto('http://127.0.0.1:8085/')
+  console.log(await speedTest(page))
+  await page.reload()
+  console.log(await lapTest(page, { rain: false, output: false }))
+} finally {
+  await browser.close()
+}
+```

@@ -1,0 +1,65 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { CARS } from '../cars.js'
+import { Vehicle } from '../physics.js'
+import * as track from '../layout.js'
+import { stepSize } from '../session.js'
+import { RideMotion } from '../motion.js'
+
+test('roughness follows tire contact, kerbs lift the body and impacts settle at rest', () => {
+  const car = new Vehicle(CARS[0]), road = track.locate(0, 0)
+  const full = new RideMotion(), half = new RideMotion()
+  car.speed = 25
+  let peak = 0
+  for (let i = 0; i < 240; i++) {
+    car.z -= car.speed * stepSize
+    car.surfaceGrip = .46
+    full.step(car, road, track, 6.5, stepSize)
+    car.surfaceGrip = .73
+    half.step(car, road, track, 6.5, stepSize)
+    assert.ok(Math.abs(full.heave - 2 * half.heave) < 1e-9)
+    peak = Math.max(peak, Math.abs(full.heave))
+  }
+  assert.ok(peak > .002 && peak < .008)
+  car.kerbLoad = .5
+  for (let i = 0; i < 24; i++) full.step(car, road, track, 6.5, stepSize)
+  assert.ok(full.heave > .004)
+  car.speed = 0
+  full.impact(1)
+  full.step(car, road, track, 6.5, stepSize)
+  assert.ok(full.jolt > .005)
+  for (let i = 0; i < 120; i++) full.step(car, road, track, 6.5, stepSize)
+  assert.ok(Math.abs(full.heave) + Math.abs(full.jolt) < 1e-6)
+})
+
+test('a shallow angle beside the pit wall keeps the chase distance and eases out', () => {
+  const car = new Vehicle(CARS[0]), ride = new RideMotion()
+  car.reset(8.1, -60, .18)
+  const road = track.locate(car.x, car.z), distance = 6.5
+  for (let i = 0; i < 120; i++) ride.step(car, road, track, distance, stepSize)
+  const x = distance * Math.sin(ride.followYaw) - ride.insetX
+  const z = distance * Math.cos(ride.followYaw) - ride.insetZ
+  assert.ok(car.x + x < road.barrier - .35)
+  assert.ok(Math.hypot(x, z) > .98 * distance)
+  const before = ride.insetX
+  car.x = 0
+  const straight = track.locate(car.x, car.z)
+  ride.step(car, straight, track, distance, stepSize)
+  assert.ok(ride.insetX > .8 * before && ride.insetX < before)
+  for (let i = 0; i < 90; i++) ride.step(car, straight, track, distance, stepSize)
+  assert.ok(ride.insetX < .001)
+})
+
+test('the chase arm stays inside its own wall beside the parallel infield straight', () => {
+  const car = new Vehicle(CARS[0]), ride = new RideMotion()
+  const p = track.sample(1001), side = p.right - 2.5, distance = 6.65
+  car.reset(p.x + p.nx * side, p.z + p.nz * side, p.yaw + Math.PI / 2)
+  const road = track.locate(car.x, car.z)
+  ride.followYaw = car.yaw
+  ride.step(car, road, track, distance, stepSize)
+  const x = car.x + distance * Math.sin(car.yaw) - ride.insetX
+  const z = car.z + distance * Math.cos(car.yaw) - ride.insetZ
+  const end = track.locate(x, z)
+  assert.ok(Math.abs(end.s - p.s) < .2)
+  assert.ok(end.lateral < end.barrier - .35)
+})

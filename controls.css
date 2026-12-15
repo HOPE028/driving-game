@@ -1,0 +1,81 @@
+.hardware {
+  border-top: 1px solid #ffffff26;
+  padding-top: 16px;
+  margin-top: 18px;
+  color: #eff2f7;
+  font: 500 13px/1.4 system-ui, sans-serif;
+  text-align: left;
+  letter-spacing: normal;
+  text-transform: none;
+}
+.hardware [hidden] { display: none; }
+.hardware .hw-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+}
+.hardware .hw-top strong { font-size: 15px; font-weight: 650; }
+.hardware .hw-top span { color: #b3bdce; font-size: 12px; }
+.hardware .hw-top .hw-live { color: #8beac3; }
+.hardware p { margin: 7px 0 10px; color: #b3bdce; font: inherit; }
+.hardware button, .hardware select {
+  appearance: auto;
+  margin: 0;
+  box-sizing: border-box;
+  width: 100%;
+  height: auto;
+  min-height: 34px;
+  padding: 6px 10px;
+  border: 1px solid #ffffff1c;
+  border-radius: 5px;
+  background: #242b37;
+  color: inherit;
+  font: inherit;
+  letter-spacing: normal;
+  text-transform: none;
+  cursor: pointer;
+}
+.hardware button { display: flex; gap: 5px; align-items: center; justify-content: space-between; }
+.hardware button:hover, .hardware select:hover { background: #323b4b; }
+.hardware select { margin-top: 10px; text-overflow: ellipsis; }
+.hardware b { color: #fff; font-weight: 650; }
+.hardware .hw-meters {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  margin: 10px 0;
+  color: #b3bdce;
+  font-size: 11px;
+}
+.hardware .hw-meters > div > div {
+  position: relative;
+  overflow: hidden;
+  height: 4px;
+  background: #ffffff2b;
+  border-radius: 3px;
+  margin-top: 4px;
+}
+.hardware .hw-meters i { position: absolute; top: 0; bottom: 0; width: 0; background: #ff373b; }
+.hardware .hw-meters > div:first-child > div { background: linear-gradient(90deg, #ffffff2b 49%, #fff 49% 51%, #ffffff2b 51%); }
+.hardware summary { cursor: pointer; padding-block: 4px; font-weight: 650; }
+.hardware .hw-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+  font-size: 12px;
+}
+.hardware .hw-grid label {
+  display: block;
+  align-self: center;
+  color: #b3bdce;
+  margin-top: 6px;
+}
+.hardware .hw-grid output { float: right; color: #fff; }
+.hardware .hw-grid input { margin: 4px 0 0; width: 100%; accent-color: #ff373b; }
+.hardware .hw-restore, .hardware .hw-stop { justify-content: center; }
+.hardware .hw-restore { margin-top: 6px; }
+@media (max-width: 440px) {
+  .hardware .hw-grid button { flex-direction: column; gap: 2px; justify-content: center; }
+}

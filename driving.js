@@ -1,0 +1,143 @@
+import {rearView,sunShadow} from './optics.js'
+import * as T from 'three'
+import {environment,contactShadow} from './vehicle-view.js'
+import {createCircuit} from './circuit.js'
+import {atmosphere,tireEffects} from './effects.js'
+import {TimeTrial,stepSize,lapTime} from './session.js'
+import {Vehicle} from './physics.js'
+import {RideMotion} from './motion.js'
+
+export function createWorld(renderer){
+  const scene=new T.Scene()
+  scene.environment=environment(renderer,false)
+  const camera=new T.PerspectiveCamera(57,innerWidth/innerHeight,.12,1150)
+  const track=createCircuit(scene),weather=atmosphere(scene),tires=tireEffects(scene)
+  const rear=rearView(),sun=sunShadow()
+  scene.add(sun.mesh)
+  return {renderer,scene,camera,track,weather,tires,rear,sun}
+}
+
+function ghostCar(view){
+  // Keep only the exterior. Copy positions so that a dent to the player
+  // never deforms the recorded car. Two draws including a depth prepass.
+  const group=new T.Group()
+  const material=new T.MeshLambertMaterial({color:0x7edcf9,emissive:0x235274,transparent:true,depthWrite:false,opacity:.4})
+  const solid=new T.MeshBasicMaterial({colorWrite:false})
+  const coords=[],normals=[],indices=[]
+  const pos=new T.Vector3(),norm=new T.Vector3(),matrix=new T.Matrix4()
+  view.root.updateMatrixWorld(true)
+  view.root.traverse(m=>{
+    if(!m.isMesh||!(m.name.startsWith('Body_')||m.name.includes('Wheel')||m.parent.name.includes('Wheel')||m.material.name==='Glass'))return
+    const g=m.geometry,a=g.attributes.position,n=g.attributes.normal
+    const offset=coords.length/3
+    matrix.copy(view.root.matrixWorld).invert().multiply(m.matrixWorld)
+    for(let i=0;i<a.count;i++){
+      pos.fromBufferAttribute(a,i).applyMatrix4(matrix)
+      norm.fromBufferAttribute(n,i).transformDirection(matrix)
+      coords.push(pos.x,pos.y,pos.z)
+      normals.push(norm.x,norm.y,norm.z)
+    }
+    for(let i=0;i<(g.index?.count??a.count);i++)indices.push(offset+(g.index?g.index.getX(i):i))
+  })
+  const shell=new T.BufferGeometry()
+  shell.setAttribute('position',new T.Float32BufferAttribute(coords,3))
+  shell.setAttribute('normal',new T.Float32BufferAttribute(normals,3))
+  shell.setIndex(indices)
+  const depth=new T.Mesh(shell,solid),visible=new T.Mesh(shell,material)
+  depth.renderOrder=9;visible.renderOrder=10
+  group.add(depth,visible)
+  group.visible=false
+  return {group,material}
+}
+const clamp=T.MathUtils.clamp
+// A lower, wider view brings the near asphalt and passing barriers into
+// frame. Move the chase camera in slightly so the car keeps its scale.
+// Smooth changes in speed independently of the suspension and contact jolts.
+const chaseDistance=flow=>6.33-1.04*flow
+export class Driving {
+  constructor(world,view,spec,sound,notify){
+    this.world=world;this.view=view;this.sound=sound;this.notify=notify
+    this.car=new Vehicle(spec)
+    this.trial=new TimeTrial(this.car,world.track,(x,z,speed,amount)=>{
+      sound.impact(speed)
+      view.dent(x,z,amount)
+      this.ride.impact(amount)
+    },(seconds,best,invalid)=>{
+      notify(invalid?'Lap invalid':(best?'New best  ':'Lap  ')+lapTime(seconds),3)
+    })
+    this.ghost=ghostCar(view)
+    this.replay={}
+    this.shadow=contactShadow()
+  }
+  start(options){
+    const {scene,track,tires,weather}=this.world
+    this.car.wetness=options.rain?1:0
+    this.trial.reset();this.view.reset();tires.reset()
+    scene.add(this.view.root,this.shadow,this.ghost.group)
+    this.view.driving(true)
+    this.shadow.material.opacity=options.rain?.54:.76
+    this.ride=new RideMotion()
+    this.accumulator=this.flow=0
+    this.ghost.group.visible=false
+    this.configure(options)
+    track.setWet(options.rain);weather.set(options.rain)
+    this.view.pose(this.car,this.ride)
+  }
+  configure(options){
+    this.car.abs=options.abs;this.car.tc=options.tc
+    this.car.manual=options.transmission==='manual'
+    this.cockpit=options.camera==='cockpit'
+    this.view.cockpit(this.cockpit)
+    this.showGhost=options.ghost
+  }
+  step(dt,input){
+    const {car,trial,world,view,ghost,replay,ride}=this
+    const {weather,tires,track,camera}=world
+    this.accumulator+=dt
+    while(this.accumulator>=stepSize){
+      trial.step(input);this.accumulator-=stepSize
+      const target=car.speed**2/(car.speed**2+24**2)
+      this.flow+=(target-this.flow)*(1-Math.exp(-6*stepSize))
+      ride.step(car,trial.road,track,chaseDistance(this.flow),stepSize)
+    }
+    view.pose(car,ride)
+    if(car.wetness)track.setRearLights(car.x,car.z,car.yaw,car.braking)
+    this.shadow.position.set(car.x,.014,car.z)
+    this.shadow.rotation.set(-Math.PI/2,car.yaw,0,'YXZ')
+    weather.step(dt)
+    world.sun.pose(car)
+    world.rear.update(world.renderer,world,view,car,dt)
+    tires.update(car,trial.road,dt)
+    this.sound.update(car,car.surfaceGrip)
+    ghost.group.visible=false
+    if(this.showGhost&&trial.replay(replay)){
+      const distance=Math.hypot(car.x-replay.x,car.z-replay.z)
+      if(distance>3&&distance<215){
+        ghost.group.visible=true
+        ghost.material.opacity=.52*clamp((distance-3)/4,0,1)
+        ghost.group.position.set(replay.x,.012,replay.z)
+        ghost.group.rotation.y=replay.yaw
+      }
+    }
+    const r=camera.aspect=innerWidth/innerHeight
+    if(this.cockpit){
+      const s=Math.sin(car.yaw),c=Math.cos(car.yaw)
+      camera.near=.035;camera.fov=Math.min(96,clamp(72/r**.44,58,96)+12*this.flow)
+      const x=.354+ride.roll,z=.173-ride.pitch
+      const y=1.157+ride.jolt+ride.heave-.354*ride.roll+.173*ride.pitch
+      camera.position.set(car.x+x*c+z*s,y,car.z+z*c-x*s)
+      camera.rotation.set(-.107-.48*ride.pitch,car.yaw+ride.glance,-.55*ride.roll,'YXZ')
+    }else{
+      camera.near=.115
+      camera.fov=Math.min(88,55+21*this.flow+Math.max(0,1.12-r)*29)
+      const distance=chaseDistance(this.flow)
+      const x=Math.sin(ride.followYaw)*distance-ride.insetX
+      const z=Math.cos(ride.followYaw)*distance-ride.insetZ
+      const reach=Math.min(1,Math.hypot(x,z)/distance)
+      const lift=1.2*(1-reach)**2,aim=(5+4*this.flow)*reach*reach/distance
+      camera.position.set(car.x+x,2.46-.76*this.flow+ride.jolt+.18*ride.heave+lift,car.z+z)
+      camera.lookAt(car.x-x*aim,.49,car.z-z*aim)
+    }
+    camera.updateProjectionMatrix()
+  }
+}

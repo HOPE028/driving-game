@@ -1,0 +1,150 @@
+// Tsukuba-inspired four-wheel course. Radii and arc distances based on the
+// circuit's own corner table, with estimated intermediate straight lengths.
+// https://www.tsukuba-circuit.jp/race/circuit-trial/pdf/4_rulebook2026.pdf#page=23
+// https://www.tsukuba-circuit.jp/guide/course-spec.html
+// [signed radius (right positive, zero = straight), distance] in metres.
+// Small adjustments to the final arc and straights close the tangent loop.
+const sections = [
+  [0, 212], [55, 37.41], [35, 89.49],
+  [0, 63], [-105, 44.90], [0, 50], [70, 37.87],
+  [0, 47.81825460934], [-27, 92.60], [0, 140], [35, 49.18],
+  [0, 99.45280421963], [-80, 73.72], [-170, 62.31],
+  [0, 56.21659915002], [25, 78.10], [105, 40.32],
+  [0, 437.75], [100, 165.07], [90, 97.792342021], [0, 70],
+];
+
+export const length = 2045;
+const count = 1024;
+const ds = length / count;
+const wrap = s => s - length * Math.floor(s / length);
+const mix = (a,b,t) => a + (b - a) * t;
+
+// s, track half-width, left and right wall offsets. Provide extra runoff
+// outside braking zones. The barrier meshes use the same values as collisions.
+const dimensions = [
+  [0,7.5,11,9.4], [125,7.5,11,9.4], [175,7.5,15,13],
+  [212,7.5,18,15], [280,6.5,27,13], [340,6.5,21,14],
+  [402,5,15,16], [467,5,13,14], [530,5.1,14,14],
+  [570,6.5,15,19], [622,6.5,13,23], [681,6.5,13,16],
+  [738,6.5,13,16], [813,6.5,20,13], [840,6.5,24,13],
+  [902,6.5,15,15], [965,6.5,15,17], [1020,5.25,13,10], [1055,5,12,10],
+  [1100,5,15,15], [1156,6.5,21,13], [1195,6.5,28,13],
+  [1240,5,20,14], [1280,5,14,13], [1340,5,14,10], [1390,5,14,10], [1460,5,14,14], [1610,5,13,15],
+  [1710,5.35,21,14], [1830,5.35,28,15], [1910,5.35,23,14],
+  [1975,7.5,14,11], [2010,7.5,11,9.4], [length,7.5,11,9.4],
+];
+
+export function kerb(s, side) {
+  return side === 1
+    ? (s > 223 && s < 333) || (s > 493 && s < 545) || (s > 652 && s < 704)
+      || (s > 816 && s < 873) || (s > 1028 && s < 1074)
+      || (s > 1162 && s < 1238) || (s > 1752 && s < 1968)
+    : (s > 317 && s < 379) || (s > 397 && s < 450) || (s > 575 && s < 673)
+      || (s > 865 && s < 914) || (s > 961 && s < 1039) || (s > 1224 && s < 1309)
+      || (s > 1937 && s < 2001);
+}
+
+export function gravel(s, side) {
+  return side === 1
+    ? (s > 549 && s < 682) || (s > 950 && s < 1040)
+    : (s > 193 && s < 345) || (s > 789 && s < 860)
+      || (s > 1141 && s < 1255) || (s > 1681 && s < 1955);
+}
+
+export function sample(distance) {
+  const s = wrap(distance);
+  let x = 0, z = 0, angle = 0, remaining = s;
+  for (const [radius, span] of sections) {
+    const step = Math.min(remaining, span);
+    if (!radius) {
+      x += Math.sin(angle) * step;
+      z -= Math.cos(angle) * step;
+    } else {
+      const next = angle + step / radius;
+      x += radius * (Math.cos(angle) - Math.cos(next));
+      z += radius * (Math.sin(angle) - Math.sin(next));
+      angle = next;
+    }
+    remaining -= step;
+    if (remaining <= 0) break;
+  }
+  const j = dimensions.findIndex(d => d[0] > s);
+  const a = dimensions[j-1], b = dimensions[j];
+  let t = (s-a[0]) / (b[0]-a[0]);
+  t = t*t*(3-2*t);
+  return {
+    s, x, z, yaw: -angle, nx: Math.cos(angle), nz: Math.sin(angle),
+    halfWidth: mix(a[1], b[1], t), left: mix(a[2], b[2], t), right: mix(a[3], b[3], t)
+  };
+}
+
+export const centerline = Array.from({length:count}, (_,i) => sample(ds*i));
+
+// Runoff widens and narrows, so the wall can be angled across the road.
+// Average adjacent segments at each vertex for continuous scrape contacts.
+function wallNormals(side) {
+  const width = side > 0 ? 'right' : 'left';
+  return centerline.map((_,i) => {
+    const a = centerline[(i-1) & (count-1)], b = centerline[(i+1) & (count-1)];
+    const dx = b.x-a.x + side*(b.nx*b[width]-a.nx*a[width]);
+    const dz = b.z-a.z + side*(b.nz*b[width]-a.nz*a[width]);
+    const scale = side/Math.hypot(dx,dz);
+    return {nx: -dz*scale, nz: dx*scale};
+  });
+}
+const leftWall = wallNormals(-1), rightWall = wallNormals(1);
+
+export function locate(x, z, hint, stayLocal = false) {
+  // Search locally at simulation frequency, globally on teleport or reset.
+  // A chase camera can extend beyond a wall while still following this road.
+  const local = Number.isInteger(hint) && hint >= 0 && hint < count;
+  let nearest = Infinity, index = 0, fraction = 0;
+  const radius = stayLocal ? 14 : 5;
+  const first = local ? hint - radius : 0;
+  const stop = local ? hint + radius + 1 : count;
+  for (let i=first; i<stop; i++) {
+    const n = i & (count-1);
+    const a = centerline[n], b = centerline[(n+1) & (count-1)];
+    const dx = x-a.x, dz = z-a.z, tx = b.x-a.x, tz = b.z-a.z;
+    const t = Math.max(0, Math.min(1, (dx*tx + dz*tz) / (tx*tx + tz*tz)));
+    const distSquared = (dx-t*tx)**2 + (dz-t*tz)**2;
+    if (distSquared < nearest) {
+      nearest = distSquared;
+      index = n;
+      fraction = t;
+    }
+  }
+  if (local && !stayLocal && (nearest > 32*32 || index === (first & (count-1)) || index === ((stop-1) & (count-1)))) {
+    return locate(x,z);
+  }
+  // Project onto the smooth interpolated track normal to avoid snapping
+  // from segment to segment at the inside of a tight hairpin.
+  const tangentOffset = p => (x-p.x)*p.nz - (z-p.z)*p.nx;
+  if (tangentOffset(centerline[index]) < 0) index = (index-1) & (count-1);
+  if (tangentOffset(centerline[(index+1) & (count-1)]) > 0) index = (index+1) & (count-1);
+  const a = centerline[index], b = centerline[(index+1) & (count-1)];
+  const start = tangentOffset(a), end = tangentOffset(b);
+  if (start >= 0 && end <= 0 && start !== end) fraction = start / (start-end);
+  const s = wrap((index+fraction)*ds);
+  const nx = mix(a.nx,b.nx,fraction), nz = mix(a.nz,b.nz,fraction);
+  const lateral = ((x - mix(a.x,b.x,fraction))*nx + (z - mix(a.z,b.z,fraction))*nz);
+  const side = lateral < 0 ? -1 : 1;
+  const halfWidth = mix(a.halfWidth,b.halfWidth,fraction);
+  const edge = Math.abs(lateral) - halfWidth;
+  const barrier = side > 0 ? mix(a.right,b.right,fraction) : mix(a.left,b.left,fraction);
+  // On reset the previous hint may refer to the opposite side of the
+  // narrow infield. Reacquire globally if we are beyond this wall.
+  if (local && !stayLocal && Math.abs(lateral) > barrier+.5) return locate(x,z);
+  const onKerb = edge > 0 && edge < 1.1 && kerb(s,side);
+  let grip = 1;
+  if (edge>0) {
+    if (onKerb) grip = .86;
+    else if (edge < .53) grip = .94;
+    else if (gravel(s,side) && edge > 2.1) grip = .46;
+    else grip = .55;
+  }
+  const wall = side > 0 ? rightWall : leftWall;
+  const wa = wall[index], wb = wall[(index+1) & (count-1)];
+  const wallNx = mix(wa.nx,wb.nx,fraction), wallNz = mix(wa.nz,wb.nz,fraction);
+  return {s, lateral, halfWidth, barrier, grip, onKerb, nx, nz, index, wallNx, wallNz};
+}

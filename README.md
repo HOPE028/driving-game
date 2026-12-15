@@ -1,0 +1,59 @@
+# APEX · Tsukuba time trial
+
+[Play the time trial](https://hope028.github.io/driving-game/) in a WebGL 2 browser. Run the Nissan GT-R NISMO around a 2.045 km interpretation of Tsukuba Course 2000, then race your best lap in the dry or the rain.
+
+The game loads Galaxy Car Showroom’s [2023 Nissan GT-R R35 Nismo](https://sketchfab.com/3d-models/2023-nissan-gt-r-r35-nismo-5d0613a865884231b538eecd1d262abe). The file lists CC BY 4.0 and its reported source is Assoluto Racing. **Upstream redistribution rights remain unverified.** See [attribution, provenance and modifications](CREDITS.md).
+
+## Play
+
+For a local session, run `python3 -m http.server 8085 --bind 127.0.0.1` from the project root and open [localhost](http://127.0.0.1:8085/). You can also use `npm start` or double-click `Play.command` on macOS. Keep the server running. The game includes the runtime libraries and model. No package installation or Blender export is needed.
+
+Drag the car in the garage to orbit it, scroll to zoom, choose a paint finish and click the weather control to switch between clear skies and rain. The sliders button opens settings. Select **Drive** or press **W** to launch. The lap clock starts at the first pedal input.
+
+| Action | Keyboard | Standard gamepad |
+| --- | --- | --- |
+| Drive or resume | Enter or Drive button | A |
+| Accelerate | W or up | RT |
+| Brake and hold for reverse | S or down | LT |
+| Steer | A / D or arrows | Left stick |
+| Handbrake | Space | B or X |
+| Shift down / up | Q / E | LB / RB |
+| Auto / manual | M | Driving settings |
+| Chase / cockpit | C | Y |
+| Restart from grid and repair | R | View |
+| Pause | Esc or P | Menu |
+| Controls | H | Pause menu |
+
+**Wheels and pedals.** The browser must expose the device through the Gamepad API. Connect it, press a device button and open Controls. Select one device, expand Bindings & calibration, and follow the prompts to move and release each control. Independent pedals, shared axes, reversed inputs and steering dead zones are supported. Mappings persist per device. Force feedback, native drivers and combining multiple USB devices are outside this build. Physical hardware compatibility remains untested.
+
+**Cornering.** On your first lap, start braking near the 100 m board and ease into the tightening first turn. To try a drift, enter around 80–100 km/h, turn in and briefly hold Space. Release it, catch the slide and feed the power back in. Sustained tire slip dissipates kinetic energy and heats the tires. ABS applies to the service brake. It cannot release the handbrake. Switch ABS and traction control independently in Driving settings. Amber assist labels show intervention. F and R report front and rear tire temperatures in °C. DMG shows accumulated impact damage.
+
+**Timed laps.** The distance below the map tracks your progress along the centerline. The speedometer measures actual ground speed, including lateral movement. Remain on the circuit to save a personal best. Running all four tires beyond the edge invalidates that lap. Finish it to start a new timed lap. The fastest valid run is sampled at 10 Hz and replayed as a non-contact ghost. It fades near the player and at long range. Records are separate by car and weather, and persist in this browser’s local storage. R clears the current run, skid marks and damage while retaining records. Changing the browser, hostname or port changes the storage location.
+
+## Simulation and limits
+
+The vehicle integrates at 120 Hz. At 100 km/h it covers 27.78 m per second. Wider camera views, trackside markers and increasing wind noise make that speed easier to judge. On grass and gravel, each tire contributes to average grip. Loose surfaces add speed-dependent rolling resistance. Reducing steering lock frees up grip for acceleration. A dynamic bicycle model combines lateral and longitudinal contact forces at each axle, load transfer, variable AWD allocation, tire slip, temperature and wet-road grip. The engine uses a fitted torque curve. The six forward ratios are 4.056, 2.301, 1.595, 1.248, 1.001 and 0.796. Reverse is 3.383 and the rear final drive is 3.700. The simulation blends clutch engagement, rev matching and a torque cut during shifts. An unsafe downshift is rejected.
+
+The model uses 600 hp and 652 Nm. The 315 km/h limit, temperature curves, aero loads, collision response and assist tuning are estimates. The road is flat. Body pitch and roll are visual responses. Damage compresses nearby panels and reduces power and grip. Engine, turbo, shift, tire and impact sounds are synthesized. This is a game simulation, with no claim of telemetry or manufacturer validation.
+
+Rendering targets 60 FPS with an adaptive pixel budget, batched scenery, bounded smoke and skid buffers, a lower-resolution rear camera for paint and mirror reflections, and a separate wet-road reflection pass. Settings includes a live FPS display. Performance varies with screen and GPU. Frame times use a fixed-step accumulator with a 250 ms catch-up cap after a stall.
+
+## Add another car
+
+1. Add a uniquely identified entry to `CARS` in [cars.js](cars.js). Copy the full spec and adjust power, torque plateau, RPM range, gear ratios, top speed, mass, dimensions, tire and driveline parameters. A selector appears automatically with two or more entries.
+2. Set the entry’s `model` URL to a rights-cleared GLB and remove the R35-specific `rig` key. Add the asset explicitly to the source allowlist in `.gitignore`. Use metres, a centered origin on the ground, local +Z forward and +Y up after glTF export. Use the material name `Paint` on the panels that accept color. Name body meshes with a `Body_` prefix for roll and impact animation.
+3. At each axle end, use `HubFL`, `HubFR`, `HubRL` and `HubRR` for steering pivots with matching `WheelFL` through `WheelRR` rotating locally about X. Calipers belong to the hubs. Add a cockpit and adjust camera and gauge anchors in `driving.js` and `vehicle-view.js` for a different cabin. The current audio models a twin-turbo V6.
+
+## Rebuild and test
+
+The browser rigs the supplied model in memory using [supplied-car.js](supplied-car.js) and [supplied-wheels.js](supplied-wheels.js). For editing, the optional Blender script produces a separate variant with procedural wheel assemblies. Rebuilding overwrites the generated Blender file and GLB.
+
+```sh
+blender --background --factory-startup --python-exit-code 1 --python model/prepare.py
+```
+
+The generated files stay out of Git. GitHub Pages serves the repository root from `main`.
+
+Run `npm test` or `node --test tests/*.test.js`. The suite covers drivetrain, drifting and energy loss, assists, tires, barriers, projection, lap validity, ghost replay and simulated controllers. [tests/browser.mjs](tests/browser.mjs) exports a separate real-time Playwright lap check. Pass a fresh, already navigated page to `lapTest(page, {rain: false})` or `lapTest(page, {rain: true})`. The test driver issues digital keyboard events and captures the screen at several turns and the finish. It requires an existing Playwright installation only for that check.
+
+See [playtest results and the speed calibration procedure](PLAYTEST.md).
