@@ -47,6 +47,9 @@ export const CARS = [
     frontalArea: 2.15,
     downforceCoefficient: 0.17,
     tireMu: 1.08,
+    brakeMu: 1.25, // Peak longitudinal braking grip on warm, dry pavement
+    brakeForceG: 1.44, // Full service pressure before tire limits
+    brakeBias: .70, // Front share of commanded brake force
     steeringLock: 0.54,
   },
 ]

@@ -322,13 +322,17 @@ export class MotorAudio {
     // bring in a higher, more sustained squeal which bends on recovery.
     const angle = clamp(Math.abs(car.driftAngle) / .42)
     const slip = clamp(car.slip)
+    // A loaded front tire scrubs as it pushes wide. Keep the long,
+    // higher-pitched squeal for rear breakaway and four-wheel slides.
+    const push = clamp(car.frontSlip - car.rearSlip)
+    const braking = Math.max(car.frontABS ? car.frontUsage : 0, car.rearABS ? car.rearUsage : 0)
     const dry = 1 - .65 * car.wetness
-    const scrub = slip * roll * (1 - .98*loose) * dry * exterior
-    const sing = scrub * clamp((slip - .18) / .65)
-    const pitch = .72 + .18*slip + .14*angle + .18*airspeed
+    const scrub = Math.max(slip, .26*braking) * roll * (1 - .98*loose) * dry * exterior
+    const sing = scrub * clamp((slip - .18) / .65) * (1 - .42*push)
+    const pitch = .72 + .18*slip + .14*angle + .18*airspeed - .14*push
     track(this.squeal.source.playbackRate, pitch, t, .035)
     track(this.squeal.gain, sing * .155, t, sing ? .025 : .068)
     track(this.scrub.tone.frequency, pitch*2460, t, .024)
-    track(this.scrub.gain, .26*scrub, t)
+    track(this.scrub.gain, (.26 + .15*push)*scrub, t)
   }
 }

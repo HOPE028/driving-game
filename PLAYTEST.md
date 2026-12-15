@@ -2,6 +2,25 @@
 
 The game ran in locally installed Chrome with an Apple M3 Metal renderer at a 1440 × 900 CSS viewport. These results describe this machine, build and workload. The game can reduce internal resolution to protect frame rate. Tests used a fresh browser profile.
 
+## Braking and axle grip
+
+I tested standing starts and rolling stops in Chrome at 1280 × 720. The rolling test sets the car to 100 km/h in third on the main straight and presses S at 92 m. Distance follows the car’s actual path from the first brake input. Deceleration comes from changes in speed at 120 Hz.
+
+| Rolling stop | Distance | Time |
+| --- | ---: | ---: |
+| Dry with ABS, previous | 34.05 m | 2.47 s |
+| Dry with ABS, revised | 32.13 m | 2.30 s |
+| Wet with ABS, revised | 43.31 m | 3.09 s |
+| Dry without ABS, revised | 45.20 m | 3.27 s |
+
+The dry car reached 0.55 g after 25 ms, 0.87 g after 50 ms and 1.19 g after 100 ms. ABS first intervened at 92 ms. In a separate simulated 70 mph stop, the car took 40.5 m. [RAC’s review of the 2020–2022 GT-R NISMO](https://www.rac.co.uk/drive/car-reviews/nissan/gt-r/gt-r-nismo-2020-2022/) reports 40.9 m from that speed. That earlier model provides a rough comparison. Brake pressure response, bias, tire coefficients and steering assistance are game estimates.
+
+For Turn 1, I applied 76% pedal travel at 209 m, began easing off at 0.15 s and released by 1.12 s. The car stayed on track at 100 km/h in the dry. The same entry ran wide in rain. At 85 km/h in rain it held the turn. Both successful corner runs averaged 60 FPS.
+
+The [braking tests](tests/braking.test.js) isolate the contribution of each end of the car. At 75% pedal travel with ABS off, only the axle on grass locked. In the same 40% brake turn with ABS on, putting the front tires on grass produced 4.5° of body rotation over 0.75 s. Putting the rear tires on grass produced 11.3°. Previously both gave 14.4°. Each axle now combines its two tire loads before solving for steering and braking forces. The simulation does not model separate left and right wheel speeds.
+
+The [browser driver](tests/browser.mjs) completed a valid dry lap in 1:25.400 with a peak of 189 km/h. The lap averaged 59.96 FPS, with 95% of frame intervals at or below 18.1 ms. The saved ghost appeared on lap two.
+
 ## Engine volume at redline
 
 I compared identical second-gear runs in Chrome at 48 kHz. Each row measures the last half second of a steady note. Values are stereo RMS in dBFS, with higher values indicating a louder signal.

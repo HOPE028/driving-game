@@ -7,9 +7,8 @@ export function lapTime(t) {
   const ms=Math.floor(t*1000)
   return Math.floor(ms/60000)+':'+String(Math.floor(ms/1000)%60).padStart(2,'0')+'.'+String(ms%1000).padStart(3,'0')
 }
-// The bicycle model uses the mean of the four tire contacts. Crossing a
-// shoulder feeds in grip and rolling drag one wheel at a time. Skip the
-// additional projections when even a sideways car fits on the asphalt.
+// Keep all four tire contacts for axle forces. Use the mean for rolling
+// drag, steering assist and road effects. Skip projections on clear asphalt.
 function surfaceGrip(track,road,car){
   car.kerbLoad=0
   const {wheelbase,frontWeight,trackWidth}=car.spec

@@ -32,6 +32,17 @@ function longitudinalLimit(load, side, reserve) {
   return load * Math.sqrt(1 - reserve * side * side)
 }
 
+// A loaded tire gains force less than proportionally. Split the axle load
+// between the two contact patches before combining their available grip.
+// Positive lateral acceleration (left turn) loads the right tire.
+function axleCapacity(load, staticLoad, transfer, rightGrip, leftGrip) {
+  const right = clamp(load / 2 + transfer, 0, load)
+  const left = load - right
+  const sensitivity = .09
+  return right * rightGrip * (1 - sensitivity * (2 * right / staticLoad - 1)) +
+    left * leftGrip * (1 - sensitivity * (2 * left / staticLoad - 1))
+}
+
 // Estimated performance-tire response. Temperatures are per axle in Celsius,
 // with a broad peak and separate penalties for cold and overheated rubber.
 function thermalGrip(temp) {
@@ -70,6 +81,9 @@ export class Vehicle {
     this.speed = this.forwardSpeed = this.steering = this.throttle = 0
     this.frontSpin = this.rearSpin = this.slip = this.driftAngle = 0
     this.damage = this.brake = this.handbrake = this.frontShare = 0
+    this.frontSlip = this.rearSlip = 0
+    this.frontUsage = this.rearUsage = 0
+    this.frontABS = this.rearABS = false
     this.drifting = this.braking = this.shifting = false
     // Reset a run with pre-warmed tires, retaining the chosen driver aids.
     this.frontTemp = this.rearTemp = mix(68, 48, this.wetness)
@@ -121,13 +135,18 @@ export class Vehicle {
     // Hold the opposite pedal at rest to change direction.
     const change = this.gear < 0 ? accelerator > 0 : pedal > 0 && !accelerator
     this.reverseTime = change && this.speed < 0.3 && !lever ? this.reverseTime + dt : 0
-    if (this.reverseTime > (this.gear < 0 ? 0.06 : 0.22)) {
+    if (this.reverseTime > (this.gear < 0 ? 0.06 : 0.30)) {
       this.gear = this.gear < 0 ? 1 : -1
-      this.shiftTime = this.shiftCooldown = this.reverseTime = 0
+      this.shiftTime = this.shiftCooldown = this.reverseTime = this.brake = 0
     }
-    this.brake = this.gear < 0 ? accelerator : pedal
-    this.braking = this.brake > 0 || lever > 0
-    const gas = this.brake ? 0 : this.gear < 0 ? pedal * 0.55 : accelerator
+    // A firm first bite, then a progressive squeeze. Tapping S reaches
+    // partial pressure. Pedals and triggers can hold it indefinitely.
+    const request = clamp(this.gear < 0 ? accelerator : pedal)
+    const pressure = request * (1 + .12 * (1 - request))
+    this.brake = follow(this.brake, pressure, pressure > this.brake ? 17 : 24, dt)
+    if (!request && this.brake < .005) this.brake = 0
+    this.braking = request > 0 || lever > 0
+    const gas = request ? 0 : this.gear < 0 ? pedal * 0.55 : accelerator
     this.throttle = follow(this.throttle, gas, gas ? 13 : 24, dt)
     this.handbrake = follow(this.handbrake, lever, lever ? 22 : 10, dt)
     // Avoid an extra tick from roundoff at the end of a shift.
@@ -138,7 +157,7 @@ export class Vehicle {
     if (!this.manual && this.gear > 0 && !this.shiftCooldown && !this.drifting && !lever) {
       // Returning to AT while coasting must also recover from a forced downshift.
       const up = gas ? s.redline * (0.60 + 0.38 * gas) : s.redline
-      const down = s.redline * (0.45 + 0.4 * gas + 0.20 * this.brake)
+      const down = s.redline * (0.45 + 0.4 * gas + 0.20 * request)
       if (this.roadRpm(this.gear) > up) this.shift(1, true)
       else if (this.gear > 1 && this.roadRpm(this.gear - 1) < down) this.shift(-1, true)
     }
@@ -172,15 +191,16 @@ export class Vehicle {
     const slipAngle = 0.02 * this.handbrake + mix(0.034, 0.055 - this.brake * 0.008, traction)
     const lock = Math.min(s.steeringLock, Math.atan(cornering * s.wheelbase / (u * u + 36)) + slipAngle)
     const beta = Math.atan2(-v, Math.max(4, u))
-    // Catch the tail earlier under service braking, allow more rotation
-    // when the driver deliberately locks the rear axle.
+    // When braking unloads the rear, let the car rotate into the corner
+    // before helping catch a growing slide. Leave handbrake drifts alone.
+    const trail = clamp(this.brake * 3) * (1 - this.handbrake)
     const slipRange = 0.095 - this.brake * 0.035 + this.handbrake * 0.06
-    const assist = clamp((Math.abs(beta) - 0.035) / slipRange) * clamp((u - 2) / 5)
+    const assist = clamp((Math.abs(beta) - .035 - .01 * trail) / slipRange) * clamp((u - 2) / 5)
     const targetRate = this.stick * (8.5 - this.brake * 3) * traction / Math.max(u, 8)
     // Heavy yaw damping on entry steers the fronts past the direction of
     // travel and can actually reverse the car's cornering force.
-    const yawDamping = mix(0.28, 0.14, this.handbrake)
-    const counter = beta * (1 + 0.5 * clamp((Math.abs(beta) - 0.25) / 0.3))
+    const yawDamping = mix(.28 + .25 * trail, .14, this.handbrake)
+    const counter = beta * (1 + .7 * trail + .5 * clamp((Math.abs(beta) - .25) / .3))
       + yawDamping * (this.yawRate - targetRate)
     const target = clamp(lock * this.stick - assist * counter, -s.steeringLock, s.steeringLock)
     this.steering = follow(this.steering, target, 28, dt)
@@ -207,16 +227,23 @@ export class Vehicle {
     const front = clamp(s.frontWeight - this.ax * s.cgHeight / (s.wheelbase * G), 0.25, 0.78)
     const wet = clamp(this.wetness)
     const waterGrip = 1 - wet * (0.21 + 0.1 * clamp(this.speed / 70))
-    const traction = grip * waterGrip * (1 - this.damage * 0.1)
+    const condition = waterGrip * (1 - this.damage * 0.1)
+    const traction = grip * condition
     // Match turn-in on loose ground to the side force still available
     // under wheelspin. Keep full control of the engine and handbrake.
     const spin = this.wheelspin / maxWheelspin * clamp((1 - grip) / 0.45)
     this.steer(dt, steer, u, v, traction * (1 - spinGripLoss * spin))
-    const mu = s.tireMu * traction
-    const frontLoad = m * G * front + downforce * 0.42
-    const rearLoad = m * G * (1 - front) + downforce * 0.58
-    const frontMax = mu * thermalGrip(this.frontTemp) * frontLoad
-    const rearMax = mu * thermalGrip(this.rearTemp) * rearLoad
+    const weight = m * G
+    const frontLoad = weight * front + downforce * 0.42
+    const rearLoad = weight * (1 - front) + downforce * 0.58
+    const transfer = m * this.ay * s.cgHeight / s.trackWidth
+    const patches = this.tireContacts
+    const frontMax = s.tireMu * condition * thermalGrip(this.frontTemp) *
+      axleCapacity(frontLoad, weight * s.frontWeight, transfer * s.frontWeight,
+        patches[0]?.grip ?? grip, patches[1]?.grip ?? grip)
+    const rearMax = s.tireMu * condition * thermalGrip(this.rearTemp) *
+      axleCapacity(rearLoad, weight * (1 - s.frontWeight), transfer * (1 - s.frontWeight),
+        patches[2]?.grip ?? grip, patches[3]?.grip ?? grip)
 
     // Velocity of each contact patch in its own wheel frame.
     const c = Math.cos(this.steering)
@@ -226,8 +253,8 @@ export class Vehicle {
     const tail = v - b * this.yawRate
     const latF = lateral(side, fwd, 11.3)
     const latR = lateral(tail, u, 13.2)
-    const limitF = longitudinalLimit(frontMax, latF, this.brake ? 0.31 : 0.87)
-    const limitR = longitudinalLimit(rearMax, latR, this.brake ? 0.9 : 0.95)
+    const limitF = longitudinalLimit(frontMax, latF, .87)
+    const limitR = longitudinalLimit(rearMax, latR, .95)
     // TC cuts torque if a rear slide builds or drive demand exceeds the
     // friction circle. The transfer clutch still works with TC switched off.
     const rearSlip = Math.atan2(Math.abs(tail), Math.max(2.5, Math.abs(u)))
@@ -253,22 +280,30 @@ export class Vehicle {
     const extraR = overspeed * spinR
     this.wheelspin = follow(this.wheelspin, mix(extraR, extraF, this.frontShare), 16, dt)
 
-    // ABS modulates service-brake force at the limit. With ABS off, a fully
-    // locked axle slides against its velocity and loses steering authority.
-    const brakeForce = this.brake * m * 1.25 * G
-    const stopF = clamp(fwd * m / dt, -brakeForce, brakeForce) * front
-    const stopR = clamp(u * m / dt, -brakeForce, brakeForce) * (1 - front)
-    const lockF = Math.abs(stopF) > limitF && Math.abs(fwd) > 1
-    const lockR = Math.abs(stopR) > limitR && Math.abs(u) > 1
-    this.absActive = this.abs && (lockF || lockR)
+    // Caliper bias sets the requested force independently of weight transfer.
+    // Slip at one end can trigger ABS without releasing the other axle.
+    const brakeForce = this.brake * weight * s.brakeForceG
+    const stopF = clamp(fwd * m / dt, -brakeForce, brakeForce) * s.brakeBias
+    const stopR = clamp(u * m / dt, -brakeForce, brakeForce) * (1 - s.brakeBias)
+    const brakingScale = s.brakeMu / s.tireMu
+    const brakeF = longitudinalLimit(frontMax * brakingScale, latF, .31)
+    // With ABS, ease off the unloaded rear axle earlier during cornering.
+    const brakeR = longitudinalLimit(rearMax * brakingScale, latR, this.abs ? .90 : .55)
+    const lockF = Math.abs(stopF) > brakeF && Math.abs(fwd) > 1
+    const lockR = Math.abs(stopR) > brakeR && Math.abs(u) > 1
+    this.frontABS = this.abs && lockF
+    this.rearABS = this.abs && lockR
+    this.absActive = this.frontABS || this.rearABS
     this.frontLock = follow(this.frontLock, !this.abs && lockF ? 1 : 0, 27, dt)
     this.rearLock = follow(this.rearLock, !this.abs && lockR ? 1 : 0, 27, dt)
-    const fxF = clamp(driveF - stopF, -limitF, limitF) * (1 - 0.20 * spinF)
-    const fxR = clamp(driveR - stopR, -limitR, limitR) * (1 - 0.20 * spinR)
-    // Friction circle. Every lateral force opposes tire slip, so scrubbing
-    // in a slide spends kinetic energy even without the brakes engaged.
-    const fyF = latF * Math.sqrt(Math.max(0, frontMax ** 2 - fxF ** 2)) * (1 - spinGripLoss * spinF)
-    const fyR = latR * Math.sqrt(Math.max(0, rearMax ** 2 - fxR ** 2)) * (1 - spinGripLoss * spinR)
+    const fxF = clamp(driveF, -limitF, limitF) * (1 - .20 * spinF) - clamp(stopF, -brakeF, brakeF)
+    const fxR = clamp(driveR, -limitR, limitR) * (1 - .20 * spinR) - clamp(stopR, -brakeR, brakeR)
+    // A friction ellipse per axle. Steering and braking draw from the
+    // same capacity. Releasing pressure progressively restores side force.
+    const usedF = fxF * fwd < 0 ? fxF / brakingScale : fxF
+    const usedR = fxR * u < 0 ? fxR / brakingScale : fxR
+    const fyF = latF * Math.sqrt(Math.max(0, frontMax ** 2 - usedF ** 2)) * (1 - spinGripLoss * spinF)
+    const fyR = latR * Math.sqrt(Math.max(0, rearMax ** 2 - usedR ** 2)) * (1 - spinGripLoss * spinR)
     // Simulate feathering the handbrake once the rear breaks away. Straight
     // pulls still lock the wheels. Ease the assist out more slowly than the
     // lever releases so the wheels cannot briefly lock again on release.
@@ -288,14 +323,22 @@ export class Vehicle {
     const frontY = tireX * t + tireY * c
     const frontX = tireX * c - tireY * t
 
-    const slipF = extraF + Math.abs(fwd) * this.frontLock
-    const slipR = extraR + Math.abs(skid) * rearSlide
+    this.frontUsage = Math.max(this.frontLock, Math.hypot(usedF, fyF) / Math.max(1, frontMax))
+    this.rearUsage = Math.max(rearSlide, Math.hypot(usedR, fyR) / Math.max(1, rearMax))
+    // Rolling tires still slow relative to the pavement as brake demand
+    // approaches the peak. A lock takes the wheel all the way to zero.
+    const slipRatioF = .105 * clamp(Math.abs(stopF) / Math.max(1, brakeF)) ** 2
+    const slipRatioR = .105 * clamp(Math.abs(stopR) / Math.max(1, brakeR)) ** 2
+    const lostF = fwd * mix(slipRatioF, 1, this.frontLock)
+    const lostR = mix(u * slipRatioR, skid, rearSlide)
+    const slipF = extraF + Math.abs(lostF)
+    const slipR = extraR + Math.abs(lostR)
     this.frontTemp = tireTemp(this.frontTemp, dt, this.speed, wet, frontLoad, tireX, tireY, side, slipF)
     this.rearTemp = tireTemp(this.rearTemp, dt, this.speed, wet, rearLoad, rearX, rearY, tail, slipR)
 
     const drag = s.dragCoefficient * aero / Math.max(this.speed, 0.1)
     const rolling = G * (0.014 + (0.12 + 0.003 * this.speed) * Math.max(0, 1 - grip))
-    const engineBrake = (1 - this.throttle) * this.rpm / s.redline * 1.75 / Math.abs(this.gear)
+    const engineBrake = (1 - this.brake) * (1 - this.throttle) * this.rpm / s.redline * 1.75 / Math.abs(this.gear)
     const resistance = m * (rolling + engineBrake) * clamp(u / 0.9, -1, 1)
     const ax = (frontX + rearX - drag * u - resistance) / m - G * grade
     const ay = (frontY + rearY - drag * v) / m
@@ -315,12 +358,16 @@ export class Vehicle {
     this.speed = Math.hypot(this.vx, this.vz)
     const sinYaw = Math.sin(this.yaw), cosYaw = Math.cos(this.yaw)
     this.forwardSpeed = -this.vx * sinYaw - this.vz * cosYaw
-    this.frontSpin += (fwd + Math.sign(drive) * extraF) * (1 - this.frontLock) * dt / s.wheelRadius
-    this.rearSpin += (u + Math.sign(drive) * extraR - skid * rearSlide) * dt / s.wheelRadius
+    this.frontSpin += (fwd + Math.sign(drive) * extraF - lostF) * dt / s.wheelRadius
+    this.rearSpin += (u + Math.sign(drive) * extraR - lostR) * dt / s.wheelRadius
     const sideways = this.vx * cosYaw - this.vz * sinYaw
     this.driftAngle = Math.atan2(sideways, Math.max(1, Math.abs(this.forwardSpeed)))
     this.drifting = this.forwardSpeed > 4 && rearSlip > 0.10 && Math.abs(this.driftAngle) > (this.drifting ? 0.105 : 0.145)
-    const scrub = Math.max(Math.abs(tail), Math.abs(side), slipF, slipR)
-    this.slip = clamp((scrub - 0.065 * this.speed - 0.6) / 4)
+    const threshold = .065 * this.speed + .6
+    const scrubF = Math.max(Math.abs(side), extraF + Math.abs(fwd) * this.frontLock)
+    const scrubR = Math.max(Math.abs(tail), extraR + Math.abs(skid) * rearSlide)
+    this.frontSlip = clamp((scrubF - threshold) / 4)
+    this.rearSlip = clamp((scrubR - threshold) / 4)
+    this.slip = Math.max(this.frontSlip, this.rearSlip)
   }
 }

@@ -102,6 +102,19 @@ footer{bottom:calc(var(--gutter)*1.15);border-top:1px solid #ffffff36;padding-to
 .digital span{font-size:clamp(12px,1vw,18px);align-self:flex-end;padding:0 .4em .7em 0}
 .tach{height:clamp(7px,.79vw,14px);background:linear-gradient(90deg,#0911228c 80%,#bc213b77 80%);mask-image:repeating-linear-gradient(90deg,black 0% 3.36%,transparent 3.36% 4%)}
 #revs{height:100%;background:#fff;transform-origin:left;transform:scaleX(.13)}
+.meter-row{display:flex;align-items:center;gap:7px;font-size:clamp(10px,.79vw,14px);font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.meter-row i{height:5px;background:#07101c8f;flex:1;box-shadow:0 1px 3px #08102033}
+.meter-row span{display:block;height:100%;background:currentColor;transform-origin:left;transform:scaleX(0)}
+.pressure{margin-bottom:8px}
+#brakePressure{color:var(--red)}
+.grip{width:clamp(212px,17vw,320px);margin-top:9px}
+.grip i{transform:skew(-9deg);mask-image:repeating-linear-gradient(90deg,black 0% 10%,transparent 10% 12.5%)}
+.grip .near{color:#ffb340}
+.grip .sliding{color:#ff4755}
+@media(max-width:550px),(max-height:550px){
+  .grip{width:140px;gap:4px;margin-top:5px}
+  .meter-row{font-size:9px}
+}
 .indicators{letter-spacing:.05em;font-size:11px}
 .indicators b{opacity:.45}
 .indicators .active{color:#ffb340;opacity:1}

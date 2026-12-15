@@ -16,7 +16,9 @@ export class RideMotion {
 
   step(car, road, track, distance, dt) {
     const settle = 1 - Math.exp(-14 * dt)
-    this.pitch += (clamp(-car.ax * .0017, -.022, .022) - this.pitch) * settle
+    // Let the nose take a quick set under braking and settle back on release.
+    const pitch = clamp(-car.ax * (car.ax < 0 ? .0021 : .0017), -.022, .026)
+    this.pitch += (pitch - this.pitch) * (1 - Math.exp(-(pitch > this.pitch ? 22 : 14) * dt))
     this.roll += (clamp(car.ay * .0024, -.03, .03) - this.roll) * settle
 
     // Sample long and short ripples in world metres. A partial excursion

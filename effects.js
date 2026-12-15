@@ -87,7 +87,7 @@ export function atmosphere(scene) {
 }
 
 export function tireEffects(scene){
-  // A bounded, preallocated ribbon buffer holds two tire tracks per skid.
+  // All four tires share the same bounded ribbon and particle buffers.
   const size=2304,geom=new T.BufferGeometry()
   const positions=new Float32Array(size*18),attr=new T.BufferAttribute(positions,3)
   attr.setUsage(T.DynamicDrawUsage);geom.setAttribute('position',attr);geom.setDrawRange(0,0)
@@ -102,25 +102,31 @@ export function tireEffects(scene){
     const p=new T.Sprite(new T.SpriteMaterial({map,depthWrite:false,transparent:true}))
     p.visible=false;scene.add(p);return p
   })
-  const last=[null,null];let cursor=0,smokeId=0,cool=0
+  const last=[null,null,null,null];let cursor=0,smokeId=0,cool=0
   return {
     prepare(){particles[0].position.set(0,1,0);particles[0].visible=true},
     reset(){
-      last.fill(null);geom.setDrawRange(0,0);cursor=0
+      last.fill(null);geom.setDrawRange(0,0);cursor=cool=0
       for(const p of particles)p.visible=false
     },
     update(car,road,dt){
-      const dust=road.grip<.8, wet=!!car.wetness
-      const sliding=car.speed>2&&(car.slip>.34||car.drifting)
+      const wet=!!car.wetness
       const c=Math.cos(car.yaw),s=Math.sin(car.yaw)
       cool-=dt
-      const spray=(sliding||(wet||dust)&&car.speed>7)&&cool<=0
-      for(let side=0;side<2;side++){
-        const off=(side-.5)*car.spec.trackWidth, rear=car.spec.wheelbase*.5
-        const x=car.x+c*off+s*rear,z=car.z-s*off+c*rear
+      let sprayed=false
+      for(let i=0;i<4;i++){
+        const front=i<2, slip=front?car.frontSlip:car.rearSlip
+        const sliding=car.speed>2&&(slip>.34||(!front&&car.drifting))
+        const dust=(car.tireContacts[i]?.grip??road.grip)<.8
+        const spray=cool<=0&&(sliding||((dust||(wet&&!front))&&car.speed>7))
+        if(!sliding||dust)last[i]=null
+        if(!sliding&&!spray)continue
+        const off=(i%2?-.5:.5)*car.spec.trackWidth
+        const along=car.spec.wheelbase*((front?1:0)-car.spec.frontWeight)
+        const x=car.x+c*off-s*along,z=car.z-s*off-c*along
         if(sliding&&!dust){
           const now=[x-c*.115,.013,z+s*.115,x+c*.115,.013,z-s*.115]
-          const prev=last[side]
+          const prev=last[i]
           if(prev){
             const k=(cursor++%size)*18
             positions.set(prev,k);positions.set(now,k+6)
@@ -128,16 +134,17 @@ export function tireEffects(scene){
             attr.addUpdateRange(k,18)
             attr.needsUpdate=true;geom.setDrawRange(0,Math.min(cursor,size)*6)
           }
-          last[side]=now
-        }else last[side]=null
+          last[i]=now
+        }
         if(spray){
           const p=particles[smokeId++%particles.length]
           p.visible=true;p.position.set(x,.15,z);p.age=0
           p.material.color.setHex(dust?0xd5bc90:0xedeff4)
-          p.strength=sliding?.68:wet?.37:.47
+          p.strength=sliding ? .38+.3*slip : wet ? .37 : .47
+          sprayed=true
         }
       }
-      if(spray)cool=.035
+      if(sprayed)cool=.035
       for(const p of particles)if(p.visible){
         p.age+=dt;p.position.y+=dt*.71;p.position.x+=dt*.26
         p.material.opacity=p.strength*Math.max(0,1-p.age*.86)

@@ -277,15 +277,22 @@ function hud(now){
   label('auto',c.manual?'MT':'AT')
   el('revs').style.transform='scaleX('+Math.min(1,c.rpm/c.spec.redline)+')'
   el('revs').style.background=c.rpm>c.spec.redline*.89?'#ff3448':'#fff'
+  el('brakePressure').style.transform='scaleX('+c.brake+')'
   for(const id of ['abs','tc'])el(id+'Light').className=c[id+'Active']?'active':c[id]?'on':''
   for(const axle of ['front','rear']){
     const key=axle+'Temp',temp=c[key]
     label(key,axle[0].toUpperCase()+' '+Math.round(temp)+'°C')
     el(key).style.color=temp>100?'#ff935f':temp<60?'#a6dfff':''
+    const gauge=el(axle+'Usage'), usage=c[axle+'Usage']
+    gauge.style.transform='scaleX('+usage+')'
+    gauge.className=c[axle+'Slip']>.34?'sliding':usage>.9?'near':''
   }
   label('damage','DMG '+Math.round(c.damage*100)+'%')
   el('damage').style.color=c.damage>.3?'#ff7568':''
-  label('status',t.wrong?'Wrong way':c.drifting?'Drift  '+Math.round(Math.abs(c.driftAngle)*180/Math.PI)+'°':c.handbrake>.5?'Handbrake':t.invalid?'Invalid lap':c.slip>.68?'Skid':'')
+  const skid=c.frontLock>.65||c.rearLock>.65
+    ? (c.frontLock>.65&&c.rearLock>.65?'Wheel lock':c.frontLock>.65?'Front lock':'Rear lock')
+    : c.slip>.68?(c.frontSlip>c.rearSlip+.2?'Front slip':c.rearSlip>c.frontSlip+.2?'Rear slip':'Skid'):''
+  label('status',t.wrong?'Wrong way':c.drifting?'Drift  '+Math.round(Math.abs(c.driftAngle)*180/Math.PI)+'°':c.handbrake>.5?'Handbrake':t.invalid?'Invalid lap':skid)
   if(now>showUntil)label('notice','')
   driver.setAttribute('cx',-c.z);driver.setAttribute('cy',c.x)
   el('tips').style.opacity=t.lap===1&&t.elapsed<4?'1':'0'

@@ -129,14 +129,14 @@ export class Driving {
     if(this.cockpit){
       const s=Math.sin(car.yaw),c=Math.cos(car.yaw)
       camera.near=.035;camera.fov=Math.min(96,clamp(72/r**.44,58,96)+12*this.flow)
-      const x=.354+ride.roll,z=.173-ride.pitch
+      const x=.354+ride.roll,z=.173-ride.pitch*1.65
       const y=1.157+ride.jolt+ride.heave-.354*ride.roll+.173*ride.pitch
       camera.position.set(car.x+x*c+z*s,y,car.z+z*c-x*s)
-      camera.rotation.set(-.107-.48*ride.pitch,car.yaw+ride.glance,-.55*ride.roll,'YXZ')
+      camera.rotation.set(-.107-.71*ride.pitch,car.yaw+ride.glance,-.55*ride.roll,'YXZ')
     }else{
       camera.near=.115
       camera.fov=Math.min(88,55+21*this.flow+Math.max(0,1.12-r)*29)
-      const distance=chaseDistance(this.flow)
+      const distance=chaseDistance(this.flow)-Math.max(0,ride.pitch)*6
       const x=Math.sin(ride.followYaw)*distance-ride.insetX
       const z=Math.cos(ride.followYaw)*distance-ride.insetZ
       const reach=Math.min(1,Math.hypot(x,z)/distance)
