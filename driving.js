@@ -108,7 +108,7 @@ export class Driving {
     world.sun.pose(car)
     world.rear.update(world.renderer,world,view,car,dt)
     tires.update(car,trial.road,dt)
-    this.sound.update(car,car.surfaceGrip)
+    this.sound.update(car,car.surfaceGrip,this.cockpit)
     ghost.group.visible=false
     if(this.showGhost&&trial.replay(replay)){
       const distance=Math.hypot(car.x-replay.x,car.z-replay.z)

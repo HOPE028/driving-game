@@ -2,6 +2,23 @@
 
 The game ran in locally installed Chrome with an Apple M3 Metal renderer at a 1440 × 900 CSS viewport. These results describe this machine, build and workload. The game can reduce internal resolution to protect frame rate. Tests used a fresh browser profile.
 
+## Engine and tire sound
+
+For the R35 engine, I listened to [AutoTopNL’s GT-R NISMO acceleration and flyby](https://www.youtube.com/watch?v=ETUNtvkXhRk&t=412s) and [Bros FOURR Speed’s stock exhaust and POV run](https://www.youtube.com/watch?v=zRWKDKn8TTw&t=93s). Short frequency analyses helped balance the lower bank rhythm, the stronger firing note and the broader intake noise under load. The microphone positions and road noise differ, so these are listening references. All in-game audio is synthesized.
+
+[The audio test](tests/audio.mjs) runs a seeded Web Audio render in Chrome at 48 kHz. It simulates a launch, upshift and handbrake turn. It then holds speed, angle and engine RPM steady to compare microphones and surfaces. The test estimates the strongest additional tire band at 40 Hz intervals against the same car with zero slip.
+
+| Measurement in that test | Previous | Revised |
+| --- | ---: | ---: |
+| Bank rhythm relative to firing band under acceleration | −10.1 dB | −0.9 dB |
+| Strongest additional tire band on dry asphalt | 1,280 Hz | 2,000 Hz |
+| Cockpit reduction at that band | −0.4 dB | 5.3 dB |
+| Wet asphalt reduction at that band | 0.2 dB | 9.1 dB |
+| Gravel reduction at that band | 3.5 dB | 15.5 dB |
+| Peak signal level | −3.2 dBFS | −3.9 dBFS |
+
+The screech varies with speed, tire slip and drift angle. A separate real-time keyboard test in Chrome checked two launches, a handbrake slide, recovery, a camera switch, braking and mute.
+
 ## Handling, scale and direct GLB loading
 
 A dry run of the 2,045 m layout finished in **1:25.167** with the original supplied GLB rigged at load time. The automated keyboard driver peaked at 188.7 km/h. It recorded a valid ghost and stayed within 41% of the distance from centerline to track edge. Frame rate averaged 59.29 FPS. The 95th percentile interval was 19.2 ms.
@@ -45,10 +62,12 @@ For a repeatable test, start the server and call `lapTest` on a fresh Playwright
 ```js
 import { chromium } from 'playwright'
 import { lapTest, speedTest } from './tests/browser.mjs'
+import { audioTest } from './tests/audio.mjs'
 const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-gpu'] })
 try {
   const page = await browser.newPage({viewport:{width:1440, height:900}})
   await page.goto('http://127.0.0.1:8085/')
+  console.log(await audioTest(page))
   console.log(await speedTest(page))
   await page.reload()
   console.log(await lapTest(page, { rain: false, output: false }))
