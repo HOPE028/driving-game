@@ -141,7 +141,13 @@ const strip = {
 
 test('a saved ghost interpolates through the final partial sample and is weather-specific', t => {
   useStorage(t)
-  const run = new TimeTrial(new Vehicle(spec), strip)
+  // Place the line between samples even when drivetrain tuning changes
+  // how far the car travels in a given number of ticks.
+  const reference = new Vehicle(spec)
+  const targetTick = 54 * 12 + 6
+  for (let i = 0; i < targetTick; i++) reference.step(stepSize, gas)
+  const course = { ...strip, length: -reference.z - reference.speed * stepSize / 2 }
+  const run = new TimeTrial(new Vehicle(spec), course)
   const z = [0]
   for (let i = 0; i < 1200 && run.lap === 1; i++) {
     run.step(gas)
@@ -149,8 +155,9 @@ test('a saved ghost interpolates through the final partial sample and is weather
   }
   const finishTick = z.length - 1
   assert.equal(run.lap, 2)
+  assert.equal(finishTick, targetTick)
   assert.notEqual(finishTick % 12, 0)
-  const retry = new TimeTrial(new Vehicle(spec), strip)
+  const retry = new TimeTrial(new Vehicle(spec), course)
   assert.equal(retry.best, finishTick * stepSize)
   const ghost = {}
   assert.equal(retry.replay(ghost), false)

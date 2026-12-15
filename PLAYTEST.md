@@ -2,6 +2,24 @@
 
 The game ran in locally installed Chrome with an Apple M3 Metal renderer at a 1440 × 900 CSS viewport. These results describe this machine, build and workload. The game can reduce internal resolution to protect frame rate. Tests used a fresh browser profile.
 
+## Engine braking
+
+In Chrome at 1280 × 720, I started each run on the main straight at 55 m with both pedals released. I sent zero, one or two Q presses before the first physics tick. These are speeds after two seconds. Peak deceleration includes rolling resistance and air drag.
+
+| Start | Selected gear | Previous | Revised | Revised peak |
+| --- | --- | ---: | ---: | ---: |
+| 130 km/h in fourth | Fourth | 125.3 km/h | 123.1 km/h | 0.10 g |
+| 130 km/h in fourth | Third | 123.9 km/h | 120.2 km/h | 0.20 g |
+| 130 km/h in fourth | Second | 121.0 km/h | 113.1 km/h | 0.41 g |
+| 100 km/h in third | Third | 95.4 km/h | 92.8 km/h | 0.11 g |
+| 100 km/h in third | Second | 92.5 km/h | 86.7 km/h | 0.33 g |
+
+The double downshift used 52% of rear grip in the dry and 76% in rain. Neither run triggered ABS. For Turn 1 I downshifted to second 0.15 s into the trail-braking test below. The car stayed on track from 100 km/h in the dry and 85 km/h in rain. A separate dry stop with S from 100 km/h took 32.0 m.
+
+I also accelerated from the grid, released W at 120 km/h and tapped Q. In chase and cockpit views, revs hit the limiter, fell as the car slowed to 101 km/h and rose again under power. Both runs together averaged 60 FPS.
+
+[Nissan’s GT-R manual](https://www.nissanusa.com/content/dam/Nissan/us/manuals-and-guides/gtr/2024/2024-nissan-gtr-owner-manual.pdf#page=249) describes stronger engine braking in low gears. [Nissan’s transmission description](https://uk.nissannews.com/en-GB/releases/nissan-gt-r-the-supercar-for-anyone-anytime-anywhere) explains throttle blips during downshifts. The 115 Nm of drag at redline, residual inertia of 0.055 kg·m² and clutch timing are simulation estimates. The game still permits forced downshifts above the selected gear’s normal speed range.
+
 ## Braking and axle grip
 
 I tested standing starts and rolling stops in Chrome at 1280 × 720. The rolling test sets the car to 100 km/h in third on the main straight and presses S at 92 m. Distance follows the car’s actual path from the first brake input. Deceleration comes from changes in speed at 120 Hz.

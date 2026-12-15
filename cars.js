@@ -42,6 +42,8 @@ export const CARS = [
     launchRpm: 3800,
     shiftSeconds: 0.15,
     drivetrainEfficiency: 0.84,
+    engineBrakeNm: 115, // Closed-throttle crank drag at redline
+    syncInertia: .055, // Effective kg m² left for the clutch after rev matching
     cgHeight: 0.48,
     yawInertia: 2980, // kg m²
     frontalArea: 2.15,

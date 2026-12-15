@@ -93,6 +93,7 @@ export class Vehicle {
     this.rpm = this.spec.idleRpm
     this.shiftDuration = this.spec.shiftSeconds
     this.shiftTime = this.shiftCooldown = this.reverseTime = this.stick = 0
+    this.syncMomentum = this.engineBrakeForce = 0
   }
 
   toggleManual() {
@@ -117,6 +118,11 @@ export class Vehicle {
     if (this.shifting && !quickDown) return false
     const targetRpm = this.roadRpm(next)
     if (automatic && direction < 0 && targetRpm > this.spec.redline) return false
+    // The throttle blip handles most of the rev match. The wheels supply
+    // the remainder as the new clutch takes up. Rapid taps keep the larger
+    // outstanding match, even if the first tap already pinned the tach.
+    const jump = clamp(Math.min(targetRpm, this.spec.redline) - this.rpm, 0, this.spec.redline / 2)
+    this.syncMomentum = direction < 0 ? Math.max(this.syncMomentum, this.spec.syncInertia * jump / RPM) : 0
     if (!automatic) this.manual = true
     this.gear = next
     // The limiter clips revs, never road speed. Allow upshifts through any
@@ -138,6 +144,7 @@ export class Vehicle {
     if (this.reverseTime > (this.gear < 0 ? 0.06 : 0.30)) {
       this.gear = this.gear < 0 ? 1 : -1
       this.shiftTime = this.shiftCooldown = this.reverseTime = this.brake = 0
+      this.syncMomentum = 0
     }
     // A firm first bite, then a progressive squeeze. Tapping S reaches
     // partial pressure. Pedals and triggers can hold it indefinitely.
@@ -147,7 +154,10 @@ export class Vehicle {
     if (!request && this.brake < .005) this.brake = 0
     this.braking = request > 0 || lever > 0
     const gas = request ? 0 : this.gear < 0 ? pedal * 0.55 : accelerator
-    this.throttle = follow(this.throttle, gas, gas ? 13 : 24, dt)
+    // A lift during a quick downshift closes the throttle before the new
+    // clutch engages, so residual power doesn't mask the deceleration.
+    const closeRate = this.syncMomentum > 0 && this.shifting ? 48 : 24
+    this.throttle = follow(this.throttle, gas, gas ? 13 : closeRate, dt)
     this.handbrake = follow(this.handbrake, lever, lever ? 22 : 10, dt)
     // Avoid an extra tick from roundoff at the end of a shift.
     this.shiftTime = this.shiftTime > dt + 1e-9 ? this.shiftTime - dt : 0
@@ -162,18 +172,36 @@ export class Vehicle {
       else if (this.gear > 1 && this.roadRpm(this.gear - 1) < down) this.shift(-1, true)
     }
     // Clutch slip on launch and rev matching across a dual-clutch shift.
-    const road = this.roadRpm(this.gear)
+    const rpmRate = this.rpmPerMps(this.gear)
+    const road = Math.abs(this.forwardSpeed) * rpmRate
     const launch = this.gear === 1 ? s.launchRpm : s.idleRpm + 750
-    const spinRpm = this.wheelspin * this.rpmPerMps(this.gear)
+    const spinRpm = this.wheelspin * rpmRate
     const rpm = clamp(Math.max(road + spinRpm, mix(s.idleRpm, launch, this.throttle)), s.idleRpm, s.redline)
     const matchRate = this.shifting ? 17 * s.shiftSeconds / this.shiftDuration : 48
     this.rpm = follow(this.rpm, rpm, matchRate, dt)
     const clutch = 1 - 0.75 * Math.sin(Math.PI * this.shiftTime / this.shiftDuration)
     const cut = clamp((s.redline - road) / 75) * clamp((s.topSpeedKph - this.speed * 3.6) / 0.5)
-    const ratio = this.gear < 0 ? -s.reverseRatio : s.gearRatios[this.gear - 1]
-    const wheelTorque = engineTorque(s, this.rpm) * ratio * s.finalDrive * s.drivetrainEfficiency
-    const drive = this.throttle * clutch * cut * (1 - this.handbrake) * (1 - this.damage * 0.22)
-    return this.braking ? 0 : wheelTorque * drive / s.wheelRadius
+    const gearing = rpmRate / RPM
+    const drive = this.braking ? 0 : this.throttle * clutch * cut * (1 - this.handbrake) * (1 - this.damage * .22)
+    const powered = engineTorque(s, this.rpm) * drive * s.drivetrainEfficiency
+
+    // Back-driving the engine must overcome pumping, friction and gearbox
+    // losses. Let the clutch open near idle and during a handbrake pull.
+    const rev = this.rpm / s.redline
+    const drag = s.engineBrakeNm * (.2 + .22 * rev + .58 * rev * rev)
+    const coupled = clamp((road - s.idleRpm) / s.idleRpm) * (1 - this.handbrake)
+    let impulse = 0
+    if (this.syncMomentum > 0) {
+      const takeUp = clamp(1 - 2 * this.shiftTime / this.shiftDuration)
+      impulse = this.syncMomentum * (1 - Math.exp(-takeUp * dt / .12))
+      this.syncMomentum -= impulse
+      if (this.syncMomentum < .0001) this.syncMomentum = 0
+    }
+    const overrun = this.forwardSpeed * this.gear > 0
+      ? (drag * clutch + impulse / dt) * coupled * (1 - this.throttle) / s.drivetrainEfficiency
+      : 0
+    // Positive drives in the selected direction, negative resists motion.
+    return (powered - overrun) * gearing
   }
 
   steer(dt, steer, u, v, traction) {
@@ -259,7 +287,7 @@ export class Vehicle {
     // friction circle. The transfer clutch still works with TC switched off.
     const rearSlip = Math.atan2(Math.abs(tail), Math.max(2.5, Math.abs(u)))
     const cut = this.tc ? 0.79 * clamp((rearSlip - 0.115) / 0.22) : 0
-    const drive = engineForce * (1 - cut)
+    const drive = Math.sign(this.gear) * Math.max(0, engineForce) * (1 - cut)
     // Send excess rear torque to the front up to the transfer clutch limit.
     const [minFront, maxFront] = s.frontDriveRange
     const demand = Math.abs(drive)
@@ -283,12 +311,23 @@ export class Vehicle {
     // Caliper bias sets the requested force independently of weight transfer.
     // Slip at one end can trigger ABS without releasing the other axle.
     const brakeForce = this.brake * weight * s.brakeForceG
-    const stopF = clamp(fwd * m / dt, -brakeForce, brakeForce) * s.brakeBias
-    const stopR = clamp(u * m / dt, -brakeForce, brakeForce) * (1 - s.brakeBias)
     const brakingScale = s.brakeMu / s.tireMu
     const brakeF = longitudinalLimit(frontMax * brakingScale, latF, .31)
     // With ABS, ease off the unloaded rear axle earlier during cornering.
-    const brakeR = longitudinalLimit(rearMax * brakingScale, latR, this.abs ? .90 : .55)
+    const rearReserve = longitudinalLimit(rearMax * brakingScale, latR, .90)
+    const brakeR = this.abs ? rearReserve : longitudinalLimit(rearMax * brakingScale, latR, .55)
+    // Rear-biased overrun. The transfer clutch can send up to half to the
+    // front when the rear is busy cornering. Engine drag alone never
+    // lights the brakes or activates the service-brake ABS.
+    const coast = Math.max(0, -engineForce)
+    if (coast > 0) {
+      this.frontShare = clamp(Math.max(.2, 1 - .8 * rearReserve / coast), minFront, maxFront)
+    }
+    const coastF = Math.min(coast * this.frontShare, brakeF)
+    const coastR = Math.min(coast * (1 - this.frontShare), rearReserve)
+    this.engineBrakeForce = coastF + coastR
+    const stopF = clamp(fwd * m / dt, -brakeForce, brakeForce) * s.brakeBias + Math.sign(fwd) * coastF
+    const stopR = clamp(u * m / dt, -brakeForce, brakeForce) * (1 - s.brakeBias) + Math.sign(u) * coastR
     const lockF = Math.abs(stopF) > brakeF && Math.abs(fwd) > 1
     const lockR = Math.abs(stopR) > brakeR && Math.abs(u) > 1
     this.frontABS = this.abs && lockF
@@ -338,8 +377,7 @@ export class Vehicle {
 
     const drag = s.dragCoefficient * aero / Math.max(this.speed, 0.1)
     const rolling = G * (0.014 + (0.12 + 0.003 * this.speed) * Math.max(0, 1 - grip))
-    const engineBrake = (1 - this.brake) * (1 - this.throttle) * this.rpm / s.redline * 1.75 / Math.abs(this.gear)
-    const resistance = m * (rolling + engineBrake) * clamp(u / 0.9, -1, 1)
+    const resistance = m * rolling * clamp(u / .9, -1, 1)
     const ax = (frontX + rearX - drag * u - resistance) / m - G * grade
     const ay = (frontY + rearY - drag * v) / m
     this.ax = follow(this.ax, ax, 13, dt)

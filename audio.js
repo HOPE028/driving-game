@@ -294,16 +294,19 @@ export class MotorAudio {
     // range. Keep some of the rise on a high-RPM trailing throttle.
     const high = clamp((rev - .52) / .46)
     const rise = high * high * (3 - 2 * high) * (.45 + .55*load)
+    // Let clutch pickup and sustained engine braking carry through the
+    // exhaust and cabin without opening the intake or building boost.
+    const overrun = clamp(car.engineBrakeForce / (car.spec.massKg * 3))
     track(this.engine.source.playbackRate, rpm / 3600 + jitter, t, .016)
-    track(this.engine.tone.frequency, 320 + exterior*(200*rev + 1100*pull + 460*rise), t)
-    track(this.engine.gain, limit * (.23 + rev*.23 + load*.67) * (1 + .77*rise), t, limiting ? .01 : .033)
+    track(this.engine.tone.frequency, 320 + exterior*(200*rev + 1100*pull + 460*rise + 210*overrun), t)
+    track(this.engine.gain, limit * (.23 + rev*.23 + load*.67 + .10*overrun) * (1 + .77*rise), t, limiting ? .01 : .033)
 
     // Intake roar opens with the throttle. Boost follows with a lag and
     // the much quieter transmission whine follows road speed in gear.
     track(this.intake.tone.frequency, 290 + rev*700, t)
     track(this.intake.gain, (.065*rev + pull*(cockpit ? .51 : .68)) * (1 + .51*rise), t)
     track(this.resonance.tone.frequency, 88 + 47*rev, t)
-    track(this.resonance.gain, .33 + (cockpit ? 1.12 : .6)*pull + .22*rev, t)
+    track(this.resonance.gain, .33 + (cockpit ? 1.12 : .6)*pull + .22*rev + .14*overrun, t)
     track(this.gears.source.frequency, gear < 0 ? 190 + speed*57 : rpm*.234, t)
     track(this.gears.gain, roll * (gear < 0 ? .022 : .002 + .003*load), t)
     track(this.spool.tone.frequency, 900 + 2220 * this.boost, t)

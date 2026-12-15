@@ -26,6 +26,8 @@ Drag the car in the garage to orbit it, scroll to zoom, choose a paint finish an
 
 **Downshifting.** Tap Q or LB once per gear. Each tap selects the next lower gear immediately, even during another shift, and puts you in manual mode. If road speed is too high for that gear, the GT-R holds 7,100 RPM and cuts drive power until you slow down or shift up. Press E or RB to shift up, or M to return to automatic.
 
+**Engine braking.** In third at 100 km/h, lift off W or RT and tap Q or LB. You’ll feel a brief tug as second engages, then stronger deceleration as the wheels turn the engine. Watch the rear grip bar rise while the brake pressure bar stays empty. The effect fades as revs fall. Squeeze the throttle to ease it or add the foot brake for a harder stop. Turning, engine braking and the foot brake all draw on the same tire grip.
+
 **Exhaust flames.** In chase view, accelerate into third, lift off the throttle and tap Q. A high-RPM downshift lights the four pipes and produces a sharp pop followed by a quieter crack. Milder downshifts produce a single smaller burst. Low revs stay quiet. You can hear the muffled pops in the cockpit.
 
 **Track surfaces.** Clip a red-and-white curb with one tire to hear a thump on that side. The front and rear tires strike each painted block separately, so the rumble quickens with speed. The sandy gravel traps crunch and scatter small stones against the wheel arches. Grass makes a softer rustle. Each tire contributes to the mix, and the cockpit muffles the higher frequencies.
@@ -50,7 +52,7 @@ Rendering targets 60 FPS with an adaptive pixel budget, batched scenery, bounded
 
 ## Add another car
 
-1. Add a uniquely identified entry to `CARS` in [cars.js](cars.js). Copy the full spec and adjust power, torque plateau, RPM range, gear ratios, top speed, mass, dimensions, tire and driveline parameters. Set `brakeMu` for peak braking grip, `brakeForceG` for full pedal demand in g and `brakeBias` for the fraction sent to the front axle. A selector appears automatically with two or more entries.
+1. Add a uniquely identified entry to `CARS` in [cars.js](cars.js). Copy the full spec and adjust power, torque plateau, RPM range, gear ratios, top speed, mass, dimensions, tire and driveline parameters. Set `engineBrakeNm` for closed-throttle crankshaft drag at redline and `syncInertia` for the effective inertia left after rev matching in kg·m². Set `brakeMu` for peak braking grip, `brakeForceG` for full pedal demand in g and `brakeBias` for the fraction sent to the front axle. A selector appears automatically with two or more entries.
 2. Set the entry’s `model` URL to a rights-cleared GLB and remove the R35-specific `rig` key. Add the asset explicitly to the source allowlist in `.gitignore`. Use metres, a centered origin on the ground, local +Z forward and +Y up after glTF export. Use the material name `Paint` on the panels that accept color. Name body meshes with a `Body_` prefix for roll and impact animation.
 3. At each axle end, use `HubFL`, `HubFR`, `HubRL` and `HubRR` for steering pivots with matching `WheelFL` through `WheelRR` rotating locally about X. Calipers belong to the hubs. Add a cockpit and adjust camera and gauge anchors in `driving.js` and `vehicle-view.js` for a different cabin. The current audio models a twin-turbo V6. Set `exhausts` to an array of outlet centers in chassis coordinates, one `[x, y, z]` per rear-facing pipe. Omit it to disable afterfire on that car.
 
