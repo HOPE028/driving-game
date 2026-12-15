@@ -8,6 +8,11 @@ export const CARS = [
     id: 'r35',
     model: './2023_nissan_gt-r_r35_nismo.glb',
     rig: 'sketchfab-r35',
+    // Exhaust lip centers in the chassis frame (+Z forward), in metres.
+    exhausts: [
+      [-.5685, .3319, -2.2584], [-.7072, .3389, -2.2053],
+      [ .5685, .3319, -2.2584], [ .7072, .3389, -2.2053],
+    ],
     name: 'Nissan GT-R NISMO',
     chassis: 'R35',
     year: 2024,

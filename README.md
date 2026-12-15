@@ -26,6 +26,8 @@ Drag the car in the garage to orbit it, scroll to zoom, choose a paint finish an
 
 **Downshifting.** Tap Q or LB once per gear. Each tap selects the next lower gear immediately, even during another shift, and puts you in manual mode. If road speed is too high for that gear, the GT-R holds 7,100 RPM and cuts drive power until you slow down or shift up. Press E or RB to shift up, or M to return to automatic.
 
+**Exhaust flames.** In chase view, accelerate into third, lift off the throttle and tap Q. A high-RPM downshift lights the four pipes and produces a sharp pop followed by a quieter crack. Milder downshifts produce a single smaller burst. Low revs stay quiet. You can hear the muffled pops in the cockpit.
+
 **Wheels and pedals.** The browser must expose the device through the Gamepad API. Connect it, press a device button and open Controls. Select one device, expand Bindings & calibration, and follow the prompts to move and release each control. Independent pedals, shared axes, reversed inputs and steering dead zones are supported. Mappings persist per device. Force feedback, native drivers and combining multiple USB devices are outside this build. Physical hardware compatibility remains untested.
 
 **Cornering.** On your first lap, start braking near the 100 m board and ease into the tightening first turn. To try a drift, enter around 80–100 km/h, turn in and briefly hold Space. Release it, catch the slide and feed the power back in. Sustained tire slip dissipates kinetic energy and heats the tires. ABS applies to the service brake. It cannot release the handbrake. Switch ABS and traction control independently in Driving settings. Amber assist labels show intervention. F and R report front and rear tire temperatures in °C. DMG shows accumulated impact damage.
@@ -44,7 +46,7 @@ Rendering targets 60 FPS with an adaptive pixel budget, batched scenery, bounded
 
 1. Add a uniquely identified entry to `CARS` in [cars.js](cars.js). Copy the full spec and adjust power, torque plateau, RPM range, gear ratios, top speed, mass, dimensions, tire and driveline parameters. A selector appears automatically with two or more entries.
 2. Set the entry’s `model` URL to a rights-cleared GLB and remove the R35-specific `rig` key. Add the asset explicitly to the source allowlist in `.gitignore`. Use metres, a centered origin on the ground, local +Z forward and +Y up after glTF export. Use the material name `Paint` on the panels that accept color. Name body meshes with a `Body_` prefix for roll and impact animation.
-3. At each axle end, use `HubFL`, `HubFR`, `HubRL` and `HubRR` for steering pivots with matching `WheelFL` through `WheelRR` rotating locally about X. Calipers belong to the hubs. Add a cockpit and adjust camera and gauge anchors in `driving.js` and `vehicle-view.js` for a different cabin. The current audio models a twin-turbo V6.
+3. At each axle end, use `HubFL`, `HubFR`, `HubRL` and `HubRR` for steering pivots with matching `WheelFL` through `WheelRR` rotating locally about X. Calipers belong to the hubs. Add a cockpit and adjust camera and gauge anchors in `driving.js` and `vehicle-view.js` for a different cabin. The current audio models a twin-turbo V6. Set `exhausts` to an array of outlet centers in chassis coordinates, one `[x, y, z]` per rear-facing pipe. Omit it to disable afterfire on that car.
 
 ## Rebuild and test
 

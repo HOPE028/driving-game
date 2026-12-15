@@ -6,6 +6,7 @@ import {atmosphere,tireEffects} from './effects.js'
 import {TimeTrial,stepSize,lapTime} from './session.js'
 import {Vehicle} from './physics.js'
 import {RideMotion} from './motion.js'
+import {Afterfire} from './afterfire.js'
 
 export function createWorld(renderer){
   const scene=new T.Scene()
@@ -58,6 +59,8 @@ export class Driving {
   constructor(world,view,spec,sound,notify){
     this.world=world;this.view=view;this.sound=sound;this.notify=notify
     this.car=new Vehicle(spec)
+    this.fire=new Afterfire()
+    if(spec.exhausts?.length)this.car.onDownshift=rpm=>this.fire.downshift(this.car,rpm)
     this.trial=new TimeTrial(this.car,world.track,(x,z,speed,amount)=>{
       sound.impact(speed)
       view.dent(x,z,amount)
@@ -72,7 +75,7 @@ export class Driving {
   start(options){
     const {scene,track,tires,weather}=this.world
     this.car.wetness=options.rain?1:0
-    this.trial.reset();this.view.reset();tires.reset()
+    this.trial.reset();this.view.reset();tires.reset();this.fire.reset()
     scene.add(this.view.root,this.shadow,this.ghost.group)
     this.view.driving(true)
     this.shadow.material.opacity=options.rain?.54:.76
@@ -109,6 +112,9 @@ export class Driving {
     world.rear.update(world.renderer,world,view,car,dt)
     tires.update(car,trial.road,dt)
     this.sound.update(car,car.surfaceGrip,this.cockpit)
+    const pop=this.fire.update(dt)
+    if(pop)this.sound.afterfire(pop,this.cockpit)
+    view.exhaust?.update(this.fire,car,this.cockpit)
     ghost.group.visible=false
     if(this.showGhost&&trial.replay(replay)){
       const distance=Math.hypot(car.x-replay.x,car.z-replay.z)

@@ -110,6 +110,7 @@ export class Vehicle {
     this.shiftDuration = this.spec.shiftSeconds * (quickDown ? 0.5 : 1)
     this.shiftTime = this.shiftDuration
     this.shiftCooldown = this.shiftTime + 0.22
+    if (direction < 0) this.onDownshift?.(targetRpm)
     return true
   }
 

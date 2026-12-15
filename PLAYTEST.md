@@ -2,6 +2,12 @@
 
 The game ran in locally installed Chrome with an Apple M3 Metal renderer at a 1440 × 900 CSS viewport. These results describe this machine, build and workload. The game can reduce internal resolution to protect frame rate. Tests used a fresh browser profile.
 
+## Exhaust flames and sound
+
+A third-to-second downshift at 133 km/h lit all four exhaust outlets. Chase-camera captures in dry and wet weather showed a longer first burst and a smaller flash roughly 120 ms later. The light on the road stretched farther in the rain. In a separate 1280 × 720 recording of the approach to Turn 1, two downshifts each produced a pair of pops. The game averaged 60.0 FPS over the 6.45 s capture. A 1440 × 900 run with both camera views and audio recording averaged 58.9 FPS.
+
+The [timing tests](tests/afterfire.test.js) cover rapid taps at 30, 60 and 120 FPS, automatic downshifts, quiet low-speed shifts and resetting during a burst. The [audio test](tests/audio.mjs) checks the synthesized pop in isolation with exterior gain, cockpit gain and mute. No recording is required for playback.
+
 ## Rapid downshifts
 
 At 133 km/h in third, two quick presses of Q previously left the car in third. On the same straight after the change, the HUD showed first gear, 132 km/h and 7,100 RPM. Pressing M while coasting returned the car to third at 126 km/h and 5,660 RPM. Braking and downshifting at 90 km/h gave 5,810 RPM in second.

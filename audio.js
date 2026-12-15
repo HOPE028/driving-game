@@ -44,6 +44,38 @@ function exhaustBuffer(ctx) {
   return buffer
 }
 
+// A short pressure pulse rings in the exhaust after the initial crack.
+// Keep the low end centered and stagger the softer reflections in stereo.
+function afterfireBuffer(ctx, noise, variant) {
+  const rate = ctx.sampleRate
+  const n = Math.ceil(.28 * rate)
+  const buffer = ctx.createBuffer(2, n, rate)
+  const direct = new Float32Array(n)
+  const cutoff = 1 - Math.exp(-2 * Math.PI * 885 / rate)
+  const pitch = 2 * Math.PI * (1 + .06 * variant)
+  let air = 0
+  for (let i = 0; i < n; i++) {
+    const t = i / rate
+    air += cutoff * (noise[i] - air)
+    const crack = (.76 * noise[i] + .27 * Math.sin(pitch * 835*t)) * Math.exp(-205*t)
+    const rasp = (1.62 * air + .2 * Math.sin(pitch * 297*t)) * Math.exp(-58*t)
+    const body = Math.sin(pitch * (95*t + .19 * (1 - Math.exp(-155*t))))
+    direct[i] = Math.min(1, t * 3500) * Math.tanh(crack + rasp + .36 * body * Math.exp(-34*t))
+  }
+  for (let ch = 0; ch < 2; ch++) {
+    const out = buffer.getChannelData(ch)
+    const delay = Math.round(rate * (.046 + .004 * ch + .006 * variant))
+    const early = Math.round(delay * .47)
+    let echo = 0
+    for (let i = 0; i < n; i++) {
+      if (i >= delay) echo += cutoff * (out[i - delay] - echo)
+      const reflected = .5 * echo + (i >= early ? .26 * out[i - early] : 0)
+      out[i] = direct[i] + reflected * Math.min(1, (n - i) / (.04 * rate))
+    }
+  }
+  return buffer
+}
+
 // The narrow tone of sliding rubber wanders and breaks up as the tire
 // sticks and releases. Give each channel slightly different resonances.
 // Synthesize once so the per-frame pitch control can stay smooth.
@@ -151,6 +183,8 @@ export class MotorAudio {
     this.rumble.source.type = 'sawtooth'
     this.squeal = voice(tireBuffer(ctx), 'highpass', 850)
     this.scrub = voice(this.noise, 'bandpass', 2250, 6)
+    this.pops = [-1, 1].map((variant, ch) => afterfireBuffer(ctx, this.noise.getChannelData(ch), variant))
+    this.lastPop = -1
     this.setEnabled(this.enabled)
   }
 
@@ -195,6 +229,21 @@ export class MotorAudio {
     this.burst(.6 * hit, 114, 33, .38, 1, true)
     this.burst(1.35 * hit, 700, 135, .48, .6)
     this.burst(.5 * hit, 4600, 950, .24, .8)
+  }
+
+  afterfire(intensity, cockpit = false) {
+    const ctx = this.ctx
+    const strength = clamp(intensity)
+    if (!ctx || !this.enabled || !strength || ctx.currentTime - this.lastPop < .03) return
+    this.lastPop = ctx.currentTime
+    const source = ctx.createBufferSource()
+    source.buffer = this.pops[Math.floor(Math.random() * this.pops.length)]
+    source.playbackRate.value = 1.1 - .14 * strength + .07 * random()
+    const level = ctx.createGain()
+    level.gain.value = strength * (cockpit ? .81 : 1.16)
+    source.connect(level)
+    level.connect(this.bus)
+    source.start()
   }
 
   update(car, grip = 1, cockpit = false) {

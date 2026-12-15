@@ -1,6 +1,7 @@
 import {lampInserts,lacquer,makePlate,mirrorGlass} from './optics.js'
 import * as T from 'three'
 import {prepareR35} from './supplied-car.js'
+import {exhaustEffects} from './exhaust.js'
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js'
 
 export const finishes = [
@@ -90,6 +91,9 @@ export async function loadVehicle(spec,mirrorMap) {
   model.add(chassis)
   for(const item of [...model.children])if(item.name.startsWith('Body_')||cabin.includes(item))chassis.add(item)
   if(spec.id==='r35')chassis.add(makePlate())
+  const exhaust=spec.exhausts?.length?exhaustEffects(chassis,root,spec.exhausts):null
+  // Apply the same collision displacement to the pipes and their emitters.
+  if(exhaust)panels.push({a:exhaust.tips,rest:exhaust.tips.array.slice()})
   const steeringColumn=new T.Group()
   steeringColumn.position.set(-.37,.887,.152)
   steeringColumn.rotation.x=.306
@@ -113,7 +117,7 @@ export async function loadVehicle(spec,mirrorMap) {
     for(const item of cabin)item.visible=!onTrack||cockpit||['Interior_24','Interior_26','Interior_30'].includes(item.name)
   }
   return {
-    root,model,mats,
+    root,model,mats,exhaust,
     driving(active){onTrack=active;feed.drive.value=+active;updateLOD()},
     cockpit(active){
       cockpit=active;updateLOD()
@@ -151,9 +155,11 @@ export async function loadVehicle(spec,mirrorMap) {
         }
         a.needsUpdate=true
       }
+      exhaust?.align()
     },
     reset(){
       for(const {a,rest} of panels){a.array.set(rest);a.needsUpdate=true}
+      exhaust?.reset()
       chassis.position.y=0
       chassis.rotation.set(0,0,0)
     }

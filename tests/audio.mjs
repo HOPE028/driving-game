@@ -6,9 +6,10 @@ export async function audioTest(page) {
     const {Vehicle} = await import('./physics.js')
     const {CARS} = await import('./cars.js')
     const car = new Vehicle(CARS.find(s => s.id === 'r35'))
-    const rate = 48000, duration = 10
+    const rate = 48000, duration = 12
     const ctx = new OfflineAudioContext(2, rate * duration, rate)
     const audio = new MotorAudio()
+    const pops = new MotorAudio()
     let seed = 35
     function tick(t) {
       // Seed only the synchronous synthesis calls. Other page work can
@@ -17,6 +18,17 @@ export async function audioTest(page) {
       Math.random = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 2 ** 32
       try {
         if (!t) audio.build(ctx)
+        // Keep the engine muted and compare a repeatable crack from the
+        // same buffer in both camera mixes, then try it with audio off.
+        if (t >= 10) {
+          if (t === 10) pops.build(ctx)
+          if (t === 11.5) pops.setEnabled(false)
+          if (t === 10.25 || t === 10.75 || t === 11.75) {
+            seed = 73
+            pops.afterfire(1, t === 10.75)
+          }
+          return
+        }
         if (t >= .5 && t < 4.25) {
           const input = {throttle:t < 4 ? 1 : .35, steer:+(t >= 3.5), handbrake:+(t >= 3.5 && t < 4)}
           for (let i = 0; i < 2; i++) car.step(1/120, input)
@@ -91,10 +103,12 @@ export async function audioTest(page) {
     const i = excess.indexOf(Math.max(...excess))
     const result = {
       peakDb:db(peak ** 2), idleDb:level(.25, .5), accelerationDb:level(3, 3.5),
+      popDb:level(10.25,10.35), cabinPopDb:level(10.75,10.85), mutedPopDb:level(11.75,12),
       mutedDb:level(9.5, 10), bankToFiringDb:db(bank / firing), screechHz:low + (i + 2) * spacing,
       cabinDropDb:db(dry[i] / cockpit[i]), wetDropDb:db(dry[i] / wet[i]), gravelDropDb:db(dry[i] / loose[i])
     }
     if (!(peak < 1 && result.accelerationDb > result.idleDb && result.mutedDb < -80 &&
+          result.popDb > -32 && result.cabinPopDb < result.popDb && result.mutedPopDb < -80 &&
           result.bankToFiringDb > -9 && result.screechHz >= 1700 && result.screechHz < 2450 &&
           result.cabinDropDb > 2 && result.wetDropDb > 3 && result.gravelDropDb > 5)) {
       throw Error('Unexpected mix ' + JSON.stringify(result))

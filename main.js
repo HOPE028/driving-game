@@ -91,6 +91,7 @@ async function chooseCar(index){
   game.start(prefs)
   game.step(0,{})
   world.tires.prepare()
+  if(!game.cockpit)view.exhaust?.prepare()
   game.ghost.group.position.set(0,0,-8)
   game.ghost.group.visible=true
   renderer.render(world.scene,world.camera)
@@ -99,6 +100,7 @@ async function chooseCar(index){
   // first-use shader compile in the middle of a timed lap.
   game.configure({...prefs,camera:game.cockpit?'chase':'cockpit'})
   game.step(0,{})
+  if(!game.cockpit)view.exhaust?.prepare()
   renderer.render(world.scene,world.camera)
   world.tires.reset()
   garage()
