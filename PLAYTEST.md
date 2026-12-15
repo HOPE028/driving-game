@@ -2,6 +2,20 @@
 
 The game ran in locally installed Chrome with an Apple M3 Metal renderer at a 1440 × 900 CSS viewport. These results describe this machine, build and workload. The game can reduce internal resolution to protect frame rate. Tests used a fresh browser profile.
 
+## Garage, multiplayer and 1080p endurance
+
+The four additional game models together use 25.54 MiB and 806,633 triangles, down from 110.60 MiB and 1,904,802 source triangles. Only the selected car and, when applicable, one rival load. In Chrome, two complete cycles through the garage returned to the same per-car geometry and texture counts. A separate loader test observed 72 decoded images across the five cars, each closed once during teardown. [Model checks](tests/fleet-models.test.js) verify the shipped GLBs and [the garage harness](tests/garage.mjs) checks paint, driving, camera changes and repeated swaps.
+
+All five cars completed standing-start digital-input laps in both clear and wet conditions. See [specifications and sound calibration](VEHICLES.md). Two Chrome processes on the same Mac completed a 2,045 m WebRTC race. Both reported the LaFerrari ahead of the Countach. Shorter runs on WebRTC and a local Node server checked the lobby, invalid invitations, simultaneous start, speed display, finish times, rematch, departure and isolation from solo records. Real-world router combinations remain untested. See [multiplayer checks](tests/multiplayer.mjs).
+
+A 135-second GT-R run on the previous version at 1920 × 1080 held near 60 FPS on this Mac. The first lap submitted about 244,000 triangles per frame, including mirror draws. This rose to about 310,000 with the full-detail ghost. The updated build uses a position-clustered exterior for replay and a shared shape for the depth pass. It also limits reflection updates, releases superseded cars and audio nodes, and reduces display updates and duplicate audio parameter writes.
+
+[The endurance test](tests/endurance.mjs) drives an unmodified circuit at 1920 × 1080 with adaptive internal resolution. Pass a fresh Chromium page to `endurance(page, {offline:true})`. The test keeps only the current 30-second sample window and summary counters. CPU heap and backing storage are browser measurements. Renderer counters measure the number of resources. They do not capture total physical GPU memory.
+
+The six-minute GT-R run with networking disabled after loading averaged 59.5 FPS across twelve 30-second windows. It reached lap five. The slowest window averaged 56.5 FPS while other Chrome tests ran on the same machine. Internal width fell as low as 1,271 pixels at sample time and recovered to 1,920. The final window averaged 60.02 FPS with a 17.6 ms 95th percentile frame interval. Frame submissions were about 237,000 triangles on lap one and stayed below 262,000 on subsequent window averages. The JavaScript heap fluctuated between 10.4 and 24.2 MiB. Buffer backing storage was 19.5 MiB, with 80 geometries and 34 textures throughout. Shader programs increased from 92 to 94 with the ghost then stayed level. There were zero network requests during the timed drive. I could not reproduce the sustained 40–50 FPS report or confirm a growing leak on this setup.
+
+[GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages) and [Netlify caching](https://docs.netlify.com/build/caching/caching-overview/) affect asset delivery. Once the local car and track load, solo racing runs without additional requests. Frame time depends on [browser rendering work](https://web.dev/articles/rendering-performance/). No Netlify account or deployment was created, and initial download times between hosts have not been benchmarked.
+
 ## Lap eligibility and local times
 
 In a fresh Chrome profile at 1280 × 720, the keyboard driver took all four tires onto the grass on the back straight, rejoined and finished in 1:32.608. The lap averaged 59.98 FPS with an 18.0 ms 95th percentile frame interval. Both the pause menu and the garage after a reload showed the same best time. The [browser test](tests/browser.mjs) includes this run as `lapTimesTest`.

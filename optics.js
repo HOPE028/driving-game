@@ -7,17 +7,22 @@ export function rearView(){
   const camera=new T.PerspectiveCamera(78,16/9,.1,1100)
   let lastYaw=999,lastX=999,lastZ=999,elapsed=1
   return {target,
-    update(renderer,world,view,car,dt){
+    update(renderer,world,view,car,dt,cockpit){
       elapsed+=dt
-      if(elapsed<.064||Math.abs(car.x-lastX)+Math.abs(car.z-lastZ)+Math.abs(car.yaw-lastYaw)<.002)return
+      const interval=cockpit?(world.economy?.09:.064):(world.economy?.16:.11)
+      if(elapsed<interval||!world.rival&&Math.abs(car.x-lastX)+Math.abs(car.z-lastZ)+Math.abs(car.yaw-lastYaw)<.002)return
       elapsed=0;lastX=car.x;lastZ=car.z;lastYaw=car.yaw
       const s=Math.sin(car.yaw),c=Math.cos(car.yaw)
       camera.position.set(car.x+1.9*s,1.2,car.z+1.9*c)
       camera.rotation.set(-.036,car.yaw+Math.PI,0,'YXZ')
       view.root.visible=false
+      // The close opponent uses the same paint texture as the local car.
+      // Reflect a simple shell to avoid reading back from our active target.
+      world.rival?.mirror(true)
       renderer.setRenderTarget(target)
       renderer.render(world.scene,camera)
       renderer.setRenderTarget(null)
+      world.rival?.mirror(false)
       view.root.visible=true
     }
   }
@@ -74,7 +79,8 @@ export function sunShadow(){
   const mat=new T.MeshBasicMaterial({color:0x080e19,transparent:true,opacity:.41,side:T.DoubleSide,depthWrite:false})
   mat.forceSinglePass=true
   const mesh=new T.Mesh(geometry,mat);mesh.frustumCulled=false
-  const projected=samples.map(()=>({}))
+  const projected=samples.map(()=>({})),hull=[]
+  const compare=(a,b)=>a.x-b.x||a.z-b.z
   const cross=(a,b,c)=>(b.x-a.x)*(c.z-a.z)-(b.z-a.z)*(c.x-a.x)
   return {mesh,pose(car){
     mesh.visible=!car.wetness
@@ -85,11 +91,12 @@ export function sunShadow(){
       const {x,y,z}=samples[i]
       projected[i].x=x*c+z*s+y*.88;projected[i].z=-x*s+z*c+y*.647
     }
-    projected.sort((a,b)=>a.x-b.x||a.z-b.z)
-    const hull=[]
-    for(const points of [projected,[...projected].reverse()]){
+    projected.sort(compare)
+    hull.length=0
+    for(let side=0;side<2;side++){
       const n=hull.length
-      for(const p of points){
+      for(let i=0;i<projected.length;i++){
+        const p=projected[side?projected.length-1-i:i]
         while(hull.length>=n+2&&cross(hull.at(-2),hull.at(-1),p)<=0)hull.pop()
         hull.push(p)
       }

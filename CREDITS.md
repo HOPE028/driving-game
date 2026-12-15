@@ -1,4 +1,4 @@
-# APEX time trial credits
+# APEX · Credits and model provenance
 
 ## Supplied GT-R
 
@@ -12,7 +12,45 @@ The game loads the unmodified file directly. At runtime it recenters the model i
 
 An optional offline Blender workflow in `model/prepare.py` and `model/wheels.py` creates a separate adaptation with procedurally built wheels. The generated GLB and Blender project are excluded from the repository and the hosted game.
 
+## Additional cars
+
+The local originals have not been edited or included in this repository. The four game assets keep the original Sketchfab author, title, source and license metadata, with added upstream credits and modification notes. Source listings and embedded credits checked December 15, 2026.
+
+**These four cars are for noncommercial use only.** The individual terms below apply to the corresponding assets and adaptations. Keep the notices, links, change descriptions and applicable ShareAlike terms with copies. Publication and uploader attribution do not establish upstream authorization. The [Creative Commons license deeds](https://creativecommons.org/licenses/by-nc-sa/4.0/) describe limitations, including rights that may fall outside a license. No affiliation with any manufacturer, game studio or circuit is claimed.
+
+### Ferrari
+
+[Ferrari Laferrari | www.vecarz.com](https://sketchfab.com/3d-models/ferrari-laferrari-wwwvecarzcom-979f7085012e4d6399f38de3f9c39012) by [vecarz](https://sketchfab.com/heynic). The listing credits [Ferrari LaFerrari](https://sketchfab.com/3d-models/ferrari-laferrari-f75b682bb0de4a14b3b6c1f52862ca48) to SC, currently displayed as XENVOR creations and listed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The supplied version and this adaptation in `models/laferrari.glb` use [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+
+### Lamborghini Countach
+
+[2021 Lamborghini Countach LPI 800-4](https://sketchfab.com/3d-models/2021-lamborghini-countach-lpi-800-4-d76b94884432422b966d1a7f8815afb5) by [Lexyc16](https://sketchfab.com/Lexyc16). Made in Blender 2.92 according to the listing, which does not name an earlier model and carries a NoAI notice. The source and `models/countach.glb` use [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). The game adds a simplified cabin and digital instruments because the source did not provide a usable driver's view.
+
+### Lamborghini Aventador
+
+[Lamborghini Aventador with Interior](https://sketchfab.com/3d-models/lamborghini-aventador-with-interior-36eb1fa54a0d4be695d4cd90c30f4ff1) by [BlackCube](https://sketchfab.com/blackcube4), listed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The combined model has two earlier sources.
+
+- The [Aventador SVJ Black Ghost exterior](https://sketchfab.com/3d-models/aventador-svj-black-ghosttm-412e5ba4c1264a4fab97660ebc0695a4) is credited to 3Duae, now SDC PERFORMANCE. Its [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/) restriction is retained for `models/aventador.glb`. The SVJ exterior informed the choice of vehicle specification.
+- BlackCube credits the [interior](https://sketchfab.com/3d-models/lamborghini-aventador-svj-blender-300-5933b82a092c4d6e82696bd380ada8c5) to ultramirage10. The referenced listing was unavailable when checked. **Interior redistribution rights remain unverified.** The combined model's CC BY label cannot establish permissions for that source.
+
+### Porsche
+
+[2023 Porsche 911 GT3 RS 2.7 Carrera Tribute (992)](https://sketchfab.com/3d-models/2023-porsche-911-gt3-rs-27-carrera-tribute-992-f17a982d5d8a4d97baef4b00b51a4e9a) by [Ddiaz Design](https://sketchfab.com/ddiaz-design), with credit to [GM25](https://www.facebook.com/p/GM25-100042237200164/). The listing and adaptation in `models/gt3rs.glb` use [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) to the extent rights are available. The description identifies a CSR2 game asset as the base. **Authority to redistribute that underlying model remains unverified.** Obtain upstream permission before reuse or replace the asset.
+
+### What changed
+
+[The offline preparation script](model/prepare-fleet.py) transforms each car to metres, regroups meshes by material and moving part, simplifies geometry, packs vertex data, retains selected source textures, and prepares wheel, hub and steering pivots. The runtime adds custom materials, recoloring, brake lights, mirrors, approximate instruments, suspension motion, impact deformation, exhaust effects and lower-detail silhouettes for ghosts and distant opponents. The four source downloads remain separate. SHA-256 values identify the inputs.
+
+| Original filename | SHA-256 |
+| --- | --- |
+| `ferrari_laferrari__www.vecarz.com.glb` | `fd54762222c37749014ce36f76d87343925fe7dc02bbef82f8b794d60bccad94` |
+| `2021_lamborghini_countach_lpi_800-4.glb` | `77b125e7514c67f3c007f3e08b7aafd08363e40a24e20db91e7ffe1f087c5c11` |
+| `lamborghini_aventador_with_interior.glb` | `175f40a5a017f7acb8000dd9f1da48cacd335c55195918cec2baa1b58b1ad025` |
+| `2023_porsche_911_gt3_rs_2.7_carrera_tribute_992.glb` | `47a8fe187d3e1582454b679b6b6801778f51e8e7ab95848a2b7850618816fe56` |
+
 ## Simulation references
+
+[Vehicle specifications, road tests and listening references](VEHICLES.md) describe the five drivetrains and the modeled assumptions. All in-game engine sounds are synthesized. No recordings from the reference videos are embedded.
 
 The game uses the [2024 US GT-R NISMO specifications](https://usa.nissannews.com/en-US/releases/2024-nissan-gt-r-press-kit) for vehicle dimensions, mass, power, torque, gear ratios and redline. The model year shown in the garage identifies the physics specification. The supplied asset retains its original 2023 listing title. The [GT-R owner’s manual](https://www.nissanusa.com/content/dam/Nissan/us/manuals-and-guides/gtr/2024/2024-nissan-gtr-owner-manual.pdf#page=273) informed the front torque range.
 

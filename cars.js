@@ -1,4 +1,16 @@
 // One entry per car, with SI units except hp, rpm and km/h.
+// Sources, conversions and simulation estimates are in VEHICLES.md.
+// The two Lamborghinis share the seven-speed single-clutch ISR transaxle.
+const isr = {
+  transmission: 'ISR', drivetrain: 'AWD',
+  gearRatios: [3.909, 2.438, 1.810, 1.458, 1.185, .967, .844],
+  reverseRatio: 2.929, finalDrive: 2.867, transferRatio: 1.24,
+  wheelbase: 2.70, wheelRadius: .348, frontWheelRadius: .324,
+  frontWeight: .43, torqueNm: 720, torqueRpm: [6750, 6750],
+  powerRpm: 8500, redline: 8700, idleRpm: 900, launchRpm: 4950,
+  engineBrakeNm: 143, syncInertia: .066, steeringLock: .505,
+}
+
 // Published US 2024 GT-R NISMO specifications
 // https://usa.nissannews.com/en-US/releases/2024-nissan-gt-r-press-kit
 // Variable AWD operating range
@@ -14,6 +26,8 @@ export const CARS = [
       [ .5685, .3319, -2.2584], [ .7072, .3389, -2.2053],
     ],
     name: 'Nissan GT-R NISMO',
+    displayName: 'GT-R NISMO',
+    drivetrain: 'AWD', engine: '3.8L twin-turbo V6', transmission: 'DCT',
     chassis: 'R35',
     year: 2024,
     length: 4.69,
@@ -53,5 +67,80 @@ export const CARS = [
     brakeForceG: 1.44, // Full service pressure before tire limits
     brakeBias: .70, // Front share of commanded brake force
     steeringLock: 0.54,
+  },
+  {
+    id: 'laferrari', model: './models/laferrari.glb', rig: 'fleet',
+    name: 'Ferrari LaFerrari', displayName: 'LaFerrari', chassis: 'F150', year: 2013,
+    drivetrain: 'RWD', engine: '6.3L hybrid V12', transmission: 'DCT',
+    eye: [-.335, .956, .018],
+    exhausts: [[-.659,.316,-2.058], [-.771,.316,-2.035], [.659,.316,-2.058], [.771,.316,-2.035]],
+    length: 4.702, width: 1.992, height: 1.116, wheelbase: 2.65, trackWidth: 1.647,
+    massKg: 1585, frontWeight: .39, cgHeight: .425, yawInertia: 2140,
+    horsepower: 950, powerRpm: 9000, torqueNm: 900, torqueLabel: '900+', torqueRpm: [5300, 5300],
+    redline: 9250, idleRpm: 1000, launchRpm: 4850,
+    // HY-KERS drives through the gearbox. The curve below is the V12 alone.
+    torqueCurve: [[1000, 305], [3000, 535], [5300, 684], [6750, 700], [8000, 675], [9000, 624.3], [9250, 600]],
+    motor: { powerKw: 120, torqueNm: 216 },
+    gearRatios: [3.08, 2.19, 1.63, 1.29, 1.03, .84, .69],
+    reverseRatio: 2.79, finalDrive: 4.38, frontDriveRange: [0, 0],
+    wheelRadius: .348, frontWheelRadius: .324, shiftSeconds: .095,
+    drivetrainEfficiency: .85, engineBrakeNm: 139, syncInertia: .05,
+    topSpeedKph: 352, topSpeedLabel: '350+',
+    dragCoefficient: .35, frontalArea: 1.88, downforceCoefficient: .45,
+    aeroRelief: .48, dragRelief: .027,
+    tireMu: 1.37, brakeMu: 1.37, brakeForceG: 1.64, brakeBias: .606, steeringLock: .525,
+  },
+  {
+    ...isr,
+    id: 'countach', model: './models/countach.glb', rig: 'fleet',
+    name: 'Lamborghini Countach LPI 800-4', displayName: 'Countach', chassis: 'LPI 800-4', year: 2021,
+    engine: '6.5L hybrid V12', eye: [-.331, .924, .045],
+    exhausts: [[-.131,.398,-2.242], [-.255,.398,-2.242], [.131,.398,-2.242], [.255,.398,-2.242]],
+    length: 4.87, width: 2.099, height: 1.139, trackWidth: 1.747,
+    massKg: 1810, cgHeight: .45, yawInertia: 2840,
+    horsepower: 803, topSpeedKph: 355,
+    torqueCurve: [[900, 345], [3000, 540], [5100, 665], [6750, 720], [8000, 678], [8500, 645], [8700, 618]],
+    // E-machine at the rear output can fill in during ISR clutch cuts.
+    motor: { powerKw: 25, torqueNm: 35, rearReduction: 7.5, assistKph: 130 },
+    frontDriveRange: [.12, .5], shiftSeconds: .113, drivetrainEfficiency: .79,
+    rearSteer: .079,
+    dragCoefficient: .351, frontalArea: 1.97, downforceCoefficient: .235,
+    tireMu: 1.17, brakeMu: 1.32, brakeForceG: 1.56, brakeBias: .642,
+  },
+  {
+    ...isr,
+    id: 'aventador', model: './models/aventador.glb', rig: 'fleet',
+    name: 'Lamborghini Aventador SVJ', displayName: 'Aventador', chassis: 'SVJ', year: 2019,
+    engine: '6.5L V12', eye: [-.363, .882, .085],
+    exhausts: [[-.29,.596,-2.268], [.29,.596,-2.268]],
+    length: 4.943, width: 2.098, height: 1.136, trackWidth: 1.70,
+    massKg: 1770, cgHeight: .443, yawInertia: 2750,
+    horsepower: 759, topSpeedKph: 352, topSpeedLabel: '350+',
+    torqueCurve: [[900, 330], [3000, 525], [5000, 648], [6750, 720], [7800, 674], [8500, 636], [8700, 612]],
+    frontDriveRange: [.09, .5], shiftSeconds: .091, drivetrainEfficiency: .784,
+    rearSteer: .085,
+    dragCoefficient: .365, frontalArea: 1.98, downforceCoefficient: .50,
+    aeroRelief: .55, dragRelief: .031,
+    tireMu: 1.23, brakeMu: 1.36, brakeForceG: 1.62, brakeBias: .635,
+  },
+  {
+    id: 'gt3rs', model: './models/gt3rs.glb', rig: 'fleet',
+    name: 'Porsche 911 GT3 RS', displayName: '911 GT3 RS', chassis: '992', year: 2023,
+    drivetrain: 'RWD', engine: '4.0L flat-six', transmission: 'PDK',
+    eye: [-.34, 1.027, .135],
+    exhausts: [[-.072,.332,-2.292], [.072,.332,-2.292]],
+    length: 4.572, width: 1.9, height: 1.322, wheelbase: 2.457, trackWidth: 1.606,
+    massKg: 1450, frontWeight: .38, cgHeight: .455, yawInertia: 2080,
+    horsepower: 518, powerRpm: 8500, torqueNm: 465, torqueRpm: [6300, 6300],
+    torqueCurve: [[900, 205], [3000, 342], [4800, 413], [6300, 465], [7800, 452], [8500, 434], [9000, 396]],
+    redline: 9000, idleRpm: 900, launchRpm: 5850,
+    gearRatios: [3.75, 2.38, 1.72, 1.34, 1.11, .96, .84],
+    reverseRatio: 3.42, finalDrive: 4.27, frontDriveRange: [0, 0],
+    wheelRadius: .356, frontWheelRadius: .341, shiftSeconds: .085,
+    drivetrainEfficiency: .82, engineBrakeNm: 100, syncInertia: .036,
+    rearSteer: .068, topSpeedKph: 296,
+    dragCoefficient: .39, frontalArea: 2.21, downforceCoefficient: .96,
+    aeroRelief: .44, dragRelief: .024,
+    tireMu: 1.30, brakeMu: 1.4, brakeForceG: 1.70, brakeBias: .62, steeringLock: .52,
   },
 ]

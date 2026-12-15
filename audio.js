@@ -1,10 +1,10 @@
 // All continuous sounds run on the audio thread. The animation loop supplies
 // RPM, load and contact-patch data, with smoothing between updates.
 import { SurfaceAudio } from './surface-audio.js'
+import { track, releaseOnEnd } from './audio-nodes.js'
 
 const clamp = x => Math.max(0, Math.min(1, x))
 const random = () => Math.random() * 2 - 1
-const track = (param, value, time, tau = .035) => param.setTargetAtTime(value, time, tau)
 
 function noiseBuffer(ctx) {
   const buffer = ctx.createBuffer(2, ctx.sampleRate * 2, ctx.sampleRate)
@@ -41,6 +41,57 @@ function exhaustBuffer(ctx) {
       air += .12 * (random() - air)
       const bite = (.24 * Math.sin(ring*t) + .85 * air) * Math.exp(-3.35*t)
       out[(n + start + j) % n] += level * (.51 * pop + .34 * body + bite)
+    }
+  }
+  return buffer
+}
+
+// Each row spans two crank revolutions. Pulse strengths, bank imbalance,
+// resonances and timing scatter are listening-based estimates (VEHICLES.md).
+const voices = {
+  laferrari: {
+    cylinders: [1, .70, .89, .62, .97, .58, 1, .73, .83, .70, .95, .62],
+    scatter: .032, body: .39, ring: 2.06, bite: .34, intake: 980, whine: .24, level: .50,
+  },
+  countach: {
+    cylinders: [1, .32, .54, .37, .77, .55, .99, .33, .62, .53, .75, .48],
+    scatter: .067, body: .71, ring: 2.34, bite: .20, intake: 740, whine: .20, level: .53,
+  },
+  aventador: {
+    cylinders: [1, .31, .32, .33, .84, .51, .95, .25, .45, .4, .83, .49],
+    scatter: .098, body: .91, ring: 3.04, bite: .44, intake: 830, whine: .20, level: .45,
+  },
+  gt3rs: {
+    cylinders: [1, .44, .81, .84, .91, .56],
+    scatter: .052, body: .46, ring: 3.14, bite: .28, intake: 1080, whine: .27, level: .46,
+  },
+}
+
+// Synthesize the two exhaust banks once per car change, then reuse the
+// same Web Audio graph. No per-frame oscillators or decoded sample packs.
+function bankBuffer(ctx, voice) {
+  const { cylinders, scatter, body, ring, bite } = voice
+  const n = ctx.sampleRate * 2
+  const buffer = ctx.createBuffer(1, n, ctx.sampleRate)
+  const out = buffer.getChannelData(0)
+  const fires = 60 * cylinders.length // two seconds at 3,600 rpm
+  const period = n / fires
+  let wander = 0
+  for (let bank = 0; bank < 2; bank++) {
+    const pulse = new Float32Array(Math.ceil(period * 5))
+    for (let j = 0; j < pulse.length; j++) {
+      const t = j / period
+      const phase = 2 * Math.PI * t
+      const thump = body * Math.sin(phase * .38) * Math.exp(-.87*t)
+      const note = .54 * Math.sin(phase * (.88 + .055*bank)) * Math.exp(-2.08*t)
+      const rasp = bite * Math.sin(phase * (ring + .11*bank)) * Math.exp(-2.72*t)
+      pulse[j] = voice.level * (thump + note + rasp)
+    }
+    for (let i = bank; i < fires; i += 2) {
+      wander = wander * .68 + scatter * random()
+      const start = Math.round((i + .08*bank + wander) * period)
+      const level = cylinders[i % cylinders.length] * (1 + random() * (.11 + 2*scatter))
+      for (let j = 0; j < pulse.length; j++) out[(n + start + j) % n] += level * pulse[j]
     }
   }
   return buffer
@@ -137,7 +188,9 @@ export class MotorAudio {
   // Called directly from a press or click, including after a tab interruption.
   unlock() {
     const Audio = globalThis.AudioContext || globalThis.webkitAudioContext
-    if (!Audio || !this.enabled) return
+    // A lobby click can unlock audio ahead of the countdown. A muted,
+    // already prepared graph stays asleep on subsequent key presses.
+    if (!Audio || (!this.enabled && this.ctx)) return
     try {
       if (!this.ctx) this.build(new Audio())
       if (this.ctx.state !== 'running') this.ctx.resume().catch(() => {})
@@ -180,12 +233,9 @@ export class MotorAudio {
       const tone = filter(ctx, type, frequency, q)
       const level = ctx.createGain()
       level.gain.value = 0
-      if (inlet) {
-        source.connect(inlet)
-        inlet.connect(tone)
-      } else {
-        source.connect(tone)
-      }
+      let input = source
+      if (inlet) for (const node of inlet) input = input.connect(node)
+      input.connect(tone)
       tone.connect(level)
       level.connect(output)
       if (buffer) source.start(0, Math.random() * buffer.duration)
@@ -193,7 +243,11 @@ export class MotorAudio {
       return { source, tone, gain: level.gain }
     }
 
-    this.engine = voice(exhaustBuffer(ctx), 'lowpass', 800, 0, filter(ctx, 'highpass', 39, 0), this.presence)
+    this.profile = undefined
+    this.v6 = exhaustBuffer(ctx)
+    this.engineIn = filter(ctx, 'highpass', 39, 0)
+    this.engineTap = ctx.createGain()
+    this.engine = voice(this.v6, 'lowpass', 800, 0, [this.engineTap, this.engineIn], this.presence)
     this.intake = voice(this.noise, 'bandpass', 500, 2.2, null, this.presence)
     this.resonance = voice(this.noise, 'bandpass', 100, 1.8)
     this.gears = voice(null, 'lowpass', 3200)
@@ -209,6 +263,29 @@ export class MotorAudio {
     this.setEnabled(this.enabled)
   }
 
+  changeEngine(profile) {
+    const ctx = this.ctx
+    const src = ctx.createBufferSource()
+    src.buffer = profile ? bankBuffer(ctx, profile) : this.v6
+    src.loop = true
+    const tap = ctx.createGain()
+    src.connect(tap).connect(this.engineIn)
+    const old = this.engine.source, oldTap = this.engineTap
+    const t = ctx.currentTime
+    oldTap.gain.setTargetAtTime(0, t, .003)
+    releaseOnEnd(old, oldTap)
+    old.stop(t + .024)
+    tap.gain.setValueAtTime(0, t)
+    tap.gain.setTargetAtTime(1, t, .006)
+    src.start(t)
+    this.engine.source = src
+    this.engineTap = tap
+    this.profile = profile
+    this.gear = undefined
+    this.wasCut = false
+    this.boost = 0
+  }
+
   setEnabled(enabled) {
     this.enabled = enabled
     if (!enabled) {
@@ -216,8 +293,26 @@ export class MotorAudio {
       this.boost = 0
       this.wasCut = false
     }
-    if (!this.ctx) return
-    track(this.master.gain, enabled ? 1 : 0, this.ctx.currentTime, .018)
+    const ctx = this.ctx
+    if (!ctx) return
+    track(this.master.gain, enabled ? 1 : 0, ctx.currentTime, .018)
+    // OfflineAudioContext owns its render clock, including suspension.
+    if (ctx.startRendering) return
+    if (enabled) {
+      clearTimeout(this.sleepTimer)
+      this.sleepTimer = null
+      if (ctx.state === 'suspended') ctx.resume().catch(() => {})
+    } else if (!this.sleepTimer) {
+      // Allow the volume ramp and one-shots to finish, then stop the
+      // mixer itself. A fast pause/resume cancels this transition.
+      this.sleepTimer = setTimeout(() => {
+        this.sleepTimer = null
+        if (this.enabled || this.ctx !== ctx || ctx.state !== 'running') return
+        ctx.suspend().then(() => {
+          if (this.enabled && this.ctx === ctx) return ctx.resume()
+        }).catch(() => {})
+      }, 500)
+    }
   }
 
   // Short one-shot for a mechanical clunk or impact.
@@ -238,6 +333,7 @@ export class MotorAudio {
     envelope.gain.exponentialRampToValueAtTime(.0001, t + duration)
     tone.connect(envelope)
     envelope.connect(this.bus)
+    releaseOnEnd(source, envelope, pitched ? null : tone)
     if (pitched) source.start(t)
     else source.start(t, Math.random())
     source.stop(t + duration)
@@ -265,27 +361,32 @@ export class MotorAudio {
     level.gain.value = strength * (cockpit ? .81 : 1.16)
     source.connect(level)
     level.connect(this.bus)
+    releaseOnEnd(source, level)
     source.start()
   }
 
   update(car, grip = 1, cockpit = false) {
     if (!this.ctx || !this.enabled) return
+    const profile = voices[car.spec.id]
+    if (profile !== this.profile) this.changeEngine(profile)
     const t = this.ctx.currentTime
     const dt = Math.min(.1, t - (this.lastTime ?? t))
     this.lastTime = t
     const { rpm, speed, throttle, gear, shifting } = car
     const rev = clamp(rpm / car.spec.redline)
-    const load = shifting ? throttle * .14 : throttle
+    const isr = car.spec.transmission === 'ISR'
+    const load = shifting ? throttle * (isr ? .03 : profile ? .29 : .14) : throttle
     const change = this.gear !== undefined && this.gear !== gear
     if (change && speed > .5) {
-      this.burst(.23, 520, 180, .15)
-      this.burst(.085 + .11 * throttle, 116, 66, .17, 1, true)
+      const duration = profile ? car.spec.shiftSeconds * (isr ? 1.4 : .92) : .15
+      this.burst(isr ? .32 : .23, isr ? 460 : 520, 180, duration)
+      this.burst((.085 + .11 * throttle) * (isr ? 1.26 : 1), 116, 66, duration + .02, 1, true)
     }
     this.gear = gear
 
     // Pressure builds more slowly than the throttle opens. On lift the
     // excess bleeds away, retaining some boost through a short DCT shift.
-    const demand = throttle * clamp((rev - .23) * 2.7)
+    const demand = profile ? 0 : throttle * clamp((rev - .23) * 2.7)
     const response = demand > this.boost ? 5 : 6.5
     this.boost += (demand - this.boost) * (1 - Math.exp(-dt * response))
     const relief = clamp(this.boost - demand)
@@ -297,7 +398,7 @@ export class MotorAudio {
     if (limiting && this.wasCut && !cut) this.afterfire(.45 + .12*throttle + .12*random(), cockpit)
     this.wasCut = cut
     const limit = cut ? .19 : limiting ? 1.24 + .3*(1 - load) : 1
-    const responseTime = limiting ? .005 : .033
+    const responseTime = limiting ? .005 : profile ? (shifting ? .009 : .023) : .033
     const idle = (1 - rev) ** 6
     const jitter = idle * (.013 * Math.sin(t * 12) + .009 * random())
     const exterior = cockpit ? .62 : 1
@@ -319,10 +420,11 @@ export class MotorAudio {
     // Recover part of the rise after compression so the compressor
     // doesn't push the tires and gear changes under the engine.
     track(this.output.gain, trim * (1 + (cockpit ? .32 : .47)*roar), t, .023)
-    // Three firings per revolution in the four-stroke V6. In the cabin,
-    // follow that note and leave the broad intake hiss out of the boost.
-    track(this.presence.frequency, cockpit ? rpm / 20 : 1270, t, .055)
-    track(this.presence.gain, (cockpit ? 2 : 6) * top, t, .03)
+    // Four-stroke engines fire each cylinder once per two revolutions.
+    const firingHz = rpm * (profile?.cylinders.length ?? 6) / 120
+    const presence = profile ? firingHz * (cockpit ? 1 : 1.27) : cockpit ? firingHz : 1270
+    track(this.presence.frequency, presence, t, .055)
+    track(this.presence.gain, (cockpit ? 2 : profile ? 4 : 6) * top, t, .03)
     track(this.engine.source.playbackRate, rpm / 3600 + jitter, t, limiting ? .005 : .016)
     const edge = limiting ? (cut ? -230 : 490) : 0
     const exhaust = 200*rev + 1100*pull + 460*rise + 210*overrun + edge
@@ -332,12 +434,12 @@ export class MotorAudio {
 
     // Intake roar opens with the throttle. Boost follows with a lag and
     // the much quieter transmission whine follows road speed in gear.
-    track(this.intake.tone.frequency, 290 + rev*700, t)
-    const airflow = .065*rev + pull*(cockpit ? .16 : .68)
+    track(this.intake.tone.frequency, 290 + rev*(profile?.intake ?? 700), t)
+    const airflow = .065*rev + pull*(cockpit ? .16 : profile ? .43 : .68)
     track(this.intake.gain, drive * airflow * (1 + .51*rise) * (cut ? .37 : 1), t, responseTime)
     track(this.resonance.tone.frequency, 88 + 47*rev, t)
     track(this.resonance.gain, (.33 + .6*pull + .22*rev + .14*overrun) * (cut ? .36 : 1), t, responseTime)
-    track(this.gears.source.frequency, gear < 0 ? 190 + speed*57 : rpm*.234, t)
+    track(this.gears.source.frequency, gear < 0 ? 190 + speed*57 : rpm*(profile?.whine ?? .234), t)
     track(this.gears.gain, roll * (gear < 0 ? .022 : .002 + .003*load), t)
     track(this.spool.tone.frequency, 900 + 2220 * this.boost, t)
     track(this.spool.gain, this.boost * .095 * exterior, t)

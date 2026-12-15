@@ -1,5 +1,7 @@
 // Bake the many small impacts into stereo loops. Only the distinct
 // strikes on the painted kerb need individual audio events at runtime.
+import { track, disconnectSource } from './audio-nodes.js'
+
 const clamp = x => Math.max(0, Math.min(1, x))
 const random = () => Math.random() * 2 - 1
 
@@ -108,30 +110,28 @@ function kerbBuffer(ctx) {
 export class SurfaceAudio {
   constructor(ctx, bus) {
     this.ctx = ctx
-    const panner = pan => {
+    const panner = (pan, destination = bus) => {
       const node = ctx.createStereoPanner()
       node.pan.value = pan
-      node.connect(bus)
+      node.connect(destination)
       return node
     }
     const loop = buffer => {
-      const source = ctx.createBufferSource()
-      source.buffer = buffer
-      source.loop = true
       const level = ctx.createGain()
       level.gain.value = 0
       const output = panner(0)
-      source.connect(level)
       level.connect(output)
-      source.start()
-      return { gain: level.gain, rate: source.playbackRate, pan: output.pan }
+      return { buffer, level, pan: output.pan, source: null, fadingUntil: 0 }
     }
     const { tread, spray } = sandBuffers(ctx)
     this.sand = loop(tread)
     this.spray = loop(spray)
     this.grass = loop(grassBuffer(ctx))
     this.block = kerbBuffer(ctx)
-    this.sides = [panner(.52), panner(-.52)]
+    // Kerb strength follows car speed, shared across the four wheels.
+    this.kerb = ctx.createGain()
+    this.kerb.connect(bus)
+    this.sides = [panner(.52, this.kerb), panner(-.52, this.kerb)]
     this.previous = [-1, -1, -1, -1]
   }
 
@@ -139,10 +139,9 @@ export class SurfaceAudio {
     const source = this.ctx.createBufferSource()
     source.buffer = this.block
     source.playbackRate.value = (wheel < 2 ? 1.05 : .95) + .04 * random()
-    const level = this.ctx.createGain()
-    level.gain.value = strength
-    source.connect(level)
-    level.connect(this.sides[wheel % 2])
+    this.kerb.gain.value = strength
+    source.connect(this.sides[wheel % 2])
+    source.onended = disconnectSource
     source.start(t)
   }
 
@@ -180,9 +179,31 @@ export class SurfaceAudio {
   }
 
   mix(voice, count, side, level, rate, t) {
-    voice.gain.setTargetAtTime(level * Math.sqrt(count / 4), t, count ? .014 : .03)
-    if (!count) return
-    voice.pan.setTargetAtTime(.54 * side / count, t, .014)
-    voice.rate.setTargetAtTime(rate, t, .05)
+    // Spin up loops only on contact. Keep them alive over tiny gaps in
+    // the runoff, then release the source once its fade is inaudible.
+    if (!count) {
+      if (!voice.source) return
+      if (!voice.fadingUntil) {
+        track(voice.level.gain, 0, t, .03)
+        voice.fadingUntil = t + .24
+      } else if (t >= voice.fadingUntil) {
+        voice.source.stop(t)
+        voice.source = null
+      }
+      return
+    }
+    voice.fadingUntil = 0
+    if (!voice.source) {
+      const source = this.ctx.createBufferSource()
+      source.buffer = voice.buffer
+      source.loop = true
+      source.connect(voice.level)
+      source.onended = disconnectSource
+      source.start(t, t % voice.buffer.duration)
+      voice.source = source
+    }
+    track(voice.level.gain, level * Math.sqrt(count / 4), t, .014)
+    track(voice.pan, .54 * side / count, t, .014)
+    track(voice.source.playbackRate, rate, t, .05)
   }
 }

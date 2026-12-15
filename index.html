@@ -3,18 +3,25 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>APEX · Tsukuba Time Trial</title>
+<title>APEX · Tsukuba Circuit</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23ff313b' d='M1 21L8 3h6L7 21zm9 0 7-18h6l-7 18z'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=laps1">
+<link rel="stylesheet" href="style.css?v=fleet1">
 <link rel="stylesheet" href="controls.css">
+<link rel="stylesheet" href="race-menu.css?v=fleet1">
 <script type="importmap">
 {"imports":{
   "three":"./vendor/three.module.min.js",
-  "./audio.js":"./audio.js?v=runoff2",
-  "./physics.js":"./physics.js?v=runoff2",
-  "./session.js":"./session.js?v=laps1",
-  "./driving.js":"./driving.js?v=laps1",
-  "./layout.js":"./layout.js?v=runoff2"
+  "./wet-weather.js":"./wet-weather.js?v=fleet1",
+  "./cars.js":"./cars.js?v=fleet1",
+  "./vehicle-view.js":"./vehicle-view.js?v=fleet1",
+  "./optics.js":"./optics.js?v=fleet1",
+  "./effects.js":"./effects.js?v=fleet1",
+  "./surface-audio.js":"./surface-audio.js?v=fleet1",
+  "./audio.js":"./audio.js?v=fleet1",
+  "./physics.js":"./physics.js?v=fleet1",
+  "./session.js":"./session.js?v=fleet1",
+  "./driving.js":"./driving.js?v=fleet1",
+  "./layout.js":"./layout.js?v=fleet1"
 }}
 </script>
 </head>
@@ -31,11 +38,12 @@
   <symbol id="go" viewBox="0 0 24 24"><path d="m4 4 8 8-8 8m8-16 8 8-8 8" stroke-width="3" stroke-linejoin="miter" stroke-linecap="butt"/></symbol>
   <symbol id="pause" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="4" stroke-linecap="butt"/></symbol>
   <symbol id="trophy" viewBox="0 0 24 24"><path d="M6 3h12v5c0 5-3 8-6 8s-6-3-6-8zM6 5H2c0 5 2 7 5 7m11-7h4c0 5-2 7-5 7m-5 4v5m-4 0h8"/></symbol>
+  <symbol id="race" viewBox="0 0 24 24"><circle cx="9" cy="7" r="3.5"/><path d="M2 20v-2a7 6 0 0 1 14 0v2M16 4a3.5 3.5 0 0 1 0 7m2 2a6 6 0 0 1 4 5v2"/></symbol>
   <symbol id="cam" viewBox="0 0 24 24"><path d="M2 7h5l2-3h6l2 3h5v13H2z"/><circle cx="12" cy="13" r="4"/></symbol>
   <symbol id="reset" viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 1 1 5m-1-5 5-1M4 11 3 6"/></symbol>
   <symbol id="close" viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5"/></symbol>
 </svg>
-<canvas id="view" aria-label="GT-R driving simulator"></canvas>
+<canvas id="view" aria-label="APEX driving simulator"></canvas>
 <div id="loading"><div class="brand"><i></i>APEX</div><div id="loadText">PREPARING GARAGE</div></div>
 <main id="garage">
   <header>
@@ -52,7 +60,15 @@
     <div class="eyebrow"><span id="make">NISSAN</span><i></i><span id="chassis"></span><i></i><span id="year"></span></div>
     <h1 id="name" aria-label="Nissan GT-R NISMO">GT-R</h1>
     <div class="nismo">nism<b>o</b></div>
-    <select id="cars" aria-label="Choose car" hidden></select>
+    <div id="mechanical"></div>
+    <div class="picker">
+      <button id="prevCar" aria-label="Previous car"><svg><use href="#go"/></svg></button>
+      <label><span id="carNumber"></span> Change car <span aria-hidden="true">⌄</span>
+        <select id="cars" aria-label="Choose car"></select>
+      </label>
+      <button id="nextCar" aria-label="Next car"><svg><use href="#go"/></svg></button>
+    </div>
+    <p id="loadError" role="alert" hidden></p>
     <div class="stats">
       <div><strong id="power"></strong> <span>HP</span><small>Power</small></div>
       <div><strong id="torque"></strong> <span>Nm</span><small>Torque</small></div>
@@ -69,6 +85,7 @@
     <div class="course"><div><i class="flag"></i> Tsukuba Circuit</div><small>Course 2000 <span>·</span> 2.045 km</small></div>
     <button id="weather" title="Change weather"><svg><use href="#sun"/></svg><span>Clear</span><b>⌄</b></button>
     <div class="flex"></div>
+    <button id="multiplayer" data-action="lobby"><svg><use href="#race"/></svg><span id="lobbyText">Multiplayer</span></button>
     <button id="drive" class="primary">Drive <svg><use href="#go"/></svg></button>
   </footer>
 </main>
@@ -83,13 +100,28 @@
     <button data-sound title="Toggle sound" aria-label="Toggle sound"><svg><use href="#sound"/></svg></button>
     <button data-action="camera" title="Change view (C)" aria-label="Change view"><svg><use href="#cam"/></svg></button>
     <button data-action="reset" title="Reset run (R)" aria-label="Reset run"><svg><use href="#reset"/></svg></button>
+    <button id="leaveRace" data-action="garage" title="Leave race (Esc)" aria-label="Leave race" hidden><svg><use href="#close"/></svg></button>
     <button data-action="pause" title="Pause (Esc)" aria-label="Pause"><svg><use href="#pause"/></svg></button>
   </nav>
+  <div id="duel" hidden>
+    <div id="rival">
+      <div><span id="rivalName"></span> <b id="rivalSpeed">0</b> km/h</div>
+      <div><b id="gap"></b> <span id="pace"></span></div>
+    </div>
+    <div id="countdown" role="status"></div>
+    <div id="result" hidden>
+      <div class="small">Tsukuba &nbsp; / &nbsp; 1 Lap</div>
+      <h2 id="resultTitle" role="status"></h2>
+      <p id="resultTimes"></p>
+      <button data-action="garage">Garage</button>
+      <button id="rematch" hidden>Rematch</button>
+    </div>
+  </div>
   <div id="fps" hidden></div>
   <div id="notice"></div>
   <div id="status"></div>
   <div id="mapbox">
-    <svg class="map"><path/><circle r="12"/></svg>
+    <svg class="map"><path/><circle r="12"/><circle id="opponent" hidden/></svg>
     <div class="distance" aria-label="Lap progress in metres"><b id="progress">0</b> / <span id="lapLength">2045</span> m</div>
     <div class="meter-row grip">Grip used <b>F</b><i><span id="frontUsage"></span></i><b>R</b><i><span id="rearUsage"></span></i></div>
   </div>
@@ -163,8 +195,10 @@
     <label>Anti-lock brakes<input type="checkbox" id="abs"></label>
     <label>Traction control<input type="checkbox" id="tc"></label>
     <label>Personal best ghost<input type="checkbox" id="ghost"></label>
+    <label>Graphics<select id="graphics"><option value="adaptive">Adaptive</option><option value="performance">Performance</option></select></label>
     <label>Show frame rate<input type="checkbox" id="frameRate"></label>
     <label>Sound<input type="checkbox" id="audio"></label>
+    <p>Performance mode reduces resolution and refreshes reflections less often to keep frame times steady on longer runs.</p>
     <p>Grass and sand count toward your lap. Driving 3 m backwards along the circuit invalidates it. The fastest lap for each car and weather gets a ghost.</p>
     <button class="link" data-open="credits">Credits and sources ↗</button>
   </section>
@@ -172,10 +206,15 @@
     <h2>Credits</h2>
     <p><a href="https://sketchfab.com/3d-models/2023-nissan-gt-r-r35-nismo-5d0613a865884231b538eecd1d262abe" target="_blank" rel="noopener">2023 Nissan GT-R R35 Nismo</a> by Galaxy Car Showroom. The GLB lists <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Adapted with animated wheels, lights, paint, instruments and damage.</p>
     <p>Reported source game <i>Assoluto Racing</i> by Infinity Vector. Upstream redistribution rights remain unverified.</p>
-    <p>Physics based on Nissan’s 2024 US specifications. The circuit is an original interpretation of Tsukuba Course 2000. Built with Blender and Three.js.</p>
+    <p><a href="https://sketchfab.com/3d-models/ferrari-laferrari-wwwvecarzcom-979f7085012e4d6399f38de3f9c39012" target="_blank" rel="noopener">LaFerrari</a> by vecarz, based on a model credited to SC (now XENVOR creations). <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noopener">CC BY-NC-SA 4.0</a>.</p>
+    <p><a href="https://sketchfab.com/3d-models/2021-lamborghini-countach-lpi-800-4-d76b94884432422b966d1a7f8815afb5" target="_blank" rel="noopener">Countach LPI 800-4</a> by Lexyc16. <a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="noopener">CC BY-NC 4.0</a>.</p>
+    <p><a href="https://sketchfab.com/3d-models/lamborghini-aventador-with-interior-36eb1fa54a0d4be695d4cd90c30f4ff1" target="_blank" rel="noopener">Aventador with Interior</a> by BlackCube, listed CC BY 4.0. Exterior by 3Duae (now SDC PERFORMANCE), CC BY-NC 4.0. Interior credited to ultramirage10, source unavailable and permissions unverified.</p>
+    <p><a href="https://sketchfab.com/3d-models/2023-porsche-911-gt3-rs-27-carrera-tribute-992-f17a982d5d8a4d97baef4b00b51a4e9a" target="_blank" rel="noopener">911 GT3 RS Carrera Tribute</a> by Ddiaz Design, CC BY-NC-SA 4.0. Credits GM25 and a CSR2 game model. Underlying rights unverified.</p>
+    <p>Noncommercial use only for the four additional cars. Adapted for real-time rendering with simplified meshes, revised materials, steering, animated wheels and damage. Attribution alone does not establish permission to redistribute.</p>
+    <p>The circuit is an original interpretation of Tsukuba Course 2000. Built with Blender and Three.js.</p>
     <a href="CREDITS.md" target="_blank">Full credits and technical references</a>
   </section>
 </dialog>
-<script type="module" src="main.js?v=laps1"></script>
+<script type="module" src="main.js?v=fleet1"></script>
 </body>
 </html>

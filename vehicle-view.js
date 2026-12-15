@@ -52,12 +52,108 @@ export function environment(renderer,studio) {
   return result.texture
 }
 
+// The supplied Countach had a closed-off interior. This small display fits the
+// new instrument binnacle and shares the simulation's actual gear, rpm and speed.
+function countachDisplay(model,redline){
+  const canvas=document.createElement('canvas')
+  canvas.width=384;canvas.height=128
+  const ctx=canvas.getContext('2d'),map=new T.CanvasTexture(canvas)
+  map.colorSpace=T.SRGBColorSpace
+  map.generateMipmaps=false;map.minFilter=T.LinearFilter
+  const panel=new T.Mesh(new T.PlaneGeometry(.274,.095),new T.MeshBasicMaterial({map,toneMapped:false}))
+  panel.name='Interior_Cluster'
+  panel.position.set(.331,.749,.486);panel.rotation.y=Math.PI
+  model.add(panel)
+  let next=0,gear
+  return car=>{
+    const time=performance.now()
+    if(time<next&&gear===car.gear)return
+    gear=car.gear;next=time+65
+    ctx.fillStyle='#080d14';ctx.fillRect(0,0,384,128)
+    ctx.textAlign='center'
+    for(let i=0;i<36;i++){
+      ctx.fillStyle=car.rpm/redline<(i+1)/36?'#28313b':i>30?'#fc3538':'#ffc764'
+      ctx.fillRect(12+10*i,7,8,21)
+    }
+    ctx.font='italic 800 72px Arial'
+    ctx.fillStyle='#f4f8ff';ctx.fillText(Math.round(car.speed*3.6),190,92)
+    ctx.fillStyle='#ffbf53';ctx.fillText(gear<0?'R':gear,63,94)
+    ctx.font='600 21px Arial'
+    ctx.fillStyle='#adbfce';ctx.fillText('km/h',190,116);ctx.fillText('RPM',312,95)
+    ctx.fillStyle='#f4f8ff';ctx.fillText(Math.round(car.rpm/10)*10,312,66)
+    map.needsUpdate=true
+  }
+}
+
+// Replace the baked needles on the three source instrument panels with a
+// working rev counter. All dimensions are measured in the cockpit's local frame.
+const dialProfiles={
+  laferrari:[.334,.732,.876,.049,.104],
+  aventador:[.363,.691,.729,.093,.138],
+  gt3rs:[.340,.853,.475,.113,.089]
+}
+function dial(model,spec){
+  const [x,y,z,tilt,size]=dialProfiles[spec.id]
+  const canvas=document.createElement('canvas')
+  canvas.width=canvas.height=192
+  const ctx=canvas.getContext('2d'),map=new T.CanvasTexture(canvas)
+  map.colorSpace=T.SRGBColorSpace
+  map.generateMipmaps=false;map.minFilter=T.LinearFilter
+  const gauge=new T.Mesh(new T.CircleGeometry(size/2,48),new T.MeshBasicMaterial({map,toneMapped:false}))
+  gauge.name='Interior_Gauge'
+  gauge.rotation.set(tilt,Math.PI,0)
+  gauge.position.set(x,y,z);model.add(gauge)
+  const yellow=spec.id==='laferrari'
+  const light=yellow?'#ffcd37':'#171920',ink=yellow?'#151719':'#f8f9ff'
+  const limit=Math.ceil(spec.redline/1000)
+  ctx.translate(96,96);ctx.textAlign='center'
+  let next=0,gear
+  return car=>{
+    const time=performance.now()
+    if(time<next&&gear===car.gear)return
+    next=time+50;gear=car.gear
+    ctx.fillStyle=light;ctx.fillRect(-96,-96,192,192)
+    ctx.font='bold 20px Arial'
+    for(let i=0;i<=limit*2;i++){
+      const a=i*2.37/limit-3.94,c=Math.cos(a),s=Math.sin(a)
+      ctx.strokeStyle=ctx.fillStyle=i*500>=spec.redline-750?'#fd3633':ink
+      ctx.lineWidth=i%2?2:4
+      ctx.beginPath();ctx.moveTo(93*c,93*s);ctx.lineTo(81*c,81*s);ctx.stroke()
+      if(i%2===0)ctx.fillText(i/2,67*c,67*s+6)
+    }
+    const a=car.rpm*4.74/(limit*1000)-3.94
+    ctx.strokeStyle='#ff3b24';ctx.lineWidth=6;ctx.beginPath()
+    ctx.moveTo(33*Math.cos(a),33*Math.sin(a));ctx.lineTo(94*Math.cos(a),94*Math.sin(a));ctx.stroke()
+    ctx.fillStyle=ink;ctx.font='italic 900 54px Arial';ctx.fillText(gear<0?'R':gear,0,18)
+    ctx.font='bold 25px Arial';ctx.fillText(Math.round(car.speed*3.6),0,60)
+    ctx.font='bold 13px Arial';ctx.fillText('km/h',0,78)
+    map.needsUpdate=true
+  }
+}
+
 export async function loadVehicle(spec,mirrorMap) {
-  const {scene}=await new GLTFLoader().loadAsync(spec.model)
+  const {scene,parser}=await new GLTFLoader().loadAsync(spec.model)
+  // Each uncached GLB load owns its embedded ImageBitmaps. Capture them
+  // before the rig replaces any materials. Texture.dispose only frees GPU
+  // storage, and several texture slots can share one decoded bitmap.
+  const bitmaps=new Set()
+  if(typeof ImageBitmap!=='undefined'&&!T.Cache.enabled&&parser.json.images?.every(i=>i.bufferView!=null)){
+    scene.traverse(item=>{
+      if(!item.isMesh)return
+      for(const material of [item.material].flat()){
+        for(const value of Object.values(material)){
+          if(value?.isTexture&&value.image instanceof ImageBitmap)bitmaps.add(value.image)
+        }
+      }
+    })
+  }
   const model=spec.rig==='sketchfab-r35'?prepareR35(scene):scene
   const feed={tex:{value:mirrorMap},drive:{value:0}}
   const root=new T.Group(), body=new T.Group(), mats={},panels=[],cabin=[]
   root.add(body);body.add(model);model.rotation.y=Math.PI
+  const display=spec.id==='countach'?countachDisplay(model,spec.redline):dialProfiles[spec.id]?dial(model,spec):null
+  const mirrors=[]
+  const liveMirror=spec.rig==='fleet'&&mirrorMap?new T.MeshBasicMaterial({map:mirrorMap,color:0xc0cede,side:T.DoubleSide}):null
   let stopping
   model.traverse(item=>{
     if(!item.isMesh) return
@@ -70,6 +166,7 @@ export async function loadVehicle(spec,mirrorMap) {
     }
     mats[name]=m
     if(name==='Mirror'&&spec.id==='r35')mirrorGlass(item,mirrorMap,item.name==='Body_Mirrors')
+    if(name==='Mirror'&&liveMirror)mirrors.push([item,m])
     if(name==='Glass'){m.color.set('#071326');m.metalness=.29;m.roughness=.155;m.opacity=.82;m.depthWrite=false}
     if(name==='LampCover'){m.color.set('#091122');m.metalness=.3;m.roughness=.13;m.opacity=.3;m.depthWrite=false}
     if(name==='Texture'){stopping=lampInserts(m);m.clearcoat=.23;m.clearcoatRoughness=.27;m.roughness=.49;m.metalness=.52;m.normalScale.set(.6,.6)}
@@ -95,8 +192,9 @@ export async function loadVehicle(spec,mirrorMap) {
   // Apply the same collision displacement to the pipes and their emitters.
   if(exhaust)panels.push({a:exhaust.tips,rest:exhaust.tips.array.slice()})
   const steeringColumn=new T.Group()
-  steeringColumn.position.set(-.37,.887,.152)
-  steeringColumn.rotation.x=.306
+  const spindle=model.userData.steering??[-.37,.887,.152,.306]
+  steeringColumn.position.fromArray(spindle)
+  steeringColumn.rotation.x=spindle[3]
   chassis.add(steeringColumn)
   model.updateMatrixWorld(true)
   for(const item of cabin)if(item.name.startsWith('Steer_'))steeringColumn.attach(item)
@@ -113,14 +211,41 @@ export async function loadVehicle(spec,mirrorMap) {
   const speedo=gauge('Interior_6',-.28,.918,.41)
   let cockpit=false,onTrack=false
   const updateLOD=()=>{
+    // Wheels are below the cabin sill. Their rotation still advances
+    // during cockpit laps, ready for the next switch to chase view.
+    for(const {hub} of wheels)hub.visible=!cockpit
     // Keep seats, trim and the dashboard visible through tinted glass in chase.
     for(const item of cabin)item.visible=!onTrack||cockpit||['Interior_24','Interior_26','Interior_30'].includes(item.name)
   }
+  // Take ownership before the game attaches any shared shadows or effects.
+  // Geometry, textures and materials may be reused across several car parts.
+  const resources=new Set()
+  if(liveMirror)resources.add(liveMirror)
+  root.traverse(item=>{
+    if(!item.isMesh)return
+    resources.add(item.geometry)
+    if(item.isInstancedMesh)resources.add(item)
+    for(const m of [item.material].flat()){
+      resources.add(m)
+      for(const [key,t] of Object.entries(m)){
+        if(t?.isTexture&&key!=='envMap'&&t!==mirrorMap&&!t.isRenderTargetTexture)resources.add(t)
+      }
+      if(m.uniforms?.noiseMap)resources.add(m.uniforms.noiseMap.value)
+    }
+  })
   return {
     root,model,mats,exhaust,
+    dispose(){
+      root.removeFromParent()
+      for(const resource of resources)resource.dispose()
+      resources.clear()
+      for(const bitmap of bitmaps)bitmap.close()
+      bitmaps.clear()
+    },
     driving(active){onTrack=active;feed.drive.value=+active;updateLOD()},
     cockpit(active){
       cockpit=active;updateLOD()
+      for(const [mesh,polished] of mirrors)mesh.material=active?liveMirror:polished
       if(mats.Glass){mats.Glass.opacity=active?.03:.82;mats.Glass.side=active?T.FrontSide:T.DoubleSide}
     },
     paint(color){mats.Paint.color.set(color)},
@@ -128,10 +253,11 @@ export async function loadVehicle(spec,mirrorMap) {
       root.position.set(car.x,.003,car.z)
       root.rotation.y=car.yaw
       for(let i=0;i<4;i++){
-        if(i<2)wheels[i].hub.rotation.y=car.steering
+        wheels[i].hub.rotation.y=i<2?car.steering:(car.rearSteering??0)
         wheels[i].rim.rotation.x=i<2?car.frontSpin:car.rearSpin
       }
       steeringColumn.rotation.z=-car.steering*9.8
+      if(display&&cockpit)display(car)
       tach.rotation.z=car.rpm/8000*3.58
       speedo.rotation.z=car.speed*3.6/340*5.12
       if(stopping)stopping.value=+car.braking
@@ -140,7 +266,7 @@ export async function loadVehicle(spec,mirrorMap) {
         chassis.rotation.set(ride.pitch,0,ride.roll)
       }
       if(mats.Brake)mats.Brake.emissiveIntensity=car.braking?14:.58
-      if(mats.Tail)mats.Tail.emissiveIntensity=car.braking?3:1.05
+      if(mats.Tail)mats.Tail.emissiveIntensity=car.braking?5:.42
     },
     dent(localX,localZ,energy){
       // Compress panels inward in the contact area. Vertices here are in

@@ -35,12 +35,13 @@ export function atmosphere(scene) {
       vec3 col=mix(lo,hi,1.-exp(-3.77*t));
       vec2 p=d.xz/(t+.04);
       p*=vec2(2.,4.);
-      float water=fbm(p)+fbm(p*8.0)*.12;
+      float water=t>.035?fbm(p)+fbm(p*8.0)*.12:0.;
       float clouds=smoothstep(.51-.23*wet,.755,water);
       vec3 white=mix(vec3(1.24,1.21,1.2),vec3(.58,.64,.675),wet);
       col=mix(col,white,clouds*.89*smoothstep(.035,.23,t));
       col+=vec3(1.,.83,.61)*(.7*pow(sun,12.)+2.6*pow(sun,155.))*(1.-wet);
-      for(int i=0;i<3;i++){
+      // Above the highest possible ridge skip the 21 terrain samples.
+      if(d.y<.19)for(int i=0;i<3;i++){
         float h=float(i);
         vec2 uv=d.xz*(5.+3.*h)+h*36.;
         float m=fbm(uv);
@@ -114,6 +115,7 @@ export function tireEffects(scene){
   geom.setAttribute('uv',new T.InterleavedBufferAttribute(attr,2,3))
   geom.setDrawRange(0,0)
   const marks=new T.Mesh(geom,new T.MeshBasicMaterial({map:treadTexture(),side:T.DoubleSide,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}))
+  marks.material.forceSinglePass=true
   marks.frustumCulled=false;scene.add(marks)
   const plume=new TirePlume(), wake=plumeMesh(scene,plume)
   const last=Array.from({length:4},()=>({active:false}))

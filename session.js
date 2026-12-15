@@ -37,10 +37,13 @@ export class TimeTrial {
     this.records=new LapRecords(car.spec.id)
     this.reset()
   }
-  reset(){
+  reset(duel=false){
+    this.duel=duel
     this.car.reset()
     this.road=this.track.locate(0,0)
-    const saved=this.records.read(this.car.wetness)
+    // A side-by-side grid start uses a shared wall clock. Keep it out of
+    // the solo leaderboard and avoid building a second ghost during a duel.
+    const saved=duel?{times:[],frames:[]}:this.records.read(this.car.wetness)
     this.best=saved.times[0]?.time??Infinity
     this.ghost=saved.frames
     this.lap=1;this.running=false;this.elapsed=0;this.distance=0;this.ticks=0;this.lastLap=null
@@ -48,6 +51,7 @@ export class TimeTrial {
     this.invalid=false;this.wrong=false;this.backtrack=0
   }
   record(){
+    if(this.duel)return
     const c=this.car
     this.frames.push(Math.round(c.x*100),Math.round(c.z*100),Math.round(c.yaw*1000))
   }
@@ -111,12 +115,12 @@ export class TimeTrial {
     if(this.distance>=L-.001&&prev.s>L-.99&&r.s<1){
       this.lastLap=this.invalid?null:this.elapsed
       let rank=null
-      if(!this.invalid){
+      if(!this.invalid&&!this.duel){
         if(this.ticks%cadence)this.record()
         const result=this.records.add(c.wetness,this.elapsed,this.frames)
         this.best=result.best;this.ghost=result.ghost;rank=result.rank
       }
-      this.finish?.(this.elapsed,rank===1,this.invalid,rank)
+      if(!this.duel)this.finish?.(this.elapsed,rank===1,this.invalid,rank)
       this.ticks=0;this.lap++;this.elapsed=0;this.distance-=L;this.invalid=false;this.backtrack=0;this.frames=[];this.record()
     }
   }

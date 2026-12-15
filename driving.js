@@ -18,32 +18,47 @@ export function createWorld(renderer){
   return {renderer,scene,camera,track,weather,tires,rear,sun}
 }
 
+// Cluster exterior vertices once in car space. Playback and distant cars
+// never resubmit interior trim, small fasteners or high-detail wheel meshes.
+export function silhouette(view){
+  const cells=new Map(),positions=[],weights=[],indices=[]
+  const pos=new T.Vector3(),matrix=new T.Matrix4()
+  view.root.updateMatrixWorld(true)
+  const inverse=view.root.matrixWorld.clone().invert()
+  view.root.traverse(m=>{
+    if(!m.isMesh||!(m.name.startsWith('Body_')||m.name.includes('Wheel')||m.parent.name.includes('Wheel')||m.material.name==='Glass'))return
+    const g=m.geometry,a=g.attributes.position
+    matrix.multiplyMatrices(inverse,m.matrixWorld)
+    const remap=new Uint32Array(a.count)
+    for(let i=0;i<a.count;i++){
+      pos.fromBufferAttribute(a,i).applyMatrix4(matrix)
+      const key=Math.round(pos.x*13)+128*(Math.round(pos.y*13)+128*Math.round(pos.z*13))
+      let j=cells.get(key)
+      if(j===undefined){
+        j=weights.length
+        cells.set(key,j);weights.push(0);positions.push(0,0,0)
+      }
+      remap[i]=j;weights[j]++
+      positions[j*3]+=pos.x;positions[j*3+1]+=pos.y;positions[j*3+2]+=pos.z
+    }
+    const ix=g.index?.array
+    for(let i=0;i<(ix?.length??a.count);i+=3){
+      const x=remap[ix?ix[i]:i],y=remap[ix?ix[i+1]:i+1],z=remap[ix?ix[i+2]:i+2]
+      if(x!==y&&x!==z&&y!==z)indices.push(x,y,z)
+    }
+  })
+  for(let i=0;i<positions.length;i++)positions[i]/=weights[Math.floor(i/3)]
+  const shell=new T.BufferGeometry()
+  shell.setAttribute('position',new T.Float32BufferAttribute(positions,3))
+  shell.setIndex(indices)
+  shell.computeVertexNormals()
+  return shell
+}
 function ghostCar(view){
-  // Keep only the exterior. Copy positions so that a dent to the player
-  // never deforms the recorded car. Two draws including a depth prepass.
   const group=new T.Group()
   const material=new T.MeshLambertMaterial({color:0x7edcf9,emissive:0x235274,transparent:true,depthWrite:false,opacity:.4})
   const solid=new T.MeshBasicMaterial({colorWrite:false})
-  const coords=[],normals=[],indices=[]
-  const pos=new T.Vector3(),norm=new T.Vector3(),matrix=new T.Matrix4()
-  view.root.updateMatrixWorld(true)
-  view.root.traverse(m=>{
-    if(!m.isMesh||!(m.name.startsWith('Body_')||m.name.includes('Wheel')||m.parent.name.includes('Wheel')||m.material.name==='Glass'))return
-    const g=m.geometry,a=g.attributes.position,n=g.attributes.normal
-    const offset=coords.length/3
-    matrix.copy(view.root.matrixWorld).invert().multiply(m.matrixWorld)
-    for(let i=0;i<a.count;i++){
-      pos.fromBufferAttribute(a,i).applyMatrix4(matrix)
-      norm.fromBufferAttribute(n,i).transformDirection(matrix)
-      coords.push(pos.x,pos.y,pos.z)
-      normals.push(norm.x,norm.y,norm.z)
-    }
-    for(let i=0;i<(g.index?.count??a.count);i++)indices.push(offset+(g.index?g.index.getX(i):i))
-  })
-  const shell=new T.BufferGeometry()
-  shell.setAttribute('position',new T.Float32BufferAttribute(coords,3))
-  shell.setAttribute('normal',new T.Float32BufferAttribute(normals,3))
-  shell.setIndex(indices)
+  const shell=silhouette(view)
   const depth=new T.Mesh(shell,solid),visible=new T.Mesh(shell,material)
   depth.renderOrder=9;visible.renderOrder=10
   group.add(depth,visible)
@@ -73,10 +88,21 @@ export class Driving {
     this.replay={}
     this.shadow=contactShadow()
   }
+  dispose(){
+    this.view.dispose()
+    this.shadow.removeFromParent()
+    this.shadow.material.map.dispose()
+    this.shadow.geometry.dispose()
+    this.shadow.material.dispose()
+    this.ghost.group.removeFromParent()
+    this.ghost.group.children[0].geometry.dispose()
+    for(const mesh of this.ghost.group.children)mesh.material.dispose()
+  }
   start(options){
     const {scene,track,tires,weather}=this.world
     this.car.wetness=options.rain?1:0
-    this.trial.reset();this.view.reset();tires.reset();this.fire.reset()
+    this.duel=!!options.duel
+    this.trial.reset(this.duel);this.view.reset();tires.reset();this.fire.reset()
     scene.add(this.view.root,this.shadow,this.ghost.group)
     this.view.driving(true)
     this.shadow.material.opacity=options.rain?.54:.76
@@ -98,7 +124,7 @@ export class Driving {
     const {car,trial,world,view,ghost,replay,ride}=this
     const {weather,tires,track,camera}=world
     this.accumulator+=dt
-    while(this.accumulator>=stepSize){
+    while(this.accumulator>=stepSize&&(!this.duel||trial.lap===1)){
       trial.step(input);this.accumulator-=stepSize
       tires.step(car,stepSize)
       const target=car.speed**2/(car.speed**2+24**2)
@@ -109,10 +135,11 @@ export class Driving {
     if(car.wetness)track.setRearLights(car.x,car.z,car.yaw,car.braking)
     this.shadow.position.set(car.x,.014,car.z)
     this.shadow.rotation.set(-Math.PI/2,car.yaw,0,'YXZ')
+    track.economy(world.economy)
     weather.step(dt)
     world.sun.pose(car)
     tires.update(car)
-    world.rear.update(world.renderer,world,view,car,dt)
+    world.rear.update(world.renderer,world,view,car,dt,this.cockpit)
     this.sound.update(car,car.surfaceGrip,this.cockpit)
     const pop=this.fire.update(dt)
     if(pop)this.sound.afterfire(pop,this.cockpit)
@@ -131,8 +158,9 @@ export class Driving {
     if(this.cockpit){
       const s=Math.sin(car.yaw),c=Math.cos(car.yaw)
       camera.near=.035;camera.fov=Math.min(96,clamp(72/r**.44,58,96)+12*this.flow)
-      const x=.354+ride.roll,z=.173-ride.pitch*1.65
-      const y=1.157+ride.jolt+ride.heave-.354*ride.roll+.173*ride.pitch
+      const [ex,ey,ez]=car.spec.eye??[.354,1.157,.173]
+      const x=ex+ride.roll,z=ez-ride.pitch*1.65
+      const y=ey+ride.jolt+ride.heave-ex*ride.roll+ez*ride.pitch
       camera.position.set(car.x+x*c+z*s,y,car.z+z*c-x*s)
       camera.rotation.set(-.107-.71*ride.pitch,car.yaw+ride.glance,-.55*ride.roll,'YXZ')
     }else{

@@ -27,8 +27,8 @@ function controls(x, z, yaw, speed, s, wet) {
   }
 }
 
-function lap(t, wet) {
-  const car = new Vehicle(CARS.find(c => c.id === 'r35'))
+function lap(t, wet, spec) {
+  const car = new Vehicle(spec)
   car.wetness = wet ? 1 : 0
   const run = new TimeTrial(car, track)
   let input, peakSpeed = 0
@@ -48,5 +48,8 @@ function lap(t, wet) {
   assert.fail('Did not cross the finish line within two simulated minutes')
 }
 
-test('digital controls can complete a standing-start lap on dry asphalt', t => lap(t, false))
-test('digital controls can complete a standing-start lap on wet asphalt', t => lap(t, true))
+for (const spec of CARS) {
+  for (const wet of [false,true]) {
+    test(spec.id + ' completes a standing-start lap on ' + (wet?'wet':'dry') + ' asphalt', t => lap(t, wet, spec))
+  }
+}

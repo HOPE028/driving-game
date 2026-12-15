@@ -261,3 +261,86 @@ dd{display:flex;gap:5px;justify-content:flex-end}
   #mapbox{bottom:100px}
   #status{bottom:28%}
 }
+
+/* The select and its adjacent arrows share one control at all screen sizes. */
+h1.other{white-space:nowrap;max-width:none;width:max-content;font-size:calc(var(--unit)*4.32);line-height:1.24}
+#mechanical{margin-top:calc(var(--unit)*1.36);color:#d5dce7;font-size:clamp(11px,1.02vw,18px);white-space:pre}
+.picker{width:clamp(226px,18vw,335px);margin-top:calc(var(--unit)*1.35);display:flex;border:1px solid #fff4;background:#0c152355;border-radius:4px;align-items:stretch}
+.picker button{padding:0;width:19%;min-height:clamp(32px,2.85vw,48px)}
+.picker svg{width:14px}
+#prevCar svg{transform:rotate(180deg)}
+.picker label{display:flex;align-items:center;justify-content:center;gap:.57em;position:relative;flex:1;border-inline:1px solid #ffffff24;font-size:clamp(12px,.91vw,17px);font-weight:600}
+.picker label:hover{background:#fff2}
+.picker label:focus-within{outline:2px solid white}
+#carNumber{font-size:.86em;font-variant-numeric:tabular-nums;color:#b0c0d6}
+#cars{position:absolute;inset:0;width:100%;margin:0;opacity:0}
+#cars option{color:white;background:#141e2e}
+#loadError{color:#ff937c;font-size:13px}
+#details .stats{margin-top:calc(var(--unit)*2)}
+#paint{margin-top:calc(var(--unit)*2.2)}
+#multiplayer{font-weight:650;background:#111e2c91;border:1px solid #ffffff52;border-radius:3px;height:clamp(56px,7.8vh,94px);padding-inline:1.8vw;font-size:clamp(15px,1.16vw,24px)}
+#multiplayer:hover,#result button:hover{background:#ffffff24}
+#multiplayer svg{width:1.3em;height:1.3em}
+body.racing .time .record,body.racing #hud [data-action="reset"],body.racing #hud [data-action="pause"],body.racing #tips{display:none}
+#mapbox #opponent{fill:#80e9ff;stroke:#164269;r:23}
+#rival{position:absolute;top:var(--base);left:50%;transform:translateX(-50%);padding:10px 16px;background:#09131fed;border-radius:3px;border-left:3px solid #80e9ff;line-height:1.55;font-variant-numeric:tabular-nums;font-size:clamp(12px,1.07vw,20px);white-space:nowrap}
+#rival>div{display:flex;align-items:baseline;gap:.35em}
+#rivalName{font-weight:650;min-width:8.5em;color:#80e9ff;margin-right:auto}
+#rivalSpeed{font-size:1.35em}
+#gap{margin-right:1.4em}
+#pace{margin-left:auto;color:#d4e5f6}
+.racing #notice{top:calc(var(--base) + 96px)}
+#countdown,#result{position:absolute;left:50%;top:39%;transform:translate(-50%,-50%);text-align:center}
+#countdown{font-weight:1000;font-size:clamp(70px,10vw,190px);font-style:italic;text-shadow:0 3px 18px #08122188}
+#result{background:#07101af2;padding:30px 34px;min-width:min(375px,96vw);border-radius:6px;box-shadow:0 16px 60px #03070c77;top:50%;border-top:3px solid var(--red)}
+#result h2{margin:12px 0 0;white-space:nowrap}
+#result .small{color:#aebbcc}
+#result p{white-space:pre-wrap;font-size:14px;font-variant-numeric:tabular-nums}
+#result button{border:1px solid #fff4;border-radius:4px;margin:8px 5px 0;min-width:110px}
+#result #rematch{background:#e82032}
+@media(max-height:690px) and (min-aspect-ratio:11/10){
+  #details{--unit:min(1vw,1.34vh)}
+  #details .stats{margin-top:2vh}
+  #paint{margin-top:2.2vh}
+  .picker{margin-top:1.8vh}
+}
+@media(max-width:845px) and (min-aspect-ratio:11/10){
+  footer .map,#weather b{display:none}
+  #weather{padding:6px}
+  #multiplayer{padding:6px 9px;gap:6px;font-size:13px}
+  #drive{min-width:116px;gap:8px;font-size:16px}
+}
+@media(max-aspect-ratio:11/10){
+  h1.other{font-size:calc(var(--unit)*6)}
+  #details{top:12.5%}
+  .picker{width:224px;margin-top:1.5vh}
+  #paint{margin-top:0}
+  #details .stats{margin-top:1.3vh}
+  .eyebrow{letter-spacing:.13em}
+  #mechanical{margin-top:1vh}
+  #drive,#multiplayer{height:48px;min-width:0;flex:1}
+  footer{gap:10px}
+}
+@media(max-width:790px){
+  #rival{top:calc(var(--base) + 54px);right:var(--edge);left:auto;transform:none;font-size:10px;padding:6px 9px}
+  .racing #fps{top:calc(var(--base) + 112px)}
+  .racing #notice{top:30%}
+}
+@media(max-width:640px) and (max-aspect-ratio:11/10){
+  .course{flex:1 0 40%}
+  #multiplayer,#drive{flex:1 0 45%;font-size:14px;gap:7px}
+  #paint{top:51.5dvh}
+  #details{top:11.5%}
+  #details .stats strong{font-size:17px}
+  #result{padding:18px}
+}
+@media(max-height:550px) and (orientation:landscape){
+  #details{top:45%;--unit:1.3vh}
+  #multiplayer,#drive{height:40px}
+  .picker{width:194px;margin-top:6px}
+  .picker button{min-height:26px}
+  .picker label{font-size:11px}
+  .paintTitle{display:none}
+  #swatches{margin-top:3px}
+  #mechanical{margin-top:6px}
+}

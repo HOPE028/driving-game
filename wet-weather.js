@@ -110,7 +110,7 @@ export function bindWeather(scene,meshes) {
   const mirror=new THREE.PerspectiveCamera();
   mirror.matrixAutoUpdate=false;
   const prior=scene.onBeforeRender;
-  let target;
+  let target, previousUpdate=-Infinity, period=31;
   let lamps;
   function setRearLights(x,z,yaw,braking) {
     const sx=Math.sin(yaw), sz=Math.cos(yaw);
@@ -139,6 +139,12 @@ export function bindWeather(scene,meshes) {
       uniforms.reflection.value=target.texture;
       uniforms.water.value=surfaceNoise();
     }
+    // Project into the last rendered reflection until the next refresh.
+    // Avoid recursively rendering a second road reflection for rear mirrors.
+    const time=performance.now();
+    uniforms.rippleTime.value=time*.001;
+    if(previousUpdate>-Infinity&&(renderer.getRenderTarget()||time-previousUpdate<period))return;
+    previousUpdate=time;
     // Reflect in y=0 then flip the camera up vector for a right-handed
     // basis. Project back onto the road with the same matrix.
     mirror.matrix.copy(camera.matrixWorld);
@@ -149,7 +155,7 @@ export function bindWeather(scene,meshes) {
     mirror.projectionMatrixInverse.copy(camera.projectionMatrixInverse);
     mirror.updateMatrixWorld(true);
     uniforms.mirrorProjection.value.multiplyMatrices(mirror.projectionMatrix,mirror.matrixWorldInverse);
-    uniforms.rippleTime.value=performance.now()*.001;
+
     reflected.fog=scene.fog;
     const previous=renderer.getRenderTarget();
     renderer.setRenderTarget(target);
@@ -163,6 +169,7 @@ export function bindWeather(scene,meshes) {
   };
   function setWet(wet) {
     uniforms.rain.value=!!wet;
+    previousUpdate=-Infinity;
     for(const [key,color] of Object.entries(wetTints)) {
       meshes[key].material.color.setHex(wet ? color : 0xffffff);
     }
@@ -170,5 +177,5 @@ export function bindWeather(scene,meshes) {
     meshes.shadows.material.opacity=wet ? .09 : .36;
     meshes.rubber.material.opacity=wet ? .67 : 1;
   }
-  return {setWet,setRearLights};
+  return {setWet,setRearLights,economy(active){period=active?48:31;}};
 }

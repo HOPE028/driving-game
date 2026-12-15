@@ -1,0 +1,62 @@
+// Optional browser check. Pass a Playwright page opened at the game URL.
+// Drive one audio graph through the garage and back to the Nissan.
+export async function fleetAudioTest(page) {
+  return page.evaluate(async () => {
+    const { MotorAudio } = await import('./audio.js')
+    const { Vehicle } = await import('./physics.js')
+    const { CARS } = await import('./cars.js')
+    const garage = [...CARS, CARS[0]]
+    const rate = 48000
+    const ctx = new OfflineAudioContext(2, rate * 4 * garage.length, rate)
+    const engine = new MotorAudio()
+    engine.build(ctx)
+    const notes = []
+    function play(i) {
+      const spec = garage[Math.floor(i / 4)]
+      const car = new Vehicle(spec)
+      const cockpit = i % 4 >= 2
+      car.gear = 2
+      car.throttle = 1
+      car.rpm = i % 2 ? spec.powerRpm : 3500
+      car.speed = car.rpm / car.rpmPerMps(car.gear)
+      engine.update(car, 1, cockpit)
+      if (spec.id !== 'r35' && engine.boost) throw Error('Turbo still active on ' + spec.id)
+      const hz = car.rpm * (spec.engine.includes('V12') ? 12 : 6) / 120
+      notes.push({ id: spec.id, cockpit, hz })
+    }
+    play(0)
+    const stops = Array.from({ length: garage.length * 4 - 1 }, (_, i) => ctx.suspend(i + 1))
+    const render = ctx.startRendering()
+    for (const [i, stop] of stops.entries()) {
+      await stop
+      play(i + 1)
+      await ctx.resume()
+    }
+    const buffer = await render
+    const signal = buffer.getChannelData(0)
+    const db = x => +(20 * Math.log10(x)).toFixed(2)
+    return notes.map(({ id, cockpit, hz }, i) => {
+      const samples = signal.subarray((i + .5) * rate, (i + 1) * rate)
+      function tone(frequency) {
+        const w = 2 * Math.PI * frequency / rate
+        let re = 0, im = 0
+        for (let j = 0; j < samples.length; j++) {
+          re += samples[j] * Math.cos(j * w)
+          im += samples[j] * Math.sin(j * w)
+        }
+        return Math.hypot(re, im)
+      }
+      let energy = 0, peak = 0
+      for (const x of samples) {
+        energy += x*x
+        peak = Math.max(peak, Math.abs(x))
+      }
+      const rmsDb = db(Math.sqrt(energy / samples.length))
+      const prominenceDb = db(tone(hz) / Math.max(tone(hz - 22), tone(hz + 22)))
+      if (!(peak <= .861 && prominenceDb > 8 && rmsDb > -24)) throw Error(id + ' bad mix at ' + hz + ' Hz')
+      if (i % 2 && rmsDb < notes[i - 1].rmsDb + 2) throw Error(id + ' lost top-end level')
+      notes[i].rmsDb = rmsDb
+      return { id, cockpit, hz, rmsDb, peakDb: db(peak), prominenceDb }
+    })
+  })
+}

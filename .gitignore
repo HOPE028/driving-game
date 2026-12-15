@@ -27,11 +27,15 @@ screenshots/
 *.png
 *.jpg
 *.webm
-# Only the supplied source model belongs in the game tree.
+# Allow only the supplied GT-R and the four optimized game assets.
 assets/
 *.blend*
 *.gltf
 *.glb
 !/2023_nissan_gt-r_r35_nismo.glb
+!/models/laferrari.glb
+!/models/countach.glb
+!/models/aventador.glb
+!/models/gt3rs.glb
 # Early standalone exterior study, unused in this version
 /model/build.py
