@@ -6,24 +6,26 @@ Multiplayer races start from a standstill. Their results stay separate from the 
 
 ## Play over the internet
 
-1. In the [game](https://hope028.github.io/driving-game/), the host chooses **Multiplayer → Host → Create lobby** and shares the invitation privately. Keep the host tab open.
-2. The guest opens the link, chooses a car and selects **Join race**. If the link was sent as text, choose **Multiplayer → Join** and paste it.
-3. The guest selects **Join lobby**, copies the reply and sends it back privately.
-4. The host pastes the reply into the original lobby and selects **Connect**. Once both cars have loaded, the host can select **Start race**.
+1. Open [APEX](https://hope028.github.io/driving-game/?v=rooms1), choose your car and weather, then select **Multiplayer → Create lobby**.
+2. Send your friend the six-digit code or use **Copy link**. On supported devices, **Share** opens the system share sheet. Keep the host tab open.
+3. Your friend can open the link and join automatically with their last selected car and paint. To pick a different car first, they can open the game, choose their car, then open **Multiplayer**, enter the six digits and select **Join**. Pasting a link into the code field also works.
+4. When both drivers are ready, the host selects **Start race**. After the finish, select **Rematch** to go again. Escape leaves the race.
 
-An unanswered invitation expires in five minutes. Keep the whole invitation and reply intact. Use a fresh pair if a driver reloads or leaves. An accepted reply cannot be reused. After both drivers finish, the host can select **Rematch**. Pressing Escape during play ends the race for both drivers.
+The code expires after five minutes if nobody joins. Only one guest can connect. If either driver reloads or leaves, create a fresh lobby. Keep the code private. Anyone with it can try to take the guest seat.
 
-The exchange performs [WebRTC signaling](https://webrtc.org/getting-started/peer-connections) on a static website. The browser uses [Cloudflare's free STUN endpoint](https://developers.cloudflare.com/realtime/turn/faq/) to find possible routes. Once connected, the browsers exchange race data on an [encrypted WebRTC data channel](https://developer.mozilla.org/en-US/docs/Web/API/WebRTC_API/Using_data_channels). No microphone or camera access is requested.
+## How online matching works
 
-Share codes only with the intended opponent. They contain temporary connection details and may include IP addresses. The part of an invite link [after the hash](https://developer.mozilla.org/en-US/docs/Web/URI/Reference/Fragment) stays out of the HTTP request to the website, but anyone with the link can read it. A messaging app or browser may keep a copy. The game does not send a player's saved lap history.
+The static game uses the [free PeerJS Cloud signaling server](https://peerjs.com/client/faq) through a browser WebSocket. The host reserves a random six-digit code and retries if it is already in use. A joining browser locates the host by that code. Both browsers exchange [WebRTC connection details](https://webrtc.org/getting-started/peer-connections) automatically. Once the [encrypted data channel](https://developer.mozilla.org/en-US/docs/Web/API/WebRTC_API/Using_data_channels) opens, both browsers close their signaling sockets. Race data goes directly between drivers.
 
-Some networks block direct connections even after the exchange. If a fresh invite fails, try another network or the LAN option below. Routing traffic between two restrictive networks can require a [TURN relay](https://developers.cloudflare.com/realtime/turn/). This build uses no TURN account, paid network service or permanent signaling server.
+The game URL carries the code in the [fragment](https://developer.mozilla.org/en-US/docs/Web/URI/Reference/Fragment). The game clears it when joining. Connection setup uses [Cloudflare STUN](https://developers.cloudflare.com/realtime/turn/faq/) and can expose IP addresses to the other driver and connection services. Only open invitations from people you trust. The game does not request camera or microphone access or transmit saved lap history.
+
+Online matching depends on the free signaling service being available. Some networks block WebRTC or require a [TURN relay](https://developers.cloudflare.com/realtime/turn/). This build has no TURN service. If a fresh lobby fails, try a different network or use the LAN option below.
 
 ## Play on one trusted local network
 
 1. From the game folder on one computer with Node.js installed, run `npm run lobby`. The server uses Node's built-in modules. The equivalent command is `node lobby-server.mjs --lan`.
 2. Both players open the same private-network address printed by the command. The address beginning with `127.0.0.1` works only on the computer running the server.
-3. The host creates a lobby. The guest enters the host's eight-character room code. Here the server pairs them directly and there is no return code.
+3. Create a lobby and send the six-digit code or link to the second driver. Both players must use this LAN server, including the host when copying a link. Codes created on the LAN server work only there. The server pairs drivers locally without PeerJS.
 4. Keep the server running during play. Press Ctrl+C to stop it. For two browser windows on just this computer, use `node lobby-server.mjs` without `--lan`.
 
 The default port is 8086. Set the `PORT` environment variable to use another port. The LAN server serves the game to devices on the local network over plain HTTP. Other people on that network can fetch the game files. Only run it on a trusted network and follow the asset terms in [CREDITS.md](CREDITS.md). Guest Wi-Fi that isolates devices can prevent LAN play. Browser storage is separate for each website and port.
@@ -34,7 +36,7 @@ Each player simulates their own car. A ready exchange estimates the difference b
 
 Run `npm test` for the protocol checks. With an existing Playwright harness, pass two fresh pages at the same game URL to either test in [tests/multiplayer.mjs](tests/multiplayer.mjs). Run once against the ordinary static game and once against the LAN server.
 
-- `networkTest(host, guest)` covers room setup, invalid or reused replies, the two-player limit on LAN, countdown, bidirectional telemetry, finish status, rematch and departure. Use separate browsers on the same machine for the clock-skew assertion.
-- `raceMenuTest(host, guest, {fullLap:true})` drives two cars through the actual garage, lobby, race and rematch. Omit the options for a shorter UI check that moves the cars to the timing line after the first straight. Use fresh contexts so these tests leave no times in a player's profile.
+- `networkTest(host, guest)` covers six-digit pairing, the two-player limit on LAN, countdown, bidirectional telemetry, finish status, rematch and departure. Use separate browsers on the same machine for the clock-skew assertion.
+- `raceMenuTest(host, guest, {fullLap:true})` drives two cars through the actual garage, lobby, race and rematch. Use `viaLink:true` to open a shared link in a fresh document instead of entering the code. Omit the options for a shorter UI check that moves the cars to the timing line after the first straight. Use fresh contexts so these tests leave no times in a player's profile.
 
 Two local browser processes can verify these exchanges but cannot establish reachability across every combination of routers and firewalls.

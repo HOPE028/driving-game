@@ -137,7 +137,6 @@ async function chooseCar(index){
 }
 function garage(){
   if(race.active)race.close()
-  label('lobbyText',race.net.invited?'Join race':'Multiplayer')
   closeAll()
   game.trial.reset();view.reset();view.driving(false);view.cockpit(false);view.pose(game.car,0)
   studio.scene.add(view.root,studioShadow)
@@ -438,6 +437,11 @@ async function init(){
   race=new Race(world,openPanel,start)
   mapSetup();inputs()
   await chooseCar(prefs.car)
+  const openInvitation=()=>{
+    if(mode==='garage'&&!menu.open&&location.hash.startsWith('#race='))action('lobby')
+  }
+  window.addEventListener('hashchange',openInvitation)
+  openInvitation()
   requestAnimationFrame(frame)
 }
 init().catch(e=>{

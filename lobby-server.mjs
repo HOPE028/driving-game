@@ -1,7 +1,7 @@
 // Optional two-driver relay for trusted private networks. No cloud account,
 // npm dependencies, persistent room state or access to the user's Downloads.
 import {createServer} from 'node:http'
-import {randomBytes} from 'node:crypto'
+import {randomBytes, randomInt} from 'node:crypto'
 import {createReadStream, readFileSync, realpathSync} from 'node:fs'
 import {extname, resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
@@ -41,9 +41,10 @@ function serve(path, res) {
   stream.pipe(res)
 }
 
-const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 function roomCode() {
-  return Array.from(randomBytes(8), n => alphabet[n % 32]).join('')
+  // Keep leading zeroes. The six digits select a room, while the separate
+  // random seat ID is required for every packet sent to the other player.
+  return String(randomInt(1_000_000)).padStart(6,'0')
 }
 
 export function lobbyServer() {
@@ -64,6 +65,8 @@ export function lobbyServer() {
       if (rooms.size >= 32) return finish(stream, 503)
       do { code = roomCode() } while (rooms.has(code))
       rooms.set(code, {players:[], timer:setTimeout(() => leave(code),300000).unref()})
+    } else if (typeof code !== 'string' || !/^[0-9]{6}$/.test(code)) {
+      return finish(stream, 400)
     }
     const room = rooms.get(code)
     if (!room) return finish(stream, 404)
@@ -72,7 +75,9 @@ export function lobbyServer() {
     const player = {id, stream, room, code, last:Date.now(), tokens:100}
     room.players.push(player)
     players.set(id,player)
-    stream.on('close', () => leave(code))
+    stream.once('close', () => {
+      if (rooms.get(code) === room) leave(code)
+    })
     stream.writeHead(200, {'Content-Type':'application/x-ndjson', 'X-Accel-Buffering':'no'})
     stream.write(JSON.stringify({room:code,id})+'\n')
     if (room.players.length === 2) {

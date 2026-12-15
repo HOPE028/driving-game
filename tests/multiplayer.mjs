@@ -23,15 +23,18 @@ export async function networkTest(host, guest) {
   })
   const [lan, other] = await Promise.all(pages.map(init))
   assert.equal(lan, other)
-  const waitBoth = fn => Promise.all(pages.map(p => p.waitForFunction(fn, null, {timeout:15000})))
+  const waitBoth = fn => Promise.all(pages.map(p => p.waitForFunction(fn, null, {timeout:30000})))
   try {
-    const url = await host.evaluate(async () => raceTest.inviteURL(
-      await raceTest.lobby.create({car:'r35', paint:1, rain:true})))
-    const reply = await guest.evaluate(code => raceTest.lobby.join(code,
+    const url = await host.evaluate(async () => {
+      const code = await raceTest.lobby.create({car:'r35', paint:1, rain:true})
+      if (typeof code !== 'string' || !/^\d{6}$/.test(code)) throw Error('Expected six digits')
+      return raceTest.inviteURL(code)
+    })
+    assert.ok(/^#race=\d{6}$/.test(new URL(url).hash))
+    await guest.evaluate(code => raceTest.lobby.join(code,
       {car:'countach', paint:0, rain:false}), url)
+    await waitBoth(() => raceTest.phase === 'connected' && raceTest.peer?.rain)
     if (lan) {
-      assert.equal(reply, '')
-      assert.match(new URL(url).hash, /^#race=[A-Z2-9]{8}$/)
       assert.equal(await guest.evaluate(async code => {
         const {Lobby} = await import('./multiplayer.js')
         const third = new Lobby()
@@ -40,12 +43,7 @@ export async function networkTest(host, guest) {
           return false
         } catch { return true } finally { third.close() }
       }, url), true)
-    } else {
-      await assert.rejects(host.evaluate(() => raceTest.lobby.accept('incorrect reply')))
-      await host.evaluate(token => raceTest.lobby.accept(token), reply)
-      await assert.rejects(host.evaluate(token => raceTest.lobby.accept(token), reply))
     }
-    await waitBoth(() => raceTest.phase === 'connected' && raceTest.peer?.rain)
     assert.equal(await host.evaluate(() => raceTest.peer.car), 'countach')
     assert.equal(await guest.evaluate(() => raceTest.peer.car), 'r35')
     assert.equal(await guest.evaluate(() => raceTest.lobby.start()), false)
@@ -83,10 +81,29 @@ export async function networkTest(host, guest) {
   }
 }
 
+// Exercise the actual copy handlers without changing the system clipboard.
+async function copied(host, selector) {
+  await host.evaluate(() => {
+    Object.defineProperty(navigator,'clipboard',{configurable:true, value:{
+      writeText:async text => {window.copiedInvite=text}
+    }})
+  })
+  try {
+    await host.click(selector)
+    await host.waitForFunction(()=>typeof window.copiedInvite==='string',null,{timeout:3000})
+    return await host.evaluate(()=>window.copiedInvite)
+  } finally {
+    await host.evaluate(()=>{
+      delete navigator.clipboard
+      delete window.copiedInvite
+    })
+  }
+}
+
 // Exercise the production garage and race HUD in two fresh browser contexts.
 // The short run places each car just before the timing line after a real start.
-// Pass fullLap:true for a complete lap driven by digital key events instead.
-export async function raceMenuTest(host, guest, {output, fullLap=false} = {}) {
+// Pass fullLap:true for an entire lap, viaLink:true for a fresh link launch.
+export async function raceMenuTest(host, guest, {output, fullLap=false, viaLink=false} = {}) {
   const pages = [host, guest]
   const both = fn => Promise.all(pages.map(fn))
   const wait = (page, fn, timeout=30000) => page.waitForFunction(fn, null, {timeout})
@@ -99,23 +116,34 @@ export async function raceMenuTest(host, guest, {output, fullLap=false} = {}) {
     const selected = await p.selectOption('#cars', String(index+1))
     assert.equal(selected.length,1)
     await wait(p, () => document.body.dataset.mode === 'garage')
-    await p.click('#multiplayer')
   })
-  await guest.click('#lobbyJoin')
-  await guest.fill('#lobbyInput','bad')
-  await guest.click('#lobbySubmit')
-  await guest.waitForSelector('#lobbyError')
-  await host.click('#lobbySubmit')
+  await host.click('#multiplayer')
+  await host.click('#lobbyHost')
   await host.waitForSelector('#lobbyOutput')
-  const invite = await host.inputValue('#lobbyOutput')
-  await guest.fill('#lobbyInput',invite)
-  await guest.click('#lobbySubmit')
-  if (!lan) {
-    await guest.waitForSelector('#lobbyOutput')
-    await host.fill('#lobbyInput',await guest.inputValue('#lobbyOutput'))
-    await host.click('#lobbySubmit')
+  const code = await host.inputValue('#lobbyOutput')
+  assert.ok(/^\d{6}$/.test(code))
+  if (viaLink) {
+    const link = await copied(host,'#lobbyCopy')
+    const target = new URL(link), source = new URL(host.url())
+    assert.ok(target.origin===source.origin && target.pathname===source.pathname)
+    assert.ok(target.hash==='#race='+code)
+    // Open a new document, not just a hash change in an existing garage.
+    await guest.goto('about:blank')
+    await guest.goto(link).catch(()=>{throw Error('Could not load the shared game link')})
+  } else {
+    assert.ok(await copied(host,'#lobbyCopyCode')===code)
+    await guest.click('#multiplayer')
+    await guest.fill('#lobbyInput','12345')
+    if (await guest.isEnabled('#lobbyJoin') && await guest.locator('#lobbyInput').evaluate(e=>e.checkValidity())) {
+      await guest.click('#lobbyJoin')
+      await guest.waitForSelector('#lobbyError')
+    }
+    await guest.fill('#lobbyInput','')
+    await guest.keyboard.type(code)
+    await guest.click('#lobbyJoin')
   }
   await both(p => p.waitForSelector('#lobbyStatus[data-phase="ready"]',{timeout:60000}))
+  assert.equal(await guest.isVisible('#lobbyOutput'),false)
   assert.equal(await host.innerText('#lobbyYou strong'),await guest.innerText('#lobbyRival strong'))
   assert.equal(await guest.innerText('#lobbyYou strong'),await host.innerText('#lobbyRival strong'))
   assert.equal(await guest.isVisible('#lobbySubmit'),false)
@@ -207,5 +235,5 @@ export async function raceMenuTest(host, guest, {output, fullLap=false} = {}) {
   await wait(host,()=>document.querySelector('#resultTitle').textContent==='Race ended')
   await host.keyboard.press('Escape')
   await both(p=>p.waitForSelector('#drive'))
-  return {mode:lan?'LAN':'WebRTC',speeds,fullLap,result,times}
+  return {mode:lan?'LAN':'WebRTC',viaLink,speeds,fullLap,result,times}
 }

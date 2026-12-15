@@ -126,7 +126,6 @@ export class Race{
         el('result').hidden=true
       }
     })
-    if(this.net.invited)label('lobbyText','Join race')
     el('rematch').onclick=()=>this.net.lobby.start()
   }
   clear(){

@@ -6,36 +6,38 @@ const panelMarkup = `
   <div class="small"><i class="flag"></i> Tsukuba Circuit</div>
   <h2>Multiplayer</h2>
   <div class="race-format">Two drivers <i></i> One lap <i></i> No contact</div>
-  <div class="race-tabs" role="group" aria-label="Choose lobby action">
-    <button id="lobbyHost">Host</button><button id="lobbyJoin">Join</button>
-  </div>
   <div class="race-grid">
     <div id="lobbyYou"><span>You</span><i></i><strong></strong></div>
     <div id="lobbyRival" hidden><span>Rival</span><i></i><strong></strong></div>
     <div id="lobbyWeather"><span>Weather</span><b></b></div>
   </div>
-  <form autocomplete="off">
-    <div id="lobbyStatus" role="status"></div>
-    <div id="lobbyShare" hidden>
-      <label for="lobbyOutput"></label>
-      <div>
-        <input id="lobbyOutput" readonly spellcheck="false">
-        <button type="button" id="lobbyCopy">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V3H3v13h2"/></svg>
-          <span>Copy</span>
-        </button>
+  <div role="alert" id="lobbyError" hidden></div>
+  <div id="lobbySetup">
+    <button class="primary" id="lobbyHost">Create lobby <svg><use href="#go"/></svg></button>
+    <form autocomplete="off">
+      <label for="lobbyInput">Or join a friend</label>
+      <div class="join-row">
+        <input id="lobbyInput" type="text" inputmode="numeric" placeholder="6-digit code" aria-label="Six-digit lobby code"
+          maxlength="6" pattern="[0-9]{6}" autocomplete="off" spellcheck="false" required>
+        <button id="lobbyJoin" type="submit" disabled>Join</button>
       </div>
-      <small role="status"></small>
+    </form>
+  </div>
+  <div id="lobbyShare" hidden>
+    <label for="lobbyOutput">Lobby code</label>
+    <input id="lobbyOutput" readonly spellcheck="false">
+    <div class="invite-actions">
+      <button id="lobbyCopyCode">Copy code</button>
+      <button id="lobbyCopy">Copy link</button>
+      <button id="lobbyShareLink" hidden>Share</button>
     </div>
-    <div id="lobbyPaste" hidden>
-      <label for="lobbyInput"></label>
-      <input id="lobbyInput" maxlength="25000" autocomplete="off" spellcheck="false" autocapitalize="none" required>
-    </div>
-    <div role="alert" id="lobbyError" hidden></div>
-    <button class="primary" type="submit" id="lobbySubmit"><span></span><svg><use href="#go"/></svg></button>
-    <button type="button" id="lobbyReset" hidden>Leave lobby</button>
-    <p id="lobbyNote"></p>
-  </form>
+    <small role="status"></small>
+    <input id="lobbyLink" aria-label="Invitation link" readonly hidden>
+  </div>
+  <div id="lobbyStatus" role="status"></div>
+  <button class="primary" id="lobbySubmit" hidden>Start race <svg><use href="#go"/></svg></button>
+  <button id="lobbyReset" hidden>Leave lobby</button>
+  <p id="lobbyNote"></p>
 `
 
 export class RaceMenu {
@@ -48,29 +50,52 @@ export class RaceMenu {
     panel.innerHTML = panelMarkup
     this.menu.append(panel)
     const get = selector => panel.querySelector(selector)
-    this.tabs = get('.race-tabs')
-    this.hostTab = get('#lobbyHost')
-    this.joinTab = get('#lobbyJoin')
     this.status = get('#lobbyStatus')
+    this.setup = get('#lobbySetup')
     this.share = get('#lobbyShare')
-    this.paste = get('#lobbyPaste')
     this.input = get('#lobbyInput')
     this.output = get('#lobbyOutput')
+    this.link = get('#lobbyLink')
     this.submit = get('#lobbySubmit')
     this.reset = get('#lobbyReset')
     this.error = get('#lobbyError')
     this.note = get('#lobbyNote')
-    this.pendingInvite = inviteCode()
-    this.invited = !!this.pendingInvite
-    this.hostTab.onclick = () => this.choose(true)
-    this.joinTab.onclick = () => this.choose(false)
+    this.join = get('#lobbyJoin')
+    get('#lobbyHost').onclick = () => this.enter(true)
+    get('form').onsubmit = e => {
+      e.preventDefault()
+      if (this.input.validity.valid) this.enter(false, this.input.value)
+    }
+    this.input.oninput = () => {
+      this.input.value = this.input.value.replace(/\D/g,'')
+      this.join.disabled = !inviteCode(this.input.value)
+      this.error.hidden = true
+    }
+    // Accept a whole invite in the numeric field without truncating its URL.
+    this.input.onpaste = e => {
+      const text = e.clipboardData.getData('text').trim()
+      const code = inviteCode(text)
+      if (!code && /^\d{1,5}$/.test(text)) return
+      e.preventDefault()
+      this.input.value = code
+      this.input.oninput()
+      if (!code) this.report('Enter a six-digit code or paste an invite link.')
+    }
     this.output.onclick = () => this.output.select()
-    this.input.oninput = () => { this.error.hidden = true }
-    get('#lobbyCopy').onclick = () => this.copy()
-    get('form').onsubmit = e => { e.preventDefault(); this.proceed() }
+    get('#lobbyCopyCode').onclick = () => this.copy(this.output)
+    get('#lobbyCopy').onclick = () => this.copy(this.link)
+    const share = get('#lobbyShareLink')
+    share.hidden = !navigator.share
+    share.onclick = async () => {
+      try { await navigator.share({title:'APEX · Tsukuba Circuit',url:this.link.value}) }
+      catch (err) { if (err.name !== 'AbortError') this.copy(this.link) }
+    }
+    this.submit.onclick = () => {
+      if (this.lobby.start()) this.setStep('pending','Synchronizing the start…')
+    }
     this.reset.onclick = () => {
       this.lobby.close()
-      this.choose(this.host)
+      this.prepare()
     }
     this.menu.addEventListener('close', () => {
       if (!this.menu.open && this.visible) this.close()
@@ -109,120 +134,94 @@ export class RaceMenu {
     this.visible = true
     this.info = info
     this.driver('lobbyYou',info)
-    this.choose(!this.invited)
+    this.prepare()
     this.events.openPanel('lobby')
+    // A link opens directly into the room with the last selected car.
+    // Consume the fragment once so a refresh won't rejoin a stale session.
+    if (location.hash.startsWith('#race=')) {
+      const code = inviteCode()
+      history.replaceState(history.state,'',location.pathname+location.search)
+      if (code) this.enter(false,code)
+      else this.report('This invitation is invalid. Ask for a new six-digit code.')
+    }
   }
 
   close() {
     this.visible = false
     this.lobby.close()
     this.racing = false
-    this.input.value = this.output.value = ''
+    this.input.value = this.output.value = this.link.value = ''
   }
 
-  choose(host) {
-    this.host = host
-    this.weather(host ? this.info.rain : null)
+  prepare() {
+    this.weather(this.info.rain)
     this.panel.querySelector('#lobbyRival').hidden = true
-    this.hostTab.setAttribute('aria-pressed', host)
-    this.joinTab.setAttribute('aria-pressed', !host)
-    this.setStep('setup', host
-      ? roomServer ? 'Create an eight-character room code for the second driver on this network.'
-        : 'Send a private invite to one driver, then paste their reply here to connect.'
-      : roomServer ? 'Enter the code from the driver hosting on this network.'
-        : 'Use the host’s invitation to generate a reply. Send your reply back to the host.')
-    this.input.value = host ? '' : this.pendingInvite
+    this.input.value = ''
+    this.join.disabled = true
+    this.setStep('setup','')
   }
 
-  setStep(step, message, output = '') {
-    this.step = step
+  setStep(step, message) {
     this.error.hidden = true
     this.status.textContent = message
     this.status.dataset.phase = step
-    this.tabs.hidden = step !== 'setup'
-    this.reset.hidden = step === 'setup'
-    this.share.hidden = !output
-    this.output.value = output
+    this.setup.hidden = step !== 'setup'
+    this.reset.hidden = !this.setup.hidden
+    this.share.hidden = step !== 'invite'
     this.share.querySelector('small').textContent = ''
-    this.share.querySelector('label').textContent = roomServer ? 'Room code'
-      : this.host ? '1. Send this invitation' : 'Send this reply to the host'
-    this.paste.hidden = !(step === 'setup' && !this.host || step === 'invite' && !roomServer)
-    this.input.disabled = this.paste.hidden
-    this.input.value = ''
-    this.input.placeholder = roomServer ? '8 characters' : this.host ? 'Paste the guest’s reply' : 'Paste invite or link'
-    this.paste.querySelector('label').textContent = roomServer ? 'Room code'
-      : this.host ? '2. Paste the reply from your guest' : 'Invitation'
-    const action = step === 'setup' ? this.host ? 'Create lobby' : 'Join lobby'
-      : step === 'invite' && !roomServer ? 'Connect'
-      : step === 'ready' && this.host ? 'Start race' : ''
-    this.submit.querySelector('span').textContent = action
-    this.submit.hidden = this.submit.disabled = !action
-    this.note.hidden = step === 'ready'
-    this.note.textContent = roomServer ? 'LAN only. Share the code with a driver on this trusted network.'
-      : 'Direct WebRTC · Uses Cloudflare STUN. Invites and replies can contain IP addresses. Share privately.'
-    this.panel.classList.toggle('lan-room',roomServer)
+    this.link.hidden = true
+    if (this.share.hidden) this.output.value = this.link.value = ''
+    this.submit.hidden = step !== 'ready' || !this.lobby.host
+    this.note.hidden = step !== 'setup' && step !== 'invite'
+    this.note.textContent = roomServer ? 'Use the same LAN server as your friend.'
+      : step === 'invite' ? 'Share privately. The code expires in 5 minutes.'
+      : 'The host chooses the weather. Join only friends you trust.'
   }
 
-  async copy() {
+  report(message) {
+    this.error.textContent = message
+    this.error.hidden = false
+  }
+
+  async copy(field) {
     const feedback = this.share.querySelector('small')
+    const value = field.value
     try {
-      await navigator.clipboard.writeText(this.output.value)
-      feedback.textContent = 'Copied'
+      await navigator.clipboard.writeText(value)
+      feedback.textContent = field === this.link ? 'Link copied' : 'Code copied'
     } catch {
-      this.output.focus()
-      this.output.select()
-      feedback.textContent = 'Text selected. Use your device’s Copy command.'
+      if (field.value !== value || this.share.hidden) return
+      field.hidden = false
+      field.focus()
+      field.select()
+      feedback.textContent = 'Selected. Use your device’s Copy command.'
     }
   }
 
-  async proceed() {
-    if (this.submit.disabled) return
-    const input = this.input.value.trim()
-    if (this.step === 'ready') {
-      if (this.lobby.start()) this.setStep('pending','Synchronizing the start…')
-      return
-    }
-    this.submit.disabled = true
-    this.error.hidden = true
-    if (this.step === 'invite') {
-      try { await this.lobby.accept(input) } catch (error) {
-        this.error.textContent = error.message
-        this.error.hidden = false
-        this.submit.disabled = false
-      }
-      return
-    }
-    let code
+  async enter(host, input) {
+    if (!this.visible || this.setup.hidden) return
+    if (!host) this.weather(null)
     try {
-      code = await (this.host ? this.lobby.create(this.info) : this.lobby.join(input, this.info))
-    } catch { return } // The transport already reported an actionable status.
-    if (!code || !this.visible || this.lobby.connected) return
-    if (this.host) {
-      const local = ['localhost','127.0.0.1','[::1]'].includes(location.hostname)
-      this.setStep('invite',roomServer ? 'Waiting for the second driver…' : 'Keep this window open while your guest joins.',
-        roomServer || local ? code : inviteURL(code))
-    } else {
-      this.setStep('reply','Waiting for the host to accept your reply…',code)
-    }
+      if (!host) return await this.lobby.join(input,this.info)
+      const code = await this.lobby.create(this.info)
+      if (!code || !this.visible || this.lobby.connected || this.lobby.peer) return
+      this.output.value = code
+      this.link.value = inviteURL(code)
+      this.setStep('invite','Waiting for a friend…')
+    } catch { /* Lobby.update already reported the failure. */ }
   }
 
   update(phase,message) {
-    if (phase === 'connecting') this.setStep('pending',message)
-    if (phase === 'connected') {
-      this.pendingInvite = ''
-      this.invited = false
-      if (inviteCode()) history.replaceState(history.state,'',location.pathname+location.search)
-      this.setStep('ready',message)
-    }
+    if (phase === 'connecting' || phase === 'waiting') this.setStep('pending',message)
+    if (phase === 'connected') this.setStep('ready',message)
     if (phase === 'closed' || phase === 'error' || phase === 'disconnected') {
       if (this.racing && phase !== 'closed') {
         this.racing = false
         this.events.onLeave(message)
       } else if (!this.racing) this.events.onCancel?.()
       if (phase !== 'closed' && this.visible) {
-        this.choose(this.host)
-        this.error.textContent = message
-        this.error.hidden = false
+        this.prepare()
+        this.report(message)
       }
     }
   }

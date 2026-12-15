@@ -34,7 +34,7 @@ export class Lobby {
     this.info = player(info)
     if (!this.info) throw Error('Select a car and paint first.')
     this.host = host
-    this.ready = this.theirReady = this.accepting = false
+    this.ready = this.theirReady = false
     this.epoch = 0
     this.peer = this.pending = null
     this.latency = null
@@ -58,37 +58,21 @@ export class Lobby {
         if (this.link === link) this.end('disconnected', reason)
       }
     })
-    this.status('connecting', roomServer ? 'Contacting the LAN server…' : 'Finding a direct route…')
+    this.status('connecting', host ? 'Creating lobby…' : 'Joining lobby…')
     this.timeout(15000, 'Could not open the lobby. Check the connection and try again.')
     try {
       const invitation = await link.open(host, code)
       if (this.link !== link) return ''
-      if (!this.peer && !this.connected) {
-        this.status('waiting', host ? 'Waiting for the second driver…' :
-          roomServer ? 'Joining the room…' : 'Send your reply back to the host.')
-        this.timeout(300000, 'Invite expired. Open another lobby.')
+      if (!this.heartbeat && !this.connected) {
+        this.status('waiting', host ? 'Waiting for a friend…' : 'Joining lobby…')
+        if (host) this.timeout(300000, 'Code expired. Create another lobby.')
+        else this.timeout(18000, 'Could not join. Check the code and the connection, then try again.')
       }
       return invitation
     } catch (error) {
       if (this.link !== link) return ''
       this.end('error', error.message)
       throw error
-    }
-  }
-  async accept(code) {
-    const link = this.link
-    if (roomServer || !link || !this.host || this.accepting || this.connected)
-      throw Error('Open a new invite first.')
-    this.accepting = true
-    try {
-      await link.accept(code)
-    } catch (error) {
-      if (this.link === link) this.accepting = false
-      throw error
-    }
-    if (this.link === link && !this.peer) {
-      this.status('connecting', 'Establishing a direct connection…')
-      this.timeout(24000, 'No direct route. Retry with a fresh invite or use the LAN server.')
     }
   }
   status(phase, detail) {
@@ -104,6 +88,7 @@ export class Lobby {
     this.link = null
     clearTimeout(this.timer)
     clearInterval(this.heartbeat)
+    this.heartbeat = null
     this.connected = false
     link.close()
     this.status(phase,detail)

@@ -10,7 +10,7 @@ For a local session, run `python3 -m http.server 8085 --bind 127.0.0.1` from the
 
 Use **Change car** or the adjacent arrows to select a model. The game remembers your last selection and the paint for each car. Drag the car in the garage to orbit it, scroll to zoom, choose a paint finish and click the weather control to switch between clear skies and rain. The sliders button opens settings. Select **Drive** or press **W** to launch. The lap clock starts at the first pedal input.
 
-**Multiplayer.** Select your car before opening **Multiplayer**. The host chooses the weather and creates a private invitation. The second driver joins and returns a reply for the host to paste. After both cars load, the host can start a one-lap race. The HUD compares the two speeds and shows the distance gap. There is no contact. Esc or the close button leaves the race. Race times use a synchronized start and stay separate from solo times. On a trusted local network, `npm run lobby` also supports eight-character room codes. See [connection instructions and limitations](MULTIPLAYER.md).
+**Multiplayer.** Choose your car and weather, then select **Multiplayer → Create lobby**. Send your friend the six-digit code or tap **Copy link**. The link joins automatically with their last selected car. They can also open **Multiplayer**, type the code and press **Join**. Once both drivers are ready, the host selects **Start race**. The race lasts one lap with no contact. The HUD compares speeds and shows the distance gap. Esc leaves the race. For a trusted local network, `npm run lobby` uses the same six-digit format. See [connection instructions and limitations](MULTIPLAYER.md).
 
 | Action | Keyboard | Standard gamepad |
 | --- | --- | --- |
