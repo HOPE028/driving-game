@@ -71,7 +71,7 @@ export class Vehicle {
     this.drifting = this.braking = this.shifting = false
     // Reset a run with pre-warmed tires, retaining the chosen driver aids.
     this.frontTemp = this.rearTemp = mix(68, 48, this.wetness)
-    this.frontLock = this.rearLock = this.wheelspin = 0
+    this.handbrakeRelief = this.frontLock = this.rearLock = this.wheelspin = 0
     this.absActive = this.tcActive = false
     this.gear = 1
     this.rpm = this.spec.idleRpm
@@ -159,12 +159,15 @@ export class Vehicle {
     // Speed-sensitive keyboard steering. Self-alignment and yaw feedback
     // help the driver catch an oversteer slide with just two digital keys.
     const s = this.spec
-    this.stick = follow(this.stick, steer, steer ? 7.3 : 12, dt)
+    // Ease out of a slide on release. Deliberate opposite lock still gets
+    // the usual response, even while the rear is sliding.
+    const returnRate = this.drifting ? 3.2 : 12
+    this.stick = follow(this.stick, steer, steer ? 7.3 : returnRate, dt)
     // Approximate the radius the surface can support plus a slip angle
     // for building lateral force. On loose ground, asking for pavement
     // lock while powering out plows the fronts and swings the tail around.
     const cornering = 12 * traction
-    const slipAngle = mix(0.034, 0.055 - this.brake * 0.008, traction)
+    const slipAngle = 0.02 * this.handbrake + mix(0.034, 0.055 - this.brake * 0.008, traction)
     const lock = Math.min(s.steeringLock, Math.atan(cornering * s.wheelbase / (u * u + 36)) + slipAngle)
     const beta = Math.atan2(-v, Math.max(4, u))
     // Catch the tail earlier under service braking, allow more rotation
@@ -172,8 +175,11 @@ export class Vehicle {
     const slipRange = 0.095 - this.brake * 0.035 + this.handbrake * 0.06
     const assist = clamp((Math.abs(beta) - 0.035) / slipRange) * clamp((u - 2) / 5)
     const targetRate = this.stick * (8.5 - this.brake * 3) * traction / Math.max(u, 8)
+    // Heavy yaw damping on entry steers the fronts past the direction of
+    // travel and can actually reverse the car's cornering force.
+    const yawDamping = mix(0.28, 0.14, this.handbrake)
     const counter = beta * (1 + 0.5 * clamp((Math.abs(beta) - 0.25) / 0.3))
-      + 0.28 * (this.yawRate - targetRate)
+      + yawDamping * (this.yawRate - targetRate)
     const target = clamp(lock * this.stick - assist * counter, -s.steeringLock, s.steeringLock)
     this.steering = follow(this.steering, target, 28, dt)
   }
@@ -261,19 +267,27 @@ export class Vehicle {
     // in a slide spends kinetic energy even without the brakes engaged.
     const fyF = latF * Math.sqrt(Math.max(0, frontMax ** 2 - fxF ** 2)) * (1 - spinGripLoss * spinF)
     const fyR = latR * Math.sqrt(Math.max(0, rearMax ** 2 - fxR ** 2)) * (1 - spinGripLoss * spinR)
-    // The mechanical handbrake always bypasses ABS on the rear wheels.
-    const rearLocked = Math.max(this.rearLock, this.handbrake)
+    // Simulate feathering the handbrake once the rear breaks away. Straight
+    // pulls still lock the wheels. Ease the assist out more slowly than the
+    // lever releases so the wheels cannot briefly lock again on release.
+    const corner = clamp((rearSlip - 0.04) / 0.12) * clamp((u - 3) / 6)
+    this.handbrakeRelief = follow(this.handbrakeRelief, handbrake ? corner : 0, handbrake ? 16 : 2, dt)
+    const rearSlide = Math.max(this.rearLock, this.handbrake)
+    const relief = rearSlide > this.rearLock ? this.handbrakeRelief * (1 - this.rearLock / rearSlide) : 0
+    // Friction opposes the sliding contact patch. As tread speed catches
+    // up to road speed, more of the same grip budget can turn the car.
+    const skid = u * (1 - 0.8 * relief)
     const slideF = -frontMax * 0.78 / Math.max(Math.hypot(fwd, side), 0.16)
-    const slideR = -rearMax * 0.78 / Math.max(Math.hypot(u, tail), 0.16)
+    const slideR = -rearMax * mix(0.78, 0.98, relief) / Math.max(Math.hypot(skid, tail), 0.16)
     const tireX = mix(fxF, fwd * slideF, this.frontLock)
     const tireY = mix(fyF, side * slideF, this.frontLock)
-    const rearX = mix(fxR, u * slideR, rearLocked)
-    const rearY = mix(fyR, tail * slideR, rearLocked)
+    const rearX = mix(fxR, skid * slideR, rearSlide)
+    const rearY = mix(fyR, tail * slideR, rearSlide)
     const frontY = tireX * t + tireY * c
     const frontX = tireX * c - tireY * t
 
     const slipF = extraF + Math.abs(fwd) * this.frontLock
-    const slipR = extraR + Math.abs(u) * rearLocked
+    const slipR = extraR + Math.abs(skid) * rearSlide
     this.frontTemp = tireTemp(this.frontTemp, dt, this.speed, wet, frontLoad, tireX, tireY, side, slipF)
     this.rearTemp = tireTemp(this.rearTemp, dt, this.speed, wet, rearLoad, rearX, rearY, tail, slipR)
 
@@ -297,11 +311,13 @@ export class Vehicle {
     this.z += this.vz * dt
     this.yaw += this.yawRate * dt
     this.speed = Math.hypot(this.vx, this.vz)
-    this.forwardSpeed = -this.vx * Math.sin(this.yaw) - this.vz * Math.cos(this.yaw)
+    const sinYaw = Math.sin(this.yaw), cosYaw = Math.cos(this.yaw)
+    this.forwardSpeed = -this.vx * sinYaw - this.vz * cosYaw
     this.frontSpin += (fwd + Math.sign(drive) * extraF) * (1 - this.frontLock) * dt / s.wheelRadius
-    this.rearSpin += (u + Math.sign(drive) * extraR) * (1 - rearLocked) * dt / s.wheelRadius
-    this.driftAngle = Math.atan2(-v, Math.max(1, Math.abs(u)))
-    this.drifting = u > 4 && rearSlip > 0.10 && Math.abs(this.driftAngle) > (this.drifting ? 0.105 : 0.145)
+    this.rearSpin += (u + Math.sign(drive) * extraR - skid * rearSlide) * dt / s.wheelRadius
+    const sideways = this.vx * cosYaw - this.vz * sinYaw
+    this.driftAngle = Math.atan2(sideways, Math.max(1, Math.abs(this.forwardSpeed)))
+    this.drifting = this.forwardSpeed > 4 && rearSlip > 0.10 && Math.abs(this.driftAngle) > (this.drifting ? 0.105 : 0.145)
     const scrub = Math.max(Math.abs(tail), Math.abs(side), slipF, slipR)
     this.slip = clamp((scrub - 0.065 * this.speed - 0.6) / 4)
   }

@@ -26,6 +26,24 @@ function advance(run, ticks, input) {
   for (let tick = 0; tick < ticks; tick++) run.step(input)
 }
 
+test('a handbrake slide follows the first right-hander through recovery', () => {
+  const car = new Vehicle(spec)
+  const run = new TimeTrial(car, circuit)
+  // Rolling start at the end of the main straight, then hold D and W.
+  car.z = -212
+  car.vz = -85 / 3.6
+  car.gear = 2
+  run.road = circuit.locate(0, car.z)
+  run.distance = run.road.s
+  for (let tick = 0; tick < 4 / stepSize; tick++) {
+    run.step({ ...gas, steer: -1, handbrake: +(tick < 1.5 / stepSize) })
+    assert.ok(Math.abs(run.road.lateral) + spec.width / 2 < run.road.halfWidth)
+    if (tick === 1 / stepSize) assert.ok(car.drifting)
+  }
+  assert.ok(run.distance > 280 && car.vx > 19)
+  assert.ok(!run.invalid && !car.drifting && car.damage === 0)
+})
+
 test('sustained throttle against either wall resolves the impact without tunnelling', () => {
   for (const side of [-1, 1]) {
     let hits = 0

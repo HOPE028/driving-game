@@ -171,6 +171,47 @@ test('a handbrake tap produces a recoverable slide in both directions', () => {
   }
 })
 
+test('the velocity vector keeps turning through a sustained slide in either direction', () => {
+  for (const steer of [-1, 1]) for (const tc of [true, false]) {
+    const car = launch(85)
+    car.tc = tc
+    const input = { ...gas, steer, handbrake: 1 }
+    const course = () => steer * Math.atan2(-car.vx, -car.vz)
+    drive(car, 0.4, input)
+    const entry = course()
+    drive(car, 0.6, input)
+    // Turning the body alone must not count as turning the path.
+    assert.ok(car.drifting && course() > entry + 0.12)
+    assert.ok(steer * car.yaw - course() > 0.2)
+    assert.ok(Math.abs(steer * (car.yaw - car.driftAngle) - course()) < 1e-6)
+    drive(car, 1, input)
+    assert.ok(course() > 0.6 && course() < 1)
+    assert.ok(-steer * car.x > 8)
+    assert.ok(kph(car) < 65 && car.forwardSpeed > 0)
+  }
+})
+
+test('a straight handbrake pull locks the rears and only a slide restores partial rotation', () => {
+  for (const steer of [0, 1]) {
+    const car = launch(90)
+    const input = { steer, handbrake: 1 }
+    drive(car, 0.8, input)
+    const spin = car.rearSpin
+    drive(car, 0.1, input)
+    const treadSpeed = (car.rearSpin - spin) * spec.wheelRadius / 0.1
+    if (steer) assert.ok(treadSpeed > 0.4 * car.forwardSpeed && treadSpeed < car.forwardSpeed)
+    else assert.ok(Math.abs(treadSpeed) < 0.01 && car.x === 0)
+  }
+})
+
+test('releasing both keys lets a drift settle onto the new course', () => {
+  const car = launch(90)
+  drive(car, 0.5, { ...gas, steer: 1, handbrake: 1 })
+  drive(car, 1.5, gas)
+  assert.ok(Math.atan2(-car.vx, -car.vz) > 0.22)
+  assert.ok(!car.drifting && Math.abs(car.driftAngle) < 0.01 && Math.abs(car.yawRate) < 0.03)
+})
+
 test('sideways tire scrub costs speed even with no brakes applied', () => {
   const straight = new Vehicle(spec)
   const slide = new Vehicle(spec)

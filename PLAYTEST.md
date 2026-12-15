@@ -2,6 +2,21 @@
 
 The game ran in locally installed Chrome with an Apple M3 Metal renderer at a 1440 × 900 CSS viewport. These results describe this machine, build and workload. The game can reduce internal resolution to protect frame rate. Tests used a fresh browser profile.
 
+## Drift path through Turn 1
+
+Two Chrome runs entered the right-hander at about 85 km/h in second gear with traction control on. At 212 m the driver held W and D for four seconds and Space for the first 1.5 seconds. The previous build ran wide into the gravel and hit the barrier. The updated car stayed on the asphalt, slowed to 61 km/h at two seconds and recovered without damage.
+
+| Measurement | Previous | Updated |
+| --- | ---: | ---: |
+| Change in direction of travel after 1 s | 3.55° | 13.50° |
+| Change in body heading after 1 s | 31.89° | 36.59° |
+| Change in direction of travel at handbrake release | 6.65° | 26.66° |
+| Distance outside the centerline after 2 s | 10.53 m | 3.47 m |
+
+The test measures the angle of the world velocity vector independently of body yaw, following the distinction in [Stanford’s drifting research](https://ddl.stanford.edu/sites/g/files/sbiybj25996/files/media/file/marty_avec2018_fullpaper_0.pdf). The game uses its own simplified handbrake and steering assists. These are simulated results. The 1280 × 720 browser run averaged 60 FPS during the six-second gameplay capture.
+
+[Physics checks](tests/physics.test.js) exercise both directions, straight braking, release, speed loss and traction control on and off. A [rolling-start check](tests/session.test.js) repeats the turn against the actual track edges.
+
 ## Exhaust flames and sound
 
 A third-to-second downshift at 133 km/h lit all four exhaust outlets. Chase-camera captures in dry and wet weather showed a longer first burst and a smaller flash roughly 120 ms later. The light on the road stretched farther in the rain. In a separate 1280 × 720 recording of the approach to Turn 1, two downshifts each produced a pair of pops. The game averaged 60.0 FPS over the 6.45 s capture. A 1440 × 900 run with both camera views and audio recording averaged 58.9 FPS.
