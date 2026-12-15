@@ -10,7 +10,7 @@ import {lapTime} from './session.js'
 const el=id=>document.getElementById(id),all=sel=>document.querySelectorAll(sel)
 function label(id,v){const e=el(id);if(e.textContent!==String(v))e.textContent=v}
 const canvas=el('view'),menu=el('menu'),sound=new MotorAudio()
-const shiftDefaults={shiftUp:'J',shiftDown:'K'}
+const shiftDefaults={shiftUp:'K',shiftDown:'J'}
 const prefs={audio:true,abs:true,tc:true,rain:false,ghost:true,camera:'chase',transmission:'auto',paint:0,frameRate:false,car:0,...shiftDefaults}
 try{Object.assign(prefs,JSON.parse(localStorage.getItem('apex.prefs.2')))}catch{}
 function save(){try{localStorage.setItem('apex.prefs.2',JSON.stringify(prefs))}catch{}}
@@ -188,7 +188,9 @@ function inputs(){
   const keys={KeyC:'camera',KeyM:'transmission',KeyR:'reset',KeyH:'controls',Escape:'pause',KeyP:'pause',Enter:'start'}
   const driveKeys=['KeyW','KeyA','KeyS','KeyD','Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight']
   const available=[...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].filter(k=>!keys['Key'+k]&&!driveKeys.includes('Key'+k))
-  if(!available.includes(prefs.shiftUp)||!available.includes(prefs.shiftDown)||prefs.shiftUp===prefs.shiftDown){
+  // Earlier builds saved J up / K down even when the driver never chose keys.
+  const previousDefaults=!prefs.customShifts&&prefs.shiftUp==='J'&&prefs.shiftDown==='K'
+  if(previousDefaults||!available.includes(prefs.shiftUp)||!available.includes(prefs.shiftDown)||prefs.shiftUp===prefs.shiftDown){
     Object.assign(prefs,shiftDefaults)
   }
   for(const id of Object.keys(shiftDefaults)){
@@ -214,6 +216,7 @@ function inputs(){
   }
   for(const b of all('#settingsPanel input,#settingsPanel select'))b.onchange=()=>{
     // Picking the other shift key swaps the pair in one action.
+    if(b.id==='shiftUp'||b.id==='shiftDown')prefs.customShifts=true
     if(b.id==='shiftUp'&&b.value===prefs.shiftDown)prefs.shiftDown=prefs.shiftUp
     if(b.id==='shiftDown'&&b.value===prefs.shiftUp)prefs.shiftUp=prefs.shiftDown
     prefs[b.id]=b.type==='checkbox'?b.checked:b.value

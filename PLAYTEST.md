@@ -6,7 +6,7 @@ The game ran in locally installed Chrome with an Apple M3 Metal renderer at a 14
 
 I listened to recorded first- and second-gear pulls and compared both mixes with the same [48 kHz test](tests/audio.mjs). At 6,900 RPM, the stereo difference signal dropped from −15.04 to −24.33 dBFS. This measures noise that differs between the left and right channels, including intake, road and wind. The centered engine cancels in that measurement. Overall cockpit level changed from −5.91 to −6.20 dBFS, still 6.19 dB above 3,500 RPM. The chase level stayed at −5.96 dBFS. The recorded run had no clipped samples.
 
-I checked the shift selectors in Driving settings at desktop and phone widths. The [browser test](tests/browser.mjs) drives with J up and K down, swaps the pair, assigns E and Q, reloads, then checks the HUD and drives with the saved keys. The old pair stops shifting after remapping.
+I checked the shift selectors in Driving settings at desktop and phone widths. The [browser test](tests/browser.mjs) drives with K up and J down, checks that swapping the pair survives a reload, assigns E and Q, reloads, then checks the HUD and drives with the saved keys. The old pair stops shifting after remapping.
 
 ## Grass and sand handling
 
