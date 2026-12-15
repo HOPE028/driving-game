@@ -35,7 +35,7 @@ I entered Turn 1 at 85 km/h and held the handbrake for 1.5 seconds. The slide pe
 
 I listened to [Aaron Beckett’s R35 hitting the limiter](https://www.youtube.com/watch?v=adnYu47gltM) and [Over & Out’s tires on loose dirt, sand and gravel](https://www.youtube.com/watch?v=hl2K2rDS5EA&t=133s). The first has distinct cuts and sharp bursts as the engine picks back up. The second moves from separated crunches into a rough rolling sound. Both served as listening references. The game synthesizes the sounds. The pulse timing, RPM drop and clutch response on forced downshifts are gameplay estimates.
 
-In Chrome at 1280 × 720, the old tach stayed at 7,100 RPM after a third-to-second downshift at 130 km/h. With this update the HUD swept from about 6,580 to 7,100 RPM, with 4.8 pulses per second. Engine braking brought the car back into second gear’s speed range after 2.53 s. Holding W in second produced 6.1 pulses per second with road speed between 109.5 and 110.0 km/h. Pressing E ended the cut immediately. Chase and cockpit runs averaged 60 FPS.
+In Chrome at 1280 × 720, the old tach stayed at 7,100 RPM after a third-to-second downshift at 130 km/h. With this update the HUD swept from about 6,580 to 7,100 RPM, with 4.8 pulses per second. Engine braking brought the car back into second gear’s speed range after 2.53 s. Holding W in second produced 6.1 pulses per second with road speed between 109.5 and 110.0 km/h. Shifting up ended the cut immediately. Chase and cockpit runs averaged 60 FPS.
 
 The [seeded Web Audio test](tests/audio.mjs) compares loud and quiet 20 ms intervals. On the limiter the difference was 7.9–9.7 dB across both camera mixes, compared with 1.4–1.6 dB at a steady 6,900 RPM. The full render peaked at −0.77 dBFS.
 
@@ -43,7 +43,7 @@ I recorded all four tires on the same sand trap at roughly 18, 54 and 97 km/h, w
 
 ## Engine braking
 
-In Chrome at 1280 × 720, I started each run on the main straight at 55 m with both pedals released. I sent zero, one or two Q presses before the first physics tick. These are speeds after two seconds. Peak deceleration includes rolling resistance and air drag.
+In Chrome at 1280 × 720, I started each run on the main straight at 55 m with both pedals released. I sent zero, one or two downshift inputs before the first physics tick. These are speeds after two seconds. Peak deceleration includes rolling resistance and air drag.
 
 | Start | Selected gear | Previous | Revised | Revised peak |
 | --- | --- | ---: | ---: | ---: |
@@ -55,7 +55,7 @@ In Chrome at 1280 × 720, I started each run on the main straight at 55 m with b
 
 The double downshift used 52% of rear grip in the dry and 76% in rain. Neither run triggered ABS. For Turn 1 I downshifted to second 0.15 s into the trail-braking test below. The car stayed on track from 100 km/h in the dry and 85 km/h in rain. A separate dry stop with S from 100 km/h took 32.0 m.
 
-I also accelerated from the grid, released W at 120 km/h and tapped Q. In chase and cockpit views, revs hit the limiter, fell as the car slowed to 101 km/h and rose again under power. Both runs together averaged 60 FPS.
+I also accelerated from the grid, released W at 120 km/h and downshifted once. In chase and cockpit views, revs hit the limiter, fell as the car slowed to 101 km/h and rose again under power. Both runs together averaged 60 FPS.
 
 [Nissan’s GT-R manual](https://www.nissanusa.com/content/dam/Nissan/us/manuals-and-guides/gtr/2024/2024-nissan-gtr-owner-manual.pdf#page=249) describes stronger engine braking in low gears. [Nissan’s transmission description](https://uk.nissannews.com/en-GB/releases/nissan-gt-r-the-supercar-for-anyone-anytime-anywhere) explains throttle blips during downshifts. The 115 Nm of drag at redline, residual inertia of 0.055 kg·m² and clutch timing are simulation estimates. The game still permits forced downshifts above the selected gear’s normal speed range.
 
@@ -121,7 +121,7 @@ The [timing tests](tests/afterfire.test.js) cover rapid taps at 30, 60 and 120 F
 
 ## Rapid downshifts
 
-At 133 km/h in third, two quick presses of Q previously left the car in third. On the same straight after the change, the HUD showed first gear, 132 km/h and 7,100 RPM. Pressing M while coasting returned the car to third at 126 km/h and 5,660 RPM. Braking and downshifting at 90 km/h gave 5,810 RPM in second.
+At 133 km/h in third, two rapid downshifts previously left the car in third. On the same straight after the change, the HUD showed first gear, 132 km/h and 7,100 RPM. Pressing M while coasting returned the car to third at 126 km/h and 5,660 RPM. Braking and downshifting at 90 km/h gave 5,810 RPM in second.
 
 In cockpit view, two simulated LB presses at 135 km/h selected first. The first RB press selected second at 7,100 RPM. The next selected third at 5,830 RPM. Both runs ended with zero damage. The controller check used a simulated browser gamepad.
 

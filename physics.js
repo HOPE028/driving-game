@@ -123,7 +123,7 @@ export class Vehicle {
     if (automatic && direction < 0 && targetRpm > this.spec.redline) return false
     // The throttle blip handles most of the rev match. The wheels supply
     // the remainder as the new clutch takes up. A dip during a limiter
-    // cut doesn't create a fresh rev match if the driver taps Q again.
+    // cut doesn't create a fresh rev match if the driver downshifts again.
     const current = this.limiterPhase >= 0 ? this.spec.redline : this.rpm
     const jump = clamp(Math.min(targetRpm, this.spec.redline) - current, 0, this.spec.redline / 2)
     this.syncMomentum = direction < 0 ? Math.max(this.syncMomentum, this.spec.syncInertia * jump / RPM) : 0

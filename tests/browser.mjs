@@ -123,3 +123,19 @@ export async function speedTest(p) {
     throw Error('HUD speed or projected track distance disagrees with world motion')
   return {min, max, seconds, wallSeconds, error}
 }
+
+// Coast in first so automatic shifts can't mask a keyboard binding.
+export async function shiftTest(p) {
+  await p.click('#drive', {timeout:30000})
+  await p.keyboard.down('w')
+  await p.waitForFunction(() => Number(document.querySelector('#speed').innerText) >= 20)
+  await p.keyboard.up('w')
+  const steps = [['e','1 AT'], ['j','2 MT'], ['q','2 MT'], ['k','1 MT'], ['m','1 AT']]
+  for (const [key, expected] of steps) {
+    await p.keyboard.press(key)
+    // Read the next HUD update even for keys that should do nothing.
+    const actual = await p.evaluate(() => new Promise(resolve => requestAnimationFrame(() =>
+      resolve(['gearNum','auto'].map(id => document.getElementById(id).innerText).join(' ')))))
+    if (actual !== expected) throw Error(`Pressed ${key}, expected ${expected}, saw ${actual}`)
+  }
+}

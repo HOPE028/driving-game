@@ -162,7 +162,7 @@ function action(name){
     if(name==='transmission')c.toggleManual()
     else if(c.shift(name==='up'?1:-1))nextTelemetry=0
     prefs.transmission=c.manual?'manual':'auto'
-    applySettings();notify(c.manual?'Manual · Q / E':'Automatic')
+    applySettings();notify(c.manual?'Manual · J up / K down':'Automatic')
   }
 }
 
@@ -209,7 +209,7 @@ function inputs(){
     const b=menu.getBoundingClientRect()
     if(e.target===menu&&(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom))back()
   }
-  const keys={KeyC:'camera',KeyM:'transmission',KeyQ:'down',KeyE:'up',KeyR:'reset',Escape:'pause',KeyP:'pause',Enter:'start'}
+  const keys={KeyC:'camera',KeyM:'transmission',KeyJ:'up',KeyK:'down',KeyR:'reset',Escape:'pause',KeyP:'pause',Enter:'start'}
   const driveKeys=['KeyW','KeyA','KeyS','KeyD','Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight']
   window.addEventListener('keydown',e=>{
     if(e.altKey||e.metaKey||e.ctrlKey||mode==='loading')return
