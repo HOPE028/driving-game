@@ -2,6 +2,20 @@
 
 The game ran in locally installed Chrome with an Apple M3 Metal renderer at a 1440 × 900 CSS viewport. These results describe this machine, build and workload. The game can reduce internal resolution to protect frame rate. Tests used a fresh browser profile.
 
+## Smoke and sand trails
+
+At 1280 × 720, I compared chase and trackside captures of the GT-R at 18, 54 and 97 km/h in the same sand trap. The chase run averaged 60.0 FPS. At 18 km/h the tread marks were the clearest part of the trail. At 97 km/h the dust rose above the roof. I also recorded a 97 km/h entry across the grass and a slower run back onto the circuit. The trackside camera was for inspection only.
+
+For a repeatable comparison, I held all four tires on sand for five simulated seconds at each speed, resetting the test seed to 35 for each pass. The table shows the 95th percentile of each measurement, excluding particles past 70% of their lifetime. Lateral distance is measured from the car's centerline. These are simulation measurements, and the visible edge depends on lighting and viewpoint.
+
+| Speed | Distance behind car | Lateral distance | Height above ground |
+| ---: | ---: | ---: | ---: |
+| 18 km/h | 8.1 m | 2.2 m | 2.0 m |
+| 54 km/h | 23.9 m | 3.2 m | 2.1 m |
+| 97 km/h | 53.5 m | 4.3 m | 3.0 m |
+
+I entered Turn 1 at 85 km/h and held the handbrake for 1.5 seconds. The slide peaked at 23.8° and the smoke kept rising as the car straightened. In cockpit view the mirror showed both the dust and the tracks. With rain enabled, the tires threw a low spray. The cockpit and wet chase runs averaged 59.9–60.1 FPS. The [particle tests](tests/tire-plume.test.js) check individual tire contact, trail growth, wet slides, cleanup and sustained four-wheel spray.
+
 ## Rev limiter and sand traps
 
 I listened to [Aaron Beckett’s R35 hitting the limiter](https://www.youtube.com/watch?v=adnYu47gltM) and [Over & Out’s tires on loose dirt, sand and gravel](https://www.youtube.com/watch?v=hl2K2rDS5EA&t=133s). The first has distinct cuts and sharp bursts as the engine picks back up. The second moves from separated crunches into a rough rolling sound. Both served as listening references. The game synthesizes the sounds. The pulse timing, RPM drop and clutch response on forced downshifts are gameplay estimates.

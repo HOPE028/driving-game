@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {capacity, TirePlume} from './tire-plume.js'
 
 function cloudTexture(){
   const N=256,c=document.createElement('canvas');c.width=c.height=N
@@ -86,71 +87,187 @@ export function atmosphere(scene) {
   }
 }
 
+// Two cross sections on the same ribbon. Sand piles up at the edges
+// of the compressed tread. Rubber darkens only where the tire skids.
+function treadTexture(){
+  const canvas=document.createElement('canvas')
+  canvas.width=64;canvas.height=4
+  const ctx=canvas.getContext('2d')
+  const sand=ctx.createLinearGradient(0,0,64,0)
+  for (const [u,color] of [[0,'#ffedc000'],[.09,'#ffedc04d'],[.18,'#58371755'],
+    [.26,'#65411d30'],[.5,'#65411d21'],[.76,'#65411d32'],[.85,'#5837174e'],
+    [.93,'#ffedc033'],[1,'#ffedc000']]) sand.addColorStop(u,color)
+  ctx.fillStyle=sand;ctx.fillRect(0,0,64,2)
+  ctx.fillStyle='#090c0f78';ctx.fillRect(0,2,64,2)
+  const map=new T.CanvasTexture(canvas)
+  map.colorSpace=T.SRGBColorSpace
+  map.generateMipmaps=false;map.minFilter=T.LinearFilter
+  return map
+}
+
 export function tireEffects(scene){
   // All four tires share the same bounded ribbon and particle buffers.
   const size=2304,geom=new T.BufferGeometry()
-  const positions=new Float32Array(size*18),attr=new T.BufferAttribute(positions,3)
-  attr.setUsage(T.DynamicDrawUsage);geom.setAttribute('position',attr);geom.setDrawRange(0,0)
-  const marks=new T.Mesh(geom,new T.MeshBasicMaterial({color:0x090c0f,side:T.DoubleSide,transparent:true,opacity:.47,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}))
+  const data=new Float32Array(size*30)
+  const attr=new T.InterleavedBuffer(data,5).setUsage(T.DynamicDrawUsage)
+  geom.setAttribute('position',new T.InterleavedBufferAttribute(attr,3,0))
+  geom.setAttribute('uv',new T.InterleavedBufferAttribute(attr,2,3))
+  geom.setDrawRange(0,0)
+  const marks=new T.Mesh(geom,new T.MeshBasicMaterial({map:treadTexture(),side:T.DoubleSide,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}))
   marks.frustumCulled=false;scene.add(marks)
-  const smoke=document.createElement('canvas');smoke.width=smoke.height=128
-  const ctx=smoke.getContext('2d'),g=ctx.createRadialGradient(64,64,2,64,64,63)
-  g.addColorStop(0,'#ffffffcf');g.addColorStop(.5,'#ffffff50');g.addColorStop(1,'#ffffff00')
-  ctx.fillStyle=g;ctx.fillRect(0,0,128,128)
-  const map=new T.CanvasTexture(smoke)
-  const particles=Array.from({length:48},()=>{
-    const p=new T.Sprite(new T.SpriteMaterial({map,depthWrite:false,transparent:true}))
-    p.visible=false;scene.add(p);return p
-  })
-  const last=[null,null,null,null];let cursor=0,smokeId=0,cool=0
+  const plume=new TirePlume(), wake=plumeMesh(scene,plume)
+  const last=Array.from({length:4},()=>({active:false}))
+  let cursor=0
   return {
-    prepare(){particles[0].position.set(0,1,0);particles[0].visible=true},
+    prepare(){wake.prepare()},
     reset(){
-      last.fill(null);geom.setDrawRange(0,0);cursor=cool=0
-      for(const p of particles)p.visible=false
+      for(const tire of last)tire.active=false
+      geom.setDrawRange(0,0);cursor=0
+      plume.reset();wake.sync()
     },
-    update(car,road,dt){
-      const wet=!!car.wetness
+    step(car,dt){plume.step(car,dt)},
+    update(car){
+      wake.sync()
       const c=Math.cos(car.yaw),s=Math.sin(car.yaw)
-      cool-=dt
-      let sprayed=false
       for(let i=0;i<4;i++){
         const front=i<2, slip=front?car.frontSlip:car.rearSlip
         const sliding=car.speed>2&&(slip>.34||(!front&&car.drifting))
-        const dust=(car.tireContacts[i]?.grip??road.grip)<.8
-        const spray=cool<=0&&(sliding||((dust||(wet&&!front))&&car.speed>7))
-        if(!sliding||dust)last[i]=null
-        if(!sliding&&!spray)continue
+        const prev=last[i], contact=car.tireContacts[i]
+        const sand=contact?.surface==='gravel'
+        if(sand ? car.speed<.1 : !sliding||contact?.grip<.8){prev.active=false;continue}
         const off=(i%2?-.5:.5)*car.spec.trackWidth
         const along=car.spec.wheelbase*((front?1:0)-car.spec.frontWeight)
         const x=car.x+c*off-s*along,z=car.z-s*off-c*along
-        if(sliding&&!dust){
-          const now=[x-c*.115,.013,z+s*.115,x+c*.115,.013,z-s*.115]
-          const prev=last[i]
-          if(prev){
-            const k=(cursor++%size)*18
-            positions.set(prev,k);positions.set(now,k+6)
-            positions.set([prev[3],.013,prev[5],now[0],.013,now[2]],k+12)
-            attr.addUpdateRange(k,18)
-            attr.needsUpdate=true;geom.setDrawRange(0,Math.min(cursor,size)*6)
-          }
-          last[i]=now
+        const width=sand ? .205 : .115, dx=c*width, dz=-s*width
+        if(prev.active && prev.sand===sand){
+          // Distance sampling keeps the buffer from filling at low speed.
+          if((x-prev.x)**2+(z-prev.z)**2<.01)continue
+          const k=(cursor++%size)*30, y=sand ? -.004 : .013, v=sand ? .75 : .25
+          data.set([prev.x-prev.dx,y,prev.z-prev.dz,0,v, prev.x+prev.dx,y,prev.z+prev.dz,1,v,
+            x-dx,y,z-dz,0,v, x+dx,y,z+dz,1,v],k)
+          data.copyWithin(k+20,k+5,k+15)
+          attr.addUpdateRange(k,30)
+          attr.needsUpdate=true;geom.setDrawRange(0,Math.min(cursor,size)*6)
         }
-        if(spray){
-          const p=particles[smokeId++%particles.length]
-          p.visible=true;p.position.set(x,.15,z);p.age=0
-          p.material.color.setHex(dust?0xd5bc90:0xedeff4)
-          p.strength=sliding ? .38+.3*slip : wet ? .37 : .47
-          sprayed=true
+        prev.active=true;prev.sand=sand
+        prev.x=x;prev.z=z;prev.dx=dx;prev.dz=dz
+      }
+    }
+  }
+}
+
+// One instanced draw for airborne material and the much smaller pieces
+// of gravel. Compute the billboard in view space so the same batch works
+// for the chase camera and the rear-view mirror.
+function plumeMesh(scene, plume) {
+  const quad = new T.PlaneGeometry(1, 1)
+  const geometry = new T.InstancedBufferGeometry()
+  geometry.setIndex(quad.index)
+  geometry.setAttribute('position', quad.attributes.position)
+  geometry.setAttribute('uv', quad.attributes.uv)
+  const data = new Float32Array(12*capacity)
+  const instances = new T.InstancedInterleavedBuffer(data,12).setUsage(T.DynamicDrawUsage)
+  for (const [name, start] of [['origin',0], ['tint',4], ['detail',8]]) {
+    geometry.setAttribute(name, new T.InterleavedBufferAttribute(instances,4,start))
+  }
+  const material = new T.ShaderMaterial({
+    transparent:true, depthWrite:false,
+    uniforms:{noiseMap:{value:cloudTexture()}},
+    vertexShader:`
+      attribute vec4 origin, tint, detail;
+      varying vec2 tex, offset;
+      varying vec4 shade;
+      varying float ground, grain;
+      void main(){
+        vec4 center=modelViewMatrix*vec4(origin.xyz,1.);
+        grain=detail.w;
+        vec2 corner=position.xy;
+        if(grain>0.){
+          // A short exposure streak along the projected flight path.
+          vec2 v=(mat3(viewMatrix)*detail.xyz).xy;
+          float speed=length(v);
+          vec2 dir=speed>.01?v/speed:vec2(1.,0.);
+          corner=dir*corner.x*(origin.w+min(.065,speed*.005))
+            +vec2(-dir.y,dir.x)*corner.y*origin.w*.72;
+        }else{
+          float c=cos(detail.x), s=sin(detail.x);
+          corner=mat2(c,s,-s,c)*corner*origin.w;
+        }
+        tex=uv;
+        offset=detail.yz;
+        shade=tint;
+        shade.a*=smoothstep(.5,1.65,-center.z);
+        ground=origin.y+dot(viewMatrix[1].xy,corner);
+        center.xy+=corner;
+        gl_Position=projectionMatrix*center;
+      }`,
+    fragmentShader:`
+      uniform sampler2D noiseMap;
+      varying vec2 tex, offset;
+      varying vec4 shade;
+      varying float ground, grain;
+      float noiseAt(vec2 p){return texture2D(noiseMap,p/256.).r-.5;}
+      void main(){
+        vec2 q=tex*2.-1.;
+        float r2=dot(q,q);
+        if(r2>=1.||ground<=0.)discard;
+        vec4 color=shade;
+        if(grain>0.){
+          color.a*=1.-smoothstep(.46,1.,r2);
+        }else{
+          // Warp the edge and the wisps inside it at different rates.
+          vec2 p=q*2.8+offset;
+          float n=noiseAt(p)+.58*noiseAt(2.1*p+.4*offset)
+              +.32*noiseAt(4.5*p)+.18*noiseAt(9.2*p);
+          float density=1.-smoothstep(.04,1.,r2-.51*n);
+          color.a*=density*(1.-smoothstep(.62,1.,r2))*clamp(.63+1.08*n,.04,1.);
+          color.a*=smoothstep(0.,.19,ground);
+          color.rgb*=.64+.43*smoothstep(.03,1.55,ground)+.22*n;
+        }
+        gl_FragColor=color;
+        #include <colorspace_fragment>
+      }`
+  })
+  const mesh = new T.Mesh(geometry,material)
+  mesh.name='Tire plume'
+  mesh.frustumCulled=false
+  mesh.renderOrder=3
+  mesh.visible=false
+  scene.add(mesh)
+  const colors = {
+    smoke:new T.Color(0xeaf0f6), sand:new T.Color(0xd5b88c),
+    grass:new T.Color(0x989060), mist:new T.Color(0xcbd5df), grain:new T.Color(0x936b3c),
+  }
+  return {
+    prepare(){mesh.visible=true;geometry.instanceCount=1},
+    sync(){
+      const n=plume.count
+      mesh.visible=n>0
+      geometry.instanceCount=n
+      if (!n) return
+      for (let i=0; i<n; i++) {
+        const p=plume.particles[i], j=i*12
+        const age=p.age, progress=age/p.life, grain=p.kind==='grain'
+        const color=colors[p.kind], light=1+p.shade*(grain ? .68 : .16)
+        data[j]=p.x;data[j+1]=p.y;data[j+2]=p.z
+        data[j+4]=color.r*light;data[j+5]=color.g*light;data[j+6]=color.b*light
+        if(grain){
+          data[j+3]=p.size
+          data[j+7]=p.alpha*Math.min(1,5*(1-progress))
+          data[j+8]=p.vx;data[j+9]=p.vy;data[j+10]=p.vz;data[j+11]=1
+        }else{
+          const rise=1-Math.exp(-6*age)
+          data[j+3]=p.size*(.45+1.26*rise+1.5*age)
+          data[j+7]=p.alpha*Math.min(1,age*24)*(1-progress)**(p.kind==='sand' ? 2.05 : 1.55)
+          data[j+8]=p.angle+p.spin*(.21*rise+.13*age)
+          data[j+9]=p.shade*93+age*.82
+          data[j+10]=p.angle*34-age*.53
+          data[j+11]=0
         }
       }
-      if(sprayed)cool=.035
-      for(const p of particles)if(p.visible){
-        p.age+=dt;p.position.y+=dt*.71;p.position.x+=dt*.26
-        p.material.opacity=p.strength*Math.max(0,1-p.age*.86)
-        p.scale.setScalar(.57+2*p.age)
-        if(p.age>1.16)p.visible=false
-      }
+      instances.clearUpdateRanges()
+      instances.addUpdateRange(0,n*12)
+      instances.needsUpdate=true
     }
   }
 }

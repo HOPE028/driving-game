@@ -99,6 +99,7 @@ export class Driving {
     this.accumulator+=dt
     while(this.accumulator>=stepSize){
       trial.step(input);this.accumulator-=stepSize
+      tires.step(car,stepSize)
       const target=car.speed**2/(car.speed**2+24**2)
       this.flow+=(target-this.flow)*(1-Math.exp(-6*stepSize))
       ride.step(car,trial.road,track,chaseDistance(this.flow),stepSize)
@@ -109,8 +110,8 @@ export class Driving {
     this.shadow.rotation.set(-Math.PI/2,car.yaw,0,'YXZ')
     weather.step(dt)
     world.sun.pose(car)
+    tires.update(car)
     world.rear.update(world.renderer,world,view,car,dt)
-    tires.update(car,trial.road,dt)
     this.sound.update(car,car.surfaceGrip,this.cockpit)
     const pop=this.fire.update(dt)
     if(pop)this.sound.afterfire(pop,this.cockpit)
