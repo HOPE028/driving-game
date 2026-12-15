@@ -176,21 +176,60 @@ test('a saved ghost interpolates through the final partial sample and is weather
   assert.equal(retry.ghost.length, 0)
 })
 
-test('an excursion invalidates only that lap and never saves its time or ghost', t => {
+function finishLap(run) {
+  const lap = run.lap
+  for (let i = 0; i < 1200 && run.lap === lap; i++) run.step(gas)
+  assert.equal(run.lap, lap + 1)
+}
+
+test('a forward lap with all four tires off track saves its time and ghost through a reset', t => {
   useStorage(t)
   const run = new TimeTrial(new Vehicle(spec), strip)
   run.car.x = 7
-  run.step(gas)
-  assert.equal(run.invalid, true)
+  advance(run, 120, gas)
+  assert.ok(run.car.tireContacts.every(p => p.lateral > p.halfWidth))
+  assert.equal(run.invalid, false)
   run.car.x = 0
-  for (let i = 0; i < 1200 && run.lap === 1; i++) run.step(gas)
-  assert.equal(run.lap, 2)
+  finishLap(run)
+  const { best, ghost } = run
+  assert.ok(Number.isFinite(best) && ghost.length > 0)
+  run.reset()
+  assert.equal(run.best, best)
+  assert.deepEqual(run.ghost, ghost)
+  assert.equal(run.records.read(false).count, 1)
+})
+
+test('a brief rollback leaves the lap eligible', t => {
+  useStorage(t)
+  const run = new TimeTrial(new Vehicle(spec), strip)
+  advance(run, 150, { brake: 1 })
+  assert.ok(run.distance < 0 && run.distance > -3)
+  finishLap(run)
+  assert.ok(Number.isFinite(run.best))
+})
+
+test('backtracking three metres disqualifies only the current lap', t => {
+  useStorage(t)
+  const run = new TimeTrial(new Vehicle(spec), strip)
+  advance(run, 240, { brake: 1 })
+  assert.ok(run.distance < -3 && run.invalid)
+  finishLap(run)
   assert.equal(run.invalid, false)
   assert.equal(run.best, Infinity)
   assert.equal(run.ghost.length, 0)
-  for (let i = 0; i < 1200 && run.lap === 2; i++) run.step(gas)
-  assert.equal(run.lap, 3)
+  assert.equal(run.records.read(false).count, 0)
+  finishLap(run)
+  assert.equal(run.records.read(false).count, 1)
   assert.ok(Number.isFinite(run.best) && run.ghost.length > 0)
+})
+
+test('driving the wrong way in a forward gear also disqualifies a lap', t => {
+  useStorage(t)
+  const run = new TimeTrial(new Vehicle(spec), strip)
+  run.car.yaw = Math.PI
+  advance(run, 120, gas)
+  assert.ok(run.car.gear > 0 && run.distance < -3)
+  assert.ok(run.wrong && run.invalid)
 })
 
 test('the same powered turn slides farther and changes course less on grass and then sand', () => {

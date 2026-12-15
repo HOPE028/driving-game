@@ -125,9 +125,34 @@ function start(){
   setMode('drive');audioGesture();notify('')
   last=0
 }
+function showTimes(condition){
+  const {laps,count,temporary}=game.trial.records.leaderboard(condition)
+  label('timesCar',game.car.spec.name)
+  for(const button of all('[data-condition]')){
+    button.setAttribute('aria-pressed',button.dataset.condition===condition)
+  }
+  el('timesEmpty').hidden=!!laps.length
+  el('timesTable').hidden=!laps.length
+  const body=el('timesTable').tBodies[0]
+  body.replaceChildren()
+  const dates=new Intl.DateTimeFormat(undefined,{month:'short',day:'numeric',year:'numeric'})
+  for(const [i,lap] of laps.entries()){
+    const row=body.insertRow()
+    row.insertCell().textContent=i+1
+    row.insertCell().textContent=lapTime(lap.time)
+    row.insertCell().textContent=i?'+'+(lap.time-laps[0].time).toFixed(3):'Best'
+    const wet=lap.weather==='wet'
+    row.insertCell().innerHTML=wet?'<svg aria-hidden="true"><use href="#rain"/></svg>Rain'
+      :'<svg aria-hidden="true"><use href="#sun"/></svg>Clear'
+    row.insertCell().textContent=Number.isFinite(lap.date)&&Math.abs(lap.date)<8.64e15?dates.format(lap.date):'—'
+  }
+  label('timesCount',count>laps.length?'Top '+laps.length+' of '+count+' laps':count+' timed lap'+(count===1?'':'s'))
+  label('timesStorage',temporary?'Session only · Storage unavailable':'Local to this browser')
+}
 function openPanel(id){
   held.clear()
   panel=id
+  if(id==='times')showTimes(mode==='garage'?'all':game.car.wetness?'wet':'dry')
   for(const e of menu.querySelectorAll(':scope > section'))e.hidden=e.id!==id+'Panel'
   if(!menu.open)menu.showModal()
   el('dismiss').focus()
@@ -206,6 +231,7 @@ function inputs(){
   CARS.forEach((c,i)=>el('cars').add(new Option(c.name,i)))
   el('cars').onchange=e=>chooseCar(+e.target.value)
   for(const b of all('[data-open]'))b.onclick=()=>openPanel(b.dataset.open)
+  for(const b of all('[data-condition]'))b.onclick=()=>showTimes(b.dataset.condition)
   for(const b of all('[data-action]'))b.onclick=()=>action(b.dataset.action)
   for(const b of all('[data-sound]'))b.onclick=()=>{
     prefs.audio=!prefs.audio;applySettings();audioGesture()
@@ -289,6 +315,9 @@ function hud(now){
   label('time',lapTime(t.elapsed))
   label('progress',Math.floor(Math.max(0,Math.min(world.track.length,t.distance))))
   label('best',lapTime(t.best))
+  const hideLast=t.lastLap===null
+  if(el('lastLap').hidden!==hideLast)el('lastLap').hidden=hideLast
+  if(t.lastLap)label('lastTime',lapTime(t.lastLap))
   label('speed',Math.round(c.speed*3.6));label('gearNum',c.gear<0?'R':c.gear)
   if(c.limiterPhase>=0||now>nextTelemetry){
     label('rpm',Math.round(c.rpm/10)*10)
@@ -312,7 +341,7 @@ function hud(now){
   const skid=c.frontLock>.65||c.rearLock>.65
     ? (c.frontLock>.65&&c.rearLock>.65?'Wheel lock':c.frontLock>.65?'Front lock':'Rear lock')
     : c.slip>.68?(c.frontSlip>c.rearSlip+.2?'Front slip':c.rearSlip>c.frontSlip+.2?'Rear slip':'Skid'):''
-  label('status',t.wrong?'Wrong way':c.drifting?'Drift  '+Math.round(Math.abs(c.driftAngle)*180/Math.PI)+'°':c.handbrake>.5?'Handbrake':t.invalid?'Invalid lap':skid)
+  label('status',t.wrong?'Wrong way':c.drifting?'Drift  '+Math.round(Math.abs(c.driftAngle)*180/Math.PI)+'°':c.handbrake>.5?'Handbrake':t.invalid?'Lap invalid · Wrong way':skid)
   if(now>showUntil)label('notice','')
   driver.setAttribute('cx',-c.z);driver.setAttribute('cy',c.x)
   el('tips').style.opacity=t.lap===1&&t.elapsed<4?'1':'0'

@@ -1,7 +1,10 @@
 // Lap progress is unwrapped in metres. Reversing over the timing line
 // cannot score a lap. A reset repairs the car and starts a fresh run.
+import { LapRecords } from './lap-records.js'
+
 export const stepSize=1/120
 const cadence=12
+const wrongWayMetres=3
 export function lapTime(t) {
   if(!Number.isFinite(t))return '–:––.–––'
   const ms=Math.floor(t*1000)
@@ -31,19 +34,18 @@ function surfaceGrip(track,road,car){
 export class TimeTrial {
   constructor(car,track,hit,finish){
     this.car=car;this.track=track;this.hit=hit;this.finish=finish
+    this.records=new LapRecords(car.spec.id)
     this.reset()
   }
   reset(){
     this.car.reset()
     this.road=this.track.locate(0,0)
-    this.key='apex.2.'+this.car.spec.id+'.tsukuba.'+(this.car.wetness?'wet':'dry')
-    let saved
-    try{saved=JSON.parse(localStorage.getItem(this.key))}catch{}
-    this.best=saved?.time??Infinity
-    this.ghost=saved?.frames||[]
-    this.lap=1;this.running=false;this.elapsed=0;this.distance=0;this.ticks=0
+    const saved=this.records.read(this.car.wetness)
+    this.best=saved.times[0]?.time??Infinity
+    this.ghost=saved.frames
+    this.lap=1;this.running=false;this.elapsed=0;this.distance=0;this.ticks=0;this.lastLap=null
     this.frames=[];this.record()
-    this.invalid=false;this.wrong=false
+    this.invalid=false;this.wrong=false;this.backtrack=0
   }
   record(){
     const c=this.car
@@ -98,21 +100,24 @@ export class TimeTrial {
     if(ds<-L*.5)ds+=L
     if(ds>L*.5)ds-=L
     this.distance+=ds
-    this.wrong=c.speed>2&&c.vx*r.nz-c.vz*r.nx<-1.5
+    // Measure actual travel against the track tangent, even in a forward
+    // gear. Ignore a brief rollback or a sliding car facing the wrong way.
+    const along=c.vx*r.nz-c.vz*r.nx
+    this.wrong=c.speed>2&&along<-1.5
+    this.backtrack=Math.max(0,this.backtrack-along*stepSize)
+    if(this.backtrack>=wrongWayMetres)this.invalid=true
     this.ticks++;this.elapsed=this.ticks*stepSize
-    // Entire car off the circuit invalidates this lap only.
-    const roadX=r.nx*k-r.nz*s,roadZ=r.nx*s+r.nz*k
-    if(Math.abs(r.lateral)>r.halfWidth+Math.abs(roadX)*c.spec.trackWidth/2+Math.abs(roadZ)*c.spec.wheelbase/2+.14)this.invalid=true
     if(this.ticks%cadence===0&&this.ticks<=120*900)this.record()
     if(this.distance>=L-.001&&prev.s>L-.99&&r.s<1){
-      const best=!this.invalid&&this.elapsed<this.best
-      if(best){
+      this.lastLap=this.invalid?null:this.elapsed
+      let rank=null
+      if(!this.invalid){
         if(this.ticks%cadence)this.record()
-        this.best=this.elapsed;this.ghost=this.frames
-        try{localStorage.setItem(this.key,JSON.stringify({time:this.best,frames:this.ghost}))}catch{}
+        const result=this.records.add(c.wetness,this.elapsed,this.frames)
+        this.best=result.best;this.ghost=result.ghost;rank=result.rank
       }
-      this.finish?.(this.elapsed,best,this.invalid)
-      this.ticks=0;this.lap++;this.elapsed=0;this.distance-=L;this.invalid=false;this.frames=[];this.record()
+      this.finish?.(this.elapsed,rank===1,this.invalid,rank)
+      this.ticks=0;this.lap++;this.elapsed=0;this.distance-=L;this.invalid=false;this.backtrack=0;this.frames=[];this.record()
     }
   }
 }

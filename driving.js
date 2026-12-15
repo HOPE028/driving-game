@@ -65,8 +65,9 @@ export class Driving {
       sound.impact(speed)
       view.dent(x,z,amount)
       this.ride.impact(amount)
-    },(seconds,best,invalid)=>{
-      notify(invalid?'Lap invalid':(best?'New best  ':'Lap  ')+lapTime(seconds),3)
+    },(seconds,best,invalid,rank)=>{
+      const title=best?'New best':rank?'Rank '+rank:'Lap'
+      notify(invalid?'Wrong way · Lap skipped':title+'  '+lapTime(seconds),3)
     })
     this.ghost=ghostCar(view)
     this.replay={}

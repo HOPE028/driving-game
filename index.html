@@ -5,13 +5,15 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>APEX · Tsukuba Time Trial</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23ff313b' d='M1 21L8 3h6L7 21zm9 0 7-18h6l-7 18z'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=runoff2">
+<link rel="stylesheet" href="style.css?v=laps1">
 <link rel="stylesheet" href="controls.css">
 <script type="importmap">
 {"imports":{
   "three":"./vendor/three.module.min.js",
   "./audio.js":"./audio.js?v=runoff2",
   "./physics.js":"./physics.js?v=runoff2",
+  "./session.js":"./session.js?v=laps1",
+  "./driving.js":"./driving.js?v=laps1",
   "./layout.js":"./layout.js?v=runoff2"
 }}
 </script>
@@ -28,6 +30,7 @@
   <symbol id="turn" viewBox="0 0 24 24"><path d="M6 8a10 4 0 1 0 12 0M9 12l4 3.3L9 19"/><path d="M12 5v5"/></symbol>
   <symbol id="go" viewBox="0 0 24 24"><path d="m4 4 8 8-8 8m8-16 8 8-8 8" stroke-width="3" stroke-linejoin="miter" stroke-linecap="butt"/></symbol>
   <symbol id="pause" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="4" stroke-linecap="butt"/></symbol>
+  <symbol id="trophy" viewBox="0 0 24 24"><path d="M6 3h12v5c0 5-3 8-6 8s-6-3-6-8zM6 5H2c0 5 2 7 5 7m11-7h4c0 5-2 7-5 7m-5 4v5m-4 0h8"/></symbol>
   <symbol id="cam" viewBox="0 0 24 24"><path d="M2 7h5l2-3h6l2 3h5v13H2z"/><circle cx="12" cy="13" r="4"/></symbol>
   <symbol id="reset" viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 1 1 5m-1-5 5-1M4 11 3 6"/></symbol>
   <symbol id="close" viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5"/></symbol>
@@ -38,6 +41,7 @@
   <header>
     <div class="brand"><i></i>APEX</div><span class="divider"></span><span class="small mode">Time Trial</span>
     <nav>
+      <button data-open="times" class="navlabel" title="Lap times" aria-label="Lap times"><svg><use href="#trophy"/></svg>Lap times</button>
       <button data-open="controls" class="navlabel" title="Controls (H)"><svg><use href="#keyboard"/></svg>Controls</button>
       <button data-sound aria-label="Toggle sound" title="Toggle sound"><svg><use href="#sound"/></svg></button>
       <button data-open="settings" aria-label="Driving settings" title="Driving settings"><svg><use href="#gear"/></svg></button>
@@ -73,6 +77,7 @@
     <div class="lap"><i></i> LAP <b id="lap">01</b></div>
     <div id="time">0:00.000</div>
     <div class="record">BEST <b id="best">–:––.–––</b></div>
+    <div class="record" id="lastLap" hidden>LAST <b id="lastTime"></b></div>
   </div>
   <nav>
     <button data-sound title="Toggle sound" aria-label="Toggle sound"><svg><use href="#sound"/></svg></button>
@@ -105,9 +110,30 @@
     <h2>Paused</h2>
     <button class="primary" data-action="start">Resume <svg><use href="#go"/></svg></button>
     <button data-action="reset">Restart run <kbd>R</kbd></button>
+    <button data-open="times">Lap times <svg><use href="#trophy"/></svg></button>
     <button data-open="settings">Driving settings <svg><use href="#gear"/></svg></button>
     <button data-open="controls">Controls <svg><use href="#keyboard"/></svg></button>
     <button data-action="garage">Back to garage</button>
+  </section>
+  <section id="timesPanel">
+    <div class="small"><i class="flag"></i> Tsukuba Circuit</div>
+    <h2>Lap times</h2>
+    <div id="timesCar"></div>
+    <div class="timesFilter" role="group" aria-label="Filter lap times by weather">
+      <button data-condition="all">All</button>
+      <button data-condition="dry"><svg><use href="#sun"/></svg>Clear</button>
+      <button data-condition="wet"><svg><use href="#rain"/></svg>Rain</button>
+    </div>
+    <div id="timesEmpty">
+      <svg class="map" aria-label="Tsukuba outline"><path/></svg>
+      <strong>No lap times yet</strong>
+      <p>Complete a lap in the direction of the circuit to set a time. Trips onto grass and sand count.</p>
+    </div>
+    <table id="timesTable" aria-label="Fastest laps">
+      <thead><tr><th scope="col">#</th><th scope="col">Time</th><th scope="col">Gap</th><th scope="col">Weather</th><th scope="col">Date</th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <div class="timesInfo" aria-live="polite"><span id="timesCount"></span><span id="timesStorage"></span></div>
   </section>
   <section id="controlsPanel">
     <h2>Controls</h2>
@@ -139,7 +165,7 @@
     <label>Personal best ghost<input type="checkbox" id="ghost"></label>
     <label>Show frame rate<input type="checkbox" id="frameRate"></label>
     <label>Sound<input type="checkbox" id="audio"></label>
-    <p>Complete a lap on the circuit to save a ghost for this car and weather. A lap with all four wheels off track won’t count.</p>
+    <p>Grass and sand count toward your lap. Driving 3 m backwards along the circuit invalidates it. The fastest lap for each car and weather gets a ghost.</p>
     <button class="link" data-open="credits">Credits and sources ↗</button>
   </section>
   <section id="creditsPanel">
@@ -150,6 +176,6 @@
     <a href="CREDITS.md" target="_blank">Full credits and technical references</a>
   </section>
 </dialog>
-<script type="module" src="main.js?v=shift-kj"></script>
+<script type="module" src="main.js?v=laps1"></script>
 </body>
 </html>

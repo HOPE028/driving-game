@@ -2,6 +2,12 @@
 
 The game ran in locally installed Chrome with an Apple M3 Metal renderer at a 1440 × 900 CSS viewport. These results describe this machine, build and workload. The game can reduce internal resolution to protect frame rate. Tests used a fresh browser profile.
 
+## Lap eligibility and local times
+
+In a fresh Chrome profile at 1280 × 720, the keyboard driver took all four tires onto the grass on the back straight, rejoined and finished in 1:32.608. The lap averaged 59.98 FPS with an 18.0 ms 95th percentile frame interval. Both the pause menu and the garage after a reload showed the same best time. The [browser test](tests/browser.mjs) includes this run as `lapTimesTest`.
+
+I also simulated 10 dry laps and three wet laps in an isolated browser profile. I checked the combined top 10, the separate weather lists and the count after a reload and restart. Reversing down the straight triggered the wrong-way warning and disqualified the lap. The [session tests](tests/session.test.js) cover a brief rollback, turning around in a forward gear and completing the next lap. The [records tests](tests/lap-records.test.js) cover tied times, older ghosts and unavailable storage.
+
 ## Cockpit clarity and gear settings
 
 I listened to recorded first- and second-gear pulls and compared both mixes with the same [48 kHz test](tests/audio.mjs). At 6,900 RPM, the stereo difference signal dropped from −15.04 to −24.33 dBFS. This measures noise that differs between the left and right channels, including intake, road and wind. The centered engine cancels in that measurement. Overall cockpit level changed from −5.91 to −6.20 dBFS, still 6.19 dB above 3,500 RPM. The chase level stayed at −5.96 dBFS. The recorded run had no clipped samples.
@@ -168,7 +174,7 @@ A dry run of the 2,045 m layout finished in **1:25.167** with the original suppl
 
 - The rendered car measures 4.70 m long. The 1,024 road segments cover 2,044.93 m measured as straight chords. Sampling the curves every 10 cm gives 2,045.00 m.
 - At a displayed 100 km/h, 100 m takes 3.60 s. The first straight’s 150 m, 100 m and 50 m boards are at 62 m, 112 m and 162 m from the grid. The camera widens and moves lower as speed builds. No distance multiplier is applied.
-- In separate browser recovery scenarios, the car started stationary on the left at 1,300 m on grass and 1,688 m on gravel. Holding W and steering right to rejoin gave 36 → 69 km/h on grass and 29 → 45 km/h on gravel at 2 → 4 seconds. Both returned to the road by six seconds without damage. The lap was correctly invalidated.
+- In separate browser recovery scenarios, the car started stationary on the left at 1,300 m on grass and 1,688 m on gravel. Holding W and steering right to rejoin gave 36 → 69 km/h on grass and 29 → 45 km/h on gravel at 2 → 4 seconds. Both returned to the road by six seconds without damage. That earlier build disqualified those laps. The current rules allow both excursions.
 - On uniform grass, holding full gas and steering from rest previously produced 20 → 16 → 7 km/h at 2, 4 and 6 s. The revised response gave 26 → 37 → 42 km/h. Gravel changed from 17 → 15 → 5 to 22 → 32 → 35 km/h. The handling tests also exercise wet tires, traction control off and wall contact.
 
 ## Earlier browser sessions

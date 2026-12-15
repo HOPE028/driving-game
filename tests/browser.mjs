@@ -1,17 +1,17 @@
 // Optional integration check. Requires a local server and an existing Playwright.
 // Run in a fresh browser context. Inputs are digital keyboard events. No
 // telemetry or test hooks are exposed by the game.
-export async function lapTest(p,{rain=false,output='screenshots'}={}){
+export async function lapTest(p,{rain=false,output='screenshots',excursion=false}={}){
   const key=p.keyboard
   const shot=title=>output&&p.screenshot({path:output+'/'+title+(rain?'-wet':'')+'.png'})
   await p.waitForSelector('#drive',{timeout:15000})
   await p.waitForTimeout(420)
   if(!rain)await shot('garage')
   if(rain)await p.click('#weather')
-  await p.evaluate(async()=>{
+  await p.evaluate(async excursion=>{
     const {Driving}=await import('./driving.js'),track=await import('./layout.js')
     const step=Driving.prototype.step, down=new Set()
-    const status=window.lapTest={started:0,distance:0,peak:0,frames:0,delays:[],off:0,lap:0}
+    const status=window.lapTest={started:0,distance:0,peak:0,frames:0,delays:[],off:0,lap:0,onGrass:false}
     const getKey=(code,on)=>{
       if(on===down.has(code))return
       if(on)down.add(code);else down.delete(code)
@@ -31,6 +31,7 @@ export async function lapTest(p,{rain=false,output='screenshots'}={}){
       status.lap=t.lap
       status.peak=Math.max(status.peak,c.speed*3.6)
       status.off=Math.max(status.off,Math.abs(t.road.lateral)/t.road.halfWidth)
+      if(c.tireContacts.every(tire=>tire?.surface==='grass'))status.onGrass=true
       if(t.lap===2){
         if(!status.best){status.best=t.best;status.end=now;status.n=status.delays.length;status.invalid=t.ghost.length===0}
         getKey('KeyW',false);getKey('KeyS',c.speed>.65);getKey('KeyD',false);getKey('KeyA',false)
@@ -40,8 +41,13 @@ export async function lapTest(p,{rain=false,output='screenshots'}={}){
       if(t.ticks<ticks+8)return
       ticks=t.ticks
       const aim=track.sample(s+4+c.speed*.67)
+      // Drive out onto the left verge of the back straight, then rejoin.
+      if(excursion&&s>1290&&s<1510){
+        const offset=-8*Math.min(1,(s-1290)/65,(1510-s)/85)
+        aim.x+=offset*aim.nx;aim.z+=offset*aim.nz
+      }
       const error=Math.sin(Math.atan2(c.x-aim.x,c.z-aim.z)-c.yaw)
-      let target=80
+      let target=excursion&&s>1230&&s<1530?22:80
       for(let i=0;i<=250;i+=5){
         const turn=track.sample(s+i+2.5).yaw-track.sample(s+i-2.5).yaw
         const curvature=Math.max(.001,Math.abs(Math.sin(turn))/5)
@@ -52,13 +58,13 @@ export async function lapTest(p,{rain=false,output='screenshots'}={}){
       getKey('KeyA',error>.027)
       getKey('KeyD',error<-.027)
     }
-  })
+  },excursion)
   await p.click('#drive');await p.mouse.move(500,420);await p.waitForTimeout(1200);await shot('starting-grid')
   await key.down('w')
-  for (const n of [213,548,795,1240,1502,1702,2000,2045]){
+  for (const n of [213,548,795,1240,1390,1502,1702,2000,2045]){
     await p.waitForFunction(d=>lapTest.distance>d||lapTest.lap===2,n,{timeout:38000})
     console.log(await p.evaluate(()=>[lapTest.distance,lapTest.peak,lapTest.off,document.querySelector('#time').innerText]))
-    if([213,795,1502,2000].includes(n))await shot('corner-'+n)
+    if([213,795,1502,2000].includes(n)||excursion&&n===1390)await shot('corner-'+n)
   }
   await p.waitForTimeout(300)
   await shot('finish')
@@ -69,6 +75,45 @@ export async function lapTest(p,{rain=false,output='screenshots'}={}){
     return {...v,fps:v.n*1000/(v.end-v.started),p95:m[Math.floor(v.n*.95)],p99:m[Math.floor(v.n*.99)],long:m.filter(i=>i>34).length}
   })
   if(result.lap!==2||result.invalid||!result.best)throw Error('No valid ghost recorded')
+  if(excursion&&!result.onGrass)throw Error('All four tires must reach the grass')
+  return result
+}
+
+// Use a fresh profile so the new lap must become the first saved ghost.
+export async function lapTimesTest(p,options={}){
+  const result=await lapTest(p,{...options,excursion:true})
+  const last=await p.innerText('#lastTime')
+  if(!last||last!==await p.innerText('#best'))throw Error('Missing last lap or personal best')
+  for(const menu of ['pausePanel','garage']){
+    if(menu==='pausePanel')await p.keyboard.press('Escape')
+    else await p.reload()
+    await p.click('#'+menu+' [data-open=times]',{timeout:30000})
+    const condition=menu==='garage'?'all':options.rain?'wet':'dry'
+    if(await p.getAttribute('[data-condition="'+condition+'"]','aria-pressed')!=='true'||
+       await p.innerText('#timesTable tbody tr:first-child td:nth-child(2)')!==last)
+      throw Error('Incorrect lap time or weather in '+menu)
+    if(options.output)await p.screenshot({path:options.output+'/'+menu+'-times.png'})
+  }
+  await p.keyboard.press('Escape')
+  await p.evaluate(async()=>{
+    const {Driving}=await import('./driving.js')
+    const step=Driving.prototype.step
+    Driving.prototype.step=function(dt,input){
+      step.call(this,dt,input)
+      if(this.ghost.group.visible){
+        window.savedGhostSeen=true
+        Driving.prototype.step=step
+      }
+    }
+  })
+  await p.click('#drive')
+  await p.waitForFunction(time=>document.querySelector('#best').innerText===time,last,{timeout:4000})
+  // Start the clock while holding the car still so the ghost pulls away.
+  await p.keyboard.down('Space')
+  await p.keyboard.down('w')
+  await p.waitForFunction(()=>window.savedGhostSeen,null,{timeout:4500})
+  await p.keyboard.up('w')
+  await p.keyboard.up('Space')
   return result
 }
 

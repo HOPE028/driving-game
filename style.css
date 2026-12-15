@@ -78,6 +78,7 @@ footer{bottom:calc(var(--gutter)*1.15);border-top:1px solid #ffffff36;padding-to
 #time{margin:4px 0;font-weight:bold;font-family:Arial,sans-serif;font-size:clamp(28px,2.7vw,56px);letter-spacing:.005em;font-style:italic}
 .record{font-size:11px}
 .record b{font-size:15px;letter-spacing:.04em}
+#lastLap{margin-top:4px;color:#dae2ea}
 #hud nav{right:var(--edge);top:var(--base);gap:7px}
 #hud nav button{background:#0c142467;color:#fff;backdrop-filter:blur(6px)}
 #hud nav button:hover{background:#0c1424a8}
@@ -148,6 +149,43 @@ dd{display:flex;gap:5px;justify-content:flex-end}
 #pausePanel h2{margin-top:4px}
 #pausePanel button{padding:13px 16px;font-size:16px;height:52px}
 #pausePanel .primary{margin-bottom:10px}
+#timesPanel{font-variant-numeric:tabular-nums}
+#timesPanel .small{display:flex;align-items:center;gap:9px;color:var(--muted)}
+#timesPanel .flag{width:16px;height:11px}
+#timesPanel h2{margin:10px 0 3px}
+#timesCar{color:#c8d3df;font-size:14px}
+.timesFilter{display:flex;background:#060b1359;padding:4px;gap:4px;margin:22px 0 12px;border-radius:7px}
+.timesFilter button{flex:1;gap:7px;min-height:33px;border-radius:4px;color:var(--muted);font-size:14px;font-weight:600}
+.timesFilter button[aria-pressed=true]{color:white;background:#394657;box-shadow:0 1px 4px #0003}
+.timesFilter svg,#timesTable svg{height:15px;width:15px}
+#timesEmpty{display:grid;justify-items:center;gap:15px;padding:23px 0;text-align:center}
+#timesEmpty .map{width:120px;height:80px;color:#aabace;stroke-width:12}
+#timesEmpty p{max-width:32ch;margin:-7px 0 0}
+#timesTable{border-collapse:collapse;width:100%;font-size:13px;white-space:nowrap}
+#timesTable th,#timesTable td{padding:10px 4px;text-align:left;color:var(--muted)}
+#timesTable th{font-size:10px;text-transform:uppercase;letter-spacing:.08em}
+#timesTable :is(td,th):first-child{width:9%;text-align:center}
+#timesTable :is(td,th):last-child{text-align:right;padding-right:7px}
+#timesTable td{border-top:1px solid #ffffff18}
+#timesTable td:nth-child(2){font-size:17px;font-style:italic;font-weight:700;color:white}
+#timesTable tbody tr:first-child{background:linear-gradient(90deg,#f5324226,transparent);box-shadow:inset 3px 0 var(--red)}
+#timesTable tbody tr:first-child td:nth-child(-n+3){color:white;font-weight:700}
+#timesTable svg{vertical-align:middle;margin-right:6px}
+#timesTable [href="#sun"]{color:#ffd173}
+#timesTable [href="#rain"]{color:#92ccff}
+.timesInfo{display:flex;justify-content:space-between;gap:8px;padding-top:14px;border-top:1px solid #ffffff24;color:var(--muted);font-size:12px}
+@media(max-width:520px){
+  #timesTable{font-size:11px}
+  #timesTable th,#timesTable td{padding:10px 2px}
+  #timesTable td:nth-child(2){font-size:14px}
+  #timesTable svg{display:none}
+  #timesTable th{font-size:9px;letter-spacing:0}
+  .timesInfo{font-size:11px}
+}
+@media(max-height:800px){
+  #timesTable th,#timesTable td{padding-block:7px}
+  .timesFilter{margin:16px 0 8px}
+}
 @media(max-width:980px){
   :root{--side:4.4vw}
   #tips{display:none}
