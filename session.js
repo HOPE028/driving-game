@@ -15,14 +15,18 @@ function surfaceGrip(track,road,car){
   const {wheelbase,frontWeight,trackWidth}=car.spec
   const rear=wheelbase*frontWeight, front=wheelbase-rear
   const width=trackWidth*.5
-  if(road.halfWidth-Math.abs(road.lateral)>Math.max(rear,front)+width+.25)return road.grip
+  if(road.halfWidth-Math.abs(road.lateral)>Math.max(rear,front)+width+.25){
+    car.tireContacts.fill(null)
+    return road.grip
+  }
   const s=Math.sin(car.yaw),c=Math.cos(car.yaw)
-  const grip=(along,across)=>{
+  const grip=(i,along,across)=>{
     const contact=track.locate(car.x-s*along+c*across,car.z-c*along-s*across,road.index,true)
-    if(contact.onKerb)car.kerbLoad+=.25
+    car.tireContacts[i]=contact
+    if(contact.surface==='kerb')car.kerbLoad+=.25
     return contact.grip
   }
-  return (grip(front,width)+grip(front,-width)+grip(-rear,width)+grip(-rear,-width))*.25
+  return (grip(0,front,width)+grip(1,front,-width)+grip(2,-rear,width)+grip(3,-rear,-width))*.25
 }
 
 export class TimeTrial {

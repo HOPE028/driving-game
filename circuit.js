@@ -1,4 +1,4 @@
-import { length, sample, locate, centerline, kerb, gravel } from './layout.js';
+import { length, sample, locate, centerline, kerb, gravel, verge } from './layout.js';
 import {
   Batch, randomSequence, groundTexture, rubberTexture, wallTexture, fenceTexture,
   treesTexture, graphics, canopyShadow,
@@ -82,7 +82,7 @@ function surface(b) {
   for(let i=0;i<N;i++) {
     const a=centerline[i], c=centerline[(i+1)%N];
     const s=a.s;
-    const start=a.halfWidth+.55, end=c.halfWidth+.55;
+    const start=a.halfWidth+verge.shoulder, end=c.halfWidth+verge.shoulder;
     b.road.quad(point(a,-start,0),point(a,start,0),point(c,end,0),point(c,-end,0),
       0xffffff,[0,i*135/N,1,(i+1)*135/N]);
     const j=rubberLine(s), k=rubberLine(c.s);
@@ -99,12 +99,12 @@ function surface(b) {
       strip(b.paint,w-.15,t-.15,.002,w+.01,t+.01,.002,0xe5e5df);
       if (kerb(s,side)) {
         const color=i%2?0xeeebdf:0xdd303c;
-        strip(b.paint,w+.03,t+.03,.001,w+.82,t+.82,.035,color);
-        strip(b.paint,w+.82,t+.82,.035,w+1.1,t+1.1,-.001,color,undefined,.77);
-        strip(b.paint,w+1.1,t+1.1,-.001,w+1.6,t+1.6,-.005,0x278775);
+        strip(b.paint,w+verge.kerbStart,t+verge.kerbStart,.001,w+.82,t+.82,.035,color);
+        strip(b.paint,w+.82,t+.82,.035,w+verge.kerbEnd,t+verge.kerbEnd,-.001,color,undefined,.77);
+        strip(b.paint,w+verge.kerbEnd,t+verge.kerbEnd,-.001,w+verge.drainEnd,t+verge.drainEnd,-.005,0x278775);
       }
       if (gravel(s,side)) {
-        strip(b.grit,w+2.1,t+2.1,-.01,d,f,-.01,0xffffff,[s/7,0,(i+1)*length/N/7,2]);
+        strip(b.grit,w+verge.gravelStart,t+verge.gravelStart,-.01,d,f,-.01,0xffffff,[s/7,0,(i+1)*length/N/7,2]);
       }
       const wall=s<148||s>1998;
       const fence=wall || (s>194&&s<356&&side<0) || (s>772&&s<892)

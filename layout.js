@@ -14,6 +14,8 @@ const sections = [
 ];
 
 export const length = 2045;
+// Lateral distances from the white line, shared by the mesh and tire contacts.
+export const verge = { shoulder: .55, kerbStart: .03, kerbEnd: 1.1, drainEnd: 1.6, gravelStart: 2.1 };
 const count = 1024;
 const ds = length / count;
 const wrap = s => s - length * Math.floor(s / length);
@@ -135,16 +137,26 @@ export function locate(x, z, hint, stayLocal = false) {
   // On reset the previous hint may refer to the opposite side of the
   // narrow infield. Reacquire globally if we are beyond this wall.
   if (local && !stayLocal && Math.abs(lateral) > barrier+.5) return locate(x,z);
-  const onKerb = edge > 0 && edge < 1.1 && kerb(s,side);
-  let grip = 1;
-  if (edge>0) {
-    if (onKerb) grip = .86;
-    else if (edge < .53) grip = .94;
-    else if (gravel(s,side) && edge > 2.1) grip = .46;
-    else grip = .55;
+  // Each painted block spans one mesh segment. Match the material at
+  // its first vertex, including on the first and last stripe of a run.
+  let grip = 1, surface = 'asphalt';
+  if (edge > 0) {
+    const striped = kerb(a.s,side);
+    if (striped && edge >= verge.kerbStart && edge < verge.kerbEnd) {
+      surface = 'kerb';
+      grip = .86;
+    } else if (edge < (striped ? verge.drainEnd : verge.shoulder)) {
+      grip = .94;
+    } else if (edge >= verge.gravelStart && gravel(a.s,side)) {
+      surface = 'gravel';
+      grip = .46;
+    } else {
+      surface = 'grass';
+      grip = .55;
+    }
   }
   const wall = side > 0 ? rightWall : leftWall;
   const wa = wall[index], wb = wall[(index+1) & (count-1)];
   const wallNx = mix(wa.nx,wb.nx,fraction), wallNz = mix(wa.nz,wb.nz,fraction);
-  return {s, lateral, halfWidth, barrier, grip, onKerb, nx, nz, index, wallNx, wallNz};
+  return {s, lateral, halfWidth, barrier, grip, surface, nx, nz, index, wallNx, wallNz};
 }

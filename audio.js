@@ -1,5 +1,7 @@
 // All continuous sounds run on the audio thread. The animation loop supplies
 // RPM, load and contact-patch data, with smoothing between updates.
+import { SurfaceAudio } from './surface-audio.js'
+
 const clamp = x => Math.max(0, Math.min(1, x))
 const random = () => Math.random() * 2 - 1
 const track = (param, value, time, tau = .035) => param.setTargetAtTime(value, time, tau)
@@ -178,12 +180,10 @@ export class MotorAudio {
     this.vent = voice(this.noise, 'bandpass', 1600, 1.1)
     this.rush = voice(this.noise, 'lowpass', 680)
     this.road = voice(this.noise, 'bandpass', 340, .7)
-    this.grit = voice(this.noise, 'bandpass', 1700, .6)
-    this.rumble = voice(null, 'lowpass', 180)
-    this.rumble.source.type = 'sawtooth'
     this.squeal = voice(tireBuffer(ctx), 'highpass', 850)
     this.scrub = voice(this.noise, 'bandpass', 2250, 6)
     this.pops = [-1, 1].map((variant, ch) => afterfireBuffer(ctx, this.noise.getChannelData(ch), variant))
+    this.surfaces = new SurfaceAudio(ctx, bus)
     this.lastPop = -1
     this.setEnabled(this.enabled)
   }
@@ -292,16 +292,12 @@ export class MotorAudio {
     track(this.vent.tone.frequency, 870 + 2150 * this.boost, t, .058)
     track(this.vent.gain, relief * .22 * exterior, t, .055)
 
-    const kerb = car.kerbLoad ?? 0
-    const loose = clamp((1 - grip - .14 * kerb) / .45)
+    const loose = this.surfaces.update(car, t)
     const airspeed = clamp(speed/70)
     track(this.rush.tone.frequency, 290 + 930 * airspeed * exterior, t, .1)
     track(this.rush.gain, (cockpit ? .68 : .39) * airspeed ** 1.25, t, .1)
-    track(this.road.tone.frequency, 125 + 300 * airspeed, t)
-    track(this.road.gain, roll * (.108 + (cockpit ? .45 : .23)*airspeed + .32*loose), t)
-    track(this.grit.gain, roll * (.19*loose + .07*kerb), t)
-    track(this.rumble.source.frequency, 12 + speed*1.9, t)
-    track(this.rumble.gain, roll * (.145*kerb + .036*loose), t, .016)
+    track(this.road.tone.frequency, 260 + 540 * airspeed + 620 * car.wetness, t)
+    track(this.road.gain, roll * (.22 + (cockpit ? .45 : .23)*airspeed) * grip, t)
 
     // Start with the broader hiss of scrubbing. As the rear lets go,
     // bring in a higher, more sustained squeal which bends on recovery.

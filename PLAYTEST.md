@@ -2,6 +2,14 @@
 
 The game ran in locally installed Chrome with an Apple M3 Metal renderer at a 1440 × 900 CSS viewport. These results describe this machine, build and workload. The game can reduce internal resolution to protect frame rate. Tests used a fresh browser profile.
 
+## Surface sound
+
+At 54 km/h in second gear, a 1280 × 720 Chrome run crossed asphalt, grass, sand and both red-and-white curbs in separate rolling starts. I recorded the stereo mix and checked the tire contacts against screenshots. The run averaged 60.0 FPS. The left curb was 5.0 dB louder in the left channel and the right curb was 5.2 dB louder in the right channel. I also checked the muffled cockpit mix and a faster pass over the left curb at 108 km/h.
+
+On a shallow approach to the left curb, the first hit came from the front-left wheel with three tires still on asphalt. The rear-left wheel joined 187 ms later. The front wheel cleared the curb first. The green strip beyond the last painted edge produced no curb impacts.
+
+The [Web Audio test](tests/audio.mjs) repeats the 54 km/h comparison. In the seeded stereo render, sand produced 6.7 dB more energy than grass between 3.2 and 6.4 kHz. After returning to asphalt, the level was within 0.2 dB of the first asphalt pass. [Track](tests/circuit.test.js) and [contact](tests/session.test.js) tests cover the paint boundaries, mixed surfaces, single-wheel entry, rejoining and reset.
+
 ## Drift path through Turn 1
 
 Two Chrome runs entered the right-hander at about 85 km/h in second gear with traction control on. At 212 m the driver held W and D for four seconds and Space for the first 1.5 seconds. The previous build ran wide into the gravel and hit the barrier. The updated car stayed on the asphalt, slowed to 61 km/h at two seconds and recovered without damage.

@@ -64,6 +64,8 @@ export class Vehicle {
     this.yaw = yaw
     this.vx = this.vz = this.ax = this.ay = this.yawRate = 0
     this.kerbLoad = 0
+    // Front right, front left, rear right, rear left. Null means clear tarmac.
+    this.tireContacts = [null, null, null, null]
     this.surfaceGrip = 1
     this.speed = this.forwardSpeed = this.steering = this.throttle = 0
     this.frontSpin = this.rearSpin = this.slip = this.driftAngle = 0

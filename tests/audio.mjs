@@ -5,12 +5,35 @@ export async function audioTest(page) {
     const {MotorAudio} = await import('./audio.js')
     const {Vehicle} = await import('./physics.js')
     const {CARS} = await import('./cars.js')
+    const {TimeTrial} = await import('./session.js')
+    const track = await import('./layout.js')
     const car = new Vehicle(CARS.find(s => s.id === 'r35'))
-    const rate = 48000, duration = 12
+    const trial = new TimeTrial(car, track)
+    const rate = 48000, duration = 18
     const ctx = new OfflineAudioContext(2, rate * duration, rate)
     const audio = new MotorAudio()
     const pops = new MotorAudio()
     let seed = 35
+    // Hold 54 km/h across pavement, grass, gravel, left and right
+    // kerbs, and a return to pavement. Sample the real tire footprints.
+    const lanes = [[1400,0], [1400,-8], [1684,-9.5], [870,-6.25], [676,6.2], [1400,0]]
+    function driveSurface(time) {
+      if (Number.isInteger(time)) {
+        const [s, offset] = lanes[time]
+        const p = track.sample(s)
+        car.reset(p.x + offset*p.nx, p.z + offset*p.nz, p.yaw)
+        trial.road = track.locate(car.x, car.z)
+        car.manual = true
+        car.gear = 2
+        car.rpm = car.rpmPerMps(2)*15
+        car.speed = car.forwardSpeed = 15
+        car.vx = -15*Math.sin(p.yaw)
+        car.vz = -15*Math.cos(p.yaw)
+      }
+      const throttle = Math.max(.001, Math.min(1, .08 + 1.5*(15 - car.speed)))
+      for (let i = 0; i < 2; i++) trial.step({throttle})
+      audio.update(car, car.surfaceGrip)
+    }
     function tick(t) {
       // Seed only the synchronous synthesis calls. Other page work can
       // continue using its normal random stream between render blocks.
@@ -18,6 +41,10 @@ export async function audioTest(page) {
       Math.random = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 2 ** 32
       try {
         if (!t) audio.build(ctx)
+        if (t >= 12) {
+          if (t === 12) audio.setEnabled(true)
+          return driveSurface(t - 12)
+        }
         // Keep the engine muted and compare a repeatable crack from the
         // same buffer in both camera mixes, then try it with audio off.
         if (t >= 10) {
@@ -37,6 +64,7 @@ export async function audioTest(page) {
         // surfaces. Finish with a rolling no-slip control and then mute.
         car.wetness = +(t >= 5 && t < 6)
         car.surfaceGrip = t >= 6 && t < 7 ? .46 : 1
+        car.tireContacts.fill(car.surfaceGrip === .46 ? {surface:'gravel'} : null)
         if (t >= 8) Object.assign(car, {slip:0, drifting:false, driftAngle:0, handbrake:0, yawRate:0})
         if (t === 9) audio.setEnabled(false)
         audio.update(car, car.surfaceGrip, t >= 7 && t < 8)
@@ -57,12 +85,12 @@ export async function audioTest(page) {
     let peak = 0
     for (const samples of channels) for (const x of samples) peak = Math.max(peak, Math.abs(x))
     const db = power => Number((10 * Math.log10(Math.max(power, 1e-12))).toFixed(2))
-    function level(start, end) {
+    function level(start, end, selected = channels) {
       let energy = 0
-      for (const samples of channels) {
+      for (const samples of selected) {
         for (let i = start * rate; i < end * rate; i++) energy += samples[i] ** 2
       }
-      return db(energy / (2 * rate * (end - start)))
+      return db(energy / (selected.length * rate * (end - start)))
     }
 
     // Goertzel power at 40 Hz spacing, averaged across both channels and
@@ -101,15 +129,23 @@ export async function audioTest(page) {
     const [dry, wet, loose, cockpit, rolling] = [4.5, 5.5, 6.5, 7.5, 8.5].map(spectrum)
     const excess = dry.map((power, i) => power - rolling[i])
     const i = excess.indexOf(Math.max(...excess))
+    const balance = s => level(s, s+.5, [channels[0]]) - level(s, s+.5, [channels[1]])
     const result = {
       peakDb:db(peak ** 2), idleDb:level(.25, .5), accelerationDb:level(3, 3.5),
       popDb:level(10.25,10.35), cabinPopDb:level(10.75,10.85), mutedPopDb:level(11.75,12),
       mutedDb:level(9.5, 10), bankToFiringDb:db(bank / firing), screechHz:low + (i + 2) * spacing,
-      cabinDropDb:db(dry[i] / cockpit[i]), wetDropDb:db(dry[i] / wet[i]), gravelDropDb:db(dry[i] / loose[i])
+      cabinDropDb:db(dry[i] / cockpit[i]), wetDropDb:db(dry[i] / wet[i]), gravelDropDb:db(dry[i] / loose[i]),
+      pavementDb:level(12.25,12.75), grassDb:level(13.25,13.75), gravelDb:level(14.25,14.75),
+      gravelTrebleDb:db(total(powers(14.25,3200,6400)) / total(powers(13.25,3200,6400))),
+      leftKerbDb:+balance(15.25).toFixed(2), rightKerbDb:+(-balance(16.25)).toFixed(2),
+      returnDb:level(17.25,17.75)
     }
     if (!(peak < 1 && result.accelerationDb > result.idleDb && result.mutedDb < -80 &&
           result.popDb > -32 && result.cabinPopDb < result.popDb && result.mutedPopDb < -80 &&
           result.bankToFiringDb > -9 && result.screechHz >= 1700 && result.screechHz < 2450 &&
+          Math.min(result.grassDb, result.gravelDb) > result.pavementDb + 1 &&
+          result.gravelTrebleDb > 5 && result.leftKerbDb > 3 && result.rightKerbDb > 3 &&
+          Math.abs(result.returnDb - result.pavementDb) < 1 &&
           result.cabinDropDb > 2 && result.wetDropDb > 3 && result.gravelDropDb > 5)) {
       throw Error('Unexpected mix ' + JSON.stringify(result))
     }

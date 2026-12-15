@@ -188,20 +188,39 @@ test('an excursion invalidates only that lap and never saves its time or ghost',
 
 test('grip and kerb response follow the individual tire contacts at the edge', () => {
   const car = new Vehicle(spec), trial = new TimeTrial(car, circuit)
-  function probe(s, lateral) {
+  const materials = () => car.tireContacts.map(p => p?.surface)
+  function probe(s, lateral, angle = 0) {
     const p = circuit.sample(s)
-    car.reset(p.x + lateral * p.nx, p.z + lateral * p.nz, p.yaw)
+    car.reset(p.x + lateral * p.nx, p.z + lateral * p.nz, p.yaw + angle)
     trial.road = circuit.locate(car.x, car.z)
     trial.step(gas)
   }
   probe(1400, 5)
   assert.equal(car.surfaceGrip, (1 + .55) / 2)
   assert.equal(car.kerbLoad, 0)
+  assert.deepEqual(materials(), ['grass', 'asphalt', 'grass', 'asphalt'])
+  probe(879, -5.73, .035)
+  assert.equal(car.kerbLoad, .25)
+  assert.deepEqual(materials(), ['asphalt', 'kerb', 'asphalt', 'asphalt'])
   probe(263, 6.5)
   assert.equal(car.kerbLoad, .5)
+  assert.deepEqual(materials(), ['kerb', 'asphalt', 'kerb', 'asphalt'])
+  assert.notEqual(car.tireContacts[0].index, car.tireContacts[2].index)
   probe(263, -13)
   assert.equal(car.surfaceGrip, .46)
   assert.equal(car.kerbLoad, 0)
-  probe(263, 0)
+  assert.deepEqual(materials(), Array(4).fill('gravel'))
+  probe(1690, -7.15)
+  assert.deepEqual(materials(), ['grass', 'gravel', 'grass', 'gravel'])
+  // Rejoin on the fast path without resetting the car or its contacts.
+  const p = circuit.sample(1690)
+  car.x = p.x
+  car.z = p.z
+  trial.road = circuit.locate(car.x, car.z)
+  trial.step(gas)
   assert.equal(car.surfaceGrip, 1)
+  assert.deepEqual(car.tireContacts, Array(4).fill(null))
+  probe(263, 6.5)
+  trial.reset()
+  assert.deepEqual(car.tireContacts, Array(4).fill(null))
 })

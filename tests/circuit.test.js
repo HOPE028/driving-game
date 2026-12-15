@@ -51,3 +51,19 @@ test('the modeled centerline and the first braking boards use metre scale', () =
   const first = sample(212 - 150), last = sample(212 - 50)
   assert.equal(Math.hypot(first.x - last.x, first.z - last.z), 100)
 })
+
+test('kerb sound starts on the first painted block and skips the green drain', () => {
+  function surface(s, edge) {
+    const p = sample(s), offset = -(p.halfWidth + edge)
+    return locate(p.x + offset*p.nx, p.z + offset*p.nz).surface
+  }
+  const first = centerline.find(p => p.s > 865).s
+  assert.equal(surface(first - .2, .7), 'grass')
+  assert.equal(surface(first + .2, .7), 'kerb')
+  assert.equal(surface(882, 1.05), 'kerb')
+  assert.equal(surface(882, 1.3), 'asphalt')
+  assert.equal(surface(882, 1.7), 'grass')
+  assert.equal(surface(1400, .54), 'asphalt')
+  assert.equal(surface(1690, 2), 'grass')
+  assert.equal(surface(1690, 2.2), 'gravel')
+})
