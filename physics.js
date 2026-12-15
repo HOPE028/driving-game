@@ -24,9 +24,21 @@ export function engineTorque(spec, rpm) {
 
 // Normalized lateral force. The tire builds grip, peaks and then slides.
 // Regularizing the denominator keeps the contact patch stable at parking speed.
-function lateral(side, along, stiffness) {
+function lateral(side, along, stiffness, soft) {
   const angle = Math.atan2(side, Math.max(Math.abs(along), 2.5))
-  return -Math.sin(1.4 * Math.atan(stiffness * angle))
+  return -Math.sin((1.4 + .22 * soft) * Math.atan(stiffness * (1 - .38 * soft) * angle))
+}
+
+// Relative displacement of the surface under the tread. Keep this
+// separate from peak grip so painted kerbs never behave like loose soil.
+function softness(patch) {
+  return patch?.surface === 'gravel' ? 1 : patch?.surface === 'grass' ? .48 : 0
+}
+
+// A tire on the shoulder or kerb still adds rolling resistance when
+// another tire leaves the pavement. Loose contacts get plowing drag instead.
+function pavedLoss(patch, soft) {
+  return soft ? 0 : 1 - (patch?.grip ?? 1)
 }
 
 // Reserve some grip for turning during traction control and ABS intervention.
@@ -249,7 +261,7 @@ export class Vehicle {
     return (powered - overrun) * gearing + carry
   }
 
-  steer(dt, steer, u, v, traction) {
+  steer(dt, steer, u, v, traction, soft, loose) {
     // Speed-sensitive keyboard steering. Self-alignment and yaw feedback
     // help the driver catch an oversteer slide with just two digital keys.
     const s = this.spec
@@ -257,18 +269,18 @@ export class Vehicle {
     // the usual response, even while the rear is sliding.
     const returnRate = this.drifting ? 3.2 : 12
     this.stick = follow(this.stick, steer, steer ? 7.3 : returnRate, dt)
-    // Approximate the radius the surface can support plus a slip angle
-    // for building lateral force. On loose ground, asking for pavement
-    // lock while powering out plows the fronts and swings the tail around.
+    // Keep enough low-speed lock to steer out of the runoff. At speed,
+    // let the tires exceed peak slip before the steering assist catches it.
     const cornering = 12 * traction
-    const slipAngle = 0.02 * this.handbrake + mix(0.034, 0.055 - this.brake * 0.008, traction)
-    const lock = Math.min(s.steeringLock, Math.atan(cornering * s.wheelbase / (u * u + 36)) + slipAngle)
+    const speedBias = 36 - 50 * Math.min(soft, traction, .4)
+    const slipAngle = .16 * soft * loose + 0.02 * this.handbrake + mix(0.034, 0.055 - this.brake * 0.008, traction)
+    const lock = Math.min(s.steeringLock, Math.atan(cornering * s.wheelbase / (u * u + speedBias)) + slipAngle)
     const beta = Math.atan2(-v, Math.max(4, u))
     // When braking unloads the rear, let the car rotate into the corner
     // before helping catch a growing slide. Leave handbrake drifts alone.
     const trail = clamp(this.brake * 3) * (1 - this.handbrake)
     const slipRange = 0.095 - this.brake * 0.035 + this.handbrake * 0.06
-    const assist = clamp((Math.abs(beta) - .035 - .01 * trail) / slipRange) * clamp((u - 2) / 5)
+    const assist = clamp((Math.abs(beta) - .035 - .01 * trail - .068 * loose) / slipRange) * clamp((u - 2) / 5)
     const targetRate = this.stick * (8.5 - this.brake * 3) * traction / Math.max(u, 8)
     // Heavy yaw damping on entry steers the fronts past the direction of
     // travel and can actually reverse the car's cornering force.
@@ -302,15 +314,20 @@ export class Vehicle {
     const waterGrip = 1 - wet * (0.21 + 0.1 * clamp(this.speed / 70))
     const condition = waterGrip * (1 - this.damage * 0.1)
     const traction = grip * condition
-    // Match turn-in on loose ground to the side force still available
-    // under wheelspin. Keep full control of the engine and handbrake.
-    const spin = this.wheelspin / maxWheelspin * clamp((1 - grip) / 0.45)
-    this.steer(dt, steer, u, v, traction * (1 - spinGripLoss * spin))
+    // Keep the axles separate when only the front or rear has left the road.
+    const patches = this.tireContacts
+    const fr = softness(patches[0]), fl = softness(patches[1])
+    const rr = softness(patches[2]), rl = softness(patches[3])
+    const softF = (fr + fl) / 2, softR = (rr + rl) / 2
+    const soft = (softF + softR) / 2
+    const fast = clamp((Math.abs(u) - 7) / 9)
+    const loose = soft * fast
+    const spin = this.wheelspin / maxWheelspin * clamp((1 - grip) / 0.45) * (1 - .54 * loose)
+    this.steer(dt, steer, u, v, traction * (1 - spinGripLoss * spin), soft, loose)
     const weight = m * G
     const frontLoad = weight * front + downforce * 0.42
     const rearLoad = weight * (1 - front) + downforce * 0.58
     const transfer = m * this.ay * s.cgHeight / s.trackWidth
-    const patches = this.tireContacts
     const frontMax = s.tireMu * condition * thermalGrip(this.frontTemp) *
       axleCapacity(frontLoad, weight * s.frontWeight, transfer * s.frontWeight,
         patches[0]?.grip ?? grip, patches[1]?.grip ?? grip)
@@ -324,8 +341,8 @@ export class Vehicle {
     const fwd = u * c + (v + a * this.yawRate) * t
     const side = (v + a * this.yawRate) * c - u * t
     const tail = v - b * this.yawRate
-    const latF = lateral(side, fwd, 11.3)
-    const latR = lateral(tail, u, 13.2)
+    const latF = lateral(side, fwd, 11.3, softF)
+    const latR = lateral(tail, u, 13.2, softR)
     const limitF = longitudinalLimit(frontMax, latF, .87)
     const limitR = longitudinalLimit(rearMax, latR, .95)
     // TC cuts torque if a rear slide builds or drive demand exceeds the
@@ -346,8 +363,10 @@ export class Vehicle {
     const excessR = clamp((Math.abs(driveR) - limitR) / Math.max(1, rearMax * 0.65))
     this.tcActive = this.tc && demand > 100 && (cut > 0.01 || excessF > 0 || excessR > 0)
     // Excessive wheelspin trades available traction for slip speed and heat.
-    const spinF = this.tc ? 0 : excessF
-    const spinR = this.tc ? 0 : excessR
+    // Loose grains move even under traction control. A driven tire has
+    // to slip to build thrust, leaving less force available for turning.
+    const spinF = excessF * (this.tc ? .14 * softF : 1)
+    const spinR = excessR * (this.tc ? .32 * softR : 1)
     const overspeed = clamp(s.redline / this.rpmPerMps(this.gear) - Math.abs(u), 0, maxWheelspin)
     const extraF = overspeed * spinF
     const extraR = overspeed * spinR
@@ -388,7 +407,9 @@ export class Vehicle {
     // same capacity. Releasing pressure progressively restores side force.
     const usedF = fxF * fwd < 0 ? fxF / brakingScale : fxF
     const usedR = fxR * u < 0 ? fxR / brakingScale : fxR
-    const fyF = latF * Math.sqrt(Math.max(0, frontMax ** 2 - usedF ** 2)) * (1 - spinGripLoss * spinF)
+    // A turned front tire still pushes loose material sideways as it spins.
+    const frontLoss = (spinGripLoss - .15 * softF * fast) * spinF
+    const fyF = latF * Math.sqrt(Math.max(0, frontMax ** 2 - usedF ** 2)) * (1 - frontLoss)
     const fyR = latR * Math.sqrt(Math.max(0, rearMax ** 2 - usedR ** 2)) * (1 - spinGripLoss * spinR)
     // Simulate feathering the handbrake once the rear breaks away. Straight
     // pulls still lock the wheels. Ease the assist out more slowly than the
@@ -423,8 +444,17 @@ export class Vehicle {
     this.rearTemp = tireTemp(this.rearTemp, dt, this.speed, wet, rearLoad, rearX, rearY, tail, slipR)
 
     const drag = s.dragCoefficient * aero / Math.max(this.speed, 0.1)
-    const rolling = G * (0.014 + (0.12 + 0.003 * this.speed) * Math.max(0, 1 - grip))
-    const resistance = m * rolling * clamp(u / .9, -1, 1)
+    // Sand builds up in front of the tire. Its resistance rises with
+    // speed and pulls the car toward the side that entered the trap.
+    const plow = .06 + .003 * Math.min(this.speed, 30)
+    const firm = soft
+      ? (pavedLoss(patches[0], fr) + pavedLoss(patches[1], fl) +
+        pavedLoss(patches[2], rr) + pavedLoss(patches[3], rl)) / 4
+      : Math.max(0, 1 - grip)
+    const rolling = plow * soft + (.12 + .003 * this.speed) * firm
+    const dragLoad = weight * clamp(u / .9, -1, 1)
+    const resistance = dragLoad * (.014 + rolling)
+    const dragMoment = dragLoad * plow * (fl + rl - fr - rr) * s.trackWidth / 8
     const ax = (frontX + rearX - drag * u - resistance) / m - G * grade
     const ay = (frontY + rearY - drag * v) / m
     this.ax = follow(this.ax, ax, 13, dt)
@@ -433,7 +463,7 @@ export class Vehicle {
     // Integrate forces in world coordinates and the axle moments about the CG.
     this.vx += (-ax * sin - ay * cos) * dt
     this.vz += (-ax * cos + ay * sin) * dt
-    this.yawRate += (frontY * a - rearY * b) / s.yawInertia * dt
+    this.yawRate += (frontY * a - rearY * b + dragMoment) / s.yawInertia * dt
     if (this.speed < 0.075 && (this.braking || this.throttle < 0.025)) {
       this.vx = this.vz = this.yawRate = 0
     }

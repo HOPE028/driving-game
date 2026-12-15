@@ -5,9 +5,16 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>APEX · Tsukuba Time Trial</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23ff313b' d='M1 21L8 3h6L7 21zm9 0 7-18h6l-7 18z'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=runoff2">
 <link rel="stylesheet" href="controls.css">
-<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+<script type="importmap">
+{"imports":{
+  "three":"./vendor/three.module.min.js",
+  "./audio.js":"./audio.js?v=runoff2",
+  "./physics.js":"./physics.js?v=runoff2",
+  "./layout.js":"./layout.js?v=runoff2"
+}}
+</script>
 </head>
 <body data-mode="loading">
 <svg xmlns="http://www.w3.org/2000/svg" id="icons" aria-hidden="true">
@@ -89,7 +96,7 @@
   </section>
   <div class="telemetry"><span id="frontTemp"></span><span id="rearTemp"></span><span id="damage"></span></div>
   <div class="touch"><button data-key="KeyA">‹</button><button data-key="KeyD">›</button><div class="flex"></div><button data-key="Space">Slide</button><button data-key="KeyS">Brake</button><button data-key="KeyW">Gas</button></div>
-  <div id="tips"><kbd>W</kbd> Gas <kbd>S</kbd> Brake <kbd>A</kbd><kbd>D</kbd> Steer <kbd>Space</kbd> Handbrake <kbd>C</kbd> View</div>
+  <div id="tips"><kbd>W</kbd> Gas <kbd>S</kbd> Brake <kbd>A</kbd><kbd>D</kbd> Steer <kbd>Space</kbd> Handbrake <span class="shiftTips"><kbd id="shiftUpTip"></kbd> Shift up <kbd id="shiftDownTip"></kbd> Shift down</span> <kbd>C</kbd> View</div>
 </main>
 <dialog id="menu">
   <button id="dismiss" aria-label="Close"><svg><use href="#close"/></svg></button>
@@ -109,7 +116,8 @@
       <dt>Brake / hold to reverse</dt><dd><kbd>S</kbd></dd>
       <dt>Steer</dt><dd><kbd>A</kbd><kbd>D</kbd></dd>
       <dt>Handbrake</dt><dd><kbd>Space</kbd></dd>
-      <dt>Shift up / down</dt><dd><kbd>J</kbd><kbd>K</kbd></dd>
+      <dt>Shift up</dt><dd><kbd id="shiftUpKey"></kbd></dd>
+      <dt>Shift down</dt><dd><kbd id="shiftDownKey"></kbd></dd>
       <dt>Auto / manual</dt><dd><kbd>M</kbd></dd>
       <dt>Chase / cockpit</dt><dd><kbd>C</kbd></dd>
       <dt>Restart and repair</dt><dd><kbd>R</kbd></dd>
@@ -122,6 +130,10 @@
     <h2>Driving settings</h2>
     <label>Camera<select id="camera"><option value="chase">Chase</option><option value="cockpit">Cockpit</option></select></label>
     <label>Transmission<select id="transmission"><option value="auto">Automatic</option><option value="manual">Manual</option></select></label>
+    <div class="shiftKeys">
+      <label>Shift up<select id="shiftUp"></select></label>
+      <label>Shift down<select id="shiftDown"></select></label>
+    </div>
     <label>Anti-lock brakes<input type="checkbox" id="abs"></label>
     <label>Traction control<input type="checkbox" id="tc"></label>
     <label>Personal best ghost<input type="checkbox" id="ghost"></label>
@@ -138,6 +150,6 @@
     <a href="CREDITS.md" target="_blank">Full credits and technical references</a>
   </section>
 </dialog>
-<script type="module" src="main.js"></script>
+<script type="module" src="main.js?v=runoff2"></script>
 </body>
 </html>

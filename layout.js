@@ -16,6 +16,8 @@ const sections = [
 export const length = 2045;
 // Lateral distances from the white line, shared by the mesh and tire contacts.
 export const verge = { shoulder: .55, kerbStart: .03, kerbEnd: 1.1, drainEnd: 1.6, gravelStart: 2.1 };
+// Peak traction relative to dry pavement. Gravel is the loose sand trap.
+export const runoffGrip = { grass: .42, gravel: .29 };
 const count = 1024;
 const ds = length / count;
 const wrap = s => s - length * Math.floor(s / length);
@@ -149,10 +151,10 @@ export function locate(x, z, hint, stayLocal = false) {
       grip = .94;
     } else if (edge >= verge.gravelStart && gravel(a.s,side)) {
       surface = 'gravel';
-      grip = .46;
+      grip = runoffGrip.gravel;
     } else {
       surface = 'grass';
-      grip = .55;
+      grip = runoffGrip.grass;
     }
   }
   const wall = side > 0 ? rightWall : leftWall;

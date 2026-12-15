@@ -125,17 +125,46 @@ export async function speedTest(p) {
 }
 
 // Coast in first so automatic shifts can't mask a keyboard binding.
-export async function shiftTest(p) {
+async function checkShifts(p, up, down, unusedUp, unusedDown) {
   await p.click('#drive', {timeout:30000})
   await p.keyboard.down('w')
   await p.waitForFunction(() => Number(document.querySelector('#speed').innerText) >= 20)
   await p.keyboard.up('w')
-  const steps = [['e','1 AT'], ['j','2 MT'], ['q','2 MT'], ['k','1 MT'], ['m','1 AT']]
+  const steps = [[unusedUp,'1 AT'], [up,'2 MT'], [unusedDown,'2 MT'], [down,'1 MT'], ['m','1 AT']]
   for (const [key, expected] of steps) {
-    await p.keyboard.press(key)
+    await p.keyboard.press(key.toLowerCase())
     // Read the next HUD update even for keys that should do nothing.
     const actual = await p.evaluate(() => new Promise(resolve => requestAnimationFrame(() =>
       resolve(['gearNum','auto'].map(id => document.getElementById(id).innerText).join(' ')))))
     if (actual !== expected) throw Error(`Pressed ${key}, expected ${expected}, saw ${actual}`)
+    if (key === up && await p.textContent('#notice') !== `Manual · ${up} up / ${down} down`)
+      throw Error('Manual shift notice disagrees with the keyboard settings')
   }
+}
+
+export async function shiftTest(p) {
+  async function checkBindings(up, down) {
+    for (const [id, key] of [['shiftUp', up], ['shiftDown', down]]) {
+      if (await p.inputValue('#'+id) !== key || await p.textContent('#'+id+'Key') !== key ||
+          await p.textContent('#'+id+'Tip') !== key) throw Error(`Inconsistent ${id} binding, expected ${key}`)
+    }
+  }
+  await p.waitForSelector('#drive', {timeout:30000})
+  await checkBindings('J','K')
+  await checkShifts(p, 'J','K','E','Q')
+  await p.keyboard.press('Escape')
+  await p.click('#pausePanel [data-open=settings]')
+  const reserved = await p.$$eval('.shiftKeys option', options =>
+    options.some(option => 'WASDCHMPR'.includes(option.value)))
+  if (reserved) throw Error('A gear selector offers an existing driving shortcut')
+  await p.selectOption('#shiftUp', 'K')
+  await checkBindings('K','J')
+  await p.selectOption('#shiftDown', 'K')
+  await checkBindings('J','K')
+  await p.selectOption('#shiftUp', 'E')
+  await p.selectOption('#shiftDown', 'Q')
+  await p.reload()
+  await p.waitForSelector('#drive', {timeout:30000})
+  await checkBindings('E','Q')
+  await checkShifts(p, 'E','Q','J','K')
 }

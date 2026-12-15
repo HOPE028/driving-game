@@ -24,6 +24,8 @@ Drag the car in the garage to orbit it, scroll to zoom, choose a paint finish an
 | Pause | Esc or P | Menu |
 | Controls | H | Pause menu |
 
+**Shift keys.** Open **Driving settings** in the garage or pause menu to change **Shift up** and **Shift down**. Choosing the other shift key swaps them. The game saves the pair in this browser. Press H to see your current bindings. The examples below use the defaults.
+
 **Downshifting.** Tap K or LB once per gear. Each tap selects the next lower gear immediately, even during another shift, and puts you in manual mode. Press J or RB to shift up, or M to return to automatic.
 
 **Rev limiter.** Hold W in manual second to hear the engine cut and fire again near 7,100 RPM. The tach drops and rebounds with each pulse. A forced downshift above the new gear’s speed range also hits the limiter with your foot off the gas. Drive power stays cut until you slow down or shift up. Wheelspin can bring the engine to the limiter earlier on loose ground.
@@ -33,6 +35,8 @@ Drag the car in the garage to orbit it, scroll to zoom, choose a paint finish an
 **Exhaust flames.** In chase view, accelerate into third, lift off the throttle and tap K. A high-RPM downshift lights the four pipes and produces a sharp pop followed by a quieter crack. Milder downshifts produce a single smaller burst. Low revs stay quiet. You can hear the muffled pops in the cockpit.
 
 **Track surfaces.** Clip a red-and-white curb with one tire to hear a thump on that side. The front and rear tires strike each painted block separately, so the rumble quickens with speed. In the sand traps, individual crunches blend into a rolling rasp as you pick up speed. Slipping tires throw more grit against the wheel arches. Rain softens the spray. Grass makes a softer rustle. Each tire contributes to the mix, and the cockpit muffles the higher frequencies.
+
+**Off-track grip.** Grass makes the car run wide. In sand the wheels spin more easily, the tail can swing out and steering takes longer to change your path. Dropping just one side into the trap pulls the car toward that side. Ease off the gas, unwind the steering as the tires catch and feed power back in as you rejoin. Both surfaces allow continued acceleration.
 
 **Tire trails.** Each tire leaves a groove as it enters the sand. At low speed, look for grains skipping close to the ground. Faster entries throw up a wider, taller cloud that hangs over the trap after you leave. In a dry slide, smoke from the slipping tires rises and drifts across the circuit. Check the mirrors in cockpit view. Rain replaces the dry clouds with a shorter trail of spray.
 

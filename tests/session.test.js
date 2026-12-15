@@ -193,6 +193,34 @@ test('an excursion invalidates only that lap and never saves its time or ghost',
   assert.ok(Number.isFinite(run.best) && run.ghost.length > 0)
 })
 
+test('the same powered turn slides farther and changes course less on grass and then sand', () => {
+  function turn(s, offset, surface) {
+    const car = new Vehicle(spec), trial = new TimeTrial(car, circuit)
+    const p = circuit.sample(s)
+    car.reset(p.x + offset * p.nx, p.z + offset * p.nz, p.yaw)
+    trial.road = circuit.locate(car.x, car.z)
+    car.speed = car.forwardSpeed = 68 / 3.6
+    car.vx = -car.speed * Math.sin(p.yaw)
+    car.vz = -car.speed * Math.cos(p.yaw)
+    car.gear = 2
+    car.rpm = car.roadRpm(2)
+    let spin = 0
+    for (let i = 0; i < 102; i++) {
+      trial.step({ ...gas, steer: -1 })
+      assert.ok(car.tireContacts.every(t => (t?.surface ?? 'asphalt') === surface))
+      spin = Math.max(spin, car.wheelspin)
+    }
+    const course = Math.atan2(car.vx * p.nx + car.vz * p.nz, car.vx * p.nz - car.vz * p.nx)
+    return { angle: Math.abs(car.driftAngle), course, spin }
+  }
+  const road = turn(1400, -3.5, 'asphalt')
+  const grass = turn(1400, -10.5, 'grass')
+  const sand = turn(1684, -10.5, 'gravel')
+  assert.ok(grass.angle > road.angle + .04 && sand.angle > grass.angle + .03)
+  assert.ok(road.course > grass.course * 1.5 && grass.course > sand.course * 1.15 && sand.course > 0)
+  assert.ok(sand.spin > grass.spin * 1.5 && grass.spin > road.spin + .5)
+})
+
 test('grip and kerb response follow the individual tire contacts at the edge', () => {
   const car = new Vehicle(spec), trial = new TimeTrial(car, circuit)
   const materials = () => car.tireContacts.map(p => p?.surface)
@@ -203,7 +231,7 @@ test('grip and kerb response follow the individual tire contacts at the edge', (
     trial.step(gas)
   }
   probe(1400, 5)
-  assert.equal(car.surfaceGrip, (1 + .55) / 2)
+  assert.equal(car.surfaceGrip, (1 + circuit.runoffGrip.grass) / 2)
   assert.equal(car.kerbLoad, 0)
   assert.deepEqual(materials(), ['grass', 'asphalt', 'grass', 'asphalt'])
   probe(879, -5.73, .035)
@@ -214,7 +242,7 @@ test('grip and kerb response follow the individual tire contacts at the edge', (
   assert.deepEqual(materials(), ['kerb', 'asphalt', 'kerb', 'asphalt'])
   assert.notEqual(car.tireContacts[0].index, car.tireContacts[2].index)
   probe(263, -13)
-  assert.equal(car.surfaceGrip, .46)
+  assert.equal(car.surfaceGrip, circuit.runoffGrip.gravel)
   assert.equal(car.kerbLoad, 0)
   assert.deepEqual(materials(), Array(4).fill('gravel'))
   probe(1690, -7.15)

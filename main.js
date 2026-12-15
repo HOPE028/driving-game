@@ -10,7 +10,8 @@ import {lapTime} from './session.js'
 const el=id=>document.getElementById(id),all=sel=>document.querySelectorAll(sel)
 function label(id,v){const e=el(id);if(e.textContent!==String(v))e.textContent=v}
 const canvas=el('view'),menu=el('menu'),sound=new MotorAudio()
-const prefs={audio:true,abs:true,tc:true,rain:false,ghost:true,camera:'chase',transmission:'auto',paint:0,frameRate:false,car:0}
+const shiftDefaults={shiftUp:'J',shiftDown:'K'}
+const prefs={audio:true,abs:true,tc:true,rain:false,ghost:true,camera:'chase',transmission:'auto',paint:0,frameRate:false,car:0,...shiftDefaults}
 try{Object.assign(prefs,JSON.parse(localStorage.getItem('apex.prefs.2')))}catch{}
 function save(){try{localStorage.setItem('apex.prefs.2',JSON.stringify(prefs))}catch{}}
 let renderer,studio,world,game,view,studioShadow
@@ -42,6 +43,11 @@ function syncAudio(){
 function audioGesture(){if(prefs.audio&&mode==='drive'&&!menu.open&&sound.ctx?.state!=='running')sound.unlock()}
 function applySettings(){
   for(const key of ['camera','transmission'])el(key).value=prefs[key]
+  for(const id of Object.keys(shiftDefaults)){
+    el(id).value=prefs[id]
+    label(id+'Key',prefs[id])
+    label(id+'Tip',prefs[id])
+  }
   for(const key of ['audio','abs','tc','ghost','frameRate'])el(key).checked=prefs[key]
   el('fps').hidden=!prefs.frameRate
   el('weather').classList.toggle('wet',prefs.rain)
@@ -162,7 +168,7 @@ function action(name){
     if(name==='transmission')c.toggleManual()
     else if(c.shift(name==='up'?1:-1))nextTelemetry=0
     prefs.transmission=c.manual?'manual':'auto'
-    applySettings();notify(c.manual?'Manual · J up / K down':'Automatic')
+    applySettings();notify(c.manual?`Manual · ${prefs.shiftUp} up / ${prefs.shiftDown} down`:'Automatic')
   }
 }
 
@@ -179,6 +185,15 @@ function mapSetup(){
   label('lapLength',world.track.length)
 }
 function inputs(){
+  const keys={KeyC:'camera',KeyM:'transmission',KeyR:'reset',KeyH:'controls',Escape:'pause',KeyP:'pause',Enter:'start'}
+  const driveKeys=['KeyW','KeyA','KeyS','KeyD','Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight']
+  const available=[...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].filter(k=>!keys['Key'+k]&&!driveKeys.includes('Key'+k))
+  if(!available.includes(prefs.shiftUp)||!available.includes(prefs.shiftDown)||prefs.shiftUp===prefs.shiftDown){
+    Object.assign(prefs,shiftDefaults)
+  }
+  for(const id of Object.keys(shiftDefaults)){
+    for(const letter of available)el(id).add(new Option(letter,letter))
+  }
   for(const [i,[name,color]] of finishes.entries()){
     const b=document.createElement('button')
     b.style.setProperty('--paint',color);b.title=name;b.ariaLabel=name
@@ -198,6 +213,9 @@ function inputs(){
     b.onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()
   }
   for(const b of all('#settingsPanel input,#settingsPanel select'))b.onchange=()=>{
+    // Picking the other shift key swaps the pair in one action.
+    if(b.id==='shiftUp'&&b.value===prefs.shiftDown)prefs.shiftDown=prefs.shiftUp
+    if(b.id==='shiftDown'&&b.value===prefs.shiftUp)prefs.shiftUp=prefs.shiftDown
     prefs[b.id]=b.type==='checkbox'?b.checked:b.value
     applySettings()
   }
@@ -209,20 +227,19 @@ function inputs(){
     const b=menu.getBoundingClientRect()
     if(e.target===menu&&(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom))back()
   }
-  const keys={KeyC:'camera',KeyM:'transmission',KeyJ:'up',KeyK:'down',KeyR:'reset',Escape:'pause',KeyP:'pause',Enter:'start'}
-  const driveKeys=['KeyW','KeyA','KeyS','KeyD','Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight']
   window.addEventListener('keydown',e=>{
     if(e.altKey||e.metaKey||e.ctrlKey||mode==='loading')return
     if(menu.open){
       if(panel==='pause'&&!e.repeat&&['KeyP','KeyR'].includes(e.code))action(keys[e.code])
       return
     }
-    if(e.code==='KeyH'){openPanel('controls');return}
+    const command=e.code==='Key'+prefs.shiftUp?'up':e.code==='Key'+prefs.shiftDown?'down':keys[e.code]
+    if(command==='controls'){openPanel('controls');return}
     if(e.code==='Enter'&&document.activeElement.matches('button:focus-visible,select'))return
-    if(!driveKeys.includes(e.code)&&!keys[e.code])return
+    if(!driveKeys.includes(e.code)&&!command)return
     e.preventDefault()
     if(mode==='garage'&&e.code==='KeyW')start()
-    if(!e.repeat&&keys[e.code])action(keys[e.code])
+    if(!e.repeat&&command)action(command)
     if(!menu.open)held.add(e.code)
   })
   window.addEventListener('keyup',e=>held.delete(e.code))

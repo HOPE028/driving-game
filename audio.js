@@ -168,8 +168,7 @@ export class MotorAudio {
     this.cabin.connect(this.output).connect(outputStage(ctx)).connect(this.master)
     this.noise = noiseBuffer(ctx)
 
-    // Open up the upper exhaust harmonics and intake together without
-    // brightening the wind, transmission or tire noise in the cabin.
+    // Keep engine EQ separate from wind, transmission and tire noise.
     this.presence = filter(ctx, 'peaking', 1270, .72)
     this.presence.connect(bus)
     const voice = (buffer, type, frequency, q = 0, inlet = null, output = bus) => {
@@ -319,22 +318,25 @@ export class MotorAudio {
     const drive = 1 + (cut ? 0 : .5*roar)
     // Recover part of the rise after compression so the compressor
     // doesn't push the tires and gear changes under the engine.
-    track(this.output.gain, trim * (1 + (cockpit ? .54 : .47)*roar), t, .023)
-    track(this.presence.gain, (cockpit ? 7 : 6) * top, t, .03)
+    track(this.output.gain, trim * (1 + (cockpit ? .32 : .47)*roar), t, .023)
+    // Three firings per revolution in the four-stroke V6. In the cabin,
+    // follow that note and leave the broad intake hiss out of the boost.
+    track(this.presence.frequency, cockpit ? rpm / 20 : 1270, t, .055)
+    track(this.presence.gain, (cockpit ? 2 : 6) * top, t, .03)
     track(this.engine.source.playbackRate, rpm / 3600 + jitter, t, limiting ? .005 : .016)
     const edge = limiting ? (cut ? -230 : 490) : 0
     const exhaust = 200*rev + 1100*pull + 460*rise + 210*overrun + edge
-    track(this.engine.tone.frequency, 320 + exterior*exhaust + 820*roar, t, responseTime)
+    track(this.engine.tone.frequency, 320 + exterior*exhaust + (cockpit ? 0 : 820)*roar, t, responseTime)
     const pressure = .23 + rev*.23 + load*.67 + .10*overrun
     track(this.engine.gain, drive * limit * pressure * (1 + .77*rise), t, responseTime)
 
     // Intake roar opens with the throttle. Boost follows with a lag and
     // the much quieter transmission whine follows road speed in gear.
     track(this.intake.tone.frequency, 290 + rev*700, t)
-    const airflow = .065*rev + pull*(cockpit ? .51 : .68)
+    const airflow = .065*rev + pull*(cockpit ? .16 : .68)
     track(this.intake.gain, drive * airflow * (1 + .51*rise) * (cut ? .37 : 1), t, responseTime)
     track(this.resonance.tone.frequency, 88 + 47*rev, t)
-    track(this.resonance.gain, (.33 + (cockpit ? 1.12 : .6)*pull + .22*rev + .14*overrun) * (cut ? .36 : 1), t, responseTime)
+    track(this.resonance.gain, (.33 + .6*pull + .22*rev + .14*overrun) * (cut ? .36 : 1), t, responseTime)
     track(this.gears.source.frequency, gear < 0 ? 190 + speed*57 : rpm*.234, t)
     track(this.gears.gain, roll * (gear < 0 ? .022 : .002 + .003*load), t)
     track(this.spool.tone.frequency, 900 + 2220 * this.boost, t)
@@ -345,9 +347,9 @@ export class MotorAudio {
     const loose = this.surfaces.update(car, t)
     const airspeed = clamp(speed/70)
     track(this.rush.tone.frequency, 290 + 930 * airspeed * exterior, t, .1)
-    track(this.rush.gain, (cockpit ? .68 : .39) * airspeed ** 1.25, t, .1)
+    track(this.rush.gain, .39 * airspeed ** 1.25, t, .1)
     track(this.road.tone.frequency, 260 + 540 * airspeed + 620 * car.wetness, t)
-    track(this.road.gain, roll * (.22 + (cockpit ? .45 : .23)*airspeed) * grip, t)
+    track(this.road.gain, roll * (.22 + .23*airspeed) * grip, t)
 
     // Start with the broader hiss of scrubbing. As the rear lets go,
     // bring in a higher, more sustained squeal which bends on recovery.

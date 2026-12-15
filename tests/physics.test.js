@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { CARS } from '../cars.js'
+import { runoffGrip } from '../layout.js'
 import { Vehicle, engineTorque } from '../physics.js'
 
 const spec = CARS.find(car => car.id === 'r35')
@@ -391,27 +392,55 @@ test('drifts heat the rear tires, then both axles cool while parked', () => {
   assert.ok(car.frontTemp < frontTemp && car.rearTemp < rearTemp)
 })
 
-test('a held turn builds speed on grass and gravel without alternating stall and spin', () => {
-  for (const grip of [.46, .55]) for (const wetness of [0, 1]) for (const tc of [false, true]) {
-    const car = new Vehicle(spec)
-    car.tc = tc
-    car.wetness = wetness
-    car.reset()
-    let peak = 0
-    for (let tick = 1; tick <= 8 / dt; tick++) {
-      car.step(dt, { ...gas, steer: 1 }, grip)
-      peak = Math.max(peak, kph(car))
-      assert.ok(kph(car) > peak - 2)
-      assert.ok(Math.abs(car.yawRate) < 1)
+test('loose surfaces lengthen braking and pull toward the tire pair in the runoff', () => {
+  const distances = {}
+  for (const [surface, grip] of Object.entries({ asphalt: 1, ...runoffGrip })) {
+    const car = launch(100)
+    const patch = { surface, grip }
+    car.tireContacts.fill(patch)
+    const start = car.z
+    // Stop at the first standstill, before a held brake selects reverse.
+    for (let tick = 0; tick < 12 / dt && car.speed; tick++) car.step(dt, { brake: 1 }, grip)
+    assert.equal(car.speed, 0)
+    distances[surface] = start - car.z
+    if (surface === 'asphalt') continue
+    for (const side of [-1, 1]) {
+      const split = launch(68)
+      split.tireContacts = side > 0 ? [patch, null, patch, null] : [null, patch, null, patch]
+      drive(split, .5, {}, (1 + grip) / 2)
+      assert.ok(split.vx * side > .04 && split.yawRate * side < 0)
     }
-    assert.ok(kph(car) > (wetness ? 23 : 30))
-    const cornerSpeed = kph(car)
-    drive(car, 3, gas, grip)
-    assert.ok(kph(car) > cornerSpeed + 15)
   }
+  assert.ok(distances.grass > distances.asphalt * 1.5)
+  assert.ok(distances.gravel > distances.grass * 1.1)
 })
 
-test('wheelspin can reach the limiter on sand well before the road speed limit', () => {
+// Exercise both the uniform grip input and the circuit's actual tire contacts.
+for (const [surface, grip] of [[null, .46], [null, .55], ...Object.entries(runoffGrip)]) {
+  test(`a held turn on ${surface || grip + ' grip'} builds speed without alternating stall and spin`, () => {
+    for (const wetness of [0, 1]) for (const tc of [false, true]) {
+      const car = new Vehicle(spec)
+      car.tc = tc
+      car.wetness = wetness
+      car.reset()
+      if (surface) car.tireContacts.fill({ surface, grip })
+      let peak = 0
+      for (let tick = 1; tick <= 8 / dt; tick++) {
+        car.step(dt, { ...gas, steer: 1 }, grip)
+        peak = Math.max(peak, kph(car))
+        assert.ok(kph(car) > peak - 2)
+        assert.ok(Math.abs(car.yawRate) < 1)
+      }
+      assert.ok(kph(car) > (surface === 'gravel' ? 16 : wetness ? 23 : 30))
+      const cornerSpeed = kph(car)
+      drive(car, 3, gas, grip)
+      assert.ok(kph(car) > cornerSpeed + (surface === 'gravel' ? 7 : 15))
+      assert.ok(Math.abs(car.driftAngle) < .05)
+    }
+  })
+}
+
+test('wheelspin can reach the limiter on low grip well before the road speed limit', () => {
   const car = new Vehicle(spec)
   car.manual = true
   car.tc = false

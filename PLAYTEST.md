@@ -2,6 +2,26 @@
 
 The game ran in locally installed Chrome with an Apple M3 Metal renderer at a 1440 × 900 CSS viewport. These results describe this machine, build and workload. The game can reduce internal resolution to protect frame rate. Tests used a fresh browser profile.
 
+## Cockpit clarity and gear settings
+
+I listened to recorded first- and second-gear pulls and compared both mixes with the same [48 kHz test](tests/audio.mjs). At 6,900 RPM, the stereo difference signal dropped from −15.04 to −24.33 dBFS. This measures noise that differs between the left and right channels, including intake, road and wind. The centered engine cancels in that measurement. Overall cockpit level changed from −5.91 to −6.20 dBFS, still 6.19 dB above 3,500 RPM. The chase level stayed at −5.96 dBFS. The recorded run had no clipped samples.
+
+I checked the shift selectors in Driving settings at desktop and phone widths. The [browser test](tests/browser.mjs) drives with J up and K down, swaps the pair, assigns E and Q, reloads, then checks the HUD and drives with the saved keys. The old pair stops shifting after remapping.
+
+## Grass and sand handling
+
+I started in second gear at 68 km/h and held full throttle and right steering for 0.85 seconds. The [repeatable turn test](tests/session.test.js) checks all four contact patches throughout. Slip measures the angle between the car's nose and its direction of travel. Course change measures how much the velocity vector turned. These dry runs used traction control.
+
+| Surface | Slip before | Slip after | Course change after | Speed after |
+| --- | ---: | ---: | ---: | ---: |
+| Asphalt | 2.7° | 2.7° | 15.5° | 82.0 km/h |
+| Grass | 4.0° | 6.3° | 6.2° | 72.7 km/h |
+| Sand | 4.0° | 9.1° | 4.7° | 67.6 km/h |
+
+In Chrome I eased back to 13% throttle and steered toward the track center after the turn. The GT-R returned to pavement without damage from grass and sand in the dry, in rain and with traction control off in the dry. The sand run reached pavement 3.1 seconds after the start in the dry and 5.6 seconds in rain. At 1280 × 720 a full dry keyboard lap took 85.37 seconds, saved a ghost and averaged 60.0 FPS with a 95th percentile frame time of 18.0 ms.
+
+The model treats grip, tire slip and rolling resistance separately. References include [iRacing's off-track changes](https://support.iracing.com/support/solutions/articles/31000172086-2024-season-1-release-notes-2023-12-05-04-) and [research on tire forces in dry sand](https://www.sciencedirect.com/science/article/pii/S0022489814000640). The grip values of 42% for grass and 29% for sand relative to pavement are gameplay estimates. The simulation does not model individual grains or permanent ruts.
+
 ## Upper RPM volume in chase and cockpit
 
 I ran the same [48 kHz audio test](tests/audio.mjs) against both mixes in Chrome. Each fixed note lasts one second in second gear at full throttle. The table shows stereo RMS in dBFS for the final half second of each note and the final 750 ms on the limiter, including the cuts.

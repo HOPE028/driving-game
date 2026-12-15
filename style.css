@@ -124,6 +124,7 @@ footer{bottom:calc(var(--gutter)*1.15);border-top:1px solid #ffffff36;padding-to
 #tips{bottom:var(--base);font-size:13px;transition:opacity .5s}
 #tips kbd{margin:0 3px 0 12px}
 #tips kbd+kbd{margin-left:1px}
+@media(max-width:1179px){.shiftTips{display:none}}
 kbd{display:inline-grid;place-items:center;min-width:25px;height:24px;padding:0 6px;font:600 12px system-ui,sans-serif;border:1px solid #ffffff65;border-bottom:2px solid #ffffff70;border-radius:4px;background:#15202f70}
 .touch{display:none}
 dialog{padding:30px 34px;border:1px solid #ffffff27;background:linear-gradient(150deg,#212a37,#0d131c);color:#fff;width:min(91vw,520px);max-height:89dvh;border-radius:12px;overflow:auto;box-shadow:0 15px 90px #0007;overscroll-behavior:contain;touch-action:pan-y}
@@ -136,6 +137,9 @@ dl{display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px;font-s
 dd{display:flex;gap:5px;justify-content:flex-end}
 #settingsPanel label,#pausePanel button{display:flex;align-items:center;justify-content:space-between;border-top:1px solid #ffffff24;width:100%;padding:11px 0;font-size:15px}
 #settingsPanel select{background:#ffffff12;border-radius:5px;padding:7px}
+.shiftKeys{display:flex;gap:clamp(14px,4vw,36px);border-top:1px solid #ffffff24}
+#settingsPanel .shiftKeys label{border:0;gap:6px}
+.shiftKeys select{min-width:52px;font-weight:600}
 #settingsPanel input{appearance:none;position:relative;width:41px;height:22px;border-radius:20px;background:#475264;margin:0}
 #settingsPanel input:checked{background:var(--red)}
 #settingsPanel input:before{content:"";position:absolute;border-radius:50%;width:16px;height:16px;background:white;top:3px;left:3px}

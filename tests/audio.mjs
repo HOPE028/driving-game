@@ -180,8 +180,18 @@ export async function audioTest(page) {
       return +(levels[35] - levels[4]).toFixed(2)
     }
     const presence = start => total(powers(start, 720, 1680))
+    // The exhaust is centered. The difference between channels isolates
+    // stereo noise from intake, road and wind during the 6,900 RPM hold.
+    const sideLevel = start => {
+      let power = 0
+      for (let i = start * rate; i < (start + .5) * rate; i++)
+        power += ((channels[0][i] - channels[1][i]) / 2) ** 2
+      return db(power / (.5 * rate))
+    }
     const revLevels = (s, downshift) => ({
       midDb:level(s+.5, s+1), upperDb:level(s+1.5, s+2), highDb:level(s+2.5, s+3),
+      sideDb:sideLevel(s+2.5),
+      trebleRatioDb:db(total(powers(s+2.5,3000,8000)) / total(powers(s+2.5,40,2960))),
       presenceRiseDb:db(presence(s+2.5) / presence(s+.5)), limiterDb:level(s+3.25, s+4),
       steadyDepth:pulseDepth(s+2.2), powerDepth:pulseDepth(s+3.2), liftDepth:pulseDepth(downshift+.5)
     })
@@ -206,6 +216,10 @@ export async function audioTest(page) {
         throw Error('Unexpected engine dynamics ' + JSON.stringify(result))
       }
     }
+    // Catch both noisy stereo airflow and bright distortion on the
+    // centered engine. The loudness and limiter checks above still apply.
+    if (!(result.cockpit.sideDb < -21 && result.cockpit.trebleRatioDb < -25))
+      throw Error('Excess cabin noise at high RPM ' + JSON.stringify(result.cockpit))
     if (!(peak < .87 && result.accelerationDb > result.idleDb && result.mutedDb < -80 &&
           result.popDb > -32 && result.cabinPopDb < result.popDb && result.mutedPopDb < -80 &&
           result.bankToFiringDb > -9 && result.screechHz >= 1700 && result.screechHz < 2450 &&
