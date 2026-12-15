@@ -2,6 +2,12 @@
 
 The game ran in locally installed Chrome with an Apple M3 Metal renderer at a 1440 × 900 CSS viewport. These results describe this machine, build and workload. The game can reduce internal resolution to protect frame rate. Tests used a fresh browser profile.
 
+## Rapid downshifts
+
+At 133 km/h in third, two quick presses of Q previously left the car in third. On the same straight after the change, the HUD showed first gear, 132 km/h and 7,100 RPM. Pressing M while coasting returned the car to third at 126 km/h and 5,660 RPM. Braking and downshifting at 90 km/h gave 5,810 RPM in second.
+
+In cockpit view, two simulated LB presses at 135 km/h selected first. The first RB press selected second at 7,100 RPM. The next selected third at 5,830 RPM. Both runs ended with zero damage. The controller check used a simulated browser gamepad.
+
 ## Engine and tire sound
 
 For the R35 engine, I listened to [AutoTopNL’s GT-R NISMO acceleration and flyby](https://www.youtube.com/watch?v=ETUNtvkXhRk&t=412s) and [Bros FOURR Speed’s stock exhaust and POV run](https://www.youtube.com/watch?v=zRWKDKn8TTw&t=93s). Short frequency analyses helped balance the lower bank rhythm, the stronger firing note and the broader intake noise under load. The microphone positions and road noise differ, so these are listening references. All in-game audio is synthesized.

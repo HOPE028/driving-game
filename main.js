@@ -158,7 +158,7 @@ function action(name){
   }
   if(name==='transmission'||name==='up'||name==='down'){
     if(name==='transmission')c.toggleManual()
-    else c.shift(name==='up'?1:-1)
+    else if(c.shift(name==='up'?1:-1))nextTelemetry=0
     prefs.transmission=c.manual?'manual':'auto'
     applySettings();notify(c.manual?'Manual · Q / E':'Automatic')
   }

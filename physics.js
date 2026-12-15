@@ -75,6 +75,7 @@ export class Vehicle {
     this.absActive = this.tcActive = false
     this.gear = 1
     this.rpm = this.spec.idleRpm
+    this.shiftDuration = this.spec.shiftSeconds
     this.shiftTime = this.shiftCooldown = this.reverseTime = this.stick = 0
   }
 
@@ -94,12 +95,20 @@ export class Vehicle {
 
   shift(direction, automatic = false) {
     const next = this.gear + Math.sign(direction)
-    if (!direction || this.shifting || next < 1 || next > this.spec.gearRatios.length) return false
-    if (this.roadRpm(next) > this.spec.redline) return false
+    if (!direction || next < 1 || next > this.spec.gearRatios.length) return false
+    // Each downshift tap can interrupt the previous clutch handoff, even from AT.
+    const quickDown = !automatic && direction < 0
+    if (this.shifting && !quickDown) return false
+    const targetRpm = this.roadRpm(next)
+    if (automatic && direction < 0 && targetRpm > this.spec.redline) return false
     if (!automatic) this.manual = true
     this.gear = next
+    // The limiter clips revs, never road speed. Allow upshifts through any
+    // intermediate gears that are still above the limiter.
+    if (targetRpm >= this.spec.redline) this.rpm = this.spec.redline
     this.shifting = true
-    this.shiftTime = this.spec.shiftSeconds
+    this.shiftDuration = this.spec.shiftSeconds * (quickDown ? 0.5 : 1)
+    this.shiftTime = this.shiftDuration
     this.shiftCooldown = this.shiftTime + 0.22
     return true
   }
@@ -118,14 +127,16 @@ export class Vehicle {
     const gas = this.brake ? 0 : this.gear < 0 ? pedal * 0.55 : accelerator
     this.throttle = follow(this.throttle, gas, gas ? 13 : 24, dt)
     this.handbrake = follow(this.handbrake, lever, lever ? 22 : 10, dt)
-    this.shiftTime = Math.max(0, this.shiftTime - dt)
+    // Avoid an extra tick from roundoff at the end of a shift.
+    this.shiftTime = this.shiftTime > dt + 1e-9 ? this.shiftTime - dt : 0
     this.shiftCooldown = Math.max(0, this.shiftCooldown - dt)
     this.shifting = this.shiftTime > 0
 
     if (!this.manual && this.gear > 0 && !this.shiftCooldown && !this.drifting && !lever) {
-      const up = s.redline * (0.60 + 0.38 * gas)
+      // Returning to AT while coasting must also recover from a forced downshift.
+      const up = gas ? s.redline * (0.60 + 0.38 * gas) : s.redline
       const down = s.redline * (0.45 + 0.4 * gas + 0.20 * this.brake)
-      if (gas && this.roadRpm(this.gear) > up) this.shift(1, true)
+      if (this.roadRpm(this.gear) > up) this.shift(1, true)
       else if (this.gear > 1 && this.roadRpm(this.gear - 1) < down) this.shift(-1, true)
     }
     // Clutch slip on launch and rev matching across a dual-clutch shift.
@@ -133,8 +144,9 @@ export class Vehicle {
     const launch = this.gear === 1 ? s.launchRpm : s.idleRpm + 750
     const spinRpm = this.wheelspin * this.rpmPerMps(this.gear)
     const rpm = clamp(Math.max(road + spinRpm, mix(s.idleRpm, launch, this.throttle)), s.idleRpm, s.redline)
-    this.rpm = follow(this.rpm, rpm, this.shifting ? 17 : 48, dt)
-    const clutch = 1 - 0.75 * Math.sin(Math.PI * this.shiftTime / s.shiftSeconds)
+    const matchRate = this.shifting ? 17 * s.shiftSeconds / this.shiftDuration : 48
+    this.rpm = follow(this.rpm, rpm, matchRate, dt)
+    const clutch = 1 - 0.75 * Math.sin(Math.PI * this.shiftTime / this.shiftDuration)
     const cut = clamp((s.redline - road) / 75) * clamp((s.topSpeedKph - this.speed * 3.6) / 0.5)
     const ratio = this.gear < 0 ? -s.reverseRatio : s.gearRatios[this.gear - 1]
     const wheelTorque = engineTorque(s, this.rpm) * ratio * s.finalDrive * s.drivetrainEfficiency

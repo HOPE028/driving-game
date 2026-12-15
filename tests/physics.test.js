@@ -51,7 +51,7 @@ test('the GR6 shifts through all forward ratios and reaches its estimated top sp
   assert.equal(car.x, 0)
 })
 
-test('manual shift takes time, drops revs and blocks a destructive downshift', () => {
+test('manual upshifts take time, drop revs and can return to automatic', () => {
   const car = new Vehicle(spec)
   car.toggleManual()
   drive(car, 3, gas)
@@ -63,11 +63,69 @@ test('manual shift takes time, drops revs and blocks a destructive downshift', (
   drive(car, 0.2, gas)
   assert.equal(car.shifting, false)
   assert.ok(car.rpm < 5000)
-  assert.equal(car.shift(-1), false)
   assert.equal(car.gear, 2)
   car.toggleManual()
   drive(car, 2.5, gas)
   assert.equal(car.gear, 3)
+})
+
+test('rapid downshifts interrupt an automatic upshift and stop at first gear', () => {
+  const car = launch(156)
+  assert.equal(car.gear, 4)
+  assert.equal(car.shifting, true)
+  const speed = car.speed
+  for (const gear of [3, 2, 1]) {
+    assert.equal(car.shift(-1), true)
+    assert.equal(car.manual, true)
+    assert.equal(car.gear, gear)
+    assert.equal(car.speed, speed)
+    if (gear <= 2) assert.equal(car.rpm, spec.redline)
+  }
+  assert.equal(car.shift(-1), false)
+  assert.equal(car.gear, 1)
+  drive(car, spec.shiftSeconds / 2, gas)
+  assert.equal(car.shifting, false)
+  drive(car, 0.5, gas)
+  assert.equal(car.gear, 1)
+  assert.equal(car.rpm, spec.redline)
+  assert.ok(car.speed < speed && car.speed > speed - 1)
+  assert.equal(car.damage, 0)
+})
+
+test('both shift modes can climb through gears that still exceed redline', () => {
+  for (const manual of [true, false]) {
+    const car = launch(140)
+    assert.equal(car.shift(-1, true), false)
+    assert.equal(car.manual, false)
+    car.shift(-1)
+    car.shift(-1)
+    assert.equal(car.gear, 1)
+    if (manual) {
+      drive(car, 0.1, {})
+      assert.equal(car.shift(1), true)
+      assert.equal(car.rpm, spec.redline)
+      drive(car, 0.2, {})
+      assert.equal(car.shift(1), true)
+    } else {
+      car.toggleManual()
+    }
+    drive(car, 1, {})
+    assert.equal(car.gear, 3)
+    assert.ok(Math.abs(car.rpm - car.roadRpm(3)) < 30)
+  }
+})
+
+test('braking below the limiter restores normal rev matching and drive', () => {
+  const car = launch(130)
+  car.shift(-1)
+  assert.equal(car.rpm, spec.redline)
+  drive(car, 1, { brake: 1 })
+  assert.equal(car.gear, 2)
+  assert.ok(Math.abs(car.rpm - car.roadRpm(2)) < 100)
+  const speed = car.speed
+  drive(car, 0.3, gas)
+  assert.ok(car.speed > speed)
+  assert.ok(car.rpm < spec.redline)
 })
 
 test('braking from 100 km/h stops the car before reverse engages', () => {
