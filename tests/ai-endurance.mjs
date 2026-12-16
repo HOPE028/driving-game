@@ -51,7 +51,7 @@ for (const { id } of tracks) {
   for (const spec of CARS) {
     for (const rain of [0, 1]) {
       let previous = Infinity
-      for (const difficulty of ['easy', 'normal', 'hard']) {
+      for (const difficulty of ['easy', 'normal', 'hard', 'pro']) {
         const race = run(layoutFor(id), spec, rain, difficulty)
         if (+race.first >= previous) issues.push(race.label + ' did not improve on the easier winner')
         previous = +race.first

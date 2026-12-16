@@ -1,6 +1,6 @@
 # Velocity
 
-[Play in a WebGL 2 browser](https://hope028.github.io/driving-game/?v=rivals2). Choose a Nissan GT-R NISMO, Ferrari LaFerrari, Lamborghini Countach LPI 800-4, Lamborghini Aventador SVJ or Porsche 911 GT3 RS. Race your ghost, six AI drivers or up to two friends on one of four circuits.
+[Play in a WebGL 2 browser](https://hope028.github.io/driving-game/?v=pro1). Choose a Nissan GT-R NISMO, Ferrari LaFerrari, Lamborghini Countach LPI 800-4, Lamborghini Aventador SVJ or Porsche 911 GT3 RS. Race your ghost, six AI drivers or up to two friends on one of four circuits.
 
 **Noncommercial car assets.** See [credits, source links, modifications and license terms](CREDITS.md) before using the models. Redistribution rights are unresolved for the GT-R's Assoluto Racing source, the Aventador interior and the Porsche's CSR2 base. The Aventador exterior carries a noncommercial restriction. The Ferrari and Porsche adaptations carry ShareAlike terms.
 
@@ -25,11 +25,11 @@ Use the HTTPS game link for tilt. If your browser blocks motion, the device has 
 
 The first three courses are flat interpretations scaled to the published lap lengths. Eifelring is an original hilly layout inspired by the Nürburgring. See [circuit references](CREDITS.md#circuits).
 
-**AI race** · Select your car, circuit and weather in the garage, then choose **AI race**. Pick Easy, Normal or Hard, set 1–99 laps and choose **Vehicle contact**. You start fourth against six drivers in the same model. The clock starts at GO. Esc pauses everyone and R restarts with the same rules. Backtracking 3 m invalidates your result. Race times stay separate from time trial records and ghosts.
+**AI race** · Select your car, circuit and weather in the garage, then choose **AI race**. Pick Easy, Normal, Hard or Pro, set 1–99 laps and choose **Vehicle contact**. You start fourth against six drivers in the same model. The clock starts at GO. Esc pauses everyone and R restarts with the same rules. Backtracking 3 m invalidates your result. Race times stay separate from time trial records and ghosts.
 
 **No contact** is the default. Nearby cars turn translucent and stay visible as you drive through them. With **Cars collide**, all seven drivers can bump, spin and take damage, including when two AI cars hit each other. The game remembers your AI race setting separately from multiplayer.
 
-Rivals steer, brake and accelerate using the same vehicle physics as you. They plan braking points from the road ahead, adjust to rain and hot tires, and leave room when passing. Higher difficulties react sooner, brake later, follow more closely and commit to smaller openings.
+Rivals steer, brake and accelerate using the same vehicle physics as you. They plan braking points from the road ahead, adjust to rain and hot tires, and leave room when passing. Higher difficulties react sooner, brake later, follow more closely and commit to smaller openings. **Pro** drivers launch in about a tenth of a second, adjust their controls 60 times per second and follow the racing line without deliberate errors. In rain they wait for enough grip before pulling out to pass.
 
 **Multiplayer** · Choose a car and select **Multiplayer → Create lobby**. Send the same six-digit code or **Copy link** invitation to one or two friends. A link joins automatically with their last selected car. They can also enter the code in **Multiplayer** and press **Join**. The host chooses the circuit and weather before creating the lobby and can start with two or three drivers. Set **Race laps** to 1–99 (default 3) before the start. Guests see the same lap count, total distance and **Vehicle contact** setting.
 

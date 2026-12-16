@@ -45,7 +45,7 @@
 <link rel="stylesheet" href="tracks.css?v=combined1">
 <link rel="stylesheet" href="replay.css?v=combined1">
 <link rel="stylesheet" href="pace.css?v=combined1">
-<link rel="stylesheet" href="ai-race.css?v=rivals2">
+<link rel="stylesheet" href="ai-race.css?v=pro1">
 <link rel="stylesheet" href="mobile.css?v=combined1">
 <script type="importmap">
 {"imports":{
@@ -91,7 +91,7 @@
   "./vehicle-contact.js":"./vehicle-contact.js?v=rivals2",
   "./eifel.js":"./eifel.js?v=combined1",
   "./eifel-scenery.js":"./eifel-scenery.js?v=combined1",
-  "./ai-drivers.js":"./ai-drivers.js?v=rivals2",
+  "./ai-drivers.js":"./ai-drivers.js?v=pro1",
   "./ai-race.js":"./ai-race.js?v=rivals2",
   "./ai-view.js":"./ai-view.js?v=rivals2",
   "./cameras.js":"./cameras.js?v=combined1",
@@ -340,6 +340,7 @@
           <option value="easy">Easy</option>
           <option value="normal" selected>Normal</option>
           <option value="hard">Hard</option>
+          <option value="pro">Pro</option>
         </select>
       </label>
       <label>Laps
@@ -356,6 +357,7 @@
       <span>Drivers brake early, leave space and hesitate before passing.</span>
       <span>Drivers brake closer to corners and pass when they see an opening.</span>
       <span>Drivers brake late, hit their marks consistently and take tighter gaps.</span>
+      <span>Drivers react in about a tenth of a second and take a precise line through each turn.</span>
     </p>
     <button id="aiStart" class="primary">Start race <svg aria-hidden="true"><use href="#go"/></svg></button>
   </section>
@@ -467,6 +469,6 @@
   <p id="rotateHint">Turn your device sideways to play. If the screen stays upright, turn off rotation lock.</p>
   <button id="landscapeButton" class="primary">Go landscape</button>
 </dialog>
-<script type="module" src="main.js?v=rivals2"></script>
+<script type="module" src="main.js?v=pro1"></script>
 </body>
 </html>

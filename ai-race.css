@@ -24,7 +24,8 @@
 #aiHint span{display:none}
 #aiPanel:has([value=easy]:checked) #aiHint span:first-child,
 #aiPanel:has([value=normal]:checked) #aiHint span:nth-child(2),
-#aiPanel:has([value=hard]:checked) #aiHint span:last-child{display:inline}
+#aiPanel:has([value=hard]:checked) #aiHint span:nth-child(3),
+#aiPanel:has([value=pro]:checked) #aiHint span:last-child{display:inline}
 #aiStart{width:100%;min-width:0;height:48px;font-size:16px}
 
 /* Keep all three driving modes on the same row. */

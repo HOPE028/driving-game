@@ -7,7 +7,13 @@ export async function aiDrivingTest(page, shot = async () => {}) {
     await page.click('#aiRace')
     await page.waitForSelector('#aiContact')
     assert.equal(await page.inputValue('#aiContact'), 'off')
-    if (contact) await page.selectOption('#aiContact', 'on')
+    assert.equal(await page.inputValue('#aiDifficulty'), 'normal')
+    if (contact) {
+      await page.selectOption('#aiContact', 'on')
+      await page.selectOption('#aiDifficulty', 'pro')
+      assert.equal(await page.locator('#aiHint span:visible').count(), 1)
+      assert.match(await page.innerText('#aiHint'), /tenth of a second/)
+    }
     await page.evaluate(async () => {
       const { AIRace } = await import('./ai-race.js')
       const step = AIRace.prototype.step
@@ -58,6 +64,7 @@ export async function aiDrivingTest(page, shot = async () => {}) {
       assert.ok(result.gap > 4 && result.gap < 5.2)
       await page.keyboard.press('r')
       await page.waitForFunction(() => aiCheck.restarted)
+      assert.match(await page.textContent('#resultLaps'), /pro/i)
     } else {
       await page.evaluate(() => { aiCheck.passed = true; aiCheck.hold = false })
       await page.waitForFunction(() => aiCheck.clear)
@@ -66,4 +73,5 @@ export async function aiDrivingTest(page, shot = async () => {}) {
   }
   await page.click('#aiRace')
   assert.equal(await page.inputValue('#aiContact'), 'on')
+  assert.equal(await page.inputValue('#aiDifficulty'), 'pro')
 }

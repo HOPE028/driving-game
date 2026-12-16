@@ -290,7 +290,9 @@ function openPanel(id,condition){
     label('aiCar',game.car.spec.displayName)
     label('aiWeather',prefs.rain?'Rain':'Clear')
     el('aiLaps').value=validLaps(prefs.aiLaps)?prefs.aiLaps:defaultLaps
-    el('aiDifficulty').value=['easy','normal','hard'].includes(prefs.aiDifficulty)?prefs.aiDifficulty:'normal'
+    const difficulty=el('aiDifficulty')
+    difficulty.value=prefs.aiDifficulty
+    if(!difficulty.value)difficulty.value='normal'
     el('aiContact').value=prefs.aiContact===true?'on':'off'
   }
   if(id==='times')showTimes(condition??(mode==='garage'?'all':game.car.wetness?'wet':'dry'))

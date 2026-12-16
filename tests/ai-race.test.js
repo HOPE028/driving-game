@@ -117,7 +117,7 @@ test('a finished AI car is clear of contact even when the player drives through 
 
 test('difficulty changes launch decisions and braking distance before the first chicane', () => {
   const starts = [], brakes = []
-  for (const level of ['easy', 'normal', 'hard']) {
+  for (const level of ['easy', 'normal', 'hard', 'pro']) {
     const { field } = race('monza', level)
     const leader = field.bots[0]
     let start = 0
@@ -131,8 +131,29 @@ test('difficulty changes launch decisions and braking distance before the first 
       }
     }
   }
-  assert.ok(starts[0] > starts[1] && starts[1] > starts[2], 'launch ticks ' + starts)
-  assert.ok(brakes[0] < brakes[1] && brakes[1] < brakes[2], 'braking points ' + brakes)
+  assert.equal(starts.length, 4)
+  for (let i = 1; i < starts.length; i++) {
+    assert.ok(starts[i] < starts[i - 1], 'launch ticks ' + starts)
+    assert.ok(brakes[i] > brakes[i - 1], 'braking points ' + brakes)
+  }
+})
+
+test('the Pro field beats Hard in the same car in both dry and wet conditions', () => {
+  for (const rain of [false, true]) {
+    const times = level => {
+      const { field, player } = race('tsukuba', level, 1, rain, true)
+      for (let i = 0; i < 120 / stepSize && field.bots.some(bot => !bot.finish); i++) field.step({})
+      return field.bots.map(bot => {
+        assert.equal(bot.car.spec, player.car.spec)
+        assert.equal(bot.car.wetness, player.car.wetness)
+        assert.equal(bot.car.damage, 0)
+        assert.ok(bot.finish && !bot.finish.invalid, bot.name)
+        return bot.finish.elapsed
+      }).sort((a, b) => a - b)
+    }
+    const hard = times('hard'), pro = times('pro')
+    assert.ok(pro.every((elapsed, i) => elapsed < hard[i]), 'finishing times ' + pro + ' vs ' + hard)
+  }
 })
 
 // A conservative stand-in at the keyboard steers at 10 Hz. All seven

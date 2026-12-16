@@ -10,7 +10,8 @@ const mix=(x,y,f)=>x+(y-x)*f
 const levels={
   easy:   {corner:5.1,brake:4.5,gas:.73,line:.51,error:.65,reaction:.51,gap:.58,attack:.6},
   normal: {corner:7,brake:6.4,gas:.93,line:.78,error:.36,reaction:.31,gap:.4,attack:1},
-  hard:   {corner:8.5,brake:8.2,gas:1,line:1,error:.16,reaction:.19,gap:.26,attack:1.45}
+  hard:   {corner:8.5,brake:8.2,gas:1,line:1,error:.16,reaction:.19,gap:.26,attack:1.45},
+  pro:    {corner:9.6,brake:8.95,gas:1,line:1,error:0,reaction:.085,gap:.22,attack:1.6}
 }
 
 // Faster qualifiers don't always have the best launches or braking technique.
@@ -52,6 +53,12 @@ function course(track){
 // pass includes turns reached by braking before the start/finish line.
 function speedPlan({n,ds,points},car,skill,corner,brake){
   const plan=new Float32Array(n)
+  const pro=skill===levels.pro
+  // Keep each Pro driver's strengths, with much less variation in pace.
+  if(pro){
+    corner=mix(1,corner,.2)
+    brake=mix(1,brake,.2)
+  }
   const grip=car.wetness ? .68 : 1
   const lateral=skill.corner*corner*grip*(car.spec.tireMu/1.08)**.72
   const decel=skill.brake*brake*grip*car.spec.brakeMu/1.25
@@ -64,13 +71,13 @@ function speedPlan({n,ds,points},car,skill,corner,brake){
     const load=clamp(1+Math.min(0,p.curvatureY||0)*v2/9.81,.68,1)
     const downhill=9.81*Math.max(0,-(p.grade??0))
     const bend=Math.abs(p.curve)
-    // On a descent, keep a margin to change lanes without spending all
-    // the grip holding speed. Budget braking and cornering together on
-    // hills. The flatter circuits use the original constant brake plan.
+    // Pro budgets braking and turning together even on flat circuits
+    // and leaves room to correct the line through fast sweepers.
     const cornering=Math.max(.8*lateral*load,lateral*load-.75*downhill)
-    const turning=p.grade==null?0:clamp(v2*bend/(lateral*load))
+    const reserve=pro ? .085*clamp((.012-bend)*120) : 0
+    const turning=pro||p.grade!=null ? clamp(v2*bend/(lateral*load)) : 0
     const braking=decel*load*Math.sqrt(1-.8*turning*turning)-downhill
-    v2=Math.min(v2+2*braking*ds,cornering/Math.max(.001,bend))
+    v2=Math.min(v2+2*braking*ds,cornering*(1-reserve)/Math.max(.001,bend))
     plan[k]=Math.sqrt(v2)
   }
   return plan
@@ -92,7 +99,10 @@ class Driver{
     this.color=color
     this.seat=seat
     this.skill=skill
+    this.pro=skill===levels.pro
+    this.interval=this.pro?2:4 // 60 or 30 decisions per second at 120 Hz
     this.attack=skill.attack*passing
+    this.passSpeed=(this.pro?1.5:.65)/this.attack
     this.release=Math.round(skill.reaction*reaction/stepSize)
     const car=this.car=new Vehicle(player.car.spec,player.car.suspension.centers)
     car.wetness=player.car.wetness
@@ -110,7 +120,7 @@ class Driver{
 
   // Reserve opposite sides through a bend. A third driver queues until
   // a lane opens. Only the initiating driver decides when to tuck back in.
-  traffic(entries,limit,time){
+  traffic(entries,limit,time,canPass){
     const {road,track}=this.trial,{speed,spec}=this.car
     const cushion=6+this.skill.gap*speed
     let free=Infinity,ahead=null,nearest=Infinity,low=-limit,high=limit
@@ -153,8 +163,8 @@ class Driver{
     if(ahead){
       const closing=speed-ahead.car.speed
       const offset=road.lateral-ahead.trial.road.lateral
-      if(!this.passing&&!ahead.passing&&time>Math.max(this.cooldown,ahead.cooldown)&&nearest<cushion+Math.max(4,closing*1.6)
-        &&(closing>.65/this.attack||nearest<8.5&&Math.abs(offset)>2)){
+      if(canPass&&!this.passing&&!ahead.passing&&time>Math.max(this.cooldown,ahead.cooldown)&&nearest<cushion+Math.max(4,closing*1.6)
+        &&(closing>this.passSpeed||nearest<8.5&&Math.abs(offset)>2)){
         this.passing=ahead
         ahead.passing=this
         this.attacking=true
@@ -177,27 +187,39 @@ class Driver{
   }
 
   drive(route,entries,time){
-    const {car,trial,input,plan,skill}=this,{speed,spec}=car
+    const {car,trial,input,plan,skill,pro}=this,{speed,spec}=car
     const {points,n,ds}=route,s=trial.road.s
-    const look=3.8+speed*.61
+    const look=3.8+speed*(pro ? .68 : .61)
     const aim=(s+look)/ds,index=Math.floor(aim),f=aim-index
     const a=points[index%n],b=points[(index+1)%n]
     const phase=time*.59+this.seat*2.37
     const margin=Math.min(a.halfWidth,trial.road.halfWidth)-1.65
     const setup=clamp((trial.raceDistance-4)/60)
     const prior=this.target
-    this.target=mix(lane(this.seat),skill.line*a.line+skill.error*Math.sin(phase),setup)
-    this.traffic(entries,margin,time)
-    const shift=(speed>40?1.65:3.1)*4*stepSize
+    const line=pro?mix(a.line,b.line,f):a.line
+    this.target=mix(lane(this.seat),skill.line*line+skill.error*Math.sin(phase),setup)
+    // In rain, check grip here, at turn-in and another 0.8 seconds into
+    // the pass. Leave room to change lanes below 4 m/s² of cornering.
+    let canPass=true
+    if(pro&&car.wetness){
+      const here=points[Math.floor(s/ds)%n]
+      const ahead=points[Math.floor(aim+speed*.8/ds)%n]
+      const bend=Math.max(Math.abs(here.curve),Math.abs(a.curve),Math.abs(ahead.curve))
+      canPass=bend*speed*speed<4
+    }
+    this.traffic(entries,margin,time,canPass)
+    const shift=(speed>40?1.65:3.1)*this.interval*stepSize
     this.target=clamp(this.target,prior-shift,prior+shift)
     const dx=car.x-mix(a.x,b.x,f)-a.nx*this.target
     const dz=car.z-mix(a.z,b.z,f)-a.nz*this.target
-    const error=Math.atan2(dx,dz)-car.yaw
+    const slip=pro ? .12*clamp(car.driftAngle,-.12,.12)*clamp((speed-8)/16) : 0
+    const error=Math.atan2(dx,dz)-car.yaw+slip
     // Pure pursuit, compensating for the speed-sensitive steering lock.
     const grip=car.wetness ? .74 : 1
     const lock=Math.min(spec.steeringLock,Math.atan(12*grip*spec.wheelbase/(speed*speed+36))+.053)
     const curve=2*Math.sin(error)/look
-    input.steer=clamp(curve*(spec.wheelbase+.002*speed*speed/grip)/lock,-1,1)
+    const understeer=pro ? .003 : .002
+    input.steer=clamp(curve*(spec.wheelbase+understeer*speed*speed/grip)/lock,-1,1)
 
     const start=s/ds,end=(s+4+speed*.26)/ds
     let target=Infinity
@@ -205,7 +227,7 @@ class Driver{
     // The same tires must last the entire race. Begin braking earlier
     // and back off through bends as the hotter axle loses grip.
     const heat=clamp((Math.max(car.frontTemp,car.rearTemp)-93)/50)
-    const reserve=1-.18*heat-.06*skill.error*(1+Math.sin(phase*.61))
+    const reserve=1-(pro ? .16 : .18)*heat-.06*skill.error*(1+Math.sin(phase*.61))
     target=Math.min(this.pace,target*reserve)
     // Leave some of the tire budget for steering. On a fast sweeper,
     // continuing to accelerate at full lock can carry the car into runoff.
@@ -214,8 +236,8 @@ class Driver{
     if(edge&&speed>16){
       // Keep side force available for the steering correction. Stamping
       // on the brakes here can send a car wide through a downhill curve.
-      const correction=trial.road.grade==null?0:Math.abs(input.steer)
-      target=Math.min(target,speed-1.9*edge*(1-.65*correction))
+      const correction=pro ? .85 : trial.road.grade==null?0:.65
+      target=Math.min(target,speed-1.9*edge*(1-correction*Math.abs(input.steer)))
     }
     const delta=target-speed
     input.throttle=skill.gas*clamp(.17+delta*.46)*(1-.87*demand)
@@ -253,7 +275,7 @@ export class AIField{
     for(const bot of this.bots){
       if(bot.finish)continue
       const age=this.ticks-bot.release
-      if(age>=0&&age%4===0)bot.drive(this.route,this.entries,this.ticks*stepSize)
+      if(age>=0&&age%bot.interval===0)bot.drive(this.route,this.entries,this.ticks*stepSize)
     }
     const player=this.local.trial
     const racing=player.beginStep(input)
