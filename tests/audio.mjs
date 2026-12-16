@@ -9,7 +9,7 @@ export async function audioTest(page) {
     const track = await import('./layout.js')
     const car = new Vehicle(CARS.find(s => s.id === 'r35'))
     const trial = new TimeTrial(car, track)
-    const rate = 48000, duration = 31
+    const rate = 48000, duration = 35
     const ctx = new OfflineAudioContext(2, rate * duration, rate)
     const audio = new MotorAudio()
     const pops = new MotorAudio()
@@ -41,6 +41,18 @@ export async function audioTest(page) {
       Math.random = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 2 ** 32
       try {
         if (!t) audio.build(ctx)
+        if (t >= 31) {
+          // Idle inside, then hold a light-load cruise through two camera
+          // changes. Road noise is most exposed with the throttle backed off.
+          if (t === 31) car.reset()
+          if (t === 32) {
+            car.gear = 6
+            car.rpm = 5100
+            car.speed = car.rpm / car.rpmPerMps(6)
+            car.throttle = .25
+          }
+          return audio.update(car, 1, t < 33 || t >= 34)
+        }
         if (t >= 27) {
           // A forced third-to-second shift with both pedals released.
           if (t === 27 || t === 29) {
@@ -180,17 +192,29 @@ export async function audioTest(page) {
       return +(levels[35] - levels[4]).toFixed(2)
     }
     const presence = start => total(powers(start, 720, 1680))
-    // The exhaust is centered. The difference between channels isolates
-    // stereo noise from intake, road and wind during the 6,900 RPM hold.
+    // The centered exhaust cancels, exposing stereo intake, road and wind.
     const sideLevel = start => {
       let power = 0
       for (let i = start * rate; i < (start + .5) * rate; i++)
         power += ((channels[0][i] - channels[1][i]) / 2) ** 2
       return db(power / (.5 * rate))
     }
+    // Noise baked into the exhaust itself cancels in sideLevel. Compare
+    // the same point in successive four-stroke cycles at a steady 6,900 RPM.
+    function cycleVariation(start) {
+      const cycle = Math.round(rate * 120 / 6900)
+      let residual = 0, power = 0
+      for (const samples of channels) {
+        for (let i = start * rate + cycle; i < (start + .5) * rate; i++) {
+          residual += (samples[i] - samples[i - cycle]) ** 2
+          power += samples[i] ** 2
+        }
+      }
+      return db(residual / power)
+    }
     const revLevels = (s, downshift) => ({
       midDb:level(s+.5, s+1), upperDb:level(s+1.5, s+2), highDb:level(s+2.5, s+3),
-      sideDb:sideLevel(s+2.5),
+      sideDb:sideLevel(s+2.5), cycleVariationDb:cycleVariation(s+2.5),
       trebleRatioDb:db(total(powers(s+2.5,3000,8000)) / total(powers(s+2.5,40,2960))),
       presenceRiseDb:db(presence(s+2.5) / presence(s+.5)), limiterDb:level(s+3.25, s+4),
       steadyDepth:pulseDepth(s+2.2), powerDepth:pulseDepth(s+3.2), liftDepth:pulseDepth(downshift+.5)
@@ -203,7 +227,9 @@ export async function audioTest(page) {
       pavementDb:level(12.25,12.75), grassDb:level(13.25,13.75), gravelDb:level(14.25,14.75),
       gravelTrebleDb:db(total(powers(14.25,3200,6400)) / total(powers(13.25,3200,6400))),
       leftKerbDb:+balance(15.25).toFixed(2), rightKerbDb:+(-balance(16.25)).toFixed(2),
-      returnDb:level(17.25,17.75), chase:revLevels(18,27), cockpit:revLevels(22,29)
+      returnDb:level(17.25,17.75), chase:revLevels(18,27), cockpit:revLevels(22,29),
+      cabinIdleSideDb:sideLevel(31.5), cruiseSideDb:sideLevel(32.5),
+      outsideSideDb:sideLevel(33.5), reentrySideDb:sideLevel(34.5)
     }
     for (const view of [result.chase, result.cockpit]) {
       // The last 700 RPM should still get louder in both views, even
@@ -218,8 +244,11 @@ export async function audioTest(page) {
     }
     // Catch both noisy stereo airflow and bright distortion on the
     // centered engine. The loudness and limiter checks above still apply.
-    if (!(result.cockpit.sideDb < -21 && result.cockpit.trebleRatioDb < -25))
-      throw Error('Excess cabin noise at high RPM ' + JSON.stringify(result.cockpit))
+    if (!(Math.max(result.cockpit.sideDb, result.cabinIdleSideDb, result.cruiseSideDb,
+          result.reentrySideDb) < -60 && result.outsideSideDb > -35 &&
+          result.cockpit.cycleVariationDb < -10 && result.cockpit.trebleRatioDb < -25 &&
+          level(31.5,32) > -35 && level(34.5,35) > -23))
+      throw Error('Unexpected cabin or exterior sound ' + JSON.stringify(result))
     if (!(peak < .87 && result.accelerationDb > result.idleDb && result.mutedDb < -80 &&
           result.popDb > -32 && result.cabinPopDb < result.popDb && result.mutedPopDb < -80 &&
           result.bankToFiringDb > -9 && result.screechHz >= 1700 && result.screechHz < 2450 &&

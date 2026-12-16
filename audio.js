@@ -17,31 +17,36 @@ function noiseBuffer(ctx) {
 
 // A two-second loop at 3,600 rpm. Six uneven-strength pulses per 720°
 // cycle give the full exhaust note plus the slower beat of each bank.
-// The pressure wave decays across the next firing. Varying the arrival
-// time, shape and amplitude keeps the higher orders from sounding rigid.
+// Store the outside and inside notes on one playback clock so changing
+// cameras can crossfade mid-rev without restarting the firing sequence.
 function exhaustBuffer(ctx) {
   const n = ctx.sampleRate * 2
-  const buffer = ctx.createBuffer(1, n, ctx.sampleRate)
-  const out = buffer.getChannelData(0)
+  const buffer = ctx.createBuffer(2, n, ctx.sampleRate)
+  const outside = buffer.getChannelData(0), inside = buffer.getChannelData(1)
   const cylinders = [1.09, .59, .62, .48, 1.03, .37]
   const period = n / 360
-  let timing = 0
-  for (let i = 0; i < 360; i++) {
-    timing = timing * .72 + .052 * random()
-    const start = Math.round((i + timing + .095 * (i % 2)) * period)
-    const level = cylinders[i % 6] * (.89 + .27 * random())
-    const frequency = 2 * Math.PI * (.86 + .09 * random())
-    const ring = 2 * Math.PI * (3.15 + .48 * random())
+  function fire(out, start, level, frequency, ring, turbulent) {
     let air = 0
     for (let j = 0; j < period * 4; j++) {
       const t = j / period
       const pop = Math.sin(frequency*t) * Math.exp(-2.55*t)
       const body = Math.sin(Math.PI*t) * Math.exp(-1.18*t)
-      // A brief resonant rasp with a turbulent tail rides each pulse.
-      air += .12 * (random() - air)
+      if (turbulent) air += .12 * (random() - air)
       const bite = (.24 * Math.sin(ring*t) + .85 * air) * Math.exp(-3.35*t)
       out[(n + start + j) % n] += level * (.51 * pop + .34 * body + bite)
     }
+  }
+  let timing = 0
+  for (let i = 0; i < 360; i++) {
+    timing = timing * .72 + .052 * random()
+    const beat = i + .095 * (i % 2), cylinder = cylinders[i % 6]
+    const volume = random(), pitch = random(), rasp = random()
+    fire(outside, Math.round((beat + timing) * period), cylinder * (.89 + .27 * volume),
+      2 * Math.PI * (.86 + .09 * pitch), 2 * Math.PI * (3.15 + .48 * rasp), true)
+    // Keep the bank rhythm through the cabin, with less pulse scatter
+    // and none of the broadband turbulence riding each exhaust pulse.
+    fire(inside, Math.round((beat + .27 * timing) * period), cylinder * (.89 + .13 * volume),
+      2 * Math.PI * (.86 + .03 * pitch), 2 * Math.PI * (3.15 + .15 * rasp), false)
   }
   return buffer
 }
@@ -246,8 +251,14 @@ export class MotorAudio {
     this.profile = undefined
     this.v6 = exhaustBuffer(ctx)
     this.engineIn = filter(ctx, 'highpass', 39, 0)
+    this.v6In = ctx.createChannelSplitter(2)
+    this.v6Outside = ctx.createGain()
+    this.v6Inside = ctx.createGain()
+    this.v6Inside.gain.value = 0
+    this.v6In.connect(this.v6Inside, 1).connect(this.engineIn)
     this.engineTap = ctx.createGain()
-    this.engine = voice(this.v6, 'lowpass', 800, 0, [this.engineTap, this.engineIn], this.presence)
+    this.engine = voice(this.v6, 'lowpass', 800, 0,
+      [this.engineTap, this.v6In, this.v6Outside, this.engineIn], this.presence)
     this.intake = voice(this.noise, 'bandpass', 500, 2.2, null, this.presence)
     this.resonance = voice(this.noise, 'bandpass', 100, 1.8)
     this.gears = voice(null, 'lowpass', 3200)
@@ -269,7 +280,7 @@ export class MotorAudio {
     src.buffer = profile ? bankBuffer(ctx, profile) : this.v6
     src.loop = true
     const tap = ctx.createGain()
-    src.connect(tap).connect(this.engineIn)
+    src.connect(tap).connect(profile ? this.engineIn : this.v6In)
     const old = this.engine.source, oldTap = this.engineTap
     const t = ctx.currentTime
     oldTap.gain.setTargetAtTime(0, t, .003)
@@ -403,6 +414,8 @@ export class MotorAudio {
     const jitter = idle * (.013 * Math.sin(t * 12) + .009 * random())
     const exterior = cockpit ? .62 : 1
     track(this.cabin.frequency, cockpit ? 2250 : 8500, t, .055)
+    track(this.v6Outside.gain, cockpit ? 0 : 1, t)
+    track(this.v6Inside.gain, cockpit ? 1 : 0, t)
     const roll = clamp(speed / 14)
     const pull = load * (.34 + .66*rev)
     // Build exhaust and intake level through the upper half of the rev
@@ -432,26 +445,26 @@ export class MotorAudio {
     const pressure = .23 + rev*.23 + load*.67 + .10*overrun
     track(this.engine.gain, drive * limit * pressure * (1 + .77*rise), t, responseTime)
 
-    // Intake roar opens with the throttle. Boost follows with a lag and
-    // the much quieter transmission whine follows road speed in gear.
+    // Fade the continuous white-noise loops out inside the car. Leave
+    // boost release, tire slip and surface sounds tied to driving events.
     track(this.intake.tone.frequency, 290 + rev*(profile?.intake ?? 700), t)
-    const airflow = .065*rev + pull*(cockpit ? .16 : profile ? .43 : .68)
+    const airflow = cockpit ? 0 : .065*rev + pull*(profile ? .43 : .68)
     track(this.intake.gain, drive * airflow * (1 + .51*rise) * (cut ? .37 : 1), t, responseTime)
     track(this.resonance.tone.frequency, 88 + 47*rev, t)
-    track(this.resonance.gain, (.33 + .6*pull + .22*rev + .14*overrun) * (cut ? .36 : 1), t, responseTime)
+    track(this.resonance.gain, cockpit ? 0 : (.33 + .6*pull + .22*rev + .14*overrun) * (cut ? .36 : 1), t, responseTime)
     track(this.gears.source.frequency, gear < 0 ? 190 + speed*57 : rpm*(profile?.whine ?? .234), t)
     track(this.gears.gain, roll * (gear < 0 ? .022 : .002 + .003*load), t)
     track(this.spool.tone.frequency, 900 + 2220 * this.boost, t)
-    track(this.spool.gain, this.boost * .095 * exterior, t)
+    track(this.spool.gain, cockpit ? 0 : this.boost * .095, t)
     track(this.vent.tone.frequency, 870 + 2150 * this.boost, t, .058)
     track(this.vent.gain, relief * .22 * exterior, t, .055)
 
     const loose = this.surfaces.update(car, t)
     const airspeed = clamp(speed/70)
     track(this.rush.tone.frequency, 290 + 930 * airspeed * exterior, t, .1)
-    track(this.rush.gain, .39 * airspeed ** 1.25, t, .1)
+    track(this.rush.gain, cockpit ? 0 : .39 * airspeed ** 1.25, t, .1)
     track(this.road.tone.frequency, 260 + 540 * airspeed + 620 * car.wetness, t)
-    track(this.road.gain, roll * (.22 + .23*airspeed) * grip, t)
+    track(this.road.gain, cockpit ? 0 : roll * (.22 + .23*airspeed) * grip, t)
 
     const dry = 1 - .65 * car.wetness
     this.updateTires(car, t, roll * (1 - .98*loose) * dry * exterior, airspeed)
