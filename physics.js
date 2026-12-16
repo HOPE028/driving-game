@@ -46,13 +46,14 @@ function lateral(side, along, stiffness, soft) {
 
 // Relative displacement of the surface under the tread. Keep this
 // separate from peak grip so painted kerbs never behave like loose soil.
+// Firm gravel lets the tread bite without winding on excessive steering lock.
 function softness(patch) {
-  return patch?.surface === 'gravel' ? 1 : patch?.surface === 'grass' ? .48 : 0
+  return patch?.surface === 'gravel' ? .10 : patch?.surface === 'grass' ? .48 : 0
 }
 
 // Tune sand drag independently of steering and wheelspin.
 function plowFactor(patch, soft) {
-  return patch?.surface === 'gravel' ? .85 : soft
+  return patch?.surface === 'gravel' ? .50 : soft
 }
 
 // A tire on the shoulder or kerb still adds rolling resistance when
@@ -463,8 +464,12 @@ export class Vehicle {
     const usedR = fxR * rearLong < 0 ? fxR / brakingScale : fxR
     // A turned front tire still pushes loose material sideways as it spins.
     const frontLoss = (spinGripLoss - .15 * softF * fast) * spinF
+    // Spinning rears also push gravel sideways. Keep some lateral force
+    // through a powered turn, especially with traction control off.
+    const rearGravel = (patches[2]?.surface === 'gravel' ? .5 : 0) + (patches[3]?.surface === 'gravel' ? .5 : 0)
+    const rearLoss = (spinGripLoss - .15 * rearGravel) * spinR
     const fyF = latF * Math.sqrt(Math.max(0, frontMax ** 2 - usedF ** 2)) * (1 - frontLoss)
-    const fyR = latR * Math.sqrt(Math.max(0, rearMax ** 2 - usedR ** 2)) * (1 - spinGripLoss * spinR)
+    const fyR = latR * Math.sqrt(Math.max(0, rearMax ** 2 - usedR ** 2)) * (1 - rearLoss)
     // Simulate feathering the handbrake once the rear breaks away. Straight
     // pulls still lock the wheels. Ease the assist out more slowly than the
     // lever releases so the wheels cannot briefly lock again on release.

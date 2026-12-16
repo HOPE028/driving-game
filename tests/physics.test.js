@@ -13,8 +13,8 @@ function drive(car, seconds, input, grip = 1, grade = 0) {
   for (let tick = 0; tick < Math.round(seconds / dt); tick++) car.step(dt, input, grip, grade)
 }
 
-function launch(targetKph) {
-  const car = new Vehicle(spec)
+function launch(targetKph, model = spec) {
+  const car = new Vehicle(model)
   for (let tick = 0; tick < 40 / dt && kph(car) < targetKph; tick++) car.step(dt, gas)
   assert.ok(kph(car) >= targetKph)
   return car
@@ -392,10 +392,17 @@ test('drifts heat the rear tires, then both axles cool while parked', () => {
   assert.ok(car.frontTemp < frontTemp && car.rearTemp < rearTemp)
 })
 
-test('loose surfaces lengthen braking and pull toward the tire pair in the runoff', () => {
+for (const model of CARS) test(model.id + ' accelerates and brakes more slowly on gravel and pulls toward the runoff', () => {
+  const road = new Vehicle(model), gravel = new Vehicle(model)
+  gravel.tireContacts.fill({ surface: 'gravel', grip: runoffGrip.gravel })
+  drive(road, 2, gas)
+  drive(gravel, 2, gas, runoffGrip.gravel)
+  const fraction = gravel.speed / road.speed
+  assert.ok(fraction > .55 && fraction < .8, 'gravel launch relative to asphalt: ' + fraction)
+
   const distances = {}
   for (const [surface, grip] of Object.entries({ asphalt: 1, ...runoffGrip })) {
-    const car = launch(100)
+    const car = launch(100, model)
     const patch = { surface, grip }
     car.tireContacts.fill(patch)
     const start = car.z
@@ -405,21 +412,24 @@ test('loose surfaces lengthen braking and pull toward the tire pair in the runof
     distances[surface] = start - car.z
     if (surface === 'asphalt') continue
     for (const side of [-1, 1]) {
-      const split = launch(68)
+      const split = launch(68, model)
       split.tireContacts = side > 0 ? [patch, null, patch, null] : [null, patch, null, patch]
       drive(split, .5, {}, (1 + grip) / 2)
       assert.ok(split.vx * side > .04 && split.yawRate * side < 0)
     }
   }
   assert.ok(distances.grass > distances.asphalt * 1.5)
-  assert.ok(distances.gravel > distances.grass * 1.1)
+  assert.ok(distances.gravel > distances.asphalt * 1.2 && distances.gravel < distances.asphalt * 1.5)
 })
 
 // Exercise both the uniform grip input and the circuit's actual tire contacts.
-for (const [surface, grip] of [[null, .46], [null, .55], ...Object.entries(runoffGrip)]) {
-  test(`a held turn on ${surface || grip + ' grip'} builds speed without alternating stall and spin`, () => {
+for (const [model, surface, grip] of [
+  [spec, null, .46], [spec, null, .55], [spec, 'grass', runoffGrip.grass],
+  ...CARS.map(model => [model, 'gravel', runoffGrip.gravel]),
+]) {
+  test(`${model.id} builds speed in a held turn on ${surface || grip + ' grip'} without stalling or spinning`, () => {
     for (const wetness of [0, 1]) for (const tc of [false, true]) {
-      const car = new Vehicle(spec)
+      const car = new Vehicle(model)
       car.tc = tc
       car.wetness = wetness
       car.reset()
@@ -429,12 +439,14 @@ for (const [surface, grip] of [[null, .46], [null, .55], ...Object.entries(runof
         car.step(dt, { ...gas, steer: 1 }, grip)
         peak = Math.max(peak, kph(car))
         assert.ok(kph(car) > peak - 2)
-        assert.ok(Math.abs(car.yawRate) < 1)
+        // More grip allows tighter circles at speed. Still reject a spin.
+        assert.ok(Math.abs(car.yawRate) < (surface === 'gravel' ? 1.15 : 1))
       }
-      assert.ok(kph(car) > (surface === 'gravel' ? 16 : wetness ? 23 : 30))
       const cornerSpeed = kph(car)
+      const spinning = surface === 'gravel' && !tc && model.drivetrain === 'RWD'
+      assert.ok(cornerSpeed > (spinning ? 18 : wetness ? 23 : 30))
       drive(car, 3, gas, grip)
-      assert.ok(kph(car) > cornerSpeed + (surface === 'gravel' ? 7 : 15))
+      assert.ok(kph(car) > cornerSpeed + 15)
       assert.ok(Math.abs(car.driftAngle) < .05)
     }
   })

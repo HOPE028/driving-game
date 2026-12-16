@@ -61,7 +61,7 @@ function kerbHeight(x, z, {start, end}) {
 }
 
 // Peak traction relative to dry pavement. Gravel is the loose sand trap.
-export const runoffGrip = { grass: .42, gravel: .29 };
+export const runoffGrip = { grass: .42, gravel: .70 };
 const mix = (a,b,t) => a + (b - a) * t;
 
 // s, track half-width, left and right wall offsets. Provide extra runoff

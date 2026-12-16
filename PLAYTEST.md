@@ -44,7 +44,21 @@ I listened to recorded first- and second-gear pulls and compared both mixes with
 
 I checked the shift selectors in Driving settings at desktop and phone widths. The [browser test](tests/browser.mjs) drives with K up and J down, checks that swapping the pair survives a reload, assigns E and Q, reloads, then checks the HUD and drives with the saved keys. The old pair stops shifting after remapping.
 
-## Grass and sand handling
+## Gravel recovery across all five cars
+
+In the [Tsukuba recovery test](tests/session.test.js) each car starts stationary on gravel at 1,688 m, 10.5 m left of center. The driver holds full throttle and 35% right steering until all four tires reach full-grip pavement. These are fixed-step Node simulations with dry tires and traction control on.
+
+| Car | Rejoin before | Rejoin after | Speed on rejoining |
+| --- | ---: | ---: | ---: |
+| GT-R | 4.37 s | 2.48 s | 52.5 km/h |
+| LaFerrari | 4.95 s | 2.54 s | 45.8 km/h |
+| Countach | 4.23 s | 2.44 s | 55.3 km/h |
+| Aventador | 4.13 s | 2.40 s | 57.4 km/h |
+| GT3 RS | 4.97 s | 2.55 s | 43.8 km/h |
+
+All five also rejoined without damage in rain and with traction control off. The tune combines 70% peak grip with less drag and less slip under power. In the 68 km/h turn below, the cars changed course by 67–77% as much as on asphalt. In the [braking test](tests/physics.test.js), stopping from 100 km/h took about 31% more distance on gravel.
+
+## Earlier grass and sand handling
 
 I started in second gear at 68 km/h and held full throttle and right steering for 0.85 seconds. The [repeatable turn test](tests/session.test.js) checks all four contact patches throughout. Slip measures the angle between the car's nose and its direction of travel. Course change measures how much the velocity vector turned. These dry runs used traction control.
 
@@ -56,7 +70,7 @@ I started in second gear at 68 km/h and held full throttle and right steering fo
 
 In Chrome I eased back to 13% throttle and steered toward the track center after the turn. The GT-R returned to pavement without damage from grass and sand in the dry, in rain and with traction control off in the dry. The sand run reached pavement 3.1 seconds after the start in the dry and 5.6 seconds in rain. At 1280 × 720 a full dry keyboard lap took 85.37 seconds, saved a ghost and averaged 60.0 FPS with a 95th percentile frame time of 18.0 ms.
 
-The model treats grip, tire slip and rolling resistance separately. References include [iRacing's off-track changes](https://support.iracing.com/support/solutions/articles/31000172086-2024-season-1-release-notes-2023-12-05-04-) and [research on tire forces in dry sand](https://www.sciencedirect.com/science/article/pii/S0022489814000640). The grip values of 42% for grass and 29% for sand relative to pavement are gameplay estimates. The simulation does not model individual grains or permanent ruts.
+The model treats grip, tire slip and rolling resistance separately. References include [iRacing's off-track changes](https://support.iracing.com/support/solutions/articles/31000172086-2024-season-1-release-notes-2023-12-05-04-) and [research on tire forces in dry sand](https://www.sciencedirect.com/science/article/pii/S0022489814000640). These earlier runs used estimated peak grip of 42% for grass and 29% for sand relative to pavement. The simulation does not model individual grains or permanent ruts.
 
 ## Upper RPM volume in chase and cockpit
 
