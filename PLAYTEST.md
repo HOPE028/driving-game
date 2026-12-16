@@ -2,6 +2,30 @@
 
 The game ran in locally installed Chrome with an Apple M3 Metal renderer at a 1440 × 900 CSS viewport. These results describe this machine, build and workload. The game can reduce internal resolution to protect frame rate. Tests used a fresh browser profile.
 
+## Steering, speed cues and frame pacing
+
+[BeamNG.drive](https://www.beamng.com/game/news/patch/beamng-drive-v0-25/) describes countersteering assistance for keyboard and gamepad inputs. [Gran Turismo 7](https://www.gran-turismo.com/us/gt7/manual/drivingoption/05) separates chase response from the camera's pivot. [iRacing](https://support.iracing.com/support/solutions/articles/31000133498-active-roll-axis-cockpit-view) allows blending the driver's gaze toward the direction of travel. These are design references. The response times, viewing angles and gains below are estimates for this game.
+
+I checked [Nissan Japan's 2020 GT-R NISMO onboard at Tsukuba](https://www.youtube.com/watch?v=EBNuvmmrgq0). At 2.20, 3.80 and 4.40 seconds on the embedded lap timer, the wheel's red stripe moves progressively clockwise into Turn 1. The center display and mirror stay about the same size. At 12.37 and 17.48 seconds the driver adds left lock. This is a cabin-mounted camera on a flying lap, so I used the footage to judge the sequence of motion and stability of the view. It doesn't provide a target steering ratio or a comparable standing-start lap time.
+
+I compared build `a39321c` with the revision using the same five car specifications. For each car I held one steering input for two seconds on flat pavement. The 120 cases per car combine dry and wet roads, 50/80/100/180/240 km/h starts, 0/20/100% throttle and 10/25/50/100% left steering. I chose the first gear below 90% of redline at each starting speed, with automatic shifting and both aids enabled. A reversal means the front wheels steered right by more than 0.02 radians during the hold. The last two columns show the minimum angle of the **cockpit wheel** after the first half second in the dry 100 km/h full-left coasting test.
+
+| Car | Reversals before | Reversals after | Wheel before | Wheel after |
+| --- | ---: | ---: | ---: | ---: |
+| GT-R | 24 | 1 | −32.7° | +8.9° |
+| LaFerrari | 21 | 0 | −22.4° | +8.1° |
+| Countach | 20 | 0 | −31.4° | +3.3° |
+| Aventador | 18 | 0 | −27.4° | +6.7° |
+| GT3 RS | 22 | 0 | −28.6° | +4.6° |
+
+The remaining reversal was a wet, full-lock GT-R turn coasting from 50 km/h. At 100 km/h a one-second full-throttle turn moved the GT-R 2.98 m sideways, down from 3.14 m. A 100 ms coasting tap still moved it 1.05 m after one second. The [steering tests](tests/steering.test.js) also exercise release and deliberate countersteering. An early low-speed tune impaired recovery on very slippery surfaces. The prediction now fades with available traction.
+
+The old chase lens widened so quickly that the 50 m board at Turn 1 shrank from 8.80 to 8.45 projected pixels during the GT-R's first 14.76 m. With a fixed lens it grows from 7.91 to 8.67 pixels at 1280 × 720. The [camera tests](tests/driving-motion.test.js) check growth for every car, verify each cockpit eye point and simulate 60, 90, 120 and 144 Hz displays. At 160 km/h a 144 Hz renderer sampling 120 Hz physics directly repeats about 24 poses per second. Interpolation advances 30.86 cm per frame after startup. It costs one 8.33 ms tick of visual delay relative to simulation time. Lap timing and network packets still use the completed physics tick.
+
+The [tire sound tests](tests/tire-audio.test.js) check the existing noise and squeal gain controls on all five cars. A seeded 48 kHz [Chrome audio render](tests/audio.mjs) of the GT-R peaked at −1.32 dBFS. These checks measure signal levels and transitions. They cannot establish how clearly a driver will hear grip changes on different speakers.
+
+I inspected separate chase and cockpit captures at 6.0 s and 10.5 s in the dry Tsukuba run. For timing I ran the [browser lap](tests/browser.mjs) without screenshots at 1280 × 720 in Chrome on Apple M3 Metal. Both runs saved a valid ghost. The GT-R completed the lap in 85.58 s before and 85.01 s after. Average FPS was 59.3 and 58.4 respectively. The 95th percentile frame interval rose from 18.0 to 18.9 ms, with 24 and 46 intervals above 34 ms. Machine load varied substantially between runs, so this comparison cannot isolate a rendering regression. The changes add no render passes, geometry or audio nodes.
+
 ## Raised kerbs and individual wheel contact
 
 The [kerb tests](tests/kerbs.test.js) compare the visible triangles on all three circuits to the tire and shadow height queries. The [suspension checks](tests/suspension.test.js) cover asymmetric wheel positions, individual corners, rebound, resets and pose reconstruction.

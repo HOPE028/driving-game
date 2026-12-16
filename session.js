@@ -55,13 +55,13 @@ export class TimeTrial {
     const c=this.car
     this.frames.push(Math.round(c.x*100),Math.round(c.z*100),Math.round(c.yaw*1000))
   }
-  replay(out){
+  replay(out,ticks=this.ticks){
     const f=this.ghost
-    if(!this.running||!f.length||this.elapsed>this.best)return false
-    const i=this.ticks/cadence|0, a=3*i, b=Math.min(a+3,f.length-3)
+    if(!this.running||!f.length||ticks*stepSize>this.best)return false
+    const i=ticks/cadence|0, a=3*i, b=Math.min(a+3,f.length-3)
     if(a>=f.length)return false
     const length=Math.min(cadence,Math.round(this.best/stepSize)-i*cadence)
-    const t=length?(this.ticks-i*cadence)/length:0
+    const t=length?(ticks-i*cadence)/length:0
     out.x=(f[a]+(f[b]-f[a])*t)/100;out.z=(f[a+1]+(f[b+1]-f[a+1])*t)/100
     out.yaw=(f[a+2]+(f[b+2]-f[a+2])*t)/1000
     return true

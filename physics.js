@@ -316,12 +316,19 @@ export class Vehicle {
     // before helping catch a growing slide. Leave handbrake drifts alone.
     const trail = clamp(this.brake * 3) * (1 - this.handbrake)
     const slipRange = 0.095 - this.brake * 0.035 + this.handbrake * 0.06
-    const assist = clamp((Math.abs(beta) - .035 - .01 * trail - .068 * loose) / slipRange) * clamp((u - 2) / 5)
+    // Sideslip grows when the nose rotates faster than the path (ay / u).
+    // Look up to 180 ms ahead so the assist can ease off as the tires catch
+    // up, instead of winding on opposite lock mid-turn and again on release.
+    // A rolling path is a poor predictor on loose ground or in wheelspin.
+    const rolling = clamp((u - 5) / 7) * clamp((traction - .5) / .2)
+    const lead = .18 * rolling * (1 - trail) * clamp(1 - 4 * this.handbrake)
+    const projected = beta + lead * (this.yawRate - this.ay / Math.max(u, 6))
+    const assist = clamp((Math.abs(projected) - .035 - .01 * trail - .068 * loose) / slipRange) * clamp((u - 2) / 5)
     const targetRate = this.stick * (8.5 - this.brake * 3) * traction / Math.max(u, 8)
     // Heavy yaw damping on entry steers the fronts past the direction of
     // travel and can actually reverse the car's cornering force.
     const yawDamping = mix(.28 + .25 * trail, .14, this.handbrake)
-    const counter = beta * (1 + .7 * trail + .5 * clamp((Math.abs(beta) - .25) / .3))
+    const counter = projected * (1 + .7 * trail + .5 * clamp((Math.abs(beta) - .25) / .3))
       + yawDamping * (this.yawRate - targetRate)
     const target = clamp(lock * this.stick - assist * counter, -s.steeringLock, s.steeringLock)
     this.steering = follow(this.steering, target, 28, dt)

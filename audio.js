@@ -453,6 +453,11 @@ export class MotorAudio {
     track(this.road.tone.frequency, 260 + 540 * airspeed + 620 * car.wetness, t)
     track(this.road.gain, roll * (.22 + .23*airspeed) * grip, t)
 
+    const dry = 1 - .65 * car.wetness
+    this.updateTires(car, t, roll * (1 - .98*loose) * dry * exterior, airspeed)
+  }
+
+  updateTires(car, t, contact, airspeed) {
     // Start with the broader hiss of scrubbing. As the rear lets go,
     // bring in a higher, more sustained squeal which bends on recovery.
     const angle = clamp(Math.abs(car.driftAngle) / .42)
@@ -461,9 +466,13 @@ export class MotorAudio {
     // higher-pitched squeal for rear breakaway and four-wheel slides.
     const push = clamp(car.frontSlip - car.rearSlip)
     const braking = Math.max(car.frontABS ? car.frontUsage : 0, car.rearABS ? car.rearUsage : 0)
-    const dry = 1 - .65 * car.wetness
-    const scrub = Math.max(slip, .26*braking) * roll * (1 - .98*loose) * dry * exterior
-    const sing = scrub * clamp((slip - .18) / .65) * (1 - .42*push)
+    const skid = Math.max(slip, .26*braking)
+    const sing = skid * contact * clamp((slip - .18) / .65) * (1 - .42*push)
+    // Before breakaway, let the tread hiss as cornering force builds.
+    // Axle usage alone would also play this on straight launches and stops.
+    const lateral = clamp((Math.abs(car.ay) - 2.5) / 6.5)
+    const usage = clamp((Math.max(car.frontUsage, car.rearUsage) - .35) / .65)
+    const scrub = Math.max(skid, .24 * lateral * usage) * contact
     const pitch = .72 + .18*slip + .14*angle + .18*airspeed - .14*push
     track(this.squeal.source.playbackRate, pitch, t, .035)
     track(this.squeal.gain, sing * .155, t, sing ? .025 : .068)

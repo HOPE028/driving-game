@@ -34,10 +34,13 @@ export async function garageTest(page,{cycles=2,output}={}){
       await page.keyboard.down('w')
       await page.waitForFunction(()=>currentCar.car.speed>12&&+document.querySelector('#speed').textContent>=45)
       const info=await page.evaluate(()=>{
-        const {car,view,world}=currentCar
+        const {car,pose,view,world}=currentCar
         const {geometries,textures}=world.renderer.info.memory
         const spin=view.model.getObjectByName('WheelFL').rotation.x
-        return {geometries,textures,spin:spin>0&&spin===car.frontSpin}
+        // The rendered wheel trails the live axle by at most one tick.
+        const radius=car.spec.frontWheelRadius??car.spec.wheelRadius
+        return {geometries,textures,spin:spin>0&&spin===pose.car.frontSpin&&
+          Math.abs(car.frontSpin-spin)*radius<=car.speed/120+.001}
       })
       assert.ok(info.spin)
       if(round)assert.deepEqual(info,resources[id],id+' entered the same race with different resource counts')

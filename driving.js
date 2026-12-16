@@ -6,7 +6,7 @@ import {atmosphere,tireEffects} from './effects.js'
 import {TimeTrial,stepSize,lapTime} from './session.js'
 import {Vehicle} from './physics.js'
 import {Suspension} from './suspension.js'
-import {RideMotion} from './motion.js'
+import {RideMotion,RenderPose,chaseDistance,placeCamera} from './motion.js'
 import {Afterfire} from './afterfire.js'
 
 export function createWorld(renderer,trackId='tsukuba'){
@@ -67,10 +67,6 @@ function ghostCar(view){
   return {group,material}
 }
 const clamp=T.MathUtils.clamp
-// A lower, wider view brings the near asphalt and passing barriers into
-// frame. Move the chase camera in slightly so the car keeps its scale.
-// Smooth changes in speed independently of the suspension and contact jolts.
-const chaseDistance=flow=>6.33-1.04*flow
 export class Driving {
   constructor(world,view,spec,sound,notify){
     this.world=world;this.view=view;this.sound=sound;this.notify=notify
@@ -123,7 +119,8 @@ export class Driving {
     this.view.driving(true)
     this.shadow.material.opacity=options.rain?.54:.76
     this.ride=new RideMotion()
-    this.accumulator=this.flow=0
+    this.pose=new RenderPose(this.car,this.ride)
+    this.accumulator=0
     this.ghost.group.visible=false
     this.ghost.ride.reset()
     this.configure(options)
@@ -138,16 +135,20 @@ export class Driving {
     this.showGhost=options.ghost
   }
   step(dt,input){
-    const {car,trial,world,view,ghost,replay,ride}=this
+    const {trial,world,view,ghost,replay,pose}=this
     const {weather,tires,track,camera}=world
     this.accumulator+=dt
     while(this.accumulator>=stepSize&&!trial.raceFinished){
+      if(this.accumulator<2*stepSize)pose.capture(this.car,this.ride)
       trial.step(input);this.accumulator-=stepSize
-      tires.step(car,stepSize)
-      const target=car.speed**2/(car.speed**2+24**2)
-      this.flow+=(target-this.flow)*(1-Math.exp(-6*stepSize))
-      ride.step(car,trial.road,track,chaseDistance(this.flow),stepSize)
+      tires.step(this.car,stepSize)
+      this.ride.step(this.car,trial.road,track,chaseDistance,stepSize)
     }
+    // Never interpolate a grid placement or freeze just short of the line.
+    const started=trial.ticks>0||trial.completedTicks>0
+    const fraction=started&&!trial.raceFinished?this.accumulator/stepSize:1
+    pose.sample(this.car,this.ride,fraction)
+    const {car,ride}=pose
     view.pose(car,ride)
     if(car.wetness)track.setRearLights(car.x,car.z,car.yaw,car.braking)
     this.shadow.pose(car,car.suspension,track)
@@ -156,12 +157,12 @@ export class Driving {
     world.sun.pose(car)
     tires.update(car)
     world.rear.update(world.renderer,world,view,car,dt,this.cockpit)
-    this.sound.update(car,car.surfaceGrip,this.cockpit)
+    this.sound.update(this.car,this.car.surfaceGrip,this.cockpit)
     const pop=this.fire.update(dt)
     if(pop)this.sound.afterfire(pop,this.cockpit)
     view.exhaust?.update(this.fire,car,this.cockpit)
     ghost.group.visible=false
-    if(this.showGhost&&trial.replay(replay)){
+    if(this.showGhost&&trial.replay(replay,Math.max(0,trial.ticks-1+fraction))){
       const distance=Math.hypot(car.x-replay.x,car.z-replay.z)
       if(distance>3&&distance<215){
         ghost.group.visible=true
@@ -171,27 +172,6 @@ export class Driving {
         ghost.group.rotation.set(-ghost.ride.pitch,replay.yaw,-ghost.ride.roll,'YXZ')
       }
     }
-    const r=camera.aspect=innerWidth/innerHeight
-    if(this.cockpit){
-      const s=Math.sin(car.yaw),c=Math.cos(car.yaw)
-      camera.near=.035;camera.fov=Math.min(96,clamp(72/r**.44,58,96)+12*this.flow)
-      const [ex,ey,ez]=car.spec.eye??[.354,1.157,.173]
-      const x=ex+ey*ride.roll,z=ez-ey*ride.pitch
-      const y=ey+ride.jolt+ride.heave-ex*ride.roll+ez*ride.pitch
-      camera.position.set(car.x+x*c+z*s,y,car.z+z*c-x*s)
-      camera.rotation.set(-.107-.71*ride.pitch,car.yaw+ride.glance,-.55*ride.roll,'YXZ')
-    }else{
-      camera.near=.115
-      camera.fov=Math.min(88,55+21*this.flow+Math.max(0,1.12-r)*29)
-      const distance=chaseDistance(this.flow)-Math.max(0,ride.pitch)*6
-      const x=Math.sin(ride.followYaw)*distance-ride.insetX
-      const z=Math.cos(ride.followYaw)*distance-ride.insetZ
-      const reach=Math.min(1,Math.hypot(x,z)/distance)
-      const lift=1.2*(1-reach)**2,aim=(5+4*this.flow)*reach*reach/distance
-      const rise=car.suspension.heave
-      camera.position.set(car.x+x,2.46-.76*this.flow+ride.jolt+.18*ride.ripple+.58*rise+lift,car.z+z)
-      camera.lookAt(car.x-x*aim,.49+.58*rise,car.z-z*aim)
-    }
-    camera.updateProjectionMatrix()
+    placeCamera(camera,innerWidth/innerHeight,this.cockpit,car,ride)
   }
 }
