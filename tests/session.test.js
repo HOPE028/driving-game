@@ -232,12 +232,19 @@ test('driving the wrong way in a forward gear also disqualifies a lap', t => {
   assert.ok(run.wrong && run.invalid)
 })
 
-test('the same powered turn slides farther and changes course less on grass and then sand', () => {
+function placeOnStraight(model, s, offset, wetness = 0) {
+  const car = new Vehicle(model), trial = new TimeTrial(car, circuit)
+  const p = circuit.sample(s)
+  car.wetness = wetness
+  car.reset(p.x + offset * p.nx, p.z + offset * p.nz, p.yaw)
+  trial.road = circuit.locate(car.x, car.z)
+  trial.sampleTires()
+  return { car, trial, p }
+}
+
+for (const model of CARS) test(model.id + ' turns more sharply on gravel than on grass and less sharply than on asphalt', () => {
   function turn(s, offset, surface) {
-    const car = new Vehicle(spec), trial = new TimeTrial(car, circuit)
-    const p = circuit.sample(s)
-    car.reset(p.x + offset * p.nx, p.z + offset * p.nz, p.yaw)
-    trial.road = circuit.locate(car.x, car.z)
+    const { car, trial, p } = placeOnStraight(model, s, offset)
     car.speed = car.forwardSpeed = 68 / 3.6
     car.vx = -car.speed * Math.sin(p.yaw)
     car.vz = -car.speed * Math.cos(p.yaw)
@@ -255,9 +262,27 @@ test('the same powered turn slides farther and changes course less on grass and 
   const road = turn(1400, -3.5, 'asphalt')
   const grass = turn(1400, -10.5, 'grass')
   const sand = turn(1684, -10.5, 'gravel')
-  assert.ok(grass.angle > road.angle + .04 && sand.angle > grass.angle + .03)
-  assert.ok(road.course > grass.course * 1.5 && grass.course > sand.course * 1.15 && sand.course > 0)
-  assert.ok(sand.spin > grass.spin * 1.5 && grass.spin > road.spin + .5)
+  assert.ok(sand.angle > road.angle + .01 && grass.angle > sand.angle + .02)
+  assert.ok(sand.course > road.course * .60 && sand.course < road.course * .85)
+  assert.ok(sand.course > grass.course * 1.3 && grass.course > 0)
+  assert.ok(sand.spin > road.spin && grass.spin > sand.spin)
+})
+
+for (const model of CARS) test(model.id + ' can pull out of the Tsukuba gravel trap from rest', () => {
+  for (const wetness of [0, 1]) for (const tc of [true, false]) {
+    const { car, trial } = placeOnStraight(model, 1688, -10.5, wetness)
+    car.tc = tc
+    assert.ok(car.tireContacts.every(p => p?.surface === 'gravel'))
+    // Hold a moderate right turn across the grass strip and onto the straight.
+    const deadline = !wetness && tc ? 3 : 4.5
+    for (let tick = 0; tick < deadline / stepSize && car.surfaceGrip < 1; tick++) {
+      trial.step({ ...gas, steer: -.35 })
+    }
+    assert.equal(car.surfaceGrip, 1, `wetness=${wetness}, tc=${tc}`)
+    assert.ok(car.forwardSpeed * 3.6 > 30 && Math.abs(car.driftAngle) < .15)
+    assert.equal(car.damage, 0)
+    assert.equal(trial.invalid, false)
+  }
 })
 
 test('grip and kerb response follow the individual tire contacts at the edge', () => {

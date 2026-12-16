@@ -1,13 +1,20 @@
 # Two or three drivers
 
-Each driver picks a car and paint in the garage. The host picks the circuit and weather in the garage. Each guest automatically loads that course before the ready screen. The host sets **Race laps** from 1 to 99, with 3 laps selected by default. Every race starts from a standing grid, with no car contact. Leaving the lobby restores your own circuit. The translucent leaderboard below the timer highlights your row in red. Cars are ordered by total distance across all laps. Speeds are in km/h and gaps show distance behind the leader. FIN means finished, INV means invalid race and DNF means the driver left. The fastest valid total time wins. Driving 3 m backwards along the course invalidates the race, even on an earlier lap. Results are separate from solo times and ghosts.
+Each driver picks a car and paint in the garage. The host picks the circuit and weather in the garage. Each guest automatically loads that course before the ready screen. The host sets **Race laps** from 1 to 99, with 3 laps selected by default. Every race starts from a standing grid. Leaving the lobby restores your own circuit.
+
+The host chooses **Vehicle contact** before the first start.
+
+- **No contact** is the default. Rivals become translucent as they draw alongside or overlap you. You can drive through them without changing speed, direction or damage.
+- **Cars collide** lets drivers push each other, spin or take damage. If someone has an older version, ask them to refresh and rejoin or switch back to **No contact**.
+
+Track barriers work in both modes. The translucent leaderboard below the timer highlights your row in red. Cars are ordered by total distance across all laps. Speeds are in km/h and gaps show distance behind the leader. FIN means finished, INV means invalid race and DNF means the driver left. The fastest valid total time wins. Driving 3 m backwards along the course invalidates the race, even on an earlier lap. Results are separate from solo times and ghosts.
 
 ## Play over the internet
 
-1. Everyone should open the [current game](https://hope028.github.io/driving-game/?v=map2). Refresh older tabs and create a fresh lobby. Codes from older single-lap builds are incompatible.
+1. Everyone should open the [current game](https://hope028.github.io/driving-game/?v=combined1). Refresh older tabs and create a fresh lobby. Codes from older single-lap builds are incompatible.
 2. The host opens **Multiplayer**, uses **−** or **+** or types a lap count, then selects **Create lobby**. Share the same six digits or **Copy link** invitation with one or two friends. On supported devices, **Share** opens the system share sheet.
 3. Open the link to join automatically with your last car and paint. To change cars first, choose a car in the garage, open **Multiplayer**, type the code or paste the link and select **Join**.
-4. The host can select **Start race** after one friend is ready or wait for the second. The invitation stays available while there is a free seat. The host can still change laps while friends join. Everyone sees the lap count and total distance. The grid and lap count lock at the first start. Keep game tabs visible because the race clock keeps running in the background.
+4. The host can select **Start race** after one friend is ready or wait for the second. The invitation stays available while there is a free seat. The host can change laps and vehicle contact while friends join. Everyone sees both settings and the total distance. The first start locks the grid and settings for the race and any rematches. Keep game tabs visible because the race clock keeps running in the background.
 5. After all remaining drivers finish, the host can select **Rematch** to race the same distance. Escape leaves the race. If one guest leaves during a three-driver race, an unfinished race counts as DNF and the remaining two can continue. If the host leaves, the lobby ends.
 
 A code expires after five minutes with no guests. Before the first start a replacement can join a vacant seat with the same code. Anyone with the code can try to join, so share it only with trusted friends.
@@ -43,13 +50,20 @@ Direct peers send replaceable poses over an [unordered WebRTC channel](https://d
 
 [Rival motion](rival-motion.js) buffers a short history per driver and samples the shared race clock. [Hermite interpolation](https://gafferongames.com/post/snapshot_interpolation/) follows a curve through known positions using the velocities at both ends. For gaps it estimates acceleration and changes in travel direction independently of body rotation so a sliding car can move sideways. New information corrects the displayed path gradually. During an outage prediction eases to a stop between 300 and 500 ms beyond the newest sample. A suspended tab or very large discrepancy can still cause a visible correction. Only a confirmed finish at the agreed race distance counts toward results.
 
+## How vehicle contact works
+
+At 120 Hz each browser checks its car against a [prediction of each rival](race-contact.js) at the same instant on the race clock. The [collision solver](vehicle-contact.js) uses the length, width, mass and yaw inertia of each model. It transfers momentum at the impact point, limits sliding friction and spin, and separates overlapping bodies gradually. A hard hit can dent the car and reduce grip and power.
+
+Only ordinary motion updates travel over the network. Each browser applies its own side of a collision, so timing and force can differ between drivers, especially on a slow relay. A rival with no fresh motion for 250 ms becomes non-contact. If a car reappears inside yours, it stays non-contact until clear. Finished cars also become non-contact. For unreliable connections, use **No contact**.
+
 ## How timing and verification work
 
-Each driver simulates their own car. The host waits for everyone to confirm the current roster and lap count, estimates the difference between each guest’s clock and the host clock, then schedules a shared start four seconds ahead. Each side sends motion about 20 times per second. Finish packets bypass the motion limit. Race IDs, seat assignments and sequence numbers keep earlier samples out of a rematch. Results depend on each browser’s simulation and are intended for friendly competition.
+Each driver simulates their own car. The host waits for everyone to confirm the roster, laps and contact setting, estimates the difference between each guest’s clock and the host clock, then schedules a shared start four seconds ahead. Each side sends motion about 20 times per second. Finish packets bypass the motion limit. Race IDs, seat assignments and sequence numbers keep earlier samples out of a rematch. Results depend on each browser’s simulation and are intended for friendly competition.
 
 Run `npm test` for protocol, encryption and game checks. With an existing Playwright harness, pass fresh pages at the same game URL to the functions in [tests/multiplayer.mjs](tests/multiplayer.mjs). Use separate browsers on one machine for the clock-skew check. Omit the third page for a two-driver run.
 
 - `networkTest(host, guest, third)` checks pairing, room capacity, countdown, telemetry between every pair, finishes, rematches and departure. Run against the static game and again on LAN.
+- `contactRaceTest(host, guest)` checks a ghost pass through a stopped rival. Run again with `contactRaceTest(host, guest, true)` to check a host rule change, momentum transfer, separation and damage.
 - `blockedNetworkTest(host, guest, third)` prevents the last guest from gathering usable direct candidates. It verifies the live internet relay path and, with three drivers, a simultaneous direct connection.
 - `raceMenuTest(host, guest, {third, laps:2, editLaps:true, fullLap:true})` changes the length after a guest joins and tests a two-lap race through the garage, lobby, race and rematch. Use `viaLink:true` to have the first guest open a fresh invite. The other guest uses the alternate join method. Omit `fullLap` for a shorter check with simulated finish-line crossings.
 

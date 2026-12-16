@@ -1,5 +1,29 @@
-// Original trackside architecture. All faces join the circuit's existing
-// static batches, including the mirror pass. Dimensions are in metres.
+import { observationWheel } from './observation-wheel.js'
+import { terrace } from './terraces.js'
+
+// Wave only the national flag tile in the existing sign atlas. The pole
+// edge stays pinned and every pass sees the same cloth, including mirrors.
+function wind({signs,regions}) {
+  const time={value:0}
+  signs.mat.onBeforeRender=()=>{time.value=performance.now()*.001}
+  signs.mat.onBeforeCompile=shader=>{
+    shader.uniforms.flagTime=time
+    shader.uniforms.flagBounds={value:regions.flag}
+    shader.vertexShader='uniform float flagTime; uniform vec4 flagBounds;\n'+
+      shader.vertexShader.replace('#include <begin_vertex>',`
+        #include <begin_vertex>
+        vec2 cloth = (uv - flagBounds.xy) / (flagBounds.zw - flagBounds.xy);
+        if (all(greaterThanEqual(cloth, vec2(0.))) && all(lessThanEqual(cloth, vec2(1.)))) {
+          float phase = cloth.x * 8.5 - flagTime * 5.4 + cloth.y * .75 + position.z * .15;
+          float ripple = sin(phase) + .37 * sin(1.65 * phase + flagTime);
+          transformed += cloth.x * vec3(-.13 * ripple, .12 * sin(phase - .8), .25 * ripple);
+          vColor.rgb *= .87 + .23 * cos(phase);
+        }
+      `)
+  }
+}
+
+// Original trackside architecture. Dimensions are in metres.
 export function landmarks(b, {
   id,length,sample,locate,point,frame,block,panel,shadow,sides,randomSequence,corners
 }) {
@@ -9,17 +33,17 @@ export function landmarks(b, {
   const face=(a,c,d,e,color,light=1)=>b.props.quad(a,c,d,e,color,undefined,light)
   const box=(p,...args)=>block(b,p,...args)
   const ground=sample(0)
-  const zones=[]
+  const zones=[], approaches=[]
 
   // Keep the tree line out of buildings. Use track-aligned rectangles
   // rather than broad circles that would clear both sides of the road.
   function reserve(p,width,depth) {
     zones.push({p,w:width*.5+2,d:depth*.5+2})
   }
-  function occupied(x,z) {
+  function occupied(x,z,pad=0) {
     return zones.some(({p,w,d})=>{
       const a=x-p.x,c=z-p.z
-      return Math.abs(a*p.nx+c*p.nz)<w && Math.abs(c*p.nx-a*p.nz)<d
+      return Math.abs(a*p.nx+c*p.nz)<w+pad && Math.abs(c*p.nx-a*p.nz)<d+pad
     })
   }
   function offset(p,x,z=0) {
@@ -31,13 +55,18 @@ export function landmarks(b, {
   function site(s,side,width,depth,gap=1.8) {
     const a=sample(s)
     const p=offset(a,side*((side<0?a.left:a.right)+gap+width*.5))
-    for(const dx of [-width*.5,0,width*.5])for(const dz of [-depth*.5,0,depth*.5]){
+    const steps=Math.max(2,Math.ceil(depth/3))
+    for(const dx of [-width*.5,0,width*.5])for(let i=0;i<=steps;i++){
+      const dz=depth*(i/steps-.5)
       const [x,,z]=point(p,dx,0,dz)
       if(occupied(x,z))return
       const q=locate(x,z)
       if(Math.abs(q.lateral)<q.barrier+.6)return
     }
     reserve(p,width,depth)
+    // Keep the view along the fence open on approach to larger sites.
+    // Apply these clearings after all buildings have been placed.
+    if(width>=6)approaches.push(offset(p,-side*width*.65,depth/2+10))
     return p
   }
 
@@ -151,13 +180,12 @@ export function landmarks(b, {
   }
 
   function stations() {
-    let vans=0
-    for(const [s,side] of corners) {
+    for(const [i,[s,side]] of corners.entries()) {
       const p=site(s-20,side,3.5,5)
       if(p)post(p,side)
-      if(vans>=3)continue
+      if(i>=3 && i%3!==0)continue
       const vanSite=site(s-41,side,3,6,3.8)
-      if(vanSite){van(vanSite);vans++}
+      if(vanSite)van(vanSite)
     }
   }
 
@@ -314,7 +342,7 @@ export function landmarks(b, {
     for(let j=0;j<4;j++)box(mast,0,25.76+j*.44,0,2.63-j*.37,.075,.11,steel)
   }
 
-  function gantry(s,cable=false) {
+  function gantry(s,style) {
     const p=sample(s),left=-p.left-2.5,right=p.right+2.5,w=right-left,m=(left+right)*.5
     for(const x of [left,right]) {
       const q=offset(p,x)
@@ -326,7 +354,7 @@ export function landmarks(b, {
     box(p,m,8.55,0,w+1.6,.24,3.35,white)
     for(const z of [-1.41,1.41])for(let i=0;i<24;i++)
       web(p,left+i*w/24,i%2?6.98:8.5,left+(i+1)*w/24,i%2?8.5:6.98,z,.18,white)
-    if(cable) {
+    if(style==='cable') {
       for(const x of [left,right]) {
         const side=x<m?1:-1
         for(const z of [-1.4,1.4]){
@@ -337,10 +365,114 @@ export function landmarks(b, {
       for(const [i,color] of [0x13824a,white,0xcc1d2c].entries())
         box(p,left+(i+.5)*w/3,6.55,1.721,w/3,.45,.17,color)
     }
+    if(style==='arch') {
+      // A pair of red bowstrings and vertical hangers over the back straight.
+      for(const z of [-1.35,1.35])for(let j=0;j<20;j++) {
+        const x=left+w*j/20,y=i=>8.62+.097*i*(20-i)
+        web(p,x,y(j),x+w/20,y(j+1),z,.69,red)
+        if(j%2)web(p,x,8.6,x,y(j),z,.12,silver)
+      }
+    }
     const width=Math.min(w*.7,21)
     box(p,m,7.72,0,width,2.25,3.47,ink)
-    panel(b,cable?'tsukuba':'velocity',p,m,7.72,1.76,width,2.24)
+    panel(b,style?'tsukuba':'velocity',p,m,7.72,1.76,width,2.24)
     panel(b,'kaze',p,m,7.72,-1.76,width,2.24,Math.PI)
+  }
+
+  // Give the back row some height against the trees. Hoists face the
+  // same prevailing wind around the entire circuit.
+  function flags(p,x,count,height) {
+    for(let i=0;i<count;i++) {
+      const z=(i-(count-1)/2)*12, h=height+(i%2)*.9
+      box(p,x,h/2,z,.12,h,.12,silver)
+      const [X,,Z]=point(p,x,0,z)
+      const pole=frame(X,Z,.5), [u,v,U,V]=b.regions.flag
+      const edge=(t,y)=>point(pole,3.8*t,h+y-.31*t*t,.18*Math.sin(9*t))
+      for(let j=0;j<9;j++) {
+        const a=j/9,c=(j+1)/9
+        b.signs.quad(edge(a,-2.45),edge(c,-2.45),edge(c,-.18),edge(a,-.18),
+          0xffffff,[u+(U-u)*a,v,u+(U-u)*c,V])
+      }
+    }
+  }
+
+  function spectators(s,side,bays,covered=false,gap=5) {
+    const p=site(s,side,12,bays*14,gap)
+    if(!p)return
+    terrace(b,{point,block,panel,shadow},p,side,bays,covered)
+    flags(p,side*5.55,bays,covered?(desert?17:13):11)
+  }
+
+  // Mobile broadcast lift. The telescoping boom carries the camera
+  // operator above the catch fence, looking back at approaching cars.
+  function camera(s,side,h) {
+    const p=site(s,side,11,5,2)
+    if(!p)return
+    const amber=0xf9a020, x=-4*side
+    box(p,-x*.8,.6,0,4.4,1.1,2.6,ink,true)
+    box(p,-x*.8,1.54,0,3.5,1.03,2.14,amber)
+    for(const k of sides) {
+      const z=k*.36
+      web(p,-x,1.74,x*.22,h*.68,z,.83,amber)
+      web(p,0,h*.56,x,h,z,.48,silver)
+      web(p,-x*.57,1.79,x*.05,h*.55,z,.16,steel)
+      box(p,x,h+.94,k*.92,2.32,.09,.08,amber)
+      for(const j of sides)box(p,x+j*1.11,h+.5,k*.92,.08,.99,.08,amber)
+    }
+    box(p,x,h,0,2.39,.41,2.02,amber,true)
+    marshal(p,x+side*.45,h+.21,-.28,0x365586)
+    box(p,x-side*.48,h+.75,.3,.15,1.07,.15,ink)
+    box(p,x-side*.48,h+1.46,.3,.77,.61,1.42,0x282d34)
+    box(p,x-side*.48,h+1.49,1.1,.55,.44,.34,0x0b1424)
+    box(p,x-side*.48,h+1.85,.3,.18,.16,.23,red)
+  }
+
+  // Glass viewing suites with deep cantilevered eaves and a roof deck.
+  function clubhouse(s,side) {
+    const p=site(s,side,13,32,6)
+    if(!p)return
+    const trim=desert?0xd59d58:park?red:0x2462a4
+    const floors=desert?3:2
+    box(p,0,1.3,0,11,2.65,30,white)
+    for(let i=0;i<floors;i++) {
+      const y=2.63+i*3.42
+      box(p,0,y+1.63,0,10.5,3.3,30,ink)
+      box(p,0,y,0,12.76,.48,31.7,white)
+      box(p,0,y+.35,0,12.76,.24,31.7,trim)
+      for(const k of sides) {
+        panel(b,'glass',p,k*5.3,y+1.86,0,29.9,2.74,-k*Math.PI/2)
+        panel(b,'glass',p,0,y+1.86,k*15.05,10.43,2.74,k<0?Math.PI:0)
+      }
+    }
+    const top=2.63+floors*3.42
+    for(let j=-3;j<=3;j++)box(p,-side*5.68,top/2,j*4.89,.47,top,.39,white)
+    box(p,0,top,0,12.9,.56,31.95,white,true)
+    box(p,0,top+1,0,12.68,1.54,31.64,ink)
+    panel(b,'circuit',p,0,top+1,15.84,8.5,1.44)
+    panel(b,'tsukuba',p,-side*6.37,top+1,0,8.5,1.44,side*Math.PI/2)
+    box(p,0,top+1.91,0,12.87,.28,31.91,trim)
+    flags(p,side*2,3,top+6)
+  }
+
+  // A low, weathered concrete crossing breaks the long forest sightline
+  // between the second Lesmo and Ascari.
+  function overpass() {
+    const p=sample(3240), concrete=0xaaa993
+    for(const k of sides) {
+      reserve(offset(p,k*27),13,18)
+      box(p,k*27,3.3,0,12,6.7,15,concrete)
+      for(const z of [-7,7])
+        web(p,k*21,2.9,k*16,7,z,1.47,concrete)
+    }
+    box(p,0,7.64,0,66,2.23,15,concrete,true)
+    for(const k of sides) {
+      box(p,0,8.71,k*7.52,66,.53,.37,white)
+      for(let j=-15;j<=15;j++)box(p,2.1*j,9.76,k*7.52,.1,1.67,.1,steel)
+      for(const y of [9.57,10.54])box(p,0,y,k*7.52,66,.09,.09,steel)
+      for(const [i,color] of [0x078649,white,0xcf202a].entries())
+        box(p,0,6.93+i*.56,k*7.54,41.8,.56,.11,color)
+    }
+    panel(b,'circuit',p,0,7.5,7.62,10.7,2)
   }
 
   reserve(frame(24,-55),28,205)
@@ -350,30 +482,95 @@ export function landmarks(b, {
   if(desert) {
     sakhirTower()
     sailRoof()
+    const wheel=frame(-36,542,.9)
+    reserve(wheel,58,24)
+    observationWheel(b,{point,block,shadow},wheel)
     gantry(4510)
+    gantry(2990)
     for(let s=233;s<length;s+=171) {
       const p=site(s,random()>.45?1:-1,5.8,2.2,2)
       if(p)floodlight(p)
     }
   } else if(park) {
     villa()
-    gantry(265,true)
+    gantry(265,'cable')
+    overpass()
     gantry(3582)
+    gantry(4395,'arch')
   } else {
     raceOffice()
     gantry(1510)
-    for(const [s,w] of [[835,13],[1826,18]])reserve(offset(sample(s),-20-w),14,63)
+    for(const k of sides)reserve(offset(sample(895),k*17),5,3)
+    for(const [s,w] of [[835,13],[1826,18]]) {
+      const p=offset(sample(s),-20-w,-7)
+      reserve(p,14,58)
+      flags(p,-5.6,4,11)
+    }
   }
   stations()
   if(park) {
     tents(560,-1)
     tents(1725,1)
     tents(4480,-1)
-  } else if(!desert) {
+    spectators(1856,1,4)
+    spectators(2365,-1,4)
+    spectators(2698,-1,3)
+    spectators(3740,1,5,true)
+    spectators(3920,-1,4)
+    spectators(4040,1,4)
+    spectators(4705,-1,5)
+    spectators(4990,-1,6,true)
+    spectators(5100,-1,4)
+    spectators(5235,-1,6)
+    spectators(5495,-1,5,true)
+    camera(2421,-1,12)
+    camera(2950,1,10)
+    camera(3862,-1,13)
+    camera(4300,1,9)
+    camera(5140,-1,12)
+    clubhouse(4540,1)
+  } else if(desert) {
+    spectators(1545,-1,4,true)
+    spectators(1858,-1,3,true)
+    spectators(2190,-1,3,true,8)
+    spectators(2580,1,3,true)
+    spectators(2890,-1,4)
+    spectators(3380,1,5,true)
+    spectators(3470,1,4,true)
+    spectators(3820,-1,4)
+    spectators(4105,-1,5,true)
+    spectators(4465,1,4)
+    spectators(4860,-1,5,true)
+    spectators(4950,-1,3,true)
+    clubhouse(2360,1)
+    clubhouse(3170,1)
+    clubhouse(4745,-1)
+    camera(1755,1,11)
+    camera(2505,1,10)
+    camera(3265,1,13)
+    camera(3914,-1,11)
+    camera(4610,-1,10)
+    tents(2020,1)
+    tents(2820,1)
+    tents(3620,-1)
+    tents(4310,1)
+    tents(5080,-1)
+  } else {
     tents(252,-1)
     tents(616,1)
     tents(1220,-1)
     tents(1600,1)
+    spectators(650,1,2)
+    spectators(978,-1,2)
+    spectators(1198,-1,3,true)
+    spectators(1410,-1,3)
+    spectators(1762,-1,2,true,8)
+    clubhouse(1547,-1)
+    camera(937,1,8)
+    camera(1283,-1,9)
+    camera(1898,-1,10)
   }
-  return occupied
+  for(const p of approaches)reserve(p,15,26)
+  wind(b)
+  return {occupied,reserve}
 }

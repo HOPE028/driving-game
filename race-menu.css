@@ -12,7 +12,10 @@
 .race-grid i{flex:none;width:13px;height:13px;border-radius:50%;box-shadow:inset 0 0 0 1px #ffffff47}
 .race-grid b{font-weight:500}
 #lapSetting{border-top:1px solid #ffffff14;margin-top:2px;min-height:52px}
-#lapPicker{display:flex;align-items:stretch;border:1px solid #ffffff3d;border-radius:5px;background:#0d1623}
+#lapPicker,#lobbyContact{border:1px solid #ffffff3d;border-radius:5px;background:#0d1623}
+#lobbyContact{width:130px;min-height:36px;padding:0 8px;font-size:15px;font-weight:600}
+#lobbyContact:hover{border-color:#ffffff80}
+#lapPicker{display:flex;align-items:stretch}
 #lapPicker button{padding:0;width:38px;min-height:34px;font-size:20px;line-height:1;background:#ffffff0e;touch-action:manipulation}
 #lapPicker button:hover:enabled{background:#ffffff24}
 #lapPicker button:disabled{color:#667385;cursor:default}
@@ -60,7 +63,7 @@
 #lobbyPanel.can-invite #lobbyStatus{margin-top:15px}
 #lobbyPanel.can-invite #lobbyStatus[data-phase=invite]{margin-top:16px}
 #lobbyPanel.can-invite #lobbySubmit{margin-top:14px}
-@media(max-height:740px){
+@media(max-height:800px){
   #lobbyPanel h2{margin-top:6px}
   #lobbyPanel .race-grid{margin:11px 0}
   #lobbyPanel .race-grid>div{padding:6px 0}

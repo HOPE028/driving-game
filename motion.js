@@ -5,9 +5,8 @@ const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x))
 export class RideMotion {
   constructor() {
     this.pitch = this.roll = this.heave = 0
-    this.dive = this.lean = this.ripple = 0
     this.jolt = this.kick = 0
-    this.followYaw = this.glance = 0
+    this.followYaw = this.glance = this.turn = 0
     this.insetX = this.insetZ = 0
   }
 
@@ -17,29 +16,26 @@ export class RideMotion {
 
   step(car, road, track, distance, dt) {
     const settle = 1 - Math.exp(-14 * dt)
-    // Let the nose take a quick set under braking and settle back on release.
-    const pitch = clamp(-car.ax * (car.ax < 0 ? .0021 : .0017), -.022, .026)
-    this.dive += (pitch - this.dive) * (1 - Math.exp(-(pitch > this.dive ? 22 : 14) * dt))
-    this.lean += (clamp(car.ay * .0024, -.03, .03) - this.lean) * settle
-
-    // Sample long and short ripples in world metres. A partial excursion
-    // excites the suspension in proportion to the tires on the loose surface.
-    const rough = clamp((1 - car.surfaceGrip - .14 * car.kerbLoad) / .54, 0, 1)
-    const ripple = .005 * Math.sin(.42 * car.x + .87 * car.z)
-                 + .003 * Math.sin(1.23 * car.x - .59 * car.z)
-    const bump = rough * ripple * Math.min(1, car.speed / 8)
-    this.ripple += (bump - this.ripple) * (1 - Math.exp(-26 * dt))
-    this.heave = this.ripple + car.suspension.heave
-    this.pitch = this.dive + car.suspension.pitch
-    this.roll = this.lean + car.suspension.roll
+    // Cabin and chase views use the same sprung pose as the wheel mounts.
+    this.heave = car.suspension.heave
+    this.pitch = car.suspension.pitch
+    this.roll = car.suspension.roll
     // One damped impulse per impact. Ordinary wall scrapes stay steady.
     this.kick -= (720 * this.jolt + 28 * this.kick) * dt
     this.jolt += this.kick * dt
 
-    // Ease into a slide and fade the travel-direction cue near a standstill.
+    // Look through the bend the tires are actually tracing. A steering tap
+    // or a correction against a slide shouldn't whip the driver's head.
+    // Project acceleration across the path to get its angular speed.
     const moving = Math.min(1, car.speed / 6)
     const slip = clamp(car.driftAngle, -.75, .75) * moving
-    this.glance += (.38 * car.steering * moving - .2 * slip - this.glance) * settle
+    const ay = car.ay ?? car.suspension.followAy
+    const ax = car.ax ?? car.suspension.followAx
+    const across = ay * Math.cos(slip) + ax * Math.sin(slip)
+    const curve = across / Math.max(10, car.speed) * clamp((car.forwardSpeed ?? car.speed) / 8, 0, 1)
+    const grip = clamp(1 - Math.abs(slip) / .4, 0, 1)
+    this.turn += (clamp(curve, -.65, .65) * grip - this.turn) * (1 - Math.exp(-6 * dt))
+    this.glance += (clamp(.18 * this.turn - .24 * slip, -.13, .13) - this.glance) * settle
     this.followYaw += (car.yaw - .48 * slip - this.followYaw) * (1 - Math.exp(-10 * dt))
     const x = Math.sin(this.followYaw) * distance, z = Math.cos(this.followYaw) * distance
 
@@ -58,5 +54,57 @@ export class RideMotion {
       this.insetX += nx * correction
       this.insetZ += nz * correction
     }
+  }
+}
+
+// Interpolate the previous and current fixed ticks, including the camera
+// arm. Local yaw and wheel spin are continuous, even across the finish line.
+// Discrete state (gear, lamps, surface, etc.) stays on the live simulation.
+const vehicleFields = ['x','z','yaw','steering','rearSteering','frontSpin','rearSpin']
+const viewFields = ['pitch','roll','heave','jolt','followYaw','turn','glance','insetX','insetZ']
+const wheelFields = ['hub','travel','flex']
+const terrainFields = ['baseY','grade','nx','nz']
+export class RenderPose {
+  constructor(car, ride) {
+    this.car = Object.create(car)
+    this.ride = Object.create(ride)
+    this.previous = {}
+    this.car.suspension = Object.create(car.suspension)
+    this.terrain = {}
+    for (const k of wheelFields) {
+      this.previous[k] = new Float64Array(4)
+      this.car.suspension[k] = new Float64Array(4)
+    }
+    this.capture(car, ride)
+  }
+
+  capture(car, ride) {
+    for (const field of vehicleFields) this.previous[field] = car[field]
+    for (const field of viewFields) this.previous[field] = ride[field]
+    for (const k of wheelFields) this.previous[k].set(car.suspension[k])
+    this.previous.road = car.suspension.road
+  }
+
+  sample(car, ride, t) {
+    const p = this.previous
+    for (const k of vehicleFields) this.car[k] = p[k] + (car[k] - p[k]) * t
+    for (const k of viewFields) this.ride[k] = p[k] + (ride[k] - p[k]) * t
+    // Keep the tires on the same clock as the sprung body. Never write
+    // interpolated hub positions or road heights into the simulation.
+    const suspension = this.car.suspension, live = car.suspension
+    for (const k of wheelFields) {
+      const start = p[k], end = live[k], out = suspension[k]
+      for (let i = 0; i < 4; i++) out[i] = start[i] + (end[i] - start[i]) * t
+    }
+    suspension.heave = this.ride.heave
+    suspension.pitch = this.ride.pitch
+    suspension.roll = this.ride.roll
+    const road = live.road
+    if (p.road?.baseY != null && road?.baseY != null) {
+      // Reuse both fixed-step terrain samples on hills. Discrete values
+      // such as the segment index come from the last completed tick.
+      suspension.road = Object.assign(this.terrain, road)
+      for (const k of terrainFields) this.terrain[k] = p.road[k] + (road[k] - p.road[k]) * t
+    } else suspension.road = road
   }
 }

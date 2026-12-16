@@ -1,11 +1,12 @@
 import * as T from 'three'
 import {CARS} from './cars.js'
-import {loadVehicle,finishes,contactShadow} from './vehicle-view.js'
+import {loadVehicle,finishes,contactShadow,placeOnRoad} from './vehicle-view.js'
 import {silhouette} from './driving.js'
 import {lapTime} from './session.js'
 import {RaceMenu} from './race-menu.js'
 import {Suspension} from './suspension.js'
 import {RivalMotion} from './rival-motion.js'
+import {RivalContact,ghostOpacity} from './race-contact.js'
 import {finishMs,measureDriver,rankDrivers} from './standings.js'
 
 const el=id=>document.getElementById(id)
@@ -17,7 +18,7 @@ function label(id,value){
   }
 }
 
-// Only a draw target. The peer never enters the local vehicle simulation.
+// Remote models share the same motion history in both race modes.
 class Rival{
   constructor(view,spec,color){
     this.view=view;this.spec=spec
@@ -25,8 +26,15 @@ class Rival{
     this.shadow=contactShadow()
     this.ride=new Suspension(spec,view.wheelCenters)
     this.far=new T.Mesh(silhouette(view),new T.MeshLambertMaterial({color}))
+    // Reuse the exterior shell. A ghost must stay visible even behind our
+    // own bodywork, without covering the road with opaque interior trim.
+    this.ghost=new T.Mesh(this.far.geometry,new T.MeshLambertMaterial({
+      color:new T.Color(color).lerp(new T.Color(0x75dfff),.65),emissive:0x235274,
+      transparent:true,depthTest:false,depthWrite:false
+    }))
+    this.ghost.renderOrder=10
   }
-  grid(x,scene,marker){
+  grid(x,scene,marker,contact){
     this.marker?.setAttribute('hidden','')
     this.marker=marker
     // Marker size is proportional to the circuit bounds. Compute the
@@ -39,33 +47,38 @@ class Rival{
     this.ride.reset()
     this.pose.tireContacts=this.ride.contacts
     this.motion=new RivalMotion(this.pose)
-    scene.add(this.view.root,this.shadow,this.far)
+    this.contact=contact?new RivalContact(this.spec,this.motion):null
+    this.ghost.visible=false
+    scene.add(this.view.root,this.shadow,this.far,this.ghost)
   }
   get last(){return this.motion.last}
   mirror(active){
-    this.view.root.visible=this.close&&!active
-    this.far.visible=this.shown&&!this.view.root.visible
+    this.view.root.visible=this.close&&!active&&!this.ghost.visible
+    this.far.visible=this.shown&&!this.view.root.visible&&!this.ghost.visible
   }
-  update(time,dt,car,economy,other,track){
-    const p=this.pose,projected=this.motion.sample(time)
+  update(time,dt,car,economy,other,track,racing){
+    const p=this.pose,sample=this.motion.sample(time)
+    const solid=racing&&this.contact?.active&&!this.last.finished
+    const projected=solid?this.contact.display(sample,car):sample
     p.x=projected.x;p.z=projected.z;p.yaw=projected.yaw
     p.speed=projected.speed;p.steering=projected.steering;p.braking=projected.braking
     const roll=-projected.vx*Math.sin(p.yaw)-projected.vz*Math.cos(p.yaw)
     p.frontSpin+=dt*roll/(this.spec.frontWheelRadius??this.spec.wheelRadius)
     p.rearSpin+=dt*roll/this.spec.wheelRadius
-    const dx=p.x-car.x,dz=p.z-car.z,s=Math.sin(car.yaw),c=Math.cos(car.yaw)
-    const distSq=dx*dx+dz*dz
-    // During an overtake keep the driver's sight line clear through overlap.
-    const overlap=Math.abs(dx*c-dz*s)<1.84&&Math.abs(dx*s+dz*c)<4.5
-    this.shown=!overlap&&distSq<340**2
+    const distSq=(p.x-car.x)**2+(p.z-car.z)**2
+    this.shown=distSq<340**2
     this.close=this.shown&&distSq<(economy?32**2:46**2)
+    const opacity=solid?0:ghostOpacity(car,p,this.spec,this.ghost.visible)
+    this.ghost.visible=opacity>0
+    this.ghost.material.opacity=opacity
     this.mirror(false)
     this.shadow.visible=this.shown
+    this.shadow.material.opacity=this.ghost.visible?.28:1
     if(this.shown){
       this.ride.follow(track,p,dt)
-      if(this.close)this.view.pose(p,this.ride)
-      this.far.position.set(p.x,.008+this.ride.heave,p.z)
-      this.far.rotation.set(-this.ride.pitch,p.yaw,-this.ride.roll,'YXZ')
+      if(this.view.root.visible)this.view.pose(p,this.ride)
+      const shell=this.ghost.visible?this.ghost:this.far
+      placeOnRoad(shell,p,this.ride.road,.008+this.ride.heave,this.ride)
       this.shadow.pose(p,this.ride,track)
     }
     // The grid is much narrower than a map dot. Use hollow rings when
@@ -83,6 +96,8 @@ class Rival{
   dispose(){
     this.marker?.setAttribute('hidden','')
     this.view.dispose()
+    this.ghost.removeFromParent()
+    this.ghost.material.dispose()
     this.shadow.material.map.dispose()
     for(const m of [this.shadow,this.far]){
       m.removeFromParent();m.geometry.dispose();m.material.dispose()
@@ -145,7 +160,7 @@ export class Race{
             entry.row=el('rival'+suffix)
             rival.entry=entry
             entry.name=rival.spec.displayName
-            rival.car.grid(lanes[index],world.scene,el('opponent'+suffix))
+            rival.car.grid(lanes[index],world.scene,el('opponent'+suffix),lobby.contact)
             label('rivalSeat'+suffix,'D'+(seat+1))
             label('rivalName'+suffix,entry.name)
           }
@@ -154,6 +169,15 @@ export class Race{
           return entry
         })
         this.order=this.entries.slice()
+        if(lobby.contact){
+          // Stable grid order even when models loaded in a different order.
+          // A departed driver is removed from the map immediately.
+          trial.vehicleContacts=elapsed=>{
+            for(const seat of seats){
+              this.rivals.get(seat)?.car.contact.step(trial,elapsed+this.lostTime)
+            }
+          }
+        }
         this.nextBoard=0
         el('rivals').hidden=false
         trial.road=world.track.locate(car.x,car.z)
@@ -212,6 +236,7 @@ export class Race{
     }
   }
   clear(){
+    if(this.game)this.game.trial.vehicleContacts=null
     for(const seat of this.rivals.keys())this.remove(seat)
     this.world.rival=null
   }
@@ -223,16 +248,31 @@ export class Race{
     document.body.classList.remove('racing')
     el('rivals').hidden=el('duel').hidden=el('leaveRace').hidden=true
   }
+  updateRivals(time,dt){
+    let other
+    for(const {car} of this.rivals.values()){
+      car.update(time,dt,this.game.car,this.world.economy,other,this.world.track,!this.finish)
+      other=car
+    }
+  }
   step(now,dt,input){
     const {game,deadline,leaveReason}=this,{car,trial}=game,{lobby}=this.net
     const time=(now-deadline)*.001
-    label('countdown',leaveReason||time>.85?'':time<0?String(Math.ceil(-time)):'GO')
-    if(!leaveReason){
-      let other
-      for(const rival of this.rivals.values()){
-        rival.car.update(time,dt,car,this.world.economy,other,this.world.track)
-        other=rival.car
+    const signal=leaveReason||time>.85?'':time<0?String(Math.ceil(-time)):'GO'
+    // Each beat follows the shared race clock, even if a frame was missed.
+    if(signal!==this.signal){
+      this.signal=signal
+      const countdown=el('countdown')
+      countdown.replaceChildren()
+      if(signal){
+        const beat=document.createElement('span')
+        beat.textContent=signal
+        if(signal==='GO')beat.className='go'
+        countdown.append(beat)
       }
+    }
+    if(!leaveReason){
+      if(!lobby.contact)this.updateRivals(time,dt)
       if(!this.finish){
         // A backgrounded tab cannot pause its race clock or make up a
         // frozen interval using a burst of simulated throttle on return.
@@ -261,6 +301,7 @@ export class Race{
         }
         lobby.send(state)
       }
+      if(lobby.contact)this.updateRivals(time,dt)
       const speed=Math.round(car.speed*3.6)
       label('speed',String(speed))
       if(!this.finish && now>=this.nextBoard){

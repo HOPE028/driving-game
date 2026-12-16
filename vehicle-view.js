@@ -131,8 +131,26 @@ function dial(model,spec){
   }
 }
 
-export async function loadVehicle(spec,mirrorMap) {
-  const {scene,parser}=await new GLTFLoader().loadAsync(spec.model)
+// World altitude and attitude belong to the road frame. Suspension travel
+// stays local to that frame for live cars, ghosts and remote silhouettes.
+export function placeOnRoad(root,pose,road,offset,ride) {
+  const {x,z,yaw}=pose
+  let pitch=0,roll=0
+  if(road?.grade){
+    const c=Math.cos(yaw),s=Math.sin(yaw)
+    pitch=Math.atan(road.grade*(road.nx*c-road.nz*s))
+    roll=Math.atan(road.grade*(road.nz*c+road.nx*s)*Math.cos(pitch))
+  }
+  root.position.set(x,(road?.baseY??0)+offset,z)
+  root.rotation.set(pitch-(ride?.pitch??0),yaw,roll-(ride?.roll??0),'YXZ')
+}
+
+export async function loadVehicle(spec,mirrorMap,data) {
+  const loader=new GLTFLoader()
+  // The garage already has the bytes. Rival cars share Three's normal loader.
+  const {scene,parser}=await (data
+    ? loader.parseAsync(data,T.LoaderUtils.extractUrlBase(spec.model))
+    : loader.loadAsync(spec.model))
   // Each uncached GLB load owns its embedded ImageBitmaps. Capture them
   // before the rig replaces any materials. Texture.dispose only frees GPU
   // storage, and several texture slots can share one decoded bitmap.
@@ -254,12 +272,17 @@ export async function loadVehicle(spec,mirrorMap) {
     },
     paint(color){mats.Paint.color.set(color)},
     pose(car,ride){
-      root.position.set(car.x,.003,car.z)
-      root.rotation.y=car.yaw
+      const suspension=ride&&(car.suspension??ride)
+      placeOnRoad(root,car,suspension?.road,.003)
       for(let i=0;i<4;i++){
-        wheels[i].hub.position.y=wheels[i].rest+(ride?car.tireContacts[i]?.height??0:0)
-        wheels[i].hub.rotation.y=i<2?car.steering:(car.rearSteering??0)
-        wheels[i].rim.rotation.x=i<2?car.frontSpin:car.rearSpin
+        const {hub,rest,rim}=wheels[i]
+        hub.position.y=rest+(suspension?suspension.hub[i]:0)
+        // Camber gain tucks the top of the outside wheel in compression.
+        // Apply tire deflection vertically above the spinning wheel group.
+        const camber=suspension?T.MathUtils.clamp(suspension.travel[i]*.58,-.019,.032):0
+        hub.rotation.set(0,i<2?car.steering:(car.rearSteering??0),i%2?camber:-camber,'YXZ')
+        hub.scale.y=suspension?1+suspension.flex[i]/rest:1
+        rim.rotation.x=i<2?car.frontSpin:car.rearSpin
       }
       steeringColumn.rotation.z=-car.steering*9.8
       if(display&&cockpit)display(car)
@@ -291,7 +314,11 @@ export async function loadVehicle(spec,mirrorMap) {
     reset(){
       for(const {a,rest} of panels){a.array.set(rest);a.needsUpdate=true}
       exhaust?.reset()
-      for(const {hub,rest} of wheels)hub.position.y=rest
+      for(const {hub,rest} of wheels){
+        hub.position.y=rest
+        hub.rotation.z=0
+        hub.scale.y=1
+      }
       chassis.position.y=0
       chassis.rotation.set(0,0,0)
     }
@@ -316,8 +343,8 @@ export function contactShadow() {
   // updates on ordinary pavement, and the garage retains a flat shadow.
   let draped=false
   shadow.pose=(car,ride,track)=>{
-    shadow.position.set(car.x,ride.kerbLoad?.023:.014,car.z)
-    shadow.rotation.set(-Math.PI/2,car.yaw,0,'YXZ')
+    placeOnRoad(shadow,car,ride.road,ride.kerbLoad?.023:.014)
+    shadow.rotateX(-Math.PI/2)
     if(!ride.kerbLoad&&!draped)return
     const c=Math.cos(car.yaw),s=Math.sin(car.yaw)
     for(let i=0;i<vertices.count;i++){

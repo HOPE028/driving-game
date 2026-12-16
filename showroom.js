@@ -48,11 +48,15 @@ export function showroom(renderer) {
       }`
   }))
   backdrop.frustumCulled=false;backdrop.renderOrder=-20;scene.add(backdrop)
-  let theta=-2.36, elev=.146, zoom=1
+  let theta=-2.36, elev=.146, zoom=1, targetZoom=1
   return {scene,camera,
     orbit(dx,dy){theta+=dx;elev=T.MathUtils.clamp(elev+dy,.051,.77)},
-    zoom(d){zoom=T.MathUtils.clamp(zoom+d,.8,1.26)},
-    draw(){
+    zoom(d){targetZoom=T.MathUtils.clamp(targetZoom+d,.8,1.26)},
+    draw(dt,instant){
+      // A wheel notch eases to its target. Dragging stays one-to-one and
+      // the garage stops rendering as soon as the last notch settles.
+      zoom=instant?targetZoom:T.MathUtils.damp(zoom,targetZoom,32,dt)
+      if(Math.abs(targetZoom-zoom)<.0005)zoom=targetZoom
       const w=innerWidth,h=innerHeight,r=w/h,small=r<1.1
       const dist=15.15/Math.min(small?r*1.34:r,2.03)*zoom
       const fov=28
@@ -71,6 +75,7 @@ export function showroom(renderer) {
       backdrop.visible=true
       renderer.setRenderTarget(null);renderer.setClearColor(0x070c13,1)
       renderer.render(scene,camera)
+      return zoom!==targetZoom
     }
   }
 }

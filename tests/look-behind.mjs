@@ -47,7 +47,15 @@ export async function lookBehindTest(page) {
   const count = await page.locator('#cars option').count()
   for (let i=0;i<count;i++) {
     if (i) {
-      await key.press('c')
+      // Return to chase through both additional views and prove a rear
+      // glance never changes the driver's chosen camera.
+      for(const angle of ['hood','high','chase']){
+        await key.press('c')
+        await key.down('v')
+        await check(true,angle)
+        await key.up('v')
+        await check(false,angle)
+      }
       await key.press('p')
       await page.click('#pausePanel [data-action=garage]')
       await page.selectOption('#cars',String(i))

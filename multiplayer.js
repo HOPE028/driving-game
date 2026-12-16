@@ -6,6 +6,8 @@ export { roomServer, inviteURL, inviteCode } from './race-link.js'
 
 const now = () => performance.now()
 const valid = (n, bound) => Number.isFinite(n) && Math.abs(n) <= bound
+// Older builds always ghost. Only an omitted field may default to false.
+const contactMode = ({contact=false}) => contact
 
 // Never forward arbitrary peer properties to the scene, UI or asset loader.
 function player(info) {
@@ -41,6 +43,7 @@ export class Lobby {
     this.events = events
     this.connected = false
     this.laps = defaultLaps
+    this.contact = false
     this.players = new Map()
   }
   create(info) {
@@ -57,7 +60,10 @@ export class Lobby {
     if (host && !trackInfo(this.track)) throw Error('Unknown circuit.')
     const laps = info.laps === undefined ? defaultLaps : info.laps
     if (host && !validLaps(laps)) throw Error(`Choose between 1 and ${maxLaps} laps.`)
+    const contact = contactMode(info)
+    if (host && typeof contact !== 'boolean') throw Error('Choose whether to allow vehicle contact.')
     this.laps = host ? laps : null
+    this.contact = host ? contact : null
     this.host = host
     this.seat = host ? 0 : null
     this.players = new Map(host ? [[0,this.info]] : [])
@@ -145,15 +151,26 @@ export class Lobby {
     this.end('closed','Lobby closed.')
   }
 
+  get settings() {
+    return {laps:this.laps,contact:this.contact}
+  }
   setLaps(laps) {
-    if (!this.link || !this.host || this.pending || this.epoch || !validLaps(laps)) return false
-    if (laps === this.laps) return true
+    return this.setSettings(laps,this.contact)
+  }
+  setContact(contact) {
+    return this.setSettings(this.laps,contact)
+  }
+  setSettings(laps,contact) {
+    if (!this.link || !this.host || this.pending || this.epoch ||
+        !validLaps(laps) || typeof contact !== 'boolean') return false
+    if (laps === this.laps && contact === this.contact) return true
     this.laps = laps
+    this.contact = contact
     if (this.players.size > 1) this.announce()
     return true
   }
 
-  // A new driver or lap count invalidates all prior acknowledgements.
+  // A new driver or a settings change invalidates all prior acknowledgements.
   // Only the latest roster can make the grid ready, even during rapid edits.
   announce() {
     this.revision++
@@ -162,7 +179,7 @@ export class Lobby {
     if (!this.lastSeen.size) return this.waitForDrivers()
     const players = Array.from(this.players, ([seat,info]) => ({seat,...info}))
     for (const seat of this.players.keys()) {
-      if (seat) this.link.send({type:'roster',revision:this.revision,seat,players,track:this.track,laps:this.laps},seat)
+      if (seat) this.link.send({type:'roster',revision:this.revision,seat,players,track:this.track,...this.settings},seat)
     }
     this.loadCars()
   }
@@ -170,7 +187,9 @@ export class Lobby {
     if (!Number.isSafeInteger(m.revision) || m.revision<=this.revision || !guestSeat(m.seat) ||
         (this.seat!==null && this.seat!==m.seat) || !Array.isArray(m.players) ||
         m.players.length<2 || m.players.length>3) return
-    if (!trackInfo(m.track) || (this.track && m.track!==this.track) || !validLaps(m.laps)) return
+    const contact = contactMode(m)
+    if (!trackInfo(m.track) || (this.track && m.track!==this.track) ||
+        !validLaps(m.laps) || typeof contact !== 'boolean') return
     const roster = new Map()
     for (const item of m.players) {
       const info = player(item)
@@ -182,6 +201,7 @@ export class Lobby {
     if (own.car!==this.info.car || own.paint!==this.info.paint) return
     this.track = m.track
     this.laps = m.laps
+    this.contact = contact
     this.seat = m.seat
     this.revision = m.revision
     this.connected = false
@@ -198,7 +218,7 @@ export class Lobby {
     this.status('connecting',loading ? 'Loading cars…' : 'Updating lobby…')
     this.timeout(90000,'A driver took too long to load. Try again.')
     try {
-      // Lap edits reuse loaded cars and pending promises without touching the scene.
+      // Settings edits reuse loaded cars and pending promises without touching the scene.
       if (loading) this.events.onTrack?.(this.track)
       for (const [seat,info] of this.players) {
         if (seat===this.seat || this.loads.has(seat)) continue
@@ -210,14 +230,14 @@ export class Lobby {
       return
     }
     if (this.link!==link || this.revision!==revision) return
-    if (!this.host) return link.send({type:'ready',revision,laps:this.laps})
+    if (!this.host) return link.send({type:'ready',revision,...this.settings})
     this.ready.add(0)
     this.checkReady()
   }
   checkReady() {
     if (this.connected || this.players.size<2 || this.lastSeen.size+1!==this.players.size ||
         this.ready.size!==this.players.size) return
-    this.link.send({type:'ready',revision:this.revision,laps:this.laps})
+    this.link.send({type:'ready',revision:this.revision,...this.settings})
     this.readyToStart()
   }
   readyToStart() {
@@ -265,7 +285,7 @@ export class Lobby {
     if (!this.host || !this.canStart) return false
     if (!this.epoch) this.link.lock()
     this.pending = {id:this.epoch+1,sent:now(),offsets:new Map(),acks:new Set()}
-    this.link.send({type:'prepare',id:this.pending.id,laps:this.laps})
+    this.link.send({type:'prepare',id:this.pending.id,...this.settings})
     this.timeout(5000,'A driver did not acknowledge the start.')
     return true
   }
@@ -276,7 +296,7 @@ export class Lobby {
       // One common deadline, translated to each browser's monotonic clock.
       round.deadline = now()+4000
       for (const seat of this.lastSeen.keys()) {
-        this.link.send({type:'start',id:round.id,laps:this.laps,deadline:round.deadline+round.offsets.get(seat)},seat)
+        this.link.send({type:'start',id:round.id,...this.settings,deadline:round.deadline+round.offsets.get(seat)},seat)
       }
       this.timeout(3000,'The race start could not be confirmed.')
     } else {
@@ -311,7 +331,14 @@ export class Lobby {
       return this.announce()
     }
     if (!this.host && !this.epoch && !this.pending && m.type==='roster') return this.acceptRoster(m)
+    const sameContact = contactMode(m)===this.contact
     if (m.type==='ready' && !this.connected && m.revision===this.revision && m.laps===this.laps && this.players.has(source)) {
+      if (!sameContact) {
+        if (this.host && m.contact===undefined) {
+          this.status('connecting','A driver needs to refresh to use contact. Turn contact off to race now.')
+        }
+        return
+      }
       if (!this.host) return this.readyToStart()
       this.ready.add(source)
       return this.checkReady()
@@ -320,19 +347,19 @@ export class Lobby {
     const round = this.pending
     if (m.type==='left' && !this.host && guestSeat(m.seat) && m.seat!==this.seat && this.players.has(m.seat)) {
       this.leave(m.seat)
-    } else if (m.type==='prepare' && !this.host && this.canStart && m.id===this.epoch+1 && m.laps===this.laps) {
+    } else if (m.type==='prepare' && !this.host && this.canStart && m.id===this.epoch+1 && m.laps===this.laps && sameContact) {
       this.pending = {id:m.id}
-      link.send({type:'armed',id:m.id,time:now()})
+      link.send({type:'armed',id:m.id,time:now(),contact:this.contact})
       this.timeout(6000,'The host cancelled the start.')
-    } else if (m.type==='armed' && this.host && round && round.id===m.id && !round.deadline &&
+    } else if (m.type==='armed' && this.host && round && round.id===m.id && sameContact && !round.deadline &&
                !round.offsets.has(source) && valid(m.time,1e12)) {
       round.offsets.set(source,m.time-(round.sent+now())/2)
       this.checkStart()
-    } else if (m.type==='start' && !this.host && round && m.id===round.id && m.laps===this.laps &&
+    } else if (m.type==='start' && !this.host && round && m.id===round.id && m.laps===this.laps && sameContact &&
                valid(m.deadline-now(),5500) && m.deadline>now()) {
-      link.send({type:'ack',id:m.id})
+      link.send({type:'ack',id:m.id,contact:this.contact})
       this.begin(m.deadline)
-    } else if (m.type==='ack' && this.host && round?.deadline && m.id===round.id) {
+    } else if (m.type==='ack' && this.host && round?.deadline && m.id===round.id && sameContact) {
       round.acks.add(source)
       this.checkStart()
     } else if (m.type==='state' && m.id===this.epoch && this.epoch>0) {

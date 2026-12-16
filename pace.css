@@ -1,0 +1,38 @@
+/* Keep the solo comparison in the timing corner, clear of the mirror and
+   notifications. Only one of the live gap and held split occupies the row. */
+#sectorStrip{display:flex;align-items:center;gap:6px;border-left:1px solid #ffffff77;padding-left:.75em;font-size:12px;letter-spacing:.04em}
+#sectorProgress{width:4.5em;height:6px;background:#101928cc;box-shadow:inset 0 0 0 1px #ffffff80;transform:skew(-12deg);mask-image:linear-gradient(90deg,#000 32%,transparent 32% 35%,#000 35% 65%,transparent 65% 68%,#000 68%)}
+#sectorProgress span{display:block;height:100%;background:white;transform-origin:left}
+#paceLine{display:flex;align-items:center;gap:10px;background:#0a111edd;width:max-content;margin-top:8px;padding:5px 9px;border-radius:3px;font-size:clamp(15px,1.2vw,21px);font-style:italic}
+#paceTitle{font-size:.74em;font-weight:700;letter-spacing:.08em}
+#paceLine b:empty{display:none}
+#paceDelta{min-width:5.6ch;text-align:right}
+#paceDelta.ahead{color:#75f4d0}
+#paceDelta.behind{color:#ff9187}
+.pressure i{height:6px;background:#08111eb3;box-shadow:inset 0 0 0 1px #ffffff47}
+#brakePressure{transform-origin:right}
+#gasPressure{color:#69f1cc}
+
+#runTimes{padding:6px 0 12px;border-bottom:1px solid #ffffff24;margin-bottom:8px}
+#runTimes table{border-collapse:collapse;width:100%;font-size:13px;white-space:nowrap}
+#runTitle{text-align:left;font-size:15px;font-weight:600;padding-bottom:7px}
+#runTimes :is(th,td){padding:6px 2px;text-align:right}
+#runTimes th:first-child{text-align:left}
+#runTimes thead{font-size:10px;color:var(--muted);letter-spacing:.08em;text-transform:uppercase}
+#runTimes tr{border-bottom:1px solid #ffffff15}
+#runTimes .fastest{color:#75f4d0;font-weight:700}
+#runTimes .optimal{background:#75f4d00e;font-weight:700}
+#runTimes td[colspan]{color:#ff9187}
+#optimalHint{margin:8px 0 0;font-size:12px}
+@media(max-width:520px){
+  #runTimes table{font-size:clamp(9px,2.85vw,12px)}
+  #runTimes :is(th,td){padding-inline:1px}
+}
+@media(max-height:550px),(max-width:900px){
+  #sectorStrip{font-size:10px}
+  #sectorProgress{width:3.4em;height:5px}
+  #paceLine{font-size:13px;gap:6px;margin-top:5px;padding:3px 6px}
+  .mobile .pressure{display:flex;font-size:8px;gap:4px;margin-bottom:4px}
+  .mobile .pressure i{height:4px}
+  .mobile #status{bottom:calc(var(--foot) + 66px)}
+}

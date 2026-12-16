@@ -4,6 +4,14 @@ export const capacity = 1280
 const clamp = x => Math.max(0, Math.min(1, x))
 const random = () => 2*Math.random() - 1
 
+// Center asphalt can skip individual tire contacts. In that case extend
+// the road tangent at the car to the wheel. Raised kerbs are separate.
+export function tireBase(car, i, dx, dz) {
+  const road = car.suspension.road
+  return car.tireContacts[i]?.baseY ??
+    (road?.grade ? road.baseY + road.grade*(road.nz*dx - road.nx*dz) : road?.baseY ?? 0)
+}
+
 export class TirePlume {
   constructor() {
     this.particles = Array.from({length:capacity}, () => ({}))
@@ -54,6 +62,9 @@ export class TirePlume {
         p.vy += drag*(p.lift + .23*Math.sin(phase*1.6) - p.vy)
       }
       p.x += p.vx*dt
+      // A particle only travels a few metres. Carry its launch plane
+      // with it so grain bounce stays local without more road lookups.
+      p.baseY += (p.gx*p.vx + p.gz*p.vz)*dt
       p.y = Math.max(.012, p.y + p.vy*dt)
       p.z += p.vz*dt
     }
@@ -83,6 +94,8 @@ export class TirePlume {
       const {across, along} = car.suspension.centers[i]
       const dx = c*across - s*along, dz = -s*across - c*along
       const vx = car.vx + car.yawRate*dz, vz = car.vz - car.yawRate*dx
+      const road = car.tireContacts[i] ?? car.suspension.road
+      const base = tireBase(car, i, dx, dz)
       if (this.emitting[i] !== kind) {
         this.emitting[i] = kind
         this.clouds[i] = 1 + Math.random()*.45
@@ -103,6 +116,9 @@ export class TirePlume {
         const behind = dt*Math.random(), width = .12*random()
         p.x = car.x + dx + c*width - vx*behind
         p.z = car.z + dz - s*width - vz*behind
+        p.gx = road?.grade ? road.grade*road.nz : 0
+        p.gz = road?.grade ? -road.grade*road.nx : 0
+        p.baseY = base + p.gx*(c*width - vx*behind) - p.gz*(s*width + vz*behind)
         p.y = (grain ? .055 : .13) + (car.tireContacts[i]?.height ?? 0)
         p.kind = grain ? 'grain' : kind
         p.age = 0

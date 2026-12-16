@@ -1,6 +1,6 @@
 # Velocity
 
-[Play in a WebGL 2 browser](https://hope028.github.io/driving-game/?v=map2). Choose a Nissan GT-R NISMO, Ferrari LaFerrari, Lamborghini Countach LPI 800-4, Lamborghini Aventador SVJ or Porsche 911 GT3 RS. Race your ghost or up to two friends on one of three circuits.
+[Play in a WebGL 2 browser](https://hope028.github.io/driving-game/?v=combined1). Choose a Nissan GT-R NISMO, Ferrari LaFerrari, Lamborghini Countach LPI 800-4, Lamborghini Aventador SVJ or Porsche 911 GT3 RS. Race your ghost, six AI drivers or up to two friends on one of four circuits.
 
 **Noncommercial car assets.** See [credits, source links, modifications and license terms](CREDITS.md) before using the models. Redistribution rights are unresolved for the GT-R's Assoluto Racing source, the Aventador interior and the Porsche's CSR2 base. The Aventador exterior carries a noncommercial restriction. The Ferrari and Porsche adaptations carry ShareAlike terms.
 
@@ -10,7 +10,7 @@ For a local session, run `python3 -m http.server 8085 --bind 127.0.0.1` from the
 
 Use **Change car** or the adjacent arrows to select a model. The game remembers your last selection and the paint for each car. Drag the car in the garage to orbit it, scroll to zoom, choose a paint finish and click the weather control to switch between clear skies and rain. The sliders button opens settings. Select **Drive** or press **W** to launch. The lap clock starts at the first pedal input.
 
-**Phones and tablets, including iPad.** Turn sideways to play, or tap **Go landscape** where available. On your first **Drive** or **Multiplayer** of the session, hold the device in your normal driving position, tap **Set center** and allow motion access if prompted. Lower the left edge to steer left or the right edge to steer right. Hold **Gas** with your right thumb and tap **Drift** with your left while turning. Hold **Brake** to slow down and reverse. Tap the steering wheel during a solo run to recenter or switch to arrows.
+**Phones and tablets, including iPad.** Turn sideways to play, or tap **Go landscape** where available. When starting your first session in any mode, hold the device in your normal driving position, tap **Set center** and allow motion access if prompted. Lower the left edge to steer left or the right edge to steer right. Hold **Gas** with your right thumb and tap **Drift** with your left while turning. Hold **Brake** to slow down and reverse. Tap the steering wheel during a time trial or AI race to recenter or switch to arrows.
 
 Use the HTTPS game link for tilt. If your browser blocks motion, the device has no sensors or you play over plain HTTP on a local network, choose **Use arrows**. Turning upright suspends solo driving until you return to landscape. Multiplayer races keep running. On a laptop, **WASD** and the arrow keys work immediately.
 
@@ -21,10 +21,19 @@ Use the HTTPS game link for tilt. If your browser blocks motion, the device has 
 | Tsukuba Course 2000, Japan | 2.045 km | Link the hairpins, pass under the yellow arch and carry speed through the long final bend. |
 | Monza Grand Prix, Italy | 5.793 km | Watch the braking boards. The long forest straights lead into tight chicanes. |
 | Bahrain Grand Prix, Sakhir | 5.412 km | Brake early for the tight switchbacks. Beyond the kerbs, loose sand reduces grip. |
+| Eifelring North Loop, Germany | 10.275 km | Brake before the crest. The forest circuit has 210 m of elevation change and steep downhill approaches. |
 
-The courses are original flat interpretations scaled to the published lap lengths. See [circuit references](CREDITS.md#circuits).
+The first three courses are flat interpretations scaled to the published lap lengths. Eifelring is an original hilly layout inspired by the Nürburgring. See [circuit references](CREDITS.md#circuits).
 
-**Multiplayer** · Choose a car and select **Multiplayer → Create lobby**. Send the same six-digit code or **Copy link** invitation to one or two friends. A link joins automatically with their last selected car. They can also enter the code in **Multiplayer** and press **Join**. The host chooses the circuit and weather before creating the lobby and can start with two or three drivers. Set **Race laps** to 1–99 (default 3) before the start. Guests see the same lap count and total distance. Cars race without contact, and the fastest valid total time wins. The leaderboard below the timer shows live positions, speeds and gaps to the leader. The host can start a rematch at the same distance after everyone finishes. Press Esc to leave. Friends who cannot connect directly use an encrypted WebSocket relay automatically. For a trusted local network, run `npm run lobby`. See [connection instructions and limitations](MULTIPLAYER.md).
+**AI race** · Select your car, circuit and weather in the garage, then choose **AI race**. Pick Easy, Normal or Hard and 1–99 laps. You start fourth against six drivers in the same model. The clock starts at GO. Esc pauses everyone and R restarts the race. The race uses no vehicle contact. Backtracking 3 m invalidates your result. Race times stay separate from time trial records and ghosts.
+
+Rivals steer, brake and accelerate using the same vehicle physics as you. They plan braking points from the road ahead, adjust to rain and hot tires, and leave room when passing. Higher difficulties react sooner, brake later, follow more closely and commit to smaller openings.
+
+**Multiplayer** · Choose a car and select **Multiplayer → Create lobby**. Send the same six-digit code or **Copy link** invitation to one or two friends. A link joins automatically with their last selected car. They can also enter the code in **Multiplayer** and press **Join**. The host chooses the circuit and weather before creating the lobby and can start with two or three drivers. Set **Race laps** to 1–99 (default 3) before the start. Guests see the same lap count, total distance and **Vehicle contact** setting.
+
+**No contact** is the default. Nearby rivals turn translucent and you can drive through them without damage. Choose **Cars collide** to allow bumps, spins and impact damage. Both modes keep the track barriers solid. Rematches keep the same rules.
+
+The fastest valid total time wins. The leaderboard below the timer shows live positions, speeds and gaps to the leader. The host can start a rematch after everyone finishes. Press Esc to leave. Friends who cannot connect directly use an encrypted WebSocket relay automatically. For a trusted local network, run `npm run lobby`. See [connection instructions and limitations](MULTIPLAYER.md).
 
 | Action | Keyboard | Standard gamepad |
 | --- | --- | --- |
@@ -35,11 +44,13 @@ The courses are original flat interpretations scaled to the published lap length
 | Handbrake | Space | B or X |
 | Shift up / down | K / J | RB / LB |
 | Auto / manual | M | Driving settings |
-| Chase / cockpit | C | Y |
+| Cycle chase, cockpit, hood and high chase | C | Y |
 | Look behind (hold) | V | Right stick click (R3) |
 | Restart from grid and repair | R | View |
 | Pause | Esc or P | Menu |
 | Controls | H | Pause menu |
+
+**Cameras.** Press C, use the camera button or press Y on a standard gamepad. Choose a view directly in **Driving settings**. Hood places the camera above the nose. High chase lifts it for a clearer view through corners. The game remembers your driving view across cars and circuits.
 
 **Look behind.** Hold V, R3 or the on-screen **Rear** button to check the track behind you. Release to return immediately to your selected view. You can keep steering and using the pedals throughout.
 
@@ -55,7 +66,7 @@ The courses are original flat interpretations scaled to the published lap length
 
 **Track surfaces.** Clip a red-and-white curb with one tire to hear a thump on that side. The front and rear tires strike each painted block separately, so the rumble quickens with speed. In the sand traps, individual crunches blend into a rolling rasp as you pick up speed. Slipping tires throw more grit against the wheel arches. Rain softens the spray. Grass makes a softer rustle. Each tire contributes to the mix, and the cockpit muffles the higher frequencies.
 
-**Raised kerbs.** Each wheel follows the bevel and 68 mm crest of the red and white strips. Catch one with a front wheel and that corner rises first. The suspension compresses and rebounds as the rear tire crosses. The chassis stays tilted if you stop with one side up. Kerb height and suspension tuning are estimates shared across the three circuits.
+**Raised kerbs.** Each wheel follows the bevel and 68 mm crest of the red and white strips. Catch one with a front wheel and that corner rises first. The suspension compresses and rebounds as the rear tire crosses. The chassis stays tilted if you stop with one side up. Kerb height and suspension tuning are estimates shared across all four circuits.
 
 **Off-track grip.** Grass makes the car run wide. In sand the wheels spin more easily, the tail can swing out and steering takes longer to change your path. Dropping just one side into the trap pulls the car toward that side. Ease off the gas, unwind the steering as the tires catch and feed power back in as you rejoin. Both surfaces allow continued acceleration.
 
@@ -75,21 +86,33 @@ The courses are original flat interpretations scaled to the published lap length
 
 Times stay in this browser profile on this device. The local server and the public site have separate records. Clearing site data removes them. Previous personal bests carry over with a dash in the date column because the old game did not record dates. If storage is full or blocked, new results stay in memory until you leave the game.
 
+### Watch a solo replay
+
+Drive for a few seconds, then open **Pause → Watch replay**. After you cross the line, the viewer starts on the last lap. Use the lap selector to switch to your lap in progress. Both include recorded speed, gear, gas and brake levels. You can review an invalid lap until the next crossing. Restarting or returning to the garage clears these recordings.
+
+**Lap times** in the garage or pause menu also lets you replay the clear or rainy personal best for the selected car and circuit when a complete ghost is available. These older recordings only contain position and heading, so the viewer estimates speed from the path and hides the gear and pedal readings.
+
+- **Trackside** pans and cuts between fixed cameras. Use the camera list or C to switch to Chase, High chase or Hood without losing your place.
+- **Space** plays or pauses. Drag the timeline to pause at a corner, use −5s / +5s or ← / → to skip five seconds, or choose 0.25×, 0.5×, 1× or 2× speed.
+- **Esc** returns to the menu you opened. Your live run stays paused until you resume.
+
+Replays interpolate the game's 10 Hz samples and use the current car appearance. They are silent and omit tire effects, backfires and damage changes. The recording limit is 15 minutes per lap. Multiplayer races have no replay.
+
 ## Simulation and limits
 
 See [vehicle specifications, audio references and calibration](VEHICLES.md) for individual gearboxes, driven axles, hybrid motors, rear steering, instrument limits and sound synthesis.
 
-The vehicle integrates at 120 Hz. At 100 km/h it covers 27.78 m per second. Wider camera views, trackside markers and increasing wind noise make that speed easier to judge. Each tire contributes to its axle’s grip according to the surface under it and the load it carries. Loose surfaces add speed-dependent rolling resistance. Reducing steering lock frees up grip for acceleration. A dynamic bicycle model combines lateral and longitudinal contact forces at each axle, load transfer, model-specific axle torque distribution, tire slip, temperature and wet-road grip. Braking and turning share a friction ellipse at each axle. The GT-R’s estimated brake bias sends 70% of requested force to the front. ABS limits each axle separately. Wheel speed, slip and temperature are simulated per axle. A steering assist helps catch rear slides under braking. A separate assist eases handbrake pressure as the tail swings out. The rear tires can then roll partially and pull the car into the turn while they slide. The brake still locks the rear wheels on straight pulls. The engine uses a fitted torque curve. The GT-R’s six forward ratios are 4.056, 2.301, 1.595, 1.248, 1.001 and 0.796. Reverse is 3.383 and the rear final drive is 3.700. The simulation blends clutch engagement, rev matching and a torque cut during shifts.
+The vehicle integrates at 120 Hz. At 100 km/h it covers 27.78 m per second. Both views keep the same field of view as speed changes, so trackside markers grow consistently on approach. The camera looks into bends based on the path the tires trace and blends toward the direction of travel in slides. Each tire contributes to its axle’s grip according to the surface under it and the load it carries. Loose surfaces add speed-dependent rolling resistance. Reducing steering lock frees up grip for acceleration. A dynamic bicycle model combines lateral and longitudinal contact forces at each axle, load transfer, model-specific axle torque distribution, tire slip, temperature and wet-road grip. Braking and turning share a friction ellipse at each axle. The GT-R’s estimated brake bias sends 70% of requested force to the front. ABS limits each axle separately. Wheel speed, slip and temperature are simulated per axle. A steering assist compares body rotation with the change in travel direction to anticipate slides by up to 180 ms. This prediction fades at low speed, on slippery surfaces and under braking. A separate assist eases handbrake pressure as the tail swings out. The rear tires can then roll partially and pull the car into the turn while they slide. The brake still locks the rear wheels on straight pulls. The engine uses a fitted torque curve. The GT-R’s six forward ratios are 4.056, 2.301, 1.595, 1.248, 1.001 and 0.796. Reverse is 3.383 and the rear final drive is 3.700. The simulation blends clutch engagement, rev matching and a torque cut during shifts.
 
-The GT-R uses 600 hp and 652 Nm. The 315 km/h limit, temperature curves, aero loads, collision response and assist tuning are estimates. The road is flat. Body pitch and roll are visual responses. Damage compresses nearby panels and reduces power and grip. Web Audio generates each engine’s exhaust rhythm, intake roar, turbo pressure release, gear changes, tire noise and impacts. Tire squeal rises with slide angle and speed, then fades as grip returns. The cockpit dampens high frequencies and brings out cabin resonance. This is a game simulation, with no claim of telemetry or manufacturer validation.
+The GT-R uses 600 hp and 652 Nm. The 315 km/h limit, temperature curves, aero loads, collision response and assist tuning are estimates. The road is flat. Body pitch and roll are visual responses. Damage compresses nearby panels and reduces power and grip. Web Audio generates each engine’s exhaust rhythm, intake roar, turbo pressure release, gear changes, tire noise and impacts. Tire scrub builds under cornering load before the higher squeal of a slide. The cockpit dampens high frequencies and brings out cabin resonance. This is a game simulation, with no claim of telemetry or manufacturer validation.
 
-Rendering targets 60 FPS with an adaptive pixel budget, batched scenery, bounded smoke and skid buffers, a lower-resolution rear camera for paint and mirror reflections, and a separate wet-road reflection pass. In **Driving settings**, switch **Graphics** from **Adaptive** to **Performance** to start with a 1.44 megapixel budget (1600 × 900 at 16:9) and refresh reflections less often. **Show frame rate** displays FPS and internal drawing resolution. Both modes step down under sustained load and recover gradually. Performance varies with screen and GPU. Frame times use a fixed-step accumulator with a 250 ms catch-up cap after a stall.
+Rendering targets 60 FPS with an adaptive pixel budget, batched scenery, bounded smoke and skid buffers, a lower-resolution rear camera for paint and mirror reflections, and a separate wet-road reflection pass. In **Driving settings**, switch **Graphics** from **Adaptive** to **Performance** to start with a 1.44 megapixel budget (1600 × 900 at 16:9) and refresh reflections less often. **Show frame rate** displays FPS and internal drawing resolution. Both modes step down under sustained load and recover gradually. Performance varies with screen and GPU. Frame times use a fixed-step accumulator with a 250 ms catch-up cap after a stall. The renderer interpolates the car, camera and ghost between ticks, adding up to 8.33 ms of visual delay without changing lap timing.
 
 ## Add another car
 
 1. Add a uniquely identified entry to `CARS` in [cars.js](cars.js). Copy the full spec and adjust power, torque plateau, RPM range, gear ratios, top speed, mass, dimensions, tire and driveline parameters. Set `engineBrakeNm` for closed-throttle crankshaft drag at redline and `syncInertia` for the effective inertia left after rev matching in kg·m². Set `brakeMu` for peak braking grip, `brakeForceG` for full pedal demand in g and `brakeBias` for the fraction sent to the front axle. A selector appears automatically with two or more entries.
 2. Set the entry’s `model` URL to a rights-cleared GLB and remove the R35-specific `rig` key. Add the asset explicitly to the source allowlist in `.gitignore`. Use metres, a centered origin on the ground, local +Z forward and +Y up after glTF export. Use the material name `Paint` on the panels that accept color. Name body meshes with a `Body_` prefix for roll and impact animation.
-3. At each axle end, use `HubFL`, `HubFR`, `HubRL` and `HubRR` for steering pivots with matching `WheelFL` through `WheelRR` rotating locally about X. Calipers belong to the hubs. Add a cockpit and adjust camera and gauge anchors in `driving.js` and `vehicle-view.js` for a different cabin. Set the `eye` position on the spec and tune an engine voice in `audio.js`. Set `exhausts` to an array of outlet centers in chassis coordinates, one `[x, y, z]` per rear-facing pipe. Omit it to disable afterfire on that car.
+3. At each axle end, use `HubFL`, `HubFR`, `HubRL` and `HubRR` for steering pivots with matching `WheelFL` through `WheelRR` rotating locally about X. Calipers belong to the hubs. Add a cockpit and adjust camera and gauge anchors in `cameras.js` and `vehicle-view.js` for a different cabin. Set the `eye` position on the spec and tune an engine voice in `audio.js`. Set `exhausts` to an array of outlet centers in chassis coordinates, one `[x, y, z]` per rear-facing pipe. Omit it to disable afterfire on that car.
 
 ## Rebuild and test
 
@@ -101,6 +124,10 @@ blender --background --factory-startup --python-exit-code 1 --python model/prepa
 
 These optional GT-R exports stay out of Git. The four additional optimized assets under `models/` ship with the game. To reproduce them, run `model/prepare-fleet.py` with Blender’s bundled Python and NumPy. The optional first argument sets the directory containing the exact original downloads, followed by one or more car IDs. The script writes only the corresponding game models. GitHub Pages serves the repository root from `main`.
 
-Run `npm test` or `node --test tests/*.test.js`. The suite covers drivetrain, drifting and energy loss, assists, tires, barriers, projection, lap validity, ghost replay and simulated controllers. [tests/browser.mjs](tests/browser.mjs) exports a separate real-time Playwright lap check. Pass a fresh, already navigated page to `lapTest(page, {rain: false})` or `lapTest(page, {rain: true})`. The test driver issues digital keyboard events and captures the screen at several turns and the finish. It requires an existing Playwright installation only for that check.
+Run `npm test` or `node --test tests/*.test.js`. The suite covers drivetrain, drifting and energy loss, assists, tires, barriers, projection, lap validity, ghost replay and simulated controllers. [tests/browser.mjs](tests/browser.mjs) exports a separate real-time Playwright lap check. Pass a fresh, already navigated page to `lapTest(page, {rain: false})` or `lapTest(page, {rain: true})`. The test driver issues digital keyboard events and captures the screen at several turns and the finish. The browser checks use an existing Playwright installation.
+
+[tests/replay.mjs](tests/replay.mjs) exports `replayTest(page, {car: 0, rain: false})`. Pass a fresh page on the game URL with a car index from 0 to 4. It runs the lap driver at simulation speed without drawing every frame, checks all four driving views, seeks and switches recordings, verifies the paused run, then reloads to watch the saved best.
+
+Run `node tests/ai-endurance.mjs` for one lap with every combination of car, track, difficulty and weather. Add a lap count to run longer races, for example `node tests/ai-endurance.mjs 3`. This measures simulation CPU time separately from graphics and checks finishes, wall impacts and difficulty order.
 
 See [playtest results and the speed calibration procedure](PLAYTEST.md).

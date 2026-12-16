@@ -6,21 +6,34 @@ import * as track from '../layout.js'
 import { stepSize } from '../session.js'
 import { RideMotion } from '../motion.js'
 
-test('roughness follows tire contact, kerbs lift the body and impacts settle at rest', () => {
-  const car = new Vehicle(CARS[0]), road = track.locate(0, 0)
-  const full = new RideMotion(), half = new RideMotion()
-  car.speed = 25
-  let peak = 0
-  for (let i = 0; i < 240; i++) {
-    car.z -= car.speed * stepSize
-    car.surfaceGrip = .46
-    full.step(car, road, track, 6.5, stepSize)
-    car.surfaceGrip = .73
-    half.step(car, road, track, 6.5, stepSize)
-    assert.ok(Math.abs(full.heave - 2 * half.heave) < 1e-9)
-    peak = Math.max(peak, Math.abs(full.heave))
+test('roughness follows the actual patches and the camera uses the sprung pose once', () => {
+  function roughness(edge) {
+    const car = new Vehicle(CARS[0]), motion = new RideMotion()
+    const road = {...track.locate(0,0), halfWidth:1}
+    const strip = {locate: x => x > edge ? {surface:'gravel', grip:track.runoffGrip.gravel} : road}
+    car.speed = 25
+    car.ax = -3
+    car.ay = 6
+    let sum = 0
+    for (let i = 0; i < 240; i++) {
+      car.z -= car.speed * stepSize
+      car.suspension.sample(strip, car, road)
+      car.suspension.step(stepSize, car)
+      motion.step(car, road, track, 6.5, stepSize)
+      assert.equal(motion.heave, car.suspension.heave)
+      assert.equal(motion.pitch, car.suspension.pitch)
+      assert.equal(motion.roll, car.suspension.roll)
+      if (i >= 120) sum += motion.heave**2
+    }
+    return Math.sqrt(sum/120)
   }
-  assert.ok(peak > .002 && peak < .008)
+  const paved = roughness(1), split = roughness(0), gravel = roughness(-1)
+  assert.ok(paved > 0 && split > paved && gravel > split && gravel < .008)
+})
+
+test('kerbs lift the body and impacts settle at rest', () => {
+  const car = new Vehicle(CARS[0]), road = track.locate(0, 0)
+  const full = new RideMotion()
   // Park with the left tires on the crown. Settling cannot flatten the
   // suspension until the two wheels actually leave the raised surface.
   const p = track.sample(880)

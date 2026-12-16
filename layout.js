@@ -1,4 +1,5 @@
 import { monza, bahrain } from './routes.js';
+import { eifel } from './eifel.js';
 
 // Tsukuba-inspired four-wheel course. Radii and arc distances based on the
 // circuit's own corner table, with estimated intermediate straight lengths.
@@ -61,7 +62,7 @@ function kerbHeight(x, z, {start, end}) {
 }
 
 // Peak traction relative to dry pavement. Gravel is the loose sand trap.
-export const runoffGrip = { grass: .42, gravel: .29 };
+export const runoffGrip = { grass: .42, gravel: .70 };
 const mix = (a,b,t) => a + (b - a) * t;
 
 // s, track half-width, left and right wall offsets. Provide extra runoff
@@ -118,7 +119,7 @@ function sampleGrid(sections, count, sample) {
 
 // The spatial lookup uses bit masks, so each track needs a power of two
 // samples. The garage previews and tire contacts reuse the same arrays.
-function createLayout({ id, length, sections, dimensions, kerb, gravel, braking, corners }, count) {
+function createLayout({ id, length, sections, dimensions, kerb, gravel, braking, corners, elevation }, count) {
   const ds = length / count;
   const wrap = s => s - length * Math.floor(s / length);
   const maxBarrier = Math.max(...dimensions.map(([, , left, right]) => Math.max(left, right)));
@@ -144,10 +145,12 @@ function createLayout({ id, length, sections, dimensions, kerb, gravel, braking,
     const a = dimensions[j-1], b = dimensions[j];
     let t = (s-a[0]) / (b[0]-a[0]);
     t = t*t*(3-2*t);
-    return {
+    const point = {
       s, x, z, yaw: -angle, nx: Math.cos(angle), nz: Math.sin(angle),
       halfWidth: mix(a[1], b[1], t), left: mix(a[2], b[2], t), right: mix(a[3], b[3], t)
     };
+    if (elevation) Object.assign(point, elevation(s));
+    return point;
   }
 
   // Keep the original grid and kerb boundaries for saved Tsukuba runs.
@@ -251,7 +254,17 @@ function createLayout({ id, length, sections, dimensions, kerb, gravel, braking,
     const wall = side > 0 ? rightWall : leftWall;
     const wa = wall[index], wb = wall[(index+1) & (count-1)];
     const wallNx = mix(wa.nx,wb.nx,fraction), wallNz = mix(wa.nz,wb.nz,fraction);
-    return {s, lateral, halfWidth, barrier, grip, surface, height, nx, nz, index, wallNx, wallNz};
+    const road = {s, lateral, halfWidth, barrier, grip, surface, height, nx, nz, index, wallNx, wallNz};
+    if (elevation) {
+      // The same cross-sections as the rendered ribbon. Keep the suspension
+      // and kerb profile in local metres, independent of world altitude.
+      road.baseY = mix(a.baseY,b.baseY,fraction);
+      // Evaluate the tangent at the actual station. A mesh segment can
+      // straddle the apex of a short vertical curve.
+      road.grade = elevation(s).grade;
+      road.curvatureY = mix(a.curvatureY,b.curvatureY,fraction);
+    }
+    return road;
   }
 
   return { id, length, centerline, sample, locate, heightNear, kerb, kerbStrip, gravel, verge, braking, corners };
@@ -268,9 +281,9 @@ export const { sample, locate, centerline } = tsukuba;
 const layouts = new Map([['tsukuba', tsukuba]]);
 export function layoutFor(id = 'tsukuba') {
   if (!layouts.has(id)) {
-    const config = id === 'monza' ? monza : id === 'bahrain' ? bahrain : null;
+    const config = id === 'monza' ? monza : id === 'bahrain' ? bahrain : id === 'eifel' ? eifel : null;
     if (!config) return tsukuba;
-    layouts.set(id, createLayout(config, 2048));
+    layouts.set(id, createLayout(config, id === 'eifel' ? 4096 : 2048));
   }
   return layouts.get(id);
 }

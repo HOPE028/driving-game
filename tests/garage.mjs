@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 
 // Fresh Playwright page, already at the game. Exercise car-specific paint,
-// both camera modes and full garage round trips with the same WebGL context.
+// all camera modes and full garage round trips with the same WebGL context.
 export async function garageTest(page,{cycles=2,output}={}){
   const errors=[]
   const report=e=>errors.push(e.message)
@@ -34,20 +34,25 @@ export async function garageTest(page,{cycles=2,output}={}){
       await page.keyboard.down('w')
       await page.waitForFunction(()=>currentCar.car.speed>12&&+document.querySelector('#speed').textContent>=45)
       const info=await page.evaluate(()=>{
-        const {car,view,world}=currentCar
+        const {car,pose,view,world}=currentCar
         const {geometries,textures}=world.renderer.info.memory
         const spin=view.model.getObjectByName('WheelFL').rotation.x
-        return {geometries,textures,spin:spin>0&&spin===car.frontSpin}
+        // The rendered wheel trails the live axle by at most one tick.
+        const radius=car.spec.frontWheelRadius??car.spec.wheelRadius
+        return {geometries,textures,spin:spin>0&&spin===pose.car.frontSpin&&
+          Math.abs(car.frontSpin-spin)*radius<=car.speed/120+.001}
       })
       assert.ok(info.spin)
       if(round)assert.deepEqual(info,resources[id],id+' entered the same race with different resource counts')
       else resources[id]=info
       if(!round)await shot(id+'-chase')
       await page.keyboard.up('w')
-      await page.keyboard.press('c')
-      await page.waitForFunction(()=>currentCar.cockpit)
-      if(!round)await shot(id+'-cockpit')
-      await page.keyboard.press('c')
+      for(const angle of ['cockpit','hood','high','chase']){
+        await page.keyboard.press('c')
+        await page.waitForFunction(angle=>currentCar.angle===angle,angle)
+        assert.equal(await page.evaluate(()=>currentCar.cockpit),angle==='cockpit')
+        if(!round&&angle!=='chase')await shot(id+'-'+angle)
+      }
       await page.keyboard.press('Escape')
       await page.click('#pausePanel [data-action="garage"]')
     }

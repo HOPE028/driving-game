@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {capacity, TirePlume} from './tire-plume.js'
+import {capacity, tireBase, TirePlume} from './tire-plume.js'
 
 function cloudTexture(){
   const N=256,c=document.createElement('canvas');c.width=c.height=N
@@ -17,14 +17,15 @@ function cloudTexture(){
 // Independent ridgelines and folded slopes cost a single texture lookup
 // per horizon pixel, including in the rear-view mirrors.
 function horizonTexture(trackId){
-  const alpine=trackId==='monza',desert=trackId==='bahrain'
+  const alpine=trackId==='monza',desert=trackId==='bahrain',forest=trackId==='eifel'
   const W=4096,H=160,data=new Uint8Array(W*H*4)
-  let seed=alpine?146:desert?347:72
+  let seed=alpine?146:desert?347:forest?219:72
   const random=()=>((seed=Math.imul(seed,1664525)+1013904223)>>>0)/4294967296
-  const maxY=alpine?.235:desert?.10:.166
+  const maxY=alpine?.235:desert?.10:forest?.196:.166
   const palette=desert
     ? [[220,166,133],[202,146,114],[190,133,105],[171,113,91]]
     : alpine ? [[184,177,177],[151,148,155],[122,130,132],[84,103,105]]
+    : forest ? [[159,181,195],[124,155,162],[90,130,124],[61,101,83]]
     : [[161,180,194],[135,156,168],[102,131,139],[86,112,110]]
   for(let layer=0;layer<4;layer++){
     const height=new Float32Array(W).fill(.62-layer*.137)
@@ -72,6 +73,8 @@ const conditions={
     rays:0xffefd4,elevation:.85,cover:.5,fog:.00178},
   monza:{horizon:0xf8e0c6,zenith:0x376ca8,sun:0xffdbab,ambient:0xa09b76,
     rays:0xffc680,elevation:.51,cover:.535,fog:.00168},
+  eifel:{horizon:0xbcd5e1,zenith:0x2565a4,sun:0xfff4da,ambient:0xa6b09c,
+    rays:0xffe6b7,elevation:.75,cover:.47,fog:.00163},
   bahrain:{horizon:0xffbd85,zenith:0x596899,sun:0xffb178,ambient:0xe2ae87,
     rays:0xff984d,elevation:.185,cover:.614,fog:.00146}
 }
@@ -81,6 +84,7 @@ export function atmosphere(scene,trackId='tsukuba') {
   const {panorama,maxY}=horizonTexture(trackId)
   const uniforms={
     noisemap:{value:cloudTexture()},wet:{value:0},ridges:{value:panorama},
+    valley:{value:trackId==='eifel'},
     maxY:{value:maxY},horizon:{value:new T.Color(light.horizon)},
     zenith:{value:new T.Color(light.zenith)},rays:{value:new T.Color(light.rays)},
     sunDir:{value:new T.Vector3(-.75,light.elevation,-.55).normalize()},
@@ -93,6 +97,7 @@ export function atmosphere(scene,trackId='tsukuba') {
     fragmentShader:`varying vec3 dir;
     uniform sampler2D noisemap, ridges;
     uniform float wet,maxY,cover;
+    uniform bool valley;
     uniform vec3 zenith,horizon,rays,sunDir;
     float n(vec2 uv){return texture2D(noisemap,uv/256.).r;}
     float fbm(vec2 p){
@@ -129,6 +134,10 @@ export function atmosphere(scene,trackId='tsukuba') {
         terrain+=rays*.16*pow(sun,12.)*(1.-wet);
         col=mix(col,terrain,ridge.a);
       }
+      // Blend the lowest ridge into the same haze as distant 3D trees.
+      // On a descent a significant part of the view can be below level.
+      if(valley && d.y<.04)
+        col=mix(col,lo,.73*(1.-smoothstep(-.14,.04,d.y)));
       gl_FragColor=vec4(col,1.);
       #include <colorspace_fragment>
     }`
@@ -150,7 +159,8 @@ export function atmosphere(scene,trackId='tsukuba') {
     vertexShader:`uniform float time;varying float fade;void main(){
       vec3 p=position;
       p.xz=mod(p.xz-cameraPosition.xz+22.+time*vec2(2.,1.1),44.)-22.+cameraPosition.xz;
-      p.y=mod(p.y-time*16.,16.);
+      float floorY=cameraPosition.y-7.;
+      p.y=mod(p.y-time*16.-floorY,16.)+floorY;
       p+=mod(float(gl_VertexID),2.)*vec3(.035,-.29,.02);
       fade=.32*smoothstep(1.5,5.,distance(p,cameraPosition));
       gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
@@ -211,6 +221,7 @@ export function tireEffects(scene){
   let cursor=0
   return {
     prepare(){wake.prepare()},
+    visible(active){marks.visible=active;wake.visible(active)},
     reset(){
       for(const tire of last)tire.active=false
       geom.setDrawRange(0,0);cursor=0
@@ -227,21 +238,23 @@ export function tireEffects(scene){
         const sand=contact?.surface==='gravel'
         if(sand ? car.speed<.1 : !sliding||contact?.grip<.8){prev.active=false;continue}
         const {across:off,along}=car.suspension.centers[i]
-        const y=sand ? -.004 : .013+(contact?.height??0)
         const x=car.x+c*off-s*along,z=car.z-s*off-c*along
+        const y=tireBase(car,i,x-car.x,z-car.z)+(sand ? -.004 : .013+(contact?.height??0))
         const width=sand ? .205 : .115, dx=c*width, dz=-s*width
+        const road=contact??car.suspension.road
+        const dy=road?.grade ? road.grade*(road.nz*dx-road.nx*dz) : 0
         if(prev.active && prev.sand===sand){
           // Distance sampling keeps the buffer from filling at low speed.
           if((x-prev.x)**2+(z-prev.z)**2<.01)continue
           const k=(cursor++%size)*30, v=sand ? .75 : .25
-          data.set([prev.x-prev.dx,prev.y,prev.z-prev.dz,0,v, prev.x+prev.dx,prev.y,prev.z+prev.dz,1,v,
-            x-dx,y,z-dz,0,v, x+dx,y,z+dz,1,v],k)
+          data.set([prev.x-prev.dx,prev.y-prev.dy,prev.z-prev.dz,0,v, prev.x+prev.dx,prev.y+prev.dy,prev.z+prev.dz,1,v,
+            x-dx,y-dy,z-dz,0,v, x+dx,y+dy,z+dz,1,v],k)
           data.copyWithin(k+20,k+5,k+15)
           attr.addUpdateRange(k,30)
           attr.needsUpdate=true;geom.setDrawRange(0,Math.min(cursor,size)*6)
         }
         prev.active=true;prev.sand=sand
-        prev.x=x;prev.y=y;prev.z=z;prev.dx=dx;prev.dz=dz
+        prev.x=x;prev.y=y;prev.z=z;prev.dx=dx;prev.dy=dy;prev.dz=dz
       }
     }
   }
@@ -288,7 +301,8 @@ function plumeMesh(scene, plume) {
         offset=detail.yz;
         shade=tint;
         shade.a*=smoothstep(.5,1.65,-center.z);
-        ground=origin.y+dot(viewMatrix[1].xy,corner);
+        // Sign identifies grains. Magnitude is height above local ground.
+        ground=abs(detail.w)+dot(viewMatrix[1].xy,corner);
         center.xy+=corner;
         gl_Position=projectionMatrix*center;
       }`,
@@ -331,6 +345,7 @@ function plumeMesh(scene, plume) {
   }
   return {
     prepare(){mesh.visible=true;geometry.instanceCount=1},
+    visible(active){mesh.visible=active&&plume.count>0},
     sync(){
       const n=plume.count
       mesh.visible=n>0
@@ -340,12 +355,12 @@ function plumeMesh(scene, plume) {
         const p=plume.particles[i], j=i*12
         const age=p.age, progress=age/p.life, grain=p.kind==='grain'
         const color=colors[p.kind], light=1+p.shade*(grain ? .68 : .16)
-        data[j]=p.x;data[j+1]=p.y;data[j+2]=p.z
+        data[j]=p.x;data[j+1]=p.baseY+p.y;data[j+2]=p.z
         data[j+4]=color.r*light;data[j+5]=color.g*light;data[j+6]=color.b*light
         if(grain){
           data[j+3]=p.size
           data[j+7]=p.alpha*Math.min(1,5*(1-progress))
-          data[j+8]=p.vx;data[j+9]=p.vy;data[j+10]=p.vz;data[j+11]=1
+          data[j+8]=p.vx;data[j+9]=p.vy+p.gx*p.vx+p.gz*p.vz;data[j+10]=p.vz;data[j+11]=p.y
         }else{
           const rise=1-Math.exp(-6*age)
           data[j+3]=p.size*(.45+1.26*rise+1.5*age)
@@ -353,7 +368,7 @@ function plumeMesh(scene, plume) {
           data[j+8]=p.angle+p.spin*(.21*rise+.13*age)
           data[j+9]=p.shade*93+age*.82
           data[j+10]=p.angle*34-age*.53
-          data[j+11]=0
+          data[j+11]=-p.y
         }
       }
       instances.clearUpdateRanges()

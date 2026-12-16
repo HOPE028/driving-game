@@ -1,8 +1,10 @@
+import { eifelScenery } from './eifel-scenery.js';
 import { layoutFor } from './layout.js';
+import { plantCircuit } from './vegetation.js';
 import { landmarks } from './landmarks.js';
 import {
-  Batch, randomSequence, groundTexture, rubberTexture, wallTexture, fenceTexture,
-  treesTexture, graphics, canopyShadow,
+  Batch, randomSequence, groundTexture, groundRelief, paintDetail, rubberTexture,
+  wallTexture, fenceTexture, treesTexture, graphics, canopyShadow,
 } from './scenery.js';
 import { bindWeather } from './wet-weather.js';
 
@@ -13,7 +15,7 @@ const sponsors = ['velocity','kaze','tsukuba','tire','circuit'];
 
 // Track-local x goes right, local z goes toward the rear, +y points up.
 function point(p,x,y,z=0) {
-  return [p.x + x*p.nx - z*p.nz, y, p.z + x*p.nz + z*p.nx];
+  return [p.x + x*p.nx - z*p.nz, (p.baseY??0)+y, p.z + x*p.nz + z*p.nx];
 }
 
 function frame(x,z,angle=0) {
@@ -30,8 +32,8 @@ function paintBatches(track) {
   return {
     regions,track,
     road:new Batch('Asphalt',groundTexture('road',id)),
-    grass:new Batch('Infield',groundTexture('grass',id)),
-    grit:new Batch('Gravel traps',groundTexture('gravel',id),overlay),
+    grass:new Batch('Infield',groundTexture('grass',id),{onBeforeCompile:groundRelief}),
+    grit:new Batch('Gravel traps',groundTexture('gravel',id),{...overlay,onBeforeCompile:groundRelief}),
     rubber:new Batch('Rubber deposits',rubberTexture(),{...alpha,...overlay}),
     metal:new Batch('Armco',wallTexture()),
     fence:new Batch('Catch fencing',fenceTexture(),alpha),
@@ -39,7 +41,7 @@ function paintBatches(track) {
     shade:new Batch('Canopy shadows',canopyShadow(),{...alpha,...overlay}),
     props:new Batch('Static buildings and furniture'),
     signs:new Batch('Circuit signage',map),
-    paint:new Batch('Grid and edge markings',null,overlay),
+    paint:new Batch('Grid and edge markings',null,{...overlay,...paintDetail()}),
     shadows:new Batch('Static shadows',null,{...alpha,...overlay,opacity:.36}),
   };
 }
@@ -83,11 +85,13 @@ function kerbEnd(b,p,side) {
 
 function surface(b) {
   const {id,length,sample,centerline,kerbStrip,gravel,verge}=b.track;
-  const xs=centerline.map(p=>p.x),zs=centerline.map(p=>p.z);
-  const l=Math.min(...xs)-850,r=Math.max(...xs)+850;
-  const f=Math.min(...zs)-850,h=Math.max(...zs)+850;
-  b.grass.quad([l,-.032,h],[r,-.032,h],[r,-.032,f],[l,-.032,f],
-    0xffffff,[0,0,(r-l)/12,(h-f)/12]);
+  if(id!=='eifel'){
+    const xs=centerline.map(p=>p.x),zs=centerline.map(p=>p.z);
+    const l=Math.min(...xs)-850,r=Math.max(...xs)+850;
+    const f=Math.min(...zs)-850,h=Math.max(...zs)+850;
+    b.grass.quad([l,-.032,h],[r,-.032,h],[r,-.032,f],[l,-.032,f],
+      0xffffff,[0,0,(r-l)/12,(h-f)/12]);
+  }
   const N=centerline.length, repeats=Math.round(length/15), deposits=Math.round(length/54);
   // Follow the inside of bends with a continuous dark racing line.
   const rubberLine=s=>id!=='tsukuba' ?
@@ -99,8 +103,15 @@ function surface(b) {
     const a=centerline[i], c=centerline[(i+1)%N];
     const s=a.s, next=c.s||length;
     const start=a.halfWidth+verge.shoulder, end=c.halfWidth+verge.shoulder;
-    b.road.quad(point(a,-start,0),point(a,start,0),point(c,end,0),point(c,-end,0),
-      0xffffff,[0,s*repeats/length,1,next*repeats/length]);
+    // Curved grades twist across the width of the road. Shorter diagonals
+    // keep the painted line, tires and shadows on the asphalt.
+    const spans=id==='eifel' ? 4 : 1;
+    for(let col=0;col<spans;col++){
+      const l=col/spans,r=(col+1)/spans;
+      b.road.quad(point(a,start*(2*l-1),0),point(a,start*(2*r-1),0),
+        point(c,end*(2*r-1),0),point(c,end*(2*l-1),0),
+        0xffffff,[l,s*repeats/length,r,next*repeats/length]);
+    }
     const j=rubberLine(s), k=rubberLine(c.s);
     b.rubber.quad(point(a,j-3,.001),point(a,j+3,.001),point(c,k+3,.001),point(c,k-3,.001),
       0xffffff,[0,s*deposits/length,1,next*deposits/length]);
@@ -115,13 +126,14 @@ function surface(b) {
       strip(b.paint,w-.15,t-.15,.002,w+.01,t+.01,.002,0xe5e5df);
       const raised=kerbStrip(i,side);
       if (raised) {
-        const {start, end}=raised;
+        const lift=(row,p)=>p.baseY?row.map(([x,y,z])=>[x,p.baseY+y,z]):row;
+        const start=lift(raised.start,a), end=lift(raised.end,c);
         const color=i%2?0xeeebdf:0xdd303c;
         // Keep the same diagonal as the wheel contact triangles in layout.js.
         for(let j=0;j<start.length-1;j++) {
           b.paint.quad(start[j],end[j],end[j+1],start[j+1],color,undefined,kerbLight[j]);
         }
-        const drain=id==='bahrain'?0x907554:id==='monza'?0x19804b:0x278775;
+        const drain=id==='eifel'?0x747873:id==='bahrain'?0x907554:id==='monza'?0x19804b:0x278775;
         const outside=w+verge.drainEnd, far=t+verge.drainEnd;
         strip(b.paint,w+verge.kerbEnd,t+verge.kerbEnd,0,outside,far,0,drain);
         strip(b.paint,outside,far,0,outside,far,-.032,drain,undefined,.5);
@@ -137,7 +149,7 @@ function surface(b) {
         strip(b.grit,w+verge.gravelStart,t+verge.gravelStart,-.01,d,f,-.01,0xffffff,[s/7,0,next/7,2]);
       }
       const wall=s<148||s>length-47;
-      const fence=wall || (id!=='tsukuba' ?
+      const fence=wall || (id==='eifel' && (s>6350&&s<6940 || s>7950&&s<9070)) || (id!=='tsukuba' ?
         (s<440 || s>length-240 || trap || (id==='monza' && side<0))
         : (s>194&&s<356&&side<0) || (s>772&&s<892)
         || (s>1140&&s<1274&&side<0) || (s>1580&&s<1975&&side<0));
@@ -209,7 +221,7 @@ function surface(b) {
       const p=sample(turn-dist);
       const x=sign*((sign===1?p.right:p.left)-.8);
       block(b,p,x,1.18,0,.105,2.38,.1,0x626465);
-      block(b,p,x,2.12,0,2.15,1.42,.11,0x535960,true);
+      block(b,p,x,2.12,0,2.15,1.42,.11,0x535960,id!=='eifel');
       panel(b,String(dist),p,x,2.12,.07,2.11,1.39);
     }
   }
@@ -279,6 +291,10 @@ function bridge(b) {
     block(b,p,-.8,9.12,0,22.4,.22,2.18,trim,true);
     for(const h of [9.58,10.18])block(b,p,-.8,h,.99,22.4,.061,.06,steel);
     for(let i=0;i<16;i++)block(b,p,-12+i*1.49,9.69,.99,.075,1.07,.08,steel);
+  }
+  if(b.track.id==='eifel'){
+    for(const [i,tint] of [0x17181a,0xe12024,0xffcb24].entries())
+      block(b,p,-.8,6.26-i*.11,.58,22.1,.11,.14,tint);
   }
   if(desert){
     for(const y of [6.18,9.1])block(b,p,-.8,y,.58,22.24,.11,.18,0xffb463);
@@ -397,7 +413,7 @@ function pit(b) {
     // High-visibility pit box separators.
     mark(b,17.16,z+3.75,3.54,.12);
   }
-  if(park||desert)return;
+  if(park||desert||b.track.id==='eifel')return;
   // Glass race control tower at the entry to the pit garages.
   const z=-57;
   block(b,p,25,10.3,z,11,7.5,16,0xebebe5);
@@ -448,52 +464,38 @@ function lamp(b,p,x,z) {
 }
 
 function trees(b,exclude) {
-  const {id,sample,locate,length}=b.track;
-  const desert=id==='bahrain';
-  const random = randomSequence(156);
-  function tree(x,z,size,species) {
-    const u=species*.25, h=size*(.91+.18*random()), r=h*(desert?.49:species<2?.32:.54);
-    const p=frame(x,z,random()*Math.PI), light=.64+random()*.57;
-    const uv=[u+.004,0,u+.246,1];
-    b.trees.quad(point(p,-r,-.06),point(p,r,-.06),point(p,r,h),point(p,-r,h),0xffffff,uv,light);
-    b.trees.quad(point(p,0,-.06,-r),point(p,0,-.06,r),point(p,0,h,r),point(p,0,h,-r),0xffffff,uv,light*.91);
-    const t=frame(x,z,.633);
-    const d=h*.5;
-    // Let the longest branches shade the tarmac as well as the grass.
-    const y=desert ? -.025 : .006;
-    b.shade.quad(point(t,-d*.36,y,-r),point(t,d*2.55,y,-r),
-      point(t,d*2.55,y,r),point(t,-d*.36,y,r));
-    b.shade.quad(point(t,-d*.61,-.025,-r*.73),point(t,d*.95,-.025,-r*.73),
-      point(t,d*.95,-.025,r*.73),point(t,-d*.61,-.025,r*.73));
-  }
-  // Sample along the course so even long forest straights have a layered
-  // tree line. Reject trees that would intrude on a different bend.
-  const count=desert?450:id==='monza'?5150:2490;
-  for(let i=0;i<count;i++) {
-    const side=random()>.5?1:-1;
-    const s=desert?(Math.floor(i/15)*181+random()*70):random()*length;
-    const p=sample(s);
-    const offset=(side<0?p.left:p.right)+7+random()**1.6*(desert?38:id==='monza'?85:115);
-    const x=p.x+side*p.nx*offset,z=p.z+side*p.nz*offset;
-    if((x>-50&&x<63&&z<55&&z>-210)||exclude(x,z))continue;
-    const q=locate(x,z);
-    const clearance=Math.abs(q.lateral)-q.barrier;
-    if(clearance<6)continue;
-    if(id==='tsukuba'&&q.lateral<0&&clearance<28&&
-       ((q.s>766&&q.s<943)||(q.s>1766&&q.s<1864)))continue;
-    if(id!=='tsukuba' && q.lateral<0 && clearance<24 && (q.s<285 || q.s>length-235))continue;
-    const species=Math.floor(random()*4);
-    const size=desert?(species<2?9:5)+random()*5:id==='monza'?11+random()*15:7+random()*11;
-    tree(x,z,size,species);
-  }
+  const desert=b.track.id==='bahrain';
+  const random=randomSequence(156);
+  plantCircuit(b.track,randomSequence(540),exclude,(x,z,h,species,low,gap)=>{
+    const u=species*.25, narrow=species===0||(species===1&&b.track.id==='tsukuba');
+    const r=h*(low ? .91 : desert ? .49 : narrow ? .36 : .54);
+    const p=frame(x,z,random()*Math.PI), light=(low ? .52 : .72)+random()*.43;
+    const uv=[u+.005,low ? .19 : .005,u+.245,.992];
+    const tint=low?0xdde6bb:random()<.3?0xffefce:0xffffff;
+    b.trees.quad(point(p,-r,-.06),point(p,r,-.06),point(p,r,h),point(p,-r,h),tint,uv,light);
+    b.trees.quad(point(p,0,-.06,-r),point(p,0,-.06,r),point(p,0,h,r),point(p,0,h,-r),tint,uv,light*.91);
+    // The background canopy hides its own forest floor. Spend the shadow
+    // budget at the edge of the woods, where it falls across the verge.
+    if(gap>32||(!desert&&low))return;
+    const t=frame(x,z,.633), y=desert ? -.025 : .006;
+    b.shade.quad(point(t,-h*.18,y,-r),point(t,h*1.275,y,-r),
+      point(t,h*1.275,y,r),point(t,-h*.18,y,r));
+    if(gap<18&&!low)b.shade.quad(point(t,-h*.3,-.025,-r*.73),point(t,h*.48,-.025,-r*.73),
+      point(t,h*.48,-.025,r*.73),point(t,-h*.3,-.025,r*.73));
+  });
 }
 
 function surroundings(b) {
   const {id,length,sample,locate,corners}=b.track;
-  bridge(b);
-  pit(b);
-  grandstand(b,sample(0),27,10,true);
-  const exclude=landmarks(b,{id,length,sample,locate,point,frame,block,mark,panel,
+  // The pit complex is dense and compact. Give it its own bounding
+  // sphere so rear-facing and distant views can skip it in one test.
+  b.paddock=new Batch('Pit complex');
+  const grid={...b,props:b.paddock};
+  bridge(grid);
+  pit(grid);
+  grandstand(grid,sample(0),27,10,true);
+  if(id==='eifel')return eifelScenery(b,{point,block,panel,randomSequence});
+  const {occupied,reserve}=landmarks(b,{id,length,sample,locate,point,frame,block,mark,panel,
     shadow,boards,sides,randomSequence,corners});
   if(id==='tsukuba'){
     for(const [s,offset] of [[835,13],[1826,18]]) {
@@ -509,18 +511,24 @@ function surroundings(b) {
       if(Math.abs(p.yaw)>.015&&Math.abs(p.yaw-2*Math.PI)>.015&&Math.abs(p.yaw+2*Math.PI)>.015)continue;
       const offset=Math.max(p.left,sample(s-32).left,sample(s+32).left)-10;
       p.x-=offset*p.nx;p.z-=offset*p.nz;
-      if(!exclude(p.x-20,p.z))grandstand(b,p,21,4,id==='bahrain');
+      if(!occupied(p.x-20,p.z)){
+        grandstand(b,p,21,4,id==='bahrain');
+        reserve(frame(p.x-20,p.z),16,56);
+      }
     }
   }
   for(let i=0;i<5;i++) {
-    lamp(b,sample(0),-12.98,16-i*35);
-    lamp(b,sample(0),13.1,26-i*35);
+    lamp(grid,sample(0),-12.98,16-i*35);
+    lamp(grid,sample(0),13.1,26-i*35);
   }
   if(id==='tsukuba')for(let s=180;s<1980;s+=87) {
     const p=sample(s);
+    const [x,,z]=point(p,-p.left-3.4,0);
+    if(occupied(x,z))continue;
+    reserve(frame(x,z),2,2);
     lamp(b,p,-p.left-3.4,0);
   }
-  trees(b,exclude);
+  trees(b,occupied);
 }
 
 export function createCircuit(scene,id='tsukuba') {
@@ -531,14 +539,14 @@ export function createCircuit(scene,id='tsukuba') {
   surroundings(batches);
   const meshes={};
   for(const [key,batch] of Object.entries(batches)) {
-    if(batch instanceof Batch) meshes[key]=batch.finish(scene);
+    if(batch instanceof Batch) meshes[key]=batch.finish(scene,id==='eifel');
   }
   const weather=bindWeather(scene,meshes);
   return {...track,...weather,dispose(){
     weather.dispose();
     for(const mesh of Object.values(meshes)){
       mesh.removeFromParent();
-      mesh.geometry.dispose();
+      mesh.traverse(tile=>tile.geometry.dispose());
       mesh.material.map?.dispose();
       mesh.material.dispose();
     }

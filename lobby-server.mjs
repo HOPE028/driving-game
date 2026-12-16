@@ -13,11 +13,15 @@ const html = readFileSync(resolve(root, 'index.html'), 'utf8').replace('<head>',
 const types = {'.css':'text/css', '.js':'text/javascript', '.glb':'model/gltf-binary', '.md':'text/plain; charset=utf-8'}
 const allowed = new Set([
   'CREDITS.md', 'VEHICLES.md', 'MULTIPLAYER.md', 'style.css', 'controls.css', 'mobile.css', 'race-menu.css', 'tracks.css',
+  'pace.css', 'replay.css', 'ai-race.css',
   'vendor/three.core.min.js','vendor/three.module.min.js','vendor/loaders/GLTFLoader.js',
   'vendor/utils/SkeletonUtils.js','vendor/utils/BufferGeometryUtils.js',
   ...['afterfire','audio','audio-nodes','cars','circuit','controls','driving','effects','exhaust','lap-records',
     'layout','look-behind','main','mobile','motion','multiplayer','optics','physics','race-link','race-relay','race-menu','race','rival-motion','standings','routes','tracks','track-menu','landmarks',
-    'scenery','session','showroom','supplied-car','supplied-wheels','surface-audio','suspension','tire-plume',
+    'scenery','session','showroom','supplied-car','supplied-wheels','surface-audio','surface-detail','suspension','tire-plume',
+    'ai-drivers','ai-race','ai-view','cameras','eifel-scenery','eifel',
+    'model-loading','observation-wheel','pace-hud','pace-reference','pace','race-contact',
+    'replay-controls','replay','terraces','trackside','vegetation','vehicle-contact',
     'vehicle-view','wet-weather'].map(name => name+'.js'),
   ...CARS.map(car=>car.model.replace(/^\.\//,'')).filter(path=>/^(?:models\/)?[\w.-]+\.glb$/.test(path))
 ])

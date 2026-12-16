@@ -42,6 +42,7 @@ function shaderFor(uniforms) {
       uniform bool rain;
       uniform float rippleTime;
       uniform mat4 mirrorProjection;
+      uniform vec4 mirrorPlane;
       uniform sampler2D water;
       uniform sampler2D reflection;
       uniform vec4 lampHits;
@@ -59,7 +60,8 @@ function shaderFor(uniforms) {
       }
     ` + shader.fragmentShader.replace('#include <opaque_fragment>', `
       vec3 eye = normalize(cameraPosition-roadPosition);
-      float grazing = clamp(1.0-abs(eye.y),0.0,1.0);
+      vec3 up = normalize(cross(dFdx(roadPosition),dFdy(roadPosition)));
+      float grazing = clamp(1.0-abs(dot(eye,up)),0.0,1.0);
       if(rain) {
         vec2 uv = roadPosition.xz*.0625;
         vec3 waterSample = texture2D(water,uv).rgb;
@@ -70,6 +72,9 @@ function shaderFor(uniforms) {
         vec2 offset = (waterSample.gb-.5)*.028+(drops-.5)*.018;
         reflectedUV += offset * (1.0-pool*.8);
         vec3 reflected = textureLod(reflection, reflectedUV, 2.75-2.6*pool).rgb;
+        // Fade the local mirror back to overcast sky beyond a crest.
+        float offsetY = abs(dot(mirrorPlane, vec4(roadPosition,1.)));
+        reflected = mix(reflected, vec3(.45,.51,.58), smoothstep(.3,3.,offsetY));
         float fresnel = .025+.975*pow(grazing,5.0);
         float strength = (.04+fresnel*.55) * (.52+.47*pool) + .16*pool;
         vec3 tar = outgoingLight * vec3(.31,.36,.41) * (1.0-.44*pool);
@@ -98,22 +103,29 @@ function shaderFor(uniforms) {
 export function bindWeather(scene,meshes) {
   const uniforms={
     rain:{value:false}, rippleTime:{value:0}, mirrorProjection:{value:new THREE.Matrix4()},
+    mirrorPlane:{value:new THREE.Vector4()},
     water:{value:null}, reflection:{value:null},
     lampHits:{value:new THREE.Vector4()}, lampStreak:{value:new THREE.Vector3()},
   };
   meshes.road.material.onBeforeCompile=shaderFor(uniforms);
-  // Only static geometry above the road enters the mirror pass. Shares
+  // Only scenery above the road enters the mirror pass. Shares
   // geometry and materials with the main scene. No duplicate car or rain.
   const reflected=new THREE.Scene();
   reflected.background=new THREE.Color(0xb3bec8);
+  const structures=[meshes.paddock,meshes.wheel].filter(Boolean);
   for(const k of ['trees','props','metal','signs','fence']) reflected.add(meshes[k].clone());
+  for(const mesh of structures)reflected.add(mesh.clone());
   const mirror=new THREE.PerspectiveCamera();
+  const plane=new THREE.Plane(new THREE.Vector3(0,1,0)), point=new THREE.Vector3();
   mirror.matrixAutoUpdate=false;
   const prior=scene.onBeforeRender;
   let target, previousUpdate=-Infinity, period=31;
   let lamps;
-  function setRearLights(x,z,yaw,braking) {
+  function setRearLights(x,z,yaw,braking,road) {
     const sx=Math.sin(yaw), sz=Math.cos(yaw);
+    if(road?.grade) plane.normal.set(-road.grade*road.nz,1,road.grade*road.nx).normalize();
+    else plane.normal.set(0,1,0);
+    plane.constant=-plane.normal.dot(point.set(x,road?.baseY??0,z));
     lamps={x:x+2.25*sx,z:z+2.25*sz,sx,sz,braking};
   }
   function projectLamps(camera) {
@@ -123,8 +135,9 @@ export function bindWeather(scene,meshes) {
     const dx=e[12]-x,dz=e[14]-z,d=Math.max(.01,Math.hypot(dx,dz));
     const visible=THREE.MathUtils.smoothstep((dx*sx+dz*sz)/d,.12,.68);
     // Intersection of the ray to a virtual emitter below the road.
-    const t=.84/(Math.max(.1,e[13])+.84);
-    const cx=x+dx*t, cz=z+dz*t, width=.667*(1-t);
+    const height=plane.distanceToPoint(point.fromArray(e,12));
+    const t=.84/(Math.max(.1,height)+.84);
+    const cx=x+dx*t-.84*plane.normal.x*(1-t), cz=z+dz*t-.84*plane.normal.z*(1-t), width=.667*(1-t);
     uniforms.lampHits.value.set(cx+sz*width,cz-sx*width,cx-sz*width,cz+sx*width);
     uniforms.lampStreak.value.set(dx/d,dz/d,visible*(braking ? .93 : .22));
   }
@@ -145,12 +158,17 @@ export function bindWeather(scene,meshes) {
     uniforms.rippleTime.value=time*.001;
     if(previousUpdate>-Infinity&&(renderer.getRenderTarget()||time-previousUpdate<period))return;
     previousUpdate=time;
-    // Reflect in y=0 then flip the camera up vector for a right-handed
-    // basis. Project back onto the road with the same matrix.
+    // Reflect the camera axes and origin through the road tangent under
+    // the car, then flip the up vector for a right-handed basis.
     mirror.matrix.copy(camera.matrixWorld);
     const e=mirror.matrix.elements;
-    for(const i of [1,5,9,13])e[i]*=-1;
-    for(const i of [4,5,6])e[i]*=-1;
+    for(let i=0;i<16;i+=4) {
+      point.fromArray(e,i).reflect(plane.normal);
+      if(i===12)point.addScaledVector(plane.normal,-2*plane.constant);
+      if(i===4)point.negate();
+      point.toArray(e,i);
+    }
+    uniforms.mirrorPlane.value.set(...plane.normal,plane.constant);
     mirror.projectionMatrix.copy(camera.projectionMatrix);
     mirror.projectionMatrixInverse.copy(camera.projectionMatrixInverse);
     mirror.updateMatrixWorld(true);
@@ -173,6 +191,7 @@ export function bindWeather(scene,meshes) {
     for(const [key,color] of Object.entries(wetTints)) {
       meshes[key].material.color.setHex(wet ? color : 0xffffff);
     }
+    for(const mesh of structures)mesh.material.color.copy(meshes.props.material.color);
     meshes.shade.material.opacity=wet ? .46 : 1;
     meshes.shadows.material.opacity=wet ? .09 : .36;
     meshes.rubber.material.opacity=wet ? .67 : 1;

@@ -8,21 +8,36 @@ button,select{background:none;border:none}
 button{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:38px;padding:5px 9px;font-weight:500;transition:background .18s,color .18s,transform .18s}
 button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid #fff;outline-offset:4px}
 button:hover{background:#fff2}
-button:active{transform:scale(.96)}
 [hidden]{display:none!important}
 #view,main,#loading{position:absolute;inset:0;width:100%;height:100%}
 body:not([data-mode="loading"]) #loading,body:not([data-mode="garage"]) #garage,body:not([data-mode="drive"]) #hud{display:none}
 body[data-mode="garage"] #view{cursor:grab}
 body[data-mode="garage"] #view:active{cursor:grabbing}
-#loading{display:grid;place-content:center;justify-items:center;background:radial-gradient(ellipse at center,#253141,#080c13);gap:25px}
-#loadText{color:#bbc2d2;font-size:11px;letter-spacing:.19em}
+#loading{
+  display:grid;place-content:center;justify-items:center;gap:clamp(32px,8vh,70px);
+  background:radial-gradient(ellipse at 50% 46%,#263347,#101824 55%,#070a10);
+}
+#loading .brand{transform-origin:center;font-size:clamp(30px,8vw,54px)}
+.loadPanel{width:min(84vw,430px)}
+.loadStatus{display:flex;align-items:center;justify-content:center;gap:14px;min-height:50px}
+#loadWheel{width:32px;height:32px;color:var(--red)}
+@media(prefers-reduced-motion:no-preference){
+  #loadWheel{animation:wheelSpin 1.6s linear infinite}
+  @keyframes wheelSpin{to{transform:rotate(1turn)}}
+}
+#loadText{font-size:12px;font-weight:600;letter-spacing:.13em;text-transform:uppercase;color:#c2cddc}
+#loadCar:not(:empty){font-size:clamp(15px,3vw,18px);font-weight:600;margin-top:4px}
+#loadPercent{margin-left:auto;font:bold italic clamp(22px,5vw,30px) Arial,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.04em}
+#loadBar{height:7px;margin-top:14px;transform:skew(-18deg);background:#ffffff29}
+#loadBar div{height:100%;transform:scaleX(0);transform-origin:left;background:var(--red);box-shadow:0 0 15px #ff323d66}
+#loading.failed #loadWheel{display:none}
+#loading.failed #loadText{font-size:16px;letter-spacing:normal;line-height:1.5;text-transform:none;text-align:center}
 main{pointer-events:none}
 main button,main select,main nav{pointer-events:auto}
 #garage{background:linear-gradient(90deg,#070a10a6,transparent 42%),linear-gradient(0deg,#05080de8,transparent 26%,transparent 81%,#080b1066)}
 header,footer{display:flex;align-items:center;position:absolute;left:var(--side);right:var(--side)}
 header{top:var(--gutter)}
 .brand{display:flex;align-items:center;font:1000 clamp(24px,2.35vw,48px)/.87 "Arial Black","Helvetica Neue",sans-serif;letter-spacing:-.065em;transform:skew(-15deg) scaleX(1.14);transform-origin:left}
-#loading .brand{transform-origin:center}
 .brand i,.lap i{display:block;background:var(--red);width:.248em;height:.76em;margin-right:.58em;box-shadow:.35em 0 var(--red);transform:skew(-5deg)}
 .divider{width:1px;height:23px;background:#ffffff45;margin:0 24px 0 clamp(36px,3.55vw,78px)}
 .small,.eyebrow,.stats small,.lap,.record,.indicators,.telemetry{font-size:clamp(11px,.87vw,15px);font-weight:600;text-transform:uppercase;letter-spacing:.15em}
@@ -50,10 +65,13 @@ h1.other{font-size:calc(var(--unit)*4.25);letter-spacing:-.045em;max-width:25vw}
 #colorName{font-size:max(13px,1.02vw)}
 #swatches{display:flex;gap:calc(var(--unit)*.96);align-items:center;margin-top:calc(var(--unit)*1.38);padding-left:4px}
 #swatches button{position:relative;border-radius:50%;background:linear-gradient(165deg,#fff9,transparent 44%,#0004 86%),var(--paint);box-shadow:inset 0 0 0 1px #ffffff50,0 2px 5px #0003;padding:0;min-height:0;width:clamp(22px,calc(var(--unit)*1.98),42px);aspect-ratio:1}
-#swatches [aria-pressed="true"]::after{content:"";position:absolute;inset:-5px;border:2px solid white;border-radius:50%}
-#swatches button:hover{transform:scale(1.13)}
+#swatches button::after{content:"";position:absolute;inset:-5px;border:2px solid white;border-radius:50%;opacity:0;scale:.72;pointer-events:none}
+#swatches [aria-pressed="true"]::after{opacity:1;scale:1}
 #orbitHint{display:flex;gap:9px;align-items:center;position:absolute;left:64%;bottom:21.5%;transform:translateX(-50%);font-size:12px;color:#d2d7df;text-shadow:0 1px 3px #0009}
 #orbitHint svg{width:23px;stroke-width:1.45}
+#orbitHint span{border-left:1px solid #fff5;padding-left:10px}
+.mobile #orbitHint span{display:none}
+#view:active ~ #garage #orbitHint{opacity:0}
 footer{bottom:calc(var(--gutter)*1.15);border-top:1px solid #ffffff36;padding-top:3.5vh;gap:1.75vw}
 .map{width:clamp(64px,6vw,140px);height:clamp(40px,7.6vh,108px);overflow:visible}
 .map circle{fill:#ff313b}
@@ -88,7 +106,7 @@ footer{bottom:calc(var(--gutter)*1.15);border-top:1px solid #ffffff36;padding-to
 #status,#notice,#tips{left:50%;transform:translateX(-50%);white-space:nowrap}
 #status,#notice{font-size:clamp(13px,1.1vw,18px);letter-spacing:.12em;text-transform:uppercase;font-style:italic;font-weight:700}
 #status{bottom:12%;color:#fff}
-#status:not(:empty),#notice:not(:empty){padding:9px 16px;background:#10141cc4;border-left:4px solid var(--red);border-radius:2px}
+#status:not(:empty),#notice>span{display:block;padding:9px 16px;background:#10141cc4;border-left:4px solid var(--red);border-radius:2px}
 #notice{top:var(--base)}
 #mapbox{left:var(--edge);bottom:calc(var(--base) + 30px)}
 #mapbox .map{display:block;width:clamp(122px,12.75vw,270px);height:clamp(91px,18vh,240px);margin-bottom:4px}
@@ -127,8 +145,12 @@ footer{bottom:calc(var(--gutter)*1.15);border-top:1px solid #ffffff36;padding-to
 .indicators .on{opacity:1}
 #rpm{margin-left:auto;font-size:14px;font-variant-numeric:tabular-nums}
 .telemetry{left:var(--edge);bottom:var(--base);font-size:12px;letter-spacing:.035em;gap:14px}
-#tips{bottom:var(--base);font-size:13px;transition:opacity .5s}
+#tips{bottom:var(--base);font-size:13px;padding:7px 11px;border-radius:6px;background:#0a1423a8}
+#hud[data-hints=off] #tips{opacity:0}
 #tips kbd{margin:0 3px 0 12px}
+#tips>kbd:first-child{margin-left:0}
+#hud[data-hints=ready] #tips>kbd:first-child{background:#ce1728;border-color:#ff808a}
+#tips kbd.held{background:white;color:#10141c;text-shadow:none}
 #tips kbd+kbd{margin-left:1px}
 @media(max-width:1379px){
   #tips{font-size:12px}
@@ -153,7 +175,7 @@ dd{display:flex;gap:5px;justify-content:flex-end}
 #settingsPanel input{appearance:none;position:relative;width:41px;height:22px;border-radius:20px;background:#475264;margin:0}
 #settingsPanel input:checked{background:var(--red)}
 #settingsPanel input:before{content:"";position:absolute;border-radius:50%;width:16px;height:16px;background:white;top:3px;left:3px}
-#settingsPanel input:checked:before{left:22px}
+#settingsPanel input:checked:before{transform:translateX(19px)}
 #pausePanel .small{color:var(--muted)}
 #pausePanel h2{margin-top:4px}
 #pausePanel button{padding:13px 16px;font-size:16px;height:52px}
@@ -306,6 +328,8 @@ body.racing .time .record,body.racing #hud [data-action="reset"],body.racing #hu
 #rivals tbody tr.out{opacity:.75}
 #countdown,#result{position:absolute;left:50%;top:39%;transform:translate(-50%,-50%);text-align:center}
 #countdown{font-weight:1000;font-size:clamp(70px,10vw,190px);font-style:italic;text-shadow:0 3px 18px #08122188}
+#countdown span{display:block}
+#countdown .go{color:#95ffbe}
 #result{background:#07101af2;padding:30px 34px;min-width:min(375px,96vw);border-radius:6px;box-shadow:0 16px 60px #03070c77;top:50%;border-top:3px solid var(--red)}
 #result h2{margin:12px 0 0;white-space:nowrap;font-size:clamp(22px,7vw,30px)}
 #result .small{color:#aebbcc}
@@ -371,4 +395,60 @@ body.racing .time .record,body.racing #hud [data-action="reset"],body.racing #hu
   .paintTitle{display:none}
   #swatches{margin-top:3px}
   #mechanical{margin-top:6px}
+}
+
+/* Independent translate and scale keep the existing centering and instrument skew. */
+@media(prefers-reduced-motion:no-preference){
+  :root{--ui-ease:cubic-bezier(.2,.75,.25,1)}
+  @keyframes uiFade{from{opacity:0}}
+  @keyframes uiRise{from{opacity:0;translate:0 8px}}
+  @keyframes uiDrop{from{opacity:.3;translate:0 -6px}}
+  @keyframes uiConfirm{from{opacity:.6;scale:1.16}}
+
+  button:active:enabled{transform:scale(.96);transition-duration:60ms}
+  #garage.returning #details{animation:uiRise .24s var(--ui-ease)}
+  #garage.returning footer{animation:uiRise .22s var(--ui-ease) .045s backwards}
+  #orbitHint{transition:opacity .15s}
+  #swatches button::after{transition:opacity .14s,scale .2s var(--ui-ease)}
+  #weather svg{transition:rotate .25s var(--ui-ease),color .2s}
+  #weather:not(.wet) svg{rotate:-45deg}
+  .primary svg,.picker svg,.selectArrow{transition:translate .18s var(--ui-ease)}
+  @media(hover:hover){
+    #swatches button:hover{transform:scale(1.1)}
+    .primary:is(:hover,:focus-visible) svg,#nextCar:is(:hover,:focus-visible) svg{translate:3px 0}
+    #prevCar:is(:hover,:focus-visible) svg{translate:-3px 0}
+    #chooseTrack:is(:hover,:focus-visible) .selectArrow{translate:0 3px}
+  }
+
+  /* Keep native showModal/close, Escape, and focus changes synchronous. */
+  #menu[open],#menu[open]::backdrop{animation:uiFade .14s ease-out}
+  #menu[open]>section{animation:uiRise .18s var(--ui-ease)}
+  #settingsPanel input{transition:background-color .16s}
+  #settingsPanel input::before{transition:transform .17s var(--ui-ease)}
+  #timesTable tbody,#timesEmpty,#lobbyShare,#lobbyRival,#lobbyRival2,#lobbySubmit,#lobbyError{
+    animation:uiFade .18s ease-out
+  }
+  #lobbyStatus:is([data-phase=ready],[data-phase=pending])::before{animation:uiConfirm .24s var(--ui-ease)}
+
+  /* Only animate discrete events. Live telemetry and the map track the simulation directly. */
+  #hud .time,#hud nav{animation:uiDrop .2s var(--ui-ease)}
+  #meters,#mapbox,.telemetry{animation:uiRise .22s var(--ui-ease)}
+  #tips{animation:uiRise .22s var(--ui-ease);transition:opacity .35s}
+  #tips kbd{transition:background-color .1s,color .1s,translate .1s}
+  #tips kbd.held{translate:0 2px}
+  @keyframes gasHint{from{opacity:.9;scale:1}to{opacity:0;scale:1.32}}
+  #tips>kbd:first-child,.touch [data-control=throttle]{position:relative}
+  #hud[data-hints=ready] :is(#tips>kbd:first-child,.touch [data-control=throttle])::after{
+    content:"";position:absolute;inset:-2px;border-radius:inherit;border:2px solid #fff;
+    pointer-events:none;animation:gasHint .68s ease-out .32s 2 both;
+  }
+  #notice>span{animation:uiDrop .16s var(--ui-ease),uiFade .16s ease-in calc(var(--duration) - .16s) reverse forwards}
+  #status:not(:empty){animation:uiDrop .13s var(--ui-ease)}
+  #countdown span{animation:uiConfirm .22s var(--ui-ease)}
+  #result{animation:uiRise .24s var(--ui-ease)}
+  #resultTimes>div,#rematch{animation:uiFade .2s ease-out}
+}
+@media(prefers-reduced-motion:reduce){
+  button,#hud .touch button{transition:none}
+  #hud .touch button.held{transform:none}
 }

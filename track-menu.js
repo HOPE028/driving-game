@@ -29,7 +29,10 @@ const skyline={
     <path d="M0 91L319 158V167L0 101ZM34 100H41V154H34ZM96 114H101V151H96ZM162 127H167V149H162Z"/>`,
   bahrain:`<path fill="#ba785d" d="M0 119Q41 139 99 126T217 123T320 118V200H0Z"/>
     <path d="M0 128Q82 120 160 140T320 119V200H0ZM244 135L242 92 235 86 246 86 248 71 249 86H260L262 69 263 86H275L269 92 267 135Z"/>
-    <path stroke="#b27459" stroke-width="2" d="M240 96H271M240 103H271M240 110H271M240 117H271M240 124H271"/>`
+    <path stroke="#b27459" stroke-width="2" d="M240 96H271M240 103H271M240 110H271M240 117H271M240 124H271"/>`,
+  eifel:`<path fill="#527573" d="M0 83Q24 72 59 94T139 113Q166 100 187 108Q212 117 247 94T320 77V180H0Z"/>
+    <path fill="#2d5152" d="M0 127Q52 96 113 121T210 122Q242 112 265 108L269 88H272V82H275V88H283V69H281V65H296V69H294V87H301V82H304V88H307V103L320 102V180H0Z"/>
+    <path d="M0 120L8 91L14 119L24 82L33 120L41 100L48 129L55 110L65 141Q153 175 224 144L231 119L237 134L244 108L252 132L263 97L270 125L276 111L285 138L297 92L307 124L316 88L320 107V180H0Z"/>`
 }
 export function setupTracks(select){
   for(const info of tracks){
@@ -39,7 +42,10 @@ export function setupTracks(select){
     button.innerHTML=`
       <span class="landscape">
         <svg class="skyline" aria-hidden="true" viewBox="0 0 320 180" preserveAspectRatio="none">${skyline[info.id]}</svg>
-        <svg class="trackPreview" aria-hidden="true"><path/><circle/></svg>
+        <svg class="trackPreview" aria-hidden="true">
+          <use class="lapTrace" href="#route-${info.id}"/>
+          <path id="route-${info.id}" pathLength="100"/><circle/>
+        </svg>
         <span class="nation"><i class="flag" data-track="${info.id}"></i>${info.country}</span>
         <svg class="checked" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>
       </span>

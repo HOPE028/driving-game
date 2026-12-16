@@ -106,7 +106,7 @@ export async function audioTest(page) {
         car.wetness = +(t >= 5 && t < 6)
         car.surfaceGrip = t >= 6 && t < 7 ? .46 : 1
         car.tireContacts.fill(car.surfaceGrip === .46 ? {surface:'gravel'} : null)
-        if (t >= 8) Object.assign(car, {slip:0, drifting:false, driftAngle:0, handbrake:0, yawRate:0})
+        if (t >= 8) Object.assign(car, {slip:0, drifting:false, driftAngle:0, handbrake:0, yawRate:0, ay:0})
         if (t === 9) audio.setEnabled(false)
         audio.update(car, car.surfaceGrip, t >= 7 && t < 8)
       } finally {

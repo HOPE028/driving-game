@@ -81,7 +81,7 @@ test('a late online registration cannot publish a code after leaving', async t =
 
 // Run real Lobby instances against queued, in-memory data channels. Guests
 // have no route to each other. A host broadcast reaches both live guests.
-async function room(t, load, track, laps) {
+async function room(t, load, track, laps, contact) {
   const links=[], live=new Set(), queue=[]
   let clock=1000
   t.mock.method(performance,'now',()=>clock)
@@ -108,7 +108,7 @@ async function room(t, load, track, laps) {
   }))
   const [host,first,second]=drivers
   t.after(()=>drivers.forEach(lobby=>lobby.close()))
-  const code=await host.create({car:'r35',paint:0,rain:true,track,laps})
+  const code=await host.create({car:'r35',paint:0,rain:true,track,laps,contact})
   await first.join(code,{car:'gt3rs',paint:1,rain:false,track:'bahrain',laps:7})
   await second.join(code,{car:'countach',paint:2,rain:false})
   function arrive(seat) {
@@ -121,10 +121,11 @@ async function room(t, load, track, laps) {
     drivers[seat].close()
     links[0].events.left(seat)
   }
-  async function flush() {
+  async function flush({legacy=false}={}) {
     do {
       while (queue.length) {
         const {from,seat,packet}=queue.shift()
+        if (legacy) delete packet.contact
         links[seat].events.packet(packet,from)
       }
       // Include acknowledgements produced by asynchronous car loads.
@@ -149,6 +150,93 @@ async function room(t, load, track, laps) {
 
 const state={x:4,z:-50,yaw:1,lap:1,speed:27,elapsed:1,distance:30}
 const finish={...state,elapsed:270,lap:3,distance:3*2045,finished:true}
+
+test('no contact is the default and malformed modes cannot enter a lobby', async t => {
+  const {host,first,arrive,queue,flush}=await room(t)
+  const invalid=[null,1,0,'true','false',{},[]]
+  for (const contact of invalid) {
+    await assert.rejects(new Lobby().create({car:'r35',paint:0,contact}),/contact/)
+    assert.equal(host.setContact(contact),false)
+  }
+  assert.equal(host.setContact(undefined),false)
+  assert.equal(host.contact,false)
+  arrive(1)
+  host.receive(queue.shift().packet,1)
+  for (const contact of invalid) first.receive({...queue[0].packet,contact},0)
+  assert.equal(first.revision,0)
+  assert.equal(first.contact,null)
+  await flush()
+  assert.equal(first.contact,false)
+  assert.ok(host.canStart)
+})
+
+test('only the host can edit contact and every driver must confirm the latest setting through rematches', async t => {
+  const {host,first,drivers,logs,arrive,flush,start}=await room(t)
+  assert.ok(host.setContact(true))
+  arrive(1)
+  await flush()
+  assert.equal(first.contact,true)
+  assert.equal(first.setContact(false),false)
+  assert.ok(host.setContact(true))
+  assert.ok(host.canStart)
+  const old=host.revision
+  assert.ok(host.setContact(false))
+  assert.ok(host.setContact(true))
+  await new Promise(resolve=>setImmediate(resolve))
+  host.receive({type:'ready',revision:old,laps:3,contact:true},1)
+  host.receive({type:'ready',revision:host.revision,laps:3,contact:false},1)
+  assert.equal(host.start(),false)
+  await flush()
+  assert.ok(host.canStart)
+  arrive(2)
+  await flush()
+  assert.ok(logs.every(log=>log.loads.length===2))
+  assert.ok(drivers.every(driver=>driver.contact===true))
+  await start()
+  assert.equal(host.setContact(false),false)
+  for (const driver of drivers) assert.ok(driver.send(finish))
+  await flush()
+  assert.equal(host.setContact(false),false)
+  await start()
+  assert.ok(drivers.every(driver=>driver.contact===true && driver.epoch===2))
+})
+
+test('a legacy guest blocks contact but can still race when the host switches it off', async t => {
+  const {host,first,arrive,flush}=await room(t,null,'tsukuba',3,true)
+  let message
+  host.events.onStatus=(_,detail)=>{message=detail}
+  arrive(1)
+  await flush({legacy:true})
+  assert.equal(first.contact,false)
+  assert.equal(host.start(),false)
+  assert.match(message,/turn contact off/i)
+  assert.ok(host.setContact(false))
+  await flush({legacy:true})
+  assert.ok(host.start())
+  await flush({legacy:true})
+  assert.equal(host.epoch,1)
+  assert.equal(first.epoch,1)
+})
+
+test('contact locks during launch and every start packet must agree on the mode', async t => {
+  const {host,first,drivers,arrive,flush,queue}=await room(t,null,'tsukuba',3,true)
+  arrive(1)
+  await flush()
+  assert.ok(host.start())
+  assert.equal(host.setContact(false),false)
+  for (const type of ['prepare','armed','start','ack']) {
+    const {packet,seat,from}=queue.shift()
+    assert.equal(packet.type,type)
+    assert.equal(packet.contact,true)
+    const recipient=drivers[seat]
+    for (const contact of [undefined,false,'true']) recipient.receive({...packet,contact},from)
+    assert.equal(queue.length,0)
+    assert.equal(recipient.epoch,0)
+    recipient.receive(packet,from)
+  }
+  assert.equal(host.epoch,1)
+  assert.equal(first.epoch,1)
+})
 
 test('lap counts default to three and invalid counts cannot enter the room or roster', async t => {
   const {host,first,logs,arrive,queue,flush}=await room(t)

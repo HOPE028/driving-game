@@ -1,0 +1,52 @@
+// A fixed lens and arm keep approaching landmarks growing under acceleration.
+export const chaseDistance=5.88
+const defaultEye=[.354,1.157,.173]
+
+// Attach the camera to the same road orientation as the car. Use the
+// sprung height and pitch once, above the sloped (unsprung) root.
+function mount(camera,root,car,x,y,z,pitch,yaw,roll){
+  if(root){
+    camera.position.set(x,y-.003,z).applyQuaternion(root.quaternion).add(root.position)
+    camera.rotation.set(pitch,yaw,roll,'YXZ')
+    camera.quaternion.premultiply(root.quaternion)
+  }else{
+    const s=Math.sin(car.yaw),c=Math.cos(car.yaw)
+    camera.position.set(car.x+x*c+z*s,y,car.z+z*c-x*s)
+    camera.rotation.set(pitch,car.yaw+yaw,roll,'YXZ')
+  }
+}
+
+export function drivingCamera(camera,angle,car,ride,root){
+  const r=camera.aspect
+  if(angle==='cockpit'){
+    camera.near=.035;camera.fov=Math.min(96,Math.max(62,76/r**.44))
+    const [ex,ey,ez]=car.spec.eye??defaultEye
+    const x=ex+ey*ride.roll,z=ez-ey*ride.pitch
+    const y=ey+ride.jolt+ride.heave-ex*ride.roll+ez*ride.pitch
+    mount(camera,root,car,x,y,z,-.107-.71*ride.pitch,ride.glance,-.55*ride.roll)
+  }else if(angle==='hood'){
+    // Just ahead of the windshield on each rig. The camera moves with
+    // the chassis, keeping the nose steady under braking and on kerbs.
+    const forward=car.spec.length*.22
+    camera.near=.055
+    camera.fov=Math.min(89,67+Math.max(0,1.12-r)*25)
+    const y=car.spec.height*.84+ride.heave+ride.jolt-forward*ride.pitch
+    mount(camera,root,car,0,y,-forward,-.103-ride.pitch,0,-ride.roll)
+  }else{
+    const high=angle==='high'
+    camera.near=.115
+    camera.fov=Math.min(88,(high?62:60)+Math.max(0,1.12-r)*29)
+    const x=Math.sin(ride.followYaw)*chaseDistance-ride.insetX
+    const z=Math.cos(ride.followYaw)*chaseDistance-ride.insetZ
+    const reach=Math.min(1,Math.hypot(x,z)/chaseDistance)
+    // Keep the high arm under the start lights even against a wall.
+    const lift=high?.28:1.2,aim=(high?3.2:6.4)*reach*reach/chaseDistance
+    const height=(high?4.25:2.14)+lift*(1-reach)**2
+    const pan=.1*ride.turn*(1+aim)*reach
+    const road=car.suspension.road
+    const rise=(road?.baseY??0)+.58*ride.heave
+    const slope=road?.grade?road.grade*(x*road.nz-z*road.nx):0
+    camera.position.set(car.x+x,rise+slope+height+ride.jolt,car.z+z)
+    camera.lookAt(car.x-x*aim-z*pan,rise+.49-slope*aim*.76,car.z-z*aim+x*pan)
+  }
+}

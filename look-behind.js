@@ -40,7 +40,7 @@ export class LookBehind {
     if(!padDown)this.waitForRelease=false
     this.setActive(keyDown||this.pointers.size>0||(padDown&&!this.waitForRelease))
   }
-  render({world,car,view}){
+  render({world,pose:{car},view}){
     // Stay inside the car's footprint at barriers. A stable, wide field of
     // view makes closing distances readable regardless of the driver's speed.
     const camera=this.camera
@@ -49,9 +49,12 @@ export class LookBehind {
       camera.fov=Math.min(88,Math.max(54,78/camera.aspect**.44))
       camera.updateProjectionMatrix()
     }
-    const offset=car.spec.length*.36
-    camera.position.set(car.x+offset*Math.sin(car.yaw),1.48+car.suspension.heave,car.z+offset*Math.cos(car.yaw))
-    camera.rotation.set(-.105,car.yaw+Math.PI,0,'YXZ')
+    const offset=car.spec.length*.36,s=Math.sin(car.yaw),c=Math.cos(car.yaw)
+    const road=car.suspension.road
+    const slope=road?.grade?road.grade*(s*road.nz-c*road.nx):0
+    const y=(road?.baseY??0)+offset*slope+1.48+car.suspension.heave
+    camera.position.set(car.x+offset*s,y,car.z+offset*c)
+    camera.rotation.set(Math.atan(slope)-.105,car.yaw+Math.PI,0,'YXZ')
     // Keep spoilers and cockpit trim out of the sight line on every car.
     const visible=view.root.visible
     view.root.visible=false

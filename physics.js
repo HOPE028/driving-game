@@ -46,13 +46,14 @@ function lateral(side, along, stiffness, soft) {
 
 // Relative displacement of the surface under the tread. Keep this
 // separate from peak grip so painted kerbs never behave like loose soil.
+// Firm gravel lets the tread bite without winding on excessive steering lock.
 function softness(patch) {
-  return patch?.surface === 'gravel' ? 1 : patch?.surface === 'grass' ? .48 : 0
+  return patch?.surface === 'gravel' ? .10 : patch?.surface === 'grass' ? .48 : 0
 }
 
 // Tune sand drag independently of steering and wheelspin.
 function plowFactor(patch, soft) {
-  return patch?.surface === 'gravel' ? .85 : soft
+  return patch?.surface === 'gravel' ? .50 : soft
 }
 
 // A tire on the shoulder or kerb still adds rolling resistance when
@@ -66,13 +67,9 @@ function longitudinalLimit(load, side, reserve) {
   return load * Math.sqrt(1 - reserve * side * side)
 }
 
-// A loaded tire gains force less than proportionally. Split the axle load
-// between the two contact patches before combining their available grip.
-// Positive lateral acceleration (left turn) loads the right tire.
-function axleCapacity(load, staticLoad, transfer, rightGrip, leftGrip, ride, axle) {
-  const split = clamp(load / 2 + transfer, 0, load)
-  const right = split * ride[axle]
-  const left = (load - split) * ride[axle + 1]
+// A loaded tire gains force less than proportionally. Use the spring
+// reactions from the last fixed tick once, before combining tire forces.
+function axleCapacity(right, left, staticLoad, rightGrip, leftGrip) {
   const sensitivity = .09
   return right * rightGrip * (1 - sensitivity * (2 * right / staticLoad - 1)) +
     left * leftGrip * (1 - sensitivity * (2 * left / staticLoad - 1))
@@ -116,7 +113,7 @@ export class Vehicle {
     this.tireContacts = this.suspension.contacts
     this.surfaceGrip = 1
     this.speed = this.forwardSpeed = this.steering = this.rearSteering = this.throttle = 0
-    this.motorForce = this.aeroOpen = 0
+    this.motorForce = this.aeroOpen = this.downforce = 0
     this.frontSpin = this.rearSpin = this.slip = this.driftAngle = 0
     this.damage = this.brake = this.handbrake = this.frontShare = 0
     this.frontSlip = this.rearSlip = 0
@@ -316,12 +313,21 @@ export class Vehicle {
     // before helping catch a growing slide. Leave handbrake drifts alone.
     const trail = clamp(this.brake * 3) * (1 - this.handbrake)
     const slipRange = 0.095 - this.brake * 0.035 + this.handbrake * 0.06
-    const assist = clamp((Math.abs(beta) - .035 - .01 * trail - .068 * loose) / slipRange) * clamp((u - 2) / 5)
+    // Sideslip grows when the nose rotates faster than the path (ay / u).
+    // Look up to 180 ms ahead so the assist can ease off as the tires catch
+    // up, instead of winding on opposite lock mid-turn and again on release.
+    // Deforming ground and a still-sliding rear after a handbrake pull
+    // also make the rolling path unreliable, even when peak grip is high.
+    const rolling = clamp((u - 5) / 7) * clamp((traction - soft - .5) / .2)
+    const slide = Math.max(this.handbrake, this.handbrakeRelief)
+    const lead = .18 * rolling * (1 - trail) * clamp(1 - 4 * slide)
+    const projected = beta + lead * (this.yawRate - this.ay / Math.max(u, 6))
+    const assist = clamp((Math.abs(projected) - .035 - .01 * trail - .068 * loose) / slipRange) * clamp((u - 2) / 5)
     const targetRate = this.stick * (8.5 - this.brake * 3) * traction / Math.max(u, 8)
     // Heavy yaw damping on entry steers the fronts past the direction of
     // travel and can actually reverse the car's cornering force.
     const yawDamping = mix(.28 + .25 * trail, .14, this.handbrake)
-    const counter = beta * (1 + .7 * trail + .5 * clamp((Math.abs(beta) - .25) / .3))
+    const counter = projected * (1 + .7 * trail + .5 * clamp((Math.abs(beta) - .25) / .3))
       + yawDamping * (this.yawRate - targetRate)
     const target = clamp(lock * this.stick - assist * counter, -s.steeringLock, s.steeringLock)
     this.steering = follow(this.steering, target, 28, dt)
@@ -335,7 +341,13 @@ export class Vehicle {
 
   // Pedals and handbrake range from 0 to 1, steering from -1 to +1.
   // grip scales dry asphalt traction, grade is rise/run along the car heading.
-  step(dt, { throttle = 0, brake = 0, steer = 0, handbrake = 0 }, grip = 1, grade = 0) {
+  step(dt, input, grip = 1, grade = 0) {
+    this.stepPlanar(dt, input, grip, grade)
+    this.suspension.step(dt, this)
+  }
+
+  // TimeTrial resolves barriers and resamples the road between these steps.
+  stepPlanar(dt, { throttle = 0, brake = 0, steer = 0, handbrake = 0 }, grip = 1, grade = 0) {
     const s = this.spec
     const m = s.massKg
     const a = s.wheelbase * (1 - s.frontWeight)
@@ -357,8 +369,7 @@ export class Vehicle {
       const open = this.braking ? 0 : straight * clamp((this.throttle - .7) / .3) * clamp((this.speed - 20) / 10)
       this.aeroOpen = follow(this.aeroOpen, open, 11, dt)
     }
-    const downforce = s.downforceCoefficient * aero * (1 - this.aeroOpen * (s.aeroRelief ?? 0))
-    const front = clamp(s.frontWeight - this.ax * s.cgHeight / (s.wheelbase * G), 0.25, 0.78)
+    this.downforce = s.downforceCoefficient * aero * (1 - this.aeroOpen * (s.aeroRelief ?? 0))
     const wet = clamp(this.wetness)
     const waterGrip = 1 - wet * (0.21 + 0.1 * clamp(this.speed / 70))
     const condition = waterGrip * (1 - this.damage * 0.1)
@@ -374,15 +385,12 @@ export class Vehicle {
     const spin = this.wheelspin / maxWheelspin * clamp((1 - grip) / 0.45) * (1 - .54 * loose)
     this.steer(dt, steer, u, v, traction * (1 - spinGripLoss * spin), soft, loose)
     const weight = m * G
-    const frontLoad = weight * front + downforce * 0.42
-    const rearLoad = weight * (1 - front) + downforce * 0.58
-    const transfer = m * this.ay * s.cgHeight / s.trackWidth
+    const loads = this.suspension.normal
+    const frontLoad = loads[0] + loads[1], rearLoad = loads[2] + loads[3]
     const frontMax = s.tireMu * condition * thermalGrip(this.frontTemp) *
-      axleCapacity(frontLoad, weight * s.frontWeight, transfer * s.frontWeight,
-        patches[0]?.grip ?? grip, patches[1]?.grip ?? grip, this.suspension.load, 0)
+      axleCapacity(loads[0], loads[1], weight * s.frontWeight, patches[0]?.grip ?? grip, patches[1]?.grip ?? grip)
     const rearMax = s.tireMu * condition * thermalGrip(this.rearTemp) *
-      axleCapacity(rearLoad, weight * (1 - s.frontWeight), transfer * (1 - s.frontWeight),
-        patches[2]?.grip ?? grip, patches[3]?.grip ?? grip, this.suspension.load, 2)
+      axleCapacity(loads[2], loads[3], weight * (1 - s.frontWeight), patches[2]?.grip ?? grip, patches[3]?.grip ?? grip)
 
     // Velocity of each contact patch in its own wheel frame.
     const c = Math.cos(this.steering)
@@ -463,8 +471,12 @@ export class Vehicle {
     const usedR = fxR * rearLong < 0 ? fxR / brakingScale : fxR
     // A turned front tire still pushes loose material sideways as it spins.
     const frontLoss = (spinGripLoss - .15 * softF * fast) * spinF
+    // Spinning rears also push gravel sideways. Keep some lateral force
+    // through a powered turn, especially with traction control off.
+    const rearGravel = (patches[2]?.surface === 'gravel' ? .5 : 0) + (patches[3]?.surface === 'gravel' ? .5 : 0)
+    const rearLoss = (spinGripLoss - .15 * rearGravel) * spinR
     const fyF = latF * Math.sqrt(Math.max(0, frontMax ** 2 - usedF ** 2)) * (1 - frontLoss)
-    const fyR = latR * Math.sqrt(Math.max(0, rearMax ** 2 - usedR ** 2)) * (1 - spinGripLoss * spinR)
+    const fyR = latR * Math.sqrt(Math.max(0, rearMax ** 2 - usedR ** 2)) * (1 - rearLoss)
     // Simulate feathering the handbrake once the rear breaks away. Straight
     // pulls still lock the wheels. Ease the assist out more slowly than the
     // lever releases so the wheels cannot briefly lock again on release.

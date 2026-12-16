@@ -1,6 +1,6 @@
 .mobile main{overflow:hidden}
 .mobile #name{background:none;color:white}
-body:not(.mobile) [data-steering],body:not(.mobile) .mobileHelp,.racing #hud [data-steering]{display:none}
+body:not(.mobile) :is(#hud,#pausePanel) [data-steering],body:not(.mobile) .mobileHelp,.racing #hud [data-steering]{display:none}
 .mobile{--safe:max(env(safe-area-inset-left),env(safe-area-inset-right));-webkit-tap-highlight-color:transparent}
 .mobile header,.mobile footer{left:max(var(--side),var(--safe));right:max(var(--side),var(--safe))}
 .mobile #details{left:max(var(--side),var(--safe))}
@@ -80,7 +80,7 @@ body:not(.mobile) [data-steering],body:not(.mobile) .mobileHelp,.racing #hud [da
   .mobile #gearNum{font-size:23px}
   .mobile .tach{height:5px}
   .mobile #status{bottom:calc(var(--foot) + 52px)}
-  .mobile #status:not(:empty),.mobile #notice:not(:empty){font-size:11px;padding:5px 9px}
+  .mobile #status:not(:empty),.mobile #notice>span{font-size:11px;padding:5px 9px}
   .mobile #fps{top:calc(var(--base) + 44px);font-size:10px}
   .mobile #weather b,.mobile #chooseTrack .map,.mobile .divider,.mobile .mode{display:none}
   .mobile .navlabel{font-size:0;gap:0;margin:0}
