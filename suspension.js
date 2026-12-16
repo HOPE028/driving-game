@@ -1,97 +1,232 @@
 // Hub order throughout physics and the renderer is FR, FL, RR, RL.
 // The model origin is between the axles. Weight distribution changes the
 // force lever arms in physics.js, not the points where the tires touch.
+const G = 9.81
+const limit = (x, max) => Math.max(-max, Math.min(max, x))
+
 function footprint(spec) {
   const x = spec.trackWidth / 2, z = spec.wheelbase / 2
   return [{across:x, along:z}, {across:-x, along:z},
           {across:x, along:-z}, {across:-x, along:-z}]
 }
 
+// Estimated front, rear and roll frequencies (Hz) and damping ratio.
+// The rear rate is higher to settle the second hit over a crest. Roll
+// includes bar stiffness, which doesn't resist parallel wheel travel.
+const tuning = {
+  r35:       [1.72, 1.82, 1.94, .56],
+  countach:  [1.76, 1.91, 2.01, .54],
+  aventador: [1.87, 2.03, 2.17, .58],
+  laferrari: [1.93, 2.05, 2.23, .57],
+  gt3rs:     [2.09, 2.23, 2.43, .61],
+}
+
+// Mass-normalized spring. Positive displacement means compression. Return
+// the force per kg transmitted by the spring and damper, including the
+// transient reaction as the driver releases the brakes or changes sides.
+class Spring {
+  constructor(hz, damping) {
+    const omega = 2*Math.PI*hz
+    this.rate = omega * omega
+    this.damping = 2 * damping * omega
+    this.reset()
+  }
+
+  reset() {
+    this.position = this.velocity = 0
+  }
+
+  step(dt, force) {
+    const x = this.position, v = this.velocity
+    const stop = Math.max(0, Math.abs(x) - .034)
+    const reaction = this.rate * (x + Math.sign(x)*85*stop*stop) +
+      this.damping * (v*x < 0 ? 1.12 : 1) * v
+    this.velocity += (force - reaction) * dt
+    this.position += this.velocity * dt
+    if (Math.abs(force) + Math.abs(this.velocity) + Math.abs(this.position) < 1e-6) this.reset()
+    return reaction
+  }
+}
+
 export class Suspension {
   constructor(spec, centers = footprint(spec)) {
+    this.spec = spec
     this.centers = centers
     this.frontWidth = centers[0].across - centers[1].across
     this.rearWidth = centers[2].across - centers[3].across
     this.base = centers[0].along - centers[2].along
     this.reach = Math.max(...centers.map(p => Math.hypot(p.along,p.across))) + .25
+    const [front, rear, roll, damping] = tuning[spec.id] ?? tuning.r35
+    this.front = new Spring(front, damping)
+    this.rear = new Spring(rear, damping)
+    this.bar = new Spring(roll, damping)
+    this.bumpRate = this.bar.rate*2
+    this.bumpDamping = 2*(damping+.06)*Math.sqrt(this.bumpRate)
     this.contacts = Array(4)
+    this.roadInput = new Float64Array(4)
     this.support = new Float64Array(4)
     this.velocity = new Float64Array(4)
     this.load = new Float64Array(4)
+    this.normal = new Float64Array(4)
+    this.flex = new Float64Array(4)
+    this.hub = new Float64Array(4)
+    this.travel = new Float64Array(4)
     this.reset()
   }
 
   reset() {
+    this.front.reset()
+    this.rear.reset()
+    this.bar.reset()
     this.contacts.fill(null)
+    this.roadInput.fill(0)
     this.support.fill(0)
     this.velocity.fill(0)
     this.load.fill(1)
+    this.flex.fill(0)
+    this.hub.fill(0)
+    this.travel.fill(0)
+    const {massKg,frontWeight} = this.spec
+    this.normal.fill(.5*massKg*G*frontWeight,0,2)
+    this.normal.fill(.5*massKg*G*(1-frontWeight),2)
     this.grip = 1
     this.heave = this.pitch = this.roll = this.kerbLoad = 0
     this.moving = false
+    this.lastSpeed = null
+    this.followAx = this.followAy = 0
     this.road = null
   }
 
   sample(track, pose, road = track.locate(pose.x,pose.z,this.road?.index)) {
     this.road = road
     this.kerbLoad = 0
-    if (road.halfWidth - Math.abs(road.lateral) > this.reach) {
-      this.contacts.fill(null)
-      this.grip = road.grip
-      return
-    }
+    const clear = road.halfWidth - Math.abs(road.lateral) > this.reach
     const s = Math.sin(pose.yaw), c = Math.cos(pose.yaw)
+    const rolling = Math.min(1, (pose.speed ?? 0)/6)
     this.grip = 0
     for (let i = 0; i < 4; i++) {
       const {across,along} = this.centers[i]
-      const patch = track.locate(pose.x + c*across - s*along,
-        pose.z - s*across - c*along, road.index, true)
+      const x = pose.x + c*across - s*along, z = pose.z - s*across - c*along
+      const patch = clear ? null : track.locate(x,z,road.index,true)
       this.contacts[i] = patch
-      if (patch.surface === 'kerb') this.kerbLoad += .25
-      this.grip += patch.grip * .25
+      if (patch?.surface === 'kerb') this.kerbLoad += .25
+      this.grip += (patch?.grip ?? road.grip) * .25
+      // Small pavement undulations in world metres. A following rear tire
+      // meets the same bump. Leave the modeled kerb profile exact and keep
+      // grit out of ground heights used by contact shadows and skid marks.
+      const amplitude = patch?.surface === 'gravel' ? .014 : patch?.surface === 'grass' ? .010 :
+        patch?.surface === 'kerb' ? 0 : .0035
+      this.roadInput[i] = (patch?.height ?? 0) + rolling*amplitude*(
+        .6*Math.sin(.43*x + .71*z) + .4*Math.sin(1.31*x - 1.07*z))
     }
   }
 
-  // The hubs track the mesh directly. Four damped springs give the body
-  // time to compress and rebound. The travel limit represents
-  // the stiffer end of suspension travel on a sharp leading edge.
-  step(dt) {
-    if (!this.kerbLoad && !this.moving && this.heave === 0) return
+  // Resolve inertial loads in axle bounce and body roll, superimposed on
+  // the four individual road inputs. The geometric share goes straight to
+  // the tires. The remainder acts through the springs, so a reversal takes
+  // time and a loaded axle can overshoot on release.
+  step(dt, pose) {
+    const {massKg,frontWeight,cgHeight,wheelbase,trackWidth} = this.spec
+    const frontMass = massKg*frontWeight, rearMass = massKg-frontMass
+    const transfer = -massKg*(pose?.ax ?? this.followAx)*cgHeight/wheelbase
+    const down = pose?.downforce ?? 0
+    const direct = .40*transfer
+    const f = this.front.step(dt, (transfer-direct + .42*down)/frontMass)
+    const r = this.rear.step(dt, (direct-transfer + .58*down)/rearMass)
+    const front = Math.max(0,frontMass*(G+f) + direct)
+    const rear = Math.max(0,rearMass*(G+r) - direct)
+    // Positive lateral acceleration loads the right tires in a left turn.
+    const across = 2*(pose?.ay ?? this.followAy)*cgHeight/trackWidth
+    const lateral = .24*across + this.bar.step(dt, .76*across)
     const y = this.support, v = this.velocity
-    this.moving = false
+    this.moving = Math.abs(this.front.velocity)+Math.abs(this.rear.velocity)+Math.abs(this.bar.velocity) > 1e-5
     for (let i = 0; i < 4; i++) {
-      const ground = this.contacts[i]?.height ?? 0
-      const acceleration = 17*17*(ground-y[i]) - 25*v[i]
+      const ground = this.roadInput[i]
+      const acceleration = this.bumpRate*(ground-y[i]) - this.bumpDamping*v[i]
       v[i] += acceleration*dt
       y[i] += v[i]*dt
-      // Limit the change in tire force: the sidewall absorbs some of a
-      // sharp step, and the planar handling model has no airborne mode.
-      this.load[i] = 1 + Math.max(-.28,Math.min(.28,acceleration/9.81))
+      // Only the short bump impulse is limited. The tire can still
+      // completely unload under combined braking and cornering.
+      this.load[i] = 1 + limit(acceleration/G,.28)
       if (Math.abs(y[i]-ground) + Math.abs(v[i]) < 1e-5) {
         y[i] = ground
         v[i] = 0
         this.load[i] = 1
       } else this.moving = true
     }
+
+    // A rigid chassis can't twist with the road. The part left over after
+    // fitting a plane to the four supports loads opposite diagonal tires.
+    // Limit each split to the axle total if the inside tire unloads.
+    const diagonal = (y[0]-y[1]-y[2]+y[3])*massKg*this.bar.rate/8
+    const frontSplit = limit(frontMass*lateral + diagonal, front)
+    const rearSplit = limit(rearMass*lateral - diagonal, rear)
+    const n = this.normal
+    n[0] = .5*(front+frontSplit)*this.load[0]
+    n[1] = .5*(front-frontSplit)*this.load[1]
+    n[2] = .5*(rear+rearSplit)*this.load[2]
+    n[3] = .5*(rear-rearSplit)*this.load[3]
+
+    // Independent tire sidewalls deflect under normal force. The hub
+    // follows the road even while the chassis is still rebounding.
+    const flex = this.flex
+    for (let i = 0; i < 4; i++) {
+      const staticLoad = .5*G*(i<2 ? frontMass : rearMass)
+      const target = limit((staticLoad - n[i])/310000, .011)
+      flex[i] += (target-flex[i])*Math.min(1,dt*48)
+      if (Math.abs(flex[i]-target) < 1e-8) flex[i] = target
+      this.hub[i] = this.roadInput[i] + flex[i]
+    }
+
     const fr = this.lift(0), fl = this.lift(1), rr = this.lift(2), rl = this.lift(3)
-    this.heave = (fr + fl + rr + rl) / 4
     // The GLBs face +Z before the model's half turn. Positive pitch is
     // nose down, positive roll raises the driver's left.
-    this.pitch = (rr + rl - fr - fl) / (2*this.base)
-    this.roll = .5*((fl - fr)/this.frontWidth + (rl - rr)/this.rearWidth)
+    this.roll = .5*((fl-fr)/this.frontWidth + (rl-rr)/this.rearWidth) +
+      (2*this.bar.position + .5*(flex[1]-flex[0]+flex[3]-flex[2]))/trackWidth
+    const nose = this.axleHeight(0, (fr+fl+flex[0]+flex[1])/2 - this.front.position)
+    const tail = this.axleHeight(2, (rr+rl+flex[2]+flex[3])/2 - this.rear.position)
+    this.heave = (nose+tail)/2
+    this.pitch = (tail-nose)/this.base
+    for (let i = 0; i < 4; i++) {
+      const {across,along} = this.centers[i]
+      this.travel[i] = this.hub[i] - (this.heave - this.pitch*along - this.roll*across)
+    }
+  }
+
+  // Pitch, roll and the road can all compress the same corner. Once the
+  // first bump rubber engages at 39 mm, progressively take up the last
+  // 14 mm by lifting the sprung axle, keeping both tires on the surface.
+  axleHeight(i, height) {
+    const right = this.hub[i] + this.roll*this.centers[i].across
+    const left = this.hub[i+1] + this.roll*this.centers[i+1].across
+    const excess = Math.max(right,left) - height - .039
+    return excess > 0 ? height + excess*excess/(.014+excess) : height
   }
 
   lift(i) {
-    const ground = this.contacts[i]?.height ?? 0
-    return ground + Math.max(-.043,Math.min(.043,this.support[i]-ground))
+    const ground = this.roadInput[i]
+    return ground + limit(this.support[i]-ground,.043)
   }
 
   // Rivals and ghosts reconstruct the ride from their displayed position.
   // Limit substeps after a stall and leave their network timing untouched.
   follow(track, pose, dt) {
     this.sample(track,pose)
+    // Nearby rivals send speed and heading but no accelerations. Bound
+    // corrections from network interpolation and wrap the heading delta.
+    if (pose.speed != null && pose.ax == null && dt > 0) {
+      if (this.lastSpeed != null && dt <= .1) {
+        const smoothing = 1-Math.exp(-13*dt)
+        const ax = (pose.speed-this.lastSpeed)/dt
+        const ay = pose.speed*Math.sin(pose.yaw-this.lastYaw)/dt
+        this.followAx += (limit(ax,16)-this.followAx)*smoothing
+        this.followAy += (limit(ay,17)-this.followAy)*smoothing
+      } else this.followAx = this.followAy = 0
+      this.lastSpeed = pose.speed
+      this.lastYaw = pose.yaw
+    }
     const span = Math.min(dt,.1)
     const steps = Math.ceil(span*120)
-    for (let i = 0; i < steps; i++) this.step(span/steps)
+    for (let i = 0; i < steps; i++) this.step(span/steps,pose)
   }
 }

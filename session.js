@@ -79,11 +79,11 @@ export class TimeTrial {
     // A grid reset or external reposition gives us a new road reference.
     if(c.suspension.road!==prev)this.sampleTires()
     if(!this.running && !(input.throttle||input.brake)){
-      c.suspension.step(stepSize)
+      c.suspension.step(stepSize,c)
       return
     }
     this.running=true
-    c.step(stepSize,input,c.surfaceGrip)
+    c.stepPlanar(stepSize,input,c.surfaceGrip)
     let r=this.road=this.track.locate(c.x,c.z,prev.index)
     const side=r.lateral<0?-1:1
     const wx=r.wallNx??side*r.nx,wz=r.wallNz??side*r.nz
@@ -116,7 +116,7 @@ export class TimeTrial {
     // Keep the suspension, wheels, effects and next physics tick at the
     // corrected pose, including the first frame after touching a barrier.
     this.sampleTires()
-    c.suspension.step(stepSize)
+    c.suspension.step(stepSize,c)
     let ds=r.s-prev.s
     if(ds<-L*.5)ds+=L
     if(ds>L*.5)ds-=L

@@ -256,10 +256,16 @@ export async function loadVehicle(spec,mirrorMap) {
     pose(car,ride){
       root.position.set(car.x,.003,car.z)
       root.rotation.y=car.yaw
+      const suspension=ride&&(car.suspension??ride)
       for(let i=0;i<4;i++){
-        wheels[i].hub.position.y=wheels[i].rest+(ride?car.tireContacts[i]?.height??0:0)
-        wheels[i].hub.rotation.y=i<2?car.steering:(car.rearSteering??0)
-        wheels[i].rim.rotation.x=i<2?car.frontSpin:car.rearSpin
+        const {hub,rest,rim}=wheels[i]
+        hub.position.y=rest+(suspension?suspension.hub[i]:0)
+        // Camber gain tucks the top of the outside wheel in compression.
+        // Apply tire deflection vertically above the spinning wheel group.
+        const camber=suspension?T.MathUtils.clamp(suspension.travel[i]*.58,-.019,.032):0
+        hub.rotation.set(0,i<2?car.steering:(car.rearSteering??0),i%2?camber:-camber,'YXZ')
+        hub.scale.y=suspension?1+suspension.flex[i]/rest:1
+        rim.rotation.x=i<2?car.frontSpin:car.rearSpin
       }
       steeringColumn.rotation.z=-car.steering*9.8
       if(display&&cockpit)display(car)
@@ -291,7 +297,11 @@ export async function loadVehicle(spec,mirrorMap) {
     reset(){
       for(const {a,rest} of panels){a.array.set(rest);a.needsUpdate=true}
       exhaust?.reset()
-      for(const {hub,rest} of wheels)hub.position.y=rest
+      for(const {hub,rest} of wheels){
+        hub.position.y=rest
+        hub.rotation.z=0
+        hub.scale.y=1
+      }
       chassis.position.y=0
       chassis.rotation.set(0,0,0)
     }

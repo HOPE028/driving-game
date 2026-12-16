@@ -189,7 +189,7 @@ export class Driving {
       const reach=Math.min(1,Math.hypot(x,z)/distance)
       const lift=1.2*(1-reach)**2,aim=(5+4*this.flow)*reach*reach/distance
       const rise=car.suspension.heave
-      camera.position.set(car.x+x,2.46-.76*this.flow+ride.jolt+.18*ride.ripple+.58*rise+lift,car.z+z)
+      camera.position.set(car.x+x,2.46-.76*this.flow+ride.jolt+.58*rise+lift,car.z+z)
       camera.lookAt(car.x-x*aim,.49+.58*rise,car.z-z*aim)
     }
     camera.updateProjectionMatrix()

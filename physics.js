@@ -66,13 +66,9 @@ function longitudinalLimit(load, side, reserve) {
   return load * Math.sqrt(1 - reserve * side * side)
 }
 
-// A loaded tire gains force less than proportionally. Split the axle load
-// between the two contact patches before combining their available grip.
-// Positive lateral acceleration (left turn) loads the right tire.
-function axleCapacity(load, staticLoad, transfer, rightGrip, leftGrip, ride, axle) {
-  const split = clamp(load / 2 + transfer, 0, load)
-  const right = split * ride[axle]
-  const left = (load - split) * ride[axle + 1]
+// A loaded tire gains force less than proportionally. Use the spring
+// reactions from the last fixed tick once, before combining tire forces.
+function axleCapacity(right, left, staticLoad, rightGrip, leftGrip) {
   const sensitivity = .09
   return right * rightGrip * (1 - sensitivity * (2 * right / staticLoad - 1)) +
     left * leftGrip * (1 - sensitivity * (2 * left / staticLoad - 1))
@@ -116,7 +112,7 @@ export class Vehicle {
     this.tireContacts = this.suspension.contacts
     this.surfaceGrip = 1
     this.speed = this.forwardSpeed = this.steering = this.rearSteering = this.throttle = 0
-    this.motorForce = this.aeroOpen = 0
+    this.motorForce = this.aeroOpen = this.downforce = 0
     this.frontSpin = this.rearSpin = this.slip = this.driftAngle = 0
     this.damage = this.brake = this.handbrake = this.frontShare = 0
     this.frontSlip = this.rearSlip = 0
@@ -335,7 +331,13 @@ export class Vehicle {
 
   // Pedals and handbrake range from 0 to 1, steering from -1 to +1.
   // grip scales dry asphalt traction, grade is rise/run along the car heading.
-  step(dt, { throttle = 0, brake = 0, steer = 0, handbrake = 0 }, grip = 1, grade = 0) {
+  step(dt, input, grip = 1, grade = 0) {
+    this.stepPlanar(dt, input, grip, grade)
+    this.suspension.step(dt, this)
+  }
+
+  // TimeTrial resolves barriers and resamples the road between these steps.
+  stepPlanar(dt, { throttle = 0, brake = 0, steer = 0, handbrake = 0 }, grip = 1, grade = 0) {
     const s = this.spec
     const m = s.massKg
     const a = s.wheelbase * (1 - s.frontWeight)
@@ -357,8 +359,7 @@ export class Vehicle {
       const open = this.braking ? 0 : straight * clamp((this.throttle - .7) / .3) * clamp((this.speed - 20) / 10)
       this.aeroOpen = follow(this.aeroOpen, open, 11, dt)
     }
-    const downforce = s.downforceCoefficient * aero * (1 - this.aeroOpen * (s.aeroRelief ?? 0))
-    const front = clamp(s.frontWeight - this.ax * s.cgHeight / (s.wheelbase * G), 0.25, 0.78)
+    this.downforce = s.downforceCoefficient * aero * (1 - this.aeroOpen * (s.aeroRelief ?? 0))
     const wet = clamp(this.wetness)
     const waterGrip = 1 - wet * (0.21 + 0.1 * clamp(this.speed / 70))
     const condition = waterGrip * (1 - this.damage * 0.1)
@@ -374,15 +375,12 @@ export class Vehicle {
     const spin = this.wheelspin / maxWheelspin * clamp((1 - grip) / 0.45) * (1 - .54 * loose)
     this.steer(dt, steer, u, v, traction * (1 - spinGripLoss * spin), soft, loose)
     const weight = m * G
-    const frontLoad = weight * front + downforce * 0.42
-    const rearLoad = weight * (1 - front) + downforce * 0.58
-    const transfer = m * this.ay * s.cgHeight / s.trackWidth
+    const loads = this.suspension.normal
+    const frontLoad = loads[0] + loads[1], rearLoad = loads[2] + loads[3]
     const frontMax = s.tireMu * condition * thermalGrip(this.frontTemp) *
-      axleCapacity(frontLoad, weight * s.frontWeight, transfer * s.frontWeight,
-        patches[0]?.grip ?? grip, patches[1]?.grip ?? grip, this.suspension.load, 0)
+      axleCapacity(loads[0], loads[1], weight * s.frontWeight, patches[0]?.grip ?? grip, patches[1]?.grip ?? grip)
     const rearMax = s.tireMu * condition * thermalGrip(this.rearTemp) *
-      axleCapacity(rearLoad, weight * (1 - s.frontWeight), transfer * (1 - s.frontWeight),
-        patches[2]?.grip ?? grip, patches[3]?.grip ?? grip, this.suspension.load, 2)
+      axleCapacity(loads[2], loads[3], weight * (1 - s.frontWeight), patches[2]?.grip ?? grip, patches[3]?.grip ?? grip)
 
     // Velocity of each contact patch in its own wheel frame.
     const c = Math.cos(this.steering)
