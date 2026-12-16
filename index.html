@@ -5,13 +5,15 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Velocity · Tsukuba Circuit</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23ff313b' d='M1 21L8 3h6L7 21zm9 0 7-18h6l-7 18z'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=circuits1">
+<link rel="stylesheet" href="style.css?v=tilt1">
 <link rel="stylesheet" href="controls.css">
 <link rel="stylesheet" href="race-menu.css?v=laps1">
 <link rel="stylesheet" href="tracks.css?v=circuits1">
+<link rel="stylesheet" href="mobile.css?v=tilt1">
 <script type="importmap">
 {"imports":{
   "three":"./vendor/three.module.min.js",
+  "./mobile.js":"./mobile.js?v=tilt1",
   "./standings.js":"./standings.js?v=circuits1",
   "./rival-motion.js":"./rival-motion.js?v=circuits1",
   "./race.js":"./race.js?v=laps1",
@@ -60,6 +62,12 @@
   <symbol id="cam" viewBox="0 0 24 24"><path d="M2 7h5l2-3h6l2 3h5v13H2z"/><circle cx="12" cy="13" r="4"/></symbol>
   <symbol id="reset" viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 1 1 5m-1-5 5-1M4 11 3 6"/></symbol>
   <symbol id="close" viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5"/></symbol>
+  <symbol id="wheel" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="2.5"/><path d="M2 10l8 1m4 0 8-1M12 15v7"/></symbol>
+  <symbol id="tilt" viewBox="0 0 144 84">
+    <rect x="31" y="17" width="82" height="50" rx="7"/><path d="M38 38v8"/>
+    <use href="#wheel" x="56" y="26" width="32" height="32"/>
+    <path stroke="var(--red)" stroke-width="3" d="M11 52q-4-19 8-31m-11 0h11v11M133 32q4 19-8 31m11 0h-11V52"/>
+  </symbol>
 </svg>
 <canvas id="view" aria-label="Velocity driving simulator"></canvas>
 <div id="loading"><div class="brand"><i></i>VELOCITY</div><div id="loadText">PREPARING GARAGE</div></div>
@@ -135,6 +143,7 @@
     </table>
   </div>
   <nav>
+    <button data-steering aria-label="Steering setup"><svg id="steeringWheel"><use href="#wheel"/></svg></button>
     <button data-sound title="Toggle sound" aria-label="Toggle sound"><svg><use href="#sound"/></svg></button>
     <button data-action="camera" title="Change view (C)" aria-label="Change view"><svg><use href="#cam"/></svg></button>
     <button data-action="reset" title="Reset run (R)" aria-label="Reset run"><svg><use href="#reset"/></svg></button>
@@ -166,11 +175,23 @@
     <div class="indicators"><b id="absLight">ABS</b><b id="tcLight">TCS</b><span id="rpm"></span> rpm</div>
   </section>
   <div class="telemetry"><span id="frontTemp"></span><span id="rearTemp"></span><span id="damage"></span></div>
-  <div class="touch"><button data-key="KeyA">‹</button><button data-key="KeyD">›</button><div class="flex"></div><button data-key="Space">Slide</button><button data-key="KeyS">Brake</button><button data-key="KeyW">Gas</button></div>
+  <div class="touch">
+    <button data-control="left" aria-label="Steer left"><svg><use href="#go"/></svg></button>
+    <button data-control="right" aria-label="Steer right"><svg><use href="#go"/></svg></button>
+    <button data-control="handbrake"><svg viewBox="0 0 32 28"><g transform="rotate(24 19 9)"><rect x="12" y="3" width="16" height="12" rx="3"/><path d="M15 3l2-2h6l2 2M14 15v2m12-2v2M15 11h2m6 0h2"/></g><path d="M10 16c-10 2 2 6-6 10m15-7c-8 2 3 5-5 8"/></svg>Drift</button>
+    <button data-control="brake"><svg viewBox="0 0 32 28"><rect x="2" y="6" width="28" height="16" rx="4"/><path d="M9 11v6m7-6v6m7-6v6"/></svg>Brake</button>
+    <button data-control="throttle"><svg viewBox="0 0 32 28"><rect x="7" y="1" width="18" height="26" rx="4"/><path d="M13 6v16m6-16v16"/></svg>Gas</button>
+  </div>
   <div id="tips"><kbd>W</kbd> Gas <kbd>S</kbd> Brake <kbd>A</kbd><kbd>D</kbd> Steer <kbd>Space</kbd> Handbrake <span class="shiftTips"><kbd id="shiftUpTip"></kbd> Shift up <kbd id="shiftDownTip"></kbd> Shift down</span> <kbd>C</kbd> View</div>
 </main>
 <dialog id="menu">
   <button id="dismiss" aria-label="Close"><svg><use href="#close"/></svg></button>
+  <section id="steeringPanel" hidden>
+    <svg class="tiltArt" aria-hidden="true"><use href="#tilt"/></svg>
+    <h2>Tilt steering</h2>
+    <p id="tiltHint" role="status"></p>
+    <div><button id="setCenter" class="primary">Set center</button><button id="useArrows">Use arrows</button></div>
+  </section>
   <section id="tracksPanel" hidden>
     <h2>Choose a circuit</h2>
     <div id="trackOptions"></div>
@@ -179,6 +200,7 @@
     <div class="small" data-track-name>Tsukuba Circuit</div>
     <h2>Paused</h2>
     <button class="primary" data-action="start">Resume <svg><use href="#go"/></svg></button>
+    <button data-steering>Steering setup <svg><use href="#wheel"/></svg></button>
     <button data-action="reset">Restart run <kbd>R</kbd></button>
     <button data-open="times">Lap times <svg><use href="#trophy"/></svg></button>
     <button data-open="settings">Driving settings <svg><use href="#gear"/></svg></button>
@@ -207,6 +229,10 @@
   </section>
   <section id="controlsPanel">
     <h2>Controls</h2>
+    <div class="mobileHelp">
+      <button data-steering>Steering setup <svg><use href="#wheel"/></svg></button>
+      <p>Tilt left or right to turn. Hold Gas to accelerate or Brake to slow down and reverse. Tap Drift while turning to slide, then steer into the slide. Tap the wheel to recenter or switch to arrows.</p>
+    </div>
     <dl>
       <dt>Accelerate</dt><dd><kbd>W</kbd></dd>
       <dt>Brake / hold to reverse</dt><dd><kbd>S</kbd></dd>
@@ -253,6 +279,13 @@
     <a href="CREDITS.md" target="_blank">Full credits and technical references</a>
   </section>
 </dialog>
-<script type="module" src="main.js?v=laps1"></script>
+<dialog id="rotateDevice" aria-labelledby="rotateTitle">
+  <div class="brand"><i></i>VELOCITY</div>
+  <svg class="tiltArt" aria-hidden="true"><use href="#tilt"/></svg>
+  <h2 id="rotateTitle">Turn to landscape</h2>
+  <p id="rotateHint">Turn your device sideways to play. If the screen stays upright, turn off rotation lock.</p>
+  <button id="landscapeButton" class="primary">Go landscape</button>
+</dialog>
+<script type="module" src="main.js?v=tilt1"></script>
 </body>
 </html>

@@ -253,18 +253,6 @@ dd{display:flex;gap:5px;justify-content:flex-end}
   #meters{width:145px}#speed{font-size:41px}
   .telemetry{font-size:10px}
 }
-@media(pointer:coarse){
-  #tips{display:none}
-  #hud{--base:18px}
-  .touch{display:flex;position:absolute;align-items:center;left:3%;right:3%;gap:9px;bottom:12px}
-  .touch button{min-height:50px;min-width:50px;background:#0910189e;border:1px solid #ffffff69;border-radius:8px;font-size:12px;font-weight:600;touch-action:none}
-  .touch button:nth-child(-n+2){font-size:28px}
-  .touch button.held{background:var(--red)}
-  #meters,.telemetry{bottom:78px}
-  #mapbox{bottom:100px}
-  #status{bottom:28%}
-}
-
 /* The select and its adjacent arrows share one control at all screen sizes. */
 h1.other{white-space:nowrap;max-width:none;width:max-content;font-size:calc(var(--unit)*4.32);line-height:1.24}
 #mechanical{margin-top:calc(var(--unit)*1.36);color:#d5dce7;font-size:clamp(11px,1.02vw,18px);white-space:pre}

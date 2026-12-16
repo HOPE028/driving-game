@@ -2,6 +2,7 @@ import * as T from 'three'
 import {CARS} from './cars.js'
 import {MotorAudio} from './audio.js'
 import {Hardware} from './controls.js'
+import {mobileControls} from './mobile.js'
 import {loadVehicle,finishes,contactShadow} from './vehicle-view.js'
 import {showroom} from './showroom.js'
 import {createWorld,Driving} from './driving.js'
@@ -25,7 +26,7 @@ const prefs={track:'tsukuba',audio:true,abs:true,tc:true,rain:false,ghost:true,c
 try{Object.assign(prefs,JSON.parse(localStorage.getItem('apex.prefs.2')))}catch{}
 if(!trackInfo(prefs.track))prefs.track='tsukuba'
 function save(){try{localStorage.setItem('apex.prefs.2',JSON.stringify(prefs))}catch{}}
-let renderer,studio,world,game,view,studioShadow,race
+let renderer,studio,world,game,view,studioShadow,race,mobile
 let dirty=true,mode='loading',panel='',last=0,scale=1,showUntil=0,driver
 let fps=60,measureStart=0,frames=0,slow=0,stable=0,nextHud=0
 let nextTelemetry=0
@@ -51,7 +52,7 @@ function setMode(next){
   resize();syncAudio()
 }
 function syncAudio(){
-  sound.setEnabled(prefs.audio&&mode==='drive'&&!menu.open&&!(race?.active&&(race.finish||race.leaveReason)))
+  sound.setEnabled(prefs.audio&&mode==='drive'&&!menu.open&&!mobile?.portrait&&!(race?.active&&(race.finish||race.leaveReason)))
   for(const icon of all('[data-sound] use'))icon.setAttribute('href',prefs.audio?'#sound':'#mute')
 }
 function audioGesture(){if(prefs.audio&&mode==='drive'&&!menu.open&&sound.ctx?.state!=='running')sound.unlock()}
@@ -189,7 +190,8 @@ function showTimes(condition){
   label('timesStorage',temporary?'Session only · Storage unavailable':'Local to this browser')
 }
 function openPanel(id){
-  held.clear()
+  held.clear();mobile?.clear()
+  if(panel==='steering')mobile.cancel()
   panel=id
   if(id==='times')showTimes(mode==='garage'?'all':game.car.wetness?'wet':'dry')
   for(const e of menu.querySelectorAll(':scope > section'))e.hidden=e.id!==id+'Panel'
@@ -198,6 +200,8 @@ function openPanel(id){
   menu.scrollTop=0;syncAudio()
 }
 function closeAll(){
+  if(panel==='steering')mobile.cancel()
+  mobile?.clear()
   if(menu.open)menu.close()
   if(hardware.recording)hardware.cancel()
   panel='';held.clear();last=0;syncAudio()
@@ -207,8 +211,16 @@ function back(){
   else if(mode==='drive'&&panel!=='pause')openPanel('pause')
   else {closeAll();audioGesture()}
 }
+function setupSteering(next){
+  openPanel('steering')
+  mobile.setup(()=>{
+    closeAll()
+    if(next)action(next)
+    else audioGesture()
+  })
+}
 function action(name){
-  if(mode==='loading')return
+  if(mode==='loading'||mobile?.portrait)return
   if(menu.open){
     if(panel==='pause'){
       if(name==='garage')garage()
@@ -218,6 +230,7 @@ function action(name){
     return
   }
   if(mode==='garage'){
+    if((name==='start'||name==='lobby')&&mobile&&!mobile.ready)return setupSteering(name)
     if(name==='lobby'){
       if(prefs.audio)sound.unlock()
       race.net.open({track:prefs.track,car:game.car.spec.id,paint:prefs.paint,rain:prefs.rain})
@@ -262,6 +275,8 @@ async function selectTrack(id){
   warmup()
 }
 function inputs(){
+  mobile=mobileControls(()=>{held.clear();last=0;syncAudio()})
+  for(const b of all('[data-steering]'))b.onclick=()=>setupSteering()
   const keys={KeyC:'camera',KeyM:'transmission',KeyR:'reset',KeyH:'controls',Escape:'pause',KeyP:'pause',Enter:'start'}
   const driveKeys=['KeyW','KeyA','KeyS','KeyD','Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight']
   const available=[...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].filter(k=>!keys['Key'+k]&&!driveKeys.includes('Key'+k))
@@ -307,7 +322,7 @@ function inputs(){
     applySettings()
   }
   el('dismiss').onclick=back
-  el('drive').onclick=()=>start()
+  el('drive').onclick=()=>action('start')
   el('weather').onclick=()=>{prefs.rain=!prefs.rain;applySettings();view.cockpit(false)}
   menu.oncancel=e=>{e.preventDefault();back()}
   menu.onclick=e=>{
@@ -315,7 +330,7 @@ function inputs(){
     if(e.target===menu&&(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom))back()
   }
   window.addEventListener('keydown',e=>{
-    if(e.altKey||e.metaKey||e.ctrlKey||mode==='loading')return
+    if(e.altKey||e.metaKey||e.ctrlKey||mode==='loading'||mobile?.portrait)return
     if(menu.open){
       if(panel==='pause'&&!e.repeat&&['KeyP','KeyR'].includes(e.code))action(keys[e.code])
       return
@@ -325,19 +340,17 @@ function inputs(){
     if(e.code==='Enter'&&document.activeElement.matches('button:focus-visible,select'))return
     if(!driveKeys.includes(e.code)&&!command)return
     e.preventDefault()
-    if(mode==='garage'&&e.code==='KeyW')start()
+    if(mode==='garage'&&e.code==='KeyW')action('start')
     if(!e.repeat&&command)action(command)
     if(!menu.open)held.add(e.code)
   })
   window.addEventListener('keyup',e=>held.delete(e.code))
-  window.addEventListener('blur',()=>{
-    held.clear()
-    if(mode==='drive'&&!race.active&&!menu.open)openPanel('pause')
-  })
-  for(const b of all('[data-key]')){
-    b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);held.add(b.dataset.key);b.classList.add('held')}
-    b.onlostpointercapture=()=>{held.delete(b.dataset.key);b.classList.remove('held')}
+  function loseFocus(){
+    held.clear();mobile?.clear()
+    if(mode==='drive'&&!race.active&&!menu.open&&!mobile?.portrait)openPanel('pause')
   }
+  window.addEventListener('blur',loseFocus)
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)loseFocus()})
   let drag
   canvas.onpointerdown=e=>{
     if(mode!=='garage')return
@@ -360,12 +373,14 @@ function inputs(){
 
 function ticks(pad){
   const pressed=(a,b)=>+(held.has(a)||held.has(b))
-  return {
+  const input={
     throttle:Math.max(pad.throttle,pressed('KeyW','ArrowUp')),
     brake:Math.max(pad.brake,pressed('KeyS','ArrowDown')),
     handbrake:Math.max(pad.handbrake,+held.has('Space')),
     steer:(pressed('KeyA','ArrowLeft')-pressed('KeyD','ArrowRight'))||pad.steer,
   }
+  mobile?.apply(input)
+  return input
 }
 function hud(now){
   const {car:c,trial:t}=game
@@ -432,7 +447,7 @@ function frame(now){
   const pad=hardware.poll()
   if(mode==='garage'){
     if(dirty){studio.draw();dirty=false}
-  }else if(mode==='drive'&&!menu.open){
+  }else if(mode==='drive'&&!menu.open&&(!mobile?.portrait||race.active)){
     // Consume short frame stalls as fixed ticks so they don't slow the lap.
     // Limit catch-up after a longer interruption or a suspended browser.
     const dt=last?Math.min(.25,(now-last)*.001):0
@@ -461,6 +476,7 @@ async function init(){
     if(mode==='garage'&&!menu.open&&location.hash.startsWith('#race='))action('lobby')
   }
   window.addEventListener('hashchange',openInvitation)
+  el('rotateDevice').addEventListener('close',openInvitation)
   openInvitation()
   requestAnimationFrame(frame)
 }

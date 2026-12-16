@@ -1,6 +1,6 @@
 # Velocity
 
-[Play in a WebGL 2 browser](https://hope028.github.io/driving-game/?v=laps1). Choose a Nissan GT-R NISMO, Ferrari LaFerrari, Lamborghini Countach LPI 800-4, Lamborghini Aventador SVJ or Porsche 911 GT3 RS. Race your ghost or up to two friends on one of three circuits.
+[Play in a WebGL 2 browser](https://hope028.github.io/driving-game/?v=tilt1). Choose a Nissan GT-R NISMO, Ferrari LaFerrari, Lamborghini Countach LPI 800-4, Lamborghini Aventador SVJ or Porsche 911 GT3 RS. Race your ghost or up to two friends on one of three circuits.
 
 **Noncommercial car assets.** See [credits, source links, modifications and license terms](CREDITS.md) before using the models. Redistribution rights are unresolved for the GT-R's Assoluto Racing source, the Aventador interior and the Porsche's CSR2 base. The Aventador exterior carries a noncommercial restriction. The Ferrari and Porsche adaptations carry ShareAlike terms.
 
@@ -9,6 +9,10 @@
 For a local session, run `python3 -m http.server 8085 --bind 127.0.0.1` from the project root and open [localhost](http://127.0.0.1:8085/). You can also use `npm start` or double-click `Play.command` on macOS. Keep the server running. The game includes the runtime libraries and models. No package installation or Blender export is needed.
 
 Use **Change car** or the adjacent arrows to select a model. The game remembers your last selection and the paint for each car. Drag the car in the garage to orbit it, scroll to zoom, choose a paint finish and click the weather control to switch between clear skies and rain. The sliders button opens settings. Select **Drive** or press **W** to launch. The lap clock starts at the first pedal input.
+
+**Phones and tablets, including iPad.** Turn sideways to play, or tap **Go landscape** where available. On your first **Drive** or **Multiplayer** of the session, hold the device in your normal driving position, tap **Set center** and allow motion access if prompted. Lower the left edge to steer left or the right edge to steer right. Hold **Gas** with your right thumb and tap **Drift** with your left while turning. Hold **Brake** to slow down and reverse. Tap the steering wheel during a solo run to recenter or switch to arrows.
+
+Use the HTTPS game link for tilt. If your browser blocks motion, the device has no sensors or you play over plain HTTP on a local network, choose **Use arrows**. Turning upright suspends solo driving until you return to landscape. Multiplayer races keep running. On a laptop, **WASD** and the arrow keys work immediately.
 
 **Choose a circuit** by clicking the map or circuit name at the lower left of the garage. The game remembers your last solo circuit. Each course has its own times and ghosts for each car and weather condition.
 
