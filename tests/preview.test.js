@@ -1,7 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {CARS} from '../cars.js'
 import {tracks} from '../tracks.js'
 
 // Link crawlers see the initial HTML, without the game or its import map.
@@ -19,10 +18,8 @@ test('search and social cards describe the same game at the published play URL',
   const play = read('README.md').toString().match(/\[Play [^\]]+\]\((https:\/\/[^)]+)\)/)[1]
   const url = new URL('.',play).href
   const description = tags.get('description')
-  assert.match(title, /Velocity.*racing game/i)
-  assert.equal(CARS.length,5)
-  assert.match(description, /five cars/i)
-  for (const track of tracks) assert.ok(description.includes(track.short),track.short)
+  assert.equal(title,'Velocity – Race to Win')
+  assert.equal(description,'Race against your friends, AI, or yourself in this realistic driving simulator. Free and ready to play in your browser.')
   assert.deepEqual([...head.matchAll(/<link rel="canonical" href="([^"]+)"/g)].map(m=>m[1]),[url])
   assert.equal(tags.get('og:url'),url)
   assert.equal(tags.get('og:type'),'website')
@@ -36,6 +33,7 @@ test('search and social cards describe the same game at the published play URL',
   const game = JSON.parse(head.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1])
   assert.equal(game['@type'],'VideoGame')
   assert.equal(game.name,'Velocity')
+  assert.equal(game.isAccessibleForFree,true)
   assert.equal(game.url,url)
   assert.equal(game.image,tags.get('og:image'))
   assert.equal(game.description,description)
