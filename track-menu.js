@@ -2,6 +2,7 @@ import {layoutFor} from './layout.js'
 import {tracks,trackInfo,formatLength} from './tracks.js'
 
 const el=id=>document.getElementById(id)
+const gameTitle=document.title
 
 // Keep the live markers in metres, even when switching to much longer circuits.
 function outline(svg,track){
@@ -53,7 +54,7 @@ export function setupTracks(select){
 
 export function displayTrack(track){
   const info=trackInfo(track.id)
-  document.title='Velocity · '+info.name
+  document.title=gameTitle+' · '+info.name
   for(const svg of document.querySelectorAll('.map'))outline(svg,track)
   for(const flag of document.querySelectorAll('#chooseTrack .flag,#timesPanel .flag'))flag.dataset.track=track.id
   for(const node of document.querySelectorAll('[data-track-name]'))node.textContent=info.name

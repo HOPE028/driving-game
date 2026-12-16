@@ -26,6 +26,7 @@ screenshots/
 *.zip
 *.png
 *.jpg
+!/velocity-preview.jpg
 *.webm
 # Allow only the supplied GT-R and the four optimized game assets.
 assets/
