@@ -5,7 +5,7 @@ import { Relay, handshake } from './race-relay.js'
 export const roomServer = !!globalThis.document?.querySelector('meta[name="apex-lobby"]')
 export function inviteURL(code) {
   const url = new URL(location.pathname,location.origin)
-  url.search = '?v=trio1'
+  url.search = '?v=motion1'
   url.hash = 'race=' + code
   return url.href
 }
@@ -43,6 +43,11 @@ function validDescription(description, type) {
   return description?.type === type && typeof sdp === 'string' && sdp.startsWith('v=0') &&
     /^m=application /m.test(sdp) && sdp.match(/^m=/gm)?.length === 1
 }
+function decode(data) {
+  if (typeof data!=='string' || data.length>2048) return
+  try { return JSON.parse(data) } catch { return }
+}
+const isMotion = packet => packet?.type==='state' && !packet.finished
 
 export class DirectLink {
   constructor(events) {
@@ -135,8 +140,10 @@ export class DirectLink {
         if (pc.connectionState==='failed') this.directFailed(peer)
       }
       if (this.host) pc.ondatachannel = ({channel}) => {
-        if (!this.current(peer) || peer.channel || peer.live || channel.label!=='apex') channel.close()
-        else this.bind(peer,channel)
+        if (!this.current(peer) || peer.route==='relay') return channel.close()
+        if (channel.label==='apex-motion' && !peer.motion) this.bindMotion(peer,channel)
+        else if (channel.label==='apex' && !peer.channel && !peer.live) this.bind(peer,channel)
+        else channel.close()
       }
     }
     return peer
@@ -156,6 +163,12 @@ export class DirectLink {
     if (type==='OFFER' && pc) {
       try { this.bind(peer,pc.createDataChannel('apex')) }
       catch { peer.blocked = true }
+      // A new pose supersedes earlier poses. Losing one should never make
+      // the next update wait for a retransmission. Older hosts may decline.
+      if (!peer.blocked) {
+        try { this.bindMotion(peer,pc.createDataChannel('apex-motion',{ordered:false,maxRetransmits:0})) }
+        catch { /* The reliable channel can also carry motion. */ }
+      }
     }
     let sdp
     if (pc && !peer.blocked) {
@@ -238,12 +251,22 @@ export class DirectLink {
     }
     if (channel.readyState==='open') queueMicrotask(channel.onopen)
     channel.onmessage = e => {
-      if (typeof e.data!=='string' || e.data.length>2048) return
-      let packet
-      try { packet = JSON.parse(e.data) } catch { return }
-      this.accept(peer,'direct',packet)
+      const packet = decode(e.data)
+      if (packet) this.accept(peer,'direct',packet)
     }
     channel.onclose = channel.onerror = () => this.directFailed(peer)
+  }
+  bindMotion(peer,channel) {
+    peer.motion = channel
+    channel.onmessage = e => {
+      // This channel cannot choose the route, join a seat or finish a lap.
+      if (peer.motion!==channel || peer.route!=='direct' || !this.current(peer)) return
+      const packet = decode(e.data)
+      if (isMotion(packet)) this.events.packet(packet,peer.seat)
+    }
+    channel.onclose = channel.onerror = () => {
+      if (peer.motion===channel) peer.motion = null
+    }
   }
   accept(peer,route,packet) {
     if (!this.current(peer)) return
@@ -270,13 +293,24 @@ export class DirectLink {
 
   send(packet,seat) {
     const data = JSON.stringify(packet)
+    const motion = isMotion(packet)
     for (const peer of this.peers.values()) {
       if (this.host && seat !== undefined && peer.seat !== seat) continue
       if (!peer.live) continue
       if (peer.route==='relay') { peer.relay.send(packet); continue }
       const channel = peer.channel
       if (channel.readyState !== 'open') continue
-      if (channel.bufferedAmount > 16384 && packet.type === 'state' && !packet.finished) continue
+      if (motion) {
+        // Drop stale positions under pressure. Never spill congestion from
+        // the motion channel onto the reliable start and finish path.
+        const stream = peer.motion
+        if (stream?.readyState==='open') {
+          if (stream.bufferedAmount>1024) continue
+          try { stream.send(data); continue }
+          catch { stream.close() }
+        }
+        if (channel.bufferedAmount>1024) continue
+      }
       if (channel.bufferedAmount > 65536) {
         this.remove(peer,'Connection stalled.')
         continue
@@ -290,6 +324,7 @@ export class DirectLink {
     clearTimeout(peer.timer)
     clearTimeout(peer.retry)
     peer.relay?.close()
+    peer.motion?.close()
     peer.channel?.close()
     peer.pc?.close()
     if (this.closed) return

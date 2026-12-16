@@ -211,7 +211,8 @@ test('only validated state is relayed, ordered and attributed by the sending cha
   await flush()
   await start()
   const packet={type:'state',id:1,seq:3,...state}
-  for (const update of [{id:0},{id:2},{x:Infinity},{z:NaN},{lap:-1},{speed:9000},{elapsed:-2},{seq:1.5}])
+  for (const update of [{id:0},{id:2},{x:Infinity},{z:NaN},{lap:-1},{vx:0},{vz:123},{yawRate:Infinity},
+    {vx:0,vz:-27,yawRate:21},{vx:NaN,vz:-27,yawRate:0},{vx:0,vz:-99,yawRate:0},{speed:9000},{elapsed:-2},{seq:1.5}])
     host.receive({...packet,...update},1)
   host.receive(packet,3)
   first.receive({...packet,seat:2},2)
@@ -229,12 +230,14 @@ test('only validated state is relayed, ordered and attributed by the sending cha
   assert.deepEqual(logs[1].states,[logs[0].states[1]])
   assert.deepEqual(logs[2].states,[logs[0].states[0]])
   assert.ok(!Object.hasOwn(logs[0].states[0],'extra'))
-  host.receive({...packet,seq:4,seat:2,finished:true},1)
+  host.receive({...packet,seq:4,seat:2,finished:true,vx:0,vz:-27,yawRate:-.36},1)
   host.receive({...packet,seq:5,finished:true},1)
   await flush()
   assert.deepEqual([...host.results],[1])
   assert.equal(logs[2].states.length,2)
   assert.equal(logs[2].states.at(-1).finished,true)
+  const {vx,vz,yawRate}=logs[2].states.at(-1)
+  assert.deepEqual([vx,vz,yawRate],[0,-27,-.36])
 })
 
 test('only the host can rematch after all three finishes, including an invalid lap', async t => {

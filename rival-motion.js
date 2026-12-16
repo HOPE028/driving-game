@@ -1,0 +1,138 @@
+// Remote cars are visual only. All times here are seconds since the shared
+// start. Arrival times size the buffer, never the spacing between positions.
+const clamp=(x,lo,hi)=>Math.min(hi,Math.max(lo,x))
+const wrap=r=>Math.atan2(Math.sin(r),Math.cos(r))
+
+// Cubic Hermite through the measured poses, with endpoint derivatives in
+// metres (or radians) per second. A burst of packets still describes a curve.
+function curve(a,b,va,vb,span,u){
+  return a+(b-a)*u*u*(3-2*u)+span*u*(1-u)*((1-u)*va-u*vb)
+}
+
+function interpolate(a,b,t,p){
+  const span=b.elapsed-a.elapsed,u=clamp((t-a.elapsed)/span,0,1)
+  p.x=curve(a.x,b.x,a.vx,b.vx,span,u)
+  p.z=curve(a.z,b.z,a.vz,b.vz,span,u)
+  p.yaw=curve(a.yaw,a.yaw+wrap(b.yaw-a.yaw),a.yawRate,b.yawRate,span,u)
+  p.vx=a.vx+(b.vx-a.vx)*u
+  p.vz=a.vz+(b.vz-a.vz)*u
+  p.yawRate=a.yawRate+(b.yawRate-a.yawRate)*u
+  p.steering=a.steering+(b.steering-a.steering)*u
+  p.braking=u<.5?a.braking:b.braking
+}
+
+// Turn the velocity vector independently of body yaw. A drifting car can
+// keep sliding along the road even when its nose points into a corner.
+function predict(a,t,p){
+  const age=a.finished?0:Math.max(0,t-a.elapsed)
+  // Ease to a stop during prolonged silence instead of driving indefinitely.
+  const fade=clamp((age-.3)/.2,0,1)
+  const dt=Math.min(age,.3)+.2*fade*(1-.5*fade)
+  const speed=Math.hypot(a.vx,a.vz)
+  const duration=a.acceleration<0?Math.min(dt,-speed/a.acceleration):dt
+  const turn=a.turn*duration
+  const scale=speed>.05?duration*(1+.5*a.acceleration*duration/speed):0
+  const c=Math.cos(turn*.5),s=Math.sin(turn*.5)
+  p.x=a.x+(a.vx*c+a.vz*s)*scale
+  p.z=a.z+(a.vz*c-a.vx*s)*scale
+  p.yaw=a.yaw+a.yawRate*dt
+  const rate=a.finished?0:1-fade
+  const k=speed>.05?Math.max(0,1+a.acceleration*duration/speed)*rate:0
+  p.vx=(a.vx*(c*c-s*s)+a.vz*2*c*s)*k
+  p.vz=(a.vz*(c*c-s*s)-a.vx*2*c*s)*k
+  p.yawRate=a.yawRate*rate
+  p.steering=a.steering
+  p.braking=a.braking
+}
+
+// Closed-form, critically damped decay of the *error* from the new path.
+// Filtering the position itself would add lag even at a constant speed.
+function reconcile(p,old,ref,pos,vel,dt,omega,decay){
+  const offset=pos==='yaw'?wrap(old[pos]-ref[pos]):old[pos]-ref[pos]
+  const dv=old[vel]-ref[vel]
+  const delta=(dv+omega*offset)*dt
+  p[pos]+=(offset+delta)*decay
+  p[vel]+=(dv-omega*delta)*decay
+}
+
+export class RivalMotion {
+  constructor(initial){
+    this.last={vx:0,vz:0,yawRate:0,steering:0,braking:false,elapsed:0,
+      distance:0,acceleration:0,turn:0,...initial}
+    this.samples=[this.last]
+    this.pose={...this.last}
+    this.next={}
+    this.ref={}
+    this.time=0
+    this.delay=.045
+    this.latency=.05
+    this.jitter=0
+  }
+  receive(state,arrival){
+    const prev=this.last,span=state.elapsed-prev.elapsed
+    if(prev.finished || (!state.finished && span<=0))return false
+    const age=clamp(arrival-state.elapsed,0,.45)
+    this.jitter+=(Math.abs(age-this.latency)-this.jitter)*.1
+    this.latency+=(age-this.latency)*.1
+    const a={...state,turn:0,acceleration:0,progressRate:0}
+    const recent=span>.005&&span<.4
+    // Older builds only send speed and heading. Prefer observed travel to
+    // body heading in that case too, including when the car reverses.
+    if(a.vx===undefined){
+      const dx=a.x-prev.x,dz=a.z-prev.z,d=Math.hypot(dx,dz)
+      a.vx=a.speed*(d>.001?dx/d:-Math.sin(a.yaw))
+      a.vz=a.speed*(d>.001?dz/d:-Math.cos(a.yaw))
+      a.yawRate=recent?clamp(wrap(a.yaw-prev.yaw)/span,-6,6):0
+    }
+    if(recent){
+      a.acceleration=clamp((a.speed-prev.speed)/span,-20,15)
+      a.progressRate=clamp((a.distance-prev.distance)/span,-110,110)
+      if(a.speed>1 && prev.speed>1){
+        const angle=Math.atan2(prev.vz*a.vx-prev.vx*a.vz,prev.vx*a.vx+prev.vz*a.vz)
+        const limit=Math.min(3,18/a.speed)
+        a.turn=clamp(angle/span,-limit,limit)
+      }
+    }
+    if(state.finished && span<=0)this.samples.length=0
+    this.samples.push(a)
+    if(this.samples.length>12)this.samples.shift()
+    this.last=a
+    return true
+  }
+  target(t,p){
+    const q=this.samples
+    for(let i=1;i<q.length;i++){
+      if(q[i].elapsed>t){
+        const a=q[i-1],b=q[i]
+        if(b.elapsed-a.elapsed<=.5)return interpolate(a,b,t,p)
+        return predict(a,t,p)
+      }
+    }
+    predict(this.last,t,p)
+  }
+  sample(now){
+    const desired=clamp(.032+.22*this.latency+.65*this.jitter,.032,.105)
+    // Change playback speed by at most 1.5% when the network changes.
+    const step=Math.max(0,now-this.delay-this.time)*.015
+    this.delay+=clamp(desired-this.delay,-step,step)
+    const t=Math.max(0,now-this.delay),dt=t-this.time
+    if(dt<=0)return this.pose
+    const p=this.next,old=this.pose,ref=this.ref
+    this.target(t,p)
+    this.target(this.time,ref)
+    const error=Math.hypot(old.x-ref.x,old.z-ref.z)
+    // Re-anchor after a suspended tab or teleport rather than sweeping
+    // through the circuit at extreme speed.
+    if(dt<.5 && error<18){
+      const omega=error>1 ? 16 : 26,decay=Math.exp(-omega*dt)
+      reconcile(p,old,ref,'x','vx',dt,omega,decay)
+      reconcile(p,old,ref,'z','vz',dt,omega,decay)
+      reconcile(p,old,ref,'yaw','yawRate',dt,omega,decay)
+    }
+    p.speed=Math.hypot(p.vx,p.vz)
+    this.time=t
+    this.next=old
+    this.pose=p
+    return p
+  }
+}

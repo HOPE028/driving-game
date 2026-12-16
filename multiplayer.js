@@ -15,7 +15,17 @@ function snapshot(data) {
   if (!valid(x,5000) || !valid(z,5000) || !valid(yaw,1e5) || !valid(speed,200) ||
       !valid(elapsed,86400) || elapsed < 0 || !valid(distance,1e5) || !valid(steering,2) ||
       !Number.isInteger(lap) || lap < 1 || lap > 10000) return null
-  return {x,z,yaw,speed,elapsed,distance,lap,steering,braking:!!braking,finished:!!finished,invalid:!!invalid}
+  const state={x,z,yaw,speed,elapsed,distance,lap,steering,braking:!!braking,finished:!!finished,invalid:!!invalid}
+  // All three are optional together for races with the previous build.
+  const {vx,vz,yawRate}=data
+  if (vx!==undefined || vz!==undefined || yawRate!==undefined) {
+    if (!valid(vx,200) || !valid(vz,200) || !valid(yawRate,20) ||
+        Math.abs(Math.hypot(vx,vz)-speed)>.1) return null
+    state.vx=vx
+    state.vz=vz
+    state.yawRate=yawRate
+  }
+  return state
 }
 
 const guestSeat = seat => seat === 1 || seat === 2

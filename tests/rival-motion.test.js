@@ -1,0 +1,108 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import {RivalMotion} from '../rival-motion.js'
+
+function pose(t,overrides={}){
+  return {x:0,z:-30*t,yaw:0,vx:0,vz:-30,speed:30,yawRate:0,
+    steering:0,braking:false,elapsed:t,distance:30*t,...overrides}
+}
+const near=(actual,expected,limit=1e-6)=>
+  assert.ok(Math.abs(actual-expected)<limit,`${actual} should be within ${limit} of ${expected}`)
+
+test('bursty delivery does not change constant-speed motion or rewind the car',()=>{
+  for(const fps of [30,60,144]){
+    const m=new RivalMotion(pose(0))
+    let last=0,delivered=0
+    for(let frame=1;frame<=fps*6;frame++){
+      const t=frame/fps
+      // Four samples arrive back-to-back every 200 ms.
+      while(delivered+4<=Math.floor((t-.045)*20)){
+        for(let n=0;n<4;n++)m.receive(pose(++delivered/20),t)
+      }
+      const p=m.sample(t)
+      if(t>.1)near((last-p.z)*fps,30,.5)
+      near(p.z,-30*m.time)
+      last=p.z
+      assert.ok(m.samples.length<=12)
+    }
+    assert.equal(m.receive(pose(.5),6),false)
+    assert.equal(m.receive(pose(m.last.elapsed),6),false)
+  }
+})
+
+test('prediction in a drift uses actual direction while the car rotates',()=>{
+  const slide=t=>pose(t,{yaw:.65+1.6*t,yawRate:1.6})
+  const m=new RivalMotion(slide(0))
+  m.receive(slide(.05),.1)
+  const p=m.sample(.32)
+  near(p.x,0)
+  near(p.z,-30*m.time)
+  near(p.yaw,.65+1.6*m.time)
+})
+
+test('turn prediction follows the curved path rather than a straight tangent',()=>{
+  const turn=t=>pose(t,{x:50*(Math.cos(.6*t)-1),z:-50*Math.sin(.6*t),
+    vx:-30*Math.sin(.6*t),vz:-30*Math.cos(.6*t),yaw:.6*t,yawRate:.6})
+  const m=new RivalMotion(turn(0))
+  m.receive(turn(.05),.1)
+  m.receive(turn(.1),.15)
+  const p=m.sample(.37),truth=turn(m.time)
+  near(p.x,truth.x,.015)
+  near(p.z,truth.z,.015)
+  near(p.yaw,truth.yaw,.001)
+})
+
+test('heading interpolation crosses the angle wrap along the short arc',()=>{
+  const m=new RivalMotion(pose(0,{yaw:Math.PI-.05,yawRate:1}))
+  m.receive(pose(.1,{yaw:-Math.PI+.05,yawRate:1}),.1)
+  const p=m.sample(.095)
+  near(Math.cos(p.yaw),-1,.001)
+})
+
+test('late correction blends out without a jump and hard braking cannot reverse travel',()=>{
+  const m=new RivalMotion(pose(0))
+  m.receive(pose(.05),.1)
+  const before=m.sample(.29).z
+  m.receive(pose(.25,{z:-6,vz:-17,speed:17,braking:true}),.30)
+  const after=m.sample(.30).z
+  assert.ok(after<before && before-after<.4)
+  const stop=new RivalMotion(pose(0,{vz:-3,speed:3}))
+  stop.receive(pose(.1,{vz:-1,speed:1,z:-.2}),.1)
+  const stopped=stop.sample(.36)
+  near(stopped.z,-.225,.01)
+  near(stopped.speed,0,.01)
+})
+
+test('long silence comes to a bounded hold and a fresh update restores motion',()=>{
+  const m=new RivalMotion(pose(0))
+  m.receive(pose(.05),.09)
+  const hold=m.sample(.75)
+  near(hold.z,-13.5)
+  near(hold.speed,0)
+  near(m.sample(4).z,-13.5)
+  m.receive(pose(4),4.05)
+  near(m.sample(4.06).z,-30*m.time)
+})
+
+test('only an actual finish ends prediction and rematches have no residual velocity',()=>{
+  const m=new RivalMotion(pose(0))
+  m.receive(pose(.1),.13)
+  m.sample(.35)
+  assert.ok(!m.last.finished)
+  m.receive(pose(.25,{finished:true}),.37)
+  assert.equal(m.receive(pose(.45),.5),false)
+  for(let i=23;i<=120;i++)m.sample(i/60)
+  near(m.pose.z,-7.5)
+  near(m.pose.speed,0)
+  assert.equal(m.last.elapsed,.25)
+  const next=new RivalMotion(pose(0,{speed:0,vz:0}))
+  near(next.sample(.1).speed,0)
+})
+
+test('prior clients without vector data can still show reversing and sliding',()=>{
+  const m=new RivalMotion(pose(0,{vx:0,vz:30}))
+  m.receive({elapsed:.1,x:0,z:3,speed:30,distance:-3,yaw:.3,steering:.1},.15)
+  const p=m.sample(.3)
+  near(p.z,m.time*30)
+  near(p.x,0)
+})

@@ -71,15 +71,18 @@ export async function networkTest(host, guest, third) {
     }
     assert.ok(await host.evaluate(() => raceTest.lobby.start() && !raceTest.lobby.start()))
     await waitAll(() => raceTest.starts.length === 1)
+    if (!lan) await waitAll(()=>[...raceTest.lobby.link.peers.values()].every(peer=>
+      peer.route==='relay' || (peer.motion?.readyState==='open' && peer.motion.ordered===false &&
+        peer.motion.maxRetransmits===0 && peer.channel.ordered)))
     const starts = await Promise.all(pages.map(p => p.evaluate(() => raceTest.starts[0])))
     const startSkewMs = Math.max(...starts)-Math.min(...starts)
     assert.ok(startSkewMs < 150, 'Start targets differ by more than 150 ms on one machine')
     const counts = await Promise.all(pages.map((p, index) => p.evaluate(async x => {
       await new Promise(resolve => setTimeout(resolve, raceTest.target - performance.now() + 25))
-      const state = {x, z:0, yaw:0, speed:35+x, elapsed:1, lap:1, distance:70}
+      const state = {x, z:0, yaw:0, speed:35+x, vx:0, vz:-(35+x), yawRate:x*.1, lap:1, distance:70}
       let sent = 0
       for (let i = 0; i < 12; i++) {
-        if (raceTest.lobby.send({...state, z:-i, distance:70+i})) sent++
+        if (raceTest.lobby.send({...state, elapsed:1+i*.065, z:-i, distance:70+i})) sent++
         await new Promise(resolve => setTimeout(resolve, 65))
       }
       if (!raceTest.lobby.send({...state, elapsed:90, distance:2045, finished:true, invalid:x === 1}))
@@ -94,10 +97,12 @@ export async function networkTest(host, guest, third) {
       assert.ok(packets.every(s => s.seat !== index && s.seat in counts))
       for (const [seat,count] of counts.entries()) if (seat !== index) {
         const from = packets.filter(s => s.seat === seat)
-        // The LAN transport may coalesce queued positions under load.
-        if (!lan) assert.equal(from.length,count,'Unexpected packet count from seat '+seat+' to '+index)
+        // Direct motion is disposable and LAN can merge queued samples.
+        // The encrypted WebSocket relay stays ordered in this low-rate test.
+        if (mode==='Encrypted relay') assert.equal(from.length,count)
         assert.ok(from.length<=count && from.every((s,i)=>!i || s.distance>from[i-1].distance))
         assert.ok(from.length > 4 && from.every(s => s.x === seat && s.speed === 35+seat))
+        assert.ok(from.every(s=>s.vx===0 && s.vz===-s.speed && s.yawRate===seat*.1))
         assert.equal(from.at(-1).invalid,seat === 1)
         assert.equal(from.at(-1).finished,true)
       }
@@ -187,6 +192,33 @@ export async function raceMenuTest(host, guest, {third,output,fullLap=false,viaL
   const pages = third ? [host,guest,third] : [host,guest]
   const all = fn => Promise.all(pages.map(fn))
   const wait = (page, fn, timeout=30000) => page.waitForFunction(fn, null, {timeout})
+  const standings = async (p,count=pages.length,dnf=false) => {
+    // Capture all rows in one render so a pass cannot split the assertion.
+    const {rows,board,timer,width}=await p.evaluate(()=>{
+      const table=document.querySelector('.time table#rivals')
+      const rows=[...table.querySelectorAll('tbody tr')].filter(row=>row.getClientRects().length)
+      return {
+        rows:rows.map(row=>({
+          id:row.id, place:row.querySelector('td.place').textContent.trim(),
+          local:row.classList.contains('local'), own:!!row.querySelector('#mySpeed')
+        })),
+        board:table.getBoundingClientRect().toJSON(),
+        timer:document.querySelector('#time').getBoundingClientRect().toJSON(),
+        width:innerWidth
+      }
+    })
+    assert.ok(timer.width && timer.height && board.top>=timer.bottom-1,'Standings overlap the lap timer')
+    assert.ok(board.left>=0 && board.left<width/4 && board.right<=width,'Standings must stay on the left')
+    assert.equal(rows.length,count)
+    assert.equal(rows.filter(row=>row.local).length,1)
+    assert.ok(rows.find(row=>row.local).own,'Local driver has the wrong speed cell')
+    for (const [i,row] of rows.entries()) {
+      if (dnf && i===count-1) {
+        assert.equal(row.id,'rival2')
+        assert.match(row.place,/^[-–—]$/)
+      } else assert.equal(row.place,String(i+1))
+    }
+  }
   const shot = (page,name) => output && page.screenshot({
     path:output+'/'+name+'.png',
     mask:['#lobbyInput','#lobbyOutput','#lobbyLink'].map(sel=>page.locator(sel+':visible'))
@@ -276,10 +308,13 @@ export async function raceMenuTest(host, guest, {third,output,fullLap=false,viaL
   const grid = await all(p=>p.evaluate(()=>duelTest.gridX))
   assert.equal(new Set(grid).size,pages.length,'Drivers need separate grid positions')
   await all(async (p,index)=>{
+    await p.waitForSelector('#rivals')
+    await standings(p)
+    assert.equal(await p.textContent('#myName'),cars[index].displayName)
     assert.equal(await p.isVisible('#rival2'),!!third)
     for (const [n,car] of rivals(index).entries()){
       const suffix = n?'2':''
-      assert.equal(await p.innerText('#rivalName'+suffix),car.displayName)
+      assert.equal(await p.textContent('#rivalName'+suffix),car.displayName)
       assert.ok(await p.isVisible('#opponent'+suffix),'Missing rival on the minimap')
     }
   })
@@ -288,19 +323,19 @@ export async function raceMenuTest(host, guest, {third,output,fullLap=false,viaL
   const rolling = p=>wait(p,()=>+document.querySelector('#rivalSpeed').textContent>50)
   await all(rolling)
   if (third) await all(p=>wait(p,()=>+document.querySelector('#rivalSpeed2').textContent>50))
+  await all(p=>standings(p))
   await shot(host,'first-straight')
   const speeds=await all(p=>p.evaluate(trio=>{
     const read=id=>document.getElementById(id).textContent
     const row=suffix=>({
-      rival:+read('rivalSpeed'+suffix),gap:read('gap'+suffix),comparison:read('pace'+suffix)
+      rival:+read('rivalSpeed'+suffix),gap:read('gap'+suffix).trim()
     })
-    return {local:+read('speed'),...row(''),second:trio?row('2'):undefined}
+    return {local:+read('mySpeed'),...row(''),second:trio?row('2'):undefined}
   },!!third))
-  for (const speed of speeds) for (const {rival,gap,comparison} of [speed,speed.second].filter(Boolean)) {
-    const {local}=speed
-    assert.ok(local>0 && rival>0 && gap)
-    const difference=local-rival
-    assert.equal(comparison,difference===0?'Same speed':Math.abs(difference)+' km/h '+(difference>0?'faster':'slower'))
+  for (const speed of speeds) {
+    assert.ok(Number.isInteger(speed.local) && speed.local>0)
+    for (const {rival,gap} of [speed,speed.second].filter(Boolean))
+      assert.ok(Number.isInteger(rival) && rival>0 && gap)
   }
   if (fullLap) {
     await wait(host,()=>duelTest.distance>700,90000)
@@ -324,6 +359,7 @@ export async function raceMenuTest(host, guest, {third,output,fullLap=false,viaL
   assert.deepEqual(result,clocks.map(time=>titles[ordered.indexOf(time)]))
   const times=await host.innerText('#resultTimes')
   await all(async (p,index)=>{
+    assert.equal(await p.isVisible('#rivals'),false)
     assert.equal(await p.isVisible('#rematch'),index===0)
     assert.equal(await p.innerText('#progress'),'2045')
     assert.deepEqual(await p.locator('#resultTimes b').allTextContents(),ordered)
@@ -340,6 +376,7 @@ export async function raceMenuTest(host, guest, {third,output,fullLap=false,viaL
       await wait(p,()=>document.querySelector('#gap2').textContent.includes('DNF'))
       if (!fullLap) await p.keyboard.down('w')
       await rolling(p)
+      await standings(p,3,true)
       assert.ok(await p.isVisible('#rivalSpeed'))
       assert.equal(await p.isVisible('#result'),false)
     }))
@@ -355,6 +392,7 @@ export async function raceMenuTest(host, guest, {third,output,fullLap=false,viaL
       await host.click('#rematch')
       await Promise.all(pair.map(p=>wait(p,()=>document.querySelector('#result').hidden &&
         document.querySelector('#rival2').hidden && document.querySelector('#countdown').textContent)))
+      await Promise.all(pair.map(p=>standings(p,2)))
     }
   }
   await guest.click('#leaveRace')

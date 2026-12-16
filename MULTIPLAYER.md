@@ -1,10 +1,10 @@
 # Two or three drivers
 
-Each driver picks a car and paint in the garage. The host picks the weather. Race one standing-start lap of Tsukuba with no car contact. The HUD shows each rival’s speed, your speed difference and the distance gap. The fastest valid lap wins. Results are separate from solo times and ghosts.
+Each driver picks a car and paint in the garage. The host picks the weather. Race one standing-start lap of Tsukuba with no car contact. The translucent leaderboard below the timer highlights your row in red. Cars are ordered by progress around the lap. Speeds are in km/h and gaps show distance behind the leader. FIN means finished, INV means invalid lap and DNF means the driver left. The fastest valid lap wins. Results are separate from solo times and ghosts.
 
 ## Play over the internet
 
-1. Everyone should open the [current game](https://hope028.github.io/driving-game/?v=trio1). Refresh any older tabs. Codes from the earlier two-player build are incompatible.
+1. Everyone should open the [current game](https://hope028.github.io/driving-game/?v=motion1). Refresh any older tabs. Codes from the earlier two-player build are incompatible.
 2. The host selects **Multiplayer → Create lobby**. Share the same six digits or **Copy link** invitation with one or two friends. On supported devices, **Share** opens the system share sheet.
 3. Open the link to join automatically with your last car and paint. To change cars first, choose a car in the garage, open **Multiplayer**, type the code or paste the link and select **Join**.
 4. The host can select **Start race** after one friend is ready or wait for the second. The invitation stays available while there is a free seat. The grid locks at the first start. Keep game tabs visible because the race clock keeps running in the background.
@@ -37,6 +37,12 @@ If the code is unavailable, check that everyone loaded the current game and the 
 
 The default port is 8086. Set the `PORT` environment variable to use another port. The LAN server serves the game to devices on the local network over plain HTTP. Other people on that network can fetch the game files. Only run it on a trusted network and follow the asset terms in [CREDITS.md](CREDITS.md). Guest Wi-Fi that isolates devices can prevent LAN play. Browser storage is separate for each website and port.
 
+## How rival cars move
+
+Direct peers send replaceable poses over an [unordered WebRTC channel](https://developer.mozilla.org/en-US/docs/Web/API/RTCDataChannel) without retransmissions. Starts and finishes use the reliable channel. The encrypted relay and LAN still use ordered connections. Each guest sends world velocity, body rotation rate and a timestamp from the physics simulation along with its position.
+
+[Rival motion](rival-motion.js) buffers a short history per driver and samples the shared race clock. [Hermite interpolation](https://gafferongames.com/post/snapshot_interpolation/) follows a curve through known positions using the velocities at both ends. For gaps it estimates acceleration and changes in travel direction independently of body rotation so a sliding car can move sideways. New information corrects the displayed path gradually. During an outage prediction eases to a stop between 300 and 500 ms beyond the newest sample. A suspended tab or very large discrepancy can still cause a visible correction. Only a confirmed finish message can score a lap.
+
 ## How timing and verification work
 
 Each driver simulates their own car. The host waits for everyone to load the current roster, estimates the difference between each guest’s clock and the host clock, then schedules a shared start four seconds ahead. Each side sends motion about 20 times per second. Finish packets bypass the motion limit. Race IDs, seat assignments and sequence numbers keep earlier samples out of a rematch. Results depend on each browser’s simulation and are intended for friendly competition.
@@ -46,5 +52,7 @@ Run `npm test` for protocol, encryption and game checks. With an existing Playwr
 - `networkTest(host, guest, third)` checks pairing, room capacity, countdown, telemetry between every pair, finishes, rematches and departure. Run against the static game and again on LAN.
 - `blockedNetworkTest(host, guest, third)` prevents the last guest from gathering usable direct candidates. It verifies the live internet relay path and, with three drivers, a simultaneous direct connection.
 - `raceMenuTest(host, guest, {third, fullLap:true})` drives a full lap through the garage, lobby, race and rematch. Use `viaLink:true` to have the first guest open a fresh invite. The other guest uses the alternate join method. Omit `fullLap` for a shorter check with simulated finish-line crossings.
+
+Run `node tests/motion-benchmark.mjs` to replay the same delayed updates through the original and current renderers. For browser testing, call `stressMotion(host)` in [tests/jitter-drive.mjs](tests/jitter-drive.mjs) before the full lap and `motionReport(host)` afterwards. Only the test host injects delays, loss and bursts.
 
 Separate processes on one computer can exercise the live services but cannot establish reachability across every router or firewall.

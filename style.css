@@ -287,16 +287,25 @@ body.racing .time .record,body.racing #hud [data-action="reset"],body.racing #hu
 #mapbox circle[id]{r:23}
 #mapbox circle.inner,#mapbox circle.outer{fill:none;stroke:currentColor;stroke-width:11;r:30}
 #mapbox circle.outer{r:43}
-#rivals{position:absolute;top:var(--base);left:50%;transform:translateX(-50%);display:flex;gap:8px;justify-content:center;font-size:clamp(12px,1.07vw,20px)}
-.rival{--accent:#80e9ff;width:18.5em;padding:.7em 1em;background:#09131fed;border-radius:3px;border-left:3px solid var(--accent);line-height:1.55;font-variant-numeric:tabular-nums}
-#rival2{--accent:#ffc375}
-.rival>div{display:flex;align-items:baseline;justify-content:space-between;gap:.35em}
-.rival>div:first-child{white-space:nowrap}
-.rival>div:first-child span{font-weight:650;color:var(--accent);margin-right:auto}
-.rival>div:first-child b:first-child{color:#081421;background:var(--accent);padding:0 .26em;border-radius:2px;font-size:.87em;text-shadow:none}
-.rival>div:first-child b:last-child{font-size:1.35em}
-.rival>div:last-child span{color:#d4e5f6;text-align:right}
-.racing #notice{top:calc(var(--base) + 96px)}
+/* Keep the road and horizon clear. The timer anchors the running order. */
+#rivals{border-collapse:collapse;table-layout:fixed;width:19.3em;margin-top:1em;font-size:clamp(12px,.91vw,17px);font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right;line-height:1.15;color:white;text-shadow:0 1px 3px #02091885}
+#rivals th,#rivals td{padding:0 .5em}
+#rivals th:nth-child(2){text-align:left}
+#rivals thead{font-size:.72em;letter-spacing:.12em;text-transform:uppercase;color:#dbe5ef;background:#07111ba3}
+#rivals thead th{height:2.1em;font-weight:600}
+#rivals thead th:first-child{width:3.25em;text-align:center}
+#rivals thead th:nth-child(2){padding-left:.72em}
+#rivals thead th:nth-child(3){width:5.1em}
+#rivals thead th:last-child{width:6.5em;padding-right:1.05em}
+#rivals tbody tr{--accent:#80e9ff;background:linear-gradient(100deg,#091321bf,#0913219f);box-shadow:inset 3px 0 var(--accent);border-top:1px solid #ffffff26}
+#rivals #rival2{--accent:#ffc375}
+#rivals .local{--accent:var(--red);background:linear-gradient(100deg,#ba1728d9,#680d20a6)}
+#rivals tbody th,#rivals tbody td{height:2.1em;font-weight:600}
+#rivals .place{text-align:center;font-style:italic;font-weight:800;font-size:1.1em}
+#rivals tbody b{display:inline-block;min-width:3.1em;color:var(--accent);font-size:.82em;text-transform:uppercase;letter-spacing:.03em}
+#rivals .local b{color:#fff}
+#rivals tbody td:last-child{font-size:.9em;padding-right:.8em;color:#eef4fb}
+#rivals tbody tr.out{opacity:.75}
 #countdown,#result{position:absolute;left:50%;top:39%;transform:translate(-50%,-50%);text-align:center}
 #countdown{font-weight:1000;font-size:clamp(70px,10vw,190px);font-style:italic;text-shadow:0 3px 18px #08122188}
 #result{background:#07101af2;padding:30px 34px;min-width:min(375px,96vw);border-radius:6px;box-shadow:0 16px 60px #03070c77;top:50%;border-top:3px solid var(--red)}
@@ -330,11 +339,18 @@ body.racing .time .record,body.racing #hud [data-action="reset"],body.racing #hu
   #drive,#multiplayer{height:48px;min-width:0;flex:1}
   footer{gap:10px}
 }
-@media(max-width:790px){
-  #rivals{top:calc(var(--base) + 62px);width:calc(100% - 12px);gap:4px;font-size:clamp(9px,2.7vw,11px)}
-  .rival{min-width:0;padding:5px 6px}
-  .racing #fps{top:calc(var(--base) + 120px)}
-  .racing #notice{top:calc(var(--base) + 128px)}
+@media(max-width:790px),(max-height:550px){
+  #rivals{font-size:11px;margin-top:.6em}
+  .racing #notice{top:calc(var(--base) + 154px)}
+}
+@media(max-width:540px),(max-height:420px){
+  #rivals{font-size:10px;margin-top:.4em;width:18.9em}
+  #rivals tbody th,#rivals tbody td{height:1.85em}
+  .racing #notice{top:calc(var(--base) + 140px)}
+}
+@media(max-height:370px) and (pointer:coarse){
+  .racing #mapbox .map{height:48px}
+  .racing #mapbox .grip{display:none}
 }
 @media(max-height:450px){
   #result{padding:14px}

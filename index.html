@@ -5,21 +5,23 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>APEX · Tsukuba Circuit</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23ff313b' d='M1 21L8 3h6L7 21zm9 0 7-18h6l-7 18z'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=trio1">
+<link rel="stylesheet" href="style.css?v=motion1">
 <link rel="stylesheet" href="controls.css">
-<link rel="stylesheet" href="race-menu.css?v=trio1">
+<link rel="stylesheet" href="race-menu.css?v=motion1">
 <script type="importmap">
 {"imports":{
   "three":"./vendor/three.module.min.js",
-  "./race.js":"./race.js?v=trio1",
-  "./race-menu.js":"./race-menu.js?v=trio1",
-  "./race-relay.js":"./race-relay.js?v=trio1",
-  "./race-link.js":"./race-link.js?v=trio1",
-  "./multiplayer.js":"./multiplayer.js?v=trio1",
+  "./standings.js":"./standings.js?v=motion1",
+  "./rival-motion.js":"./rival-motion.js?v=motion1",
+  "./race.js":"./race.js?v=motion1",
+  "./race-menu.js":"./race-menu.js?v=motion1",
+  "./race-relay.js":"./race-relay.js?v=motion1",
+  "./race-link.js":"./race-link.js?v=motion1",
+  "./multiplayer.js":"./multiplayer.js?v=motion1",
   "./wet-weather.js":"./wet-weather.js?v=fleet1",
   "./cars.js":"./cars.js?v=fleet1",
   "./vehicle-view.js":"./vehicle-view.js?v=fleet1",
-  "./optics.js":"./optics.js?v=trio1",
+  "./optics.js":"./optics.js?v=motion1",
   "./effects.js":"./effects.js?v=fleet1",
   "./surface-audio.js":"./surface-audio.js?v=fleet1",
   "./audio.js":"./audio.js?v=fleet1",
@@ -100,6 +102,23 @@
     <div id="time">0:00.000</div>
     <div class="record">BEST <b id="best">–:––.–––</b></div>
     <div class="record" id="lastLap" hidden>LAST <b id="lastTime"></b></div>
+    <table id="rivals" hidden aria-label="Running order and gap to the leader">
+      <thead><tr><th scope="col">Pos</th><th scope="col">Driver</th><th scope="col">km/h</th><th scope="col">Gap</th></tr></thead>
+      <tbody>
+        <tr class="local" id="myRow">
+          <td class="place"></td><th scope="row"><b>You</b><span id="myName"></span></th>
+          <td id="mySpeed"></td><td id="myGap"></td>
+        </tr>
+        <tr id="rival">
+          <td class="place"></td><th scope="row"><b id="rivalSeat"></b><span id="rivalName"></span></th>
+          <td id="rivalSpeed"></td><td id="gap"></td>
+        </tr>
+        <tr id="rival2" hidden>
+          <td class="place"></td><th scope="row"><b id="rivalSeat2"></b><span id="rivalName2"></span></th>
+          <td id="rivalSpeed2"></td><td id="gap2"></td>
+        </tr>
+      </tbody>
+    </table>
   </div>
   <nav>
     <button data-sound title="Toggle sound" aria-label="Toggle sound"><svg><use href="#sound"/></svg></button>
@@ -109,16 +128,6 @@
     <button data-action="pause" title="Pause (Esc)" aria-label="Pause"><svg><use href="#pause"/></svg></button>
   </nav>
   <div id="duel" hidden>
-    <div id="rivals">
-      <div class="rival" id="rival">
-        <div><b id="rivalSeat"></b> <span id="rivalName"></span> <b id="rivalSpeed">0</b> km/h</div>
-        <div><b id="gap"></b> <span id="pace"></span></div>
-      </div>
-      <div class="rival" id="rival2" hidden>
-        <div><b id="rivalSeat2"></b> <span id="rivalName2"></span> <b id="rivalSpeed2">0</b> km/h</div>
-        <div><b id="gap2"></b> <span id="pace2"></span></div>
-      </div>
-    </div>
     <div id="countdown" role="status"></div>
     <div id="result" hidden>
       <div class="small">Tsukuba &nbsp; / &nbsp; 1 Lap</div>
@@ -226,6 +235,6 @@
     <a href="CREDITS.md" target="_blank">Full credits and technical references</a>
   </section>
 </dialog>
-<script type="module" src="main.js?v=trio1"></script>
+<script type="module" src="main.js?v=motion1"></script>
 </body>
 </html>

@@ -4,6 +4,8 @@ import {loadVehicle,finishes,contactShadow} from './vehicle-view.js'
 import {silhouette} from './driving.js'
 import {lapTime} from './session.js'
 import {RaceMenu} from './race-menu.js'
+import {RivalMotion} from './rival-motion.js'
+import {finishMs,measureDriver,rankDrivers} from './standings.js'
 
 const el=id=>document.getElementById(id)
 function label(id,value){
@@ -15,7 +17,6 @@ function label(id,value){
 }
 
 // Only a draw target. The peer never enters the local vehicle simulation.
-// Keep a short buffer of position samples to absorb network jitter.
 class Rival{
   constructor(view,spec,color){
     this.view=view;this.spec=spec
@@ -28,43 +29,22 @@ class Rival{
     this.marker=marker
     this.ring=this.mx=this.my=null
     marker.removeAttribute('hidden')
-    this.samples=[]
     this.pose={x,z:0,yaw:0,speed:0,frontSpin:0,rearSpin:0,rpm:this.spec.idleRpm,steering:0,braking:false}
-    this.last={...this.pose,distance:0,elapsed:0}
+    this.motion=new RivalMotion(this.pose)
     scene.add(this.view.root,this.shadow,this.far)
   }
-  receive(state){
-    state.received=performance.now()
-    const span=state.elapsed-this.last.elapsed
-    if(span>.01&&span<.3){
-      state.progressRate=T.MathUtils.clamp((state.distance-this.last.distance)/span,-110,110)
-      state.acceleration=T.MathUtils.clamp((state.speed-this.last.speed)/span,-20,15)
-    }
-    this.samples.push(state)
-    if(this.samples.length>8)this.samples.shift()
-    this.last=state
-  }
+  get last(){return this.motion.last}
   mirror(active){
     this.view.root.visible=this.close&&!active
     this.far.visible=this.shown&&!this.view.root.visible
   }
-  update(now,dt,car,economy,other){
-    const q=this.samples,p=this.pose
-    const time=now-85
-    while(q.length>2&&q[1].received<time)q.shift()
-    if(q.length){
-      const a=q[0],b=q[1]||a
-      // Limit extrapolation to 80 ms even on a stalled connection.
-      const d=Math.max(1,b.received-a.received)
-      const k=T.MathUtils.clamp((time-a.received)/d,0,b.finished?1:1+Math.min(1,80/d))
-      p.x=a.x+(b.x-a.x)*k;p.z=a.z+(b.z-a.z)*k
-      p.yaw=a.yaw+Math.atan2(Math.sin(b.yaw-a.yaw),Math.cos(b.yaw-a.yaw))*k
-      p.speed=b.speed;p.braking=b.braking;p.steering=b.steering
-      if(!b.finished){
-        p.frontSpin+=dt*b.speed/(this.spec.frontWheelRadius??this.spec.wheelRadius)
-        p.rearSpin+=dt*b.speed/this.spec.wheelRadius
-      }
-    }
+  update(time,dt,car,economy,other){
+    const p=this.pose,projected=this.motion.sample(time)
+    p.x=projected.x;p.z=projected.z;p.yaw=projected.yaw
+    p.speed=projected.speed;p.steering=projected.steering;p.braking=projected.braking
+    const roll=-projected.vx*Math.sin(p.yaw)-projected.vz*Math.cos(p.yaw)
+    p.frontSpin+=dt*roll/(this.spec.frontWheelRadius??this.spec.wheelRadius)
+    p.rearSpin+=dt*roll/this.spec.wheelRadius
     const dx=p.x-car.x,dz=p.z-car.z,s=Math.sin(car.yaw),c=Math.cos(car.yaw)
     const distSq=dx*dx+dz*dz
     // During an overtake keep the driver's sight line clear through overlap.
@@ -118,10 +98,11 @@ export class Race{
       onState:(state,seat)=>{
         const rival=this.rivals.get(seat)
         if(!rival?.entry||rival.entry.finish)return
-        rival.car.receive(state)
+        rival.car.motion.receive(state,(performance.now()-this.deadline)*.001)
         if(state.finished){
           rival.entry.finish=state
           this.resultsDirty=true
+          this.nextBoard=0
         }
       },
       onStart:deadline=>{
@@ -145,18 +126,25 @@ export class Race{
             car.x=lanes[index]
             entry.name=car.spec.displayName
             this.local=entry
+            label('myName',entry.name)
+            entry.row=el('myRow')
           }else{
             const rival=this.rivals.get(seat)
             const suffix=count++?'2':''
-            rival.suffix=suffix
+            entry.row=el('rival'+suffix)
             rival.entry=entry
             entry.name=rival.spec.displayName
             rival.car.grid(lanes[index],world.scene,el('opponent'+suffix))
             label('rivalSeat'+suffix,'D'+(seat+1))
             label('rivalName'+suffix,entry.name)
           }
+          entry.position=entry.row.querySelector('.place')
+          entry.row.classList.remove('out')
           return entry
         })
+        this.order=this.entries.slice()
+        this.nextBoard=0
+        el('rivals').hidden=false
         trial.road=world.track.locate(car.x,car.z)
         world.rival=this
         document.body.classList.add('racing')
@@ -205,13 +193,11 @@ export class Race{
       this.world.renderer.renderLists.dispose()
     }
     // Keep the driver's result, but release the model and sample buffer.
-    const {entry,suffix}=rival
+    const {entry}=rival
     if(entry&&!entry.finish){
       entry.dnf=true
       this.resultsDirty=true
-      label('rivalSpeed'+suffix,'–')
-      label('gap'+suffix,'DNF')
-      label('pace'+suffix,'Driver left')
+      this.nextBoard=0
     }
   }
   clear(){
@@ -222,9 +208,9 @@ export class Race{
     this.active=false
     this.net.close()
     this.clear()
-    this.game=this.entries=this.local=null
+    this.game=this.order=this.entries=this.local=null
     document.body.classList.remove('racing')
-    el('duel').hidden=el('leaveRace').hidden=true
+    el('rivals').hidden=el('duel').hidden=el('leaveRace').hidden=true
   }
   step(now,dt,input){
     const {game,deadline,leaveReason}=this,{car,trial}=game,{lobby}=this.net
@@ -233,7 +219,7 @@ export class Race{
     if(!leaveReason){
       let other
       for(const rival of this.rivals.values()){
-        rival.car.update(now,dt,car,this.world.economy,other)
+        rival.car.update(time,dt,car,this.world.economy,other)
         other=rival.car
       }
       if(!this.finish){
@@ -247,8 +233,11 @@ export class Race{
         }
         game.step(Math.min(.25,elapsed),input)
         const finished=trial.lap>1
-        const state={x:car.x,z:car.z,yaw:car.yaw,speed:car.speed,steering:car.steering,braking:car.braking,
-          distance:finished?this.world.track.length:trial.distance,lap:1,elapsed:Math.max(0,time),
+        // Timestamp the last completed 120 Hz physics tick, including
+        // suspended time. The animation frame can be between ticks.
+        const state={x:car.x,z:car.z,yaw:car.yaw,vx:car.vx,vz:car.vz,yawRate:car.yawRate,
+          speed:car.speed,steering:car.steering,braking:car.braking,
+          distance:finished?this.world.track.length:trial.distance,lap:1,elapsed:finished?time:trial.elapsed+this.lostTime,
           invalid:finished?trial.lastLap===null:trial.invalid,finished}
         if(finished){
           this.finish=this.local.finish=state
@@ -263,7 +252,10 @@ export class Race{
       }
       const speed=Math.round(car.speed*3.6)
       label('speed',String(speed))
-      for(const rival of this.rivals.values())this.compare(rival.car.last,time,speed,rival.suffix)
+      if(!this.finish && now>=this.nextBoard){
+        this.nextBoard=now+95
+        this.standings(time,speed)
+      }
     }
     if(leaveReason||this.finish){
       if(this.resultsDirty)this.result(leaveReason)
@@ -271,27 +263,33 @@ export class Race{
       if(el('rematch').hidden!==hideRematch)el('rematch').hidden=hideRematch
     }
   }
-  compare(other,time,speed,suffix){
-    // Compare samples at the same instant. Do not predict finishes and
-    // stop projecting after a short delay if a connection stalls.
-    const age=other.finished?0:T.MathUtils.clamp(time-other.elapsed,0,.1)
-    const rivalSpeed=Math.max(0,Math.round((other.speed+(other.acceleration??0)*age)*3.6))
-    const rivalDistance=other.distance+(other.progressRate??0)*age
-    const delta=speed-rivalSpeed
-    const gap=Math.round((this.finish?.distance??this.game.trial.distance)-rivalDistance)
-    label('rivalSpeed'+suffix,String(rivalSpeed))
-    label('gap'+suffix,other.finished?'Rival finished':other.invalid?'Rival lap invalid':gap===0?'Level':Math.abs(gap)+' m '+(gap>0?'ahead':'behind'))
-    label('pace'+suffix,delta===0?'Same speed':Math.abs(delta)+' km/h '+(delta>0?'faster':'slower'))
+  standings(time,speed){
+    this.local.speed=speed
+    this.local.distance=this.game.trial.distance
+    this.local.invalid=this.game.trial.invalid
+    for(const rival of this.rivals.values())measureDriver(rival.entry,rival.car.last,time)
+    rankDrivers(this.order)
+    const table=el('rivals').tBodies[0]
+    for(let i=0;i<this.order.length;i++){
+      const entry=this.order[i],row=entry.row
+      if(table.rows[i]!==row)table.insertBefore(row,table.rows[i])
+      row.classList.toggle('out',!!entry.dnf||entry.invalid)
+      const place=String(entry.place),speedText=entry.dnf?'–':String(entry.speed)
+      if(entry.position.textContent!==place)entry.position.textContent=place
+      if(row.cells[2].textContent!==speedText)row.cells[2].textContent=speedText
+      if(row.cells[3].textContent!==entry.gap)row.cells[3].textContent=entry.gap
+    }
   }
   result(reason){
     this.resultsDirty=false
+    el('rivals').hidden=true
     const table=el('resultTimes')
     if(reason){
       label('resultTitle','Race ended')
       table.textContent=reason
     }else{
       // Rank on the same millisecond precision as the displayed times.
-      const ms=e=>e.finish&&!e.finish.invalid?Math.floor(e.finish.elapsed*1000):Infinity
+      const ms=finishMs
       const entries=[...this.entries].sort((a,b)=>ms(a)-ms(b))
       const waiting=entries.filter(e=>!e.finish&&!e.dnf).length
       const place=1+entries.filter(e=>ms(e)<ms(this.local)).length
