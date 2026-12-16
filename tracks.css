@@ -1,0 +1,68 @@
+#chooseTrack{padding:5px 10px;margin-left:-10px;border-radius:6px;text-align:left;gap:clamp(9px,1.25vw,30px);white-space:nowrap}
+.selectArrow{width:14px;height:14px;transform:rotate(90deg);color:#b5beca}
+#trackDetail{white-space:pre}
+.flag{display:inline-block;flex:none}
+.flag[data-track="monza"]{background:linear-gradient(to right,#009246 33.33%,white 33.33% 66.66%,#ce2b37 66.66%)}
+.flag[data-track="bahrain"]{position:relative;background:#ce1126}
+.flag[data-track="bahrain"]::before{content:"";position:absolute;inset:0;background:white;clip-path:polygon(0 0,25% 0,42% 10%,25% 20%,42% 30%,25% 40%,42% 50%,25% 60%,42% 70%,25% 80%,42% 90%,25% 100%,0 100%)}
+
+.map,#timesEmpty .map{stroke-width:calc(14 * var(--metre))}
+.map circle,#mapbox circle{r:calc(21px * var(--metre));stroke-width:calc(6 * var(--metre))}
+#mapbox circle[id]{r:calc(23px * var(--metre))}
+#mapbox circle.inner,#mapbox circle.outer{r:calc(30px * var(--metre));stroke-width:calc(11 * var(--metre))}
+#mapbox circle.outer{r:calc(43px * var(--metre))}
+
+#menu:has(#tracksPanel:not([hidden])){width:min(1000px,94vw);background:linear-gradient(154deg,#1b2532,#090f18)}
+#trackOptions{display:grid;grid-template-columns:repeat(3,1fr);gap:15px}
+[data-circuit]{
+  overflow:hidden;background:#19222f;display:block;color:#fff;text-align:left;min-width:0;
+  padding:0 0 19px;border-radius:8px;border:1px solid #ffffff21;
+}
+[data-circuit]:hover{background:#2b3747;border-color:#bfcde0}
+[data-circuit][aria-pressed="true"]{border-color:var(--red);box-shadow:0 0 0 1px var(--red)}
+.landscape{position:relative;display:grid;place-items:center;height:clamp(145px,23vh,211px);isolation:isolate;
+  background:linear-gradient(#112945,#6894b7 55%,#cda888)}
+[data-circuit="monza"] .landscape{background:linear-gradient(#143641,#76a395 60%,#e0cba1)}
+[data-circuit="bahrain"] .landscape{background:linear-gradient(#603d55,#ec9268 60%,#ffd891)}
+.landscape::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,#091526a8,transparent 57%);z-index:-1}
+.skyline{position:absolute;inset:0;z-index:-2;fill:#172635;stroke:none;width:100%;height:100%}
+.trackPreview{margin-top:23px;width:81%;height:70%;stroke-width:calc(10 * var(--metre));filter:drop-shadow(0 2px 3px #0013278c)}
+.trackPreview circle{fill:var(--red);r:calc(16px * var(--metre));stroke-width:calc(5 * var(--metre))}
+.nation{position:absolute;display:flex;align-items:center;gap:9px;left:17px;top:16px;font-size:11px;font-weight:650;letter-spacing:.13em;text-transform:uppercase}
+.nation .flag{font-size:16px}
+.checked{position:absolute;right:13px;top:11px;background:var(--red);border-radius:50%;padding:3px;stroke-width:3}
+[aria-pressed="false"] .checked{display:none}
+.trackTitle,.trackSpecs,.trackStyle{display:block;margin:0 18px}
+.trackTitle{font-size:clamp(20px,2.2vw,26px);font-weight:bold;letter-spacing:-.035em;margin-top:18px}
+.trackSpecs{font-size:14px;color:#d1d9e3;margin-top:7px}
+.trackStyle{padding-top:13px;border-top:1px solid #ffffff1f;font-size:13px;color:var(--muted);margin-top:16px}
+@media(max-aspect-ratio:11/10){
+  #chooseTrack{flex:1 0 48%}
+}
+@media(max-width:845px){
+  #chooseTrack{padding:0;margin:0;gap:7px}
+  #chooseTrack .map{display:none}
+  #trackOptions{gap:10px}
+}
+@media(max-width:720px){
+  #menu:has(#tracksPanel:not([hidden])){padding:18px}
+  #tracksPanel h2{font-size:24px}
+  #trackOptions{grid-template-columns:1fr}
+  [data-circuit]{display:grid;grid-template-columns:42% 1fr;align-items:center;padding:0;overflow:hidden}
+  .landscape{grid-row:1/4;height:115px}
+  .nation{top:9px;left:9px;font-size:9px;gap:5px}
+  .nation .flag{font-size:12px}
+  .checked{top:6px;right:6px;width:17px;height:17px}
+  .trackTitle,.trackSpecs,.trackStyle{margin:0 8px 0 13px}
+  .trackTitle{font-size:clamp(15px,4.6vw,20px);align-self:end}
+  .trackSpecs,.trackStyle{font-size:clamp(10px,3vw,13px);padding:0;border:none}
+  .trackStyle{align-self:start}
+}
+@media(max-height:480px) and (min-width:721px){
+  #menu:has(#tracksPanel:not([hidden])){padding:16px}
+  #tracksPanel h2{font-size:23px;margin-bottom:10px}
+  .landscape{height:120px}
+  .trackTitle{margin-top:10px}
+  .trackStyle{display:none}
+  [data-circuit]{padding-bottom:13px}
+}

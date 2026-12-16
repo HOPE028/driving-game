@@ -1,3 +1,5 @@
+import { monza, bahrain } from './routes.js';
+
 // Tsukuba-inspired four-wheel course. Radii and arc distances based on the
 // circuit's own corner table, with estimated intermediate straight lengths.
 // https://www.tsukuba-circuit.jp/race/circuit-trial/pdf/4_rulebook2026.pdf#page=23
@@ -18,9 +20,6 @@ export const length = 2045;
 export const verge = { shoulder: .55, kerbStart: .03, kerbEnd: 1.1, drainEnd: 1.6, gravelStart: 2.1 };
 // Peak traction relative to dry pavement. Gravel is the loose sand trap.
 export const runoffGrip = { grass: .42, gravel: .29 };
-const count = 1024;
-const ds = length / count;
-const wrap = s => s - length * Math.floor(s / length);
 const mix = (a,b,t) => a + (b - a) * t;
 
 // s, track half-width, left and right wall offsets. Provide extra runoff
@@ -55,110 +54,161 @@ export function gravel(s, side) {
       || (s > 1141 && s < 1255) || (s > 1681 && s < 1955);
 }
 
-export function sample(distance) {
-  const s = wrap(distance);
-  let x = 0, z = 0, angle = 0, remaining = s;
-  for (const [radius, span] of sections) {
-    const step = Math.min(remaining, span);
-    if (!radius) {
-      x += Math.sin(angle) * step;
-      z -= Math.cos(angle) * step;
-    } else {
-      const next = angle + step / radius;
-      x += radius * (Math.cos(angle) - Math.cos(next));
-      z += radius * (Math.sin(angle) - Math.sin(next));
-      angle = next;
-    }
-    remaining -= step;
-    if (remaining <= 0) break;
+// End each run of segments at its exact tangent point. A circular chord
+// misses the arc by about step²/(8*radius), so shorten the step in tight
+// bends while sharing a fixed vertex budget across the entire lap.
+function sampleGrid(sections, count, sample) {
+  const weights = sections.map(([radius, span]) =>
+    radius && Math.abs(radius) < 100 ? span * Math.sqrt(100 / Math.abs(radius)) : span
+  );
+  const total = weights.reduce((a, b) => a + b, 0);
+  const points = [];
+  let weight = 0, distance = 0;
+  for (let i = 0; i < sections.length; i++) {
+    weight += weights[i];
+    const n = Math.round(count * weight / total) - points.length;
+    const span = sections[i][1];
+    for (let j = 0; j < n; j++) points.push(sample(distance + span * j / n));
+    distance += span;
   }
-  const j = dimensions.findIndex(d => d[0] > s);
-  const a = dimensions[j-1], b = dimensions[j];
-  let t = (s-a[0]) / (b[0]-a[0]);
-  t = t*t*(3-2*t);
-  return {
-    s, x, z, yaw: -angle, nx: Math.cos(angle), nz: Math.sin(angle),
-    halfWidth: mix(a[1], b[1], t), left: mix(a[2], b[2], t), right: mix(a[3], b[3], t)
-  };
+  return points;
 }
 
-export const centerline = Array.from({length:count}, (_,i) => sample(ds*i));
+// The spatial lookup uses bit masks, so each track needs a power of two
+// samples. The garage previews and tire contacts reuse the same arrays.
+function createLayout({ id, length, sections, dimensions, kerb, gravel, braking, corners }, count) {
+  const ds = length / count;
+  const wrap = s => s - length * Math.floor(s / length);
+  const maxBarrier = Math.max(...dimensions.map(([, , left, right]) => Math.max(left, right)));
 
-// Runoff widens and narrows, so the wall can be angled across the road.
-// Average adjacent segments at each vertex for continuous scrape contacts.
-function wallNormals(side) {
-  const width = side > 0 ? 'right' : 'left';
-  return centerline.map((_,i) => {
-    const a = centerline[(i-1) & (count-1)], b = centerline[(i+1) & (count-1)];
-    const dx = b.x-a.x + side*(b.nx*b[width]-a.nx*a[width]);
-    const dz = b.z-a.z + side*(b.nz*b[width]-a.nz*a[width]);
-    const scale = side/Math.hypot(dx,dz);
-    return {nx: -dz*scale, nz: dx*scale};
-  });
+  function sample(distance) {
+    const s = wrap(distance);
+    let x = 0, z = 0, angle = 0, remaining = s;
+    for (const [radius, span] of sections) {
+      const step = Math.min(remaining, span);
+      if (!radius) {
+        x += Math.sin(angle) * step;
+        z -= Math.cos(angle) * step;
+      } else {
+        const next = angle + step / radius;
+        x += radius * (Math.cos(angle) - Math.cos(next));
+        z += radius * (Math.sin(angle) - Math.sin(next));
+        angle = next;
+      }
+      remaining -= step;
+      if (remaining <= 0) break;
+    }
+    const j = dimensions.findIndex(d => d[0] > s);
+    const a = dimensions[j-1], b = dimensions[j];
+    let t = (s-a[0]) / (b[0]-a[0]);
+    t = t*t*(3-2*t);
+    return {
+      s, x, z, yaw: -angle, nx: Math.cos(angle), nz: Math.sin(angle),
+      halfWidth: mix(a[1], b[1], t), left: mix(a[2], b[2], t), right: mix(a[3], b[3], t)
+    };
+  }
+
+  // Keep the original grid and kerb boundaries for saved Tsukuba runs.
+  const centerline = id === 'tsukuba'
+    ? Array.from({length:count}, (_,i) => sample(ds*i))
+    : sampleGrid(sections, count, sample);
+
+  // Runoff widens and narrows, so the wall can be angled across the road.
+  // Average adjacent segments at each vertex for continuous scrape contacts.
+  function wallNormals(side) {
+    const width = side > 0 ? 'right' : 'left';
+    return centerline.map((_,i) => {
+      const a = centerline[(i-1) & (count-1)], b = centerline[(i+1) & (count-1)];
+      const dx = b.x-a.x + side*(b.nx*b[width]-a.nx*a[width]);
+      const dz = b.z-a.z + side*(b.nz*b[width]-a.nz*a[width]);
+      const scale = side/Math.hypot(dx,dz);
+      return {nx: -dz*scale, nz: dx*scale};
+    });
+  }
+  const leftWall = wallNormals(-1), rightWall = wallNormals(1);
+
+  function locate(x, z, hint, stayLocal = false) {
+    // Search locally at simulation frequency, globally on teleport or reset.
+    // A chase camera can extend beyond a wall while still following this road.
+    const local = Number.isInteger(hint) && hint >= 0 && hint < count;
+    let nearest = Infinity, index = 0, fraction = 0;
+    const radius = stayLocal ? 14 : 5;
+    const first = local ? hint - radius : 0;
+    const stop = local ? hint + radius + 1 : count;
+    for (let i=first; i<stop; i++) {
+      const n = i & (count-1);
+      const a = centerline[n], b = centerline[(n+1) & (count-1)];
+      const dx = x-a.x, dz = z-a.z, tx = b.x-a.x, tz = b.z-a.z;
+      const t = Math.max(0, Math.min(1, (dx*tx + dz*tz) / (tx*tx + tz*tz)));
+      const distSquared = (dx-t*tx)**2 + (dz-t*tz)**2;
+      if (distSquared < nearest) {
+        nearest = distSquared;
+        index = n;
+        fraction = t;
+      }
+    }
+    if (local && !stayLocal && (nearest > maxBarrier*maxBarrier || index === (first & (count-1)) || index === ((stop-1) & (count-1)))) {
+      return locate(x,z);
+    }
+    // Project onto the smooth interpolated track normal to avoid snapping
+    // from segment to segment at the inside of a tight hairpin.
+    const tangentOffset = p => (x-p.x)*p.nz - (z-p.z)*p.nx;
+    if (tangentOffset(centerline[index]) < 0) index = (index-1) & (count-1);
+    if (tangentOffset(centerline[(index+1) & (count-1)]) > 0) index = (index+1) & (count-1);
+    const a = centerline[index], b = centerline[(index+1) & (count-1)];
+    const start = tangentOffset(a), end = tangentOffset(b);
+    if (start >= 0 && end <= 0 && start !== end) fraction = start / (start-end);
+    const s = wrap(mix(a.s, b.s || length, fraction));
+    const nx = mix(a.nx,b.nx,fraction), nz = mix(a.nz,b.nz,fraction);
+    const lateral = ((x - mix(a.x,b.x,fraction))*nx + (z - mix(a.z,b.z,fraction))*nz);
+    const side = lateral < 0 ? -1 : 1;
+    const halfWidth = mix(a.halfWidth,b.halfWidth,fraction);
+    const edge = Math.abs(lateral) - halfWidth;
+    const barrier = side > 0 ? mix(a.right,b.right,fraction) : mix(a.left,b.left,fraction);
+    // On reset the previous hint may refer to the opposite side of the
+    // narrow infield. Reacquire globally if we are beyond this wall.
+    if (local && !stayLocal && Math.abs(lateral) > barrier+.5) return locate(x,z);
+    // Each painted block spans one mesh segment. Match the material at
+    // its first vertex, including on the first and last stripe of a run.
+    let grip = 1, surface = 'asphalt';
+    if (edge > 0) {
+      const striped = kerb(a.s,side);
+      if (striped && edge >= verge.kerbStart && edge < verge.kerbEnd) {
+        surface = 'kerb';
+        grip = .86;
+      } else if (edge < (striped ? verge.drainEnd : verge.shoulder)) {
+        grip = .94;
+      } else if (id === 'bahrain' || (edge >= verge.gravelStart && gravel(a.s,side))) {
+        surface = 'gravel';
+        grip = runoffGrip.gravel;
+      } else {
+        surface = 'grass';
+        grip = runoffGrip.grass;
+      }
+    }
+    const wall = side > 0 ? rightWall : leftWall;
+    const wa = wall[index], wb = wall[(index+1) & (count-1)];
+    const wallNx = mix(wa.nx,wb.nx,fraction), wallNz = mix(wa.nz,wb.nz,fraction);
+    return {s, lateral, halfWidth, barrier, grip, surface, nx, nz, index, wallNx, wallNz};
+  }
+
+  return { id, length, centerline, sample, locate, kerb, gravel, verge, braking, corners };
 }
-const leftWall = wallNormals(-1), rightWall = wallNormals(1);
 
-export function locate(x, z, hint, stayLocal = false) {
-  // Search locally at simulation frequency, globally on teleport or reset.
-  // A chase camera can extend beyond a wall while still following this road.
-  const local = Number.isInteger(hint) && hint >= 0 && hint < count;
-  let nearest = Infinity, index = 0, fraction = 0;
-  const radius = stayLocal ? 14 : 5;
-  const first = local ? hint - radius : 0;
-  const stop = local ? hint + radius + 1 : count;
-  for (let i=first; i<stop; i++) {
-    const n = i & (count-1);
-    const a = centerline[n], b = centerline[(n+1) & (count-1)];
-    const dx = x-a.x, dz = z-a.z, tx = b.x-a.x, tz = b.z-a.z;
-    const t = Math.max(0, Math.min(1, (dx*tx + dz*tz) / (tx*tx + tz*tz)));
-    const distSquared = (dx-t*tx)**2 + (dz-t*tz)**2;
-    if (distSquared < nearest) {
-      nearest = distSquared;
-      index = n;
-      fraction = t;
-    }
+const tsukuba = createLayout({
+  id: 'tsukuba', length, sections, dimensions, kerb, gravel,
+  braking: [[212,-1,150],[582,1,100],[815,-1,100],[1156,-1,100],[1712,-1,200]],
+  corners: [[254,-1],[616,1],[837,-1],[993,1],[1169,-1],[1760,-1],[1830,-1],[1900,-1]],
+}, 1024);
+
+export const { sample, locate, centerline } = tsukuba;
+
+const layouts = new Map([['tsukuba', tsukuba]]);
+export function layoutFor(id = 'tsukuba') {
+  if (!layouts.has(id)) {
+    const config = id === 'monza' ? monza : id === 'bahrain' ? bahrain : null;
+    if (!config) return tsukuba;
+    layouts.set(id, createLayout(config, 2048));
   }
-  if (local && !stayLocal && (nearest > 32*32 || index === (first & (count-1)) || index === ((stop-1) & (count-1)))) {
-    return locate(x,z);
-  }
-  // Project onto the smooth interpolated track normal to avoid snapping
-  // from segment to segment at the inside of a tight hairpin.
-  const tangentOffset = p => (x-p.x)*p.nz - (z-p.z)*p.nx;
-  if (tangentOffset(centerline[index]) < 0) index = (index-1) & (count-1);
-  if (tangentOffset(centerline[(index+1) & (count-1)]) > 0) index = (index+1) & (count-1);
-  const a = centerline[index], b = centerline[(index+1) & (count-1)];
-  const start = tangentOffset(a), end = tangentOffset(b);
-  if (start >= 0 && end <= 0 && start !== end) fraction = start / (start-end);
-  const s = wrap((index+fraction)*ds);
-  const nx = mix(a.nx,b.nx,fraction), nz = mix(a.nz,b.nz,fraction);
-  const lateral = ((x - mix(a.x,b.x,fraction))*nx + (z - mix(a.z,b.z,fraction))*nz);
-  const side = lateral < 0 ? -1 : 1;
-  const halfWidth = mix(a.halfWidth,b.halfWidth,fraction);
-  const edge = Math.abs(lateral) - halfWidth;
-  const barrier = side > 0 ? mix(a.right,b.right,fraction) : mix(a.left,b.left,fraction);
-  // On reset the previous hint may refer to the opposite side of the
-  // narrow infield. Reacquire globally if we are beyond this wall.
-  if (local && !stayLocal && Math.abs(lateral) > barrier+.5) return locate(x,z);
-  // Each painted block spans one mesh segment. Match the material at
-  // its first vertex, including on the first and last stripe of a run.
-  let grip = 1, surface = 'asphalt';
-  if (edge > 0) {
-    const striped = kerb(a.s,side);
-    if (striped && edge >= verge.kerbStart && edge < verge.kerbEnd) {
-      surface = 'kerb';
-      grip = .86;
-    } else if (edge < (striped ? verge.drainEnd : verge.shoulder)) {
-      grip = .94;
-    } else if (edge >= verge.gravelStart && gravel(a.s,side)) {
-      surface = 'gravel';
-      grip = runoffGrip.gravel;
-    } else {
-      surface = 'grass';
-      grip = runoffGrip.grass;
-    }
-  }
-  const wall = side > 0 ? rightWall : leftWall;
-  const wa = wall[index], wb = wall[(index+1) & (count-1)];
-  const wallNx = mix(wa.nx,wb.nx,fraction), wallNz = mix(wa.nz,wb.nz,fraction);
-  return {s, lateral, halfWidth, barrier, grip, surface, nx, nz, index, wallNx, wallNz};
+  return layouts.get(id);
 }

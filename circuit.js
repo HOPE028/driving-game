@@ -1,4 +1,5 @@
-import { length, sample, locate, centerline, kerb, gravel, verge } from './layout.js';
+import { layoutFor } from './layout.js';
+import { landmarks } from './landmarks.js';
 import {
   Batch, randomSequence, groundTexture, rubberTexture, wallTexture, fenceTexture,
   treesTexture, graphics, canopyShadow,
@@ -19,19 +20,20 @@ function frame(x,z,angle=0) {
 
 function shadow([x,y,z]) { return [x+.882*y,.006,z+.647*y]; }
 
-function paintBatches() {
-  const {regions,map} = graphics();
+function paintBatches(track) {
+  const {id}=track;
+  const {regions,map} = graphics(id);
   const overlay = {polygonOffset:true, polygonOffsetFactor:-1, polygonOffsetUnits:-2};
   const alpha = {transparent:true,depthWrite:false};
   return {
-    regions,
-    road:new Batch('Asphalt',groundTexture('road')),
-    grass:new Batch('Infield',groundTexture('grass')),
-    grit:new Batch('Gravel traps',groundTexture('gravel'),overlay),
+    regions,track,
+    road:new Batch('Asphalt',groundTexture('road',id)),
+    grass:new Batch('Infield',groundTexture('grass',id)),
+    grit:new Batch('Gravel traps',groundTexture('gravel',id),overlay),
     rubber:new Batch('Rubber deposits',rubberTexture(),{...alpha,...overlay}),
     metal:new Batch('Armco',wallTexture()),
     fence:new Batch('Catch fencing',fenceTexture(),alpha),
-    trees:new Batch('Tree line',treesTexture(),{alphaTest:.35}),
+    trees:new Batch('Tree line',treesTexture(id),{alphaTest:.35}),
     shade:new Batch('Canopy shadows',canopyShadow(),{...alpha,...overlay}),
     props:new Batch('Static buildings and furniture'),
     signs:new Batch('Circuit signage',map),
@@ -70,24 +72,28 @@ function mark(b,x,z,w,d,color=0xe8e5d8) {
 }
 
 function surface(b) {
-  b.grass.quad([-850,-.032,850],[950,-.032,850],[950,-.032,-950],[-850,-.032,-950],
-    0xffffff,[0,0,145,145]);
-  const N = centerline.length;
-  // Interpolate toward the inside of each bend and carry rather than
-  // snapping the simulated tyre deposits across successive direction changes.
-  const rubberLine = s =>
+  const {id,length,sample,centerline,kerb,gravel,verge}=b.track;
+  const xs=centerline.map(p=>p.x),zs=centerline.map(p=>p.z);
+  const l=Math.min(...xs)-850,r=Math.max(...xs)+850;
+  const f=Math.min(...zs)-850,h=Math.max(...zs)+850;
+  b.grass.quad([l,-.032,h],[r,-.032,h],[r,-.032,f],[l,-.032,f],
+    0xffffff,[0,0,(r-l)/12,(h-f)/12]);
+  const N=centerline.length, repeats=Math.round(length/15), deposits=Math.round(length/54);
+  // Follow the inside of bends with a continuous dark racing line.
+  const rubberLine=s=>id!=='tsukuba' ?
+    2.9*Math.tanh(Math.sin(sample(s-25).yaw-sample(s+25).yaw)*2.2) :
     2.6*Math.exp(-(((s-287)/40)**2))-2.6*Math.exp(-(((s-627)/33)**2))
     +2.6*Math.exp(-(((s-839)/34)**2))-2.5*Math.exp(-(((s-987)/41)**2))
     +2.6*Math.exp(-(((s-1196)/36)**2))+1.6*Math.exp(-(((s-1860)/75)**2));
   for(let i=0;i<N;i++) {
     const a=centerline[i], c=centerline[(i+1)%N];
-    const s=a.s;
+    const s=a.s, next=c.s||length;
     const start=a.halfWidth+verge.shoulder, end=c.halfWidth+verge.shoulder;
     b.road.quad(point(a,-start,0),point(a,start,0),point(c,end,0),point(c,-end,0),
-      0xffffff,[0,i*135/N,1,(i+1)*135/N]);
+      0xffffff,[0,s*repeats/length,1,next*repeats/length]);
     const j=rubberLine(s), k=rubberLine(c.s);
     b.rubber.quad(point(a,j-3,.001),point(a,j+3,.001),point(c,k+3,.001),point(c,k-3,.001),
-      0xffffff,[0,i*38/N,1,(i+1)*38/N]);
+      0xffffff,[0,s*deposits/length,1,next*deposits/length]);
 
     for(const side of sides) {
       const strip=(batch,l,r,h,l2,r2,h2,color,uv,light=1)=>{
@@ -101,19 +107,35 @@ function surface(b) {
         const color=i%2?0xeeebdf:0xdd303c;
         strip(b.paint,w+verge.kerbStart,t+verge.kerbStart,.001,w+.82,t+.82,.035,color);
         strip(b.paint,w+.82,t+.82,.035,w+verge.kerbEnd,t+verge.kerbEnd,-.001,color,undefined,.77);
-        strip(b.paint,w+verge.kerbEnd,t+verge.kerbEnd,-.001,w+verge.drainEnd,t+verge.drainEnd,-.005,0x278775);
+        strip(b.paint,w+verge.kerbEnd,t+verge.kerbEnd,-.001,w+verge.drainEnd,t+verge.drainEnd,-.005,id==='bahrain'?0x907554:id==='monza'?0x19804b:0x278775);
+        if(id==='bahrain'){
+          // Alternating coloured borders identify the desert circuit.
+          strip(b.paint,w+1.61,t+1.61,-.009,w+2.1,t+2.1,-.009,0xd3b074);
+        }
       }
-      if (gravel(s,side)) {
-        strip(b.grit,w+verge.gravelStart,t+verge.gravelStart,-.01,d,f,-.01,0xffffff,[s/7,0,(i+1)*length/N/7,2]);
+      const trap=gravel(s,side);
+      if (trap) {
+        strip(b.grit,w+verge.gravelStart,t+verge.gravelStart,-.01,d,f,-.01,0xffffff,[s/7,0,next/7,2]);
       }
-      const wall=s<148||s>1998;
-      const fence=wall || (s>194&&s<356&&side<0) || (s>772&&s<892)
-        || (s>1140&&s<1274&&side<0) || (s>1580&&s<1975&&side<0);
+      const wall=s<148||s>length-47;
+      const fence=wall || (id!=='tsukuba' ?
+        (s<440 || s>length-240 || trap || (id==='monza' && side<0))
+        : (s>194&&s<356&&side<0) || (s>772&&s<892)
+        || (s>1140&&s<1274&&side<0) || (s>1580&&s<1975&&side<0));
       if (wall) {
         strip(b.props,d,f,-.05,d,f,1.12,side<0?0xaaa9a0:0xdddcd5);
         strip(b.props,d,f,1.12,d+.44,f+.44,1.12,0xf0eee5);
         strip(b.props,d+.44,f+.44,1.12,d+.44,f+.44,-.04,0x868784);
         strip(b.props,d-.01,f-.01,.07,d-.01,f-.01,.2,0x41474e);
+      } else if(trap&&id==='tsukuba') {
+        // Padded wall modules. Keep the inner face on the collision plane.
+        const bright=Math.floor(s/8)%2;
+        strip(b.props,d,f,0,d,f,.88,bright?0xe6e3d7:0x285875);
+        strip(b.props,d,f,.88,d+.67,f+.67,.88,bright?0xfcf5df:0x457194);
+        strip(b.props,d-.012,f-.012,.12,d-.012,f-.012,.16,bright?0xc0bdb3:0x1d4259);
+        const seam=side*d;
+        b.props.quad(point(a,seam,.02),point(a,seam-side*.025,.02,-.043),
+          point(a,seam-side*.025,.88,-.043),point(a,seam,.88),0x3d454b);
       } else {
         strip(b.metal,d,f,.03,d,f,.9,0xffffff,[i/2,0,(i+1)/2,1],.72-.22*side*(-a.nx-.7*a.nz));
         strip(b.props,d,f,.9,d+.27,f+.27,.9,0xcacccc);
@@ -163,7 +185,7 @@ function surface(b) {
     mark(b,x,z+.46,.92,.07,0xeac44a);
   }
   for(let i=-25;i<140;i+=6)mark(b,5.93,-i,.13,3.3);
-  for (const [turn,sign,first] of [[212,-1,150],[582,1,100],[815,-1,100],[1156,-1,100],[1712,-1,200]]) {
+  for (const [turn,sign,first] of b.track.braking) {
     for(let dist=first;dist>=50;dist-=50) {
       const p=sample(turn-dist);
       const x=sign*((sign===1?p.right:p.left)-.8);
@@ -175,6 +197,7 @@ function surface(b) {
 }
 
 function boards(b,start,end,side,keys,base=.26,height=.75,width=5) {
+  const {sample}=b.track;
   const P = p=>side*(side<0?p.left-.09:p.right-.09);
   for(let i=0,s=start;s<end;i++,s+=width) {
     const a=sample(s), c=sample(s+width-.085);
@@ -196,7 +219,21 @@ function sponsorsAndSafety(b) {
       boards(b,j*30-36,j*30-10,side,[key],.22,.84,5);
     }
   }
-  for(const [s,side] of [[254,-1],[616,1],[837,-1],[993,1],[1169,-1],[1760,-1],[1830,-1],[1900,-1]]) {
+  if(b.track.id!=='tsukuba'){
+    for(const [i,[s,sign]] of b.track.corners.entries()){
+      const row=sponsors[i%sponsors.length];
+      boards(b,s-17,s+20,sign,[row],.14,.73,5.4);
+      for(let j=-13;j<=13;j+=6)boards(b,s+j,s+j+2,sign,['turn'+(sign===1?1:0)],.96,1.32,3.1);
+    }
+    for(let s=240;s<b.track.length-120;s+=196){
+      const p=b.track.sample(s);
+      const sign=(s%392)>196?-1:1;
+      if(!b.track.corners.some(([mid])=>Math.abs(mid-s)<70))
+        boards(b,p.s-19,p.s+19,sign,[sponsors[Math.floor(s/196)%5]],.13,.75,5.2);
+    }
+    return;
+  }
+  for(const [s,side] of b.track.corners) {
     for(let i=-18;i<=27;i+=6.3) {
       boards(b,s+i,s+i+2,side,['turn'+(side===1?1:0)],.96,1.38,3.15);
     }
@@ -208,13 +245,25 @@ function sponsorsAndSafety(b) {
 }
 
 function bridge(b) {
-  const p=sample(28);
+  const park=b.track.id==='monza',desert=b.track.id==='bahrain';
+  const p=b.track.sample(park?54:desert?41:28);
   const steel=0x636975, trim=0xd9dcde;
   block(b,p,-.8,7.6,0,22,2.58,1.12,0x202636,true);
   panel(b,'bridge',p,-.8,7.6,.575,21.95,2.55);
   panel(b,'bridge',p,-.8,7.6,-.575,21.95,2.55,Math.PI);
   block(b,p,-.8,9,0,22.2,.14,1.28,steel);
   block(b,p,-.8,6.26,0,22.2,.12,1.28,trim);
+  if(park){
+    // Italian tricolour fascia and an open observation gallery above the gantry.
+    for(const [i,color] of [0x12864f,0xf8f7eb,0xc92034].entries())
+      block(b,p,-.8+(i-1)*7.4,6.18,0,7.4,.27,1.34,color);
+    block(b,p,-.8,9.12,0,22.4,.22,2.18,trim,true);
+    for(const h of [9.58,10.18])block(b,p,-.8,h,.99,22.4,.061,.06,steel);
+    for(let i=0;i<16;i++)block(b,p,-12+i*1.49,9.69,.99,.075,1.07,.08,steel);
+  }
+  if(desert){
+    for(const y of [6.18,9.1])block(b,p,-.8,y,.58,22.24,.11,.18,0xffb463);
+  }
   block(b,p,0,5.62,.4,4.28,1.24,.57,0x171920,true);
   panel(b,'signal',p,0,5.61,.7,4.18,1.16);
   for(const x of [-11.49,9.87]) {
@@ -248,10 +297,25 @@ function grandstand(b,p,startZ,count,covered) {
     block(b,p,-14.12,2.41,z,.11,.55,14,dark);
     block(b,p,-14.12,3.06,z,.07,.07,14,pale);
     for(let j=0;j<5;j++)block(b,p,-14.12,2.8,z-5.6+2.8*j,.055,.61,.06,pale);
+    if(covered&&b.track.id==='bahrain'&&count===10){
+      // Twin white masts under the stretched fabric roof.
+      block(b,p,-26.4,5.69,z+7,.27,11.44,.27,0xf6eee2);
+      block(b,p,-12.3,5.52,z+7,.27,11.15,.27,0xf6eee2);
+      block(b,p,-26.4,11.34,z,.25,.25,14,0xe6dbd3);
+      block(b,p,-12.3,10.96,z,.23,.28,14,0xf3e7e1);
+      continue;
+    }
     if(covered) {
       block(b,p,-19.35,10.38,z,14.25,.47,14,dark,true);
       block(b,p,-19.25,10.76,z,14.5,.32,14,0xd4d7d8);
       block(b,p,-12.05,10.32,z,.3,1.25,14,0x24283c);
+      if(b.track.id==='monza'){
+        for(const [k,color] of [0x137049,0xfcf7e9,0xdd2636].entries())
+          block(b,p,-11.88,9.54,z+4.67-k*4.67,.31,.33,4.67,color);
+        block(b,p,-24.35,12.19,z+6.88,.29,3.42,.27,pale);
+        b.props.quad(point(p,-24.38,14,z+7),point(p,-24.36,13.83,z+7),
+          point(p,-12,10.79,z+7),point(p,-12,10.95,z+7),pale);
+      }
       panel(b,i%2?'velocity':'tsukuba',p,-11.883,10.32,z,7.95,1.18,-Math.PI/2);
       block(b,p,-24.4,5,z+6.88,.35,10,.33,pale);
       block(b,p,-16.62,5,z+6.88,.21,10,.21,pale);
@@ -265,7 +329,8 @@ function grandstand(b,p,startZ,count,covered) {
 }
 
 function pit(b) {
-  const p=sample(0), red=0xc92535, dark=0x1a2531, steel=0x92979e, white=0xe6e4de;
+  const park=b.track.id==='monza',desert=b.track.id==='bahrain';
+  const p=b.track.sample(0), red=park?0x137049:desert?0xce9142:0xc92535, dark=0x1a2531, steel=0x92979e, white=0xe6e4de;
   b.road.quad([9.35,-.005,47],[37,-.005,47],[37,-.005,-158],[9.35,-.005,-158],
     0xe3e1df,[0,0,1,10]);
   mark(b,13.25,-60,.11,187,0xebce50);
@@ -284,7 +349,28 @@ function pit(b) {
     block(b,p,25.5,6.74,z,14.3,.36,7.5,white);
     block(b,p,18.29,7.41,z,.27,1.34,7.5,dark);
     panel(b,sponsors[Math.floor(i/3)%5],p,18.14,7.41,z,7.32,1.29,Math.PI/2);
-    if(i%2===1) {
+    if(park){
+      // Cantilevered glass hospitality suites, roof fins and tubular rail.
+      block(b,p,22,8.18,z,10.4,.34,7.5,white,true);
+      block(b,p,22,9.61,z,9.5,2.57,7.5,dark);
+      panel(b,'glass',p,17.21,9.64,z,7.48,2.33,Math.PI/2);
+      block(b,p,21.65,11.1,z,12.1,.38,7.5,white,true);
+      block(b,p,16,11.45,z,.24,.37,7.5,0xb22131);
+      block(b,p,17.09,9.56,z+3.68,.3,2.32,.14,steel);
+      if(i%3===0){
+        block(b,p,20.1,12.23,z,.09,2.48,.09,steel);
+        panel(b,'flag',p,21.46,12.95,z+.52,2.9,1.42,.36);
+      }
+    }else if(desert){
+      // Sandstone columns and gold sunshades leave a view of the round tower.
+      block(b,p,18.09,4.26,z+3.59,.66,8.56,.33,0xe2c79f);
+      block(b,p,22,8.47,z,13.65,.36,7.5,0xf8ede1,true);
+      for(let j=0;j<3;j++)block(b,p,15.18,8.5+j*.26,z,.16,.13,7.5,0xffc46d);
+      if(i%3===2){
+        block(b,p,21,10.77,z,.13,4.42,.13,steel);
+        panel(b,'flag',p,22.4,12.26,z+.52,3.2,1.6,.36);
+      }
+    }else if(i%2===1) {
       block(b,p,19.01,9.65,z,.062,5.51,.062,steel);
       panel(b,i%4===1?'flag':'kaze',p,20.3,11.46,z+.72,3,1.7,.51);
     }
@@ -292,6 +378,7 @@ function pit(b) {
     // High-visibility pit box separators.
     mark(b,17.16,z+3.75,3.54,.12);
   }
+  if(park||desert)return;
   // Glass race control tower at the entry to the pit garages.
   const z=-57;
   block(b,p,25,10.3,z,11,7.5,16,0xebebe5);
@@ -313,7 +400,7 @@ function pit(b) {
 
 function tireBridge(b) {
   // Broad circular arch over the right-hander, after the first hairpin.
-  const p=sample(895), r=16;
+  const p=b.track.sample(895), r=16;
   const arc=(theta,r,z)=>point(p,r*Math.cos(theta),-.16+Math.sin(theta)*r*.535,z);
   for(let i=0;i<40;i++) {
     const a=i*Math.PI/40, c=a+Math.PI/40;
@@ -341,60 +428,85 @@ function lamp(b,p,x,z) {
   b.shadows.quad(a,c,shadow(point(p,x+.085,15,z)),shadow(point(p,x-.085,15,z)),0x142333);
 }
 
-function trees(b) {
+function trees(b,exclude) {
+  const {id,sample,locate,length}=b.track;
+  const desert=id==='bahrain';
   const random = randomSequence(156);
   function tree(x,z,size,species) {
-    const u=species*.25, h=size*(.91+.18*random()), r=h*(species<2?.32:.54);
+    const u=species*.25, h=size*(.91+.18*random()), r=h*(desert?.49:species<2?.32:.54);
     const p=frame(x,z,random()*Math.PI), light=.64+random()*.57;
     const uv=[u+.004,0,u+.246,1];
     b.trees.quad(point(p,-r,-.06),point(p,r,-.06),point(p,r,h),point(p,-r,h),0xffffff,uv,light);
     b.trees.quad(point(p,0,-.06,-r),point(p,0,-.06,r),point(p,0,h,r),point(p,0,h,-r),0xffffff,uv,light*.91);
     const t=frame(x,z,.633);
     const d=h*.5;
-    b.shade.quad(point(t,-d*.36,-.025,-r),point(t,d*2.31,-.025,-r),
-      point(t,d*2.31,-.025,r),point(t,-d*.36,-.025,r));
+    // Let the longest branches shade the tarmac as well as the grass.
+    const y=desert ? -.025 : .006;
+    b.shade.quad(point(t,-d*.36,y,-r),point(t,d*2.55,y,-r),
+      point(t,d*2.55,y,r),point(t,-d*.36,y,r));
     b.shade.quad(point(t,-d*.61,-.025,-r*.73),point(t,d*.95,-.025,-r*.73),
       point(t,d*.95,-.025,r*.73),point(t,-d*.61,-.025,r*.73));
   }
-  // Border stands, clustered woodland and a sparser row of ornamental
-  // trees beside the infield. Keep the car's sight lines clear.
-  for(let i=0;i<2460;i++) {
-    const x=-125+random()*620, z=-479+random()*740;
+  // Sample along the course so even long forest straights have a layered
+  // tree line. Reject trees that would intrude on a different bend.
+  const count=desert?450:id==='monza'?5150:2490;
+  for(let i=0;i<count;i++) {
+    const side=random()>.5?1:-1;
+    const s=desert?(Math.floor(i/15)*181+random()*70):random()*length;
+    const p=sample(s);
+    const offset=(side<0?p.left:p.right)+7+random()**1.6*(desert?38:id==='monza'?85:115);
+    const x=p.x+side*p.nx*offset,z=p.z+side*p.nz*offset;
+    if((x>-50&&x<63&&z<55&&z>-210)||exclude(x,z))continue;
     const q=locate(x,z);
     const clearance=Math.abs(q.lateral)-q.barrier;
-    if (clearance<6 || (x>-39&&x<51&&z<55&&z>-173)) continue;
-    if ((q.s>766&&q.s<943&&q.lateral<0&&clearance<26) ||
-        (q.s>1766&&q.s<1864&&q.lateral<0&&clearance<27)) continue;
-    if (clearance<27&&random()<.5)continue;
+    if(clearance<6)continue;
+    if(id==='tsukuba'&&q.lateral<0&&clearance<28&&
+       ((q.s>766&&q.s<943)||(q.s>1766&&q.s<1864)))continue;
+    if(id!=='tsukuba' && q.lateral<0 && clearance<24 && (q.s<285 || q.s>length-235))continue;
     const species=Math.floor(random()*4);
-    tree(x,z,(species<2?9:7)+random()*11,species);
+    const size=desert?(species<2?9:5)+random()*5:id==='monza'?11+random()*15:7+random()*11;
+    tree(x,z,size,species);
   }
 }
 
 function surroundings(b) {
+  const {id,length,sample,locate,corners}=b.track;
   bridge(b);
   pit(b);
   grandstand(b,sample(0),27,10,true);
-  for(const [s,offset] of [[835,13],[1826,18]]) {
-    const p=sample(s);
-    p.x-=offset*p.nx;
-    p.z-=offset*p.nz;
-    grandstand(b,p,14,4,false);
+  const exclude=landmarks(b,{id,length,sample,locate,point,frame,block,mark,panel,
+    shadow,boards,sides,randomSequence,corners});
+  if(id==='tsukuba'){
+    for(const [s,offset] of [[835,13],[1826,18]]) {
+      const p=sample(s);
+      p.x-=offset*p.nx;
+      p.z-=offset*p.nz;
+      grandstand(b,p,14,4,false);
+    }
+    tireBridge(b);
+  } else {
+    for(const s of [221,length-151]){
+      const p=sample(s);
+      if(Math.abs(p.yaw)>.015&&Math.abs(p.yaw-2*Math.PI)>.015&&Math.abs(p.yaw+2*Math.PI)>.015)continue;
+      const offset=Math.max(p.left,sample(s-32).left,sample(s+32).left)-10;
+      p.x-=offset*p.nx;p.z-=offset*p.nz;
+      if(!exclude(p.x-20,p.z))grandstand(b,p,21,4,id==='bahrain');
+    }
   }
-  tireBridge(b);
   for(let i=0;i<5;i++) {
     lamp(b,sample(0),-12.98,16-i*35);
     lamp(b,sample(0),13.1,26-i*35);
   }
-  for(let s=180;s<1980;s+=87) {
+  if(id==='tsukuba')for(let s=180;s<1980;s+=87) {
     const p=sample(s);
     lamp(b,p,-p.left-3.4,0);
   }
-  trees(b);
+  trees(b,exclude);
 }
 
-export function createCircuit(scene) {
-  const batches=paintBatches();
+export function createCircuit(scene,id='tsukuba') {
+  const track=layoutFor(id);
+  const batches=paintBatches(track);
   surface(batches);
   sponsorsAndSafety(batches);
   surroundings(batches);
@@ -402,5 +514,14 @@ export function createCircuit(scene) {
   for(const [key,batch] of Object.entries(batches)) {
     if(batch instanceof Batch) meshes[key]=batch.finish(scene);
   }
-  return {length, sample, locate, centerline, ...bindWeather(scene,meshes)};
+  const weather=bindWeather(scene,meshes);
+  return {...track,...weather,dispose(){
+    weather.dispose();
+    for(const mesh of Object.values(meshes)){
+      mesh.removeFromParent();
+      mesh.geometry.dispose();
+      mesh.material.map?.dispose();
+      mesh.material.dispose();
+    }
+  }};
 }

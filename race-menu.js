@@ -1,9 +1,10 @@
+import {trackInfo} from './tracks.js'
 import { CARS } from './cars.js'
 import { finishes } from './vehicle-view.js'
 import { Lobby, inviteCode, inviteURL, roomServer } from './multiplayer.js'
 
 const panelMarkup = `
-  <div class="small"><i class="flag"></i> Tsukuba Circuit<span id="lobbyRoute"></span></div>
+  <div class="small"><i class="flag"></i> <span id="lobbyTrack"></span><span id="lobbyRoute"></span></div>
   <h2>Multiplayer</h2>
   <div class="race-format"><span id="lobbyCount">2–3 drivers</span> <i></i> One lap <i></i> No contact</div>
   <div class="race-grid">
@@ -102,6 +103,7 @@ export class RaceMenu {
       if (!this.menu.open && this.visible) this.close()
     })
     this.lobby = new Lobby({
+      onTrack: events.onTrack,
       onStatus: (phase, message) => this.update(phase, message),
       validCar: info => CARS.some(car => car.id === info.car) && !!finishes[info.paint],
       onPeer: (info,seat) => events.onPeer(info,seat),
@@ -163,6 +165,9 @@ export class RaceMenu {
     const {players,seat} = this.lobby
     const assigned = !setup && players.has(seat)
     const others = assigned ? [...players.keys()].filter(n=>n!==seat).sort((a,b)=>a-b) : []
+    const circuit=trackInfo(assigned ? this.lobby.track : this.info.track)
+    this.panel.querySelector('#lobbyTrack').textContent=circuit.name
+    this.panel.querySelector('.flag').dataset.track=circuit.id
     this.panel.querySelector('#lobbyCount').textContent = assigned ? players.size+' / 3 drivers' : '2–3 drivers'
     this.driver('lobbyYou',this.info,assigned ? 'D'+(seat+1)+' · You' : 'You')
     for (const [i,id] of ['lobbyRival','lobbyRival2'].entries()) {
@@ -195,7 +200,7 @@ export class RaceMenu {
     this.note.hidden = step !== 'setup' && step !== 'invite'
     this.note.textContent = roomServer ? 'Use the same LAN server as your friend.'
       : step === 'invite' ? 'Share the same code with up to two friends. Expires in 5 minutes.'
-      : 'Join trusted friends only. The game uses an encrypted relay if needed.'
+      : 'The host selects the track and weather. Only join friends you trust.'
   }
 
   report(message) {

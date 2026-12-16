@@ -2,7 +2,10 @@
 // Keep only one sample window. Profiling must not grow with the lap count.
 import assert from 'node:assert/strict'
 
-export async function endurance(page,{car=0,rain=false,windows=12,seconds=30,offline=false,output}={}){
+export async function endurance(page,{car=0,trackId='tsukuba',rain=false,windows=12,seconds=30,offline=false,output}={}){
+  await page.waitForSelector('#drive',{timeout:60000})
+  await page.click('#chooseTrack')
+  await page.click('[data-circuit="'+trackId+'"]')
   await page.waitForSelector('#drive',{timeout:60000})
   if(car)await page.selectOption('#cars',String(car))
   await page.waitForSelector('#drive',{timeout:60000})
@@ -14,7 +17,7 @@ export async function endurance(page,{car=0,rain=false,windows=12,seconds=30,off
   const request=()=>requests++
   page.on('request',request)
   await page.evaluate(async()=>{
-    const {Driving}=await import('./driving.js'),track=await import('./layout.js')
+    const {Driving}=await import('./driving.js')
     const step=Driving.prototype.step
     let lastTicks=-12,keys={},start,prevTime,triangles=0,calls=0,info,lap
     const frameTimes=[]
@@ -31,7 +34,7 @@ export async function endurance(page,{car=0,rain=false,windows=12,seconds=30,off
       return stats
     }
     Driving.prototype.step=function(dt){
-      const {car:c,trial:t,world}=this
+      const {car:c,trial:t,world}=this,track=t.track
       const s=t.road.s,now=performance.now()
       if(!info){
         info=world.renderer.info
@@ -47,8 +50,8 @@ export async function endurance(page,{car=0,rain=false,windows=12,seconds=30,off
         lastTicks=t.ticks
         const aim=track.sample(s+4+c.speed*.65)
         const error=Math.sin(Math.atan2(c.x-aim.x,c.z-aim.z)-c.yaw)
-        let target=80
-        for(let a=0;a<=250;a+=5){
+        let target=c.wetness&&track.length>5000?50:80
+        for(let a=0;a<=(track.length>5000?520:250);a+=5){
           const turn=track.sample(s+a+2.5).yaw-track.sample(s+a-2.5).yaw
           target=Math.min(target,Math.sqrt((c.wetness?5.5:7.6)/Math.max(.001,Math.abs(Math.sin(turn))/5)
             +(c.wetness?10:13)*Math.max(0,a-9)))
@@ -74,7 +77,7 @@ export async function endurance(page,{car=0,rain=false,windows=12,seconds=30,off
       if(output&&(i===0||i===windows-1))await page.screenshot({path:output+'-'+row.s+'.png'})
     }
     assert.equal(requests,0)
-    assert.ok(samples.at(-1).lap>=Math.max(1,Math.floor(windows*seconds/120)),'Completed timed laps')
+    assert.ok(samples.at(-1).lap>=Math.max(1,Math.floor(windows*seconds/(trackId==='tsukuba'?120:240))),'Completed timed laps')
     // A new ghost can compile a depth and color program. Listener totals
     // include temporary audio sources and are sampled for comparison only.
     for(const field of ['programs','textures','geometries'])

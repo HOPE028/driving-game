@@ -82,14 +82,15 @@ class Rival{
 }
 
 export class Race{
-  constructor(world,openPanel,start){
+  constructor(world,openPanel,start,changeTrack,restoreTrack){
     this.world=world
     this.rivals=new Map()
     this.net=new RaceMenu({
       openPanel,
+      onTrack:changeTrack,
       onPeer:(info,seat)=>this.load(info,seat),
       onRemove:seat=>this.remove(seat),
-      onCancel:()=>this.clear(),
+      onCancel:()=>{this.clear();restoreTrack()},
       onLeave:reason=>{
         this.leaveReason=reason
         this.resultsDirty=true

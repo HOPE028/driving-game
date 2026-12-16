@@ -1,6 +1,8 @@
 // Browser integration check. Give this two or three fresh pages at the game
 // URL, ideally in separate browser processes. Never print signaling data.
 import assert from 'node:assert/strict'
+import {layoutFor} from '../layout.js'
+import {trackInfo} from '../tracks.js'
 
 export async function networkTest(host, guest, third) {
   const pages = third ? [host, guest, third] : [host, guest]
@@ -188,7 +190,7 @@ async function join(host,guest,code,viaLink) {
 // The short run places each car just before the timing line after a real start.
 // Pass fullLap:true for an entire lap, viaLink:true for a fresh link launch.
 // Pass third:page to exercise both joining methods in the same room.
-export async function raceMenuTest(host, guest, {third,output,fullLap=false,viaLink=false} = {}) {
+export async function raceMenuTest(host, guest, {third,output,fullLap=false,viaLink=false,trackId='tsukuba'} = {}) {
   const pages = third ? [host,guest,third] : [host,guest]
   const all = fn => Promise.all(pages.map(fn))
   const wait = (page, fn, timeout=30000) => page.waitForFunction(fn, null, {timeout})
@@ -234,6 +236,10 @@ export async function raceMenuTest(host, guest, {third,output,fullLap=false,viaL
       return {name,displayName}
     },index)
   })
+  const metres=String(layoutFor(trackId).length)
+  await host.click('#chooseTrack')
+  await host.click('[data-circuit="'+trackId+'"]')
+  await host.waitForSelector('#drive')
   await host.click('#multiplayer')
   await host.click('#lobbyHost')
   await host.waitForSelector('#lobbyOutput')
@@ -250,6 +256,8 @@ export async function raceMenuTest(host, guest, {third,output,fullLap=false,viaL
   }
   const rivals = index => cars.filter((_,i)=>i!==index)
   await all(async (p,index)=>{
+    assert.equal(await p.textContent('#lobbyTrack'),trackInfo(trackId).name)
+    assert.equal(await p.textContent('#lapLength'),metres)
     assert.equal(await p.innerText('#lobbyYou strong'),cars[index].name)
     assert.equal(await p.isVisible('#lobbyRival2'),!!third)
     for(const [n,car] of rivals(index).entries())
@@ -258,7 +266,7 @@ export async function raceMenuTest(host, guest, {third,output,fullLap=false,viaL
   const mode=await host.innerText('#lobbyRoute')
   await shot(host,'joined')
   await all((p,index) => p.evaluate(async ({fullLap,index}) => {
-    const {Driving}=await import('./driving.js'), track=await import('./layout.js')
+    const {Driving}=await import('./driving.js')
     const step=Driving.prototype.step
     const down=new Set()
     const key=(code,pressed)=>{
@@ -269,7 +277,7 @@ export async function raceMenuTest(host, guest, {third,output,fullLap=false,viaL
     const run=window.duelTest={peak:0,frames:0,lap:1}
     Driving.prototype.step=function(dt,input){
       run.countdown ||= document.querySelector('#countdown').textContent
-      const {trial,car:c}=this
+      const {trial,car:c}=this, track=trial.track
       run.gridX ??= c.x
       if(run.cross){
         run.cross=false
@@ -292,7 +300,7 @@ export async function raceMenuTest(host, guest, {third,output,fullLap=false,viaL
       const aim=track.sample(s+4+c.speed*.67)
       const error=Math.sin(Math.atan2(c.x-aim.x,c.z-aim.z)-c.yaw)
       let target=80
-      for(let i=0;i<=250;i+=5){
+      for(let i=0;i<=(track.length>5000?520:250);i+=5){
         const turn=track.sample(s+i+2.5).yaw-track.sample(s+i-2.5).yaw
         const curvature=Math.max(.001,Math.abs(Math.sin(turn))/5)
         target=Math.min(target,Math.sqrt((7.2-index*.5)/curvature+12.8*Math.max(0,i-10)))
@@ -350,7 +358,7 @@ export async function raceMenuTest(host, guest, {third,output,fullLap=false,viaL
     }
     await all(p=>p.keyboard.up('w'))
   }
-  await all(p=>wait(p,()=>/^(You win|Rival wins|2nd place|3rd place|Tie)$/.test(document.querySelector('#resultTitle').textContent),fullLap?180000:10000))
+  await all(p=>wait(p,()=>/^(You win|Rival wins|2nd place|3rd place|Tie)$/.test(document.querySelector('#resultTitle').textContent),fullLap?280000:10000))
   const result=await all(p=>p.innerText('#resultTitle'))
   const clocks=await all(p=>p.innerText('#time'))
   const ordered=[...clocks].sort()
@@ -361,9 +369,10 @@ export async function raceMenuTest(host, guest, {third,output,fullLap=false,viaL
   await all(async (p,index)=>{
     assert.equal(await p.isVisible('#rivals'),false)
     assert.equal(await p.isVisible('#rematch'),index===0)
-    assert.equal(await p.innerText('#progress'),'2045')
+    assert.equal(await p.innerText('#progress'),metres)
+    assert.equal(await p.textContent('#resultTrack'),trackInfo(trackId).short)
     assert.deepEqual(await p.locator('#resultTimes b').allTextContents(),ordered)
-    assert.equal(await p.evaluate(()=>Object.keys(localStorage).some(k=>k.includes('.tsukuba.'))),false,
+    assert.equal(await p.evaluate(id=>Object.keys(localStorage).some(k=>k.includes('.'+id+'.')),trackId),false,
       'Multiplayer result affected the solo records')
   })
   await shot(host,'finish')
@@ -399,5 +408,6 @@ export async function raceMenuTest(host, guest, {third,output,fullLap=false,viaL
   await wait(host,()=>document.querySelector('#resultTitle').textContent==='Race ended')
   await host.keyboard.press('Escape')
   await all(p=>p.waitForSelector('#drive'))
-  return {mode,drivers:pages.length,viaLink,speeds,fullLap,result,times}
+  await all(async (p,i)=>assert.equal(await p.textContent('#lapLength'),i?'2045':metres))
+  return {mode,trackId,drivers:pages.length,viaLink,speeds,fullLap,result,times}
 }

@@ -177,5 +177,10 @@ export function bindWeather(scene,meshes) {
     meshes.shadows.material.opacity=wet ? .09 : .36;
     meshes.rubber.material.opacity=wet ? .67 : 1;
   }
-  return {setWet,setRearLights,economy(active){period=active?48:31;}};
+  return {setWet,setRearLights,economy(active){period=active?48:31;},dispose(){
+    scene.onBeforeRender=prior;
+    reflected.clear();
+    target?.dispose();
+    uniforms.water.value?.dispose();
+  }};
 }

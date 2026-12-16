@@ -13,57 +13,136 @@ function cloudTexture(){
   const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.magFilter=T.LinearFilter
   return t
 }
-// Analytic horizon with three overlapping mountain ridges. The cloud layer
-// uses a single tiling noise texture, sampled in world direction.
-export function atmosphere(scene) {
-  const uniforms={noisemap:{value:cloudTexture()},wet:{value:0}}
+// Bake the relief into a cylindrical panorama when entering a circuit.
+// Independent ridgelines and folded slopes cost a single texture lookup
+// per horizon pixel, including in the rear-view mirrors.
+function horizonTexture(trackId){
+  const alpine=trackId==='monza',desert=trackId==='bahrain'
+  const W=4096,H=160,data=new Uint8Array(W*H*4)
+  let seed=alpine?146:desert?347:72
+  const random=()=>((seed=Math.imul(seed,1664525)+1013904223)>>>0)/4294967296
+  const maxY=alpine?.235:desert?.10:.166
+  const palette=desert
+    ? [[220,166,133],[202,146,114],[190,133,105],[171,113,91]]
+    : alpine ? [[184,177,177],[151,148,155],[122,130,132],[84,103,105]]
+    : [[161,180,194],[135,156,168],[102,131,139],[86,112,110]]
+  for(let layer=0;layer<4;layer++){
+    const height=new Float32Array(W).fill(.62-layer*.137)
+    // Periodic, smooth 1-D noise. Shorter wavelengths contribute less
+    // on the dunes than on the mountainous courses.
+    const roughness=desert?.36:alpine?.59:.49
+    for(let k=0;k<8;k++){
+      const N=(7+layer*3)<<k,samples=Float32Array.from({length:N},()=>random()-.5)
+      for(let x=0;x<W;x++){
+        const phase=x*N/W,i=phase|0,r=phase-i,u=r*r*(3-2*r)
+        height[x]+=(samples[i]*(1-u)+samples[(i+1)%N]*u)*.38*roughness**k
+      }
+    }
+    const rgb=palette[layer]
+    for(let x=0;x<W;x++){
+      let top=height[x]
+      if(desert && layer<2)top=Math.min(.525-layer*.135,top)+random()*.003
+      if(layer===3 && !desert)top+=random()*.018 // distant forest
+      const ceiling=Math.min(H-1,Math.floor(top*H))
+      const fall=.32*Math.sin(14*Math.PI*x/W+layer)
+      for(let y=ceiling;y>=0;y--){
+        const below=top-y/H,idx=4*(x+W*y)
+        const u=(x+Math.floor((ceiling-y)*fall+3*Math.sin(below*6)))&(W-1)
+        const slope=(height[(u+6)&(W-1)]-height[(u-6)&(W-1)])*10
+        const relief=Math.max(-1,Math.min(1,slope))
+        const grain=(random()-.5)*(layer*2+3)
+        const haze=Math.max(0,1-y/(H*.42))*12
+        const snow=alpine&&layer===0 ? Math.min(1,Math.max(0,(y/H-.58+relief*.065+grain*.013)*16)) : 0
+        const light=relief*(alpine?18:10)+grain+haze
+        for(let c=0;c<3;c++)data[idx+c]=Math.max(0,Math.min(255,rgb[c]+light+snow*51))
+        data[idx+3]=255
+      }
+    }
+  }
+  const panorama=new T.DataTexture(data,W,H)
+  panorama.wrapS=T.RepeatWrapping
+  panorama.magFilter=panorama.minFilter=T.LinearFilter
+  panorama.colorSpace=T.SRGBColorSpace
+  panorama.needsUpdate=true
+  return {panorama,maxY}
+}
+
+const conditions={
+  tsukuba:{horizon:0xdce7ed,zenith:0x306fb4,sun:0xfff3df,ambient:0xb6aa94,
+    rays:0xffefd4,elevation:.85,cover:.5,fog:.00178},
+  monza:{horizon:0xf8e0c6,zenith:0x376ca8,sun:0xffdbab,ambient:0xa09b76,
+    rays:0xffc680,elevation:.51,cover:.535,fog:.00168},
+  bahrain:{horizon:0xffbd85,zenith:0x596899,sun:0xffb178,ambient:0xe2ae87,
+    rays:0xff984d,elevation:.185,cover:.614,fog:.00146}
+}
+
+export function atmosphere(scene,trackId='tsukuba') {
+  const light=conditions[trackId]??conditions.tsukuba
+  const {panorama,maxY}=horizonTexture(trackId)
+  const uniforms={
+    noisemap:{value:cloudTexture()},wet:{value:0},ridges:{value:panorama},
+    maxY:{value:maxY},horizon:{value:new T.Color(light.horizon)},
+    zenith:{value:new T.Color(light.zenith)},rays:{value:new T.Color(light.rays)},
+    sunDir:{value:new T.Vector3(-.75,light.elevation,-.55).normalize()},
+    cover:{value:light.cover}
+  }
   const sky=new T.Mesh(new T.SphereGeometry(850,48,24),new T.ShaderMaterial({
     side:T.BackSide,depthWrite:false,uniforms,
     vertexShader:`varying vec3 dir;
     void main(){dir=position;gl_Position=projectionMatrix*viewMatrix*vec4(position+cameraPosition,1.);}`,
     fragmentShader:`varying vec3 dir;
-    uniform sampler2D noisemap;
-    uniform float wet;
+    uniform sampler2D noisemap, ridges;
+    uniform float wet,maxY,cover;
+    uniform vec3 zenith,horizon,rays,sunDir;
     float n(vec2 uv){return texture2D(noisemap,uv/256.).r;}
-    float fbm(vec2 p){return n(p)*.5+n(p*2.03)*.25+n(p*4.1)*.14+n(p*8.25)*.07+n(p*17.)*.04;}
+    float fbm(vec2 p){
+      mat2 rot=mat2(1.62,1.21,-1.21,1.62);
+      float a=.5*n(p);
+      p=rot*p; a+=.26*n(p);
+      p=rot*p; a+=.13*n(p);
+      p=rot*p; a+=.072*n(p);
+      p=rot*p; return a+.038*n(p);
+    }
     void main(){
       vec3 d=normalize(dir);
       float t=max(0.,d.y);
-      float sun=max(0.,dot(d,normalize(vec3(-.75,.85,-.55))));
-      vec3 lo=mix(vec3(.76,.844,.895),vec3(.48,.55,.61),wet);
-      vec3 hi=mix(vec3(.044,.265,.64),vec3(.166,.229,.296),wet);
-      vec3 col=mix(lo,hi,1.-exp(-3.77*t));
-      vec2 p=d.xz/(t+.04);
-      p*=vec2(2.,4.);
-      float water=t>.035?fbm(p)+fbm(p*8.0)*.12:0.;
-      float clouds=smoothstep(.51-.23*wet,.755,water);
-      vec3 white=mix(vec3(1.24,1.21,1.2),vec3(.58,.64,.675),wet);
-      col=mix(col,white,clouds*.89*smoothstep(.035,.23,t));
-      col+=vec3(1.,.83,.61)*(.7*pow(sun,12.)+2.6*pow(sun,155.))*(1.-wet);
-      // Above the highest possible ridge skip the 21 terrain samples.
-      if(d.y<.19)for(int i=0;i<3;i++){
-        float h=float(i);
-        vec2 uv=d.xz*(5.+3.*h)+h*36.;
-        float m=fbm(uv);
-        float y=(m*.17+.02-.021*h)+.015*n(uv*19.)+.004*n(uv*74.);
-        if(d.y<y){
-          vec3 stone=vec3(.253,.355,.449)-vec3(.076,.081,.075)*h;
-          stone+=vec3(.07,.069,.059)*(fbm(uv*19.+t*86.)-.4);
-          col=mix(stone,lo,clamp(.64-2.8*t+.24*wet,.15,.9));
-        }
+      float sun=max(0.,dot(d,sunDir));
+      vec3 lo=mix(horizon,vec3(.46,.535,.61),wet);
+      vec3 hi=mix(zenith,vec3(.13,.174,.22),wet);
+      vec3 col=mix(lo,hi,1.-exp(-4.2*t));
+      vec2 p=d.xz*vec2(2.65,4.)/(t+.047);
+      vec2 warp=vec2(n(p*1.65),n(p*.83+13.))-.5;
+      p+=warp*.52;
+      float water=fbm(p);
+      float clouds=smoothstep(mix(cover,.29,wet),.765,water);
+      float rim=clamp(2.8*(water-fbm(p+sunDir.xz*.38))+.47,0.,1.);
+      vec3 white=mix(vec3(.72,.765,.8),mix(rays,vec3(1.),.59)*1.3,rim);
+      white=mix(white,mix(vec3(.22,.265,.322),vec3(.58,.64,.675),rim),wet);
+      col=mix(col,white,clouds*smoothstep(.02,.18,t));
+      float glare=.39*pow(sun,8.)+.74*pow(sun,96.)+1.45*pow(sun,1200.);
+      col+=(rays*glare+vec3(3.)*smoothstep(.99990,.99995,sun))*(1.-.61*clouds)*(1.-wet);
+      if(d.y<maxY){
+        vec2 uv=vec2(atan(d.x,-d.z)*.15915494+.5,t/maxY);
+        vec4 ridge=texture2D(ridges,uv);
+        // Outside the silhouette the atlas is transparent black.
+        vec3 terrain=mix(ridge.rgb/max(ridge.a,.001),lo,.10+.13*sun+.47*wet);
+        terrain+=rays*.16*pow(sun,12.)*(1.-wet);
+        col=mix(col,terrain,ridge.a);
       }
       gl_FragColor=vec4(col,1.);
       #include <colorspace_fragment>
     }`
   }))
   sky.renderOrder=8;sky.frustumCulled=false;scene.add(sky)
-  const hemi=new T.HemisphereLight(0xfffaff,0xb6aa94,2)
-  const sun=new T.DirectionalLight(0xfff1da,2.15)
+  const hemi=new T.HemisphereLight(0xfffaff,light.ambient,2)
+  const sun=new T.DirectionalLight(light.sun,2.15)
   sun.position.set(-.75,.85,-.55);scene.add(hemi,sun)
   const count=1850, pos=new Float32Array(count*6),geo=new T.BufferGeometry()
   for(let i=0;i<pos.length;i+=6){
     const x=(Math.random()-.5)*44,z=(Math.random()-.5)*44,y=Math.random()*16
-    pos.set([x,y,z,x+.035,y-.29,z+.02],i)
+    // Both endpoints must wrap together or a drop can stretch across
+    // the view as its head crosses the edge of the camera's rain volume.
+    pos.set([x,y,z,x,y,z],i)
   }
   geo.setAttribute('position',new T.BufferAttribute(pos,3))
   const rain=new T.LineSegments(geo,new T.ShaderMaterial({
@@ -72,6 +151,7 @@ export function atmosphere(scene) {
       vec3 p=position;
       p.xz=mod(p.xz-cameraPosition.xz+22.+time*vec2(2.,1.1),44.)-22.+cameraPosition.xz;
       p.y=mod(p.y-time*16.,16.);
+      p+=mod(float(gl_VertexID),2.)*vec3(.035,-.29,.02);
       fade=.32*smoothstep(1.5,5.,distance(p,cameraPosition));
       gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
     }`,fragmentShader:`varying float fade;void main(){gl_FragColor=vec4(.78,.86,.93,fade);}`
@@ -80,11 +160,20 @@ export function atmosphere(scene) {
   return {
     set(wet){
       uniforms.wet.value=+wet;rain.visible=wet
-      scene.fog=new T.FogExp2(wet?0xabbaca:0xd4e3ec,wet?.0057:.00195)
+      scene.fog=new T.FogExp2(wet?0xabbaca:light.horizon,wet?.0057:light.fog)
+      sun.color.setHex(wet?0xe7eef9:light.sun)
+      hemi.groundColor.setHex(wet?0x959eab:light.ambient)
       scene.environmentIntensity=wet?.33:.48
       hemi.intensity=wet?1.78:1.85;sun.intensity=wet?.62:2.04
     },
-    step(dt){rain.material.uniforms.time.value+=dt}
+    step(dt){rain.material.uniforms.time.value+=dt},
+    dispose(){
+      scene.remove(sky,hemi,sun,rain)
+      sky.material.dispose();sky.geometry.dispose()
+      rain.material.dispose();geo.dispose()
+      panorama.dispose();uniforms.noisemap.value.dispose()
+      hemi.dispose();sun.dispose()
+    }
   }
 }
 

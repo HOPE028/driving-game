@@ -54,7 +54,13 @@ The local originals have not been edited or included in this repository. The fou
 
 The game uses the [2024 US GT-R NISMO specifications](https://usa.nissannews.com/en-US/releases/2024-nissan-gt-r-press-kit) for vehicle dimensions, mass, power, torque, gear ratios and redline. The model year shown in the garage identifies the physics specification. The supplied asset retains its original 2023 listing title. The [GT-R owner’s manual](https://www.nissanusa.com/content/dam/Nissan/us/manuals-and-guides/gtr/2024/2024-nissan-gtr-owner-manual.pdf#page=273) informed the front torque range.
 
-The circuit is an original flat interpretation of Tsukuba Course 2000. The layout uses the [official course specifications](https://www.tsukuba-circuit.jp/guide/course-spec.html) and [corner table](https://www.tsukuba-circuit.jp/race/circuit-trial/pdf/4_rulebook2026.pdf#page=23). The [Suzuka course guide](https://www.suzukacircuit.jp/eng/course_s/) was also reviewed when selecting the circuit. Track textures, sky, scenery and sounds are generated locally.
+## Circuits
+
+All three routes use original straight and arc geometry scaled to published distances. They are level approximations. The corner radii, scenery, sight lines, runoffs and braking markers are artistic interpretations. The game generates the buildings, artwork, textures, sky and route previews locally.
+
+- **Tsukuba Course 2000, 2.045 km.** The layout uses the [official course specifications](https://www.tsukuba-circuit.jp/guide/course-spec.html) and [corner table](https://www.tsukuba-circuit.jp/race/circuit-trial/pdf/4_rulebook2026.pdf#page=23). The [Suzuka course guide](https://www.suzukacircuit.jp/eng/course_s/) was also reviewed when selecting the circuit.
+- **Monza Grand Prix, 5.793 km.** The [circuit guide](https://www.monzanet.it/en/circuit/) and [Formula 1 circuit profile](https://www.formula1.com/en/information/italy-autodromo-nazionalemonza.FiJN1jnQlRLeHqOxIt13m) informed the straight lengths and sequence of corners.
+- **Bahrain Grand Prix, 5.412 km.** See the [track specifications](https://www.bahraingp.com/corporate-sales/track-hire/) and [Formula 1 circuit profile](https://www.formula1.com/en/information/bahrain-bahrain-international-circuit-sakhir.2CaIdaOTCgQ3Yfnb37NmSS). The [BIC tower](https://www.bahraingp.com/blog/news/f1-fans-first-to-witness-bahrains-iconic-bic-tower-in-a-whole-new-light/) inspired the eight-storey landmark at the end of pit lane.
 
 ## Software
 

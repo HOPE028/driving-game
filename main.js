@@ -5,6 +5,8 @@ import {Hardware} from './controls.js'
 import {loadVehicle,finishes,contactShadow} from './vehicle-view.js'
 import {showroom} from './showroom.js'
 import {createWorld,Driving} from './driving.js'
+import {setupTracks,displayTrack} from './track-menu.js'
+import {trackInfo} from './tracks.js'
 import {Race} from './race.js'
 import {lapTime} from './session.js'
 
@@ -19,8 +21,9 @@ function label(id,v){
 }
 const canvas=el('view'),menu=el('menu'),sound=new MotorAudio()
 const shiftDefaults={shiftUp:'K',shiftDown:'J'}
-const prefs={audio:true,abs:true,tc:true,rain:false,ghost:true,camera:'chase',graphics:'adaptive',transmission:'auto',paint:0,frameRate:false,car:0,...shiftDefaults}
+const prefs={track:'tsukuba',audio:true,abs:true,tc:true,rain:false,ghost:true,camera:'chase',graphics:'adaptive',transmission:'auto',paint:0,frameRate:false,car:0,...shiftDefaults}
 try{Object.assign(prefs,JSON.parse(localStorage.getItem('apex.prefs.2')))}catch{}
+if(!trackInfo(prefs.track))prefs.track='tsukuba'
 function save(){try{localStorage.setItem('apex.prefs.2',JSON.stringify(prefs))}catch{}}
 let renderer,studio,world,game,view,studioShadow,race
 let dirty=true,mode='loading',panel='',last=0,scale=1,showUntil=0,driver
@@ -115,6 +118,9 @@ async function chooseCar(index){
   document.querySelector('.nismo').hidden=!nismo
   game=new Driving(world,view,spec,sound,notify)
   paint(prefs.paints[spec.id]);applySettings()
+  warmup()
+}
+function warmup(){
   // Warm the road and smoke programs under the loading screen. Switching
   // from the material preview should not hitch the first use of Space.
   renderer.toneMapping=T.NoToneMapping
@@ -125,6 +131,11 @@ async function chooseCar(index){
   game.ghost.group.position.set(0,0,-8)
   game.ghost.group.visible=true
   renderer.render(world.scene,world.camera)
+  // Rendering to a mirror texture uses a different output colour space.
+  // Prepare the rear-view ghost and tire plume before the first slide or pass.
+  game.ghost.group.position.z=10
+  world.rear.invalidate()
+  world.rear.update(renderer,world,view,game.car,0,game.cockpit)
   game.ghost.group.visible=false
   // Include the alternate view's glass and gauges in the warm-up. Avoid a
   // first-use shader compile in the middle of a timed lap.
@@ -137,6 +148,7 @@ async function chooseCar(index){
 }
 function garage(){
   if(race.active)race.close()
+  restoreTrack()
   closeAll()
   game.trial.reset();view.reset();view.driving(false);view.cockpit(false);view.pose(game.car,0)
   studio.scene.add(view.root,studioShadow)
@@ -208,7 +220,7 @@ function action(name){
   if(mode==='garage'){
     if(name==='lobby'){
       if(prefs.audio)sound.unlock()
-      race.net.open({car:game.car.spec.id,paint:prefs.paint,rain:prefs.rain})
+      race.net.open({track:prefs.track,car:game.car.spec.id,paint:prefs.paint,rain:prefs.rain})
     }
     if(name==='start')start()
     return
@@ -232,17 +244,22 @@ function action(name){
   }
 }
 
-function mapSetup(){
-  // Rotate the north-south back straight into a landscape outline.
-  const p=world.track.centerline.map(q=>[-q.z,q.x])
-  const xs=p.map(q=>q[0]),ys=p.map(q=>q[1])
-  const l=Math.min(...xs)-30,t=Math.min(...ys)-30
-  for(const svg of all('.map')){
-    svg.setAttribute('viewBox',[l,t,Math.max(...xs)-l+30,Math.max(...ys)-t+30].join(' '))
-    svg.querySelector('path').setAttribute('d','M'+p.map(q=>q.map(Math.round).join(',')).join(' ')+'Z')
-  }
-  driver=document.querySelector('#mapbox circle')
-  label('lapLength',world.track.length)
+function changeTrack(id){
+  if(world.track.id===id)return
+  game.changeTrack(id)
+  displayTrack(world.track)
+}
+function restoreTrack(){changeTrack(prefs.track)}
+async function selectTrack(id){
+  closeAll()
+  if(prefs.track===id)return
+  setMode('loading')
+  label('loadText','PREPARING '+trackInfo(id).name.toUpperCase())
+  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
+  changeTrack(id)
+  prefs.track=id
+  save()
+  warmup()
 }
 function inputs(){
   const keys={KeyC:'camera',KeyM:'transmission',KeyR:'reset',KeyH:'controls',Escape:'pause',KeyP:'pause',Enter:'start'}
@@ -433,9 +450,12 @@ function frame(now){
 async function init(){
   renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
   studio=showroom(renderer);studioShadow=contactShadow()
-  world=createWorld(renderer)
-  race=new Race(world,openPanel,start)
-  mapSetup();inputs()
+  world=createWorld(renderer,prefs.track)
+  race=new Race(world,openPanel,start,changeTrack,restoreTrack)
+  driver=document.querySelector('#mapbox circle')
+  setupTracks(selectTrack)
+  displayTrack(world.track)
+  inputs()
   await chooseCar(prefs.car)
   const openInvitation=()=>{
     if(mode==='garage'&&!menu.open&&location.hash.startsWith('#race='))action('lobby')

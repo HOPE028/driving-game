@@ -1,11 +1,11 @@
-// Keep the existing per-car, per-weather storage key and a single best ghost.
+// Keep the original Tsukuba keys and one best ghost per car, circuit and condition.
 // Only the small timing entries are repeated for the rest of the leaderboard.
 export const lapLimit = 10
 const validTime = t => Number.isFinite(t) && t > 0
 
 export class LapRecords {
-  constructor(carId) {
-    this.prefix = 'apex.2.' + carId + '.tsukuba.'
+  constructor(carId,trackId='tsukuba') {
+    this.prefix = 'apex.2.' + carId + '.' + trackId + '.'
     this.temporary = new Map()
   }
 

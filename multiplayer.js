@@ -1,3 +1,4 @@
+import {trackInfo} from './tracks.js'
 import { DirectLink, RoomLink, roomServer } from './race-link.js'
 export { roomServer, inviteURL, inviteCode } from './race-link.js'
 
@@ -48,6 +49,8 @@ export class Lobby {
     this.close()
     this.info = player(info)
     if (!this.info) throw Error('Select a car and paint first.')
+    this.track = host ? (info.track??'tsukuba') : null
+    if (host && !trackInfo(this.track)) throw Error('Unknown circuit.')
     this.host = host
     this.seat = host ? 0 : null
     this.players = new Map(host ? [[0,this.info]] : [])
@@ -145,7 +148,7 @@ export class Lobby {
     if (!this.lastSeen.size) return this.waitForDrivers()
     const players = Array.from(this.players, ([seat,info]) => ({seat,...info}))
     for (const seat of this.players.keys()) {
-      if (seat) this.link.send({type:'roster',revision:this.revision,seat,players},seat)
+      if (seat) this.link.send({type:'roster',revision:this.revision,seat,players,track:this.track},seat)
     }
     this.loadCars()
   }
@@ -153,6 +156,7 @@ export class Lobby {
     if (!Number.isSafeInteger(m.revision) || m.revision<=this.revision || !guestSeat(m.seat) ||
         (this.seat!==null && this.seat!==m.seat) || !Array.isArray(m.players) ||
         m.players.length<2 || m.players.length>3) return
+    if (!trackInfo(m.track) || (this.track && m.track!==this.track)) return
     const roster = new Map()
     for (const item of m.players) {
       const info = player(item)
@@ -162,6 +166,7 @@ export class Lobby {
     if (!roster.has(0) || !roster.has(m.seat)) return
     const own = roster.get(m.seat)
     if (own.car!==this.info.car || own.paint!==this.info.paint) return
+    this.track = m.track
     this.seat = m.seat
     this.revision = m.revision
     this.connected = false
@@ -177,6 +182,9 @@ export class Lobby {
     this.status('connecting','Loading cars…')
     this.timeout(90000,'A driver took too long to load. Try again.')
     try {
+      // Load the host's track before acknowledging the roster. The stage
+      // change is synchronous and idempotent on subsequent revisions.
+      this.events.onTrack?.(this.track)
       for (const [seat,info] of this.players) {
         if (seat===this.seat || this.loads.has(seat)) continue
         this.loads.set(seat,Promise.resolve(this.events.onPeer?.(info,seat)))

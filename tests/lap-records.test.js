@@ -59,6 +59,19 @@ test('a legacy personal best keeps its original ghost and unknown date', () => {
   assert.deepEqual(saved.frames, frames)
 })
 
+test('each circuit keeps its own times and ghost under the same car and weather', () => {
+  const runs = [['tsukuba', 83], ['monza', 112], ['bahrain', 127]]
+  for (const [track, time] of runs)
+    new LapRecords('r35', track).add(false, time, [0, -time, 5])
+  for (const [track, time] of runs) {
+    const records = new LapRecords('r35', track)
+    assert.deepEqual(records.leaderboard('all').laps.map(lap => lap.time), [time])
+    assert.deepEqual(records.read(false).frames, [0, -time, 5])
+  }
+  assert.equal(JSON.parse(localStorage.getItem('apex.2.r35.tsukuba.dry')).time, 83)
+  assert.deepEqual(new LapRecords('r35').read(false).frames, [0, -83, 5])
+})
+
 test('a full browser store still allows timing and ranking in memory', () => {
   const records = new LapRecords('r35')
   records.add(false, 93, [])

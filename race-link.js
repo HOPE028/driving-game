@@ -5,7 +5,7 @@ import { Relay, handshake } from './race-relay.js'
 export const roomServer = !!globalThis.document?.querySelector('meta[name="apex-lobby"]')
 export function inviteURL(code) {
   const url = new URL(location.pathname,location.origin)
-  url.search = '?v=velocity1'
+  url.search = '?v=circuits1'
   url.hash = 'race=' + code
   return url.href
 }
@@ -17,7 +17,7 @@ export function inviteCode(value = location.href) {
   return /^\d{6}$/.test(code) ? code : ''
 }
 
-const namespace = 'apex-tsukuba-v3-'
+const namespace = 'apex-circuits-v4-'
 const unavailable = 'Lobby unavailable. Check the code or ask your friend for a new one.'
 const relayError = 'Both connection paths failed. Check that secure WebSockets are allowed and retry.'
 const offline = 'Could not reach the lobby service. Check your connection and retry.'

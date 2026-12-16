@@ -34,7 +34,14 @@ function surfaceGrip(track,road,car){
 export class TimeTrial {
   constructor(car,track,hit,finish){
     this.car=car;this.track=track;this.hit=hit;this.finish=finish
-    this.records=new LapRecords(car.spec.id)
+    this.saves=new Map()
+    this.setTrack(track)
+  }
+  setTrack(track){
+    this.track=track
+    const id=track.id??'tsukuba'
+    if(!this.saves.has(id))this.saves.set(id,new LapRecords(this.car.spec.id,id))
+    this.records=this.saves.get(id)
     this.reset()
   }
   reset(duel=false){

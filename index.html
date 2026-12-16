@@ -5,32 +5,38 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Velocity · Tsukuba Circuit</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23ff313b' d='M1 21L8 3h6L7 21zm9 0 7-18h6l-7 18z'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=velocity1">
+<link rel="stylesheet" href="style.css?v=circuits1">
 <link rel="stylesheet" href="controls.css">
-<link rel="stylesheet" href="race-menu.css?v=motion1">
+<link rel="stylesheet" href="race-menu.css?v=circuits1">
+<link rel="stylesheet" href="tracks.css?v=circuits1">
 <script type="importmap">
 {"imports":{
   "three":"./vendor/three.module.min.js",
-  "./standings.js":"./standings.js?v=motion1",
-  "./rival-motion.js":"./rival-motion.js?v=motion1",
-  "./race.js":"./race.js?v=motion1",
-  "./race-menu.js":"./race-menu.js?v=velocity1",
-  "./race-relay.js":"./race-relay.js?v=motion1",
-  "./race-link.js":"./race-link.js?v=velocity1",
-  "./multiplayer.js":"./multiplayer.js?v=motion1",
-  "./wet-weather.js":"./wet-weather.js?v=fleet1",
-  "./cars.js":"./cars.js?v=fleet1",
-  "./vehicle-view.js":"./vehicle-view.js?v=fleet1",
-  "./optics.js":"./optics.js?v=velocity1",
-  "./scenery.js":"./scenery.js?v=velocity1",
-  "./circuit.js":"./circuit.js?v=velocity1",
-  "./effects.js":"./effects.js?v=fleet1",
-  "./surface-audio.js":"./surface-audio.js?v=fleet1",
-  "./audio.js":"./audio.js?v=fleet1",
-  "./physics.js":"./physics.js?v=fleet1",
-  "./session.js":"./session.js?v=fleet1",
-  "./driving.js":"./driving.js?v=fleet1",
-  "./layout.js":"./layout.js?v=fleet1"
+  "./standings.js":"./standings.js?v=circuits1",
+  "./rival-motion.js":"./rival-motion.js?v=circuits1",
+  "./race.js":"./race.js?v=circuits1",
+  "./race-menu.js":"./race-menu.js?v=circuits1",
+  "./race-relay.js":"./race-relay.js?v=circuits1",
+  "./race-link.js":"./race-link.js?v=circuits1",
+  "./multiplayer.js":"./multiplayer.js?v=circuits1",
+  "./wet-weather.js":"./wet-weather.js?v=circuits1",
+  "./cars.js":"./cars.js?v=circuits1",
+  "./vehicle-view.js":"./vehicle-view.js?v=circuits1",
+  "./optics.js":"./optics.js?v=circuits1",
+  "./scenery.js":"./scenery.js?v=circuits1",
+  "./circuit.js":"./circuit.js?v=circuits1",
+  "./effects.js":"./effects.js?v=circuits1",
+  "./surface-audio.js":"./surface-audio.js?v=circuits1",
+  "./audio.js":"./audio.js?v=circuits1",
+  "./physics.js":"./physics.js?v=circuits1",
+  "./session.js":"./session.js?v=circuits1",
+  "./driving.js":"./driving.js?v=circuits1",
+  "./landmarks.js":"./landmarks.js?v=circuits1",
+  "./routes.js":"./routes.js?v=circuits1",
+  "./tracks.js":"./tracks.js?v=circuits1",
+  "./track-menu.js":"./track-menu.js?v=circuits1",
+  "./lap-records.js":"./lap-records.js?v=circuits1",
+  "./layout.js":"./layout.js?v=circuits1"
 }}
 </script>
 </head>
@@ -90,8 +96,11 @@
   </section>
   <div id="orbitHint"><svg><use href="#turn"/></svg>Drag to rotate</div>
   <footer>
-    <svg class="map" aria-label="Course outline"><path/><circle r="6"/></svg>
-    <div class="course"><div><i class="flag"></i> Tsukuba Circuit</div><small>Course 2000 <span>·</span> 2.045 km</small></div>
+    <button id="chooseTrack" data-open="tracks" aria-haspopup="dialog" title="Change circuit">
+      <svg class="map" aria-hidden="true"><path/><circle/></svg>
+      <span class="course"><span><i class="flag"></i><span data-track-name>Tsukuba Circuit</span></span><small id="trackDetail"></small></span>
+      <svg class="selectArrow" aria-hidden="true"><use href="#go"/></svg>
+    </button>
     <button id="weather" title="Change weather"><svg><use href="#sun"/></svg><span>Clear</span><b>⌄</b></button>
     <div class="flex"></div>
     <button id="multiplayer" data-action="lobby"><svg><use href="#race"/></svg><span id="lobbyText">Multiplayer</span></button>
@@ -132,7 +141,7 @@
   <div id="duel" hidden>
     <div id="countdown" role="status"></div>
     <div id="result" hidden>
-      <div class="small">Tsukuba &nbsp; / &nbsp; 1 Lap</div>
+      <div class="small"><span id="resultTrack">Tsukuba</span> &nbsp; / &nbsp; 1 Lap</div>
       <h2 id="resultTitle" role="status"></h2>
       <div id="resultTimes"></div>
       <button data-action="garage">Garage</button>
@@ -159,8 +168,12 @@
 </main>
 <dialog id="menu">
   <button id="dismiss" aria-label="Close"><svg><use href="#close"/></svg></button>
+  <section id="tracksPanel" hidden>
+    <h2>Choose a circuit</h2>
+    <div id="trackOptions"></div>
+  </section>
   <section id="pausePanel">
-    <div class="small">Tsukuba Circuit</div>
+    <div class="small" data-track-name>Tsukuba Circuit</div>
     <h2>Paused</h2>
     <button class="primary" data-action="start">Resume <svg><use href="#go"/></svg></button>
     <button data-action="reset">Restart run <kbd>R</kbd></button>
@@ -170,7 +183,7 @@
     <button data-action="garage">Back to garage</button>
   </section>
   <section id="timesPanel">
-    <div class="small"><i class="flag"></i> Tsukuba Circuit</div>
+    <div class="small"><i class="flag"></i> <span data-track-name>Tsukuba Circuit</span></div>
     <h2>Lap times</h2>
     <div id="timesCar"></div>
     <div class="timesFilter" role="group" aria-label="Filter lap times by weather">
@@ -179,7 +192,7 @@
       <button data-condition="wet"><svg><use href="#rain"/></svg>Rain</button>
     </div>
     <div id="timesEmpty">
-      <svg class="map" aria-label="Tsukuba outline"><path/></svg>
+      <svg class="map" aria-label="Circuit outline"><path/></svg>
       <strong>No lap times yet</strong>
       <p>Complete a lap in the direction of the circuit to set a time. Trips onto grass and sand count.</p>
     </div>
@@ -233,10 +246,10 @@
     <p><a href="https://sketchfab.com/3d-models/lamborghini-aventador-with-interior-36eb1fa54a0d4be695d4cd90c30f4ff1" target="_blank" rel="noopener">Aventador with Interior</a> by BlackCube, listed CC BY 4.0. Exterior by 3Duae (now SDC PERFORMANCE), CC BY-NC 4.0. Interior credited to ultramirage10, source unavailable and permissions unverified.</p>
     <p><a href="https://sketchfab.com/3d-models/2023-porsche-911-gt3-rs-27-carrera-tribute-992-f17a982d5d8a4d97baef4b00b51a4e9a" target="_blank" rel="noopener">911 GT3 RS Carrera Tribute</a> by Ddiaz Design, CC BY-NC-SA 4.0. Credits GM25 and a CSR2 game model. Underlying rights unverified.</p>
     <p>Noncommercial use only for the four additional cars. Adapted for real-time rendering with simplified meshes, revised materials, steering, animated wheels and damage. Attribution alone does not establish permission to redistribute.</p>
-    <p>The circuit is an original interpretation of Tsukuba Course 2000. Built with Blender and Three.js.</p>
+    <p>The circuits are original interpretations of Tsukuba Course 2000, Monza and Bahrain. Built with Blender and Three.js.</p>
     <a href="CREDITS.md" target="_blank">Full credits and technical references</a>
   </section>
 </dialog>
-<script type="module" src="main.js?v=motion1"></script>
+<script type="module" src="main.js?v=circuits1"></script>
 </body>
 </html>

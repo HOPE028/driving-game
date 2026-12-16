@@ -80,7 +80,7 @@ test('a late online registration cannot publish a code after leaving', async t =
 
 // Run real Lobby instances against queued, in-memory data channels. Guests
 // have no route to each other. A host broadcast reaches both live guests.
-async function room(t, load) {
+async function room(t, load, track) {
   const links=[], live=new Set(), queue=[]
   let clock=1000
   t.mock.method(performance,'now',()=>clock)
@@ -94,8 +94,9 @@ async function room(t, load) {
     for (const seat of targets) queue.push({from,seat,packet:structuredClone(packet)})
   })
   t.mock.method(DirectLink.prototype,'lock',function(){ this.locked=true })
-  const logs=[0,1,2].map(()=>({loads:[],states:[],starts:[],removed:[]}))
+  const logs=[0,1,2].map(()=>({tracks:[],loads:[],states:[],starts:[],removed:[]}))
   const drivers=logs.map((log,index)=>new Lobby({
+    onTrack:id=>log.tracks.push(id),
     onPeer:(info,seat)=>{
       log.loads.push({seat,...info})
       return load?.(index,seat)
@@ -106,8 +107,8 @@ async function room(t, load) {
   }))
   const [host,first,second]=drivers
   t.after(()=>drivers.forEach(lobby=>lobby.close()))
-  const code=await host.create({car:'r35',paint:0,rain:true})
-  await first.join(code,{car:'gt3rs',paint:1,rain:false})
+  const code=await host.create({car:'r35',paint:0,rain:true,track})
+  await first.join(code,{car:'gt3rs',paint:1,rain:false,track:'bahrain'})
   await second.join(code,{car:'countach',paint:2,rain:false})
   function arrive(seat) {
     live.add(seat)
@@ -143,6 +144,35 @@ async function room(t, load) {
 
 const state={x:4,z:-50,yaw:1,lap:1,speed:27,elapsed:1,distance:30}
 const finish={...state,elapsed:90,distance:2045,finished:true}
+
+test('all three drivers load the host circuit before starting, including a late joiner', async t => {
+  const {drivers,logs,arrive,flush,start}=await room(t,null,'monza')
+  arrive(1)
+  await flush()
+  arrive(2)
+  await flush()
+  for (const [i,driver] of drivers.entries()) {
+    assert.equal(driver.track,'monza')
+    assert.deepEqual([...new Set(logs[i].tracks)],['monza'])
+  }
+  await start()
+})
+
+test('hosts and guests reject unknown circuits before loading a lobby', async t => {
+  const {host,first,logs,arrive,flush,queue}=await room(t)
+  await assert.rejects(new Lobby().create({car:'r35',paint:0,track:'unknown'}),/Unknown circuit/)
+  arrive(1)
+  const {packet,from}=queue.shift()
+  host.receive(packet,from)
+  const roster=queue[0].packet
+  assert.equal(roster.type,'roster')
+  first.receive({...roster,track:'unknown'},0)
+  assert.equal(first.revision,0)
+  assert.deepEqual(logs[1].tracks,[])
+  await flush()
+  assert.equal(first.track,'tsukuba')
+  assert.ok(host.canStart)
+})
 
 test('a pair can start once both cars load, with the weather chosen by the host', async t => {
   let loaded

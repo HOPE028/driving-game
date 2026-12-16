@@ -1,6 +1,6 @@
-# Velocity · Tsukuba Circuit
+# Velocity
 
-[Play in a WebGL 2 browser](https://hope028.github.io/driving-game/?v=velocity1). Choose a Nissan GT-R NISMO, Ferrari LaFerrari, Lamborghini Countach LPI 800-4, Lamborghini Aventador SVJ or Porsche 911 GT3 RS. Race your ghost or up to two friends on a 2.045 km interpretation of Tsukuba Course 2000.
+[Play in a WebGL 2 browser](https://hope028.github.io/driving-game/?v=circuits1). Choose a Nissan GT-R NISMO, Ferrari LaFerrari, Lamborghini Countach LPI 800-4, Lamborghini Aventador SVJ or Porsche 911 GT3 RS. Race your ghost or up to two friends on one of three circuits.
 
 **Noncommercial car assets.** See [credits, source links, modifications and license terms](CREDITS.md) before using the models. Redistribution rights are unresolved for the GT-R's Assoluto Racing source, the Aventador interior and the Porsche's CSR2 base. The Aventador exterior carries a noncommercial restriction. The Ferrari and Porsche adaptations carry ShareAlike terms.
 
@@ -10,7 +10,17 @@ For a local session, run `python3 -m http.server 8085 --bind 127.0.0.1` from the
 
 Use **Change car** or the adjacent arrows to select a model. The game remembers your last selection and the paint for each car. Drag the car in the garage to orbit it, scroll to zoom, choose a paint finish and click the weather control to switch between clear skies and rain. The sliders button opens settings. Select **Drive** or press **W** to launch. The lap clock starts at the first pedal input.
 
-**Multiplayer** · Choose a car and select **Multiplayer → Create lobby**. Send the same six-digit code or **Copy link** invitation to one or two friends. A link joins automatically with their last selected car. They can also enter the code in **Multiplayer** and press **Join**. The host sets the weather and can start with two or three drivers. Race one lap without contact. The leaderboard below the timer shows live positions, speeds and gaps to the leader. The host can start a rematch after everyone finishes. Press Esc to leave. Friends who cannot connect directly use an encrypted WebSocket relay automatically. For a trusted local network, run `npm run lobby`. See [connection instructions and limitations](MULTIPLAYER.md).
+**Choose a circuit** by clicking the map or circuit name at the lower left of the garage. The game remembers your last solo circuit. Each course has its own times and ghosts for each car and weather condition.
+
+| Circuit | Lap | Driving notes |
+| --- | ---: | --- |
+| Tsukuba Course 2000, Japan | 2.045 km | Link the hairpins, pass under the yellow arch and carry speed through the long final bend. |
+| Monza Grand Prix, Italy | 5.793 km | Watch the braking boards. The long forest straights lead into tight chicanes. |
+| Bahrain Grand Prix, Sakhir | 5.412 km | Brake early for the tight switchbacks. Beyond the kerbs, loose sand reduces grip. |
+
+The courses are original flat interpretations scaled to the published lap lengths. See [circuit references](CREDITS.md#circuits).
+
+**Multiplayer** · Choose a car and select **Multiplayer → Create lobby**. Send the same six-digit code or **Copy link** invitation to one or two friends. A link joins automatically with their last selected car. They can also enter the code in **Multiplayer** and press **Join**. The host chooses the circuit and weather before creating the lobby and can start with two or three drivers. Race one lap without contact. The leaderboard below the timer shows live positions, speeds and gaps to the leader. The host can start a rematch after everyone finishes. Press Esc to leave. Friends who cannot connect directly use an encrypted WebSocket relay automatically. For a trusted local network, run `npm run lobby`. See [connection instructions and limitations](MULTIPLAYER.md).
 
 | Action | Keyboard | Standard gamepad |
 | --- | --- | --- |
@@ -52,7 +62,7 @@ Use **Change car** or the adjacent arrows to select a model. The game remembers 
 
 **Timed laps.** Complete a full circuit and cross the line going forward. Grass, sand, wall contact and spins all count. Driving 3 m back along the course disqualifies the current lap, whether you use reverse or turn around. A brief rollback is fine. The next lap starts at the line. R restarts the run and clears damage and skid marks while keeping saved times.
 
-**Lap times.** Open the trophy in the garage or **Lap times** in the pause menu. See your 10 fastest laps for the selected car, with the gap to first place, weather and date. Choose **All**, **Clear** or **Rain**. The garage starts with all weather and the pause menu starts with the current conditions. The finish notification and the ghost use your ranking for the current conditions. Only the fastest lap in each condition keeps its 10 Hz ghost.
+**Lap times.** Open the trophy in the garage or **Lap times** in the pause menu. See your 10 fastest laps for the selected car and circuit, with the gap to first place, weather and date. Choose **All**, **Clear** or **Rain**. The garage starts with all weather and the pause menu starts with the current conditions. The finish notification and the ghost use your ranking for the current conditions. Only the fastest lap in each condition keeps its 10 Hz ghost.
 
 Times stay in this browser profile on this device. The local server and the public site have separate records. Clearing site data removes them. Previous personal bests carry over with a dash in the date column because the old game did not record dates. If storage is full or blocked, new results stay in memory until you leave the game.
 

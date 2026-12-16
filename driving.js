@@ -8,11 +8,11 @@ import {Vehicle} from './physics.js'
 import {RideMotion} from './motion.js'
 import {Afterfire} from './afterfire.js'
 
-export function createWorld(renderer){
+export function createWorld(renderer,trackId='tsukuba'){
   const scene=new T.Scene()
   scene.environment=environment(renderer,false)
   const camera=new T.PerspectiveCamera(57,innerWidth/innerHeight,.12,1150)
-  const track=createCircuit(scene),weather=atmosphere(scene),tires=tireEffects(scene)
+  const track=createCircuit(scene,trackId),weather=atmosphere(scene,trackId),tires=tireEffects(scene)
   const rear=rearView(),sun=sunShadow()
   scene.add(sun.mesh)
   return {renderer,scene,camera,track,weather,tires,rear,sun}
@@ -88,6 +88,18 @@ export class Driving {
     this.replay={}
     this.shadow=contactShadow()
   }
+  changeTrack(id){
+    const world=this.world
+    if(world.track.id===id)return
+    // Retain the current car, mirrors, camera, tire effects and renderer.
+    // Only the active circuit owns scenery and reflection resources.
+    world.track.dispose()
+    world.weather.dispose()
+    world.renderer.renderLists.dispose()
+    world.track=createCircuit(world.scene,id)
+    world.weather=atmosphere(world.scene,id)
+    this.trial.setTrack(world.track)
+  }
   dispose(){
     this.view.dispose()
     this.shadow.removeFromParent()
@@ -100,6 +112,8 @@ export class Driving {
   }
   start(options){
     const {scene,track,tires,weather}=this.world
+    // The grid coordinates are shared, but the scenery behind the car changes.
+    this.world.rear.invalidate()
     this.car.wetness=options.rain?1:0
     this.duel=!!options.duel
     this.trial.reset(this.duel);this.view.reset();tires.reset();this.fire.reset()

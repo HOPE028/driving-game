@@ -7,6 +7,7 @@ export function rearView(){
   const camera=new T.PerspectiveCamera(78,16/9,.1,1100)
   let lastYaw=999,lastX=999,lastZ=999,elapsed=1
   return {target,
+    invalidate(){lastYaw=Infinity;elapsed=1},
     update(renderer,world,view,car,dt,cockpit){
       elapsed+=dt
       const interval=cockpit?(world.economy?.09:.064):(world.economy?.16:.11)

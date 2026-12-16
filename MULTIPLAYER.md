@@ -1,10 +1,10 @@
 # Two or three drivers
 
-Each driver picks a car and paint in the garage. The host picks the weather. Race one standing-start lap of Tsukuba with no car contact. The translucent leaderboard below the timer highlights your row in red. Cars are ordered by progress around the lap. Speeds are in km/h and gaps show distance behind the leader. FIN means finished, INV means invalid lap and DNF means the driver left. The fastest valid lap wins. Results are separate from solo times and ghosts.
+Each driver picks a car and paint in the garage. The host picks the circuit and weather in the garage. Each guest automatically loads that course before the ready screen. Race one standing-start lap with no car contact. Leaving the lobby restores your own circuit. The translucent leaderboard below the timer highlights your row in red. Cars are ordered by progress around the lap. Speeds are in km/h and gaps show distance behind the leader. FIN means finished, INV means invalid lap and DNF means the driver left. The fastest valid lap wins. Results are separate from solo times and ghosts.
 
 ## Play over the internet
 
-1. Everyone should open the [current game](https://hope028.github.io/driving-game/?v=velocity1). Refresh any older tabs. Codes from the earlier two-player build are incompatible.
+1. Everyone should open the [current game](https://hope028.github.io/driving-game/?v=circuits1). Refresh older tabs and create a fresh lobby. Codes from the single-circuit build are incompatible.
 2. The host selects **Multiplayer → Create lobby**. Share the same six digits or **Copy link** invitation with one or two friends. On supported devices, **Share** opens the system share sheet.
 3. Open the link to join automatically with your last car and paint. To change cars first, choose a car in the garage, open **Multiplayer**, type the code or paste the link and select **Join**.
 4. The host can select **Start race** after one friend is ready or wait for the second. The invitation stays available while there is a free seat. The grid locks at the first start. Keep game tabs visible because the race clock keeps running in the background.

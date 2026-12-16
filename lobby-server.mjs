@@ -12,11 +12,11 @@ const root = realpathSync(fileURLToPath(new URL('.', import.meta.url)))
 const html = readFileSync(resolve(root, 'index.html'), 'utf8').replace('<head>', '<head>\n<meta name="apex-lobby">')
 const types = {'.css':'text/css', '.js':'text/javascript', '.glb':'model/gltf-binary', '.md':'text/plain; charset=utf-8'}
 const allowed = new Set([
-  'CREDITS.md', 'VEHICLES.md', 'MULTIPLAYER.md', 'style.css', 'controls.css', 'race-menu.css',
+  'CREDITS.md', 'VEHICLES.md', 'MULTIPLAYER.md', 'style.css', 'controls.css', 'race-menu.css', 'tracks.css',
   'vendor/three.core.min.js','vendor/three.module.min.js','vendor/loaders/GLTFLoader.js',
   'vendor/utils/SkeletonUtils.js','vendor/utils/BufferGeometryUtils.js',
   ...['afterfire','audio','audio-nodes','cars','circuit','controls','driving','effects','exhaust','lap-records',
-    'layout','main','motion','multiplayer','optics','physics','race-link','race-relay','race-menu','race','rival-motion','standings',
+    'layout','main','motion','multiplayer','optics','physics','race-link','race-relay','race-menu','race','rival-motion','standings','routes','tracks','track-menu','landmarks',
     'scenery','session','showroom','supplied-car','supplied-wheels','surface-audio','tire-plume',
     'vehicle-view','wet-weather'].map(name => name+'.js'),
   ...CARS.map(car=>car.model.replace(/^\.\//,'')).filter(path=>/^(?:models\/)?[\w.-]+\.glb$/.test(path))
