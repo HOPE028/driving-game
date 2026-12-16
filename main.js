@@ -21,6 +21,8 @@ function label(id,v){
   else e.textContent=text
 }
 const canvas=el('view'),menu=el('menu'),sound=new MotorAudio()
+const hudPanel=el('hud'),tipKeys=all('#tips kbd')
+const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)')
 const shiftDefaults={shiftUp:'K',shiftDown:'J'}
 const prefs={track:'tsukuba',audio:true,abs:true,tc:true,rain:false,ghost:true,camera:'chase',graphics:'adaptive',transmission:'auto',paint:0,frameRate:false,car:0,...shiftDefaults}
 try{Object.assign(prefs,JSON.parse(localStorage.getItem('apex.prefs.2')))}catch{}
@@ -34,7 +36,15 @@ const held=new Set()
 prefs.paints={r35:prefs.paint,laferrari:4,countach:1,aventador:5,gt3rs:1,...prefs.paints}
 const hardware=new Hardware(el('hardware'),action)
 function notify(message,seconds=1.6){
-  label('notice',message);showUntil=performance.now()+seconds*1000
+  const notice=el('notice')
+  notice.replaceChildren()
+  showUntil=0
+  if(!message)return
+  const text=document.createElement('span')
+  text.textContent=message
+  text.style.setProperty('--duration',seconds+'s')
+  notice.append(text)
+  showUntil=performance.now()+seconds*1000
 }
 function resize(){
   // Bound the pixel budget on Retina and 4K panels independently of CSS layout.
@@ -65,9 +75,12 @@ function applySettings(){
   }
   for(const key of ['audio','abs','tc','ghost','frameRate'])el(key).checked=prefs[key]
   el('fps').hidden=!prefs.frameRate
-  el('weather').classList.toggle('wet',prefs.rain)
-  el('weather').querySelector('use').setAttribute('href',prefs.rain?'#rain':'#sun')
-  el('weather').querySelector('span').textContent=prefs.rain?'Rain':'Clear'
+  const weather=el('weather'),condition=prefs.rain?'Rain':'Clear'
+  weather.classList.toggle('wet',prefs.rain)
+  weather.title=prefs.rain?'Switch to clear weather':'Switch to rain'
+  weather.ariaLabel=condition+'. '+weather.title
+  weather.querySelector('use').setAttribute('href',prefs.rain?'#rain':'#sun')
+  weather.querySelector('span').textContent=condition
   if(mode==='drive')game.configure({...prefs,ghost:prefs.ghost&&!race.active})
   save();syncAudio()
 }
@@ -154,6 +167,7 @@ function garage(){
   game.trial.reset();view.reset();view.driving(false);view.cockpit(false);view.pose(game.car,0)
   studio.scene.add(view.root,studioShadow)
   renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=.83
+  el('garage').classList.toggle('returning',mode==='drive')
   setMode('garage')
 }
 function start(duelRain,raceLaps){
@@ -189,8 +203,19 @@ function showTimes(condition){
   label('timesCount',count>laps.length?'Top '+laps.length+' of '+count+' laps':count+' timed lap'+(count===1?'':'s'))
   label('timesStorage',temporary?'Session only · Storage unavailable':'Local to this browser')
 }
+// Only refresh the key hints when inputs or visibility change.
+function syncTips(){
+  if(mode!=='drive'||mobile||hudPanel.dataset.hints==='off')return
+  for(const key of tipKeys){
+    const code=key.textContent==='Space'?'Space':'Key'+key.textContent
+    key.classList.toggle('held',held.has(code)||held.has(key.dataset.arrow))
+  }
+}
+function clearKeys(){
+  held.clear();syncTips()
+}
 function openPanel(id){
-  held.clear();mobile?.clear()
+  clearKeys();mobile?.clear()
   if(panel==='steering')mobile.cancel()
   panel=id
   if(id==='times')showTimes(mode==='garage'?'all':game.car.wetness?'wet':'dry')
@@ -204,7 +229,7 @@ function closeAll(){
   mobile?.clear()
   if(menu.open)menu.close()
   if(hardware.recording)hardware.cancel()
-  panel='';held.clear();last=0;syncAudio()
+  panel='';clearKeys();last=0;syncAudio()
 }
 function back(){
   if(panel==='credits')openPanel('settings')
@@ -275,7 +300,7 @@ async function selectTrack(id){
   warmup()
 }
 function inputs(){
-  mobile=mobileControls(()=>{held.clear();last=0;syncAudio()})
+  mobile=mobileControls(()=>{clearKeys();last=0;syncAudio()})
   for(const b of all('[data-steering]'))b.onclick=()=>setupSteering()
   const keys={KeyC:'camera',KeyM:'transmission',KeyR:'reset',KeyH:'controls',Escape:'pause',KeyP:'pause',Enter:'start'}
   const driveKeys=['KeyW','KeyA','KeyS','KeyD','Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight']
@@ -342,11 +367,11 @@ function inputs(){
     e.preventDefault()
     if(mode==='garage'&&e.code==='KeyW')action('start')
     if(!e.repeat&&command)action(command)
-    if(!menu.open)held.add(e.code)
+    if(!menu.open&&!held.has(e.code)){held.add(e.code);syncTips()}
   })
-  window.addEventListener('keyup',e=>held.delete(e.code))
+  window.addEventListener('keyup',e=>{if(held.delete(e.code))syncTips()})
   function loseFocus(){
-    held.clear();mobile?.clear()
+    clearKeys();mobile?.clear()
     if(mode==='drive'&&!race.active&&!menu.open&&!mobile?.portrait)openPanel('pause')
   }
   window.addEventListener('blur',loseFocus)
@@ -391,7 +416,12 @@ function hud(now){
   const hideLast=t.lastLap===null
   if(el('lastLap').hidden!==hideLast)el('lastLap').hidden=hideLast
   if(t.lastLap)label('lastTime',lapTime(t.lastLap))
-  label('speed',Math.round(c.speed*3.6));label('gearNum',c.gear<0?'R':c.gear)
+  label('speed',Math.round(c.speed*3.6))
+  const gear=el('gearNum'),number=c.gear<0?'R':String(c.gear)
+  if(gear.textContent!==number){
+    gear.textContent=number
+    if(t.running&&!reducedMotion.matches)gear.animate([{scale:'1.16'},{scale:'1'}],{duration:160,easing:'ease-out'})
+  }
   if(c.limiterPhase>=0||now>nextTelemetry){
     label('rpm',Math.round(c.rpm/10)*10)
     nextTelemetry=now+95
@@ -419,9 +449,13 @@ function hud(now){
     ? (c.frontLock>.65&&c.rearLock>.65?'Wheel lock':c.frontLock>.65?'Front lock':'Rear lock')
     : c.slip>.68?(c.frontSlip>c.rearSlip+.2?'Front slip':c.rearSlip>c.frontSlip+.2?'Rear slip':'Skid'):''
   label('status',t.wrong?'Wrong way':c.drifting?'Drift  '+Math.round(Math.abs(c.driftAngle)*180/Math.PI)+'°':c.handbrake>.5?'Handbrake':t.raceInvalid?'Race invalid · Wrong way':t.invalid?'Lap invalid · Wrong way':skid)
-  if(now>showUntil)label('notice','')
+  if(showUntil&&now>showUntil)notify('')
   driver.setAttribute('cx',-c.z);driver.setAttribute('cy',c.x)
-  el('tips').style.opacity=t.lap===1&&t.elapsed<4?'1':'0'
+  const hints=race.active||t.lap!==1||t.elapsed>=4?'off':t.running?'driving':'ready'
+  if(hudPanel.dataset.hints!==hints){
+    hudPanel.dataset.hints=hints
+    syncTips()
+  }
 }
 function monitor(now){
   if(!measureStart)measureStart=now
@@ -446,7 +480,7 @@ function frame(now){
   requestAnimationFrame(frame)
   const pad=hardware.poll()
   if(mode==='garage'){
-    if(dirty){studio.draw();dirty=false}
+    if(dirty)dirty=studio.draw((now-last)*.001,reducedMotion.matches||menu.open)
   }else if(mode==='drive'&&!menu.open&&(!mobile?.portrait||race.active)){
     // Consume short frame stalls as fixed ticks so they don't slow the lap.
     // Limit catch-up after a longer interruption or a suspended browser.

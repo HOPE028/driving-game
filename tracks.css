@@ -28,6 +28,15 @@
 .skyline{position:absolute;inset:0;z-index:-2;fill:#172635;stroke:none;width:100%;height:100%}
 .trackPreview{margin-top:23px;width:81%;height:70%;stroke-width:calc(10px * var(--metre));filter:drop-shadow(0 2px 3px #0013278c)}
 .trackPreview circle{fill:var(--red);r:calc(16px * var(--metre));stroke-width:calc(5px * var(--metre))}
+.lapTrace{display:none}
+@media(prefers-reduced-motion:no-preference){
+  /* Run one lap in centerline order, behind the white route and start marker. */
+  [data-circuit]:is([aria-pressed="true"],:hover,:focus-visible) .lapTrace{
+    display:inline;stroke:var(--red);stroke-width:calc(26px * var(--metre));
+    stroke-dasharray:5 100;stroke-dashoffset:5;animation:traceLap 1.65s linear .15s;
+  }
+  @keyframes traceLap{to{stroke-dashoffset:-100}}
+}
 .nation{position:absolute;display:flex;align-items:center;gap:9px;left:17px;top:16px;font-size:11px;font-weight:650;letter-spacing:.13em;text-transform:uppercase}
 .nation .flag{font-size:16px}
 .checked{position:absolute;right:13px;top:11px;background:var(--red);border-radius:50%;padding:3px;stroke-width:3}

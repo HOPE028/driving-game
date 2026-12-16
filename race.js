@@ -226,7 +226,19 @@ export class Race{
   step(now,dt,input){
     const {game,deadline,leaveReason}=this,{car,trial}=game,{lobby}=this.net
     const time=(now-deadline)*.001
-    label('countdown',leaveReason||time>.85?'':time<0?String(Math.ceil(-time)):'GO')
+    const signal=leaveReason||time>.85?'':time<0?String(Math.ceil(-time)):'GO'
+    // Each beat follows the shared race clock, even if a frame was missed.
+    if(signal!==this.signal){
+      this.signal=signal
+      const countdown=el('countdown')
+      countdown.replaceChildren()
+      if(signal){
+        const beat=document.createElement('span')
+        beat.textContent=signal
+        if(signal==='GO')beat.className='go'
+        countdown.append(beat)
+      }
+    }
     if(!leaveReason){
       let other
       for(const rival of this.rivals.values()){

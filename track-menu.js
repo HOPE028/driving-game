@@ -38,7 +38,10 @@ export function setupTracks(select){
     button.innerHTML=`
       <span class="landscape">
         <svg class="skyline" aria-hidden="true" viewBox="0 0 320 180" preserveAspectRatio="none">${skyline[info.id]}</svg>
-        <svg class="trackPreview" aria-hidden="true"><path/><circle/></svg>
+        <svg class="trackPreview" aria-hidden="true">
+          <use class="lapTrace" href="#route-${info.id}"/>
+          <path id="route-${info.id}" pathLength="100"/><circle/>
+        </svg>
         <span class="nation"><i class="flag" data-track="${info.id}"></i>${info.country}</span>
         <svg class="checked" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>
       </span>

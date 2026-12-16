@@ -5,18 +5,18 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Velocity · Tsukuba Circuit</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23ff313b' d='M1 21L8 3h6L7 21zm9 0 7-18h6l-7 18z'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=map2">
+<link rel="stylesheet" href="style.css?v=motion1">
 <link rel="stylesheet" href="controls.css">
 <link rel="stylesheet" href="race-menu.css?v=laps1">
-<link rel="stylesheet" href="tracks.css?v=map2">
-<link rel="stylesheet" href="mobile.css?v=map2">
+<link rel="stylesheet" href="tracks.css?v=motion1">
+<link rel="stylesheet" href="mobile.css?v=motion1">
 <script type="importmap">
 {"imports":{
   "three":"./vendor/three.module.min.js",
   "./mobile.js":"./mobile.js?v=tilt1",
   "./standings.js":"./standings.js?v=circuits1",
   "./rival-motion.js":"./rival-motion.js?v=circuits1",
-  "./race.js":"./race.js?v=map2",
+  "./race.js":"./race.js?v=motion1",
   "./race-menu.js":"./race-menu.js?v=laps1",
   "./race-relay.js":"./race-relay.js?v=circuits1",
   "./race-link.js":"./race-link.js?v=map2",
@@ -24,6 +24,7 @@
   "./wet-weather.js":"./wet-weather.js?v=circuits1",
   "./cars.js":"./cars.js?v=circuits1",
   "./vehicle-view.js":"./vehicle-view.js?v=kerbs1",
+  "./showroom.js":"./showroom.js?v=motion1",
   "./optics.js":"./optics.js?v=kerbs1",
   "./scenery.js":"./scenery.js?v=circuits1",
   "./circuit.js":"./circuit.js?v=kerbs1",
@@ -39,7 +40,7 @@
   "./landmarks.js":"./landmarks.js?v=circuits1",
   "./routes.js":"./routes.js?v=circuits1",
   "./tracks.js":"./tracks.js?v=circuits1",
-  "./track-menu.js":"./track-menu.js?v=map2",
+  "./track-menu.js":"./track-menu.js?v=motion1",
   "./lap-records.js":"./lap-records.js?v=circuits1",
   "./layout.js":"./layout.js?v=kerbs1"
 }}
@@ -105,7 +106,7 @@
       <div id="swatches" role="group" aria-label="Paint color"></div>
     </section>
   </section>
-  <div id="orbitHint"><svg><use href="#turn"/></svg>Drag to rotate</div>
+  <div id="orbitHint"><svg><use href="#turn"/></svg>Drag to rotate<span>Scroll to zoom</span></div>
   <footer>
     <button id="chooseTrack" data-open="tracks" aria-haspopup="dialog" title="Change circuit">
       <svg class="map" aria-hidden="true"><path/><circle/></svg>
@@ -161,7 +162,7 @@
     </div>
   </div>
   <div id="fps" hidden></div>
-  <div id="notice"></div>
+  <div id="notice" role="status"></div>
   <div id="status"></div>
   <div id="mapbox">
     <svg class="map" role="img" aria-label="Circuit map">
@@ -187,7 +188,11 @@
     <button data-control="brake"><svg viewBox="0 0 32 28"><rect x="2" y="6" width="28" height="16" rx="4"/><path d="M9 11v6m7-6v6m7-6v6"/></svg>Brake</button>
     <button data-control="throttle"><svg viewBox="0 0 32 28"><rect x="7" y="1" width="18" height="26" rx="4"/><path d="M13 6v16m6-16v16"/></svg>Gas</button>
   </div>
-  <div id="tips"><kbd>W</kbd> Gas <kbd>S</kbd> Brake <kbd>A</kbd><kbd>D</kbd> Steer <kbd>Space</kbd> Handbrake <span class="shiftTips"><kbd id="shiftUpTip"></kbd> Shift up <kbd id="shiftDownTip"></kbd> Shift down</span> <kbd>C</kbd> View</div>
+  <div id="tips">
+    <kbd data-arrow="ArrowUp">W</kbd> Gas <kbd data-arrow="ArrowDown">S</kbd> Brake
+    <kbd data-arrow="ArrowLeft">A</kbd><kbd data-arrow="ArrowRight">D</kbd> Steer <kbd>Space</kbd> Handbrake
+    <span class="shiftTips"><kbd id="shiftUpTip"></kbd> Shift up <kbd id="shiftDownTip"></kbd> Shift down</span> <kbd>C</kbd> View
+  </div>
 </main>
 <dialog id="menu">
   <button id="dismiss" aria-label="Close"><svg><use href="#close"/></svg></button>
@@ -291,6 +296,6 @@
   <p id="rotateHint">Turn your device sideways to play. If the screen stays upright, turn off rotation lock.</p>
   <button id="landscapeButton" class="primary">Go landscape</button>
 </dialog>
-<script type="module" src="main.js?v=map2"></script>
+<script type="module" src="main.js?v=motion1"></script>
 </body>
 </html>
