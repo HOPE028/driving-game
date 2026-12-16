@@ -118,7 +118,7 @@ export class Driving {
     this.world.rear.invalidate()
     this.car.wetness=options.rain?1:0
     this.duel=!!options.duel
-    this.trial.reset(this.duel);this.view.reset();tires.reset();this.fire.reset()
+    this.trial.reset(this.duel,options.raceLaps);this.view.reset();tires.reset();this.fire.reset()
     scene.add(this.view.root,this.shadow,this.ghost.group)
     this.view.driving(true)
     this.shadow.material.opacity=options.rain?.54:.76
@@ -141,7 +141,7 @@ export class Driving {
     const {car,trial,world,view,ghost,replay,ride}=this
     const {weather,tires,track,camera}=world
     this.accumulator+=dt
-    while(this.accumulator>=stepSize&&(!this.duel||trial.lap===1)){
+    while(this.accumulator>=stepSize&&!trial.raceFinished){
       trial.step(input);this.accumulator-=stepSize
       tires.step(car,stepSize)
       const target=car.speed**2/(car.speed**2+24**2)

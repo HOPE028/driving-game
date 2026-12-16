@@ -1,6 +1,6 @@
 # Velocity
 
-[Play in a WebGL 2 browser](https://hope028.github.io/driving-game/?v=kerbs1). Choose a Nissan GT-R NISMO, Ferrari LaFerrari, Lamborghini Countach LPI 800-4, Lamborghini Aventador SVJ or Porsche 911 GT3 RS. Race your ghost or up to two friends on one of three circuits.
+[Play in a WebGL 2 browser](https://hope028.github.io/driving-game/?v=laps1). Choose a Nissan GT-R NISMO, Ferrari LaFerrari, Lamborghini Countach LPI 800-4, Lamborghini Aventador SVJ or Porsche 911 GT3 RS. Race your ghost or up to two friends on one of three circuits.
 
 **Noncommercial car assets.** See [credits, source links, modifications and license terms](CREDITS.md) before using the models. Redistribution rights are unresolved for the GT-R's Assoluto Racing source, the Aventador interior and the Porsche's CSR2 base. The Aventador exterior carries a noncommercial restriction. The Ferrari and Porsche adaptations carry ShareAlike terms.
 
@@ -20,7 +20,7 @@ Use **Change car** or the adjacent arrows to select a model. The game remembers 
 
 The courses are original flat interpretations scaled to the published lap lengths. See [circuit references](CREDITS.md#circuits).
 
-**Multiplayer** · Choose a car and select **Multiplayer → Create lobby**. Send the same six-digit code or **Copy link** invitation to one or two friends. A link joins automatically with their last selected car. They can also enter the code in **Multiplayer** and press **Join**. The host chooses the circuit and weather before creating the lobby and can start with two or three drivers. Race one lap without contact. The leaderboard below the timer shows live positions, speeds and gaps to the leader. The host can start a rematch after everyone finishes. Press Esc to leave. Friends who cannot connect directly use an encrypted WebSocket relay automatically. For a trusted local network, run `npm run lobby`. See [connection instructions and limitations](MULTIPLAYER.md).
+**Multiplayer** · Choose a car and select **Multiplayer → Create lobby**. Send the same six-digit code or **Copy link** invitation to one or two friends. A link joins automatically with their last selected car. They can also enter the code in **Multiplayer** and press **Join**. The host chooses the circuit and weather before creating the lobby and can start with two or three drivers. Set **Race laps** to 1–99 (default 3) before the start. Guests see the same lap count and total distance. Cars race without contact, and the fastest valid total time wins. The leaderboard below the timer shows live positions, speeds and gaps to the leader. The host can start a rematch at the same distance after everyone finishes. Press Esc to leave. Friends who cannot connect directly use an encrypted WebSocket relay automatically. For a trusted local network, run `npm run lobby`. See [connection instructions and limitations](MULTIPLAYER.md).
 
 | Action | Keyboard | Standard gamepad |
 | --- | --- | --- |

@@ -2,7 +2,7 @@
 // URL, ideally in separate browser processes. Never print signaling data.
 import assert from 'node:assert/strict'
 import {layoutFor} from '../layout.js'
-import {trackInfo} from '../tracks.js'
+import {trackInfo,formatLength} from '../tracks.js'
 
 export async function networkTest(host, guest, third) {
   const pages = third ? [host, guest, third] : [host, guest]
@@ -30,7 +30,7 @@ export async function networkTest(host, guest, third) {
   const waitAll = fn => Promise.all(pages.map(p => p.waitForFunction(fn, null, {timeout:30000})))
   try {
     const url = await host.evaluate(async () => {
-      const code = await raceTest.lobby.create({car:'r35', paint:1, rain:true})
+      const code = await raceTest.lobby.create({car:'r35', paint:1, rain:true, laps:1})
       if (typeof code !== 'string' || !/^\d{6}$/.test(code)) throw Error('Expected six digits')
       return raceTest.inviteURL(code)
     })
@@ -188,9 +188,9 @@ async function join(host,guest,code,viaLink) {
 
 // Exercise the production garage and race HUD in fresh browser contexts.
 // The short run places each car just before the timing line after a real start.
-// Pass fullLap:true for an entire lap, viaLink:true for a fresh link launch.
+// Pass fullLap:true to drive all laps, viaLink:true for a fresh link launch.
 // Pass third:page to exercise both joining methods in the same room.
-export async function raceMenuTest(host, guest, {third,output,fullLap=false,viaLink=false,trackId='tsukuba'} = {}) {
+export async function raceMenuTest(host, guest, {third,output,fullLap=false,viaLink=false,trackId='tsukuba',laps=3,editLaps=false} = {}) {
   const pages = third ? [host,guest,third] : [host,guest]
   const all = fn => Promise.all(pages.map(fn))
   const wait = (page, fn, timeout=30000) => page.waitForFunction(fn, null, {timeout})
@@ -241,6 +241,9 @@ export async function raceMenuTest(host, guest, {third,output,fullLap=false,viaL
   await host.click('[data-circuit="'+trackId+'"]')
   await host.waitForSelector('#drive')
   await host.click('#multiplayer')
+  assert.equal(await host.inputValue('#lobbyLaps'),'3')
+  await shot(host,'setup')
+  if (laps!==3 && !editLaps) await host.fill('#lobbyLaps',String(laps))
   await host.click('#lobbyHost')
   await host.waitForSelector('#lobbyOutput')
   const code = await host.inputValue('#lobbyOutput')
@@ -248,6 +251,12 @@ export async function raceMenuTest(host, guest, {third,output,fullLap=false,viaL
   await join(host,guest,code,viaLink)
   await host.waitForSelector('#lobbyStatus[data-phase="ready"]',{timeout:90000})
   assert.ok(await host.isEnabled('#lobbySubmit'))
+  if (editLaps) {
+    if (laps===2 || laps===4) await host.click(laps===2?'#lapMinus':'#lapPlus')
+    else await host.fill('#lobbyLaps',String(laps))
+    await guest.waitForFunction(n=>document.querySelector('#guestLaps').textContent===String(n),laps)
+    await host.waitForSelector('#lobbyStatus[data-phase="ready"]')
+  }
   if (third) {
     assert.ok(await host.isVisible('#lobbyOutput') && await host.inputValue('#lobbyOutput') === code)
     await join(host,third,code,!viaLink)
@@ -257,6 +266,9 @@ export async function raceMenuTest(host, guest, {third,output,fullLap=false,viaL
   const rivals = index => cars.filter((_,i)=>i!==index)
   await all(async (p,index)=>{
     assert.equal(await p.textContent('#lobbyTrack'),trackInfo(trackId).name)
+    assert.equal(await p.isVisible('#lobbyLaps'),index===0)
+    assert.equal(index ? await p.textContent('#guestLaps') : await p.inputValue('#lobbyLaps'),String(laps))
+    assert.equal(await p.textContent('#raceDistance'),formatLength(Number(metres)*laps))
     assert.equal(await p.textContent('#lapLength'),metres)
     assert.equal(await p.innerText('#lobbyYou strong'),cars[index].name)
     assert.equal(await p.isVisible('#lobbyRival2'),!!third)
@@ -293,7 +305,7 @@ export async function raceMenuTest(host, guest, {third,output,fullLap=false,viaL
       run.lap=trial.lap
       run.peak=Math.max(run.peak,c.speed*3.6)
       run.distance=trial.distance
-      if(!fullLap||trial.lap>1)return
+      if(!fullLap||trial.raceFinished)return
       // Same look-ahead controller as the one-player road tests. Each driver
       // presses their own accelerator, brake and steering keys.
       const s=trial.road.s
@@ -326,6 +338,7 @@ export async function raceMenuTest(host, guest, {third,output,fullLap=false,viaL
       assert.ok(await p.isVisible('#opponent'+suffix),'Missing rival on the minimap')
     }
   })
+  await all(async p=>assert.equal(await p.textContent('#lap'),'1 / '+laps))
   await shot(host,'grid')
   if (!fullLap) await all(p=>p.keyboard.down('w'))
   const rolling = p=>wait(p,()=>+document.querySelector('#rivalSpeed').textContent>50)
@@ -345,10 +358,30 @@ export async function raceMenuTest(host, guest, {third,output,fullLap=false,viaL
     for (const {rival,gap} of [speed,speed.second].filter(Boolean))
       assert.ok(Number.isInteger(rival) && rival>0 && gap)
   }
+  const intermediateLaps=async group=>{
+    for (let n=2;n<=laps;n++) {
+      for (const p of group) {
+        await p.evaluate(()=>{duelTest.cross=true})
+        await p.waitForFunction(label=>document.querySelector('#lap').textContent===label,n+' / '+laps)
+        assert.equal(await p.isVisible('#result'),false)
+        if (p===host && n===2) {
+          await wait(host,()=>document.querySelector('#myRow .place').textContent==='1')
+          await wait(guest,()=>document.querySelector('#rival .place').textContent==='1')
+        }
+      }
+      if(n===2 && group===pages)await shot(host,'lap-two')
+    }
+  }
   if (fullLap) {
     await wait(host,()=>duelTest.distance>700,90000)
     await shot(guest,'midlap')
+    if (laps>1) {
+      await wait(host,()=>duelTest.lap===2,280000)
+      await shot(host,'lap-two')
+    }
   } else {
+    await all(p=>p.keyboard.up('w'))
+    await intermediateLaps(pages)
     for (const [index,p] of pages.entries()) {
       await p.evaluate(()=>{duelTest.cross=true})
       if (index < pages.length-1) {
@@ -356,12 +389,11 @@ export async function raceMenuTest(host, guest, {third,output,fullLap=false,viaL
         assert.equal(await host.isVisible('#rematch'),false)
       }
     }
-    await all(p=>p.keyboard.up('w'))
   }
-  await all(p=>wait(p,()=>/^(You win|Rival wins|2nd place|3rd place|Tie)$/.test(document.querySelector('#resultTitle').textContent),fullLap?280000:10000))
+  await all(p=>wait(p,()=>/^(You win|Rival wins|2nd place|3rd place|Tie)$/.test(document.querySelector('#resultTitle').textContent),fullLap?laps*280000:10000))
   const result=await all(p=>p.innerText('#resultTitle'))
   const clocks=await all(p=>p.innerText('#time'))
-  const ordered=[...clocks].sort()
+  const ordered=[...clocks].sort((a,b)=>a.length-b.length||a.localeCompare(b))
   const titles=third?['You win','2nd place','3rd place']:['You win','Rival wins']
   if (ordered[0]===ordered[1]) titles[0]='Tie'
   assert.deepEqual(result,clocks.map(time=>titles[ordered.indexOf(time)]))
@@ -370,6 +402,8 @@ export async function raceMenuTest(host, guest, {third,output,fullLap=false,viaL
     assert.equal(await p.isVisible('#rivals'),false)
     assert.equal(await p.isVisible('#rematch'),index===0)
     assert.equal(await p.innerText('#progress'),metres)
+    assert.equal(await p.textContent('#lap'),laps+' / '+laps)
+    assert.equal(await p.textContent('#resultLaps'),laps+(laps===1?' lap':' laps'))
     assert.equal(await p.textContent('#resultTrack'),trackInfo(trackId).short)
     assert.deepEqual(await p.locator('#resultTimes b').allTextContents(),ordered)
     assert.equal(await p.evaluate(id=>Object.keys(localStorage).some(k=>k.includes('.'+id+'.')),trackId),false,
@@ -378,6 +412,7 @@ export async function raceMenuTest(host, guest, {third,output,fullLap=false,viaL
   await shot(host,'finish')
   await host.click('#rematch')
   await all(p=>wait(p,()=>document.querySelector('#result').hidden&&document.querySelector('#countdown').textContent))
+  await all(async p=>assert.equal(await p.textContent('#lap'),'1 / '+laps))
   if(third){
     const pair = [host,guest]
     await third.click('#leaveRace')
@@ -391,8 +426,9 @@ export async function raceMenuTest(host, guest, {third,output,fullLap=false,viaL
     }))
     await shot(host,'two-remaining')
     if (!fullLap) {
+      await Promise.all(pair.map(p=>p.keyboard.up('w')))
+      await intermediateLaps(pair)
       await Promise.all(pair.map(async p=>{
-        await p.keyboard.up('w')
         await p.evaluate(()=>{duelTest.cross=true})
         await wait(p,()=>document.querySelector('#resultTimes b:last-child') &&
           document.querySelector('#resultTimes').textContent.includes('DNF') &&
@@ -409,5 +445,5 @@ export async function raceMenuTest(host, guest, {third,output,fullLap=false,viaL
   await host.keyboard.press('Escape')
   await all(p=>p.waitForSelector('#drive'))
   await all(async (p,i)=>assert.equal(await p.textContent('#lapLength'),i?'2045':metres))
-  return {mode,trackId,drivers:pages.length,viaLink,speeds,fullLap,result,times}
+  return {mode,trackId,laps,drivers:pages.length,viaLink,speeds,fullLap,result,times}
 }

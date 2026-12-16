@@ -1,17 +1,28 @@
-import {trackInfo} from './tracks.js'
+import {trackInfo,formatLength} from './tracks.js'
+import {layoutFor} from './layout.js'
 import { CARS } from './cars.js'
 import { finishes } from './vehicle-view.js'
+import {defaultLaps,maxLaps,validLaps} from './session.js'
 import { Lobby, inviteCode, inviteURL, roomServer } from './multiplayer.js'
 
 const panelMarkup = `
   <div class="small"><i class="flag"></i> <span id="lobbyTrack"></span><span id="lobbyRoute"></span></div>
   <h2>Multiplayer</h2>
-  <div class="race-format"><span id="lobbyCount">2–3 drivers</span> <i></i> One lap <i></i> No contact</div>
+  <div class="race-format"><span id="lobbyCount">2–3 drivers</span> <i></i> No contact <i></i> <span id="raceDistance"></span></div>
   <div class="race-grid">
     <div id="lobbyYou"><span>You</span><i></i><strong></strong></div>
     <div id="lobbyRival" hidden><span>Rival</span><i></i><strong></strong></div>
     <div id="lobbyRival2" hidden><span>Rival</span><i></i><strong></strong></div>
     <div id="lobbyWeather"><span>Weather</span><b></b></div>
+    <div id="lapSetting">
+      <span id="lapLabel">Race laps</span>
+      <div id="lapPicker">
+        <button type="button" id="lapMinus" aria-label="Decrease laps">−</button>
+        <input type="number" inputmode="numeric" min="1" max="${maxLaps}" step="1" id="lobbyLaps" aria-labelledby="lapLabel">
+        <button type="button" id="lapPlus" aria-label="Increase laps">+</button>
+      </div>
+      <strong id="guestLaps" aria-live="polite" hidden></strong>
+    </div>
   </div>
   <div role="alert" id="lobbyError" hidden></div>
   <div id="lobbySetup">
@@ -63,6 +74,24 @@ export class RaceMenu {
     this.error = get('#lobbyError')
     this.note = get('#lobbyNote')
     this.join = get('#lobbyJoin')
+    this.picker = get('#lapPicker')
+    this.laps = get('#lobbyLaps')
+    this.minus = get('#lapMinus')
+    this.plus = get('#lapPlus')
+    this.guestLaps = get('#guestLaps')
+    this.distance = get('#raceDistance')
+    this.minus.onclick = () => this.chooseLaps(this.info.laps - 1)
+    this.plus.onclick = () => this.chooseLaps(this.info.laps + 1)
+    this.laps.onfocus = () => this.laps.select()
+    this.laps.oninput = () => {
+      const n = this.laps.valueAsNumber
+      if (validLaps(n)) this.chooseLaps(n)
+    }
+    this.laps.onblur = () => {
+      const n = this.laps.valueAsNumber
+      this.chooseLaps(Number.isInteger(n) ? Math.min(maxLaps,Math.max(1,n)) : this.info.laps)
+    }
+    this.laps.onkeydown = e => { if (e.key==='Enter') this.laps.blur() }
     get('#lobbyHost').onclick = () => this.enter(true)
     get('form').onsubmit = e => {
       e.preventDefault()
@@ -108,11 +137,11 @@ export class RaceMenu {
       validCar: info => CARS.some(car => car.id === info.car) && !!finishes[info.paint],
       onPeer: (info,seat) => events.onPeer(info,seat),
       onRemove: seat => events.onRemove(seat),
-      onStart: deadline => {
+      onStart: (deadline,laps) => {
         this.code = this.output.value = this.link.value = ''
         this.visible = false
         this.racing = true
-        events.onStart(deadline)
+        events.onStart(deadline,laps)
       },
       onState: (state,seat) => events.onState(state,seat)
     })
@@ -133,7 +162,7 @@ export class RaceMenu {
 
   open(info) {
     this.visible = true
-    this.info = info
+    this.info = {...info, laps:defaultLaps}
     this.prepare()
     this.events.openPanel('lobby')
     // A link opens directly into the room with the last selected car.
@@ -161,6 +190,30 @@ export class RaceMenu {
     this.setStep('setup','')
   }
 
+  chooseLaps(n) {
+    if (this.picker.hidden || !this.visible) return
+    const setup = !this.setup.hidden
+    if (n !== this.info.laps && (setup || this.lobby.setLaps(n))) this.info.laps = n
+    this.showLaps(setup)
+  }
+
+  showLaps(setup) {
+    const {host,track,laps,pending} = this.lobby
+    const count = setup ? this.info.laps : laps
+    const editable = setup || (host && !pending)
+    this.picker.hidden = !editable
+    this.guestLaps.hidden = editable
+    if (editable) {
+      if (this.laps.value !== String(count)) this.laps.value = count
+      this.minus.disabled = count <= 1
+      this.plus.disabled = count >= maxLaps
+    } else {
+      this.guestLaps.textContent = count ? String(count) : 'Chosen by host'
+    }
+    const id = setup ? this.info.track : track
+    this.distance.textContent = id && count ? formatLength(layoutFor(id).length * count) : 'Joining…'
+  }
+
   showDrivers(setup) {
     const {players,seat} = this.lobby
     const assigned = !setup && players.has(seat)
@@ -180,6 +233,7 @@ export class RaceMenu {
 
   setStep(step, message) {
     this.showDrivers(step==='setup')
+    this.showLaps(step==='setup')
     this.error.hidden = true
     this.status.textContent = message
     this.status.dataset.phase = step
@@ -200,7 +254,7 @@ export class RaceMenu {
     this.note.hidden = step !== 'setup' && step !== 'invite'
     this.note.textContent = roomServer ? 'Use the same LAN server as your friend.'
       : step === 'invite' ? 'Share the same code with up to two friends. Expires in 5 minutes.'
-      : 'The host selects the track and weather. Only join friends you trust.'
+      : 'The host sets the track, weather and laps. Only join friends you trust.'
   }
 
   report(message) {

@@ -111,7 +111,7 @@ export class Race{
           this.nextBoard=0
         }
       },
-      onStart:deadline=>{
+      onStart:(deadline,laps)=>{
         const {lobby}=this.net
         const seats=[...lobby.players.keys()].sort((a,b)=>a-b)
         this.active=true
@@ -119,7 +119,8 @@ export class Race{
         this.resultsDirty=true
         this.deadline=this.prev=deadline
         this.lostTime=0
-        const game=this.game=start(lobby.players.get(0).rain)
+        label('resultLaps',laps+(laps===1?' lap':' laps'))
+        const game=this.game=start(lobby.players.get(0).rain,laps)
         const {car,trial}=game
         // Seats can have gaps after a disconnect. All clients grid in
         // the same order, independent of the order their models loaded.
@@ -238,19 +239,19 @@ export class Race{
           trial.running=true
         }
         game.step(Math.min(.25,elapsed),input)
-        const finished=trial.lap>1
+        const finished=trial.raceFinished
         // Timestamp the last completed 120 Hz physics tick, including
         // suspended time. The animation frame can be between ticks.
         const state={x:car.x,z:car.z,yaw:car.yaw,vx:car.vx,vz:car.vz,yawRate:car.yawRate,
           speed:car.speed,steering:car.steering,braking:car.braking,
-          distance:finished?this.world.track.length:trial.distance,lap:1,elapsed:finished?time:trial.elapsed+this.lostTime,
-          invalid:finished?trial.lastLap===null:trial.invalid,finished}
+          distance:trial.raceDistance,lap:Math.min(trial.lap,trial.raceLaps),
+          elapsed:trial.raceElapsed+this.lostTime,invalid:trial.raceInvalid,finished}
         if(finished){
           this.finish=this.local.finish=state
           this.resultsDirty=true
-          if(!state.invalid)state.elapsed=trial.lastLap+this.lostTime
+          label('lap',trial.raceLaps+' / '+trial.raceLaps)
           label('time',lapTime(state.elapsed))
-          label('progress',String(state.distance))
+          label('progress',String(this.world.track.length))
           label('notice','')
           game.sound.setEnabled(false)
         }
@@ -271,8 +272,8 @@ export class Race{
   }
   standings(time,speed){
     this.local.speed=speed
-    this.local.distance=this.game.trial.distance
-    this.local.invalid=this.game.trial.invalid
+    this.local.distance=this.game.trial.raceDistance
+    this.local.invalid=this.game.trial.raceInvalid
     for(const rival of this.rivals.values())measureDriver(rival.entry,rival.car.last,time)
     rankDrivers(this.order)
     const table=el('rivals').tBodies[0]
@@ -302,7 +303,7 @@ export class Race{
       const pair=entries.length===2
       let title
       if(waiting)title=waiting===1?'Waiting for rival':'Waiting for rivals'
-      else if(this.finish.invalid)title=entries.every(e=>e.finish?.invalid)?(pair?'Both laps invalid':'All laps invalid'):'Lap invalid'
+      else if(this.finish.invalid)title=entries.every(e=>e.dnf||e.finish?.invalid)?'No valid finish':'Race invalid'
       else if(place===1)title=ms(entries[0])===ms(entries[1])?'Tie':'You win'
       else title=pair?'Rival wins':place===2?'2nd place':'3rd place'
       label('resultTitle',title)

@@ -2,6 +2,8 @@
 // cannot score a lap. A reset repairs the car and starts a fresh run.
 import { LapRecords } from './lap-records.js'
 
+export const defaultLaps=3, maxLaps=99
+export const validLaps=count=>Number.isInteger(count)&&count>=1&&count<=maxLaps
 export const stepSize=1/120
 const cadence=12
 const wrongWayMetres=3
@@ -23,8 +25,13 @@ export class TimeTrial {
     this.records=this.saves.get(id)
     this.reset()
   }
-  reset(duel=false){
+  reset(duel=false,raceLaps=defaultLaps){
+    if(duel&&!validLaps(raceLaps))
+      throw new RangeError('Choose a race length of 1 to 99 laps.')
     this.duel=duel
+    this.raceLaps=duel?raceLaps:Infinity
+    this.completedTicks=0
+    this.hadInvalidLap=false
     this.car.reset()
     this.road=this.track.locate(0,0)
     // A side-by-side grid start uses a shared wall clock. Keep it out of
@@ -36,6 +43,13 @@ export class TimeTrial {
     this.frames=[];this.record()
     this.invalid=false;this.wrong=false;this.backtrack=0
   }
+  get raceFinished(){return this.lap>this.raceLaps}
+  get raceElapsed(){return (this.completedTicks+this.ticks)*stepSize}
+  get raceDistance(){
+    if(this.raceFinished)return this.raceLaps*this.track.length
+    return (this.lap-1)*this.track.length+this.distance
+  }
+  get raceInvalid(){return this.duel&&(this.hadInvalidLap||this.invalid)}
   record(){
     if(this.duel)return
     const c=this.car
@@ -59,6 +73,7 @@ export class TimeTrial {
     car.surfaceGrip=suspension.grip
   }
   step(input){
+    if(this.raceFinished)return
     const c=this.car,prev=this.road,L=this.track.length
     // Reuse the contact sample from the end of the previous fixed tick.
     // A grid reset or external reposition gives us a new road reference.
@@ -115,6 +130,10 @@ export class TimeTrial {
     this.ticks++;this.elapsed=this.ticks*stepSize
     if(this.ticks%cadence===0&&this.ticks<=120*900)this.record()
     if(this.distance>=L-.001&&prev.s>L-.99&&r.s<1){
+      // Count the crossing tick even for an invalid lap. Convert to seconds
+      // once across the full race so intermediate laps cannot add rounding.
+      this.completedTicks+=this.ticks
+      this.hadInvalidLap||=this.invalid
       this.lastLap=this.invalid?null:this.elapsed
       let rank=null
       if(!this.invalid&&!this.duel){

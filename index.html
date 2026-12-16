@@ -7,18 +7,18 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23ff313b' d='M1 21L8 3h6L7 21zm9 0 7-18h6l-7 18z'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css?v=circuits1">
 <link rel="stylesheet" href="controls.css">
-<link rel="stylesheet" href="race-menu.css?v=circuits1">
+<link rel="stylesheet" href="race-menu.css?v=laps1">
 <link rel="stylesheet" href="tracks.css?v=circuits1">
 <script type="importmap">
 {"imports":{
   "three":"./vendor/three.module.min.js",
   "./standings.js":"./standings.js?v=circuits1",
   "./rival-motion.js":"./rival-motion.js?v=circuits1",
-  "./race.js":"./race.js?v=kerbs1",
-  "./race-menu.js":"./race-menu.js?v=circuits1",
+  "./race.js":"./race.js?v=laps1",
+  "./race-menu.js":"./race-menu.js?v=laps1",
   "./race-relay.js":"./race-relay.js?v=circuits1",
-  "./race-link.js":"./race-link.js?v=kerbs1",
-  "./multiplayer.js":"./multiplayer.js?v=circuits1",
+  "./race-link.js":"./race-link.js?v=laps1",
+  "./multiplayer.js":"./multiplayer.js?v=laps1",
   "./wet-weather.js":"./wet-weather.js?v=circuits1",
   "./cars.js":"./cars.js?v=circuits1",
   "./vehicle-view.js":"./vehicle-view.js?v=kerbs1",
@@ -32,8 +32,8 @@
   "./motion.js":"./motion.js?v=kerbs1",
   "./tire-plume.js":"./tire-plume.js?v=kerbs1",
   "./physics.js":"./physics.js?v=kerbs1",
-  "./session.js":"./session.js?v=kerbs1",
-  "./driving.js":"./driving.js?v=kerbs1",
+  "./session.js":"./session.js?v=laps1",
+  "./driving.js":"./driving.js?v=laps1",
   "./landmarks.js":"./landmarks.js?v=circuits1",
   "./routes.js":"./routes.js?v=circuits1",
   "./tracks.js":"./tracks.js?v=circuits1",
@@ -144,7 +144,7 @@
   <div id="duel" hidden>
     <div id="countdown" role="status"></div>
     <div id="result" hidden>
-      <div class="small"><span id="resultTrack">Tsukuba</span> &nbsp; / &nbsp; 1 Lap</div>
+      <div class="small"><span id="resultTrack">Tsukuba</span> &nbsp; / &nbsp; <span id="resultLaps"></span></div>
       <h2 id="resultTitle" role="status"></h2>
       <div id="resultTimes"></div>
       <button data-action="garage">Garage</button>
@@ -253,6 +253,6 @@
     <a href="CREDITS.md" target="_blank">Full credits and technical references</a>
   </section>
 </dialog>
-<script type="module" src="main.js?v=kerbs1"></script>
+<script type="module" src="main.js?v=laps1"></script>
 </body>
 </html>

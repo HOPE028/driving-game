@@ -155,10 +155,10 @@ function garage(){
   renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=.83
   setMode('garage')
 }
-function start(duelRain){
+function start(duelRain,raceLaps){
   closeAll()
   renderer.toneMapping=T.NoToneMapping
-  game.start(typeof duelRain==='boolean'?{...prefs,duel:true,rain:duelRain,ghost:false}:prefs)
+  game.start(typeof duelRain==='boolean'?{...prefs,duel:true,raceLaps,rain:duelRain,ghost:false}:prefs)
   setMode('drive');audioGesture();notify('')
   hud(performance.now())
   last=0
@@ -369,7 +369,7 @@ function ticks(pad){
 }
 function hud(now){
   const {car:c,trial:t}=game
-  label('lap',race.active?'1 / 1':String(t.lap).padStart(2,'0'))
+  label('lap',race.active?Math.min(t.lap,t.raceLaps)+' / '+t.raceLaps:String(t.lap).padStart(2,'0'))
   label('time',lapTime(race.active?Math.max(0,(now-race.deadline)*.001):t.elapsed))
   label('progress',Math.floor(Math.max(0,Math.min(world.track.length,t.distance))))
   label('best',lapTime(t.best))
@@ -403,7 +403,7 @@ function hud(now){
   const skid=c.frontLock>.65||c.rearLock>.65
     ? (c.frontLock>.65&&c.rearLock>.65?'Wheel lock':c.frontLock>.65?'Front lock':'Rear lock')
     : c.slip>.68?(c.frontSlip>c.rearSlip+.2?'Front slip':c.rearSlip>c.frontSlip+.2?'Rear slip':'Skid'):''
-  label('status',t.wrong?'Wrong way':c.drifting?'Drift  '+Math.round(Math.abs(c.driftAngle)*180/Math.PI)+'°':c.handbrake>.5?'Handbrake':t.invalid?'Lap invalid · Wrong way':skid)
+  label('status',t.wrong?'Wrong way':c.drifting?'Drift  '+Math.round(Math.abs(c.driftAngle)*180/Math.PI)+'°':c.handbrake>.5?'Handbrake':t.raceInvalid?'Race invalid · Wrong way':t.invalid?'Lap invalid · Wrong way':skid)
   if(now>showUntil)label('notice','')
   driver.setAttribute('cx',-c.z);driver.setAttribute('cy',c.x)
   el('tips').style.opacity=t.lap===1&&t.elapsed<4?'1':'0'

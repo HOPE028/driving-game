@@ -1,4 +1,6 @@
+import {defaultLaps,maxLaps,validLaps} from './session.js'
 import {trackInfo} from './tracks.js'
+import {layoutFor} from './layout.js'
 import { DirectLink, RoomLink, roomServer } from './race-link.js'
 export { roomServer, inviteURL, inviteCode } from './race-link.js'
 
@@ -11,11 +13,12 @@ function player(info) {
       !Number.isInteger(info.paint) || info.paint < 0 || info.paint > 255) return null
   return {car:info.car, paint:info.paint, rain:!!info.rain}
 }
-function snapshot(data) {
+function snapshot(data, laps, lapLength) {
   const {x,z,yaw,speed,elapsed,distance,lap,steering=0,braking,finished,invalid} = data
   if (!valid(x,5000) || !valid(z,5000) || !valid(yaw,1e5) || !valid(speed,200) ||
-      !valid(elapsed,86400) || elapsed < 0 || !valid(distance,1e5) || !valid(steering,2) ||
-      !Number.isInteger(lap) || lap < 1 || lap > 10000) return null
+      !valid(elapsed,86400) || elapsed < 0 || !valid(distance,maxLaps*lapLength) || !valid(steering,2) ||
+      !validLaps(lap) || lap > laps || distance > lap*lapLength ||
+      (finished && (lap !== laps || distance !== laps*lapLength))) return null
   const state={x,z,yaw,speed,elapsed,distance,lap,steering,braking:!!braking,finished:!!finished,invalid:!!invalid}
   // All three are optional together for races with the previous build.
   const {vx,vz,yawRate}=data
@@ -37,6 +40,7 @@ export class Lobby {
   constructor(events = {}) {
     this.events = events
     this.connected = false
+    this.laps = defaultLaps
     this.players = new Map()
   }
   create(info) {
@@ -51,6 +55,9 @@ export class Lobby {
     if (!this.info) throw Error('Select a car and paint first.')
     this.track = host ? (info.track??'tsukuba') : null
     if (host && !trackInfo(this.track)) throw Error('Unknown circuit.')
+    const laps = info.laps === undefined ? defaultLaps : info.laps
+    if (host && !validLaps(laps)) throw Error(`Choose between 1 and ${maxLaps} laps.`)
+    this.laps = host ? laps : null
     this.host = host
     this.seat = host ? 0 : null
     this.players = new Map(host ? [[0,this.info]] : [])
@@ -138,9 +145,16 @@ export class Lobby {
     this.end('closed','Lobby closed.')
   }
 
-  // A late third driver changes the list of cars for both existing players.
-  // Tag acknowledgements with a revision so an earlier load can't start a
-  // race until every driver has the current group in memory.
+  setLaps(laps) {
+    if (!this.link || !this.host || this.pending || this.epoch || !validLaps(laps)) return false
+    if (laps === this.laps) return true
+    this.laps = laps
+    if (this.players.size > 1) this.announce()
+    return true
+  }
+
+  // A new driver or lap count invalidates all prior acknowledgements.
+  // Only the latest roster can make the grid ready, even during rapid edits.
   announce() {
     this.revision++
     this.ready.clear()
@@ -148,7 +162,7 @@ export class Lobby {
     if (!this.lastSeen.size) return this.waitForDrivers()
     const players = Array.from(this.players, ([seat,info]) => ({seat,...info}))
     for (const seat of this.players.keys()) {
-      if (seat) this.link.send({type:'roster',revision:this.revision,seat,players,track:this.track},seat)
+      if (seat) this.link.send({type:'roster',revision:this.revision,seat,players,track:this.track,laps:this.laps},seat)
     }
     this.loadCars()
   }
@@ -156,7 +170,7 @@ export class Lobby {
     if (!Number.isSafeInteger(m.revision) || m.revision<=this.revision || !guestSeat(m.seat) ||
         (this.seat!==null && this.seat!==m.seat) || !Array.isArray(m.players) ||
         m.players.length<2 || m.players.length>3) return
-    if (!trackInfo(m.track) || (this.track && m.track!==this.track)) return
+    if (!trackInfo(m.track) || (this.track && m.track!==this.track) || !validLaps(m.laps)) return
     const roster = new Map()
     for (const item of m.players) {
       const info = player(item)
@@ -167,6 +181,7 @@ export class Lobby {
     const own = roster.get(m.seat)
     if (own.car!==this.info.car || own.paint!==this.info.paint) return
     this.track = m.track
+    this.laps = m.laps
     this.seat = m.seat
     this.revision = m.revision
     this.connected = false
@@ -179,12 +194,12 @@ export class Lobby {
   }
   async loadCars() {
     const {link,revision} = this
-    this.status('connecting','Loading cars…')
+    const loading = this.loads.size < this.players.size - 1
+    this.status('connecting',loading ? 'Loading cars…' : 'Updating lobby…')
     this.timeout(90000,'A driver took too long to load. Try again.')
     try {
-      // Load the host's track before acknowledging the roster. The stage
-      // change is synchronous and idempotent on subsequent revisions.
-      this.events.onTrack?.(this.track)
+      // Lap edits reuse loaded cars and pending promises without touching the scene.
+      if (loading) this.events.onTrack?.(this.track)
       for (const [seat,info] of this.players) {
         if (seat===this.seat || this.loads.has(seat)) continue
         this.loads.set(seat,Promise.resolve(this.events.onPeer?.(info,seat)))
@@ -195,14 +210,14 @@ export class Lobby {
       return
     }
     if (this.link!==link || this.revision!==revision) return
-    if (!this.host) return link.send({type:'ready',revision})
+    if (!this.host) return link.send({type:'ready',revision,laps:this.laps})
     this.ready.add(0)
     this.checkReady()
   }
   checkReady() {
     if (this.connected || this.players.size<2 || this.lastSeen.size+1!==this.players.size ||
         this.ready.size!==this.players.size) return
-    this.link.send({type:'ready',revision:this.revision})
+    this.link.send({type:'ready',revision:this.revision,laps:this.laps})
     this.readyToStart()
   }
   readyToStart() {
@@ -250,7 +265,7 @@ export class Lobby {
     if (!this.host || !this.canStart) return false
     if (!this.epoch) this.link.lock()
     this.pending = {id:this.epoch+1,sent:now(),offsets:new Map(),acks:new Set()}
-    this.link.send({type:'prepare',id:this.pending.id})
+    this.link.send({type:'prepare',id:this.pending.id,laps:this.laps})
     this.timeout(5000,'A driver did not acknowledge the start.')
     return true
   }
@@ -261,7 +276,7 @@ export class Lobby {
       // One common deadline, translated to each browser's monotonic clock.
       round.deadline = now()+4000
       for (const seat of this.lastSeen.keys()) {
-        this.link.send({type:'start',id:round.id,deadline:round.deadline+round.offsets.get(seat)},seat)
+        this.link.send({type:'start',id:round.id,laps:this.laps,deadline:round.deadline+round.offsets.get(seat)},seat)
       }
       this.timeout(3000,'The race start could not be confirmed.')
     } else {
@@ -271,6 +286,7 @@ export class Lobby {
     }
   }
   begin(deadline) {
+    this.lapLength = layoutFor(this.track).length
     this.epoch = this.pending.id
     this.pending = null
     this.deadline = deadline
@@ -280,7 +296,7 @@ export class Lobby {
     this.received.clear()
     this.sent = 0
     clearTimeout(this.timer)
-    this.events.onStart?.(deadline)
+    this.events.onStart?.(deadline,this.laps)
   }
   receive(m,source) {
     if (!m || typeof m.type!=='string' || !this.lastSeen.has(source)) return
@@ -295,7 +311,7 @@ export class Lobby {
       return this.announce()
     }
     if (!this.host && !this.epoch && !this.pending && m.type==='roster') return this.acceptRoster(m)
-    if (m.type==='ready' && !this.connected && m.revision===this.revision && this.players.has(source)) {
+    if (m.type==='ready' && !this.connected && m.revision===this.revision && m.laps===this.laps && this.players.has(source)) {
       if (!this.host) return this.readyToStart()
       this.ready.add(source)
       return this.checkReady()
@@ -304,7 +320,7 @@ export class Lobby {
     const round = this.pending
     if (m.type==='left' && !this.host && guestSeat(m.seat) && m.seat!==this.seat && this.players.has(m.seat)) {
       this.leave(m.seat)
-    } else if (m.type==='prepare' && !this.host && this.canStart && m.id===this.epoch+1) {
+    } else if (m.type==='prepare' && !this.host && this.canStart && m.id===this.epoch+1 && m.laps===this.laps) {
       this.pending = {id:m.id}
       link.send({type:'armed',id:m.id,time:now()})
       this.timeout(6000,'The host cancelled the start.')
@@ -312,7 +328,7 @@ export class Lobby {
                !round.offsets.has(source) && valid(m.time,1e12)) {
       round.offsets.set(source,m.time-(round.sent+now())/2)
       this.checkStart()
-    } else if (m.type==='start' && !this.host && round && m.id===round.id &&
+    } else if (m.type==='start' && !this.host && round && m.id===round.id && m.laps===this.laps &&
                valid(m.deadline-now(),5500) && m.deadline>now()) {
       link.send({type:'ack',id:m.id})
       this.begin(m.deadline)
@@ -325,7 +341,7 @@ export class Lobby {
       const seat = this.host ? source : m.seat
       if (seat===this.seat || !this.players.has(seat) || this.results.has(seat) ||
           !Number.isSafeInteger(m.seq) || m.seq<=(this.received.get(seat)??0)) return
-      const state = snapshot(m)
+      const state = snapshot(m,this.laps,this.lapLength)
       if (!state) return
       this.received.set(seat,m.seq)
       if (state.finished) this.results.add(seat)
@@ -341,7 +357,7 @@ export class Lobby {
     const time = now()
     if (!this.connected || !this.epoch || this.finished || time<this.deadline ||
         (!data.finished && time-this.lastSent<49)) return false
-    const state = snapshot(data)
+    const state = snapshot(data,this.laps,this.lapLength)
     if (!state) return false
     this.lastSent = time
     this.finished = state.finished

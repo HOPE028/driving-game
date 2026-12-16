@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Lobby, inviteCode } from '../multiplayer.js'
+import { defaultLaps, maxLaps } from '../session.js'
 import { DirectLink } from '../race-link.js'
 
 test('six-digit lobby codes preserve leading zeros when entered or shared', () => {
@@ -80,7 +81,7 @@ test('a late online registration cannot publish a code after leaving', async t =
 
 // Run real Lobby instances against queued, in-memory data channels. Guests
 // have no route to each other. A host broadcast reaches both live guests.
-async function room(t, load, track) {
+async function room(t, load, track, laps) {
   const links=[], live=new Set(), queue=[]
   let clock=1000
   t.mock.method(performance,'now',()=>clock)
@@ -102,13 +103,13 @@ async function room(t, load, track) {
       return load?.(index,seat)
     },
     onState:(data,seat)=>log.states.push({seat,...data}),
-    onStart:time=>{ log.grid=[...drivers[index].players.keys()]; log.starts.push(time) },
+    onStart:(time,laps)=>{ log.grid=[...drivers[index].players.keys()]; log.starts.push(time); log.laps=laps },
     onRemove:seat=>log.removed.push(seat)
   }))
   const [host,first,second]=drivers
   t.after(()=>drivers.forEach(lobby=>lobby.close()))
-  const code=await host.create({car:'r35',paint:0,rain:true,track})
-  await first.join(code,{car:'gt3rs',paint:1,rain:false,track:'bahrain'})
+  const code=await host.create({car:'r35',paint:0,rain:true,track,laps})
+  await first.join(code,{car:'gt3rs',paint:1,rain:false,track:'bahrain',laps:7})
   await second.join(code,{car:'countach',paint:2,rain:false})
   function arrive(seat) {
     live.add(seat)
@@ -135,7 +136,11 @@ async function room(t, load, track) {
     assert.equal(host.start(),false)
     await flush()
     assert.ok(links[0].locked)
-    for (const seat of live) assert.deepEqual(logs[seat].starts,logs[0].starts)
+    assert.equal(logs[0].laps,host.laps)
+    for (const seat of live) {
+      assert.deepEqual(logs[seat].starts,logs[0].starts)
+      assert.equal(logs[seat].laps,host.laps)
+    }
     assert.ok(logs[0].starts.at(-1)>clock)
     clock=logs[0].starts.at(-1)
   }
@@ -143,16 +148,149 @@ async function room(t, load, track) {
 }
 
 const state={x:4,z:-50,yaw:1,lap:1,speed:27,elapsed:1,distance:30}
-const finish={...state,elapsed:90,distance:2045,finished:true}
+const finish={...state,elapsed:270,lap:3,distance:3*2045,finished:true}
 
-test('all three drivers load the host circuit before starting, including a late joiner', async t => {
-  const {drivers,logs,arrive,flush,start}=await room(t,null,'monza')
+test('lap counts default to three and invalid counts cannot enter the room or roster', async t => {
+  const {host,first,logs,arrive,queue,flush}=await room(t)
+  assert.equal(defaultLaps,3)
+  assert.equal(maxLaps,99)
+  assert.equal(host.laps,3)
+  const invalid=[null,0,-1,1.25,100,NaN,Infinity,'3',false]
+  for (const laps of invalid) {
+    await assert.rejects(new Lobby().create({car:'r35',paint:0,laps}),/laps/)
+    assert.equal(host.setLaps(laps),false)
+  }
+  assert.equal(host.setLaps(undefined),false)
+  assert.equal(host.laps,3)
+  arrive(1)
+  const {packet,from}=queue.shift()
+  host.receive(packet,from)
+  for (const laps of [...invalid,undefined]) first.receive({...queue[0].packet,laps},0)
+  assert.equal(first.revision,0)
+  assert.equal(first.laps,null)
+  assert.deepEqual(logs[1].loads,[])
+  await flush()
+  assert.equal(first.laps,3)
+  assert.ok(host.canStart)
+})
+
+test('only the host can edit the lap count and rapid edits must be acknowledged before launch', async t => {
+  const {host,first,second,logs,arrive,flush,start,queue}=await room(t)
+  assert.ok(host.setLaps(6))
+  assert.equal(queue.length,0)
+  arrive(1)
+  await flush()
+  assert.equal(first.laps,6)
+  assert.equal(first.setLaps(2),false)
+  assert.ok(host.setLaps(6))
+  assert.ok(host.canStart)
+  assert.equal(queue.length,0)
+  assert.ok(host.setLaps(7))
+  assert.ok(host.setLaps(8))
+  assert.ok(host.setLaps(9))
+  const stale=queue[0].packet
+  // Even when the host has finished loading, a stale revision or a
+  // mismatched count cannot unlock the start button.
+  await new Promise(resolve=>setImmediate(resolve))
+  host.receive({type:'ready',revision:stale.revision,laps:9},1)
+  host.receive({type:'ready',revision:host.revision,laps:8},1)
+  assert.equal(host.start(),false)
+  await flush()
+  first.receive(stale,0)
+  assert.ok(host.canStart)
+  assert.equal(first.laps,9)
+  for (const log of logs.slice(0,2)) {
+    assert.equal(log.loads.length,1)
+    assert.equal(log.tracks.length,1)
+  }
+  arrive(2)
+  await flush()
+  assert.equal(second.laps,9)
+  assert.ok(host.setLaps(1))
+  await flush()
+  assert.equal(first.laps,1)
+  assert.equal(second.laps,1)
+  await start()
+  const one={...finish,lap:1,distance:2045,elapsed:90}
+  for (const driver of [host,first,second]) assert.ok(driver.send(one))
+  await flush()
+  assert.equal(host.setLaps(4),false)
+  await start()
+  assert.equal(host.laps,1)
+})
+
+test('launch locks the lap count and guests reject inconsistent prepare and start messages', async t => {
+  const {host,first,logs,arrive,flush,queue}=await room(t)
+  arrive(1)
+  await flush()
+  first.receive({type:'prepare',id:1,laps:4},0)
+  assert.equal(first.pending,null)
+  assert.ok(host.start())
+  assert.equal(host.setLaps(2),false)
+  first.receive(queue.shift().packet,0)
+  host.receive(queue.shift().packet,1)
+  assert.equal(queue[0].packet.type,'start')
+  first.receive({...queue[0].packet,laps:1},0)
+  assert.equal(logs[1].starts.length,0)
+  await flush()
+  assert.equal(logs[1].laps,3)
+  assert.equal(host.setLaps(4),false)
+  host.close()
+  assert.equal(host.setLaps(4),false)
+})
+
+test('out-of-range laps and premature finishes are neither sent nor accepted or relayed', async t => {
+  const {host,first,second,logs,arrive,flush,start}=await room(t)
+  arrive(1)
+  arrive(2)
+  await flush()
+  await start()
+  for (const data of [
+    {...state,lap:0}, {...state,lap:1.1}, {...state,lap:4}, {...state,distance:2046},
+    {...finish,lap:1,distance:2045}, {...finish,lap:2,distance:4090,invalid:true},
+    {...finish,distance:6134}, {...finish,distance:6136},
+  ]) {
+    assert.equal(first.send(data),false)
+    const packet={type:'state',id:1,seq:10,seat:1,...data}
+    host.receive(packet,1)
+    second.receive(packet,0)
+  }
+  await flush()
+  assert.ok(logs.every(log=>log.states.length===0))
+  assert.equal(host.results.size,0)
+  assert.equal(second.results.size,0)
+  assert.ok(first.send({...state,lap:2,distance:2110}))
+  await flush()
+  assert.equal(logs[2].states[0].distance,2110)
+  assert.ok(first.send(finish))
+  await flush()
+  assert.deepEqual([...second.results],[1])
+})
+
+test('the full 99-lap Monza distance reaches host and relayed rivals', async t => {
+  const {first,logs,arrive,flush,start}=await room(t,null,'monza',99)
+  arrive(1)
+  arrive(2)
+  await flush()
+  await start()
+  const distance=99*5793
+  assert.ok(first.send({...state,lap:99,distance:distance-5,elapsed:14000}))
+  assert.ok(first.send({...finish,lap:99,distance,elapsed:14001}))
+  await flush()
+  for (const log of [logs[0],logs[2]]) {
+    assert.deepEqual(log.states.map(p=>[p.distance,p.finished]),[[distance-5,false],[distance,true]])
+  }
+})
+
+test('all three drivers load the host circuit and lap count, including a late joiner', async t => {
+  const {drivers,logs,arrive,flush,start}=await room(t,null,'monza',12)
   arrive(1)
   await flush()
   arrive(2)
   await flush()
   for (const [i,driver] of drivers.entries()) {
     assert.equal(driver.track,'monza')
+    assert.equal(driver.laps,12)
     assert.deepEqual([...new Set(logs[i].tracks)],['monza'])
   }
   await start()
@@ -204,8 +342,8 @@ test('simultaneous joins require all three drivers to acknowledge the latest ros
   arrive(2)
   await flush()
   assert.equal(host.revision,2)
-  host.receive({type:'ready',revision:1},1)
-  host.receive({type:'ready',revision:2,seat:1},2)
+  host.receive({type:'ready',revision:1,laps:3},1)
+  host.receive({type:'ready',revision:2,seat:1,laps:3},2)
   assert.equal(host.start(),false)
   loaded()
   await flush()
@@ -260,8 +398,8 @@ test('only validated state is relayed, ordered and attributed by the sending cha
   assert.deepEqual(logs[1].states,[logs[0].states[1]])
   assert.deepEqual(logs[2].states,[logs[0].states[0]])
   assert.ok(!Object.hasOwn(logs[0].states[0],'extra'))
-  host.receive({...packet,seq:4,seat:2,finished:true,vx:0,vz:-27,yawRate:-.36},1)
-  host.receive({...packet,seq:5,finished:true},1)
+  host.receive({...packet,...finish,seq:4,seat:2,vx:0,vz:-27,yawRate:-.36},1)
+  host.receive({...packet,...finish,seq:5},1)
   await flush()
   assert.deepEqual([...host.results],[1])
   assert.equal(logs[2].states.length,2)
