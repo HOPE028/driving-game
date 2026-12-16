@@ -39,7 +39,7 @@
 }
 </script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23ff313b' d='M1 21L8 3h6L7 21zm9 0 7-18h6l-7 18z'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=combined1">
+<link rel="stylesheet" href="style.css?v=mixer1">
 <link rel="stylesheet" href="controls.css?v=combined1">
 <link rel="stylesheet" href="race-menu.css?v=combined1">
 <link rel="stylesheet" href="tracks.css?v=combined1">
@@ -65,9 +65,11 @@
   "./scenery.js":"./scenery.js?v=combined1",
   "./circuit.js":"./circuit.js?v=impact1",
   "./effects.js":"./effects.js?v=combined1",
-  "./surface-audio.js":"./surface-audio.js?v=circuits1",
-  "./impact-audio.js":"./impact-audio.js?v=impact1",
-  "./audio.js":"./audio.js?v=impact1",
+  "./surface-audio.js":"./surface-audio.js?v=mixer1",
+  "./impact-audio.js":"./impact-audio.js?v=mixer1",
+  "./lobby-music.js":"./lobby-music.js?v=mixer1",
+  "./rain-audio.js":"./rain-audio.js?v=mixer1",
+  "./audio.js":"./audio.js?v=mixer1",
   "./suspension.js":"./suspension.js?v=combined1",
   "./motion.js":"./motion.js?v=rivals2",
   "./tire-plume.js":"./tire-plume.js?v=combined1",
@@ -109,6 +111,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" id="icons" aria-hidden="true">
   <symbol id="sound" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 8q4 4 0 8m3-11q7 7 0 14"/></symbol>
   <symbol id="mute" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM17 9l5 6m0-6-5 6"/></symbol>
+  <symbol id="expand" viewBox="0 0 24 24"><path d="m5 9 7 7 7-7" stroke-width="2.5"/></symbol>
   <symbol id="gear" viewBox="0 0 24 24"><path d="M4 7h10m4 0h3M3 17h3m4 0h11"/><circle cx="16" cy="7" r="2.4"/><circle cx="8" cy="17" r="2.4"/></symbol>
   <symbol id="keyboard" viewBox="0 0 24 24"><rect x="1" y="5" width="22" height="14" rx="2"/><path d="M5 9h.2m3.3 0h.2m3.2 0h.2m3.3 0h.2m3.3 0h.2M5 12h.2m3.3 0h.2m3.2 0h.2m3.3 0h.2m3.3 0h.2M8 15h8"/></symbol>
   <symbol id="full" viewBox="0 0 24 24"><path d="M3 9V4h5m8 0h5v5m0 6v5h-5m-8 0H3v-5"/></symbol>
@@ -158,7 +161,10 @@
     <nav>
       <button data-open="times" class="navlabel" title="Lap times" aria-label="Lap times"><svg><use href="#trophy"/></svg>Lap times</button>
       <button data-open="controls" class="navlabel" title="Controls (H)"><svg><use href="#keyboard"/></svg>Controls</button>
-      <button data-sound aria-label="Toggle sound" title="Toggle sound"><svg><use href="#sound"/></svg></button>
+      <div class="soundControl">
+        <button data-sound aria-label="Toggle sound" title="Toggle sound"><svg><use href="#sound"/></svg></button>
+        <button popovertarget="soundMixer" aria-label="Sound mixer" title="Sound mixer"><svg><use href="#expand"/></svg></button>
+      </div>
       <button data-open="settings" aria-label="Driving settings" title="Driving settings"><svg><use href="#gear"/></svg></button>
       <button data-full aria-label="Full screen" title="Full screen"><svg><use href="#full"/></svg></button>
     </nav>
@@ -229,7 +235,10 @@
   </div>
   <nav>
     <button data-steering aria-label="Steering setup"><svg id="steeringWheel"><use href="#wheel"/></svg></button>
-    <button data-sound title="Toggle sound" aria-label="Toggle sound"><svg><use href="#sound"/></svg></button>
+    <div class="soundControl">
+      <button data-sound title="Toggle sound" aria-label="Toggle sound"><svg><use href="#sound"/></svg></button>
+      <button popovertarget="soundMixer" aria-label="Sound mixer" title="Sound mixer"><svg><use href="#expand"/></svg></button>
+    </div>
     <button id="rearButton" aria-label="Hold to look behind" aria-pressed="false"><svg aria-hidden="true"><use href="#mirror"/></svg>Rear</button>
     <button data-action="camera" title="Change view (C)" aria-label="Change view"><svg><use href="#cam"/></svg></button>
     <button data-action="reset" title="Reset run (R)" aria-label="Reset run"><svg><use href="#reset"/></svg></button>
@@ -319,6 +328,13 @@
     </div>
   </div>
 </main>
+<section id="soundMixer" popover aria-labelledby="mixerTitle">
+  <div class="mixerHeader">
+    <h2 id="mixerTitle">Sound mixer</h2>
+    <button data-sound><svg aria-hidden="true"><use href="#sound"/></svg><span id="muteLabel">Mute</span></button>
+    <button popovertarget="soundMixer" popovertargetaction="hide" aria-label="Close sound mixer"><svg><use href="#close"/></svg></button>
+  </div>
+</section>
 <dialog id="menu">
   <button id="dismiss" aria-label="Close"><svg><use href="#close"/></svg></button>
   <section id="steeringPanel" hidden>
@@ -444,7 +460,18 @@
     <label>Sector times and live gap<input type="checkbox" id="showPace"></label>
     <label>Graphics<select id="graphics"><option value="adaptive">Adaptive</option><option value="performance">Performance</option></select></label>
     <label>Show frame rate<input type="checkbox" id="frameRate"></label>
-    <label>Sound<input type="checkbox" id="audio"></label>
+    <div id="settingsAudio">
+      <label>Sound mixer<input type="checkbox" id="audio" aria-label="Sound"></label>
+      <div id="volumeControls">
+        <label>Master<input type="range" name="master" value="80"><span aria-hidden="true"></span></label>
+        <label>Lobby music<input type="range" name="music" value="80"><span aria-hidden="true"></span></label>
+        <label>Engine<input type="range" name="engine" value="90"><span aria-hidden="true"></span></label>
+        <label>Rain &amp; wind<input type="range" name="weather" value="85"><span aria-hidden="true"></span></label>
+        <label>Tires &amp; road<input type="range" name="tires" value="85"><span aria-hidden="true"></span></label>
+        <label>Impacts &amp; scrapes<input type="range" name="impacts" value="80"><span aria-hidden="true"></span></label>
+        <button id="resetVolumes"><svg aria-hidden="true"><use href="#reset"/></svg>Reset levels</button>
+      </div>
+    </div>
     <p>Performance mode reduces resolution and refreshes reflections less often to keep frame times steady on longer runs.</p>
     <p>Grass and sand count toward your lap. Driving 3 m backwards along the circuit invalidates it. The fastest lap for each car and weather gets a ghost.</p>
     <p>In time trials, a minus sign means you’re ahead of your best lap. Each split compares just that sector. Pause and open Lap times to review this run.</p>
@@ -470,6 +497,6 @@
   <p id="rotateHint">Turn your device sideways to play. If the screen stays upright, turn off rotation lock.</p>
   <button id="landscapeButton" class="primary">Go landscape</button>
 </dialog>
-<script type="module" src="main.js?v=pro1"></script>
+<script type="module" src="main.js?v=mixer1"></script>
 </body>
 </html>

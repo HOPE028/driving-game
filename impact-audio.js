@@ -124,7 +124,7 @@ export class ImpactAudio {
     source.stop(t + duration)
   }
 
-  hit(speed, x = 0, z = -1, material = 'car', slide = 0) {
+  hit(speed, x = 0, z = -1, material = 'car', slide = 0, level = 1) {
     const t = this.ctx.currentTime
     const pan = .76*Math.max(-1, Math.min(1, x))
     const front = clamp(-z), rear = clamp(z)
@@ -157,7 +157,7 @@ export class ImpactAudio {
     if (speed > 2) {
       const gain = this.background
       gain.cancelScheduledValues(t)
-      gain.setTargetAtTime(1 - .77*force, t, .004)
+      gain.setTargetAtTime(1 - .77*force*level, t, .004)
       gain.setTargetAtTime(1, t + .035 + .09*force, .084)
     }
   }

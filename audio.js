@@ -2,6 +2,8 @@
 // RPM, load and contact-patch data, with smoothing between updates.
 import { SurfaceAudio } from './surface-audio.js'
 import { ImpactAudio } from './impact-audio.js'
+import { RainAudio } from './rain-audio.js'
+import { LobbyMusic } from './lobby-music.js'
 import { track, releaseOnEnd } from './audio-nodes.js'
 
 const clamp = x => Math.max(0, Math.min(1, x))
@@ -186,19 +188,19 @@ function outputStage(ctx) {
 export class MotorAudio {
   constructor() {
     this.enabled = true
+    this.scene = 'drive'
+    this.levels = { master:1, music:1, engine:1, weather:1, tires:1, impacts:1 }
     this.ctx = null
     this.boost = 0
   }
 
-  // Called directly from a press or click, including after a tab interruption.
+  // Retry directly from a press or click if the browser blocked autoplay.
   unlock() {
     const Audio = globalThis.AudioContext || globalThis.webkitAudioContext
-    // A lobby click can unlock audio ahead of the countdown. A muted,
-    // already prepared graph stays asleep on subsequent key presses.
-    if (!Audio || (!this.enabled && this.ctx)) return
+    if (!Audio || !this.enabled) return
     try {
       if (!this.ctx) this.build(new Audio())
-      if (this.ctx.state !== 'running') this.ctx.resume().catch(() => {})
+      else if (this.ctx.state !== 'running') this.ctx.resume().catch(() => {})
     } catch {
       // Audio may be blocked by browser privacy or device settings.
       this.ctx?.close().catch(() => {})
@@ -208,30 +210,61 @@ export class MotorAudio {
 
   build(ctx) {
     this.ctx = ctx
-    this.master = ctx.createGain()
-    this.master.gain.value = 0
-    this.master.connect(ctx.destination)
+    const channels = this.channels = {}
+    for (const [name, level] of Object.entries(this.levels)) {
+      channels[name] = ctx.createGain()
+      channels[name].gain.value = name === 'master' ? 0 : level
+    }
+    channels.master.connect(ctx.destination)
+    channels.music.connect(channels.master)
+    this.music = new LobbyMusic(ctx, channels.music)
+    this.driveMix = null
+    this.setEnabled(this.enabled)
+  }
+
+  // Keep the mute switch and scene fades separate from the saved faders.
+  // A curved taper gives more control over quiet sounds.
+  setVolumes(volumes) {
+    for (const name of Object.keys(this.levels)) {
+      if (!Number.isFinite(volumes[name])) continue
+      const level = this.levels[name] = clamp(volumes[name] / 100) ** 1.5
+      if (this.ctx && (name !== 'master' || this.enabled))
+        track(this.channels[name].gain, level, this.ctx.currentTime, .015)
+    }
+  }
+
+  // Leave the motor and surface loops unbuilt until the first drive.
+  buildDrive(ctx) {
+    const { engine, tires, weather, impacts, master } = this.channels
+    this.driveMix = ctx.createGain()
+    this.driveMix.gain.value = 0
+    this.driveMix.connect(master)
     const compressor = ctx.createDynamicsCompressor()
     compressor.threshold.value = -12
     compressor.knee.value = 8
     compressor.ratio.value = 2.15
     compressor.attack.value = .003
     compressor.release.value = .14
-    const bus = this.bus = ctx.createGain()
+    const bus = ctx.createGain()
+    engine.connect(bus)
+    tires.connect(bus)
+    weather.connect(bus)
     bus.connect(compressor)
+    impacts.connect(compressor)
     // Same engine and pitch in either view. Roll off the high frequencies
     // from the tires, exhaust and wind behind the closed cabin glass.
     this.cabin = filter(ctx, 'lowpass', 8500, -2)
     compressor.connect(this.cabin)
     this.output = ctx.createGain()
     this.output.gain.value = trim
-    this.cabin.connect(this.output).connect(outputStage(ctx)).connect(this.master)
+    this.cabin.connect(this.output).connect(outputStage(ctx)).connect(this.driveMix)
     this.noise = noiseBuffer(ctx)
 
     // Keep engine EQ separate from wind, transmission and tire noise.
     this.presence = filter(ctx, 'peaking', 1270, .72)
-    this.presence.connect(bus)
-    const voice = (buffer, type, frequency, q = 0, inlet = null, output = bus) => {
+    this.presence.connect(engine)
+    this.voiceGains = []
+    const voice = (buffer, type, frequency, q = 0, output = engine, inlet = null) => {
       const source = buffer ? ctx.createBufferSource() : ctx.createOscillator()
       if (buffer) {
         source.buffer = buffer
@@ -240,6 +273,7 @@ export class MotorAudio {
       const tone = filter(ctx, type, frequency, q)
       const level = ctx.createGain()
       level.gain.value = 0
+      this.voiceGains.push(level.gain)
       let input = source
       if (inlet) for (const node of inlet) input = input.connect(node)
       input.connect(tone)
@@ -259,22 +293,22 @@ export class MotorAudio {
     this.v6Inside.gain.value = 0
     this.v6In.connect(this.v6Inside, 1).connect(this.engineIn)
     this.engineTap = ctx.createGain()
-    this.engine = voice(this.v6, 'lowpass', 800, 0,
-      [this.engineTap, this.v6In, this.v6Outside, this.engineIn], this.presence)
-    this.intake = voice(this.noise, 'bandpass', 500, 2.2, null, this.presence)
+    this.engine = voice(this.v6, 'lowpass', 800, 0, this.presence,
+      [this.engineTap, this.v6In, this.v6Outside, this.engineIn])
+    this.intake = voice(this.noise, 'bandpass', 500, 2.2, this.presence)
     this.resonance = voice(this.noise, 'bandpass', 100, 1.8)
     this.gears = voice(null, 'lowpass', 3200)
     this.spool = voice(this.noise, 'bandpass', 2200, 5)
     this.vent = voice(this.noise, 'bandpass', 1600, 1.1)
-    this.rush = voice(this.noise, 'lowpass', 680)
-    this.road = voice(this.noise, 'bandpass', 340, .7)
-    this.squeal = voice(tireBuffer(ctx), 'highpass', 850)
-    this.scrub = voice(this.noise, 'bandpass', 2250, 6)
+    this.rush = voice(this.noise, 'lowpass', 680, 0, weather)
+    this.rain = new RainAudio(ctx, weather)
+    this.road = voice(this.noise, 'bandpass', 340, .7, tires)
+    this.squeal = voice(tireBuffer(ctx), 'highpass', 850, 0, tires)
+    this.scrub = voice(this.noise, 'bandpass', 2250, 6, tires)
     this.pops = [-1, 1].map((variant, ch) => afterfireBuffer(ctx, this.noise.getChannelData(ch), variant))
-    this.surfaces = new SurfaceAudio(ctx, bus)
-    this.impacts = new ImpactAudio(ctx, compressor, bus.gain)
+    this.surfaces = new SurfaceAudio(ctx, tires)
+    this.impacts = new ImpactAudio(ctx, impacts, bus.gain)
     this.lastPop = -1
-    this.setEnabled(this.enabled)
   }
 
   changeEngine(profile) {
@@ -300,16 +334,36 @@ export class MotorAudio {
     this.boost = 0
   }
 
-  setEnabled(enabled) {
+  get driving() {
+    return this.enabled && this.scene === 'drive'
+  }
+
+  setEnabled(enabled, scene = this.scene) {
+    const leavingTrack = scene !== 'drive' && this.scene === 'drive'
     this.enabled = enabled
-    if (!enabled) {
+    this.scene = scene
+    if (!this.driving) {
       this.gear = undefined
       this.boost = 0
       this.wasCut = false
+      this.ignition = undefined
     }
     const ctx = this.ctx
     if (!ctx) return
-    track(this.master.gain, enabled ? 1 : 0, ctx.currentTime, .018)
+    if (scene !== 'garage') this.music.stop()
+    else if (enabled) this.music.start()
+    if (this.driving && !this.driveMix) this.buildDrive(ctx)
+    const t = ctx.currentTime
+    if (this.driveMix) {
+      track(this.driveMix.gain, this.driving ? 1 : 0, t, .025)
+      if (leavingTrack) {
+        // Never carry a previous run's high revs or skid into the next grid.
+        for (const gain of this.voiceGains) track(gain, 0, t, .018)
+        this.rain.stop(t)
+        this.surfaces.stop(t)
+      }
+    }
+    track(this.channels.master.gain, enabled ? this.levels.master : 0, t, .018)
     // OfflineAudioContext owns its render clock, including suspension.
     if (ctx.startRendering) return
     if (enabled) {
@@ -346,7 +400,7 @@ export class MotorAudio {
     envelope.gain.linearRampToValueAtTime(volume, t + .005)
     envelope.gain.exponentialRampToValueAtTime(.0001, t + duration)
     tone.connect(envelope)
-    envelope.connect(this.bus)
+    envelope.connect(this.channels.engine)
     releaseOnEnd(source, envelope, pitched ? null : tone)
     if (pitched) source.start(t)
     else source.start(t, Math.random())
@@ -354,14 +408,14 @@ export class MotorAudio {
   }
 
   impact(speed, x, z, material, slide) {
-    if (!this.ctx || !this.enabled) return
-    this.impacts.hit(Math.abs(speed), x, z, material, slide)
+    if (!this.ctx || !this.driving || !this.levels.impacts) return
+    this.impacts.hit(Math.abs(speed), x, z, material, slide, this.levels.impacts)
   }
 
   afterfire(intensity, cockpit = false) {
     const ctx = this.ctx
     const strength = clamp(intensity)
-    if (!ctx || !this.enabled || !strength || ctx.currentTime - this.lastPop < .03) return
+    if (!ctx || !this.driving || !strength || ctx.currentTime - this.lastPop < .03) return
     this.lastPop = ctx.currentTime
     const source = ctx.createBufferSource()
     source.buffer = this.pops[Math.floor(Math.random() * this.pops.length)]
@@ -369,19 +423,37 @@ export class MotorAudio {
     const level = ctx.createGain()
     level.gain.value = strength * (cockpit ? .81 : 1.16)
     source.connect(level)
-    level.connect(this.bus)
+    level.connect(this.channels.engine)
     releaseOnEnd(source, level)
     source.start()
   }
 
+  startEngine(car, cockpit) {
+    if (!this.ctx || !this.driving) return
+    this.ignition = this.ctx.currentTime
+    this.update(car, car.surfaceGrip, cockpit)
+  }
+
   update(car, grip = 1, cockpit = false) {
-    if (!this.ctx || !this.enabled) return
+    if (!this.ctx || !this.driving) return
     const profile = voices[car.spec.id]
     if (profile !== this.profile) this.changeEngine(profile)
     const t = this.ctx.currentTime
     const dt = Math.min(.1, t - (this.lastTime ?? t))
     this.lastTime = t
-    const { rpm, speed, throttle, gear, shifting } = car
+    const { speed, gear, shifting } = car
+    let { rpm, throttle } = car
+    // Briefly blip the selected engine at the grid without touching physics.
+    // Driving off immediately takes precedence over the settling exhaust.
+    if (this.ignition !== undefined) {
+      const age = t - this.ignition
+      if (age >= 1.1 || speed > 1) this.ignition = undefined
+      else {
+        const blip = Math.sin(Math.PI / 2 * clamp(age / .2)) * clamp((1.1 - age) / .9) ** 2
+        rpm = Math.max(rpm, car.spec.idleRpm + .35 * car.spec.redline * blip)
+        throttle = Math.max(throttle, .63 * blip)
+      }
+    }
     const rev = clamp(rpm / car.spec.redline)
     const isr = car.spec.transmission === 'ISR'
     const load = shifting ? throttle * (isr ? .03 : profile ? .29 : .14) : throttle
@@ -458,6 +530,7 @@ export class MotorAudio {
     track(this.vent.gain, relief * .22 * exterior, t, .055)
 
     const loose = this.surfaces.update(car, t)
+    this.rain.update(car.wetness, speed, cockpit, t)
     const airspeed = clamp(speed/70)
     track(this.rush.tone.frequency, 290 + 930 * airspeed * exterior, t, .1)
     track(this.rush.gain, cockpit ? 0 : .39 * airspeed ** 1.25, t, .1)

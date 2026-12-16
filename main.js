@@ -26,6 +26,7 @@ function label(id,v){
   else e.textContent=text
 }
 const canvas=el('view'),menu=el('menu'),sound=new MotorAudio()
+const mixer=el('soundMixer')
 const hudPanel=el('hud'),tipKeys=all('#tips kbd')
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)')
 const shiftDefaults={shiftUp:'K',shiftDown:'J'}
@@ -68,15 +69,58 @@ function resize(){
   dirty=true
 }
 function setMode(next){
+  mixer.hidePopover?.()
   mode=next;document.body.dataset.mode=mode
   scale=1;stable=slow=frames=measureStart=0;nextTelemetry=nextHud=0
   resize();syncAudio()
 }
 function syncAudio(){
-  sound.setEnabled(prefs.audio&&mode==='drive'&&!menu.open&&!mobile?.portrait&&!ai?.finish&&!(race?.active&&(race.finish||race.leaveReason)))
-  for(const icon of all('[data-sound] use'))icon.setAttribute('href',prefs.audio?'#sound':'#mute')
+  // Keep the song going through lobby panels and car / track changes.
+  const lobby=mode==='garage'||(mode==='loading'&&sound.scene==='garage')
+  const driving=mode==='drive'&&!menu.open&&!ai?.finish&&!(race?.active&&(race.finish||race.leaveReason))
+  sound.setEnabled(prefs.audio&&!document.hidden&&!mobile?.portrait&&(lobby||driving),lobby?'garage':'drive')
+  if(sound.enabled&&!sound.ctx)sound.unlock()
+  for(const b of all('[data-sound]')){
+    b.querySelector('use').setAttribute('href',prefs.audio?'#sound':'#mute')
+    b.title=prefs.audio?'Mute':'Unmute'
+  }
+  label('muteLabel',prefs.audio?'Mute':'Unmute')
 }
-function audioGesture(){if(prefs.audio&&mode==='drive'&&!menu.open&&sound.ctx?.state!=='running')sound.unlock()}
+function audioGesture(){if(sound.enabled&&sound.ctx?.state!=='running')sound.unlock()}
+function setupMixer(){
+  // Share one set of controls between Driving settings and the live mixer.
+  const controls=el('volumeControls'),sliders=controls.querySelectorAll('input')
+  mixer.onbeforetoggle=e=>{
+    const parent=e.newState==='open'?mixer:el('settingsAudio')
+    parent.append(controls)
+  }
+  // Let arrow keys adjust a focused slider without steering the car.
+  mixer.onkeydown=e=>{if(!e.code.startsWith('Key'))e.stopPropagation()}
+  function readLevels(){
+    const levels={}
+    for(const slider of sliders){
+      levels[slider.name]=slider.valueAsNumber
+      const percent=slider.value+'%'
+      if(slider.nextElementSibling.textContent===percent)continue
+      slider.nextElementSibling.textContent=percent
+      slider.setAttribute('aria-valuetext',percent)
+      slider.style.setProperty('--level',percent)
+    }
+    prefs.volumes=levels
+    sound.setVolumes(levels)
+    save()
+  }
+  for(const slider of sliders){
+    const level=prefs.volumes?.[slider.name]
+    if(Number.isFinite(level))slider.value=level
+    slider.oninput=readLevels
+  }
+  el('resetVolumes').onclick=()=>{
+    for(const slider of sliders)slider.value=slider.defaultValue
+    readLevels()
+  }
+  readLevels()
+}
 function applySettings(){
   for(const key of ['camera','transmission','graphics'])el(key).value=prefs[key]
   for(const id of Object.keys(keyDefaults)){
@@ -205,11 +249,13 @@ function garage(){
   setMode('garage')
 }
 function start(duelRain,raceLaps,difficulty){
+  const fromGarage=mode==='garage'
   closeAll()
   renderer.toneMapping=T.NoToneMapping
   game.start(typeof duelRain==='boolean'?{...prefs,duel:true,raceLaps,rain:duelRain,ghost:false}:prefs)
   if(difficulty)ai=new AIRace(game,difficulty,prefs.aiContact===true)
   setMode('drive');audioGesture();notify('')
+  if(fromGarage)sound.startEngine(game.car,game.cockpit)
   hud(performance.now())
   last=0
   return game
@@ -312,19 +358,19 @@ function closeAll(){
   clearInputs()
   if(menu.open)menu.close()
   if(hardware.recording)hardware.cancel()
-  panel='';last=0;syncAudio()
+  panel='';last=0
 }
 function back(){
   if(panel==='credits')openPanel('settings')
   else if(mode==='drive'&&panel!=='pause')openPanel('pause')
-  else {closeAll();audioGesture()}
+  else {closeAll();syncAudio();audioGesture()}
 }
 function setupSteering(next){
   openPanel('steering')
   mobile.setup(()=>{
     closeAll()
     if(next)action(next)
-    else audioGesture()
+    else {syncAudio();audioGesture()}
   })
 }
 function action(name){
@@ -341,10 +387,7 @@ function action(name){
   if(mode==='garage'){
     if((name==='start'||name==='lobby'||name==='ai')&&mobile&&!mobile.ready)return setupSteering(name)
     if(name==='ai')start(prefs.rain,prefs.aiLaps,prefs.aiDifficulty)
-    if(name==='lobby'){
-      if(prefs.audio)sound.unlock()
-      race.net.open({track:prefs.track,car:game.car.spec.id,paint:prefs.paint,rain:prefs.rain})
-    }
+    if(name==='lobby')race.net.open({track:prefs.track,car:game.car.spec.id,paint:prefs.paint,rain:prefs.rain})
     if(name==='start')start()
     return
   }
@@ -387,6 +430,7 @@ async function selectTrack(id){
   warmup()
 }
 function inputs(){
+  setupMixer()
   mobile=mobileControls(()=>{clearInputs();last=0;syncAudio()})
   for(const b of all('[data-steering]'))b.onclick=()=>setupSteering()
   const keys={KeyC:'camera',KeyM:'transmission',KeyR:'reset',KeyH:'controls',Escape:'pause',KeyP:'pause',Enter:'start'}
@@ -425,7 +469,7 @@ function inputs(){
     b.hidden=!document.fullscreenEnabled
     b.onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()
   }
-  for(const b of all('#settingsPanel input,#settingsPanel select'))b.onchange=()=>{
+  for(const b of all('#settingsPanel input[type=checkbox],#settingsPanel select'))b.onchange=()=>{
     // Selecting an assigned key swaps the two actions.
     if(bindings.includes(b.id)){
       const other=bindings.find(id=>id!==b.id&&prefs[id]===b.value)
@@ -469,6 +513,7 @@ function inputs(){
   }
   window.addEventListener('keydown',e=>{
     if(e.altKey||e.metaKey||e.ctrlKey||mode==='loading'||mobile?.portrait)return
+    if(e.code==='Escape'&&mixer.hidePopover&&mixer.matches(':popover-open'))return
     if(mode==='replay')return viewer.keydown(e)
     if(menu.open){
       if(panel==='pause'&&!e.repeat&&['KeyP','KeyR'].includes(e.code))action(keys[e.code])
@@ -497,7 +542,10 @@ function inputs(){
     if(mode==='drive'&&!race.active&&!ai?.finish&&!menu.open&&!mobile?.portrait)openPanel('pause')
   }
   window.addEventListener('blur',loseFocus)
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)loseFocus()})
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden)loseFocus()
+    syncAudio()
+  })
   let drag
   canvas.onpointerdown=e=>{
     if(mode!=='garage')return
@@ -516,6 +564,7 @@ function inputs(){
   window.addEventListener('resize',resize)
   window.addEventListener('keydown',audioGesture)
   window.addEventListener('pointerdown',audioGesture)
+  window.addEventListener('pointerup',audioGesture)
 }
 
 function ticks(pad){

@@ -178,6 +178,17 @@ export class SurfaceAudio {
     return (grass + sand) / 4
   }
 
+  stop(t) {
+    for (const voice of [this.sand, this.spray, this.grass]) {
+      if (!voice.source) continue
+      track(voice.level.gain, 0, t, .018)
+      voice.source.stop(t + .15)
+      voice.source = null
+      voice.fadingUntil = 0
+    }
+    this.previous.fill(-1)
+  }
+
   mix(voice, count, side, level, rate, t) {
     // Spin up loops only on contact. Keep them alive over tiny gaps in
     // the runoff, then release the source once its fade is inaudible.

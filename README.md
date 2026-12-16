@@ -1,6 +1,6 @@
 # Velocity
 
-[Play in a WebGL 2 browser](https://hope028.github.io/driving-game/?v=impact1). Choose a Nissan GT-R NISMO, Ferrari LaFerrari, Lamborghini Countach LPI 800-4, Lamborghini Aventador SVJ or Porsche 911 GT3 RS. Race your ghost, six AI drivers or up to two friends on one of four circuits.
+[Play in a WebGL 2 browser](https://hope028.github.io/driving-game/?v=mixer1). Choose a Nissan GT-R NISMO, Ferrari LaFerrari, Lamborghini Countach LPI 800-4, Lamborghini Aventador SVJ or Porsche 911 GT3 RS. Race your ghost, six AI drivers or up to two friends on one of four circuits.
 
 **Noncommercial car assets.** See [credits, source links, modifications and license terms](CREDITS.md) before using the models. Redistribution rights are unresolved for the GT-R's Assoluto Racing source, the Aventador interior and the Porsche's CSR2 base. The Aventador exterior carries a noncommercial restriction. The Ferrari and Porsche adaptations carry ShareAlike terms.
 
@@ -9,6 +9,10 @@
 For a local session, run `python3 -m http.server 8085 --bind 127.0.0.1` from the project root and open [localhost](http://127.0.0.1:8085/). You can also use `npm start` or double-click `Play.command` on macOS. Keep the server running. The game includes the runtime libraries and models. No package installation or Blender export is needed.
 
 Use **Change car** or the adjacent arrows to select a model. The game remembers your last selection and the paint for each car. Drag the car in the garage to orbit it, scroll to zoom, choose a paint finish and click the weather control to switch between clear skies and rain. The sliders button opens settings. Select **Drive** or press **W** to launch. The lap clock starts at the first pedal input.
+
+**Sound mixer.** Select the arrow beside the speaker in the garage or on the track to adjust the mix while you listen. The speaker itself mutes or restores sound without changing your levels. You can also find the mixer in **Driving settings**. Master controls everything. The other sliders adjust lobby music, engine, rain and wind, tires and road noise (including screech), and impacts and scrapes. This browser remembers your levels. **Reset levels** restores the defaults.
+
+The garage and multiplayer lobby play an original jazz loop. If your browser blocks autoplay, click, tap or press a key to start the music. When you drive, the music fades out and the selected car revs. In rain, listen for spray building with speed and drops hitting the roof in cockpit view.
 
 **Phones and tablets, including iPad.** Turn sideways to play, or tap **Go landscape** where available. When starting your first session in any mode, hold the device in your normal driving position, tap **Set center** and allow motion access if prompted. Lower the left edge to steer left or the right edge to steer right. Hold **Gas** with your right thumb and tap **Drift** with your left while turning. Hold **Brake** to slow down and reverse. Tap the steering wheel during a time trial or AI race to recenter or switch to arrows.
 
@@ -127,6 +131,8 @@ blender --background --factory-startup --python-exit-code 1 --python model/prepa
 These optional GT-R exports stay out of Git. The four additional optimized assets under `models/` ship with the game. To reproduce them, run `model/prepare-fleet.py` with Blender’s bundled Python and NumPy. The optional first argument sets the directory containing the exact original downloads, followed by one or more car IDs. The script writes only the corresponding game models. GitHub Pages serves the repository root from `main`.
 
 Run `npm test` or `node --test tests/*.test.js`. The suite covers drivetrain, drifting and energy loss, assists, tires, barriers, projection, lap validity, ghost replay and simulated controllers. [tests/browser.mjs](tests/browser.mjs) exports a separate real-time Playwright lap check. Pass a fresh, already navigated page to `lapTest(page, {rain: false})` or `lapTest(page, {rain: true})`. The test driver issues digital keyboard events and captures the screen at several turns and the finish. The browser checks use an existing Playwright installation.
+
+[tests/sound-mixer.mjs](tests/sound-mixer.mjs) exports `soundMixerTest(page)` for offline stereo rendering and `soundControlsTest(page)` for keyboard controls, saved levels and mute. Pass a fresh Playwright page at the game URL.
 
 [tests/replay.mjs](tests/replay.mjs) exports `replayTest(page, {car: 0, rain: false})`. Pass a fresh page on the game URL with a car index from 0 to 4. It runs the lap driver at simulation speed without drawing every frame, checks all four driving views, seeks and switches recordings, verifies the paused run, then reloads to watch the saved best.
 

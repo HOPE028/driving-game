@@ -172,10 +172,66 @@ dd{display:flex;gap:5px;justify-content:flex-end}
 .shiftKeys{display:flex;gap:clamp(14px,4vw,36px);border-top:1px solid #ffffff24}
 #settingsPanel .shiftKeys label{border:0;gap:6px}
 .shiftKeys select{min-width:52px;font-weight:600}
-#settingsPanel input{appearance:none;position:relative;width:41px;height:22px;border-radius:20px;background:#475264;margin:0}
+#settingsPanel input[type=checkbox]{appearance:none;position:relative;width:41px;height:22px;border-radius:20px;background:#475264;margin:0}
 #settingsPanel input:checked{background:var(--red)}
-#settingsPanel input:before{content:"";position:absolute;border-radius:50%;width:16px;height:16px;background:white;top:3px;left:3px}
+#settingsPanel input[type=checkbox]:before{content:"";position:absolute;border-radius:50%;width:16px;height:16px;background:white;top:3px;left:3px}
 #settingsPanel input:checked:before{transform:translateX(19px)}
+
+.soundControl{display:flex;align-items:center}
+.soundControl [data-sound]{border-radius:5px 0 0 5px}
+nav .soundControl [popovertarget]{border-radius:0 5px 5px 0;min-width:28px;width:28px;padding:0}
+.soundControl [popovertarget] svg{width:16px}
+#settingsAudio>label{font-weight:600}
+#soundMixer{
+  --top:calc(var(--gutter) + 52px);
+  position:fixed;inset:var(--top) max(var(--side),env(safe-area-inset-right)) auto auto;margin:0;
+  width:min(418px,92vw);max-height:calc(100dvh - var(--top) - 10px);padding:16px 22px;
+  color:#fff;border:1px solid #ffffff30;border-radius:12px;background:linear-gradient(145deg,#212c3deb,#0b111cf5);
+  backdrop-filter:blur(20px);box-shadow:0 16px 48px #0006;overflow:auto;overscroll-behavior:contain;touch-action:pan-y
+}
+@supports not selector(:popover-open){
+  .soundControl [popovertarget],#soundMixer{display:none}
+}
+.mixerHeader{display:flex;align-items:center;gap:8px;margin:0 -8px 8px 0}
+.mixerHeader h2{margin:0 auto 0 0;font-size:21px;letter-spacing:-.03em}
+.mixerHeader button,#resetVolumes{font-size:13px;font-weight:600;gap:6px;border-radius:5px}
+.mixerHeader button svg,#resetVolumes svg{width:17px;height:17px}
+.mixerHeader [data-sound]{background:#ffffff12;min-height:32px}
+.mixerHeader [data-sound]:hover{background:#ffffff24}
+#volumeControls label{
+  width:100%;display:grid;grid-template-columns:126px minmax(0,1fr) 38px;gap:10px;
+  align-items:center;border:0;font-size:14px;padding:0;min-height:42px
+}
+#volumeControls span{text-align:right;font-variant-numeric:tabular-nums;font-size:13px;color:var(--muted)}
+#volumeControls label:first-child{font-weight:700;border-block:1px solid #ffffff24;min-height:50px;margin-bottom:5px}
+#volumeControls label:first-child span{color:white}
+#volumeControls input{
+  --fill:#d0d9e5;
+  width:100%;height:38px;margin:0;appearance:none;touch-action:pan-y;
+  background:linear-gradient(to right,var(--fill) var(--level),#485366 var(--level)) center / 100% 4px no-repeat
+}
+#volumeControls input[name=master]{--fill:var(--red)}
+#volumeControls input::-webkit-slider-thumb{appearance:none;width:15px;height:15px;border-radius:50%;background:#fff;box-shadow:0 1px 5px #0006}
+#volumeControls input::-moz-range-thumb{width:15px;height:15px;border:0;border-radius:50%;background:#fff;box-shadow:0 1px 5px #0006}
+#resetVolumes{display:flex;margin:5px -6px 0 auto;padding-inline:6px;color:var(--muted)}
+@media(max-width:450px){
+  #soundMixer{padding:12px 16px}
+  #volumeControls label{grid-template-columns:104px minmax(0,1fr) 34px;font-size:13px}
+}
+@media(max-height:520px){
+  #soundMixer{--top:8px;padding-block:8px;max-height:calc(100dvh - 16px)}
+  #soundMixer .mixerHeader{margin-bottom:0}
+  #soundMixer #volumeControls label,#soundMixer #resetVolumes{min-height:36px}
+  #soundMixer input{height:36px}
+  #soundMixer #resetVolumes{margin-top:0}
+}
+/* Leave the pedals clear on landscape phones. */
+@media(max-height:520px) and (min-width:560px){
+  #soundMixer{width:min(710px,91vw);padding-inline:16px}
+  #soundMixer #volumeControls{display:grid;grid-template-columns:1fr 1fr;column-gap:24px;border-top:1px solid #ffffff24}
+  #soundMixer #volumeControls label{grid-template-columns:112px minmax(0,1fr) 34px;gap:7px;font-size:13px;margin:0;border:0}
+  #soundMixer #resetVolumes{grid-column:2}
+}
 #pausePanel .small{color:var(--muted)}
 #pausePanel h2{margin-top:4px}
 #pausePanel button{padding:13px 16px;font-size:16px;height:52px}
