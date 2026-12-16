@@ -48,6 +48,11 @@ function softness(patch) {
   return patch?.surface === 'gravel' ? 1 : patch?.surface === 'grass' ? .48 : 0
 }
 
+// Tune sand drag independently of steering and wheelspin.
+function plowFactor(patch, soft) {
+  return patch?.surface === 'gravel' ? .85 : soft
+}
+
 // A tire on the shoulder or kerb still adds rolling resistance when
 // another tire leaves the pavement. Loose contacts get plowing drag instead.
 function pavedLoss(patch, soft) {
@@ -493,14 +498,16 @@ export class Vehicle {
     // Sand builds up in front of the tire. Its resistance rises with
     // speed and pulls the car toward the side that entered the trap.
     const plow = .06 + .003 * Math.min(this.speed, 30)
+    const right = plowFactor(patches[0], fr) + plowFactor(patches[2], rr)
+    const left = plowFactor(patches[1], fl) + plowFactor(patches[3], rl)
     const firm = soft
       ? (pavedLoss(patches[0], fr) + pavedLoss(patches[1], fl) +
         pavedLoss(patches[2], rr) + pavedLoss(patches[3], rl)) / 4
       : Math.max(0, 1 - grip)
-    const rolling = plow * soft + (.12 + .003 * this.speed) * firm
+    const rolling = plow * (left + right) / 4 + (.12 + .003 * this.speed) * firm
     const dragLoad = weight * clamp(u / .9, -1, 1)
     const resistance = dragLoad * (.014 + rolling)
-    const dragMoment = dragLoad * plow * (fl + rl - fr - rr) * s.trackWidth / 8
+    const dragMoment = dragLoad * plow * (left - right) * s.trackWidth / 8
     const ax = (frontX + rearX - drag * u - resistance) / m - G * grade
     const ay = (frontY + rearY - drag * v) / m
     this.ax = follow(this.ax, ax, 13, dt)
