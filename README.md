@@ -1,6 +1,6 @@
-# APEX · Tsukuba Circuit
+# Velocity · Tsukuba Circuit
 
-[Play in a WebGL 2 browser](https://hope028.github.io/driving-game/?v=motion1). Choose a Nissan GT-R NISMO, Ferrari LaFerrari, Lamborghini Countach LPI 800-4, Lamborghini Aventador SVJ or Porsche 911 GT3 RS. Race your ghost or up to two friends on a 2.045 km interpretation of Tsukuba Course 2000.
+[Play in a WebGL 2 browser](https://hope028.github.io/driving-game/?v=velocity1). Choose a Nissan GT-R NISMO, Ferrari LaFerrari, Lamborghini Countach LPI 800-4, Lamborghini Aventador SVJ or Porsche 911 GT3 RS. Race your ghost or up to two friends on a 2.045 km interpretation of Tsukuba Course 2000.
 
 **Noncommercial car assets.** See [credits, source links, modifications and license terms](CREDITS.md) before using the models. Redistribution rights are unresolved for the GT-R's Assoluto Racing source, the Aventador interior and the Porsche's CSR2 base. The Aventador exterior carries a noncommercial restriction. The Ferrari and Porsche adaptations carry ShareAlike terms.
 

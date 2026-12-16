@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>APEX · Tsukuba Circuit</title>
+<title>Velocity · Tsukuba Circuit</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23ff313b' d='M1 21L8 3h6L7 21zm9 0 7-18h6l-7 18z'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=motion1">
+<link rel="stylesheet" href="style.css?v=velocity1">
 <link rel="stylesheet" href="controls.css">
 <link rel="stylesheet" href="race-menu.css?v=motion1">
 <script type="importmap">
@@ -14,14 +14,16 @@
   "./standings.js":"./standings.js?v=motion1",
   "./rival-motion.js":"./rival-motion.js?v=motion1",
   "./race.js":"./race.js?v=motion1",
-  "./race-menu.js":"./race-menu.js?v=motion1",
+  "./race-menu.js":"./race-menu.js?v=velocity1",
   "./race-relay.js":"./race-relay.js?v=motion1",
-  "./race-link.js":"./race-link.js?v=motion1",
+  "./race-link.js":"./race-link.js?v=velocity1",
   "./multiplayer.js":"./multiplayer.js?v=motion1",
   "./wet-weather.js":"./wet-weather.js?v=fleet1",
   "./cars.js":"./cars.js?v=fleet1",
   "./vehicle-view.js":"./vehicle-view.js?v=fleet1",
-  "./optics.js":"./optics.js?v=motion1",
+  "./optics.js":"./optics.js?v=velocity1",
+  "./scenery.js":"./scenery.js?v=velocity1",
+  "./circuit.js":"./circuit.js?v=velocity1",
   "./effects.js":"./effects.js?v=fleet1",
   "./surface-audio.js":"./surface-audio.js?v=fleet1",
   "./audio.js":"./audio.js?v=fleet1",
@@ -50,11 +52,11 @@
   <symbol id="reset" viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 1 1 5m-1-5 5-1M4 11 3 6"/></symbol>
   <symbol id="close" viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5"/></symbol>
 </svg>
-<canvas id="view" aria-label="APEX driving simulator"></canvas>
-<div id="loading"><div class="brand"><i></i>APEX</div><div id="loadText">PREPARING GARAGE</div></div>
+<canvas id="view" aria-label="Velocity driving simulator"></canvas>
+<div id="loading"><div class="brand"><i></i>VELOCITY</div><div id="loadText">PREPARING GARAGE</div></div>
 <main id="garage">
   <header>
-    <div class="brand"><i></i>APEX</div><span class="divider"></span><span class="small mode">Time Trial</span>
+    <div class="brand"><i></i>VELOCITY</div><span class="divider"></span><span class="small mode">Time Trial</span>
     <nav>
       <button data-open="times" class="navlabel" title="Lap times" aria-label="Lap times"><svg><use href="#trophy"/></svg>Lap times</button>
       <button data-open="controls" class="navlabel" title="Controls (H)"><svg><use href="#keyboard"/></svg>Controls</button>

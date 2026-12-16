@@ -88,7 +88,7 @@ export class RaceMenu {
     const share = get('#lobbyShareLink')
     share.hidden = !navigator.share
     share.onclick = async () => {
-      try { await navigator.share({title:'APEX · Tsukuba Circuit',url:this.link.value}) }
+      try { await navigator.share({title:document.title,url:this.link.value}) }
       catch (err) { if (err.name !== 'AbortError') this.copy(this.link) }
     }
     this.submit.onclick = () => {

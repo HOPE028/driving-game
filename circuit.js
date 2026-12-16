@@ -6,7 +6,7 @@ import {
 import { bindWeather } from './wet-weather.js';
 
 const sides = [-1,1];
-const sponsors = ['apex','kaze','tsukuba','tire','circuit'];
+const sponsors = ['velocity','kaze','tsukuba','tire','circuit'];
 
 // Track-local x goes right, local z goes toward the rear, +y points up.
 function point(p,x,y,z=0) {
@@ -200,7 +200,7 @@ function sponsorsAndSafety(b) {
     for(let i=-18;i<=27;i+=6.3) {
       boards(b,s+i,s+i+2,side,['turn'+(side===1?1:0)],.96,1.38,3.15);
     }
-    boards(b,s-25,s+29,side,['kaze','apex'],.11,.79,4.8);
+    boards(b,s-25,s+29,side,['kaze','velocity'],.11,.79,4.8);
   }
   for(const [s,side] of [[313,-1],[378,-1],[521,-1],[673,1],[1033,-1],[1126,1],[1269,-1],[1522,1],[1689,-1],[1957,-1]]) {
     boards(b,s-20,s+17,side,sponsors,.12,.78,4.5);
@@ -252,7 +252,7 @@ function grandstand(b,p,startZ,count,covered) {
       block(b,p,-19.35,10.38,z,14.25,.47,14,dark,true);
       block(b,p,-19.25,10.76,z,14.5,.32,14,0xd4d7d8);
       block(b,p,-12.05,10.32,z,.3,1.25,14,0x24283c);
-      panel(b,i%2?'apex':'tsukuba',p,-11.883,10.32,z,7.95,1.18,-Math.PI/2);
+      panel(b,i%2?'velocity':'tsukuba',p,-11.883,10.32,z,7.95,1.18,-Math.PI/2);
       block(b,p,-24.4,5,z+6.88,.35,10,.33,pale);
       block(b,p,-16.62,5,z+6.88,.21,10,.21,pale);
       block(b,p,-19.23,9.93,z+6.88,14.28,.31,.29,0x555c69);

@@ -381,10 +381,10 @@ def build(key,src,dest):
     source,raw=open_glb(src)
     groups=collect(key,source,raw)
     asset=source['asset']
-    asset['generator']='APEX fleet preparation'
+    asset['generator']='Velocity fleet preparation'
     asset['extras'].update({
         'upstream':PROVENANCE[key],
-        'changes':('Reoriented, scaled, simplified, quantized, regrouped by material and rigged for APEX. '
+        'changes':('Reoriented, scaled, simplified, quantized, regrouped by material and rigged for Velocity. '
                    'Revised tires, paint, lamps, cabin and glazing. See CREDITS.md.' +
                    (' Added original dashboard, steering wheel and cockpit trim.' if key=='countach' else '')),
     })

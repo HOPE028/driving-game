@@ -1,4 +1,4 @@
-# APEX · Credits and model provenance
+# Velocity · Credits and model provenance
 
 ## Supplied GT-R
 
@@ -8,7 +8,7 @@
 
 The project preserves the supplied source file `2023_nissan_gt-r_r35_nismo.glb` unchanged. Its SHA-256 is `78b5d78d776c0319b57cd1e834735e51ddc305c90ffcee8169296a8a87c59300`.
 
-The game loads the unmodified file directly. At runtime it recenters the model in metres, creates wheel pivots, aligns the tires, separates lens and window surfaces, adds brakes and lighting, and configures mirrors, paint, steering, suspension, instruments, an APEX plate and impact deformation. These changes are made in memory.
+The game loads the unmodified file directly. At runtime it recenters the model in metres, creates wheel pivots, aligns the tires, separates lens and window surfaces, adds brakes and lighting, and configures mirrors, paint, steering, suspension, instruments, a Velocity plate and impact deformation. These changes are made in memory.
 
 An optional offline Blender workflow in `model/prepare.py` and `model/wheels.py` creates a separate adaptation with procedurally built wheels. The generated GLB and Blender project are excluded from the repository and the hosted game.
 

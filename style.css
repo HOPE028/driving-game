@@ -22,6 +22,7 @@ main button,main select,main nav{pointer-events:auto}
 header,footer{display:flex;align-items:center;position:absolute;left:var(--side);right:var(--side)}
 header{top:var(--gutter)}
 .brand{display:flex;align-items:center;font:1000 clamp(24px,2.35vw,48px)/.87 "Arial Black","Helvetica Neue",sans-serif;letter-spacing:-.065em;transform:skew(-15deg) scaleX(1.14);transform-origin:left}
+#loading .brand{transform-origin:center}
 .brand i,.lap i{display:block;background:var(--red);width:.248em;height:.76em;margin-right:.58em;box-shadow:.35em 0 var(--red);transform:skew(-5deg)}
 .divider{width:1px;height:23px;background:#ffffff45;margin:0 24px 0 clamp(36px,3.55vw,78px)}
 .small,.eyebrow,.stats small,.lap,.record,.indicators,.telemetry{font-size:clamp(11px,.87vw,15px);font-weight:600;text-transform:uppercase;letter-spacing:.15em}
@@ -210,12 +211,15 @@ dd{display:flex;gap:5px;justify-content:flex-end}
   footer .flex{display:none}
   footer .map{height:46px}
   #drive{height:54px}
-  .mode,.divider{display:none}
-  .navlabel{font-size:0;gap:0;margin:0}
   .telemetry{font-size:10px;gap:6px}
   #meters{width:160px}
 }
+@media(max-aspect-ratio:11/10),(max-width:800px){
+  .mode,.divider{display:none}
+  .navlabel{font-size:0;gap:0;margin:0}
+}
 @media(max-width:640px){
+  header .brand{font-size:min(24px,5.3vw)}
   nav{gap:2px}nav button{min-width:32px;padding:4px}
   #details{top:13%;--unit:1.37vw}
   .stats{position:static;margin-top:14px;gap:18px}

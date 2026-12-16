@@ -117,7 +117,7 @@ export function makePlate(){
   ctx.fillStyle='#080a10';ctx.fillRect(0,0,512,166);ctx.strokeStyle='#565966';ctx.lineWidth=6;ctx.strokeRect(6,6,500,154)
   ctx.fillStyle='#ed2439';ctx.transform(1,0,-.32,1,25,0)
   ctx.fillRect(64,40,24,86);ctx.fillRect(98,40,24,86)
-  ctx.fillStyle='#edf1f9';ctx.font='900 119px "Arial Black",Arial';ctx.fillText('APEX',137,128,315)
+  ctx.fillStyle='#edf1f9';ctx.font='900 119px "Arial Black",Arial';ctx.fillText('VELOCITY',137,128,315)
   const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace
   const plate=new T.Mesh(new T.PlaneGeometry(.36,.117),new T.MeshBasicMaterial({map}))
   plate.rotation.y=Math.PI;plate.position.set(0,.53,-2.341)

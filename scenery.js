@@ -352,7 +352,7 @@ export function graphics() {
     ctx.fillRect(0,h-17,w,17);
     ctx.fillRect(0,0,w,10);
     stripes(83,53,137,2,red);
-    type('APEX',545,127,606,137,white);
+    type('VELOCITY',545,127,606,137,white);
     type('TSUKUBA',1335,103,735,92,white);
     type('C  I  R  C  U  I  T    /    2  0  0  0',1329,184,718,32,white,false);
     for(let y=0;y<5;y++)for(let x=0;x<6;x++) {
@@ -360,9 +360,9 @@ export function graphics() {
       ctx.fillRect(1860+x*47-13*y,9+y*46,47,46);
     }
   });
-  tile('apex',0,256,1024,192,navy,()=>{
+  tile('velocity',0,256,1024,192,navy,()=>{
     stripes(110,39,115,2,red);
-    type('APEX',585,100,678,118,white);
+    type('VELOCITY',585,100,678,118,white);
   });
   tile('kaze',1024,256,1024,192,red,()=>{
     type('KAZE',395,96,648,129,white);
