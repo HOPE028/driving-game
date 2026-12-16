@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Velocity · Tsukuba Circuit</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23ff313b' d='M1 21L8 3h6L7 21zm9 0 7-18h6l-7 18z'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=map2">
+<link rel="stylesheet" href="style.css?v=loading1">
 <link rel="stylesheet" href="controls.css">
 <link rel="stylesheet" href="race-menu.css?v=laps1">
 <link rel="stylesheet" href="tracks.css?v=map2">
@@ -23,7 +23,8 @@
   "./multiplayer.js":"./multiplayer.js?v=laps1",
   "./wet-weather.js":"./wet-weather.js?v=circuits1",
   "./cars.js":"./cars.js?v=circuits1",
-  "./vehicle-view.js":"./vehicle-view.js?v=kerbs1",
+  "./vehicle-view.js":"./vehicle-view.js?v=loading1",
+  "./model-loading.js":"./model-loading.js?v=loading1",
   "./optics.js":"./optics.js?v=kerbs1",
   "./scenery.js":"./scenery.js?v=circuits1",
   "./circuit.js":"./circuit.js?v=kerbs1",
@@ -70,7 +71,22 @@
   </symbol>
 </svg>
 <canvas id="view" aria-label="Velocity driving simulator"></canvas>
-<div id="loading"><div class="brand"><i></i>VELOCITY</div><div id="loadText">PREPARING GARAGE</div></div>
+<div id="loading">
+  <div class="brand"><i></i>VELOCITY</div>
+  <div class="loadPanel">
+    <div class="loadStatus">
+      <svg id="loadWheel" viewBox="0 0 40 40" aria-hidden="true">
+        <circle cx="20" cy="20" r="18" stroke-width="3"/>
+        <circle cx="20" cy="20" r="13" stroke-width="1"/>
+        <path d="M20 3v13m16-1-12 4m6 15-8-11M10 34l8-11M4 15l12 4" stroke-width="3"/>
+        <circle cx="20" cy="20" r="4"/>
+      </svg>
+      <div role="status"><div id="loadText">Preparing garage</div><div id="loadCar"></div></div>
+      <span id="loadPercent" aria-hidden="true">0%</span>
+    </div>
+    <div id="loadBar" role="progressbar" aria-label="Car model download" aria-describedby="loadCar" aria-valuenow="0"><div></div></div>
+  </div>
+</div>
 <main id="garage">
   <header>
     <div class="brand"><i></i>VELOCITY</div><span class="divider"></span><span class="small mode">Time Trial</span>
@@ -291,6 +307,6 @@
   <p id="rotateHint">Turn your device sideways to play. If the screen stays upright, turn off rotation lock.</p>
   <button id="landscapeButton" class="primary">Go landscape</button>
 </dialog>
-<script type="module" src="main.js?v=map2"></script>
+<script type="module" src="main.js?v=loading1"></script>
 </body>
 </html>

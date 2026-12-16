@@ -131,8 +131,12 @@ function dial(model,spec){
   }
 }
 
-export async function loadVehicle(spec,mirrorMap) {
-  const {scene,parser}=await new GLTFLoader().loadAsync(spec.model)
+export async function loadVehicle(spec,mirrorMap,data) {
+  const loader=new GLTFLoader()
+  // The garage already has the bytes. Rival cars share Three's normal loader.
+  const {scene,parser}=await (data
+    ? loader.parseAsync(data,T.LoaderUtils.extractUrlBase(spec.model))
+    : loader.loadAsync(spec.model))
   // Each uncached GLB load owns its embedded ImageBitmaps. Capture them
   // before the rig replaces any materials. Texture.dispose only frees GPU
   // storage, and several texture slots can share one decoded bitmap.

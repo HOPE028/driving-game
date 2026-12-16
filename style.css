@@ -14,15 +14,31 @@ button:active{transform:scale(.96)}
 body:not([data-mode="loading"]) #loading,body:not([data-mode="garage"]) #garage,body:not([data-mode="drive"]) #hud{display:none}
 body[data-mode="garage"] #view{cursor:grab}
 body[data-mode="garage"] #view:active{cursor:grabbing}
-#loading{display:grid;place-content:center;justify-items:center;background:radial-gradient(ellipse at center,#253141,#080c13);gap:25px}
-#loadText{color:#bbc2d2;font-size:11px;letter-spacing:.19em}
+#loading{
+  display:grid;place-content:center;justify-items:center;gap:clamp(32px,8vh,70px);
+  background:radial-gradient(ellipse at 50% 46%,#263347,#101824 55%,#070a10);
+}
+#loading .brand{transform-origin:center;font-size:clamp(30px,8vw,54px)}
+.loadPanel{width:min(84vw,430px)}
+.loadStatus{display:flex;align-items:center;justify-content:center;gap:14px;min-height:50px}
+#loadWheel{width:32px;height:32px;color:var(--red)}
+@media(prefers-reduced-motion:no-preference){
+  #loadWheel{animation:wheelSpin 1.6s linear infinite}
+  @keyframes wheelSpin{to{transform:rotate(1turn)}}
+}
+#loadText{font-size:12px;font-weight:600;letter-spacing:.13em;text-transform:uppercase;color:#c2cddc}
+#loadCar:not(:empty){font-size:clamp(15px,3vw,18px);font-weight:600;margin-top:4px}
+#loadPercent{margin-left:auto;font:bold italic clamp(22px,5vw,30px) Arial,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.04em}
+#loadBar{height:7px;margin-top:14px;transform:skew(-18deg);background:#ffffff29}
+#loadBar div{height:100%;transform:scaleX(0);transform-origin:left;background:var(--red);box-shadow:0 0 15px #ff323d66}
+#loading.failed #loadWheel{display:none}
+#loading.failed #loadText{font-size:16px;letter-spacing:normal;line-height:1.5;text-transform:none;text-align:center}
 main{pointer-events:none}
 main button,main select,main nav{pointer-events:auto}
 #garage{background:linear-gradient(90deg,#070a10a6,transparent 42%),linear-gradient(0deg,#05080de8,transparent 26%,transparent 81%,#080b1066)}
 header,footer{display:flex;align-items:center;position:absolute;left:var(--side);right:var(--side)}
 header{top:var(--gutter)}
 .brand{display:flex;align-items:center;font:1000 clamp(24px,2.35vw,48px)/.87 "Arial Black","Helvetica Neue",sans-serif;letter-spacing:-.065em;transform:skew(-15deg) scaleX(1.14);transform-origin:left}
-#loading .brand{transform-origin:center}
 .brand i,.lap i{display:block;background:var(--red);width:.248em;height:.76em;margin-right:.58em;box-shadow:.35em 0 var(--red);transform:skew(-5deg)}
 .divider{width:1px;height:23px;background:#ffffff45;margin:0 24px 0 clamp(36px,3.55vw,78px)}
 .small,.eyebrow,.stats small,.lap,.record,.indicators,.telemetry{font-size:clamp(11px,.87vw,15px);font-weight:600;text-transform:uppercase;letter-spacing:.15em}

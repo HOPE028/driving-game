@@ -4,6 +4,7 @@ import {MotorAudio} from './audio.js'
 import {Hardware} from './controls.js'
 import {mobileControls} from './mobile.js'
 import {loadVehicle,finishes,contactShadow} from './vehicle-view.js'
+import {downloadModel} from './model-loading.js'
 import {showroom} from './showroom.js'
 import {createWorld,Driving} from './driving.js'
 import {setupTracks,displayTrack} from './track-menu.js'
@@ -80,15 +81,36 @@ function paint(i){
   el('swatches').querySelectorAll('button').forEach((b,j)=>b.setAttribute('aria-pressed',j===i))
   dirty=true
 }
-async function chooseCar(index){
+// Give the browser a paint before synchronous scene and shader work.
+const paintLoading=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
+function loadingStatus(text,car=''){
+  label('loadText',text)
+  label('loadCar',car)
+  el('loadBar').hidden=el('loadPercent').hidden=!car
+}
+function downloadCar(spec){
+  loadingStatus('Downloading model',spec.name)
+  const bar=el('loadBar')
+  function progress(percent){
+    if(bar.getAttribute('aria-valuenow')===String(percent))return
+    bar.setAttribute('aria-valuenow',percent)
+    bar.firstElementChild.style.transform='scaleX('+percent/100+')'
+    label('loadPercent',percent+'%')
+  }
+  progress(0)
+  return downloadModel(spec.model,progress)
+}
+async function chooseCar(index,download){
   const spec=CARS[index]||CARS[0]
   if(game?.car.spec===spec)return
   setMode('loading')
   el('loadError').hidden=true
-  label('loadText','PREPARING '+spec.name.toUpperCase())
   let next
   try{
-    next=await loadVehicle(spec,world.rear.target.texture)
+    const data=await (download??downloadCar(spec))
+    loadingStatus('Model downloaded','Preparing '+spec.name)
+    await paintLoading()
+    next=await loadVehicle(spec,world.rear.target.texture,data)
   }catch(error){
     if(!game&&spec!==CARS[0]){
       await chooseCar(0)
@@ -267,8 +289,8 @@ async function selectTrack(id){
   closeAll()
   if(prefs.track===id)return
   setMode('loading')
-  label('loadText','PREPARING '+trackInfo(id).name.toUpperCase())
-  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
+  loadingStatus('Preparing '+trackInfo(id).name)
+  await paintLoading()
   changeTrack(id)
   prefs.track=id
   save()
@@ -464,6 +486,8 @@ function frame(now){
 }
 async function init(){
   renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
+  // Start the selected car while building the scene, before the first frame.
+  const download=downloadCar(CARS[prefs.car]||CARS[0])
   studio=showroom(renderer);studioShadow=contactShadow()
   world=createWorld(renderer,prefs.track)
   race=new Race(world,openPanel,start,changeTrack,restoreTrack)
@@ -471,7 +495,7 @@ async function init(){
   setupTracks(selectTrack)
   displayTrack(world.track)
   inputs()
-  await chooseCar(prefs.car)
+  await chooseCar(prefs.car,download)
   const openInvitation=()=>{
     if(mode==='garage'&&!menu.open&&location.hash.startsWith('#race='))action('lobby')
   }
@@ -482,5 +506,6 @@ async function init(){
 }
 init().catch(e=>{
   console.error(e)
-  label('loadText','The game could not start. Check WebGL 2 and open the game through the local server.')
+  el('loading').classList.add('failed')
+  loadingStatus('The game could not start. Check your connection and WebGL 2, then reload the page.')
 })
