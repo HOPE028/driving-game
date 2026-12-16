@@ -3,24 +3,25 @@
 const labels = {
   steer: 'Steering', throttle: 'Throttle', brake: 'Brake', handbrake: 'Handbrake',
   down: 'Shift down', up: 'Shift up', start: 'Drive / resume', pause: 'Pause',
-  camera: 'Camera', reset: 'Reset',
+  camera: 'Camera', lookBehind: 'Look behind', reset: 'Reset',
 }
 const analog = ['steer', 'throttle', 'brake', 'handbrake']
 const commands = ['start', 'pause', 'camera', 'up', 'down', 'reset']
-const buttonNames = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'View', 'Menu']
+const buttonNames = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'View', 'Menu', 'L3', 'R3']
+const rightStickClick = 11
+const buttons = (...indices) => indices.map(button => ({ button, rest: 0, full: 1 }))
 const clamp = x => Math.min(1, Math.max(0, x))
-const idle = () => ({ steer: 0, throttle: 0, brake: 0, handbrake: 0 })
+const idle = () => ({ steer: 0, throttle: 0, brake: 0, handbrake: 0, lookBehind: false })
 const prefix = 'apex.controls.v1.'
 
 function defaults(standard) {
-  const buttons = (...indices) => indices.map(button => ({ button, rest: 0, full: 1 }))
   const steer = [{ axis: 0, rest: 0, full: -1, right: 1 }]
   // An unknown wheel may report an unpressed pedal as a fully pressed trigger.
   if (!standard) return { steer, deadzone: .02 }
   return {
     deadzone: .08, steer, throttle: buttons(7), brake: buttons(6), handbrake: buttons(1, 2),
     start: buttons(0), pause: buttons(9), camera: buttons(3), down: buttons(4),
-    up: buttons(5), reset: buttons(8),
+    up: buttons(5), reset: buttons(8), lookBehind: buttons(rightStickClick),
   }
 }
 
@@ -121,6 +122,7 @@ export class Hardware {
     for (const key of analog) {
       input[key] = value(pad, mapping[key], key === 'steer' ? mapping.deadzone : .025)
     }
+    input.lookBehind = value(pad, mapping.lookBehind, 0) > .5
     for (const key of commands) {
       const pressed = value(pad, mapping[key], 0) > .5
       if (pressed && !this.held[key]) this.onAction(key)
@@ -144,6 +146,12 @@ export class Hardware {
       this.profile = 'pad.' + pad.mapping + '.' + pad.id
       const saved = read(this.profile)
       this.mapping = saved?.deadzone >= 0 && saved.deadzone <= .3 ? saved : defaults(this.standard)
+      // Older profiles may already use R3. An empty binding means it was cleared.
+      if (this.standard && !('lookBehind' in this.mapping)) {
+        const taken = Object.values(this.mapping).some(bindings =>
+          Array.isArray(bindings) && bindings.some(b => b.button === rightStickClick))
+        this.mapping.lookBehind = taken ? [] : buttons(rightStickClick)
+      }
     }
     this.render(pads)
   }

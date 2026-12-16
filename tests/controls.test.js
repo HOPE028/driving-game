@@ -34,7 +34,7 @@ test('gamepad steering, triggers, handbrake and edge-triggered actions', t => {
   pad.axes[0] = -1
   pad.buttons[7].value = 1
   pad.buttons[2].value = 1
-  assert.deepEqual(hw.poll(), { steer: 1, throttle: 1, brake: 0, handbrake: 1 })
+  assert.deepEqual(hw.poll(), { steer: 1, throttle: 1, brake: 0, handbrake: 1, lookBehind: false })
   pad.axes[0] = 1
   pad.buttons[7].value = 0
   pad.buttons[6].value = .5
@@ -53,21 +53,69 @@ test('gamepad steering, triggers, handbrake and edge-triggered actions', t => {
   }
   assert.deepEqual(actions, ['start', 'pause', 'camera', 'up', 'down', 'reset', 'reset'])
   devices[1] = null
-  assert.deepEqual(hw.poll(), { steer: 0, throttle: 0, brake: 0, handbrake: 0 })
+  assert.deepEqual(hw.poll(), { steer: 0, throttle: 0, brake: 0, handbrake: 0, lookBehind: false })
   assert.equal(hw.name, '')
   devices[1] = pad
   assert.equal(hw.poll().steer, -1)
   assert.equal(hw.name, pad.id)
 })
 
+test('R3 looks behind while held without interrupting driving or toggling the camera', t => {
+  const { pad, hw, actions } = fixture(t)
+  pad.buttons[7].value = 1
+  pad.buttons[11].value = 1
+  assert.equal(hw.poll().lookBehind, true)
+  assert.deepEqual(hw.poll(), { steer: 0, throttle: 1, brake: 0, handbrake: 0, lookBehind: true })
+  pad.buttons[11].value = 0
+  assert.equal(hw.poll().lookBehind, false)
+  pad.buttons[11].value = 1
+  assert.equal(hw.poll().lookBehind, true)
+  pad.connected = false
+  assert.equal(hw.poll().lookBehind, false)
+  assert.deepEqual(actions, [])
+})
+
+test('older standard profiles gain R3 only when it is free', t => {
+  const { pad, hw, actions, devices } = fixture(t)
+  const { lookBehind, ...older } = hw.mapping
+  pad.buttons[11].value = 1
+  for (const taken of [false, true]) {
+    if (taken) older.camera = lookBehind
+    localStorage.setItem('apex.controls.v1.' + hw.profile, JSON.stringify(older))
+    hw.select(pad, devices)
+    assert.equal(hw.poll().lookBehind, !taken)
+  }
+  assert.deepEqual(actions, ['camera'])
+})
+
+test('a wheel can bind look behind without firing the previous command or triggering during setup', t => {
+  const { pad, hw, actions } = fixture(t, false)
+  pad.buttons[11].value = 1
+  assert.equal(hw.poll().lookBehind, false)
+  pad.buttons[11].value = 0
+  for (const key of ['camera', 'lookBehind']) {
+    hw.bind(key)
+    pad.buttons[3].value = 1
+    assert.equal(hw.poll().lookBehind, false)
+    pad.buttons[3].value = 0
+    hw.poll()
+  }
+  const saved = new Hardware(null, action => actions.push(action))
+  pad.buttons[3].value = 1
+  assert.equal(saved.poll().lookBehind, true)
+  pad.buttons[3].value = 0
+  assert.equal(saved.poll().lookBehind, false)
+  assert.deepEqual(actions, [])
+})
+
 test('blocked or unavailable Gamepad API falls back to neutral input', t => {
   const { hw } = fixture(t)
   navigator.getGamepads = () => { throw new Error('denied') }
-  assert.deepEqual(hw.poll(), { steer: 0, throttle: 0, brake: 0, handbrake: 0 })
+  assert.deepEqual(hw.poll(), { steer: 0, throttle: 0, brake: 0, handbrake: 0, lookBehind: false })
   assert.equal(hw.name, '')
   delete navigator.getGamepads
   const absent = new Hardware(null, () => {})
-  assert.deepEqual(absent.poll(), { steer: 0, throttle: 0, brake: 0, handbrake: 0 })
+  assert.deepEqual(absent.poll(), { steer: 0, throttle: 0, brake: 0, handbrake: 0, lookBehind: false })
 })
 
 test('wheel calibration saves inverted steering and a shared pedal axis', t => {
@@ -89,10 +137,10 @@ test('wheel calibration saves inverted steering and a shared pedal axis', t => {
   const saved = new Hardware(null, () => {})
   pad.axes[2] = -.87
   pad.axes[3] = -.83
-  assert.deepEqual(saved.poll(), { steer: -1, throttle: 1, brake: 0, handbrake: 0 })
+  assert.deepEqual(saved.poll(), { steer: -1, throttle: 1, brake: 0, handbrake: 0, lookBehind: false })
   pad.axes[2] = .94
   pad.axes[3] = .96
-  assert.deepEqual(saved.poll(), { steer: 1, throttle: 0, brake: 1, handbrake: 0 })
+  assert.deepEqual(saved.poll(), { steer: 1, throttle: 0, brake: 1, handbrake: 0, lookBehind: false })
 })
 
 test('standalone pedals resting at +1 stay neutral and rebinding avoids duplicate commands', t => {

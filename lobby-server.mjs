@@ -16,7 +16,7 @@ const allowed = new Set([
   'vendor/three.core.min.js','vendor/three.module.min.js','vendor/loaders/GLTFLoader.js',
   'vendor/utils/SkeletonUtils.js','vendor/utils/BufferGeometryUtils.js',
   ...['afterfire','audio','audio-nodes','cars','circuit','controls','driving','effects','exhaust','lap-records',
-    'layout','main','mobile','motion','multiplayer','optics','physics','race-link','race-relay','race-menu','race','rival-motion','standings','routes','tracks','track-menu','landmarks',
+    'layout','look-behind','main','mobile','motion','multiplayer','optics','physics','race-link','race-relay','race-menu','race','rival-motion','standings','routes','tracks','track-menu','landmarks',
     'scenery','session','showroom','supplied-car','supplied-wheels','surface-audio','suspension','tire-plume',
     'vehicle-view','wet-weather'].map(name => name+'.js'),
   ...CARS.map(car=>car.model.replace(/^\.\//,'')).filter(path=>/^(?:models\/)?[\w.-]+\.glb$/.test(path))
