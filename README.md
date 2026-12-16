@@ -36,11 +36,14 @@ The courses are original flat interpretations scaled to the published lap length
 | Shift up / down | K / J | RB / LB |
 | Auto / manual | M | Driving settings |
 | Chase / cockpit | C | Y |
+| Look behind (hold) | V | Right stick click (R3) |
 | Restart from grid and repair | R | View |
 | Pause | Esc or P | Menu |
 | Controls | H | Pause menu |
 
-**Shift keys.** Open **Driving settings** in the garage or pause menu to change **Shift up** and **Shift down**. Choosing the other shift key swaps them. The game saves the pair in this browser. Press H to see your current bindings. The examples below use the defaults.
+**Look behind.** Hold V, R3 or the on-screen **Rear** button to check the track behind you. Release to return immediately to your selected view. You can keep steering and using the pedals throughout.
+
+**Key bindings.** Open **Driving settings** in the garage or pause menu to change **Look behind**, **Shift up** and **Shift down**. Choosing an assigned key swaps the two actions. If you already use V to shift, the game keeps that binding and picks a free key for looking behind. The game saves your choices in this browser. Press H to see your current bindings. The examples below use the defaults.
 
 **Downshifting.** Tap J or LB once per gear. Each tap selects the next lower gear immediately, even during another shift, and puts you in manual mode. Press K or RB to shift up, or M to return to automatic.
 

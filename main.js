@@ -2,6 +2,7 @@ import * as T from 'three'
 import {CARS} from './cars.js'
 import {MotorAudio} from './audio.js'
 import {Hardware} from './controls.js'
+import {LookBehind} from './look-behind.js'
 import {mobileControls} from './mobile.js'
 import {loadVehicle,finishes,contactShadow} from './vehicle-view.js'
 import {showroom} from './showroom.js'
@@ -22,7 +23,8 @@ function label(id,v){
 }
 const canvas=el('view'),menu=el('menu'),sound=new MotorAudio()
 const shiftDefaults={shiftUp:'K',shiftDown:'J'}
-const prefs={track:'tsukuba',audio:true,abs:true,tc:true,rain:false,ghost:true,camera:'chase',graphics:'adaptive',transmission:'auto',paint:0,frameRate:false,car:0,...shiftDefaults}
+const keyDefaults={...shiftDefaults,lookBehind:'V'}
+const prefs={track:'tsukuba',audio:true,abs:true,tc:true,rain:false,ghost:true,camera:'chase',graphics:'adaptive',transmission:'auto',paint:0,frameRate:false,car:0,...keyDefaults}
 try{Object.assign(prefs,JSON.parse(localStorage.getItem('apex.prefs.2')))}catch{}
 if(!trackInfo(prefs.track))prefs.track='tsukuba'
 function save(){try{localStorage.setItem('apex.prefs.2',JSON.stringify(prefs))}catch{}}
@@ -31,6 +33,7 @@ let dirty=true,mode='loading',panel='',last=0,scale=1,showUntil=0,driver
 let fps=60,measureStart=0,frames=0,slow=0,stable=0,nextHud=0
 let nextTelemetry=0
 const held=new Set()
+const lookBehind=new LookBehind(el('rearButton'))
 prefs.paints={r35:prefs.paint,laferrari:4,countach:1,aventador:5,gt3rs:1,...prefs.paints}
 const hardware=new Hardware(el('hardware'),action)
 function notify(message,seconds=1.6){
@@ -58,11 +61,12 @@ function syncAudio(){
 function audioGesture(){if(prefs.audio&&mode==='drive'&&!menu.open&&sound.ctx?.state!=='running')sound.unlock()}
 function applySettings(){
   for(const key of ['camera','transmission','graphics'])el(key).value=prefs[key]
-  for(const id of Object.keys(shiftDefaults)){
+  for(const id of Object.keys(keyDefaults)){
     el(id).value=prefs[id]
     label(id+'Key',prefs[id])
     label(id+'Tip',prefs[id])
   }
+  lookBehind.bind(prefs.lookBehind)
   for(const key of ['audio','abs','tc','ghost','frameRate'])el(key).checked=prefs[key]
   el('fps').hidden=!prefs.frameRate
   el('weather').classList.toggle('wet',prefs.rain)
@@ -189,8 +193,11 @@ function showTimes(condition){
   label('timesCount',count>laps.length?'Top '+laps.length+' of '+count+' laps':count+' timed lap'+(count===1?'':'s'))
   label('timesStorage',temporary?'Session only · Storage unavailable':'Local to this browser')
 }
+function clearInputs(){
+  held.clear();mobile?.clear();lookBehind.clear()
+}
 function openPanel(id){
-  held.clear();mobile?.clear()
+  clearInputs()
   if(panel==='steering')mobile.cancel()
   panel=id
   if(id==='times')showTimes(mode==='garage'?'all':game.car.wetness?'wet':'dry')
@@ -201,10 +208,10 @@ function openPanel(id){
 }
 function closeAll(){
   if(panel==='steering')mobile.cancel()
-  mobile?.clear()
+  clearInputs()
   if(menu.open)menu.close()
   if(hardware.recording)hardware.cancel()
-  panel='';held.clear();last=0;syncAudio()
+  panel='';last=0;syncAudio()
 }
 function back(){
   if(panel==='credits')openPanel('settings')
@@ -275,7 +282,7 @@ async function selectTrack(id){
   warmup()
 }
 function inputs(){
-  mobile=mobileControls(()=>{held.clear();last=0;syncAudio()})
+  mobile=mobileControls(()=>{clearInputs();last=0;syncAudio()})
   for(const b of all('[data-steering]'))b.onclick=()=>setupSteering()
   const keys={KeyC:'camera',KeyM:'transmission',KeyR:'reset',KeyH:'controls',Escape:'pause',KeyP:'pause',Enter:'start'}
   const driveKeys=['KeyW','KeyA','KeyS','KeyD','Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight']
@@ -285,7 +292,11 @@ function inputs(){
   if(previousDefaults||!available.includes(prefs.shiftUp)||!available.includes(prefs.shiftDown)||prefs.shiftUp===prefs.shiftDown){
     Object.assign(prefs,shiftDefaults)
   }
-  for(const id of Object.keys(shiftDefaults)){
+  // A saved shift binding takes priority over the new default.
+  const free=k=>available.includes(k)&&k!==prefs.shiftUp&&k!==prefs.shiftDown
+  if(!free(prefs.lookBehind))prefs.lookBehind=[keyDefaults.lookBehind,'B','X'].find(free)
+  const bindings=Object.keys(keyDefaults)
+  for(const id of bindings){
     for(const letter of available)el(id).add(new Option(letter,letter))
   }
   for(const [i,[name,color]] of finishes.entries()){
@@ -310,10 +321,12 @@ function inputs(){
     b.onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()
   }
   for(const b of all('#settingsPanel input,#settingsPanel select'))b.onchange=()=>{
-    // Picking the other shift key swaps the pair in one action.
-    if(b.id==='shiftUp'||b.id==='shiftDown')prefs.customShifts=true
-    if(b.id==='shiftUp'&&b.value===prefs.shiftDown)prefs.shiftDown=prefs.shiftUp
-    if(b.id==='shiftDown'&&b.value===prefs.shiftUp)prefs.shiftUp=prefs.shiftDown
+    // Selecting an assigned key swaps the two actions.
+    if(bindings.includes(b.id)){
+      const other=bindings.find(id=>id!==b.id&&prefs[id]===b.value)
+      if(other)prefs[other]=prefs[b.id]
+      if(other||b.id!=='lookBehind')prefs.customShifts=true
+    }
     prefs[b.id]=b.type==='checkbox'?b.checked:b.value
     if(b.id==='graphics'){
       scale=1;stable=slow=frames=measureStart=0
@@ -335,6 +348,13 @@ function inputs(){
       if(panel==='pause'&&!e.repeat&&['KeyP','KeyR'].includes(e.code))action(keys[e.code])
       return
     }
+    if(e.code===lookBehind.code||(e.code==='Enter'&&e.target===lookBehind.button)){
+      if(mode==='drive'){
+        e.preventDefault()
+        if(!e.repeat)held.add(e.code)
+      }
+      return
+    }
     const command=e.code==='Key'+prefs.shiftUp?'up':e.code==='Key'+prefs.shiftDown?'down':keys[e.code]
     if(command==='controls'){if(!race.active)openPanel('controls');return}
     if(e.code==='Enter'&&document.activeElement.matches('button:focus-visible,select'))return
@@ -342,11 +362,11 @@ function inputs(){
     e.preventDefault()
     if(mode==='garage'&&e.code==='KeyW')action('start')
     if(!e.repeat&&command)action(command)
-    if(!menu.open)held.add(e.code)
+    if(!menu.open&&!command)held.add(e.code)
   })
   window.addEventListener('keyup',e=>held.delete(e.code))
   function loseFocus(){
-    held.clear();mobile?.clear()
+    clearInputs()
     if(mode==='drive'&&!race.active&&!menu.open&&!mobile?.portrait)openPanel('pause')
   }
   window.addEventListener('blur',loseFocus)
@@ -453,9 +473,13 @@ function frame(now){
     const dt=last?Math.min(.25,(now-last)*.001):0
     if(race.active)race.step(now,dt,ticks(pad))
     else game.step(dt,ticks(pad))
-    renderer.render(world.scene,world.camera)
+    const finished=race.active&&(race.finish||race.leaveReason)
+    if(mobile?.portrait||finished)lookBehind.clear()
+    else lookBehind.update(held.has(lookBehind.code)||held.has('Enter'),pad.lookBehind)
+    if(lookBehind.active)lookBehind.render(game)
+    else renderer.render(world.scene,world.camera)
     if(now>=nextHud||game.car.limiterPhase>=0){
-      if(!race.active||!(race.finish||race.leaveReason))hud(now)
+      if(!finished)hud(now)
       nextHud=now+30
     }
     monitor(now)

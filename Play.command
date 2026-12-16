@@ -4,7 +4,10 @@ set -eu
 cd "${0:A:h}"
 export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 url=http://127.0.0.1:8085/
-if curl -fsS "${url}index.html" 2>/dev/null | grep -q 'Velocity · Tsukuba Circuit'; then
+velocity_running() {
+  curl -fsS "${url}index.html" 2>/dev/null | grep -Fq '<meta name="application-name" content="Velocity">'
+}
+if velocity_running; then
   open "$url"
   exit
 fi
@@ -16,7 +19,7 @@ python3 -m http.server 8085 --bind 127.0.0.1 &
 server=$!
 trap 'kill "$server" 2>/dev/null || true' EXIT
 for attempt in {1..30}; do
-  if curl -fsS "${url}index.html" 2>/dev/null | grep -q 'Velocity · Tsukuba Circuit'; then
+  if velocity_running; then
     open "$url"
     wait "$server"
     exit
