@@ -5,8 +5,38 @@ import { LapRecords } from './lap-records.js'
 export const defaultLaps=3, maxLaps=99
 export const validLaps=count=>Number.isInteger(count)&&count>=1&&count<=maxLaps
 export const stepSize=1/120
-const cadence=12
+export const cadence=12
+const recordingTicks=900/stepSize
 const wrongWayMetres=3
+
+// Ghosts and the replay viewer use the same 10 Hz path. A finish or a
+// pause can fall between samples, so the last interval may be shorter.
+export function samplePath(frames,ticks,totalTicks,out){
+  const i=Math.floor(ticks/cadence),a=3*i,b=Math.min(a+3,frames.length-3)
+  if(a>=frames.length)return -1
+  const length=Math.min(cadence,totalTicks-i*cadence)
+  const t=length?(ticks-i*cadence)/length:0
+  out.x=(frames[a]+(frames[b]-frames[a])*t)/100
+  out.z=(frames[a+1]+(frames[b+1]-frames[a+1])*t)/100
+  out.yaw=(frames[a+2]+(frames[b+2]-frames[a+2])*t)/1000
+  return i+t // Fractional index for matching wheel and gauge samples.
+}
+
+// Only the path goes to LapRecords. Keep wheel and gauge samples in
+// memory for the current and previous solo laps, including skipped laps.
+function appendSample(c,frames,telemetry){
+  frames.push(Math.round(c.x*100),Math.round(c.z*100),Math.round(c.yaw*1000))
+  const {speed,gear,throttle,brake,braking,steering,rearSteering,frontSpin,rearSpin}=c
+  telemetry.push({speed,gear,throttle,brake,braking,steering,rearSteering,frontSpin,rearSpin})
+}
+
+export function bestRecording(records,wet){
+  const {frames,times}=records.read(wet)
+  const duration=times[0]?.time,ticks=Math.round(duration/stepSize)
+  if(!(ticks>0&&ticks<=recordingTicks)||frames.length!==3*(1+Math.ceil(ticks/cadence))
+    ||!frames.every(Number.isSafeInteger))return null
+  return {duration,ticks,frames,wet}
+}
 export function lapTime(t) {
   if(!Number.isFinite(t))return '–:––.–––'
   const ms=Math.floor(t*1000)
@@ -40,7 +70,8 @@ export class TimeTrial {
     this.best=saved.times[0]?.time??Infinity
     this.ghost=saved.frames
     this.lap=1;this.running=false;this.elapsed=0;this.distance=0;this.ticks=0;this.lastLap=null
-    this.frames=[];this.record()
+    this.lastRecording=null
+    this.frames=[];this.telemetry=[];this.record()
     this.invalid=false;this.wrong=false;this.backtrack=0
   }
   get raceFinished(){return this.lap>this.raceLaps}
@@ -51,20 +82,23 @@ export class TimeTrial {
   }
   get raceInvalid(){return this.duel&&(this.hadInvalidLap||this.invalid)}
   record(){
-    if(this.duel)return
-    const c=this.car
-    this.frames.push(Math.round(c.x*100),Math.round(c.z*100),Math.round(c.yaw*1000))
+    if(!this.duel&&this.ticks<=recordingTicks)appendSample(this.car,this.frames,this.telemetry)
+  }
+  get canReplay(){return !this.duel&&this.ticks>0&&this.ticks<=recordingTicks}
+  recording(){
+    if(!this.canReplay)return null
+    const {ticks,lap,invalid,elapsed:duration}=this
+    let {frames,telemetry}=this
+    // A preview must never append an extra sample to a lap in progress.
+    if(ticks%cadence){
+      frames=frames.slice();telemetry=telemetry.slice()
+      appendSample(this.car,frames,telemetry)
+    }
+    return {duration,ticks,lap,invalid,frames,telemetry,wet:!!this.car.wetness}
   }
   replay(out){
-    const f=this.ghost
-    if(!this.running||!f.length||this.elapsed>this.best)return false
-    const i=this.ticks/cadence|0, a=3*i, b=Math.min(a+3,f.length-3)
-    if(a>=f.length)return false
-    const length=Math.min(cadence,Math.round(this.best/stepSize)-i*cadence)
-    const t=length?(this.ticks-i*cadence)/length:0
-    out.x=(f[a]+(f[b]-f[a])*t)/100;out.z=(f[a+1]+(f[b+1]-f[a+1])*t)/100
-    out.yaw=(f[a+2]+(f[b+2]-f[a+2])*t)/1000
-    return true
+    if(!this.running||this.elapsed>this.best)return false
+    return samplePath(this.ghost,this.ticks,Math.round(this.best/stepSize),out)>=0
   }
   sampleTires(){
     const car=this.car, suspension=car.suspension
@@ -128,7 +162,7 @@ export class TimeTrial {
     this.backtrack=Math.max(0,this.backtrack-along*stepSize)
     if(this.backtrack>=wrongWayMetres)this.invalid=true
     this.ticks++;this.elapsed=this.ticks*stepSize
-    if(this.ticks%cadence===0&&this.ticks<=120*900)this.record()
+    if(this.ticks%cadence===0)this.record()
     if(this.distance>=L-.001&&prev.s>L-.99&&r.s<1){
       // Count the crossing tick even for an invalid lap. Convert to seconds
       // once across the full race so intermediate laps cannot add rounding.
@@ -136,13 +170,16 @@ export class TimeTrial {
       this.hadInvalidLap||=this.invalid
       this.lastLap=this.invalid?null:this.elapsed
       let rank=null
-      if(!this.invalid&&!this.duel){
-        if(this.ticks%cadence)this.record()
-        const result=this.records.add(c.wetness,this.elapsed,this.frames)
-        this.best=result.best;this.ghost=result.ghost;rank=result.rank
+      if(!this.duel){
+        this.lastRecording=this.recording()
+        if(!this.invalid){
+          const result=this.records.add(c.wetness,this.elapsed,this.lastRecording?.frames??[])
+          this.best=result.best;this.ghost=result.ghost;rank=result.rank
+        }
+        this.finish?.(this.elapsed,rank===1,this.invalid,rank)
       }
-      if(!this.duel)this.finish?.(this.elapsed,rank===1,this.invalid,rank)
-      this.ticks=0;this.lap++;this.elapsed=0;this.distance-=L;this.invalid=false;this.backtrack=0;this.frames=[];this.record()
+      this.ticks=0;this.lap++;this.elapsed=0;this.distance-=L;this.invalid=false;this.backtrack=0
+      this.frames=[];this.telemetry=[];this.record()
     }
   }
 }

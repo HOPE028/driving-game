@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="race-menu.css?v=laps1">
 <link rel="stylesheet" href="tracks.css?v=map2">
 <link rel="stylesheet" href="mobile.css?v=map2">
+<link rel="stylesheet" href="replay.css">
 <script type="importmap">
 {"imports":{
   "three":"./vendor/three.module.min.js",
@@ -27,15 +28,15 @@
   "./optics.js":"./optics.js?v=kerbs1",
   "./scenery.js":"./scenery.js?v=circuits1",
   "./circuit.js":"./circuit.js?v=kerbs1",
-  "./effects.js":"./effects.js?v=kerbs1",
+  "./effects.js":"./effects.js?v=replay1",
   "./surface-audio.js":"./surface-audio.js?v=circuits1",
   "./audio.js":"./audio.js?v=circuits1",
   "./suspension.js":"./suspension.js?v=kerbs1",
   "./motion.js":"./motion.js?v=kerbs1",
   "./tire-plume.js":"./tire-plume.js?v=kerbs1",
   "./physics.js":"./physics.js?v=kerbs1",
-  "./session.js":"./session.js?v=laps1",
-  "./driving.js":"./driving.js?v=laps1",
+  "./session.js":"./session.js?v=replay1",
+  "./driving.js":"./driving.js?v=replay1",
   "./landmarks.js":"./landmarks.js?v=circuits1",
   "./routes.js":"./routes.js?v=circuits1",
   "./tracks.js":"./tracks.js?v=circuits1",
@@ -56,6 +57,7 @@
   <symbol id="rain" viewBox="0 0 24 24"><path d="M6 15a4.5 4.5 0 0 1-.5-9A6 6 0 0 1 17 8a4 4 0 0 1 1 7M9 14l-2 5m6-5-3 8m7-8-2 5"/></symbol>
   <symbol id="turn" viewBox="0 0 24 24"><path d="M6 8a10 4 0 1 0 12 0M9 12l4 3.3L9 19"/><path d="M12 5v5"/></symbol>
   <symbol id="go" viewBox="0 0 24 24"><path d="m4 4 8 8-8 8m8-16 8 8-8 8" stroke-width="3" stroke-linejoin="miter" stroke-linecap="butt"/></symbol>
+  <symbol id="play" viewBox="0 0 24 24"><path d="M6 4v16l13-8Z" fill="currentColor"/></symbol>
   <symbol id="pause" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="4" stroke-linecap="butt"/></symbol>
   <symbol id="trophy" viewBox="0 0 24 24"><path d="M6 3h12v5c0 5-3 8-6 8s-6-3-6-8zM6 5H2c0 5 2 7 5 7m11-7h4c0 5-2 7-5 7m-5 4v5m-4 0h8"/></symbol>
   <symbol id="race" viewBox="0 0 24 24"><circle cx="9" cy="7" r="3.5"/><path d="M2 20v-2a7 6 0 0 1 14 0v2M16 4a3.5 3.5 0 0 1 0 7m2 2a6 6 0 0 1 4 5v2"/></symbol>
@@ -189,6 +191,45 @@
   </div>
   <div id="tips"><kbd>W</kbd> Gas <kbd>S</kbd> Brake <kbd>A</kbd><kbd>D</kbd> Steer <kbd>Space</kbd> Handbrake <span class="shiftTips"><kbd id="shiftUpTip"></kbd> Shift up <kbd id="shiftDownTip"></kbd> Shift down</span> <kbd>C</kbd> View</div>
 </main>
+<main id="replay" aria-label="Lap replay">
+  <div class="replayHead">
+    <div>
+      <div class="replayTitle"><span class="lap"><i></i>Replay</span>
+        <select id="replayLap" aria-label="Choose recording"></select><strong id="replayName"></strong>
+      </div>
+      <div class="replayDetails"><span data-track-name></span> · <span id="replayCar"></span> · <span id="replayWeather"></span></div>
+    </div>
+    <button id="exitReplay" title="Exit replay (Esc)" aria-label="Exit replay"><span>Exit replay</span><svg><use href="#close"/></svg></button>
+  </div>
+  <div class="replayBar">
+    <div class="replayData">
+      <strong id="replaySpeed"></strong> km/h
+      <div id="replayInputs">
+        <b id="replayGear"></b>
+        <div>Gas<i><span id="replayGas"></span></i></div>
+        <div>Brake<i><span id="replayBrake"></span></i></div>
+      </div>
+      <span id="estimated">Estimated from ghost</span>
+    </div>
+    <input type="range" min="0" step="any" id="replaySeek" aria-label="Replay position">
+    <div class="replayTransport">
+      <button id="replayPlay"><svg><use href="#pause"/></svg></button>
+      <button id="replayBack" title="Back 5 seconds (←)" aria-label="Back 5 seconds">−5s</button>
+      <button id="replayForward" title="Forward 5 seconds (→)" aria-label="Forward 5 seconds">+5s</button>
+      <div class="replayTime"><b id="replayTime"></b> / <span id="replayDuration"></span></div>
+      <select id="replayRate" aria-label="Playback speed">
+        <option value=".25">0.25×</option><option value=".5">0.5×</option>
+        <option value="1" selected>1×</option><option value="2">2×</option>
+      </select>
+      <label title="Replay camera (C)"><svg><use href="#cam"/></svg>
+        <select id="replayCamera" aria-label="Replay camera">
+          <option value="trackside">Trackside</option><option value="chase">Chase</option>
+          <option value="high">High chase</option><option value="hood">Hood</option>
+        </select>
+      </label>
+    </div>
+  </div>
+</main>
 <dialog id="menu">
   <button id="dismiss" aria-label="Close"><svg><use href="#close"/></svg></button>
   <section id="steeringPanel" hidden>
@@ -206,6 +247,7 @@
     <h2>Paused</h2>
     <button class="primary" data-action="start">Resume <svg><use href="#go"/></svg></button>
     <button data-steering>Steering setup <svg><use href="#wheel"/></svg></button>
+    <button id="watchReplay">Watch replay <svg><use href="#play"/></svg></button>
     <button data-action="reset">Restart run <kbd>R</kbd></button>
     <button data-open="times">Lap times <svg><use href="#trophy"/></svg></button>
     <button data-open="settings">Driving settings <svg><use href="#gear"/></svg></button>
@@ -220,6 +262,10 @@
       <button data-condition="all">All</button>
       <button data-condition="dry"><svg><use href="#sun"/></svg>Clear</button>
       <button data-condition="wet"><svg><use href="#rain"/></svg>Rain</button>
+    </div>
+    <div id="bestReplays">
+      <button id="watchDry"><svg><use href="#play"/></svg>Replay clear best</button>
+      <button id="watchWet"><svg><use href="#play"/></svg>Replay rain best</button>
     </div>
     <div id="timesEmpty">
       <svg class="map" aria-label="Circuit outline"><path/></svg>
@@ -246,16 +292,17 @@
       <dt>Shift up</dt><dd><kbd id="shiftUpKey"></kbd></dd>
       <dt>Shift down</dt><dd><kbd id="shiftDownKey"></kbd></dd>
       <dt>Auto / manual</dt><dd><kbd>M</kbd></dd>
-      <dt>Chase / cockpit</dt><dd><kbd>C</kbd></dd>
+      <dt>Cycle camera</dt><dd><kbd>C</kbd></dd>
       <dt>Restart and repair</dt><dd><kbd>R</kbd></dd>
       <dt>Pause</dt><dd><kbd>Esc</kbd></dd>
     </dl>
+    <p>Pause a solo run to watch the current or last lap. Open Lap times to replay a saved best. Press C to change the replay camera.</p>
     <p>Turn into a corner and tap Space to break rear grip. Release the handbrake, steer into the slide and ease back onto the throttle.</p>
     <div id="hardware"></div>
   </section>
   <section id="settingsPanel">
     <h2>Driving settings</h2>
-    <label>Camera<select id="camera"><option value="chase">Chase</option><option value="cockpit">Cockpit</option></select></label>
+    <label>Camera<select id="camera"><option value="chase">Chase</option><option value="cockpit">Cockpit</option><option value="hood">Hood</option><option value="high">High chase</option></select></label>
     <label>Transmission<select id="transmission"><option value="auto">Automatic</option><option value="manual">Manual</option></select></label>
     <div class="shiftKeys">
       <label>Shift up<select id="shiftUp"></select></label>
@@ -291,6 +338,6 @@
   <p id="rotateHint">Turn your device sideways to play. If the screen stays upright, turn off rotation lock.</p>
   <button id="landscapeButton" class="primary">Go landscape</button>
 </dialog>
-<script type="module" src="main.js?v=map2"></script>
+<script type="module" src="main.js?v=replay1"></script>
 </body>
 </html>

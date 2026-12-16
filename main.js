@@ -9,7 +9,8 @@ import {createWorld,Driving} from './driving.js'
 import {setupTracks,displayTrack} from './track-menu.js'
 import {trackInfo} from './tracks.js'
 import {Race} from './race.js'
-import {lapTime} from './session.js'
+import {lapTime,bestRecording} from './session.js'
+import {replayControls} from './replay-controls.js'
 
 const el=id=>document.getElementById(id),all=sel=>document.querySelectorAll(sel)
 // Reuse text nodes in the live gauges instead of replacing the children
@@ -25,6 +26,8 @@ const shiftDefaults={shiftUp:'K',shiftDown:'J'}
 const prefs={track:'tsukuba',audio:true,abs:true,tc:true,rain:false,ghost:true,camera:'chase',graphics:'adaptive',transmission:'auto',paint:0,frameRate:false,car:0,...shiftDefaults}
 try{Object.assign(prefs,JSON.parse(localStorage.getItem('apex.prefs.2')))}catch{}
 if(!trackInfo(prefs.track))prefs.track='tsukuba'
+const cameras=Array.from(el('camera').options,option=>option.value)
+if(!cameras.includes(prefs.camera))prefs.camera='chase'
 function save(){try{localStorage.setItem('apex.prefs.2',JSON.stringify(prefs))}catch{}}
 let renderer,studio,world,game,view,studioShadow,race,mobile
 let dirty=true,mode='loading',panel='',last=0,scale=1,showUntil=0,driver
@@ -33,12 +36,14 @@ let nextTelemetry=0
 const held=new Set()
 prefs.paints={r35:prefs.paint,laferrari:4,countach:1,aventador:5,gt3rs:1,...prefs.paints}
 const hardware=new Hardware(el('hardware'),action)
+const viewer=replayControls(exitReplay)
+let returnTo,timesCondition
 function notify(message,seconds=1.6){
   label('notice',message);showUntil=performance.now()+seconds*1000
 }
 function resize(){
   // Bound the pixel budget on Retina and 4K panels independently of CSS layout.
-  const economy=mode==='drive'&&prefs.graphics==='performance'
+  const economy=(mode==='drive'||mode==='replay')&&prefs.graphics==='performance'
   const budget=mode==='garage'?3500000:economy?1440000:2170000
   const ratio=Math.min(devicePixelRatio,1.8,Math.sqrt(budget/(innerWidth*innerHeight)))
   const w=Math.round(innerWidth*ratio*scale),h=Math.round(innerHeight*ratio*scale)
@@ -165,7 +170,33 @@ function start(duelRain,raceLaps){
   last=0
   return game
 }
+function watch(clips){
+  if(race.active||!clips.length)return
+  returnTo={mode,panel,condition:timesCondition}
+  setMode('replay')
+  closeAll()
+  renderer.toneMapping=T.NoToneMapping
+  viewer.open(game,clips)
+}
+function exitReplay(){
+  viewer.close()
+  if(returnTo.mode==='garage'){
+    garage()
+    openPanel('times',returnTo.condition)
+  }else{
+    openPanel(returnTo.panel,returnTo.condition)
+    setMode('drive')
+    renderer.render(world.scene,world.camera)
+  }
+  last=0
+}
 function showTimes(condition){
+  timesCondition=condition
+  for(const wet of [false,true]){
+    const button=el(wet?'watchWet':'watchDry')
+    const match=condition==='all'||condition===(wet?'wet':'dry')
+    button.hidden=!match||!bestRecording(game.trial.records,wet)
+  }
   const {laps,count,temporary}=game.trial.records.leaderboard(condition)
   label('timesCar',game.car.spec.name)
   for(const button of all('[data-condition]')){
@@ -189,11 +220,16 @@ function showTimes(condition){
   label('timesCount',count>laps.length?'Top '+laps.length+' of '+count+' laps':count+' timed lap'+(count===1?'':'s'))
   label('timesStorage',temporary?'Session only · Storage unavailable':'Local to this browser')
 }
-function openPanel(id){
+function openPanel(id,condition){
   held.clear();mobile?.clear()
   if(panel==='steering')mobile.cancel()
   panel=id
-  if(id==='times')showTimes(mode==='garage'?'all':game.car.wetness?'wet':'dry')
+  if(id==='times')showTimes(condition??(mode==='garage'?'all':game.car.wetness?'wet':'dry'))
+  if(id==='pause'){
+    const ready=!!(game.trial.lastRecording||game.trial.canReplay)
+    el('watchReplay').disabled=!ready
+    el('watchReplay').title=ready?'Watch this run':'Drive to record a lap'
+  }
   for(const e of menu.querySelectorAll(':scope > section'))e.hidden=e.id!==id+'Panel'
   if(!menu.open)menu.showModal()
   el('dismiss').focus()
@@ -221,6 +257,7 @@ function setupSteering(next){
 }
 function action(name){
   if(mode==='loading'||mobile?.portrait)return
+  if(mode==='replay')return viewer.action(name)
   if(menu.open){
     if(panel==='pause'){
       if(name==='garage')garage()
@@ -246,8 +283,8 @@ function action(name){
   if(name==='reset')start()
   if(name==='pause')openPanel('pause')
   if(name==='camera'){
-    prefs.camera=prefs.camera==='chase'?'cockpit':'chase'
-    applySettings();notify(prefs.camera)
+    prefs.camera=cameras[(cameras.indexOf(prefs.camera)+1)%cameras.length]
+    applySettings();notify(el('camera').selectedOptions[0].text)
   }
   if(name==='transmission'||name==='up'||name==='down'){
     if(name==='transmission')c.toggleManual()
@@ -321,6 +358,14 @@ function inputs(){
     }
     applySettings()
   }
+  el('watchReplay').onclick=()=>watch([game.trial.lastRecording,game.trial.recording()].filter(Boolean))
+  for(const wet of [false,true]){
+    el(wet?'watchWet':'watchDry').onclick=()=>{
+      const clip=bestRecording(game.trial.records,wet)
+      if(clip)watch([clip])
+      else showTimes(timesCondition)
+    }
+  }
   el('dismiss').onclick=back
   el('drive').onclick=()=>action('start')
   el('weather').onclick=()=>{prefs.rain=!prefs.rain;applySettings();view.cockpit(false)}
@@ -331,6 +376,7 @@ function inputs(){
   }
   window.addEventListener('keydown',e=>{
     if(e.altKey||e.metaKey||e.ctrlKey||mode==='loading'||mobile?.portrait)return
+    if(mode==='replay')return viewer.keydown(e)
     if(menu.open){
       if(panel==='pause'&&!e.repeat&&['KeyP','KeyR'].includes(e.code))action(keys[e.code])
       return
@@ -347,6 +393,7 @@ function inputs(){
   window.addEventListener('keyup',e=>held.delete(e.code))
   function loseFocus(){
     held.clear();mobile?.clear()
+    if(mode==='replay')viewer.pause()
     if(mode==='drive'&&!race.active&&!menu.open&&!mobile?.portrait)openPanel('pause')
   }
   window.addEventListener('blur',loseFocus)
@@ -447,6 +494,13 @@ function frame(now){
   const pad=hardware.poll()
   if(mode==='garage'){
     if(dirty){studio.draw();dirty=false}
+  }else if(mode==='replay'&&!mobile?.portrait){
+    if(dirty||viewer.needsFrame){
+      dirty=false
+      viewer.draw(last?Math.min(.25,(now-last)*.001):0)
+      renderer.render(world.scene,world.camera)
+      monitor(now)
+    }else measureStart=frames=0
   }else if(mode==='drive'&&!menu.open&&(!mobile?.portrait||race.active)){
     // Consume short frame stalls as fixed ticks so they don't slow the lap.
     // Limit catch-up after a longer interruption or a suspended browser.

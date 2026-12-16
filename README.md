@@ -35,10 +35,12 @@ The courses are original flat interpretations scaled to the published lap length
 | Handbrake | Space | B or X |
 | Shift up / down | K / J | RB / LB |
 | Auto / manual | M | Driving settings |
-| Chase / cockpit | C | Y |
+| Cycle chase, cockpit, hood and high chase | C | Y |
 | Restart from grid and repair | R | View |
 | Pause | Esc or P | Menu |
 | Controls | H | Pause menu |
+
+**Cameras.** Press C, use the camera button or press Y on a standard gamepad. Choose a view directly in **Driving settings**. Hood places the camera above the nose. High chase lifts it for a clearer view through corners. The game remembers your driving view across cars and circuits.
 
 **Shift keys.** Open **Driving settings** in the garage or pause menu to change **Shift up** and **Shift down**. Choosing the other shift key swaps them. The game saves the pair in this browser. Press H to see your current bindings. The examples below use the defaults.
 
@@ -72,6 +74,18 @@ The courses are original flat interpretations scaled to the published lap length
 
 Times stay in this browser profile on this device. The local server and the public site have separate records. Clearing site data removes them. Previous personal bests carry over with a dash in the date column because the old game did not record dates. If storage is full or blocked, new results stay in memory until you leave the game.
 
+### Watch a solo replay
+
+Drive for a few seconds, then open **Pause → Watch replay**. After you cross the line, the viewer starts on the last lap. Use the lap selector to switch to your lap in progress. Both include recorded speed, gear, gas and brake levels. You can review an invalid lap until the next crossing. Restarting or returning to the garage clears these recordings.
+
+**Lap times** in the garage or pause menu also lets you replay the clear or rainy personal best for the selected car and circuit when a complete ghost is available. These older recordings only contain position and heading, so the viewer estimates speed from the path and hides the gear and pedal readings.
+
+- **Trackside** pans and cuts between fixed cameras. Use the camera list or C to switch to Chase, High chase or Hood without losing your place.
+- **Space** plays or pauses. Drag the timeline to pause at a corner, use −5s / +5s or ← / → to skip five seconds, or choose 0.25×, 0.5×, 1× or 2× speed.
+- **Esc** returns to the menu you opened. Your live run stays paused until you resume.
+
+Replays interpolate the game's 10 Hz samples and use the current car appearance. They are silent and omit tire effects, backfires and damage changes. The recording limit is 15 minutes per lap. Multiplayer races have no replay.
+
 ## Simulation and limits
 
 See [vehicle specifications, audio references and calibration](VEHICLES.md) for individual gearboxes, driven axles, hybrid motors, rear steering, instrument limits and sound synthesis.
@@ -86,7 +100,7 @@ Rendering targets 60 FPS with an adaptive pixel budget, batched scenery, bounded
 
 1. Add a uniquely identified entry to `CARS` in [cars.js](cars.js). Copy the full spec and adjust power, torque plateau, RPM range, gear ratios, top speed, mass, dimensions, tire and driveline parameters. Set `engineBrakeNm` for closed-throttle crankshaft drag at redline and `syncInertia` for the effective inertia left after rev matching in kg·m². Set `brakeMu` for peak braking grip, `brakeForceG` for full pedal demand in g and `brakeBias` for the fraction sent to the front axle. A selector appears automatically with two or more entries.
 2. Set the entry’s `model` URL to a rights-cleared GLB and remove the R35-specific `rig` key. Add the asset explicitly to the source allowlist in `.gitignore`. Use metres, a centered origin on the ground, local +Z forward and +Y up after glTF export. Use the material name `Paint` on the panels that accept color. Name body meshes with a `Body_` prefix for roll and impact animation.
-3. At each axle end, use `HubFL`, `HubFR`, `HubRL` and `HubRR` for steering pivots with matching `WheelFL` through `WheelRR` rotating locally about X. Calipers belong to the hubs. Add a cockpit and adjust camera and gauge anchors in `driving.js` and `vehicle-view.js` for a different cabin. Set the `eye` position on the spec and tune an engine voice in `audio.js`. Set `exhausts` to an array of outlet centers in chassis coordinates, one `[x, y, z]` per rear-facing pipe. Omit it to disable afterfire on that car.
+3. At each axle end, use `HubFL`, `HubFR`, `HubRL` and `HubRR` for steering pivots with matching `WheelFL` through `WheelRR` rotating locally about X. Calipers belong to the hubs. Add a cockpit and adjust camera and gauge anchors in `cameras.js` and `vehicle-view.js` for a different cabin. Set the `eye` position on the spec and tune an engine voice in `audio.js`. Set `exhausts` to an array of outlet centers in chassis coordinates, one `[x, y, z]` per rear-facing pipe. Omit it to disable afterfire on that car.
 
 ## Rebuild and test
 
@@ -98,6 +112,8 @@ blender --background --factory-startup --python-exit-code 1 --python model/prepa
 
 These optional GT-R exports stay out of Git. The four additional optimized assets under `models/` ship with the game. To reproduce them, run `model/prepare-fleet.py` with Blender’s bundled Python and NumPy. The optional first argument sets the directory containing the exact original downloads, followed by one or more car IDs. The script writes only the corresponding game models. GitHub Pages serves the repository root from `main`.
 
-Run `npm test` or `node --test tests/*.test.js`. The suite covers drivetrain, drifting and energy loss, assists, tires, barriers, projection, lap validity, ghost replay and simulated controllers. [tests/browser.mjs](tests/browser.mjs) exports a separate real-time Playwright lap check. Pass a fresh, already navigated page to `lapTest(page, {rain: false})` or `lapTest(page, {rain: true})`. The test driver issues digital keyboard events and captures the screen at several turns and the finish. It requires an existing Playwright installation only for that check.
+Run `npm test` or `node --test tests/*.test.js`. The suite covers drivetrain, drifting and energy loss, assists, tires, barriers, projection, lap validity, ghost replay and simulated controllers. [tests/browser.mjs](tests/browser.mjs) exports a separate real-time Playwright lap check. Pass a fresh, already navigated page to `lapTest(page, {rain: false})` or `lapTest(page, {rain: true})`. The test driver issues digital keyboard events and captures the screen at several turns and the finish. The browser checks use an existing Playwright installation.
+
+[tests/replay.mjs](tests/replay.mjs) exports `replayTest(page, {car: 0, rain: false})`. Pass a fresh page on the game URL with a car index from 0 to 4. It runs the lap driver at simulation speed without drawing every frame, checks all four driving views, seeks and switches recordings, verifies the paused run, then reloads to watch the saved best.
 
 See [playtest results and the speed calibration procedure](PLAYTEST.md).

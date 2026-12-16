@@ -211,6 +211,7 @@ export function tireEffects(scene){
   let cursor=0
   return {
     prepare(){wake.prepare()},
+    visible(active){marks.visible=active;wake.visible(active)},
     reset(){
       for(const tire of last)tire.active=false
       geom.setDrawRange(0,0);cursor=0
@@ -331,6 +332,7 @@ function plumeMesh(scene, plume) {
   }
   return {
     prepare(){mesh.visible=true;geometry.instanceCount=1},
+    visible(active){mesh.visible=active&&plume.count>0},
     sync(){
       const n=plume.count
       mesh.visible=n>0

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 
 // Fresh Playwright page, already at the game. Exercise car-specific paint,
-// both camera modes and full garage round trips with the same WebGL context.
+// all camera modes and full garage round trips with the same WebGL context.
 export async function garageTest(page,{cycles=2,output}={}){
   const errors=[]
   const report=e=>errors.push(e.message)
@@ -44,10 +44,12 @@ export async function garageTest(page,{cycles=2,output}={}){
       else resources[id]=info
       if(!round)await shot(id+'-chase')
       await page.keyboard.up('w')
-      await page.keyboard.press('c')
-      await page.waitForFunction(()=>currentCar.cockpit)
-      if(!round)await shot(id+'-cockpit')
-      await page.keyboard.press('c')
+      for(const angle of ['cockpit','hood','high','chase']){
+        await page.keyboard.press('c')
+        await page.waitForFunction(angle=>currentCar.angle===angle,angle)
+        assert.equal(await page.evaluate(()=>currentCar.cockpit),angle==='cockpit')
+        if(!round&&angle!=='chase')await shot(id+'-'+angle)
+      }
       await page.keyboard.press('Escape')
       await page.click('#pausePanel [data-action="garage"]')
     }
