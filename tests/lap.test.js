@@ -45,6 +45,12 @@ function lap(t, track, wet, spec) {
     if (run.lap === 2) {
       assert.equal(run.best, (tick + 1) * stepSize)
       assert.ok(run.ghost.length > 0)
+      const { sectors } = run.pace.history[0]
+      assert.equal(sectors.length, 3)
+      assert.equal(sectors.reduce((a,b) => a+b), Math.floor(run.best * 1000))
+      // Check the saved trace against a crossing timed independently at 120 Hz.
+      const gap = run.pace.gap(track.length / 3, sectors[0] / 1000)
+      assert.ok(Number.isFinite(gap) && Math.abs(gap) < .01)
       assert.equal(car.damage, 0)
       t.diagnostic('Lap ' + run.best.toFixed(2) + ' s, peak ' + Math.round(peakSpeed * 3.6) + ' km/h')
       return

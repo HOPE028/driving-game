@@ -13,6 +13,7 @@ const html = readFileSync(resolve(root, 'index.html'), 'utf8').replace('<head>',
 const types = {'.css':'text/css', '.js':'text/javascript', '.glb':'model/gltf-binary', '.md':'text/plain; charset=utf-8'}
 const allowed = new Set([
   'CREDITS.md', 'VEHICLES.md', 'MULTIPLAYER.md', 'style.css', 'controls.css', 'mobile.css', 'race-menu.css', 'tracks.css',
+  'pace.css', 'pace.js', 'pace-reference.js', 'pace-hud.js',
   'vendor/three.core.min.js','vendor/three.module.min.js','vendor/loaders/GLTFLoader.js',
   'vendor/utils/SkeletonUtils.js','vendor/utils/BufferGeometryUtils.js',
   ...['afterfire','audio','audio-nodes','cars','circuit','controls','driving','effects','exhaust','lap-records',

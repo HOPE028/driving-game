@@ -1,6 +1,7 @@
 // Lap progress is unwrapped in metres. Reversing over the timing line
 // cannot score a lap. A reset repairs the car and starts a fresh run.
 import { LapRecords } from './lap-records.js'
+import { Pace } from './pace.js'
 
 export const defaultLaps=3, maxLaps=99
 export const validLaps=count=>Number.isInteger(count)&&count>=1&&count<=maxLaps
@@ -9,7 +10,9 @@ const cadence=12
 const wrongWayMetres=3
 export function lapTime(t) {
   if(!Number.isFinite(t))return '–:––.–––'
-  const ms=Math.floor(t*1000)
+  return lapTimeMs(Math.floor(t*1000))
+}
+export function lapTimeMs(ms) {
   return Math.floor(ms/60000)+':'+String(Math.floor(ms/1000)%60).padStart(2,'0')+'.'+String(ms%1000).padStart(3,'0')
 }
 export class TimeTrial {
@@ -39,6 +42,7 @@ export class TimeTrial {
     const saved=duel?{times:[],frames:[]}:this.records.read(this.car.wetness)
     this.best=saved.times[0]?.time??Infinity
     this.ghost=saved.frames
+    this.pace=duel?null:new Pace(this.track,this.best,this.ghost,cadence*stepSize)
     this.lap=1;this.running=false;this.elapsed=0;this.distance=0;this.ticks=0;this.lastLap=null
     this.frames=[];this.record()
     this.invalid=false;this.wrong=false;this.backtrack=0
@@ -128,6 +132,7 @@ export class TimeTrial {
     this.backtrack=Math.max(0,this.backtrack-along*stepSize)
     if(this.backtrack>=wrongWayMetres)this.invalid=true
     this.ticks++;this.elapsed=this.ticks*stepSize
+    if(!this.invalid)this.pace?.advance(this.distance,ds,this.elapsed,stepSize)
     if(this.ticks%cadence===0&&this.ticks<=120*900)this.record()
     if(this.distance>=L-.001&&prev.s>L-.99&&r.s<1){
       // Count the crossing tick even for an invalid lap. Convert to seconds
@@ -141,6 +146,7 @@ export class TimeTrial {
         const result=this.records.add(c.wetness,this.elapsed,this.frames)
         this.best=result.best;this.ghost=result.ghost;rank=result.rank
       }
+      this.pace?.finish(this.lap,this.lastLap,this.best,this.ghost)
       if(!this.duel)this.finish?.(this.elapsed,rank===1,this.invalid,rank)
       this.ticks=0;this.lap++;this.elapsed=0;this.distance-=L;this.invalid=false;this.backtrack=0;this.frames=[];this.record()
     }

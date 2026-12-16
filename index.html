@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="race-menu.css?v=laps1">
 <link rel="stylesheet" href="tracks.css?v=map2">
 <link rel="stylesheet" href="mobile.css?v=map2">
+<link rel="stylesheet" href="pace.css?v=pace1">
 <script type="importmap">
 {"imports":{
   "three":"./vendor/three.module.min.js",
@@ -34,7 +35,10 @@
   "./motion.js":"./motion.js?v=kerbs1",
   "./tire-plume.js":"./tire-plume.js?v=kerbs1",
   "./physics.js":"./physics.js?v=kerbs1",
-  "./session.js":"./session.js?v=laps1",
+  "./session.js":"./session.js?v=pace1",
+  "./pace.js":"./pace.js?v=pace1",
+  "./pace-reference.js":"./pace-reference.js?v=pace1",
+  "./pace-hud.js":"./pace-hud.js?v=pace1",
   "./driving.js":"./driving.js?v=laps1",
   "./landmarks.js":"./landmarks.js?v=circuits1",
   "./routes.js":"./routes.js?v=circuits1",
@@ -120,10 +124,13 @@
 </main>
 <main id="hud">
   <div class="time">
-    <div class="lap"><i></i> LAP <b id="lap">01</b></div>
+    <div class="lap"><i></i> LAP <b id="lap">01</b>
+      <span id="sectorStrip" hidden><span id="sector"></span><span id="sectorProgress" aria-hidden="true"><span></span></span></span>
+    </div>
     <div id="time">0:00.000</div>
     <div class="record">BEST <b id="best">–:––.–––</b></div>
     <div class="record" id="lastLap" hidden>LAST <b id="lastTime"></b></div>
+    <div id="paceLine" hidden><span id="paceTitle"></span><b id="sectorTime"></b><b id="paceDelta"></b></div>
     <table id="rivals" hidden aria-label="Running order and gap to the leader">
       <thead><tr><th scope="col">Pos</th><th scope="col">Driver</th><th scope="col">km/h</th><th scope="col">Gap</th></tr></thead>
       <tbody>
@@ -174,7 +181,7 @@
     <div class="meter-row grip">Grip used <b>F</b><i><span id="frontUsage"></span></i><b>R</b><i><span id="rearUsage"></span></i></div>
   </div>
   <section id="meters">
-    <div class="meter-row pressure">Brake<i><span id="brakePressure"></span></i></div>
+    <div class="meter-row pressure">Brake<i><span id="brakePressure"></span></i><i><span id="gasPressure"></span></i>Gas</div>
     <div class="tach"><div id="revs"></div></div>
     <div class="digital"><div id="gearbox"><strong id="gearNum">1</strong><small id="auto">AT</small></div><div id="speed">0</div><span>km/h</span></div>
     <div class="indicators"><b id="absLight">ABS</b><b id="tcLight">TCS</b><span id="rpm"></span> rpm</div>
@@ -221,6 +228,14 @@
       <button data-condition="dry"><svg><use href="#sun"/></svg>Clear</button>
       <button data-condition="wet"><svg><use href="#rain"/></svg>Rain</button>
     </div>
+    <div id="runTimes" hidden>
+      <table aria-label="Sector times for this run">
+        <caption id="runTitle"></caption>
+        <thead><tr><th scope="col">Lap</th><th scope="col">S1</th><th scope="col">S2</th><th scope="col">S3</th><th scope="col">Time</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <p id="optimalHint">Optimal combines the fastest sectors from valid laps this run.</p>
+    </div>
     <div id="timesEmpty">
       <svg class="map" aria-label="Circuit outline"><path/></svg>
       <strong>No lap times yet</strong>
@@ -264,11 +279,13 @@
     <label>Anti-lock brakes<input type="checkbox" id="abs"></label>
     <label>Traction control<input type="checkbox" id="tc"></label>
     <label>Personal best ghost<input type="checkbox" id="ghost"></label>
+    <label>Sector times and live gap<input type="checkbox" id="showPace"></label>
     <label>Graphics<select id="graphics"><option value="adaptive">Adaptive</option><option value="performance">Performance</option></select></label>
     <label>Show frame rate<input type="checkbox" id="frameRate"></label>
     <label>Sound<input type="checkbox" id="audio"></label>
     <p>Performance mode reduces resolution and refreshes reflections less often to keep frame times steady on longer runs.</p>
     <p>Grass and sand count toward your lap. Driving 3 m backwards along the circuit invalidates it. The fastest lap for each car and weather gets a ghost.</p>
+    <p>In time trials, a minus sign means you’re ahead of your best lap. Each split compares just that sector. Pause and open Lap times to review this run.</p>
     <button class="link" data-open="credits">Credits and sources ↗</button>
   </section>
   <section id="creditsPanel">
@@ -291,6 +308,6 @@
   <p id="rotateHint">Turn your device sideways to play. If the screen stays upright, turn off rotation lock.</p>
   <button id="landscapeButton" class="primary">Go landscape</button>
 </dialog>
-<script type="module" src="main.js?v=map2"></script>
+<script type="module" src="main.js?v=pace1"></script>
 </body>
 </html>

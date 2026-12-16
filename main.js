@@ -10,6 +10,7 @@ import {setupTracks,displayTrack} from './track-menu.js'
 import {trackInfo} from './tracks.js'
 import {Race} from './race.js'
 import {lapTime} from './session.js'
+import {paceHud,showRunTimes} from './pace-hud.js'
 
 const el=id=>document.getElementById(id),all=sel=>document.querySelectorAll(sel)
 // Reuse text nodes in the live gauges instead of replacing the children
@@ -22,7 +23,7 @@ function label(id,v){
 }
 const canvas=el('view'),menu=el('menu'),sound=new MotorAudio()
 const shiftDefaults={shiftUp:'K',shiftDown:'J'}
-const prefs={track:'tsukuba',audio:true,abs:true,tc:true,rain:false,ghost:true,camera:'chase',graphics:'adaptive',transmission:'auto',paint:0,frameRate:false,car:0,...shiftDefaults}
+const prefs={track:'tsukuba',audio:true,abs:true,tc:true,rain:false,ghost:true,showPace:true,camera:'chase',graphics:'adaptive',transmission:'auto',paint:0,frameRate:false,car:0,...shiftDefaults}
 try{Object.assign(prefs,JSON.parse(localStorage.getItem('apex.prefs.2')))}catch{}
 if(!trackInfo(prefs.track))prefs.track='tsukuba'
 function save(){try{localStorage.setItem('apex.prefs.2',JSON.stringify(prefs))}catch{}}
@@ -63,7 +64,7 @@ function applySettings(){
     label(id+'Key',prefs[id])
     label(id+'Tip',prefs[id])
   }
-  for(const key of ['audio','abs','tc','ghost','frameRate'])el(key).checked=prefs[key]
+  for(const key of ['audio','abs','tc','ghost','showPace','frameRate'])el(key).checked=prefs[key]
   el('fps').hidden=!prefs.frameRate
   el('weather').classList.toggle('wet',prefs.rain)
   el('weather').querySelector('use').setAttribute('href',prefs.rain?'#rain':'#sun')
@@ -167,6 +168,7 @@ function start(duelRain,raceLaps){
 }
 function showTimes(condition){
   const {laps,count,temporary}=game.trial.records.leaderboard(condition)
+  showRunTimes(mode==='drive'&&!race.active?game.trial:null,condition)
   label('timesCar',game.car.spec.name)
   for(const button of all('[data-condition]')){
     button.setAttribute('aria-pressed',button.dataset.condition===condition)
@@ -391,6 +393,7 @@ function hud(now){
   const hideLast=t.lastLap===null
   if(el('lastLap').hidden!==hideLast)el('lastLap').hidden=hideLast
   if(t.lastLap)label('lastTime',lapTime(t.lastLap))
+  paceHud(t,prefs.showPace&&!race.active,label)
   label('speed',Math.round(c.speed*3.6));label('gearNum',c.gear<0?'R':c.gear)
   if(c.limiterPhase>=0||now>nextTelemetry){
     label('rpm',Math.round(c.rpm/10)*10)
@@ -400,6 +403,7 @@ function hud(now){
   el('revs').style.transform='scaleX('+Math.min(1,c.rpm/c.spec.redline)+')'
   el('revs').style.background=c.limiterCut?'#ff7448':c.rpm>c.spec.redline*.89?'#ff3448':'#fff'
   el('brakePressure').style.transform='scaleX('+c.brake+')'
+  el('gasPressure').style.transform='scaleX('+c.throttle+')'
   for(const id of ['abs','tc']){
     const node=el(id+'Light'),state=c[id+'Active']?'active':c[id]?'on':''
     if(node.className!==state)node.className=state
