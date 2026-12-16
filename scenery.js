@@ -25,19 +25,41 @@ export class Batch {
     this.idx.push(i,i+1,i+2,i,i+2,i+3);
   }
 
-  finish(scene) {
+  finish(scene, tiled=false) {
     if (!this.idx.length) return;
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position',new THREE.Float32BufferAttribute(this.pos,3));
-    geometry.setAttribute('color',new THREE.Float32BufferAttribute(this.col,3));
-    geometry.setAttribute('uv',new THREE.Float32BufferAttribute(this.uv,2));
-    geometry.setIndex(this.idx);
-    geometry.computeBoundingSphere();
-    const mesh = new THREE.Mesh(geometry,this.mat);
-    mesh.name = this.name;
-    mesh.matrixAutoUpdate = false;
-    scene.add(mesh);
-    return mesh;
+    const pos = new THREE.Float32BufferAttribute(this.pos,3);
+    const col = new THREE.Float32BufferAttribute(this.col,3);
+    const uv = new THREE.Float32BufferAttribute(this.uv,2);
+    let root;
+    const meshFor = (indices,box) => {
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute('position',pos);
+      geometry.setAttribute('color',col);
+      geometry.setAttribute('uv',uv);
+      geometry.setIndex(indices);
+      if (box) geometry.boundingSphere=box.getBoundingSphere(new THREE.Sphere());
+      else geometry.computeBoundingSphere();
+      const mesh = new THREE.Mesh(geometry,this.mat);
+      mesh.name = this.name;
+      mesh.matrixAutoUpdate = false;
+      (root??scene).add(mesh);
+      root??=mesh;
+    };
+    if (tiled && this.idx.length>12000) {
+      // Cull distant portions of a long circuit in all three camera passes.
+      // Only the indices are split. Tiles share GPU buffers and material.
+      const cells=new Map(), v=new THREE.Vector3();
+      for(let i=0;i<this.idx.length;i+=6){
+        const first=this.idx[i];
+        const key=Math.floor(pos.getX(first)/440)+128*Math.floor(pos.getZ(first)/440);
+        if(!cells.has(key))cells.set(key,{box:new THREE.Box3(),indices:[]});
+        const {box,indices}=cells.get(key);
+        for(let j=0;j<4;j++)box.expandByPoint(v.fromBufferAttribute(pos,first+j));
+        for(let j=0;j<6;j++)indices.push(this.idx[i+j]);
+      }
+      for(const {indices,box} of cells.values())meshFor(indices,box);
+    } else meshFor(this.idx);
+    return root;
   }
 }
 
@@ -380,15 +402,16 @@ export function treesTexture(trackId='tsukuba') {
     ctx.beginPath();ctx.moveTo(center-10,512);ctx.lineTo(center+9,512);
     ctx.lineTo(center+2,64);ctx.closePath();ctx.fill();
     const clumps=[];
-    const layers=conifer?16:11;
+    const fir=trackId==='eifel'&&conifer;
+    const layers=fir?24:conifer?16:11;
     for(let i=0;i<layers;i++) {
-      const f=i/(layers-1), y=(conifer?401:338)-f*(conifer?354:254);
-      const r=conifer?(1-f)*(italy?110:169)+11:176*Math.sin(.49+f*2.34);
+      const f=i/(layers-1), y=(fir?438:conifer?401:338)-f*(fir?378:conifer?354:254);
+      const r=fir?(1-f)*(t===0?184:148)+4:conifer?(1-f)*(italy?110:169)+11:176*Math.sin(.49+f*2.34);
       for(let j=0;j<=8;j++){
         const slope=j/4-1;
         const x=center+r*slope+(random()-.5)*44;
         const cy=y+(random()-.5)*51+Math.abs(slope)*(conifer?31:0);
-        const size=conifer?12+random()*20:25+random()*27;
+        const size=fir?(1-f*.75)*(16+random()*23):conifer?12+random()*20:25+random()*27;
         ctx.strokeStyle='#423c2d';ctx.lineWidth=2+random()*5;
         ctx.beginPath();ctx.moveTo(center,y+(conifer?20:97));
         ctx.quadraticCurveTo(center+(x-center)*.62,cy+(conifer?-13:64),x,cy);
@@ -418,7 +441,9 @@ export function treesTexture(trackId='tsukuba') {
     }
     ctx.restore();
   }
-  return texture(ctx,1);
+  const map=texture(ctx,1);
+  if(trackId==='eifel')map.wrapT=THREE.ClampToEdgeWrapping;
+  return map;
 }
 
 export function canopyShadow() {
@@ -447,8 +472,9 @@ export function canopyShadow() {
 // panels and spectator seating. All markings are drawn locally.
 export function graphics(trackId='tsukuba') {
   const italy=trackId==='monza',desert=trackId==='bahrain';
-  const title=italy?'MONZA':desert?'BAHRAIN':'TSUKUBA';
-  const subtitle=italy?'A U T O D R O M O   /   I T A L I A':desert?'G R A N D   P R I X   /   S A K H I R':'C  I  R  C  U  I  T    /    2  0  0  0';
+  const forest=trackId==='eifel';
+  const title=forest?'EIFELRING':italy?'MONZA':desert?'BAHRAIN':'TSUKUBA';
+  const subtitle=forest?'N O R T H   L O O P    /    E I F E L':italy?'A U T O D R O M O   /   I T A L I A':desert?'G R A N D   P R I X   /   S A K H I R':'C  I  R  C  U  I  T    /    2  0  0  0';
   const N=2048, ctx=canvas(N,N);
   const regions={};
   const navy='#131927', white='#f7f6ed', red='#f13037';
@@ -481,7 +507,11 @@ export function graphics(trackId='tsukuba') {
     ctx.restore();
   }
   function flag(w,h) {
-    if(italy){
+    if(forest){
+      for(const [i,color] of ['#111','#e41a25','#ffcb0e'].entries()){
+        ctx.fillStyle=color;ctx.fillRect(0,h*i/3,w,h/3);
+      }
+    }else if(italy){
       ctx.fillStyle='#008754';ctx.fillRect(0,0,w/3,h);
       ctx.fillStyle='#ce2b37';ctx.fillRect(w*2/3,0,w/3,h);
     }else if(desert){
@@ -514,12 +544,12 @@ export function graphics(trackId='tsukuba') {
     type('VELOCITY',585,100,678,118,white);
   });
   tile('kaze',1024,256,1024,192,red,()=>{
-    type(italy?'VELA':desert?'MIRA':'KAZE',395,96,648,129,white);
+    type(forest?'BLITZ':italy?'VELA':desert?'MIRA':'KAZE',395,96,648,129,white);
     stripes(782,39,111,3,white);
   });
   tile('circuit',0,448,1024,192,white,()=>{
     ctx.save();ctx.translate(21,29);flag(187,134);ctx.restore();
-    type(italy?'AUTODROMO':desert?'SAKHIR':'筑波サーキット',604,97,734,98,navy,false);
+    type(forest?'EIFELRING':italy?'AUTODROMO':desert?'SAKHIR':'筑波サーキット',604,97,734,98,navy,false);
   });
   tile('tsukuba',1024,448,1024,192,white,()=>{
     type(title,519,98,italy?711:860,115,navy);
@@ -527,11 +557,11 @@ export function graphics(trackId='tsukuba') {
   });
   tile('tire',0,640,1024,192,'#ffc72b',()=>{
     stripes(109,44,103,2,navy);
-    type(italy?'CURVA':desert?'DUNE':'KANTO',568,100,695,120,navy);
+    type(forest?'KURVE':italy?'CURVA':desert?'DUNE':'KANTO',568,100,695,120,navy);
   });
   tile('garage',1024,640,1024,192,'#1c2942',()=>{
     type('PIT',171,93,212,100,white,false);
-    type(italy||desert?'PADDOCK':'パドック',649,93,586,87,white,false);
+    type(italy||desert||forest?'PADDOCK':'パドック',649,93,586,87,white,false);
   });
   for(const [i,num] of ['50','100','150','200','250','300'].entries()) {
     tile(num,i*213,832,213,208,navy,(w,h)=>{
@@ -565,7 +595,7 @@ export function graphics(trackId='tsukuba') {
     }
   });
   tile('number',1408,1040,640,256,red,()=>{
-    type(italy?'ITALIA':desert?'SAKHIR':'2000',320,132,545,170,white);
+    type(forest?'EIFEL':italy?'ITALIA':desert?'SAKHIR':'2000',320,132,545,170,white);
   });
   tile('crowd',0,1296,2048,448,'#343c4e',(w,h)=>{
     const random=randomSequence(1114);
@@ -596,6 +626,21 @@ export function graphics(trackId='tsukuba') {
     }
     ctx.fillStyle='#10162948';ctx.fillRect(0,0,w,h);
   });
+  if(forest) {
+    // Use the otherwise unused pit tile for local wayfinding.
+    for(const [i,name] of ['Fichtenwald','Fuchstal','Steilhang','Burghöhe','Wiesenweg'].entries()){
+      tile('sector'+i,1024+i*204,640,204,92,'#174279',()=>{
+        ctx.lineWidth=2;ctx.strokeStyle=white;ctx.strokeRect(6,6,192,80);
+        type(name,102,46,166,32,white,false);
+      });
+    }
+    for(let i=0;i<10;i++){
+      tile('km'+(i+1),1024+i*102,735,102,96,'#f1f2ef',()=>{
+        type(String(i+1),51,35,i===9?59:34,41,navy,false);
+        type('km',51,73,34,16,navy,false);
+      });
+    }
+  }
   tile('glass',0,1744,2048,304,navy,(w,h)=>{
     const g=ctx.createLinearGradient(0,0,0,h);
     g.addColorStop(0,desert?'#48384a':'#2b4158');

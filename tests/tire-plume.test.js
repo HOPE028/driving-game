@@ -87,3 +87,24 @@ test('sustained four-wheel spray reuses the fixed pool and reset clears the wake
   car.speed = car.forwardSpeed = car.vz = car.wheelspin = 0
   assert.equal(advance(.5).length, 0)
 })
+
+test('spray and gravel follow the launch grade above and below the grid', () => {
+  for (const grade of [-.15, .15]) {
+    const { car, advance } = rolling(85)
+    car.wetness = 1
+    const elevation = z => (300 - z)*grade
+    // The asphalt wheels use the center sample. One gravel wheel has
+    // its own contact. Both wakes should stay on the same slope.
+    car.suspension.road = { grade, nx: 1, nz: 0 }
+    car.tireContacts[1] = { ...sand, grade, nx: 1, nz: 0 }
+    let live
+    for (let i = 0; i < 90; i++) {
+      const z = car.z + car.vz*dt
+      car.suspension.road.baseY = elevation(z)
+      car.tireContacts[1].baseY = elevation(z - car.suspension.centers[1].along)
+      live = advance(dt)
+    }
+    assert.deepEqual(new Set(live.map(p => p.kind)), new Set(['grain', 'mist']))
+    assert.ok(live.every(p => Math.abs(p.baseY - elevation(p.z)) < 1e-9 && p.y >= .012))
+  }
+})

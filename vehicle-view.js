@@ -131,6 +131,20 @@ function dial(model,spec){
   }
 }
 
+// World altitude and attitude belong to the road frame. Suspension travel
+// stays local to that frame for live cars, ghosts and remote silhouettes.
+export function placeOnRoad(root,pose,road,offset,ride) {
+  const {x,z,yaw}=pose
+  let pitch=0,roll=0
+  if(road?.grade){
+    const c=Math.cos(yaw),s=Math.sin(yaw)
+    pitch=Math.atan(road.grade*(road.nx*c-road.nz*s))
+    roll=Math.atan(road.grade*(road.nz*c+road.nx*s)*Math.cos(pitch))
+  }
+  root.position.set(x,(road?.baseY??0)+offset,z)
+  root.rotation.set(pitch-(ride?.pitch??0),yaw,roll-(ride?.roll??0),'YXZ')
+}
+
 export async function loadVehicle(spec,mirrorMap) {
   const {scene,parser}=await new GLTFLoader().loadAsync(spec.model)
   // Each uncached GLB load owns its embedded ImageBitmaps. Capture them
@@ -254,8 +268,7 @@ export async function loadVehicle(spec,mirrorMap) {
     },
     paint(color){mats.Paint.color.set(color)},
     pose(car,ride){
-      root.position.set(car.x,.003,car.z)
-      root.rotation.y=car.yaw
+      placeOnRoad(root,car,car.suspension?.road??ride?.road,.003)
       for(let i=0;i<4;i++){
         wheels[i].hub.position.y=wheels[i].rest+(ride?car.tireContacts[i]?.height??0:0)
         wheels[i].hub.rotation.y=i<2?car.steering:(car.rearSteering??0)
@@ -316,8 +329,8 @@ export function contactShadow() {
   // updates on ordinary pavement, and the garage retains a flat shadow.
   let draped=false
   shadow.pose=(car,ride,track)=>{
-    shadow.position.set(car.x,ride.kerbLoad?.023:.014,car.z)
-    shadow.rotation.set(-Math.PI/2,car.yaw,0,'YXZ')
+    placeOnRoad(shadow,car,ride.road,ride.kerbLoad?.023:.014)
+    shadow.rotateX(-Math.PI/2)
     if(!ride.kerbLoad&&!draped)return
     const c=Math.cos(car.yaw),s=Math.sin(car.yaw)
     for(let i=0;i<vertices.count;i++){

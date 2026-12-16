@@ -14,8 +14,10 @@ export function rearView(){
       if(elapsed<interval||!world.rival&&Math.abs(car.x-lastX)+Math.abs(car.z-lastZ)+Math.abs(car.yaw-lastYaw)<.002)return
       elapsed=0;lastX=car.x;lastZ=car.z;lastYaw=car.yaw
       const s=Math.sin(car.yaw),c=Math.cos(car.yaw)
-      camera.position.set(car.x+1.9*s,1.2+car.suspension.heave,car.z+1.9*c)
-      camera.rotation.set(-.036,car.yaw+Math.PI,0,'YXZ')
+      const road=car.suspension.road
+      const slope=road?.grade?road.grade*(s*road.nz-c*road.nx):0
+      camera.position.set(car.x+1.9*s,(road?.baseY??0)+1.9*slope+1.2+car.suspension.heave,car.z+1.9*c)
+      camera.rotation.set(Math.atan(slope)-.036,car.yaw+Math.PI,0,'YXZ')
       view.root.visible=false
       // The close opponent uses the same paint texture as the local car.
       // Reflect a simple shell to avoid reading back from our active target.
@@ -69,7 +71,7 @@ export function mirrorGlass(mesh,tex,side){
 }
 
 export function sunShadow(){
-  // Silhouette projected onto the flat road along the afternoon sun.
+  // Silhouette projected onto the local road plane along the afternoon sun.
   const samples=[]
   for(const s of [-1,1]){
     for(const [x,y,z] of [[.84,.34,-2.25],[.95,.77,-1.48],[.94,.3,1.82],[.91,1.01,1.95],[.825,.62,2.32],[.65,1.33,-.25],[.66,1.31,.7],[1.02,1,-.56],[.92,.15,1.39],[.92,.15,-1.39]])samples.push({x:x*s,y,z})
@@ -87,11 +89,14 @@ export function sunShadow(){
     mesh.visible=!car.wetness
     if(!mesh.visible)return
     const s=Math.sin(car.yaw),c=Math.cos(car.yaw)
-    mesh.position.set(car.x,.01,car.z)
+    const road=car.suspension.road, grade=road?.grade??0
+    mat.opacity=road?.baseY===undefined ? .41 : .29
+    const gx=grade*(road?.nz??0),gz=-grade*(road?.nx??0)
+    mesh.position.set(car.x,(road?.baseY??0)+.012,car.z)
     for(let i=0;i<samples.length;i++){
       const {x,y,z}=samples[i]
       const ride=car.suspension
-      const h=y+ride.heave+ride.pitch*z-ride.roll*x
+      const h=(y+ride.heave+ride.pitch*z-ride.roll*x)/(1+gx*.88+gz*.647)
       projected[i].x=x*c+z*s+h*.88;projected[i].z=-x*s+z*c+h*.647
     }
     projected.sort(compare)
@@ -107,7 +112,7 @@ export function sunShadow(){
     }
     for(let i=0;i<hull.length;i++){
       const a=hull[i],b=hull[(i+1)%hull.length]
-      pos.setXYZ(3*i+1,a.x,0,a.z);pos.setXYZ(3*i+2,b.x,0,b.z)
+      pos.setXYZ(3*i+1,a.x,gx*a.x+gz*a.z,a.z);pos.setXYZ(3*i+2,b.x,gx*b.x+gz*b.z,b.z)
     }
     geometry.setDrawRange(0,hull.length*3);pos.needsUpdate=true
   }}

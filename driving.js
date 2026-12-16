@@ -1,6 +1,6 @@
 import {rearView,sunShadow} from './optics.js'
 import * as T from 'three'
-import {environment,contactShadow} from './vehicle-view.js'
+import {environment,contactShadow,placeOnRoad} from './vehicle-view.js'
 import {createCircuit} from './circuit.js'
 import {atmosphere,tireEffects} from './effects.js'
 import {TimeTrial,stepSize,lapTime} from './session.js'
@@ -149,7 +149,7 @@ export class Driving {
       ride.step(car,trial.road,track,chaseDistance(this.flow),stepSize)
     }
     view.pose(car,ride)
-    if(car.wetness)track.setRearLights(car.x,car.z,car.yaw,car.braking)
+    if(car.wetness)track.setRearLights(car.x,car.z,car.yaw,car.braking,trial.road)
     this.shadow.pose(car,car.suspension,track)
     track.economy(world.economy)
     weather.step(dt)
@@ -167,19 +167,20 @@ export class Driving {
         ghost.group.visible=true
         ghost.material.opacity=.52*clamp((distance-3)/4,0,1)
         ghost.ride.follow(track,replay,dt)
-        ghost.group.position.set(replay.x,.012+ghost.ride.heave,replay.z)
-        ghost.group.rotation.set(-ghost.ride.pitch,replay.yaw,-ghost.ride.roll,'YXZ')
+        placeOnRoad(ghost.group,replay,ghost.ride.road,.012+ghost.ride.heave,ghost.ride)
       }
     }
     const r=camera.aspect=innerWidth/innerHeight
+    const road=trial.road, base=road.baseY??0
     if(this.cockpit){
-      const s=Math.sin(car.yaw),c=Math.cos(car.yaw)
       camera.near=.035;camera.fov=Math.min(96,clamp(72/r**.44,58,96)+12*this.flow)
       const [ex,ey,ez]=car.spec.eye??[.354,1.157,.173]
       const x=ex+ey*ride.roll,z=ez-ey*ride.pitch
       const y=ey+ride.jolt+ride.heave-ex*ride.roll+ez*ride.pitch
-      camera.position.set(car.x+x*c+z*s,y,car.z+z*c-x*s)
-      camera.rotation.set(-.107-.71*ride.pitch,car.yaw+ride.glance,-.55*ride.roll,'YXZ')
+      // Anchor the eye to the same sloped frame as the cockpit.
+      camera.position.set(x,y-.003,z).applyQuaternion(view.root.quaternion).add(view.root.position)
+      camera.rotation.set(-.107-.71*ride.pitch,ride.glance,-.55*ride.roll,'YXZ')
+      camera.quaternion.premultiply(view.root.quaternion)
     }else{
       camera.near=.115
       camera.fov=Math.min(88,55+21*this.flow+Math.max(0,1.12-r)*29)
@@ -188,9 +189,11 @@ export class Driving {
       const z=Math.cos(ride.followYaw)*distance-ride.insetZ
       const reach=Math.min(1,Math.hypot(x,z)/distance)
       const lift=1.2*(1-reach)**2,aim=(5+4*this.flow)*reach*reach/distance
-      const rise=car.suspension.heave
-      camera.position.set(car.x+x,2.46-.76*this.flow+ride.jolt+.18*ride.ripple+.58*rise+lift,car.z+z)
-      camera.lookAt(car.x-x*aim,.49+.58*rise,car.z-z*aim)
+      // Follow the slope, keeping a little horizon movement over crests.
+      const rise=base+.58*car.suspension.heave
+      const slope=(road.grade??0)*(x*road.nz-z*road.nx)
+      camera.position.set(car.x+x,rise+slope+2.46-.76*this.flow+ride.jolt+.18*ride.ripple+lift,car.z+z)
+      camera.lookAt(car.x-x*aim,rise+.49-slope*aim*.76,car.z-z*aim)
     }
     camera.updateProjectionMatrix()
   }

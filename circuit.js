@@ -1,3 +1,4 @@
+import { eifelScenery } from './eifel-scenery.js';
 import { layoutFor } from './layout.js';
 import { landmarks } from './landmarks.js';
 import {
@@ -13,7 +14,7 @@ const sponsors = ['velocity','kaze','tsukuba','tire','circuit'];
 
 // Track-local x goes right, local z goes toward the rear, +y points up.
 function point(p,x,y,z=0) {
-  return [p.x + x*p.nx - z*p.nz, y, p.z + x*p.nz + z*p.nx];
+  return [p.x + x*p.nx - z*p.nz, (p.baseY??0)+y, p.z + x*p.nz + z*p.nx];
 }
 
 function frame(x,z,angle=0) {
@@ -83,11 +84,13 @@ function kerbEnd(b,p,side) {
 
 function surface(b) {
   const {id,length,sample,centerline,kerbStrip,gravel,verge}=b.track;
-  const xs=centerline.map(p=>p.x),zs=centerline.map(p=>p.z);
-  const l=Math.min(...xs)-850,r=Math.max(...xs)+850;
-  const f=Math.min(...zs)-850,h=Math.max(...zs)+850;
-  b.grass.quad([l,-.032,h],[r,-.032,h],[r,-.032,f],[l,-.032,f],
-    0xffffff,[0,0,(r-l)/12,(h-f)/12]);
+  if(id!=='eifel'){
+    const xs=centerline.map(p=>p.x),zs=centerline.map(p=>p.z);
+    const l=Math.min(...xs)-850,r=Math.max(...xs)+850;
+    const f=Math.min(...zs)-850,h=Math.max(...zs)+850;
+    b.grass.quad([l,-.032,h],[r,-.032,h],[r,-.032,f],[l,-.032,f],
+      0xffffff,[0,0,(r-l)/12,(h-f)/12]);
+  }
   const N=centerline.length, repeats=Math.round(length/15), deposits=Math.round(length/54);
   // Follow the inside of bends with a continuous dark racing line.
   const rubberLine=s=>id!=='tsukuba' ?
@@ -99,8 +102,15 @@ function surface(b) {
     const a=centerline[i], c=centerline[(i+1)%N];
     const s=a.s, next=c.s||length;
     const start=a.halfWidth+verge.shoulder, end=c.halfWidth+verge.shoulder;
-    b.road.quad(point(a,-start,0),point(a,start,0),point(c,end,0),point(c,-end,0),
-      0xffffff,[0,s*repeats/length,1,next*repeats/length]);
+    // Curved grades twist across the width of the road. Shorter diagonals
+    // keep the painted line, tires and shadows on the asphalt.
+    const spans=id==='eifel' ? 4 : 1;
+    for(let col=0;col<spans;col++){
+      const l=col/spans,r=(col+1)/spans;
+      b.road.quad(point(a,start*(2*l-1),0),point(a,start*(2*r-1),0),
+        point(c,end*(2*r-1),0),point(c,end*(2*l-1),0),
+        0xffffff,[l,s*repeats/length,r,next*repeats/length]);
+    }
     const j=rubberLine(s), k=rubberLine(c.s);
     b.rubber.quad(point(a,j-3,.001),point(a,j+3,.001),point(c,k+3,.001),point(c,k-3,.001),
       0xffffff,[0,s*deposits/length,1,next*deposits/length]);
@@ -115,13 +125,14 @@ function surface(b) {
       strip(b.paint,w-.15,t-.15,.002,w+.01,t+.01,.002,0xe5e5df);
       const raised=kerbStrip(i,side);
       if (raised) {
-        const {start, end}=raised;
+        const lift=(row,p)=>p.baseY?row.map(([x,y,z])=>[x,p.baseY+y,z]):row;
+        const start=lift(raised.start,a), end=lift(raised.end,c);
         const color=i%2?0xeeebdf:0xdd303c;
         // Keep the same diagonal as the wheel contact triangles in layout.js.
         for(let j=0;j<start.length-1;j++) {
           b.paint.quad(start[j],end[j],end[j+1],start[j+1],color,undefined,kerbLight[j]);
         }
-        const drain=id==='bahrain'?0x907554:id==='monza'?0x19804b:0x278775;
+        const drain=id==='eifel'?0x747873:id==='bahrain'?0x907554:id==='monza'?0x19804b:0x278775;
         const outside=w+verge.drainEnd, far=t+verge.drainEnd;
         strip(b.paint,w+verge.kerbEnd,t+verge.kerbEnd,0,outside,far,0,drain);
         strip(b.paint,outside,far,0,outside,far,-.032,drain,undefined,.5);
@@ -137,7 +148,7 @@ function surface(b) {
         strip(b.grit,w+verge.gravelStart,t+verge.gravelStart,-.01,d,f,-.01,0xffffff,[s/7,0,next/7,2]);
       }
       const wall=s<148||s>length-47;
-      const fence=wall || (id!=='tsukuba' ?
+      const fence=wall || (id==='eifel' && (s>6350&&s<6940 || s>7950&&s<9070)) || (id!=='tsukuba' ?
         (s<440 || s>length-240 || trap || (id==='monza' && side<0))
         : (s>194&&s<356&&side<0) || (s>772&&s<892)
         || (s>1140&&s<1274&&side<0) || (s>1580&&s<1975&&side<0));
@@ -209,7 +220,7 @@ function surface(b) {
       const p=sample(turn-dist);
       const x=sign*((sign===1?p.right:p.left)-.8);
       block(b,p,x,1.18,0,.105,2.38,.1,0x626465);
-      block(b,p,x,2.12,0,2.15,1.42,.11,0x535960,true);
+      block(b,p,x,2.12,0,2.15,1.42,.11,0x535960,id!=='eifel');
       panel(b,String(dist),p,x,2.12,.07,2.11,1.39);
     }
   }
@@ -279,6 +290,10 @@ function bridge(b) {
     block(b,p,-.8,9.12,0,22.4,.22,2.18,trim,true);
     for(const h of [9.58,10.18])block(b,p,-.8,h,.99,22.4,.061,.06,steel);
     for(let i=0;i<16;i++)block(b,p,-12+i*1.49,9.69,.99,.075,1.07,.08,steel);
+  }
+  if(b.track.id==='eifel'){
+    for(const [i,tint] of [0x17181a,0xe12024,0xffcb24].entries())
+      block(b,p,-.8,6.26-i*.11,.58,22.1,.11,.14,tint);
   }
   if(desert){
     for(const y of [6.18,9.1])block(b,p,-.8,y,.58,22.24,.11,.18,0xffb463);
@@ -397,7 +412,7 @@ function pit(b) {
     // High-visibility pit box separators.
     mark(b,17.16,z+3.75,3.54,.12);
   }
-  if(park||desert)return;
+  if(park||desert||b.track.id==='eifel')return;
   // Glass race control tower at the entry to the pit garages.
   const z=-57;
   block(b,p,25,10.3,z,11,7.5,16,0xebebe5);
@@ -493,6 +508,7 @@ function surroundings(b) {
   bridge(b);
   pit(b);
   grandstand(b,sample(0),27,10,true);
+  if(id==='eifel')return eifelScenery(b,{point,block,panel,randomSequence});
   const exclude=landmarks(b,{id,length,sample,locate,point,frame,block,mark,panel,
     shadow,boards,sides,randomSequence,corners});
   if(id==='tsukuba'){
@@ -531,14 +547,14 @@ export function createCircuit(scene,id='tsukuba') {
   surroundings(batches);
   const meshes={};
   for(const [key,batch] of Object.entries(batches)) {
-    if(batch instanceof Batch) meshes[key]=batch.finish(scene);
+    if(batch instanceof Batch) meshes[key]=batch.finish(scene,id==='eifel');
   }
   const weather=bindWeather(scene,meshes);
   return {...track,...weather,dispose(){
     weather.dispose();
     for(const mesh of Object.values(meshes)){
       mesh.removeFromParent();
-      mesh.geometry.dispose();
+      mesh.traverse(tile=>tile.geometry.dispose());
       mesh.material.map?.dispose();
       mesh.material.dispose();
     }

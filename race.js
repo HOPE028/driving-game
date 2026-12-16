@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {CARS} from './cars.js'
-import {loadVehicle,finishes,contactShadow} from './vehicle-view.js'
+import {loadVehicle,finishes,contactShadow,placeOnRoad} from './vehicle-view.js'
 import {silhouette} from './driving.js'
 import {lapTime} from './session.js'
 import {RaceMenu} from './race-menu.js'
@@ -64,8 +64,7 @@ class Rival{
     if(this.shown){
       this.ride.follow(track,p,dt)
       if(this.close)this.view.pose(p,this.ride)
-      this.far.position.set(p.x,.008+this.ride.heave,p.z)
-      this.far.rotation.set(-this.ride.pitch,p.yaw,-this.ride.roll,'YXZ')
+      placeOnRoad(this.far,p,this.ride.road,.008+this.ride.heave,this.ride)
       this.shadow.pose(p,this.ride,track)
     }
     // The grid is much narrower than a map dot. Use hollow rings when

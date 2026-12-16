@@ -83,7 +83,10 @@ export class TimeTrial {
       return
     }
     this.running=true
-    c.step(stepSize,input,c.surfaceGrip)
+    // Resolve the uphill tangent along the nose, including when reversing
+    // or spun around. The grid and flat circuits take the original path.
+    const grade=prev.grade ? prev.grade*(prev.nx*Math.cos(c.yaw)-prev.nz*Math.sin(c.yaw)) : 0
+    c.step(stepSize,input,c.surfaceGrip,grade)
     let r=this.road=this.track.locate(c.x,c.z,prev.index)
     const side=r.lateral<0?-1:1
     const wx=r.wallNx??side*r.nx,wz=r.wallNz??side*r.nz

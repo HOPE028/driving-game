@@ -374,8 +374,16 @@ export class Vehicle {
     const spin = this.wheelspin / maxWheelspin * clamp((1 - grip) / 0.45) * (1 - .54 * loose)
     this.steer(dt, steer, u, v, traction * (1 - spinGripLoss * spin), soft, loose)
     const weight = m * G
-    const frontLoad = weight * front + downforce * 0.42
-    const rearLoad = weight * (1 - front) + downforce * 0.58
+    // Compression in a dip adds normal force, a convex crest unloads
+    // both axles. Bound the change for this always-grounded tire model.
+    let normal = weight
+    const road = this.suspension.road
+    if (road?.curvatureY) {
+      const along = this.vx*road.nz - this.vz*road.nx
+      normal += m * clamp(road.curvatureY*along*along, -G*.32, G*.38)
+    }
+    const frontLoad = normal * front + downforce * 0.42
+    const rearLoad = normal * (1 - front) + downforce * 0.58
     const transfer = m * this.ay * s.cgHeight / s.trackWidth
     const frontMax = s.tireMu * condition * thermalGrip(this.frontTemp) *
       axleCapacity(frontLoad, weight * s.frontWeight, transfer * s.frontWeight,
