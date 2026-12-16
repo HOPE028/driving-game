@@ -1,4 +1,5 @@
 import { layoutFor } from './layout.js';
+import { plantCircuit } from './vegetation.js';
 import { landmarks } from './landmarks.js';
 import {
   Batch, randomSequence, groundTexture, rubberTexture, wallTexture, fenceTexture,
@@ -448,52 +449,37 @@ function lamp(b,p,x,z) {
 }
 
 function trees(b,exclude) {
-  const {id,sample,locate,length}=b.track;
-  const desert=id==='bahrain';
-  const random = randomSequence(156);
-  function tree(x,z,size,species) {
-    const u=species*.25, h=size*(.91+.18*random()), r=h*(desert?.49:species<2?.32:.54);
-    const p=frame(x,z,random()*Math.PI), light=.64+random()*.57;
-    const uv=[u+.004,0,u+.246,1];
-    b.trees.quad(point(p,-r,-.06),point(p,r,-.06),point(p,r,h),point(p,-r,h),0xffffff,uv,light);
-    b.trees.quad(point(p,0,-.06,-r),point(p,0,-.06,r),point(p,0,h,r),point(p,0,h,-r),0xffffff,uv,light*.91);
-    const t=frame(x,z,.633);
-    const d=h*.5;
-    // Let the longest branches shade the tarmac as well as the grass.
-    const y=desert ? -.025 : .006;
-    b.shade.quad(point(t,-d*.36,y,-r),point(t,d*2.55,y,-r),
-      point(t,d*2.55,y,r),point(t,-d*.36,y,r));
-    b.shade.quad(point(t,-d*.61,-.025,-r*.73),point(t,d*.95,-.025,-r*.73),
-      point(t,d*.95,-.025,r*.73),point(t,-d*.61,-.025,r*.73));
-  }
-  // Sample along the course so even long forest straights have a layered
-  // tree line. Reject trees that would intrude on a different bend.
-  const count=desert?450:id==='monza'?5150:2490;
-  for(let i=0;i<count;i++) {
-    const side=random()>.5?1:-1;
-    const s=desert?(Math.floor(i/15)*181+random()*70):random()*length;
-    const p=sample(s);
-    const offset=(side<0?p.left:p.right)+7+random()**1.6*(desert?38:id==='monza'?85:115);
-    const x=p.x+side*p.nx*offset,z=p.z+side*p.nz*offset;
-    if((x>-50&&x<63&&z<55&&z>-210)||exclude(x,z))continue;
-    const q=locate(x,z);
-    const clearance=Math.abs(q.lateral)-q.barrier;
-    if(clearance<6)continue;
-    if(id==='tsukuba'&&q.lateral<0&&clearance<28&&
-       ((q.s>766&&q.s<943)||(q.s>1766&&q.s<1864)))continue;
-    if(id!=='tsukuba' && q.lateral<0 && clearance<24 && (q.s<285 || q.s>length-235))continue;
-    const species=Math.floor(random()*4);
-    const size=desert?(species<2?9:5)+random()*5:id==='monza'?11+random()*15:7+random()*11;
-    tree(x,z,size,species);
-  }
+  const desert=b.track.id==='bahrain';
+  const random=randomSequence(156);
+  plantCircuit(b.track,randomSequence(540),exclude,(x,z,h,species,low,gap)=>{
+    const u=species*.25, narrow=species===0||(species===1&&b.track.id==='tsukuba');
+    const r=h*(low ? .91 : desert ? .49 : narrow ? .36 : .54);
+    const p=frame(x,z,random()*Math.PI), light=(low ? .52 : .72)+random()*.43;
+    const uv=[u+.005,low ? .19 : .005,u+.245,.992];
+    const tint=low?0xdde6bb:random()<.3?0xffefce:0xffffff;
+    b.trees.quad(point(p,-r,-.06),point(p,r,-.06),point(p,r,h),point(p,-r,h),tint,uv,light);
+    b.trees.quad(point(p,0,-.06,-r),point(p,0,-.06,r),point(p,0,h,r),point(p,0,h,-r),tint,uv,light*.91);
+    // The background canopy hides its own forest floor. Spend the shadow
+    // budget at the edge of the woods, where it falls across the verge.
+    if(gap>32||(!desert&&low))return;
+    const t=frame(x,z,.633), y=desert ? -.025 : .006;
+    b.shade.quad(point(t,-h*.18,y,-r),point(t,h*1.275,y,-r),
+      point(t,h*1.275,y,r),point(t,-h*.18,y,r));
+    if(gap<18&&!low)b.shade.quad(point(t,-h*.3,-.025,-r*.73),point(t,h*.48,-.025,-r*.73),
+      point(t,h*.48,-.025,r*.73),point(t,-h*.3,-.025,r*.73));
+  });
 }
 
 function surroundings(b) {
   const {id,length,sample,locate,corners}=b.track;
-  bridge(b);
-  pit(b);
-  grandstand(b,sample(0),27,10,true);
-  const exclude=landmarks(b,{id,length,sample,locate,point,frame,block,mark,panel,
+  // The pit complex is dense and compact. Give it its own bounding
+  // sphere so rear-facing and distant views can skip it in one test.
+  b.paddock=new Batch('Pit complex');
+  const grid={...b,props:b.paddock};
+  bridge(grid);
+  pit(grid);
+  grandstand(grid,sample(0),27,10,true);
+  const {occupied,reserve}=landmarks(b,{id,length,sample,locate,point,frame,block,mark,panel,
     shadow,boards,sides,randomSequence,corners});
   if(id==='tsukuba'){
     for(const [s,offset] of [[835,13],[1826,18]]) {
@@ -509,18 +495,24 @@ function surroundings(b) {
       if(Math.abs(p.yaw)>.015&&Math.abs(p.yaw-2*Math.PI)>.015&&Math.abs(p.yaw+2*Math.PI)>.015)continue;
       const offset=Math.max(p.left,sample(s-32).left,sample(s+32).left)-10;
       p.x-=offset*p.nx;p.z-=offset*p.nz;
-      if(!exclude(p.x-20,p.z))grandstand(b,p,21,4,id==='bahrain');
+      if(!occupied(p.x-20,p.z)){
+        grandstand(b,p,21,4,id==='bahrain');
+        reserve(frame(p.x-20,p.z),16,56);
+      }
     }
   }
   for(let i=0;i<5;i++) {
-    lamp(b,sample(0),-12.98,16-i*35);
-    lamp(b,sample(0),13.1,26-i*35);
+    lamp(grid,sample(0),-12.98,16-i*35);
+    lamp(grid,sample(0),13.1,26-i*35);
   }
   if(id==='tsukuba')for(let s=180;s<1980;s+=87) {
     const p=sample(s);
+    const [x,,z]=point(p,-p.left-3.4,0);
+    if(occupied(x,z))continue;
+    reserve(frame(x,z),2,2);
     lamp(b,p,-p.left-3.4,0);
   }
-  trees(b,exclude);
+  trees(b,occupied);
 }
 
 export function createCircuit(scene,id='tsukuba') {

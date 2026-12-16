@@ -102,11 +102,13 @@ export function bindWeather(scene,meshes) {
     lampHits:{value:new THREE.Vector4()}, lampStreak:{value:new THREE.Vector3()},
   };
   meshes.road.material.onBeforeCompile=shaderFor(uniforms);
-  // Only static geometry above the road enters the mirror pass. Shares
+  // Only scenery above the road enters the mirror pass. Shares
   // geometry and materials with the main scene. No duplicate car or rain.
   const reflected=new THREE.Scene();
   reflected.background=new THREE.Color(0xb3bec8);
+  const structures=[meshes.paddock,meshes.wheel].filter(Boolean);
   for(const k of ['trees','props','metal','signs','fence']) reflected.add(meshes[k].clone());
+  for(const mesh of structures)reflected.add(mesh.clone());
   const mirror=new THREE.PerspectiveCamera();
   mirror.matrixAutoUpdate=false;
   const prior=scene.onBeforeRender;
@@ -173,6 +175,7 @@ export function bindWeather(scene,meshes) {
     for(const [key,color] of Object.entries(wetTints)) {
       meshes[key].material.color.setHex(wet ? color : 0xffffff);
     }
+    for(const mesh of structures)mesh.material.color.copy(meshes.props.material.color);
     meshes.shade.material.opacity=wet ? .46 : 1;
     meshes.shadows.material.opacity=wet ? .09 : .36;
     meshes.rubber.material.opacity=wet ? .67 : 1;
