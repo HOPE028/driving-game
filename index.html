@@ -10,9 +10,13 @@
 <link rel="stylesheet" href="race-menu.css?v=laps1">
 <link rel="stylesheet" href="tracks.css?v=map2">
 <link rel="stylesheet" href="mobile.css?v=map2">
+<link rel="stylesheet" href="ai-race.css?v=ai1">
 <script type="importmap">
 {"imports":{
   "three":"./vendor/three.module.min.js",
+  "./ai-drivers.js":"./ai-drivers.js?v=ai1",
+  "./ai-race.js":"./ai-race.js?v=ai1",
+  "./ai-view.js":"./ai-view.js?v=ai1",
   "./mobile.js":"./mobile.js?v=tilt1",
   "./standings.js":"./standings.js?v=circuits1",
   "./rival-motion.js":"./rival-motion.js?v=circuits1",
@@ -34,8 +38,8 @@
   "./motion.js":"./motion.js?v=kerbs1",
   "./tire-plume.js":"./tire-plume.js?v=kerbs1",
   "./physics.js":"./physics.js?v=kerbs1",
-  "./session.js":"./session.js?v=laps1",
-  "./driving.js":"./driving.js?v=laps1",
+  "./session.js":"./session.js?v=ai1",
+  "./driving.js":"./driving.js?v=ai1",
   "./landmarks.js":"./landmarks.js?v=circuits1",
   "./routes.js":"./routes.js?v=circuits1",
   "./tracks.js":"./tracks.js?v=circuits1",
@@ -59,6 +63,10 @@
   <symbol id="pause" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="4" stroke-linecap="butt"/></symbol>
   <symbol id="trophy" viewBox="0 0 24 24"><path d="M6 3h12v5c0 5-3 8-6 8s-6-3-6-8zM6 5H2c0 5 2 7 5 7m11-7h4c0 5-2 7-5 7m-5 4v5m-4 0h8"/></symbol>
   <symbol id="race" viewBox="0 0 24 24"><circle cx="9" cy="7" r="3.5"/><path d="M2 20v-2a7 6 0 0 1 14 0v2M16 4a3.5 3.5 0 0 1 0 7m2 2a6 6 0 0 1 4 5v2"/></symbol>
+  <symbol id="checkered" viewBox="0 0 24 24">
+    <path d="M4 21V3h16v12H4"/>
+    <path fill="currentColor" stroke="none" d="M4 3h4v4H4zm8 0h4v4h-4zM8 7h4v4H8zm8 0h4v4h-4zM4 11h4v4H4zm8 0h4v4h-4z"/>
+  </symbol>
   <symbol id="cam" viewBox="0 0 24 24"><path d="M2 7h5l2-3h6l2 3h5v13H2z"/><circle cx="12" cy="13" r="4"/></symbol>
   <symbol id="reset" viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 1 1 5m-1-5 5-1M4 11 3 6"/></symbol>
   <symbol id="close" viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5"/></symbol>
@@ -114,13 +122,14 @@
     </button>
     <button id="weather" title="Change weather"><svg><use href="#sun"/></svg><span>Clear</span><b>⌄</b></button>
     <div class="flex"></div>
-    <button id="multiplayer" data-action="lobby"><svg><use href="#race"/></svg><span id="lobbyText">Multiplayer</span></button>
+    <button id="multiplayer" data-action="lobby" aria-label="Multiplayer" title="Multiplayer"><svg><use href="#race"/></svg><span id="lobbyText">Multiplayer</span></button>
+    <button id="aiRace" data-open="ai" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#checkered"/></svg>AI race</button>
     <button id="drive" class="primary">Drive <svg><use href="#go"/></svg></button>
   </footer>
 </main>
 <main id="hud">
   <div class="time">
-    <div class="lap"><i></i> LAP <b id="lap">01</b></div>
+    <div class="lap"><i></i> LAP <b id="lap">01</b><span id="aiPosition" hidden></span></div>
     <div id="time">0:00.000</div>
     <div class="record">BEST <b id="best">–:––.–––</b></div>
     <div class="record" id="lastLap" hidden>LAST <b id="lastTime"></b></div>
@@ -158,6 +167,7 @@
       <div id="resultTimes"></div>
       <button data-action="garage">Garage</button>
       <button id="rematch" hidden>Rematch</button>
+      <button id="raceAgain" data-action="reset" hidden>Race again</button>
     </div>
   </div>
   <div id="fps" hidden></div>
@@ -200,6 +210,29 @@
   <section id="tracksPanel" hidden>
     <h2>Choose a circuit</h2>
     <div id="trackOptions"></div>
+  </section>
+  <section id="aiPanel" hidden>
+    <div class="small"><span data-track-name>Tsukuba Circuit</span> · <span id="aiWeather"></span></div>
+    <h2>AI race</h2>
+    <div class="race-format">Six AI rivals in identical cars <i></i> <strong id="aiCar"></strong></div>
+    <div class="ai-options">
+      <label>Difficulty
+        <select id="aiDifficulty" aria-describedby="aiHint">
+          <option value="easy">Easy</option>
+          <option value="normal" selected>Normal</option>
+          <option value="hard">Hard</option>
+        </select>
+      </label>
+      <label>Laps
+        <input id="aiLaps" type="number" inputmode="numeric" min="1" max="99" step="1" value="3" required>
+      </label>
+    </div>
+    <p id="aiHint" aria-live="polite">
+      <span>Drivers brake early, leave space and hesitate before passing.</span>
+      <span>Drivers brake closer to corners and pass when they see an opening.</span>
+      <span>Drivers brake late, hit their marks consistently and take tighter gaps.</span>
+    </p>
+    <button id="aiStart" class="primary">Start race <svg aria-hidden="true"><use href="#go"/></svg></button>
   </section>
   <section id="pausePanel">
     <div class="small" data-track-name>Tsukuba Circuit</div>
@@ -291,6 +324,6 @@
   <p id="rotateHint">Turn your device sideways to play. If the screen stays upright, turn off rotation lock.</p>
   <button id="landscapeButton" class="primary">Go landscape</button>
 </dialog>
-<script type="module" src="main.js?v=map2"></script>
+<script type="module" src="main.js?v=ai1"></script>
 </body>
 </html>

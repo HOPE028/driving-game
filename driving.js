@@ -142,12 +142,14 @@ export class Driving {
     const {weather,tires,track,camera}=world
     this.accumulator+=dt
     while(this.accumulator>=stepSize&&!trial.raceFinished){
+      this.field?.step()
       trial.step(input);this.accumulator-=stepSize
       tires.step(car,stepSize)
       const target=car.speed**2/(car.speed**2+24**2)
       this.flow+=(target-this.flow)*(1-Math.exp(-6*stepSize))
       ride.step(car,trial.road,track,chaseDistance(this.flow),stepSize)
     }
+    if(this.field)world.rival.update(car,dt)
     view.pose(car,ride)
     if(car.wetness)track.setRearLights(car.x,car.z,car.yaw,car.braking)
     this.shadow.pose(car,car.suspension,track)

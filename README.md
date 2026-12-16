@@ -1,6 +1,6 @@
 # Velocity
 
-[Play in a WebGL 2 browser](https://hope028.github.io/driving-game/?v=map2). Choose a Nissan GT-R NISMO, Ferrari LaFerrari, Lamborghini Countach LPI 800-4, Lamborghini Aventador SVJ or Porsche 911 GT3 RS. Race your ghost or up to two friends on one of three circuits.
+[Play in a WebGL 2 browser](https://hope028.github.io/driving-game/?v=map2). Choose a Nissan GT-R NISMO, Ferrari LaFerrari, Lamborghini Countach LPI 800-4, Lamborghini Aventador SVJ or Porsche 911 GT3 RS. Race your ghost, six AI drivers or up to two friends on one of three circuits.
 
 **Noncommercial car assets.** See [credits, source links, modifications and license terms](CREDITS.md) before using the models. Redistribution rights are unresolved for the GT-R's Assoluto Racing source, the Aventador interior and the Porsche's CSR2 base. The Aventador exterior carries a noncommercial restriction. The Ferrari and Porsche adaptations carry ShareAlike terms.
 
@@ -10,7 +10,7 @@ For a local session, run `python3 -m http.server 8085 --bind 127.0.0.1` from the
 
 Use **Change car** or the adjacent arrows to select a model. The game remembers your last selection and the paint for each car. Drag the car in the garage to orbit it, scroll to zoom, choose a paint finish and click the weather control to switch between clear skies and rain. The sliders button opens settings. Select **Drive** or press **W** to launch. The lap clock starts at the first pedal input.
 
-**Phones and tablets, including iPad.** Turn sideways to play, or tap **Go landscape** where available. On your first **Drive** or **Multiplayer** of the session, hold the device in your normal driving position, tap **Set center** and allow motion access if prompted. Lower the left edge to steer left or the right edge to steer right. Hold **Gas** with your right thumb and tap **Drift** with your left while turning. Hold **Brake** to slow down and reverse. Tap the steering wheel during a solo run to recenter or switch to arrows.
+**Phones and tablets, including iPad.** Turn sideways to play, or tap **Go landscape** where available. When starting your first session in any mode, hold the device in your normal driving position, tap **Set center** and allow motion access if prompted. Lower the left edge to steer left or the right edge to steer right. Hold **Gas** with your right thumb and tap **Drift** with your left while turning. Hold **Brake** to slow down and reverse. Tap the steering wheel during a time trial or AI race to recenter or switch to arrows.
 
 Use the HTTPS game link for tilt. If your browser blocks motion, the device has no sensors or you play over plain HTTP on a local network, choose **Use arrows**. Turning upright suspends solo driving until you return to landscape. Multiplayer races keep running. On a laptop, **WASD** and the arrow keys work immediately.
 
@@ -23,6 +23,10 @@ Use the HTTPS game link for tilt. If your browser blocks motion, the device has 
 | Bahrain Grand Prix, Sakhir | 5.412 km | Brake early for the tight switchbacks. Beyond the kerbs, loose sand reduces grip. |
 
 The courses are original flat interpretations scaled to the published lap lengths. See [circuit references](CREDITS.md#circuits).
+
+**AI race** · Select your car, circuit and weather in the garage, then choose **AI race**. Pick Easy, Normal or Hard and 1–99 laps. You start fourth against six drivers in the same model. The clock starts at GO. Esc pauses everyone and R restarts the race. The race uses no vehicle contact. Backtracking 3 m invalidates your result. Race times stay separate from time trial records and ghosts.
+
+Rivals steer, brake and accelerate using the same vehicle physics as you. They plan braking points from the road ahead, adjust to rain and hot tires, and leave room when passing. Higher difficulties react sooner, brake later, follow more closely and commit to smaller openings.
 
 **Multiplayer** · Choose a car and select **Multiplayer → Create lobby**. Send the same six-digit code or **Copy link** invitation to one or two friends. A link joins automatically with their last selected car. They can also enter the code in **Multiplayer** and press **Join**. The host chooses the circuit and weather before creating the lobby and can start with two or three drivers. Set **Race laps** to 1–99 (default 3) before the start. Guests see the same lap count and total distance. Cars race without contact, and the fastest valid total time wins. The leaderboard below the timer shows live positions, speeds and gaps to the leader. The host can start a rematch at the same distance after everyone finishes. Press Esc to leave. Friends who cannot connect directly use an encrypted WebSocket relay automatically. For a trusted local network, run `npm run lobby`. See [connection instructions and limitations](MULTIPLAYER.md).
 
@@ -99,5 +103,7 @@ blender --background --factory-startup --python-exit-code 1 --python model/prepa
 These optional GT-R exports stay out of Git. The four additional optimized assets under `models/` ship with the game. To reproduce them, run `model/prepare-fleet.py` with Blender’s bundled Python and NumPy. The optional first argument sets the directory containing the exact original downloads, followed by one or more car IDs. The script writes only the corresponding game models. GitHub Pages serves the repository root from `main`.
 
 Run `npm test` or `node --test tests/*.test.js`. The suite covers drivetrain, drifting and energy loss, assists, tires, barriers, projection, lap validity, ghost replay and simulated controllers. [tests/browser.mjs](tests/browser.mjs) exports a separate real-time Playwright lap check. Pass a fresh, already navigated page to `lapTest(page, {rain: false})` or `lapTest(page, {rain: true})`. The test driver issues digital keyboard events and captures the screen at several turns and the finish. It requires an existing Playwright installation only for that check.
+
+Run `node tests/ai-endurance.mjs` for one lap with every combination of car, track, difficulty and weather. Add a lap count to run longer races, for example `node tests/ai-endurance.mjs 3`. This measures simulation CPU time separately from graphics and checks finishes, wall impacts and difficulty order.
 
 See [playtest results and the speed calibration procedure](PLAYTEST.md).

@@ -13,17 +13,17 @@ export function lapTime(t) {
   return Math.floor(ms/60000)+':'+String(Math.floor(ms/1000)%60).padStart(2,'0')+'.'+String(ms%1000).padStart(3,'0')
 }
 export class TimeTrial {
-  constructor(car,track,hit,finish){
+  constructor(car,track,hit,finish,raceLaps){
     this.car=car;this.track=track;this.hit=hit;this.finish=finish
     this.saves=new Map()
-    this.setTrack(track)
+    this.setTrack(track,raceLaps)
   }
-  setTrack(track){
+  setTrack(track,raceLaps){
     this.track=track
     const id=track.id??'tsukuba'
     if(!this.saves.has(id))this.saves.set(id,new LapRecords(this.car.spec.id,id))
     this.records=this.saves.get(id)
-    this.reset()
+    this.reset(raceLaps!==undefined,raceLaps)
   }
   reset(duel=false,raceLaps=defaultLaps){
     if(duel&&!validLaps(raceLaps))
