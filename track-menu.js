@@ -9,10 +9,11 @@ function outline(svg,track){
   const xs=points.map(p=>p[0]),ys=points.map(p=>p[1])
   const l=Math.min(...xs),t=Math.min(...ys)
   const w=Math.max(...xs)-l,h=Math.max(...ys)-t
-  const unit=Math.max(w,h)/550,pad=unit*43
+  const unit=Math.max(w,h)/550,pad=unit*50
   svg.style.setProperty('--metre',unit)
   svg.setAttribute('viewBox',[l-pad,t-pad,w+2*pad,h+2*pad].join(' '))
-  svg.querySelector('path').setAttribute('d','M'+points.map(p=>p.map(v=>v.toFixed(1)).join(',')).join(' ')+'Z')
+  const route='M'+points.map(p=>p.map(v=>v.toFixed(1)).join(',')).join(' ')+'Z'
+  for(const path of svg.querySelectorAll('path'))path.setAttribute('d',route)
 }
 
 // The route cards use inline landscapes. Only the selected track builds

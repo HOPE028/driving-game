@@ -467,7 +467,7 @@ async function init(){
   studio=showroom(renderer);studioShadow=contactShadow()
   world=createWorld(renderer,prefs.track)
   race=new Race(world,openPanel,start,changeTrack,restoreTrack)
-  driver=document.querySelector('#mapbox circle')
+  driver=document.querySelector('#mapbox [data-player]')
   setupTracks(selectTrack)
   displayTrack(world.track)
   inputs()

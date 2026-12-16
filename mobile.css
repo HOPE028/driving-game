@@ -66,7 +66,9 @@ body:not(.mobile) [data-steering],body:not(.mobile) .mobileHelp,.racing #hud [da
 @media(max-height:550px),(max-width:900px){
   .mobile .telemetry,.mobile .grip,.mobile .pressure,.mobile .indicators,.mobile #auto{display:none}
   .mobile #mapbox{bottom:calc(var(--foot) + var(--pedal) + 14px)}
-  .mobile #mapbox .map{width:clamp(70px,12vw,100px);height:18dvh}
+  .mobile #mapbox .map{width:clamp(90px,16vw,136px);height:22dvh}
+  .mobile #mapbox .mapEdge{stroke-width:4px}
+  .mobile #mapbox .mapLine{stroke-width:2px}
   .mobile #hud nav{gap:4px}
   .mobile #hud nav button{height:38px;min-height:38px;min-width:38px}
   .mobile #time{font-size:23px}
@@ -89,7 +91,7 @@ body:not(.mobile) [data-steering],body:not(.mobile) .mobileHelp,.racing #hud [da
   .mobile #multiplayer,.mobile #weather{min-width:42px;padding:6px}
   .mobile:not(.tilting) #hud{--pedal:clamp(46px,8.8vw,65px)}
   .mobile #notice{top:calc(var(--base) + 44px)}
-  .mobile.racing #mapbox{display:none}
+  .mobile.racing #mapbox .map{height:clamp(40px,20dvh,76px)}
 }
 @media(max-height:350px){
   .mobile #mechanical,.mobile .stats,.mobile .eyebrow{display:none}

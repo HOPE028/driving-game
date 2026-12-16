@@ -1,3 +1,5 @@
+import {minimapTest} from './minimap.mjs'
+
 // Optional integration check. Requires a local server and an existing Playwright.
 // Run in a fresh browser context. Inputs are digital keyboard events. No
 // telemetry or test hooks are exposed by the game.
@@ -60,6 +62,7 @@ export async function lapTest(p,{rain=false,output='screenshots',excursion=false
     }
   },excursion)
   await p.click('#drive');await p.mouse.move(500,420);await p.waitForTimeout(1200);await shot('starting-grid')
+  await minimapTest(p)
   await key.down('w')
   for (const n of [213,548,795,1240,1390,1502,1702,2000,2045]){
     await p.waitForFunction(d=>lapTest.distance>d||lapTest.lap===2,n,{timeout:38000})

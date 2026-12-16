@@ -55,8 +55,8 @@ h1.other{font-size:calc(var(--unit)*4.25);letter-spacing:-.045em;max-width:25vw}
 #orbitHint{display:flex;gap:9px;align-items:center;position:absolute;left:64%;bottom:21.5%;transform:translateX(-50%);font-size:12px;color:#d2d7df;text-shadow:0 1px 3px #0009}
 #orbitHint svg{width:23px;stroke-width:1.45}
 footer{bottom:calc(var(--gutter)*1.15);border-top:1px solid #ffffff36;padding-top:3.5vh;gap:1.75vw}
-.map{width:clamp(64px,6vw,140px);height:clamp(40px,7.6vh,108px);stroke-width:15;overflow:visible}
-.map circle{fill:#ff313b;stroke-width:5;r:20}
+.map{width:clamp(64px,6vw,140px);height:clamp(40px,7.6vh,108px);overflow:visible}
+.map circle{fill:#ff313b}
 .course>span{display:flex;align-items:center;gap:11px;font-size:clamp(18px,1.61vw,32px);font-weight:600;letter-spacing:-.03em}
 .flag{width:1.04em;height:.7em;background:radial-gradient(circle,#d6002a 0 32%,#f8f8f8 33%);border-radius:1px}
 .course small{font-size:clamp(12px,1.01vw,17px);color:#b5beca;display:block;margin-top:.48em;letter-spacing:.02em}
@@ -89,8 +89,11 @@ footer{bottom:calc(var(--gutter)*1.15);border-top:1px solid #ffffff36;padding-to
 #status:not(:empty),#notice:not(:empty){padding:9px 16px;background:#10141cc4;border-left:4px solid var(--red);border-radius:2px}
 #notice{top:var(--base)}
 #mapbox{left:var(--edge);bottom:calc(var(--base) + 30px)}
-#mapbox .map{width:clamp(102px,11vw,230px);height:clamp(91px,17vh,230px);filter:drop-shadow(0px 1px 2px #141820aa)}
-#mapbox circle{r:20;stroke-width:6}
+#mapbox .map{display:block;width:clamp(122px,12.75vw,270px);height:clamp(91px,18vh,240px);margin-bottom:4px}
+/* Keep a white route and dark edge legible across bright kerbs and asphalt. */
+#mapbox .mapEdge{stroke-width:clamp(5px,.46vw,9px)}
+#mapbox .mapLine{stroke-width:clamp(2.5px,.26vw,5px)}
+#mapbox [data-player]{stroke:white}
 .distance{display:flex;align-items:baseline;gap:.38em;color:#e1e7ef;font-size:12px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:.03em}
 .distance b{color:white;font-size:16px;font-style:italic}
 @media(max-height:550px){.distance{display:none}}
@@ -159,7 +162,7 @@ dd{display:flex;gap:5px;justify-content:flex-end}
 .timesFilter button[aria-pressed=true]{color:white;background:#394657;box-shadow:0 1px 4px #0003}
 .timesFilter svg,#timesTable svg{height:15px;width:15px}
 #timesEmpty{display:grid;justify-items:center;gap:15px;padding:23px 0;text-align:center}
-#timesEmpty .map{width:120px;height:80px;color:#aabace;stroke-width:12}
+#timesEmpty .map{width:120px;height:80px;color:#aabace}
 #timesEmpty p{max-width:32ch;margin:-7px 0 0}
 #timesTable{border-collapse:collapse;width:100%;font-size:13px;white-space:nowrap}
 #timesTable th,#timesTable td{padding:10px 4px;text-align:left;color:var(--muted)}
@@ -235,7 +238,7 @@ dd{display:flex;gap:5px;justify-content:flex-end}
   #hud nav svg{width:17px}
   .digital{gap:5px}#speed{font-size:41px}
   #meters{width:135px}.indicators{font-size:9px}#rpm{font-size:11px}
-  #mapbox .map{width:83px}
+  #mapbox .map{width:106px}
   dialog{padding:22px}
 }
 @media(max-height:550px) and (orientation:landscape){
@@ -275,9 +278,7 @@ h1.other{white-space:nowrap;max-width:none;width:max-content;font-size:calc(var(
 body.racing .time .record,body.racing #hud [data-action="reset"],body.racing #hud [data-action="pause"],body.racing #tips{display:none}
 #opponent{color:#80e9ff;fill:currentColor;stroke:#164269}
 #opponent2{color:#ffc375;fill:currentColor;stroke:#6b3d0f}
-#mapbox circle[id]{r:23}
-#mapbox circle.inner,#mapbox circle.outer{fill:none;stroke:currentColor;stroke-width:11;r:30}
-#mapbox circle.outer{r:43}
+#mapbox circle.inner,#mapbox circle.outer{fill:none;stroke:currentColor}
 /* Keep the road and horizon clear. The timer anchors the running order. */
 #rivals{border-collapse:collapse;table-layout:fixed;width:19.3em;margin-top:1em;font-size:clamp(12px,.91vw,17px);font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right;line-height:1.15;color:white;text-shadow:0 1px 3px #02091885}
 #rivals th,#rivals td{padding:0 .5em}
@@ -340,7 +341,6 @@ body.racing .time .record,body.racing #hud [data-action="reset"],body.racing #hu
   .racing #notice{top:calc(var(--base) + 140px)}
 }
 @media(max-height:370px) and (pointer:coarse){
-  .racing #mapbox .map{height:48px}
   .racing #mapbox .grip{display:none}
 }
 @media(max-height:450px){

@@ -29,6 +29,10 @@ class Rival{
   grid(x,scene,marker){
     this.marker?.setAttribute('hidden','')
     this.marker=marker
+    // Marker size is proportional to the circuit bounds. Compute the
+    // overlap threshold once per grid, in the same metres as the cars.
+    const unit=Number(marker.ownerSVGElement.style.getPropertyValue('--metre'))
+    this.dotGapSq=(46*unit)**2
     this.ring=this.mx=this.my=null
     marker.removeAttribute('hidden')
     this.pose={x,z:0,yaw:0,speed:0,frontSpin:0,rearSpin:0,rpm:this.spec.idleRpm,steering:0,braking:false}
@@ -66,8 +70,8 @@ class Rival{
     }
     // The grid is much narrower than a map dot. Use hollow rings when
     // markers overlap so both opponents and the local car stay visible.
-    const packed=other&&(p.x-other.pose.x)**2+(p.z-other.pose.z)**2<46**2
-    const ring=packed?other.ring+1:distSq<46**2?1:0
+    const packed=other&&(p.x-other.pose.x)**2+(p.z-other.pose.z)**2<this.dotGapSq
+    const ring=packed?other.ring+1:distSq<this.dotGapSq?1:0
     if(this.ring!==ring){
       this.ring=ring
       this.marker.setAttribute('class',ring===2?'outer':ring?'inner':'')

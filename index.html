@@ -5,21 +5,21 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Velocity · Tsukuba Circuit</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23ff313b' d='M1 21L8 3h6L7 21zm9 0 7-18h6l-7 18z'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=tilt1">
+<link rel="stylesheet" href="style.css?v=map2">
 <link rel="stylesheet" href="controls.css">
 <link rel="stylesheet" href="race-menu.css?v=laps1">
-<link rel="stylesheet" href="tracks.css?v=circuits1">
-<link rel="stylesheet" href="mobile.css?v=tilt1">
+<link rel="stylesheet" href="tracks.css?v=map2">
+<link rel="stylesheet" href="mobile.css?v=map2">
 <script type="importmap">
 {"imports":{
   "three":"./vendor/three.module.min.js",
   "./mobile.js":"./mobile.js?v=tilt1",
   "./standings.js":"./standings.js?v=circuits1",
   "./rival-motion.js":"./rival-motion.js?v=circuits1",
-  "./race.js":"./race.js?v=laps1",
+  "./race.js":"./race.js?v=map2",
   "./race-menu.js":"./race-menu.js?v=laps1",
   "./race-relay.js":"./race-relay.js?v=circuits1",
-  "./race-link.js":"./race-link.js?v=laps1",
+  "./race-link.js":"./race-link.js?v=map2",
   "./multiplayer.js":"./multiplayer.js?v=laps1",
   "./wet-weather.js":"./wet-weather.js?v=circuits1",
   "./cars.js":"./cars.js?v=circuits1",
@@ -39,7 +39,7 @@
   "./landmarks.js":"./landmarks.js?v=circuits1",
   "./routes.js":"./routes.js?v=circuits1",
   "./tracks.js":"./tracks.js?v=circuits1",
-  "./track-menu.js":"./track-menu.js?v=circuits1",
+  "./track-menu.js":"./track-menu.js?v=map2",
   "./lap-records.js":"./lap-records.js?v=circuits1",
   "./layout.js":"./layout.js?v=kerbs1"
 }}
@@ -164,7 +164,12 @@
   <div id="notice"></div>
   <div id="status"></div>
   <div id="mapbox">
-    <svg class="map"><path/><circle r="12"/><circle id="opponent" hidden/><circle id="opponent2" hidden/></svg>
+    <svg class="map" role="img" aria-label="Circuit map">
+      <path class="mapEdge" vector-effect="non-scaling-stroke" stroke="#091220" stroke-width="8"/>
+      <path class="mapLine" vector-effect="non-scaling-stroke" stroke="white" stroke-width="4"/>
+      <circle id="opponent" hidden/><circle id="opponent2" hidden/>
+      <circle data-player r="12"/>
+    </svg>
     <div class="distance" aria-label="Lap progress in metres"><b id="progress">0</b> / <span id="lapLength">2045</span> m</div>
     <div class="meter-row grip">Grip used <b>F</b><i><span id="frontUsage"></span></i><b>R</b><i><span id="rearUsage"></span></i></div>
   </div>
@@ -286,6 +291,6 @@
   <p id="rotateHint">Turn your device sideways to play. If the screen stays upright, turn off rotation lock.</p>
   <button id="landscapeButton" class="primary">Go landscape</button>
 </dialog>
-<script type="module" src="main.js?v=tilt1"></script>
+<script type="module" src="main.js?v=map2"></script>
 </body>
 </html>

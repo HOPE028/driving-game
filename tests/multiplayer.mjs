@@ -1,6 +1,7 @@
 // Browser integration check. Give this two or three fresh pages at the game
 // URL, ideally in separate browser processes. Never print signaling data.
 import assert from 'node:assert/strict'
+import {minimapTest} from './minimap.mjs'
 import {layoutFor} from '../layout.js'
 import {trackInfo,formatLength} from '../tracks.js'
 
@@ -330,6 +331,7 @@ export async function raceMenuTest(host, guest, {third,output,fullLap=false,viaL
   await all(async (p,index)=>{
     await p.waitForSelector('#rivals')
     await standings(p)
+    await minimapTest(p)
     assert.equal(await p.textContent('#myName'),cars[index].displayName)
     assert.equal(await p.isVisible('#rival2'),!!third)
     for (const [n,car] of rivals(index).entries()){
