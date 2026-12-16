@@ -124,3 +124,22 @@ test('stale or finished cars and a stream resuming on top of us cannot push the 
   assert.ok(!proxy.active)
   assert.deepEqual([car.x,car.z,car.speed,car.damage,hits.length],[0,0,0,0,0])
 })
+
+test('a nearby solid rival stays aligned with the camera between contact ticks',()=>{
+  const {trial,car}=driver(0,0)
+  const peer=driver(-6,-30)
+  const proxy=new RivalContact(peer.car.spec,peer.motion)
+  peer.motion.receive({...snapshot(peer.trial),elapsed:.05},.05)
+  proxy.step(trial,.05+stepSize)
+  const z=proxy.body.z
+  const sample={x:0,z:-5,yaw:0,vx:0,vz:-30}
+  assert.equal(proxy.display(sample,car,0).z,z)
+  proxy.step(trial,.05+2*stepSize)
+  const end=proxy.body.z
+  assert.ok(end<z)
+  for(const fraction of [0,.25,.5,.75,1]){
+    const drawn=proxy.display(sample,car,fraction)
+    assert.ok(Math.abs(drawn.z-(z-30*stepSize*fraction))<1e-9)
+    assert.equal(proxy.body.z,end)
+  }
+})

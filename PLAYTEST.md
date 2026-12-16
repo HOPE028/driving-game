@@ -2,6 +2,12 @@
 
 The game ran in locally installed Chrome with an Apple M3 Metal renderer at a 1440 × 900 CSS viewport. These results describe this machine, build and workload. The game can reduce internal resolution to protect frame rate. Tests used a fresh browser profile.
 
+## AI traffic and contact
+
+In a 1280 × 720 Chrome run, the GT-R completed one dry Tsukuba lap with six Normal opponents and **Cars collide** enabled. All seven finished. The run averaged 60 FPS over 4,949 measured frames. Across 28,542 samples of visible opponents moving faster than 8 m/s, none repeated the previous frame's position. This checks for frozen poses, which are only one cause of perceived jitter.
+
+The [AI browser check](tests/ai-driving.mjs) feeds the game 144 frames per simulated second to exercise frames between physics ticks. The slower car remained visible through a pass in **No contact** and stayed solid during a bumper hit in **Cars collide**. The [two-player check](tests/multiplayer.mjs) uses separate Chrome processes on a local connection. It covers both settings without simulating internet latency.
+
 ## Combined physics checks
 
 The 120 Hz simulation now reduces predictive steering assistance on soft surfaces and while the rear tires recover from a handbrake slide. Repeating the 600 steering cases below after integrating suspension, elevation and gravel gave the same reversal count and minimum wheel angles as the standalone steering revision. Only the GT-R reversed the steering in one wet, full-lock 50 km/h case. The [camera tests](tests/driving-motion.test.js) check that wheel deflection and Eifelring road height use the same interpolated frame as the car and that a replay can estimate cornering motion without live acceleration data.

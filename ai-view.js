@@ -1,5 +1,7 @@
 import * as T from 'three'
-import {contactShadow,placeOnRoad} from './vehicle-view.js'
+import {contactShadow,ghostFinish,placeOnRoad} from './vehicle-view.js'
+import {RenderPose} from './motion.js'
+import {ghostOpacity} from './race-contact.js'
 
 // Keep the selected car's bodywork, glazing, lamps and wheels without six
 // copies of its interior, textures, instruments or live mirror materials.
@@ -20,17 +22,20 @@ function shell(parts,resolution){
   for(const {mesh,center} of parts){
     const {geometry:g,material:m}=mesh
     const slot=m.name==='Paint'?1:m.name==='Brake'||m.name==='Tail'?2:0
-    const cells=new Map(),tint=trim(mesh)
-    // Thin brake rings must survive even the rear camera's coarse mesh.
+    const tint=trim(mesh)
+    // Keep small parts (mirrors, badges, wheel nuts and headlamps) intact.
+    // They cost little, but a single grid cell can swallow a whole badge.
+    const cells=resolution&&g.index.count>3*400?new Map():null
     const scale=m.name==='Brake'?85:slot===2?42:resolution
     const {position:p,normal:n}=g.attributes
     const remap=new Uint32Array(p.count)
     for(let i=0;i<p.count;i++){
       const x=p.getX(i)+(center?.x??0),y=p.getY(i)+(center?.y??0),z=p.getZ(i)+(center?.z??0)
-      const key=Math.round(x*scale)+512*(Math.round(y*scale)+512*Math.round(z*scale))
-      let j=cells.get(key)
+      const key=cells&&Math.round(x*scale)+512*(Math.round(y*scale)+512*Math.round(z*scale))
+      let j=cells?.get(key)
       if(j===undefined){
-        cells.set(key,j=counts.length)
+        j=counts.length
+        cells?.set(key,j)
         counts.push(0);xyz.push(0,0,0);normals.push(0,0,0)
         colors.push(tint.r,tint.g,tint.b)
       }
@@ -63,32 +68,38 @@ function shell(parts,resolution){
 }
 
 export class AIView{
-  constructor(world,playerView,spec,bots){
-    this.world=world;this.spec=spec
+  constructor(world,playerView,spec,bots,contact){
+    this.world=world;this.spec=spec;this.contact=contact
     this.root=new T.Group()
     const parts=[]
     playerView.model.traverse(m=>{
       if(m.isMesh&&m.name.startsWith('Body_')&&m.material.name!=='LampCover')parts.push({mesh:m})
     })
-    this.near=shell(parts,20)
+    // At bumper range preserve thin panels and seams at their original
+    // positions. All six drivers share one undamaged exterior.
+    this.full=shell(parts)
+    this.near=shell(parts,28)
     const wheels=['FR','FL','RR','RL'].map(corner=>{
       const hub=playerView.model.getObjectByName('Hub'+corner)
       const wheel=hub.getObjectByName('Wheel'+corner)
       const rim=wheel.children.filter(m=>m.isMesh&&!m.name.endsWith('_Disc')&&!m.material.transparent)
       const center=hub.position.clone()
       for(const mesh of rim)parts.push({mesh,center})
-      return {geometry:shell(rim.map(mesh=>({mesh})),13),center}
+      return {geometry:shell(rim.map(mesh=>({mesh})),30),center}
     })
     // Batch distant wheels with the body, including in the rear camera.
-    this.far=shell(parts,8)
+    this.far=shell(parts,10)
     this.detail=new T.MeshStandardMaterial({vertexColors:true,roughness:.43,metalness:.32,side:T.DoubleSide})
     this.shade=contactShadow()
     this.shade.material.opacity=bots[0].car.wetness ? .54 : .76
+    this.faint=this.shade.material.clone()
+    this.faint.opacity=.25
     this.grid=bots.map(bot=>{
       const group=new T.Group()
       const paint=new T.MeshStandardMaterial({color:bot.color,roughness:.26,metalness:.56,side:T.DoubleSide})
       const lamps=new T.MeshBasicMaterial({color:0xb00814,side:T.DoubleSide})
-      const body=new T.Mesh(this.near,[this.detail,paint,lamps])
+      const solid=[this.detail,paint,lamps],ghost=ghostFinish(bot.color)
+      const body=new T.Mesh(this.near,solid)
       group.add(body)
       const tires=wheels.map(({geometry,center})=>{
         const mesh=new T.Mesh(geometry,this.detail)
@@ -98,20 +109,36 @@ export class AIView{
       })
       const shadow=this.shade.clone()
       this.root.add(group,shadow)
-      return {bot,group,body,tires,shadow,paint,lamps}
+      return {bot,group,body,tires,shadow,paint,lamps,solid,ghost,pose:new RenderPose(bot.car)}
     })
     this.wheels=wheels
     world.scene.add(this.root)
   }
-  update(player){
-    const s=Math.sin(player.yaw),c=Math.cos(player.yaw)
+  capture(){
+    for(const {bot,pose} of this.grid)if(!bot.finish)pose.capture(bot.car)
+  }
+  update(player,fraction){
     for(const rival of this.grid){
-      const {bot,group,body,tires,shadow,lamps}=rival,{car}=bot
+      const {bot,group,body,tires,shadow,lamps,ghost,solid,pose}=rival
+      pose.sample(bot.car,bot.car.suspension,fraction)
+      const {car}=pose
       const x=car.x-player.x,z=car.z-player.z,d=x*x+z*z
-      const overlap=Math.abs(x*c-z*s)<this.spec.width&&Math.abs(x*s+z*c)<this.spec.length
-      group.visible=shadow.visible=!bot.finish&&!overlap&&d<340**2
+      group.visible=shadow.visible=!bot.finish&&d<340**2
       if(!group.visible)continue
+      if(!this.contact){
+        const wasGhost=body.material===ghost
+        ghost.opacity=ghostOpacity(player,car,this.spec,wasGhost)
+        const passing=ghost.opacity>0
+        if(passing!==wasGhost){
+          body.material=passing?ghost:solid
+          for(const wheel of tires)wheel.material=passing?ghost:this.detail
+          shadow.material=passing?this.faint:this.shade.material
+          group.renderOrder=passing?10:0
+        }
+      }
       rival.close=d<(this.world.economy?18:34)**2
+      const range=this.world.economy?7:12
+      rival.full=d<(range+(rival.full?1:0))**2&&body.material!==ghost
       const ride=car.suspension
       placeOnRoad(group,car,ride.road,.003)
       group.rotateY(Math.PI)
@@ -131,18 +158,20 @@ export class AIView{
   mirror(active){
     for(const rival of this.grid){
       const close=rival.close&&!active
-      rival.body.geometry=close?this.near:this.far
+      rival.body.geometry=!close?this.far:rival.full?this.full:this.near
       for(const wheel of rival.tires)wheel.visible=close
     }
   }
   dispose(){
     this.root.removeFromParent()
     this.detail.dispose()
+    this.faint.dispose()
     for(const rival of this.grid){
+      rival.ghost.dispose()
       rival.paint.dispose()
       rival.lamps.dispose()
     }
-    this.near.dispose();this.far.dispose()
+    this.full.dispose();this.near.dispose();this.far.dispose()
     for(const wheel of this.wheels)wheel.geometry.dispose()
     this.shade.material.map.dispose();this.shade.geometry.dispose();this.shade.material.dispose()
   }

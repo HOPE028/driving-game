@@ -9,10 +9,10 @@ function write(node,text){
 }
 
 export class AIRace{
-  constructor(game,difficulty){
+  constructor(game,difficulty,contact){
     this.game=game
-    this.field=game.field=new AIField(game.trial,difficulty)
-    game.world.rival=new AIView(game.world,game.view,game.car.spec,this.field.bots)
+    this.field=game.field=new AIField(game.trial,difficulty,contact)
+    game.world.rival=new AIView(game.world,game.view,game.car.spec,this.field.bots,contact)
     this.order=this.field.entries.slice()
     this.time=-3
     this.nextBoard=0

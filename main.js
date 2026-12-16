@@ -208,7 +208,7 @@ function start(duelRain,raceLaps,difficulty){
   closeAll()
   renderer.toneMapping=T.NoToneMapping
   game.start(typeof duelRain==='boolean'?{...prefs,duel:true,raceLaps,rain:duelRain,ghost:false}:prefs)
-  if(difficulty)ai=new AIRace(game,difficulty)
+  if(difficulty)ai=new AIRace(game,difficulty,prefs.aiContact===true)
   setMode('drive');audioGesture();notify('')
   hud(performance.now())
   last=0
@@ -291,6 +291,7 @@ function openPanel(id,condition){
     label('aiWeather',prefs.rain?'Rain':'Clear')
     el('aiLaps').value=validLaps(prefs.aiLaps)?prefs.aiLaps:defaultLaps
     el('aiDifficulty').value=['easy','normal','hard'].includes(prefs.aiDifficulty)?prefs.aiDifficulty:'normal'
+    el('aiContact').value=prefs.aiContact===true?'on':'off'
   }
   if(id==='times')showTimes(condition??(mode==='garage'?'all':game.car.wetness?'wet':'dry'))
   if(id==='pause'){
@@ -449,6 +450,7 @@ function inputs(){
     if(!el('aiLaps').reportValidity())return
     prefs.aiDifficulty=el('aiDifficulty').value
     prefs.aiLaps=el('aiLaps').valueAsNumber
+    prefs.aiContact=el('aiContact').value==='on'
     save()
     closeAll()
     action('ai')

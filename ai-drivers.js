@@ -1,5 +1,6 @@
 import {Vehicle} from './physics.js'
 import {TimeTrial,stepSize} from './session.js'
+import {resolveContact,applyContactDamage} from './vehicle-contact.js'
 
 const clamp=(x,min=0,max=1)=>Math.max(min,Math.min(max,x))
 const mix=(x,y,f)=>x+(y-x)*f
@@ -223,22 +224,45 @@ class Driver{
 }
 
 export class AIField{
-  constructor(player,difficulty){
+  constructor(player,difficulty,contact=false){
     grid(player,3)
     this.route=course(player.track)
     this.bots=drivers.map((profile,i)=>new Driver(player,i<3?i:i+1,this.route,levels[difficulty],profile))
     this.local={me:true,seat:3,name:'You',car:player.car,trial:player}
     this.entries=[...this.bots]
     this.entries.splice(3,0,this.local)
+    this.contact=contact
+    // Solve each pair once, in grid order regardless of current standings.
+    if(contact)this.pairs=this.entries.flatMap((a,i)=>this.entries.slice(i+1).map(b=>({a,b,nextHit:0})))
     this.ticks=0
   }
-  step(){
+  resolveContacts(){
+    for(const pair of this.pairs){
+      const {a,b}=pair
+      if(a.trial.raceFinished||b.trial.raceFinished)continue
+      const {vx:ax,vz:az}=a.car,{vx:bx,vz:bz}=b.car
+      const hit=resolveContact(a.car,b.car)
+      if(!hit||this.ticks<pair.nextHit)continue
+      const hitA=applyContactDamage(a.trial,hit,ax,az)
+      const hitB=applyContactDamage(b.trial,hit,bx,bz)
+      if(hitA||hitB)pair.nextHit=this.ticks+.25/stepSize
+    }
+  }
+  step(input){
     // Stagger decisions across ticks. Physics and timing always run at 120 Hz.
     for(const bot of this.bots){
       if(bot.finish)continue
       const age=this.ticks-bot.release
       if(age>=0&&age%4===0)bot.drive(this.route,this.entries,this.ticks*stepSize)
-      bot.trial.step(bot.input)
+    }
+    const player=this.local.trial
+    const racing=player.beginStep(input)
+    for(const bot of this.bots)if(!bot.finish)bot.trial.beginStep(bot.input)
+    if(this.contact)this.resolveContacts()
+    if(racing)player.finishStep()
+    for(const bot of this.bots){
+      if(bot.finish)continue
+      bot.trial.finishStep()
       if(bot.trial.raceFinished)bot.finish={elapsed:bot.trial.raceElapsed,invalid:bot.trial.raceInvalid}
     }
     this.ticks++

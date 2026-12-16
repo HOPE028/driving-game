@@ -7,12 +7,12 @@ import { Vehicle } from '../physics.js'
 import { TimeTrial, stepSize } from '../session.js'
 import { tracks } from '../tracks.js'
 
-function race(id, difficulty, laps = 1, rain = false) {
+function race(id, difficulty, laps = 1, rain = false, contact) {
   const player = new TimeTrial(new Vehicle(CARS[0]), layoutFor(id))
   player.car.wetness = Number(rain)
   player.reset(true, laps)
   player.running = true
-  const field = new AIField(player, difficulty)
+  const field = new AIField(player, difficulty, contact)
   return { field, player }
 }
 
@@ -32,8 +32,7 @@ test('seven distinct grid positions behind the line and no lap awarded at launch
     }
   }
   for (let tick = 0; tick < 6 / stepSize; tick++) {
-    field.step()
-    player.step({ throttle: 1 })
+    field.step({ throttle: 1 })
   }
   for (const trial of grid) {
     assert.ok(trial.raceDistance > 0)
@@ -47,8 +46,7 @@ test('a driver queued behind a stopped player steers around them at the start', 
   const rear = field.bots.find(bot => bot.car.z > player.car.z && bot.car.x === player.car.x)
   assert.ok(rear)
   for (let tick = 0; tick < 12 / stepSize; tick++) {
-    field.step()
-    player.step({})
+    field.step({})
     if (rear.car.z <= player.car.z) {
       assert.ok(Math.abs(rear.car.x - player.car.x) > rear.car.spec.width)
       return
@@ -57,15 +55,74 @@ test('a driver queued behind a stopped player steers around them at the start', 
   assert.fail('The trailing car never passed the stopped player')
 })
 
+// Keep the field on the grid and roll one car into the next in its lane.
+function runInto(field, rear, front) {
+  for (const bot of field.bots) bot.release = Infinity
+  Object.assign(rear.car, { speed: 24, forwardSpeed: 24, vz: -24 })
+  const hits = []
+  for (const trial of [front, rear]) trial.hit = (x, z) => hits.push({ trial, x, z })
+  for (let i = 0; i < 1 / stepSize; i++) {
+    field.step(field.local.trial.raceFinished ? undefined : {})
+    for (const trial of [front, rear]) {
+      if (!trial.raceFinished) assert.ok(Math.abs(trial.raceDistance + trial.car.z) < .001)
+    }
+  }
+  return hits
+}
+
+test('default AI rules let the player drive through a rival without damage', () => {
+  const { field, player } = race('tsukuba', 'normal')
+  const front = field.bots[1].trial
+  assert.equal(runInto(field, player, front).length, 0)
+  assert.ok(player.car.z < front.car.z - front.car.spec.length)
+  assert.equal(front.car.speed, 0)
+  assert.equal(player.car.damage, 0)
+  assert.equal(front.car.damage, 0)
+})
+
+test('AI contact transfers speed and registers one impact on each bumper', () => {
+  for (const fromBehind of [false, true]) {
+    const { field, player } = race('tsukuba', 'normal', 1, false, true)
+    const front = fromBehind ? player : field.bots[1].trial
+    const rear = fromBehind ? field.bots[4].trial : player
+    const hits = runInto(field, rear, front)
+    assert.equal(hits.length, 2)
+    assert.ok(hits.find(hit => hit.trial === front).z > 2)
+    assert.ok(hits.find(hit => hit.trial === rear).z < -2)
+    assert.ok(rear.car.z - front.car.z > front.car.spec.length)
+    assert.ok(front.car.speed > rear.car.speed && rear.car.speed > 0)
+    assert.ok(front.car.damage > 0 && rear.car.damage > 0)
+  }
+})
+
+test('trailing AI cars still collide with each other after the player finishes', () => {
+  const { field, player } = race('tsukuba', 'normal', 1, false, true)
+  player.lap++
+  const front = field.bots[0].trial, rear = field.bots[2].trial
+  assert.equal(runInto(field, rear, front).length, 2)
+  assert.ok(front.car.speed > rear.car.speed)
+  assert.equal(player.raceElapsed, 0)
+  assert.equal(player.car.damage, 0)
+})
+
+test('a finished AI car is clear of contact even when the player drives through it', () => {
+  const { field, player } = race('tsukuba', 'normal', 1, false, true)
+  const bot = field.bots[1]
+  bot.trial.lap++
+  bot.finish = { elapsed: 60, invalid: false }
+  assert.equal(runInto(field, player, bot.trial).length, 0)
+  assert.ok(player.car.z < bot.car.z - bot.car.spec.length)
+  assert.equal(bot.car.speed, 0)
+})
+
 test('difficulty changes launch decisions and braking distance before the first chicane', () => {
   const starts = [], brakes = []
   for (const level of ['easy', 'normal', 'hard']) {
-    const { field, player } = race('monza', level)
+    const { field } = race('monza', level)
     const leader = field.bots[0]
     let start = 0
     for (let tick = 0; tick < 40 / stepSize; tick++) {
-      field.step()
-      player.step({})
+      field.step({})
       if (!start && leader.car.throttle > .1) start = tick
       if (leader.car.brake > .1 && leader.trial.distance > 100) {
         starts.push(start)
@@ -105,8 +162,7 @@ for (const { id } of tracks) {
     const limit = laps * player.track.length / (10 * stepSize)
     for (let tick = 0; tick < limit; tick++) {
       if (tick % 12 === 0) input = controls(player)
-      field.step()
-      player.step(input)
+      field.step(input)
       const { car } = field.bots[0]
       left ||= car.steering > .05
       right ||= car.steering < -.05

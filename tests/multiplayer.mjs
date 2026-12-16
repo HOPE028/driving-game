@@ -229,6 +229,8 @@ export async function contactRaceTest(host, guest, contact=false) {
         if(run.launch && Math.abs(car.z-rival.pose.z)<2 && rival.ghost.visible &&
             rival.ghost.material.opacity>0 && rival.ghost.material.opacity<1 &&
             !rival.view.root.visible && !rival.far.visible)run.ghost=true
+        if(car.damage>0 && Math.abs(car.z-rival.pose.z)<6 && rival.view.root.visible &&
+            !rival.ghost.visible)run.solid=true
         run.result={z:car.z,speed:car.speed,damage:car.damage}
         run.done=trial.raceElapsed-run.start>=2
       }
@@ -240,12 +242,13 @@ export async function contactRaceTest(host, guest, contact=false) {
   await host.waitForFunction(()=>passTest.done)
   const [rear,lead]=await Promise.all(pages.map(p=>p.evaluate(()=>{
     passTest.restore()
-    return {...passTest.result,ghost:passTest.ghost}
+    return {...passTest.result,ghost:passTest.ghost,solid:!!passTest.solid}
   })))
   if(contact){
     assert.ok(rear.z-lead.z>4 && rear.speed<16 && lead.speed>6,
       'Expected momentum transfer and separation, got '+JSON.stringify({rear,lead}))
     assert.ok(rear.damage>0 && lead.damage>0)
+    assert.ok(rear.solid && lead.solid,'Both drivers should see the solid rival at impact')
   }else{
     // Coasting deceleration varies by powertrain. Check a full pass and
     // unchanged parked car without assuming a particular engine brake.

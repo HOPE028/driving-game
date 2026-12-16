@@ -103,7 +103,8 @@ export async function lapTimesTest(p,options={}){
     const step=Driving.prototype.step
     Driving.prototype.step=function(dt,input){
       step.call(this,dt,input)
-      if(this.ghost.group.visible){
+      if(this.ghost.group.visible && this.ghost.material.opacity>0 &&
+          Math.hypot(this.pose.car.x-this.replay.x,this.pose.car.z-this.replay.z)<1){
         window.savedGhostSeen=true
         Driving.prototype.step=step
       }
@@ -111,7 +112,7 @@ export async function lapTimesTest(p,options={}){
   })
   await p.click('#drive')
   await p.waitForFunction(time=>document.querySelector('#best').innerText===time,last,{timeout:4000})
-  // Start the clock while holding the car still so the ghost pulls away.
+  // The saved ghost should be visible before it clears the player's car.
   await p.keyboard.down('Space')
   await p.keyboard.down('w')
   await p.waitForFunction(()=>window.savedGhostSeen,null,{timeout:4500})

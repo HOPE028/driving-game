@@ -11,7 +11,7 @@ Track barriers work in both modes. The translucent leaderboard below the timer h
 
 ## Play over the internet
 
-1. Everyone should open the [current game](https://hope028.github.io/driving-game/?v=combined1). Refresh older tabs and create a fresh lobby. Codes from older single-lap builds are incompatible.
+1. Everyone should open the [current game](https://hope028.github.io/driving-game/?v=rivals2). Refresh older tabs and create a fresh lobby. Codes from older single-lap builds are incompatible.
 2. The host opens **Multiplayer**, uses **−** or **+** or types a lap count, then selects **Create lobby**. Share the same six digits or **Copy link** invitation with one or two friends. On supported devices, **Share** opens the system share sheet.
 3. Open the link to join automatically with your last car and paint. To change cars first, choose a car in the garage, open **Multiplayer**, type the code or paste the link and select **Join**.
 4. The host can select **Start race** after one friend is ready or wait for the second. The invitation stays available while there is a free seat. The host can change laps and vehicle contact while friends join. Everyone sees both settings and the total distance. The first start locks the grid and settings for the race and any rematches. Keep game tabs visible because the race clock keeps running in the background.

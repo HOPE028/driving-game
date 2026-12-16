@@ -44,7 +44,7 @@
 <link rel="stylesheet" href="tracks.css?v=combined1">
 <link rel="stylesheet" href="replay.css?v=combined1">
 <link rel="stylesheet" href="pace.css?v=combined1">
-<link rel="stylesheet" href="ai-race.css?v=combined1">
+<link rel="stylesheet" href="ai-race.css?v=rivals2">
 <link rel="stylesheet" href="mobile.css?v=combined1">
 <script type="importmap">
 {"imports":{
@@ -52,14 +52,14 @@
   "./mobile.js":"./mobile.js?v=tilt1",
   "./standings.js":"./standings.js?v=circuits1",
   "./rival-motion.js":"./rival-motion.js?v=combined1",
-  "./race.js":"./race.js?v=combined1",
+  "./race.js":"./race.js?v=rivals2",
   "./race-menu.js":"./race-menu.js?v=combined1",
   "./race-relay.js":"./race-relay.js?v=circuits1",
-  "./race-link.js":"./race-link.js?v=combined1",
+  "./race-link.js":"./race-link.js?v=rivals2",
   "./multiplayer.js":"./multiplayer.js?v=combined1",
   "./wet-weather.js":"./wet-weather.js?v=combined1",
   "./cars.js":"./cars.js?v=circuits1",
-  "./vehicle-view.js":"./vehicle-view.js?v=combined1",
+  "./vehicle-view.js":"./vehicle-view.js?v=rivals2",
   "./optics.js":"./optics.js?v=combined1",
   "./scenery.js":"./scenery.js?v=combined1",
   "./circuit.js":"./circuit.js?v=combined1",
@@ -67,11 +67,11 @@
   "./surface-audio.js":"./surface-audio.js?v=circuits1",
   "./audio.js":"./audio.js?v=combined1",
   "./suspension.js":"./suspension.js?v=combined1",
-  "./motion.js":"./motion.js?v=combined1",
+  "./motion.js":"./motion.js?v=rivals2",
   "./tire-plume.js":"./tire-plume.js?v=combined1",
   "./physics.js":"./physics.js?v=combined1",
-  "./session.js":"./session.js?v=combined1",
-  "./driving.js":"./driving.js?v=combined1",
+  "./session.js":"./session.js?v=rivals2",
+  "./driving.js":"./driving.js?v=rivals2",
   "./landmarks.js":"./landmarks.js?v=combined1",
   "./routes.js":"./routes.js?v=circuits1",
   "./tracks.js":"./tracks.js?v=combined1",
@@ -86,13 +86,13 @@
   "./pace.js":"./pace.js?v=combined1",
   "./pace-reference.js":"./pace-reference.js?v=combined1",
   "./pace-hud.js":"./pace-hud.js?v=combined1",
-  "./race-contact.js":"./race-contact.js?v=combined1",
-  "./vehicle-contact.js":"./vehicle-contact.js?v=combined1",
+  "./race-contact.js":"./race-contact.js?v=rivals2",
+  "./vehicle-contact.js":"./vehicle-contact.js?v=rivals2",
   "./eifel.js":"./eifel.js?v=combined1",
   "./eifel-scenery.js":"./eifel-scenery.js?v=combined1",
-  "./ai-drivers.js":"./ai-drivers.js?v=combined1",
-  "./ai-race.js":"./ai-race.js?v=combined1",
-  "./ai-view.js":"./ai-view.js?v=combined1",
+  "./ai-drivers.js":"./ai-drivers.js?v=rivals2",
+  "./ai-race.js":"./ai-race.js?v=rivals2",
+  "./ai-view.js":"./ai-view.js?v=rivals2",
   "./cameras.js":"./cameras.js?v=combined1",
   "./observation-wheel.js":"./observation-wheel.js?v=combined1",
   "./replay-controls.js":"./replay-controls.js?v=combined1",
@@ -344,6 +344,12 @@
       <label>Laps
         <input id="aiLaps" type="number" inputmode="numeric" min="1" max="99" step="1" value="3" required>
       </label>
+      <label>Vehicle contact
+        <select id="aiContact">
+          <option value="off">No contact</option>
+          <option value="on">Cars collide</option>
+        </select>
+      </label>
     </div>
     <p id="aiHint" aria-live="polite">
       <span>Drivers brake early, leave space and hesitate before passing.</span>
@@ -460,6 +466,6 @@
   <p id="rotateHint">Turn your device sideways to play. If the screen stays upright, turn off rotation lock.</p>
   <button id="landscapeButton" class="primary">Go landscape</button>
 </dialog>
-<script type="module" src="main.js?v=combined1"></script>
+<script type="module" src="main.js?v=rivals2"></script>
 </body>
 </html>

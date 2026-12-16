@@ -118,23 +118,32 @@ export class TimeTrial {
     this.hit?.(localX,localZ,speed,energy)
   }
   step(input){
-    if(this.raceFinished)return
-    const c=this.car,prev=this.road,L=this.track.length
+    if(!this.beginStep(input))return
+    this.vehicleContacts?.(this.raceElapsed+stepSize)
+    this.finishStep()
+  }
+  // An offline field advances every car to the same tick before resolving
+  // pairs. Only a car that moved on this tick should run finishStep.
+  beginStep(input){
+    if(this.raceFinished)return false
+    const c=this.car,prev=this.road
     // Reuse the contact sample from the end of the previous fixed tick.
     // A grid reset or external reposition gives us a new road reference.
     if(c.suspension.road!==prev)this.sampleTires()
     if(!this.running && !(input.throttle||input.brake)){
       c.suspension.step(stepSize,c)
-      return
+      return false
     }
     this.running=true
     // Resolve the uphill tangent along the nose, including when reversing
     // or spun around. The grid and flat circuits take the original path.
     const grade=prev.grade ? prev.grade*(prev.nx*Math.cos(c.yaw)-prev.nz*Math.sin(c.yaw)) : 0
     c.stepPlanar(stepSize,input,c.surfaceGrip,grade)
-    // Resolve cars before the walls, tire samples and timing line so they
-    // all see the same corrected pose. Solo and ghost races skip this.
-    this.vehicleContacts?.(this.raceElapsed+stepSize)
+    return true
+  }
+  finishStep(){
+    // Walls, tire samples and timing all see the contact-corrected pose.
+    const c=this.car,prev=this.road,L=this.track.length
     let r=this.road=this.track.locate(c.x,c.z,prev.index)
     const side=r.lateral<0?-1:1
     const wx=r.wallNx??side*r.nx,wz=r.wallNz??side*r.nz

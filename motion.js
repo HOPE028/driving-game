@@ -61,11 +61,14 @@ export class RideMotion {
 // arm. Local yaw and wheel spin are continuous, even across the finish line.
 // Discrete state (gear, lamps, surface, etc.) stays on the live simulation.
 const vehicleFields = ['x','z','yaw','steering','rearSteering','frontSpin','rearSpin']
-const viewFields = ['pitch','roll','heave','jolt','followYaw','turn','glance','insetX','insetZ']
+const bodyFields = ['pitch','roll','heave']
+const viewFields = [...bodyFields,'jolt','followYaw','turn','glance','insetX','insetZ']
 const wheelFields = ['hub','travel','flex']
 const terrainFields = ['baseY','grade','nx','nz']
 export class RenderPose {
-  constructor(car, ride) {
+  constructor(car, ride = car.suspension) {
+    // AI cars have suspension motion but no camera arm.
+    this.fields = ride === car.suspension ? bodyFields : viewFields
     this.car = Object.create(car)
     this.ride = Object.create(ride)
     this.previous = {}
@@ -78,9 +81,9 @@ export class RenderPose {
     this.capture(car, ride)
   }
 
-  capture(car, ride) {
+  capture(car, ride = car.suspension) {
     for (const field of vehicleFields) this.previous[field] = car[field]
-    for (const field of viewFields) this.previous[field] = ride[field]
+    for (const field of this.fields) this.previous[field] = ride[field]
     for (const k of wheelFields) this.previous[k].set(car.suspension[k])
     this.previous.road = car.suspension.road
   }
@@ -88,7 +91,7 @@ export class RenderPose {
   sample(car, ride, t) {
     const p = this.previous
     for (const k of vehicleFields) this.car[k] = p[k] + (car[k] - p[k]) * t
-    for (const k of viewFields) this.ride[k] = p[k] + (ride[k] - p[k]) * t
+    for (const k of this.fields) this.ride[k] = p[k] + (ride[k] - p[k]) * t
     // Keep the tires on the same clock as the sprung body. Never write
     // interpolated hub positions or road heights into the simulation.
     const suspension = this.car.suspension, live = car.suspension

@@ -325,6 +325,15 @@ export async function loadVehicle(spec,mirrorMap,data) {
   }
 }
 
+// Nearby passable cars use a single translucent finish, including where
+// the player's own bodywork would otherwise hide the other car entirely.
+export function ghostFinish(color) {
+  return new T.MeshLambertMaterial({
+    color:new T.Color(color).lerp(new T.Color(0x75dfff),.65),emissive:0x235274,
+    transparent:true,depthTest:false,depthWrite:false,opacity:0
+  })
+}
+
 export function contactShadow() {
   const canvas=document.createElement('canvas')
   canvas.width=256;canvas.height=512

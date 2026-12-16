@@ -1,5 +1,7 @@
 import {predict} from './rival-motion.js'
-import {contactOverlap,resolveContact} from './vehicle-contact.js'
+import {applyContactDamage,contactOverlap,resolveContact} from './vehicle-contact.js'
+
+const wrap=angle=>Math.atan2(Math.sin(angle),Math.cos(angle))
 
 // Project a passable car onto the driver's axes, including a sideways
 // slide. Use the full model beyond arm's reach and retain a visible shell
@@ -24,6 +26,7 @@ export class RivalContact {
   constructor(spec,motion){
     this.motion=motion
     this.body={spec}
+    this.previous={}
     this.target={}
     this.active=false
     this.nextHit=0
@@ -46,6 +49,7 @@ export class RivalContact {
     const dt=time-this.time
     this.time=time
     if(this.active && dt>0 && dt<.02){
+      Object.assign(this.previous,b)
       b.x+=b.vx*dt
       b.z+=b.vz*dt
       b.yaw+=b.yawRate*dt
@@ -61,6 +65,7 @@ export class RivalContact {
       if(!this.active || dx*dx+dz*dz>1.5**2){
         // A resumed stream or a teleport must first clear the local car.
         Object.assign(b,p)
+        Object.assign(this.previous,b)
         this.active=!contactOverlap(car,b)
         return
       }
@@ -80,26 +85,22 @@ export class RivalContact {
     const hit=resolveContact(car,b)
     if(!hit)return
     this.waitUntil ||= time
-    // Damage depends on this car's change of velocity, so a glancing rub
-    // at racing speed doesn't count as a head-on impact.
-    const speed=Math.hypot(car.vx-vx,car.vz-vz)
-    if(speed>1.75 && time>=this.nextHit){
-      const x=hit.x-car.x,z=hit.z-car.z,s=Math.sin(car.yaw),c=Math.cos(car.yaw)
-      trial.impact(x*c-z*s,x*s+z*c,speed)
-      this.nextHit=time+.25
-    }
+    if(time>=this.nextHit && applyContactDamage(trial,hit,vx,vz))this.nextHit=time+.25
   }
 
   // Blend out the display buffer as cars approach. At the bumper the
   // visible body and the one used for contact must be in the same place.
-  display(p,car){
-    const b=this.body
-    const amount=Math.min(1,(24-Math.hypot(b.x-car.x,b.z-car.z))/16)
+  display(p,car,fraction){
+    const {previous:a,body:b}=this
+    // Use the same fraction of the last contact tick as the player's
+    // camera, including on frames where physics hasn't advanced.
+    const x=a.x+(b.x-a.x)*fraction,z=a.z+(b.z-a.z)*fraction
+    const amount=Math.min(1,(24-Math.hypot(x-car.x,z-car.z))/16)
     if(amount<=0)return p
-    const yaw=b.yaw-p.yaw
+    const yaw=a.yaw+wrap(b.yaw-a.yaw)*fraction
     const vx=p.vx+(b.vx-p.vx)*amount,vz=p.vz+(b.vz-p.vz)*amount
-    return {x:p.x+(b.x-p.x)*amount,z:p.z+(b.z-p.z)*amount,
-      yaw:p.yaw+Math.atan2(Math.sin(yaw),Math.cos(yaw))*amount,
+    return {x:p.x+(x-p.x)*amount,z:p.z+(z-p.z)*amount,
+      yaw:p.yaw+wrap(yaw-p.yaw)*amount,
       vx,vz,speed:Math.hypot(vx,vz),braking:b.braking,steering:b.steering}
   }
 }

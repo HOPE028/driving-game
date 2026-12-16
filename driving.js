@@ -34,7 +34,7 @@ export function silhouette(view){
     const remap=new Uint32Array(a.count)
     for(let i=0;i<a.count;i++){
       pos.fromBufferAttribute(a,i).applyMatrix4(matrix)
-      const key=Math.round(pos.x*13)+128*(Math.round(pos.y*13)+128*Math.round(pos.z*13))
+      const key=Math.round(pos.x*21)+256*(Math.round(pos.y*21)+256*Math.round(pos.z*21))
       let j=cells.get(key)
       if(j===undefined){
         j=weights.length
@@ -65,7 +65,7 @@ function ghostCar(view){
   depth.renderOrder=9;visible.renderOrder=10
   group.add(depth,visible)
   group.visible=false
-  return {group,material}
+  return {group,material,depth}
 }
 const clamp=T.MathUtils.clamp
 export class Driving {
@@ -158,9 +158,13 @@ export class Driving {
     const {tires,track}=world
     this.accumulator+=dt
     while(this.accumulator>=stepSize&&!trial.raceFinished){
-      if(this.accumulator<2*stepSize)pose.capture(this.car,this.ride)
-      this.field?.step()
-      trial.step(input);this.accumulator-=stepSize
+      if(this.accumulator<2*stepSize){
+        pose.capture(this.car,this.ride)
+        if(this.field)world.rival.capture()
+      }
+      if(this.field)this.field.step(input)
+      else trial.step(input)
+      this.accumulator-=stepSize
       tires.step(this.car,stepSize)
       this.ride.step(this.car,trial.road,track,chaseDistance,stepSize)
     }
@@ -169,7 +173,9 @@ export class Driving {
     const fraction=started&&!trial.raceFinished?this.accumulator/stepSize:1
     pose.sample(this.car,this.ride,fraction)
     const {car,ride}=pose
-    if(this.field)world.rival.update(car,dt)
+    // The vehicle model advances the last AI inputs at 120 Hz between
+    // decisions. Draw all seven cars at the same point between those ticks.
+    world.rival?.update(car,fraction,dt)
     tires.update(car)
     this.drawPose(car,ride,dt,this.cockpit)
     this.sound.update(this.car,this.car.surfaceGrip,this.cockpit)
@@ -179,9 +185,12 @@ export class Driving {
     ghost.group.visible=false
     if(this.showGhost&&trial.replay(replay,Math.max(0,trial.ticks-1+fraction))){
       const distance=Math.hypot(car.x-replay.x,car.z-replay.z)
-      if(distance>3&&distance<215){
+      if(distance<215){
         ghost.group.visible=true
-        ghost.material.opacity=.52*clamp((distance-3)/4,0,1)
+        // Retain a visible tint even on the exact same line. Only use the
+        // depth prepass once the ghost is clear of the player's bodywork.
+        ghost.depth.visible=ghost.material.depthTest=distance>car.spec.length+.5
+        ghost.material.opacity=.2+.32*clamp(distance/7,0,1)
         ghost.ride.follow(track,replay,dt)
         placeOnRoad(ghost.group,replay,ghost.ride.road,.012+ghost.ride.heave,ghost.ride)
       }

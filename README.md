@@ -1,6 +1,6 @@
 # Velocity
 
-[Play in a WebGL 2 browser](https://hope028.github.io/driving-game/?v=combined1). Choose a Nissan GT-R NISMO, Ferrari LaFerrari, Lamborghini Countach LPI 800-4, Lamborghini Aventador SVJ or Porsche 911 GT3 RS. Race your ghost, six AI drivers or up to two friends on one of four circuits.
+[Play in a WebGL 2 browser](https://hope028.github.io/driving-game/?v=rivals2). Choose a Nissan GT-R NISMO, Ferrari LaFerrari, Lamborghini Countach LPI 800-4, Lamborghini Aventador SVJ or Porsche 911 GT3 RS. Race your ghost, six AI drivers or up to two friends on one of four circuits.
 
 **Noncommercial car assets.** See [credits, source links, modifications and license terms](CREDITS.md) before using the models. Redistribution rights are unresolved for the GT-R's Assoluto Racing source, the Aventador interior and the Porsche's CSR2 base. The Aventador exterior carries a noncommercial restriction. The Ferrari and Porsche adaptations carry ShareAlike terms.
 
@@ -25,7 +25,9 @@ Use the HTTPS game link for tilt. If your browser blocks motion, the device has 
 
 The first three courses are flat interpretations scaled to the published lap lengths. Eifelring is an original hilly layout inspired by the Nürburgring. See [circuit references](CREDITS.md#circuits).
 
-**AI race** · Select your car, circuit and weather in the garage, then choose **AI race**. Pick Easy, Normal or Hard and 1–99 laps. You start fourth against six drivers in the same model. The clock starts at GO. Esc pauses everyone and R restarts the race. The race uses no vehicle contact. Backtracking 3 m invalidates your result. Race times stay separate from time trial records and ghosts.
+**AI race** · Select your car, circuit and weather in the garage, then choose **AI race**. Pick Easy, Normal or Hard, set 1–99 laps and choose **Vehicle contact**. You start fourth against six drivers in the same model. The clock starts at GO. Esc pauses everyone and R restarts with the same rules. Backtracking 3 m invalidates your result. Race times stay separate from time trial records and ghosts.
+
+**No contact** is the default. Nearby cars turn translucent and stay visible as you drive through them. With **Cars collide**, all seven drivers can bump, spin and take damage, including when two AI cars hit each other. The game remembers your AI race setting separately from multiplayer.
 
 Rivals steer, brake and accelerate using the same vehicle physics as you. They plan braking points from the road ahead, adjust to rain and hot tires, and leave room when passing. Higher difficulties react sooner, brake later, follow more closely and commit to smaller openings.
 
@@ -82,7 +84,7 @@ The fastest valid total time wins. The leaderboard below the timer shows live po
 
 **Timed laps.** Complete a full circuit and cross the line going forward. Grass, sand, wall contact and spins all count. Driving 3 m back along the course disqualifies the current lap, whether you use reverse or turn around. A brief rollback is fine. The next lap starts at the line. R restarts the run and clears damage and skid marks while keeping saved times.
 
-**Lap times.** Open the trophy in the garage or **Lap times** in the pause menu. See your 10 fastest laps for the selected car and circuit, with the gap to first place, weather and date. Choose **All**, **Clear** or **Rain**. The garage starts with all weather and the pause menu starts with the current conditions. The finish notification and the ghost use your ranking for the current conditions. Only the fastest lap in each condition keeps its 10 Hz ghost.
+**Lap times.** Open the trophy in the garage or **Lap times** in the pause menu. See your 10 fastest laps for the selected car and circuit, with the gap to first place, weather and date. Choose **All**, **Clear** or **Rain**. The garage starts with all weather and the pause menu starts with the current conditions. The finish notification and the ghost use your ranking for the current conditions. Only the fastest lap in each condition keeps its 10 Hz ghost. The ghost stays translucent even when you drive the same line.
 
 Times stay in this browser profile on this device. The local server and the public site have separate records. Clearing site data removes them. Previous personal bests carry over with a dash in the date column because the old game did not record dates. If storage is full or blocked, new results stay in memory until you leave the game.
 
@@ -128,6 +130,8 @@ Run `npm test` or `node --test tests/*.test.js`. The suite covers drivetrain, dr
 
 [tests/replay.mjs](tests/replay.mjs) exports `replayTest(page, {car: 0, rain: false})`. Pass a fresh page on the game URL with a car index from 0 to 4. It runs the lap driver at simulation speed without drawing every frame, checks all four driving views, seeks and switches recordings, verifies the paused run, then reloads to watch the saved best.
 
-Run `node tests/ai-endurance.mjs` for one lap with every combination of car, track, difficulty and weather. Add a lap count to run longer races, for example `node tests/ai-endurance.mjs 3`. This measures simulation CPU time separately from graphics and checks finishes, wall impacts and difficulty order.
+Run `node tests/ai-endurance.mjs` for one lap with every combination of car, track, difficulty and weather. Add a lap count for longer races and `--contact` to enable collisions. This measures simulation CPU time separately from graphics and checks finishes, impacts and difficulty order.
+
+Run `aiDrivingTest(page)` from [tests/ai-driving.mjs](tests/ai-driving.mjs) on a fresh Playwright page at the game URL to check a moving pass, bumper contact, smooth motion at simulated 144 Hz, restart and saved settings.
 
 See [playtest results and the speed calibration procedure](PLAYTEST.md).

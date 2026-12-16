@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {CARS} from './cars.js'
-import {loadVehicle,finishes,contactShadow,placeOnRoad} from './vehicle-view.js'
+import {loadVehicle,finishes,contactShadow,ghostFinish,placeOnRoad} from './vehicle-view.js'
 import {silhouette} from './driving.js'
 import {lapTime} from './session.js'
 import {RaceMenu} from './race-menu.js'
@@ -28,10 +28,7 @@ class Rival{
     this.far=new T.Mesh(silhouette(view),new T.MeshLambertMaterial({color}))
     // Reuse the exterior shell. A ghost must stay visible even behind our
     // own bodywork, without covering the road with opaque interior trim.
-    this.ghost=new T.Mesh(this.far.geometry,new T.MeshLambertMaterial({
-      color:new T.Color(color).lerp(new T.Color(0x75dfff),.65),emissive:0x235274,
-      transparent:true,depthTest:false,depthWrite:false
-    }))
+    this.ghost=new T.Mesh(this.far.geometry,ghostFinish(color))
     this.ghost.renderOrder=10
   }
   grid(x,scene,marker,contact){
@@ -56,10 +53,10 @@ class Rival{
     this.view.root.visible=this.close&&!active&&!this.ghost.visible
     this.far.visible=this.shown&&!this.view.root.visible&&!this.ghost.visible
   }
-  update(time,dt,car,economy,other,track,racing){
+  update(time,dt,car,economy,other,track,racing,fraction){
     const p=this.pose,sample=this.motion.sample(time)
     const solid=racing&&this.contact?.active&&!this.last.finished
-    const projected=solid?this.contact.display(sample,car):sample
+    const projected=solid?this.contact.display(sample,car,fraction):sample
     p.x=projected.x;p.z=projected.z;p.yaw=projected.yaw
     p.speed=projected.speed;p.steering=projected.steering;p.braking=projected.braking
     const roll=-projected.vx*Math.sin(p.yaw)-projected.vz*Math.cos(p.yaw)
@@ -248,16 +245,16 @@ export class Race{
     document.body.classList.remove('racing')
     el('rivals').hidden=el('duel').hidden=el('leaveRace').hidden=true
   }
-  updateRivals(time,dt){
+  update(player,fraction,dt){
     let other
     for(const {car} of this.rivals.values()){
-      car.update(time,dt,this.game.car,this.world.economy,other,this.world.track,!this.finish)
+      car.update(this.time,dt,player,this.world.economy,other,this.world.track,!this.game.trial.raceFinished,fraction)
       other=car
     }
   }
   step(now,dt,input){
     const {game,deadline,leaveReason}=this,{car,trial}=game,{lobby}=this.net
-    const time=(now-deadline)*.001
+    const time=this.time=(now-deadline)*.001
     const signal=leaveReason||time>.85?'':time<0?String(Math.ceil(-time)):'GO'
     // Each beat follows the shared race clock, even if a frame was missed.
     if(signal!==this.signal){
@@ -272,7 +269,6 @@ export class Race{
       }
     }
     if(!leaveReason){
-      if(!lobby.contact)this.updateRivals(time,dt)
       if(!this.finish){
         // A backgrounded tab cannot pause its race clock or make up a
         // frozen interval using a burst of simulated throttle on return.
@@ -300,8 +296,7 @@ export class Race{
           game.sound.setEnabled(false)
         }
         lobby.send(state)
-      }
-      if(lobby.contact)this.updateRivals(time,dt)
+      }else this.update(game.pose.car,1,dt)
       const speed=Math.round(car.speed*3.6)
       label('speed',String(speed))
       if(!this.finish && now>=this.nextBoard){

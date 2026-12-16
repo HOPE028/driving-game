@@ -9,7 +9,11 @@
 #aiPanel h2{margin:10px 0 4px}
 #aiPanel .race-format{flex-wrap:wrap;gap:6px 10px}
 #aiCar{color:white}
-.ai-options{display:grid;grid-template-columns:2fr 1fr;gap:16px;margin-top:21px;border-top:1px solid #ffffff24;padding-top:18px}
+.ai-options{display:grid;grid-template-columns:1.4fr .85fr 1.75fr;gap:12px;margin-top:21px;border-top:1px solid #ffffff24;padding-top:18px}
+@media(max-width:480px){
+  .ai-options{grid-template-columns:2fr 1fr}
+  .ai-options label:last-child{grid-column:1/-1}
+}
 .ai-options label{min-width:0;font-size:14px;font-weight:600;color:#dbe3ee}
 .ai-options select,.ai-options input{
   display:block;width:100%;height:42px;margin-top:8px;padding:0 12px;

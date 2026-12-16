@@ -1,4 +1,4 @@
-// Run with node tests/ai-endurance.mjs [laps]. A stationary player forces
+// Run with node tests/ai-endurance.mjs [laps] [--contact]. A stationary player forces
 // the field to pass on launch and again at the end of each lap.
 import assert from 'node:assert/strict'
 import { AIField } from '../ai-drivers.js'
@@ -8,7 +8,8 @@ import { Vehicle } from '../physics.js'
 import { TimeTrial, stepSize, validLaps } from '../session.js'
 import { tracks } from '../tracks.js'
 
-const laps = Number(process.argv[2] ?? 1)
+const contact = process.argv.includes('--contact')
+const laps = Number(process.argv.slice(2).find(arg => arg !== '--contact') ?? 1)
 assert.ok(validLaps(laps), 'Specify 1 to 99 laps')
 const idle = {}, issues = []
 
@@ -17,7 +18,7 @@ function run(track, spec, rain, difficulty) {
   player.car.wetness = rain
   player.reset(true, laps)
   player.running = true
-  const field = new AIField(player, difficulty)
+  const field = new AIField(player, difficulty, contact)
   const impacts = new Map()
   for (const bot of field.bots) bot.trial.hit = () => {
     if (!impacts.has(bot)) impacts.set(bot, Math.round(bot.trial.raceDistance))
@@ -26,8 +27,7 @@ function run(track, spec, rain, difficulty) {
   let ticks = 0
   const start = process.cpuUsage()
   while (ticks < limit && field.bots.some(bot => !bot.finish)) {
-    field.step()
-    player.step(idle)
+    field.step(idle)
     ticks++
   }
   const { user, system } = process.cpuUsage(start)
@@ -36,7 +36,7 @@ function run(track, spec, rain, difficulty) {
     const context = label + ' ' + bot.name
     if (!bot.finish || bot.finish.invalid || bot.trial.raceDistance !== laps * track.length)
       issues.push(context + ' failed to finish cleanly at ' + Math.round(bot.trial.raceDistance) + ' m')
-    if (bot.car.damage) issues.push(context + ' hit wall at ' + impacts.get(bot) + ' m, damage ' + (bot.car.damage * 100).toFixed(2) + '%')
+    if (bot.car.damage) issues.push(context + ' impact at ' + impacts.get(bot) + ' m, damage ' + (bot.car.damage * 100).toFixed(2) + '%')
   }
   const times = field.bots.map(bot => bot.finish?.elapsed ?? Infinity)
   return {
@@ -45,7 +45,7 @@ function run(track, spec, rain, difficulty) {
   }
 }
 
-console.log('Times in seconds. Mean CPU ms per 60 Hz frame covers seven cars, excluding rendering.')
+console.log(contact ? 'Cars collide.' : 'No contact.', 'Times in seconds. Mean CPU ms per 60 Hz frame covers seven cars, excluding rendering.')
 for (const { id } of tracks) {
   const results = []
   for (const spec of CARS) {

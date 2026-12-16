@@ -57,6 +57,17 @@ export function contactOverlap(a, b) {
 const bound = (n, limit) => Math.max(-limit, Math.min(n, limit))
 const spinLimit = 4 // rad/s
 
+// Use the change in this car's velocity, so a glancing rub at racing
+// speed doesn't count as a head-on impact. Dents use chassis coordinates.
+export function applyContactDamage(trial, hit, vx, vz) {
+  const { car } = trial
+  const speed = Math.hypot(car.vx - vx, car.vz - vz)
+  if (speed <= 1.75) return false
+  const x = hit.x - car.x, z = hit.z - car.z, s = Math.sin(car.yaw), c = Math.cos(car.yaw)
+  trial.impact(x * c - z * s, x * s + z * c, speed)
+  return true
+}
+
 // Resolve one pair after movement at 120 Hz. Both bodies are mutable.
 // Returns null or the world contact point, A-to-B normal, penetration
 // depth in metres and pre-impact closing speed in metres per second.
