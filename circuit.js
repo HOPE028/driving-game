@@ -148,7 +148,8 @@ function surface(b) {
       if (trap) {
         strip(b.grit,w+verge.gravelStart,t+verge.gravelStart,-.01,d,f,-.01,0xffffff,[s/7,0,next/7,2]);
       }
-      const wall=s<148||s>length-47;
+      const material=b.track.barrierMaterial(i,side);
+      const wall=material==='concrete';
       const fence=wall || (id==='eifel' && (s>6350&&s<6940 || s>7950&&s<9070)) || (id!=='tsukuba' ?
         (s<440 || s>length-240 || trap || (id==='monza' && side<0))
         : (s>194&&s<356&&side<0) || (s>772&&s<892)
@@ -158,7 +159,7 @@ function surface(b) {
         strip(b.props,d,f,1.12,d+.44,f+.44,1.12,0xf0eee5);
         strip(b.props,d+.44,f+.44,1.12,d+.44,f+.44,-.04,0x868784);
         strip(b.props,d-.01,f-.01,.07,d-.01,f-.01,.2,0x41474e);
-      } else if(trap&&id==='tsukuba') {
+      } else if(material==='padding') {
         // Padded wall modules. Keep the inner face on the collision plane.
         const bright=Math.floor(s/8)%2;
         strip(b.props,d,f,0,d,f,.88,bright?0xe6e3d7:0x285875);

@@ -267,7 +267,13 @@ function createLayout({ id, length, sections, dimensions, kerb, gravel, braking,
     return road;
   }
 
-  return { id, length, centerline, sample, locate, heightNear, kerb, kerbStrip, gravel, verge, braking, corners };
+  // Use the same segment for the visible barrier and the impact sound.
+  function barrierMaterial(index, side) {
+    const s = centerline[index].s;
+    if (s < 148 || s > length-47) return 'concrete';
+    return id === 'tsukuba' && gravel(s, side) ? 'padding' : 'rail';
+  }
+  return { id, length, centerline, sample, locate, heightNear, kerb, kerbStrip, gravel, verge, braking, corners, barrierMaterial };
 }
 
 const tsukuba = createLayout({
@@ -276,7 +282,7 @@ const tsukuba = createLayout({
   corners: [[254,-1],[616,1],[837,-1],[993,1],[1169,-1],[1760,-1],[1830,-1],[1900,-1]],
 }, 1024);
 
-export const { sample, locate, centerline } = tsukuba;
+export const { sample, locate, centerline, barrierMaterial } = tsukuba;
 
 const layouts = new Map([['tsukuba', tsukuba]]);
 export function layoutFor(id = 'tsukuba') {

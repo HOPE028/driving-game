@@ -1,6 +1,7 @@
 // All continuous sounds run on the audio thread. The animation loop supplies
 // RPM, load and contact-patch data, with smoothing between updates.
 import { SurfaceAudio } from './surface-audio.js'
+import { ImpactAudio } from './impact-audio.js'
 import { track, releaseOnEnd } from './audio-nodes.js'
 
 const clamp = x => Math.max(0, Math.min(1, x))
@@ -187,7 +188,6 @@ export class MotorAudio {
     this.enabled = true
     this.ctx = null
     this.boost = 0
-    this.lastHit = -1
   }
 
   // Called directly from a press or click, including after a tab interruption.
@@ -211,16 +211,18 @@ export class MotorAudio {
     this.master = ctx.createGain()
     this.master.gain.value = 0
     this.master.connect(ctx.destination)
-    const bus = this.bus = ctx.createDynamicsCompressor()
-    bus.threshold.value = -12
-    bus.knee.value = 8
-    bus.ratio.value = 2.15
-    bus.attack.value = .003
-    bus.release.value = .14
+    const compressor = ctx.createDynamicsCompressor()
+    compressor.threshold.value = -12
+    compressor.knee.value = 8
+    compressor.ratio.value = 2.15
+    compressor.attack.value = .003
+    compressor.release.value = .14
+    const bus = this.bus = ctx.createGain()
+    bus.connect(compressor)
     // Same engine and pitch in either view. Roll off the high frequencies
     // from the tires, exhaust and wind behind the closed cabin glass.
     this.cabin = filter(ctx, 'lowpass', 8500, -2)
-    bus.connect(this.cabin)
+    compressor.connect(this.cabin)
     this.output = ctx.createGain()
     this.output.gain.value = trim
     this.cabin.connect(this.output).connect(outputStage(ctx)).connect(this.master)
@@ -270,6 +272,7 @@ export class MotorAudio {
     this.scrub = voice(this.noise, 'bandpass', 2250, 6)
     this.pops = [-1, 1].map((variant, ch) => afterfireBuffer(ctx, this.noise.getChannelData(ch), variant))
     this.surfaces = new SurfaceAudio(ctx, bus)
+    this.impacts = new ImpactAudio(ctx, compressor, bus.gain)
     this.lastPop = -1
     this.setEnabled(this.enabled)
   }
@@ -326,7 +329,7 @@ export class MotorAudio {
     }
   }
 
-  // Short one-shot for a mechanical clunk or impact.
+  // Short one-shot for a mechanical clunk.
   burst(volume, start, end, duration, q = 1, pitched = false) {
     const ctx = this.ctx
     const t = ctx.currentTime
@@ -350,14 +353,9 @@ export class MotorAudio {
     source.stop(t + duration)
   }
 
-  impact(normalSpeed) {
-    if (!this.ctx || !this.enabled || this.ctx.currentTime - this.lastHit < .095) return
-    const hit = Math.sqrt(clamp(Math.abs(normalSpeed) / 19))
-    if (hit < .12) return
-    this.lastHit = this.ctx.currentTime
-    this.burst(.6 * hit, 114, 33, .38, 1, true)
-    this.burst(1.35 * hit, 700, 135, .48, .6)
-    this.burst(.5 * hit, 4600, 950, .24, .8)
+  impact(speed, x, z, material, slide) {
+    if (!this.ctx || !this.enabled) return
+    this.impacts.hit(Math.abs(speed), x, z, material, slide)
   }
 
   afterfire(intensity, cockpit = false) {

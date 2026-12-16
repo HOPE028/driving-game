@@ -62,10 +62,9 @@ const spinLimit = 4 // rad/s
 export function applyContactDamage(trial, hit, vx, vz) {
   const { car } = trial
   const speed = Math.hypot(car.vx - vx, car.vz - vz)
-  if (speed <= 1.75) return false
+  if (!speed) return false
   const x = hit.x - car.x, z = hit.z - car.z, s = Math.sin(car.yaw), c = Math.cos(car.yaw)
-  trial.impact(x * c - z * s, x * s + z * c, speed)
-  return true
+  return trial.impact(x * c - z * s, x * s + z * c, speed, 'car', hit.slide)
 }
 
 // Resolve one pair after movement at 120 Hz. Both bodies are mutable.
@@ -85,6 +84,7 @@ export function resolveContact(a, b) {
     const rb = (z - b.z) * u - (x - b.x) * v
     const speed = (a.vx - b.vx) * u + (a.vz - b.vz) * v + a.yawRate * ra - b.yawRate * rb
     if (impact) hit.closing = Math.max(0, speed)
+    if (frictionLimit !== undefined) hit.slide = Math.abs(speed)
     if (frictionLimit === undefined && speed <= 0) return 0
     // A small rebound for impacts, none for a sustained push.
     const change = impact && speed > 1.5 ? speed * 1.09 : speed

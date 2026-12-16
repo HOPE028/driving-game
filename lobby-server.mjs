@@ -16,7 +16,7 @@ const allowed = new Set([
   'pace.css', 'replay.css', 'ai-race.css',
   'vendor/three.core.min.js','vendor/three.module.min.js','vendor/loaders/GLTFLoader.js',
   'vendor/utils/SkeletonUtils.js','vendor/utils/BufferGeometryUtils.js',
-  ...['afterfire','audio','audio-nodes','cars','circuit','controls','driving','effects','exhaust','lap-records',
+  ...['afterfire','audio','audio-nodes','cars','circuit','controls','driving','effects','exhaust','impact-audio','lap-records',
     'layout','look-behind','main','mobile','motion','multiplayer','optics','physics','race-link','race-relay','race-menu','race','rival-motion','standings','routes','tracks','track-menu','landmarks',
     'scenery','session','showroom','supplied-car','supplied-wheels','surface-audio','surface-detail','suspension','tire-plume',
     'ai-drivers','ai-race','ai-view','cameras','eifel-scenery','eifel',

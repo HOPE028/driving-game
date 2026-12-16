@@ -75,13 +75,15 @@ export class Driving {
     this.fire=new Afterfire()
     if(spec.exhausts?.length)this.car.onDownshift=rpm=>this.fire.downshift(this.car,rpm)
     this.trial=new TimeTrial(this.car,world.track,(x,z,speed,amount)=>{
-      sound.impact(speed)
       view.dent(x,z,amount)
       this.ride.impact(amount)
     },(seconds,best,invalid,rank)=>{
       const title=best?'New best':rank?'Rank '+rank:'Lap'
       notify(invalid?'Wrong way · Lap skipped':title+'  '+lapTime(seconds),3)
     })
+    // Normalize to the bodywork of the selected car. +X is right, +Z rear.
+    this.trial.onContact=(x,z,speed,material,slide)=>
+      sound.impact(speed,2*x/spec.width,2*z/spec.length,material,slide)
     this.ghost=ghostCar(view)
     this.ghost.ride=new Suspension(spec,view.wheelCenters)
     this.replay={}
