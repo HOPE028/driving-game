@@ -18,7 +18,7 @@ const allowed = new Set([
   ...['afterfire','audio','audio-nodes','cars','circuit','controls','driving','effects','exhaust','lap-records',
     'layout','main','mobile','motion','multiplayer','optics','physics','race-link','race-relay','race-menu','race','rival-motion','standings','routes','tracks','track-menu','landmarks',
     'scenery','session','showroom','supplied-car','supplied-wheels','surface-audio','suspension','tire-plume',
-    'vehicle-view','wet-weather'].map(name => name+'.js'),
+    'race-contact','vehicle-contact','vehicle-view','wet-weather'].map(name => name+'.js'),
   ...CARS.map(car=>car.model.replace(/^\.\//,'')).filter(path=>/^(?:models\/)?[\w.-]+\.glb$/.test(path))
 ])
 const localAddress = ip => /^(?:127\.|10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.|169\.254\.)/.test(ip)

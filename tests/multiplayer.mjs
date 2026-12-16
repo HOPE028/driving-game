@@ -187,6 +187,78 @@ async function join(host,guest,code,viaLink) {
   assert.equal(await guest.isVisible('#lobbySubmit'),false)
 }
 
+// Two pages, one straight-line pass. Let both browsers finish rendering
+// their first grid frames before giving the trailing car its launch speed.
+export async function contactRaceTest(host, guest, contact=false) {
+  const pages=[host,guest]
+  await Promise.all(pages.map(p=>p.waitForSelector('#drive',{timeout:60000})))
+  await host.click('#multiplayer')
+  assert.equal(await host.inputValue('#lobbyContact'),'off')
+  await host.click('#lobbyHost')
+  await host.waitForSelector('#lobbyOutput')
+  await join(host,guest,await host.inputValue('#lobbyOutput'),false)
+  assert.equal(await guest.isVisible('#lobbyContact'),false)
+  assert.equal(await guest.innerText('#guestContact'),'No contact')
+  if(contact){
+    await host.selectOption('#lobbyContact','on')
+    await guest.waitForFunction(()=>document.querySelector('#guestContact').textContent==='Cars collide')
+  }
+  await Promise.all(pages.map(async (page,index)=>{
+    await page.waitForSelector('#lobbyStatus[data-phase="ready"]')
+    await page.evaluate(async lead=>{
+      const {Race}=await import('./race.js')
+      const run=window.passTest={ready:false,ghost:false}
+      const step=Race.prototype.step
+      run.restore=()=>{Race.prototype.step=step}
+      Race.prototype.step=function(now,dt,input){
+        const {car,trial}=this.game
+        if(!trial.raceElapsed){
+          car.x=0
+          car.z=lead?-30:0
+          trial.road=trial.track.locate(car.x,car.z)
+          trial.distance=-car.z
+        }
+        if(run.launch && !run.start){
+          car.vz=-24
+          run.start=trial.raceElapsed
+        }
+        step.call(this,now,dt,input)
+        const rival=[...this.rivals.values()][0]?.car
+        if(!rival)return
+        run.ready=trial.raceElapsed>1 && rival.last.elapsed>0 && (now-this.deadline)*.001-rival.last.elapsed<.15
+        if(run.launch && Math.abs(car.z-rival.pose.z)<2 && rival.ghost.visible &&
+            rival.ghost.material.opacity>0 && rival.ghost.material.opacity<1 &&
+            !rival.view.root.visible && !rival.far.visible)run.ghost=true
+        run.result={z:car.z,speed:car.speed,damage:car.damage}
+        run.done=trial.raceElapsed-run.start>=2
+      }
+    },!!index)
+  }))
+  await host.click('#lobbySubmit')
+  await Promise.all(pages.map(p=>p.waitForFunction(()=>passTest.ready)))
+  await host.evaluate(()=>{passTest.launch=true})
+  await host.waitForFunction(()=>passTest.done)
+  const [rear,lead]=await Promise.all(pages.map(p=>p.evaluate(()=>{
+    passTest.restore()
+    return {...passTest.result,ghost:passTest.ghost}
+  })))
+  if(contact){
+    assert.ok(rear.z-lead.z>4 && rear.speed<16 && lead.speed>6,
+      'Expected momentum transfer and separation, got '+JSON.stringify({rear,lead}))
+    assert.ok(rear.damage>0 && lead.damage>0)
+  }else{
+    // Coasting deceleration varies by powertrain. Check a full pass and
+    // unchanged parked car without assuming a particular engine brake.
+    assert.ok(rear.z<lead.z-6 && rear.speed>0 && lead.speed===0,'Expected a clean pass through the parked car')
+    assert.equal(rear.damage+lead.damage,0)
+    assert.ok(rear.ghost,'An overlapping car disappeared instead of becoming translucent')
+  }
+  await guest.click('#leaveRace')
+  await host.waitForFunction(()=>document.querySelector('#resultTitle').textContent==='Race ended')
+  await host.keyboard.press('Escape')
+  return {contact,rear,lead}
+}
+
 // Exercise the production garage and race HUD in fresh browser contexts.
 // The short run places each car just before the timing line after a real start.
 // Pass fullLap:true to drive all laps, viaLink:true for a fresh link launch.

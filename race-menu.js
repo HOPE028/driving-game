@@ -8,7 +8,7 @@ import { Lobby, inviteCode, inviteURL, roomServer } from './multiplayer.js'
 const panelMarkup = `
   <div class="small"><i class="flag"></i> <span id="lobbyTrack"></span><span id="lobbyRoute"></span></div>
   <h2>Multiplayer</h2>
-  <div class="race-format"><span id="lobbyCount">2–3 drivers</span> <i></i> No contact <i></i> <span id="raceDistance"></span></div>
+  <div class="race-format"><span id="lobbyCount">2–3 drivers</span> <i></i> <span id="raceDistance"></span></div>
   <div class="race-grid">
     <div id="lobbyYou"><span>You</span><i></i><strong></strong></div>
     <div id="lobbyRival" hidden><span>Rival</span><i></i><strong></strong></div>
@@ -22,6 +22,14 @@ const panelMarkup = `
         <button type="button" id="lapPlus" aria-label="Increase laps">+</button>
       </div>
       <strong id="guestLaps" aria-live="polite" hidden></strong>
+    </div>
+    <div>
+      <span id="contactLabel">Vehicle contact</span>
+      <select id="lobbyContact" aria-labelledby="contactLabel">
+        <option value="off">No contact</option>
+        <option value="on">Cars collide</option>
+      </select>
+      <strong id="guestContact" aria-live="polite" hidden></strong>
     </div>
   </div>
   <div role="alert" id="lobbyError" hidden></div>
@@ -79,6 +87,8 @@ export class RaceMenu {
     this.minus = get('#lapMinus')
     this.plus = get('#lapPlus')
     this.guestLaps = get('#guestLaps')
+    this.contact = get('#lobbyContact')
+    this.guestContact = get('#guestContact')
     this.distance = get('#raceDistance')
     this.minus.onclick = () => this.chooseLaps(this.info.laps - 1)
     this.plus.onclick = () => this.chooseLaps(this.info.laps + 1)
@@ -92,6 +102,13 @@ export class RaceMenu {
       this.chooseLaps(Number.isInteger(n) ? Math.min(maxLaps,Math.max(1,n)) : this.info.laps)
     }
     this.laps.onkeydown = e => { if (e.key==='Enter') this.laps.blur() }
+    this.contact.onchange = () => {
+      if (this.contact.hidden || !this.visible) return
+      const setup = !this.setup.hidden
+      const enabled = this.contact.value === 'on'
+      if (setup || this.lobby.setContact(enabled)) this.info.contact = enabled
+      this.showRules(setup)
+    }
     get('#lobbyHost').onclick = () => this.enter(true)
     get('form').onsubmit = e => {
       e.preventDefault()
@@ -162,7 +179,7 @@ export class RaceMenu {
 
   open(info) {
     this.visible = true
-    this.info = {...info, laps:defaultLaps}
+    this.info = {...info, laps:defaultLaps, contact:false}
     this.prepare()
     this.events.openPanel('lobby')
     // A link opens directly into the room with the last selected car.
@@ -194,24 +211,27 @@ export class RaceMenu {
     if (this.picker.hidden || !this.visible) return
     const setup = !this.setup.hidden
     if (n !== this.info.laps && (setup || this.lobby.setLaps(n))) this.info.laps = n
-    this.showLaps(setup)
+    this.showRules(setup)
   }
 
-  showLaps(setup) {
-    const {host,track,laps,pending} = this.lobby
-    const count = setup ? this.info.laps : laps
-    const editable = setup || (host && !pending)
+  showRules(setup) {
+    const {track,laps,contact} = setup ? this.info : this.lobby
+    const {host,pending,epoch} = this.lobby
+    const editable = setup || (host && !pending && !epoch)
     this.picker.hidden = !editable
     this.guestLaps.hidden = editable
+    this.contact.hidden = !editable
+    this.guestContact.hidden = editable
+    this.contact.value = contact ? 'on' : 'off'
     if (editable) {
-      if (this.laps.value !== String(count)) this.laps.value = count
-      this.minus.disabled = count <= 1
-      this.plus.disabled = count >= maxLaps
+      if (this.laps.value !== String(laps)) this.laps.value = laps
+      this.minus.disabled = laps <= 1
+      this.plus.disabled = laps >= maxLaps
     } else {
-      this.guestLaps.textContent = count ? String(count) : 'Chosen by host'
+      this.guestLaps.textContent = laps ? String(laps) : 'Chosen by host'
+      this.guestContact.textContent = contact == null ? 'Chosen by host' : this.contact.selectedOptions[0].label
     }
-    const id = setup ? this.info.track : track
-    this.distance.textContent = id && count ? formatLength(layoutFor(id).length * count) : 'Joining…'
+    this.distance.textContent = track && laps ? formatLength(layoutFor(track).length * laps) : 'Joining…'
   }
 
   showDrivers(setup) {
@@ -233,7 +253,7 @@ export class RaceMenu {
 
   setStep(step, message) {
     this.showDrivers(step==='setup')
-    this.showLaps(step==='setup')
+    this.showRules(step==='setup')
     this.error.hidden = true
     this.status.textContent = message
     this.status.dataset.phase = step
@@ -254,7 +274,7 @@ export class RaceMenu {
     this.note.hidden = step !== 'setup' && step !== 'invite'
     this.note.textContent = roomServer ? 'Use the same LAN server as your friend.'
       : step === 'invite' ? 'Share the same code with up to two friends. Expires in 5 minutes.'
-      : 'The host sets the track, weather and laps. Only join friends you trust.'
+      : 'The host sets the track, weather, laps and contact. Only join friends you trust.'
   }
 
   report(message) {

@@ -29,6 +29,7 @@ export class TimeTrial {
     if(duel&&!validLaps(raceLaps))
       throw new RangeError('Choose a race length of 1 to 99 laps.')
     this.duel=duel
+    this.vehicleContacts=null
     this.raceLaps=duel?raceLaps:Infinity
     this.completedTicks=0
     this.hadInvalidLap=false
@@ -72,6 +73,12 @@ export class TimeTrial {
     car.kerbLoad=suspension.kerbLoad
     car.surfaceGrip=suspension.grip
   }
+  impact(localX,localZ,speed){
+    if(speed<=1.75)return
+    const energy=Math.min(1,(speed-1.75)/21)
+    this.car.damage=Math.min(1,this.car.damage+.84*energy**1.35)
+    this.hit?.(localX,localZ,speed,energy)
+  }
   step(input){
     if(this.raceFinished)return
     const c=this.car,prev=this.road,L=this.track.length
@@ -84,6 +91,9 @@ export class TimeTrial {
     }
     this.running=true
     c.step(stepSize,input,c.surfaceGrip)
+    // Resolve cars before the walls, tire samples and timing line so they
+    // all see the same corrected pose. Solo and ghost races skip this.
+    this.vehicleContacts?.(this.raceElapsed+stepSize)
     let r=this.road=this.track.locate(c.x,c.z,prev.index)
     const side=r.lateral<0?-1:1
     const wx=r.wallNx??side*r.nx,wz=r.wallNz??side*r.nz
@@ -103,11 +113,7 @@ export class TimeTrial {
         const drag=Math.max(.66,1-v*.013)
         c.vx=(c.vx-rebound*nx*v)*drag;c.vz=(c.vz-rebound*nz*v)*drag
         c.yawRate=c.yawRate*Math.max(.69,1-v*.1)-localX*localZ*Math.min(v*.072,1.26)
-        if(v>1.75){
-          const energy=Math.min(1,(v-1.75)/21)
-          c.damage=Math.min(1,c.damage+.84*energy**1.35)
-          this.hit?.(localX*c.spec.width*.5,localZ*c.spec.length*.5,v,energy)
-        }
+        this.impact(localX*c.spec.width*.5,localZ*c.spec.length*.5,v)
       }
       c.speed=Math.hypot(c.vx,c.vz)
       c.forwardSpeed=-c.vx*s-c.vz*k

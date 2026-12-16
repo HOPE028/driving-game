@@ -1,5 +1,5 @@
-// Remote cars are visual only. All times here are seconds since the shared
-// start. Arrival times size the buffer, never the spacing between positions.
+// Times are seconds since the shared start. Arrival times size the
+// display buffer, never the spacing between positions.
 const clamp=(x,lo,hi)=>Math.min(hi,Math.max(lo,x))
 const wrap=r=>Math.atan2(Math.sin(r),Math.cos(r))
 
@@ -23,7 +23,7 @@ function interpolate(a,b,t,p){
 
 // Turn the velocity vector independently of body yaw. A drifting car can
 // keep sliding along the road even when its nose points into a corner.
-function predict(a,t,p){
+export function predict(a,t,p){
   const age=a.finished?0:Math.max(0,t-a.elapsed)
   // Ease to a stop during prolonged silence instead of driving indefinitely.
   const fade=clamp((age-.3)/.2,0,1)
