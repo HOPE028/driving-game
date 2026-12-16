@@ -1,8 +1,8 @@
 import { layoutFor } from './layout.js';
 import { landmarks } from './landmarks.js';
 import {
-  Batch, randomSequence, groundTexture, rubberTexture, wallTexture, fenceTexture,
-  treesTexture, graphics, canopyShadow,
+  Batch, randomSequence, groundTexture, groundRelief, paintDetail, rubberTexture,
+  wallTexture, fenceTexture, treesTexture, graphics, canopyShadow,
 } from './scenery.js';
 import { bindWeather } from './wet-weather.js';
 
@@ -30,8 +30,8 @@ function paintBatches(track) {
   return {
     regions,track,
     road:new Batch('Asphalt',groundTexture('road',id)),
-    grass:new Batch('Infield',groundTexture('grass',id)),
-    grit:new Batch('Gravel traps',groundTexture('gravel',id),overlay),
+    grass:new Batch('Infield',groundTexture('grass',id),{onBeforeCompile:groundRelief}),
+    grit:new Batch('Gravel traps',groundTexture('gravel',id),{...overlay,onBeforeCompile:groundRelief}),
     rubber:new Batch('Rubber deposits',rubberTexture(),{...alpha,...overlay}),
     metal:new Batch('Armco',wallTexture()),
     fence:new Batch('Catch fencing',fenceTexture(),alpha),
@@ -39,7 +39,7 @@ function paintBatches(track) {
     shade:new Batch('Canopy shadows',canopyShadow(),{...alpha,...overlay}),
     props:new Batch('Static buildings and furniture'),
     signs:new Batch('Circuit signage',map),
-    paint:new Batch('Grid and edge markings',null,overlay),
+    paint:new Batch('Grid and edge markings',null,{...overlay,...paintDetail()}),
     shadows:new Batch('Static shadows',null,{...alpha,...overlay,opacity:.36}),
   };
 }

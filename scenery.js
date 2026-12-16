@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { asphaltPixels, fieldPixels, fieldSize, fieldSpan, heightSpan, roadSize } from './surface-detail.js';
 
 // All scenery is static. Geometry with the same material is collected in a
 // single indexed mesh, with sun and ambient occlusion baked into vertex colors.
@@ -110,127 +111,105 @@ function roadDetails(ctx, random) {
   ctx.restore();
 }
 
-// Seamless, multi-scale noise. Low frequency variation survives the mip
-// chain and provides scale away from the car, coarse aggregate near it.
+// The road retains its authored UVs so drains, joins and wear stay aligned to
+// the driving line. Grass, sand and gravel use a common world-metre scale.
 export function groundTexture(kind,trackId='tsukuba') {
   const italy=trackId==='monza',desert=trackId==='bahrain';
-  const asphalt = kind==='road';
-  const grass = kind==='grass';
-  const N = asphalt ? 1024 : 512;
-  const ctx = canvas(N,N);
-  const random = randomSequence(italy?8501:desert?8839:8001);
-  const pixels = ctx.createImageData(N,N);
-  const out = pixels.data;
-  const noise = new Float32Array(N*N);
-  for (let n=8; n<N; n*=4) {
-    const tile = Float32Array.from({length:n*n}, () => random()-.5);
-    const scale = grass ? (desert?15:28) : asphalt ? (n===8?12:21) : 20;
-    for(let y=0; y<N; y++) {
-      const py = y*n/N, iy = py|0, dy = py-iy, iy1 = (iy+1)%n;
-      for(let x=0; x<N; x++) {
-        const px = x*n/N, ix=px|0, dx = px-ix, ix1 = (ix+1)%n;
-        const a = tile[iy*n+ix]*(1-dx)+tile[iy*n+ix1]*dx;
-        const b = tile[iy1*n+ix]*(1-dx)+tile[iy1*n+ix1]*dx;
-        noise[y*N+x] += scale*(a*(1-dy)+b*dy);
-      }
-    }
+  const random = randomSequence((italy?8501:desert?8839:8001)+(kind==='gravel'?17:0));
+  if(kind!=='road') {
+    const pixels=fieldPixels(kind,trackId,random);
+    const map=new THREE.DataTexture(pixels,fieldSize,fieldSize);
+    map.colorSpace=THREE.SRGBColorSpace;
+    map.wrapS=map.wrapT=THREE.RepeatWrapping;
+    map.generateMipmaps=true;
+    map.minFilter=THREE.LinearMipmapLinearFilter;
+    map.magFilter=THREE.LinearFilter;
+    map.anisotropy=4;
+    map.needsUpdate=true;
+    return map;
   }
-  const rgb=asphalt ? (desert?[93,82,78]:italy?[83,83,80]:[80,81,84])
-    : grass ? (desert?[215,173,121]:italy?[103,129,60]:[102,130,71])
-    : desert ? [181,133,94]:[173,151,119];
-  const grain=asphalt?47:grass?(desert?35:49):75;
-  const edge=new Float32Array(N);
-  if(asphalt)for(let i=0;i<N;i++){
-    const x=2*i/N-1;
-    edge[i]=x*x*(8+Math.sin(x*64)+Math.sin(x*99)*1.5)-6*Math.pow(x,16);
+  const N=roadSize, ctx=canvas(N,N);
+  const pixels=ctx.createImageData(N,N);
+  asphaltPixels(pixels.data,desert?[93,82,78]:italy?[83,83,80]:[80,81,84],random);
+  ctx.putImageData(pixels,0,0);
+  roadDetails(ctx,random);
+  for(let i=0;i<4200;i++) {
+    const x=random()*N, y=random()*N, w=.4+random()*1.6;
+    ctx.fillStyle=random()<.6?'#10111637':'#f8f7ed25';
+    ctx.fillRect(x,y,w,w*1.4);
   }
-  for(let i=0;i<noise.length;i++){
-    const x=i&(N-1),y=i/N|0;
-    let v=noise[i]+(random()+random()-1)*grain;
-    let warmth=0;
-    if(asphalt){
-      // Bare aggregate near the margins and a cooler, polished centre.
-      v+=edge[x];
-      warmth=edge[x]*.55;
-      // Crushed pale stone flecks next to darker voids.
-      if(random()<.014)v+=29+random()*41;
-    }else if(grass){
-      if(desert){
-        v+=Math.sin((x*6+y*13+noise[i]*.51)*Math.PI*2/N)*2.9;
-      }else{
-        // Low-frequency, longitudinal mowing stripes and dry patches.
-        v+=x<N/2?4:-4;
-        warmth=noise[i]*.43;
-      }
+  // Light directional abrasion and old tarmac patch seams.
+  for(let i=0;i<190;i++) {
+    const x=random()*N, y=random()*N, d=30+random()*390;
+    ctx.fillStyle=i%3?'#1d192409':'#e9ddd407';
+    for(const oy of [0,-N]) ctx.fillRect(x,y+oy,.7+random()*2,d);
+  }
+  for(const seam of [N*.067,N*.704]) {
+    ctx.beginPath();
+    ctx.moveTo(seam,0);
+    for(let y=4;y<=N;y+=4) ctx.lineTo(seam+random()*2,y);
+    ctx.lineWidth=1.7;
+    ctx.strokeStyle='#2f2c2b7f';
+    ctx.stroke();
+  }
+  for(let i=0;i<33;i++) {
+    let x=random()*N, y=random()*N;
+    ctx.beginPath();ctx.moveTo(x,y);
+    for(let j=0;j<2+random()*12;j++) {
+      x+=random()*6-2;
+      y+=random()*7-2;
+      ctx.lineTo(x,y);
     }
-    out[i*4]=rgb[0]+v+warmth;
-    out[i*4+1]=rgb[1]+v;
-    out[i*4+2]=rgb[2]+v*(grass?.64:1)-warmth;
-    out[i*4+3]=255;
+    ctx.lineWidth=1+random();
+    ctx.strokeStyle='#18191b46';
+    ctx.stroke();
+  }
+  return texture(ctx,8);
+}
+
+// The trap mesh widens on bends. Project onto world XZ so stones keep their
+// size and the baked light stays aligned with the sun. Sample a broad, rotated
+// copy of the same height field to break up the colour of repeated tiles.
+export function groundRelief(shader) {
+  const varying='varying vec3 groundPosition;\n';
+  shader.vertexShader=varying+shader.vertexShader.replace('#include <begin_vertex>',
+    '#include <begin_vertex>\ngroundPosition = position;');
+  shader.fragmentShader=varying+shader.fragmentShader.replace('#include <map_fragment>', `
+    vec2 uv = groundPosition.xz / ${fieldSpan.toFixed(1)};
+    float broad = textureLod(map,mat2(.15,.11,-.11,.15)*uv,5.0).a - .5;
+    vec3 eye = cameraPosition - groundPosition;
+    vec2 dx = dFdx(uv), dy = dFdy(uv);
+    float nearFade = 1.0 - smoothstep(8.0,24.0,length(eye));
+    if (nearFade > 0.0) {
+      // Displace the larger bumps only. Filtering height separately keeps
+      // individual blades and grains from swimming at grazing angles.
+      float height = textureLod(map,uv,3.0).a - .5;
+      vec2 slope = eye.xz / max(abs(eye.y),.29*length(eye));
+      uv += slope * height * ${heightSpan / fieldSpan} * nearFade;
+    }
+    diffuseColor.rgb *= textureGrad(map,uv,dx,dy).rgb * (1.0 + .65*broad);
+  `);
+}
+
+// Grid paint, the kerbs and the coloured drains share one small tile. Project
+// it in metres so a long white line has the same grain as a short kerb block.
+export function paintDetail() {
+  const N=256, ctx=canvas(N,N), random=randomSequence(517);
+  const pixels=ctx.createImageData(N,N), out=pixels.data;
+  for(let i=0;i<out.length;i+=4){
+    const pits=random()<.039 ? 45+random()*89 : 0;
+    const grey=251-random()**3*33-pits;
+    out[i]=out[i+1]=out[i+2]=grey;
+    out[i+3]=255;
   }
   ctx.putImageData(pixels,0,0);
-  if (asphalt) {
-    roadDetails(ctx,random);
-    for(let i=0;i<4200;i++) {
-      const x=random()*N, y=random()*N, w=.4+random()*1.6;
-      ctx.fillStyle=random()<.6?'#10111637':'#f8f7ed25';
-      ctx.fillRect(x,y,w,w*1.4);
-    }
-    // Light directional abrasion and old tarmac patch seams.
-    for(let i=0;i<190;i++) {
-      const x=random()*N, y=random()*N, d=30+random()*390;
-      ctx.fillStyle=i%3?'#1d192409':'#e9ddd407';
-      for(const oy of [0,-N]) ctx.fillRect(x,y+oy,.7+random()*2,d);
-    }
-    for(const seam of [68,721]) {
-      ctx.beginPath();
-      ctx.moveTo(seam,0);
-      for(let y=4;y<=N;y+=4) ctx.lineTo(seam+random()*2,y);
-      ctx.lineWidth=1.7;
-      ctx.strokeStyle='#2f2c2b7f';
-      ctx.stroke();
-    }
-    for(let i=0;i<33;i++) {
-      let x=random()*N, y=random()*N;
-      ctx.beginPath();ctx.moveTo(x,y);
-      for(let j=0;j<2+random()*12;j++) {
-        x+=random()*6-2;
-        y+=random()*7-2;
-        ctx.lineTo(x,y);
-      }
-      ctx.lineWidth=1+random();
-      ctx.strokeStyle='#18191b46';
-      ctx.stroke();
-    }
-  } else if (grass && !desert) {
-    for(const color of ['#364b2352','#e7db9047']){
-      ctx.strokeStyle=color;
-      ctx.beginPath();
-      for(let i=0;i<8000;i++){
-        const x=random()*N,y=random()*N;
-        ctx.moveTo(x,y);ctx.lineTo(x+random()*2-1,y+2+random()*4);
-      }
-      ctx.stroke();
-    }
-  } else {
-    // Catch the sun on one side of each loose pebble.
-    const count=grass?1200:5400;
-    for(let i=0;i<count;i++){
-      const x=random()*N,y=random()*N,w=1+random()*2.7;
-      ctx.fillStyle='#46322452';ctx.fillRect(x,y,w,w*.86);
-      ctx.fillStyle='#fff4da5d';ctx.fillRect(x-.4,y-.7,w*.73,w*.45);
-    }
-    if(grass)for(let i=0;i<24;i++){
-      const x=10+random()*490,y=9+random()*492;
-      ctx.fillStyle='#4b312634';ctx.fillRect(x-3,y,9,1.5);
-      for(let j=0;j<12;j++){
-        ctx.strokeStyle=j%2?'#71552d8c':'#efd895bd';
-        ctx.beginPath();ctx.moveTo(x+random()*4-2,y);
-        ctx.lineTo(x+(random()-.5)*13,y-1-random()*6);ctx.stroke();
-      }
-    }
-  }
-  return texture(ctx,asphalt?8:4);
+  return {
+    map:texture(ctx),
+    onBeforeCompile(shader) {
+      shader.vertexShader=shader.vertexShader.replace('#include <uv_vertex>',
+        '#include <uv_vertex>\nvMapUv = position.xz * .5;');
+    },
+  };
 }
 
 // Rubber deposits are spread around a variable racing line, not aligned to
