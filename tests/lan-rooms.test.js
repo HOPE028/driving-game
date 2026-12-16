@@ -1,8 +1,34 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {Writable} from 'node:stream'
 import {EventEmitter} from 'node:events'
 import {lobbyServer} from '../lobby-server.mjs'
 import {RoomLink} from '../race-link.js'
+
+test('LAN serves every local stylesheet and module referenced by the game page', async t => {
+  const server = lobbyServer()
+  t.after(() => server.close())
+  function get(url) {
+    return new Promise((resolve,reject) => {
+      const req = {method:'GET',url,headers:{host:'localhost:8086'},
+        socket:{remoteAddress:'127.0.0.1',localAddress:'127.0.0.1',localPort:8086}}
+      let body = ''
+      const res = new Writable({write(chunk,enc,done){body+=chunk;done()}})
+      res.status = 200
+      res.setHeader = () => {}
+      res.writeHead = status => { res.status=status; return res }
+      res.on('finish',()=>resolve({status:res.status,body}))
+      res.on('error',reject)
+      server.emit('request',req,res)
+    })
+  }
+  const {body} = await get('/')
+  const files = new Set([...body.matchAll(/"(?:\.\/)?([\w./-]+\.(?:js|css)(?:\?v=\w+)?)"/g)].map(m=>m[1]))
+  assert.ok(files.has('race-menu.js'))
+  for (const path of files) assert.equal((await get('/'+path)).status,200,path)
+  for (const path of ['lobby-server.mjs','.git/config','tests/lan-rooms.test.js'])
+    assert.equal((await get('/'+path)).status,404,path)
+})
 
 // Exercise the HTTP handler without binding a port or waiting five minutes.
 function relay(t) {
