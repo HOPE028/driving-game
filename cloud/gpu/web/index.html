@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex">
+  <title>Velocity · Cloud test drive</title>
+  <link rel="stylesheet" href="./viewer.css">
+  <script type="module" src="./viewer.js"></script>
+</head>
+<body>
+<main>
+  <section id="garage" aria-labelledby="title">
+    <div class="art">
+      <img src="../../../velocity-preview.jpg" alt="Velocity — a GT-R on a wet circuit at dusk" width="1200" height="630">
+      <div class="guide">
+        <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Drive</span>
+        <span><kbd>Space</kbd> Handbrake</span>
+        <span><kbd>J</kbd><kbd>K</kbd> Shift down / up</span>
+        <span><kbd>M</kbd> Transmission</span>
+        <span><kbd>C</kbd> Camera</span>
+        <span><kbd>V</kbd> Look back</span>
+        <span><kbd>R</kbd> Reset</span>
+      </div>
+    </div>
+    <form id="setup">
+      <div class="eyebrow">Velocity &nbsp; / &nbsp; GPU trial</div>
+      <h1 id="title">Cloud test drive</h1>
+      <p>One driver at a time. The 30-minute session is shared. Exit to let someone else drive.</p>
+      <label for="car">Car</label>
+      <select id="car" aria-describedby="spec"></select>
+      <small id="spec"></small>
+      <label for="track">Circuit</label>
+      <select id="track" aria-describedby="layout"></select>
+      <small id="layout"></small>
+      <fieldset>
+        <legend>Mode</legend>
+        <label><input type="radio" name="mode" id="ai" value="ai" checked><span>AI race</span></label>
+        <label><input type="radio" name="mode" value="solo"><span>Solo drive</span></label>
+      </fieldset>
+      <p id="notice" role="status" tabindex="-1">Open the current trial link to join.</p>
+      <button id="join" disabled>Join <span aria-hidden="true">→</span></button>
+      <a class="fallback" href="../../../">Play on this device instead</a>
+      <p class="privacy">Joining shares connection details, including your IP address, with PeerJS, Cloudflare STUN and the remote game host. The host receives your driving inputs.</p>
+      <small>Noncommercial trial · <a href="../../../CREDITS.md">Credits and model sources</a></small>
+    </form>
+  </section>
+
+  <section id="drive" hidden aria-label="Cloud drive" tabindex="-1">
+    <div id="screen">
+      <video id="stream" playsinline autoplay disablepictureinpicture aria-label="Live game"></video>
+      <div id="hud" hidden>
+        <div class="lap">Lap <span id="lap"></span><strong id="time"></strong></div>
+        <div class="gauge">
+          <div><strong id="speed"></strong> km/h <b id="gear" aria-label="Gear"></b></div>
+          <div class="meter"><div id="revs"></div></div>
+          <div class="stats"><span><span id="rpm"></span> rpm</span><span>Damage <span id="damage"></span>%</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="tools">
+      <span id="quality" aria-label="Received picture size and displayed frame rate"></span>
+      <span id="remaining" role="timer" aria-label="Session remaining"></span>
+      <button id="mute" disabled>Mute</button>
+      <button id="exit">Exit</button>
+    </div>
+    <p id="status" role="status"></p>
+    <div id="touch" hidden aria-label="Touch controls">
+      <div>
+        <button data-code="KeyC" aria-label="Change camera">Cam</button>
+        <button data-code="KeyR">Reset</button>
+        <button data-code="KeyA" aria-label="Steer left">◀</button>
+        <button data-code="KeyD" aria-label="Steer right">▶</button>
+      </div>
+      <div>
+        <button data-code="KeyV" aria-label="Look behind">Rear</button>
+        <button data-code="Space" aria-label="Handbrake">Drift</button>
+        <button data-code="KeyS">Brake</button>
+        <button data-code="KeyW">Gas</button>
+      </div>
+    </div>
+  </section>
+</main>
+</body>
+</html>

@@ -1,0 +1,101 @@
+:root {
+  color-scheme:dark;
+  font:16px/1.45 "Helvetica Neue",Arial,sans-serif;
+  color:#f8f9fb;
+  background:#080c13;
+  --muted:#b8c5d8;
+  --red:#ff3844;
+  --line:#ffffff29;
+}
+* {box-sizing:border-box}
+[hidden],:empty:is(#notice,#status,#remaining) {display:none!important}
+body {margin:0;background:radial-gradient(ellipse at 20% 34%,#182944,transparent 66%)}
+main {min-height:100vh;min-height:100dvh;display:grid;place-items:center}
+button,select {cursor:pointer;font:inherit;color:inherit;border:1px solid var(--line);background:#141d2a;border-radius:5px;min-height:44px}
+button {font-weight:700;padding:0 15px}
+button:disabled {opacity:.5;cursor:default}
+button:enabled:hover,select:hover {border-color:#fff9}
+:focus-visible {outline:3px solid #9cd3ff;outline-offset:3px}
+a {color:inherit;text-underline-offset:3px}
+a:hover {color:white}
+
+#garage {
+  width:min(94%,1320px);padding:clamp(24px,5vh,72px) 0;
+  display:grid;grid-template-columns:1.7fr minmax(340px,1fr);
+  align-items:center;gap:clamp(30px,5vw,84px);
+}
+.art img {display:block;width:100%;height:auto;border-radius:8px;box-shadow:0 24px 70px #0006}
+.guide {display:flex;flex-wrap:wrap;justify-content:center;gap:12px 23px;margin:24px auto 0;font-size:13px;color:var(--muted)}
+.guide span {display:flex;gap:4px;align-items:center}
+kbd {font:600 12px/24px Arial;text-align:center;min-width:25px;padding:0 6px;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;color:white;background:#1d2734}
+kbd:last-child {margin-right:4px}
+form {min-width:0}
+.eyebrow,form>label,legend,.lap,.gauge {font-weight:700;text-transform:uppercase;font-size:12px;letter-spacing:.12em}
+.eyebrow::before {content:"";display:inline-block;width:5px;height:12px;background:var(--red);box-shadow:8px 0 var(--red);transform:skew(-22deg);margin-right:21px;vertical-align:-1px}
+h1 {font-size:clamp(35px,3.4vw,54px);font-style:italic;letter-spacing:-.055em;line-height:1.03;margin:10px 0 0}
+form p,form small {display:block;color:var(--muted);font-size:14px;margin:6px 0 0}
+form>label,legend {display:block;margin:20px 0 6px;padding:0}
+select {width:100%;padding:0 10px;font-weight:600}
+fieldset {display:flex;margin:20px 0 0;gap:6px;border:none;padding:0}
+fieldset label {position:relative;flex:1;cursor:pointer}
+fieldset input {position:absolute;opacity:0}
+fieldset span {display:block;border-radius:5px;border:1px solid var(--line);text-align:center;font-weight:600;line-height:42px;color:var(--muted)}
+input:checked+span {color:white;background:#ff38441f;border-color:var(--red)}
+input:focus-visible+span {outline:3px solid #9cd3ff;outline-offset:3px}
+#notice {color:#ffcb9f;margin-top:14px;overflow-wrap:anywhere}
+#join {display:flex;width:100%;align-items:center;justify-content:space-between;background:var(--red);border:0;color:#160306;padding:0 20px;min-height:54px;margin-top:22px;font-size:19px;font-weight:800}
+#join span {font-size:26px}
+#join:enabled:hover {background:#ff6170}
+.fallback {display:block;text-align:center;color:#e1e8f1;font-size:14px;padding:13px 0}
+.privacy,small:last-child {font-size:13px}
+
+#drive {
+  position:fixed;inset:0;background:black;display:grid;place-items:center;
+  font-variant-numeric:tabular-nums;user-select:none;-webkit-user-select:none;
+  --edge:clamp(12px,2vw,32px);
+}
+#drive:focus {outline:none}
+#screen {position:relative;width:min(100vw,177.7778vh);width:min(100vw,177.7778dvh);aspect-ratio:16/9}
+video {position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+#hud {position:absolute;inset:0;pointer-events:none;text-shadow:0 1px 6px black;background:linear-gradient(#0007,transparent 25%,transparent 72%,#0008)}
+.lap {position:absolute;top:var(--edge);left:max(var(--edge),env(safe-area-inset-left));font-size:clamp(10px,1.2vw,18px)}
+#time {display:block;font-size:1.75em;font-style:italic;letter-spacing:-.03em}
+.tools,#touch {display:flex;position:absolute;right:max(var(--edge),env(safe-area-inset-right));align-items:center;gap:6px}
+.tools {top:max(var(--edge),env(safe-area-inset-top));font-size:14px}
+#drive button,#remaining,#status {background:#080d17db;box-shadow:0 2px 8px #0002}
+#remaining {padding:7px 10px;font-weight:700;border-radius:4px}
+#remaining.low {color:#ff8b79}
+#quality:not(:empty) {background:#080d17db;padding:7px 10px;border-radius:4px;font-variant-numeric:tabular-nums}
+@media(max-width:650px){#quality{display:none}}
+#drive #exit {border-color:#ff7b7eaa}
+#drive button:active,#drive button:enabled:hover {background:#364157}
+#status {position:absolute;top:24%;left:50%;transform:translate(-50%,-50%);max-width:85%;padding:8px 14px;border-radius:4px;font-weight:600;text-align:center;pointer-events:none}
+.gauge {position:absolute;bottom:max(var(--edge),env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);font-size:clamp(10px,1.15vw,18px);letter-spacing:.045em;text-align:center}
+.gauge strong {font-size:3.55em;letter-spacing:-.05em;line-height:1;font-style:italic}
+.gauge b {display:inline-block;font-size:2em;margin-left:.3em;min-width:1.45em;border:2px solid white;border-radius:4px;line-height:1.2}
+.meter {height:.38em;margin:.55em 0;background:#ffffff4d;transform:skew(-15deg)}
+#revs {height:100%;background:white;transform-origin:left}
+#revs.high {background:var(--red)}
+.stats {display:flex;gap:1.5em;justify-content:space-between;font-size:.9em}
+#touch {display:none;left:max(var(--edge),env(safe-area-inset-left));bottom:max(var(--edge),env(safe-area-inset-bottom));justify-content:space-between}
+#touch>div {display:grid;grid-template-columns:repeat(2,clamp(46px,8vw,74px));gap:6px}
+#touch button {padding:0;min-height:clamp(44px,11dvh,65px);font-size:13px;touch-action:none;-webkit-touch-callout:none}
+#touch button[data-code="KeyW"] {background:#ca1829ed}
+#touch button:active {box-shadow:inset 0 0 0 2px white}
+@media (any-pointer:coarse) {
+  #touch {display:flex}
+  .guide {display:none}
+}
+@media (max-width:780px) {
+  #garage {width:min(90%,480px);grid-template-columns:1fr;gap:24px}
+  .guide {font-size:12px;gap:6px 12px;margin-top:14px}
+  .tools {font-size:13px}
+  .tools button {padding:0 11px}
+  #status {font-size:13px;top:30%}
+}
+@media (max-width:490px) and (orientation:landscape) {
+  #touch>div {grid-template-columns:repeat(2,44px);gap:3px}
+  .gauge strong {font-size:2.4em}
+  .stats {display:block}
+  .stats>span {display:block}
+}
