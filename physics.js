@@ -1,3 +1,5 @@
+import { Suspension } from './suspension.js'
+
 // A dynamic bicycle model. Integrate at a fixed 120 Hz, independently of rendering.
 // World forward at zero yaw is -Z, with positive yaw and steering to the left.
 const G = 9.81
@@ -67,9 +69,10 @@ function longitudinalLimit(load, side, reserve) {
 // A loaded tire gains force less than proportionally. Split the axle load
 // between the two contact patches before combining their available grip.
 // Positive lateral acceleration (left turn) loads the right tire.
-function axleCapacity(load, staticLoad, transfer, rightGrip, leftGrip) {
-  const right = clamp(load / 2 + transfer, 0, load)
-  const left = load - right
+function axleCapacity(load, staticLoad, transfer, rightGrip, leftGrip, ride, axle) {
+  const split = clamp(load / 2 + transfer, 0, load)
+  const right = split * ride[axle]
+  const left = (load - split) * ride[axle + 1]
   const sensitivity = .09
   return right * rightGrip * (1 - sensitivity * (2 * right / staticLoad - 1)) +
     left * leftGrip * (1 - sensitivity * (2 * left / staticLoad - 1))
@@ -93,8 +96,9 @@ function tireTemp(temp, dt, speed, wet, load, fx, fy, side, slipSpeed) {
 }
 
 export class Vehicle {
-  constructor(spec) {
+  constructor(spec, wheelCenters) {
     this.spec = spec
+    this.suspension = new Suspension(spec, wheelCenters)
     this.manual = false
     this.abs = this.tc = true
     this.wetness = 0
@@ -108,7 +112,8 @@ export class Vehicle {
     this.vx = this.vz = this.ax = this.ay = this.yawRate = 0
     this.kerbLoad = 0
     // Front right, front left, rear right, rear left. Null means clear tarmac.
-    this.tireContacts = [null, null, null, null]
+    this.suspension.reset()
+    this.tireContacts = this.suspension.contacts
     this.surfaceGrip = 1
     this.speed = this.forwardSpeed = this.steering = this.rearSteering = this.throttle = 0
     this.motorForce = this.aeroOpen = 0
@@ -374,10 +379,10 @@ export class Vehicle {
     const transfer = m * this.ay * s.cgHeight / s.trackWidth
     const frontMax = s.tireMu * condition * thermalGrip(this.frontTemp) *
       axleCapacity(frontLoad, weight * s.frontWeight, transfer * s.frontWeight,
-        patches[0]?.grip ?? grip, patches[1]?.grip ?? grip)
+        patches[0]?.grip ?? grip, patches[1]?.grip ?? grip, this.suspension.load, 0)
     const rearMax = s.tireMu * condition * thermalGrip(this.rearTemp) *
       axleCapacity(rearLoad, weight * (1 - s.frontWeight), transfer * (1 - s.frontWeight),
-        patches[2]?.grip ?? grip, patches[3]?.grip ?? grip)
+        patches[2]?.grip ?? grip, patches[3]?.grip ?? grip, this.suspension.load, 2)
 
     // Velocity of each contact patch in its own wheel frame.
     const c = Math.cos(this.steering)

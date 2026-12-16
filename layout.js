@@ -18,6 +18,48 @@ const sections = [
 export const length = 2045;
 // Lateral distances from the white line, shared by the mesh and tire contacts.
 export const verge = { shoulder: .55, kerbStart: .03, kerbEnd: 1.1, drainEnd: 1.6, gravelStart: 2.1 };
+// Metres beyond the white line and above the road. A beveled toe leads
+// onto a flat crown, then a steeper face drops back to the drain.
+const kerbProfile = [
+  [verge.kerbStart, 0], [.14, .024], [.51, .068], [.88, .068], [verge.kerbEnd, 0],
+];
+
+// The renderer and wheel contacts share these vertices. The two ends of
+// each run taper to road level over the first and last painted blocks.
+function kerbStrips(centerline, kerb, side) {
+  const n = centerline.length;
+  const active = centerline.map(p => kerb(p.s, side));
+  const rows = centerline.map((p, i) => {
+    const before = active[(i+n-1)%n], after = active[i];
+    if (!before && !after) return null;
+    return kerbProfile.map(([edge, height]) => {
+      const d = side * (p.halfWidth + edge);
+      return [p.x + p.nx*d, before && after ? height : 0, p.z + p.nz*d];
+    });
+  });
+  return active.map((on, i) => on ? {start: rows[i], end: rows[(i+1)%n]} : null);
+}
+
+// Interpolate in world XZ so the wheel follows the exact visible plane,
+// including the diagonal of a tapered or curved block. A miss returns -1.
+function triangleHeight(x, z, a, b, c) {
+  const bx = b[0]-a[0], bz = b[2]-a[2], cx = c[0]-a[0], cz = c[2]-a[2];
+  const dx = x-a[0], dz = z-a[2], det = bx*cz-bz*cx;
+  const u = (dx*cz-dz*cx)/det, v = (bx*dz-bz*dx)/det;
+  if (u < -1e-9 || v < -1e-9 || u+v > 1+1e-9) return -1;
+  return Math.max(0, a[1] + u*(b[1]-a[1]) + v*(c[1]-a[1]));
+}
+
+function kerbHeight(x, z, {start, end}) {
+  for (let i = 0; i < start.length-1; i++) {
+    const first = triangleHeight(x, z, start[i], end[i], end[i+1]);
+    if (first >= 0) return first;
+    const second = triangleHeight(x, z, start[i], end[i+1], start[i+1]);
+    if (second >= 0) return second;
+  }
+  return 0;
+}
+
 // Peak traction relative to dry pavement. Gravel is the loose sand trap.
 export const runoffGrip = { grass: .42, gravel: .29 };
 const mix = (a,b,t) => a + (b - a) * t;
@@ -112,6 +154,8 @@ function createLayout({ id, length, sections, dimensions, kerb, gravel, braking,
   const centerline = id === 'tsukuba'
     ? Array.from({length:count}, (_,i) => sample(ds*i))
     : sampleGrid(sections, count, sample);
+  const leftKerb = kerbStrips(centerline, kerb, -1), rightKerb = kerbStrips(centerline, kerb, 1);
+  const kerbStrip = (index, side) => (side < 0 ? leftKerb : rightKerb)[index];
 
   // Runoff widens and narrows, so the wall can be angled across the road.
   // Average adjacent segments at each vertex for continuous scrape contacts.
@@ -126,6 +170,23 @@ function createLayout({ id, length, sections, dimensions, kerb, gravel, braking,
     });
   }
   const leftWall = wallNormals(-1), rightWall = wallNormals(1);
+
+  // Contact shadows need only the surface height within a few metres
+  // of the car. Walk to the nearest cross-section without allocating a
+  // complete tire-contact record for every vertex of the shadow.
+  function heightNear(x, z, index) {
+    for (let i=0; i<10; i++) {
+      const a=centerline[index], b=centerline[(index+1)&(count-1)];
+      if ((x-a.x)*a.nz < (z-a.z)*a.nx) index=(index-1)&(count-1);
+      else if ((x-b.x)*b.nz > (z-b.z)*b.nx) index=(index+1)&(count-1);
+      else {
+        const side=(x-a.x)*a.nx+(z-a.z)*a.nz<0?-1:1;
+        const strip=kerbStrip(index,side);
+        return strip?kerbHeight(x,z,strip):0;
+      }
+    }
+    return 0;
+  }
 
   function locate(x, z, hint, stayLocal = false) {
     // Search locally at simulation frequency, globally on teleport or reset.
@@ -170,12 +231,13 @@ function createLayout({ id, length, sections, dimensions, kerb, gravel, braking,
     if (local && !stayLocal && Math.abs(lateral) > barrier+.5) return locate(x,z);
     // Each painted block spans one mesh segment. Match the material at
     // its first vertex, including on the first and last stripe of a run.
-    let grip = 1, surface = 'asphalt';
+    let grip = 1, surface = 'asphalt', height = 0;
     if (edge > 0) {
-      const striped = kerb(a.s,side);
+      const striped = kerbStrip(index,side);
       if (striped && edge >= verge.kerbStart && edge < verge.kerbEnd) {
         surface = 'kerb';
         grip = .86;
+        height = kerbHeight(x, z, striped);
       } else if (edge < (striped ? verge.drainEnd : verge.shoulder)) {
         grip = .94;
       } else if (id === 'bahrain' || (edge >= verge.gravelStart && gravel(a.s,side))) {
@@ -189,10 +251,10 @@ function createLayout({ id, length, sections, dimensions, kerb, gravel, braking,
     const wall = side > 0 ? rightWall : leftWall;
     const wa = wall[index], wb = wall[(index+1) & (count-1)];
     const wallNx = mix(wa.nx,wb.nx,fraction), wallNz = mix(wa.nz,wb.nz,fraction);
-    return {s, lateral, halfWidth, barrier, grip, surface, nx, nz, index, wallNx, wallNz};
+    return {s, lateral, halfWidth, barrier, grip, surface, height, nx, nz, index, wallNx, wallNz};
   }
 
-  return { id, length, centerline, sample, locate, kerb, gravel, verge, braking, corners };
+  return { id, length, centerline, sample, locate, heightNear, kerb, kerbStrip, gravel, verge, braking, corners };
 }
 
 const tsukuba = createLayout({

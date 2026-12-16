@@ -7,6 +7,8 @@ import {
 import { bindWeather } from './wet-weather.js';
 
 const sides = [-1,1];
+// Baked light on the toe, rising face, crown and outer face of each kerb.
+const kerbLight = [.75, .97, 1.1, .62];
 const sponsors = ['velocity','kaze','tsukuba','tire','circuit'];
 
 // Track-local x goes right, local z goes toward the rear, +y points up.
@@ -71,8 +73,16 @@ function mark(b,x,z,w,d,color=0xe8e5d8) {
     [x+w/2,.003,z+d/2],[x-w/2,.003,z+d/2],color);
 }
 
+// The road stops partway under the kerb. Close the exposed ends down to
+// the infield, including the small gap below the flat drainage strip.
+function kerbEnd(b,p,side) {
+  const {shoulder, drainEnd}=b.track.verge;
+  const inner=side*(p.halfWidth+shoulder), outer=side*(p.halfWidth+drainEnd);
+  b.paint.quad(point(p,inner,0),point(p,outer,0),point(p,outer,-.032),point(p,inner,-.032),0x53514e);
+}
+
 function surface(b) {
-  const {id,length,sample,centerline,kerb,gravel,verge}=b.track;
+  const {id,length,sample,centerline,kerbStrip,gravel,verge}=b.track;
   const xs=centerline.map(p=>p.x),zs=centerline.map(p=>p.z);
   const l=Math.min(...xs)-850,r=Math.max(...xs)+850;
   const f=Math.min(...zs)-850,h=Math.max(...zs)+850;
@@ -103,11 +113,20 @@ function surface(b) {
       const d=side<0?a.left:a.right, f=side<0?c.left:c.right;
       // Painted edge, external kerbs and the green drainage strip.
       strip(b.paint,w-.15,t-.15,.002,w+.01,t+.01,.002,0xe5e5df);
-      if (kerb(s,side)) {
+      const raised=kerbStrip(i,side);
+      if (raised) {
+        const {start, end}=raised;
         const color=i%2?0xeeebdf:0xdd303c;
-        strip(b.paint,w+verge.kerbStart,t+verge.kerbStart,.001,w+.82,t+.82,.035,color);
-        strip(b.paint,w+.82,t+.82,.035,w+verge.kerbEnd,t+verge.kerbEnd,-.001,color,undefined,.77);
-        strip(b.paint,w+verge.kerbEnd,t+verge.kerbEnd,-.001,w+verge.drainEnd,t+verge.drainEnd,-.005,id==='bahrain'?0x907554:id==='monza'?0x19804b:0x278775);
+        // Keep the same diagonal as the wheel contact triangles in layout.js.
+        for(let j=0;j<start.length-1;j++) {
+          b.paint.quad(start[j],end[j],end[j+1],start[j+1],color,undefined,kerbLight[j]);
+        }
+        const drain=id==='bahrain'?0x907554:id==='monza'?0x19804b:0x278775;
+        const outside=w+verge.drainEnd, far=t+verge.drainEnd;
+        strip(b.paint,w+verge.kerbEnd,t+verge.kerbEnd,0,outside,far,0,drain);
+        strip(b.paint,outside,far,0,outside,far,-.032,drain,undefined,.5);
+        if(!kerbStrip((i+N-1)%N,side))kerbEnd(b,a,side);
+        if(!kerbStrip((i+1)%N,side))kerbEnd(b,c,side);
         if(id==='bahrain'){
           // Alternating coloured borders identify the desert circuit.
           strip(b.paint,w+1.61,t+1.61,-.009,w+2.1,t+2.1,-.009,0xd3b074);

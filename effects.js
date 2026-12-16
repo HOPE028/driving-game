@@ -226,22 +226,22 @@ export function tireEffects(scene){
         const prev=last[i], contact=car.tireContacts[i]
         const sand=contact?.surface==='gravel'
         if(sand ? car.speed<.1 : !sliding||contact?.grip<.8){prev.active=false;continue}
-        const off=(i%2?-.5:.5)*car.spec.trackWidth
-        const along=car.spec.wheelbase*((front?1:0)-car.spec.frontWeight)
+        const {across:off,along}=car.suspension.centers[i]
+        const y=sand ? -.004 : .013+(contact?.height??0)
         const x=car.x+c*off-s*along,z=car.z-s*off-c*along
         const width=sand ? .205 : .115, dx=c*width, dz=-s*width
         if(prev.active && prev.sand===sand){
           // Distance sampling keeps the buffer from filling at low speed.
           if((x-prev.x)**2+(z-prev.z)**2<.01)continue
-          const k=(cursor++%size)*30, y=sand ? -.004 : .013, v=sand ? .75 : .25
-          data.set([prev.x-prev.dx,y,prev.z-prev.dz,0,v, prev.x+prev.dx,y,prev.z+prev.dz,1,v,
+          const k=(cursor++%size)*30, v=sand ? .75 : .25
+          data.set([prev.x-prev.dx,prev.y,prev.z-prev.dz,0,v, prev.x+prev.dx,prev.y,prev.z+prev.dz,1,v,
             x-dx,y,z-dz,0,v, x+dx,y,z+dz,1,v],k)
           data.copyWithin(k+20,k+5,k+15)
           attr.addUpdateRange(k,30)
           attr.needsUpdate=true;geom.setDrawRange(0,Math.min(cursor,size)*6)
         }
         prev.active=true;prev.sand=sand
-        prev.x=x;prev.z=z;prev.dx=dx;prev.dz=dz
+        prev.x=x;prev.y=y;prev.z=z;prev.dx=dx;prev.dz=dz
       }
     }
   }

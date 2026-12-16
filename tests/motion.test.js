@@ -21,10 +21,19 @@ test('roughness follows tire contact, kerbs lift the body and impacts settle at 
     peak = Math.max(peak, Math.abs(full.heave))
   }
   assert.ok(peak > .002 && peak < .008)
-  car.kerbLoad = .5
-  for (let i = 0; i < 24; i++) full.step(car, road, track, 6.5, stepSize)
-  assert.ok(full.heave > .004)
-  car.speed = 0
+  // Park with the left tires on the crown. Settling cannot flatten the
+  // suspension until the two wheels actually leave the raised surface.
+  const p = track.sample(880)
+  car.reset(p.x - p.nx * (p.halfWidth - .15), p.z - p.nz * (p.halfWidth - .15), p.yaw)
+  const kerb = track.locate(car.x, car.z)
+  car.suspension.sample(track, car, kerb)
+  for (let i = 0; i < 120; i++) {
+    car.suspension.step(stepSize)
+    full.step(car, kerb, track, 6.5, stepSize)
+  }
+  assert.ok(Math.abs(full.heave - .034) < .0001)
+  assert.ok(full.roll > .04)
+  car.reset()
   full.impact(1)
   full.step(car, road, track, 6.5, stepSize)
   assert.ok(full.jolt > .005)

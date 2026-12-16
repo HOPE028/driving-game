@@ -10,27 +10,6 @@ export function lapTime(t) {
   const ms=Math.floor(t*1000)
   return Math.floor(ms/60000)+':'+String(Math.floor(ms/1000)%60).padStart(2,'0')+'.'+String(ms%1000).padStart(3,'0')
 }
-// Keep all four tire contacts for axle forces. Use the mean for rolling
-// drag, steering assist and road effects. Skip projections on clear asphalt.
-function surfaceGrip(track,road,car){
-  car.kerbLoad=0
-  const {wheelbase,frontWeight,trackWidth}=car.spec
-  const rear=wheelbase*frontWeight, front=wheelbase-rear
-  const width=trackWidth*.5
-  if(road.halfWidth-Math.abs(road.lateral)>Math.max(rear,front)+width+.25){
-    car.tireContacts.fill(null)
-    return road.grip
-  }
-  const s=Math.sin(car.yaw),c=Math.cos(car.yaw)
-  const grip=(i,along,across)=>{
-    const contact=track.locate(car.x-s*along+c*across,car.z-c*along-s*across,road.index,true)
-    car.tireContacts[i]=contact
-    if(contact.surface==='kerb')car.kerbLoad+=.25
-    return contact.grip
-  }
-  return (grip(0,front,width)+grip(1,front,-width)+grip(2,-rear,width)+grip(3,-rear,-width))*.25
-}
-
 export class TimeTrial {
   constructor(car,track,hit,finish){
     this.car=car;this.track=track;this.hit=hit;this.finish=finish
@@ -73,11 +52,23 @@ export class TimeTrial {
     out.yaw=(f[a+2]+(f[b+2]-f[a+2])*t)/1000
     return true
   }
+  sampleTires(){
+    const car=this.car, suspension=car.suspension
+    suspension.sample(this.track,car,this.road)
+    car.kerbLoad=suspension.kerbLoad
+    car.surfaceGrip=suspension.grip
+  }
   step(input){
-    if(!this.running && !(input.throttle||input.brake))return
-    this.running=true
     const c=this.car,prev=this.road,L=this.track.length
-    c.step(stepSize,input,surfaceGrip(this.track,prev,c))
+    // Reuse the contact sample from the end of the previous fixed tick.
+    // A grid reset or external reposition gives us a new road reference.
+    if(c.suspension.road!==prev)this.sampleTires()
+    if(!this.running && !(input.throttle||input.brake)){
+      c.suspension.step(stepSize)
+      return
+    }
+    this.running=true
+    c.step(stepSize,input,c.surfaceGrip)
     let r=this.road=this.track.locate(c.x,c.z,prev.index)
     const side=r.lateral<0?-1:1
     const wx=r.wallNx??side*r.nx,wz=r.wallNz??side*r.nz
@@ -107,6 +98,10 @@ export class TimeTrial {
       c.forwardSpeed=-c.vx*s-c.vz*k
       r=this.road=this.track.locate(c.x,c.z,r.index)
     }
+    // Keep the suspension, wheels, effects and next physics tick at the
+    // corrected pose, including the first frame after touching a barrier.
+    this.sampleTires()
+    c.suspension.step(stepSize)
     let ds=r.s-prev.s
     if(ds<-L*.5)ds+=L
     if(ds>L*.5)ds-=L

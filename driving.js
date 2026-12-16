@@ -5,6 +5,7 @@ import {createCircuit} from './circuit.js'
 import {atmosphere,tireEffects} from './effects.js'
 import {TimeTrial,stepSize,lapTime} from './session.js'
 import {Vehicle} from './physics.js'
+import {Suspension} from './suspension.js'
 import {RideMotion} from './motion.js'
 import {Afterfire} from './afterfire.js'
 
@@ -73,7 +74,7 @@ const chaseDistance=flow=>6.33-1.04*flow
 export class Driving {
   constructor(world,view,spec,sound,notify){
     this.world=world;this.view=view;this.sound=sound;this.notify=notify
-    this.car=new Vehicle(spec)
+    this.car=new Vehicle(spec,view.wheelCenters)
     this.fire=new Afterfire()
     if(spec.exhausts?.length)this.car.onDownshift=rpm=>this.fire.downshift(this.car,rpm)
     this.trial=new TimeTrial(this.car,world.track,(x,z,speed,amount)=>{
@@ -85,6 +86,7 @@ export class Driving {
       notify(invalid?'Wrong way · Lap skipped':title+'  '+lapTime(seconds),3)
     })
     this.ghost=ghostCar(view)
+    this.ghost.ride=new Suspension(spec,view.wheelCenters)
     this.replay={}
     this.shadow=contactShadow()
   }
@@ -123,6 +125,7 @@ export class Driving {
     this.ride=new RideMotion()
     this.accumulator=this.flow=0
     this.ghost.group.visible=false
+    this.ghost.ride.reset()
     this.configure(options)
     track.setWet(options.rain);weather.set(options.rain)
     this.view.pose(this.car,this.ride)
@@ -147,8 +150,7 @@ export class Driving {
     }
     view.pose(car,ride)
     if(car.wetness)track.setRearLights(car.x,car.z,car.yaw,car.braking)
-    this.shadow.position.set(car.x,.014,car.z)
-    this.shadow.rotation.set(-Math.PI/2,car.yaw,0,'YXZ')
+    this.shadow.pose(car,car.suspension,track)
     track.economy(world.economy)
     weather.step(dt)
     world.sun.pose(car)
@@ -164,8 +166,9 @@ export class Driving {
       if(distance>3&&distance<215){
         ghost.group.visible=true
         ghost.material.opacity=.52*clamp((distance-3)/4,0,1)
-        ghost.group.position.set(replay.x,.012,replay.z)
-        ghost.group.rotation.y=replay.yaw
+        ghost.ride.follow(track,replay,dt)
+        ghost.group.position.set(replay.x,.012+ghost.ride.heave,replay.z)
+        ghost.group.rotation.set(-ghost.ride.pitch,replay.yaw,-ghost.ride.roll,'YXZ')
       }
     }
     const r=camera.aspect=innerWidth/innerHeight
@@ -173,7 +176,7 @@ export class Driving {
       const s=Math.sin(car.yaw),c=Math.cos(car.yaw)
       camera.near=.035;camera.fov=Math.min(96,clamp(72/r**.44,58,96)+12*this.flow)
       const [ex,ey,ez]=car.spec.eye??[.354,1.157,.173]
-      const x=ex+ride.roll,z=ez-ride.pitch*1.65
+      const x=ex+ey*ride.roll,z=ez-ey*ride.pitch
       const y=ey+ride.jolt+ride.heave-ex*ride.roll+ez*ride.pitch
       camera.position.set(car.x+x*c+z*s,y,car.z+z*c-x*s)
       camera.rotation.set(-.107-.71*ride.pitch,car.yaw+ride.glance,-.55*ride.roll,'YXZ')
@@ -185,8 +188,9 @@ export class Driving {
       const z=Math.cos(ride.followYaw)*distance-ride.insetZ
       const reach=Math.min(1,Math.hypot(x,z)/distance)
       const lift=1.2*(1-reach)**2,aim=(5+4*this.flow)*reach*reach/distance
-      camera.position.set(car.x+x,2.46-.76*this.flow+ride.jolt+.18*ride.heave+lift,car.z+z)
-      camera.lookAt(car.x-x*aim,.49,car.z-z*aim)
+      const rise=car.suspension.heave
+      camera.position.set(car.x+x,2.46-.76*this.flow+ride.jolt+.18*ride.ripple+.58*rise+lift,car.z+z)
+      camera.lookAt(car.x-x*aim,.49+.58*rise,car.z-z*aim)
     }
     camera.updateProjectionMatrix()
   }

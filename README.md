@@ -1,6 +1,6 @@
 # Velocity
 
-[Play in a WebGL 2 browser](https://hope028.github.io/driving-game/?v=circuits1). Choose a Nissan GT-R NISMO, Ferrari LaFerrari, Lamborghini Countach LPI 800-4, Lamborghini Aventador SVJ or Porsche 911 GT3 RS. Race your ghost or up to two friends on one of three circuits.
+[Play in a WebGL 2 browser](https://hope028.github.io/driving-game/?v=kerbs1). Choose a Nissan GT-R NISMO, Ferrari LaFerrari, Lamborghini Countach LPI 800-4, Lamborghini Aventador SVJ or Porsche 911 GT3 RS. Race your ghost or up to two friends on one of three circuits.
 
 **Noncommercial car assets.** See [credits, source links, modifications and license terms](CREDITS.md) before using the models. Redistribution rights are unresolved for the GT-R's Assoluto Racing source, the Aventador interior and the Porsche's CSR2 base. The Aventador exterior carries a noncommercial restriction. The Ferrari and Porsche adaptations carry ShareAlike terms.
 
@@ -47,6 +47,8 @@ The courses are original flat interpretations scaled to the published lap length
 **Exhaust flames.** In chase view, accelerate into third, lift off the throttle and tap J. A high-RPM downshift lights the exhausts and produces a sharp pop followed by a quieter crack. Milder downshifts produce a single smaller burst. Low revs stay quiet. You can hear the muffled pops in the cockpit.
 
 **Track surfaces.** Clip a red-and-white curb with one tire to hear a thump on that side. The front and rear tires strike each painted block separately, so the rumble quickens with speed. In the sand traps, individual crunches blend into a rolling rasp as you pick up speed. Slipping tires throw more grit against the wheel arches. Rain softens the spray. Grass makes a softer rustle. Each tire contributes to the mix, and the cockpit muffles the higher frequencies.
+
+**Raised kerbs.** Each wheel follows the bevel and 68 mm crest of the red and white strips. Catch one with a front wheel and that corner rises first. The suspension compresses and rebounds as the rear tire crosses. The chassis stays tilted if you stop with one side up. Kerb height and suspension tuning are estimates shared across the three circuits.
 
 **Off-track grip.** Grass makes the car run wide. In sand the wheels spin more easily, the tail can swing out and steering takes longer to change your path. Dropping just one side into the trap pulls the car toward that side. Ease off the gas, unwind the steering as the tires catch and feed power back in as you rejoin. Both surfaces allow continued acceleration.
 

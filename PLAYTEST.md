@@ -2,6 +2,14 @@
 
 The game ran in locally installed Chrome with an Apple M3 Metal renderer at a 1440 × 900 CSS viewport. These results describe this machine, build and workload. The game can reduce internal resolution to protect frame rate. Tests used a fresh browser profile.
 
+## Raised kerbs and individual wheel contact
+
+The [kerb tests](tests/kerbs.test.js) compare the visible triangles on all three circuits to the tire and shadow height queries. The [suspension checks](tests/suspension.test.js) cover asymmetric wheel positions, individual corners, rebound, resets and pose reconstruction.
+
+In Chrome I placed each of the five cars across a kerb at an angle. With only one front wheel on the 68 mm crest, the hub rose 68 mm and the chassis center settled about 17 mm higher. The other three hubs stayed at their original heights. Both sides worked and reset returned all wheels to flat pavement.
+
+For a moving check I started the GT-R at a shallow angle to the right kerb before Roggia at Monza. The front right tire climbed first, then both right tires rode the kerb, then the rear tire descended last. Peak chassis lift was 34.0 mm at 18 km/h, 32.7 mm at 72 km/h and 24.4 mm at 198 km/h. A short run across five passes at a 1920 × 1080 viewport averaged 60.0 FPS. The suspension uses estimated damping and limited vertical load transfer. The hub follows the road at the center of the tire and the simulation assumes continuous ground contact.
+
 ## Three-driver lobbies and automatic relay
 
 Three separate Chrome processes on the same Mac completed a standing-start 2,045 m race at 1280 × 720. One guest used an invite link and a direct connection. The other typed the same six digits and had no usable direct candidates, forcing the encrypted internet relay. All three screens placed the LaFerrari first (1:23.208), the Countach second (1:26.650) and the Aventador third (1:29.058). The rematch started with three drivers. One guest left and the other two continued with that guest shown as DNF.

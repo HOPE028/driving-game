@@ -4,6 +4,7 @@ import {loadVehicle,finishes,contactShadow} from './vehicle-view.js'
 import {silhouette} from './driving.js'
 import {lapTime} from './session.js'
 import {RaceMenu} from './race-menu.js'
+import {Suspension} from './suspension.js'
 import {RivalMotion} from './rival-motion.js'
 import {finishMs,measureDriver,rankDrivers} from './standings.js'
 
@@ -22,6 +23,7 @@ class Rival{
     this.view=view;this.spec=spec
     view.paint(color);view.driving(true);view.cockpit(false)
     this.shadow=contactShadow()
+    this.ride=new Suspension(spec,view.wheelCenters)
     this.far=new T.Mesh(silhouette(view),new T.MeshLambertMaterial({color}))
   }
   grid(x,scene,marker){
@@ -30,6 +32,8 @@ class Rival{
     this.ring=this.mx=this.my=null
     marker.removeAttribute('hidden')
     this.pose={x,z:0,yaw:0,speed:0,frontSpin:0,rearSpin:0,rpm:this.spec.idleRpm,steering:0,braking:false}
+    this.ride.reset()
+    this.pose.tireContacts=this.ride.contacts
     this.motion=new RivalMotion(this.pose)
     scene.add(this.view.root,this.shadow,this.far)
   }
@@ -38,7 +42,7 @@ class Rival{
     this.view.root.visible=this.close&&!active
     this.far.visible=this.shown&&!this.view.root.visible
   }
-  update(time,dt,car,economy,other){
+  update(time,dt,car,economy,other,track){
     const p=this.pose,projected=this.motion.sample(time)
     p.x=projected.x;p.z=projected.z;p.yaw=projected.yaw
     p.speed=projected.speed;p.steering=projected.steering;p.braking=projected.braking
@@ -54,10 +58,11 @@ class Rival{
     this.mirror(false)
     this.shadow.visible=this.shown
     if(this.shown){
-      if(this.close)this.view.pose(p)
-      this.far.position.set(p.x,.008,p.z);this.far.rotation.y=p.yaw
-      this.shadow.position.set(p.x,.013,p.z)
-      this.shadow.rotation.set(-Math.PI/2,p.yaw,0,'YXZ')
+      this.ride.follow(track,p,dt)
+      if(this.close)this.view.pose(p,this.ride)
+      this.far.position.set(p.x,.008+this.ride.heave,p.z)
+      this.far.rotation.set(-this.ride.pitch,p.yaw,-this.ride.roll,'YXZ')
+      this.shadow.pose(p,this.ride,track)
     }
     // The grid is much narrower than a map dot. Use hollow rings when
     // markers overlap so both opponents and the local car stay visible.
@@ -220,7 +225,7 @@ export class Race{
     if(!leaveReason){
       let other
       for(const rival of this.rivals.values()){
-        rival.car.update(time,dt,car,this.world.economy,other)
+        rival.car.update(time,dt,car,this.world.economy,other,this.world.track)
         other=rival.car
       }
       if(!this.finish){

@@ -180,10 +180,14 @@ export async function loadVehicle(spec,mirrorMap) {
       a.setUsage(T.DynamicDrawUsage)
     }
   })
-  const wheels=['FL','FR','RL','RR'].map(s=>({
-    hub:model.getObjectByName('Hub'+s),rim:model.getObjectByName('Wheel'+s)
-  }))
-  // A hub has its own pivot. Keep the unsprung parts level when the body rolls.
+  // Use the rig's own axle positions for ground contact. The model faces
+  // +Z before its half turn, so negative model X is the right-hand side.
+  const wheels=['FR','FL','RR','RL'].map(s=>{
+    const hub=model.getObjectByName('Hub'+s)
+    return {hub,rest:hub.position.y,rim:model.getObjectByName('Wheel'+s)}
+  })
+  const wheelCenters=wheels.map(({hub})=>({across:-hub.position.x,along:hub.position.z}))
+  // Hubs move with the road independently of the sprung body.
   const chassis=new T.Group()
   model.add(chassis)
   for(const item of [...model.children])if(item.name.startsWith('Body_')||cabin.includes(item))chassis.add(item)
@@ -234,7 +238,7 @@ export async function loadVehicle(spec,mirrorMap) {
     }
   })
   return {
-    root,model,mats,exhaust,
+    root,model,mats,exhaust,wheelCenters,
     dispose(){
       root.removeFromParent()
       for(const resource of resources)resource.dispose()
@@ -253,6 +257,7 @@ export async function loadVehicle(spec,mirrorMap) {
       root.position.set(car.x,.003,car.z)
       root.rotation.y=car.yaw
       for(let i=0;i<4;i++){
+        wheels[i].hub.position.y=wheels[i].rest+(ride?car.tireContacts[i]?.height??0:0)
         wheels[i].hub.rotation.y=i<2?car.steering:(car.rearSteering??0)
         wheels[i].rim.rotation.x=i<2?car.frontSpin:car.rearSpin
       }
@@ -286,6 +291,7 @@ export async function loadVehicle(spec,mirrorMap) {
     reset(){
       for(const {a,rest} of panels){a.array.set(rest);a.needsUpdate=true}
       exhaust?.reset()
+      for(const {hub,rest} of wheels)hub.position.y=rest
       chassis.position.y=0
       chassis.rotation.set(0,0,0)
     }
@@ -301,8 +307,26 @@ export function contactShadow() {
     ctx.beginPath();ctx.roundRect(x,y,w,h,24);ctx.fill()
   }
   for(const a of [48,208])for(const b of [119,393])ctx.fillRect(a-13,b-13,26,26)
-  const shadow=new T.Mesh(new T.PlaneGeometry(3.2,5.95),new T.MeshBasicMaterial({map:new T.CanvasTexture(canvas),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1}))
+  const plane=new T.PlaneGeometry(3.2,5.95,16,18)
+  const vertices=plane.attributes.position.setUsage(T.DynamicDrawUsage)
+  const shadow=new T.Mesh(plane,new T.MeshBasicMaterial({map:new T.CanvasTexture(canvas),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1}))
   shadow.rotation.x=-Math.PI/2;shadow.position.y=.014
   shadow.renderOrder=1
+  // Keep tire contact shadows on top of the painted ridge. No vertex
+  // updates on ordinary pavement, and the garage retains a flat shadow.
+  let draped=false
+  shadow.pose=(car,ride,track)=>{
+    shadow.position.set(car.x,ride.kerbLoad?.023:.014,car.z)
+    shadow.rotation.set(-Math.PI/2,car.yaw,0,'YXZ')
+    if(!ride.kerbLoad&&!draped)return
+    const c=Math.cos(car.yaw),s=Math.sin(car.yaw)
+    for(let i=0;i<vertices.count;i++){
+      const x=vertices.getX(i),z=-vertices.getY(i)
+      vertices.setZ(i,ride.kerbLoad?track.heightNear(car.x+c*x+s*z,
+        car.z-s*x+c*z,ride.road.index):0)
+    }
+    vertices.needsUpdate=true
+    draped=ride.kerbLoad>0
+  }
   return shadow
 }

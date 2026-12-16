@@ -14,7 +14,7 @@ export function rearView(){
       if(elapsed<interval||!world.rival&&Math.abs(car.x-lastX)+Math.abs(car.z-lastZ)+Math.abs(car.yaw-lastYaw)<.002)return
       elapsed=0;lastX=car.x;lastZ=car.z;lastYaw=car.yaw
       const s=Math.sin(car.yaw),c=Math.cos(car.yaw)
-      camera.position.set(car.x+1.9*s,1.2,car.z+1.9*c)
+      camera.position.set(car.x+1.9*s,1.2+car.suspension.heave,car.z+1.9*c)
       camera.rotation.set(-.036,car.yaw+Math.PI,0,'YXZ')
       view.root.visible=false
       // The close opponent uses the same paint texture as the local car.
@@ -90,7 +90,9 @@ export function sunShadow(){
     mesh.position.set(car.x,.01,car.z)
     for(let i=0;i<samples.length;i++){
       const {x,y,z}=samples[i]
-      projected[i].x=x*c+z*s+y*.88;projected[i].z=-x*s+z*c+y*.647
+      const ride=car.suspension
+      const h=y+ride.heave+ride.pitch*z-ride.roll*x
+      projected[i].x=x*c+z*s+h*.88;projected[i].z=-x*s+z*c+h*.647
     }
     projected.sort(compare)
     hull.length=0

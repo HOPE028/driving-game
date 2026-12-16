@@ -1,10 +1,11 @@
 const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x))
 
 // Sprung body and camera motion run on the same fixed ticks as the tires.
-// The wheel hubs stay on the ground and the cameras share the same settling.
+// The wheel hubs follow the surface. Cameras share the body settling.
 export class RideMotion {
   constructor() {
     this.pitch = this.roll = this.heave = 0
+    this.dive = this.lean = this.ripple = 0
     this.jolt = this.kick = 0
     this.followYaw = this.glance = 0
     this.insetX = this.insetZ = 0
@@ -18,16 +19,19 @@ export class RideMotion {
     const settle = 1 - Math.exp(-14 * dt)
     // Let the nose take a quick set under braking and settle back on release.
     const pitch = clamp(-car.ax * (car.ax < 0 ? .0021 : .0017), -.022, .026)
-    this.pitch += (pitch - this.pitch) * (1 - Math.exp(-(pitch > this.pitch ? 22 : 14) * dt))
-    this.roll += (clamp(car.ay * .0024, -.03, .03) - this.roll) * settle
+    this.dive += (pitch - this.dive) * (1 - Math.exp(-(pitch > this.dive ? 22 : 14) * dt))
+    this.lean += (clamp(car.ay * .0024, -.03, .03) - this.lean) * settle
 
     // Sample long and short ripples in world metres. A partial excursion
     // excites the suspension in proportion to the tires on the loose surface.
-    const rough = clamp((1 - car.surfaceGrip) / .54, 0, 1)
+    const rough = clamp((1 - car.surfaceGrip - .14 * car.kerbLoad) / .54, 0, 1)
     const ripple = .005 * Math.sin(.42 * car.x + .87 * car.z)
                  + .003 * Math.sin(1.23 * car.x - .59 * car.z)
-    const bump = (rough * ripple + car.kerbLoad * .017) * Math.min(1, car.speed / 8)
-    this.heave += (bump - this.heave) * (1 - Math.exp(-26 * dt))
+    const bump = rough * ripple * Math.min(1, car.speed / 8)
+    this.ripple += (bump - this.ripple) * (1 - Math.exp(-26 * dt))
+    this.heave = this.ripple + car.suspension.heave
+    this.pitch = this.dive + car.suspension.pitch
+    this.roll = this.lean + car.suspension.roll
     // One damped impulse per impact. Ordinary wall scrapes stay steady.
     this.kick -= (720 * this.jolt + 28 * this.kick) * dt
     this.jolt += this.kick * dt

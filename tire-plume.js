@@ -80,8 +80,7 @@ export class TirePlume {
         continue
       }
 
-      const across = side*car.spec.trackWidth*.5
-      const along = car.spec.wheelbase*((front ? 1 : 0) - car.spec.frontWeight)
+      const {across, along} = car.suspension.centers[i]
       const dx = c*across - s*along, dz = -s*across - c*along
       const vx = car.vx + car.yawRate*dz, vz = car.vz - car.yawRate*dx
       if (this.emitting[i] !== kind) {
@@ -104,7 +103,7 @@ export class TirePlume {
         const behind = dt*Math.random(), width = .12*random()
         p.x = car.x + dx + c*width - vx*behind
         p.z = car.z + dz - s*width - vz*behind
-        p.y = grain ? .055 : .13
+        p.y = (grain ? .055 : .13) + (car.tireContacts[i]?.height ?? 0)
         p.kind = grain ? 'grain' : kind
         p.age = 0
         p.phase = this.time*5 + side*1.7 + .5*random()
