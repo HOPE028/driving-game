@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {EventEmitter} from 'node:events'
 import {lobbyServer} from '../lobby-server.mjs'
+import {RoomLink} from '../race-link.js'
 
 // Exercise the HTTP handler without binding a port or waiting five minutes.
 function relay(t) {
@@ -29,7 +30,7 @@ function relay(t) {
   }
   return {
     open:room => post('open',{room}),
-    send:id => post('send',{id,packet:{type:'ping'}})
+    send:(id,params) => post('send',{id,...params})
   }
 }
 
@@ -46,22 +47,116 @@ test('LAN accepts six numeric characters including leading zeroes and expires un
   assert.equal(open(room).status,404)
 })
 
-test('LAN pairs just two drivers, keeps the race alive and releases both seats on departure', t => {
+test('LAN admits two guests and routes each packet through the authenticated host', t => {
+  const {open,send} = relay(t)
+  const host = open(null)
+  const {room,id} = host.messages[0]
+  const first = open(room), second = open(room)
+  const a = first.messages[0].id, b = second.messages[0].id
+  const s1 = host.messages[1].serial, s2 = host.messages[2].serial
+  assert.equal(new Set([id,a,b]).size,3)
+  assert.notEqual(s1,s2)
+  assert.deepEqual(host.messages.slice(1),[{joined:1,serial:s1},{joined:2,serial:s2}])
+  assert.deepEqual(first.messages[1],{joined:0})
+  assert.deepEqual(second.messages[1],{joined:0})
+  assert.equal(open(room).status,409)
+  t.mock.timers.tick(300000)
+  const packet = {type:'ping'}
+  assert.equal(send(room,{packet}).status,400)
+  assert.equal(send(a,{action:'lock',to:[s1]}).status,400)
+  assert.equal(send(a,{action:'drop',to:[s2]}).status,400)
+  assert.equal(send(a,{packet,to:[s2]}).status,400)
+  assert.equal(send(a,{packet,from:2,serial:s2}).status,204)
+  assert.equal(send(b,{packet,from:0}).status,204)
+  assert.deepEqual(host.messages.slice(3),[{packet,from:1,serial:s1},{packet,from:2,serial:s2}])
+  assert.equal(send(id,{packet,to:[s1]}).status,204)
+  assert.deepEqual(first.messages.slice(2),[{packet,from:0}])
+  assert.equal(second.messages.length,2)
+  for(let i=0; i<90; i++)
+    assert.equal(send(id,{packet,to:[s1,s2]}).status,204)
+  assert.equal(first.messages.length,93)
+  assert.equal(second.messages.length,92)
+  host.end()
+  assert.ok(first.closed && second.closed)
+  assert.equal(open(room).status,404)
+  for(const key of [id,a,b]) assert.equal(send(key,{packet}).status,400)
+})
+
+test('LAN allows replacements before launch without delivering stale messages to them', t => {
+  const {open,send} = relay(t)
+  const host = open(null)
+  const {room,id} = host.messages[0]
+  const first = open(room), second = open(room)
+  const s1 = host.messages[1].serial, s2 = host.messages[2].serial
+  first.end()
+  assert.deepEqual(host.messages.at(-1),{left:1,serial:s1})
+  const replacement = open(room)
+  const s3 = host.messages.at(-1).serial
+  assert.deepEqual(host.messages.at(-1),{joined:1,serial:s3})
+  assert.notEqual(s1,s3)
+  const packet = {type:'start'}
+  assert.equal(send(first.messages[0].id,{packet}).status,400)
+  assert.equal(send(id,{packet,to:[s1,s2]}).status,204)
+  assert.equal(send(id,{action:'drop',to:[s1]}).status,204)
+  assert.equal(replacement.messages.length,2)
+  assert.deepEqual(second.messages[2],{packet,from:0})
+  assert.equal(send(id,{action:'lock',to:[s2,s3]}).status,204)
+  assert.equal(send(id,{action:'drop',to:[s2]}).status,204)
+  assert.ok(second.closed)
+  assert.deepEqual(host.messages.at(-1),{left:2,serial:s2})
+  assert.equal(open(room).status,409)
+  assert.equal(send(id,{packet,to:[s3]}).status,204)
+  assert.deepEqual(replacement.messages[2],{packet,from:0})
+  host.end()
+  assert.ok(replacement.closed)
+})
+
+test('LAN locking a two-driver grid excludes any concurrent third join', t => {
   const {open,send} = relay(t)
   const host = open(null)
   const {room,id} = host.messages[0]
   const guest = open(room)
-  assert.equal(guest.messages[0].room,room)
-  assert.notEqual(guest.messages[0].id,id)
-  assert.ok(host.messages[1].paired && guest.messages[1].paired)
+  const to = [host.messages[1].serial]
+  const late = open(room)
+  assert.equal(send(id,{action:'lock',to}).status,204)
+  assert.ok(late.closed)
   assert.equal(open(room).status,409)
-  t.mock.timers.tick(300000)
-  assert.equal(send(room).status,400)
-  assert.equal(send(id).status,204)
-  assert.deepEqual(guest.messages[2],{packet:{type:'ping'}})
+  assert.equal(send(guest.messages[0].id,{packet:{type:'ping'}}).status,204)
   guest.end()
-  assert.ok(host.closed)
+  assert.equal(open(room).status,409)
+  host.end()
   assert.equal(open(room).status,404)
-  assert.equal(send(id).status,400)
-  assert.equal(send(guest.messages[0].id).status,400)
+})
+
+test('LAN backpressure coalesces motion by driver and recipient, preserving finishes and controls', () => {
+  const host = new RoomLink({})
+  host.host = true
+  host.peers = new Map([[1,2],[2,3]])
+  host.posting = true // Pause the queue with one request already in flight.
+  const state = (seat,t,finished=false) => ({type:'state',seat,t,finished})
+  host.send(state(0,1))
+  host.send(state(1,1),2)
+  host.send(state(2,1),1)
+  host.send(state(0,2))
+  host.send(state(1,2),2)
+  host.send(state(2,2,true),1)
+  host.send(state(0,3))
+  host.send({type:'start'})
+  host.send(state(0,4))
+  host.peers.set(1,4)
+  host.send(state(0,5))
+  host.lock()
+  assert.deepEqual(host.queue,[
+    {packet:state(0,2),to:[2,3]},
+    {packet:state(1,2),to:[3]},
+    {packet:state(2,1),to:[2]},
+    {packet:state(2,2,true),to:[2]},
+    {packet:state(0,3),to:[2,3]},
+    {packet:{type:'start'},to:[2,3]},
+    {packet:state(0,4),to:[2,3]},
+    {packet:state(0,5),to:[4,3]},
+    {action:'lock',to:[4,3]}
+  ])
+  host.close()
+  assert.equal(host.queue.length,0)
 })

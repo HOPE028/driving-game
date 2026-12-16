@@ -1,4 +1,4 @@
-// Optional two-driver relay for trusted private networks. No cloud account,
+// Optional three-driver relay for trusted private networks. No cloud account,
 // npm dependencies, persistent room state or access to the user's Downloads.
 import {createServer} from 'node:http'
 import {randomBytes, randomInt} from 'node:crypto'
@@ -16,7 +16,7 @@ const allowed = new Set([
   'vendor/three.core.min.js','vendor/three.module.min.js','vendor/loaders/GLTFLoader.js',
   'vendor/utils/SkeletonUtils.js','vendor/utils/BufferGeometryUtils.js',
   ...['afterfire','audio','audio-nodes','cars','circuit','controls','driving','effects','exhaust','lap-records',
-    'layout','main','motion','multiplayer','optics','physics','race-link','race-menu','race',
+    'layout','main','motion','multiplayer','optics','physics','race-link','race-relay','race-menu','race',
     'scenery','session','showroom','supplied-car','supplied-wheels','surface-audio','tire-plume',
     'vehicle-view','wet-weather'].map(name => name+'.js'),
   ...CARS.map(car=>car.model.replace(/^\.\//,'')).filter(path=>/^(?:models\/)?[\w.-]+\.glb$/.test(path))
@@ -43,62 +43,94 @@ function serve(path, res) {
 
 function roomCode() {
   // Keep leading zeroes. The six digits select a room, while the separate
-  // random seat ID is required for every packet sent to the other player.
+  // random seat ID is required for every packet a driver sends.
   return String(randomInt(1_000_000)).padStart(6,'0')
 }
 
 export function lobbyServer() {
   const rooms = new Map()
   const players = new Map()
+  const expire = code => setTimeout(() => leave(code),300000).unref()
   function leave(code) {
     const room = rooms.get(code)
     if (!room) return
     rooms.delete(code)
     clearTimeout(room.timer)
-    for (const player of room.players) {
+    for (const player of room.seats.values()) {
       players.delete(player.id)
       player.stream.end()
     }
   }
+  function remove(player) {
+    const {code,room,seat,serial} = player
+    if (rooms.get(code) !== room || room.seats.get(seat) !== player) return
+    if (seat === 0) return leave(code)
+    players.delete(player.id)
+    room.seats.delete(seat)
+    player.stream.end()
+    if (room.seats.size === 1) room.timer = expire(code)
+    write(room.seats.get(0),{left:seat,serial})
+  }
+  function write(player,message) {
+    if (player.stream.writableLength > 65536) return remove(player)
+    player.stream.write(JSON.stringify(message)+'\n')
+  }
   function open(code, stream) {
-    if (code === null) {
+    const host = code === null
+    if (host) {
       if (rooms.size >= 32) return finish(stream, 503)
       do { code = roomCode() } while (rooms.has(code))
-      rooms.set(code, {players:[], timer:setTimeout(() => leave(code),300000).unref()})
+      rooms.set(code, {seats:new Map(), serial:0, timer:expire(code)})
     } else if (typeof code !== 'string' || !/^[0-9]{6}$/.test(code)) {
       return finish(stream, 400)
     }
     const room = rooms.get(code)
     if (!room) return finish(stream, 404)
-    if (room.players.length >= 2) return finish(stream, 409)
+    if (room.locked || room.seats.size >= 3) return finish(stream, 409)
+    const seat = host ? 0 : room.seats.has(1) ? 2 : 1
+    // The host sends to a particular occupant, never a reusable seat alone.
+    // Old in-flight packets cannot reach a replacement in the same seat.
+    const serial = ++room.serial
     const id = randomBytes(24).toString('hex')
-    const player = {id, stream, room, code, last:Date.now(), tokens:100}
-    room.players.push(player)
+    const player = {id, stream, room, seat, serial, code, last:Date.now(), tokens:160}
+    room.seats.set(seat,player)
     players.set(id,player)
-    stream.once('close', () => {
-      if (rooms.get(code) === room) leave(code)
-    })
+    stream.once('close', () => remove(player))
     stream.writeHead(200, {'Content-Type':'application/x-ndjson', 'X-Accel-Buffering':'no'})
-    stream.write(JSON.stringify({room:code,id})+'\n')
-    if (room.players.length === 2) {
+    write(player,{room:code,id})
+    if (!host) {
       clearTimeout(room.timer)
-      for (const seat of room.players) seat.stream.write('{"paired":true}\n')
+      write(player,{joined:0})
+      write(room.seats.get(0),{joined:seat,serial})
     }
   }
-  function send({id, packet}, res) {
+  function send({id,packet,to,action}, res) {
     const from = players.get(id)
-    const to = from?.room.players.find(seat => seat !== from)
-    if (!to || !packet || typeof packet.type !== 'string') return finish(res, 400)
+    if (!from) return finish(res,400)
+    const {room,seat} = from
     const t = Date.now()
-    from.tokens = Math.min(100,from.tokens + (t-from.last)*.05)
+    from.tokens = Math.min(160,from.tokens + (t-from.last)*(seat === 0 ? .12 : .05))
     from.last = t
-    if (from.tokens < 1) return finish(res, 429)
+    if (from.tokens < 1) return finish(res,429)
     from.tokens--
-    if (to.stream.writableLength > 65536) {
-      leave(from.code)
-      return finish(res, 408)
+    const isPacket = packet && typeof packet.type === 'string'
+    if (seat !== 0) {
+      if (!isPacket || to !== undefined || action !== undefined) return finish(res,400)
+      // The sender is derived from the private seat ID, never from the JSON.
+      write(room.seats.get(0),{packet,from:seat,serial:from.serial})
+    } else {
+      if (!Array.isArray(to) || to.length>2 || !to.every(Number.isSafeInteger)) return finish(res,400)
+      if (action === 'lock') room.locked = true
+      else if (action !== 'drop' && (action !== undefined || !isPacket)) return finish(res,400)
+      for (const guest of room.seats.values()) {
+        if (guest.seat === 0) continue
+        const selected = to.includes(guest.serial)
+        // Discard a guest who joined between the host's click and the lock
+        // reaching the server. Already seated drivers remain in the race.
+        if (action === 'lock' && !selected || action === 'drop' && selected) remove(guest)
+        else if (selected && isPacket) write(guest,{packet,from:0})
+      }
     }
-    to.stream.write(JSON.stringify({packet})+'\n')
     finish(res,204)
   }
   const server = createServer((req,res) => {

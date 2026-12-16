@@ -1,6 +1,6 @@
 # APEX · Tsukuba Circuit
 
-[Play in a WebGL 2 browser](https://hope028.github.io/driving-game/). Choose a Nissan GT-R NISMO, Ferrari LaFerrari, Lamborghini Countach LPI 800-4, Lamborghini Aventador SVJ or Porsche 911 GT3 RS. Race your ghost or one other driver on a 2.045 km interpretation of Tsukuba Course 2000.
+[Play in a WebGL 2 browser](https://hope028.github.io/driving-game/?v=trio1). Choose a Nissan GT-R NISMO, Ferrari LaFerrari, Lamborghini Countach LPI 800-4, Lamborghini Aventador SVJ or Porsche 911 GT3 RS. Race your ghost or up to two friends on a 2.045 km interpretation of Tsukuba Course 2000.
 
 **Noncommercial car assets.** See [credits, source links, modifications and license terms](CREDITS.md) before using the models. Redistribution rights are unresolved for the GT-R's Assoluto Racing source, the Aventador interior and the Porsche's CSR2 base. The Aventador exterior carries a noncommercial restriction. The Ferrari and Porsche adaptations carry ShareAlike terms.
 
@@ -10,7 +10,7 @@ For a local session, run `python3 -m http.server 8085 --bind 127.0.0.1` from the
 
 Use **Change car** or the adjacent arrows to select a model. The game remembers your last selection and the paint for each car. Drag the car in the garage to orbit it, scroll to zoom, choose a paint finish and click the weather control to switch between clear skies and rain. The sliders button opens settings. Select **Drive** or press **W** to launch. The lap clock starts at the first pedal input.
 
-**Multiplayer.** Choose your car and weather, then select **Multiplayer → Create lobby**. Send your friend the six-digit code or tap **Copy link**. The link joins automatically with their last selected car. They can also open **Multiplayer**, type the code and press **Join**. Once both drivers are ready, the host selects **Start race**. The race lasts one lap with no contact. The HUD compares speeds and shows the distance gap. Esc leaves the race. For a trusted local network, `npm run lobby` uses the same six-digit format. See [connection instructions and limitations](MULTIPLAYER.md).
+**Multiplayer** · Choose a car and select **Multiplayer → Create lobby**. Send the same six-digit code or **Copy link** invitation to one or two friends. A link joins automatically with their last selected car. They can also enter the code in **Multiplayer** and press **Join**. The host sets the weather and can start with two or three drivers. Race one lap without contact, compare speeds and gaps to each rival, then let the host start a rematch. Press Esc to leave. Friends who cannot connect directly use an encrypted WebSocket relay automatically. For a trusted local network, run `npm run lobby`. See [connection instructions and limitations](MULTIPLAYER.md).
 
 | Action | Keyboard | Standard gamepad |
 | --- | --- | --- |

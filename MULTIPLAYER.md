@@ -1,42 +1,50 @@
-# Two-player races
+# Two or three drivers
 
-Select a car and paint in the garage. The host picks the weather. Both drivers run one lap at Tsukuba with separate physics, so the other car passes through you. Keep each game tab visible. The race clock keeps running in the background. The HUD shows the other driver's speed, the speed difference and the gap in metres. The fastest valid lap wins.
-
-Multiplayer races start from a standstill. Their results stay separate from the solo leaderboard, where drivers can start a lap at speed. Racing a friend leaves your solo times and ghost unchanged.
+Each driver picks a car and paint in the garage. The host picks the weather. Race one standing-start lap of Tsukuba with no car contact. The HUD shows each rival’s speed, your speed difference and the distance gap. The fastest valid lap wins. Results are separate from solo times and ghosts.
 
 ## Play over the internet
 
-1. Open [APEX](https://hope028.github.io/driving-game/?v=rooms1), choose your car and weather, then select **Multiplayer → Create lobby**.
-2. Send your friend the six-digit code or use **Copy link**. On supported devices, **Share** opens the system share sheet. Keep the host tab open.
-3. Your friend can open the link and join automatically with their last selected car and paint. To pick a different car first, they can open the game, choose their car, then open **Multiplayer**, enter the six digits and select **Join**. Pasting a link into the code field also works.
-4. When both drivers are ready, the host selects **Start race**. After the finish, select **Rematch** to go again. Escape leaves the race.
+1. Everyone should open the [current game](https://hope028.github.io/driving-game/?v=trio1). Refresh any older tabs. Codes from the earlier two-player build are incompatible.
+2. The host selects **Multiplayer → Create lobby**. Share the same six digits or **Copy link** invitation with one or two friends. On supported devices, **Share** opens the system share sheet.
+3. Open the link to join automatically with your last car and paint. To change cars first, choose a car in the garage, open **Multiplayer**, type the code or paste the link and select **Join**.
+4. The host can select **Start race** after one friend is ready or wait for the second. The invitation stays available while there is a free seat. The grid locks at the first start. Keep game tabs visible because the race clock keeps running in the background.
+5. After all remaining drivers finish, the host can select **Rematch**. Escape leaves the race. If one guest leaves during a three-driver race, an unfinished lap counts as DNF and the remaining two can continue. If the host leaves, the lobby ends.
 
-The code expires after five minutes if nobody joins. Only one guest can connect. If either driver reloads or leaves, create a fresh lobby. Keep the code private. Anyone with it can try to take the guest seat.
+A code expires after five minutes with no guests. Before the first start a replacement can join a vacant seat with the same code. Anyone with the code can try to join, so share it only with trusted friends.
 
-## How online matching works
+## Connections and privacy
 
-The static game uses the [free PeerJS Cloud signaling server](https://peerjs.com/client/faq) through a browser WebSocket. The host reserves a random six-digit code and retries if it is already in use. A joining browser locates the host by that code. Both browsers exchange [WebRTC connection details](https://webrtc.org/getting-started/peer-connections) automatically. Once the [encrypted data channel](https://developer.mozilla.org/en-US/docs/Web/API/WebRTC_API/Using_data_channels) opens, both browsers close their signaling sockets. Race data goes directly between drivers.
+[PeerJS Cloud](https://peerjs.com/client/faq) reserves a random six-digit host ID. Each guest exchanges connection details with the host over secure WebSockets. The host checks incoming racing data and forwards it to the other guest. Guests do not need a direct route to one another. Signaling closes for guests once connected and for the host when the grid locks.
 
-The game URL carries the code in the [fragment](https://developer.mozilla.org/en-US/docs/Web/URI/Reference/Fragment). The game clears it when joining. Connection setup uses [Cloudflare STUN](https://developers.cloudflare.com/realtime/turn/faq/) and can expose IP addresses to the other driver and connection services. Only open invitations from people you trust. The game does not request camera or microphone access or transmit saved lap history.
+The ready screen shows the connection in use.
 
-Online matching depends on the free signaling service being available. Some networks block WebRTC or require a [TURN relay](https://developers.cloudflare.com/realtime/turn/). This build has no TURN service. If a fresh lobby fails, try a different network or use the LAN option below.
+- **Direct** uses [WebRTC data channels](https://developer.mozilla.org/en-US/docs/Web/API/WebRTC_API/Using_data_channels). [Cloudflare STUN](https://developers.cloudflare.com/realtime/turn/faq/) helps browsers find a direct path. Setup can reveal network addresses to the connection services and the other endpoint.
+- **Encrypted relay** uses [Itty Sockets](https://ittysockets.com/docs/limits) over secure WebSockets on port 443. If WebRTC is disabled, fails or takes over 3.2 seconds to connect after negotiation, the game automatically tries this path with the same code. Wait while it says **Trying an encrypted relay**. The host may see **Direct + relay** when the guests use different routes.
+- **LAN** uses the private-network server below.
+
+The relay sees connection metadata, packet sizes and timing. Each guest and host exchange ephemeral P-256 public keys through signaling and encrypt the relay messages using AES-GCM. The relay channel has a random ID unrelated to the code. Messages have separate sequence numbers for each direction. This protects against snooping on the public relay channel. Players still rely on the signaling provider for key exchange, and the code does not verify identities.
+
+Invites keep the code in the [URL fragment](https://developer.mozilla.org/en-US/docs/Web/URI/Reference/Fragment). The game clears it when joining. There is no camera or microphone request, saved lap history upload or game account. The free services have no guaranteed uptime. Relay traffic can add latency. The fallback applies when joining. A dropped connection after the start cannot rejoin a locked race.
+
+If the code is unavailable, check that everyone loaded the current game and the host is still waiting, then make a new lobby. A network that blocks `0.peerjs.com` will prevent matching. When a network blocks direct connections, access to `itty.ws` is needed for the relay. Use LAN when everyone is on the same trusted network and the online services are unavailable.
 
 ## Play on one trusted local network
 
 1. From the game folder on one computer with Node.js installed, run `npm run lobby`. The server uses Node's built-in modules. The equivalent command is `node lobby-server.mjs --lan`.
-2. Both players open the same private-network address printed by the command. The address beginning with `127.0.0.1` works only on the computer running the server.
-3. Create a lobby and send the six-digit code or link to the second driver. Both players must use this LAN server, including the host when copying a link. Codes created on the LAN server work only there. The server pairs drivers locally without PeerJS.
+2. All drivers open the same private-network address printed by the command. The address beginning with `127.0.0.1` works only on the computer running the server.
+3. Create a lobby and send the six-digit code or link to one or two friends. Everyone must use this LAN server, including the host when copying a link. Codes created on the LAN server work only there. The server connects drivers locally without PeerJS or an internet relay.
 4. Keep the server running during play. Press Ctrl+C to stop it. For two browser windows on just this computer, use `node lobby-server.mjs` without `--lan`.
 
 The default port is 8086. Set the `PORT` environment variable to use another port. The LAN server serves the game to devices on the local network over plain HTTP. Other people on that network can fetch the game files. Only run it on a trusted network and follow the asset terms in [CREDITS.md](CREDITS.md). Guest Wi-Fi that isolates devices can prevent LAN play. Browser storage is separate for each website and port.
 
 ## How timing and verification work
 
-Each player simulates their own car. A ready exchange estimates the difference between the two monotonic clocks and schedules one shared start four seconds ahead. Each side sends positions, steering, speed and lap data about 20 times per second. A finish bypasses this rate limit. Race IDs and sequence numbers keep packets from older races out of a rematch. Both drivers must finish before the host can start another race. Results depend on the two browsers' simulations and are suitable for friendly competition.
+Each driver simulates their own car. The host waits for everyone to load the current roster, estimates the difference between each guest’s clock and the host clock, then schedules a shared start four seconds ahead. Each side sends motion about 20 times per second. Finish packets bypass the motion limit. Race IDs, seat assignments and sequence numbers keep earlier samples out of a rematch. Results depend on each browser’s simulation and are intended for friendly competition.
 
-Run `npm test` for the protocol checks. With an existing Playwright harness, pass two fresh pages at the same game URL to either test in [tests/multiplayer.mjs](tests/multiplayer.mjs). Run once against the ordinary static game and once against the LAN server.
+Run `npm test` for protocol, encryption and game checks. With an existing Playwright harness, pass fresh pages at the same game URL to the functions in [tests/multiplayer.mjs](tests/multiplayer.mjs). Use separate browsers on one machine for the clock-skew check. Omit the third page for a two-driver run.
 
-- `networkTest(host, guest)` covers six-digit pairing, the two-player limit on LAN, countdown, bidirectional telemetry, finish status, rematch and departure. Use separate browsers on the same machine for the clock-skew assertion.
-- `raceMenuTest(host, guest, {fullLap:true})` drives two cars through the actual garage, lobby, race and rematch. Use `viaLink:true` to open a shared link in a fresh document instead of entering the code. Omit the options for a shorter UI check that moves the cars to the timing line after the first straight. Use fresh contexts so these tests leave no times in a player's profile.
+- `networkTest(host, guest, third)` checks pairing, room capacity, countdown, telemetry between every pair, finishes, rematches and departure. Run against the static game and again on LAN.
+- `blockedNetworkTest(host, guest, third)` prevents the last guest from gathering usable direct candidates. It verifies the live internet relay path and, with three drivers, a simultaneous direct connection.
+- `raceMenuTest(host, guest, {third, fullLap:true})` drives a full lap through the garage, lobby, race and rematch. Use `viaLink:true` to have the first guest open a fresh invite. The other guest uses the alternate join method. Omit `fullLap` for a shorter check with simulated finish-line crossings.
 
-Two local browser processes can verify these exchanges but cannot establish reachability across every combination of routers and firewalls.
+Separate processes on one computer can exercise the live services but cannot establish reachability across every router or firewall.

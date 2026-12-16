@@ -5,20 +5,21 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>APEX · Tsukuba Circuit</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23ff313b' d='M1 21L8 3h6L7 21zm9 0 7-18h6l-7 18z'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=fleet1">
+<link rel="stylesheet" href="style.css?v=trio1">
 <link rel="stylesheet" href="controls.css">
-<link rel="stylesheet" href="race-menu.css?v=rooms1">
+<link rel="stylesheet" href="race-menu.css?v=trio1">
 <script type="importmap">
 {"imports":{
   "three":"./vendor/three.module.min.js",
-  "./race.js":"./race.js?v=rooms1",
-  "./race-menu.js":"./race-menu.js?v=rooms1",
-  "./race-link.js":"./race-link.js?v=rooms1",
-  "./multiplayer.js":"./multiplayer.js?v=rooms1",
+  "./race.js":"./race.js?v=trio1",
+  "./race-menu.js":"./race-menu.js?v=trio1",
+  "./race-relay.js":"./race-relay.js?v=trio1",
+  "./race-link.js":"./race-link.js?v=trio1",
+  "./multiplayer.js":"./multiplayer.js?v=trio1",
   "./wet-weather.js":"./wet-weather.js?v=fleet1",
   "./cars.js":"./cars.js?v=fleet1",
   "./vehicle-view.js":"./vehicle-view.js?v=fleet1",
-  "./optics.js":"./optics.js?v=fleet1",
+  "./optics.js":"./optics.js?v=trio1",
   "./effects.js":"./effects.js?v=fleet1",
   "./surface-audio.js":"./surface-audio.js?v=fleet1",
   "./audio.js":"./audio.js?v=fleet1",
@@ -108,15 +109,21 @@
     <button data-action="pause" title="Pause (Esc)" aria-label="Pause"><svg><use href="#pause"/></svg></button>
   </nav>
   <div id="duel" hidden>
-    <div id="rival">
-      <div><span id="rivalName"></span> <b id="rivalSpeed">0</b> km/h</div>
-      <div><b id="gap"></b> <span id="pace"></span></div>
+    <div id="rivals">
+      <div class="rival" id="rival">
+        <div><b id="rivalSeat"></b> <span id="rivalName"></span> <b id="rivalSpeed">0</b> km/h</div>
+        <div><b id="gap"></b> <span id="pace"></span></div>
+      </div>
+      <div class="rival" id="rival2" hidden>
+        <div><b id="rivalSeat2"></b> <span id="rivalName2"></span> <b id="rivalSpeed2">0</b> km/h</div>
+        <div><b id="gap2"></b> <span id="pace2"></span></div>
+      </div>
     </div>
     <div id="countdown" role="status"></div>
     <div id="result" hidden>
       <div class="small">Tsukuba &nbsp; / &nbsp; 1 Lap</div>
       <h2 id="resultTitle" role="status"></h2>
-      <p id="resultTimes"></p>
+      <div id="resultTimes"></div>
       <button data-action="garage">Garage</button>
       <button id="rematch" hidden>Rematch</button>
     </div>
@@ -125,7 +132,7 @@
   <div id="notice"></div>
   <div id="status"></div>
   <div id="mapbox">
-    <svg class="map"><path/><circle r="12"/><circle id="opponent" hidden/></svg>
+    <svg class="map"><path/><circle r="12"/><circle id="opponent" hidden/><circle id="opponent2" hidden/></svg>
     <div class="distance" aria-label="Lap progress in metres"><b id="progress">0</b> / <span id="lapLength">2045</span> m</div>
     <div class="meter-row grip">Grip used <b>F</b><i><span id="frontUsage"></span></i><b>R</b><i><span id="rearUsage"></span></i></div>
   </div>
@@ -219,6 +226,6 @@
     <a href="CREDITS.md" target="_blank">Full credits and technical references</a>
   </section>
 </dialog>
-<script type="module" src="main.js?v=rooms1"></script>
+<script type="module" src="main.js?v=trio1"></script>
 </body>
 </html>

@@ -1,9 +1,11 @@
-// A LAN server can pair browsers locally. The static site uses PeerServer
-// signaling only until a WebRTC data channel is connected.
+import { Relay, handshake } from './race-relay.js'
+
+// Both transports give each guest one connection to the host. Seat 0 is
+// always the host. Only the host can send to seats 1 and 2.
 export const roomServer = !!globalThis.document?.querySelector('meta[name="apex-lobby"]')
 export function inviteURL(code) {
   const url = new URL(location.pathname,location.origin)
-  url.search = '?v=rooms1'
+  url.search = '?v=trio1'
   url.hash = 'race=' + code
   return url.href
 }
@@ -15,14 +17,26 @@ export function inviteCode(value = location.href) {
   return /^\d{6}$/.test(code) ? code : ''
 }
 
-const namespace = 'apex-tsukuba-v2-'
+const namespace = 'apex-tsukuba-v3-'
 const unavailable = 'Lobby unavailable. Check the code or ask your friend for a new one.'
+const relayError = 'Both connection paths failed. Check that secure WebSockets are allowed and retry.'
 const offline = 'Could not reach the lobby service. Check your connection and retry.'
 const randomId = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), n => n.toString(16).padStart(2,'0')).join('')
 function roomCode() {
   let n
   do { n = crypto.getRandomValues(new Uint32Array(1))[0] } while (n >= 4294000000)
   return String(n % 1000000).padStart(6,'0')
+}
+// A full room rejects the offered data stream. A browser without WebRTC
+// can likewise signal a disabled stream and use only the encrypted socket.
+// RFC 3264 sections 5.1 and 6 require port zero for this case.
+function disabledStream(type) {
+  const session = crypto.getRandomValues(new Uint32Array(1))[0]
+  return {type,sdp:[
+    'v=0','o=- '+session+' 1 IN IP4 0.0.0.0','s=-','t=0 0',
+    'm=application 0 UDP/DTLS/SCTP webrtc-datachannel','c=IN IP4 0.0.0.0',
+    'a=mid:0','a=inactive','a=sctp-port:5000',''
+  ].join('\r\n')}
 }
 function validDescription(description, type) {
   const sdp = description?.sdp
@@ -33,11 +47,20 @@ function validDescription(description, type) {
 export class DirectLink {
   constructor(events) {
     this.events = events
+    this.peers = new Map()
+  }
+  get mode() {
+    let direct = false, relayed = false
+    for (const peer of this.peers.values()) {
+      if (peer.route==='direct') direct = true
+      if (peer.route==='relay') relayed = true
+    }
+    return relayed ? (direct ? 'Direct + relay' : 'Encrypted relay') : direct ? 'Direct' : ''
   }
   async open(host, input) {
     const code = host ? '' : inviteCode(input)
     if (!host && !code) throw Error('Enter a six-digit code.')
-    if (!globalThis.RTCPeerConnection) throw Error('WebRTC is unavailable. Try a LAN lobby.')
+    if (!globalThis.crypto?.subtle) throw Error('Open the game over HTTPS for online races.')
     this.host = host
     for (let attempt=0;attempt<5;attempt++) {
       const room = host ? roomCode() : code
@@ -47,11 +70,8 @@ export class DirectLink {
       if (!await this.register(id)) continue
       if (this.closed) return ''
       if (host) return room
-      this.peer = namespace + code
-      this.connectionId = 'dc_' + randomId()
-      this.connect()
-      this.bind(this.pc.createDataChannel('apex'))
-      await this.describe('OFFER')
+      const hostPeer = this.connect(0,namespace+code,'dc_'+randomId())
+      await this.describe(hostPeer,'OFFER')
       return ''
     }
     throw Error('Could not reserve a lobby code. Please retry.')
@@ -90,93 +110,203 @@ export class DirectLink {
           } else reject(Error(offline))
           return
         }
-        if (m?.type === 'EXPIRE' && !this.host && !this.pc?.remoteDescription)
+        if (m?.type === 'EXPIRE' && !this.host && !this.peers.get(0)?.receiving)
           return this.events.lost(unavailable)
         if (m?.type === 'ERROR') return this.events.lost(offline)
         if (!m || typeof m.src !== 'string' || !m.payload) return
-        this.signal(m).catch(() => {
-          if (current()) this.events.lost('The connection failed. Create a new lobby and retry.')
-        })
+        this.signal(m)
       }
     })
   }
-  connect() {
-    const pc = this.pc = new RTCPeerConnection({
-      iceServers: [{urls:'stun:stun.cloudflare.com:3478'}]
+  connect(seat,id,connectionId) {
+    let pc
+    try {
+      pc = new RTCPeerConnection({iceServers:[{urls:'stun:stun.cloudflare.com:3478'}]})
+    } catch { /* A browser may disable WebRTC while allowing secure sockets. */ }
+    const peer = {seat,id,connectionId,pc,pending:[],live:false}
+    this.peers.set(seat,peer)
+    peer.timer = setTimeout(() => this.remove(peer,peer.receiving ? relayError : unavailable),16000)
+    if (pc) {
+      pc.onicecandidate = e => {
+        if (e.candidate && !peer.live && this.current(peer))
+          this.publish(peer,'CANDIDATE',{candidate:e.candidate})
+      }
+      pc.onconnectionstatechange = () => {
+        if (pc.connectionState==='failed') this.directFailed(peer)
+      }
+      if (this.host) pc.ondatachannel = ({channel}) => {
+        if (!this.current(peer) || peer.channel || peer.live || channel.label!=='apex') channel.close()
+        else this.bind(peer,channel)
+      }
+    }
+    return peer
+  }
+  current(peer) {
+    return this.peers.get(peer.seat)===peer && !this.closed
+  }
+  publish(peer,type,fields) {
+    if (this.socket?.readyState!==WebSocket.OPEN) return
+    const payload = {type:'data',connectionId:peer.connectionId,...fields}
+    this.socket.send(JSON.stringify({type,dst:peer.id,payload}))
+  }
+  async describe(peer,type) {
+    const {pc} = peer
+    peer.keys = await handshake()
+    if (!this.current(peer)) return
+    if (type==='OFFER' && pc) {
+      try { this.bind(peer,pc.createDataChannel('apex')) }
+      catch { peer.blocked = true }
+    }
+    let sdp
+    if (pc && !peer.blocked) {
+      try {
+        await pc.setLocalDescription(type==='OFFER' ? await pc.createOffer() : await pc.createAnswer())
+        sdp = pc.localDescription
+      } catch { peer.blocked = true }
+    }
+    if (this.current(peer)) this.publish(peer,type,{
+      sdp:sdp??disabledStream(type.toLowerCase()),relayOnly:!sdp,publicKey:peer.keys.publicKey,label:'apex',reliable:true,serialization:'raw'
     })
-    this.pending = []
-    this.timer = setTimeout(() => this.events.lost(
-      this.pc?.remoteDescription ? 'Could not connect directly. Try a different network or a LAN lobby.' : unavailable
-    ),16000)
-    pc.onicecandidate = e => {
-      if (e.candidate) this.publish('CANDIDATE',{candidate:e.candidate})
-    }
-    pc.onconnectionstatechange = () => {
-      if (pc.connectionState === 'failed') this.events.lost('Direct connection failed. Try another network or a LAN lobby.')
-    }
-    if (this.host) pc.ondatachannel = ({channel}) => {
-      if (this.channel || channel.label !== 'apex') channel.close()
-      else this.bind(channel)
-    }
-  }
-  publish(type,fields) {
-    if (this.socket?.readyState !== WebSocket.OPEN) return
-    const payload = {type:'data',connectionId:this.connectionId,...fields}
-    this.socket.send(JSON.stringify({type,dst:this.peer,payload}))
-  }
-  async describe(type) {
-    const pc = this.pc
-    await pc.setLocalDescription(type === 'OFFER' ? await pc.createOffer() : await pc.createAnswer())
-    this.publish(type,{sdp:pc.localDescription,label:'apex',reliable:true,serialization:'raw'})
   }
   async signal({type,src,payload}) {
-    if (payload.type !== 'data') return
-    if (this.host && !this.peer && type === 'OFFER') {
+    if (payload.type!=='data' || this.locked) return
+    let peer = [...this.peers.values()].find(p => p.id===src)
+    const validOffer = () => typeof payload.publicKey==='string' && payload.publicKey.length===88 &&
+      validDescription(payload.sdp,this.host?'offer':'answer')
+    if (!peer && this.host && type==='OFFER') {
       if (!src.startsWith(namespace+'guest-') || !/^[0-9a-f]{24}$/.test(src.slice((namespace+'guest-').length)) ||
-          !/^dc_[0-9a-f]{24}$/.test(payload.connectionId) || payload.label !== 'apex' ||
-          !validDescription(payload.sdp,'offer')) return
-      this.peer = src
-      this.connectionId = payload.connectionId
-      this.connect()
+          !/^dc_[0-9a-f]{24}$/.test(payload.connectionId) || payload.label!=='apex' || !validOffer()) return
+      if (this.peers.size>=2) {
+        this.publish({id:src,connectionId:payload.connectionId},'ANSWER',{full:true,sdp:disabledStream('answer')})
+        return
+      }
+      peer = this.connect(this.peers.has(1) ? 2 : 1,src,payload.connectionId)
     }
-    if (src !== this.peer || payload.connectionId !== this.connectionId || !this.pc) return
-    const pc = this.pc
-    if (type === 'CANDIDATE') {
+    if (!peer || payload.connectionId!==peer.connectionId || peer.live) return
+    const {pc} = peer
+    if (type==='CANDIDATE') {
       const c = payload.candidate
-      if (typeof c?.candidate !== 'string' || c.candidate.length > 2048) return
-      if (pc.remoteDescription) await pc.addIceCandidate(c)
-      else if (this.pending.length < 48) this.pending.push(c)
+      if (!pc || peer.blocked || typeof c?.candidate!=='string' || c.candidate.length>2048) return
+      if (pc.remoteDescription) await pc.addIceCandidate(c).catch(()=>{})
+      else if (peer.pending.length<48) peer.pending.push(c)
       return
     }
-    const expected = this.host ? 'offer' : 'answer'
-    if (this.receiving || type !== expected.toUpperCase() || !validDescription(payload.sdp,expected)) return
-    this.receiving = true
-    await pc.setRemoteDescription(payload.sdp)
-    for (const c of this.pending.splice(0)) await pc.addIceCandidate(c)
-    if (this.host && !this.closed) await this.describe('ANSWER')
-  }
-  bind(channel) {
-    this.channel = channel
-    channel.onopen = () => {
-      this.disconnectSignal()
-      if (!this.closed) this.events.open()
+    if (!this.host && type==='ANSWER' && payload.full) return this.remove(peer,'Lobby is full.')
+    if (peer.receiving || type!==(this.host?'OFFER':'ANSWER') || !validOffer()) return
+    peer.receiving = true
+    if (payload.relayOnly || !pc) peer.blocked = true
+    else {
+      try {
+        await pc.setRemoteDescription(payload.sdp)
+        for (const c of peer.pending.splice(0)) await pc.addIceCandidate(c).catch(()=>{})
+      } catch { peer.blocked = true }
     }
+    if (!this.current(peer)) return
+    try {
+      if (this.host) await this.describe(peer,'ANSWER')
+      if (!this.current(peer) || peer.live) return
+      peer.key = await peer.keys.sharedKey(payload.publicKey)
+      if (!this.current(peer) || peer.live) return
+      if (peer.blocked) this.relay(peer)
+      else peer.retry = setTimeout(()=>this.relay(peer),3200)
+    } catch {
+      this.remove(peer,'Could not set up a secure connection. Create a new lobby and retry.')
+    }
+  }
+  directFailed(peer) {
+    if (!this.current(peer) || peer.route==='relay') return
+    if (peer.live) return this.remove(peer,this.host ? 'A guest left.' : 'The host disconnected.')
+    peer.blocked = true
+    if (peer.key) this.relay(peer)
+  }
+  relay(peer) {
+    if (!this.current(peer) || peer.live || peer.relay) return
+    if (!this.host) this.events.retry?.()
+    const lost = () => {
+      if (peer.route==='relay' || !peer.live) this.remove(peer,peer.live ? 'Relay disconnected.' : relayError)
+    }
+    try {
+      peer.relay = new Relay(peer.connectionId,this.host,peer.key,{
+        packet: data => this.accept(peer,'relay',data), lost
+      })
+    } catch { lost() }
+  }
+  bind(peer,channel) {
+    peer.channel = channel
+    channel.onopen = () => {
+      if (!this.host && !peer.live) this.activate(peer,'direct')
+    }
+    if (channel.readyState==='open') queueMicrotask(channel.onopen)
     channel.onmessage = e => {
-      if (typeof e.data !== 'string' || e.data.length > 2048) return
+      if (typeof e.data!=='string' || e.data.length>2048) return
       let packet
       try { packet = JSON.parse(e.data) } catch { return }
-      this.events.packet(packet)
+      this.accept(peer,'direct',packet)
     }
-    channel.onclose = () => this.events.lost('The other driver left.')
-    channel.onerror = () => this.events.lost('The data channel closed. Create a new lobby.')
+    channel.onclose = channel.onerror = () => this.directFailed(peer)
   }
-  send(packet) {
-    if (this.channel?.readyState !== 'open') return
-    if (this.channel.bufferedAmount > 16384 && packet.type === 'state' && !packet.finished) return
-    this.channel.send(JSON.stringify(packet))
+  accept(peer,route,packet) {
+    if (!this.current(peer)) return
+    if (!peer.live) {
+      // A late direct channel can race the fallback. The guest chooses one
+      // path and sends exactly one hello. Only that path gets a host seat.
+      if (this.host ? packet?.type!=='hello' : packet?.type!=='route') return
+      this.activate(peer,route)
+    }
+    if (peer.route===route && packet?.type!=='route') this.events.packet(packet,peer.seat)
+  }
+  activate(peer,route) {
+    if (!this.current(peer) || peer.live) return
+    peer.live = true
+    peer.route = route
+    clearTimeout(peer.timer)
+    clearTimeout(peer.retry)
+    if (route==='relay') peer.pc?.close()
+    else peer.relay?.close()
+    peer.key = peer.keys = null
+    if (!this.host) this.disconnectSignal()
+    this.events.open(peer.seat)
+  }
+
+  send(packet,seat) {
+    const data = JSON.stringify(packet)
+    for (const peer of this.peers.values()) {
+      if (this.host && seat !== undefined && peer.seat !== seat) continue
+      if (!peer.live) continue
+      if (peer.route==='relay') { peer.relay.send(packet); continue }
+      const channel = peer.channel
+      if (channel.readyState !== 'open') continue
+      if (channel.bufferedAmount > 16384 && packet.type === 'state' && !packet.finished) continue
+      if (channel.bufferedAmount > 65536) {
+        this.remove(peer,'Connection stalled.')
+        continue
+      }
+      try { channel.send(data) } catch { this.remove(peer,'Connection lost.') }
+    }
+  }
+  remove(peer,reason) {
+    if (this.peers.get(peer.seat) !== peer) return
+    this.peers.delete(peer.seat)
+    clearTimeout(peer.timer)
+    clearTimeout(peer.retry)
+    peer.relay?.close()
+    peer.channel?.close()
+    peer.pc?.close()
+    if (this.closed) return
+    if (!this.host) this.events.lost(reason)
+    else if (peer.live) this.events.left(peer.seat)
+  }
+  drop(seat) {
+    const peer = this.peers.get(seat)
+    if (this.host && peer) this.remove(peer)
+  }
+  lock() {
+    if (!this.host || this.locked) return
+    this.locked = true
+    this.disconnectSignal()
+    for (const peer of this.peers.values()) if (!peer.live) this.remove(peer)
   }
   disconnectSignal() {
-    clearTimeout(this.timer)
     clearInterval(this.heartbeat)
     this.cancel?.()
     const socket = this.socket
@@ -186,8 +316,7 @@ export class DirectLink {
   close() {
     this.closed = true
     this.disconnectSignal()
-    this.channel?.close()
-    this.pc?.close()
+    for (const peer of this.peers.values()) this.remove(peer)
   }
 }
 
@@ -196,6 +325,7 @@ export class RoomLink {
     this.events = events
     this.controller = new AbortController()
     this.queue = []
+    this.peers = new Map()
   }
   post(action, body) {
     return fetch('/_race/' + action, {
@@ -204,6 +334,7 @@ export class RoomLink {
     })
   }
   async open(host, code) {
+    this.host = host
     const room = host ? null : inviteCode(code)
     if (!host && !room) throw Error('Enter a six-digit code.')
     const response = await this.post('open', {room})
@@ -227,30 +358,72 @@ export class RoomLink {
     const listen = async () => {
       while (!this.controller.signal.aborted) {
         const data = await next()
-        if (data.paired) this.events.open()
-        else if (data.packet) this.events.packet(data.packet)
+        if (this.controller.signal.aborted) return
+        if (data.joined !== undefined) {
+          if (this.locked) continue
+          this.peers.set(data.joined,data.serial)
+          this.events.open(data.joined)
+        } else if (data.left && this.peers.get(data.left) === data.serial) {
+          this.peers.delete(data.left)
+          this.events.left(data.left)
+        } else if (data.packet && this.peers.has(data.from) && this.peers.get(data.from) === data.serial) {
+          this.events.packet(data.packet,data.from)
+        }
       }
     }
-    listen().catch(() => this.events.lost('The LAN room closed. Create another room to race again.'))
+    listen().catch(() => {
+      if (!this.controller.signal.aborted) this.events.lost('The LAN room closed. Create another room to race again.')
+    })
     return host ? seat.room : ''
   }
-  send(packet) {
-    // Keep control messages ordered. Coalesce unsent position samples
-    // instead of falling behind if the local network stalls.
-    const last = this.queue.at(-1)
-    if (last?.type === 'state' && !last.finished && packet.type === 'state') this.queue.pop()
-    this.queue.push(packet)
-    if (!this.posting) this.flush().catch(() => this.events.lost('Lost the LAN connection.'))
+  drop(seat) {
+    if (!this.host || !this.peers.has(seat)) return
+    this.enqueue({action:'drop',to:[this.peers.get(seat)]})
+    this.peers.delete(seat)
+    this.events.left(seat)
+  }
+  lock() {
+    if (!this.host || this.locked) return
+    this.locked = true
+    this.enqueue({action:'lock',to:[...this.peers.values()]})
+  }
+  send(packet,seat) {
+    if (!this.host) return this.enqueue({packet})
+    const to = seat === undefined ? [...this.peers.values()] : [this.peers.get(seat)]
+    if (to.length && to[0] !== undefined) this.enqueue({packet,to})
+  }
+  enqueue(message) {
+    if (this.controller.signal.aborted) return
+    // Coalesce only uncommitted motion from the same driver to the same
+    // occupants. Never skip a finish or move a state past a control packet.
+    const {packet,to} = message
+    if (packet?.type === 'state' && !packet.finished) {
+      for (let i=this.queue.length-1;i>=0;i--) {
+        const prev = this.queue[i]
+        if (prev.packet?.type !== 'state' || prev.packet.finished) break
+        if (prev.packet.seat === packet.seat && prev.to?.[0] === to?.[0] && prev.to?.[1] === to?.[1]) {
+          this.queue[i] = message
+          return
+        }
+      }
+    }
+    if (this.queue.length >= 128) return this.events.lost('The LAN connection stalled.')
+    this.queue.push(message)
+    if (!this.posting) this.flush().catch(() => {
+      if (!this.controller.signal.aborted) this.events.lost('Lost the LAN connection.')
+    })
   }
   async flush() {
     this.posting = true
     while (this.queue.length && !this.controller.signal.aborted) {
-      const response = await this.post('send', {id:this.seat, packet:this.queue.shift()})
+      const response = await this.post('send', {id:this.seat,...this.queue.shift()})
       if (!response.ok) throw Error('LAN room closed.')
     }
     this.posting = false
   }
   close() {
     this.controller.abort()
+    this.peers.clear()
+    this.queue.length = 0
   }
 }

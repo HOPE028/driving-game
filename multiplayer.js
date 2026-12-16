@@ -18,10 +18,15 @@ function snapshot(data) {
   return {x,z,yaw,speed,elapsed,distance,lap,steering,braking:!!braking,finished:!!finished,invalid:!!invalid}
 }
 
+const guestSeat = seat => seat === 1 || seat === 2
+
+// Seat 0 hosts. Each guest needs only one working route to the host, who
+// forwards the other guest's validated samples and coordinates the start.
 export class Lobby {
-  constructor({onStatus, onPeer, onStart, onState} = {}) {
-    this.events = {onStatus, onPeer, onStart, onState}
+  constructor(events = {}) {
+    this.events = events
     this.connected = false
+    this.players = new Map()
   }
   create(info) {
     return this.open(true, '', info)
@@ -34,55 +39,75 @@ export class Lobby {
     this.info = player(info)
     if (!this.info) throw Error('Select a car and paint first.')
     this.host = host
-    this.ready = this.theirReady = false
-    this.epoch = 0
-    this.peer = this.pending = null
-    this.latency = null
+    this.seat = host ? 0 : null
+    this.players = new Map(host ? [[0,this.info]] : [])
+    this.loads = new Map()
+    this.ready = new Set()
+    this.lastSeen = new Map()
+    this.revision = this.epoch = 0
+    this.pending = null
+    this.finished = false
+    this.results = new Set()
+    this.received = new Map()
     const Link = roomServer ? RoomLink : DirectLink
     const link = this.link = new Link({
-      open: () => {
+      open: seat => {
         if (this.link !== link) return
-        this.lastSeen = now()
-        this.status('connecting', 'Loading opponent…')
-        this.timeout(90000, 'Opponent took too long to load. Try again.')
-        link.send({type:'hello', host, info:this.info})
-        this.heartbeat = setInterval(() => {
-          if (now() - this.lastSeen > 20000) this.end('disconnected','Opponent stopped responding.')
-          else if (host) link.send({type:'ping',time:now()})
-        }, 2000)
+        if (host && (this.pending || this.epoch)) return link.drop(seat)
+        this.lastSeen.set(seat,now())
+        this.connected = false
+        this.status('connecting','Loading cars…')
+        this.timeout(90000,'A driver took too long to load. Try again.')
+        if (!host) link.send({type:'hello',info:this.info})
+        this.heartbeat ??= setInterval(() => this.checkConnections(),2000)
       },
-      packet: message => {
-        if (this.link === link) this.receive(message,link)
+      retry: () => {
+        if (this.link === link) this.status('connecting','Trying an encrypted relay…')
+      },
+      packet: (message,seat) => {
+        if (this.link === link) this.receive(message,seat)
+      },
+      left: seat => {
+        if (this.link === link && host && this.lastSeen.has(seat)) this.leave(seat)
       },
       lost: reason => {
-        if (this.link === link) this.end('disconnected', reason)
+        if (this.link === link) this.end('disconnected',reason)
       }
     })
-    this.status('connecting', host ? 'Creating lobby…' : 'Joining lobby…')
-    this.timeout(15000, 'Could not open the lobby. Check the connection and try again.')
+    this.status('connecting',host ? 'Creating lobby…' : 'Joining lobby…')
+    this.timeout(15000,'Could not open the lobby. Check the connection and try again.')
     try {
-      const invitation = await link.open(host, code)
+      const invitation = await link.open(host,code)
       if (this.link !== link) return ''
-      if (!this.heartbeat && !this.connected) {
-        this.status('waiting', host ? 'Waiting for a friend…' : 'Joining lobby…')
-        if (host) this.timeout(300000, 'Code expired. Create another lobby.')
-        else this.timeout(18000, 'Could not join. Check the code and the connection, then try again.')
-      }
+      if (!this.lastSeen.size) this.waitForDrivers()
       return invitation
     } catch (error) {
       if (this.link !== link) return ''
-      this.end('error', error.message)
+      this.end('error',error.message)
       throw error
     }
   }
-  status(phase, detail) {
-    this.events.onStatus?.(phase, detail)
+  waitForDrivers() {
+    this.status('waiting',this.host ? 'Waiting for friends…' : 'Joining lobby…')
+    if (this.host) this.timeout(300000,'Code expired. Create another lobby.')
+    else this.timeout(18000,'Could not join. Check the code and the connection, then try again.')
   }
-  timeout(ms, detail) {
+  checkConnections() {
+    for (const [seat,last] of this.lastSeen) {
+      if (now()-last>20000) {
+        if (!this.host) return this.end('disconnected','The host stopped responding.')
+        this.link.drop(seat)
+      } else if (this.host) this.link.send({type:'ping'},seat)
+    }
+  }
+  status(phase,detail) {
+    this.events.onStatus?.(phase,detail)
+  }
+  timeout(ms,detail) {
     clearTimeout(this.timer)
-    this.timer = setTimeout(() => this.end('disconnected',detail), ms)
+    this.timer = setTimeout(() => this.end('disconnected',detail),ms)
   }
-  end(phase, detail) {
+  end(phase,detail) {
     const link = this.link
     if (!link) return
     this.link = null
@@ -90,104 +115,219 @@ export class Lobby {
     clearInterval(this.heartbeat)
     this.heartbeat = null
     this.connected = false
+    this.players.clear()
+    this.loads.clear()
+    this.lastSeen.clear()
     link.close()
     this.status(phase,detail)
   }
   close() {
     this.end('closed','Lobby closed.')
   }
-  async loadOpponent(link) {
+
+  // A late third driver changes the list of cars for both existing players.
+  // Tag acknowledgements with a revision so an earlier load can't start a
+  // race until every driver has the current group in memory.
+  announce() {
+    this.revision++
+    this.ready.clear()
+    this.connected = false
+    if (!this.lastSeen.size) return this.waitForDrivers()
+    const players = Array.from(this.players, ([seat,info]) => ({seat,...info}))
+    for (const seat of this.players.keys()) {
+      if (seat) this.link.send({type:'roster',revision:this.revision,seat,players},seat)
+    }
+    this.loadCars()
+  }
+  acceptRoster(m) {
+    if (!Number.isSafeInteger(m.revision) || m.revision<=this.revision || !guestSeat(m.seat) ||
+        (this.seat!==null && this.seat!==m.seat) || !Array.isArray(m.players) ||
+        m.players.length<2 || m.players.length>3) return
+    const roster = new Map()
+    for (const item of m.players) {
+      const info = player(item)
+      if (!info || this.events.validCar?.(info)===false || (item.seat!==0 && !guestSeat(item.seat)) || roster.has(item.seat)) return
+      roster.set(item.seat,info)
+    }
+    if (!roster.has(0) || !roster.has(m.seat)) return
+    const own = roster.get(m.seat)
+    if (own.car!==this.info.car || own.paint!==this.info.paint) return
+    this.seat = m.seat
+    this.revision = m.revision
+    this.connected = false
+    for (const [seat,old] of this.players) {
+      const next = roster.get(seat)
+      if (seat!==this.seat && (!next || next.car!==old.car || next.paint!==old.paint)) this.remove(seat)
+    }
+    this.players = roster
+    this.loadCars()
+  }
+  async loadCars() {
+    const {link,revision} = this
+    this.status('connecting','Loading cars…')
+    this.timeout(90000,'A driver took too long to load. Try again.')
     try {
-      await this.events.onPeer?.(this.peer)
+      for (const [seat,info] of this.players) {
+        if (seat===this.seat || this.loads.has(seat)) continue
+        this.loads.set(seat,Promise.resolve(this.events.onPeer?.(info,seat)))
+      }
+      await Promise.all(this.loads.values())
     } catch {
-      if (this.link === link) this.end('error','Could not load the other car.')
+      if (this.link===link && this.revision===revision) this.end('error','Could not load a rival car.')
       return
     }
-    if (this.link !== link) return
-    this.ready = true
-    link.send({type:'ready'})
+    if (this.link!==link || this.revision!==revision) return
+    if (!this.host) return link.send({type:'ready',revision})
+    this.ready.add(0)
     this.checkReady()
   }
   checkReady() {
-    if (!this.ready || !this.theirReady || this.connected) return
+    if (this.connected || this.players.size<2 || this.lastSeen.size+1!==this.players.size ||
+        this.ready.size!==this.players.size) return
+    this.link.send({type:'ready',revision:this.revision})
+    this.readyToStart()
+  }
+  readyToStart() {
     this.connected = true
     clearTimeout(this.timer)
-    this.status('connected',this.host ? 'Both drivers ready.' : 'Waiting for the host to start.')
+    this.status('connected',!this.host ? 'Waiting for the host to start.' :
+      this.players.size===3 ? 'All three drivers are ready.' : 'Start now or invite one more driver.')
+  }
+  remove(seat) {
+    this.loads.delete(seat)
+    if (this.players.delete(seat)) this.events.onRemove?.(seat)
+  }
+  leave(seat) {
+    this.lastSeen.delete(seat)
+    // Once start packets have gone out, guests already know the grid.
+    // Keep the same lanes locally, then mark the departing driver DNF.
+    if (this.host && this.pending?.deadline && this.lastSeen.size) {
+      this.pending.departed = seat
+      this.link.send({type:'left',seat})
+      return this.checkStart()
+    }
+    this.remove(seat)
+    if (!this.epoch && !this.pending) {
+      if (this.host) this.announce()
+      return
+    }
+    if (this.players.size<2 || (this.host && !this.lastSeen.size)) return this.end('disconnected','The other drivers left.')
+    if (this.host) {
+      this.link.send({type:'left',seat})
+      if (this.pending) this.checkStart()
+    }
+  }
+
+  get peerFinished() {
+    for (const seat of this.players.keys()) {
+      if (seat!==this.seat && !this.results.has(seat)) return false
+    }
+    return true
   }
   get canStart() {
-    return this.connected && !this.pending && (!this.epoch || (this.finished && this.peerFinished))
+    return this.connected && this.players.size>=2 && !this.pending &&
+      (!this.epoch || (this.finished && this.peerFinished))
   }
   start() {
     if (!this.host || !this.canStart) return false
-    this.pending = {id:this.epoch+1, sent:now()}
-    this.link.send({type:'prepare', id:this.pending.id})
-    this.timeout(5000,'The other driver did not acknowledge the start.')
+    if (!this.epoch) this.link.lock()
+    this.pending = {id:this.epoch+1,sent:now(),offsets:new Map(),acks:new Set()}
+    this.link.send({type:'prepare',id:this.pending.id})
+    this.timeout(5000,'A driver did not acknowledge the start.')
     return true
+  }
+  checkStart() {
+    const round = this.pending
+    if (!round.deadline) {
+      for (const seat of this.lastSeen.keys()) if (!round.offsets.has(seat)) return
+      // One common deadline, translated to each browser's monotonic clock.
+      round.deadline = now()+4000
+      for (const seat of this.lastSeen.keys()) {
+        this.link.send({type:'start',id:round.id,deadline:round.deadline+round.offsets.get(seat)},seat)
+      }
+      this.timeout(3000,'The race start could not be confirmed.')
+    } else {
+      for (const seat of this.lastSeen.keys()) if (!round.acks.has(seat)) return
+      this.begin(round.deadline)
+      if (round.departed) this.remove(round.departed)
+    }
   }
   begin(deadline) {
     this.epoch = this.pending.id
     this.pending = null
     this.deadline = deadline
     this.lastSent = -Infinity
-    this.finished = this.peerFinished = false
-    this.sent = this.received = 0
+    this.finished = false
+    this.results.clear()
+    this.received.clear()
+    this.sent = 0
     clearTimeout(this.timer)
     this.events.onStart?.(deadline)
   }
-  receive(m, link) {
-    if (!m || typeof m.type !== 'string') return
-    this.lastSeen = now()
-    if (m.type === 'ping' && !this.host) {
-      link.send({type:'pong',time:m.time})
-    } else if (m.type === 'pong' && this.host && valid(m.time,1e12)) {
-      this.latency = Math.max(0,Math.round((this.lastSeen-m.time)/2))
-    } else if (m.type === 'hello' && !this.peer) {
+  receive(m,source) {
+    if (!m || typeof m.type!=='string' || !this.lastSeen.has(source)) return
+    this.lastSeen.set(source,now())
+    const link = this.link
+    if (!this.host && m.type==='ping') return link.send({type:'pong'})
+    if (this.host && !this.epoch && !this.pending && m.type==='hello' && !this.players.has(source)) {
       const peer = player(m.info)
-      if (!peer || m.host !== !this.host) return this.end('error','Incompatible lobby.')
-      if (this.host) peer.rain = this.info.rain
-      this.peer = peer
-      this.loadOpponent(link)
-    } else if (m.type === 'ready' && this.peer) {
-      this.theirReady = true
-      this.checkReady()
-    } else if (this.connected) {
-      // Estimate clock offset from the ready round trip. All race deadlines
-      // are in local monotonic time, independent of operating system clocks.
-      if (m.type === 'prepare' && !this.host && this.canStart && m.id === this.epoch+1) {
-        this.pending = {id:m.id}
-        link.send({type:'armed',id:m.id, time:now()})
-        this.timeout(6000,'The host cancelled the start.')
-      } else if (m.type === 'armed' && this.host && this.pending && this.pending.id === m.id &&
-                 !this.pending.deadline && valid(m.time,1e12)) {
-        const offset = m.time - (this.pending.sent+now())/2
-        this.pending.deadline = now()+4000
-        link.send({type:'start', id:m.id, deadline:this.pending.deadline+offset})
-        this.timeout(3000,'The race start could not be confirmed.')
-      } else if (m.type === 'start' && !this.host && this.pending && m.id === this.pending.id &&
-                 valid(m.deadline-now(),5500) && m.deadline > now()) {
-        link.send({type:'ack', id:m.id})
-        this.begin(m.deadline)
-      } else if (m.type === 'ack' && this.host && this.pending?.deadline && m.id === this.pending.id) {
-        this.begin(this.pending.deadline)
-      } else if (m.type === 'state' && m.id === this.epoch && this.epoch > 0 &&
-                 !this.peerFinished && Number.isSafeInteger(m.seq) && m.seq > this.received) {
-        const state = snapshot(m)
-        if (!state) return
-        this.received = m.seq
-        this.peerFinished = state.finished
-        this.events.onState?.(state)
+      if (!peer || this.events.validCar?.(peer)===false) return link.drop(source)
+      peer.rain = this.info.rain
+      this.players.set(source,peer)
+      return this.announce()
+    }
+    if (!this.host && !this.epoch && !this.pending && m.type==='roster') return this.acceptRoster(m)
+    if (m.type==='ready' && !this.connected && m.revision===this.revision && this.players.has(source)) {
+      if (!this.host) return this.readyToStart()
+      this.ready.add(source)
+      return this.checkReady()
+    }
+    if (!this.connected) return
+    const round = this.pending
+    if (m.type==='left' && !this.host && guestSeat(m.seat) && m.seat!==this.seat && this.players.has(m.seat)) {
+      this.leave(m.seat)
+    } else if (m.type==='prepare' && !this.host && this.canStart && m.id===this.epoch+1) {
+      this.pending = {id:m.id}
+      link.send({type:'armed',id:m.id,time:now()})
+      this.timeout(6000,'The host cancelled the start.')
+    } else if (m.type==='armed' && this.host && round && round.id===m.id && !round.deadline &&
+               !round.offsets.has(source) && valid(m.time,1e12)) {
+      round.offsets.set(source,m.time-(round.sent+now())/2)
+      this.checkStart()
+    } else if (m.type==='start' && !this.host && round && m.id===round.id &&
+               valid(m.deadline-now(),5500) && m.deadline>now()) {
+      link.send({type:'ack',id:m.id})
+      this.begin(m.deadline)
+    } else if (m.type==='ack' && this.host && round?.deadline && m.id===round.id) {
+      round.acks.add(source)
+      this.checkStart()
+    } else if (m.type==='state' && m.id===this.epoch && this.epoch>0) {
+      // Trust the incoming transport seat only. A guest cannot move another
+      // car or finish for another player by changing its packet's seat.
+      const seat = this.host ? source : m.seat
+      if (seat===this.seat || !this.players.has(seat) || this.results.has(seat) ||
+          !Number.isSafeInteger(m.seq) || m.seq<=(this.received.get(seat)??0)) return
+      const state = snapshot(m)
+      if (!state) return
+      this.received.set(seat,m.seq)
+      if (state.finished) this.results.add(seat)
+      if (this.host && this.players.size>2) {
+        for (const to of this.lastSeen.keys()) {
+          if (to!==seat) link.send({type:'state',id:this.epoch,seat,seq:m.seq,...state},to)
+        }
       }
+      this.events.onState?.(state,seat)
     }
   }
   send(data) {
     const time = now()
-    if (!this.connected || !this.epoch || this.finished || time < this.deadline ||
-        (!data.finished && time-this.lastSent < 49)) return false
+    if (!this.connected || !this.epoch || this.finished || time<this.deadline ||
+        (!data.finished && time-this.lastSent<49)) return false
     const state = snapshot(data)
     if (!state) return false
     this.lastSent = time
     this.finished = state.finished
-    this.link.send({type:'state',id:this.epoch,seq:++this.sent,...state})
+    this.link.send({type:'state',id:this.epoch,seat:this.seat,seq:++this.sent,...state})
     return true
   }
 }

@@ -3,12 +3,13 @@ import { finishes } from './vehicle-view.js'
 import { Lobby, inviteCode, inviteURL, roomServer } from './multiplayer.js'
 
 const panelMarkup = `
-  <div class="small"><i class="flag"></i> Tsukuba Circuit</div>
+  <div class="small"><i class="flag"></i> Tsukuba Circuit<span id="lobbyRoute"></span></div>
   <h2>Multiplayer</h2>
-  <div class="race-format">Two drivers <i></i> One lap <i></i> No contact</div>
+  <div class="race-format"><span id="lobbyCount">2–3 drivers</span> <i></i> One lap <i></i> No contact</div>
   <div class="race-grid">
     <div id="lobbyYou"><span>You</span><i></i><strong></strong></div>
     <div id="lobbyRival" hidden><span>Rival</span><i></i><strong></strong></div>
+    <div id="lobbyRival2" hidden><span>Rival</span><i></i><strong></strong></div>
     <div id="lobbyWeather"><span>Weather</span><b></b></div>
   </div>
   <div role="alert" id="lobbyError" hidden></div>
@@ -102,26 +103,24 @@ export class RaceMenu {
     })
     this.lobby = new Lobby({
       onStatus: (phase, message) => this.update(phase, message),
-      onPeer: async info => {
-        if (!CARS.some(car => car.id === info.car) || !finishes[info.paint])
-          throw Error('Unknown car or paint.')
-        this.driver('lobbyRival',info)
-        this.weather(info.rain)
-        await events.onPeer(info)
-      },
+      validCar: info => CARS.some(car => car.id === info.car) && !!finishes[info.paint],
+      onPeer: (info,seat) => events.onPeer(info,seat),
+      onRemove: seat => events.onRemove(seat),
       onStart: deadline => {
+        this.code = this.output.value = this.link.value = ''
         this.visible = false
         this.racing = true
         events.onStart(deadline)
       },
-      onState: state => events.onState(state)
+      onState: (state,seat) => events.onState(state,seat)
     })
   }
 
-  driver(id, info) {
+  driver(id, info, label) {
     const row = this.panel.querySelector('#'+id)
-    row.querySelector('strong').textContent = CARS.find(car => car.id === info.car).name
-    row.querySelector('i').style.background = finishes[info.paint][1]
+    row.querySelector('span').textContent = label
+    row.querySelector('strong').textContent = CARS.find(car => car.id === info.car)?.name ?? 'Unknown car'
+    row.querySelector('i').style.background = finishes[info.paint]?.[1] ?? 'transparent'
     row.hidden = false
   }
 
@@ -133,7 +132,6 @@ export class RaceMenu {
   open(info) {
     this.visible = true
     this.info = info
-    this.driver('lobbyYou',info)
     this.prepare()
     this.events.openPanel('lobby')
     // A link opens directly into the room with the last selected car.
@@ -150,32 +148,54 @@ export class RaceMenu {
     this.visible = false
     this.lobby.close()
     this.racing = false
-    this.input.value = this.output.value = this.link.value = ''
+    this.code = this.input.value = this.output.value = this.link.value = ''
   }
 
   prepare() {
+    this.code = ''
     this.weather(this.info.rain)
-    this.panel.querySelector('#lobbyRival').hidden = true
     this.input.value = ''
     this.join.disabled = true
     this.setStep('setup','')
   }
 
+  showDrivers(setup) {
+    const {players,seat} = this.lobby
+    const assigned = !setup && players.has(seat)
+    const others = assigned ? [...players.keys()].filter(n=>n!==seat).sort((a,b)=>a-b) : []
+    this.panel.querySelector('#lobbyCount').textContent = assigned ? players.size+' / 3 drivers' : '2–3 drivers'
+    this.driver('lobbyYou',this.info,assigned ? 'D'+(seat+1)+' · You' : 'You')
+    for (const [i,id] of ['lobbyRival','lobbyRival2'].entries()) {
+      const n = others[i]
+      if (n===undefined) this.panel.querySelector('#'+id).hidden = true
+      else this.driver(id,players.get(n),n===0 ? 'D1 · Host' : 'D'+(n+1))
+    }
+    if (assigned) this.weather(players.get(0).rain)
+  }
+
   setStep(step, message) {
+    this.showDrivers(step==='setup')
     this.error.hidden = true
     this.status.textContent = message
     this.status.dataset.phase = step
+    this.panel.querySelector('#lobbyRoute').textContent = step==='ready'
+      ? (roomServer ? 'LAN' : this.lobby.link.mode) : ''
     this.setup.hidden = step !== 'setup'
     this.reset.hidden = !this.setup.hidden
-    this.share.hidden = step !== 'invite'
+    // Keep the same invitation available while a two-driver grid is ready.
+    const shareable = this.code && this.lobby.host && this.lobby.players.size<3 &&
+      !this.lobby.pending && !this.lobby.epoch && step!=='setup'
+    this.share.hidden = !shareable
+    this.panel.classList.toggle('can-invite',!!shareable)
     this.share.querySelector('small').textContent = ''
     this.link.hidden = true
-    if (this.share.hidden) this.output.value = this.link.value = ''
+    this.output.value = shareable ? this.code : ''
+    this.link.value = shareable ? inviteURL(this.code) : ''
     this.submit.hidden = step !== 'ready' || !this.lobby.host
     this.note.hidden = step !== 'setup' && step !== 'invite'
     this.note.textContent = roomServer ? 'Use the same LAN server as your friend.'
-      : step === 'invite' ? 'Share privately. The code expires in 5 minutes.'
-      : 'The host chooses the weather. Join only friends you trust.'
+      : step === 'invite' ? 'Share the same code with up to two friends. Expires in 5 minutes.'
+      : 'Join trusted friends only. The game uses an encrypted relay if needed.'
   }
 
   report(message) {
@@ -204,15 +224,15 @@ export class RaceMenu {
     try {
       if (!host) return await this.lobby.join(input,this.info)
       const code = await this.lobby.create(this.info)
-      if (!code || !this.visible || this.lobby.connected || this.lobby.peer) return
-      this.output.value = code
-      this.link.value = inviteURL(code)
-      this.setStep('invite','Waiting for a friend…')
+      if (!code || !this.visible) return
+      this.code = code
+      this.setStep('invite','Waiting for friends…')
     } catch { /* Lobby.update already reported the failure. */ }
   }
 
   update(phase,message) {
-    if (phase === 'connecting' || phase === 'waiting') this.setStep('pending',message)
+    if (phase === 'connecting') this.setStep('pending',message)
+    if (phase === 'waiting') this.setStep(this.lobby.host?'invite':'pending',message)
     if (phase === 'connected') this.setStep('ready',message)
     if (phase === 'closed' || phase === 'error' || phase === 'disconnected') {
       if (this.racing && phase !== 'closed') {

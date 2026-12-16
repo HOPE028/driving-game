@@ -1,19 +1,21 @@
-// Browser integration check. Give this two fresh pages at the same game
+// Browser integration check. Give this two or three fresh pages at the game
 // URL, ideally in separate browser processes. Never print signaling data.
 import assert from 'node:assert/strict'
 
-export async function networkTest(host, guest) {
-  const pages = [host, guest]
+export async function networkTest(host, guest, third) {
+  const pages = third ? [host, guest, third] : [host, guest]
+  const cars = ['r35','countach','gt3rs'].slice(0,pages.length)
   const init = p => p.evaluate(async () => {
     const {Lobby, roomServer, inviteURL} = await import('./multiplayer.js')
-    const test = window.raceTest = {packets:[], starts:[], inviteURL}
+    const test = window.raceTest = {packets:[], starts:[], peers:new Map(), inviteURL}
     test.lobby = new Lobby({
       onStatus: phase => { test.phase = phase },
-      onPeer: async info => {
+      onPeer: async (info,seat) => {
         await new Promise(resolve => setTimeout(resolve, 80))
-        test.peer = info
+        test.peers.set(seat,info)
       },
-      onState: packet => test.packets.push(packet),
+      onRemove: seat => test.peers.delete(seat),
+      onState: (packet,seat) => test.packets.push({...packet, seat}),
       onStart: target => {
         test.target = target
         test.starts.push(performance.timeOrigin + target)
@@ -21,9 +23,9 @@ export async function networkTest(host, guest) {
     })
     return roomServer
   })
-  const [lan, other] = await Promise.all(pages.map(init))
-  assert.equal(lan, other)
-  const waitBoth = fn => Promise.all(pages.map(p => p.waitForFunction(fn, null, {timeout:30000})))
+  const [lan,...others] = await Promise.all(pages.map(init))
+  assert.ok(others.every(mode => mode === lan))
+  const waitAll = fn => Promise.all(pages.map(p => p.waitForFunction(fn, null, {timeout:30000})))
   try {
     const url = await host.evaluate(async () => {
       const code = await raceTest.lobby.create({car:'r35', paint:1, rain:true})
@@ -31,26 +33,47 @@ export async function networkTest(host, guest) {
       return raceTest.inviteURL(code)
     })
     assert.ok(/^#race=\d{6}$/.test(new URL(url).hash))
-    await guest.evaluate(code => raceTest.lobby.join(code,
-      {car:'countach', paint:0, rain:false}), url)
-    await waitBoth(() => raceTest.phase === 'connected' && raceTest.peer?.rain)
-    if (lan) {
+    // Let the first pair reach ready before adding the final driver. Starting
+    // at two must remain possible without giving up the third seat.
+    for (let seat=1;seat<pages.length;seat++) {
+      await pages[seat].evaluate(({code,car}) => raceTest.lobby.join(code,
+        {car,paint:0,rain:false}), {code:url,car:cars[seat]})
+      await Promise.all(pages.slice(0,seat+1).map(p => p.waitForFunction(count =>
+        raceTest.lobby.connected && raceTest.peers.size === count-1,seat+1,{timeout:30000})))
+      assert.ok(await host.evaluate(() => raceTest.lobby.canStart))
+    }
+    const mode=lan?'LAN':await host.evaluate(()=>raceTest.lobby.link.mode)
+    if (third) {
       assert.equal(await guest.evaluate(async code => {
         const {Lobby} = await import('./multiplayer.js')
-        const third = new Lobby()
+        let done
+        const rejected = new Promise(resolve=>{ done=resolve })
+        const extra = new Lobby({onStatus:(phase,detail)=>{
+          if (['error','disconnected','connected'].includes(phase)) done(/full/i.test(detail))
+        }})
         try {
-          await third.join(code,{car:'r35', paint:1, rain:false})
-          return false
-        } catch { return true } finally { third.close() }
+          await extra.join(code,{car:'r35', paint:1, rain:false})
+          return await rejected
+        } catch (e) { return /full/i.test(e.message) } finally { extra.close() }
       }, url), true)
     }
-    assert.equal(await host.evaluate(() => raceTest.peer.car), 'countach')
-    assert.equal(await guest.evaluate(() => raceTest.peer.car), 'r35')
-    assert.equal(await guest.evaluate(() => raceTest.lobby.start()), false)
+    for (const [index,p] of pages.entries()) {
+      const {seat,peers} = await p.evaluate(() => ({
+        seat:raceTest.lobby.seat, peers:Object.fromEntries(raceTest.peers)
+      }))
+      assert.equal(seat,index)
+      assert.equal(peers[index],undefined)
+      for (const [i,car] of cars.entries()) if (i !== index) {
+        assert.equal(peers[i].car,car)
+        assert.ok(peers[i].rain,'Host weather did not reach every driver')
+      }
+      if (index) assert.equal(await p.evaluate(() => raceTest.lobby.start()),false)
+    }
     assert.ok(await host.evaluate(() => raceTest.lobby.start() && !raceTest.lobby.start()))
-    await waitBoth(() => raceTest.starts.length === 1)
-    const [a,b] = await Promise.all(pages.map(p => p.evaluate(() => raceTest.starts[0])))
-    assert.ok(Math.abs(a-b) < 150, 'Start targets differ by more than 150 ms on one machine')
+    await waitAll(() => raceTest.starts.length === 1)
+    const starts = await Promise.all(pages.map(p => p.evaluate(() => raceTest.starts[0])))
+    const startSkewMs = Math.max(...starts)-Math.min(...starts)
+    assert.ok(startSkewMs < 150, 'Start targets differ by more than 150 ms on one machine')
     const counts = await Promise.all(pages.map((p, index) => p.evaluate(async x => {
       await new Promise(resolve => setTimeout(resolve, raceTest.target - performance.now() + 25))
       const state = {x, z:0, yaw:0, speed:35+x, elapsed:1, lap:1, distance:70}
@@ -63,22 +86,52 @@ export async function networkTest(host, guest) {
         throw Error('Missing finish')
       return sent + 1
     }, index)))
-    await waitBoth(() => raceTest.lobby.peerFinished)
+    await waitAll(() => raceTest.lobby.peerFinished)
     for (const [index,p] of pages.entries()) {
       const packets = await p.evaluate(() => raceTest.packets)
-      assert.equal(packets.length, counts[1-index])
-      assert.ok(packets.length > 4 && packets.every(s => s.x === 1-index && s.speed === 36-index))
-      assert.equal(packets.at(-1).invalid,index === 0)
-      assert.equal(packets.at(-1).finished,true)
+      // Check both directions for each pair, including guest-to-guest
+      // relaying. Identical sequence numbers must remain distinct by sender.
+      assert.ok(packets.every(s => s.seat !== index && s.seat in counts))
+      for (const [seat,count] of counts.entries()) if (seat !== index) {
+        const from = packets.filter(s => s.seat === seat)
+        // The LAN transport may coalesce queued positions under load.
+        if (!lan) assert.equal(from.length,count,'Unexpected packet count from seat '+seat+' to '+index)
+        assert.ok(from.length<=count && from.every((s,i)=>!i || s.distance>from[i-1].distance))
+        assert.ok(from.length > 4 && from.every(s => s.x === seat && s.speed === 35+seat))
+        assert.equal(from.at(-1).invalid,seat === 1)
+        assert.equal(from.at(-1).finished,true)
+      }
     }
     assert.ok(await host.evaluate(() => raceTest.lobby.start()))
-    await waitBoth(() => raceTest.starts.length === 2)
+    await waitAll(() => raceTest.starts.length === 2)
+    if (third) {
+      await third.evaluate(() => raceTest.lobby.close())
+      await Promise.all([host,guest].map(p => p.waitForFunction(() =>
+        raceTest.lobby.connected && raceTest.peers.size === 1 && !raceTest.peers.has(2),null,{timeout:8000})))
+    }
     await guest.evaluate(() => raceTest.lobby.close())
     await host.waitForFunction(() => raceTest.phase === 'disconnected',null,{timeout:8000})
-    return {mode:lan?'LAN':'WebRTC', packets:counts, startSkewMs:Math.abs(a-b)}
+    return {mode, packets:counts, startSkewMs}
   } finally {
     await Promise.all(pages.map(p => p.evaluate(() => raceTest.lobby.close())))
   }
+}
+
+// Simulate two separate routers that cannot establish any direct route.
+// Keep signaling, encryption, the public relay and the race protocol live.
+export async function blockedNetworkTest(host,guest,third) {
+  const blocked = third ?? guest
+  await blocked.evaluate(()=>{
+    const Native=window.RTCPeerConnection
+    window.RTCPeerConnection=class extends Native {
+      constructor(config){ super({...config,iceTransportPolicy:'relay',iceServers:[]}) }
+    }
+  })
+  try {
+    const result=await networkTest(host,guest,third)
+    assert.equal(result.mode,third?'Direct + relay':'Encrypted relay')
+    return result
+  } finally { await blocked.reload() }
 }
 
 // Exercise the actual copy handlers without changing the system clipboard.
@@ -100,28 +153,7 @@ async function copied(host, selector) {
   }
 }
 
-// Exercise the production garage and race HUD in two fresh browser contexts.
-// The short run places each car just before the timing line after a real start.
-// Pass fullLap:true for an entire lap, viaLink:true for a fresh link launch.
-export async function raceMenuTest(host, guest, {output, fullLap=false, viaLink=false} = {}) {
-  const pages = [host, guest]
-  const both = fn => Promise.all(pages.map(fn))
-  const wait = (page, fn, timeout=30000) => page.waitForFunction(fn, null, {timeout})
-  const shot = (page, name) => output && page.screenshot({
-    path:output+'/'+name+'.png', mask:[page.locator('#lobbyInput:visible'),page.locator('#lobbyOutput:visible')]
-  })
-  const lan = await host.evaluate(() => !!document.querySelector('meta[name=apex-lobby]'))
-  await both(async (p,index) => {
-    await p.waitForSelector('#drive')
-    const selected = await p.selectOption('#cars', String(index+1))
-    assert.equal(selected.length,1)
-    await wait(p, () => document.body.dataset.mode === 'garage')
-  })
-  await host.click('#multiplayer')
-  await host.click('#lobbyHost')
-  await host.waitForSelector('#lobbyOutput')
-  const code = await host.inputValue('#lobbyOutput')
-  assert.ok(/^\d{6}$/.test(code))
+async function join(host,guest,code,viaLink) {
   if (viaLink) {
     const link = await copied(host,'#lobbyCopy')
     const target = new URL(link), source = new URL(host.url())
@@ -142,13 +174,58 @@ export async function raceMenuTest(host, guest, {output, fullLap=false, viaLink=
     await guest.keyboard.type(code)
     await guest.click('#lobbyJoin')
   }
-  await both(p => p.waitForSelector('#lobbyStatus[data-phase="ready"]',{timeout:60000}))
+  await guest.waitForSelector('#lobbyStatus[data-phase="ready"]',{timeout:90000})
   assert.equal(await guest.isVisible('#lobbyOutput'),false)
-  assert.equal(await host.innerText('#lobbyYou strong'),await guest.innerText('#lobbyRival strong'))
-  assert.equal(await guest.innerText('#lobbyYou strong'),await host.innerText('#lobbyRival strong'))
   assert.equal(await guest.isVisible('#lobbySubmit'),false)
+}
+
+// Exercise the production garage and race HUD in fresh browser contexts.
+// The short run places each car just before the timing line after a real start.
+// Pass fullLap:true for an entire lap, viaLink:true for a fresh link launch.
+// Pass third:page to exercise both joining methods in the same room.
+export async function raceMenuTest(host, guest, {third,output,fullLap=false,viaLink=false} = {}) {
+  const pages = third ? [host,guest,third] : [host,guest]
+  const all = fn => Promise.all(pages.map(fn))
+  const wait = (page, fn, timeout=30000) => page.waitForFunction(fn, null, {timeout})
+  const shot = (page,name) => output && page.screenshot({
+    path:output+'/'+name+'.png',
+    mask:['#lobbyInput','#lobbyOutput','#lobbyLink'].map(sel=>page.locator(sel+':visible'))
+  })
+  const cars = await all(async (p,index) => {
+    await p.waitForSelector('#drive',{timeout:60000})
+    const selected = await p.selectOption('#cars', String(index+1))
+    assert.equal(selected.length,1)
+    await wait(p, () => document.body.dataset.mode === 'garage',60000)
+    return p.evaluate(async index=>{
+      const {CARS}=await import('./cars.js')
+      const {name,displayName}=CARS[index+1]
+      return {name,displayName}
+    },index)
+  })
+  await host.click('#multiplayer')
+  await host.click('#lobbyHost')
+  await host.waitForSelector('#lobbyOutput')
+  const code = await host.inputValue('#lobbyOutput')
+  assert.ok(/^\d{6}$/.test(code))
+  await join(host,guest,code,viaLink)
+  await host.waitForSelector('#lobbyStatus[data-phase="ready"]',{timeout:90000})
+  assert.ok(await host.isEnabled('#lobbySubmit'))
+  if (third) {
+    assert.ok(await host.isVisible('#lobbyOutput') && await host.inputValue('#lobbyOutput') === code)
+    await join(host,third,code,!viaLink)
+    await all(p=>p.waitForSelector('#lobbyRival2 strong',{timeout:90000}))
+    await all(p=>p.waitForSelector('#lobbyStatus[data-phase="ready"]',{timeout:90000}))
+  }
+  const rivals = index => cars.filter((_,i)=>i!==index)
+  await all(async (p,index)=>{
+    assert.equal(await p.innerText('#lobbyYou strong'),cars[index].name)
+    assert.equal(await p.isVisible('#lobbyRival2'),!!third)
+    for(const [n,car] of rivals(index).entries())
+      assert.equal(await p.innerText(n?'#lobbyRival2 strong':'#lobbyRival strong'),car.name)
+  })
+  const mode=await host.innerText('#lobbyRoute')
   await shot(host,'joined')
-  await both((p,index) => p.evaluate(async ({fullLap,index}) => {
+  await all((p,index) => p.evaluate(async ({fullLap,index}) => {
     const {Driving}=await import('./driving.js'), track=await import('./layout.js')
     const step=Driving.prototype.step
     const down=new Set()
@@ -161,6 +238,7 @@ export async function raceMenuTest(host, guest, {output, fullLap=false, viaLink=
     Driving.prototype.step=function(dt,input){
       run.countdown ||= document.querySelector('#countdown').textContent
       const {trial,car:c}=this
+      run.gridX ??= c.x
       if(run.cross){
         run.cross=false
         trial.distance=track.length-.2
@@ -168,7 +246,9 @@ export async function raceMenuTest(host, guest, {output, fullLap=false, viaLink=
         trial.road=track.locate(c.x,c.z)
       }
       step.call(this,dt,input)
-      if(!trial.running)return
+      // Rematches clear the game's held keys. Reapply any accelerator input
+      // carried over from the timing straight on the next green light.
+      if(!trial.running){down.clear();return}
       run.frames++
       run.lap=trial.lap
       run.peak=Math.max(run.peak,c.speed*3.6)
@@ -192,19 +272,32 @@ export async function raceMenuTest(host, guest, {output, fullLap=false, viaLink=
     }
   },{fullLap,index}))
   await host.click('#lobbySubmit')
-  await both(p=>wait(p,()=>!document.querySelector('#duel').hidden))
-  await both(p=>wait(p,()=>duelTest.countdown))
+  await all(p=>wait(p,()=>!document.querySelector('#duel').hidden && duelTest.countdown))
+  const grid = await all(p=>p.evaluate(()=>duelTest.gridX))
+  assert.equal(new Set(grid).size,pages.length,'Drivers need separate grid positions')
+  await all(async (p,index)=>{
+    assert.equal(await p.isVisible('#rival2'),!!third)
+    for (const [n,car] of rivals(index).entries()){
+      const suffix = n?'2':''
+      assert.equal(await p.innerText('#rivalName'+suffix),car.displayName)
+      assert.ok(await p.isVisible('#opponent'+suffix),'Missing rival on the minimap')
+    }
+  })
   await shot(host,'grid')
-  if (!fullLap) await both(p=>p.keyboard.down('w'))
-  await both(p=>wait(p,()=>+document.querySelector('#rivalSpeed').textContent>50))
+  if (!fullLap) await all(p=>p.keyboard.down('w'))
+  const rolling = p=>wait(p,()=>+document.querySelector('#rivalSpeed').textContent>50)
+  await all(rolling)
+  if (third) await all(p=>wait(p,()=>+document.querySelector('#rivalSpeed2').textContent>50))
   await shot(host,'first-straight')
-  const speeds=await both(p=>p.evaluate(()=>({
-    local:+document.querySelector('#speed').textContent,
-    rival:+document.querySelector('#rivalSpeed').textContent,
-    gap:document.querySelector('#gap').textContent,
-    comparison:document.querySelector('#pace').textContent
-  })))
-  for (const {local,rival,gap,comparison} of speeds) {
+  const speeds=await all(p=>p.evaluate(trio=>{
+    const read=id=>document.getElementById(id).textContent
+    const row=suffix=>({
+      rival:+read('rivalSpeed'+suffix),gap:read('gap'+suffix),comparison:read('pace'+suffix)
+    })
+    return {local:+read('speed'),...row(''),second:trio?row('2'):undefined}
+  },!!third))
+  for (const speed of speeds) for (const {rival,gap,comparison} of [speed,speed.second].filter(Boolean)) {
+    const {local}=speed
     assert.ok(local>0 && rival>0 && gap)
     const difference=local-rival
     assert.equal(comparison,difference===0?'Same speed':Math.abs(difference)+' km/h '+(difference>0?'faster':'slower'))
@@ -213,27 +306,60 @@ export async function raceMenuTest(host, guest, {output, fullLap=false, viaLink=
     await wait(host,()=>duelTest.distance>700,90000)
     await shot(guest,'midlap')
   } else {
-    await host.evaluate(()=>{duelTest.cross=true})
-    await wait(host,()=>document.querySelector('#resultTitle').textContent==='Waiting for rival')
-    await guest.evaluate(()=>{duelTest.cross=true})
+    for (const [index,p] of pages.entries()) {
+      await p.evaluate(()=>{duelTest.cross=true})
+      if (index < pages.length-1) {
+        await wait(p,()=>document.querySelector('#resultTitle').textContent.startsWith('Waiting for rival'))
+        assert.equal(await host.isVisible('#rematch'),false)
+      }
+    }
+    await all(p=>p.keyboard.up('w'))
   }
-  await both(p=>wait(p,()=>/^(You win|Rival wins|Tie)$/.test(document.querySelector('#resultTitle').textContent),fullLap?150000:8000))
-  const result=await both(p=>p.innerText('#resultTitle'))
-  assert.ok(result.every(r=>r==='Tie')||result.includes('You win')&&result.includes('Rival wins'))
-  assert.equal(await guest.isVisible('#rematch'),false)
+  await all(p=>wait(p,()=>/^(You win|Rival wins|2nd place|3rd place|Tie)$/.test(document.querySelector('#resultTitle').textContent),fullLap?180000:10000))
+  const result=await all(p=>p.innerText('#resultTitle'))
+  const clocks=await all(p=>p.innerText('#time'))
+  const ordered=[...clocks].sort()
+  const titles=third?['You win','2nd place','3rd place']:['You win','Rival wins']
+  if (ordered[0]===ordered[1]) titles[0]='Tie'
+  assert.deepEqual(result,clocks.map(time=>titles[ordered.indexOf(time)]))
   const times=await host.innerText('#resultTimes')
-  await both(async p=>{
+  await all(async (p,index)=>{
+    assert.equal(await p.isVisible('#rematch'),index===0)
     assert.equal(await p.innerText('#progress'),'2045')
-    assert.ok((await p.innerText('#resultTimes')).includes(await p.innerText('#time')))
+    assert.deepEqual(await p.locator('#resultTimes b').allTextContents(),ordered)
     assert.equal(await p.evaluate(()=>Object.keys(localStorage).some(k=>k.includes('.tsukuba.'))),false,
       'Multiplayer result affected the solo records')
   })
   await shot(host,'finish')
   await host.click('#rematch')
-  await both(p=>wait(p,()=>document.querySelector('#result').hidden&&document.querySelector('#countdown').textContent))
+  await all(p=>wait(p,()=>document.querySelector('#result').hidden&&document.querySelector('#countdown').textContent))
+  if(third){
+    const pair = [host,guest]
+    await third.click('#leaveRace')
+    await Promise.all(pair.map(async p=>{
+      await wait(p,()=>document.querySelector('#gap2').textContent.includes('DNF'))
+      if (!fullLap) await p.keyboard.down('w')
+      await rolling(p)
+      assert.ok(await p.isVisible('#rivalSpeed'))
+      assert.equal(await p.isVisible('#result'),false)
+    }))
+    await shot(host,'two-remaining')
+    if (!fullLap) {
+      await Promise.all(pair.map(async p=>{
+        await p.keyboard.up('w')
+        await p.evaluate(()=>{duelTest.cross=true})
+        await wait(p,()=>document.querySelector('#resultTimes b:last-child') &&
+          document.querySelector('#resultTimes').textContent.includes('DNF') &&
+          !document.querySelector('#resultTimes').textContent.includes('Racing'))
+      }))
+      await host.click('#rematch')
+      await Promise.all(pair.map(p=>wait(p,()=>document.querySelector('#result').hidden &&
+        document.querySelector('#rival2').hidden && document.querySelector('#countdown').textContent)))
+    }
+  }
   await guest.click('#leaveRace')
   await wait(host,()=>document.querySelector('#resultTitle').textContent==='Race ended')
   await host.keyboard.press('Escape')
-  await both(p=>p.waitForSelector('#drive'))
-  return {mode:lan?'LAN':'WebRTC',viaLink,speeds,fullLap,result,times}
+  await all(p=>p.waitForSelector('#drive'))
+  return {mode,drivers:pages.length,viaLink,speeds,fullLap,result,times}
 }

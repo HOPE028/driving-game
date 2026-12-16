@@ -2,9 +2,17 @@
 
 The game ran in locally installed Chrome with an Apple M3 Metal renderer at a 1440 × 900 CSS viewport. These results describe this machine, build and workload. The game can reduce internal resolution to protect frame rate. Tests used a fresh browser profile.
 
+## Three-driver lobbies and automatic relay
+
+Three separate Chrome processes on the same Mac completed a standing-start 2,045 m race at 1280 × 720. One guest used an invite link and a direct connection. The other typed the same six digits and had no usable direct candidates, forcing the encrypted internet relay. All three screens placed the LaFerrari first (1:23.208), the Countach second (1:26.650) and the Aventador third (1:29.058). The rematch started with three drivers. One guest left and the other two continued with that guest shown as DNF.
+
+Shorter driving checks with simulated finish-line crossings covered the two-driver code-entry flow with forced fallback, three-driver WebRTC and three-driver LAN. Lobby and HUD screenshots were checked at desktop and compact sizes. A local HTTP server exhausted a socket buffer and truncated a model transfer during a repeat run. After adding bounded retries, a forced connection reset on the host’s first Aventador request recovered in the same lobby and all three cars finished the short run. The code and invite stay available to a ready pair until the host starts or the third driver joins.
+
+With direct routes blocked for every driver, each browser received all 13 test packets from each rival. The three scheduled starts differed by 3.4 ms on this machine. A separate mixed-connection test with one browser’s WebRTC API disabled confirmed the relay still worked. Another join attempt was rejected when three seats were occupied. Tests exercise the public services, but they cannot reproduce every combination of home routers or measure latency between distant players. See [the multiplayer harness](tests/multiplayer.mjs) and [connection details](MULTIPLAYER.md).
+
 ## Garage, multiplayer and 1080p endurance
 
-The four additional game models together use 25.54 MiB and 806,633 triangles, down from 110.60 MiB and 1,904,802 source triangles. Only the selected car and, when applicable, one rival load. In Chrome, two complete cycles through the garage returned to the same per-car geometry and texture counts. A separate loader test observed 72 decoded images across the five cars, each closed once during teardown. [Model checks](tests/fleet-models.test.js) verify the shipped GLBs and [the garage harness](tests/garage.mjs) checks paint, driving, camera changes and repeated swaps.
+The four additional game models together use 25.54 MiB and 806,633 triangles, down from 110.60 MiB and 1,904,802 source triangles. In that two-driver build, only the selected car and one rival loaded. In Chrome, two complete cycles through the garage returned to the same per-car geometry and texture counts. A separate loader test observed 72 decoded images across the five cars, each closed once during teardown. [Model checks](tests/fleet-models.test.js) verify the shipped GLBs and [the garage harness](tests/garage.mjs) checks paint, driving, camera changes and repeated swaps.
 
 All five cars completed standing-start digital-input laps in both clear and wet conditions. See [specifications and sound calibration](VEHICLES.md). Two Chrome processes on the same Mac completed a 2,045 m WebRTC race. Both reported the LaFerrari ahead of the Countach. Shorter runs on WebRTC and a local Node server checked the lobby, invalid invitations, simultaneous start, speed display, finish times, rematch, departure and isolation from solo records. Real-world router combinations remain untested. See [multiplayer checks](tests/multiplayer.mjs).
 
