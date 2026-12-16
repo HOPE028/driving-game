@@ -39,7 +39,7 @@
 }
 </script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23ff313b' d='M1 21L8 3h6L7 21zm9 0 7-18h6l-7 18z'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=mixer1">
+<link rel="stylesheet" href="style.css?v=flying1">
 <link rel="stylesheet" href="controls.css?v=combined1">
 <link rel="stylesheet" href="race-menu.css?v=combined1">
 <link rel="stylesheet" href="tracks.css?v=combined1">
@@ -63,7 +63,7 @@
   "./vehicle-view.js":"./vehicle-view.js?v=rivals2",
   "./optics.js":"./optics.js?v=combined1",
   "./scenery.js":"./scenery.js?v=combined1",
-  "./circuit.js":"./circuit.js?v=impact1",
+  "./circuit.js":"./circuit.js?v=flying1",
   "./effects.js":"./effects.js?v=combined1",
   "./surface-audio.js":"./surface-audio.js?v=mixer1",
   "./impact-audio.js":"./impact-audio.js?v=mixer1",
@@ -74,8 +74,8 @@
   "./motion.js":"./motion.js?v=rivals2",
   "./tire-plume.js":"./tire-plume.js?v=combined1",
   "./physics.js":"./physics.js?v=combined1",
-  "./session.js":"./session.js?v=impact1",
-  "./driving.js":"./driving.js?v=impact1",
+  "./session.js":"./session.js?v=flying1",
+  "./driving.js":"./driving.js?v=flying1",
   "./landmarks.js":"./landmarks.js?v=combined1",
   "./routes.js":"./routes.js?v=circuits1",
   "./tracks.js":"./tracks.js?v=combined1",
@@ -208,11 +208,13 @@
 </main>
 <main id="hud">
   <div class="time">
-    <div class="lap"><i></i> LAP <b id="lap">01</b><span id="aiPosition" hidden></span>
+    <div class="lap" id="approach" hidden><i></i><b id="toLine"></b> m to start</div>
+    <div class="lap" id="lapInfo"><i></i> LAP <b id="lap">01</b><span id="aiPosition" hidden></span>
       <span id="sectorStrip" hidden><span id="sector"></span><span id="sectorProgress" aria-hidden="true"><span></span></span></span>
     </div>
     <div id="time">0:00.000</div>
     <div class="record">BEST <b id="best">–:––.–––</b></div>
+    <div class="record" id="lineSpeed" hidden>Start <b id="entrySpeed"></b> km/h</div>
     <div class="record" id="lastLap" hidden>LAST <b id="lastTime"></b></div>
     <div id="paceLine" hidden><span id="paceTitle"></span><b id="sectorTime"></b><b id="paceDelta"></b></div>
     <table id="rivals" hidden aria-label="Running order and gap to the leader">
@@ -245,6 +247,10 @@
     <button id="leaveRace" data-action="garage" title="Leave race (Esc)" aria-label="Leave race" hidden><svg><use href="#close"/></svg></button>
     <button data-action="pause" title="Pause (Esc)" aria-label="Pause"><svg><use href="#pause"/></svg></button>
   </nav>
+  <div id="startCue" role="status" aria-atomic="true" hidden>
+    <strong id="startCount"></strong>
+    <span id="startPrompt"></span>
+  </div>
   <div id="duel" hidden>
     <div id="countdown" role="status"></div>
     <div id="result" hidden>
@@ -441,6 +447,7 @@
       <dt>Restart and repair</dt><dd><kbd>R</kbd></dd>
       <dt>Pause</dt><dd><kbd>Esc</kbd></dd>
     </dl>
+    <p>In time trials the car drives itself through 3–2–1. Take control at GO and build speed. Timing and recording begin when you cross the line.</p>
     <p>Pause a solo run to watch the current or last lap. Open Lap times to replay a saved best. Press C to change the replay camera.</p>
     <p>Turn into a corner and tap Space to break rear grip. Release the handbrake, steer into the slide and ease back onto the throttle.</p>
     <div id="hardware"></div>
@@ -497,6 +504,6 @@
   <p id="rotateHint">Turn your device sideways to play. If the screen stays upright, turn off rotation lock.</p>
   <button id="landscapeButton" class="primary">Go landscape</button>
 </dialog>
-<script type="module" src="main.js?v=mixer1"></script>
+<script type="module" src="main.js?v=flying1"></script>
 </body>
 </html>

@@ -46,8 +46,9 @@ export async function endurance(page,{car=0,trackId='tsukuba',rain=false,windows
       calls+=info.render.calls
       triangles+=info.render.triangles
       info.reset()
-      if(t.ticks>=lastTicks+10||t.ticks<lastTicks){
-        lastTicks=t.ticks
+      const ticks=t.approachTicks??t.ticks
+      if(ticks>=lastTicks+10||ticks<lastTicks){
+        lastTicks=ticks
         const aim=track.sample(s+4+c.speed*.65)
         const error=Math.sin(Math.atan2(c.x-aim.x,c.z-aim.z)-c.yaw)
         let target=c.wetness&&track.length>5000?50:80

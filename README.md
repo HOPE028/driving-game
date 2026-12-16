@@ -1,6 +1,6 @@
 # Velocity
 
-[Play in a WebGL 2 browser](https://hope028.github.io/driving-game/?v=mixer1). Choose a Nissan GT-R NISMO, Ferrari LaFerrari, Lamborghini Countach LPI 800-4, Lamborghini Aventador SVJ or Porsche 911 GT3 RS. Race your ghost, six AI drivers or up to two friends on one of four circuits.
+[Play in a WebGL 2 browser](https://hope028.github.io/driving-game/?v=flying1). Choose a Nissan GT-R NISMO, Ferrari LaFerrari, Lamborghini Countach LPI 800-4, Lamborghini Aventador SVJ or Porsche 911 GT3 RS. Race your ghost, six AI drivers or up to two friends on one of four circuits.
 
 **Noncommercial car assets.** See [credits, source links, modifications and license terms](CREDITS.md) before using the models. Redistribution rights are unresolved for the GT-R's Assoluto Racing source, the Aventador interior and the Porsche's CSR2 base. The Aventador exterior carries a noncommercial restriction. The Ferrari and Porsche adaptations carry ShareAlike terms.
 
@@ -8,7 +8,9 @@
 
 For a local session, run `python3 -m http.server 8085 --bind 127.0.0.1` from the project root and open [localhost](http://127.0.0.1:8085/). You can also use `npm start` or double-click `Play.command` on macOS. Keep the server running. The game includes the runtime libraries and models. No package installation or Blender export is needed.
 
-Use **Change car** or the adjacent arrows to select a model. The game remembers your last selection and the paint for each car. Drag the car in the garage to orbit it, scroll to zoom, choose a paint finish and click the weather control to switch between clear skies and rain. The sliders button opens settings. Select **Drive** or press **W** to launch. The lap clock starts at the first pedal input.
+Use **Change car** or the adjacent arrows to select a model. The game remembers your last selection and the paint for each car. Drag the car in the garage to orbit it, scroll to zoom, choose a paint finish and click the weather control to switch between clear skies and rain. The sliders button opens settings.
+
+**Flying start.** Select **Drive** or press **W**. The car drives itself at about 72 km/h through **3–2–1**. Take control at **GO** with 310–360 m to the line, depending on the circuit. At Tsukuba, prepare for the long right turn. The clock, ghost and replay start when you cross the line. You carry your speed into lap one, and the display shows your crossing speed for three seconds.
 
 **Sound mixer.** Select the arrow beside the speaker in the garage or on the track to adjust the mix while you listen. The speaker itself mutes or restores sound without changing your levels. You can also find the mixer in **Driving settings**. Master controls everything. The other sliders adjust lobby music, engine, rain and wind, tires and road noise (including screech), and impacts and scrapes. This browser remembers your levels. **Reset levels** restores the defaults.
 
@@ -52,7 +54,7 @@ The fastest valid total time wins. The leaderboard below the timer shows live po
 | Auto / manual | M | Driving settings |
 | Cycle chase, cockpit, hood and high chase | C | Y |
 | Look behind (hold) | V | Right stick click (R3) |
-| Restart from grid and repair | R | View |
+| Restart run and repair | R | View |
 | Pause | Esc or P | Menu |
 | Controls | H | Pause menu |
 
@@ -94,7 +96,7 @@ Times stay in this browser profile on this device. The local server and the publ
 
 ### Watch a solo replay
 
-Drive for a few seconds, then open **Pause → Watch replay**. After you cross the line, the viewer starts on the last lap. Use the lap selector to switch to your lap in progress. Both include recorded speed, gear, gas and brake levels. You can review an invalid lap until the next crossing. Restarting or returning to the garage clears these recordings.
+Once the lap clock starts, open **Pause → Watch replay**. After you finish a lap, the viewer starts on the last lap. Use the lap selector to switch to your lap in progress. Both include recorded speed, gear, gas and brake levels. You can review an invalid lap until the next crossing. Restarting or returning to the garage clears these recordings.
 
 **Lap times** in the garage or pause menu also lets you replay the clear or rainy personal best for the selected car and circuit when a complete ghost is available. These older recordings only contain position and heading, so the viewer estimates speed from the path and hides the gear and pedal readings.
 

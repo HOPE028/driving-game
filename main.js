@@ -215,7 +215,7 @@ function warmup(){
   // Warm the road and smoke programs under the loading screen. Switching
   // from the material preview should not hitch the first use of Space.
   renderer.toneMapping=T.NoToneMapping
-  game.start(prefs)
+  game.start(prefs,{warmup:true})
   game.step(0,{})
   world.tires.prepare()
   if(!game.cockpit)view.exhaust?.prepare()
@@ -346,7 +346,7 @@ function openPanel(id,condition){
     const ready=!!(game.trial.lastRecording||game.trial.canReplay)
     el('watchReplay').hidden=!!ai
     el('watchReplay').disabled=!ready
-    el('watchReplay').title=ready?'Watch this run':'Drive to record a lap'
+    el('watchReplay').title=ready?'Watch this run':'Cross the start line to begin recording'
   }
   for(const e of menu.querySelectorAll(':scope > section'))e.hidden=e.id!==id+'Panel'
   if(!menu.open)menu.showModal()
@@ -405,6 +405,7 @@ function action(name){
     applySettings();notify(el('camera').selectedOptions[0].text)
   }
   if(name==='transmission'||name==='up'||name==='down'){
+    if(game.trial.countdown>0)return
     if(name==='transmission')c.toggleManual()
     else if(c.shift(name==='up'?1:-1))nextTelemetry=0
     prefs.transmission=c.manual?'manual':'auto'
@@ -578,8 +579,34 @@ function ticks(pad){
   mobile?.apply(input)
   return input
 }
+function flyingStartHud(trial){
+  const {countdown}=trial,approaching=countdown!==null
+  const approach=el('approach')
+  if(approach.hidden===approaching){
+    approach.hidden=!approaching
+    el('lapInfo').hidden=approaching
+  }
+  if(approaching)label('toLine',Math.ceil(-trial.distance))
+  const cue=el('startCue'),showCue=approaching&&countdown>-.9
+  if(cue.hidden===showCue)cue.hidden=!showCue
+  if(showCue){
+    const go=countdown<=0,text=go?'GO':String(Math.ceil(countdown))
+    const count=el('startCount')
+    if(count.textContent!==text){
+      cue.classList.toggle('go',go)
+      label('startCount',text)
+      label('startPrompt',go?'Take control':'Auto drive')
+      if(!reducedMotion.matches)count.animate([{scale:'1.16',opacity:.6},{}],{duration:200,easing:'ease-out'})
+    }
+  }
+  // Keep the speed from the crossing visible while the live gauge climbs.
+  const showSpeed=!trial.duel&&!approaching&&trial.lap===1&&trial.elapsed<3
+  if(el('lineSpeed').hidden===showSpeed)el('lineSpeed').hidden=!showSpeed
+  if(showSpeed)label('entrySpeed',Math.round(trial.telemetry[0].speed*3.6))
+}
 function hud(now){
   const {car:c,trial:t}=game
+  flyingStartHud(t)
   label('lap',t.duel?Math.min(t.lap,t.raceLaps)+' / '+t.raceLaps:String(t.lap).padStart(2,'0'))
   label('time',lapTime(race.active?Math.max(0,(now-race.deadline)*.001):ai?t.raceElapsed:t.elapsed))
   label('progress',t.raceFinished?world.track.length:Math.floor(Math.max(0,Math.min(world.track.length,t.distance))))
@@ -587,7 +614,7 @@ function hud(now){
   const hideLast=t.lastLap===null
   if(el('lastLap').hidden!==hideLast)el('lastLap').hidden=hideLast
   if(t.lastLap)label('lastTime',lapTime(t.lastLap))
-  paceHud(t,prefs.showPace&&!race.active,label)
+  paceHud(t,prefs.showPace&&!race.active&&t.approachTicks===null,label)
   label('speed',Math.round(c.speed*3.6))
   const gear=el('gearNum'),number=c.gear<0?'R':String(c.gear)
   if(gear.textContent!==number){
@@ -624,7 +651,7 @@ function hud(now){
   label('status',t.wrong?'Wrong way':c.drifting?'Drift  '+Math.round(Math.abs(c.driftAngle)*180/Math.PI)+'°':c.handbrake>.5?'Handbrake':t.raceInvalid?'Race invalid · Wrong way':t.invalid?'Lap invalid · Wrong way':skid)
   if(showUntil&&now>showUntil)notify('')
   driver.setAttribute('cx',-c.z);driver.setAttribute('cy',c.x)
-  const hints=ai||race.active||t.lap!==1||t.elapsed>=4?'off':t.running?'driving':'ready'
+  const hints=t.countdown===null||t.countdown<=-4?'off':t.countdown>0?'ready':'driving'
   if(hudPanel.dataset.hints!==hints){
     hudPanel.dataset.hints=hints
     syncTips()

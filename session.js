@@ -9,6 +9,10 @@ export const stepSize=1/120
 export const cadence=12
 const recordingTicks=900/stepSize
 const wrongWayMetres=3
+// Hand over on a straight with roughly a third of a kilometre left.
+// Leave room for Tsukuba's turn-in and clear Eifelring's left-hander.
+const runUpMetres={tsukuba:360,eifel:310,monza:330,bahrain:310}
+const rollingSpeed=20, countdownSeconds=3
 
 // Ghosts and the replay viewer use the same 10 Hz path. A finish or a
 // pause can fall between samples, so the last interval may be shorter.
@@ -59,6 +63,27 @@ export class TimeTrial {
     this.reset(raceLaps!==undefined,raceLaps)
   }
   reset(duel=false,raceLaps=defaultLaps){
+    this.resetTiming(duel,raceLaps)
+    this.car.reset()
+    this.road=this.track.locate(0,0)
+    this.record()
+  }
+  startFlyingLap(){
+    this.resetTiming(false)
+    const {car:c,track}=this
+    const runUp=runUpMetres[track.id??'tsukuba']??330
+    const p=track.sample(-runUp-rollingSpeed*countdownSeconds)
+    c.reset(p.x,p.z,Math.atan2(-p.nz,p.nx))
+    c.speed=c.forwardSpeed=rollingSpeed
+    c.vx=p.nz*rollingSpeed;c.vz=-p.nx*rollingSpeed
+    c.gear=2;c.rpm=c.roadRpm(c.gear)
+    this.road=track.locate(c.x,c.z)
+    this.sampleTires()
+    this.distance=this.road.s-track.length
+    this.approachTicks=0
+    this.running=true
+  }
+  resetTiming(duel,raceLaps){
     if(duel&&!validLaps(raceLaps))
       throw new RangeError('Choose a race length of 1 to 99 laps.')
     this.duel=duel
@@ -66,8 +91,7 @@ export class TimeTrial {
     this.raceLaps=duel?raceLaps:Infinity
     this.completedTicks=0
     this.hadInvalidLap=false
-    this.car.reset()
-    this.road=this.track.locate(0,0)
+    this.approachTicks=null
     // A side-by-side grid start uses a shared wall clock. Keep it out of
     // the solo leaderboard and avoid building a second ghost during a duel.
     const saved=duel?{times:[],frames:[]}:this.records.read(this.car.wetness)
@@ -76,9 +100,11 @@ export class TimeTrial {
     this.pace=duel?null:new Pace(this.track,this.best,this.ghost,cadence*stepSize)
     this.lap=1;this.running=false;this.elapsed=0;this.distance=0;this.ticks=0;this.lastLap=null
     this.lastRecording=null
-    this.frames=[];this.telemetry=[];this.record()
+    this.frames=[];this.telemetry=[]
     this.invalid=false;this.wrong=false;this.backtrack=0
   }
+  // Signed seconds to handoff on the simulation clock. Null once timed.
+  get countdown(){return this.approachTicks===null?null:countdownSeconds-this.approachTicks*stepSize}
   get raceFinished(){return this.lap>this.raceLaps}
   get raceElapsed(){return (this.completedTicks+this.ticks)*stepSize}
   get raceDistance(){
@@ -102,7 +128,7 @@ export class TimeTrial {
     return {duration,ticks,lap,invalid,frames,telemetry,wet:!!this.car.wetness}
   }
   replay(out,ticks=this.ticks){
-    if(!this.running||ticks*stepSize>this.best)return false
+    if(!this.running||this.approachTicks!==null||ticks*stepSize>this.best)return false
     return samplePath(this.ghost,ticks,Math.round(this.best/stepSize),out)>=0
   }
   sampleTires(){
@@ -139,6 +165,14 @@ export class TimeTrial {
       return false
     }
     this.running=true
+    if(this.countdown>0){
+      // Follow the centreline using the same tires, drivetrain and suspension
+      // as the driver. Held controls take effect on the first tick after GO.
+      const aim=this.track.sample(prev.s+16)
+      const error=Math.atan2(c.x-aim.x,c.z-aim.z)-c.yaw
+      input={steer:Math.max(-1,Math.min(1,4*Math.sin(error))),
+        throttle:Math.max(0,Math.min(1,.15+.46*(rollingSpeed-c.speed)))}
+    }
     // Resolve the uphill tangent along the nose, including when reversing
     // or spun around. The grid and flat circuits take the original path.
     const grade=prev.grade ? prev.grade*(prev.nx*Math.cos(c.yaw)-prev.nz*Math.sin(c.yaw)) : 0
@@ -187,12 +221,24 @@ export class TimeTrial {
     // gear. Ignore a brief rollback or a sliding car facing the wrong way.
     const along=c.vx*r.nz-c.vz*r.nx
     this.wrong=c.speed>2&&along<-1.5
+    const crossed=prev.s>L-.99&&r.s<1
+    if(this.approachTicks!==null){
+      this.approachTicks++
+      if(crossed&&this.distance>=-.001){
+        // This crossing is the start sample of lap one, never a finish.
+        // Keep the sub-metre overshoot and the entire live vehicle state.
+        this.approachTicks=null
+        this.distance=r.s
+        this.record()
+      }
+      return
+    }
     this.backtrack=Math.max(0,this.backtrack-along*stepSize)
     if(this.backtrack>=wrongWayMetres)this.invalid=true
     this.ticks++;this.elapsed=this.ticks*stepSize
     if(!this.invalid)this.pace?.advance(this.distance,ds,this.elapsed,stepSize)
     if(this.ticks%cadence===0)this.record()
-    if(this.distance>=L-.001&&prev.s>L-.99&&r.s<1){
+    if(this.distance>=L-.001&&crossed){
       // Count the crossing tick even for an invalid lap. Convert to seconds
       // once across the full race so intermediate laps cannot add rounding.
       this.completedTicks+=this.ticks

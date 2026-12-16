@@ -89,8 +89,13 @@ function surface(b) {
     const xs=centerline.map(p=>p.x),zs=centerline.map(p=>p.z);
     const l=Math.min(...xs)-850,r=Math.max(...xs)+850;
     const f=Math.min(...zs)-850,h=Math.max(...zs)+850;
-    b.grass.quad([l,-.032,h],[r,-.032,h],[r,-.032,f],[l,-.032,f],
-      0xffffff,[0,0,(r-l)/12,(h-f)/12]);
+    // A single kilometre-scale triangle can lose enough depth precision to
+    // cover the road and timing line on software WebGL. Keep one draw call.
+    const tile=96;
+    for(let x=l;x<r;x+=tile)for(let z=h;z>f;z-=tile){
+      b.grass.quad([x,-.032,z],[x+tile,-.032,z],[x+tile,-.032,z-tile],[x,-.032,z-tile],
+        0xffffff,[0,0,tile/12,tile/12]);
+    }
   }
   const N=centerline.length, repeats=Math.round(length/15), deposits=Math.round(length/54);
   // Follow the inside of bends with a continuous dark racing line.

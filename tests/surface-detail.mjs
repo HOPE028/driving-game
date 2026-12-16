@@ -37,11 +37,13 @@ export async function surfaceDetailTest(page, {output}={}) {
       await page.evaluate(({s,lateral})=>{
         const {car,world,ride,trial}=surfaceGame
         const p=world.track.sample(s)
+        // Start each surface probe from rest without the countdown driver.
+        trial.reset()
         car.reset(p.x+p.nx*lateral,p.z+p.nz*lateral,p.yaw)
         trial.road=world.track.locate(car.x,car.z)
         trial.distance=s
-        trial.running=false
         ride.followYaw=p.yaw
+        surfaceGame.pose.capture(car,ride)
         world.tires.reset()
       },{s,lateral})
       await page.keyboard.down('w')

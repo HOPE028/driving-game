@@ -3,45 +3,57 @@ import {minimapTest} from './minimap.mjs'
 // Optional integration check. Requires a local server and an existing Playwright.
 // Run in a fresh browser context. Inputs are digital keyboard events. No
 // telemetry or test hooks are exposed by the game.
-export async function lapTest(p,{rain=false,output='screenshots',excursion=false}={}){
-  const key=p.keyboard
-  const shot=title=>output&&p.screenshot({path:output+'/'+title+(rain?'-wet':'')+'.png'})
-  await p.waitForSelector('#drive',{timeout:15000})
-  await p.waitForTimeout(420)
-  if(!rain)await shot('garage')
-  if(rain)await p.click('#weather')
-  await p.evaluate(async excursion=>{
+async function installLapDriver(p,{excursion=false,watchGhost=false}={}){
+  await p.evaluate(async ({excursion,watchGhost})=>{
     const {Driving}=await import('./driving.js'),track=await import('./layout.js')
     const step=Driving.prototype.step, down=new Set()
-    const status=window.lapTest={started:0,distance:0,peak:0,frames:0,delays:[],off:0,lap:0,onGrass:false}
+    const status=window.lapTest={cues:[],started:0,distance:0,peak:0,frames:0,delays:[],off:0,lap:0,onGrass:false}
     const getKey=(code,on)=>{
       if(on===down.has(code))return
       if(on)down.add(code);else down.delete(code)
       window.dispatchEvent(new KeyboardEvent(on?'keydown':'keyup',{code,bubbles:true}))
     }
-    let prev=0,ticks=-1
+    let prev=0,lastTicks=-8
     Driving.prototype.step=function(dt,input){
       step.call(this,dt,input)
       const {car:c,trial:t}=this
       if(!t.running)return
-      const now=performance.now()
-      if(!status.started)status.started=now
-      if(prev)status.delays.push(now-prev)
-      prev=now
-      status.frames++
-      status.distance=t.distance
-      status.lap=t.lap
-      status.peak=Math.max(status.peak,c.speed*3.6)
-      status.off=Math.max(status.off,Math.abs(t.road.lateral)/t.road.halfWidth)
-      if(c.tireContacts.every(tire=>tire?.surface==='grass'))status.onGrass=true
+      if(t.approachTicks!==null){
+        const cue=document.getElementById('startCount').textContent
+        if(!document.getElementById('startCue').hidden&&cue!==status.cues.at(-1))status.cues.push(cue)
+        if(t.elapsed||t.ticks||t.canReplay||this.ghost.group.visible||
+            document.getElementById('time').textContent!=='0:00.000')status.earlyStart=true
+      }else{
+        const now=performance.now()
+        if(!status.started){
+          status.started=now
+          status.entrySpeed=Math.round(t.telemetry[0].speed*3.6)
+        }
+        if(prev)status.delays.push(now-prev)
+        prev=now
+        status.frames++
+        status.distance=t.distance
+        status.lap=t.lap
+        status.peak=Math.max(status.peak,c.speed*3.6)
+        status.off=Math.max(status.off,Math.abs(t.road.lateral)/t.road.halfWidth)
+        if(c.tireContacts.every(tire=>tire?.surface==='grass'))status.onGrass=true
+        if(watchGhost && this.ghost.group.visible && this.ghost.material.opacity>0 &&
+            Math.hypot(this.pose.car.x-this.replay.x,this.pose.car.z-this.replay.z)<1){
+          status.savedGhostSeen=true
+          for(const code of down)getKey(code,false)
+          Driving.prototype.step=step
+          return
+        }
+      }
       if(t.lap===2){
-        if(!status.best){status.best=t.best;status.end=now;status.n=status.delays.length;status.invalid=t.ghost.length===0}
+        if(!status.best){status.best=t.best;status.end=prev;status.n=status.delays.length;status.invalid=t.ghost.length===0}
         getKey('KeyW',false);getKey('KeyS',c.speed>.65);getKey('KeyD',false);getKey('KeyA',false)
         status.visible=this.ghost.group.visible;return
       }
-      const s=t.road.s
-      if(t.ticks<ticks+8)return
-      ticks=t.ticks
+      // Steer through the final bend before the lap clock starts.
+      const s=t.road.s,ticks=t.approachTicks??t.ticks
+      if(ticks>=lastTicks&&ticks<lastTicks+8)return
+      lastTicks=ticks
       const aim=track.sample(s+4+c.speed*.67)
       // Drive out onto the left verge of the back straight, then rejoin.
       if(excursion&&s>1290&&s<1510){
@@ -60,10 +72,23 @@ export async function lapTest(p,{rain=false,output='screenshots',excursion=false
       getKey('KeyA',error>.027)
       getKey('KeyD',error<-.027)
     }
-  },excursion)
-  await p.click('#drive');await p.mouse.move(500,420);await p.waitForTimeout(1200);await shot('starting-grid')
+  },{excursion,watchGhost})
+}
+
+export async function lapTest(p,{rain=false,output='screenshots',excursion=false}={}){
+  const shot=title=>output&&p.screenshot({path:output+'/'+title+(rain?'-wet':'')+'.png'})
+  await p.waitForSelector('#drive',{timeout:15000})
+  await p.waitForTimeout(420)
+  if(!rain)await shot('garage')
+  if(rain)await p.click('#weather')
+  await installLapDriver(p,{excursion})
+  await p.click('#drive');await p.mouse.move(500,420);await p.waitForTimeout(1200);await shot('rolling-start')
   await minimapTest(p)
-  await key.down('w')
+  await p.waitForFunction(()=>lapTest.started&&!document.getElementById('lineSpeed').hidden,null,{timeout:45000})
+  const {cues,entrySpeed,earlyStart}=await p.evaluate(()=>lapTest)
+  if(earlyStart)throw Error('Timing or ghost started before the line')
+  if(cues.join()!=='3,2,1,GO')throw Error('Unexpected rolling countdown: '+cues)
+  if(!entrySpeed||Number(await p.textContent('#entrySpeed'))!==entrySpeed)throw Error('Wrong start speed')
   for (const n of [213,548,795,1240,1390,1502,1702,2000,2045]){
     await p.waitForFunction(d=>lapTest.distance>d||lapTest.lap===2,n,{timeout:38000})
     console.log(await p.evaluate(()=>[lapTest.distance,lapTest.peak,lapTest.off,document.querySelector('#time').innerText]))
@@ -98,26 +123,12 @@ export async function lapTimesTest(p,options={}){
     if(options.output)await p.screenshot({path:options.output+'/'+menu+'-times.png'})
   }
   await p.keyboard.press('Escape')
-  await p.evaluate(async()=>{
-    const {Driving}=await import('./driving.js')
-    const step=Driving.prototype.step
-    Driving.prototype.step=function(dt,input){
-      step.call(this,dt,input)
-      if(this.ghost.group.visible && this.ghost.material.opacity>0 &&
-          Math.hypot(this.pose.car.x-this.replay.x,this.pose.car.z-this.replay.z)<1){
-        window.savedGhostSeen=true
-        Driving.prototype.step=step
-      }
-    }
-  })
+  // Repeat the approach and verify the saved ghost while it still overlaps the car.
+  await installLapDriver(p,{watchGhost:true})
   await p.click('#drive')
   await p.waitForFunction(time=>document.querySelector('#best').innerText===time,last,{timeout:4000})
-  // The saved ghost should be visible before it clears the player's car.
-  await p.keyboard.down('Space')
-  await p.keyboard.down('w')
-  await p.waitForFunction(()=>window.savedGhostSeen,null,{timeout:4500})
-  await p.keyboard.up('w')
-  await p.keyboard.up('Space')
+  await p.waitForFunction(()=>lapTest.savedGhostSeen,null,{timeout:45000})
+  if(await p.evaluate(()=>lapTest.earlyStart))throw Error('Saved ghost or clock started before the line')
   return result
 }
 
@@ -135,8 +146,13 @@ export async function speedTest(p) {
     Driving.prototype.step = function(dt, input) {
       const {car:c, trial} = this
       if (!prev) {
+        // Isolate the straight-line calibration from the solo approach.
+        trial.reset()
+        this.ride.followYaw = c.yaw
+        this.pose.capture(c, this.ride)
         c.manual = true
         c.gear = 3
+        c.speed = c.forwardSpeed = target
         c.vz = -target
         c.rpm = c.rpmPerMps(3) * target
         c.throttle = .116
@@ -173,18 +189,21 @@ export async function speedTest(p) {
   return {min, max, seconds, wallSeconds, error}
 }
 
-// Coast in first so automatic shifts can't mask a keyboard binding.
+// Coast in second after handoff so automatic shifts can't mask a binding.
 async function checkShifts(p, up, down, unusedUp, unusedDown) {
   await p.click('#drive', {timeout:30000})
-  await p.keyboard.down('w')
-  await p.waitForFunction(() => Number(document.querySelector('#speed').innerText) >= 20)
-  await p.keyboard.up('w')
-  const steps = [[unusedUp,'1 AT'], [up,'2 MT'], [unusedDown,'2 MT'], [down,'1 MT'], ['m','1 AT']]
+  await p.waitForSelector('#hud[data-hints=driving]')
+  const steps = [[unusedUp,'2 AT'], [up,'3 MT'], [unusedDown,'3 MT'], [down,'2 MT'], ['m','2 AT']]
   for (const [key, expected] of steps) {
     await p.keyboard.press(key.toLowerCase())
-    // Read the next HUD update even for keys that should do nothing.
-    const actual = await p.evaluate(() => new Promise(resolve => requestAnimationFrame(() =>
-      resolve(['gearNum','auto'].map(id => document.getElementById(id).innerText).join(' ')))))
+    // Wait through one 30 ms HUD refresh even for keys that should do nothing.
+    const actual = await p.evaluate(() => new Promise(resolve => {
+      const start = performance.now()
+      requestAnimationFrame(function read(now) {
+        if (now-start < 30) return requestAnimationFrame(read)
+        resolve(['gearNum','auto'].map(id => document.getElementById(id).innerText).join(' '))
+      })
+    }))
     if (actual !== expected) throw Error(`Pressed ${key}, expected ${expected}, saw ${actual}`)
     if (key === up && await p.textContent('#notice') !== `Manual · ${up} up / ${down} down`)
       throw Error('Manual shift notice disagrees with the keyboard settings')

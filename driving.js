@@ -111,17 +111,20 @@ export class Driving {
     this.ghost.group.children[0].geometry.dispose()
     for(const mesh of this.ghost.group.children)mesh.material.dispose()
   }
-  start(options){
+  start(options,{warmup=false}={}){
     const {scene,track,tires,weather}=this.world
-    // The grid coordinates are shared, but the scenery behind the car changes.
+    // Grid starts and solo approaches have different scenery behind the car.
     this.world.rear.invalidate()
     this.car.wetness=options.rain?1:0
     this.duel=!!options.duel
-    this.trial.reset(this.duel,options.raceLaps);this.view.reset();tires.reset();this.fire.reset()
+    if(this.duel||warmup)this.trial.reset(this.duel,options.raceLaps)
+    else this.trial.startFlyingLap()
+    this.view.reset();tires.reset();this.fire.reset()
     scene.add(this.view.root,this.shadow,this.ghost.group)
     this.view.driving(true)
     this.shadow.material.opacity=options.rain?.54:.76
     this.ride=new RideMotion()
+    this.ride.followYaw=this.car.yaw
     this.pose=new RenderPose(this.car,this.ride)
     this.accumulator=0
     this.ghost.group.visible=false
@@ -171,7 +174,7 @@ export class Driving {
       this.ride.step(this.car,trial.road,track,chaseDistance,stepSize)
     }
     // Never interpolate a grid placement or freeze just short of the line.
-    const started=trial.ticks>0||trial.completedTicks>0
+    const started=trial.duel?trial.ticks>0||trial.completedTicks>0:trial.running
     const fraction=started&&!trial.raceFinished?this.accumulator/stepSize:1
     pose.sample(this.car,this.ride,fraction)
     const {car,ride}=pose

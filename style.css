@@ -96,7 +96,16 @@ footer{bottom:calc(var(--gutter)*1.15);border-top:1px solid #ffffff36;padding-to
 #time{margin:4px 0;font-weight:bold;font-family:Arial,sans-serif;font-size:clamp(28px,2.7vw,56px);letter-spacing:.005em;font-style:italic}
 .record{font-size:11px}
 .record b{font-size:15px;letter-spacing:.04em}
-#lastLap{margin-top:4px;color:#dae2ea}
+#lastLap,#lineSpeed{margin-top:4px;color:#dae2ea}
+#lineSpeed b{color:#75f4d0}
+#startCue{position:absolute;top:25%;left:50%;transform:translate(-50%,-50%);text-align:center;pointer-events:none;font-style:italic}
+#startCount{display:block;font-size:clamp(46px,12vh,132px);line-height:1;font-weight:1000;text-shadow:0 3px 18px #08122199}
+#startPrompt{display:block;margin-top:.4em;padding:.55em 1em;background:#0a111edd;border-left:4px solid var(--red);border-radius:2px;font-size:clamp(10px,1.5vh,16px);font-weight:700;letter-spacing:.14em;text-transform:uppercase;white-space:nowrap}
+#startCue.go{color:#95ffbe}
+#startCue.go #startPrompt{border-color:currentColor}
+@media(max-width:900px),(max-height:550px){
+  #startCue:not([hidden])~#notice{visibility:hidden}
+}
 #hud nav{right:var(--edge);top:var(--base);gap:7px}
 #hud nav button{background:#0c142467;color:#fff;backdrop-filter:blur(6px)}
 #hud nav button:hover{background:#0c1424a8}
