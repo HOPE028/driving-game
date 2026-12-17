@@ -1,5 +1,6 @@
 import {lampInserts,lacquer,makePlate,mirrorGlass} from './optics.js'
 import * as T from 'three'
+import {lamborghiniCabin} from './lamborghini-cabin.js'
 import {prepareR35} from './supplied-car.js'
 import {exhaustEffects} from './exhaust.js'
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js'
@@ -52,44 +53,10 @@ export function environment(renderer,studio) {
   return result.texture
 }
 
-// The supplied Countach had a closed-off interior. This small display fits the
-// new instrument binnacle and shares the simulation's actual gear, rpm and speed.
-function countachDisplay(model,redline){
-  const canvas=document.createElement('canvas')
-  canvas.width=384;canvas.height=128
-  const ctx=canvas.getContext('2d'),map=new T.CanvasTexture(canvas)
-  map.colorSpace=T.SRGBColorSpace
-  map.generateMipmaps=false;map.minFilter=T.LinearFilter
-  const panel=new T.Mesh(new T.PlaneGeometry(.274,.095),new T.MeshBasicMaterial({map,toneMapped:false}))
-  panel.name='Interior_Cluster'
-  panel.position.set(.331,.749,.486);panel.rotation.y=Math.PI
-  model.add(panel)
-  let next=0,gear
-  return car=>{
-    const time=performance.now()
-    if(time<next&&gear===car.gear)return
-    gear=car.gear;next=time+65
-    ctx.fillStyle='#080d14';ctx.fillRect(0,0,384,128)
-    ctx.textAlign='center'
-    for(let i=0;i<36;i++){
-      ctx.fillStyle=car.rpm/redline<(i+1)/36?'#28313b':i>30?'#fc3538':'#ffc764'
-      ctx.fillRect(12+10*i,7,8,21)
-    }
-    ctx.font='italic 800 72px Arial'
-    ctx.fillStyle='#f4f8ff';ctx.fillText(Math.round(car.speed*3.6),190,92)
-    ctx.fillStyle='#ffbf53';ctx.fillText(gear<0?'R':gear,63,94)
-    ctx.font='600 21px Arial'
-    ctx.fillStyle='#adbfce';ctx.fillText('km/h',190,116);ctx.fillText('RPM',312,95)
-    ctx.fillStyle='#f4f8ff';ctx.fillText(Math.round(car.rpm/10)*10,312,66)
-    map.needsUpdate=true
-  }
-}
-
 // Place a working rev counter on the instrument panel.
 // All dimensions are measured in the cockpit's local frame.
 const dialProfiles={
   laferrari:[.334,.732,.876,.049,.104],
-  aventador:[.363,.691,.729,.093,.138],
   gt3rs:[.340,.853,.475,.113,.089],
   s13:[-.35,.831,.485,.244,.133]
 }
@@ -178,7 +145,7 @@ export async function loadVehicle(spec,mirrorMap,data) {
   const feed={tex:{value:mirrorMap},drive:{value:0}}
   const root=new T.Group(), body=new T.Group(), mats={},panels=[],cabin=[]
   root.add(body);body.add(model);model.rotation.y=Math.PI
-  const display=spec.id==='countach'?countachDisplay(model,spec.redline):dialProfiles[spec.id]?dial(model,spec):null
+  const display=dialProfiles[spec.id]?dial(model,spec):null
   const mirrors=[]
   const liveMirror=spec.rig!=='sketchfab-r35'&&mirrorMap?new T.MeshBasicMaterial({map:mirrorMap,color:0xc0cede,side:T.DoubleSide}):null
   let stopping
@@ -240,19 +207,29 @@ export async function loadVehicle(spec,mirrorMap,data) {
   }
   const tach=gauge('Interior_12',-.366,.922,.411)
   const speedo=gauge('Interior_6',-.28,.918,.41)
-  let cockpit=false,onTrack=false
+  // The lightweight GLB interiors stay in the garage and in remote cars.
+  // Build close-up parts once, during the player's cockpit warm-up.
+  const lambo=spec.id==='countach'||spec.id==='aventador'
+  // The Countach exterior export includes opaque side walls inside the doors.
+  const liners=spec.id==='countach'?chassis.getObjectByName('Body_Trim'):null
+  let cockpit=false,onTrack=false,detail
   const updateLOD=()=>{
     // Wheels are below the cabin sill. Their rotation still advances
     // during cockpit laps, ready for the next switch to chase view.
     for(const {hub} of wheels)hub.visible=!cockpit
     // Keep seats, trim and the dashboard visible through tinted glass in chase.
-    for(const item of cabin)item.visible=!onTrack||cockpit||['Interior_24','Interior_26','Interior_30','Interior_Seats'].includes(item.name)
+    for(const item of cabin){
+      const replaced=detail&&(spec.id==='countach'||item.name.startsWith('Steer_')||item.name==='Interior_28')
+      item.visible=cockpit?!replaced:!onTrack||['Interior_24','Interior_26','Interior_30','Interior_Seats'].includes(item.name)
+    }
+    if(liners)liners.visible=!cockpit
+    if(detail)detail.dash.visible=detail.wheel.visible=cockpit
   }
   // Take ownership before the game attaches any shared shadows or effects.
   // Geometry, textures and materials may be reused across several car parts.
   const resources=new Set()
   if(liveMirror)resources.add(liveMirror)
-  root.traverse(item=>{
+  function collect(item){
     if(!item.isMesh)return
     resources.add(item.geometry)
     if(item.isInstancedMesh)resources.add(item)
@@ -263,7 +240,8 @@ export async function loadVehicle(spec,mirrorMap,data) {
       }
       if(m.uniforms?.noiseMap)resources.add(m.uniforms.noiseMap.value)
     }
-  })
+  }
+  root.traverse(collect)
   return {
     root,model,mats,exhaust,wheelCenters,
     dispose(){
@@ -275,12 +253,19 @@ export async function loadVehicle(spec,mirrorMap,data) {
     },
     driving(active){onTrack=active;feed.drive.value=+active;updateLOD()},
     cockpit(active){
+      if(active&&lambo&&!detail){
+        detail=lamborghiniCabin(spec,spindle,mirrorMap)
+        chassis.add(detail.dash)
+        steeringColumn.add(detail.wheel)
+        detail.dash.traverse(collect)
+        detail.wheel.traverse(collect)
+      }
       cockpit=active;updateLOD()
       for(const [mesh,polished] of mirrors)mesh.material=active?liveMirror:polished
       if(mats.Glass){mats.Glass.opacity=active?.03:.82;mats.Glass.side=active?T.FrontSide:T.DoubleSide}
     },
     paint(color){mats.Paint.color.set(color)},
-    pose(car,ride){
+    pose(car,ride,track){
       const suspension=ride&&(car.suspension??ride)
       placeOnRoad(root,car,suspension?.road,.003)
       for(let i=0;i<4;i++){
@@ -294,7 +279,10 @@ export async function loadVehicle(spec,mirrorMap,data) {
         rim.rotation.x=i<2?car.frontSpin:car.rearSpin
       }
       steeringColumn.rotation.z=-car.steering*9.8
-      if(display&&cockpit)display(car)
+      if(cockpit){
+        display?.(car)
+        detail?.update(car,track)
+      }
       tach.rotation.z=car.rpm/8000*3.58
       speedo.rotation.z=car.speed*3.6/340*5.12
       if(stopping)stopping.value=+car.braking

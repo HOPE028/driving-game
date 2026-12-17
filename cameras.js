@@ -23,7 +23,7 @@ export function drivingCamera(camera,angle,car,ride,root){
     const [ex,ey,ez]=car.spec.eye??defaultEye
     const x=ex+ey*ride.roll,z=ez-ey*ride.pitch
     const y=ey+ride.jolt+ride.heave-ex*ride.roll+ez*ride.pitch
-    mount(camera,root,car,x,y,z,-.107-.71*ride.pitch,ride.glance,-.55*ride.roll)
+    mount(camera,root,car,x,y,z,(car.spec.cockpitPitch??-.107)-.71*ride.pitch,ride.glance,-.55*ride.roll)
   }else if(angle==='hood'){
     // Just ahead of the windshield on each rig. The camera moves with
     // the chassis, keeping the nose steady under braking and on kerbs.

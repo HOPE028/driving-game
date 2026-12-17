@@ -20,6 +20,7 @@ const allowed = new Set([
     'layout','look-behind','main','mobile','motion','multiplayer','optics','physics','race-link','race-relay','race-menu','race','rival-motion','standings','routes','tracks','track-menu','landmarks',
     'scenery','session','showroom','supplied-car','supplied-wheels','surface-audio','surface-detail','suspension','tire-plume',
     'ai-drivers','ai-race','ai-view','cameras','eifel-scenery','eifel',
+    'lamborghini-cabin','lamborghini-cluster','lamborghini-wheel',
     'lobby-music','model-loading','observation-wheel','pace-hud','pace-reference','pace','race-contact','rain-audio',
     'replay-controls','replay','terraces','trackside','vegetation','vehicle-contact',
     's13','s13-interior','vehicle-view','wet-weather'].map(name => name+'.js'),

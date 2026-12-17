@@ -1,5 +1,37 @@
 import assert from 'node:assert/strict'
 
+// Check the actual rig in motion, including the transition back to an
+// exterior camera. A turning wheel must never take the paddles with it.
+async function checkLamborghini(page,cockpit){
+  const parts=await page.evaluate(()=>{
+    const {view,world,pose}=currentCar
+    const visible=new Set()
+    view.model.traverseVisible(item=>visible.add(item))
+    const part=name=>view.model.getObjectByName(name)
+    const rim=part('Lamborghini_Rim'),paddles=part('Lamborghini_Paddles')
+    const display=part('Interior_Cluster'),nav=part('Interior_Navigation')
+    const mirror=part('Interior_Mirror')
+    view.root.updateMatrixWorld(true)
+    const before=rim.matrixWorld.clone(),fixed=paddles.matrixWorld.clone()
+    // Change only the rendered steering angle and restore it before the frame.
+    const turn=Object.create(pose.car)
+    turn.steering+=.08
+    view.pose(turn,pose.ride,world.track)
+    view.root.updateMatrixWorld(true)
+    const independent=!before.equals(rim.matrixWorld)&&fixed.equals(paddles.matrixWorld)
+    view.pose(pose.car,pose.ride,world.track)
+    view.root.updateMatrixWorld(true)
+    return {
+      visible:[rim,paddles,display,nav].filter(item=>visible.has(item)).length,
+      independent,
+      live:display.material.map.version>1&&nav.material.map.version>1,
+      mirror:visible.has(mirror)&&mirror.material.map===world.rear.target.texture,
+      oldWheel:[...visible].some(item=>item.name.startsWith('Steer_'))
+    }
+  })
+  assert.deepEqual(parts,{visible:cockpit?4:0,independent:true,live:true,mirror:cockpit,oldWheel:false})
+}
+
 // Fresh Playwright page, already at the game. Exercise car-specific paint,
 // all camera modes and full garage round trips with the same WebGL context.
 export async function garageTest(page,{cycles=2,output}={}){
@@ -52,6 +84,7 @@ export async function garageTest(page,{cycles=2,output}={}){
         await page.keyboard.press('c')
         await page.waitForFunction(angle=>currentCar.angle===angle,angle)
         assert.equal(await page.evaluate(()=>currentCar.cockpit),angle==='cockpit')
+        if(id==='countach'||id==='aventador')await checkLamborghini(page,angle==='cockpit')
         if(!round&&angle!=='chase')await shot(id+'-'+angle)
       }
       await page.keyboard.press('Escape')

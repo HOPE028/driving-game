@@ -1,6 +1,6 @@
 # Velocity
 
-[Play in a WebGL 2 browser](https://hope028.github.io/driving-game/?v=silvia1). Choose a Nissan GT-R NISMO, Ferrari LaFerrari, Lamborghini Countach LPI 800-4, Lamborghini Aventador SVJ, Porsche 911 GT3 RS or Nissan Silvia S13 Drift. Race your ghost, six AI drivers or up to two friends on one of four circuits, or practice drifting at Kirisame Hills.
+[Play in a WebGL 2 browser](https://hope028.github.io/driving-game/?v=lambo1). Choose a Nissan GT-R NISMO, Ferrari LaFerrari, Lamborghini Countach LPI 800-4, Lamborghini Aventador SVJ, Porsche 911 GT3 RS or Nissan Silvia S13 Drift. Race your ghost, six AI drivers or up to two friends on one of four circuits, or practice drifting at Kirisame Hills.
 
 **Noncommercial car assets.** See [credits, source links, modifications and license terms](CREDITS.md) before using the models. Redistribution rights are unresolved for the GT-R's Assoluto Racing source, the Aventador interior and the Porsche's CSR2 base. The Aventador exterior carries a noncommercial restriction. The Ferrari and Porsche adaptations carry ShareAlike terms.
 
@@ -83,6 +83,8 @@ The fastest valid total time wins. The leaderboard below the timer shows live po
 **Rev limiter.** Hold W in manual second to hear the engine cut and fire again near the selected car’s redline (7,100 RPM in the GT-R). The tach drops and rebounds with each pulse. A forced downshift above the new gear’s speed range also hits the limiter with your foot off the gas. Drive power stays cut until you slow down or shift up. Wheelspin can bring the engine to the limiter earlier on loose ground.
 
 **Engine braking.** In third at 100 km/h, lift off W or RT and tap J or LB. You’ll feel a brief tug as second engages, then stronger deceleration as the wheels turn the engine. Watch the rear grip bar rise while the brake pressure bar stays empty. The effect fades as revs fall. Squeeze the throttle to ease it or add the foot brake for a harder stop. Turning, engine braking and the foot brake all draw on the same tire grip.
+
+**Lamborghini cockpits.** Press C from chase view to see the Countach LPI 800-4 or Aventador SVJ instruments. The center screen tracks your position on the current course. The Countach shows electric assist and the SVJ shows active aero. Both dashboards use the simulated brake and throttle inputs for the side gauges. The Corsa layouts are visual approximations and the console switches are decorative.
 
 **Exhaust flames.** In chase view, accelerate into third, lift off the throttle and tap J. A high-RPM downshift lights the exhausts and produces a sharp pop followed by a quieter crack. Milder downshifts produce a single smaller burst. Low revs stay quiet. You can hear the muffled pops in the cockpit.
 

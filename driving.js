@@ -131,7 +131,7 @@ export class Driving {
     this.ghost.ride.reset()
     this.configure(options)
     track.setWet(options.rain);weather.set(options.rain)
-    this.view.pose(this.car,this.ride)
+    this.view.pose(this.car,this.ride,track)
   }
   configure(options){
     this.car.abs=options.abs;this.car.tc=options.tc
@@ -145,7 +145,7 @@ export class Driving {
   // Replays borrow the model and lighting, never the live vehicle or clock.
   drawPose(car,ride,dt,cockpit){
     const {world,view}=this,{weather,track}=world
-    view.pose(car,ride)
+    view.pose(car,ride,track)
     if(car.wetness)track.setRearLights(car.x,car.z,car.yaw,car.braking,car.suspension.road)
     this.shadow.pose(car,car.suspension,track)
     track.economy(world.economy)

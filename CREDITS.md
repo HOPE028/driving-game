@@ -24,7 +24,7 @@ The local originals have not been edited or included in this repository. The fou
 
 ### Lamborghini Countach
 
-[2021 Lamborghini Countach LPI 800-4](https://sketchfab.com/3d-models/2021-lamborghini-countach-lpi-800-4-d76b94884432422b966d1a7f8815afb5) by [Lexyc16](https://sketchfab.com/Lexyc16). Made in Blender 2.92 according to the listing, which does not name an earlier model and carries a NoAI notice. The source and `models/countach.glb` use [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). The game adds a simplified cabin and digital instruments because the source did not provide a usable driver's view.
+[2021 Lamborghini Countach LPI 800-4](https://sketchfab.com/3d-models/2021-lamborghini-countach-lpi-800-4-d76b94884432422b966d1a7f8815afb5) by [Lexyc16](https://sketchfab.com/Lexyc16). Made in Blender 2.92 according to the listing, which does not name an earlier model and carries a NoAI notice. The source and `models/countach.glb` use [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). The source did not provide a usable driver's view. The GLB contains a simplified cabin for exterior views. In cockpit view the game builds the dashboard, door trims, console, vents, mirror, controls and instruments in Three.js. Visual references include [CAR's cabin photo](https://car-images.bauersecure.com/wp-images/152629/countachlp800_04.jpg), [Hollmann's center console photo](https://luxurypulse.com/img/pictures/6701c7114e45d-4_18.jpeg) and [the PistonHeads instrument photo](https://images.pistonheads.com/nimg/45905/blobid15.jpg).
 
 ### Lamborghini Aventador
 
@@ -32,6 +32,8 @@ The local originals have not been edited or included in this repository. The fou
 
 - The [Aventador SVJ Black Ghost exterior](https://sketchfab.com/3d-models/aventador-svj-black-ghosttm-412e5ba4c1264a4fab97660ebc0695a4) is credited to 3Duae, now SDC PERFORMANCE. Its [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/) restriction is retained for `models/aventador.glb`. The SVJ exterior informed the choice of vehicle specification.
 - BlackCube credits the [interior](https://sketchfab.com/3d-models/lamborghini-aventador-svj-blender-300-5933b82a092c4d6e82696bd380ada8c5) to ultramirage10. The referenced listing was unavailable when checked. **Interior redistribution rights remain unverified.** The combined model's CC BY label cannot establish permissions for that source.
+
+In cockpit view the game retains the original cabin shell and adds a new steering wheel, fixed shift paddles, trim, instruments and navigation. [MOTOR's SVJ driver view](https://media.whichcar.com.au/uploads/2025/02/08438e15-2018-Lamborghini-Aventador-SVJ-steering-wheel.jpg) guided the wheel and instrument layout. Both Lamborghini cockpits use original geometry and drawings for the new details. No reference photos are included in the game.
 
 ### Porsche
 

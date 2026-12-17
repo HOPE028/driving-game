@@ -2,7 +2,7 @@
 // Sources, conversions and simulation estimates are in VEHICLES.md.
 // The two Lamborghinis share the seven-speed single-clutch ISR transaxle.
 const isr = {
-  transmission: 'ISR', drivetrain: 'AWD',
+  transmission: 'ISR', drivetrain: 'AWD', cockpitPitch: -.145,
   gearRatios: [3.909, 2.438, 1.810, 1.458, 1.185, .967, .844],
   reverseRatio: 2.929, finalDrive: 2.867, transferRatio: 1.24,
   wheelbase: 2.70, wheelRadius: .348, frontWheelRadius: .324,
@@ -94,7 +94,7 @@ export const CARS = [
     ...isr,
     id: 'countach', model: './models/countach.glb', rig: 'fleet',
     name: 'Lamborghini Countach LPI 800-4', displayName: 'Countach', chassis: 'LPI 800-4', year: 2021,
-    engine: '6.5L hybrid V12', eye: [-.331, .924, .045],
+    engine: '6.5L hybrid V12', eye: [-.331, .924, .102],
     exhausts: [[-.131,.398,-2.242], [-.255,.398,-2.242], [.131,.398,-2.242], [.255,.398,-2.242]],
     length: 4.87, width: 2.099, height: 1.139, trackWidth: 1.747,
     massKg: 1810, cgHeight: .45, yawInertia: 2840,
