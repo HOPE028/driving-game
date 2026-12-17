@@ -19,6 +19,7 @@ const tuning = {
   aventador: [1.87, 2.03, 2.17, .58],
   laferrari: [1.93, 2.05, 2.23, .57],
   gt3rs:     [2.09, 2.23, 2.43, .61],
+  s13:       [1.88, 2.06, 2.16, .57],
 }
 
 // Mass-normalized spring. Positive displacement means compression. Return

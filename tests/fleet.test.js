@@ -8,14 +8,15 @@ const specs = Object.fromEntries(CARS.map(spec => [spec.id, spec]))
 const gas = { throttle: 1 }
 
 // Standing start on level dry pavement, pre-warmed tires and automatic shifts.
-for (const [id, wheels, to100, to200, vmax] of [
-  ['laferrari', 'RWD', 3, 7, 352],
-  ['countach', 'AWD', 2.8, 8.6, 355],
-  ['aventador', 'AWD', 2.8, 8.6, 352],
-  ['gt3rs', 'RWD', 3.2, 10.6, 296],
+for (const [id, wheels, speeds, to100, to200, vmax] of [
+  ['laferrari', 'RWD', 7, 3, 7, 352],
+  ['countach', 'AWD', 7, 2.8, 8.6, 355],
+  ['aventador', 'AWD', 7, 2.8, 8.6, 352],
+  ['gt3rs', 'RWD', 7, 3.2, 10.6, 296],
+  ['s13', 'RWD', 5, 3.8, 11, 255],
 ]) {
   const spec = specs[id]
-  test(id + ' pulls through seven gears to its speed range', () => {
+  test(id + ' pulls through ' + speeds + ' gears to its speed range', () => {
     const car = new Vehicle(spec)
     const gears = new Set()
     let s100, s200
@@ -26,7 +27,7 @@ for (const [id, wheels, to100, to200, vmax] of [
       if (car.speed * 3.6 >= 100) s100 ??= tick * dt
       if (car.speed * 3.6 >= 200) s200 ??= tick * dt
     }
-    assert.deepEqual([...gears], [1, 2, 3, 4, 5, 6, 7])
+    assert.deepEqual([...gears], Array.from({ length: speeds }, (_, i) => i + 1))
     assert.ok(Math.abs(s100 - to100) < .25, '0–100 in ' + s100)
     assert.ok(Math.abs(s200 - to200) < .6, '0–200 in ' + s200)
     assert.ok(Math.abs(car.speed * 3.6 - vmax) < 2)

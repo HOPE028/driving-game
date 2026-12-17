@@ -73,19 +73,23 @@ const voices = {
     cylinders: [1, .44, .81, .84, .91, .56],
     scatter: .052, body: .46, ring: 3.14, bite: .28, intake: 1080, whine: .27, level: .46,
   },
+  s13: {
+    cylinders: [1, .89, .96, .84], banks: 1, turbo: true,
+    scatter: .031, body: .55, ring: 4.08, bite: .35, intake: 840, whine: .19, level: .46,
+  },
 }
 
-// Synthesize the two exhaust banks once per car change, then reuse the
+// Synthesize the exhaust once per car change, then reuse the
 // same Web Audio graph. No per-frame oscillators or decoded sample packs.
 function bankBuffer(ctx, voice) {
-  const { cylinders, scatter, body, ring, bite } = voice
+  const { cylinders, banks = 2, scatter, body, ring, bite } = voice
   const n = ctx.sampleRate * 2
   const buffer = ctx.createBuffer(1, n, ctx.sampleRate)
   const out = buffer.getChannelData(0)
   const fires = 60 * cylinders.length // two seconds at 3,600 rpm
   const period = n / fires
   let wander = 0
-  for (let bank = 0; bank < 2; bank++) {
+  for (let bank = 0; bank < banks; bank++) {
     const pulse = new Float32Array(Math.ceil(period * 5))
     for (let j = 0; j < pulse.length; j++) {
       const t = j / period
@@ -95,7 +99,7 @@ function bankBuffer(ctx, voice) {
       const rasp = bite * Math.sin(phase * (ring + .11*bank)) * Math.exp(-2.72*t)
       pulse[j] = voice.level * (thump + note + rasp)
     }
-    for (let i = bank; i < fires; i += 2) {
+    for (let i = bank; i < fires; i += banks) {
       wander = wander * .68 + scatter * random()
       const start = Math.round((i + .08*bank + wander) * period)
       const level = cylinders[i % cylinders.length] * (1 + random() * (.11 + 2*scatter))
@@ -465,9 +469,10 @@ export class MotorAudio {
     }
     this.gear = gear
 
-    // Pressure builds more slowly than the throttle opens. On lift the
-    // excess bleeds away, retaining some boost through a short DCT shift.
-    const demand = profile ? 0 : throttle * clamp((rev - .23) * 2.7)
+    // The Silvia's single turbo comes on later and vents on clutch cuts.
+    // The GT-R retains pressure through its short DCT shifts.
+    const demand = !profile ? throttle * clamp((rev - .23) * 2.7)
+      : profile.turbo ? load * clamp((rpm - 2300) / 2200) : 0
     const response = demand > this.boost ? 5 : 6.5
     this.boost += (demand - this.boost) * (1 - Math.exp(-dt * response))
     const relief = clamp(this.boost - demand)
@@ -525,9 +530,9 @@ export class MotorAudio {
     track(this.gears.source.frequency, gear < 0 ? 190 + speed*57 : rpm*(profile?.whine ?? .234), t)
     track(this.gears.gain, roll * (gear < 0 ? .022 : .002 + .003*load), t)
     track(this.spool.tone.frequency, 900 + 2220 * this.boost, t)
-    track(this.spool.gain, cockpit ? 0 : this.boost * .095, t)
+    track(this.spool.gain, cockpit ? 0 : this.boost * (profile?.turbo ? .16 : .095), t)
     track(this.vent.tone.frequency, 870 + 2150 * this.boost, t, .058)
-    track(this.vent.gain, relief * .22 * exterior, t, .055)
+    track(this.vent.gain, relief * (profile?.turbo ? .42 : .22) * exterior, t, .055)
 
     const loose = this.surfaces.update(car, t)
     this.rain.update(car.wetness, speed, cockpit, t)

@@ -48,9 +48,13 @@ The local originals have not been edited or included in this repository. The fou
 | `lamborghini_aventador_with_interior.glb` | `175f40a5a017f7acb8000dd9f1da48cacd335c55195918cec2baa1b58b1ad025` |
 | `2023_porsche_911_gt3_rs_2.7_carrera_tribute_992.glb` | `47a8fe187d3e1582454b679b6b6801778f51e8e7ab95848a2b7850618816fe56` |
 
+## Nissan Silvia S13 Drift
+
+Velocity builds the widebody coupe, wheels, Kirisame graphics and right-hand-drive cabin directly in [s13.js](s13.js) and [s13-interior.js](s13-interior.js). The model and synthesized engine sound are original work for this game. The [Nissan Heritage Collection](https://www.nissan-global.com/EN/HERITAGE_COLLECTION/silvia_ks.html) informed the wheelbase and engine choice. The 1992 drift build uses a fictional aftermarket tune.
+
 ## Simulation references
 
-[Vehicle specifications, road tests and listening references](VEHICLES.md) describe the five drivetrains and the modeled assumptions. All in-game engine sounds are synthesized. No recordings from the reference videos are embedded.
+[Vehicle specifications, road tests and listening references](VEHICLES.md) describe the six drivetrains and the modeled assumptions. All in-game engine sounds are synthesized. No recordings from the reference videos are embedded.
 
 The game uses the [2024 US GT-R NISMO specifications](https://usa.nissannews.com/en-US/releases/2024-nissan-gt-r-press-kit) for vehicle dimensions, mass, power, torque, gear ratios and redline. The model year shown in the garage identifies the physics specification. The supplied asset retains its original 2023 listing title. The [GT-R owner’s manual](https://www.nissanusa.com/content/dam/Nissan/us/manuals-and-guides/gtr/2024/2024-nissan-gtr-owner-manual.pdf#page=273) informed the front torque range.
 

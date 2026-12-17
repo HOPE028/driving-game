@@ -16,7 +16,7 @@ const follow = (a, b, rate, dt) => mix(a, b, 1 - Math.exp(-rate * dt))
 // published torque plateau and power peak. One mechanical hp is 745.7 W.
 export function engineTorque(spec, rpm) {
   if (spec.torqueCurve) {
-    // Interpolate the naturally aspirated engine separately. The LaFerrari
+    // Interpolate the combustion engine separately. The LaFerrari
     // motor adds torque through the transmission, capped by motor power.
     // The Countach motor drives the rear output and is applied after shifting.
     const curve = spec.torqueCurve
@@ -239,7 +239,7 @@ export class Vehicle {
       if (this.roadRpm(this.gear) > up) this.shift(1, true)
       else if (this.gear > 1 && this.roadRpm(this.gear - 1) < down) this.shift(-1, true)
     }
-    // Clutch slip on launch and rev matching across a dual-clutch shift.
+    // Clutch slip on launch and rev matching during a shift.
     const rpmRate = this.rpmPerMps(this.gear)
     const road = Math.abs(this.forwardSpeed) * rpmRate
     // Let the engine bog under initial clutch load, then recover as the
@@ -252,7 +252,7 @@ export class Vehicle {
     this.rpm = follow(this.rpm, rpm, matchRate, dt)
     this.updateLimiter(dt, road, spinRpm)
     // A single dry clutch interrupts drive more distinctly than a DCT.
-    const interruption = s.transmission === 'ISR' ? 1 : s.transmission === 'PDK' ? .46 : .75
+    const interruption = s.transmission === 'ISR' || s.transmission === 'MT' ? 1 : s.transmission === 'PDK' ? .46 : .75
     const clutch = 1 - interruption * Math.sin(Math.PI * this.shiftTime / this.shiftDuration)
     // Let taller gears reach the cut under load. Feather torque on pickup
     // so a low gear cannot push past its road-speed limit in a single tick.
@@ -548,7 +548,7 @@ export class Vehicle {
     // Spinning rears also push gravel sideways. Keep some lateral force
     // through a powered turn, especially with traction control off.
     const rearGravel = (patches[2]?.surface === 'gravel' ? .5 : 0) + (patches[3]?.surface === 'gravel' ? .5 : 0)
-    const rearLoss = (spinGripLoss - .15 * rearGravel + .23 * launch) * spinR
+    const rearLoss = (spinGripLoss - (s.gravelBite ?? .15) * rearGravel + .23 * launch) * spinR
     const fyF = latF * Math.sqrt(Math.max(0, frontMax ** 2 - usedF ** 2)) * (1 - frontLoss)
     const fyR = latR * Math.sqrt(Math.max(0, rearMax ** 2 - usedR ** 2)) * (1 - rearLoss)
     // Simulate feathering the handbrake once the rear breaks away. Straight

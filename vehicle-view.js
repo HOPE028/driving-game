@@ -85,12 +85,13 @@ function countachDisplay(model,redline){
   }
 }
 
-// Replace the baked needles on the three source instrument panels with a
-// working rev counter. All dimensions are measured in the cockpit's local frame.
+// Place a working rev counter on the instrument panel.
+// All dimensions are measured in the cockpit's local frame.
 const dialProfiles={
   laferrari:[.334,.732,.876,.049,.104],
   aventador:[.363,.691,.729,.093,.138],
-  gt3rs:[.340,.853,.475,.113,.089]
+  gt3rs:[.340,.853,.475,.113,.089],
+  s13:[-.35,.831,.485,.244,.133]
 }
 function dial(model,spec){
   const [x,y,z,tilt,size]=dialProfiles[spec.id]
@@ -145,7 +146,11 @@ export function placeOnRoad(root,pose,road,offset,ride) {
   root.rotation.set(pitch-(ride?.pitch??0),yaw,roll-(ride?.roll??0),'YXZ')
 }
 
-export async function loadVehicle(spec,mirrorMap,data) {
+async function loadModel(spec,data,bitmaps) {
+  if(spec.rig==='s13'){
+    const {buildSilvia}=await import('./s13.js')
+    return buildSilvia(spec)
+  }
   const loader=new GLTFLoader()
   // The garage already has the bytes. Rival cars share Three's normal loader.
   const {scene,parser}=await (data
@@ -154,7 +159,6 @@ export async function loadVehicle(spec,mirrorMap,data) {
   // Each uncached GLB load owns its embedded ImageBitmaps. Capture them
   // before the rig replaces any materials. Texture.dispose only frees GPU
   // storage, and several texture slots can share one decoded bitmap.
-  const bitmaps=new Set()
   if(typeof ImageBitmap!=='undefined'&&!T.Cache.enabled&&parser.json.images?.every(i=>i.bufferView!=null)){
     scene.traverse(item=>{
       if(!item.isMesh)return
@@ -165,13 +169,18 @@ export async function loadVehicle(spec,mirrorMap,data) {
       }
     })
   }
-  const model=spec.rig==='sketchfab-r35'?prepareR35(scene):scene
+  return spec.rig==='sketchfab-r35'?prepareR35(scene):scene
+}
+
+export async function loadVehicle(spec,mirrorMap,data) {
+  const bitmaps=new Set()
+  const model=await loadModel(spec,data,bitmaps)
   const feed={tex:{value:mirrorMap},drive:{value:0}}
   const root=new T.Group(), body=new T.Group(), mats={},panels=[],cabin=[]
   root.add(body);body.add(model);model.rotation.y=Math.PI
   const display=spec.id==='countach'?countachDisplay(model,spec.redline):dialProfiles[spec.id]?dial(model,spec):null
   const mirrors=[]
-  const liveMirror=spec.rig==='fleet'&&mirrorMap?new T.MeshBasicMaterial({map:mirrorMap,color:0xc0cede,side:T.DoubleSide}):null
+  const liveMirror=spec.rig!=='sketchfab-r35'&&mirrorMap?new T.MeshBasicMaterial({map:mirrorMap,color:0xc0cede,side:T.DoubleSide}):null
   let stopping
   model.traverse(item=>{
     if(!item.isMesh) return
@@ -237,7 +246,7 @@ export async function loadVehicle(spec,mirrorMap,data) {
     // during cockpit laps, ready for the next switch to chase view.
     for(const {hub} of wheels)hub.visible=!cockpit
     // Keep seats, trim and the dashboard visible through tinted glass in chase.
-    for(const item of cabin)item.visible=!onTrack||cockpit||['Interior_24','Interior_26','Interior_30'].includes(item.name)
+    for(const item of cabin)item.visible=!onTrack||cockpit||['Interior_24','Interior_26','Interior_30','Interior_Seats'].includes(item.name)
   }
   // Take ownership before the game attaches any shared shadows or effects.
   // Geometry, textures and materials may be reused across several car parts.

@@ -1,4 +1,4 @@
-// All garage cars are binary glTF. The GLB header gives us the decoded size
+// For imported cars the GLB header gives us the decoded size
 // even for chunked LAN responses and servers that compress the transfer.
 export async function downloadModel(url,onProgress){
   const response=await fetch(url)

@@ -22,8 +22,8 @@ const allowed = new Set([
     'ai-drivers','ai-race','ai-view','cameras','eifel-scenery','eifel',
     'lobby-music','model-loading','observation-wheel','pace-hud','pace-reference','pace','race-contact','rain-audio',
     'replay-controls','replay','terraces','trackside','vegetation','vehicle-contact',
-    'vehicle-view','wet-weather'].map(name => name+'.js'),
-  ...CARS.map(car=>car.model.replace(/^\.\//,'')).filter(path=>/^(?:models\/)?[\w.-]+\.glb$/.test(path))
+    's13','s13-interior','vehicle-view','wet-weather'].map(name => name+'.js'),
+  ...CARS.filter(car=>car.model).map(car=>car.model.replace(/^\.\//,'')).filter(path=>/^(?:models\/)?[\w.-]+\.glb$/.test(path))
 ])
 const localAddress = ip => /^(?:127\.|10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.|169\.254\.)/.test(ip)
 const finish = (res, status) => res.writeHead(status).end()

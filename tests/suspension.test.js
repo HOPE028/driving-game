@@ -176,7 +176,7 @@ function hold(ride, input, ticks) {
   for (let i = 0; i < ticks; i++) ride.step(stepSize, input)
 }
 
-test('all five suspensions load the outside, transfer through a reversal and rebound', () => {
+test('all suspensions load the outside, transfer through a reversal and rebound', () => {
   const peakAngles = new Set()
   for (const spec of CARS) {
     const ride = new Suspension(spec)
@@ -264,7 +264,7 @@ test('a high-speed kerb strike under trail braking stays within bump travel acro
     const car = new Vehicle(spec), ride = car.suspension
     car.speed = car.forwardSpeed = 70
     car.vz = -70
-    car.gear = 6
+    car.gear = Math.min(6, spec.gearRatios.length)
     let peak = 0
     for (let i = 0; i < 190; i++) {
       ride.roadInput[0] = i > 120 && i < 130 ? crest : 0

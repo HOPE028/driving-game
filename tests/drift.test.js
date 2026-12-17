@@ -115,12 +115,14 @@ for (const spec of CARS) test(spec.id + ' can hold repeated donuts in both direc
   }
 })
 
-test('one handbrake tap links the first two opposing uphill bends under power', () => {
-  const run = new TimeTrial(new Vehicle(CARS[0]), practice)
+// Give the two Nissans different run-ups to reach the same pair of bends.
+const runUps = [['r35', 3.6], ['s13', 4.9]]
+for (const [id, seconds] of runUps) test(id + ' links both uphill bends with one handbrake tap', () => {
+  const run = new TimeTrial(new Vehicle(CARS.find(spec => spec.id === id)), practice)
   let entry, right = 0, left = 0
   for (let tick = 0; tick < 25 / dt && run.road.s < 380; tick++) {
     if (run.road.s >= 146) entry ??= tick
-    if (entry == null) run.step({ throttle: +(tick < 3.6 / dt) })
+    if (entry == null) run.step({ throttle: +(tick < seconds / dt) })
     else run.step({ ...gas, steer: run.road.s < 250 ? -1 : 1, handbrake: +(tick - entry < .4 / dt) })
     assert.ok(Math.abs(run.road.lateral) < 10)
     right = Math.min(right, degrees(run.car.driftAngle))

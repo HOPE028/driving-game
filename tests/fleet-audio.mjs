@@ -1,5 +1,5 @@
 // Optional browser check. Pass a Playwright page opened at the game URL.
-// Drive one audio graph through the garage and back to the Nissan.
+// Drive one audio graph through the garage and back to the GT-R.
 export async function fleetAudioTest(page) {
   return page.evaluate(async () => {
     const { MotorAudio } = await import('./audio.js')
@@ -20,8 +20,10 @@ export async function fleetAudioTest(page) {
       car.rpm = i % 2 ? spec.powerRpm : 3500
       car.speed = car.rpm / car.rpmPerMps(car.gear)
       engine.update(car, 1, cockpit)
-      if (spec.id !== 'r35' && engine.boost) throw Error('Turbo still active on ' + spec.id)
-      const hz = car.rpm * (spec.engine.includes('V12') ? 12 : 6) / 120
+      // The very first update has no elapsed time to build boost.
+      if (i && (engine.boost > 0) !== spec.engine.includes('turbo')) throw Error('Wrong boost on ' + spec.id)
+      const cylinders = spec.engine.includes('V12') ? 12 : spec.engine.includes('I4') ? 4 : 6
+      const hz = car.rpm * cylinders / 120
       notes.push({ id: spec.id, cockpit, hz })
     }
     play(0)

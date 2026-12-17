@@ -9,6 +9,7 @@ The garage shows mechanical horsepower (1 hp ≈ 745.7 W), including electric as
 | [Lamborghini Countach LPI 800-4](https://preview.thenewsmarket.com/Previews/lamb/DocumentAssets/591986_v2.pdf#page=5) | AWD, 7 ISR | 803 | 720 V12 | 8,500 / 8,700 | 355 |
 | [Lamborghini Aventador SVJ](https://preview.thenewsmarket.com/Previews/lamb/DocumentAssets/518301.pdf) | AWD, 7 ISR | 759 | 720 | 8,500 / 8,700 | >350 |
 | [Porsche 911 GT3 RS, 992](https://newsroom.porsche.com/dam/jcr%3A1d390f77-93c3-49c0-89c7-634f5f02b26a/S22_3515_en.pdf) | Rear, 7 PDK | 518 | 465 | 8,500 / 9,000 | 296 |
+| [Nissan Silvia S13](https://www.nissan-global.com/EN/HERITAGE_COLLECTION/silvia_ks.html), custom drift build | Rear, 5 MT | 400 | 470 | 7,000 / 7,600 | 255 estimated |
 
 ## Power delivery and handling
 
@@ -17,6 +18,7 @@ The garage shows mechanical horsepower (1 hp ≈ 745.7 W), including electric as
 - Both Lamborghinis use a 6.5 L V12 peaking at 720 Nm at 6,750 rpm. The factory data sheets above give the single-clutch ISR gear ratios and 2.867 rear final drive. The 1.24 transfer ratio is an estimate from the related [Aventador LP 700-4 road test](https://s3.amazonaws.com/amv-prod-cad-assets/files/2012-lamborghini-aventador-lp700-4-road-test-review-car-and-driver2012-lamborghini-aventador-lp700-4-specs.pdf). The simulation uses the [measured SVJ mass](https://www.motortrend.com/features/2019-lamborghini-aventador-svj-first-test-review) of about 1,770 kg and estimates a road-ready Countach at 1,810 kg.
 - The Countach's 34 CV, 35 Nm electric motor acts at the rear output. It sustains thrust through the ISR shift interruption. The motor reduction is estimated, and assist fades out by 130 km/h using [Sián hybrid behavior](https://preview.thenewsmarket.com/Previews/lamb/DocumentAssets/547324_v4.pdf#page=2) as a guide. Both hybrids assume assist is available without tracking state of charge.
 - The Porsche's rear-mounted flat-six peaks at 465 Nm at 6,300 rpm. Its PDK has shorter shifts than the ISR. The [38/62 weight split](https://www.motortrend.com/features/2023-porsche-911-gt3-rs-first-test-review) loads the rear axle. Full wing load is calibrated to [409 kg of downforce at 200 km/h](https://newsroom.porsche.com/en/2022/products/porsche-911-gt3-rs-world-premiere-29177.html).
+- The 1992 Silvia uses the S13's 2.475 m wheelbase and a front-mounted [2.0 L SR20-series engine](https://www.nissan-global.com/EN/HERITAGE_COLLECTION/silvia_qs.html). The wide body, 1,220 kg mass, even weight distribution, 4.36 final drive and 34° steering lock are custom game settings. The turbo four holds peak torque from 4,200 to 5,500 rpm. You can let the game shift the five-speed or change gears yourself. Listen for the turbo venting as the clutch cuts drive.
 
 The game interpolates estimated torque curves through published peaks. Wheel speed uses gear, transfer and axle ratios with a loaded tire radius. Thrust tapers at each speed target, using 352 km/h for the two open-ended ratings. Dry grip, brake balance, losses, shift timing, aero transitions and steering angles are tuning estimates. The two Lamborghinis and the Porsche steer the rear wheels opposite the fronts at low speeds and in phase at high speeds.
 
@@ -35,7 +37,7 @@ The game synthesizes its own pressure pulses, intake, transmission and shift tra
 
 ## Reproducing the checks
 
-`node --test tests/fleet.test.js` exercises the four new cars on level dry pavement at 120 Hz with automatic shifts and pre-warmed tires. The checks cover all seven gears, acceleration, speed targets, driven axles, hybrid assist, rear steering and aero. The simulated launches below are calibration runs, independent of the game circuit.
+`node --test tests/fleet.test.js` exercises the cars below on level dry pavement at 120 Hz with automatic shifts and pre-warmed tires. The checks cover every forward gear, acceleration, speed targets, driven axles, hybrid assist, rear steering and aero. The simulated launches below are calibration runs, independent of the game circuit.
 
 | Car | Published 0–100 / 0–200 km/h (s) | Simulated 0–100 / 0–200 km/h (s) |
 | --- | --- | --- |
@@ -43,5 +45,6 @@ The game synthesizes its own pressure pulses, intake, transmission and shift tra
 | Countach | 2.8 / 8.6 | 2.91 / 8.56 |
 | Aventador SVJ | 2.8 / 8.6 | 2.97 / 8.59 |
 | GT3 RS | 3.2 / 10.6 | 3.34 / 10.29 |
+| Silvia S13 Drift | Custom tune | 3.79 / 10.98 |
 
 The optional `fleetAudioTest(page)` in [tests/fleet-audio.mjs](tests/fleet-audio.mjs) renders both views offline on a Playwright page at the game URL. It switches cars in one audio graph and checks firing pitch, peak level and rising volume through the rev range.

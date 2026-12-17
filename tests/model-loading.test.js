@@ -13,7 +13,7 @@ function response(chunks, headers) {
   }), {headers})
 }
 
-for (const {id, model} of CARS) {
+for (const {id, model} of CARS.filter(car => car.model)) {
   test(id + ' reports decoded model bytes across a split GLB header', async t => {
     const file = readFileSync(new URL('../' + model, import.meta.url))
     const quarter = file.length / 4

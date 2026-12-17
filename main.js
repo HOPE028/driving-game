@@ -43,7 +43,7 @@ let fps=60,measureStart=0,frames=0,slow=0,stable=0,nextHud=0
 let nextTelemetry=0
 const held=new Set()
 const lookBehind=new LookBehind(el('rearButton'))
-prefs.paints={r35:prefs.paint,laferrari:4,countach:1,aventador:5,gt3rs:1,...prefs.paints}
+prefs.paints={r35:prefs.paint,laferrari:4,countach:1,aventador:5,gt3rs:1,s13:1,...prefs.paints}
 const hardware=new Hardware(el('hardware'),action)
 const viewer=replayControls(exitReplay)
 let returnTo,timesCondition
@@ -159,7 +159,11 @@ function loadingStatus(text,car=''){
   label('loadCar',car)
   el('loadBar').hidden=el('loadPercent').hidden=!car
 }
-function downloadCar(spec){
+async function downloadCar(spec){
+  if(!spec.model){
+    loadingStatus('Preparing '+spec.name)
+    return
+  }
   loadingStatus('Downloading model',spec.name)
   const bar=el('loadBar')
   function progress(percent){
@@ -179,7 +183,7 @@ async function chooseCar(index,download){
   let next
   try{
     const data=await (download??downloadCar(spec))
-    loadingStatus('Model downloaded','Preparing '+spec.name)
+    if(data)loadingStatus('Model downloaded','Preparing '+spec.name)
     await paintLoading()
     next=await loadVehicle(spec,world.rear.target.texture,data)
   }catch(error){

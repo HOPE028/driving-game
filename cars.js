@@ -143,4 +143,21 @@ export const CARS = [
     aeroRelief: .44, dragRelief: .024,
     tireMu: 1.30, brakeMu: 1.4, brakeForceG: 1.70, brakeBias: .62, steeringLock: .52,
   },
+  {
+    // Custom drift build with a short final drive and extra steering lock.
+    id: 's13', rig: 's13',
+    name: 'Nissan Silvia S13 Drift', displayName: 'Silvia Drift', chassis: 'S13', year: 1992,
+    drivetrain: 'RWD', engine: '2.0L turbo I4', transmission: 'MT',
+    eye: [.35, 1.09, .18], exhausts: [[.61, .212, -2.265]],
+    length: 4.48, width: 1.82, height: 1.26, wheelbase: 2.475, trackWidth: 1.57,
+    massKg: 1220, frontWeight: .5, cgHeight: .45, yawInertia: 1700,
+    horsepower: 400, powerRpm: 7000, torqueNm: 470, torqueRpm: [4200, 5500],
+    torqueCurve: [[950, 138], [2600, 240], [3500, 395], [4200, 470], [5500, 470], [7000, 407], [7600, 352]],
+    redline: 7600, idleRpm: 950, launchRpm: 4500,
+    gearRatios: [3.10, 1.95, 1.36, 1, .81], reverseRatio: 3.38, finalDrive: 4.36, frontDriveRange: [0, 0],
+    wheelRadius: .317, frontWheelRadius: .317, shiftSeconds: .21,
+    drivetrainEfficiency: .87, engineBrakeNm: 78, syncInertia: .046,
+    topSpeedKph: 255, dragCoefficient: .36, frontalArea: 1.86, downforceCoefficient: .13,
+    tireMu: 1.30, gravelBite: .21, brakeMu: 1.30, brakeForceG: 1.49, brakeBias: .69, steeringLock: .59,
+  },
 ]

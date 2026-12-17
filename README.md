@@ -1,6 +1,6 @@
 # Velocity
 
-[Play in a WebGL 2 browser](https://hope028.github.io/driving-game/?v=drift2). Choose a Nissan GT-R NISMO, Ferrari LaFerrari, Lamborghini Countach LPI 800-4, Lamborghini Aventador SVJ or Porsche 911 GT3 RS. Race your ghost, six AI drivers or up to two friends on one of four circuits, or practice drifting at Kirisame Hills.
+[Play in a WebGL 2 browser](https://hope028.github.io/driving-game/?v=silvia1). Choose a Nissan GT-R NISMO, Ferrari LaFerrari, Lamborghini Countach LPI 800-4, Lamborghini Aventador SVJ, Porsche 911 GT3 RS or Nissan Silvia S13 Drift. Race your ghost, six AI drivers or up to two friends on one of four circuits, or practice drifting at Kirisame Hills.
 
 **Noncommercial car assets.** See [credits, source links, modifications and license terms](CREDITS.md) before using the models. Redistribution rights are unresolved for the GT-R's Assoluto Racing source, the Aventador interior and the Porsche's CSR2 base. The Aventador exterior carries a noncommercial restriction. The Ferrari and Porsche adaptations carry ShareAlike terms.
 
@@ -9,6 +9,8 @@
 For a local session, run `python3 -m http.server 8085 --bind 127.0.0.1` from the project root and open [localhost](http://127.0.0.1:8085/). You can also use `npm start` or double-click `Play.command` on macOS. Keep the server running. The game includes the runtime libraries and models. No package installation or Blender export is needed.
 
 Use **Change car** or the adjacent arrows to select a model. The game remembers your last selection and the paint for each car. Drag the car in the garage to orbit it, scroll to zoom, choose a paint finish and click the weather control to switch between clear skies and rain. The sliders button opens settings.
+
+**Nissan Silvia S13 Drift.** Select car **06** or go one step left from the GT-R. This custom 1992 build sends 400 hp to the rear wheels through a short-geared five-speed. Try **Drift** and tap **C** for the right-hand-drive cockpit. Watch the red stripe on the steering wheel to see how much opposite lock you're using.
 
 **Drift mode.** Choose **Drift** in the garage to start on the 168 m donut pad at Kirisame Hills. The fictional 3.333 km loop has 19 bends and four climbs and descents. Follow the yellow arrows through either gate and use the striped inside boxes to aim for each apex. You can turn around freely. Returning to the garage restores your selected racing circuit.
 
@@ -133,7 +135,7 @@ Rendering targets 60 FPS with an adaptive pixel budget, batched scenery, bounded
 ## Add another car
 
 1. Add a uniquely identified entry to `CARS` in [cars.js](cars.js). Copy the full spec and adjust power, torque plateau, RPM range, gear ratios, top speed, mass, dimensions, tire and driveline parameters. Set `engineBrakeNm` for closed-throttle crankshaft drag at redline and `syncInertia` for the effective inertia left after rev matching in kg·m². Set `brakeMu` for peak braking grip, `brakeForceG` for full pedal demand in g and `brakeBias` for the fraction sent to the front axle. A selector appears automatically with two or more entries.
-2. Set the entry’s `model` URL to a rights-cleared GLB and remove the R35-specific `rig` key. Add the asset explicitly to the source allowlist in `.gitignore`. Use metres, a centered origin on the ground, local +Z forward and +Y up after glTF export. Use the material name `Paint` on the panels that accept color. Name body meshes with a `Body_` prefix for roll and impact animation.
+2. For an imported model, set the entry’s `model` URL to a rights-cleared GLB, use `rig: 'fleet'` and allowlist the asset in `.gitignore`. For a model built in code like the [Silvia](s13.js), omit `model`, handle its rig in `loadModel` and include the modules in the LAN server allowlist. Use metres, a centered origin on the ground, local +Z forward and +Y up. Use the material name `Paint` on the panels that accept color. Name body meshes with a `Body_` prefix for roll and impact animation.
 3. At each axle end, use `HubFL`, `HubFR`, `HubRL` and `HubRR` for steering pivots with matching `WheelFL` through `WheelRR` rotating locally about X. Calipers belong to the hubs. Add a cockpit and adjust camera and gauge anchors in `cameras.js` and `vehicle-view.js` for a different cabin. Set the `eye` position on the spec and tune an engine voice in `audio.js`. Set `exhausts` to an array of outlet centers in chassis coordinates, one `[x, y, z]` per rear-facing pipe. Omit it to disable afterfire on that car.
 
 ## Rebuild and test
@@ -150,7 +152,7 @@ Run `npm test` or `node --test tests/*.test.js`. The suite covers drivetrain, dr
 
 [tests/sound-mixer.mjs](tests/sound-mixer.mjs) exports `soundMixerTest(page)` for offline stereo rendering and `soundControlsTest(page)` for keyboard controls, saved levels and mute. Pass a fresh Playwright page at the game URL.
 
-[tests/replay.mjs](tests/replay.mjs) exports `replayTest(page, {car: 0, rain: false})`. Pass a fresh page on the game URL with a car index from 0 to 4. It runs the lap driver at simulation speed without drawing every frame, checks all four driving views, seeks and switches recordings, verifies the paused run, then reloads to watch the saved best.
+[tests/replay.mjs](tests/replay.mjs) exports `replayTest(page, {car: 0, rain: false})`. Pass a fresh page on the game URL with a car index from 0 to 5. It runs the lap driver at simulation speed without drawing every frame, checks all four driving views, seeks and switches recordings, verifies the paused run, then reloads to watch the saved best.
 
 Run `node tests/ai-endurance.mjs` for one lap with every combination of car, track, difficulty and weather. Add a lap count for longer races and `--contact` to enable collisions. This measures simulation CPU time separately from graphics and checks finishes, impacts and difficulty order.
 
