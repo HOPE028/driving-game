@@ -117,7 +117,7 @@ export class Driving {
     this.world.rear.invalidate()
     this.car.wetness=options.rain?1:0
     this.duel=!!options.duel
-    if(this.duel||warmup)this.trial.reset(this.duel,options.raceLaps)
+    if(this.duel||warmup||track.id==='drift')this.trial.reset(this.duel,options.raceLaps)
     else this.trial.startFlyingLap()
     this.view.reset();tires.reset();this.fire.reset()
     scene.add(this.view.root,this.shadow,this.ghost.group)
@@ -135,11 +135,12 @@ export class Driving {
   }
   configure(options){
     this.car.abs=options.abs;this.car.tc=options.tc
+    this.car.steeringAssist=options.steeringAssist!==false
     this.car.manual=options.transmission==='manual'
     this.angle=options.camera
     this.cockpit=this.angle==='cockpit'
     this.view.cockpit(this.cockpit)
-    this.showGhost=options.ghost
+    this.showGhost=options.ghost&&!this.trial.drift
   }
   // Replays borrow the model and lighting, never the live vehicle or clock.
   drawPose(car,ride,dt,cockpit){

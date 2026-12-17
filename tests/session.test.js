@@ -29,14 +29,16 @@ function advance(run, ticks, input) {
 test('a handbrake slide follows the first right-hander through recovery', () => {
   const car = new Vehicle(spec)
   const run = new TimeTrial(car, circuit)
-  // Rolling start at the end of the main straight, then hold D and W.
+  // Hold the turn, then lift briefly to end the powered slide before
+  // accelerating again. Holding both keys now sustains the drift.
   car.z = -212
   car.vz = -85 / 3.6
   car.gear = 2
   run.road = circuit.locate(0, car.z)
   run.distance = run.road.s
   for (let tick = 0; tick < 4 / stepSize; tick++) {
-    run.step({ ...gas, steer: -1, handbrake: +(tick < 1.5 / stepSize) })
+    const t = tick * stepSize
+    run.step({ throttle: +(t < 1.6 || t >= 2), steer: -1, handbrake: +(t < 1.5) })
     assert.ok(Math.abs(run.road.lateral) + spec.width / 2 < run.road.halfWidth)
     if (tick === 1 / stepSize) assert.ok(car.drifting)
   }

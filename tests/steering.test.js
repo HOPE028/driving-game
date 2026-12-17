@@ -18,6 +18,65 @@ function rolling(spec, kph = 100, wetness = 0) {
   return car
 }
 
+test('switching off countersteer removes both automatic steering corrections', () => {
+  for (const steer of [-1, 1]) for (const powered of [false, true]) {
+    const car = rolling(gtr, 80)
+    assert.equal(car.steeringAssist, true)
+    car.drifting = true
+    car.powerSlide = +powered
+    car.yawRate = steer
+    // Keep the sliding chassis fixed while exercising only the steering rack.
+    const hold = input => {
+      for (let i = 0; i < .6 / dt; i++) car.steer(dt, input, 21, -9 * steer, 1, 0, 0)
+    }
+    hold(0)
+    assert.ok(car.steering * steer < -.2)
+    car.steeringAssist = false
+    hold(0)
+    assert.ok(Math.abs(car.steering) < .001)
+    hold(steer)
+    assert.ok(car.steering * steer > .9 * gtr.steeringLock)
+    hold(-steer)
+    assert.ok(car.steering * steer < -.9 * gtr.steeringLock)
+    car.reset()
+    assert.equal(car.steeringAssist, false)
+    assert.ok(car.abs && car.tc)
+  }
+})
+
+test('manual opposite lock catches a handbrake slide with either traction setting', () => {
+  for (const spec of CARS) for (const tc of [true, false]) for (const wet of [0, 1]) {
+    const car = new Vehicle(spec)
+    car.tc = tc
+    car.steeringAssist = false
+    car.wetness = wet
+    car.reset()
+    const drive = (seconds, input) => {
+      for (let i = 0; i < Math.round(seconds / dt); i++) car.step(dt, input)
+    }
+    drive(2.5, { throttle: 1 })
+    drive(.3, { throttle: 1, steer: 1, handbrake: 1 })
+    assert.ok(car.steering > .4)
+    drive(.3, { throttle: 1, steer: -1 })
+    assert.ok(car.steering < -.4 && car.drifting && car.driftAngle > 0, spec.id)
+    const angle = car.driftAngle
+    drive(.1, { throttle: 1, steer: -1 })
+    assert.ok(car.driftAngle < angle && car.driftAngle > 0, spec.id)
+    drive(1, {})
+    assert.ok(car.forwardSpeed > 0 && Math.abs(car.driftAngle) < degree, spec.id)
+  }
+})
+
+test('neutral steering leaves the wheel centered and the rear powered during an unassisted slide', () => {
+  const car = new Vehicle(gtr)
+  car.steeringAssist = false
+  for (let i = 0; i < 2.5 / dt; i++) car.step(dt, { throttle: 1 })
+  for (let i = 0; i < .4 / dt; i++) car.step(dt, { throttle: 1, steer: 1, handbrake: 1 })
+  for (let i = 0; i < .3 / dt; i++) car.step(dt, { throttle: 1 })
+  assert.ok(Math.abs(car.steering) < .1 * degree)
+  assert.ok(car.drifting && car.driftAngle > 25 * degree && car.wheelspin > 3)
+})
+
 test('a held turn from 100 km/h settles without uncommanded opposite lock', () => {
   for (const spec of CARS) for (const steer of [-1, 1]) {
     const car = rolling(spec)

@@ -1,5 +1,6 @@
 import { monza, bahrain } from './routes.js';
 import { eifel } from './eifel.js';
+import { drift } from './drift-layout.js';
 
 // Tsukuba-inspired four-wheel course. Radii and arc distances based on the
 // circuit's own corner table, with estimated intermediate straight lengths.
@@ -270,6 +271,7 @@ function createLayout({ id, length, sections, dimensions, kerb, gravel, braking,
   // Use the same segment for the visible barrier and the impact sound.
   function barrierMaterial(index, side) {
     const s = centerline[index].s;
+    if (id === 'drift') return s < 130 || s > length-130 ? 'concrete' : 'rail';
     if (s < 148 || s > length-47) return 'concrete';
     return id === 'tsukuba' && gravel(s, side) ? 'padding' : 'rail';
   }
@@ -285,9 +287,10 @@ const tsukuba = createLayout({
 export const { sample, locate, centerline, barrierMaterial } = tsukuba;
 
 const layouts = new Map([['tsukuba', tsukuba]]);
+const courses = new Map([monza, bahrain, eifel, drift].map(course => [course.id, course]));
 export function layoutFor(id = 'tsukuba') {
   if (!layouts.has(id)) {
-    const config = id === 'monza' ? monza : id === 'bahrain' ? bahrain : id === 'eifel' ? eifel : null;
+    const config = courses.get(id);
     if (!config) return tsukuba;
     layouts.set(id, createLayout(config, id === 'eifel' ? 4096 : 2048));
   }

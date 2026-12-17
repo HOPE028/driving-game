@@ -1,0 +1,93 @@
+import assert from 'node:assert/strict'
+import { minimapTest } from './minimap.mjs'
+
+// Start in the garage with a fresh profile. Exercise the same setting from
+// both menus and check the live car after a reload and a mid-run change.
+export async function countersteerTest(page) {
+  const settings = '#garage [data-open="settings"]'
+  await page.click(settings)
+  assert.equal(await page.isChecked('#steeringAssist'), true)
+  await page.uncheck('#steeringAssist')
+  await page.reload()
+  await page.click(settings)
+  assert.equal(await page.isChecked('#steeringAssist'), false)
+  assert.ok(await page.isChecked('#abs') && await page.isChecked('#tc'))
+  await page.click('#dismiss')
+  await page.click('#drift')
+  await page.waitForSelector('#driftHint')
+  assert.match(await page.innerText('#driftTip'), /catch the slide/)
+  const key = page.keyboard
+  await key.down('a')
+  await key.down('w')
+  await page.waitForFunction(() => parseInt(document.querySelector('#angle').textContent) > 40)
+  await page.waitForFunction(() => +document.querySelector('#donuts').textContent >= 1, null, {timeout: 60000})
+  assert.ok(Number(await page.innerText('#chain')) < 25)
+  await key.up('w')
+  await key.up('a')
+  await key.press('Escape')
+  await page.click('#pausePanel [data-open="settings"]')
+  await page.check('#steeringAssist')
+  assert.match(await page.textContent('#driftTip'), /Lift off/)
+  await page.click('#dismiss')
+  await page.click('#pausePanel [data-action="reset"]')
+  await page.waitForSelector('#driftHint')
+  assert.match(await page.innerText('#driftTip'), /Lift off/)
+  await key.down('a')
+  await key.down('w')
+  await page.waitForFunction(() => +document.querySelector('#chain').textContent >= 28, null, {timeout: 60000})
+  const angle = parseInt(await page.innerText('#angle'))
+  assert.ok(angle > 18 && angle < 32)
+  await key.up('w')
+  await key.up('a')
+}
+
+// Fresh Playwright page at the game URL. Drive with the ordinary keyboard
+// controls and observe the displayed counters, including across a full turn.
+export async function driftTest(page, { rain = false } = {}) {
+  const errors = []
+  const report = error => errors.push(error.message)
+  page.on('pageerror', report)
+  await page.waitForSelector('#drift', {timeout: 60000})
+  const circuit = await page.innerText('#chooseTrack')
+  if (rain) await page.click('#weather')
+  await page.click('#drift')
+  await page.waitForSelector('#driftHud')
+  await minimapTest(page)
+  assert.equal(await page.isVisible('#startCue'), false)
+  assert.equal(await page.isVisible('#lapHud'), false)
+  assert.equal(await page.innerText('#speed'), '0')
+  assert.equal(await page.innerText('#driftZone'), 'Donut pad')
+
+  const key = page.keyboard
+  await key.down('d')
+  await key.down('w')
+  await page.waitForFunction(() => +document.querySelector('#rpm').textContent > 6500 &&
+    +document.querySelector('#speed').textContent < 25)
+  await page.waitForFunction(() => +document.querySelector('#donuts').textContent > 0, null, {timeout: 60000})
+  assert.equal(await page.innerText('#gearNum'), '1')
+  assert.ok(Number(await page.innerText('#chain')) > 50)
+  assert.equal(await page.innerText('#damage'), 'DMG 0%')
+  await key.up('w')
+  await key.up('d')
+  await key.press('Escape')
+  await page.waitForSelector('#pausePanel')
+  assert.equal(await page.isVisible('#pausePanel [data-open="times"]'), false)
+  await page.click('#watchReplay')
+  await page.waitForSelector('#replayName')
+  assert.match(await page.innerText('#replayName'), /Drift/)
+  await key.press('Escape')
+  await page.click('#pausePanel [data-action="reset"]')
+  await page.waitForSelector('#driftHud')
+  assert.equal(await page.innerText('#donuts'), '0')
+  assert.equal(await page.innerText('#bestChain'), '0 m')
+  await key.press('Escape')
+  await page.click('#pausePanel [data-action="garage"]')
+  await page.waitForSelector('#drive')
+  assert.equal(await page.innerText('#chooseTrack'), circuit)
+  await page.click('#drive')
+  await page.waitForSelector('#startCue')
+  assert.equal(await page.isVisible('#driftHud'), false)
+  assert.equal(await page.isVisible('#lapHud'), true)
+  page.off('pageerror', report)
+  assert.deepEqual(errors, [])
+}

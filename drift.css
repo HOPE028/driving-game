@@ -1,0 +1,55 @@
+#drift svg{width:1.6em;color:#ffbe62}
+#drift:hover{background:#ffb23924;border-color:#ffbe62}
+@media(max-width:680px) and (min-aspect-ratio:11/10){
+  #aiRace svg,#drift svg,#drive svg{display:none}
+  #drive,.mobile #drive{min-width:72px;width:auto}
+  #trackDetail,#chooseTrack .selectArrow{display:none}
+  #chooseTrack .course>span{font-size:14px}
+}
+@media(max-width:560px) and (max-aspect-ratio:11/10){
+  #lobbyText{display:none}
+  #multiplayer svg{display:block}
+  #aiRace,#drift,#drive{padding-inline:4px}
+}
+
+#hud:not(.practice) :is(#driftHud,#driftZone,#driftHint,#padOutline),
+#hud.practice :is(#lapHud,.distance,#tips){display:none}
+#mapbox #padOutline{
+  fill:#ffb0328c;stroke:#ffc35a;stroke-width:1.5px;vector-effect:non-scaling-stroke
+}
+#driftZone{font-weight:700;font-size:14px;font-style:italic}
+#driftHud{width:clamp(160px,13vw,260px)}
+#driftHud .chain{
+  display:flex;align-items:baseline;gap:.25em;
+  font:bold italic clamp(16px,1.5vw,26px) Arial,sans-serif;white-space:nowrap
+}
+.chain b{font-size:2.15em}
+#angle{margin-left:auto}
+.angleScale{
+  position:relative;margin:2px 0 9px;height:5px;transform:skew(-18deg);
+  background:linear-gradient(90deg,#ffffff42 49%,#fff 49% 51%,#ffffff42 51%),#121a2482
+}
+#angleBar{position:absolute;left:50%;width:50%;height:100%;transform-origin:left;background:white}
+.sliding .chain{color:#ffca67}
+#bestChain{text-transform:none}
+.sliding #angleBar{background:#ffba40}
+#driftHud .record{justify-content:space-between;line-height:1.55}
+#driftHint{
+  position:absolute;left:50%;transform:translateX(-50%);bottom:var(--base);
+  padding:11px 18px;background:#0a1423ce;border-left:3px solid #ffb240;border-radius:3px;
+  font-size:clamp(13px,1.05vw,18px);line-height:1.4;text-align:center
+}
+#driftHint strong{display:block;font-style:italic;font-size:1.18em}
+.mobile #driftHint{bottom:auto;top:calc(var(--base) + 56px)}
+@media(max-height:550px),(max-width:900px){
+  #driftHud{width:133px}
+  #driftHud .chain{font-size:13px}
+  #driftHud .record{line-height:1.25}
+  .angleScale{margin:1px 0 5px;height:4px}
+  #driftZone{display:none}
+  #driftHint,.mobile #driftHint{bottom:auto;top:calc(var(--base) + 44px);font-size:12px;padding:6px 10px;width:45%}
+}
+@media(max-height:350px){
+  #driftHud .record{font-size:10px}
+  .practice #mapbox .map{height:16vh}
+}

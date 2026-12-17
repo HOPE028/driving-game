@@ -1,5 +1,6 @@
 import {layoutFor} from './layout.js'
-import {tracks,trackInfo,formatLength} from './tracks.js'
+import {tracks,trackInfo,formatLength,driftCourse} from './tracks.js'
+import {padRadius} from './drift-layout.js'
 
 const el=id=>document.getElementById(id)
 const gameTitle=document.title
@@ -59,9 +60,11 @@ export function setupTracks(select){
 }
 
 export function displayTrack(track){
-  const info=trackInfo(track.id)
+  const practice=track.id===driftCourse.id
+  const info=practice?driftCourse:trackInfo(track.id)
   document.title=gameTitle+' · '+info.name
   for(const svg of document.querySelectorAll('.map'))outline(svg,track)
+  if(practice)el('padOutline').style.r=padRadius+'px'
   for(const flag of document.querySelectorAll('#chooseTrack .flag,#timesPanel .flag'))flag.dataset.track=track.id
   for(const node of document.querySelectorAll('[data-track-name]'))node.textContent=info.name
   for(const b of el('trackOptions').children)b.setAttribute('aria-pressed',b.dataset.circuit===track.id)

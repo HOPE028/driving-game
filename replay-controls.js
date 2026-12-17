@@ -70,7 +70,8 @@ export function replayControls(exit){
       el('replayCar').textContent=game.car.spec.name
       laps.replaceChildren()
       for(const [i,clip] of clips.entries()){
-        const name=!clip.lap?'Personal best':'Lap '+clip.lap+(clip===game.trial.lastRecording?' · Last':' · In progress')
+        const name=game.trial.drift?(clip===game.trial.lastRecording?'Drift · Previous':'Drift · Current'):
+          !clip.lap?'Personal best':'Lap '+clip.lap+(clip===game.trial.lastRecording?' · Last':' · In progress')
         laps.add(new Option(name+(clip.invalid?' · Invalid':''),i))
       }
       laps.hidden=clips.length===1

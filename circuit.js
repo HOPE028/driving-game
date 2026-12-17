@@ -1,4 +1,5 @@
 import { eifelScenery } from './eifel-scenery.js';
+import { driftScenery } from './drift-scenery.js';
 import { layoutFor } from './layout.js';
 import { plantCircuit } from './vegetation.js';
 import { landmarks } from './landmarks.js';
@@ -85,7 +86,8 @@ function kerbEnd(b,p,side) {
 
 function surface(b) {
   const {id,length,sample,centerline,kerbStrip,gravel,verge}=b.track;
-  if(id!=='eifel'){
+  const hills=centerline[0].baseY!==undefined, drift=id==='drift';
+  if(!hills){
     const xs=centerline.map(p=>p.x),zs=centerline.map(p=>p.z);
     const l=Math.min(...xs)-850,r=Math.max(...xs)+850;
     const f=Math.min(...zs)-850,h=Math.max(...zs)+850;
@@ -110,16 +112,18 @@ function surface(b) {
     const start=a.halfWidth+verge.shoulder, end=c.halfWidth+verge.shoulder;
     // Curved grades twist across the width of the road. Shorter diagonals
     // keep the painted line, tires and shadows on the asphalt.
-    const spans=id==='eifel' ? 4 : 1;
+    const spans=hills ? 4 : 1;
     for(let col=0;col<spans;col++){
       const l=col/spans,r=(col+1)/spans;
       b.road.quad(point(a,start*(2*l-1),0),point(a,start*(2*r-1),0),
         point(c,end*(2*r-1),0),point(c,end*(2*l-1),0),
         0xffffff,[l,s*repeats/length,r,next*repeats/length]);
     }
-    const j=rubberLine(s), k=rubberLine(c.s);
-    b.rubber.quad(point(a,j-3,.001),point(a,j+3,.001),point(c,k+3,.001),point(c,k-3,.001),
-      0xffffff,[0,s*deposits/length,1,next*deposits/length]);
+    if(!drift){
+      const j=rubberLine(s), k=rubberLine(c.s);
+      b.rubber.quad(point(a,j-3,.001),point(a,j+3,.001),point(c,k+3,.001),point(c,k-3,.001),
+        0xffffff,[0,s*deposits/length,1,next*deposits/length]);
+    }
 
     for(const side of sides) {
       const strip=(batch,l,r,h,l2,r2,h2,color,uv,light=1)=>{
@@ -133,12 +137,12 @@ function surface(b) {
       if (raised) {
         const lift=(row,p)=>p.baseY?row.map(([x,y,z])=>[x,p.baseY+y,z]):row;
         const start=lift(raised.start,a), end=lift(raised.end,c);
-        const color=i%2?0xeeebdf:0xdd303c;
+        const color=i%2?0xeeebdf:drift?0xff522b:0xdd303c;
         // Keep the same diagonal as the wheel contact triangles in layout.js.
         for(let j=0;j<start.length-1;j++) {
           b.paint.quad(start[j],end[j],end[j+1],start[j+1],color,undefined,kerbLight[j]);
         }
-        const drain=id==='eifel'?0x747873:id==='bahrain'?0x907554:id==='monza'?0x19804b:0x278775;
+        const drain=drift?0x293341:id==='eifel'?0x747873:id==='bahrain'?0x907554:id==='monza'?0x19804b:0x278775;
         const outside=w+verge.drainEnd, far=t+verge.drainEnd;
         strip(b.paint,w+verge.kerbEnd,t+verge.kerbEnd,0,outside,far,0,drain);
         strip(b.paint,outside,far,0,outside,far,-.032,drain,undefined,.5);
@@ -211,6 +215,7 @@ function surface(b) {
     }
   }
 
+  if(drift)return;
   for(let i=0;i<2;i++) for(let j=0;j<38;j++) {
     mark(b,(j-18.5)*.39,(i-.5)*.39,.392,.392,(i+j)%2?0xf4f3ee:0x222328);
   }
@@ -541,8 +546,11 @@ export function createCircuit(scene,id='tsukuba') {
   const track=layoutFor(id);
   const batches=paintBatches(track);
   surface(batches);
-  sponsorsAndSafety(batches);
-  surroundings(batches);
+  if(id==='drift')driftScenery(batches,{point,block,panel,grandstand,randomSequence});
+  else {
+    sponsorsAndSafety(batches);
+    surroundings(batches);
+  }
   const meshes={};
   for(const [key,batch] of Object.entries(batches)) {
     if(batch instanceof Batch) meshes[key]=batch.finish(scene,id==='eifel');

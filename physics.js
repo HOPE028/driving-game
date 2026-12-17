@@ -97,7 +97,7 @@ export class Vehicle {
     this.spec = spec
     this.suspension = new Suspension(spec, wheelCenters)
     this.manual = false
-    this.abs = this.tc = true
+    this.abs = this.tc = this.steeringAssist = true
     this.wetness = 0
     this.reset()
   }
@@ -119,7 +119,8 @@ export class Vehicle {
     this.frontSlip = this.rearSlip = 0
     this.frontUsage = this.rearUsage = 0
     this.frontABS = this.rearABS = false
-    this.drifting = this.braking = this.shifting = false
+    this.drifting = this.braking = this.shifting = this.launching = false
+    this.slideWindow = this.powerSlide = 0
     // Reset a run with pre-warmed tires, retaining the chosen driver aids.
     this.frontTemp = this.rearTemp = mix(68, 48, this.wetness)
     this.handbrakeRelief = this.frontLock = this.rearLock = this.wheelspin = 0
@@ -231,7 +232,7 @@ export class Vehicle {
     this.shiftCooldown = Math.max(0, this.shiftCooldown - dt)
     this.shifting = this.shiftTime > 0
 
-    if (!this.manual && this.gear > 0 && !this.shiftCooldown && !this.drifting && !lever) {
+    if (!this.manual && this.gear > 0 && !this.shiftCooldown && !this.drifting && !lever && this.powerSlide < .1) {
       // Returning to AT while coasting must also recover from a forced downshift.
       const up = gas ? s.redline * (0.60 + 0.38 * gas) : s.redline
       const down = s.redline * (0.45 + 0.4 * gas + 0.20 * request)
@@ -294,20 +295,61 @@ export class Vehicle {
     return (powered - overrun) * gearing + carry
   }
 
+  // A handbrake flick gives the driver time to pick up the throttle.
+  // Renew the window through a direction change, where slip briefly
+  // crosses zero. Small stick inputs alone mustn't hold the gear forever.
+  updateSlide(dt, steer, throttle, brake, handbrake, grip) {
+    const turn = Math.abs(steer)
+    // Track a continuous first-gear pull from near rest. This lets the
+    // driver steer before or after flooring it without triggering a drift
+    // from a small grid correction or powering out of a slow hairpin.
+    this.launching = this.gear === 1 && !this.shifting && !brake && !handbrake && throttle > .85 &&
+      this.forwardSpeed >= 0 && (this.speed < 5 || this.launching)
+    const launch = this.launching && this.throttle > .85 && turn > .65 && Math.sign(steer) * this.stick > .6
+    if (handbrake && turn > .12 && this.forwardSpeed > 5) this.slideWindow = .55
+    else this.slideWindow = Math.max(0, this.slideWindow - dt)
+    // When the driver catches the slide, crossing center shouldn't cut
+    // power to the rear wheels while the car is still sideways.
+    const steering = turn > .08 || (!this.steeringAssist && this.drifting)
+    const sustain = (launch || this.slideWindow > 0 && this.forwardSpeed > 4) &&
+      !handbrake && !brake && this.gear > 0 && grip > .8 && throttle > .2 && steering
+    if (sustain && (this.drifting || turn > .4)) this.slideWindow = .35
+    const releaseRate = throttle && !handbrake ? 4 : 8
+    this.powerSlide = follow(this.powerSlide, sustain ? 1 : 0, sustain ? 16 : releaseRate, dt)
+    if (this.powerSlide < .001) this.powerSlide = 0
+  }
+
   steer(dt, steer, u, v, traction, soft, loose) {
     // Speed-sensitive keyboard steering. Self-alignment and yaw feedback
     // help the driver catch an oversteer slide with just two digital keys.
     const s = this.spec
-    // Ease out of a slide on release. Deliberate opposite lock still gets
-    // the usual response, even while the rear is sliding.
-    const returnRate = this.drifting ? 3.2 : 12
-    this.stick = follow(this.stick, steer, steer ? 7.3 : returnRate, dt)
+    // With manual countersteering, respond quickly through the entire
+    // steering travel. Only the driver's input chooses the direction.
+    const returnRate = this.steeringAssist && this.drifting ? 3.2 : 12
+    const direct = !this.steeringAssist && (this.drifting || this.handbrake > .02 || this.powerSlide > .01)
+    this.stick = follow(this.stick, steer, direct ? 30 : steer ? 7.3 : returnRate, dt)
     // Keep enough low-speed lock to steer out of the runoff. At speed,
     // let the tires exceed peak slip before the steering assist catches it.
     const cornering = 12 * traction
     const speedBias = 36 - 50 * Math.min(soft, traction, .4)
     const slipAngle = .16 * soft * loose + 0.02 * this.handbrake + mix(0.034, 0.055 - this.brake * 0.008, traction)
     const lock = Math.min(s.steeringLock, Math.atan(cornering * s.wheelbase / (u * u + speedBias)) + slipAngle)
+    // With assistance off, keep small inputs precise at speed and give
+    // the driver the full steering range to catch a slide in either direction.
+    const target = this.steeringAssist
+      ? this.assistedSteering(lock, u, v, traction, soft, loose)
+      : this.stick * mix(lock, s.steeringLock, Math.abs(this.stick) ** 3)
+    this.steering = follow(this.steering, target, 28, dt)
+    // Rear steering shortens the low-speed turning circle and tracks in
+    // phase on fast bends. Ratios and the crossover are estimates.
+    if (s.rearSteer) {
+      const phase = mix(-1, .62, clamp((Math.abs(u) - 10) / 20))
+      this.rearSteering = follow(this.rearSteering, this.steering * s.rearSteer * phase, 15, dt)
+    }
+  }
+
+  assistedSteering(lock, u, v, traction, soft, loose) {
+    const s = this.spec
     const beta = Math.atan2(-v, Math.max(4, u))
     // When braking unloads the rear, let the car rotate into the corner
     // before helping catch a growing slide. Leave handbrake drifts alone.
@@ -329,14 +371,20 @@ export class Vehicle {
     const yawDamping = mix(.28 + .25 * trail, .14, this.handbrake)
     const counter = projected * (1 + .7 * trail + .5 * clamp((Math.abs(beta) - .25) / .3))
       + yawDamping * (this.yawRate - targetRate)
-    const target = clamp(lock * this.stick - assist * counter, -s.steeringLock, s.steeringLock)
-    this.steering = follow(this.steering, target, 28, dt)
-    // Rear steering shortens the low-speed turning circle and tracks in
-    // phase on fast bends. Ratios and the crossover are estimates.
-    if (s.rearSteer) {
-      const phase = mix(-1, .62, clamp((Math.abs(u) - 10) / 20))
-      this.rearSteering = follow(this.rearSteering, this.steering * s.rearSteer * phase, 15, dt)
+    let target = lock * this.stick - assist * counter
+    if (this.powerSlide) {
+      // Follow the front contact patch and damp *changes* of sideslip,
+      // leaving the driver in control of the angle through the bend.
+      const heading = Math.atan2(v + s.wheelbase * (1 - s.frontWeight) * this.yawRate, Math.max(4, u))
+      // At walking speed the direction of travel is still settling.
+      const pathRate = (this.ay * u - this.ax * v) / Math.max(36, this.speed ** 2) * clamp((this.speed - 4) / 6)
+      // Leave enough opposite lock in reserve to catch hot rear tires.
+      const hot = clamp((this.rearTemp - 95) / 50)
+      const angle = (s.steeringLock - .05 - .14 * hot) * this.stick
+      const slip = .085 * this.stick + .38 * (angle - beta) - .28 * (this.yawRate - pathRate)
+      target = mix(target, heading + clamp(slip, -.18, .18), this.powerSlide)
     }
+    return clamp(target, -s.steeringLock, s.steeringLock)
   }
 
   // Pedals and handbrake range from 0 to 1, steering from -1 to +1.
@@ -382,7 +430,8 @@ export class Vehicle {
     const soft = (softF + softR) / 2
     const fast = clamp((Math.abs(u) - 7) / 9)
     const loose = soft * fast
-    const spin = this.wheelspin / maxWheelspin * clamp((1 - grip) / 0.45) * (1 - .54 * loose)
+    this.updateSlide(dt, steer, throttle, brake, handbrake, grip)
+    const spin = clamp(this.wheelspin / maxWheelspin) * clamp((1 - grip) / 0.45) * (1 - .54 * loose)
     this.steer(dt, steer, u, v, traction * (1 - spinGripLoss * spin), soft, loose)
     const weight = m * G
     const loads = this.suspension.normal
@@ -403,11 +452,19 @@ export class Vehicle {
     const latF = lateral(side, fwd, 11.3, softF)
     const latR = lateral(tail, rearLong, 13.2, softR)
     const limitF = longitudinalLimit(frontMax, latF, .87)
-    const limitR = longitudinalLimit(rearMax, latR, .95)
+    // As tread speed approaches the gear limit there is less slip speed
+    // available to push the sliding rear tire forward. Reserve a little
+    // more lateral grip in first to keep tight donuts from spiraling out.
+    const slide = this.powerSlide
+    const first = this.gear === 1 ? slide : 0
+    const launch = first * clamp((10 - this.speed) / 4)
+    const headroom = clamp(1 - this.roadRpm(this.gear) / s.redline)
+    const thrust = .18 + .58 * headroom - (this.gear === 1 ? .05 : 0) + .16 * launch
+    const limitR = mix(longitudinalLimit(rearMax, latR, .95), rearMax * thrust, slide)
     // TC cuts torque if a rear slide builds or drive demand exceeds the
     // friction circle. The transfer clutch still works with TC switched off.
     const rearSlip = Math.atan2(Math.abs(tail), Math.max(2.5, Math.abs(rearLong)))
-    const cut = this.tc ? 0.79 * clamp((rearSlip - 0.115) / 0.22) : 0
+    const cut = this.tc ? 0.79 * clamp((rearSlip - 0.115) / 0.22) * (1 - slide) : 0
     const drive = Math.sign(this.gear) * (Math.max(0, engineForce) + this.motorForce) * (1 - cut)
     // Send excess rear torque to the front up to the transfer clutch limit.
     const [minFront, maxFront] = s.frontDriveRange
@@ -418,9 +475,14 @@ export class Vehicle {
     // Only combustion torque can pass through the Countach transfer clutch.
     // A [0, 0] range makes both drive and engine braking purely rear-wheel.
     const transferable = demand > 0 ? clamp(1 - this.motorForce * (1 - cut) / demand) : 1
-    this.frontShare = clamp(share, minFront * transferable, maxFront * transferable)
-    const driveF = drive * this.frontShare
-    const driveR = drive - driveF
+    this.frontShare = clamp(mix(share, .12, slide), minFront * transferable, maxFront * transferable)
+    // In a powered slide, meter the transfer clutch against the thrust
+    // the rear tires can put down. Excess engine torque spins the rears
+    // instead of pulling the car straight through the front axle.
+    const requestedF = drive * this.frontShare
+    const driveR = drive - requestedF
+    const slideFwd = Math.min(drive, limitR / (1 - this.frontShare)) * this.frontShare
+    const driveF = mix(requestedF, slideFwd, slide)
     const excessF = clamp((Math.abs(driveF) - limitF) / Math.max(1, frontMax * 0.65))
     const excessR = clamp((Math.abs(driveR) - limitR) / Math.max(1, rearMax * 0.65))
     this.tcActive = this.tc && demand > 100 && (cut > 0.01 || excessF > 0 || excessR > 0)
@@ -428,19 +490,31 @@ export class Vehicle {
     // Loose grains move even under traction control. A driven tire has
     // to slip to build thrust, leaving less force available for turning.
     const spinF = excessF * (this.tc ? .14 * softF : 1)
-    const spinR = excessR * (this.tc ? .32 * softR : 1)
-    const overspeed = clamp(s.redline / this.rpmPerMps(this.gear) - Math.abs(u), 0, maxWheelspin)
+    const normalSpin = excessR * mix(this.tc ? .32 * softR : 1, this.tc ? .46 : .56, slide)
+    const remaining = Math.max(0, s.redline / this.rpmPerMps(this.gear) - Math.abs(u))
+    const overspeed = Math.min(remaining, maxWheelspin)
     const extraF = overspeed * spinF
-    const extraR = overspeed * spinR
-    // A spinning axle keeps rolling through a short interruption of drive.
+    // In first the rear axle can wind all the way up to the limiter.
+    // Keep the tread turning through an ignition cut, using the same
+    // slip speed for the revs, tire heating and wheel animation.
+    const spinTarget = this.limiterCut ? 0 : remaining * clamp(excessR * 2)
+    const rearTarget = mix(overspeed * normalSpin, spinTarget, first)
     const spinRate = this.limiterCut && !this.braking ? spinDecay : 16
-    this.wheelspin = follow(this.wheelspin, mix(extraR, extraF, this.frontShare), spinRate, dt)
+    const driven = mix(rearTarget, extraF, this.frontShare * (1 - first))
+    this.wheelspin = follow(this.wheelspin, driven, spinRate, dt)
+    const extraR = mix(overspeed * normalSpin, Math.min(remaining, this.wheelspin), first)
+    // Spin breaks lateral grip on launch. As the tail swings out, the
+    // sideways component of the contact force grows to catch the slide.
+    const spinR = mix(normalSpin, clamp(extraR / 7), launch * clamp((6 - Math.abs(tail)) / 4))
 
     // Caliper bias sets the requested force independently of weight transfer.
     // Slip at one end can trigger ABS without releasing the other axle.
     const brakeForce = this.brake * weight * s.brakeForceG
     const brakingScale = s.brakeMu / s.tireMu
-    const brakeF = longitudinalLimit(frontMax * brakingScale, latF, .31)
+    // At opposite lock a hard stop at the front can turn the nose even
+    // further into the slide. Leave ABS room to recover lateral grip.
+    const recovery = this.abs && this.drifting ? clamp((Math.abs(this.driftAngle) - .17) / .25) : 0
+    const brakeF = longitudinalLimit(frontMax * brakingScale, latF, .31) * (1 - .60 * recovery)
     // With ABS, ease off the unloaded rear axle earlier during cornering.
     const rearReserve = longitudinalLimit(rearMax * brakingScale, latR, .90)
     const brakeR = this.abs ? rearReserve : longitudinalLimit(rearMax * brakingScale, latR, .55)
@@ -474,7 +548,7 @@ export class Vehicle {
     // Spinning rears also push gravel sideways. Keep some lateral force
     // through a powered turn, especially with traction control off.
     const rearGravel = (patches[2]?.surface === 'gravel' ? .5 : 0) + (patches[3]?.surface === 'gravel' ? .5 : 0)
-    const rearLoss = (spinGripLoss - .15 * rearGravel) * spinR
+    const rearLoss = (spinGripLoss - .15 * rearGravel + .23 * launch) * spinR
     const fyF = latF * Math.sqrt(Math.max(0, frontMax ** 2 - usedF ** 2)) * (1 - frontLoss)
     const fyR = latR * Math.sqrt(Math.max(0, rearMax ** 2 - usedR ** 2)) * (1 - rearLoss)
     // Simulate feathering the handbrake once the rear breaks away. Straight
@@ -547,7 +621,12 @@ export class Vehicle {
     this.rearSpin += (rearLong + Math.sign(drive) * extraR - lostR) * dt / s.wheelRadius
     const sideways = this.vx * cosYaw - this.vz * sinYaw
     this.driftAngle = Math.atan2(sideways, Math.max(1, Math.abs(this.forwardSpeed)))
-    this.drifting = this.forwardSpeed > 4 && rearSlip > 0.10 && Math.abs(this.driftAngle) > (this.drifting ? 0.105 : 0.145)
+    // A tight donut can have nearly zero forward speed. Require real
+    // travel, wheelspin and rotation into the slide to exclude parking turns.
+    const donut = this.gear === 1 && this.powerSlide > .5 && this.wheelspin > 3 &&
+      this.speed > .8 && this.yawRate * this.driftAngle > .1
+    this.drifting = (this.forwardSpeed > 4 || donut) && rearSlip > 0.10 &&
+      Math.abs(this.driftAngle) > (this.drifting ? 0.105 : 0.145)
     const threshold = .065 * this.speed + .6
     const scrubF = Math.max(Math.abs(side), extraF + Math.abs(fwd) * this.frontLock)
     const scrubR = Math.max(Math.abs(tail), extraR + Math.abs(skid) * rearSlide)

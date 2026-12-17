@@ -18,17 +18,19 @@ function cloudTexture(){
 // per horizon pixel, including in the rear-view mirrors.
 function horizonTexture(trackId){
   const alpine=trackId==='monza',desert=trackId==='bahrain',forest=trackId==='eifel'
+  const drift=trackId==='drift'
   const W=4096,H=160,data=new Uint8Array(W*H*4)
   let seed=alpine?146:desert?347:forest?219:72
   const random=()=>((seed=Math.imul(seed,1664525)+1013904223)>>>0)/4294967296
-  const maxY=alpine?.235:desert?.10:forest?.196:.166
+  const maxY=drift?.31:alpine?.235:desert?.10:forest?.196:.166
   const palette=desert
     ? [[220,166,133],[202,146,114],[190,133,105],[171,113,91]]
     : alpine ? [[184,177,177],[151,148,155],[122,130,132],[84,103,105]]
     : forest ? [[159,181,195],[124,155,162],[90,130,124],[61,101,83]]
+    : drift ? [[130,137,164],[139,143,159],[100,115,131],[68,89,90]]
     : [[161,180,194],[135,156,168],[102,131,139],[86,112,110]]
   for(let layer=0;layer<4;layer++){
-    const height=new Float32Array(W).fill(.62-layer*.137)
+    const height=new Float32Array(W).fill(drift?.46-layer*.106:.62-layer*.137)
     // Periodic, smooth 1-D noise. Shorter wavelengths contribute less
     // on the dunes than on the mountainous courses.
     const roughness=desert?.36:alpine?.59:.49
@@ -36,8 +38,15 @@ function horizonTexture(trackId){
       const N=(7+layer*3)<<k,samples=Float32Array.from({length:N},()=>random()-.5)
       for(let x=0;x<W;x++){
         const phase=x*N/W,i=phase|0,r=phase-i,u=r*r*(3-2*r)
-        height[x]+=(samples[i]*(1-u)+samples[(i+1)%N]*u)*.38*roughness**k
+        height[x]+=(samples[i]*(1-u)+samples[(i+1)%N]*u)*(drift?.26:.38)*roughness**k
       }
+    }
+    // A volcanic cone above the pad. Widen the folds down from the crater
+    // rim so the snow fingers follow the contours on both faces.
+    const cone=drift&&layer===0, summit=W*.451
+    if(cone)for(let x=0;x<W;x++){
+      const slope=Math.max(0,Math.abs(x-summit)/W-.005)
+      height[x]=Math.max(height[x],.25+.65*Math.exp(-13*slope)+.07*height[x]+random()*.013)
     }
     const rgb=palette[layer]
     for(let x=0;x<W;x++){
@@ -53,7 +62,13 @@ function horizonTexture(trackId){
         const relief=Math.max(-1,Math.min(1,slope))
         const grain=(random()-.5)*(layer*2+3)
         const haze=Math.max(0,1-y/(H*.42))*12
-        const snow=alpine&&layer===0 ? Math.min(1,Math.max(0,(y/H-.58+relief*.065+grain*.013)*16)) : 0
+        let snow=alpine&&layer===0 ? Math.min(1,Math.max(0,(y/H-.58+relief*.065+grain*.013)*16)) : 0
+        if(cone && y/H>.39){
+          const r=(x-summit)/(1.05-y/H)
+          const ridge=Math.sin(r*.053)+.67*Math.cos(r*.11)+.35*Math.sin(r*.43)
+          const cover=Math.min(1,Math.max(0,(y/H-.73+ridge*.055+grain*.013)*25))
+          snow=cover*(1.54+.18*ridge+.36*Math.sign(summit-x))+.14*ridge*Math.min(1,(y/H-.39)*5)
+        }
         const light=relief*(alpine?18:10)+grain+haze
         for(let c=0;c<3;c++)data[idx+c]=Math.max(0,Math.min(255,rgb[c]+light+snow*51))
         data[idx+3]=255
@@ -75,6 +90,8 @@ const conditions={
     rays:0xffc680,elevation:.51,cover:.535,fog:.00168},
   eifel:{horizon:0xbcd5e1,zenith:0x2565a4,sun:0xfff4da,ambient:0xa6b09c,
     rays:0xffe6b7,elevation:.75,cover:.47,fog:.00163},
+  drift:{horizon:0xffd8b2,zenith:0x3769a8,sun:0xffdfb5,ambient:0xbe9879,
+    rays:0xffbf80,elevation:.44,cover:.55,fog:.00182},
   bahrain:{horizon:0xffbd85,zenith:0x596899,sun:0xffb178,ambient:0xe2ae87,
     rays:0xff984d,elevation:.185,cover:.614,fog:.00146}
 }
@@ -84,7 +101,7 @@ export function atmosphere(scene,trackId='tsukuba') {
   const {panorama,maxY}=horizonTexture(trackId)
   const uniforms={
     noisemap:{value:cloudTexture()},wet:{value:0},ridges:{value:panorama},
-    valley:{value:trackId==='eifel'},
+    valley:{value:trackId==='eifel'||trackId==='drift'},
     maxY:{value:maxY},horizon:{value:new T.Color(light.horizon)},
     zenith:{value:new T.Color(light.zenith)},rays:{value:new T.Color(light.rays)},
     sunDir:{value:new T.Vector3(-.75,light.elevation,-.55).normalize()},

@@ -9,7 +9,7 @@ import {downloadModel} from './model-loading.js'
 import {showroom} from './showroom.js'
 import {createWorld,Driving} from './driving.js'
 import {setupTracks,displayTrack} from './track-menu.js'
-import {trackInfo} from './tracks.js'
+import {trackInfo,driftCourse} from './tracks.js'
 import {Race} from './race.js'
 import {defaultLaps,validLaps,lapTime,bestRecording} from './session.js'
 import {replayControls} from './replay-controls.js'
@@ -31,7 +31,7 @@ const hudPanel=el('hud'),tipKeys=all('#tips kbd')
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)')
 const shiftDefaults={shiftUp:'K',shiftDown:'J'}
 const keyDefaults={...shiftDefaults,lookBehind:'V'}
-const prefs={track:'tsukuba',audio:true,abs:true,tc:true,rain:false,ghost:true,showPace:true,camera:'chase',graphics:'adaptive',transmission:'auto',paint:0,frameRate:false,car:0,...keyDefaults}
+const prefs={track:'tsukuba',audio:true,abs:true,tc:true,steeringAssist:true,rain:false,ghost:true,showPace:true,camera:'chase',graphics:'adaptive',transmission:'auto',paint:0,frameRate:false,car:0,...keyDefaults}
 try{Object.assign(prefs,JSON.parse(localStorage.getItem('apex.prefs.2')))}catch{}
 if(!trackInfo(prefs.track))prefs.track='tsukuba'
 const cameras=Array.from(el('camera').options,option=>option.value)
@@ -129,7 +129,7 @@ function applySettings(){
     label(id+'Tip',prefs[id])
   }
   lookBehind.bind(prefs.lookBehind)
-  for(const key of ['audio','abs','tc','ghost','showPace','frameRate'])el(key).checked=prefs[key]
+  for(const key of ['audio','abs','tc','steeringAssist','ghost','showPace','frameRate'])el(key).checked=prefs[key]
   el('fps').hidden=!prefs.frameRate
   const weather=el('weather'),condition=prefs.rain?'Rain':'Clear'
   weather.classList.toggle('wet',prefs.rain)
@@ -137,7 +137,10 @@ function applySettings(){
   weather.ariaLabel=condition+'. '+weather.title
   weather.querySelector('use').setAttribute('href',prefs.rain?'#rain':'#sun')
   weather.querySelector('span').textContent=condition
-  if(mode==='drive')game.configure({...prefs,ghost:prefs.ghost&&!game.duel})
+  if(mode==='drive'){
+    game.configure({...prefs,ghost:prefs.ghost&&!game.duel})
+    if(game.trial.drift)driftTip()
+  }
   save();syncAudio()
 }
 function paint(i){
@@ -248,12 +251,30 @@ function garage(){
   el('garage').classList.toggle('returning',mode==='drive')
   setMode('garage')
 }
+async function startDrift(){
+  setMode('loading')
+  loadingStatus('Preparing '+driftCourse.name)
+  await paintLoading()
+  changeTrack(driftCourse.id)
+  start()
+}
+function driftTip(){
+  const launch=mobile?'Hold Gas and steer hard':hardware.pad?'Floor it and steer hard':'Hold W and either A or D'
+  label('driftTip',prefs.steeringAssist
+    ? launch+' from a stop for a donut. Lift off to straighten.'
+    : launch+'. Steer the other way to catch the slide.')
+}
 function start(duelRain,raceLaps,difficulty){
-  const fromGarage=mode==='garage'
+  const fromGarage=mode==='garage'||mode==='loading'
   closeAll()
   renderer.toneMapping=T.NoToneMapping
   game.start(typeof duelRain==='boolean'?{...prefs,duel:true,raceLaps,rain:duelRain,ghost:false}:prefs)
   if(difficulty)ai=new AIRace(game,difficulty,prefs.aiContact===true)
+  hudPanel.classList.toggle('practice',!!game.trial.drift)
+  if(game.trial.drift){
+    el('startCue').hidden=true
+    driftTip()
+  }
   setMode('drive');audioGesture();notify('')
   if(fromGarage)sound.startEngine(game.car,game.cockpit)
   hud(performance.now())
@@ -344,9 +365,10 @@ function openPanel(id,condition){
   if(id==='times')showTimes(condition??(mode==='garage'?'all':game.car.wetness?'wet':'dry'))
   if(id==='pause'){
     const ready=!!(game.trial.lastRecording||game.trial.canReplay)
+    el('pausePanel').querySelector('[data-open="times"]').hidden=!!game.trial.drift
     el('watchReplay').hidden=!!ai
     el('watchReplay').disabled=!ready
-    el('watchReplay').title=ready?'Watch this run':'Cross the start line to begin recording'
+    el('watchReplay').title=ready?'Watch this run':game.trial.drift?'Drive to begin recording':'Cross the start line to begin recording'
   }
   for(const e of menu.querySelectorAll(':scope > section'))e.hidden=e.id!==id+'Panel'
   if(!menu.open)menu.showModal()
@@ -385,7 +407,8 @@ function action(name){
     return
   }
   if(mode==='garage'){
-    if((name==='start'||name==='lobby'||name==='ai')&&mobile&&!mobile.ready)return setupSteering(name)
+    if((name==='start'||name==='drift'||name==='lobby'||name==='ai')&&mobile&&!mobile.ready)return setupSteering(name)
+    if(name==='drift')return startDrift()
     if(name==='ai')start(prefs.rain,prefs.aiLaps,prefs.aiDifficulty)
     if(name==='lobby')race.net.open({track:prefs.track,car:game.car.spec.id,paint:prefs.paint,rain:prefs.rain})
     if(name==='start')start()
@@ -604,8 +627,7 @@ function flyingStartHud(trial){
   if(el('lineSpeed').hidden===showSpeed)el('lineSpeed').hidden=!showSpeed
   if(showSpeed)label('entrySpeed',Math.round(trial.telemetry[0].speed*3.6))
 }
-function hud(now){
-  const {car:c,trial:t}=game
+function lapHud(t,now){
   flyingStartHud(t)
   label('lap',t.duel?Math.min(t.lap,t.raceLaps)+' / '+t.raceLaps:String(t.lap).padStart(2,'0'))
   label('time',lapTime(race.active?Math.max(0,(now-race.deadline)*.001):ai?t.raceElapsed:t.elapsed))
@@ -615,6 +637,23 @@ function hud(now){
   if(el('lastLap').hidden!==hideLast)el('lastLap').hidden=hideLast
   if(t.lastLap)label('lastTime',lapTime(t.lastLap))
   paceHud(t,prefs.showPace&&!race.active&&t.approachTicks===null,label)
+}
+function driftHud(c,t){
+  const d=t.drift
+  label('chain',Math.floor(d.chain))
+  label('bestChain',Math.floor(d.best)+' m')
+  label('donuts',d.donuts)
+  label('driftZone',d.onPad?'Donut pad':driftCourse.name)
+  const angle=c.drifting||c.forwardSpeed>4?c.driftAngle*180/Math.PI:0
+  label('angle',Math.round(Math.abs(angle))+'°')
+  el('angleBar').style.transform='scaleX('+Math.max(-1,Math.min(1,-angle/40))+')'
+  el('driftHud').classList.toggle('sliding',c.drifting)
+  el('driftHint').hidden=d.best>0||t.elapsed>6
+}
+function hud(now){
+  const {car:c,trial:t}=game
+  if(t.drift)driftHud(c,t)
+  else lapHud(t,now)
   label('speed',Math.round(c.speed*3.6))
   const gear=el('gearNum'),number=c.gear<0?'R':String(c.gear)
   if(gear.textContent!==number){
@@ -648,7 +687,8 @@ function hud(now){
   const skid=c.frontLock>.65||c.rearLock>.65
     ? (c.frontLock>.65&&c.rearLock>.65?'Wheel lock':c.frontLock>.65?'Front lock':'Rear lock')
     : c.slip>.68?(c.frontSlip>c.rearSlip+.2?'Front slip':c.rearSlip>c.frontSlip+.2?'Rear slip':'Skid'):''
-  label('status',t.wrong?'Wrong way':c.drifting?'Drift  '+Math.round(Math.abs(c.driftAngle)*180/Math.PI)+'°':c.handbrake>.5?'Handbrake':t.raceInvalid?'Race invalid · Wrong way':t.invalid?'Lap invalid · Wrong way':skid)
+  const slide=t.drift?'':'Drift  '+Math.round(Math.abs(c.driftAngle)*180/Math.PI)+'°'
+  label('status',t.wrong?'Wrong way':c.drifting?slide:c.handbrake>.5?'Handbrake':t.raceInvalid?'Race invalid · Wrong way':t.invalid?'Lap invalid · Wrong way':skid)
   if(showUntil&&now>showUntil)notify('')
   driver.setAttribute('cx',-c.z);driver.setAttribute('cy',c.x)
   const hints=t.countdown===null||t.countdown<=-4?'off':t.countdown>0?'ready':'driving'

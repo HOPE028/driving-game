@@ -154,7 +154,9 @@ export function groundTexture(kind,trackId='tsukuba') {
   const pixels=ctx.createImageData(N,N);
   asphaltPixels(pixels.data,desert?[93,82,78]:italy?[83,83,80]:[80,81,84],random);
   ctx.putImageData(pixels,0,0);
-  roadDetails(ctx,random);
+  // The skid pad tiles in world metres. A kerbside drain would repeat
+  // across the middle of the practice circles.
+  if(trackId!=='drift')roadDetails(ctx,random);
   for(let i=0;i<4200;i++) {
     const x=random()*N, y=random()*N, w=.4+random()*1.6;
     ctx.fillStyle=random()<.6?'#10111637':'#f8f7ed25';
@@ -370,7 +372,11 @@ export function treesTexture(trackId='tsukuba') {
       continue;
     }
     const conifer=t===0 || (t===1&&!italy);
-    const colors=conifer
+    const colors=trackId==='drift'&&!conifer
+      ? t===2
+        ? ['#522726','#762d1e','#94361f','#bd4425','#dd5a28','#f17632','#ff9d4e']
+        : ['#543520','#734425','#955523','#b56f24','#d08c2e','#e6af42','#ffd870']
+      : conifer
       ? ['#192d2a','#20382e','#2c4736','#435937','#5a713c','#78894c','#9da961']
       : italy
       ? ['#243024','#2d4323','#42522c','#59672c','#737f39','#93a341','#c4b658']
@@ -451,12 +457,12 @@ export function canopyShadow() {
 // panels and spectator seating. All markings are drawn locally.
 export function graphics(trackId='tsukuba') {
   const italy=trackId==='monza',desert=trackId==='bahrain';
-  const forest=trackId==='eifel';
-  const title=forest?'EIFELRING':italy?'MONZA':desert?'BAHRAIN':'TSUKUBA';
+  const forest=trackId==='eifel',drift=trackId==='drift';
+  const title=drift?'KIRISAME HILLS':forest?'EIFELRING':italy?'MONZA':desert?'BAHRAIN':'TSUKUBA';
   const subtitle=forest?'N O R T H   L O O P    /    E I F E L':italy?'A U T O D R O M O   /   I T A L I A':desert?'G R A N D   P R I X   /   S A K H I R':'C  I  R  C  U  I  T    /    2  0  0  0';
   const N=2048, ctx=canvas(N,N);
   const regions={};
-  const navy='#131927', white='#f7f6ed', red='#f13037';
+  const navy='#131927', white='#f7f6ed', red=drift?'#ff522b':'#f13037';
   function tile(key,x,y,w,h,color,draw) {
     ctx.save();
     ctx.translate(x,y);
@@ -505,7 +511,21 @@ export function graphics(trackId='tsukuba') {
       ctx.beginPath();ctx.arc(w/2,h/2,h*.294,0,2*Math.PI);ctx.fill();
     }
   }
-  tile('bridge',0,0,2048,256,navy,(w,h)=>{
+  if(drift){
+    // Reuse the start bridge and distance-board space for two-sided gates.
+    for(const [key,label,y,w,h] of [['course','DRIFT COURSE',0,2048,256],['pad','DONUT PAD',832,1280,208]]){
+      tile(key,0,y,w,h,navy,()=>{
+        type(label,w*.5,h*.51,w*.655,h*.56,white);
+        for(const side of [-1,1]) {
+          const x=w*(.5+side*.408);
+          ctx.fillStyle='#ffc036';
+          ctx.beginPath();
+          ctx.moveTo(x,h*.18);ctx.lineTo(x+w*.046,h*.77);
+          ctx.lineTo(x,h*.51);ctx.lineTo(x-w*.046,h*.77);ctx.fill();
+        }
+      });
+    }
+  }else tile('bridge',0,0,2048,256,navy,(w,h)=>{
     ctx.fillStyle=red;
     ctx.fillRect(0,h-17,w,17);
     ctx.fillRect(0,0,w,10);
@@ -528,7 +548,7 @@ export function graphics(trackId='tsukuba') {
   });
   tile('circuit',0,448,1024,192,white,()=>{
     ctx.save();ctx.translate(21,29);flag(187,134);ctx.restore();
-    type(forest?'EIFELRING':italy?'AUTODROMO':desert?'SAKHIR':'筑波サーキット',604,97,734,98,navy,false);
+    type(drift?'KIRISAME':forest?'EIFELRING':italy?'AUTODROMO':desert?'SAKHIR':'筑波サーキット',604,97,734,98,navy,false);
   });
   tile('tsukuba',1024,448,1024,192,white,()=>{
     type(title,519,98,italy?711:860,115,navy);
@@ -542,7 +562,7 @@ export function graphics(trackId='tsukuba') {
     type('PIT',171,93,212,100,white,false);
     type(italy||desert||forest?'PADDOCK':'パドック',649,93,586,87,white,false);
   });
-  for(const [i,num] of ['50','100','150','200','250','300'].entries()) {
+  if(!drift)for(const [i,num] of ['50','100','150','200','250','300'].entries()) {
     tile(num,i*213,832,213,208,navy,(w,h)=>{
       ctx.fillStyle=white;
       ctx.fillRect(10,10,w-20,h-20);

@@ -2,6 +2,23 @@
 
 The game ran in locally installed Chrome with an Apple M3 Metal renderer at a 1440 × 900 CSS viewport. These results describe this machine, build and workload. The game can reduce internal resolution to protect frame rate. Tests used a fresh browser profile.
 
+## Kirisame Hills drift practice
+
+The [drift checks](tests/drift.test.js) run the same 120 Hz car and tire simulation used in the browser. In the dry GT-R test, accelerate for 3.6 seconds, coast to 146 m, then hold the gas and steer right. Pull the handbrake for the first 0.4 seconds of the turn. Change to left steering at 250 m and continue to 380 m.
+
+| First uphill pair | Previous handling | Powered slides |
+| --- | ---: | ---: |
+| Longest linked drift | 22 m | 216 m |
+| Peak right slide | 18° | 30° |
+| Peak left slide | 3° | 31° |
+| Maximum distance from centerline | 19.0 m | 4.2 m |
+
+The earlier run hit the outside barrier at 361 m. The new run finished the pair with 15.5 m of elevation gain and no contact.
+
+For a first-gear launch, hold full throttle and full steering from rest for 60 seconds without touching the handbrake. The 40 simulated runs covered all five cars, both directions, dry and wet asphalt and both traction control settings. The first limiter cut came at 0.50–0.56 seconds. The cars established a drift at 0.96–1.48 seconds and completed three to six full donuts without leaving the pad. From the third second onward, measured slide angles stayed between 20° and 30°.
+
+The [browser check](tests/drift.mjs) passed in headless Chromium at 1024 × 576 with software WebGL, in both clear weather and rain. It exercises the garage button, live map, keyboard donut, replay, reset and return to a rolling time trial. The handling results are simulated, with no physical wheel or pedal testing.
+
 ## AI traffic and contact
 
 In a 1280 × 720 Chrome run, the GT-R completed one dry Tsukuba lap with six Normal opponents and **Cars collide** enabled. All seven finished. The run averaged 60 FPS over 4,949 measured frames. Across 28,542 samples of visible opponents moving faster than 8 m/s, none repeated the previous frame's position. This checks for frozen poses, which are only one cause of perceived jitter.

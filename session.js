@@ -2,6 +2,7 @@
 // cannot score a lap. A reset repairs the car and starts a fresh run.
 import { LapRecords } from './lap-records.js'
 import { Pace } from './pace.js'
+import { padRadius } from './drift-layout.js'
 
 export const defaultLaps=3, maxLaps=99
 export const validLaps=count=>Number.isInteger(count)&&count>=1&&count<=maxLaps
@@ -49,6 +50,44 @@ export function lapTime(t) {
 export function lapTimeMs(ms) {
   return Math.floor(ms/60000)+':'+String(Math.floor(ms/1000)%60).padStart(2,'0')+'.'+String(ms%1000).padStart(3,'0')
 }
+
+// Count sliding distance, independent of which way the driver takes the
+// course. A short gap links opposite drifts without scoring the straight.
+class DriftRun {
+  chain=0
+  best=0
+  gap=0
+  donuts=0
+  rotation=0
+  onPad=true
+  step(car,road,contact){
+    this.onPad=Math.hypot(car.x,car.z)<=padRadius
+    const clean=!contact&&(road.surface==='asphalt'||road.surface==='kerb')
+    if(!clean||!car.drifting){
+      this.gap+=stepSize
+      if(!clean||this.gap>1.25)this.chain=0
+      this.rotation=0
+      this.previous=null
+      return
+    }
+    this.gap=0
+    this.chain+=car.speed*stepSize
+    this.best=Math.max(this.best,this.chain)
+    // Measure actual travel even when the car rotates past sideways.
+    const heading=Math.atan2(-car.vx,-car.vz)
+    if(!this.onPad)this.rotation=0
+    else if(this.previous!=null){
+      const delta=heading-this.previous
+      this.rotation+=Math.atan2(Math.sin(delta),Math.cos(delta))
+      if(Math.abs(this.rotation)>=2*Math.PI){
+        this.donuts++
+        this.rotation%=2*Math.PI
+      }
+    }
+    this.previous=this.onPad?heading:null
+  }
+}
+
 export class TimeTrial {
   constructor(car,track,hit,finish,raceLaps){
     this.car=car;this.track=track;this.hit=hit;this.finish=finish
@@ -92,12 +131,13 @@ export class TimeTrial {
     this.completedTicks=0
     this.hadInvalidLap=false
     this.approachTicks=null
+    this.drift=this.track.id==='drift'?new DriftRun():null
     // A side-by-side grid start uses a shared wall clock. Keep it out of
     // the solo leaderboard and avoid building a second ghost during a duel.
-    const saved=duel?{times:[],frames:[]}:this.records.read(this.car.wetness)
+    const saved=duel||this.drift?{times:[],frames:[]}:this.records.read(this.car.wetness)
     this.best=saved.times[0]?.time??Infinity
     this.ghost=saved.frames
-    this.pace=duel?null:new Pace(this.track,this.best,this.ghost,cadence*stepSize)
+    this.pace=duel||this.drift?null:new Pace(this.track,this.best,this.ghost,cadence*stepSize)
     this.lap=1;this.running=false;this.elapsed=0;this.distance=0;this.ticks=0;this.lastLap=null
     this.lastRecording=null
     this.frames=[];this.telemetry=[]
@@ -213,6 +253,20 @@ export class TimeTrial {
     // corrected pose, including the first frame after touching a barrier.
     this.sampleTires()
     c.suspension.step(stepSize,c)
+    if(this.drift){
+      this.drift.step(c,r,overlap>0)
+      // Free practice has no finish line. Bound replay memory to two
+      // consecutive clips, even if the driver never leaves the pad.
+      this.ticks++
+      this.elapsed=this.ticks*stepSize
+      if(this.ticks%cadence===0)this.record()
+      if(this.ticks===recordingTicks){
+        this.lastRecording=this.recording()
+        this.ticks=this.elapsed=0
+        this.frames=[];this.telemetry=[];this.record()
+      }
+      return
+    }
     let ds=r.s-prev.s
     if(ds<-L*.5)ds+=L
     if(ds>L*.5)ds-=L
