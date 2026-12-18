@@ -122,6 +122,14 @@ Once the lap clock starts, open **Pause → Watch replay**. After you finish a l
 
 Replays interpolate the game's 10 Hz samples and use the current car appearance. They are silent and omit tire effects, backfires and damage changes. The recording limit is 15 minutes per lap. Multiplayer races have no replay.
 
+## Optional visit analytics
+
+On the [public game](https://hope028.github.io/driving-game/), choose **Allow** or **Decline** in the garage. You can play without choosing. Google Analytics loads only after you allow it. Change your choice in **Driving settings**. Velocity saves it separately from driving preferences in browser storage when available. Local and LAN games skip analytics.
+
+Velocity requests one [standard page view](https://developers.google.com/analytics/devguides/collection/ga4/views) per opted-in page load, including reloads. The tag gets a fixed game title and URL with no query, fragment or referring page. Velocity sends no lobby codes, player IDs, driving inputs, lap times or custom events to Analytics. Enhanced measurement should stay off for this stream.
+
+Google can use [first-party cookies](https://support.google.com/analytics/answer/11397207) and [automatic events](https://support.google.com/analytics/answer/9234069) to measure first visits, sessions and engagement. Requests expose your IP address, which can provide approximate location, and browser details such as language and screen size. The game requests session cookies scoped to the game path and disables Google signals and ad personalization. Turning analytics off stops future measurement. It cannot retract data already sent.
+
 ## Simulation and limits
 
 See [vehicle specifications, audio references and calibration](VEHICLES.md) for individual gearboxes, driven axles, hybrid motors, rear steering, instrument limits and sound synthesis.
@@ -151,6 +159,8 @@ blender --background --factory-startup --python-exit-code 1 --python model/prepa
 These optional GT-R exports stay out of Git. The Silvia uses its original GLB directly. To reproduce the four optimized Ferrari, Lamborghini and Porsche assets under `models/`, run `model/prepare-fleet.py` with Blender’s bundled Python and NumPy. The optional first argument sets the directory containing the exact original downloads, followed by one or more car IDs. The script writes only the corresponding game models. GitHub Pages serves the repository root from `main`.
 
 Run `npm test` or `node --test tests/*.test.js`. The suite covers drivetrain, drifting and energy loss, assists, tires, barriers, projection, lap validity, ghost replay and simulated controllers. [tests/browser.mjs](tests/browser.mjs) exports a separate real-time Playwright lap check. Pass a fresh, already navigated page to `lapTest(page, {rain: false})` or `lapTest(page, {rain: true})`. The test driver issues digital keyboard events and captures the screen at several turns and the finish. The browser checks use an existing Playwright installation.
+
+[tests/analytics.mjs](tests/analytics.mjs) exports `analyticsTest(page)`. Pass a fresh blank Playwright page. It serves the game from disk, intercepts the tag and lobby connections, checks consent and page-view configuration, then drives with the tag blocked.
 
 [tests/sound-mixer.mjs](tests/sound-mixer.mjs) exports `soundMixerTest(page)` for offline stereo rendering and `soundControlsTest(page)` for keyboard controls, saved levels and mute. Pass a fresh Playwright page at the game URL.
 
