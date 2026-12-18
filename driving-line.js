@@ -65,7 +65,7 @@ export class DrivingLine {
     const {mesh, plan} = this
     const facing = road.nx*Math.cos(car.yaw)-road.nz*Math.sin(car.yaw)
     mesh.visible = !wrong && !raceFinished && car.gear>0 && facing>0 &&
-      car.forwardSpeed>=-1 && Math.abs(road.lateral)<=road.halfWidth
+      car.forwardSpeed>=-1 && Math.abs(road.lateral)<=(road.soil ? road.barrier : road.halfWidth)
     if (!mesh.visible) return
     const {position, guidance} = mesh.geometry.attributes
     const reach = Math.min(economy ? 130 : 195, 85+2*car.speed)

@@ -29,9 +29,12 @@ function noise(field, n, across, along, gain, random) {
 }
 
 // A translucent print over the actual road grain. Leave the crest in
-// broken clumps and let the tread fade in and out as the sand packs down.
+// broken clumps and let the tread fade in and out as the surface packs down.
 // A repeat spans about two metres. Both axles can cross the same grains.
-export function tirePrintPixels(random, pale=false) {
+export function tirePrintPixels(random, surface='dirt') {
+  const snow=surface==='snow'
+  const shadow=snow?[63,100,148]:surface==='gravel'?[68,50,32]:[68,33,19]
+  const crest=snow?[238,249,255]:surface==='gravel'?[246,204,140]:[246,187,127]
   const width=128, height=512, n=width*height
   const rgba=new Uint8ClampedArray(n*4)
   const coarse=new Float32Array(n), grit=new Float32Array(n)
@@ -52,13 +55,14 @@ export function tirePrintPixels(random, pale=false) {
       const tread=Math.max(0,Math.sin(phase*16+d*15+phaseShift+1.6*coarse[i]+grain)-.2)
       const shoulder=Math.max(0,1-Math.abs(edge+.065)*18)
       const lip=Math.max(0,1-Math.abs(edge-.039)*11)
-      const lit=lip*Math.max(0,.3+clump*1.6)
+      // Powder gathers in a brighter rim around the blue compressed tread.
+      const lit=lip*Math.max(0,(snow?.55:.3)+clump*1.6)
       const shade=bed*(.145+.08*grain+.09*coarse[i]+tread*.21)+.12*shoulder
         +lip*Math.max(0,.045-clump*.18)
-      const bright=lit>shade
-      rgba[4*i]   = (bright?246:68)+grain*36
-      rgba[4*i+1] = (bright?187:33)+grain*29+(pale?17:0)
-      rgba[4*i+2] = (bright?127:19)+grain*20+(pale?13:0)
+      const bright=lit>shade, rgb=bright?crest:shadow
+      rgba[4*i]   = rgb[0]+grain*36
+      rgba[4*i+1] = rgb[1]+grain*29
+      rgba[4*i+2] = rgb[2]+grain*20
       rgba[4*i+3] = 255*Math.min(.34,bright?.3*lit:shade)
     }
   }
@@ -76,6 +80,7 @@ function rut(x, width) {
 
 function sand(rgb, height, n, road, random) {
   const detail = new Float32Array(n*n)
+  const untracked = road ? 0 : 1
   noise(height,n,7,9,.027,random)
   noise(height,n,21,24,.016,random)
   noise(height,n,61,74,.007,random)
@@ -98,7 +103,6 @@ function sand(rgb, height, n, road, random) {
     for (let x=0; x<n; x++) {
       const i = y*n+x, base = height[i], cut = detail[i]
       const d = Math.abs(12*(x/n-.5))
-      const edge = road ? Math.max(0,(d-4.2)/1.8) : 1
       let track = 0
       if (road && d<5) {
         const u = 12*(x/n-.5)+drift+.027*cut
@@ -107,14 +111,14 @@ function sand(rgb, height, n, road, random) {
           + .47*rut(Math.abs(u-drift2)-2.62,.47)
           + .26*rut(Math.abs(u+drift2)-4.24,.42)
       }
-      const exposure = Math.min(1,Math.max(.08,.56+.34*edge-.47*track+base*23+.18*cut))
+      const exposure = Math.min(1,Math.max(.08,.56+.34*untracked-.47*track+base*23+.18*cut))
       const rib = ripples[(x*rx+y*ry+base*(480*1024/tau))&1023]
       const grain = random()-.5
       height[i] = base*.81-.015*track+.0058*rib*exposure+.0021*cut+.003*grain
       const tone = base*760+cut*14+rib*exposure*4.4+grain*42-22*track
-      rgb[i*4]   = 184+edge*32+tone
-      rgb[i*4+1] = 117+edge*41+tone
-      rgb[i*4+2] =  73+edge*29+tone*.87
+      rgb[i*4]   = 184+untracked*32+tone
+      rgb[i*4+1] = 117+untracked*41+tone
+      rgb[i*4+2] =  73+untracked*29+tone*.87
       // Temporary density map. Compacted lanes shed their larger stones.
       rgb[i*4+3] = exposure*255
     }

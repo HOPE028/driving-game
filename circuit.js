@@ -601,7 +601,7 @@ export function createCircuit(scene,id='tsukuba') {
     if(batch instanceof Batch) meshes[key]=batch.finish(scene,id==='eifel'||!!track.surface);
   }
   const weather=bindWeather(scene,meshes,track.surface);
-  const gravelBed=track.surface==='dirt'||id==='bahrain' ? movingGravel(scene,track,batches.detail,shadowGround) : null;
+  const gravelBed=track.surface||id==='bahrain' ? movingGravel(scene,track,batches.detail,shadowGround) : null;
   return {...track,...weather,gravelBed,occluders:batches.occluders,shadowGround,sunDirection:batches.sun,dispose(){
     gravelBed?.dispose();
     weather.dispose();

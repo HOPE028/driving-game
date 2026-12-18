@@ -40,9 +40,9 @@ for (const [id, surface, length, turns] of [
 ]) {
   const track = layoutFor(id)
   const { centerline, sample, locate } = track
-  const { line, verge } = stageSurfaces[surface]
+  const soil = stageSurfaces[surface]
 
-  test(id + ' closes at the level timing straight and both banks follow the elevation profile', () => {
+  test(id + ' closes at the level timing straight with packed surface from wall to wall', () => {
     assert.equal(track.id, id)
     assert.equal(track.surface, trackInfo(id).surface)
     assert.equal(track.length, length)
@@ -60,15 +60,17 @@ for (const [id, surface, length, turns] of [
       const p = sample((a.s + (b.s || length)) / 2)
       assert.ok(Math.abs(p.grade) < .1 && Math.abs(p.curvatureY) < .002)
       assert.ok(Math.abs(b.baseY - a.baseY - p.grade * ((b.s || length) - a.s)) < .001)
-      // Search globally so adjacent bends can't accidentally claim a bank.
+      // Search globally so adjacent bends can't accidentally claim a wall.
       for (const d of [-p.left, 0, p.right]) {
         const q = locate(p.x + d * p.nx, p.z + d * p.nz)
         assert.ok(Math.abs(q.s - p.s) < .001 && Math.abs(q.lateral - d) < .02)
         assert.ok(Math.abs(q.baseY - p.baseY) < .002 && Math.abs(q.grade - p.grade) < .001)
         assert.ok(q.halfWidth >= 5 && q.barrier > q.halfWidth + truck.width)
         assert.equal(q.surface, surface)
-        assert.equal(q.soil, d ? verge : line)
+        assert.equal(q.soil, soil)
+        assert.equal(q.grip, surface === 'dirt' ? .76 : .62)
         if (!d) continue
+        assert.equal(track.barrierMaterial(q.index, Math.sign(d)), 'concrete')
         assert.ok(Math.abs(q.barrier - Math.abs(d)) < .02)
         assert.ok(Math.sign(d) * (q.wallNx * p.nx + q.wallNz * p.nz) > .95)
       }
@@ -80,7 +82,9 @@ for (const [id, surface, length, turns] of [
     function fits(x, z, nx, nz) {
       for (const d of [-truck.width / 2, truck.width / 2]) {
         for (const f of [-truck.length / 2, truck.length / 2]) {
-          assert.equal(locate(x + d*nx + f*nz, z + d*nz - f*nx).soil, line)
+          const q = locate(x + d*nx + f*nz, z + d*nz - f*nx)
+          assert.ok(Math.abs(q.lateral) < q.barrier)
+          assert.equal(q.soil, soil)
         }
       }
     }
@@ -100,29 +104,28 @@ for (const [id, surface, length, turns] of [
     for (const spec of CARS) {
       const run = new TimeTrial(new Vehicle(spec), track, null, null, 1)
       run.sampleTires()
-      const grip = line.grip * (spec.surfaceGrip?.[surface] ?? 1)
+      const grip = soil.grip * (spec.surfaceGrip?.[surface] ?? 1)
       assert.ok(Math.abs(run.car.surfaceGrip - grip) < 1e-9, spec.id)
       assert.equal(planLine(track,spec).path[0].grip, grip, spec.id)
       assert.equal(new AIField(run,'normal').route.surfaceGrip, grip, spec.id)
     }
   })
 
-  test(id + ' applies tire fitment once per wheel, including mixed shoulder contacts', () => {
-    assert.ok(verge.grip < line.grip && line.grip < 1)
-    assert.ok(verge.plow > line.plow)
+  test(id + ' applies the same tire fitment, drag and roughness across the former shoulders', () => {
+    assert.equal(soil.plow, surface === 'dirt' ? .145 : .08)
     for (const surfaceGrip of [undefined, tires]) {
       const multiplier = surfaceGrip?.[surface] ?? 1
       const car = new Vehicle({ ...truck, surfaceGrip })
       const run = new TimeTrial(car, track)
-      for (const offset of [0, -7, 7, 9]) {
+      for (const offset of [0, -7, 7, -9, 9]) {
         car.reset(offset, -50)
         run.road = locate(car.x, car.z)
         run.sampleTires()
-        const patches = car.tireContacts
-        const expected = car.suspension.centers.map(({across}) => Math.abs(offset + across) > 7 ? verge : line)
-        assert.deepEqual(patches.map(p => p.soil), expected)
-        assert.deepEqual(patches.map(p => p.grip), expected.map(p => p.grip * multiplier))
-        assert.ok(Math.abs(car.surfaceGrip - expected.reduce((sum, p) => sum + p.grip, 0) * multiplier / 4) < 1e-9)
+        for (const patch of car.tireContacts) {
+          assert.equal(patch.soil, soil)
+          assert.equal(patch.grip, soil.grip * multiplier)
+        }
+        assert.equal(car.surfaceGrip, soil.grip * multiplier)
       }
       run.setTrack(layoutFor('tsukuba'))
       run.sampleTires()
@@ -131,7 +134,7 @@ for (const [id, surface, length, turns] of [
     }
   })
 
-  test(id + ' resolves a sideways truck against either bank and resets at the line', () => {
+  test(id + ' resolves a sideways truck against either concrete wall and resets at the line', () => {
     for (const side of [-1, 1]) {
       const car = new Vehicle(truck), run = new TimeTrial(car, track)
       const hit = []
@@ -141,11 +144,39 @@ for (const [id, surface, length, turns] of [
       run.road = locate(car.x, car.z)
       run.finishStep()
       assert.equal(hit.length, 1)
-      assert.equal(hit[0][3], 'padding')
+      assert.equal(hit[0][3], 'concrete')
       assert.ok(car.damage > 0 && side * car.vx < 0)
-      assert.ok(run.road.barrier - Math.abs(run.road.lateral) > truck.length * .47)
+      assert.ok(run.road.barrier - Math.abs(run.road.lateral) >= truck.length / 2 - 1e-6)
       run.reset()
       assert.deepEqual([car.x, car.z, car.damage, run.distance, run.elapsed], [0, 0, 0, 0, 0])
+    }
+  })
+
+  test(id + ' contains a 198 km/h truck at every outside bend without snagging the bumper', () => {
+    for (const [s, side] of track.corners) {
+      const p = sample(s), d = side * ((side < 0 ? p.left : p.right) - 3.2)
+      const car = new Vehicle(truck), run = new TimeTrial(car, track)
+      car.reset(p.x + d*p.nx, p.z + d*p.nz, p.yaw)
+      car.speed = car.forwardSpeed = 55
+      car.vx = 55*p.nz
+      car.vz = -55*p.nx
+      car.gear = 5
+      run.road = locate(car.x, car.z)
+      let hit = false
+      for (let tick = 0; tick < 240; tick++) {
+        run.step({throttle:1})
+        const {wallNx, wallNz, index} = run.road
+        if (!hit && car.damage) {
+          hit = true
+          assert.ok(car.vx*wallNx + car.vz*wallNz < 0 && car.forwardSpeed > 40)
+        }
+        const nx = Math.cos(car.yaw), nz = -Math.sin(car.yaw)
+        for (const x of [-truck.width/2, truck.width/2]) for (const z of [-truck.length/2, truck.length/2]) {
+          const q = locate(car.x + x*nx - z*nz, car.z + x*nz + z*nx, index, true)
+          assert.ok(Math.abs(q.lateral) <= q.barrier + .005, 'corner through wall at ' + q.s)
+        }
+      }
+      assert.ok(hit, 'missed outside wall at ' + s)
     }
   })
 }

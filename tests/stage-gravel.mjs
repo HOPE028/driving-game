@@ -117,8 +117,32 @@ export async function stageGravelTest(page) {
     drive(edge,-344)
     const gap = count() === 60
     runoff.dispose()
+    // All four tires leave cool, translucent prints beside the wall on
+    // Kelo, even at low detail. Max quality must not add desert stones.
+    const winter = layoutFor('kelo'), snowBed = movingGravel(scene, winter)
+    function onSnow(s,quality,live=true){
+      car.reset(-9,-s)
+      car.suspension.sample(winter,car)
+      snowBed.update(car,1/60,quality,false,live)
+    }
+    onSnow(20,'performance')
+    onSnow(21,'performance')
+    const snow = scene.getObjectByName('Compressed snow')
+    const packed = snow.visible && snow.geometry.drawRange.count === 120
+    const {data,width} = snow.material.map.image
+    const center = 4 * (width / 2)
+    const blue = data[center+2] > data[center] && data[center+3] > 0 && data[center+3] < 128
+    onSnow(22,'max')
+    const snowOnly = snow.geometry.drawRange.count === 240 && !scene.getObjectByName('Surface gravel')
+    onSnow(23,'max',false)
+    const snowReplay = !snow.visible && snow.geometry.drawRange.count === 240
+    snowBed.reset()
+    onSnow(20,'adaptive')
+    const snowReset = !snow.visible && !snow.geometry.drawRange.count
+    snowBed.dispose()
     return {light, regular, economy, high, lift, settled, tread, ridge, difference, stopped, bounded, clean, airborne,
-      adaptive, culled, lap, replay, restored, spin, reverse, paved, split, gap, disposed: !scene.children.length}
+      adaptive, culled, lap, replay, restored, spin, reverse, paved, split, gap,
+      packed, blue, snowOnly, snowReplay, snowReset, disposed: !scene.children.length}
   })
   assert.ok(result.light && result.regular > 0 && result.economy && result.high > result.regular)
   assert.ok(result.lift > .01 && result.settled > 0 && result.tread > 0 && result.stopped)

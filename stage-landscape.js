@@ -208,14 +208,8 @@ function sandstone(random){
 
 function mesas(b,sites,random){
   b.rock=new Batch('Sandstone cliffs',sandstone(random))
-  const footprints=[]
-  for(let attempt=0;attempt<640;attempt++){
-    const {x,y,z,gap}=sites[Math.floor(random()*sites.length)]
-    const size=attempt<125?65+random()*57:18+random()*32
-    if(size>gap-8||gap>size*3+55)continue
-    if(footprints.some(a=>(a.x-x)**2+(a.z-z)**2<(.84*(a.size+size))**2))continue
-    footprints.push({x,z,size})
-    const n=size<51?10:20,height=size*(.34+random()*.87)
+  function formation(x,y,z,size,height,spire=false){
+    const n=size<51?10:20
     const width=.61+random()*.39,top=.24+random()*.45
     const bench=.18+.12*Math.sin(x*.04)
     const ring=Array.from({length:n},(_,i)=>{
@@ -223,12 +217,18 @@ function mesas(b,sites,random){
       return [width*r*Math.cos(angle),r*Math.sin(angle),random()*.06]
     })
     let last
-    // Broad talus, weathered ledges, steep fluted faces and a hard cap.
-    for(const [h,r,color] of [[-2,1],[0,.98,0xcf7953],[bench,.8,0xdb8a5c],
+    // The smaller formations taper into uneven fins. Shift the upper
+    // layers sideways to break the silhouette in groups of neighbours.
+    const tip=.6*top, lean=spire ? .16*Math.sin(z*.21) : 0
+    const beds=spire ? [[-1,1],[0,.95,0xac5238],[bench,.72,0xe38a52],[bench+.05,.56,0xf4ac6c],
+        [.43,.48,0xb9593b],[.49,.47,0xf09559],[.78,tip+.04,0xd26740],[.83,tip,0x963e2e],
+        [.87,tip+.05,0x8e3f31],[.97,tip+.04,0xba573e],[1,tip-.04,0xf4975f],[1,0,0xea9357]]
+      : [[-2,1],[0,.98,0xcf7953],[bench,.8,0xdb8a5c],
         [bench+.16,top+.08,0xc5744d],[bench+.21,top,0xe18e60],[.69,top-.05,0xbd5d40],
         [.73,top-.08,0xe58b57],[.91,top-.08,0xac5139],[.96,top-.06,0x964231],
-        [1,top-.1,0xd98358],[1,0,0xde8759]]){
-      const next=ring.map(([dx,dz,dh])=>[x+size*r*dx,y+height*(h+(r?dh:0)),z+size*r*dz])
+        [1,top-.1,0xd98358],[1,0,0xde8759]]
+    for(const [h,r,color] of beds){
+      const next=ring.map(([dx,dz,dh])=>[x+size*(r*dx+lean*Math.max(0,h)),y+height*(h+(r?dh:0)),z+size*r*dz])
       if(last)for(let i=0;i<n;i++){
         const j=(i+1)%n,dx=last[j][0]-last[i][0],dz=last[j][2]-last[i][2]
         const sun=(.55*dx-.75*dz)/Math.hypot(dx,dz)
@@ -237,6 +237,26 @@ function mesas(b,sites,random){
       }
       last=next
     }
+  }
+  const footprints=[]
+  for(let attempt=0;attempt<640;attempt++){
+    const {x,y,z,gap}=sites[Math.floor(random()*sites.length)]
+    const size=attempt<125?65+random()*57:18+random()*32
+    if(size>gap-8||gap>size*3+55)continue
+    if(footprints.some(a=>(a.x-x)**2+(a.z-z)**2<(.84*(a.size+size))**2))continue
+    footprints.push({x,z,size})
+    formation(x,y,z,size,size*(.34+random()*.87))
+  }
+  // A lone pillar opposite the windpump, then groups on the outside of
+  // selected bends, visible from the braking zone.
+  for(const [s,side,size,height] of [
+    [123,1,15,29],[351,-1,10,19],[372,-1,16,27],[387,-1,9,13],
+    [1001,-1,12,17],[1020,-1,13,30],
+    [1809,-1,15,25],[1821,-1,8,12],
+    [2004,1,12,27],[2812,-1,17,39],
+  ]){
+    const p=b.track.sample(s),d=side*(wall(p,side)+size+5)
+    formation(p.x+d*p.nx,p.baseY,p.z+d*p.nz,size,height,true)
   }
 }
 
@@ -274,6 +294,41 @@ function cabin(b,p,x,point,block){
   block(b,p,x+1.85,9.41,-2,1.18,.21,1.18,snow)
 }
 
+// Open timberwork keeps the forest visible between the tower legs. Sink
+// the posts below the valley floor where the bank falls away behind them.
+function lookout(b,p,x,point,block){
+  const timber=0x513e39,trim=0xffebc5,snow=0xeaf5ff
+  for(const i of sides)for(const j of sides){
+    block(b,p,x+i*2.4,3.5,j*2.4,.46,21,.46,timber)
+  }
+  for(const side of sides){
+    for(const across of [false,true]){
+      const face=(u,y,d)=>across ? point(p,x+u,y,side*d) : point(p,x+side*d,y,u)
+      for(let i=0;i<3;i++)for(const dir of sides){
+        const y=i*4.6
+        const end=(sign,h)=>face(dir*sign*2.4,h,2.43+.08*dir)
+        b.props.quad(end(-1,y),end(-1,y+.35),end(1,y+4.95),end(1,y+4.6),timber)
+      }
+      for(let i=-2;i<=2;i++){
+        const u=i*1.19
+        b.props.quad(face(u-.07,15.5,2.72),face(u+.07,15.5,2.72),
+          face(u+.07,17.5,2.72),face(u-.07,17.5,2.72),trim)
+      }
+      b.props.quad(face(-3.5,17.905,3.5),face(3.5,17.905,3.5),
+        face(.3,20.6,.3),face(-.3,20.6,.3),snow,undefined,side<0?1:.69)
+    }
+  }
+  block(b,p,x,14,0,7.1,.56,7.1,timber)
+  block(b,p,x,14.33,0,7.12,.14,7.12,snow)
+  block(b,p,x,15,0,5.5,1.3,5.5,0x992d27)
+  block(b,p,x,16.55,0,5.4,1.8,5.4,0xffac51)
+  block(b,p,x,17.6,0,7,.35,7,timber)
+  block(b,p,x,17.83,0,7.02,.15,7.02,snow)
+  block(b,p,x,20.6,0,.66,.2,.66,timber)
+  block(b,p,x,22,0,.14,2.7,.14,timber)
+  block(b,p,x,23.4,0,.32,.43,.32,0xe84325)
+}
+
 function windpump(b,p,x,point,block){
   const steel=0x44414a
   for(const side of sides){
@@ -304,6 +359,10 @@ export function stageLandscape(b,{point,block,randomSequence}){
   const sites=terrain(b,snow,random)
   if(!snow)mesas(b,sites,random)
   verges(b,snow,point,random)
+  if(snow)for(const [s,side] of [[143,-1],[2350,1]]){
+    const p=b.track.sample(s)
+    lookout(b,p,side*(wall(p,side)+12),point,block)
+  }
   const landmarks=snow?[[45,-1],[116,1],[-225,1],[684,1],[741,1],[830,-1]]:[[99,-1],[-173,1]]
   for(const [s,side] of landmarks){
     const p=b.track.sample(s)

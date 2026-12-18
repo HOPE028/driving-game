@@ -123,7 +123,7 @@ function sampleGrid(sections, count, sample) {
 // The spatial lookup uses bit masks, so each track needs a power of two
 // samples. The garage previews and tire contacts reuse the same arrays.
 function createLayout({ id, length, sections, dimensions, kerb, gravel, braking, corners, elevation, surface: courseSurface }, count) {
-  const stage = stageSurfaces[courseSurface];
+  const soil = stageSurfaces[courseSurface];
   const ds = length / count;
   const wrap = s => s - length * Math.floor(s / length);
   const maxBarrier = Math.max(...dimensions.map(([, , left, right]) => Math.max(left, right)));
@@ -239,7 +239,6 @@ function createLayout({ id, length, sections, dimensions, kerb, gravel, braking,
     // Each painted block spans one mesh segment. Match the material at
     // its first vertex, including on the first and last stripe of a run.
     let grip = 1, surface = 'asphalt', height = 0;
-    const soil = stage && (edge > 0 ? stage.verge : stage.line);
     if (soil) {
       surface = courseSurface;
       grip = soil.grip;
@@ -279,7 +278,7 @@ function createLayout({ id, length, sections, dimensions, kerb, gravel, braking,
   // Use the same segment for the visible barrier and the impact sound.
   function barrierMaterial(index, side) {
     const s = centerline[index].s;
-    if (stage) return 'padding';
+    if (soil) return 'concrete';
     if (id === 'drift') return s < 130 || s > length-130 ? 'concrete' : 'rail';
     if (s < 148 || s > length-47) return 'concrete';
     return id === 'tsukuba' && gravel(s, side) ? 'padding' : 'rail';

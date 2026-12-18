@@ -144,6 +144,21 @@ test('one reusable road strip spans the lap seam and hides when guidance is inap
   assert.equal(scene.children.length,0)
 })
 
+test('guidance stays visible across both packed stages and hides on paved circuit runoff', () => {
+  for (const id of ['mesa', 'kelo', 'tsukuba']) {
+    const track = layoutFor(id), car = new Vehicle(nissan)
+    const trial = new TimeTrial(car, track)
+    const line = new DrivingLine({world:{scene:new Scene(), track}, car})
+    for (const x of [-8, 8]) {
+      car.reset(x, -50)
+      trial.road = track.locate(x, -50)
+      line.update(trial, false)
+      assert.equal(line.mesh.visible, id !== 'tsukuba')
+    }
+    line.dispose()
+  }
+})
+
 test('the visible approach changes from green to braking in every driving camera at phone and desktop sizes', () => {
   const car = new Vehicle(nissan), trial = new TimeTrial(car, tsukuba)
   const line = new DrivingLine({world:{scene:new Scene(), track:tsukuba}, car})

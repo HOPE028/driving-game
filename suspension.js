@@ -122,10 +122,10 @@ export class Suspension {
     }
     this.road = road
     this.kerbLoad = 0
-    const clear = road.halfWidth - Math.abs(road.lateral) > this.reach
-    // Clear stage wheels share the road material. Omit baseY so effects
-    // project each wheel onto the local tangent, as on clear asphalt.
-    const line = clear && road.soil
+    const clear = !!road.soil || road.halfWidth - Math.abs(road.lateral) > this.reach
+    // Stage wheels share one material all the way to the wall. Omit baseY
+    // so effects project each wheel onto the local tangent.
+    const line = road.soil
       ? { surface: road.surface, soil: road.soil, grip: tireGrip(this.spec, road),
           height: 0, grade: road.grade, nx: road.nx, nz: road.nz }
       : null
@@ -136,7 +136,6 @@ export class Suspension {
       const {across,along} = this.centers[i]
       const x = pose.x + c*across - s*along, z = pose.z - s*across - c*along
       const patch = clear ? line : track.locate(x,z,road.index,true)
-      if (!clear && patch.soil) patch.grip = tireGrip(this.spec, patch)
       this.contacts[i] = patch
       if (patch?.surface === 'kerb') this.kerbLoad += .25
       this.grip += (patch?.grip ?? road.grip) * .25

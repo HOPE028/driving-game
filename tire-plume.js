@@ -153,9 +153,8 @@ export class TirePlume {
       // dots and preserves the rate across slow frames and mixed surfaces.
       const rate = smoke ? (20 + 18*pace)*Math.sqrt(strength) :
         Math.min(42, 8 + 1.35*spraySpeed) * (.6 + .4*strength)
-      // The packed line sheds less material than the soft shoulders.
-      // Red Mesa also has separate stones that roll across the road.
-      const spray = stage ? (road.soil?.softness < .4 ? .48 : .8) : 1
+      // Compacted stages shed less material than circuit sand traps.
+      const spray = stage ? .48 : 1
       this.clouds[i] += dt * rate * spray * (grass || (wet && front) ? .52 : 1)
       if (dirt) this.grains[i] += dt * Math.min(155, 7*speed + 9*spin) * (wet ? .42 : 1) * (stage ? .32*spray : 1)
       else this.grains[i] = 0

@@ -15,6 +15,22 @@ const wrongWayMetres=3
 const runUpMetres={tsukuba:360,eifel:310,monza:330,bahrain:310}
 const rollingSpeed=20, countdownSeconds=3
 
+// A long vehicle can straddle several wall segments. Near a stage wall,
+// check its corners against the actual bend, then resolve along the smooth
+// normal at the car to keep scrapes stable over the joints.
+function stageOverlap(track,car,road,overlap,nx,nz,sin,cos){
+  for(let i=0;i<4;i++){
+    const x=car.spec.width*(i&1 ? .5 : -.5), z=car.spec.length*(i&2 ? .5 : -.5)
+    const corner=track.locate(car.x+cos*x+sin*z,car.z-sin*x+cos*z,road.index,true)
+    const depth=Math.abs(corner.lateral)-corner.barrier
+    if(depth<=0)continue
+    const {wallNx,wallNz}=corner
+    const across=Math.abs(corner.nx*wallNx+corner.nz*wallNz)
+    overlap=Math.max(overlap,depth*across/(nx*wallNx+nz*wallNz))
+  }
+  return overlap
+}
+
 // Ghosts and the replay viewer use the same 10 Hz path. A finish or a
 // pause can fall between samples, so the last interval may be shorter.
 export function samplePath(frames,ticks,totalTicks,out){
@@ -234,9 +250,12 @@ export class TimeTrial {
     const norm=Math.hypot(wx,wz),nx=wx/norm,nz=wz/norm
     const s=Math.sin(c.yaw),k=Math.cos(c.yaw)
     const localX=nx*k-nz*s,localZ=nx*s+nz*k
-    const extent=Math.abs(localX)*c.spec.width*.48+Math.abs(localZ)*c.spec.length*.48
+    const scale=r.soil ? .5 : .48
+    const extent=Math.abs(localX)*c.spec.width*scale+Math.abs(localZ)*c.spec.length*scale
     const clearance=(r.barrier-Math.abs(r.lateral))*side*(r.nx*nx+r.nz*nz)
-    const overlap=extent-clearance
+    let overlap=extent-clearance
+    // Allow for the curve between the bumper and the centre tangent.
+    if(r.soil&&overlap>-.2)overlap=stageOverlap(this.track,c,r,overlap,nx,nz,s,k)
     if(overlap>0){
       c.x-=nx*overlap;c.z-=nz*overlap
       const v=c.vx*nx+c.vz*nz

@@ -45,7 +45,7 @@ export const mesa = stage('mesa', 'dirt', 3300, [
   // Sweep onto the ridge and brake for the drop back to the timing gate.
   115, [130,272], 267.0629628270906, [63,360,200], 430.1993447440553,
 ], [
-  // Station, packed half-width, left and right bank offsets (m).
+  // Station, half-width for line planning, left and right wall offsets (m).
   [0,7,11,11],[125,7,11,11],[270,5.9,14,9],[351,6,18,9],[452,5.3,10,12],
   [526,5.6,9,14],[647,5,9,9],[810,5.4,12,9],[925,5.6,14,10],
   [995,6.2,19,10],[1090,5.8,12,10],[1180,5.4,9,15],[1250,5,9,10],

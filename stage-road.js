@@ -3,9 +3,7 @@ import { Batch, randomSequence, texture } from './scenery.js'
 import { stageLandscape } from './stage-landscape.js'
 import { trackInfo } from './tracks.js'
 
-// Both roads are compacted granular material. A broad, scuffed centre and
-// several overlapping pairs of ruts follow the road UVs through each bend.
-// Loose shoulders and terrain use a separate, untracked version of the tile.
+// Packed snow tiles across the road. Fresh powder starts behind the wall.
 function snowMap(road, random) {
   const canvas = document.createElement('canvas')
   const n = canvas.width = canvas.height = road ? 1024 : 512
@@ -35,8 +33,7 @@ function snowMap(road, random) {
       let light=noise[i]+(random()-.5)*45
       if (road) {
         const d=Math.abs(x-n/2+drift)
-        light+=Math.max(0,(d-368)/7)
-        for (const rut of [74,110,230,266]) {
+        for (const rut of [74,110,230,266,374,411]) {
           const offset=Math.abs(d-rut+Math.sin(phase*2+rut)*6)
           light-=Math.max(0,1-offset/39)*14+Math.max(0,1-offset/8)*8
         }
@@ -118,35 +115,86 @@ function signage(track,snow) {
   return {regions, signs:new Batch('Stage boards',texture(ctx))}
 }
 
+// Four precast sections per repeat. Recesses, casting seams, a scuffed
+// kick plate and a painted marker stay legible from the low cameras.
+function barrierMap(snow,random) {
+  const canvas=document.createElement('canvas')
+  canvas.width=2048; canvas.height=160
+  const ctx=canvas.getContext('2d')
+  const accent=snow?'#12b5d4':'#f1512c', ink=snow?'#183754':'#292c36'
+  const rect=(x,y,w,h,color)=>{ctx.fillStyle=color;ctx.fillRect(x,y,w,h)}
+  rect(0,0,2048,160,snow?'#a5b8cc':'#d7c3a5')
+  rect(0,8,2048,21,ink)
+  rect(0,12,2048,9,accent)
+  rect(0,135,2048,25,'#43434a')
+  rect(0,134,2048,2,'#f4f0df')
+  rect(0,0,512,135,ink)
+  // A group of contrasting slashes echoes the stage's start gantry.
+  for(let i=0;i<3;i++){
+    const x=112+i*107
+    ctx.fillStyle=i===1?'#fffaf0':accent
+    ctx.beginPath()
+    ctx.moveTo(x,0);ctx.lineTo(x+76,0);ctx.lineTo(x+12,135);ctx.lineTo(x-64,135)
+    ctx.fill()
+  }
+  for(let x=0;x<2048;x+=512){
+    rect(x,0,5,160,'#1b2031bd')
+    rect(x+5,0,4,160,'#ffffff63')
+    for(const u of [x+32,x+480])for(const v of [46,115]){
+      rect(u-4,v-3,8,8,'#ffffff66')
+      rect(u-4,v-5,8,8,'#1f2736ab')
+    }
+  }
+  const pixels=ctx.getImageData(0,0,2048,160)
+  for(let i=0;i<pixels.data.length;i+=4){
+    const y=Math.floor(i/(4*canvas.width))
+    const light=22*(random()-.5)-Math.max(0,y-89)*.48
+    for(let j=0;j<3;j++)pixels.data[i+j]+=light
+  }
+  ctx.putImageData(pixels,0,0)
+  for(let i=0;i<1200;i++)rect(2048*random(),55+104*random(),1+75*random()**4,
+    .5+random()*2,i%2?'#f5f1ec2b':'#27202826')
+  return texture(ctx,8)
+}
+
 function surface(b,snow,point,random) {
-  const {centerline:line,length}=b.track, n=line.length
-  const tiles=Math.round(length/16)
-  const bank=line.map(p=>1.03+.15*Math.sin(p.s*2*Math.PI*84/length)+random()*.21)
+  const {centerline:line,length}=b.track, n=line.length, sun=b.sun
+  const tiles=Math.round(length/16), height=1.18
+  const bank=line.map(p=>.93+.17*Math.sin(p.s*2*Math.PI*84/length)+random()*.19)
+  const shade=(p,side)=>Math.max(.11,side*height*(p.nx*sun.x+p.nz*sun.z)/
+    (sun.y-p.grade*(p.nz*sun.x-p.nx*sun.z)))
   for(let i=0;i<n;i++) {
     const j=(i+1)%n, a=line[i], c=line[j]
     const v=a.s*tiles/length, end=(c.s||length)*tiles/length
-    // Subdivide the graded road laterally to keep the contact shadows flush.
-    for(let col=0;col<4;col++) {
-      const l=col/4,r=(col+1)/4
-      b.road.quad(point(a,a.halfWidth*(l*2-1),0),point(a,a.halfWidth*(r*2-1),0),
-        point(c,c.halfWidth*(r*2-1),0),point(c,c.halfWidth*(l*2-1),0),0xffffff,[l,v,r,end])
+    // Hold grain and tire rut size constant as the two walls flare
+    // independently. Short diagonals also keep shadows flush on grades.
+    const da=(a.left+a.right)/8, dc=(c.left+c.right)/8
+    for(let col=0;col<8;col++) {
+      const xa=col*da-a.left, xc=col*dc-c.left
+      b.road.quad(point(a,xa,0),point(a,xa+da,0),point(c,xc+dc,0),point(c,xc,0),
+        0xffffff,[.5+xa/12,v,.5+(xa+da)/12,end])
+      const uv=b.road.uv
+      uv[uv.length-4]=.5+(xc+dc)/12
+      uv[uv.length-2]=.5+xc/12
     }
     for(const side of [-1,1]) {
       const d=side<0?a.left:a.right, f=side<0?c.left:c.right
-      const toe=point(a,side*d,0), next=point(c,side*f,0)
-      const inner=point(a,side*(d+.34),bank[i]), outer=point(c,side*(f+.34),bank[j])
-      const light=.66+side*.17*(.8*a.nx+.58*a.nz)
-      // Match the UV at each cross section as the runoff changes width.
-      b.grass.quad(point(a,side*a.halfWidth,0),point(c,side*c.halfWidth,0),next,toe,
-        0xffffff,[v,0,end,(f-c.halfWidth)/10],snow?.94:.87)
-      b.grass.uv[b.grass.uv.length-1]=(d-a.halfWidth)/10
-      // The foot of the bank is the collision plane. A dark toe and a
-      // scalloped sunlit crown make the limits legible even in the rain.
-      b.grass.quad(toe,next,outer,inner,snow?0xb0c8df:0xc7906c,[v,.1,end,.2],light)
-      const top=point(a,side*(d+.96),bank[i]+.07), far=point(c,side*(f+.96),bank[j]+.07)
-      b.grass.quad(inner,outer,far,top,0xffffff,[v,.2,end,.25],1.1)
-      b.grass.quad(top,far,point(c,side*(f+2),.08),point(a,side*(d+2),.08),
-        0xffffff,[v,.25,end,.39],1.3-light)
+      const start=(x,y)=>point(a,side*(d+x),y), finish=(x,y)=>point(c,side*(f+x),y)
+      const light=.67+side*.25*(.8*a.nx+.58*a.nz)
+      // The vertical inner face shares both endpoints with the collision
+      // segment. The bevel, cap and irregular bank all sit behind it.
+      b.wall.quad(start(0,0),finish(0,0),finish(0,height),start(0,height),
+        0xffffff,[v,0,end,1],light)
+      b.props.quad(start(0,height),finish(0,height),finish(.08,height+.08),start(.08,height+.08),
+        snow?0xe5f5ff:0xfff1cf,undefined,light+.24)
+      b.props.quad(start(.08,height+.08),finish(.08,height+.08),finish(.6,height+.08),start(.6,height+.08),
+        snow?0xf1f8ff:0xf4e4c9)
+      b.grass.quad(start(.6,height+.08),finish(.6,height+.08),finish(1,bank[j]),start(1,bank[i]),
+        0xffffff,[v,.2,end,.25],1.05)
+      b.grass.quad(start(1,bank[i]),finish(1,bank[j]),finish(2,.08),start(2,.08),
+        0xffffff,[v,.25,end,.39],1.42-light)
+      b.shadows.quad(start(0,0),finish(0,0),finish(-shade(c,side),0),start(-shade(a,side),0),
+        snow?0x375682:0x301e29)
     }
   }
 }
@@ -158,8 +206,8 @@ function markers(b,snow,{block,panel,point}) {
   block(b,grid,0,6.65,0,23,2.65,1,ink)
   for(const side of [-1,1]) {
     panel(b,'gate',grid,0,6.65,side*.51,22.94,2.62,side<0?Math.PI:0)
-    block(b,grid,11.44*side,3.97,0,1.07,8,1.13,ink)
-    for(let k=0;k<3;k++)block(b,grid,11.44*side,2+k*.87,0,1.1,.58,1.16,accent)
+    block(b,grid,11.56*side,3.97,0,1.07,8,1.13,ink)
+    for(let k=0;k<3;k++)block(b,grid,11.56*side,2+k*.87,0,1.1,.58,1.16,accent)
     for(let s=0;s<length;s+=19) {
       const p=sample(s), x=side*((side>0?p.right:p.left)+.45)
       block(b,p,x,1.27,0,.105,1.58,.105,ink)
@@ -168,10 +216,11 @@ function markers(b,snow,{block,panel,point}) {
     }
   }
   // Keep grid markers understated on unsealed ground.
-  for(let i=0;i<2;i++)for(let j=0;j<32;j++) {
-    const x=(j-16)*.4375, z=(i-1)*.43
-    b.paint.quad(point(grid,x,.004,z),point(grid,x+.438,.004,z),
-      point(grid,x+.438,.004,z+.43),point(grid,x,.004,z+.43),(i+j)%2?ink:0xfff8e7)
+  const cell=(grid.left+grid.right)/50
+  for(let i=0;i<2;i++)for(let j=0;j<50;j++) {
+    const x=j*cell-grid.left, z=(i-1)*cell
+    b.paint.quad(point(grid,x,.004,z),point(grid,x+cell,.004,z),
+      point(grid,x+cell,.004,z+cell),point(grid,x,.004,z+cell),(i+j)%2?ink:0xfff8e7)
   }
   for(let seat=0;seat<7;seat++) {
     const x=seat%2?-3.42:3.42,z=2.8+8*seat
@@ -198,6 +247,9 @@ export function stageBatches(track,helpers) {
   const b={track,detail,occluders:[],sun:helpers.sun,...signage(track,snow),
     road:new Batch(snow?'Packed snow':'Sandy hardpack',ground(true,random),material),
     grass:new Batch(snow?'Powder':'Red sand',ground(false,random),material),
+    wall:new Batch('Concrete barriers',barrierMap(snow,random)),
+    shadows:new Batch('Barrier shadows',null,{transparent:true,depthWrite:false,opacity:.32,
+      polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2}),
     props:new Batch('Stage furniture'),
     paint:new Batch('Timing line',null,{polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2}),
   }

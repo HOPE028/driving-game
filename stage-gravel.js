@@ -71,8 +71,8 @@ function stoneMesh(count) {
 
 // Keep a lap of prints without drawing the whole lap in every mirror.
 // Allocate short stretches on demand, recycling the oldest one first.
-function furrows(scene,pale) {
-  const {pixels,width,height}=tirePrintPixels(randomSequence(6041),pale)
+function furrows(scene,surface) {
+  const {pixels,width,height}=tirePrintPixels(randomSequence(6041),surface)
   const capacity=512, limit=64, steps=[0,.18,.27,.73,.82,1]
   const chunks=[], point=new T.Vector3()
   const indices=[]
@@ -91,7 +91,7 @@ function furrows(scene,pale) {
     geo.setIndex(index)
     geo.boundingSphere=new T.Sphere()
     const mesh=new T.Mesh(geo,material)
-    mesh.name='Displaced dirt'
+    mesh.name=surface==='snow'?'Compressed snow':'Displaced dirt'
     scene.add(mesh)
     return mesh
   }
@@ -155,7 +155,8 @@ export function movingGravel(scene,track,detail,ground) {
   // The slot index must wrap at the timing line on the same cell.
   const cellsPerLap=Math.round(track.length/(4*cellCount))*cellCount
   const cellWidth=track.length/cellsPerLap
-  const grooves=furrows(scene,track.id==='bahrain')
+  const printSurface=track.surface??'gravel'
+  const grooves=furrows(scene,printSurface)
   const starts=Array(4)
   let mesh, active, previous
   const cells=Array.from({length:cellCount},()=>({id:-1,stones:[]}))
@@ -177,12 +178,11 @@ export function movingGravel(scene,track,detail,ground) {
       const f=random()*4, j=Math.floor(f), t=f-j, side=random()<.5?-1:1
       const p=rows[j], q=rows[j+1]
       const nx=mix(p.nx,q.nx,t), nz=mix(p.nz,q.nz,t), grade=mix(p.grade,q.grade,t)
-      const width=mix(p.halfWidth,q.halfWidth,t)
       const edge=side<0?mix(p.left,q.left,t):mix(p.right,q.right,t)
-      // Windrows near the margins, scattered individual stones down the lane.
-      const d=side*(random()<.6 ? random()*edge : width+random()*1.8-1)
+      // Spread the same grade of gravel across the whole road.
+      const d=side*random()*(edge-.07)
       const r=cell.stones[i]??={size:new T.Vector3()}
-      const radius=(.018+.05*random()**2)*(Math.abs(d)<width?.87:1.38)
+      const radius=(.018+.05*random()**2)*.87
       r.size.set(radius,radius*(.36+random()*.48),radius*(.53+random()*.57))
       r.x=mix(p.x,q.x,t)+d*nx;r.z=mix(p.z,q.z,t)+d*nz;r.y=mix(p.baseY,q.baseY,t)+.002
       r.gx=grade*nz;r.gz=-grade*nx
@@ -228,7 +228,7 @@ export function movingGravel(scene,track,detail,ground) {
     const wheels=car.suspension.centers.map(({across,along},i)=>{
       if(car.suspension.normal[i]<=0)return null
       const surface=car.tireContacts[i]?.surface
-      if(surface!=='gravel'&&surface!=='dirt')return null
+      if(surface!==printSurface)return null
       const x=car.x+c*across-s*along, z=car.z-s*across-c*along
       const v=previous?.[i]
       const travel=i<2?car.frontSpin*(car.spec.frontWheelRadius??car.spec.wheelRadius):car.rearSpin*car.spec.wheelRadius

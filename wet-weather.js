@@ -106,10 +106,11 @@ export function bindWeather(scene,meshes,surface) {
     // puddle mirror and its extra render pass on both absorbent surfaces.
     return {setWet(wet){
       meshes.road.material.color.setHex(!wet?0xffffff:surface==='snow'?0xa9bfd2:0xb69887);
-      for(const key of ['grass','props','trees','rock']) {
+      for(const key of ['grass','props','trees','rock','wall']) {
         if(meshes[key])meshes[key].material.color.setHex(wet?0xb9c7d5:0xffffff);
       }
       if(meshes.shade)meshes.shade.material.opacity=wet?.09:.23;
+      meshes.shadows.material.opacity=wet?.12:.32;
     },setRearLights(){},economy(){},dispose(){}};
   }
   const uniforms={
