@@ -19,6 +19,32 @@ For a first-gear launch, hold full throttle and full steering from rest for 60 s
 
 The [browser check](tests/drift.mjs) passed in headless Chromium at 1024 × 576 with software WebGL, in both clear weather and rain. It exercises the garage button, live map, keyboard donut, replay, reset and return to a rolling time trial. The handling results are simulated, with no physical wheel or pedal testing.
 
+## Camera feel and rival detail
+
+The previous screen renderer dropped both kinds of rival at 340 m. AI switched to fixed wheels at 34 m (18 m in economy mode). Multiplayer switched to a single-color silhouette at 46 m (32 m in economy). The AI drivers, contact solver and multiplayer motion buffer ran separately from those choices.
+
+The [detail selector](rival-detail.js) uses the final screen camera and each car’s interpolated 3D position. Its padded bounds promote approaching cars before the screen edge. Wider exit margins and 12% distance hysteresis prevent repeated swaps. Large opaque scenery blocks can hide an entire car. A partially covered car, a gap between buildings or an uncertain sight line retains priority. Terrain, fences and vegetation rely on ordinary depth testing. The small rear texture for paint and mirrors keeps a separate lightweight exterior so it never reads back from the active render target.
+
+| Tier | Full AI exterior | AI moving wheels | Full multiplayer rig | Earliest offscreen skip |
+| --- | ---: | ---: | ---: | ---: |
+| Performance | 18 m | 54 m | 46 m | 36 m |
+| Balanced | 36 m | 110 m | 90 m | 70 m |
+| Quality | All visible | All visible | All visible | Half the longer circuit span, at least 400 m |
+
+The first three columns are nominal in-view distances from the camera. The full AI exterior is the shared close-up body with animated wheels. Multiplayer uses the loaded driving model. Simpler exteriors retain paint, glass and brake lights. Pass-through ghosts keep their translucent treatment. Neither tier selection nor looking behind advances a race or samples network motion a second time.
+
+Fun eases the chase arm from 5.88 to 6.78 m and adds up to 7° of vertical field of view between 30 and 230 km/h. The lens and arm share a 0.2 s time constant and the longer arm participates in wall clearance. During the tested GT-R launch the chase camera reached 6.20 m and 62.50° at 114 km/h. Braking to 59 km/h brought it back to 5.97 m and 60.68°. Switching to Simulation while paused preserved the first resumed frame and eased back to 5.88 m and 60°.
+
+### Local checks
+
+Run `node --test tests/camera-feel.test.js tests/rival-detail.test.js` for speed, wall clearance, projected size, moving screen edges, camera cuts, elevation, full and partial cover, and distance thresholds. For browser checks, start `node lobby-server.mjs` and use fresh Playwright pages at the loopback URL for each export.
+
+- [cameraFeelTest(page) and driftCameraTest(page)](tests/camera-feel.mjs) exercise saved preferences, throttle, braking, camera cycling, look-behind, pause, drift and replay.
+- [rivalDetailTest(page) and rivalMultiplayerTest(host, guest)](tests/rival-detail.mjs) inspect submitted meshes in a controlled AI field and a two-player room with different local preferences. They temporarily move test cars or override displayed samples to reproduce long sight lines.
+- [aiDrivingTest(page)](tests/ai-driving.mjs), [contactRaceTest(host, guest, contact) and networkTest(host, guest)](tests/multiplayer.mjs) cover overtakes, damage, contact, synchronized starts and packet delivery.
+
+Installed Chrome on Apple M3 Metal at 1280 × 720 and an emulated 844 × 390 touch viewport submitted the same main-pass triangle counts for six GT-R rivals on the start straight. Performance submitted 442,198 triangles in 105 draws, Balanced 635,522 in 113 and Quality 867,029 in 113. These include the track and local car. Sustained frame rates and physical phone performance were outside this measurement. The local network check received 13 of 13 packets in both directions. One contact run under heavy concurrent load missed the collision. A separate rerun passed.
+
 ## AI traffic and contact
 
 In a 1280 × 720 Chrome run, the GT-R completed one dry Tsukuba lap with six Normal opponents and **Cars collide** enabled. All seven finished. The run averaged 60 FPS over 4,949 measured frames. Across 28,542 samples of visible opponents moving faster than 8 m/s, none repeated the previous frame's position. This checks for frozen poses, which are only one cause of perceived jitter.

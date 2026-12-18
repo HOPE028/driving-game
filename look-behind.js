@@ -40,7 +40,8 @@ export class LookBehind {
     if(!padDown)this.waitForRelease=false
     this.setActive(keyDown||this.pointers.size>0||(padDown&&!this.waitForRelease))
   }
-  render({world,pose:{car},view}){
+  render(game){
+    const {world,pose:{car},view}=game
     // Stay inside the car's footprint at barriers. A stable, wide field of
     // view makes closing distances readable regardless of the driver's speed.
     const camera=this.camera
@@ -58,7 +59,7 @@ export class LookBehind {
     // Keep spoilers and cockpit trim out of the sight line on every car.
     const visible=view.root.visible
     view.root.visible=false
-    try{world.renderer.render(world.scene,camera)}
+    try{game.render(camera)}
     finally{view.root.visible=visible}
   }
 }

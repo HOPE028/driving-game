@@ -1,5 +1,9 @@
-// A fixed lens and arm keep approaching landmarks growing under acceleration.
+// Simulation keeps a fixed lens and arm. In Fun, wall clearance and framing
+// must use the same extended arm, including between simulation ticks.
 export const chaseDistance=5.88
+export function chaseArm(blend,base=chaseDistance){
+  return base+.9*blend
+}
 const defaultEye=[.354,1.157,.173]
 
 // Attach the camera to the same road orientation as the car. Use the
@@ -34,13 +38,14 @@ export function drivingCamera(camera,angle,car,ride,root){
     mount(camera,root,car,0,y,-forward,-.103-ride.pitch,0,-ride.roll)
   }else{
     const high=angle==='high'
+    const blend=ride.speedBlend??0,distance=chaseArm(blend)
     camera.near=.115
-    camera.fov=Math.min(88,(high?62:60)+Math.max(0,1.12-r)*29)
-    const x=Math.sin(ride.followYaw)*chaseDistance-ride.insetX
-    const z=Math.cos(ride.followYaw)*chaseDistance-ride.insetZ
-    const reach=Math.min(1,Math.hypot(x,z)/chaseDistance)
+    camera.fov=Math.min(88,(high?62:60)+Math.max(0,1.12-r)*29+7*blend)
+    const x=Math.sin(ride.followYaw)*distance-ride.insetX
+    const z=Math.cos(ride.followYaw)*distance-ride.insetZ
+    const reach=Math.min(1,Math.hypot(x,z)/distance)
     // Keep the high arm under the start lights even against a wall.
-    const lift=high?.28:1.2,aim=(high?3.2:6.4)*reach*reach/chaseDistance
+    const lift=high?.28:1.2,aim=(high?3.2:6.4)*reach*reach/distance
     const height=(high?4.25:2.14)+lift*(1-reach)**2
     const pan=.1*ride.turn*(1+aim)*reach
     const road=car.suspension.road

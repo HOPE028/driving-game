@@ -3,6 +3,7 @@ import {CARS} from './cars.js'
 import {MotorAudio} from './audio.js'
 import {Hardware} from './controls.js'
 import {LookBehind} from './look-behind.js'
+import {normalizeRivalDetail} from './rival-detail.js'
 import {mobileControls} from './mobile.js'
 import {loadVehicle,finishes,contactShadow} from './vehicle-view.js'
 import {downloadModel} from './model-loading.js'
@@ -37,6 +38,8 @@ try{Object.assign(prefs,JSON.parse(localStorage.getItem('apex.prefs.2')))}catch{
 if(!trackInfo(prefs.track))prefs.track='tsukuba'
 const cameras=Array.from(el('camera').options,option=>option.value)
 if(!cameras.includes(prefs.camera))prefs.camera='chase'
+if(prefs.cameraFeel!=='fun')prefs.cameraFeel='simulation'
+prefs.rivalDetail=normalizeRivalDetail(prefs.rivalDetail)
 function save(){try{localStorage.setItem('apex.prefs.2',JSON.stringify(prefs))}catch{}}
 let renderer,studio,world,game,view,studioShadow,race,mobile,ai
 let dirty=true,mode='loading',panel='',last=0,scale=1,showUntil=0,driver
@@ -123,7 +126,7 @@ function setupMixer(){
   readLevels()
 }
 function applySettings(){
-  for(const key of ['camera','transmission','graphics'])el(key).value=prefs[key]
+  for(const key of ['camera','cameraFeel','transmission','graphics','rivalDetail'])el(key).value=prefs[key]
   for(const id of Object.keys(keyDefaults)){
     el(id).value=prefs[id]
     label(id+'Key',prefs[id])
@@ -304,6 +307,7 @@ function watch(clips){
   setMode('replay')
   closeAll()
   renderer.toneMapping=T.NoToneMapping
+  game.cameraFeel=prefs.cameraFeel
   viewer.open(game,clips)
 }
 function exitReplay(){
@@ -750,7 +754,7 @@ function frame(now){
     if(mobile?.portrait||finished)lookBehind.clear()
     else lookBehind.update(held.has(lookBehind.code)||(held.has('Enter')&&document.activeElement===lookBehind.button),pad.lookBehind)
     if(lookBehind.active)lookBehind.render(game)
-    else renderer.render(world.scene,world.camera)
+    else game.render()
     if(now>=nextHud||game.car.limiterPhase>=0){
       if(!finished)hud(now)
       nextHud=now+30

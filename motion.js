@@ -1,3 +1,5 @@
+import { chaseArm } from './cameras.js'
+
 const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x))
 
 // Sprung body and camera motion run on the same fixed ticks as the tires.
@@ -8,13 +10,14 @@ export class RideMotion {
     this.jolt = this.kick = 0
     this.followYaw = this.glance = this.turn = 0
     this.insetX = this.insetZ = 0
+    this.speedBlend = 0
   }
 
   impact(amount) {
     this.kick = Math.max(this.kick, 1.7 * amount)
   }
 
-  step(car, road, track, distance, dt) {
+  step(car, road, track, distance, dt, fun = false) {
     const settle = 1 - Math.exp(-14 * dt)
     // Cabin and chase views use the same sprung pose as the wheel mounts.
     this.heave = car.suspension.heave
@@ -37,6 +40,11 @@ export class RideMotion {
     this.turn += (clamp(curve, -.65, .65) * grip - this.turn) * (1 - Math.exp(-6 * dt))
     this.glance += (clamp(.18 * this.turn - .24 * slip, -.13, .13) - this.glance) * settle
     this.followYaw += (car.yaw - .48 * slip - this.followYaw) * (1 - Math.exp(-10 * dt))
+    // Ease both lens and arm together, even when switching modes at speed.
+    // Smoothstep leaves the framing steady below 30 and above 230 km/h.
+    const t = fun ? clamp((car.speed * 3.6 - 30) / 200, 0, 1) : 0
+    this.speedBlend += (t * t * (3 - 2 * t) - this.speedBlend) * (1 - Math.exp(-5 * dt))
+    distance = chaseArm(this.speedBlend, distance)
     const x = Math.sin(this.followYaw) * distance, z = Math.cos(this.followYaw) * distance
 
     // Slide the camera along the wall instead of shortening the entire arm
@@ -62,7 +70,7 @@ export class RideMotion {
 // Discrete state (gear, lamps, surface, etc.) stays on the live simulation.
 const vehicleFields = ['x','z','yaw','steering','rearSteering','frontSpin','rearSpin']
 const bodyFields = ['pitch','roll','heave']
-const viewFields = [...bodyFields,'jolt','followYaw','turn','glance','insetX','insetZ']
+const viewFields = [...bodyFields,'jolt','followYaw','turn','glance','insetX','insetZ','speedBlend']
 const wheelFields = ['hub','travel','flex']
 const terrainFields = ['baseY','grade','nx','nz']
 export class RenderPose {
