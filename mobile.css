@@ -4,6 +4,9 @@ body:not(.mobile) :is(#hud,#pausePanel) [data-steering],body:not(.mobile) .mobil
 .mobile{--safe:max(env(safe-area-inset-left),env(safe-area-inset-right));-webkit-tap-highlight-color:transparent}
 .mobile header,.mobile footer{left:max(var(--side),var(--safe));right:max(var(--side),var(--safe))}
 .mobile #details{left:max(var(--side),var(--safe))}
+@media(min-aspect-ratio:11/10){
+  .mobile .stats{max-width:calc(30vw - var(--safe))}
+}
 .mobile footer{bottom:max(var(--gutter),env(safe-area-inset-bottom))}
 .mobileHelp [data-steering],#useArrows{border:1px solid #ffffff42;border-radius:4px;background:#ffffff0a;font-weight:600}
 #rotateDevice,#steeringPanel{text-align:center}
@@ -57,12 +60,6 @@ body:not(.mobile) :is(#hud,#pausePanel) [data-steering],body:not(.mobile) .mobil
 .mobile #status{bottom:calc(var(--foot) + 145px)}
 .mobile #result{z-index:1}
 .mobile #weather,.mobile #multiplayer{flex-shrink:0}
-@media(max-width:640px){
-  .mobile .picker{width:27vw}
-  .mobile #carNumber{display:none}
-  .mobile .picker label{font-size:10px;gap:2px}
-  .mobile #swatches{gap:6px}
-}
 @media(max-height:550px),(max-width:900px){
   .mobile .telemetry,.mobile .grip,.mobile .pressure,.mobile .indicators,.mobile #auto{display:none}
   .mobile #mapbox{bottom:calc(var(--foot) + var(--pedal) + 14px)}
@@ -94,9 +91,6 @@ body:not(.mobile) :is(#hud,#pausePanel) [data-steering],body:not(.mobile) .mobil
   .mobile.racing #mapbox .map{height:clamp(40px,20dvh,76px)}
 }
 @media(max-height:350px){
-  .mobile #mechanical,.mobile .stats,.mobile .eyebrow{display:none}
-  .mobile #details{top:48%}
-  .mobile #swatches{margin-top:12px}
   .mobile footer{padding-top:4px}
   .mobile #steeringPanel .tiltArt{display:none}
   .mobile #speed{font-size:30px}

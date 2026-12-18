@@ -39,14 +39,14 @@
 }
 </script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23ff313b' d='M1 21L8 3h6L7 21zm9 0 7-18h6l-7 18z'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=drift2">
+<link rel="stylesheet" href="style.css?v=garage1">
 <link rel="stylesheet" href="controls.css?v=combined1">
 <link rel="stylesheet" href="race-menu.css?v=combined1">
 <link rel="stylesheet" href="tracks.css?v=combined1">
 <link rel="stylesheet" href="replay.css?v=combined1">
 <link rel="stylesheet" href="pace.css?v=combined1">
 <link rel="stylesheet" href="ai-race.css?v=drift1">
-<link rel="stylesheet" href="mobile.css?v=combined1">
+<link rel="stylesheet" href="mobile.css?v=garage1">
 <link rel="stylesheet" href="drift.css?v=drift1">
 <script type="importmap">
 {"imports":{
@@ -61,6 +61,7 @@
   "./multiplayer.js":"./multiplayer.js?v=combined1",
   "./wet-weather.js":"./wet-weather.js?v=combined1",
   "./cars.js":"./cars.js?v=silvia3",
+  "./garage-stats.js":"./garage-stats.js?v=garage1",
   "./lamborghini-cabin.js":"./lamborghini-cabin.js?v=lambo1",
   "./lamborghini-cluster.js":"./lamborghini-cluster.js?v=lambo1",
   "./lamborghini-wheel.js":"./lamborghini-wheel.js?v=lambo1",
@@ -181,28 +182,46 @@
     </nav>
   </header>
   <section id="details">
-    <div class="eyebrow"><span id="make">NISSAN</span><i></i><span id="chassis"></span><i></i><span id="year"></span></div>
-    <h1 id="name" aria-label="Nissan GT-R NISMO">GT-R</h1>
-    <div class="nismo">nism<b>o</b></div>
+    <div class="modelTitle">
+      <div class="eyebrow"><span id="make">NISSAN</span><i></i><span id="chassis"></span><i></i><span id="year"></span></div>
+      <h1 id="name" aria-label="Nissan GT-R NISMO">GT-R</h1>
+      <div class="nismo">nism<b>o</b></div>
+    </div>
     <div id="mechanical"></div>
     <div class="picker">
-      <button id="prevCar" aria-label="Previous car"><svg><use href="#go"/></svg></button>
+      <button id="prevCar" aria-label="Previous car" aria-describedby="name"><svg><use href="#go"/></svg></button>
       <label><span id="carNumber"></span> Change car <span aria-hidden="true">⌄</span>
         <select id="cars" aria-label="Choose car"></select>
       </label>
-      <button id="nextCar" aria-label="Next car"><svg><use href="#go"/></svg></button>
+      <button id="nextCar" aria-label="Next car" aria-describedby="name"><svg><use href="#go"/></svg></button>
     </div>
-    <p id="loadError" role="alert" hidden></p>
-    <div class="stats">
-      <div><strong id="power"></strong> <span>HP</span><small>Power</small></div>
-      <div><strong id="torque"></strong> <span>Nm</span><small>Torque</small></div>
-      <div><strong id="top"></strong> <span>km/h</span><small>Top speed</small></div>
+    <div class="stats" role="group" aria-labelledby="name" aria-describedby="statScale">
+      <div role="meter" aria-labelledby="powerLabel powerValue">
+        <span id="powerLabel">Power</span><i></i><span id="powerValue"><strong id="power"></strong> HP</span>
+      </div>
+      <div role="meter" aria-labelledby="torqueLabel torqueValue">
+        <span id="torqueLabel">Torque</span><i></i><span id="torqueValue"><strong id="torque"></strong> Nm</span>
+      </div>
+      <div role="meter" aria-labelledby="topLabel topValue">
+        <span id="topLabel">Top speed</span><i></i><span id="topValue"><strong id="top"></strong> km/h</span>
+      </div>
+      <div class="gripRatings" role="group" aria-labelledby="gripLabel">
+        <div id="gripLabel">Simulated dry grip</div>
+        <div role="meter" aria-labelledby="handlingLabel">
+          <span id="handlingLabel">Handling</span><i></i><span><strong id="handling"></strong> / 100</span>
+        </div>
+        <div role="meter" aria-labelledby="brakingLabel">
+          <span id="brakingLabel">Braking</span><i></i><span><strong id="braking"></strong> / 100</span>
+        </div>
+      </div>
+      <div id="statScale">Bars 0–100 · 100 = garage best</div>
     </div>
     <section id="paint">
       <div class="paintTitle"><span class="small">Paint</span><span id="colorName"></span></div>
       <div id="swatches" role="group" aria-label="Paint color"></div>
     </section>
   </section>
+  <p id="loadError" role="alert" hidden></p>
   <div id="orbitHint"><svg><use href="#turn"/></svg>Drag to rotate<span>Scroll to zoom</span></div>
   <footer>
     <button id="chooseTrack" data-open="tracks" aria-haspopup="dialog" title="Change circuit">
@@ -536,6 +555,6 @@
   <p id="rotateHint">Turn your device sideways to play. If the screen stays upright, turn off rotation lock.</p>
   <button id="landscapeButton" class="primary">Go landscape</button>
 </dialog>
-<script type="module" src="main.js?v=silvia3"></script>
+<script type="module" src="main.js?v=garage1"></script>
 </body>
 </html>
