@@ -78,7 +78,7 @@ The fastest valid total time wins. The leaderboard below the timer shows live po
 | Auto / manual | M | Driving settings |
 | Cycle chase, cockpit, hood and high chase | C | Y |
 | Look behind (hold) | V | Right stick click (R3) |
-| Look around (toggle) | Z, then mouse or arrows | — |
+| Look around | Hold Z and move the mouse or use arrows | — |
 | Restart run and repair | R | View |
 | Pause | Esc or P | Menu |
 | Controls | H | Pause menu |
@@ -89,7 +89,9 @@ The fastest valid total time wins. The leaderboard below the timer shows live po
 
 **Look behind.** Hold V, R3 or the **Rear** button. Chase and High chase show the front of your car and the road behind it. Cockpit and Hood give you a clear view straight back. Release to return to your previous view, including any angle you chose with Z.
 
-**Look around.** Press Z or tap the Z button beside **Rear**. Move the mouse, drag on a touchscreen or use the arrow keys to orbit the car in either chase view. In Cockpit and Hood you can turn left and right and look up and down from the same spot. Use WASD to drive while the arrows control the camera. Press Z again to center the view and return the arrows to driving. Changing cameras, pausing or restarting also ends Look around.
+**Look around.** Hold Z and move the mouse or use the arrow keys. On a touchscreen, hold and drag the Z button beside **Rear**. Release to ease back to your driving view. To keep looking around hands-free, choose **Driving settings → Display → Look around → Toggle**. Press Z once to look around and again to return. The game remembers this choice.
+
+In either chase view, you can orbit the car. In Cockpit and Hood you can turn left and right and look up and down from the same spot. Use WASD to drive while the arrows control the camera. Changing cameras, pausing or restarting also ends Look around.
 
 **Keyboard steering.** In **Driving settings → Controls**, lower **Steering sensitivity** to make short taps on A/D or the left/right arrow keys gentler. The default is 100%. At 25%, steering builds at one quarter of the usual rate. A long hold can still reach full steering for the current speed.
 

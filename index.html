@@ -111,7 +111,7 @@
   "./lap-records.js":"./lap-records.js?v=circuits1",
   "./layout.js":"./layout.js?v=stages3",
   "./controls.js":"./controls.js?v=combined1",
-  "./camera-controls.js":"./camera-controls.js?v=look1",
+  "./camera-controls.js":"./camera-controls.js?v=look2",
   "./surface-detail.js":"./surface-detail.js?v=combined1",
   "./model-loading.js":"./model-loading.js?v=combined1",
   "./showroom.js":"./showroom.js?v=vehicles1",
@@ -127,7 +127,7 @@
   "./ai-drivers.js":"./ai-drivers.js?v=stages2",
   "./ai-race.js":"./ai-race.js?v=rivals2",
   "./ai-view.js":"./ai-view.js?v=shadows2",
-  "./cameras.js":"./cameras.js?v=look1",
+  "./cameras.js":"./cameras.js?v=look2",
   "./observation-wheel.js":"./observation-wheel.js?v=combined1",
   "./replay-controls.js":"./replay-controls.js?v=drift1",
   "./replay.js":"./replay.js?v=detail1",
@@ -331,7 +331,7 @@
       <button popovertarget="soundMixer" aria-label="Sound mixer" title="Sound mixer"><svg><use href="#expand"/></svg></button>
     </div>
     <button id="rearButton" aria-label="Hold to look behind" aria-pressed="false"><svg aria-hidden="true"><use href="#mirror"/></svg>Rear</button>
-    <button id="lookAroundButton" data-action="lookAround" aria-label="Look around" aria-pressed="false"><svg aria-hidden="true"><use href="#turn"/></svg><span id="lookAroundTip"></span></button>
+    <button id="lookAroundButton" aria-label="Look around" aria-pressed="false"><svg aria-hidden="true"><use href="#turn"/></svg><span id="lookAroundTip"></span></button>
     <button data-action="camera" title="Change view (C)" aria-label="Change view"><svg><use href="#cam"/></svg></button>
     <button data-action="reset" title="Reset run (R)" aria-label="Reset run"><svg><use href="#reset"/></svg></button>
     <button data-full aria-label="Full screen" title="Full screen"><svg><use href="#full"/></svg></button>
@@ -545,11 +545,11 @@
       <dt>Auto / manual</dt><dd><kbd>M</kbd></dd>
       <dt>Cycle camera</dt><dd><kbd>C</kbd></dd>
       <dt>Look behind (hold)</dt><dd><kbd id="lookBehindKey"></kbd></dd>
-      <dt>Look around (toggle)</dt><dd><kbd id="lookAroundKey"></kbd></dd>
+      <dt id="lookAroundLabel">Look around</dt><dd><kbd id="lookAroundKey"></kbd></dd>
       <dt>Restart and repair</dt><dd><kbd>R</kbd></dd>
       <dt>Pause</dt><dd><kbd>Esc</kbd></dd>
     </dl>
-    <p>Turn on Look around and move the mouse, drag on the screen or use the arrow keys. Drive with WASD. Toggle again to center the view.</p>
+    <p>Move the mouse, drag on the screen or use the arrow keys to look around. Drive with WASD. Choose Hold or Toggle in Driving settings → Display.</p>
     <p>In time trials the car drives itself through 3–2–1. Take control at GO and build speed. Timing and recording begin when you cross the line.</p>
     <p>Pause a solo run to watch the current or last lap. Open Lap times to replay a saved best. Press C to change the replay camera.</p>
     <p>For a donut, hold W and either A or D from a stop in first gear. At speed, tap Space while turning. Stay on the gas to keep sliding, lift to straighten or switch sides to link drifts.</p>
@@ -579,7 +579,7 @@
         </div>
         <div class="shiftKeys">
           <label>Look behind (hold)<select id="lookBehind"></select></label>
-          <label>Look around (toggle)<select id="lookAround"></select></label>
+          <label>Look around<select id="lookAround"></select></label>
         </div>
         <p>Choosing a key that’s already assigned swaps the two actions.</p>
       </div>
@@ -603,6 +603,8 @@
         <label>Camera<select id="camera"><option value="chase">Chase</option><option value="cockpit">Cockpit</option><option value="hood">Hood</option><option value="high">High chase</option></select></label>
         <label>Camera feel<select id="cameraFeel" aria-describedby="cameraFeelHelp"><option value="simulation">Simulation</option><option value="fun">Fun</option></select></label>
         <p id="cameraFeelHelp">Simulation keeps a steady view. Fun pulls back and widens both chase views as you gain speed.</p>
+        <label>Look around<select id="lookAroundMode" aria-describedby="lookAroundHelp"><option value="hold">Hold</option><option value="toggle">Toggle</option></select></label>
+        <p id="lookAroundHelp"></p>
         <label>Graphics<select id="graphics" aria-describedby="graphicsHelp"><option value="adaptive">Adaptive</option><option value="performance">Performance</option><option value="max">Max Max Max</option></select></label>
         <p id="graphicsHelp">Performance mode reduces resolution and refreshes reflections less often. All settings show tire tracks in sand and snow. Max Max Max adds stones your tires can kick aside on Red Mesa.</p>
         <label>Rival car detail<select id="rivalDetail" aria-describedby="rivalDetailHelp"><option value="performance">Performance</option><option value="balanced" selected>Balanced</option><option value="quality">Quality</option></select></label>
@@ -653,7 +655,7 @@
   <p id="rotateHint">Turn your device sideways to play. If the screen stays upright, turn off rotation lock.</p>
   <button id="landscapeButton" class="primary">Go landscape</button>
 </dialog>
-<script type="module" src="main.js?v=look1"></script>
+<script type="module" src="main.js?v=look2"></script>
 <script type="module">
 // Keep the optional module out of local, LAN and preview builds.
 if (location.origin === 'https://hope028.github.io' &&

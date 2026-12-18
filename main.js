@@ -45,6 +45,7 @@ if(!trackInfo(prefs.track))prefs.track='tsukuba'
 const cameras=Array.from(el('camera').options,option=>option.value)
 if(!cameras.includes(prefs.camera))prefs.camera='chase'
 if(prefs.cameraFeel!=='fun')prefs.cameraFeel='simulation'
+if(prefs.lookAroundMode!=='toggle')prefs.lookAroundMode='hold'
 prefs.rivalDetail=normalizeRivalDetail(prefs.rivalDetail)
 function save(){try{localStorage.setItem('apex.prefs.2',JSON.stringify(prefs))}catch{}}
 let renderer,studio,world,game,view,studioShadow,race,mobile,ai,drivingLine
@@ -137,13 +138,17 @@ function setupMixer(){
   readLevels()
 }
 function applySettings(){
-  for(const key of ['camera','cameraFeel','transmission','graphics','rivalDetail'])el(key).value=prefs[key]
+  for(const key of ['camera','cameraFeel','lookAroundMode','transmission','graphics','rivalDetail'])el(key).value=prefs[key]
   for(const id of Object.keys(keyDefaults)){
     el(id).value=prefs[id]
     label(id+'Key',prefs[id])
     label(id+'Tip',prefs[id])
   }
   cameraControls.bind(prefs)
+  label('lookAroundLabel','Look around ('+prefs.lookAroundMode+')')
+  label('lookAroundHelp',cameraControls.toggle
+    ?'Press '+prefs.lookAround+' to look around. Press again to smoothly return to your driving view.'
+    :'Hold '+prefs.lookAround+' to look around. Release to smoothly return to your driving view.')
   for(const key of ['audio','abs','tc','steeringAssist','drivingLine','damageEnabled','ghost','showPace','frameRate'])el(key).checked=prefs[key]
   el('fps').hidden=!prefs.frameRate
   const weather=el('weather'),condition=prefs.rain?'Rain':'Clear'
@@ -467,7 +472,7 @@ function setupSteering(next){
     else {syncAudio();audioGesture()}
   })
 }
-function action(name,lockMouse=false){
+function action(name,event){
   if(mode==='loading'||mobile?.portrait)return
   if(mode==='replay')return viewer.action(name)
   if(menu.open){
@@ -495,11 +500,7 @@ function action(name,lockMouse=false){
   const c=game.car
   if(name==='reset')restart()
   if(name==='pause')openPanel('pause')
-  if(name==='lookAround'){
-    cameraControls.toggle(game.angle,lockMouse)
-    if(cameraControls.look)notify(mobile?'Drag to look · Tap '+prefs.lookAround+' to center':'Mouse or arrows · '+prefs.lookAround+' to center')
-    else notify('')
-  }
+  if(name==='lookAround')cameraControls.press(game.angle,event,!mobile)
   if(name==='camera'){
     cameraControls.center()
     prefs.camera=cameras[(cameras.indexOf(prefs.camera)+1)%cameras.length]
@@ -638,6 +639,11 @@ function inputs(){
   }
   for(const b of all('[data-condition]'))b.onclick=()=>showTimes(b.dataset.condition)
   for(const b of all('[data-action]'))b.onclick=()=>action(b.dataset.action)
+  cameraControls.lookButton.onpointerdown=e=>{
+    if(e.button!==0)return
+    e.preventDefault()
+    action('lookAround',e)
+  }
   for(const b of all('[data-sound]'))b.onclick=()=>{
     prefs.audio=!prefs.audio;applySettings();audioGesture()
   }
@@ -696,17 +702,17 @@ function inputs(){
       if(panel==='pause'&&!e.repeat&&['KeyP','KeyR'].includes(e.code))action(keys[e.code])
       return
     }
-    if(e.target.matches?.('[data-full],#driftAdvice button,#lookAroundButton')){
+    if(e.target.matches?.('[data-full],#driftAdvice button')){
       if(e.code==='Enter'||e.code==='Space'){
         if(e.repeat)e.preventDefault()
         return
       }
       if(driveKeys.includes(e.code))e.target.blur()
     }
-    if(e.code===cameraControls.lookCode){
+    if(e.code===cameraControls.lookCode||(e.target===cameraControls.lookButton&&(e.code==='Enter'||e.code==='Space'))){
       if(mode==='drive'){
         e.preventDefault()
-        if(!e.repeat)action('lookAround',!mobile)
+        if(!e.repeat)action('lookAround',e)
       }
       return
     }
@@ -719,7 +725,7 @@ function inputs(){
     }
     // Route each arrow press once. A repeat after recentering must not
     // turn a camera pan into a steering or pedal input.
-    if(mode==='drive'&&e.code.startsWith('Arrow')&&(cameraControls.look||e.repeat)){
+    if(mode==='drive'&&e.code.startsWith('Arrow')&&(cameraControls.looking||e.repeat)){
       e.preventDefault()
       if(!e.repeat)cameraControls.arrows.add(e.code)
       return
@@ -735,6 +741,7 @@ function inputs(){
     if(mode==='drive'&&!menu.open&&!held.has(e.code)){held.add(e.code);syncTips()}
   })
   window.addEventListener('keyup',e=>{
+    cameraControls.release(e.code)
     cameraControls.arrows.delete(e.code)
     if(held.delete(e.code))syncTips()
   })

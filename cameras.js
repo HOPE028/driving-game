@@ -57,18 +57,20 @@ export function drivingCamera(camera,angle,car,ride,root,look,track){
     camera.near=.115
     camera.fov=Math.min(88,(truck?74:high?62:60)+Math.max(0,1.12-r)*29+7*blend)
     const road=car.suspension.road
-    const heading=look?car.yaw+yaw:ride.followYaw
-    let x=Math.sin(heading)*distance,z=Math.cos(heading)*distance
-    if(look){
-      // A rotated arm can hit a different wall than the forward camera.
-      // Slide its endpoint along that wall without disturbing RideMotion.
+    // Ease the normal chase lag and corner pan back in as the view faces
+    // forward. Side and rear views stay aligned with the body of the car.
+    const follow=look?Math.max(0,Math.cos(yaw))**2:1
+    const heading=ride.followYaw+yaw+(car.yaw-ride.followYaw)*(1-follow)
+    // Keep the sprung wall correction near center only. The orbit checks
+    // clearance again at its own endpoint, including on the way back.
+    const insetWeight=follow**4
+    let x=Math.sin(heading)*distance-ride.insetX*insetWeight
+    let z=Math.cos(heading)*distance-ride.insetZ*insetWeight
+    if(yaw){
       const end=track.locate(car.x+x,car.z+z,road?.index,true)
-      const inset=Math.sign(end.lateral)*Math.max(0,Math.abs(end.lateral)-end.barrier+.4)
+      const inset=Math.sign(end.lateral)*Math.max(0,Math.abs(end.lateral)-end.barrier+.38)
       x-=end.nx*inset
       z-=end.nz*inset
-    }else{
-      x-=ride.insetX
-      z-=ride.insetZ
     }
     const reach=Math.min(1,Math.hypot(x,z)/distance)
     // Bring the aim back to the car as the orbit tilts. Stay above the
@@ -78,7 +80,7 @@ export function drivingCamera(camera,angle,car,ride,root,look,track){
     const base=(high?4.25:truck?2.93:2.14)+(high?.28:1.2)*(1-reach)**2
     const limit=pitch<0?4.6:.42+3*(1-reach)**2
     const height=base+(limit-base)*tilt
-    const pan=look?0:.1*ride.turn*(1+aim)*reach
+    const pan=.1*ride.turn*(1+aim)*reach*follow
     const rise=(road?.baseY??0)+.58*ride.heave
     const slope=road?.grade?road.grade*(x*road.nz-z*road.nx):0
     camera.position.set(car.x+x,rise+slope+height+ride.jolt,car.z+z)

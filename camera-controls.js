@@ -3,6 +3,7 @@ import {drivingCamera,lookPitchLimit,rearCamera} from './cameras.js'
 
 const behind={yaw:Math.PI,pitch:0}
 const clamp=(x,limit)=>Math.max(-limit,Math.min(limit,x))
+const returnSeconds=.38
 
 // Both overrides borrow the interpolated pose. The selected driving camera
 // keeps tracking the car, including its wall clearance and suspension.
@@ -13,6 +14,7 @@ export class CameraControls {
     this.lookButton=lookButton
     this.camera=new PerspectiveCamera(78,1,.1,1150)
     this.pointers=new Set()
+    this.lookHolds=new Set()
     this.arrows=new Set()
     this.behind=false
     this.waitForRelease=false
@@ -27,56 +29,82 @@ export class CameraControls {
       this.pointers.delete(e.pointerId)
     }
     rearButton.oncontextmenu=e=>e.preventDefault()
-    // Keep Space available for the handbrake after a mouse or touch click.
-    lookButton.addEventListener('click',e=>{if(e.detail)lookButton.blur()})
-
-    // Keyboard users can keep turning past the edge of the window. Leave
-    // the cursor available when toggled from the HUD, or if lock is denied.
+    lookButton.oncontextmenu=e=>e.preventDefault()
+    lookButton.onpointerup=lookButton.onpointercancel=lookButton.onlostpointercapture=e=>{
+      this.release(e.pointerId)
+    }
+    // A quick tap can finish before the browser grants pointer lock.
     document.addEventListener('pointerlockchange',()=>{
-      if(document.pointerLockElement===canvas){
-        if(!this.look)document.exitPointerLock()
-      }else if(this.locked)this.center()
-      this.locked=document.pointerLockElement===canvas
+      const locked=document.pointerLockElement===canvas
+      if(locked&&!this.looking)document.exitPointerLock()
+      if(!locked&&this.locked&&this.looking)this.returnHome()
+      this.locked=locked
     })
     canvas.addEventListener('pointerdown',e=>{
-      if(!this.look||e.pointerType==='mouse'||this.drag)return
+      if(!this.looking||e.pointerType==='mouse'||this.drag)return
       canvas.setPointerCapture(e.pointerId)
       this.drag=e
     })
     canvas.addEventListener('lostpointercapture',e=>{
       if(e.pointerId===this.drag?.pointerId)this.drag=null
     })
-    canvas.addEventListener('pointermove',e=>{
-      if(!this.look)return
-      if(e.pointerType==='mouse'){
-        this.turn(-e.movementX*.005,-e.movementY*.005)
-      }else if(e.pointerId===this.drag?.pointerId){
+    const move=e=>{
+      if(!this.looking)return
+      if(e.pointerId===this.drag?.pointerId){
         this.turn((this.drag.clientX-e.clientX)*.009,(this.drag.clientY-e.clientY)*.006)
         this.drag=e
-      }
-    })
+      }else if(e.pointerType==='mouse')this.turn(-e.movementX*.005,-e.movementY*.005)
+    }
+    canvas.addEventListener('pointermove',move)
+    lookButton.onpointermove=move
   }
-  bind({lookBehind,lookAround}){
+  bind({lookBehind,lookAround,lookAroundMode}){
     this.rearCode='Key'+lookBehind
     this.lookCode='Key'+lookAround
+    this.toggle=lookAroundMode==='toggle'
     this.rearButton.title='Hold to look behind ('+lookBehind+')'
     this.rearButton.setAttribute('aria-keyshortcuts',lookBehind)
-    this.lookButton.title='Look around ('+lookAround+')'
+    this.lookButton.title=(this.toggle?'Toggle look around':'Hold and drag to look around')+' ('+lookAround+')'
     this.lookButton.setAttribute('aria-keyshortcuts',lookAround)
   }
-  toggle(angle,lockMouse){
-    if(this.look)return this.center()
-    this.look={yaw:0,pitch:0}
+  get looking(){return !!this.look&&!this.returning}
+  press(angle,e,lockMouse){
+    if(this.toggle&&this.looking)return this.returnHome()
+    if(!this.toggle)this.lookHolds.add(e.code??e.pointerId)
+    // Grabbing the camera mid-return keeps the angle already on screen.
+    this.returning=null
+    this.look??={yaw:0,pitch:0}
     this.mounted=angle==='cockpit'||angle==='hood'
     this.lookButton.setAttribute('aria-pressed','true')
-    if(lockMouse)this.canvas.requestPointerLock?.()?.catch(()=>{})
+    if(e.pointerId!==undefined){
+      this.lookButton.setPointerCapture(e.pointerId)
+      this.drag=e
+    }else if(lockMouse)this.canvas.requestPointerLock?.()?.catch(()=>{})
+  }
+  release(source){
+    if(source===this.drag?.pointerId)this.drag=null
+    if(this.lookHolds.delete(source)&&!this.lookHolds.size)this.returnHome()
+  }
+  returnHome(){
+    this.stopInput()
+    const {yaw,pitch}=this.look
+    // Take the short arc home even after several complete orbits.
+    if(yaw||pitch)this.returning={yaw:Math.atan2(Math.sin(yaw),Math.cos(yaw)),pitch,elapsed:0}
+    else this.look=null
+  }
+  stopInput(){
+    this.drag=null
+    this.lookHolds.clear()
+    this.arrows.clear()
+    this.lookButton.setAttribute('aria-pressed','false')
+    // A delayed unlock event must not cancel a new press.
+    this.locked=false
+    if(document.pointerLockElement===this.canvas)document.exitPointerLock()
   }
   center(){
     if(!this.look)return
-    this.look=this.drag=null
-    this.arrows.clear()
-    this.lookButton.setAttribute('aria-pressed','false')
-    if(document.pointerLockElement===this.canvas)document.exitPointerLock()
+    this.stopInput()
+    this.look=this.returning=null
   }
   clear(){
     this.center()
@@ -101,7 +129,15 @@ export class CameraControls {
     if(!padDown)this.waitForRelease=false
     const keyDown=held.has(this.rearCode)||(held.has('Enter')&&document.activeElement===this.rearButton)
     this.setBehind(keyDown||this.pointers.size>0||(padDown&&!this.waitForRelease))
-    if(this.look&&this.arrows.size){
+    if(this.returning){
+      const from=this.returning
+      from.elapsed+=dt
+      const t=Math.min(1,from.elapsed/returnSeconds)
+      const remaining=1-t*t*(3-2*t)
+      this.look.yaw=from.yaw*remaining
+      this.look.pitch=from.pitch*remaining
+      if(t===1)this.look=this.returning=null
+    }else if(this.looking&&this.arrows.size){
       const left=this.arrows.has('ArrowLeft')-this.arrows.has('ArrowRight')
       const up=this.arrows.has('ArrowUp')-this.arrows.has('ArrowDown')
       this.turn(left*dt*2.6,up*dt*1.25)

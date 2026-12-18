@@ -82,3 +82,24 @@ test('rotated arms clear the nearby wall independently of the forward arm',()=>{
   }
   assert.equal(JSON.stringify({ride,car}),before)
 })
+
+test('the last fraction of a look returns to the live chase lag, pan and wall offset',()=>{
+  const car=new Vehicle(CARS[0]),ride=new RideMotion()
+  const forward=new PerspectiveCamera(60,16/9),returning=forward.clone()
+  const p=track.sample(1001)
+  car.reset(p.x,p.z,p.yaw)
+  car.suspension.sample(track,car)
+  ride.followYaw=car.yaw-.27
+  ride.turn=.45
+  ride.insetX=.52
+  ride.insetZ=-.14
+  ride.speedBlend=.8
+  for(const angle of ['chase','high']){
+    drivingCamera(forward,angle,car,ride)
+    for(const yaw of [-.0001,0,.0001]){
+      drivingCamera(returning,angle,car,ride,null,{yaw,pitch:.0001},track)
+      assert.ok(returning.position.distanceTo(forward.position)<.002)
+      assert.ok(returning.quaternion.angleTo(forward.quaternion)<.001)
+    }
+  }
+})
