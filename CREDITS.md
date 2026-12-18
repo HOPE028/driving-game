@@ -64,9 +64,27 @@ The cockpit camera uses the interior from [Nissan 180sx \[FREE\]](https://sketch
 
 The [cockpit adapter](silvia-cabin.js) selects the dashboard, steering wheel, controls, door trim, cage, mirror and footwell. It fits them to the Silvia in right-hand drive, changes the trim and wheel finish, and connects the wheel, mirror, drift-angle meter and [instrument cluster](silvia-cluster.js) to the game. The twin gauges take their layout from the [S13 combination meter diagram](https://jdmfsm.info/Auto/Japan/Nissan/Silvia/S13%20240SX%20180SX%20200SX%20Silvia%20%281988-1994%29/1989%20240SX%20S13%20Service%20Manual%20%28SM9E-0S13G0%29/S13-Facelift-Supplement.pdf#page=65). The stereo, climate controls and lower auxiliary gauges are decorative. The garage and exterior cameras retain the original Silvia cabin by myedsu.
 
+## Subaru Impreza WRX STI and Ford F-150 Raptor
+
+Both source meshes and their in-game adaptations are available under [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/). Redistribution and adaptation, including commercial use, are permitted with attribution. Keep the artist, source, license link and modification notices, indicate further changes and impose no additional restrictions. The license covers the artists’ work. No manufacturer affiliation, endorsement or trademark license is implied.
+
+The files below are unchanged Sketchfab GLBs from the public Objaverse mirror. The artist, title, source and CC BY 4.0 license in each file match the linked Sketchfab listing and API metadata. The game makes the adaptations in memory. The [left-hand-drive cabins](driver-cabin.js), instruments and synthesized sounds are simplified original work for Velocity.
+
+### Subaru
+
+[2006 Subaru Impreza WRX STI](https://sketchfab.com/3d-models/2006-subaru-impreza-wrx-sti-d2a7a11fec074476a797fec81ac4b0e8) by [iammoney45](https://sketchfab.com/iammoney45), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The [artist's description](https://api.sketchfab.com/v3/models/d2a7a11fec074476a797fec81ac4b0e8) identifies a Creative Seminar project at RPI. [Source download](https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-107/d2a7a11fec074476a797fec81ac4b0e8.glb) · [models/sti.glb](models/sti.glb) · SHA-256 `8b251847b4c42cd16b12014a3a7425edc6bbf93853fb7b94afbb8f5dd59ea9f1`.
+
+The [STI rig](supplied-sti.js) fits the shell, tires and gold wheels to the US sedan in metres. It adds brake hardware, steering, suspension, glazing, mirrors, lamps, paint, damage, a license plate and exhaust effects.
+
+### Ford
+
+[2017 Ford F-150](https://sketchfab.com/3d-models/2017-ford-f-150-0394d802935641b8891478e08d771774) by [CMFDesign](https://sketchfab.com/CMFDesign), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The [artist's description](https://api.sketchfab.com/v3/models/0394d802935641b8891478e08d771774) identifies a TinkerCAD replica of the standard pickup. [Source download](https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-113/0394d802935641b8891478e08d771774.glb) · [models/f150.glb](models/f150.glb) · SHA-256 `09f3f80793f7db9d5157931e92929ff3740256908e7c03c0c223e3c77dc3959c`.
+
+The [Raptor SuperCrew conversion](supplied-raptor.js) is Velocity's interpretation of the 2017 off-road trim. It retains the cab, bed and body panels, reshapes the wheel openings, fits the track, wheelbase and ride height, and replaces stock trim and running gear. [Ford’s design notes](https://media.ford.com/content/dam/fordmedia/North%20America/US/2016/12/05/2017-Ford%20F-150-Raptor-Key-Messages.pdf#page=2) informed the flares, fender and hood vents, grille, tailgate lettering, bumpers, skid plate, clearance lights and dual exhaust. New [17-inch wheels and all-terrain tires](raptor-wheels.js), brakes, windows, mirrors, paint, lights, damage and suspension motion complete the playable truck. The body proportions and trim are approximate.
+
 ## Simulation references
 
-[Vehicle specifications, road tests and listening references](VEHICLES.md) describe the six drivetrains and the modeled assumptions. All in-game engine sounds are synthesized. No recordings from the reference videos are embedded.
+[Vehicle specifications, road tests and listening references](VEHICLES.md) describe the eight drivetrains and the modeled assumptions. All in-game engine sounds are synthesized. No recordings from the reference videos are embedded.
 
 The game uses the [2024 US GT-R NISMO specifications](https://usa.nissannews.com/en-US/releases/2024-nissan-gt-r-press-kit) for vehicle dimensions, mass, power, torque, gear ratios and redline. The model year shown in the garage identifies the physics specification. The supplied asset retains its original 2023 listing title. The [GT-R owner’s manual](https://www.nissanusa.com/content/dam/Nissan/us/manuals-and-guides/gtr/2024/2024-nissan-gtr-owner-manual.pdf#page=273) informed the front torque range.
 

@@ -67,3 +67,30 @@ for (const [id, [author, license, sources]] of Object.entries(notices)) {
     }
   })
 }
+
+// Runtime conversions depend on the artist's original node layout. Check
+// both the exact downloads and the public notices that travel with them.
+for (const [id, author, title, hash] of [
+  ['sti', 'iammoney45', '2006 Subaru Impreza WRX STI',
+    '8b251847b4c42cd16b12014a3a7425edc6bbf93853fb7b94afbb8f5dd59ea9f1'],
+  ['raptor', 'CMFDesign', '2017 Ford F-150',
+    '09f3f80793f7db9d5157931e92929ff3740256908e7c03c0c223e3c77dc3959c'],
+]) {
+  test(id + ' retains its CC BY source and acknowledges the adaptation', () => {
+    const spec = CARS.find(car => car.id === id)
+    const file = readFileSync(new URL('../' + spec.model, import.meta.url))
+    assert.equal(createHash('sha256').update(file).digest('hex'), hash)
+    const gltf = JSON.parse(file.toString('utf8', 20, 20 + file.readUInt32LE(12)))
+    const credit = gltf.asset.extras
+    assert.equal(credit.title, title)
+    assert.ok(credit.author.startsWith(author))
+    assert.ok(credit.license.startsWith('CC-BY-4.0 '))
+    assert.ok(gltf.buffers.every(buffer => !buffer.uri))
+    for (const name of ['index.html', 'CREDITS.md']) {
+      const notice = readFileSync(new URL('../' + name, import.meta.url), 'utf8')
+      const paragraph = notice.split('\n').find(line => line.includes(credit.source))
+      assert.ok(paragraph?.includes(author) && paragraph.includes(title))
+      assert.ok(paragraph.includes('https://creativecommons.org/licenses/by/4.0/'))
+    }
+  })
+}

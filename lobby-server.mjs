@@ -18,7 +18,7 @@ const allowed = new Set([
   'vendor/utils/SkeletonUtils.js','vendor/utils/BufferGeometryUtils.js',
   ...['afterfire','audio','audio-nodes','cars','circuit','controls','drift-layout','drift-scenery','driving','effects','exhaust','impact-audio','lap-records',
     'layout','look-behind','main','mobile','motion','multiplayer','optics','physics','race-link','race-relay','race-menu','race','rival-motion','standings','routes','tracks','track-menu','landmarks',
-    'scenery','session','showroom','supplied-car','supplied-s13','supplied-wheels','surface-audio','surface-detail','suspension','tire-plume',
+    'scenery','session','showroom','supplied-car','supplied-s13','supplied-sti','supplied-raptor','raptor-wheels','driver-cabin','supplied-wheels','surface-audio','surface-detail','suspension','tire-plume',
     'ai-drivers','ai-race','ai-view','cameras','eifel-scenery','eifel',
     'lamborghini-cabin','lamborghini-cluster','lamborghini-wheel',
     'silvia-cabin','silvia-cluster','silvia-loading',

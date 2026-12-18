@@ -41,7 +41,7 @@ export async function aiDrivingTest(page, shot = async () => {}) {
         if (!check.passed && (field.contact ? game.car.damage > 0 : Math.abs(gap) < .15)) {
           check.hold = true
           check.result = {
-            contact: field.contact, gap, stopped: check.stopped,
+            length: game.car.spec.length, contact: field.contact, gap, stopped: check.stopped,
             visible: group.visible && body.visible && shadow.visible,
             ghost: body.material === ghost && ghost.opacity > 0 && ghost.opacity < 1,
             damage: game.car.damage, rivalDamage: bot.car.damage
@@ -51,6 +51,7 @@ export async function aiDrivingTest(page, shot = async () => {}) {
       }
     })
     await page.click('#aiStart')
+    if (await page.isVisible('#useArrows')) await page.tap('#useArrows')
     await page.waitForFunction(() => window.aiCheck.hold)
     const result = await page.evaluate(() => aiCheck.result)
     assert.equal(result.contact, contact)
@@ -61,7 +62,7 @@ export async function aiDrivingTest(page, shot = async () => {}) {
     assert.equal(result.rivalDamage > 0, contact)
     await shot(contact ? 'impact' : 'overlap')
     if (contact) {
-      assert.ok(result.gap > 4 && result.gap < 5.2)
+      assert.ok(Math.abs(result.gap - result.length) < .5)
       await page.keyboard.press('r')
       await page.waitForFunction(() => aiCheck.restarted)
       assert.match(await page.textContent('#resultLaps'), /pro/i)

@@ -28,6 +28,7 @@ export async function replayTest(page,{car=0,rain=false,output}={}){
       step.apply(this,args)
     }
     document.getElementById('drive').click()
+    if(!document.getElementById('steeringPanel').hidden)document.getElementById('useArrows').click()
     await frame()
     Driving.prototype.step=step
     const {car:c,trial:t,world,view}=gameTest
@@ -40,7 +41,7 @@ export async function replayTest(page,{car=0,rain=false,output}={}){
     }
     let input
     for(let i=0;i<30000&&t.lap===1;i++){
-      if(i%12===0)input=controls(t.track,c.x,c.z,c.yaw,c.speed,t.road.s,c.wetness)
+      if(i%12===0)input=controls(t.track,c.x,c.z,c.yaw,c.speed,t.road.s,c.wetness,c.spec)
       t.step(input)
     }
     if(t.lap!==2||!t.lastLap)throw Error('Driver did not complete a valid lap')

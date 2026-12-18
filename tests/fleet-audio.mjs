@@ -22,7 +22,7 @@ export async function fleetAudioTest(page) {
       engine.update(car, 1, cockpit)
       // The very first update has no elapsed time to build boost.
       if (i && (engine.boost > 0) !== spec.engine.includes('turbo')) throw Error('Wrong boost on ' + spec.id)
-      const cylinders = spec.engine.includes('V12') ? 12 : spec.engine.includes('I4') ? 4 : 6
+      const cylinders = spec.engine.includes('V12') ? 12 : /I4|flat-four/.test(spec.engine) ? 4 : 6
       const hz = car.rpm * cylinders / 120
       notes.push({ id: spec.id, cockpit, hz })
     }

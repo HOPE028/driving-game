@@ -1,11 +1,12 @@
 // Test driver. Look through each bend and press or release digital keys
 // ten times a second. It has no access to the car's position setters.
-export function controls(track, x, z, yaw, speed, s, wet) {
+export function controls(track, x, z, yaw, speed, s, wet, spec) {
   const aim = track.sample(s + 4 + speed * 0.65)
   const error = Math.sin(Math.atan2(x - aim.x, z - aim.z) - yaw)
-  // Brake earlier and carry less speed into wet corners.
-  const lateral = wet ? 5.5 : 8
-  const braking = wet ? 5 : 7
+  // Allow room for braking and cornering together on all-terrain tires.
+  const grip = spec ? Math.sqrt(spec.tireMu * spec.brakeMu) : 1
+  const lateral = (wet ? 5.5 : 8) * Math.min(1, grip)
+  const braking = (wet ? 5 : 7) * Math.min(1, spec?.brakeMu ?? 1)
   // The long GP straights require more braking distance. In heavy rain
   // the test driver keeps to 180 km/h through the high-speed sweepers.
   const longCourse = track.length > 5000

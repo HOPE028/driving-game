@@ -2,6 +2,9 @@ import {lampInserts,lacquer,makePlate,mirrorGlass} from './optics.js'
 import * as T from 'three'
 import {lamborghiniCabin} from './lamborghini-cabin.js'
 import {prepareR35} from './supplied-car.js'
+import {pedalGauges} from './driver-cabin.js'
+import {prepareRaptor} from './supplied-raptor.js'
+import {prepareSTI} from './supplied-sti.js'
 import {prepareS13} from './supplied-s13.js'
 import {silviaCabin} from './silvia-cabin.js'
 import {exhaustEffects} from './exhaust.js'
@@ -63,7 +66,10 @@ const dialProfiles={
   s13:[-.42,.802,.398,.16,.11]
 }
 function dial(model,spec){
-  const [x,y,z,tilt,size]=dialProfiles[spec.id]
+  const profile=model.userData.dial??dialProfiles[spec.id]
+  if(!profile)return
+  const pedals=model.userData.dial?pedalGauges(model):null
+  const [x,y,z,tilt,size]=profile
   const canvas=document.createElement('canvas')
   canvas.width=canvas.height=192
   const ctx=canvas.getContext('2d'),map=new T.CanvasTexture(canvas)
@@ -82,6 +88,7 @@ function dial(model,spec){
     const time=performance.now()
     if(time<next&&gear===car.gear)return
     next=time+50;gear=car.gear
+    pedals?.(car)
     ctx.fillStyle=light;ctx.fillRect(-96,-96,192,192)
     ctx.font='bold 20px Arial'
     for(let i=0;i<=limit*2;i++){
@@ -134,6 +141,8 @@ async function loadModel(spec,data,bitmaps) {
       }
     })
   }
+  if(spec.rig==='sketchfab-raptor')return prepareRaptor(scene,spec)
+  if(spec.rig==='sketchfab-sti')return prepareSTI(scene,spec)
   if(spec.rig==='sketchfab-s13')return prepareS13(scene)
   return spec.rig==='sketchfab-r35'?prepareR35(scene):scene
 }
@@ -164,7 +173,7 @@ export async function loadVehicle(spec,mirrorMap,data,cabinData) {
   const feed={tex:{value:mirrorMap},drive:{value:0}}
   const root=new T.Group(), body=new T.Group(), mats={},panels=[],cabin=[]
   root.add(body);body.add(model);model.rotation.y=Math.PI
-  const display=!detail&&dialProfiles[spec.id]?dial(model,spec):null
+  const display=detail?null:dial(model,spec)
   const mirrors=[]
   const liveMirror=spec.rig!=='sketchfab-r35'&&mirrorMap?new T.MeshBasicMaterial({map:mirrorMap,color:0xc0cede,side:T.DoubleSide}):null
   let stopping
@@ -206,6 +215,12 @@ export async function loadVehicle(spec,mirrorMap,data,cabinData) {
   model.add(chassis)
   for(const item of [...model.children])if(item.name.startsWith('Body_')||cabin.includes(item))chassis.add(item)
   if(spec.id==='r35')chassis.add(makePlate())
+  if(spec.id==='sti'||spec.id==='raptor'){
+    const plate=makePlate()
+    if(spec.id==='sti')plate.position.set(0,.484,-2.199)
+    else plate.position.set(0,.584,-2.947)
+    chassis.add(plate)
+  }
   const exhaust=spec.exhausts?.length?exhaustEffects(chassis,root,spec.exhausts):null
   // Apply the same collision displacement to the pipes and their emitters.
   if(exhaust)panels.push({a:exhaust.tips,rest:exhaust.tips.array.slice()})

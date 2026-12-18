@@ -34,14 +34,15 @@ export function drivingCamera(camera,angle,car,ride,root){
     mount(camera,root,car,0,y,-forward,-.103-ride.pitch,0,-ride.roll)
   }else{
     const high=angle==='high'
+    const truck=car.spec.id==='raptor'
     camera.near=.115
-    camera.fov=Math.min(88,(high?62:60)+Math.max(0,1.12-r)*29)
+    camera.fov=Math.min(88,(truck?74:high?62:60)+Math.max(0,1.12-r)*29)
     const x=Math.sin(ride.followYaw)*chaseDistance-ride.insetX
     const z=Math.cos(ride.followYaw)*chaseDistance-ride.insetZ
     const reach=Math.min(1,Math.hypot(x,z)/chaseDistance)
     // Keep the high arm under the start lights even against a wall.
     const lift=high?.28:1.2,aim=(high?3.2:6.4)*reach*reach/chaseDistance
-    const height=(high?4.25:2.14)+lift*(1-reach)**2
+    const height=(high?4.25:truck?2.93:2.14)+lift*(1-reach)**2
     const pan=.1*ride.turn*(1+aim)*reach
     const road=car.suspension.road
     const rise=(road?.baseY??0)+.58*ride.heave

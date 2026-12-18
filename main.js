@@ -44,7 +44,7 @@ let fps=60,measureStart=0,frames=0,slow=0,stable=0,nextHud=0
 let nextTelemetry=0
 const held=new Set()
 const lookBehind=new LookBehind(el('rearButton'))
-prefs.paints={r35:prefs.paint,laferrari:4,countach:1,aventador:5,gt3rs:1,s13:1,...prefs.paints}
+prefs.paints={r35:prefs.paint,laferrari:4,countach:1,aventador:5,gt3rs:1,s13:1,sti:0,raptor:2,...prefs.paints}
 const hardware=new Hardware(el('hardware'),action)
 const viewer=replayControls(exitReplay)
 let returnTo,timesCondition
@@ -731,7 +731,7 @@ function frame(now){
   requestAnimationFrame(frame)
   const pad=hardware.poll()
   if(mode==='garage'){
-    if(dirty)dirty=studio.draw((now-last)*.001,reducedMotion.matches||menu.open)
+    if(dirty)dirty=studio.draw((now-last)*.001,reducedMotion.matches||menu.open,game.car.spec)
   }else if(mode==='replay'&&!mobile?.portrait){
     if(dirty||viewer.needsFrame){
       dirty=false
