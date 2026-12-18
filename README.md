@@ -1,6 +1,6 @@
 # Velocity
 
-[Play in a WebGL 2 browser](https://hope028.github.io/driving-game/?v=silvia2). Choose a Nissan GT-R NISMO, Ferrari LaFerrari, Lamborghini Countach LPI 800-4, Lamborghini Aventador SVJ, Porsche 911 GT3 RS or Nissan Silvia S13 Drift. Race your ghost, six AI drivers or up to two friends on one of four circuits, or practice drifting at Kirisame Hills.
+[Play in a WebGL 2 browser](https://hope028.github.io/driving-game/?v=silvia3). Choose a Nissan GT-R NISMO, Ferrari LaFerrari, Lamborghini Countach LPI 800-4, Lamborghini Aventador SVJ, Porsche 911 GT3 RS or Nissan Silvia S13 Drift. Race your ghost, six AI drivers or up to two friends on one of four circuits, or practice drifting at Kirisame Hills.
 
 **Noncommercial car assets.** See [credits, source links, modifications and license terms](CREDITS.md) before using the models. Redistribution rights are unresolved for the GT-R's Assoluto Racing source, the Aventador interior and the Porsche's CSR2 base. The Aventador exterior carries a noncommercial restriction. The Ferrari and Porsche adaptations carry ShareAlike terms.
 
@@ -10,7 +10,7 @@ For a local session, run `python3 -m http.server 8085 --bind 127.0.0.1` from the
 
 Use **Change car** or the adjacent arrows to select a model. The game remembers your last selection and the paint for each car. Drag the car in the garage to orbit it, scroll to zoom, choose a paint finish and click the weather control to switch between clear skies and rain. The sliders button opens settings.
 
-**Nissan Silvia S13 Drift.** Select car **06** or go one step left from the GT-R. The [imported Silvia by Lexyc16 and myedsu](CREDITS.md#nissan-silvia-s13-drift) has two-tone paint and a right-hand-drive cabin. The game's drift tune sends 400 hp to the rear wheels through a short-geared five-speed. Choose **Drift** and tap **C** to drive from the cockpit.
+**Nissan Silvia S13 Drift.** Select car **06** or go one step left from the GT-R. The [imported Silvia by Lexyc16 and myedsu](CREDITS.md#nissan-silvia-s13-drift) sends 400 hp to the rear wheels through a short-geared five-speed. Choose **Drift** and tap **C** for a right-hand-drive [180SX cockpit by autoNgraphic](CREDITS.md#silvia-cockpit). Follow the yellow steering stripe when countersteering. The small display by the center vents shows drift angle. The twin dials show road speed and engine speed, with shift lights and gear between them.
 
 **Drift mode.** Choose **Drift** in the garage to start on the 168 m donut pad at Kirisame Hills. The fictional 3.333 km loop has 19 bends and four climbs and descents. Follow the yellow arrows through either gate and use the striped inside boxes to aim for each apex. You can turn around freely. Returning to the garage restores your selected racing circuit.
 

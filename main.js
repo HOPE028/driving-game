@@ -6,6 +6,7 @@ import {LookBehind} from './look-behind.js'
 import {mobileControls} from './mobile.js'
 import {loadVehicle,finishes,contactShadow} from './vehicle-view.js'
 import {downloadModel} from './model-loading.js'
+import {downloadSilviaCabin} from './silvia-loading.js'
 import {showroom} from './showroom.js'
 import {createWorld,Driving} from './driving.js'
 import {setupTracks,displayTrack} from './track-menu.js'
@@ -159,7 +160,7 @@ function loadingStatus(text,car=''){
   label('loadCar',car)
   el('loadBar').hidden=el('loadPercent').hidden=!car
 }
-function downloadCar(spec){
+async function downloadCar(spec){
   loadingStatus('Downloading model',spec.name)
   const bar=el('loadBar')
   function progress(percent){
@@ -169,7 +170,17 @@ function downloadCar(spec){
     label('loadPercent',percent+'%')
   }
   progress(0)
-  return downloadModel(spec.model,progress)
+  const data=await downloadModel(spec.model,progress)
+  if(!spec.cabin)return {data}
+  loadingStatus('Downloading cockpit',spec.name)
+  progress(0)
+  try{
+    return {data,cabinData:await downloadSilviaCabin(spec.cabin,progress)}
+  }catch(error){
+    console.warn('Using the original Silvia interior',error)
+    progress(100)
+    return {data}
+  }
 }
 async function chooseCar(index,download){
   const spec=CARS[index]||CARS[0]
@@ -178,10 +189,10 @@ async function chooseCar(index,download){
   el('loadError').hidden=true
   let next
   try{
-    const data=await (download??downloadCar(spec))
+    const {data,cabinData}=await (download??downloadCar(spec))
     loadingStatus('Model downloaded','Preparing '+spec.name)
     await paintLoading()
-    next=await loadVehicle(spec,world.rear.target.texture,data)
+    next=await loadVehicle(spec,world.rear.target.texture,data,cabinData)
   }catch(error){
     if(!game&&spec!==CARS[0]){
       await chooseCar(0)

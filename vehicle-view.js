@@ -3,6 +3,7 @@ import * as T from 'three'
 import {lamborghiniCabin} from './lamborghini-cabin.js'
 import {prepareR35} from './supplied-car.js'
 import {prepareS13} from './supplied-s13.js'
+import {silviaCabin} from './silvia-cabin.js'
 import {exhaustEffects} from './exhaust.js'
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js'
 
@@ -149,13 +150,21 @@ function alignPorscheWheel(rim,corner){
   for(const mesh of rim.children)mesh.applyMatrix4(toAxle)
 }
 
-export async function loadVehicle(spec,mirrorMap,data) {
+export async function loadVehicle(spec,mirrorMap,data,cabinData) {
   const bitmaps=new Set()
   const model=await loadModel(spec,data,bitmaps)
+  let detail
+  if(cabinData){
+    try{
+      detail=await silviaCabin(cabinData,spec,mirrorMap,bitmaps)
+    }catch(error){
+      console.warn('Could not decode the 180SX cockpit, using the original Silvia interior',error)
+    }
+  }
   const feed={tex:{value:mirrorMap},drive:{value:0}}
   const root=new T.Group(), body=new T.Group(), mats={},panels=[],cabin=[]
   root.add(body);body.add(model);model.rotation.y=Math.PI
-  const display=dialProfiles[spec.id]?dial(model,spec):null
+  const display=!detail&&dialProfiles[spec.id]?dial(model,spec):null
   const mirrors=[]
   const liveMirror=spec.rig!=='sketchfab-r35'&&mirrorMap?new T.MeshBasicMaterial({map:mirrorMap,color:0xc0cede,side:T.DoubleSide}):null
   let stopping
@@ -201,7 +210,7 @@ export async function loadVehicle(spec,mirrorMap,data) {
   // Apply the same collision displacement to the pipes and their emitters.
   if(exhaust)panels.push({a:exhaust.tips,rest:exhaust.tips.array.slice()})
   const steeringColumn=new T.Group()
-  const spindle=model.userData.steering??[-.37,.887,.152,.306]
+  const spindle=detail?.spindle??model.userData.steering??[-.37,.887,.152,.306]
   steeringColumn.position.fromArray(spindle)
   steeringColumn.rotation.x=spindle[3]
   chassis.add(steeringColumn)
@@ -223,14 +232,19 @@ export async function loadVehicle(spec,mirrorMap,data) {
   const lambo=spec.id==='countach'||spec.id==='aventador'
   // The Countach exterior export includes opaque side walls inside the doors.
   const liners=spec.id==='countach'?chassis.getObjectByName('Body_Trim'):null
-  let cockpit=false,onTrack=false,detail
+  if(detail){
+    chassis.add(detail.dash)
+    steeringColumn.add(detail.wheel)
+    detail.dash.visible=detail.wheel.visible=false
+  }
+  let cockpit=false,onTrack=false
   const updateLOD=()=>{
     // Wheels are below the cabin sill. Their rotation still advances
     // during cockpit laps, ready for the next switch to chase view.
     for(const {hub} of wheels)hub.visible=!cockpit
     // Keep seats, trim and the dashboard visible through tinted glass in chase.
     for(const item of cabin){
-      const replaced=detail&&(spec.id==='countach'||item.name.startsWith('Steer_')||item.name==='Interior_28')
+      const replaced=detail&&(spec.id!=='aventador'||item.name.startsWith('Steer_')||item.name==='Interior_28')
       item.visible=cockpit?!replaced:!onTrack||['Interior_24','Interior_26','Interior_30','Interior_Seats'].includes(item.name)
     }
     if(liners)liners.visible=!cockpit

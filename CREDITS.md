@@ -58,6 +58,12 @@ The game loads [models/s13.glb](models/s13.glb) unchanged from the [Deliverift m
 
 [The runtime rig](supplied-s13.js) centers the car, separates the imported wheels, brakes and steering wheel for animation and adjusts materials for paint, mirrors and lights. The game adds suspension travel, impact deformation and a live instrument display. The [Nissan Heritage Collection](https://www.nissan-global.com/EN/HERITAGE_COLLECTION/silvia_ks.html) informed the wheelbase and engine choice. The 1992 drift tune and synthesized engine sound are specific to Velocity.
 
+### Silvia cockpit
+
+The cockpit camera uses the interior from [Nissan 180sx \[FREE\]](https://sketchfab.com/3d-models/nissan-180sx-free-b37cea6e8a864a2aa602934ddb0e6ff0) by [autoNgraphic](https://sketchfab.com/autoNgraphic), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The unchanged [source GLB](models/180sx.glb) comes from the [Objaverse mirror](https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-052/b37cea6e8a864a2aa602934ddb0e6ff0.glb). Its embedded title is “Nissan 180sx v1” and its SHA-256 is `39fcc369beddb9756f05575f33cfa3dc1d5c83f4a142fea8fb3ddd9d5af5e4e5`.
+
+The [cockpit adapter](silvia-cabin.js) selects the dashboard, steering wheel, controls, door trim, cage, mirror and footwell. It fits them to the Silvia in right-hand drive, changes the trim and wheel finish, and connects the wheel, mirror, drift-angle meter and [instrument cluster](silvia-cluster.js) to the game. The twin gauges take their layout from the [S13 combination meter diagram](https://jdmfsm.info/Auto/Japan/Nissan/Silvia/S13%20240SX%20180SX%20200SX%20Silvia%20%281988-1994%29/1989%20240SX%20S13%20Service%20Manual%20%28SM9E-0S13G0%29/S13-Facelift-Supplement.pdf#page=65). The stereo, climate controls and lower auxiliary gauges are decorative. The garage and exterior cameras retain the original Silvia cabin by myedsu.
+
 ## Simulation references
 
 [Vehicle specifications, road tests and listening references](VEHICLES.md) describe the six drivetrains and the modeled assumptions. All in-game engine sounds are synthesized. No recordings from the reference videos are embedded.

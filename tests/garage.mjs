@@ -36,24 +36,38 @@ async function checkPorsche(page){
   }
 }
 
-async function checkSilvia(page){
+async function checkSilvia(page,cockpit){
   const parts=await page.evaluate(()=>{
-    const {view,world}=currentCar
+    const {view,world,pose}=currentCar
     const part=name=>view.model.getObjectByName(name)
-    const steering=part('Steer_Wheel')
+    const visible=new Set()
+    view.model.traverseVisible(item=>visible.add(item))
+    const steering=part('Silvia_Steering'),cluster=part('Interior_Cluster')
+    const mirror=part('Interior_Mirror')
+    const test=Object.create(pose.car)
+    test.steering+=.15
+    test.driftAngle=.6;test.drifting=true
+    const meter=part('Silvia_31').material[1].map
+    const initial=meter.version
+    const before=steering.parent.rotation.z
+    view.pose(test,pose.ride,world.track)
+    const steers=steering.parent.rotation.z!==before
+    view.pose(pose.car,pose.ride,world.track)
     const corners=['FL','FR','RL','RR'].every(corner=>{
       const hub=part('Hub'+corner),wheel=part('Wheel'+corner)
       return wheel.parent===hub&&part(wheel.name+'_Caliper').parent===hub&&
         ['Disc','Rim','Tire'].every(role=>part(wheel.name+'_'+role).parent===wheel)
     })
     return {
-      corners, steeringFaces:steering.geometry.index.count/3,
-      cockpit:steering.visible&&part('Interior_Seats').visible&&part('Interior_Gauge').visible,
-      mirror:part('Body_Mirror').material.map===world.rear.target.texture,
+      corners,steers,live:cluster.material.map.version>1,slip:meter.version>initial,
+      cockpit:[part('Silvia_53'),cluster,mirror].filter(o=>visible.has(o)).length,
+      original:visible.has(part('Interior_Seats')),oldWheel:visible.has(part('Steer_Wheel')),
+      mirror:part('Body_Mirror').material.map===world.rear.target.texture&&mirror.material.map===world.rear.target.texture,
       tail:!!view.mats.Tail.emissiveMap
     }
   })
-  assert.deepEqual(parts,{corners:true,steeringFaces:1634,cockpit:true,mirror:true,tail:true})
+  assert.deepEqual(parts,{corners:true,steers:true,live:true,slip:cockpit,
+    cockpit:cockpit?3:0,original:!cockpit,oldWheel:false,mirror:cockpit,tail:true})
 }
 
 // Check the actual rig in motion, including the transition back to an
@@ -142,7 +156,7 @@ export async function garageTest(page,{cycles=2,output}={}){
         await page.waitForFunction(angle=>currentCar.angle===angle,angle)
         assert.equal(await page.evaluate(()=>currentCar.cockpit),angle==='cockpit')
         if(id==='countach'||id==='aventador')await checkLamborghini(page,angle==='cockpit')
-        if(id==='s13'&&angle==='cockpit')await checkSilvia(page)
+        if(id==='s13')await checkSilvia(page,angle==='cockpit')
         if(!round&&angle!=='chase')await shot(id+'-'+angle)
       }
       await page.keyboard.press('Escape')

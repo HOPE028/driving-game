@@ -9,6 +9,7 @@ export async function loadingTest(page,url){
   await page.addInitScript(()=>{
     const request=window.fetch
     window.fetch=async(...args)=>{
+      if(args[1]?.headers?.Range)return request(...args)
       const response=await request(...args)
       if(!response.url.endsWith('.glb'))return response
       const bytes=new Uint8Array(await response.arrayBuffer())
@@ -51,6 +52,10 @@ export async function loadingTest(page,url){
     assert.equal(await page.isVisible('#drive'),false)
     for(const percent of [0,25,75,100]){
       if(percent)await page.evaluate(value=>window.sendModel(value),percent)
+      if(car.cabin&&percent===100){
+        // The cockpit has its own download progress after the exterior.
+        await page.waitForFunction(()=>document.querySelector('#loadText').textContent==='Model downloaded')
+      }
       // The garage can appear before the test gets control after the last chunk.
       await page.waitForSelector(`#loadBar[aria-valuenow="${percent}"]`,{state:percent===100?'attached':'visible'})
       assert.equal(await page.textContent('#loadPercent'),percent+'%')

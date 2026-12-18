@@ -145,10 +145,10 @@ export const CARS = [
   },
   {
     // Custom drift build with a short final drive and extra steering lock.
-    id: 's13', model: './models/s13.glb', rig: 'sketchfab-s13',
+    id: 's13', model: './models/s13.glb', rig: 'sketchfab-s13', cabin: './models/180sx.glb',
     name: 'Nissan Silvia S13 Drift', displayName: 'Silvia Drift', chassis: 'S13', year: 1992,
     drivetrain: 'RWD', engine: '2.0L turbo I4', transmission: 'MT',
-    eye: [.421, 1.055, .249], exhausts: [[.453, .233, -2.172], [.527, .233, -2.172]],
+    eye: [.36, 1.008, .25], cockpitPitch: -.125, exhausts: [[.453, .233, -2.172], [.527, .233, -2.172]],
     length: 4.50, width: 1.69, height: 1.26, wheelbase: 2.475, trackWidth: 1.471,
     massKg: 1220, frontWeight: .5, cgHeight: .45, yawInertia: 1700,
     horsepower: 400, powerRpm: 7000, torqueNm: 470, torqueRpm: [4200, 5500],

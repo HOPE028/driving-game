@@ -2,7 +2,7 @@
 // npm dependencies, persistent room state or access to the user's Downloads.
 import {createServer} from 'node:http'
 import {randomBytes, randomInt} from 'node:crypto'
-import {createReadStream, readFileSync, realpathSync} from 'node:fs'
+import {createReadStream, readFileSync, realpathSync, statSync} from 'node:fs'
 import {extname, resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {networkInterfaces} from 'node:os'
@@ -21,15 +21,17 @@ const allowed = new Set([
     'scenery','session','showroom','supplied-car','supplied-s13','supplied-wheels','surface-audio','surface-detail','suspension','tire-plume',
     'ai-drivers','ai-race','ai-view','cameras','eifel-scenery','eifel',
     'lamborghini-cabin','lamborghini-cluster','lamborghini-wheel',
+    'silvia-cabin','silvia-cluster','silvia-loading',
     'lobby-music','model-loading','observation-wheel','pace-hud','pace-reference','pace','race-contact','rain-audio',
     'replay-controls','replay','terraces','trackside','vegetation','vehicle-contact',
     'vehicle-view','wet-weather'].map(name => name+'.js'),
-  ...CARS.map(car=>car.model.replace(/^\.\//,'')).filter(path=>/^(?:models\/)?[\w.-]+\.glb$/.test(path))
+  ...CARS.flatMap(car=>[car.model,car.cabin]).filter(Boolean)
+    .map(url=>url.replace(/^\.\//,'')).filter(path=>/^(?:models\/)?[\w.-]+\.glb$/.test(path))
 ])
 const localAddress = ip => /^(?:127\.|10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.|169\.254\.)/.test(ip)
 const finish = (res, status) => res.writeHead(status).end()
 
-function serve(path, res) {
+function serve(path, res, range) {
   if (!path || path === 'index.html') {
     res.writeHead(200, {'Content-Type':'text/html; charset=utf-8'}).end(html)
     return
@@ -40,7 +42,20 @@ function serve(path, res) {
     if (realpathSync(file) !== file) return finish(res, 404)
   } catch { return finish(res, 404) }
   res.setHeader('Content-Type', types[extname(file)])
-  const stream = createReadStream(file)
+  // The Silvia requests only the parts of its second GLB used in the cockpit.
+  let slice
+  const match = path.endsWith('.glb') && range?.match(/^bytes=(\d+)-(\d+)$/)
+  if (match) {
+    const size = statSync(file).size
+    const start = Number(match[1]), end = Math.min(size - 1, Number(match[2]))
+    if (start > end) {
+      res.setHeader('Content-Range', 'bytes */' + size)
+      return finish(res,416)
+    }
+    res.writeHead(206, {'Content-Range': `bytes ${start}-${end}/${size}`, 'Content-Length': end-start+1})
+    slice = {start,end}
+  }
+  const stream = createReadStream(file,slice)
   stream.on('error', () => res.destroy())
   res.on('close', () => stream.destroy())
   stream.pipe(res)
@@ -147,7 +162,7 @@ export function lobbyServer() {
     if (!localAddress(remoteAddress) || ![ip+':'+localPort, 'localhost:'+localPort].includes(host))
       return finish(res,403)
     const path = req.url.split('?')[0].slice(1)
-    if (req.method === 'GET' || req.method === 'HEAD') return serve(path,res)
+    if (req.method === 'GET' || req.method === 'HEAD') return serve(path,res,req.headers.range)
     if (req.method !== 'POST' || req.headers.origin !== 'http://' + host ||
         req.headers['content-type'] !== 'application/json') return finish(res,403)
     if (!['_race/open','_race/send'].includes(path)) return finish(res,404)
