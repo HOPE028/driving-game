@@ -1,5 +1,31 @@
 import assert from 'node:assert/strict'
 
+// Fresh desktop page. Enter should follow each link without starting a drive.
+export async function garageLinksTest(page){
+  await page.waitForSelector('#drive',{timeout:60000})
+  const repo='https://github.com/HOPE028/driving-game'
+  const links=page.locator('#garage header').getByRole('link')
+  const respond=route=>route.fulfill({contentType:'text/html',body:'GitHub'})
+  await page.context().route('https://github.com/**',respond)
+  try{
+    for(const [i,url] of [repo,repo+'/issues/new'].entries()){
+      await page.keyboard.press('Tab')
+      const link=links.nth(i)
+      assert.ok(await link.evaluate(a=>a.matches(':focus-visible')))
+      assert.equal(await link.getAttribute('href'),url)
+      const opened=page.waitForEvent('popup',{timeout:5000})
+      await page.keyboard.press('Enter')
+      const tab=await opened
+      assert.equal(tab.url(),url)
+      assert.ok(await tab.evaluate(()=>window.opener===null))
+      await tab.close()
+      assert.ok(await page.isVisible('#drive'))
+    }
+  }finally{
+    await page.context().unroute('https://github.com/**',respond)
+  }
+}
+
 // Sweep a full turn in hub space so steering and suspension travel don't
 // count as wobble. Check the visible lower sidewall and the tread height.
 async function checkPorsche(page){

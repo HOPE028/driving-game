@@ -39,7 +39,7 @@
 }
 </script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23ff313b' d='M1 21L8 3h6L7 21zm9 0 7-18h6l-7 18z'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=drift2">
+<link rel="stylesheet" href="style.css?v=github1">
 <link rel="stylesheet" href="controls.css?v=combined1">
 <link rel="stylesheet" href="race-menu.css?v=combined1">
 <link rel="stylesheet" href="tracks.css?v=combined1">
@@ -119,6 +119,9 @@
 </head>
 <body data-mode="loading">
 <svg xmlns="http://www.w3.org/2000/svg" id="icons" aria-hidden="true">
+  <symbol id="github" viewBox="0 0 24 24">
+    <path fill="currentColor" stroke="none" d="M10.226 17.284c-2.965-.36-5.054-2.493-5.054-5.256 0-1.123.404-2.336 1.078-3.144-.292-.741-.247-2.314.09-2.965.898-.112 2.111.36 2.83 1.01.853-.269 1.752-.404 2.853-.404 1.1 0 1.999.135 2.807.382.696-.629 1.932-1.1 2.83-.988.315.606.36 2.179.067 2.942.72.854 1.101 2 1.101 3.167 0 2.763-2.089 4.852-5.098 5.234.763.494 1.28 1.572 1.28 2.807v2.336c0 .674.561 1.056 1.235.786 4.066-1.55 7.255-5.615 7.255-10.646C23.5 6.188 18.334 1 11.978 1 5.62 1 .5 6.188.5 12.545c0 4.986 3.167 9.12 7.435 10.669.606.225 1.19-.18 1.19-.786V20.63a2.9 2.9 0 0 1-1.078.224c-1.483 0-2.359-.808-2.987-2.313-.247-.607-.517-.966-1.034-1.033-.27-.023-.359-.135-.359-.27 0-.27.45-.471.898-.471.652 0 1.213.404 1.797 1.235.45.651.921.943 1.483.943.561 0 .92-.202 1.437-.719.382-.381.674-.718.944-.943"/>
+  </symbol>
   <symbol id="slide" viewBox="0 0 32 28" aria-hidden="true"><g transform="rotate(24 19 9)"><rect x="12" y="3" width="16" height="12" rx="3"/><path d="M15 3l2-2h6l2 2M14 15v2m12-2v2M15 11h2m6 0h2"/></g><path d="M10 16c-10 2 2 6-6 10m15-7c-8 2 3 5-5 8"/></symbol>
   <symbol id="sound" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 8q4 4 0 8m3-11q7 7 0 14"/></symbol>
   <symbol id="mute" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM17 9l5 6m0-6-5 6"/></symbol>
@@ -169,6 +172,17 @@
 <main id="garage">
   <header>
     <div class="brand"><i></i>VELOCITY</div><span class="divider"></span><span class="small mode">Garage</span>
+    <span class="free" title="Free to play">Free<span> to play</span></span>
+    <div class="repo">
+      <a href="https://github.com/HOPE028/driving-game" target="_blank" rel="noopener noreferrer"
+         aria-label="GitHub repository for Velocity (opens in a new tab)" title="View repository on GitHub">
+        <svg aria-hidden="true"><use href="#github"/></svg><span>GitHub</span>
+      </a>
+      <a href="https://github.com/HOPE028/driving-game/issues/new" target="_blank" rel="noopener noreferrer"
+         aria-label="New issue on GitHub (opens in a new tab)">New issue
+        <svg aria-hidden="true" viewBox="0 0 16 16"><path d="M3 13 13 3M4 3h9v9"/></svg>
+      </a>
+    </div>
     <nav>
       <button data-open="times" class="navlabel" title="Lap times" aria-label="Lap times"><svg><use href="#trophy"/></svg>Lap times</button>
       <button data-open="controls" class="navlabel" title="Controls (H)"><svg><use href="#keyboard"/></svg>Controls</button>
@@ -536,6 +550,6 @@
   <p id="rotateHint">Turn your device sideways to play. If the screen stays upright, turn off rotation lock.</p>
   <button id="landscapeButton" class="primary">Go landscape</button>
 </dialog>
-<script type="module" src="main.js?v=silvia3"></script>
+<script type="module" src="main.js?v=github1"></script>
 </body>
 </html>

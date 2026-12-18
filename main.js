@@ -563,7 +563,7 @@ function inputs(){
     }
     const command=e.code==='Key'+prefs.shiftUp?'up':e.code==='Key'+prefs.shiftDown?'down':keys[e.code]
     if(command==='controls'){if(!race.active&&!ai?.finish)openPanel('controls');return}
-    if(e.code==='Enter'&&document.activeElement.matches('button:focus-visible,select'))return
+    if(e.code==='Enter'&&document.activeElement.matches('a[href],button:focus-visible,select'))return
     if(!driveKeys.includes(e.code)&&!command)return
     e.preventDefault()
     if(mode==='garage'&&e.code==='KeyW')action('start')
