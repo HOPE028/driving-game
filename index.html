@@ -104,6 +104,8 @@
   "./pace.js":"./pace.js?v=combined1",
   "./pace-reference.js":"./pace-reference.js?v=combined1",
   "./pace-hud.js":"./pace-hud.js?v=combined1",
+  "./driving-line.js":"./driving-line.js?v=line1",
+  "./driving-line-plan.js":"./driving-line-plan.js?v=line1",
   "./race-contact.js":"./race-contact.js?v=rivals2",
   "./vehicle-contact.js":"./vehicle-contact.js?v=damage1",
   "./eifel.js":"./eifel.js?v=combined1",
@@ -562,6 +564,8 @@
         <label>Traction control<input type="checkbox" id="tc"></label>
         <label>Countersteer assist<input type="checkbox" id="steeringAssist" aria-describedby="steeringHelp"></label>
         <p id="steeringHelp">Turn off to catch slides yourself. If the rear swings left, steer left.</p>
+        <label>Suggested driving line<input type="checkbox" id="drivingLine" aria-describedby="drivingLineHelp"></label>
+        <p id="drivingLineHelp">Green arrows suggest accelerating. Ease off through yellow and orange. Brake at red bars. Guidance assumes an undamaged car and a clear track. Available in time trials and races.</p>
         <label>Vehicle damage<input type="checkbox" id="damageEnabled" aria-describedby="damageHelp"></label>
         <p id="damageHelp">Turn off to repair dents and restore power and grip for you and AI drivers. Collision rules stay the same. Multiplayer always has damage on.</p>
       </div>
@@ -623,7 +627,7 @@
   <p id="rotateHint">Turn your device sideways to play. If the screen stays upright, turn off rotation lock.</p>
   <button id="landscapeButton" class="primary">Go landscape</button>
 </dialog>
-<script type="module" src="main.js?v=damage2"></script>
+<script type="module" src="main.js?v=line2"></script>
 <script type="module">
 // Keep the optional module out of local, LAN and preview builds.
 if (location.origin === 'https://hope028.github.io' &&
