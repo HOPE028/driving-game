@@ -20,6 +20,7 @@ const allowed = new Set([
     'layout','look-behind','main','mobile','motion','multiplayer','optics','physics','race-link','race-relay','race-menu','race','rival-motion','standings','routes','tracks','track-menu','landmarks',
     'scenery','session','showroom','supplied-car','supplied-s13','supplied-wheels','surface-audio','surface-detail','suspension','tire-plume',
     'ai-drivers','ai-race','ai-view','cameras','eifel-scenery','eifel',
+    'driving-line','driving-line-plan',
     'lamborghini-cabin','lamborghini-cluster','lamborghini-wheel',
     'silvia-cabin','silvia-cluster','silvia-loading',
     'lobby-music','model-loading','observation-wheel','pace-hud','pace-reference','pace','race-contact','rain-audio',

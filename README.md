@@ -24,6 +24,8 @@ Use **Change car** or the adjacent arrows to select a model. The game remembers 
 
 With the assist off, the front wheels follow your steering through a slide. If you start a right drift with **D** and the rear swings left, release **D** and tap **A** to catch it. Ease the steering back toward center as the rotation slows. Holding the original turn can spin the car. On a controller, use small stick movements for fine adjustments and push to the edge for full steering lock.
 
+**Suggested driving line.** Turn it on in **Driving settings** in the garage or pause menu. Follow green arrows to build speed, ease off through yellow and orange, and brake at red bars. The line adapts to your car, speed and road conditions in time trials and races. It starts off and this browser remembers your choice. Leave room for other cars. See [how guidance works and where it can be wrong](DRIVING-LINE.md).
+
 **Flying start.** Select **Drive** or press **W**. The car drives itself at about 72 km/h through **3–2–1**. Take control at **GO** with 310–360 m to the line, depending on the circuit. At Tsukuba, prepare for the long right turn. The clock, ghost and replay start when you cross the line. You carry your speed into lap one, and the display shows your crossing speed for three seconds.
 
 **Sound mixer.** Select the arrow beside the speaker in the garage or on the track to adjust the mix while you listen. The speaker itself mutes or restores sound without changing your levels. You can also find the mixer in **Driving settings**. Master controls everything. The other sliders adjust lobby music, engine, rain and wind, tires and road noise (including screech), and impacts and scrapes. This browser remembers your levels. **Reset levels** restores the defaults.

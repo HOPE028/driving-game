@@ -16,6 +16,7 @@ import {defaultLaps,validLaps,lapTime,bestRecording} from './session.js'
 import {replayControls} from './replay-controls.js'
 import {AIRace} from './ai-race.js'
 import {paceHud,showRunTimes} from './pace-hud.js'
+import {DrivingLine} from './driving-line.js'
 
 const el=id=>document.getElementById(id),all=sel=>document.querySelectorAll(sel)
 // Reuse text nodes in the live gauges instead of replacing the children
@@ -32,13 +33,13 @@ const hudPanel=el('hud'),tipKeys=all('#tips kbd')
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)')
 const shiftDefaults={shiftUp:'K',shiftDown:'J'}
 const keyDefaults={...shiftDefaults,lookBehind:'V'}
-const prefs={track:'tsukuba',audio:true,abs:true,tc:true,steeringAssist:true,rain:false,ghost:true,showPace:true,camera:'chase',graphics:'adaptive',transmission:'auto',paint:0,frameRate:false,car:0,...keyDefaults}
+const prefs={track:'tsukuba',audio:true,abs:true,tc:true,steeringAssist:true,drivingLine:false,rain:false,ghost:true,showPace:true,camera:'chase',graphics:'adaptive',transmission:'auto',paint:0,frameRate:false,car:0,...keyDefaults}
 try{Object.assign(prefs,JSON.parse(localStorage.getItem('apex.prefs.2')))}catch{}
 if(!trackInfo(prefs.track))prefs.track='tsukuba'
 const cameras=Array.from(el('camera').options,option=>option.value)
 if(!cameras.includes(prefs.camera))prefs.camera='chase'
 function save(){try{localStorage.setItem('apex.prefs.2',JSON.stringify(prefs))}catch{}}
-let renderer,studio,world,game,view,studioShadow,race,mobile,ai
+let renderer,studio,world,game,view,studioShadow,race,mobile,ai,drivingLine
 let dirty=true,mode='loading',panel='',last=0,scale=1,showUntil=0,driver
 let fps=60,measureStart=0,frames=0,slow=0,stable=0,nextHud=0
 let nextTelemetry=0
@@ -130,7 +131,7 @@ function applySettings(){
     label(id+'Tip',prefs[id])
   }
   lookBehind.bind(prefs.lookBehind)
-  for(const key of ['audio','abs','tc','steeringAssist','ghost','showPace','frameRate'])el(key).checked=prefs[key]
+  for(const key of ['audio','abs','tc','steeringAssist','drivingLine','ghost','showPace','frameRate'])el(key).checked=prefs[key]
   el('fps').hidden=!prefs.frameRate
   const weather=el('weather'),condition=prefs.rain?'Rain':'Clear'
   weather.classList.toggle('wet',prefs.rain)
@@ -252,6 +253,8 @@ function warmup(){
   garage()
 }
 function garage(){
+  drivingLine?.dispose()
+  drivingLine=null
   if(ai){ai.close();ai=null}
   if(race.active)race.close()
   restoreTrack()
@@ -275,6 +278,12 @@ function driftTip(){
     ? launch+' from a stop for a donut. Lift off to straighten.'
     : launch+'. Steer the other way to catch the slide.')
 }
+function syncDrivingLine(){
+  const enabled=mode==='drive'&&prefs.drivingLine===true&&!game.trial.drift
+  if(enabled&&drivingLine?.matches(game))return
+  drivingLine?.dispose()
+  drivingLine=enabled ? new DrivingLine(game) : null
+}
 function start(duelRain,raceLaps,difficulty){
   const fromGarage=mode==='garage'||mode==='loading'
   closeAll()
@@ -287,6 +296,7 @@ function start(duelRain,raceLaps,difficulty){
     driftTip()
   }
   setMode('drive');audioGesture();notify('')
+  syncDrivingLine()
   if(fromGarage)sound.startEngine(game.car,game.cockpit)
   hud(performance.now())
   last=0
@@ -512,6 +522,11 @@ function inputs(){
       if(other||b.id!=='lookBehind')prefs.customShifts=true
     }
     prefs[b.id]=b.type==='checkbox'?b.checked:b.value
+    if(b.id==='drivingLine'){
+      save()
+      syncDrivingLine()
+      return
+    }
     if(b.id==='graphics'){
       scale=1;stable=slow=frames=measureStart=0
       resize()
@@ -750,7 +765,12 @@ function frame(now){
     if(mobile?.portrait||finished)lookBehind.clear()
     else lookBehind.update(held.has(lookBehind.code)||(held.has('Enter')&&document.activeElement===lookBehind.button),pad.lookBehind)
     if(lookBehind.active)lookBehind.render(game)
-    else renderer.render(world.scene,world.camera)
+    else{
+      // Keep the line out of mirrors, look-behind, replays and reflections.
+      if(drivingLine&&!finished)drivingLine.update(game.trial,world.economy)
+      renderer.render(world.scene,world.camera)
+      if(drivingLine)drivingLine.mesh.visible=false
+    }
     if(now>=nextHud||game.car.limiterPhase>=0){
       if(!finished)hud(now)
       nextHud=now+30

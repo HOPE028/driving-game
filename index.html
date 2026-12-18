@@ -100,6 +100,8 @@
   "./pace.js":"./pace.js?v=combined1",
   "./pace-reference.js":"./pace-reference.js?v=combined1",
   "./pace-hud.js":"./pace-hud.js?v=combined1",
+  "./driving-line.js":"./driving-line.js?v=line1",
+  "./driving-line-plan.js":"./driving-line-plan.js?v=line1",
   "./race-contact.js":"./race-contact.js?v=rivals2",
   "./vehicle-contact.js":"./vehicle-contact.js?v=impact1",
   "./eifel.js":"./eifel.js?v=combined1",
@@ -493,6 +495,8 @@
     <label>Traction control<input type="checkbox" id="tc"></label>
     <label>Countersteer assist<input type="checkbox" id="steeringAssist" aria-describedby="steeringHelp"></label>
     <p id="steeringHelp">Turn off to catch slides yourself. If the rear swings left, steer left.</p>
+    <label>Suggested driving line<input type="checkbox" id="drivingLine" aria-describedby="drivingLineHelp"></label>
+    <p id="drivingLineHelp">Green arrows suggest accelerating. Ease off through yellow and orange. Brake at red bars. Guidance adapts to your car and speed in time trials and races.</p>
     <label>Personal best ghost<input type="checkbox" id="ghost"></label>
     <label>Sector times and live gap<input type="checkbox" id="showPace"></label>
     <label>Graphics<select id="graphics"><option value="adaptive">Adaptive</option><option value="performance">Performance</option></select></label>
@@ -536,6 +540,6 @@
   <p id="rotateHint">Turn your device sideways to play. If the screen stays upright, turn off rotation lock.</p>
   <button id="landscapeButton" class="primary">Go landscape</button>
 </dialog>
-<script type="module" src="main.js?v=silvia3"></script>
+<script type="module" src="main.js?v=line1"></script>
 </body>
 </html>
