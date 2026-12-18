@@ -1,5 +1,41 @@
 import assert from 'node:assert/strict'
 
+// Sweep a full turn in hub space so steering and suspension travel don't
+// count as wobble. Check the visible lower sidewall and the tread height.
+async function checkPorsche(page){
+  const wheels=await page.evaluate(async()=>{
+    const {Vector3}=await import('three')
+    const {view,pose,world}=currentCar
+    const car=Object.create(pose.car),v=new Vector3()
+    const range=values=>Math.max(...values)-Math.min(...values)
+    const results=['FL','FR','RL','RR'].map(corner=>{
+      const hub=view.model.getObjectByName('Hub'+corner)
+      const rim=hub.getObjectByName('Wheel'+corner),mesh=rim.children[0]
+      const p=mesh.geometry.attributes.position,side=Math.sign(hub.position.x)
+      const edge=[],floor=[]
+      for(let i=0;i<24;i++){
+        car.frontSpin=car.rearSpin=i*Math.PI/12
+        view.pose(car,pose.ride,world.track)
+        mesh.updateWorldMatrix(true,false)
+        const local=hub.matrixWorld.clone().invert().multiply(mesh.matrixWorld)
+        let x=-Infinity,y=Infinity
+        for(let j=0;j<p.count;j++){
+          v.fromBufferAttribute(p,j).applyMatrix4(local)
+          if(v.y<-.26)x=Math.max(x,side*v.x)
+          y=Math.min(y,v.y)
+        }
+        edge.push(x);floor.push(y)
+      }
+      return {corner,spin:rim.rotation.x,lateral:range(edge),vertical:range(floor)}
+    })
+    view.pose(pose.car,pose.ride,world.track)
+    return results
+  })
+  for(const w of wheels){
+    assert.ok(w.spin>6&&w.lateral<.001&&w.vertical<.001,JSON.stringify(w))
+  }
+}
+
 async function checkSilvia(page){
   const parts=await page.evaluate(()=>{
     const {view,world}=currentCar
@@ -96,6 +132,7 @@ export async function garageTest(page,{cycles=2,output}={}){
           Math.abs(car.frontSpin-spin)*radius<=car.speed/120+.001}
       })
       assert.ok(info.spin)
+      if(id==='gt3rs'&&!round)await checkPorsche(page)
       if(round)assert.deepEqual(info,resources[id],id+' entered the same race with different resource counts')
       else resources[id]=info
       if(!round)await shot(id+'-chase')

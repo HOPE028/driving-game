@@ -83,9 +83,12 @@ export class AIView{
       const hub=playerView.model.getObjectByName('Hub'+corner)
       const wheel=hub.getObjectByName('Wheel'+corner)
       const rim=wheel.children.filter(m=>m.isMesh&&!m.name.endsWith('_Disc')&&!m.material.transparent)
-      const center=hub.position.clone()
-      for(const mesh of rim)parts.push({mesh,center})
-      return {geometry:shell(rim.map(mesh=>({mesh})),30),center}
+      for(const mesh of rim)parts.push({mesh,center:hub.position})
+      const geometry=shell(rim.map(mesh=>({mesh})),30)
+      // The Porsche's single wheel mesh is in hub space. Only the spinning
+      // close-up copy needs its transform into the tilted axle frame.
+      if(spec.id==='gt3rs')geometry.applyMatrix4(rim[0].matrix)
+      return {geometry,center:hub.position.clone().add(wheel.position),camber:wheel.rotation.z}
     })
     // Batch distant wheels with the body, including in the rear camera.
     this.far=shell(parts,10)
@@ -150,7 +153,7 @@ export class AIView{
       if(rival.close)for(let i=0;i<4;i++){
         const wheel=tires[i]
         wheel.position.y=this.wheels[i].center.y+ride.hub[i]
-        wheel.rotation.set(i<2?car.frontSpin:car.rearSpin,i<2?car.steering:car.rearSteering,0,'YXZ')
+        wheel.rotation.set(i<2?car.frontSpin:car.rearSpin,i<2?car.steering:car.rearSteering,this.wheels[i].camber,'YZX')
       }
     }
     this.mirror(false)

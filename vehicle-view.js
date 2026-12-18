@@ -137,6 +137,18 @@ async function loadModel(spec,data,bitmaps) {
   return spec.rig==='sketchfab-r35'?prepareR35(scene):scene
 }
 
+// The GT3 RS export bakes camber into the tires and rims. Move the spin
+// pivot onto the axle measured from each sidewall ring, keeping the mesh
+// in its original resting pose and the caliper on the stationary hub.
+function alignPorscheWheel(rim,corner){
+  const front=corner[0]==='F',side=corner[1]==='L'?1:-1
+  rim.position.set(0,front?-.00025:-.00004,front?.0004:-side*.00059)
+  rim.rotation.set(0,0,T.MathUtils.degToRad(side*(front?1:2)),'ZXY')
+  rim.updateMatrix()
+  const toAxle=rim.matrix.clone().invert()
+  for(const mesh of rim.children)mesh.applyMatrix4(toAxle)
+}
+
 export async function loadVehicle(spec,mirrorMap,data) {
   const bitmaps=new Set()
   const model=await loadModel(spec,data,bitmaps)
@@ -175,8 +187,9 @@ export async function loadVehicle(spec,mirrorMap,data) {
   // Use the rig's own axle positions for ground contact. The model faces
   // +Z before its half turn, so negative model X is the right-hand side.
   const wheels=['FR','FL','RR','RL'].map(s=>{
-    const hub=model.getObjectByName('Hub'+s)
-    return {hub,rest:hub.position.y,rim:model.getObjectByName('Wheel'+s)}
+    const hub=model.getObjectByName('Hub'+s),rim=model.getObjectByName('Wheel'+s)
+    if(spec.id==='gt3rs')alignPorscheWheel(rim,s)
+    return {hub,rest:hub.position.y,rim}
   })
   const wheelCenters=wheels.map(({hub})=>({across:-hub.position.x,along:hub.position.z}))
   // Hubs move with the road independently of the sprung body.
