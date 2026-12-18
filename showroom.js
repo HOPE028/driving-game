@@ -52,20 +52,21 @@ export function showroom(renderer) {
   return {scene,camera,
     orbit(dx,dy){theta+=dx;elev=T.MathUtils.clamp(elev+dy,.051,.77)},
     zoom(d){targetZoom=T.MathUtils.clamp(targetZoom+d,.8,1.26)},
-    draw(dt,instant){
+    draw(dt,instant,spec){
       // A wheel notch eases to its target. Dragging stays one-to-one and
       // the garage stops rendering as soon as the last notch settles.
       zoom=instant?targetZoom:T.MathUtils.damp(zoom,targetZoom,32,dt)
       if(Math.abs(targetZoom-zoom)<.0005)zoom=targetZoom
       const w=innerWidth,h=innerHeight,r=w/h,small=r<1.1
-      const dist=15.15/Math.min(small?r*1.34:r,2.03)*zoom
+      const frame=Math.max(1,spec.length/4.95),center=.695*frame
+      const dist=15.15*frame/Math.min(small?r*1.34:r,2.03)*zoom
       const fov=28
       camera.fov=fov;camera.aspect=r;camera.clearViewOffset()
-      camera.position.set(Math.sin(theta)*dist*Math.cos(elev),.695+dist*Math.sin(elev),Math.cos(theta)*dist*Math.cos(elev))
-      camera.lookAt(0,.695,0)
+      camera.position.set(Math.sin(theta)*dist*Math.cos(elev),center+dist*Math.sin(elev),Math.cos(theta)*dist*Math.cos(elev))
+      camera.lookAt(0,center,0)
       camera.setViewOffset(w,h,small?0:-w*.121,small?h*.065:h*.038,w,h)
       mirror.copy(camera);mirror.position.y*=-1
-      mirror.up.set(0,1,0);mirror.lookAt(0,-.695,0)
+      mirror.up.set(0,1,0);mirror.lookAt(0,-center,0)
       mirror.setViewOffset(w,h,small?0:-w*.121,small?-h*.065:-h*.038,w,h)
       backdrop.material.uniforms.aspect.value=r
       backdrop.material.uniforms.floorLine.value=small?.55:.528

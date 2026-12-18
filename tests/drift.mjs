@@ -54,6 +54,7 @@ export async function driftTest(page, { rain = false } = {}) {
   const circuit = await page.innerText('#chooseTrack')
   if (rain) await page.click('#weather')
   await page.click('#drift')
+  if (await page.isVisible('#useArrows')) await page.tap('#useArrows')
   await page.waitForSelector('#driftHud')
   await minimapTest(page)
   assert.equal(await page.isVisible('#startCue'), false)
@@ -64,8 +65,12 @@ export async function driftTest(page, { rain = false } = {}) {
   const key = page.keyboard
   await key.down('d')
   await key.down('w')
-  await page.waitForFunction(() => +document.querySelector('#rpm').textContent > 6500 &&
-    +document.querySelector('#speed').textContent < 25)
+  const redline = await page.evaluate(async () => {
+    const { CARS } = await import('./cars.js')
+    return CARS[document.querySelector('#cars').value].redline
+  })
+  await page.waitForFunction(limit => +document.querySelector('#rpm').textContent > limit &&
+    +document.querySelector('#speed').textContent < 25, Math.min(6500, redline * .93))
   await page.waitForFunction(() => +document.querySelector('#donuts').textContent > 0, null, {timeout: 60000})
   assert.equal(await page.innerText('#gearNum'), '1')
   assert.ok(Number(await page.innerText('#chain')) > 50)

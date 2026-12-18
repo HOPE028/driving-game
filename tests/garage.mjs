@@ -116,6 +116,30 @@ async function checkSilvia(page,cockpit){
     cockpit:cockpit?3:0,original:!cockpit,oldWheel:false,mirror:cockpit,tail:true})
 }
 
+async function checkSTIAndRaptor(page,cockpit){
+  const rig=await page.evaluate(()=>{
+    const {view,world,pose,car}=currentCar
+    const part=name=>view.model.getObjectByName(name)
+    const gauge=part('Interior_Gauge'),pedals=part('Interior_Pedals')
+    const mirror=part('Interior_Mirror')
+    const corners=['FL','FR','RL','RR'].every(corner=>{
+      const hub=part('Hub'+corner),wheel=part('Wheel'+corner)
+      return wheel.parent===hub&&hub.visible!==currentCar.cockpit&&
+        Math.abs(hub.position.z)===(car.spec.wheelbase/2)&&
+        part(wheel.name+'_Tire').parent===wheel
+    })
+    const braking=Object.assign(Object.create(pose.car),{braking:true,steering:.15})
+    view.pose(braking,pose.ride,world.track)
+    const lights=view.mats.Tail.emissiveIntensity
+    const steering=part('HubFL').rotation.y===.15&&part('HubRL').rotation.y===0
+    view.pose(pose.car,pose.ride,world.track)
+    return {corners,steering,lights,live:[gauge,pedals].every(m=>m.material.map.version>1),
+      visible:[gauge,pedals,mirror].filter(m=>m.visible).length,
+      mirror:mirror.material.map===world.rear.target.texture}
+  })
+  assert.deepEqual(rig,{corners:true,steering:true,lights:5,live:true,visible:cockpit?3:0,mirror:cockpit})
+}
+
 // Check the actual rig in motion, including the transition back to an
 // exterior camera. A turning wheel must never take the paddles with it.
 async function checkLamborghini(page,cockpit){
@@ -182,6 +206,7 @@ export async function garageTest(page,{cycles=2,output}={}){
       }
       assert.equal(await page.locator('#swatches button').nth(paint).getAttribute('aria-pressed'),'true')
       await page.click('#drive')
+      if(await page.isVisible('#useArrows'))await page.tap('#useArrows')
       await page.keyboard.down('w')
       await page.waitForSelector('#hud[data-hints=driving]')
       await page.waitForFunction(()=>currentCar.car.speed>12&&+document.querySelector('#speed').textContent>=45)
@@ -206,6 +231,7 @@ export async function garageTest(page,{cycles=2,output}={}){
         assert.equal(await page.evaluate(()=>currentCar.cockpit),angle==='cockpit')
         if(id==='countach'||id==='aventador')await checkLamborghini(page,angle==='cockpit')
         if(id==='s13')await checkSilvia(page,angle==='cockpit')
+        if(id==='sti'||id==='raptor')await checkSTIAndRaptor(page,angle==='cockpit')
         if(!round&&angle!=='chase')await shot(id+'-'+angle)
       }
       await page.keyboard.press('Escape')

@@ -10,12 +10,14 @@ const exterior = {
   gt3rs: ['Paint','0','1','3','5','13','15','16','Tail','Glass'],
   s13: ['Paint','body_paint2','body_focus','body_chrome','body_plastic','exh_chrome',
     'Headlight','headlight_pl','headlight_chrome','blinker_glass','Tail','logo_panel.005',
-    'logo_chrome','number_pl','number_tex']
+    'logo_chrome','number_pl','number_tex'],
+  sti: ['Paint','Plastic','LampCover','Tail','BrushedMetal','Headlight','Reflectors','TurnSignal'],
+  raptor: ['Paint','Trim','Graphite','Steel','Amber','Headlight','Brake','Tail']
 }
 
 // Half-width to keep clear at the doors, measured against the inside
 // trim of each rig. The Countach's side intake is particularly shallow.
-const cabin = {r35:.755,laferrari:.71,countach:.89,aventador:.68,gt3rs:.74,s13:.73}
+const cabin = {r35:.755,laferrari:.71,countach:.89,aventador:.68,gt3rs:.74,s13:.73,sti:.80,raptor:.93}
 
 export function isPanel(spec,mesh){
   const position=mesh.geometry.attributes.position
@@ -56,6 +58,8 @@ function strike(spec,x,z,energy,contact){
     vertical:spec.height*(.22+.2*energy),
     reach:.31+.19*energy+.24*end,
     liner:cabin[spec.id]??.78*w,limit:.18+.21*end,depth:energy*(.155+.155*end),
+    // The original cabin liners extend farther from the centre on these two rigs.
+    doorEnd:spec.id==='sti'?1.12:spec.id==='raptor'?1.2:.84,
     width:w,length:l,height:spec.height
   }
 }
@@ -83,7 +87,7 @@ function crumple(panel,hit,changed){
     if(r>=1)continue
     // Ease the clearance constraint away towards the axles. Repeated
     // strikes must never push the door through an untouched cabin liner.
-    const clearance=Math.abs(ax)-hit.liner+Math.max(0,Math.abs(az)-.84)
+    const clearance=Math.abs(ax)-hit.liner+Math.max(0,Math.abs(az)-hit.doorEnd)
     if(clearance<=0)continue
     const limit=Math.min(hit.limit,clearance)
     const depth=Math.min(hit.depth,.80*energy*clearance)

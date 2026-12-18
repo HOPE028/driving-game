@@ -332,7 +332,9 @@ export class Vehicle {
     this.stick = follow(this.stick, steer, steer ? rate * response : rate, dt)
     // Keep enough low-speed lock to steer out of the runoff. At speed,
     // let the tires exceed peak slip before the steering assist catches it.
-    const cornering = 12 * traction
+    // Reduce the lateral acceleration target as the long-wheelbase
+    // truck enters loose ground, retaining full lock at parking speed.
+    const cornering = mix(12, s.looseCornering ?? 12, clamp(soft / .10)) * traction
     const speedBias = 36 - 50 * Math.min(soft, traction, .4)
     const slipAngle = .16 * soft * loose + 0.02 * this.handbrake + mix(0.034, 0.055 - this.brake * 0.008, traction)
     const lock = Math.min(s.steeringLock, Math.atan(cornering * s.wheelbase / (u * u + speedBias)) + slipAngle)
@@ -461,7 +463,9 @@ export class Vehicle {
     const first = this.gear === 1 ? slide : 0
     const launch = first * clamp((10 - this.speed) / 4)
     const headroom = clamp(1 - this.roadRpm(this.gear) / s.redline)
-    const thrust = .18 + .58 * headroom - (this.gear === 1 ? .05 : 0) + .16 * launch
+    // The STI keeps both axles driven even in a donut. Let the rears
+    // break away sooner only on a deliberate first-gear drift launch.
+    const thrust = .18 + .58 * headroom - (this.gear === 1 ? .05 : 0) + (s.driftLaunchThrust ?? .16) * launch
     const limitR = mix(longitudinalLimit(rearMax, latR, .95), rearMax * thrust, slide)
     // TC cuts torque if a rear slide builds or drive demand exceeds the
     // friction circle. The transfer clutch still works with TC switched off.

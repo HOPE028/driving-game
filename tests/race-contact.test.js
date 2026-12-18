@@ -19,7 +19,7 @@ test('every pairing shows a ghost alongside and through overlap, then restores t
     assert.ok(opacity(side+1.3,0,Math.PI/2)>0)
     assert.equal(opacity(side+1.3),0)
     assert.ok(opacity(side+1.3,0,0,true)>0)
-    assert.equal(opacity(0,-7,0,true),0)
+    assert.equal(opacity(0,-(spec.length+other.length)/2-1.5,0,true),0)
   }
 })
 
@@ -90,7 +90,11 @@ for(const a of CARS){
       const delay=[[1,1],[8,16],[16,3]][index%3]
       const [rear,lead]=pass(true,delay,a,b)
       assert.ok(rear.car.z-lead.car.z>(a.length+b.length)/2)
-      assert.ok(rear.car.speed>6 && lead.car.speed>rear.car.speed && lead.car.speed<16)
+      // Compare against the pair's center-of-mass speed before drag.
+      // A light coupe hitting a heavy pickup sheds much more speed.
+      const speed=24*a.massKg/(a.massKg+b.massKg)
+      const minimum=b.id==='raptor'?.55*speed:6
+      assert.ok(rear.car.speed>minimum && lead.car.speed>rear.car.speed && lead.car.speed<Math.min(speed,16))
       for(const d of [rear,lead]){
         assert.equal(d.hits.length,1)
         assert.ok(d.car.damage>0 && d.car.damage<1)

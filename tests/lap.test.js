@@ -13,7 +13,7 @@ function lap(t, track, wet, spec) {
   let input, peakSpeed = 0
   const timeout = track.length > 5000 ? 240 : 120
   for (let tick = 0; tick < timeout / stepSize; tick++) {
-    if (tick % 12 === 0) input = controls(track, car.x, car.z, car.yaw, car.speed, run.road.s, wet)
+    if (tick % 12 === 0) input = controls(track, car.x, car.z, car.yaw, car.speed, run.road.s, wet, spec)
     run.step(input)
     peakSpeed = Math.max(peakSpeed, car.speed)
     const road = run.road

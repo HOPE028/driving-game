@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { CARS } from '../cars.js'
+import { runoffGrip } from '../layout.js'
 import { Vehicle, engineTorque } from '../physics.js'
 
 const dt = 1 / 120
@@ -14,6 +15,7 @@ for (const [id, wheels, speeds, to100, to200, vmax] of [
   ['aventador', 'AWD', 7, 2.8, 8.6, 352],
   ['gt3rs', 'RWD', 7, 3.2, 10.6, 296],
   ['s13', 'RWD', 5, 3.8, 11, 255],
+  ['sti', 'AWD', 6, 4.8, 19.8, 250],
 ]) {
   const spec = specs[id]
   test(id + ' pulls through ' + speeds + ' gears to its speed range', () => {
@@ -59,6 +61,64 @@ for (const [id, wheels, speeds, to100, to200, vmax] of [
     assert.equal(car.frontShare > 0, wheels === 'AWD')
   })
 }
+
+for (const [spec, front, mph, feet] of [[specs.sti, .41, 60, 108], [specs.raptor, .31, 70, 212]]) {
+  test(spec.id + ' biases drive rearward on tarmac and can split it evenly on gravel', () => {
+    const car = new Vehicle(spec)
+    assert.equal(engineTorque(spec, spec.torqueRpm[0]), spec.torqueNm)
+    for (let tick = 0; tick < 120; tick++) car.step(dt, { throttle: .25 })
+    assert.equal(car.frontShare, front)
+    car.reset()
+    const grip = runoffGrip.gravel
+    car.tireContacts.fill({ surface: 'gravel', grip })
+    let peak = 0
+    for (let tick = 0; tick < 240; tick++) {
+      car.step(dt, gas, grip)
+      assert.ok(car.frontShare >= front)
+      peak = Math.max(peak, car.frontShare)
+    }
+    assert.equal(peak, .50)
+  })
+
+  test(spec.id + ' stops from ' + mph + ' mph near the road test distance', () => {
+    const car = new Vehicle(spec)
+    car.speed = car.forwardSpeed = mph * .44704
+    car.vz = -car.speed
+    car.gear = 3
+    car.rpm = car.roadRpm(3)
+    for (let tick = 0; tick < 8 / dt && car.speed; tick++) car.step(dt, { brake: 1 })
+    assert.equal(car.speed, 0)
+    assert.ok(Math.abs(-car.z / .3048 - feet) < 5)
+  })
+}
+
+test('Raptor reaches its governor in sixth and can cruise through tenth', () => {
+  const spec = specs.raptor
+  const car = new Vehicle(spec)
+  assert.equal(spec.drivetrain, '4WD')
+  assert.equal(spec.gearRatios.length, 10)
+  assert.ok(Math.abs(engineTorque(spec, 5000) * 5000 * Math.PI / 30 / 745.7 - 450) < 1)
+  const gears = new Set()
+  let to60, peak = 0
+  for (let tick = 1; tick <= 20 / dt; tick++) {
+    car.step(dt, gas)
+    gears.add(car.gear)
+    if (car.speed >= 60 * .44704) to60 ??= tick * dt
+    assert.ok(car.frontShare >= .31 && car.frontShare <= .5)
+    peak = Math.max(peak, car.frontShare)
+  }
+  assert.ok(peak > .45)
+  assert.ok(Math.abs(to60 - 5.1) < .25)
+  assert.deepEqual([...gears], [1, 2, 3, 4, 5, 6])
+  assert.ok(car.speed * 3.6 > 173 && car.speed * 3.6 <= 174)
+  while (car.gear < 10) {
+    const rpm = car.rpm
+    assert.ok(car.shift(1))
+    for (let tick = 0; tick < 2 / dt; tick++) car.step(dt, gas)
+    assert.ok(car.rpm < rpm && car.speed * 3.6 > 173)
+  }
+  assert.equal(car.shift(1), false)
+})
 
 test('the two hybrid motors assist on different sides of the gearbox', () => {
   const ferrari = specs.laferrari

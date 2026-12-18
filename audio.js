@@ -73,6 +73,15 @@ const voices = {
     cylinders: [1, .44, .81, .84, .91, .56],
     scatter: .052, body: .46, ring: 3.14, bite: .28, intake: 1080, whine: .27, level: .46,
   },
+  raptor: {
+    cylinders: [1, .59, .81, .60, .91, .52], turbo: true,
+    scatter: .042, body: .89, ring: 2.17, bite: .21, intake: 644, whine: .13, level: .44,
+  },
+  sti: {
+    // Unequal header paths group the exhaust pulses in pairs.
+    cylinders: [1, .80, .62, .55], delay: .14, turbo: true,
+    scatter: .028, body: .81, ring: 2.84, bite: .24, intake: 745, whine: .17, level: .46,
+  },
   s13: {
     cylinders: [1, .89, .96, .84], banks: 1, turbo: true,
     scatter: .031, body: .55, ring: 4.08, bite: .35, intake: 840, whine: .19, level: .46,
@@ -101,7 +110,7 @@ function bankBuffer(ctx, voice) {
     }
     for (let i = bank; i < fires; i += banks) {
       wander = wander * .68 + scatter * random()
-      const start = Math.round((i + .08*bank + wander) * period)
+      const start = Math.round((i + (voice.delay ?? .08)*bank + wander) * period)
       const level = cylinders[i % cylinders.length] * (1 + random() * (.11 + 2*scatter))
       for (let j = 0; j < pulse.length; j++) out[(n + start + j) % n] += level * pulse[j]
     }
@@ -469,7 +478,7 @@ export class MotorAudio {
     }
     this.gear = gear
 
-    // The Silvia's single turbo comes on later and vents on clutch cuts.
+    // The other turbo profiles spool under load and vent on clutch cuts.
     // The GT-R retains pressure through its short DCT shifts.
     const demand = !profile ? throttle * clamp((rev - .23) * 2.7)
       : profile.turbo ? load * clamp((rpm - 2300) / 2200) : 0

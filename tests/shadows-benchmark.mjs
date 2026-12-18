@@ -182,11 +182,14 @@ const scenarios=[
   ['s13','drift',998.62,'chase','performance',-1],
   ['laferrari','monza',365,'chase','adaptive',1],
   ['aventador','bahrain',160,'hood','performance',0],
+  ['sti','eifel',3970,'chase','adaptive',-1],
+  ['raptor','drift',998.62,'chase','adaptive',-1],
 ]
 const elevation={tsukuba:.85,monza:.51,bahrain:.185,eifel:.75,drift:.44}
 console.log((baseline?'Baseline':'Updated')+' shadow pose CPU time in ms, 360 moving frames per row')
 for(const [id,map,station,angle,quality,edge] of scenarios){
   const spec=CARS.find(car=>car.id===id)
+  if(baseline&&!spec)continue
   const bytes=readFileSync(new URL(spec.model,assets))
   const view=await loadVehicle(spec,null,bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength))
   const car=new Vehicle(spec,view.wheelCenters),ride=car.suspension,motion=new RideMotion()

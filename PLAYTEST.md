@@ -4,7 +4,7 @@ The game ran in locally installed Chrome with an Apple M3 Metal renderer at a 14
 
 ## Vehicle shadows on track
 
-Run `node tests/shadows-benchmark.mjs` with Node 24. To compare the same inputs with the old implementation, append `--baseline /path/to/ddc16ef`. The benchmark loads the six shipped vehicle rigs, exercises all five layouts, both graphics budgets, four driving cameras and both weather conditions. Its geometry reference projects every exterior and wheel triangle along the sky light. A local WebGL check for cycling driving views is available in [shadows-browser.mjs](tests/shadows-browser.mjs).
+Run `node tests/shadows-benchmark.mjs` with Node 24. To compare the same inputs with the old implementation, append `--baseline /path/to/ddc16ef`. The benchmark loads the eight shipped vehicle rigs, exercises all five layouts, both graphics budgets, four driving cameras and both weather conditions. Its geometry reference projects every exterior and wheel triangle along the sky light. A local WebGL check for cycling driving views is available in [shadows-browser.mjs](tests/shadows-browser.mjs).
 
 | Geometry check | Before | After |
 | --- | ---: | ---: |
