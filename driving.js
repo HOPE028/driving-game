@@ -1,4 +1,5 @@
-import {rearView,sunShadow} from './optics.js'
+import {sunShadow} from './vehicle-shadow.js'
+import {rearView} from './optics.js'
 import * as T from 'three'
 import {environment,contactShadow,placeOnRoad} from './vehicle-view.js'
 import {createCircuit} from './circuit.js'
@@ -15,9 +16,8 @@ export function createWorld(renderer,trackId='tsukuba'){
   scene.environment=environment(renderer,false)
   const camera=new T.PerspectiveCamera(57,innerWidth/innerHeight,.12,1150)
   const track=createCircuit(scene,trackId),weather=atmosphere(scene,trackId),tires=tireEffects(scene)
-  const rear=rearView(),sun=sunShadow()
-  scene.add(sun.mesh)
-  return {renderer,scene,camera,track,weather,tires,rear,sun}
+  const rear=rearView()
+  return {renderer,scene,camera,track,weather,tires,rear}
 }
 
 // Cluster exterior vertices once in car space. Playback and distant cars
@@ -87,7 +87,8 @@ export class Driving {
     this.ghost=ghostCar(view)
     this.ghost.ride=new Suspension(spec,view.wheelCenters)
     this.replay={}
-    this.shadow=contactShadow()
+    this.shadow=contactShadow(spec,view.wheelCenters)
+    this.sun=sunShadow(view)
   }
   changeTrack(id){
     const world=this.world
@@ -102,6 +103,7 @@ export class Driving {
     this.trial.setTrack(world.track)
   }
   dispose(){
+    this.sun.dispose()
     this.view.dispose()
     this.shadow.removeFromParent()
     this.shadow.material.map.dispose()
@@ -120,7 +122,7 @@ export class Driving {
     if(this.duel||warmup||track.id==='drift')this.trial.reset(this.duel,options.raceLaps)
     else this.trial.startFlyingLap()
     this.view.reset();tires.reset();this.fire.reset()
-    scene.add(this.view.root,this.shadow,this.ghost.group)
+    scene.add(this.view.root,this.shadow,this.sun.mesh,this.ghost.group)
     this.view.driving(true)
     this.shadow.material.opacity=options.rain?.54:.76
     this.ride=new RideMotion()
@@ -150,7 +152,7 @@ export class Driving {
     this.shadow.pose(car,car.suspension,track)
     track.economy(world.economy)
     weather.step(dt)
-    world.sun.pose(car)
+    this.sun.pose(car,track)
     world.rear.update(world.renderer,world,view,car,dt,cockpit)
   }
   liveCamera(){

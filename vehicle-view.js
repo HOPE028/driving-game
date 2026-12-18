@@ -38,8 +38,9 @@ export function environment(renderer,studio) {
         r=l*.83;g=l*.93;b=l*1.12
       }else{
         const sky=y>0, trees=y<.045+.06*Math.sin(angle*8)+.02*Math.cos(angle*25)
-        const shine=sky?Math.pow(Math.max(0,(-.75*x+.85*y-.55*z)/1.26),310)*24:0
-        r=(sky?1.42-y:.26)+shine;g=(sky?1.54-y*.86:.26)+shine;b=(sky?1.7-y*.60:.25)+shine
+        // The directional light supplies the circuit's sun glint. Keep the
+        // shared reflection map for the sky, tree line and diffuse fill.
+        r=sky?1.42-y:.26;g=sky?1.54-y*.86:.26;b=sky?1.7-y*.60:.25
         if(sky&&trees){r=.13;g=.17;b=.16}
         if(sky&&y<.17&&Math.abs(Math.sin(angle*3))>.78){r=.65;g=.68;b=.76}
       }
@@ -356,35 +357,4 @@ export function ghostFinish(color) {
   })
 }
 
-export function contactShadow() {
-  const canvas=document.createElement('canvas')
-  canvas.width=256;canvas.height=512
-  const ctx=canvas.getContext('2d')
-  for(const [blur,x,y,w,h] of [[24,39,56,178,400],[12,46,65,164,382],[7,43,79,170,353]]){
-    ctx.filter='blur('+blur+'px)';ctx.fillStyle='rgba(0,0,0,.86)'
-    ctx.beginPath();ctx.roundRect(x,y,w,h,24);ctx.fill()
-  }
-  for(const a of [48,208])for(const b of [119,393])ctx.fillRect(a-13,b-13,26,26)
-  const plane=new T.PlaneGeometry(3.2,5.95,16,18)
-  const vertices=plane.attributes.position.setUsage(T.DynamicDrawUsage)
-  const shadow=new T.Mesh(plane,new T.MeshBasicMaterial({map:new T.CanvasTexture(canvas),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1}))
-  shadow.rotation.x=-Math.PI/2;shadow.position.y=.014
-  shadow.renderOrder=1
-  // Keep tire contact shadows on top of the painted ridge. No vertex
-  // updates on ordinary pavement, and the garage retains a flat shadow.
-  let draped=false
-  shadow.pose=(car,ride,track)=>{
-    placeOnRoad(shadow,car,ride.road,ride.kerbLoad?.023:.014)
-    shadow.rotateX(-Math.PI/2)
-    if(!ride.kerbLoad&&!draped)return
-    const c=Math.cos(car.yaw),s=Math.sin(car.yaw)
-    for(let i=0;i<vertices.count;i++){
-      const x=vertices.getX(i),z=-vertices.getY(i)
-      vertices.setZ(i,ride.kerbLoad?track.heightNear(car.x+c*x+s*z,
-        car.z-s*x+c*z,ride.road.index):0)
-    }
-    vertices.needsUpdate=true
-    draped=ride.kerbLoad>0
-  }
-  return shadow
-}
+export {contactShadow} from './vehicle-shadow.js'

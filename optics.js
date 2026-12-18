@@ -73,54 +73,6 @@ export function mirrorGlass(mesh,tex,side){
   mesh.material=new T.MeshBasicMaterial({map:tex,color:0xc0cede,side:T.DoubleSide})
 }
 
-export function sunShadow(){
-  // Silhouette projected onto the local road plane along the afternoon sun.
-  const samples=[]
-  for(const s of [-1,1]){
-    for(const [x,y,z] of [[.84,.34,-2.25],[.95,.77,-1.48],[.94,.3,1.82],[.91,1.01,1.95],[.825,.62,2.32],[.65,1.33,-.25],[.66,1.31,.7],[1.02,1,-.56],[.92,.15,1.39],[.92,.15,-1.39]])samples.push({x:x*s,y,z})
-  }
-  const geometry=new T.BufferGeometry()
-  const pos=new T.BufferAttribute(new Float32Array(samples.length*9),3).setUsage(T.DynamicDrawUsage)
-  geometry.setAttribute('position',pos)
-  const mat=new T.MeshBasicMaterial({color:0x080e19,transparent:true,opacity:.41,side:T.DoubleSide,depthWrite:false})
-  mat.forceSinglePass=true
-  const mesh=new T.Mesh(geometry,mat);mesh.frustumCulled=false
-  const projected=samples.map(()=>({})),hull=[]
-  const compare=(a,b)=>a.x-b.x||a.z-b.z
-  const cross=(a,b,c)=>(b.x-a.x)*(c.z-a.z)-(b.z-a.z)*(c.x-a.x)
-  return {mesh,pose(car){
-    mesh.visible=!car.wetness
-    if(!mesh.visible)return
-    const s=Math.sin(car.yaw),c=Math.cos(car.yaw)
-    const road=car.suspension.road, grade=road?.grade??0
-    mat.opacity=road?.baseY===undefined ? .41 : .29
-    const gx=grade*(road?.nz??0),gz=-grade*(road?.nx??0)
-    mesh.position.set(car.x,(road?.baseY??0)+.012,car.z)
-    for(let i=0;i<samples.length;i++){
-      const {x,y,z}=samples[i]
-      const ride=car.suspension
-      const h=(y+ride.heave+ride.pitch*z-ride.roll*x)/(1+gx*.88+gz*.647)
-      projected[i].x=x*c+z*s+h*.88;projected[i].z=-x*s+z*c+h*.647
-    }
-    projected.sort(compare)
-    hull.length=0
-    for(let side=0;side<2;side++){
-      const n=hull.length
-      for(let i=0;i<projected.length;i++){
-        const p=projected[side?projected.length-1-i:i]
-        while(hull.length>=n+2&&cross(hull.at(-2),hull.at(-1),p)<=0)hull.pop()
-        hull.push(p)
-      }
-      hull.pop()
-    }
-    for(let i=0;i<hull.length;i++){
-      const a=hull[i],b=hull[(i+1)%hull.length]
-      pos.setXYZ(3*i+1,a.x,gx*a.x+gz*a.z,a.z);pos.setXYZ(3*i+2,b.x,gx*b.x+gz*b.z,b.z)
-    }
-    geometry.setDrawRange(0,hull.length*3);pos.needsUpdate=true
-  }}
-}
-
 export function makePlate(){
   const canvas=document.createElement('canvas')
   canvas.width=512;canvas.height=166

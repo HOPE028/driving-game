@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {CARS} from './cars.js'
 import {loadVehicle,finishes,contactShadow,ghostFinish,placeOnRoad} from './vehicle-view.js'
+import {sunShadow,rivalSunStrength} from './vehicle-shadow.js'
 import {silhouette} from './driving.js'
 import {lapTime} from './session.js'
 import {RaceMenu} from './race-menu.js'
@@ -23,7 +24,8 @@ class Rival{
   constructor(view,spec,color){
     this.view=view;this.spec=spec
     view.paint(color);view.driving(true);view.cockpit(false)
-    this.shadow=contactShadow()
+    this.shadow=contactShadow(spec,view.wheelCenters)
+    this.sun=sunShadow(view,{rigid:true,anchor:this.shadow})
     this.ride=new Suspension(spec,view.wheelCenters)
     this.far=new T.Mesh(silhouette(view),new T.MeshLambertMaterial({color}))
     // Reuse the exterior shell. A ghost must stay visible even behind our
@@ -70,13 +72,17 @@ class Rival{
     this.ghost.material.opacity=opacity
     this.mirror(false)
     this.shadow.visible=this.shown
-    this.shadow.material.opacity=this.ghost.visible?.28:1
+    p.wetness=car.wetness
+    this.shadow.material.opacity=this.ghost.visible?.28:p.wetness?.54:.76
+    this.sun.mesh.visible=false
     if(this.shown){
       this.ride.follow(track,p,dt)
       if(this.view.root.visible)this.view.pose(p,this.ride)
       const shell=this.ghost.visible?this.ghost:this.far
       placeOnRoad(shell,p,this.ride.road,.008+this.ride.heave,this.ride)
       this.shadow.pose(p,this.ride,track)
+      p.road=this.ride.road
+      this.sun.pose(p,track,shell,this.ghost.visible?0:rivalSunStrength(distSq,economy))
     }
     // The grid is much narrower than a map dot. Use hollow rings when
     // markers overlap so both opponents and the local car stay visible.
@@ -92,6 +98,7 @@ class Rival{
   }
   dispose(){
     this.marker?.setAttribute('hidden','')
+    this.sun.dispose()
     this.view.dispose()
     this.ghost.removeFromParent()
     this.ghost.material.dispose()

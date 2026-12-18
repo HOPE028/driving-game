@@ -2,6 +2,21 @@
 
 The game ran in locally installed Chrome with an Apple M3 Metal renderer at a 1440 × 900 CSS viewport. These results describe this machine, build and workload. The game can reduce internal resolution to protect frame rate. Tests used a fresh browser profile.
 
+## Vehicle shadows on track
+
+Run `node tests/shadows-benchmark.mjs` with Node 24. To compare the same inputs with the old implementation, append `--baseline /path/to/ddc16ef`. The benchmark loads the six shipped vehicle rigs, exercises all five layouts, both graphics budgets, four driving cameras and both weather conditions. Its geometry reference projects every exterior and wheel triangle along the sky light. A local WebGL check for cycling driving views is available in [shadows-browser.mjs](tests/shadows-browser.mjs).
+
+| Geometry check | Before | After |
+| --- | ---: | ---: |
+| GT-R on Bahrain, overlap with full-model shadow on level ground | 31.2% | 89.1% |
+| Countach on Tsukuba, same overlap measure | 83.1% | 95.3% |
+| GT3 RS on Eifel, covered samples on the raised kerb | 0 / 785 | 781 / 785 |
+| Silvia on Drift, covered samples on the raised kerb | 47 / 1,032 | 1,030 / 1,032 |
+
+Overlap is intersection area divided by union area at half edge opacity. The kerb checks compare the frontmost shadow and receiver along the same light ray on an 8 cm grid across three poses. Casting from a small set of body and wheel points fills some openings beneath wings and between wheels. The soft contact patch uses the actual wheel centres and a sampled ground mesh. Forest canopy shade remains approximate.
+
+Across 360 moving frames per scenario after warm-up, dry player shadow updates took 0.05–0.21 ms at p95, up from 0.002–0.018 ms on the baseline. These are CPU timings on the shared Mac. The tests exclude texture decoding, GPU draws and frame pacing. Nearby rivals use one additional directional draw in clear weather, fading to contact-only at 40 m or 22 m in economy mode. Eifel's receiver index took about 35 ms to build and 9.6 MB in typed arrays plus its cell maps. Browser visual and GPU frame-time verification remained pending under the shared machine's memory-pressure hold.
+
 ## Kirisame Hills drift practice
 
 The [drift checks](tests/drift.test.js) run the same 120 Hz car and tire simulation used in the browser. In the dry GT-R test, accelerate for 3.6 seconds, coast to 146 m, then hold the gas and steer right. Pull the handbrake for the first 0.4 seconds of the turn. Change to left steering at 250 m and continue to 380 m.

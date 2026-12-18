@@ -96,6 +96,11 @@ const conditions={
     rays:0xff984d,elevation:.185,cover:.614,fog:.00146}
 }
 
+export function sunDirection(trackId) {
+  const {elevation}=conditions[trackId]??conditions.tsukuba
+  return new T.Vector3(-.75,elevation,-.55).normalize()
+}
+
 export function atmosphere(scene,trackId='tsukuba') {
   const light=conditions[trackId]??conditions.tsukuba
   const {panorama,maxY}=horizonTexture(trackId)
@@ -104,7 +109,7 @@ export function atmosphere(scene,trackId='tsukuba') {
     valley:{value:trackId==='eifel'||trackId==='drift'},
     maxY:{value:maxY},horizon:{value:new T.Color(light.horizon)},
     zenith:{value:new T.Color(light.zenith)},rays:{value:new T.Color(light.rays)},
-    sunDir:{value:new T.Vector3(-.75,light.elevation,-.55).normalize()},
+    sunDir:{value:sunDirection(trackId)},
     cover:{value:light.cover}
   }
   const sky=new T.Mesh(new T.SphereGeometry(850,48,24),new T.ShaderMaterial({
@@ -162,7 +167,7 @@ export function atmosphere(scene,trackId='tsukuba') {
   sky.renderOrder=8;sky.frustumCulled=false;scene.add(sky)
   const hemi=new T.HemisphereLight(0xfffaff,light.ambient,2)
   const sun=new T.DirectionalLight(light.sun,2.15)
-  sun.position.set(-.75,.85,-.55);scene.add(hemi,sun)
+  sun.position.copy(uniforms.sunDir.value);scene.add(hemi,sun)
   const count=1850, pos=new Float32Array(count*6),geo=new T.BufferGeometry()
   for(let i=0;i<pos.length;i+=6){
     const x=(Math.random()-.5)*44,z=(Math.random()-.5)*44,y=Math.random()*16

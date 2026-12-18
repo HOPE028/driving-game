@@ -209,6 +209,13 @@ async function chooseCar(index,download){
     game.dispose()
     renderer.renderLists.dispose()
   }
+  if(studioShadow){
+    studioShadow.removeFromParent()
+    studioShadow.geometry.dispose()
+    studioShadow.material.map.dispose()
+    studioShadow.material.dispose()
+  }
+  studioShadow=contactShadow(spec,next.wheelCenters)
   view=next
   prefs.car=CARS.indexOf(spec)
   el('cars').value=prefs.car
@@ -763,7 +770,7 @@ async function init(){
   renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
   // Start the selected car while building the scene, before the first frame.
   const download=downloadCar(CARS[prefs.car]||CARS[0])
-  studio=showroom(renderer);studioShadow=contactShadow()
+  studio=showroom(renderer)
   world=createWorld(renderer,prefs.track)
   race=new Race(world,openPanel,start,changeTrack,restoreTrack)
   driver=document.querySelector('#mapbox [data-player]')
