@@ -89,6 +89,11 @@ class DriftRun {
 }
 
 export class TimeTrial {
+  damageEnabled=true
+  setDamageEnabled(enabled){
+    this.damageEnabled=enabled
+    if(!enabled)this.car.damage=0
+  }
   constructor(car,track,hit,finish,raceLaps){
     this.car=car;this.track=track;this.hit=hit;this.finish=finish
     this.saves=new Map()
@@ -177,14 +182,15 @@ export class TimeTrial {
     car.kerbLoad=suspension.kerbLoad
     car.surfaceGrip=suspension.grip
   }
-  impact(localX,localZ,speed,material,slide){
+  impact(localX,localZ,speed,material,slide,contact){
     // A light knock or scrape can be audible without denting a panel or
     // starting the damage cooldown for the next hit.
     this.onContact?.(localX,localZ,speed,material,slide)
     if(speed<=1.75)return false
     const energy=Math.min(1,(speed-1.75)/21)
-    this.car.damage=Math.min(1,this.car.damage+.84*energy**1.35)
-    this.hit?.(localX,localZ,speed,energy)
+    if(this.damageEnabled)this.car.damage=Math.min(1,this.car.damage+.84*energy**1.35)
+    // Keep the same camera impulse and pair cooldown with damage off.
+    this.hit?.(localX,localZ,speed,energy,contact)
     return true
   }
   step(input){
@@ -235,7 +241,7 @@ export class TimeTrial {
       c.x-=nx*overlap;c.z-=nz*overlap
       const v=c.vx*nx+c.vz*nz
       if(v>0){
-        const slide=Math.abs(c.vz*nx-c.vx*nz)
+        const slide=c.vz*nx-c.vx*nz
         // Sustained contact cancels inward speed without bouncing. Scale
         // yaw damping by the impulse so scraping still lets the driver turn.
         const rebound=v>1.75?1.18:1
@@ -243,7 +249,8 @@ export class TimeTrial {
         c.vx=(c.vx-rebound*nx*v)*drag;c.vz=(c.vz-rebound*nz*v)*drag
         c.yawRate=c.yawRate*Math.max(.69,1-v*.1)-localX*localZ*Math.min(v*.072,1.26)
         this.impact(localX*c.spec.width*.5,localZ*c.spec.length*.5,v,
-          this.track.barrierMaterial?.(r.index,side)??'concrete',slide)
+          this.track.barrierMaterial?.(r.index,side)??'concrete',Math.abs(slide),
+          {nx:localX,nz:localZ,slide,wall:true})
       }
       c.speed=Math.hypot(c.vx,c.vz)
       c.forwardSpeed=-c.vx*s-c.vz*k

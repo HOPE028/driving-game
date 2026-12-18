@@ -75,8 +75,8 @@ export class Driving {
     this.car=new Vehicle(spec,view.wheelCenters)
     this.fire=new Afterfire()
     if(spec.exhausts?.length)this.car.onDownshift=rpm=>this.fire.downshift(this.car,rpm)
-    this.trial=new TimeTrial(this.car,world.track,(x,z,speed,amount)=>{
-      view.dent(x,z,amount)
+    this.trial=new TimeTrial(this.car,world.track,(x,z,speed,amount,contact)=>{
+      if(this.trial.damageEnabled)view.dent(x,z,amount,contact)
       this.ride.impact(amount)
     },(seconds,best,invalid,rank)=>{
       const title=best?'New best':rank?'Rank '+rank:'Lap'
@@ -119,6 +119,7 @@ export class Driving {
     this.world.rear.invalidate()
     this.car.wetness=options.rain?1:0
     this.duel=!!options.duel
+    this.multiplayer=this.duel&&!options.aiRace
     if(this.duel||warmup||track.id==='drift')this.trial.reset(this.duel,options.raceLaps)
     else this.trial.startFlyingLap()
     this.view.reset();tires.reset();this.fire.reset()
@@ -136,6 +137,14 @@ export class Driving {
     this.view.pose(this.car,this.ride,track)
   }
   configure(options){
+    // Online drivers always share the original damage rules, including
+    // barrier damage in no-contact rooms and after camera changes.
+    const enabled=this.multiplayer||options.damageEnabled!==false
+    if(this.trial.damageEnabled!==enabled){
+      this.trial.setDamageEnabled(enabled)
+      for(const bot of this.field?.bots??[])bot.trial.setDamageEnabled(enabled)
+      if(!enabled)this.view.repair()
+    }
     this.car.abs=options.abs;this.car.tc=options.tc
     this.car.steeringAssist=options.steeringAssist!==false
     this.car.manual=options.transmission==='manual'

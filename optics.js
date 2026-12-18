@@ -35,8 +35,20 @@ export function lacquer(m,feed){
   m.onBeforeCompile=shader=>{
     shader.uniforms.roadFeed=feed.tex
     shader.uniforms.driveMode=feed.drive
-    shader.vertexShader='varying vec3 bodyPoint;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nbodyPoint=position;')
-    shader.fragmentShader='varying vec3 bodyPoint;uniform sampler2D roadFeed; uniform float driveMode;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+    shader.vertexShader='attribute float wear; varying float abrasion; varying vec3 bodyPoint;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nbodyPoint=position; abrasion=wear;')
+    shader.fragmentShader=`
+      varying float abrasion;
+      varying vec3 bodyPoint;
+      uniform sampler2D roadFeed;
+      uniform float driveMode;
+      float wearNoise(vec2 p){
+        vec2 cell=floor(p),f=fract(p);
+        f=f*f*(3.-2.*f);
+        vec4 h=dot(cell,vec2(1.,57.))+vec4(0.,1.,57.,58.);
+        vec4 n=fract(sin(h)*43758.5453);
+        return mix(mix(n.x,n.y,f.x),mix(n.z,n.w,f.x),f.y);
+      }
+    `+shader.fragmentShader.replace('#include <opaque_fragment>',`
       float ao=smoothstep(.13,.86,bodyPoint.y);
       outgoingLight*=.68+.32*ao;
       if(driveMode>.5){
@@ -47,6 +59,20 @@ export function lacquer(m,feed){
         vec3 behind=textureLod(roadFeed,clamp(coords,.0,1.),1.85).rgb;
         float fresnel=pow(1.-abs(dot(normalize(vViewPosition),normal)),3.);
         outgoingLight=outgoingLight*(.82-.11*facing)+behind*(.17+.63*fresnel)*facing;
+      }
+      // Broken horizontal streaks of transfer and exposed primer. Model
+      // coordinates keep the marks attached across UV seams and cameras.
+      if(abrasion>.07){
+        float along=bodyPoint.x+.81*bodyPoint.z;
+        vec2 p=vec2(along,bodyPoint.y+.031*along);
+        float dirt=wearNoise(p*vec2(13.,24.));
+        float grain=wearNoise(p*vec2(94.,113.));
+        float cut=wearNoise(p*vec2(7.,170.)+dirt*1.4);
+        float scratch=smoothstep(.64,.85,cut+.18*(grain-.5));
+        float mottling=smoothstep(.39,.69,dirt*.65+grain*.35);
+        float scuffed=smoothstep(.07,.7,abrasion)*(.24+.44*mottling+.3*scratch);
+        vec3 primer=mix(vec3(.024,.021,.022),vec3(.40,.39,.36),scratch+.16*grain);
+        outgoingLight=mix(outgoingLight,primer,scuffed);
       }
       #include <opaque_fragment>
     `)
@@ -130,8 +156,9 @@ export function makePlate(){
   ctx.fillRect(64,40,24,86);ctx.fillRect(98,40,24,86)
   ctx.fillStyle='#edf1f9';ctx.font='900 119px "Arial Black",Arial';ctx.fillText('VELOCITY',137,128,315)
   const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace
-  const plate=new T.Mesh(new T.PlaneGeometry(.36,.117),new T.MeshBasicMaterial({map}))
-  plate.rotation.y=Math.PI;plate.position.set(0,.53,-2.341)
+  // The plate shares the bumper's coordinates and can crease with it.
+  const geometry=new T.PlaneGeometry(.36,.117,12,4).rotateY(Math.PI).translate(0,.53,-2.341)
+  const plate=new T.Mesh(geometry,new T.MeshBasicMaterial({map}))
   return plate
 }
 
