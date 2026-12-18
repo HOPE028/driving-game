@@ -18,11 +18,19 @@ export async function lookBehindTest(page) {
       world.scene.onAfterRender = function(renderer,scene,camera,...rest) {
         after.call(this,renderer,scene,camera,...rest)
         if (renderer.getRenderTarget()) return
-        const {car,view,cockpit} = game
+        const {pose:{car},view,cockpit} = game
         const m = camera.matrixWorld.elements
+        const s = Math.sin(car.yaw), c = Math.cos(car.yaw)
+        const nose = view.root.position.clone().set(0,car.spec.height/2,-car.spec.length/2)
+          .applyMatrix4(view.root.matrixWorld)
+        const ahead = (nose.x-camera.position.x)*s+(nose.z-camera.position.z)*c
+        nose.project(camera)
         window.screenView = {
           forward:camera===world.camera, visible:view.root.visible,
-          alignment:m[8]*Math.sin(car.yaw)+m[10]*Math.cos(car.yaw),
+          // Compare horizontal headings independently of high chase's tilt.
+          alignment:(m[8]*s+m[10]*c)/Math.hypot(m[8],m[10]),
+          ahead, height:camera.position.y-view.root.position.y,
+          noseInFrame:Math.max(Math.abs(nose.x),Math.abs(nose.y),Math.abs(nose.z))<1,
           aspect:camera.aspect, speed:car.speed, cockpit,
         }
       }
@@ -36,26 +44,23 @@ export async function lookBehindTest(page) {
       aspectRatio:innerWidth/innerHeight,
     }))))
     assert.equal(frame.forward,!behind)
-    assert.equal(frame.visible,!behind)
+    const exterior = camera==='chase'||camera==='high'
+    assert.equal(frame.visible,!behind||exterior)
+    if (behind && exterior) {
+      assert.ok(frame.ahead>0,`${camera} rear camera must be in front of the car`)
+      assert.ok(frame.noseInFrame,`${camera} must show the front of the car`)
+    }
     assert.ok(behind ? frame.alignment<-.98 : frame.alignment>.9)
     assert.equal(frame.aspect,frame.aspectRatio)
     assert.equal(frame.cockpit,camera==='cockpit')
     assert.equal(frame.saved,camera)
     assert.equal(frame.pressed,String(behind))
+    return frame
   }
   const key = page.keyboard
   const count = await page.locator('#cars option').count()
   for (let i=0;i<count;i++) {
     if (i) {
-      // Return to chase through both additional views and prove a rear
-      // glance never changes the driver's chosen camera.
-      for(const angle of ['hood','high','chase']){
-        await key.press('c')
-        await key.down('v')
-        await check(true,angle)
-        await key.up('v')
-        await check(false,angle)
-      }
       await key.press('p')
       await page.click('#pausePanel [data-action=garage]')
       await page.selectOption('#cars',String(i))
@@ -64,7 +69,7 @@ export async function lookBehindTest(page) {
     }
     await page.click('#drive')
     await key.down('v')
-    await check(true,'chase')
+    const chase = await check(true,'chase')
     await key.down('w')
     await page.waitForFunction(() => window.screenView.speed>3)
     await key.up('v')
@@ -76,8 +81,21 @@ export async function lookBehindTest(page) {
     await key.up('w')
     await key.up('v')
     await check(false,'cockpit')
+    // C must change the rear shot immediately, even with V still held.
+    let previous = 'cockpit'
+    for (const angle of ['hood','high','chase']) {
+      await key.down('v')
+      await check(true,previous)
+      await key.press('c')
+      const rear = await check(true,angle)
+      if (angle==='high') assert.ok(rear.height>chase.height)
+      await key.up('v')
+      await check(false,angle)
+      previous = angle
+    }
   }
 
+  await key.press('c')
   await page.hover('#rearButton')
   await page.mouse.down()
   await page.mouse.move(20,20)

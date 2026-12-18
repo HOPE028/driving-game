@@ -11,7 +11,7 @@ Enable **Suggested driving line** in **Driving settings → Assists** in the gar
 
 The markings change with speed. Look along the line to anticipate the next turn. If you arrive slowly, a corner that usually calls for braking can be green. Leave room for rivals and adjust for the condition of your tires.
 
-The aid runs in forward driving views during solo runs, AI races and multiplayer races. It hides in reverse, when facing or traveling the wrong way, when the car center leaves the road, and on race completion. Drift practice, replay, the garage, look-behind and mirrors have no line. Only the local driver sees their choice. No controls, timing, AI, ranking, ghost or race data depend on it.
+The aid runs in forward driving views during solo runs, AI races and multiplayer races. It hides in reverse, when facing or traveling the wrong way, when the car center leaves the road, and on race completion. Drift practice, replay, the garage, Look behind, Look around and mirrors have no line. Only the local driver sees their choice. No controls, timing, AI, ranking, ghost or race data depend on it.
 
 ## How the estimate works
 

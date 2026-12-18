@@ -78,19 +78,22 @@ The fastest valid total time wins. The leaderboard below the timer shows live po
 | Auto / manual | M | Driving settings |
 | Cycle chase, cockpit, hood and high chase | C | Y |
 | Look behind (hold) | V | Right stick click (R3) |
+| Look around (toggle) | Z, then mouse or arrows | — |
 | Restart run and repair | R | View |
 | Pause | Esc or P | Menu |
 | Controls | H | Pause menu |
 
 **Cameras.** Press C, use the camera button or press Y on a standard gamepad. Choose a view directly in **Driving settings → Display**. Hood places the camera above the nose. High chase lifts it for a clearer view through corners. The game remembers your driving view across cars and circuits.
 
-**Camera feel** is a separate setting under **Display**. **Simulation** (default) keeps the same lens and chase distance as your speed changes. **Fun** eases the camera back and widens the view as you accelerate in Chase and High chase, including in replays. Braking reverses the effect. Hood, Cockpit, Trackside and holding Look behind keep their usual views.
+**Camera feel** is a separate setting under **Display**. **Simulation** (default) keeps the same lens and chase distance as your speed changes. **Fun** eases the camera back and widens the view as you accelerate in Chase and High chase, including when looking behind, looking around or watching replays. Braking reverses the effect. Hood, Cockpit and Trackside keep their usual views.
 
-**Look behind.** Hold V, R3 or the on-screen **Rear** button to check the track behind you. Release to return immediately to your selected view. You can keep steering and using the pedals throughout.
+**Look behind.** Hold V, R3 or the **Rear** button. Chase and High chase show the front of your car and the road behind it. Cockpit and Hood give you a clear view straight back. Release to return to your previous view, including any angle you chose with Z.
+
+**Look around.** Press Z or tap the Z button beside **Rear**. Move the mouse, drag on a touchscreen or use the arrow keys to orbit the car in either chase view. In Cockpit and Hood you can turn left and right and look up and down from the same spot. Use WASD to drive while the arrows control the camera. Press Z again to center the view and return the arrows to driving. Changing cameras, pausing or restarting also ends Look around.
 
 **Keyboard steering.** In **Driving settings → Controls**, lower **Steering sensitivity** to make short taps on A/D or the left/right arrow keys gentler. The default is 100%. At 25%, steering builds at one quarter of the usual rate. A long hold can still reach full steering for the current speed.
 
-**Key bindings.** Open **Driving settings → Controls** in the garage or pause menu to change **Look behind**, **Shift up** and **Shift down**. Choosing an assigned key swaps the two actions. If you already use V to shift, the game keeps that binding and picks a free key for looking behind. The game saves your choices in this browser. Press H to see your current bindings. The examples below use the defaults.
+**Key bindings.** Open **Driving settings → Controls** in the garage or pause menu to change **Look behind**, **Look around**, **Shift up** and **Shift down**. Choosing an assigned key swaps the two actions. If you already use V or Z, the game keeps your binding and picks a free key for the new action. The game saves your choices in this browser. Press H to see your current bindings. The examples below use the defaults.
 
 **Downshifting.** Tap J or LB once per gear. Each tap selects the next lower gear immediately, even during another shift, and puts you in manual mode. Press K or RB to shift up, or M to return to automatic.
 

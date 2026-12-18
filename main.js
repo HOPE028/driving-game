@@ -3,7 +3,7 @@ import {CARS} from './cars.js'
 import {garageStats} from './garage-stats.js'
 import {MotorAudio} from './audio.js'
 import {Hardware} from './controls.js'
-import {LookBehind} from './look-behind.js'
+import {CameraControls} from './camera-controls.js'
 import {normalizeRivalDetail} from './rival-detail.js'
 import {mobileControls} from './mobile.js'
 import {loadVehicle,finishes,contactShadow} from './vehicle-view.js'
@@ -36,7 +36,7 @@ let adviceTimer
 const hudPanel=el('hud'),tipKeys=all('#tips kbd')
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)')
 const shiftDefaults={shiftUp:'K',shiftDown:'J'}
-const keyDefaults={...shiftDefaults,lookBehind:'V'}
+const keyDefaults={...shiftDefaults,lookBehind:'V',lookAround:'Z'}
 const prefs={track:'tsukuba',audio:true,abs:true,tc:true,steeringAssist:true,rain:false,ghost:true,showPace:true,camera:'chase',graphics:'adaptive',transmission:'auto',paint:0,frameRate:false,car:0,...keyDefaults}
 try{Object.assign(prefs,JSON.parse(localStorage.getItem('apex.prefs.2')))}catch{}
 prefs.damageEnabled=prefs.damageEnabled!==false
@@ -52,7 +52,7 @@ let dirty=true,mode='loading',panel='',last=0,scale=1,showUntil=0,driver
 let fps=60,measureStart=0,frames=0,slow=0,stable=0,nextHud=0
 let nextTelemetry=0
 const held=new Set()
-const lookBehind=new LookBehind(el('rearButton'))
+const cameraControls=new CameraControls(canvas,el('rearButton'),el('lookAroundButton'))
 prefs.paints={r35:prefs.paint,laferrari:4,countach:1,aventador:5,gt3rs:1,s13:1,sti:0,raptor:2,...prefs.paints}
 const hardware=new Hardware(el('hardware'),action)
 const viewer=replayControls(exitReplay)
@@ -143,7 +143,7 @@ function applySettings(){
     label(id+'Key',prefs[id])
     label(id+'Tip',prefs[id])
   }
-  lookBehind.bind(prefs.lookBehind)
+  cameraControls.bind(prefs)
   for(const key of ['audio','abs','tc','steeringAssist','drivingLine','damageEnabled','ghost','showPace','frameRate'])el(key).checked=prefs[key]
   el('fps').hidden=!prefs.frameRate
   const weather=el('weather'),condition=prefs.rain?'Rain':'Clear'
@@ -408,7 +408,7 @@ function showTimes(condition){
   label('timesStorage',temporary?'Session only · Storage unavailable':'Local to this browser')
 }
 function clearInputs(){
-  held.clear();syncTips();mobile?.clear();lookBehind.clear()
+  held.clear();syncTips();mobile?.clear();cameraControls.clear()
 }
 // Only refresh the key hints when inputs or visibility change.
 function syncTips(){
@@ -467,7 +467,7 @@ function setupSteering(next){
     else {syncAudio();audioGesture()}
   })
 }
-function action(name){
+function action(name,lockMouse=false){
   if(mode==='loading'||mobile?.portrait)return
   if(mode==='replay')return viewer.action(name)
   if(menu.open){
@@ -495,7 +495,13 @@ function action(name){
   const c=game.car
   if(name==='reset')restart()
   if(name==='pause')openPanel('pause')
+  if(name==='lookAround'){
+    cameraControls.toggle(game.angle,lockMouse)
+    if(cameraControls.look)notify(mobile?'Drag to look · Tap '+prefs.lookAround+' to center':'Mouse or arrows · '+prefs.lookAround+' to center')
+    else notify('')
+  }
   if(name==='camera'){
+    cameraControls.center()
     prefs.camera=cameras[(cameras.indexOf(prefs.camera)+1)%cameras.length]
     applySettings();notify(el('camera').selectedOptions[0].text)
   }
@@ -593,9 +599,13 @@ function inputs(){
   if(previousDefaults||!available.includes(prefs.shiftUp)||!available.includes(prefs.shiftDown)||prefs.shiftUp===prefs.shiftDown){
     Object.assign(prefs,shiftDefaults)
   }
-  // A saved shift binding takes priority over the new default.
-  const free=k=>available.includes(k)&&k!==prefs.shiftUp&&k!==prefs.shiftDown
-  if(!free(prefs.lookBehind))prefs.lookBehind=[keyDefaults.lookBehind,'B','X'].find(free)
+  // Preserve earlier shift and rear bindings, including a custom Z.
+  const used=new Set([prefs.shiftUp,prefs.shiftDown])
+  for(const id of ['lookBehind','lookAround']){
+    const free=k=>available.includes(k)&&!used.has(k)
+    if(!free(prefs[id]))prefs[id]=[keyDefaults[id],'B','X',...available].find(free)
+    used.add(prefs[id])
+  }
   const bindings=Object.keys(keyDefaults)
   for(const id of bindings){
     for(const letter of available)el(id).add(new Option(letter,letter))
@@ -636,7 +646,7 @@ function inputs(){
     if(bindings.includes(b.id)){
       const other=bindings.find(id=>id!==b.id&&prefs[id]===b.value)
       if(other)prefs[other]=prefs[b.id]
-      if(other||b.id!=='lookBehind')prefs.customShifts=true
+      if(b.id in shiftDefaults||other in shiftDefaults)prefs.customShifts=true
     }
     prefs[b.id]=b.type==='checkbox'?b.checked:b.value
     if(b.id==='drivingLine'){
@@ -686,18 +696,32 @@ function inputs(){
       if(panel==='pause'&&!e.repeat&&['KeyP','KeyR'].includes(e.code))action(keys[e.code])
       return
     }
-    if(e.target.matches?.('[data-full],#driftAdvice button')){
+    if(e.target.matches?.('[data-full],#driftAdvice button,#lookAroundButton')){
       if(e.code==='Enter'||e.code==='Space'){
         if(e.repeat)e.preventDefault()
         return
       }
       if(driveKeys.includes(e.code))e.target.blur()
     }
-    if(e.code===lookBehind.code||(e.code==='Enter'&&e.target===lookBehind.button)){
+    if(e.code===cameraControls.lookCode){
+      if(mode==='drive'){
+        e.preventDefault()
+        if(!e.repeat)action('lookAround',!mobile)
+      }
+      return
+    }
+    if(e.code===cameraControls.rearCode||(e.code==='Enter'&&e.target===cameraControls.rearButton)){
       if(mode==='drive'){
         e.preventDefault()
         if(!e.repeat){held.add(e.code);syncTips()}
       }
+      return
+    }
+    // Route each arrow press once. A repeat after recentering must not
+    // turn a camera pan into a steering or pedal input.
+    if(mode==='drive'&&e.code.startsWith('Arrow')&&(cameraControls.look||e.repeat)){
+      e.preventDefault()
+      if(!e.repeat)cameraControls.arrows.add(e.code)
       return
     }
     const command=e.code==='Key'+prefs.shiftUp?'up':e.code==='Key'+prefs.shiftDown?'down':keys[e.code]
@@ -710,7 +734,10 @@ function inputs(){
     if(!e.repeat&&command)action(command)
     if(mode==='drive'&&!menu.open&&!held.has(e.code)){held.add(e.code);syncTips()}
   })
-  window.addEventListener('keyup',e=>{if(held.delete(e.code))syncTips()})
+  window.addEventListener('keyup',e=>{
+    cameraControls.arrows.delete(e.code)
+    if(held.delete(e.code))syncTips()
+  })
   function loseFocus(){
     clearInputs()
     if(mode==='replay')viewer.pause()
@@ -890,9 +917,9 @@ function frame(now){
     else if(ai)ai.step(dt,ticks(pad))
     else game.step(dt,ticks(pad))
     const finished=ai?.finish||race.active&&(race.finish||race.leaveReason)
-    if(mobile?.portrait||finished)lookBehind.clear()
-    else lookBehind.update(held.has(lookBehind.code)||(held.has('Enter')&&document.activeElement===lookBehind.button),pad.lookBehind)
-    if(lookBehind.active)lookBehind.render(game)
+    if(mobile?.portrait||finished)cameraControls.clear()
+    else cameraControls.update(dt,held,pad.lookBehind)
+    if(cameraControls.behind||cameraControls.look)cameraControls.render(game)
     else if(drivingLine&&!finished){
       // Only the forward view draws guidance. Keep the active camera's rival detail.
       try{

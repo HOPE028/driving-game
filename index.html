@@ -40,7 +40,7 @@
 }
 </script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23ff313b' d='M1 21L8 3h6L7 21zm9 0 7-18h6l-7 18z'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=settings2">
+<link rel="stylesheet" href="style.css?v=look1">
 <link rel="stylesheet" href="controls.css?v=combined1">
 <link rel="stylesheet" href="race-menu.css?v=combined1">
 <link rel="stylesheet" href="tracks.css?v=stages1">
@@ -111,7 +111,7 @@
   "./lap-records.js":"./lap-records.js?v=circuits1",
   "./layout.js":"./layout.js?v=stages1",
   "./controls.js":"./controls.js?v=combined1",
-  "./look-behind.js":"./look-behind.js?v=detail1",
+  "./camera-controls.js":"./camera-controls.js?v=look1",
   "./surface-detail.js":"./surface-detail.js?v=combined1",
   "./model-loading.js":"./model-loading.js?v=combined1",
   "./showroom.js":"./showroom.js?v=vehicles1",
@@ -127,7 +127,7 @@
   "./ai-drivers.js":"./ai-drivers.js?v=stages2",
   "./ai-race.js":"./ai-race.js?v=rivals2",
   "./ai-view.js":"./ai-view.js?v=shadows2",
-  "./cameras.js":"./cameras.js?v=fleet2",
+  "./cameras.js":"./cameras.js?v=look1",
   "./observation-wheel.js":"./observation-wheel.js?v=combined1",
   "./replay-controls.js":"./replay-controls.js?v=drift1",
   "./replay.js":"./replay.js?v=detail1",
@@ -331,6 +331,7 @@
       <button popovertarget="soundMixer" aria-label="Sound mixer" title="Sound mixer"><svg><use href="#expand"/></svg></button>
     </div>
     <button id="rearButton" aria-label="Hold to look behind" aria-pressed="false"><svg aria-hidden="true"><use href="#mirror"/></svg>Rear</button>
+    <button id="lookAroundButton" data-action="lookAround" aria-label="Look around" aria-pressed="false"><svg aria-hidden="true"><use href="#turn"/></svg><span id="lookAroundTip"></span></button>
     <button data-action="camera" title="Change view (C)" aria-label="Change view"><svg><use href="#cam"/></svg></button>
     <button data-action="reset" title="Reset run (R)" aria-label="Reset run"><svg><use href="#reset"/></svg></button>
     <button data-full aria-label="Full screen" title="Full screen"><svg><use href="#full"/></svg></button>
@@ -544,9 +545,11 @@
       <dt>Auto / manual</dt><dd><kbd>M</kbd></dd>
       <dt>Cycle camera</dt><dd><kbd>C</kbd></dd>
       <dt>Look behind (hold)</dt><dd><kbd id="lookBehindKey"></kbd></dd>
+      <dt>Look around (toggle)</dt><dd><kbd id="lookAroundKey"></kbd></dd>
       <dt>Restart and repair</dt><dd><kbd>R</kbd></dd>
       <dt>Pause</dt><dd><kbd>Esc</kbd></dd>
     </dl>
+    <p>Turn on Look around and move the mouse, drag on the screen or use the arrow keys. Drive with WASD. Toggle again to center the view.</p>
     <p>In time trials the car drives itself through 3–2–1. Take control at GO and build speed. Timing and recording begin when you cross the line.</p>
     <p>Pause a solo run to watch the current or last lap. Open Lap times to replay a saved best. Press C to change the replay camera.</p>
     <p>For a donut, hold W and either A or D from a stop in first gear. At speed, tap Space while turning. Stay on the gas to keep sliding, lift to straighten or switch sides to link drifts.</p>
@@ -574,7 +577,10 @@
           <label>Shift up<select id="shiftUp"></select></label>
           <label>Shift down<select id="shiftDown"></select></label>
         </div>
-        <label>Look behind (hold)<select id="lookBehind"></select></label>
+        <div class="shiftKeys">
+          <label>Look behind (hold)<select id="lookBehind"></select></label>
+          <label>Look around (toggle)<select id="lookAround"></select></label>
+        </div>
         <p>Choosing a key that’s already assigned swaps the two actions.</p>
       </div>
       <div role="tabpanel" id="settingsAssists" aria-labelledby="assistsTab" hidden>
@@ -647,7 +653,7 @@
   <p id="rotateHint">Turn your device sideways to play. If the screen stays upright, turn off rotation lock.</p>
   <button id="landscapeButton" class="primary">Go landscape</button>
 </dialog>
-<script type="module" src="main.js?v=stages2"></script>
+<script type="module" src="main.js?v=look1"></script>
 <script type="module">
 // Keep the optional module out of local, LAN and preview builds.
 if (location.origin === 'https://hope028.github.io' &&

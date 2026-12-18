@@ -156,8 +156,11 @@ footer{bottom:calc(var(--gutter)*1.15);border-top:1px solid #ffffff36;padding-to
 #hud nav{right:var(--edge);top:var(--base);gap:7px}
 #hud nav button{background:#0c142467;color:#fff;backdrop-filter:blur(6px)}
 #hud nav button:hover{background:#0c1424a8}
-#hud nav #rearButton{width:auto;gap:5px;font-size:13px;font-weight:600;touch-action:none;-webkit-touch-callout:none}
-#hud nav #rearButton[aria-pressed=true]{background:#f7f9fc;color:#111927}
+#hud nav :is(#rearButton,#lookAroundButton){width:auto;gap:5px;font-size:13px;font-weight:600;touch-action:none;-webkit-touch-callout:none}
+#hud nav button[aria-pressed=true]{background:#f7f9fc;color:#111927}
+@media(max-width:580px){
+  #hud nav :is(#rearButton,#lookAroundButton) svg{display:none}
+}
 @media(max-width:550px) and (orientation:portrait){
   #hud .time{top:calc(var(--base) + 48px)}
 }
