@@ -63,6 +63,22 @@ export async function analyticsTest(page) {
   await page.click('#garage [data-open=settings]')
   assert.ok(await page.isHidden('#visitChoice'))
   await check(0)
+  // On short screens the public privacy notice must not squeeze out the
+  // active tab. Reach its toggle, then switch tabs without a stale offset.
+  const size = page.viewportSize()
+  await page.setViewportSize({width:568, height:320})
+  await page.click('#displayTab')
+  await page.selectOption('#cameraFeel', 'fun')
+  await page.selectOption('#rivalDetail', 'quality')
+  await page.locator('#visitToggle').scrollIntoViewIfNeeded()
+  await page.click('#controlsTab')
+  assert.ok(await page.evaluate(() => {
+    const content = document.getElementById('settingsContent')
+    const slider = document.getElementById('steeringSensitivity').getBoundingClientRect()
+    const box = content.getBoundingClientRect()
+    return slider.height > 0 && slider.top >= box.top && slider.bottom <= box.bottom
+  }))
+  await check(0)
   await page.click('#visitToggle')
   await page.waitForFunction(() => window.tagLoaded)
   await page.click('#visitToggle')
@@ -70,6 +86,7 @@ export async function analyticsTest(page) {
   await page.click('#visitToggle')
   assert.equal(await page.evaluate(id => window['ga-disable-' + id], id), false)
   await check(1)
+  if (size) await page.setViewportSize(size)
 
   const referer = 'https://hope028.github.io/private?email=test%40example.invalid'
   // Keep the invite visible until consent is restored, even on fast machines.

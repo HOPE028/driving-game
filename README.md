@@ -12,7 +12,7 @@ The [MIT License](LICENSE) covers Velocity’s original source code and accompan
 
 For a local session, run `python3 -m http.server 8085 --bind 127.0.0.1` from the project root and open [localhost](http://127.0.0.1:8085/). You can also use `npm start` or double-click `Play.command` on macOS. Keep the server running. The game includes the runtime libraries and models. No package installation or Blender export is needed.
 
-Use **Change car** or the adjacent arrows to select a model. The game remembers your last selection and the paint for each car. Drag the car in the garage to orbit it, scroll to zoom, choose a paint finish and click the weather control to switch between clear skies and rain. The sliders button opens settings.
+Use **Change car** or the adjacent arrows to select a model. The game remembers your last selection and the paint for each car. Drag the car in the garage to orbit it, scroll to zoom, choose a paint finish and click the weather control to switch between clear skies and rain. The sliders button opens **Driving settings**, with tabs for Controls, Assists, Timing, Display and Audio. The full-screen button in the garage and driving toolbar enters or exits full screen when your browser supports it.
 
 **Nissan Silvia S13 Drift.** Select car **06** or go one step left from the GT-R. The [imported Silvia by Lexyc16 and myedsu](CREDITS.md#nissan-silvia-s13-drift) sends 400 hp to the rear wheels through a short-geared five-speed. Choose **Drift** and tap **C** for a right-hand-drive [180SX cockpit by autoNgraphic](CREDITS.md#silvia-cockpit). Follow the yellow steering stripe when countersteering. The small display by the center vents shows drift angle. The twin dials show road speed and engine speed, with shift lights and gear between them.
 
@@ -24,13 +24,13 @@ Use **Change car** or the adjacent arrows to select a model. The game remembers 
 - The angle bar shows the direction of the turn. The distance counts only metres spent drifting on pavement or kerbs. Start your next slide within 1.25 seconds to keep the chain. Leaving the road or hitting a barrier ends it. Only full sliding circles on the pad count as donuts.
 - Pause to watch your run. Practice keeps the current and previous 15-minute replay segments in memory. **R** repairs the car, clears the counters and returns you to the pad. Practice does not change lap records.
 
-**Manual countersteering.** In the garage or pause menu, open **Driving settings** and switch **Countersteer assist** off. This disables automatic steering corrections and the target drift angle in all modes. ABS and traction control have separate switches. The assist starts on and the browser saves your choice.
+**Manual countersteering.** In the garage or pause menu, open **Driving settings → Assists** and switch **Countersteer assist** off. On your first two visits to Drift, a short recommendation links to this switch while it’s on. Dismiss the recommendation to hide it on later visits. Turning off the assist disables automatic steering corrections and the target drift angle in all modes. ABS and traction control have separate switches. The assist starts on and the browser saves your choice.
 
 With the assist off, the front wheels follow your steering through a slide. If you start a right drift with **D** and the rear swings left, release **D** and tap **A** to catch it. Ease the steering back toward center as the rotation slows. Holding the original turn can spin the car. On a controller, use small stick movements for fine adjustments and push to the edge for full steering lock.
 
 **Flying start.** Select **Drive** or press **W**. The car drives itself at about 72 km/h through **3–2–1**. Take control at **GO** with 310–360 m to the line, depending on the circuit. At Tsukuba, prepare for the long right turn. The clock, ghost and replay start when you cross the line. You carry your speed into lap one, and the display shows your crossing speed for three seconds.
 
-**Sound mixer.** Select the arrow beside the speaker in the garage or on the track to adjust the mix while you listen. The speaker itself mutes or restores sound without changing your levels. You can also find the mixer in **Driving settings**. Master controls everything. The other sliders adjust lobby music, engine, rain and wind, tires and road noise (including screech), and impacts and scrapes. This browser remembers your levels. **Reset levels** restores the defaults.
+**Sound mixer.** Select the arrow beside the speaker in the garage or on the track to adjust the mix while you listen. The speaker itself mutes or restores sound without changing your levels. You can also find the mixer in **Driving settings → Audio**. Master controls everything. The other sliders adjust lobby music, engine, rain and wind, tires and road noise (including screech), and impacts and scrapes. This browser remembers your levels. **Reset levels** restores the defaults.
 
 The garage and multiplayer lobby play an original jazz loop. If your browser blocks autoplay, click, tap or press a key to start the music. When you drive, the music fades out and the selected car revs. In rain, listen for spray building with speed and drops hitting the roof in cockpit view.
 
@@ -76,13 +76,15 @@ The fastest valid total time wins. The leaderboard below the timer shows live po
 | Pause | Esc or P | Menu |
 | Controls | H | Pause menu |
 
-**Cameras.** Press C, use the camera button or press Y on a standard gamepad. Choose a view directly in **Driving settings**. Hood places the camera above the nose. High chase lifts it for a clearer view through corners. The game remembers your driving view across cars and circuits.
+**Cameras.** Press C, use the camera button or press Y on a standard gamepad. Choose a view directly in **Driving settings → Display**. Hood places the camera above the nose. High chase lifts it for a clearer view through corners. The game remembers your driving view across cars and circuits.
 
-**Camera feel** is a separate setting. **Simulation** (default) keeps the same lens and chase distance as your speed changes. **Fun** eases the camera back and widens the view as you accelerate in Chase and High chase, including in replays. Braking reverses the effect. Hood, Cockpit, Trackside and holding Look behind keep their usual views.
+**Camera feel** is a separate setting under **Display**. **Simulation** (default) keeps the same lens and chase distance as your speed changes. **Fun** eases the camera back and widens the view as you accelerate in Chase and High chase, including in replays. Braking reverses the effect. Hood, Cockpit, Trackside and holding Look behind keep their usual views.
 
 **Look behind.** Hold V, R3 or the on-screen **Rear** button to check the track behind you. Release to return immediately to your selected view. You can keep steering and using the pedals throughout.
 
-**Key bindings.** Open **Driving settings** in the garage or pause menu to change **Look behind**, **Shift up** and **Shift down**. Choosing an assigned key swaps the two actions. If you already use V to shift, the game keeps that binding and picks a free key for looking behind. The game saves your choices in this browser. Press H to see your current bindings. The examples below use the defaults.
+**Keyboard steering.** In **Driving settings → Controls**, lower **Steering sensitivity** to make short taps on A/D or the left/right arrow keys gentler. The default is 100%. At 25%, steering builds at one quarter of the usual rate. A long hold can still reach full steering for the current speed.
+
+**Key bindings.** Open **Driving settings → Controls** in the garage or pause menu to change **Look behind**, **Shift up** and **Shift down**. Choosing an assigned key swaps the two actions. If you already use V to shift, the game keeps that binding and picks a free key for looking behind. The game saves your choices in this browser. Press H to see your current bindings. The examples below use the defaults.
 
 **Downshifting.** Tap J or LB once per gear. Each tap selects the next lower gear immediately, even during another shift, and puts you in manual mode. Press K or RB to shift up, or M to return to automatic.
 
@@ -130,7 +132,7 @@ Replays interpolate the game's 10 Hz samples and use the current car appearance.
 
 ## Optional visit analytics
 
-On the [public game](https://hope028.github.io/driving-game/), choose **Allow** or **Decline** in the garage. You can play without choosing. Google Analytics loads only after you allow it. Change your choice in **Driving settings**. Velocity saves it separately from driving preferences in browser storage when available. Local and LAN games skip analytics.
+On the [public game](https://hope028.github.io/driving-game/), choose **Allow** or **Decline** in the garage. You can play without choosing. Google Analytics loads only after you allow it. Change your choice below the active tab in **Driving settings**. Velocity saves it separately from driving preferences in browser storage when available. Local and LAN games skip analytics.
 
 Velocity requests one [standard page view](https://developers.google.com/analytics/devguides/collection/ga4/views) per opted-in page load, including reloads. The tag gets a fixed game title and URL with no query, fragment or referring page. Velocity sends no lobby codes, player IDs, driving inputs, lap times or custom events to Analytics. Enhanced measurement should stay off for this stream.
 
@@ -146,9 +148,9 @@ The vehicle integrates at 120 Hz. At 100 km/h it covers 27.78 m per second. With
 
 The GT-R uses 600 hp and 652 Nm. The 315 km/h limit, temperature curves, aero loads, collision response and assist tuning are estimates. Eifelring and Kirisame Hills use the road grade and vertical curvature in the driving model. Damage compresses nearby panels and reduces power and grip. Web Audio generates each engine’s exhaust rhythm, intake roar, turbo pressure release, gear changes, tire noise and impacts. Hits pan toward the struck side, with a sharper sound at the nose and a deeper thud at the rear. Hard impacts briefly lower the engine mix. Cars, concrete, guardrails and padded barriers sound different, and sliding along them adds a scrape. Tire scrub builds under cornering load before the higher squeal of a slide. The cockpit dampens high frequencies and brings out cabin resonance. This is a game simulation, with no claim of telemetry or manufacturer validation.
 
-Rendering targets 60 FPS with an adaptive pixel budget, batched scenery, bounded smoke and skid buffers, a lower-resolution rear camera for paint and mirror reflections, and a separate wet-road reflection pass. In **Driving settings**, switch **Graphics** from **Adaptive** to **Performance** to start with a 1.44 megapixel budget (1600 × 900 at 16:9) and refresh reflections less often. **Show frame rate** displays FPS and internal drawing resolution. Both modes step down under sustained load and recover gradually. Performance varies with screen and GPU. Frame times use a fixed-step accumulator with a 250 ms catch-up cap after a stall. The renderer interpolates the car, camera and ghost between ticks, adding up to 8.33 ms of visual delay without changing lap timing.
+Rendering targets 60 FPS with an adaptive pixel budget, batched scenery, bounded smoke and skid buffers, a lower-resolution rear camera for paint and mirror reflections, and a separate wet-road reflection pass. In **Driving settings → Display**, switch **Graphics** from **Adaptive** to **Performance** to start with a 1.44 megapixel budget (1600 × 900 at 16:9) and refresh reflections less often. **Show frame rate** displays FPS and internal drawing resolution. Both modes step down under sustained load and recover gradually. Performance varies with screen and GPU. Frame times use a fixed-step accumulator with a 250 ms catch-up cap after a stall. The renderer interpolates the car, camera and ghost between ticks, adding up to 8.33 ms of visual delay without changing lap timing.
 
-**Rival car detail** applies to AI Race and Multiplayer. Pick it in **Driving settings** before joining a lobby, or change it while an AI race is paused. Your browser saves it separately from Graphics and Camera feel. Every tier favors cars in view, including when you look behind.
+**Rival car detail** applies to AI Race and Multiplayer. Pick it in **Driving settings → Display** before joining a lobby, or change it while an AI race is paused. Your browser saves it separately from Graphics and Camera feel. Every tier favors cars in view, including when you look behind.
 
 | Tier | What you see |
 | --- | --- |

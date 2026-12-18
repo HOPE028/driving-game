@@ -165,7 +165,10 @@ export function mobileControls(onRotate) {
         else if (control === 'right') right = true
         else input[control] = 1
       }
-      if (left || right) input.steer = Number(left) - Number(right)
+      if (left || right) {
+        input.steer = Number(left) - Number(right)
+        input.steerResponse = 1
+      }
       if (center != null) {
         const steer = steering(angle, center)
         if (!input.steer) input.steer = steer

@@ -6,10 +6,12 @@ import { minimapTest } from './minimap.mjs'
 export async function countersteerTest(page) {
   const settings = '#garage [data-open="settings"]'
   await page.click(settings)
+  await page.click('#assistsTab')
   assert.equal(await page.isChecked('#steeringAssist'), true)
   await page.uncheck('#steeringAssist')
   await page.reload()
   await page.click(settings)
+  await page.click('#assistsTab')
   assert.equal(await page.isChecked('#steeringAssist'), false)
   assert.ok(await page.isChecked('#abs') && await page.isChecked('#tc'))
   await page.click('#dismiss')
@@ -26,6 +28,7 @@ export async function countersteerTest(page) {
   await key.up('a')
   await key.press('Escape')
   await page.click('#pausePanel [data-open="settings"]')
+  await page.click('#assistsTab')
   await page.check('#steeringAssist')
   assert.match(await page.textContent('#driftTip'), /Lift off/)
   await page.click('#dismiss')

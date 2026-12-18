@@ -30,6 +30,8 @@ function label(id,v){
 }
 const canvas=el('view'),menu=el('menu'),sound=new MotorAudio()
 const mixer=el('soundMixer')
+const driftAdvice=el('driftAdvice'),adviceLimit=2
+let adviceTimer
 const hudPanel=el('hud'),tipKeys=all('#tips kbd')
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)')
 const shiftDefaults={shiftUp:'K',shiftDown:'J'}
@@ -74,6 +76,7 @@ function resize(){
   dirty=true
 }
 function setMode(next){
+  hideDriftAdvice()
   mixer.hidePopover?.()
   mode=next;document.body.dataset.mode=mode
   scale=1;stable=slow=frames=measureStart=0;nextTelemetry=nextHud=0
@@ -92,6 +95,14 @@ function syncAudio(){
   label('muteLabel',prefs.audio?'Mute':'Unmute')
 }
 function audioGesture(){if(sound.enabled&&sound.ctx?.state!=='running')sound.unlock()}
+function updateSlider(slider){
+  const percent=slider.value+'%'
+  if(slider.nextElementSibling.textContent===percent)return
+  slider.nextElementSibling.textContent=percent
+  slider.setAttribute('aria-valuetext',percent)
+  const min=Number(slider.min)
+  slider.style.setProperty('--level',100*(slider.valueAsNumber-min)/((slider.max||100)-min)+'%')
+}
 function setupMixer(){
   // Share one set of controls between Driving settings and the live mixer.
   const controls=el('volumeControls'),sliders=controls.querySelectorAll('input')
@@ -105,11 +116,7 @@ function setupMixer(){
     const levels={}
     for(const slider of sliders){
       levels[slider.name]=slider.valueAsNumber
-      const percent=slider.value+'%'
-      if(slider.nextElementSibling.textContent===percent)continue
-      slider.nextElementSibling.textContent=percent
-      slider.setAttribute('aria-valuetext',percent)
-      slider.style.setProperty('--level',percent)
+      updateSlider(slider)
     }
     prefs.volumes=levels
     sound.setVolumes(levels)
@@ -285,6 +292,20 @@ async function startDrift(){
   await paintLoading()
   changeTrack(driftCourse.id)
   start()
+  // Count visits from the garage, never restarts or resumes.
+  const visits=prefs.driftAdviceVisits||0
+  if(visits>=adviceLimit)return
+  prefs.driftAdviceVisits=visits+1
+  save()
+  if(!prefs.steeringAssist)return
+  driftAdvice.hidden=false
+  adviceTimer=setTimeout(()=>{
+    if(!driftAdvice.matches(':focus-within'))hideDriftAdvice()
+  },10000)
+}
+function hideDriftAdvice(){
+  clearTimeout(adviceTimer)
+  driftAdvice.hidden=true
 }
 function driftTip(){
   const launch=mobile?'Hold Gas and steer hard':hardware.pad?'Floor it and steer hard':'Hold W and either A or D'
@@ -379,6 +400,7 @@ function syncTips(){
   }
 }
 function openPanel(id,condition){
+  hideDriftAdvice()
   clearInputs()
   if(panel==='steering')mobile.cancel()
   panel=id
@@ -401,6 +423,7 @@ function openPanel(id,condition){
   }
   for(const e of menu.querySelectorAll(':scope > section'))e.hidden=e.id!==id+'Panel'
   if(!menu.open)menu.showModal()
+  if(id==='settings')el('settingsContent').scrollTop=0
   el('dismiss').focus()
   menu.scrollTop=0;syncAudio()
 }
@@ -482,8 +505,64 @@ async function selectTrack(id){
   save()
   warmup()
 }
+function setupSensitivity(){
+  const slider=el('steeringSensitivity')
+  const saved=prefs.steeringSensitivity
+  if(Number.isFinite(saved)&&saved>=slider.min&&saved<=slider.max)slider.value=saved
+  function read(){
+    prefs.steeringSensitivity=slider.valueAsNumber
+    updateSlider(slider)
+  }
+  slider.oninput=()=>{read();save()}
+  read()
+}
+function setupSettingsTabs(){
+  const tabs=[...all('#settingsPanel [role=tab]')]
+  for(const [index,tab] of tabs.entries()){
+    tab.onclick=()=>{
+      for(const item of tabs){
+        const selected=item===tab
+        item.setAttribute('aria-selected',selected)
+        item.tabIndex=selected?0:-1
+        el(item.getAttribute('aria-controls')).hidden=!selected
+      }
+      el('settingsContent').scrollTop=0
+      tab.focus()
+    }
+    tab.onkeydown=e=>{
+      const next={ArrowLeft:index-1,ArrowRight:index+1,Home:0,End:tabs.length-1}[e.key]
+      if(next===undefined)return
+      e.preventDefault()
+      tabs[(next+tabs.length)%tabs.length].click()
+    }
+  }
+}
+function setupFullscreen(){
+  const buttons=all('[data-full]')
+  function sync(){
+    const full=!!document.fullscreenElement
+    for(const button of buttons){
+      button.hidden=!document.fullscreenEnabled
+      button.title=button.ariaLabel=full?'Exit full screen':'Full screen'
+      button.querySelector('use').setAttribute('href',full?'#exitFull':'#full')
+    }
+  }
+  for(const button of buttons)button.onclick=async e=>{
+    // Pointer users must still be able to use Space for the handbrake.
+    if(e.detail)button.blur()
+    try{
+      if(document.fullscreenElement)await document.exitFullscreen()
+      else await document.documentElement.requestFullscreen()
+    }catch{sync()}
+  }
+  document.addEventListener('fullscreenchange',sync)
+  sync()
+}
 function inputs(){
+  setupSensitivity()
   setupMixer()
+  setupSettingsTabs()
+  setupFullscreen()
   mobile=mobileControls(()=>{clearInputs();last=0;syncAudio()})
   for(const b of all('[data-steering]'))b.onclick=()=>setupSteering()
   const keys={KeyC:'camera',KeyM:'transmission',KeyR:'reset',KeyH:'controls',Escape:'pause',KeyP:'pause',Enter:'start'}
@@ -517,14 +596,20 @@ function inputs(){
   el('prevCar').onclick=()=>chooseCar((prefs.car+CARS.length-1)%CARS.length)
   el('nextCar').onclick=()=>chooseCar((prefs.car+1)%CARS.length)
   for(const b of all('[data-open]'))b.onclick=()=>openPanel(b.dataset.open)
+  el('openAssists').onclick=()=>{
+    openPanel('settings')
+    el('assistsTab').click()
+    el('steeringAssist').focus()
+  }
+  el('dismissAdvice').onclick=()=>{
+    hideDriftAdvice()
+    prefs.driftAdviceVisits=adviceLimit
+    save()
+  }
   for(const b of all('[data-condition]'))b.onclick=()=>showTimes(b.dataset.condition)
   for(const b of all('[data-action]'))b.onclick=()=>action(b.dataset.action)
   for(const b of all('[data-sound]'))b.onclick=()=>{
     prefs.audio=!prefs.audio;applySettings();audioGesture()
-  }
-  for(const b of all('[data-full]')){
-    b.hidden=!document.fullscreenEnabled
-    b.onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()
   }
   for(const b of all('#settingsPanel input[type=checkbox],#settingsPanel select'))b.onchange=()=>{
     // Selecting an assigned key swaps the two actions.
@@ -576,6 +661,13 @@ function inputs(){
       if(panel==='pause'&&!e.repeat&&['KeyP','KeyR'].includes(e.code))action(keys[e.code])
       return
     }
+    if(e.target.matches?.('[data-full],#driftAdvice button')){
+      if(e.code==='Enter'||e.code==='Space'){
+        if(e.repeat)e.preventDefault()
+        return
+      }
+      if(driveKeys.includes(e.code))e.target.blur()
+    }
     if(e.code===lookBehind.code||(e.code==='Enter'&&e.target===lookBehind.button)){
       if(mode==='drive'){
         e.preventDefault()
@@ -626,11 +718,13 @@ function inputs(){
 
 function ticks(pad){
   const pressed=(a,b)=>+(held.has(a)||held.has(b))
+  const keyboard=pressed('KeyA','ArrowLeft')-pressed('KeyD','ArrowRight')
   const input={
     throttle:Math.max(pad.throttle,pressed('KeyW','ArrowUp')),
     brake:Math.max(pad.brake,pressed('KeyS','ArrowDown')),
     handbrake:Math.max(pad.handbrake,+held.has('Space')),
-    steer:(pressed('KeyA','ArrowLeft')-pressed('KeyD','ArrowRight'))||pad.steer,
+    steer:keyboard||pad.steer,
+    steerResponse:keyboard?prefs.steeringSensitivity/100:1,
   }
   mobile?.apply(input)
   return input
@@ -673,6 +767,7 @@ function lapHud(t,now){
 }
 function driftHud(c,t){
   const d=t.drift
+  if(!driftAdvice.hidden&&t.running)hideDriftAdvice()
   label('chain',Math.floor(d.chain))
   label('bestChain',Math.floor(d.best)+' m')
   label('donuts',d.donuts)
