@@ -8,6 +8,8 @@ import {registerHooks} from 'node:module'
 import {CARS} from '../cars.js'
 import {layoutFor} from '../layout.js'
 import {AIField} from '../ai-drivers.js'
+import {PerspectiveCamera} from '../vendor/three.core.min.js'
+import {createShadowGround} from '../shadow-ground.js'
 
 registerHooks({resolve(id,context,next){
   if(id!=='three')return next(id,context)
@@ -25,6 +27,7 @@ globalThis.document={createElement:()=>({getContext:()=>new Proxy({
 const {loadVehicle}=await import('../vehicle-view.js')
 const {Driving}=await import('../driving.js')
 const {AIView,remoteExterior}=await import('../ai-view.js')
+const {sunDirection}=await import('../effects.js')
 
 async function modelData(path){
   const file=await readFile(new URL('../'+path,import.meta.url))
@@ -74,6 +77,10 @@ for(const spec of CARS)test(spec.id+' localized damage, repair and race rules',a
   view.cockpit(false)
   const world={track:{...layoutFor('tsukuba'),setWet:noop},rear:{invalidate:noop},tires:{reset:noop},
     weather:{set:noop},scene:{add:noop}}
+  world.track.shadowGround=createShadowGround({road:{
+    pos:[-128,0,-128,128,0,-128,128,0,128,-128,0,128],idx:[0,1,2,0,2,3]
+  }})
+  world.track.sunDirection=sunDirection(world.track.id)
   const game=new Driving(world,view,spec,{impact:noop})
   t.after(()=>game.dispose())
   const {trial,car}=game
@@ -144,15 +151,54 @@ for(const spec of CARS)test(spec.id+' localized damage, repair and race rules',a
     assert.ok(data.length && data.every(Number.isFinite))
     return {name:spec.id,key:'rival position',data,rest:data.slice()}
   })
+  // Render the same opponent inside the balanced full-detail range and
+  // outside the economy sun range. The mirror uses a separate detail pass.
+  const firstRival=ai.grid[0]
+  world.camera=new PerspectiveCamera(60,16/9,.1,1000)
+  world.camera.position.set(car.x,1,car.z)
+  world.rival=ai
+  world.renderer={render:noop}
+  firstRival.bot.car.x=car.x
+  firstRival.bot.car.z=car.z-27
+  ai.update(car,1)
+  game.render()
+  assert.equal(firstRival.body.geometry,ai.full)
+  assert.equal(firstRival.sun.mesh.parent,firstRival.shadow)
+  assert.ok(firstRival.shadow.visible && firstRival.sun.mesh.visible && firstRival.sun.mesh.geometry.drawRange.count>0)
+  ai.mirror(true)
+  assert.equal(firstRival.body.geometry,ai.far)
+  ai.mirror(false)
+  assert.equal(firstRival.body.geometry,ai.full)
+  world.economy=true
+  ai.update(car,1)
+  assert.ok(firstRival.shadow.visible && !firstRival.sun.mesh.visible)
+  world.economy=false
+  firstRival.bot.car.wetness=1
+  ai.update(car,1)
+  assert.ok(!firstRival.sun.mesh.visible)
+  firstRival.bot.car.wetness=0
+  function cast(){
+    game.sun.pose(car,world.track)
+    const {visible,geometry}=game.sun.mesh
+    assert.ok(visible && geometry.drawRange.count>0)
+    const xyz=geometry.attributes.position.array.slice(0,3*geometry.drawRange.count)
+    assert.ok(xyz.every(Number.isFinite))
+    return xyz
+  }
+  view.pose(car,game.ride,world.track)
+  const intact=cast()
   hit(0,-1,24)
+  cast()
   checkRest(shells)
   const rival=game.field.bots[0].trial
   rival.impact(0,2,16,'car',0)
   game.configure({damageEnabled:false})
   assert.equal(car.damage+rival.car.damage,0)
+  assert.deepEqual(cast(),intact)
   assert.ok(game.field.entries.every(d=>!d.trial.damageEnabled))
   checkRest(arrays)
   checkRest(shells)
+  world.rival=null
   ai.dispose()
   remote.geometry.dispose()
   for(const material of remote.material)material.dispose()

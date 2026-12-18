@@ -1,5 +1,7 @@
 import * as T from 'three'
 import {contactShadow,ghostFinish,placeOnRoad} from './vehicle-view.js'
+import {createShadowProfile} from './shadow-profile.js'
+import {sunShadow,rivalSunStrength} from './vehicle-shadow.js'
 import {RenderPose} from './motion.js'
 import {ghostOpacity} from './race-contact.js'
 
@@ -105,6 +107,7 @@ export function remoteExterior(view,color){
 
 export class AIView{
   constructor(world,playerView,spec,bots,contact){
+    this.world=world
     this.spec=spec;this.contact=contact
     this.root=new T.Group()
     const model=exterior(playerView)
@@ -122,7 +125,8 @@ export class AIView{
     // Batch distant wheels with the body, including in the rear camera.
     this.far=batched(model)
     this.detail=trimMaterial()
-    this.shade=contactShadow()
+    const profile=createShadowProfile(playerView)
+    this.shade=contactShadow(spec,playerView.wheelCenters)
     this.shade.material.opacity=bots[0].car.wetness ? .54 : .76
     this.faint=this.shade.material.clone()
     this.faint.opacity=.25
@@ -138,9 +142,10 @@ export class AIView{
         group.add(mesh)
         return mesh
       })
-      const shadow=this.shade.clone()
+      const shadow=contactShadow(spec,playerView.wheelCenters,this.shade.material)
+      const sun=sunShadow(playerView,{rigid:true,basis:playerView.model,profile,anchor:shadow})
       this.root.add(group,shadow)
-      return {bot,group,body,tires,shadow,paint,lamps,solid,ghost,lod:{},pose:new RenderPose(bot.car)}
+      return {bot,group,body,tires,shadow,sun,paint,lamps,solid,ghost,lod:{},pose:new RenderPose(bot.car)}
     })
     this.wheels=wheels
     world.scene.add(this.root)
@@ -154,6 +159,7 @@ export class AIView{
       pose.sample(bot.car,bot.car.suspension,fraction)
       const {car}=pose
       if(bot.finish)continue
+      const distanceSq=(car.x-player.x)**2+(car.z-player.z)**2
       if(!this.contact){
         const wasGhost=body.material===ghost
         ghost.opacity=ghostOpacity(player,car,this.spec,wasGhost)
@@ -168,10 +174,10 @@ export class AIView{
       const ride=car.suspension
       placeOnRoad(group,car,ride.road,.003)
       group.rotateY(Math.PI)
-      placeOnRoad(shadow,car,ride.road,ride.kerbLoad?.023:.014)
-      shadow.rotateX(-Math.PI/2)
+      shadow.pose(car,ride,this.world.track)
       body.position.y=ride.heave
       body.rotation.set(ride.pitch,0,ride.roll)
+      rival.sun.pose(car,this.world.track,body,body.material===ghost?0:rivalSunStrength(distanceSq,this.world.economy))
       lamps.color.setHex(car.braking?0xff3023:0xad0610)
     }
   }
@@ -202,6 +208,8 @@ export class AIView{
     this.detail.dispose()
     this.faint.dispose()
     for(const rival of this.grid){
+      rival.sun.dispose()
+      rival.shadow.geometry.dispose()
       rival.ghost.dispose()
       rival.paint.dispose()
       rival.lamps.dispose()

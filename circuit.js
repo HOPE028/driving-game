@@ -3,10 +3,12 @@ import { driftScenery } from './drift-scenery.js';
 import { layoutFor } from './layout.js';
 import { plantCircuit } from './vegetation.js';
 import { landmarks } from './landmarks.js';
+import { sunDirection } from './effects.js';
 import {
   Batch, randomSequence, groundTexture, groundRelief, paintDetail, rubberTexture,
   wallTexture, fenceTexture, treesTexture, graphics, canopyShadow,
 } from './scenery.js';
+import { createShadowGround } from './shadow-ground.js';
 import { bindWeather } from './wet-weather.js';
 
 const sides = [-1,1];
@@ -23,7 +25,14 @@ function frame(x,z,angle=0) {
   return {x,z,nx:Math.cos(angle),nz:Math.sin(angle)};
 }
 
-function shadow([x,y,z]) { return [x+.882*y,.006,z+.647*y]; }
+// Paddock, gate and landmark sites are level. Cast relative to the
+// site's ground altitude, not the height of the object above sea level.
+function projectShadow(sun,ground=0) {
+  return ([x,y,z])=>{
+    const distance=Math.max(0,y-ground)/sun.y;
+    return [x-sun.x*distance,ground+.006,z-sun.z*distance];
+  };
+}
 
 function paintBatches(track) {
   const {id}=track;
@@ -44,6 +53,7 @@ function paintBatches(track) {
     signs:new Batch('Circuit signage',map),
     paint:new Batch('Grid and edge markings',null,{...overlay,...paintDetail()}),
     shadows:new Batch('Static shadows',null,{...alpha,...overlay,opacity:.36}),
+    sun:sunDirection(id),
   };
 }
 
@@ -74,7 +84,15 @@ function block(b,p,x,y,z,w,h,d,color,cast=false) {
   b.props.quad(v,a,A,V,color,undefined,side(across));
   b.props.quad(A,U,C,V,color,undefined,1.12);
   if(y-h/2>.04)b.props.quad(a,u,c,v,color,undefined,.28);
-  if(cast) b.shadows.quad(shadow(A),shadow(U),shadow(C),shadow(V),0x0b1623);
+  if(cast) {
+    // The roof and the two sun-facing sides tile the silhouette without
+    // blending the translucent shadow over itself, even at low sun.
+    const shadow=projectShadow(b.sun,p.baseY);
+    const face=(...corners)=>b.shadows.quad(...corners.map(shadow),0x0b1623);
+    face(A,U,C,V);
+    if(across>0)face(v,a,A,V);else face(u,c,C,U);
+    if(along>0)face(c,v,V,C);else face(a,u,U,A);
+  }
 }
 
 function mark(b,x,z,w,d,color=0xe8e5d8) {
@@ -216,8 +234,12 @@ function surface(b) {
             point(a,inner,1.39,-.1),point(a,inner,1.39),0x93969b);
         }
       }
-      const shade=.21+Math.max(0,-side*(a.nx*.89+a.nz*.65))*.86;
-      strip(b.shadows,d,f,.004,d-shade,f-shade,.004,0x152025);
+      // Resolve the cast onto the local grade at each end of the wall.
+      // Keep a small contact strip on the side facing away from the road.
+      const sun=b.sun, height=wall?1.12:material==='padding'?.88:.9;
+      const shade=p=>Math.max(.12,side*height*(p.nx*sun.x+p.nz*sun.z)/
+        (sun.y-(p.grade??0)*(p.nz*sun.x-p.nx*sun.z)));
+      strip(b.shadows,d,f,.004,d-shade(a),f-shade(c),.004,0x152025);
     }
   }
 
@@ -320,9 +342,7 @@ function bridge(b) {
   panel(b,'signal',p,0,5.61,.7,4.18,1.16);
   for(const x of [-11.49,9.87]) {
     for(const z of [-.46,.46]) {
-      block(b,p,x,3.15,z,.39,6.3,.35,steel);
-      const a=point(p,x-.18,.05,z), c=point(p,x+.18,.05,z);
-      b.shadows.quad(a,c,shadow(point(p,x+.18,6,z)),shadow(point(p,x-.18,6,z)),0x0b1623);
+      block(b,p,x,3.15,z,.39,6.3,.35,steel,true);
     }
     for(let i=0;i<6;i++) block(b,p,x,i+.38,0,.32,.17,.94,trim);
   }
@@ -453,6 +473,7 @@ function pit(b) {
 function tireBridge(b) {
   // Broad circular arch over the right-hander, after the first hairpin.
   const p=b.track.sample(895), r=16;
+  const shadow=projectShadow(b.sun,p.baseY);
   const arc=(theta,r,z)=>point(p,r*Math.cos(theta),-.16+Math.sin(theta)*r*.535,z);
   for(let i=0;i<40;i++) {
     const a=i*Math.PI/40, c=a+Math.PI/40;
@@ -471,17 +492,16 @@ function tireBridge(b) {
 
 function lamp(b,p,x,z) {
   const shade=0x767d83;
-  block(b,p,x,7.52,z,.17,15.05,.17,shade);
+  block(b,p,x,7.52,z,.17,15.05,.17,shade,true);
   block(b,p,x,14.9,z,2.6,1.09,.31,0x353c43);
   for(let i=0;i<4;i++) for(let j=0;j<2;j++) {
     block(b,p,x+.618*(i-1.5),14.64+j*.52,z+.14,.56,.42,.16,0xc7d0cf);
   }
-  const a=point(p,x-.085,0,z), c=point(p,x+.085,0,z);
-  b.shadows.quad(a,c,shadow(point(p,x+.085,15,z)),shadow(point(p,x-.085,15,z)),0x142333);
 }
 
 function trees(b,exclude) {
   const desert=b.track.id==='bahrain';
+  const angle=Math.atan2(-b.sun.z,-b.sun.x), reach=Math.hypot(b.sun.x,b.sun.z)/b.sun.y;
   const random=randomSequence(156);
   plantCircuit(b.track,randomSequence(540),exclude,(x,z,h,species,low,gap)=>{
     const u=species*.25, narrow=species===0||(species===1&&b.track.id==='tsukuba');
@@ -494,9 +514,11 @@ function trees(b,exclude) {
     // The background canopy hides its own forest floor. Spend the shadow
     // budget at the edge of the woods, where it falls across the verge.
     if(gap>32||(!desert&&low))return;
-    const t=frame(x,z,.633), y=desert ? -.025 : .006;
-    b.shade.quad(point(t,-h*.18,y,-r),point(t,h*1.275,y,-r),
-      point(t,h*1.275,y,r),point(t,-h*.18,y,r));
+    // Palms have a clear trunk below the crown. Leave that gap in the
+    // dappled patch, particularly at Bahrain's low sun angle.
+    const t=frame(x,z,angle), near=desert?h*reach*.32:-h*.18, far=h*(reach+.18);
+    b.shade.quad(point(t,near,.006,-r),point(t,far,.006,-r),
+      point(t,far,.006,r),point(t,near,.006,r));
     if(gap<18&&!low)b.shade.quad(point(t,-h*.3,-.025,-r*.73),point(t,h*.48,-.025,-r*.73),
       point(t,h*.48,-.025,r*.73),point(t,-h*.3,-.025,r*.73));
   });
@@ -513,7 +535,7 @@ function surroundings(b) {
   grandstand(grid,sample(0),27,10,true);
   if(id==='eifel')return eifelScenery(b,{point,block,panel,randomSequence});
   const {occupied,reserve}=landmarks(b,{id,length,sample,locate,point,frame,block,mark,panel,
-    shadow,boards,sides,randomSequence,corners});
+    shadow:projectShadow(b.sun),boards,sides,randomSequence,corners});
   if(id==='tsukuba'){
     for(const [s,offset] of [[835,13],[1826,18]]) {
       const p=sample(s);
@@ -557,12 +579,25 @@ export function createCircuit(scene,id='tsukuba') {
     sponsorsAndSafety(batches);
     surroundings(batches);
   }
+  const shadowGround=createShadowGround(batches);
+  // Apply the same receiver heights to the baked decals once at load time.
+  // Static sites include runoff below the road and banks beside the course.
+  for(const batch of [batches.shadows,batches.shade]){
+    if(!batch)continue;
+    const p=batch.pos;
+    const flat=track.centerline[0].baseY===undefined;
+    for(let i=0;i<p.length;i+=3){
+      const y=shadowGround.height(p[i],p[i+2],p[i+1])+.006;
+      // A broad tree patch can cross asphalt between two grass endpoints.
+      p[i+1]=flat?Math.max(p[i+1],y):y;
+    }
+  }
   const meshes={};
   for(const [key,batch] of Object.entries(batches)) {
     if(batch instanceof Batch) meshes[key]=batch.finish(scene,id==='eifel');
   }
   const weather=bindWeather(scene,meshes);
-  return {...track,...weather,occluders:batches.occluders,dispose(){
+  return {...track,...weather,occluders:batches.occluders,shadowGround,sunDirection:batches.sun,dispose(){
     weather.dispose();
     for(const mesh of Object.values(meshes)){
       mesh.removeFromParent();

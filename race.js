@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {CARS} from './cars.js'
 import {loadVehicle,finishes,contactShadow,ghostFinish,placeOnRoad} from './vehicle-view.js'
+import {sunShadow,rivalSunStrength} from './vehicle-shadow.js'
 import {silhouette} from './driving.js'
 import {remoteExterior} from './ai-view.js'
 import {lapTime} from './session.js'
@@ -24,7 +25,8 @@ class Rival{
   constructor(view,spec,color){
     this.view=view;this.spec=spec
     view.paint(color);view.driving(true);view.cockpit(false)
-    this.shadow=contactShadow()
+    this.shadow=contactShadow(spec,view.wheelCenters)
+    this.sun=sunShadow(view,{rigid:true,anchor:this.shadow})
     this.ride=new Suspension(spec,view.wheelCenters)
     this.far=remoteExterior(view,color)
     // Preserve the close-range pass-through silhouette independently of LOD.
@@ -60,7 +62,7 @@ class Rival{
     this.mirror(false)
     if(this.view.root.visible)this.view.pose(this.pose,this.ride)
   }
-  update(time,dt,car,other,track,racing,fraction){
+  update(time,dt,car,other,track,racing,fraction,economy){
     const p=this.pose,sample=this.motion.sample(time)
     const solid=racing&&this.contact?.active&&!this.last.finished
     const projected=solid?this.contact.display(sample,car,fraction):sample
@@ -74,7 +76,8 @@ class Rival{
     this.ghost.visible=opacity>0
     this.ghost.material.opacity=opacity
     this.mirror(false)
-    this.shadow.material.opacity=this.ghost.visible?.28:1
+    p.wetness=car.wetness
+    this.shadow.material.opacity=this.ghost.visible?.28:p.wetness?.54:.76
     // Keep the reconstructed ride and mirror shell current even when the
     // screen camera faces away. Switching views never samples motion twice.
     this.ride.follow(track,p,dt)
@@ -82,6 +85,8 @@ class Rival{
     this.far.material[2].color.setHex(p.braking?0xff3023:0xad0610)
     placeOnRoad(shell,p,this.ride.road,.008+this.ride.heave,this.ride)
     this.shadow.pose(p,this.ride,track)
+    p.road=this.ride.road
+    this.sun.pose(p,track,shell,this.ghost.visible?0:rivalSunStrength(distSq,economy))
     // The grid is much narrower than a map dot. Use hollow rings when
     // markers overlap so both opponents and the local car stay visible.
     const packed=other&&(p.x-other.pose.x)**2+(p.z-other.pose.z)**2<this.dotGapSq
@@ -96,6 +101,7 @@ class Rival{
   }
   dispose(){
     this.marker?.setAttribute('hidden','')
+    this.sun.dispose()
     this.view.dispose()
     this.shadow.material.map.dispose()
     for(const m of [this.shadow,this.far,this.ghost]){
@@ -254,7 +260,7 @@ export class Race{
   update(player,fraction,dt){
     let other
     for(const {car} of this.rivals.values()){
-      car.update(this.time,dt,player,other,this.world.track,!this.game.trial.raceFinished,fraction)
+      car.update(this.time,dt,player,other,this.world.track,!this.game.trial.raceFinished,fraction,this.world.economy)
       other=car
     }
   }
