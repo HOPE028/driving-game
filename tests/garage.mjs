@@ -1,4 +1,24 @@
 import assert from 'node:assert/strict'
+import {CARS} from '../cars.js'
+import {garageStats} from '../garage-stats.js'
+
+async function checkStats(page,spec){
+  const stats=garageStats(spec)
+  const rows=await page.locator('.stats').getByRole('meter').evaluateAll(meters=>meters.map(row=>{
+    const number=row.querySelector('strong'),bar=row.querySelector('i')
+    return {
+      id:number.id,value:number.textContent,score:Number(row.ariaValueNow),
+      width:parseFloat(getComputedStyle(bar).width),fill:parseFloat(getComputedStyle(bar,'::before').width)
+    }
+  }))
+  assert.deepEqual(rows.map(row=>row.id),Object.keys(stats))
+  for(const row of rows){
+    const {value,percent}=stats[row.id]
+    assert.equal(row.value,String(value))
+    assert.equal(row.score,Math.round(percent))
+    assert.ok(row.width>0&&Math.abs(row.fill-row.width*percent/100)<1,spec.id+' '+row.id)
+  }
+}
 
 // Fresh desktop page. Enter should follow each link without starting a drive.
 export async function garageLinksTest(page){
@@ -146,11 +166,14 @@ export async function garageTest(page,{cycles=2,output}={}){
   const shot=id=>output&&page.screenshot({path:output+'/'+id+'.png'})
   const resources={}
   const count=await page.locator('#cars option').count()
+  assert.equal(count,CARS.length)
+  await checkStats(page,CARS[0])
   for(let round=0;round<cycles;round++){
     for(let i=1;i<=count;i++){
       await page.click('#nextCar')
       await page.waitForSelector('#drive',{timeout:60000})
       assert.equal(await page.inputValue('#cars'),String(i%count))
+      await checkStats(page,CARS[i%count])
       const id=await page.evaluate(()=>currentCar.car.spec.id)
       const paint=(i+2)%7
       if(!round){

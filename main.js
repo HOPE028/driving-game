@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {CARS} from './cars.js'
+import {garageStats} from './garage-stats.js'
 import {MotorAudio} from './audio.js'
 import {Hardware} from './controls.js'
 import {LookBehind} from './look-behind.js'
@@ -182,9 +183,20 @@ async function downloadCar(spec){
     return {data}
   }
 }
+function showStats(spec){
+  for(const [id,{value,percent}] of Object.entries(garageStats(spec))){
+    label(id,value)
+    const row=el(id).closest('[role=meter]')
+    row.style.setProperty('--level',percent+'%')
+    row.setAttribute('aria-valuenow',Math.round(percent))
+    row.setAttribute('aria-valuetext',Math.round(percent)+'% of garage best')
+  }
+}
 async function chooseCar(index,download){
   const spec=CARS[index]||CARS[0]
   if(game?.car.spec===spec)return
+  // The loading screen hides the picker and drops keyboard focus.
+  const picker=document.querySelector('.picker :focus')
   setMode('loading')
   el('loadError').hidden=true
   let next
@@ -203,6 +215,7 @@ async function chooseCar(index,download){
     label('loadError','Could not load '+spec.displayName+'. Check your connection and retry.')
     el('loadError').hidden=false
     setMode('garage')
+    picker?.focus()
     return
   }
   if(game){
@@ -214,7 +227,7 @@ async function chooseCar(index,download){
   el('cars').value=prefs.car
   label('make',spec.name.split(' ')[0].toUpperCase())
   label('chassis',spec.chassis);label('year',spec.year)
-  label('power',spec.horsepower);label('torque',spec.torqueLabel??spec.torqueNm);label('top',spec.topSpeedLabel??spec.topSpeedKph)
+  showStats(spec)
   label('mechanical',spec.engine+'   ·   '+spec.drivetrain+'   ·   '+spec.gearRatios.length+'-speed '+spec.transmission)
   label('carNumber',String(prefs.car+1).padStart(2,'0')+' / '+String(CARS.length).padStart(2,'0'))
   const nismo=spec.id==='r35'
@@ -224,6 +237,7 @@ async function chooseCar(index,download){
   game=new Driving(world,view,spec,sound,notify)
   paint(prefs.paints[spec.id]);applySettings()
   warmup()
+  picker?.focus()
 }
 function warmup(){
   // Warm the road and smoke programs under the loading screen. Switching
@@ -490,6 +504,10 @@ function inputs(){
     el('swatches').append(b)
   }
   el('cars').hidden=CARS.length===1
+  // Leave the native selection keys and Space on the arrow buttons intact.
+  document.querySelector('.picker').onkeydown=e=>{
+    if(e.code==='Space'||e.code.startsWith('Arrow'))e.stopPropagation()
+  }
   CARS.forEach((c,i)=>el('cars').add(new Option(c.name,i)))
   el('cars').onchange=e=>chooseCar(+e.target.value)
   el('prevCar').onclick=()=>chooseCar((prefs.car+CARS.length-1)%CARS.length)

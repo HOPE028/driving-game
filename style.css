@@ -41,7 +41,7 @@ header{top:var(--gutter)}
 .brand{display:flex;align-items:center;font:1000 clamp(24px,2.35vw,48px)/.87 "Arial Black","Helvetica Neue",sans-serif;letter-spacing:-.065em;transform:skew(-15deg) scaleX(1.14);transform-origin:left}
 .brand i,.lap i{display:block;background:var(--red);width:.248em;height:.76em;margin-right:.58em;box-shadow:.35em 0 var(--red);transform:skew(-5deg)}
 .divider{width:1px;height:23px;background:#ffffff45;margin:0 24px 0 clamp(36px,3.55vw,78px)}
-.small,.eyebrow,.stats small,.lap,.record,.indicators,.telemetry{font-size:clamp(11px,.87vw,15px);font-weight:600;text-transform:uppercase;letter-spacing:.15em}
+.small,.eyebrow,.lap,.record,.indicators,.telemetry{font-size:clamp(11px,.87vw,15px);font-weight:600;text-transform:uppercase;letter-spacing:.15em}
 .mode{color:#d0d5dc}
 .free{pointer-events:auto;margin-left:14px;padding:4px 7px;border:1px solid #75f4d066;border-radius:4px;background:#75f4d015;color:#96f5d9;font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;white-space:nowrap}
 .repo{margin-left:auto;display:flex;align-items:center;white-space:nowrap;border:1px solid #ffffff38;border-radius:5px;background:#0c142466}
@@ -58,16 +58,31 @@ nav button{border-radius:5px;min-width:40px;height:42px}
 .eyebrow{font-size:max(12px,1.02vw);display:flex;align-items:center;line-height:1.1;letter-spacing:.19em;color:#bdc5d0}
 #make{color:white;font-weight:750}
 .eyebrow i{height:1em;width:1px;transform:rotate(23deg);margin:0 1em;background:#8693a2}
+/* Keep the comparison rows aligned when switching between badges. */
+.modelTitle{display:flex;flex-direction:column;justify-content:end;min-height:calc(var(--unit)*10.65 + max(13.2px,1.122vw))}
 h1{font:1000 calc(var(--unit)*7.45)/1.02 "Arial Black","Helvetica Neue",Arial,sans-serif;letter-spacing:-.072em;transform:skew(-11deg) scaleX(1.11);transform-origin:left;margin:.085em 0 0 -.03em;background:linear-gradient(177deg,white 36%,#c7d0dd);background-clip:text;color:transparent}
 h1.other{font-size:calc(var(--unit)*4.25);letter-spacing:-.045em;max-width:25vw}
 .nismo{font:bold calc(var(--unit)*2.9)/.78 Arial,sans-serif;letter-spacing:-.06em;transform-origin:left;transform:scaleX(1.23);margin:.04em 0 0 .04em}
 .nismo b{color:var(--red);font-weight:900}
 #cars{margin-top:15px}
-.stats{display:flex;align-items:center;margin-top:calc(var(--unit)*3.05);gap:calc(var(--unit)*1.58);white-space:nowrap}
-.stats div+div{border-left:1px solid #ffffff33;padding-left:calc(var(--unit)*1.58)}
-.stats strong{font-size:max(20px,calc(var(--unit)*1.83));letter-spacing:-.035em;font-weight:600}
-.stats span{font-size:max(11px,calc(var(--unit)*.93));color:#d0d5dd;font-weight:500}
-.stats small{display:block;color:#acb7c6;letter-spacing:.12em;font-size:max(9px,calc(var(--unit)*.73));margin-top:.5em}
+.stats{
+  width:24vw;font-size:clamp(12px,calc(var(--unit)*1.04),20px);line-height:1.1;
+  font-weight:500;color:#e2e8f1;white-space:nowrap;font-variant-numeric:tabular-nums;text-shadow:0 1px 3px #080e19;
+  --space:calc(var(--unit)*.57);--fill:#f7f9fc;
+}
+.stats,.gripRatings{display:grid;gap:var(--space)}
+.stats [role=meter]{display:grid;grid-template-columns:5em 1fr 5.2em;align-items:center;gap:.7em}
+.stats [role=meter] span:last-child{text-align:right;font-size:.85em}
+.stats strong{color:white;font-size:1.4em;font-weight:700;letter-spacing:-.025em}
+.stats i{height:.4em;background:#354150;transform:skew(-18deg)}
+.stats i::before{content:"";display:block;width:var(--level);height:100%;background:var(--fill)}
+.gripRatings{--fill:#ff6068}
+#gripLabel,#statScale{font-size:max(11px,.82em);color:#d6dfeb;margin-top:.4em}
+#gripLabel{display:flex;align-items:center;gap:.85em;font-weight:650;text-transform:uppercase;letter-spacing:.1em}
+#gripLabel::after{content:"";height:1px;flex:1;background:#ffffff40}
+@media(forced-colors:active){
+  .stats i{forced-color-adjust:none;background:Canvas;outline:1px solid CanvasText;--fill:CanvasText}
+}
 #paint{margin-top:calc(var(--unit)*3.35)}
 .paintTitle{display:flex;align-items:center;gap:1em}
 .paintTitle .small{color:var(--muted);font-size:max(10px,.8vw)}
@@ -97,6 +112,14 @@ footer{bottom:calc(var(--gutter)*1.15);border-top:1px solid #ffffff36;padding-to
 @media(max-aspect-ratio:11/10){
   #visitChoice{width:100%;top:calc(61dvh - var(--gutter));transform:translateY(-100%)}
 }
+@media(max-width:560px) and (max-aspect-ratio:11/10){
+  #visitChoice{top:60.5dvh}
+}
+@media(max-width:640px) and (min-aspect-ratio:11/10){
+  #visitChoice{width:60%;line-height:1.25}
+}
+/* Give a failed car swap priority. Settings still offers the privacy choice. */
+#garage:has(#loadError:not([hidden])) #visitChoice{display:none}
 .map{width:clamp(64px,6vw,140px);height:clamp(40px,7.6vh,108px);overflow:visible}
 .map circle{fill:#ff313b}
 .course>span{display:flex;align-items:center;gap:11px;font-size:clamp(18px,1.61vw,32px);font-weight:600;letter-spacing:-.03em}
@@ -310,17 +333,16 @@ nav .soundControl [popovertarget]{border-radius:0 5px 5px 0;min-width:28px;width
 @media(max-width:980px){
   :root{--side:4.4vw}
   #tips{display:none}
-  .stats{gap:1vw}.stats div+div{padding-left:1vw}
-  .stats strong{font-size:18px}
+  .stats{width:25vw;font-size:11px}
   #swatches{gap:10px}
   #swatches button{width:20px}
   #weather{margin-left:1vw}
   .primary{min-width:155px}
 }
 @media(max-aspect-ratio:11/10){
+  #garage{background:linear-gradient(#070a10d9,transparent 45%,transparent 58%,#05080de8)}
   #details{top:14%;transform:none;width:91vw;--unit:min(1.14vw,.88vh)}
-  .stats{position:absolute;right:0;top:0;gap:2vw}
-  .stats div+div{padding-left:2vw}
+  .stats{position:absolute;right:0;top:0;width:42vw}
   #paint{position:absolute;top:53dvh;left:0;width:100%;display:flex;align-items:center;flex-direction:column;gap:7px}
   #swatches{gap:15px}
   #swatches button{width:25px}
@@ -365,9 +387,6 @@ nav .soundControl [popovertarget]{border-radius:0 5px 5px 0;min-width:28px;width
 @media(max-width:640px){
   nav{gap:2px}nav button{min-width:32px;padding:4px}
   #details{top:13%;--unit:1.37vw}
-  .stats{position:static;margin-top:14px;gap:18px}
-  .stats div+div{padding-left:18px}
-  .stats small{margin-top:3px}
   #paint{top:52.5dvh}
   #drive{width:100%;height:48px;min-height:44px}
   .course>span{font-size:15px;gap:7px}
@@ -385,9 +404,7 @@ nav .soundControl [popovertarget]{border-radius:0 5px 5px 0;min-width:28px;width
 @media(max-height:550px) and (orientation:landscape){
   :root{--gutter:3vh}
   #orbitHint,#tips{display:none}
-  .stats strong{font-size:16px}
   .eyebrow{font-size:10px}
-  .stats small{font-size:8px}
   #paint{margin-top:4vh}
   #swatches button{width:16px}
   #swatches{gap:10px;margin-top:12px}
@@ -410,7 +427,12 @@ h1.other{white-space:nowrap;max-width:none;width:max-content;font-size:calc(var(
 #carNumber{font-size:.86em;font-variant-numeric:tabular-nums;color:#b0c0d6}
 #cars{position:absolute;inset:0;width:100%;margin:0;opacity:0}
 #cars option{color:white;background:#141e2e}
-#loadError{color:#ff937c;font-size:13px}
+/* Keep the last loaded car's stats and controls in place if a swap fails. */
+#loadError{
+  position:absolute;left:62%;top:calc(var(--gutter) + 46px);transform:translateX(-50%);
+  width:max-content;max-width:54vw;margin:0;padding:8px 12px;border-radius:4px;
+  background:#120e13ed;color:#ffac98;font-size:13px;text-align:center;
+}
 #details .stats{margin-top:calc(var(--unit)*2)}
 #paint{margin-top:calc(var(--unit)*2.2)}
 #multiplayer{font-weight:650;background:#111e2c91;border:1px solid #ffffff52;border-radius:3px;height:clamp(56px,7.8vh,94px);padding-inline:1.8vw;font-size:clamp(15px,1.16vw,24px)}
@@ -457,6 +479,12 @@ body.racing .time .record,body.racing #hud [data-action="reset"],body.racing #hu
   #paint{margin-top:2.2vh}
   .picker{margin-top:1.8vh}
 }
+@media(max-height:620px) and (min-aspect-ratio:11/10),(min-aspect-ratio:21/9){
+  .stats{--space:.55vh}
+  #paint{margin-top:1.8vh}
+  #swatches{margin-top:1.4vh}
+  .picker button{min-height:32px}
+}
 @media(max-width:845px) and (min-aspect-ratio:11/10){
   footer .map,#weather b{display:none}
   #weather{padding:6px}
@@ -464,6 +492,7 @@ body.racing .time .record,body.racing #hud [data-action="reset"],body.racing #hu
   #drive{min-width:116px;gap:8px;font-size:16px}
 }
 @media(max-aspect-ratio:11/10){
+  #loadError{left:50%;top:43%;max-width:88vw}
   h1.other{font-size:calc(var(--unit)*6)}
   #details{top:12.5%}
   .picker{width:224px;margin-top:1.5vh}
@@ -496,19 +525,25 @@ body.racing .time .record,body.racing #hud [data-action="reset"],body.racing #hu
   #multiplayer,#drive{flex:1 0 45%;font-size:14px;gap:7px}
   #paint{top:51.5dvh}
   #details{top:max(11.5%,84px)}
-  #details .stats strong{font-size:17px}
+  h1.other{font-size:6vw}
   #result{padding:18px}
 }
-/* With two header rows, place specs beside the model name or above the paint controls. */
-@media(max-width:560px) and (max-height:780px) and (max-aspect-ratio:11/10){
-  #details{--unit:min(1.37vw,.75vh,5px)}
-  .stats{position:absolute}
-  @media(max-width:500px){
-    #details .stats{top:calc(51.5dvh - 44px);left:0;justify-content:center;margin:0}
-  }
+@media(max-width:530px) and (max-aspect-ratio:11/10){
+  #details{--unit:1.1vw}
+  .picker,#mechanical{width:42vw}
+  #mechanical{white-space:normal;font-size:10px;text-wrap:balance}
+  #carNumber{display:none}
+  .picker label{font-size:10px;gap:2px}
+  .picker button{min-height:26px}
+  #details .stats{width:46vw;margin-top:0;font-size:10px;--space:3px}
+  .stats [role=meter]{gap:.35em}
+  #gripLabel,#statScale{font-size:10px}
 }
 @media(max-height:550px) and (orientation:landscape){
-  #details{top:45%;--unit:1.3vh}
+  #details{top:48%;--unit:1.3vh}
+  .stats{font-size:clamp(10px,2.8vh,12px);--space:clamp(1px,1.6vh - 4px,5px)}
+  .stats [role=meter]{gap:.4em}
+  #gripLabel,#statScale{font-size:max(10px,.86em);margin-top:.2em}
   #multiplayer,#drive{height:40px}
   .picker{width:194px;margin-top:6px}
   .picker button{min-height:26px}
@@ -516,6 +551,32 @@ body.racing .time .record,body.racing #hud [data-action="reset"],body.racing #hu
   .paintTitle{display:none}
   #swatches{margin-top:3px}
   #mechanical{margin-top:6px}
+}
+@media(max-width:760px) and (min-aspect-ratio:11/10){
+  .stats{font-size:10px;width:25vw}
+  .stats [role=meter]{gap:.25em}
+  #gripLabel,#statScale{font-size:10px}
+  #mechanical{white-space:normal;font-size:10px}
+}
+@media(max-height:410px) and (min-aspect-ratio:11/10){
+  .modelTitle{display:block;min-height:calc(var(--unit)*6 + 11px)}
+  h1,.nismo{display:inline-block;vertical-align:baseline}
+  h1{font-size:calc(var(--unit)*5.4)}
+  .nismo{margin-left:.7em}
+  #mechanical{white-space:normal;font-size:10px;margin-top:3px}
+  #details{top:47%}
+}
+@media(max-width:640px) and (min-aspect-ratio:11/10){
+  .picker{width:27vw}
+  #carNumber{display:none}
+  .picker label{font-size:10px;gap:2px}
+  #swatches{gap:6px}
+}
+@media(max-height:350px) and (min-aspect-ratio:11/10){
+  #mechanical,.eyebrow{display:none}
+  .modelTitle{min-height:calc(var(--unit)*6)}
+  #details{top:48%}
+  #swatches{margin-top:5px}
 }
 
 /* Independent translate and scale keep the existing centering and instrument skew. */

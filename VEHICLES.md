@@ -11,6 +11,14 @@ The garage shows mechanical horsepower (1 hp ≈ 745.7 W), including electric as
 | [Porsche 911 GT3 RS, 992](https://newsroom.porsche.com/dam/jcr%3A1d390f77-93c3-49c0-89c7-634f5f02b26a/S22_3515_en.pdf) | Rear, 7 PDK | 518 | 465 | 8,500 / 9,000 | 296 |
 | [Nissan Silvia S13](https://www.nissan-global.com/EN/HERITAGE_COLLECTION/silvia_ks.html), custom drift build | Rear, 5 MT | 400 | 470 | 7,000 / 7,600 | 255 estimated |
 
+## Reading the garage bars
+
+Each bar starts at zero. A full bar (100) marks the highest value in that row across the current garage. Power, torque and top speed keep their original units and labels. The bars use the numeric game values, including 900 Nm for “900+” and 352 km/h for “350+”.
+
+Handling and braking are **simulated dry-grip ratings**. Handling compares the tires’ baseline cornering grip (`tireMu`). Braking compares their longitudinal grip under braking (`brakeMu`). Each score is the car’s coefficient divided by the highest matching coefficient in `CARS`, multiplied by 100 and rounded. These scores describe game tuning. They don’t measure real-world performance, predict stopping distance or account for speed, downforce, tire temperature or weather.
+
+After adding cars, run `node --test tests/garage-stats.test.js` to check all five scales and display labels. The browser check in [tests/garage.mjs](tests/garage.mjs) cycles through the current garage and compares each rendered bar with the selected car’s data.
+
 ## Power delivery and handling
 
 - The GT-R retains the original US 2024 tuning and [variable torque split](https://www.nissanusa.com/content/dam/Nissan/us/manuals-and-guides/gtr/2024/2024-nissan-gtr-owner-manual.pdf#page=273). Its source mesh depicts a 2023 car.
