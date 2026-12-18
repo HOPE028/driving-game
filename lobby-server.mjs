@@ -19,7 +19,7 @@ const allowed = new Set([
   'vendor/utils/SkeletonUtils.js','vendor/utils/BufferGeometryUtils.js',
   ...['afterfire','audio','audio-nodes','body-damage','cars','circuit','controls','drift-layout','drift-scenery','driving','effects','exhaust','impact-audio','lap-records',
     'layout','camera-controls','main','mobile','motion','multiplayer','optics','physics','race-link','race-relay','race-menu','race','rival-motion','standings','routes','tracks','track-menu','landmarks',
-    'scenery','session','showroom','supplied-car','supplied-s13','supplied-sti','supplied-raptor','raptor-wheels','driver-cabin','supplied-wheels','surface-audio','surface-detail','suspension','tire-plume',
+    'scenery','session','showroom','supplied-car','supplied-s13','supplied-sti','supplied-raptor','raptor-wheels','raptor-mesh','raptor-cabin','driver-cabin','supplied-wheels','surface-audio','surface-detail','suspension','tire-plume',
     'ai-drivers','ai-race','ai-view','rival-detail','cameras','eifel-scenery','eifel','garage-stats',
     'driving-line','driving-line-plan',
     'stages','stage-road','stage-gravel','aggregate','stage-landscape','stage-surfaces',

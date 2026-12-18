@@ -80,7 +80,10 @@ function dial(model,spec){
   const gauge=new T.Mesh(new T.CircleGeometry(size/2,48),new T.MeshBasicMaterial({map,toneMapped:false}))
   gauge.name='Interior_Gauge'
   gauge.rotation.set(tilt,Math.PI,0)
-  gauge.position.set(x,y,z);model.add(gauge)
+  gauge.position.set(x,y,z)
+  // Clear the steering wheel while keeping the pedals on their own dials.
+  if(spec.id==='raptor')gauge.translateY(.021)
+  model.add(gauge)
   const yellow=spec.id==='laferrari'
   const light=yellow?'#ffcd37':'#171920',ink=yellow?'#151719':'#f8f9ff'
   const limit=Math.ceil(spec.redline/1000)
@@ -217,8 +220,8 @@ export async function loadVehicle(spec,mirrorMap,data,cabinData) {
   const chassis=new T.Group()
   model.add(chassis)
   for(const item of [...model.children])if(item.name.startsWith('Body_')||cabin.includes(item))chassis.add(item)
-  if(spec.id==='r35'||spec.id==='sti'||spec.id==='raptor'){
-    const plate=spec.id==='sti'?makePlate(.484,-2.199):spec.id==='raptor'?makePlate(.584,-2.947):makePlate()
+  if(spec.id==='r35'||spec.id==='sti'){
+    const plate=spec.id==='sti'?makePlate(.484,-2.199):makePlate()
     chassis.add(plate)
     panels.push(plate)
   }

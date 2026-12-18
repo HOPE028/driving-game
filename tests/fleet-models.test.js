@@ -73,8 +73,8 @@ for (const [id, [author, license, sources]] of Object.entries(notices)) {
 for (const [id, author, title, hash] of [
   ['sti', 'iammoney45', '2006 Subaru Impreza WRX STI',
     '8b251847b4c42cd16b12014a3a7425edc6bbf93853fb7b94afbb8f5dd59ea9f1'],
-  ['raptor', 'CMFDesign', '2017 Ford F-150',
-    '09f3f80793f7db9d5157931e92929ff3740256908e7c03c0c223e3c77dc3959c'],
+  ['raptor', 'Samantha Smith', 'Ford Raptor 2017',
+    '8605acce81216b0c7b5af91fc83da4816eb6e42b42ad1de96ee0f9bedb5a3ce4'],
 ]) {
   test(id + ' retains its CC BY source and acknowledges the adaptation', () => {
     const spec = CARS.find(car => car.id === id)

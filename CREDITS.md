@@ -76,7 +76,7 @@ The [cockpit adapter](silvia-cabin.js) selects the dashboard, steering wheel, co
 
 Both source meshes and their in-game adaptations are available under [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/). Redistribution and adaptation, including commercial use, are permitted with attribution. Keep the artist, source, license link and modification notices, indicate further changes and impose no additional restrictions. The license covers the artists’ work. No manufacturer affiliation, endorsement or trademark license is implied.
 
-The files below are unchanged Sketchfab GLBs from the public Objaverse mirror. The artist, title, source and CC BY 4.0 license in each file match the linked Sketchfab listing and API metadata. The game makes the adaptations in memory. The [left-hand-drive cabins](driver-cabin.js), instruments and synthesized sounds are simplified original work for Velocity.
+The files below are unchanged Sketchfab GLBs from the public Objaverse mirror. The artist, title, source and CC BY 4.0 license in each file match the linked Sketchfab listing and API metadata. The game makes the adaptations in memory. Velocity supplies the [STI cockpit](driver-cabin.js), live instrument displays and synthesized sounds. The Raptor uses its imported cabin.
 
 ### Subaru
 
@@ -86,9 +86,9 @@ The [STI rig](supplied-sti.js) fits the shell, tires and gold wheels to the US s
 
 ### Ford
 
-[2017 Ford F-150](https://sketchfab.com/3d-models/2017-ford-f-150-0394d802935641b8891478e08d771774) by [CMFDesign](https://sketchfab.com/CMFDesign), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The [artist's description](https://api.sketchfab.com/v3/models/0394d802935641b8891478e08d771774) identifies a TinkerCAD replica of the standard pickup. [Source download](https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-113/0394d802935641b8891478e08d771774.glb) · [models/f150.glb](models/f150.glb) · SHA-256 `09f3f80793f7db9d5157931e92929ff3740256908e7c03c0c223e3c77dc3959c`.
+[Ford Raptor 2017](https://sketchfab.com/3d-models/ford-raptor-2017-890b926aea88487c9c72baae844ae736) by [Samantha Smith](https://sketchfab.com/Samantha_Smith), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The [Sketchfab listing](https://api.sketchfab.com/v3/models/890b926aea88487c9c72baae844ae736) identifies the F-150 Raptor and names no earlier source. [Source download](https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-045/890b926aea88487c9c72baae844ae736.glb) · [models/raptor.glb](models/raptor.glb) · SHA-256 `8605acce81216b0c7b5af91fc83da4816eb6e42b42ad1de96ee0f9bedb5a3ce4`.
 
-The [Raptor SuperCrew conversion](supplied-raptor.js) is Velocity's interpretation of the 2017 off-road trim. It retains the cab, bed and body panels, reshapes the wheel openings, fits the track, wheelbase and ride height, and replaces stock trim and running gear. [Ford’s design notes](https://media.ford.com/content/dam/fordmedia/North%20America/US/2016/12/05/2017-Ford%20F-150-Raptor-Key-Messages.pdf#page=2) informed the flares, fender and hood vents, grille, tailgate lettering, bumpers, skid plate, clearance lights and dual exhaust. New [17-inch wheels and all-terrain tires](raptor-wheels.js), brakes, windows, mirrors, paint, lights, damage and suspension motion complete the playable truck. The body proportions and trim are approximate.
+The model has short rear doors and a 3.41 m wheelbase at the scale of the 2017 SuperCab. The [runtime rig](supplied-raptor.js) aligns the original panels, grille, badges, bed, lamps and exhausts, assigns paint and trim finishes, applies Velocity plates and enables braking lights and impact damage. Both axles use the [imported wheel and brake assembly](raptor-wheels.js) with steering, spin and independent suspension travel. The [cockpit](raptor-cabin.js) uses the model’s dashboard, steering wheel and mirrors with live instruments, mirror views and a center display.
 
 ## Simulation references
 

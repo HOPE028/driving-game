@@ -99,7 +99,7 @@ export function mirrorGlass(mesh,tex,side){
   mesh.material=new T.MeshBasicMaterial({map:tex,color:0xc0cede,side:T.DoubleSide})
 }
 
-export function makePlate(y=.53,z=-2.341){
+export function plateTexture(){
   const canvas=document.createElement('canvas')
   canvas.width=512;canvas.height=166
   const ctx=canvas.getContext('2d')
@@ -108,6 +108,11 @@ export function makePlate(y=.53,z=-2.341){
   ctx.fillRect(64,40,24,86);ctx.fillRect(98,40,24,86)
   ctx.fillStyle='#edf1f9';ctx.font='900 119px "Arial Black",Arial';ctx.fillText('VELOCITY',137,128,315)
   const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace
+  return map
+}
+
+export function makePlate(y=.53,z=-2.341){
+  const map=plateTexture()
   // The plate shares the bumper's coordinates and can crease with it.
   const geometry=new T.PlaneGeometry(.36,.117,12,4).rotateY(Math.PI).translate(0,y,z)
   const plate=new T.Mesh(geometry,new T.MeshBasicMaterial({map}))

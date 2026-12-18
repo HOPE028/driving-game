@@ -12,7 +12,7 @@ const exterior = {
     'Headlight','headlight_pl','headlight_chrome','blinker_glass','Tail','logo_panel.005',
     'logo_chrome','number_pl','number_tex'],
   sti: ['Paint','Plastic','LampCover','Tail','BrushedMetal','Headlight','Reflectors','TurnSignal'],
-  raptor: ['Paint','Trim','Graphite','Steel','Amber','Headlight','Brake','Tail']
+  raptor: ['Paint','Trim','Graphite','Steel','Amber','Headlight','LampCover','Brake','Tail','Steps','Plate']
 }
 
 // Half-width to keep clear at the doors, measured against the inside

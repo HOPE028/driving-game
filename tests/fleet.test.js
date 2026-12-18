@@ -62,7 +62,7 @@ for (const [id, wheels, speeds, to100, to200, vmax] of [
   })
 }
 
-for (const [spec, front, mph, feet] of [[specs.sti, .41, 60, 108], [specs.raptor, .31, 70, 212]]) {
+for (const [spec, front, mph, feet] of [[specs.sti, .41, 60, 108], [specs.raptor, .31, 70, 206]]) {
   test(spec.id + ' biases drive rearward on tarmac and can split it evenly on gravel', () => {
     const car = new Vehicle(spec)
     assert.equal(engineTorque(spec, spec.torqueRpm[0]), spec.torqueNm)
@@ -108,14 +108,14 @@ test('Raptor reaches its governor in sixth and can cruise through tenth', () => 
     peak = Math.max(peak, car.frontShare)
   }
   assert.ok(peak > .45)
-  assert.ok(Math.abs(to60 - 5.1) < .25)
+  assert.ok(Math.abs(to60 - 5.0) < .25)
   assert.deepEqual([...gears], [1, 2, 3, 4, 5, 6])
-  assert.ok(car.speed * 3.6 > 173 && car.speed * 3.6 <= 174)
+  assert.ok(car.speed * 3.6 > 171 && car.speed * 3.6 <= 172)
   while (car.gear < 10) {
     const rpm = car.rpm
     assert.ok(car.shift(1))
     for (let tick = 0; tick < 2 / dt; tick++) car.step(dt, gas)
-    assert.ok(car.rpm < rpm && car.speed * 3.6 > 173)
+    assert.ok(car.rpm < rpm && car.speed * 3.6 > 171)
   }
   assert.equal(car.shift(1), false)
 })

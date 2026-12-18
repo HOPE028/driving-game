@@ -1,17 +1,16 @@
-// Original left-hand-drive interior for exterior-only source models.
+// Original left-hand-drive interior for the exterior-only STI.
 // Bake the small trim pieces together for a single draw per finish.
 import * as T from 'three'
 import {mergeGeometries} from './vendor/utils/BufferGeometryUtils.js'
 import {mirrorUV} from './optics.js'
 
 export function driverCabin(model,spec){
-  const truck=spec.id==='raptor'
   const [ex,ey,ez]=spec.eye,x=-ex
   const y=ey-.36,z=-ez+.53
   model.userData.steering=[x,y+.078,z-.05,.29]
   model.userData.dial=[x,y+.099,z+.197,.16,.124]
   const parts=new Map()
-  const rubber=0x17191e,trim=0x2d3039,metal=0x858b94,accent=truck?0xc05224:0x203a7c
+  const rubber=0x17191e,trim=0x2d3039,metal=0x858b94,accent=0x203a7c
   function put(g,color,steer=false){
     const key=(steer?'Steer_':'Interior_')+color
     if(!parts.has(key))parts.set(key,{color,geometry:[]})
@@ -21,13 +20,13 @@ export function driverCabin(model,spec){
   function box(color,w,h,d,a,b,c,angle=0){
     put(new T.BoxGeometry(w,h,d).rotateX(angle).translate(a,b,c),color)
   }
-  const half=spec.width*(truck?.409:.44)
+  const half=spec.width*.44
   box(trim,2*half,.325,.36,0,y-.093,z+.425)
   box(rubber,2*half,.066,.38,0,y+.085,z+.417,.06)
   box(trim,2*half,.08,1.92,0,y-.41,z-.45)
   for(const side of [-1,1]){
-    box(rubber,.063,.45,1.86,side*half,y-(truck?.31:.15),z-.48)
-    box(metal,.041,.015,.92,side*(half-.04),y+(truck?-.14:.015),z-.17)
+    box(rubber,.063,.45,1.86,side*half,y-.15,z-.48)
+    box(metal,.041,.015,.92,side*(half-.04),y+.015,z-.17)
     box(trim,.42,.56,.15,side*x,y-.07,z-.81,-.16)
     box(accent,.28,.47,.06,side*x,y-.06,z-.747,-.16)
     box(rubber,.24,.185,.135,side*x,y+.266,z-.854)

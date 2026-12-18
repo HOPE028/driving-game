@@ -8,7 +8,7 @@ import {registerHooks} from 'node:module'
 import {CARS} from '../cars.js'
 import {layoutFor} from '../layout.js'
 import {AIField} from '../ai-drivers.js'
-import {PerspectiveCamera} from '../vendor/three.core.min.js'
+import {Box3,PerspectiveCamera,Raycaster,Vector3} from '../vendor/three.core.min.js'
 import {createShadowGround} from '../shadow-ground.js'
 
 registerHooks({resolve(id,context,next){
@@ -33,6 +33,38 @@ async function modelData(path){
   const file=await readFile(new URL('../'+path,import.meta.url))
   return file.buffer.slice(file.byteOffset,file.byteOffset+file.byteLength)
 }
+
+test('Raptor tires roll on the ground and the imported cab has a clear driver view',async t=>{
+  const spec=CARS.find(s=>s.id==='raptor')
+  const view=await loadVehicle(spec,null,await modelData(spec.model))
+  t.after(()=>view.dispose())
+  const part=name=>view.model.getObjectByName(name)
+  for(const corner of ['FL','FR','RL','RR']){
+    const hub=part('Hub'+corner),wheel=part('Wheel'+corner)
+    const tire=part(wheel.name+'_Tire'),brake=part(wheel.name+'_Caliper')
+    assert.equal(brake.parent,hub)
+    assert.equal(tire.parent,wheel)
+    assert.equal(Math.abs(hub.position.z),spec.wheelbase/2)
+    assert.equal(Math.abs(hub.position.x),spec.trackWidth/2)
+    for(let i=0;i<24;i++){
+      wheel.rotation.x=i*Math.PI/12
+      const bounds=new Box3().setFromObject(tire,true)
+      assert.ok(Math.abs(bounds.min.y)<.002,corner+' tread height')
+      assert.ok(Math.abs(bounds.max.x-bounds.min.x-.315)<.005,corner+' tire width')
+    }
+  }
+  view.driving(true)
+  view.cockpit(true)
+  view.root.updateMatrixWorld(true)
+  const eye=new Vector3(...spec.eye)
+  const visible=[]
+  view.root.traverseVisible(m=>{if(m.isMesh&&!m.material.transparent)visible.push(m)})
+  const firstHit=direction=>new Raycaster(eye,direction.normalize(),.035,3)
+    .intersectObjects(visible,false)[0]?.object
+  assert.equal(firstHit(new Vector3(0,0,-1)),undefined)
+  const gauge=part('Interior_Gauge')
+  assert.equal(firstHit(gauge.getWorldPosition(new Vector3()).sub(eye)),gauge)
+})
 
 function snapshot(view){
   const arrays=[]

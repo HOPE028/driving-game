@@ -11,7 +11,7 @@ The garage shows mechanical horsepower (1 hp ≈ 745.7 W), including electric as
 | [Porsche 911 GT3 RS, 992](https://newsroom.porsche.com/dam/jcr%3A1d390f77-93c3-49c0-89c7-634f5f02b26a/S22_3515_en.pdf) | Rear, 7 PDK | 518 | 465 | 8,500 / 9,000 | 296 |
 | [Nissan Silvia S13](https://www.nissan-global.com/EN/HERITAGE_COLLECTION/silvia_ks.html), custom drift build | Rear, 5 MT | 400 | 470 | 7,000 / 7,600 | 255 estimated |
 | [Subaru Impreza WRX STI, 2006 US](https://www.auto-brochures.com/makes/Subaru/Impreza/Subaru_US%20Impreza_2006.pdf#page=22) | AWD, 6 MT | 300 | 407 | 6,000 / 7,000 | 250 estimated |
-| [Ford F-150 Raptor SuperCrew, 2017 US](https://www.caranddriver.com/reviews/a15100298/2017-ford-f-150-raptor-crew-cab-test-review/) | 4WD, 10 AT | 450 | 691 | 5,000 / 6,000 estimated | 174 governed |
+| [Ford F-150 Raptor SuperCab, 2017 US](https://www.caranddriver.com/reviews/a15097031/2017-ford-f-150-raptor-supercab-test-review/) | 4WD, 10 AT | 450 | 691 | 5,000 / 6,000 estimated | 172 governed |
 
 ## Reading the garage bars
 
@@ -31,7 +31,7 @@ After adding cars, run `node --test tests/garage-stats.test.js` to check all fiv
 - The 1992 Silvia uses the S13's 2.475 m wheelbase and a front-mounted [2.0 L SR20-series engine](https://www.nissan-global.com/EN/HERITAGE_COLLECTION/silvia_qs.html). The 1.471 m track and 0.301 m tire radius match the imported model. The 1,220 kg mass, even weight distribution, 4.14 final drive and 34° steering lock are custom game settings. The turbo four holds peak torque from 4,200 to 5,500 rpm. You can let the game shift the five-speed or change gears yourself. Listen for the turbo venting as the clutch cuts drive.
 - The STI uses the US brochure's 3,351 lb (1,520 kg) curb weight, 2.54 m wheelbase and 225/45 R17 tires. The simulation assumes a loaded radius of 0.312 m and averages the two tracks at 1.493 m. Its 2.5 L turbo flat-four peaks at 300 lb-ft (407 Nm) at 4,000 rpm. [Cars101](https://cars101.com/subaru/impreza/wrxsti2006.html) lists the six forward ratios, reverse, 3.90 final drive and 7,000 rpm redline.
 - [MotorTrend's 2006 road test](https://www.motortrend.com/reviews/2006-mitsubishi-evolution-ix-vs-subaru-wrx-sti-comparison-test-review) supplies the STI's 58/42 weight balance. The center differential starts at 41% front torque and can send up to 50% forward as the rear tires run out of grip. The game models automatic operation. The suspension is softer than the GT-R's and the spinning rear tires retain a little more cornering force on gravel. Deliberate first-gear drift launches trade some rear thrust for wheelspin while retaining AWD.
-- The Raptor uses the [SuperCrew dimensions](https://cdn.dealereprocess.org/cdn/brochures/ford/2017-f150.pdf#page=30), [front and rear tracks](https://www.f150hub.com/trucks/2nd-gen-raptor.html) and Car and Driver's 5,924 lb (2,687 kg) test weight. Its twin-turbo V6 reaches 510 lb-ft at 3,500 rpm. The [10R80 ratios](https://www.blueovaltrucks.com/tech-articles/ford-10r80-10-speed-automatic-transmission/) drive [4.10 axles and 315/70 R17 tires](https://www.fordservicecontent.com/Ford_Content/Catalog/owner_information/2017-Ford-F-150-Raptor-Supplement-version-1_su_EN-US-EN-US_10_2016.pdf#page=8). At full throttle the 108 mph governor intervenes in sixth. Manual shifts can reach tenth.
+- The Raptor uses the [SuperCab dimensions](https://www.caranddriver.com/reviews/a15097031/2017-ford-f-150-raptor-supercab-test-review/), [front and rear tracks](https://www.f150hub.com/trucks/2nd-gen-raptor.html) and Car and Driver's 5,696 lb (2,584 kg) test weight. Its twin-turbo V6 reaches 510 lb-ft at 3,500 rpm. The [10R80 ratios](https://www.blueovaltrucks.com/tech-articles/ford-10r80-10-speed-automatic-transmission/) drive [4.10 axles and 315/70 R17 tires](https://www.fordservicecontent.com/Ford_Content/Catalog/owner_information/2017-Ford-F-150-Raptor-Supplement-version-1_su_EN-US-EN-US_10_2016.pdf#page=8). At full throttle the 107 mph governor intervenes in sixth. Manual shifts can reach tenth.
 - The Raptor approximates automatic four-wheel drive with an estimated 31–50% front torque share. Other estimates include a 56% front weight bias, 0.425 m rolling radius and 6,000 rpm limiter. The truck has softer springs, less paved braking grip and more lateral grip from spinning tires on gravel. Speed-sensitive steering requests less lateral acceleration to help the long wheelbase through loose turns.
 
 On stages that support tire fitment, the STI uses winter tires on snow (1.06 times the stage grip). The Raptor's all-terrain tires use 1.12 on dirt and 1.10 on snow. These are game estimates. The multipliers leave paved circuits and their gravel traps unchanged.
@@ -65,10 +65,10 @@ The STI and Raptor use original synthesized profiles. A delay between the STI's 
 | GT3 RS | 3.2 / 10.6 | 3.34 / 10.29 |
 | Silvia S13 Drift | Custom tune | 3.79 / 10.98 |
 | Impreza WRX STI | See mph figures below | 4.76 / 19.83 |
-| F-150 Raptor SuperCrew | See mph figures below | 5.31 / above governor |
+| F-150 Raptor SuperCab | See mph figures below | 5.25 / above governor |
 
 MotorTrend measured 4.5 s to 60 mph and 12.1 s to 100 mph for the STI. The simulation takes 4.52 s and 11.92 s respectively. Its 60–0 mph stop takes 33.0 m on dry asphalt, close to the measured 108 ft (32.9 m), and 42.8 m on gravel.
 
-Car and Driver measured 5.1 s to 60 mph and a 212 ft stop from 70 mph in the Raptor. The simulation takes 5.01 s and 213 ft (64.8 m) on dry asphalt. The same stop takes 81.3 m on gravel.
+Car and Driver measured 5.0 s to 60 mph and a 206 ft stop from 70 mph in the Raptor SuperCab. The simulation takes 4.96 s and 206 ft (62.9 m) on dry asphalt. The same stop takes 79.1 m on gravel.
 
 The optional `fleetAudioTest(page)` in [tests/fleet-audio.mjs](tests/fleet-audio.mjs) renders both views offline on a Playwright page at the game URL. It switches cars in one audio graph and checks firing pitch, peak level and rising volume through the rev range.
