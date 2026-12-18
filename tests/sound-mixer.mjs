@@ -100,6 +100,8 @@ export async function soundControlsTest(page) {
   assert.equal(await page.isVisible('#pausePanel'), false)
   await page.keyboard.press('Escape')
   await page.click('#pausePanel [data-open=settings]')
+  await page.click('#audioTab')
+  assert.ok(await slider('master').isVisible())
   assert.equal(await slider('master').inputValue(), adjusted)
   assert.equal(await slider('music').inputValue(), '0')
   assert.equal(await slider('weather').inputValue(), '0')

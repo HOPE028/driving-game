@@ -12,7 +12,7 @@
   #aiRace,#drift,#drive{padding-inline:4px}
 }
 
-#hud:not(.practice) :is(#driftHud,#driftZone,#driftHint,#padOutline),
+#hud:not(.practice) :is(#driftHud,#driftZone,#driftHint,#driftAdvice,#padOutline),
 #hud.practice :is(#lapHud,.distance,#tips){display:none}
 #mapbox #padOutline{
   fill:#ffb0328c;stroke:#ffc35a;stroke-width:1.5px;vector-effect:non-scaling-stroke
@@ -41,6 +41,30 @@
 }
 #driftHint strong{display:block;font-style:italic;font-size:1.18em}
 .mobile #driftHint{bottom:auto;top:calc(var(--base) + 56px)}
+#driftAdvice{
+  position:absolute;right:var(--edge);top:calc(var(--base) + 52px);display:flex;
+  width:268px;border-radius:6px;background:#0a1423eb;border:1px solid #ffb24080
+}
+#driftAdvice button{border-radius:5px;min-height:44px}
+#openAssists{text-align:left;font-size:13px;line-height:1.4;padding:9px 0 9px 11px}
+#openAssists svg,#openAssists strong{color:#ffbe62}
+#openAssists strong{text-decoration:underline;text-underline-offset:2px}
+#dismissAdvice{min-width:40px;align-self:stretch}
+#dismissAdvice svg{width:18px}
+#driftAdvice:not([hidden])~#fps{top:calc(var(--base) + 118px)}
+@media(prefers-reduced-motion:no-preference){
+  #driftAdvice{animation:uiDrop .2s var(--ui-ease)}
+}
+/* Share the space below the toolbar with the launch hint on phones. */
+@media(max-width:1100px),(max-height:550px){
+  #driftAdvice{width:min(240px,37vw);top:calc(var(--base) + 46px)}
+  #openAssists{font-size:12px;padding:6px 0 6px 8px;gap:6px}
+  #openAssists svg{width:17px}
+  .practice #driftAdvice:not([hidden])~#driftHint{
+    top:calc(var(--base) + 46px);bottom:auto;left:max(27.5vw,calc(var(--edge) + 141px));
+    right:calc(var(--edge) + min(240px,37vw) + 8px);width:auto;transform:none
+  }
+}
 @media(max-height:550px),(max-width:900px){
   #driftHud{width:133px}
   #driftHud .chain{font-size:13px}
@@ -52,4 +76,20 @@
 @media(max-height:350px){
   #driftHud .record{font-size:10px}
   .practice #mapbox .map{height:16vh}
+}
+@media(max-width:550px) and (orientation:portrait){
+  /* Keep both cards in flow below the score, even when their text wraps. */
+  #hud.practice{
+    display:grid;align-content:start;grid-template-columns:1fr auto;row-gap:8px;
+    padding:var(--base) var(--edge)
+  }
+  #hud.practice nav,.practice #driftHud,.practice #driftAdvice,.practice #fps,
+  .practice #driftHint,.practice #driftAdvice:not([hidden])~#driftHint{
+    position:static;transform:none
+  }
+  #hud.practice nav{grid-area:1/1/2/-1}
+  .practice #driftHud{grid-area:2/1}
+  .practice #fps{grid-area:2/2}
+  .practice #driftAdvice{grid-area:3/1/4/-1;justify-self:end;width:min(100%,268px)}
+  .practice #driftHint,.practice #driftAdvice:not([hidden])~#driftHint{grid-area:4/1/5/-1;width:100%}
 }

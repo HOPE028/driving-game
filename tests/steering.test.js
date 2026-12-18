@@ -134,3 +134,35 @@ test('coasting into a tight turn at 50 km/h retains rotation without spinning ou
     assert.ok(car.yaw > 80 * degree && car.yaw < 125 * degree)
   }
 })
+
+test('keyboard sensitivity softens taps at different speeds and preserves full input on holds', () => {
+  for (const kph of [20, 100, 180]) for (const steer of [-1, 1]) {
+    const tap = steerResponse => {
+      const car = rolling(gtr, kph)
+      for (let i = 0; i < 12; i++) car.step(dt, { steer, steerResponse })
+      return car
+    }
+    const standard = tap(1), gentle = tap(.25), original = tap(undefined)
+    assert.equal(standard.steering, original.steering)
+    assert.equal(standard.yawRate, original.yawRate)
+    assert.ok(0 < gentle.steering * steer && gentle.steering * steer < standard.steering * steer)
+    assert.ok(Math.abs(gentle.stick * steer - (1 - Math.exp(-7.3 * .25 * .1))) < 1e-10)
+    for (let i = 0; i < 360; i++) gentle.step(dt, { steer, steerResponse:.25 })
+    assert.ok(gentle.stick * steer > .99)
+  }
+})
+
+test('keyboard sensitivity retains the release rate in normal, assisted and manual slide steering', () => {
+  for (const drifting of [false,true]) for (const assisted of [false,true]) {
+    for (const steerResponse of [.25,.5,1]) {
+      const car = rolling(gtr)
+      car.drifting = drifting
+      car.steeringAssist = assisted
+      car.stick = .8
+      // Hold the chassis state fixed to isolate the first tick after keyup.
+      car.steer(dt,0,car.speed,0,1,0,0,steerResponse)
+      const rate = drifting ? (assisted ? 3.2 : 30) : 12
+      assert.ok(Math.abs(car.stick - .8 * Math.exp(-rate * dt)) < 1e-12)
+    }
+  }
+})

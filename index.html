@@ -39,7 +39,7 @@
 }
 </script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23ff313b' d='M1 21L8 3h6L7 21zm9 0 7-18h6l-7 18z'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=drift2">
+<link rel="stylesheet" href="style.css?v=settings1">
 <link rel="stylesheet" href="controls.css?v=combined1">
 <link rel="stylesheet" href="race-menu.css?v=combined1">
 <link rel="stylesheet" href="tracks.css?v=combined1">
@@ -47,11 +47,11 @@
 <link rel="stylesheet" href="pace.css?v=combined1">
 <link rel="stylesheet" href="ai-race.css?v=drift1">
 <link rel="stylesheet" href="mobile.css?v=combined1">
-<link rel="stylesheet" href="drift.css?v=drift1">
+<link rel="stylesheet" href="drift.css?v=settings1">
 <script type="importmap">
 {"imports":{
   "three":"./vendor/three.module.min.js",
-  "./mobile.js":"./mobile.js?v=tilt1",
+  "./mobile.js":"./mobile.js?v=settings1",
   "./standings.js":"./standings.js?v=circuits1",
   "./rival-motion.js":"./rival-motion.js?v=combined1",
   "./race.js":"./race.js?v=rivals2",
@@ -81,7 +81,7 @@
   "./suspension.js":"./suspension.js?v=silvia1",
   "./motion.js":"./motion.js?v=rivals2",
   "./tire-plume.js":"./tire-plume.js?v=combined1",
-  "./physics.js":"./physics.js?v=silvia1",
+  "./physics.js":"./physics.js?v=settings1",
   "./session.js":"./session.js?v=drift2",
   "./drift-layout.js":"./drift-layout.js?v=drift1",
   "./drift-scenery.js":"./drift-scenery.js?v=drift1",
@@ -126,6 +126,7 @@
   <symbol id="gear" viewBox="0 0 24 24"><path d="M4 7h10m4 0h3M3 17h3m4 0h11"/><circle cx="16" cy="7" r="2.4"/><circle cx="8" cy="17" r="2.4"/></symbol>
   <symbol id="keyboard" viewBox="0 0 24 24"><rect x="1" y="5" width="22" height="14" rx="2"/><path d="M5 9h.2m3.3 0h.2m3.2 0h.2m3.3 0h.2m3.3 0h.2M5 12h.2m3.3 0h.2m3.2 0h.2m3.3 0h.2m3.3 0h.2M8 15h8"/></symbol>
   <symbol id="full" viewBox="0 0 24 24"><path d="M3 9V4h5m8 0h5v5m0 6v5h-5m-8 0H3v-5"/></symbol>
+  <symbol id="exitFull" viewBox="0 0 24 24"><path d="M8 4v5H3m18 0h-5V4m0 16v-5h5M3 15h5v5"/></symbol>
   <symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2.3M12 20v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol>
   <symbol id="rain" viewBox="0 0 24 24"><path d="M6 15a4.5 4.5 0 0 1-.5-9A6 6 0 0 1 17 8a4 4 0 0 1 1 7M9 14l-2 5m6-5-3 8m7-8-2 5"/></symbol>
   <symbol id="turn" viewBox="0 0 24 24"><path d="M6 8a10 4 0 1 0 12 0M9 12l4 3.3L9 19"/><path d="M12 5v5"/></symbol>
@@ -221,6 +222,13 @@
   </footer>
 </main>
 <main id="hud">
+  <div id="driftAdvice" hidden>
+    <button id="openAssists" title="Open Assists settings" aria-haspopup="dialog">
+      <svg aria-hidden="true"><use href="#gear"/></svg>
+      <span>For manual drifts, try turning off <strong>Countersteer assist</strong></span>
+    </button>
+    <button id="dismissAdvice" aria-label="Dismiss drift recommendation"><svg aria-hidden="true"><use href="#close"/></svg></button>
+  </div>
   <div class="time" id="driftHud">
     <div class="lap"><i></i>Drift mode</div>
     <div class="chain"><b id="chain">0</b> m <span id="angle">0°</span></div>
@@ -265,6 +273,7 @@
     <button id="rearButton" aria-label="Hold to look behind" aria-pressed="false"><svg aria-hidden="true"><use href="#mirror"/></svg>Rear</button>
     <button data-action="camera" title="Change view (C)" aria-label="Change view"><svg><use href="#cam"/></svg></button>
     <button data-action="reset" title="Reset run (R)" aria-label="Reset run"><svg><use href="#reset"/></svg></button>
+    <button data-full aria-label="Full screen" title="Full screen"><svg><use href="#full"/></svg></button>
     <button id="leaveRace" data-action="garage" title="Leave race (Esc)" aria-label="Leave race" hidden><svg><use href="#close"/></svg></button>
     <button data-action="pause" title="Pause (Esc)" aria-label="Pause"><svg><use href="#pause"/></svg></button>
   </nav>
@@ -481,23 +490,47 @@
     <div id="hardware"></div>
   </section>
   <section id="settingsPanel">
-    <h2>Driving settings</h2>
-    <label>Camera<select id="camera"><option value="chase">Chase</option><option value="cockpit">Cockpit</option><option value="hood">Hood</option><option value="high">High chase</option></select></label>
-    <label>Look behind (hold)<select id="lookBehind"></select></label>
-    <label>Transmission<select id="transmission"><option value="auto">Automatic</option><option value="manual">Manual</option></select></label>
-    <div class="shiftKeys">
-      <label>Shift up<select id="shiftUp"></select></label>
-      <label>Shift down<select id="shiftDown"></select></label>
+    <h2 id="settingsTitle">Driving settings</h2>
+    <div role="tablist" aria-labelledby="settingsTitle">
+      <button role="tab" id="controlsTab" aria-controls="settingsControls" aria-selected="true"><svg aria-hidden="true"><use href="#keyboard"/></svg>Controls</button>
+      <button role="tab" id="assistsTab" aria-controls="settingsAssists" aria-selected="false" tabindex="-1"><svg aria-hidden="true"><use href="#wheel"/></svg>Assists</button>
+      <button role="tab" id="timingTab" aria-controls="settingsTiming" aria-selected="false" tabindex="-1"><svg aria-hidden="true"><use href="#checkered"/></svg>Timing</button>
+      <button role="tab" id="displayTab" aria-controls="settingsDisplay" aria-selected="false" tabindex="-1"><svg aria-hidden="true"><use href="#cam"/></svg>Display</button>
+      <button role="tab" id="audioTab" aria-controls="settingsAudio" aria-selected="false" tabindex="-1"><svg aria-hidden="true"><use href="#sound"/></svg>Audio</button>
     </div>
-    <label>Anti-lock brakes<input type="checkbox" id="abs"></label>
-    <label>Traction control<input type="checkbox" id="tc"></label>
-    <label>Countersteer assist<input type="checkbox" id="steeringAssist" aria-describedby="steeringHelp"></label>
-    <p id="steeringHelp">Turn off to catch slides yourself. If the rear swings left, steer left.</p>
-    <label>Personal best ghost<input type="checkbox" id="ghost"></label>
-    <label>Sector times and live gap<input type="checkbox" id="showPace"></label>
-    <label>Graphics<select id="graphics"><option value="adaptive">Adaptive</option><option value="performance">Performance</option></select></label>
-    <label>Show frame rate<input type="checkbox" id="frameRate"></label>
-    <div id="settingsAudio">
+    <div role="tabpanel" id="settingsControls" aria-labelledby="controlsTab">
+      <label class="sensitivity">Steering sensitivity
+        <input type="range" id="steeringSensitivity" min="25" max="100" step="5" value="100" aria-describedby="sensitivityHelp">
+        <span aria-hidden="true"></span>
+      </label>
+      <p id="sensitivityHelp">Lower values soften taps on A/D and the arrow keys. Hold a key to reach full steering.</p>
+      <label>Transmission<select id="transmission"><option value="auto">Automatic</option><option value="manual">Manual</option></select></label>
+      <div class="shiftKeys">
+        <label>Shift up<select id="shiftUp"></select></label>
+        <label>Shift down<select id="shiftDown"></select></label>
+      </div>
+      <label>Look behind (hold)<select id="lookBehind"></select></label>
+      <p>Choosing a key that’s already assigned swaps the two actions.</p>
+    </div>
+    <div role="tabpanel" id="settingsAssists" aria-labelledby="assistsTab" hidden>
+      <label>Anti-lock brakes<input type="checkbox" id="abs"></label>
+      <label>Traction control<input type="checkbox" id="tc"></label>
+      <label>Countersteer assist<input type="checkbox" id="steeringAssist" aria-describedby="steeringHelp"></label>
+      <p id="steeringHelp">Turn off to catch slides yourself. If the rear swings left, steer left.</p>
+    </div>
+    <div role="tabpanel" id="settingsTiming" aria-labelledby="timingTab" hidden>
+      <label>Personal best ghost<input type="checkbox" id="ghost" aria-describedby="ghostHelp"></label>
+      <p id="ghostHelp">Grass and sand count toward your lap. Driving 3 m backwards along the circuit invalidates it. The fastest lap for each car and weather gets a ghost.</p>
+      <label>Sector times and live gap<input type="checkbox" id="showPace" aria-describedby="paceHelp"></label>
+      <p id="paceHelp">In time trials, a minus sign means you’re ahead of your best lap. Each split compares just that sector. Pause and open Lap times to review this run.</p>
+    </div>
+    <div role="tabpanel" id="settingsDisplay" aria-labelledby="displayTab" hidden>
+      <label>Camera<select id="camera"><option value="chase">Chase</option><option value="cockpit">Cockpit</option><option value="hood">Hood</option><option value="high">High chase</option></select></label>
+      <label>Graphics<select id="graphics" aria-describedby="graphicsHelp"><option value="adaptive">Adaptive</option><option value="performance">Performance</option></select></label>
+      <p id="graphicsHelp">Performance mode reduces resolution and refreshes reflections less often to keep frame times steady on longer runs.</p>
+      <label>Show frame rate<input type="checkbox" id="frameRate"></label>
+    </div>
+    <div role="tabpanel" id="settingsAudio" aria-labelledby="audioTab" hidden>
       <label>Sound mixer<input type="checkbox" id="audio" aria-label="Sound"></label>
       <div id="volumeControls">
         <label>Master<input type="range" name="master" value="80"><span aria-hidden="true"></span></label>
@@ -509,9 +542,6 @@
         <button id="resetVolumes"><svg aria-hidden="true"><use href="#reset"/></svg>Reset levels</button>
       </div>
     </div>
-    <p>Performance mode reduces resolution and refreshes reflections less often to keep frame times steady on longer runs.</p>
-    <p>Grass and sand count toward your lap. Driving 3 m backwards along the circuit invalidates it. The fastest lap for each car and weather gets a ghost.</p>
-    <p>In time trials, a minus sign means you’re ahead of your best lap. Each split compares just that sector. Pause and open Lap times to review this run.</p>
     <button class="link" data-open="credits">Credits and sources ↗</button>
   </section>
   <section id="creditsPanel">
@@ -536,6 +566,6 @@
   <p id="rotateHint">Turn your device sideways to play. If the screen stays upright, turn off rotation lock.</p>
   <button id="landscapeButton" class="primary">Go landscape</button>
 </dialog>
-<script type="module" src="main.js?v=silvia3"></script>
+<script type="module" src="main.js?v=settings1"></script>
 </body>
 </html>

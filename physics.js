@@ -319,7 +319,7 @@ export class Vehicle {
     if (this.powerSlide < .001) this.powerSlide = 0
   }
 
-  steer(dt, steer, u, v, traction, soft, loose) {
+  steer(dt, steer, u, v, traction, soft, loose, response = 1) {
     // Speed-sensitive keyboard steering. Self-alignment and yaw feedback
     // help the driver catch an oversteer slide with just two digital keys.
     const s = this.spec
@@ -327,7 +327,9 @@ export class Vehicle {
     // steering travel. Only the driver's input chooses the direction.
     const returnRate = this.steeringAssist && this.drifting ? 3.2 : 12
     const direct = !this.steeringAssist && (this.drifting || this.handbrake > .02 || this.powerSlide > .01)
-    this.stick = follow(this.stick, steer, direct ? 30 : steer ? 7.3 : returnRate, dt)
+    // Soften key presses without reducing the available lock or slowing release.
+    const rate = direct ? 30 : steer ? 7.3 : returnRate
+    this.stick = follow(this.stick, steer, steer ? rate * response : rate, dt)
     // Keep enough low-speed lock to steer out of the runoff. At speed,
     // let the tires exceed peak slip before the steering assist catches it.
     const cornering = 12 * traction
@@ -395,7 +397,7 @@ export class Vehicle {
   }
 
   // TimeTrial resolves barriers and resamples the road between these steps.
-  stepPlanar(dt, { throttle = 0, brake = 0, steer = 0, handbrake = 0 }, grip = 1, grade = 0) {
+  stepPlanar(dt, { throttle = 0, brake = 0, steer = 0, steerResponse, handbrake = 0 }, grip = 1, grade = 0) {
     const s = this.spec
     const m = s.massKg
     const a = s.wheelbase * (1 - s.frontWeight)
@@ -432,7 +434,7 @@ export class Vehicle {
     const loose = soft * fast
     this.updateSlide(dt, steer, throttle, brake, handbrake, grip)
     const spin = clamp(this.wheelspin / maxWheelspin) * clamp((1 - grip) / 0.45) * (1 - .54 * loose)
-    this.steer(dt, steer, u, v, traction * (1 - spinGripLoss * spin), soft, loose)
+    this.steer(dt, steer, u, v, traction * (1 - spinGripLoss * spin), soft, loose, steerResponse)
     const weight = m * G
     const loads = this.suspension.normal
     const frontLoad = loads[0] + loads[1], rearLoad = loads[2] + loads[3]

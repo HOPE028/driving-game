@@ -8,7 +8,7 @@
 
 For a local session, run `python3 -m http.server 8085 --bind 127.0.0.1` from the project root and open [localhost](http://127.0.0.1:8085/). You can also use `npm start` or double-click `Play.command` on macOS. Keep the server running. The game includes the runtime libraries and models. No package installation or Blender export is needed.
 
-Use **Change car** or the adjacent arrows to select a model. The game remembers your last selection and the paint for each car. Drag the car in the garage to orbit it, scroll to zoom, choose a paint finish and click the weather control to switch between clear skies and rain. The sliders button opens settings.
+Use **Change car** or the adjacent arrows to select a model. The game remembers your last selection and the paint for each car. Drag the car in the garage to orbit it, scroll to zoom, choose a paint finish and click the weather control to switch between clear skies and rain. The sliders button opens **Driving settings**, with tabs for Controls, Assists, Timing, Display and Audio. The full-screen button in the garage and driving toolbar enters or exits full screen when your browser supports it.
 
 **Nissan Silvia S13 Drift.** Select car **06** or go one step left from the GT-R. The [imported Silvia by Lexyc16 and myedsu](CREDITS.md#nissan-silvia-s13-drift) sends 400 hp to the rear wheels through a short-geared five-speed. Choose **Drift** and tap **C** for a right-hand-drive [180SX cockpit by autoNgraphic](CREDITS.md#silvia-cockpit). Follow the yellow steering stripe when countersteering. The small display by the center vents shows drift angle. The twin dials show road speed and engine speed, with shift lights and gear between them.
 
@@ -20,7 +20,7 @@ Use **Change car** or the adjacent arrows to select a model. The game remembers 
 - The angle bar shows the direction of the turn. The distance counts only metres spent drifting on pavement or kerbs. Start your next slide within 1.25 seconds to keep the chain. Leaving the road or hitting a barrier ends it. Only full sliding circles on the pad count as donuts.
 - Pause to watch your run. Practice keeps the current and previous 15-minute replay segments in memory. **R** repairs the car, clears the counters and returns you to the pad. Practice does not change lap records.
 
-**Manual countersteering.** In the garage or pause menu, open **Driving settings** and switch **Countersteer assist** off. This disables automatic steering corrections and the target drift angle in all modes. ABS and traction control have separate switches. The assist starts on and the browser saves your choice.
+**Manual countersteering.** In the garage or pause menu, open **Driving settings → Assists** and switch **Countersteer assist** off. On your first two visits to Drift, a short recommendation links to this switch while it’s on. Dismiss the recommendation to hide it on later visits. Turning off the assist disables automatic steering corrections and the target drift angle in all modes. ABS and traction control have separate switches. The assist starts on and the browser saves your choice.
 
 With the assist off, the front wheels follow your steering through a slide. If you start a right drift with **D** and the rear swings left, release **D** and tap **A** to catch it. Ease the steering back toward center as the rotation slows. Holding the original turn can spin the car. On a controller, use small stick movements for fine adjustments and push to the edge for full steering lock.
 
@@ -76,7 +76,9 @@ The fastest valid total time wins. The leaderboard below the timer shows live po
 
 **Look behind.** Hold V, R3 or the on-screen **Rear** button to check the track behind you. Release to return immediately to your selected view. You can keep steering and using the pedals throughout.
 
-**Key bindings.** Open **Driving settings** in the garage or pause menu to change **Look behind**, **Shift up** and **Shift down**. Choosing an assigned key swaps the two actions. If you already use V to shift, the game keeps that binding and picks a free key for looking behind. The game saves your choices in this browser. Press H to see your current bindings. The examples below use the defaults.
+**Keyboard steering.** In **Driving settings → Controls**, lower **Steering sensitivity** to make short taps on A/D or the left/right arrow keys gentler. The default is 100%. At 25%, steering builds at one quarter of the usual rate. A long hold can still reach full steering for the current speed.
+
+**Key bindings.** Open **Driving settings → Controls** in the garage or pause menu to change **Look behind**, **Shift up** and **Shift down**. Choosing an assigned key swaps the two actions. If you already use V to shift, the game keeps that binding and picks a free key for looking behind. The game saves your choices in this browser. Press H to see your current bindings. The examples below use the defaults.
 
 **Downshifting.** Tap J or LB once per gear. Each tap selects the next lower gear immediately, even during another shift, and puts you in manual mode. Press K or RB to shift up, or M to return to automatic.
 
