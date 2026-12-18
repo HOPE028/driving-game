@@ -187,6 +187,7 @@ export class RaceMenu {
     if (location.hash.startsWith('#race=')) {
       const code = inviteCode()
       history.replaceState(history.state,'',location.pathname+location.search)
+      window.dispatchEvent(new Event('velocity:invite-consumed'))
       if (code) this.enter(false,code)
       else this.report('This invitation is invalid. Ask for a new six-digit code.')
     }

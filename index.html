@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Velocity – Race to Win</title>
 <meta name="application-name" content="Velocity">
@@ -39,7 +40,7 @@
 }
 </script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23ff313b' d='M1 21L8 3h6L7 21zm9 0 7-18h6l-7 18z'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=license1">
+<link rel="stylesheet" href="style.css?v=visits2">
 <link rel="stylesheet" href="controls.css?v=combined1">
 <link rel="stylesheet" href="race-menu.css?v=combined1">
 <link rel="stylesheet" href="tracks.css?v=combined1">
@@ -55,7 +56,7 @@
   "./standings.js":"./standings.js?v=circuits1",
   "./rival-motion.js":"./rival-motion.js?v=combined1",
   "./race.js":"./race.js?v=rivals2",
-  "./race-menu.js":"./race-menu.js?v=combined1",
+  "./race-menu.js":"./race-menu.js?v=visits2",
   "./race-relay.js":"./race-relay.js?v=circuits1",
   "./race-link.js":"./race-link.js?v=rivals2",
   "./multiplayer.js":"./multiplayer.js?v=combined1",
@@ -195,6 +196,12 @@
       <button data-open="settings" aria-label="Driving settings" title="Driving settings"><svg><use href="#gear"/></svg></button>
       <button data-full aria-label="Full screen" title="Full screen"><svg><use href="#full"/></svg></button>
     </nav>
+    <aside id="visitChoice" aria-labelledby="visitQuestion" hidden>
+      <div><strong id="visitQuestion">Allow Google Analytics cookies to count visits?</strong>
+        Google receives device details and your IP address. Change your choice in Driving settings.</div>
+      <button id="visitDecline">Decline</button>
+      <button id="visitAllow">Allow</button>
+    </aside>
   </header>
   <section id="details">
     <div class="eyebrow"><span id="make">NISSAN</span><i></i><span id="chassis"></span><i></i><span id="year"></span></div>
@@ -528,6 +535,10 @@
     <p>Performance mode reduces resolution and refreshes reflections less often to keep frame times steady on longer runs.</p>
     <p>Grass and sand count toward your lap. Driving 3 m backwards along the circuit invalidates it. The fastest lap for each car and weather gets a ghost.</p>
     <p>In time trials, a minus sign means you’re ahead of your best lap. Each split compares just that sector. Pause and open Lap times to review this run.</p>
+    <div id="visitPrivacy" hidden>
+      <p id="visitInfo">Google Analytics can count visits and measure time on this page. Google uses session cookies, receives device details and can estimate location from your IP address. Velocity leaves out lobby codes, referring pages and gameplay. This browser remembers your choice when storage is available.</p>
+      <button class="link" id="visitToggle" aria-describedby="visitInfo"></button>
+    </div>
     <button class="link" data-open="credits">Credits and sources ↗</button>
   </section>
   <section id="creditsPanel">
@@ -554,5 +565,14 @@
   <button id="landscapeButton" class="primary">Go landscape</button>
 </dialog>
 <script type="module" src="main.js?v=github1"></script>
+<script type="module">
+// Keep the optional module out of local, LAN and preview builds.
+if (location.origin === 'https://hope028.github.io' &&
+    ['/driving-game/', '/driving-game/index.html'].includes(location.pathname)) {
+  window.addEventListener('load', () => {
+    import('./analytics.js').catch(() => {}) // A content blocker can also block this module.
+  }, {once: true})
+}
+</script>
 </body>
 </html>
