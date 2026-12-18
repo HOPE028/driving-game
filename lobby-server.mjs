@@ -10,8 +10,9 @@ import {CARS} from './cars.js'
 
 const root = realpathSync(fileURLToPath(new URL('.', import.meta.url)))
 const html = readFileSync(resolve(root, 'index.html'), 'utf8').replace('<head>', '<head>\n<meta name="apex-lobby">')
-const types = {'.css':'text/css', '.js':'text/javascript', '.glb':'model/gltf-binary', '.md':'text/plain; charset=utf-8'}
+const types = {'.css':'text/css', '.js':'text/javascript', '.glb':'model/gltf-binary'}
 const allowed = new Set([
+  'LICENSE', 'vendor/LICENSE',
   'CREDITS.md', 'VEHICLES.md', 'MULTIPLAYER.md', 'style.css', 'controls.css', 'mobile.css', 'race-menu.css', 'tracks.css',
   'pace.css', 'replay.css', 'ai-race.css', 'drift.css',
   'vendor/three.core.min.js','vendor/three.module.min.js','vendor/loaders/GLTFLoader.js',
@@ -41,7 +42,7 @@ function serve(path, res, range) {
   try {
     if (realpathSync(file) !== file) return finish(res, 404)
   } catch { return finish(res, 404) }
-  res.setHeader('Content-Type', types[extname(file)])
+  res.setHeader('Content-Type', types[extname(file)] ?? 'text/plain; charset=utf-8')
   // The Silvia requests only the parts of its second GLB used in the cockpit.
   let slice
   const match = path.endsWith('.glb') && range?.match(/^bytes=(\d+)-(\d+)$/)

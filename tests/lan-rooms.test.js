@@ -1,23 +1,24 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
 import {Writable} from 'node:stream'
 import {EventEmitter} from 'node:events'
 import {lobbyServer} from '../lobby-server.mjs'
 import {RoomLink} from '../race-link.js'
 
-test('LAN serves every local stylesheet and module referenced by the game page', async t => {
+test('LAN serves the game’s stylesheets, modules and license notices', async t => {
   const server = lobbyServer()
   t.after(() => server.close())
   function get(url) {
     return new Promise((resolve,reject) => {
       const req = {method:'GET',url,headers:{host:'localhost:8086'},
         socket:{remoteAddress:'127.0.0.1',localAddress:'127.0.0.1',localPort:8086}}
-      let body = ''
+      let body = '', contentType
       const res = new Writable({write(chunk,enc,done){body+=chunk;done()}})
       res.status = 200
-      res.setHeader = () => {}
+      res.setHeader = (name,value) => { if (name.toLowerCase()==='content-type') contentType=value }
       res.writeHead = status => { res.status=status; return res }
-      res.on('finish',()=>resolve({status:res.status,body}))
+      res.on('finish',()=>resolve({status:res.status,body,contentType}))
       res.on('error',reject)
       server.emit('request',req,res)
     })
@@ -26,6 +27,12 @@ test('LAN serves every local stylesheet and module referenced by the game page',
   const files = new Set([...body.matchAll(/"(?:\.\/)?([\w./-]+\.(?:js|css)(?:\?v=\w+)?)"/g)].map(m=>m[1]))
   assert.ok(files.has('race-menu.js'))
   for (const path of files) assert.equal((await get('/'+path)).status,200,path)
+  for (const path of ['LICENSE','vendor/LICENSE']) {
+    const notice = await get('/'+path)
+    assert.equal(notice.status,200,path)
+    assert.equal(notice.contentType,'text/plain; charset=utf-8')
+    assert.equal(notice.body,readFileSync(new URL('../'+path,import.meta.url),'utf8'))
+  }
   for (const path of ['lobby-server.mjs','.git/config','tests/lan-rooms.test.js'])
     assert.equal((await get('/'+path)).status,404,path)
 })
