@@ -3,6 +3,7 @@ import {rearView} from './optics.js'
 import * as T from 'three'
 import {environment,contactShadow,placeOnRoad} from './vehicle-view.js'
 import {createCircuit} from './circuit.js'
+import {driftRoadFrame} from './drift-layout.js'
 import {atmosphere,tireEffects} from './effects.js'
 import {TimeTrial,stepSize,lapTime} from './session.js'
 import {Vehicle} from './physics.js'
@@ -158,8 +159,12 @@ export class Driving {
     this.showGhost=options.ghost&&!this.trial.drift
   }
   // Replays borrow the model and lighting, never the live vehicle or clock.
-  drawPose(car,ride,dt,cockpit){
+  drawPose(car,ride,dt,cockpit,liveTires){
     const {world,view}=this,{weather,track}=world
+    // Only the interpolated or replay car gets the fitted road frame.
+    // The live trial keeps its original grade for gravity and tire loads.
+    if(track.id==='drift')car.suspension.road=driftRoadFrame(track,car)
+    liveTires?.update(car)
     view.pose(car,ride,track)
     if(car.wetness)track.setRearLights(car.x,car.z,car.yaw,car.braking,car.suspension.road)
     this.shadow.pose(car,car.suspension,track)
@@ -205,8 +210,7 @@ export class Driving {
     // The vehicle model advances the last AI inputs at 120 Hz between
     // decisions. Draw all seven cars at the same point between those ticks.
     world.rival?.update(car,fraction,dt)
-    tires.update(car)
-    this.drawPose(car,ride,dt,this.cockpit)
+    this.drawPose(car,ride,dt,this.cockpit,tires)
     this.sound.update(this.car,this.car.surfaceGrip,this.cockpit)
     const pop=this.fire.update(dt)
     if(pop)this.sound.afterfire(pop,this.cockpit)

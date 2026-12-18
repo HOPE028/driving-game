@@ -58,3 +58,28 @@ export const drift = {
   kerb:(s,side) => kerbs.some(([a,b,d]) => side===d && s>=a && s<b),
   gravel:() => false
 }
+
+// The same climb is steeper on the short, inside arc of a bend. Fit the
+// displayed plane to the road under the four wheels, including when the
+// axles straddle a straight and a bend or the car is sliding sideways.
+// Cross-sections are level, so only distance along the tangent matters.
+export function driftRoadFrame(track, car) {
+  const { road, centers } = car.suspension
+  if (!road) return road
+  const c = Math.cos(car.yaw), s = Math.sin(car.yaw)
+  let sumD = 0, sumY = 0, sumDD = 0, sumDY = 0
+  for (const { across, along } of centers) {
+    const dx = c*across - s*along, dz = -s*across - c*along
+    const d = dx*road.nz - dz*road.nx
+    // Kerbs and suspension travel are already applied in the local frame.
+    const y = track.locate(car.x+dx, car.z+dz, road.index, true).baseY
+    sumD += d
+    sumY += y
+    sumDD += d*d
+    sumDY += d*y
+  }
+  // Least-squares line y = baseY + grade*d for the rig's actual footprint.
+  const meanD = sumD / centers.length
+  const grade = (sumDY - meanD*sumY) / (sumDD - meanD*sumD)
+  return { ...road, grade, baseY: sumY/centers.length - grade*meanD }
+}

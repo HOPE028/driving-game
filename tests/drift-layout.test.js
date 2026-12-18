@@ -1,7 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { layoutFor } from '../layout.js'
-import { padRadius } from '../drift-layout.js'
+import { driftRoadFrame, padRadius } from '../drift-layout.js'
+import { CARS } from '../cars.js'
+import { Suspension } from '../suspension.js'
 
 const track = layoutFor('drift')
 const { sample, locate, length, centerline } = track
@@ -64,5 +66,34 @@ test('linked bends have raised inside kerbs and room to slide through each chang
     const road = locate(p.x+d*p.nx, p.z+d*p.nz)
     assert.equal(road.surface, 'kerb')
     assert.ok(Math.abs(road.height-.068) < 1e-6)
+  }
+})
+
+test('the displayed wheel plane follows both sides of the entire Drift route', () => {
+  const cars = CARS.map(spec => ({ suspension: new Suspension(spec) }))
+  for (let i = 0; i < centerline.length; i++) {
+    const a = centerline[i], b = centerline[(i+1)%centerline.length]
+    const p = sample((a.s + (b.s || length))/2)
+    for (const car of cars) for (const d of [1.6-p.halfWidth, 0, p.halfWidth-1.6]) {
+      car.x = p.x + d*p.nx
+      car.z = p.z + d*p.nz
+      const road = Object.freeze(locate(car.x, car.z, i))
+      car.suspension.road = road
+      for (const slip of [0, -.55, .55, Math.PI/2, Math.PI]) {
+        car.yaw = p.yaw + slip
+        const frame = driftRoadFrame(track, car)
+        assert.equal(car.suspension.road, road)
+        // A rigid plane can bridge a small twist at a bend entrance.
+        // Bound both buried and suspended wheels, including in reverse.
+        const c = Math.cos(car.yaw), s = Math.sin(car.yaw)
+        for (const { across, along } of car.suspension.centers) {
+          const dx = c*across - s*along, dz = -s*across - c*along
+          const plane = frame.baseY + frame.grade*(dx*frame.nz - dz*frame.nx)
+          const ground = locate(car.x+dx, car.z+dz, i).baseY
+          assert.ok(Math.abs(plane-ground) < .02,
+            `${car.suspension.spec.id} wheel at ${p.s} m, offset ${d}, yaw ${slip}`)
+        }
+      }
+    }
   }
 })
