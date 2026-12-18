@@ -52,13 +52,13 @@ export function lacquer(m,feed){
     `)
   }
 }
-export function mirrorGlass(mesh,tex,side){
+export function mirrorUV(mesh,side,center=.914){
   const pos=mesh.geometry.attributes.position
   const uv=new T.BufferAttribute(new Float32Array(pos.count*2),2)
   const raw=[]
   for(let i=0;i<pos.count;i++){
     const x=pos.getX(i)
-    const sx=side?x-Math.sign(x)*.914:x+.017
+    const sx=side?x-Math.sign(x)*center:x+.017
     raw.push([sx,pos.getY(i)])
   }
   const ys=raw.map(v=>v[1]),bottom=Math.min(...ys),height=Math.max(...ys)-bottom
@@ -67,6 +67,9 @@ export function mirrorGlass(mesh,tex,side){
     uv.setXY(i,.5+u*(side?1.81:2.59)+(side?.278*Math.sign(x):0),.42+.28*(v-bottom)/height)
   }
   mesh.geometry.setAttribute('uv',uv)
+}
+export function mirrorGlass(mesh,tex,side){
+  mirrorUV(mesh,side)
   mesh.material=new T.MeshBasicMaterial({map:tex,color:0xc0cede,side:T.DoubleSide})
 }
 

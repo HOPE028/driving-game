@@ -28,7 +28,7 @@ screenshots/
 *.jpg
 !/velocity-preview.jpg
 *.webm
-# Allow only the supplied GT-R and the four optimized game assets.
+# Allow only the models used by the garage.
 assets/
 *.blend*
 *.gltf
@@ -38,5 +38,6 @@ assets/
 !/models/countach.glb
 !/models/aventador.glb
 !/models/gt3rs.glb
+!/models/s13.glb
 # Early standalone exterior study, unused in this version
 /model/build.py

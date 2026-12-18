@@ -1,7 +1,26 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {createHash} from 'node:crypto'
 import {readFileSync} from 'node:fs'
 import {CARS} from '../cars.js'
+
+test('Silvia loads the credited Sketchfab source used for the runtime steering split', () => {
+  const spec = CARS.find(car => car.id === 's13')
+  assert.equal(spec.rig, 'sketchfab-s13')
+  const file = readFileSync(new URL('../' + spec.model, import.meta.url))
+  // The cabin's triangle order is specific to this export.
+  assert.equal(createHash('sha256').update(file).digest('hex'),
+    'dfaeb3f181b5542832ea95e660f4ddc7c20f21aea086623b213e88b6f6b7eca9')
+  const gltf = JSON.parse(file.toString('utf8', 20, 20 + file.readUInt32LE(12)))
+  const {author, license, source} = gltf.asset.extras
+  assert.ok(author.startsWith('Lexyc16'))
+  assert.ok(license.startsWith('CC-BY-NC-4.0'))
+  assert.ok(gltf.images.every(image => image.bufferView != null && !image.uri))
+  for (const name of ['index.html', 'CREDITS.md']) {
+    const notice = readFileSync(new URL('../' + name, import.meta.url), 'utf8')
+    assert.ok(notice.includes(source) && notice.includes('myedsu'))
+  }
+})
 
 const notices = {
   laferrari: ['vecarz', 'CC-BY-NC-SA-4.0', /XENVOR/],

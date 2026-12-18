@@ -52,7 +52,11 @@ In cockpit view the game retains the original cabin shell and adds a new steerin
 
 ## Nissan Silvia S13 Drift
 
-Velocity builds the widebody coupe, wheels, Kirisame graphics and right-hand-drive cabin directly in [s13.js](s13.js) and [s13-interior.js](s13-interior.js). The model and synthesized engine sound are original work for this game. The [Nissan Heritage Collection](https://www.nissan-global.com/EN/HERITAGE_COLLECTION/silvia_ks.html) informed the wheelbase and engine choice. The 1992 drift build uses a fictional aftermarket tune.
+[Nissan Silvia S13 \[Updated\]](https://sketchfab.com/3d-models/nissan-silvia-s13-updated-e398ad20e83d42e581ab43438d5b6e49) by [Lexyc16](https://sketchfab.com/Lexyc16), with the interior and other details by [myedsu](https://sketchfab.com/myedsu). The model is licensed under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/) for noncommercial use. The artist's listing carries a NoAI notice.
+
+The game loads [models/s13.glb](models/s13.glb) unchanged from the [Deliverift mirror](https://github.com/edwinpaul121/Deliverift-Midnight-Noodles/blob/eea34776a150fd4a3a6f44f6de560d2ac35797f5/public/models/car-sable-200.glb). The file retains the Sketchfab author, title, source and license. Its SHA-256 is `dfaeb3f181b5542832ea95e660f4ddc7c20f21aea086623b213e88b6f6b7eca9`.
+
+[The runtime rig](supplied-s13.js) centers the car, separates the imported wheels, brakes and steering wheel for animation and adjusts materials for paint, mirrors and lights. The game adds suspension travel, impact deformation and a live instrument display. The [Nissan Heritage Collection](https://www.nissan-global.com/EN/HERITAGE_COLLECTION/silvia_ks.html) informed the wheelbase and engine choice. The 1992 drift tune and synthesized engine sound are specific to Velocity.
 
 ## Simulation references
 

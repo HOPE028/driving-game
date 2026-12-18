@@ -18,13 +18,13 @@ const allowed = new Set([
   'vendor/utils/SkeletonUtils.js','vendor/utils/BufferGeometryUtils.js',
   ...['afterfire','audio','audio-nodes','cars','circuit','controls','drift-layout','drift-scenery','driving','effects','exhaust','impact-audio','lap-records',
     'layout','look-behind','main','mobile','motion','multiplayer','optics','physics','race-link','race-relay','race-menu','race','rival-motion','standings','routes','tracks','track-menu','landmarks',
-    'scenery','session','showroom','supplied-car','supplied-wheels','surface-audio','surface-detail','suspension','tire-plume',
+    'scenery','session','showroom','supplied-car','supplied-s13','supplied-wheels','surface-audio','surface-detail','suspension','tire-plume',
     'ai-drivers','ai-race','ai-view','cameras','eifel-scenery','eifel',
     'lamborghini-cabin','lamborghini-cluster','lamborghini-wheel',
     'lobby-music','model-loading','observation-wheel','pace-hud','pace-reference','pace','race-contact','rain-audio',
     'replay-controls','replay','terraces','trackside','vegetation','vehicle-contact',
-    's13','s13-interior','vehicle-view','wet-weather'].map(name => name+'.js'),
-  ...CARS.filter(car=>car.model).map(car=>car.model.replace(/^\.\//,'')).filter(path=>/^(?:models\/)?[\w.-]+\.glb$/.test(path))
+    'vehicle-view','wet-weather'].map(name => name+'.js'),
+  ...CARS.map(car=>car.model.replace(/^\.\//,'')).filter(path=>/^(?:models\/)?[\w.-]+\.glb$/.test(path))
 ])
 const localAddress = ip => /^(?:127\.|10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.|169\.254\.)/.test(ip)
 const finish = (res, status) => res.writeHead(status).end()

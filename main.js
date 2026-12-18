@@ -159,11 +159,7 @@ function loadingStatus(text,car=''){
   label('loadCar',car)
   el('loadBar').hidden=el('loadPercent').hidden=!car
 }
-async function downloadCar(spec){
-  if(!spec.model){
-    loadingStatus('Preparing '+spec.name)
-    return
-  }
+function downloadCar(spec){
   loadingStatus('Downloading model',spec.name)
   const bar=el('loadBar')
   function progress(percent){
@@ -183,7 +179,7 @@ async function chooseCar(index,download){
   let next
   try{
     const data=await (download??downloadCar(spec))
-    if(data)loadingStatus('Model downloaded','Preparing '+spec.name)
+    loadingStatus('Model downloaded','Preparing '+spec.name)
     await paintLoading()
     next=await loadVehicle(spec,world.rear.target.texture,data)
   }catch(error){

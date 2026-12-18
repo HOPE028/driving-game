@@ -46,14 +46,6 @@ export async function loadingTest(page,url){
   }finally{resume()}
   for(const [i,car] of CARS.entries()){
     if(i)await page.selectOption('#cars',String(i))
-    if(!car.model){
-      await page.waitForSelector('#drive',{timeout:120000})
-      assert.equal(await page.textContent('#loadText'),'Preparing '+car.name)
-      assert.equal(await page.evaluate(()=>window.sendModel),undefined)
-      assert.equal(await page.inputValue('#cars'),String(i))
-      assert.equal(await page.innerText('#name'),car.displayName)
-      continue
-    }
     await page.waitForFunction(()=>window.sendModel!==undefined,null,{timeout:120000})
     assert.equal(await page.innerText('#loadCar'),car.name)
     assert.equal(await page.isVisible('#drive'),false)

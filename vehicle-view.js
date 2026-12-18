@@ -2,6 +2,7 @@ import {lampInserts,lacquer,makePlate,mirrorGlass} from './optics.js'
 import * as T from 'three'
 import {lamborghiniCabin} from './lamborghini-cabin.js'
 import {prepareR35} from './supplied-car.js'
+import {prepareS13} from './supplied-s13.js'
 import {exhaustEffects} from './exhaust.js'
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js'
 
@@ -58,7 +59,7 @@ export function environment(renderer,studio) {
 const dialProfiles={
   laferrari:[.334,.732,.876,.049,.104],
   gt3rs:[.340,.853,.475,.113,.089],
-  s13:[-.35,.831,.485,.244,.133]
+  s13:[-.42,.802,.398,.16,.11]
 }
 function dial(model,spec){
   const [x,y,z,tilt,size]=dialProfiles[spec.id]
@@ -114,10 +115,6 @@ export function placeOnRoad(root,pose,road,offset,ride) {
 }
 
 async function loadModel(spec,data,bitmaps) {
-  if(spec.rig==='s13'){
-    const {buildSilvia}=await import('./s13.js')
-    return buildSilvia(spec)
-  }
   const loader=new GLTFLoader()
   // The garage already has the bytes. Rival cars share Three's normal loader.
   const {scene,parser}=await (data
@@ -136,6 +133,7 @@ async function loadModel(spec,data,bitmaps) {
       }
     })
   }
+  if(spec.rig==='sketchfab-s13')return prepareS13(scene)
   return spec.rig==='sketchfab-r35'?prepareR35(scene):scene
 }
 

@@ -1,5 +1,25 @@
 import assert from 'node:assert/strict'
 
+async function checkSilvia(page){
+  const parts=await page.evaluate(()=>{
+    const {view,world}=currentCar
+    const part=name=>view.model.getObjectByName(name)
+    const steering=part('Steer_Wheel')
+    const corners=['FL','FR','RL','RR'].every(corner=>{
+      const hub=part('Hub'+corner),wheel=part('Wheel'+corner)
+      return wheel.parent===hub&&part(wheel.name+'_Caliper').parent===hub&&
+        ['Disc','Rim','Tire'].every(role=>part(wheel.name+'_'+role).parent===wheel)
+    })
+    return {
+      corners, steeringFaces:steering.geometry.index.count/3,
+      cockpit:steering.visible&&part('Interior_Seats').visible&&part('Interior_Gauge').visible,
+      mirror:part('Body_Mirror').material.map===world.rear.target.texture,
+      tail:!!view.mats.Tail.emissiveMap
+    }
+  })
+  assert.deepEqual(parts,{corners:true,steeringFaces:1634,cockpit:true,mirror:true,tail:true})
+}
+
 // Check the actual rig in motion, including the transition back to an
 // exterior camera. A turning wheel must never take the paddles with it.
 async function checkLamborghini(page,cockpit){
@@ -85,6 +105,7 @@ export async function garageTest(page,{cycles=2,output}={}){
         await page.waitForFunction(angle=>currentCar.angle===angle,angle)
         assert.equal(await page.evaluate(()=>currentCar.cockpit),angle==='cockpit')
         if(id==='countach'||id==='aventador')await checkLamborghini(page,angle==='cockpit')
+        if(id==='s13'&&angle==='cockpit')await checkSilvia(page)
         if(!round&&angle!=='chase')await shot(id+'-'+angle)
       }
       await page.keyboard.press('Escape')
