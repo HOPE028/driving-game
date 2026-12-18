@@ -9,6 +9,7 @@ import {Suspension} from './suspension.js'
 import {RideMotion,RenderPose} from './motion.js'
 import {chaseDistance,drivingCamera} from './cameras.js'
 import {Afterfire} from './afterfire.js'
+import {RivalDetail} from './rival-detail.js'
 
 export function createWorld(renderer,trackId='tsukuba'){
   const scene=new T.Scene()
@@ -20,8 +21,8 @@ export function createWorld(renderer,trackId='tsukuba'){
   return {renderer,scene,camera,track,weather,tires,rear,sun}
 }
 
-// Cluster exterior vertices once in car space. Playback and distant cars
-// never resubmit interior trim, small fasteners or high-detail wheel meshes.
+// Cluster exterior vertices once in car space for personal best ghosts
+// and pass-through multiplayer cars.
 export function silhouette(view){
   const cells=new Map(),positions=[],weights=[],indices=[]
   const pos=new T.Vector3(),matrix=new T.Matrix4()
@@ -85,6 +86,7 @@ export class Driving {
     this.trial.onContact=(x,z,speed,material,slide)=>
       sound.impact(speed,2*x/spec.width,2*z/spec.length,material,slide)
     this.ghost=ghostCar(view)
+    this.detail=new RivalDetail()
     this.ghost.ride=new Suspension(spec,view.wheelCenters)
     this.replay={}
     this.shadow=contactShadow()
@@ -138,6 +140,8 @@ export class Driving {
     this.car.steeringAssist=options.steeringAssist!==false
     this.car.manual=options.transmission==='manual'
     this.angle=options.camera
+    this.cameraFeel=options.cameraFeel
+    this.rivalDetail=options.rivalDetail
     this.cockpit=this.angle==='cockpit'
     this.view.cockpit(this.cockpit)
     this.showGhost=options.ghost&&!this.trial.drift
@@ -159,6 +163,14 @@ export class Driving {
     drivingCamera(camera,this.angle,this.pose.car,this.pose.ride,this.view.root)
     camera.updateProjectionMatrix()
   }
+  render(camera=this.world.camera){
+    const {rival,track,renderer,scene}=this.world
+    if(rival){
+      this.detail.begin(camera,track,this.rivalDetail)
+      rival.prepare(this.detail)
+    }
+    renderer.render(scene,camera)
+  }
   step(dt,input){
     const {trial,world,view,ghost,replay,pose}=this
     const {tires,track}=world
@@ -172,7 +184,7 @@ export class Driving {
       else trial.step(input)
       this.accumulator-=stepSize
       tires.step(this.car,stepSize)
-      this.ride.step(this.car,trial.road,track,chaseDistance,stepSize)
+      this.ride.step(this.car,trial.road,track,chaseDistance,stepSize,this.cameraFeel==='fun')
     }
     // Never interpolate a grid placement or freeze just short of the line.
     const started=trial.duel?trial.ticks>0||trial.completedTicks>0:trial.running

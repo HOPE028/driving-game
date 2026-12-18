@@ -55,7 +55,8 @@
   "./mobile.js":"./mobile.js?v=tilt1",
   "./standings.js":"./standings.js?v=circuits1",
   "./rival-motion.js":"./rival-motion.js?v=combined1",
-  "./race.js":"./race.js?v=rivals2",
+  "./race.js":"./race.js?v=detail1",
+  "./rival-detail.js":"./rival-detail.js?v=detail1",
   "./race-menu.js":"./race-menu.js?v=visits2",
   "./race-relay.js":"./race-relay.js?v=circuits1",
   "./race-link.js":"./race-link.js?v=rivals2",
@@ -73,7 +74,7 @@
   "./supplied-s13.js":"./supplied-s13.js?v=silvia2",
   "./optics.js":"./optics.js?v=silvia2",
   "./scenery.js":"./scenery.js?v=drift1",
-  "./circuit.js":"./circuit.js?v=drift1",
+  "./circuit.js":"./circuit.js?v=detail1",
   "./effects.js":"./effects.js?v=drift1",
   "./surface-audio.js":"./surface-audio.js?v=mixer1",
   "./impact-audio.js":"./impact-audio.js?v=mixer1",
@@ -81,13 +82,13 @@
   "./rain-audio.js":"./rain-audio.js?v=mixer1",
   "./audio.js":"./audio.js?v=silvia1",
   "./suspension.js":"./suspension.js?v=silvia1",
-  "./motion.js":"./motion.js?v=rivals2",
+  "./motion.js":"./motion.js?v=detail1",
   "./tire-plume.js":"./tire-plume.js?v=plume1",
   "./physics.js":"./physics.js?v=silvia1",
   "./session.js":"./session.js?v=drift2",
   "./drift-layout.js":"./drift-layout.js?v=drift1",
   "./drift-scenery.js":"./drift-scenery.js?v=drift1",
-  "./driving.js":"./driving.js?v=lambo1",
+  "./driving.js":"./driving.js?v=detail1",
   "./landmarks.js":"./landmarks.js?v=combined1",
   "./routes.js":"./routes.js?v=circuits1",
   "./tracks.js":"./tracks.js?v=drift1",
@@ -95,7 +96,7 @@
   "./lap-records.js":"./lap-records.js?v=circuits1",
   "./layout.js":"./layout.js?v=drift1",
   "./controls.js":"./controls.js?v=combined1",
-  "./look-behind.js":"./look-behind.js?v=combined1",
+  "./look-behind.js":"./look-behind.js?v=detail1",
   "./surface-detail.js":"./surface-detail.js?v=combined1",
   "./model-loading.js":"./model-loading.js?v=combined1",
   "./showroom.js":"./showroom.js?v=combined1",
@@ -108,11 +109,11 @@
   "./eifel-scenery.js":"./eifel-scenery.js?v=combined1",
   "./ai-drivers.js":"./ai-drivers.js?v=pro1",
   "./ai-race.js":"./ai-race.js?v=rivals2",
-  "./ai-view.js":"./ai-view.js?v=gt3rs1",
-  "./cameras.js":"./cameras.js?v=lambo1",
+  "./ai-view.js":"./ai-view.js?v=detail1",
+  "./cameras.js":"./cameras.js?v=detail1",
   "./observation-wheel.js":"./observation-wheel.js?v=combined1",
   "./replay-controls.js":"./replay-controls.js?v=drift1",
-  "./replay.js":"./replay.js?v=combined1",
+  "./replay.js":"./replay.js?v=detail1",
   "./terraces.js":"./terraces.js?v=combined1",
   "./trackside.js":"./trackside.js?v=combined1",
   "./vegetation.js":"./vegetation.js?v=combined1"
@@ -525,6 +526,8 @@
   <section id="settingsPanel">
     <h2>Driving settings</h2>
     <label>Camera<select id="camera"><option value="chase">Chase</option><option value="cockpit">Cockpit</option><option value="hood">Hood</option><option value="high">High chase</option></select></label>
+    <label>Camera feel<select id="cameraFeel" aria-describedby="cameraFeelHelp"><option value="simulation">Simulation</option><option value="fun">Fun</option></select></label>
+    <p id="cameraFeelHelp">Simulation keeps a steady view. Fun pulls back and widens both chase views as you gain speed.</p>
     <label>Look behind (hold)<select id="lookBehind"></select></label>
     <label>Transmission<select id="transmission"><option value="auto">Automatic</option><option value="manual">Manual</option></select></label>
     <div class="shiftKeys">
@@ -538,6 +541,8 @@
     <label>Personal best ghost<input type="checkbox" id="ghost"></label>
     <label>Sector times and live gap<input type="checkbox" id="showPace"></label>
     <label>Graphics<select id="graphics"><option value="adaptive">Adaptive</option><option value="performance">Performance</option></select></label>
+    <label>Rival car detail<select id="rivalDetail" aria-describedby="rivalDetailHelp"><option value="performance">Performance</option><option value="balanced" selected>Balanced</option><option value="quality">Quality</option></select></label>
+    <p id="rivalDetailHelp">In AI Race and Multiplayer, Quality keeps visible cars at full detail. Balanced simplifies distant cars. Performance does so sooner.</p>
     <label>Show frame rate<input type="checkbox" id="frameRate"></label>
     <div id="settingsAudio">
       <label>Sound mixer<input type="checkbox" id="audio" aria-label="Sound"></label>
@@ -583,7 +588,7 @@
   <p id="rotateHint">Turn your device sideways to play. If the screen stays upright, turn off rotation lock.</p>
   <button id="landscapeButton" class="primary">Go landscape</button>
 </dialog>
-<script type="module" src="main.js?v=garage2"></script>
+<script type="module" src="main.js?v=detail2"></script>
 <script type="module">
 // Keep the optional module out of local, LAN and preview builds.
 if (location.origin === 'https://hope028.github.io' &&

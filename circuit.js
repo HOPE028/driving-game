@@ -31,7 +31,7 @@ function paintBatches(track) {
   const overlay = {polygonOffset:true, polygonOffsetFactor:-1, polygonOffsetUnits:-2};
   const alpha = {transparent:true,depthWrite:false};
   return {
-    regions,track,
+    regions,track,occluders:[],
     road:new Batch('Asphalt',groundTexture('road',id)),
     grass:new Batch('Infield',groundTexture('grass',id),{onBeforeCompile:groundRelief}),
     grit:new Batch('Gravel traps',groundTexture('gravel',id),{...overlay,onBeforeCompile:groundRelief}),
@@ -57,6 +57,12 @@ function panel(b,key,p,x,y,z,width,height,angle=0,brightness=1) {
 // Facing shades approximate a warm sun to the left of the start straight.
 function block(b,p,x,y,z,w,h,d,color,cast=false) {
   const a=point(p,x-w/2,y-h/2,z+d/2), c=point(p,x+w/2,y-h/2,z-d/2);
+  // Keep just the large opaque volumes for rival visibility. The batched
+  // scenery also contains thin posts, open stands and transparent fences.
+  if(w>=3&&h>=2&&d>=3){
+    b.occluders.push({x:(a[0]+c[0])/2,y:a[1]+h/2,z:(a[2]+c[2])/2,
+      nx:p.nx,nz:p.nz,w:w/2,h:h/2,d:d/2});
+  }
   const u=point(p,x+w/2,y-h/2,z+d/2), v=point(p,x-w/2,y-h/2,z-d/2);
   const high=([x,y,z])=>[x,y+h,z];
   const A=high(a), C=high(c), U=high(u), V=high(v);
@@ -556,7 +562,7 @@ export function createCircuit(scene,id='tsukuba') {
     if(batch instanceof Batch) meshes[key]=batch.finish(scene,id==='eifel');
   }
   const weather=bindWeather(scene,meshes);
-  return {...track,...weather,dispose(){
+  return {...track,...weather,occluders:batches.occluders,dispose(){
     weather.dispose();
     for(const mesh of Object.values(meshes)){
       mesh.removeFromParent();

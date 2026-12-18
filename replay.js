@@ -72,7 +72,7 @@ export class Replay {
     const jump=!p.suspension.road
     p.suspension.follow(track,p,jump?.1:elapsed)
     p.surfaceGrip=p.suspension.grip;p.kerbLoad=p.suspension.kerbLoad
-    ride.step(p,p.suspension.road,track,chaseDistance,jump?.1:elapsed)
+    ride.step(p,p.suspension.road,track,chaseDistance,jump?.1:elapsed,game.cameraFeel==='fun')
     game.drawPose(p,ride,elapsed,false)
     if(angle==='trackside')this.trackside(camera,p,this.time)
     else{

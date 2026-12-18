@@ -2,6 +2,7 @@ import * as T from 'three'
 import {CARS} from './cars.js'
 import {loadVehicle,finishes,contactShadow,ghostFinish,placeOnRoad} from './vehicle-view.js'
 import {silhouette} from './driving.js'
+import {remoteExterior} from './ai-view.js'
 import {lapTime} from './session.js'
 import {RaceMenu} from './race-menu.js'
 import {Suspension} from './suspension.js'
@@ -25,10 +26,9 @@ class Rival{
     view.paint(color);view.driving(true);view.cockpit(false)
     this.shadow=contactShadow()
     this.ride=new Suspension(spec,view.wheelCenters)
-    this.far=new T.Mesh(silhouette(view),new T.MeshLambertMaterial({color}))
-    // Reuse the exterior shell. A ghost must stay visible even behind our
-    // own bodywork, without covering the road with opaque interior trim.
-    this.ghost=new T.Mesh(this.far.geometry,ghostFinish(color))
+    this.far=remoteExterior(view,color)
+    // Preserve the close-range pass-through silhouette independently of LOD.
+    this.ghost=new T.Mesh(silhouette(view),ghostFinish(color))
     this.ghost.renderOrder=10
   }
   grid(x,scene,marker,contact){
@@ -44,16 +44,23 @@ class Rival{
     this.ride.reset()
     this.pose.tireContacts=this.ride.contacts
     this.motion=new RivalMotion(this.pose)
+    this.lod={}
     this.contact=contact?new RivalContact(this.spec,this.motion):null
     this.ghost.visible=false
     scene.add(this.view.root,this.shadow,this.far,this.ghost)
   }
   get last(){return this.motion.last}
   mirror(active){
-    this.view.root.visible=this.close&&!active&&!this.ghost.visible
-    this.far.visible=this.shown&&!this.view.root.visible&&!this.ghost.visible
+    this.shadow.visible=active||this.lod.level!=='hidden'
+    this.view.root.visible=this.lod.level==='full'&&!active&&!this.ghost.visible
+    this.far.visible=this.shadow.visible&&!this.view.root.visible&&!this.ghost.visible
   }
-  update(time,dt,car,economy,other,track,racing,fraction){
+  prepare(detail){
+    detail.select(this.lod,this.shadow.position,true)
+    this.mirror(false)
+    if(this.view.root.visible)this.view.pose(this.pose,this.ride)
+  }
+  update(time,dt,car,other,track,racing,fraction){
     const p=this.pose,sample=this.motion.sample(time)
     const solid=racing&&this.contact?.active&&!this.last.finished
     const projected=solid?this.contact.display(sample,car,fraction):sample
@@ -63,21 +70,18 @@ class Rival{
     p.frontSpin+=dt*roll/(this.spec.frontWheelRadius??this.spec.wheelRadius)
     p.rearSpin+=dt*roll/this.spec.wheelRadius
     const distSq=(p.x-car.x)**2+(p.z-car.z)**2
-    this.shown=distSq<340**2
-    this.close=this.shown&&distSq<(economy?32**2:46**2)
     const opacity=solid?0:ghostOpacity(car,p,this.spec,this.ghost.visible)
     this.ghost.visible=opacity>0
     this.ghost.material.opacity=opacity
     this.mirror(false)
-    this.shadow.visible=this.shown
     this.shadow.material.opacity=this.ghost.visible?.28:1
-    if(this.shown){
-      this.ride.follow(track,p,dt)
-      if(this.view.root.visible)this.view.pose(p,this.ride)
-      const shell=this.ghost.visible?this.ghost:this.far
-      placeOnRoad(shell,p,this.ride.road,.008+this.ride.heave,this.ride)
-      this.shadow.pose(p,this.ride,track)
-    }
+    // Keep the reconstructed ride and mirror shell current even when the
+    // screen camera faces away. Switching views never samples motion twice.
+    this.ride.follow(track,p,dt)
+    const shell=this.ghost.visible?this.ghost:this.far
+    this.far.material[2].color.setHex(p.braking?0xff3023:0xad0610)
+    placeOnRoad(shell,p,this.ride.road,.008+this.ride.heave,this.ride)
+    this.shadow.pose(p,this.ride,track)
     // The grid is much narrower than a map dot. Use hollow rings when
     // markers overlap so both opponents and the local car stay visible.
     const packed=other&&(p.x-other.pose.x)**2+(p.z-other.pose.z)**2<this.dotGapSq
@@ -93,11 +97,10 @@ class Rival{
   dispose(){
     this.marker?.setAttribute('hidden','')
     this.view.dispose()
-    this.ghost.removeFromParent()
-    this.ghost.material.dispose()
     this.shadow.material.map.dispose()
-    for(const m of [this.shadow,this.far]){
-      m.removeFromParent();m.geometry.dispose();m.material.dispose()
+    for(const m of [this.shadow,this.far,this.ghost]){
+      m.removeFromParent();m.geometry.dispose()
+      for(const material of [m.material].flat())material.dispose()
     }
   }
 }
@@ -216,6 +219,9 @@ export class Race{
   mirror(active){
     for(const rival of this.rivals.values())rival.car?.mirror(active)
   }
+  prepare(detail){
+    for(const {car} of this.rivals.values())car.prepare(detail)
+  }
   remove(seat){
     const rival=this.rivals.get(seat)
     if(!rival)return
@@ -248,7 +254,7 @@ export class Race{
   update(player,fraction,dt){
     let other
     for(const {car} of this.rivals.values()){
-      car.update(this.time,dt,player,this.world.economy,other,this.world.track,!this.game.trial.raceFinished,fraction)
+      car.update(this.time,dt,player,other,this.world.track,!this.game.trial.raceFinished,fraction)
       other=car
     }
   }
