@@ -22,6 +22,7 @@ const allowed = new Set([
     'scenery','session','showroom','supplied-car','supplied-s13','supplied-sti','supplied-raptor','raptor-wheels','driver-cabin','supplied-wheels','surface-audio','surface-detail','suspension','tire-plume',
     'ai-drivers','ai-race','ai-view','rival-detail','cameras','eifel-scenery','eifel','garage-stats',
     'driving-line','driving-line-plan',
+    'stages','stage-road','stage-gravel','aggregate','stage-landscape','stage-surfaces',
     'lamborghini-cabin','lamborghini-cluster','lamborghini-wheel',
     'silvia-cabin','silvia-cluster','silvia-loading',
     'lobby-music','model-loading','observation-wheel','pace-hud','pace-reference','pace','race-contact','rain-audio',

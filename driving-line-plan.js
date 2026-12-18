@@ -1,3 +1,5 @@
+import {tireGrip} from './stage-surfaces.js'
+
 // Read-only recommendations. Distances in metres, speeds in m/s.
 const g = 9.81
 const clamp = (x, lo, hi) => Math.max(lo, Math.min(x, hi))
@@ -56,7 +58,7 @@ export function planLine(track, spec, wetness = 0) {
   for (let i=0; i<n; i++) {
     const p = path[i], r = road[i], next = path[(i+1)%n]
     const patch = track.locate(p.x, p.z, i, true)
-    p.grip = patch.soil ? patch.soil.grip*(spec.surfaceGrip?.[patch.surface] ?? 1) : patch.grip
+    p.grip = tireGrip(spec, patch)
     p.distance = Math.hypot(next.x-p.x, next.z-p.z)
     p.slope = g*(r.grade ?? 0)
     p.crest = Math.min(0, r.curvatureY ?? 0)

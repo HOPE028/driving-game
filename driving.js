@@ -126,6 +126,7 @@ export class Driving {
     if(this.duel||warmup||track.id==='drift')this.trial.reset(this.duel,options.raceLaps)
     else this.trial.startFlyingLap()
     this.view.reset();tires.reset();this.fire.reset()
+    track.gravelBed?.reset()
     scene.add(this.view.root,this.shadow,this.sun.mesh,this.ghost.group)
     this.view.driving(true)
     this.shadow.material.opacity=options.rain?.54:.76
@@ -148,6 +149,7 @@ export class Driving {
       for(const bot of this.field?.bots??[])bot.trial.setDamageEnabled(enabled)
       if(!enabled)this.view.repair()
     }
+    this.graphics=options.graphics
     this.car.abs=options.abs;this.car.tc=options.tc
     this.car.steeringAssist=options.steeringAssist!==false
     this.car.manual=options.transmission==='manual'
@@ -169,6 +171,7 @@ export class Driving {
     if(car.wetness)track.setRearLights(car.x,car.z,car.yaw,car.braking,car.suspension.road)
     this.shadow.pose(car,car.suspension,track)
     track.economy(world.economy)
+    track.gravelBed?.update(car,dt,this.graphics,world.economy,car===this.pose.car)
     weather.step(dt)
     this.sun.pose(car,track)
     world.rear.update(world.renderer,world,view,car,dt,cockpit)

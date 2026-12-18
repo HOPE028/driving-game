@@ -14,6 +14,21 @@ test.beforeEach(t => {
 })
 
 const sand = { surface: 'gravel', grip: runoffGrip.gravel }
+test('stage tires throw dust or snow powder when dry and mist in rain', () => {
+  for (const [id,kind] of [['mesa','dirt'],['kelo','snow']]) for (const wet of [0,1]) {
+    const {car,advance} = rolling(130)
+    const track = layoutFor(id)
+    car.wetness = wet
+    car.suspension.sample(track,car)
+    car.rearSlip = .9
+    const live = advance(2,null,8)
+    const kinds = new Set([wet ? 'mist' : kind])
+    if (kind==='dirt') kinds.add('grain')
+    assert.deepEqual(new Set(live.map(p => p.kind)), kinds)
+    assert.ok(live.length<capacity && live.every(p => Number.isFinite(p.baseY+p.y)))
+  }
+})
+
 function rolling(kph) {
   const car = new Vehicle(CARS.find(spec => spec.id === 'r35'))
   const plume = new TirePlume()

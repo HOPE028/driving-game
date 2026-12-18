@@ -1,0 +1,151 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { CARS } from '../cars.js'
+import { layoutFor } from '../layout.js'
+import { trackInfo } from '../tracks.js'
+import { stageSurfaces } from '../stage-surfaces.js'
+import { planLine } from '../driving-line-plan.js'
+import { AIField } from '../ai-drivers.js'
+import { Vehicle } from '../physics.js'
+import { TimeTrial } from '../session.js'
+import { tirePrintPixels } from '../aggregate.js'
+
+test('dirt prints keep the original gravel visible under both axles', () => {
+  let seed = 6041
+  const {pixels,width,height} = tirePrintPixels(() => {
+    seed = (Math.imul(seed,1664525)+1013904223) >>> 0
+    return seed / 4294967296
+  })
+  let core = 0, edge = 0, maxAlpha = 0
+  for (let x = 0; x < width; x++) {
+    let highlights = 0
+    for (let y = 0; y < height; y++) {
+      const i = 4*(y*width+x), alpha = pixels[i+3]/255
+      maxAlpha = Math.max(maxAlpha,alpha)
+      if (pixels[i] > 180 && alpha > .06) highlights++
+      if (x === 0 || x === width-1) edge = Math.max(edge,alpha)
+      if (x === width/2) core += alpha/height
+    }
+    assert.ok(highlights < height*.65, 'continuous bright edge')
+  }
+  assert.ok(edge < .03 && core > .08 && core < .2)
+  assert.ok((1-maxAlpha)**2 > .4)
+})
+
+const truck = CARS.find(spec => spec.id === 'raptor')
+const tires = truck.surfaceGrip
+
+for (const [id, surface, length, turns] of [
+  ['mesa', 'dirt', 3300, 12], ['kelo', 'snow', 3950, 14],
+]) {
+  const track = layoutFor(id)
+  const { centerline, sample, locate } = track
+  const { line, verge } = stageSurfaces[surface]
+
+  test(id + ' closes at the level timing straight and both banks follow the elevation profile', () => {
+    assert.equal(track.id, id)
+    assert.equal(track.surface, trackInfo(id).surface)
+    assert.equal(track.length, length)
+    assert.deepEqual(sample(0), sample(length))
+    for (const s of [-390, -70, -.001, 0, 100]) {
+      const p = sample(s)
+      assert.ok(Math.hypot(p.x, p.z + s) < 1e-6 && p.nx > .99999)
+      assert.ok(p.baseY === 0 && p.grade === 0)
+    }
+    let distance = 0, climb = 0
+    for (let i = 0; i < centerline.length; i++) {
+      const a = centerline[i], b = centerline[(i + 1) % centerline.length]
+      distance += Math.hypot(b.x - a.x, b.z - a.z)
+      climb += Math.max(0, b.baseY - a.baseY)
+      const p = sample((a.s + (b.s || length)) / 2)
+      assert.ok(Math.abs(p.grade) < .1 && Math.abs(p.curvatureY) < .002)
+      assert.ok(Math.abs(b.baseY - a.baseY - p.grade * ((b.s || length) - a.s)) < .001)
+      // Search globally so adjacent bends can't accidentally claim a bank.
+      for (const d of [-p.left, 0, p.right]) {
+        const q = locate(p.x + d * p.nx, p.z + d * p.nz)
+        assert.ok(Math.abs(q.s - p.s) < .001 && Math.abs(q.lateral - d) < .02)
+        assert.ok(Math.abs(q.baseY - p.baseY) < .002 && Math.abs(q.grade - p.grade) < .001)
+        assert.ok(q.halfWidth >= 5 && q.barrier > q.halfWidth + truck.width)
+        assert.equal(q.surface, surface)
+        assert.equal(q.soil, d ? verge : line)
+        if (!d) continue
+        assert.ok(Math.abs(q.barrier - Math.abs(d)) < .02)
+        assert.ok(Math.sign(d) * (q.wallNx * p.nx + q.wallNz * p.nz) > .95)
+      }
+    }
+    assert.ok(Math.abs(distance - length) < .1 && climb > 25)
+  })
+
+  test(id + ' keeps the truck body on packed ground at both race grids and two abreast through the bends', () => {
+    function fits(x, z, nx, nz) {
+      for (const d of [-truck.width / 2, truck.width / 2]) {
+        for (const f of [-truck.length / 2, truck.length / 2]) {
+          assert.equal(locate(x + d*nx + f*nz, z + d*nz - f*nx).soil, line)
+        }
+      }
+    }
+    const player = new TimeTrial(new Vehicle(truck), track, null, null, 1)
+    const field = new AIField(player, 'normal', true)
+    for (const {car} of field.entries) fits(car.x, car.z, 1, 0)
+    for (const x of [-3.1, 0, 3.1]) fits(x, 0, 1, 0)
+    assert.equal(track.corners.length, turns)
+    for (const [s, outside] of track.corners) {
+      assert.ok((sample(s + 2).yaw - sample(s - 2).yaw) * outside > 0)
+      const p = sample(s)
+      for (const d of [-1.55, 1.55]) fits(p.x + d*p.nx, p.z + d*p.nz, p.nx, p.nz)
+    }
+  })
+
+  test(id + ' uses the same grip for wheel contacts, rivals and the suggested line', () => {
+    for (const spec of CARS) {
+      const run = new TimeTrial(new Vehicle(spec), track, null, null, 1)
+      run.sampleTires()
+      const grip = line.grip * (spec.surfaceGrip?.[surface] ?? 1)
+      assert.ok(Math.abs(run.car.surfaceGrip - grip) < 1e-9, spec.id)
+      assert.equal(planLine(track,spec).path[0].grip, grip, spec.id)
+      assert.equal(new AIField(run,'normal').route.surfaceGrip, grip, spec.id)
+    }
+  })
+
+  test(id + ' applies tire fitment once per wheel, including mixed shoulder contacts', () => {
+    assert.ok(verge.grip < line.grip && line.grip < 1)
+    assert.ok(verge.plow > line.plow)
+    for (const surfaceGrip of [undefined, tires]) {
+      const multiplier = surfaceGrip?.[surface] ?? 1
+      const car = new Vehicle({ ...truck, surfaceGrip })
+      const run = new TimeTrial(car, track)
+      for (const offset of [0, -7, 7, 9]) {
+        car.reset(offset, -50)
+        run.road = locate(car.x, car.z)
+        run.sampleTires()
+        const patches = car.tireContacts
+        const expected = car.suspension.centers.map(({across}) => Math.abs(offset + across) > 7 ? verge : line)
+        assert.deepEqual(patches.map(p => p.soil), expected)
+        assert.deepEqual(patches.map(p => p.grip), expected.map(p => p.grip * multiplier))
+        assert.ok(Math.abs(car.surfaceGrip - expected.reduce((sum, p) => sum + p.grip, 0) * multiplier / 4) < 1e-9)
+      }
+      run.setTrack(layoutFor('tsukuba'))
+      run.sampleTires()
+      assert.equal(car.surfaceGrip, 1)
+      assert.deepEqual(car.tireContacts, [null, null, null, null])
+    }
+  })
+
+  test(id + ' resolves a sideways truck against either bank and resets at the line', () => {
+    for (const side of [-1, 1]) {
+      const car = new Vehicle(truck), run = new TimeTrial(car, track)
+      const hit = []
+      run.onContact = (...args) => hit.push(args)
+      car.reset(side * (11 - truck.length * .45), -50, Math.PI / 2)
+      car.vx = side * 8
+      run.road = locate(car.x, car.z)
+      run.finishStep()
+      assert.equal(hit.length, 1)
+      assert.equal(hit[0][3], 'padding')
+      assert.ok(car.damage > 0 && side * car.vx < 0)
+      assert.ok(run.road.barrier - Math.abs(run.road.lateral) > truck.length * .47)
+      run.reset()
+      assert.deepEqual([car.x, car.z, car.damage, run.distance, run.elapsed], [0, 0, 0, 0, 0])
+    }
+  })
+}

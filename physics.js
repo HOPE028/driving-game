@@ -48,11 +48,20 @@ function lateral(side, along, stiffness, soft) {
 // separate from peak grip so painted kerbs never behave like loose soil.
 // Firm gravel lets the tread bite without winding on excessive steering lock.
 function softness(patch) {
+  if (patch?.soil) return patch.soil.softness
   return patch?.surface === 'gravel' ? .10 : patch?.surface === 'grass' ? .48 : 0
+}
+
+// At high drive demand the sod shears before TC can hook the tire up.
+// Weight the effect per driven axle, including a single wheel on the verge.
+function breakaway(patch, grass) {
+  if (patch?.surface === 'grass') return grass
+  return patch?.soil?.shear ?? 0
 }
 
 // Tune sand drag independently of steering and wheelspin.
 function plowFactor(patch, soft) {
+  if (patch?.soil) return patch.soil.plow
   return patch?.surface === 'gravel' ? .50 : soft
 }
 
@@ -375,7 +384,12 @@ export class Vehicle {
     const yawDamping = mix(.28 + .25 * trail, .14, this.handbrake)
     const counter = projected * (1 + .7 * trail + .5 * clamp((Math.abs(beta) - .25) / .3))
       + yawDamping * (this.yawRate - targetRate)
-    let target = lock * this.stick - assist * counter
+    // With a loose rear axle, holding lock into a slide can overwhelm
+    // countersteering. Lift or unwind the wheel to restore full assistance.
+    const digging = this.tireContacts[2]?.soil || this.tireContacts[3]?.soil
+    const rotation = digging ? clamp((Math.abs(projected) - .11) / .16)
+      * clamp(this.stick * projected * 10) * clamp(this.throttle + this.handbrake) : 0
+    let target = lock * this.stick - assist * counter * (1 - .47 * rotation)
     if (this.powerSlide) {
       // Follow the front contact patch and damp *changes* of sideslip,
       // leaving the driver in control of the angle through the bend.
@@ -495,8 +509,16 @@ export class Vehicle {
     // Excessive wheelspin trades available traction for slip speed and heat.
     // Loose grains move even under traction control. A driven tire has
     // to slip to build thrust, leaving less force available for turning.
-    const spinF = excessF * (this.tc ? .14 * softF : 1)
-    const normalSpin = excessR * mix(this.tc ? .32 * softR : 1, this.tc ? .46 : .56, slide)
+    const load = .5 * clamp((this.throttle - .4) / .6)
+    // A sharp pedal step briefly breaks the turf even from rest. Let TC
+    // recover at walking pace so a car can steer out of a wall scrape.
+    const stab = clamp(10 * (throttle - this.throttle))
+    const grass = clamp((this.speed - 4) / 3) + stab * clamp((4 - this.speed) / 2)
+    const shearF = load * (breakaway(patches[0], grass) + breakaway(patches[1], grass))
+    const shearR = load * (breakaway(patches[2], grass) + breakaway(patches[3], grass))
+    const spinF = Math.min(1, excessF * (1 + .65 * shearF)) * (this.tc ? .14 * softF + .23 * shearF : 1)
+    const spinRLimit = this.tc ? .32 * softR + .34 * shearR : 1
+    const normalSpin = Math.min(1, excessR * (1 + .8 * shearR)) * mix(spinRLimit, this.tc ? .46 : .56, slide)
     const remaining = Math.max(0, s.redline / this.rpmPerMps(this.gear) - Math.abs(u))
     const overspeed = Math.min(remaining, maxWheelspin)
     const extraF = overspeed * spinF

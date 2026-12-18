@@ -153,12 +153,13 @@ export class SurfaceAudio {
     for (let i = 0; i < 4; i++) {
       const patch = tireContacts[i]
       const side = i % 2 ? -1 : 1
-      if (patch?.surface === 'gravel') {
+      if (patch?.surface === 'gravel' || patch?.surface === 'dirt') {
         sand++
         sandSide += side
         scrub += i < 2 ? car.frontSlip : car.rearSlip
       }
-      if (patch?.surface === 'grass') { grass++; grassSide += side }
+      // Packed snow shares the soft, low-frequency roll of the grass loop.
+      if (patch?.surface === 'grass' || patch?.surface === 'snow') { grass++; grassSide += side }
       // The front and rear wheels hit a stripe at different times. Using
       // its mesh index makes cadence follow distance even in reverse.
       const block = patch?.surface === 'kerb' ? patch.index : -1

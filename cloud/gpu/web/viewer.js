@@ -1,5 +1,5 @@
 import {CARS} from '../../../cars.js'
-import {tracks} from '../../../tracks.js'
+import {tracks, trackInfo} from '../../../tracks.js'
 import {join, parseLink, keys} from './wire.js'
 
 const el = id => document.getElementById(id)
@@ -9,9 +9,14 @@ const label = (id, value) => {
   if (node.textContent !== text) node.textContent = text
 }
 for (const [i, c] of CARS.entries()) car.add(new Option(c.name, i))
-for (const t of tracks) track.add(new Option(t.name, t.id))
+for (const name of new Set(tracks.map(t => t.group))) {
+  const group = document.createElement('optgroup')
+  group.label = name
+  for (const t of tracks) if (t.group === name) group.append(new Option(t.name, t.id))
+  track.add(group)
+}
 function describe() {
-  const c = CARS[car.value], t = tracks[track.selectedIndex]
+  const c = CARS[car.value], t = trackInfo(track.value)
   label('spec', [c.drivetrain, c.engine, c.horsepower + ' hp'].join(' · '))
   label('layout', [t.country, t.layout, t.character].join(' · '))
 }

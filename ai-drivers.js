@@ -1,4 +1,5 @@
 import {Vehicle} from './physics.js'
+import {tireGrip} from './stage-surfaces.js'
 import {TimeTrial,stepSize} from './session.js'
 import {resolveContact,applyContactDamage} from './vehicle-contact.js'
 
@@ -27,7 +28,7 @@ const drivers=[
 
 // Sample once on a uniform arc-length grid. Drive towards the inside of
 // bends, setting up wide before turn-in and opening out again on exit.
-function course(track){
+function course(track,spec){
   const n=Math.ceil(track.length/2),ds=track.length/n
   const points=Array.from({length:n},(_,i)=>track.sample(i*ds))
   for(let i=0;i<n;i++){
@@ -46,12 +47,15 @@ function course(track){
     }
     p.line=clamp(line*ds/33,-1,1)*(p.halfWidth-2)
   }
-  return {points,n,ds}
+  // Each course has one surface on the racing line. Plan for the tires
+  // fitted to the field, leaving the actual wheel contacts to physics.
+  const surfaceGrip=tireGrip(spec,track.locate(0,0))
+  return {points,n,ds,surfaceGrip}
 }
 
 // Integrate the braking envelope backwards around the loop. The second
 // pass includes turns reached by braking before the start/finish line.
-function speedPlan({n,ds,points},car,skill,corner,brake){
+function speedPlan({n,ds,points,surfaceGrip},car,skill,corner,brake){
   const plan=new Float32Array(n)
   const pro=skill===levels.pro
   // Keep each Pro driver's strengths, with much less variation in pace.
@@ -59,7 +63,7 @@ function speedPlan({n,ds,points},car,skill,corner,brake){
     corner=mix(1,corner,.2)
     brake=mix(1,brake,.2)
   }
-  const grip=car.wetness ? .68 : 1
+  const grip=surfaceGrip*(car.wetness ? .68 : 1)
   const lateral=skill.corner*corner*grip*(car.spec.tireMu/1.08)**.72
   const decel=skill.brake*brake*grip*car.spec.brakeMu/1.25
   let v2=(car.spec.topSpeedKph/3.6)**2
@@ -132,7 +136,10 @@ class Driver{
       let gap=r.s-road.s
       if(gap>track.length/2)gap-=track.length
       if(gap<-track.length/2)gap+=track.length
-      if(other!==this.passing&&(gap< -12||gap>Math.max(40,speed*2)))continue
+      // At high closing speeds start moving around a slow player sooner.
+      // On loose ground the car takes longer to settle in the next lane.
+      const preview=other.me&&road.soil ? 1.5*Math.max(0,speed-other.car.speed) : 0
+      if(other!==this.passing&&(gap< -12||gap>Math.max(40,speed*2)+preview))continue
       const pace=other.car.vx*r.nz-other.car.vz*r.nx
       const closing=speed-pace
       const offset=road.lateral-r.lateral
@@ -145,7 +152,7 @@ class Driver{
         }
       }
       if(other.me){
-        if(gap< -8||gap>17+Math.max(0,closing)*1.7+speed*.34)continue
+        if(gap< -8||gap>17+Math.max(0,closing)*1.7+speed*.34+preview)continue
         if(Math.abs(r.lateral)>limit+spec.width)continue
         const room=spec.width+1.35
         const roomBothSides=Math.abs(r.lateral)+room<=limit
@@ -199,14 +206,14 @@ class Driver{
     const prior=this.target
     const line=pro?mix(a.line,b.line,f):a.line
     this.target=mix(lane(this.seat),skill.line*line+skill.error*Math.sin(phase),setup)
-    // In rain, check grip here, at turn-in and another 0.8 seconds into
-    // the pass. Leave room to change lanes below 4 m/s² of cornering.
+    // Check grip here, at turn-in and another 0.8 seconds into the pass.
+    // Loose surfaces leave less lateral force available for a lane change.
     let canPass=true
-    if(pro&&car.wetness){
+    if(route.surfaceGrip<1||pro&&car.wetness){
       const here=points[Math.floor(s/ds)%n]
       const ahead=points[Math.floor(aim+speed*.8/ds)%n]
       const bend=Math.max(Math.abs(here.curve),Math.abs(a.curve),Math.abs(ahead.curve))
-      canPass=bend*speed*speed<4
+      canPass=bend*speed*speed<4*route.surfaceGrip
     }
     this.traffic(entries,margin,time,canPass)
     const shift=(speed>40?1.65:3.1)*this.interval*stepSize
@@ -249,7 +256,7 @@ class Driver{
 export class AIField{
   constructor(player,difficulty,contact=false){
     grid(player,3)
-    this.route=course(player.track)
+    this.route=course(player.track,player.car.spec)
     this.bots=drivers.map((profile,i)=>new Driver(player,i<3?i:i+1,this.route,levels[difficulty],profile))
     this.local={me:true,seat:3,name:'You',car:player.car,trial:player}
     this.entries=[...this.bots]

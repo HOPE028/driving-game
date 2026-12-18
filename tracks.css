@@ -6,6 +6,9 @@
 .flag[data-track="eifel"]{background:linear-gradient(#111 33.33%,#dd0011 33.33% 66.66%,#ffce00 66.66%)}
 .flag[data-track="bahrain"]{position:relative;background:#ce1126}
 .flag[data-track="bahrain"]::before{content:"";position:absolute;inset:0;background:white;clip-path:polygon(0 0,25% 0,42% 10%,25% 20%,42% 30%,25% 40%,42% 50%,25% 60%,42% 70%,25% 80%,42% 90%,25% 100%,0 100%)}
+.flag[data-track="mesa"]{position:relative;background:repeating-linear-gradient(#bd2938 0 7.7%,white 7.7% 15.4%)}
+.flag[data-track="mesa"]::before{content:"";position:absolute;inset:0 56% 46% 0;background:radial-gradient(white 15%,transparent 25%) 0 0/25% 33% #263978}
+.flag[data-track="kelo"]{background:linear-gradient(90deg,transparent 28%,#164285 28% 45%,transparent 45%),linear-gradient(white 36%,#164285 36% 64%,white 64%)}
 
 .map{stroke-width:calc(14px * var(--metre))}
 .map circle{r:calc(21px * var(--metre));stroke-width:calc(6px * var(--metre))}
@@ -13,11 +16,21 @@
 #mapbox circle.inner,#mapbox circle.outer{r:calc(30px * var(--metre));stroke-width:calc(11px * var(--metre))}
 #mapbox circle.outer{r:calc(43px * var(--metre))}
 
-#menu:has(#tracksPanel:not([hidden])){width:min(1120px,94vw);background:linear-gradient(154deg,#1b2532,#090f18)}
-#trackOptions{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:15px}
+#menu:has(#tracksPanel:not([hidden])){width:min(1120px,94vw);padding:0;overflow:hidden;background:linear-gradient(154deg,#1b2532,#090f18)}
+#tracksPanel{display:flex;flex-direction:column;max-height:calc(89dvh - 2px);padding:26px 32px 18px}
+.trackHeader{display:flex;flex-wrap:wrap;align-items:center;gap:12px 26px;padding:0 42px 14px 0}
+.trackHeader h2{margin:0}
+#trackJumps{display:flex;flex-wrap:wrap;gap:5px}
+#trackJumps button{border:1px solid #ffffff2b;border-radius:5px;font-size:14px;font-weight:600;min-width:68px}
+#trackJumps button::after{content:"";width:5px;height:5px;border:solid var(--muted);border-width:0 1.5px 1.5px 0;transform:translateY(-1px) rotate(45deg)}
+#trackOptions{overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;padding:8px;margin:0 -8px;scrollbar-color:#647082 transparent}
+.trackGroup{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.trackGroup+.trackGroup{margin-top:26px}
+.trackGroup h3{grid-column:1/-1;display:flex;align-items:center;gap:14px;margin:0;font-size:14px;text-transform:uppercase;letter-spacing:.14em}
+.trackGroup h3::after{content:"";height:1px;flex:1;background:#ffffff29}
 [data-circuit]{
   overflow:hidden;background:#19222f;display:block;color:#fff;text-align:left;min-width:0;
-  padding:0 0 19px;border-radius:8px;border:1px solid #ffffff21;
+  padding:0 0 19px;border-radius:8px;border:1px solid #ffffff21;scroll-margin-block:38px 8px
 }
 [data-circuit]:hover{background:#2b3747;border-color:#bfcde0}
 [data-circuit][aria-pressed="true"]{border-color:var(--red);box-shadow:0 0 0 1px var(--red)}
@@ -26,10 +39,13 @@
 [data-circuit="monza"] .landscape{background:linear-gradient(#143641,#76a395 60%,#e0cba1)}
 [data-circuit="bahrain"] .landscape{background:linear-gradient(#603d55,#ec9268 60%,#ffd891)}
 [data-circuit="eifel"] .landscape{background:linear-gradient(#183651,#88a9ab 46%,#ffc280 73%)}
+[data-circuit="mesa"] .landscape{background:linear-gradient(#623550,#ed835a 52%,#ffe4a6 75%)}
+[data-circuit="kelo"] .landscape{background:linear-gradient(#214064,#70a9bd 38%,#f8e0ca 64%)}
 .landscape::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,#091526a8,transparent 57%);z-index:-1}
 .skyline{position:absolute;inset:0;z-index:-2;fill:#172635;stroke:none;width:100%;height:100%}
 .trackPreview{margin-top:23px;width:81%;height:70%;stroke-width:calc(10px * var(--metre));filter:drop-shadow(0 2px 3px #0013278c)}
-.trackPreview circle{fill:var(--red);r:calc(16px * var(--metre));stroke-width:calc(5px * var(--metre))}
+.startLine polyline{vector-effect:non-scaling-stroke;stroke:#091220;stroke-width:3.5px}
+.startLine polyline+polyline{stroke:#ffca57;stroke-width:1.75px}
 .lapTrace{display:none}
 @media(prefers-reduced-motion:no-preference){
   /* Run one lap in centerline order, behind the white route and start marker. */
@@ -47,6 +63,11 @@
 .trackTitle{font-size:clamp(20px,2.2vw,26px);font-weight:bold;letter-spacing:-.035em;margin-top:18px}
 .trackSpecs{font-size:14px;color:#d1d9e3;margin-top:7px}
 .trackStyle{padding-top:13px;border-top:1px solid #ffffff1f;font-size:13px;color:var(--muted);margin-top:16px}
+[data-circuit]:only-of-type{grid-column:1/-1;display:grid;grid-template-columns:40% 1fr;align-items:center;gap:0;padding:0}
+[data-circuit]:only-of-type .landscape{height:clamp(128px,19dvh,170px);grid-row:1/4}
+[data-circuit]:only-of-type .trackTitle{margin-top:0;align-self:end}
+[data-circuit]:only-of-type .trackSpecs{margin-top:0}
+[data-circuit]:only-of-type .trackStyle{padding:0;border:0;margin-top:0;align-self:start}
 @media(max-aspect-ratio:11/10){
   #chooseTrack{flex:1 0 48%}
 }
@@ -55,11 +76,14 @@
   #chooseTrack .map{display:none}
 }
 @media(max-width:980px){
-  #menu:has(#tracksPanel:not([hidden])){padding:18px}
-  #tracksPanel h2{font-size:24px}
-  #trackOptions{grid-template-columns:repeat(2,1fr);gap:10px}
+  #tracksPanel{padding:16px 18px 10px}
+  .trackHeader{padding-bottom:6px}
+  .trackHeader h2{font-size:24px}
+  .trackGroup{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .trackGroup+.trackGroup{margin-top:18px}
+  .trackGroup h3{font-size:12px}
   [data-circuit]{display:grid;grid-template-columns:42% 1fr;align-items:center;padding:0;gap:0}
-  .landscape{grid-row:1/4;height:clamp(88px,27dvh,125px)}
+  [data-circuit] .landscape,[data-circuit]:only-of-type .landscape{grid-row:1/4;height:clamp(88px,27dvh,125px)}
   .nation{top:9px;left:9px;font-size:9px;gap:5px}
   .nation .flag{font-size:12px}
   .checked{top:6px;right:6px;width:17px;height:17px}
@@ -69,13 +93,15 @@
   .trackStyle{align-self:start}
 }
 @media(max-width:620px){
-  #trackOptions{grid-template-columns:1fr}
+  .trackGroup{grid-template-columns:1fr}
+  .trackHeader{gap:6px}
+  #trackJumps button{min-width:0;font-size:12px;gap:7px}
   .trackTitle{font-size:clamp(15px,4.6vw,20px)}
   .trackSpecs,.trackStyle{font-size:clamp(10px,3vw,13px)}
 }
 @media(max-height:480px) and (min-width:981px){
-  #menu:has(#tracksPanel:not([hidden])){padding:16px}
-  #tracksPanel h2{font-size:23px;margin-bottom:10px}
+  #tracksPanel{padding:16px}
+  .trackHeader h2{font-size:23px}
   .landscape{height:120px}
   .trackTitle{margin-top:10px}
   .trackStyle{display:none}

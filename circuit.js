@@ -1,3 +1,5 @@
+import { movingGravel } from './stage-gravel.js';
+import { stageBatches } from './stage-road.js';
 import { eifelScenery } from './eifel-scenery.js';
 import { driftScenery } from './drift-scenery.js';
 import { layoutFor } from './layout.js';
@@ -572,12 +574,14 @@ function surroundings(b) {
 
 export function createCircuit(scene,id='tsukuba') {
   const track=layoutFor(id);
-  const batches=paintBatches(track);
-  surface(batches);
-  if(id==='drift')driftScenery(batches,{point,block,panel,grandstand,randomSequence});
-  else {
-    sponsorsAndSafety(batches);
-    surroundings(batches);
+  const batches=track.surface ? stageBatches(track,{point,block,panel,randomSequence,sun:sunDirection(id)}) : paintBatches(track);
+  if(!track.surface){
+    surface(batches);
+    if(id==='drift')driftScenery(batches,{point,block,panel,grandstand,randomSequence});
+    else {
+      sponsorsAndSafety(batches);
+      surroundings(batches);
+    }
   }
   const shadowGround=createShadowGround(batches);
   // Apply the same receiver heights to the baked decals once at load time.
@@ -594,10 +598,12 @@ export function createCircuit(scene,id='tsukuba') {
   }
   const meshes={};
   for(const [key,batch] of Object.entries(batches)) {
-    if(batch instanceof Batch) meshes[key]=batch.finish(scene,id==='eifel');
+    if(batch instanceof Batch) meshes[key]=batch.finish(scene,id==='eifel'||!!track.surface);
   }
-  const weather=bindWeather(scene,meshes);
-  return {...track,...weather,occluders:batches.occluders,shadowGround,sunDirection:batches.sun,dispose(){
+  const weather=bindWeather(scene,meshes,track.surface);
+  const gravelBed=track.surface==='dirt' ? movingGravel(scene,track,batches.detail) : null;
+  return {...track,...weather,gravelBed,occluders:batches.occluders,shadowGround,sunDirection:batches.sun,dispose(){
+    gravelBed?.dispose();
     weather.dispose();
     for(const mesh of Object.values(meshes)){
       mesh.removeFromParent();

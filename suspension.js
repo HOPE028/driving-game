@@ -1,3 +1,5 @@
+import { tireGrip } from './stage-surfaces.js'
+
 // Hub order throughout physics and the renderer is FR, FL, RR, RL.
 // The model origin is between the axles. Weight distribution changes the
 // force lever arms in physics.js, not the points where the tires touch.
@@ -121,20 +123,27 @@ export class Suspension {
     this.road = road
     this.kerbLoad = 0
     const clear = road.halfWidth - Math.abs(road.lateral) > this.reach
+    // Clear stage wheels share the road material. Omit baseY so effects
+    // project each wheel onto the local tangent, as on clear asphalt.
+    const line = clear && road.soil
+      ? { surface: road.surface, soil: road.soil, grip: tireGrip(this.spec, road),
+          height: 0, grade: road.grade, nx: road.nx, nz: road.nz }
+      : null
     const s = Math.sin(pose.yaw), c = Math.cos(pose.yaw)
     const rolling = Math.min(1, (pose.speed ?? 0)/6)
     this.grip = 0
     for (let i = 0; i < 4; i++) {
       const {across,along} = this.centers[i]
       const x = pose.x + c*across - s*along, z = pose.z - s*across - c*along
-      const patch = clear ? null : track.locate(x,z,road.index,true)
+      const patch = clear ? line : track.locate(x,z,road.index,true)
+      if (!clear && patch.soil) patch.grip = tireGrip(this.spec, patch)
       this.contacts[i] = patch
       if (patch?.surface === 'kerb') this.kerbLoad += .25
       this.grip += (patch?.grip ?? road.grip) * .25
       // Small pavement undulations in world metres. A following rear tire
       // meets the same bump. Leave the modeled kerb profile exact and keep
       // grit out of ground heights used by contact shadows and skid marks.
-      const amplitude = patch?.surface === 'gravel' ? .014 : patch?.surface === 'grass' ? .010 :
+      const amplitude = patch?.soil ? patch.soil.roughness : patch?.surface === 'gravel' ? .014 : patch?.surface === 'grass' ? .010 :
         patch?.surface === 'kerb' ? 0 : .0035
       this.roadInput[i] = (patch?.height ?? 0) + rolling*amplitude*(
         .6*Math.sin(.43*x + .71*z) + .4*Math.sin(1.31*x - 1.07*z))

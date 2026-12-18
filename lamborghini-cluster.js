@@ -1,5 +1,5 @@
 import {CanvasTexture,SRGBColorSpace} from 'three'
-import {driftCourse,formatLength,trackInfo} from './tracks.js'
+import {driftCourse,formatLength,trackInfo,mapStart} from './tracks.js'
 
 // Both Corsa layouts sweep through 10,000 rpm. The SVJ has a notched
 // segmented ribbon and ALA diagram, the LPI a continuous scale and boost bar.
@@ -202,6 +202,11 @@ export function navigationTexture(spec){
     if(pad){
       base.beginPath();base.arc(ox,oy,pad*scale,0,Math.PI*2)
       base.fillStyle='#125370';base.fill();base.lineWidth=2;base.stroke()
+    }else{
+      const line=new Path2D()
+      for(const [x,y] of mapStart(track,(portrait?14:8)/scale))line.lineTo(ox+x*scale,oy+y*scale)
+      base.strokeStyle='#091220';base.lineWidth=portrait?8:6;base.stroke(line)
+      base.strokeStyle='#ffca57';base.lineWidth=portrait?4:3;base.stroke(line)
     }
     base.fillStyle='#060b13'
     if(portrait)base.fillRect(0,220,w,h-220)

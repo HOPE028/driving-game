@@ -89,9 +89,11 @@ export class TirePlume {
     for (let i = 0; i < 4; i++) {
       const front = i < 2, side = i%2 ? -1 : 1
       const surface = car.tireContacts[i]?.surface
-      const dirt = surface === 'gravel', grass = surface === 'grass'
+      const stage = surface === 'dirt' || surface === 'snow'
+      const dirt = surface === 'gravel' || surface === 'dirt', grass = surface === 'grass'
+      const loose = dirt || surface === 'snow'
       const slip = front ? car.frontSlip : car.rearSlip
-      const kind = wet ? 'mist' : dirt ? 'sand' : grass ? 'grass' : 'smoke'
+      const kind = wet ? 'mist' : stage ? surface : dirt ? 'sand' : grass ? 'grass' : 'smoke'
       const smoke = kind === 'smoke'
       // Null patches are common on clear asphalt. Normal force tells us
       // whether the individual tire is actually touching the ground.
@@ -100,7 +102,7 @@ export class TirePlume {
       const dx = c*across - s*along, dz = -s*across - c*along
       const vx = car.vx + car.yawRate*dz, vz = car.vz - car.yawRate*dx
       let spin = 0, backX = 0, backZ = 0
-      if (dirt) {
+      if (loose) {
         // Only tread moving faster than the rolling contact adds spray.
         // A locked tire still plows gravel, and reversing flips the fan.
         const tread = front ? frontTread : rearTread
@@ -127,7 +129,7 @@ export class TirePlume {
         strength = this.smoke[i] = grounded && speed > 1 ? current + (target - current)*response : 0
       } else {
         this.smoke[i] = 0
-        const rolling = dirt ? clamp((spraySpeed - .7)/(6 + .75*spin)) : clamp((speed - 2)/10)
+        const rolling = loose ? clamp((spraySpeed - .7)/(6 + .75*spin)) : clamp((speed - 2)/10)
         strength = clamp(rolling * (.55 + .32*pace + .25*clamp((slip - .23)/.77)))
       }
       if (!grounded || strength <= (smoke ? .02 : 0)) {
@@ -147,8 +149,11 @@ export class TirePlume {
       // dots and preserves the rate across slow frames and mixed surfaces.
       const rate = smoke ? (20 + 18*pace)*Math.sqrt(strength) :
         Math.min(42, 8 + 1.35*spraySpeed) * (.6 + .4*strength)
-      this.clouds[i] += dt * rate * (grass || (wet && front) ? .52 : 1)
-      if (dirt) this.grains[i] += dt * Math.min(155, 7*speed + 9*spin) * (wet ? .42 : 1)
+      // The packed line sheds less material than the soft shoulders.
+      // Red Mesa also has separate stones that roll across the road.
+      const spray = stage ? (road.soil?.softness < .4 ? .48 : .8) : 1
+      this.clouds[i] += dt * rate * spray * (grass || (wet && front) ? .52 : 1)
+      if (dirt) this.grains[i] += dt * Math.min(155, 7*speed + 9*spin) * (wet ? .42 : 1) * (stage ? .32*spray : 1)
       else this.grains[i] = 0
       while (this.clouds[i] >= 1 || this.grains[i] >= 1) {
         const grain = this.grains[i] >= 1
@@ -198,7 +203,7 @@ export class TirePlume {
           p.life = wet ? .92 + .18*random() : grass ? 1.3 + .26*random() :
             smoke ? 1.4 + 2.1*strength + .6*random() : 1.66 + 2*pace + .44*random()
           p.size = (1 + .28*random()) * (wet || grass ? .78 : dirt ? .76 + 1.1*pace + .48*burst : .66 + .34*strength)
-          p.alpha = strength * (wet ? .39 : grass ? .28 : dirt ? (front ? .46 : .82) : .55)
+          p.alpha = strength * spray * (wet ? .39 : grass ? .28 : dirt ? (front ? .46 : .82) : .55)
         }
       }
     }

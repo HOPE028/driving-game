@@ -570,3 +570,21 @@ test('losing a guest after grid assignment preserves every remaining driver’s 
   assert.deepEqual(logs[2].removed,[1])
   assert.deepEqual([...host.players.keys()],[0,2])
 })
+
+for(const [id,length] of [['mesa',3300],['kelo',3950]]) {
+  test(id+' shares the stage, grid and finish distance with both guests',async t=>{
+    const {drivers,first,logs,arrive,flush,start}=await room(t,null,id,2,true)
+    arrive(1)
+    arrive(2)
+    await flush()
+    await start()
+    for(const driver of drivers){
+      assert.equal(driver.track,id)
+      assert.equal(driver.lapLength,length)
+      assert.equal(driver.contact,true)
+    }
+    assert.ok(first.send({...finish,lap:2,distance:2*length}))
+    await flush()
+    for(const log of [logs[0],logs[2]])assert.equal(log.states.at(-1).distance,2*length)
+  })
+}

@@ -11,7 +11,7 @@ import {downloadModel} from './model-loading.js'
 import {downloadSilviaCabin} from './silvia-loading.js'
 import {showroom} from './showroom.js'
 import {createWorld,Driving} from './driving.js'
-import {setupTracks,displayTrack} from './track-menu.js'
+import {setupTracks,displayTrack,focusTrack} from './track-menu.js'
 import {trackInfo,driftCourse} from './tracks.js'
 import {Race} from './race.js'
 import {defaultLaps,validLaps,lapTime,bestRecording} from './session.js'
@@ -443,7 +443,8 @@ function openPanel(id,condition){
   for(const e of menu.querySelectorAll(':scope > section'))e.hidden=e.id!==id+'Panel'
   if(!menu.open)menu.showModal()
   if(id==='settings')el('settingsContent').scrollTop=0
-  el('dismiss').focus()
+  if(id==='tracks')focusTrack()
+  else el('dismiss').focus()
   menu.scrollTop=0;syncAudio()
 }
 function closeAll(){
@@ -701,6 +702,7 @@ function inputs(){
     }
     const command=e.code==='Key'+prefs.shiftUp?'up':e.code==='Key'+prefs.shiftDown?'down':keys[e.code]
     if(command==='controls'){if(!race.active&&!ai?.finish)openPanel('controls');return}
+    if(e.code==='Space'&&e.target===el('chooseTrack'))return
     if(e.code==='Enter'&&document.activeElement.matches('a[href],button:focus-visible,select'))return
     if(!driveKeys.includes(e.code)&&!command)return
     e.preventDefault()

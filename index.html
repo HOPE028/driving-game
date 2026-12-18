@@ -43,7 +43,7 @@
 <link rel="stylesheet" href="style.css?v=settings2">
 <link rel="stylesheet" href="controls.css?v=combined1">
 <link rel="stylesheet" href="race-menu.css?v=combined1">
-<link rel="stylesheet" href="tracks.css?v=combined1">
+<link rel="stylesheet" href="tracks.css?v=stages1">
 <link rel="stylesheet" href="replay.css?v=combined1">
 <link rel="stylesheet" href="pace.css?v=combined1">
 <link rel="stylesheet" href="ai-race.css?v=drift1">
@@ -61,11 +61,11 @@
   "./race-relay.js":"./race-relay.js?v=circuits1",
   "./race-link.js":"./race-link.js?v=rivals2",
   "./multiplayer.js":"./multiplayer.js?v=combined1",
-  "./wet-weather.js":"./wet-weather.js?v=combined1",
+  "./wet-weather.js":"./wet-weather.js?v=stages2",
   "./cars.js":"./cars.js?v=fleet2",
   "./garage-stats.js":"./garage-stats.js?v=garage1",
   "./lamborghini-cabin.js":"./lamborghini-cabin.js?v=lambo1",
-  "./lamborghini-cluster.js":"./lamborghini-cluster.js?v=lambo1",
+  "./lamborghini-cluster.js":"./lamborghini-cluster.js?v=stages2",
   "./lamborghini-wheel.js":"./lamborghini-wheel.js?v=lambo1",
   "./body-damage.js":"./body-damage.js?v=fleet2",
   "./shadow-clip.js":"./shadow-clip.js?v=shadows1",
@@ -83,27 +83,33 @@
   "./supplied-s13.js":"./supplied-s13.js?v=silvia2",
   "./optics.js":"./optics.js?v=fleet2",
   "./scenery.js":"./scenery.js?v=drift1",
-  "./circuit.js":"./circuit.js?v=shadows2",
-  "./effects.js":"./effects.js?v=shadows1",
-  "./surface-audio.js":"./surface-audio.js?v=mixer1",
+  "./circuit.js":"./circuit.js?v=stages2",
+  "./effects.js":"./effects.js?v=stages2",
+  "./surface-audio.js":"./surface-audio.js?v=stages2",
   "./impact-audio.js":"./impact-audio.js?v=mixer1",
   "./lobby-music.js":"./lobby-music.js?v=mixer1",
   "./rain-audio.js":"./rain-audio.js?v=mixer1",
   "./audio.js":"./audio.js?v=fleet2",
-  "./suspension.js":"./suspension.js?v=fleet2",
+  "./suspension.js":"./suspension.js?v=stages2",
   "./motion.js":"./motion.js?v=detail1",
-  "./tire-plume.js":"./tire-plume.js?v=plume1",
-  "./physics.js":"./physics.js?v=fleet2",
+  "./tire-plume.js":"./tire-plume.js?v=stages2",
+  "./physics.js":"./physics.js?v=stages2",
   "./session.js":"./session.js?v=damage1",
   "./drift-layout.js":"./drift-layout.js?v=drift3",
   "./drift-scenery.js":"./drift-scenery.js?v=drift1",
-  "./driving.js":"./driving.js?v=drift4",
+  "./driving.js":"./driving.js?v=stages2",
   "./landmarks.js":"./landmarks.js?v=combined1",
+  "./stages.js":"./stages.js?v=stages1",
+  "./stage-surfaces.js":"./stage-surfaces.js?v=stages1",
+  "./stage-road.js":"./stage-road.js?v=stages2",
+  "./stage-landscape.js":"./stage-landscape.js?v=stages1",
+  "./stage-gravel.js":"./stage-gravel.js?v=stages2",
+  "./aggregate.js":"./aggregate.js?v=stages1",
   "./routes.js":"./routes.js?v=circuits1",
-  "./tracks.js":"./tracks.js?v=drift1",
-  "./track-menu.js":"./track-menu.js?v=drift1",
+  "./tracks.js":"./tracks.js?v=stages1",
+  "./track-menu.js":"./track-menu.js?v=stages1",
   "./lap-records.js":"./lap-records.js?v=circuits1",
-  "./layout.js":"./layout.js?v=drift1",
+  "./layout.js":"./layout.js?v=stages1",
   "./controls.js":"./controls.js?v=combined1",
   "./look-behind.js":"./look-behind.js?v=detail1",
   "./surface-detail.js":"./surface-detail.js?v=combined1",
@@ -113,12 +119,12 @@
   "./pace-reference.js":"./pace-reference.js?v=combined1",
   "./pace-hud.js":"./pace-hud.js?v=combined1",
   "./driving-line.js":"./driving-line.js?v=line1",
-  "./driving-line-plan.js":"./driving-line-plan.js?v=line1",
+  "./driving-line-plan.js":"./driving-line-plan.js?v=stages2",
   "./race-contact.js":"./race-contact.js?v=rivals2",
   "./vehicle-contact.js":"./vehicle-contact.js?v=damage1",
   "./eifel.js":"./eifel.js?v=combined1",
   "./eifel-scenery.js":"./eifel-scenery.js?v=combined1",
-  "./ai-drivers.js":"./ai-drivers.js?v=damage1",
+  "./ai-drivers.js":"./ai-drivers.js?v=stages2",
   "./ai-race.js":"./ai-race.js?v=rivals2",
   "./ai-view.js":"./ai-view.js?v=shadows2",
   "./cameras.js":"./cameras.js?v=fleet2",
@@ -260,8 +266,8 @@
   <p id="loadError" role="alert" hidden></p>
   <div id="orbitHint"><svg><use href="#turn"/></svg>Drag to rotate<span>Scroll to zoom</span></div>
   <footer>
-    <button id="chooseTrack" data-open="tracks" aria-haspopup="dialog" title="Change circuit">
-      <svg class="map" aria-hidden="true"><path/><circle/></svg>
+    <button id="chooseTrack" data-open="tracks" aria-haspopup="dialog" title="Change track">
+      <svg class="map" aria-hidden="true"><path/><g class="startLine"><polyline/><polyline/></g></svg>
       <span class="course"><span><i class="flag"></i><span data-track-name>Tsukuba Circuit</span></span><small id="trackDetail"></small></span>
       <svg class="selectArrow" aria-hidden="true"><use href="#go"/></svg>
     </button>
@@ -353,6 +359,7 @@
     <svg class="map" role="img" aria-label="Circuit map">
       <path class="mapEdge" vector-effect="non-scaling-stroke" stroke="#091220" stroke-width="8"/>
       <path class="mapLine" vector-effect="non-scaling-stroke" stroke="white" stroke-width="4"/>
+      <g class="startLine"><polyline/><polyline/></g>
       <circle id="padOutline"/>
       <circle id="opponent" hidden/><circle id="opponent2" hidden/>
       <circle data-player r="12"/>
@@ -440,7 +447,10 @@
     <div><button id="setCenter" class="primary">Set center</button><button id="useArrows">Use arrows</button></div>
   </section>
   <section id="tracksPanel" hidden>
-    <h2>Choose a circuit</h2>
+    <div class="trackHeader">
+      <h2>Choose a track</h2>
+      <div id="trackJumps" role="group" aria-label="Jump to surface"></div>
+    </div>
     <div id="trackOptions"></div>
   </section>
   <section id="aiPanel" hidden>
@@ -508,7 +518,7 @@
       <p id="optimalHint">Optimal combines the fastest sectors from valid laps this run.</p>
     </div>
     <div id="timesEmpty">
-      <svg class="map" aria-label="Circuit outline"><path/></svg>
+      <svg class="map" aria-label="Circuit outline"><path/><g class="startLine"><polyline/><polyline/></g></svg>
       <strong>No lap times yet</strong>
       <p>Complete a lap in the direction of the circuit to set a time. Trips onto grass and sand count.</p>
     </div>
@@ -587,8 +597,8 @@
         <label>Camera<select id="camera"><option value="chase">Chase</option><option value="cockpit">Cockpit</option><option value="hood">Hood</option><option value="high">High chase</option></select></label>
         <label>Camera feel<select id="cameraFeel" aria-describedby="cameraFeelHelp"><option value="simulation">Simulation</option><option value="fun">Fun</option></select></label>
         <p id="cameraFeelHelp">Simulation keeps a steady view. Fun pulls back and widens both chase views as you gain speed.</p>
-        <label>Graphics<select id="graphics" aria-describedby="graphicsHelp"><option value="adaptive">Adaptive</option><option value="performance">Performance</option></select></label>
-        <p id="graphicsHelp">Performance mode reduces resolution and refreshes reflections less often to keep frame times steady on longer runs.</p>
+        <label>Graphics<select id="graphics" aria-describedby="graphicsHelp"><option value="adaptive">Adaptive</option><option value="performance">Performance</option><option value="max">Max Max Max</option></select></label>
+        <p id="graphicsHelp">Performance mode reduces resolution and refreshes reflections less often to keep frame times steady on longer runs. Max Max Max adds moving stones and tire tracks on Red Mesa.</p>
         <label>Rival car detail<select id="rivalDetail" aria-describedby="rivalDetailHelp"><option value="performance">Performance</option><option value="balanced" selected>Balanced</option><option value="quality">Quality</option></select></label>
         <p id="rivalDetailHelp">In AI Race and Multiplayer, Quality keeps visible cars at full detail. Balanced simplifies distant cars. Performance does so sooner.</p>
         <label>Show frame rate<input type="checkbox" id="frameRate"></label>
@@ -637,7 +647,7 @@
   <p id="rotateHint">Turn your device sideways to play. If the screen stays upright, turn off rotation lock.</p>
   <button id="landscapeButton" class="primary">Go landscape</button>
 </dialog>
-<script type="module" src="main.js?v=fleet2"></script>
+<script type="module" src="main.js?v=stages2"></script>
 <script type="module">
 // Keep the optional module out of local, LAN and preview builds.
 if (location.origin === 'https://hope028.github.io' &&

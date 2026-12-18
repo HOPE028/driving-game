@@ -33,7 +33,8 @@ function controls({car,road,track},path) {
   const error = Math.atan2(dx,dz)-car.yaw+.1*clamp(car.driftAngle,-.12,.12)
   const grip = clamp(car.surfaceGrip*(1-car.wetness*(.21+.1*clamp(v/70))),.3,1.2)
   const soft = road.soil?.softness??0
-  const lock = Math.min(spec.steeringLock, Math.atan(12*grip*spec.wheelbase/(v*v+36-50*soft))+.034+.02*grip+.16*soft)
+  const cornering = mix(12, spec.looseCornering ?? 12, clamp(soft/.10)) * grip
+  const lock = Math.min(spec.steeringLock, Math.atan(cornering*spec.wheelbase/(v*v+36-50*Math.min(soft,grip,.4)))+.034+.02*grip+.16*soft)
   const response = spec.wheelbase+(.0028+.003*soft)*v*v/grip
   const steer = clamp(2*Math.sin(error)*response/(look*lock),-1,1)
   const delta = Math.sqrt(target)-v
