@@ -107,6 +107,7 @@ class Driver{
     const car=this.car=new Vehicle(player.car.spec,player.car.suspension.centers)
     car.wetness=player.car.wetness
     const trial=this.trial=new TimeTrial(car,player.track,null,null,player.raceLaps)
+    trial.setDamageEnabled(player.damageEnabled)
     grid(trial,seat)
     trial.running=true
     this.input={throttle:0,steer:0,brake:0}

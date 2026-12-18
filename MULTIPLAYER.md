@@ -52,7 +52,7 @@ Direct peers send replaceable poses over an [unordered WebRTC channel](https://d
 
 ## How vehicle contact works
 
-At 120 Hz each browser checks its car against a [prediction of each rival](race-contact.js) at the same instant on the race clock. The [collision solver](vehicle-contact.js) uses the length, width, mass and yaw inertia of each model. It transfers momentum at the impact point, limits sliding friction and spin, and separates overlapping bodies gradually. A hard hit can dent the car and reduce grip and power.
+At 120 Hz each browser checks its car against a [prediction of each rival](race-contact.js) at the same instant on the race clock. The [collision solver](vehicle-contact.js) uses the length, width, mass and yaw inertia of each model. It transfers momentum at the impact point, limits sliding friction and spin, and separates overlapping bodies gradually. A hard hit can dent the car and reduce grip and power. Multiplayer keeps damage enabled for everyone, including barrier impacts in no-contact races. The Vehicle damage preference applies only offline. Dents stay local to each driver and add no network traffic.
 
 Only ordinary motion updates travel over the network. Each browser applies its own side of a collision, so timing and force can differ between drivers, especially on a slow relay. A rival with no fresh motion for 250 ms becomes non-contact. If a car reappears inside yours, it stays non-contact until clear. Finished cars also become non-contact. For unreliable connections, use **No contact**.
 

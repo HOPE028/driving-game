@@ -34,6 +34,7 @@ const shiftDefaults={shiftUp:'K',shiftDown:'J'}
 const keyDefaults={...shiftDefaults,lookBehind:'V'}
 const prefs={track:'tsukuba',audio:true,abs:true,tc:true,steeringAssist:true,rain:false,ghost:true,showPace:true,camera:'chase',graphics:'adaptive',transmission:'auto',paint:0,frameRate:false,car:0,...keyDefaults}
 try{Object.assign(prefs,JSON.parse(localStorage.getItem('apex.prefs.2')))}catch{}
+prefs.damageEnabled=prefs.damageEnabled!==false
 if(!trackInfo(prefs.track))prefs.track='tsukuba'
 const cameras=Array.from(el('camera').options,option=>option.value)
 if(!cameras.includes(prefs.camera))prefs.camera='chase'
@@ -130,7 +131,7 @@ function applySettings(){
     label(id+'Tip',prefs[id])
   }
   lookBehind.bind(prefs.lookBehind)
-  for(const key of ['audio','abs','tc','steeringAssist','ghost','showPace','frameRate'])el(key).checked=prefs[key]
+  for(const key of ['audio','abs','tc','steeringAssist','damageEnabled','ghost','showPace','frameRate'])el(key).checked=prefs[key]
   el('fps').hidden=!prefs.frameRate
   const weather=el('weather'),condition=prefs.rain?'Rain':'Clear'
   weather.classList.toggle('wet',prefs.rain)
@@ -279,7 +280,7 @@ function start(duelRain,raceLaps,difficulty){
   const fromGarage=mode==='garage'||mode==='loading'
   closeAll()
   renderer.toneMapping=T.NoToneMapping
-  game.start(typeof duelRain==='boolean'?{...prefs,duel:true,raceLaps,rain:duelRain,ghost:false}:prefs)
+  game.start(typeof duelRain==='boolean'?{...prefs,duel:true,aiRace:!!difficulty,raceLaps,rain:duelRain,ghost:false}:prefs)
   if(difficulty)ai=new AIRace(game,difficulty,prefs.aiContact===true)
   hudPanel.classList.toggle('practice',!!game.trial.drift)
   if(game.trial.drift){
@@ -693,7 +694,7 @@ function hud(now){
     const state=c[axle+'Slip']>.34?'sliding':usage>.9?'near':''
     if(gauge.className!==state)gauge.className=state
   }
-  label('damage','DMG '+Math.round(c.damage*100)+'%')
+  label('damage',t.damageEnabled?'DMG '+Math.round(c.damage*100)+'%':'DMG OFF')
   el('damage').style.color=c.damage>.3?'#ff7568':''
   const skid=c.frontLock>.65||c.rearLock>.65
     ? (c.frontLock>.65&&c.rearLock>.65?'Wheel lock':c.frontLock>.65?'Front lock':'Rear lock')

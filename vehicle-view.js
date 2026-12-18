@@ -1,5 +1,6 @@
 import {lampInserts,lacquer,makePlate,mirrorGlass} from './optics.js'
 import * as T from 'three'
+import {isPanel,bodyDamage} from './body-damage.js'
 import {lamborghiniCabin} from './lamborghini-cabin.js'
 import {prepareR35} from './supplied-car.js'
 import {prepareS13} from './supplied-s13.js'
@@ -175,6 +176,8 @@ export async function loadVehicle(spec,mirrorMap,data,cabinData) {
     if(name==='Paint'){
       m=item.material=new T.MeshPhysicalMaterial({color:0x155ad6,roughness:.255,metalness:.61,clearcoat:1,clearcoatRoughness:.105,side:T.DoubleSide})
       m.name=name
+      const wear=new T.Uint8BufferAttribute(item.geometry.attributes.position.count,1,true)
+      item.geometry.setAttribute('wear',wear.setUsage(T.DynamicDrawUsage))
       lacquer(m,feed)
     }
     mats[name]=m
@@ -187,10 +190,9 @@ export async function loadVehicle(spec,mirrorMap,data,cabinData) {
     if(name==='Glossy_Black'){m.roughness=.31;m.metalness=.28}
     if(name.includes('LEATHER'))m.color.set(name.includes('GREY')?'#474951':'#55565a')
     if(item.name.startsWith('Interior_')||item.name.startsWith('Steer_'))cabin.push(item)
-    if(item.name.startsWith('Body_')) {
-      const a=item.geometry.attributes.position
-      panels.push({a,rest:a.array.slice()})
-      a.setUsage(T.DynamicDrawUsage)
+    if(item.parent===model&&isPanel(spec,item)){
+      panels.push(item)
+      item.geometry.attributes.position.setUsage(T.DynamicDrawUsage)
     }
   })
   // Use the rig's own axle positions for ground contact. The model faces
@@ -205,10 +207,13 @@ export async function loadVehicle(spec,mirrorMap,data,cabinData) {
   const chassis=new T.Group()
   model.add(chassis)
   for(const item of [...model.children])if(item.name.startsWith('Body_')||cabin.includes(item))chassis.add(item)
-  if(spec.id==='r35')chassis.add(makePlate())
+  if(spec.id==='r35'){
+    const plate=makePlate()
+    chassis.add(plate)
+    panels.push(plate)
+  }
   const exhaust=spec.exhausts?.length?exhaustEffects(chassis,root,spec.exhausts):null
-  // Apply the same collision displacement to the pipes and their emitters.
-  if(exhaust)panels.push({a:exhaust.tips,rest:exhaust.tips.array.slice()})
+  const damage=bodyDamage(spec,panels,exhaust)
   const steeringColumn=new T.Group()
   const spindle=detail?.spindle??model.userData.steering??[-.37,.887,.152,.306]
   steeringColumn.position.fromArray(spindle)
@@ -318,23 +323,10 @@ export async function loadVehicle(spec,mirrorMap,data,cabinData) {
       if(mats.Brake)mats.Brake.emissiveIntensity=car.braking?14:.58
       if(mats.Tail)mats.Tail.emissiveIntensity=car.braking?5:.42
     },
-    dent(localX,localZ,energy){
-      // Compress panels inward in the contact area. Vertices here are in
-      // model space, before the model's 180 degree yaw correction.
-      for(const {a} of panels){
-        for(let i=0;i<a.count;i++){
-          const x=a.getX(i),z=a.getZ(i),y=a.getY(i)
-          const dist=(x+localX)**2+(z+localZ)**2+1.8*(y-.54)**2
-          if(dist>1.65)continue
-          const w=Math.exp(-2.7*dist)*energy
-          a.setXYZ(i,x+localX*w*.15,y+.028*Math.sin(x*18+z*8)*w,z+localZ*w*.129)
-        }
-        a.needsUpdate=true
-      }
-      exhaust?.align()
-    },
+    dent:damage.dent,
+    repair:damage.repair,
     reset(){
-      for(const {a,rest} of panels){a.array.set(rest);a.needsUpdate=true}
+      damage.repair()
       exhaust?.reset()
       for(const {hub,rest} of wheels){
         hub.position.y=rest

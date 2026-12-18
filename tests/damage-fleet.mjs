@@ -1,0 +1,151 @@
+// Optional Node 24 check: node --test tests/damage-fleet.mjs
+// Exercise the actual GLBs and Driving lifecycle without a WebGL context.
+// Only image decoding, canvas painting and scenery effects are stubbed.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {readFile} from 'node:fs/promises'
+import {registerHooks} from 'node:module'
+import {CARS} from '../cars.js'
+import {layoutFor} from '../layout.js'
+import {AIField} from '../ai-drivers.js'
+
+registerHooks({resolve(id,context,next){
+  if(id!=='three')return next(id,context)
+  return {url:new URL('../vendor/three.module.min.js',import.meta.url).href,shortCircuit:true}
+}})
+const noop=()=>{}
+globalThis.self=globalThis
+globalThis.createImageBitmap=async()=>({width:1,height:1})
+globalThis.document={createElement:()=>({getContext:()=>new Proxy({},{get:(obj,key)=>obj[key]??noop})})}
+const {loadVehicle}=await import('../vehicle-view.js')
+const {Driving}=await import('../driving.js')
+
+function snapshot(view){
+  const arrays=[]
+  view.root.traverse(mesh=>{
+    if(!mesh.isMesh)return
+    for(const [key,attr] of Object.entries(mesh.geometry.attributes)){
+      arrays.push({name:mesh.name,key,data:attr.array,rest:attr.array.slice()})
+    }
+  })
+  const tips=view.exhaust?.tips.array
+  if(tips)arrays.push({name:'exhaust',key:'position',data:tips,rest:tips.slice()})
+  return arrays
+}
+
+function checkRest(arrays){
+  for(const {name,key,data,rest} of arrays){
+    assert.ok(Buffer.from(data.buffer,data.byteOffset,data.byteLength)
+      .equals(Buffer.from(rest.buffer,rest.byteOffset,rest.byteLength)),name+' '+key)
+  }
+}
+
+function displacement({data,rest},nx,nz){
+  let peak=0, moved=0
+  for(let i=0;i<data.length;i+=3){
+    const x=data[i]-rest[i],y=data[i+1]-rest[i+1],z=data[i+2]-rest[i+2]
+    if(x===0&&y===0&&z===0)continue
+    const depth=Math.hypot(x,y,z)
+    assert.ok(depth<.42 && Number.isFinite(depth),'bounded panel travel')
+    assert.ok(rest[i]*nx+rest[i+2]*nz<0,'only the struck side moved')
+    assert.ok(x*nx+z*nz>=-1e-6,'inward crush')
+    peak=Math.max(peak,depth)
+    moved++
+  }
+  return {peak,moved}
+}
+
+for(const spec of CARS)test(spec.id+' localized damage, repair and race rules',async t=>{
+  const file=await readFile(new URL('../'+spec.model,import.meta.url))
+  const view=await loadVehicle(spec,null,file.buffer.slice(file.byteOffset,file.byteOffset+file.byteLength))
+  const world={track:{...layoutFor('tsukuba'),setWet:noop},rear:{invalidate:noop},tires:{reset:noop},
+    weather:{set:noop},scene:{add:noop}}
+  const game=new Driving(world,view,spec,{impact:noop})
+  t.after(()=>game.dispose())
+  const {trial,car}=game
+  const arrays=snapshot(view)
+  const paint=arrays.find(a=>a.name==='Body_Paint'&&a.key==='position')
+  const normal=arrays.find(a=>a.name==='Body_Paint'&&a.key==='normal')
+  const wear=arrays.find(a=>a.name==='Body_Paint'&&a.key==='wear')
+  const protectedParts=arrays.filter(a=>!['position','normal','wear'].includes(a.key) ||
+    /Wheel|Hub|Interior|Steer|Mirror|Windows|Roof|wipper/.test(a.name) ||
+    spec.id!=='gt3rs' && a.name==='Body_Glass' ||
+    spec.id==='countach' && a.name==='Body_Trim' ||
+    spec.id==='gt3rs' && /^Body_(2|6|7|8|9|11|12|14)$/.test(a.name))
+  const ghost=game.ghost.depth.geometry.attributes.position.array
+  const cleanGhost=ghost.slice()
+  const times=[]
+  function hit(nx,nz,speed,slide=0){
+    const start=performance.now()
+    trial.impact(nx*spec.width/2,nz*spec.length/2,speed,'concrete',Math.abs(slide),{nx,nz,slide,wall:true})
+    times.push(performance.now()-start)
+  }
+  game.start({})
+  hit(0,-1,1.75)
+  checkRest(arrays)
+  for(const [nx,nz] of [[0,-1],[0,1],[-1,0],[1,0],[.8,-.6],[-.8,.6]]){
+    hit(nx,nz,7)
+    const light=displacement(paint,nx,nz)
+    game.start({})
+    hit(nx,nz,24)
+    const hard=displacement(paint,nx,nz)
+    assert.ok(light.peak>0 && hard.peak>light.peak && hard.moved>light.moved,
+      JSON.stringify({nx,nz,light,hard}))
+    assert.ok(wear.data.some(Boolean))
+    assert.ok(normal.data.some((v,i)=>v!==normal.rest[i]))
+    checkRest(protectedParts)
+    game.start({})
+    checkRest(arrays)
+  }
+  hit(1,0,10,20)
+  const first=displacement(paint,1,0).peak
+  const scraped=paint.data.slice()
+  for(let i=0;i<12;i++)hit(1,0,10,20)
+  assert.ok(displacement(paint,1,0).peak>first)
+  const side=paint.data.slice()
+  hit(0,1,24)
+  assert.equal(car.damage,1)
+  for(let i=0;i<side.length;i++){
+    if(side[i]!==paint.rest[i])assert.equal(paint.data[i],side[i],'rear hit changed an existing door dent')
+  }
+  const tips=arrays.find(a=>a.name==='exhaust')
+  if(tips)assert.ok(tips.data.some((v,i)=>v!==tips.rest[i]))
+  assert.deepEqual(ghost,cleanGhost)
+  checkRest(protectedParts)
+  const ticks=trial.ticks
+  game.configure({damageEnabled:false})
+  checkRest(arrays)
+  assert.equal(trial.ticks,ticks)
+  assert.equal(car.damage,0)
+  game.configure({damageEnabled:true})
+  hit(1,0,10,-20)
+  assert.ok(paint.data.some((v,i)=>v!==scraped[i]),'scrape direction')
+  game.start({duel:true,aiRace:true,raceLaps:1})
+  game.field=new AIField(trial,'normal',true)
+  hit(0,-1,24)
+  const rival=game.field.bots[0].trial
+  rival.impact(0,2,16,'car',0)
+  game.configure({damageEnabled:false})
+  assert.equal(car.damage+rival.car.damage,0)
+  assert.ok(game.field.entries.every(d=>!d.trial.damageEnabled))
+  checkRest(arrays)
+  game.field=null
+  game.start({duel:true,raceLaps:1,damageEnabled:false})
+  game.configure({camera:'high',damageEnabled:false})
+  hit(0,-1,24)
+  assert.ok(trial.damageEnabled && car.damage && wear.data.some(Boolean),'multiplayer damage stays on')
+  world.track={...layoutFor('drift'),setWet:noop}
+  trial.setTrack(world.track)
+  game.start({damageEnabled:false})
+  assert.ok(trial.drift)
+  hit(-1,0,24)
+  assert.equal(car.damage,0)
+  checkRest(arrays)
+  game.configure({damageEnabled:true})
+  hit(-1,0,24)
+  assert.ok(car.damage && wear.data.some(Boolean))
+  game.start({})
+  checkRest(arrays)
+  const cold=times[1],warm=times.slice(2,26).sort((a,b)=>a-b)
+  t.diagnostic('CPU ms per hit, first '+cold.toFixed(2)+', warm median '+warm[12].toFixed(2)+', max '+warm.at(-1).toFixed(2))
+})
