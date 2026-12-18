@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {tracks} from '../tracks.js'
+import {tracks,mapStart,driftCourse} from '../tracks.js'
+import {layoutFor} from '../layout.js'
 
 // Link crawlers see the initial HTML, without the game or its import map.
 const read = file => readFileSync(new URL('../'+file, import.meta.url))
@@ -63,4 +64,17 @@ test('switching circuits keeps the game title and replaces just the circuit name
     displayTrack(track)
     assert.equal(document.title,title+' · '+track.name)
   }
+})
+
+test('the map tick crosses station zero perpendicular to each timed route', () => {
+  for(const {id} of tracks){
+    const track=layoutFor(id),p=track.sample(0)
+    const [[x1,y1],[x2,y2]]=mapStart(track,12)
+    assert.ok(Math.hypot((x1+x2)/2+p.z,(y1+y2)/2-p.x)<1e-6,id)
+    assert.ok(Math.abs((x2-x1)*p.nx+(y2-y1)*p.nz)<1e-6,id)
+    assert.ok(Math.abs(Math.hypot(x2-x1,y2-y1)-24)<1e-6,id)
+  }
+  // Today's grids all face -Z at the origin. Also cover rotated starts.
+  assert.deepEqual(mapStart({centerline:[{x:7,z:-3,nx:0,nz:1}]},4),[[7,7],[-1,7]])
+  assert.deepEqual(mapStart(layoutFor(driftCourse.id),12),[])
 })

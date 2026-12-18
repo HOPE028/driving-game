@@ -100,7 +100,18 @@ function shaderFor(uniforms) {
   };
 }
 
-export function bindWeather(scene,meshes) {
+export function bindWeather(scene,meshes,surface) {
+  if(surface) {
+    // Damp hardpack and wet snow darken diffusely. Skip the asphalt
+    // puddle mirror and its extra render pass on both absorbent surfaces.
+    return {setWet(wet){
+      meshes.road.material.color.setHex(!wet?0xffffff:surface==='snow'?0xa9bfd2:0xb69887);
+      for(const key of ['grass','props','trees','rock']) {
+        if(meshes[key])meshes[key].material.color.setHex(wet?0xb9c7d5:0xffffff);
+      }
+      if(meshes.shade)meshes.shade.material.opacity=wet?.09:.23;
+    },setRearLights(){},economy(){},dispose(){}};
+  }
   const uniforms={
     rain:{value:false}, rippleTime:{value:0}, mirrorProjection:{value:new THREE.Matrix4()},
     mirrorPlane:{value:new THREE.Vector4()},

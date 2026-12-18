@@ -1,5 +1,7 @@
 import { monza, bahrain } from './routes.js';
 import { eifel } from './eifel.js';
+import { mesa, kelo } from './stages.js';
+import { stageSurfaces } from './stage-surfaces.js';
 import { drift } from './drift-layout.js';
 
 // Tsukuba-inspired four-wheel course. Radii and arc distances based on the
@@ -120,7 +122,8 @@ function sampleGrid(sections, count, sample) {
 
 // The spatial lookup uses bit masks, so each track needs a power of two
 // samples. The garage previews and tire contacts reuse the same arrays.
-function createLayout({ id, length, sections, dimensions, kerb, gravel, braking, corners, elevation }, count) {
+function createLayout({ id, length, sections, dimensions, kerb, gravel, braking, corners, elevation, surface: courseSurface }, count) {
+  const stage = stageSurfaces[courseSurface];
   const ds = length / count;
   const wrap = s => s - length * Math.floor(s / length);
   const maxBarrier = Math.max(...dimensions.map(([, , left, right]) => Math.max(left, right)));
@@ -236,7 +239,11 @@ function createLayout({ id, length, sections, dimensions, kerb, gravel, braking,
     // Each painted block spans one mesh segment. Match the material at
     // its first vertex, including on the first and last stripe of a run.
     let grip = 1, surface = 'asphalt', height = 0;
-    if (edge > 0) {
+    const soil = stage && (edge > 0 ? stage.verge : stage.line);
+    if (soil) {
+      surface = courseSurface;
+      grip = soil.grip;
+    } else if (edge > 0) {
       const striped = kerbStrip(index,side);
       if (striped && edge >= verge.kerbStart && edge < verge.kerbEnd) {
         surface = 'kerb';
@@ -256,6 +263,7 @@ function createLayout({ id, length, sections, dimensions, kerb, gravel, braking,
     const wa = wall[index], wb = wall[(index+1) & (count-1)];
     const wallNx = mix(wa.nx,wb.nx,fraction), wallNz = mix(wa.nz,wb.nz,fraction);
     const road = {s, lateral, halfWidth, barrier, grip, surface, height, nx, nz, index, wallNx, wallNz};
+    if (soil) road.soil = soil;
     if (elevation) {
       // The same cross-sections as the rendered ribbon. Keep the suspension
       // and kerb profile in local metres, independent of world altitude.
@@ -271,11 +279,12 @@ function createLayout({ id, length, sections, dimensions, kerb, gravel, braking,
   // Use the same segment for the visible barrier and the impact sound.
   function barrierMaterial(index, side) {
     const s = centerline[index].s;
+    if (stage) return 'padding';
     if (id === 'drift') return s < 130 || s > length-130 ? 'concrete' : 'rail';
     if (s < 148 || s > length-47) return 'concrete';
     return id === 'tsukuba' && gravel(s, side) ? 'padding' : 'rail';
   }
-  return { id, length, centerline, sample, locate, heightNear, kerb, kerbStrip, gravel, verge, braking, corners, barrierMaterial };
+  return { id, surface: courseSurface, length, centerline, sample, locate, heightNear, kerb, kerbStrip, gravel, verge, braking, corners, barrierMaterial };
 }
 
 const tsukuba = createLayout({
@@ -287,7 +296,7 @@ const tsukuba = createLayout({
 export const { sample, locate, centerline, barrierMaterial } = tsukuba;
 
 const layouts = new Map([['tsukuba', tsukuba]]);
-const courses = new Map([monza, bahrain, eifel, drift].map(course => [course.id, course]));
+const courses = new Map([monza, bahrain, eifel, drift, mesa, kelo].map(course => [course.id, course]));
 export function layoutFor(id = 'tsukuba') {
   if (!layouts.has(id)) {
     const config = courses.get(id);

@@ -1,6 +1,6 @@
 # Velocity
 
-[Play in a WebGL 2 browser](https://hope028.github.io/driving-game/?v=silvia3). Choose a Nissan GT-R NISMO, Ferrari LaFerrari, Lamborghini Countach LPI 800-4, Lamborghini Aventador SVJ, Porsche 911 GT3 RS or Nissan Silvia S13 Drift. Race your ghost, six AI drivers or up to two friends on one of four circuits, or practice drifting at Kirisame Hills.
+[Play in a WebGL 2 browser](https://hope028.github.io/driving-game/?v=silvia3). Choose a Nissan GT-R NISMO, Ferrari LaFerrari, Lamborghini Countach LPI 800-4, Lamborghini Aventador SVJ, Porsche 911 GT3 RS or Nissan Silvia S13 Drift. Race your ghost, six AI drivers or up to two friends on four paved circuits and two loose-surface stages, or practice drifting at Kirisame Hills.
 
 **Noncommercial car assets.** See [credits, source links, modifications and license terms](CREDITS.md) before using the models. Redistribution rights are unresolved for the GT-R's Assoluto Racing source, the Aventador interior and the Porsche's CSR2 base. The Aventador exterior carries a noncommercial restriction. The Ferrari and Porsche adaptations carry ShareAlike terms.
 
@@ -34,7 +34,7 @@ The garage and multiplayer lobby play an original jazz loop. If your browser blo
 
 Use the HTTPS game link for tilt. If your browser blocks motion, the device has no sensors or you play over plain HTTP on a local network, choose **Use arrows**. Turning upright suspends solo driving until you return to landscape. Multiplayer races keep running. On a laptop, **WASD** and the arrow keys work immediately.
 
-**Choose a circuit** by clicking the map or circuit name at the lower left of the garage. The game remembers your last solo circuit. Each course has its own times and ghosts for each car and weather condition.
+**Choose a track** from the map or name at the lower left of the garage. Scroll below **Track** for **Dirt** and **Snow**, or jump to a group using the buttons at the top. Use the arrow keys, Home or End to move, Enter to choose and Escape to go back. The short amber line on each timed map marks the start and finish. The game remembers your last solo circuit. Each course has its own times and ghosts for each car and weather condition.
 
 | Circuit | Lap | Driving notes |
 | --- | ---: | --- |
@@ -42,6 +42,8 @@ Use the HTTPS game link for tilt. If your browser blocks motion, the device has 
 | Monza Grand Prix, Italy | 5.793 km | Watch the braking boards. The long forest straights lead into tight chicanes. |
 | Bahrain Grand Prix, Sakhir | 5.412 km | Brake early for the tight switchbacks. Beyond the kerbs, loose sand reduces grip. |
 | Eifelring North Loop, Germany | 10.275 km | Brake before the crest. The forest circuit has 210 m of elevation change and steep downhill approaches. |
+| Red Mesa, USA | 3.300 km | Brake before the two hairpins and keep the wheels on the darker, compacted sand and gravel. |
+| Kelo Forest, Finland | 3.950 km | Brake early for the forest bends. The pale snow beyond the packed line takes more steering room. |
 
 The first three courses are flat interpretations scaled to the published lap lengths. Eifelring is an original hilly layout inspired by the Nürburgring. See [circuit references](CREDITS.md#circuits).
 
@@ -92,9 +94,11 @@ The fastest valid total time wins. The leaderboard below the timer shows live po
 
 **Raised kerbs.** Each wheel follows the bevel and 68 mm crest of the red and white strips. Catch one with a front wheel and that corner rises first. The suspension compresses and rebounds as the rear tire crosses. The chassis stays tilted if you stop with one side up. Kerb height and suspension tuning are estimates shared across all four circuits.
 
-**Off-track grip.** Grass makes the car run wide. In sand the wheels spin more easily, the tail can swing out and steering takes longer to change your path. Dropping just one side into the trap pulls the car toward that side. Ease off the gas, unwind the steering as the tires catch and feed power back in as you rejoin. Both surfaces allow continued acceleration.
+**Off-track grip.** Grass makes the car run wide. A sudden throttle input can spin the tires even with traction control. Feed in power gradually to rejoin. In sand the wheels spin more easily, the tail can swing out and steering takes longer to change your path. Dropping just one side into the trap pulls the car toward that side. Ease off the gas, unwind the steering as the tires catch and feed power back in as you rejoin. Both surfaces allow continued acceleration.
 
-**Tire trails.** Each tire leaves a groove as it enters the sand. At low speed, look for grains skipping close to the ground. Faster entries throw up a wider, taller cloud that hangs over the trap after you leave. In a dry slide, smoke from the slipping tires rises and drifts across the circuit. Check the mirrors in cockpit view. Rain replaces the dry clouds with a shorter trail of spray.
+**Red Mesa gravel.** In **Driving settings → Graphics**, Adaptive adds nearby 3D stones when there is room in the rendering budget. Performance keeps the shaded texture. **Max Max Max** lets your wheels push stones aside and leave shallow tracks. These effects have no influence on lap times or grip. See [stage setup and checks](STAGES.md).
+
+**Tire trails.** Each tire leaves a groove as it enters a sand trap. At low speed, look for grains skipping close to the ground. Faster entries throw up a wider, taller cloud that hangs over the trap after you leave. In a dry slide, smoke from the slipping tires rises and drifts across the circuit. Check the mirrors in cockpit view. Rain replaces the dry clouds with a shorter trail of spray.
 
 **Wheels and pedals.** The browser must expose the device through the Gamepad API. Connect it, press a device button and open Controls. Select one device, expand Bindings & calibration, and follow the prompts to move and release each control. Independent pedals, shared axes, reversed inputs and steering dead zones are supported. Mappings persist per device. Force feedback, native drivers and combining multiple USB devices are outside this build. Physical hardware compatibility remains untested.
 
@@ -130,9 +134,9 @@ The vehicle integrates at 120 Hz. At 100 km/h it covers 27.78 m per second. Both
 
 **Powered slides.** All modes use the same handling. A full-throttle launch from near rest with strong steering lets excess torque spin the rear tires up to the first-gear limiter. Straight starts and small corrections retain normal traction control. During a powered slide, the steering assist damps changes in sideslip while allowing a sustained angle. Hot rear tires need more room for corrections. Traction control allows some driven wheelspin, and the AWD transfer clutch limits how hard the front tires pull. First gear reserves extra cornering grip for donuts. The forces still come from the tire model. Braking, load transfer, engine torque, surface and temperature all affect the result.
 
-The GT-R uses 600 hp and 652 Nm. The 315 km/h limit, temperature curves, aero loads, collision response and assist tuning are estimates. Eifelring and Kirisame Hills use the road grade and vertical curvature in the driving model. Damage compresses nearby panels and reduces power and grip. Web Audio generates each engine’s exhaust rhythm, intake roar, turbo pressure release, gear changes, tire noise and impacts. Hits pan toward the struck side, with a sharper sound at the nose and a deeper thud at the rear. Hard impacts briefly lower the engine mix. Cars, concrete, guardrails and padded barriers sound different, and sliding along them adds a scrape. Tire scrub builds under cornering load before the higher squeal of a slide. The cockpit dampens high frequencies and brings out cabin resonance. This is a game simulation, with no claim of telemetry or manufacturer validation.
+The GT-R uses 600 hp and 652 Nm. The 315 km/h limit, temperature curves, aero loads, collision response and assist tuning are estimates. Eifelring, Red Mesa, Kelo Forest and Kirisame Hills use the road grade and vertical curvature in the driving model. Damage compresses nearby panels and reduces power and grip. Web Audio generates each engine’s exhaust rhythm, intake roar, turbo pressure release, gear changes, tire noise and impacts. Hits pan toward the struck side, with a sharper sound at the nose and a deeper thud at the rear. Hard impacts briefly lower the engine mix. Cars, concrete, guardrails and padded barriers sound different, and sliding along them adds a scrape. Tire scrub builds under cornering load before the higher squeal of a slide. The cockpit dampens high frequencies and brings out cabin resonance. This is a game simulation, with no claim of telemetry or manufacturer validation.
 
-Rendering targets 60 FPS with an adaptive pixel budget, batched scenery, bounded smoke and skid buffers, a lower-resolution rear camera for paint and mirror reflections, and a separate wet-road reflection pass. In **Driving settings**, switch **Graphics** from **Adaptive** to **Performance** to start with a 1.44 megapixel budget (1600 × 900 at 16:9) and refresh reflections less often. **Show frame rate** displays FPS and internal drawing resolution. Both modes step down under sustained load and recover gradually. Performance varies with screen and GPU. Frame times use a fixed-step accumulator with a 250 ms catch-up cap after a stall. The renderer interpolates the car, camera and ghost between ticks, adding up to 8.33 ms of visual delay without changing lap timing.
+Rendering targets 60 FPS with an adaptive pixel budget, batched scenery, bounded smoke and skid buffers, a lower-resolution rear camera for paint and mirror reflections, and a separate wet-road reflection pass. In **Driving settings**, switch **Graphics** from **Adaptive** to **Performance** to start with a 1.44 megapixel budget (1600 × 900 at 16:9) and refresh reflections less often. **Show frame rate** displays FPS and internal drawing resolution. All three settings step down under sustained load and recover gradually. Performance varies with screen and GPU. Frame times use a fixed-step accumulator with a 250 ms catch-up cap after a stall. The renderer interpolates the car, camera and ghost between ticks, adding up to 8.33 ms of visual delay without changing lap timing.
 
 ## Add another car
 

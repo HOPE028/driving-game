@@ -17,13 +17,16 @@ function cloudTexture(){
 // Independent ridgelines and folded slopes cost a single texture lookup
 // per horizon pixel, including in the rear-view mirrors.
 function horizonTexture(trackId){
-  const alpine=trackId==='monza',desert=trackId==='bahrain',forest=trackId==='eifel'
+  const winter=trackId==='kelo',mesa=trackId==='mesa'
+  const alpine=trackId==='monza'||winter,desert=trackId==='bahrain'||mesa,forest=trackId==='eifel'
   const drift=trackId==='drift'
   const W=4096,H=160,data=new Uint8Array(W*H*4)
   let seed=alpine?146:desert?347:forest?219:72
   const random=()=>((seed=Math.imul(seed,1664525)+1013904223)>>>0)/4294967296
-  const maxY=drift?.31:alpine?.235:desert?.10:forest?.196:.166
-  const palette=desert
+  const maxY=winter?.128:mesa?.19:drift?.31:alpine?.235:desert?.10:forest?.196:.166
+  const palette=winter ? [[181,201,220],[153,177,198],[128,156,180],[80,113,139]]
+    : mesa ? [[227,184,153],[214,156,127],[188,120,93],[162,90,66]]
+    : desert
     ? [[220,166,133],[202,146,114],[190,133,105],[171,113,91]]
     : alpine ? [[184,177,177],[151,148,155],[122,130,132],[84,103,105]]
     : forest ? [[159,181,195],[124,155,162],[90,130,124],[61,101,83]]
@@ -90,6 +93,10 @@ const conditions={
     rays:0xffc680,elevation:.51,cover:.535,fog:.00168},
   eifel:{horizon:0xbcd5e1,zenith:0x2565a4,sun:0xfff4da,ambient:0xa6b09c,
     rays:0xffe6b7,elevation:.75,cover:.47,fog:.00163},
+  mesa:{horizon:0xffd1aa,zenith:0x236da8,sun:0xffdfba,ambient:0xd59270,
+    rays:0xffbe78,elevation:.56,cover:.61,fog:.00185},
+  kelo:{horizon:0xffecdf,zenith:0x4889c5,sun:0xffedda,ambient:0xb1c4de,
+    rays:0xffce97,elevation:.24,cover:.565,fog:.00232},
   drift:{horizon:0xffd8b2,zenith:0x3769a8,sun:0xffdfb5,ambient:0xbe9879,
     rays:0xffbf80,elevation:.44,cover:.55,fog:.00182},
   bahrain:{horizon:0xffbd85,zenith:0x596899,sun:0xffb178,ambient:0xe2ae87,
@@ -101,7 +108,7 @@ export function atmosphere(scene,trackId='tsukuba') {
   const {panorama,maxY}=horizonTexture(trackId)
   const uniforms={
     noisemap:{value:cloudTexture()},wet:{value:0},ridges:{value:panorama},
-    valley:{value:trackId==='eifel'||trackId==='drift'},
+    valley:{value:trackId==='eifel'||trackId==='drift'||trackId==='mesa'||trackId==='kelo'},
     maxY:{value:maxY},horizon:{value:new T.Color(light.horizon)},
     zenith:{value:new T.Color(light.zenith)},rays:{value:new T.Color(light.rays)},
     sunDir:{value:new T.Vector3(-.75,light.elevation,-.55).normalize()},

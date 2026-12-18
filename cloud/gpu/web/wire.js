@@ -1,8 +1,9 @@
+import {trackInfo} from '../../../tracks.js'
+
 // Single-seat public trial. PeerServer carries connection descriptions, never media.
 // No VM control plane is reachable from the page. An open link does not reserve a seat.
 export const keys = ['KeyW','KeyS','KeyA','KeyD','Space','KeyJ','KeyK','KeyC','KeyR','KeyV','KeyM']
 const maskLimit = 1 << keys.length
-const tracks = new Set(['tsukuba','monza','bahrain','eifel'])
 const prefix = 'velocity-stream-v1-'
 const hex = bytes => Array.from(bytes,n=>n.toString(16).padStart(2,'0')).join('')
 const random = () => hex(crypto.getRandomValues(new Uint8Array(12)))
@@ -18,7 +19,7 @@ export function parseLink(hash) {
 
 export function validSelection(value) {
   return value && Number.isInteger(value.car) && value.car>=0 && value.car<5 &&
-    tracks.has(value.track) && typeof value.ai==='boolean'
+    !!trackInfo(value.track) && typeof value.ai==='boolean'
 }
 
 // Direct public IPv4 candidates only. Drop local addresses, mDNS, TCP, TURN,

@@ -42,7 +42,7 @@
 <link rel="stylesheet" href="style.css?v=drift2">
 <link rel="stylesheet" href="controls.css?v=combined1">
 <link rel="stylesheet" href="race-menu.css?v=combined1">
-<link rel="stylesheet" href="tracks.css?v=combined1">
+<link rel="stylesheet" href="tracks.css?v=stages1">
 <link rel="stylesheet" href="replay.css?v=combined1">
 <link rel="stylesheet" href="pace.css?v=combined1">
 <link rel="stylesheet" href="ai-race.css?v=drift1">
@@ -59,10 +59,10 @@
   "./race-relay.js":"./race-relay.js?v=circuits1",
   "./race-link.js":"./race-link.js?v=rivals2",
   "./multiplayer.js":"./multiplayer.js?v=combined1",
-  "./wet-weather.js":"./wet-weather.js?v=combined1",
+  "./wet-weather.js":"./wet-weather.js?v=stages1",
   "./cars.js":"./cars.js?v=silvia3",
   "./lamborghini-cabin.js":"./lamborghini-cabin.js?v=lambo1",
-  "./lamborghini-cluster.js":"./lamborghini-cluster.js?v=lambo1",
+  "./lamborghini-cluster.js":"./lamborghini-cluster.js?v=stages1",
   "./lamborghini-wheel.js":"./lamborghini-wheel.js?v=lambo1",
   "./vehicle-view.js":"./vehicle-view.js?v=silvia3",
   "./silvia-cabin.js":"./silvia-cabin.js?v=silvia3",
@@ -71,27 +71,33 @@
   "./supplied-s13.js":"./supplied-s13.js?v=silvia2",
   "./optics.js":"./optics.js?v=silvia2",
   "./scenery.js":"./scenery.js?v=drift1",
-  "./circuit.js":"./circuit.js?v=drift1",
-  "./effects.js":"./effects.js?v=drift1",
-  "./surface-audio.js":"./surface-audio.js?v=mixer1",
+  "./circuit.js":"./circuit.js?v=stages1",
+  "./effects.js":"./effects.js?v=stages1",
+  "./surface-audio.js":"./surface-audio.js?v=stages1",
   "./impact-audio.js":"./impact-audio.js?v=mixer1",
   "./lobby-music.js":"./lobby-music.js?v=mixer1",
   "./rain-audio.js":"./rain-audio.js?v=mixer1",
   "./audio.js":"./audio.js?v=silvia1",
-  "./suspension.js":"./suspension.js?v=silvia1",
+  "./suspension.js":"./suspension.js?v=stages1",
   "./motion.js":"./motion.js?v=rivals2",
   "./tire-plume.js":"./tire-plume.js?v=combined1",
-  "./physics.js":"./physics.js?v=silvia1",
+  "./physics.js":"./physics.js?v=stages1",
   "./session.js":"./session.js?v=drift2",
   "./drift-layout.js":"./drift-layout.js?v=drift1",
   "./drift-scenery.js":"./drift-scenery.js?v=drift1",
-  "./driving.js":"./driving.js?v=lambo1",
+  "./driving.js":"./driving.js?v=stages1",
   "./landmarks.js":"./landmarks.js?v=combined1",
+  "./stages.js":"./stages.js?v=stages1",
+  "./stage-surfaces.js":"./stage-surfaces.js?v=stages1",
+  "./stage-road.js":"./stage-road.js?v=stages1",
+  "./stage-landscape.js":"./stage-landscape.js?v=stages1",
+  "./stage-gravel.js":"./stage-gravel.js?v=stages1",
+  "./aggregate.js":"./aggregate.js?v=stages1",
   "./routes.js":"./routes.js?v=circuits1",
-  "./tracks.js":"./tracks.js?v=drift1",
-  "./track-menu.js":"./track-menu.js?v=drift1",
+  "./tracks.js":"./tracks.js?v=stages1",
+  "./track-menu.js":"./track-menu.js?v=stages1",
   "./lap-records.js":"./lap-records.js?v=circuits1",
-  "./layout.js":"./layout.js?v=drift1",
+  "./layout.js":"./layout.js?v=stages1",
   "./controls.js":"./controls.js?v=combined1",
   "./look-behind.js":"./look-behind.js?v=combined1",
   "./surface-detail.js":"./surface-detail.js?v=combined1",
@@ -104,7 +110,7 @@
   "./vehicle-contact.js":"./vehicle-contact.js?v=impact1",
   "./eifel.js":"./eifel.js?v=combined1",
   "./eifel-scenery.js":"./eifel-scenery.js?v=combined1",
-  "./ai-drivers.js":"./ai-drivers.js?v=pro1",
+  "./ai-drivers.js":"./ai-drivers.js?v=stages1",
   "./ai-race.js":"./ai-race.js?v=rivals2",
   "./ai-view.js":"./ai-view.js?v=gt3rs1",
   "./cameras.js":"./cameras.js?v=lambo1",
@@ -205,8 +211,8 @@
   </section>
   <div id="orbitHint"><svg><use href="#turn"/></svg>Drag to rotate<span>Scroll to zoom</span></div>
   <footer>
-    <button id="chooseTrack" data-open="tracks" aria-haspopup="dialog" title="Change circuit">
-      <svg class="map" aria-hidden="true"><path/><circle/></svg>
+    <button id="chooseTrack" data-open="tracks" aria-haspopup="dialog" title="Change track">
+      <svg class="map" aria-hidden="true"><path/><g class="startLine"><polyline/><polyline/></g></svg>
       <span class="course"><span><i class="flag"></i><span data-track-name>Tsukuba Circuit</span></span><small id="trackDetail"></small></span>
       <svg class="selectArrow" aria-hidden="true"><use href="#go"/></svg>
     </button>
@@ -290,6 +296,7 @@
     <svg class="map" role="img" aria-label="Circuit map">
       <path class="mapEdge" vector-effect="non-scaling-stroke" stroke="#091220" stroke-width="8"/>
       <path class="mapLine" vector-effect="non-scaling-stroke" stroke="white" stroke-width="4"/>
+      <g class="startLine"><polyline/><polyline/></g>
       <circle id="padOutline"/>
       <circle id="opponent" hidden/><circle id="opponent2" hidden/>
       <circle data-player r="12"/>
@@ -377,7 +384,10 @@
     <div><button id="setCenter" class="primary">Set center</button><button id="useArrows">Use arrows</button></div>
   </section>
   <section id="tracksPanel" hidden>
-    <h2>Choose a circuit</h2>
+    <div class="trackHeader">
+      <h2>Choose a track</h2>
+      <div id="trackJumps" role="group" aria-label="Jump to surface"></div>
+    </div>
     <div id="trackOptions"></div>
   </section>
   <section id="aiPanel" hidden>
@@ -445,7 +455,7 @@
       <p id="optimalHint">Optimal combines the fastest sectors from valid laps this run.</p>
     </div>
     <div id="timesEmpty">
-      <svg class="map" aria-label="Circuit outline"><path/></svg>
+      <svg class="map" aria-label="Circuit outline"><path/><g class="startLine"><polyline/><polyline/></g></svg>
       <strong>No lap times yet</strong>
       <p>Complete a lap in the direction of the circuit to set a time. Trips onto grass and sand count.</p>
     </div>
@@ -495,7 +505,7 @@
     <p id="steeringHelp">Turn off to catch slides yourself. If the rear swings left, steer left.</p>
     <label>Personal best ghost<input type="checkbox" id="ghost"></label>
     <label>Sector times and live gap<input type="checkbox" id="showPace"></label>
-    <label>Graphics<select id="graphics"><option value="adaptive">Adaptive</option><option value="performance">Performance</option></select></label>
+    <label>Graphics<select id="graphics"><option value="adaptive">Adaptive</option><option value="performance">Performance</option><option value="max">Max Max Max</option></select></label>
     <label>Show frame rate<input type="checkbox" id="frameRate"></label>
     <div id="settingsAudio">
       <label>Sound mixer<input type="checkbox" id="audio" aria-label="Sound"></label>
@@ -536,6 +546,6 @@
   <p id="rotateHint">Turn your device sideways to play. If the screen stays upright, turn off rotation lock.</p>
   <button id="landscapeButton" class="primary">Go landscape</button>
 </dialog>
-<script type="module" src="main.js?v=silvia3"></script>
+<script type="module" src="main.js?v=stages1"></script>
 </body>
 </html>
