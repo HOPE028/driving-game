@@ -2,6 +2,10 @@
 
 [Play in a WebGL 2 browser](https://hope028.github.io/driving-game/?v=silvia3). Choose a Nissan GT-R NISMO, Ferrari LaFerrari, Lamborghini Countach LPI 800-4, Lamborghini Aventador SVJ, Porsche 911 GT3 RS or Nissan Silvia S13 Drift. Race your ghost, six AI drivers or up to two friends on one of four circuits, or practice drifting at Kirisame Hills.
 
+## License
+
+The [MIT License](LICENSE) covers Velocity’s original source code and accompanying documentation. Third-party software, models, artwork and trademarks are excluded. See the [license scope and exceptions](CREDITS.md#license-scope) before redistributing the game.
+
 **Noncommercial car assets.** See [credits, source links, modifications and license terms](CREDITS.md) before using the models. Redistribution rights are unresolved for the GT-R's Assoluto Racing source, the Aventador interior and the Porsche's CSR2 base. The Aventador exterior carries a noncommercial restriction. The Ferrari and Porsche adaptations carry ShareAlike terms.
 
 ## Play

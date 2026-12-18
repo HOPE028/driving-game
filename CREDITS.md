@@ -1,5 +1,13 @@
 # Velocity · Credits and model provenance
 
+## License scope
+
+Velocity’s [MIT License](LICENSE) covers the project’s original code and accompanying documentation. Third-party materials retain their own terms.
+
+- Three.js and its helpers in `vendor/` retain the [Three.js authors’ MIT notice](vendor/LICENSE).
+- The supplied GT-R, all files in `models/`, their textures and adaptations, and the preview image `velocity-preview.jpg` are outside the project license. Review the asset terms and unresolved rights below before sharing models, renders or builds.
+- The [GitHub mark](https://brand.github.com/foundations/logo) belongs to GitHub, Inc. The project license grants no rights to third-party names, logos or trademarks, including vehicle and circuit brands.
+
 ## Supplied GT-R
 
 [2023 Nissan GT-R R35 Nismo](https://sketchfab.com/3d-models/2023-nissan-gt-r-r35-nismo-5d0613a865884231b538eecd1d262abe) by [Galaxy Car Showroom](https://sketchfab.com/adrianaflak09) on Sketchfab. The listing identifies Assoluto Racing as the model source and displays [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/). The supplied file’s embedded title, author, source and license match the listing. Checked December 15, 2026.
