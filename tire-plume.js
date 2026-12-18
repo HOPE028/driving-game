@@ -1,6 +1,7 @@
 // World-space tire debris. Advance on the same 120 Hz clock as the car,
 // independently of the number of times the scene is drawn (mirrors, rain).
 export const capacity = 1280
+const maxSpin = 12 // m/s of excess tread speed for full spray
 const clamp = x => Math.max(0, Math.min(1, x))
 const random = () => 2*Math.random() - 1
 
@@ -109,7 +110,7 @@ export class TirePlume {
         const heading = car.yaw + (front ? car.steering : car.rearSteering)
         const x = Math.sin(heading), z = Math.cos(heading)
         const rolling = -vx*x - vz*z
-        spin = Math.min(12, Math.max(0, Math.abs(tread) - Math.abs(rolling)))
+        spin = Math.min(maxSpin, Math.max(0, Math.abs(tread) - Math.abs(rolling)))
         const direction = Math.sign(spin ? tread : rolling)
         backX = direction*x
         backZ = direction*z
@@ -130,7 +131,10 @@ export class TirePlume {
       } else {
         this.smoke[i] = 0
         const rolling = loose ? clamp((spraySpeed - .7)/(6 + .75*spin)) : clamp((speed - 2)/10)
-        strength = clamp(rolling * (.55 + .32*pace + .25*clamp((slip - .23)/.77)))
+        // A spinning tread digs into sand even without a moving wake.
+        // Ignore one tick of braking lag between wheel and body speeds.
+        const churn = dirt && spin > .1 ? Math.sqrt(spin/maxSpin) : 0
+        strength = clamp(Math.max(rolling, churn) * (.55 + .32*pace + .25*clamp((slip - .23)/.77)))
       }
       if (!grounded || strength <= (smoke ? .02 : 0)) {
         this.emitting[i] = null

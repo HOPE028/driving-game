@@ -69,38 +69,54 @@ function stoneMesh(count) {
   return mesh
 }
 
-// The wheel pushes material up at either side of the compacted strip.
-// A fixed number of short cross-sections follow suspension contact heights.
-// Texture alpha feathers the edges and lets the underlying grains show.
-function furrows() {
-  const {pixels,width,height}=tirePrintPixels(randomSequence(6041))
-  const capacity=512, geo=new T.BufferGeometry(), steps=[0,.18,.27,.73,.82,1]
-  const positions=new T.BufferAttribute(new Float32Array(capacity*36),3).setUsage(T.DynamicDrawUsage)
-  const uv=new T.BufferAttribute(new Float32Array(capacity*24),2).setUsage(T.DynamicDrawUsage)
+// Keep a lap of prints without drawing the whole lap in every mirror.
+// Allocate short stretches on demand, recycling the oldest one first.
+function furrows(scene,pale) {
+  const {pixels,width,height}=tirePrintPixels(randomSequence(6041),pale)
+  const capacity=512, limit=64, steps=[0,.18,.27,.73,.82,1]
+  const chunks=[], point=new T.Vector3()
   const indices=[]
   for(let i=0;i<capacity;i++)for(let k=0;k<5;k++) {
     const j=i*12+k
     indices.push(j,j+1,j+6,j+6,j+1,j+7)
   }
-  geo.setAttribute('position',positions);geo.setAttribute('uv',uv);geo.setIndex(indices)
-  const mesh=new T.Mesh(geo,new T.MeshBasicMaterial({map:tile(pixels,width,height),side:T.DoubleSide,transparent:true,
-    depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}))
-  mesh.material.forceSinglePass=true
-  mesh.frustumCulled=false
-  mesh.name='Displaced dirt'
-  let cursor=0
-  function reset(){
-    cursor=0
-    geo.setDrawRange(0,0)
-    positions.clearUpdateRanges()
-    uv.clearUpdateRanges()
+  const index=new T.Uint16BufferAttribute(indices,1)
+  const material=new T.MeshBasicMaterial({map:tile(pixels,width,height),side:T.DoubleSide,transparent:true,
+    depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1})
+  material.forceSinglePass=true
+  function createChunk(){
+    const geo=new T.BufferGeometry()
+    geo.setAttribute('position',new T.BufferAttribute(new Float32Array(capacity*36),3).setUsage(T.DynamicDrawUsage))
+    geo.setAttribute('uv',new T.BufferAttribute(new Float32Array(capacity*24),2).setUsage(T.DynamicDrawUsage))
+    geo.setIndex(index)
+    geo.boundingSphere=new T.Sphere()
+    const mesh=new T.Mesh(geo,material)
+    mesh.name='Displaced dirt'
+    scene.add(mesh)
+    return mesh
   }
-  reset()
-  function append(from,to) {
-    const first=(cursor++%capacity)*12
+  let cursor=0
+  function clear({geometry:geo}){
+    geo.setDrawRange(0,0)
+    geo.boundingSphere.makeEmpty()
+    geo.attributes.position.clearUpdateRanges()
+    geo.attributes.uv.clearUpdateRanges()
+  }
+  // Extend the segment under the wheel in place until it is long enough
+  // to keep. Crawling or spinning in one spot costs no extra history.
+  function write(from,to,slot) {
+    const fresh=slot===undefined
+    if(fresh)slot=cursor++
+    const id=Math.floor(slot/capacity)%limit
+    const chunk=chunks[id]??=createChunk()
+    const geo=chunk.geometry, {position:positions,uv}=geo.attributes
+    const first=(slot%capacity)*12
+    if(!first&&fresh)clear(chunk)
     const offset=Math.floor(from.v)
     let i=first
     for(const q of [from,to]) {
+      geo.boundingSphere.expandByPoint(point.set(q.x-.3,q.y,q.z-.3))
+      geo.boundingSphere.expandByPoint(point.set(q.x+.3,q.y,q.z+.3))
       for(const u of steps) {
         const d=(u-.5)*q.width
         const h=u===.18?q.left:u===.82?q.right:.004
@@ -110,9 +126,24 @@ function furrows() {
     }
     positions.addUpdateRange(first*3,36);uv.addUpdateRange(first*2,24)
     positions.needsUpdate=uv.needsUpdate=true
-    geo.setDrawRange(0,Math.min(cursor,capacity)*30)
+    geo.setDrawRange(0,Math.max(geo.drawRange.count,(first/12+1)*30))
+    return slot
   }
-  return {mesh,reset,append}
+  return {write,
+    show(car,live){
+      material.color.setHex(car.wetness?0xb9c7d5:0xffffff)
+      for(const mesh of chunks){
+        const {center,radius}=mesh.geometry.boundingSphere
+        mesh.visible=live&&mesh.geometry.drawRange.count>0&&
+          (car.x-center.x)**2+(car.z-center.z)**2<(radius+125)**2
+      }
+    },
+    reset(){cursor=0;chunks.forEach(clear)},
+    dispose(){
+      for(const mesh of chunks){mesh.removeFromParent();mesh.geometry.dispose()}
+      material.map.dispose();material.dispose()
+    }
+  }
 }
 
 const clamp=x=>Math.min(1,Math.max(0,x))
@@ -120,11 +151,13 @@ const mix=(a,b,t)=>a+(b-a)*t
 const palette=[0xb88152,0xe2a971,0x95654b,0xb39478,0x8a5944,0xc47348]
 const cellCount=11, perCell=240
 
-export function movingGravel(scene,track,detail) {
+export function movingGravel(scene,track,detail,ground) {
   // The slot index must wrap at the timing line on the same cell.
   const cellsPerLap=Math.round(track.length/(4*cellCount))*cellCount
   const cellWidth=track.length/cellsPerLap
-  let mesh, grooves, active, previous
+  const grooves=furrows(scene,track.id==='bahrain')
+  const starts=Array(4)
+  let mesh, active, previous
   const cells=Array.from({length:cellCount},()=>({id:-1,stones:[]}))
   const transform=new T.Matrix4(), color=new T.Color()
   function pose(i,r){
@@ -162,28 +195,63 @@ export function movingGravel(scene,track,detail) {
     mesh.instanceColor.needsUpdate=mesh.instanceMatrix.needsUpdate=true
   }
 
+  // A spinning tire scuffs a contact patch even before the car moves.
+  // Use tread travel, not engine revs or a stale slip value at a stop.
+  function trace(i,from,q,distance) {
+    if(!from||distance>=16){
+      starts[i]=q
+      return
+    }
+    // Finish a partial segment when a wheel stops or reverses. Otherwise
+    // backing up would shorten the print the car just made.
+    let start=starts[i]
+    const advance=(q.x-from.x)*(from.x-start.x)+(q.z-from.z)*(from.z-start.z)
+    if(start.slot!==undefined&&advance<=0)start=starts[i]=from
+    const length=Math.hypot(q.x-start.x,q.z-start.z)
+    if(length<.025){
+      if(!start.scuffed&&Math.abs(q.travel-start.travel)>length+.025){
+        const edge=d=>({...q,x:q.x+q.dz*d,z:q.z-q.dx*d,v:q.v+d*.5})
+        grooves.write(edge(-.12),edge(.12))
+        start.scuffed=true
+      }
+      return
+    }
+    start.slot=grooves.write(start,q,start.slot)
+    // 64 × 512 segments at half-metre intervals cover over 4 km
+    // of continuous four-wheel contact, independent of frame rate.
+    if(length>=.5)starts[i]=q
+  }
+
   // Swept wheel paths avoid gaps at high speed and low frame rates.
   function sweep(car,road) {
     const c=Math.cos(car.yaw), s=Math.sin(car.yaw)
     const wheels=car.suspension.centers.map(({across,along},i)=>{
       if(car.suspension.normal[i]<=0)return null
+      const surface=car.tireContacts[i]?.surface
+      if(surface!=='gravel'&&surface!=='dirt')return null
       const x=car.x+c*across-s*along, z=car.z-s*across-c*along
+      const v=previous?.[i]
+      const travel=i<2?car.frontSpin*(car.spec.frontWheelRadius??car.spec.wheelRadius):car.rearSpin*car.spec.wheelRadius
+      if(v&&x===v.x&&z===v.z){
+        const stamped=starts[i].scuffed&&starts[i].slot===undefined
+        if(travel===v.travel||stamped)return v
+      }
       const p=track.locate(x,z,road.index,true)
+      if(p.surface!==surface||Math.abs(p.lateral)>p.barrier)return null
       const a=car.yaw+(i<2?car.steering:car.rearSteering)
       const dx=Math.cos(a), dz=-Math.sin(a)
-      const v=previous?.[i]
       const length=v?Math.hypot(x-v.x,z-v.z):0
-      if(length<.095&&v)return v
       const slip=(i<2?car.frontSlip:car.rearSlip)??0
       // Small asymmetric piles. Let each side rise independently and
       // expose more loose grains when a tire scrubs across the surface.
       const pile=.006+.014*slip
-      const q={x,z,y:p.baseY,dx,dz,dy:p.grade*(p.nz*dx-p.nx*dz),slip,
+      const y=ground?.height(x,z,p.baseY)??p.baseY??0
+      const q={x,z,y,dx,dz,dy:(p.grade??0)*(p.nz*dx-p.nx*dz),slip,travel,
         left:.004+pile*(.55+.45*Math.sin(x*9+z*13)),
         right:.004+pile*(.55+.45*Math.cos(x*15-z*8)),
         width:.48+.024*Math.cos(x*6+z*7)+.04*slip,
         v:(v?.v??i*.37)+length*.5}
-      if(v&&length<16)grooves.append(v,q)
+      trace(i,v,q,length)
       return q
     })
     const old=previous
@@ -198,7 +266,8 @@ export function movingGravel(scene,track,detail) {
         if(!a||!b||a===b)continue
         const dx=b.x-a.x,dz=b.z-a.z, ll=dx*dx+dz*dz
         if(ll>=256)continue
-        const t=clamp(((r.x-a.x)*dx+(r.z-a.z)*dz)/ll)
+        // A rotating tire can kick a stone under a stationary hub.
+        const t=ll?clamp(((r.x-a.x)*dx+(r.z-a.z)*dz)/ll):0
         const x=r.x-a.x-dx*t, z=r.z-a.z-dz*t
         if(x*x+z*z>.035)continue
         const side=x*b.dx+z*b.dz<0?-1:1
@@ -222,23 +291,26 @@ export function movingGravel(scene,track,detail) {
   function reset(){
     previous=null
     for(const cell of cells)cell.id=-1
-    grooves?.reset()
+    grooves.reset()
   }
   function update(car,dt,quality,economy,live) {
+    const road=car.suspension.road
+    const old=live&&road?sweep(car,road):null
+    if(!live||!road)previous=null
+    grooves.show(car,live)
+    if(track.surface!=='dirt')return
     const max=quality==='max'&&live
     const level=max?2:quality==='performance'||economy?0:1
     detail.value=level>0
-    if(active!==level){reset();active=level}
+    if(active!==level){
+      for(const cell of cells)cell.id=-1
+      active=level
+    }
     if(mesh)mesh.visible=level>0
-    if(grooves)grooves.mesh.visible=max
-    if(!level)return
-    const road=car.suspension.road
-    if(!road)return
+    if(!level||!road)return
     if(!mesh){mesh=stoneMesh(cellCount*perCell);scene.add(mesh)}
-    if(max&&!grooves){grooves=furrows();scene.add(grooves.mesh)}
     const count=max?perCell:perCell/2
     mesh.count=count*cellCount
-    const old=max?sweep(car,road):null
     // Cull whole cells outside the swept path, but let airborne stones
     // finish their arcs even after the player has left a cell.
     const reach=car.suspension.reach+Math.min(16,dt*car.speed)+.6
@@ -261,11 +333,11 @@ export function movingGravel(scene,track,detail) {
     }
   }
   return {update,reset,dispose(){
-    for(const object of [mesh,grooves?.mesh]){
-      if(!object)continue
-      object.removeFromParent()
-      object.geometry.dispose();object.material.map?.dispose();object.material.dispose()
-      object.dispose?.()
+    grooves.dispose()
+    if(mesh){
+      mesh.removeFromParent()
+      mesh.geometry.dispose();mesh.material.dispose()
+      mesh.dispose()
     }
   }}
 }

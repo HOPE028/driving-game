@@ -59,6 +59,13 @@ function breakaway(patch, grass) {
   return patch?.soil?.shear ?? 0
 }
 
+// Sand yields under drive torque even below the peak traction limit.
+// A circuit's loose sand is between Red Mesa's hardpack and deep verge.
+function sandShear(patch) {
+  if (patch?.surface === 'gravel') return .38
+  return patch?.surface === 'dirt' ? patch.soil?.shear ?? 0 : 0
+}
+
 // Tune sand drag independently of steering and wheelspin.
 function plowFactor(patch, soft) {
   if (patch?.soil) return patch.soil.plow
@@ -124,6 +131,7 @@ export class Vehicle {
     this.speed = this.forwardSpeed = this.steering = this.rearSteering = this.throttle = 0
     this.motorForce = this.aeroOpen = this.downforce = 0
     this.frontSpin = this.rearSpin = this.slip = this.driftAngle = 0
+    this.frontExcess = this.rearExcess = 0 // m/s of tread speed above rolling
     this.damage = this.brake = this.handbrake = this.frontShare = 0
     this.frontSlip = this.rearSlip = 0
     this.frontUsage = this.rearUsage = 0
@@ -521,16 +529,31 @@ export class Vehicle {
     const normalSpin = Math.min(1, excessR * (1 + .8 * shearR)) * mix(spinRLimit, this.tc ? .46 : .56, slide)
     const remaining = Math.max(0, s.redline / this.rpmPerMps(this.gear) - Math.abs(u))
     const overspeed = Math.min(remaining, maxWheelspin)
-    const extraF = overspeed * spinF
+    // At speed the tread still pulls through loose grains. Scale this
+    // small slip by axle effort, leaving an undriven axle free to roll.
+    const sandF = sandShear(patches[0]) + sandShear(patches[1])
+    const sandR = sandShear(patches[2]) + sandShear(patches[3])
+    const shearSpeed = load * Math.min(2, .5 + .075 * Math.abs(u))
+    const creepF = sandF * shearSpeed * clamp(Math.abs(driveF) / Math.max(1, frontMax))
+    const creepR = sandR * shearSpeed * clamp(Math.abs(driveR) / Math.max(1, rearMax))
+    const frontTarget = Math.max(overspeed * spinF, Math.min(remaining, creepF))
+    const normalRear = Math.max(overspeed * normalSpin, Math.min(remaining, creepR))
     // In first the rear axle can wind all the way up to the limiter.
     // Keep the tread turning through an ignition cut, using the same
     // slip speed for the revs, tire heating and wheel animation.
     const spinTarget = this.limiterCut ? 0 : remaining * clamp(excessR * 2)
-    const rearTarget = mix(overspeed * normalSpin, spinTarget, first)
-    const spinRate = this.limiterCut && !this.braking ? spinDecay : 16
-    const driven = mix(rearTarget, extraF, this.frontShare * (1 - first))
-    this.wheelspin = follow(this.wheelspin, driven, spinRate, dt)
-    const extraR = mix(overspeed * normalSpin, Math.min(remaining, this.wheelspin), first)
+    const rearTarget = mix(normalRear, spinTarget, first)
+    const cutting = this.limiterCut && !this.braking
+    const driven = mix(rearTarget, frontTarget, this.frontShare * (1 - first))
+    this.wheelspin = follow(this.wheelspin, driven, cutting ? spinDecay : 16, dt)
+    // Torque drops during an ignition cut. Carry each spinning axle's
+    // own inertia through it, including when AWD changes its torque split.
+    const carry = cutting ? Math.exp(-spinDecay * dt) : 0
+    const rearSpeed = mix(normalRear, Math.min(remaining, this.wheelspin), first)
+    const extraF = Math.max(frontTarget, sandF ? Math.min(remaining, this.frontExcess * carry) : 0)
+    const extraR = Math.max(rearSpeed, sandR ? Math.min(remaining, this.rearExcess * carry) : 0)
+    this.frontExcess = extraF
+    this.rearExcess = extraR
     // Spin breaks lateral grip on launch. As the tail swings out, the
     // sideways component of the contact force grows to catch the slide.
     const spinR = mix(normalSpin, clamp(extraR / 7), launch * clamp((6 - Math.abs(tail)) / 4))

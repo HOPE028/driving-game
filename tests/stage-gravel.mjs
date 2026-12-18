@@ -30,7 +30,6 @@ export async function stageGravelTest(page) {
     const economy = !stones.visible && !detail.value
     update(-3, 'max', true)
     const high = stones.count
-    const rut = scene.getObjectByName('Displaced dirt')
     const pos = stones.instanceMatrix.array, before = pos.slice()
     // Follow only the stones near the wheel paths so a recycled cell
     // cannot be mistaken for motion. Sweep through the start/finish line.
@@ -42,6 +41,7 @@ export async function stageGravelTest(page) {
       update(-3 + i/3, 'max', true)
       for (const j of near) lift = Math.max(lift, pos[j+1] - before[j+1])
     }
+    const rut = scene.getObjectByName('Displaced dirt')
     const tread = rut.geometry.drawRange.count
     // Straight pass on the level grid. Both sides should break up and
     // stay close to the road even when the prints overlap.
@@ -56,28 +56,74 @@ export async function stageGravelTest(page) {
     const settled = near.filter(i => Math.abs(pos[i] - before[i]) > .01 &&
       Math.abs(pos[i+1] - before[i+1]) < .001).length
     const stopped = tread === rut.geometry.drawRange.count
-    for (let i = 1; i < 220; i++) update(3 + i*2, 'max')
     const geo = rut.geometry
-    const bounded = geo.drawRange.count === geo.index.count && pos.every(Number.isFinite) &&
-      geo.attributes.position.array.every(Number.isFinite) && geo.attributes.uv.array.every(Number.isFinite)
+    // Follow the whole stage, including a change in graphics settings.
+    // Leave the first print at the grid and check it on the next pass.
+    const first = vertices.array.slice(0,36)
+    const prints = () => scene.children.filter(m => m.name === 'Displaced dirt')
+    const count = () => prints().reduce((sum,m) => sum + m.geometry.drawRange.count, 0)
+    update(4,'adaptive',true)
+    const adaptive = count() > tread && !stones.visible && rut.visible
+    for (let s = 4.5; s <= 500; s += .5) update(s,'performance')
+    const culled = !rut.visible && prints().some(m => m.visible)
+    for (let s = 500.5; s <= track.length; s += .5) update(s,'performance')
+    const lap = rut.visible && first.every((v,i) => vertices.array[i] === v)
+    const saved = count()
+    update(55,'max',false,false)
+    const replay = !prints().some(m => m.visible) && stones.count === regular && count() === saved
+    update(0,'performance')
+    const restored = rut.visible && count() === saved
+    for (let s = .5; s <= 2*track.length; s += .5) update(s,'performance')
+    const bounded = prints().length <= 64 && pos.every(Number.isFinite) && prints().every(({geometry:g}) =>
+      g.drawRange.count <= g.index.count && g.attributes.position.array.every(Number.isFinite) &&
+      g.attributes.uv.array.every(Number.isFinite))
     bed.reset()
     update(-3, 'max')
-    const clean = !geo.drawRange.count && before.every((v,i) => pos[i] === v)
+    const clean = !count() && before.every((v,i) => pos[i] === v)
     car.suspension.normal.fill(0)
     car.z -= 1
     bed.update(car, 1/60, 'max', false, true)
+    car.suspension.normal.fill(3000)
     update(-1, 'max')
     const airborne = geo.drawRange.count === 0
-    update(-3, 'max', false, false)
-    const replay = !rut.visible && stones.count === regular
+    // Stop partway through a segment. Each spinning rear tire should
+    // leave one scuff without repainting it on subsequent frames.
+    update(-.75,'performance')
+    car.speed = 0
+    const rolling = count()
+    for (let i = 0; i < 100; i++) {
+      car.rearSpin += .2
+      update(-.75,'performance')
+    }
+    const spin = count() === rolling + 60 && rut.visible && !stones.visible
+    update(-.9,'performance')
+    const reverse = count() === rolling + 60 + 120
     bed.dispose()
-    return {light, regular, economy, high, lift, settled, tread, ridge, difference, stopped, bounded, clean, airborne, replay,
-      disposed: !scene.children.length}
+    const desert = layoutFor('bahrain')
+    const runoff = movingGravel(scene, desert, undefined, {height:()=>-.032})
+    function drive(x,z){
+      car.reset(x,z)
+      car.suspension.sample(desert, car)
+      runoff.update(car,1/60,'adaptive',false,true)
+    }
+    drive(0,-340)
+    drive(0,-341)
+    const paved = !count()
+    const edge = desert.sample(341).halfWidth + desert.verge.shoulder
+    drive(edge,-341)
+    drive(edge,-342)
+    const split = count() === 60 && prints()[0].geometry.attributes.position.getY(0) < -.02
+    drive(0,-343)
+    drive(edge,-344)
+    const gap = count() === 60
+    runoff.dispose()
+    return {light, regular, economy, high, lift, settled, tread, ridge, difference, stopped, bounded, clean, airborne,
+      adaptive, culled, lap, replay, restored, spin, reverse, paved, split, gap, disposed: !scene.children.length}
   })
   assert.ok(result.light && result.regular > 0 && result.economy && result.high > result.regular)
   assert.ok(result.lift > .01 && result.settled > 0 && result.tread > 0 && result.stopped)
   assert.ok(result.ridge < .011 && result.difference > .002)
-  assert.ok(result.bounded && result.clean && result.airborne && result.replay && result.disposed)
+  for (const [name, value] of Object.entries(result)) if (typeof value === 'boolean') assert.ok(value, name)
   return result
 }
 

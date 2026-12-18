@@ -166,7 +166,7 @@ export class Driving {
     // Only the interpolated or replay car gets the fitted road frame.
     // The live trial keeps its original grade for gravity and tire loads.
     if(track.id==='drift')car.suspension.road=driftRoadFrame(track,car)
-    liveTires?.update(car)
+    liveTires?.update(car,track)
     view.pose(car,ride,track)
     if(car.wetness)track.setRearLights(car.x,car.z,car.yaw,car.braking,car.suspension.road)
     this.shadow.pose(car,car.suspension,track)

@@ -17,14 +17,17 @@ The values below are gameplay multipliers relative to dry pavement. Tune them in
 | Red Mesa, 12 bends | `dirt` | 0.76 / 0.52 | 0.145 / 0.65 |
 | Kelo Forest, 14 bends | `snow` | 0.62 / 0.39 | 0.08 / 0.58 |
 
-Grass retains its 0.42 peak multiplier. A sudden pedal step adds driven-wheel slip, including with TC. Grip recovers at walking pace to help the car pull away from a bank. Holding throttle and steering into an existing slide on a stage can overcome the countersteering assist. Lifting and unwinding restores its authority. Paved tire limits, sand traps and timing rules stay as before.
+Grass retains its 0.42 peak multiplier. A sudden pedal step adds driven-wheel slip, including with TC. Grip recovers at walking pace to help the car pull away from a bank. Holding throttle and steering into an existing slide on a stage can overcome the countersteering assist. Lifting and unwinding restores its authority.
+
+On Red Mesa and in circuit sand traps, a driven axle can still slip under power below the peak traction limit. The amount depends on drive force, the sand under each tire and the remaining speed available in that gear. During brief ignition cuts, each axle sheds its own excess rotation. Measured tread travel drives the spray even at a standstill.
 
 ## Gravel appearance
 
 [Ara Carrasco's DiRT Rally 2.0 materials](https://aracarrasco.artstation.com/projects/rRerG2) show how height, normals, roughness, blending masks and decals help gravel sit in the terrain. [WRC 7 level design](https://www.gamedeveloper.com/design/racing-level-design-the-rally-case) uses road undulations to vary the path. [MudRunner's developers](https://www.gamedeveloper.com/programming/mud-and-water-of-spintires-mudrunner) describe depth data for ground deformation. These are technique references. All new road tiles, geometry, signs, scenery and silhouettes are generated here from original code.
 
 * Performance samples prelit, mipmapped color. Adaptive adds near-camera height parallax and up to 1,320 instanced stones, falling back under load.
-* Max Max Max keeps parallax and up to 2,640 stones in one instanced draw. Swept wheel positions kick stones, which hop, rotate and settle. A second draw holds up to 512 short track segments. The effect follows the live local car only. The stone bed recycles over about 44 m. Resets, quality transitions and replay clear the interaction. None of it writes into the vehicle, lap or collision state.
+* Max Max Max keeps parallax and up to 2,640 stones in one instanced draw. Swept wheel positions kick stones, which hop, rotate and settle. The stone bed recycles over about 44 m.
+* Every graphics setting records the local car’s tire paths on Red Mesa and Bahrain’s sandy runoff. The newest segment follows the tire for at least half a metre before the next begins. Up to 64 batches of 512 segments retain roughly 4 km of continuous four-wheel tracks or more. Distant batches come back into view as you approach. Restarting clears the tracks. Changing quality preserves them and replay hides them until driving resumes.
 * The early wheel marks stacked bright ridges from both axles. Revised marks use broken highlights, changing width, offset tread phases, independently varying sides and translucent compaction. A straight rolling pass raises the edges about 5–10 mm. More slip builds a little more material. In isolated software renders the paths read as scuffed strips at chase height, with gravel still visible through them at road level.
 
 ## Integration
@@ -32,7 +35,7 @@ Grass retains its 0.42 peak multiplier. A sudden pedal step adds driven-wheel sl
 * Keep the stable IDs `mesa` and `kelo`. Add future entries to `tracks.js` and register their layouts in `layout.js`. Chooser sections and shortcuts use the first occurrence of each group. The stream selector uses the same registry. Its existing vehicle limit remains separate.
 * The optional car spec `surfaceGrip` object maps `dirt` and `snow` to tire multipliers. Each defaults to 1. Suspension, AI and the suggested driving line share `tireGrip`. The STI gains grip on snow and the Raptor on both surfaces. Circuit traps still use `gravelBite` separately.
 * Dry stage tires throw red dust and grains on dirt or pale powder on snow. Rain adds mist. Clear-line patches omit absolute height, so the plume follows the road tangent. Stage contacts skip the asphalt skid marks. Only loaded wheels push gravel aside.
-* In **Driving settings → Display**, Adaptive is the default. Performance limits gravel detail. Max Max Max adds wheel-displaced stones and ruts on Red Mesa. The pixel budget still adapts independently. Shadows use the stage lighting and the road, paint and bank geometry.
+* In **Driving settings → Display**, Adaptive is the default. Performance limits gravel detail. Max Max Max adds wheel-displaced stones on Red Mesa. The pixel budget still adapts independently. Shadows use the stage lighting and the road, paint and bank geometry.
 
 ## Checks and remaining work
 
@@ -40,11 +43,11 @@ Run `node --test --test-concurrency=1 tests/*.test.js`. The isolated scene check
 
 | GT-R digital input, 120 Hz simulation | Clear lap / peak | Wet lap / peak |
 | --- | --- | --- |
-| Red Mesa | 134.533 s / 200 km/h | 160.850 s / 183 km/h |
+| Red Mesa | 134.475 s / 199 km/h | 161.058 s / 183 km/h |
 | Kelo Forest | 160.917 s / 198 km/h | 193.558 s / 175 km/h |
 
 All four runs finished without damage. A more aggressive braking plan hit the banks on Red Mesa. Separate tests cover slide recovery, braking and coasting, mixed shoulders, bank impacts, grid clearance, reset, valid recordings and Pro fields passing a stationary player. Both stages passed simulated three-driver lobby checks. Early tests with the STI and Raptor specs finished eight clear/wet runs without damage, using some snow shoulder. The combined build still needs in-browser checks, public-network multiplayer and physical phone testing.
 
 On Tsukuba, two-second full-power starts in the AWD GT-R and RWD GT3 RS reached 17–27 km/h on grass and 63–68 km/h on pavement across assists on/off. Checks included both split-grip directions, steering, gradual versus sudden power and rejoining pavement. Earlier isolated browser runs covered keyboard driving, restarts, completed laps, the touch chooser and map alignment on all timed layouts. The first gravel pass rendered all three tiers.
 
-**Pending after the browser pause** — verify the revised marks in live motion and in-game chase, wheel and low road views. Measure GPU frame cost on all three tiers and check with merged shadows, settings and particle effects. The offline scene check verifies displacement, settling, finite buffers, quality changes, reset, replay and disposal. The software comparisons isolate just the surface. Neither measures final in-game GPU time.
+Chromium checks covered the GT-R’s chase and rear views on Red Mesa and Bahrain. The Playwright helper in `tests/wheelspin.mjs` measures rim and tire rotation relative to each hub, with TC on and off. The offline scene check covers a full lap of tracks, split contacts, stationary wheelspin, reverse, stone displacement and settling, buffer limits, quality changes, reset, replay and disposal. Software rendering does not measure frame cost on a physical GPU.

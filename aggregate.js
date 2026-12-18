@@ -31,7 +31,7 @@ function noise(field, n, across, along, gain, random) {
 // A translucent print over the actual road grain. Leave the crest in
 // broken clumps and let the tread fade in and out as the sand packs down.
 // A repeat spans about two metres. Both axles can cross the same grains.
-export function tirePrintPixels(random) {
+export function tirePrintPixels(random, pale=false) {
   const width=128, height=512, n=width*height
   const rgba=new Uint8ClampedArray(n*4)
   const coarse=new Float32Array(n), grit=new Float32Array(n)
@@ -49,15 +49,16 @@ export function tirePrintPixels(random) {
       const bed=Math.max(0,Math.min(1,-edge*12))
       // Broken, offset blocks rather than a continuous chevron stamp.
       const phaseShift=x<width/2?.7:-.7
-      const tread=Math.max(0,Math.sin(phase*19+d*12+phaseShift+2*coarse[i]+grain)-.28)
+      const tread=Math.max(0,Math.sin(phase*16+d*15+phaseShift+1.6*coarse[i]+grain)-.2)
+      const shoulder=Math.max(0,1-Math.abs(edge+.065)*18)
       const lip=Math.max(0,1-Math.abs(edge-.039)*11)
       const lit=lip*Math.max(0,.3+clump*1.6)
-      const shade=bed*(.13+.08*grain+.09*coarse[i]+tread*.11)
+      const shade=bed*(.145+.08*grain+.09*coarse[i]+tread*.21)+.12*shoulder
         +lip*Math.max(0,.045-clump*.18)
       const bright=lit>shade
-      rgba[4*i]   = (bright?226:105)+grain*36
-      rgba[4*i+1] = (bright?164:57)+grain*29
-      rgba[4*i+2] = (bright?110:34)+grain*20
+      rgba[4*i]   = (bright?246:68)+grain*36
+      rgba[4*i+1] = (bright?187:33)+grain*29+(pale?17:0)
+      rgba[4*i+2] = (bright?127:19)+grain*20+(pale?13:0)
       rgba[4*i+3] = 255*Math.min(.34,bright?.3*lit:shade)
     }
   }

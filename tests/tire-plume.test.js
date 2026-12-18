@@ -70,6 +70,41 @@ test('a first-gear Silvia launch throws gravel from the spinning rears before wa
   assert.ok(live.every(p => p.z > car.z && p.vz > 0))
 })
 
+test('a first-gear GT-R launch kicks sand from both driven axles before walking pace', () => {
+  for (const [id, x, z, kind] of [
+    ['mesa', 0, -40, 'dirt'], ['mesa', 9, -40, 'dirt'], ['bahrain', 12, -350, 'sand'],
+  ]) {
+    const car = new Vehicle(CARS.find(spec => spec.id === 'r35'))
+    const track = layoutFor(id), run = new TimeTrial(car, track), plume = new TirePlume()
+    car.reset(x, z)
+    run.road = track.locate(x, z)
+    car.tc = false
+    for (let i = 0; i < 15; i++) {
+      run.step({ throttle: 1 })
+      plume.step(car, dt)
+    }
+    assert.ok(car.gear === 1 && car.speed < .7)
+    const live = plume.particles.slice(0, plume.count)
+    for (const front of [true, false]) {
+      const axle = live.filter(p => (p.z < car.z) === front)
+      assert.ok(axle.some(p => p.kind === 'grain' && p.vz > 0))
+      assert.ok(axle.some(p => p.kind === kind && p.alpha > .01))
+    }
+  }
+})
+
+test('slow tread spin disturbs sand even at rest, while gentle rolling stays quiet', () => {
+  for (const patch of [sand, layoutFor('mesa').locate(0, -40)]) for (const kph of [0, 1]) {
+    const { car, advance } = rolling(kph)
+    car.tireContacts.fill(patch)
+    assert.equal(advance(.2).length, 0)
+    const live = advance(.1, null, .35)
+    assert.deepEqual(new Set(live.map(p => p.kind)), new Set(['grain', patch === sand ? 'sand' : 'dirt']))
+    assert.ok(live.every(p => p.z > car.z && p.alpha > 0))
+    assert.ok(advance(.1).every(p => p.age >= .09))
+  }
+})
+
 test('excess tread speed increases spray at a fixed road speed, including in reverse', () => {
   for (const sign of [-1, 1]) {
     const counts = [0, 4, 12].map(extra => {
