@@ -67,40 +67,61 @@ export function lapTimeMs(ms) {
   return Math.floor(ms/60000)+':'+String(Math.floor(ms/1000)%60).padStart(2,'0')+'.'+String(ms%1000).padStart(3,'0')
 }
 
-// Count sliding distance, independent of which way the driver takes the
-// course. A short gap links opposite drifts without scoring the straight.
+const gripRecoveryTicks=.6/stepSize, fullTurn=2*Math.PI
+
 class DriftRun {
   chain=0
   best=0
-  gap=0
+  gripTicks=0
   donuts=0
-  rotation=0
   onPad=true
+  previousHeading=null
+  leftArc=0
+  rightArc=0
+  resetTurn(){
+    this.previousHeading=null
+    this.leftArc=this.rightArc=0
+  }
   step(car,road,contact){
     this.onPad=Math.hypot(car.x,car.z)<=padRadius
+    if(!this.chain&&!car.drifting)return
+
+    // Slip angle crosses zero during a switch. Wait for sustained grip,
+    // but don't let straight-line wheelspin keep a chain alive.
+    const turning=Math.abs(car.driftAngle)>.06||Math.abs(car.yawRate)>.2
+    const sliding=car.drifting||(car.rearSlip>.1&&turning)
+    this.gripTicks=sliding?0:this.gripTicks+1
     const clean=!contact&&(road.surface==='asphalt'||road.surface==='kerb')
-    if(!clean||!car.drifting){
-      this.gap+=stepSize
-      if(!clean||this.gap>1.25)this.chain=0
-      this.rotation=0
-      this.previous=null
+    if(!clean||car.speed===0||this.gripTicks>=gripRecoveryTicks){
+      this.chain=this.gripTicks=0
+      this.resetTurn()
       return
     }
-    this.gap=0
-    this.chain+=car.speed*stepSize
-    this.best=Math.max(this.best,this.chain)
+    // A transition can preserve the chain without earning extra metres.
+    if(car.drifting){
+      this.chain+=car.speed*stepSize
+      this.best=Math.max(this.best,this.chain)
+    }
+    if(!this.onPad)this.resetTurn()
+    else if(sliding)this.trackTurn(car)
+  }
+  trackTurn(car){
     // Measure actual travel even when the car rotates past sideways.
     const heading=Math.atan2(-car.vx,-car.vz)
-    if(!this.onPad)this.rotation=0
-    else if(this.previous!=null){
-      const delta=heading-this.previous
-      this.rotation+=Math.atan2(Math.sin(delta),Math.cos(delta))
-      if(Math.abs(this.rotation)>=2*Math.PI){
+    if(this.previousHeading!==null){
+      const delta=heading-this.previousHeading
+      const turn=Math.atan2(Math.sin(delta),Math.cos(delta))
+      // Each direction starts at its own turning point. A small correction
+      // costs only its angle, and opposite half-circles can't add up.
+      this.leftArc=Math.max(0,this.leftArc+turn)
+      this.rightArc=Math.max(0,this.rightArc-turn)
+      if(Math.max(this.leftArc,this.rightArc)>=fullTurn-1e-9){
         this.donuts++
-        this.rotation%=2*Math.PI
+        this.leftArc=Math.max(0,this.leftArc-fullTurn)
+        this.rightArc=Math.max(0,this.rightArc-fullTurn)
       }
     }
-    this.previous=this.onPad?heading:null
+    this.previousHeading=heading
   }
 }
 

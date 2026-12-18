@@ -1,6 +1,6 @@
 # Velocity
 
-[Play in a WebGL 2 browser](https://hope028.github.io/driving-game/?v=raptor1). Choose a Nissan GT-R NISMO, Ferrari LaFerrari, Lamborghini Countach LPI 800-4, Lamborghini Aventador SVJ, Porsche 911 GT3 RS, Nissan Silvia S13 Drift, Subaru Impreza WRX STI or Ford F-150 Raptor SuperCab. Race your ghost, six AI drivers or up to two friends on four paved circuits and two loose-surface stages, or practice drifting at Kirisame Hills.
+[Play in a WebGL 2 browser](https://hope028.github.io/driving-game/?v=drift4). Choose a Nissan GT-R NISMO, Ferrari LaFerrari, Lamborghini Countach LPI 800-4, Lamborghini Aventador SVJ, Porsche 911 GT3 RS, Nissan Silvia S13 Drift, Subaru Impreza WRX STI or Ford F-150 Raptor SuperCab. Race your ghost, six AI drivers or up to two friends on four paved circuits and two loose-surface stages, or practice drifting at Kirisame Hills.
 
 ## License
 
@@ -23,7 +23,8 @@ Use **Change car** or the adjacent arrows to select a model. The game remembers 
 - For a donut, start from rest in first gear. Hold **W** and either **A** or **D**. The rear tires spin up to the limiter as the car turns sideways. Keep holding both keys to circle the pad. On a gamepad, squeeze **RT** fully and turn the left stick hard. On touchscreens, hold **Gas** and steer hard.
 - At speed, tap and release **Space** while turning, then stay on the gas. Use **B** or **X** on a gamepad or **Drift** on touchscreens.
 - For a linked pair, approach the first gate at about 90 km/h. Initiate a right slide before the first bend, then steer left under power as the road changes direction. A short correction reduces the angle. Lift off or center the steering to exit.
-- The angle bar shows the direction of the turn. The distance counts only metres spent drifting on pavement or kerbs. Start your next slide within 1.25 seconds to keep the chain. Leaving the road or hitting a barrier ends it. Only full sliding circles on the pad count as donuts.
+- The angle bar shows the direction of the turn. Switch sides while the rear tires are still sliding to keep one chain. The counter stays yellow through the transition, but only metres spent drifting on pavement or kerbs count. The chain ends after 0.6 seconds of steady grip or immediately if you stop, leave the road or hit a barrier.
+- Each full sliding circle on the pad counts as a donut. Brief steering corrections keep your progress. If you switch directions, the next circle starts where you changed direction.
 - Pause to watch your run. Practice keeps the current and previous 15-minute replay segments in memory. **R** repairs the car, clears the counters and returns you to the pad. Practice does not change lap records.
 
 **Manual countersteering.** In the garage or pause menu, open **Driving settings → Assists** and switch **Countersteer assist** off. On your first two visits to Drift, a short recommendation links to this switch while it’s on. Dismiss the recommendation to hide it on later visits. Turning off the assist disables automatic steering corrections and the target drift angle in all modes. ABS and traction control have separate switches. The assist starts on and the browser saves your choice.

@@ -58,6 +58,101 @@ test('tight unassisted donuts count full circles even at low forward speed', () 
   }
 })
 
+test('a steering correction during a donut keeps the arc in either direction', () => {
+  for (const steer of [-1, 1]) {
+    const run = new TimeTrial(new Vehicle(CARS[0]), practice)
+    const turn = { ...gas, steer }
+    drive(run, 5, turn)
+    drive(run, .25, gas)
+    drive(run, .9, turn)
+    assert.ok(!run.car.drifting && run.car.rearSlip > .7)
+    const distance = run.drift.chain
+    drive(run, .1, turn)
+    assert.equal(run.drift.chain, distance)
+    assert.equal(run.drift.donuts, 0)
+    drive(run, 3.75, turn)
+    assert.equal(run.drift.donuts, 1)
+  }
+})
+
+test('a full donut after switching sides counts from the turn, without unwinding the first arc', () => {
+  const run = new TimeTrial(new Vehicle(CARS[0]), practice)
+  drive(run, 5, { ...gas, steer: 1 })
+  const reverse = { ...gas, steer: -1 }
+  drive(run, 5, reverse)
+  assert.equal(run.drift.donuts, 0)
+  drive(run, 3.5, reverse)
+  assert.equal(run.drift.donuts, 1)
+})
+
+test('a slow change of direction under power keeps one chain across the fleet', () => {
+  for (const spec of CARS) {
+    const run = new TimeTrial(new Vehicle(spec), practice)
+    drive(run, 5, { ...gas, steer: 1 })
+    const before = run.drift.chain
+    assert.ok(before > 20, spec.id)
+    drive(run, 2, { ...gas, steer: -.5 })
+    assert.ok(run.drift.chain >= before, spec.id)
+    drive(run, 3, { ...gas, steer: -1 })
+    assert.ok(run.car.drifting && run.car.driftAngle < 0, spec.id)
+    assert.ok(run.drift.chain > before + 15, spec.id)
+    assert.equal(run.drift.best, run.drift.chain)
+  }
+})
+
+test('manual countersteering in the wet keeps the chain through a low-speed switch', () => {
+  const car = new Vehicle(CARS[0])
+  car.wetness = 1
+  car.steeringAssist = false
+  const run = new TimeTrial(car, practice)
+  drive(run, 4, { ...gas, steer: 1 })
+  const before = run.drift.chain
+  drive(run, .5, gas)
+  drive(run, 1.5, { ...gas, steer: -1 })
+  assert.ok(car.drifting && car.driftAngle < 0)
+  assert.ok(before > 5 && run.drift.chain > before)
+})
+
+test('stopping ends a drift on the very tick the car comes to rest', () => {
+  const run = new TimeTrial(new Vehicle(CARS[0]), practice)
+  drive(run, 4, { ...gas, steer: 1 })
+  for (let i = 0; i < 3 / dt && run.car.speed; i++) run.step({ brake: 1 })
+  assert.equal(run.car.speed, 0)
+  assert.equal(run.drift.chain, 0)
+  assert.ok(run.drift.best > 20)
+})
+
+test('recovering grip while still moving starts the next slide from zero', () => {
+  const run = new TimeTrial(new Vehicle(CARS[0]), practice)
+  drive(run, 5, { ...gas, steer: 1 })
+  drive(run, 1.5, {})
+  const best = run.drift.best
+  assert.ok(best > 25 && run.car.speed > 5)
+  assert.equal(run.drift.chain, 0)
+  drive(run, .3, { ...gas, steer: -1, handbrake: 1 })
+  drive(run, 1.25, { ...gas, steer: -1 })
+  assert.ok(run.drift.chain > 0 && run.drift.chain < best)
+  assert.equal(run.drift.best, best)
+})
+
+test('barrier contact and grass break the chain, leaving the pad only clears the arc', () => {
+  const turn = { ...gas, steer: 1 }
+  for (const interruption of ['contact', 'grass', 'course']) {
+    const run = new TimeTrial(new Vehicle(CARS[0]), practice)
+    drive(run, 7, turn)
+    const { car, drift } = run
+    const before = drift.chain
+    const surface = interruption === 'grass' ? 'grass' : 'asphalt'
+    const x = interruption === 'course' ? 100 : car.x
+    drift.step({ ...car, x }, { surface }, interruption === 'contact')
+    if (interruption === 'course') assert.ok(drift.chain > before)
+    else assert.equal(drift.chain, 0)
+    drive(run, 4, turn)
+    assert.equal(drift.donuts, 0)
+    assert.ok(drift.best >= before)
+  }
+})
+
 test('a delayed turn can break traction in manual first without changing ordinary starts and exits', () => {
   for (const spec of CARS) {
     const car = new Vehicle(spec)

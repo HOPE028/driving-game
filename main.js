@@ -832,10 +832,11 @@ function driftHud(c,t){
   label('bestChain',Math.floor(d.best)+' m')
   label('donuts',d.donuts)
   label('driftZone',d.onPad?'Donut pad':driftCourse.name)
-  const angle=c.drifting||c.forwardSpeed>4?c.driftAngle*180/Math.PI:0
+  const active=d.chain>0
+  const angle=active||c.forwardSpeed>4?c.driftAngle*180/Math.PI:0
   label('angle',Math.round(Math.abs(angle))+'°')
   el('angleBar').style.transform='scaleX('+Math.max(-1,Math.min(1,-angle/40))+')'
-  el('driftHud').classList.toggle('sliding',c.drifting)
+  el('driftHud').classList.toggle('sliding',active)
   el('driftHint').hidden=d.best>0||t.elapsed>6
 }
 function hud(now){
