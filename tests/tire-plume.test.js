@@ -2,7 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { CARS } from '../cars.js'
 import { Vehicle } from '../physics.js'
-import { stepSize as dt } from '../session.js'
+import { layoutFor, runoffGrip } from '../layout.js'
+import { TimeTrial, stepSize as dt } from '../session.js'
 import { TirePlume, capacity } from '../tire-plume.js'
 
 test.beforeEach(t => {
@@ -12,24 +13,82 @@ test.beforeEach(t => {
   t.after(() => { Math.random = random })
 })
 
-const sand = { surface: 'gravel', grip: .46 }
+const sand = { surface: 'gravel', grip: runoffGrip.gravel }
 function rolling(kph) {
   const car = new Vehicle(CARS.find(spec => spec.id === 'r35'))
   const plume = new TirePlume()
-  car.speed = car.forwardSpeed = kph / 3.6
-  car.vz = -car.speed
+  car.forwardSpeed = kph / 3.6
+  car.speed = Math.abs(car.forwardSpeed)
+  car.vz = -car.forwardSpeed
   car.gear = 2
   car.rpm = car.roadRpm(2)
-  function advance(seconds, input) {
+  function advance(seconds, input, rearExcess = 0) {
     for (let i = 0; i < seconds / dt; i++) {
       if (input) car.step(dt, input)
-      else car.z += car.vz * dt // Hold speed constant for surface comparisons.
+      else { // Hold road and tread speeds constant for surface comparisons.
+        car.z += car.vz * dt
+        car.frontSpin += car.forwardSpeed * dt / (car.spec.frontWheelRadius ?? car.spec.wheelRadius)
+        car.rearSpin += (car.forwardSpeed + rearExcess) * dt / car.spec.wheelRadius
+      }
       plume.step(car, dt)
     }
     return plume.particles.slice(0, plume.count)
   }
   return { car, plume, advance }
 }
+
+test('a first-gear Silvia launch throws gravel from the spinning rears before walking pace', () => {
+  const car = new Vehicle(CARS.find(spec => spec.id === 's13'))
+  const track = layoutFor('bahrain'), run = new TimeTrial(car, track)
+  const plume = new TirePlume()
+  car.reset(12, -350)
+  run.road = track.locate(car.x, car.z)
+  car.tc = false
+  for (let i = 0; i < 24; i++) {
+    run.step({ throttle: 1 })
+    plume.step(car, dt)
+  }
+  assert.ok(car.gear === 1 && car.speed < .7 && car.rearSlip > .9 && car.frontSlip === 0)
+  assert.ok(car.tireContacts.every(p => p.surface === 'gravel'))
+  const live = plume.particles.slice(0, plume.count)
+  assert.deepEqual(new Set(live.map(p => p.kind)), new Set(['sand','grain']))
+  assert.ok(live.every(p => p.z > car.z && p.vz > 0))
+})
+
+test('excess tread speed increases spray at a fixed road speed, including in reverse', () => {
+  for (const sign of [-1, 1]) {
+    const counts = [0, 4, 12].map(extra => {
+      const { car, advance } = rolling(5 * sign)
+      advance(dt) // Establish axle angles before crossing onto gravel.
+      car.tireContacts[2] = sand
+      const live = advance(.4, null, sign * extra)
+      const grains = live.filter(p => p.kind === 'grain')
+      const dust = live.filter(p => p.kind === 'sand')
+      assert.ok(grains.length && grains.every(p => sign * p.vz > 0))
+      return [grains.length, dust.length, dust[0].alpha]
+    })
+    counts[0].forEach((value, i) => assert.ok(value < counts[1][i] && counts[1][i] < counts[2][i]))
+  }
+})
+
+test('stationary spray follows signed rotation, never stale slip, free revs or unloaded wheels', () => {
+  for (const sign of [-1, 1]) {
+    const { car, advance } = rolling(0)
+    car.tireContacts.fill(sand)
+    car.rpm = car.spec.redline
+    car.rearSlip = 1
+    car.wheelspin = 12
+    assert.equal(advance(.2).length, 0)
+    car.suspension.normal.fill(0)
+    assert.equal(advance(.4, null, sign * 12).length, 0)
+    car.suspension.normal[2] = 3000
+    assert.equal(advance(.1).length, 0)
+    const live = advance(.2, null, sign * 12)
+    assert.ok(live.length && live.every(p => p.x > 0 && sign * p.vz > 0))
+    const old = advance(.1)
+    assert.ok(old.every(p => p.age >= .09))
+  }
+})
 
 test('only the tire entering sand throws dust and grit, which settle at different rates', () => {
   const { car, advance } = rolling(54)
@@ -74,12 +133,61 @@ test('handbrake slides make lingering smoke in the dry and spray in the wet', ()
   }
 })
 
+test('sustained drifts build progressively denser smoke even when rear slip saturates', () => {
+  for (const id of ['r35','s13']) {
+    const slides = [.5, .75, 1].map(steer => {
+      const car = new Vehicle(CARS.find(spec => spec.id === id))
+      const run = new TimeTrial(car, layoutFor('drift')), plume = new TirePlume()
+      for (let i = 0; i < 720; i++) {
+        run.step({ throttle: 1, steer: i >= 180 ? steer : 0, handbrake: +(i >= 180 && i < 228) })
+        plume.step(car, dt)
+      }
+      assert.ok(car.drifting)
+      if (id === 's13') assert.equal(car.rearSlip, 1)
+      const fresh = plume.particles.slice(0, plume.count).filter(p => p.age < .99)
+      assert.ok(fresh.length && fresh.every(p => p.kind === 'smoke' && p.alpha <= .55))
+      return { count: fresh.length, alpha: fresh.reduce((sum,p) => sum + p.alpha, 0) / fresh.length }
+    })
+    const [light, medium, heavy] = slides
+    assert.ok(light.count < medium.count && medium.count < heavy.count)
+    assert.ok(light.alpha < medium.alpha && medium.alpha < heavy.alpha && heavy.alpha > 2 * light.alpha)
+  }
+})
+
+test('smoke ramps up and fades per contact, with no carryover across surfaces or resets', () => {
+  const { car, plume, advance } = rolling(54)
+  car.drifting = true
+  car.driftAngle = .5
+  assert.equal(advance(.5).length, 0)
+  car.rearSlip = 1
+  car.tireContacts[3] = sand
+  const start = advance(.2).filter(p => p.kind === 'smoke')
+  assert.ok(start.length && start.every(p => p.x > 0 && p.alpha < .4))
+  const sustained = advance(1).filter(p => p.age < .1)
+  assert.deepEqual(new Set(sustained.map(p => p.kind)), new Set(['smoke','sand','grain']))
+  assert.ok(sustained.filter(p => p.kind === 'smoke').every(p => p.alpha > .5))
+  car.rearSlip = 0
+  const release = advance(.2).filter(p => p.kind === 'smoke' && p.age < .19)
+  assert.ok(release.length && release.every(p => p.alpha < .51))
+  assert.ok(advance(.6).every(p => p.kind !== 'smoke' || p.age > .3))
+  car.rearSlip = 1
+  car.tireContacts[3] = null
+  car.suspension.normal[2] = 0
+  const switched = advance(.2).filter(p => p.age < .19)
+  assert.ok(switched.length && switched.every(p => p.kind === 'smoke' && p.x < 0 && p.alpha < .4))
+  car.suspension.normal.fill(0)
+  assert.ok(advance(.2).every(p => p.age >= .19))
+  plume.reset()
+  car.suspension.normal.fill(3000)
+  car.speed = car.forwardSpeed = car.vz = 0
+  assert.equal(advance(.5).length, 0)
+})
+
 test('sustained four-wheel spray reuses the fixed pool and reset clears the wake', () => {
   const { car, plume, advance } = rolling(200)
   const pool = new Set(plume.particles)
   car.tireContacts.fill(sand)
-  car.wheelspin = 12
-  const live = advance(10)
+  const live = advance(10, null, 100)
   assert.ok(live.length <= capacity && live.some(p => p.age < .05))
   assert.ok(live.every(p => pool.has(p) && p.y >= 0 && Number.isFinite(p.x + p.y + p.z)))
   plume.reset()

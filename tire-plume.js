@@ -17,18 +17,22 @@ export class TirePlume {
     this.particles = Array.from({length:capacity}, () => ({}))
     this.clouds = new Float32Array(4)
     this.grains = new Float32Array(4)
+    this.smoke = new Float32Array(4)
     this.emitting = new Array(4)
     this.reset()
   }
 
   reset() {
     this.count = this.time = 0
+    this.frontSpin = this.rearSpin = null
     this.clouds.fill(0)
     this.grains.fill(0)
+    this.smoke.fill(0)
     this.emitting.fill(null)
   }
 
   step(car, dt) {
+    if (dt <= 0) return
     this.time += dt
     // The youngest part of the wake moves with the car. Once the air
     // entrained by the tires slows, the plume follows the crosswind.
@@ -69,43 +73,82 @@ export class TirePlume {
       p.z += p.vz*dt
     }
 
+    // The animated axle angles integrate signed tread travel. Sample on
+    // every tick, including on asphalt and in the air, so landing or
+    // crossing a verge never turns accumulated rotation into a burst.
+    const {frontSpin, rearSpin, spec} = car
+    const reset = this.frontSpin === null || (frontSpin === 0 && rearSpin === 0)
+    const frontTread = reset ? 0 : (frontSpin - this.frontSpin) * (spec.frontWheelRadius ?? spec.wheelRadius) / dt
+    const rearTread = reset ? 0 : (rearSpin - this.rearSpin) * spec.wheelRadius / dt
+    this.frontSpin = frontSpin
+    this.rearSpin = rearSpin
+
     const c = Math.cos(car.yaw), s = Math.sin(car.yaw)
-    const pace = clamp(car.speed / 43)
     const speed = Math.min(45, car.speed)
-    const spin = Math.min(12, car.wheelspin)
     const wet = car.wetness
     for (let i = 0; i < 4; i++) {
       const front = i < 2, side = i%2 ? -1 : 1
       const surface = car.tireContacts[i]?.surface
       const dirt = surface === 'gravel', grass = surface === 'grass'
-      const slip = front ? car.frontSlip : Math.max(car.rearSlip, car.drifting ? .48 : 0)
-      const scrub = clamp((slip - .23) / .77)
+      const slip = front ? car.frontSlip : car.rearSlip
       const kind = wet ? 'mist' : dirt ? 'sand' : grass ? 'grass' : 'smoke'
-      // At walking pace the tread still kicks up a thin line of dust.
-      const rolling = dirt ? clamp((speed - .7)/6) : clamp((speed - 2)/10)
-      const strength = kind === 'smoke' ? scrub * clamp((car.speed-2)/6) :
-        rolling * (.55 + .32*pace + .25*scrub)
-      if (strength <= 0) {
+      const smoke = kind === 'smoke'
+      // Null patches are common on clear asphalt. Normal force tells us
+      // whether the individual tire is actually touching the ground.
+      const grounded = car.suspension.normal[i] > 0
+      const {across, along} = car.suspension.centers[i]
+      const dx = c*across - s*along, dz = -s*across - c*along
+      const vx = car.vx + car.yawRate*dz, vz = car.vz - car.yawRate*dx
+      let spin = 0, backX = 0, backZ = 0
+      if (dirt) {
+        // Only tread moving faster than the rolling contact adds spray.
+        // A locked tire still plows gravel, and reversing flips the fan.
+        const tread = front ? frontTread : rearTread
+        const heading = car.yaw + (front ? car.steering : car.rearSteering)
+        const x = Math.sin(heading), z = Math.cos(heading)
+        const rolling = -vx*x - vz*z
+        spin = Math.min(12, Math.max(0, Math.abs(tread) - Math.abs(rolling)))
+        const direction = Math.sign(spin ? tread : rolling)
+        backX = direction*x
+        backZ = direction*z
+      }
+      // Wheelspin flings grit readily. Keep the slower-moving dust lower
+      // and thinner until the car builds a wake to carry it away.
+      const spraySpeed = Math.min(45, speed + .8*spin)
+      const pace = clamp(spraySpeed / 43)
+      let strength
+      if (smoke) {
+        // Rear slip can saturate early in a powered slide. Sideslip
+        // separates a shallow slide from a full drift even then.
+        const slide = front ? 1 : .3 + .7*clamp((Math.abs(car.driftAngle) - .09)/.4)
+        const target = clamp((slip - .15)/.85) * slide * clamp((speed - 1)/5)
+        const current = this.smoke[i]
+        const response = 1 - Math.exp(-dt*(target > current ? 5 : 9))
+        strength = this.smoke[i] = grounded && speed > 1 ? current + (target - current)*response : 0
+      } else {
+        this.smoke[i] = 0
+        const rolling = dirt ? clamp((spraySpeed - .7)/(6 + .75*spin)) : clamp((speed - 2)/10)
+        strength = clamp(rolling * (.55 + .32*pace + .25*clamp((slip - .23)/.77)))
+      }
+      if (!grounded || strength <= (smoke ? .02 : 0)) {
         this.emitting[i] = null
         this.clouds[i] = this.grains[i] = 0
         continue
       }
 
-      const {across, along} = car.suspension.centers[i]
-      const dx = c*across - s*along, dz = -s*across - c*along
-      const vx = car.vx + car.yawRate*dz, vz = car.vz - car.yawRate*dx
       const road = car.tireContacts[i] ?? car.suspension.road
       const base = tireBase(car, i, dx, dz)
       if (this.emitting[i] !== kind) {
         this.emitting[i] = kind
-        this.clouds[i] = 1 + Math.random()*.45
+        this.clouds[i] = (smoke ? 0 : 1) + Math.random()*.45
         this.grains[i] = dirt ? 1 : 0
       }
       // Fractional emission per wheel avoids a synchronized string of
       // dots and preserves the rate across slow frames and mixed surfaces.
-      const rate = Math.min(42, 8 + 1.35*speed) * (.6 + .4*strength)
+      const rate = smoke ? (20 + 18*pace)*Math.sqrt(strength) :
+        Math.min(42, 8 + 1.35*spraySpeed) * (.6 + .4*strength)
       this.clouds[i] += dt * rate * (grass || (wet && front) ? .52 : 1)
-      if (dirt) this.grains[i] += dt * Math.min(155, 7*speed + 5*spin) * (wet ? .42 : 1)
+      if (dirt) this.grains[i] += dt * Math.min(155, 7*speed + 9*spin) * (wet ? .42 : 1)
       else this.grains[i] = 0
       while (this.clouds[i] >= 1 || this.grains[i] >= 1) {
         const grain = this.grains[i] >= 1
@@ -130,19 +173,18 @@ export class TirePlume {
         if (grain) {
           // Loose grains leave the tread in a low rearward fan. The
           // heaviest travel ballistically, then skip and settle.
-          const throwSpeed = Math.sign(car.forwardSpeed)*(.85 + Math.random()*(speed*.36 + spin*.62))
+          const throwSpeed = .85 + Math.random()*(speed*.36 + spin*.62)
           const fan = out + 2.4*random()
-          p.vx = s*throwSpeed + c*fan
-          p.vz = c*throwSpeed - s*fan
+          p.vx = backX*throwSpeed + c*fan
+          p.vz = backZ*throwSpeed - s*fan
           p.vy = .7 + Math.random()*(1.65 + pace*1.3 + spin*.08)
           p.life = .73 + .16*random()
           p.size = .013 + .032*Math.random()**2
           p.alpha = .91
         } else {
-          const smoke = kind === 'smoke'
           const carry = (smoke ? .32 : .18) + .12*random()
-          p.vx = vx*carry + c*out
-          p.vz = vz*carry - s*out
+          p.vx = vx*carry + c*out + backX*spin*.48
+          p.vz = vz*carry - s*out + backZ*spin*.48
           // Stagger the billows. At speed the bow wave lifts the sand
           // sharply, then drag takes over so it hangs behind the car.
           const swell = Math.sin(p.phase + i*2.2)
@@ -154,8 +196,8 @@ export class TirePlume {
           p.vz -= s*side*4*burst
           p.lift = smoke ? .63 : dirt && !wet ? .08 + .32*swell : -.24
           p.life = wet ? .92 + .18*random() : grass ? 1.3 + .26*random() :
-            smoke ? 3.5 + .6*random() : 1.66 + 2*pace + .44*random()
-          p.size = (1 + .28*random()) * (wet || grass ? .78 : dirt ? .76 + 1.1*pace + .48*burst : 1)
+            smoke ? 1.4 + 2.1*strength + .6*random() : 1.66 + 2*pace + .44*random()
+          p.size = (1 + .28*random()) * (wet || grass ? .78 : dirt ? .76 + 1.1*pace + .48*burst : .66 + .34*strength)
           p.alpha = strength * (wet ? .39 : grass ? .28 : dirt ? (front ? .46 : .82) : .55)
         }
       }
