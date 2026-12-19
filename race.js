@@ -3,7 +3,7 @@ import {CARS} from './cars.js'
 import {loadVehicle,finishes,contactShadow,ghostFinish,placeOnRoad} from './vehicle-view.js'
 import {sunShadow,rivalSunStrength} from './vehicle-shadow.js'
 import {silhouette} from './driving.js'
-import {remoteExterior} from './ai-view.js'
+import {remoteExterior,puddleCar} from './ai-view.js'
 import {lapTime} from './session.js'
 import {RaceMenu} from './race-menu.js'
 import {Suspension} from './suspension.js'
@@ -33,7 +33,7 @@ class Rival{
     this.ghost=new T.Mesh(silhouette(view),ghostFinish(color))
     this.ghost.renderOrder=10
   }
-  grid(x,world,marker,contact){
+  grid(x,world,marker,contact,wet){
     const {scene,track}=world
     this.marker?.setAttribute('hidden','')
     this.marker=marker
@@ -58,6 +58,8 @@ class Rival{
       for(const material of materials)light(material)
       this.lighting=light
     }
+    this.reflection?.removeFromParent()
+    this.reflection=wet?puddleCar(track,this.far):null
     scene.add(this.view.root,this.shadow,this.far,this.ghost)
   }
   get last(){return this.motion.last}
@@ -93,6 +95,10 @@ class Rival{
     this.ride.follow(track,p,dt)
     const shell=this.ghost.visible?this.ghost:this.far
     this.far.material[2].color.setHex(p.braking?0xff3023:0xad0610)
+    if(this.reflection){
+      this.reflection.visible=distSq<65**2&&!this.ghost.visible
+      if(this.spec.openWheel)this.far.material[2].color.multiplyScalar(p.braking?5:3)
+    }
     placeOnRoad(shell,p,this.ride.frame,.008+this.ride.heave,this.ride)
     this.shadow.pose(p,this.ride,track)
     p.road=this.ride.road
@@ -110,6 +116,7 @@ class Rival{
     if(this.my!==y)this.marker.setAttribute('cy',this.my=y)
   }
   dispose(){
+    this.reflection?.removeFromParent()
     this.marker?.setAttribute('hidden','')
     this.sun.dispose()
     this.view.dispose()
@@ -176,7 +183,7 @@ export class Race{
             entry.row=el('rival'+suffix)
             rival.entry=entry
             entry.name=rival.spec.displayName
-            rival.car.grid(lanes[index],world,el('opponent'+suffix),lobby.contact)
+            rival.car.grid(lanes[index],world,el('opponent'+suffix),lobby.contact,car.wetness)
             label('rivalSeat'+suffix,'D'+(seat+1))
             label('rivalName'+suffix,entry.name)
           }
@@ -272,6 +279,11 @@ export class Race{
     for(const {car} of this.rivals.values()){
       car.update(this.time,dt,player,other,this.world.track,!this.game.trial.raceFinished,fraction,this.world.economy)
       other=car
+    }
+  }
+  spray(emit){
+    for(const {car,entry} of this.rivals.values()){
+      if(car&&entry&&!entry.finish&&!car.ghost.visible)emit(car.pose,car.ride)
     }
   }
   step(now,dt,input){

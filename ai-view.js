@@ -115,6 +115,18 @@ export function remoteExterior(view,color){
   return new T.Mesh(geometry,finishes(color,trimMaterial()))
 }
 
+// Reuse the combined exterior in the road mirror. World transforms remain
+// live when the driving camera switches between separate and batched wheels.
+export function puddleCar(track,mesh,geometry=mesh.geometry){
+  if(track.mapDetail!=='max')return
+  const image=new T.Mesh(geometry,mesh.material)
+  image.name='Monaco · reflected rival'
+  image.matrixAutoUpdate=image.matrixWorldAutoUpdate=false
+  image.matrixWorld=mesh.matrixWorld
+  track.reflected.add(image)
+  return image
+}
+
 export class AIView{
   constructor(world,playerView,spec,bots,contact){
     this.world=world
@@ -151,6 +163,7 @@ export class AIView{
       paint.name='Paint'
       light?.(paint,inks)
       const body=new T.Mesh(this.near,solid)
+      const reflection=bot.car.wetness?puddleCar(world.track,body,this.far):null
       group.add(body)
       const tires=wheels.map(({geometry,center})=>{
         const mesh=new T.Mesh(geometry,this.detail)
@@ -161,7 +174,7 @@ export class AIView{
       const shadow=contactShadow(spec,playerView.wheelCenters,this.shade.material)
       const sun=sunShadow(playerView,{rigid:true,basis:playerView.model,profile,anchor:shadow})
       this.root.add(group,shadow)
-      return {bot,group,body,tires,shadow,sun,paint,lamps,solid,ghost,lod:{},pose:new RenderPose(bot.car)}
+      return {bot,group,body,tires,shadow,sun,paint,lamps,solid,ghost,reflection,lod:{},pose:new RenderPose(bot.car)}
     })
     this.wheels=wheels
     world.scene.add(this.root)
@@ -171,10 +184,13 @@ export class AIView{
   }
   update(player,fraction){
     for(const rival of this.grid){
-      const {bot,group,body,tires,shadow,lamps,ghost,solid,pose}=rival
+      const {bot,group,body,tires,shadow,lamps,ghost,solid,pose,reflection}=rival
       pose.sample(bot.car,bot.car.suspension,fraction)
       const {car}=pose
-      if(bot.finish)continue
+      if(bot.finish){
+        if(reflection)reflection.visible=false
+        continue
+      }
       const distanceSq=(car.x-player.x)**2+(car.z-player.z)**2
       if(!this.contact){
         const wasGhost=body.material===ghost
@@ -195,6 +211,15 @@ export class AIView{
       body.rotation.set(ride.pitch,0,ride.roll)
       rival.sun.pose(car,this.world.track,body,body.material===ghost?0:rivalSunStrength(distanceSq,this.world.economy))
       lamps.color.setHex(car.braking?0xff3023:0xad0610)
+      if(reflection){
+        reflection.visible=distanceSq<65**2&&body.material===solid
+        if(this.spec.openWheel)lamps.color.multiplyScalar(car.braking?5:3)
+      }
+    }
+  }
+  spray(emit){
+    for(const {bot,body,ghost,pose} of this.grid){
+      if(!bot.finish&&body.material!==ghost)emit(pose.car)
     }
   }
   prepare(detail){
@@ -226,6 +251,7 @@ export class AIView{
     this.detail.dispose()
     this.faint.dispose()
     for(const rival of this.grid){
+      rival.reflection?.removeFromParent()
       rival.sun.dispose()
       rival.shadow.geometry.dispose()
       rival.ghost.dispose()

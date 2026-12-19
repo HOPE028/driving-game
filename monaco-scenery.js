@@ -406,6 +406,7 @@ export function monacoScenery(scene,b,helpers,map){
   gardens?.finish()
   crowd.finish()
   const camera=map?.cityCamera(scene)
+  const spray=map?.tireSpray(scene,b.textures.stucco)
   let seconds=0,audio,light
   return {
     sky:b.textures?.sky,
@@ -415,9 +416,9 @@ export function monacoScenery(scene,b,helpers,map){
       b.berths?.prepare(meshes,crowd)
       port.prepare(meshes)
     },
-    camera,
+    camera,spray,
     get lightRival(){return light?.lightRival},
-    park(){light?.park();camera?.release()},
+    park(){light?.park();camera?.release();spray?.clear()},
     update(dt,eye,graphics,s,wet,sound,speed,renderer,view){
       seconds+=dt
       gardens?.update(seconds,wet,eye)
@@ -435,6 +436,7 @@ export function monacoScenery(scene,b,helpers,map){
     dispose(){
       delete scene.userData.sunAtlas
       camera?.dispose()
+      spray?.dispose()
       light?.dispose()
       if(b.textures)for(const tex of Object.values(b.textures))tex.dispose()
       b.berths?.dispose()

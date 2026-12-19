@@ -330,7 +330,9 @@ export function carLighting(scene,b,meshes,trees,sun,sunShader,reflected){
   function puddles(view){
     if(!sky){
       sky=scene.getObjectByName('Sky').clone()
-      reflected.add(sky,mirror)
+      // The scene's buildings use baked colours. The imported car bodies
+      // also need the overcast sky light to retain their paint in puddles.
+      reflected.add(sky,mirror,new T.HemisphereLight(0xe3ecfa,0x87919e,1.76))
       for(const tree of trees){
         const crown=tree.clone()
         foliage.push(crown)
