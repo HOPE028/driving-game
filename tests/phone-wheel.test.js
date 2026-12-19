@@ -1,0 +1,308 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import test from 'node:test'
+import { Vehicle } from '../physics.js'
+import { CARS as cars } from '../cars.js'
+import { PhoneWheel } from '../phone-wheel.js'
+import { Feel, hitPattern, hitTicks } from '../wheel-feel.js'
+import { WheelLink } from '../wheel-link.js'
+import { spacing, Taptic } from '../wheel-taptic.js'
+import { grip, lockRange, Settle, wheelAngle, wheelSteer } from '../wheel-tilt.js'
+import { ClockMatch, PhoneInput, admit, codeFrom, foresight, isKey, joinLink, keyFrom, keyHash, musicAction,
+  newKey, packCar, packMusic, readCar, readMusic, roomFor, silence, version } from '../wheel-protocol.js'
+
+const rad = Math.PI / 180
+const near = (a, b, by = .01) => assert.ok(Math.abs(a - b) <= by, `${a} is not within ${by} of ${b}`)
+// DeviceOrientation angles for a phone held with `hold` at the top, turned
+// left by `turn` and leaned back by `lean` degrees.
+function reading(turn, lean, hold) {
+  const a = turn * rad, k = Math.cos(lean * rad)
+  const right = Math.sin(a) * k, top = Math.cos(a) * k
+  const [x, y] = hold === 90 ? [top, -right] : [-top, right]
+  const beta = Math.asin(y), gamma = Math.atan2(-x, Math.sin(lean * rad))
+  // up() only needs x = -cos(beta) sin(gamma) and y = sin(beta).
+  return { beta: beta / rad, gamma: gamma / rad }
+}
+
+test('turning the phone steers the same way and amount in both landscape grips', () => {
+  for (const hold of [90, 270]) for (const turn of [-80, -30, -5, 0, 5, 30, 80]) {
+    const r = reading(turn, 0, hold)
+    if (Math.abs(turn) < 80) assert.equal(grip(r), hold)
+    near(wheelAngle(r, hold), turn)
+  }
+})
+test('leaning the phone back does not weaken the steering', () => {
+  for (const lean of [20, 45, 60]) near(wheelAngle(reading(30, lean, 90), 90), 30)
+})
+test('steering carries on past a quarter turn', () => near(wheelAngle(reading(110, 0, 90), 90), 110))
+test('a phone lying flat stays steady, and one without a sensor gives nothing', () => {
+  assert.ok(Math.abs(wheelAngle({ beta: .4, gamma: -.5 }, 90)) < 2)
+  assert.equal(wheelAngle({ beta: null, gamma: null }, 90), null)
+})
+test('sensitivity sets where full steering is, with a calm middle', () => {
+  for (const lock of [lockRange.min, 30, 60, lockRange.max]) {
+    assert.equal(wheelSteer(lock, lock), 1)
+    assert.equal(wheelSteer(-lock - 40, lock), -1)
+    assert.equal(wheelSteer(.8, lock), 0)
+    assert.ok(wheelSteer(lock / 2, lock) < .5)
+  }
+  assert.ok(wheelSteer(15, 20) > 2 * wheelSteer(15, 60))
+})
+test('the wheel centers itself only when held level and still', () => {
+  const s = new Settle()
+  assert.equal(s.step(40, 0), false)
+  assert.equal(s.step(5, 100), false)
+  assert.equal(s.step(12, 600), false)
+  assert.equal(s.step(12.5, 1200), false)
+  assert.equal(s.step(12, 1400), true)
+})
+
+const packet = (n, t, more = {}) => ({ n, t, a: 0, s: 0, g: 0, b: 0, h: 0, l: 0, ...more })
+test('old, repeated and malformed readings are ignored', () => {
+  const p = new PhoneInput()
+  assert.equal(p.receive(packet(5, 0, { g: 1 }), 0), true)
+  assert.equal(p.receive(packet(4, 1), 1), false)
+  assert.equal(p.receive(packet(5, 1), 1), false)
+  assert.equal(p.receive(packet(6, 1, { a: 'left' }), 1), false)
+  assert.equal(p.receive(packet(6, NaN), 1), false)
+  assert.equal(p.sample(2, 30).throttle, 1)
+})
+test('pedals and steering let go when the phone goes quiet', () => {
+  const p = new PhoneInput()
+  p.receive(packet(1, 0, { g: 1, a: 30 }), 0)
+  assert.equal(p.sample(silence - 1, 30).throttle, 1)
+  assert.deepEqual(p.sample(silence + 1, 30), { steer: 0, throttle: 0, brake: 0, handbrake: 0, lookBehind: false })
+})
+test('readings that waited behind a stall never reach the car', () => {
+  const p = new PhoneInput()
+  p.clock.add(0, 10, 20)
+  assert.equal(p.receive(packet(1, 1000, { g: 1 }), 1700), false)
+  assert.equal(p.sample(1700, 30).throttle, 0)
+})
+test('clocks match despite lopsided delays, and again after the phone slept', () => {
+  const c = new ClockMatch(), offset = 8000
+  for (const [k, there, back] of [[0, 5, 90], [1, 70, 10], [2, 8, 9], [3, 120, 10]])
+    c.add(k * 500, k * 500 + there + offset, k * 500 + there + back)
+  near(c.best.offset, offset, 1)
+  near(c.age(5000 + offset, 5040), 40, 1)
+  c.add(9000, 9010 + 3000, 9020)
+  near(c.best.offset, 3000, 1)
+})
+test('prediction cuts the lag of a moving wheel and leaves a still one alone', () => {
+  const run = predict => {
+    const p = new PhoneInput(), hand = t => 25 * Math.sin(2 * Math.PI * t / 1000), sent = []
+    for (let k = 0; k < 5; k++) p.clock.add(k * 500, k * 500 + 40, k * 500 + 80)
+    let n = 0, sum = 0, count = 0
+    for (let t = 3000; t < 8000; t++) {
+      if (t % 16 === 0 && (t / 16) % 3) sent.push([t + 40, packet(n++, t, { a: hand(t) })])
+      while (sent[0]?.[0] <= t) p.receive(sent.shift()[1], t)
+      if (t > 3500) { sum += ((predict ? p.angle(t) : p.packet.a) - hand(t + 16)) ** 2; count++ }
+    }
+    return Math.sqrt(sum / count)
+  }
+  assert.ok(run(true) < .5 * run(false))
+  const p = new PhoneInput()
+  for (let n = 0; n < 20; n++) p.receive(packet(n, n * 16, { a: 12 }), n * 16)
+  assert.equal(p.angle(304 + foresight), 12)
+})
+
+test('a phone gets in with its key or the code on screen', () => {
+  const key = newKey(), hello = { type: 'hello', v: version, key }
+  assert.ok(isKey(key) && key !== newKey())
+  assert.equal(admit(hello, { key }), 'welcome')
+  assert.equal(admit({ ...hello, key: newKey() }, { key }), 'denied')
+  assert.equal(admit({ ...hello, key: undefined }, { key, byCode: true }), 'welcome')
+  assert.equal(admit({ ...hello, v: version + 1 }, { key, byCode: true }), 'refresh')
+  assert.equal(admit({ type: 'state' }, { key }), 'ignore')
+})
+test('the QR code holds only the six digits, and the public room hides the key', async () => {
+  const link = joinLink('https://example.com/game/steering', '012345')
+  assert.equal(link, 'https://example.com/game/steering?join=012345')
+  assert.equal(codeFrom(new URL(link).search), '012345')
+  for (const bad of ['', '?join=12345', '?join=1234567', '?join=12a456']) assert.equal(codeFrom(bad), null)
+  const key = newKey()
+  assert.equal(keyFrom(keyHash(key)), key)
+  assert.equal(keyFrom('#wheel=nope'), null)
+  assert.notEqual(await roomFor(key), key)
+  assert.equal(await roomFor(key), await roomFor(key))
+})
+test('the phone can only ask for music actions that exist', () => {
+  assert.deepEqual(musicAction({ do: 'song', value: 2 }, 8), ['song', 2])
+  assert.deepEqual(musicAction({ do: 'seek', value: .5 }, 8), ['seek', .5])
+  assert.deepEqual(musicAction({ do: 'next', value: 'x' }, 8), ['next'])
+  for (const bad of [{ do: 'song', value: 8 }, { do: 'song', value: 1.5 }, { do: 'seek', value: 2 }, { do: 'seek' }, { do: 'close' }, {}])
+    assert.equal(musicAction(bad, 8), null)
+})
+test('the gauges and the song arrive as they were sent', () => {
+  const car = { x: 12.34, z: -5.67, yaw: 1.234, speed: 51.23, rpm: 9001, gear: 4, steering: -.123, frontTemp: 88,
+    rearTemp: 91, damage: .25, brake: 0, throttle: 1, manual: true, limiterCut: false, ax: 9.81 }
+  const there = {}
+  assert.equal(readCar(JSON.parse(JSON.stringify(packCar(car))), there), true)
+  near(there.speed, car.speed); assert.equal(there.gear, 4); assert.equal(there.manual, true)
+  assert.equal(readCar([1, 2], there), false)
+  const state = { enabled: true, index: 1, playing: true, shuffle: false, position: 3.2, duration: 88, notice: '' }
+  let changed = 0
+  const mirror = { songs: [{}, {}], changed: () => changed++ }
+  assert.equal(readMusic(packMusic(state), mirror), true)
+  assert.equal(mirror.index, 1); assert.equal(changed, 1)
+  assert.equal(readMusic(packMusic({ ...state, position: 4 }), mirror), true)
+  assert.equal(changed, 1)
+  assert.equal(readMusic(packMusic({ ...state, index: 9 }), mirror), false)
+})
+
+test('harder hits feel stronger, and settings turn them off', () => {
+  assert.ok(hitPattern(12)[0] > hitPattern(3)[0])
+  const asked = [], feel = new Feel({ vibrate: x => asked.push(x) })
+  const kerb = t => feel.road({ kerb: 1, speed: 30 }, t)
+  kerb(1000); kerb(1050); kerb(1130)
+  assert.equal(asked.length, 2)
+  feel.hit(10, 1150)
+  kerb(1300)
+  feel.shift(1320)
+  assert.equal(asked.length, 3, 'a kerb must not cut a hit short')
+  feel.enabled = false
+  feel.hit(10, 5000); kerb(6000); feel.shift(7000)
+  assert.equal(asked.length, 3)
+})
+test('each surface has its own feel, and asphalt stays quiet below top speed', () => {
+  const pulses = (state, device = { vibrate: x => asked.push([t, x]) }) => {
+    asked = []
+    const feel = new Feel(device)
+    for (t = 1000; t < 5000; t += 16) feel.road({ speed: 20, ...state }, t)
+    return asked
+  }
+  let asked, t
+  const gaps = list => list.slice(1).map(([at], i) => at - list[i][0])
+  const spread = list => Math.max(...gaps(list)) - Math.min(...gaps(list))
+  assert.equal(pulses({ pace: .89, throttle: 1, rpm: 8000, steering: .4 }).length, 0, 'asphalt')
+  assert.equal(pulses({ slow: 1.2, brake: 0 }).length, 0, 'drag is not braking')
+  const near = pulses({ pace: .91 }), flat = pulses({ pace: 1 })
+  assert.ok(near.length > 10 && flat.length > 1.4 * near.length && flat[0][1] > near[0][1], 'top speed builds')
+  const kerb = pulses({ kerb: .5 }), gravel = pulses({ rough: 1 }), grass = pulses({ soft: 1 })
+  assert.ok(spread(kerb) <= 16, 'kerbs keep a beat')
+  assert.ok(spread(gravel) > 60, 'gravel does not')
+  assert.ok(gravel.length > 1.5 * grass.length)
+  assert.ok(pulses({ slow: 4, brake: 1 })[0][1] > pulses({ slow: .6, brake: 1 })[0][1], 'harder braking is stronger')
+  assert.equal(pulses({ rough: 1, kerb: 1, speed: 0 }).length, 0, 'a parked car is still')
+  const car = { ...packedCar, forwardSpeed: 30, ax: -19.62, ay: 0, kerbLoad: 0, tireContacts: [{ surface: 'gravel' }, { surface: 'gravel' }, { surface: 'grass' }, { surface: 'asphalt' }] }, there = {}
+  assert.ok(readCar(packCar(car), there))
+  assert.deepEqual([there.rough, there.soft, there.slow, there.kerb], [.5, .25, 2, 0])
+})
+const packedCar = { x: 0, z: 0, yaw: 0, speed: 30, rpm: 5000, gear: 3, steering: 0, frontTemp: 80, rearTemp: 80, damage: 0, brake: 1, throttle: 0 }
+
+// An iPhone's switch ticks when a finger held for 200 ms crosses its middle.
+test('an iPhone ticks under a moving thumb, only when there is something to feel', () => {
+  const face = { left: 0, top: 0, right: 100, bottom: 200 }
+  for (const turned of [0, 90, 180, 270]) {
+    const toggle = { style: {}, matches: () => true, offsetWidth: 0, parentNode: { getBoundingClientRect: () => face }, removeAttribute() {} }
+    const taptic = new Taptic(() => turned, { navigator: {}, HTMLInputElement: { prototype: { switch: false } } })
+    assert.ok(taptic.works)
+    const real = performance.now, at = t => { performance.now = () => t }
+    const touch = (x, y) => ({ changedTouches: [{ identifier: 7, target: toggle, clientX: x, clientY: y }], targetTouches: [1] })
+    const along = (x, y) => turned === 90 ? y : turned === 180 ? 100 - x : turned === 270 ? 200 - y : x
+    const right = (x, y) => along(x, y) - parseFloat(toggle.style.cssText.match(/left:(-?[\d.]+)px/)[1]) > 2000
+    let ticks = 0, side = false
+    const drag = (t, x, y) => { at(t); taptic.move(touch(x, y)); if (right(x, y) !== side) { side = !side; ticks++ } }
+    try {
+      at(1000); taptic.start(touch(50, 60))
+      for (let t = 1016; t < 2000; t += 16) drag(t, 50 + t % 3, 60 + t % 5)
+      assert.equal(ticks, 0, 'a drag alone should not tick')
+      taptic.ask(5, 2000, 450)
+      for (let t = 2000; t < 2400; t += 16) drag(t, 40, 60 + t % 5)
+      assert.equal(ticks, 5)
+      taptic.ask(1, 3000, 100)
+      drag(3200, 40, 61)
+      assert.equal(ticks, 5, 'a late tick no longer means anything')
+    } finally { performance.now = real }
+  }
+  assert.ok(hitTicks(14) > hitTicks(2) && hitTicks(0) === 12 && spacing < 8)
+  assert.equal(new Taptic(() => 0, { navigator: { vibrate() {} }, HTMLInputElement: { prototype: { switch: false } } }).works, false)
+})
+
+test('a phone on the relay moves to a direct path without letting go of the gas', async () => {
+  const memory = () => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: k => m.delete(k) } }
+  const rooms = new Map(), log = []
+  let direct = false, seats = 0
+  class FakeLink {
+    constructor(events, options) { Object.assign(this, { events, options, peers: new Map() }) }
+    async open(host, code) {
+      if (host) { this.code = '123456'; rooms.set(this.options.room ?? this.code, this); return this.code }
+      const there = rooms.get(this.options.room ?? code)
+      if (this.options.direct && !direct) { log.push('refused'); throw Error('no direct path') }
+      const route = this.options.direct ? 'direct' : 'relay', seat = ++seats
+      this.peers.set(0, { route, link: there, seat })
+      there.peers.set(seat, { route, link: this })
+      this.events.open(0)
+    }
+    send(packet, seat) {
+      for (const [id, peer] of this.peers) {
+        if (seat !== undefined && id !== seat) continue
+        const copy = JSON.parse(JSON.stringify(packet))
+        peer.link.events.packet(copy, peer.seat ?? 0)
+      }
+    }
+    drop(id) { this.peers.delete(id); this.events.left?.(id) }
+    close() { this.peers.clear() }
+    lock() {}
+    disconnectSignal() {}
+  }
+  const makeLink = (events, options) => new FakeLink(events, options)
+  const pc = new PhoneWheel({ onAction() {}, music: { songs: [] }, storage: memory(), makeLink })
+  const states = []
+  const phone = new WheelLink({ packet() {}, state: s => states.push(s) }, { storage: memory(), makeLink })
+  pc.openCard()
+  await new Promise(resolve => setTimeout(resolve, 20))
+  await phone.connect(pc.code)
+  assert.equal(phone.live, true)
+  assert.equal(pc.relayed, true)
+  phone.send(packet2(1))
+  const other = new WheelLink({ packet() {}, state() {} }, { storage: memory(), makeLink })
+  function packet2(n) { return { type: 'state', ...packet(n, performance.now(), { g: 1 }) } }
+  direct = true
+  for (let n = 2, t = performance.now(); performance.now() - t < 2600; n++) {
+    phone.send(packet2(n))
+    assert.equal(pc.sample(performance.now(), 50).throttle, 1)
+    await new Promise(resolve => setTimeout(resolve, 10))
+  }
+  assert.equal(phone.relayed, false)
+  assert.equal(pc.relayed, false)
+  assert.deepEqual(states, ['pairing', 'live'], 'the driver should not notice')
+  // Another phone looking for a better path must not take the seat.
+  other.remember(pc.key)
+  const seat = pc.seat
+  pc.hello(pc.home, { type: 'hello', v: version, key: pc.key, id: other.id, better: true }, 99)
+  assert.equal(pc.seat, seat)
+  phone.stop(); other.stop()
+})
+
+test('a real wheel turns the car sooner, and keys and sticks keep their feel', () => {
+  const steerFor = response => {
+    const car = new Vehicle(cars[0])
+    const trace = []
+    for (let i = 0; i < 24; i++) { car.steer(1 / 120, i < 12 ? 1 : 0, 0, 0, 1, 0, 0, response); trace.push(car.stick) }
+    return trace
+  }
+  const keys = steerFor(1), phone = steerFor(4)
+  assert.ok(phone[4] > 2 * keys[4])
+  assert.ok(phone[23] < keys[23], 'it should also return to center sooner')
+})
+
+test('both pages load the same version of every shared module', () => {
+  const entries = file => JSON.parse(readFileSync(new URL('../' + file, import.meta.url), 'utf8')
+    .match(/<script type="importmap">([\s\S]*?)<\/script>/)[1]).imports
+  const game = entries('index.html'), wheel = entries('steering.html')
+  for (const [name, url] of Object.entries(wheel)) if (game[name]) assert.equal(url, game[name], name)
+})
+test('the LAN server offers everything the steering page loads', () => {
+  const server = readFileSync(new URL('../lobby-server.mjs', import.meta.url), 'utf8')
+  const seen = new Set()
+  const visit = file => {
+    if (seen.has(file)) return
+    seen.add(file)
+    const name = file.replace(/\.js$/, '')
+    assert.ok(server.includes(`'${file}'`) || server.includes(`'${name}'`) || new RegExp(`\\b${name}\\b`).test(server), file + ' is not allowed')
+    const code = readFileSync(new URL('../' + file, import.meta.url), 'utf8')
+    for (const [, next] of code.matchAll(/(?:from|import)\s*\(?['"]\.\/([\w/.-]+)['"]/g)) if (!next.startsWith('vendor/')) visit(next)
+  }
+  visit('wheel.js')
+})

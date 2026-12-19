@@ -3,6 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="referrer" content="no-referrer">
+<script>
+// Phones and tablets are the steering wheel, not the game. Go there before
+// anything large downloads. iPadOS can present as a Mac with a trackpad.
+if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macintosh|iPad|iPhone|Android/.test(navigator.userAgent))
+  location.replace('steering.html'+location.hash)
+</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Velocity – Race to Win</title>
 <meta name="application-name" content="Velocity">
@@ -40,29 +46,33 @@
 }
 </script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23ff313b' d='M1 21L8 3h6L7 21zm9 0 7-18h6l-7 18z'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=riviera3">
+<link rel="stylesheet" href="style.css?v=wheel2">
 <link rel="stylesheet" href="car-menu.css?v=gallery1">
 <link rel="stylesheet" href="controls.css?v=formula2">
 <link rel="stylesheet" href="race-menu.css?v=combined1">
 <link rel="stylesheet" href="tracks.css?v=monaco2">
 <link rel="stylesheet" href="replay.css?v=combined1">
-<link rel="stylesheet" href="pace.css?v=combined1">
-<link rel="stylesheet" href="ai-race.css?v=mirrors1">
-<link rel="stylesheet" href="mobile.css?v=mirrors1">
-<link rel="stylesheet" href="drift.css?v=settings1">
-<link rel="stylesheet" href="carplay.css?v=carplay10">
+<link rel="stylesheet" href="pace.css?v=wheel1">
+<link rel="stylesheet" href="ai-race.css?v=wheel1">
+<link rel="stylesheet" href="wheel-card.css?v=wheel1">
+<link rel="stylesheet" href="drift.css?v=wheel1">
+<link rel="stylesheet" href="carplay.css?v=wheel1">
 <script type="importmap">
 {"imports":{
   "three":"./vendor/three.module.min.js",
+  "./phone-wheel.js":"./phone-wheel.js?v=wheel1",
+  "./wheel-card.js":"./wheel-card.js?v=wheel1",
+  "./wheel-protocol.js":"./wheel-protocol.js?v=wheel1",
+  "./wheel-tilt.js":"./wheel-tilt.js?v=wheel1",
+  "./vendor/qrcode.mjs":"./vendor/qrcode.mjs?v=wheel1",
   "./graphics.js":"./graphics.js?v=riviera1",
-  "./mobile.js":"./mobile.js?v=formula2",
   "./standings.js":"./standings.js?v=circuits1",
   "./rival-motion.js":"./rival-motion.js?v=combined1",
   "./race.js":"./race.js?v=riviera5",
   "./rival-detail.js":"./rival-detail.js?v=detail1",
   "./race-menu.js":"./race-menu.js?v=visits2",
   "./race-relay.js":"./race-relay.js?v=circuits1",
-  "./race-link.js":"./race-link.js?v=rivals2",
+  "./race-link.js":"./race-link.js?v=wheel1",
   "./multiplayer.js":"./multiplayer.js?v=combined1",
   "./wet-weather.js":"./wet-weather.js?v=riviera2",
   "./cars.js":"./cars.js?v=formula2",
@@ -76,13 +86,13 @@
   "./shadow-ground.js":"./shadow-ground.js?v=shadows1",
   "./shadow-profile.js":"./shadow-profile.js?v=shadows1",
   "./vehicle-shadow.js":"./vehicle-shadow.js?v=mesa1",
-  "./vehicle-view.js":"./vehicle-view.js?v=glints1",
+  "./vehicle-view.js":"./vehicle-view.js?v=wheel1",
   "./silvia-cabin.js":"./silvia-cabin.js?v=silvia3",
   "./silvia-cluster.js":"./silvia-cluster.js?v=silvia3",
   "./silvia-loading.js":"./silvia-loading.js?v=silvia3",
   "./formula-physics.js":"./formula-physics.js?v=formula2",
   "./formula-wheel.js":"./formula-wheel.js?v=formula2",
-  "./supplied-f1.js":"./supplied-f1.js?v=riviera1",
+  "./supplied-f1.js":"./supplied-f1.js?v=wheel1",
   "./supplied-raptor.js":"./supplied-raptor.js?v=raptor1",
   "./raptor-wheels.js":"./raptor-wheels.js?v=raptor1",
   "./raptor-mesh.js":"./raptor-mesh.js?v=raptor1",
@@ -105,11 +115,11 @@
   "./suspension.js":"./suspension.js?v=formula2",
   "./motion.js":"./motion.js?v=formula2",
   "./tire-plume.js":"./tire-plume.js?v=formula2",
-  "./physics.js":"./physics.js?v=formula2",
+  "./physics.js":"./physics.js?v=wheel1",
   "./session.js":"./session.js?v=formula2",
   "./drift-layout.js":"./drift-layout.js?v=drift3",
   "./drift-scenery.js":"./drift-scenery.js?v=drift1",
-  "./driving.js":"./driving.js?v=riviera5",
+  "./driving.js":"./driving.js?v=wheel3",
   "./landmarks.js":"./landmarks.js?v=combined1",
   "./stages.js":"./stages.js?v=mesa1",
   "./stage-surfaces.js":"./stage-surfaces.js?v=stages3",
@@ -166,10 +176,10 @@
   "./terraces.js":"./terraces.js?v=combined1",
   "./trackside.js":"./trackside.js?v=drone1",
   "./vegetation.js":"./vegetation.js?v=combined1",
-  "./carplay.js":"./carplay.js?v=carplay10",
+  "./carplay.js":"./carplay.js?v=wheel1",
   "./carplay-draw.js":"./carplay-draw.js?v=carplay10",
   "./carplay-layout.js":"./carplay-layout.js?v=carplay10",
-  "./carplay-panel.js":"./carplay-panel.js?v=carplay10",
+  "./carplay-panel.js":"./carplay-panel.js?v=wheel1",
   "./carplay-screen.js":"./carplay-screen.js?v=carplay10",
   "./songs.js":"./songs.js?v=carplay10",
   "./stereo.js":"./stereo.js?v=carplay10"
@@ -206,12 +216,8 @@
   <symbol id="mirror" viewBox="0 0 24 24"><path d="M12 4v4M4 8h16q2 0 2 2v6q0 2-2 2H4q-2 0-2-2v-6q0-2 2-2zM6 15l4-4m1 4 2-2"/></symbol>
   <symbol id="reset" viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 1 1 5m-1-5 5-1M4 11 3 6"/></symbol>
   <symbol id="close" viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5"/></symbol>
+  <symbol id="yoke" viewBox="0 0 32 24"><path d="M9 3h14l6 4 1 10q-1 4-4 4-2 0-3-4h-1l-1 2H11l-1-2H9q-1 4-3 4-3 0-4-4L3 7z"/><path d="M11 7h10v6H11zM13.5 16h5"/></symbol>
   <symbol id="wheel" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="2.5"/><path d="M2 10l8 1m4 0 8-1M12 15v7"/></symbol>
-  <symbol id="tilt" viewBox="0 0 144 84">
-    <rect x="31" y="17" width="82" height="50" rx="7"/><path d="M38 38v8"/>
-    <use href="#wheel" x="56" y="26" width="32" height="32"/>
-    <path stroke="var(--red)" stroke-width="3" d="M11 52q-4-19 8-31m-11 0h11v11M133 32q4 19-8 31m11 0h-11V52"/>
-  </symbol>
 </svg>
 <canvas id="view" aria-label="Velocity driving simulator"></canvas>
 <div id="loading">
@@ -330,6 +336,9 @@
     <button id="drift" data-action="drift" title="Drift mode · Kirisame Hills" aria-label="Drift mode">
       <svg aria-hidden="true"><use href="#slide"/></svg>Drift
     </button>
+    <button id="addWheel" data-open="phone" aria-haspopup="dialog">
+      <svg aria-hidden="true"><use href="#yoke"/></svg><span data-phone-label>Add steering wheel</span>
+    </button>
     <button id="drive" class="primary">Drive <svg><use href="#go"/></svg></button>
   </footer>
 </main>
@@ -377,7 +386,6 @@
     </table>
   </div>
   <nav>
-    <button data-steering aria-label="Steering setup"><svg id="steeringWheel"><use href="#wheel"/></svg></button>
     <div class="soundControl">
       <button data-sound title="Toggle sound" aria-label="Toggle sound"><svg><use href="#sound"/></svg></button>
       <button popovertarget="soundMixer" aria-label="Sound mixer" title="Sound mixer"><svg><use href="#expand"/></svg></button>
@@ -430,13 +438,6 @@
     <div class="indicators"><b id="absLight">ABS</b><b id="tcLight">TCS</b><span id="rpm"></span> rpm</div>
   </section>
   <div class="telemetry"><span id="frontTemp"></span><span id="rearTemp"></span><span id="damage"></span></div>
-  <div class="touch">
-    <button data-control="left" aria-label="Steer left"><svg><use href="#go"/></svg></button>
-    <button data-control="right" aria-label="Steer right"><svg><use href="#go"/></svg></button>
-    <button data-control="handbrake"><svg aria-hidden="true"><use href="#slide"/></svg>Drift</button>
-    <button data-control="brake"><svg viewBox="0 0 32 28"><rect x="2" y="6" width="28" height="16" rx="4"/><path d="M9 11v6m7-6v6m7-6v6"/></svg>Brake</button>
-    <button data-control="throttle"><svg viewBox="0 0 32 28"><rect x="7" y="1" width="18" height="26" rx="4"/><path d="M13 6v16m6-16v16"/></svg>Gas</button>
-  </div>
   <div id="driftHint" hidden>
     <strong>Kirisame Hills</strong>
     <span id="driftTip"></span>
@@ -495,12 +496,6 @@
 </section>
 <dialog id="menu">
   <button id="dismiss" aria-label="Close"><svg><use href="#close"/></svg></button>
-  <section id="steeringPanel" hidden>
-    <svg class="tiltArt" aria-hidden="true"><use href="#tilt"/></svg>
-    <h2>Tilt steering</h2>
-    <p id="tiltHint" role="status"></p>
-    <div><button id="setCenter" class="primary">Set center</button><button id="useArrows">Use arrows</button></div>
-  </section>
   <section id="carsPanel" aria-labelledby="carsTitle" hidden>
     <div class="carHeader">
       <h2 id="carsTitle">Choose a car</h2>
@@ -577,11 +572,12 @@
     </p>
     <button id="aiStart" class="primary">Start race <svg aria-hidden="true"><use href="#go"/></svg></button>
   </section>
+  <section id="phonePanel" aria-labelledby="phoneTitle" hidden></section>
   <section id="pausePanel">
     <div class="small" data-track-name>Tsukuba Circuit</div>
     <h2>Paused</h2>
     <button class="primary" data-action="start">Resume <svg><use href="#go"/></svg></button>
-    <button data-steering>Steering setup <svg><use href="#wheel"/></svg></button>
+    <button data-open="phone"><span data-phone-label>Add steering wheel</span> <svg><use href="#wheel"/></svg></button>
     <button id="watchReplay">Watch replay <svg><use href="#play"/></svg></button>
     <button data-action="reset">Restart run <kbd>R</kbd></button>
     <button data-open="times">Lap times <svg><use href="#trophy"/></svg></button>
@@ -623,10 +619,6 @@
   </section>
   <section id="controlsPanel">
     <h2>Controls</h2>
-    <div class="mobileHelp">
-      <button data-steering>Steering setup <svg><use href="#wheel"/></svg></button>
-      <p>Tilt left or right to turn. Hold Gas to accelerate or Brake to slow down and reverse. Tap Drift while turning to slide, then steer into the slide. Hold Rear to look behind. Tap the wheel to recenter or switch to arrows.</p>
-    </div>
     <dl>
       <dt>Accelerate</dt><dd><kbd>W</kbd></dd>
       <dt>Brake / hold to reverse</dt><dd><kbd>S</kbd></dd>
@@ -660,10 +652,25 @@
     </div>
     <div id="settingsContent">
       <div role="tabpanel" id="settingsControls" aria-labelledby="controlsTab">
-        <label class="sensitivity">Steering sensitivity
+        <label class="sensitivity">Phone wheel, full steering at
+          <input type="range" id="phoneAngle" aria-describedby="phoneHelp">
+          <span aria-hidden="true"></span>
+        </label>
+        <div class="steerBar" aria-hidden="true"><i id="phoneBar"></i></div>
+        <p id="phoneHelp"><span id="phoneState">How far you turn your phone for full steering. A smaller angle is sharper. The wheel on screen turns with your phone.</span> <button class="link" data-open="phone" data-phone-label>Add steering wheel</button></p>
+        <label>Feel the car through the phone<input type="checkbox" id="phoneFeel" aria-describedby="feelHelp"></label>
+        <p id="feelHelp">Crashes, gear shifts, hard braking, kerbs, gravel, grass and top speed. Smooth asphalt stays quiet. Android phones vibrate. iPhones only allow light ticks, under a thumb that is on a pedal.</p>
+        <label class="sensitivity">Controller and wheel
+          <input type="range" id="padSensitivity" min="50" max="200" step="10" value="100" aria-describedby="padHelp">
+          <span aria-hidden="true"></span>
+        </label>
+        <div class="steerBar" aria-hidden="true"><i id="padBar"></i></div>
+        <p id="padHelp">Above 100% reaches full steering before the stick or wheel reaches its stop.</p>
+        <label class="sensitivity">Keyboard steering
           <input type="range" id="steeringSensitivity" min="25" max="100" step="5" value="100" aria-describedby="sensitivityHelp">
           <span aria-hidden="true"></span>
         </label>
+        <div class="steerBar" aria-hidden="true"><i id="keyBar"></i></div>
         <p id="sensitivityHelp">Lower values soften taps on A/D and the arrow keys. Hold a key to reach full steering.</p>
         <label>Transmission<select id="transmission"><option value="auto">Automatic</option><option value="manual">Manual</option></select></label>
         <div class="shiftKeys">
@@ -752,14 +759,7 @@
     <a href="CREDITS.md" target="_blank">Full credits and technical references</a>
   </section>
 </dialog>
-<dialog id="rotateDevice" aria-labelledby="rotateTitle">
-  <div class="brand"><i></i>VELOCITY</div>
-  <svg class="tiltArt" aria-hidden="true"><use href="#tilt"/></svg>
-  <h2 id="rotateTitle">Turn to landscape</h2>
-  <p id="rotateHint">Turn your device sideways to play. If the screen stays upright, turn off rotation lock.</p>
-  <button id="landscapeButton" class="primary">Go landscape</button>
-</dialog>
-<script type="module" src="main.js?v=riviera1" id="gameModule"></script>
+<script type="module" src="main.js?v=wheel2" id="gameModule"></script>
 <script>
 // A failed static import prevents main.js from running its own startup handler.
 document.getElementById('gameModule').addEventListener('error',()=>{

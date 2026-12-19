@@ -36,7 +36,6 @@ export async function uiMotionTest(page) {
     await page.keyboard.up('ArrowLeft')
     await page.keyboard.up('e')
     assert.deepEqual(await held(),[])
-    assert.equal(await page.isVisible('#pausePanel [data-steering]'),false)
     await page.click('#pausePanel [data-action=start]')
     assert.equal(await page.innerText('#time'),'0:00.000')
     await page.keyboard.press('c')

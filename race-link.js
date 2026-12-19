@@ -50,8 +50,14 @@ function decode(data) {
 const isMotion = packet => packet?.type==='state' && !packet.finished
 
 export class DirectLink {
-  constructor(events) {
+  // A namespace keeps other uses, like the phone wheel, apart from races.
+  // A fixed room replaces the random six-digit code. `direct` waits for a
+  // direct path and never settles for the relay.
+  constructor(events,{namespace:space=namespace,room,direct=false}={}) {
     this.events = events
+    this.namespace = space
+    this.room = room
+    this.direct = direct
     this.peers = new Map()
   }
   get mode() {
@@ -63,19 +69,22 @@ export class DirectLink {
     return relayed ? (direct ? 'Direct + relay' : 'Encrypted relay') : direct ? 'Direct' : ''
   }
   async open(host, input) {
-    const code = host ? '' : inviteCode(input)
+    const code = host ? '' : this.room ?? inviteCode(input)
     if (!host && !code) throw Error('Enter a six-digit code.')
     if (!globalThis.crypto?.subtle) throw Error('Open the game over HTTPS for online races.')
     this.host = host
     for (let attempt=0;attempt<5;attempt++) {
-      const room = host ? roomCode() : code
-      const id = host ? namespace + room : namespace + 'guest-' + randomId()
+      const room = host ? this.room ?? roomCode() : code
+      const id = host ? this.namespace + room : this.namespace + 'guest-' + randomId()
       // PeerServer reserves the ID atomically. Never display a code until
       // OPEN confirms that no other host has already claimed it.
-      if (!await this.register(id)) continue
+      if (!await this.register(id)) {
+        if (this.room) break
+        continue
+      }
       if (this.closed) return ''
       if (host) return room
-      const hostPeer = this.connect(0,namespace+code,'dc_'+randomId())
+      const hostPeer = this.connect(0,this.namespace+code,'dc_'+randomId())
       await this.describe(hostPeer,'OFFER')
       return ''
     }
@@ -187,7 +196,8 @@ export class DirectLink {
     const validOffer = () => typeof payload.publicKey==='string' && payload.publicKey.length===88 &&
       validDescription(payload.sdp,this.host?'offer':'answer')
     if (!peer && this.host && type==='OFFER') {
-      if (!src.startsWith(namespace+'guest-') || !/^[0-9a-f]{24}$/.test(src.slice((namespace+'guest-').length)) ||
+      const guest = this.namespace+'guest-'
+      if (!src.startsWith(guest) || !/^[0-9a-f]{24}$/.test(src.slice(guest.length)) ||
           !/^dc_[0-9a-f]{24}$/.test(payload.connectionId) || payload.label!=='apex' || !validOffer()) return
       if (this.peers.size>=2) {
         this.publish({id:src,connectionId:payload.connectionId},'ANSWER',{full:true,sdp:disabledStream('answer')})
@@ -221,7 +231,7 @@ export class DirectLink {
       peer.key = await peer.keys.sharedKey(payload.publicKey)
       if (!this.current(peer) || peer.live) return
       if (peer.blocked) this.relay(peer)
-      else peer.retry = setTimeout(()=>this.relay(peer),3200)
+      else if (!this.direct) peer.retry = setTimeout(()=>this.relay(peer),3200)
     } catch {
       this.remove(peer,'Could not set up a secure connection. Create a new lobby and retry.')
     }
@@ -234,6 +244,7 @@ export class DirectLink {
   }
   relay(peer) {
     if (!this.current(peer) || peer.live || peer.relay) return
+    if (this.direct) return this.remove(peer,unavailable)
     if (!this.host) this.events.retry?.()
     const lost = () => {
       if (peer.route==='relay' || !peer.live) this.remove(peer,peer.live ? 'Relay disconnected.' : relayError)

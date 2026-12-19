@@ -6,8 +6,11 @@ import {MotorAudio} from './audio.js'
 import {Hardware} from './controls.js'
 import {CameraControls} from './camera-controls.js'
 import {normalizeRivalDetail} from './rival-detail.js'
+import {PhoneWheel,phoneResponse} from './phone-wheel.js'
+import {WheelCard} from './wheel-card.js'
+import {packCar} from './wheel-protocol.js'
+import {lockRange} from './wheel-tilt.js'
 import {cityResolution,setMonacoDetail} from './graphics.js'
-import {mobileControls} from './mobile.js'
 import {loadVehicle,finishes,contactShadow} from './vehicle-view.js'
 import {downloadModel} from './model-loading.js'
 import {downloadSilviaCabin} from './silvia-loading.js'
@@ -46,6 +49,7 @@ const prefs={track:'tsukuba',audio:true,abs:true,tc:true,steeringAssist:true,rai
 try{Object.assign(prefs,JSON.parse(localStorage.getItem('apex.prefs.2')))}catch{}
 prefs.damageEnabled=prefs.damageEnabled!==false
 prefs.drivingLine=prefs.drivingLine===true
+prefs.phoneFeel=prefs.phoneFeel!==false
 prefs.carplayEnabled=prefs.carplayEnabled!==false
 if(!trackInfo(prefs.track))prefs.track='tsukuba'
 const cameras=Array.from(el('camera').options,option=>option.value)
@@ -57,7 +61,7 @@ if(prefs.mapDetail!=='max')prefs.mapDetail='performance'
 // Upgrade a saved full city from before the one-click graphics preset.
 else if(!prefs.beforeMonaco)setMonacoDetail(prefs,'max')
 function save(){try{localStorage.setItem('apex.prefs.2',JSON.stringify(prefs))}catch{}}
-let renderer,studio,world,game,view,studioShadow,race,mobile,ai,drivingLine
+let renderer,studio,world,game,view,studioShadow,race,ai,drivingLine
 let dirty=true,mode='loading',panel='',last=0,scale=1,showUntil=0,driver
 let fps=60,measureStart=0,frames=0,slow=0,stable=0,nextHud=0
 let resolutionFloor=.64,resizePending=false,fullCity=false,longestFrame=0
@@ -67,6 +71,8 @@ const cameraControls=new CameraControls(canvas,el('rearButton'),el('lookAroundBu
 prefs.paints={r35:prefs.paint,laferrari:4,countach:1,aventador:5,gt3rs:1,s13:1,sti:0,raptor:2,f1:4,...prefs.paints}
 const hardware=new Hardware(el('hardware'),action)
 const viewer=replayControls(exitReplay)
+const phone=new PhoneWheel({onAction:action,music:carplay,changed:()=>wheelCard.refresh()})
+const wheelCard=new WheelCard(phone,el('phonePanel'),()=>prefs.phoneAngle)
 const carplayPanel=new CarplayPanel(el('carplayPanel'),el('carplayButton'),carplay)
 const raycaster=new T.Raycaster(),pointer=new T.Vector2()
 let returnTo,timesCondition
@@ -112,7 +118,7 @@ function syncAudio(){
   // Keep the song going through lobby panels and car / track changes.
   const lobby=mode==='garage'||(mode==='loading'&&sound.scene==='garage')
   const driving=mode==='drive'&&!menu.open&&!ai?.finish&&!(race?.active&&(race.finish||race.leaveReason))
-  sound.setEnabled(prefs.audio&&!document.hidden&&!mobile?.portrait&&(lobby||driving),lobby?'garage':'drive')
+  sound.setEnabled(prefs.audio&&!document.hidden&&(lobby||driving),lobby?'garage':'drive')
   carplay.setMuted(!prefs.audio)
   if(sound.enabled&&!sound.ctx)sound.unlock()
   for(const b of all('[data-sound]')){
@@ -122,8 +128,8 @@ function syncAudio(){
   label('muteLabel',prefs.audio?'Mute':'Unmute')
 }
 function audioGesture(){if(sound.enabled&&sound.ctx?.state!=='running')sound.unlock()}
-function updateSlider(slider){
-  const percent=slider.value+'%'
+function updateSlider(slider,unit='%'){
+  const percent=slider.value+unit
   if(slider.nextElementSibling.textContent===percent)return
   slider.nextElementSibling.textContent=percent
   slider.setAttribute('aria-valuetext',percent)
@@ -173,7 +179,7 @@ function applySettings(){
   label('lookAroundHelp',cameraControls.toggle
     ?'Press '+prefs.lookAround+' to look around. Press again to smoothly return to your driving view.'
     :'Hold '+prefs.lookAround+' to look around. Release to smoothly return to your driving view.')
-  for(const key of ['audio','abs','tc','steeringAssist','drivingLine','damageEnabled','ghost','showPace','frameRate','carplayEnabled'])el(key).checked=prefs[key]
+  for(const key of ['audio','abs','tc','steeringAssist','drivingLine','damageEnabled','ghost','showPace','frameRate','carplayEnabled','phoneFeel'])el(key).checked=prefs[key]
   el('fps').hidden=!prefs.frameRate
   carplay.setEnabled(prefs.carplayEnabled)
   el('carplayButton').hidden=!prefs.carplayEnabled
@@ -302,6 +308,7 @@ async function chooseCar(index,download){
   label('name',nismo?'GT-R':spec.displayName)
   document.querySelector('.nismo').hidden=!nismo
   game=new Driving(world,view,spec,sound,notify)
+  game.onKnock=speed=>phone.hit(speed)
   paint(prefs.paints[spec.id]);applySettings()
   warmup()
   picker?.focus()
@@ -370,7 +377,7 @@ function hideDriftAdvice(){
   driftAdvice.hidden=true
 }
 function driftTip(){
-  const launch=mobile?'Hold Gas and steer hard':hardware.pad?'Floor it and steer hard':'Hold W and either A or D'
+  const launch=phone.connected?'Hold Gas and steer hard':hardware.pad?'Floor it and steer hard':'Hold W and either A or D'
   label('driftTip',prefs.steeringAssist
     ? launch+' from a stop for a donut. Lift off to straighten.'
     : launch+'. Steer the other way to catch the slide.')
@@ -458,11 +465,11 @@ function showTimes(condition){
   label('timesStorage',temporary?'Session only · Storage unavailable':'Local to this browser')
 }
 function clearInputs(){
-  held.clear();syncTips();mobile?.clear();cameraControls.clear()
+  held.clear();syncTips();cameraControls.clear()
 }
 // Only refresh the key hints when inputs or visibility change.
 function syncTips(){
-  if(mode!=='drive'||mobile||hudPanel.dataset.hints==='off')return
+  if(mode!=='drive'||hudPanel.dataset.hints==='off')return
   for(const key of tipKeys){
     const code=key.textContent==='Space'?'Space':'Key'+key.textContent
     key.classList.toggle('held',held.has(code)||held.has(key.dataset.arrow))
@@ -472,8 +479,9 @@ function openPanel(id,condition){
   hideDriftAdvice()
   carplayPanel.show(false)
   clearInputs()
-  if(panel==='steering')mobile.cancel()
+  if(panel==='phone'&&id!=='phone')wheelCard.close()
   panel=id
+  if(id==='phone')wheelCard.open()
   if(id==='ai'){
     label('aiCar',game.car.spec.displayName)
     label('aiWeather',prefs.rain?'Rain':'Clear')
@@ -503,7 +511,7 @@ function openPanel(id,condition){
   menu.scrollTop=0;syncAudio()
 }
 function closeAll(){
-  if(panel==='steering')mobile.cancel()
+  if(panel==='phone')wheelCard.close()
   clearInputs()
   if(menu.open)menu.close()
   if(hardware.recording)hardware.cancel()
@@ -514,18 +522,15 @@ function back(){
   else if(mode==='drive'&&panel!=='pause')openPanel('pause')
   else {closeAll();syncAudio();audioGesture()}
 }
-function setupSteering(next){
-  openPanel('steering')
-  mobile.setup(()=>{
-    closeAll()
-    if(next)action(next)
-    else {syncAudio();audioGesture()}
-  })
-}
 function action(name,event){
-  if(mode==='loading'||mobile?.portrait)return
+  if(mode==='loading')return
   if(mode==='replay')return viewer.action(name)
   if(menu.open){
+    // Start on the phone drives straight off from its pairing card.
+    if(panel==='phone'&&name==='start'){
+      back()
+      return mode==='garage'?start():back()
+    }
     if(panel==='pause'){
       if(name==='garage')garage()
       if(name==='reset')restart()
@@ -534,7 +539,6 @@ function action(name,event){
     return
   }
   if(mode==='garage'){
-    if((name==='start'||name==='drift'||name==='lobby'||name==='ai')&&mobile&&!mobile.ready)return setupSteering(name)
     if(name==='drift')return startDrift()
     if(name==='ai')start(prefs.rain,prefs.aiLaps,prefs.aiDifficulty)
     if(name==='lobby')openLobby()
@@ -551,7 +555,7 @@ function action(name,event){
   if(name==='carplay'&&prefs.carplayEnabled)carplayPanel.show(!carplayPanel.visible)
   if(name==='reset')restart()
   if(name==='pause')openPanel('pause')
-  if(name==='lookAround')cameraControls.press(game.angle,event,!mobile)
+  if(name==='lookAround')cameraControls.press(game.angle,event,true)
   if(name==='camera'){
     cameraControls.center()
     prefs.camera=cameras[(cameras.indexOf(prefs.camera)+1)%cameras.length]
@@ -559,6 +563,7 @@ function action(name,event){
   }
   if(name==='transmission'||name==='up'||name==='down'){
     if(game.trial.countdown>0)return
+    if(phone.connected)return notify('The phone wheel shifts by itself')
     if(name==='transmission')c.toggleManual()
     else if(c.shift(name==='up'?1:-1))nextTelemetry=0
     prefs.transmission=c.manual?'manual':'auto'
@@ -669,15 +674,28 @@ async function selectTrack(id,detail=prefs.mapDetail){
   warmup()
 }
 function setupSensitivity(){
-  const slider=el('steeringSensitivity')
-  const saved=prefs.steeringSensitivity
-  if(Number.isFinite(saved)&&saved>=slider.min&&saved<=slider.max)slider.value=saved
-  function read(){
-    prefs.steeringSensitivity=slider.valueAsNumber
-    updateSlider(slider)
+  Object.assign(el('phoneAngle'),{min:lockRange.min,max:lockRange.max,step:lockRange.step})
+  el('phoneAngle').value=lockRange.initial
+  for(const id of ['phoneAngle','padSensitivity','steeringSensitivity']){
+    const slider=el(id),saved=prefs[id]
+    if(Number.isFinite(saved)&&saved>=slider.min&&saved<=slider.max)slider.value=saved
+    const read=()=>{
+      prefs[id]=slider.valueAsNumber
+      updateSlider(slider,id==='phoneAngle'?'°':'%')
+    }
+    slider.oninput=()=>{read();save()}
+    read()
   }
-  slider.oninput=()=>{read();save()}
-  read()
+}
+// Show what each slider does to the steering while it is being adjusted.
+let keyStick=0
+function steeringBars(now,pad){
+  if(panel!=='settings'||!menu.open||el('settingsControls').hidden)return
+  const keys=(held.has('KeyA')||held.has('ArrowLeft'))-(held.has('KeyD')||held.has('ArrowRight'))
+  const rate=keys?7.3*prefs.steeringSensitivity/100:12
+  keyStick+=(keys-keyStick)*(1-Math.exp(-rate*Math.min(.1,(now-last)*.001)))
+  const amounts={phoneBar:phone.sample(now,prefs.phoneAngle).steer,padBar:padSteer(pad),keyBar:keyStick}
+  for(const [id,steer] of Object.entries(amounts))el(id).style.transform='scaleX('+(-steer).toFixed(3)+')'
 }
 function setupSettingsTabs(){
   const tabs=[...all('#settingsPanel [role=tab]')]
@@ -726,8 +744,13 @@ function inputs(){
   setupMixer()
   setupSettingsTabs()
   setupFullscreen()
-  mobile=mobileControls(()=>{clearInputs();last=0;syncAudio()})
-  for(const b of all('[data-steering]'))b.onclick=()=>setupSteering()
+  el('forgetPhone').onclick=()=>{phone.forget();wheelCard.open()}
+  el('phoneDrive').onclick=()=>{
+    const inGarage=mode==='garage'
+    closeAll()
+    if(inGarage)start()
+    else{syncAudio();audioGesture()}
+  }
   const keys={KeyC:'camera',KeyM:'transmission',KeyR:'reset',KeyH:'controls',Escape:'pause',KeyP:'pause',Enter:'start'}
   const driveKeys=['KeyW','KeyA','KeyS','KeyD','Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight']
   const available=[...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].filter(k=>!keys['Key'+k]&&!driveKeys.includes('Key'+k))
@@ -835,7 +858,7 @@ function inputs(){
     if(e.target===menu&&(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom))back()
   }
   window.addEventListener('keydown',e=>{
-    if(e.altKey||e.metaKey||e.ctrlKey||mode==='loading'||mobile?.portrait)return
+    if(e.altKey||e.metaKey||e.ctrlKey||mode==='loading')return
     if(e.code==='Escape'&&mixer.hidePopover&&mixer.matches(':popover-open'))return
     if(mode==='replay')return viewer.keydown(e)
     if(carplayPanel.visible){
@@ -849,6 +872,8 @@ function inputs(){
     }
     if(menu.open){
       if(panel==='pause'&&!e.repeat&&['KeyP','KeyR'].includes(e.code))action(keys[e.code])
+      // Try the keys on the steering bar. Menus keep their own letters.
+      if(panel==='settings'&&/^Key[AD]$/.test(e.code)&&!e.target.closest('select'))held.add(e.code)
       return
     }
     if(e.target.matches?.('[data-full],#driftAdvice button')){
@@ -897,7 +922,7 @@ function inputs(){
   function loseFocus(){
     clearInputs()
     if(mode==='replay')viewer.pause()
-    if(mode==='drive'&&!race.active&&!ai?.finish&&!menu.open&&!mobile?.portrait)openPanel('pause')
+    if(mode==='drive'&&!race.active&&!ai?.finish&&!menu.open)openPanel('pause')
   }
   window.addEventListener('blur',loseFocus)
   document.addEventListener('visibilitychange',()=>{
@@ -928,20 +953,55 @@ function inputs(){
   window.addEventListener('pointerup',audioGesture)
 }
 
-function ticks(pad){
+const padSteer=pad=>Math.max(-1,Math.min(1,pad.steer*prefs.padSensitivity/100))
+let phoneRear=false
+function ticks(pad,now){
   const pressed=(a,b)=>+(held.has(a)||held.has(b))
   const keyboard=pressed('KeyA','ArrowLeft')-pressed('KeyD','ArrowRight')
   const input={
     throttle:Math.max(pad.throttle,pressed('KeyW','ArrowUp')),
     brake:Math.max(pad.brake,pressed('KeyS','ArrowDown')),
     handbrake:Math.max(pad.handbrake,+held.has('Space')),
-    steer:keyboard||pad.steer,
+    steer:keyboard||padSteer(pad),
     analogSteer:!keyboard&&!!hardware.pad,
     directWheel:!keyboard&&pad.directWheel,
-    steerResponse:keyboard?prefs.steeringSensitivity/100:1,
+    // Thumbs are twitchy, so sticks keep their smoothing. Wheels don't need it.
+    steerResponse:keyboard?prefs.steeringSensitivity/100:hardware.pad&&!hardware.standard?phoneResponse:1,
   }
-  mobile?.apply(input)
+  phoneRear=phone.apply(input,now,prefs.phoneAngle)
+  // The phone has no shifter. Leave the saved transmission for other controls.
+  if(phone.connected)game.car.manual=false
   return input
+}
+// Everything the screen on the phone needs, about twenty times a second.
+// A kerb can come and go between two updates, so keep the most of it.
+let phoneKerb=0
+function phoneState(){
+  const finished=ai?.finish||race.active&&(race.finish||race.leaveReason)
+  const packet={feel:+prefs.phoneFeel,mode:mode==='drive'?finished?'finish':menu.open?'pause':'drive':mode}
+  if(!game||mode==='loading')return packet
+  packet.car=game.car.spec.id
+  packet.paint='#'+view.mats.Paint.color.getHexString()
+  packet.track=world.track.id
+  packet.c=packCar(game.car,phoneKerb)
+  phoneKerb=0
+  if(mode!=='drive')return packet
+  const t=game.trial
+  if(t.drift)packet.run={chain:Math.floor(t.drift.chain),best:Math.floor(t.drift.best),donuts:t.drift.donuts}
+  else{
+    const driver=ai?.field.local??race.local
+    const gap=t.duel||t.invalid||t.wrong||t.approachTicks!==null?null:t.pace?.gap(t.distance,t.elapsed)
+    packet.run={
+      lap:t.duel?Math.min(t.lap,t.raceLaps)+' of '+t.raceLaps:String(t.lap),
+      time:Math.round(1000*(race.active?Math.max(0,(performance.now()-race.deadline)*.001):ai?t.raceElapsed:t.elapsed)),
+      best:Number.isFinite(t.best)?Math.round(t.best*1000):null,
+      gap:Number.isFinite(gap)?Math.round(gap*1000):null,
+      wait:t.countdown>0?Math.ceil(t.countdown):0,
+      place:driver?.place?String(driver.place):'',
+      field:ai?ai.order.length:race.order?.length??0
+    }
+  }
+  return packet
 }
 function flyingStartHud(trial){
   const {countdown}=trial,approaching=countdown!==null
@@ -1069,9 +1129,20 @@ function monitor(now){
 function frame(now){
   requestAnimationFrame(frame)
   const pad=hardware.poll()
+  steeringBars(now,pad)
+  wheelCard.update(now)
+  // Only the drawing uses this. The tires follow the steering input.
+  if(game?.pose)game.pose.car.handAngle=phone.hands(now)
+  if(phone.connected&&game)phoneKerb=Math.max(phoneKerb,game.car.kerbLoad)
+  phone.update(now,phoneState)
+  // Online races carry on without the phone, as they do without a window.
+  if(phone.dropped(now)&&mode==='drive'&&!menu.open&&!race.active&&!ai?.finish){
+    openPanel('pause')
+    notify('Phone disconnected',4)
+  }
   if(mode==='garage'){
     if(dirty&&panel!=='cars')dirty=studio.draw((now-last)*.001,reducedMotion.matches||menu.open,game.car.spec)
-  }else if(mode==='replay'&&!mobile?.portrait){
+  }else if(mode==='replay'){
     if(dirty||viewer.needsFrame){
       if(resizePending)resize()
       dirty=false
@@ -1079,19 +1150,20 @@ function frame(now){
       game.renderScene()
       monitor(now)
     }else measureStart=frames=0
-  }else if(mode==='drive'&&!menu.open&&(!mobile?.portrait||race.active)){
+  }else if(mode==='drive'&&!menu.open){
     // Resizing clears the canvas. Apply the monitor's decision immediately
     // before drawing, never after presenting a frame or during a pause.
     if(resizePending)resize()
     // Consume short frame stalls as fixed ticks so they don't slow the lap.
     // Limit catch-up after a longer interruption or a suspended browser.
     const dt=last?Math.min(.25,(now-last)*.001):0
-    if(race.active)race.step(now,dt,ticks(pad))
-    else if(ai)ai.step(dt,ticks(pad))
-    else game.step(dt,ticks(pad))
+    const input=ticks(pad,now)
+    if(race.active)race.step(now,dt,input)
+    else if(ai)ai.step(dt,input)
+    else game.step(dt,input)
     const finished=ai?.finish||race.active&&(race.finish||race.leaveReason)
-    if(mobile?.portrait||finished)cameraControls.clear()
-    else cameraControls.update(dt,held,pad.lookBehind)
+    if(finished)cameraControls.clear()
+    else cameraControls.update(dt,held,pad.lookBehind||phoneRear)
     if(cameraControls.behind||cameraControls.look)cameraControls.render(game)
     else if(drivingLine&&!finished){
       // Only the forward view draws guidance. Keep the active camera's rival detail.
@@ -1135,8 +1207,8 @@ async function init(){
     if(mode==='garage'&&!menu.open&&location.hash.startsWith('#race='))action('lobby')
   }
   window.addEventListener('hashchange',openInvitation)
-  el('rotateDevice').addEventListener('close',openInvitation)
   openInvitation()
+  phone.resume()
   requestAnimationFrame(frame)
 }
 init().catch(e=>{

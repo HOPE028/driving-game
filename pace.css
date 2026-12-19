@@ -32,7 +32,4 @@
   #sectorStrip{font-size:10px}
   #sectorProgress{width:3.4em;height:5px}
   #paceLine{font-size:13px;gap:6px;margin-top:5px;padding:3px 6px}
-  .mobile .pressure{display:flex;font-size:8px;gap:4px;margin-bottom:4px}
-  .mobile .pressure i{height:4px}
-  .mobile #status{bottom:calc(var(--foot) + 66px)}
 }

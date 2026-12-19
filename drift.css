@@ -2,7 +2,7 @@
 #drift:hover{background:#ffb23924;border-color:#ffbe62}
 @media(max-width:680px) and (min-aspect-ratio:11/10){
   #aiRace svg,#drift svg,#drive svg{display:none}
-  #drive,.mobile #drive{min-width:72px;width:auto}
+  #drive{min-width:72px;width:auto}
   #trackDetail,#chooseTrack .selectArrow{display:none}
   #chooseTrack .course>span{font-size:14px}
 }
@@ -40,7 +40,6 @@
   font-size:clamp(13px,1.05vw,18px);line-height:1.4;text-align:center
 }
 #driftHint strong{display:block;font-style:italic;font-size:1.18em}
-.mobile #driftHint{bottom:auto;top:calc(var(--base) + 56px)}
 #driftAdvice{
   position:absolute;right:var(--edge);top:calc(var(--base) + 52px);display:flex;
   width:268px;border-radius:6px;background:#0a1423eb;border:1px solid #ffb24080
@@ -71,7 +70,7 @@
   #driftHud .record{line-height:1.25}
   .angleScale{margin:1px 0 5px;height:4px}
   #driftZone{display:none}
-  #driftHint,.mobile #driftHint{bottom:auto;top:calc(var(--base) + 44px);font-size:12px;padding:6px 10px;width:45%}
+  #driftHint{bottom:auto;top:calc(var(--base) + 44px);font-size:12px;padding:6px 10px;width:45%}
 }
 @media(max-height:350px){
   #driftHud .record{font-size:10px}

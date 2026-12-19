@@ -87,11 +87,10 @@
 .cpCar .cpMini{background:var(--raised)}
 
 #hud nav #carplayButton{width:auto;gap:5px;font-size:13px;font-weight:600}
-.mobile #carplayTip{display:none}
 #hud nav #carplayButton[aria-expanded=true]{background:#f7f9fc;color:#111927}
 
-/* Landscape phones keep both thumbs on the pedals and steering. */
-@media(max-height:520px){
+/* Short windows, and the screen on a phone's steering wheel. */
+@container drive (max-height:520px){
   #carplayPanel{--pad:10px;top:calc(var(--base) + 46px);left:50%;right:auto;translate:-50%;width:min(500px,60vw);height:calc(100dvh - 172px);min-height:196px;grid-template-columns:54px minmax(0,1fr);border-radius:18px}
   .cpDock{gap:5px;padding:7px 0}
   .cpDock time{display:none}

@@ -18,7 +18,6 @@ export async function driftClearanceTest(page) {
     }
   })
   await page.click('#drift')
-  if (await page.locator('body.mobile').count()) await page.tap('#useArrows')
   await page.waitForFunction(() => window.driftGame)
   const result = await page.evaluate(async () => {
     const {Vector3, Raycaster} = await import('three')

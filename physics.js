@@ -369,8 +369,10 @@ export class Vehicle {
     const returnRate = this.steeringAssist && this.drifting ? 3.2 : 12
     const direct = !this.steeringAssist && (this.drifting || this.handbrake > .02 || this.powerSlide > .01)
     // Soften key presses without reducing the available lock or slowing release.
-    const rate = direct ? 30 : steer ? 7.3 : returnRate
-    this.stick = follow(this.stick, steer, steer ? rate * response : rate, dt)
+    // A response above 1 means a wheel. Follow the driver's hands both ways.
+    const wheel = response > 1
+    const rate = direct ? 30 : steer || wheel ? 7.3 : returnRate
+    this.stick = follow(this.stick, steer, steer || wheel ? rate * response : rate, dt)
     // Keep enough low-speed lock to steer out of the runoff. At speed,
     // let the tires exceed peak slip before the steering assist catches it.
     // Reduce the lateral acceleration target as the long-wheelbase

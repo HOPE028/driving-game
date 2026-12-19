@@ -264,7 +264,6 @@ export async function garageTest(page,{cycles=2,output}={}){
       }
       assert.equal(await page.locator('#swatches button').nth(paint).getAttribute('aria-pressed'),'true')
       await page.click('#drive')
-      if(await page.isVisible('#useArrows'))await page.tap('#useArrows')
       await page.keyboard.down('w')
       await page.waitForSelector('#hud[data-hints=driving]')
       await page.waitForFunction(()=>currentCar.car.speed>12&&+document.querySelector('#speed').textContent>=45)

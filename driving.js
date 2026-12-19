@@ -89,8 +89,10 @@ export class Driving {
       notify(invalid?'Wrong way · Lap skipped':title+'  '+lapTime(seconds),3)
     })
     // Normalize to the bodywork of the selected car. +X is right, +Z rear.
-    this.trial.onContact=(x,z,speed,material,slide)=>
+    this.trial.onContact=(x,z,speed,material,slide)=>{
       sound.impact(speed,2*x/spec.width,2*z/spec.length,material,slide)
+      this.onKnock?.(speed)
+    }
     this.ghost=ghostCar(view)
     this.detail=new RivalDetail()
     this.ghost.ride=new Suspension(spec,view.wheelCenters)

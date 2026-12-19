@@ -34,8 +34,8 @@ Start an AI race to line up on Boulevard Albert Ier. Listen for the stands as yo
 
 **Drift mode.** Choose **Drift** in the garage to start on the 168 m donut pad at Kirisame Hills. The fictional 3.333 km loop has 19 bends and four climbs and descents. Follow the yellow arrows through either gate and use the striped inside boxes to aim for each apex. You can turn around freely. Returning to the garage restores your selected racing circuit.
 
-- For a donut, start from rest in first gear. Hold **W** and either **A** or **D**. The rear tires spin up to the limiter as the car turns sideways. Keep holding both keys to circle the pad. On a gamepad, squeeze **RT** fully and turn the left stick hard. On touchscreens, hold **Gas** and steer hard.
-- At speed, tap and release **Space** while turning, then stay on the gas. Use **B** or **X** on a gamepad or **Drift** on touchscreens.
+- For a donut, start from rest in first gear. Hold **W** and either **A** or **D**. The rear tires spin up to the limiter as the car turns sideways. Keep holding both keys to circle the pad. On a gamepad, squeeze **RT** fully and turn the left stick hard. On a phone wheel, hold **Gas** and turn hard.
+- At speed, tap and release **Space** while turning, then stay on the gas. Use **B** or **X** on a gamepad or **Drift** on a phone wheel.
 - For a linked pair, approach the first gate at about 90 km/h. Initiate a right slide before the first bend, then steer left under power as the road changes direction. A short correction reduces the angle. Lift off or center the steering to exit.
 - The angle bar shows the direction of the turn. Switch sides while the rear tires are still sliding to keep one chain. The counter stays yellow through the transition, but only metres spent drifting on pavement or kerbs count. The chain ends after 0.6 seconds of steady grip or immediately if you stop, leave the road or hit a barrier.
 - Each full sliding circle on the pad counts as a donut. Brief steering corrections keep your progress. If you switch directions, the next circle starts where you changed direction.
@@ -53,60 +53,24 @@ With the assist off, the front wheels follow your steering through a slide. If y
 
 The garage and multiplayer lobby play an original jazz loop. If your browser blocks autoplay, click, tap or press a key to start the music. When you drive, the music fades out and the selected car revs. In rain, listen for spray building with speed and drops hitting the roof in cockpit view.
 
-**Phones and tablets, including iPad.** Turn sideways to play, or tap **Go landscape** where available. When starting your first session in any mode, hold the device in your normal driving position, tap **Set center** and allow motion access if prompted. Lower the left edge to steer left or the right edge to steer right. Hold **Gas** with your right thumb and tap **Drift** with your left while turning. Hold **Brake** to slow down and reverse. Tap the steering wheel during solo driving or an AI race to recenter or switch to arrows.
+**Use your phone as a steering wheel.** Velocity runs on a computer, and a phone or tablet becomes its wheel.
 
-Use the HTTPS game link for tilt. If your browser blocks motion, the device has no sensors or you play over plain HTTP on a local network, choose **Use arrows**. Turning upright suspends solo driving until you return to landscape. Multiplayer races keep running. On a laptop, **WASD** and the arrow keys work immediately.
+1. In the garage, choose **Add steering wheel**. You can also find it in the pause menu and in **Driving settings → Controls**.
+2. Scan the QR code with your phone’s camera. You can also open the address on the card, ending in `/steering`, and type the six-digit code. The code works only while the card is open.
+3. On an iPhone, add the wheel to your home screen for full screen, or choose **Use browser for now**. Android goes full screen by itself.
+4. Tap **Start**, allow motion access and hold the phone sideways until it centers itself. Then press **Drive** on either device.
 
-**Choose a track** from the map or name at the lower left of the garage. Scroll below **Track** for **Dirt** and **Snow**, or jump to a group using the buttons at the top. Use the arrow keys, Home or End to move, Enter to choose and Escape to go back. The short amber line on each timed map marks the start and finish. The game remembers your last solo circuit. Each course has its own times and ghosts for each car and weather condition.
+Turn the phone to steer. **Gas** is under your right thumb, **Brake** and **Drift** are under your left, and the gearbox is automatic. Keep your eyes on the computer. A touch near a button counts as that button, and a thumb can roll straight from **Brake** to **Drift**. Tap **Pause** or **Camera**, and hold **Rear** to look behind. If the car pulls to one side, hold the phone straight and tap **Recenter**. A touch just beside one of these has to stay for a moment, so a brush does nothing.
 
-| Circuit | Lap | Driving notes |
-| --- | ---: | --- |
-| Tsukuba Course 2000, Japan | 2.045 km | Link the hairpins, pass under the yellow arch and carry speed through the long final bend. |
-| Monza Grand Prix, Italy | 5.793 km | Watch the braking boards. The long forest straights lead into tight chicanes. |
-| Bahrain Grand Prix, Sakhir | 5.412 km | Brake early for the tight switchbacks. Beyond the kerbs, loose sand reduces grip. |
-| Eifelring North Loop, Germany | 10.275 km | Brake before the crest. The forest circuit has 210 m of elevation change and steep downhill approaches. |
-| Monaco, Monte Carlo | 3.337 km | Climb to Casino, slow right down for the Grand Hôtel hairpin and brake hard after the tunnel for the Nouvelle Chicane. |
-| Red Mesa, USA | 3.300 km | Dive into the wash, climb back up the switchbacks and take four jumps on sandy gravel. Line up between the striped posts before each crest. |
-| Kelo Forest, Finland | 3.950 km | Packed snow extends to the blue-striped walls. Brake early and leave room for a slide through the forest bends. |
+The middle screen shows gear, speed, lap time, position, tire temperatures and damage. It also has Spootify, Maps and Car. Songs play on the computer.
 
-The first three courses are flat interpretations scaled to the published lap lengths. Eifelring is an original hilly layout inspired by the Nürburgring. Monaco follows the 19-turn street course with an estimated 44 m climb. The tightest bends have extra room for road cars. See [circuit references](CREDITS.md#circuits).
+You feel crashes, gear shifts and hard braking through the phone. Kerbs beat, gravel crunches and grass thuds. Smooth asphalt stays quiet until the car passes 90% of its top speed, when it starts to hum. Android phones vibrate. iPhones don’t let web pages vibrate, so they give light ticks under a thumb that is on a pedal. Turn this off with **Feel the car through the phone**.
 
-**AI race** · Select your car, circuit and weather in the garage, then choose **AI race**. Pick Easy, Normal, Hard or Pro, set 1–99 laps and choose **Vehicle contact**. You start fourth against six drivers in the same model. The clock starts at GO. Esc pauses everyone and R restarts with the same rules. Backtracking 3 m invalidates your result. Race times stay separate from time trial records and ghosts.
-
-**No contact** is the default. Nearby cars turn translucent and stay visible as you drive through them. With **Cars collide**, all seven drivers can bump, spin and take damage, including when two AI cars hit each other. The game remembers your AI race setting separately from multiplayer.
-
-Rivals steer, brake and accelerate using the same vehicle physics as you. They plan braking points from the road ahead, adjust to rain and hot tires, and leave room when passing. Higher difficulties react sooner, brake later, follow more closely and commit to smaller openings. **Pro** drivers launch in about a tenth of a second, adjust their controls 60 times per second and follow the racing line without deliberate errors. In rain they wait for enough grip before pulling out to pass.
-
-**Multiplayer** · Choose a car and select **Multiplayer → Create lobby**. Send the same six-digit code or **Copy link** invitation to one or two friends. A link joins automatically with their last selected car. They can also enter the code in **Multiplayer** and press **Join**. The host chooses the circuit and weather before creating the lobby and can start with two or three drivers. Set **Race laps** to 1–99 (default 3) before the start. Guests see the same lap count, total distance and **Vehicle contact** setting.
-
-**No contact** is the default. Nearby rivals turn translucent and you can drive through them without damage. Choose **Cars collide** to allow bumps, spins and impact damage. Both modes keep the track barriers solid. Rematches keep the same rules.
-
-The fastest valid total time wins. The leaderboard below the timer shows live positions, speeds and gaps to the leader. The host can start a rematch after everyone finishes. Press Esc to leave. Friends who cannot connect directly use an encrypted WebSocket relay automatically. For a trusted local network, run `npm run lobby`. See [connection instructions and limitations](MULTIPLAYER.md).
-
-| Action | Keyboard | Standard gamepad |
-| --- | --- | --- |
-| Drive or resume | Enter or Drive button | A |
-| Accelerate | W or up | RT |
-| Brake and hold for reverse | S or down | LT |
-| Steer | A / D or arrows | Left stick |
-| Handbrake | Space | B or X |
-| Shift up / down | K / J | RB / LB |
-| Auto / manual | M | Driving settings |
-| Cycle chase, cockpit, hood and high chase | C | Y |
-| Look behind (hold) | V | Right stick click (R3) |
-| Look around | Hold Z and move the mouse or use arrows | — |
-| Restart run and repair | R | View |
-| Pause | Esc or P | Menu |
-| In-car apps | T | Apps button |
-| Controls | H | Pause menu |
-
-**Cameras.** Press C, use the camera button or press Y on a standard gamepad. Choose a view directly in **Driving settings → Display**. Hood places the camera above the nose. High chase lifts it for a clearer view through corners. The game remembers your driving view across cars and circuits.
-
-**Camera feel** is a separate setting under **Display**. **Simulation** (default) keeps the same lens and chase distance as your speed changes. **Fun** eases the camera back and widens the view as you accelerate in Chase and High chase, including when looking behind, looking around or watching replays. Braking reverses the effect. Hood, Cockpit and Trackside keep their usual views.
+Your phone reconnects by itself next time. If it drops out, the pedals release after a quarter of a second. Time trials, Drift and AI races pause after one second. Multiplayer races keep running. Choose **Forget phone** on the card to remove it. Motion needs a secure (HTTPS) page. Without it, choose **Steer with buttons**.
 
 **Look behind.** Hold V, R3 or the **Rear** button. Chase and High chase show the front of your car and the road behind it. Cockpit and Hood give you a clear view straight back. Release to return to your previous view, including any angle you chose with Z.
 
-**Look around.** Hold Z and move the mouse or use the arrow keys. On a touchscreen, hold and drag the Z button beside **Rear**. Release to ease back to your driving view. To keep looking around hands-free, choose **Driving settings → Display → Look around → Toggle**. Press Z once to look around and again to return. The game remembers this choice.
+**Look around.** Hold Z and move the mouse or use the arrow keys. Release to ease back to your driving view. To keep looking around hands-free, choose **Driving settings → Display → Look around → Toggle**. Press Z once to look around and again to return. The game remembers this choice.
 
 In either chase view, you can orbit the car. In Cockpit and Hood you can turn left and right and look up and down from the same spot. Use WASD to drive while the arrows control the camera. Changing cameras, pausing or restarting also ends Look around.
 
@@ -118,7 +82,11 @@ Songs sound full and clear in the cockpit, and muffled from outside the car. The
 
 To switch the apps off, open **Driving settings → Display** and turn off **In-car apps and music**. The Raptor, WRX STI and Lamborghinis return to their original displays, and the screens added to the other cars disappear.
 
-**Keyboard steering.** In **Driving settings → Controls**, lower **Steering sensitivity** to make short taps on A/D or the left/right arrow keys gentler. The default is 100%. At 25%, steering builds at one quarter of the usual rate. A long hold can still reach full steering for the current speed.
+**Steering sensitivity.** **Driving settings → Controls** has a slider and a live steering bar for each way to steer. The settings belong to the computer, so every player in a race keeps their own.
+
+- **Phone wheel** sets how far you turn the phone for full steering, from 20° to 90°. The default is 30°. Lower is sharper.
+- **Controller and wheel** scales a gamepad stick or a steering wheel from 50% to 200%.
+- **Keyboard** sets how quickly steering builds on A/D or the left/right arrow keys. At 25%, it builds at one quarter of the usual rate. A long hold can still reach full steering for the current speed.
 
 **Key bindings.** Open **Driving settings → Controls** in the garage or pause menu to change **Look behind**, **Look around**, **Open in-car apps**, **Shift up** and **Shift down**. Choosing an assigned key swaps the two actions. If you already use V or Z, the game keeps your binding and picks a free key for the new action. The game saves your choices in this browser. Press H to see your current bindings. The examples below use the defaults.
 

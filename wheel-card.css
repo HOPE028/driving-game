@@ -1,0 +1,48 @@
+/* The button beside Drive, the pairing card and the steering bars. */
+/* Sits over Drive, so it is seen first and the footer keeps its width. */
+#addWheel{position:absolute;right:0;bottom:calc(100% + 14px);height:44px;padding:0 15px;gap:10px;border:1px solid #ffffff42;border-radius:5px;background:#0c142466;font-size:15px;font-weight:600;white-space:nowrap}
+#addWheel svg{width:28px;height:21px}
+#addWheel.connected{border-color:#1cf59e80;color:#b9fbe0}
+
+#menu:has(#phonePanel:not([hidden])){width:min(94vw,600px)}
+.wcPair{display:grid;grid-template-columns:232px 1fr;gap:28px;align-items:center}
+.wcCode{display:block;width:100%;height:auto;aspect-ratio:1;border-radius:10px;background:#fff;stroke:none}
+.wcCode.waiting{background:#ffffff1f}
+.wcCode.waiting path{display:none}
+.wcPair p b{display:block;color:#fff;font-weight:600;overflow-wrap:anywhere;user-select:text}
+.wcCode path{fill:#05070a;stroke:none;shape-rendering:crispEdges}
+#phonePanel ol{margin:0 0 20px;padding-left:1.25em;font-size:15px;line-height:1.45}
+#phonePanel li+li{margin-top:8px}
+#phonePanel li::marker{color:var(--muted);font-weight:700}
+.wcPair p{margin:0 0 6px;font-size:13px}
+.wcPair output{font-size:34px;font-weight:750;font-variant-numeric:tabular-nums;letter-spacing:.04em;line-height:1.1;color:#ffd339;user-select:text}
+.wcStatus{margin:18px 0 0;font-size:13px}
+.wcStatus:empty{display:none}
+.wcActions{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:16px}
+.wcActions:not(:has(button:not([hidden]))){display:none}
+#phoneDrive{min-width:170px;height:50px;font-size:18px;justify-content:center}
+#forgetPhone{padding:0 14px;height:42px;border-radius:5px;color:var(--muted);font-size:14px}
+.wcLive{display:grid;justify-items:center}
+.wcLive p{display:flex;gap:12px;margin:8px 0 0;font-size:15px}
+.wcLive b{color:#fff}
+.wcLive span{font-variant-numeric:tabular-nums}
+.wcWheel{width:min(100%,350px);height:auto;margin:22px 0 30px;overflow:visible;stroke:none}
+.wcPlate{fill:#1a1e25;stroke:#4a525f;stroke-width:1.5}
+.wcScreen{fill:#020409;stroke:#39414d;stroke-width:1.5}
+.wcLights{fill:none;stroke:#1cf59e;stroke-width:5;stroke-linecap:round;stroke-dasharray:0 10.8}
+.wcWheel [data-wc=g]{fill:#1cf59e40}.wcWheel [data-wc=g].held{fill:#1cf59e}
+.wcWheel [data-wc=b]{fill:#ff364140}.wcWheel [data-wc=b].held{fill:#ff3641}
+.wcWheel [data-wc=h]{fill:#2eb9ff40}.wcWheel [data-wc=h].held{fill:#2eb9ff}
+@media(max-width:560px){
+  .wcPair{grid-template-columns:1fr;justify-items:center;gap:18px}
+  .wcCode{width:200px}
+}
+@media(max-height:560px){
+  .wcPair{grid-template-columns:170px 1fr;gap:20px}
+  #phonePanel ol{margin-bottom:10px;font-size:14px}
+}
+
+.steerBar{position:relative;height:5px;margin:0 0 11px;border-radius:3px;background:#ffffff1f;overflow:hidden}
+.steerBar i{position:absolute;left:50%;width:50%;height:100%;background:#1cf59e;transform-origin:left;transform:scaleX(0)}
+.steerBar::after{content:"";position:absolute;left:calc(50% - 1px);width:2px;height:100%;background:#fff}
+#phoneHelp .link{display:inline;min-height:0;min-width:0}

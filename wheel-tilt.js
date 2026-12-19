@@ -1,0 +1,61 @@
+// A phone held sideways is a steering wheel. Positive angles are to the
+// left, like the car's steering. No DOM here, so Node can test it.
+const rad = Math.PI / 180
+const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x))
+export const wrap = angle => ((angle + 180) % 360 + 360) % 360 - 180
+
+// World up in the phone's own axes: x to its right, y to its top, z out of
+// the glass.
+function up({ beta, gamma }) {
+  if (!Number.isFinite(beta) || !Number.isFinite(gamma)) return null
+  return [-Math.cos(beta * rad) * Math.sin(gamma * rad), Math.sin(beta * rad)]
+}
+
+// The way up the driver is holding it. 90 has the top of the phone on the
+// left and 270 on the right. Some tablets are sideways to begin with.
+export function grip(reading, naturallyWide = false) {
+  const v = up(reading)
+  if (!v) return null
+  return naturallyWide ? (v[1] >= 0 ? 0 : 180) : v[0] >= 0 ? 90 : 270
+}
+
+// Rotation about the screen, so leaning the phone back does not weaken the
+// steering. Lying almost flat leaves nothing to measure that from. Blend
+// into the height of the raised edge there, which stays steady.
+export function wheelAngle(reading, hold) {
+  const v = up(reading)
+  if (!v) return null
+  const [x, y] = v
+  const [right, top] = hold === 90 ? [-y, x] : hold === 270 ? [y, -x] : hold === 180 ? [-x, -y] : [x, y]
+  const turn = Math.atan2(right, top) / rad
+  const edge = Math.asin(clamp(right, -1, 1)) / rad
+  const trust = clamp((Math.hypot(right, top) - .25) / .2, 0, 1)
+  return edge + wrap(turn - edge) * trust
+}
+
+// The wheel on screen turns exactly as far as the phone does, so full
+// steering sits at a quarter turn, where hands on a real wheel would be.
+export const lockRange = { min: 30, max: 130, step: 5, initial: 90 }
+
+// Ignore a small tremor, then rise steadily to full steering at `lock`
+// degrees. A phone is light and turns easily, so keep the middle calm and
+// save the quick part for the last few degrees.
+export function wheelSteer(angle, lock = lockRange.initial) {
+  if (!Number.isFinite(angle)) return 0
+  const travel = clamp((Math.abs(angle) - 1) / (lock - 1), 0, 1)
+  return Math.sign(angle) * travel * (.65 + .35 * travel) || 0
+}
+
+// Center the wheel once the phone is sideways and held still, so the driver
+// does not need to reach for a button.
+export class Settle {
+  constructor() { this.since = null }
+  step(angle, now) {
+    if (!Number.isFinite(angle) || Math.abs(angle) > 25) { this.since = null; return false }
+    if (this.since === null || Math.abs(angle - this.from) > 3) {
+      this.from = angle
+      this.since = now
+    }
+    return now - this.since > 700
+  }
+}

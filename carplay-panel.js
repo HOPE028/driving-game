@@ -18,14 +18,17 @@ const drawings={
   tires:(c,box,car,track,paint)=>drawTires(c,box,car,paint)
 }
 
+// Only the phone wheel passes a dash, as the computer has real gauges.
 export class CarplayPanel{
-  constructor(root,button,state){
+  constructor(root,button,state,dash){
     this.root=root
     this.button=button
     this.state=state
+    this.drawings={...drawings,dash}
     root.innerHTML=`
       <div class="cpDock">
         <time data-cp="clock"></time>
+        ${dash?`<button data-do="open" data-value="dash" aria-label="Dash" title="Dash" class="cpApp" style="--a:#3a4250;--b:#12161d">${svg(icons.dash)}</button>`:''}
         ${apps.map(app=>`<button data-do="open" data-value="${app.id}" aria-label="${app.name}" title="${app.name}" class="cpApp" style="--a:${app.colors[0]};--b:${app.colors[1]}">${svg(app.icon)}</button>`).join('')}
         <button data-do="home" aria-label="Home" title="Home" class="cpHomeButton">${svg(icons.home)}</button>
         <button data-do="close" class="cpClose" aria-label="Close in-car apps" title="Close (Esc)">${svg('M6 4.5 12 10.5 18 4.5 19.5 6 13.5 12 19.5 18 18 19.5 12 13.5 6 19.5 4.5 18 10.5 12 4.5 6z')}</button>
@@ -46,6 +49,7 @@ export class CarplayPanel{
         </section>
         <section data-app="maps" class="cpMaps" aria-label="Maps"><canvas data-draw="map" role="img" aria-label="Course map"></canvas><b data-cp="course"></b>${mini}</section>
         <section data-app="car" class="cpCar" aria-label="Car"><canvas data-draw="car" role="img"></canvas>${mini}</section>
+        ${dash?'<section data-app="dash" aria-label="Dash"><canvas data-draw="dash" role="img" aria-label="Dash"></canvas></section>':''}
         <p class="cpStatus" role="status"></p>
       </div>`
     this.pages=[...root.querySelectorAll('[data-app]')]
@@ -145,7 +149,7 @@ export class CarplayPanel{
       const c=canvas.getContext('2d')
       c.setTransform(ratio,0,0,ratio,0,0)
       c.clearRect(0,0,clientWidth,clientHeight)
-      drawings[canvas.dataset.draw](c,{x:0,y:0,w:clientWidth,h:clientHeight},car,track,paint)
+      this.drawings[canvas.dataset.draw](c,{x:0,y:0,w:clientWidth,h:clientHeight},car,track,paint)
     }
     if(now<this.slow)return
     this.slow=now+100

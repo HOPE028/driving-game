@@ -45,11 +45,7 @@ export async function minimapTest(page) {
       aligned:line.getAttribute('d')===edge.getAttribute('d'),
       visible:bounds.width>40 && bounds.height>20 && bounds.left>=0 && bounds.bottom<=innerHeight,
       driver:dot.width>4 && svg.lastElementChild===player,
-      clear:document.querySelector('#rivals').getBoundingClientRect().bottom<=bounds.top &&
-        [...document.querySelectorAll('.touch button')].every(button=>{
-          const r=button.getBoundingClientRect()
-          return !r.width || r.left>=bounds.right || r.top>=bounds.bottom
-        })
+      clear:document.querySelector('#rivals').getBoundingClientRect().bottom<=bounds.top
     }
   })
   assert.ok(map.visible && map.driver,'Missing circuit or player marker')
