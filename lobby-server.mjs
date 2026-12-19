@@ -8,6 +8,7 @@ import {fileURLToPath} from 'node:url'
 import {networkInterfaces} from 'node:os'
 import {CARS} from './cars.js'
 import {images as monacoImages} from './monaco-textures.js'
+import {artwork} from './max-textures.js'
 import {songs} from './songs.js'
 
 const root = realpathSync(fileURLToPath(new URL('.', import.meta.url)))
@@ -29,6 +30,7 @@ const allowed = new Set([
   ...CARS.map(car=>'previews/'+car.id+'.webp'),
   ...CARS.flatMap(car=>['previews/phone/'+car.id+'.webp','models/phone/'+car.id+'.glb']),
   'carplay.css', 'vendor/carplay-dashboard-LICENSE', 'vendor/meshoptimizer-LICENSE',
+  ...Object.values(artwork).map(file=>'textures/tracks/'+file),
   ...Object.values(monacoImages).map(file=>'textures/monaco/'+file),
   'vendor/three.core.min.js','vendor/three.module.min.js','vendor/loaders/GLTFLoader.js',
   'vendor/utils/meshopt_decoder.module.js','vendor/utils/SkeletonUtils.js','vendor/utils/BufferGeometryUtils.js',
@@ -37,6 +39,8 @@ const allowed = new Set([
     'scenery','scenery-culling','session','showroom','supplied-car','supplied-s13','supplied-sti','supplied-raptor','supplied-f1','formula-physics','formula-wheel','raptor-wheels','raptor-mesh','raptor-cabin','driver-cabin','supplied-wheels','surface-audio','surface-detail','suspension','tire-plume',
     'ai-drivers','ai-race','ai-view','rival-detail','cameras','eifel-scenery','eifel','garage-stats',
     'monaco','monaco-scenery','monaco-city','monaco-crowd','monaco-harbour','monaco-audio',
+    'max-common','max-textures','max-maps','max-plants','max-leaves','max-surfaces','max-structures','max-landscape',
+    'max-paddock','max-circuits','max-eifel','max-stages','max-kirisame','max-life','max-verges',
     'graphics','monaco-max','monaco-textures','monaco-light','monaco-surfaces','monaco-portier','monaco-hills',
     'monaco-post','monaco-water','monaco-yachts','monaco-spectators','monaco-reflections',
     'monaco-architecture','monaco-gardens','monaco-spray',

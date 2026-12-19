@@ -71,6 +71,7 @@ export async function surfaceDetailTest(page, {output}={}) {
     for(const id of ['monza','bahrain']){
       await page.click('#chooseTrack')
       await page.click('[data-circuit="'+id+'"]')
+      await page.click('[data-detail="performance"]')
       await ready()
       if(id==='monza')await page.click('#weather')
       await drive(id,id==='monza' ? [['wet',365,-10,'grass']] : [['desert',340,-11,'gravel']])

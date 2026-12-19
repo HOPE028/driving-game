@@ -10,25 +10,61 @@ import {carLighting,carShadowShader} from './monaco-reflections.js'
 // Refresh only after the camera has crossed a cell, never on every frame.
 function sunlight(b,meshes,trees,people){
   const uniforms={
-    sunAxis:{value:b.sun},dryCity:{value:1},
+    sunAxis:{value:b.sun},dryCity:{value:1},sunWash:{value:new T.Vector3(...(b.map.sunWash??[1,1,1]))},
     cityDepth:{value:null},cityProjection:{value:new T.Matrix4()},
     streetDepth:{value:null},streetProjection:{value:new T.Matrix4()}
   }
   const casters=new T.Scene()
   const matte=casters.overrideMaterial=new T.MeshBasicMaterial({side:T.DoubleSide,colorWrite:false})
-  for(const key of ['city','props','relief','quay','pier','metal','rampart','gallery']){
+  for(const key of ['city','props','relief','quay','pier','metal','rampart','gallery','paddock','wall','timber','masonry','rock','glass','wheel']){
     if(meshes[key])casters.add(meshes[key].clone())
   }
   const removeCulling=cullScenery(casters,casters.children)
-  for(const tree of trees)casters.add(tree)
+  // Resolve the actual gaps between twigs even in the coarse sun pass.
+  // Use separate instances so the colour probes retain the foliage shader.
+  const canopy=b.textures.shoot?new T.ShaderMaterial({
+    colorWrite:false,side:T.DoubleSide,allowOverride:false,
+    uniforms:{leaves:{value:b.textures.shoot}},
+    vertexShader:`
+      attribute vec3 botany;
+      varying vec3 mask;
+      void main(){
+        mask=botany;
+        gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);
+      }
+    `,
+    fragmentShader:`
+      varying vec3 mask;
+      uniform sampler2D leaves;
+      void main(){
+        if(mask.z>3.5&&texture2D(leaves,mask.xy).a<.35)discard;
+        gl_FragColor=vec4(1.);
+      }
+    `
+  }):null
+  const shadows=[]
+  for(const tree of trees){
+    if(!canopy){casters.add(tree);continue}
+    const shadow=tree.clone()
+    shadow.material=canopy
+    shadows.push(shadow)
+    casters.add(shadow)
+  }
   const center=new T.Vector3(250,20,-100),last=new T.Vector3(Infinity,Infinity,Infinity)
-  const city=new T.OrthographicCamera(-1,1,1,-1,5,2400)
-  city.position.copy(center).addScaledVector(b.sun,1250)
+  let reach=1250
+  if(b.track.id!=='monaco'){
+    const bounds=new T.Box3(),p=new T.Vector3()
+    for(const {x,baseY,z} of b.track.centerline)bounds.expandByPoint(p.set(x,baseY??0,z))
+    bounds.getCenter(center)
+    reach=bounds.getSize(p).length()*.5+285
+  }
+  const city=new T.OrthographicCamera(-1,1,1,-1,5,reach*2-100)
+  city.position.copy(center).addScaledVector(b.sun,reach)
   city.lookAt(center)
   city.updateMatrixWorld()
   const box=new T.Box3(),v=new T.Vector3()
   for(const p of b.track.centerline){
-    box.expandByPoint(v.set(p.x,p.baseY,p.z).applyMatrix4(city.matrixWorldInverse))
+    box.expandByPoint(v.set(p.x,p.baseY??0,p.z).applyMatrix4(city.matrixWorldInverse))
   }
   box.expandByScalar(75)
   city.left=box.min.x;city.right=box.max.x
@@ -86,6 +122,8 @@ function sunlight(b,meshes,trees,people){
     dispose(){
       atlas?.dispose();local?.dispose()
       removeCulling()
+      for(const shadow of shadows)shadow.dispose()
+      canopy?.dispose()
       matte.dispose();casters.clear()
     }
   }
@@ -94,7 +132,7 @@ function sunlight(b,meshes,trees,people){
 export const sunShader=`
   uniform mat4 cityProjection,streetProjection;
   uniform highp sampler2DShadow cityDepth,streetDepth;
-  uniform vec3 sunAxis;
+  uniform vec3 sunAxis,sunWash;
   uniform float dryCity;
   float daylight(vec3 p){
     // Overcast skies wrap around the car. Avoid filtering two shadow
@@ -119,7 +157,7 @@ export const sunShader=`
     return mix(sharp,wide,smoothstep(.375,.49,border));
   }
   vec3 irradiance(float visible){
-    return mix(vec3(.84,.9,.99),mix(vec3(.34,.435,.59),vec3(1.37,1.23,1.06),visible),dryCity);
+    return mix(vec3(.84,.9,.99),mix(vec3(.34,.435,.59),vec3(1.37,1.23,1.06)*sunWash,visible),dryCity);
   }
 `
 
@@ -138,9 +176,12 @@ export function lighting(scene,b,meshes,gardens,crowd,reflected){
       #include <opaque_fragment>
     `)
   }
-  const skyline=harbourSkyline(scene,meshes)
-  meshes.road.material.defines={...meshes.road.material.defines,MONACO_PUDDLES:1}
-  const textures={bayProbe:{value:skyline.texture}}
+  const monaco=b.track.id==='monaco'
+  const skyline=monaco?harbourSkyline(scene,meshes):null
+  const road=meshes.road.material
+  road.defines={...road.defines,DETAILED_PUDDLES:1}
+  if(monaco)road.defines.MONACO_GALLERY=1
+  const textures=skyline?{bayProbe:{value:skyline.texture}}:{}
   for(const [name,texture] of Object.entries(b.textures))textures[name+'Map']={value:texture}
   const people=crowd.material.onBeforeCompile
   crowd.material.onBeforeCompile=shader=>{
@@ -158,15 +199,17 @@ export function lighting(scene,b,meshes,gardens,crowd,reflected){
       #include <opaque_fragment>
     `)
   }
-  for(const key of ['road','paint','props','city','relief','metal','signs','fence','pier','quay','rampart','gallery','fabric','club']){
+  const finishes=b.map.finishes??{}
+  const surfaces=new Set(['road','paint','props','city','relief','metal','signs','fence','pier','quay','rampart','gallery','fabric','club',...Object.keys(finishes)])
+  for(const key of surfaces){
     const mat=meshes[key]?.material
     if(!mat)continue
     const base=mat.onBeforeCompile,programKey=mat.customProgramCacheKey()
-    mat.customProgramCacheKey=()=>programKey+'-riviera-'+key
+    mat.customProgramCacheKey=()=>programKey+'-'+b.track.id+'-'+key
     mat.onBeforeCompile=(shader,renderer)=>{
       base.call(mat,shader,renderer)
       Object.assign(shader.uniforms,sun.uniforms,textures,car.uniforms)
-      surfaceFinish(shader,key,sunShader+carShadowShader)
+      surfaceFinish(shader,key,sunShader+carShadowShader,finishes[key])
     }
   }
   // Clones have independent layer masks. Tiny fittings need not be
@@ -176,26 +219,26 @@ export function lighting(scene,b,meshes,gardens,crowd,reflected){
     const {center,radius}=mesh.geometry.boundingSphere
     tiles.push({mesh,center,limit:(reach+radius)**2})
   }
-  for(const [key,reach,reflection] of [['relief',227,65],['pier',122,48],['metal',226,93],['props',371,145]]){
+  for(const [key,reach,reflection] of [['relief',227,65],['pier',122,48],['metal',226,93],['props',371,145],['timber',380,130],['masonry',620,180],['fence',308,96]]){
     const original=meshes[key]
     if(!original)continue
     original.traverse(mesh=>limit(nearby,mesh,reach))
-    const clone=reflected.children.find(mesh=>mesh.geometry===original.geometry)
+    const clone=reflected?.children.find(mesh=>mesh.geometry===original.geometry)
     clone?.traverse(mesh=>limit(mirrored,mesh,reflection))
   }
   function cull(tiles,eye){
     for(const {mesh,center,limit} of tiles)mesh.layers.mask=center.distanceToSquared(eye)<limit?1:0
   }
   return {
-    projection:sun.uniforms.cityProjection,depth:sun.uniforms.cityDepth,
+    sun:sun.uniforms,projection:sun.uniforms.cityProjection,depth:sun.uniforms.cityDepth,
     park:car.park,lightRival:car.lightRival,
     update(renderer,eye,wet,view,graphics,s){
       sun.update(renderer,eye,wet)
-      skyline.update(renderer,wet)
+      skyline?.update(renderer,wet)
       car.update(renderer,view,wet,graphics,s)
       cull(nearby,eye)
       if(wet)cull(mirrored,eye)
     },
-    dispose(){skyline.dispose();car.dispose();sun.dispose()}
+    dispose(){skyline?.dispose();car.dispose();sun.dispose()}
   }
 }

@@ -2,6 +2,7 @@ import { monacoScenery } from './monaco-scenery.js';
 import { inTunnel } from './monaco.js';
 import { movingGravel } from './stage-gravel.js';
 import { stageBatches } from './stage-road.js';
+import { stageLandscape } from './stage-landscape.js';
 import { eifelScenery } from './eifel-scenery.js';
 import { driftScenery } from './drift-scenery.js';
 import { layoutFor } from './layout.js';
@@ -53,7 +54,7 @@ function paintBatches(track,map) {
     metal:new Batch('Armco',wallTexture()),
     fence:new Batch('Catch fencing',fenceTexture(),alpha),
     trees:map?null:new Batch('Tree line',treesTexture(id),{alphaTest:.35}),
-    shade:new Batch('Canopy shadows',canopyShadow(),{...alpha,...overlay}),
+    shade:map&&id!=='monaco'?null:new Batch('Canopy shadows',canopyShadow(),{...alpha,...overlay}),
     props:new Batch('Static buildings and furniture'),
     signs:new Batch('Circuit signage',signAtlas),
     paint:new Batch('Grid and edge markings',null,{...overlay,...paintDetail()}),
@@ -198,7 +199,7 @@ function surface(b) {
         (s<440 || s>length-240 || trap || (id==='monza' && side<0))
         : (s>194&&s<356&&side<0) || (s>772&&s<892)
         || (s>1140&&s<1274&&side<0) || (s>1580&&s<1975&&side<0));
-      if (b.map) {
+      if (b.map && material!=='padding') {
         b.map.rail(b,{a,c,d,f,side,strip,wall,fence,i,tunnel,point,block});
       } else if (wall) {
         strip(b.props,d,f,-.05,d,f,1.12,tunnel?0x76695d:side<0?0xaaa9a0:0xdddcd5);
@@ -222,6 +223,7 @@ function surface(b) {
         strip(b.fence,d+.18,f+.18,wall?1.13:.9,d+.18,f+.18,3.44,0xffffff,[i,0,i+1,1]);
         strip(b.fence,d+.18,f+.18,3.44,d-.36,f-.36,3.98,0xffffff,[i,0,i+1,.36]);
       }
+      if(b.map&&material==='padding'&&fence&&i%2===0)block(b,a,side*(d+.19),2.17,0,.12,2.58,.12,0x697685);
       if(!b.map&&i%2===0) {
         // Crossed thin sheets stay visible from either side and save nearly
         // ten thousand triangles versus individual square posts.
@@ -369,6 +371,11 @@ function bridge(b) {
 }
 
 function grandstand(b,p,startZ,count,covered) {
+  if(b.crowd){
+    const [x,baseY,z]=point(p,0,0,startZ-(count-1)*7);
+    const sail=b.track.id==='bahrain'&&count===10;
+    return b.crowd.stand({...p,x,baseY,z},-1,14.25,count*14,11,covered&&!sail);
+  }
   // Roofed steel stand on the outside of the straight. The seating is a
   // sloped textured surface with separate stair aisles and steel outriggers.
   const pale=0xc3c8ce, dark=0x364052;
@@ -421,6 +428,7 @@ function grandstand(b,p,startZ,count,covered) {
 }
 
 function pit(b) {
+  if(b.map)return b.map.pit(b,{point,block,panel,mark});
   const park=b.track.id==='monza',desert=b.track.id==='bahrain';
   const p=b.track.sample(0), red=park?0x137049:desert?0xce9142:0xc92535, dark=0x1a2531, steel=0x92979e, white=0xe6e4de;
   b.road.quad([9.35,-.005,47],[37,-.005,47],[37,-.005,-158],[9.35,-.005,-158],
@@ -524,6 +532,7 @@ function trees(b,exclude) {
   const angle=Math.atan2(-b.sun.z,-b.sun.x), reach=Math.hypot(b.sun.x,b.sun.z)/b.sun.y;
   const random=randomSequence(156);
   plantCircuit(b.track,randomSequence(540),exclude,(x,z,h,species,low,gap)=>{
+    if(b.plant)return b.plant([x,-.06,z],species,h,low?.86:undefined,low,gap);
     const u=species*.25, narrow=species===0||(species===1&&b.track.id==='tsukuba');
     const r=h*(low ? .91 : desert ? .49 : narrow ? .36 : .54);
     const p=frame(x,z,random()*Math.PI), light=(low ? .52 : .72)+random()*.43;
@@ -587,22 +596,31 @@ function surroundings(b) {
     reserve(frame(x,z),2,2);
     lamp(b,p,-p.left-3.4,0);
   }
-  trees(b,occupied);
+  if(b.map)b.sites={occupied,reserve,plant:()=>trees(b,occupied)};
+  else trees(b,occupied);
 }
 
 export function createCircuit(scene,id='tsukuba',variant=null) {
   const track=layoutFor(id);
-  const map=id==='monaco'?variant:null;
-  const batches=track.surface ? stageBatches(track,{point,block,panel,randomSequence,sun:sunDirection(id)}) : paintBatches(track,map);
-  let streets;
-  if(!track.surface){
+  const map=variant;
+  const helpers={point,frame,block,panel,boards,mark,bridge,randomSequence,sun:sunDirection(id)};
+  const batches=track.surface ? stageBatches(track,helpers,map) : paintBatches(track,map);
+  let streets=map?.begin?.(scene,batches,helpers);
+  if(track.surface)stageLandscape(batches,helpers);
+  else{
     surface(batches);
-    if(id==='monaco')streets=monacoScenery(scene,batches,{point,frame,block,panel,boards,bridge,randomSequence},map);
+    if(id==='monaco')streets=monacoScenery(scene,batches,helpers,map);
     else if(id==='drift')driftScenery(batches,{point,block,panel,grandstand,randomSequence});
     else {
       sponsorsAndSafety(batches);
       surroundings(batches);
     }
+  }
+  streets?.finish?.();
+  if(map&&id!=='monaco'){
+    // The two depth maps supersede the projected silhouettes and decals.
+    batches.shadows.mat.dispose();
+    batches.shadows=null;
   }
   const shadowGround=createShadowGround(batches);
   // Apply the same receiver heights to the baked decals once at load time.
@@ -617,16 +635,17 @@ export function createCircuit(scene,id='tsukuba',variant=null) {
       p[i+1]=flat?Math.max(p[i+1],y):y;
     }
   }
-  const meshes={};
+  const meshes={},unused=[];
   for(const [key,batch] of Object.entries(batches)) {
     if(batch instanceof Batch){
       const tile=map?map.tileSize(key):id==='monaco'?210:440;
-      const mesh=batch.finish(scene,id==='eifel'||id==='monaco'||!!track.surface,tile);
+      const mesh=batch.finish(scene,!!map||id==='eifel'||id==='monaco'||!!track.surface,tile);
       if(mesh)meshes[key]=mesh;
+      else unused.push(batch.mat);
     }
   }
-  const weather=bindWeather(scene,meshes,track.surface);
-  streets?.prepare?.(meshes,weather.reflected);
+  const weather=bindWeather(scene,meshes,track.surface,!!map);
+  streets?.prepare?.(meshes,weather.reflected,shadowGround);
   // Install after the surface shaders. The lighter harbour map reuses
   // its quay geometry with a separate mirror material that reads RGB.
   for(const [key,mesh] of Object.entries(meshes)){
@@ -639,6 +658,10 @@ export function createCircuit(scene,id='tsukuba',variant=null) {
     streets?.dispose();
     gravelBed?.dispose();
     weather.dispose();
+    for(const mat of unused){
+      mat.map?.dispose();
+      mat.dispose();
+    }
     for(const mesh of Object.values(meshes)){
       mesh.removeFromParent();
       mesh.traverse(tile=>tile.geometry.dispose());

@@ -393,7 +393,7 @@ function fanMaterial(clock,maximum,map) {
 
 // One cloth draw per circuit. The pole edge stays fixed. Phase varies with
 // world position so the crests of the waves travel down a line of flags.
-function pennants(clock,maximum,ultra) {
+function pennants(clock,maximum,ultra,b) {
   const positions=[], colors=[], uv=[], indices=[], breeze=[], craft=[]
   const columns=ultra?16:12, rows=ultra?4:2
   function add([x,y,z],p) {
@@ -408,7 +408,8 @@ function pennants(clock,maximum,ultra) {
           breeze.push(-back/1.797,along/1.797)
           craft.push(p.craft||0)
         }
-        if(j>=rows/2)colors.push(.95,.008,.038)
+        if(b.fabric)colors.push(1,1,1)
+        else if(j>=rows/2)colors.push(.95,.008,.038)
         else colors.push(.99,.97,.92)
       }
       if(i)indices.push(a-2,a,a+1,a-2,a+1,a-1)
@@ -426,6 +427,7 @@ function pennants(clock,maximum,ultra) {
     }
     geometry.setIndex(indices)
     const material=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})
+    if(b.fabric)material.map=b.fabric.mat.map
     if(ultra)material.defines={MONACO_VOLUME:1}
     material.onBeforeCompile=shader=>{
       shader.uniforms.crowdTime=clock
@@ -452,7 +454,7 @@ function pennants(clock,maximum,ultra) {
       `)
     }
     const flag=new T.Mesh(geometry,material)
-    flag.name='Monaco flags'
+    flag.name=(b.map?.title??'Monaco')+' flags'
     return flag
   }
   return {add,mesh}
@@ -482,9 +484,10 @@ function geometryFor(shape,instances,bounds) {
 }
 
 export function createCrowd(scene,b,{point,block,randomSequence},ultra=false) {
-  const clock={value:0}, maximum={value:+ultra}, flags=pennants(clock,maximum,ultra)
+  const clock={value:0}, maximum={value:+ultra}, flags=pennants(clock,maximum,ultra,b)
   const material=fanMaterial(clock,maximum,b.map)
-  const banks=b.map?.seatBanks(scene)
+  const title=b.map?.title??'Monaco'
+  const banks=b.map?.seatBanks(scene,title)
   const shadows=[],walkers=[]
   let shadowShape
   const cellWidth=ultra?5:14, districtWidth=ultra?35:84
@@ -542,6 +545,7 @@ export function createCrowd(scene,b,{point,block,randomSequence},ultra=false) {
     }
   }
   function row(p,side,offset,y,length) {
+    b.cheers?.push({origin:point(p,side*offset,y),length})
     spectators(p,side,offset,y,0,length,1)
   }
   function walk([x,baseY,z],[X,,Z]){
@@ -566,6 +570,7 @@ export function createCrowd(scene,b,{point,block,randomSequence},ultra=false) {
   // A 0.9 m tread and 0.44 m rise per tier, plus 1 m total for the
   // walkway and rear structure. Covered stands have a raked white canopy.
   function stand(p,side,offset,length,rows,covered) {
+    b.cheers?.push({origin:point(p,side*offset,2),length})
     const depth=.9*rows+1, top=1.8+(rows-1)*.44, roof=top+3
     const bays=Math.max(1,Math.round(length/12)), span=length/bays
     const seats=ultra?[]:null
@@ -671,8 +676,11 @@ export function createCrowd(scene,b,{point,block,randomSequence},ultra=false) {
           }
           for(let j=0;j<18;j++) {
             const t=j/18,u=(j+1)/18
-            for(const h of [0,.5])b.props.quad(fabric(t,h),fabric(u,h),
-              fabric(u,h+.5),fabric(t,h+.5),h?red:white,undefined,.84+.23*Math.cos(25*t))
+            for(const h of [0,.5]){
+              const cloth=b.fabric??b.props,uv=b.fabric?[t,h,u,h+.5]:undefined
+              cloth.quad(fabric(t,h),fabric(u,h),fabric(u,h+.5),fabric(t,h+.5),
+                b.fabric?white:h?red:white,uv,.84+.23*Math.cos(25*t))
+            }
             b.props.quad(fabric(t,1),fabric(u,1),point(p,at(.16),2.8,a+1.8*u),
               point(p,at(.16),2.8,a+1.8*t),red)
           }
@@ -726,7 +734,7 @@ export function createCrowd(scene,b,{point,block,randomSequence},ultra=false) {
     // Add passers-by last so the seating and crowd colours remain stable.
     for(const p of walkers)person(p,-1,0,0,0,1,false,false,true)
     if(walkers.length){
-      contacts=b.map.footShadows(clock,walkers)
+      contacts=b.map.footShadows(clock,walkers,title)
       scene.add(contacts)
     }
     walkers.length=0
@@ -737,7 +745,7 @@ export function createCrowd(scene,b,{point,block,randomSequence},ultra=false) {
       const bounds=box.getBoundingSphere(new T.Sphere())
       bounds.radius+=1.9
       const instances=new T.InstancedInterleavedBuffer(new Float32Array(data),recordSize)
-      const near=draw(full,instances,bounds,'Monaco fans & marshals')
+      const near=draw(full,instances,bounds,title+' fans & marshals')
       near.visible=false
       const {x,z}=bounds.center, key=Math.floor(x/districtWidth)+4096*Math.floor(z/districtWidth)
       if(!districts.has(key))districts.set(key,{tiles:[],box:new T.Box3(),size:0})
@@ -763,7 +771,7 @@ export function createCrowd(scene,b,{point,block,randomSequence},ultra=false) {
       district.instances=new T.InstancedInterleavedBuffer(new Float32Array(district.size),recordSize)
         .setUsage(T.DynamicDrawUsage)
       // Shadow casters keep the district's original, full bounds.
-      district.far=draw(simple,district.instances,bounds.clone(),'Monaco distant crowd')
+      district.far=draw(simple,district.instances,bounds.clone(),title+' distant crowd')
       refresh(district)
       if(ultra){
         const {array,stride,count}=district.instances

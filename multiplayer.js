@@ -144,6 +144,7 @@ export class Lobby {
     this.connected = false
     this.players.clear()
     this.loads.clear()
+    this.trackLoad = null
     this.lastSeen.clear()
     link.close()
     this.status(phase,detail)
@@ -216,18 +217,18 @@ export class Lobby {
   async loadCars() {
     const {link,revision} = this
     const loading = this.loads.size < this.players.size - 1
-    this.status('connecting',loading ? 'Loading cars…' : 'Updating lobby…')
+    this.status('connecting',loading ? 'Loading track and cars…' : 'Updating lobby…')
     this.timeout(90000,'A driver took too long to load. Try again.')
     try {
       // Settings edits reuse loaded cars and pending promises without touching the scene.
-      if (loading) this.events.onTrack?.(this.track)
+      this.trackLoad ??= Promise.resolve(this.events.onTrack?.(this.track))
       for (const [seat,info] of this.players) {
         if (seat===this.seat || this.loads.has(seat)) continue
         this.loads.set(seat,Promise.resolve(this.events.onPeer?.(info,seat)))
       }
-      await Promise.all(this.loads.values())
+      await Promise.all([this.trackLoad,...this.loads.values()])
     } catch {
-      if (this.link===link && this.revision===revision) this.end('error','Could not load a rival car.')
+      if (this.link===link && this.revision===revision) this.end('error','Could not load the track or a rival car.')
       return
     }
     if (this.link!==link || this.revision!==revision) return

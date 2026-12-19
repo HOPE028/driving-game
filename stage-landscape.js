@@ -1,6 +1,8 @@
 import {Batch,texture} from './scenery.js'
 
 const sides=[-1,1]
+export const shore={x:107,z:-279,w:86,d:143,level:.32}
+const lakeRadius=(x,z)=>Math.hypot((x-shore.x)/shore.w,(z-shore.z)/shore.d)
 const wall=(p,side)=>side<0?p.left:p.right
 const clearing=s=>s<170||s>3630||(s>620&&s<875)||(s>2230&&s<2450)
 
@@ -80,6 +82,7 @@ function foliage(snow,random){
 }
 
 function plant(b,[x,y,z],species,h,ratio,random){
+  if(b.plant)return b.plant([x,y,z],species,h,ratio)
   const u=species*.25,uv=[u+.003,.015,u+.247,.979]
   const a=random()*Math.PI,r=h*ratio,dx=r*Math.cos(a),dz=r*Math.sin(a)
   const light=.75+random()*.34
@@ -117,7 +120,8 @@ function verges(b,snow,point,random){
       const d=wall(p,side)
       const phase=2*Math.PI*p.s/length
       const ridge=Math.sin(phase*7+side*1.6)+.6*Math.cos(phase*15+side)
-      const h=1.24+1.31*ridge+.31*Math.sin(phase*45)
+      let h=1.24+1.31*ridge+.31*Math.sin(phase*45)
+      if(snow&&b.map&&side>0&&p.s>173&&p.s<369)h=Math.min(.32,h)
       return {h,ridge,foot:point(p,side*(d+2),.08),
         crest:point(p,side*(d+8),h),toe:point(p,side*(d+14),-10)}
     })
@@ -127,7 +131,7 @@ function verges(b,snow,point,random){
       const u=p.s/10,v=(line[j].s||length)/10
       b.grass.quad(a.foot,c.foot,c.crest,a.crest,0xffffff,[u,0,v,.6],light)
       b.grass.quad(a.crest,c.crest,c.toe,a.toe,0xffffff,[u,.6,v,1.88],.74)
-      if(a.ridge<-.75||(snow&&clearing(p.s))||random()>(snow?.42:.23))continue
+      if((snow&&b.map&&side>0&&p.s>173&&p.s<369)||a.ridge<-.75||(snow&&clearing(p.s))||random()>(snow?.42:.23))continue
       const f=.35+.65*random(),setback=2+6*f,x=side*(wall(p,side)+setback)
       const pos=point(p,x,f*a.h-(snow?.7:.1))
       const species=Math.floor(random()*4)
@@ -140,7 +144,7 @@ function verges(b,snow,point,random){
       const h=6+random()*14
       // Keep even the widest branches behind the snowbank.
       plant(b,pos,species,h,Math.min(.17+random()*.13,(setback-1)/h),random)
-      shade(b,p,x,h,species,point)
+      if(!b.map)shade(b,p,x,h,species,point)
     }
   }
 }
@@ -168,8 +172,16 @@ function terrain(b,snow,random){
     const hill=15+32*ridge*ridge+9*Math.sin(x*.03+z*.01)+7*Math.cos(z*.026)+5*random()
     const y=near.baseY-4+t*t*(3-2*t)*(hill-near.baseY)
     const v=[x,y,z]
+    if(snow&&b.map&&gap>4){
+      const distance=lakeRadius(x,z)
+      if(distance<1.38){
+        v[1]=distance<.93?shore.level-2:
+          Math.min(y+2,shore.level+2)+(distance-1.1)*4
+        if(distance<1.1)return v
+      }
+    }
     if(snow&&gap>(clearing(near.s)?52:14)&&gap<130){
-      plant(b,[x,y-1,z],Math.floor(random()*4),11+17*random(),.28,random)
+      plant(b,[x,v[1]-1,z],Math.floor(random()*4),11+17*random(),.28,random)
     }else if(!snow&&gap>40)candidates.push({x,y,z,gap})
     return v
   }
@@ -213,7 +225,7 @@ function sandstone(random){
 function mesas(b,sites,random){
   b.rock=new Batch('Sandstone cliffs',sandstone(random))
   function formation(x,y,z,size,height,spire=false){
-    const n=size<51?10:20
+    const n=b.map?(size<51?24:38):size<51?10:20
     const width=.61+random()*.39,top=.24+random()*.45
     const bench=.18+.12*Math.sin(x*.04)
     const ring=Array.from({length:n},(_,i)=>{
@@ -356,14 +368,14 @@ function windpump(b,p,x,point,block){
 
 export function stageLandscape(b,{point,block,randomSequence}){
   const snow=b.track.id==='kelo',random=randomSequence(snow?657:378)
-  b.trees=new Batch(snow?'Frosted spruce':'Desert scrub',foliage(snow,random),{alphaTest:.33})
-  if(snow)b.shade=new Batch('Spruce shadows',b.trees.mat.map.clone(),{
+  if(!b.map)b.trees=new Batch(snow?'Frosted spruce':'Desert scrub',foliage(snow,random),{alphaTest:.33})
+  if(snow&&!b.map)b.shade=new Batch('Spruce shadows',b.trees.mat.map.clone(),{
     transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2,opacity:.23,
   })
   const sites=terrain(b,snow,random)
   if(!snow)mesas(b,sites,random)
   verges(b,snow,point,random)
-  if(snow)for(const [s,side] of [[143,-1],[2350,1]]){
+  if(snow&&!b.map)for(const [s,side] of [[143,-1],[2350,1]]){
     const p=b.track.sample(s)
     lookout(b,p,side*(wall(p,side)+12),point,block)
   }
@@ -371,7 +383,8 @@ export function stageLandscape(b,{point,block,randomSequence}){
   for(const [s,side] of landmarks){
     const p=b.track.sample(s)
     const x=side*(wall(p,side)+9)
-    if(snow)cabin(b,p,x,point,block)
+    if(b.map)b.stageSite(p,x)
+    else if(snow)cabin(b,p,x,point,block)
     else windpump(b,p,x,point,block)
   }
 }

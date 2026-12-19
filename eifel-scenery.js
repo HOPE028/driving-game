@@ -1,7 +1,7 @@
 // Build the earthworks in the road's cross-sections. Farther out the two
 // banks change independently, alternating grassy cuts with open valley views.
 const width = (p,side) => side<0 ? p.left : p.right
-function bank(p,side) {
+export function bank(p,side) {
   const s=p.s
   if(s<180 || s>10190)return 0
   const fade=Math.min(1,(s-180)/80,(10190-s)/70)
@@ -71,6 +71,7 @@ export function eifelScenery(b,{point,block,panel,randomSequence}){
         const angle=random()*Math.PI, dx=r*Math.cos(angle), dz=r*Math.sin(angle)
         // Keep the tower and its approach clear of overlapping crowns.
         if(clearing && p.s>6085 && x>23)continue
+        if(b.plant){b.plant([tx,ty,tz],species,h,r/h,false,x-d);continue}
         function branch(x,z,l){
           b.trees.quad([tx-x,ty,tz-z],[tx+x,ty,tz+z],[tx+x,ty+h,tz+z],[tx-x,ty+h,tz-z],0xffffff,uv,l)
         }
@@ -80,7 +81,7 @@ export function eifelScenery(b,{point,block,panel,randomSequence}){
 
       // Project dappled patches onto successive road sections. The light
       // comes from a fixed world direction even around a hairpin.
-      if(open||i%4!==0||side*(p.nx*.88+p.nz*.65)>-.35||random()<.22)continue
+      if(b.map||open||i%4!==0||side*(p.nx*.88+p.nz*.65)>-.35||random()<.22)continue
       const reach=3+random()*12, start=side*(d+.4), end=side*(d-reach)
       for(let j=0;j<6;j++){
         const a=line[(i+j)%n], c=line[(i+j+1)%n]
@@ -91,22 +92,7 @@ export function eifelScenery(b,{point,block,panel,randomSequence}){
   }
 
   // A ruined keep on the left skyline identifies the summit approach.
-  const hill=sample(6120)
-  const stone=0x9b8c75, cap=0xc0b49f
-  for(const [x,z,w,h] of [[-31,2,5,21],[-31,-9,5,23],[-31,11,6,25],[-30,-19,9,36]]){
-    block(b,hill,x,h/2,z,w,h,11,stone)
-    block(b,hill,x,h-.3,z,w+.34,.59,11.4,cap)
-    for(let j=-4;j<=4;j+=2){
-      block(b,hill,x+w/2-.44,h+.52,z+j,1.06,1.04,1.15,stone)
-      if(h>23)block(b,hill,x+w/2,h-3.3,z+j,.05,1.43,.38,0x392e29)
-    }
-    if(h>24)for(let j=-2;j<=2;j+=2){
-      block(b,hill,x+j,h+.52,z+5,1.15,1.04,1.06,stone)
-      block(b,hill,x+j,h-3.3,z+5.5,.42,1.43,.05,0x392e29)
-    }
-  }
-  block(b,hill,-30,39,-19,.14,7,.14,0x53514a)
-  panel(b,'flag',hill,-28.1,41.1,-18.72,4.2,2.42,.13)
+  if(!b.map)keep(b,{block,panel})
 
   for(let k=1;k<=10;k++){
     const p=sample(k*1000), x=p.right+.1
@@ -135,4 +121,23 @@ export function eifelScenery(b,{point,block,panel,randomSequence}){
     for(let j=-13;j<=13;j++)block(b,p,j,8.17,1.75,.06,.94,.06,0x555f60)
     block(b,p,0,8.62,1.75,27,.08,.1,0x434951)
   }
+}
+
+function keep(b,{block,panel}){
+  const hill=b.track.sample(6120)
+  const stone=0x9b8c75, cap=0xc0b49f
+  for(const [x,z,w,h] of [[-31,2,5,21],[-31,-9,5,23],[-31,11,6,25],[-30,-19,9,36]]){
+    block(b,hill,x,h/2,z,w,h,11,stone)
+    block(b,hill,x,h-.3,z,w+.34,.59,11.4,cap)
+    for(let j=-4;j<=4;j+=2){
+      block(b,hill,x+w/2-.44,h+.52,z+j,1.06,1.04,1.15,stone)
+      if(h>23)block(b,hill,x+w/2,h-3.3,z+j,.05,1.43,.38,0x392e29)
+    }
+    if(h>24)for(let j=-2;j<=2;j+=2){
+      block(b,hill,x+j,h+.52,z+5,1.15,1.04,1.06,stone)
+      block(b,hill,x+j,h-3.3,z+5.5,.42,1.43,.05,0x392e29)
+    }
+  }
+  block(b,hill,-30,39,-19,.14,7,.14,0x53514a)
+  panel(b,'flag',hill,-28.1,41.1,-18.72,4.2,2.42,.13)
 }

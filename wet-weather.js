@@ -72,10 +72,14 @@ function shaderFor(uniforms) {
         vec4 clip = mirrorProjection * vec4(roadPosition,1.0);
         vec2 reflectedUV = clip.xy/clip.w*.5+.5;
         vec2 offset = (waterSample.gb-.5)*.028+(drops-.5)*.018;
-        #ifdef MONACO_PUDDLES
+        #ifdef DETAILED_PUDDLES
           // Keep impacts fixed on the ground and fade each ring before
           // it can shimmer. The covered section stays wet without drops.
-          float station=streetUV.y*(3337./222.);
+          #ifdef MONACO_GALLERY
+            float station=streetUV.y*(3337./222.);
+          #else
+            float station=0.;
+          #endif
           vec2 cell=roadPosition.xz*2.86;
           float pixel=length(fwidth(cell));
           float swell=0.;
@@ -99,7 +103,7 @@ function shaderFor(uniforms) {
         float strength = (.04+fresnel*.55) * (.52+.47*pool) + .16*pool;
         vec3 tar = outgoingLight * vec3(.31,.36,.41) * (1.0-.44*pool);
         outgoingLight = mix(tar,reflected,strength);
-        #ifdef MONACO_PUDDLES
+        #ifdef DETAILED_PUDDLES
           outgoingLight+=swell*vec3(.033,.059,.086);
         #endif
         // Restrict the light streaks to the patch behind the car.
@@ -125,7 +129,7 @@ function shaderFor(uniforms) {
   };
 }
 
-export function bindWeather(scene,meshes,surface) {
+export function bindWeather(scene,meshes,surface,detailed=false) {
   if(surface) {
     // Damp hardpack and wet snow darken diffusely. Skip the asphalt
     // puddle mirror and its extra render pass on both absorbent surfaces.
@@ -135,7 +139,7 @@ export function bindWeather(scene,meshes,surface) {
         if(meshes[key])meshes[key].material.color.setHex(wet?0xb9c7d5:0xffffff);
       }
       if(meshes.shade)meshes.shade.material.opacity=wet?.09:.23;
-      meshes.shadows.material.opacity=wet?.12:.32;
+      if(meshes.shadows)meshes.shadows.material.opacity=wet?.12:.32;
     },setRearLights(){},economy(){},dispose(){}};
   }
   const uniforms={
@@ -148,10 +152,10 @@ export function bindWeather(scene,meshes,surface) {
   meshes.road.material.onBeforeCompile=shaderFor(uniforms);
   // Share geometry and materials with the main scene. The full Monaco
   // map also contributes the low-detail canopy and original vehicle rig.
-  const city=!!meshes.gallery;
+  const city=detailed||!!meshes.gallery;
   const reflected=new THREE.Scene();
   reflected.background=new THREE.Color(0xb3bec8);
-  const structures=[meshes.paddock,meshes.wheel,meshes.hills,meshes.city,meshes.quay,meshes.relief,meshes.pier,meshes.rampart,meshes.gallery,meshes.club].filter(Boolean);
+  const structures=[meshes.paddock,meshes.wheel,meshes.hills,meshes.city,meshes.quay,meshes.relief,meshes.pier,meshes.rampart,meshes.gallery,meshes.club,meshes.terrain,meshes.glass,meshes.timber,meshes.lights,meshes.masonry,meshes.rock].filter(Boolean);
   for(const k of ['trees','props','metal','signs','fence']) if(meshes[k])reflected.add(meshes[k].clone());
   for(const mesh of structures)reflected.add(mesh.clone());
   const removeCulling=cullScenery(reflected,reflected.children);
@@ -245,7 +249,7 @@ export function bindWeather(scene,meshes,surface) {
     }
     for(const mesh of structures)mesh.material.color.copy(meshes.props.material.color);
     if(meshes.shade)meshes.shade.material.opacity=wet ? .46 : 1;
-    meshes.shadows.material.opacity=wet ? .09 : .36;
+    if(meshes.shadows)meshes.shadows.material.opacity=wet ? .09 : .36;
     meshes.rubber.material.opacity=wet ? .67 : 1;
   }
   return {reflected,setWet,setRearLights,economy(active){period=active?48:31;},dispose(){

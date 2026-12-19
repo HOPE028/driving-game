@@ -56,12 +56,15 @@ export async function trackMenuTest(page,{touch=false}={}){
     await focused('mesa')
     await page.keyboard.press('Enter')
   }
+  assert.match(await page.textContent('#detailTrack'),/Red Mesa/)
+  await press('[data-detail="performance"]')
   await garage('mesa')
   await press('#chooseTrack')
   await focused('mesa')
   await press('#trackJumps button:text-is("Snow")')
   await focused('kelo')
   await press('[data-circuit="kelo"]')
+  await press('[data-detail="performance"]')
   await garage('kelo')
   await page.reload()
   await garage('kelo')
@@ -71,5 +74,6 @@ export async function trackMenuTest(page,{touch=false}={}){
   await page.keyboard.press('Home')
   await focused('tsukuba')
   await page.keyboard.press('Enter')
+  await press('[data-detail="performance"]')
   await garage('tsukuba')
 }

@@ -84,6 +84,7 @@ export function landmarks(b, {
   // under the shoulders makes the figures legible through the pit fence.
   function marshal(p,x,y,z,color) {
     const q=offset(p,x,z)
+    if(b.crowd)return b.crowd.marshal({...q,baseY:y},1,0)
     for(const d of sides) {
       box(q,d*.105,y+.4,0,.169,.8,.21,ink)
       web(q,d*.18,y+1.31,d*.3,y+.87,.04,.13,color)
@@ -185,7 +186,9 @@ export function landmarks(b, {
       if(p)post(p,side)
       if(i>=3 && i%3!==0)continue
       const vanSite=site(s-41,side,3,6,3.8)
-      if(vanSite)van(vanSite)
+      if(!vanSite)continue
+      if(b.crowd)b.crowd.row(vanSite,side,0,0,4.7)
+      else van(vanSite)
     }
   }
 
@@ -399,6 +402,7 @@ export function landmarks(b, {
   function spectators(s,side,bays,covered=false,gap=5) {
     const p=site(s,side,12,bays*14,gap)
     if(!p)return
+    if(b.crowd)return b.crowd.stand(p,side,-5.5,bays*14,11,covered)
     terrace(b,{point,block,panel,shadow},p,side,bays,covered)
     flags(p,side*5.55,bays,covered?(desert?17:13):11)
   }
@@ -477,11 +481,11 @@ export function landmarks(b, {
 
   reserve(frame(24,-55),28,205)
   reserve(frame(-20,-36),17,141)
-  pitLane()
+  if(!b.map)pitLane()
   scoreboard()
   if(desert) {
-    sakhirTower()
-    sailRoof()
+    if(b.map)reserve(frame(39,-173),46,46)
+    else {sakhirTower();sailRoof()}
     const wheel=frame(-36,542,.9)
     reserve(wheel,58,24)
     observationWheel(b,{point,block,shadow},wheel)
@@ -494,7 +498,7 @@ export function landmarks(b, {
   } else if(park) {
     villa()
     gantry(265,'cable')
-    overpass()
+    if(!b.map)overpass()
     gantry(3582)
     gantry(4395,'arch')
   } else {

@@ -10,7 +10,7 @@ function offset([x,y,z],a,r,h=0,s=0){
 
 // The same skeleton is used at all viewing distances. Only the number of
 // rings, the leaf margins and the small secondary branches change.
-function plant(kind,level,randomSequence){
+function plant(kind,level,randomSequence,flora){
   const near=level===0,far=level===2
   const random=randomSequence(8671+kind*13)
   const positions=[],colors=[],flex=[],botany=[],indices=[],shade=new T.Color()
@@ -252,7 +252,8 @@ function plant(kind,level,randomSequence){
     }
   }
 
-  if(kind<2)palm()
+  if(flora)flora.build(kind,level,{random,randomSequence,offset,branch,join,vertex,leaf,indices,palm})
+  else if(kind<2)palm()
   else if(kind===2)broadleaf()
   else if(kind===3)cypress()
   else blooms()
@@ -268,12 +269,14 @@ function plant(kind,level,randomSequence){
   return geometry
 }
 
-export function createGardens(scene,b,{point,block,randomSequence}){
+export function createGardens(scene,b,{point,block,randomSequence},flora){
   const random=randomSequence(7911),clock={value:0},sunTrees=[]
-  const names=['Date palms','Feather palms','Holm oaks','Italian cypresses','Geraniums']
+  const names=flora?.names??['Date palms','Feather palms','Holm oaks','Italian cypresses','Geraniums']
   const beds=names.map(name=>({name,items:[]}))
   const material=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})
+  if(flora)material.defines={LEAF_TWIG:1}
   material.onBeforeCompile=shader=>{
+    if(flora)shader.uniforms.shootMap={value:b.textures.shoot}
     shader.uniforms.gardenTime=clock
     shader.uniforms.gardenSun={value:b.sun}
     for(const key of ['wood','leaves','cutout'])shader.uniforms[key+'Map']={value:b.textures[key]}
@@ -303,6 +306,9 @@ export function createGardens(scene,b,{point,block,randomSequence}){
     `)
     shader.fragmentShader=varying+`
       uniform sampler2D woodMap,leavesMap,cutoutMap;
+      #ifdef LEAF_TWIG
+        uniform sampler2D shootMap;
+      #endif
     `+shader.fragmentShader.replace('#include <color_fragment>',`
       #include <color_fragment>
       if(leafData.z<.5){
@@ -322,6 +328,13 @@ export function createGardens(scene,b,{point,block,randomSequence}){
         diffuseColor.rgb*=.68+.83*fluting;
         diffuseColor.rgb+=vec3(.053,.048,.009)*(1.-smoothstep(.0,.064,rib));
       }
+      #ifdef LEAF_TWIG
+        if(leafData.z>3.5){
+          vec4 shoot=texture2D(shootMap,leafData.xy);
+          if(shoot.a<.35)discard;
+          diffuseColor.rgb*=clamp(.26+1.32*shoot.rgb/max(.43,shoot.a),.19,1.48);
+        }
+      #endif
     `)
   }
 
@@ -331,7 +344,7 @@ export function createGardens(scene,b,{point,block,randomSequence}){
     matrix.scale(new T.Vector3(width,height,width*(.91+.17*rng())))
     matrix.setPosition(...position)
     const color=new T.Color(.8+rng()*.35,.85+rng()*.28,.8+rng()*.31)
-    beds[k].items.push({matrix,color,level:2})
+    beds[k].items.push({matrix,color,level:flora?3:2})
   }
   function potted(position,height,width){
     place(4,position,height,width,pots)
@@ -386,10 +399,10 @@ export function createGardens(scene,b,{point,block,randomSequence}){
   function finish(){
     for(const [kind,{name,items}] of beds.entries()){
       if(!items.length)continue
-      for(let level=0;level<(kind===4?2:3);level++){
-        const geometry=plant(kind,level,randomSequence)
+      for(let level=0;level<(!flora&&kind===4?2:3);level++){
+        const geometry=plant(kind,level,randomSequence,flora)
         geometrySet.push(geometry)
-        const span=[25,70,180][level],groups=new Map()
+        const span=(flora?[37,67,112]:[25,70,180])[level],groups=new Map()
         for(const item of items){
           const m=item.matrix.elements
           const key=Math.floor(m[12]/span)+4096*Math.floor(m[14]/span)
@@ -398,7 +411,7 @@ export function createGardens(scene,b,{point,block,randomSequence}){
         }
         for(const cluster of groups.values()){
           const mesh=new T.InstancedMesh(geometry,material,cluster.length)
-          mesh.name='Monaco · '+name
+          mesh.name=(flora?.prefix??'Monaco')+' · '+name
           mesh.matrixAutoUpdate=false
           mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
           const cell={mesh,items:cluster,level}
@@ -423,13 +436,13 @@ export function createGardens(scene,b,{point,block,randomSequence}){
     material.color.setHex(wet?0xacbed2:0xffffff)
     if(!eye)return
     for(const [kind,bed] of beds.entries()){
-      const shrubs=kind===4
+      const shrubs=flora?flora.small.has(kind):kind===4
       for(const item of bed.items){
         const m=item.matrix.elements
         const d=(eye.x-m[12])**2+(eye.z-m[14])**2+(shrubs?(eye.y-m[13])**2:0)
-        const close=(shrubs?24:56)+(item.level===0?5:0)
-        const middle=(shrubs?109:164)+(item.level<=1?9:0)
-        const level=d<close*close?0:d<middle*middle?1:d<640**2?2:3
+        const close=(shrubs?flora?15:24:flora?31:56)+(item.level===0?5:0)
+        const middle=(shrubs?flora?46:109:flora?83:164)+(item.level<=1?9:0)
+        const level=d<close*close?0:d<middle*middle?1:d<(flora?(shrubs?132:423):640)**2?2:3
         if(level!==item.level){
           if(item.cells[item.level])changed.add(item.cells[item.level])
           if(item.cells[level])changed.add(item.cells[level])
@@ -449,5 +462,5 @@ export function createGardens(scene,b,{point,block,randomSequence}){
     for(const mesh of sunTrees)mesh.dispose()
     material.dispose()
   }
-  return {tree,flowers,potted,finish,update,dispose,sunTrees,material}
+  return {place,tree,flowers,potted,finish,update,dispose,sunTrees,material}
 }

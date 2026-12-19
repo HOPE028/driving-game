@@ -63,6 +63,7 @@ const always = () => true
 const picks = {
   car: isCar, lookCar: isCar,
   track: id => !!trackInfo(id), lookTrack: id => !!trackInfo(id),
+  mapDetail: value => value === 'max' || value === 'performance',
   paint: pair => Array.isArray(pair) && pair.length === 2 && isCar(pair[0]) && isPaint(pair[1]),
   rain: on => typeof on === 'boolean', contact: on => typeof on === 'boolean',
   laps: n => Number.isInteger(n) && n >= 1 && n <= 99,

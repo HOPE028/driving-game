@@ -1,6 +1,6 @@
 # Velocity
 
-[Play in a WebGL 2 browser](https://hope028.github.io/driving-game/?v=frames1). Choose a Nissan GT-R NISMO, Ferrari LaFerrari, Lamborghini Countach LPI 800-4, Lamborghini Aventador SVJ, Porsche 911 GT3 RS, Nissan Silvia S13 Drift, Subaru Impreza WRX STI, Ford F-150 Raptor SuperCab or 2022 Formula 1 car. Race your ghost, six AI drivers or up to two friends on five paved circuits and two loose-surface stages, or practice drifting at Kirisame Hills.
+[Play in a WebGL 2 browser](https://hope028.github.io/driving-game/?v=grandtour1). Choose a Nissan GT-R NISMO, Ferrari LaFerrari, Lamborghini Countach LPI 800-4, Lamborghini Aventador SVJ, Porsche 911 GT3 RS, Nissan Silvia S13 Drift, Subaru Impreza WRX STI, Ford F-150 Raptor SuperCab or 2022 Formula 1 car. Race your ghost, six AI drivers or up to two friends on five paved circuits and two loose-surface stages, or practice drifting at Kirisame Hills.
 
 ## License
 
@@ -24,13 +24,26 @@ Drag the car in the garage to orbit it, scroll to zoom, choose a paint finish an
 
 On pavement, squeeze the brakes hard at high speed and ease off as downforce falls. Each front tire can lock independently. Try turning off **Anti-lock brakes**, **Traction control** and **Countersteer assist** in **Driving settings → Assists**. With a racing wheel connected, open **Controls** (**H**) → **Bindings & calibration** and enable **Direct F1 wheel steering** for full steering travel at any speed. This also leaves slide correction to you. Press **J** to downshift or **K** to upshift by default. An early downshift can drive the engine beyond its 12,500 RPM fuel cut. The simulated clutch slips at 15,000 RPM.
 
-**Monaco.** Choose **Performance** for the original, lighter city. It’s the default. **Max Max Max** loads a separate 3D scene and sets Graphics to **Max Max Max** and Rival car detail to **Quality** in one click. The full city adds about 11 MB of [surface scans and sky photography](CREDITS.md#monaco-textures) on the first visit. It uses considerably more graphics memory. Look for fans filming from the grandstands, pedestrians under the café awnings and sunlight moving across the yachts as they rock at their moorings. In rain, each car throws up its own spray. Watch the mist clear in the tunnel and the field’s reflections return in the puddles at the exit.
+### Map detail
 
-Switch maps from **Map detail** beside Monaco in the garage, or from **Driving settings → Display → Monaco map detail** before driving. You can adjust graphics or rival detail while keeping the full city. Choosing Max Max Max again reapplies both settings. Switching to Performance restores the previous settings unless you changed them manually. The road, lap records, ghosts and multiplayer grid are shared. Each driver can choose their own detail level.
+**Performance** is the default for every course. To load a different 3D scene, choose a track and select **Max Max Max**. You can also use **Map detail** in the garage or **Driving settings → Display → Map detail** before driving. Your selection follows you to other tracks, including **Drift** at Kirisame Hills. The game loads the selected venue on demand. A first visit uses about 10–14 MB of [sky photographs and surface scans](CREDITS.md#max-map-textures), some of which are shared. If a pack fails to download, you can drive in Performance and retry from the garage.
 
-With both Monaco and Graphics on Max, the game renders above native resolution on standard displays and uses up to 2.5× pixel density on high-density screens, capped at 3840 × 2160 pixels in total and the device texture limit. With **Dynamic resolution** enabled, a sustained frame-rate drop can reduce the internal resolution. Turn on the frame-rate counter in Display to see the actual drawing size.
+Max Max Max also sets **Graphics** to **Max Max Max** and **Rival car detail** to **Quality**. You can adjust both while driving. Choosing Max Max Max again reapplies both settings. Choosing Performance restores your previous settings unless you changed them manually. Road geometry, timing, ghosts and records are shared. Each multiplayer driver can use their own detail level.
 
-Start an AI race to line up on Boulevard Albert Ier. Listen for the stands as you pass the pits and the engine echo under the hotel. Adjust the crowd with the rain and wind slider and the tunnel echo with the engine slider.
+| Map | What to look for in Max Max Max |
+| --- | --- |
+| Tsukuba Circuit | Blossom petals blowing across the hairpins, the pit crews and the wooded peaks beyond the bleachers. |
+| Monza | The old banking above the track, Italian flags along the grandstands and long shadows under the park trees. |
+| Bahrain | Sakhir tower, the observation wheel and illuminated canopies against the evening sky. |
+| Eifelring | Fans on timbered balconies, hillside camps and a castle on the ridge. |
+| Monaco | Crowds along the harbour, pedestrians under café awnings and sunlight moving across the yachts. |
+| Red Mesa | Wind pumps, balloons and sandstone arches along the gravel stage. |
+| Kelo Forest | Snow-covered firs, chimney smoke, lookout towers and a jetty on a frozen lake. |
+| Kirisame Hills | Lanterns, market stalls, pagodas and falling maple leaves around the drift loop. |
+
+With map detail and graphics both on Max, the game renders above native resolution on standard displays and uses up to 2.5× pixel density on high-density screens. The total is capped at 3840 × 2160 pixels and the device texture limit. This takes more GPU memory. With **Dynamic resolution** enabled, a sustained frame-rate drop can reduce the internal resolution. Turn on the frame-rate counter in Display to see the actual drawing size.
+
+For a wet-weather comparison, start an AI race on [Monaco](CREDITS.md#monaco-textures). Watch each car's spray clear in the tunnel and the field's reflections return in the puddles at the exit. Listen for the stands as you pass the pits and the engine echo under the hotel. Adjust the crowd with the rain and wind slider and the tunnel echo with the engine slider.
 
 **Drift mode.** Choose **Drift** in the garage to start on the 168 m donut pad at Kirisame Hills. The fictional 3.333 km loop has 19 bends and four climbs and descents. Follow the yellow arrows through either gate and use the striped inside boxes to aim for each apex. You can turn around freely. Returning to the garage restores your selected racing circuit.
 
@@ -58,7 +71,7 @@ The garage and multiplayer lobby play an original jazz loop. If your browser blo
 1. In the garage, choose **Add steering wheel**. You can also find it in the pause menu and in **Driving settings → Controls**.
 2. Scan the QR code with your phone’s camera. You can also open the address on the card, ending in `/steering`, and type the six-digit code. The code works only while the card is open.
 3. On an iPhone, add the wheel to your home screen for full screen, or choose **Use browser for now**. Android goes full screen by itself.
-4. Tap **Start**, allow motion access and hold the phone sideways. Choose how you want to drive, your car and your track, then tap **Drive**.
+4. Tap **Start**, allow motion access and hold the phone sideways. Use **Map detail** on the Mode screen to choose Performance or Max Max Max. Choose how you want to drive, your car and your track, then tap **Drive**.
 
 The phone shows these choices until you drive: mode, car, track, then a summary or the multiplayer lobby. Drag the car to turn it, and swipe or tap the arrows for the next one. The steps on the left take you back. The computer’s garage still works, and a change on either screen shows on the other. During a drive, **Pause** turns the phone’s middle screen into **Resume**, **Restart** and **Back to garage**. An online race can’t pause, so it asks before you leave.
 
@@ -184,7 +197,7 @@ The vehicle integrates at 120 Hz. At 100 km/h it covers 27.78 m per second. With
 
 The GT-R uses 600 hp and 652 Nm. The 315 km/h limit, temperature curves, aero loads, collision response and assist tuning are estimates. Eifelring, Red Mesa, Kelo Forest and Kirisame Hills use the road grade and vertical curvature in the driving model. Damage reduces power and grip. The player’s car shows localized dents, creases and paint scrapes. The direction and strength of a blow determine which surfaces move and by how much. This is a visual approximation. Ghosts and rivals keep their original shared or simplified bodywork. Replays show the current condition of your car throughout the recording. Web Audio generates each engine’s exhaust rhythm, intake roar, turbo pressure release, gear changes, tire noise and impacts. Hits pan toward the struck side, with a sharper sound at the nose and a deeper thud at the rear. Hard impacts briefly lower the engine mix. Cars, concrete, guardrails and padded barriers sound different, and sliding along them adds a scrape. Tire scrub builds under cornering load before the higher squeal of a slide. The cockpit dampens high frequencies and brings out cabin resonance. This is a game simulation, with no claim of telemetry or manufacturer validation.
 
-Rendering targets 60 FPS. In **Driving settings → Display**, **Show frame rate** displays FPS and the internal drawing resolution. **Standard** (previously Adaptive) and **Max Max Max** use up to 2.17 megapixels, except for Monaco with both settings on Max. The full city can render up to 4K. **Performance** uses up to 1.44 megapixels (1600 × 900 at 16:9) and refreshes reflections less often. Each preset still accounts for screen size and device pixel ratio.
+Rendering targets 60 FPS. In **Driving settings → Display**, **Show frame rate** displays FPS and the internal drawing resolution. **Standard** (previously Adaptive) and **Max Max Max** use up to 2.17 megapixels, except when both map detail and graphics are on Max. Those scenes can render up to 4K. **Performance** uses up to 1.44 megapixels (1600 × 900 at 16:9) and refreshes reflections less often. Each preset still accounts for screen size and device pixel ratio.
 
 **Dynamic resolution** is off by default, including for existing saves. Your chosen resolution and effects stay fixed during slow frames. On a slower device, you can enable it to let the game reduce resolution, refresh reflections less frequently and ease back on some effects under load. It restores them gradually as the frame rate recovers.
 
@@ -233,6 +246,8 @@ Run `npm test` or `node --test tests/*.test.js`. The suite covers drivetrain, dr
 
 [tests/loading.mjs](tests/loading.mjs) exports `startupRetryTest(page, url)` for a blank page. It interrupts a required game file and verifies that Reload game returns to the garage at the same URL.
 
+[tests/max-maps.mjs](tests/max-maps.mjs) exports `maxMapsTest(page)` and `maxFallbackTest(page)` for fresh desktop Playwright pages. They check switching courses through the garage, entering and leaving Drift, graphics presets, asset requests, geometry, pedestrian clearance, texture memory, and recovery after a failed download.
+
 [tests/map-detail.mjs](tests/map-detail.mjs) exports `mapDetailTest(page)` for a fresh garage. It checks that Performance skips the Max modules and textures, that Max loads the full scene and applies the graphics preset, and that switching back restores the lighter map. It also checks the driving resolution, saved settings, a rainy start followed by clear skies, crowd seating, pedestrian clearance and the motion of the boats and their passengers.
 
 ### WebGL performance
@@ -256,7 +271,7 @@ node tests/webgl.mjs --track drift --minutes 33
 
 Use `--opponents` with one or two comma-separated indices from [cars.js](cars.js) for a [networked race](MULTIPLAYER.md#measuring-frame-rate). The measured driver hosts unless you add `--guest`. Use `--contact` for collisions. AI and Drift use separate modes.
 
-The [timed drives](tests/endurance.mjs) use a 1920 × 1080 viewport, maximum graphics and Quality rivals. Monaco defaults to the full city at 2880 × 1620. Use `--map-detail performance` to test the other Monaco map at 1920 × 1080 with the same graphics and rival settings. The test logs frame times, stalls and resource counts every 30 seconds. It compares early and late windows and fails on unexpected quality changes or a sustained slowdown. A per-lap report highlights 200-metre sections that repeatedly run below 59 FPS. Drift keeps spinning on the pad to exercise smoke, skid buffers and the 15-minute replay rollover. See [playtest results](PLAYTEST.md) for measurements and limitations.
+The [timed drives](tests/endurance.mjs) use a 1920 × 1080 viewport, maximum graphics and Quality rivals. All courses default to the Max scene at 2880 × 1620 in this test. Use `--map-detail performance` to test the lighter scene at 1920 × 1080 with the same graphics and rival settings. The test logs frame times, stalls and resource counts every 30 seconds. It compares early and late windows and fails on unexpected quality changes or a sustained slowdown. A per-lap report highlights 200-metre sections that repeatedly run below 59 FPS. Drift keeps spinning on the pad to exercise smoke, skid buffers and the 15-minute replay rollover. See [playtest results](PLAYTEST.md) for measurements and limitations.
 
 After the drive, `pausedFps` measures browser callbacks for two seconds with rendering paused. The optional `--gpu` flag times every 30th frame with WebGL timer queries when available. The log shows `gpu: null` on unsupported devices. Leave it off for ordinary comparisons because queries can affect timings.
 

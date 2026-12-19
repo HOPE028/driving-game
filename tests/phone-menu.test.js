@@ -35,10 +35,10 @@ function garage(extra = {}) {
 }
 
 test('the menu accepts only known choices', () => {
-  for (const [name, value] of [['car', 'r35'], ['track', 'monaco'], ['paint', ['f1', 6]], ['rain', true], ['laps', 99], ['difficulty', 'pro'],
+  for (const [name, value] of [['car', 'r35'], ['track', 'monaco'], ['mapDetail', 'max'], ['mapDetail', 'performance'], ['paint', ['f1', 6]], ['rain', true], ['laps', 99], ['difficulty', 'pro'],
     ['go', ['drift', 's13']], ['join', ['012345', 'r35']], ['create', 'r35'], ['resume']])
     assert.deepEqual(menuAction({ do: name, value }), [name, value])
-  for (const [name, value] of [['car', 'toString'], ['track', 'drift2'], ['paint', ['f1', 7]], ['paint', ['f1', '0']], ['rain', 1], ['laps', 0], ['laps', 2.5], ['laps', 100],
+  for (const [name, value] of [['car', 'toString'], ['track', 'drift2'], ['mapDetail', 'other'], ['mapDetail', 1], ['paint', ['f1', 7]], ['paint', ['f1', '0']], ['rain', 1], ['laps', 0], ['laps', 2.5], ['laps', 100],
     ['difficulty', 'x'], ['go', 'solo'], ['go', ['solo', 'x']], ['join', ['12345', 'r35']], ['create', null], ['constructor', 1], ['__proto__', 1], [{}, 1], [undefined, 1]])
     assert.equal(menuAction({ do: name, value }), null, String(name))
 })
@@ -140,4 +140,27 @@ test('every car has a small phone copy that keeps its credit', () => {
     for (const key of ['author', 'license', 'source', 'title']) assert.equal(copy.asset.extras[key], source.asset.extras[key], `${id} ${key}`)
     assert.ok(copy.materials.some(material => material.name === 'Paint'), id + ' paint')
   }
+})
+
+test('a phone can choose map detail before driving, including during car loading', async () => {
+  const { game, log, pick, menu, loaded } = garage({
+    async setTrack(id, detail) {
+      log.push([id, detail])
+      this.now.track = id
+      this.now.mapDetail = detail
+    },
+  })
+  game.now.mapDetail = 'performance'
+  pick('car', 'f1')
+  pick('mapDetail', 'max')
+  pick('track', 'bahrain')
+  assert.equal(menu.describe().mapDetail, 'max')
+  await loaded()
+  assert.deepEqual(log, ['load f1', ['bahrain', 'max']])
+  pick('mapDetail', 'performance')
+  await tick()
+  assert.deepEqual(log.at(-1), ['bahrain', 'performance'])
+  game.lobby = true
+  pick('mapDetail', 'max')
+  assert.equal(menu.describe().mapDetail, 'performance')
 })

@@ -261,6 +261,10 @@ export class Race{
         await new Promise(resolve=>setTimeout(resolve,400*3**attempt))
         continue
       }
+      // Fetch models in parallel with the guest's scenery. Warm the lights
+      // and weather against the host's course once it has finished loading.
+      try{await this.net.lobby.trackLoad}
+      catch(error){view.dispose();throw error}
       // A replacement may now occupy this seat.
       if(this.rivals.get(seat)!==rival){view.dispose();return}
       rival.car=new Rival(view,rival.spec,rival.color)

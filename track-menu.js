@@ -76,6 +76,17 @@ export function setupTracks(select){
   }
 }
 
+export function previewTrack(id){
+  const svg=el('mapLoading').querySelector('svg')
+  const info=id===driftCourse.id?driftCourse:trackInfo(id)
+  el('mapLoadingName').textContent=info.name
+  if(id===driftCourse.id)return outline(svg,layoutFor(id))
+  const route=el('route-'+id)
+  svg.style.setProperty('--metre',route.ownerSVGElement.style.getPropertyValue('--metre'))
+  svg.setAttribute('viewBox',route.ownerSVGElement.getAttribute('viewBox'))
+  svg.querySelector('path').setAttribute('d',route.getAttribute('d'))
+}
+
 export function displayTrack(track){
   const practice=track.id===driftCourse.id
   const info=practice?driftCourse:trackInfo(track.id)

@@ -83,6 +83,10 @@ export class WheelMenu {
             <dl><dt>Track</dt><dd><b data-p="roomTrack"></b></dd><dt>Laps</dt><dd>${stepper}</dd><dt>Contact</dt><dd>${contact}<b data-p="contact"></b></dd></dl>
           </div>
         </section>
+        <footer class="pDetail" hidden>
+          <span>Map detail</span>
+          ${choices('mapDetail', [['performance', 'Performance'], ['max', 'Max Max Max']])}
+        </footer>
         <p class="pNote" role="status"></p>
       </div>
       <button class="pLeave">Leave lobby</button>
@@ -92,7 +96,7 @@ export class WheelMenu {
     this.labels = all('[data-p]')
     this.groups = all('[data-choice]')
     const one = selector => root.querySelector(selector)
-    this.parts = { rail: one('.pRail'), card: one('.pCard'), note: one('.pNote'), go: one('.pGo'), leave: one('.pLeave'), map: one('.pMap'), dot: one('.pDot'), drivers: one('.pDrivers'), enter: one('.pEnter'), room: one('.pRoom'), code: one('.pCode') }
+    this.parts = { detail: one('.pDetail'), rail: one('.pRail'), card: one('.pCard'), note: one('.pNote'), go: one('.pGo'), leave: one('.pLeave'), map: one('.pMap'), dot: one('.pDot'), drivers: one('.pDrivers'), enter: one('.pEnter'), room: one('.pRoom'), code: one('.pCode') }
     root.addEventListener('click', event => this.click(event))
     root.addEventListener('contextmenu', event => event.preventDefault())
     this.swipes()
@@ -115,7 +119,7 @@ export class WheelMenu {
       this.step = 'lobby'
     }
     // That car didn't load. Go back to choosing one, away from Drive.
-    if (menu.error && menu.error !== before?.error) {
+    if (menu.error && !menu.mapError && menu.error !== before?.error) {
       this.look.car = menu.car
       this.browsed.car = false
       if (!this.room) this.step = 'car'
@@ -195,8 +199,8 @@ export class WheelMenu {
       this.pick('paint', [this.look.car, Number(paint)])
     } else if (set) {
       const { choice } = button.parentNode.dataset
-      const value = choice === 'difficulty' ? set : set === 'true'
-      if (choice === 'rain') this.menu.rain = value
+      const value = choice === 'difficulty' || choice === 'mapDetail' ? set : set === 'true'
+      if (choice === 'rain' || choice === 'mapDetail') this.menu[choice] = value
       else if (this.room) this.room.contact = value
       else this.menu.ai[choice === 'difficulty' ? 0 : 2] = value
       this.pick(choice, value)
@@ -300,7 +304,8 @@ export class WheelMenu {
     }
 
     const [difficulty, aiLaps, aiContact] = menu?.ai ?? ['normal', 3, false]
-    const now = { rain: menu?.rain, difficulty, contact: room ? room.contact : aiContact }
+    parts.detail.hidden = step !== 'mode' || !menu?.mapDetail
+    const now = { rain: menu?.rain, mapDetail: menu?.mapDetail, difficulty, contact: room ? room.contact : aiContact }
     for (const group of this.groups) for (const b of group.children) b.setAttribute('aria-pressed', b.dataset.set === String(now[group.dataset.choice]))
     this.say('laps', String((room ? room.laps : aiLaps) ?? '–'))
     for (const node of root.querySelectorAll('[data-ai]')) node.hidden = kind !== 'ai'
@@ -356,6 +361,7 @@ export class WheelMenu {
     leave.hidden = !room
     const text = !live ? 'Looking for your computer. Keep Velocity open on it.' : !menu ? 'Connecting'
       : room ? room.error || room.text : menu.lobby?.error && step === 'lobby' && !waiting ? menu.lobby.error
+      : menu.mapError ? 'Max unavailable. Using Performance.'
       : menu.error || (menu.busy && step !== 'mode' ? 'Loading on your computer' : '')
     if (note.textContent !== text) note.textContent = text
     note.classList.toggle('bad', !live || !!(room ? room.error : menu?.error || step === 'lobby' && menu?.lobby?.error && !waiting))

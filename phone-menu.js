@@ -24,7 +24,7 @@ export class PhoneMenu {
     } else if (name === 'go') want.go = { kind: value[0], car: value[1] }
     else if (name === 'join') want.go = { kind: 'join', code: value[0], car: value[1] }
     else if (name === 'create') want.go = { kind: 'create', car: value }
-    else if (name === 'car' || name === 'track' || name === 'rain') want[name] = value
+    else if (name === 'car' || name === 'track' || name === 'mapDetail' || name === 'rain') want[name] = value
     this.settle()
   }
   get busy() { return !!this.working || Object.keys(this.want).length > 0 }
@@ -41,11 +41,15 @@ export class PhoneMenu {
           delete want.car
           await game.setCar(id)
           this.loadingCar = null
-        } else if (want.track !== undefined) {
-          const id = this.loadingTrack = want.track
+        } else if (want.track !== undefined || want.mapDetail !== undefined) {
+          // A phone may change both while a car is loading. Build once
+          // and acknowledge the actual detail, including a texture fallback.
+          const id = this.loadingTrack = want.track ?? game.describe().track
+          const detail = this.loadingDetail = want.mapDetail
           delete want.track
-          await game.setTrack(id)
-          this.loadingTrack = null
+          delete want.mapDetail
+          await game.setTrack(id, detail)
+          this.loadingTrack = this.loadingDetail = null
         } else if (want.rain !== undefined) {
           const on = want.rain
           delete want.rain
@@ -61,7 +65,7 @@ export class PhoneMenu {
       }
     } finally {
       this.working = false
-      this.loadingCar = this.loadingTrack = null
+      this.loadingCar = this.loadingTrack = this.loadingDetail = null
       this.next = 0
     }
   }
@@ -71,6 +75,7 @@ export class PhoneMenu {
       ...now,
       car: want.car ?? this.loadingCar ?? now.car,
       track: want.track ?? this.loadingTrack ?? now.track,
+      mapDetail: want.mapDetail ?? this.loadingDetail ?? now.mapDetail,
       rain: want.rain ?? now.rain,
       going: want.go?.kind ?? '',
       busy: +(this.busy || game.loading),

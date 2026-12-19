@@ -50,7 +50,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
 <link rel="stylesheet" href="car-menu.css?v=gallery1">
 <link rel="stylesheet" href="controls.css?v=formula2">
 <link rel="stylesheet" href="race-menu.css?v=combined1">
-<link rel="stylesheet" href="tracks.css?v=monaco2">
+<link rel="stylesheet" href="tracks.css?v=grandtour1">
 <link rel="stylesheet" href="replay.css?v=combined1">
 <link rel="stylesheet" href="pace.css?v=wheel1">
 <link rel="stylesheet" href="ai-race.css?v=wheel1">
@@ -61,24 +61,24 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
 {"imports":{
   "three":"./vendor/three.module.min.js",
   "./reflections.js":"./reflections.js?v=pits1",
-  "./phone-menu.js":"./phone-menu.js?v=pits1",
+  "./phone-menu.js":"./phone-menu.js?v=grandtour1",
   "./finishes.js":"./finishes.js?v=pits1",
   "./track-art.js":"./track-art.js?v=pits1",
   "./phone-wheel.js":"./phone-wheel.js?v=pits1",
   "./wheel-card.js":"./wheel-card.js?v=wheel1",
-  "./wheel-protocol.js":"./wheel-protocol.js?v=pits1",
+  "./wheel-protocol.js":"./wheel-protocol.js?v=grandtour1",
   "./wheel-tilt.js":"./wheel-tilt.js?v=wheel1",
   "./vendor/qrcode.mjs":"./vendor/qrcode.mjs?v=wheel1",
-  "./graphics.js":"./graphics.js?v=riviera1",
+  "./graphics.js":"./graphics.js?v=grandtour1",
   "./standings.js":"./standings.js?v=circuits1",
   "./rival-motion.js":"./rival-motion.js?v=combined1",
-  "./race.js":"./race.js?v=frames1",
+  "./race.js":"./race.js?v=grandtour1",
   "./rival-detail.js":"./rival-detail.js?v=detail1",
   "./race-menu.js":"./race-menu.js?v=pits1",
   "./race-relay.js":"./race-relay.js?v=circuits1",
   "./race-link.js":"./race-link.js?v=frames1",
-  "./multiplayer.js":"./multiplayer.js?v=frames1",
-  "./wet-weather.js":"./wet-weather.js?v=frames1",
+  "./multiplayer.js":"./multiplayer.js?v=grandtour1",
+  "./wet-weather.js":"./wet-weather.js?v=grandtour1",
   "./cars.js":"./cars.js?v=formula2",
   "./car-menu.js":"./car-menu.js?v=pits1",
   "./garage-stats.js":"./garage-stats.js?v=garage1",
@@ -110,8 +110,8 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./optics.js":"./optics.js?v=riviera1",
   "./scenery.js":"./scenery.js?v=frames1",
   "./scenery-culling.js":"./scenery-culling.js?v=frames1",
-  "./circuit.js":"./circuit.js?v=frames1",
-  "./effects.js":"./effects.js?v=frames1",
+  "./circuit.js":"./circuit.js?v=grandtour1",
+  "./effects.js":"./effects.js?v=grandtour1",
   "./sun-glints.js":"./sun-glints.js?v=frames1",
   "./surface-audio.js":"./surface-audio.js?v=mesa1",
   "./impact-audio.js":"./impact-audio.js?v=mixer1",
@@ -124,18 +124,18 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./physics.js":"./physics.js?v=wheel1",
   "./session.js":"./session.js?v=formula2",
   "./drift-layout.js":"./drift-layout.js?v=drift3",
-  "./drift-scenery.js":"./drift-scenery.js?v=drift1",
+  "./drift-scenery.js":"./drift-scenery.js?v=grandtour1",
   "./driving.js":"./driving.js?v=wheel3",
-  "./landmarks.js":"./landmarks.js?v=combined1",
+  "./landmarks.js":"./landmarks.js?v=grandtour1",
   "./stages.js":"./stages.js?v=mesa1",
   "./stage-surfaces.js":"./stage-surfaces.js?v=stages3",
-  "./stage-road.js":"./stage-road.js?v=mesa1",
-  "./stage-landscape.js":"./stage-landscape.js?v=mesa1",
+  "./stage-road.js":"./stage-road.js?v=grandtour1",
+  "./stage-landscape.js":"./stage-landscape.js?v=grandtour1",
   "./stage-gravel.js":"./stage-gravel.js?v=frames1",
   "./aggregate.js":"./aggregate.js?v=stages3",
   "./routes.js":"./routes.js?v=monaco1",
-  "./tracks.js":"./tracks.js?v=mesa1",
-  "./track-menu.js":"./track-menu.js?v=pits1",
+  "./tracks.js":"./tracks.js?v=grandtour1",
+  "./track-menu.js":"./track-menu.js?v=grandtour1",
   "./lap-records.js":"./lap-records.js?v=circuits1",
   "./layout.js":"./layout.js?v=mesa1",
   "./controls.js":"./controls.js?v=formula2",
@@ -150,31 +150,46 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./driving-line-plan.js":"./driving-line-plan.js?v=stages2",
   "./race-contact.js":"./race-contact.js?v=rivals2",
   "./vehicle-contact.js":"./vehicle-contact.js?v=formula2",
-  "./monaco-spray.js":"./monaco-spray.js?v=frames1",
-  "./monaco-max.js":"./monaco-max.js?v=frames1",
-  "./monaco-textures.js":"./monaco-textures.js?v=riviera1",
-  "./monaco-spectators.js":"./monaco-spectators.js?v=riviera2",
+  "./monaco-spray.js":"./monaco-spray.js?v=grandtour1",
+  "./max-circuits.js":"./max-circuits.js?v=grandtour1",
+  "./max-common.js":"./max-common.js?v=grandtour1",
+  "./max-eifel.js":"./max-eifel.js?v=grandtour1",
+  "./max-kirisame.js":"./max-kirisame.js?v=grandtour1",
+  "./max-landscape.js":"./max-landscape.js?v=grandtour1",
+  "./max-leaves.js":"./max-leaves.js?v=grandtour1",
+  "./max-life.js":"./max-life.js?v=grandtour1",
+  "./max-maps.js":"./max-maps.js?v=grandtour1",
+  "./max-paddock.js":"./max-paddock.js?v=grandtour1",
+  "./max-plants.js":"./max-plants.js?v=grandtour1",
+  "./max-stages.js":"./max-stages.js?v=grandtour1",
+  "./max-structures.js":"./max-structures.js?v=grandtour1",
+  "./max-surfaces.js":"./max-surfaces.js?v=grandtour1",
+  "./max-textures.js":"./max-textures.js?v=grandtour1",
+  "./max-verges.js":"./max-verges.js?v=grandtour1",
+  "./monaco-max.js":"./monaco-max.js?v=grandtour1",
+  "./monaco-textures.js":"./monaco-textures.js?v=grandtour1",
+  "./monaco-spectators.js":"./monaco-spectators.js?v=grandtour1",
   "./monaco-yachts.js":"./monaco-yachts.js?v=frames1",
   "./monaco-water.js":"./monaco-water.js?v=frames1",
   "./monaco-post.js":"./monaco-post.js?v=riviera1",
   "./monaco-hills.js":"./monaco-hills.js?v=riviera1",
   "./monaco-portier.js":"./monaco-portier.js?v=riviera2",
-  "./monaco-surfaces.js":"./monaco-surfaces.js?v=riviera2",
-  "./monaco-reflections.js":"./monaco-reflections.js?v=frames1",
-  "./monaco-light.js":"./monaco-light.js?v=frames1",
+  "./monaco-surfaces.js":"./monaco-surfaces.js?v=grandtour1",
+  "./monaco-reflections.js":"./monaco-reflections.js?v=grandtour1",
+  "./monaco-light.js":"./monaco-light.js?v=grandtour1",
   "./monaco-architecture.js":"./monaco-architecture.js?v=riviera2",
-  "./monaco-gardens.js":"./monaco-gardens.js?v=frames1",
+  "./monaco-gardens.js":"./monaco-gardens.js?v=grandtour1",
   "./monaco.js":"./monaco.js?v=monaco1",
   "./monaco-scenery.js":"./monaco-scenery.js?v=frames1",
   "./monaco-city.js":"./monaco-city.js?v=riviera2",
-  "./monaco-crowd.js":"./monaco-crowd.js?v=frames1",
+  "./monaco-crowd.js":"./monaco-crowd.js?v=grandtour1",
   "./monaco-harbour.js":"./monaco-harbour.js?v=riviera1",
-  "./monaco-audio.js":"./monaco-audio.js?v=monaco1",
+  "./monaco-audio.js":"./monaco-audio.js?v=grandtour1",
   "./eifel.js":"./eifel.js?v=monaco1",
-  "./eifel-scenery.js":"./eifel-scenery.js?v=combined1",
+  "./eifel-scenery.js":"./eifel-scenery.js?v=grandtour1",
   "./ai-drivers.js":"./ai-drivers.js?v=formula2",
   "./ai-race.js":"./ai-race.js?v=rivals2",
-  "./ai-view.js":"./ai-view.js?v=riviera5",
+  "./ai-view.js":"./ai-view.js?v=grandtour1",
   "./cameras.js":"./cameras.js?v=mirrors1",
   "./observation-wheel.js":"./observation-wheel.js?v=combined1",
   "./replay-controls.js":"./replay-controls.js?v=drift1",
@@ -229,8 +244,8 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
 <div id="loading">
   <div class="brand"><i></i>VELOCITY</div>
   <div id="mapLoading" hidden>
-    <svg class="trackPreview" aria-hidden="true"><use href="#route-monaco"/></svg>
-    <strong>Monaco</strong>
+    <svg class="trackPreview" aria-hidden="true"><path id="loadingRoute" pathLength="100"/><use class="lapTrace" href="#loadingRoute"/></svg>
+    <strong id="mapLoadingName"></strong>
     <span id="mapLoadingDetail"></span>
   </div>
   <div class="loadPanel">
@@ -331,7 +346,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
       <span class="course"><span><i class="flag"></i><span data-track-name>Tsukuba Circuit</span></span><small id="trackDetail"></small></span>
       <svg class="selectArrow" aria-hidden="true"><use href="#go"/></svg>
     </button>
-    <button id="chooseDetail" data-open="detail" aria-haspopup="dialog" hidden>
+    <button id="chooseDetail" data-open="detail" aria-haspopup="dialog">
       <span>Map detail<strong id="detailName"></strong></span>
       <svg class="selectArrow" aria-hidden="true"><use href="#go"/></svg>
     </button>
@@ -531,7 +546,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
     <div id="trackOptions"></div>
   </section>
   <section id="detailPanel" hidden>
-    <div class="small"><i class="flag" data-track="monaco"></i> Monaco &nbsp;·&nbsp; Monte Carlo</div>
+    <div class="small"><i id="detailFlag" class="flag"></i><span id="detailTrack"></span></div>
     <h2>Choose map detail</h2>
     <div class="detailOptions">
       <button data-detail="performance" aria-pressed="true">
@@ -542,10 +557,10 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
       <button data-detail="max" aria-pressed="false">
         <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M4 34V15l9-4v23M13 18l12-5v21M25 19l10 4v11M7 19v2m0 3v2m0 3v2m10-11h4m-4 5h4m-4 5h4m8-4h2m-2 4h2M2 34h36M31 3l1.8 4.2L37 9l-4.2 1.8L31 15l-1.8-4.2L25 9l4.2-1.8Z"/></svg>
         <strong>Max Max Max</strong>
-        <span>Load the full 3D city and set graphics and rival cars to maximum. Uses more memory and may lower frame rate.</span>
+        <span id="detailPreview"></span>
       </button>
     </div>
-    <p>Same circuit and lap records. Change this anytime in the garage.</p>
+    <p>Your choice also applies to Drift mode. Lap records stay the same. Max uses more memory and may lower frame rate.</p>
   </section>
   <section id="aiPanel" hidden>
     <div class="small"><span data-track-name>Tsukuba Circuit</span> · <span id="aiWeather"></span></div>
@@ -715,11 +730,11 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
         <label>Look around<select id="lookAroundMode" aria-describedby="lookAroundHelp"><option value="hold">Hold</option><option value="toggle">Toggle</option></select></label>
         <p id="lookAroundHelp"></p>
         <label>Graphics<select id="graphics" aria-describedby="graphicsHelp"><option value="adaptive">Standard</option><option value="performance">Performance</option><option value="max">Max Max Max</option></select></label>
-        <p id="graphicsHelp">Performance lowers resolution and refreshes reflections less often. Max Max Max raises resolution in the full Monaco city and adds loose stones on Red Mesa.</p>
+        <p id="graphicsHelp">Performance lowers resolution and refreshes reflections less often. Max Max Max raises resolution on detailed maps and adds loose stones on Red Mesa.</p>
         <label>Dynamic resolution<input type="checkbox" id="dynamicResolution" aria-describedby="resolutionHelp"></label>
         <p id="resolutionHelp">Allow the game to reduce resolution and some effects when the frame rate drops. Leave off to keep your chosen quality.</p>
-        <label>Monaco map detail<select id="mapDetail" aria-describedby="mapDetailHelp"><option value="performance">Performance</option><option value="max">Max Max Max</option></select></label>
-        <p id="mapDetailHelp">Choose Max Max Max in the garage to load the full city and maximize graphics and rival detail. You can still adjust either setting while driving.</p>
+        <label>Map detail<select id="mapDetail" aria-describedby="mapDetailHelp"><option value="performance">Performance</option><option value="max">Max Max Max</option></select></label>
+        <p id="mapDetailHelp">Max Max Max loads detailed scenery for every track, including Kirisame Hills in Drift mode. It also maximizes graphics and rival detail. You can adjust both while driving.</p>
         <label>Rival car detail<select id="rivalDetail" aria-describedby="rivalDetailHelp"><option value="performance">Performance</option><option value="balanced" selected>Balanced</option><option value="quality">Quality</option></select></label>
         <p id="rivalDetailHelp">In AI Race and Multiplayer, Quality keeps visible cars at full detail. Balanced simplifies distant cars. Performance does so sooner.</p>
         <label>In-car apps and music<input type="checkbox" id="carplayEnabled" aria-describedby="carplayHelp"></label>
@@ -763,11 +778,11 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
     <p><a href="https://sketchfab.com/3d-models/2006-subaru-impreza-wrx-sti-d2a7a11fec074476a797fec81ac4b0e8" target="_blank" rel="noopener">2006 Subaru Impreza WRX STI</a> by iammoney45, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Rescaled with animated wheels, brakes, cockpit, paint, lamps and damage.</p>
     <p><a href="https://sketchfab.com/3d-models/ford-raptor-2017-890b926aea88487c9c72baae844ae736" target="_blank" rel="noopener">Ford Raptor 2017</a> by Samantha Smith, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Velocity scaled the F-150 Raptor SuperCab, assigned finishes and added working wheels, lights, mirrors, instruments, plates and damage.</p>
     <p><a href="https://sketchfab.com/3d-models/formula-1-2022-car-65dcd974798f4f03be5cdf4f79e228d8" target="_blank" rel="noopener">Formula 1 2022 Car</a> by Luis Adrian V. (luis.adrian.villagrana), <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Velocity scaled and rigged the single-seater and added paint, markings, a helmeted driver, live instruments, mirrors, lights and damage.</p>
-    <p>The circuits include interpretations of Tsukuba Course 2000, Monza, Monaco and Bahrain. Monaco’s Max Max Max sky and surface scans come from <a href="https://polyhaven.com/license" target="_blank" rel="noopener">Poly Haven (CC0)</a>. Eifelring is an original layout inspired by the Nürburgring Nordschleife. Built with Blender and Three.js.</p>
+    <p>The circuits include interpretations of Tsukuba Course 2000, Monza, Monaco and Bahrain. Sky photographs and surface scans for the Max Max Max maps come from <a href="https://polyhaven.com/license" target="_blank" rel="noopener">Poly Haven (CC0)</a>. Eifelring is an original layout inspired by the Nürburgring Nordschleife. Built with Blender and Three.js.</p>
     <a href="CREDITS.md" target="_blank">Full credits and technical references</a>
   </section>
 </dialog>
-<script type="module" src="main.js?v=frames1" id="gameModule"></script>
+<script type="module" src="main.js?v=grandtour1" id="gameModule"></script>
 <script>
 // A failed static import prevents main.js from running its own startup handler.
 document.getElementById('gameModule').addEventListener('error',()=>{

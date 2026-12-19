@@ -88,9 +88,11 @@ export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',ra
   if(!drift){
     await page.click('#chooseTrack')
     await page.click('[data-circuit="'+trackId+'"]')
-    if(trackId==='monaco')await page.click('[data-detail="'+mapDetail+'"]')
-    await ready()
+  }else{
+    await page.click('#chooseDetail')
   }
+  await page.click('[data-detail="'+mapDetail+'"]')
+  await ready()
   if(car){
     await page.click('#cars')
     await page.locator('#carOptions [data-car]').nth(car).click()

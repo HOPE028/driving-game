@@ -119,6 +119,7 @@ export function sunDirection(trackId) {
 
 export function atmosphere(scene,trackId='tsukuba',photograph=null) {
   const light=conditions[trackId]??conditions.tsukuba
+  const skyPhoto=photograph?.userData??{}
   const {panorama,maxY}=photograph?{panorama:null,maxY:-1}:horizonTexture(trackId)
   const uniforms={
     noisemap:{value:cloudTexture()},wet:{value:0},ridges:{value:panorama},
@@ -126,7 +127,9 @@ export function atmosphere(scene,trackId='tsukuba',photograph=null) {
     maxY:{value:maxY},horizon:{value:new T.Color(light.horizon)},
     zenith:{value:new T.Color(light.zenith)},rays:{value:new T.Color(light.rays)},
     sunDir:{value:sunDirection(trackId)},
-    cover:{value:light.cover}, photograph:{value:photograph},skyTime:{value:0}
+    cover:{value:light.cover}, photograph:{value:photograph},skyTime:{value:0},
+    skyTone:{value:new T.Vector3(...(skyPhoto?.balance??[.93,1.11,1.24]))},
+    skyFloor:{value:skyPhoto?.floor??.048},sunHeight:{value:skyPhoto?.sunHeight??0}
   }
   const sky=new T.Mesh(new T.SphereGeometry(850,48,24),new T.ShaderMaterial({
     defines:photograph?{PHOTOGRAPHIC_SKY:1}:{},
@@ -141,7 +144,8 @@ export function atmosphere(scene,trackId='tsukuba',photograph=null) {
     uniform sampler2D noisemap, ridges;
     #ifdef PHOTOGRAPHIC_SKY
       uniform sampler2D photograph;
-      uniform float skyTime;
+      uniform float skyTime,skyFloor,sunHeight;
+      uniform vec3 skyTone;
     #endif
     uniform float wet,maxY,cover;
     uniform bool valley;
@@ -163,9 +167,17 @@ export function atmosphere(scene,trackId='tsukuba',photograph=null) {
       #ifdef PHOTOGRAPHIC_SKY
       // Rotate the panorama to the actual shadow direction. Hide the
       // original terrain below the haze and retain the local ridgelines.
-      float u=.59985+(atan(d.x,-d.z)-atan(sunDir.x,-sunDir.z))*.15915494;
+      float az=(atan(d.x,-d.z)-atan(sunDir.x,-sunDir.z))*.15915494;
+      float u=.59985+az;
       float v=asin(clamp(t,0.,1.))*.628;
-      vec3 photo=textureLod(photograph,vec2(u,max(.048,v)),.1).rgb;
+      // Low-sun photos include a strip of local buildings and trees.
+      // Reproject the clear hemisphere and align the solar elevation.
+      if(sunHeight>0.){
+        float y=asin(sunDir.y)*.628;
+        v=mix(v*sunHeight/y,sunHeight+(v-y)*(1.-sunHeight)/(1.-y),step(y,v));
+      }
+      float skyV=skyFloor>.1?skyFloor+v*(1.-skyFloor):max(skyFloor,v);
+      vec3 photo=textureLod(photograph,vec2(u,skyV),.1).rgb;
       vec3 col;
       if(wet>.5){
         // Pull a lower deck of moving cloud across the photographed sky.
@@ -178,7 +190,14 @@ export function atmosphere(scene,trackId='tsukuba',photograph=null) {
           smoothstep(.18,1.69,cloud*.69+light*.73));
         col=mix(lo,storm,smoothstep(.0,.32,t));
       }else{
-        photo*=vec3(.93,1.11,1.24);
+        photo*=skyTone;
+        if(skyFloor>.5){
+          vec2 air=d.xz*vec2(2.62,6.34)/(.15+t)+vec2(.007,.003)*skyTime;
+          float vapour=fbm(air+vec2(n(air),n(air*.75))*.76);
+          float edge=smoothstep(.49,.76,vapour)*smoothstep(.02,.23,t);
+          vec3 cirrus=mix(vec3(1.18,.75,.41),vec3(.37,.286,.32),smoothstep(.43,.83,vapour));
+          photo=mix(photo,cirrus,edge*.64);
+        }
         photo+=rays*(.14*pow(sun,9.)+.68*pow(sun,150.)+4.*pow(sun,2200.));
         col=mix(lo,photo,smoothstep(.062,.166,t));
       }
@@ -274,7 +293,7 @@ export function atmosphere(scene,trackId='tsukuba',photograph=null) {
     set(wet){
       uniforms.wet.value=+wet;rain.visible=wet
       scene.fog=photograph
-        ?new T.FogExp2(wet?0x92a2b1:0x98b4c8,wet?.00218:.00131)
+        ?new T.FogExp2(wet?0x92a2b1:skyPhoto.fog??0x98b4c8,wet?.00218:skyPhoto.density??.00131)
         :new T.FogExp2(wet?0xabbaca:light.horizon,wet?.0057:light.fog)
       sun.color.setHex(wet?0xe7eef9:light.sun)
       hemi.groundColor.setHex(wet?0x959eab:light.ambient)

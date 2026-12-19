@@ -51,8 +51,11 @@ function gates(b,{block,panel,grandstand}){
       block(b,p,x,2.15,0,2.03,4.4,2.08,ink)
       block(b,p,x,4.42,0,2.1,.27,2.18,gold)
       block(b,p,x,11.67,0,2.4,.46,2.54,orange)
-      block(b,p,x,14.4,0,.12,5.64,.12,ink)
-      panel(b,'flag',p,x+1.85,16,.5,3.9,2.45,.26)
+      if(b.crowd)b.crowd.flag(p,x,15.24,0)
+      else{
+        block(b,p,x,14.4,0,.12,5.64,.12,ink)
+        panel(b,'flag',p,x+1.85,16,.5,3.9,2.45,.26)
+      }
     }
     block(b,p,0,9,0,47,4.84,1.08,ink,true)
     block(b,p,0,6.47,0,49,.42,1.64,orange)
@@ -153,6 +156,7 @@ function hills(b,{point,randomSequence}){
         const uv=[u+.004,.004,u+.246,.998]
         const light=.72+random()*.48,angle=random()*Math.PI
         const dx=r*Math.cos(angle),dz=r*Math.sin(angle)
+        if(b.plant){b.plant([tx,ty,tz],Math.round(u*4),h,r/h,false,offset);continue}
         for(const [x,z] of [[dx,dz],[-dz,dx]]){
           b.trees.quad([tx-x,ty,tz-z],[tx+x,ty,tz+z],[tx+x,ty+h,tz+z],[tx-x,ty+h,tz-z],
             0xffffff,uv,light)

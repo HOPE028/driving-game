@@ -22,8 +22,8 @@ const {values}=parseArgs({options:{
 const {track:trackId,ai,rain,guest,contact,'map-detail':mapDetail='max'}=values
 const car=Number(values.car),windows=Number(values.minutes)*2
 assert.ok(trackInfo(trackId)||trackId==='drift','Use a layout ID from tracks.js')
-assert.ok(values['map-detail']===undefined||trackId==='monaco'&&['max','performance'].includes(mapDetail),
-  'Use --map-detail max or --map-detail performance with --track monaco')
+assert.ok(['max','performance'].includes(mapDetail),
+  'Use --map-detail max or --map-detail performance')
 assert.ok(CARS[car] && Number.isInteger(car),'Use a car index from cars.js')
 assert.ok(Number.isInteger(windows)&&windows>=6,'Run at least three minutes in 30-second increments')
 const opponents=values.opponents?.split(',').map(value=>{
@@ -79,12 +79,12 @@ try{
     await run(resolutionTest,{track:'monaco',mapDetail:'max'})
     console.log('Fixed and dynamic resolution checks passed.')
   }else{
-    const [width,height]=trackId==='monaco'&&mapDetail==='max'?[2880,1620]:[1920,1080]
+    const [width,height]=mapDetail==='max'?[2880,1620]:[1920,1080]
     console.log('Driving at',width,'×',height,'with maximum detail',values)
     if(opponents)room=await localRace(browser,{trackId,opponents,guest,contact,rain})
     const samples=await run(page=>endurance(page,{trackId,mapDetail,car,rain,ai,windows,room,offline:!room,gpu:values.gpu}))
     assert.ok(samples.every(r=>r.width===width&&r.height===height&&!r.economy&&
-      r.layout===trackId&&(trackId!=='monaco'||r.detail===mapDetail)&&
+      r.layout===trackId&&r.detail===mapDetail&&
       r.graphics==='max'&&r.rivalDetail==='quality'),
       'Expected '+trackId+' at '+width+' × '+height+' with maximum graphics and Quality rivals')
   }

@@ -11,13 +11,13 @@ import {WheelCard} from './wheel-card.js'
 import {PhoneMenu} from './phone-menu.js'
 import {packCar} from './wheel-protocol.js'
 import {lockRange} from './wheel-tilt.js'
-import {cityResolution,setMonacoDetail} from './graphics.js'
+import {maxResolution,setMapDetail} from './graphics.js'
 import {loadVehicle,finishes,contactShadow} from './vehicle-view.js'
 import {downloadModel} from './model-loading.js'
 import {downloadSilviaCabin} from './silvia-loading.js'
 import {showroom} from './showroom.js'
 import {createWorld,Driving} from './driving.js'
-import {setupTracks,displayTrack,focusTrack} from './track-menu.js'
+import {setupTracks,displayTrack,focusTrack,previewTrack} from './track-menu.js'
 import {trackInfo,driftCourse} from './tracks.js'
 import {Race} from './race.js'
 import {defaultLaps,validLaps,lapTime,bestRecording} from './session.js'
@@ -59,14 +59,15 @@ if(!cameras.includes(prefs.camera))prefs.camera='chase'
 if(prefs.cameraFeel!=='fun')prefs.cameraFeel='simulation'
 if(prefs.lookAroundMode!=='toggle')prefs.lookAroundMode='hold'
 prefs.rivalDetail=normalizeRivalDetail(prefs.rivalDetail)
+// Preserve Display overrides and the pre-Max settings of existing Monaco saves.
+if(prefs.beforeMonaco){prefs.beforeMax=prefs.beforeMonaco;delete prefs.beforeMonaco}
 if(prefs.mapDetail!=='max')prefs.mapDetail='performance'
-// Upgrade a saved full city from before the one-click graphics preset.
-else if(!prefs.beforeMonaco)setMonacoDetail(prefs,'max')
+else if(!prefs.beforeMax)setMapDetail(prefs,'max')
 function save(){try{localStorage.setItem('apex.prefs.2',JSON.stringify(prefs))}catch{}}
 let renderer,studio,world,game,view,studioShadow,race,ai,drivingLine
 let dirty=true,mode='loading',panel='',last=0,scale=1,showUntil=0,driver
 let measureStart=0,frames=0,slow=0,stable=0,nextHud=0
-let resolutionFloor=.64,resizePending=false,fullCity=false,longestFrame=0
+let resolutionFloor=.64,resizePending=false,fullDetail=false,longestFrame=0
 let nextTelemetry=0
 const held=new Set()
 const cameraControls=new CameraControls(canvas,el('rearButton'),el('lookAroundButton'))
@@ -84,10 +85,12 @@ const phoneMenu=new PhoneMenu({
   describe(){
     const finished=ai?.finish||race?.active&&(race.finish||race.leaveReason)
     return {
-      car:game?.car.spec.id??CARS[0].id,track:prefs.track,rain:prefs.rain,paints:CARS.map(spec=>prefs.paints[spec.id]??0),
+      car:game?.car.spec.id??CARS[0].id,track:prefs.track,mapDetail:prefs.mapDetail,
+      rain:prefs.rain,paints:CARS.map(spec=>prefs.paints[spec.id]??0),
       ai:[el('aiDifficulty').querySelector(`[value="${prefs.aiDifficulty}"]`)?prefs.aiDifficulty:'normal',
         validLaps(prefs.aiLaps)?prefs.aiLaps:defaultLaps,prefs.aiContact===true],
       error:el('loadError').hidden?'':el('loadError').textContent,
+      mapError:!el('loadError').hidden&&el('loadError').dataset.source==='map',
       lobby:mode==='garage'?race?.net.state??null:null,
       online:+!!race?.active,
       result:finished?[el('resultTitle').textContent,+!!(ai||!el('rematch').hidden)]:null
@@ -112,7 +115,7 @@ const phoneMenu=new PhoneMenu({
     closeAll()
     await chooseCar(CARS.findIndex(spec=>spec.id===id))
   },
-  setTrack:id=>selectTrack(id),
+  setTrack:selectTrack,
   setRain(on){
     closeAll()
     if(prefs.rain!==on)el('weather').click()
@@ -163,16 +166,16 @@ function resize(){
   resizePending=false
   // Bound the pixel budget on Retina and 4K panels independently of CSS layout.
   const economy=(mode==='drive'||mode==='replay')&&prefs.graphics==='performance'
-  fullCity=(mode==='drive'||mode==='replay')&&world.track.mapDetail==='max'&&prefs.graphics==='max'
+  fullDetail=(mode==='drive'||mode==='replay')&&world.track.mapDetail==='max'&&prefs.graphics==='max'
   const budget=mode==='garage'?3500000:economy?1440000:2170000
-  const {ratio,floor}=fullCity
-    ? cityResolution(innerWidth,innerHeight,devicePixelRatio,renderer.capabilities.maxTextureSize)
+  const {ratio,floor}=fullDetail
+    ? maxResolution(innerWidth,innerHeight,devicePixelRatio,renderer.capabilities.maxTextureSize)
     : {ratio:Math.min(devicePixelRatio,1.8,Math.sqrt(budget/(innerWidth*innerHeight))),floor:.64}
   resolutionFloor=floor
   scale=Math.max(floor,scale)
   const w=Math.round(innerWidth*ratio*scale),h=Math.round(innerHeight*ratio*scale)
   if(w!==canvas.width||h!==canvas.height)renderer.setSize(w,h,false)
-  world.economy=economy||(!fullCity&&scale<.9)
+  world.economy=economy||(!fullDetail&&scale<.9)
   dirty=true
 }
 function setMode(next){
@@ -240,7 +243,8 @@ function setupMixer(){
 }
 function applySettings(){
   hudPanel.classList.toggle('formula-cockpit',prefs.camera==='cockpit'&&!!game?.car.spec.openWheel)
-  for(const key of ['camera','cameraFeel','lookAroundMode','transmission','graphics','mapDetail','rivalDetail'])el(key).value=prefs[key]
+  for(const key of ['camera','cameraFeel','lookAroundMode','transmission','graphics','rivalDetail'])el(key).value=prefs[key]
+  el('mapDetail').value=world.track.mapDetail
   for(const id of Object.keys(keyDefaults)){
     el(id).value=prefs[id]
     label(id+'Key',prefs[id])
@@ -350,6 +354,7 @@ async function chooseCar(index,download){
     }else if(!game){
       throw error
     }
+    el('loadError').dataset.source='car'
     label('loadError','Could not load '+spec.displayName+'. Check your connection and retry.')
     el('loadError').hidden=false
     setMode('garage')
@@ -449,9 +454,9 @@ function showCar(){
 }
 async function startDrift(){
   setMode('loading')
-  loadingStatus('Preparing '+driftCourse.name)
-  await paintLoading()
-  changeTrack(driftCourse.id)
+  const map=await loadMap(driftCourse.id,prefs.mapDetail)
+  changeTrack(driftCourse.id,map)
+  el('mapLoading').hidden=true
   start()
   // Count visits from the garage, never restarts or resumes.
   const visits=prefs.driftAdviceVisits||0
@@ -491,7 +496,10 @@ function start(duelRain,raceLaps,difficulty){
     el('startCue').hidden=true
     driftTip()
   }
-  setMode('drive');audioGesture();notify('')
+  setMode('drive');audioGesture()
+  if(prefs.mapDetail==='max'&&world.track.mapDetail!=='max'){
+    notify('Max scenery unavailable · Using Performance for this run',5)
+  }else notify('')
   syncDrivingLine()
   if(fromGarage)sound.startEngine(game.car,game.cockpit)
   hud(performance.now())
@@ -574,6 +582,7 @@ function openPanel(id,condition){
   if(panel==='phone'&&id!=='phone')wheelCard.close()
   panel=id
   if(id==='phone')wheelCard.open()
+  if(id==='detail')showDetail(condition??prefs.track)
   if(id==='ai'){
     label('aiCar',game.car.spec.displayName)
     label('aiWeather',prefs.rain?'Rain':'Clear')
@@ -681,66 +690,74 @@ function tapScreen(e){
   if(hit&&hit.screen.tap(hit.uv.x,hit.uv.y)==='expand')carplayPanel.show(true)
 }
 
-// Keep the decoded sources while the full city is selected. Each circuit
-// owns and releases its GPU textures, geometry and reflection targets.
-let maxMap
+// Keep decoded images for the garage circuit while a drift session or a
+// guest race temporarily owns the world. GPU resources belong to the track.
+let garageMap,detailTrack,visit=0
 function syncMapDetail(){
-  el('chooseDetail').hidden=world.track.id!=='monaco'
-  el('mapDetail').value=prefs.mapDetail
+  el('mapDetail').value=world.track.mapDetail
   el('graphics').value=prefs.graphics
   el('rivalDetail').value=prefs.rivalDetail
   label('detailName',el('mapDetail').selectedOptions[0].text)
   for(const button of all('[data-detail]'))button.setAttribute('aria-pressed',button.dataset.detail===prefs.mapDetail)
 }
-function showMapLoad(detail,text){
-  label('mapLoadingDetail',detail==='max'?'Max Max Max':'Performance')
-  el('mapLoading').hidden=false
-  loadingStatus(text)
+function showDetail(id){
+  const info=trackInfo(id)
+  detailTrack=id
+  el('detailFlag').dataset.track=id
+  label('detailTrack',info.name+' · '+info.layout)
+  label('detailPreview',info.preview+' Sets graphics and rival detail to maximum.')
 }
-async function loadMap(detail,preload=false){
-  if(detail==='max'&&!maxMap){
-    showMapLoad(detail,'Loading 3D scenery')
-    try{
-      const {loadMaxMap}=await import('./monaco-max.js')
-      maxMap=await loadMaxMap((done,total)=>loadingStatus(`Loading city textures · ${done} / ${total}`))
-    }catch{
-      label('loadError','Could not load Max Max Max. Using Performance. Check your connection and reload to retry.')
-      el('loadError').hidden=false
-      detail='performance'
-    }
-  }
-  if(!preload){
-    showMapLoad(detail,'Building streets and harbour')
+async function loadMap(id,detail,show=true){
+  if(show){
+    previewTrack(id)
+    label('mapLoadingDetail',detail==='max'?'Max Max Max':'Performance')
+    el('mapLoading').hidden=false
+    loadingStatus('Preparing scenery')
     await paintLoading()
   }
-  return detail
-}
-async function openLobby(){
-  // The host can choose Monaco even when a guest has another track selected.
-  if(prefs.mapDetail==='max'&&!maxMap){
-    setMode('loading')
-    if(await loadMap('max',true)!=='max')setMonacoDetail(prefs,'performance')
-    el('mapLoading').hidden=true
-    syncMapDetail()
-    setMode('garage')
+  if(detail!=='max')return null
+  try{
+    const progress=show?(done,total)=>loadingStatus(`Loading textures · ${done} / ${total}`):undefined
+    const map=id==='monaco'
+      ? await (await import('./monaco-max.js')).loadMaxMap(progress)
+      : await (await import('./max-maps.js')).loadMaxMap(id,progress)
+    if(show){
+      loadingStatus('Building '+(id==='drift'?driftCourse:trackInfo(id)).name)
+      await paintLoading()
+    }
+    return map
+  }catch{
+    if(show&&id!==driftCourse.id){
+      el('loadError').dataset.source='map'
+      label('loadError','Could not load Max Max Max. Using Performance. Check your connection and retry.')
+      el('loadError').hidden=false
+    }
+    return null
   }
+}
+function openLobby(){
   race.net.open({track:prefs.track,car:game.car.spec.id,paint:prefs.paint,rain:prefs.rain})
 }
-function activeMap(id){
-  return id==='monaco'&&prefs.mapDetail==='max'?maxMap:null
-}
-function changeTrack(id){
-  if(game.changeTrack(id,activeMap(id)))displayTrack(world.track)
-  if(prefs.mapDetail!=='max')maxMap=null
+function changeTrack(id,map){
+  if(game.changeTrack(id,map))displayTrack(world.track)
   syncMapDetail()
 }
-function restoreTrack(){changeTrack(prefs.track)}
+async function visitTrack(id){
+  const ticket=++visit
+  const map=id===prefs.track?garageMap:await loadMap(id,prefs.mapDetail,false)
+  // Leaving a lobby while artwork is in flight must cancel the track swap.
+  if(ticket===visit)changeTrack(id,map)
+}
+function restoreTrack(){
+  visit++
+  changeTrack(prefs.track,garageMap)
+}
 async function selectTrack(id,detail=prefs.mapDetail){
   closeAll()
   if(prefs.track===id&&prefs.mapDetail===detail){
     // Re-selecting Max after a manual downgrade must reapply the preset.
-    if(id==='monaco'&&detail==='max'){
-      setMonacoDetail(prefs,detail)
+    if(detail==='max'){
+      setMapDetail(prefs,detail)
       syncMapDetail()
       save()
     }
@@ -749,20 +766,14 @@ async function selectTrack(id,detail=prefs.mapDetail){
   }
   setMode('loading')
   el('loadError').hidden=true
-  if(id==='monaco')setMonacoDetail(prefs,await loadMap(detail))
-  else{
-    loadingStatus('Preparing '+trackInfo(id).name)
-    await paintLoading()
-  }
-  changeTrack(id)
-  if(id!=='monaco')maxMap=null
+  garageMap=await loadMap(id,detail)
+  setMapDetail(prefs,garageMap?'max':'performance')
   prefs.track=id
+  restoreTrack()
   save()
-  if(id==='monaco'){
-    showMapLoad(prefs.mapDetail,'Preparing lights and cameras')
-    await paintLoading()
-    el('mapLoading').hidden=true
-  }
+  loadingStatus('Preparing lights and cameras')
+  await paintLoading()
+  el('mapLoading').hidden=true
   warmup()
 }
 function setupSensitivity(){
@@ -873,7 +884,7 @@ function inputs(){
     chooseCar(index)
   })
   for(const b of all('[data-open]'))b.onclick=()=>openPanel(b.dataset.open)
-  for(const b of all('[data-detail]'))b.onclick=()=>selectTrack('monaco',b.dataset.detail)
+  for(const b of all('[data-detail]'))b.onclick=()=>selectTrack(detailTrack,b.dataset.detail)
   el('openAssists').onclick=()=>{
     openPanel('settings')
     el('assistsTab').click()
@@ -895,14 +906,7 @@ function inputs(){
     prefs.audio=!prefs.audio;applySettings();audioGesture()
   }
   for(const b of all('#settingsPanel [role=tabpanel] :is(input[type=checkbox],select)'))b.onchange=()=>{
-    if(b.id==='mapDetail'){
-      if(prefs.track==='monaco')return selectTrack('monaco',b.value)
-      setMonacoDetail(prefs,b.value)
-      if(prefs.mapDetail!=='max')maxMap=null
-      syncMapDetail()
-      save()
-      return
-    }
+    if(b.id==='mapDetail')return selectTrack(prefs.track,b.value)
     // Selecting an assigned key swaps the two actions.
     if(bindings.includes(b.id)){
       const other=bindings.find(id=>id!==b.id&&prefs[id]===b.value)
@@ -1206,16 +1210,16 @@ function monitor(now){
   if(span>=1100){
     const fps=Math.round(frames*1000/span)
     if(prefs.frameRate)label('fps',fps+' FPS  ·  '+canvas.width+' × '+canvas.height)
-    // A shader compile or a single stalled frame should not cost the city
+    // A shader compile or a single stalled frame should not cost the map
     // an entire lap of resolution. Keep reporting the unfiltered rate.
-    const rate=fullCity&&frames>5?Math.round((frames-1)*1000/(span-longestFrame)):fps
+    const rate=fullDetail&&frames>5?Math.round((frames-1)*1000/(span-longestFrame)):fps
     frames=longestFrame=0;measureStart=now
     if(!prefs.dynamicResolution)return
-    slow=rate<(fullCity?55:57)?slow+1:0
+    slow=rate<(fullDetail?55:57)?slow+1:0
     stable=rate>=59?stable+1:0
-    if((slow>=2||rate<(fullCity?35:50))&&scale>resolutionFloor){
-      scale=Math.max(resolutionFloor,scale*(rate<(fullCity?45:48)?.85:.92));resizePending=true;slow=0
-    }else if(stable>=(fullCity?5:12)&&scale<1){
+    if((slow>=2||rate<(fullDetail?35:50))&&scale>resolutionFloor){
+      scale=Math.max(resolutionFloor,scale*(rate<(fullDetail?45:48)?.85:.92));resizePending=true;slow=0
+    }else if(stable>=(fullDetail?5:12)&&scale<1){
       scale=Math.min(1,scale+.04);resizePending=true;stable=0
     }
   }
@@ -1280,19 +1284,16 @@ function frame(now){
 async function init(){
   startLoadingTips()
   renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
-  setupTracks(id=>id==='monaco'?openPanel('detail'):selectTrack(id))
-  el('mapLoading').querySelector('svg').setAttribute('viewBox',document.querySelector('[data-circuit="monaco"] .trackPreview').getAttribute('viewBox'))
-  if(prefs.track==='monaco'){
-    const loaded=await loadMap(prefs.mapDetail)
-    if(loaded!==prefs.mapDetail)setMonacoDetail(prefs,loaded)
+  setupTracks(id=>openPanel('detail',id))
+  const download=prefs.mapDetail==='max'?null:downloadCar(CARS[prefs.car]||CARS[0])
+  if(!download){
+    garageMap=await loadMap(prefs.track,prefs.mapDetail)
+    if(!garageMap)setMapDetail(prefs,'performance')
   }
-  // Keep Monaco's build status visible until the city is ready. Other
-  // tracks can start the car download immediately, as before.
-  const download=prefs.track==='monaco'?null:downloadCar(CARS[prefs.car]||CARS[0])
   studio=showroom(renderer)
-  world=createWorld(renderer,prefs.track,activeMap(prefs.track))
+  world=createWorld(renderer,prefs.track,garageMap)
   el('mapLoading').hidden=true
-  race=new Race(world,openPanel,start,changeTrack,restoreTrack,warmup)
+  race=new Race(world,openPanel,start,visitTrack,restoreTrack,warmup)
   driver=document.querySelector('#mapbox [data-player]')
   syncMapDetail()
   displayTrack(world.track)

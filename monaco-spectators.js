@@ -309,7 +309,7 @@ export const walkingMotion=`
   }
 `
 
-export function footShadows(clock,walkers){
+export function footShadows(clock,walkers,title='Monaco'){
   const geometry=new T.BufferGeometry(),positions=[],directions=[],corners=[],indices=[]
   for(const {x,baseY,z,nx,nz,phase,height} of walkers){
     const i=positions.length/3
@@ -358,14 +358,14 @@ export function footShadows(clock,walkers){
   })
   material.forceSinglePass=true
   const mesh=new T.Mesh(geometry,material)
-  mesh.name='Monaco · pavement contact'
+  mesh.name=title+' · pavement contact'
   mesh.frustumCulled=false
   return mesh
 }
 
 // The seat base opens under a seated spectator. One instanced draw per
 // stand covers occupied seats and the folded seats behind standing fans.
-export function seatBanks(scene) {
+export function seatBanks(scene,title='Monaco') {
   const positions=[], colors=[], indices=[], banks=[]
   const matrix=new T.Matrix4(), color=new T.Color()
   const geometry=new T.BufferGeometry()
@@ -398,7 +398,7 @@ export function seatBanks(scene) {
     const opened=new Uint8Array(seats.length)
     shape.setAttribute('seatOpen',new T.InstancedBufferAttribute(opened,1))
     const mesh=new T.InstancedMesh(shape,material,seats.length)
-    mesh.name='Monaco grandstand seats'
+    mesh.name=title+' grandstand seats'
     const c=p.nx*side,s=p.nz*side
     for(let i=0;i<seats.length;i++) {
       const [x,y,z,tint,sitting]=seats[i]

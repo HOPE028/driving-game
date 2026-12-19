@@ -127,6 +127,14 @@ Each song was matched in loudness, re-encoded as a 128 kbps MP3 and stripped of 
 
 The original JPGs in [textures/monaco](textures/monaco/) are [Poly Haven CC0 assets](https://polyhaven.com/license). The full city combines [Asphalt 02](https://polyhaven.com/a/asphalt_02) diffuse and OpenGL normal maps with the game's road markings. The structures use [Concrete Wall 007](https://polyhaven.com/a/concrete_wall_007) and [Plastered Wall 03](https://polyhaven.com/a/plastered_wall_03). The gardens use [Palm Tree Bark](https://polyhaven.com/a/palm_tree_bark) and the leaf colour and opacity maps from [Island Tree 03](https://polyhaven.com/a/island_tree_03). The mountain faces use [Aerial Rocks 02](https://polyhaven.com/a/aerial_rocks_02). The daylight sky uses the upper hemisphere of Greg Zaal's [Kloofendal 48d Partly Cloudy](https://polyhaven.com/a/kloofendal_48d_partly_cloudy), aligned to the circuit sun. The game serves these files locally.
 
+## Max map textures
+
+All seven additional detailed courses reuse the road, building, rock and foliage sources above. The original JPGs in [textures/tracks](textures/tracks/) are also [Poly Haven CC0 assets](https://polyhaven.com/license).
+
+- Tsukuba, Monza and Eifelring use [Aerial Grass Rock](https://polyhaven.com/a/aerial_grass_rock). Bahrain uses [Coast Sand 01](https://polyhaven.com/a/coast_sand_01) and [Venice Sunset](https://polyhaven.com/a/venice_sunset).
+- Kirisame Hills uses [Forest Floor](https://polyhaven.com/a/forest_floor) and shares [Spruit Sunrise](https://polyhaven.com/a/spruit_sunrise) with Kelo Forest. [Pine Bark](https://polyhaven.com/a/pine_bark) supplies tree and timber detail.
+- Red Mesa and Kelo Forest use the diffuse and OpenGL normal maps from [Red Sand](https://polyhaven.com/a/red_sand) and [Snow 02](https://polyhaven.com/a/snow_02), respectively.
+
 ## Simulation references
 
 [Vehicle specifications, road tests and listening references](VEHICLES.md) describe the nine drivetrains and the modeled assumptions. All in-game engine sounds are synthesized. No recordings from the reference videos are embedded.

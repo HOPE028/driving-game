@@ -631,3 +631,23 @@ for(const [id,length] of [['mesa',3300],['kelo',3950]]) {
     for(const log of [logs[0],logs[2]])assert.equal(log.states.at(-1).distance,2*length)
   })
 }
+
+test('a guest waits for the selected course and shares one load across roster changes',async t=>{
+  const {host,first,arrive,flush,start}=await room(t,null,'eifel')
+  let release
+  const pending=new Promise(resolve=>{release=resolve})
+  const requests=[]
+  first.events.onTrack=id=>{requests.push(id);return pending}
+  arrive(1)
+  await flush()
+  assert.equal(host.start(),false)
+  assert.ok(host.setLaps(4))
+  await flush()
+  assert.equal(first.connected,false)
+  assert.equal(host.start(),false)
+  assert.deepEqual(requests,['eifel'])
+  release()
+  await flush()
+  assert.equal(first.connected,true)
+  await start()
+})

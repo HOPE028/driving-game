@@ -15,7 +15,11 @@ const road=`
   float tarPatch=texture2D(stuccoMap,streetPoint.xz*.051).r;
   float variation=.91+tarPatch*.35;
   float streetS=streetUV.y*(3337./222.);
-  float tunnel=smoothstep(1509.,1515.,streetS)*(1.-smoothstep(1782.,1790.,streetS));
+  #ifdef MONACO_GALLERY
+    float tunnel=smoothstep(1509.,1515.,streetS)*(1.-smoothstep(1782.,1790.,streetS));
+  #else
+    float tunnel=0.;
+  #endif
   outgoingLight*=variation*mix(1.,pavement,closeUp*mix(.21,.53,dryCity));
   outgoingLight*=1.+.77*bounce*sunlight*dryCity;
   outgoingLight+=vec3(.02,.026,.031)*polish*(.51+.49*sunlight)*dryCity;
@@ -224,7 +228,7 @@ const finishes={road,rampart,paint:marking,city:masonry,props:masonry,relief:mas
     outgoingLight=outgoingLight*irradiance(sunlight)+glitter*vec3(.07,.088,.105)*sunlight;
   `}
 
-export function surfaceFinish(shader,key,sunShader){
+export function surfaceFinish(shader,key,sunShader,finish=finishes[key]){
   const varying='varying vec3 streetRelative; varying vec2 streetUV;\n'
   shader.vertexShader=varying+shader.vertexShader.replace('#include <project_vertex>',`
     #include <project_vertex>
@@ -232,7 +236,7 @@ export function surfaceFinish(shader,key,sunShader){
     streetUV=uv;
   `)
   shader.fragmentShader=varying+sunShader+`
-    uniform sampler2D concreteMap,stuccoMap,asphaltMap,aggregateMap,skyMap;
+    uniform sampler2D concreteMap,stuccoMap,asphaltMap,aggregateMap,skyMap,fieldMap,woodMap,cliffsMap;
     uniform samplerCube bayProbe;
     uniform float marineTime;
   `+shader.fragmentShader.replace('#include <opaque_fragment>',`
@@ -242,7 +246,7 @@ export function surfaceFinish(shader,key,sunShader){
       float distanceFromEye=length(streetRelative);
       vec3 streetNormal=normalize(cross(dFdx(streetRelative),dFdy(streetRelative)));
       float sunlight=daylight(streetPoint+streetNormal*.027);
-      ${finishes[key]}
+      ${finish}
     }
     #include <opaque_fragment>
   `)

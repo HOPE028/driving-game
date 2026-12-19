@@ -118,9 +118,9 @@ export function remoteExterior(view,color){
 // Reuse the combined exterior in the road mirror. World transforms remain
 // live when the driving camera switches between separate and batched wheels.
 export function puddleCar(track,mesh,geometry=mesh.geometry){
-  if(track.mapDetail!=='max')return
+  if(track.mapDetail!=='max'||!track.reflected)return
   const image=new T.Mesh(geometry,mesh.material)
-  image.name='Monaco · reflected rival'
+  image.name=track.id==='monaco'?'Monaco · reflected rival':'Wet road · reflected rival'
   image.matrixAutoUpdate=image.matrixWorldAutoUpdate=false
   image.matrixWorld=mesh.matrixWorld
   track.reflected.add(image)

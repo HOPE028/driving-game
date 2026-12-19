@@ -59,3 +59,15 @@ assets/
 !/textures/monaco/kloofendal_48d_partly_cloudy.jpg
 !/textures/monaco/palm_tree_bark_diff_1k.jpg
 !/textures/monaco/plastered_wall_03_diff_1k.jpg
+
+# CC0 sky and terrain sources shared by the optional Max courses.
+!/textures/tracks/aerial_grass_rock_diff_1k.jpg
+!/textures/tracks/coast_sand_01_diff_1k.jpg
+!/textures/tracks/forest_floor_diff_1k.jpg
+!/textures/tracks/pine_bark_diff_1k.jpg
+!/textures/tracks/red_sand_diff_1k.jpg
+!/textures/tracks/red_sand_nor_gl_1k.jpg
+!/textures/tracks/snow_02_diff_1k.jpg
+!/textures/tracks/snow_02_nor_gl_1k.jpg
+!/textures/tracks/spruit_sunrise.jpg
+!/textures/tracks/venice_sunset.jpg

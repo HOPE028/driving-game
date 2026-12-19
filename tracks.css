@@ -137,7 +137,10 @@ footer:has(#chooseDetail:not([hidden])){gap:clamp(7px,1vw,20px)}
 #mapLoading{display:grid;justify-items:center;gap:10px}
 #mapLoading strong{font-weight:800;font-size:clamp(32px,6vh,62px);font-style:italic;letter-spacing:-.035em;text-transform:uppercase}
 #mapLoading span{font-size:15px;letter-spacing:.15em;text-transform:uppercase;color:#ff737b;font-weight:600}
-#mapLoading svg{position:static;width:200px;height:clamp(90px,26vh,245px);stroke:#fff;stroke-width:11;filter:drop-shadow(0 0 9px #93c7ff77)}
+#mapLoading svg{position:static;width:clamp(210px,40vh,360px);height:clamp(90px,26vh,245px);stroke:#e6efff;stroke-width:calc(9px * var(--metre));filter:drop-shadow(0 0 9px #93c7ff77)}
+@media(prefers-reduced-motion:no-preference){
+  #mapLoading .lapTrace{display:inline;stroke:#ff344b;stroke-width:calc(13px * var(--metre));stroke-dasharray:9 91;animation:traceLap 2.65s linear infinite}
+}
 @media(max-width:1800px){
   footer:has(#chooseDetail:not([hidden])) :is(#aiRace,#drift,#multiplayer){padding-inline:12px;gap:7px}
   footer:has(#chooseDetail:not([hidden])) :is(#weather b,#chooseTrack .selectArrow){display:none}

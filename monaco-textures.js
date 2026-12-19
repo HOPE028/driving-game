@@ -12,12 +12,12 @@ export const images={
   cutout:'island_tree_03_leaves_alpha_1k.jpg'
 }
 
-export async function loadImages(progress){
-  const files=Object.entries(images)
+export async function loadImages(progress,manifest=images,prefix='monaco/'){
+  const files=Object.entries(manifest)
   let done=0,failed=false
   const entries=await Promise.all(files.map(async ([key,file])=>{
     const source=new Image()
-    source.src=new URL('./textures/monaco/'+file,import.meta.url)
+    source.src=new URL('./textures/'+prefix+file,import.meta.url)
     try{await source.decode()}catch(error){
       failed=true
       throw error

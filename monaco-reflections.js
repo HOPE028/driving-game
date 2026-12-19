@@ -10,11 +10,12 @@ function streetProbe(scene,meshes,trees){
   const cube=new T.CubeCamera(.16,195,target)
   const streets=new T.Scene()
   streets.background=new T.Color(0x555765)
-  for(const name of ['road','paint','city','props','signs','metal','quay','rampart','gallery','fabric','club']){
+  for(const name of ['road','paint','city','props','signs','metal','quay','rampart','gallery','fabric','club','paddock','wall','grass','grit','rock','terrain','glass','timber','lights','masonry']){
     if(meshes[name])streets.add(meshes[name].clone())
   }
   const removeCulling=cullScenery(streets,streets.children)
-  for(const tree of trees)streets.add(tree.clone())
+  const groves=trees.map(tree=>tree.clone())
+  for(const tree of groves)streets.add(tree)
   const previous=new T.Vector3(Infinity,Infinity,Infinity)
   let face=0,wet,sky
   const order=[0,4,2,1,5,3]
@@ -28,6 +29,12 @@ function streetProbe(scene,meshes,trees){
       }
       const distance=previous.distanceToSquared(position)
       if(distance<(full?.07:1.4)**2&&wet===rain)return
+      // In the 256 px paint probe a far canopy is subpixel. Keep near
+      // foliage behind the car even when hidden in the forward camera.
+      if(meshes.terrain)for(const tree of groves){
+        const {center,radius}=tree.boundingSphere
+        tree.visible=center.distanceToSquared(position)<(93+radius)**2
+      }
       streets.fog=scene.fog
       cube.position.copy(position)
       cube.position.y+=.96
@@ -222,6 +229,7 @@ const tubes=`
 function detailFor(m){
   if(m.name==='Paint'||m.name==='Helmet')return coat+wetFinish
   if(/Glass|LampCover|Visor|Mirror/.test(m.name))return glazing+wetFinish
+  if(m.name==='Tail')return 'outgoingLight+=roadColour*(.038+.21*rim*rim);'+wetFinish
   if(/Tire|Tyre|Sidewall|Rubber/i.test(m.name))return tire
   if(/Composite|Halo|Carbon|Glossy_Black/.test(m.name))return composite
   if(/LEATHER|FABRIC|Sleeves|Suit|Gloves/i.test(m.name))return leather
@@ -234,6 +242,12 @@ function detailFor(m){
 function finish(material,uniforms,sunShader,detail){
   const base=material.onBeforeCompile
   const cacheKey=material.customProgramCacheKey
+  // The STI's tiny headlight and tail lenses otherwise cause a second
+  // full-screen draw of all opaque geometry. Their alpha already reveals
+  // the lamp inserts, and the local probe supplies the moving reflections.
+  const lens=material.transmission>0&&(material.name==='Tail'||material.name==='LampCover')
+  const transmission=material.transmission
+  if(lens)material.transmission=0
   // The glint pass changes the program when its shadow atlas is bound.
   material.customProgramCacheKey=()=>cacheKey.call(material)+'-monaco-vehicle-'+material.name
   material.onBeforeCompile=(shader,renderer)=>{
@@ -282,6 +296,7 @@ function finish(material,uniforms,sunShader,detail){
   return ()=>{
     // Discard the programs holding the old city's depth and cube bindings.
     material.dispose()
+    if(lens)material.transmission=transmission
     material.onBeforeCompile=base
     material.customProgramCacheKey=cacheKey
     material.needsUpdate=true
@@ -369,7 +384,7 @@ export function carLighting(scene,b,meshes,trees,sun,sunShader,reflected){
     },
     update(renderer,view,wet,graphics,s){
       if(!view)return
-      if(s>1460&&s<1840){
+      if(b.track.id==='monaco'&&s>1460&&s<1840){
         const p=b.track.sample(s)
         uniforms.galleryFrame.value.set(p.x,p.z,p.nx,p.nz)
         uniforms.galleryLevel.value.set(s,p.baseY,1)
@@ -384,7 +399,11 @@ export function carLighting(scene,b,meshes,trees,sun,sunShader,reflected){
           if(!materials.has(m))materials.set(m,finish(m,uniforms,sunShader,detailFor(m)))
         })
       }
-      if(wet)puddles(view)
+      if(wet&&reflected)puddles(view)
+      if(wet&&foliage.length&&meshes.terrain)for(const tree of foliage){
+        const {center,radius}=tree.boundingSphere
+        tree.visible=center.distanceToSquared(view.root.position)<(168+radius)**2
+      }
       shadow.update(renderer,view.root)
       probe.update(renderer,view.root.position,wet,graphics==='max')
     },

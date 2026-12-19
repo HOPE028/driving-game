@@ -1,12 +1,12 @@
 // IDs are part of save keys and the multiplayer protocol. Keep them stable.
 export const tracks = [
-  {id:'tsukuba',name:'Tsukuba Circuit',short:'Tsukuba',country:'Japan',layout:'Course 2000',character:'Tight hairpins'},
-  {id:'monza',name:'Monza',short:'Monza',country:'Italy',layout:'Grand Prix',character:'High-speed straights'},
-  {id:'bahrain',name:'Bahrain',short:'Bahrain',country:'Bahrain',layout:'Grand Prix',character:'Desert switchbacks'},
-  {id:'eifel',name:'Eifelring',short:'Eifelring',country:'Germany',layout:'North Loop',character:'Forest crests & drops'},
-  {id:'monaco',name:'Monaco',short:'Monaco',country:'Monaco',layout:'Monte Carlo',character:'Harbour street circuit'},
-  {id:'mesa',name:'Red Mesa',short:'Red Mesa',country:'USA',layout:'Sand stage',character:'Steep hills & jumps',group:'Dirt',surface:'dirt'},
-  {id:'kelo',name:'Kelo Forest',short:'Kelo',country:'Finland',layout:'Packed snow',character:'Slippery forest bends',group:'Snow',surface:'snow'}
+  {id:'tsukuba',preview:'Cherry blossoms, packed bleachers and a working pit lane.',name:'Tsukuba Circuit',short:'Tsukuba',country:'Japan',layout:'Course 2000',character:'Tight hairpins'},
+  {id:'monza',preview:'Italian parkland, the old banking and grandstands full of fans.',name:'Monza',short:'Monza',country:'Italy',layout:'Grand Prix',character:'High-speed straights'},
+  {id:'bahrain',preview:'Sunset dunes, floodlit canopies and the Sakhir tower.',name:'Bahrain',short:'Bahrain',country:'Bahrain',layout:'Grand Prix',character:'Desert switchbacks'},
+  {id:'eifel',preview:'Forested ridges, hillside camps and a castle above the valley.',name:'Eifelring',short:'Eifelring',country:'Germany',layout:'North Loop',character:'Forest crests & drops'},
+  {id:'monaco',preview:'Waterfront crowds, hillside hotels and yachts in the harbour.',name:'Monaco',short:'Monaco',country:'Monaco',layout:'Monte Carlo',character:'Harbour street circuit'},
+  {id:'mesa',preview:'Sculpted sandstone, desert cacti and hot air balloons.',name:'Red Mesa',short:'Red Mesa',country:'USA',layout:'Sand stage',character:'Steep hills & jumps',group:'Dirt',surface:'dirt'},
+  {id:'kelo',preview:'Snow-covered firs and fireside light in lakeside cabins.',name:'Kelo Forest',short:'Kelo',country:'Finland',layout:'Packed snow',character:'Slippery forest bends',group:'Snow',surface:'snow'}
 ].map(track=>({group:'Track',surface:'asphalt',...track}))
 export const trackInfo=id=>tracks.find(track=>track.id===id)
 // A separate practice venue, never a race choice or a saved time-trial track.

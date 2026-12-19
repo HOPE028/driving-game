@@ -1,6 +1,5 @@
 import {gravelMap,reliefShader} from './stage-gravel.js'
 import { Batch, randomSequence, texture } from './scenery.js'
-import { stageLandscape } from './stage-landscape.js'
 import { trackInfo } from './tracks.js'
 
 // Packed snow tiles across the road. Fresh powder starts behind the wall.
@@ -273,12 +272,12 @@ function markers(b,snow,{block,panel,point}) {
   }
 }
 
-export function stageBatches(track,helpers) {
+export function stageBatches(track,helpers,map) {
   const snow=track.surface==='snow', random=randomSequence(snow?513:87)
   const ground=snow?snowMap:gravelMap
   const detail={value:true}
   const material=snow?{}:{onBeforeCompile:reliefShader(detail)}
-  const b={track,detail,occluders:[],sun:helpers.sun,...signage(track,snow),
+  const b={track,map,detail,occluders:[],sun:helpers.sun,...signage(track,snow),
     road:new Batch(snow?'Packed snow':'Sandy hardpack',ground(true,random),material),
     grass:new Batch(snow?'Powder':'Red sand',ground(false,random),material),
     wall:new Batch('Concrete barriers',barrierMap(snow,random)),
@@ -289,6 +288,5 @@ export function stageBatches(track,helpers) {
   }
   surface(b,snow,helpers.point,random)
   markers(b,snow,helpers)
-  stageLandscape(b,helpers)
   return b
 }

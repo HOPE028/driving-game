@@ -77,7 +77,7 @@ const fragmentShader=`
   }
 `
 
-export function tireSpray(scene,grit){
+export function tireSpray(scene,grit,tunnel=true,title='Monaco'){
   const clock={value:0}
   const sources=new Map()
   let mesh,buffer,player,prevX,prevZ,frame=0,cursor=0,count=0,last=0,step=0,seed=731
@@ -98,7 +98,7 @@ export function tireSpray(scene,grit){
     const material=new T.ShaderMaterial({vertexShader,fragmentShader,depthWrite:false,
       transparent:true,uniforms:{clock,grit:{value:grit}}})
     mesh=new T.Mesh(geo,material)
-    mesh.name='Monaco · tire spray'
+    mesh.name=title+' · tire spray'
     mesh.frustumCulled=false
     mesh.renderOrder=3
     scene.add(mesh)
@@ -119,7 +119,7 @@ export function tireSpray(scene,grit){
     if(distance>100**2||speed<2.5||!ride.road)return
     // Water carried on the tread runs off after crossing the portal.
     const station=ride.road.s??0
-    const cover=1-T.MathUtils.smoothstep(station,1510,1545)*(1-T.MathUtils.smoothstep(station,1787,1800))
+    const cover=!tunnel?1:1-T.MathUtils.smoothstep(station,1510,1545)*(1-T.MathUtils.smoothstep(station,1787,1800))
     if(cover<=0)return
     let source=sources.get(car)
     if(!source){

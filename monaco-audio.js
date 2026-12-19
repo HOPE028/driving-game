@@ -3,7 +3,7 @@ import {inTunnel, monaco} from './monaco.js'
 
 // A rolling stereo crowd. Bake the voices, clapping and whistles once,
 // wrapping individual calls through the loop seam. No recorded samples.
-function grandstand(ctx) {
+export function grandstand(ctx) {
   const rate=12000, length=6*rate, buffer=ctx.createBuffer(2,length,rate)
   const left=buffer.getChannelData(0), right=buffer.getChannelData(1)
   const wave=Float32Array.from({length:2048},(_,i)=>Math.sin(i*Math.PI/1024))
