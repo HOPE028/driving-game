@@ -7,9 +7,12 @@ export async function endurance(page,{car=0,trackId='tsukuba',rain=false,windows
   await page.click('#chooseTrack')
   await page.click('[data-circuit="'+trackId+'"]')
   await page.waitForSelector('#drive',{timeout:60000})
-  if(car)await page.selectOption('#cars',String(car))
-  await page.waitForSelector('#drive',{timeout:60000})
-  assert.equal(await page.inputValue('#cars'),String(car))
+  if(car){
+    await page.click('#cars')
+    await page.locator('#carOptions [data-car]').nth(car).click()
+    await page.waitForSelector('#drive',{timeout:60000})
+  }
+  assert.equal(await page.getAttribute('#cars','value'),String(car))
   if(rain)await page.click('#weather')
   const client=await page.context().newCDPSession(page)
   if(offline)await page.context().setOffline(true)

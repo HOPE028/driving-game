@@ -3,7 +3,7 @@
 import * as T from 'three'
 import {apps,icons,songTime} from './carplay.js'
 import {screenLayout,screenSize,hitButton} from './carplay-layout.js'
-import {palette,glyph,rounded,text,appIcon,drawCover,drawMap,drawCarPage} from './carplay-draw.js'
+import {palette,glyph,rounded,text,appIcon,drawCover,drawMap,drawCarPage,drawTires} from './carplay-draw.js'
 
 // One canvas per fitted screen. `native` is the display the car already
 // had, kept as the matching app and drawn from its own canvas.
@@ -14,8 +14,11 @@ export class CarScreen{
     this.native=native
     const {width,height}=mesh.geometry.userData.screen??bounds(mesh.geometry)
     const [w,h]=screenSize(width/height)
+    // Trim can overlap the edges of a fitted screen, so draw inside it.
+    const [il,it,ir,ib]=this.inset=mesh.geometry.userData.screen?.inset??[0,0,0,0]
     const canvas=this.canvas=document.createElement('canvas')
     canvas.width=w;canvas.height=h
+    this.area={x:il*w,y:it*h,w:(1-il-ir)*w,h:(1-it-ib)*h}
     this.ctx=canvas.getContext('2d')
     this.map=new T.CanvasTexture(canvas)
     this.map.colorSpace=T.SRGBColorSpace
@@ -39,9 +42,9 @@ export class CarScreen{
     this.drawn=''
   }
   get paged(){return this.native?.app==='car'&&this.state.app==='car'}
-  get layout(){return screenLayout(this.canvas.width,this.canvas.height,this.state.app,{paged:this.paged})}
+  get layout(){return screenLayout(this.area.w,this.area.h,this.state.app,{paged:this.paged})}
   tap(u,v){
-    const button=hitButton(this.layout,u*this.canvas.width,(1-v)*this.canvas.height)
+    const button=hitButton(this.layout,u*this.canvas.width-this.area.x,(1-v)*this.canvas.height-this.area.y)
     if(!button)return
     if(button.action==='page'){this.page^=1;this.next=0}
     else if(button.action!=='expand')this.state.dispatch(button.action,button.value)
@@ -61,8 +64,12 @@ export class CarScreen{
   }
   draw(car,track,paint){
     const {ctx:c,state,layout}=this,{width:w,height:h}=this.canvas,{body}=layout
-    c.fillStyle=palette.ground
+    c.fillStyle=palette.dock
     c.fillRect(0,0,w,h)
+    c.save()
+    c.translate(this.area.x,this.area.y)
+    c.fillStyle=palette.ground
+    c.fillRect(0,0,this.area.w,this.area.h)
     const own=this.native?.app===state.app&&!(this.paged&&this.page)
     if(own){
       this.native.update(car,track)
@@ -73,8 +80,9 @@ export class CarScreen{
     else if(state.app==='maps')drawMap(c,body,car,track)
     else if(state.app==='car')drawCarPage(c,body,car,paint)
     else if(state.app==='spootify')this.player(c,layout)
-    else this.home(c,layout,car,track)
+    else this.home(c,layout,car,track,paint)
     this.dock(c,layout)
+    c.restore()
   }
   dock(c,{buttons,kind}){
     for(const b of buttons.slice(0,kind==='strip'?1:4)){
@@ -86,38 +94,32 @@ export class CarScreen{
       else appIcon(c,apps.find(app=>app.id===b.value),cx,cy,size)
     }
   }
-  home(c,{kind,buttons},car,track){
-    const {state}=this,{song}=state
-    const bar=(x,y,w)=>{
-      rounded(c,x,y,w,7,3.5,'#ffffff38')
-      const part=Math.min(1,state.position/state.duration)
-      if(part>.02)rounded(c,x,y,w*part,7,3.5,'#fff')
-    }
-    for(const b of buttons.slice(kind==='strip'?1:4)){
-      const cx=b.x+b.w/2
-      if(kind==='strip'){
-        const app=apps.find(item=>item.id===b.value),size=Math.min(b.w*.7,b.h*.56)
-        appIcon(c,app,cx,b.y+b.h*.4,size)
-        text(c,app.name,cx,b.y+b.h*.84,b.h*.17)
-      }else if(b.value==='maps')drawMap(c,b,car,track,{label:false})
-      else if(b.value==='spootify'){
-        const size=Math.min(b.h*.62,b.w*.66),wide=b.w/b.h>1.5
-        if(wide){
-          drawCover(c,song,b.x+b.h*.14,b.y+b.h*.14,b.h*.72)
-          const room=b.w-b.h,big=Math.min(b.h*.24,room/5.5)
-          text(c,song.title,b.x+b.h,b.y+b.h*.42,big,palette.text,700,'left',room)
-          text(c,state.notice||song.artist,b.x+b.h,b.y+b.h*.64,big*.72,palette.muted,500,'left',room)
-          bar(b.x+b.h,b.y+b.h*.8,room-b.h*.08)
-        }else{
-          drawCover(c,song,cx-size/2,b.y+b.h*.08,size)
-          bar(b.x+b.w*.12,b.y+b.h*.96,b.w*.76)
-          text(c,state.notice||song.title,cx,b.y+b.h*.83,Math.min(b.h*.13,30),palette.text,700,'center',b.w*.9)
-        }
-      }else{
-        const s=Math.min(b.w*.3,b.h*.42)
-        c.beginPath();c.arc(cx,b.y+b.h*.46,s,0,2*Math.PI);c.fillStyle=palette.play;c.fill()
-        glyph(c,state.playing?icons.pause:icons.play,cx,b.y+b.h*.46,s*1.05,'#06230f')
-      }
+  home(c,{kind,buttons},car,track,paint){
+    const {state}=this,{song}=state,tiles=buttons.slice(kind==='strip'?1:4)
+    const [map,title,previous,,next,tires]=tiles,controls=tiles.slice(2,5)
+    drawMap(c,map,car,track,{label:false})
+    const gap=8,x=title.x+gap,y=title.y+gap,w=title.w-2*gap,h=title.h+previous.h-2*gap
+    rounded(c,x,y,w,h,18,song.tint)
+    const size=title.h-gap*2.6,left=x+gap,tx=left+size+12,room=x+w-tx-8
+    drawCover(c,song,left,y+gap,size)
+    const big=Math.min(title.h*.3,room/5.2)
+    text(c,song.title,tx,y+gap+size*.33,big,palette.text,700,'left',room)
+    text(c,state.notice||song.artist,tx,y+gap+size*.7,big*.78,'#d5def0',500,'left',room)
+    this.progress(c,x+12,title.y+title.h+2,w-24)
+    this.controls(c,controls)
+    drawTires(c,tires,car,paint)
+  }
+  progress(c,x,y,w){
+    const {state}=this,part=Math.min(1,state.position/state.duration)
+    rounded(c,x,y,w,8,4,'#ffffff40')
+    if(part>.015)rounded(c,x,y,w*part,8,4,'#fff')
+  }
+  controls(c,buttons){
+    for(const b of buttons){
+      const main=b.action==='toggle',path=main?this.state.playing?icons.pause:icons.play:icons[b.action]
+      const s=Math.min(b.w,b.h)*(main?.56:.46),cx=b.x+b.w/2,cy=b.y+b.h*.54
+      if(main){c.beginPath();c.arc(cx,cy,s*.78,0,2*Math.PI);c.fillStyle='#fff';c.fill()}
+      glyph(c,path,cx,cy,main?s*.86:s,main?palette.ground:'#fff')
     }
   }
   player(c,{kind,body:b,buttons}){
@@ -132,17 +134,10 @@ export class CarScreen{
     const big=Math.min(cover.h*(kind==='strip'?.4:tall?.12:.2),42,room/5.5)
     text(c,song.title,tx,cover.y+cover.h*(tall?.78:.38),big,palette.text,700,align,room)
     text(c,state.notice||song.artist,tx,cover.y+cover.h*(tall?.9:.66),big*.68,state.error?'#ffab9f':'#d5def0',500,align,room)
-    const y=cover.y+cover.h-4,part=Math.min(1,state.position/state.duration)
-    rounded(c,b.x+16,y,b.w-32,8,4,'#ffffff38')
-    if(part>.005)rounded(c,b.x+16,y,(b.w-32)*part,8,4,'#fff')
+    const y=cover.y+cover.h-4
+    this.progress(c,b.x+16,y,b.w-32)
     if(kind==='landscape')text(c,songTime(state.position)+' / '+songTime(state.duration),b.x+b.w-18,y-20,19,'#d5def0',600,'right')
-    for(const control of controls){
-      const main=control.action==='toggle',path=main?state.playing?icons.pause:icons.play:icons[control.action]
-      const s=Math.min(control.w,control.h)*(main?.6:.48)
-      const cx=control.x+control.w/2,cy=control.y+control.h*.56
-      if(main){c.beginPath();c.arc(cx,cy,s*.8,0,2*Math.PI);c.fillStyle='#fff';c.fill()}
-      glyph(c,path,cx,cy,main?s*.86:s,main?palette.ground:'#fff')
-    }
+    this.controls(c,controls)
   }
   dispose(){
     this.map.dispose()

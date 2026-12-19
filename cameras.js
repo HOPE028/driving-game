@@ -27,7 +27,7 @@ export function rearCamera(camera,car){
   camera.near=.1
   camera.fov=Math.min(88,Math.max(54,78/camera.aspect**.44))
   const offset=car.spec.length*.36,s=Math.sin(car.yaw),c=Math.cos(car.yaw)
-  const road=car.suspension.road
+  const road=car.suspension.frame
   const slope=road?.grade?road.grade*(s*road.nz-c*road.nx):0
   const y=(road?.baseY??0)+offset*slope+1.48+car.suspension.heave
   camera.position.set(car.x+offset*s,y,car.z+offset*c)
@@ -56,7 +56,7 @@ export function drivingCamera(camera,angle,car,ride,root,look,track){
     const blend=ride.speedBlend??0,distance=chaseArm(blend)
     camera.near=.115
     camera.fov=Math.min(88,(truck?74:high?62:60)+Math.max(0,1.12-r)*29+7*blend)
-    const road=car.suspension.road
+    const road=car.suspension.frame
     // Ease the normal chase lag and corner pan back in as the view faces
     // forward. Side and rear views stay aligned with the body of the car.
     const follow=look?Math.max(0,Math.cos(yaw))**2:1
@@ -81,7 +81,10 @@ export function drivingCamera(camera,angle,car,ride,root,look,track){
     const limit=pitch<0?4.6:.42+3*(1-reach)**2
     const height=base+(limit-base)*tilt
     const pan=.1*ride.turn*(1+aim)*reach*follow
-    const rise=(road?.baseY??0)+.58*ride.heave
+    // Let the car climb in the frame over a jump, keeping the landing
+    // surface in view. Keep the free-look orbit centred on the car.
+    const lift=car.suspension.clearance??0
+    const rise=(road?.baseY??0)+.58*ride.heave-lift/(2+lift)*(1-tilt)*reach
     const slope=road?.grade?road.grade*(x*road.nz-z*road.nx):0
     camera.position.set(car.x+x,rise+slope+height+ride.jolt,car.z+z)
     camera.lookAt(car.x-x*aim-z*pan,rise+.49-slope*aim*.76,car.z-z*aim+x*pan)

@@ -75,6 +75,8 @@ for (const [id, author, title, hash] of [
     '8b251847b4c42cd16b12014a3a7425edc6bbf93853fb7b94afbb8f5dd59ea9f1'],
   ['raptor', 'Samantha Smith', 'Ford Raptor 2017',
     '8605acce81216b0c7b5af91fc83da4816eb6e42b42ad1de96ee0f9bedb5a3ce4'],
+  ['f1', 'luis.adrian.villagrana', 'Formula 1 2022 Car',
+    '3bc57199b9aeb0befb979de610167aec28069816011822eaa0d14b009762bba7'],
 ]) {
   test(id + ' retains its CC BY source and acknowledges the adaptation', () => {
     const spec = CARS.find(car => car.id === id)

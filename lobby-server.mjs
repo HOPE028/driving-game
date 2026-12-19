@@ -11,18 +11,21 @@ import {songs} from './songs.js'
 
 const root = realpathSync(fileURLToPath(new URL('.', import.meta.url)))
 const html = readFileSync(resolve(root, 'index.html'), 'utf8').replace('<head>', '<head>\n<meta name="apex-lobby">')
-const types = {'.css':'text/css', '.js':'text/javascript', '.glb':'model/gltf-binary', '.mp3':'audio/mpeg'}
+const types = {'.css':'text/css', '.js':'text/javascript', '.glb':'model/gltf-binary', '.webp':'image/webp', '.mp3':'audio/mpeg'}
 const allowed = new Set([
   'LICENSE', 'vendor/LICENSE',
   'CREDITS.md', 'VEHICLES.md', 'MULTIPLAYER.md', 'style.css', 'controls.css', 'mobile.css', 'race-menu.css', 'tracks.css',
-  'pace.css', 'replay.css', 'ai-race.css', 'drift.css',
+  'pace.css', 'replay.css', 'ai-race.css', 'drift.css', 'car-menu.css', 'car-menu.js',
+  ...CARS.map(car=>'previews/'+car.id+'.webp'),
   'carplay.css', 'vendor/carplay-dashboard-LICENSE',
   'vendor/three.core.min.js','vendor/three.module.min.js','vendor/loaders/GLTFLoader.js',
   'vendor/utils/SkeletonUtils.js','vendor/utils/BufferGeometryUtils.js',
   ...['afterfire','audio','audio-nodes','body-damage','cars','circuit','controls','drift-layout','drift-scenery','driving','effects','exhaust','impact-audio','lap-records',
     'layout','camera-controls','main','mobile','motion','multiplayer','optics','physics','race-link','race-relay','race-menu','race','rival-motion','standings','routes','tracks','track-menu','landmarks',
-    'scenery','session','showroom','supplied-car','supplied-s13','supplied-sti','supplied-raptor','raptor-wheels','raptor-mesh','raptor-cabin','driver-cabin','supplied-wheels','surface-audio','surface-detail','suspension','tire-plume',
+    'scenery','session','showroom','supplied-car','supplied-s13','supplied-sti','supplied-raptor','supplied-f1','raptor-wheels','raptor-mesh','raptor-cabin','driver-cabin','supplied-wheels','surface-audio','surface-detail','suspension','tire-plume',
     'ai-drivers','ai-race','ai-view','rival-detail','cameras','eifel-scenery','eifel','garage-stats',
+    'monaco','monaco-scenery','monaco-city','monaco-crowd','monaco-harbour','monaco-audio',
+    'monaco-max','monaco-light','monaco-architecture','monaco-gardens',
     'driving-line','driving-line-plan',
     'stages','stage-road','stage-gravel','aggregate','stage-landscape','stage-surfaces',
     'lamborghini-cabin','lamborghini-cluster','lamborghini-wheel',

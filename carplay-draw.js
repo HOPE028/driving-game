@@ -160,7 +160,7 @@ export function drawTach(c,x,y,r,car){
     const a=part(i/major/2),whole=i%2===0,inner=r*(whole?.8:.86)
     c.beginPath();c.moveTo(x+Math.cos(a)*inner,y+Math.sin(a)*inner);c.lineTo(x+Math.cos(a)*r*.935,y+Math.sin(a)*r*.935)
     c.strokeStyle=palette.text;c.lineWidth=r*(whole?.028:.014);c.stroke()
-    if(whole)text(c,i/2,x+Math.cos(a)*r*.66,y+Math.sin(a)*r*.66,r*.15,i*500>=redline*.89?'#ff8a80':palette.text,600)
+    if(whole&&i/2%(major>10?2:1)===0)text(c,i/2,x+Math.cos(a)*r*.66,y+Math.sin(a)*r*.66,r*.15,i*500>=redline*.89?'#ff8a80':palette.text,600)
   }
   const a=part(car.rpm/max)
   c.beginPath()
@@ -189,15 +189,23 @@ const truck={
   creases:'M-8-47L-10-22M8-47L10-22',
   bed:'M-15.5 19H15.5V46H-15.5z'
 }
+// An open-wheel car: wings, narrow nose, sidepods and halo.
+const openWheel={
+  body:'M-2-48H2L3.5-30L5.5-18L6-8C10-6 13-2 13 4L12 18L6 32L5 46H-5L-6 32L-12 18L-13 4C-13-2-10-6-6-8L-5.5-18L-3.5-30z',
+  wings:'M-18-50Q0-53 18-50V-45.5Q0-48-18-45.5zM-13.5 43H13.5V50H-13.5z',
+  glass:'M-3.6-9Q0-12 3.6-9L4 2Q0 5-4 2z',
+  creases:'M-8 4L-5 30M8 4L5 30M0 8V42'
+}
 export function drawCar(c,cx,cy,height,car,paint='#d7dbe2'){
-  const {spec}=car,shape=spec.id==='raptor'?truck:coupe
+  const {spec}=car,shape=spec.openWheel?openWheel:spec.id==='raptor'?truck:coupe
   const unit=100/spec.length,wide=spec.width*unit/40
   c.save()
   c.translate(cx,cy)
   c.scale(height/104,height/104)
+  if(shape.wings){c.fillStyle='#3a4560';c.fill(new Path2D(shape.wings))}
   for(const [end,temp] of [[-1,car.frontTemp],[1,car.rearTemp]])for(const side of [-1,1]){
     c.save()
-    c.translate(side*18.6*wide,end*spec.wheelbase*unit/2-1)
+    c.translate(side*(shape.wings?spec.trackWidth*unit/2:18.6*wide),end*spec.wheelbase*unit/2-1)
     if(end<0)c.rotate((car.steering||0)*-1)
     c.shadowColor=tireColor(temp);c.shadowBlur=height*.05
     rounded(c,-3.6,-8,7.2,16,2.4,tireColor(temp))
@@ -213,11 +221,32 @@ export function drawCar(c,cx,cy,height,car,paint='#d7dbe2'){
   c.strokeStyle='#0005';c.lineWidth=.7;c.stroke(new Path2D(shape.creases))
   if(shape.bed){c.fillStyle='#10151f';c.fill(new Path2D(shape.bed))}
   c.fillStyle='#0d1420';c.fill(new Path2D(shape.glass))
-  c.fillStyle='#fffbe6';c.fill(new Path2D('M-16-43L-9-47.5L-10-44L-16-39zM16-43L9-47.5L10-44L16-39z'))
   if(car.brake>.05){c.shadowColor='#ff2b2b';c.shadowBlur=height*.06}
-  c.fillStyle=car.brake>.05?'#ff3b3b':'#8f1d1d'
-  c.fill(new Path2D('M-17 45.5H-8V48H-15.5zM17 45.5H8V48H15.5z'))
+  const tail=car.brake>.05?'#ff3b3b':'#8f1d1d'
+  if(shape.wings){
+    c.fillStyle=tail;c.fillRect(-1.6,47,3.2,3)
+    c.shadowBlur=0
+    c.strokeStyle='#0d1420';c.lineWidth=1.3;c.stroke(new Path2D('M0-13V-8M-5 3Q-6-8 0-8Q6-8 5 3'))
+  }else{
+    c.fillStyle=tail;c.fill(new Path2D('M-17 45.5H-8V48H-15.5zM17 45.5H8V48H15.5z'))
+    c.shadowBlur=0
+    c.fillStyle='#fffbe6';c.fill(new Path2D('M-16-43L-9-47.5L-10-44L-16-39zM16-43L9-47.5L10-44L16-39z'))
+  }
   c.restore()
+}
+
+// Both axles at a glance, with the car between them when it fits.
+export function drawTires(c,{x,y,w,h},car,paint){
+  if(w<h){
+    const r=Math.min(w*.36,h*.22)
+    tireDial(c,x+w/2,y+h*.27,r,'Front',car.frontTemp)
+    tireDial(c,x+w/2,y+h*.75,r,'Rear',car.rearTemp)
+    return
+  }
+  const r=Math.min(h*.4,w*.16)
+  tireDial(c,x+w*.19,y+h*.5,r,'Front',car.frontTemp)
+  drawCar(c,x+w/2,y+h/2,Math.min(h*.9,w*.58),car,paint)
+  tireDial(c,x+w*.81,y+h*.5,r,'Rear',car.rearTemp)
 }
 
 // Rev counter, car and dials, arranged to suit the space.

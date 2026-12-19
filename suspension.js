@@ -24,6 +24,7 @@ const tuning = {
   s13:       [1.88, 2.06, 2.16, .57],
   sti:       [1.64, 1.78, 1.91, .57],
   raptor:    [1.42, 1.54, 1.73, .54],
+  f1:        [4.65, 4.88, 5.13, .65],
 }
 
 // Mass-normalized spring. Positive displacement means compression. Return
@@ -101,17 +102,80 @@ export class Suspension {
     this.followAx = this.followAy = 0
     this.road = null
     this.vertical = 0
+    this.airborne = false
+    this.clearance = this.gradeOffset = this.vy = 0
   }
 
-  sample(track, pose, road = track.locate(pose.x,pose.z,this.road?.index)) {
+  // Wheels, chassis and mounted cameras move as one in flight. Keep the
+  // actual road underneath for shadows, landing checks and wheel effects.
+  get frame() {
+    const road = this.road
+    return this.clearance > 0
+      ? {...road, baseY:road.baseY+this.clearance, grade:road.grade+this.gradeOffset}
+      : road
+  }
+
+  jump(jumps, road, along, dt) {
+    const previous = this.road
+    // Use the same fixed wing area for live cars and saved paths, which
+    // have no history of the active aero setting.
+    const {frontalArea,downforceCoefficient,massKg} = this.spec
+    const fall = G + .5*1.225*frontalArea*downforceCoefficient*along*along/massKg
+    if (dt && this.airborne) {
+      // Integrate in world height, independent of the slope below the car.
+      this.clearance += previous.baseY-road.baseY + dt*(this.vy-.5*fall*dt)
+      this.vy -= fall*dt
+      if (this.clearance <= 0) {
+        // The tires absorb the closing speed relative to the landing slope.
+        // Feed a bounded compression impulse into the existing dampers.
+        const hit = Math.min(1.45, .25*Math.max(0,road.grade*along-this.vy))
+        this.front.velocity += hit
+        this.rear.velocity += hit
+        this.clearance = this.vy = 0
+      }
+    } else {
+      this.clearance = this.vy = 0
+      for (const {start,end,radius} of jumps) {
+        // The ground falls away when v²/R exceeds downward acceleration.
+        // Only the component along the straight counts, in either direction.
+        if (along*along <= fall*radius) continue
+        const [s,y,percent] = along>0 ? start : end
+        const t = (road.s-s)/along
+        if (t <= 0) continue
+        // Live cars must actually cross the lip. Replays, saved ghosts
+        // and remote cars can appear mid-jump, so reconstruct their arc
+        // from the displayed speed and distance along the straight.
+        if (dt !== undefined && (!previous || (previous.s-s)*along > 0)) continue
+        const launch = along*percent/100
+        const gap = y+t*(launch-.5*fall*t)-road.baseY
+        if (gap <= 0) continue
+        this.clearance = gap
+        this.vy = launch-fall*t
+        break
+      }
+    }
+    this.airborne = this.clearance > 0
+    this.gradeOffset = 0
+    if (this.airborne) {
+      // Point along the flight path, easing back onto the landing slope.
+      // Limit the angle close to the ground so neither axle cuts through.
+      const closing = road.grade*along-this.vy
+      const align = this.clearance/(this.clearance + .25*Math.max(0,closing))
+      if (Math.abs(along)>1) this.gradeOffset = limit(-closing*align/along,this.clearance/this.reach)
+      this.vertical = -G
+    }
+  }
+
+  sample(track, pose, road = track.locate(pose.x,pose.z,this.road?.index), dt) {
     // Only speed along the road contributes to crest unloading or dip
-    // compression. Remote cars have speed and heading but no velocity vector.
+    // compression. Use heading as a fallback for poses without a velocity.
     this.vertical = 0
-    if (road.curvatureY) {
+    if (road.curvatureY || track.jumps) {
       const along = pose.vx == null || pose.vz == null
         ? (pose.speed ?? 0)*(road.nx*Math.cos(pose.yaw) - road.nz*Math.sin(pose.yaw))
         : pose.vx*road.nz - pose.vz*road.nx
       this.vertical = Math.max(-.32*G,Math.min(.38*G,road.curvatureY*along*along))
+      if (track.jumps) this.jump(track.jumps,road,along,dt)
       // A rolling start has no previous spring tick to supply the tire loads.
       if (!this.road) {
         const {massKg,frontWeight} = this.spec
@@ -130,7 +194,7 @@ export class Suspension {
           height: 0, grade: road.grade, nx: road.nx, nz: road.nz }
       : null
     const s = Math.sin(pose.yaw), c = Math.cos(pose.yaw)
-    const rolling = Math.min(1, (pose.speed ?? 0)/6)
+    const rolling = this.airborne ? 0 : Math.min(1, (pose.speed ?? 0)/6)
     this.grip = 0
     for (let i = 0; i < 4; i++) {
       const {across,along} = this.centers[i]
@@ -157,7 +221,7 @@ export class Suspension {
     const {massKg,frontWeight,cgHeight,wheelbase,trackWidth} = this.spec
     const frontMass = massKg*frontWeight, rearMass = massKg-frontMass
     const transfer = -massKg*(pose?.ax ?? this.followAx)*cgHeight/wheelbase
-    const down = pose?.downforce ?? 0
+    const down = this.airborne ? 0 : pose?.downforce ?? 0
     const direct = .40*transfer
     // Split vertical inertia the same way as brake dive. It reaches the
     // tires once through these reactions, separately from aerodynamic load.
@@ -197,6 +261,7 @@ export class Suspension {
     n[1] = .5*(front-frontSplit)*this.load[1]
     n[2] = .5*(rear+rearSplit)*this.load[2]
     n[3] = .5*(rear-rearSplit)*this.load[3]
+    if (this.airborne) n.fill(0)
 
     // Independent tire sidewalls deflect under normal force. The hub
     // follows the road even while the chassis is still rebounding.

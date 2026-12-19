@@ -320,6 +320,6 @@ export function lamborghiniCabin(spec,spindle,mirrorMap){
   const nav=navigationTexture(spec)
   const [w,h,cy,cz,angle]=countach?[126,166,543,584,.63]:[166,54,534,655,.419]
   const console=screen(trim,'Interior_Navigation',nav.map,rect(w,h,3),w,h,0,cy,cz,angle)
-  console.geometry.userData.screen={width:w,height:h}
+  console.geometry.userData.screen={width:w,height:h,inset:spec.id==='aventador'?[.1,.02,.03,.04]:null}
   return {dash,wheel,console,navigate:nav.update,update:cluster.update}
 }

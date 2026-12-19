@@ -185,11 +185,13 @@ test('all suspensions load the outside, transfer through a reversal and rebound'
     hold(ride, turn, 6)
     const entry = ride.roll
     hold(ride, turn, 300)
-    assert.ok(entry > 0 && entry < .4*ride.roll, spec.id)
-    assert.ok(ride.roll > .02 && ride.roll < .065, spec.id)
+    // Stiffer spring rates settle sooner and keep the floor close to level.
+    const [rise, low, high, travel] = spec.openWheel ? [.9,.005,.01,.002] : [.4,.02,.065,.01]
+    assert.ok(entry > 0 && entry < rise*ride.roll, spec.id)
+    assert.ok(ride.roll > low && ride.roll < high, spec.id)
     peakAngles.add(ride.roll.toFixed(4))
     for (const i of [0,2]) {
-      assert.ok(ride.travel[i] > .01 && ride.travel[i+1] < -.01)
+      assert.ok(ride.travel[i] > travel && ride.travel[i+1] < -travel)
       assert.ok(ride.hub[i] < 0 && ride.hub[i+1] > 0)
       assert.ok(ride.normal[i] > ride.normal[i+1] && ride.normal[i+1] > 0)
     }
@@ -199,13 +201,14 @@ test('all suspensions load the outside, transfer through a reversal and rebound'
     hold(ride, {ay:-9.81}, 1)
     assert.ok(ride.roll > 0, 'the sprung mass cannot switch sides in one tick')
     hold(ride, {ay:-9.81}, 120)
-    assert.ok(ride.roll < -.02 && ride.normal[0] < ride.normal[1])
+    assert.ok(ride.roll < -low && ride.normal[0] < ride.normal[1])
     let rebound = 0
     for (let i = 0; i < 120; i++) {
       ride.step(stepSize)
       rebound = Math.max(rebound, ride.roll)
     }
-    assert.ok(rebound > .0005 && rebound < .01, spec.id)
+    if (spec.openWheel) assert.ok(rebound > .0001 && rebound < .001, spec.id)
+    else assert.ok(rebound > .0005 && rebound < .01, spec.id)
     hold(ride, {}, 200)
     near(ride.roll, 0)
     for (const travel of ride.travel) near(travel, 0)
@@ -218,10 +221,11 @@ test('each car transmits acceleration, braking and aerodynamic load through its 
     const car = new Vehicle(spec), ride = car.suspension
     const staticFront = ride.normal[0]+ride.normal[1]
     for (let i = 0; i < 120; i++) car.step(stepSize, {throttle:1})
-    assert.ok(ride.pitch < -.005 && ride.travel[2] > .005, spec.id)
+    const lift = spec.openWheel ? .001 : .005
+    assert.ok(ride.pitch < -lift && ride.travel[2] > lift, spec.id)
     assert.ok(ride.normal[0]+ride.normal[1] < staticFront)
     for (let i = 0; i < 60; i++) car.step(stepSize, {brake:1})
-    assert.ok(ride.pitch > .01 && ride.travel[0] > .01, spec.id)
+    assert.ok(ride.pitch > 2*lift && ride.travel[0] > 2*lift, spec.id)
     assert.ok(ride.normal[0]+ride.normal[1] > staticFront)
     assert.ok(ride.travel[2] < 0)
     car.reset()

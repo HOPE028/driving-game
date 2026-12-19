@@ -9,8 +9,9 @@ const gtr = CARS.find(car => car.id === 'r35')
 const silvia = CARS.find(car => car.id === 's13')
 
 for (const [name, id, x, z] of [
-  ['Red Mesa hardpack', 'mesa', 0, -20],
-  ['Red Mesa shoulder', 'mesa', 9, -20],
+  // Keep the whole two-second launch on the level grid before the first climb.
+  ['Red Mesa hardpack', 'mesa', 0, -5],
+  ['Red Mesa shoulder', 'mesa', 9, -5],
   ['Bahrain sand', 'bahrain', 12, -350],
 ]) {
   // Straight and level. The axles integrate the speed at the start of

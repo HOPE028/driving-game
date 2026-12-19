@@ -1,7 +1,9 @@
+import { profileAt } from './routes.js'
+
 // Original rally loops. Numbers are metres on the current tangent. Each
 // bend gives its radius, exit bearing clockwise from the grid, and optional
 // advance warning distance. The long final tangent fits the flying start.
-function stage(id, surface, length, plan, dimensions, summits) {
+function stage(id, surface, length, plan, dimensions, elevation) {
   const sections = [], corners = [], braking = []
   let bearing = 0, s = 0
   for (const item of plan) {
@@ -20,9 +22,14 @@ function stage(id, surface, length, plan, dimensions, summits) {
     s += span
   }
 
-  // Smooth rises and dips with level tangents and zero vertical curvature
-  // at both ends. The grid and countdown are level on either side of zero.
-  function elevation(s) {
+  return { id, surface, length, sections, corners, braking, elevation, dimensions,
+    kerb: () => false, gravel: () => false }
+}
+
+// Kelo's long, gradual rises have level tangents and zero vertical
+// curvature at both ends.
+function rolling(summits) {
+  return s => {
     const i = summits.findIndex(([station]) => station > s)
     const [start, y] = summits[i-1], [end, top] = summits[i]
     const h = end-start, dy = top-y, t = (s-start)/h
@@ -32,9 +39,39 @@ function stage(id, surface, length, plan, dimensions, summits) {
       curvatureY: dy*60*t*(1-t)*(1-2*t)/(h*h),
     }
   }
-  return { id, surface, length, sections, corners, braking, elevation, dimensions,
-    kerb: () => false, gravel: () => false }
 }
+
+// Each rounded lip is a parabola between two tangents. The same endpoints
+// feed the road spline, warning boards and the car's takeoff calculation.
+const jumps = []
+function crest(s, y, radius, up, down) {
+  const point = grade => [s-radius*grade, y-radius*grade*grade/2, 100*grade]
+  const start = point(up), end = point(-down)
+  jumps.push({s, start, end, radius})
+  return [start, end]
+}
+
+// Horizontal station, height above camp (metres) and grade (percent).
+// Only the race grid and timing gate need a level surface.
+const mesaProfile = [
+  [0,0,0],[22,0,0],...crest(74,3.5,94,.09,.065),
+  // Land in a bowl, then climb the outside of the first two bends.
+  [128,1,0],[236,14,17],[350,28,5],[418,26,-10],
+  [495,20,0],[590,31,18],[703,46,0],[785,37,-17],
+  [876,28,0],[973,40,16],[1045,45,0],
+  // Drop two terraces into the wash. A short, round jump carries across it.
+  [1165,27,-18],[1230,21,0],[1280,24,0],[1385,9,-14],
+  [1407,8,5],...crest(1450,13.5,43,.14,.09),
+  [1500,11,0],[1558,14,0],[1685,-4,-18],[1775,-14,0],
+  // Climb back out via two switchbacks, then dive into the last valley.
+  [1875,-2,17],[1940,5,0],[2040,-8,0],[2140,5,19],
+  [2250,20,0],[2358,5,-17],[2450,-4,0],[2525,3,15],
+  ...crest(2588,13,63,.14,.10),[2650,8,0],[2730,17,12],
+  // Start the countdown on the descent looking across the dip at the jump.
+  [2790,20,0],[2900,13,-11],[2975,7,-8],
+  [3033,2,0],...crest(3110,8.5,68,.11,.065),[3170,5,-8],
+  [3235,0,0],[3300,0,0],
+]
 
 export const mesa = stage('mesa', 'dirt', 3300, [
   // Climb out of camp, then a fast right over the shelf into the hairpin.
@@ -53,10 +90,8 @@ export const mesa = stage('mesa', 'dirt', 3300, [
   [1790,5.9,18,10],[1900,5.4,10,11],[2010,6,9,16],[2100,5,9,10],
   [2180,5.2,14,9],[2310,5,10,9],[2450,5.3,13,9],[2590,5.5,10,10],
   [2805,6.2,18,10],[2910,5.7,11,10],[3080,5.8,10,10],[3210,7,11,11],[3300,7,11,11],
-], [
-  [0,0],[105,0],[440,12],[655,9],[980,22],[1430,2],[1630,5],[1900,-6],
-  [2270,9],[2450,7],[2670,10],[2900,0],[3300,0],
-])
+], s => profileAt(mesaProfile, s))
+mesa.jumps = jumps
 
 export const kelo = stage('kelo', 'snow', 3950, [
   // Broad left-right through the clear cut, hook left behind the village.
@@ -76,7 +111,7 @@ export const kelo = stage('kelo', 'snow', 3950, [
   [2740,5.6,16,10],[2880,5.2,10,10],[3020,6,10,17],[3140,5.6,11,10],
   [3220,5.6,14,10],[3300,5.5,11,11],[3405,6.3,10,17],[3550,5.7,10,11],
   [3710,6.1,10,10],[3850,7,11,11],[3950,7,11,11],
-], [
+], rolling([
   [0,0],[120,0],[415,5],[745,-4],[1100,6],[1290,3],[1660,14],[1900,11],
   [2120,15],[2470,3],[2770,7],[3070,-3],[3290,3],[3520,0],[3950,0],
-])
+]))

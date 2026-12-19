@@ -102,15 +102,33 @@ function signage(track,snow) {
     ctx.fillStyle=ink
     ctx.fillText(String(distance),x+128,393,217)
   }
-  for(const side of [-1,1]) {
-    const x=side<0 ? 1536 : 1792
-    panel('bend'+side,x,256,256,256,ink)
+  // Mirror one chevron to leave a square for the jump warning in the atlas.
+  panel('bend1',1792,256,256,256,ink)
+  const [u,v,U,V]=regions.bend1
+  regions['bend-1']=[U,v,u,V]
+  ctx.fillStyle='#ffbe2c'
+  ctx.beginPath()
+  for(const [x,y] of [[78,-105],[-15,-105],[-97,0],[-15,105],[78,105],[-3,0]]) {
+    ctx.lineTo(1920+x,384+y)
+  }
+  ctx.fill()
+  if(track.jumps) {
+    panel('jump',1536,256,256,256,ink)
+    ctx.save()
+    ctx.translate(1536,256)
     ctx.fillStyle='#ffbe2c'
+    ctx.fillRect(11,11,234,150)
+    ctx.fillStyle=ink
     ctx.beginPath()
-    for(const [u,v] of [[78,-105],[-15,-105],[-97,0],[-15,105],[78,105],[-3,0]]) {
-      ctx.lineTo(x+128+side*u,384+v)
-    }
+    ctx.moveTo(24,149);ctx.lineTo(119,102);ctx.lineTo(119,149)
+    ctx.moveTo(55,96);ctx.quadraticCurveTo(110,36,168,51)
+    ctx.lineTo(166,27);ctx.lineTo(231,75);ctx.lineTo(160,99);ctx.lineTo(165,76)
+    ctx.quadraticCurveTo(121,61,55,96)
     ctx.fill()
+    ctx.fillStyle='#fff'
+    ctx.font='italic 900 74px Arial, sans-serif'
+    ctx.fillText('JUMP',128,208,224)
+    ctx.restore()
   }
   return {regions, signs:new Batch('Stage boards',texture(ctx))}
 }
@@ -161,8 +179,11 @@ function surface(b,snow,point,random) {
   const {centerline:line,length}=b.track, n=line.length, sun=b.sun
   const tiles=Math.round(length/16), height=1.18
   const bank=line.map(p=>.93+.17*Math.sin(p.s*2*Math.PI*84/length)+random()*.19)
-  const shade=(p,side)=>Math.max(.11,side*height*(p.nx*sun.x+p.nz*sun.z)/
-    (sun.y-p.grade*(p.nz*sun.x-p.nx*sun.z)))
+  // Sunlit and shaded faces make the next rise visible even at a distance.
+  // Share the light at each cross-section to avoid stripes on short crests.
+  const exposure=p=>sun.y-p.grade*(p.nz*sun.x-p.nx*sun.z)
+  const roadLight=snow?null:line.map(p=>.4+.6*exposure(p)/(sun.y*Math.hypot(1,p.grade)))
+  const shade=(p,side)=>Math.max(.11,side*height*(p.nx*sun.x+p.nz*sun.z)/exposure(p))
   for(let i=0;i<n;i++) {
     const j=(i+1)%n, a=line[i], c=line[j]
     const v=a.s*tiles/length, end=(c.s||length)*tiles/length
@@ -172,7 +193,8 @@ function surface(b,snow,point,random) {
     for(let col=0;col<8;col++) {
       const xa=col*da-a.left, xc=col*dc-c.left
       b.road.quad(point(a,xa,0),point(a,xa+da,0),point(c,xc+dc,0),point(c,xc,0),
-        0xffffff,[.5+xa/12,v,.5+(xa+da)/12,end])
+        0xffffff,[.5+xa/12,v,.5+(xa+da)/12,end],roadLight?.[i])
+      if(roadLight)b.road.col.fill(roadLight[j],-6)
       const uv=b.road.uv
       uv[uv.length-4]=.5+(xc+dc)/12
       uv[uv.length-2]=.5+xc/12
@@ -200,7 +222,8 @@ function surface(b,snow,point,random) {
 }
 
 function markers(b,snow,{block,panel,point}) {
-  const {sample,length,braking,corners}=b.track
+  const {sample,length,braking,corners,jumps=[]}=b.track
+  const advance=45
   const ink=0x172332, accent=snow?0x079cc6:0xe44221
   const grid=sample(0)
   block(b,grid,0,6.65,0,23,2.65,1,ink)
@@ -209,6 +232,7 @@ function markers(b,snow,{block,panel,point}) {
     block(b,grid,11.56*side,3.97,0,1.07,8,1.13,ink)
     for(let k=0;k<3;k++)block(b,grid,11.56*side,2+k*.87,0,1.1,.58,1.16,accent)
     for(let s=0;s<length;s+=19) {
+      if(jumps.some(c=>Math.abs(s-c.s)<3||Math.abs(s-c.s+advance)<3))continue
       const p=sample(s), x=side*((side>0?p.right:p.left)+.45)
       block(b,p,x,1.27,0,.105,1.58,.105,ink)
       block(b,p,x,1.89,0,.145,.42,.145,0xf24023)
@@ -226,13 +250,23 @@ function markers(b,snow,{block,panel,point}) {
     const x=seat%2?-3.42:3.42,z=2.8+8*seat
     b.paint.quad([x-1.3,.005,z],[x+1.3,.005,z],[x+1.3,.005,z+.14],[x-1.3,.005,z+.14],0xe8bd44)
   }
-  function board(s,side,key,size,angle=0) {
-    const p=sample(s), x=side*((side<0?p.left:p.right)+.58)
+  function board(s,side,key,size,angle=0,setback=.58) {
+    const p=sample(s), x=side*((side<0?p.left:p.right)+setback)
     block(b,p,x,1.63,0,.14,2.7,.14,ink)
     panel(b,key,p,x-.2*Math.sin(angle),2.49,.2*Math.cos(angle),size,size,angle)
   }
   for(const [turn,side,warning] of braking) {
     for(let d=warning;d>0;d-=50)board(turn-d,side,String(d),1.76)
+  }
+  // Keep the skyline open between the two striped poles at takeoff.
+  for(const {s} of jumps) {
+    const p=sample(s)
+    for(const side of [-1,1]) {
+      board(s-advance,side,'jump',2.24,side*.18,1.27)
+      const x=side*((side<0?p.left:p.right)+.45)
+      block(b,p,x,2.44,0,.29,3.3,.29,accent)
+      for(let k=0;k<3;k++)block(b,p,x,1.92+k*.8,0,.31,.4,.31,0xfff8e7)
+    }
   }
   for(const [s,side] of corners) {
     for(let i=-2;i<=2;i++)board(s+i*6,side,'bend'+side,1.68,side*.85)

@@ -14,7 +14,7 @@ export function rearView(){
       if(elapsed<interval||!world.rival&&Math.abs(car.x-lastX)+Math.abs(car.z-lastZ)+Math.abs(car.yaw-lastYaw)<.002)return
       elapsed=0;lastX=car.x;lastZ=car.z;lastYaw=car.yaw
       const s=Math.sin(car.yaw),c=Math.cos(car.yaw)
-      const road=car.suspension.road
+      const road=car.suspension.frame
       const slope=road?.grade?road.grade*(s*road.nz-c*road.nx):0
       camera.position.set(car.x+1.9*s,(road?.baseY??0)+1.9*slope+1.2+car.suspension.heave,car.z+1.9*c)
       camera.rotation.set(Math.atan(slope)-.036,car.yaw+Math.PI,0,'YXZ')

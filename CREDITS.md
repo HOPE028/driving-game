@@ -5,8 +5,10 @@
 Velocity’s [MIT License](LICENSE) covers the project’s original code and accompanying documentation. Third-party materials retain their own terms.
 
 - Three.js and its helpers in `vendor/` retain the [Three.js authors’ MIT notice](vendor/LICENSE).
-- The supplied GT-R, all files in `models/`, their textures and adaptations, and the preview image `velocity-preview.jpg` are outside the project license. Review the asset terms and unresolved rights below before sharing models, renders or builds.
+- The supplied GT-R, all files in `models/`, their textures and adaptations, the garage pictures in `previews/` and the preview image `velocity-preview.jpg` are outside the project license. Review the asset terms and unresolved rights below before sharing models, renders or builds.
 - The [GitHub mark](https://brand.github.com/foundations/logo) belongs to GitHub, Inc. The project license grants no rights to third-party names, logos or trademarks, including vehicle and circuit brands.
+
+The garage pictures show the corresponding in-game models in their default finishes with studio lighting and a contact shadow. Each WebP filename matches the vehicle ID in [cars.js](cars.js). The model credits, terms and unresolved rights below also apply to these pictures.
 
 ## Supplied GT-R
 
@@ -29,6 +31,8 @@ The local originals have not been edited or included in this repository. The fou
 ### Ferrari
 
 [Ferrari Laferrari | www.vecarz.com](https://sketchfab.com/3d-models/ferrari-laferrari-wwwvecarzcom-979f7085012e4d6399f38de3f9c39012) by [vecarz](https://sketchfab.com/heynic). The listing credits [Ferrari LaFerrari](https://sketchfab.com/3d-models/ferrari-laferrari-f75b682bb0de4a14b3b6c1f52862ca48) to SC, currently displayed as XENVOR creations and listed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The supplied version and this adaptation in `models/laferrari.glb` use [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+
+The LaFerrari retains the original rear mesh detail around the lights, badge, carbon fiber and exhausts. The backing behind the diffuser uses dark trim to keep body paint from showing through the seams.
 
 ### Lamborghini Countach
 
@@ -90,6 +94,12 @@ The [STI rig](supplied-sti.js) fits the shell, tires and gold wheels to the US s
 
 The model has short rear doors and a 3.41 m wheelbase at the scale of the 2017 SuperCab. The [runtime rig](supplied-raptor.js) aligns the original panels, grille, badges, bed, lamps and exhausts, assigns paint and trim finishes, applies Velocity plates and enables braking lights and impact damage. Both axles use the [imported wheel and brake assembly](raptor-wheels.js) with steering, spin and independent suspension travel. The [cockpit](raptor-cabin.js) uses the model’s dashboard, steering wheel, center console and mirrors. Velocity adds live instruments, mirror views, [switch markings and a moving course map](raptor-display.js) on the original surfaces.
 
+## 2022 Formula 1
+
+[Formula 1 2022 Car](https://sketchfab.com/3d-models/formula-1-2022-car-65dcd974798f4f03be5cdf4f79e228d8) by [Luis Adrian V.](https://sketchfab.com/luis.adrian.designs3D) (credited in the file as luis.adrian.villagrana), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The unchanged [models/f1.glb](models/f1.glb) comes from the [Objaverse mirror](https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-122/65dcd974798f4f03be5cdf4f79e228d8.glb). Its SHA-256 is `3bc57199b9aeb0befb979de610167aec28069816011822eaa0d14b009762bba7`.
+
+The [runtime rig](supplied-f1.js) converts the single-seater to metres and separates the original tires, wheel covers, deflectors, steering wheel, gloves and body panels for animation and damage. Velocity adds finishes, markings, a helmeted driver, mirrors, lights and digital instruments. This is a generic 2022 single-seater. No team, championship or manufacturer endorsement is implied.
+
 ## In-car songs
 
 The Spootify app plays eight songs by [Komiku and Loyalty Freak Music](https://loyaltyfreakmusic.com/), two names used by the same musician. Every source item on the Internet Archive is marked [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The artist’s [FAQ](https://loyaltyfreakmusic.com/faq) says nearly all of the work is CC0 and credit is optional. Their Bandcamp pages also show a Creative Commons Attribution badge, which this credit satisfies.
@@ -113,7 +123,7 @@ Each song was matched in loudness, re-encoded as a 128 kbps MP3 and stripped of 
 
 ## Simulation references
 
-[Vehicle specifications, road tests and listening references](VEHICLES.md) describe the eight drivetrains and the modeled assumptions. All in-game engine sounds are synthesized. No recordings from the reference videos are embedded.
+[Vehicle specifications, road tests and listening references](VEHICLES.md) describe the nine drivetrains and the modeled assumptions. All in-game engine sounds are synthesized. No recordings from the reference videos are embedded.
 
 The game uses the [2024 US GT-R NISMO specifications](https://usa.nissannews.com/en-US/releases/2024-nissan-gt-r-press-kit) for vehicle dimensions, mass, power, torque, gear ratios and redline. The model year shown in the garage identifies the physics specification. The supplied asset retains its original 2023 listing title. The [GT-R owner’s manual](https://www.nissanusa.com/content/dam/Nissan/us/manuals-and-guides/gtr/2024/2024-nissan-gtr-owner-manual.pdf#page=273) informed the front torque range.
 
@@ -125,6 +135,7 @@ Tsukuba, Monza and Bahrain use original straight and arc geometry scaled to publ
 - **Monza Grand Prix, 5.793 km.** The [circuit guide](https://www.monzanet.it/en/circuit/) and [Formula 1 circuit profile](https://www.formula1.com/en/information/italy-autodromo-nazionalemonza.FiJN1jnQlRLeHqOxIt13m) informed the straight lengths and sequence of corners.
 - **Bahrain Grand Prix, 5.412 km.** See the [track specifications](https://www.bahraingp.com/corporate-sales/track-hire/) and [Formula 1 circuit profile](https://www.formula1.com/en/information/bahrain-bahrain-international-circuit-sakhir.2CaIdaOTCgQ3Yfnb37NmSS). The [BIC tower](https://www.bahraingp.com/blog/news/f1-fans-first-to-witness-bahrains-iconic-bic-tower-in-a-whole-new-light/) inspired the eight-storey landmark at the end of pit lane.
 - **Eifelring North Loop, 10.275 km.** An original forest circuit inspired by the Nürburgring Nordschleife. Its route, elevation profile, section names and landmarks are fictional. Lap progress uses horizontal centreline distance.
+- **Monaco, 3.337 km.** The [FIA circuit map](https://www.fia.com/system/files/decision-document/2025_monaco_event_-_circuit_map_-_monaco_2025_revised.pdf), [Formula 1 race profile](https://www.formula1.com/en/racing/2025/monaco) and [Port Palace guide](https://www.portpalace.com/en/actualites/circuit-monaco-guide) informed the course. The 44 m climb, street widths, façades and harbour are artistic approximations. The tightest turns have extra clearance for the road cars. The game synthesizes the crowd and tunnel acoustics.
 
 ## Software
 

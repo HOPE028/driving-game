@@ -58,14 +58,16 @@ export async function lookBehindTest(page) {
     return frame
   }
   const key = page.keyboard
-  const count = await page.locator('#cars option').count()
+  const cars = page.locator('#carOptions [data-car]')
+  const count = await cars.count()
   for (let i=0;i<count;i++) {
     if (i) {
       await key.press('p')
       await page.click('#pausePanel [data-action=garage]')
-      await page.selectOption('#cars',String(i))
+      await page.click('#cars')
+      await cars.nth(i).click()
       await page.waitForSelector('#drive',{timeout:60000})
-      assert.equal(await page.inputValue('#cars'),String(i))
+      assert.equal(await page.getAttribute('#cars','value'),String(i))
     }
     await page.click('#drive')
     await key.down('v')

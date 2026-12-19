@@ -1,3 +1,5 @@
+import { monacoScenery } from './monaco-scenery.js';
+import { inTunnel } from './monaco.js';
 import { movingGravel } from './stage-gravel.js';
 import { stageBatches } from './stage-road.js';
 import { eifelScenery } from './eifel-scenery.js';
@@ -36,23 +38,23 @@ function projectShadow(sun,ground=0) {
   };
 }
 
-function paintBatches(track) {
+function paintBatches(track,map) {
   const {id}=track;
-  const {regions,map} = graphics(id);
+  const {regions,map:signAtlas} = graphics(id);
   const overlay = {polygonOffset:true, polygonOffsetFactor:-1, polygonOffsetUnits:-2};
   const alpha = {transparent:true,depthWrite:false};
   return {
-    regions,track,occluders:[],
+    regions,track,map,occluders:[],
     road:new Batch('Asphalt',groundTexture('road',id)),
-    grass:new Batch('Infield',groundTexture('grass',id),{onBeforeCompile:groundRelief}),
-    grit:new Batch('Gravel traps',groundTexture('gravel',id),{...overlay,onBeforeCompile:groundRelief}),
+    grass:id==='monaco'?null:new Batch('Infield',groundTexture('grass',id),{onBeforeCompile:groundRelief}),
+    grit:id==='monaco'?null:new Batch('Gravel traps',groundTexture('gravel',id),{...overlay,onBeforeCompile:groundRelief}),
     rubber:new Batch('Rubber deposits',rubberTexture(),{...alpha,...overlay}),
     metal:new Batch('Armco',wallTexture()),
     fence:new Batch('Catch fencing',fenceTexture(),alpha),
-    trees:new Batch('Tree line',treesTexture(id),{alphaTest:.35}),
+    trees:map?null:new Batch('Tree line',treesTexture(id),{alphaTest:.35}),
     shade:new Batch('Canopy shadows',canopyShadow(),{...alpha,...overlay}),
     props:new Batch('Static buildings and furniture'),
-    signs:new Batch('Circuit signage',map),
+    signs:new Batch('Circuit signage',signAtlas),
     paint:new Batch('Grid and edge markings',null,{...overlay,...paintDetail()}),
     shadows:new Batch('Static shadows',null,{...alpha,...overlay,opacity:.36}),
     sun:sunDirection(id),
@@ -112,6 +114,7 @@ function kerbEnd(b,p,side) {
 
 function surface(b) {
   const {id,length,sample,centerline,kerbStrip,gravel,verge}=b.track;
+  const city=id==='monaco';
   const hills=centerline[0].baseY!==undefined, drift=id==='drift';
   if(!hills){
     const xs=centerline.map(p=>p.x),zs=centerline.map(p=>p.z);
@@ -139,11 +142,13 @@ function surface(b) {
     // Curved grades twist across the width of the road. Shorter diagonals
     // keep the painted line, tires and shadows on the asphalt.
     const spans=hills ? 4 : 1;
+    const tunnel=city&&inTunnel(s);
+    const light=tunnel?.29+.09*Math.cos(s*.88):1;
     for(let col=0;col<spans;col++){
       const l=col/spans,r=(col+1)/spans;
       b.road.quad(point(a,start*(2*l-1),0),point(a,start*(2*r-1),0),
         point(c,end*(2*r-1),0),point(c,end*(2*l-1),0),
-        0xffffff,[l,s*repeats/length,r,next*repeats/length]);
+        tunnel?0xffebe1:0xffffff,[l,s*repeats/length,r,next*repeats/length],light);
     }
     if(!drift){
       const j=rubberLine(s), k=rubberLine(c.s);
@@ -157,6 +162,8 @@ function surface(b) {
       };
       const w=a.halfWidth, t=c.halfWidth;
       const d=side<0?a.left:a.right, f=side<0?c.left:c.right;
+      if(city)strip(b.road,w+.49,t+.49,-.012,d+.22,f+.22,-.012,
+        0xbebcc0,[s/15,.3,next/15,.47],light);
       // Painted edge, external kerbs and the green drainage strip.
       strip(b.paint,w-.15,t-.15,.002,w+.01,t+.01,.002,0xe5e5df);
       const raised=kerbStrip(i,side);
@@ -168,7 +175,7 @@ function surface(b) {
         for(let j=0;j<start.length-1;j++) {
           b.paint.quad(start[j],end[j],end[j+1],start[j+1],color,undefined,kerbLight[j]);
         }
-        const drain=drift?0x293341:id==='eifel'?0x747873:id==='bahrain'?0x907554:id==='monza'?0x19804b:0x278775;
+        const drain=city?0xc44e4d:drift?0x293341:id==='eifel'?0x747873:id==='bahrain'?0x907554:id==='monza'?0x19804b:0x278775;
         const outside=w+verge.drainEnd, far=t+verge.drainEnd;
         strip(b.paint,w+verge.kerbEnd,t+verge.kerbEnd,0,outside,far,0,drain);
         strip(b.paint,outside,far,0,outside,far,-.032,drain,undefined,.5);
@@ -185,12 +192,15 @@ function surface(b) {
       }
       const material=b.track.barrierMaterial(i,side);
       const wall=material==='concrete';
-      const fence=wall || (id==='eifel' && (s>6350&&s<6940 || s>7950&&s<9070)) || (id!=='tsukuba' ?
+      const fence=city ? !tunnel && (side<0 ? s<265||s>2950||s>1070&&s<1380
+        : s<235||s>2080||s>738&&s<1040) : wall || (id==='eifel' && (s>6350&&s<6940 || s>7950&&s<9070)) || (id!=='tsukuba' ?
         (s<440 || s>length-240 || trap || (id==='monza' && side<0))
         : (s>194&&s<356&&side<0) || (s>772&&s<892)
         || (s>1140&&s<1274&&side<0) || (s>1580&&s<1975&&side<0));
-      if (wall) {
-        strip(b.props,d,f,-.05,d,f,1.12,side<0?0xaaa9a0:0xdddcd5);
+      if (b.map) {
+        b.map.rail(b,{a,c,d,f,side,strip,wall,fence,i,tunnel,point,block});
+      } else if (wall) {
+        strip(b.props,d,f,-.05,d,f,1.12,tunnel?0x76695d:side<0?0xaaa9a0:0xdddcd5);
         strip(b.props,d,f,1.12,d+.44,f+.44,1.12,0xf0eee5);
         strip(b.props,d+.44,f+.44,1.12,d+.44,f+.44,-.04,0x868784);
         strip(b.props,d-.01,f-.01,.07,d-.01,f-.01,.2,0x41474e);
@@ -211,7 +221,7 @@ function surface(b) {
         strip(b.fence,d+.18,f+.18,wall?1.13:.9,d+.18,f+.18,3.44,0xffffff,[i,0,i+1,1]);
         strip(b.fence,d+.18,f+.18,3.44,d-.36,f-.36,3.98,0xffffff,[i,0,i+1,.36]);
       }
-      if(i%2===0) {
+      if(!b.map&&i%2===0) {
         // Crossed thin sheets stay visible from either side and save nearly
         // ten thousand triangles versus individual square posts.
         const height=fence?3.47:.92;
@@ -256,11 +266,18 @@ function surface(b) {
     for(const k of sides)mark(b,x+k*1.295,z+.54,.11,1.05);
     mark(b,x,z+.46,.92,.07,0xeac44a);
   }
-  for(let i=-25;i<140;i+=6)mark(b,5.93,-i,.13,3.3);
+  for(let i=-25;i<(city?88:140);i+=6)mark(b,5.93,-i,.13,3.3);
   for (const [turn,sign,first] of b.track.braking) {
     for(let dist=first;dist>=50;dist-=50) {
       const p=sample(turn-dist);
       const x=sign*((sign===1?p.right:p.left)-.8);
+      if(city) {
+        // Hang the boards above the catch fence on the narrow streets.
+        block(b,p,x+sign*1.2,2.62,0,.1,5.24,.11,0x394654);
+        block(b,p,x,4.55,0,2.53,.94,.09,0x293745);
+        panel(b,String(dist),p,x-.5*sign,4.55,.06,1.41,.91);
+        continue;
+      }
       block(b,p,x,1.18,0,.105,2.38,.1,0x626465);
       block(b,p,x,2.12,0,2.15,1.42,.11,0x535960,id!=='eifel');
       panel(b,String(dist),p,x,2.12,.07,2.11,1.39);
@@ -572,12 +589,15 @@ function surroundings(b) {
   trees(b,occupied);
 }
 
-export function createCircuit(scene,id='tsukuba') {
+export function createCircuit(scene,id='tsukuba',variant=null) {
   const track=layoutFor(id);
-  const batches=track.surface ? stageBatches(track,{point,block,panel,randomSequence,sun:sunDirection(id)}) : paintBatches(track);
+  const map=id==='monaco'?variant:null;
+  const batches=track.surface ? stageBatches(track,{point,block,panel,randomSequence,sun:sunDirection(id)}) : paintBatches(track,map);
+  let streets;
   if(!track.surface){
     surface(batches);
-    if(id==='drift')driftScenery(batches,{point,block,panel,grandstand,randomSequence});
+    if(id==='monaco')streets=monacoScenery(scene,batches,{point,frame,block,panel,boards,bridge,randomSequence},map);
+    else if(id==='drift')driftScenery(batches,{point,block,panel,grandstand,randomSequence});
     else {
       sponsorsAndSafety(batches);
       surroundings(batches);
@@ -598,11 +618,17 @@ export function createCircuit(scene,id='tsukuba') {
   }
   const meshes={};
   for(const [key,batch] of Object.entries(batches)) {
-    if(batch instanceof Batch) meshes[key]=batch.finish(scene,id==='eifel'||!!track.surface);
+    if(batch instanceof Batch){
+      const mesh=batch.finish(scene,id==='eifel'||id==='monaco'||!!track.surface,
+        map&&key==='relief'?86:id==='monaco'?210:440);
+      if(mesh)meshes[key]=mesh;
+    }
   }
   const weather=bindWeather(scene,meshes,track.surface);
+  streets?.prepare?.(meshes);
   const gravelBed=track.surface||id==='bahrain' ? movingGravel(scene,track,batches.detail,shadowGround) : null;
-  return {...track,...weather,gravelBed,occluders:batches.occluders,shadowGround,sunDirection:batches.sun,dispose(){
+  return {...track,...weather,mapDetail:map?'max':'performance',streets,gravelBed,occluders:batches.occluders,shadowGround,sunDirection:batches.sun,dispose(){
+    streets?.dispose();
     gravelBed?.dispose();
     weather.dispose();
     for(const mesh of Object.values(meshes)){

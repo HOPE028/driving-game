@@ -93,8 +93,10 @@ for(const a of CARS){
       // Compare against the pair's center-of-mass speed before drag.
       // A light coupe hitting a heavy pickup sheds much more speed.
       const speed=24*a.massKg/(a.massKg+b.massKg)
-      const minimum=b.id==='raptor'?.55*speed:6
-      assert.ok(rear.car.speed>minimum && lead.car.speed>rear.car.speed && lead.car.speed<Math.min(speed,16))
+      const minimum=b.id==='raptor'||a.openWheel ? .55*speed : 6
+      // The truck can impart over 16 m/s to a 798 kg single-seater.
+      const maximum=b.openWheel?speed:Math.min(speed,16)
+      assert.ok(rear.car.speed>minimum && lead.car.speed>rear.car.speed && lead.car.speed<maximum)
       for(const d of [rear,lead]){
         assert.equal(d.hits.length,1)
         assert.ok(d.car.damage>0 && d.car.damage<1)

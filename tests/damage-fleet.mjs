@@ -23,9 +23,12 @@ globalThis.Path2D=class {lineTo(){} closePath(){}}
 const gradient=()=>({addColorStop:noop})
 const pixels=()=>({data:new Uint8ClampedArray(0)})
 globalThis.document={createElement:()=>({getContext:()=>new Proxy({
-  createLinearGradient:gradient,createRadialGradient:gradient,createImageData:pixels,getImageData:pixels
+  createLinearGradient:gradient,createRadialGradient:gradient,createImageData:pixels,getImageData:pixels,
+  measureText:text=>({width:8*text.length})
 },{get:(obj,key)=>obj[key]??noop})})}
+globalThis.Path2D=class{lineTo(){} closePath(){}}
 const {loadVehicle}=await import('../vehicle-view.js')
+const {carplay}=await import('../carplay.js')
 const {Driving}=await import('../driving.js')
 const {AIView,remoteExterior}=await import('../ai-view.js')
 const {sunDirection}=await import('../effects.js')
@@ -52,7 +55,10 @@ function checkRaptorTires(spec,part){
   }
 }
 
-for(const id of ['sti','raptor'])test(id+' cockpit sightlines and live instruments',async t=>{
+// The original display and the in-car apps share the same screen.
+for(const id of ['sti','raptor'])for(const apps of [false,true])test(id+' cockpit sightlines and live instruments, apps '+(apps?'on':'off'),async t=>{
+  carplay.setEnabled(apps)
+  t.after(()=>carplay.setEnabled(true))
   let clock=0
   t.mock.method(performance,'now',()=>clock)
   const spec=CARS.find(s=>s.id===id)
@@ -112,6 +118,58 @@ for(const id of ['sti','raptor'])test(id+' cockpit sightlines and live instrumen
   assert.ok([...instruments,mirror].every(m=>!m.visible))
   if(id==='sti')assert.equal(part('Body_UnderCar').visible,true)
   assert.deepEqual(versions(),live)
+})
+
+test('LaFerrari rear carbon covers the paint at the grille, bumper seam and diffuser',async t=>{
+  const spec=CARS.find(s=>s.id==='laferrari')
+  const view=await loadVehicle(spec,null,await modelData(spec.model))
+  t.after(()=>view.dispose())
+  view.root.updateMatrixWorld(true)
+  // Cast from behind the car at spots where the simplified panels intersected.
+  const panel=(x,y)=>new Raycaster(new Vector3(x,y,3),new Vector3(0,0,-1))
+    .intersectObject(view.model)[0]?.object.name
+  for(const [x,y] of [[-.314,.663],[.275,.659],[-.435,.531],[.379,.530],[.375,.405],[.189,.235]]){
+    assert.equal(panel(x,y),'Body_1',`carbon at ${x}, ${y}`)
+  }
+  assert.equal(panel(0,.55),'Body_Paint','painted centre support')
+})
+
+test('F1 cockpit keeps the wheels visible, steers the gloves and updates the dash',async t=>{
+  const spec=CARS.find(s=>s.openWheel)
+  const view=await loadVehicle(spec,null,await modelData(spec.model))
+  t.after(()=>view.dispose())
+  const part=name=>view.model.getObjectByName(name)
+  const car=new Vehicle(spec,view.wheelCenters),track=layoutFor('monaco')
+  const control=part('Steer_Control'),dash=control.material.map
+  const helmet=part('Body_DriverHelmet'),halo=part('Body_Halo')
+  const visible=mesh=>{
+    const items=new Set()
+    view.model.traverseVisible(item=>items.add(item))
+    return items.has(mesh)
+  }
+  view.driving(true)
+  view.cockpit(true)
+  view.pose(car,null,track)
+  assert.ok(visible(control)&&visible(part('Steer_Gloves'))&&!visible(helmet))
+  assert.ok(halo.material.transparent&&!halo.material.depthWrite)
+  const version=dash.version
+  const sleeve=part('Interior_Sleeves').geometry.attributes.position
+  const rest=sleeve.array.slice()
+  Object.assign(car,{steering:.17,frontSpin:.46,rpm:10000,gear:4,speed:54})
+  view.pose(car,null,track)
+  assert.ok(dash.version>version)
+  assert.notDeepEqual(sleeve.array,rest)
+  assert.equal(control.parent,part('Steer_Gloves').parent)
+  assert.equal(control.parent.rotation.z,-car.steering*spec.steeringRatio)
+  for(const side of ['FL','FR']){
+    const hub=part('Hub'+side),rim=part('Wheel'+side)
+    assert.ok(visible(hub)&&visible(rim))
+    assert.equal(hub.rotation.y,car.steering)
+    assert.equal(rim.rotation.x,car.frontSpin)
+    assert.equal(part('Wheel'+side+'_Composite').parent,hub)
+  }
+  view.cockpit(false)
+  assert.ok(visible(helmet)&&!halo.material.transparent&&halo.material.depthWrite)
 })
 
 function snapshot(view){

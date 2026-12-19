@@ -7,6 +7,7 @@ import {pedalGauges} from './driver-cabin.js'
 import {stiDisplay} from './sti-instruments.js'
 import {raptorDisplay} from './raptor-display.js'
 import {prepareRaptor} from './supplied-raptor.js'
+import {prepareFormula,formulaDisplay,formulaLivery} from './supplied-f1.js'
 import {prepareSTI} from './supplied-sti.js'
 import {prepareS13} from './supplied-s13.js'
 import {silviaCabin} from './silvia-cabin.js'
@@ -72,6 +73,7 @@ const dialProfiles={
   s13:[-.42,.802,.398,.16,.11]
 }
 function dial(model,spec){
+  if(spec.rig==='sketchfab-f1')return formulaDisplay(model,spec)
   const profile=model.userData.dial??dialProfiles[spec.id]
   if(!profile)return
   const pedals=model.userData.dial?pedalGauges(model):null
@@ -151,6 +153,7 @@ async function loadModel(spec,data,bitmaps) {
     })
   }
   if(spec.rig==='sketchfab-raptor')return prepareRaptor(scene,spec)
+  if(spec.rig==='sketchfab-f1')return prepareFormula(scene,spec)
   if(spec.rig==='sketchfab-sti')return prepareSTI(scene,spec)
   if(spec.rig==='sketchfab-s13')return prepareS13(scene)
   return spec.rig==='sketchfab-r35'?prepareR35(scene):scene
@@ -198,6 +201,7 @@ export async function loadVehicle(spec,mirrorMap,data,cabinData) {
       const wear=new T.Uint8BufferAttribute(item.geometry.attributes.position.count,1,true)
       item.geometry.setAttribute('wear',wear.setUsage(T.DynamicDrawUsage))
       lacquer(m,feed)
+      if(spec.rig==='sketchfab-f1')formulaLivery(item)
     }
     mats[name]=m
     if(name==='Mirror'&&spec.id==='r35')mirrorGlass(item,mirrorMap,item.name==='Body_Mirrors')
@@ -226,6 +230,13 @@ export async function loadVehicle(spec,mirrorMap,data,cabinData) {
   const chassis=new T.Group()
   model.add(chassis)
   for(const item of [...model.children])if(item.name.startsWith('Body_')||cabin.includes(item))chassis.add(item)
+  let driver
+  if(spec.openWheel){
+    driver=new T.Group()
+    driver.position.set(0,.67,-.205)
+    chassis.add(driver)
+    for(const item of [...chassis.children])if(item.name.startsWith('Body_Driver'))driver.attach(item)
+  }
   if(spec.id==='r35'||spec.id==='sti'){
     const plate=spec.id==='sti'?makePlate(.484,-2.199):makePlate()
     chassis.add(plate)
@@ -265,13 +276,14 @@ export async function loadVehicle(spec,mirrorMap,data,cabinData) {
   }
   let cockpit=false,onTrack=false
   const updateLOD=()=>{
-    // Wheels are below the cabin sill. Their rotation still advances
-    // during cockpit laps, ready for the next switch to chase view.
-    for(const {hub} of wheels)hub.visible=!cockpit
+    // The single-seater's front wheels are visible over the cockpit sill.
+    for(const {hub} of wheels)hub.visible=!cockpit||!!spec.openWheel
+    if(driver)driver.visible=!cockpit
     // Keep seats, trim and the dashboard visible through tinted glass in chase.
     for(const item of cabin){
       const replaced=detail&&(spec.id!=='aventador'||item.name.startsWith('Steer_')||item.name==='Interior_28')
       item.visible=cockpit?!replaced:!onTrack||['Interior_24','Interior_26','Interior_30','Interior_Seats'].includes(item.name)
+      if(spec.openWheel)item.visible=true
     }
     if(liners)liners.visible=!cockpit
     if(detail)detail.dash.visible=detail.wheel.visible=cockpit
@@ -295,8 +307,9 @@ export async function loadVehicle(spec,mirrorMap,data,cabinData) {
   root.traverse(collect)
   // Fit the apps during the player's cockpit warm-up, never in remote cars.
   // Existing displays become one of the apps and still draw themselves.
-  let tablet=null,screen=null
+  let tablet=null,screen=null,fitted=false
   function fitApps(){
+    fitted=true
     let mesh,native
     const update=detail?.navigate??consoleDisplay
     if(update){
@@ -304,6 +317,7 @@ export async function loadVehicle(spec,mirrorMap,data,cabinData) {
       native={app:spec.id==='sti'?'car':'maps',canvas:mesh.material.map.image,update}
     }else{
       tablet=fitScreen(spec,spec.id==='s13'&&!detail)
+      // Cars without room for one, like the F1, use the pop-up only.
       if(!tablet)return
       mesh=tablet.screen
       chassis.add(tablet.group)
@@ -311,7 +325,6 @@ export async function loadVehicle(spec,mirrorMap,data,cabinData) {
     screen=new CarScreen(mesh,carplay,native)
     resources.add(screen)
     tablet?.group.traverse(collect)
-    carplay.open(native?.app??'home')
   }
   return {
     root,model,mats,exhaust,wheelCenters,
@@ -331,17 +344,26 @@ export async function loadVehicle(spec,mirrorMap,data,cabinData) {
         detail.dash.traverse(collect)
         detail.wheel.traverse(collect)
       }
-      if(active&&!screen)fitApps()
+      if(active&&!fitted)fitApps()
       if(tablet)tablet.group.visible=active&&carplay.enabled
       cockpit=active;updateLOD()
       for(const [mesh,polished] of mirrors)mesh.material=active?liveMirror:polished
       if(mats.Glass){mats.Glass.opacity=active?.03:.82;mats.Glass.side=active?T.FrontSide:T.DoubleSide}
+      // Make the halo translucent from the driver's eye so the upright
+      // doesn't hide an approaching car on a single flat screen.
+      if(mats.Halo && mats.Halo.transparent!==active){
+        const halo=mats.Halo
+        halo.transparent=active
+        halo.opacity=active?.12:1
+        halo.depthWrite=!active
+        halo.needsUpdate=true
+      }
     },
     get screen(){return cockpit&&carplay.enabled?screen:null},
     paint(color){mats.Paint.color.set(color)},
     pose(car,ride,track){
       const suspension=ride&&(car.suspension??ride)
-      placeOnRoad(root,car,suspension?.road,.003)
+      placeOnRoad(root,car,suspension?.frame,.003)
       for(let i=0;i<4;i++){
         const {hub,rest,rim}=wheels[i]
         hub.position.y=rest+(suspension?suspension.hub[i]:0)
@@ -352,9 +374,10 @@ export async function loadVehicle(spec,mirrorMap,data,cabinData) {
         hub.scale.y=suspension?1+suspension.flex[i]/rest:1
         rim.rotation.x=i<2?car.frontSpin:car.rearSpin
       }
-      steeringColumn.rotation.z=-car.steering*9.8
+      steeringColumn.rotation.z=-car.steering*(spec.steeringRatio??9.8)
+      if(driver)driver.rotation.set(0,car.steering*.65,car.steering*.085)
+      if(cockpit||driver)display?.(car,cockpit)
       if(cockpit){
-        display?.(car)
         detail?.update(car)
         screen?.update(car,track,'#'+mats.Paint.color.getHexString())
       }

@@ -4,7 +4,7 @@
 //
 // Each [radius, exitHeading] becomes a signed circular arc. A bare number
 // advances along its tangent. Track geometry is shared by visuals and tires.
-function sections(plan) {
+export function sections(plan) {
   let heading=0
   return plan.map(item=>{
     if(typeof item==='number')return [0,item]
@@ -16,7 +16,7 @@ function sections(plan) {
 }
 
 // Ranges on the left and right sides are measured from the timing line.
-function strips(left,right) {
+export function strips(left,right) {
   return (s,side)=>(side<0?left:right).some(([start,end])=>s>=start&&s<end)
 }
 
@@ -108,4 +108,23 @@ export const bahrain={
     [2504,1,150],[3358,1,250],[4024,-1,150],[4915,-1,250]],
   corners:[[736,-1],[830,1],[897,-1],[1530,-1],[1713,1],[1825,-1],[1988,1],
     [2208,-1],[2546,1],[2656,1],[3420,1],[3804,-1],[4094,-1],[4942,-1],[5009,-1]]
+}
+
+// Cubic Hermite spans between [distance, height, grade in percent].
+export function profileAt(profile,s) {
+  let lo = 0, i = profile.length-1
+  while (i-lo>1) {
+    const mid = (i+lo)>>1
+    if (profile[mid][0] > s) i=mid
+    else lo=mid
+  }
+  const [start, y, inGrade] = profile[i-1], [end, top, outGrade] = profile[i]
+  const h = end-start, t = (s-start)/h
+  const a = inGrade*h/100, b = 3*(top-y)-2*a-outGrade*h/100
+  const c = a+outGrade*h/100-2*(top-y)
+  return {
+    baseY: y+t*(a+t*(b+t*c)),
+    grade: (a+t*(2*b+3*c*t))/h,
+    curvatureY: (2*b+6*c*t)/(h*h)
+  }
 }

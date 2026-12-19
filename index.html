@@ -40,43 +40,46 @@
 }
 </script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23ff313b' d='M1 21L8 3h6L7 21zm9 0 7-18h6l-7 18z'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=visits3">
+<link rel="stylesheet" href="style.css?v=gallery1">
+<link rel="stylesheet" href="car-menu.css?v=gallery1">
 <link rel="stylesheet" href="controls.css?v=combined1">
 <link rel="stylesheet" href="race-menu.css?v=combined1">
-<link rel="stylesheet" href="tracks.css?v=stages1">
+<link rel="stylesheet" href="tracks.css?v=monaco2">
 <link rel="stylesheet" href="replay.css?v=combined1">
 <link rel="stylesheet" href="pace.css?v=combined1">
 <link rel="stylesheet" href="ai-race.css?v=drift1">
 <link rel="stylesheet" href="mobile.css?v=garage1">
 <link rel="stylesheet" href="drift.css?v=settings1">
-<link rel="stylesheet" href="carplay.css?v=carplay8">
+<link rel="stylesheet" href="carplay.css?v=carplay10">
 <script type="importmap">
 {"imports":{
   "three":"./vendor/three.module.min.js",
   "./mobile.js":"./mobile.js?v=settings1",
   "./standings.js":"./standings.js?v=circuits1",
   "./rival-motion.js":"./rival-motion.js?v=combined1",
-  "./race.js":"./race.js?v=shadows2",
+  "./race.js":"./race.js?v=mesa1",
   "./rival-detail.js":"./rival-detail.js?v=detail1",
   "./race-menu.js":"./race-menu.js?v=visits2",
   "./race-relay.js":"./race-relay.js?v=circuits1",
   "./race-link.js":"./race-link.js?v=rivals2",
   "./multiplayer.js":"./multiplayer.js?v=combined1",
-  "./wet-weather.js":"./wet-weather.js?v=stages3",
-  "./cars.js":"./cars.js?v=raptor1",
+  "./wet-weather.js":"./wet-weather.js?v=monaco2",
+  "./cars.js":"./cars.js?v=formula1",
+  "./car-menu.js":"./car-menu.js?v=gallery1",
   "./garage-stats.js":"./garage-stats.js?v=garage1",
-  "./lamborghini-cabin.js":"./lamborghini-cabin.js?v=carplay8",
+  "./lamborghini-cabin.js":"./lamborghini-cabin.js?v=carplay10",
   "./lamborghini-cluster.js":"./lamborghini-cluster.js?v=stages2",
   "./lamborghini-wheel.js":"./lamborghini-wheel.js?v=lambo1",
-  "./body-damage.js":"./body-damage.js?v=raptor1",
+  "./body-damage.js":"./body-damage.js?v=formula1",
   "./shadow-clip.js":"./shadow-clip.js?v=shadows1",
   "./shadow-ground.js":"./shadow-ground.js?v=shadows1",
   "./shadow-profile.js":"./shadow-profile.js?v=shadows1",
-  "./vehicle-shadow.js":"./vehicle-shadow.js?v=shadows1",
-  "./vehicle-view.js":"./vehicle-view.js?v=carplay8",
+  "./vehicle-shadow.js":"./vehicle-shadow.js?v=mesa1",
+  "./vehicle-view.js":"./vehicle-view.js?v=carplay10",
   "./silvia-cabin.js":"./silvia-cabin.js?v=silvia3",
   "./silvia-cluster.js":"./silvia-cluster.js?v=silvia3",
   "./silvia-loading.js":"./silvia-loading.js?v=silvia3",
+  "./supplied-f1.js":"./supplied-f1.js?v=formula1",
   "./supplied-raptor.js":"./supplied-raptor.js?v=raptor1",
   "./raptor-wheels.js":"./raptor-wheels.js?v=raptor1",
   "./raptor-mesh.js":"./raptor-mesh.js?v=raptor1",
@@ -86,35 +89,35 @@
   "./driver-cabin.js":"./driver-cabin.js?v=cockpit1",
   "./sti-instruments.js":"./sti-instruments.js?v=cockpit1",
   "./supplied-s13.js":"./supplied-s13.js?v=silvia2",
-  "./optics.js":"./optics.js?v=raptor1",
-  "./scenery.js":"./scenery.js?v=drift1",
-  "./circuit.js":"./circuit.js?v=stages3",
-  "./effects.js":"./effects.js?v=sand1",
-  "./surface-audio.js":"./surface-audio.js?v=stages2",
+  "./optics.js":"./optics.js?v=mesa1",
+  "./scenery.js":"./scenery.js?v=monaco1",
+  "./circuit.js":"./circuit.js?v=monaco2",
+  "./effects.js":"./effects.js?v=monaco1",
+  "./surface-audio.js":"./surface-audio.js?v=mesa1",
   "./impact-audio.js":"./impact-audio.js?v=mixer1",
   "./lobby-music.js":"./lobby-music.js?v=mixer1",
   "./rain-audio.js":"./rain-audio.js?v=mixer1",
-  "./audio.js":"./audio.js?v=carplay8",
-  "./suspension.js":"./suspension.js?v=stages3",
-  "./motion.js":"./motion.js?v=detail1",
+  "./audio.js":"./audio.js?v=carplay10",
+  "./suspension.js":"./suspension.js?v=mesa1",
+  "./motion.js":"./motion.js?v=mesa1",
   "./tire-plume.js":"./tire-plume.js?v=stages3",
-  "./physics.js":"./physics.js?v=sand1",
-  "./session.js":"./session.js?v=drift4",
+  "./physics.js":"./physics.js?v=mesa1",
+  "./session.js":"./session.js?v=mesa1",
   "./drift-layout.js":"./drift-layout.js?v=drift3",
   "./drift-scenery.js":"./drift-scenery.js?v=drift1",
-  "./driving.js":"./driving.js?v=sand1",
+  "./driving.js":"./driving.js?v=mesa1",
   "./landmarks.js":"./landmarks.js?v=combined1",
-  "./stages.js":"./stages.js?v=stages3",
+  "./stages.js":"./stages.js?v=mesa1",
   "./stage-surfaces.js":"./stage-surfaces.js?v=stages3",
-  "./stage-road.js":"./stage-road.js?v=stages3",
-  "./stage-landscape.js":"./stage-landscape.js?v=stages3",
+  "./stage-road.js":"./stage-road.js?v=mesa1",
+  "./stage-landscape.js":"./stage-landscape.js?v=mesa1",
   "./stage-gravel.js":"./stage-gravel.js?v=stages3",
   "./aggregate.js":"./aggregate.js?v=stages3",
-  "./routes.js":"./routes.js?v=circuits1",
-  "./tracks.js":"./tracks.js?v=stages1",
-  "./track-menu.js":"./track-menu.js?v=stages1",
+  "./routes.js":"./routes.js?v=monaco1",
+  "./tracks.js":"./tracks.js?v=mesa1",
+  "./track-menu.js":"./track-menu.js?v=monaco1",
   "./lap-records.js":"./lap-records.js?v=circuits1",
-  "./layout.js":"./layout.js?v=stages3",
+  "./layout.js":"./layout.js?v=mesa1",
   "./controls.js":"./controls.js?v=combined1",
   "./camera-controls.js":"./camera-controls.js?v=look2",
   "./surface-detail.js":"./surface-detail.js?v=combined1",
@@ -127,25 +130,35 @@
   "./driving-line-plan.js":"./driving-line-plan.js?v=stages2",
   "./race-contact.js":"./race-contact.js?v=rivals2",
   "./vehicle-contact.js":"./vehicle-contact.js?v=damage1",
-  "./eifel.js":"./eifel.js?v=combined1",
+  "./monaco-max.js":"./monaco-max.js?v=monaco2",
+  "./monaco-light.js":"./monaco-light.js?v=monaco2",
+  "./monaco-architecture.js":"./monaco-architecture.js?v=monaco2",
+  "./monaco-gardens.js":"./monaco-gardens.js?v=monaco2",
+  "./monaco.js":"./monaco.js?v=monaco1",
+  "./monaco-scenery.js":"./monaco-scenery.js?v=monaco2",
+  "./monaco-city.js":"./monaco-city.js?v=monaco2",
+  "./monaco-crowd.js":"./monaco-crowd.js?v=monaco2",
+  "./monaco-harbour.js":"./monaco-harbour.js?v=monaco2",
+  "./monaco-audio.js":"./monaco-audio.js?v=monaco1",
+  "./eifel.js":"./eifel.js?v=monaco1",
   "./eifel-scenery.js":"./eifel-scenery.js?v=combined1",
-  "./ai-drivers.js":"./ai-drivers.js?v=stages2",
+  "./ai-drivers.js":"./ai-drivers.js?v=mesa1",
   "./ai-race.js":"./ai-race.js?v=rivals2",
-  "./ai-view.js":"./ai-view.js?v=shadows2",
-  "./cameras.js":"./cameras.js?v=look2",
+  "./ai-view.js":"./ai-view.js?v=mesa1",
+  "./cameras.js":"./cameras.js?v=mesa1",
   "./observation-wheel.js":"./observation-wheel.js?v=combined1",
   "./replay-controls.js":"./replay-controls.js?v=drift1",
-  "./replay.js":"./replay.js?v=detail1",
+  "./replay.js":"./replay.js?v=mesa1",
   "./terraces.js":"./terraces.js?v=combined1",
-  "./trackside.js":"./trackside.js?v=combined1",
+  "./trackside.js":"./trackside.js?v=drone1",
   "./vegetation.js":"./vegetation.js?v=combined1",
-  "./carplay.js":"./carplay.js?v=carplay8",
-  "./carplay-draw.js":"./carplay-draw.js?v=carplay8",
-  "./carplay-layout.js":"./carplay-layout.js?v=carplay8",
-  "./carplay-panel.js":"./carplay-panel.js?v=carplay8",
-  "./carplay-screen.js":"./carplay-screen.js?v=carplay8",
-  "./songs.js":"./songs.js?v=carplay8",
-  "./stereo.js":"./stereo.js?v=carplay8"
+  "./carplay.js":"./carplay.js?v=carplay10",
+  "./carplay-draw.js":"./carplay-draw.js?v=carplay10",
+  "./carplay-layout.js":"./carplay-layout.js?v=carplay10",
+  "./carplay-panel.js":"./carplay-panel.js?v=carplay10",
+  "./carplay-screen.js":"./carplay-screen.js?v=carplay10",
+  "./songs.js":"./songs.js?v=carplay10",
+  "./stereo.js":"./stereo.js?v=carplay10"
 }}
 </script>
 </head>
@@ -189,6 +202,11 @@
 <canvas id="view" aria-label="Velocity driving simulator"></canvas>
 <div id="loading">
   <div class="brand"><i></i>VELOCITY</div>
+  <div id="mapLoading" hidden>
+    <svg class="trackPreview" aria-hidden="true"><use href="#route-monaco"/></svg>
+    <strong>Monaco</strong>
+    <span id="mapLoadingDetail"></span>
+  </div>
   <div class="loadPanel">
     <div class="loadStatus">
       <svg id="loadWheel" viewBox="0 0 40 40" aria-hidden="true">
@@ -238,11 +256,12 @@
     </div>
     <div id="mechanical"></div>
     <div class="picker">
-      <button id="prevCar" aria-label="Previous car" aria-describedby="name"><svg><use href="#go"/></svg></button>
-      <label><span id="carNumber"></span> Change car <span aria-hidden="true">⌄</span>
-        <select id="cars" aria-label="Choose car"></select>
-      </label>
-      <button id="nextCar" aria-label="Next car" aria-describedby="name"><svg><use href="#go"/></svg></button>
+      <button id="prevCar" aria-label="Preview previous car" aria-haspopup="dialog"><svg><use href="#go"/></svg></button>
+      <button id="cars" aria-haspopup="dialog" aria-describedby="name">
+        <span id="carNumber"></span> Change car
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 1h5v5H1zM10 1h5v5h-5zM1 10h5v5H1zM10 10h5v5h-5z"/></svg>
+      </button>
+      <button id="nextCar" aria-label="Preview next car" aria-haspopup="dialog"><svg><use href="#go"/></svg></button>
     </div>
     <div class="stats" role="group" aria-labelledby="name" aria-describedby="statScale">
       <div role="meter" aria-labelledby="powerLabel powerValue">
@@ -276,6 +295,10 @@
     <button id="chooseTrack" data-open="tracks" aria-haspopup="dialog" title="Change track">
       <svg class="map" aria-hidden="true"><path/><g class="startLine"><polyline/><polyline/></g></svg>
       <span class="course"><span><i class="flag"></i><span data-track-name>Tsukuba Circuit</span></span><small id="trackDetail"></small></span>
+      <svg class="selectArrow" aria-hidden="true"><use href="#go"/></svg>
+    </button>
+    <button id="chooseDetail" data-open="detail" aria-haspopup="dialog" hidden>
+      <span>Map detail<strong id="detailName"></strong></span>
       <svg class="selectArrow" aria-hidden="true"><use href="#go"/></svg>
     </button>
     <button id="weather" title="Change weather"><svg><use href="#sun"/></svg><span>Clear</span><b>⌄</b></button>
@@ -456,12 +479,50 @@
     <p id="tiltHint" role="status"></p>
     <div><button id="setCenter" class="primary">Set center</button><button id="useArrows">Use arrows</button></div>
   </section>
+  <section id="carsPanel" aria-labelledby="carsTitle" hidden>
+    <div class="carHeader">
+      <h2 id="carsTitle">Choose a car</h2>
+      <span id="previewNumber"></span>
+    </div>
+    <div class="carStage">
+      <button id="prevPreview" aria-label="Previous preview"><svg><use href="#go"/></svg></button>
+      <button id="carPreview">
+        <span id="previewArt"></span>
+        <span class="carCaption">
+          <span aria-live="polite" aria-atomic="true">
+            <strong id="previewName"></strong>
+            <span id="previewSpecs"></span>
+          </span>
+          <span class="carAction"><span id="previewAction"></span><svg><use href="#go"/></svg></span>
+        </span>
+      </button>
+      <button id="nextPreview" aria-label="Next preview"><svg><use href="#go"/></svg></button>
+    </div>
+    <div id="carOptions" role="group" aria-label="Select a car to load"></div>
+  </section>
   <section id="tracksPanel" hidden>
     <div class="trackHeader">
       <h2>Choose a track</h2>
       <div id="trackJumps" role="group" aria-label="Jump to surface"></div>
     </div>
     <div id="trackOptions"></div>
+  </section>
+  <section id="detailPanel" hidden>
+    <div class="small"><i class="flag" data-track="monaco"></i> Monaco &nbsp;·&nbsp; Monte Carlo</div>
+    <h2>Choose map detail</h2>
+    <div class="detailOptions">
+      <button data-detail="performance" aria-pressed="true">
+        <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M4 30a17 17 0 1 1 32 0M9 27a12 12 0 0 1 14-16M20 24l10-10"/><circle cx="20" cy="24" r="2.5"/></svg>
+        <strong>Performance</strong>
+        <span>Faster loading and lighter scenery. Best for smooth racing on most devices.</span>
+      </button>
+      <button data-detail="max" aria-pressed="false">
+        <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M4 34V15l9-4v23M13 18l12-5v21M25 19l10 4v11M7 19v2m0 3v2m0 3v2m10-11h4m-4 5h4m-4 5h4m8-4h2m-2 4h2M2 34h36M31 3l1.8 4.2L37 9l-4.2 1.8L31 15l-1.8-4.2L25 9l4.2-1.8Z"/></svg>
+        <strong>Max Max Max</strong>
+        <span>Load the full 3D city, trees, crowds and harbour. Uses more graphics memory and may lower frame rate.</span>
+      </button>
+    </div>
+    <p>Same circuit and lap records. Change this anytime in the garage.</p>
   </section>
   <section id="aiPanel" hidden>
     <div class="small"><span data-track-name>Tsukuba Circuit</span> · <span id="aiWeather"></span></div>
@@ -619,7 +680,9 @@
         <label>Look around<select id="lookAroundMode" aria-describedby="lookAroundHelp"><option value="hold">Hold</option><option value="toggle">Toggle</option></select></label>
         <p id="lookAroundHelp"></p>
         <label>Graphics<select id="graphics" aria-describedby="graphicsHelp"><option value="adaptive">Adaptive</option><option value="performance">Performance</option><option value="max">Max Max Max</option></select></label>
-        <p id="graphicsHelp">Performance mode reduces resolution and refreshes reflections less often. All settings show tire tracks in sand and snow. Max Max Max adds stones your tires can kick aside on Red Mesa.</p>
+        <p id="graphicsHelp">Performance reduces resolution and refreshes reflections less often. Max Max Max adds loose stones on Red Mesa. Choose Monaco’s scenery separately below.</p>
+        <label>Monaco map detail<select id="mapDetail" aria-describedby="mapDetailHelp"><option value="performance">Performance</option><option value="max">Max Max Max</option></select></label>
+        <p id="mapDetailHelp">Change this in the garage. Max Max Max loads a separate 3D city with detailed trees, architecture, spectators and harbour lighting.</p>
         <label>Rival car detail<select id="rivalDetail" aria-describedby="rivalDetailHelp"><option value="performance">Performance</option><option value="balanced" selected>Balanced</option><option value="quality">Quality</option></select></label>
         <p id="rivalDetailHelp">In AI Race and Multiplayer, Quality keeps visible cars at full detail. Balanced simplifies distant cars. Performance does so sooner.</p>
         <label>In-car apps and music<input type="checkbox" id="carplayEnabled" aria-describedby="carplayHelp"></label>
@@ -648,7 +711,7 @@
   </section>
   <section id="creditsPanel">
     <h2>Credits</h2>
-    <p>Velocity’s original code is open source under the MIT License. Three.js retains its own MIT notice. Car models, artwork and other third-party materials have separate terms.</p>
+    <p>Velocity’s original code is open source under the MIT License. Three.js retains its own MIT notice. Car models, artwork and other third-party materials have separate terms. The garage pictures show the models below in their default finishes and retain the same credits and terms.</p>
     <p>Songs by <a href="https://loyaltyfreakmusic.com/" target="_blank" rel="noopener">Komiku and Loyalty Freak Music</a>, released under <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0 1.0</a>. Level-matched and re-encoded for the game.</p>
     <p>The in-car screen adapts styles from <a href="https://github.com/kadirgecit/enhanced-carplay-dashboard" target="_blank" rel="noopener">enhanced-carplay-dashboard</a>. <a href="vendor/carplay-dashboard-LICENSE" target="_blank">MIT, © 2022 Rhys Morgan</a>. Velocity Play and Spootify are fictional and have no connection to Apple or Spotify.</p>
     <p><a href="https://sketchfab.com/3d-models/2023-nissan-gt-r-r35-nismo-5d0613a865884231b538eecd1d262abe" target="_blank" rel="noopener">2023 Nissan GT-R R35 Nismo</a> by Galaxy Car Showroom. The GLB lists <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Adapted with animated wheels, lights, paint, instruments and damage.</p>
@@ -662,6 +725,7 @@
     <p>Silvia cockpit adapted from <a href="https://sketchfab.com/3d-models/nissan-180sx-free-b37cea6e8a864a2aa602934ddb0e6ff0" target="_blank" rel="noopener">Nissan 180sx [FREE]</a> by autoNgraphic, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Converted to right-hand drive with revised trim, working steering, instruments and rear-view mirror.</p>
     <p><a href="https://sketchfab.com/3d-models/2006-subaru-impreza-wrx-sti-d2a7a11fec074476a797fec81ac4b0e8" target="_blank" rel="noopener">2006 Subaru Impreza WRX STI</a> by iammoney45, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Rescaled with animated wheels, brakes, cockpit, paint, lamps and damage.</p>
     <p><a href="https://sketchfab.com/3d-models/ford-raptor-2017-890b926aea88487c9c72baae844ae736" target="_blank" rel="noopener">Ford Raptor 2017</a> by Samantha Smith, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Velocity scaled the F-150 Raptor SuperCab, assigned finishes and added working wheels, lights, mirrors, instruments, plates and damage.</p>
+    <p><a href="https://sketchfab.com/3d-models/formula-1-2022-car-65dcd974798f4f03be5cdf4f79e228d8" target="_blank" rel="noopener">Formula 1 2022 Car</a> by Luis Adrian V. (luis.adrian.villagrana), <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Velocity scaled and rigged the single-seater and added paint, markings, a helmeted driver, live instruments, mirrors, lights and damage.</p>
     <p>The circuits include interpretations of Tsukuba Course 2000, Monza and Bahrain. Eifelring is an original layout inspired by the Nürburgring Nordschleife. Built with Blender and Three.js.</p>
     <a href="CREDITS.md" target="_blank">Full credits and technical references</a>
   </section>
@@ -673,7 +737,7 @@
   <p id="rotateHint">Turn your device sideways to play. If the screen stays upright, turn off rotation lock.</p>
   <button id="landscapeButton" class="primary">Go landscape</button>
 </dialog>
-<script type="module" src="main.js?v=carplay8"></script>
+<script type="module" src="main.js?v=carplay10"></script>
 <script type="module">
 // Keep the optional module out of local, LAN and preview builds.
 if (location.origin === 'https://hope028.github.io' &&

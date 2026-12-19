@@ -190,16 +190,25 @@ export function contactShadow(spec,centers,sharedMaterial) {
         128*.14/width,256*.17/length,0,0,2*Math.PI)
       ctx.fill()
     }
-    material=new T.MeshBasicMaterial({map:new T.CanvasTexture(canvas),transparent:true,depthWrite:false,
+    material=new T.MeshBasicMaterial({map:new T.CanvasTexture(canvas),vertexColors:true,transparent:true,depthWrite:false,
       polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1})
   }
   const plane=new T.PlaneGeometry(width,length,10,18)
   const vertices=plane.attributes.position.setUsage(T.DynamicDrawUsage)
+  // The material is shared between rivals. Fade each contact patch on
+  // its own mesh and leave the directional shadow on the ground.
+  const tint=new T.BufferAttribute(new Uint8Array(vertices.count*4).fill(255),4,true)
+  plane.setAttribute('color',tint)
   const shadow=new T.Mesh(plane,material)
   shadow.rotation.x=-Math.PI/2;shadow.position.y=.01
   shadow.renderOrder=1
   let lastTrack,lastX,lastZ,lastYaw,lastY,lastGx,lastGz
   shadow.pose=(car,ride,track)=>{
+    const alpha=Math.round(255/(1+5*(ride.clearance??0)))
+    if(tint.array[3]!==alpha){
+      for(let i=3;i<tint.array.length;i+=4)tint.array[i]=alpha
+      tint.needsUpdate=true
+    }
     const road=ride.road,base=road?.baseY??0,grade=road?.grade??0
     const gx=grade*(road?.nz??0),gz=-grade*(road?.nx??0)
     if(track===lastTrack&&car.x===lastX&&car.z===lastZ&&car.yaw===lastYaw&&

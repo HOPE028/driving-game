@@ -7,6 +7,7 @@ const RPM = 30 / Math.PI
 const cutFraction = .31 // Fraction of each limiter cycle without ignition
 const spinDecay = 3.5 // Free wheelspin decay rate during a cut, per second
 const maxWheelspin = 12 // Excess tread speed in m/s
+const wheelMass = 65 // Equivalent rotating mass of all four wheels, kg
 const spinGripLoss = 0.7
 const clamp = (x, min = 0, max = 1) => Math.max(min, Math.min(max, x))
 const mix = (a, b, f) => a + (b - a) * f
@@ -131,6 +132,7 @@ export class Vehicle {
     this.speed = this.forwardSpeed = this.steering = this.rearSteering = this.throttle = 0
     this.motorForce = this.aeroOpen = this.downforce = 0
     this.frontSpin = this.rearSpin = this.slip = this.driftAngle = 0
+    this.frontTread = this.rearTread = null
     this.frontExcess = this.rearExcess = 0 // m/s of tread speed above rolling
     this.damage = this.brake = this.handbrake = this.frontShare = 0
     this.frontSlip = this.rearSlip = 0
@@ -307,7 +309,7 @@ export class Vehicle {
     // A spinning wheel still pushes against loose ground as it slows
     // during a cut. Reflect the driveline inertia to the tread and add
     // the four wheels' estimated equivalent mass. Tire limits still apply.
-    const rotatingMass = 65 + s.syncInertia * gearing * gearing
+    const rotatingMass = wheelMass + s.syncInertia * gearing * gearing
     const carry = this.limiterCut && !this.braking ? rotatingMass * spinDecay * this.wheelspin : 0
     return (powered - overrun) * gearing + carry
   }
@@ -459,6 +461,15 @@ export class Vehicle {
     this.updateSlide(dt, steer, throttle, brake, handbrake, grip)
     const spin = clamp(this.wheelspin / maxWheelspin) * clamp((1 - grip) / 0.45) * (1 - .54 * loose)
     this.steer(dt, steer, u, v, traction * (1 - spinGripLoss * spin), soft, loose, steerResponse)
+    const drag = (s.dragCoefficient - this.aeroOpen * (s.dragRelief ?? 0)) * aero / Math.max(this.speed, 0.1)
+    if (this.suspension.airborne) {
+      // Only air drag acts in XZ. Steering assist damps the rotation left
+      // by a last-second correction without redirecting the flight.
+      if (this.steeringAssist) this.yawRate *= Math.exp(-2.6*dt)
+      this.freeWheels(dt, engineForce)
+      this.integrate(dt, sin, cos, -drag * u / m, -drag * v / m, 0)
+      return
+    }
     const weight = m * G
     const loads = this.suspension.normal
     const frontLoad = loads[0] + loads[1], rearLoad = loads[2] + loads[3]
@@ -636,7 +647,6 @@ export class Vehicle {
     this.frontTemp = tireTemp(this.frontTemp, dt, this.speed, wet, frontLoad, tireX, tireY, side, slipF)
     this.rearTemp = tireTemp(this.rearTemp, dt, this.speed, wet, rearLoad, tireRX, tireRY, tail, slipR)
 
-    const drag = (s.dragCoefficient - this.aeroOpen * (s.dragRelief ?? 0)) * aero / Math.max(this.speed, 0.1)
     // Sand builds up in front of the tire. Its resistance rises with
     // speed and pulls the car toward the side that entered the trap.
     const plow = .06 + .003 * Math.min(this.speed, 30)
@@ -652,26 +662,9 @@ export class Vehicle {
     const dragMoment = dragLoad * plow * (left - right) * s.trackWidth / 8
     const ax = (frontX + rearX - drag * u - resistance) / m - G * grade
     const ay = (frontY + rearY - drag * v) / m
-    this.ax = follow(this.ax, ax, 13, dt)
-    this.ay = follow(this.ay, ay, 13, dt)
-
-    // Integrate forces in world coordinates and the axle moments about the CG.
-    this.vx += (-ax * sin - ay * cos) * dt
-    this.vz += (-ax * cos + ay * sin) * dt
-    this.yawRate += (frontY * a - rearY * b + dragMoment) / s.yawInertia * dt
-    if (this.speed < 0.075 && (this.braking || this.throttle < 0.025)) {
-      this.vx = this.vz = this.yawRate = 0
-    }
-    this.x += this.vx * dt
-    this.z += this.vz * dt
-    this.yaw += this.yawRate * dt
-    this.speed = Math.hypot(this.vx, this.vz)
-    const sinYaw = Math.sin(this.yaw), cosYaw = Math.cos(this.yaw)
-    this.forwardSpeed = -this.vx * sinYaw - this.vz * cosYaw
-    this.frontSpin += (fwd + Math.sign(drive) * extraF - lostF) * dt / (s.frontWheelRadius ?? s.wheelRadius)
-    this.rearSpin += (rearLong + Math.sign(drive) * extraR - lostR) * dt / s.wheelRadius
-    const sideways = this.vx * cosYaw - this.vz * sinYaw
-    this.driftAngle = Math.atan2(sideways, Math.max(1, Math.abs(this.forwardSpeed)))
+    this.frontTread = fwd + Math.sign(drive) * extraF - lostF
+    this.rearTread = rearLong + Math.sign(drive) * extraR - lostR
+    this.integrate(dt, sin, cos, ax, ay, frontY * a - rearY * b + dragMoment)
     // A tight donut can have nearly zero forward speed. Require real
     // travel, wheelspin and rotation into the slide to exclude parking turns.
     const donut = this.gear === 1 && this.powerSlide > .5 && this.wheelspin > 3 &&
@@ -684,5 +677,53 @@ export class Vehicle {
     this.frontSlip = clamp((scrubF - threshold) / 4)
     this.rearSlip = clamp((scrubR - threshold) / 4)
     this.slip = Math.max(this.frontSlip, this.rearSlip)
+  }
+
+  freeWheels(dt, engineForce) {
+    const s = this.spec
+    this.frontUsage = this.rearUsage = this.engineBrakeForce = 0
+    this.frontSlip = this.rearSlip = this.slip = this.frontLock = this.rearLock = 0
+    this.frontABS = this.rearABS = this.absActive = this.tcActive = this.drifting = false
+    this.frontExcess = this.rearExcess = 0
+    // Carry signed tread speeds and the torque split from the last contact.
+    const rpmRate = this.rpmPerMps(this.gear)
+    const brake = this.brake * s.massKg * G * s.brakeForceG
+    const limit = s.redline / rpmRate
+    const direction = Math.sign(this.gear)
+    const roll = (tread, share, stop) => {
+      const inertia = wheelMass / 2 + share * s.syncInertia * (rpmRate / RPM) ** 2
+      const drive = share * (engineForce + this.motorForce)
+      const speed = tread ?? this.forwardSpeed
+      const gain = clamp(drive * dt / inertia, 0, Math.max(0, limit - direction * speed))
+      const next = speed + direction * gain
+      const loss = (stop + Math.max(0, -drive)) * dt / inertia
+      return Math.sign(next) * Math.max(0, Math.abs(next) - loss)
+    }
+    this.frontTread = roll(this.frontTread, this.frontShare, brake * s.brakeBias)
+    this.rearTread = roll(this.rearTread, 1 - this.frontShare, brake * (1 - s.brakeBias) + this.handbrake * s.massKg * G)
+    this.wheelspin = clamp(direction * this.rearTread - Math.abs(this.forwardSpeed), 0, maxWheelspin)
+  }
+
+  // Integrate forces in world coordinates and the axle moments about the CG.
+  integrate(dt, sin, cos, ax, ay, moment) {
+    const s = this.spec
+    this.ax = follow(this.ax, ax, 13, dt)
+    this.ay = follow(this.ay, ay, 13, dt)
+    this.vx += (-ax * sin - ay * cos) * dt
+    this.vz += (-ax * cos + ay * sin) * dt
+    this.yawRate += moment / s.yawInertia * dt
+    if (!this.suspension.airborne && this.speed < 0.075 && (this.braking || this.throttle < 0.025)) {
+      this.vx = this.vz = this.yawRate = 0
+    }
+    this.x += this.vx * dt
+    this.z += this.vz * dt
+    this.yaw += this.yawRate * dt
+    this.speed = Math.hypot(this.vx, this.vz)
+    const sinYaw = Math.sin(this.yaw), cosYaw = Math.cos(this.yaw)
+    this.forwardSpeed = -this.vx * sinYaw - this.vz * cosYaw
+    this.frontSpin += this.frontTread * dt / (s.frontWheelRadius ?? s.wheelRadius)
+    this.rearSpin += this.rearTread * dt / s.wheelRadius
+    const sideways = this.vx * cosYaw - this.vz * sinYaw
+    this.driftAngle = Math.atan2(sideways, Math.max(1, Math.abs(this.forwardSpeed)))
   }
 }

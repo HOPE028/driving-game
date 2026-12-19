@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {CARS} from './cars.js'
+import {setupCarMenu} from './car-menu.js'
 import {garageStats} from './garage-stats.js'
 import {MotorAudio} from './audio.js'
 import {Hardware} from './controls.js'
@@ -51,6 +52,7 @@ if(!cameras.includes(prefs.camera))prefs.camera='chase'
 if(prefs.cameraFeel!=='fun')prefs.cameraFeel='simulation'
 if(prefs.lookAroundMode!=='toggle')prefs.lookAroundMode='hold'
 prefs.rivalDetail=normalizeRivalDetail(prefs.rivalDetail)
+if(prefs.mapDetail!=='max')prefs.mapDetail='performance'
 function save(){try{localStorage.setItem('apex.prefs.2',JSON.stringify(prefs))}catch{}}
 let renderer,studio,world,game,view,studioShadow,race,mobile,ai,drivingLine
 let dirty=true,mode='loading',panel='',last=0,scale=1,showUntil=0,driver
@@ -58,7 +60,7 @@ let fps=60,measureStart=0,frames=0,slow=0,stable=0,nextHud=0
 let nextTelemetry=0
 const held=new Set()
 const cameraControls=new CameraControls(canvas,el('rearButton'),el('lookAroundButton'))
-prefs.paints={r35:prefs.paint,laferrari:4,countach:1,aventador:5,gt3rs:1,s13:1,sti:0,raptor:2,...prefs.paints}
+prefs.paints={r35:prefs.paint,laferrari:4,countach:1,aventador:5,gt3rs:1,s13:1,sti:0,raptor:2,f1:4,...prefs.paints}
 const hardware=new Hardware(el('hardware'),action)
 const viewer=replayControls(exitReplay)
 const carplayPanel=new CarplayPanel(el('carplayPanel'),el('carplayButton'),carplay)
@@ -78,7 +80,8 @@ function notify(message,seconds=1.6){
 function resize(){
   // Bound the pixel budget on Retina and 4K panels independently of CSS layout.
   const economy=(mode==='drive'||mode==='replay')&&prefs.graphics==='performance'
-  const budget=mode==='garage'?3500000:economy?1440000:2170000
+  const fullCity=world.track.mapDetail==='max'&&prefs.graphics==='max'
+  const budget=mode==='garage'||fullCity?3500000:economy?1440000:2170000
   const ratio=Math.min(devicePixelRatio,1.8,Math.sqrt(budget/(innerWidth*innerHeight)))
   const w=Math.round(innerWidth*ratio*scale),h=Math.round(innerHeight*ratio*scale)
   if(w!==canvas.width||h!==canvas.height)renderer.setSize(w,h,false)
@@ -147,7 +150,7 @@ function setupMixer(){
   readLevels()
 }
 function applySettings(){
-  for(const key of ['camera','cameraFeel','lookAroundMode','transmission','graphics','rivalDetail'])el(key).value=prefs[key]
+  for(const key of ['camera','cameraFeel','lookAroundMode','transmission','graphics','mapDetail','rivalDetail'])el(key).value=prefs[key]
   for(const id of Object.keys(keyDefaults)){
     el(id).value=prefs[id]
     label(id+'Key',prefs[id])
@@ -231,7 +234,7 @@ async function chooseCar(index,download){
   // The loading screen hides the picker and drops keyboard focus.
   const picker=document.querySelector('.picker :focus')
   setMode('loading')
-  el('loadError').hidden=true
+  if(game)el('loadError').hidden=true
   let next
   try{
     const {data,cabinData}=await (download??downloadCar(spec))
@@ -244,7 +247,6 @@ async function chooseCar(index,download){
     }else if(!game){
       throw error
     }
-    el('cars').value=prefs.car
     label('loadError','Could not load '+spec.displayName+'. Check your connection and retry.')
     el('loadError').hidden=false
     setMode('garage')
@@ -463,8 +465,12 @@ function openPanel(id,condition){
   }
   for(const e of menu.querySelectorAll(':scope > section'))e.hidden=e.id!==id+'Panel'
   if(!menu.open)menu.showModal()
-  if(id==='settings')el('settingsContent').scrollTop=0
+  if(id==='settings'){
+    el('settingsContent').scrollTop=0
+    el('mapDetail').disabled=mode!=='garage'
+  }
   if(id==='tracks')focusTrack()
+  else if(id==='detail')menu.querySelector('[data-detail][aria-pressed=true]').focus()
   else el('dismiss').focus()
   menu.scrollTop=0;syncAudio()
 }
@@ -503,7 +509,7 @@ function action(name,event){
     if((name==='start'||name==='drift'||name==='lobby'||name==='ai')&&mobile&&!mobile.ready)return setupSteering(name)
     if(name==='drift')return startDrift()
     if(name==='ai')start(prefs.rain,prefs.aiLaps,prefs.aiDifficulty)
-    if(name==='lobby')race.net.open({track:prefs.track,car:game.car.spec.id,paint:prefs.paint,rain:prefs.rain})
+    if(name==='lobby')openLobby()
     if(name==='start')start()
     return
   }
@@ -550,21 +556,73 @@ function tapScreen(e){
   if(hit&&hit.screen.tap(hit.uv.x,hit.uv.y)==='expand')carplayPanel.show(true)
 }
 
+// Cache the code, never a second copy of the road, textures or scenery.
+let maxMap
+function syncMapDetail(){
+  el('chooseDetail').hidden=world.track.id!=='monaco'
+  el('mapDetail').value=prefs.mapDetail
+  label('detailName',el('mapDetail').selectedOptions[0].text)
+  for(const button of all('[data-detail]'))button.setAttribute('aria-pressed',button.dataset.detail===prefs.mapDetail)
+}
+function showMapLoad(detail,text){
+  label('mapLoadingDetail',detail==='max'?'Max Max Max':'Performance')
+  el('mapLoading').hidden=false
+  loadingStatus(text)
+}
+async function loadMap(detail,preload=false){
+  if(detail==='max'&&!maxMap){
+    showMapLoad(detail,'Loading 3D scenery')
+    try{
+      maxMap=(await import('./monaco-max.js')).maxMap
+    }catch{
+      label('loadError','Could not load Max Max Max. Using Performance. Check your connection and reload to retry.')
+      el('loadError').hidden=false
+      detail='performance'
+    }
+  }
+  if(!preload){
+    showMapLoad(detail,'Building streets and harbour')
+    await paintLoading()
+  }
+  return detail
+}
+async function openLobby(){
+  // The host can choose Monaco even when a guest has another track selected.
+  if(prefs.mapDetail==='max'&&!maxMap){
+    setMode('loading')
+    prefs.mapDetail=await loadMap('max',true)
+    el('mapLoading').hidden=true
+    syncMapDetail()
+    setMode('garage')
+  }
+  race.net.open({track:prefs.track,car:game.car.spec.id,paint:prefs.paint,rain:prefs.rain})
+}
+function activeMap(id){
+  return id==='monaco'&&prefs.mapDetail==='max'?maxMap:null
+}
 function changeTrack(id){
-  if(world.track.id===id)return
-  game.changeTrack(id)
-  displayTrack(world.track)
+  if(game.changeTrack(id,activeMap(id)))displayTrack(world.track)
+  syncMapDetail()
 }
 function restoreTrack(){changeTrack(prefs.track)}
-async function selectTrack(id){
+async function selectTrack(id,detail=prefs.mapDetail){
   closeAll()
-  if(prefs.track===id)return
+  if(prefs.track===id&&prefs.mapDetail===detail){syncAudio();return}
   setMode('loading')
-  loadingStatus('Preparing '+trackInfo(id).name)
-  await paintLoading()
+  el('loadError').hidden=true
+  if(id==='monaco')prefs.mapDetail=await loadMap(detail)
+  else{
+    loadingStatus('Preparing '+trackInfo(id).name)
+    await paintLoading()
+  }
   changeTrack(id)
   prefs.track=id
   save()
+  if(id==='monaco'){
+    showMapLoad(prefs.mapDetail,'Preparing lights and cameras')
+    await paintLoading()
+    el('mapLoading').hidden=true
+  }
   warmup()
 }
 function setupSensitivity(){
@@ -652,16 +710,12 @@ function inputs(){
     b.onclick=()=>paint(i)
     el('swatches').append(b)
   }
-  el('cars').hidden=CARS.length===1
-  // Leave the native selection keys and Space on the arrow buttons intact.
-  document.querySelector('.picker').onkeydown=e=>{
-    if(e.code==='Space'||e.code.startsWith('Arrow'))e.stopPropagation()
-  }
-  CARS.forEach((c,i)=>el('cars').add(new Option(c.name,i)))
-  el('cars').onchange=e=>chooseCar(+e.target.value)
-  el('prevCar').onclick=()=>chooseCar((prefs.car+CARS.length-1)%CARS.length)
-  el('nextCar').onclick=()=>chooseCar((prefs.car+1)%CARS.length)
+  setupCarMenu(()=>openPanel('cars'),index=>{
+    closeAll()
+    chooseCar(index)
+  })
   for(const b of all('[data-open]'))b.onclick=()=>openPanel(b.dataset.open)
+  for(const b of all('[data-detail]'))b.onclick=()=>selectTrack('monaco',b.dataset.detail)
   el('openAssists').onclick=()=>{
     openPanel('settings')
     el('assistsTab').click()
@@ -683,6 +737,13 @@ function inputs(){
     prefs.audio=!prefs.audio;applySettings();audioGesture()
   }
   for(const b of all('#settingsPanel [role=tabpanel] :is(input[type=checkbox],select)'))b.onchange=()=>{
+    if(b.id==='mapDetail'){
+      if(prefs.track==='monaco')return selectTrack('monaco',b.value)
+      prefs.mapDetail=b.value
+      syncMapDetail()
+      save()
+      return
+    }
     // Selecting an assigned key swaps the two actions.
     if(bindings.includes(b.id)){
       const other=bindings.find(id=>id!==b.id&&prefs[id]===b.value)
@@ -944,8 +1005,11 @@ function monitor(now){
     // slowly, only after twelve consecutive healthy sample windows.
     slow=fps<57?slow+1:0
     stable=fps>=59?stable+1:0
-    if((slow>=2||fps<50)&&scale>.64){
-      scale=Math.max(.64,scale*(fps<48?.85:.92));resize();slow=0
+    // When both quality settings are at maximum, favour crisp distant
+    // detail. Adaptive retains the wider range for slower devices.
+    const floor=world.track.mapDetail==='max'&&prefs.graphics==='max'?.9:.64
+    if((slow>=2||fps<50)&&scale>floor){
+      scale=Math.max(floor,scale*(fps<48?.85:.92));resize();slow=0
     }else if(stable>=12&&scale<1){
       scale=Math.min(1,scale+.04);resize();stable=0
     }
@@ -956,7 +1020,7 @@ function frame(now){
   requestAnimationFrame(frame)
   const pad=hardware.poll()
   if(mode==='garage'){
-    if(dirty)dirty=studio.draw((now-last)*.001,reducedMotion.matches||menu.open,game.car.spec)
+    if(dirty&&panel!=='cars')dirty=studio.draw((now-last)*.001,reducedMotion.matches||menu.open,game.car.spec)
   }else if(mode==='replay'&&!mobile?.portrait){
     if(dirty||viewer.needsFrame){
       dirty=false
@@ -994,13 +1058,18 @@ function frame(now){
 }
 async function init(){
   renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
-  // Start the selected car while building the scene, before the first frame.
-  const download=downloadCar(CARS[prefs.car]||CARS[0])
+  setupTracks(id=>id==='monaco'?openPanel('detail'):selectTrack(id))
+  el('mapLoading').querySelector('svg').setAttribute('viewBox',document.querySelector('[data-circuit="monaco"] .trackPreview').getAttribute('viewBox'))
+  if(prefs.track==='monaco')prefs.mapDetail=await loadMap(prefs.mapDetail)
+  // Keep Monaco's build status visible until the city is ready. Other
+  // tracks can start the car download immediately, as before.
+  const download=prefs.track==='monaco'?null:downloadCar(CARS[prefs.car]||CARS[0])
   studio=showroom(renderer)
-  world=createWorld(renderer,prefs.track)
+  world=createWorld(renderer,prefs.track,activeMap(prefs.track))
+  el('mapLoading').hidden=true
   race=new Race(world,openPanel,start,changeTrack,restoreTrack)
   driver=document.querySelector('#mapbox [data-player]')
-  setupTracks(selectTrack)
+  syncMapDetail()
   displayTrack(world.track)
   inputs()
   await chooseCar(prefs.car,download)

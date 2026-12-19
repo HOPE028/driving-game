@@ -31,16 +31,23 @@ export function screenLayout(w,h,app,{paged}={}){
   }
   const {x,y,w:bw,h:bh}=body
   if(app==='home'){
-    // The dock already holds every app, so Home shows the map and the song.
-    if(kind==='strip')apps.forEach((item,i)=>add('open',x+bw/3*i,y,bw/3,bh,item.id))
-    else if(kind==='portrait'){
-      add('open',x,y,bw,bh*.62,'maps')
-      add('open',x,y+bh*.62,bw*.7,bh*.38,'spootify')
-      add('toggle',x+bw*.7,y+bh*.62,bw*.3,bh*.38)
+    // The same page as the pop-up: the course, the song and the tires.
+    const song=(sx,sy,sw,sh)=>{
+      add('open',sx,sy,sw,sh*.52,'spootify')
+      ;['previous','toggle','next'].forEach((action,i)=>add(action,sx+sw/3*i,sy+sh*.52,sw/3,sh*.48))
+    }
+    if(kind==='strip'){
+      add('open',x,y,bw*.28,bh,'maps')
+      song(x+bw*.28,y,bw*.48,bh)
+      add('open',x+bw*.76,y,bw*.24,bh,'car')
+    }else if(kind==='portrait'){
+      add('open',x,y,bw,bh*.4,'maps')
+      song(x,y+bh*.4,bw,bh*.35)
+      add('open',x,y+bh*.75,bw,bh*.25,'car')
     }else{
-      add('open',x,y,bw*.56,bh,'maps')
-      add('open',x+bw*.56,y,bw*.44,bh*.66,'spootify')
-      add('toggle',x+bw*.56,y+bh*.66,bw*.44,bh*.34)
+      add('open',x,y,bw*.5,bh,'maps')
+      song(x+bw*.5,y,bw*.5,bh*.62)
+      add('open',x+bw*.5,y+bh*.62,bw*.5,bh*.38,'car')
     }
   }else if(app==='spootify'){
     const top=kind==='strip'?bh*.46:bh*.6,third=bw/3

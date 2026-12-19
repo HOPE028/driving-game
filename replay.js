@@ -78,7 +78,7 @@ export class Replay {
     else{
       drivingCamera(camera,angle,p,ride,game.view.root)
       // Center the car above the playback controls on short screens.
-      if(angle!=='hood')camera.lookAt(p.x,(p.suspension.road.baseY??0)+.65,p.z)
+      if(angle!=='hood')camera.lookAt(p.x,(p.suspension.frame.baseY??0)+.65,p.z)
     }
     camera.updateProjectionMatrix()
   }

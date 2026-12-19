@@ -9,8 +9,11 @@ export async function replayTest(page,{car=0,rain=false,output}={}){
   page.on('pageerror',report)
   const shot=async name=>output&&page.screenshot({path:output+'/'+car+'-'+name+'.png'})
   await page.waitForSelector('#drive',{timeout:90000})
-  if(car)await page.selectOption('#cars',String(car))
-  await page.waitForSelector('#drive',{timeout:90000})
+  if(car){
+    await page.click('#cars')
+    await page.locator('#carOptions [data-car]').nth(car).click()
+    await page.waitForSelector('#drive',{timeout:90000})
+  }
   if(rain)await page.click('#weather')
   // The LAN server only permits game assets. Supply this test-only
   // driving helper directly, without opening access to the tests folder.
@@ -73,6 +76,9 @@ export async function replayTest(page,{car=0,rain=false,output}={}){
   assert.equal(await page.textContent('#replayTime'),'0:09.000')
   assert.ok(await page.isVisible('#replayInputs'))
   await shot('trackside')
+  await seek(15)
+  assert.ok(await page.evaluate(()=>gameTest.world.camera.position.y-gameTest.view.root.position.y>20))
+  await shot('drone')
   await page.keyboard.press('c')
   assert.equal(await page.inputValue('#replayCamera'),'chase')
   await page.selectOption('#replayCamera','high')

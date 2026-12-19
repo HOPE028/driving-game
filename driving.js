@@ -13,11 +13,11 @@ import {chaseDistance,drivingCamera} from './cameras.js'
 import {Afterfire} from './afterfire.js'
 import {RivalDetail} from './rival-detail.js'
 
-export function createWorld(renderer,trackId='tsukuba'){
+export function createWorld(renderer,trackId='tsukuba',map=null){
   const scene=new T.Scene()
   scene.environment=environment(renderer,false)
   const camera=new T.PerspectiveCamera(57,innerWidth/innerHeight,.12,1150)
-  const track=createCircuit(scene,trackId),weather=atmosphere(scene,trackId),tires=tireEffects(scene)
+  const track=createCircuit(scene,trackId,map),weather=atmosphere(scene,trackId),tires=tireEffects(scene)
   const rear=rearView()
   return {renderer,scene,camera,track,weather,tires,rear}
 }
@@ -93,17 +93,18 @@ export class Driving {
     this.shadow=contactShadow(spec,view.wheelCenters)
     this.sun=sunShadow(view)
   }
-  changeTrack(id){
+  changeTrack(id,map=null){
     const world=this.world
-    if(world.track.id===id)return
+    if(world.track.id===id&&world.track.mapDetail===(map?'max':'performance'))return false
     // Retain the current car, mirrors, camera, tire effects and renderer.
     // Only the active circuit owns scenery and reflection resources.
     world.track.dispose()
     world.weather.dispose()
     world.renderer.renderLists.dispose()
-    world.track=createCircuit(world.scene,id)
+    world.track=createCircuit(world.scene,id,map)
     world.weather=atmosphere(world.scene,id)
     this.trial.setTrack(world.track)
+    return true
   }
   dispose(){
     this.sun.dispose()
@@ -172,7 +173,9 @@ export class Driving {
     this.shadow.pose(car,car.suspension,track)
     track.economy(world.economy)
     track.gravelBed?.update(car,dt,this.graphics,world.economy,car===this.pose.car)
-    weather.step(dt)
+    const station=car.suspension.road?.s??0
+    track.streets?.update(dt,world.camera.position,this.graphics,station,car.wetness,this.sound,car.speed,world.renderer)
+    weather.step(dt,station)
     this.sun.pose(car,track)
     world.rear.update(world.renderer,world,view,car,dt,cockpit)
   }
@@ -228,7 +231,7 @@ export class Driving {
         ghost.depth.visible=ghost.material.depthTest=distance>car.spec.length+.5
         ghost.material.opacity=.2+.32*clamp(distance/7,0,1)
         ghost.ride.follow(track,replay,dt)
-        placeOnRoad(ghost.group,replay,ghost.ride.road,.012+ghost.ride.heave,ghost.ride)
+        placeOnRoad(ghost.group,replay,ghost.ride.frame,.012+ghost.ride.heave,ghost.ride)
       }
     }
     this.liveCamera()

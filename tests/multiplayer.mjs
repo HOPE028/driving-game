@@ -303,9 +303,10 @@ export async function raceMenuTest(host, guest, {third,output,fullLap=false,viaL
   })
   const cars = await all(async (p,index) => {
     await p.waitForSelector('#drive',{timeout:60000})
-    const selected = await p.selectOption('#cars', String(index+1))
-    assert.equal(selected.length,1)
+    await p.click('#cars')
+    await p.locator('#carOptions [data-car]').nth(index+1).click()
     await wait(p, () => document.body.dataset.mode === 'garage',60000)
+    assert.equal(await p.getAttribute('#cars','value'),String(index+1))
     return p.evaluate(async index=>{
       const {CARS}=await import('./cars.js')
       const {name,displayName}=CARS[index+1]

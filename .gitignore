@@ -42,5 +42,6 @@ assets/
 !/models/sti.glb
 !/models/raptor.glb
 !/models/180sx.glb
+!/models/f1.glb
 # Early standalone exterior study, unused in this version
 /model/build.py

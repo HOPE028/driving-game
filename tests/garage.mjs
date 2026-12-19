@@ -2,6 +2,63 @@ import assert from 'node:assert/strict'
 import {CARS} from '../cars.js'
 import {garageStats} from '../garage-stats.js'
 
+// Fresh garage. Browsing or dismissing the gallery must never fetch a car,
+// including the Silvia's separate cabin, or overwrite the saved selection.
+export async function carPreviewTest(page){
+  await page.waitForSelector('#drive',{timeout:60000})
+  const models=[]
+  const record=request=>{
+    const path=new URL(request.url()).pathname
+    if(path.endsWith('.glb'))models.push(path.split('/').at(-1))
+  }
+  const saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('apex.prefs.2')))
+  const check=async spec=>{
+    assert.equal(await page.innerText('#previewName'),spec.name)
+    assert.equal(await page.getAttribute('#carOptions .previewing','data-car'),spec.id)
+    const image=page.locator('#previewArt img')
+    await image.evaluate(img=>img.decode())
+    assert.ok((await image.getAttribute('src')).endsWith('/'+spec.id+'.webp'))
+  }
+  page.on('request',record)
+  try{
+    await page.locator('#swatches button').nth(3).click()
+    const before=await saved()
+    await page.click('#prevCar')
+    await check(CARS.at(-1))
+    await page.click('#nextPreview')
+    for(const car of CARS){
+      await check(car)
+      await page.keyboard.press('ArrowRight')
+    }
+    await check(CARS[0])
+    await page.locator('[data-car="s13"]').hover()
+    await check(CARS.find(car=>car.id==='s13'))
+    await page.keyboard.press('Escape')
+    assert.equal(await page.isVisible('#menu'),false)
+    await page.click('#cars')
+    await check(CARS[0])
+    await page.click('#carPreview')
+    assert.deepEqual(await saved(),before)
+    assert.deepEqual(models,[])
+
+    await page.route('**/models/laferrari.glb',route=>route.abort(),{times:1})
+    await page.click('#nextCar')
+    await check(CARS[1])
+    await page.click('#previewArt img')
+    await page.waitForSelector('#loadError')
+    assert.deepEqual(await saved(),before)
+    assert.equal(await page.getAttribute('#cars','value'),'0')
+    await page.click('#cars')
+    await page.click('[data-car="laferrari"]')
+    await page.waitForSelector('#drive',{timeout:60000})
+    assert.equal((await saved()).car,1)
+    assert.equal(await page.isVisible('#loadError'),false)
+    assert.deepEqual(models,['laferrari.glb','laferrari.glb'])
+  }finally{
+    page.off('request',record)
+  }
+}
+
 async function checkStats(page,spec){
   const stats=garageStats(spec)
   const rows=await page.locator('.stats').getByRole('meter').evaluateAll(meters=>meters.map(row=>{
@@ -189,14 +246,15 @@ export async function garageTest(page,{cycles=2,output}={}){
   })
   const shot=id=>output&&page.screenshot({path:output+'/'+id+'.png'})
   const resources={}
-  const count=await page.locator('#cars option').count()
+  const count=await page.locator('#carOptions [data-car]').count()
   assert.equal(count,CARS.length)
   await checkStats(page,CARS[0])
   for(let round=0;round<cycles;round++){
     for(let i=1;i<=count;i++){
       await page.click('#nextCar')
+      await page.click('#carPreview')
       await page.waitForSelector('#drive',{timeout:60000})
-      assert.equal(await page.inputValue('#cars'),String(i%count))
+      assert.equal(await page.getAttribute('#cars','value'),String(i%count))
       await checkStats(page,CARS[i%count])
       const id=await page.evaluate(()=>currentCar.car.spec.id)
       const paint=(i+2)%7

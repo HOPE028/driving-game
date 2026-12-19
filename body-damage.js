@@ -12,12 +12,13 @@ const exterior = {
     'Headlight','headlight_pl','headlight_chrome','blinker_glass','Tail','logo_panel.005',
     'logo_chrome','number_pl','number_tex'],
   sti: ['Paint','Plastic','LampCover','Tail','BrushedMetal','Headlight','Reflectors','TurnSignal'],
+  f1: ['Paint','Composite','Brake','Wing','Metal'],
   raptor: ['Paint','Trim','Graphite','Steel','Amber','Headlight','LampCover','Brake','Tail','Steps','Plate']
 }
 
 // Half-width to keep clear at the doors, measured against the inside
 // trim of each rig. The Countach's side intake is particularly shallow.
-const cabin = {r35:.755,laferrari:.71,countach:.89,aventador:.68,gt3rs:.74,s13:.73,sti:.80,raptor:.93}
+const cabin = {r35:.755,laferrari:.71,countach:.89,aventador:.68,gt3rs:.74,s13:.73,sti:.80,raptor:.93,f1:.36}
 
 export function isPanel(spec,mesh){
   const position=mesh.geometry.attributes.position
@@ -48,6 +49,9 @@ function strike(spec,x,z,energy,contact){
   if(wall){
     x=w*edge(nx)
     z=l*edge(nz)
+    // Map contact at a slick's outer edge to the nearest bodywork.
+    // Behind the front wing, the sidepods and rear wing sit inboard.
+    if(spec.openWheel && nz>=0)x*=.70
   }
   const end=Math.abs(nz)
   const drag=slide/(Math.abs(slide)+12)
@@ -60,7 +64,8 @@ function strike(spec,x,z,energy,contact){
     liner:cabin[spec.id]??.78*w,limit:.18+.21*end,depth:energy*(.155+.155*end),
     // The original cabin liners extend farther from the centre on these two rigs.
     doorEnd:spec.id==='sti'?1.12:spec.id==='raptor'?1.2:.84,
-    width:w,length:l,height:spec.height
+    // The single-seater's exposed tires extend beyond its narrow sidepods.
+    width:spec.openWheel?.67*w:w,length:l,height:spec.height
   }
 }
 

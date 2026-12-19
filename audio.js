@@ -58,6 +58,10 @@ function exhaustBuffer(ctx) {
 // Each row spans two crank revolutions. Pulse strengths, bank imbalance,
 // resonances and timing scatter are listening-based estimates (VEHICLES.md).
 const voices = {
+  f1: {
+    cylinders: [1, .85, .78, .92, .87, .81], turbo: true, delay: .035,
+    scatter: .016, body: .48, ring: 2.98, bite: .39, intake: 1460, whine: .34, level: .40,
+  },
   laferrari: {
     cylinders: [1, .70, .89, .62, .97, .58, 1, .73, .83, .70, .95, .62],
     scatter: .032, body: .39, ring: 2.06, bite: .34, intake: 980, whine: .24, level: .50,
@@ -557,10 +561,11 @@ export class MotorAudio {
     track(this.rush.tone.frequency, 290 + 930 * airspeed * exterior, t, .1)
     track(this.rush.gain, cockpit ? 0 : .39 * airspeed ** 1.25, t, .1)
     track(this.road.tone.frequency, 260 + 540 * airspeed + 620 * car.wetness, t)
-    track(this.road.gain, cockpit ? 0 : roll * (.22 + .23*airspeed) * grip, t)
+    const contact = car.suspension?.airborne ? 0 : roll
+    track(this.road.gain, cockpit ? 0 : contact * (.22 + .23*airspeed) * grip, t)
 
     const dry = 1 - .65 * car.wetness
-    this.updateTires(car, t, roll * (1 - .98*loose) * dry * exterior, airspeed)
+    this.updateTires(car, t, contact * (1 - .98*loose) * dry * exterior, airspeed)
   }
 
   updateTires(car, t, contact, airspeed) {

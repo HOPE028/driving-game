@@ -64,7 +64,6 @@ h1{font:1000 calc(var(--unit)*7.45)/1.02 "Arial Black","Helvetica Neue",Arial,sa
 h1.other{font-size:calc(var(--unit)*4.25);letter-spacing:-.045em;max-width:25vw}
 .nismo{font:bold calc(var(--unit)*2.9)/.78 Arial,sans-serif;letter-spacing:-.06em;transform-origin:left;transform:scaleX(1.23);margin:.04em 0 0 .04em}
 .nismo b{color:var(--red);font-weight:900}
-#cars{margin-top:15px}
 .stats{
   width:24vw;font-size:clamp(12px,calc(var(--unit)*1.04),20px);line-height:1.1;
   font-weight:500;color:#e2e8f1;white-space:nowrap;font-variant-numeric:tabular-nums;text-shadow:0 1px 3px #080e19;
@@ -433,19 +432,16 @@ nav .soundControl [popovertarget]{border-radius:0 5px 5px 0;min-width:28px;width
   #meters{width:145px}#speed{font-size:41px}
   .telemetry{font-size:10px}
 }
-/* The select and its adjacent arrows share one control at all screen sizes. */
+/* The gallery and its adjacent arrows share one control at all screen sizes. */
 h1.other{white-space:nowrap;max-width:none;width:max-content;font-size:calc(var(--unit)*4.32);line-height:1.24}
 #mechanical{margin-top:calc(var(--unit)*1.36);color:#d5dce7;font-size:clamp(11px,1.02vw,18px);white-space:pre}
 .picker{width:clamp(226px,18vw,335px);margin-top:calc(var(--unit)*1.35);display:flex;border:1px solid #fff4;background:#0c152355;border-radius:4px;align-items:stretch}
 .picker button{padding:0;width:19%;min-height:clamp(32px,2.85vw,48px)}
 .picker svg{width:14px}
 #prevCar svg{transform:rotate(180deg)}
-.picker label{display:flex;align-items:center;justify-content:center;gap:.57em;position:relative;flex:1;border-inline:1px solid #ffffff24;font-size:clamp(12px,.91vw,17px);font-weight:600}
-.picker label:hover{background:#fff2}
-.picker label:focus-within{outline:2px solid white}
+#cars{gap:.57em;flex:1;border-inline:1px solid #ffffff24;font-size:clamp(12px,.91vw,17px);font-weight:600}
+#cars svg{width:1em;height:1em;stroke-width:1.4}
 #carNumber{font-size:.86em;font-variant-numeric:tabular-nums;color:#b0c0d6}
-#cars{position:absolute;inset:0;width:100%;margin:0;opacity:0}
-#cars option{color:white;background:#141e2e}
 /* Keep the last loaded car's stats and controls in place if a swap fails. */
 #loadError{
   position:absolute;left:62%;top:calc(var(--gutter) + 46px);transform:translateX(-50%);
@@ -552,7 +548,7 @@ body.racing .time .record,body.racing #hud [data-action="reset"],body.racing #hu
   .picker,#mechanical{width:42vw}
   #mechanical{white-space:normal;font-size:10px;text-wrap:balance}
   #carNumber{display:none}
-  .picker label{font-size:10px;gap:2px}
+  #cars{font-size:10px}
   .picker button{min-height:26px}
   #details .stats{width:46vw;margin-top:0;font-size:10px;--space:3px}
   .stats [role=meter]{gap:.35em}
@@ -566,7 +562,7 @@ body.racing .time .record,body.racing #hud [data-action="reset"],body.racing #hu
   #multiplayer,#drive{height:40px}
   .picker{width:194px;margin-top:6px}
   .picker button{min-height:26px}
-  .picker label{font-size:11px}
+  #cars{font-size:11px}
   .paintTitle{display:none}
   #swatches{margin-top:3px}
   #mechanical{margin-top:6px}
@@ -588,7 +584,7 @@ body.racing .time .record,body.racing #hud [data-action="reset"],body.racing #hu
 @media(max-width:640px) and (min-aspect-ratio:11/10){
   .picker{width:27vw}
   #carNumber{display:none}
-  .picker label{font-size:10px;gap:2px}
+  #cars{font-size:10px;gap:3px}
   #swatches{gap:6px}
 }
 @media(max-height:350px) and (min-aspect-ratio:11/10){

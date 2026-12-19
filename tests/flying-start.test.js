@@ -31,7 +31,9 @@ for (const {id} of tracks) test(id + ' hands over on the approach and starts lap
     }
     assert.equal(trial.countdown, 0)
     assert.ok(Math.abs(trial.distance - start - 60) < 1)
-    assert.ok(trial.distance < -300 && trial.distance > -370)
+    // Monaco hands over on the boulevard beyond the final hairpin.
+    if (id === 'monaco') assert.ok(Math.abs(trial.distance + 155) < 1)
+    else assert.ok(trial.distance < -300 && trial.distance > -370)
     assert.ok(Math.abs(trial.road.lateral) < .3)
     assert.ok(car.gear > 0 && Math.abs(car.speed - 20) < .5)
     assert.equal(car.brake, 0)

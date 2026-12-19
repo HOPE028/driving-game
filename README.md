@@ -1,6 +1,6 @@
 # Velocity
 
-[Play in a WebGL 2 browser](https://hope028.github.io/driving-game/?v=cockpit1). Choose a Nissan GT-R NISMO, Ferrari LaFerrari, Lamborghini Countach LPI 800-4, Lamborghini Aventador SVJ, Porsche 911 GT3 RS, Nissan Silvia S13 Drift, Subaru Impreza WRX STI or Ford F-150 Raptor SuperCab. Race your ghost, six AI drivers or up to two friends on four paved circuits and two loose-surface stages, or practice drifting at Kirisame Hills.
+[Play in a WebGL 2 browser](https://hope028.github.io/driving-game/?v=mesa1). Choose a Nissan GT-R NISMO, Ferrari LaFerrari, Lamborghini Countach LPI 800-4, Lamborghini Aventador SVJ, Porsche 911 GT3 RS, Nissan Silvia S13 Drift, Subaru Impreza WRX STI, Ford F-150 Raptor SuperCab or 2022 Formula 1 car. Race your ghost, six AI drivers or up to two friends on five paved circuits and two loose-surface stages, or practice drifting at Kirisame Hills.
 
 ## License
 
@@ -12,11 +12,21 @@ The [MIT License](LICENSE) covers Velocity’s original source code and accompan
 
 For a local session, run `python3 -m http.server 8085 --bind 127.0.0.1` from the project root and open [localhost](http://127.0.0.1:8085/). You can also use `npm start` or double-click `Play.command` on macOS. Keep the server running. The game includes the runtime libraries and models. No package installation or Blender export is needed.
 
-Use **Change car** or the adjacent arrows to select a model. The game remembers your last selection and the paint for each car. Drag the car in the garage to orbit it, scroll to zoom, choose a paint finish and click the weather control to switch between clear skies and rain. The sliders button opens **Driving settings**, with tabs for Controls, Assists, Timing, Display and Audio. The full-screen button in the garage and driving toolbar enters or exits full screen when your browser supports it.
+Open **Change car** or either adjacent arrow to browse pictures of the fleet. Hover over a thumbnail or use the left and right arrows to compare cars. Click a thumbnail, click the large picture or press **Enter** to load that model. **Esc** keeps your current car. The pictures show the default colors. The garage remembers your last selection and the paint for each car.
+
+Drag the car in the garage to orbit it, scroll to zoom, choose a paint finish and click the weather control to switch between clear skies and rain. The sliders button opens **Driving settings**, with tabs for Controls, Assists, Timing, Display and Audio. The full-screen button in the garage and driving toolbar enters or exits full screen when your browser supports it.
 
 **Nissan Silvia S13 Drift.** Select car **06**. The [imported Silvia by Lexyc16 and myedsu](CREDITS.md#nissan-silvia-s13-drift) sends 400 hp to the rear wheels through a short-geared five-speed. Choose **Drift** and tap **C** for a right-hand-drive [180SX cockpit by autoNgraphic](CREDITS.md#silvia-cockpit). Follow the yellow steering stripe when countersteering. The small display by the center vents shows drift angle. The twin dials show road speed and engine speed, with shift lights and gear between them.
 
 **Subaru and Ford.** Select **07** for the 2006 Impreza WRX STI with a 300 hp turbo flat-four, six-speed manual and rear-biased AWD. Select **08** for the 2017 F-150 Raptor SuperCab with a 450 hp twin-turbo V6, ten-speed automatic and all-terrain tires. Press **C** from chase view to enter the cockpit. The Subaru's center display shows the front and rear torque split and a rev bar. The Raptor's screen shows the course ahead and your speed. Leave more braking room in the pickup. See [model credits and Raptor import details](CREDITS.md#subaru-impreza-wrx-sti-and-ford-f-150-raptor) and [handling notes](VEHICLES.md).
+
+**Formula 1.** Select **09** for the [2022 single-seater by Luis Adrian V.](CREDITS.md#2022-formula-1). It has a simulated 975 hp turbo hybrid V6, an eight-speed sequential gearbox and slick tires. Press **C** from chase view to see the shift lights, gear and speed on the steering wheel.
+
+**Monaco.** Select **Monaco** in the track menu and choose how much of the city to load. **Performance** is the default. **Max Max Max** loads a separate 3D scene with palm fronds, flower beds, shopfronts, balconies, grandstand seats, spectators and yacht decks. Sunlight casts shadows from the buildings and trees. This map uses more graphics memory and can take longer to load.
+
+Change the map with **Map detail** beside Monaco in the garage, or use **Driving settings → Display → Monaco map detail** before driving. The browser remembers your choice separately from **Graphics**, so you can adjust resolution and reflection frequency while keeping the full city. Both maps share the same road, lap records, ghosts and multiplayer grid. Each driver can choose their own detail level.
+
+Start an AI race to line up on Boulevard Albert Ier. Listen for the stands as you pass the pits and the engine echo under the hotel. Adjust the crowd with the rain and wind slider and the tunnel echo with the engine slider.
 
 **Drift mode.** Choose **Drift** in the garage to start on the 168 m donut pad at Kirisame Hills. The fictional 3.333 km loop has 19 bends and four climbs and descents. Follow the yellow arrows through either gate and use the striped inside boxes to aim for each apex. You can turn around freely. Returning to the garage restores your selected racing circuit.
 
@@ -33,7 +43,7 @@ With the assist off, the front wheels follow your steering through a slide. If y
 
 **Suggested driving line.** Turn it on in **Driving settings → Assists** in the garage or pause menu. Follow green arrows to build speed, ease off through yellow and orange, and brake at red bars. The line adapts to your car, speed and road conditions in time trials and races. It starts off and this browser remembers your choice. Leave room for other cars. See [how guidance works and where it can be wrong](DRIVING-LINE.md).
 
-**Flying start.** Select **Drive** or press **W**. The car drives itself at about 72 km/h through **3–2–1**. Take control at **GO** with 310–360 m to the line, depending on the circuit. At Tsukuba, prepare for the long right turn. The clock, ghost and replay start when you cross the line. You carry your speed into lap one, and the display shows your crossing speed for three seconds.
+**Flying start.** Select **Drive** or press **W**. The car drives itself at about 72 km/h through **3–2–1**. Take control at **GO**, 155 m before the line in Monaco and 310–360 m before it elsewhere. At Tsukuba, prepare for the long right turn. The clock, ghost and replay start when you cross the line. You carry your speed into lap one, and the display shows your crossing speed for three seconds.
 
 **Sound mixer.** Select the arrow beside the speaker in the garage or on the track to adjust the mix while you listen. The speaker itself mutes or restores sound without changing your levels. You can also find the mixer in **Driving settings → Audio**. Master controls everything. The other sliders adjust lobby music, engine, rain and wind, tires and road noise (including screech), and impacts and scrapes. This browser remembers your levels. **Reset levels** restores the defaults.
 
@@ -51,10 +61,11 @@ Use the HTTPS game link for tilt. If your browser blocks motion, the device has 
 | Monza Grand Prix, Italy | 5.793 km | Watch the braking boards. The long forest straights lead into tight chicanes. |
 | Bahrain Grand Prix, Sakhir | 5.412 km | Brake early for the tight switchbacks. Beyond the kerbs, loose sand reduces grip. |
 | Eifelring North Loop, Germany | 10.275 km | Brake before the crest. The forest circuit has 210 m of elevation change and steep downhill approaches. |
-| Red Mesa, USA | 3.300 km | Use the full width of the compacted sandy gravel to set up for the hairpins. Watch the red markers on the concrete walls. |
+| Monaco, Monte Carlo | 3.337 km | Climb to Casino, slow right down for the Grand Hôtel hairpin and brake hard after the tunnel for the Nouvelle Chicane. |
+| Red Mesa, USA | 3.300 km | Dive into the wash, climb back up the switchbacks and take four jumps on sandy gravel. Line up between the striped posts before each crest. |
 | Kelo Forest, Finland | 3.950 km | Packed snow extends to the blue-striped walls. Brake early and leave room for a slide through the forest bends. |
 
-The first three courses are flat interpretations scaled to the published lap lengths. Eifelring is an original hilly layout inspired by the Nürburgring. See [circuit references](CREDITS.md#circuits).
+The first three courses are flat interpretations scaled to the published lap lengths. Eifelring is an original hilly layout inspired by the Nürburgring. Monaco follows the 19-turn street course with an estimated 44 m climb. The tightest bends have extra room for road cars. See [circuit references](CREDITS.md#circuits).
 
 **AI race** · Select your car, circuit and weather in the garage, then choose **AI race**. Pick Easy, Normal, Hard or Pro, set 1–99 laps and choose **Vehicle contact**. You start fourth against six drivers in the same model. The clock starts at GO. Esc pauses everyone and R restarts with the same rules. Backtracking 3 m invalidates your result. Race times stay separate from time trial records and ghosts.
 
@@ -95,7 +106,7 @@ The fastest valid total time wins. The leaderboard below the timer shows live po
 
 In either chase view, you can orbit the car. In Cockpit and Hood you can turn left and right and look up and down from the same spot. Use WASD to drive while the arrows control the camera. Changing cameras, pausing or restarting also ends Look around.
 
-**In-car apps.** Every car has a Velocity Play screen with three apps. **Spootify** plays eight bundled songs, **Maps** shows the course around you, and **Car** has a rev counter, tire temperature and damage gauges, and your car from above in its own paint. Blue tires are cold, green have the best grip, and orange and red are too hot. In cockpit view, click or tap the screen on the dash. In any view, press T or use the toolbar button for a larger pop-up. You keep driving while it is open, and Esc closes it.
+**In-car apps.** Velocity Play has three apps. **Spootify** plays eight bundled songs, **Maps** shows the course around you, and **Car** has a rev counter, tire temperature and damage gauges, and your car from above in its own paint. Blue tires are cold, green have the best grip, and orange and red are too hot. Press T or use the toolbar button to open them in any view. In cockpit view, you can also click or tap the screen on the dash. The Formula 1 car has no dash screen, so use T there. You keep driving while it is open, and Esc closes it.
 
 Songs sound full and clear in the cockpit, and muffled from outside the car. They stop while the game is paused or muted. Set their level with **Car stereo** in the sound mixer. A song downloads only when you play it. In a race, only you hear your music.
 
@@ -117,11 +128,13 @@ To switch the apps off, open **Driving settings → Display** and turn off **In-
 
 **Track surfaces.** Clip a red-and-white curb with one tire to hear a thump on that side. The front and rear tires strike each painted block separately, so the rumble quickens with speed. In the sand traps, individual crunches blend into a rolling rasp as you pick up speed. Slipping tires throw more grit against the wheel arches. Rain softens the spray. Grass makes a softer rustle. Each tire contributes to the mix, and the cockpit muffles the higher frequencies.
 
-**Raised kerbs.** Each wheel follows the bevel and 68 mm crest of the red and white strips. Catch one with a front wheel and that corner rises first. The suspension compresses and rebounds as the rear tire crosses. The chassis stays tilted if you stop with one side up. Kerb height and suspension tuning are estimates shared across all four circuits.
+**Raised kerbs.** Each wheel follows the bevel and 68 mm crest of the red and white strips. Catch one with a front wheel and that corner rises first. The suspension compresses and rebounds as the rear tire crosses. The chassis stays tilted if you stop with one side up. Kerb height and suspension tuning are estimates shared across all five paved circuits.
 
 **Off-track grip.** Grass makes the car run wide. A sudden throttle input can spin the tires even with traction control. Feed in power gradually to rejoin. In sand the wheels spin more easily, the tail can swing out and steering takes longer to change your path. Dropping just one side into the trap pulls the car toward that side. Ease off the gas, unwind the steering as the tires catch and feed power back in as you rejoin. Both surfaces allow continued acceleration.
 
 **Tire tracks.** On Red Mesa, Kelo Forest and Bahrain’s sandy runoff, hold **V** to look back at the tracks you left. Each tire marks the sand or snow separately, even at a crawl. Look for your line on the next lap. The oldest tracks gradually get replaced as you drive, and restarting clears them. The grooves appear at every graphics setting and have no effect on grip.
+
+**Red Mesa jumps.** The time trial starts downhill. Accelerate through the dip toward the yellow **JUMP** boards for airtime before the timing gate. Brake early to take a crest slowly and keep your tires on the ground. Once airborne, the car carries its momentum until the wheels touch down.
 
 **Red Mesa gravel.** In **Driving settings → Display → Graphics**, Adaptive adds nearby 3D stones when there is room in the rendering budget. Performance keeps the shaded texture. **Max Max Max** lets your wheels push stones aside. See [stage setup and checks](STAGES.md).
 
@@ -149,7 +162,7 @@ Once the lap clock starts, open **Pause → Watch replay**. After you finish a l
 
 **Lap times** in the garage or pause menu also lets you replay the clear or rainy personal best for the selected car and circuit when a complete ghost is available. These older recordings only contain position and heading, so the viewer estimates speed from the path and hides the gear and pedal readings.
 
-- **Trackside** pans and cuts between fixed cameras. Use the camera list or C to switch to Chase, High chase or Hood without losing your place.
+- **Trackside** usually holds each view for 5–7 seconds. It pans from the roadside, follows the car through tight bends and occasionally switches to a drone view for about 8 seconds. Use the camera list or C to switch to Chase, High chase or Hood without losing your place.
 - **Space** plays or pauses. Drag the timeline to pause at a corner, use −5s / +5s or ← / → to skip five seconds, or choose 0.25×, 0.5×, 1× or 2× speed.
 - **Esc** returns to the menu you opened. Your live run stays paused until you resume.
 
@@ -209,13 +222,15 @@ These optional GT-R exports stay out of Git. The Silvia uses its original GLB di
 
 Run `npm test` or `node --test tests/*.test.js`. The suite covers drivetrain, drifting and energy loss, assists, tires, barriers, projection, lap validity, ghost replay and simulated controllers. [tests/browser.mjs](tests/browser.mjs) exports a separate real-time Playwright lap check. Pass a fresh, already navigated page to `lapTest(page, {rain: false})` or `lapTest(page, {rain: true})`. The test driver issues digital keyboard events and captures the screen at several turns and the finish. The browser checks use an existing Playwright installation.
 
+[tests/map-detail.mjs](tests/map-detail.mjs) exports `mapDetailTest(page)` for a fresh garage. It checks that the Performance map skips the Max download, switching replaces the geometry and a reload preserves the selected detail.
+
 [tests/analytics.mjs](tests/analytics.mjs) exports `analyticsTest(page)`. Pass a fresh blank Playwright page. It serves the game from disk, intercepts the tag and lobby connections, checks the default, saved opt-out and page-view configuration, then drives with the tag blocked.
 
 [tests/stereo.mjs](tests/stereo.mjs) exports `stereoTest(page)`, which renders the car stereo offline and compares it from the cockpit and from outside.
 
 [tests/sound-mixer.mjs](tests/sound-mixer.mjs) exports `soundMixerTest(page)` for offline stereo rendering and `soundControlsTest(page)` for keyboard controls, saved levels and mute. Pass a fresh Playwright page at the game URL.
 
-[tests/replay.mjs](tests/replay.mjs) exports `replayTest(page, {car: 0, rain: false})`. Pass a fresh page on the game URL with a car index from 0 to 7. It runs the lap driver at simulation speed without drawing every frame, checks all four driving views, seeks and switches recordings, verifies the paused run, then reloads to watch the saved best.
+[tests/replay.mjs](tests/replay.mjs) exports `replayTest(page, {car: 0, rain: false})`. Pass a fresh page on the game URL with a car index from 0 to 8. It runs the lap driver at simulation speed without drawing every frame, checks all four driving views, seeks and switches recordings, verifies the paused run, then reloads to watch the saved best.
 
 Run `node tests/ai-endurance.mjs` for one lap with every combination of car, track, difficulty and weather. Add a lap count for longer races and `--contact` to enable collisions. This measures simulation CPU time separately from graphics and checks finishes, impacts and difficulty order.
 

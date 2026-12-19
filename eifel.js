@@ -1,3 +1,5 @@
+import {profileAt} from './routes.js'
+
 // Eifelring is an original forest circuit. Stations are measured along the
 // horizontal centreline, as on the other tracks. Each arc specifies its
 // radius and exit heading clockwise from the grid. Numbers are straights.
@@ -42,24 +44,6 @@ const profile = [
   [9740,16,0],[9910,4,-7],[10150,0,0],[10275,0,0]
 ]
 
-function elevation(s) {
-  let lo = 0, i = profile.length-1
-  while (i-lo>1) {
-    const mid = (i+lo)>>1
-    if (profile[mid][0] > s) i=mid
-    else lo=mid
-  }
-  const [start, y, inGrade] = profile[i-1], [end, top, outGrade] = profile[i]
-  const h = end-start, t = (s-start)/h
-  const a = inGrade*h/100, b = 3*(top-y)-2*a-outGrade*h/100
-  const c = a+outGrade*h/100-2*(top-y)
-  return {
-    baseY: y+t*(a+t*(b+t*c)),
-    grade: (a+t*(2*b+3*c*t))/h,
-    curvatureY: (2*b+6*c*t)/(h*h)
-  }
-}
-
 const sections = [], corners = [], kerbs = [], traps = []
 let heading = 0, distance = 0
 for (const item of plan) {
@@ -83,7 +67,7 @@ for (const item of plan) {
 
 const strips = list => (s,side) => list.some(([a,b,d]) => d===side && s>=a && s<b)
 export const eifel = {
-  id:'eifel', length:10275, sections, elevation, corners,
+  id:'eifel', length:10275, sections, elevation:s=>profileAt(profile,s), corners,
   kerb:strips(kerbs), gravel:strips(traps),
   braking:[[330,1,150],[644,-1,100],[991,1,100],[1706,-1,200],
     [2075,-1,150],[2255,1,100],[2819,1,150],[3466,-1,300],[3751,-1,100],[3906,1,100],

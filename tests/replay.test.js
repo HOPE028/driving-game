@@ -92,6 +92,29 @@ test('seeking a saved Eifelring ghost places every camera above the road at cres
   }
 })
 
+test('ground and drone shots aim at an airborne car after seeking on Red Mesa',()=>{
+  const track=layoutFor('mesa'),camera=new PerspectiveCamera(57,16/9,.12,1150)
+  const game=scene(track,camera)
+  for(const time of [2,15]){
+    const frames=[]
+    for(let i=0;i<=300;i++){
+      const p=track.sample(track.jumps[1].s+4+48*(i/10-time))
+      frames.push(Math.round(p.x*100),Math.round(p.z*100),Math.round(p.yaw*1000))
+    }
+    const replay=new Replay({duration:30,ticks:3600,frames,wet:false},CARS[0],undefined,track)
+    replay.seek(time)
+    replay.step(game,'trackside',0)
+    camera.updateMatrixWorld()
+    const {x,z,suspension}=replay.pose
+    assert.ok(suspension.airborne)
+    const y=suspension.frame.baseY+.65
+    assert.equal(camera.position.y-y>20,time===15)
+    const target=new Vector3(x,y,z).project(camera)
+    close(target.x,0)
+    close(target.y,0)
+  }
+})
+
 test('last, current and saved paths stay separate, even on skipped laps and restarts',()=>{
   const strip={length:120,locate(x,z){
     return {s:(-z%120+120)%120,lateral:x,halfWidth:5,barrier:11,nx:1,nz:0,grip:1}

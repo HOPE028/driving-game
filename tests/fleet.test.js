@@ -16,6 +16,7 @@ for (const [id, wheels, speeds, to100, to200, vmax] of [
   ['gt3rs', 'RWD', 7, 3.2, 10.6, 296],
   ['s13', 'RWD', 5, 3.8, 11, 255],
   ['sti', 'AWD', 6, 4.8, 19.8, 250],
+  ['f1', 'RWD', 8, 2.7, 5, 342],
 ]) {
   const spec = specs[id]
   test(id + ' pulls through ' + speeds + ' gears to its speed range', () => {
@@ -154,7 +155,7 @@ test('steerable rear axles countersteer slowly and follow the fronts at speed', 
 })
 
 test('active aero opens on a straight and closes again under braking', () => {
-  for (const spec of [specs.laferrari, specs.aventador, specs.gt3rs]) {
+  for (const spec of [specs.laferrari, specs.aventador, specs.gt3rs, specs.f1]) {
     const car = new Vehicle(spec)
     car.gear = 4
     car.speed = car.forwardSpeed = 50

@@ -5,21 +5,26 @@ import {Writable} from 'node:stream'
 import {EventEmitter} from 'node:events'
 import {lobbyServer} from '../lobby-server.mjs'
 import {RoomLink} from '../race-link.js'
+import {CARS} from '../cars.js'
 import {songs} from '../songs.js'
 
-test('LAN serves the game’s stylesheets, modules and license notices', async t => {
+test('LAN serves the game’s stylesheets, modules, car pictures and license notices', async t => {
   const server = lobbyServer()
   t.after(() => server.close())
   function get(url, range) {
     return new Promise((resolve,reject) => {
       const req = {method:'GET',url,headers:{host:'localhost:8086',range},
         socket:{remoteAddress:'127.0.0.1',localAddress:'127.0.0.1',localPort:8086}}
-      let body = '', contentType
-      const res = new Writable({write(chunk,enc,done){body+=chunk;done()}})
+      const chunks = []
+      let contentType
+      const res = new Writable({write(chunk,enc,done){chunks.push(chunk);done()}})
       res.status = 200
       res.setHeader = (name,value) => { if (name.toLowerCase()==='content-type') contentType=value }
       res.writeHead = (status,headers) => { res.status=status; res.range=headers?.['Content-Range']; return res }
-      res.on('finish',()=>resolve({status:res.status,body,contentType,range:res.range}))
+      res.on('finish',()=>{
+        const data=Buffer.concat(chunks)
+        resolve({status:res.status,body:contentType==='image/webp'?data:data.toString(),contentType,range:res.range})
+      })
       res.on('error',reject)
       server.emit('request',req,res)
     })
@@ -37,13 +42,20 @@ test('LAN serves the game’s stylesheets, modules and license notices', async t
   const open = await get(songs[0].file.slice(1),'bytes=100-')
   const [,end,size] = open.range.match(/^bytes 100-(\d+)\/(\d+)$/)
   assert.equal(Number(end),size-1)
+  for(const {id} of CARS){
+    const image=await get('/previews/'+id+'.webp')
+    assert.equal(image.status,200,id)
+    assert.equal(image.contentType,'image/webp')
+    assert.equal(image.body.toString('ascii',0,4),'RIFF',id)
+    assert.equal(image.body.toString('ascii',8,12),'WEBP',id)
+  }
   for (const path of ['vendor/carplay-dashboard-LICENSE','LICENSE','vendor/LICENSE']) {
     const notice = await get('/'+path)
     assert.equal(notice.status,200,path)
     assert.equal(notice.contentType,'text/plain; charset=utf-8')
     assert.equal(notice.body,readFileSync(new URL('../'+path,import.meta.url),'utf8'))
   }
-  for (const path of ['lobby-server.mjs','.git/config','tests/lan-rooms.test.js'])
+  for (const path of ['lobby-server.mjs','.git/config','tests/lan-rooms.test.js','previews/other.webp'])
     assert.equal((await get('/'+path)).status,404,path)
 })
 

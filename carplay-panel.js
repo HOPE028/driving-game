@@ -1,7 +1,7 @@
 // The pop-up head unit. It mirrors the dash screen and works in every
 // driving view, with real buttons for keyboards and screen readers.
 import {apps,icons,songTime} from './carplay.js'
-import {courseName,drawCar,drawCarPage,drawMap,gearLabel,tireDial,tireState} from './carplay-draw.js'
+import {courseName,drawCarPage,drawMap,drawTires,gearLabel,tireState} from './carplay-draw.js'
 
 const svg=path=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`
 const cover=song=>`<svg class="cpCover" viewBox="0 0 100 100" aria-hidden="true" style="--a:${song.colors[0]};--b:${song.colors[1]}">${song.art.map(([d,fill])=>`<path d="${d}" fill="${fill}"/>`).join('')}</svg>`
@@ -15,12 +15,7 @@ const mini=`<div class="cpMini"><button data-do="open" data-value="spootify" ari
 const drawings={
   map:(c,box,car,track)=>drawMap(c,box,car,track,{label:false,low:.56}),
   car:(c,box,car,track,paint)=>drawCarPage(c,box,car,paint),
-  tires(c,{w,h},car,track,paint){
-    const r=Math.min(h*.4,w*.16)
-    tireDial(c,w*.19,h*.5,r,'Front',car.frontTemp)
-    drawCar(c,w/2,h/2,Math.min(h*.9,w*.58),car,paint)
-    tireDial(c,w*.81,h*.5,r,'Rear',car.rearTemp)
-  }
+  tires:(c,box,car,track,paint)=>drawTires(c,box,car,paint)
 }
 
 export class CarplayPanel{
