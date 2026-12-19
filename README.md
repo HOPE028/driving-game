@@ -1,6 +1,6 @@
 # Velocity
 
-[Play in a WebGL 2 browser](https://hope028.github.io/driving-game/?v=riviera3). Choose a Nissan GT-R NISMO, Ferrari LaFerrari, Lamborghini Countach LPI 800-4, Lamborghini Aventador SVJ, Porsche 911 GT3 RS, Nissan Silvia S13 Drift, Subaru Impreza WRX STI, Ford F-150 Raptor SuperCab or 2022 Formula 1 car. Race your ghost, six AI drivers or up to two friends on five paved circuits and two loose-surface stages, or practice drifting at Kirisame Hills.
+[Play in a WebGL 2 browser](https://hope028.github.io/driving-game/?v=riviera4). Choose a Nissan GT-R NISMO, Ferrari LaFerrari, Lamborghini Countach LPI 800-4, Lamborghini Aventador SVJ, Porsche 911 GT3 RS, Nissan Silvia S13 Drift, Subaru Impreza WRX STI, Ford F-150 Raptor SuperCab or 2022 Formula 1 car. Race your ghost, six AI drivers or up to two friends on five paved circuits and two loose-surface stages, or practice drifting at Kirisame Hills.
 
 ## License
 
@@ -230,7 +230,7 @@ Run `npm test` or `node --test tests/*.test.js`. The suite covers drivetrain, dr
 
 [tests/loading.mjs](tests/loading.mjs) exports `startupRetryTest(page, url)` for a blank page. It interrupts a required game file and verifies that Reload game returns to the garage at the same URL.
 
-[tests/map-detail.mjs](tests/map-detail.mjs) exports `mapDetailTest(page)` for a fresh garage. It checks that Performance skips the Max modules and textures, that Max loads the full scene and applies the graphics preset, and that switching back restores the lighter map. It also checks the driving resolution, saved settings, crowd seating, pedestrian clearance and the motion of the boats and their passengers.
+[tests/map-detail.mjs](tests/map-detail.mjs) exports `mapDetailTest(page)` for a fresh garage. It checks that Performance skips the Max modules and textures, that Max loads the full scene and applies the graphics preset, and that switching back restores the lighter map. It also checks the driving resolution, saved settings, a rainy start followed by clear skies, crowd seating, pedestrian clearance and the motion of the boats and their passengers.
 
 [tests/analytics.mjs](tests/analytics.mjs) exports `analyticsTest(page)`. Pass a fresh blank Playwright page. It serves the game from disk, intercepts the tag and lobby connections, checks the default, saved opt-out and page-view configuration, then drives with the tag blocked.
 

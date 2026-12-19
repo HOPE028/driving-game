@@ -92,10 +92,26 @@ export async function mapDetailTest(page,shot=async()=>{}){
   assert.deepEqual(water,{edge:0,outer:[255,255]})
   assert.equal(await page.inputValue('#graphics'),'max')
   assert.equal(await page.inputValue('#rivalDetail'),'quality')
+  // Starting wet must work before the street shadow map has ever rendered.
+  if(!await page.isVisible('#weather.wet'))await page.click('#weather')
   await page.reload()
   await garage()
   assert.equal(await page.textContent('#detailName'),'Max Max Max')
   assert.equal(await page.inputValue('#graphics'),'max')
+  assert.equal(await page.isVisible('#weather.wet'),true)
+  for(const rain of [true,false]){
+    if(!rain)await page.click('#weather')
+    await page.click('#drive')
+    await page.waitForSelector('#hud')
+    const error=await page.locator('#view').evaluate(async canvas=>{
+      for(let i=0;i<4;i++)await new Promise(requestAnimationFrame)
+      return canvas.getContext('webgl2').getError()
+    })
+    assert.equal(error,0,rain?'cold start in rain':'switch from rain to clear')
+    await page.keyboard.press('Escape')
+    await page.click('#pausePanel [data-action=garage]')
+    await garage()
+  }
   await page.click('#garage [data-open="settings"]')
   await page.click('#displayTab')
   await page.selectOption('#graphics','performance')
