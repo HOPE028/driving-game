@@ -54,14 +54,21 @@ function begin(scene,b,helpers){
   b.stageSite=(p,x)=>sites.push({p,x})
   const camera=cityCamera(scene)
   const spray=b.track.surface?null:tireSpray(scene,b.textures.stucco,false,title)
-  let light,seconds=0
+  let light,forest,seconds=0
   return {
-    sky:b.textures.sky,camera,spray,selectTrees:gardens.selectTrees,
+    sky:b.textures.sky,camera,spray,
+    selectTrees(frustum){
+      gardens.selectTrees(frustum)
+      forest?.select(frustum)
+    },
     finish(){
       b.map.build(scene,b,tools,sites)
       b.sites?.plant()
       const groves=landscape(b,tools)
-      if(groves.length)b.life.add(woodland(scene,b,groves,tools.randomSequence))
+      if(groves.length){
+        forest=woodland(scene,b,groves,tools.randomSequence)
+        b.life.add(forest)
+      }
       for(const [position,kind,h,...args] of plantings){
         if(!tools.occupied(position[0],position[2],Math.min(3,h*.19))){
           flora.plant(gardens,position,kind,h,...args)

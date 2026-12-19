@@ -1,6 +1,6 @@
 # Velocity
 
-[Play in a WebGL 2 browser](https://hope028.github.io/driving-game/?v=grandtour1). Choose a Nissan GT-R NISMO, Ferrari LaFerrari, Lamborghini Countach LPI 800-4, Lamborghini Aventador SVJ, Porsche 911 GT3 RS, Nissan Silvia S13 Drift, Subaru Impreza WRX STI, Ford F-150 Raptor SuperCab or 2022 Formula 1 car. Race your ghost, six AI drivers or up to two friends on five paved circuits and two loose-surface stages, or practice drifting at Kirisame Hills.
+[Play in a WebGL 2 browser](https://hope028.github.io/driving-game/?v=frames2). Choose a Nissan GT-R NISMO, Ferrari LaFerrari, Lamborghini Countach LPI 800-4, Lamborghini Aventador SVJ, Porsche 911 GT3 RS, Nissan Silvia S13 Drift, Subaru Impreza WRX STI, Ford F-150 Raptor SuperCab or 2022 Formula 1 car. Race your ghost, six AI drivers or up to two friends on five paved circuits and two loose-surface stages, or practice drifting at Kirisame Hills.
 
 ## License
 
@@ -264,16 +264,23 @@ node tests/webgl.mjs --track monaco --minutes 15 --car 8
 node tests/webgl.mjs --track monaco --minutes 15 --car 8 --rain --cockpit --ai --gpu
 node tests/webgl.mjs --track monaco --minutes 15 --car 8 --rain --cockpit --opponents 0,2 --gpu
 node tests/webgl.mjs --track tsukuba --minutes 6 --car 0 --opponents 6 --guest --contact
+node tests/webgl.mjs --track monza --minutes 12 --car 1 --opponents 0,4 --transport mixed --rain --cockpit --gpu
 node tests/webgl.mjs --track drift --minutes 33
 ```
 
-`--check` compares [the original scenery and the optimized render](tests/scenery.mjs) pixel for pixel. It also compares [sun reflections](tests/sun-glints.mjs) with a full-screen scan and exercises [both resolution settings](tests/settings.mjs) at a simulated 20 FPS.
+`--check` compares [the original scenery and the optimized render](tests/scenery.mjs) pixel for pixel on both detail settings for every course. It also compares [sun reflections](tests/sun-glints.mjs) with a full-screen scan and exercises [both resolution settings](tests/settings.mjs) at a simulated 20 FPS.
 
 Use `--opponents` with one or two comma-separated indices from [cars.js](cars.js) for a [networked race](MULTIPLAYER.md#measuring-frame-rate). The measured driver hosts unless you add `--guest`. Use `--contact` for collisions. AI and Drift use separate modes.
 
+The default transport uses a local LAN server. Use `--transport direct` for WebRTC, `--transport relay` for encrypted fallback or `--transport mixed` for one of each with two opponents. Signaling and relay delivery stay on the test machine.
+
 The [timed drives](tests/endurance.mjs) use a 1920 × 1080 viewport, maximum graphics and Quality rivals. All courses default to the Max scene at 2880 × 1620 in this test. Use `--map-detail performance` to test the lighter scene at 1920 × 1080 with the same graphics and rival settings. The test logs frame times, stalls and resource counts every 30 seconds. It compares early and late windows and fails on unexpected quality changes or a sustained slowdown. A per-lap report highlights 200-metre sections that repeatedly run below 59 FPS. Drift keeps spinning on the pad to exercise smoke, skid buffers and the 15-minute replay rollover. See [playtest results](PLAYTEST.md) for measurements and limitations.
 
-After the drive, `pausedFps` measures browser callbacks for two seconds with rendering paused. The optional `--gpu` flag times every 30th frame with WebGL timer queries when available. The log shows `gpu: null` on unsupported devices. Leave it off for ordinary comparisons because queries can affect timings.
+After four complete laps, `matchedSections` compares the same stretches of road on early and late laps. It reports the median change in FPS and frame processing time across those sections, plus how many lost over 5% of their FPS. This helps distinguish a slow corner from a slowdown that spreads across the lap.
+
+The summary counts 30-second windows below 59 FPS even on a steady drive. Add `--min-fps 59` to fail if any window falls below that rate. Multiplayer runs also report `motionHz` for updates sent, received from each opponent and delivered to each peer.
+
+After the drive, `pausedFps` measures browser callbacks for two seconds with rendering paused. The optional `--gpu` flag times every 31st frame with WebGL timer queries when available. The log shows `gpu: null` on unsupported devices. Leave it off for ordinary comparisons because queries can affect timings.
 
 [tests/analytics.mjs](tests/analytics.mjs) exports `analyticsTest(page)`. Pass a fresh blank Playwright page. It serves the game from disk, intercepts the tag and lobby connections, checks the default, saved opt-out and page-view configuration, then drives with the tag blocked.
 

@@ -4,6 +4,35 @@ import * as T from 'three'
 import {mirrorUV} from './optics.js'
 import {driverCabin} from './driver-cabin.js'
 
+// The GLB puts the front and rear lens covers in one mesh. Its bounds
+// surround the driver, so Three would redraw the entire opaque scene for
+// refraction even when the hood and dash cover every lamp. These small
+// eye boxes are in the original, undented shell's coordinate system.
+export function stiLenses(chassis,damage,inCockpit){
+  const cover=chassis.getObjectByName('Body_LampCover')
+  const tail=chassis.getObjectByName('Body_Tail')
+  const paint=chassis.getObjectByName('Body_Paint')
+  const triangles=mesh=>mesh?.geometry.index?.count/3
+  if(triangles(cover)!==567||triangles(tail)!==190||triangles(paint)!==9237)return null
+  const eye=new T.Matrix4()
+  function hidden(camera){
+    if(!cover.material.transmission||!camera.isPerspectiveCamera||damage.damaged)return false
+    // Keep even the corners of the near plane clear of the bodywork.
+    const p=camera.projectionMatrix.elements
+    const near=p[14]/(p[10]-1)
+    if(!(near>0&&near*Math.hypot(1,(1+Math.abs(p[8]))/p[0],(1+Math.abs(p[9]))/p[5])<.24))return false
+    chassis.updateWorldMatrix(true,false)
+    camera.updateWorldMatrix(true,false)
+    const e=eye.copy(chassis.matrixWorld).invert().multiply(camera.matrixWorld).elements
+    const x=e[12],y=e[13],z=e[14]
+    // Both rear lamps must be behind the eye even during a head turn.
+    if(-e[10]<.8||!paint.visible)return false
+    if(inCockpit())return Math.abs(x-.36)<.002&&Math.abs(y-1.176)<.003&&Math.abs(z+.235)<.002
+    return Math.abs(x)<.015&&Math.abs(y-1.197)<.008&&Math.abs(z-.982)<.014
+  }
+  return {cover,tail,hidden}
+}
+
 export function prepareSTI(scene,spec) {
   const model=new T.Group()
   scene.updateMatrixWorld(true)

@@ -73,6 +73,19 @@ function sunlight(b,meshes,trees,people){
   const street=new T.OrthographicCamera(-52,52,52,-52,1,390)
   street.quaternion.copy(city.quaternion)
   let atlas,local
+  function releaseStreet(){
+    local?.dispose()
+    local=null
+    last.set(Infinity,Infinity,Infinity)
+  }
+  function release(){
+    releaseStreet()
+    atlas?.dispose()
+    atlas=null
+    // Only the close shadow pass includes people. Remove them before
+    // baking the distant atlas again when the weather clears.
+    for(const mesh of people)mesh.removeFromParent()
+  }
   function target(size,sampler){
     const rt=new T.WebGLRenderTarget(size,size,{
       format:T.RedFormat,depthTexture:new T.DepthTexture(size,size)
@@ -93,9 +106,17 @@ function sunlight(b,meshes,trees,people){
   }
   return {
     uniforms,
-    update(renderer,eye,wet){
+    update(renderer,eye,wet,carDepth){
       uniforms.dryCity.value=wet?0:1
       if(!renderer)return
+      // Overcast surfaces skip both shadow lookups, but WebGL still
+      // requires valid shadow samplers. Share the car's comparison texture.
+      // Monaco's harbour samples the skyline even in the rain.
+      if(wet&&b.track.id!=='monaco'){
+        if(atlas)release()
+        uniforms.cityDepth.value=uniforms.streetDepth.value=carDepth
+        return
+      }
       if(!atlas){
         const limit=renderer.capabilities.maxTextureSize
         atlas=target(Math.min(4096,limit),uniforms.cityDepth)
@@ -105,6 +126,10 @@ function sunlight(b,meshes,trees,people){
         // sunny frame, when the street target gets its own texture.
         uniforms.streetDepth.value=atlas.depthTexture
         for(const mesh of people)casters.add(mesh)
+      }
+      if(wet&&local){
+        releaseStreet()
+        uniforms.streetDepth.value=atlas.depthTexture
       }
       if(!wet&&last.distanceToSquared(eye)>16**2){
         local??=target(Math.min(2048,renderer.capabilities.maxTextureSize),uniforms.streetDepth)
@@ -120,7 +145,7 @@ function sunlight(b,meshes,trees,people){
       }
     },
     dispose(){
-      atlas?.dispose();local?.dispose()
+      release()
       removeCulling()
       for(const shadow of shadows)shadow.dispose()
       canopy?.dispose()
@@ -233,7 +258,7 @@ export function lighting(scene,b,meshes,gardens,crowd,reflected){
     sun:sun.uniforms,projection:sun.uniforms.cityProjection,depth:sun.uniforms.cityDepth,
     park:car.park,lightRival:car.lightRival,
     update(renderer,eye,wet,view,graphics,s){
-      sun.update(renderer,eye,wet)
+      sun.update(renderer,eye,wet,car.uniforms.carDepth.value)
       skyline?.update(renderer,wet)
       car.update(renderer,view,wet,graphics,s)
       cull(nearby,eye)

@@ -1,4 +1,5 @@
-import * as T from 'three'
+import * as T from './vendor/three.core.min.js'
+import {changed} from './buffer-updates.js'
 import {spray} from './max-leaves.js'
 
 // A tree is ten local metres tall. Instances scale to the height and
@@ -245,6 +246,51 @@ export function botany(id,prefix){
   return {names,build,plant,small,prefix}
 }
 
+// Keep the original instance order and the full tile bounds. Both the
+// cockpit and rear camera select from the same unmodified transforms.
+// Each instance is a static cluster of seven crowns in world coordinates.
+function crownSelection(mesh){
+  const {instanceMatrix,instanceColor,count}=mesh
+  const matrices=instanceMatrix.array.slice(),colors=instanceColor.array.slice()
+  const bounds=new Float32Array(4*count),indices=new Uint32Array(count)
+  const matrix=new T.Matrix4(),color=new T.Color(),sphere=new T.Sphere()
+  for(let i=0;i<count;i++){
+    mesh.getMatrixAt(i,matrix)
+    sphere.copy(mesh.geometry.boundingSphere).applyMatrix4(matrix)
+    sphere.center.toArray(bounds,4*i)
+    // Keep a margin for floating-point projection on the longest routes.
+    bounds[4*i+3]=sphere.radius+.08
+    indices[i]=i
+  }
+  instanceMatrix.setUsage(T.DynamicDrawUsage)
+  instanceColor.setUsage(T.DynamicDrawUsage)
+  return frustum=>{
+    if(!mesh.visible||!frustum.intersectsSphere(mesh.boundingSphere))return
+    const planes=frustum.planes
+    let visible=0,first=count,end=0
+    outer:for(let i=0;i<count;i++){
+      const j=4*i,x=bounds[j],y=bounds[j+1],z=bounds[j+2],r=bounds[j+3]
+      for(let k=0;k<planes.length;k++){
+        const {normal,constant}=planes[k]
+        if(normal.x*x+normal.y*y+normal.z*z+constant< -r)continue outer
+      }
+      if(indices[visible]!==i){
+        indices[visible]=i
+        first=Math.min(first,visible)
+        end=visible+1
+        mesh.setMatrixAt(visible,matrix.fromArray(matrices,i*16))
+        mesh.setColorAt(visible,color.fromArray(colors,i*3))
+      }
+      visible++
+    }
+    mesh.count=visible
+    if(end>first){
+      changed(instanceMatrix,first,end-first)
+      changed(instanceColor,first,end-first)
+    }
+  }
+}
+
 // At several hundred metres the outline of a treetop is still discernible
 // against the sky. Cluster small, shaded crowns and cull them as a group.
 export function woodland(scene,b,groves,randomSequence){
@@ -321,7 +367,9 @@ export function woodland(scene,b,groves,randomSequence){
     scene.add(mesh)
     meshes.push(mesh)
   }
+  const selections=meshes.map(crownSelection)
   return {
+    select(frustum){for(const choose of selections)choose(frustum)},
     update(seconds,eye){
       for(const mesh of meshes){
         const {center,radius}=mesh.boundingSphere

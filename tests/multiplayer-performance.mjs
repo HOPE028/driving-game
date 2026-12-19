@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {once} from 'node:events'
 import {lobbyServer} from '../lobby-server.mjs'
+import {localSignaling} from './local-signaling.mjs'
 
 // Exercise the real room, motion packets and rendering on one GPU. Peers
 // run the game's Lobby in other browser contexts without a second canvas.
@@ -52,7 +53,12 @@ async function drivePeer({code,info,seat,me,gap}){
   await lobby.join(code,info)
 }
 
-export async function localRace(browser,{trackId,opponents,guest,contact=false,rain=false}){
+export async function localRace(browser,{trackId,opponents,guest,contact=false,rain=false,transport='lan'}){
+  const modes={lan:'LAN',direct:'Direct',relay:'Encrypted relay',mixed:'Direct + relay'}
+  assert.ok(Object.hasOwn(modes,transport),'Use lan, direct, relay or mixed transport')
+  assert.ok(transport!=='mixed'||opponents.length===2,'Mixed routes require two opponents')
+  const connect=transport!=='lan'&&localSignaling()
+  const relay=seat=>seat>0&&(transport==='relay'||transport==='mixed'&&seat===2)
   const server=lobbyServer()
   server.listen(0,'127.0.0.1')
   await once(server,'listening')
@@ -61,6 +67,13 @@ export async function localRace(browser,{trackId,opponents,guest,contact=false,r
   let previous
   return {
     site,
+    // The LAN server adds an opt-in meta tag to index.html. Load the
+    // public version from disk when testing the other connection paths.
+    useLan:!connect,
+    async setup(page){
+      if(connect)await connect(page,relay(me))
+      else await page.routeWebSocket('**/*',socket=>socket.close())
+    },
     async start(page){
       const drivers=[]
       await page.click('#multiplayer')
@@ -83,10 +96,11 @@ export async function localRace(browser,{trackId,opponents,guest,contact=false,r
           const info={track:trackId,car:opponents[peers.length],paint:seat+1,laps:99,contact,rain}
           peers.push(p)
           drivers.push(p)
+          if(connect)await connect(p,relay(seat))
           await p.route('**/*',route=>{
             const url=route.request().url()
             if(url===site)return route.fulfill({contentType:'text/html',
-              body:'<!doctype html><meta name="apex-lobby"><link rel="icon" href="data:,">'})
+              body:'<!doctype html>'+(connect?'':'<meta name="apex-lobby">')+'<link rel="icon" href="data:,">'})
             return url.startsWith(site)?route.continue():route.abort()
           })
           await p.goto(site)
@@ -98,6 +112,11 @@ export async function localRace(browser,{trackId,opponents,guest,contact=false,r
           :p.waitForFunction(n=>peer.connected&&peer.players.size===n,drivers.length,{timeout:90000})))
       }
       await page.bringToFront()
+      if(connect){
+        const mode=guest?await drivers[0].evaluate(()=>peer.link.mode):await page.textContent('#lobbyRoute')
+        assert.equal(mode,modes[transport],'Unexpected connection path on the host')
+        console.log('Local connections',mode)
+      }
       if(guest)assert.ok(await drivers[0].evaluate(()=>peer.start()))
       else await page.click('#lobbySubmit')
       await page.waitForFunction(()=>!document.getElementById('duel').hidden)

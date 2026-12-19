@@ -4,7 +4,7 @@ import {tracks} from '../tracks.js'
 // Fresh Playwright page at the default garage. Retain the four original
 // vertices per quad only for this test. Both versions share the same
 // textures, lighting and frozen camera, including the rear and wet views.
-export async function sceneryTest(page,{city=false}={}){
+export async function sceneryTest(page,{max}={}){
   await page.waitForSelector('#drive',{timeout:60000})
   await page.evaluate(async()=>{
     const {Batch}=await import('./scenery.js')
@@ -37,37 +37,44 @@ export async function sceneryTest(page,{city=false}={}){
       return root
     }
   })
-  if(city){
-    await page.click('#chooseTrack')
-    await page.click('[data-circuit="monaco"]')
+  if(max){
+    if(max==='drift')await page.click('#chooseDetail')
+    else{
+      await page.click('#chooseTrack')
+      await page.click('[data-circuit="'+max+'"]')
+    }
     await page.click('[data-detail="max"]')
     await page.waitForSelector('#drive',{timeout:60000})
   }
   await page.evaluate(async()=>{
     const {Driving}=await import('./driving.js')
     const step=Driving.prototype.step
-    Driving.prototype.step=function(){
+    Driving.prototype.step=function(...args){
       window.sceneryGame=this
       Driving.prototype.step=step
+      // Drift builds its scenery on entry. Its very first step prepares
+      // the shadow samplers before the garage warmup renders the scene.
+      return step.apply(this,args)
     }
   })
-  await page.click('#drive')
+  await page.click(max==='drift'?'#drift':'#drive')
   await page.waitForFunction(()=>window.sceneryGame)
+  if(max==='drift')await page.waitForSelector('#driftHint',{timeout:60000})
   const results=[]
   // Rebuild the initial garage layout too, after installing the reference.
-  const courses=city?['monaco']:['drift',...tracks.map(t=>t.id)]
+  const courses=max?[max]:['drift',...tracks.map(t=>t.id)]
   for(const id of courses){
     const result=await page.evaluate(id=>{
       const game=window.sceneryGame
-      // A full city is loaded by the garage on its own page. Calling
-      // changeTrack without the optional map would swap it for Performance.
+      // Load each Max layout in the garage. Calling changeTrack without
+      // the optional map would swap it for Performance.
       if(game.world.track.id!==id)game.changeTrack(id)
       const {world,car,trial}=game,{renderer,track,camera,rear}=world
       const prefs=JSON.parse(localStorage.getItem('apex.prefs.2'))
       const gl=renderer.getContext(),info=renderer.info
       const {render}=renderer,autoReset=info.autoReset
       const pairs=window.sceneryPairs
-      const entireGrove={intersectsSphere:()=>true}
+      const entireGrove={planes:[],intersectsSphere:()=>true}
       let full,water,mirrored,time=10000
       Object.defineProperty(performance,'now',{configurable:true,value:()=>time})
       info.autoReset=false
@@ -121,7 +128,7 @@ export async function sceneryTest(page,{city=false}={}){
         track.setWet(rain)
         rear.invalidate()
         time=10000
-        // Full Monaco normally skips the mirror outside the cockpit.
+        // Max maps normally skip the mirror outside the cockpit.
         // Force a fresh rear view for every comparison, even in chase.
         rear.update(renderer,world,game.view,game.pose.car,0,game.cockpit||track.mapDetail==='max')
         if(!mirrored)throw Error('Missing rear view at '+id)
@@ -134,8 +141,7 @@ export async function sceneryTest(page,{city=false}={}){
         }
         return {triangles:info.render.triangles,calls:info.render.calls,images:images.map(read)}
       }
-      const result={id,full:0,culled:0,fullCalls:0,culledCalls:0,images:0,pixels:0}
-      if(id==='monaco')result.detail=track.mapDetail
+      const result={id,detail:track.mapDetail,full:0,culled:0,fullCalls:0,culledCalls:0,images:0,pixels:0}
       for(const key of ['original','packed']){
         const seen=new Set()
         let size=0
@@ -167,7 +173,16 @@ export async function sceneryTest(page,{city=false}={}){
           // A teleport changes the camera at the end of the first step.
           // Select the plants surrounding the new eye before comparing.
           if(track.streets?.selectTrees)game.step(0,{})
-          // The full city mirror samples the preceding main view's wet
+          if(track.mapDetail==='max'){
+            const {cityDepth,streetDepth}=world.scene.userData.sunAtlas.sun
+            const limit=renderer.capabilities.maxTextureSize
+            const city=rain&&id!=='monaco'?768:Math.min(4096,limit)
+            if(cityDepth.value.image.width!==city||
+              (rain?streetDepth.value!==cityDepth.value:streetDepth.value.image.width!==Math.min(2048,limit))){
+              throw Error(id+' incorrect shadow targets after weather change')
+            }
+          }
+          // The Max mirror samples the preceding main view's wet
           // reflection. Prime that texture at this pose for both draws.
           if(track.mapDetail==='max')draw(true,rain)
           const a=draw(true,rain),b=draw(false,rain)
@@ -191,6 +206,7 @@ export async function sceneryTest(page,{city=false}={}){
         info.autoReset=autoReset
       }
     },id)
+    assert.equal(result.detail,max?'max':'performance',id+' must load the requested detail')
     assert.ok(result.packed>0&&result.packed<result.original,id+' must use smaller buffers')
     assert.ok(result.culled<result.full,id+' must skip some work')
     results.push(result)

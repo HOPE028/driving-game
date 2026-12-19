@@ -11,13 +11,14 @@ import {prepareRaptor} from './supplied-raptor.js'
 import {prepareFormula,formulaDisplay,formulaLivery} from './supplied-f1.js'
 import {formulaWheelAngle} from './formula-physics.js'
 import {wheelSpin} from './motion.js'
-import {prepareSTI} from './supplied-sti.js'
+import {prepareSTI,stiLenses} from './supplied-sti.js'
 import {prepareS13} from './supplied-s13.js'
 import {silviaCabin} from './silvia-cabin.js'
 import {exhaustEffects} from './exhaust.js'
 import {CarScreen,fitScreen} from './carplay-screen.js'
 import {carplay} from './carplay.js'
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js'
+import {vehicleImages} from './vehicle-images.js'
 import { environment } from './reflections.js'
 export { finishes } from './finishes.js'
 export { environment }
@@ -90,25 +91,11 @@ export function placeOnRoad(root,pose,road,offset,ride) {
   root.rotation.set(pitch-(ride?.pitch??0),yaw,roll-(ride?.roll??0),'YXZ')
 }
 
-async function loadModel(spec,data,bitmaps) {
-  const loader=new GLTFLoader()
+async function loadModel(loader,spec,data) {
   // The garage already has the bytes. Rival cars share Three's normal loader.
-  const {scene,parser}=await (data
+  const {scene}=await (data
     ? loader.parseAsync(data,T.LoaderUtils.extractUrlBase(spec.model))
     : loader.loadAsync(spec.model))
-  // Each uncached GLB load owns its embedded ImageBitmaps. Capture them
-  // before the rig replaces any materials. Texture.dispose only frees GPU
-  // storage, and several texture slots can share one decoded bitmap.
-  if(typeof ImageBitmap!=='undefined'&&!T.Cache.enabled&&parser.json.images?.every(i=>i.bufferView!=null)){
-    scene.traverse(item=>{
-      if(!item.isMesh)return
-      for(const material of [item.material].flat()){
-        for(const value of Object.values(material)){
-          if(value?.isTexture&&value.image instanceof ImageBitmap)bitmaps.add(value.image)
-        }
-      }
-    })
-  }
   if(spec.rig==='sketchfab-raptor')return prepareRaptor(scene,spec)
   if(spec.rig==='sketchfab-f1')return prepareFormula(scene,spec)
   if(spec.rig==='sketchfab-sti')return prepareSTI(scene,spec)
@@ -129,12 +116,21 @@ function alignPorscheWheel(rim,corner){
 }
 
 export async function loadVehicle(spec,mirrorMap,data,cabinData) {
-  const bitmaps=new Set()
-  const model=await loadModel(spec,data,bitmaps)
+  const loader=new GLTFLoader(),images=vehicleImages(loader,spec)
+  try{
+    const model=await loadModel(loader,spec,data)
+    return await rigVehicle(model,spec,mirrorMap,cabinData,images)
+  }catch(error){
+    images.dispose()
+    throw error
+  }
+}
+
+async function rigVehicle(model,spec,mirrorMap,cabinData,images){
   let detail
   if(cabinData){
     try{
-      detail=await silviaCabin(cabinData,spec,mirrorMap,bitmaps)
+      detail=await silviaCabin(cabinData,spec,mirrorMap,images.cabin)
     }catch(error){
       console.warn('Could not decode the 180SX cockpit, using the original Silvia interior',error)
     }
@@ -304,12 +300,12 @@ export async function loadVehicle(spec,mirrorMap,data,cabinData) {
   }
   return {
     root,model,mats,exhaust,wheelCenters,
+    lenses:spec.rig==='sketchfab-sti'?stiLenses(chassis,damage,()=>cockpit):null,
     dispose(){
       root.removeFromParent()
       for(const resource of resources)resource.dispose()
       resources.clear()
-      for(const bitmap of bitmaps)bitmap.close()
-      bitmaps.clear()
+      images.dispose()
     },
     driving(active){onTrack=active;feed.drive.value=+active;updateLOD()},
     cockpit(active){

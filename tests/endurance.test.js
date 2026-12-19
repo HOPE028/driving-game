@@ -18,13 +18,41 @@ test('per-lap results separate repeated slow sections from one stall and an unfi
   assert.deepEqual(lapReport(rows,2).slowSections,[])
 })
 
+test('long drives compare complete laps at matching distances despite changes in section duration',()=>{
+  const rows=[]
+  for(let lap=1;lap<=5;lap++){
+    const late=lap===3||lap===4
+    for(const start of [0,200,400,600,800]){
+      if(start===600&&lap===2)continue
+      const ms=start===800?500:late&&start===0?3000:1000
+      const rate=start===0?30:late?54:60
+      const frames=rate*ms/1000
+      rows.push({lap,start,frames,ms,stalls:0,work:frames*(late?4:3)})
+    }
+  }
+  assert.deepEqual(lapReport(rows,5).matchedSections,{
+    lapsPerGroup:2,sections:3,medianFpsChangePercent:-10,medianWorkChangeMs:1,downOverFivePercent:2,
+  })
+  assert.equal(lapReport(rows,4).matchedSections,undefined)
+})
+
 test('the overall FPS uses measured time, including a delayed sampling window',()=>{
   const worstAt={lap:2,metres:5,workMs:3.4}
   assert.deepEqual(driveSummary([
     {...healthy,s:30,worst:32},
     {s:70,frames:2000,fps:50,stalls:18,worst:65,worstAt}
-  ]),{seconds:70,frames:3800,fps:54.29,stalls:19,percentOver30ms:.5,
+  ]),{seconds:70,frames:3800,fps:54.29,stalls:19,windows:2,windowsBelow59:1,percentOver30ms:.5,
     slowestWindow:{end:70,fps:50},worst:65,worstAt})
+})
+
+test('a slow but steady networked drive reports missed targets and cumulative motion rates separately',()=>{
+  const rows=Array.from({length:6},(_,i)=>({...healthy,fps:30,frames:900,s:30*(i+1),
+    network:{sent:600*(i+1),received:{0:599*(i+1),2:580*(i+1)},
+      peers:[{received:589*(i+1)},{received:600*(i+1)}]}}))
+  const summary=driveSummary(rows)
+  assert.equal(compareWindows(rows).degraded,false)
+  assert.equal(summary.windowsBelow59,6)
+  assert.deepEqual(summary.motionHz,{sent:20,received:[19.97,19.33],delivered:[19.63,20]})
 })
 
 test('a single late outlier is reported separately from a sustained drop',()=>{

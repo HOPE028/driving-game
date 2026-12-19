@@ -2,6 +2,31 @@
 
 These results describe the machine, build and workload in each test. Unless otherwise specified, older browser checks used a fresh profile in locally installed Chrome on Apple M3 Metal at a 1440 × 900 CSS viewport. Those earlier builds could reduce internal resolution automatically. Dynamic resolution now defaults to off.
 
+## Max maps and multiplayer
+
+I tested the Max maps and camera-specific roadside trees from `7ecb211` with the additional woodland, lighting and vehicle changes. I used installed Chrome 159, ANGLE Metal on an Apple M3 and a 1920 × 1080 viewport. With Max maps, maximum graphics and Quality rivals the drawing buffer stayed at 2880 × 1620. Dynamic resolution was off.
+
+### Image checks and memory
+
+The [scenery test](tests/scenery.mjs) compares whole tiles and groves against the selected geometry in the same scene. All 456 images matched byte for byte across 713,318,400 pixels. Each of the eight layouts used 12 poses at each detail setting, including rear views, wet roads and all four driving cameras. These figures compare with the full reference inside the test. They include optimizations already present in the game.
+
+| Map setting | Images | Triangles in reference | Triangles submitted | Draw calls before and after | Packed scenery buffer savings |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Performance | 228 | 45,079,406 | 36,048,204 | 13,072 → 13,962 | 36.3% |
+| Max Max Max | 228 | 252,223,602 | 159,960,014 | 34,825 → 34,506 | 38.6% |
+
+The Max comparison saved 36.6% of the triangle submissions. The buffer figures cover the measured indexed scenery and colour palettes. They exclude vehicle assets, postprocessing targets and other textures. Fewer triangles can leave room for more geometry without shortening a frame that spends most of its time shading pixels.
+
+I also tested rain against an always-allocated sunlight reference. After warming the live F1 instruments, all 64 paired wet and clear views across eight layouts matched, including their mirrors and available wet-road reflections. The cold reference differed from itself in a small dashboard region. Rain freed the 4096 × 4096 and 2048 × 2048 colour and depth targets on seven layouts. Monaco retained the 4096 × 4096 target for the harbour. Returning to dry weather restored the full shadows.
+
+For three GT-Rs, the six original and updated views matched across paint changes, departures and reloads. The embedded images decoded 13 times instead of 39, reducing the uncompressed RGBA size from 152.25 to 50.75 MiB. In the isolated car renderer, Three reported 17 textures with the three cars loaded, down from 43. The Aventador, Countach, LaFerrari, GT3 RS and Silvia passed the same checks. All 36 frames matched, and no embedded car bitmaps remained open after the last vehicle left. Sharing applies only when cars use the same source.
+
+### WRX STI on Performance maps
+
+The original combined lens bounds enclose the driver. In a forward cockpit or hood view the physical transmission pass could redraw the opaque scene for lamps hidden by the intact body. The [lens check](tests/sti-lamps.mjs) covers a head turn, a rearward look, exterior views, damage and repair. A separate sweep matched all 540 poses across Tsukuba, Monaco and Kelo Forest. Max maps already use their own vehicle reflection shader.
+
+At 1920 × 1080 with two nearby opponents, the median batch time per frame went from 6.81 to 2.27 ms at wet Tsukuba, 7.22 to 3.24 ms at dry Monaco and 7.08 to 2.33 ms at wet Kelo Forest. These timed draws included GPU completion at the end of each batch and excluded browser presentation, the HUD and networking.
+
 ## WebGL frame pacing and scenery
 
 I used headless Chrome 159 on an Apple M3 through ANGLE Metal. The 1920 × 1080 viewport used four-sample MSAA. Monaco with both settings on Max rendered at 2880 × 1620. All timed drives ran from local files with no network requests during driving. For comparisons, I held the starting resolution fixed on both builds.
@@ -125,7 +150,7 @@ The [endurance test](tests/endurance.mjs) logs each window's FPS, 95th and 99th 
 
 The test records `timerLagMs`, the largest delay beyond a 250 ms timer interval in the Node test process. A large value means even the test harness outside Chrome was delayed. It gives context for the result and never removes any slow frames. After the last sample, `pausedFps` measures browser animation callbacks for two seconds with the pause menu open. This indicates how frequently the browser can call the game while rendering has stopped.
 
-For a separate diagnostic pass, add `--gpu`. It uses `EXT_disjoint_timer_query_webgl2` to sample the elapsed GPU time from the simulation step through the end of rendering once per 30 frames. It reads completed queries later, discards pending queries when the GPU clock is interrupted and skips new measurements if four queries are outstanding. GPU and CPU work overlap, so their durations cannot be added to estimate the frame interval.
+For a separate diagnostic pass, add `--gpu`. It uses `EXT_disjoint_timer_query_webgl2` to sample the elapsed GPU time from the simulation step through the end of rendering. The original tests sampled every 30 frames. The current interval of 31 frames samples both sides of an alternating mirror refresh. The test reads completed queries later, discards pending queries when the GPU clock is interrupted and skips new measurements if four queries are outstanding. GPU and CPU work overlap, so their durations cannot be added to estimate the frame interval.
 
 The lap report groups intervals by 200-metre sections, excluding the starting approach and the unfinished lap. It lists the three slowest sections below 59 FPS on at least two laps and at least half the laps measured there. `start` is the distance from the start line in metres. `medianWorkMs` is the median of each lap's mean update and draw submission time for that section. It helps distinguish a recurring problem at one corner from a slowdown that affects the whole lap.
 

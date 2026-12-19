@@ -210,8 +210,15 @@ export class Driving {
   renderScene(camera=this.world.camera){
     const {renderer,track,scene}=this.world
     const city=track.streets?.camera
-    if(city&&this.graphics==='max'&&!renderer.getRenderTarget())city.render(renderer,camera,this.world.weather.scatter)
-    else renderer.render(scene,camera)
+    const {lenses}=this.view
+    const skip=lenses?.cover.visible&&lenses.tail.visible&&lenses.hidden(camera)
+    if(skip)lenses.cover.visible=lenses.tail.visible=false
+    try{
+      if(city&&this.graphics==='max'&&!renderer.getRenderTarget())city.render(renderer,camera,this.world.weather.scatter)
+      else renderer.render(scene,camera)
+    }finally{
+      if(skip)lenses.cover.visible=lenses.tail.visible=true
+    }
   }
   step(dt,input){
     const {trial,world,view,ghost,replay,pose}=this

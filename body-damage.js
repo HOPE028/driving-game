@@ -241,5 +241,5 @@ function deformation(spec,panels,exhaust){
       panel.dirty=false
     }
   }
-  return {dent,repair}
+  return {dent,repair,get damaged(){return panels.some(panel=>panel.dirty)}}
 }

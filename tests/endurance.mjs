@@ -20,7 +20,7 @@ export function lapReport(sections,currentLap){
     row.ms+=ms
     row.stalls+=stalls
     if(!byDistance.has(start))byDistance.set(start,[])
-    byDistance.get(start).push({fps:frames*1000/ms,work:work/frames})
+    byDistance.get(start).push({lap,ms,fps:frames*1000/ms,work:work/frames})
   }
   const recurring=[]
   for(const [start,samples] of byDistance){
@@ -31,8 +31,24 @@ export function lapReport(sections,currentLap){
       medianWorkMs:+median(samples.map(r=>r.work)).toFixed(2)})
   }
   recurring.sort((a,b)=>a.medianFps-b.medianFps)
-  return {laps:laps.map(({lap,frames,ms,stalls})=>({lap,fps:+(frames*1000/ms).toFixed(2),stalls})),
+  const report={laps:laps.map(({lap,frames,ms,stalls})=>({lap,fps:+(frames*1000/ms).toFixed(2),stalls})),
     slowSections:recurring.slice(0,3)}
+  // Compare the same stretches of road early and late. A window ending
+  // at a packed grandstand can be much slower than one ending on a straight.
+  if(laps.length>=4){
+    const count=Math.max(2,Math.floor(laps.length/3)),fps=[],work=[]
+    for(const samples of byDistance.values()){
+      const first=samples.filter(s=>s.lap<=count&&s.ms>=1000)
+      const last=samples.filter(s=>s.lap>laps.length-count&&s.ms>=1000)
+      if(first.length!==count||last.length!==count)continue
+      fps.push(median(last.map(s=>s.fps))/median(first.map(s=>s.fps)))
+      work.push(median(last.map(s=>s.work))-median(first.map(s=>s.work)))
+    }
+    if(fps.length)report.matchedSections={lapsPerGroup:count,sections:fps.length,
+      medianFpsChangePercent:+(100*(median(fps)-1)).toFixed(2),medianWorkChangeMs:+median(work).toFixed(2),
+      downOverFivePercent:fps.filter(ratio=>ratio<.95).length}
+  }
+  return report
 }
 
 // Use elapsed time, since a busy browser can delay a sampling callback.
@@ -43,7 +59,12 @@ export function driveSummary(samples){
   const stalls=samples.reduce((n,r)=>n+r.stalls,0)
   const slowest=samples.reduce((a,b)=>a.fps<b.fps?a:b)
   const longest=samples.reduce((a,b)=>a.worst>b.worst?a:b)
+  const network=samples.at(-1).network
+  const rate=count=>+(count/seconds).toFixed(2)
   return {seconds,frames,fps:+(frames/seconds).toFixed(2),stalls,
+    windows:samples.length,windowsBelow59:samples.filter(r=>r.fps<59).length,
+    ...(network&&{motionHz:{sent:rate(network.sent),received:Object.values(network.received).map(rate),
+      delivered:network.peers.map(peer=>rate(peer.received))}}),
     percentOver30ms:+(100*stalls/frames).toFixed(3),
     slowestWindow:{end:slowest.s,fps:slowest.fps},
     worst:longest.worst,worstAt:longest.worstAt}
@@ -124,8 +145,8 @@ export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',ra
     // section or tree for the first time several laps into Monaco.
     const firstId=new BufferGeometry().id
     let probes=0
-    // Optional diagnostics only. Sample one frame in 30 and read each
-    // query on a later frame, without waiting for GPU completion.
+    // A prime interval avoids repeatedly sampling the same side of an
+    // alternating mirror refresh. Read each query on a later frame.
     const gl=gpu&&canvas.getContext('webgl2')
     let timer=gl&&gl.getExtension('EXT_disjoint_timer_query_webgl2')
     const pending=[],durations=[]
@@ -278,7 +299,7 @@ export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',ra
         this.graphics!==graphics||this.rivalDetail!==rivalDetail)changed++
       prevTime=now
       info.reset()
-      if(timer&&counter++%30===0)beginTimer()
+      if(timer&&counter++%31===0)beginTimer()
       const ticks=t.approachTicks??t.ticks
       step.call(this,dt,input)
       if(t.drift){
