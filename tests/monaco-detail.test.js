@@ -6,8 +6,9 @@ import {images,loadImages} from '../monaco-textures.js'
 test('every Monaco crowd level retains articulated arms and a solid silhouette',()=>{
   let cost=Infinity
   for(let i=0;i<4;i++){
-    const {position,color,index}=spectator(i)
+    const {position,color,index,normal}=spectator(i)
     assert.equal(color.count,position.count)
+    assert.equal(normal.count,position.count)
     assert.ok(position.array.every(Number.isFinite))
     assert.ok(color.array.every(Number.isFinite))
     assert.ok(index.array.every(j=>j<position.count))
@@ -16,6 +17,8 @@ test('every Monaco crowd level retains articulated arms and a solid silhouette',
     cost=index.count
     const groups=new Map()
     for(let j=0;j<position.count;j++){
+      const length=Math.hypot(normal.getX(j),normal.getY(j),normal.getZ(j))
+      assert.ok(Math.abs(length-1)<1e-6,'each crowd vertex has a unit surface normal')
       const arm=color.getY(j)
       if(!groups.has(arm))groups.set(arm,[])
       groups.get(arm).push(position.getZ(j))

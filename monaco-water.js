@@ -5,10 +5,11 @@ import * as T from 'three'
 // Distant highlights broaden as the ripples become smaller than a pixel.
 const waves=`
   varying vec3 world;
-  uniform mat4 projection;
+  uniform mat4 projection,cityProjection;
+  uniform highp sampler2DShadow cityDepth;
   uniform float time,rain,hasMirror;
   uniform vec3 sun;
-  uniform sampler2D reflection,noiseMap,skyMap;
+  uniform sampler2D reflection,noiseMap,skyMap,shelter;
   vec3 seaNormal(vec2 p,float d){
     vec2 chop=texture2D(noiseMap,p*vec2(.071,.179)+time*vec2(.019,-.012)).rg;
     chop.y=texture2D(noiseMap,p.yx*vec2(.39,.17)+time*vec2(.073,.033)).b;
@@ -31,6 +32,12 @@ const waves=`
     float d=length(ray);
     vec3 eye=normalize(ray);
     vec3 n=seaNormal(world.xz,d);
+    vec2 berthUV=(world.xz+vec2(48.,560.))/vec2(textureSize(shelter,0));
+    float hull=texture2D(shelter,berthUV).r;
+    n=normalize(mix(n,vec3(0.,1.,0.),hull*.39));
+    vec3 q=(cityProjection*vec4(world,1.)).xyz*.5+.5;
+    float light=texture(cityDepth,q-vec3(0.,0.,.00014));
+    light=mix(1.,light,(1.-rain)*(1.-smoothstep(.45,.5,max(abs(q.x-.5),abs(q.y-.5)))));
     vec3 bounce=reflect(-eye,n);
     float cosine=clamp(dot(n,eye),0.,1.);
     float angle=.052+.89*pow(1.-cosine,4.6);
@@ -54,8 +61,9 @@ const waves=`
     shallow*=.62+1.26*current;
     shallow=mix(shallow,vec3(.018,.07,.096),rain);
     float glint=max(dot(sun,bounce),.0);
-    vec3 color=mix(shallow,image,.21+.73*angle);
-    color+=vec3(1.09,.98,.79)*(pow(glint,225.)*.45+pow(glint,1970.)*3.)*(1.-rain);
+    vec3 color=mix(shallow*(.46+.54*light),image,.21+.73*angle);
+    color*=1.-.57*hull;
+    color+=vec3(1.09,.98,.79)*(pow(glint,225.)*.45+pow(glint,1970.)*3.)*(1.-rain)*light;
     float haze=smoothstep(148.,1020.,d);
     color=mix(color,mix(vec3(.53,.715,.83),vec3(.39,.48,.54),rain),haze);
     gl_FragColor=vec4(color,1.);
@@ -63,9 +71,50 @@ const waves=`
   }
 `
 
+// Sample visibility on the water draw itself, after opaque buildings,
+// Armco and the car have written depth. Never wait for a query to finish.
+// A major camera change always gets a fresh reflection immediately.
+function waterVisibility(surface){
+  let gl,query,pending=false,writing=false,visible=true,next=0,sample=false
+  surface.onBeforeRender=renderer=>{
+    if(!sample)return
+    const target=renderer.getRenderTarget()
+    if(target&&!target.isCityView)return
+    gl.beginQuery(gl.ANY_SAMPLES_PASSED,query)
+    writing=true
+    sample=false
+  }
+  surface.onAfterRender=()=>{
+    if(!writing)return
+    gl.endQuery(gl.ANY_SAMPLES_PASSED)
+    writing=false
+    pending=true
+  }
+  return {
+    check(renderer,time){
+      gl??=renderer.getContext()
+      if(pending&&gl.getQueryParameter(query,gl.QUERY_RESULT_AVAILABLE)){
+        visible=gl.getQueryParameter(query,gl.QUERY_RESULT)
+        pending=false
+      }
+      if(!pending&&time>=next){
+        query??=gl.createQuery()
+        if(query){
+          sample=true
+          next=time+(visible?.24:.046)
+        }
+      }
+      return visible
+    },
+    dispose(){if(query)gl.deleteQuery(query)}
+  }
+}
+
 export function harbourWater(scene,b,meshes,level){
+  const sun=scene.userData.sunAtlas
   const uniforms={
     reflection:{value:null},projection:{value:new T.Matrix4()},hasMirror:{value:0},
+    shelter:{value:b.berths.shelter()},cityProjection:sun.projection,cityDepth:sun.depth,
     time:{value:0},rain:{value:0},sun:{value:b.sun},
     noiseMap:{value:b.textures.stucco},skyMap:{value:b.textures.sky}
   }
@@ -85,13 +134,14 @@ export function harbourWater(scene,b,meshes,level){
   surface.rotation.x=-Math.PI/2
   surface.renderOrder=6
   scene.add(surface)
+  const visibility=waterVisibility(surface)
 
   const mirror=new T.PerspectiveCamera()
   mirror.matrixAutoUpdate=false
   const islands=new T.Scene()
   for(const key of ['quay','city','hills'])if(meshes[key])islands.add(meshes[key].clone())
   const lastEye=new T.Vector3(Infinity,Infinity,Infinity),lastTurn=new T.Quaternion()
-  let sky,target,active=false,lastWet
+  let sky,target,active=false,lastWet,lastLens,captured=-Infinity
   const previous=scene.onBeforeRender
   scene.onBeforeRender=function(renderer,original,camera,...rest){
     previous.call(this,renderer,original,camera,...rest)
@@ -107,8 +157,13 @@ export function harbourWater(scene,b,meshes,level){
     }
     // Each wave reprojects the last capture by world position. A small
     // change in viewpoint only affects the outer edge of the reflection.
-    if(lastEye.distanceToSquared(camera.position)<1.1**2&&lastTurn.angleTo(camera.quaternion)<.029&&
-        lastWet===uniforms.rain.value)return
+    const seen=visibility.check(renderer,uniforms.time.value)
+    const lens=camera.projectionMatrix.elements[0]
+    if(lastEye.distanceToSquared(camera.position)<(seen?1.1**2:14**2)&&
+        lastTurn.angleTo(camera.quaternion)<(seen?.029:.17)&&Math.abs(lens-lastLens)<.07&&
+        lastWet===uniforms.rain.value&&uniforms.time.value-captured<(seen?.125:.48))return
+    captured=uniforms.time.value
+    lastLens=lens
     lastEye.copy(camera.position)
     lastTurn.copy(camera.quaternion)
     lastWet=uniforms.rain.value
@@ -135,7 +190,9 @@ export function harbourWater(scene,b,meshes,level){
     },
     dispose(){
       scene.onBeforeRender=previous
+      visibility.dispose()
       surface.removeFromParent()
+      uniforms.shelter.value.dispose()
       islands.clear()
       surface.geometry.dispose();mat.dispose();target?.dispose()
     }

@@ -7,8 +7,8 @@ import {portier,overlook} from './monaco-portier.js'
 import {hills} from './monaco-hills.js'
 import {cityCamera} from './monaco-post.js'
 import {harbourWater} from './monaco-water.js'
-import {yacht} from './monaco-yachts.js'
-import {spectator} from './monaco-spectators.js'
+import {yacht,moorings} from './monaco-yachts.js'
+import {spectator,seatBanks,walkingMotion,footShadows} from './monaco-spectators.js'
 import {loadImages} from './monaco-textures.js'
 import * as T from 'three'
 
@@ -98,8 +98,14 @@ function galleryDetails(b,{point,block}){
     block(panel,p,-6.63,1.29,0,.69,.36,1.44,0x938579)
     block(panel,p,-6.39,1.78,0,.12,.44,.18,0x4d5353)
     for(const y of [1.68,1.86])block(panel,p,-6.32,y,0,.044,.096,.13,0xffe296)
-    const q=b.track.sample(p.s+3*b.track.length/b.track.centerline.length)
+    // Straights use longer segments than bends. Anchor each span to the
+    // actual next pier even where the curve starts halfway along a bay.
+    const q=b.track.centerline[i+3]
     for(const h of [1.29,1.56])beam(b.relief,point(p,-6.88,h),point(q,-6.88,h),.039,steel)
+    for(const shift of [-.67,.67]){
+      block(panel,p,-6.88,1.44,shift,.14,.44,.09,steel)
+      for(const h of [1.29,1.56])block(panel,p,-6.81,h,shift,.047,.094,.095,alloy)
+    }
   }
   for(let s=1534.5;s<1781;s+=36){
     const p=b.track.sample(s)
@@ -134,9 +140,7 @@ function galleryDetails(b,{point,block}){
 // awnings, and the upper windows let the driver see past the mullions.
 function pitLane(b,{point,block,panel,crowd}){
   const grid=b.track.sample(0)
-  const glass=b.club=new Batch('Monaco · hospitality glazing',null,{
-    transparent:true,opacity:.41,depthWrite:false
-  })
+  const glass=b.club
   const furniture={props:b.relief,occluders:b.occluders}
   const white=0xefefeb,black=0x131923
   block(b,grid,17.56,3.58,0,4.89,.32,151,white)
@@ -269,7 +273,7 @@ function dress(b,{point,frame,block,panel,randomSequence,gardens,city,crowd}){
   }
 }
 
-const tiles={hills:1100,pier:53,relief:78,quay:90,props:101,metal:112}
+const tiles={hills:1100,pier:53,relief:78,quay:90,props:101,metal:112,club:100}
 const tileSize=key=>tiles[key]??210
 
 export async function loadMaxMap(progress){
@@ -287,5 +291,6 @@ export async function loadMaxMap(progress){
     }
     return maps
   }
-  return {tileSize,rail,spectator,createGardens,createArchitecture,dress,lighting,balcony,yacht,harbourWater,cityCamera,textures}
+  return {tileSize,rail,spectator,seatBanks,walkingMotion,footShadows,createGardens,createArchitecture,
+    dress,lighting,balcony,yacht,moorings,harbourWater,cityCamera,textures}
 }

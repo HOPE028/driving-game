@@ -19,18 +19,14 @@ function glass(material){
       #include <color_fragment>
       vec3 N = normalize(cross(dFdx(facadePosition),dFdy(facadePosition)));
       vec3 V = normalize(-facadePosition);
-      bool shop = cell.y==1. && cell.x<2.;
-      vec2 bay = fract(vMapUv * (shop?2.:4.));
+      vec2 bay = fract(vMapUv * 4.);
       bool classic = cell.y > 2.5;
-      if (cell.y > 1.5 || shop) {
+      if (cell.y > 1.5) {
         float edge = min(bay.x, 1.-bay.x);
         float shadow = mix(.48,1.,smoothstep(.0,.13,edge));
-        // The projecting shop valance shades the top of the display window.
-        shadow *= shop ? 1.-.54*smoothstep(.24,.64,bay.y)*(1.-smoothstep(.68,.75,bay.y))
-                       : mix(1.,.54,smoothstep(classic?.82:.58,.98,bay.y));
+        shadow *= mix(1.,.54,smoothstep(classic?.82:.58,.98,bay.y));
         diffuseColor.rgb *= shadow;
-        bool pane = shop ? edge>.09 && bay.y>.04 && bay.y<.72 :
-                    classic ? edge>.31 && bay.y>.18 && bay.y<.82 :
+        bool pane = classic ? edge>.31 && bay.y>.18 && bay.y<.82 :
                               edge>.05 && bay.y>.38 && bay.y<.92;
         if (pane) {
           vec3 R=reflect(-V,N);
@@ -48,8 +44,8 @@ function glass(material){
           // Intersect the incoming view ray with each of the five inner
           // planes of a room in window-local coordinates. The lit wall
           // and ceiling slide into view through the moving glass.
-          vec2 width=shop?vec2(.82,.68):classic?vec2(.38,.64):vec2(.9,.54);
-          vec2 opening=shop?vec2(.09,.04):classic?vec2(.31,.18):vec2(.05,.38);
+          vec2 width=classic?vec2(.38,.64):vec2(.9,.54);
+          vec2 opening=classic?vec2(.31,.18):vec2(.05,.38);
           vec2 u=(bay-opening)/width;
           vec3 T=normalize(vec3(N.z,0.,-N.x));
           vec3 ray=vec3(dot(T,-V),-V.y,abs(dot(N,V)))*vec3(classic?1.68:.88,1.36,.68);
@@ -59,9 +55,9 @@ function glass(material){
           vec3 room=origin+max(0.,stop)*ray;
           float side=step(reach.x,min(reach.y,reach.z));
           float horizontal=step(reach.y,min(reach.x,reach.z));
-          float seed=fract(dot(floor(vMapUv*(shop?2.:4.)),vec2(.629,.195))+
+          float seed=fract(dot(floor(vMapUv*4.),vec2(.629,.195))+
             vColor.r*8.719);
-          bool lit=shop?seed<.69:seed<.18;
+          bool lit=seed<.18;
           vec3 paint=lit?vec3(.41,.252,.102):vec3(.049,.074,.087);
           vec3 inside=paint*(.58+.34*room.y)*(1.-.41*side)*(1.-.27*horizontal);
           float lamp=length(vec2(room.x-.5,room.z-.57));
@@ -72,11 +68,10 @@ function glass(material){
           float curtain=1.-smoothstep(.02,.21,edge-opening.x);
           float weave=sin(u.x*71.+seed*18.);
           inside=mix(inside,paint*(1.2+.28*weave),curtain*step(.29,seed));
-          if(shop&&room.y<.38&&room.z>.81)inside*=vec3(.57,.29,.13);
           vec3 glazing=mix(inside,reflected,.21+.71*pow(rim,3.));
           float reveal=smoothstep(.0,.018,edge-opening.x);
           diffuseColor.rgb=mix(diffuseColor.rgb*(.66+.39*reveal),
-            glazing*shadow,reveal*(shop?.72:.52));
+            glazing*shadow,reveal*.52);
         }
       }else if(cell==vec2(0.)&&fract(vMapUv.y)>.263&&fract(vMapUv.y)<.48){
         vec3 R=reflect(-V,N);
@@ -87,6 +82,101 @@ function glass(material){
         diffuseColor.rgb+=vec3(.106,.179,.23)*rim*rim+glint*.43*dryCity;
       }
     `)
+  }
+}
+
+// The ground floor is visible at eye level. Each bay has two display
+// windows and a pair of doors. The back wall, fit-out and pendant lamps
+// sit behind the glass, with enough separation to see around them.
+function shopInterior(b,at,width,index){
+  const half=width*.5,depth=3.82,ceiling=3.22
+  const cafe=index===0||index===2||index===4||index===6
+  const wood=index%3===1?0x6f382a:0x694e40
+  const accent=[copper,0x374565,0x712b32,bronze][index%4]
+  const wall=index%3===0?0xc3ab84:index%3===1?0x606d76:0x9b7563
+  const panel=(batch,a,c,d,e,color,shade=1,lamp=false)=>
+    batch.quad(at(...a),at(...c),at(...d),at(...e),color,lamp?[0,-5,1,-4]:[0,-2,1,-1],shade)
+  const face=(x,y,z,w,h,color,light=1)=>
+    panel(b.relief,[x-w/2,y,z],[x+w/2,y,z],[x+w/2,y+h,z],[x-w/2,y+h,z],color,light)
+  function item(x,y,z,w,h,d,color,lamp=false){
+    const a=x-w*.5,c=x+w*.5,f=z-d*.5,g=z+d*.5,t=y+h
+    face(x,y,f,w,h,color)
+    for(const u of [a,c])panel(b.relief,[u,y,g],[u,y,f],[u,t,f],[u,t,g],color,.68)
+    panel(b.relief,[a,t,f],[c,t,f],[c,t,g],[a,t,g],color,1.29)
+    if(y>1.58)panel(b.relief,[a,y,f],[c,y,f],[c,y,g],[a,y,g],color,.59,lamp)
+  }
+  function turned(x,y,z,profile,tint){
+    // Only the front arc of the bottles and shades faces the street.
+    const p=(i,[h,r])=>[x+r*Math.sin(i*.63),y+h,z-r*Math.cos(i*.63)]
+    for(let i=-3;i<3;i++)for(let j=1;j<profile.length;j++){
+      const a=profile[j-1],c=profile[j]
+      panel(b.relief,p(i,a),p(i+1,a),p(i+1,c),p(i,c),tint,.96+.47*Math.cos(i*.87))
+    }
+  }
+  const a=-half,c=half,h=ceiling,d=depth
+  panel(b.props,[a,0,d],[c,0,d],[c,h,d],[a,h,d],wall,.76)
+  panel(b.props,[a,0,0],[c,0,0],[c,0,d],[a,0,d],0x8d8377,.83)
+  panel(b.props,[a,h,0],[c,h,0],[c,h,d],[a,h,d],stone,.73)
+  for(const s of ends){
+    const x=s*half
+    panel(b.props,[x,0,0],[x,0,d],[x,h,d],[x,h,0],wall,.52)
+    for(const [u,v] of [[0,.21],[.21,.46]]){
+      const left=s*width*u,right=s*width*v
+      b.club.quad(at(left,.04,0),at(right,.04,0),at(right,h,0),at(left,h,0),0xffffff,[0,2,1,3])
+    }
+    const centre=width*.31*s
+    item(centre,2.55,1.21,.036,.67,.036,iron)
+    if(cafe){
+      turned(centre,2.28,1.21,[[0,.28],[.17,.18],[.29,.056]],brass)
+      item(centre,2.27,1.21,.38,.059,.38,cream,true)
+    }else{
+      item(centre,2.36,1.21,.5,.22,.51,accent)
+      item(centre,2.34,1.21,.51,.046,.52,brass,true)
+    }
+    // Merchandise on illuminated shelves, or an upholstered banquette
+    // and two café tables under the front lights.
+    if(cafe){
+      item(centre,0,1.94,1.63,.46,.49,wood)
+      item(centre,.46,1.94,1.63,.64,.23,accent)
+      item(centre,.72,1.14,1.29,.077,.64,cream)
+      item(centre,.02,1.14,.11,.7,.11,iron)
+      turned(centre,.8,1.14,[[0,.066],[.12,.084],[.19,.033],[.26,.042]],copper)
+      for(const k of ends){
+        item(centre+.35*k,.81,1.1,.124,.11,.124,cream)
+        item(centre+.35*k,.798,1.1,.19,.018,.19,stone)
+      }
+    }else{
+      item(centre,.02,.88,width*.23,.65,.78,wood)
+      for(let i=-1;i<=1;i++){
+        const x=centre+i*width*.067,y=i===0?1.22:.97
+        item(x,.67,.83,.33,y-.67,.34,stone)
+        item(x,y,.83,.244,.22+.19*Math.abs(i),.19,i===0?accent:bronze)
+        item(x,y+.04,.83,.127,.081,.2,brass)
+      }
+    }
+    for(const y of cafe?[1.22,1.93]:[1.32,2.15]){
+      item(centre,y,3.56,width*.32,.063,.45,wood)
+      for(let j=-2;j<=2;j++){
+        const tint=[0x243729,0xe9ca95,0x984336,accent][(index+j+s+3)%4]
+        const x=centre+width*.057*j
+        if(cafe){
+          const h=.22+.075*Math.cos(j*5.21+y+index)
+          turned(x,y+.067,3.54,[[0,.058],[h,.058],[h+.058,.022],[h+.14,.022]],tint)
+          face(x,y+.124,3.478,.074,.08,cream)
+        }else{
+          item(x,y+.067,3.54,.16,.21+.17*Math.cos(j+index)**2,.15,tint)
+        }
+      }
+    }
+  }
+  item(0,0,2.86,width*.69,1.07,.56,wood)
+  item(0,1.07,2.86,width*.71,.091,.72,stone)
+  face(0,1.48,3.79,width*.22,1.21,brass)
+  face(0,1.53,3.77,width*.2,1.11,accent)
+  if(cafe){
+    for(let j=0;j<6;j++)face(0,1.71+.133*j,3.76,width*(j===5?.13:.081),j===5?.061:.024,cream)
+  }else{
+    for(const s of ends)face(width*.038*s,1.73+.15*s,3.76,width*.059,.71,stone)
   }
 }
 
@@ -117,9 +207,12 @@ function elevation(batch,at,normal,tangent){
   return {at,strip,sill,face,left,right}
 }
 
-export function createArchitecture(b,{tile,randomSequence}){
+export function createArchitecture(b,{tile,randomSequence,gardens,crowd}){
   const random=randomSequence(9134)
   const relief=b.relief=new Batch('Monte Carlo · masonry and metalwork')
+  b.club=new Batch('Monaco · hospitality glazing',null,{
+    transparent:true,opacity:.41,depthWrite:false
+  })
   const quad=(a,c,d,e,color,light=1)=>relief.quad(a,c,d,e,color,undefined,light)
   glass(b.city.mat)
 
@@ -251,11 +344,23 @@ export function createArchitecture(b,{tile,randomSequence}){
     function shops(){
       const n=Math.max(2,Math.round(w/3.58)), span=2*w/n
       const first=Math.floor(random()*8)
+      // A level arcade inside the building footprint keeps the walk clear
+      // of trees and street furniture, even on the hairpin's steep grade.
+      box(0,-.942,front-1,2*w,2.08,2,0xc4bba7)
+      if(w>8.5)for(const sign of ends){
+        const x=w*.5*sign
+        crowd.walk(at(x,.099,front-1.58),at(x+sign,.099,front-1.58))
+      }
       for(let j=0;j<n;j++){
         const x=-w+(j+.5)*span, index=(first+j*3)%8
         const id=8+Math.floor(index/4),u=index%2*.5,v=index%4<2?.5:0
-        wall(x-span*.5,front,x+span*.5,front,0,4.35,tile(id,.5,.5,u,v))
+        const cut=.5*3.22/4.35
+        wall(x-span*.5,front,x+span*.5,front,3.22,1.13,tile(id,.5,.5-cut,u,v+cut))
+        shopInterior(b,(u,y,d)=>at(x+u,y,front+d),span,index)
         // Mouldings, reveal and brass handles around recessed double doors.
+        box(x,1.61,front-.07,.062,3.22,.14,iron)
+        box(x,2.94,front-.07,span*.93,.081,.14,iron)
+        box(x,.069,front-.07,span*.93,.14,.14,iron)
         for(const s of ends){
           box(x+s*span*.475,2.13,front-.29,span*.062,4.26,.57,stone)
           box(x+s*span*.21,1.54,front-.07,.095,3.07,.14,iron)
@@ -331,15 +436,10 @@ export function createArchitecture(b,{tile,randomSequence}){
     quad(base(-1,-1),base(1,-1),base(1,1),base(-1,1),tileRed,.47)
     for(const s of ends)quad(base(s,1),base(s,-1),rim(s,-1),rim(s,1),tileRed,s<0?f.left:f.right)
     quad(rim(-1,1),rim(1,1),rim(1,-1),rim(-1,-1),0x263e1c)
-    // Uneven clusters of foliage and blossoms spilling over the terracotta.
-    const flowers=random()<.6?0xe82445:0xffdc81
-    for(let i=0;i<5;i++){
-      const u=x+(i-2)*width*.18,h=y+.47+random()*.18,z=edge-.09
-      const A=at(u-.19,y+.29,z+.05),B=at(u+.18,y+.27,z+.09)
-      const C=at(u+.12,h,z),D=at(u-.1,h-.03,z)
-      quad(A,B,C,D,i%2?0x45823c:0x36602b,f.face)
-      quad(C,D,at(u-.16,y+.31,z-.21),at(u+.13,y+.3,z-.2),i%2?0x90a643:0x769635)
-      quad(at(u-.11,h-.07,z+.05),at(u,h-.16,z+.14),at(u+.1,h-.05,z+.09),at(u,h+.08,z),flowers)
+    f.strip(x,y+.269,width*1.038,.064,depth-.144,edge+.017,0xd77749)
+    for(let i=-1;i<=1;i++){
+      const u=x+i*width*.31
+      gardens.potted(at(u,y+.297,depth+.048),.48+.24*random(),width*(.34+.1*random()))
     }
   }
 
