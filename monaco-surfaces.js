@@ -58,6 +58,13 @@ const masonry=`
   float roughness=mix(.67+.34*pores, .58+.34*pores+.21*damp, 1.-n.y);
   outgoingLight*=roughness;
   outgoingLight*=irradiance(sunlight);
+  if(streetUV.y<-.5){
+    // Interior fittings receive the shop lighting even when the street
+    // is in shade. The undersides of the brass pendants emit warm light.
+    float glow=.61+.24*cos(p.x*3.+streetPoint.y*.78);
+    outgoingLight+=vColor.rgb*glow*vec3(1.,.63,.32);
+    if(streetUV.y<-3.)outgoingLight=vec3(3.4,1.89,.84);
+  }
 `
 
 const rampart=`
@@ -178,6 +185,17 @@ const marine=`
     outgoingLight=mix(cabin,silver,.23+.65*rim)*(.28+.72*trim);
   }
   outgoingLight+=sparkle*sunlight*vec3(1.51,1.26,.98)*dryCity;
+  if(streetPoint.y<1.68&&distanceFromEye<116.){
+    // Refracted bands climb the shaded hull just above the waterline.
+    vec2 p=vec2(streetPoint.x*.91+streetPoint.z*.53,streetPoint.y*2.36);
+    vec2 tide=p+vec2(.24,-.14)*marineTime;
+    vec2 noise=textureLod(stuccoMap,tide*.181,2.5).rg;
+    vec2 wave=p*3.65+noise*3.1+sin(tide.yx*2.57)+.7*cos(tide*.92+marineTime);
+    vec2 ridge=abs(sin(wave+sin(wave.yx+marineTime*.72)*1.23));
+    float focus=1.-smoothstep(.02,.33,min(ridge.x,ridge.y));
+    float pool=focus*(1.-smoothstep(-1.61,.89,streetPoint.y))*(.35+.65*ridge.y);
+    outgoingLight+=vec3(.027,.063,.074)*pool*dryCity*(1.-smoothstep(61.,116.,distanceFromEye));
+  }
   outgoingLight*=mix(.51,1.,smoothstep(-1.86,-.52,streetPoint.y));
 `
 
@@ -190,11 +208,13 @@ const club=`
   vec3 reflection=textureLod(bayProbe,ray,.8).rgb;
   float sky=smoothstep(.06,.38,ray.y);
   vec3 tint=mix(vec3(.093,.183,.25),vec3(.26,.47,.65),sky);
-  float border=min(min(streetUV.x,1.-streetUV.x),min(streetUV.y,1.-streetUV.y));
+  bool shop=streetUV.y>1.5;
+  float h=streetUV.y-(shop?2.:0.);
+  float border=min(min(streetUV.x,1.-streetUV.x),min(h,1.-h));
   float reveal=smoothstep(.0,.047,border);
   outgoingLight=mix(tint,reflection*vec3(.52,.77,.91),.48+.45*fresnel)*(.58+.42*reveal);
   outgoingLight+=vec3(1.,.91,.78)*sunlight*dryCity*pow(max(0.,dot(ray,sunAxis)),224.);
-  diffuseColor.a=opacity+.41*fresnel+.13*(1.-reveal);
+  diffuseColor.a=(shop?.24:opacity)+.41*fresnel+.13*(1.-reveal);
 `
 
 const finishes={road,rampart,paint:marking,city:masonry,props:masonry,relief:masonry,metal,club,
@@ -214,6 +234,7 @@ export function surfaceFinish(shader,key,sunShader){
   shader.fragmentShader=varying+sunShader+`
     uniform sampler2D concreteMap,stuccoMap,asphaltMap,aggregateMap,skyMap;
     uniform samplerCube bayProbe;
+    uniform float marineTime;
   `+shader.fragmentShader.replace('#include <opaque_fragment>',`
     {
       vec3 streetPoint=streetRelative+cameraPosition;

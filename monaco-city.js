@@ -215,12 +215,12 @@ function facades(random,ultra){
 const ivory=0xfff0d4, limestone=0xe9d0ab, gilt=0xe1ad54, copper=0x407976
 const ends=[-1,1]
 
-export function createCity(b,{point,block,randomSequence,crowd,createArchitecture},ultra=false){
+export function createCity(b,{point,block,randomSequence,crowd,gardens,createArchitecture},ultra=false){
   const random=randomSequence(5741)
   b.city=new Batch('Monte Carlo façades',facades(randomSequence(349),ultra),{
     alphaTest:.38,onBeforeCompile:facadeShader
   })
-  const details=ultra?createArchitecture(b,{tile,randomSequence}):null
+  const details=ultra?createArchitecture(b,{tile,randomSequence,gardens,crowd}):null
 
   // Local u runs right when facing the building. Depth increases away from
   // the road. This keeps storefront lettering legible on both sides.

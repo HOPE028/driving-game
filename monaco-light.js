@@ -65,7 +65,7 @@ function sunlight(b,meshes,trees,people){
         bake(renderer,city,atlas,uniforms.cityProjection)
         for(const mesh of people)casters.add(mesh)
       }
-      if(last.distanceToSquared(eye)>16**2){
+      if(!wet&&last.distanceToSquared(eye)>16**2){
         last.copy(eye)
         // Snap both axes to whole texels so a cache refresh never shifts
         // the shadow of a stationary object on the road.
@@ -90,6 +90,9 @@ export const sunShader=`
   uniform vec3 sunAxis;
   uniform float dryCity;
   float daylight(vec3 p){
+    // Overcast skies wrap around the car. Avoid filtering two shadow
+    // cascades again in every wet surface and in the puddles themselves.
+    if(dryCity<.5)return .48;
     vec3 q=(streetProjection*vec4(p,1.)).xyz*.5+.5;
     float border=max(abs(q.x-.5),abs(q.y-.5));
     float sharp=0.,wide=0.;
@@ -129,6 +132,7 @@ export function lighting(scene,b,meshes,gardens,crowd,reflected){
     `)
   }
   const skyline=harbourSkyline(scene,meshes)
+  meshes.road.material.defines={...meshes.road.material.defines,MONACO_PUDDLES:1}
   const textures={bayProbe:{value:skyline.texture}}
   for(const [name,texture] of Object.entries(b.textures))textures[name+'Map']={value:texture}
   const people=crowd.material.onBeforeCompile

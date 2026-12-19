@@ -1,6 +1,6 @@
 # Velocity
 
-[Play in a WebGL 2 browser](https://hope028.github.io/driving-game/?v=riviera1). Choose a Nissan GT-R NISMO, Ferrari LaFerrari, Lamborghini Countach LPI 800-4, Lamborghini Aventador SVJ, Porsche 911 GT3 RS, Nissan Silvia S13 Drift, Subaru Impreza WRX STI, Ford F-150 Raptor SuperCab or 2022 Formula 1 car. Race your ghost, six AI drivers or up to two friends on five paved circuits and two loose-surface stages, or practice drifting at Kirisame Hills.
+[Play in a WebGL 2 browser](https://hope028.github.io/driving-game/?v=riviera2). Choose a Nissan GT-R NISMO, Ferrari LaFerrari, Lamborghini Countach LPI 800-4, Lamborghini Aventador SVJ, Porsche 911 GT3 RS, Nissan Silvia S13 Drift, Subaru Impreza WRX STI, Ford F-150 Raptor SuperCab or 2022 Formula 1 car. Race your ghost, six AI drivers or up to two friends on five paved circuits and two loose-surface stages, or practice drifting at Kirisame Hills.
 
 ## License
 
@@ -24,7 +24,7 @@ Drag the car in the garage to orbit it, scroll to zoom, choose a paint finish an
 
 On pavement, squeeze the brakes hard at high speed and ease off as downforce falls. Each front tire can lock independently. Try turning off **Anti-lock brakes**, **Traction control** and **Countersteer assist** in **Driving settings → Assists**. With a racing wheel connected, open **Controls** (**H**) → **Bindings & calibration** and enable **Direct F1 wheel steering** for full steering travel at any speed. This also leaves slide correction to you. Press **J** to downshift or **K** to upshift by default. An early downshift can drive the engine beyond its 12,500 RPM fuel cut. The simulated clutch slips at 15,000 RPM.
 
-**Monaco.** Choose **Performance** for the original, lighter city. It’s the default. **Max Max Max** loads a separate 3D scene and sets Graphics to **Max Max Max** and Rival car detail to **Quality** in one click. The full city adds about 11 MB of [surface scans and sky photography](CREDITS.md#monaco-textures) on the first visit. It uses considerably more graphics memory. Look for moving fronds and leaves, spectators filming from balconies, reflections in the paint and water, and the lighthouse at the tunnel entrance.
+**Monaco.** Choose **Performance** for the original, lighter city. It’s the default. **Max Max Max** loads a separate 3D scene and sets Graphics to **Max Max Max** and Rival car detail to **Quality** in one click. The full city adds about 11 MB of [surface scans and sky photography](CREDITS.md#monaco-textures) on the first visit. It uses considerably more graphics memory. Look for fans filming from the grandstands, pedestrians under the café awnings and sunlight moving across the yachts as they rock at their moorings. In rain, watch the F1’s three rear lights reflect in the puddles on the way out of the tunnel.
 
 Switch maps from **Map detail** beside Monaco in the garage, or from **Driving settings → Display → Monaco map detail** before driving. You can adjust graphics or rival detail while keeping the full city. Choosing Max Max Max again reapplies both settings. Switching to Performance restores the previous settings unless you changed them manually. The road, lap records, ghosts and multiplayer grid are shared. Each driver can choose their own detail level.
 
@@ -228,7 +228,7 @@ These optional GT-R exports stay out of Git. The Silvia uses its original GLB di
 
 Run `npm test` or `node --test tests/*.test.js`. The suite covers drivetrain, drifting and energy loss, assists, tires, barriers, projection, lap validity, ghost replay and simulated controllers. [tests/browser.mjs](tests/browser.mjs) exports a separate real-time Playwright lap check. Pass a fresh, already navigated page to `lapTest(page, {rain: false})` or `lapTest(page, {rain: true})`. The test driver issues digital keyboard events and captures the screen at several turns and the finish. The browser checks use an existing Playwright installation.
 
-[tests/map-detail.mjs](tests/map-detail.mjs) exports `mapDetailTest(page)` for a fresh garage. It checks that Performance skips the Max modules and textures, that Max loads the full scene and applies the graphics preset, and that switching back restores the lighter map. It also checks the driving resolution and saved settings.
+[tests/map-detail.mjs](tests/map-detail.mjs) exports `mapDetailTest(page)` for a fresh garage. It checks that Performance skips the Max modules and textures, that Max loads the full scene and applies the graphics preset, and that switching back restores the lighter map. It also checks the driving resolution, saved settings, crowd seating, pedestrian clearance and the motion of the boats and their passengers.
 
 [tests/analytics.mjs](tests/analytics.mjs) exports `analyticsTest(page)`. Pass a fresh blank Playwright page. It serves the game from disk, intercepts the tag and lobby connections, checks the default, saved opt-out and page-view configuration, then drives with the tag blocked.
 

@@ -95,14 +95,15 @@ function figure(level) {
   }
 }
 
-function fanMaterial(clock,maximum,ultra) {
+function fanMaterial(clock,maximum,map) {
   const material=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})
-  if(ultra)material.defines={MONACO_VOLUME:1}
+  if(map)material.defines={MONACO_VOLUME:1}
   material.onBeforeCompile=shader=>{
     shader.uniforms.crowdTime=clock
     shader.uniforms.raceDay=maximum
     shader.vertexShader=`
       #ifdef MONACO_VOLUME
+        ${map?.walkingMotion||''}
         varying vec3 fanWorld,fanLocal,fanNormal;
         varying vec4 fanStyle;
       #endif
@@ -115,6 +116,12 @@ function fanMaterial(clock,maximum,ultra) {
     `+shader.vertexShader.replace('#include <begin_vertex>',`
       vec3 transformed=position;
       float fabric=color.x, arm=color.y, phase=stance.z, pose=stance.w;
+      #ifdef MONACO_VOLUME
+        bool walking=pose>=3.;
+        bool seated=pose>=2.&&!walking;
+        if(seated)pose-=2.;
+        if(walking)pose=.05;
+      #endif
       bool marshal=pose<0.;
       vec3 tint=shirt.rgb;
       if(fabric==1. || (fabric==7. && !marshal)) tint=skin.rgb;
@@ -136,34 +143,62 @@ function fanMaterial(clock,maximum,ultra) {
         fanNormal=normal;
         // Separate face and body proportions so a stand reads as a mix of
         // individuals. Work in local space before the two arm rotations.
-        if(arm==0.&&position.y>1.51){
-          transformed.x*=.89+.17*variant;
-          transformed.y=1.51+(position.y-1.51)*(.95+.1*fract(phase*1.81));
-        }
         float fit=fract(phase*3.13);
+        float cut=fract(phase*6.33);
+        float slim=step(.59,cut);
+        bool head=arm==0.&&fabric!=20.&&(position.y>1.51||fabric==17.);
+        if(head){
+          // Jaw width and hairlines vary independently of shoulder breadth.
+          float jaw=1.-smoothstep(1.518,1.631,position.y);
+          transformed.x*=.84+.11*variant-jaw*(slim*.11+.097*fract(phase*6.11));
+          transformed.z*=.93;
+          transformed.y=1.559+(position.y-1.519)*(.81+.10*fract(phase*1.81));
+          if((fabric==2.||fabric==21.)&&cap.w<.5){
+            float wave=sin(phase*18.+position.x*99.+position.z*67.);
+            float volume=fract(phase*11.75);
+            transformed.x+=.018*(volume-.48)+.007*wave;
+            transformed.y+=smoothstep(1.61,1.79,position.y)*(.082*volume-.031+.014*wave);
+            transformed.z+=.009*wave;
+          }
+        }
+        if(fabric==20.)tint=skin.rgb;
+        if(fabric==21.)tint=cap.w>.5?vec3(.032,.02,.014):cap.rgb;
+        if(fabric==22.){
+          if(variant<.58||marshal)transformed=vec3(0.,1.41,0.);
+          tint=mix(tint,vec3(.83),cut>.72?.85:.052);
+        }
         if(!marshal){
           // Diversify the silhouettes as well as the kit and skin tones.
-          transformed.x*=.87+fit*.24;
           if(arm==0.&&(fabric==0.||fabric==4.||fabric==16.||fabric==19.||fabric==11.)){
             float waist=1.-smoothstep(.0,.28,abs(position.y-1.085));
             float gather=sin(67.*position.y+phase+position.x*8.);
             transformed.z+=waist*(fit*.035+.006*gather);
             if(fabric==4.||fabric==16.||fabric==19.)transformed.z+=.014;
-            transformed.x*=1.+waist*(fit-.49)*.3;
+            transformed.x*=1.+waist*((fit-.43)*.39-.11*slim);
+            if(fabric==0.)transformed.y+=.024*position.x*sin(phase*27.);
           }
-          transformed.z*=.83+fit*.32;
+          if(!head)transformed.z*=.79+fit*.3-.072*slim;
+          if(arm!=0.&&fabric!=8.&&fabric!=9.&&fabric!=10.){
+            transformed.x=mix(.226*arm,transformed.x,.91-.13*slim);
+            if(cut>.84&&fabric==0.)tint=skin.rgb;
+            if(cut>.84&&fabric==11.&&position.y>1.2)transformed=vec3(.226*arm,1.23,0.);
+          }
           if(fabric==3.){
             tint=mix(vec3(.018,.028,.05),vec3(.16,.24,.32),fract(phase*4.7));
             if(phase<1.05)tint=vec3(.55,.46,.32);
             if(phase>4.2&&position.y<.52)tint=skin.rgb;
           }
         }
-        if(fabric==7.&&!marshal&&phase<1.62)tint=shirt.rgb;
+        if(fabric==7.&&!marshal&&cut<.19)tint=shirt.rgb;
         if(fabric==16.) tint=vec3(.018,.021,.026);
         if(!marshal&&variant>.56&&(fabric==16.||fabric==4.||fabric==19.))
           transformed=vec3(0.,1.19,0.);
         if(fabric==17.){
-          if(cap.w>0.||phase<2.9)transformed=vec3(0.,1.65,0.);
+          if(cap.w>0.||slim<.5)transformed=vec3(0.,1.65,0.);
+          else if(position.y<1.48){
+            transformed.y-=.16*variant;
+            transformed.x+=.069*sin(phase*5.6);
+          }
           tint=cap.rgb;
         }
         if(fabric==18.) tint=vec3(.76,.73,.65);
@@ -189,11 +224,23 @@ function fanMaterial(clock,maximum,ultra) {
       float nearby=raceDay*(1.-smoothstep(13.,46.,length(viewer)));
       float beat=phase+crowdTime*(4.8+phase*.62);
       float cheer=marshal?0.:smoothstep(.28,.69,pose+.31*nearby);
+      vec2 centre=seat.xz,front=stance.xy;
       #ifdef MONACO_VOLUME
         // Keep attentive onlookers between little groups of cheering fans.
         float response=.5+.5*sin(phase*3.2+crowdTime*(1.07+.16*phase));
         cheer=smoothstep(.54,.89,pose+nearby*.17)*mix(.24,1.,smoothstep(.05,.58,response));
         if(pose>=.84&&phase<3.6)cheer=.94;
+        float pace=0.,stride=0.,lower=0.;
+        if(walking){
+          vec4 gait=walkAt(crowdTime,phase,seat.w);
+          centre+=stance.xy*gait.x;
+          front=bend(gait.y)*front;
+          pace=gait.z;
+          stride=gait.w;
+          float planted=1.26*(.25-mod(stride,.5));
+          lower=pace*(.841-sqrt(.835*.835-planted*planted));
+          nearby*=.19;
+        }
       #endif
       if(arm!=0.) {
         vec3 joint=vec3(.226*arm,1.43,0.);
@@ -206,7 +253,11 @@ function fanMaterial(clock,maximum,ultra) {
           if(!clapping&&!filming){
             // Some spectators rest against a rail, some wave with one arm,
             // others keep their hands near the chest or shade their eyes.
-            if(pose>.39&&pose<.54){
+            if(seated&&pose<.63){
+              elbow=1.04+.14*sin(phase);
+              swing=.31+.06*sin(beat*.23);
+              spread=arm*.092;
+            }else if(pose>.39&&pose<.54){
               elbow=.97+.15*sin(phase);
               swing=.32+.12*sin(beat*.19+arm);
               spread=-arm*.11;
@@ -230,6 +281,11 @@ function fanMaterial(clock,maximum,ultra) {
             elbow=1.36;
             swing=1.16+.04*sin(beat*.26);
             spread=.08;
+          }
+          if(walking){
+            swing=-.1-.37*arm*pace*cos(6.283185*stride);
+            elbow=.29;
+            spread=-.067*arm;
           }
         #endif
         // Bend at the elbow before rotating the entire arm at the shoulder.
@@ -258,23 +314,73 @@ function fanMaterial(clock,maximum,ultra) {
       #ifdef MONACO_VOLUME
         // Shift each person's weight around the hips. Both feet stay still.
         float lean=sin(phase*13.)*.102+.026*sin(beat*.23);
+        if(!head)transformed.x*=.87+.18*fit-.11*slim;
+        else{
+          float tilt=.076*sin(phase*7.6)+.039*cos(beat*.31);
+          transformed.yz=vec2(1.576,.0)+bend(tilt)*(transformed.yz-vec2(1.576,.0));
+          fanNormal.yz=bend(tilt)*fanNormal.yz;
+        }
         transformed.z+=weight*(.074+lean+.049*nearby);
         transformed.x+=weight*lean*.63;
         transformed.y-=weight*.018*abs(sin(phase));
+        bool legPart=arm==0.&&(fabric==3.||fabric==5.||fabric==18.||(fabric==11.&&position.y<.4));
+        if(seated){
+          // Rotate the thigh at the knee and translate the pelvis, torso,
+          // and arms together. Leave the shoes on the tread in front.
+          if(legPart){
+            float along=clamp(position.y-.485,0.,.42);
+            float angle=1.41*smoothstep(.43,.559,position.y)*(1.-smoothstep(.8,.96,position.y));
+            vec2 depth=bend(angle)*vec2(0.,transformed.z);
+            transformed.y=position.y-.84*along+depth.x;
+            transformed.z=.246+.048*smoothstep(.0,.48,position.y)-.987*along+depth.y;
+            fanNormal.yz=bend(angle)*fanNormal.yz;
+          }else{
+            transformed.y-=.353;
+            transformed.z+=-.12+.104*max(0.,position.y-.96);
+          }
+        }else if(walking){
+          if(legPart){
+            // Solve hip and knee angles from each ankle. During contact
+            // the shoe moves back exactly as fast as the body advances.
+            vec2 foot=ankle(stride,step(position.x,0.),pace);
+            float lift=foot.x,reach=foot.y;
+            float rise=.835-lower-lift;
+            float span=clamp(length(vec2(rise,reach)),.06,.835);
+            float hip=atan(reach,rise)+acos(clamp((.435*.435+span*span-.16)/(.87*span),-1.,1.));
+            float knee=-acos(clamp((span*span-.435*.435-.16)/(.87*.4),-1.,1.));
+            if(position.y<=.15){
+              transformed.yz+=vec2(lift,reach);
+            }else{
+              float bendKnee=knee*(1.-smoothstep(.443,.55,position.y));
+              vec2 shin=bend(bendKnee)*(transformed.yz-vec2(.49,0.));
+              vec2 thigh=vec2(.925-lower,0.)+bend(hip)*(shin-vec2(.435,0.));
+              float waist=smoothstep(.76,.94,position.y);
+              transformed.yz=mix(thigh,vec2(transformed.y-lower,transformed.z*.76),waist);
+              transformed.x*=1.-.16*waist;
+              fanNormal.yz=bend(hip+bendKnee)*fanNormal.yz;
+            }
+          }else transformed.y-=lower;
+        }
+        // Eyes, lanyards and hair move with the upper body as it turns.
+        float look=.22*sin(phase*9.45)+.11*cos(beat*.26);
+        float turnChest=look*smoothstep(.77,1.3,position.y);
+        if(arm!=0.)turnChest=look;
+        if(head)turnChest+=look*.83;
+        transformed.xz=bend(turnChest)*transformed.xz;
+        fanNormal.xz=bend(turnChest)*fanNormal.xz;
       #endif
       // Nearby fans follow the passing car, keeping their feet planted.
-      vec2 front=stance.xy;
       float turn=clamp(dot(viewer,vec2(front.y,-front.x))*.069,-.67,.67);
       front=bend(weight*turn*nearby)*front;
       #ifdef MONACO_VOLUME
-        if(arm==0. && position.y>1.53)
+        if(head)
           front=bend(.35*turn*nearby+.1*sin(phase+crowdTime*1.9))*front;
       #else
         if(fabric==4. && marshal) transformed.x*=2.8;
         if(color.z<0.) front=normalize(viewer+vec2(.001));
       #endif
       transformed.xz=mat2(front.y,-front.x,front.x,front.y)*transformed.xz;
-      transformed=seat.xyz+seat.w*transformed;
+      transformed=vec3(centre.x,seat.y,centre.y)+seat.w*transformed;
       #ifdef MONACO_VOLUME
         fanWorld=transformed;
         fanNormal.xz=mat2(front.y,-front.x,front.x,front.y)*fanNormal.xz;
@@ -287,7 +393,7 @@ function fanMaterial(clock,maximum,ultra) {
 // One cloth draw per circuit. The pole edge stays fixed. Phase varies with
 // world position so the crests of the waves travel down a line of flags.
 function pennants(clock,maximum,ultra) {
-  const positions=[], colors=[], uv=[], indices=[], breeze=[]
+  const positions=[], colors=[], uv=[], indices=[], breeze=[], craft=[]
   const columns=ultra?16:12, rows=ultra?4:2
   function add([x,y,z],p) {
     const along=.52*p.nx-1.72*p.nz, back=.52*p.nz+1.72*p.nx
@@ -297,7 +403,10 @@ function pennants(clock,maximum,ultra) {
         const h=(j+k)/rows
         positions.push(x+t*along,y+3.32-(ultra?1.23:1.07)*(1-h),z+t*back)
         uv.push(t,h)
-        if(ultra)breeze.push(-back/1.797,along/1.797)
+        if(ultra){
+          breeze.push(-back/1.797,along/1.797)
+          craft.push(p.craft||0)
+        }
         if(j>=rows/2)colors.push(.95,.008,.038)
         else colors.push(.99,.97,.92)
       }
@@ -310,7 +419,10 @@ function pennants(clock,maximum,ultra) {
     geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3))
     geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3))
     geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
-    if(ultra)geometry.setAttribute('windNormal',new T.Float32BufferAttribute(breeze,2))
+    if(ultra){
+      geometry.setAttribute('windNormal',new T.Float32BufferAttribute(breeze,2))
+      geometry.setAttribute('craft',new T.Uint8BufferAttribute(craft,1))
+    }
     geometry.setIndex(indices)
     const material=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})
     if(ultra)material.defines={MONACO_VOLUME:1}
@@ -347,60 +459,10 @@ function pennants(clock,maximum,ultra) {
 
 const shirts=[0xea2539,0xef343e,0xf97d25,0x183953,0xf4ede2,0xe8eaf4,0x169e9e,
   0x2978ce,0x1f2840,0xeeeeea,0xffbc1d,0xc21530,0x111829,0x5fadb8]
+const trackside=[...shirts,0xcdd4cc,0x1e2124,0xfaf5e9,0xae3039,0xcdcfda,
+  0x213648,0xeb8478,0x26374c,0x323239,0xdbd6ca,0x8ea29a,0xdaaf79,0x912f26]
 const complexions=[0xffcb98,0xc88660,0x8d543a,0xedb486,0xe49b74,0xb27453,0x724433]
 const hair=[0x371f18,0xd6a565,0x492d24,0x282024,0x965134,0x584c44]
-
-// Folded stadium seats sit behind the standing spectators. The whole
-// grandstand, including its empty seats, needs just one instanced draw.
-function seatBanks(scene) {
-  const positions=[], colors=[], indices=[], banks=[]
-  const matrix=new T.Matrix4(), color=new T.Color()
-  const geometry=new T.BufferGeometry()
-  const material=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})
-  const profile=[[-.037,.23,.18],[-.083,.54,.22],[-.056,.56,.22],
-    [-.021,.51,.22],[.02,.79,.226],[.047,.84,.198],[.08,.83,.2],[.062,.23,.18]]
-  for(const [i,[x,y,w]] of profile.entries()) {
-    const a=2*i,c=(a+2)%(2*profile.length),light=[.63,1,.38,.86,1.22,.92,.63,.24][i]
-    positions.push(x,y,-w,x,y,w)
-    colors.push(light,light,light,light,light,light)
-    indices.push(a,a+1,c,c,c+1,a+1)
-  }
-  for(const s of [0,1]) {
-    indices.push(s,s+2,s+4,s,s+4,s+6,s,s+6,s+14,s+6,s+14,s+12,s+6,s+12,s+8,s+8,s+10,s+12)
-  }
-  geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3))
-  geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3))
-  geometry.setIndex(indices)
-  function add(p,side,seats) {
-    const mesh=new T.InstancedMesh(geometry,material,seats.length)
-    mesh.name='Monaco grandstand seats'
-    const c=p.nx*side,s=p.nz*side
-    for(let i=0;i<seats.length;i++) {
-      const [x,y,z,tint]=seats[i]
-      matrix.set(c,0,-s,x, 0,1,0,y, s,0,c,z, 0,0,0,1)
-      mesh.setMatrixAt(i,matrix)
-      mesh.setColorAt(i,color.setHex(tint))
-    }
-    mesh.computeBoundingSphere()
-    banks.push(mesh)
-    scene.add(mesh)
-  }
-  function update(eye) {
-    for(const mesh of banks) {
-      const {center,radius}=mesh.boundingSphere
-      mesh.visible=center.distanceToSquared(eye)<(radius+76)**2
-    }
-  }
-  function dispose() {
-    for(const mesh of banks) {
-      mesh.removeFromParent()
-      mesh.dispose()
-    }
-    material.dispose()
-    geometry.dispose()
-  }
-  return {add,update,dispose}
-}
 
 // Each cell has a single immutable buffer of people. Nearby geometry
 // draws directly from that buffer, while distant blocks share larger draws.
@@ -412,6 +474,7 @@ function geometryFor(shape,instances,bounds) {
   geometry.setAttribute('color',shape.color)
   for(const [i,key] of ['seat','stance','shirt','skin','cap'].entries())
     geometry.setAttribute(key,new T.InterleavedBufferAttribute(instances,4,i*4))
+  if(instances.stride>20)geometry.setAttribute('craft',new T.InterleavedBufferAttribute(instances,1,20))
   geometry.boundingSphere=bounds
   geometry.instanceCount=instances.count
   return geometry
@@ -419,65 +482,82 @@ function geometryFor(shape,instances,bounds) {
 
 export function createCrowd(scene,b,{point,block,randomSequence},ultra=false) {
   const clock={value:0}, maximum={value:+ultra}, flags=pennants(clock,maximum,ultra)
-  const material=fanMaterial(clock,maximum,ultra)
-  const banks=ultra?seatBanks(scene):null
-  const shadows=[]
+  const material=fanMaterial(clock,maximum,b.map)
+  const banks=b.map?.seatBanks(scene)
+  const shadows=[],walkers=[]
   let shadowShape
-  const cellWidth=ultra?10:14
+  const cellWidth=ultra?5:14, districtWidth=ultra?35:84
   const random=randomSequence(1931), pick=list=>list[Math.floor(random()*list.length)]
+  const seating=randomSequence(9261)
   const cells=new Map(), districts=new Map(), center=new T.Vector3(), tint=new T.Color()
   const steel=0x617180, red=0xd61932, white=0xfbfbf4, navy=0x162338
   const box=(...args)=>block(b,...args)
-  let cloth
+  let cloth,contacts
 
   // Local x and z follow the circuit frame. The spectator offset is
   // measured away from the viewer. Use a negative offset to face outward.
-  function person(p,side,offset,y,z,shade,official=false) {
+  function person(p,side,offset,y,z,shade,official=false,sitting=false,walking=false) {
     const [X,Y,Z]=point(p,side*offset,y,z)
     const key=Math.floor(X/cellWidth)+4096*Math.floor(Z/cellWidth)
     if(!cells.has(key))cells.set(key,{box:new T.Box3(),data:[]})
     const {box,data}=cells.get(key)
     box.expandByPoint(center.set(X,Y+1,Z))
-    const shirt=official?0xff5a0b:pick(shirts)
+    if(walking)for(const d of [-3.5,3.5])box.expandByPoint(center.set(X+d*p.nx,Y+1,Z+d*p.nz))
+    const shirt=official?0xff5a0b:pick(ultra?trackside:shirts)
     const capped=official||random()<.52
     const hat=official?white:capped?(random()<.7?shirt:pick(shirts)):pick(hair)
-    const turn=.33+(random()-.5)*.75, c=-side*Math.cos(turn), s=Math.sin(turn)
-    data.push(X,Y,Z,.852+.19*random(),
-      c*p.nx-s*p.nz,c*p.nz+s*p.nx,random()*6.283,official?-1:random())
+    const turn=walking?0:sitting?(random()-.5)*.36:.33+(random()-.5)*.75
+    const c=-side*Math.cos(turn), s=Math.sin(turn)
+    const height=.852+.19*random(), phase=random()*6.283
+    data.push(X,Y,Z,height,
+      c*p.nx-s*p.nz,c*p.nz+s*p.nx,phase,official?-1:walking?3:random()+(sitting?2:0))
+    if(walking){
+      p.height=height
+      p.phase=phase
+    }
     function color(rgb,value) {
       tint.setHex(rgb)
       data.push(tint.r,tint.g,tint.b,value)
     }
-    color(shirt,shade*(.78+.42*random()))
+    color(shirt,shade*(ultra?.61+.52*random():.78+.42*random()))
     color(pick(complexions),.88+.25*random())
     color(hat,+capped)
+    if(ultra)data.push(p.craft||0)
   }
   function spectators(p,side,offset,y,z,length,shade,seats) {
     const count=Math.max(1,Math.floor(length/.69))
+    let sitting=false
     for(let i=0;i<count;i++) {
       const slot=((i+.5)/count-.5)*length
+      const empty=count>4&&random()<.064
       if(seats) {
+        if(i===0||seating()<.41)sitting=seating()<.31
         const tint=i%6===0?0xe5eaef:i%6<3?0xd3243a:0x205b83
-        seats.push([...point(p,side*(offset+.23),y,z+slot),tint])
+        seats.push([...point(p,side*(offset+.23),y,z+slot),tint,sitting&&!empty])
       }
-      if(count>4&&random()<.064)continue
-      const dz=slot+(random()-.5)*.096
-      person(p,side,offset+.16*(random()-.5),y,z+dz,shade)
+      if(empty)continue
+      const dz=slot+(random()-.5)*(sitting?.037:.096)
+      person(p,side,offset+(sitting?.035:.16)*(random()-.5),y,z+dz,shade,false,sitting)
     }
   }
   function row(p,side,offset,y,length) {
     spectators(p,side,offset,y,0,length,1)
   }
+  function walk([x,baseY,z],[X,,Z]){
+    const d=Math.hypot(X-x,Z-z)
+    walkers.push({x,baseY,z,nx:(X-x)/d,nz:(Z-z)/d})
+  }
   function marshal(p,side,offset) {
     person(p,side,offset,0,0,1,true)
   }
   function flag(p,x,y,z) {
-    box(p,x,y+1.7,z,.048,3.4,.048,0xe6e8e6)
-    box(p,x,y+3.4,z,.09,.085,.09,0xe5b554)
+    const post=p.craft?(...args)=>block({props:b.pier},...args):box
+    post(p,x,y+1.7,z,.048,3.4,.048,0xe6e8e6)
+    post(p,x,y+3.4,z,.09,.085,.09,0xe5b554)
     if(ultra) {
-      box(p,x,y+.068,z,.18,.136,.18,steel)
-      box(p,x-.06,y+1.91,z,.013,2.85,.013,white)
-      for(const h of [.51,2.11,3.3])box(p,x-.02,y+h,z,.117,.043,.061,steel)
+      post(p,x,y+.068,z,.18,.136,.18,steel)
+      post(p,x-.06,y+1.91,z,.013,2.85,.013,white)
+      for(const h of [.51,2.11,3.3])post(p,x-.02,y+h,z,.117,.043,.061,steel)
     }
     flags.add(point(p,x,y,z),p)
   }
@@ -636,15 +716,23 @@ export function createCrowd(scene,b,{point,block,randomSequence},ultra=false) {
     return mesh
   }
   function finish() {
+    // Add passers-by last so the seating and crowd colours remain stable.
+    for(const p of walkers)person(p,-1,0,0,0,1,false,false,true)
+    if(walkers.length){
+      contacts=b.map.footShadows(clock,walkers)
+      scene.add(contacts)
+    }
+    walkers.length=0
+    const recordSize=ultra?21:20
     const full=ultra?b.map.spectator(0):figure('near'), simple=ultra?b.map.spectator(3):figure('flat')
     const middle=ultra?b.map.spectator(1):null, standard=ultra?b.map.spectator(2):null
     for(const {data,box} of cells.values()) {
       const bounds=box.getBoundingSphere(new T.Sphere())
       bounds.radius+=1.9
-      const instances=new T.InstancedInterleavedBuffer(new Float32Array(data),20)
+      const instances=new T.InstancedInterleavedBuffer(new Float32Array(data),recordSize)
       const near=draw(full,instances,bounds,'Monaco fans & marshals')
       near.visible=false
-      const {x,z}=bounds.center, key=Math.floor(x/84)+4096*Math.floor(z/84)
+      const {x,z}=bounds.center, key=Math.floor(x/districtWidth)+4096*Math.floor(z/districtWidth)
       if(!districts.has(key))districts.set(key,{tiles:[],box:new T.Box3(),size:0})
       const district=districts.get(key)
       district.box.union(box)
@@ -665,7 +753,7 @@ export function createCrowd(scene,b,{point,block,randomSequence},ultra=false) {
     for(const district of districts.values()) {
       const bounds=district.box.getBoundingSphere(new T.Sphere())
       bounds.radius+=1.9
-      district.instances=new T.InstancedInterleavedBuffer(new Float32Array(district.size),20)
+      district.instances=new T.InstancedInterleavedBuffer(new Float32Array(district.size),recordSize)
         .setUsage(T.DynamicDrawUsage)
       district.far=draw(simple,district.instances,bounds,'Monaco distant crowd')
       refresh(district)
@@ -674,8 +762,10 @@ export function createCrowd(scene,b,{point,block,randomSequence},ultra=false) {
         const mesh=new T.InstancedMesh(shadowShape,material,count)
         mesh.boundingSphere=bounds
         for(let i=0;i<count;i++){
-          const j=i*stride,u=array[j+4],v=array[j+5],h=array[j+3],w=h*array[j+15]
-          transform.set(v*w,0,u*h,array[j],0,h,0,array[j+1],-u*w,0,v*h,array[j+2],0,0,0,1)
+          const j=i*stride,u=array[j+4],v=array[j+5]
+          const h=array[j+7]>=3?0:array[j+3],w=h*array[j+15]
+          const height=array[j+7]>=2?.8*h:h
+          transform.set(v*w,0,u*h,array[j],0,height,0,array[j+1],-u*w,0,v*h,array[j+2],0,0,0,1)
           mesh.setMatrixAt(i,transform)
         }
         shadows.push(mesh)
@@ -687,7 +777,7 @@ export function createCrowd(scene,b,{point,block,randomSequence},ultra=false) {
   function update(seconds,eye,graphics) {
     clock.value=seconds
     maximum.value=+(ultra||graphics==='max')
-    const close=ultra?70:maximum.value?26:graphics==='performance'?10:17
+    const close=ultra?62:maximum.value?26:graphics==='performance'?10:17
     const reach=ultra?285:maximum.value?360:graphics==='performance'?165:235
     material.color.setHex(scene.fog?.density>(ultra?.002:.004)?0xacbed2:0xffffff)
     if(!eye)return
@@ -698,7 +788,7 @@ export function createCrowd(scene,b,{point,block,randomSequence},ultra=false) {
         const {near,bounds,full,mid,low}=tile
         const distance=bounds.center.distanceToSquared(eye)
         near.visible=distance<(close+bounds.radius*.54)**2
-        if(mid&&near.visible)near.geometry=distance<(17+bounds.radius*.38)**2?full:distance<(36+bounds.radius*.38)**2?mid:low
+        if(mid&&near.visible)near.geometry=distance<(15+bounds.radius*.48)**2?full:distance<(32+bounds.radius*.45)**2?mid:low
         const distant=!near.visible&&distance<(reach+bounds.radius)**2
         if(tile.distant!==distant)changed=true
         tile.distant=distant
@@ -722,11 +812,11 @@ export function createCrowd(scene,b,{point,block,randomSequence},ultra=false) {
     shadowShape?.dispose()
     banks?.dispose()
     material.dispose()
-    if(cloth) {
-      cloth.removeFromParent()
-      cloth.geometry.dispose()
-      cloth.material.dispose()
+    for(const mesh of [cloth,contacts])if(mesh) {
+      mesh.removeFromParent()
+      mesh.geometry.dispose()
+      mesh.material.dispose()
     }
   }
-  return {stand,row,marshal,flag,finish,update,dispose,material,shadows}
+  return {stand,row,walk,marshal,flag,finish,update,dispose,material,shadows,get cloth(){return cloth}}
 }

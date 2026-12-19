@@ -40,6 +40,56 @@ export async function mapDetailTest(page,shot=async()=>{}){
   await shot('garage')
   const max=await scene()
   assert.deepEqual(max,{...first,detail:'max',harbour:true,hills:true,textures:Object.keys(images).length,city:true,trees:true,flatTrees:false,imports:1})
+  const crowd=await page.evaluate(()=>{
+    const {scene,track}=testWorld
+    const guests=new Set(),flags=new Set()
+    const hulls=scene.getObjectByName('Port Hercule · yachts and pontoons')
+    const decks=scene.getObjectByName('Port Hercule · teak and polished steel')
+    const hullIds=new Set(hulls.geometry.attributes.craft.array)
+    const deckIds=new Set(decks.geometry.attributes.craft.array)
+    const flagIds=scene.getObjectByName('Monaco flags').geometry.attributes.craft
+    for(const id of flagIds.array)if(id)flags.add(id)
+    let chairs=0,open=0,seated=0,walking=0,clearance=Infinity
+    for(const mesh of scene.children){
+      if(mesh.name==='Monaco grandstand seats'){
+        chairs+=mesh.count
+        for(const down of mesh.geometry.attributes.seatOpen.array)open+=down
+      }
+      if(mesh.name!=='Monaco fans & marshals')continue
+      const {seat,stance,craft}=mesh.geometry.attributes
+      for(let i=0;i<seat.count;i++){
+        if(craft.getX(i))guests.add(craft.getX(i))
+        const pose=stance.getW(i)
+        if(pose>=2&&pose<3)seated++
+        if(pose<3)continue
+        walking++
+        // Find the nearest point on the entire walk to each road sample.
+        for(const p of track.centerline){
+          const dx=p.x-seat.getX(i),dz=p.z-seat.getZ(i)
+          const u=stance.getX(i),v=stance.getY(i)
+          const d=Math.max(-3.5,Math.min(3.5,dx*u+dz*v))
+          clearance=Math.min(clearance,Math.hypot(dx-u*d,dz-v*d)-p.halfWidth)
+        }
+      }
+    }
+    return {chairs,open,seated,walking,clearance,fixed:hullIds.has(0),guests:guests.size,
+      anchored:[...guests].every(id=>hullIds.has(id)&&deckIds.has(id)&&flags.has(id))}
+  })
+  assert.ok(crowd.chairs>crowd.open&&crowd.open>0)
+  assert.equal(crowd.open,crowd.seated)
+  assert.ok(crowd.walking>0&&crowd.clearance>1)
+  assert.ok(crowd.fixed&&crowd.guests>0&&crowd.anchored)
+  const water=await page.evaluate(()=>{
+    const sea=testWorld.scene.getObjectByName('Port Hercule · coastal water')
+    const {data,width,height}=sea.material.uniforms.shelter.value.image
+    const at=(x,z)=>data[(560+z)*width+x+48]
+    // Clamping a nonzero border would stretch a yacht's shadow out to sea.
+    let edge=0
+    for(let i=0;i<width;i++)edge+=data[i]+data[(height-1)*width+i]
+    for(let j=0;j<height;j++)edge+=data[j*width]+data[(j+1)*width-1]
+    return {edge,outer:[at(952,-243),at(1025,-137)]}
+  })
+  assert.deepEqual(water,{edge:0,outer:[255,255]})
   assert.equal(await page.inputValue('#graphics'),'max')
   assert.equal(await page.inputValue('#rivalDetail'),'quality')
   await page.reload()
@@ -73,6 +123,22 @@ export async function mapDetailTest(page,shot=async()=>{}){
   assert.equal(await page.inputValue('#graphics'),'max')
   await page.click('#drive')
   await page.waitForSelector('#hud')
+  const motion=await page.evaluate(async()=>{
+    const {scene,renderer}=testWorld
+    const palette=name=>{
+      const shader={uniforms:{},vertexShader:'',fragmentShader:''}
+      scene.getObjectByName(name).material.onBeforeCompile(shader,renderer)
+      return shader.uniforms.vesselPoses.value
+    }
+    const poses=palette('Port Hercule · yachts and pontoons')
+    const shared=['Port Hercule · teak and polished steel','Monaco flags',
+      'Monaco fans & marshals','Monaco distant crowd'].every(name=>palette(name)===poses)
+    const data=poses.image.data,before=data.slice()
+    for(let i=0;i<4;i++)await new Promise(requestAnimationFrame)
+    return {shared,valid:data.every(Number.isFinite),fixed:Array.from(data.slice(0,16)),
+      moving:data.some((v,i)=>i>=16&&v!==before[i]),error:renderer.getContext().getError()}
+  })
+  assert.deepEqual(motion,{shared:true,valid:true,fixed:[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1],moving:true,error:0})
   const [ratio,limit,pixels]=await page.evaluate(()=>{
     const view=document.getElementById('view')
     const limit=Math.min(testWorld.renderer.capabilities.maxTextureSize/Math.max(innerWidth,innerHeight),
