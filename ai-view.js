@@ -2,6 +2,7 @@ import * as T from 'three'
 import {contactShadow,ghostFinish,placeOnRoad} from './vehicle-view.js'
 import {createShadowProfile} from './shadow-profile.js'
 import {sunShadow,rivalSunStrength} from './vehicle-shadow.js'
+import {glossyFinish} from './sun-glints.js'
 import {RenderPose,wheelSpin} from './motion.js'
 import {formulaWheelAngle} from './formula-physics.js'
 import {ghostOpacity} from './race-contact.js'
@@ -95,6 +96,7 @@ function trimMaterial(){
 }
 function finishes(color,detail){
   const paint=new T.MeshStandardMaterial({color,roughness:.26,metalness:.56,side:T.DoubleSide})
+  glossyFinish(paint)
   const lamps=new T.MeshBasicMaterial({color:0xb00814,side:T.DoubleSide})
   return [detail,paint,lamps]
 }

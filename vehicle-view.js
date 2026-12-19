@@ -1,4 +1,5 @@
 import {lampInserts,lacquer,makePlate,mirrorGlass} from './optics.js'
+import {glossyFinish} from './sun-glints.js'
 import * as T from 'three'
 import {isPanel,bodyDamage} from './body-damage.js'
 import {lamborghiniCabin} from './lamborghini-cabin.js'
@@ -209,6 +210,7 @@ export async function loadVehicle(spec,mirrorMap,data,cabinData) {
     if(name==='Mirror'&&spec.id==='r35')mirrorGlass(item,mirrorMap,item.name==='Body_Mirrors')
     if(name==='Mirror'&&liveMirror)mirrors.push([item,m])
     if(name==='Glass'){m.color.set('#071326');m.metalness=.29;m.roughness=.155;m.opacity=.82;m.depthWrite=false}
+    if(name==='Paint'||name==='Glass')glossyFinish(m,name==='Paint')
     if(name==='LampCover'){m.color.set('#091122');m.metalness=.3;m.roughness=.13;m.opacity=.3;m.depthWrite=false}
     if(name==='Texture'){stopping=lampInserts(m);m.clearcoat=.23;m.clearcoatRoughness=.27;m.roughness=.49;m.metalness=.52;m.normalScale.set(.6,.6)}
     if(name==='Carbon'){m.color.set('#777f89');m.roughness=.39;m.metalness=.17}

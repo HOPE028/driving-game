@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {sunGlints} from './sun-glints.js'
 import {capacity, tireBase, TirePlume} from './tire-plume.js'
 
 function cloudTexture(){
@@ -182,6 +183,7 @@ export function atmosphere(scene,trackId='tsukuba') {
   const hemi=new T.HemisphereLight(0xfffaff,light.ambient,2)
   const sun=new T.DirectionalLight(light.sun,2.15)
   sun.position.copy(uniforms.sunDir.value);scene.add(hemi,sun)
+  const glints=sunGlints(scene,sun)
   const count=1850, pos=new Float32Array(count*6),geo=new T.BufferGeometry()
   for(let i=0;i<pos.length;i+=6){
     const x=(Math.random()-.5)*44,z=(Math.random()-.5)*44,y=Math.random()*16
@@ -211,6 +213,7 @@ export function atmosphere(scene,trackId='tsukuba') {
       hemi.groundColor.setHex(wet?0x959eab:light.ambient)
       scene.environmentIntensity=wet?.33:.48
       hemi.intensity=wet?1.78:1.85;sun.intensity=wet?.62:2.04
+      glints.set(wet?0:1)
     },
     step(dt,s){
       rain.material.uniforms.time.value+=dt
@@ -219,6 +222,7 @@ export function atmosphere(scene,trackId='tsukuba') {
         const shade=T.MathUtils.smoothstep(Math.min(s-1505,1795-s),0,13)
         const wet=uniforms.wet.value
         sun.intensity=(wet?.62:2.04)*(1-shade)
+        glints.set(wet?0:1-shade)
         hemi.intensity=(wet?1.78:1.85)*(1-.38*shade)
         scene.environmentIntensity=(wet?.33:.48)*(1-.67*shade)
         rain.visible=!!wet&&shade<.5
@@ -230,6 +234,7 @@ export function atmosphere(scene,trackId='tsukuba') {
       rain.material.dispose();geo.dispose()
       panorama.dispose();uniforms.noisemap.value.dispose()
       hemi.dispose();sun.dispose()
+      glints.dispose()
     }
   }
 }

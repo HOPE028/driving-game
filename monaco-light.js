@@ -93,6 +93,7 @@ export function lighting(b,meshes,gardens){
     meshes[key]?.traverse(mesh=>nearby.push(mesh))
   }
   return {
+    projection,depth,
     update(renderer,eye,wet){
       if(!atlas&&renderer){
         atlas=sunAtlas(renderer,b,meshes,gardens.sunTrees,projection.value)

@@ -397,7 +397,10 @@ export function monacoScenery(scene,b,helpers,map){
   crowd.finish()
   let seconds=0,audio,light
   return {
-    prepare(meshes){light=map?.lighting(b,meshes,gardens)},
+    prepare(meshes){
+      light=map?.lighting(b,meshes,gardens)
+      if(light)scene.userData.sunAtlas=light
+    },
     update(dt,eye,graphics,s,wet,sound,speed,renderer){
       seconds+=dt
       if(map)graphics='max'
@@ -412,6 +415,7 @@ export function monacoScenery(scene,b,helpers,map){
       }
     },
     dispose(){
+      delete scene.userData.sunAtlas
       light?.dispose()
       gardens?.dispose()
       crowd.dispose()
