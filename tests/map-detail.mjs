@@ -99,6 +99,7 @@ export async function mapDetailTest(page,shot=async()=>{}){
   assert.equal(await page.textContent('#detailName'),'Max Max Max')
   assert.equal(await page.inputValue('#graphics'),'max')
   assert.equal(await page.isVisible('#weather.wet'),true)
+  await observe()
   for(const rain of [true,false]){
     if(!rain)await page.click('#weather')
     await page.click('#drive')
@@ -111,6 +112,25 @@ export async function mapDetailTest(page,shot=async()=>{}){
     await page.keyboard.press('Escape')
     await page.click('#pausePanel [data-action=garage]')
     await garage()
+    if(rain){
+      await page.click('#aiRace')
+      await page.click('#aiStart')
+      await page.waitForSelector('#hud')
+      // Leave the player stopped to isolate spray from the other six cars.
+      await page.waitForFunction(()=>testWorld.scene.getObjectByName('Monaco · tire spray')?.visible)
+      const grid=await page.evaluate(()=>{
+        const {track,rival,renderer}=testWorld
+        const reflected=track.reflected.children.filter(o=>o.name==='Monaco · reflected rival')
+        return {count:reflected.length,linked:rival.grid.every(({body,reflection})=>
+          reflected.includes(reflection)&&reflection.geometry===rival.far&&
+          reflection.matrixWorld===body.matrixWorld),error:renderer.getContext().getError()}
+      })
+      assert.deepEqual(grid,{count:6,linked:true,error:0})
+      await page.keyboard.press('Escape')
+      await page.click('#pausePanel [data-action=garage]')
+      await garage()
+      assert.equal(await page.evaluate(()=>testWorld.track.reflected.getObjectByName('Monaco · reflected rival')),undefined)
+    }
   }
   await page.click('#garage [data-open="settings"]')
   await page.click('#displayTab')

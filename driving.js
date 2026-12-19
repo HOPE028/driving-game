@@ -135,6 +135,7 @@ export class Driving {
     if(this.duel||warmup||track.id==='drift')this.trial.reset(this.duel,options.raceLaps)
     else this.trial.startFlyingLap()
     this.view.reset();tires.reset();this.fire.reset()
+    track.streets?.spray?.clear()
     track.gravelBed?.reset()
     scene.add(this.view.root,this.shadow,this.sun.mesh,this.ghost.group)
     this.view.driving(true)
@@ -183,6 +184,7 @@ export class Driving {
     track.economy(world.economy)
     track.gravelBed?.update(car,dt,this.graphics,world.economy,car===this.pose.car)
     const station=car.suspension.road?.s??0
+    track.streets?.spray?.update(car,dt,liveTires?world.rival:null)
     weather.step(dt,station)
     track.streets?.update(dt,world.camera.position,this.graphics,station,car.wetness,this.sound,car.speed,world.renderer,view)
     if(track.mapDetail==='max')this.sun.mesh.visible=false
@@ -221,7 +223,7 @@ export class Driving {
       if(this.field)this.field.step(input)
       else trial.step(input)
       this.accumulator-=stepSize
-      tires.step(this.car,stepSize)
+      if(!this.car.wetness||!track.streets?.spray)tires.step(this.car,stepSize)
       this.ride.step(this.car,trial.road,track,chaseDistance,stepSize,this.cameraFeel==='fun')
     }
     // Never interpolate a grid placement or freeze just short of the line.
