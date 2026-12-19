@@ -1,3 +1,5 @@
+import {changed as updateRows} from './buffer-updates.js'
+
 // These are rigid, chassis-space parts of the current rigs. Body_ alone
 // also includes mirrors, windows and even some complete cabin assemblies.
 // A few material batches include both trim and bodywork. Only their outer
@@ -69,14 +71,20 @@ function strike(spec,x,z,energy,contact){
   }
 }
 
+function upload({position,normal,wear},first,count){
+  updateRows(position,first,count)
+  if(normal)updateRows(normal,first,count)
+  if(wear)updateRows(wear,first,count)
+}
+
 // Sample one continuous displacement field on the undeformed shell.
 // Shared seams, separate materials and exhaust emitters see the same
 // folds. Successive impacts use the remaining travel from the rest pose.
 function crumple(panel,hit,changed){
-  const {position,rest,wear,lenses}=panel
+  const {position,wear,lenses}=panel
   const {x,z,nx,nz,drag,span,vertical,reach,energy,end,width,length,height}=hit
   const p=position.array
-  let count=0
+  let rest=panel.rest??p,first=-1,last=-1
   for(let i=0,j=0;i<position.count;i++,j+=3){
     const ax=rest[j],ay=rest[j+1],az=rest[j+2]
     const dx=ax+x,dz=az+z,dy=ay-hit.y
@@ -114,6 +122,9 @@ function crumple(panel,hit,changed){
     const crush=depth*amount*Math.min(1.09,.64+.39*pinch+.26*buckle)
     const shear=depth*amount*(.21*drag-.08*buckle)
     const lift=depth*amount*(.16*v+.12*buckle+end*energy*(.44*ridge-.09))
+    // Until the first actual dent, the original position buffer is
+    // already the rest pose. Leave the other panels unallocated.
+    if(rest===p)rest=panel.rest=p.slice()
     p[j]+=nx*crush-nz*shear
     p[j+1]+=lift
     p[j+2]+=nz*crush+nx*shear
@@ -122,9 +133,18 @@ function crumple(panel,hit,changed){
       wear.array[i]=Math.min(255,wear.array[i]+Math.round(255*scuff))
     }
     changed[i]=Math.min(1,amount*energy*10)
-    count++
+    // Nearby edits cost less as a single WebGL write. Skip large gaps
+    // between separate pieces of a shared panel (e.g. left/right lamps).
+    if(first<0)first=i
+    else if(i-last>768){
+      upload(panel,first,last-first+1)
+      first=i
+    }
+    last=i
   }
-  return count
+  if(first<0)return false
+  upload(panel,first,last-first+1)
+  return true
 }
 
 // Accumulate area-weighted face normals only around moved vertices.
@@ -157,16 +177,33 @@ function shade({position,normal,index},changed,sums){
     const norm=Math.sqrt(u*u+v*v+w*w)
     if(norm>1e-6)normal.setXYZ(i,u/norm,v/norm,w/norm)
   }
-  normal.needsUpdate=true
 }
 
+let warmed=false
 export function bodyDamage(spec,meshes,exhaust){
   const panels=meshes.map(({geometry,name})=>{
     const {position,normal,wear}=geometry.attributes
     return {position,normal,wear,index:geometry.index?.array,lenses:name==='Body_Glass',
       rest:null,normals:null,dirty:false}
   })
+  // Compile the vertex and normal loops while loading the first rig.
+  // Exercise both ends on disposable attributes, with no live mesh
+  // writes, exhaust motion, GPU uploads or retained damage snapshots.
+  if(!warmed&&panels.length){
+    const scratch=panels.map(p=>({...p,
+      position:p.position.clone(),rest:p.position.array,
+      normal:p.normal?.clone({}),normals:p.normal?.array,wear:p.wear?.clone()
+    }))
+    const preview=deformation(spec,scratch)
+    preview.dent(0,0,.55,{nx:.28,nz:-.96,slide:17,wall:true})
+    preview.dent(0,0,.55,{nx:0,nz:1,slide:17,wall:true})
+    warmed=true
+  }
   if(exhaust&&panels.length)panels.push({position:exhaust.tips})
+  return deformation(spec,panels,exhaust)
+}
+
+function deformation(spec,panels,exhaust){
   // No work on ordinary driving frames. Only a car that takes a hit
   // needs rest copies or scratch buffers. Reuse them after repair.
   let changed,sums
@@ -179,17 +216,14 @@ export function bodyDamage(spec,meshes,exhaust){
     }
     const hit=strike(spec,x,z,energy,contact)
     for(const panel of panels){
-      const {position,normal,wear}=panel
-      panel.rest??=position.array.slice()
+      const {position,normal}=panel
       changed.fill(0,0,position.count)
       if(!crumple(panel,hit,changed))continue
       panel.dirty=true
-      position.needsUpdate=true
       if(normal){
         panel.normals??=normal.array.slice()
         shade(panel,changed,sums)
       }
-      if(wear)wear.needsUpdate=true
       if(position===exhaust?.tips)exhaust.align()
     }
   }
@@ -198,9 +232,11 @@ export function bodyDamage(spec,meshes,exhaust){
       if(!panel.dirty)continue
       const {position,normal,wear}=panel
       position.array.set(panel.rest)
-      position.needsUpdate=true
-      if(normal){normal.array.set(panel.normals);normal.needsUpdate=true}
-      if(wear){wear.array.fill(0);wear.needsUpdate=true}
+      if(normal)normal.array.set(panel.normals)
+      if(wear)wear.array.fill(0)
+      // Keep the full restore pending even if another hit arrives
+      // before the repaired car is rendered.
+      upload(panel,0,position.count)
       if(position===exhaust?.tips)exhaust.align()
       panel.dirty=false
     }

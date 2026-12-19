@@ -272,6 +272,10 @@ function dress(b,{point,frame,block,panel,randomSequence,gardens,city,crowd}){
     const p=sample(s)
     gardens.tree(p,p.right+3.74,0,7.6+4*random(),3)
   }
+  // The city attaches its shaders after packing. They read UVs even on
+  // untextured materials, e.g. the tunnel lights and shop windows.
+  for(const batch of Object.values(b))if(batch instanceof Batch)batch.shaderInputs=true
+  b.berths.identify(b)
 }
 
 const tiles={hills:1100,pier:53,relief:78,quay:90,props:101,metal:112,club:100}

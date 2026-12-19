@@ -282,6 +282,42 @@ function checkRest(arrays){
   }
 }
 
+// Simulate Three flushing each shared WebGL buffer only when visible.
+// Consecutive hits and a repair can be queued before the next upload.
+function checkUploads(view){
+  const buffers=new Map()
+  view.model.traverse(mesh=>{
+    if(!mesh.isMesh||!mesh.name.startsWith('Body_'))return
+    for(const key of ['position','normal','wear']){
+      const attr=mesh.geometry.getAttribute(key)
+      if(!attr)continue
+      const b=attr.isInterleavedBufferAttribute?attr.data:attr
+      buffers.set(b,{version:b.version,copy:b.array.slice(),name:mesh.name+' '+key})
+    }
+  })
+  return ()=>{
+    let partial=false
+    for(const [b,state] of buffers){
+      const {array}=b,{copy,name}=state
+      if(b.version!==state.version){
+        let sent=0
+        assert.ok(b.updateRanges.length,name)
+        for(const {start,count} of b.updateRanges){
+          assert.ok(start>=0&&count>0&&start+count<=array.length,name)
+          copy.set(array.subarray(start,start+count),start)
+          sent+=count
+        }
+        if(sent<array.length)partial=true
+        b.clearUpdateRanges()
+        state.version=b.version
+      }
+      assert.ok(Buffer.from(array.buffer,array.byteOffset,array.byteLength)
+        .equals(Buffer.from(copy.buffer,copy.byteOffset,copy.byteLength)),name)
+    }
+    return partial
+  }
+}
+
 function displacement({data,rest},nx,nz){
   let peak=0, moved=0
   for(let i=0;i<data.length;i+=3){
@@ -313,6 +349,7 @@ for(const spec of CARS)test(spec.id+' localized damage, repair and race rules',a
   t.after(()=>game.dispose())
   const {trial,car}=game
   const arrays=snapshot(view)
+  const flush=checkUploads(view)
   const paint=arrays.find(a=>a.name==='Body_Paint'&&a.key==='position')
   const normal=arrays.find(a=>a.name==='Body_Paint'&&a.key==='normal')
   const wear=arrays.find(a=>a.name==='Body_Paint'&&a.key==='wear')
@@ -334,9 +371,11 @@ for(const spec of CARS)test(spec.id+' localized damage, repair and race rules',a
   checkRest(arrays)
   for(const [nx,nz] of [[0,-1],[0,1],[-1,0],[1,0],[.8,-.6],[-.8,.6]]){
     hit(nx,nz,7)
+    assert.ok(flush(),'localized uploads')
     const light=displacement(paint,nx,nz)
     game.start({})
     hit(nx,nz,24)
+    flush() // Repair and new impact before the next draw.
     const hard=displacement(paint,nx,nz)
     assert.ok(light.peak>0 && hard.peak>light.peak && hard.moved>light.moved,
       JSON.stringify({nx,nz,light,hard}))
@@ -344,6 +383,7 @@ for(const spec of CARS)test(spec.id+' localized damage, repair and race rules',a
     assert.ok(normal.data.some((v,i)=>v!==normal.rest[i]))
     checkRest(protectedParts)
     game.start({})
+    flush()
     checkRest(arrays)
   }
   hit(1,0,10,20)
@@ -353,6 +393,7 @@ for(const spec of CARS)test(spec.id+' localized damage, repair and race rules',a
   assert.ok(displacement(paint,1,0).peak>first)
   const side=paint.data.slice()
   hit(0,1,24)
+  flush()
   assert.equal(car.damage,1)
   for(let i=0;i<side.length;i++){
     if(side[i]!==paint.rest[i])assert.equal(paint.data[i],side[i],'rear hit changed an existing door dent')

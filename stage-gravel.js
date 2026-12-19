@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {randomSequence} from './scenery.js'
 import {aggregatePixels,tirePrintPixels} from './aggregate.js'
+import {changed} from './buffer-updates.js'
 
 // One prelit colour + height tile. Performance uses just the prelit sample.
 // Use the surface derivatives to project the eye into the winding road's
@@ -124,8 +125,8 @@ function furrows(scene,surface) {
         uv.setXY(i++,u,q.v-offset)
       }
     }
-    positions.addUpdateRange(first*3,36);uv.addUpdateRange(first*2,24)
-    positions.needsUpdate=uv.needsUpdate=true
+    changed(positions,first,12)
+    changed(uv,first,12)
     geo.setDrawRange(0,Math.max(geo.drawRange.count,(first/12+1)*30))
     return slot
   }
@@ -192,7 +193,8 @@ export function movingGravel(scene,track,detail,ground) {
       mesh.setColorAt(base+i,color.setHex(palette[Math.floor(random()*palette.length)]))
       pose(base+i,r)
     }
-    mesh.instanceColor.needsUpdate=mesh.instanceMatrix.needsUpdate=true
+    changed(mesh.instanceColor,base,count)
+    changed(mesh.instanceMatrix,base,count)
   }
 
   // A spinning tire scuffs a contact patch even before the car moves.
@@ -321,15 +323,18 @@ export function movingGravel(scene,track,detail,ground) {
       if(cell.id!==id)populate(cell,id,base,count)
       if(!max||(!cell.airborne&&Math.abs(k-5)>radius))continue
       cell.airborne=false
+      let first=count,last=-1
       for(let i=0;i<count;i++){
         const r=cell.stones[i]
         if(!r.lift&&(Math.abs(r.x-car.x)>reach||Math.abs(r.z-car.z)>reach))continue
         if(disturb(r,old,Math.min(.1,dt),car.speed)){
           pose(base+i,r)
           if(r.lift)cell.airborne=true
-          mesh.instanceMatrix.needsUpdate=true
+          first=Math.min(first,i)
+          last=i
         }
       }
+      if(last>=first)changed(mesh.instanceMatrix,base+first,last-first+1)
     }
   }
   return {update,reset,dispose(){

@@ -14,6 +14,7 @@ const timingSites=[[78,-1],[503,1],[1962,1],[2265,1],[3302,-1]]
 function decorations(b,{point,block}){
   const clock={value:0}
   const fabric=b.fabric=new Batch('Monaco · street pennants')
+  fabric.mat.userData.vertexMotion=true
   fabric.mat.onBeforeCompile=shader=>{
     shader.uniforms.clock=clock
     shader.vertexShader='uniform float clock;\n'+shader.vertexShader.replace('#include <begin_vertex>',`

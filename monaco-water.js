@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {cullScenery} from './scenery-culling.js'
 
 // Several families of waves share the prevailing wind direction. Add a
 // shorter, crossing chop and advect both fields before evaluating the normal.
@@ -140,6 +141,7 @@ export function harbourWater(scene,b,meshes,level){
   mirror.matrixAutoUpdate=false
   const islands=new T.Scene()
   for(const key of ['quay','city','hills'])if(meshes[key])islands.add(meshes[key].clone())
+  const removeCulling=cullScenery(islands,islands.children)
   const lastEye=new T.Vector3(Infinity,Infinity,Infinity),lastTurn=new T.Quaternion()
   let sky,target,active=false,lastWet,lastLens,captured=-Infinity
   const previous=scene.onBeforeRender
@@ -193,6 +195,7 @@ export function harbourWater(scene,b,meshes,level){
       visibility.dispose()
       surface.removeFromParent()
       uniforms.shelter.value.dispose()
+      removeCulling()
       islands.clear()
       surface.geometry.dispose();mat.dispose();target?.dispose()
     }
@@ -210,6 +213,7 @@ export function harbourSkyline(scene,meshes){
   for(const key of ['city','props','rampart','hills','signs','gallery','metal']){
     if(meshes[key])land.add(meshes[key].clone())
   }
+  const removeCulling=cullScenery(land,land.children)
   let wet,sky
   return {
     texture:cube.texture,
@@ -223,6 +227,6 @@ export function harbourSkyline(scene,meshes){
       camera.update(renderer,land)
       wet=rain
     },
-    dispose(){land.clear();cube.dispose()}
+    dispose(){removeCulling();land.clear();cube.dispose()}
   }
 }

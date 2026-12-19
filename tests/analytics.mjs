@@ -85,10 +85,12 @@ export async function analyticsTest(page) {
   await page.click('#controlsTab')
   assert.ok(await page.evaluate(() => {
     const content = document.getElementById('settingsContent')
-    const slider = document.getElementById('steeringSensitivity').getBoundingClientRect()
+    // Phone and controller settings now precede keyboard steering.
+    const slider = document.querySelector('#settingsControls input[type=range]').getBoundingClientRect()
     const box = content.getBoundingClientRect()
-    return slider.height > 0 && slider.top >= box.top && slider.bottom <= box.bottom
+    return content.scrollTop === 0 && slider.height > 0 && slider.top >= box.top && slider.bottom <= box.bottom
   }))
+  await page.locator('#steeringSensitivity').click({trial:true})
   await check(0)
   await toggle.check()
   await page.waitForFunction(() => window.tagLoaded)

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {cullScenery} from './scenery-culling.js'
 import {harbourSkyline} from './monaco-water.js'
 import {fanFinish} from './monaco-spectators.js'
 import {surfaceFinish} from './monaco-surfaces.js'
@@ -18,6 +19,7 @@ function sunlight(b,meshes,trees,people){
   for(const key of ['city','props','relief','quay','pier','metal','rampart','gallery']){
     if(meshes[key])casters.add(meshes[key].clone())
   }
+  const removeCulling=cullScenery(casters,casters.children)
   for(const tree of trees)casters.add(tree)
   const center=new T.Vector3(250,20,-100),last=new T.Vector3(Infinity,Infinity,Infinity)
   const city=new T.OrthographicCamera(-1,1,1,-1,5,2400)
@@ -83,6 +85,7 @@ function sunlight(b,meshes,trees,people){
     },
     dispose(){
       atlas?.dispose();local?.dispose()
+      removeCulling()
       matte.dispose();casters.clear()
     }
   }

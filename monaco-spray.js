@@ -27,6 +27,9 @@ const vertexShader=`
     vec4 centre=viewMatrix*vec4(p,1.);
     float d=-centre.z;
     float weight=jet.y*smoothstep(.91,3.1,d)*(1.-smoothstep(54.,98.,d));
+    // All four corners share this weight. The fragment shader already
+    // discards zero opacity, even when a nearby quad covers the screen.
+    if(weight==0.){gl_Position=vec4(2.,2.,2.,1.);return;}
     vec2 corner;
     if(drop){
       vec2 v=(mat3(viewMatrix)*vec3(flow.x,flow.y-9.81*t+dot(slope.xy,flow.xz),flow.z)).xy;

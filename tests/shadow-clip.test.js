@@ -4,9 +4,9 @@ import {createShadowClipper} from '../shadow-clip.js'
 
 const square=[{x:0,z:0},{x:2,z:0},{x:2,z:2},{x:0,z:2}]
 
-function coverage(clip,triangle,polygon){
+function coverage(clip,[ax,az,bx,bz,cx,cz],polygon){
   const vertices=[]
-  clip.triangle(...triangle,polygon,(x,z)=>vertices.push({x,z}))
+  clip.triangle({ax,az,bx,bz,cx,cz},polygon,(p,i)=>vertices.push({x:p[i],z:p[i+1]}))
   assert.equal(vertices.length%3,0)
   let area=0
   for(let i=0;i<vertices.length;i+=3){

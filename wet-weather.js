@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { randomSequence } from './scenery.js';
+import { cullScenery } from './scenery-culling.js';
 
 // Low spatial frequencies control how much water pools. Shorter waves
 // perturb the reflection. Reuse the same tile everywhere in world space.
@@ -153,6 +154,7 @@ export function bindWeather(scene,meshes,surface) {
   const structures=[meshes.paddock,meshes.wheel,meshes.hills,meshes.city,meshes.quay,meshes.relief,meshes.pier,meshes.rampart,meshes.gallery,meshes.club].filter(Boolean);
   for(const k of ['trees','props','metal','signs','fence']) if(meshes[k])reflected.add(meshes[k].clone());
   for(const mesh of structures)reflected.add(mesh.clone());
+  const removeCulling=cullScenery(reflected,reflected.children);
   const mirror=new THREE.PerspectiveCamera();
   const plane=new THREE.Plane(new THREE.Vector3(0,1,0)), point=new THREE.Vector3();
   mirror.matrixAutoUpdate=false;
@@ -248,6 +250,7 @@ export function bindWeather(scene,meshes,surface) {
   }
   return {reflected,setWet,setRearLights,economy(active){period=active?48:31;},dispose(){
     scene.onBeforeRender=prior;
+    removeCulling();
     reflected.clear();
     target?.dispose();
     uniforms.water.value?.dispose();

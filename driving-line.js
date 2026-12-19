@@ -1,5 +1,6 @@
 import * as T from './vendor/three.core.min.js'
 import {planLine, projectedSpeed, urgency} from './driving-line-plan.js'
+import {replacePrefix} from './buffer-updates.js'
 
 // One strip for the road ahead. Reuse the same buffers across lap boundaries,
 // resets and camera changes. Only the upcoming section is sent to the GPU.
@@ -68,6 +69,9 @@ export class DrivingLine {
       car.forwardSpeed>=-1 && Math.abs(road.lateral)<=(road.soil ? road.barrier : road.halfWidth)
     if (!mesh.visible) return
     const {position, guidance} = mesh.geometry.attributes
+    // Several frames typically share the same starting cross-section.
+    // The colors move with the car, but those road vertices stay fixed.
+    const ready = this.startIndex===road.index ? this.filledRows : 0
     const reach = Math.min(economy ? 130 : 195, 85+2*car.speed)
     const repeats = Math.round(track.length/5)
     let i = road.index, speed = car.speed, count = 0
@@ -80,7 +84,7 @@ export class DrivingLine {
       const fade = T.MathUtils.smoothstep(distance, 0, 4)*(1-T.MathUtils.smoothstep(distance, reach*.72, reach))
       for (let side=-1; side<=1; side+=2) {
         const k = count*2+(side+1)/2
-        position.setXYZ(k, p.x+side*halfWidth*r.nx, (r.baseY??0)+.022, p.z+side*halfWidth*r.nz)
+        if (count>=ready) position.setXYZ(k, p.x+side*halfWidth*r.nx, (r.baseY??0)+.022, p.z+side*halfWidth*r.nz)
         guidance.setXYZW(k, side, s*repeats/track.length, demand, fade)
       }
       count++
@@ -91,7 +95,12 @@ export class DrivingLine {
       speed = projectedSpeed(plan, p, plan.path[i], speed, p.distance*remaining)
       s += span
     }
-    position.needsUpdate = guidance.needsUpdate = true
+    if (count>ready) {
+      replacePrefix(position, count*2)
+      this.startIndex = road.index
+      this.filledRows = count
+    }
+    replacePrefix(guidance, count*2)
     mesh.geometry.setDrawRange(0, (count-1)*6)
   }
 

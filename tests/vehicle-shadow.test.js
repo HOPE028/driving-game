@@ -10,6 +10,11 @@ function planeGround(height){
   return createShadowGround({road:{pos:corners.flatMap(([x,z])=>[x,height(x,z),z]),idx:[0,1,2,0,2,3]}})
 }
 
+function kerbAt(x){
+  const slab=(l,r,h)=>({pos:[l,h,-10,r,h,-10,r,h,10,l,h,10],idx:[0,1,2,0,2,3]})
+  return createShadowGround({road:slab(-10,25,0),paint:slab(x,25,.068)})
+}
+
 function rig(){
   const model=new Group(),root=new Group()
   const body=new Mesh(new BoxGeometry(1.8,1.2,4.4),new MeshBasicMaterial())
@@ -93,7 +98,7 @@ test('body edits, cockpit visibility, rain and rival fade use the displayed pose
 test('contact patch drapes before any tire touches a kerb and clears on return to asphalt',()=>{
   const spec={width:1.9,length:4.8}
   const mesh=contactShadow(spec,[],new MeshBasicMaterial())
-  const track={shadowGround:{height:x=>x>4.45?.068:0}}
+  const track={shadowGround:kerbAt(4.45)}
   const car={x:4,z:0,yaw:.38},ride={kerbLoad:0,road:{}}
   for(const x of [4,0]){
     car.x=x
@@ -103,11 +108,29 @@ test('contact patch drapes before any tire touches a kerb and clears on return t
     let raised=0
     for(let i=0;i<vertices.count;i++){
       p.fromBufferAttribute(vertices,i).applyMatrix4(mesh.matrixWorld)
-      assert.ok(Math.abs(p.y-track.shadowGround.height(p.x,p.z)-.01)<.00001)
+      assert.ok(Math.abs(p.y-(p.x>4.45?.068:0)-.01)<.00001)
       if(p.y>.02)raised++
     }
     assert.equal(raised>0,x===4)
   }
+})
+
+test('moving across level pavement does not re-upload unchanged shadow vertices',()=>{
+  const mesh=contactShadow({width:1.9,length:4.8},[],new MeshBasicMaterial())
+  const track={shadowGround:kerbAt(10)},ride={road:{}}
+  const vertices=mesh.geometry.attributes.position
+  const move=x=>mesh.pose({x,z:2,yaw:x/19},ride,track)
+  const initial=vertices.version
+  move(3);move(5)
+  assert.equal(vertices.version,initial)
+  assert.equal(mesh.position.x,5)
+  move(10)
+  assert.equal(vertices.version,initial+1)
+  move(16);move(18)
+  assert.equal(vertices.version,initial+2)
+  move(0)
+  assert.equal(vertices.version,initial+3)
+  assert.ok(vertices.array.every((v,i)=>i%3!==2||v===0))
 })
 
 test('garage and track contact texture centres coincide with the measured axle positions',t=>{

@@ -123,14 +123,24 @@ test('one reusable road strip spans the lap seam and hides when guidance is inap
   place(-15, 65)
   assert.ok(mesh.visible && mesh.material.depthTest && !mesh.material.depthWrite)
   const full = geometry.drawRange.count
+  const version = position.version
+  assert.deepEqual(position.updateRanges,[{start:0,count:(full/3+2)*3}])
+  position.clearUpdateRanges()
   for (let i=2; i<=full/3; i+=2) {
     assert.ok(guidance.getY(i)>guidance.getY(i-2))
     assert.ok(Math.abs(position.getZ(i)-position.getZ(i-2))<5)
   }
   line.update(trial, true)
   assert.ok(geometry.drawRange.count<full && geometry.drawRange.count>0)
+  assert.equal(position.version,version)
+  assert.deepEqual(guidance.updateRanges,[{start:0,count:(geometry.drawRange.count/3+2)*4}])
   place(4000, 30)
+  assert.ok(position.version>version)
   assert.ok(Math.abs(position.getY(0)-track.centerline[trial.road.index].baseY)<.04)
+  const short = geometry.drawRange.count, prev = position.version
+  place(4000, 70)
+  assert.ok(geometry.drawRange.count>short && position.version>prev)
+  assert.deepEqual(position.updateRanges,[{start:0,count:(geometry.drawRange.count/3+2)*3}])
   for (const change of [{wrong:true}, {raceFinished:true}, {road:{...trial.road,lateral:20}}]) {
     line.update({...trial, ...change}, false)
     assert.equal(mesh.visible,false)

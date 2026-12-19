@@ -1,10 +1,69 @@
 import assert from 'node:assert/strict'
 
-// Each export takes a fresh Playwright page at the garage. Touch contexts
-// should use a landscape viewport, as the game prompts for rotation in portrait.
+// Each export takes a fresh Playwright page at the garage.
 const garageSettings = '#garage [data-open=settings]'
 const slider = '#steeringSensitivity'
 const saved = page => page.evaluate(() => JSON.parse(localStorage.getItem('apex.prefs.2')))
+
+// Make the game's frame clock slow enough to trigger the original fallback,
+// independently of the test machine's GPU speed or display refresh rate.
+export async function resolutionTest(page) {
+  await page.waitForSelector('#drive',{timeout:60000})
+  const press = await pointer(page)
+  await press(garageSettings)
+  await press('#displayTab')
+  assert.equal(await page.isChecked('#dynamicResolution'),false)
+  await page.check('#frameRate')
+  await press('#dismiss')
+  await page.evaluate(async () => {
+    const {Driving} = await import('./driving.js')
+    const step = Driving.prototype.step
+    const request = window.requestAnimationFrame.bind(window)
+    let time = performance.now()
+    const state = window.resolutionTest = {frames:0}
+    window.requestAnimationFrame = fn => request(fn.name==='frame' ? () => fn(time+=50) : fn)
+    Driving.prototype.step = function(...args) {
+      state.frames++
+      state.economy = this.world.economy
+      state.city = this.world.track.mapDetail === 'max' && this.graphics === 'max'
+      step.apply(this,args)
+    }
+  })
+  await enterMode(page,press,'#drive')
+  const size = () => page.evaluate(() => {
+    const canvas = document.getElementById('view')
+    return [canvas.width,canvas.height,window.resolutionTest.economy]
+  })
+  const toggle = async () => {
+    await press('#hud [data-action=pause]')
+    await press('#pausePanel [data-open=settings]')
+    await press('#displayTab')
+    await press('#dynamicResolution')
+    await press('#dismiss')
+    await press('#pausePanel [data-action=start]')
+  }
+  await page.waitForFunction(() => window.resolutionTest.frames>0)
+  const initial = await size()
+  const city = await page.evaluate(() => window.resolutionTest.city)
+  assert.equal(initial[2],false)
+  await page.waitForFunction(() => window.resolutionTest.frames>65)
+  assert.match(await page.textContent('#fps'),/^20 FPS/)
+  assert.deepEqual(await size(),initial)
+  await toggle()
+  assert.equal((await saved(page)).dynamicResolution,true)
+  await page.waitForFunction(width => document.getElementById('view').width < width,initial[0])
+  const low = await size()
+  assert.ok(low[0]<initial[0]&&low[1]<initial[1])
+  // The full city's dynamic mode only reduces its extra samples.
+  assert.equal(low[2],!city)
+  await toggle()
+  await page.waitForFunction(width => document.getElementById('view').width === width &&
+    !window.resolutionTest.economy,initial[0])
+  assert.deepEqual(await size(),initial)
+  await page.reload()
+  await page.waitForSelector('#drive',{timeout:60000})
+  assert.equal((await saved(page)).dynamicResolution,false)
+}
 
 async function pointer(page) {
   const touch = await page.evaluate(() => matchMedia('(pointer: coarse)').matches)

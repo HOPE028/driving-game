@@ -39,6 +39,41 @@ test('top paint, gravel and grass stay on the selected deck, even below sea leve
   assert.ok(ground.stats.references<100,'broad infield tiles must not fill the fine road grid')
 })
 
+test('broad tiles still win when higher, sloped or closer to the requested deck',()=>{
+  const road=batch(),grass=batch()
+  square(road,1)
+  square(grass,1.05,100)
+  close(createShadowGround({road,grass}).height(0,0,1),1.05)
+  const bridge=batch()
+  square(bridge,9)
+  close(createShadowGround({road:bridge,grass}).height(0,0,1),1.05)
+  const bank=batch()
+  bank.quad([-100,0,-100],[100,2,-100],[100,2,100],[-100,0,100])
+  const ground=createShadowGround({road,grass:bank})
+  close(ground.height(-1,0,1),1)
+  close(ground.height(1,0,1),1.01)
+})
+
+test('batched heights reuse a cell without reusing a deck, paint or fallback height',()=>{
+  const road=batch(),paint=batch(),grass=batch()
+  square(road,-18,4)
+  square(road,6,4)
+  square(paint,-17.997,1)
+  square(grass,-18.032,100)
+  const ground=createShadowGround({road,paint,grass})
+  const points=new Float64Array([
+    .25,-18,.25, .25,6,.25, 2,-18,1, 4.5,-18,2, 12,-18,1,
+    111,-22,1, 111,8,2, .25,-18,.25,
+  ])
+  const expected=points.slice()
+  for(let i=0;i<points.length;i+=3)
+    expected[i+1]=ground.height(points[i],points[i+2],points[i+1])
+  ground.heights(points)
+  assert.deepEqual(points,expected)
+  assert.deepEqual(Array.from(points.filter((_,i)=>i%3===1),y=>+y.toFixed(3)),
+    [-17.997,6,-18,-18.032,-18.032,-22,8,-17.997])
+})
+
 test('local visits emit each source triangle once across cells and ignore vertical faces',()=>{
   const road=batch(),paint=batch()
   square(road,1,8)
@@ -47,7 +82,7 @@ test('local visits emit each source triangle once across cells and ignore vertic
   const ground=createShadowGround({road,paint})
   for(let i=0;i<2;i++){
     const hits=[]
-    ground.visit(-7,-7,7,7,(...vertices)=>hits.push(vertices))
+    ground.visit(-7,-7,7,7,(data,j)=>hits.push([...data.subarray(j,j+9)]))
     assert.equal(hits.length,4)
     assert.equal(new Set(hits.map(v=>v.join(','))).size,4)
     assert.deepEqual(hits.map(v=>v[1]).sort(),[1,1,2,2])

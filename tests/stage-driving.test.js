@@ -4,31 +4,11 @@ import {CARS} from '../cars.js'
 import {Vehicle} from '../physics.js'
 import {layoutFor} from '../layout.js'
 import {TimeTrial, stepSize, bestRecording} from '../session.js'
-
-// Digital keys at 10 Hz. Cache bend radii at 5 m intervals so the long
-// braking lookahead is cheap. All motion comes from the real fixed ticks.
-function driver(track, wet) {
-  const n=track.length/5
-  const radius=Array.from({length:n},(_,i)=>{
-    const turn=track.sample(5*i+2.5).yaw-track.sample(5*i-2.5).yaw
-    return 5/Math.max(.005,Math.abs(Math.sin(turn)))
-  })
-  const grip=track.locate(0,0).grip*(wet?.69:1)
-  return ({road,car})=>{
-    const aim=track.sample(road.s+4+car.speed*.69)
-    const error=Math.sin(Math.atan2(car.x-aim.x,car.z-aim.z)-car.yaw)
-    let target=80
-    for(let j=0;j<=92;j++){
-      const r=radius[(Math.round(road.s/5)+j)%n]
-      target=Math.min(target,Math.sqrt(grip*(7.15*r+12.5*Math.max(0,j*5-12))))
-    }
-    return {throttle:car.speed<target-.8,brake:car.speed>target+.8,steer:Math.abs(error)<.03?0:Math.sign(error)}
-  }
-}
+import {stageDriver} from './lap-driver.js'
 
 for (const id of ['mesa','kelo']) {
   for (const wet of [false,true]) test(id+' digital flying lap '+(wet?'wet':'dry'),t=>{
-    const track=layoutFor(id), car=new Vehicle(CARS[0]), drive=driver(track,wet)
+    const track=layoutFor(id), car=new Vehicle(CARS[0]), drive=stageDriver(track,wet)
     car.wetness=Number(wet)
     const run=new TimeTrial(car,track)
     run.startFlyingLap()

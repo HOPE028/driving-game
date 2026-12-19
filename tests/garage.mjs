@@ -271,12 +271,14 @@ export async function garageTest(page,{cycles=2,output}={}){
         const {car,pose,view,world}=currentCar
         const {geometries,textures}=world.renderer.info.memory
         const spin=view.model.getObjectByName('WheelFL').rotation.x
-        // The rendered wheel trails the live axle by at most one tick.
+        // The left front trails the live wheel by at most one tick. The
+        // F1 simulation also interpolates each tire's offset from the axle.
         const radius=car.spec.frontWheelRadius??car.spec.wheelRadius
-        return {geometries,textures,spin:spin>0&&spin===pose.car.frontSpin&&
-          Math.abs(car.frontSpin-spin)*radius<=car.speed/120+.001}
+        const left=c=>c.frontSpin-(c.frontSpinOffset??0)
+        return {geometries,textures,spin:spin>0&&spin===left(pose.car)&&
+          Math.abs(left(car)-spin)*radius<=car.speed/120+.001}
       })
-      assert.ok(info.spin)
+      assert.ok(info.spin,id+' interpolated front left wheel')
       if(id==='gt3rs'&&!round)await checkPorsche(page)
       if(round)assert.deepEqual(info,resources[id],id+' entered the same race with different resource counts')
       else resources[id]=info

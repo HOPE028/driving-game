@@ -250,11 +250,29 @@ export async function loadVehicle(spec,mirrorMap,data,cabinData) {
   // Geometry, textures and materials may be reused across several car parts.
   const resources=new Set()
   if(liveMirror)resources.add(liveMirror)
+  // The STI's lenses use physical transmission. Three allocates a full
+  // multisample target per camera and caches it on the scene, which
+  // outlives the car. Release its GPU storage when changing vehicles.
+  // Three reuses the target object and allocates storage again on demand.
+  function collectTransmission(mesh,material){
+    const compile=material.onBeforeCompile,after=mesh.onAfterRender
+    let sampler
+    material.onBeforeCompile=function(shader,renderer){
+      compile.call(this,shader,renderer)
+      sampler=shader.uniforms.transmissionSamplerMap
+    }
+    mesh.onAfterRender=function(...args){
+      const target=sampler?.value?.renderTarget
+      if(target)resources.add(target)
+      after.apply(this,args)
+    }
+  }
   function collect(item){
     if(!item.isMesh)return
     resources.add(item.geometry)
     if(item.isInstancedMesh)resources.add(item)
     for(const m of [item.material].flat()){
+      if(m.transmission>0)collectTransmission(item,m)
       resources.add(m)
       for(const [key,t] of Object.entries(m)){
         if(t?.isTexture&&key!=='envMap'&&t!==mirrorMap&&!t.isRenderTargetTexture)resources.add(t)

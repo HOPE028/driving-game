@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {sunGlints} from './sun-glints.js'
+import {replacePrefix} from './buffer-updates.js'
 import {capacity, tireBase, TirePlume} from './tire-plume.js'
 
 function cloudTexture(){
@@ -279,7 +280,7 @@ export function atmosphere(scene,trackId='tsukuba',photograph=null) {
       hemi.groundColor.setHex(wet?0x959eab:light.ambient)
       scene.environmentIntensity=wet?.33:.48
       hemi.intensity=wet?1.78:1.85;sun.intensity=wet?.62:2.04
-      glints.set(wet?0:1)
+      glints.set(wet?0:1,true)
     },
     step(dt,s){
       uniforms.skyTime.value+=dt
@@ -494,9 +495,7 @@ function plumeMesh(scene, plume) {
           data[j+11]=-p.y
         }
       }
-      instances.clearUpdateRanges()
-      instances.addUpdateRange(0,n*12)
-      instances.needsUpdate=true
+      replacePrefix(instances,n)
     }
   }
 }

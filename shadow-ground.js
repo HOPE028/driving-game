@@ -3,10 +3,11 @@
 // broad infield tiles in a coarser grid to bound the number of references.
 export function createShadowGround(batches){
   const grids=[new Map(),new Map()],sizes=[5,64]
+  const deckTolerance=.13
   const sources=[batches.road,batches.paint,batches.grit,batches.grass].filter(Boolean)
   const capacity=sources.reduce((sum,b)=>sum+b.idx.length/3,0)
   const data=new Float32Array(capacity*9)
-  let triangles=0,references=0
+  let triangles=0,references=0,broadTop=-Infinity
   const key=(x,z)=>x+z*65536
   for(const {pos,idx} of sources){
     for(let i=0;i<idx.length;i+=3){
@@ -20,6 +21,12 @@ export function createShadowGround(batches){
       const left=Math.min(ax,bx,cx),right=Math.max(ax,bx,cx)
       const top=Math.min(az,bz,cz),bottom=Math.max(az,bz,cz)
       const level=Math.max(right-left,bottom-top)>40?1:0
+      if(level===1){
+        // The large infield tiles are usually level and below the road.
+        // For a sloped tile keep the full interpolation and edge tolerance.
+        const y=data[j+1]
+        broadTop=y===data[j+4]&&y===data[j+7]?Math.max(broadTop,y):Infinity
+      }
       const size=sizes[level],grid=grids[level]
       const x0=Math.floor(left/size),x1=Math.floor(right/size)
       const z0=Math.floor(top/size),z1=Math.floor(bottom/size)
@@ -45,6 +52,8 @@ export function createShadowGround(batches){
   }
   const seen=new Uint32Array(triangles)
   let generation=0
+  // Hand off a read-only view of the nine XYZ components by offset.
+  // A full grid of cars can visit hundreds of triangles in one frame.
   function visit(minX,minZ,maxX,maxZ,cb){
     if(++generation>0xffffffff){seen.fill(0);generation=1}
     for(let level=0;level<2;level++){
@@ -60,31 +69,52 @@ export function createShadowGround(batches){
           const j=id*9,ax=data[j],az=data[j+2],bx=data[j+3],bz=data[j+5],cx=data[j+6],cz=data[j+8]
           if(Math.min(ax,bx,cx)>maxX||Math.max(ax,bx,cx)<minX||
              Math.min(az,bz,cz)>maxZ||Math.max(az,bz,cz)<minZ)continue
-          cb(ax,data[j+1],az,bx,data[j+4],bz,cx,data[j+7],cz)
+          cb(data,j)
         }
       }
     }
   }
+  // Projects XYZ triples in place. Y starts as the expected deck height.
+  // Neighbouring contact vertices often use the same fine-grid cell. Only
+  // reuse its triangle list, since two queries may hit different decks.
+  function heights(points){
+    let previous=-Infinity,cell
+    for(let i=0;i<points.length;i+=3){
+      const x=points[i],nearY=points[i+1],z=points[i+2]
+      let best=nearY,bestGap=Infinity
+      for(let level=0;level<2;level++){
+        // Within this deck only a higher surface can replace the fine hit.
+        if(level===1&&(broadTop===-Infinity||bestGap<=deckTolerance&&best>=broadTop))break
+        const s=sizes[level],id=key(Math.floor(x/s),Math.floor(z/s))
+        let start
+        if(level===1)start=grids[1].get(id)
+        else{
+          if(previous!==id){previous=id;cell=grids[0].get(id)}
+          start=cell
+        }
+        if(start===undefined)continue
+        for(let k=start+1;k<index[start];k++){
+          const j=index[k]*9,ax=data[j],az=data[j+2],dx=x-ax,dz=z-az
+          const bx=data[j+3]-ax,bz=data[j+5]-az,cx=data[j+6]-ax,cz=data[j+8]-az
+          const det=bx*cz-bz*cx,u=(dx*cz-dz*cx)/det
+          if(u<-.00001||u>1.00001)continue
+          const v=(bx*dz-bz*dx)/det
+          if(v<-.00001||u+v>1.00001)continue
+          const a=data[j+1],y=a+u*(data[j+4]-a)+v*(data[j+7]-a),gap=Math.abs(y-nearY)
+          // Prefer the uppermost paint or kerb on the current deck.
+          if(gap<bestGap-deckTolerance||gap<bestGap+deckTolerance&&y>best){
+            best=y;bestGap=gap
+          }
+        }
+      }
+      points[i+1]=best
+    }
+  }
+  const single=new Float64Array(3)
   function height(x,z,nearY=0){
-    let best=nearY,bestGap=Infinity
-    for(let level=0;level<2;level++){
-      const s=sizes[level],start=grids[level].get(key(Math.floor(x/s),Math.floor(z/s)))
-      if(start===undefined)continue
-      for(let k=start+1;k<index[start];k++){
-        const j=index[k]*9,ax=data[j],az=data[j+2],dx=x-ax,dz=z-az
-        const bx=data[j+3]-ax,bz=data[j+5]-az,cx=data[j+6]-ax,cz=data[j+8]-az
-        const det=bx*cz-bz*cx,u=(dx*cz-dz*cx)/det
-        if(u<-.00001||u>1.00001)continue
-        const v=(bx*dz-bz*dx)/det
-        if(v<-.00001||u+v>1.00001)continue
-        const a=data[j+1],y=a+u*(data[j+4]-a)+v*(data[j+7]-a),gap=Math.abs(y-nearY)
-        // Prefer the uppermost paint or kerb on the current deck.
-        if(gap<bestGap-.13||gap<bestGap+.13&&y>best){
-          best=y;bestGap=gap
-        }
-      }
-    }
-    return best
+    single[0]=x;single[1]=nearY;single[2]=z
+    heights(single)
+    return single[1]
   }
-  return {height,visit,stats:{triangles,cells,references,bytes:data.byteLength+index.byteLength+seen.byteLength}}
+  return {height,heights,visit,stats:{triangles,cells,references,bytes:data.byteLength+index.byteLength+seen.byteLength+single.byteLength}}
 }

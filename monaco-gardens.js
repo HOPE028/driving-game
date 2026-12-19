@@ -1,4 +1,5 @@
 import * as T from './vendor/three.core.min.js'
+import {replacePrefix} from './buffer-updates.js'
 
 const tau=Math.PI*2, goldenAngle=Math.PI*(3-Math.sqrt(5))
 const up=new T.Vector3(0,1,0)
@@ -378,8 +379,8 @@ export function createGardens(scene,b,{point,block,randomSequence}){
     }
     mesh.visible=mesh.count>0
     if(!mesh.visible)return
-    mesh.instanceMatrix.needsUpdate=true
-    mesh.instanceColor.needsUpdate=true
+    replacePrefix(mesh.instanceMatrix,mesh.count)
+    replacePrefix(mesh.instanceColor,mesh.count)
     mesh.computeBoundingSphere()
   }
   function finish(){

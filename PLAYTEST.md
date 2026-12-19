@@ -1,6 +1,139 @@
 # Playtest log
 
-The game ran in locally installed Chrome with an Apple M3 Metal renderer at a 1440 × 900 CSS viewport. These results describe this machine, build and workload. The game can reduce internal resolution to protect frame rate. Tests used a fresh browser profile.
+These results describe the machine, build and workload in each test. Unless otherwise specified, older browser checks used a fresh profile in locally installed Chrome on Apple M3 Metal at a 1440 × 900 CSS viewport. Those earlier builds could reduce internal resolution automatically. Dynamic resolution now defaults to off.
+
+## WebGL frame pacing and scenery
+
+I used headless Chrome 159 on an Apple M3 through ANGLE Metal. The 1920 × 1080 viewport used four-sample MSAA. Monaco with both settings on Max rendered at 2880 × 1620. All timed drives ran from local files with no network requests during driving. For comparisons, I held the starting resolution fixed on both builds.
+
+### Image and geometry checks
+
+[The WebGL check](tests/webgl.mjs) renders each frozen pose twice. The reference uses the original four vertices per quad and submits whole scenery tiles. The second draw uses packed vertices and skips hidden blocks. All 258 main, rear and wet-road images (275,844,096 pixels) matched byte for byte. Each layout and Monaco variant had 12 poses spanning all four driving cameras and both weather conditions. The test forces reflections to refresh, so the totals apply to this specific camera sweep.
+
+| Layout | Scenery buffers before | After | Fewer submitted triangles |
+| --- | ---: | ---: | ---: |
+| Tsukuba | 4.77 MiB | 3.43 MiB | 16.6% |
+| Monza | 9.67 MiB | 6.52 MiB | 27.1% |
+| Bahrain | 8.82 MiB | 5.69 MiB | 27.2% |
+| Eifelring | 23.45 MiB | 14.05 MiB | 7.9% |
+| Monaco Performance | 18.71 MiB | 11.11 MiB | 17.1% |
+| Monaco Max Max Max | 117.43 MiB | 73.86 MiB | 8.1% |
+| Red Mesa | 11.02 MiB | 7.30 MiB | 8.4% |
+| Kelo Forest | 11.68 MiB | 7.53 MiB | 9.1% |
+| Kirisame Hills | 10.47 MiB | 7.14 MiB | 38.5% |
+
+I counted each scenery vertex and index array once per course, including arrays shared across tiles. The totals include the exact floating-point colour tables used by large meshes. Combined storage fell 36.8%, from 216.04 to 136.64 MiB. Only one layout is active at a time. The figures exclude other textures, car models and graphics driver overhead. Each source triangle remains in the model. Opaque surfaces share identical vertices. Transparent surfaces keep their vertex order to preserve blend rounding. The rendered views submitted 61,411,261 triangles, down 15.5% from 72,692,659. Skipping hidden sections raised draw calls from 19,384 to 20,346.
+
+I also placed 240 additional copies of Monza's existing trackside lamp in a local test scene. They added 29,760 triangles to the model. That larger scene used 7.62 MiB of packed scenery buffers and submitted 4,866,620 triangles across the camera sweep, below the original track's 9.67 MiB and 6,189,276 triangles. All 30 images matched the same extra lamps rendered with the old buffers. This measures room for geometry. Each new material, texture and light still has its own rendering cost. The extra lamps only appeared in the test.
+
+Another 46 images (62,815,920 pixels) matched across three drawing sizes. Monaco rendered at 3840 × 2160. Tsukuba and Red Mesa rendered at 1863 × 1165 on a high-density display and 1365 × 719 at native scale.
+
+I compared the smaller [sun reflection scan](sun-glints.js) to the full scan with 10 poses and 10 viewing directions each at Tsukuba, Monza and Monaco. All 600 front and rear images matched. From the GT-R chase camera at the start of Tsukuba, the scan covered 7,110 of 57,600 blocks. The copy used 640 × 360 pixels of a 1280 × 720 canvas at 1:1 scale. The hood and cockpit views retained the full scan when the camera intersected the car's bounds. The full city already has a texture of the frame and needs no copy.
+
+The vehicle checks used the nine supplied models. Across 270 impacts and 45 repairs, position, normal, wear and exhaust buffers matched the original byte for byte. Projected shadow vertices and colors matched across 2,880 poses and 1,465,037 triangles.
+
+I cycled through all eight layouts four times in the same browser, with a wet cockpit and driving line. Measuring after 1.1 seconds of wall time produced 812, 807, 806 and 804 uploaded geometries in Monaco. That exceeded the test tolerance of two. Repeating with exactly 66 steps at 1/60 s and matching vehicle positions gave 794 geometries, 63 textures and 246 programs on every visit to Monaco. After the first cycle, each layout returned to its own geometry, texture and program counts. Backing storage measured after returning to the garage and collecting garbage also held steady to 0.01 MiB.
+
+### Work per frame
+
+I compared the performance branch against `087b69d` with automatic scaling disabled on both. The 14 short runs covered every layout, with additional cases for wet cockpits, the driving line, AI rivals and both Monaco detail levels. Each case advanced the simulation by 1/60 s per frame for 75 warmup frames and 480 measured frames. Both builds ended at the same lap, distance and damage in each case. These runs measure rendering costs on matching paths. The longer drives below use elapsed time.
+
+| Mean per frame across 6,720 frames per build | Before | After |
+| --- | ---: | ---: |
+| Dynamic buffer writes (`bufferSubData`) | 46,592 bytes | 21,533 bytes |
+| Framebuffer pixels copied (`copyTexSubImage2D`) | 1,481,143 | 514,311 |
+| Triangles submitted across all passes | 625,988 | 552,285 |
+| Draw calls | 150.3 | 156.2 |
+| Simulation and draw submission, with instrumentation | 1.80 ms | 2.25 ms |
+
+The biggest upload savings came from Red Mesa. The GT-R with the driving line active went from 189,620 to 45,671 bytes per frame. With the same car and line at Tsukuba, writes fell from 23,948 to 11,781 bytes. The byte counts exclude initial allocations and texture uploads. Copy counts exclude framebuffer resolves.
+
+At 1920 × 1080 both versions delivered 59.9–60.0 FPS across 12 cases. The highest p95 interval was 17.6 ms on each version. Mean time inside the update and render calls went from 1.57 to 1.66 ms in those cases. Mean GPU query time went from 6.32 to 6.06 ms.
+
+The two full-city cases ran slower on the updated build. Dry chase went from 54.8 to 48.5 FPS and wet cockpit from 51.6 to 38.9 FPS. The wet cockpit accounted for most of the change in mean CPU time, rising from 3.61 to 8.35 ms. The updated runs went first. The external timer ran up to 156 ms late during those two cases and less than 10 ms late in the corresponding baseline runs. An empty page and empty WebGL canvas both ran at 60 Hz before and after the whole comparison. Separate runs under different loads cannot isolate a rendering change.
+
+### Matched rendering times
+
+To test rendering cost independently of the display refresh rate, I ran consecutive frames without waiting for browser animation callbacks. I read one pixel at the end of each batch so the timer included GPU completion. This omits browser presentation and the HUD. Negative values mean the updated batch took less time. The figures are medians of percentage changes between matching views or moving batches.
+
+| Scene | Fixed views | Moving car | Moving batches faster |
+| --- | ---: | ---: | ---: |
+| Tsukuba | -10.0% | -9.3% | 44 / 48 |
+| Red Mesa | -10.4% | -8.7% | 38 / 48 |
+| Monaco Performance | -11.1% | -7.0% | 42 / 48 |
+| Monaco full city, dry chase | -0.9% | -0.9% | 54 / 96 |
+| Monaco full city, wet cockpit | -3.8% | -1.5% | 65 / 96 |
+
+For each fixed view, I compared the median of four 36-frame batches per build. I used eight positions and reversed the order for the second run. For the moving tests, I alternated builds in the same Chrome process, reversing which ran first in successive pairs of 24-frame batches. The cars advanced at 1/60 s per frame and reached identical coordinates, laps and damage after each pair. I repeated both full-city tests with the pages loaded in reverse order. The small difference on full Monaco, especially in dry chase, is close to run-to-run variation.
+
+### Shadows and collisions
+
+I compared the shadow buffers before and after reusing the clipping and road-surface calculations. The projected vertices and colours matched byte for byte across 2,880 poses and 1,465,037 triangles. In two 540-frame runs at Bahrain with six AI rivals on Quality, Chrome's allocation sampler estimated 359–360 kB of JavaScript allocations per frame before the shadow changes and 239–246 kB afterward. These are estimates of temporary allocation activity. Retained memory is measured separately below.
+
+I also tested 24 alternating impacts and repairs per car at Bahrain, twice each way with the GT-R, Raptor, Countach and F1 car. Median first impact time fell from 11.6 to 6.8 ms. Preparing the deformation code during loading took a median of 10.9 ms. Subsequent impacts had medians of 2.2 and 2.3 ms. On frames with an impact the mean upload fell from 2.11 MB to 0.47 MB in smaller writes, averaging 27 calls instead of 13.
+
+### Sustained driving with the updated stages and city
+
+These drives use maximum graphics with Dynamic resolution off. Early and late FPS are the medians of the 30-second windows in the first and last thirds. Overall FPS includes every interval, including any browser or system stalls.
+
+| Drive | Elapsed | Frames | Early FPS | Late FPS | Overall FPS | Over 30 ms | Worst interval |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Red Mesa, GT-R with driving line | 15m 00s | 53,825 | 60.00 | 60.00 | 59.78 | 0.123% | 158.5 ms |
+| Monaco, full city, dry F1 chase | 15m 01s | 28,958 | 30.00 | 29.75 | 32.16 | 80.955% | 209.7 ms |
+
+The Red Mesa run completed six laps without damage at 1920 × 1080. The first sample had 159 geometries including nine tire-print buffers. At 4m 30s, the print pool reached its limit of 64. From then on the renderer held 214 geometries and Chrome reported 63.0 MiB of backing storage. The 35 textures and 105 shader programs stayed constant throughout. Median p95 went from 17.45 ms to 17.50 ms. The slowest window averaged 56.54 FPS. Its longest interval included 1.6 ms in the preceding game update and draw submission. The external timer also ran 85.8 ms late in that window.
+
+Two other windows had their longest interval just after the 1,940 m crest. I drove the 1,700–2,250 m section four more times with GPU timers, advancing faster between passes and using 1/60 s simulation steps in the measured stretch. Each pass averaged 60 FPS. None of the 7,022 intervals exceeded 30 ms. At 1,950–2,000 m the median GPU time was 6.03 ms and p95 was 12.23 ms. The earlier slowdown did not repeat reliably at this corner.
+
+The full city run on the performance branch based on `182876e` flagged a slowdown. Monaco's opening two minutes had a median of 46.34 FPS. The next 13 minutes held close to 30 FPS, so even the first third's median was already down to 30. The six completed laps averaged 44.22, 29.96, 29.91, 30.00, 29.97 and 29.56 FPS. All samples used 2880 × 1620, with 57 textures and 108 programs. Backing storage fell from 206.6 to 124.7 MiB during lap one and ended at 124.8 MiB.
+
+The original geometry check also failed here. The first window after lap one reported 3,593 geometries and the last had 3,628. That prompted a second measurement of geometry construction independent of first GPU uploads.
+
+I checked the browser separately after this run. A fresh full-city session with the render loop stopped reported 30 callbacks per second before and after both a dry and a wet test. A blank foreground page in a fresh Chrome process also ran at 30 Hz, with a median of 33.3 ms between callbacks. Clearing an otherwise empty 1920 × 1080 WebGL canvas gave the same result. The control later returned to 60 Hz. A page using `requestAnimationFrame` cannot present 60 frames a second while the browser offers 30 callbacks. These follow-up checks cannot establish exactly when the browser rate changed during the earlier drive.
+
+An eight-minute full-city repeat with GPU timing averaged 26.74 FPS during heavy system load. This time, the paused browser reached 60 Hz. The renderer reported 3,551 geometries in the first sample of lap two and 3,597 at the end. Only one geometry was constructed during the drive, already present in the first sample. The later increases came from first uploads of existing scenery. Backing storage held at 124.8–124.9 MiB after the first two minutes.
+
+The repeat failed the pacing check. Intervals over 30 ms rose from 37.6% of frames in the first third to 89.3% in the last third. The worst window averaged 13.99 FPS with median GPU time of 44.9 ms. A timer outside Chrome ran up to 1,085 ms late during the drive. Even in the final window, the median GPU sample took 26.5 ms, longer than the 16.7 ms budget for 60 FPS.
+
+### Sustained driving on the initial seven layouts
+
+These tests target 60 FPS. I ran these three checks on the performance branch based on `5f3d24e`, before the Monaco, sunlight and Red Mesa updates arrived. Each drive used maximum graphics and the same 1920 × 1080 drawing buffer throughout. Durations include delayed samples. The middle columns compare the median of the 30-second windows in the first and last thirds. The last columns include every frame, including stalls.
+
+| Drive | Elapsed | Frames | Early FPS | Late FPS | Overall FPS | Over 30 ms | Worst interval |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Kirisame Hills, GT-R donuts | 35m 58s | 123,837 | 59.67 | 60.00 | 57.38 | 1.83% | 915.1 ms |
+| Bahrain, GT-R and six Quality rivals | 16m 16s | 54,358 | 59.99 | 60.00 | 55.68 | 1.88% | 1,690.1 ms |
+| Monza, wet Countach cockpit | 15m 01s | 53,983 | 59.98 | 60.00 | 59.95 | 0.052% | 101.2 ms |
+
+The drift run completed 202 donuts. Both 15-minute replay rollovers landed in 60 FPS windows with no intervals above 30 ms. The longest intervals in those two windows were 17.8 and 20.5 ms. All 66 samples reported 80 geometries, 96 shader programs and 36 textures. Chrome's backing storage stayed between 49.0 and 49.1 MiB. The slowest window was 34.99 FPS. The preceding game update and draw submission took 3.6 ms of the worst 915 ms interval. A separate timer in the Playwright process also ran more than 13 seconds late during this period.
+
+The GT-R completed five Bahrain laps without damage in the repeat drive. During lap three a sample stretched to 95 seconds and averaged 21.84 FPS. A 250 ms timer outside Chrome ran 38.6 seconds late. The worst interval occurred 828 m into the lap, with 10.1 ms in the preceding update and draw submission. Later laps passed the same section in 60 FPS windows. Only four of 18,001 intervals in the final third exceeded 30 ms. The renderer tracked 101 geometries throughout and backing storage stayed at 50.7–51.0 MiB.
+
+On the Monza repeat, even the slowest window averaged 59.33 FPS. Of the 28 frames over 30 ms, only one fell in the last third. The car completed five laps as the ghost and cockpit instruments ran. The renderer kept the same 93 geometries, 40 textures and 74 programs.
+
+### Frame delays under load
+
+Two early drives flagged worse pacing late in the session. Bahrain ran for 12 minutes 31 seconds with six Quality AI rivals. Overall it averaged 58.27 FPS, with a low window of 37.86 FPS and a 367 ms worst interval. The fraction of intervals over 30 ms went from 0.61% in the first third to 3.08% in the last. This run included a crash and tracks in the sand. The first impact coincided with 29 ms of game update work.
+
+In the wet Countach cockpit on Monza, 53,164 frames averaged 55.82 FPS over 15 minutes 52 seconds. The median window fell from 60 to 55.17 FPS. All samples had 93 geometries, 40 textures and 74 programs. Of the worst 506 ms interval, 5.8 ms ran inside the preceding game callback and 500 ms elapsed before the next. Both drives returned to 60 FPS by the last window at the same quality.
+
+These traces came from a shared Mac during heavy system load. Time between callbacks can include GPU work, browser scheduling and contention from other processes. The traces do not isolate those causes. They show why one average FPS value or stable resource counts alone can miss a problem.
+
+### Repeatable checks
+
+The [endurance test](tests/endurance.mjs) logs each window's FPS, 95th and 99th percentile intervals, worst frame and location, frames over 30 ms, renderer resources and browser memory. `workP95` measures wall time from simulation entry through draw submission. GPU completion, the HUD and waits between callbacks can take additional time. The driver supplies steering, throttle and braking on the simulation clock, so a slow draw cannot delay a steering correction. The report uses actual elapsed time even if Chrome delays a sample. Screenshots and pixel readbacks stay out of timed runs.
+
+The test records `timerLagMs`, the largest delay beyond a 250 ms timer interval in the Node test process. A large value means even the test harness outside Chrome was delayed. It gives context for the result and never removes any slow frames. After the last sample, `pausedFps` measures browser animation callbacks for two seconds with the pause menu open. This indicates how frequently the browser can call the game while rendering has stopped.
+
+For a separate diagnostic pass, add `--gpu`. It uses `EXT_disjoint_timer_query_webgl2` to sample the elapsed GPU time from the simulation step through the end of rendering once per 30 frames. It reads completed queries later, discards pending queries when the GPU clock is interrupted and skips new measurements if four queries are outstanding. GPU and CPU work overlap, so their durations cannot be added to estimate the frame interval.
+
+The lap report groups intervals by 200-metre sections, excluding the starting approach and the unfinished lap. It lists the three slowest sections below 59 FPS on at least two laps and at least half the laps measured there. `start` is the distance from the start line in metres. `medianWorkMs` is the median of each lap's mean update and draw submission time for that section. It helps distinguish a recurring problem at one corner from a slowdown that affects the whole lap.
+
+The test compares the first and last thirds of each drive. It flags a drop above 5% in median window FPS, a rise above 20% in median p95, a rise above 30% in median p99 or an increase above one percentage point in the fraction of frames over 30 ms. It also reports four or more consecutive windows running over 10% slower than the opening two minutes. A drop like that fails the test if it continues to the end.
+
+The renderer reports geometry when it first reaches the GPU. The separate `created` count tracks new geometry objects during the drive, using the consecutive IDs in the bundled Three.js version. This distinguishes a late allocation from a first view of a previously built object. The test checks tire-print buffers separately because a trip into Bahrain's sand can add prints several laps into a race. See the [commands and options](README.md#webgl-performance).
+
+On that seven-layout build, four cycles through every layout, driving in a wet cockpit with maximum graphics, returned to the same geometry, texture, shader program and browser backing storage counts for each layout. A simulated 20 FPS on desktop and landscape touch kept the starting resolution and detail by default. Enabling Dynamic resolution reduced them, and switching it off restored both.
 
 ## Phone steering wheel
 
@@ -34,7 +167,7 @@ Run `node tests/shadows-benchmark.mjs` with Node 24. To compare the same inputs 
 
 Overlap is intersection area divided by union area at half edge opacity. The kerb checks compare the frontmost shadow and receiver along the same light ray on an 8 cm grid across three poses. Casting from a small set of body and wheel points fills some openings beneath wings and between wheels. The soft contact patch uses the actual wheel centres and a sampled ground mesh. Forest canopy shade remains approximate.
 
-Across 360 moving frames per scenario after warm-up, dry player shadow updates took 0.05–0.21 ms at p95, up from 0.002–0.018 ms on the baseline. A second run on the integrated build under warning-level memory pressure measured 0.04–0.94 ms at p95, with the highest times on Eifel and Drift. Both runs measured CPU time on the shared Mac and excluded texture decoding, GPU draws and frame pacing. Nearby rivals use one additional directional draw in clear weather, fading to contact-only at 40 m or 22 m in economy mode. Eifel's receiver index took about 35 ms to build and 9.6 MB in typed arrays plus its cell maps. Browser visual and GPU frame-time verification remained pending under the shared machine's memory-pressure hold.
+Across 360 moving frames per scenario after warm-up, dry player shadow updates took 0.05–0.21 ms at p95, up from 0.002–0.018 ms on the baseline. A second run on the integrated build under warning-level memory pressure measured 0.04–0.94 ms at p95, with the highest times on Eifel and Drift. Both runs measured CPU time on the shared Mac and excluded texture decoding, GPU draws and frame pacing. Nearby rivals use one additional directional draw in clear weather, fading to contact-only at 40 m or 22 m in economy mode. Eifel's receiver index took about 35 ms to build and 9.6 MB in typed arrays plus its cell maps. The later [WebGL checks](#webgl-frame-pacing-and-scenery) cover the integrated renderer.
 
 Run `node --test tests/damage-fleet.mjs` to check shadow geometry after damage and repair, AI mirror detail and the transition to contact-only shadows in rain and economy mode with the actual vehicle models. This test uses a flat road fixture and a stub renderer.
 
@@ -143,7 +276,7 @@ All five cars completed standing-start digital-input laps in both clear and wet 
 
 A 135-second GT-R run on the previous version at 1920 × 1080 held near 60 FPS on this Mac. The first lap submitted about 244,000 triangles per frame, including mirror draws. This rose to about 310,000 with the full-detail ghost. The updated build uses a position-clustered exterior for replay and a shared shape for the depth pass. It also limits reflection updates, releases superseded cars and audio nodes, and reduces display updates and duplicate audio parameter writes.
 
-[The endurance test](tests/endurance.mjs) drives an unmodified circuit at 1920 × 1080 with adaptive internal resolution. Pass a fresh Chromium page to `endurance(page, {offline:true})`. The test keeps only the current 30-second sample window and summary counters. CPU heap and backing storage are browser measurements. Renderer counters measure the number of resources. They do not capture total physical GPU memory.
+[The earlier endurance test](tests/endurance.mjs) drove an unmodified circuit at 1920 × 1080 with adaptive internal resolution. CPU heap and backing storage are browser measurements. Renderer counters measure the number of resources. They do not capture total physical GPU memory.
 
 The six-minute GT-R run with networking disabled after loading averaged 59.5 FPS across twelve 30-second windows. It reached lap five. The slowest window averaged 56.5 FPS while other Chrome tests ran on the same machine. Internal width fell as low as 1,271 pixels at sample time and recovered to 1,920. The final window averaged 60.02 FPS with a 17.6 ms 95th percentile frame interval. Frame submissions were about 237,000 triangles on lap one and stayed below 262,000 on subsequent window averages. The JavaScript heap fluctuated between 10.4 and 24.2 MiB. Buffer backing storage was 19.5 MiB, with 80 geometries and 34 textures throughout. Shader programs increased from 92 to 94 with the ghost then stayed level. There were zero network requests during the timed drive. I could not reproduce the sustained 40–50 FPS report or confirm a growing leak on this setup.
 

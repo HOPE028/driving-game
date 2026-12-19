@@ -52,6 +52,7 @@ prefs.damageEnabled=prefs.damageEnabled!==false
 prefs.drivingLine=prefs.drivingLine===true
 prefs.phoneFeel=prefs.phoneFeel!==false
 prefs.carplayEnabled=prefs.carplayEnabled!==false
+prefs.dynamicResolution=prefs.dynamicResolution===true
 if(!trackInfo(prefs.track))prefs.track='tsukuba'
 const cameras=Array.from(el('camera').options,option=>option.value)
 if(!cameras.includes(prefs.camera))prefs.camera='chase'
@@ -64,7 +65,7 @@ else if(!prefs.beforeMonaco)setMonacoDetail(prefs,'max')
 function save(){try{localStorage.setItem('apex.prefs.2',JSON.stringify(prefs))}catch{}}
 let renderer,studio,world,game,view,studioShadow,race,ai,drivingLine
 let dirty=true,mode='loading',panel='',last=0,scale=1,showUntil=0,driver
-let fps=60,measureStart=0,frames=0,slow=0,stable=0,nextHud=0
+let measureStart=0,frames=0,slow=0,stable=0,nextHud=0
 let resolutionFloor=.64,resizePending=false,fullCity=false,longestFrame=0
 let nextTelemetry=0
 const held=new Set()
@@ -250,7 +251,7 @@ function applySettings(){
   label('lookAroundHelp',cameraControls.toggle
     ?'Press '+prefs.lookAround+' to look around. Press again to smoothly return to your driving view.'
     :'Hold '+prefs.lookAround+' to look around. Release to smoothly return to your driving view.')
-  for(const key of ['audio','abs','tc','steeringAssist','drivingLine','damageEnabled','ghost','showPace','frameRate','carplayEnabled','phoneFeel'])el(key).checked=prefs[key]
+  for(const key of ['audio','abs','tc','steeringAssist','drivingLine','damageEnabled','ghost','showPace','frameRate','carplayEnabled','phoneFeel','dynamicResolution'])el(key).checked=prefs[key]
   el('fps').hidden=!prefs.frameRate
   carplay.setEnabled(prefs.carplayEnabled)
   el('carplayButton').hidden=!prefs.carplayEnabled
@@ -894,7 +895,7 @@ function inputs(){
       syncDrivingLine()
       return
     }
-    if(b.id==='graphics'){
+    if(b.id==='graphics'||b.id==='dynamicResolution'){
       scale=1;stable=slow=frames=measureStart=0
       resize()
     }
@@ -1172,6 +1173,7 @@ function hud(now){
   }
 }
 function monitor(now){
+  if(!prefs.frameRate&&!prefs.dynamicResolution)return
   if(!measureStart){
     measureStart=now
     longestFrame=0
@@ -1182,11 +1184,13 @@ function monitor(now){
     longestFrame=Math.max(longestFrame,now-last)
   }
   if(span>=1100){
-    fps=Math.round(frames*1000/span)
-    label('fps',fps+' FPS  ·  '+canvas.width+' × '+canvas.height)
+    const fps=Math.round(frames*1000/span)
+    if(prefs.frameRate)label('fps',fps+' FPS  ·  '+canvas.width+' × '+canvas.height)
     // A shader compile or a single stalled frame should not cost the city
     // an entire lap of resolution. Keep reporting the unfiltered rate.
     const rate=fullCity&&frames>5?Math.round((frames-1)*1000/(span-longestFrame)):fps
+    frames=longestFrame=0;measureStart=now
+    if(!prefs.dynamicResolution)return
     slow=rate<(fullCity?55:57)?slow+1:0
     stable=rate>=59?stable+1:0
     if((slow>=2||rate<(fullCity?35:50))&&scale>resolutionFloor){
@@ -1194,7 +1198,6 @@ function monitor(now){
     }else if(stable>=(fullCity?5:12)&&scale<1){
       scale=Math.min(1,scale+.04);resizePending=true;stable=0
     }
-    frames=longestFrame=0;measureStart=now
   }
 }
 function frame(now){
@@ -1245,7 +1248,7 @@ function frame(now){
       }finally{drivingLine.mesh.visible=false}
     }else game.render()
     if(finished)carplayPanel.show(false)
-    else carplayPanel.update(game.car,world.track,now,'#'+view.mats.Paint.color.getHexString())
+    else if(carplayPanel.visible)carplayPanel.update(game.car,world.track,now,'#'+view.mats.Paint.color.getHexString())
     if(now>=nextHud||game.car.limiterPhase>=0){
       if(!finished)hud(now)
       nextHud=now+30

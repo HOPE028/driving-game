@@ -1,4 +1,5 @@
 import * as T from './vendor/three.core.min.js'
+import {replacePrefix} from './buffer-updates.js'
 
 // A fan is modelled looking down local +Z, with both arms by their sides.
 // Near and distant versions share the same shoulders, palette and animation.
@@ -698,19 +699,25 @@ export function createCrowd(scene,b,{point,block,randomSequence},ultra=false) {
 
   // Repack only when a cell crosses a distance threshold. Frustum culling
   // still applies independently to the driver and each rear-view mirror.
+  const active=new T.Box3()
   function refresh({tiles,instances,far}) {
+    active.makeEmpty()
     let cursor=0
     for(const tile of tiles)if(tile.distant) {
+      active.union(tile.box)
       instances.array.set(tile.data,cursor)
       cursor+=tile.data.length
     }
     far.visible=cursor>0
     far.geometry.instanceCount=cursor/instances.stride
-    instances.needsUpdate=true
+    if(!cursor)return
+    active.getBoundingSphere(far.geometry.boundingSphere)
+    far.geometry.boundingSphere.radius+=1.9
+    replacePrefix(instances,far.geometry.instanceCount)
   }
   function draw(shape,instances,bounds,name) {
     const mesh=new T.Mesh(geometryFor(shape,instances,bounds),material)
-    mesh.matrixAutoUpdate=false
+    mesh.matrixAutoUpdate=mesh.matrixWorldAutoUpdate=false
     mesh.name=name
     scene.add(mesh)
     return mesh
@@ -739,7 +746,7 @@ export function createCrowd(scene,b,{point,block,randomSequence},ultra=false) {
       district.size+=data.length
       const mid=middle&&geometryFor(middle,instances,bounds)
       const low=standard&&geometryFor(standard,instances,bounds)
-      district.tiles.push({near,full:near.geometry,mid,low,bounds,data:instances.array,distant:true})
+      district.tiles.push({box,near,full:near.geometry,mid,low,bounds,data:instances.array,distant:true})
     }
     cells.clear()
     if(ultra){
@@ -755,7 +762,8 @@ export function createCrowd(scene,b,{point,block,randomSequence},ultra=false) {
       bounds.radius+=1.9
       district.instances=new T.InstancedInterleavedBuffer(new Float32Array(district.size),recordSize)
         .setUsage(T.DynamicDrawUsage)
-      district.far=draw(simple,district.instances,bounds,'Monaco distant crowd')
+      // Shadow casters keep the district's original, full bounds.
+      district.far=draw(simple,district.instances,bounds.clone(),'Monaco distant crowd')
       refresh(district)
       if(ultra){
         const {array,stride,count}=district.instances

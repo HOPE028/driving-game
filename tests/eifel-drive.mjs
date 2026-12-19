@@ -15,9 +15,12 @@ function turnTable(track) {
 export function forestDriver(track,wet) {
   const {length,sample}=track, bends=turnTable(track)
   const lateral=wet?4.6:6.1, braking=wet?4.4:5.8
-  let keys
-  return ({car,road,ticks})=>{
-    if(keys && ticks%6)return keys
+  let keys,lastTicks
+  return ({car,road,ticks,approachTicks})=>{
+    // A render frame can span several fixed ticks and skip a multiple of six.
+    ticks=approachTicks??ticks
+    if(ticks>=lastTicks && ticks<lastTicks+6)return keys
+    lastTicks=ticks
     const {x,z,yaw,speed}=car
     const aim=sample(road.s+4+speed*.87)
     const error=Math.sin(Math.atan2(x-aim.x,z-aim.z)-yaw)

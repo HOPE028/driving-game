@@ -1,6 +1,6 @@
 # Velocity
 
-[Play in a WebGL 2 browser](https://hope028.github.io/driving-game/?v=riviera5). Choose a Nissan GT-R NISMO, Ferrari LaFerrari, Lamborghini Countach LPI 800-4, Lamborghini Aventador SVJ, Porsche 911 GT3 RS, Nissan Silvia S13 Drift, Subaru Impreza WRX STI, Ford F-150 Raptor SuperCab or 2022 Formula 1 car. Race your ghost, six AI drivers or up to two friends on five paved circuits and two loose-surface stages, or practice drifting at Kirisame Hills.
+[Play in a WebGL 2 browser](https://hope028.github.io/driving-game/?v=frames1). Choose a Nissan GT-R NISMO, Ferrari LaFerrari, Lamborghini Countach LPI 800-4, Lamborghini Aventador SVJ, Porsche 911 GT3 RS, Nissan Silvia S13 Drift, Subaru Impreza WRX STI, Ford F-150 Raptor SuperCab or 2022 Formula 1 car. Race your ghost, six AI drivers or up to two friends on five paved circuits and two loose-surface stages, or practice drifting at Kirisame Hills.
 
 ## License
 
@@ -28,7 +28,7 @@ On pavement, squeeze the brakes hard at high speed and ease off as downforce fal
 
 Switch maps from **Map detail** beside Monaco in the garage, or from **Driving settings → Display → Monaco map detail** before driving. You can adjust graphics or rival detail while keeping the full city. Choosing Max Max Max again reapplies both settings. Switching to Performance restores the previous settings unless you changed them manually. The road, lap records, ghosts and multiplayer grid are shared. Each driver can choose their own detail level.
 
-With both Monaco and Graphics on Max, the game renders above native resolution on standard displays and uses up to 2.5× pixel density on high-density screens, capped at 3840 × 2160 pixels in total and the device texture limit. A sustained frame-rate drop can reduce the internal resolution. Turn on the frame-rate counter in Display to see the actual drawing size.
+With both Monaco and Graphics on Max, the game renders above native resolution on standard displays and uses up to 2.5× pixel density on high-density screens, capped at 3840 × 2160 pixels in total and the device texture limit. With **Dynamic resolution** enabled, a sustained frame-rate drop can reduce the internal resolution. Turn on the frame-rate counter in Display to see the actual drawing size.
 
 Start an AI race to line up on Boulevard Albert Ier. Listen for the stands as you pass the pits and the engine echo under the hotel. Adjust the crowd with the rain and wind slider and the tunnel echo with the engine slider.
 
@@ -134,7 +134,7 @@ To switch the apps off, open **Driving settings → Display** and turn off **In-
 
 **Red Mesa jumps.** The time trial starts downhill. Accelerate through the dip toward the yellow **JUMP** boards for airtime before the timing gate. Brake early to take a crest slowly and keep your tires on the ground. Once airborne, the car carries its momentum until the wheels touch down.
 
-**Red Mesa gravel.** In **Driving settings → Display → Graphics**, Adaptive adds nearby 3D stones when there is room in the rendering budget. Performance keeps the shaded texture. **Max Max Max** lets your wheels push stones aside. See [stage setup and checks](STAGES.md).
+**Red Mesa gravel.** In **Driving settings → Display → Graphics**, Standard adds nearby 3D stones. Performance keeps the shaded texture. **Max Max Max** lets your wheels push stones aside. See [stage setup and checks](STAGES.md).
 
 **Tire spray.** Hit the gas in first gear on sand and spinning tires throw grit even when the car is barely moving. Traction control limits wheelspin. Faster entries throw up a wider, taller cloud that hangs over the trap after you leave. In a dry slide on pavement, smoke from the slipping tires rises and drifts across the circuit. Check the mirrors in cockpit view. Rain replaces the dry clouds with a shorter trail of spray.
 
@@ -184,7 +184,11 @@ The vehicle integrates at 120 Hz. At 100 km/h it covers 27.78 m per second. With
 
 The GT-R uses 600 hp and 652 Nm. The 315 km/h limit, temperature curves, aero loads, collision response and assist tuning are estimates. Eifelring, Red Mesa, Kelo Forest and Kirisame Hills use the road grade and vertical curvature in the driving model. Damage reduces power and grip. The player’s car shows localized dents, creases and paint scrapes. The direction and strength of a blow determine which surfaces move and by how much. This is a visual approximation. Ghosts and rivals keep their original shared or simplified bodywork. Replays show the current condition of your car throughout the recording. Web Audio generates each engine’s exhaust rhythm, intake roar, turbo pressure release, gear changes, tire noise and impacts. Hits pan toward the struck side, with a sharper sound at the nose and a deeper thud at the rear. Hard impacts briefly lower the engine mix. Cars, concrete, guardrails and padded barriers sound different, and sliding along them adds a scrape. Tire scrub builds under cornering load before the higher squeal of a slide. The cockpit dampens high frequencies and brings out cabin resonance. This is a game simulation, with no claim of telemetry or manufacturer validation.
 
-Rendering targets 60 FPS with an adaptive pixel budget, batched scenery, bounded smoke and skid buffers, a lower-resolution rear camera for paint and mirror reflections, and a separate wet-road reflection pass. In **Driving settings → Display**, switch **Graphics** from **Adaptive** to **Performance** to start with a 1.44 megapixel budget (1600 × 900 at 16:9) and refresh reflections less often. **Show frame rate** displays FPS and internal drawing resolution. All three settings step down under sustained load and recover gradually. Performance varies with screen and GPU. Frame times use a fixed-step accumulator with a 250 ms catch-up cap after a stall. The renderer interpolates the car, camera and ghost between ticks, adding up to 8.33 ms of visual delay without changing lap timing.
+Rendering targets 60 FPS. In **Driving settings → Display**, **Show frame rate** displays FPS and the internal drawing resolution. **Standard** (previously Adaptive) and **Max Max Max** use up to 2.17 megapixels, except for Monaco with both settings on Max. The full city can render up to 4K. **Performance** uses up to 1.44 megapixels (1600 × 900 at 16:9) and refreshes reflections less often. Each preset still accounts for screen size and device pixel ratio.
+
+**Dynamic resolution** is off by default, including for existing saves. Your chosen resolution and effects stay fixed during slow frames. On a slower device, you can enable it to let the game reduce resolution, refresh reflections less frequently and ease back on some effects under load. It restores them gradually as the frame rate recovers.
+
+The renderer shares matching scenery vertices and skips sections outside each camera's view, including in the rear and wet-road reflections. Smoke and skid buffers have fixed limits. Physics runs at 120 Hz with a 250 ms catch-up cap after a stall. The renderer interpolates the car, camera and ghost between ticks, adding up to 8.33 ms of visual delay without changing lap timing.
 
 **Rival car detail** applies to AI Race and Multiplayer. Pick it in **Driving settings → Display** before joining a lobby, or change it while an AI race is paused. Your browser saves it separately from Graphics and Camera feel. Every tier favors cars in view, including when you look behind.
 
@@ -194,7 +198,14 @@ Rendering targets 60 FPS with an adaptive pixel budget, batched scenery, bounded
 | Balanced (default) | Cars keep their detailed bodywork and moving wheels farther down the road. |
 | Quality | Visible rivals keep their most detailed race models at any distance. Only cars far across the circuit and out of sight can be skipped. This costs more GPU time in a pack. |
 
-Distance still affects how many pixels a car occupies. Fog and the screen’s adaptive resolution still apply. These settings leave the car’s actual size, handling, race order and network data unchanged. See the [camera and rival checks](PLAYTEST.md#camera-feel-and-rival-detail) for measurements.
+Distance, fog and the selected drawing resolution still affect how cars appear. These settings leave the car’s actual size, handling, race order and network data unchanged. See the [camera and rival checks](PLAYTEST.md#camera-feel-and-rival-detail) for measurements.
+
+## Add denser scenery
+
+* For fixed structures, group surfaces by material in a [`Batch`](scenery.js). Emit nearby faces together so the [camera checks](scenery-culling.js) can skip whole sections. Finish any work that reads the source vertices before `finish()` releases those arrays.
+* If a shader installed after packing needs colour or UV data, set `batch.shaderInputs=true` first. For freely animated vertices such as [flags](monaco-scenery.js), set `batch.mat.userData.vertexMotion=true` to preserve the original corners and skip block culling. Include the full motion in the mesh bounds.
+* For repeated moving objects, reuse an instanced mesh as [the gravel bed](stage-gravel.js) does. [Update only the rows that changed](buffer-updates.js). Use `replacePrefix` only when rebuilding every row in the next draw.
+* Run the [WebGL checks](#webgl-performance) before and after adding detail. Compare storage, submitted triangles, draw calls and frame times at the same drawing size. A wet cockpit drive includes the cost of the mirrors and road reflections.
 
 ## Add another car
 
@@ -223,6 +234,27 @@ Run `npm test` or `node --test tests/*.test.js`. The suite covers drivetrain, dr
 [tests/loading.mjs](tests/loading.mjs) exports `startupRetryTest(page, url)` for a blank page. It interrupts a required game file and verifies that Reload game returns to the garage at the same URL.
 
 [tests/map-detail.mjs](tests/map-detail.mjs) exports `mapDetailTest(page)` for a fresh garage. It checks that Performance skips the Max modules and textures, that Max loads the full scene and applies the graphics preset, and that switching back restores the lighter map. It also checks the driving resolution, saved settings, a rainy start followed by clear skies, crowd seating, pedestrian clearance and the motion of the boats and their passengers.
+
+### WebGL performance
+
+With Chrome installed and `playwright` available to Node, run [the WebGL checks](tests/webgl.mjs) from the repository root. They use a fresh browser profile, serve the game directly from disk and block external requests. Run one at a time.
+
+```sh
+node tests/webgl.mjs --check
+node tests/webgl.mjs --track mesa --minutes 15 --line
+node tests/webgl.mjs --track monza --minutes 15 --cockpit --rain --car 2
+node tests/webgl.mjs --track bahrain --minutes 15 --ai
+node tests/webgl.mjs --track monaco --minutes 15 --car 8 --map-detail performance
+node tests/webgl.mjs --track monaco --minutes 15 --car 8
+node tests/webgl.mjs --track monaco --minutes 15 --car 8 --rain --cockpit --ai --gpu
+node tests/webgl.mjs --track drift --minutes 33
+```
+
+`--check` compares [the original scenery and the optimized render](tests/scenery.mjs) pixel for pixel. It also compares [sun reflections](tests/sun-glints.mjs) with a full-screen scan and exercises [both resolution settings](tests/settings.mjs) at a simulated 20 FPS.
+
+The [timed drives](tests/endurance.mjs) use a 1920 × 1080 viewport, maximum graphics and Quality rivals. Monaco defaults to the full city at 2880 × 1620. Use `--map-detail performance` to test the other Monaco map at 1920 × 1080 with the same graphics and rival settings. The test logs frame times, stalls and resource counts every 30 seconds. It compares early and late windows and fails on unexpected quality changes or a sustained slowdown. A per-lap report highlights 200-metre sections that repeatedly run below 59 FPS. Drift keeps spinning on the pad to exercise smoke, skid buffers and the 15-minute replay rollover. See [playtest results](PLAYTEST.md) for measurements and limitations.
+
+After the drive, `pausedFps` measures browser callbacks for two seconds with rendering paused. The optional `--gpu` flag times every 30th frame with WebGL timer queries when available. The log shows `gpu: null` on unsupported devices. Leave it off for ordinary comparisons because queries can affect timings.
 
 [tests/analytics.mjs](tests/analytics.mjs) exports `analyticsTest(page)`. Pass a fresh blank Playwright page. It serves the game from disk, intercepts the tag and lobby connections, checks the default, saved opt-out and page-view configuration, then drives with the tag blocked.
 

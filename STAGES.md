@@ -39,7 +39,7 @@ Red Mesa pairs red and white panels with sandstone spires on the approach to sel
 
 [Ara Carrasco's DiRT Rally 2.0 materials](https://aracarrasco.artstation.com/projects/rRerG2) show how height, normals, roughness, blending masks and decals help gravel sit in the terrain. [WRC 7 level design](https://www.gamedeveloper.com/design/racing-level-design-the-rally-case) uses road undulations to vary the path. [MudRunner's developers](https://www.gamedeveloper.com/programming/mud-and-water-of-spintires-mudrunner) describe depth data for ground deformation. These are technique references. All new road tiles, geometry, signs, scenery and silhouettes are generated here from original code.
 
-* Performance samples prelit, mipmapped color. Adaptive adds near-camera height parallax and up to 1,320 instanced stones, falling back under load.
+* Performance samples prelit, mipmapped color. Standard adds near-camera height parallax and up to 1,320 instanced stones.
 * Max Max Max keeps parallax and up to 2,640 stones in one instanced draw. Swept wheel positions kick stones, which hop, rotate and settle. The stone bed recycles over about 44 m.
 * Every graphics setting records the local car’s tire paths on Red Mesa, Kelo Forest and Bahrain’s sandy runoff. The newest segment follows the tire for at least half a metre before the next begins. Up to 64 batches of 512 segments retain roughly 4 km of continuous four-wheel tracks or more. Distant batches come back into view as you approach. Restarting clears the tracks. Changing quality preserves them and replay hides them until driving resumes.
 * The early wheel marks stacked bright ridges from both axles. Revised marks use broken highlights, changing width, offset tread phases, independently varying sides and translucent compaction. A straight rolling pass raises the edges about 5–10 mm. More slip builds a little more material. In isolated software renders the paths read as scuffed strips at chase height, with gravel still visible through them at road level.
@@ -49,7 +49,7 @@ Red Mesa pairs red and white panels with sandstone spires on the approach to sel
 * Keep the stable IDs `mesa` and `kelo`. Add future entries to `tracks.js` and register their layouts in `layout.js`. Chooser sections and shortcuts use the first occurrence of each group. The stream selector uses the same registry. Its existing vehicle limit remains separate.
 * The optional car spec `surfaceGrip` object maps `dirt` and `snow` to tire multipliers. Each defaults to 1. Suspension, AI and the suggested driving line share `tireGrip`. The STI gains grip on snow and the Raptor on both surfaces. Circuit traps still use `gravelBite` separately.
 * Dry stage tires throw red dust and grains on dirt or pale powder on snow. Rain adds mist. Stage tire contacts omit absolute height, so the plume follows the road tangent. Only loaded wheels press tracks into the snow or push gravel aside.
-* In **Driving settings → Display**, Adaptive is the default. Performance limits gravel detail. Max Max Max adds wheel-displaced stones on Red Mesa. The pixel budget still adapts independently. Shadows use the stage lighting and the road, paint and bank geometry.
+* In **Driving settings → Display**, Standard is the default. Performance limits gravel detail. Max Max Max adds wheel-displaced stones on Red Mesa. Only enabling **Dynamic resolution** lets the game reduce resolution and some effects under load. Shadows use the stage lighting and the road, paint and bank geometry.
 
 ## Checks and remaining work
 

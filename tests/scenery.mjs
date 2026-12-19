@@ -1,0 +1,194 @@
+import assert from 'node:assert/strict'
+import {tracks} from '../tracks.js'
+
+// Fresh Playwright page at the default garage. Retain the four original
+// vertices per quad only for this test. Both versions share the same
+// textures, lighting and frozen camera, including the rear and wet views.
+export async function sceneryTest(page,{city=false}={}){
+  await page.waitForSelector('#drive',{timeout:60000})
+  await page.evaluate(async()=>{
+    const {Batch}=await import('./scenery.js')
+    const {Float32BufferAttribute,BufferAttribute,Scene}=await import('three')
+    const build=Batch.prototype.buildMeshes
+    const pairs=window.sceneryPairs=new WeakMap()
+    Batch.prototype.buildMeshes=function(scene,buffers,...options){
+      const root=build.call(this,scene,buffers,...options)
+      const remap=new Uint32Array(this.pos.length/3)
+      for(let i=0;i<remap.length;i++)remap[i]=i
+      const part=this.parts&&new BufferAttribute(this.parts.ids,1)
+      if(part)part.name=this.parts.name
+      const raw=build.call(this,new Scene(),{
+        position:new Float32BufferAttribute(this.pos,3),
+        color:new Float32BufferAttribute(this.col,3),
+        tex:new Float32BufferAttribute(this.uv,2),remap,part,
+      },...options)
+      const tiles=[]
+      raw.traverse(mesh=>tiles.push(mesh.geometry))
+      let i=0
+      root.traverse(({geometry:packed})=>{
+        const original=tiles[i++]
+        if(original.index.count!==packed.index.count)throw Error('Changed scenery index count')
+        const pair={original,packed,tinted:!!buffers.color}
+        pairs.set(original,pair)
+        pairs.set(packed,pair)
+        packed.addEventListener('dispose',()=>original.dispose())
+      })
+      if(tiles.length!==i)throw Error('Changed scenery tile count')
+      return root
+    }
+  })
+  if(city){
+    await page.click('#chooseTrack')
+    await page.click('[data-circuit="monaco"]')
+    await page.click('[data-detail="max"]')
+    await page.waitForSelector('#drive',{timeout:60000})
+  }
+  await page.evaluate(async()=>{
+    const {Driving}=await import('./driving.js')
+    const step=Driving.prototype.step
+    Driving.prototype.step=function(){
+      window.sceneryGame=this
+      Driving.prototype.step=step
+    }
+  })
+  await page.click('#drive')
+  await page.waitForFunction(()=>window.sceneryGame)
+  const results=[]
+  // Rebuild the initial garage layout too, after installing the reference.
+  const courses=city?['monaco']:['drift',...tracks.map(t=>t.id)]
+  for(const id of courses){
+    const result=await page.evaluate(id=>{
+      const game=window.sceneryGame
+      // A full city is loaded by the garage on its own page. Calling
+      // changeTrack without the optional map would swap it for Performance.
+      if(game.world.track.id!==id)game.changeTrack(id)
+      const {world,car,trial}=game,{renderer,track,camera,rear}=world
+      const prefs=JSON.parse(localStorage.getItem('apex.prefs.2'))
+      const gl=renderer.getContext(),info=renderer.info
+      const {render}=renderer,autoReset=info.autoReset
+      const pairs=window.sceneryPairs
+      let full,water,mirrored,time=10000
+      Object.defineProperty(performance,'now',{configurable:true,value:()=>time})
+      info.autoReset=false
+      // Moorings enlarge the sphere after the shared tiles are built.
+      world.scene.traverse(mesh=>{
+        const pair=pairs.get(mesh.geometry)
+        if(pair)pair.original.boundingSphere=pair.packed.boundingSphere
+      })
+      renderer.render=function(scene,cam){
+        scene.traverse(mesh=>{
+          const pair=pairs.get(mesh.geometry)
+          if(!pair)return
+          mesh.geometry=full?pair.original:pair.packed
+          const mat=mesh.material
+          if(pair.packed.attributes.color?.palette&&!!mat.defines.SCENERY_PALETTE===full){
+            if(full)delete mat.defines.SCENERY_PALETTE
+            else mat.defines.SCENERY_PALETTE=1
+            mat.needsUpdate=true
+          }
+          const colors=full||pair.tinted
+          if(mat.vertexColors!==colors){
+            mat.vertexColors=colors
+            mat.needsUpdate=true
+          }
+        })
+        const before=scene.onBeforeRender
+        if(scene===track.reflected)water=renderer.getRenderTarget()
+        if(renderer.getRenderTarget()===rear.target)mirrored=true
+        if(full)scene.onBeforeRender=function(...args){
+          before.apply(this,args)
+          scene.traverse(o=>{
+            if(pairs.has(o.geometry)&&Array.isArray(o.material))
+              o.geometry.groups=[{start:0,count:o.geometry.index.count,materialIndex:0}]
+          })
+        }
+        try{render.call(this,scene,cam)}
+        finally{scene.onBeforeRender=before}
+      }
+      function read(target){
+        const w=target.width,h=target.height,p=new Uint8Array(w*h*4)
+        if(target===renderer.domElement)gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,p)
+        else renderer.readRenderTargetPixels(target,0,0,w,h,p)
+        return p
+      }
+      function draw(all,rain){
+        full=all
+        water=null
+        mirrored=false
+        info.reset()
+        track.setWet(rain)
+        rear.invalidate()
+        time=10000
+        // Full Monaco normally skips the mirror outside the cockpit.
+        // Force a fresh rear view for every comparison, even in chase.
+        rear.update(renderer,world,game.view,game.pose.car,0,game.cockpit||track.mapDetail==='max')
+        if(!mirrored)throw Error('Missing rear view at '+id)
+        time+=50
+        game.render(camera)
+        const images=[renderer.domElement,rear.target]
+        if(rain&&!track.surface){
+          if(!water)throw Error('Missing wet-road reflection')
+          images.push(water)
+        }
+        return {triangles:info.render.triangles,calls:info.render.calls,images:images.map(read)}
+      }
+      const result={id,full:0,culled:0,fullCalls:0,culledCalls:0,images:0,pixels:0}
+      if(id==='monaco')result.detail=track.mapDetail
+      for(const key of ['original','packed']){
+        const seen=new Set()
+        let size=0
+        world.scene.traverse(mesh=>{
+          const g=pairs.get(mesh.geometry)?.[key]
+          if(!g)return
+          for(const attr of [g.index,...Object.values(g.attributes)]){
+            if(seen.has(attr))continue
+            size+=attr.array.byteLength+(attr.palette?.image.data.byteLength??0)
+            seen.add(attr)
+          }
+        })
+        result[key]=size
+      }
+      try{
+        for(const [angle,fraction,rain] of [
+          ['chase',0,false],['cockpit',.27,true],['high',.51,true],['hood',.89,false],
+          ['high',.045,false],['chase',.985,true],['hood',.789,true],['cockpit',.093,false],
+          ['chase',.333,false],['cockpit',.67,true],['high',.823,true],['hood',.535,false],
+        ]){
+          game.start({...prefs,camera:angle,rain},{warmup:true})
+          const p=track.sample(track.length*fraction)
+          car.reset(p.x,p.z,p.yaw)
+          trial.road=track.locate(car.x,car.z)
+          trial.sampleTires()
+          game.ride.followYaw=car.yaw
+          game.pose.capture(car,game.ride)
+          game.step(0,{})
+          // The full city mirror samples the preceding main view's wet
+          // reflection. Prime that texture at this pose for both draws.
+          if(track.mapDetail==='max')draw(true,rain)
+          const a=draw(true,rain),b=draw(false,rain)
+          result.full+=a.triangles
+          result.culled+=b.triangles
+          result.fullCalls+=a.calls
+          result.culledCalls+=b.calls
+          for(let i=0;i<a.images.length;i++){
+            const left=a.images[i],right=b.images[i]
+            if(!left.every((value,j)=>value===right[j]))
+              throw Error(id+' '+angle+' at '+fraction+' changed pixels in pass '+i)
+            result.pixels+=left.length/4
+            result.images++
+          }
+          if(gl.isContextLost()||gl.getError()!==gl.NO_ERROR)throw Error('WebGL error')
+        }
+        return result
+      }finally{
+        delete performance.now
+        renderer.render=render
+        info.autoReset=autoReset
+      }
+    },id)
+    assert.ok(result.packed>0&&result.packed<result.original,id+' must use smaller buffers')
+    assert.ok(result.culled<result.full,id+' must skip some work')
+    results.push(result)
+  }
+  return results
+}

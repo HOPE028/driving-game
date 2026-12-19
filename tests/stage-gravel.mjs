@@ -31,14 +31,34 @@ export async function stageGravelTest(page) {
     update(-3, 'max', true)
     const high = stones.count
     const pos = stones.instanceMatrix.array, before = pos.slice()
+    // Emulate GPU updates. Applying only the advertised subranges must be
+    // identical to uploading every stone, even when the grid wraps.
+    const uploads = [stones.instanceMatrix, stones.instanceColor].map(attr => {
+      attr.clearUpdateRanges()
+      const copy = attr.array.slice()
+      let version = attr.version
+      return () => {
+        let sent = 0
+        if (attr.version !== version) {
+          for (const {start, count} of attr.updateRanges) {
+            copy.set(attr.array.subarray(start, start + count), start)
+            sent += count
+          }
+          version = attr.version
+          attr.clearUpdateRanges()
+        }
+        return sent < copy.length && copy.every((v, i) => v === attr.array[i])
+      }
+    })
     // Follow only the stones near the wheel paths so a recycled cell
     // cannot be mistaken for motion. Sweep through the start/finish line.
     const near = []
     for (let i = 12; i < pos.length; i += 16)
       if (Math.abs(pos[i]) < 1.2 && Math.abs(pos[i+2]) < 3) near.push(i)
-    let lift = 0
+    let lift = 0, partialUploads = true
     for (let i = 1; i <= 18; i++) {
       update(-3 + i/3, 'max', true)
+      for (const upload of uploads) if (!upload()) partialUploads = false
       for (const j of near) lift = Math.max(lift, pos[j+1] - before[j+1])
     }
     const rut = scene.getObjectByName('Displaced dirt')
@@ -57,6 +77,9 @@ export async function stageGravelTest(page) {
       Math.abs(pos[i+1] - before[i+1]) < .001).length
     const stopped = tread === rut.geometry.drawRange.count
     const geo = rut.geometry
+    const pending = [vertices, geo.attributes.uv].every(attr =>
+      attr.updateRanges.length === 1 && attr.updateRanges[0].start === 0 &&
+      attr.updateRanges[0].count === tread/30 * 12 * attr.itemSize)
     // Follow the whole stage, including a change in graphics settings.
     // Leave the first print at the grid and check it on the next pass.
     const first = vertices.array.slice(0,36)
@@ -140,7 +163,7 @@ export async function stageGravelTest(page) {
     onSnow(20,'adaptive')
     const snowReset = !snow.visible && !snow.geometry.drawRange.count
     snowBed.dispose()
-    return {light, regular, economy, high, lift, settled, tread, ridge, difference, stopped, bounded, clean, airborne,
+    return {light, regular, economy, high, partialUploads, pending, lift, settled, tread, ridge, difference, stopped, bounded, clean, airborne,
       adaptive, culled, lap, replay, restored, spin, reverse, paved, split, gap,
       packed, blue, snowOnly, snowReplay, snowReset, disposed: !scene.children.length}
   })

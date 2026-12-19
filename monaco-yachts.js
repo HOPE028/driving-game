@@ -67,20 +67,30 @@ export function moorings(){
       `)
     }
   }
+  // Label original corners before packing. Two boats can touch at
+  // their moorings and still move independently in the swell.
+  function identify(b){
+    const Ids=boats.length<=255?Uint8Array:Uint16Array
+    for(const [i,key] of parts.entries()){
+      if(!b[key])continue
+      const ids=new Ids(b[key].pos.length/3)
+      for(const {craft,ranges} of boats)ids.fill(craft,...ranges[i])
+      b[key].parts={name:'craft',ids}
+      // The same metre of clearance protects both tiles and the smaller
+      // sections inside them. Peak travel including roll is under 71 cm.
+      b[key].mat.userData.motionMargin=1
+    }
+  }
   function prepare(meshes,crowd){
     const data=new Float32Array(16*(boats.length+1))
     poses=new T.DataTexture(data,4,boats.length+1,T.RGBAFormat,T.FloatType)
     for(let i=0;i<=boats.length;i++)matrix.identity().toArray(data,16*i)
     poses.needsUpdate=true
-    for(const [i,key] of parts.entries()){
+    for(const key of parts){
       const mesh=meshes[key]
       if(!mesh)continue
-      const ids=new Uint8Array(mesh.geometry.attributes.position.count)
-      for(const {craft,ranges} of boats)ids.fill(craft,...ranges[i])
-      const attr=new T.BufferAttribute(ids,1)
       mesh.traverse(tile=>{
-        tile.geometry.setAttribute('craft',attr)
-        tile.geometry.boundingSphere.radius+=1
+        tile.geometry.boundingSphere.radius+=mesh.material.userData.motionMargin
       })
       animate(mesh.material)
     }
@@ -104,7 +114,7 @@ export function moorings(){
     }
     poses.needsUpdate=true
   }
-  return {place,prepare,update,shelter,dispose(){poses?.dispose()}}
+  return {place,identify,prepare,update,shelter,dispose(){poses?.dispose()}}
 }
 
 // Local metres, bow towards -Z. Keep the large shapes in the reflection

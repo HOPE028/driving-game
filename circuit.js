@@ -9,11 +9,12 @@ import { plantCircuit } from './vegetation.js';
 import { landmarks } from './landmarks.js';
 import { sunDirection } from './effects.js';
 import {
-  Batch, randomSequence, groundTexture, groundRelief, paintDetail, rubberTexture,
+  Batch, shareColors, randomSequence, groundTexture, groundRelief, paintDetail, rubberTexture,
   wallTexture, fenceTexture, treesTexture, graphics, canopyShadow,
 } from './scenery.js';
 import { createShadowGround } from './shadow-ground.js';
 import { bindWeather } from './wet-weather.js';
+import { cullScenery } from './scenery-culling.js';
 
 const sides = [-1,1];
 // Baked light on the toe, rising face, crown and outer face of each kerb.
@@ -626,8 +627,15 @@ export function createCircuit(scene,id='tsukuba',variant=null) {
   }
   const weather=bindWeather(scene,meshes,track.surface);
   streets?.prepare?.(meshes,weather.reflected);
+  // Install after the surface shaders. The lighter harbour map reuses
+  // its quay geometry with a separate mirror material that reads RGB.
+  for(const [key,mesh] of Object.entries(meshes)){
+    if(map || key!=='quay')shareColors(mesh);
+  }
+  const removeCulling=cullScenery(scene,Object.values(meshes));
   const gravelBed=track.surface||id==='bahrain' ? movingGravel(scene,track,batches.detail,shadowGround) : null;
   return {...track,...weather,mapDetail:map?'max':'performance',streets,gravelBed,occluders:batches.occluders,shadowGround,sunDirection:batches.sun,dispose(){
+    removeCulling();
     streets?.dispose();
     gravelBed?.dispose();
     weather.dispose();

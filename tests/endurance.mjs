@@ -1,93 +1,343 @@
-// Playwright harness for a fresh Chromium page, already at the game URL.
-// Keep only one sample window. Profiling must not grow with the lap count.
+// Fresh Chromium page at the garage. Keep one window of individual
+// intervals, then retain only aggregate values for the rest of the drive.
 import assert from 'node:assert/strict'
+import {monitorEventLoopDelay} from 'node:perf_hooks'
 
-export async function endurance(page,{car=0,trackId='tsukuba',rain=false,windows=12,seconds=30,offline=false,output}={}){
-  await page.waitForSelector('#drive',{timeout:60000})
-  await page.click('#chooseTrack')
-  await page.click('[data-circuit="'+trackId+'"]')
-  await page.waitForSelector('#drive',{timeout:60000})
+function median(values){
+  values.sort((a,b)=>a-b)
+  const i=Math.floor(values.length/2)
+  return (values[i]+values[values.length-1-i])/2
+}
+
+// A difficult corner can fall in a different time window on every lap.
+// Only flag a section if the slowdown repeats on multiple complete laps.
+export function lapReport(sections,currentLap){
+  const laps=[],byDistance=new Map()
+  for(const {lap,start,frames,ms,stalls,work} of sections){
+    if(lap>=currentLap)continue
+    const row=laps[lap-1]??={lap,frames:0,ms:0,stalls:0}
+    row.frames+=frames
+    row.ms+=ms
+    row.stalls+=stalls
+    if(!byDistance.has(start))byDistance.set(start,[])
+    byDistance.get(start).push({fps:frames*1000/ms,work:work/frames})
+  }
+  const recurring=[]
+  for(const [start,samples] of byDistance){
+    const slow=samples.filter(r=>r.fps<59).length
+    if(slow<2||slow<samples.length/2)continue
+    recurring.push({start,slowLaps:slow,laps:samples.length,
+      medianFps:+median(samples.map(r=>r.fps)).toFixed(2),
+      medianWorkMs:+median(samples.map(r=>r.work)).toFixed(2)})
+  }
+  recurring.sort((a,b)=>a.medianFps-b.medianFps)
+  return {laps:laps.map(({lap,frames,ms,stalls})=>({lap,fps:+(frames*1000/ms).toFixed(2),stalls})),
+    slowSections:recurring.slice(0,3)}
+}
+
+// Use elapsed time, since a busy browser can delay a sampling callback.
+// A stable but consistently slow drive still needs to show up in the log.
+export function driveSummary(samples){
+  const seconds=samples.at(-1).s
+  const frames=samples.reduce((n,r)=>n+r.frames,0)
+  const stalls=samples.reduce((n,r)=>n+r.stalls,0)
+  const slowest=samples.reduce((a,b)=>a.fps<b.fps?a:b)
+  const longest=samples.reduce((a,b)=>a.worst>b.worst?a:b)
+  return {seconds,frames,fps:+(frames/seconds).toFixed(2),stalls,
+    percentOver30ms:+(100*stalls/frames).toFixed(3),
+    slowestWindow:{end:slowest.s,fps:slowest.fps},
+    worst:longest.worst,worstAt:longest.worstAt}
+}
+
+// Compare multiple windows to avoid treating one shader warmup or a single
+// dropped frame as a trend. Still report the worst interval independently.
+export function compareWindows(samples){
+  const size=Math.floor(samples.length/3)
+  if(size<2)return null
+  function summarize(rows){
+    const middle=key=>median(rows.map(r=>r[key]))
+    const frames=rows.reduce((sum,r)=>sum+r.frames,0)
+    const stalls=rows.reduce((sum,r)=>sum+r.stalls,0)
+    return {fps:middle('fps'),p95:middle('p95'),p99:middle('p99'),stallRate:stalls/frames}
+  }
+  const first=summarize(samples.slice(0,size)),last=summarize(samples.slice(-size))
+  // A browser can switch cadence within the first third of a long
+  // drive. The two medians would then agree on the slower rate. Report
+  // runs at least 10% below the opening two minutes, even after recovery.
+  const drops=[]
+  if(samples.length>=8){
+    const reference=median(samples.slice(0,4).map(r=>r.fps))
+    let start=4
+    for(let i=4;i<=samples.length;i++){
+      if(i<samples.length&&samples[i].fps<reference*.9)continue
+      if(i-start>=4)drops.push({from:samples[start-1].s,to:samples[i-1].s,
+        reference,fps:median(samples.slice(start,i).map(r=>r.fps)),ongoing:i===samples.length})
+      start=i+1
+    }
+  }
+  const degraded=drops.some(r=>r.ongoing)||last.fps<.95*first.fps||last.p95>first.p95*1.2||
+    last.p99>first.p99*1.3||last.stallRate>first.stallRate+.01
+  return {first,last,drops,degraded}
+}
+
+export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',rain=false,ai=false,windows=12,seconds=30,offline=false,gpu=false,output}={}){
+  const drift=trackId==='drift'
+  assert.ok(!drift||!ai,'Drift is a solo mode')
+  const ready=()=>page.waitForSelector('#drive',{timeout:60000})
+  await ready()
+  if(!drift){
+    await page.click('#chooseTrack')
+    await page.click('[data-circuit="'+trackId+'"]')
+    if(trackId==='monaco')await page.click('[data-detail="'+mapDetail+'"]')
+    await ready()
+  }
   if(car){
     await page.click('#cars')
     await page.locator('#carOptions [data-car]').nth(car).click()
-    await page.waitForSelector('#drive',{timeout:60000})
+    await ready()
   }
   assert.equal(await page.getAttribute('#cars','value'),String(car))
   if(rain)await page.click('#weather')
+  if(ai){
+    await page.click('#aiRace')
+    await page.fill('#aiLaps','99')
+  }
   const client=await page.context().newCDPSession(page)
-  if(offline)await page.context().setOffline(true)
-  let requests=0
-  const request=()=>requests++
-  page.on('request',request)
-  await page.evaluate(async()=>{
+  await page.evaluate(async gpu=>{
     const {Driving}=await import('./driving.js')
-    const step=Driving.prototype.step
-    let lastTicks=-12,keys={},start,prevTime,triangles=0,calls=0,info,lap
-    const frameTimes=[]
-    window.readSample=()=>{
+    const {BufferGeometry}=await import('three')
+    const {controls,stageDriver}=await import('./tests/lap-driver.js')
+    const {forestDriver}=await import('./tests/eifel-drive.mjs')
+    const {step,render}=Driving.prototype,canvas=document.querySelector('#view')
+    let first,start,prevTime,triangles=0,calls=0,info,scene,lap
+    let width,height,economy,layout,detail,graphics,rivalDetail
+    let changed=0,ghost=0,distance=0,damage=0,invalid=false
+    let worst=0,worstAt,donuts,replayClips=0,recorded
+    const frameTimes=[],workTimes=[],laps=[]
+    // Three assigns consecutive geometry IDs. Count constructions between
+    // samples independently of first uploads, excluding these empty probes.
+    // A slightly different racing line can reveal an already built crowd
+    // section or tree for the first time several laps into Monaco.
+    const firstId=new BufferGeometry().id
+    let probes=0
+    // Optional diagnostics only. Sample one frame in 30 and read each
+    // query on a later frame, without waiting for GPU completion.
+    const gl=gpu&&canvas.getContext('webgl2')
+    let timer=gl&&gl.getExtension('EXT_disjoint_timer_query_webgl2')
+    const pending=[],durations=[]
+    let counter=0,query
+    function beginTimer(){
+      if(gl.getParameter(timer.GPU_DISJOINT_EXT)){
+        for(const q of pending)gl.deleteQuery(q)
+        pending.length=0
+      }
+      while(pending.length&&gl.getQueryParameter(pending[0],gl.QUERY_RESULT_AVAILABLE)){
+        const q=pending.shift()
+        durations.push(gl.getQueryParameter(q,gl.QUERY_RESULT)/1e6)
+        gl.deleteQuery(q)
+      }
+      if(pending.length>=4)return
+      query=gl.createQuery()
+      gl.beginQuery(timer.TIME_ELAPSED_EXT,query)
+    }
+    window.readSections=()=>laps.flatMap(sections=>Object.values(sections))
+    let work=0
+    Driving.prototype.render=function(...args){
+      const result=render.apply(this,args)
+      if(query){
+        gl.endQuery(timer.TIME_ELAPSED_EXT)
+        pending.push(query)
+        query=null
+      }
+      // Wall time from simulation entry through WebGL submission. This
+      // excludes the HUD and any subsequent GPU or browser scheduling.
+      work=performance.now()-prevTime
+      return result
+    }
+    window.readSample=last=>{
+      const frames=frameTimes.length
+      if(!frames)throw Error('The game produced no frames in this sample')
       frameTimes.sort((a,b)=>a-b)
-      const frames=frameTimes.length,now=performance.now()
-      const stats={lap,fps:+(1000*frames/(now-start)).toFixed(2),
-        p95:+frameTimes[Math.floor(frames*.95)].toFixed(2),
-        stalls:frameTimes.filter(dt=>dt>30).length,width:document.querySelector('#view').width,
+      workTimes.sort((a,b)=>a-b)
+      const percentile=(p,list=frameTimes)=>+list[Math.ceil(frames*p)-1].toFixed(2)
+      const prints=scene.children.filter(o=>o.name==='Displaced dirt'||o.name==='Compressed snow').length
+      probes++
+      const created=new BufferGeometry().id-firstId-probes
+      const stats={s:+((prevTime-first)/1000).toFixed(2),lap,distance,damage,invalid,frames,
+        fps:+(1000*frames/(prevTime-start)).toFixed(2),
+        p95:percentile(.95),p99:percentile(.99),workP95:percentile(.95,workTimes),worst:percentile(1),worstAt,
+        stalls:frameTimes.filter(dt=>dt>30).length,width,height,economy,changed,ghost,
         triangles:Math.round(triangles/frames),calls:Math.round(calls/frames),
-        programs:info.programs.length,...info.memory}
-      frameTimes.length=triangles=calls=0
-      start=now
+        layout,detail,graphics,rivalDetail,prints,created,programs:info.programs.length,...info.memory}
+      if(donuts!==undefined)Object.assign(stats,{donuts,replayClips,recorded})
+      if(gpu){
+        durations.sort((a,b)=>a-b)
+        stats.gpu=timer?{samples:durations.length,medianMs:durations[durations.length>>1],
+          p95Ms:durations[Math.ceil(durations.length*.95)-1]}:null
+        durations.length=0
+        if(last){
+          timer=null
+          for(const q of pending)gl.deleteQuery(q)
+          pending.length=0
+        }
+      }
+      frameTimes.length=workTimes.length=triangles=calls=changed=ghost=worst=0
+      start=prevTime
       return stats
     }
-    Driving.prototype.step=function(dt){
-      const {car:c,trial:t,world}=this,track=t.track
-      const s=t.road.s,now=performance.now()
+    // A slow render can span several physics ticks. Keep the test driver's
+    // steering cadence independent of those stalls so repeated laps exercise
+    // the same turns. Only the player's keys are supplied by this test.
+    function drive(trial){
+      const {car,track,beginStep}=trial
+      // Use the more frequent steering corrections on Bahrain too. Its
+      // tight switchbacks otherwise send the driver into the sand.
+      const technical=(track.id==='eifel'||track.id==='bahrain')&&forestDriver(track,car.wetness)
+      const stage=track.surface&&stageDriver(track,car.wetness)
+      // Shorter corrections keep repeated jump landings on course.
+      const interval=stage?4:12
+      let tick=0,keys={steer:1,throttle:1}
+      trial.beginStep=function(){
+        if(technical)keys=technical(trial)
+        else if(!trial.drift&&tick%interval===0)keys=stage?stage(trial):
+          controls(track,car.x,car.z,car.yaw,car.speed,trial.road.s,car.wetness,car.spec)
+        tick++
+        return beginStep.call(trial,keys)
+      }
+    }
+    Driving.prototype.step=function(dt,input){
+      const {car:c,trial:t,world}=this
+      const now=performance.now()
       if(!info){
         info=world.renderer.info
+        scene=world.scene
         info.autoReset=false
-        prevTime=start=now
-      }
-      frameTimes.push(now-prevTime)
-      prevTime=now
-      calls+=info.render.calls
-      triangles+=info.render.triangles
-      info.reset()
-      const ticks=t.approachTicks??t.ticks
-      if(ticks>=lastTicks+10||ticks<lastTicks){
-        lastTicks=ticks
-        const aim=track.sample(s+4+c.speed*.65)
-        const error=Math.sin(Math.atan2(c.x-aim.x,c.z-aim.z)-c.yaw)
-        let target=c.wetness&&track.length>5000?50:80
-        for(let a=0;a<=(track.length>5000?520:250);a+=5){
-          const turn=track.sample(s+a+2.5).yaw-track.sample(s+a-2.5).yaw
-          target=Math.min(target,Math.sqrt((c.wetness?5.5:7.6)/Math.max(.001,Math.abs(Math.sin(turn))/5)
-            +(c.wetness?10:13)*Math.max(0,a-9)))
+        width=canvas.width;height=canvas.height;economy=world.economy
+        layout=world.track.id;detail=world.track.mapDetail
+        graphics=this.graphics;rivalDetail=this.rivalDetail
+        first=start=now
+        drive(t)
+      }else{
+        const interval=now-prevTime
+        frameTimes.push(interval)
+        workTimes.push(work)
+        if(!t.drift&&t.approachTicks===null){
+          const sections=laps[lap]??={}
+          const start=200*Math.floor(t.road.s/200)
+          const row=sections[start]??={lap,start,frames:0,ms:0,stalls:0,work:0}
+          row.frames++
+          row.ms+=interval
+          row.work+=work
+          if(interval>30)row.stalls++
         }
-        keys={throttle:+(c.speed<target-.8),brake:+(c.speed>target+.8),steer:Math.abs(error)<.027?0:Math.sign(error)}
+        if(interval>worst){
+          worst=interval
+          worstAt={s:+((now-first)/1000).toFixed(2),lap,metres:Math.round(t.road.s),
+            calls:info.render.calls,workMs:+work.toFixed(2)}
+        }
+        calls+=info.render.calls
+        triangles+=info.render.triangles
+        if(this.ghost.group.visible)ghost++
       }
-      step.call(this,dt,keys)
+      if(canvas.width!==width||canvas.height!==height||world.economy!==economy||
+        world.track.id!==layout||world.track.mapDetail!==detail||
+        this.graphics!==graphics||this.rivalDetail!==rivalDetail)changed++
+      prevTime=now
+      info.reset()
+      if(timer&&counter++%30===0)beginTimer()
+      const ticks=t.approachTicks??t.ticks
+      step.call(this,dt,input)
+      if(t.drift){
+        donuts=t.drift.donuts
+        if(t.ticks<ticks)replayClips++
+        recorded=t.frames.length/3
+      }
       lap=t.lap
+      distance=Math.round(t.raceDistance)
+      damage=c.damage
+      invalid=t.hadInvalidLap||t.invalid
     }
-  })
+  },gpu)
   const samples=[]
+  // Also time a low-frequency timer outside Chrome. A large delay here
+  // identifies interruptions that extend beyond the game's render loop.
+  const period=250,delay=monitorEventLoopDelay({resolution:period})
+  let requests=0
+  const request=()=>requests++
   try{
-    await page.click('#drive')
+    if(offline)await page.context().setOffline(true)
+    page.on('request',request)
+    await page.click(drift?'#drift':ai?'#aiStart':'#drive')
+    delay.enable()
     for(let i=0;i<windows;i++){
       await page.waitForTimeout(seconds*1000)
-      const stats=await page.evaluate(()=>window.readSample())
+      const stats=await page.evaluate(last=>window.readSample(last),i===windows-1)
+      const timerLagMs=+Math.max(0,delay.max/1e6-period).toFixed(1)
+      delay.reset()
       const heap=await client.send('Runtime.getHeapUsage')
       const {nodes,jsEventListeners}=await client.send('Memory.getDOMCounters')
-      const row={s:(i+1)*seconds,...stats,heapMiB:+(heap.usedSize/1048576).toFixed(1),
+      const row={...stats,timerLagMs,heapMiB:+(heap.usedSize/1048576).toFixed(1),
         buffersMiB:+(heap.backingStorageSize/1048576).toFixed(1),nodes,jsEventListeners,requests}
       console.log(JSON.stringify(row))
       samples.push(row)
       if(output&&(i===0||i===windows-1))await page.screenshot({path:output+'-'+row.s+'.png'})
     }
+    console.log(JSON.stringify(driveSummary(samples)))
+    if(!drift){
+      const sections=await page.evaluate(()=>window.readSections())
+      console.log(JSON.stringify(lapReport(sections,samples.at(-1).lap)))
+    }
+    const trend=compareWindows(samples)
+    if(trend)console.log(JSON.stringify(trend))
+    // Compare with requestAnimationFrame on the same page while the car,
+    // track and effects remain loaded but no frames are being rendered.
+    await page.keyboard.press('Escape')
+    await page.waitForSelector('#pausePanel')
+    const pausedFps=await page.evaluate(async()=>{
+      const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve))
+      for(let i=0;i<5;i++)await frame()
+      const begin=await frame()
+      let now=begin,count=0
+      while(now-begin<2000){now=await frame();count++}
+      return +(count*1000/(now-begin)).toFixed(2)
+    })
+    console.log(JSON.stringify({pausedFps}))
+    // Querying the context can stall the driver. Check once after timing.
+    const healthy=await page.evaluate(()=>{
+      const gl=document.querySelector('#view').getContext('webgl2')
+      return !gl.isContextLost()&&gl.getError()===gl.NO_ERROR
+    })
+    assert.ok(healthy,'WebGL error or lost context during the drive')
     assert.equal(requests,0)
-    assert.ok(samples.at(-1).lap>=Math.max(1,Math.floor(windows*seconds/(trackId==='tsukuba'?120:240))),'Completed timed laps')
-    // A new ghost can compile a depth and color program. Listener totals
-    // include temporary audio sources and are sampled for comparison only.
-    for(const field of ['programs','textures','geometries'])
+    assert.ok(samples.every(row=>!row.changed),'Resolution or detail changed during the drive')
+    if(drift){
+      assert.ok(samples.at(-1).donuts>samples[0].donuts,'Continued drifting')
+      assert.ok(samples.every(r=>r.recorded<=9001),'Replay recording is bounded')
+      assert.ok(samples.at(-1).replayClips>=Math.floor((windows*seconds-30)/900),'Rotated the replay')
+    }else{
+      const lapLimit=trackId==='tsukuba'?120:trackId==='eifel'?540:270
+      assert.ok(samples.at(-1).lap>=1+Math.floor(windows*seconds/lapLimit),'Completed timed laps')
+    }
+    // The first ghost can add depth and color programs. Long layouts
+    // upload tiles on demand. Tire prints can also start late on a trip
+    // into the sandy runoff at Bahrain, so check their pool separately.
+    for(const field of ['programs','textures'])
       assert.ok(samples.at(-1)[field]<=samples[0][field]+2,'Stable '+field)
+    assert.ok(samples.every(row=>row.prints<=64),'Bounded tire print buffers')
+    const warm=['mesa','kelo','eifel','monaco'].includes(trackId)?2:1
+    const loaded=samples.find(row=>row.lap>=warm)
+    const permanent=row=>row.geometries-row.prints
+    if(loaded){
+      const last=samples.at(-1)
+      // Additional uploads without any new geometry must have come from
+      // the existing pool. Keep checking both counts for actual growth.
+      assert.ok(permanent(last)<=permanent(loaded)+2||last.created===loaded.created,
+        'Geometry allocations and GPU count both grew after warmup')
+    }
+    assert.ok(!trend?.degraded,'Late frame pacing degraded: '+JSON.stringify(trend))
     return samples
   }finally{
+    delay.disable()
     page.off('request',request)
     if(offline)await page.context().setOffline(false)
     await client.detach()

@@ -1,5 +1,117 @@
-import * as THREE from 'three';
+import * as THREE from './vendor/three.core.min.js';
 import { asphaltPixels, fieldPixels, fieldSize, fieldSpan, heightSpan, roadSize } from './surface-detail.js';
+
+// Keep four recent corners per bucket. Different faces of a building
+// often alternate between a few colors or UVs at the same position.
+// Verify every attribute before sharing a vertex across two quads.
+const buckets=8192,ways=4;
+function pack({pos,col,uv,mat,shaderInputs,parts}) {
+  const custom=shaderInputs || Object.hasOwn(mat,'onBeforeCompile');
+  const textured=mat.map || custom; // The observation wheel animates its UVs.
+  const tinted=custom || col.some(v=>v!==1);
+  // Preserve blend rounding on translucent strips and leave arbitrary
+  // animated vertices alone. Rigid parts carry a separate ID below.
+  const lookup=mat.transparent||mat.userData.vertexMotion?null:new Uint32Array(buckets*ways);
+  const remap=new Uint32Array(pos.length/3);
+  let count=0;
+  const same3=(a,i,j)=>a[i]===a[j] && a[i+1]===a[j+1] && a[i+2]===a[j+2];
+  vertex:for(let i=0;i<remap.length;i++){
+    if(!lookup){remap[i]=count++;continue}
+    const k=3*i;
+    const hash=pos[k]*997 ^ pos[k+1]*131 ^ pos[k+2]*733;
+    const slot=(hash & (buckets-1))*ways;
+    for(let n=slot;n<slot+ways;n++){
+      const j=lookup[n]-1;
+      if(j<0)break;
+      if(parts&&parts.ids[i]!==parts.ids[j])continue;
+      if(!same3(pos,k,j*3) || (tinted && !same3(col,k,j*3)))continue;
+      if(textured && (uv[2*i]!==uv[2*j] || uv[2*i+1]!==uv[2*j+1]))continue;
+      remap[i]=remap[j];
+      continue vertex;
+    }
+    for(let n=slot+ways-1;n>slot;n--)lookup[n]=lookup[n-1];
+    lookup[slot]=i+1;
+    remap[i]=count++;
+  }
+  // Unnormalized bytes reach the shader as the same floats. Monaco
+  // uses small negative UVs to mark illuminated windows and lamps.
+  let uvType=Float32Array;
+  if(textured){
+    if(uv.every(v=>Number.isInteger(v)&&v>=0&&v<=255))uvType=Uint8Array;
+    else if(uv.every(v=>Number.isInteger(v)&&v>=-128&&v<=127))uvType=Int8Array;
+  }
+  const attribute=(size,Type=Float32Array)=>new THREE.BufferAttribute(new Type(count*size),size);
+  const position=attribute(3),color=tinted&&attribute(3);
+  const tex=textured&&attribute(2,uvType);
+  const part=parts&&attribute(1,parts.ids.constructor);
+  if(part)part.name=parts.name;
+  for(let i=0,j=0;i<remap.length;i++){
+    if(remap[i]!==j)continue;
+    const k=i*3;
+    position.setXYZ(j,pos[k],pos[k+1],pos[k+2]);
+    if(part)part.setX(j,parts.ids[i]);
+    if(color)color.setXYZ(j,col[k],col[k+1],col[k+2]);
+    if(tex)tex.setXY(j,uv[2*i],uv[2*i+1]);
+    j++;
+  }
+  mat.vertexColors=tinted;
+  return {position,color,tex,remap,part};
+}
+
+// Many large batches repeat the same baked RGB triples on thousands of
+// faces. Index their original float bits, including values above white.
+// Leave small batches and high-variation surfaces on the ordinary path.
+export function shareColors(mesh) {
+  const {color}=mesh.geometry.attributes,mat=mesh.material;
+  if(!color || color.count<65536 || mat.transparent)return;
+  const data=color.array,bits=new Uint32Array(data.buffer,data.byteOffset,data.length);
+  const limit=Math.min(65536,Math.floor(color.count/4));
+  const slots=new Uint32Array(2**Math.ceil(Math.log2(limit*2)));
+  const mask=slots.length-1,entries=new Uint16Array(color.count);
+  let count=0;
+  for(let j=0;j<data.length;j+=3){
+    const hash=bits[j]^Math.imul(bits[j+1],0x9e3779b1)^Math.imul(bits[j+2],0x85ebca6b);
+    let i=(hash^(hash>>>16))&mask;
+    while(slots[i]){
+      const k=slots[i]-1;
+      if(bits[j]===bits[k]&&bits[j+1]===bits[k+1]&&bits[j+2]===bits[k+2])break;
+      i=(i+1)&mask;
+    }
+    if(slots[i])entries[j/3]=entries[(slots[i]-1)/3];
+    else{
+      if(count===limit)return;
+      slots[i]=j+1;
+      entries[j/3]=count++;
+    }
+  }
+  // Each row holds 256 exact colours. No filtering, quantization or
+  // extra draws. A vertex fetch replaces the three float components.
+  const height=Math.ceil(count/256),table=new Float32Array(256*height*4);
+  for(const slot of slots){
+    if(!slot)continue;
+    const j=slot-1,k=entries[j/3]*4;
+    table[k]=data[j];table[k+1]=data[j+1];table[k+2]=data[j+2];
+  }
+  const attr=new THREE.BufferAttribute(count<=256?new Uint8Array(entries):entries,1);
+  const palette=attr.palette=new THREE.DataTexture(table,256,height,THREE.RGBAFormat,THREE.FloatType);
+  palette.needsUpdate=true;
+  mesh.traverse(tile=>tile.geometry.setAttribute('color',attr));
+  const base=mat.onBeforeCompile,key=mat.customProgramCacheKey();
+  mat.defines={...mat.defines,SCENERY_PALETTE:1};
+  mat.customProgramCacheKey=()=>key;
+  mat.onBeforeCompile=(shader,renderer)=>{
+    base.call(mat,shader,renderer);
+    shader.uniforms.bakedTints={value:palette};
+    shader.vertexShader='uniform highp sampler2D bakedTints;\n'+shader.vertexShader.replace('#include <color_vertex>',`
+      #include <color_vertex>
+      #ifdef SCENERY_PALETTE
+        int entry=int(color.r);
+        vColor.rgb=texelFetch(bakedTints,ivec2(entry&255,entry>>8),0).rgb;
+      #endif
+    `);
+  };
+  mat.addEventListener('dispose',()=>palette.dispose());
+}
 
 // Static scenery with the same material is collected in a
 // single indexed mesh, with sun and ambient occlusion baked into vertex colors.
@@ -28,21 +140,28 @@ export class Batch {
 
   finish(scene, tiled=false, tileSize=440) {
     if (!this.idx.length) return;
-    const pos = new THREE.Float32BufferAttribute(this.pos,3);
-    const col = new THREE.Float32BufferAttribute(this.col,3);
-    const uv = new THREE.Float32BufferAttribute(this.uv,2);
+    const mesh=this.buildMeshes(scene,pack(this),tiled,tileSize);
+    // Animated scenery can retain references to the batch through its
+    // callbacks. Keep the packed attributes and release the build arrays.
+    this.pos.length=this.col.length=this.uv.length=this.idx.length=0;
+    this.parts=null;
+    return mesh;
+  }
+
+  buildMeshes(scene,{position:pos,color,tex,remap,part},tiled,tileSize) {
     let root;
     const meshFor = (indices,box) => {
       const geometry = new THREE.BufferGeometry();
       geometry.setAttribute('position',pos);
-      geometry.setAttribute('color',col);
-      geometry.setAttribute('uv',uv);
+      if(part)geometry.setAttribute(part.name,part);
+      if(color)geometry.setAttribute('color',color);
+      if(tex)geometry.setAttribute('uv',tex);
       geometry.setIndex(indices);
       if (box) geometry.boundingSphere=box.getBoundingSphere(new THREE.Sphere());
       else geometry.computeBoundingSphere();
       const mesh = new THREE.Mesh(geometry,this.mat);
       mesh.name = this.name;
-      mesh.matrixAutoUpdate = false;
+      mesh.matrixAutoUpdate = mesh.matrixWorldAutoUpdate = false;
       (root??scene).add(mesh);
       root??=mesh;
     };
@@ -51,18 +170,22 @@ export class Batch {
       // Only the indices are split. Tiles share GPU buffers and material.
       const cells=new Map(), v=new THREE.Vector3();
       for(let i=0;i<this.idx.length;i+=6){
-        const first=this.idx[i];
+        const first=remap[this.idx[i]];
         const key=Math.floor(pos.getX(first)/tileSize)+128*Math.floor(pos.getZ(first)/tileSize);
         if(!cells.has(key))cells.set(key,{box:new THREE.Box3(),indices:[]});
         const {box,indices}=cells.get(key);
-        for(let j=0;j<4;j++)box.expandByPoint(v.fromBufferAttribute(pos,first+j));
-        for(let j=0;j<6;j++)indices.push(this.idx[i+j]);
+        for(let j=0;j<6;j++){
+          const index=remap[this.idx[i+j]];
+          indices.push(index);
+          box.expandByPoint(v.fromBufferAttribute(pos,index));
+        }
       }
       for(const {indices,box} of cells.values())meshFor(indices,box);
-    } else meshFor(this.idx);
-    // Animated scenery can retain references to the batch through its
-    // callbacks. Keep the packed attributes and release the build arrays.
-    this.pos.length=this.col.length=this.uv.length=this.idx.length=0;
+    } else {
+      const indices=pos.count>65535 ? new Uint32Array(this.idx.length) : new Uint16Array(this.idx.length);
+      for(let i=0;i<indices.length;i++)indices[i]=remap[this.idx[i]];
+      meshFor(new THREE.BufferAttribute(indices,1));
+    }
     return root;
   }
 }

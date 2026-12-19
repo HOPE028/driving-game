@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {cullScenery} from './scenery-culling.js'
 
 // Capture the environment from the height of the car. The six faces look
 // outward from the road, never through the driver or the body itself.
@@ -12,6 +13,7 @@ function streetProbe(scene,meshes,trees){
   for(const name of ['road','paint','city','props','signs','metal','quay','rampart','gallery','fabric','club']){
     if(meshes[name])streets.add(meshes[name].clone())
   }
+  const removeCulling=cullScenery(streets,streets.children)
   for(const tree of trees)streets.add(tree.clone())
   const previous=new T.Vector3(Infinity,Infinity,Infinity)
   let face=0,wet,sky
@@ -46,6 +48,7 @@ function streetProbe(scene,meshes,trees){
     dispose(){
       target.dispose()
       for(const mesh of streets.children)if(mesh.isInstancedMesh)mesh.dispose()
+      removeCulling()
       streets.clear()
     }
   }

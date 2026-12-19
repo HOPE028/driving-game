@@ -17,12 +17,13 @@ registerHooks({resolve(id,context,next){
 const noop=()=>{}
 globalThis.self=globalThis
 globalThis.createImageBitmap=async()=>({width:1,height:1,close:noop})
-globalThis.Path2D=class {}
+globalThis.Path2D=class {lineTo(){} closePath(){}}
 const gradient=()=>({addColorStop:noop})
 globalThis.document={createElement(name){
   assert.equal(name,'canvas')
   const canvas={}
-  const ctx=new Proxy({canvas,createRadialGradient:gradient,createLinearGradient:gradient},{
+  const ctx=new Proxy({canvas,createRadialGradient:gradient,createLinearGradient:gradient,
+    measureText:text=>({width:8*text.length})},{
     get:(obj,key)=>obj[key]??noop
   })
   canvas.getContext=()=>ctx
@@ -133,8 +134,11 @@ function receiverError(view,sun,car,track){
     }
   }
   const corners=[new Vector3(),new Vector3(),new Vector3()]
-  track.shadowGround.visit(car.x-16,car.z-16,car.x+16,car.z+16,(ax,ay,az,bx,by,bz,cx,cy,cz)=>{
-    projected(ax,ay,az,corners[0]);projected(bx,by,bz,corners[1]);projected(cx,cy,cz,corners[2])
+  track.shadowGround.visit(car.x-16,car.z-16,car.x+16,car.z+16,(data,j)=>{
+    for(const corner of corners){
+      projected(data[j],data[j+1],data[j+2],corner)
+      j+=3
+    }
     triangle(...corners,surface)
   })
   function rasterMesh(mesh,layer){
