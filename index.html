@@ -40,7 +40,7 @@
 }
 </script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23ff313b' d='M1 21L8 3h6L7 21zm9 0 7-18h6l-7 18z'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=tips1">
+<link rel="stylesheet" href="style.css?v=riviera3">
 <link rel="stylesheet" href="car-menu.css?v=gallery1">
 <link rel="stylesheet" href="controls.css?v=formula2">
 <link rel="stylesheet" href="race-menu.css?v=combined1">
@@ -240,6 +240,7 @@
     <span><span id="loadLookAction"></span> <kbd id="loadLookAround"></kbd> to look around.</span>
     <span>Hold <kbd id="loadLookBehind"></kbd> to look behind you.</span>
   </div>
+  <button type="button" class="primary" id="reloadGame">Reload game</button>
 </div>
 <main id="garage">
   <header>
@@ -757,7 +758,15 @@
   <p id="rotateHint">Turn your device sideways to play. If the screen stays upright, turn off rotation lock.</p>
   <button id="landscapeButton" class="primary">Go landscape</button>
 </dialog>
-<script type="module" src="main.js?v=riviera1"></script>
+<script type="module" src="main.js?v=riviera1" id="gameModule"></script>
+<script>
+// A failed static import prevents main.js from running its own startup handler.
+document.getElementById('gameModule').addEventListener('error',()=>{
+  document.getElementById('loading').classList.add('failed')
+  document.getElementById('loadText').textContent='A game file could not load. Check your connection and try again.'
+})
+document.getElementById('reloadGame').addEventListener('click',()=>location.reload())
+</script>
 <script type="module">
 // Keep the optional module out of local, LAN and preview builds.
 if (location.origin === 'https://hope028.github.io' &&

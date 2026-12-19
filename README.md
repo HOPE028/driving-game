@@ -1,6 +1,6 @@
 # Velocity
 
-[Play in a WebGL 2 browser](https://hope028.github.io/driving-game/?v=riviera2). Choose a Nissan GT-R NISMO, Ferrari LaFerrari, Lamborghini Countach LPI 800-4, Lamborghini Aventador SVJ, Porsche 911 GT3 RS, Nissan Silvia S13 Drift, Subaru Impreza WRX STI, Ford F-150 Raptor SuperCab or 2022 Formula 1 car. Race your ghost, six AI drivers or up to two friends on five paved circuits and two loose-surface stages, or practice drifting at Kirisame Hills.
+[Play in a WebGL 2 browser](https://hope028.github.io/driving-game/?v=riviera3). Choose a Nissan GT-R NISMO, Ferrari LaFerrari, Lamborghini Countach LPI 800-4, Lamborghini Aventador SVJ, Porsche 911 GT3 RS, Nissan Silvia S13 Drift, Subaru Impreza WRX STI, Ford F-150 Raptor SuperCab or 2022 Formula 1 car. Race your ghost, six AI drivers or up to two friends on five paved circuits and two loose-surface stages, or practice drifting at Kirisame Hills.
 
 ## License
 
@@ -227,6 +227,8 @@ blender --background --factory-startup --python-exit-code 1 --python model/prepa
 These optional GT-R exports stay out of Git. The Silvia uses its original GLB directly. To reproduce the four optimized Ferrari, Lamborghini and Porsche assets under `models/`, run `model/prepare-fleet.py` with Blender’s bundled Python and NumPy. The optional first argument sets the directory containing the exact original downloads, followed by one or more car IDs. The script writes only the corresponding game models. GitHub Pages serves the repository root from `main`.
 
 Run `npm test` or `node --test tests/*.test.js`. The suite covers drivetrain, drifting and energy loss, assists, tires, barriers, projection, lap validity, ghost replay and simulated controllers. [tests/browser.mjs](tests/browser.mjs) exports a separate real-time Playwright lap check. Pass a fresh, already navigated page to `lapTest(page, {rain: false})` or `lapTest(page, {rain: true})`. The test driver issues digital keyboard events and captures the screen at several turns and the finish. The browser checks use an existing Playwright installation.
+
+[tests/loading.mjs](tests/loading.mjs) exports `startupRetryTest(page, url)` for a blank page. It interrupts a required game file and verifies that Reload game returns to the garage at the same URL.
 
 [tests/map-detail.mjs](tests/map-detail.mjs) exports `mapDetailTest(page)` for a fresh garage. It checks that Performance skips the Max modules and textures, that Max loads the full scene and applies the graphics preset, and that switching back restores the lighter map. It also checks the driving resolution, saved settings, crowd seating, pedestrian clearance and the motion of the boats and their passengers.
 
