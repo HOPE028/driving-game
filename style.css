@@ -97,29 +97,6 @@ h1.other{font-size:calc(var(--unit)*4.25);letter-spacing:-.045em;max-width:25vw}
 .mobile #orbitHint span{display:none}
 #view:active ~ #garage #orbitHint{opacity:0}
 footer{bottom:calc(var(--gutter)*1.15);border-top:1px solid #ffffff36;padding-top:3.5vh;gap:1.75vw}
-#visitChoice{
-  position:absolute;z-index:1;right:0;top:calc(100% + 10px);width:min(62%,560px,100% - 250px);
-  display:flex;align-items:center;gap:8px;padding:10px 12px;border:1px solid #ffffff36;border-radius:8px;
-  background:#0d1522f5;color:#cdd5df;font-size:13px;line-height:1.4;pointer-events:auto
-}
-#visitQuestion{display:block;color:white;font-size:14px;margin-bottom:3px}
-#visitChoice button{flex:none;width:74px;border:1px solid #ffffff52;border-radius:4px;color:white;font-weight:600}
-@media(max-width:900px){
-  #visitChoice{display:grid;grid-template-columns:1fr auto;gap:5px 10px;padding:8px 10px;font-size:12px}
-  #visitChoice div{grid-row:span 2}
-  #visitQuestion{font-size:13px}
-}
-@media(max-aspect-ratio:11/10){
-  #visitChoice{width:100%;top:calc(61dvh - var(--gutter));transform:translateY(-100%)}
-}
-@media(max-width:560px) and (max-aspect-ratio:11/10){
-  #visitChoice{top:60.5dvh}
-}
-@media(max-width:640px) and (min-aspect-ratio:11/10){
-  #visitChoice{width:60%;line-height:1.25}
-}
-/* Give a failed car swap priority. Settings still offers the privacy choice. */
-#garage:has(#loadError:not([hidden])) #visitChoice{display:none}
 .map{width:clamp(64px,6vw,140px);height:clamp(40px,7.6vh,108px);overflow:visible}
 .map circle{fill:#ff313b}
 .course>span{display:flex;align-items:center;gap:11px;font-size:clamp(18px,1.61vw,32px);font-weight:600;letter-spacing:-.03em}
@@ -240,7 +217,6 @@ dd{display:flex;gap:5px;justify-content:flex-end}
 #settingsPanel [role=tabpanel]>label:first-child{border:0}
 #settingsPanel p{margin:-3px 0 12px;font-size:13px}
 #settingsPanel .link{color:var(--muted);font-size:13px}
-#visitPrivacy{border-top:1px solid #ffffff24;padding-top:13px}
 #settingsPanel label,#pausePanel button{display:flex;align-items:center;justify-content:space-between;border-top:1px solid #ffffff24;width:100%;padding:11px 0;font-size:15px}
 #settingsPanel .sensitivity{gap:12px;padding-block:6px}
 #steeringSensitivity{flex:1;min-width:60px}

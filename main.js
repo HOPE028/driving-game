@@ -647,7 +647,7 @@ function inputs(){
   for(const b of all('[data-sound]'))b.onclick=()=>{
     prefs.audio=!prefs.audio;applySettings();audioGesture()
   }
-  for(const b of all('#settingsPanel input[type=checkbox],#settingsPanel select'))b.onchange=()=>{
+  for(const b of all('#settingsPanel [role=tabpanel] :is(input[type=checkbox],select)'))b.onchange=()=>{
     // Selecting an assigned key swaps the two actions.
     if(bindings.includes(b.id)){
       const other=bindings.find(id=>id!==b.id&&prefs[id]===b.value)

@@ -55,13 +55,24 @@ export async function analyticsTest(page) {
   }
 
   await page.goto(site)
-  await page.waitForSelector('#visitChoice')
-  await check(0)
-  await page.press('#visitDecline', 'Space')
+  await page.waitForFunction(() => window.tagLoaded)
+  await check(1)
+  assert.equal(await page.locator('#visitChoice').count(), 0)
+  assert.equal(await page.evaluate(() => localStorage.getItem('velocity.analytics')), null)
+  await page.click('#garage [data-open=settings]')
+  const toggle = page.getByRole('checkbox', {name:'Google Analytics'})
+  assert.ok(await toggle.isChecked())
+  await toggle.press('Space')
+  assert.equal(await page.evaluate(id => window['ga-disable-' + id], id), true)
   assert.equal(await page.evaluate(() => localStorage.getItem('velocity.analytics')), 'decline')
+  assert.equal(await page.evaluate(() => 'visitToggle' in JSON.parse(localStorage.getItem('apex.prefs.2'))), false)
+  await check(1)
+
+  // Start counting from the opted-out reload. No tag should load until re-enabled.
+  requests.length = 0
   await page.reload()
   await page.click('#garage [data-open=settings]')
-  assert.ok(await page.isHidden('#visitChoice'))
+  assert.equal(await toggle.isChecked(), false)
   await check(0)
   // On short screens the public privacy notice must not squeeze out the
   // active tab. Reach its toggle, then switch tabs without a stale offset.
@@ -70,7 +81,7 @@ export async function analyticsTest(page) {
   await page.click('#displayTab')
   await page.selectOption('#cameraFeel', 'fun')
   await page.selectOption('#rivalDetail', 'quality')
-  await page.locator('#visitToggle').scrollIntoViewIfNeeded()
+  await toggle.scrollIntoViewIfNeeded()
   await page.click('#controlsTab')
   assert.ok(await page.evaluate(() => {
     const content = document.getElementById('settingsContent')
@@ -79,17 +90,18 @@ export async function analyticsTest(page) {
     return slider.height > 0 && slider.top >= box.top && slider.bottom <= box.bottom
   }))
   await check(0)
-  await page.click('#visitToggle')
+  await toggle.check()
   await page.waitForFunction(() => window.tagLoaded)
-  await page.click('#visitToggle')
+  await toggle.uncheck()
   assert.equal(await page.evaluate(id => window['ga-disable-' + id], id), true)
-  await page.click('#visitToggle')
+  await toggle.check()
   assert.equal(await page.evaluate(id => window['ga-disable-' + id], id), false)
+  assert.equal(await page.evaluate(() => localStorage.getItem('velocity.analytics')), 'allow')
   await check(1)
   if (size) await page.setViewportSize(size)
 
   const referer = 'https://hope028.github.io/private?email=test%40example.invalid'
-  // Keep the invite visible until consent is restored, even on fast machines.
+  // Keep the invite visible until the preference is restored, even on fast machines.
   let resume
   const loading = new Promise(resolve => { resume = resolve })
   const delayCar = async route => { await loading; await route.fallback() }

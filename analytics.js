@@ -2,15 +2,13 @@
 const id = 'G-ESY1LLC47K'
 const disabled = 'ga-disable-' + id
 const preference = 'velocity.analytics'
-const choice = document.getElementById('visitChoice')
 const toggle = document.getElementById('visitToggle')
 let started = false
-let allowed = false
+let enabled = true
 
 function start() {
-  // A returning player can have saved consent before the car or lobby is
-  // ready. Wait until the game has consumed the invitation from the URL.
-  if (!allowed || started || location.hash.startsWith('#race=')) return
+  // Wait until the game has removed any invitation from the URL.
+  if (!enabled || started || location.hash.startsWith('#race=')) return
   if (window[disabled] || window.gtag ||
       document.querySelector('script[src*="googletagmanager.com/"]')) return
   started = true
@@ -42,35 +40,26 @@ function start() {
   document.head.append(script)
 }
 
-function apply(value) {
-  allowed = value === 'allow'
-  choice.hidden = allowed || value === 'decline'
-  toggle.textContent = allowed ? 'Turn off Google Analytics' : 'Allow Google Analytics'
-  toggle.onclick = () => choose(allowed ? 'decline' : 'allow')
-  if (started) window[disabled] = !allowed
-  else if (allowed) start()
+function apply() {
+  toggle.checked = enabled
+  if (started) window[disabled] = !enabled
+  else if (enabled) start()
 }
 
-function choose(value) {
+toggle.onchange = () => {
+  enabled = toggle.checked
   try {
-    // A full store must not keep an old grant if the longer value won't fit.
-    if (value === 'decline') localStorage.removeItem(preference)
-    localStorage.setItem(preference, value)
+    localStorage.setItem(preference, enabled ? 'allow' : 'decline')
   } catch { /* This page only. */ }
-  apply(value)
+  apply()
 }
 
 function restore() {
-  let value
-  try { value = localStorage.getItem(preference) } catch { /* No stored consent. */ }
-  apply(value)
+  // Honor declines saved by the old garage prompt as well as the switch.
+  try { enabled = localStorage.getItem(preference) !== 'decline' } catch { /* Keep this page's choice. */ }
+  apply()
 }
 
-document.getElementById('visitAllow').onclick = () => choose('allow')
-document.getElementById('visitDecline').onclick = () => choose('decline')
-choice.addEventListener('keydown', event => {
-  if (event.code === 'Space') event.stopPropagation()
-})
 document.getElementById('visitPrivacy').hidden = false
 window.addEventListener('velocity:invite-consumed', start)
 window.addEventListener('storage', e => {

@@ -40,7 +40,7 @@
 }
 </script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23ff313b' d='M1 21L8 3h6L7 21zm9 0 7-18h6l-7 18z'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=look1">
+<link rel="stylesheet" href="style.css?v=visits3">
 <link rel="stylesheet" href="controls.css?v=combined1">
 <link rel="stylesheet" href="race-menu.css?v=combined1">
 <link rel="stylesheet" href="tracks.css?v=stages1">
@@ -220,12 +220,6 @@
       <button data-open="settings" aria-label="Driving settings" title="Driving settings"><svg><use href="#gear"/></svg></button>
       <button data-full aria-label="Full screen" title="Full screen"><svg><use href="#full"/></svg></button>
     </nav>
-    <aside id="visitChoice" aria-labelledby="visitQuestion" hidden>
-      <div><strong id="visitQuestion">Allow Google Analytics cookies to count visits?</strong>
-        Google receives device details and your IP address. Change your choice in Driving settings.</div>
-      <button id="visitDecline">Decline</button>
-      <button id="visitAllow">Allow</button>
-    </aside>
   </header>
   <section id="details">
     <div class="modelTitle">
@@ -628,8 +622,8 @@
         </div>
       </div>
       <div id="visitPrivacy" hidden>
-        <p id="visitInfo">Google Analytics can count visits and measure time on this page. Google uses session cookies, receives device details and can estimate location from your IP address. Velocity leaves out lobby codes, referring pages and gameplay. This browser remembers your choice when storage is available.</p>
-        <button class="link" id="visitToggle" aria-describedby="visitInfo"></button>
+        <label>Google Analytics<input type="checkbox" id="visitToggle" aria-describedby="visitInfo"></label>
+        <p id="visitInfo">Google uses session cookies to count visits and measure time on this page. It receives device details and can estimate location from your IP address. Velocity leaves out lobby codes, referring pages and gameplay. This browser remembers your choice when storage is available.</p>
       </div>
     </div>
     <button class="link" data-open="credits">Credits and sources ↗</button>
@@ -659,13 +653,13 @@
   <p id="rotateHint">Turn your device sideways to play. If the screen stays upright, turn off rotation lock.</p>
   <button id="landscapeButton" class="primary">Go landscape</button>
 </dialog>
-<script type="module" src="main.js?v=drift4"></script>
+<script type="module" src="main.js?v=visits3"></script>
 <script type="module">
 // Keep the optional module out of local, LAN and preview builds.
 if (location.origin === 'https://hope028.github.io' &&
     ['/driving-game/', '/driving-game/index.html'].includes(location.pathname)) {
   window.addEventListener('load', () => {
-    import('./analytics.js').catch(() => {}) // A content blocker can also block this module.
+    import('./analytics.js?v=visits3').catch(() => {}) // A content blocker can also block this module.
   }, {once: true})
 }
 </script>
