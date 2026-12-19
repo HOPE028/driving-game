@@ -140,7 +140,7 @@ const round = (x, places = 0) => {
 }
 const gauges = ['x', 'z', 'yaw', 'speed', 'rpm', 'gear', 'steering', 'frontTemp', 'rearTemp', 'damage', 'brake', 'throttle']
 // What the driver feels. See wheel-feel.js.
-const senses = ['load', 'kerb', 'rough', 'soft', 'slow', 'slip']
+const senses = ['kerb', 'rough', 'soft', 'slow']
 const places = [1, 1, 3, 2, 0, 0, 3, 0, 0, 2, 2, 2]
 // What the tires roll on, by wheel: loose stones, or something soft.
 const ground = { gravel: [1, 0], dirt: [.5, 0], grass: [0, 1], snow: [0, 1] }
@@ -153,9 +153,8 @@ export function packCar(car, kerb = car.kerbLoad) {
   }
   // Slowing down, in g, whichever way the car is rolling.
   const slow = Math.max(0, -(car.ax || 0) * Math.sign(car.forwardSpeed ?? car.speed)) / 9.81
-  const load = Math.hypot(car.ax || 0, car.ay || 0) / 9.81
-  return [...gauges.map((name, i) => round(car[name], places[i])), +!!car.manual, +!!car.limiterCut, round(load, 2), round(kerb, 2),
-    round(rough, 2), round(soft, 2), round(slow, 2), round(car.slip, 2)]
+  return [...gauges.map((name, i) => round(car[name], places[i])), +!!car.manual, +!!car.limiterCut, round(kerb, 2),
+    round(rough, 2), round(soft, 2), round(slow, 2)]
 }
 export function readCar(values, car) {
   if (!Array.isArray(values) || values.length !== gauges.length + 2 + senses.length || !values.every(Number.isFinite)) return false

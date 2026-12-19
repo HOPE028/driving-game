@@ -64,7 +64,7 @@ Turn the phone to steer. **Gas** is under your right thumb, **Brake** and **Drif
 
 The middle screen shows gear, speed, lap time, position, tire temperatures and damage. It also has Spootify, Maps and Car. Songs play on the computer.
 
-You feel the engine, gear shifts, braking, cornering, slides and crashes through the phone. Kerbs beat, gravel crunches, grass thuds and asphalt is smooth, with only the engine left. Android phones vibrate. iPhones don’t let web pages vibrate, so they give light ticks under a thumb that is on a pedal. Turn this off with **Feel the car through the phone**.
+You feel crashes, gear shifts and hard braking through the phone. Kerbs beat, gravel crunches and grass thuds. Smooth asphalt stays quiet until the car passes 90% of its top speed, when it starts to hum. Android phones vibrate. iPhones don’t let web pages vibrate, so they give light ticks under a thumb that is on a pedal. Turn this off with **Feel the car through the phone**.
 
 Your phone reconnects by itself next time. If it drops out, the pedals release after a quarter of a second. Time trials, Drift and AI races pause after one second. Multiplayer races keep running. Choose **Forget phone** on the card to remove it. Motion needs a secure (HTTPS) page. Without it, choose **Steer with buttons**.
 
