@@ -40,7 +40,7 @@
 }
 </script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23ff313b' d='M1 21L8 3h6L7 21zm9 0 7-18h6l-7 18z'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=gallery1">
+<link rel="stylesheet" href="style.css?v=tips1">
 <link rel="stylesheet" href="car-menu.css?v=gallery1">
 <link rel="stylesheet" href="controls.css?v=combined1">
 <link rel="stylesheet" href="race-menu.css?v=combined1">
@@ -219,6 +219,13 @@
       <span id="loadPercent" aria-hidden="true">0%</span>
     </div>
     <div id="loadBar" role="progressbar" aria-label="Car model download" aria-describedby="loadCar" aria-valuenow="0"><div></div></div>
+  </div>
+  <div id="loadTip">
+    <strong>Tip</strong>
+    <span class="current">Turn traction control, ABS, and countersteer assist on or off in Driving settings → Assists.</span>
+    <span>Press <kbd>T</kbd> for Apple CarPlay in your car.</span>
+    <span><span id="loadLookAction"></span> <kbd id="loadLookAround"></kbd> to look around.</span>
+    <span>Hold <kbd id="loadLookBehind"></kbd> to look behind you.</span>
   </div>
 </div>
 <main id="garage">
@@ -738,6 +745,7 @@
   <button id="landscapeButton" class="primary">Go landscape</button>
 </dialog>
 <script type="module" src="main.js?v=carplay10"></script>
+<script type="module" src="main.js?v=tips1"></script>
 <script type="module">
 // Keep the optional module out of local, LAN and preview builds.
 if (location.origin === 'https://hope028.github.io' &&
