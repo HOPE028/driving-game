@@ -3,6 +3,14 @@ import {Batch} from './scenery.js'
 import {createGardens} from './monaco-gardens.js'
 import {createArchitecture} from './monaco-architecture.js'
 import {lighting} from './monaco-light.js'
+import {portier,overlook} from './monaco-portier.js'
+import {hills} from './monaco-hills.js'
+import {cityCamera} from './monaco-post.js'
+import {harbourWater} from './monaco-water.js'
+import {yacht} from './monaco-yachts.js'
+import {spectator} from './monaco-spectators.js'
+import {loadImages} from './monaco-textures.js'
+import * as T from 'three'
 
 const steel=0x667481,alloy=0xdce0df,navy=0x1b3048,red=0xe51332,stone=0xebdfbc
 const sides=[-1,1]
@@ -79,42 +87,122 @@ function balcony(b,p,side,k,{point,block}){
   }
 }
 
-function topside(b,p,scale,h,at,ring,block,sail){
-  b.pier??=new Batch('Port Hercule · teak and polished steel')
-  const deck={props:b.pier,occluders:b.occluders}
-  const box=(x,y,z,w,height,d,tint)=>block(deck,p,x*scale,y*scale,z*scale,w*scale,height*scale,d*scale,tint)
-  const railing=(width,y,bow,stern)=>{
-    const lower=ring(width,y,bow,stern),upper=ring(width,y+.83,bow,stern)
-    for(let j=0;j<lower.length;j++){
-      const k=(j+1)%lower.length
-      beam(b.pier,upper[j],upper[k],.045*scale,alloy)
-      beam(b.pier,lower[j],upper[j],.048*scale,steel)
+// Keep the service hardware in the near detail batch. Recess it behind
+// the barrier line, including the little brass fittings on the hose reels.
+function galleryDetails(b,{point,block}){
+  const panel={props:b.relief,occluders:b.occluders}
+  for(const [i,p] of b.track.centerline.entries()){
+    if(p.s<=1610||p.s>=1758||i%3)continue
+    // Deep sills, pier caps and the two conduits along the open gallery.
+    block(panel,p,-6.63,4.77,0,.81,.32,1.56,0xb2a28e)
+    block(panel,p,-6.63,1.29,0,.69,.36,1.44,0x938579)
+    block(panel,p,-6.39,1.78,0,.12,.44,.18,0x4d5353)
+    for(const y of [1.68,1.86])block(panel,p,-6.32,y,0,.044,.096,.13,0xffe296)
+    const q=b.track.sample(p.s+3*b.track.length/b.track.centerline.length)
+    for(const h of [1.29,1.56])beam(b.relief,point(p,-6.88,h),point(q,-6.88,h),.039,steel)
+  }
+  for(let s=1534.5;s<1781;s+=36){
+    const p=b.track.sample(s)
+    const box=(x,y,z,w,h,d,c)=>block(panel,p,x,y,z,w,h,d,c)
+    // Fire cabinet with a painted frame, glass cover and coiled hose.
+    box(6.55,2.34,0,.148,1.94,1.14,0x472e2d)
+    box(6.48,2.34,0,.085,1.84,1.06,0xc73024)
+    box(6.43,2.33,0,.046,1.39,.87,0x292930)
+    for(const r of [.29,.222,.158,.094]){
+      const at=i=>point(p,6.396,2.51+r*Math.sin(i*Math.PI/8),r*Math.cos(i*Math.PI/8))
+      for(let i=0;i<16;i++)beam(b.relief,at(i),at(i+1),.032,0xe63019)
     }
-  }
-  railing(4.18,2.45,-16.3,12.6)
-  railing(3.24,h,-5.7,4.1)
-  for(const side of sides){
-    // Cabin mullions, rope rub rails, teak sun loungers and swim ladders.
-    for(let j=-4;j<=4;j++)box(side*3.42,3.66,j*1.75,.14,1.57,.072,0x91adbc)
-    for(let j=0;j<4;j++)box(side*1.36,2.6,9.4+j*.76,1.2,.23,.72,0xb5794c)
-    box(side*1.36,2.79,10.51,1.1,.18,2.93,0xfff7dc)
-    box(side*1.36,2.96,9.41,1.1,.28,.58,0x24577c)
-    box(side*.42,1.83,12.71,.065,2.61,.06,alloy)
-    box(side*1.74,2.78,-9.13,.84,.54,2.24,0xfff8df)
-  }
-  for(let j=0;j<8;j++)box(0,.59+.32*j,12.71,.86,.05,.08,alloy)
-  if(!sail){
+    box(6.39,2.51,0,.05,.127,.127,alloy)
+    box(6.388,1.91,.113,.054,.14,.36,0xd2a04a)
+    box(6.403,2.31,.49,.072,.22,.041,alloy)
+    for(const y of [1.56,3.12])box(6.42,y,-.49,.044,.15,.061,steel)
+    // Luminous evacuation chevron. Its two strips share the lamp shade
+    // and colour treatment of the ceiling fixtures.
+    box(6.52,3.86,0,.19,.61,1.14,navy)
+    const at=(y,z)=>point(p,6.406,3.86+y,z)
+    b.gallery.quad(at(-.235,-.49),at(-.235,.49),at(.235,.49),at(.235,-.49),0x0ecc81,[s,7.1,s+1,7.2])
+    const toward=s<1650?1:-1
     for(const side of sides){
-      beam(b.pier,at(side*2.27,h,2.9),at(side*1.47,h+2.23,1.5),.12*scale,alloy)
-      box(side*1.72,h+.22,1.6,1.18,.39,2.9,0xcc9764)
+      const a=(y,z)=>point(p,6.39,3.86+side*y,toward*z)
+      b.gallery.quad(a(0,-.14),a(.18,-.32),a(.18,-.15),a(0,.04),0xfff6e4,[s,7.1,s+1,7.2])
+      b.gallery.quad(a(0,.14),a(.18,-.04),a(.18,.13),a(0,.32),0xfff6e4,[s,7.1,s+1,7.2])
     }
-    box(0,h+2.22,1.42,4.44,.21,3.32,0x203e5c)
-    box(0,h+2.39,1.42,4.19,.12,3.27,0xfff9ed)
   }
 }
 
-function dress(b,{point,block,randomSequence,gardens}){
+// Build the two floors behind the pit wall. The sun can reach under the
+// awnings, and the upper windows let the driver see past the mullions.
+function pitLane(b,{point,block,panel,crowd}){
+  const grid=b.track.sample(0)
+  const glass=b.club=new Batch('Monaco · hospitality glazing',null,{
+    transparent:true,opacity:.41,depthWrite:false
+  })
+  const furniture={props:b.relief,occluders:b.occluders}
+  const white=0xefefeb,black=0x131923
+  block(b,grid,17.56,3.58,0,4.89,.32,151,white)
+  block(b,grid,17.87,.016,0,4.52,.073,151,0x7d8185)
+  for(const end of sides)block(b,grid,17.95,3,end*75,4.15,6,.49,white)
+  for(let i=-9;i<=9;i++){
+    const z=i*7.9
+    const box=(x,y,v,w,h,d,c)=>block(furniture,grid,x,y,z+v,w,h,d,c)
+    const kit=[red,0xe19727,0x24639a,0x12a897,0x34364e][(i+9)%5]
+    const closed=i%4===0
+    block(b,grid,17.89,3,z+3.91,4.27,6,.19,0xb6c1c7)
+    block(b,grid,19.93,1.71,z,.16,3.4,7.75,navy)
+    block(b,grid,19.93,4.84,z,.16,2.2,7.75,0x4f6673)
+    // A partially rolled shutter and a dark recess behind the header.
+    box(15.74,2.91,0,.22,.99,7.1,black)
+    panel(b,i%2?'velocity':'garage',grid,15.59,2.91,z,6.61,.94,Math.PI/2)
+    box(15.68,2.4,0,.34,.08,6.93,kit)
+    if(closed){
+      block(b,grid,16.11,1.32,z,.14,2.65,7.47,0x5d656a)
+      for(let j=1;j<=17;j++)box(16.03,.133*j,0,.068,.035,7.38,0x343e45)
+    }else{
+      // Back benches with segmented cupboards and hanging displays.
+      box(19.41,.51,0,.91,.94,7.56,kit)
+      box(19.36,1.03,0,1.08,.108,7.59,alloy)
+      for(let j=-3;j<=3;j++){
+        box(18.94,.52,j,.05,.87,.045,navy)
+        box(18.88,.86,j+.33,.06,.062,.42,alloy)
+      }
+      for(const side of sides){
+        box(19.65,2.1,side*2.28,.19,1.19,2.05,black)
+        box(19.54,2.1,side*2.28,.07,.97,1.86,0x204561)
+        for(let k=0;k<6;k++)box(19.49,1.78+.136*k,side*2.28,.037,.044,
+          .6+Math.sin(k*i+side)*.41,k%2?0x5eacd6:0x61d5be)
+        box(17.71,3.27,side*2.35,3.4,.14,.17,0xfff0ca)
+      }
+    }
+    // A counter, narrow downlights and a second line of guests behind
+    // individually sloped, blue-tinted panes.
+    box(16.77,4.16,0,.38,.85,7.32,kit)
+    box(16.77,4.61,0,.66,.091,7.42,0x372f32)
+    for(const side of sides){
+      box(18.17,5.94,side*1.93,.22,.09,3.18,0xffefce)
+      box(19.76,5.1,side*1.93,.083,1.22,1.55,0xc09a68)
+    }
+    const [x,,Z]=point(grid,0,0,z)
+    crowd.row({...grid,x,z:Z},1,17.52,3.75,i%3?4.84:2.92)
+    const pane=(u,v)=>point(grid,15.91-.27*v,3.72+v*2.29,z+u)
+    const width=7.9/5
+    for(let j=0;j<5;j++){
+      const a=(j-2.5)*width,c=a+width
+      glass.quad(pane(a,0),pane(c,0),pane(c,1),pane(a,1))
+      beam(b.relief,pane(a,0),pane(a,1),.043,navy)
+      beam(b.relief,pane(a,.7),pane(c,.7),.028,steel)
+    }
+    for(const y of [.016,.989])beam(b.relief,pane(-3.95,y),pane(3.95,y),.062,black)
+    // Steel parapet around the spectator terrace.
+    for(const y of [7.11,7.46])box(14.22,y,0,.064,.069,7.9,alloy)
+    for(let j=0;j<5;j++)box(14.22,7.16,(j-2)*width,.055,.68,.061,steel)
+  }
+}
+
+function dress(b,{point,frame,block,panel,randomSequence,gardens,city,crowd}){
   const {sample}=b.track,random=randomSequence(996)
+  hills(b,{city,frame})
+  portier(b,{point,frame,block,randomSequence,gardens,city,crowd,beam})
+  overlook(b,{point,block,crowd,beam,gardens})
   const props=b.props
   // Trussed backing for each gantry. Mark out the top catwalk, ladders,
   // bolt plates and the signal heads on the start straight.
@@ -135,8 +223,8 @@ function dress(b,{point,block,randomSequence,gardens}){
       for(const h of [.1,.84])beam(props,at(sign*w,h,-.38),at(sign*w,h,.38),.046,steel)
     }
   }
-  // Pit garage interiors have rolled shutters, a lighting strip,
-  // numbered work stations, equipment cases and a pit-wall time stand.
+  pitLane(b,{point,block,panel,crowd})
+  // Equipment cases and the pit-wall timing stands.
   const grid=sample(0)
   for(let i=-9;i<=9;i++){
     const z=7.9*i
@@ -145,7 +233,6 @@ function dress(b,{point,block,randomSequence,gardens}){
       block(b,grid,15.24,1.36,z+side*3.48,1.2,.23,.28,red)
       block(b,grid,14.96,3.34,z+side*1.67,.74,.09,2.92,0xffefbb)
     }
-    for(let k=0;k<3;k++)block(b,grid,15.62,1.57+k*.18,z,.4,.15,6.88,0x38495c)
     for(const dz of [-2.47,2.41]){
       block(b,grid,14.55,.59,z+dz,1.08,1.14,1.46,i%2?red:steel)
       for(let j=0;j<4;j++)block(b,grid,13.992,.32+.21*j,z+dz,.056,.043,1.3,navy)
@@ -161,6 +248,7 @@ function dress(b,{point,block,randomSequence,gardens}){
   }
   // Hotel tunnel service conduit, suspended fluorescent housings, and
   // illuminated ventilation slats give the inner wall depth at speed.
+  galleryDetails(b,{point,block})
   for(let s=1512;s<1789;s+=3){
     const p=sample(s),q=sample(s+3)
     for(const side of sides){
@@ -181,4 +269,23 @@ function dress(b,{point,block,randomSequence,gardens}){
   }
 }
 
-export const maxMap={rail,createGardens,createArchitecture,dress,lighting,balcony,topside}
+const tiles={hills:1100,pier:53,relief:78,quay:90,props:101,metal:112}
+const tileSize=key=>tiles[key]??210
+
+export async function loadMaxMap(progress){
+  const images=await loadImages(progress)
+  function textures(){
+    const maps={}
+    for(const [key,image] of Object.entries(images)){
+      const tex=maps[key]=new T.Texture(image)
+      tex.name='Monaco · '+key
+      if(key!=='aggregate'&&key!=='cutout')tex.colorSpace=T.SRGBColorSpace
+      tex.wrapS=T.RepeatWrapping
+      if(key!=='sky')tex.wrapT=T.RepeatWrapping
+      tex.anisotropy=key==='sky'?1:key==='asphalt'||key==='aggregate'?8:4
+      tex.needsUpdate=true
+    }
+    return maps
+  }
+  return {tileSize,rail,spectator,createGardens,createArchitecture,dress,lighting,balcony,yacht,harbourWater,cityCamera,textures}
+}

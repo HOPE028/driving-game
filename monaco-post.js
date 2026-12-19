@@ -1,0 +1,194 @@
+import * as T from 'three'
+
+// All the following passes use the main camera's resolved depth. No second
+// draw of the crowd, foliage, car or track. The camera axes are reconstructed
+// from its current projection, including the cockpit and the replay lenses.
+const vertexShader=`
+  varying vec2 screenUV;
+  void main(){
+    screenUV=position.xy*.5+.5;
+    gl_Position=vec4(position.xy,0.,1.);
+  }
+`
+const common=`
+  varying vec2 screenUV;
+  uniform sampler2D still,depthMap;
+  uniform vec2 pixel;
+  uniform vec4 lens;
+  float metres(vec2 uv){
+    return lens.w/(texture2D(depthMap,uv).r*2.-1.+lens.z);
+  }
+  vec3 eyePoint(vec2 uv,float z){
+    return vec3((uv*2.-1.)*lens.xy,-1.)*z;
+  }
+  float luma(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}
+`
+
+// Screen-space obscurance at half resolution. Estimate the view normal from
+// the closer depth neighbour on each axis to avoid outlining the silhouette
+// of the car against the road. Samples past a wall or outside the radius
+// don't contribute.
+const shade=common+`
+  vec3 tangentAt(vec3 centre,vec2 uv,vec2 delta){
+    vec3 plus=eyePoint(uv+delta,metres(uv+delta))-centre;
+    vec3 minus=centre-eyePoint(uv-delta,metres(uv-delta));
+    return abs(plus.z)<abs(minus.z)?plus:minus;
+  }
+  void main(){
+    vec2 uv=(floor(screenUV/pixel)+.5)*pixel;
+    float z=metres(uv);
+    float ao=0.;
+    if(z<128.){
+      vec3 p=eyePoint(uv,z);
+      vec3 n=normalize(cross(tangentAt(p,uv,vec2(pixel.x,0.)),tangentAt(p,uv,vec2(0.,pixel.y))));
+      float radius=clamp(z*.047+.14,.15,2.27);
+      float pixels=clamp(radius/(z*lens.y*pixel.y*2.),4.,51.);
+      float phase=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005838))))*6.2832;
+      vec2 dir=vec2(cos(phase),sin(phase));
+      for(int j=0;j<16;j++){
+        float f=(float(j)+1.)/16.;
+        vec2 q=uv+floor(dir*(1.+pixels*f*f)+.5)*pixel;
+        vec3 v=eyePoint(q,metres(q))-p;
+        float square=dot(v,v);
+        float h=dot(n,v)*inversesqrt(max(square,.000001));
+        float range=clamp(1.-square/(radius*radius),0.,1.);
+        ao+=max(h-.073,0.)*range;
+        dir=mat2(-.73737,.67549,-.67549,-.73737)*dir;
+      }
+      ao*=.155*(1.-smoothstep(65.,128.,z));
+    }
+    gl_FragColor=vec4(min(ao,.72),clamp(log2(1.+z)*.116,0.,1.),0.,1.);
+  }
+`
+const bright=common+`
+  vec3 highlights(vec2 uv){
+    vec3 c=texture2D(still,uv).rgb;
+    return min(c,vec3(4.))*smoothstep(.68,1.52,luma(c));
+  }
+  void main(){
+    vec2 s=pixel;
+    vec3 c=highlights(screenUV+s)+highlights(screenUV-s)+
+      highlights(screenUV+vec2(s.x,-s.y))+highlights(screenUV+vec2(-s.x,s.y));
+    gl_FragColor=vec4(c*.25,1.);
+  }
+`
+
+const print=common+`
+  uniform sampler2D contactMap,glowMap;
+  vec2 obscurance(vec2 delta,float origin){
+    vec2 s=texture2D(contactMap,screenUV+delta*pixel).rg;
+    float slope=abs(s.y-origin);
+    float w=1./(1.+slope*slope*24000.);
+    return vec2(s.x*w,w);
+  }
+  void main(){
+    vec3 c=texture2D(still,screenUV).rgb;
+    float z=metres(screenUV);
+    if(z<129.){
+      float encoded=log2(1.+z)*.116;
+      vec2 filterSum=obscurance(vec2(0.),encoded)*2.;
+      filterSum+=obscurance(vec2(-1.3,1.3),encoded);
+      filterSum+=obscurance(vec2(-1.3,-1.3),encoded);
+      filterSum+=obscurance(vec2(1.3,1.3),encoded);
+      filterSum+=obscurance(vec2(1.3,-1.3),encoded);
+      float shadow=filterSum.x/max(.29,filterSum.y);
+      c*=1.-shadow*vec3(.91,.93,.96);
+    }
+    // Restore subpixel contrast without outlining bright edges.
+    vec3 blur=texture2D(still,screenUV+vec2(pixel.x,0.)).rgb+
+      texture2D(still,screenUV-vec2(pixel.x,0.)).rgb+
+      texture2D(still,screenUV+vec2(0.,pixel.y)).rgb+
+      texture2D(still,screenUV-vec2(0.,pixel.y)).rgb;
+    vec3 detail=texture2D(still,screenUV).rgb-blur*.25;
+    vec3 limit=.008+c*.14;
+    c=max(vec3(0.),c+clamp(detail*.51,-limit,limit));
+    vec3 bloom=textureLod(glowMap,screenUV,1.67).rgb*.039+
+      textureLod(glowMap,screenUV,3.5).rgb*.061+
+      textureLod(glowMap,screenUV,5.6).rgb*.032;
+    vec2 axis=screenUV-.5;
+    c*=1.075-.34*dot(axis,axis);
+    c+=bloom;
+    // A soft shoulder preserves colour and texture in limestone, sunlight
+    // on the boats and the white stripe beside the racing line.
+    vec3 surplus=max(c-.605,vec3(0.));
+    c=min(c,vec3(.605))+.395*(1.-exp(-surplus/.395));
+    c=mix(vec3(luma(c)),c,1.06);
+    c=pow(max(c,vec3(0.)),vec3(1.049,1.052,1.054));
+    gl_FragColor=vec4(c,1.);
+    #include <colorspace_fragment>
+  }
+`
+
+// Keep a single full-size multisample surface. Secondary passes are one
+// quarter and one sixteenth of that area. On memory-limited displays or
+// GPUs without half-float buffers, use hardware sRGB colour storage.
+export function cityCamera(scene){
+  const uniforms={
+    pixel:{value:new T.Vector2()},lens:{value:new T.Vector4()},
+    still:{value:null},depthMap:{value:null},contactMap:{value:null},glowMap:{value:null}
+  }
+  const geometry=new T.BufferGeometry()
+  geometry.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3))
+  const pass=fragmentShader=>new T.ShaderMaterial({uniforms,vertexShader,fragmentShader,
+    depthTest:false,depthWrite:false,toneMapped:false})
+  const contact=pass(shade),glow=pass(bright),resolve=pass(print)
+  const lens=new T.OrthographicCamera()
+  const screen=new T.Mesh(geometry,contact)
+  screen.frustumCulled=false
+  const size=new T.Vector2()
+  let frame,ao,flare
+  function release(){
+    if(!frame)return
+    frame.dispose();ao.dispose();flare.dispose()
+    frame=ao=flare=null
+    uniforms.still.value=uniforms.depthMap.value=uniforms.contactMap.value=uniforms.glowMap.value=null
+  }
+  function buffers(renderer){
+    const {x:w,y:h}=renderer.getDrawingBufferSize(size)
+    if(frame&&frame.width===w&&frame.height===h)return
+    release()
+    const gl=renderer.getContext()
+    const hdr=w*h<=4608000&&renderer.extensions.has('EXT_color_buffer_float')&&
+      gl.getInternalformatParameter(gl.RENDERBUFFER,gl.RGBA16F,gl.SAMPLES)?.includes(4)
+    const depthTexture=new T.DepthTexture(w,h)
+    const samples=Math.min(w*h>4800000?2:4,renderer.capabilities.maxSamples)
+    frame=new T.WebGLRenderTarget(w,h,{depthTexture,samples,
+      ...(hdr?{type:T.HalfFloatType}:{colorSpace:T.SRGBColorSpace})})
+    frame.isCityView=true
+    ao=new T.WebGLRenderTarget(Math.ceil(w*.5),Math.ceil(h*.5),{depthBuffer:false,format:T.RGFormat})
+    flare=new T.WebGLRenderTarget(Math.ceil(w*.25),Math.ceil(h*.25),{
+      depthBuffer:false,minFilter:T.LinearMipmapLinearFilter,generateMipmaps:true
+    })
+    uniforms.pixel.value.set(1/w,1/h)
+    uniforms.still.value=frame.texture
+    uniforms.depthMap.value=frame.depthTexture
+    uniforms.contactMap.value=ao.texture
+    uniforms.glowMap.value=flare.texture
+  }
+  function render(renderer,camera,scatter){
+    buffers(renderer)
+    const p=camera.projectionMatrix.elements
+    uniforms.lens.value.set(1/p[0],1/p[5],p[10],p[14])
+    const saved=renderer.getRenderTarget()
+    try{
+      renderer.setRenderTarget(frame)
+      renderer.render(scene,camera)
+      screen.material=contact
+      renderer.setRenderTarget(ao)
+      renderer.render(screen,lens)
+      screen.material=glow
+      renderer.setRenderTarget(flare)
+      renderer.render(screen,lens)
+    }finally{renderer.setRenderTarget(saved)}
+    screen.material=resolve
+    renderer.render(screen,lens)
+    scatter(renderer,camera,frame)
+  }
+  return {
+    render,release,
+    dispose(){
+      release()
+      geometry.dispose();contact.dispose();glow.dispose();resolve.dispose()
+    }
+  }
+}

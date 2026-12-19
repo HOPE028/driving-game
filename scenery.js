@@ -458,13 +458,14 @@ export function canopyShadow() {
 
 // One atlas for legible wayfinding at speed, the start bridge, sponsor
 // panels and spectator seating. All markings are drawn locally.
-export function graphics(trackId='tsukuba') {
+export function graphics(trackId='tsukuba',highResolution=false) {
   const italy=trackId==='monza',desert=trackId==='bahrain';
   const forest=trackId==='eifel',drift=trackId==='drift';
   const monaco=trackId==='monaco';
   const title=monaco?'MONACO':drift?'KIRISAME HILLS':forest?'EIFELRING':italy?'MONZA':desert?'BAHRAIN':'TSUKUBA';
   const subtitle=monaco?'P R I N C I P A U T É    D E    M O N A C O':forest?'N O R T H   L O O P    /    E I F E L':italy?'A U T O D R O M O   /   I T A L I A':desert?'G R A N D   P R I X   /   S A K H I R':'C  I  R  C  U  I  T    /    2  0  0  0';
-  const N=2048, ctx=canvas(N,N);
+  const N=2048, size=highResolution?3072:N, ctx=canvas(size,size);
+  if(highResolution)ctx.scale(size/N,size/N);
   const regions={};
   const navy='#131927', white='#f7f6ed', red=drift?'#ff522b':'#f13037';
   function tile(key,x,y,w,h,color,draw) {
@@ -670,5 +671,5 @@ export function graphics(trackId='tsukuba') {
     }
     ctx.fillStyle='#161f2b';ctx.fillRect(0,82,w,8);
   });
-  return {regions, map:texture(ctx,4)};
+  return {regions, map:texture(ctx,highResolution?8:4)};
 }

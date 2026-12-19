@@ -14,11 +14,11 @@ function glass(material){
     base(shader)
     const varying='varying vec3 facadePosition;\n'
     shader.vertexShader=varying+shader.vertexShader.replace('#include <begin_vertex>',
-      '#include <begin_vertex>\nfacadePosition = position;')
+      '#include <begin_vertex>\nfacadePosition = position-cameraPosition;')
     shader.fragmentShader=varying+shader.fragmentShader.replace('#include <color_fragment>',`
       #include <color_fragment>
       vec3 N = normalize(cross(dFdx(facadePosition),dFdy(facadePosition)));
-      vec3 V = normalize(cameraPosition-facadePosition);
+      vec3 V = normalize(-facadePosition);
       bool shop = cell.y==1. && cell.x<2.;
       vec2 bay = fract(vMapUv * (shop?2.:4.));
       bool classic = cell.y > 2.5;
@@ -33,16 +33,58 @@ function glass(material){
                     classic ? edge>.31 && bay.y>.18 && bay.y<.82 :
                               edge>.05 && bay.y>.38 && bay.y<.92;
         if (pane) {
-          vec3 R = reflect(-V,N);
-          float skyline = dot(R.xz,vec2(21.3,31.8));
-          float roof = .04+.19*fract(floor(skyline)*.618);
-          float horizon = smoothstep(roof-.02,roof+.04,R.y);
-          vec3 tint = mix(vec3(.043,.065,.084),vec3(.32,.53,.72),horizon);
-          float rim = 1.-abs(dot(N,V));
-          float reveal = smoothstep(classic?.30:.03,classic?.37:.12,edge);
-          diffuseColor.rgb = mix(diffuseColor.rgb * (.58+.42*reveal),
-            tint*shadow,(.12+.46*rim*rim)*reveal);
+          vec3 R=reflect(-V,N);
+          float rim=1.-abs(dot(N,V));
+          vec2 sky=vec2(.59985+(atan(R.x,-R.z)-atan(sunAxis.x,-sunAxis.z))*.15915494,
+            max(.07,asin(clamp(R.y,0.,1.))*.628));
+          float skyline=dot(R.xz,vec2(17.8,23.5));
+          float roof=.048+.22*fract(floor(skyline)*.618);
+          float horizon=smoothstep(roof-.013,roof+.017,R.y);
+          vec3 panorama=textureLod(skyMap,sky,1.7).rgb;
+          float gaps=step(.21,fract(skyline*2.))*step(.12,fract(R.y*22.));
+          vec3 reflected=mix(vec3(.045,.076,.105)*(.67+.53*gaps),panorama,horizon);
+          reflected=mix(reflected,vec3(.124,.199,.28),.41*(1.-dryCity));
+
+          // Intersect the incoming view ray with each of the five inner
+          // planes of a room in window-local coordinates. The lit wall
+          // and ceiling slide into view through the moving glass.
+          vec2 width=shop?vec2(.82,.68):classic?vec2(.38,.64):vec2(.9,.54);
+          vec2 opening=shop?vec2(.09,.04):classic?vec2(.31,.18):vec2(.05,.38);
+          vec2 u=(bay-opening)/width;
+          vec3 T=normalize(vec3(N.z,0.,-N.x));
+          vec3 ray=vec3(dot(T,-V),-V.y,abs(dot(N,V)))*vec3(classic?1.68:.88,1.36,.68);
+          vec3 origin=vec3(u,0.);
+          vec3 reach=(step(vec3(0.),ray)-origin)/max(abs(ray),vec3(.0001))*sign(ray+vec3(.000001));
+          float stop=min(min(reach.x,reach.y),reach.z);
+          vec3 room=origin+max(0.,stop)*ray;
+          float side=step(reach.x,min(reach.y,reach.z));
+          float horizontal=step(reach.y,min(reach.x,reach.z));
+          float seed=fract(dot(floor(vMapUv*(shop?2.:4.)),vec2(.629,.195))+
+            vColor.r*8.719);
+          bool lit=shop?seed<.69:seed<.18;
+          vec3 paint=lit?vec3(.41,.252,.102):vec3(.049,.074,.087);
+          vec3 inside=paint*(.58+.34*room.y)*(1.-.41*side)*(1.-.27*horizontal);
+          float lamp=length(vec2(room.x-.5,room.z-.57));
+          if(horizontal>.5&&room.y>.98&&lamp<.136&&lit)
+            inside=vec3(1.96,1.28,.58);
+          if(room.z>.99&&abs(room.x-.51)<.194&&abs(room.y-.56)<.125)
+            inside*=vec3(.31,.18,.1);
+          float curtain=1.-smoothstep(.02,.21,edge-opening.x);
+          float weave=sin(u.x*71.+seed*18.);
+          inside=mix(inside,paint*(1.2+.28*weave),curtain*step(.29,seed));
+          if(shop&&room.y<.38&&room.z>.81)inside*=vec3(.57,.29,.13);
+          vec3 glazing=mix(inside,reflected,.21+.71*pow(rim,3.));
+          float reveal=smoothstep(.0,.018,edge-opening.x);
+          diffuseColor.rgb=mix(diffuseColor.rgb*(.66+.39*reveal),
+            glazing*shadow,reveal*(shop?.72:.52));
         }
+      }else if(cell==vec2(0.)&&fract(vMapUv.y)>.263&&fract(vMapUv.y)<.48){
+        vec3 R=reflect(-V,N);
+        float rim=1.-abs(dot(N,V));
+        float tint=.37+.63*smoothstep(-.21,.29,R.y);
+        float glint=pow(max(0.,dot(R,sunAxis)),88.);
+        diffuseColor.rgb*=vec3(.63,.81,.95)*tint;
+        diffuseColor.rgb+=vec3(.106,.179,.23)*rim*rim+glint*.43*dryCity;
       }
     `)
   }
@@ -106,10 +148,18 @@ export function createArchitecture(b,{tile,randomSequence}){
       const t=(random()-.5)*w*.83, width=w*(.58+random()*.46)
       const top=height+(modern?0:1.9), tall=3.25*(1+Math.floor(random()*2))
       const d=mid-span*.12, size=span*.48
-      box(t,top+tall/2-1,d,width,tall+2,size,paint)
-      wall(t-width/2,d-size/2-.04,t+width/2,d-size/2-.04,top,tall,tile(kind,bays(width),tall/13))
-      if(modern)box(t,top+tall+.18,d,width+.9,.36,size+.9,cream)
-      else roof(t,top+tall,d,width+.72,size+.72,1.87)
+      // Keep every penthouse face in the same long-range batch as its
+      // roof. Short-range furniture can disappear beyond the harbour.
+      const left=t-width/2,right=t+width/2
+      const corners=[[left,d-size/2],[right,d-size/2],[right,d+size/2],[left,d+size/2]]
+      for(let i=0;i<4;i++){
+        const uv=tile(kind,bays(i%2?size:width),(tall+2)/13)
+        wall(...corners[i],...corners[(i+1)%4],top-2,tall+2,uv)
+      }
+      if(modern){
+        const rim=corners.map(([x,z])=>at(x,top+tall,z))
+        b.city.quad(...rim,cream,tile(15,width/6,size/6))
+      }else roof(t,top+tall,d,width+.72,size+.72,1.87)
       if(distance>205)return
     }else if(modern){
       // Pergola over an upper terrace with an open rail and timber louvers.
@@ -153,7 +203,7 @@ export function createArchitecture(b,{tile,randomSequence}){
         strip(u,base,modern?.24:bay*.115,count*rise,0,modern?.65:.24,paint,true)
         if(main&&hotel&&j%2===0)strip(u,base,.18,count*rise,.24,.44,cream,true)
       }
-      // The hillside foundation continues 48 m below the plot. Its lower
+      // The hillside foundation continues below the plot. Its lower
       // storeys are buried behind the retaining walls and need no ledges.
       for(let i=far?11:0;i<count;i++){
         const y=base+i*rise

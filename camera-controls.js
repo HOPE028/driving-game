@@ -147,6 +147,7 @@ export class CameraControls {
     const {world,pose:{car,ride},view,angle}=game
     const camera=this.camera
     camera.aspect=world.camera.aspect
+    camera.far=world.camera.far
     const hide=this.behind&&(angle==='cockpit'||angle==='hood')
     if(hide)rearCamera(camera,car)
     else drivingCamera(camera,angle,car,ride,view.root,this.behind?behind:this.look,world.track)

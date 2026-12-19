@@ -75,6 +75,8 @@ function decorations(b,{point,block}){
 
 function streets(b,{point,block,panel,boards,crowd,randomSequence}){
   const {centerline:line,sample}=b.track, random=randomSequence(732)
+  if(b.map)b.rampart=new Batch('Monaco · hillside retaining walls')
+  const tunnel=b.map?(b.gallery=new Batch('Louis II · concrete and strip lighting')):b.props
   // Streets rise on retaining walls above the lower harbour road. Narrow
   // the pavements on the paired switchbacks so they don't cross the rail.
   for(const [i,p] of line.entries()){
@@ -86,7 +88,10 @@ function streets(b,{point,block,panel,boards,crowd,randomSequence}){
         point(q,c+z,h),point(p,a+z,h),color,undefined,lit)
       wall(0,-.032,0,.07,0x554e46)
       wall(0,.07,apron,.07,t?0x514c46:0xcec3ae,i%3===0?.89:.96)
-      wall(apron,.07,apron,-Math.max(6,p.baseY+4),0xb4a993,i%5===1?.77:.82)
+      if(b.map&&p.baseY>1&&!t){
+        const h=a+apron,H=c+apron,y=-Math.max(6,p.baseY+4),Y=-Math.max(6,q.baseY+4)
+        b.rampart.quad(point(p,h,.07),point(q,H,.07),point(q,H,Y),point(p,h,y),0xf5ddbc,[s,0,q.s,1])
+      }else wall(apron,.07,apron,-Math.max(6,p.baseY+4),0xb4a993,i%5===1?.77:.82)
       if(!t&&i%4===0){
         b.props.quad(point(p,a,.078),point(p,a+apron,.078),
           point(p,a+apron,.078,-.023),point(p,a,.078,-.023),0x897763)
@@ -105,8 +110,8 @@ function streets(b,{point,block,panel,boards,crowd,randomSequence}){
     if(t){
       // Warm pools of light under the hotel. The colonnade on the
       // seaward side opens briefly to daylight in the second half.
-      const arch=(x,y,X,Y,color)=>b.props.quad(point(p,x,y),point(q,x,y),
-        point(q,X,Y),point(p,X,Y),color)
+      const arch=(x,y,X,Y,color)=>tunnel.quad(point(p,x,y),point(q,x,y),
+        point(q,X,Y),point(p,X,Y),color,[s,y,q.s,Y])
       const open=s>1610&&s<1758
       arch(-5.45,6.12,5.45,6.12,i%4===1?0x3e3632:0x493e39)
       arch(-7,6.33,7,6.33,0xc4b69e)
@@ -297,13 +302,16 @@ function promenade(b,{point,block,panel,frame,bridge,randomSequence,crowd,garden
   // Pit garages, glazed timing gallery and rooftop hospitality.
   const grid=sample(0)
   block(b,grid,20,-.38,0,24,.66,162,0x7a7e80)
-  block(b,grid,22,3.05,0,12,6.2,151,ivory)
+  // Leave the front four metres open for the full city's two-storey pits.
+  block(b,grid,b.map?24:22,3.05,0,b.map?8:12,6.2,151,ivory)
   for(let i=-9;i<=9;i++){
     const z=i*7.9
-    block(b,grid,15.9,1.72,z,.36,3.55,7.4,navy)
+    if(!b.map)block(b,grid,15.9,1.72,z,.36,3.55,7.4,navy)
     block(b,grid,15.23,3.56,z,1.91,.38,7.9,i%3===1?navy:red)
-    panel(b,i%2?'velocity':'garage',grid,15.66,2.72,z,6.5,1.11,Math.PI/2)
-    panel(b,'glass',grid,15.96,4.94,z,7.89,2.29,Math.PI/2)
+    if(!b.map){
+      panel(b,i%2?'velocity':'garage',grid,15.66,2.72,z,6.5,1.11,Math.PI/2)
+      panel(b,'glass',grid,15.96,4.94,z,7.89,2.29,Math.PI/2)
+    }
     block(b,grid,14.21,6.51,z,.22,.74,7.9,i%3===1?red:navy)
     if(i%3===1)crowd.flag(grid,16.5,6.28,z)
     if(i%2)block(b,grid,20,9.07,z,7,.25,9,ivory)
@@ -383,6 +391,7 @@ function promenade(b,{point,block,panel,frame,bridge,randomSequence,crowd,garden
 }
 
 export function monacoScenery(scene,b,helpers,map){
+  b.textures=map?.textures()
   const crowd=createCrowd(scene,b,helpers,!!map)
   const gardens=map?.createGardens(scene,b,helpers)
   const api={...helpers,crowd,gardens,createArchitecture:map?.createArchitecture}
@@ -392,23 +401,29 @@ export function monacoScenery(scene,b,helpers,map){
   promenade(b,api)
   const decorate=decorations(b,api)
   const port=harbour(scene,b,api)
-  map?.dress(b,api)
+  map?.dress(b,{...api,city})
   gardens?.finish()
   crowd.finish()
+  const camera=map?.cityCamera(scene)
   let seconds=0,audio,light
   return {
-    prepare(meshes){
-      light=map?.lighting(b,meshes,gardens)
-      if(light)scene.userData.sunAtlas=light
+    sky:b.textures?.sky,
+    prepare(meshes,reflected){
+      light=map?.lighting(scene,b,meshes,gardens,crowd,reflected)
+      if(light)scene.userData.sunAtlas=reflected.userData.sunAtlas=light
+      port.prepare(meshes)
     },
-    update(dt,eye,graphics,s,wet,sound,speed,renderer){
+    camera,
+    get lightRival(){return light?.lightRival},
+    park(){light?.park();camera?.release()},
+    update(dt,eye,graphics,s,wet,sound,speed,renderer,view){
       seconds+=dt
-      if(map)graphics='max'
       gardens?.update(seconds,wet,eye)
-      light?.update(renderer,eye,wet)
+      light?.update(renderer,eye,wet,view,graphics,s)
+      port.update(seconds,graphics,wet,s)
+      if(map)graphics='max'
       decorate(seconds,graphics,s,speed)
       crowd.update(seconds,eye,graphics)
-      port.update(seconds,graphics,wet)
       if(sound?.driving&&sound.ctx&&sound.driveMix){
         audio??=createMonacoAudio(sound)
         audio.update(s,speed)
@@ -416,7 +431,9 @@ export function monacoScenery(scene,b,helpers,map){
     },
     dispose(){
       delete scene.userData.sunAtlas
+      camera?.dispose()
       light?.dispose()
+      if(b.textures)for(const tex of Object.values(b.textures))tex.dispose()
       gardens?.dispose()
       crowd.dispose()
       port.dispose()

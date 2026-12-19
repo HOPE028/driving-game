@@ -5,6 +5,7 @@ import {Writable} from 'node:stream'
 import {EventEmitter} from 'node:events'
 import {lobbyServer} from '../lobby-server.mjs'
 import {RoomLink} from '../race-link.js'
+import {images} from '../monaco-textures.js'
 import {CARS} from '../cars.js'
 import {songs} from '../songs.js'
 
@@ -23,7 +24,7 @@ test('LAN serves the game’s stylesheets, modules, car pictures and license not
       res.writeHead = (status,headers) => { res.status=status; res.range=headers?.['Content-Range']; return res }
       res.on('finish',()=>{
         const data=Buffer.concat(chunks)
-        resolve({status:res.status,body:contentType==='image/webp'?data:data.toString(),contentType,range:res.range})
+        resolve({status:res.status,body:contentType?.startsWith('image/')?data:data.toString(),contentType,range:res.range})
       })
       res.on('error',reject)
       server.emit('request',req,res)
@@ -49,13 +50,20 @@ test('LAN serves the game’s stylesheets, modules, car pictures and license not
     assert.equal(image.body.toString('ascii',0,4),'RIFF',id)
     assert.equal(image.body.toString('ascii',8,12),'WEBP',id)
   }
+  for(const file of Object.values(images)){
+    const image=await get('/textures/monaco/'+file)
+    assert.equal(image.status,200,file)
+    assert.equal(image.contentType,'image/jpeg')
+    assert.equal(image.body.readUInt16BE(0),0xffd8,file)
+    assert.equal(image.body.readUInt16BE(image.body.length-2),0xffd9,file)
+  }
   for (const path of ['vendor/carplay-dashboard-LICENSE','LICENSE','vendor/LICENSE']) {
     const notice = await get('/'+path)
     assert.equal(notice.status,200,path)
     assert.equal(notice.contentType,'text/plain; charset=utf-8')
     assert.equal(notice.body,readFileSync(new URL('../'+path,import.meta.url),'utf8'))
   }
-  for (const path of ['lobby-server.mjs','.git/config','tests/lan-rooms.test.js','previews/other.webp'])
+  for (const path of ['lobby-server.mjs','.git/config','tests/lan-rooms.test.js','previews/other.webp','textures/monaco/other.jpg'])
     assert.equal((await get('/'+path)).status,404,path)
 })
 

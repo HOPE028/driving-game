@@ -116,23 +116,31 @@ export function sunDirection(trackId) {
   return new T.Vector3(-.75,elevation,-.55).normalize()
 }
 
-export function atmosphere(scene,trackId='tsukuba') {
+export function atmosphere(scene,trackId='tsukuba',photograph=null) {
   const light=conditions[trackId]??conditions.tsukuba
-  const {panorama,maxY}=horizonTexture(trackId)
+  const {panorama,maxY}=photograph?{panorama:null,maxY:-1}:horizonTexture(trackId)
   const uniforms={
     noisemap:{value:cloudTexture()},wet:{value:0},ridges:{value:panorama},
     valley:{value:trackId==='eifel'||trackId==='drift'||trackId==='mesa'||trackId==='kelo'},
     maxY:{value:maxY},horizon:{value:new T.Color(light.horizon)},
     zenith:{value:new T.Color(light.zenith)},rays:{value:new T.Color(light.rays)},
     sunDir:{value:sunDirection(trackId)},
-    cover:{value:light.cover}
+    cover:{value:light.cover}, photograph:{value:photograph}
   }
   const sky=new T.Mesh(new T.SphereGeometry(850,48,24),new T.ShaderMaterial({
+    defines:photograph?{PHOTOGRAPHIC_SKY:1}:{},
     side:T.BackSide,depthWrite:false,uniforms,
     vertexShader:`varying vec3 dir;
-    void main(){dir=position;gl_Position=projectionMatrix*viewMatrix*vec4(position+cameraPosition,1.);}`,
+    void main(){
+      dir=position;
+      gl_Position=projectionMatrix*viewMatrix*vec4(position+cameraPosition,1.);
+      gl_Position.z=gl_Position.w*.999999;
+    }`,
     fragmentShader:`varying vec3 dir;
     uniform sampler2D noisemap, ridges;
+    #ifdef PHOTOGRAPHIC_SKY
+      uniform sampler2D photograph;
+    #endif
     uniform float wet,maxY,cover;
     uniform bool valley;
     uniform vec3 zenith,horizon,rays,sunDir;
@@ -163,6 +171,17 @@ export function atmosphere(scene,trackId='tsukuba') {
       col=mix(col,white,clouds*smoothstep(.02,.18,t));
       float glare=.39*pow(sun,8.)+.74*pow(sun,96.)+1.45*pow(sun,1200.);
       col+=(rays*glare+vec3(3.)*smoothstep(.99990,.99995,sun))*(1.-.61*clouds)*(1.-wet);
+      #ifdef PHOTOGRAPHIC_SKY
+        // Rotate the panorama to the actual shadow direction. Hide the
+        // original terrain below the haze and retain the local ridgelines.
+        float u=.59985+(atan(d.x,-d.z)-atan(sunDir.x,-sunDir.z))*.15915494;
+        float v=asin(clamp(t,0.,1.))*.628;
+        vec3 photo=textureLod(photograph,vec2(u,max(.048,v)),.1).rgb;
+        photo*=vec3(.93,1.11,1.24);
+        photo+=rays*(.14*pow(sun,9.)+.68*pow(sun,150.)+4.*pow(sun,2200.));
+        photo=mix(lo,photo,smoothstep(.062,.166,t));
+        col=mix(photo,col,wet);
+      #endif
       if(d.y<maxY){
         vec2 uv=vec2(atan(d.x,-d.z)*.15915494+.5,t/maxY);
         vec4 ridge=texture2D(ridges,uv);
@@ -179,6 +198,7 @@ export function atmosphere(scene,trackId='tsukuba') {
       #include <colorspace_fragment>
     }`
   }))
+  sky.name='Sky'
   sky.renderOrder=8;sky.frustumCulled=false;scene.add(sky)
   const hemi=new T.HemisphereLight(0xfffaff,light.ambient,2)
   const sun=new T.DirectionalLight(light.sun,2.15)
@@ -206,9 +226,12 @@ export function atmosphere(scene,trackId='tsukuba') {
   }))
   rain.frustumCulled=false;scene.add(rain)
   return {
+    scatter:glints.scatter,
     set(wet){
       uniforms.wet.value=+wet;rain.visible=wet
-      scene.fog=new T.FogExp2(wet?0xabbaca:light.horizon,wet?.0057:light.fog)
+      scene.fog=photograph
+        ?new T.FogExp2(wet?0x92a2b1:0x98b4c8,wet?.00218:.00131)
+        :new T.FogExp2(wet?0xabbaca:light.horizon,wet?.0057:light.fog)
       sun.color.setHex(wet?0xe7eef9:light.sun)
       hemi.groundColor.setHex(wet?0x959eab:light.ambient)
       scene.environmentIntensity=wet?.33:.48
@@ -232,7 +255,7 @@ export function atmosphere(scene,trackId='tsukuba') {
       scene.remove(sky,hemi,sun,rain)
       sky.material.dispose();sky.geometry.dispose()
       rain.material.dispose();geo.dispose()
-      panorama.dispose();uniforms.noisemap.value.dispose()
+      panorama?.dispose();uniforms.noisemap.value.dispose()
       hemi.dispose();sun.dispose()
       glints.dispose()
     }

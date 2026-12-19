@@ -121,6 +121,10 @@ Each song was matched in loudness, re-encoded as a 128 kbps MP3 and stripped of 
 
 [Velocity Play](carplay.js) started from the card and progress bar styles of [enhanced-carplay-dashboard](https://github.com/kadirgecit/enhanced-carplay-dashboard) at commit `34d7bd1`, [MIT License](vendor/carplay-dashboard-LICENSE), copyright 2022 Rhys Morgan. The apps, layouts, icons and behavior are original. Velocity Play and Spootify are fictional and have no connection to Apple or Spotify.
 
+## Monaco textures
+
+The original JPGs in [textures/monaco](textures/monaco/) are [Poly Haven CC0 assets](https://polyhaven.com/license). The full city combines [Asphalt 02](https://polyhaven.com/a/asphalt_02) diffuse and OpenGL normal maps with the game's road markings. The structures use [Concrete Wall 007](https://polyhaven.com/a/concrete_wall_007) and [Plastered Wall 03](https://polyhaven.com/a/plastered_wall_03). The gardens use [Palm Tree Bark](https://polyhaven.com/a/palm_tree_bark) and the leaf colour and opacity maps from [Island Tree 03](https://polyhaven.com/a/island_tree_03). The mountain faces use [Aerial Rocks 02](https://polyhaven.com/a/aerial_rocks_02). The daylight sky uses the upper hemisphere of Greg Zaal's [Kloofendal 48d Partly Cloudy](https://polyhaven.com/a/kloofendal_48d_partly_cloudy), aligned to the circuit sun. The game serves these files locally.
+
 ## Simulation references
 
 [Vehicle specifications, road tests and listening references](VEHICLES.md) describe the nine drivetrains and the modeled assumptions. All in-game engine sounds are synthesized. No recordings from the reference videos are embedded.

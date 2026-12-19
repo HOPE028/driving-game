@@ -17,7 +17,8 @@ export function glossyFinish(material,wear=false){
   }
   material.onBeforeRender=(renderer,scene)=>{
     // Skip the rear camera and the almost invisible cockpit windows.
-    sunStrength.value=renderer.getRenderTarget()||material.opacity<.1?0:scene.userData.sunStrength??0
+    const target=renderer.getRenderTarget()
+    sunStrength.value=(target&&!target.isCityView)||material.opacity<.1?0:scene.userData.sunStrength??0
     const atlas=scene.userData.sunAtlas
     const depth=atlas?.depth.value??null
     if(!!depth!==!!sunDepth.value)material.needsUpdate=true
@@ -136,7 +137,25 @@ export function sunGlints(scene,sun){
     geometry.setDrawRange(0,Math.ceil(width/4)*Math.ceil(height/4))
   }
   scene.add(points)
+  // When Monaco resolves an offscreen frame, its original alpha mask
+  // is already a texture. Scatter it on top of the resolved image without
+  // copying the canvas or feeding the glow back into the bloom pass.
+  const overlay=new T.Points(geometry,material)
+  overlay.frustumCulled=false
   return {
+    scatter(renderer,camera,source){
+      if(!points.visible)return
+      const saved=frame.value,clear=renderer.autoClear
+      try{
+        renderer.autoClear=false
+        frame.value=source.texture
+        geometry.setDrawRange(0,Math.ceil(source.width/4)*Math.ceil(source.height/4))
+        renderer.render(overlay,camera)
+      }finally{
+        frame.value=saved
+        renderer.autoClear=clear
+      }
+    },
     set(amount){
       scene.userData.sunStrength=amount
       points.visible=amount>0

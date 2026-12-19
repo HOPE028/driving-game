@@ -12,8 +12,9 @@ function offset([x,y,z],a,r,h=0,s=0){
 function plant(kind,level,randomSequence){
   const near=level===0,far=level===2
   const random=randomSequence(8671+kind*13)
-  const positions=[],colors=[],flex=[],indices=[],shade=new T.Color()
-  function vertex(p,color,light=1,sway=0){
+  const positions=[],colors=[],flex=[],botany=[],indices=[],shade=new T.Color()
+  function vertex(p,color,light=1,sway=0,part=3,u=0,v=0){
+    botany.push(u,v,part)
     positions.push(...p)
     shade.setHex(color).multiplyScalar(light)
     colors.push(shade.r,shade.g,shade.b)
@@ -32,54 +33,67 @@ function plant(kind,level,randomSequence){
     const lower=[],upper=[]
     for(let i=0;i<segments;i++){
       const a=tau*i/segments,v=new T.Vector3(Math.cos(a),0,Math.sin(a)).applyQuaternion(turn)
-      const edge=(p,w,k)=>vertex([p[0]+w*v.x,p[1]+w*v.y,p[2]+w*v.z],tint,k)
+      const edge=(p,w,k)=>vertex([p[0]+w*v.x,p[1]+w*v.y,p[2]+w*v.z],tint,k,0,0)
       lower.push(edge(p,r,i%2?.66:.83))
       upper.push(edge(q,s,i%2?.85:1))
     }
     join(lower,upper)
   }
 
-  // Rough overlapping sprays of foliage. Staggered rims break the rounded
-  // profile, with brighter new leaves projecting out of the sunlit edges.
-  function spray(center,r,h,tint,seed,scale=1){
-    const rand=randomSequence(seed),leaves=randomSequence(seed+417)
-    const n=near?10:far?5:7,rows=near?5:far?2:3
-    const sway=kind===4?.14:.48
-    const bottom=vertex(offset(center,0,0,-h),tint,.33*scale,sway*.4)
-    const top=vertex(offset(center,0,0,h),tint,1.32*scale,sway)
-    let previous
-    for(let j=1;j<=rows;j++){
-      const angle=Math.PI*j/(rows+1),row=[]
-      for(let i=0;i<n;i++){
-        const a=tau*(i+(j%2)*.4)/n
-        const p=offset(center,a,r*Math.sin(angle)*(.76+.47*rand()),h*(-Math.cos(angle)+.29*(rand()-.5)))
-        const k=scale*(.42+j/(rows+1)*.7)*(.75+rand()*.55)
-        row.push(vertex(p,tint,k,sway*.87))
-        if(near&&leaves()>.25){
-          // Split each outer shoot into a fan of leaves. Oaks have broad
-          // drooping tips and cypress sprays point up towards the spire.
-          const oak=kind===2
-          const rise=oak?-.09+.3*leaves():.12+.24*leaves()
-          const base=vertex(offset(p,a,-r*.09,-h*.095),tint,k*.61,sway*.87)
-          let last
-          const count=oak?5:3
-          for(let j=0;j<count;j++){
-            const lobe=j%2?1:.35
-            const side=(j/(count-1)-.5)*(oak?.39:.21)
-            const tip=offset(p,a,r*lobe*(oak?.21:.13),h*(rise*lobe+.11*leaves()),r*side)
-            const leaf=vertex(tip,tint,k*(.72+.85*leaves()),sway*1.24)
-            if(j)indices.push(base,leaf,last)
-            last=leaf
-          }
-        }
+  // Real blades bend along their midrib, with each half tilted towards
+  // the stem. The silhouettes and veins come from eight scanned leaves.
+  const atlas=[[8,10,157,422],[162,12,355,410],[362,22,505,377],[521,39,677,380],
+    [700,14,844,434],[9,639,196,1008],[209,580,373,1024],[417,611,585,1016]]
+  function leaf(from,a,length,tilt,tint,light,sway,rng){
+    const [x,y,X,Y]=atlas[Math.floor(rng()*8)]
+    const w=length*(X-x)/(Y-y)*.55
+    const curl=(rng()-.5)*1.7,across=length*Math.cos(tilt),rise=length*Math.sin(tilt)
+    const dl=length*(rng()-.65)*.45
+    const p=(t,k)=>{
+      const droop=tilt<0?-.12:.14
+      const h=rise*t+w*(k*curl-Math.abs(k)*.28)+length*droop*Math.sin(t*Math.PI)
+      const u=offset(from,a,across*t-k*w*curl*Math.sin(tilt),h,k*w+dl*t)
+      return vertex(u,tint,light*(.66+.51*t-.16*k),sway*(.89+t*.31),1,
+        (x+(X-x)*(.5+.5*k))/1024,1-(Y+(y-Y)*t)/1024)
+    }
+    const l=p(0,-1),r=p(0,1),L=p(1,-1),R=p(1,1)
+    if(near){
+      const m=p(.48,0)
+      indices.push(l,m,r,r,m,R,R,m,L,L,m,l)
+    }else indices.push(l,L,r,r,L,R)
+  }
+
+  // Distribute woody shoots through a crown, then alternate the leaves
+  // down each twig. The same seed places the principal forks at each LOD.
+  function canopy(center,r,h,tint,seed,scale=1){
+    const rand=randomSequence(seed),rng=randomSequence(seed+417)
+    const small=kind===4, emerald=kind===3
+    const count=small?(near?8:4):emerald?(near?38:far?10:21):(near?46:far?9:22)
+    const n=small?(near?7:4):near?10:far?5:7
+    const reach=small?.19:emerald?.43:.46
+    const size=reach*(near?.8:far?2.12:1.16)
+    for(let i=0;i<count;i++){
+      const a=i*goldenAngle+rand()*.29
+      const t=((i*.618+rand()*.14)%1)*1.97-.97
+      const span=Math.sqrt(Math.max(.08,1-t*t))
+      const v=r*span*(.78+.28*rand())
+      const k=scale*(.72+t*.35)*(.78+.42*rand())
+      const end=offset(center,a,v,t*h)
+      const start=offset(center,a,v*.26,t*h*.23-h*.19)
+      const elbow=offset(center,a,v*.66,t*h*.63-h*.08,(rng()-.5)*.24*r)
+      if(near&&!small){
+        branch(center,start,.024,.017,0x53412c,3)
+        branch(start,elbow,.018,.01,0x53412c,3)
+        branch(elbow,end,.012,.004,0x685539,3)
       }
-      if(previous)join(previous,row)
-      for(let i=0;i<n;i++){
-        const next=row[(i+1)%n]
-        if(j===1)indices.push(bottom,row[i],next)
-        if(j===rows)indices.push(row[i],top,next)
+      const lean=emerald?1.15:small?.31:t*.45-.07
+      for(let j=0;j<n;j++){
+        const u=(j+rng()*.58)/n
+        const base=elbow.map((x,k)=>x+(end[k]-x)*u)
+        const direction=a+(j%2?1:-1)*(.24+1.43*rng())
+        leaf(base,direction,size*(.61+.63*rng()),lean+(rng()-.5)*1.29,
+          tint,k*(.71+.49*u)*(.7+.59*rng()),small?.12:.52,rng)
       }
-      previous=row
     }
   }
 
@@ -97,8 +111,9 @@ function plant(kind,level,randomSequence){
         const row=[]
         for(let i=0;i<n;i++){
           const a=tau*(i+j*.12)/n
-          const p=offset(base,a,r*(1+lip*.109),-.043*lip+.024*Math.sin(i*2+j))
-          row.push(vertex(p,slender?0xb69169:0x936540,shade*(lip?1.19:.68)*(.86+random()*.24)))
+          const p=offset(base,a,r*(1+lip*.061),-.043*lip+.024*Math.sin(i*2+j))
+          row.push(vertex(p,slender?0xb5997c:0xa8876a,shade*(lip?1.05:.93)*(.86+random()*.28),
+            0,-1,p[0]-base[0],p[2]-base[2]))
         }
         if(previous)join(previous,row)
         previous=row
@@ -115,46 +130,56 @@ function plant(kind,level,randomSequence){
       if(!slender)for(let i=0;i<5;i++){
         const a=i*goldenAngle
         branch(crown,offset(crown,a,.61,-.34),.055,.025,0xc09445)
-        spray(offset(crown,a,.61,-.46),.135,.25,0xe28a20,i+103)
+        branch(offset(crown,a,.61,-.34),offset(crown,a,.59,-.68),.102,.026,0xc46922,6)
       }
     }
     const rand=randomSequence(137+kind)
-    const count=slender?24:29,stepsLeaf=near?17:far?4:8
+    const count=slender?33:42,stepsLeaf=near?43:far?7:21
     for(let i=0;i<count;i++){
-      const t=i/(count-1),a=i*goldenAngle+rand()*.19
-      const length=(slender?2.75:3.65)*(.69+.34*Math.sin(t*Math.PI*1.33+.25))*(.93+rand()*.13)
-      const rise=(slender?1.86:2.49)*t+.38*rand()
-      const drop=(slender?2.12:2.27)*(1-t)
-      const bend=(slender?2.7:3.2)*(1-.69*t)
-      const curl=(rand()-.5)*.92
-      const width=(slender?.58:.51)*(.9+rand()*.26)
-      const tint=t<.2?0x66833c:t>.83?0xa1be47:[0x52913e,0x5f9f42,0x7aa441,0x438245][i%4]
-      if(far&&i%4===1)continue
-      // A quadratic central rib bends down at the tip. Each pair of leaves
-      // fans forward, folds along its axis and hangs from a separate joint.
+      const t=i/(count-1),a=i*goldenAngle+rand()*.23
+      const length=(slender?2.9:3.58)*(.61+.41*Math.sin(t*Math.PI*1.27+.16))*(.83+rand()*.29)
+      const rise=(slender?1.93:2.64)*t+.46*rand()
+      const drop=(slender?2.39:2.56)*(1-t)**1.36
+      const bend=(slender?3.18:3.64)*(1-.68*t)
+      const curl=(rand()-.5)*1.25
+      const width=(slender?.58:.54)*(.83+rand()*.32)
+      const tint=t<.08?0x95723d:t<.2?0x69703a:t>.89?0x95a951:[0x416c40,0x596f34,0x738644,0x497444,0x648834][i%5]
+      if(far&&i%3===1)continue
       const vein=(u,s=0)=>offset(crown,a,length*u,(rise-drop)*u+bend*u*(1-u),curl*u*u+s)
-      const span=u=>width*(.055+Math.pow(Math.max(0,Math.sin(Math.PI*u)),.75))
+      const span=u=>width*(.055+Math.pow(Math.max(0,Math.sin(Math.PI*u)),.66))
+      const scatter=randomSequence(423+kind*317+i)
       let last
       for(let j=0;j<=stepsLeaf;j++){
-        const u=j/stepsLeaf,r=span(u),light=(.39+.7*Math.sqrt(u))*(.78+.38*t)
+        const u=j/stepsLeaf,r=span(u),light=(.33+.81*Math.sqrt(u))*(.71+.45*t)
         const row=[]
         for(const side of [-1,0,1]){
-          const p=vein(u,side*r*(near?.095:far?.84:.5))
-          if(side)p[1]-=r*(near?.04:.36)
-          row.push(vertex(p,near&&!side?0xb6b556:tint,light*(side?.85:1.14),u*u))
+          const p=vein(u,side*r*(far?.71:.056))
+          if(side)p[1]-=r*(far?.34:.052)
+          row.push(vertex(p,far?tint:0xb2a96b,light*(side?.78:1.11),u*u,2,side+1,u))
         }
         if(last)for(let k=0;k<2;k++)indices.push(last[k],last[k+1],row[k],row[k],last[k+1],row[k+1])
-        if(j&&!far)for(const side of [-1,1]){
-          const k=side<0?0:2
-          const spread=r*(.92+.19*random())
-          const tip=offset(vein(u),a,.36*spread+.081,-spread*(.36+random()*.38),side*spread)
-          const end=vertex(tip,tint,light*(1.11+.34*random()),.24+u*.86)
-          const l=side<0?row[k]:last[k],m=side<0?last[k]:row[k]
+        if(j&&!far)for(const sign of [-1,1]){
+          if(scatter()<.028)continue
+          const side=sign<0?0:2
+          const spread=r*(.77+.36*scatter())
+          const lean=spread*(.38+.36*scatter())+.13
+          const sag=spread*(.32+scatter()*.69)
+          const height=spread*(.07+.17*scatter())
+          const hue=light*(.71+.66*scatter())
+          // Parallel leaflets taper to a point, with a crease and a
+          // changing angle of incidence down each arching frond.
+          const blade=(along,t,k)=>{
+            const pt=vein(u-(1-along)/stepsLeaf)
+            const pos=offset(pt,a,lean*t,height*Math.sin(Math.PI*t)-sag*t*t,
+              sign*spread*t)
+            return vertex(pos,tint,hue*k,.07+.62*u*u+.48*t,2,along,t)
+          }
+          const l=blade(.02,0,.69),q=blade(.98,0,.81)
+          const tip=blade(.53,1,1.16)
           if(near){
-            const crease=offset(vein(u-.031),a,.13*spread,-.075*spread,side*spread*.63)
-            const edge=vertex(crease,tint,light*(.87+.48*random()),.1+u*u)
-            indices.push(l,end,edge,l,edge,m,edge,end,m)
-          }else indices.push(l,end,m)
+            const m=blade(.07,.56,.83),n=blade(.93,.56,1.12)
+            indices.push(l,m,q,q,m,n,m,tip,n)
+          }else indices.push(l,tip,q)
         }
         last=row
       }
@@ -172,36 +197,36 @@ function plant(kind,level,randomSequence){
       const p=i<5?[.15-.048*i,2.6+.22*i,-.19+.04*i]:fork
       const elbow=offset(p,a,1.06+.62*random(),1.26+.93*t,random()-.5)
       const tip=offset(fork,a,(2.23+.63*random())*(1-.76*t**3),.96+2.97*t)
-      const tint=[0x4c8439,0x66923b,0x49803d,0x70983a,0x528e3a][i%5]
+      const tint=[0x3b6f33,0x527437,0x3a6732,0x678737,0x506f33][i%5]
       if(near){
         const twist=offset(p,a,.72,.35+.099*i,.22*(i%2?1:-1))
         branch(p,twist,.176,.143,bark)
         branch(twist,elbow,.146,.102,bark)
       }else branch(p,elbow,.166,.102,bark)
       branch(elbow,tip,.111,.052,bark)
-      spray(tip,1.48+random()*.35,1.38+.23*random(),tint,201+i,.88+.22*t)
+      canopy(tip,1.48+random()*.35,1.38+.23*random(),tint,201+i,.88+.22*t)
       if(!far){
         const q=offset(tip,a,.31,.64,1.08)
         branch(elbow,q,.064,.022,bark,4)
-        spray(q,1.04,.88,tint,290+i,1.14)
+        canopy(q,1.04,.88,tint,290+i,1.14)
       }
     }
-    spray([0,6.6,0],2.44,2.05,0x37642c,131)
+    canopy([0,6.6,0],2.44,2.05,0x37642c,131)
   }
 
   function cypress(){
     branch([0,0,0],[.1,8.65,.13],.223,.046,0x73523a)
-    for(let i=0;i<17;i++){
-      const t=i/16,a=goldenAngle*i,r=1-.79*t**3
+    for(let i=0;i<21;i++){
+      const t=i/20,a=goldenAngle*i,r=1-.79*t**3
       const p=[.1*t,1.96+t*7.44,.13*t]
-      const q=offset(p,a,.51*r)
+      const q=offset(p,a,.39*r)
       if(near)branch(offset(p,0,0,-.87),q,.066,.025,0x543e28,4)
-      spray(q,r*.86,.72+.67*r,i%3?0x336645:0x47773e,54+i,.75+.51*t)
+      canopy(q,r*.92,.74+.69*r,i%3?0x265544:0x416637,54+i,.75+.51*t)
     }
   }
 
   function blooms(){
-    spray([0,.15,0],.49,.265,0x427336,415)
+    canopy([0,.15,0],.49,.265,0x427336,415)
     for(let i=0;i<(near?14:7);i++){
       const a=i*goldenAngle,t=i/14
       const p=offset([0,0,0],a,.48*Math.sqrt(t),.47-.16*t+random()*.087)
@@ -233,6 +258,7 @@ function plant(kind,level,randomSequence){
   const geometry=new T.BufferGeometry()
   geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3))
   geometry.setAttribute('color',new T.Uint8BufferAttribute(colors.map(x=>Math.min(255,Math.round(x*255))),3,true))
+  geometry.setAttribute('botany',new T.Float32BufferAttribute(botany,3))
   geometry.setAttribute('flex',new T.Float32BufferAttribute(flex,1))
   geometry.setIndex(indices)
   geometry.computeVertexNormals()
@@ -244,18 +270,23 @@ function plant(kind,level,randomSequence){
 export function createGardens(scene,b,{point,block,randomSequence}){
   const random=randomSequence(7911),clock={value:0},sunTrees=[]
   const names=['Date palms','Feather palms','Holm oaks','Italian cypresses','Geraniums']
-  const beds=names.map(name=>({name,items:[],meshes:[]}))
+  const beds=names.map(name=>({name,items:[]}))
   const material=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})
   material.onBeforeCompile=shader=>{
     shader.uniforms.gardenTime=clock
     shader.uniforms.gardenSun={value:b.sun}
-    shader.vertexShader=`
+    for(const key of ['wood','leaves','cutout'])shader.uniforms[key+'Map']={value:b.textures[key]}
+    const varying='varying vec3 leafData,plantLocal,plantWorld;\n'
+    shader.vertexShader=varying+`
       uniform float gardenTime;
       uniform vec3 gardenSun;
+      attribute vec3 botany;
       attribute float flex;
     `+shader.vertexShader.replace('#include <begin_vertex>',`
       vec3 n=normalize(mat3(instanceMatrix)*normal);
-      vColor.rgb*=vec3(.62,.69,.79)+vec3(.71,.61,.45)*max(0.,dot(n,gardenSun));
+      float light=dot(n,gardenSun);
+      float translucency=botany.z>.5 ? .87*max(0.,-light):0.;
+      vColor.rgb*=vec3(.53,.61,.74)+vec3(1.08,.93,.66)*(max(0.,light)+translucency);
       vec3 transformed=position;
       if(flex>0.){
         vec3 world=(instanceMatrix*vec4(position,1.)).xyz;
@@ -264,6 +295,31 @@ export function createGardens(scene,b,{point,block,randomSequence}){
         vec2 wind=vec2(.062,.039);
         transformed.xz+=flex*gust*vec2(dot(instanceMatrix[0].xz,wind),dot(instanceMatrix[2].xz,wind));
         transformed.y+=flex*.039*sin(phase*1.7);
+      }
+      leafData=botany;
+      plantLocal=position;
+      plantWorld=(instanceMatrix*vec4(transformed,1.)).xyz;
+    `)
+    shader.fragmentShader=varying+`
+      uniform sampler2D woodMap,leavesMap,cutoutMap;
+    `+shader.fragmentShader.replace('#include <color_fragment>',`
+      #include <color_fragment>
+      if(leafData.z<.5){
+        vec2 barkUV=vec2(plantLocal.x+.73*plantLocal.z,plantLocal.y*.5)*.78;
+        if(leafData.z<-.5)barkUV=vec2(atan(leafData.x,leafData.y)*.15915494,plantLocal.y*.33);
+        vec3 grain=texture2D(woodMap,barkUV).rgb;
+        diffuseColor.rgb*=clamp(vec3(.09)+grain*vec3(2.31,3.02,3.64),.21,1.92);
+      }else if(leafData.z<1.5){
+        float coverage=texture2D(cutoutMap,leafData.xy).r;
+        // Keep the alpha channel available for the sun reflection mask.
+        if(coverage<.42)discard;
+        vec3 pigment=texture2D(leavesMap,leafData.xy).rgb/max(.44,coverage);
+        diffuseColor.rgb*=clamp(.27+pigment*vec3(9.4,8.2,21.),.38,2.);
+      }else if(leafData.z<2.5){
+        float rib=abs(leafData.x-.5);
+        float fluting=texture2D(woodMap,vec2(leafData.y*.65,leafData.x*.056)).g;
+        diffuseColor.rgb*=.68+.83*fluting;
+        diffuseColor.rgb+=vec3(.053,.048,.009)*(1.-smoothstep(.0,.064,rib));
       }
     `)
   }
@@ -274,6 +330,9 @@ export function createGardens(scene,b,{point,block,randomSequence}){
     matrix.setPosition(...position)
     const color=new T.Color(.8+random()*.35,.85+random()*.28,.8+random()*.31)
     beds[k].items.push({matrix,color,level:2})
+  }
+  function flowers(p,x,z){
+    place(4,point(p,x,0,z),.95+random()*.44,1.35+random()*.47)
   }
   function tree(p,x,z,h,k,planter=false){
     const island=!planter&&k===0&&x===0&&z===0
@@ -301,45 +360,57 @@ export function createGardens(scene,b,{point,block,randomSequence}){
     }
   }
 
-  // Reuse one draw per species and level. Changes in camera angle never
-  // require a rebuild, so mirrors can cull independently of the main view.
-  function repack({items,meshes}){
-    for(const mesh of meshes)mesh.count=0
-    for(const {matrix,color,level} of items){
-      const mesh=meshes[level]
-      if(!mesh)continue
-      mesh.setMatrixAt(mesh.count,matrix)
-      mesh.setColorAt(mesh.count++,color)
+  // A single city-wide box forced the GPU to draw every leaf behind the
+  // driver. Split the instances into short street sections, sharing one
+  // geometry per species and level. The mirrors cull the same cells from
+  // their own camera. Only repack the two cells a moving boundary touches.
+  const cells=[],geometrySet=[],changed=new Set()
+  function repack({mesh,items,level}){
+    mesh.count=0
+    for(const item of items){
+      if(level!==item.level)continue
+      mesh.setMatrixAt(mesh.count,item.matrix)
+      mesh.setColorAt(mesh.count++,item.color)
     }
-    for(const mesh of meshes){
-      mesh.visible=mesh.count>0
-      if(!mesh.visible)continue
-      mesh.instanceMatrix.needsUpdate=true
-      mesh.instanceColor.needsUpdate=true
-      mesh.computeBoundingSphere()
-    }
+    mesh.visible=mesh.count>0
+    if(!mesh.visible)return
+    mesh.instanceMatrix.needsUpdate=true
+    mesh.instanceColor.needsUpdate=true
+    mesh.computeBoundingSphere()
   }
   function finish(){
-    for(const [kind,bed] of beds.entries()){
-      const {name,items,meshes}=bed
+    for(const [kind,{name,items}] of beds.entries()){
       if(!items.length)continue
-      for(let i=0;i<(kind===4?2:3);i++){
-        const geometry=plant(kind,i,randomSequence)
-        const mesh=new T.InstancedMesh(geometry,material,items.length)
-        mesh.name='Monaco · '+name
-        mesh.matrixAutoUpdate=false
-        mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
-        meshes.push(mesh)
-        scene.add(mesh)
-        if(i===2){
-          // Keep an independent, complete set of low-resolution crowns for
-          // the fixed sunlight pass, unaffected by camera distance.
-          const shadow=new T.InstancedMesh(geometry,material,items.length)
-          items.forEach(({matrix},j)=>shadow.setMatrixAt(j,matrix))
-          sunTrees.push(shadow)
+      for(let level=0;level<(kind===4?2:3);level++){
+        const geometry=plant(kind,level,randomSequence)
+        geometrySet.push(geometry)
+        const span=[25,70,180][level],groups=new Map()
+        for(const item of items){
+          const m=item.matrix.elements
+          const key=Math.floor(m[12]/span)+4096*Math.floor(m[14]/span)
+          if(!groups.has(key))groups.set(key,[])
+          groups.get(key).push(item)
+        }
+        for(const cluster of groups.values()){
+          const mesh=new T.InstancedMesh(geometry,material,cluster.length)
+          mesh.name='Monaco · '+name
+          mesh.matrixAutoUpdate=false
+          mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+          const cell={mesh,items:cluster,level}
+          cells.push(cell)
+          for(const item of cluster)(item.cells??=[]).push(cell)
+          repack(cell)
+          scene.add(mesh)
+          if(level===2){
+            // Reflection and shadow cameras can see behind the driver.
+            // Give them the complete crown set with fixed transforms.
+            const shadow=new T.InstancedMesh(geometry,material,cluster.length)
+            cluster.forEach(({matrix},j)=>shadow.setMatrixAt(j,matrix))
+            shadow.computeBoundingSphere()
+            sunTrees.push(shadow)
+          }
         }
       }
-      repack(bed)
     }
   }
   function update(seconds,wet,eye){
@@ -347,7 +418,6 @@ export function createGardens(scene,b,{point,block,randomSequence}){
     material.color.setHex(wet?0xacbed2:0xffffff)
     if(!eye)return
     for(const [kind,bed] of beds.entries()){
-      let changed=false
       const shrubs=kind===4
       for(const item of bed.items){
         const m=item.matrix.elements
@@ -356,21 +426,23 @@ export function createGardens(scene,b,{point,block,randomSequence}){
         const middle=(shrubs?109:164)+(item.level<=1?9:0)
         const level=d<close*close?0:d<middle*middle?1:d<640**2?2:3
         if(level!==item.level){
+          if(item.cells[item.level])changed.add(item.cells[item.level])
+          if(item.cells[level])changed.add(item.cells[level])
           item.level=level
-          changed=true
         }
       }
-      if(changed)repack(bed)
     }
+    for(const cell of changed)repack(cell)
+    changed.clear()
   }
   function dispose(){
-    for(const {meshes} of beds)for(const mesh of meshes){
+    for(const {mesh} of cells){
       scene.remove(mesh)
-      mesh.geometry.dispose()
       mesh.dispose()
     }
+    for(const geometry of geometrySet)geometry.dispose()
     for(const mesh of sunTrees)mesh.dispose()
     material.dispose()
   }
-  return {tree,finish,update,dispose,sunTrees}
+  return {tree,flowers,finish,update,dispose,sunTrees,material}
 }

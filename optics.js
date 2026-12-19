@@ -1,6 +1,6 @@
 import * as T from 'three'
 
-// Reuse a low-resolution rear camera for the mirrors and the clear coat.
+// Reuse a single rear camera for the mirrors and the standard clear coat.
 // Only update it when the car moves. A mip chain blurs the paint reflections.
 export function rearView(){
   const target=new T.WebGLRenderTarget(384,216,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
@@ -9,8 +9,18 @@ export function rearView(){
   return {target,
     invalidate(){lastYaw=Infinity;elapsed=1},
     update(renderer,world,view,car,dt,cockpit){
+      const city=world.track?.mapDetail==='max'
+      // The full city has its own complete reflection probe for paint.
+      if(city&&!cockpit)return
+      const far=city?world.camera.far:1100
+      if(camera.far!==far){camera.far=far;camera.updateProjectionMatrix()}
+      const width=city&&!world.economy?768:384
+      if(target.width!==width){
+        target.setSize(width,width*9/16)
+        lastYaw=Infinity;elapsed=1
+      }
       elapsed+=dt
-      const interval=cockpit?(world.economy?.09:.064):(world.economy?.16:.11)
+      const interval=cockpit?(world.economy?.09:city?.035:.064):(world.economy?.16:.11)
       if(elapsed<interval||!world.rival&&Math.abs(car.x-lastX)+Math.abs(car.z-lastZ)+Math.abs(car.yaw-lastYaw)<.002)return
       elapsed=0;lastX=car.x;lastZ=car.z;lastYaw=car.yaw
       const s=Math.sin(car.yaw),c=Math.cos(car.yaw)
@@ -54,6 +64,7 @@ export function lacquer(m,feed){
     `+shader.fragmentShader.replace('#include <opaque_fragment>',`
       float ao=smoothstep(.13,.86,bodyPoint.y);
       outgoingLight*=.68+.32*ao;
+      #ifndef STREET_CAPTURE
       if(driveMode>.5){
         vec3 reflected=reflect(-normalize(vViewPosition),normal);
         float facing=smoothstep(.21,.76,reflected.z);
@@ -63,6 +74,7 @@ export function lacquer(m,feed){
         float fresnel=pow(1.-abs(dot(normalize(vViewPosition),normal)),3.);
         outgoingLight=outgoingLight*(.82-.11*facing)+behind*(.17+.63*fresnel)*facing;
       }
+      #endif
       // Broken horizontal streaks of transfer and exposed primer. Model
       // coordinates keep the marks attached across UV seams and cameras.
       if(abrasion>.07){
