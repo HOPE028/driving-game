@@ -47,6 +47,7 @@ function shaderFor(uniforms) {
       uniform sampler2D reflection;
       uniform vec4 lampHits;
       uniform vec3 lampStreak;
+      uniform vec3 centralLamp;
       float reflectedLamp(vec2 distanceToLight, vec2 jitter, float pool) {
         vec2 axis = lampStreak.xy;
         float along = dot(distanceToLight,axis);
@@ -70,6 +71,24 @@ function shaderFor(uniforms) {
         vec4 clip = mirrorProjection * vec4(roadPosition,1.0);
         vec2 reflectedUV = clip.xy/clip.w*.5+.5;
         vec2 offset = (waterSample.gb-.5)*.028+(drops-.5)*.018;
+        #ifdef MONACO_PUDDLES
+          // Keep impacts fixed on the ground and fade each ring before
+          // it can shimmer. The covered section stays wet without drops.
+          float station=streetUV.y*(3337./222.);
+          vec2 cell=roadPosition.xz*2.86;
+          float pixel=length(fwidth(cell));
+          float swell=0.;
+          if((station<1510.||station>1790.)&&pixel<.23&&pool>.04){
+            vec2 seed=textureLod(water,(floor(cell)+.5)/256.,0.).gb;
+            vec2 delta=fract(cell)-.29-.42*seed;
+            float age=fract(rippleTime*(1.74+seed.x)+seed.y);
+            float radius=length(delta);
+            float rim=abs(radius-.263*age);
+            float crest=1.-smoothstep(.003,.022+pixel*.51,rim);
+            swell=crest*pool*(1.-age)*(1.-smoothstep(.029,.23,pixel));
+            reflectedUV+=delta*(.064*swell);
+          }
+        #endif
         reflectedUV += offset * (1.0-pool*.8);
         vec3 reflected = textureLod(reflection, reflectedUV, 2.75-2.6*pool).rgb;
         // Fade the local mirror back to overcast sky beyond a crest.
@@ -79,13 +98,18 @@ function shaderFor(uniforms) {
         float strength = (.04+fresnel*.55) * (.52+.47*pool) + .16*pool;
         vec3 tar = outgoingLight * vec3(.31,.36,.41) * (1.0-.44*pool);
         outgoingLight = mix(tar,reflected,strength);
-        // A low-cost approximation to a moving light reflection. Restrict
-        // the two glossy streaks to the patch immediately behind the car.
+        #ifdef MONACO_PUDDLES
+          outgoingLight+=swell*vec3(.033,.059,.086);
+        #endif
+        // Restrict the light streaks to the patch behind the car.
         vec2 delta = roadPosition.xz-lampHits.xy;
         if(lampStreak.z>0.0 && dot(delta,delta)<16.0) {
           vec2 jitter=waterSample.gb+drops-.999;
           float glow=reflectedLamp(delta,jitter,pool)
                     +reflectedLamp(roadPosition.xz-lampHits.zw,jitter,pool);
+          if(centralLamp.z>0.0) {
+            glow=glow*.41+centralLamp.z*reflectedLamp(roadPosition.xz-centralLamp.xy,jitter,pool);
+          }
           glow *= lampStreak.z*(.42+.58*pool)*(.38+waterSample.b);
           outgoingLight += vec3(.96,.014,.005)*glow;
         }
@@ -118,6 +142,7 @@ export function bindWeather(scene,meshes,surface) {
     mirrorPlane:{value:new THREE.Vector4()},
     water:{value:null}, reflection:{value:null},
     lampHits:{value:new THREE.Vector4()}, lampStreak:{value:new THREE.Vector3()},
+    centralLamp:{value:new THREE.Vector3()},
   };
   meshes.road.material.onBeforeCompile=shaderFor(uniforms);
   // Share geometry and materials with the main scene. The full Monaco
@@ -134,24 +159,34 @@ export function bindWeather(scene,meshes,surface) {
   const prior=scene.onBeforeRender;
   let target, previousUpdate=-Infinity, period=31;
   let lamps;
-  function setRearLights(x,z,yaw,braking,road) {
+  function setRearLights(x,z,yaw,braking,road,formula=false) {
     const sx=Math.sin(yaw), sz=Math.cos(yaw);
     if(road?.grade) plane.normal.set(-road.grade*road.nz,1,road.grade*road.nx).normalize();
     else plane.normal.set(0,1,0);
     plane.constant=-plane.normal.dot(point.set(x,road?.baseY??0,z));
-    lamps={x:x+2.25*sx,z:z+2.25*sz,sx,sz,braking};
+    const offset=formula?2.65:2.25;
+    lamps={x:x+offset*sx,z:z+offset*sz,sx,sz,braking,formula};
   }
   function projectLamps(camera) {
     if(!lamps) return;
-    const {x,z,sx,sz,braking}=lamps;
+    const {x,z,sx,sz,braking,formula}=lamps;
     const e=camera.matrixWorld.elements;
     const dx=e[12]-x,dz=e[14]-z,d=Math.max(.01,Math.hypot(dx,dz));
     const visible=THREE.MathUtils.smoothstep((dx*sx+dz*sz)/d,.12,.68);
     // Intersection of the ray to a virtual emitter below the road.
-    const height=plane.distanceToPoint(point.fromArray(e,12));
-    const t=.84/(Math.max(.1,height)+.84);
-    const cx=x+dx*t-.84*plane.normal.x*(1-t), cz=z+dz*t-.84*plane.normal.z*(1-t), width=.667*(1-t);
+    const height=Math.max(.1,plane.distanceToPoint(point.fromArray(e,12)));
+    // The imported single-seater has two high wing lights and a separate
+    // centre light just above the diffuser. Project each at its own height.
+    const h=formula?.716:.84, t=h/(height+h);
+    const cx=x+dx*t-h*plane.normal.x*(1-t), cz=z+dz*t-h*plane.normal.z*(1-t);
+    const width=(formula?.55:.667)*(1-t);
     uniforms.lampHits.value.set(cx+sz*width,cz-sx*width,cx-sz*width,cz+sx*width);
+    if(formula){
+      const k=.385/(height+.385);
+      uniforms.centralLamp.value.set(
+        x+dx*k-(.075*sx+.385*plane.normal.x)*(1-k),
+        z+dz*k-(.075*sz+.385*plane.normal.z)*(1-k),1.15);
+    }else uniforms.centralLamp.value.z=0;
     uniforms.lampStreak.value.set(dx/d,dz/d,visible*(braking ? .93 : .22));
   }
   scene.onBeforeRender=function(renderer,activeScene,camera,...rest) {

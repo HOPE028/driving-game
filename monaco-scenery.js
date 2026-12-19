@@ -392,6 +392,7 @@ function promenade(b,{point,block,panel,frame,bridge,randomSequence,crowd,garden
 
 export function monacoScenery(scene,b,helpers,map){
   b.textures=map?.textures()
+  b.berths=map?.moorings()
   const crowd=createCrowd(scene,b,helpers,!!map)
   const gardens=map?.createGardens(scene,b,helpers)
   const api={...helpers,crowd,gardens,createArchitecture:map?.createArchitecture}
@@ -411,6 +412,7 @@ export function monacoScenery(scene,b,helpers,map){
     prepare(meshes,reflected){
       light=map?.lighting(scene,b,meshes,gardens,crowd,reflected)
       if(light)scene.userData.sunAtlas=reflected.userData.sunAtlas=light
+      b.berths?.prepare(meshes,crowd)
       port.prepare(meshes)
     },
     camera,
@@ -419,6 +421,7 @@ export function monacoScenery(scene,b,helpers,map){
     update(dt,eye,graphics,s,wet,sound,speed,renderer,view){
       seconds+=dt
       gardens?.update(seconds,wet,eye)
+      b.berths?.update(seconds,wet)
       light?.update(renderer,eye,wet,view,graphics,s)
       port.update(seconds,graphics,wet,s)
       if(map)graphics='max'
@@ -434,6 +437,7 @@ export function monacoScenery(scene,b,helpers,map){
       camera?.dispose()
       light?.dispose()
       if(b.textures)for(const tex of Object.values(b.textures))tex.dispose()
+      b.berths?.dispose()
       gardens?.dispose()
       crowd.dispose()
       port.dispose()

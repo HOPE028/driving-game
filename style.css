@@ -43,7 +43,8 @@ body[data-mode="garage"] #view:active{cursor:grabbing}
   #loading #mapLoading svg{max-height:21vh}
   #loadTip{width:90vw}
 }
-#loading.failed :is(#loadWheel,#loadTip){display:none}
+#loading.failed :is(#loadWheel,#loadTip,#loadBar,#loadPercent,#mapLoading),
+#loading:not(.failed) #reloadGame{display:none}
 #loading.failed #loadText{font-size:16px;letter-spacing:normal;line-height:1.5;text-transform:none;text-align:center}
 main{pointer-events:none}
 main button,main select,main nav{pointer-events:auto}

@@ -180,7 +180,7 @@ export class Driving {
     if(track.id==='drift')car.suspension.road=driftRoadFrame(track,car)
     liveTires?.update(car,track)
     view.pose(car,ride,track)
-    if(car.wetness)track.setRearLights(car.x,car.z,car.yaw,car.braking,car.suspension.road)
+    if(car.wetness)track.setRearLights(car.x,car.z,car.yaw,car.braking,car.suspension.road,car.spec.openWheel)
     this.shadow.pose(car,car.suspension,track)
     track.economy(world.economy)
     track.gravelBed?.update(car,dt,this.graphics,world.economy,car===this.pose.car)

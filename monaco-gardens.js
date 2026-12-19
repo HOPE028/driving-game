@@ -324,12 +324,16 @@ export function createGardens(scene,b,{point,block,randomSequence}){
     `)
   }
 
-  function place(k,position,height,width){
-    const matrix=new T.Matrix4().makeRotationY(random()*tau)
-    matrix.scale(new T.Vector3(width,height,width*(.91+.17*random())))
+  const pots=randomSequence(8641)
+  function place(k,position,height,width,rng=random){
+    const matrix=new T.Matrix4().makeRotationY(rng()*tau)
+    matrix.scale(new T.Vector3(width,height,width*(.91+.17*rng())))
     matrix.setPosition(...position)
-    const color=new T.Color(.8+random()*.35,.85+random()*.28,.8+random()*.31)
+    const color=new T.Color(.8+rng()*.35,.85+rng()*.28,.8+rng()*.31)
     beds[k].items.push({matrix,color,level:2})
+  }
+  function potted(position,height,width){
+    place(4,position,height,width,pots)
   }
   function flowers(p,x,z){
     place(4,point(p,x,0,z),.95+random()*.44,1.35+random()*.47)
@@ -421,7 +425,7 @@ export function createGardens(scene,b,{point,block,randomSequence}){
       const shrubs=kind===4
       for(const item of bed.items){
         const m=item.matrix.elements
-        const d=(eye.x-m[12])**2+(eye.z-m[14])**2
+        const d=(eye.x-m[12])**2+(eye.z-m[14])**2+(shrubs?(eye.y-m[13])**2:0)
         const close=(shrubs?24:56)+(item.level===0?5:0)
         const middle=(shrubs?109:164)+(item.level<=1?9:0)
         const level=d<close*close?0:d<middle*middle?1:d<640**2?2:3
@@ -444,5 +448,5 @@ export function createGardens(scene,b,{point,block,randomSequence}){
     for(const mesh of sunTrees)mesh.dispose()
     material.dispose()
   }
-  return {tree,flowers,finish,update,dispose,sunTrees,material}
+  return {tree,flowers,potted,finish,update,dispose,sunTrees,material}
 }

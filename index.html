@@ -46,7 +46,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
 }
 </script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23ff313b' d='M1 21L8 3h6L7 21zm9 0 7-18h6l-7 18z'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=wheel1">
+<link rel="stylesheet" href="style.css?v=wheel2">
 <link rel="stylesheet" href="car-menu.css?v=gallery1">
 <link rel="stylesheet" href="controls.css?v=formula2">
 <link rel="stylesheet" href="race-menu.css?v=combined1">
@@ -74,7 +74,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./race-relay.js":"./race-relay.js?v=circuits1",
   "./race-link.js":"./race-link.js?v=wheel1",
   "./multiplayer.js":"./multiplayer.js?v=combined1",
-  "./wet-weather.js":"./wet-weather.js?v=riviera1",
+  "./wet-weather.js":"./wet-weather.js?v=riviera2",
   "./cars.js":"./cars.js?v=formula2",
   "./car-menu.js":"./car-menu.js?v=gallery1",
   "./garage-stats.js":"./garage-stats.js?v=garage1",
@@ -105,7 +105,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./optics.js":"./optics.js?v=riviera1",
   "./scenery.js":"./scenery.js?v=riviera1",
   "./circuit.js":"./circuit.js?v=riviera1",
-  "./effects.js":"./effects.js?v=riviera1",
+  "./effects.js":"./effects.js?v=riviera2",
   "./sun-glints.js":"./sun-glints.js?v=riviera1",
   "./surface-audio.js":"./surface-audio.js?v=mesa1",
   "./impact-audio.js":"./impact-audio.js?v=mixer1",
@@ -119,7 +119,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./session.js":"./session.js?v=formula2",
   "./drift-layout.js":"./drift-layout.js?v=drift3",
   "./drift-scenery.js":"./drift-scenery.js?v=drift1",
-  "./driving.js":"./driving.js?v=wheel1",
+  "./driving.js":"./driving.js?v=wheel2",
   "./landmarks.js":"./landmarks.js?v=combined1",
   "./stages.js":"./stages.js?v=mesa1",
   "./stage-surfaces.js":"./stage-surfaces.js?v=stages3",
@@ -144,23 +144,23 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./driving-line-plan.js":"./driving-line-plan.js?v=stages2",
   "./race-contact.js":"./race-contact.js?v=rivals2",
   "./vehicle-contact.js":"./vehicle-contact.js?v=formula2",
-  "./monaco-max.js":"./monaco-max.js?v=riviera1",
+  "./monaco-max.js":"./monaco-max.js?v=riviera2",
   "./monaco-textures.js":"./monaco-textures.js?v=riviera1",
-  "./monaco-spectators.js":"./monaco-spectators.js?v=riviera1",
-  "./monaco-yachts.js":"./monaco-yachts.js?v=riviera1",
-  "./monaco-water.js":"./monaco-water.js?v=riviera1",
+  "./monaco-spectators.js":"./monaco-spectators.js?v=riviera2",
+  "./monaco-yachts.js":"./monaco-yachts.js?v=riviera2",
+  "./monaco-water.js":"./monaco-water.js?v=riviera2",
   "./monaco-post.js":"./monaco-post.js?v=riviera1",
   "./monaco-hills.js":"./monaco-hills.js?v=riviera1",
-  "./monaco-portier.js":"./monaco-portier.js?v=riviera1",
-  "./monaco-surfaces.js":"./monaco-surfaces.js?v=riviera1",
+  "./monaco-portier.js":"./monaco-portier.js?v=riviera2",
+  "./monaco-surfaces.js":"./monaco-surfaces.js?v=riviera2",
   "./monaco-reflections.js":"./monaco-reflections.js?v=riviera1",
-  "./monaco-light.js":"./monaco-light.js?v=riviera1",
-  "./monaco-architecture.js":"./monaco-architecture.js?v=riviera1",
-  "./monaco-gardens.js":"./monaco-gardens.js?v=riviera1",
+  "./monaco-light.js":"./monaco-light.js?v=riviera4",
+  "./monaco-architecture.js":"./monaco-architecture.js?v=riviera2",
+  "./monaco-gardens.js":"./monaco-gardens.js?v=riviera2",
   "./monaco.js":"./monaco.js?v=monaco1",
-  "./monaco-scenery.js":"./monaco-scenery.js?v=riviera1",
-  "./monaco-city.js":"./monaco-city.js?v=riviera1",
-  "./monaco-crowd.js":"./monaco-crowd.js?v=riviera1",
+  "./monaco-scenery.js":"./monaco-scenery.js?v=riviera2",
+  "./monaco-city.js":"./monaco-city.js?v=riviera2",
+  "./monaco-crowd.js":"./monaco-crowd.js?v=riviera2",
   "./monaco-harbour.js":"./monaco-harbour.js?v=riviera1",
   "./monaco-audio.js":"./monaco-audio.js?v=monaco1",
   "./eifel.js":"./eifel.js?v=monaco1",
@@ -246,6 +246,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
     <span><span id="loadLookAction"></span> <kbd id="loadLookAround"></kbd> to look around.</span>
     <span>Hold <kbd id="loadLookBehind"></kbd> to look behind you.</span>
   </div>
+  <button type="button" class="primary" id="reloadGame">Reload game</button>
 </div>
 <main id="garage">
   <header>
@@ -757,7 +758,15 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
     <a href="CREDITS.md" target="_blank">Full credits and technical references</a>
   </section>
 </dialog>
-<script type="module" src="main.js?v=wheel1"></script>
+<script type="module" src="main.js?v=wheel2" id="gameModule"></script>
+<script>
+// A failed static import prevents main.js from running its own startup handler.
+document.getElementById('gameModule').addEventListener('error',()=>{
+  document.getElementById('loading').classList.add('failed')
+  document.getElementById('loadText').textContent='A game file could not load. Check your connection and try again.'
+})
+document.getElementById('reloadGame').addEventListener('click',()=>location.reload())
+</script>
 <script type="module">
 // Keep the optional module out of local, LAN and preview builds.
 if (location.origin === 'https://hope028.github.io' &&

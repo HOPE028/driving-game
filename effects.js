@@ -125,7 +125,7 @@ export function atmosphere(scene,trackId='tsukuba',photograph=null) {
     maxY:{value:maxY},horizon:{value:new T.Color(light.horizon)},
     zenith:{value:new T.Color(light.zenith)},rays:{value:new T.Color(light.rays)},
     sunDir:{value:sunDirection(trackId)},
-    cover:{value:light.cover}, photograph:{value:photograph}
+    cover:{value:light.cover}, photograph:{value:photograph},skyTime:{value:0}
   }
   const sky=new T.Mesh(new T.SphereGeometry(850,48,24),new T.ShaderMaterial({
     defines:photograph?{PHOTOGRAPHIC_SKY:1}:{},
@@ -140,6 +140,7 @@ export function atmosphere(scene,trackId='tsukuba',photograph=null) {
     uniform sampler2D noisemap, ridges;
     #ifdef PHOTOGRAPHIC_SKY
       uniform sampler2D photograph;
+      uniform float skyTime;
     #endif
     uniform float wet,maxY,cover;
     uniform bool valley;
@@ -158,6 +159,29 @@ export function atmosphere(scene,trackId='tsukuba',photograph=null) {
       float t=max(0.,d.y);
       float sun=max(0.,dot(d,sunDir));
       vec3 lo=mix(horizon,vec3(.46,.535,.61),wet);
+      #ifdef PHOTOGRAPHIC_SKY
+      // Rotate the panorama to the actual shadow direction. Hide the
+      // original terrain below the haze and retain the local ridgelines.
+      float u=.59985+(atan(d.x,-d.z)-atan(sunDir.x,-sunDir.z))*.15915494;
+      float v=asin(clamp(t,0.,1.))*.628;
+      vec3 photo=textureLod(photograph,vec2(u,max(.048,v)),.1).rgb;
+      vec3 col;
+      if(wet>.5){
+        // Pull a lower deck of moving cloud across the photographed sky.
+        // Work from the luminance so a blue patch reads as a darker band.
+        vec2 air=d.xz/(.17+t);
+        vec2 drift=vec2(.016,.007)*skyTime;
+        float cloud=n(air*6.+drift)+.54*n(air*16.+drift*2.)+.23*n(air*37.+drift*4.);
+        float light=dot(photo,vec3(.26,.57,.17));
+        vec3 storm=mix(vec3(.071,.098,.133),vec3(.34,.389,.443),
+          smoothstep(.18,1.69,cloud*.69+light*.73));
+        col=mix(lo,storm,smoothstep(.0,.32,t));
+      }else{
+        photo*=vec3(.93,1.11,1.24);
+        photo+=rays*(.14*pow(sun,9.)+.68*pow(sun,150.)+4.*pow(sun,2200.));
+        col=mix(lo,photo,smoothstep(.062,.166,t));
+      }
+      #else
       vec3 hi=mix(zenith,vec3(.13,.174,.22),wet);
       vec3 col=mix(lo,hi,1.-exp(-4.2*t));
       vec2 p=d.xz*vec2(2.65,4.)/(t+.047);
@@ -171,17 +195,6 @@ export function atmosphere(scene,trackId='tsukuba',photograph=null) {
       col=mix(col,white,clouds*smoothstep(.02,.18,t));
       float glare=.39*pow(sun,8.)+.74*pow(sun,96.)+1.45*pow(sun,1200.);
       col+=(rays*glare+vec3(3.)*smoothstep(.99990,.99995,sun))*(1.-.61*clouds)*(1.-wet);
-      #ifdef PHOTOGRAPHIC_SKY
-        // Rotate the panorama to the actual shadow direction. Hide the
-        // original terrain below the haze and retain the local ridgelines.
-        float u=.59985+(atan(d.x,-d.z)-atan(sunDir.x,-sunDir.z))*.15915494;
-        float v=asin(clamp(t,0.,1.))*.628;
-        vec3 photo=textureLod(photograph,vec2(u,max(.048,v)),.1).rgb;
-        photo*=vec3(.93,1.11,1.24);
-        photo+=rays*(.14*pow(sun,9.)+.68*pow(sun,150.)+4.*pow(sun,2200.));
-        photo=mix(lo,photo,smoothstep(.062,.166,t));
-        col=mix(photo,col,wet);
-      #endif
       if(d.y<maxY){
         vec2 uv=vec2(atan(d.x,-d.z)*.15915494+.5,t/maxY);
         vec4 ridge=texture2D(ridges,uv);
@@ -194,6 +207,7 @@ export function atmosphere(scene,trackId='tsukuba',photograph=null) {
       // On a descent a significant part of the view can be below level.
       if(valley && d.y<.04)
         col=mix(col,lo,.73*(1.-smoothstep(-.14,.04,d.y)));
+      #endif
       gl_FragColor=vec4(col,1.);
       #include <colorspace_fragment>
     }`
@@ -204,7 +218,7 @@ export function atmosphere(scene,trackId='tsukuba',photograph=null) {
   const sun=new T.DirectionalLight(light.sun,2.15)
   sun.position.copy(uniforms.sunDir.value);scene.add(hemi,sun)
   const glints=sunGlints(scene,sun)
-  const count=1850, pos=new Float32Array(count*6),geo=new T.BufferGeometry()
+  const count=photograph?4850:1850, pos=new Float32Array(count*6),geo=new T.BufferGeometry()
   for(let i=0;i<pos.length;i+=6){
     const x=(Math.random()-.5)*44,z=(Math.random()-.5)*44,y=Math.random()*16
     // Both endpoints must wrap together or a drop can stretch across
@@ -213,17 +227,46 @@ export function atmosphere(scene,trackId='tsukuba',photograph=null) {
   }
   geo.setAttribute('position',new T.BufferAttribute(pos,3))
   const rain=new T.LineSegments(geo,new T.ShaderMaterial({
-    uniforms:{time:{value:0}},transparent:true,depthWrite:false,
-    vertexShader:`uniform float time;varying float fade;void main(){
+    uniforms:{time:uniforms.skyTime,velocity:{value:new T.Vector2()}},
+    defines:photograph?{RAIN_TRAILS:1}:{},transparent:true,depthWrite:false,
+    vertexShader:`uniform float time;uniform vec2 velocity;varying float fade;void main(){
       vec3 p=position;
       p.xz=mod(p.xz-cameraPosition.xz+22.+time*vec2(2.,1.1),44.)-22.+cameraPosition.xz;
       float floorY=cameraPosition.y-7.;
-      p.y=mod(p.y-time*16.-floorY,16.)+floorY;
-      p+=mod(float(gl_VertexID),2.)*vec3(.035,-.29,.02);
-      fade=.32*smoothstep(1.5,5.,distance(p,cameraPosition));
+      #ifdef RAIN_TRAILS
+        float seed=fract(position.z*11.89+position.y*3.13);
+        float fall=8.+9.*seed;
+        p.y=mod(p.y-time*fall-floorY,16.)+floorY;
+        vec3 travel=vec3(2.-velocity.x,-fall,1.1-velocity.y);
+        float tail=mod(float(gl_VertexID),2.);
+        float depth=distance(p,cameraPosition);
+        p+=tail*travel*(.006+.007*seed);
+        fade=(.088+.22*seed)*mix(.24,1.,tail)*smoothstep(1.64,4.,depth)*(1.-smoothstep(14.,26.,depth));
+      #else
+        p.y=mod(p.y-time*16.-floorY,16.)+floorY;
+        p+=mod(float(gl_VertexID),2.)*vec3(.035,-.29,.02);
+        fade=.32*smoothstep(1.5,5.,distance(p,cameraPosition));
+      #endif
       gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
     }`,fragmentShader:`varying float fade;void main(){gl_FragColor=vec4(.78,.86,.93,fade);}`
   }))
+  if(photograph){
+    // Measure the lens itself, so the rain falls straight past a stationary
+    // replay camera. Ignore mirror renders and jumps between cameras.
+    const last=new T.Vector3(),velocity=rain.material.uniforms.velocity.value
+    let stamp=-Infinity
+    rain.onBeforeRender=(renderer,scene,camera)=>{
+      const target=renderer.getRenderTarget()
+      if(target&&!target.isCityView)return
+      const now=uniforms.skyTime.value,dt=now-stamp
+      if(!dt)return
+      const delta=last.sub(camera.position)
+      if(dt<.26&&delta.lengthSq()<(dt*129)**2)velocity.set(-delta.x/dt,-delta.z/dt)
+      else velocity.set(0,0)
+      last.copy(camera.position)
+      stamp=now
+    }
+  }
   rain.frustumCulled=false;scene.add(rain)
   return {
     scatter:glints.scatter,
@@ -239,7 +282,7 @@ export function atmosphere(scene,trackId='tsukuba',photograph=null) {
       glints.set(wet?0:1)
     },
     step(dt,s){
-      rain.material.uniforms.time.value+=dt
+      uniforms.skyTime.value+=dt
       if(trackId==='monaco'){
         // Allow an instant for the eye to adapt at the two tunnel portals.
         const shade=T.MathUtils.smoothstep(Math.min(s-1505,1795-s),0,13)

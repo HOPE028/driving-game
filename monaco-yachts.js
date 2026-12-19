@@ -1,4 +1,111 @@
+import * as T from 'three'
 import {Batch} from './scenery.js'
+
+// Keep the tiled harbour batches intact. Every part of a vessel, including
+// the animated guests and pennants, reads the same rigid transform. Row zero
+// belongs to the fixed pontoons, breakwater and people watching from land.
+export function moorings(){
+  const boats=[],parts=['quay','pier']
+  const rotation=new T.Euler(),matrix=new T.Matrix4(),delta=new T.Vector3()
+  const clock={value:0}
+  let poses
+  function place(b,p,scale,build,offshore=false){
+    const craft=boats.length+1
+    const starts=parts.map(key=>(b[key]?.pos.length||0)/3)
+    build({...p,craft})
+    const ranges=parts.map((key,i)=>[starts[i],(b[key]?.pos.length||0)/3])
+    const pivot=new T.Vector3(p.x,p.baseY,p.z)
+    boats.push({craft,ranges,pivot,offshore,nx:p.nx,nz:p.nz,phase:.18*p.x-.27*p.z,
+      frequency:(1.42+.23*Math.sin(p.x+p.z))/Math.sqrt(scale),scale})
+  }
+  // Shelter the water immediately beside each anchored hull. The boats
+  // turn about their waterlines, so one shore mask lasts the whole lap.
+  function shelter(){
+    // Include the outer anchorage east of the lighthouse. Leave a clear
+    // edge so clamped samples never stretch a hull's shadow out to sea.
+    const width=1152,height=1024,mask=new Uint8Array(width*height)
+    for(const {pivot,nx,nz,scale,offshore} of boats){
+      if(offshore)continue
+      const radius=Math.ceil(16*scale)+5
+      const cx=Math.round(pivot.x)+48,cz=Math.round(pivot.z)+560
+      for(let j=Math.max(1,cz-radius);j<Math.min(height-1,cz+radius);j++){
+        for(let i=Math.max(1,cx-radius);i<Math.min(width-1,cx+radius);i++){
+          const dx=i+.5-48-pivot.x,dz=j+.5-560-pivot.z
+          const u=Math.abs(dx*nx+dz*nz),v=(dz*nx-dx*nz)/scale
+          const bow=Math.min(1,Math.max(0,-v/15.3))
+          const beam=3.86*scale*(1-bow**3)
+          const side=Math.max(0,u-beam),end=Math.max(0,v-11.7,-v-15.3)*scale
+          const proximity=1/(1+.41*(side*side+end*end))
+          mask[j*width+i]=Math.max(mask[j*width+i],Math.round(255*proximity))
+        }
+      }
+    }
+    const texture=new T.DataTexture(mask,width,height,T.RedFormat)
+    texture.minFilter=texture.magFilter=T.LinearFilter
+    texture.needsUpdate=true
+    return texture
+  }
+  function animate(material,people=false){
+    const base=material.onBeforeCompile,key=material.customProgramCacheKey()
+    material.customProgramCacheKey=()=>key+'-moorings'
+    material.onBeforeCompile=(shader,renderer)=>{
+      base.call(material,shader,renderer)
+      shader.uniforms.vesselPoses={value:poses}
+      shader.uniforms.marineTime=clock
+      shader.vertexShader=`
+        attribute float craft;
+        uniform highp sampler2D vesselPoses;
+      `+shader.vertexShader.replace('#include <project_vertex>',`
+        if(craft>.5){
+          int i=int(craft);
+          mat4 motion=mat4(texelFetch(vesselPoses,ivec2(0,i),0),texelFetch(vesselPoses,ivec2(1,i),0),
+            texelFetch(vesselPoses,ivec2(2,i),0),texelFetch(vesselPoses,ivec2(3,i),0));
+          transformed=(motion*vec4(transformed,1.)).xyz;
+          ${people?'fanWorld=transformed; fanNormal=mat3(motion)*fanNormal;':''}
+        }
+        #include <project_vertex>
+      `)
+    }
+  }
+  function prepare(meshes,crowd){
+    const data=new Float32Array(16*(boats.length+1))
+    poses=new T.DataTexture(data,4,boats.length+1,T.RGBAFormat,T.FloatType)
+    for(let i=0;i<=boats.length;i++)matrix.identity().toArray(data,16*i)
+    poses.needsUpdate=true
+    for(const [i,key] of parts.entries()){
+      const mesh=meshes[key]
+      if(!mesh)continue
+      const ids=new Uint8Array(mesh.geometry.attributes.position.count)
+      for(const {craft,ranges} of boats)ids.fill(craft,...ranges[i])
+      const attr=new T.BufferAttribute(ids,1)
+      mesh.traverse(tile=>{
+        tile.geometry.setAttribute('craft',attr)
+        tile.geometry.boundingSphere.radius+=1
+      })
+      animate(mesh.material)
+    }
+    animate(crowd.material,true)
+    if(crowd.cloth)animate(crowd.cloth.material)
+  }
+  function update(seconds,wet){
+    clock.value=seconds
+    for(const {craft,pivot,frequency,phase,offshore,scale} of boats){
+      // The harbour wall breaks up the swell. Big yachts respond more
+      // slowly than the sailing boats out at sea, especially in the rain.
+      const t=seconds*frequency+phase
+      const swell=(wet?1.42:1)*(offshore?2.65:1)
+      const angle=swell*.0046/scale
+      const height=.038*swell*(Math.sin(t)+.25*Math.sin(t*1.62+phase))
+      rotation.set(angle*.61*Math.cos(t),0,angle*Math.sin(t*.78+phase))
+      matrix.makeRotationFromEuler(rotation)
+      delta.copy(pivot).applyMatrix4(matrix).negate().add(pivot)
+      delta.y+=height
+      matrix.setPosition(delta).toArray(poses.image.data,craft*16)
+    }
+    poses.needsUpdate=true
+  }
+  return {place,prepare,update,shelter,dispose(){poses?.dispose()}}
+}
 
 // Local metres, bow towards -Z. Keep the large shapes in the reflection
 // pass. The steelwork, deck fittings and mooring lines are culled nearby.
@@ -6,7 +113,10 @@ const pearl=0xf3f1e6,ivory=0xfff8df,teak=0xb98251,chrome=0xbcc6cb,brass=0xbc9664
 const navy=0x11253c,window=0x143d61,slate=0x394453,rubber=0x1e242d
 const sides=[-1,1]
 const TAU=2*Math.PI
-export function yacht(b,p,scale,{point,crowd,sail,guests,paint,style}){
+export function yacht(b,p,scale,options){
+  b.berths.place(b,p,scale,anchor=>vessel(b,anchor,scale,options))
+}
+function vessel(b,p,scale,{point,crowd,sail,guests,paint,style}){
   const hull=b.quay,detail=b.pier??=new Batch('Port Hercule · teak and polished steel')
   const at=([x,y,z])=>point(p,x*scale,y*scale,z*scale)
   const sport=style===1&&!sail,classic=style===2&&!sail
