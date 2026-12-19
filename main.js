@@ -85,6 +85,8 @@ function resize(){
 function setMode(next){
   hideDriftAdvice()
   mixer.hidePopover?.()
+  if(next!==mode&&next==='loading')startLoadingTips()
+  if(next!=='loading'&&mode==='loading')clearInterval(loadTipTimer)
   mode=next;document.body.dataset.mode=mode
   scale=1;stable=slow=frames=measureStart=0;nextTelemetry=nextHud=0
   resize();syncAudio()
@@ -174,6 +176,19 @@ function paint(i){
   label('colorName',name)
   el('swatches').querySelectorAll('button').forEach((b,j)=>b.setAttribute('aria-pressed',j===i))
   dirty=true
+}
+const loadTips=all('#loadTip > span')
+let nextTip=Math.floor(Math.random()*loadTips.length),loadTipTimer
+function startLoadingTips(){
+  label('loadLookAction',prefs.lookAroundMode==='toggle'?'Press':'Hold')
+  label('loadLookAround',prefs.lookAround)
+  label('loadLookBehind',prefs.lookBehind)
+  function advance(){
+    loadTips.forEach((tip,i)=>tip.classList.toggle('current',i===nextTip))
+    nextTip=(nextTip+1)%loadTips.length
+  }
+  advance()
+  loadTipTimer=setInterval(advance,6000)
 }
 // Give the browser a paint before synchronous scene and shader work.
 const paintLoading=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
@@ -1008,6 +1023,7 @@ function frame(now){
   last=now
 }
 async function init(){
+  startLoadingTips()
   renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
   setupTracks(id=>id==='monaco'?openPanel('detail'):selectTrack(id))
   el('mapLoading').querySelector('svg').setAttribute('viewBox',document.querySelector('[data-circuit="monaco"] .trackPreview').getAttribute('viewBox'))
@@ -1034,6 +1050,7 @@ async function init(){
 }
 init().catch(e=>{
   console.error(e)
+  clearInterval(loadTipTimer)
   el('loading').classList.add('failed')
   loadingStatus('The game could not start. Check your connection and WebGL 2, then reload the page.')
 })

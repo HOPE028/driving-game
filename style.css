@@ -30,7 +30,20 @@ body[data-mode="garage"] #view:active{cursor:grabbing}
 #loadPercent{margin-left:auto;font:bold italic clamp(22px,5vw,30px) Arial,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.04em}
 #loadBar{height:7px;margin-top:14px;transform:skew(-18deg);background:#ffffff29}
 #loadBar div{height:100%;transform:scaleX(0);transform-origin:left;background:var(--red);box-shadow:0 0 15px #ff323d66}
-#loading.failed #loadWheel{display:none}
+#loadTip{display:grid;width:min(86vw,460px);text-align:center;text-wrap:balance;color:#d2dce9;font-size:clamp(14px,1.2vw,17px);line-height:1.5}
+/* Reserve space for the longest tip so the progress bar stays still. */
+#loadTip>span{grid-area:2 / 1}
+#loadTip>span:not(.current){visibility:hidden}
+#loadTip strong{display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:6px;color:#ff737b;font-size:12px;letter-spacing:.18em;text-transform:uppercase}
+#loadTip strong::before,#loadTip strong::after{content:"";width:30px;height:1px;background:currentColor;opacity:.55}
+#loadTip kbd{color:white;margin:0 2px}
+@media(max-height:440px){
+  #loading{gap:clamp(8px,3vh,13px)}
+  #loading #mapLoading{gap:5px}
+  #loading #mapLoading svg{max-height:21vh}
+  #loadTip{width:90vw}
+}
+#loading.failed :is(#loadWheel,#loadTip){display:none}
 #loading.failed #loadText{font-size:16px;letter-spacing:normal;line-height:1.5;text-transform:none;text-align:center}
 main{pointer-events:none}
 main button,main select,main nav{pointer-events:auto}

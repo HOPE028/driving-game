@@ -6,6 +6,8 @@ import {CARS} from '../cars.js'
 export async function loadingTest(page,url){
   const errors=[]
   page.on('pageerror',error=>errors.push(error.message))
+  await page.clock.install()
+  const tip=page.locator('#loadTip > span:visible')
   await page.addInitScript(()=>{
     const request=window.fetch
     window.fetch=async(...args)=>{
@@ -38,6 +40,7 @@ export async function loadingTest(page,url){
     await page.waitForSelector('#loadBar')
     assert.equal(await page.textContent('#loadText'),'Preparing garage')
     assert.equal(await page.textContent('#loadPercent'),'0%')
+    assert.match(await tip.innerText(),/traction control, ABS, and countersteer assist/)
     const spinning=()=>page.locator('#loadWheel').evaluate(el=>el.getAnimations().some(a=>a.playState==='running'))
     await page.emulateMedia({reducedMotion:'no-preference'})
     assert.equal(await spinning(),true)
@@ -53,6 +56,22 @@ export async function loadingTest(page,url){
     await page.waitForFunction(()=>window.sendModel!==undefined,null,{timeout:120000})
     assert.equal(await page.innerText('#loadCar'),car.name)
     assert.equal(await page.isVisible('#drive'),false)
+    if(!i){
+      const seen=new Set()
+      const bar=page.locator('#loadBar'),position=await bar.boundingBox()
+      for(let step=0;step<4;step++){
+        seen.add(await tip.innerText())
+        assert.deepEqual(await bar.boundingBox(),position)
+        await page.clock.fastForward(6000)
+      }
+      assert.deepEqual(seen,new Set([
+        'Turn traction control, ABS, and countersteer assist on or off in Driving settings → Assists.',
+        'Press T for Apple CarPlay in your car.',
+        'Hold Z to look around.',
+        'Hold V to look behind you.'
+      ]))
+    }
+    assert.equal(await tip.count(),1)
     for(const percent of [0,25,75,100]){
       if(percent)await page.evaluate(value=>window.sendModel(value),percent)
       if(car.cabin&&percent===100){
