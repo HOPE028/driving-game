@@ -47,3 +47,13 @@ assets/
 !/models/f1.glb
 # Early standalone exterior study, unused in this version
 /model/build.py
+# Original CC0 surface scans and sky shipped with the Monaco Max map.
+!/textures/monaco/aerial_rocks_02_diff_1k.jpg
+!/textures/monaco/asphalt_02_diff_1k.jpg
+!/textures/monaco/asphalt_02_nor_gl_1k.jpg
+!/textures/monaco/concrete_wall_007_diff_1k.jpg
+!/textures/monaco/island_tree_03_leaves_alpha_1k.jpg
+!/textures/monaco/island_tree_03_leaves_diff_1k.jpg
+!/textures/monaco/kloofendal_48d_partly_cloudy.jpg
+!/textures/monaco/palm_tree_bark_diff_1k.jpg
+!/textures/monaco/plastered_wall_03_diff_1k.jpg

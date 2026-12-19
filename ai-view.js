@@ -21,12 +21,14 @@ function trim(mesh){
 
 // Cluster vertices once per model, separately by finish so paint can't
 // bleed into the glass. Use the original normals for smooth highlights.
-function shell(parts,resolution){
+function shell(parts,resolution,decals=false){
+  const marks=decals?[]:null
   const xyz=[],normals=[],colors=[],counts=[],indices=[[],[],[]]
   for(const {mesh,center} of parts){
     const {geometry:g,material:m}=mesh
     const slot=m.name==='Paint'?1:m.name==='Brake'||m.name==='Tail'?2:0
     const tint=trim(mesh)
+    const print=m.name==='Wing'?1:m.name==='Sidewall'?2:m.name==='Paint'?3:0
     // Keep small parts (mirrors, badges, wheel nuts and headlamps) intact.
     // They cost little, but a single grid cell can swallow a whole badge.
     const cells=resolution&&g.index.count>3*400?new Map():null
@@ -42,6 +44,10 @@ function shell(parts,resolution){
         cells?.set(key,j)
         counts.push(0);xyz.push(0,0,0);normals.push(0,0,0)
         colors.push(tint.r,tint.g,tint.b)
+        if(marks){
+          const uv=g.attributes.uv
+          marks.push(uv?.getX(i)??0,uv?.getY(i)??0,print)
+        }
       }
       remap[i]=j;counts[j]++
       xyz[3*j]+=x;xyz[3*j+1]+=y;xyz[3*j+2]+=z
@@ -62,6 +68,7 @@ function shell(parts,resolution){
   geometry.setAttribute('normal',new T.Float32BufferAttribute(normals,3))
   geometry.normalizeNormals()
   geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+  if(marks)geometry.setAttribute('racePrint',new T.Float32BufferAttribute(marks,3))
   geometry.setIndex(indices[0].concat(indices[1],indices[2]))
   let start=0
   for(let i=0;i<indices.length;i++){
@@ -85,10 +92,10 @@ function exterior(view){
   return {parts,wheels}
 }
 
-function batched({parts,wheels}){
+function batched({parts,wheels},decals){
   const combined=parts.slice()
   for(const {hub,rim} of wheels)for(const mesh of rim)combined.push({mesh,center:hub.position})
-  return shell(combined,10)
+  return shell(combined,10,decals)
 }
 
 function trimMaterial(){
@@ -114,20 +121,24 @@ export class AIView{
     this.spec=spec;this.contact=contact
     this.root=new T.Group()
     const model=exterior(playerView)
+    const light=world.track.streets?.lightRival
+    const decals=!!light&&spec.id==='f1'
+    const inks=decals?playerView.mats:null
     // At bumper range preserve thin panels and seams at their original
     // positions. All six drivers share one undamaged exterior.
-    this.full=shell(model.parts)
-    this.near=shell(model.parts,28)
+    this.full=shell(model.parts,0,decals)
+    this.near=shell(model.parts,28,decals)
     const wheels=model.wheels.map(({rim,hub,wheel})=>{
-      const geometry=shell(rim.map(mesh=>({mesh})),30)
+      const geometry=shell(rim.map(mesh=>({mesh})),30,decals)
       // The Porsche's single wheel mesh is in hub space. Only the spinning
       // close-up copy needs its transform into the tilted axle frame.
       if(spec.id==='gt3rs')geometry.applyMatrix4(rim[0].matrix)
       return {geometry,center:hub.position.clone().add(wheel.position),camber:wheel.rotation.z}
     })
     // Batch distant wheels with the body, including in the rear camera.
-    this.far=batched(model)
+    this.far=batched(model,decals)
     this.detail=trimMaterial()
+    light?.(this.detail,inks)
     const profile=createShadowProfile(playerView)
     this.shade=contactShadow(spec,playerView.wheelCenters)
     this.shade.material.opacity=bots[0].car.wetness ? .54 : .76
@@ -137,6 +148,8 @@ export class AIView{
       const group=new T.Group()
       const solid=finishes(bot.color,this.detail),ghost=ghostFinish(bot.color)
       const [,paint,lamps]=solid
+      paint.name='Paint'
+      light?.(paint,inks)
       const body=new T.Mesh(this.near,solid)
       group.add(body)
       const tires=wheels.map(({geometry,center})=>{

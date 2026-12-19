@@ -120,11 +120,12 @@ export function bindWeather(scene,meshes,surface) {
     lampHits:{value:new THREE.Vector4()}, lampStreak:{value:new THREE.Vector3()},
   };
   meshes.road.material.onBeforeCompile=shaderFor(uniforms);
-  // Only scenery above the road enters the mirror pass. Shares
-  // geometry and materials with the main scene. No duplicate car or rain.
+  // Share geometry and materials with the main scene. The full Monaco
+  // map also contributes the low-detail canopy and original vehicle rig.
+  const city=!!meshes.gallery;
   const reflected=new THREE.Scene();
   reflected.background=new THREE.Color(0xb3bec8);
-  const structures=[meshes.paddock,meshes.wheel,meshes.city,meshes.quay,meshes.relief,meshes.pier].filter(Boolean);
+  const structures=[meshes.paddock,meshes.wheel,meshes.hills,meshes.city,meshes.quay,meshes.relief,meshes.pier,meshes.rampart,meshes.gallery,meshes.club].filter(Boolean);
   for(const k of ['trees','props','metal','signs','fence']) if(meshes[k])reflected.add(meshes[k].clone());
   for(const mesh of structures)reflected.add(mesh.clone());
   const mirror=new THREE.PerspectiveCamera();
@@ -158,7 +159,7 @@ export function bindWeather(scene,meshes,surface) {
     if(!uniforms.rain.value) return;
     projectLamps(camera);
     if(!target) {
-      target=new THREE.WebGLRenderTarget(512,288,{
+      target=new THREE.WebGLRenderTarget(city?1024:512,city?576:288,{
         generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter,
       });
       uniforms.reflection.value=target.texture;
@@ -168,7 +169,9 @@ export function bindWeather(scene,meshes,surface) {
     // Avoid recursively rendering a second road reflection for rear mirrors.
     const time=performance.now();
     uniforms.rippleTime.value=time*.001;
-    if(previousUpdate>-Infinity&&(renderer.getRenderTarget()||time-previousUpdate<period))return;
+    const previous=renderer.getRenderTarget();
+    if(city&&previous&&!previous.isCityView)return;
+    if(previousUpdate>-Infinity&&((previous&&!previous.isCityView)||time-previousUpdate<period))return;
     previousUpdate=time;
     // Reflect the camera axes and origin through the road tangent under
     // the car, then flip the up vector for a right-handed basis.
@@ -187,10 +190,10 @@ export function bindWeather(scene,meshes,surface) {
     uniforms.mirrorProjection.value.multiplyMatrices(mirror.projectionMatrix,mirror.matrixWorldInverse);
 
     reflected.fog=scene.fog;
-    const previous=renderer.getRenderTarget();
-    renderer.setRenderTarget(target);
-    renderer.render(reflected,mirror);
-    renderer.setRenderTarget(previous);
+    try{
+      renderer.setRenderTarget(target);
+      renderer.render(reflected,mirror);
+    }finally{renderer.setRenderTarget(previous);}
   };
 
   const wetTints={
@@ -208,7 +211,7 @@ export function bindWeather(scene,meshes,surface) {
     meshes.shadows.material.opacity=wet ? .09 : .36;
     meshes.rubber.material.opacity=wet ? .67 : 1;
   }
-  return {setWet,setRearLights,economy(active){period=active?48:31;},dispose(){
+  return {reflected,setWet,setRearLights,economy(active){period=active?48:31;},dispose(){
     scene.onBeforeRender=prior;
     reflected.clear();
     target?.dispose();

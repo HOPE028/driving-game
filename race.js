@@ -33,7 +33,8 @@ class Rival{
     this.ghost=new T.Mesh(silhouette(view),ghostFinish(color))
     this.ghost.renderOrder=10
   }
-  grid(x,scene,marker,contact){
+  grid(x,world,marker,contact){
+    const {scene,track}=world
     this.marker?.setAttribute('hidden','')
     this.marker=marker
     // Marker size is proportional to the circuit bounds. Compute the
@@ -49,6 +50,14 @@ class Rival{
     this.lod={}
     this.contact=contact?new RivalContact(this.spec,this.motion):null
     this.ghost.visible=false
+    const light=track.streets?.lightRival
+    if(light&&this.lighting!==light){
+      const materials=new Set(this.far.material)
+      this.far.material[1].name='Paint'
+      this.view.model.traverse(m=>{if(m.isMesh)materials.add(m.material)})
+      for(const material of materials)light(material)
+      this.lighting=light
+    }
     scene.add(this.view.root,this.shadow,this.far,this.ghost)
   }
   get last(){return this.motion.last}
@@ -167,7 +176,7 @@ export class Race{
             entry.row=el('rival'+suffix)
             rival.entry=entry
             entry.name=rival.spec.displayName
-            rival.car.grid(lanes[index],world.scene,el('opponent'+suffix),lobby.contact)
+            rival.car.grid(lanes[index],world,el('opponent'+suffix),lobby.contact)
             label('rivalSeat'+suffix,'D'+(seat+1))
             label('rivalName'+suffix,entry.name)
           }

@@ -20,6 +20,7 @@ function artwork(width,height,draw){
   draw(c.getContext('2d'))
   const map=new T.CanvasTexture(c)
   map.colorSpace=T.SRGBColorSpace
+  map.anisotropy=8
   return map
 }
 

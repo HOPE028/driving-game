@@ -13,11 +13,14 @@ import {chaseDistance,drivingCamera} from './cameras.js'
 import {Afterfire} from './afterfire.js'
 import {RivalDetail} from './rival-detail.js'
 
+// Keep overlapping ridges at their actual depth even from the far shore.
+const sightline=map=>map?3400:1150
+
 export function createWorld(renderer,trackId='tsukuba',map=null){
   const scene=new T.Scene()
   scene.environment=environment(renderer,false)
-  const camera=new T.PerspectiveCamera(57,innerWidth/innerHeight,.12,1150)
-  const track=createCircuit(scene,trackId,map),weather=atmosphere(scene,trackId),tires=tireEffects(scene)
+  const camera=new T.PerspectiveCamera(57,innerWidth/innerHeight,.12,sightline(map))
+  const track=createCircuit(scene,trackId,map),weather=atmosphere(scene,trackId,track.streets?.sky),tires=tireEffects(scene)
   const rear=rearView()
   return {renderer,scene,camera,track,weather,tires,rear}
 }
@@ -106,11 +109,14 @@ export class Driving {
     world.weather.dispose()
     world.renderer.renderLists.dispose()
     world.track=createCircuit(world.scene,id,map)
-    world.weather=atmosphere(world.scene,id)
+    world.camera.far=sightline(map)
+    world.camera.updateProjectionMatrix()
+    world.weather=atmosphere(world.scene,id,world.track.streets?.sky)
     this.trial.setTrack(world.track)
     return true
   }
   dispose(){
+    this.world.track.streets?.park()
     this.sun.dispose()
     this.view.dispose()
     this.shadow.removeFromParent()
@@ -154,6 +160,7 @@ export class Driving {
       for(const bot of this.field?.bots??[])bot.trial.setDamageEnabled(enabled)
       if(!enabled)this.view.repair()
     }
+    if(this.graphics==='max'&&options.graphics!=='max')this.world.track.streets?.camera?.release()
     this.graphics=options.graphics
     this.car.abs=options.abs;this.car.tc=options.tc
     this.car.steeringAssist=options.steeringAssist!==false
@@ -178,9 +185,10 @@ export class Driving {
     track.economy(world.economy)
     track.gravelBed?.update(car,dt,this.graphics,world.economy,car===this.pose.car)
     const station=car.suspension.road?.s??0
-    track.streets?.update(dt,world.camera.position,this.graphics,station,car.wetness,this.sound,car.speed,world.renderer)
     weather.step(dt,station)
-    this.sun.pose(car,track)
+    track.streets?.update(dt,world.camera.position,this.graphics,station,car.wetness,this.sound,car.speed,world.renderer,view)
+    if(track.mapDetail==='max')this.sun.mesh.visible=false
+    else this.sun.pose(car,track)
     world.rear.update(world.renderer,world,view,car,dt,cockpit)
   }
   liveCamera(){
@@ -190,12 +198,18 @@ export class Driving {
     camera.updateProjectionMatrix()
   }
   render(camera=this.world.camera){
-    const {rival,track,renderer,scene}=this.world
+    const {rival,track}=this.world
     if(rival){
       this.detail.begin(camera,track,this.rivalDetail)
       rival.prepare(this.detail)
     }
-    renderer.render(scene,camera)
+    this.renderScene(camera)
+  }
+  renderScene(camera=this.world.camera){
+    const {renderer,track,scene}=this.world
+    const city=track.streets?.camera
+    if(city&&this.graphics==='max'&&!renderer.getRenderTarget())city.render(renderer,camera,this.world.weather.scatter)
+    else renderer.render(scene,camera)
   }
   step(dt,input){
     const {trial,world,view,ghost,replay,pose}=this

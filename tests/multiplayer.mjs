@@ -316,7 +316,12 @@ export async function raceMenuTest(host, guest, {third,output,fullLap=false,viaL
   const metres=String(layoutFor(trackId).length)
   await host.click('#chooseTrack')
   await host.click('[data-circuit="'+trackId+'"]')
+  if(trackId==='monaco')await host.click('[data-detail="max"]')
   await host.waitForSelector('#drive')
+  if(trackId==='monaco'){
+    assert.equal(await host.inputValue('#graphics'),'max')
+    assert.equal(await host.inputValue('#rivalDetail'),'quality')
+  }
   await host.click('#multiplayer')
   assert.equal(await host.inputValue('#lobbyLaps'),'3')
   await shot(host,'setup')
@@ -365,6 +370,7 @@ export async function raceMenuTest(host, guest, {third,output,fullLap=false,viaL
     }
     const run=window.duelTest={peak:0,frames:0,lap:1}
     Driving.prototype.step=function(dt,input){
+      run.detail=this.world.track.mapDetail
       run.countdown ||= document.querySelector('#countdown').textContent
       const {trial,car:c}=this, track=trial.track
       run.gridX ??= c.x
@@ -404,6 +410,8 @@ export async function raceMenuTest(host, guest, {third,output,fullLap=false,viaL
   await all(p=>wait(p,()=>!document.querySelector('#duel').hidden && duelTest.countdown))
   const grid = await all(p=>p.evaluate(()=>duelTest.gridX))
   assert.equal(new Set(grid).size,pages.length,'Drivers need separate grid positions')
+  if(trackId==='monaco')assert.deepEqual(await all(p=>p.evaluate(()=>duelTest.detail)),
+    pages.map((_,index)=>index?'performance':'max'))
   await all(async (p,index)=>{
     await p.waitForSelector('#rivals')
     await standings(p)

@@ -40,7 +40,7 @@ function projectShadow(sun,ground=0) {
 
 function paintBatches(track,map) {
   const {id}=track;
-  const {regions,map:signAtlas} = graphics(id);
+  const {regions,map:signAtlas} = graphics(id,!!map);
   const overlay = {polygonOffset:true, polygonOffsetFactor:-1, polygonOffsetUnits:-2};
   const alpha = {transparent:true,depthWrite:false};
   return {
@@ -619,13 +619,13 @@ export function createCircuit(scene,id='tsukuba',variant=null) {
   const meshes={};
   for(const [key,batch] of Object.entries(batches)) {
     if(batch instanceof Batch){
-      const mesh=batch.finish(scene,id==='eifel'||id==='monaco'||!!track.surface,
-        map&&key==='relief'?86:id==='monaco'?210:440);
+      const tile=map?map.tileSize(key):id==='monaco'?210:440;
+      const mesh=batch.finish(scene,id==='eifel'||id==='monaco'||!!track.surface,tile);
       if(mesh)meshes[key]=mesh;
     }
   }
   const weather=bindWeather(scene,meshes,track.surface);
-  streets?.prepare?.(meshes);
+  streets?.prepare?.(meshes,weather.reflected);
   const gravelBed=track.surface||id==='bahrain' ? movingGravel(scene,track,batches.detail,shadowGround) : null;
   return {...track,...weather,mapDetail:map?'max':'performance',streets,gravelBed,occluders:batches.occluders,shadowGround,sunDirection:batches.sun,dispose(){
     streets?.dispose();

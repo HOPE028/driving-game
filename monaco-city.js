@@ -16,10 +16,11 @@ function tile(id,u=1,v=1,x=0,y=0){
   return [a,b,a+u,b+v]
 }
 
-function facades(random){
+function facades(random,ultra){
   const canvas=document.createElement('canvas')
-  canvas.width=canvas.height=2048
+  canvas.width=canvas.height=ultra?3072:2048
   const c=canvas.getContext('2d')
+  if(ultra)c.scale(1.5,1.5)
   const rect=(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(x,y,w,h)}
   const disk=(x,y,r,color)=>{
     c.fillStyle=color;c.beginPath();c.arc(x,y,r,0,2*Math.PI);c.fill()
@@ -208,7 +209,7 @@ function facades(random){
     rect(0,0,128,64,random()<.4?'#b6a493':'#b4a396')
     rect(0,0,128,3,'#655955');rect(0,0,3,64,'#756666');rect(3,3,125,2,'#ddcbb8')
   }))
-  return texture(c)
+  return texture(c,ultra?8:4)
 }
 
 const ivory=0xfff0d4, limestone=0xe9d0ab, gilt=0xe1ad54, copper=0x407976
@@ -216,7 +217,7 @@ const ends=[-1,1]
 
 export function createCity(b,{point,block,randomSequence,crowd,createArchitecture},ultra=false){
   const random=randomSequence(5741)
-  b.city=new Batch('Monte Carlo façades',facades(randomSequence(349)),{
+  b.city=new Batch('Monte Carlo façades',facades(randomSequence(349),ultra),{
     alphaTest:.38,onBeforeCompile:facadeShader
   })
   const details=ultra?createArchitecture(b,{tile,randomSequence}):null
@@ -258,8 +259,11 @@ export function createCity(b,{point,block,randomSequence,crowd,createArchitectur
     const height=4.35+(Math.max(floors,1)-1)*pitch
     const tint=[0xfffaf3,0xf0f8ff,0xffeee9,0xffffff][Math.floor(random()*4)]
     const bays=metres=>Math.max(1,Math.round(metres/(modern?4.15:3.3)))/4
-    const floor=far?-48:0
-    const rows=(Math.max(floors,1)+(far?15:0))*.25
+    // Carry every downhill face below the terrain, including the back of
+    // the high terraces visible between the hairpin and the sea.
+    const lower=far?Math.max(15,ultra?Math.ceil(((p.baseY??0)+9)/pitch):0):0
+    const floor=far?(ultra?-lower*pitch:-48):0
+    const rows=(Math.max(floors,1)+lower)*.25
     const sideUV=tile(kind,bays(span),rows)
     const rearUV=tile(kind,bays(w*2),rows)
     wall(w,front,w,back,floor,height-floor,sideUV,tint)
@@ -268,8 +272,8 @@ export function createCity(b,{point,block,randomSequence,crowd,createArchitectur
     const ornament=details?.exterior(site,{w,front,back,height,floors,pitch,kind,far,hotel,bays})
     if(far){
       wall(-w,front,w,front,floor,height-floor,rearUV,tint)
-      if(modern)b.props.quad(at(-w,height,front),at(w,height,front),
-        at(w,height,back),at(-w,height,back),0xd6cec3)
+      if(modern)(ultra?b.city:b.props).quad(at(-w,height,front),at(w,height,front),
+        at(w,height,back),at(-w,height,back),0xd6cec3,ultra?tile(15,length/6,depth/6):undefined)
       else roof(0,height,mid,length,depth,2.2)
       return
     }

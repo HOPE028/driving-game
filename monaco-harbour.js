@@ -9,8 +9,10 @@ function marina(b,{block,point,crowd,randomSequence,frame}){
   const random=randomSequence(5847)
   b.quay=new Batch('Port Hercule · yachts and pontoons')
   const fleet={...b,props:b.quay}, white=0xfff9e9, steel=0xb8c9d3, glass=0x143754
+  const style=randomSequence(1886)
   function yacht(p,scale,guests,sail){
     const color=[0x1b3659,0x307789,0xd5e4ec,0xf8fcff][Math.floor(random()*4)]
+    if(b.map)return b.map.yacht(b,p,scale,{point,crowd,guests,sail,paint:color,style:Math.floor(style()*4)})
     const at=(x,y,z)=>point(p,x*scale,y*scale,z*scale)
     const box=(x,y,z,w,h,d,tint)=>block(fleet,p,x*scale,y*scale,z*scale,w*scale,h*scale,d*scale,tint)
     const ring=(width,y,bow,stern)=>[
@@ -58,7 +60,6 @@ function marina(b,{block,point,crowd,randomSequence,frame}){
       for(const side of [-1,1])for(let j=0;j<4;j++)box(side*(w-.12),h+1.2,(j-1)*2.1,.1,1.43,.13,white)
     }
     const h=2.45+tiers*2.31
-    if(b.map&&guests)b.map.topside(b,p,scale,h,at,ring,block,sail)
     box(0,h+1,0,1,2,1,steel)
     box(0,h+2,0,3.1,.28,.78,white)
     box(0,h+2.49,0,.92,.77,.9,white)
@@ -71,8 +72,8 @@ function marina(b,{block,point,crowd,randomSequence,frame}){
       }
       box(0,h+.66,5,.6,.59,10,0x244674)
     }else if(guests){
-      crowd.row(p,1,3.72*scale,2.45*scale,10*scale)
-      crowd.row(p,1,3.43*scale,4.76*scale,5*scale)
+      crowd.row(p,-1,-3.72*scale,2.45*scale,10*scale)
+      crowd.row(p,-1,-3.43*scale,4.76*scale,5*scale)
       crowd.flag(p,0,2.45*scale,12*scale)
     }
   }
@@ -92,13 +93,20 @@ function marina(b,{block,point,crowd,randomSequence,frame}){
     block(fleet,dock,0,seaLevel+.41,0,179,.94,3.4,0x9c8472)
     for(let j=0;j<11;j++){
       const x=154+j*16
-      const p=frame(x,z+20,.1)
+      const p=frame(x,z+20,b.map?.13*Math.sin(11*j+i)+.04:.1)
       p.baseY=seaLevel
       yacht(p,.68+random()*.46,false,random()<.35)
     }
   }
   for(const [x,z,k] of [[396,-66,2.4],[459,-122,1.7],[347,113,1.9],[535,55,2.45],[888,-487,1.5]]){
     yacht({...frame(x,z,-.75),baseY:seaLevel},k,false,false)
+  }
+  // The outer anchorage is visible between the tunnel piers. Leave the
+  // approach to the lighthouse and a channel for the regatta clear.
+  if(b.map)for(const [x,z,bearing,k] of [[818,-354,.45,1.81],[781,-260,-.49,2.08],
+    [664,-181,.26,1.73],[611,-111,-1.11,2.37],[498,-54,.85,1.69],
+    [952,-243,-.94,2.61],[1025,-137,-.23,1.76],[838,-72,-1.27,2.13]]){
+    yacht({...frame(x,z,bearing),baseY:seaLevel},k,false,false)
   }
 }
 
@@ -169,34 +177,82 @@ function water(scene){
   }
 }
 
-// Flocks follow independent ellipses above the outer quay. The two wing
-// sections bank and hinge in one small dynamic mesh, only on Max.
+// One instanced flock. The wing bends first at the shoulder, then the
+// wrist. Banking into the turn is independent of each bird's flapping.
 function gulls(scene,random){
-  const count=32, vertices=new T.BufferAttribute(new Float32Array(count*18),3)
-  const geo=new T.BufferGeometry()
-  geo.setAttribute('position',vertices)
-  const material=new T.MeshBasicMaterial({color:0xfffcf3,side:T.DoubleSide})
+  const geo=new T.InstancedBufferGeometry(),clock={value:0}
+  const xyz=[],colors=[],faces=[],flight=[],color=new T.Color()
+  const white=0xfffbed,grey=0xa6adb5,black=0x282b31
+  function vertex(x,y,z,tint,k=1){
+    xyz.push(x,y,z)
+    color.setHex(tint).multiplyScalar(k)
+    colors.push(color.r,color.g,color.b)
+    return xyz.length/3-1
+  }
+  function band(a,b){
+    for(let i=0;i<a.length;i++){
+      const j=(i+1)%a.length
+      faces.push(a[i],a[j],b[j],a[i],b[j],b[i])
+    }
+  }
+  let edge
+  for(const [z,w,y,tint] of [[-.39,.016,-.02,grey],[-.12,.101,0,white],[.081,.11,.018,white],
+    [.19,.066,.064,white],[.25,.079,.096,white],[.314,.044,.09,white],[.32,.03,.09,0xf7ac38],[.42,.005,.068,0xf7ac38]]){
+    const next=[]
+    for(let i=0;i<8;i++){
+      const a=i*Math.PI/4
+      next.push(vertex(Math.cos(a)*w,y+w*.88*Math.sin(a),z,tint,.84+.24*Math.sin(a)))
+    }
+    if(edge)band(edge,next)
+    edge=next
+  }
+  for(const s of [-1,1]){
+    edge=null
+    for(const [x,y,z,width,tint] of [[.056,.04,.042,.155,grey],[.31,.156,.081,.137,grey],
+      [.48,.14,.097,.111,grey],[.69,.093,.051,.085,white],[.84,.083,-.012,.061,black],[.977,.147,-.134,.004,black]]){
+      const at=(h,d)=>vertex(x*s,y+h,z+width*d,tint)
+      const next=[at(0,-1),at(.032,-.12),at(0,1),at(-.011,.13)]
+      if(edge)band(edge,next)
+      edge=next
+    }
+    for(let j=0;j<4;j++){
+      const x=.63+j*.069
+      faces.push(vertex(s*x,.081,.013,grey),vertex(s*(x+.097),.082,-.024,black),
+        vertex(s*(x+.13),.069,-.149-j*.018,black))
+    }
+    faces.push(vertex(0,0,-.12,grey),vertex(.153*s,-.03,-.47,grey),vertex(0,-.03,-.501,white))
+  }
+  geo.setIndex(faces)
+  geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
+  geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+  geo.instanceCount=32
+  for(let i=0;i<geo.instanceCount;i++)flight.push(i%2?94:307,random()*6.28,random()*88+24,11+random()*24)
+  geo.setAttribute('flight',new T.InstancedBufferAttribute(new Float32Array(flight),4))
+  const material=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})
+  material.onBeforeCompile=shader=>{
+    shader.uniforms.portTime=clock
+    shader.vertexShader='attribute vec4 flight; uniform float portTime;\n'+
+      shader.vertexShader.replace('#include <begin_vertex>',`
+      float a=flight.y+portTime*7./flight.z;
+      float c=cos(a),s=sin(a);
+      vec3 transformed=position;
+      float beat=flight.y+portTime*(6.4+flight.y*.33);
+      float effort=max(0.,cos(5.*a));
+      float span=abs(position.x);
+      transformed.y+=effort*(max(0.,span-.084)*.39*sin(beat)+max(0.,span-.49)*.26*sin(beat-1.34));
+      transformed.y+=.22*position.x*c;
+      transformed.xz=mat2(c,s,-s,c)*transformed.xz;
+      transformed+=vec3(flight.x+flight.z*c,flight.w+sin(flight.y+portTime*.7)*3.,-144.+flight.z*s);
+    `)
+  }
   const mesh=new T.Mesh(geo,material)
   mesh.name='Port Hercule · gulls'
   mesh.frustumCulled=false
   scene.add(mesh)
-  const flock=Array.from({length:count},(_,i)=>[i%2?94:307,random()*6.28,random()*88+24,11+random()*24])
   return {
     update(time,graphics){
       mesh.visible=graphics==='max'
-      if(!mesh.visible)return
-      let i=0
-      for(const [cx,phase,r,h] of flock){
-        const a=phase+time*7/r,u=Math.cos(a),v=Math.sin(a)
-        const x=cx+r*u,y=h+Math.sin(phase+time*.7)*3,z=-144+r*v
-        const flap=.17+.43*Math.sin(phase+time*8)*Math.max(0,Math.cos(a*5))
-        for(const dir of [-1,1]){
-          vertices.setXYZ(i++,x-v*.19,y,z+u*.19)
-          vertices.setXYZ(i++,x+dir*u,y+flap+.28*dir*u,z+dir*v)
-          vertices.setXYZ(i++,x+v*.41,y-.05,z-u*.41)
-        }
-      }
-      vertices.needsUpdate=true
+      clock.value=time
     },
     dispose(){mesh.removeFromParent();geo.dispose();material.dispose()}
   }
@@ -204,10 +260,12 @@ function gulls(scene,random){
 
 export function harbour(scene,b,api){
   marina(b,api)
-  const sea=water(scene),birds=gulls(scene,api.randomSequence(625))
+  let sea
+  const birds=gulls(scene,api.randomSequence(625))
   return {
-    update(seconds,graphics,wet){
-      sea.update(seconds,graphics,wet)
+    prepare(meshes){sea=b.map?b.map.harbourWater(scene,b,meshes,seaLevel):water(scene)},
+    update(seconds,graphics,wet,s){
+      sea.update(seconds,graphics,wet,s)
       birds.update(seconds,graphics)
     },
     dispose(){sea.dispose();birds.dispose()}
