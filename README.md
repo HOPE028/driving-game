@@ -58,7 +58,11 @@ The garage and multiplayer lobby play an original jazz loop. If your browser blo
 1. In the garage, choose **Add steering wheel**. You can also find it in the pause menu and in **Driving settings → Controls**.
 2. Scan the QR code with your phone’s camera. You can also open the address on the card, ending in `/steering`, and type the six-digit code. The code works only while the card is open.
 3. On an iPhone, add the wheel to your home screen for full screen, or choose **Use browser for now**. Android goes full screen by itself.
-4. Tap **Start**, allow motion access and hold the phone sideways until it centers itself. Then press **Drive** on either device.
+4. Tap **Start**, allow motion access and hold the phone sideways. Choose how you want to drive, your car and your track, then tap **Drive**.
+
+The phone shows these choices until you drive: mode, car, track, then a summary or the multiplayer lobby. Drag the car to turn it, and swipe or tap the arrows for the next one. The steps on the left take you back. The computer’s garage still works, and a change on either screen shows on the other. During a drive, **Pause** turns the phone’s middle screen into **Resume**, **Restart** and **Back to garage**. An online race can’t pause, so it asks before you leave.
+
+As a drive starts, hold the phone the way you want for straight ahead. It centers itself.
 
 Turn the phone to steer. **Gas** is under your right thumb, **Brake** and **Drift** are under your left, and the gearbox is automatic. Keep your eyes on the computer. A touch near a button counts as that button, and a thumb can roll straight from **Brake** to **Drift**. Tap **Pause** or **Camera**, and hold **Rear** to look behind. If the car pulls to one side, hold the phone straight and tap **Recenter**. A touch just beside one of these has to stay for a moment, so a brush does nothing.
 

@@ -103,11 +103,7 @@ export class RaceMenu {
     }
     this.laps.onkeydown = e => { if (e.key==='Enter') this.laps.blur() }
     this.contact.onchange = () => {
-      if (this.contact.hidden || !this.visible) return
-      const setup = !this.setup.hidden
-      const enabled = this.contact.value === 'on'
-      if (setup || this.lobby.setContact(enabled)) this.info.contact = enabled
-      this.showRules(setup)
+      this.chooseContact(this.contact.value === 'on')
     }
     get('#lobbyHost').onclick = () => this.enter(true)
     get('form').onsubmit = e => {
@@ -213,6 +209,28 @@ export class RaceMenu {
     const setup = !this.setup.hidden
     if (n !== this.info.laps && (setup || this.lobby.setLaps(n))) this.info.laps = n
     this.showRules(setup)
+  }
+
+  chooseContact(enabled) {
+    if (this.contact.hidden || !this.visible) return
+    const setup = !this.setup.hidden
+    if (setup || this.lobby.setContact(enabled)) this.info.contact = enabled
+    this.showRules(setup)
+  }
+
+  // What the phone's menu shows while this panel is open.
+  get state() {
+    if (!this.visible) return null
+    const {lobby} = this, setup = !this.setup.hidden
+    const {track,laps,contact} = setup ? this.info : lobby
+    return {
+      setup:+setup, host:+!!lobby.host, code:this.code ?? '', text:this.status.textContent,
+      error:this.error.hidden ? '' : this.error.textContent,
+      edit:+!this.picker.hidden, start:+!this.submit.hidden, me:lobby.seat ?? 0,
+      track:track ?? null, laps:laps ?? null, contact:contact ?? null,
+      rain:setup || lobby.host ? this.info.rain : lobby.players.get(0)?.rain ?? null,
+      drivers:setup ? [] : [...lobby.players].sort(([a],[b])=>a-b).map(([seat,{car,paint}]) => [seat,car,paint])
+    }
   }
 
   showRules(setup) {

@@ -7,7 +7,9 @@ import { layoutFor } from './layout.js'
 import { drawDash, revLights } from './wheel-dash.js'
 import { appBridge, Feel } from './wheel-feel.js'
 import { Taptic } from './wheel-taptic.js'
+import { CarView } from './wheel-car.js'
 import { WheelLink } from './wheel-link.js'
+import { WheelMenu } from './wheel-menu.js'
 import { codeFrom, keyFrom, keyHash, readCar, readMusic } from './wheel-protocol.js'
 import { grip, Settle, wheelAngle, wrap } from './wheel-tilt.js'
 
@@ -56,16 +58,62 @@ carplay.listen(() => {
   panel.root.classList.toggle('dashOnly', !carplay.enabled)
 })
 
-const caps = { garage: ['play', 'Drive'], pause: ['play', 'Resume'], finish: ['garage', 'Garage'] }
-function setPause() {
+const caps = { pause: ['play', 'Resume'], finish: ['garage', 'Garage'] }
+// Before a race the phone is a menu. In one, it is the wheel.
+const choosing = () => mode === 'garage' || mode === 'loading' || !mode
+let race = null, leaving = false
+function setMode(next) {
+  const before = choosing()
+  mode = next
+  leaving = false
+  if (before !== choosing()) {
+    if (started) release()
+    // Straight ahead is however the phone is held as the race begins.
+    center = null
+    settle = new Settle()
+    if (before) layout()
+    else menu.returned()
+  }
+  showMode()
+}
+function showMode() {
   const [icon, name] = caps[mode] ?? ['pause', 'Pause']
   el('pauseCap').querySelector('use').setAttribute('href', '#' + icon)
   el('pauseCap').querySelector('span').textContent = name
+  el('face').classList.toggle('choosing', choosing())
+  el('face').classList.toggle('parked', mode !== 'drive')
+  menu.show(started && choosing(), link.live)
+  const page = leaving ? 'leaving' : mode
+  const [title, ...buttons] = {
+    pause: ['Paused', ['resume', 'Resume'], ['restart', 'Restart'], ['garage', 'Back to garage']],
+    finish: [race?.result?.[0] || 'Finished', ...race?.result?.[1] ? [['again', 'Race again']] : [], ['garage', 'Back to garage']],
+    replay: ['Replay on your computer', ['garage', 'Exit replay']],
+    leaving: ['Leave the race?', ['stay', 'Keep driving'], ['garage', 'Leave race']],
+  }[page] ?? ['']
+  el('stopped').hidden = !title
+  const text = JSON.stringify([title, buttons])
+  if (showMode.text === text) return
+  showMode.text = text
+  el('stopped').replaceChildren(Object.assign(document.createElement('b'), { textContent: title }), ...buttons.map(([name, label]) => {
+    const button = Object.assign(document.createElement('button'), { textContent: label })
+    button.onclick = () => {
+      feel.tick()
+      if (name === 'stay') { leaving = false; showMode() } else pick(name)
+    }
+    return button
+  }))
 }
+const pick = (name, value) => link.send({ type: 'pick', do: name, value })
 let turned = 0
 const taptic = new Taptic(() => turned), feel = new Feel(navigator, taptic, app)
 if (!app) taptic.attach(document.querySelectorAll('.pad,.cap,.drift'))
+const menu = new WheelMenu(el('pits'), { send: pick, tick: () => feel.tick(), turned: () => turned, view: new CarView() })
 function receive(packet) {
+  if (packet.type === 'menu') {
+    race = packet
+    menu.receive(packet)
+    return showMode()
+  }
   if (packet.type === 'hit' && packet.v > 0 && started) {
     feel.hit(packet.v, performance.now())
     kick(packet.v)
@@ -78,7 +126,7 @@ function receive(packet) {
   }
   if (!(packet.n > newest)) return
   newest = packet.n
-  if (packet.mode !== mode) { mode = packet.mode; setPause() }
+  if (packet.mode !== mode) setMode(packet.mode)
   feel.enabled = packet.feel !== 0
   if (packet.m) readMusic(packet.m, carplay)
   const spec = CARS.find(item => item.id === packet.car), { gear } = target
@@ -131,6 +179,7 @@ const link = new WheelLink({
     if (state === 'pairing') el('codeHelp').textContent = 'Connecting'
     el('startHelp').textContent = state === 'live' ? 'Connected to your computer' : 'Looking for your computer. Keep Velocity open on it.'
     if (state !== 'live') delay = null
+    if (started) showMode()
   },
 })
 
@@ -235,6 +284,7 @@ function drive() {
   if (keys) document.querySelector('.grip.right').append(document.querySelector('.gas'))
   step('wheel')
   layout()
+  showMode()
 }
 function stop() {
   if (!started) return
@@ -256,7 +306,7 @@ function steer(now) {
     const angle = wheelAngle(reading, hold)
     coach.style.setProperty('--lean', clamp(-angle, -90, 90).toFixed(0) + 'deg')
     coach.classList.toggle('steady', Math.abs(angle) <= 25)
-    if (settle.step(angle, now)) { center = angle; feel.tick() }
+    if (mode === 'drive' && settle.step(angle, now)) { center = angle; feel.tick() }
   }
   send()
 }
@@ -316,7 +366,7 @@ function nearest(nodes, x, y, reach) {
   }
   return best
 }
-const meant = (x, y) => nearest(pads, x, y, 28) ?? nearest(others, x, y, 60)
+const meant = (x, y) => mode === 'drive' ? nearest(pads, x, y, 28) ?? nearest(others, x, y, 60) : null
 function within(pad, x, y) {
   const r = pad.getBoundingClientRect()
   return x > r.left + inside && x < r.right - inside && y > r.top + inside && y < r.bottom - inside
@@ -350,7 +400,10 @@ function disarm(touch) {
 function tap(name) {
   feel.tick()
   if (name === 'center') recenter()
-  else if (name === 'pause' && (mode === 'garage' || mode === 'pause')) link.send({ type: 'do', name: 'start' })
+  else if (name === 'pause' && mode === 'pause') pick('resume')
+  else if (name === 'pause' && mode !== 'drive') pick('garage')
+  // An online race can't pause. Ask first, with the pedals still working.
+  else if (name === 'pause' && race?.online) { leaving = !leaving; showMode() }
   else link.send({ type: 'do', name })
 }
 
@@ -367,12 +420,13 @@ const lowered = (dx, dy) => turned === 90 ? -dx : turned === 180 ? -dy : turned 
 // the gas. Work out every touch ourselves, the screen's buttons included.
 el('wheel').addEventListener('touchstart', event => {
   // The switch that ticks needs the touch for itself.
-  if (!event.target.closest('.taptic')) event.preventDefault()
+  if (!event.target.closest('.taptic,#pits')) event.preventDefault()
 }, { passive: false })
 el('wheel').addEventListener('contextmenu', event => event.preventDefault())
 el('wheel').addEventListener('pointerdown', event => {
+  if (choosing()) return
   const screen = event.target.closest('#display')
-  const direct = event.target.closest('[data-hold],[data-tap]')
+  const direct = event.target.closest(mode === 'drive' ? '[data-hold],[data-tap]' : '[data-tap]')
   const node = direct ?? (screen ? null : meant(event.clientX, event.clientY))
   const touch = { x: event.clientX, y: event.clientY, lastY: 0 }
   touches.set(event.pointerId, touch)
@@ -386,7 +440,7 @@ el('wheel').addEventListener('pointerdown', event => {
   } else if (event.pointerType !== 'mouse') {
     touch.seek = event.target.closest('.cpSeek input')
     touch.list = event.target.closest('.cpSongs')
-    touch.button = event.target.closest('#carplayPanel [data-do], #line button')
+    touch.button = event.target.closest('#stopped button, #carplayPanel [data-do], #line button')
     if (touch.seek) seekTo(touch.seek, event)
   }
 })
@@ -475,7 +529,7 @@ let before = 0
 function frame(now) {
   requestAnimationFrame(frame)
   link.check(now)
-  if (!started) return
+  if (!started || choosing()) return
   const dt = Math.min(.1, (now - before) / 1000)
   before = now
   if (car.spec) {
@@ -499,7 +553,7 @@ function frame(now) {
   feel.road(driving ? { ...target, pace: Math.abs(target.speed) * 3.6 / (car.spec?.topSpeedKph ?? Infinity) } : {}, now)
   if (carplay.playing && link.live) carplay.position += dt
   panel.update(car, track, now, paint)
-  const lost = !link.live, centering = !keys && center === null
+  const lost = !link.live, centering = !keys && center === null && mode === 'drive'
   coach.hidden = !lost && !centering
   if (!coach.hidden) {
     const [title, text] = lost ? ['Looking for your computer', 'Keep Velocity open on it.']

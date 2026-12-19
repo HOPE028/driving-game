@@ -46,6 +46,7 @@ assets/
 !/models/raptor.glb
 !/models/180sx.glb
 !/models/f1.glb
+!/models/phone/*.glb
 # Early standalone exterior study, unused in this version
 /model/build.py
 # Original CC0 surface scans and sky shipped with the Monaco Max map.

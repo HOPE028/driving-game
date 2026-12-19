@@ -8,6 +8,7 @@ import {CameraControls} from './camera-controls.js'
 import {normalizeRivalDetail} from './rival-detail.js'
 import {PhoneWheel,phoneResponse} from './phone-wheel.js'
 import {WheelCard} from './wheel-card.js'
+import {PhoneMenu} from './phone-menu.js'
 import {packCar} from './wheel-protocol.js'
 import {lockRange} from './wheel-tilt.js'
 import {cityResolution,setMonacoDetail} from './graphics.js'
@@ -71,7 +72,77 @@ const cameraControls=new CameraControls(canvas,el('rearButton'),el('lookAroundBu
 prefs.paints={r35:prefs.paint,laferrari:4,countach:1,aventador:5,gt3rs:1,s13:1,sti:0,raptor:2,f1:4,...prefs.paints}
 const hardware=new Hardware(el('hardware'),action)
 const viewer=replayControls(exitReplay)
-const phone=new PhoneWheel({onAction:action,music:carplay,changed:()=>wheelCard.refresh()})
+const phone=new PhoneWheel({onAction:action,onPick:pick=>phoneMenu.receive(pick),music:carplay,changed:()=>wheelCard.refresh()})
+let lookAtCar
+// Everything the phone's menu can read and do. It uses the same calls as
+// the buttons here, so both screens follow the same rules.
+const phoneMenu=new PhoneMenu({
+  get garage(){return mode==='garage'},
+  get loading(){return mode==='loading'},
+  get lobby(){return mode==='garage'&&!!race?.net.state&&!race.net.state.setup},
+  describe(){
+    const finished=ai?.finish||race?.active&&(race.finish||race.leaveReason)
+    return {
+      car:game?.car.spec.id??CARS[0].id,track:prefs.track,rain:prefs.rain,paints:CARS.map(spec=>prefs.paints[spec.id]??0),
+      ai:[el('aiDifficulty').querySelector(`[value="${prefs.aiDifficulty}"]`)?prefs.aiDifficulty:'normal',
+        validLaps(prefs.aiLaps)?prefs.aiLaps:defaultLaps,prefs.aiContact===true],
+      error:el('loadError').hidden?'':el('loadError').textContent,
+      lobby:mode==='garage'?race?.net.state??null:null,
+      online:+!!race?.active,
+      result:finished?[el('resultTitle').textContent,+!!(ai||!el('rematch').hidden)]:null
+    }
+  },
+  paint(id,i){
+    prefs.paints[id]=i
+    if(game?.car.spec.id===id&&mode==='garage')paint(i)
+    else save()
+  },
+  rules(change){
+    Object.assign(prefs,change)
+    save()
+    if(panel==='ai')openPanel('ai')
+  },
+  look(kind,id){
+    if(kind==='car')return lookAtCar(CARS.findIndex(spec=>spec.id===id))
+    if(panel!=='tracks')openPanel('tracks')
+    focusTrack(document.querySelector(`#trackOptions [data-circuit="${id}"]`))
+  },
+  async setCar(id){
+    closeAll()
+    await chooseCar(CARS.findIndex(spec=>spec.id===id))
+  },
+  setTrack:id=>selectTrack(id),
+  setRain(on){
+    closeAll()
+    if(prefs.rain!==on)el('weather').click()
+  },
+  async go(kind,code){
+    closeAll()
+    if(kind==='drift')return startDrift()
+    if(kind==='ai'){
+      ;[prefs.aiDifficulty,prefs.aiLaps,prefs.aiContact]=this.describe().ai
+      save()
+      return action('ai')
+    }
+    if(kind==='solo')return action('start')
+    await openLobby()
+    race.net.enter(kind==='create',code)
+  },
+  lobbyAction(name,value){
+    const {net}=race
+    if(name==='laps')net.chooseLaps(value)
+    else if(name==='contact')net.chooseContact(value)
+    else if(name==='race'&&!net.submit.hidden)net.submit.click()
+    else if(name==='leave')closeAll()
+  },
+  resume(){if(mode==='drive'&&menu.open){closeAll();syncAudio();audioGesture()}},
+  restart(){if(mode==='drive'&&!race.active)restart()},
+  garage(){if(mode==='drive')garage();else if(mode==='replay')exitReplay()},
+  again(){
+    if(ai?.finish)restart()
+    else if(race.active&&!el('rematch').hidden)el('rematch').click()
+  }
+},packet=>phone.send(packet))
 const wheelCard=new WheelCard(phone,el('phonePanel'),()=>prefs.phoneAngle)
 const carplayPanel=new CarplayPanel(el('carplayPanel'),el('carplayButton'),carplay)
 const raycaster=new T.Raycaster(),pointer=new T.Vector2()
@@ -776,7 +847,7 @@ function inputs(){
     b.onclick=()=>paint(i)
     el('swatches').append(b)
   }
-  setupCarMenu(()=>openPanel('cars'),index=>{
+  lookAtCar=setupCarMenu(()=>openPanel('cars'),index=>{
     closeAll()
     chooseCar(index)
   })
@@ -1135,6 +1206,7 @@ function frame(now){
   if(game?.pose)game.pose.car.handAngle=phone.hands(now)
   if(phone.connected&&game)phoneKerb=Math.max(phoneKerb,game.car.kerbLoad)
   phone.update(now,phoneState)
+  phoneMenu.update(now,phone.connected?phone.seat.phone||'phone':'')
   // Online races carry on without the phone, as they do without a window.
   if(phone.dropped(now)&&mode==='drive'&&!menu.open&&!race.active&&!ai?.finish){
     openPanel('pause')

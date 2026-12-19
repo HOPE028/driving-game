@@ -60,9 +60,13 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
 <script type="importmap">
 {"imports":{
   "three":"./vendor/three.module.min.js",
-  "./phone-wheel.js":"./phone-wheel.js?v=wheel1",
+  "./reflections.js":"./reflections.js?v=pits1",
+  "./phone-menu.js":"./phone-menu.js?v=pits1",
+  "./finishes.js":"./finishes.js?v=pits1",
+  "./track-art.js":"./track-art.js?v=pits1",
+  "./phone-wheel.js":"./phone-wheel.js?v=pits1",
   "./wheel-card.js":"./wheel-card.js?v=wheel1",
-  "./wheel-protocol.js":"./wheel-protocol.js?v=wheel1",
+  "./wheel-protocol.js":"./wheel-protocol.js?v=pits1",
   "./wheel-tilt.js":"./wheel-tilt.js?v=wheel1",
   "./vendor/qrcode.mjs":"./vendor/qrcode.mjs?v=wheel1",
   "./graphics.js":"./graphics.js?v=riviera1",
@@ -70,13 +74,13 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./rival-motion.js":"./rival-motion.js?v=combined1",
   "./race.js":"./race.js?v=riviera5",
   "./rival-detail.js":"./rival-detail.js?v=detail1",
-  "./race-menu.js":"./race-menu.js?v=visits2",
+  "./race-menu.js":"./race-menu.js?v=pits1",
   "./race-relay.js":"./race-relay.js?v=circuits1",
   "./race-link.js":"./race-link.js?v=wheel1",
   "./multiplayer.js":"./multiplayer.js?v=combined1",
   "./wet-weather.js":"./wet-weather.js?v=riviera2",
   "./cars.js":"./cars.js?v=formula2",
-  "./car-menu.js":"./car-menu.js?v=gallery1",
+  "./car-menu.js":"./car-menu.js?v=pits1",
   "./garage-stats.js":"./garage-stats.js?v=garage1",
   "./lamborghini-cabin.js":"./lamborghini-cabin.js?v=carplay10",
   "./lamborghini-cluster.js":"./lamborghini-cluster.js?v=stages2",
@@ -86,7 +90,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./shadow-ground.js":"./shadow-ground.js?v=shadows1",
   "./shadow-profile.js":"./shadow-profile.js?v=shadows1",
   "./vehicle-shadow.js":"./vehicle-shadow.js?v=mesa1",
-  "./vehicle-view.js":"./vehicle-view.js?v=wheel1",
+  "./vehicle-view.js":"./vehicle-view.js?v=pits1",
   "./silvia-cabin.js":"./silvia-cabin.js?v=silvia3",
   "./silvia-cluster.js":"./silvia-cluster.js?v=silvia3",
   "./silvia-loading.js":"./silvia-loading.js?v=silvia3",
@@ -129,7 +133,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./aggregate.js":"./aggregate.js?v=stages3",
   "./routes.js":"./routes.js?v=monaco1",
   "./tracks.js":"./tracks.js?v=mesa1",
-  "./track-menu.js":"./track-menu.js?v=monaco1",
+  "./track-menu.js":"./track-menu.js?v=pits1",
   "./lap-records.js":"./lap-records.js?v=circuits1",
   "./layout.js":"./layout.js?v=mesa1",
   "./controls.js":"./controls.js?v=formula2",
@@ -759,7 +763,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
     <a href="CREDITS.md" target="_blank">Full credits and technical references</a>
   </section>
 </dialog>
-<script type="module" src="main.js?v=wheel2" id="gameModule"></script>
+<script type="module" src="main.js?v=pits1" id="gameModule"></script>
 <script>
 // A failed static import prevents main.js from running its own startup handler.
 document.getElementById('gameModule').addEventListener('error',()=>{
