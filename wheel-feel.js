@@ -1,8 +1,8 @@
-// Crashes, gear shifts, the road, braking and cornering, felt through the
-// phone and never heard. Android can vibrate from a web page. iPhone browsers
-// only tick, under a finger that moves. See wheel-taptic.js. The iPhone app in
-// phone-app can vibrate at any time, so there the page names each moment and
-// how strong it is, and the app plays it.
+// Crashes, gear shifts, rough ground, hard braking and top speed, felt
+// through the phone and never heard. Android can vibrate from a web page.
+// iPhone browsers only tick, under a finger that moves. See wheel-taptic.js.
+// The iPhone app in phone-app can vibrate at any time, so there the page
+// names each moment and how strong it is, and the app plays it.
 import { spacing } from './wheel-taptic.js'
 
 const clamp = x => Math.min(1, Math.max(0, x))
@@ -13,20 +13,14 @@ export function hitPattern(speed) {
   const jolt = Math.round(150 + 650 * clamp(speed / 14))
   return speed > 5 ? [jolt, 35, Math.round(jolt * .45)] : [jolt]
 }
-// A road car corners at about 1 g, which already fills the hands. The F1 car
-// goes past the top of the scale.
-export const loadLevel = g => Math.pow(clamp((g - .4) / 2.4), .5)
 // Braking hard is about 1 g in a road car and over 4 g in the F1 car.
 export const slowLevel = g => Math.sqrt(clamp((g - .15) / 1.6))
-// Hands go numb to a constant buzz, so the background stays sparse and
-// crashes, shifts and kerbs stand out from it.
-// A lazy throb at idle, a quick purr near the redline. Lifting off calms it.
-export const enginePause = (revs, throttle) => (330 - 190 * clamp(revs)) * (1.5 - .5 * clamp(throttle))
+// The last tenth before the car's top speed, from 0 to 1.
+export const flatOut = pace => clamp((pace - .9) / .1)
 
-// The same two for an iPhone. Its ticks all have one strength, so a stronger
+// The same for an iPhone. Its ticks all have one strength, so a stronger
 // effect is more of them, closer together.
 export const hitTicks = speed => 12 + Math.round(48 * clamp(speed / 14))
-export const loadPause = level => 170 - 80 * level
 
 // Kerb stripes are about two meters long. Past about 60 km/h they would blur into
 // one buzz, so keep the beats far enough apart to count.
@@ -62,7 +56,7 @@ export class Feel {
     if (this.vibrates) this.device.vibrate(name === 'b' ? [45, 45, 45] : name === 'g' || name === 'h' ? 45 : 60)
   }
   // A crash comes before everything else, then leaves a short pause so it
-  // stands out from the cornering that led to it.
+  // stands out from the road that led to it.
   hit(speed, now) {
     if (!this.enabled) return
     const pattern = hitPattern(speed), ticks = hitTicks(speed)
@@ -82,55 +76,41 @@ export class Feel {
     this.taptic?.ask(10, now, 240)
     if (this.vibrates) this.device.vibrate(100)
   }
-  // Called every frame with what the car is doing: load and slow in g, the
-  // share of it on a kerb, on stones or on something soft, its speed, how far
-  // its tires slide and how hard its engine runs, from 0 to 1. Each has its
-  // own rhythm and the most important one wins. Kerbs beat evenly, gravel
-  // crunches at random, grass thuds now and then, the limiter hammers,
-  // brakes pulse, corners throb and sliding tires chatter. On smooth asphalt
-  // only the engine is left, quicker as it revs.
-  road({ load = 0, kerb = 0, rough = 0, soft = 0, slow = 0, slip = 0, speed = 0, revs = 0, throttle = 0, limiterCut = false }, now) {
-    const rolling = this.enabled && Math.abs(speed) > 1.5
-    const braking = rolling ? slowLevel(slow) : 0, corner = this.enabled ? loadLevel(load) : 0
-    const onKerb = rolling && kerb > 0, loose = rolling && rough + soft > 0
-    if (now < this.busy) return
-    if (onKerb) {
+  // Called every frame with what the car is doing: the share of it on a
+  // kerb, on stones or on something soft, how fast it slows in g, its brake
+  // and speed, and its pace as a share of its top speed. Plain asphalt stays silent, or the
+  // hands go numb and nothing stands out. Each of the rest has its own rhythm
+  // and the most important one wins. Kerbs beat evenly, gravel crunches at
+  // random, grass thuds now and then, hard braking pulses and the car hums as
+  // it nears its top speed.
+  road({ kerb = 0, rough = 0, soft = 0, slow = 0, brake = 0, speed = 0, pace = 0 }, now) {
+    if (!this.enabled || now < this.busy || !(Math.abs(speed) > 1.5)) return
+    if (kerb > 0) {
       if (now < this.nextKerb) return
       this.nextKerb = now + kerbBeat(speed)
       return this.bump('kerb', 1, 4, 60, now)
     }
-    if (loose) {
+    if (rough + soft > 0) {
       if (now < this.nextStone) return
-      const pace = clamp(Math.abs(speed) / 35), chance = Math.random()
+      const quick = clamp(Math.abs(speed) / 35), chance = Math.random()
       if (rough >= soft) {
-        this.nextStone = now + (45 + 130 * chance) * (1.5 - pace) / (.5 + .5 * clamp(rough))
+        this.nextStone = now + (45 + 130 * chance) * (1.5 - quick) / (.5 + .5 * clamp(rough))
         return this.bump('stone', rough * Math.random(), 2 + Math.round(4 * Math.random() * rough), Math.round(35 + 50 * rough * Math.random()), now)
       }
-      this.nextStone = now + (170 + 160 * chance) * (1.4 - pace)
+      this.nextStone = now + (170 + 160 * chance) * (1.4 - quick)
       return this.bump('grass', 1, 4, 45, now)
     }
     if (now < this.next) return
-    if (limiterCut && throttle > .5) {
-      this.next = now + 70
-      return this.bump('limiter', 1, 3, 45, now)
-    }
-    if (braking && slow > .7 * load) {
+    // Drag alone slows the F1 car hard, so this needs the pedal too.
+    if (brake > .1 && slow > .4) {
+      const braking = slowLevel(slow)
       this.next = now + 140
       return this.bump('brake', braking, 3 + Math.round(2 * braking), Math.round(50 + 40 * braking), now)
     }
-    if (corner < .2 && rolling && slip > .25) {
-      this.next = now + 40 + 60 * Math.random()
-      return this.bump('slide', clamp(slip), 2, Math.round(30 + 25 * clamp(slip)), now)
-    }
-    if (!corner) {
-      if (!this.enabled || !revs) return
-      this.next = now + enginePause(revs, throttle)
-      return this.bump('engine', clamp(throttle), 1, Math.round(14 + 14 * throttle), now)
-    }
-    this.next = now + loadPause(corner)
-    // Web vibration has no strength setting, so a heavier load comes in
-    // longer, quicker pulses.
-    this.bump('corner', corner, 2 + Math.round(corner), Math.round(25 + 35 * corner), now)
+    if (pace < .9) return
+    const level = flatOut(pace)
+    this.next = now + 190 - 80 * level
+    this.bump('topSpeed', level, 2, Math.round(25 + 20 * level), now)
   }
   bump(name, strength, ticks, ms, now) {
     this.app?.(name, strength)

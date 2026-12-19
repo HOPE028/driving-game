@@ -42,6 +42,71 @@ export function portier(b,{point,frame,block,randomSequence,gardens,city,crowd,b
 
   // Seaward promenade with a low rail. The tip curves away from Portier.
   const quay={...b,props:b.quay}
+  // Fixed fingers in the marina carry power pedestals, fenders and
+  // twin mooring posts. Keep the dock hardware out of the yacht poses.
+  for(let i=0;i<5;i++){
+    const pier={...frame(234,-115+79*i),baseY:-1.85}
+    const box=(...args)=>block(quay,pier,...args)
+    for(const s of [-1,1]){
+      box(0,.56,s*1.73,179,.26,.16,slate)
+      box(0,.85,s*1.72,179,.11,.21,0xb38359)
+    }
+    for(let j=-5;j<=5;j++){
+      const x=j*16+5.6
+      box(x,1.46,.54,.61,1.17,.42,marble)
+      box(x,2.04,.54,.71,.15,.53,i%2?slate:0x21617b)
+      box(x,1.63,.32,.47,.28,.04,slate)
+      for(const u of [x-4,x+4]){
+        box(u,.34,-1.79,.46,1.21,.52,slate)
+        box(u,.93,-1.79,.51,.12,.58,marble)
+        box(u,1.08,1.34,.25,.38,.31,slate)
+        box(u,1.28,1.34,.63,.11,.32,steel)
+      }
+    }
+  }
+  const fittings={props:b.relief,occluders:b.occluders}
+  // Quayside ladders descend into the water below the promenade. Life
+  // rings and capstans are on the seaward edge, well behind the barriers.
+  for(const [start,end] of [[1952,2077],[2221,2374],[2423,2696],[2786,2900]]){
+    for(let s=start,i=0;s<end;s+=10.4,i++){
+      const p=b.track.sample(s),x=-p.left-4.51
+      const at=(u,h,d)=>point(p,x+u,h,d)
+      const box=(u,h,d,w,r,l,c)=>block(fittings,p,x+u,h,d,w,r,l,c)
+      box(0,.132,0,.46,.135,.71,slate)
+      for(const d of [-.16,.16]){
+        const round=(i,y,r)=>at(r*Math.cos(tau*i/10),y,d+r*Math.sin(tau*i/10))
+        for(let k=0;k<10;k++){
+          for(const [y,h,r,R,tint] of [[.19,.24,.154,.12,slate],[.24,.44,.12,.109,slate],
+            [.44,.47,.109,.154,0xd89228],[.47,.55,.154,.147,0xf5b74c],[.55,.571,.147,0,0xffc470]]){
+            b.relief.quad(round(k,y,r),round(k+1,y,r),round(k+1,h,R),round(k,h,R),tint,undefined,
+              R?.81+.32*Math.cos(tau*k/10):1)
+          }
+        }
+        for(const u of [-.171,.171])box(u,.214,d*1.67,.056,.038,.056,steel)
+      }
+      if(i%5===1){
+        for(const d of [1.61,2.27]){
+          beam(b.relief,at(-.66,-p.baseY-2.13,d),at(-.66,.47,d),.045,steel)
+          beam(b.relief,at(-.66,.47,d),at(-.22,.47,d),.045,steel)
+          beam(b.relief,at(-.22,.47,d),at(-.22,.11,d),.045,steel)
+        }
+        for(let y=-.12;y>-p.baseY-1.92;y-=.33)
+          beam(b.relief,at(-.66,y,1.61),at(-.66,y,2.27),.036,steel)
+      }
+      if(i%7!==3)continue
+      box(.077,.87,1.17,.09,1.58,.09,steel)
+      box(.077,.11,1.17,.38,.09,.36,slate)
+      box(.077,1.52,1.17,.17,.12,.54,slate)
+      const ring=(i,k)=>{
+        const r=.336+.075*Math.cos(k*tau/8)
+        return at(.226+.075*Math.sin(k*tau/8),1.16+r*Math.sin(i*tau/32),1.17+r*Math.cos(i*tau/32))
+      }
+      for(let i=0;i<32;i++)for(let j=0;j<8;j++){
+        const light=.79+.29*Math.sin(i*tau/32)*Math.cos((j+.5)*tau/8)
+        b.relief.quad(ring(i,j),ring(i+1,j),ring(i+1,j+1),ring(i,j+1),i%8<2?marble:0xff5521,undefined,light)
+      }
+    }
+  }
   for(let s=1454;s<1510;s+=2){
     const p=b.track.sample(s),q=b.track.sample(s+2)
     const x=-(p.left+4.62),X=-(q.left+4.62)
@@ -99,7 +164,9 @@ export function portier(b,{point,frame,block,randomSequence,gardens,city,crowd,b
   for(const [x,z,angle,k] of [[856,-294,.46,1.24],[936,-148,.73,1.46],[902,-347,.22,.72],
     [814,-211,.57,.94],[725,-135,.61,1.18],[621,-44,.15,1.48],[579,73,.26,1.23],
     [483,189,.31,1.65],[407,284,.19,.93],[279,436,.38,1.52],[329,364,.44,1.2]]){
-    const p={...frame(x,z,angle),baseY:-1.85}
+    b.berths.place(b,{...frame(x,z,angle),baseY:-1.85},k,p=>sailboat(p,k),true)
+  }
+  function sailboat(p,k){
     const P=(u,h,v)=>point(p,u*k,h*k,v*k)
     const stripe=random()<.34?red:random()<.5?0x197185:slate
     for(const s of [-1,1]){
@@ -108,10 +175,10 @@ export function portier(b,{point,frame,block,randomSequence,gardens,city,crowd,b
         const width=Math.sin(t*Math.PI*.79)*1.94
         return P(s*width*(.8+height*.22),height-.19+.33*t*t,14.9*t-7.6+(.22-height*.2))
       }
-      for(let i=0;i<10;i++)for(const [a,c,color] of [[-.14,.87,stripe],[.87,1.31,marble]]){
+      for(let i=0;i<10;i++)for(const [a,c,color] of [[-.58,.87,stripe],[.87,1.31,marble]]){
         b.quay.quad(keel(i,a),keel(i+1,a),keel(i+1,c),keel(i,c),color)
       }
-      b.quay.quad(keel(10,-.14),keel(10,1.31),P(0,1.44,7.31),P(0,-.1,7.49),marble)
+      b.quay.quad(keel(10,-.58),keel(10,1.31),P(0,1.44,7.31),P(0,-.53,7.49),marble)
       beam(b.quay,P(s*1.65,1.25,0),P(0,17.75,-1),.016*k,steel)
     }
     block(quay,p,0,1.24*k,2.11*k,2.72*k,.91*k,6.38*k,marble)

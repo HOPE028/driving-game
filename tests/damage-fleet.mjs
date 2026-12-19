@@ -140,6 +140,38 @@ test('LaFerrari rear carbon covers the paint at the grille, bumper seam and diff
   assert.equal(panel(0,.55),'Body_Paint','painted centre support')
 })
 
+test('wet asphalt projects the three F1 rain lights and clears the centre lamp for road cars',async t=>{
+  const {bindWeather}=await import('../wet-weather.js')
+  const {Scene,Mesh}=await import('three')
+  const scene=new Scene(),camera=new PerspectiveCamera()
+  const meshes={road:new Mesh(),props:new Mesh(),shadows:new Mesh(),rubber:new Mesh()}
+  const weather=bindWeather(scene,meshes)
+  t.after(()=>weather.dispose())
+  const shader={uniforms:{},vertexShader:'',fragmentShader:''}
+  meshes.road.material.onBeforeCompile(shader)
+  const {lampHits,centralLamp,lampStreak}=shader.uniforms
+  const renderer={getRenderTarget:()=>null,setRenderTarget:noop,render:noop}
+  camera.position.set(0,2,7)
+  camera.updateMatrixWorld()
+  weather.setWet(true)
+  weather.setRearLights(0,0,0,true,{},true)
+  scene.onBeforeRender(renderer,scene,camera)
+  const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-5)
+  close(lampHits.value.x,.55*2/2.716)
+  close(lampHits.value.z,-lampHits.value.x)
+  close(lampHits.value.y,(2.65*2+7*.716)/2.716)
+  close(centralLamp.value.y,(2.575*2+7*.385)/2.385)
+  assert.ok(centralLamp.value.z>0&&lampStreak.value.z>0)
+  weather.setRearLights(0,0,0,true,{})
+  scene.onBeforeRender(renderer,scene,camera)
+  close(lampHits.value.x,.667*2/2.84)
+  assert.equal(centralLamp.value.z,0)
+  camera.position.z=-7
+  camera.updateMatrixWorld()
+  scene.onBeforeRender(renderer,scene,camera)
+  assert.equal(lampStreak.value.z,0)
+})
+
 test('F1 keeps both mirrors in frame and shows the road directly behind and on each flank',async t=>{
   const spec=CARS.find(s=>s.openWheel),rear=rearView()
   const view=await loadVehicle(spec,rear.target.texture,await modelData(spec.model))

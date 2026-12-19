@@ -19,11 +19,8 @@ const feels = {
   kerb: () => knock('heavy'),
   stone: strength => knock(by(strength, 'medium', 'rigid')),
   grass: () => knock('soft'),
-  limiter: () => knock('rigid'),
   brake: strength => knock(by(strength, 'light', 'medium', 'heavy')),
-  slide: strength => knock(by(strength, 'light', 'medium')),
-  corner: strength => knock(by(strength, 'light', 'medium', 'heavy')),
-  engine: () => knock('light'),
+  topSpeed: strength => knock(by(strength, 'light', 'medium')),
   press: () => knock('medium'),
   // Two beats tell the brake from the gas without looking.
   brakePress: () => [[0, 'medium'], [90, 'medium']],

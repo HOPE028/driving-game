@@ -4,7 +4,7 @@ import test from 'node:test'
 import { Vehicle } from '../physics.js'
 import { CARS as cars } from '../cars.js'
 import { PhoneWheel } from '../phone-wheel.js'
-import { appBridge, Feel, hitLasts, hitPattern, hitStrength, hitTicks, loadLevel } from '../wheel-feel.js'
+import { appBridge, Feel, hitLasts, hitPattern, hitStrength, hitTicks } from '../wheel-feel.js'
 import { read } from '../phone-app/haptics.js'
 import { WheelLink } from '../wheel-link.js'
 import { spacing, Taptic } from '../wheel-taptic.js'
@@ -136,10 +136,10 @@ test('the phone can only ask for music actions that exist', () => {
 })
 test('the gauges and the song arrive as they were sent', () => {
   const car = { x: 12.34, z: -5.67, yaw: 1.234, speed: 51.23, rpm: 9001, gear: 4, steering: -.123, frontTemp: 88,
-    rearTemp: 91, damage: .25, brake: 0, throttle: 1, manual: true, limiterCut: false, ax: 9.81, ay: 29.43 }
+    rearTemp: 91, damage: .25, brake: 0, throttle: 1, manual: true, limiterCut: false, ax: 9.81 }
   const there = {}
   assert.equal(readCar(JSON.parse(JSON.stringify(packCar(car))), there), true)
-  near(there.speed, car.speed); near(there.load, 3.16); assert.equal(there.gear, 4); assert.equal(there.manual, true)
+  near(there.speed, car.speed); assert.equal(there.gear, 4); assert.equal(there.manual, true)
   assert.equal(readCar([1, 2], there), false)
   const state = { enabled: true, index: 1, playing: true, shuffle: false, position: 3.2, duration: 88, notice: '' }
   let changed = 0
@@ -151,23 +151,21 @@ test('the gauges and the song arrive as they were sent', () => {
   assert.equal(readMusic(packMusic({ ...state, index: 9 }), mirror), false)
 })
 
-test('harder hits and higher loads feel stronger, and settings turn them off', () => {
+test('harder hits feel stronger, and settings turn them off', () => {
   assert.ok(hitPattern(12)[0] > hitPattern(3)[0])
-  assert.equal(loadLevel(.4), 0)
-  assert.ok(loadLevel(4) > 1.5 * loadLevel(1))
   const asked = [], feel = new Feel({ vibrate: x => asked.push(x) })
-  const load = (g, t) => feel.road({ load: g, speed: 30 }, t)
-  load(3, 1000); load(3, 1050); load(3, 1120)
+  const kerb = t => feel.road({ kerb: 1, speed: 30 }, t)
+  kerb(1000); kerb(1050); kerb(1130)
   assert.equal(asked.length, 2)
   feel.hit(10, 1150)
-  load(3, 1300)
+  kerb(1300)
   feel.shift(1320)
-  assert.equal(asked.length, 3, 'cornering must not cut a hit short')
+  assert.equal(asked.length, 3, 'a kerb must not cut a hit short')
   feel.enabled = false
-  feel.hit(10, 5000); load(3, 6000); feel.shift(7000)
+  feel.hit(10, 5000); kerb(6000); feel.shift(7000)
   assert.equal(asked.length, 3)
 })
-test('each surface has its own feel, and asphalt leaves only the engine', () => {
+test('each surface has its own feel, and asphalt stays quiet below top speed', () => {
   const pulses = (state, device = { vibrate: x => asked.push([t, x]) }) => {
     asked = []
     const feel = new Feel(device)
@@ -177,21 +175,19 @@ test('each surface has its own feel, and asphalt leaves only the engine', () => 
   let asked, t
   const gaps = list => list.slice(1).map(([at], i) => at - list[i][0])
   const spread = list => Math.max(...gaps(list)) - Math.min(...gaps(list))
-  assert.equal(pulses({}).length, 0)
-  const idle = pulses({ revs: .15, speed: 0 }), flat = pulses({ revs: .95, throttle: 1 })
-  assert.ok(idle.length > 5 && flat.length > 2 * idle.length, 'the engine quickens')
-  assert.ok(pulses({ revs: .95, throttle: 1, limiterCut: true })[0][1] > flat[0][1])
-  const busy = list => list.reduce((sum, [, ms]) => sum + ms, 0) / 4000
-  assert.ok(busy(flat) < .25 && busy(pulses({ load: 1, revs: .7 })) < .5, 'the background leaves room for the rest')
+  assert.equal(pulses({ pace: .89, throttle: 1, rpm: 8000, steering: .4 }).length, 0, 'asphalt')
+  assert.equal(pulses({ slow: 1.2, brake: 0 }).length, 0, 'drag is not braking')
+  const near = pulses({ pace: .91 }), flat = pulses({ pace: 1 })
+  assert.ok(near.length > 10 && flat.length > 1.4 * near.length && flat[0][1] > near[0][1], 'top speed builds')
   const kerb = pulses({ kerb: .5 }), gravel = pulses({ rough: 1 }), grass = pulses({ soft: 1 })
   assert.ok(spread(kerb) <= 16, 'kerbs keep a beat')
   assert.ok(spread(gravel) > 60, 'gravel does not')
   assert.ok(gravel.length > 1.5 * grass.length)
-  assert.ok(pulses({ slow: 4, load: 4 })[0][1] > pulses({ slow: 1, load: 1 })[0][1], 'harder braking is stronger')
+  assert.ok(pulses({ slow: 4, brake: 1 })[0][1] > pulses({ slow: .6, brake: 1 })[0][1], 'harder braking is stronger')
   assert.equal(pulses({ rough: 1, kerb: 1, speed: 0 }).length, 0, 'a parked car is still')
-  const car = { ...packedCar, forwardSpeed: 30, slip: .4, ax: -19.62, ay: 0, kerbLoad: 0, tireContacts: [{ surface: 'gravel' }, { surface: 'gravel' }, { surface: 'grass' }, { surface: 'asphalt' }] }, there = {}
+  const car = { ...packedCar, forwardSpeed: 30, ax: -19.62, ay: 0, kerbLoad: 0, tireContacts: [{ surface: 'gravel' }, { surface: 'gravel' }, { surface: 'grass' }, { surface: 'asphalt' }] }, there = {}
   assert.ok(readCar(packCar(car), there))
-  assert.deepEqual([there.rough, there.soft, there.slow, there.slip, there.kerb], [.5, .25, 2, .4, 0])
+  assert.deepEqual([there.rough, there.soft, there.slow, there.kerb], [.5, .25, 2, 0])
 })
 const packedCar = { x: 0, z: 0, yaw: 0, speed: 30, rpm: 5000, gear: 3, steering: 0, frontTemp: 80, rearTemp: 80, damage: 0, brake: 1, throttle: 0 }
 
@@ -326,13 +322,13 @@ test('the iPhone app is told what to play and nothing else vibrates', () => {
     return names()
   }
   for (const [name, state] of Object.entries({
-    kerb: { kerb: 1, load: 2 }, stone: { rough: 1 }, grass: { soft: 1 }, limiter: { limiterCut: true, throttle: 1 },
-    brake: { slow: 3, load: 3 }, slide: { slip: .8 }, corner: { load: 2 }, engine: { revs: .5 },
+    kerb: { kerb: 1 }, stone: { rough: 1 }, grass: { soft: 1 }, brake: { slow: 3, brake: 1 }, topSpeed: { pace: .95 },
   })) {
     const played = during(state)
     assert.ok(played.length > 3 && played.every(x => x === name), name)
     assert.ok(played.length < 3 * 16, name + ' must not flood the app')
   }
+  assert.deepEqual(during({ pace: .85, throttle: 1 }), [], 'asphalt is quiet')
   sent.length = 0
   feel.tick('g'); feel.tick('b'); feel.shift(5000)
   assert.deepEqual(names(), ['press', 'brakePress', 'shift'])

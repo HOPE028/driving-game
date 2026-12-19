@@ -1,6 +1,21 @@
 import assert from 'node:assert/strict'
 import {CARS} from '../cars.js'
 
+// A missing dependency can prevent even the game's initialization from running.
+export async function startupRetryTest(page,url,script='silvia-loading.js'){
+  await page.route('**/'+script+'*',route=>route.fulfill({status:503,body:'Unavailable'}),{times:1})
+  await page.goto(url)
+  await page.waitForSelector('#reloadGame',{timeout:10000})
+  assert.match(await page.textContent('#loadText'),/game file could not load/)
+  for(const id of ['loadWheel','loadTip','loadBar','loadPercent','drive']){
+    assert.equal(await page.isVisible('#'+id),false)
+  }
+  await page.click('#reloadGame')
+  await page.waitForSelector('#drive',{timeout:60000})
+  assert.equal(await page.isVisible('#reloadGame'),false)
+  assert.equal(page.url(),url)
+}
+
 // Pass a fresh Playwright page and the local game URL. Hold the real model
 // bytes at known boundaries so even a fast cache hit is measurable.
 export async function loadingTest(page,url){

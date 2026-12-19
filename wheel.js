@@ -496,7 +496,7 @@ function frame(now) {
     lamp.style.setProperty('--on', color)
   })
   const driving = link.live && mode === 'drive'
-  feel.road(driving ? { ...target, revs: target.rpm / (car.spec?.redline ?? 8000), limiterCut: now < limiterUntil } : {}, now)
+  feel.road(driving ? { ...target, pace: Math.abs(target.speed) * 3.6 / (car.spec?.topSpeedKph ?? Infinity) } : {}, now)
   if (carplay.playing && link.live) carplay.position += dt
   panel.update(car, track, now, paint)
   const lost = !link.live, centering = !keys && center === null

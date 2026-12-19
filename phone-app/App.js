@@ -42,7 +42,7 @@ function perform(message) {
 // Feel each moment before pairing. The beats match the pace of a real drive.
 const samples = [
   ['Big crash', 'hit', 1], ['Small crash', 'hit', .35], ['Gear shift', 'shift', 1],
-  ['Kerbs', 'kerb', 1, 10, 125], ['Gravel', 'stone', .8, 14, 90], ['Hard braking', 'brake', 1, 10, 140],
+  ['Kerbs', 'kerb', 1, 10, 125], ['Gravel', 'stone', .8, 14, 90], ['Hard braking', 'brake', 1, 10, 140], ['Grass', 'grass', 1, 8, 250], ['Top speed', 'topSpeed', 1, 16, 110],
 ]
 let sampling = []
 function sample([, name, strength, times = 1, pause = 0], wait = 0) {
