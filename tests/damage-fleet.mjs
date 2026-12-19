@@ -355,6 +355,9 @@ for(const spec of CARS)test(spec.id+' localized damage, repair and race rules',a
   game.start({damageEnabled:false})
   assert.ok(trial.drift)
   hit(-1,0,24)
+  const kick=game.ride.kick
+  hit(-1,0,50)
+  assert.ok(kick>0 && game.ride.kick>kick,'harder wall hits still move the camera with damage off')
   assert.equal(car.damage,0)
   checkRest(arrays)
   game.configure({damageEnabled:true})
