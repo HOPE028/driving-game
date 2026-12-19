@@ -47,6 +47,14 @@ The Max foliage mask now uses one eight-bit channel. The asphalt, sand and snow 
 
 The garage now releases its floor reflection and refraction buffers when leaving for a race or replay. For the STI at 1920 × 1080, Chrome reported 29 active textures during a Performance drive, down from 32. The two unused studio refraction targets requested 98.9 MiB of four-sample and resolved RGBA16F colour storage alone, excluding depth, mipmaps and driver overhead. Actual physical memory use depends on the GPU. Switching to Max also released the old Performance race target. Over 24 checks with the STI and GT-R, the garage images before disposal and after recreation matched exactly.
 
+### Sharing vehicle shaders on Max
+
+The earlier renderer put every imported material name into the shader cache key. Two wheel finishes could compile the same code twice. Unmodified materials now use the generated surface finish and the tunnel lighting choice. Three still tracks texture flags, light counts and other program settings. Custom paint and sun glints retain their own hooks.
+
+I checked 167 material names from the supplied assets and the adapters, including a glint key that changes when a shadow atlas is bound. All 2,004 generated shader comparisons matched. The unmodified materials used 11 combinations of surface finish and tunnel lighting. A separate check switched keys in the same frozen scene, then switched back. All 100 images at 2880 × 1620 matched across 466,560,000 pixels, with all nine cars represented.
+
+In 160 paired 12-frame batches on ten three-car grids spanning all seven circuits, the renderer linked 30 to 109 fewer programs per scene. The median paired reductions were 25.0% in linked programs and 11.5% in program switches. The submitted draw and triangle counts matched in every pair. The new build finished drawing faster in 107 pairs, with a median paired reduction of 2.7%. CPU submission increased by a median 0.10 ms. The clearest benefit is the space freed in the shader cache.
+
 ### Circuit sampling
 
 I compared the cached start of each straight and bend with integrating the course from the timing line for every query. All eight centreline meshes, 192,224 samples and 96,112 road lookups matched exactly, including samples on either side of section boundaries. The [route tests](tests/layouts.test.js) repeat the integration at tangents and around the start of a lap.
@@ -170,6 +178,16 @@ I also ran two separate Chrome instances, each playing the game and rendering a 
 With both on Max, the first 14 seconds averaged 35.88 and 36.18 FPS and the last 14 seconds averaged 23.02 and 22.80 FPS. Samples of total GPU use taken about every five seconds ranged from 97% to 100%. Each driver had two gaps between updates over 100 ms. Neither needed to project an opponent more than 100 ms beyond the latest position. During the Performance run the Node test runner also recorded timer delays of up to two seconds, so the three rows are observations under different loads. Both Performance clients reached 60 FPS in their last window.
 
 In a separate test three Chrome contexts played Tsukuba for 65 seconds each, using one direct and one locally relayed connection to the host. The GT-R host ran Max. The STI and Countach guests first used Performance, then Max. The three drivers averaged 31.41, 31.41 and 30.67 FPS in the first race and 18.03 FPS each in the second. With all three on Max, the last 13 seconds averaged 15.1 FPS per driver and position updates averaged 17.8 Hz over the race. These tests multiply both rendering work and browser scheduling on one computer.
+
+### Six and eight minutes sharing the GPU
+
+I ran three independent games in Chrome contexts at dry Tsukuba for six minutes, with one direct and one locally relayed connection. The GT-R, STI and Countach each drew a 2880 × 1620 Max view with Quality opponents. The host completed four full laps at 20.10, 19.04, 12.27 and 12.25 FPS. All three games slowed in all 11 matched track sections. The median host frame rate fell from 20.32 FPS in the first two minutes to 12.67 in the last two. All three failed the late-frame check.
+
+The program, texture and geometry allocation counts stayed flat after the first window. The number of geometries uploaded rose as each car rounded the track. The host's backing storage was 61.8 MiB at 30 seconds and 61.3 MiB at six minutes. A timer outside the browser also began running late. In 26 five-second samples during the latter part of the race, the Mac compressed a median 308 MiB of memory per second across all apps. This dropped to zero with the test windows closed. The samples indicate pressure on the shared computer. They cannot identify which process caused it.
+
+The host sent 15.26 updates per second overall. Of 5,616 views, the host had to project an opponent more than 100 ms ahead in 37 views and more than 300 ms ahead in one. The longest frame across the three games took 633 ms.
+
+On wet Monza, a LaFerrari and GT-R raced each other over local direct WebRTC for eight minutes. Each game averaged 19.37 FPS. Both dropped to about 12.2 FPS and later recovered to 28.5 FPS in the same race. Each driver needed three predictions beyond 100 ms and none beyond 300 ms. The check passed because the slowdown was temporary. Neither race changed resolution or map detail.
 
 ### Returning to the lobby
 

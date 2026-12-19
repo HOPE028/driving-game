@@ -239,6 +239,7 @@ function detailFor(m){
   return ''
 }
 
+const finishes=new Map()
 function finish(material,uniforms,sunShader,detail){
   const base=material.onBeforeCompile
   const cacheKey=material.customProgramCacheKey
@@ -248,8 +249,17 @@ function finish(material,uniforms,sunShader,detail){
   const lens=material.transmission>0&&(material.name==='Tail'||material.name==='LampCover')
   const transmission=material.transmission
   if(lens)material.transmission=0
-  // The glint pass changes the program when its shadow atlas is bound.
-  material.customProgramCacheKey=()=>cacheKey.call(material)+'-monaco-vehicle-'+material.name
+  const tunnel=detail===tire||material.name==='Control'||material.name==='Halo'||detail.startsWith(glazing)?'':tubes
+  // Three already keys map flags and material type. For unmodified
+  // imports only the surface finish and tunnel lighting change our GLSL.
+  // Special hooks, including the sun glint atlas, keep their own keys.
+  if(base===T.Material.prototype.onBeforeCompile&&cacheKey===T.Material.prototype.customProgramCacheKey){
+    if(!finishes.has(detail))finishes.set(detail,finishes.size)
+    const key='street-vehicle-'+finishes.get(detail)+(tunnel?'-tunnel':'')
+    material.customProgramCacheKey=()=>key
+  }else{
+    material.customProgramCacheKey=()=>cacheKey.call(material)+'-monaco-vehicle-'+material.name
+  }
   material.onBeforeCompile=(shader,renderer)=>{
     base.call(material,shader,renderer)
     // Three keeps one uniform table per material across its cached
@@ -287,7 +297,7 @@ function finish(material,uniforms,sunShader,detail){
     `).replace('#include <opaque_fragment>',`
       {
         ${detail}
-        ${detail===tire||material.name==='Control'||material.name==='Halo'||detail.startsWith(glazing)?'':tubes}
+        ${tunnel}
       }
       #include <opaque_fragment>
     `)

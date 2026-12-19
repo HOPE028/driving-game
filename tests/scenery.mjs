@@ -1,6 +1,39 @@
 import assert from 'node:assert/strict'
 import {tracks} from '../tracks.js'
 
+// Two plain imported parts can share a program when the generated shader is
+// identical. The tunnel lighting, body finish and glint atlas can change it.
+async function checkVehiclePrograms(page){
+  const result=await page.evaluate(async()=>{
+    const {MeshStandardMaterial,ShaderLib}=await import('three')
+    const {world:{renderer,track}}=window.sceneryGame
+    const {lightRival}=track.streets
+    function finish(name){
+      const material=new MeshStandardMaterial({name})
+      lightRival(material)
+      const {vertexShader,fragmentShader}=ShaderLib.standard
+      const shader={vertexShader,fragmentShader,uniforms:{}}
+      material.onBeforeCompile(shader,renderer)
+      const key=material.customProgramCacheKey()
+      material.dispose()
+      return {key,source:shader.fragmentShader}
+    }
+    const parts=['Wheel','Alloy','Helmet','Paint','Control','Trim','Halo','Carbon'].map(finish)
+    const equivalent=parts.every(a=>parts.every(b=>(a.key===b.key)===(a.source===b.source)))
+    const gloss=new MeshStandardMaterial({name:'Paint'})
+    let atlas=false
+    gloss.customProgramCacheKey=()=>atlas?'sunlit':'unlit'
+    lightRival(gloss)
+    const initial=gloss.customProgramCacheKey()
+    atlas=true
+    const dynamic=initial!==gloss.customProgramCacheKey()
+    gloss.dispose()
+    return {equivalent,distinct:new Set(parts.map(p=>p.key)).size,dynamic}
+  })
+  assert.ok(result.equivalent&&result.distinct===6,'Share only identical Max vehicle shaders')
+  assert.ok(result.dynamic,'Keep the current sun atlas in the vehicle program key')
+}
+
 // Fresh Playwright page at the default garage. Retain the four original
 // vertices per quad only for this test. Both versions share the same
 // textures, lighting and frozen camera, including the rear and wet views.
@@ -59,6 +92,7 @@ export async function sceneryTest(page,{max}={}){
   })
   await page.click(max==='drift'?'#drift':'#drive')
   await page.waitForFunction(()=>window.sceneryGame)
+  if(max==='tsukuba')await checkVehiclePrograms(page)
   if(max==='drift')await page.waitForSelector('#driftHint',{timeout:60000})
   const results=[]
   // Rebuild the initial garage layout too, after installing the reference.
