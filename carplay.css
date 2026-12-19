@@ -1,0 +1,116 @@
+/* Velocity Play. The card and progress styles began with
+   enhanced-carplay-dashboard (MIT, vendor/carplay-dashboard-LICENSE). */
+#carplayPanel{
+  --ground:#141d31;--raised:#22304c;--dock:#0c1322;--muted:#a3b3cf;--play:#35cf68;--pad:16px;--song:#f2437f;
+  position:absolute;right:var(--edge);top:calc(var(--base) + 54px);z-index:1;
+  width:min(620px,56vw);height:min(372px,calc(100dvh - 230px));min-height:240px;
+  display:grid;grid-template:minmax(0,1fr)/68px minmax(0,1fr);overflow:hidden;pointer-events:auto;
+  color:#f4f7fd;border-radius:24px;background:var(--ground);box-shadow:0 0 0 5px #05080f,0 0 0 6px #4a5a7c,0 22px 50px #0009;
+  font-family:system-ui,-apple-system,"Segoe UI",Arial,sans-serif;text-shadow:none;user-select:none;text-align:left
+}
+#carplayPanel button{min-height:0;min-width:0;padding:0;font-weight:inherit}
+#carplayPanel :is(button,input):focus-visible{outline:3px solid #fff;outline-offset:-3px}
+#carplayPanel svg{width:22px;height:22px;fill:currentColor;stroke:none;fill-rule:evenodd}
+#carplayPanel canvas{display:block;width:100%;height:100%}
+#carplayPanel .cpCover{display:block;flex:none;border-radius:7%;background:linear-gradient(135deg,var(--a),var(--b))}
+#carplayPanel .cpCover path{stroke:none}
+
+.cpDock{display:flex;flex-direction:column;align-items:center;gap:13px;padding:15px 0 12px;background:var(--dock)}
+.cpDock time{font-size:17px;font-weight:650;font-variant-numeric:tabular-nums;margin-bottom:3px}
+#carplayPanel .cpApp{position:relative;width:46px;height:46px;border-radius:12px;background:linear-gradient(150deg,var(--a),var(--b))}
+#carplayPanel .cpApp svg{width:31px;height:31px}
+.cpApp[aria-current]::before{content:"";position:absolute;left:-11px;top:11px;bottom:11px;width:4px;border-radius:0 4px 4px 0;background:#fff}
+#carplayPanel .cpHomeButton{width:46px;height:46px;border-radius:12px}
+#carplayPanel .cpHomeButton svg{width:27px;height:27px}
+.cpHomeButton[aria-current]{background:#33456b}
+#carplayPanel .cpClose{width:34px;height:34px;margin-top:auto;border-radius:50%;background:var(--raised)}
+#carplayPanel .cpClose svg{width:15px;height:15px}
+#carplayPanel .cpClose:hover{background:#33456b}
+
+.cpMain,.cpMain>section{position:relative;min-width:0;min-height:0;height:100%}
+.cpStatus{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%)}
+.cpTitle{min-width:0}
+.cpTitle :is(b,small){display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.3}
+.cpTitle b{font-size:15px;font-weight:650}
+.cpTitle small{font-size:12.5px;font-weight:450;color:var(--muted)}
+.cpControls{display:flex;align-items:center;justify-content:center;gap:10px}
+#carplayPanel .cpControls button{width:40px;height:40px;border-radius:50%}
+#carplayPanel .cpControls button:hover{background:#ffffff24}
+#carplayPanel .cpControls [data-do=toggle]{width:48px;height:48px;background:#f4f7fd;color:#141d31}
+#carplayPanel .cpControls [data-do=toggle]:hover{background:#fff}
+.cpMain b[data-cp=course]{position:absolute;left:14px;top:13px;padding:6px 12px;border-radius:9px;background:#0c1322e6;font-size:15px;font-weight:650}
+
+.cpHome{display:grid;grid-template:minmax(0,1fr) minmax(0,.62fr)/minmax(0,1.18fr) minmax(0,1fr)}
+.cpHome>button:first-child{position:relative;grid-row:1/3;display:block;height:100%;border-radius:0}
+.cpNow{display:flex;flex-direction:column;justify-content:center;gap:7px;margin:12px 12px 4px;padding:12px 14px;border-radius:16px;background:var(--song)}
+#carplayPanel .cpNow>button{display:flex;align-items:center;justify-content:flex-start;gap:12px;width:100%;text-align:left;border-radius:8px}
+#carplayPanel .cpNow .cpCover{width:72px;height:72px}
+.cpNow .cpTitle small,.cpPlayer .cpTitle small{color:#e3e9f5}
+.cpNow .cpControls{margin-top:-8px}
+#carplayPanel .cpTires{display:block;height:100%;border-radius:0}
+#carplayPanel .cpTires:hover{background:var(--raised)}
+
+.cpMusic{display:grid;grid-template:minmax(0,1fr)/minmax(0,.82fr) minmax(0,1fr)}
+.cpPlayer{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-height:0;padding:var(--pad) 20px;text-align:center;background:var(--song)}
+#carplayPanel .cpPlayer .cpCover{width:138px;height:138px}
+.cpPlayer .cpTitle b{font-size:19px;letter-spacing:-.01em}
+.cpPlayer .cpTitle small{font-size:13.5px}
+.cpPlayer>:is(.cpTitle,.cpSeek,.cpRow){width:100%}
+.cpSeek{text-align:left;display:grid;grid-template-columns:1fr auto;font-size:11.5px;font-variant-numeric:tabular-nums;color:#e3e9f5}
+.cpSeek input{
+  grid-column:1/3;width:100%;height:22px;margin:0;appearance:none;touch-action:none;
+  background:linear-gradient(to right,#fff var(--level,0%),#ffffff4d var(--level,0%)) center/100% 4px no-repeat
+}
+.cpSeek input::-webkit-slider-thumb{appearance:none;width:14px;height:14px;border-radius:50%;background:#fff}
+.cpSeek input::-moz-range-thumb{width:14px;height:14px;border:0;border-radius:50%;background:#fff}
+.cpRow{position:relative;margin-top:-6px}
+#carplayPanel [data-do=shuffle]{position:absolute;right:-9px;top:7px;width:34px;height:34px;border-radius:50%;color:#e3e9f5}
+#carplayPanel [data-do=shuffle][aria-pressed=true]{background:#f4f7fd;color:#141d31}
+.cpRow .cpControls{gap:6px}
+.cpSongs{list-style:none;margin:0;padding:10px 8px;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin;scrollbar-color:#4a5a7c transparent}
+#carplayPanel .cpSongs button{display:flex;justify-content:flex-start;width:100%;gap:11px;padding:6px 10px 6px 8px;border-radius:9px;text-align:left}
+.cpSongs button:hover{background:var(--raised)}
+#carplayPanel .cpSongs .cpCover{width:38px;height:38px}
+.cpSongs .cpTitle{flex:1}
+.cpSongs .cpTitle b{font-size:14px}
+.cpSongs time{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.cpSongs [aria-current]{background:var(--raised)}
+
+.cpMini{position:absolute;left:12px;right:12px;bottom:12px;display:flex;align-items:center;gap:8px;padding:7px 10px 7px 7px;border-radius:14px;background:#0c1322f0}
+#carplayPanel .cpMini>button{display:flex;justify-content:flex-start;flex:1;gap:11px;text-align:left;border-radius:8px}
+#carplayPanel .cpMini .cpCover{width:42px;height:42px}
+.cpMini{overflow:hidden}
+.cpMini::after{content:"";position:absolute;left:0;bottom:0;width:var(--level,0%);height:3px;background:#f4f7fd}
+.cpMini .cpControls{gap:4px}
+#carplayPanel .cpMini .cpControls button{width:38px;height:38px}
+.cpCar canvas{height:calc(100% - 72px)!important;padding:10px 12px 0}
+.cpCar .cpMini{background:var(--raised)}
+
+#hud nav #carplayButton{width:auto;gap:5px;font-size:13px;font-weight:600}
+.mobile #carplayTip{display:none}
+#hud nav #carplayButton[aria-expanded=true]{background:#f7f9fc;color:#111927}
+
+/* Landscape phones keep both thumbs on the pedals and steering. */
+@media(max-height:520px){
+  #carplayPanel{--pad:10px;top:calc(var(--base) + 46px);left:50%;right:auto;translate:-50%;width:min(500px,60vw);height:calc(100dvh - 172px);min-height:196px;grid-template-columns:54px minmax(0,1fr);border-radius:18px}
+  .cpDock{gap:5px;padding:7px 0}
+  .cpDock time{display:none}
+  #carplayPanel :is(.cpApp,.cpHomeButton){width:36px;height:36px;border-radius:9px}
+  #carplayPanel .cpApp svg{width:25px;height:25px}
+  #carplayPanel .cpClose{width:30px;height:30px}
+  .cpApp[aria-current]::before{left:-9px;top:9px;bottom:9px}
+  #carplayPanel .cpNow .cpCover{width:40px;height:40px}
+  .cpNow{gap:2px;margin:7px 7px 2px;padding:7px 10px;border-radius:12px}
+  .cpNow .cpSeek span{display:none}
+  .cpNow .cpControls{margin-top:-4px}
+  #carplayPanel .cpControls button{width:36px;height:36px}
+  #carplayPanel .cpControls [data-do=toggle]{width:42px;height:42px}
+  .cpPlayer{gap:5px;padding:8px 14px}
+  #carplayPanel .cpPlayer .cpCover{width:58px;height:58px}
+  .cpPlayer .cpTitle b{font-size:15px}
+  .cpRow{margin-top:-4px}
+  #carplayPanel [data-do=shuffle]{top:3px}
+  #carplayPanel .cpMini .cpCover{width:32px;height:32px}
+  .cpMini{left:8px;right:8px;bottom:8px;padding:4px 8px 4px 5px}
+  .cpCar canvas{height:calc(100% - 56px)!important;padding:6px 8px 0}
+}

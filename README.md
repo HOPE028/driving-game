@@ -82,6 +82,7 @@ The fastest valid total time wins. The leaderboard below the timer shows live po
 | Look around | Hold Z and move the mouse or use arrows | — |
 | Restart run and repair | R | View |
 | Pause | Esc or P | Menu |
+| In-car apps | T | Apps button |
 | Controls | H | Pause menu |
 
 **Cameras.** Press C, use the camera button or press Y on a standard gamepad. Choose a view directly in **Driving settings → Display**. Hood places the camera above the nose. High chase lifts it for a clearer view through corners. The game remembers your driving view across cars and circuits.
@@ -94,9 +95,15 @@ The fastest valid total time wins. The leaderboard below the timer shows live po
 
 In either chase view, you can orbit the car. In Cockpit and Hood you can turn left and right and look up and down from the same spot. Use WASD to drive while the arrows control the camera. Changing cameras, pausing or restarting also ends Look around.
 
+**In-car apps.** Every car has a Velocity Play screen with three apps. **Spootify** plays eight bundled songs, **Maps** shows the course around you, and **Car** has a rev counter, tire temperature and damage gauges, and your car from above in its own paint. Blue tires are cold, green have the best grip, and orange and red are too hot. In cockpit view, click or tap the screen on the dash. In any view, press T or use the toolbar button for a larger pop-up. You keep driving while it is open, and Esc closes it.
+
+Songs sound full and clear in the cockpit, and muffled from outside the car. They stop while the game is paused or muted. Set their level with **Car stereo** in the sound mixer. A song downloads only when you play it. In a race, only you hear your music.
+
+To switch the apps off, open **Driving settings → Display** and turn off **In-car apps and music**. The Raptor, WRX STI and Lamborghinis return to their original displays, and the screens added to the other cars disappear.
+
 **Keyboard steering.** In **Driving settings → Controls**, lower **Steering sensitivity** to make short taps on A/D or the left/right arrow keys gentler. The default is 100%. At 25%, steering builds at one quarter of the usual rate. A long hold can still reach full steering for the current speed.
 
-**Key bindings.** Open **Driving settings → Controls** in the garage or pause menu to change **Look behind**, **Look around**, **Shift up** and **Shift down**. Choosing an assigned key swaps the two actions. If you already use V or Z, the game keeps your binding and picks a free key for the new action. The game saves your choices in this browser. Press H to see your current bindings. The examples below use the defaults.
+**Key bindings.** Open **Driving settings → Controls** in the garage or pause menu to change **Look behind**, **Look around**, **Open in-car apps**, **Shift up** and **Shift down**. Choosing an assigned key swaps the two actions. If you already use V or Z, the game keeps your binding and picks a free key for the new action. The game saves your choices in this browser. Press H to see your current bindings. The examples below use the defaults.
 
 **Downshifting.** Tap J or LB once per gear. Each tap selects the next lower gear immediately, even during another shift, and puts you in manual mode. Press K or RB to shift up, or M to return to automatic.
 
@@ -203,6 +210,8 @@ These optional GT-R exports stay out of Git. The Silvia uses its original GLB di
 Run `npm test` or `node --test tests/*.test.js`. The suite covers drivetrain, drifting and energy loss, assists, tires, barriers, projection, lap validity, ghost replay and simulated controllers. [tests/browser.mjs](tests/browser.mjs) exports a separate real-time Playwright lap check. Pass a fresh, already navigated page to `lapTest(page, {rain: false})` or `lapTest(page, {rain: true})`. The test driver issues digital keyboard events and captures the screen at several turns and the finish. The browser checks use an existing Playwright installation.
 
 [tests/analytics.mjs](tests/analytics.mjs) exports `analyticsTest(page)`. Pass a fresh blank Playwright page. It serves the game from disk, intercepts the tag and lobby connections, checks the default, saved opt-out and page-view configuration, then drives with the tag blocked.
+
+[tests/stereo.mjs](tests/stereo.mjs) exports `stereoTest(page)`, which renders the car stereo offline and compares it from the cockpit and from outside.
 
 [tests/sound-mixer.mjs](tests/sound-mixer.mjs) exports `soundMixerTest(page)` for offline stereo rendering and `soundControlsTest(page)` for keyboard controls, saved levels and mute. Pass a fresh Playwright page at the game URL.
 

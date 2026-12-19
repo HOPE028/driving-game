@@ -19,6 +19,9 @@ import {replayControls} from './replay-controls.js'
 import {AIRace} from './ai-race.js'
 import {paceHud,showRunTimes} from './pace-hud.js'
 import {DrivingLine} from './driving-line.js'
+import {carplay} from './carplay.js'
+import {CarplayPanel} from './carplay-panel.js'
+import {Stereo} from './stereo.js'
 
 const el=id=>document.getElementById(id),all=sel=>document.querySelectorAll(sel)
 // Reuse text nodes in the live gauges instead of replacing the children
@@ -29,18 +32,19 @@ function label(id,v){
   if(text&&e.firstChild)e.firstChild.nodeValue=text
   else e.textContent=text
 }
-const canvas=el('view'),menu=el('menu'),sound=new MotorAudio()
+const canvas=el('view'),menu=el('menu'),sound=new MotorAudio(new Stereo(carplay))
 const mixer=el('soundMixer')
 const driftAdvice=el('driftAdvice'),adviceLimit=2
 let adviceTimer
 const hudPanel=el('hud'),tipKeys=all('#tips kbd')
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)')
 const shiftDefaults={shiftUp:'K',shiftDown:'J'}
-const keyDefaults={...shiftDefaults,lookBehind:'V',lookAround:'Z'}
+const keyDefaults={...shiftDefaults,lookBehind:'V',lookAround:'Z',carplay:'T'}
 const prefs={track:'tsukuba',audio:true,abs:true,tc:true,steeringAssist:true,rain:false,ghost:true,showPace:true,camera:'chase',graphics:'adaptive',transmission:'auto',paint:0,frameRate:false,car:0,...keyDefaults}
 try{Object.assign(prefs,JSON.parse(localStorage.getItem('apex.prefs.2')))}catch{}
 prefs.damageEnabled=prefs.damageEnabled!==false
 prefs.drivingLine=prefs.drivingLine===true
+prefs.carplayEnabled=prefs.carplayEnabled!==false
 if(!trackInfo(prefs.track))prefs.track='tsukuba'
 const cameras=Array.from(el('camera').options,option=>option.value)
 if(!cameras.includes(prefs.camera))prefs.camera='chase'
@@ -57,6 +61,8 @@ const cameraControls=new CameraControls(canvas,el('rearButton'),el('lookAroundBu
 prefs.paints={r35:prefs.paint,laferrari:4,countach:1,aventador:5,gt3rs:1,s13:1,sti:0,raptor:2,...prefs.paints}
 const hardware=new Hardware(el('hardware'),action)
 const viewer=replayControls(exitReplay)
+const carplayPanel=new CarplayPanel(el('carplayPanel'),el('carplayButton'),carplay)
+const raycaster=new T.Raycaster(),pointer=new T.Vector2()
 let returnTo,timesCondition
 function notify(message,seconds=1.6){
   const notice=el('notice')
@@ -81,6 +87,8 @@ function resize(){
 }
 function setMode(next){
   hideDriftAdvice()
+  carplayPanel.show(false)
+  canvas.style.cursor=''
   mixer.hidePopover?.()
   mode=next;document.body.dataset.mode=mode
   scale=1;stable=slow=frames=measureStart=0;nextTelemetry=nextHud=0
@@ -91,6 +99,7 @@ function syncAudio(){
   const lobby=mode==='garage'||(mode==='loading'&&sound.scene==='garage')
   const driving=mode==='drive'&&!menu.open&&!ai?.finish&&!(race?.active&&(race.finish||race.leaveReason))
   sound.setEnabled(prefs.audio&&!document.hidden&&!mobile?.portrait&&(lobby||driving),lobby?'garage':'drive')
+  carplay.setMuted(!prefs.audio)
   if(sound.enabled&&!sound.ctx)sound.unlock()
   for(const b of all('[data-sound]')){
     b.querySelector('use').setAttribute('href',prefs.audio?'#sound':'#mute')
@@ -149,8 +158,14 @@ function applySettings(){
   label('lookAroundHelp',cameraControls.toggle
     ?'Press '+prefs.lookAround+' to look around. Press again to smoothly return to your driving view.'
     :'Hold '+prefs.lookAround+' to look around. Release to smoothly return to your driving view.')
-  for(const key of ['audio','abs','tc','steeringAssist','drivingLine','damageEnabled','ghost','showPace','frameRate'])el(key).checked=prefs[key]
+  for(const key of ['audio','abs','tc','steeringAssist','drivingLine','damageEnabled','ghost','showPace','frameRate','carplayEnabled'])el(key).checked=prefs[key]
   el('fps').hidden=!prefs.frameRate
+  carplay.setEnabled(prefs.carplayEnabled)
+  el('carplayButton').hidden=!prefs.carplayEnabled
+  if(!prefs.carplayEnabled){
+    carplayPanel.show(false)
+    canvas.style.cursor=''
+  }
   const weather=el('weather'),condition=prefs.rain?'Rain':'Clear'
   weather.classList.toggle('wet',prefs.rain)
   weather.title=prefs.rain?'Switch to clear weather':'Switch to rain'
@@ -425,6 +440,7 @@ function syncTips(){
 }
 function openPanel(id,condition){
   hideDriftAdvice()
+  carplayPanel.show(false)
   clearInputs()
   if(panel==='steering')mobile.cancel()
   panel=id
@@ -498,6 +514,7 @@ function action(name,event){
     if(name==='reset'||race.finish||race.leaveReason)return
   }
   const c=game.car
+  if(name==='carplay'&&prefs.carplayEnabled)carplayPanel.show(!carplayPanel.visible)
   if(name==='reset')restart()
   if(name==='pause')openPanel('pause')
   if(name==='lookAround')cameraControls.press(game.angle,event,!mobile)
@@ -513,6 +530,24 @@ function action(name,event){
     prefs.transmission=c.manual?'manual':'auto'
     applySettings();notify(c.manual?`Manual · ${prefs.shiftUp} up / ${prefs.shiftDown} down`:'Automatic')
   }
+}
+
+// Find the point on the dash screen under the pointer. With the mouse
+// captured by Look around, aim with the middle of the view instead.
+function aimScreen(e){
+  const screen=view?.screen
+  if(!screen||menu.open||cameraControls.behind||ai?.finish||race.active&&(race.finish||race.leaveReason))return
+  // Dragging a finger turns the camera while Look around is on.
+  if(cameraControls.looking&&e.pointerType!=='mouse')return
+  if(document.pointerLockElement)pointer.set(0,0)
+  else pointer.set(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2)
+  raycaster.setFromCamera(pointer,cameraControls.look?cameraControls.camera:world.camera)
+  const uv=raycaster.intersectObject(screen.mesh,false)[0]?.uv
+  return uv&&{screen,uv}
+}
+function tapScreen(e){
+  const hit=e.button===0&&aimScreen(e)
+  if(hit&&hit.screen.tap(hit.uv.x,hit.uv.y)==='expand')carplayPanel.show(true)
 }
 
 function changeTrack(id){
@@ -602,7 +637,7 @@ function inputs(){
   }
   // Preserve earlier shift and rear bindings, including a custom Z.
   const used=new Set([prefs.shiftUp,prefs.shiftDown])
-  for(const id of ['lookBehind','lookAround']){
+  for(const id of ['lookBehind','lookAround','carplay']){
     const free=k=>available.includes(k)&&!used.has(k)
     if(!free(prefs[id]))prefs[id]=[keyDefaults[id],'B','X',...available].find(free)
     used.add(prefs[id])
@@ -698,6 +733,15 @@ function inputs(){
     if(e.altKey||e.metaKey||e.ctrlKey||mode==='loading'||mobile?.portrait)return
     if(e.code==='Escape'&&mixer.hidePopover&&mixer.matches(':popover-open'))return
     if(mode==='replay')return viewer.keydown(e)
+    if(carplayPanel.visible){
+      if(e.code==='Escape'){
+        e.preventDefault()
+        if(!e.repeat)carplayPanel.show(false)
+        return
+      }
+      // A focused control keeps its own keys. The rest still drive.
+      if(e.target.closest?.('#carplayPanel')&&(e.code==='Enter'||e.code==='Space'||e.code.startsWith('Arrow')))return
+    }
     if(menu.open){
       if(panel==='pause'&&!e.repeat&&['KeyP','KeyR'].includes(e.code))action(keys[e.code])
       return
@@ -730,7 +774,7 @@ function inputs(){
       if(!e.repeat)cameraControls.arrows.add(e.code)
       return
     }
-    const command=e.code==='Key'+prefs.shiftUp?'up':e.code==='Key'+prefs.shiftDown?'down':keys[e.code]
+    const command=e.code==='Key'+prefs.shiftUp?'up':e.code==='Key'+prefs.shiftDown?'down':e.code==='Key'+prefs.carplay?'carplay':keys[e.code]
     if(command==='controls'){if(!race.active&&!ai?.finish)openPanel('controls');return}
     if(e.code==='Space'&&e.target===el('chooseTrack'))return
     if(e.code==='Enter'&&document.activeElement.matches('a[href],button:focus-visible,select'))return
@@ -761,11 +805,14 @@ function inputs(){
     drag=e;canvas.setPointerCapture(e.pointerId)
   }
   canvas.onpointermove=e=>{
+    if(mode==='drive'&&e.pointerType==='mouse')canvas.style.cursor=aimScreen(e)?'pointer':''
     if(!drag)return
     studio.orbit((drag.clientX-e.clientX)*.009,(e.clientY-drag.clientY)*.005)
     dirty=true;drag=e
   }
   canvas.onlostpointercapture=()=>drag=null
+  // A click, not a press, is what lets a phone start playing audio.
+  canvas.onclick=e=>{if(mode==='drive')tapScreen(e)}
   canvas.onwheel=e=>{
     if(mode!=='garage')return
     studio.zoom(e.deltaY*.0006);dirty=true
@@ -935,6 +982,8 @@ function frame(now){
         game.render()
       }finally{drivingLine.mesh.visible=false}
     }else game.render()
+    if(finished)carplayPanel.show(false)
+    else carplayPanel.update(game.car,world.track,now,'#'+view.mats.Paint.color.getHexString())
     if(now>=nextHud||game.car.limiterPhase>=0){
       if(!finished)hud(now)
       nextHud=now+30

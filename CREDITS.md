@@ -90,6 +90,27 @@ The [STI rig](supplied-sti.js) fits the shell, tires and gold wheels to the US s
 
 The model has short rear doors and a 3.41 m wheelbase at the scale of the 2017 SuperCab. The [runtime rig](supplied-raptor.js) aligns the original panels, grille, badges, bed, lamps and exhausts, assigns paint and trim finishes, applies Velocity plates and enables braking lights and impact damage. Both axles use the [imported wheel and brake assembly](raptor-wheels.js) with steering, spin and independent suspension travel. The [cockpit](raptor-cabin.js) uses the model’s dashboard, steering wheel, center console and mirrors. Velocity adds live instruments, mirror views, [switch markings and a moving course map](raptor-display.js) on the original surfaces.
 
+## In-car songs
+
+The Spootify app plays eight songs by [Komiku and Loyalty Freak Music](https://loyaltyfreakmusic.com/), two names used by the same musician. Every source item on the Internet Archive is marked [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The artist’s [FAQ](https://loyaltyfreakmusic.com/faq) says nearly all of the work is CC0 and credit is optional. Their Bandcamp pages also show a Creative Commons Attribution badge, which this credit satisfies.
+
+| Song | Artist | Source | SHA-256 of the download |
+| --- | --- | --- | --- |
+| [Cliff Road Chill](music/cliff-road-chill.mp3) | Komiku | [komiku-cliff-road-chill](https://archive.org/details/komiku-cliff-road-chill) | `951fa99da7736c9a9204d9c47611718d971be43030bdf3db2ade797417cace42` |
+| [Punk Rock Circuit](music/punk-rock-circuit.mp3) | Komiku | [komiku-incredible-kart-game](https://archive.org/details/komiku-incredible-kart-game) | `23736691304ef8f1ffdac2c21df9cdec46573bbfd113fdfe3fcc3a48d6b361ca` |
+| [Roller Fever](music/roller-fever.mp3) | Loyalty Freak Music | [LoyaltyFreakMusic-ROLLERDISCODANCEDANCE](https://archive.org/details/LoyaltyFreakMusic-ROLLERDISCODANCEDANCE) | `ad9521d17db4733ddbe4691d4810cc2a337c087ecc465ba4704af253511fadad` |
+| [I’M ON FIRE](music/im-on-fire.mp3) | Loyalty Freak Music | [LoyaltyFreakMusic-ROLLERDISCODANCEDANCE](https://archive.org/details/LoyaltyFreakMusic-ROLLERDISCODANCEDANCE) | `165274c573b636127c762196feb3c5335db3618c20747e40c231aa1f11d872e2` |
+| [After Party](music/after-party.mp3) | Loyalty Freak Music | [LoyaltyFreakMusicROBOTDANCE2017113032423755](https://archive.org/details/LoyaltyFreakMusicROBOTDANCE2017113032423755) | `06c6ae83d6a2530b1313af7d6ff58a69b7fb043549e2bbad6c3682b2773fd8a1` |
+| [MEGA METAL](music/mega-metal.mp3) | Loyalty Freak Music | [LoyaltyFreakMusicHYPERMETAL2017122060804395](https://archive.org/details/LoyaltyFreakMusicHYPERMETAL2017122060804395) | `56ce947af1e5536978a9b8370ddc7f3dc22fc1b6263495f90aa3ea38b03d8bf5` |
+| [Happy Sadie](music/happy-sadie.mp3) | Loyalty Freak Music | [loyalty-freak-music-chill-for-real](https://archive.org/details/loyalty-freak-music-chill-for-real) | `c46645ea14e70f71d6502fe59b4e3122cd677c867ca179ac1ea95a623580b259` |
+| [Monarch of the street](music/monarch-of-the-street.mp3) | Loyalty Freak Music | [LoyaltyFreakMusicTOCHILLANDSTAYAWAKE20170923132621469](https://archive.org/details/LoyaltyFreakMusicTOCHILLANDSTAYAWAKE20170923132621469) | `2879f7b1add4e78bd123b9d6ad16f08175ba0afcee74052d2e1d605b96f16275` |
+
+Each song was matched in loudness, re-encoded as a 128 kbps MP3 and stripped of metadata and cover art. The game draws its own covers.
+
+## In-car screen
+
+[Velocity Play](carplay.js) started from the card and progress bar styles of [enhanced-carplay-dashboard](https://github.com/kadirgecit/enhanced-carplay-dashboard) at commit `34d7bd1`, [MIT License](vendor/carplay-dashboard-LICENSE), copyright 2022 Rhys Morgan. The apps, layouts, icons and behavior are original. Velocity Play and Spootify are fictional and have no connection to Apple or Spotify.
+
 ## Simulation references
 
 [Vehicle specifications, road tests and listening references](VEHICLES.md) describe the eight drivetrains and the modeled assumptions. All in-game engine sounds are synthesized. No recordings from the reference videos are embedded.

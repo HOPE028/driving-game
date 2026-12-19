@@ -5,20 +5,21 @@ import {Writable} from 'node:stream'
 import {EventEmitter} from 'node:events'
 import {lobbyServer} from '../lobby-server.mjs'
 import {RoomLink} from '../race-link.js'
+import {songs} from '../songs.js'
 
 test('LAN serves the game’s stylesheets, modules and license notices', async t => {
   const server = lobbyServer()
   t.after(() => server.close())
-  function get(url) {
+  function get(url, range) {
     return new Promise((resolve,reject) => {
-      const req = {method:'GET',url,headers:{host:'localhost:8086'},
+      const req = {method:'GET',url,headers:{host:'localhost:8086',range},
         socket:{remoteAddress:'127.0.0.1',localAddress:'127.0.0.1',localPort:8086}}
       let body = '', contentType
       const res = new Writable({write(chunk,enc,done){body+=chunk;done()}})
       res.status = 200
       res.setHeader = (name,value) => { if (name.toLowerCase()==='content-type') contentType=value }
-      res.writeHead = status => { res.status=status; return res }
-      res.on('finish',()=>resolve({status:res.status,body,contentType}))
+      res.writeHead = (status,headers) => { res.status=status; res.range=headers?.['Content-Range']; return res }
+      res.on('finish',()=>resolve({status:res.status,body,contentType,range:res.range}))
       res.on('error',reject)
       server.emit('request',req,res)
     })
@@ -27,7 +28,16 @@ test('LAN serves the game’s stylesheets, modules and license notices', async t
   const files = new Set([...body.matchAll(/"(?:\.\/)?([\w./-]+\.(?:js|css)(?:\?v=\w+)?)"/g)].map(m=>m[1]))
   assert.ok(files.has('race-menu.js'))
   for (const path of files) assert.equal((await get('/'+path)).status,200,path)
-  for (const path of ['LICENSE','vendor/LICENSE']) {
+  for (const song of songs) {
+    const part = await get(song.file.slice(1),'bytes=10-19')
+    assert.deepEqual([part.status,part.contentType],[206,'audio/mpeg'],song.file)
+    assert.match(part.range,/^bytes 10-19\//)
+  }
+  // Browsers ask for an open range when they start or seek.
+  const open = await get(songs[0].file.slice(1),'bytes=100-')
+  const [,end,size] = open.range.match(/^bytes 100-(\d+)\/(\d+)$/)
+  assert.equal(Number(end),size-1)
+  for (const path of ['vendor/carplay-dashboard-LICENSE','LICENSE','vendor/LICENSE']) {
     const notice = await get('/'+path)
     assert.equal(notice.status,200,path)
     assert.equal(notice.contentType,'text/plain; charset=utf-8')

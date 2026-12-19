@@ -11,6 +11,8 @@ import {prepareSTI} from './supplied-sti.js'
 import {prepareS13} from './supplied-s13.js'
 import {silviaCabin} from './silvia-cabin.js'
 import {exhaustEffects} from './exhaust.js'
+import {CarScreen,fitScreen} from './carplay-screen.js'
+import {carplay} from './carplay.js'
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js'
 
 export const finishes = [
@@ -291,6 +293,26 @@ export async function loadVehicle(spec,mirrorMap,data,cabinData) {
     }
   }
   root.traverse(collect)
+  // Fit the apps during the player's cockpit warm-up, never in remote cars.
+  // Existing displays become one of the apps and still draw themselves.
+  let tablet=null,screen=null
+  function fitApps(){
+    let mesh,native
+    const update=detail?.navigate??consoleDisplay
+    if(update){
+      mesh=detail?.console??model.getObjectByName('Interior_Screen')
+      native={app:spec.id==='sti'?'car':'maps',canvas:mesh.material.map.image,update}
+    }else{
+      tablet=fitScreen(spec,spec.id==='s13'&&!detail)
+      if(!tablet)return
+      mesh=tablet.screen
+      chassis.add(tablet.group)
+    }
+    screen=new CarScreen(mesh,carplay,native)
+    resources.add(screen)
+    tablet?.group.traverse(collect)
+    carplay.open(native?.app??'home')
+  }
   return {
     root,model,mats,exhaust,wheelCenters,
     dispose(){
@@ -309,10 +331,13 @@ export async function loadVehicle(spec,mirrorMap,data,cabinData) {
         detail.dash.traverse(collect)
         detail.wheel.traverse(collect)
       }
+      if(active&&!screen)fitApps()
+      if(tablet)tablet.group.visible=active&&carplay.enabled
       cockpit=active;updateLOD()
       for(const [mesh,polished] of mirrors)mesh.material=active?liveMirror:polished
       if(mats.Glass){mats.Glass.opacity=active?.03:.82;mats.Glass.side=active?T.FrontSide:T.DoubleSide}
     },
+    get screen(){return cockpit&&carplay.enabled?screen:null},
     paint(color){mats.Paint.color.set(color)},
     pose(car,ride,track){
       const suspension=ride&&(car.suspension??ride)
@@ -330,8 +355,8 @@ export async function loadVehicle(spec,mirrorMap,data,cabinData) {
       steeringColumn.rotation.z=-car.steering*9.8
       if(cockpit){
         display?.(car)
-        consoleDisplay?.(car,track)
-        detail?.update(car,track)
+        detail?.update(car)
+        screen?.update(car,track,'#'+mats.Paint.color.getHexString())
       }
       tach.rotation.z=car.rpm/8000*3.58
       speedo.rotation.z=car.speed*3.6/340*5.12
