@@ -73,6 +73,8 @@
 .ai-racing .time .record,.ai-racing #tips,.ai-results :is(#hud nav,#status,#notice){display:none}
 #aiPosition{font-size:1.05em;letter-spacing:.04em;background:#b51426;padding:3px 9px;transform:skew(-7deg)}
 .ai-racing #rivals{width:16em}
+/* Leave the left mirror clear on short and ultrawide screens. */
+.ai-racing .formula-cockpit #rivals{font-size:clamp(11px,min(.91vw,1.65dvh),17px)}
 .ai-racing #rivals tbody th{padding-left:.8em}
 #mapbox .ai-dot{stroke:#091220;r:calc(16px * var(--metre))}
 .ai-results #resultTimes>div{border-left:3px solid var(--accent);padding-left:10px}
@@ -82,6 +84,9 @@
 @media(max-height:550px),(max-width:640px){
   .ai-racing #rivals .distant{display:none}
   .ai-racing #rivals{font-size:11px;margin-top:.5em}
+}
+@media(max-height:680px){
+  .ai-racing .formula-cockpit #rivals .distant{display:none}
 }
 @media(max-height:480px){
   .ai-results #result{padding:10px 16px}

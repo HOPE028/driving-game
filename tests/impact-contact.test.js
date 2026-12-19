@@ -85,3 +85,46 @@ test('barriers report their material and separate scrape speed from the blow', (
     assert.equal(car.damage > 0, speed > 1.75)
   }
 })
+
+// Approach the wall on Monaco's paved start straight with the closest
+// corner just clear of the barrier. Stop on the first contact tick.
+function wallStrike(side, speed, degrees, model = spec) {
+  const track = layoutFor('monaco'), p = track.sample(30)
+  const car = new Vehicle(model), trial = new TimeTrial(car, track)
+  const events = listen(trial)
+  const angle = degrees * Math.PI / 180
+  const extent = (model.width * Math.cos(angle) + model.length * Math.sin(angle)) / 2
+  car.reset(side * ((side > 0 ? p.right : p.left) - extent), p.z, -side * angle)
+  car.vx = -speed * Math.sin(car.yaw)
+  car.vz = -speed * Math.cos(car.yaw)
+  trial.road = track.locate(car.x, car.z)
+  trial.running = true
+  for (let tick = 0; tick < 12 && !events.length; tick++) trial.step({})
+  assert.equal(events.length, 1)
+  return car
+}
+
+test('faster angled wall hits take a larger share of speed and turn the nose farther away', () => {
+  for (const side of [-1, 1]) {
+    const low = wallStrike(side, 20, 30)
+    const high = wallStrike(side, 60, 30)
+    const fast = wallStrike(side, 80, 30)
+    assert.ok(low.speed / 20 > .65 && high.speed / 60 < .45)
+    assert.ok(fast.speed / 80 < high.speed / 60)
+    assert.ok(side * high.yawRate > 1 && side * (fast.yawRate - high.yawRate) > 0)
+    assert.ok(side * high.vx < -5 && high.vz < 0)
+    assert.ok(low.damage < high.damage && high.damage < fast.damage)
+  }
+})
+
+test('a fast brush stays steady while a square hit limits bounce and resets slick speeds', () => {
+  const formula = CARS.find(car => car.openWheel)
+  const brush = wallStrike(1, 80, 1, formula)
+  assert.equal(brush.damage, 0)
+  assert.ok(brush.speed > 76 && Math.abs(brush.vx) < .01)
+  assert.ok(brush.slicks.active)
+  const crash = wallStrike(1, 80, 90, formula)
+  assert.equal(crash.damage, 1)
+  assert.ok(crash.vx < 0 && crash.speed < 8 && Math.abs(crash.yawRate) < .01)
+  assert.equal(crash.slicks.active, false)
+})

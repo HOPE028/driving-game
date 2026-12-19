@@ -39,10 +39,17 @@ export function drivingCamera(camera,angle,car,ride,root,look,track){
   const pitch=look?.pitch??0,yaw=look?.yaw??0
   if(angle==='cockpit'){
     camera.near=.035;camera.fov=Math.min(96,Math.max(62,76/r**.44))
+    let glance=ride.glance
+    if(car.spec.openWheel){
+      // The F1 mirror rims reach 52° either side of centre. Allow room
+      // for the automatic glance into turns without limiting free look.
+      camera.fov=Math.max(camera.fov,2*Math.atan(1.4/Math.max(1,r))*180/Math.PI)
+      glance/=3
+    }
     const [ex,ey,ez]=car.spec.eye??defaultEye
     const x=ex+ey*ride.roll,z=ez-ey*ride.pitch
     const y=ey+ride.jolt+ride.heave-ex*ride.roll+ez*ride.pitch
-    mount(camera,root,car,x,y,z,(car.spec.cockpitPitch??-.107)-.71*ride.pitch+pitch,ride.glance+yaw,-.55*ride.roll)
+    mount(camera,root,car,x,y,z,(car.spec.cockpitPitch??-.107)-.71*ride.pitch+pitch,glance+yaw,-.55*ride.roll)
   }else if(angle==='hood'){
     // Just ahead of the windshield on each rig. The camera moves with
     // the chassis, keeping the nose steady under braking and on kerbs.

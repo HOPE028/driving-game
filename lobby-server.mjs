@@ -43,7 +43,7 @@ const allowed = new Set([
     'silvia-cabin','silvia-cluster','silvia-loading',
     'lobby-music','model-loading','observation-wheel','pace-hud','pace-reference','pace','race-contact','rain-audio',
     'replay-controls','replay','terraces','trackside','vegetation','vehicle-contact',
-    'shadow-clip','shadow-profile','shadow-ground','vehicle-shadow','vehicle-view','wet-weather','phone-wheel','wheel-card','wheel-protocol','wheel-tilt','wheel-dash','wheel-feel','wheel-link','wheel'].map(name => name+'.js'),
+    'shadow-clip','shadow-profile','shadow-ground','sun-glints','vehicle-shadow','vehicle-view','wet-weather','phone-wheel','wheel-card','wheel-protocol','wheel-tilt','wheel-dash','wheel-feel','wheel-link','wheel'].map(name => name+'.js'),
   ...CARS.flatMap(car=>[car.model,car.cabin]).filter(Boolean)
     .map(url=>url.replace(/^\.\//,'')).filter(path=>/^(?:models\/)?[\w.-]+\.glb$/.test(path)),
   ...songs.map(song => song.file.replace(/^\.\//,''))

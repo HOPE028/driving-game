@@ -78,7 +78,9 @@ export class Driving {
     if(spec.exhausts?.length)this.car.onDownshift=rpm=>this.fire.downshift(this.car,rpm)
     this.trial=new TimeTrial(this.car,world.track,(x,z,speed,amount,contact)=>{
       if(this.trial.damageEnabled)view.dent(x,z,amount,contact)
-      this.ride.impact(amount)
+      // Keep the camera responsive beyond the panel deformation limit.
+      const kick=contact?.wall ? amount*(1+Math.min(1,speed/50)) : amount
+      this.ride.impact(kick)
     },(seconds,best,invalid,rank)=>{
       const title=best?'New best':rank?'Rank '+rank:'Lap'
       notify(invalid?'Wrong way · Lap skipped':title+'  '+lapTime(seconds),3)

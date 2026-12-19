@@ -16,7 +16,10 @@ export function rearView(){
       const s=Math.sin(car.yaw),c=Math.cos(car.yaw)
       const road=car.suspension.frame
       const slope=road?.grade?road.grade*(s*road.nz-c*road.nx):0
-      camera.position.set(car.x+1.9*s,(road?.baseY??0)+1.9*slope+1.2+car.suspension.heave,car.z+1.9*c)
+      // Put the shared F1 camera between the two mirrors so the nose
+      // of a car on the rear wing stays in view.
+      const offset=car.spec.openWheel?-.25:1.9,height=car.spec.openWheel?.72:1.2
+      camera.position.set(car.x+offset*s,(road?.baseY??0)+offset*slope+height+car.suspension.heave,car.z+offset*c)
       camera.rotation.set(Math.atan(slope)-.036,car.yaw+Math.PI,0,'YXZ')
       view.root.visible=false
       // The close opponent uses the same paint texture as the local car.

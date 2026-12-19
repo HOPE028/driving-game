@@ -3,7 +3,6 @@
 // identify parts of this specific export, before the model's half-turn.
 import * as T from 'three'
 import {mergeGeometries} from './vendor/utils/BufferGeometryUtils.js'
-import {mirrorUV} from './optics.js'
 import {sections} from './raptor-mesh.js'
 import {wheelFinish,instruments,fabric} from './formula-wheel.js'
 
@@ -139,6 +138,21 @@ function group(parent,name){
   return g
 }
 
+// Project from the driver's eye so the slanted, recessed glass doesn't
+// skew the horizon. The visible openings span |x|/depth ≈ .93 to 1.20.
+// Put straight back just inside both inner edges for a close follower.
+function formulaMirrors(g,[,eyeY,eyeZ]){
+  const p=g.attributes.position,uv=new T.BufferAttribute(new Float32Array(2*p.count),2)
+  for(let i=0;i<p.count;i++){
+    const x=p.getX(i),depth=eyeZ+p.getZ(i)
+    // Model +X is driver left, as is increasing U on the rear camera.
+    // Keep its horizon (V ≈ .52) level and preserve the feed's aspect.
+    const u=x/depth-.975*Math.sign(x),v=(p.getY(i)-eyeY)/depth+.15
+    uv.setXY(i,.5+2*u,.52+2*(16/9)*v)
+  }
+  g.setAttribute('uv',uv)
+}
+
 // The source includes the driver's arms and gloves. Complete the seated
 // figure separately from the imported car. Bake the neutral pose in chassis
 // space for the same batched exterior used by opponents and replays.
@@ -213,7 +227,10 @@ export function prepareFormula(scene,spec){
   partition(9,(_,box)=>{
     const {x,y,z}=box.getCenter(center)
     if(x< -12.5&&z< -1.41)return 'Body_Wing'
-    if(x>1.36&&x<1.93&&Math.abs(y)>2.60&&z<-.63&&box.max.x<1.94)return 'Body_Mirror'
+    // Only the triangles fanning out from the centre of the recessed
+    // glass span both axes. Keep the rim and side walls painted.
+    if(box.min.x>1.6&&box.max.x<1.94&&Math.abs(y)>2.60&&z<-.63&&
+        box.max.y-box.min.y>.30&&box.max.z-box.min.z>.10)return 'Body_Mirror'
     if(x>-.6&&x<2.75&&Math.abs(y)<1.65&&z<-.65)return 'Body_Halo'
     if(x>2.12&&x<4.4&&Math.abs(y)<.3&&z<-.59)return 'Body_Halo'
     if(x>10.25&&Math.abs(y)>1.2&&z>1.68)return 'Body_Composite'
@@ -252,7 +269,7 @@ export function prepareFormula(scene,spec){
     const mesh=new T.Mesh(g,material)
     mesh.name=wheel?'Wheel'+name:name
     if(role==='Brake')material.emissive.setHex(color)
-    if(role==='Mirror')mirrorUV(mesh,true,.584)
+    if(role==='Mirror')formulaMirrors(g,spec.eye)
     if(role==='Wing')material.onBeforeCompile=shader=>{
       // The export uses one double-sided flap for both views.
       shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`

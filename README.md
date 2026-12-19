@@ -72,6 +72,8 @@ Your phone reconnects by itself next time. If it drops out, the pedals release a
 
 In either chase view, you can orbit the car. In Cockpit and Hood you can turn left and right and look up and down from the same spot. Use WASD to drive while the arrows control the camera. Changing cameras, pausing or restarting also ends Look around.
 
+**Sun glints.** On a clear lap, hold Z in Chase and orbit the car. A bright point with a soft halo sweeps across the paint or glass when it reflects the sun toward the camera. You can catch the same glints in replays. They fade at the entrances to Monaco’s tunnel and disappear in rain.
+
 **In-car apps.** Velocity Play has three apps. **Spootify** plays eight bundled songs, **Maps** shows the course around you, and **Car** has a rev counter, tire temperature and damage gauges, and your car from above in its own paint. Blue tires are cold, green have the best grip, and orange and red are too hot. Press T or use the toolbar button to open them in any view. In cockpit view, you can also click or tap the screen on the dash. The Formula 1 car has no dash screen, so use T there. You keep driving while it is open, and Esc closes it.
 
 Songs sound full and clear in the cockpit, and muffled from outside the car. They stop while the game is paused or muted. Set their level with **Car stereo** in the sound mixer. A song downloads only when you play it. In a race, only you hear your music.
