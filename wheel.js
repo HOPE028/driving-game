@@ -45,6 +45,9 @@ class RemoteCarPlay extends CarPlay {
   }
 }
 const carplay = new RemoteCarPlay()
+// The dash draws its own text, so its font has to be there first.
+document.fonts?.load('900 20px "Titillium Web"')
+document.fonts?.load('700 20px "Titillium Web"')
 const panel = new CarplayPanel(el('carplayPanel'), document.createElement('button'), carplay, drawDash)
 panel.refresh()
 carplay.listen(() => {
@@ -368,7 +371,7 @@ el('wheel').addEventListener('touchstart', event => {
 }, { passive: false })
 el('wheel').addEventListener('contextmenu', event => event.preventDefault())
 el('wheel').addEventListener('pointerdown', event => {
-  const screen = event.target.closest('#display,#line')
+  const screen = event.target.closest('#display')
   const direct = event.target.closest('[data-hold],[data-tap]')
   const node = direct ?? (screen ? null : meant(event.clientX, event.clientY))
   const touch = { x: event.clientX, y: event.clientY, lastY: 0 }
@@ -451,29 +454,16 @@ function layout() {
   const style = getComputedStyle(probe)
   const insets = ['Top', 'Right', 'Bottom', 'Left'].map(side => parseFloat(style['padding' + side]) || 0)
   const [st, sr, sb, sl] = [0, 1, 2, 3].map(side => insets[(side + turned / 90) % 4])
-  const usable = w - sl - sr
-  const left = clamp(usable * .22, 122, 270), right = keys ? clamp(usable * .29, 165, 330) : left
-  // The shoulders sit a little below the hump that carries the lights.
-  const shoulder = st + clamp(h * .05, 14, 40), gap = clamp(h * .036, 9, 22)
-  const caps = clamp(h * .21, 66, 120), rev = clamp(h * .062, 20, 36)
-  const cx = sl + left + 14, cw = w - cx - sr - right - 14
-  for (const [name, value] of Object.entries({ w, h, st, sr, sb, sl, left, right, shoulder, gap, caps, rev, cx, cw }))
-    el('face').style.setProperty('--' + name, value + 'px')
+  // Everything is measured in the design's own pixels, 844 by 390.
+  const u = clamp(Math.min(h / 390, (w - sl - sr) / 760), .7, 1.7)
+  const edge = (inset, least) => Math.max(inset, least * u)
+  const sizes = {
+    w, h, u, st: edge(st, 16), sr: edge(sr, 24), sb: edge(sb, 16), sl: edge(sl, 24),
+    body: edge(st, 16) + 44 * u, left: 140 * u, right: (keys ? 230 : 140) * u,
+  }
+  for (const [name, value] of Object.entries(sizes)) el('face').style.setProperty('--' + name, value + 'px')
   el('face').style.setProperty('--turn', turned + 'deg')
-  drawPlate({ w, h, sl, sr, sb, st, cx, cw, shoulder, gap, caps })
   el('goFull').hidden = !document.fullscreenEnabled || !!document.fullscreenElement || installed
-}
-// A single-seater's outline: a hump for the lights, a shoulder and a grip on each side and cut-outs where the fingers wrap around.
-function drawPlate({ w, h, sl, sr, sb, st, cx, cw, shoulder, gap, caps }) {
-  const x0 = Math.max(3, sl - 12), x1 = w - Math.max(3, sr - 12), y = shoulder
-  const a = cx - 9, b = cx + cw + 9, top = st + 3, foot = h - Math.max(3, sb * .45)
-  const notch = Math.min(46, h * .11)
-  el('plate').setAttribute('viewBox', `0 0 ${w} ${h}`)
-  const plate = `M${a + 12} ${top}H${b - 12}Q${b} ${top} ${b + 4} ${(y + top) / 2}Q${b + 7} ${y} ${b + 26} ${y}H${x1 - 22}Q${x1} ${y} ${x1} ${y + 24}V${foot - 26}Q${x1} ${foot} ${x1 - 26} ${foot}H${b + 16}Q${b + 7} ${foot} ${b + 5} ${foot - 9}L${b - 1} ${foot - notch}Q${b - 4} ${foot - notch - 8} ${b - 7} ${foot - notch}L${b - 10} ${foot - 8}Q${b - 12} ${foot} ${b - 20} ${foot}H${a + 20}Q${a + 12} ${foot} ${a + 10} ${foot - 8}L${a + 7} ${foot - notch}Q${a + 4} ${foot - notch - 8} ${a + 1} ${foot - notch}L${a - 5} ${foot - 9}Q${a - 7} ${foot} ${a - 16} ${foot}H${x0 + 26}Q${x0} ${foot} ${x0} ${foot - 26}V${y + 24}Q${x0} ${y} ${x0 + 22} ${y}H${a - 26}Q${a - 7} ${y} ${a - 4} ${(y + top) / 2}Q${a} ${top} ${a + 12} ${top}z`
-  const g = shoulder + gap * 1.5 + caps, round = 22
-  const pad = (l, r) => `M${l + round} ${g}H${r - round}Q${r} ${g} ${r} ${g + round}V${foot - 6 - round}Q${r} ${foot - 6} ${r - round} ${foot - 6}H${l + round}Q${l} ${foot - 6} ${l} ${foot - 6 - round}V${g + round}Q${l} ${g} ${l + round} ${g}z`
-  for (const node of document.querySelectorAll('[data-shape=plate]')) node.setAttribute('d', plate)
-  document.querySelector('[data-shape=grips]').setAttribute('d', pad(x0 + 5, a - 9) + pad(b + 9, x1 - 5))
 }
 for (const event of ['resize', 'orientationchange']) window.addEventListener(event, layout)
 screen.orientation?.addEventListener?.('change', layout)

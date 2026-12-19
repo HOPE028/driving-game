@@ -148,3 +148,5 @@ Created with Blender 5.3.1. Rendering uses Three.js 0.184.0 with GLTFLoader, Buf
 The phone pairing card draws its QR code with [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) at commit `83b7e8f`, [MIT License](vendor/qrcode-LICENSE), copyright 2009 Kazuhiko Arase. QR Code is a registered trademark of DENSO WAVE.
 
 The phone wheel’s ticks on an iPhone use the method from [vibration](https://github.com/ilyassesalama/vibration) at commit `bc889f3`, [MIT License](vendor/vibration-LICENSE), copyright 2026 Ilyasse.
+
+The phone wheel’s lettering is [Titillium Web](https://fonts.google.com/specimen/Titillium+Web), copyright 2009–2011 Accademia di Belle Arti di Urbino and students of its MA course of Visual design, [SIL Open Font License 1.1](vendor/titillium-web/LICENSE).
