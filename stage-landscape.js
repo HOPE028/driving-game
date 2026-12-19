@@ -161,7 +161,11 @@ function terrain(b,snow,random){
     }
     const gap=Math.sqrt(best)-Math.max(near.left,near.right)
     const t=Math.min(1,Math.max(0,(gap-26)/110))
-    const hill=15+9*Math.sin(x*.03+z*.01)+7*Math.cos(z*.026)+5*random()
+    // A broad sandstone ridge hides the edge of the ground mesh when
+    // looking down from Mesa's high switchbacks. Blend back into the
+    // same valley floor on either side of the ridge.
+    const ridge=snow?0:Math.max(0,1-((gap-158)/65)**2)
+    const hill=15+32*ridge*ridge+9*Math.sin(x*.03+z*.01)+7*Math.cos(z*.026)+5*random()
     const y=near.baseY-4+t*t*(3-2*t)*(hill-near.baseY)
     const v=[x,y,z]
     if(snow&&gap>(clearing(near.s)?52:14)&&gap<130){
@@ -333,7 +337,7 @@ function windpump(b,p,x,point,block){
   const steel=0x44414a
   for(const side of sides){
     const beam=(y,z=0,w=0)=>point(p,x+side*(.27+(14-y)*.13)+w,y,z)
-    b.props.quad(beam(-4),beam(-4,0,.24),beam(14,0,.24),beam(14),steel)
+    b.props.quad(beam(-7),beam(-7,0,.24),beam(14,0,.24),beam(14),steel)
     for(let j=0;j<4;j++){
       const y=2+j*3
       b.props.quad(beam(y),beam(y+.15),point(p,x,y+1.65,0),point(p,x,y+1.5,0),steel)

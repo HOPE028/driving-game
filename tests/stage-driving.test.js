@@ -33,12 +33,31 @@ for (const id of ['mesa','kelo']) {
     const run=new TimeTrial(car,track)
     run.startFlyingLap()
     let keys, peak=0, slip=0
+    const takeoffs=[]
     for(let i=0;i<270/stepSize && run.lap===1;i++){
       if(i%12===0)keys=drive(run)
+      const flying=car.suspension.airborne
       run.step(keys)
+      if(car.suspension.airborne){
+        if(!flying)takeoffs.push({s:run.road.s,peak:0})
+        const hop=takeoffs.at(-1)
+        hop.peak=Math.max(hop.peak,car.suspension.clearance)
+        assert.ok(car.suspension.normal.every(load=>load===0))
+      }else if(flying){
+        assert.ok(car.suspension.normal.every(load=>load>0))
+        assert.ok(run.road.s-takeoffs.at(-1).s<100)
+      }
       peak=Math.max(peak,car.speed*3.6)
       slip=Math.max(slip,Math.abs(car.driftAngle))
     }
+    // The rolling start crosses the last crest once before the timed lap.
+    const lips=id==='mesa'?[track.jumps.at(-1),...track.jumps]:[]
+    assert.equal(takeoffs.length,lips.length)
+    takeoffs.forEach(({s,peak},i)=>{
+      assert.ok(Math.abs(s-lips[i].start[0])<.6)
+      assert.ok(peak>.4&&peak<3)
+    })
+    assert.ok(!car.suspension.airborne)
     assert.equal(run.lap,2)
     assert.equal(car.damage,0)
     assert.ok(peak>155 && slip>.08)

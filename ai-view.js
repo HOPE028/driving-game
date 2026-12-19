@@ -172,7 +172,7 @@ export class AIView{
         }
       }
       const ride=car.suspension
-      placeOnRoad(group,car,ride.road,.003)
+      placeOnRoad(group,car,ride.frame,.003)
       group.rotateY(Math.PI)
       shadow.pose(car,ride,this.world.track)
       body.position.y=ride.heave

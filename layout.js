@@ -123,7 +123,7 @@ function sampleGrid(sections, count, sample) {
 
 // The spatial lookup uses bit masks, so each track needs a power of two
 // samples. The garage previews and tire contacts reuse the same arrays.
-function createLayout({ id, length, sections, dimensions, kerb, gravel, braking, corners, elevation, surface: courseSurface }, count) {
+function createLayout({ id, length, sections, dimensions, kerb, gravel, braking, corners, elevation, jumps, surface: courseSurface }, count) {
   const soil = stageSurfaces[courseSurface];
   const ds = length / count;
   const wrap = s => s - length * Math.floor(s / length);
@@ -284,7 +284,7 @@ function createLayout({ id, length, sections, dimensions, kerb, gravel, braking,
     if (s < 148 || s > length-47) return 'concrete';
     return id === 'tsukuba' && gravel(s, side) ? 'padding' : 'rail';
   }
-  return { id, surface: courseSurface, length, centerline, sample, locate, heightNear, kerb, kerbStrip, gravel, verge, braking, corners, barrierMaterial };
+  return { id, surface: courseSurface, length, centerline, sample, locate, heightNear, kerb, kerbStrip, gravel, verge, braking, corners, barrierMaterial, jumps };
 }
 
 const tsukuba = createLayout({

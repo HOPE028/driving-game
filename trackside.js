@@ -35,7 +35,7 @@ export function tracksideCamera(track,frames,duration){
   return (camera,pose,seconds)=>{
     const {x,y,z}=shots.find(shot=>seconds<shot.end)??shots.at(-1)
     camera.position.set(x,y,z)
-    const targetY=(pose.suspension?.road?.baseY??pose.baseY??0)+.65
+    const targetY=(pose.suspension?.frame?.baseY??pose.baseY??0)+.65
     camera.lookAt(pose.x,targetY,pose.z)
     // Zoom wider as the car shows its flank and fills more of the shot.
     const dx=x-pose.x,dz=z-pose.z,distance=Math.hypot(dx,y-targetY,dz)

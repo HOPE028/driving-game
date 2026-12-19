@@ -553,10 +553,11 @@ export class MotorAudio {
     track(this.rush.tone.frequency, 290 + 930 * airspeed * exterior, t, .1)
     track(this.rush.gain, cockpit ? 0 : .39 * airspeed ** 1.25, t, .1)
     track(this.road.tone.frequency, 260 + 540 * airspeed + 620 * car.wetness, t)
-    track(this.road.gain, cockpit ? 0 : roll * (.22 + .23*airspeed) * grip, t)
+    const contact = car.suspension?.airborne ? 0 : roll
+    track(this.road.gain, cockpit ? 0 : contact * (.22 + .23*airspeed) * grip, t)
 
     const dry = 1 - .65 * car.wetness
-    this.updateTires(car, t, roll * (1 - .98*loose) * dry * exterior, airspeed)
+    this.updateTires(car, t, contact * (1 - .98*loose) * dry * exterior, airspeed)
   }
 
   updateTires(car, t, contact, airspeed) {

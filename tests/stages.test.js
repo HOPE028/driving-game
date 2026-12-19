@@ -47,7 +47,8 @@ for (const [id, surface, length, turns] of [
     assert.equal(track.surface, trackInfo(id).surface)
     assert.equal(track.length, length)
     assert.deepEqual(sample(0), sample(length))
-    for (const s of [-390, -70, -.001, 0, 100]) {
+    const mesa = id === 'mesa'
+    for (const s of mesa ? [-60, -30, -.001, 0, 20] : [-390, -70, -.001, 0, 100]) {
       const p = sample(s)
       assert.ok(Math.hypot(p.x, p.z + s) < 1e-6 && p.nx > .99999)
       assert.ok(p.baseY === 0 && p.grade === 0)
@@ -58,13 +59,16 @@ for (const [id, surface, length, turns] of [
       distance += Math.hypot(b.x - a.x, b.z - a.z)
       climb += Math.max(0, b.baseY - a.baseY)
       const p = sample((a.s + (b.s || length)) / 2)
-      assert.ok(Math.abs(p.grade) < .1 && Math.abs(p.curvatureY) < .002)
-      assert.ok(Math.abs(b.baseY - a.baseY - p.grade * ((b.s || length) - a.s)) < .001)
+      // The short parabolic crests have much tighter vertical curvature.
+      // Bound the chord error against the visible mesh even there.
+      assert.ok(Math.abs(p.grade) < (mesa ? .21 : .1))
+      assert.ok(Math.abs(p.curvatureY) < (mesa ? .024 : .002))
+      assert.ok(Math.abs(b.baseY - a.baseY - p.grade * ((b.s || length) - a.s)) < (mesa ? .005 : .001))
       // Search globally so adjacent bends can't accidentally claim a wall.
       for (const d of [-p.left, 0, p.right]) {
         const q = locate(p.x + d * p.nx, p.z + d * p.nz)
         assert.ok(Math.abs(q.s - p.s) < .001 && Math.abs(q.lateral - d) < .02)
-        assert.ok(Math.abs(q.baseY - p.baseY) < .002 && Math.abs(q.grade - p.grade) < .001)
+        assert.ok(Math.abs(q.baseY - p.baseY) < (mesa ? .01 : .002) && Math.abs(q.grade - p.grade) < .001)
         assert.ok(q.halfWidth >= 5 && q.barrier > q.halfWidth + truck.width)
         assert.equal(q.surface, surface)
         assert.equal(q.soil, soil)
@@ -75,7 +79,7 @@ for (const [id, surface, length, turns] of [
         assert.ok(Math.sign(d) * (q.wallNx * p.nx + q.wallNz * p.nz) > .95)
       }
     }
-    assert.ok(Math.abs(distance - length) < .1 && climb > 25)
+    assert.ok(Math.abs(distance - length) < .1 && climb > (mesa ? 160 : 25))
   })
 
   test(id + ' keeps the truck body on packed ground at both race grids and two abreast through the bends', () => {

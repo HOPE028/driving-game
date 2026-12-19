@@ -231,7 +231,7 @@ export class Driving {
         ghost.depth.visible=ghost.material.depthTest=distance>car.spec.length+.5
         ghost.material.opacity=.2+.32*clamp(distance/7,0,1)
         ghost.ride.follow(track,replay,dt)
-        placeOnRoad(ghost.group,replay,ghost.ride.road,.012+ghost.ride.heave,ghost.ride)
+        placeOnRoad(ghost.group,replay,ghost.ride.frame,.012+ghost.ride.heave,ghost.ride)
       }
     }
     this.liveCamera()

@@ -72,6 +72,7 @@ const vehicleFields = ['x','z','yaw','steering','rearSteering','frontSpin','rear
 const bodyFields = ['pitch','roll','heave']
 const viewFields = [...bodyFields,'jolt','followYaw','turn','glance','insetX','insetZ','speedBlend']
 const wheelFields = ['hub','travel','flex']
+const flightFields = ['clearance','gradeOffset']
 const terrainFields = ['baseY','grade','nx','nz']
 export class RenderPose {
   constructor(car, ride = car.suspension) {
@@ -93,6 +94,7 @@ export class RenderPose {
     for (const field of vehicleFields) this.previous[field] = car[field]
     for (const field of this.fields) this.previous[field] = ride[field]
     for (const k of wheelFields) this.previous[k].set(car.suspension[k])
+    for (const k of flightFields) this.previous[k] = car.suspension[k]
     this.previous.road = car.suspension.road
   }
 
@@ -103,6 +105,7 @@ export class RenderPose {
     // Keep the tires on the same clock as the sprung body. Never write
     // interpolated hub positions or road heights into the simulation.
     const suspension = this.car.suspension, live = car.suspension
+    for (const k of flightFields) suspension[k] = p[k] + (live[k] - p[k]) * t
     for (const k of wheelFields) {
       const start = p[k], end = live[k], out = suspension[k]
       for (let i = 0; i < 4; i++) out[i] = start[i] + (end[i] - start[i]) * t

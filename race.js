@@ -67,6 +67,7 @@ class Rival{
     const solid=racing&&this.contact?.active&&!this.last.finished
     const projected=solid?this.contact.display(sample,car,fraction):sample
     p.x=projected.x;p.z=projected.z;p.yaw=projected.yaw
+    p.vx=projected.vx;p.vz=projected.vz
     p.speed=projected.speed;p.steering=projected.steering;p.braking=projected.braking
     const roll=-projected.vx*Math.sin(p.yaw)-projected.vz*Math.cos(p.yaw)
     p.frontSpin+=dt*roll/(this.spec.frontWheelRadius??this.spec.wheelRadius)
@@ -83,7 +84,7 @@ class Rival{
     this.ride.follow(track,p,dt)
     const shell=this.ghost.visible?this.ghost:this.far
     this.far.material[2].color.setHex(p.braking?0xff3023:0xad0610)
-    placeOnRoad(shell,p,this.ride.road,.008+this.ride.heave,this.ride)
+    placeOnRoad(shell,p,this.ride.frame,.008+this.ride.heave,this.ride)
     this.shadow.pose(p,this.ride,track)
     p.road=this.ride.road
     this.sun.pose(p,track,shell,this.ghost.visible?0:rivalSunStrength(distSq,economy))

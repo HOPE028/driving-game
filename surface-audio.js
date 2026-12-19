@@ -151,7 +151,7 @@ export class SurfaceAudio {
     const pace = clamp(speed / 42)
     let sand = 0, grass = 0, sandSide = 0, grassSide = 0, scrub = 0
     for (let i = 0; i < 4; i++) {
-      const patch = tireContacts[i]
+      const patch = car.suspension?.airborne ? null : tireContacts[i]
       const side = i % 2 ? -1 : 1
       if (patch?.surface === 'gravel' || patch?.surface === 'dirt') {
         sand++

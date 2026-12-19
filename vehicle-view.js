@@ -337,7 +337,7 @@ export async function loadVehicle(spec,mirrorMap,data,cabinData) {
     paint(color){mats.Paint.color.set(color)},
     pose(car,ride,track){
       const suspension=ride&&(car.suspension??ride)
-      placeOnRoad(root,car,suspension?.road,.003)
+      placeOnRoad(root,car,suspension?.frame,.003)
       for(let i=0;i<4;i++){
         const {hub,rest,rim}=wheels[i]
         hub.position.y=rest+(suspension?suspension.hub[i]:0)

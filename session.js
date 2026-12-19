@@ -41,6 +41,15 @@ export function samplePath(frames,ticks,totalTicks,out){
   out.x=(frames[a]+(frames[b]-frames[a])*t)/100
   out.z=(frames[a+1]+(frames[b+1]-frames[a+1])*t)/100
   out.yaw=(frames[a+2]+(frames[b+2]-frames[a+2])*t)/1000
+  // Saved ghosts have no telemetry. Recover their velocity from the
+  // bracketing positions to reconstruct takeoff over a crest.
+  // At the exact end of a clip, use the interval just completed.
+  const prev = a === b ? a-3 : a
+  if(prev>=0){
+    const duration = (a === b ? cadence : length)*stepSize
+    out.vx=(frames[b]-frames[prev])/(100*duration)
+    out.vz=(frames[b+1]-frames[prev+1])/(100*duration)
+  }
   return i+t // Fractional index for matching wheel and gauge samples.
 }
 
@@ -213,9 +222,9 @@ export class TimeTrial {
     if(!this.running||this.approachTicks!==null||ticks*stepSize>this.best)return false
     return samplePath(this.ghost,ticks,Math.round(this.best/stepSize),out)>=0
   }
-  sampleTires(){
+  sampleTires(dt=0){
     const car=this.car, suspension=car.suspension
-    suspension.sample(this.track,car,this.road)
+    suspension.sample(this.track,car,this.road,dt)
     car.kerbLoad=suspension.kerbLoad
     car.surfaceGrip=suspension.grip
   }
@@ -298,7 +307,7 @@ export class TimeTrial {
     }
     // Keep the suspension, wheels, effects and next physics tick at the
     // corrected pose, including the first frame after touching a barrier.
-    this.sampleTires()
+    this.sampleTires(stepSize)
     c.suspension.step(stepSize,c)
     if(this.drift){
       this.drift.step(c,r,overlap>0)

@@ -199,6 +199,7 @@ class Driver{
     const {points,n,ds}=route,s=trial.road.s
     const look=3.8+speed*(pro ? .68 : .61)
     const aim=(s+look)/ds,index=Math.floor(aim),f=aim-index
+    const here=points[Math.floor(s/ds)%n]
     const a=points[index%n],b=points[(index+1)%n]
     const phase=time*.59+this.seat*2.37
     const margin=Math.min(a.halfWidth,trial.road.halfWidth)-1.65
@@ -210,7 +211,6 @@ class Driver{
     // Loose surfaces leave less lateral force available for a lane change.
     let canPass=true
     if(route.surfaceGrip<1||pro&&car.wetness){
-      const here=points[Math.floor(s/ds)%n]
       const ahead=points[Math.floor(aim+speed*.8/ds)%n]
       const bend=Math.max(Math.abs(here.curve),Math.abs(a.curve),Math.abs(ahead.curve))
       canPass=bend*speed*speed<4*route.surfaceGrip
@@ -221,7 +221,10 @@ class Driver{
     const dx=car.x-mix(a.x,b.x,f)-a.nx*this.target
     const dz=car.z-mix(a.z,b.z,f)-a.nz*this.target
     const slip=pro ? .12*clamp(car.driftAngle,-.12,.12)*clamp((speed-8)/16) : 0
-    const error=Math.atan2(dx,dz)-car.yaw+slip
+    // Settle lane changes before takeoff. Aim using the heading 120 ms
+    // ahead on the jump straight, while the tires can still correct yaw.
+    const approach=!here.curve&&trial.track.jumps?.some(({start})=>s<start[0]&&s+2.5*speed>start[0])
+    const error=Math.atan2(dx,dz)-car.yaw+slip-(approach ? .12*car.yawRate : 0)
     // Pure pursuit, compensating for the speed-sensitive steering lock.
     const grip=car.wetness ? .74 : 1
     const lock=Math.min(spec.steeringLock,Math.atan(12*grip*spec.wheelbase/(speed*speed+36))+.053)

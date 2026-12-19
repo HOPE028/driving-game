@@ -1,6 +1,6 @@
 # Velocity
 
-[Play in a WebGL 2 browser](https://hope028.github.io/driving-game/?v=gallery1). Choose a Nissan GT-R NISMO, Ferrari LaFerrari, Lamborghini Countach LPI 800-4, Lamborghini Aventador SVJ, Porsche 911 GT3 RS, Nissan Silvia S13 Drift, Subaru Impreza WRX STI, Ford F-150 Raptor SuperCab or 2022 Formula 1 car. Race your ghost, six AI drivers or up to two friends on five paved circuits and two loose-surface stages, or practice drifting at Kirisame Hills.
+[Play in a WebGL 2 browser](https://hope028.github.io/driving-game/?v=mesa1). Choose a Nissan GT-R NISMO, Ferrari LaFerrari, Lamborghini Countach LPI 800-4, Lamborghini Aventador SVJ, Porsche 911 GT3 RS, Nissan Silvia S13 Drift, Subaru Impreza WRX STI, Ford F-150 Raptor SuperCab or 2022 Formula 1 car. Race your ghost, six AI drivers or up to two friends on five paved circuits and two loose-surface stages, or practice drifting at Kirisame Hills.
 
 ## License
 
@@ -62,7 +62,7 @@ Use the HTTPS game link for tilt. If your browser blocks motion, the device has 
 | Bahrain Grand Prix, Sakhir | 5.412 km | Brake early for the tight switchbacks. Beyond the kerbs, loose sand reduces grip. |
 | Eifelring North Loop, Germany | 10.275 km | Brake before the crest. The forest circuit has 210 m of elevation change and steep downhill approaches. |
 | Monaco, Monte Carlo | 3.337 km | Climb to Casino, slow right down for the Grand Hôtel hairpin and brake hard after the tunnel for the Nouvelle Chicane. |
-| Red Mesa, USA | 3.300 km | Use the full width of the compacted sandy gravel to set up for the hairpins. Watch the red markers on the concrete walls. |
+| Red Mesa, USA | 3.300 km | Dive into the wash, climb back up the switchbacks and take four jumps on sandy gravel. Line up between the striped posts before each crest. |
 | Kelo Forest, Finland | 3.950 km | Packed snow extends to the blue-striped walls. Brake early and leave room for a slide through the forest bends. |
 
 The first three courses are flat interpretations scaled to the published lap lengths. Eifelring is an original hilly layout inspired by the Nürburgring. Monaco follows the 19-turn street course with an estimated 44 m climb. The tightest bends have extra room for road cars. See [circuit references](CREDITS.md#circuits).
@@ -126,6 +126,8 @@ In either chase view, you can orbit the car. In Cockpit and Hood you can turn le
 **Off-track grip.** Grass makes the car run wide. A sudden throttle input can spin the tires even with traction control. Feed in power gradually to rejoin. In sand the wheels spin more easily, the tail can swing out and steering takes longer to change your path. Dropping just one side into the trap pulls the car toward that side. Ease off the gas, unwind the steering as the tires catch and feed power back in as you rejoin. Both surfaces allow continued acceleration.
 
 **Tire tracks.** On Red Mesa, Kelo Forest and Bahrain’s sandy runoff, hold **V** to look back at the tracks you left. Each tire marks the sand or snow separately, even at a crawl. Look for your line on the next lap. The oldest tracks gradually get replaced as you drive, and restarting clears them. The grooves appear at every graphics setting and have no effect on grip.
+
+**Red Mesa jumps.** The time trial starts downhill. Accelerate through the dip toward the yellow **JUMP** boards for airtime before the timing gate. Brake early to take a crest slowly and keep your tires on the ground. Once airborne, the car carries its momentum until the wheels touch down.
 
 **Red Mesa gravel.** In **Driving settings → Display → Graphics**, Adaptive adds nearby 3D stones when there is room in the rendering budget. Performance keeps the shaded texture. **Max Max Max** lets your wheels push stones aside. See [stage setup and checks](STAGES.md).
 

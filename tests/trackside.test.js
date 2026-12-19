@@ -28,7 +28,7 @@ test('trackside cuts hold through stops and repeat after seeking to a partial fi
   assert.deepEqual(at(duration),finish)
 })
 
-for(const id of ['tsukuba','monza','bahrain','eifel','monaco']){
+for(const id of ['tsukuba','monza','bahrain','eifel','monaco','mesa']){
   test('trackside pans keep the car in frame inside the barriers on '+id,()=>{
     const track=layoutFor(id),duration=track.length/24
     assert.equal(track.id,id)

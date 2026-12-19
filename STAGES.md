@@ -2,6 +2,14 @@
 
 Both courses are original closed stages so the existing flying lap, race grids, lap records, sectors, ghost, replay and multiplayer distance rules apply. Kirisame Hills remains the untimed drift venue. The maps project the first centerline point and its local normal into a short amber crossbar. This is a display operation only.
 
+## Red Mesa hills and jumps
+
+Red Mesa gains about 168 m per lap. The high shelf sits 46 m above the grid and the wash dips 14 m below it. The steepest sections reach a 20% grade. The countdown starts on the descent into the last dip, so a flying start gives you a practice jump before the clock starts.
+
+The four rounded crests sit 74, 1,450, 2,588 and 3,110 m from the timing gate. Each has a pair of amber **JUMP** boards 45 m ahead of the striped crest posts. Straighten the car before takeoff. At lower speeds the wheels follow the curve. At higher speeds the road drops away faster than gravity and aerodynamic load can pull the car down.
+
+The simulation carries the takeoff velocity through the air, applies drag and lets the springs absorb the landing. Steering assist damps rotation in flight. Braking can slow the wheels, but the tires only change your path when they touch down. Ghosts, replays and online rivals estimate the arc from their recorded positions and speed, so touchdown can differ slightly from live driving. The stage keeps its original 3,300 m horizontal timing distance and saved lap records.
+
 ## Surface choices
 
 [WorkSafe New Zealand, Table 8](https://www.worksafe.govt.nz/topic-and-industry/extractives/guidance-position-statements/health-and-safety-at-opencast-mines-alluvial-mines-and-quarries/part-c/8-0-planning-for-roads-and-other-vehicle-operating-areas/) gives overlapping dry friction ranges for loose sand (0.10–0.20), loose gravel (0.20–0.40) and packed snow (0.10–0.40). Firm gravel is higher (0.50–0.80). These are broad industrial road design values. Surface preparation, vehicle and tire matter.
@@ -49,10 +57,10 @@ Run `node --test --test-concurrency=1 tests/*.test.js`. The isolated scene check
 
 | GT-R digital input, 120 Hz simulation | Clear lap / peak | Wet lap / peak |
 | --- | --- | --- |
-| Red Mesa | 134.475 s / 199 km/h | 161.058 s / 183 km/h |
+| Red Mesa | 135.117 s / 195 km/h | 162.075 s / 179 km/h |
 | Kelo Forest | 160.850 s / 198 km/h | 193.558 s / 175 km/h |
 
-All four runs finished without damage. `node tests/driving-line-laps.mjs mesa kelo` completed 32 clear and wet laps across the eight cars without wall contact. The collision test launches the Raptor at 198 km/h into the outside of each of the 26 bends and checks all four corners through impact and recovery. Separate tests cover grip beside either wall, slide recovery, braking and coasting, grid clearance, reset, valid recordings and Pro fields passing a stationary player.
+All four runs finished without damage. On Red Mesa the GT-R took all four jumps in both weather conditions. The dry lap reached about 2.1 m of wheel clearance. `node tests/driving-line-laps.mjs mesa` completed 18 clear and wet laps across all nine cars without wall contact. The collision test launches the Raptor at 198 km/h into the outside of each of the 26 bends and checks all four corners through impact and recovery. Separate tests cover grip beside either wall, slide recovery, braking and coasting, grid clearance, reset, valid recordings and Pro fields passing a stationary player.
 
 On Tsukuba, two-second full-power starts in the AWD GT-R and RWD GT3 RS reached 17–27 km/h on grass and 63–68 km/h on pavement across assists on/off. Checks included both split-grip directions, steering, gradual versus sudden power and rejoining pavement. Earlier isolated browser runs covered keyboard driving, restarts, completed laps, the touch chooser and map alignment on all timed layouts. The first gravel pass rendered all three tiers.
 
