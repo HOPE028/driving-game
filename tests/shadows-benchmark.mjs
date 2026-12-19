@@ -17,10 +17,12 @@ registerHooks({resolve(id,context,next){
 const noop=()=>{}
 globalThis.self=globalThis
 globalThis.createImageBitmap=async()=>({width:1,height:1,close:noop})
+globalThis.Path2D=class {}
+const gradient=()=>({addColorStop:noop})
 globalThis.document={createElement(name){
   assert.equal(name,'canvas')
   const canvas={}
-  const ctx=new Proxy({canvas,createRadialGradient:()=>({addColorStop:noop})},{
+  const ctx=new Proxy({canvas,createRadialGradient:gradient,createLinearGradient:gradient},{
     get:(obj,key)=>obj[key]??noop
   })
   canvas.getContext=()=>ctx

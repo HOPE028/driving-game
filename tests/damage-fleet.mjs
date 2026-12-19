@@ -7,6 +7,7 @@ import {readFile} from 'node:fs/promises'
 import {registerHooks} from 'node:module'
 import {CARS} from '../cars.js'
 import {layoutFor} from '../layout.js'
+import {Vehicle} from '../physics.js'
 import {AIField} from '../ai-drivers.js'
 import {Box3,PerspectiveCamera,Raycaster,Vector3} from '../vendor/three.core.min.js'
 import {createShadowGround} from '../shadow-ground.js'
@@ -34,11 +35,7 @@ async function modelData(path){
   return file.buffer.slice(file.byteOffset,file.byteOffset+file.byteLength)
 }
 
-test('Raptor tires roll on the ground and the imported cab has a clear driver view',async t=>{
-  const spec=CARS.find(s=>s.id==='raptor')
-  const view=await loadVehicle(spec,null,await modelData(spec.model))
-  t.after(()=>view.dispose())
-  const part=name=>view.model.getObjectByName(name)
+function checkRaptorTires(spec,part){
   for(const corner of ['FL','FR','RL','RR']){
     const hub=part('Hub'+corner),wheel=part('Wheel'+corner)
     const tire=part(wheel.name+'_Tire'),brake=part(wheel.name+'_Caliper')
@@ -53,17 +50,68 @@ test('Raptor tires roll on the ground and the imported cab has a clear driver vi
       assert.ok(Math.abs(bounds.max.x-bounds.min.x-.315)<.005,corner+' tire width')
     }
   }
+}
+
+for(const id of ['sti','raptor'])test(id+' cockpit sightlines and live instruments',async t=>{
+  let clock=0
+  t.mock.method(performance,'now',()=>clock)
+  const spec=CARS.find(s=>s.id===id)
+  const view=await loadVehicle(spec,null,await modelData(spec.model))
+  t.after(()=>view.dispose())
+  const part=name=>view.model.getObjectByName(name)
+  if(id==='raptor')checkRaptorTires(spec,part)
+  const car=new Vehicle(spec,view.wheelCenters),track=layoutFor()
+  function pose(route=track){
+    clock+=1000 // Step past display refresh limits without waiting in real time.
+    view.pose(car,null,route)
+    view.root.updateMatrixWorld(true)
+  }
   view.driving(true)
   view.cockpit(true)
-  view.root.updateMatrixWorld(true)
+  pose()
+  if(id==='sti')assert.equal(part('Body_UnderCar').visible,false)
   const eye=new Vector3(...spec.eye)
   const visible=[]
   view.root.traverseVisible(m=>{if(m.isMesh&&!m.material.transparent)visible.push(m)})
   const firstHit=direction=>new Raycaster(eye,direction.normalize(),.035,3)
     .intersectObjects(visible,false)[0]?.object
-  assert.equal(firstHit(new Vector3(0,0,-1)),undefined)
-  const gauge=part('Interior_Gauge')
-  assert.equal(firstHit(gauge.getWorldPosition(new Vector3()).sub(eye)),gauge)
+  assert.equal(firstHit(new Vector3(0,0,-1))?.name,undefined)
+  const instruments=['Interior_Screen','Interior_Gauge','Interior_Pedals'].map(part)
+  const [screen,gauge]=instruments,mirror=part('Interior_Mirror')
+  assert.ok([...instruments,mirror].every(m=>visible.includes(m)),'cockpit instruments and mirror are visible')
+  for(const panel of [screen,gauge]){
+    // The imported Raptor display has its position baked into its vertices.
+    const center=new Box3().setFromObject(panel,true).getCenter(new Vector3())
+    assert.equal(firstHit(center.sub(eye))?.name,panel.name)
+  }
+  const wheel=visible.find(m=>m.name.startsWith('Steer_'))
+  const rim=wheel.matrixWorld.clone(),fixed=screen.matrixWorld.clone()
+  car.steering=.12
+  pose()
+  assert.ok(!wheel.matrixWorld.equals(rim))
+  assert.ok(screen.matrixWorld.equals(fixed))
+
+  const versions=()=>instruments.map(m=>m.material.map.version)
+  const screenVersion=screen.material.map.version
+  if(id==='sti'){
+    car.frontShare=.5
+    pose()
+    assert.ok(screen.material.map.version>screenVersion,'clutch split changes without a rev change')
+  }else{
+    pose(layoutFor('drift'))
+    assert.ok(screen.material.map.version>screenVersion,'navigation switches to the drift course')
+  }
+  const initial=versions()
+  Object.assign(car,{z:-50,speed:24,rpm:4200,gear:3,throttle:.8})
+  pose()
+  const live=versions()
+  live.forEach((v,i)=>assert.ok(v>initial[i],instruments[i].name+' refreshed'))
+  view.cockpit(false)
+  Object.assign(car,{z:-80,speed:13,rpm:3100,gear:2,throttle:0,brake:.7})
+  pose()
+  assert.ok([...instruments,mirror].every(m=>!m.visible))
+  if(id==='sti')assert.equal(part('Body_UnderCar').visible,true)
+  assert.deepEqual(versions(),live)
 })
 
 function snapshot(view){

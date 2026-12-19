@@ -1,6 +1,6 @@
 # Velocity
 
-[Play in a WebGL 2 browser](https://hope028.github.io/driving-game/?v=drift4). Choose a Nissan GT-R NISMO, Ferrari LaFerrari, Lamborghini Countach LPI 800-4, Lamborghini Aventador SVJ, Porsche 911 GT3 RS, Nissan Silvia S13 Drift, Subaru Impreza WRX STI or Ford F-150 Raptor SuperCab. Race your ghost, six AI drivers or up to two friends on four paved circuits and two loose-surface stages, or practice drifting at Kirisame Hills.
+[Play in a WebGL 2 browser](https://hope028.github.io/driving-game/?v=cockpit1). Choose a Nissan GT-R NISMO, Ferrari LaFerrari, Lamborghini Countach LPI 800-4, Lamborghini Aventador SVJ, Porsche 911 GT3 RS, Nissan Silvia S13 Drift, Subaru Impreza WRX STI or Ford F-150 Raptor SuperCab. Race your ghost, six AI drivers or up to two friends on four paved circuits and two loose-surface stages, or practice drifting at Kirisame Hills.
 
 ## License
 
@@ -16,7 +16,7 @@ Use **Change car** or the adjacent arrows to select a model. The game remembers 
 
 **Nissan Silvia S13 Drift.** Select car **06**. The [imported Silvia by Lexyc16 and myedsu](CREDITS.md#nissan-silvia-s13-drift) sends 400 hp to the rear wheels through a short-geared five-speed. Choose **Drift** and tap **C** for a right-hand-drive [180SX cockpit by autoNgraphic](CREDITS.md#silvia-cockpit). Follow the yellow steering stripe when countersteering. The small display by the center vents shows drift angle. The twin dials show road speed and engine speed, with shift lights and gear between them.
 
-**Subaru and Ford.** Select **07** for the 2006 Impreza WRX STI with a 300 hp turbo flat-four, six-speed manual and rear-biased AWD. Select **08** for the 2017 F-150 Raptor SuperCab with a 450 hp twin-turbo V6, ten-speed automatic and all-terrain tires. Press **C** from chase view to drive from the imported Raptor cockpit. Leave more braking room in the pickup. See [model credits and Raptor import details](CREDITS.md#subaru-impreza-wrx-sti-and-ford-f-150-raptor) and [handling notes](VEHICLES.md).
+**Subaru and Ford.** Select **07** for the 2006 Impreza WRX STI with a 300 hp turbo flat-four, six-speed manual and rear-biased AWD. Select **08** for the 2017 F-150 Raptor SuperCab with a 450 hp twin-turbo V6, ten-speed automatic and all-terrain tires. Press **C** from chase view to enter the cockpit. The Subaru's center display shows the front and rear torque split and a rev bar. The Raptor's screen shows the course ahead and your speed. Leave more braking room in the pickup. See [model credits and Raptor import details](CREDITS.md#subaru-impreza-wrx-sti-and-ford-f-150-raptor) and [handling notes](VEHICLES.md).
 
 **Drift mode.** Choose **Drift** in the garage to start on the 168 m donut pad at Kirisame Hills. The fictional 3.333 km loop has 19 bends and four climbs and descents. Follow the yellow arrows through either gate and use the striped inside boxes to aim for each apex. You can turn around freely. Returning to the garage restores your selected racing circuit.
 

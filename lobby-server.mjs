@@ -24,6 +24,7 @@ const allowed = new Set([
     'driving-line','driving-line-plan',
     'stages','stage-road','stage-gravel','aggregate','stage-landscape','stage-surfaces',
     'lamborghini-cabin','lamborghini-cluster','lamborghini-wheel',
+    'raptor-display','sti-instruments',
     'silvia-cabin','silvia-cluster','silvia-loading',
     'lobby-music','model-loading','observation-wheel','pace-hud','pace-reference','pace','race-contact','rain-audio',
     'replay-controls','replay','terraces','trackside','vegetation','vehicle-contact',

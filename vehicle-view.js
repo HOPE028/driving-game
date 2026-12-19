@@ -4,6 +4,8 @@ import {isPanel,bodyDamage} from './body-damage.js'
 import {lamborghiniCabin} from './lamborghini-cabin.js'
 import {prepareR35} from './supplied-car.js'
 import {pedalGauges} from './driver-cabin.js'
+import {stiDisplay} from './sti-instruments.js'
+import {raptorDisplay} from './raptor-display.js'
 import {prepareRaptor} from './supplied-raptor.js'
 import {prepareSTI} from './supplied-sti.js'
 import {prepareS13} from './supplied-s13.js'
@@ -179,6 +181,8 @@ export async function loadVehicle(spec,mirrorMap,data,cabinData) {
   const root=new T.Group(), body=new T.Group(), mats={},panels=[],cabin=[]
   root.add(body);body.add(model);model.rotation.y=Math.PI
   const display=detail?null:dial(model,spec)
+  const consoleDisplay=spec.id==='sti'?stiDisplay(model,spec):
+    spec.id==='raptor'?raptorDisplay(model):null
   const mirrors=[]
   const liveMirror=spec.rig!=='sketchfab-r35'&&mirrorMap?new T.MeshBasicMaterial({map:mirrorMap,color:0xc0cede,side:T.DoubleSide}):null
   let stopping
@@ -248,8 +252,10 @@ export async function loadVehicle(spec,mirrorMap,data,cabinData) {
   // The lightweight GLB interiors stay in the garage and in remote cars.
   // Build close-up parts once, during the player's cockpit warm-up.
   const lambo=spec.id==='countach'||spec.id==='aventador'
-  // The Countach exterior export includes opaque side walls inside the doors.
-  const liners=spec.id==='countach'?chassis.getObjectByName('Body_Trim'):null
+  // The exterior exports close the Countach doors and STI wheel wells
+  // with opaque walls that would otherwise cut through the cabin.
+  const liners=spec.id==='countach'?chassis.getObjectByName('Body_Trim'):
+    spec.id==='sti'?chassis.getObjectByName('Body_UnderCar'):null
   if(detail){
     chassis.add(detail.dash)
     steeringColumn.add(detail.wheel)
@@ -324,6 +330,7 @@ export async function loadVehicle(spec,mirrorMap,data,cabinData) {
       steeringColumn.rotation.z=-car.steering*9.8
       if(cockpit){
         display?.(car)
+        consoleDisplay?.(car,track)
         detail?.update(car,track)
       }
       tach.rotation.z=car.rpm/8000*3.58

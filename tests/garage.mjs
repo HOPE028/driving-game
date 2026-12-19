@@ -120,7 +120,7 @@ async function checkSTIAndRaptor(page,cockpit){
   const rig=await page.evaluate(()=>{
     const {view,world,pose,car}=currentCar
     const part=name=>view.model.getObjectByName(name)
-    const gauge=part('Interior_Gauge'),pedals=part('Interior_Pedals')
+    const instruments=['Interior_Gauge','Interior_Pedals','Interior_Screen'].map(part)
     const mirror=part('Interior_Mirror')
     const corners=['FL','FR','RL','RR'].every(corner=>{
       const hub=part('Hub'+corner),wheel=part('Wheel'+corner)
@@ -133,11 +133,11 @@ async function checkSTIAndRaptor(page,cockpit){
     const lights=view.mats.Tail.emissiveIntensity
     const steering=part('HubFL').rotation.y===.15&&part('HubRL').rotation.y===0
     view.pose(pose.car,pose.ride,world.track)
-    return {corners,steering,lights,live:[gauge,pedals].every(m=>m.material.map.version>1),
-      visible:[gauge,pedals,mirror].filter(m=>m.visible).length,
+    return {corners,steering,lights,live:instruments.every(m=>m.material.map.version>1),
+      visible:[...instruments,mirror].filter(m=>m.visible).length,
       mirror:mirror.material.map===world.rear.target.texture}
   })
-  assert.deepEqual(rig,{corners:true,steering:true,lights:5,live:true,visible:cockpit?3:0,mirror:cockpit})
+  assert.deepEqual(rig,{corners:true,steering:true,lights:5,live:true,visible:cockpit?4:0,mirror:cockpit})
 }
 
 // Check the actual rig in motion, including the transition back to an
