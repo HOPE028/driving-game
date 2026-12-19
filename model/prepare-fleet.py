@@ -227,14 +227,23 @@ def collect(key,j,b):
             centre = (np.abs(x)<.135)&(y>1.074)&(y<1.161)&(z>.19)&(z<.302)
             plane = np.abs(z-(.256+.211*x-.149*(y-1.12))) < .002
             part_id[centre & plane] = 7
-        for part in range(8):
+        if key == 'laferrari' and mid == 2:
+            # The source batches the diffuser backing with the paint. Keep
+            # it behind the carbon lip, but give the exposed seam dark trim.
+            backing = slice(51127,57040)
+            if len(indices) != 75019 or np.any(z[backing] > -1.65):
+                raise ValueError('Unexpected LaFerrari body mesh. Use the source in CREDITS.md.')
+            part_id[backing] = 8
+        for part in range(9):
             mask = part_id == part
             if not mask.any():continue
             subset=indices[mask]
             unique,local=np.unique(subset.ravel(),return_inverse=True)
             g,tag=group,role
             pos,normal=v[unique],n[unique]
-            if part == 7:
+            if part == 8:
+                tag = 'Trim'
+            elif part == 7:
                 g,tag = 'Interior','Mirror'
             elif part == 6:
                 tag = 'Mirror'
@@ -359,11 +368,14 @@ def tire(half,radius):
                 triangles.extend([(a-64,b-64,a),(b-64,b,a)])
     return np.array(vertices),np.array(triangles)
 
-def simplify(data,tri,step):
+def simplify(data,tri,step,preserve=None):
     # Spatial clustering with independent normals at hard creases and UV
     # islands. Share the position at seams so the silhouette remains closed.
     if step:
         cells=np.round(data[:,:3]/step).astype('i4')
+        if preserve is not None:
+            # Each protected vertex keeps its own position, normal and UV.
+            cells=np.column_stack((cells,np.where(preserve,np.arange(len(data)),-1)))
         _,i,remap=np.unique(cells,axis=0,return_index=True,return_inverse=True)
         data[:,:3]=data[i[remap],:3]
         key=np.column_stack([remap,np.round(data[:,3:6]*1.5),np.round(data[:,6:]*8)]).astype('i4')
@@ -474,7 +486,10 @@ def build(key,src,dest):
         elif tag=='Paint':step=.0025
         elif part=='Interior':step=.007
         elif len(tri)>25000:step=.008
-        data,ids=simplify(data,tri,step)
+        # The LaFerrari's carbon skin sits barely a millimetre above the
+        # paint. Independent 2.5–8 mm grids collapse the layers together.
+        preserve = data[:,2] < -1.8 if key == 'laferrari' and part == 'Body' else None
+        data,ids=simplify(data,tri,step,preserve)
         if not len(ids):continue
         attrs={'POSITION':accessor(data[:,:3],'VEC3'),'NORMAL':accessor(data[:,3:6],'NORMAL')}
         if tag == 'Mirror':

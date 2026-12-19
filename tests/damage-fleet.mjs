@@ -114,6 +114,20 @@ for(const id of ['sti','raptor'])test(id+' cockpit sightlines and live instrumen
   assert.deepEqual(versions(),live)
 })
 
+test('LaFerrari rear carbon covers the paint at the grille, bumper seam and diffuser',async t=>{
+  const spec=CARS.find(s=>s.id==='laferrari')
+  const view=await loadVehicle(spec,null,await modelData(spec.model))
+  t.after(()=>view.dispose())
+  view.root.updateMatrixWorld(true)
+  // Cast from behind the car at spots where the simplified panels intersected.
+  const panel=(x,y)=>new Raycaster(new Vector3(x,y,3),new Vector3(0,0,-1))
+    .intersectObject(view.model)[0]?.object.name
+  for(const [x,y] of [[-.314,.663],[.275,.659],[-.435,.531],[.379,.530],[.375,.405],[.189,.235]]){
+    assert.equal(panel(x,y),'Body_1',`carbon at ${x}, ${y}`)
+  }
+  assert.equal(panel(0,.55),'Body_Paint','painted centre support')
+})
+
 test('F1 cockpit keeps the wheels visible, steers the gloves and updates the dash',async t=>{
   const spec=CARS.find(s=>s.openWheel)
   const view=await loadVehicle(spec,null,await modelData(spec.model))
