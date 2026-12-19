@@ -124,7 +124,7 @@ export default function App() {
 }
 
 const look = StyleSheet.create({
-  page: { flex: 1, backgroundColor: '#05070a' },
+  page: { flex: 1, backgroundColor: '#131313' },
   message: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32 },
   title: { color: '#fff', fontSize: 22, fontWeight: '700' },
   text: { color: '#cfd7e4', fontSize: 16, lineHeight: 23, marginTop: 10, maxWidth: 420, textAlign: 'center' },

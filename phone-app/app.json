@@ -6,6 +6,6 @@
     "platforms": ["ios"],
     "orientation": "landscape",
     "userInterfaceStyle": "dark",
-    "backgroundColor": "#05070a"
+    "backgroundColor": "#131313"
   }
 }
