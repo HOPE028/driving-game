@@ -25,11 +25,11 @@ const beat = 100
 export const hitTicks = speed => 12 + Math.round(48 * clamp(speed / 14))
 export const loadPause = level => 30 - 22 * level
 
-// Kerb stripes are about two meters long. Past 72 km/h they would blur into
+// Kerb stripes are about two meters long. Past about 60 km/h they would blur into
 // one buzz, so keep the beats far enough apart to count.
 const stripe = 2
 const frame = 16
-export const kerbBeat = speed => Math.min(400, Math.max(100, 1000 * stripe / Math.max(1, Math.abs(speed))))
+export const kerbBeat = speed => Math.min(400, Math.max(125, 1000 * stripe / Math.max(1, Math.abs(speed))))
 
 // The pitch that moves a phone speaker, and the case around it, the most.
 const shake = 165
@@ -187,7 +187,8 @@ export class Feel {
     this.bump(1, Math.round(55 + 45 * corner), now)
   }
   bump(ticks, ms, now, sound) {
-    this.taptic?.ask(ticks, now, ticks * 20 + 80)
+    // Drop what is left over, or the beats run into each other.
+    this.taptic?.ask(ticks, now, ticks * frame + 8)
     if (this.vibrates) this.device.vibrate(ms)
     if (sound) this.thump(...sound)
   }
