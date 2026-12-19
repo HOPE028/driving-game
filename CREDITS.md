@@ -10,6 +10,8 @@ Velocity’s [MIT License](LICENSE) covers the project’s original code and acc
 
 The garage pictures show the corresponding in-game models in their default finishes with studio lighting and a contact shadow. Each WebP filename matches the vehicle ID in [cars.js](cars.js). The model credits, terms and unresolved rights below also apply to these pictures.
 
+The phone menu uses smaller copies: `models/phone/` and `previews/phone/`. [model/phone-cars.mjs](model/phone-cars.mjs) makes each model from the finished in-game car. It keeps the exterior only, simplifies it, resizes the textures to WebP and compresses the mesh. Each copy is an adaptation under the same terms as its source below and keeps the embedded author, source, license and changes. The GT-R’s unresolved rights apply to its copy too.
+
 ## Supplied GT-R
 
 [2023 Nissan GT-R R35 Nismo](https://sketchfab.com/3d-models/2023-nissan-gt-r-r35-nismo-5d0613a865884231b538eecd1d262abe) by [Galaxy Car Showroom](https://sketchfab.com/adrianaflak09) on Sketchfab. The listing identifies Assoluto Racing as the model source and displays [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/). The supplied file’s embedded title, author, source and license match the listing. Checked December 15, 2026.
@@ -143,7 +145,7 @@ Tsukuba, Monza and Bahrain use original straight and arc geometry scaled to publ
 
 ## Software
 
-Created with Blender 5.3.1. Rendering uses Three.js 0.184.0 with GLTFLoader, BufferGeometryUtils and SkeletonUtils, copied from an existing local installation. The [Three.js MIT license](vendor/LICENSE) is included.
+Created with Blender 5.3.1. Rendering uses Three.js 0.184.0 with GLTFLoader, BufferGeometryUtils and SkeletonUtils, copied from an existing local installation. The [Three.js MIT license](vendor/LICENSE) is included. The phone menu unpacks its models with the decoder from [meshoptimizer](https://github.com/zeux/meshoptimizer) by Arseny Kapoulkine, under the [MIT license](vendor/meshoptimizer-LICENSE).
 
 The phone pairing card draws its QR code with [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) at commit `83b7e8f`, [MIT License](vendor/qrcode-LICENSE), copyright 2009 Kazuhiko Arase. QR Code is a registered trademark of DENSO WAVE.
 

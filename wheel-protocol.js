@@ -1,9 +1,12 @@
 // What a phone and a computer say to each other, checked at both ends. No
 // DOM or sockets here.
+import { CARS } from './cars.js'
+import { finishes } from './finishes.js'
+import { trackInfo } from './tracks.js'
 import { wheelSteer } from './wheel-tilt.js'
 
 // Raise this when the messages change. Mismatched pages ask for a refresh.
-export const version = 1
+export const version = 2
 export const namespace = 'velocity-wheel-v1-'
 export const actions = new Set(['start', 'pause', 'camera'])
 const music = new Set(['toggle', 'next', 'previous', 'shuffle', 'song', 'seek'])
@@ -50,6 +53,27 @@ export function musicAction(packet, songs) {
   if (name === 'song') return Number.isInteger(value) && value >= 0 && value < songs ? [name, value] : null
   if (name === 'seek') return value >= 0 && value <= 1 ? [name, value] : null
   return [name]
+}
+
+// What the phone's menu may ask for, and what each request has to carry.
+export const difficulties = ['easy', 'normal', 'hard', 'pro']
+const isCar = id => CARS.some(car => car.id === id)
+const isPaint = n => Number.isInteger(n) && !!finishes[n]
+const always = () => true
+const picks = {
+  car: isCar, lookCar: isCar,
+  track: id => !!trackInfo(id), lookTrack: id => !!trackInfo(id),
+  paint: pair => Array.isArray(pair) && pair.length === 2 && isCar(pair[0]) && isPaint(pair[1]),
+  rain: on => typeof on === 'boolean', contact: on => typeof on === 'boolean',
+  laps: n => Number.isInteger(n) && n >= 1 && n <= 99,
+  difficulty: name => difficulties.includes(name),
+  // Starting names the car on the phone, so it can never be another one.
+  go: pair => Array.isArray(pair) && pair.length === 2 && ['solo', 'ai', 'drift'].includes(pair[0]) && isCar(pair[1]),
+  join: pair => Array.isArray(pair) && pair.length === 2 && typeof pair[0] === 'string' && /^\d{6}$/.test(pair[0]) && isCar(pair[1]),
+  create: isCar, race: always, leave: always, again: always, resume: always, restart: always, garage: always,
+}
+export function menuAction({ do: name, value }) {
+  return typeof name === 'string' && Object.hasOwn(picks, name) && picks[name](value) ? [name, value] : null
 }
 
 // Two devices have unrelated clocks. The quickest round trip gives the best

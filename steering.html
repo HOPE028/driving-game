@@ -15,10 +15,19 @@
 <link rel="icon" href="wheel-icon-180.png">
 <link rel="preload" href="vendor/titillium-web/900.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="carplay.css?v=wheel1">
-<link rel="stylesheet" href="wheel.css?v=carbon1">
+<link rel="stylesheet" href="tracks.css?v=monaco2">
+<link rel="stylesheet" href="wheel.css?v=pits1">
+<link rel="stylesheet" href="wheel-menu.css?v=pits1">
 <script type="importmap">
 {"imports":{
   "./cars.js":"./cars.js?v=formula2",
+  "./finishes.js":"./finishes.js?v=pits1",
+  "./track-art.js":"./track-art.js?v=pits1",
+  "three":"./vendor/three.module.min.js",
+  "./reflections.js":"./reflections.js?v=pits1",
+  "./wheel-stage.js":"./wheel-stage.js?v=pits1",
+  "./wheel-car.js":"./wheel-car.js?v=pits1",
+  "./wheel-menu.js":"./wheel-menu.js?v=pits1",
   "./carplay.js":"./carplay.js?v=wheel1",
   "./carplay-draw.js":"./carplay-draw.js?v=carplay10",
   "./carplay-panel.js":"./carplay-panel.js?v=wheel1",
@@ -37,7 +46,7 @@
   "./wheel-feel.js":"./wheel-feel.js?v=app2",
   "./wheel-taptic.js":"./wheel-taptic.js?v=wheel1",
   "./wheel-link.js":"./wheel-link.js?v=wheel1",
-  "./wheel-protocol.js":"./wheel-protocol.js?v=wheel1",
+  "./wheel-protocol.js":"./wheel-protocol.js?v=pits1",
   "./wheel-tilt.js":"./wheel-tilt.js?v=wheel1"
 }}
 </script>
@@ -80,10 +89,12 @@
 
     <div id="display">
       <section id="carplayPanel" aria-label="Screen"></section>
+      <div id="stopped" role="group" aria-live="polite" hidden></div>
       <div id="coach" role="status" hidden><svg viewBox="0 0 120 64" aria-hidden="true"><rect x="22" y="8" width="76" height="40" rx="7"/><path d="M8 58h104"/></svg><b></b><span></span></div>
       <p id="line"><i></i><span role="status"></span><button id="goFull" hidden>Full screen</button></p>
     </div>
-  </div></div>
+  </div>
+  <section id="pits" aria-label="Race setup" hidden></section></div>
 </main>
 
 <main id="setup">
@@ -109,7 +120,7 @@
   </section>
   <section data-step="start" hidden>
     <h1>Your phone is the wheel</h1>
-    <p>Hold it sideways and turn it to steer. Gas is under your right thumb. Brake and Drift are under your left. Gears change by themselves.</p>
+    <p>Hold it sideways. Pick your car and track here, then turn the phone to steer. Gas is under your right thumb. Brake and Drift are under your left.</p>
     <p>If the car pulls to one side, hold the phone straight and tap Recenter.</p>
     <button id="start" class="main">Start</button>
     <p id="startHelp" role="status"></p>
@@ -138,6 +149,6 @@
     <button id="pairInstead">Use this phone as a wheel</button>
   </section>
 </main>
-<script type="module" src="wheel.js?v=carbon1"></script>
+<script type="module" src="wheel.js?v=pits1"></script>
 </body>
 </html>

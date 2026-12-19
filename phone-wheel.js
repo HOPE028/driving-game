@@ -1,7 +1,7 @@
 // The computer's side of the phone steering wheel (steering.html): pairing, the newest
 // input and the numbers for the phone's screen. The phone's page is wheel.js.
 import { DirectLink } from './race-link.js'
-import { ClockMatch, PhoneInput, actions, admit, isKey, lostAfter, musicAction, namespace, newKey, packMusic, roomFor, silence } from './wheel-protocol.js'
+import { ClockMatch, PhoneInput, actions, admit, isKey, lostAfter, menuAction, musicAction, namespace, newKey, packMusic, roomFor, silence } from './wheel-protocol.js'
 
 const store = 'velocity.wheel.v1'
 // Past this the arms drawn in the F1 car would twist.
@@ -72,9 +72,9 @@ class Meeting {
 }
 
 export class PhoneWheel {
-  constructor({ onAction, music, changed = () => {}, storage = globalThis.localStorage,
+  constructor({ onAction, onPick = () => {}, music, changed = () => {}, storage = globalThis.localStorage,
     makeLink = (events, options) => new DirectLink(events, options) }) {
-    Object.assign(this, { onAction, music, changed, storage, makeLink })
+    Object.assign(this, { onAction, onPick, music, changed, storage, makeLink })
     this.input = new PhoneInput()
     this.seat = null
     this.heard = -Infinity
@@ -157,7 +157,10 @@ export class PhoneWheel {
       else if (this.input.receive(packet, now) && (packet.g || packet.b)) this.used = true
     } else if (packet.type === 'release') this.input.release()
     else if (packet.type === 'do' && actions.has(packet.name)) this.onAction(packet.name)
-    else if (packet.type === 'music') {
+    else if (packet.type === 'pick') {
+      const pick = menuAction(packet)
+      if (pick) this.onPick(pick)
+    } else if (packet.type === 'music') {
       const music = musicAction(packet, this.music.songs.length)
       if (music) this.music.dispatch(...music)
     }

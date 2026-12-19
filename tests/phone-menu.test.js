@@ -1,0 +1,143 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { existsSync, readFileSync, statSync } from 'node:fs'
+import { CARS } from '../cars.js'
+import { PhoneMenu } from '../phone-menu.js'
+import { paths } from '../wheel-menu.js'
+import { menuAction } from '../wheel-protocol.js'
+
+const tick = () => new Promise(resolve => setImmediate(resolve))
+// A garage whose cars finish loading when the test says so.
+function garage(extra = {}) {
+  const log = [], waiting = []
+  const game = {
+    garage: true, loading: false, lobby: false, now: { car: 'r35', track: 'tsukuba', rain: false },
+    describe() { return { ...this.now, paints: CARS.map(() => 0), ai: ['normal', 3, false], error: '', lobby: null, online: 0, result: null } },
+    setCar(id) {
+      log.push('load ' + id)
+      this.garage = false; this.loading = true
+      return new Promise(resolve => waiting.push((works = true) => {
+        if (works) this.now.car = id
+        this.garage = true; this.loading = false
+        resolve()
+      }))
+    },
+    async setTrack(id) { log.push('track ' + id); this.now.track = id },
+    setRain(on) { log.push('rain ' + on); this.now.rain = on },
+    async go(kind, code) { log.push(['go', kind, code].filter(Boolean).join(' ')); this.garage = false },
+    look(kind, id) { log.push('look ' + id) }, rules(change) { log.push(change) }, paint(...args) { log.push(args) },
+    lobbyAction(...args) { log.push(args) }, resume() { log.push('resume') }, restart() {}, again() {},
+    ...extra,
+  }
+  const sent = [], menu = new PhoneMenu(game, packet => sent.push(packet))
+  const pick = (name, value) => { const action = menuAction({ do: name, value }); assert.ok(action, name); menu.receive(action) }
+  return { game, menu, log, sent, pick, async loaded(works) { waiting.shift()(works); await tick() } }
+}
+
+test('the menu accepts only known choices', () => {
+  for (const [name, value] of [['car', 'r35'], ['track', 'monaco'], ['paint', ['f1', 6]], ['rain', true], ['laps', 99], ['difficulty', 'pro'],
+    ['go', ['drift', 's13']], ['join', ['012345', 'r35']], ['create', 'r35'], ['resume']])
+    assert.deepEqual(menuAction({ do: name, value }), [name, value])
+  for (const [name, value] of [['car', 'toString'], ['track', 'drift2'], ['paint', ['f1', 7]], ['paint', ['f1', '0']], ['rain', 1], ['laps', 0], ['laps', 2.5], ['laps', 100],
+    ['difficulty', 'x'], ['go', 'solo'], ['go', ['solo', 'x']], ['join', ['12345', 'r35']], ['create', null], ['constructor', 1], ['__proto__', 1], [{}, 1], [undefined, 1]])
+    assert.equal(menuAction({ do: name, value }), null, String(name))
+})
+
+test('only the newest car loads next, and the race waits for it', async () => {
+  const { log, pick, loaded, game } = garage()
+  pick('car', 'laferrari')
+  pick('car', 'countach')
+  pick('car', 'f1')
+  pick('track', 'monza')
+  pick('go', ['solo', 'f1'])
+  assert.deepEqual(log, ['load laferrari'])
+  await loaded()
+  assert.deepEqual(log, ['load laferrari', 'load f1'])
+  await loaded()
+  assert.deepEqual(log.slice(2), ['track monza', 'go solo'])
+  assert.equal(game.now.car, 'f1')
+})
+
+test('a car that fails to load never starts a race in another one', async () => {
+  const { log, pick, loaded, menu } = garage()
+  pick('car', 'countach')
+  pick('go', ['ai', 'countach'])
+  await loaded(false)
+  assert.deepEqual(log, ['load countach'])
+  assert.equal(menu.describe().car, 'r35')
+  assert.equal(menu.busy, false)
+  pick('go', ['ai', 'r35'])
+  assert.equal(log.at(-1), 'go ai')
+})
+
+test('choices wait for loading that began on the computer and are dropped once a race runs', async () => {
+  const { log, pick, menu, game } = garage()
+  game.garage = false; game.loading = true
+  pick('track', 'eifel')
+  menu.update(0, 'a')
+  assert.deepEqual(log, [])
+  game.garage = true; game.loading = false
+  menu.update(200, 'a')
+  await tick()
+  assert.deepEqual(log, ['track eifel'])
+  game.garage = false; game.loading = true
+  pick('track', 'monza')
+  game.loading = false
+  menu.update(400, 'a')
+  assert.equal(menu.busy, false)
+  pick('car', 'f1')
+  assert.deepEqual(log, ['track eifel'])
+})
+
+test('an open lobby keeps its car and track', () => {
+  const { log, pick } = garage({ lobby: true })
+  pick('car', 'f1')
+  pick('track', 'monza')
+  pick('go', ['solo', 'r35'])
+  assert.deepEqual(log, [])
+  pick('laps', 5)
+  pick('race')
+  assert.deepEqual(log, [['laps', 5], ['race', undefined]])
+})
+
+test('the phone hears about a change once, and again after it reconnects', () => {
+  const { sent, menu, game } = garage()
+  menu.update(0, '')
+  assert.equal(sent.length, 0)
+  menu.update(0, 'a')
+  menu.update(200, 'a')
+  assert.equal(sent.length, 1)
+  game.now.track = 'bahrain'
+  menu.update(400, 'a')
+  assert.equal(sent.at(-1).track, 'bahrain')
+  menu.update(500, '')
+  menu.update(520, 'a')
+  assert.equal(sent.length, 3)
+})
+
+test('a full lobby fits the backup relay', () => {
+  const long = 'x'.repeat(160), drivers = CARS.slice(0, 3).map((car, seat) => [seat, car.id, 6])
+  const { sent, menu, game } = garage(), plain = game.describe.bind(game)
+  game.describe = () => ({ ...plain(), error: long, result: [long, 1], lobby: { setup: 0, host: 1, code: '123456', text: long, error: long, edit: 1, start: 1, me: 0, track: 'tsukuba', laps: 99, contact: true, rain: true, drivers } })
+  menu.update(0, 'a')
+  assert.ok(JSON.stringify(sent[0]).length < 2000)
+})
+
+test('drift and joining skip the track', () => {
+  assert.ok(paths.solo.includes('track') && paths.ai.includes('track') && paths.create.includes('track'))
+  assert.ok(!paths.drift.includes('track') && !paths.join.includes('track'))
+})
+
+test('every car has a small phone copy that keeps its credit', () => {
+  for (const { id, model } of CARS) {
+    const read = path => {
+      const bytes = readFileSync(new URL('../' + path, import.meta.url))
+      return JSON.parse(bytes.subarray(20, 20 + bytes.readUInt32LE(12)))
+    }
+    const path = `models/phone/${id}.glb`, copy = read(path), source = read(model)
+    assert.ok(statSync(new URL('../' + path, import.meta.url)).size < 1.6e6, path)
+    assert.ok(existsSync(new URL(`../previews/phone/${id}.webp`, import.meta.url)))
+    for (const key of ['author', 'license', 'source', 'title']) assert.equal(copy.asset.extras[key], source.asset.extras[key], `${id} ${key}`)
+    assert.ok(copy.materials.some(material => material.name === 'Paint'), id + ' paint')
+  }
+})

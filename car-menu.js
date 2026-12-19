@@ -46,15 +46,18 @@ export function setupCarMenu(open,select){
     preview.classList.toggle('current',current)
     el('previewAction').textContent=current?'Keep car':'Load car'
   }
-  function browse(offset){
+  function fill(){
     const current=Number(cars.value)
     for(const [i,card] of cards.entries()){
       card.ariaCurrent=String(i===current)
       const image=card.firstElementChild
       if(!image.src)image.src='./previews/'+card.dataset.car+'.webp'
     }
+  }
+  function browse(offset){
+    fill()
     open()
-    show(current+offset)
+    show(Number(cars.value)+offset)
     preview.focus()
   }
   picker.hidden=CARS.length===1
@@ -82,5 +85,11 @@ export function setupCarMenu(open,select){
     else return
     e.preventDefault()
     preview.focus()
+  }
+  // Follow a driver who is browsing on their phone.
+  return i=>{
+    fill()
+    if(el('carsPanel').hidden||!el('menu').open)open()
+    show(i)
   }
 }

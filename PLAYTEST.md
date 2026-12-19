@@ -16,7 +16,10 @@ I ran the game and the wheel page in Chrome on one Mac, with simulated tilt and 
 - **iPhone ticks.** I counted the moments a simulated iPhone would tick under a moving thumb. A 10 m/s crash gave about 46 in 0.7 seconds, and each kerb beat at 75 km/h gave a separate group of four.
 - **Frame rate.** An AI race with six rivals ran at 61 fps with the phone connected.
 
-`tests/phone-wheel.test.js` covers the steering math, stale input, clock matching, prediction, pairing rules and feedback without a browser.
+- **Race setup on the phone.** From a simulated phone I started a solo drive, an AI race and a drift, then created a lobby on one phone, joined it from another and raced. Pause, resume, restart, race again and leaving an online race all worked. A track picked on the computer showed on the phone. Seven quick car changes downloaded only the last car. When a car failed to download, the phone returned to the car page and said so. Nothing overlapped or left the screen from 568 × 320 to 1180 × 820, or with the phone upright.
+- **Cars on the phone.** The nine copies total 6.3 MB, from 162 KB for the WRX STI to 1.4 MB for the F1. On one computer the first car appeared in under a second. The 3D view closes before driving. With Gas held, the wheel page ran at 60 fps with 1–2 ms of delay, against 0–1 ms before this menu. The menu is unconfirmed on a real phone.
+
+`tests/phone-wheel.test.js` covers the steering math, stale input, clock matching, prediction, pairing rules and feedback without a browser. `tests/phone-menu.test.js` covers the choices sent from the phone.
 
 ## Vehicle shadows on track
 
