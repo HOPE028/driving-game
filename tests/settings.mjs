@@ -44,7 +44,7 @@ export async function settingsTest(page) {
   }
   await press('#controlsTab')
   await page.keyboard.press('Tab')
-  assert.equal(await page.evaluate(() => document.activeElement.id), 'phoneLock')
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'phoneAngle')
   await page.focus(slider)
   await page.keyboard.press('Home')
   assert.equal(await page.inputValue(slider), '25')

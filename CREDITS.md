@@ -142,3 +142,5 @@ Tsukuba, Monza and Bahrain use original straight and arc geometry scaled to publ
 Created with Blender 5.3.1. Rendering uses Three.js 0.184.0 with GLTFLoader, BufferGeometryUtils and SkeletonUtils, copied from an existing local installation. The [Three.js MIT license](vendor/LICENSE) is included.
 
 The phone pairing card draws its QR code with [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) at commit `83b7e8f`, [MIT License](vendor/qrcode-LICENSE), copyright 2009 Kazuhiko Arase. QR Code is a registered trademark of DENSO WAVE.
+
+The phone wheel’s ticks on an iPhone use the method from [vibration](https://github.com/ilyassesalama/vibration) at commit `bc889f3`, [MIT License](vendor/vibration-LICENSE), copyright 2026 Ilyasse.

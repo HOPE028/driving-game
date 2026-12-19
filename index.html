@@ -641,13 +641,13 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
     <div id="settingsContent">
       <div role="tabpanel" id="settingsControls" aria-labelledby="controlsTab">
         <label class="sensitivity">Phone wheel, full steering at
-          <input type="range" id="phoneLock" aria-describedby="phoneHelp">
+          <input type="range" id="phoneAngle" aria-describedby="phoneHelp">
           <span aria-hidden="true"></span>
         </label>
         <div class="steerBar" aria-hidden="true"><i id="phoneBar"></i></div>
-        <p id="phoneHelp"><span id="phoneState">How far you turn your phone for full steering. A smaller angle is sharper.</span> <button class="link" data-open="phone" data-phone-label>Add steering wheel</button></p>
-        <label>Feel hits and G-force on the phone<input type="checkbox" id="phoneFeel" aria-describedby="feelHelp"></label>
-        <p id="feelHelp">Android phones vibrate. iPhones don’t let web pages do that, so they rumble through the speaker.</p>
+        <p id="phoneHelp"><span id="phoneState">How far you turn your phone for full steering. A smaller angle is sharper. The wheel on screen turns with your phone.</span> <button class="link" data-open="phone" data-phone-label>Add steering wheel</button></p>
+        <label>Feel the car through the phone<input type="checkbox" id="phoneFeel" aria-describedby="feelHelp"></label>
+        <p id="feelHelp">The engine, gear shifts, braking, cornering, crashes and the road under the tires. Android phones vibrate. iPhones tick under a thumb that is on a pedal, and shake with their speaker, so turn the phone’s volume up.</p>
         <label class="sensitivity">Controller and wheel
           <input type="range" id="padSensitivity" min="50" max="200" step="10" value="100" aria-describedby="padHelp">
           <span aria-hidden="true"></span>

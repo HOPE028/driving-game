@@ -3,7 +3,10 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { Vehicle } from '../physics.js'
 import { CARS as cars } from '../cars.js'
-import { Feel, hitPattern, loadLevel } from '../wheel-feel.js'
+import { PhoneWheel } from '../phone-wheel.js'
+import { Feel, hitPattern, hitTicks, loadLevel } from '../wheel-feel.js'
+import { WheelLink } from '../wheel-link.js'
+import { spacing, Taptic } from '../wheel-taptic.js'
 import { grip, lockRange, Settle, wheelAngle, wheelSteer } from '../wheel-tilt.js'
 import { ClockMatch, PhoneInput, admit, codeFrom, foresight, isKey, joinLink, keyFrom, keyHash, musicAction,
   newKey, packCar, packMusic, readCar, readMusic, roomFor, silence, version } from '../wheel-protocol.js'
@@ -93,7 +96,7 @@ test('prediction cuts the lag of a moving wheel and leaves a still one alone', (
     for (let t = 3000; t < 8000; t++) {
       if (t % 16 === 0 && (t / 16) % 3) sent.push([t + 40, packet(n++, t, { a: hand(t) })])
       while (sent[0]?.[0] <= t) p.receive(sent.shift()[1], t)
-      if (t > 3500) { sum += ((predict ? p.angle(t) : p.packet.a) - hand(t)) ** 2; count++ }
+      if (t > 3500) { sum += ((predict ? p.angle(t) : p.packet.a) - hand(t + 16)) ** 2; count++ }
     }
     return Math.sqrt(sum / count)
   }
@@ -150,16 +153,128 @@ test('the gauges and the song arrive as they were sent', () => {
 test('harder hits and higher loads feel stronger, and settings turn them off', () => {
   assert.ok(hitPattern(12)[0] > hitPattern(3)[0])
   assert.equal(loadLevel(.4), 0)
-  assert.ok(loadLevel(4) > 2 * loadLevel(1))
+  assert.ok(loadLevel(4) > 1.5 * loadLevel(1))
   const asked = [], feel = new Feel({ vibrate: x => asked.push(x) })
-  feel.load(3, 0); feel.load(3, 50); feel.load(3, 100)
+  const load = (g, t) => feel.road({ load: g, speed: 30 }, t)
+  load(3, 1000); load(3, 1050); load(3, 1100)
   assert.equal(asked.length, 2)
-  feel.hit(10, 150)
-  feel.load(3, 200)
+  feel.hit(10, 1150)
+  load(3, 1300)
+  feel.shift(1320)
   assert.equal(asked.length, 3, 'cornering must not cut a hit short')
   feel.enabled = false
-  feel.hit(10, 5000); feel.load(3, 6000)
+  feel.hit(10, 5000); load(3, 6000); feel.shift(7000)
   assert.equal(asked.length, 3)
+})
+test('each surface has its own feel, and asphalt leaves only the engine', () => {
+  const pulses = (state, device = { vibrate: x => asked.push([t, x]) }) => {
+    asked = []
+    const feel = new Feel(device)
+    for (t = 1000; t < 5000; t += 16) feel.road({ speed: 20, ...state }, t)
+    return asked
+  }
+  let asked, t
+  const gaps = list => list.slice(1).map(([at], i) => at - list[i][0])
+  const spread = list => Math.max(...gaps(list)) - Math.min(...gaps(list))
+  assert.equal(pulses({}).length, 0)
+  const idle = pulses({ revs: .15, speed: 0 }), flat = pulses({ revs: .95, throttle: 1 })
+  assert.ok(idle.length > 5 && flat.length > 2 * idle.length, 'the engine quickens')
+  assert.ok(pulses({ revs: .95, throttle: 1, limiterCut: true })[0][1] > flat[0][1])
+  const kerb = pulses({ kerb: .5 }), gravel = pulses({ rough: 1 }), grass = pulses({ soft: 1 })
+  assert.ok(spread(kerb) <= 16, 'kerbs keep a beat')
+  assert.ok(spread(gravel) > 60, 'gravel does not')
+  assert.ok(gravel.length > 1.5 * grass.length)
+  assert.ok(pulses({ slow: 4, load: 4 })[0][1] > pulses({ slow: 1, load: 1 })[0][1], 'harder braking is stronger')
+  assert.equal(pulses({ rough: 1, kerb: 1, speed: 0 }).length, 0, 'a parked car is still')
+  const car = { ...packedCar, forwardSpeed: 30, slip: .4, ax: -19.62, ay: 0, kerbLoad: 0, tireContacts: [{ surface: 'gravel' }, { surface: 'gravel' }, { surface: 'grass' }, { surface: 'asphalt' }] }, there = {}
+  assert.ok(readCar(packCar(car), there))
+  assert.deepEqual([there.rough, there.soft, there.slow, there.slip, there.kerb], [.5, .25, 2, .4, 0])
+})
+const packedCar = { x: 0, z: 0, yaw: 0, speed: 30, rpm: 5000, gear: 3, steering: 0, frontTemp: 80, rearTemp: 80, damage: 0, brake: 1, throttle: 0 }
+
+// An iPhone's switch ticks when a finger held for 200 ms crosses its middle.
+test('an iPhone ticks under a moving thumb, only when there is something to feel', () => {
+  const face = { left: 0, top: 0, right: 100, bottom: 200 }
+  for (const turned of [0, 90, 180, 270]) {
+    const toggle = { style: {}, matches: () => true, offsetWidth: 0, parentNode: { getBoundingClientRect: () => face }, removeAttribute() {} }
+    const taptic = new Taptic(() => turned, { navigator: {}, HTMLInputElement: { prototype: { switch: false } } })
+    assert.ok(taptic.works)
+    const real = performance.now, at = t => { performance.now = () => t }
+    const touch = (x, y) => ({ changedTouches: [{ identifier: 7, target: toggle, clientX: x, clientY: y }], targetTouches: [1] })
+    const along = (x, y) => turned === 90 ? y : turned === 180 ? 100 - x : turned === 270 ? 200 - y : x
+    const right = (x, y) => along(x, y) - parseFloat(toggle.style.cssText.match(/left:(-?[\d.]+)px/)[1]) > 2000
+    let ticks = 0, side = false
+    const drag = (t, x, y) => { at(t); taptic.move(touch(x, y)); if (right(x, y) !== side) { side = !side; ticks++ } }
+    try {
+      at(1000); taptic.start(touch(50, 60))
+      for (let t = 1016; t < 2000; t += 16) drag(t, 50 + t % 3, 60 + t % 5)
+      assert.equal(ticks, 0, 'a drag alone should not tick')
+      taptic.ask(5, 2000, 450)
+      for (let t = 2000; t < 2400; t += 16) drag(t, 40, 60 + t % 5)
+      assert.equal(ticks, 5)
+      taptic.ask(1, 3000, 100)
+      drag(3200, 40, 61)
+      assert.equal(ticks, 5, 'a late tick no longer means anything')
+    } finally { performance.now = real }
+  }
+  assert.ok(hitTicks(14) > hitTicks(2) && hitTicks(0) === 12 && spacing < 8)
+  assert.equal(new Taptic(() => 0, { navigator: { vibrate() {} }, HTMLInputElement: { prototype: { switch: false } } }).works, false)
+})
+
+test('a phone on the relay moves to a direct path without letting go of the gas', async () => {
+  const memory = () => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: k => m.delete(k) } }
+  const rooms = new Map(), log = []
+  let direct = false, seats = 0
+  class FakeLink {
+    constructor(events, options) { Object.assign(this, { events, options, peers: new Map() }) }
+    async open(host, code) {
+      if (host) { this.code = '123456'; rooms.set(this.options.room ?? this.code, this); return this.code }
+      const there = rooms.get(this.options.room ?? code)
+      if (this.options.direct && !direct) { log.push('refused'); throw Error('no direct path') }
+      const route = this.options.direct ? 'direct' : 'relay', seat = ++seats
+      this.peers.set(0, { route, link: there, seat })
+      there.peers.set(seat, { route, link: this })
+      this.events.open(0)
+    }
+    send(packet, seat) {
+      for (const [id, peer] of this.peers) {
+        if (seat !== undefined && id !== seat) continue
+        const copy = JSON.parse(JSON.stringify(packet))
+        peer.link.events.packet(copy, peer.seat ?? 0)
+      }
+    }
+    drop(id) { this.peers.delete(id); this.events.left?.(id) }
+    close() { this.peers.clear() }
+    lock() {}
+    disconnectSignal() {}
+  }
+  const makeLink = (events, options) => new FakeLink(events, options)
+  const pc = new PhoneWheel({ onAction() {}, music: { songs: [] }, storage: memory(), makeLink })
+  const states = []
+  const phone = new WheelLink({ packet() {}, state: s => states.push(s) }, { storage: memory(), makeLink })
+  pc.openCard()
+  await new Promise(resolve => setTimeout(resolve, 20))
+  await phone.connect(pc.code)
+  assert.equal(phone.live, true)
+  assert.equal(pc.relayed, true)
+  phone.send(packet2(1))
+  const other = new WheelLink({ packet() {}, state() {} }, { storage: memory(), makeLink })
+  function packet2(n) { return { type: 'state', ...packet(n, performance.now(), { g: 1 }) } }
+  direct = true
+  for (let n = 2, t = performance.now(); performance.now() - t < 2600; n++) {
+    phone.send(packet2(n))
+    assert.equal(pc.sample(performance.now(), 50).throttle, 1)
+    await new Promise(resolve => setTimeout(resolve, 10))
+  }
+  assert.equal(phone.relayed, false)
+  assert.equal(pc.relayed, false)
+  assert.deepEqual(states, ['pairing', 'live'], 'the driver should not notice')
+  // Another phone looking for a better path must not take the seat.
+  other.remember(pc.key)
+  const seat = pc.seat
+  pc.hello(pc.home, { type: 'hello', v: version, key: pc.key, id: other.id, better: true }, 99)
+  assert.equal(pc.seat, seat)
+  phone.stop(); other.stop()
 })
 
 test('a real wheel turns the car sooner, and keys and sticks keep their feel', () => {

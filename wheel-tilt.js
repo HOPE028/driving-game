@@ -33,14 +33,17 @@ export function wheelAngle(reading, hold) {
   return edge + wrap(turn - edge) * trust
 }
 
-export const lockRange = { min: 20, max: 90, step: 5, initial: 30 }
+// The wheel on screen turns exactly as far as the phone does, so full
+// steering sits at a quarter turn, where hands on a real wheel would be.
+export const lockRange = { min: 30, max: 130, step: 5, initial: 90 }
 
 // Ignore a small tremor, then rise steadily to full steering at `lock`
-// degrees. The middle is slightly calmer than the last few degrees.
+// degrees. A phone is light and turns easily, so keep the middle calm and
+// save the quick part for the last few degrees.
 export function wheelSteer(angle, lock = lockRange.initial) {
   if (!Number.isFinite(angle)) return 0
   const travel = clamp((Math.abs(angle) - 1) / (lock - 1), 0, 1)
-  return Math.sign(angle) * travel * (.8 + .2 * travel) || 0
+  return Math.sign(angle) * travel * (.65 + .35 * travel) || 0
 }
 
 // Center the wheel once the phone is sideways and held still, so the driver

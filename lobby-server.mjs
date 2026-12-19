@@ -23,7 +23,7 @@ const html = readFileSync(resolve(root, 'index.html'), 'utf8').replace('<head>',
 const types = {'.html':'text/html; charset=utf-8', '.css':'text/css', '.js':'text/javascript', '.mjs':'text/javascript', '.png':'image/png', '.webmanifest':'application/manifest+json', '.glb':'model/gltf-binary', '.webp':'image/webp', '.mp3':'audio/mpeg'}
 const allowed = new Set([
   'steering.html', 'LICENSE', 'vendor/LICENSE',
-  'CREDITS.md', 'VEHICLES.md', 'MULTIPLAYER.md', 'style.css', 'controls.css', 'wheel-card.css', 'wheel.css', 'wheel.webmanifest', 'wheel-icon-180.png', 'wheel-icon-512.png', 'vendor/qrcode.mjs', 'vendor/qrcode-LICENSE', 'race-menu.css', 'tracks.css',
+  'CREDITS.md', 'VEHICLES.md', 'MULTIPLAYER.md', 'style.css', 'controls.css', 'wheel-card.css', 'wheel.css', 'wheel.webmanifest', 'wheel-icon-180.png', 'wheel-icon-512.png', 'vendor/qrcode.mjs', 'vendor/qrcode-LICENSE', 'vendor/vibration-LICENSE', 'race-menu.css', 'tracks.css',
   'pace.css', 'replay.css', 'ai-race.css', 'drift.css', 'car-menu.css', 'car-menu.js',
   ...CARS.map(car=>'previews/'+car.id+'.webp'),
   'carplay.css', 'vendor/carplay-dashboard-LICENSE',
@@ -43,7 +43,7 @@ const allowed = new Set([
     'silvia-cabin','silvia-cluster','silvia-loading',
     'lobby-music','model-loading','observation-wheel','pace-hud','pace-reference','pace','race-contact','rain-audio',
     'replay-controls','replay','terraces','trackside','vegetation','vehicle-contact',
-    'shadow-clip','shadow-profile','shadow-ground','sun-glints','vehicle-shadow','vehicle-view','wet-weather','phone-wheel','wheel-card','wheel-protocol','wheel-tilt','wheel-dash','wheel-feel','wheel-link','wheel'].map(name => name+'.js'),
+    'shadow-clip','shadow-profile','shadow-ground','sun-glints','vehicle-shadow','vehicle-view','wet-weather','phone-wheel','wheel-card','wheel-protocol','wheel-tilt','wheel-dash','wheel-feel','wheel-taptic','wheel-link','wheel'].map(name => name+'.js'),
   ...CARS.flatMap(car=>[car.model,car.cabin]).filter(Boolean)
     .map(url=>url.replace(/^\.\//,'')).filter(path=>/^(?:models\/)?[\w.-]+\.glb$/.test(path)),
   ...songs.map(song => song.file.replace(/^\.\//,''))

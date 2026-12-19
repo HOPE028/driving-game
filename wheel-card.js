@@ -20,9 +20,9 @@ const preview = `
       <path class="wcPlate" d="M-58-56H58L84-40Q100-30 102-8L100 34Q98 54 82 56 68 57 62 42L58 34H42L36 50H-36L-42 34H-58L-62 42Q-68 57-82 56-98 54-100 34L-102-8Q-100-30-84-40z"/>
       <rect class="wcScreen" x="-40" y="-34" width="80" height="52" rx="4"/>
       <path class="wcLights" d="M-38-45H38"/>
-      <rect data-wc="b" x="60" y="4" width="13" height="26" rx="4"/>
-      <rect data-wc="g" x="77" y="-6" width="15" height="36" rx="4"/>
-      <rect data-wc="h" x="-90" y="-2" width="26" height="30" rx="5"/>
+      <rect data-wc="b" x="-90" y="2" width="26" height="30" rx="5"/>
+      <rect data-wc="g" x="64" y="-10" width="26" height="42" rx="5"/>
+      <circle data-wc="h" cx="-77" cy="-11" r="8"/>
     </g>
   </svg>`
 
@@ -48,6 +48,7 @@ export class WheelCard {
       <div class="wcLive" data-wc="live" hidden>
         ${preview}
         <p><b>Phone connected</b><span data-wc="delay"></span></p>
+        <p data-wc="slow" hidden>Your phone is connected through the internet, which adds delay. For a direct connection, use the same Wi-Fi and allow Local Network access for your browser on both devices. Velocity switches over by itself.</p>
       </div>
       <p class="wcStatus" data-wc="status" role="status"></p>
       <div class="wcActions">
@@ -111,5 +112,6 @@ export class WheelCard {
     const delay = phone.quiet(now) > 1000 ? 'Waiting for your phone'
       : phone.delay === null ? 'Measuring delay' : Math.round(phone.delay) + ' ms delay'
     if (parts.delay.textContent !== delay) parts.delay.textContent = delay
+    parts.slow.hidden = !phone.relayed
   }
 }

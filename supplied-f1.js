@@ -119,11 +119,12 @@ export function formulaDisplay(model,spec){
   let lastSteer
   return (car,cockpit)=>{
     // Keep the shoulders in the seat while the cuffs follow the gloves.
-    if(lastSteer!==car.steering){
-      lastSteer=car.steering
+    const turn=car.handAngle??car.steering*spec.steeringRatio
+    if(lastSteer!==turn){
+      lastSteer=turn
       for(let i=0;i<p.count;i++){
         const x=rest[i*3]-cx,y=rest[i*3+1]-cy
-        const a=-car.steering*spec.steeringRatio*T.MathUtils.smoothstep(rest[i*3+2],-.12,.135)
+        const a=-turn*T.MathUtils.smoothstep(rest[i*3+2],-.12,.135)
         p.setXY(i,cx+x*Math.cos(a)-y*Math.sin(a),cy+x*Math.sin(a)+y*Math.cos(a))
       }
       p.needsUpdate=true

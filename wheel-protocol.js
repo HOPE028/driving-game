@@ -77,7 +77,9 @@ export class ClockMatch {
 export const silence = 250, late = 500, lostAfter = 1000
 // Carry the driver's hands forward over the delay and any missed updates.
 // Guessing further than this would be steering for them.
-export const foresight = 80
+export const foresight = 100
+// The picture they react to appears about a frame after it is drawn.
+const frame = 16
 const furthest = 12
 const idle = Object.freeze({ steer: 0, throttle: 0, brake: 0, handbrake: 0, lookBehind: false })
 const pressed = x => x === 1 ? 1 : 0
@@ -115,7 +117,7 @@ export class PhoneInput {
   release() { this.packet = null; this.rate = 0 }
   // Where the phone has probably turned to by now.
   angle(now) {
-    const ahead = Math.min(foresight, (this.delay ?? 0) + this.quiet(now))
+    const ahead = Math.min(foresight, (this.delay ?? 0) + this.quiet(now) + frame)
     const turn = this.rate * ahead
     return this.packet.a + Math.sign(turn) * Math.min(furthest, Math.abs(turn))
   }
@@ -137,17 +139,30 @@ const round = (x, places = 0) => {
   return Number.isFinite(x) ? Math.round(x * k) / k : 0
 }
 const gauges = ['x', 'z', 'yaw', 'speed', 'rpm', 'gear', 'steering', 'frontTemp', 'rearTemp', 'damage', 'brake', 'throttle']
+// What the driver feels. See wheel-feel.js.
+const senses = ['load', 'kerb', 'rough', 'soft', 'slow', 'slip']
 const places = [1, 1, 3, 2, 0, 0, 3, 0, 0, 2, 2, 2]
-export function packCar(car) {
+// What the tires roll on, by wheel: loose stones, or something soft.
+const ground = { gravel: [1, 0], dirt: [.5, 0], grass: [0, 1], snow: [0, 1] }
+export function packCar(car, kerb = car.kerbLoad) {
+  let rough = 0, soft = 0
+  if (!car.suspension?.airborne) for (const patch of car.tireContacts ?? []) {
+    const [stones, give] = ground[patch?.surface] ?? [0, 0]
+    rough += stones / 4
+    soft += give / 4
+  }
+  // Slowing down, in g, whichever way the car is rolling.
+  const slow = Math.max(0, -(car.ax || 0) * Math.sign(car.forwardSpeed ?? car.speed)) / 9.81
   const load = Math.hypot(car.ax || 0, car.ay || 0) / 9.81
-  return [...gauges.map((name, i) => round(car[name], places[i])), +!!car.manual, +!!car.limiterCut, round(load, 2)]
+  return [...gauges.map((name, i) => round(car[name], places[i])), +!!car.manual, +!!car.limiterCut, round(load, 2), round(kerb, 2),
+    round(rough, 2), round(soft, 2), round(slow, 2), round(car.slip, 2)]
 }
 export function readCar(values, car) {
-  if (!Array.isArray(values) || values.length !== gauges.length + 3 || !values.every(Number.isFinite)) return false
+  if (!Array.isArray(values) || values.length !== gauges.length + 2 + senses.length || !values.every(Number.isFinite)) return false
   gauges.forEach((name, i) => { car[name] = values[i] })
   car.manual = values[gauges.length] === 1
   car.limiterCut = values[gauges.length + 1] === 1
-  car.load = values[gauges.length + 2]
+  senses.forEach((name, i) => { car[name] = values[gauges.length + 2 + i] })
   return true
 }
 

@@ -58,11 +58,11 @@ The garage and multiplayer lobby play an original jazz loop. If your browser blo
 3. On an iPhone, add the wheel to your home screen for full screen, or choose **Use browser for now**. Android goes full screen by itself.
 4. Tap **Start**, allow motion access and hold the phone sideways until it centers itself. Then press **Drive** on either device.
 
-Turn the phone to steer. **Gas** and **Brake** are under your right thumb, **Drift** is under your left, and the gearbox is automatic. Keep your eyes on the computer. A touch near a button counts as that button, and a thumb can roll straight from **Gas** to **Brake**. While you drive, hold **Pause**, **Camera**, **Rear** or **Center** for a moment to use it, so a brush does nothing.
+Turn the phone to steer. **Gas** is under your right thumb, **Brake** and **Drift** are under your left, and the gearbox is automatic. Keep your eyes on the computer. A touch near a button counts as that button, and a thumb can roll straight from **Brake** to **Drift**. Tap **Pause** or **Camera**, and hold **Rear** to look behind. If the car pulls to one side, hold the phone straight and tap **Recenter**. A touch just beside one of these has to stay for a moment, so a brush does nothing.
 
 The middle screen shows gear, speed, lap time, position, tire temperatures and damage. It also has Spootify, Maps and Car. Songs play on the computer.
 
-On Android, the phone vibrates when you press a pedal, hit something or corner hard. iPhones don’t let web pages vibrate, so they use the speaker. Turn this off with **Feel hits and G-force on the phone**.
+You feel the engine, gear shifts, braking, cornering, slides and crashes through the phone. Kerbs beat, gravel crunches, grass thuds and asphalt is smooth, with only the engine left. Android phones vibrate. iPhones don’t let web pages vibrate, so they tick under a thumb that is on a pedal, and shake with their speaker, even on silent. Turn the phone’s volume up for the strongest feel. Turn this off with **Feel the car through the phone**.
 
 Your phone reconnects by itself next time. If it drops out, the pedals release after a quarter of a second. Time trials, Drift and AI races pause after one second. Multiplayer races keep running. Choose **Forget phone** on the card to remove it. Motion needs a secure (HTTPS) page. Without it, choose **Steer with buttons**.
 

@@ -68,7 +68,7 @@ prefs.paints={r35:prefs.paint,laferrari:4,countach:1,aventador:5,gt3rs:1,s13:1,s
 const hardware=new Hardware(el('hardware'),action)
 const viewer=replayControls(exitReplay)
 const phone=new PhoneWheel({onAction:action,music:carplay,changed:()=>wheelCard.refresh()})
-const wheelCard=new WheelCard(phone,el('phonePanel'),()=>prefs.phoneLock)
+const wheelCard=new WheelCard(phone,el('phonePanel'),()=>prefs.phoneAngle)
 const carplayPanel=new CarplayPanel(el('carplayPanel'),el('carplayButton'),carplay)
 const raycaster=new T.Raycaster(),pointer=new T.Vector2()
 let returnTo,timesCondition
@@ -647,14 +647,14 @@ async function selectTrack(id,detail=prefs.mapDetail){
   warmup()
 }
 function setupSensitivity(){
-  Object.assign(el('phoneLock'),{min:lockRange.min,max:lockRange.max,step:lockRange.step})
-  el('phoneLock').value=lockRange.initial
-  for(const id of ['phoneLock','padSensitivity','steeringSensitivity']){
+  Object.assign(el('phoneAngle'),{min:lockRange.min,max:lockRange.max,step:lockRange.step})
+  el('phoneAngle').value=lockRange.initial
+  for(const id of ['phoneAngle','padSensitivity','steeringSensitivity']){
     const slider=el(id),saved=prefs[id]
     if(Number.isFinite(saved)&&saved>=slider.min&&saved<=slider.max)slider.value=saved
     const read=()=>{
       prefs[id]=slider.valueAsNumber
-      updateSlider(slider,id==='phoneLock'?'°':'%')
+      updateSlider(slider,id==='phoneAngle'?'°':'%')
     }
     slider.oninput=()=>{read();save()}
     read()
@@ -667,7 +667,7 @@ function steeringBars(now,pad){
   const keys=(held.has('KeyA')||held.has('ArrowLeft'))-(held.has('KeyD')||held.has('ArrowRight'))
   const rate=keys?7.3*prefs.steeringSensitivity/100:12
   keyStick+=(keys-keyStick)*(1-Math.exp(-rate*Math.min(.1,(now-last)*.001)))
-  const amounts={phoneBar:phone.sample(now,prefs.phoneLock).steer,padBar:padSteer(pad),keyBar:keyStick}
+  const amounts={phoneBar:phone.sample(now,prefs.phoneAngle).steer,padBar:padSteer(pad),keyBar:keyStick}
   for(const [id,steer] of Object.entries(amounts))el(id).style.transform='scaleX('+(-steer).toFixed(3)+')'
 }
 function setupSettingsTabs(){
@@ -940,12 +940,14 @@ function ticks(pad,now){
     // Thumbs are twitchy, so sticks keep their smoothing. Wheels don't need it.
     steerResponse:keyboard?prefs.steeringSensitivity/100:hardware.pad&&!hardware.standard?phoneResponse:1,
   }
-  phoneRear=phone.apply(input,now,prefs.phoneLock)
+  phoneRear=phone.apply(input,now,prefs.phoneAngle)
   // The phone has no shifter. Leave the saved transmission for other controls.
   if(phone.connected)game.car.manual=false
   return input
 }
 // Everything the screen on the phone needs, about twenty times a second.
+// A kerb can come and go between two updates, so keep the most of it.
+let phoneKerb=0
 function phoneState(){
   const finished=ai?.finish||race.active&&(race.finish||race.leaveReason)
   const packet={feel:+prefs.phoneFeel,mode:mode==='drive'?finished?'finish':menu.open?'pause':'drive':mode}
@@ -953,7 +955,8 @@ function phoneState(){
   packet.car=game.car.spec.id
   packet.paint='#'+view.mats.Paint.color.getHexString()
   packet.track=world.track.id
-  packet.c=packCar(game.car)
+  packet.c=packCar(game.car,phoneKerb)
+  phoneKerb=0
   if(mode!=='drive')return packet
   const t=game.trial
   if(t.drift)packet.run={chain:Math.floor(t.drift.chain),best:Math.floor(t.drift.best),donuts:t.drift.donuts}
@@ -1096,6 +1099,9 @@ function frame(now){
   const pad=hardware.poll()
   steeringBars(now,pad)
   wheelCard.update(now)
+  // Only the drawing uses this. The tires follow the steering input.
+  if(game?.pose)game.pose.car.handAngle=phone.hands(now)
+  if(phone.connected&&game)phoneKerb=Math.max(phoneKerb,game.car.kerbLoad)
   phone.update(now,phoneState)
   // Online races carry on without the phone, as they do without a window.
   if(phone.dropped(now)&&mode==='drive'&&!menu.open&&!race.active&&!ai?.finish){

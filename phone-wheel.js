@@ -1,9 +1,11 @@
 // The computer's side of the phone steering wheel (steering.html): pairing, the newest
 // input and the numbers for the phone's screen. The phone's page is wheel.js.
 import { DirectLink } from './race-link.js'
-import { PhoneInput, actions, admit, isKey, lostAfter, musicAction, namespace, newKey, packMusic, roomFor } from './wheel-protocol.js'
+import { ClockMatch, PhoneInput, actions, admit, isKey, lostAfter, musicAction, namespace, newKey, packMusic, roomFor, silence } from './wheel-protocol.js'
 
 const store = 'velocity.wheel.v1'
+// Past this the arms drawn in the F1 car would twist.
+const furthestTurn = 130
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
 
 // One meeting point on the connection service. A phone that is already
@@ -86,6 +88,7 @@ export class PhoneWheel {
   // Below a second the pedals let go. Beyond it, the phone is gone.
   quiet(now) { return now - this.heard }
   get delay() { return this.input.delay }
+  get relayed() { return !!this.seat && this.seat.meeting.link.peers.get(this.seat.id)?.route === 'relay' }
   get code() { return this.card?.ready ? this.card.code : '' }
 
   save() {
@@ -167,13 +170,16 @@ export class PhoneWheel {
       setTimeout(() => link.drop(id), 400)
       return
     }
-    const old = this.seat
-    this.leave()
+    const old = this.seat, same = !!old && isKey(packet.id) && old.phone === packet.id
+    // A phone looking for a faster path must not take over from another.
+    if (packet.better && !same) return link.drop(id)
+    if (same) this.input.clock = new ClockMatch()
+    else this.leave()
     if (old) {
-      old.meeting.link.send({ type: 'replaced' }, old.id)
+      if (!same) old.meeting.link.send({ type: 'replaced' }, old.id)
       setTimeout(() => old.meeting.link.drop(old.id), 250)
     }
-    this.seat = { meeting, id }
+    this.seat = { meeting, id, phone: packet.id }
     this.heard = performance.now()
     this.nextPing = this.nextState = 0
     this.paired = true
@@ -187,6 +193,13 @@ export class PhoneWheel {
   // The held pedals and the steering angle, or nothing at all once the
   // phone has been silent for a moment.
   sample(now, lock) { return this.input.sample(now, lock) }
+  // How far the driver has turned the phone, for the wheel on screen. The
+  // front tires turn less and less with speed, so they can't show it.
+  hands(now) {
+    const { input } = this
+    if (!this.seat || !input.packet || input.packet.s || input.quiet(now) > silence) return null
+    return Math.max(-furthestTurn, Math.min(furthestTurn, input.angle(now))) * Math.PI / 180
+  }
   apply(input, now, lock) {
     const phone = this.sample(now, lock)
     // Keys held on the computer win, then a real wheel or stick.
@@ -205,7 +218,7 @@ export class PhoneWheel {
     const { seat } = this
     if (!seat) return
     if (this.quiet(now) > 8000) return seat.meeting.link.drop(seat.id)
-    const relayed = seat.meeting.link.peers.get(seat.id)?.route === 'relay'
+    const { relayed } = this
     if (now >= this.nextPing) {
       this.nextPing = now + 500
       this.send({ type: 'state', p: now, ms: Math.round(this.delay ?? 0) })

@@ -6,6 +6,7 @@ import { CarplayPanel } from './carplay-panel.js'
 import { layoutFor } from './layout.js'
 import { drawDash, revLights } from './wheel-dash.js'
 import { Feel } from './wheel-feel.js'
+import { Taptic } from './wheel-taptic.js'
 import { WheelLink } from './wheel-link.js'
 import { codeFrom, keyFrom, keyHash, readCar, readMusic } from './wheel-protocol.js'
 import { grip, Settle, wheelAngle, wrap } from './wheel-tilt.js'
@@ -57,7 +58,10 @@ function setPause() {
   el('pauseCap').querySelector('use').setAttribute('href', '#' + icon)
   el('pauseCap').querySelector('span').textContent = name
 }
-const feel = new Feel()
+let turned = 0
+const taptic = new Taptic(() => turned), feel = new Feel(navigator, taptic)
+if (!feel.vibrates) el('volumeTip').hidden = false
+taptic.attach(document.querySelectorAll('.pad,.cap,.drift'))
 function receive(packet) {
   if (packet.type === 'hit' && packet.v > 0 && started) {
     feel.hit(packet.v, performance.now())
@@ -74,8 +78,11 @@ function receive(packet) {
   if (packet.mode !== mode) { mode = packet.mode; setPause() }
   feel.enabled = packet.feel !== 0
   if (packet.m) readMusic(packet.m, carplay)
-  const spec = CARS.find(item => item.id === packet.car)
+  const spec = CARS.find(item => item.id === packet.car), { gear } = target
   if (!spec || !packet.c || !readCar(packet.c, target)) return
+  // A restart also changes the gear, but from a standstill.
+  if (mode === 'drive' && started && car.spec === spec && target.gear !== gear && Math.abs(target.gear - gear) < 3 && Math.abs(target.speed) > 2)
+    feel.shift(performance.now())
   paint = packet.paint
   if (packet.track !== track.id) {
     track.id = packet.track
@@ -222,6 +229,8 @@ function drive() {
   center = null
   settle = new Settle()
   root.classList.toggle('keys', keys)
+  document.querySelector(keys ? '.grip.right' : '.grip.left').append(document.querySelector('.brake'))
+  if (keys) document.querySelector('.grip.right').append(document.querySelector('.gas'))
   step('wheel')
   layout()
 }
@@ -289,9 +298,10 @@ function release() {
 }
 // Drivers look at the computer, not the phone, so a miss must be harmless.
 // It counts as the closest button, and as a pedal when in doubt. Small
-// buttons only work when held for a moment, and a thumb that slides off one
-// onto a pedal drives.
-const pads = [...document.querySelectorAll('.pad,.steerKeys button')]
+// buttons answer a direct press at once, but a touch beside one has to stay
+// for a moment. A thumb that slides off one onto a pedal drives.
+const pedals = '.pad,.drift,.steerKeys button'
+const pads = [...document.querySelectorAll(pedals)]
 const others = [...document.querySelectorAll('.cap')]
 const inside = 10, hesitate = 300
 function nearest(nodes, x, y, reach) {
@@ -318,15 +328,17 @@ function press(touch, node) {
 }
 let tip = '', tipUntil = 0
 function hint(text) { tip = text; tipUntil = performance.now() + 1600 }
-function arm(touch, cap) {
+function arm(touch, cap, wait) {
   touch.cap = cap
-  cap.classList.add('arming')
-  touch.timer = setTimeout(() => {
+  const use = () => {
     cap.classList.remove('arming')
     cap.classList.add('held')
     touch.fired = true
     if (cap.dataset.hold) { feel.tick(); press(touch, cap) } else tap(cap.dataset.tap)
-  }, hesitate)
+  }
+  if (!wait) return use()
+  cap.classList.add('arming')
+  touch.timer = setTimeout(use, wait)
 }
 function disarm(touch) {
   clearTimeout(touch.timer)
@@ -341,7 +353,6 @@ function tap(name) {
 }
 
 // Page position to a fraction along an element, whichever way it is drawn.
-let turned = 0
 function along(node, x, y) {
   const r = node.getBoundingClientRect()
   const part = turned === 90 ? (y - r.top) / r.height : turned === 180 ? (r.right - x) / r.width
@@ -352,14 +363,18 @@ const lowered = (dx, dy) => turned === 90 ? -dx : turned === 180 ? -dy : turned 
 
 // Browsers only make clicks from a single finger, and here one is usually on
 // the gas. Work out every touch ourselves, the screen's buttons included.
-el('wheel').addEventListener('touchstart', event => event.preventDefault(), { passive: false })
+el('wheel').addEventListener('touchstart', event => {
+  // The switch that ticks needs the touch for itself.
+  if (!event.target.closest('.taptic')) event.preventDefault()
+}, { passive: false })
 el('wheel').addEventListener('contextmenu', event => event.preventDefault())
 el('wheel').addEventListener('pointerdown', event => {
   const screen = event.target.closest('#display,#line')
-  const node = event.target.closest('[data-hold],[data-tap]') ?? (screen ? null : meant(event.clientX, event.clientY))
+  const direct = event.target.closest('[data-hold],[data-tap]')
+  const node = direct ?? (screen ? null : meant(event.clientX, event.clientY))
   const touch = { x: event.clientX, y: event.clientY, lastY: 0 }
   touches.set(event.pointerId, touch)
-  if (node?.matches('.cap') && mode === 'drive') arm(touch, node)
+  if (node?.matches('.cap') && mode === 'drive') arm(touch, node, direct ? 0 : hesitate)
   else if (node?.dataset.tap) {
     node.classList.add('held')
     touch.tap = node
@@ -384,7 +399,7 @@ el('wheel').addEventListener('pointermove', event => {
   if (touch.node || touch.cap) {
     // A thumb can roll from one pedal, or arrow, straight onto its neighbor.
     // It has to get well inside, so resting near the edge never swaps them.
-    const under = document.elementFromPoint(event.clientX, event.clientY)?.closest('.pad,.steerKeys button')
+    const under = document.elementFromPoint(event.clientX, event.clientY)?.closest(pedals)
     const from = touch.cap ? under?.closest('.grip') : touch.node.parentNode
     if (under && under !== touch.node && under.closest('.grip').contains(from) && within(under, event.clientX, event.clientY)) {
       disarm(touch)
@@ -401,6 +416,7 @@ function lift(event) {
   const touch = touches.get(event.pointerId)
   if (!touch) return
   touches.delete(event.pointerId)
+  feel.wake()
   touch.tap?.classList.remove('held')
   if (touch.cap) {
     if (!touch.fired && event.type === 'pointerup') hint('Hold ' + touch.cap.textContent.trim() + ' to use it')
@@ -438,7 +454,7 @@ function layout() {
   const insets = ['Top', 'Right', 'Bottom', 'Left'].map(side => parseFloat(style['padding' + side]) || 0)
   const [st, sr, sb, sl] = [0, 1, 2, 3].map(side => insets[(side + turned / 90) % 4])
   const usable = w - sl - sr
-  const left = clamp(usable * .195, 112, 230), right = clamp(usable * .29, 165, 330)
+  const left = clamp(usable * .22, 122, 270), right = keys ? clamp(usable * .29, 165, 330) : left
   // The shoulders sit a little below the hump that carries the lights.
   const shoulder = st + clamp(h * .05, 14, 40), gap = clamp(h * .036, 9, 22)
   const caps = clamp(h * .21, 66, 120), rev = clamp(h * .062, 20, 36)
@@ -491,7 +507,8 @@ function frame(now) {
     lamp.className = color ? 'on' : ''
     lamp.style.setProperty('--on', color)
   })
-  feel.load(link.live && mode === 'drive' ? target.load ?? 0 : 0, now)
+  const driving = link.live && mode === 'drive'
+  feel.road(driving ? { ...target, revs: target.rpm / (car.spec?.redline ?? 8000), limiterCut: now < limiterUntil } : {}, now)
   if (carplay.playing && link.live) carplay.position += dt
   panel.update(car, track, now, paint)
   const lost = !link.live, centering = !keys && center === null
@@ -505,7 +522,8 @@ function frame(now) {
     }
   }
   const ms = Math.round(delay ?? 0)
-  const status = now < tipUntil ? tip : lost ? 'Reconnecting' : delay === null ? 'Connected' : ms + ' ms'
+  const path = link.relayed ? ' ms over the internet' : ' ms'
+  const status = now < tipUntil ? tip : lost ? 'Reconnecting' : delay === null ? 'Connected' : ms + path
   if (lineText.textContent !== status) lineText.textContent = status
   line.classList.toggle('live', !lost && ms < 80)
   line.classList.toggle('slow', !lost && ms >= 150)

@@ -51,11 +51,13 @@ const isMotion = packet => packet?.type==='state' && !packet.finished
 
 export class DirectLink {
   // A namespace keeps other uses, like the phone wheel, apart from races.
-  // A fixed room replaces the random six-digit code.
-  constructor(events,{namespace:space=namespace,room}={}) {
+  // A fixed room replaces the random six-digit code. `direct` waits for a
+  // direct path and never settles for the relay.
+  constructor(events,{namespace:space=namespace,room,direct=false}={}) {
     this.events = events
     this.namespace = space
     this.room = room
+    this.direct = direct
     this.peers = new Map()
   }
   get mode() {
@@ -229,7 +231,7 @@ export class DirectLink {
       peer.key = await peer.keys.sharedKey(payload.publicKey)
       if (!this.current(peer) || peer.live) return
       if (peer.blocked) this.relay(peer)
-      else peer.retry = setTimeout(()=>this.relay(peer),3200)
+      else if (!this.direct) peer.retry = setTimeout(()=>this.relay(peer),3200)
     } catch {
       this.remove(peer,'Could not set up a secure connection. Create a new lobby and retry.')
     }
@@ -242,6 +244,7 @@ export class DirectLink {
   }
   relay(peer) {
     if (!this.current(peer) || peer.live || peer.relay) return
+    if (this.direct) return this.remove(peer,unavailable)
     if (!this.host) this.events.retry?.()
     const lost = () => {
       if (peer.route==='relay' || !peer.live) this.remove(peer,peer.live ? 'Relay disconnected.' : relayError)

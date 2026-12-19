@@ -380,7 +380,8 @@ export async function loadVehicle(spec,mirrorMap,data,cabinData) {
         hub.scale.y=suspension?1+suspension.flex[i]/rest:1
         rim.rotation.x=wheelSpin(car,i)
       }
-      steeringColumn.rotation.z=-car.steering*(spec.steeringRatio??9.8)
+      // A phone sets the angle of the driver's hands directly.
+      steeringColumn.rotation.z=-(car.handAngle??car.steering*(spec.steeringRatio??9.8))
       if(driver)driver.rotation.set(0,car.steering*.65,car.steering*.085)
       if(cockpit||driver)display?.(car,cockpit)
       if(cockpit){

@@ -34,6 +34,7 @@
   "./tracks.js":"./tracks.js?v=mesa1",
   "./wheel-dash.js":"./wheel-dash.js?v=wheel1",
   "./wheel-feel.js":"./wheel-feel.js?v=wheel1",
+  "./wheel-taptic.js":"./wheel-taptic.js?v=wheel1",
   "./wheel-link.js":"./wheel-link.js?v=wheel1",
   "./wheel-protocol.js":"./wheel-protocol.js?v=wheel1",
   "./wheel-tilt.js":"./wheel-tilt.js?v=wheel1"
@@ -48,6 +49,7 @@
   <symbol id="view" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M2 7h5l2-3h6l2 3h5v13H2zM12 9a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zM12 11.2a2.3 2.3 0 1 1 0 4.6 2.3 2.3 0 0 1 0-4.6z"/></symbol>
   <symbol id="rear" viewBox="0 0 24 24"><path d="M9 4 1 12l8 8v-5h6a4 4 0 0 1 4 4h4c0-6-3-10-9-10H9z"/></symbol>
   <symbol id="level" viewBox="0 0 24 24"><path d="M10.8 2h2.4v6h-2.4zM10.8 16h2.4v6h-2.4zM2 10.8h6v2.4H2zM16 10.8h6v2.4h-6zM12 10a2 2 0 1 1 0 4 2 2 0 0 1 0-4z"/></symbol>
+  <symbol id="drift" viewBox="0 0 32 28"><g transform="rotate(24 19 9)"><rect x="12" y="3" width="16" height="12" rx="3"/><path d="M15 3l2-2h6l2 2M14 15v2m12-2v2M15 11h2m6 0h2"/></g><path d="M10 16c-10 2 2 6-6 10m15-7c-8 2 3 5-5 8"/></symbol>
   <symbol id="arrow" viewBox="0 0 24 24"><path d="M15 4 5 12l10 8z"/></symbol>
   <symbol id="share" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M8 10H5v11h14V10h-3M12 15V3M8 7l4-4 4 4"/></symbol>
   <symbol id="add" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 4h16v16H4zM12 8v8M8 12h8"/></symbol>
@@ -75,21 +77,21 @@
     <div id="lights" aria-hidden="true"></div>
 
     <div class="caps left">
-      <button class="cap yellow" data-tap="pause" id="pauseCap"><i><svg><use href="#pause"/></svg></i><span>Pause</span></button>
-      <button class="cap blue" data-tap="camera"><i><svg><use href="#view"/></svg></i><span>Camera</span></button>
+      <div role="button" class="cap yellow" data-tap="pause" id="pauseCap"><i><svg><use href="#pause"/></svg></i><span>Pause</span></div>
+      <div role="button" class="cap white" data-tap="camera"><i><svg><use href="#view"/></svg></i><span>Camera</span></div>
     </div>
     <div class="caps right">
-      <button class="cap white" data-hold="l"><i><svg><use href="#rear"/></svg></i><span>Rear</span></button>
-      <button class="cap red" data-tap="center"><i><svg><use href="#level"/></svg></i><span>Center</span></button>
+      <div role="button" class="cap white" data-hold="l"><i><svg><use href="#rear"/></svg></i><span>Rear</span></div>
+      <div role="button" class="cap red" data-tap="center"><i><svg><use href="#level"/></svg></i><span>Recenter</span></div>
     </div>
 
     <div class="grip left">
       <div class="steerKeys"><button data-hold="left" aria-label="Steer left"><svg><use href="#arrow"/></svg></button><button data-hold="right" aria-label="Steer right"><svg><use href="#arrow"/></svg></button></div>
-      <button class="pad drift" data-hold="h"><span>Drift</span></button>
+      <div role="button" class="drift" data-hold="h"><i><svg><use href="#drift"/></svg></i><span>Drift</span></div>
+      <div role="button" class="pad brake" data-hold="b"><span>Brake</span></div>
     </div>
     <div class="grip right">
-      <button class="pad brake" data-hold="b"><span>Brake</span></button>
-      <button class="pad gas" data-hold="g"><span>Gas</span></button>
+      <div role="button" class="pad gas" data-hold="g"><span>Gas</span></div>
     </div>
 
     <div id="display">
@@ -123,7 +125,9 @@
   </section>
   <section data-step="start" hidden>
     <h1>Your phone is the wheel</h1>
-    <p>Hold it sideways and turn it to steer. Gas and Brake are under your right thumb, Drift under your left. Gears change by themselves.</p>
+    <p>Hold it sideways and turn it to steer. Gas is under your right thumb. Brake and Drift are under your left. Gears change by themselves.</p>
+    <p>If the car pulls to one side, hold the phone straight and tap Recenter.</p>
+    <p id="volumeTip" hidden>Turn your phone’s volume all the way up. Its speaker makes the wheel shake.</p>
     <button id="start" class="main">Start</button>
     <p id="startHelp" role="status"></p>
     <button id="newCode">Connect to a different computer</button>
