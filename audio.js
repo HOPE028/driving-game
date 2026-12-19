@@ -5,6 +5,7 @@ import { ImpactAudio } from './impact-audio.js'
 import { RainAudio } from './rain-audio.js'
 import { LobbyMusic } from './lobby-music.js'
 import { track, releaseOnEnd } from './audio-nodes.js'
+import { cabinSpeakers } from './stereo.js'
 
 const clamp = x => Math.max(0, Math.min(1, x))
 const random = () => Math.random() * 2 - 1
@@ -203,10 +204,11 @@ function outputStage(ctx) {
 }
 
 export class MotorAudio {
-  constructor() {
+  constructor(stereo) {
+    this.stereo = stereo
     this.enabled = true
     this.scene = 'drive'
-    this.levels = { master:1, music:1, engine:1, weather:1, tires:1, impacts:1 }
+    this.levels = { master:1, music:1, engine:1, weather:1, tires:1, impacts:1, stereo:1 }
     this.ctx = null
     this.boost = 0
   }
@@ -275,6 +277,10 @@ export class MotorAudio {
     this.output = ctx.createGain()
     this.output.gain.value = trim
     this.cabin.connect(this.output).connect(outputStage(ctx)).connect(this.driveMix)
+    // Songs have their own cabin and exterior tone, then share the limiter.
+    this.speakers = cabinSpeakers(ctx)
+    this.speakers.output.connect(this.channels.stereo).connect(this.output)
+    this.stereo?.connect(ctx).connect(this.speakers.input)
     this.noise = noiseBuffer(ctx)
 
     // Keep engine EQ separate from wind, transmission and tire noise.
@@ -365,6 +371,7 @@ export class MotorAudio {
       this.wasCut = false
       this.ignition = undefined
     }
+    this.stereo?.allow(this.driving)
     const ctx = this.ctx
     if (!ctx) return
     if (scene !== 'garage') this.music.stop()
@@ -501,6 +508,7 @@ export class MotorAudio {
     const idle = (1 - rev) ** 6
     const jitter = idle * (.013 * Math.sin(t * 12) + .009 * random())
     const exterior = cockpit ? .62 : 1
+    this.speakers.update(cockpit)
     track(this.cabin.frequency, cockpit ? 2250 : 8500, t, .055)
     track(this.v6Outside.gain, cockpit ? 0 : 1, t)
     track(this.v6Inside.gain, cockpit ? 1 : 0, t)

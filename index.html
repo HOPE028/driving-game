@@ -50,6 +50,7 @@
 <link rel="stylesheet" href="ai-race.css?v=drift1">
 <link rel="stylesheet" href="mobile.css?v=garage1">
 <link rel="stylesheet" href="drift.css?v=settings1">
+<link rel="stylesheet" href="carplay.css?v=carplay10">
 <script type="importmap">
 {"imports":{
   "three":"./vendor/three.module.min.js",
@@ -66,7 +67,7 @@
   "./cars.js":"./cars.js?v=formula1",
   "./car-menu.js":"./car-menu.js?v=gallery1",
   "./garage-stats.js":"./garage-stats.js?v=garage1",
-  "./lamborghini-cabin.js":"./lamborghini-cabin.js?v=lambo1",
+  "./lamborghini-cabin.js":"./lamborghini-cabin.js?v=carplay10",
   "./lamborghini-cluster.js":"./lamborghini-cluster.js?v=stages2",
   "./lamborghini-wheel.js":"./lamborghini-wheel.js?v=lambo1",
   "./body-damage.js":"./body-damage.js?v=formula1",
@@ -74,7 +75,7 @@
   "./shadow-ground.js":"./shadow-ground.js?v=shadows1",
   "./shadow-profile.js":"./shadow-profile.js?v=shadows1",
   "./vehicle-shadow.js":"./vehicle-shadow.js?v=mesa1",
-  "./vehicle-view.js":"./vehicle-view.js?v=mesa1",
+  "./vehicle-view.js":"./vehicle-view.js?v=carplay10",
   "./silvia-cabin.js":"./silvia-cabin.js?v=silvia3",
   "./silvia-cluster.js":"./silvia-cluster.js?v=silvia3",
   "./silvia-loading.js":"./silvia-loading.js?v=silvia3",
@@ -96,7 +97,7 @@
   "./impact-audio.js":"./impact-audio.js?v=mixer1",
   "./lobby-music.js":"./lobby-music.js?v=mixer1",
   "./rain-audio.js":"./rain-audio.js?v=mixer1",
-  "./audio.js":"./audio.js?v=mesa1",
+  "./audio.js":"./audio.js?v=carplay10",
   "./suspension.js":"./suspension.js?v=mesa1",
   "./motion.js":"./motion.js?v=mesa1",
   "./tire-plume.js":"./tire-plume.js?v=stages3",
@@ -150,7 +151,14 @@
   "./replay.js":"./replay.js?v=mesa1",
   "./terraces.js":"./terraces.js?v=combined1",
   "./trackside.js":"./trackside.js?v=drone1",
-  "./vegetation.js":"./vegetation.js?v=combined1"
+  "./vegetation.js":"./vegetation.js?v=combined1",
+  "./carplay.js":"./carplay.js?v=carplay10",
+  "./carplay-draw.js":"./carplay-draw.js?v=carplay10",
+  "./carplay-layout.js":"./carplay-layout.js?v=carplay10",
+  "./carplay-panel.js":"./carplay-panel.js?v=carplay10",
+  "./carplay-screen.js":"./carplay-screen.js?v=carplay10",
+  "./songs.js":"./songs.js?v=carplay10",
+  "./stereo.js":"./stereo.js?v=carplay10"
 }}
 </script>
 </head>
@@ -160,6 +168,7 @@
     <path fill="currentColor" stroke="none" d="M10.226 17.284c-2.965-.36-5.054-2.493-5.054-5.256 0-1.123.404-2.336 1.078-3.144-.292-.741-.247-2.314.09-2.965.898-.112 2.111.36 2.83 1.01.853-.269 1.752-.404 2.853-.404 1.1 0 1.999.135 2.807.382.696-.629 1.932-1.1 2.83-.988.315.606.36 2.179.067 2.942.72.854 1.101 2 1.101 3.167 0 2.763-2.089 4.852-5.098 5.234.763.494 1.28 1.572 1.28 2.807v2.336c0 .674.561 1.056 1.235.786 4.066-1.55 7.255-5.615 7.255-10.646C23.5 6.188 18.334 1 11.978 1 5.62 1 .5 6.188.5 12.545c0 4.986 3.167 9.12 7.435 10.669.606.225 1.19-.18 1.19-.786V20.63a2.9 2.9 0 0 1-1.078.224c-1.483 0-2.359-.808-2.987-2.313-.247-.607-.517-.966-1.034-1.033-.27-.023-.359-.135-.359-.27 0-.27.45-.471.898-.471.652 0 1.213.404 1.797 1.235.45.651.921.943 1.483.943.561 0 .92-.202 1.437-.719.382-.381.674-.718.944-.943"/>
   </symbol>
   <symbol id="slide" viewBox="0 0 32 28" aria-hidden="true"><g transform="rotate(24 19 9)"><rect x="12" y="3" width="16" height="12" rx="3"/><path d="M15 3l2-2h6l2 2M14 15v2m12-2v2M15 11h2m6 0h2"/></g><path d="M10 16c-10 2 2 6-6 10m15-7c-8 2 3 5-5 8"/></symbol>
+  <symbol id="apps" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M7 4v16M11 9h2v2h-2zM16 9h2v2h-2zM11 14h2v2h-2zM16 14h2v2h-2z"/></symbol>
   <symbol id="sound" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 8q4 4 0 8m3-11q7 7 0 14"/></symbol>
   <symbol id="mute" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM17 9l5 6m0-6-5 6"/></symbol>
   <symbol id="expand" viewBox="0 0 24 24"><path d="m5 9 7 7 7-7" stroke-width="2.5"/></symbol>
@@ -358,6 +367,7 @@
       <button data-sound title="Toggle sound" aria-label="Toggle sound"><svg><use href="#sound"/></svg></button>
       <button popovertarget="soundMixer" aria-label="Sound mixer" title="Sound mixer"><svg><use href="#expand"/></svg></button>
     </div>
+    <button id="carplayButton" data-action="carplay" aria-label="Velocity Play" aria-expanded="false" aria-controls="carplayPanel" title="Apps and music"><svg aria-hidden="true"><use href="#apps"/></svg><span id="carplayTip"></span></button>
     <button id="rearButton" aria-label="Hold to look behind" aria-pressed="false"><svg aria-hidden="true"><use href="#mirror"/></svg>Rear</button>
     <button id="lookAroundButton" aria-label="Look around" aria-pressed="false"><svg aria-hidden="true"><use href="#turn"/></svg><span id="lookAroundTip"></span></button>
     <button data-action="camera" title="Change view (C)" aria-label="Change view"><svg><use href="#cam"/></svg></button>
@@ -366,6 +376,7 @@
     <button id="leaveRace" data-action="garage" title="Leave race (Esc)" aria-label="Leave race" hidden><svg><use href="#close"/></svg></button>
     <button data-action="pause" title="Pause (Esc)" aria-label="Pause"><svg><use href="#pause"/></svg></button>
   </nav>
+  <section id="carplayPanel" aria-label="Velocity Play" hidden></section>
   <div id="startCue" role="status" aria-atomic="true" hidden>
     <strong id="startCount"></strong>
     <span id="startPrompt"></span>
@@ -612,6 +623,7 @@
       <dt>Cycle camera</dt><dd><kbd>C</kbd></dd>
       <dt>Look behind (hold)</dt><dd><kbd id="lookBehindKey"></kbd></dd>
       <dt id="lookAroundLabel">Look around</dt><dd><kbd id="lookAroundKey"></kbd></dd>
+      <dt>Apps and music</dt><dd><kbd id="carplayKey"></kbd></dd>
       <dt>Restart and repair</dt><dd><kbd>R</kbd></dd>
       <dt>Pause</dt><dd><kbd>Esc</kbd></dd>
     </dl>
@@ -647,6 +659,9 @@
           <label>Look behind (hold)<select id="lookBehind"></select></label>
           <label>Look around<select id="lookAround"></select></label>
         </div>
+        <div class="shiftKeys">
+          <label>Open in-car apps<select id="carplay"></select></label>
+        </div>
         <p>Choosing a key that’s already assigned swaps the two actions.</p>
       </div>
       <div role="tabpanel" id="settingsAssists" aria-labelledby="assistsTab" hidden>
@@ -677,6 +692,8 @@
         <p id="mapDetailHelp">Change this in the garage. Max Max Max loads a separate 3D city with detailed trees, architecture, spectators and harbour lighting.</p>
         <label>Rival car detail<select id="rivalDetail" aria-describedby="rivalDetailHelp"><option value="performance">Performance</option><option value="balanced" selected>Balanced</option><option value="quality">Quality</option></select></label>
         <p id="rivalDetailHelp">In AI Race and Multiplayer, Quality keeps visible cars at full detail. Balanced simplifies distant cars. Performance does so sooner.</p>
+        <label>In-car apps and music<input type="checkbox" id="carplayEnabled" aria-describedby="carplayHelp"></label>
+        <p id="carplayHelp">Velocity Play puts Spootify, Maps and Car on the dash. Turn it off to stop the music and bring back each car’s original display.</p>
         <label>Show frame rate<input type="checkbox" id="frameRate"></label>
       </div>
       <div role="tabpanel" id="settingsAudio" aria-labelledby="audioTab" hidden>
@@ -688,6 +705,7 @@
           <label>Rain &amp; wind<input type="range" name="weather" value="85"><span aria-hidden="true"></span></label>
           <label>Tires &amp; road<input type="range" name="tires" value="85"><span aria-hidden="true"></span></label>
           <label>Impacts &amp; scrapes<input type="range" name="impacts" value="80"><span aria-hidden="true"></span></label>
+          <label>Car stereo<input type="range" name="stereo" value="80"><span aria-hidden="true"></span></label>
           <button id="resetVolumes"><svg aria-hidden="true"><use href="#reset"/></svg>Reset levels</button>
         </div>
       </div>
@@ -701,6 +719,8 @@
   <section id="creditsPanel">
     <h2>Credits</h2>
     <p>Velocity’s original code is open source under the MIT License. Three.js retains its own MIT notice. Car models, artwork and other third-party materials have separate terms. The garage pictures show the models below in their default finishes and retain the same credits and terms.</p>
+    <p>Songs by <a href="https://loyaltyfreakmusic.com/" target="_blank" rel="noopener">Komiku and Loyalty Freak Music</a>, released under <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0 1.0</a>. Level-matched and re-encoded for the game.</p>
+    <p>The in-car screen adapts styles from <a href="https://github.com/kadirgecit/enhanced-carplay-dashboard" target="_blank" rel="noopener">enhanced-carplay-dashboard</a>. <a href="vendor/carplay-dashboard-LICENSE" target="_blank">MIT, © 2022 Rhys Morgan</a>. Velocity Play and Spootify are fictional and have no connection to Apple or Spotify.</p>
     <p><a href="https://sketchfab.com/3d-models/2023-nissan-gt-r-r35-nismo-5d0613a865884231b538eecd1d262abe" target="_blank" rel="noopener">2023 Nissan GT-R R35 Nismo</a> by Galaxy Car Showroom. The GLB lists <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Adapted with animated wheels, lights, paint, instruments and damage.</p>
     <p>Reported source game <i>Assoluto Racing</i> by Infinity Vector. Upstream redistribution rights remain unverified.</p>
     <p><a href="https://sketchfab.com/3d-models/ferrari-laferrari-wwwvecarzcom-979f7085012e4d6399f38de3f9c39012" target="_blank" rel="noopener">LaFerrari</a> by vecarz, based on a model credited to SC (now XENVOR creations). <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noopener">CC BY-NC-SA 4.0</a>.</p>
@@ -724,6 +744,7 @@
   <p id="rotateHint">Turn your device sideways to play. If the screen stays upright, turn off rotation lock.</p>
   <button id="landscapeButton" class="primary">Go landscape</button>
 </dialog>
+<script type="module" src="main.js?v=carplay10"></script>
 <script type="module" src="main.js?v=tips1"></script>
 <script type="module">
 // Keep the optional module out of local, LAN and preview builds.

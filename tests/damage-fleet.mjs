@@ -23,9 +23,12 @@ globalThis.Path2D=class {lineTo(){} closePath(){}}
 const gradient=()=>({addColorStop:noop})
 const pixels=()=>({data:new Uint8ClampedArray(0)})
 globalThis.document={createElement:()=>({getContext:()=>new Proxy({
-  createLinearGradient:gradient,createRadialGradient:gradient,createImageData:pixels,getImageData:pixels
+  createLinearGradient:gradient,createRadialGradient:gradient,createImageData:pixels,getImageData:pixels,
+  measureText:text=>({width:8*text.length})
 },{get:(obj,key)=>obj[key]??noop})})}
+globalThis.Path2D=class{lineTo(){} closePath(){}}
 const {loadVehicle}=await import('../vehicle-view.js')
+const {carplay}=await import('../carplay.js')
 const {Driving}=await import('../driving.js')
 const {AIView,remoteExterior}=await import('../ai-view.js')
 const {sunDirection}=await import('../effects.js')
@@ -52,7 +55,10 @@ function checkRaptorTires(spec,part){
   }
 }
 
-for(const id of ['sti','raptor'])test(id+' cockpit sightlines and live instruments',async t=>{
+// The original display and the in-car apps share the same screen.
+for(const id of ['sti','raptor'])for(const apps of [false,true])test(id+' cockpit sightlines and live instruments, apps '+(apps?'on':'off'),async t=>{
+  carplay.setEnabled(apps)
+  t.after(()=>carplay.setEnabled(true))
   let clock=0
   t.mock.method(performance,'now',()=>clock)
   const spec=CARS.find(s=>s.id===id)

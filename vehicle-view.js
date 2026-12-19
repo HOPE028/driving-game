@@ -12,6 +12,8 @@ import {prepareSTI} from './supplied-sti.js'
 import {prepareS13} from './supplied-s13.js'
 import {silviaCabin} from './silvia-cabin.js'
 import {exhaustEffects} from './exhaust.js'
+import {CarScreen,fitScreen} from './carplay-screen.js'
+import {carplay} from './carplay.js'
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js'
 
 export const finishes = [
@@ -303,6 +305,27 @@ export async function loadVehicle(spec,mirrorMap,data,cabinData) {
     }
   }
   root.traverse(collect)
+  // Fit the apps during the player's cockpit warm-up, never in remote cars.
+  // Existing displays become one of the apps and still draw themselves.
+  let tablet=null,screen=null,fitted=false
+  function fitApps(){
+    fitted=true
+    let mesh,native
+    const update=detail?.navigate??consoleDisplay
+    if(update){
+      mesh=detail?.console??model.getObjectByName('Interior_Screen')
+      native={app:spec.id==='sti'?'car':'maps',canvas:mesh.material.map.image,update}
+    }else{
+      tablet=fitScreen(spec,spec.id==='s13'&&!detail)
+      // Cars without room for one, like the F1, use the pop-up only.
+      if(!tablet)return
+      mesh=tablet.screen
+      chassis.add(tablet.group)
+    }
+    screen=new CarScreen(mesh,carplay,native)
+    resources.add(screen)
+    tablet?.group.traverse(collect)
+  }
   return {
     root,model,mats,exhaust,wheelCenters,
     dispose(){
@@ -321,6 +344,8 @@ export async function loadVehicle(spec,mirrorMap,data,cabinData) {
         detail.dash.traverse(collect)
         detail.wheel.traverse(collect)
       }
+      if(active&&!fitted)fitApps()
+      if(tablet)tablet.group.visible=active&&carplay.enabled
       cockpit=active;updateLOD()
       for(const [mesh,polished] of mirrors)mesh.material=active?liveMirror:polished
       if(mats.Glass){mats.Glass.opacity=active?.03:.82;mats.Glass.side=active?T.FrontSide:T.DoubleSide}
@@ -334,6 +359,7 @@ export async function loadVehicle(spec,mirrorMap,data,cabinData) {
         halo.needsUpdate=true
       }
     },
+    get screen(){return cockpit&&carplay.enabled?screen:null},
     paint(color){mats.Paint.color.set(color)},
     pose(car,ride,track){
       const suspension=ride&&(car.suspension??ride)
@@ -352,8 +378,8 @@ export async function loadVehicle(spec,mirrorMap,data,cabinData) {
       if(driver)driver.rotation.set(0,car.steering*.65,car.steering*.085)
       if(cockpit||driver)display?.(car,cockpit)
       if(cockpit){
-        consoleDisplay?.(car,track)
-        detail?.update(car,track)
+        detail?.update(car)
+        screen?.update(car,track,'#'+mats.Paint.color.getHexString())
       }
       tach.rotation.z=car.rpm/8000*3.58
       speedo.rotation.z=car.speed*3.6/340*5.12

@@ -7,15 +7,17 @@ import {extname, resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {networkInterfaces} from 'node:os'
 import {CARS} from './cars.js'
+import {songs} from './songs.js'
 
 const root = realpathSync(fileURLToPath(new URL('.', import.meta.url)))
 const html = readFileSync(resolve(root, 'index.html'), 'utf8').replace('<head>', '<head>\n<meta name="apex-lobby">')
-const types = {'.css':'text/css', '.js':'text/javascript', '.glb':'model/gltf-binary', '.webp':'image/webp'}
+const types = {'.css':'text/css', '.js':'text/javascript', '.glb':'model/gltf-binary', '.webp':'image/webp', '.mp3':'audio/mpeg'}
 const allowed = new Set([
   'LICENSE', 'vendor/LICENSE',
   'CREDITS.md', 'VEHICLES.md', 'MULTIPLAYER.md', 'style.css', 'controls.css', 'mobile.css', 'race-menu.css', 'tracks.css',
   'pace.css', 'replay.css', 'ai-race.css', 'drift.css', 'car-menu.css', 'car-menu.js',
   ...CARS.map(car=>'previews/'+car.id+'.webp'),
+  'carplay.css', 'vendor/carplay-dashboard-LICENSE',
   'vendor/three.core.min.js','vendor/three.module.min.js','vendor/loaders/GLTFLoader.js',
   'vendor/utils/SkeletonUtils.js','vendor/utils/BufferGeometryUtils.js',
   ...['afterfire','audio','audio-nodes','body-damage','cars','circuit','controls','drift-layout','drift-scenery','driving','effects','exhaust','impact-audio','lap-records',
@@ -28,12 +30,14 @@ const allowed = new Set([
     'stages','stage-road','stage-gravel','aggregate','stage-landscape','stage-surfaces',
     'lamborghini-cabin','lamborghini-cluster','lamborghini-wheel',
     'raptor-display','sti-instruments',
+    'carplay','carplay-draw','carplay-layout','carplay-panel','carplay-screen','songs','stereo',
     'silvia-cabin','silvia-cluster','silvia-loading',
     'lobby-music','model-loading','observation-wheel','pace-hud','pace-reference','pace','race-contact','rain-audio',
     'replay-controls','replay','terraces','trackside','vegetation','vehicle-contact',
     'shadow-clip','shadow-profile','shadow-ground','vehicle-shadow','vehicle-view','wet-weather'].map(name => name+'.js'),
   ...CARS.flatMap(car=>[car.model,car.cabin]).filter(Boolean)
-    .map(url=>url.replace(/^\.\//,'')).filter(path=>/^(?:models\/)?[\w.-]+\.glb$/.test(path))
+    .map(url=>url.replace(/^\.\//,'')).filter(path=>/^(?:models\/)?[\w.-]+\.glb$/.test(path)),
+  ...songs.map(song => song.file.replace(/^\.\//,''))
 ])
 const localAddress = ip => /^(?:127\.|10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.|169\.254\.)/.test(ip)
 const finish = (res, status) => res.writeHead(status).end()
@@ -50,11 +54,14 @@ function serve(path, res, range) {
   } catch { return finish(res, 404) }
   res.setHeader('Content-Type', types[extname(file)] ?? 'text/plain; charset=utf-8')
   // The Silvia requests only the parts of its second GLB used in the cockpit.
+  // Safari needs ranges to play a song, and every browser needs them to seek.
   let slice
-  const match = path.endsWith('.glb') && range?.match(/^bytes=(\d+)-(\d+)$/)
+  const song = path.endsWith('.mp3')
+  if (song) res.setHeader('Accept-Ranges', 'bytes')
+  const match = (song || path.endsWith('.glb')) && range?.match(song ? /^bytes=(\d+)-(\d*)$/ : /^bytes=(\d+)-(\d+)$/)
   if (match) {
     const size = statSync(file).size
-    const start = Number(match[1]), end = Math.min(size - 1, Number(match[2]))
+    const start = Number(match[1]), end = Math.min(size - 1, match[2] ? Number(match[2]) : size - 1)
     if (start > end) {
       res.setHeader('Content-Range', 'bytes */' + size)
       return finish(res,416)
