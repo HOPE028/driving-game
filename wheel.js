@@ -5,7 +5,7 @@ import { CarPlay } from './carplay.js'
 import { CarplayPanel } from './carplay-panel.js'
 import { layoutFor } from './layout.js'
 import { drawDash, revLights } from './wheel-dash.js'
-import { Feel } from './wheel-feel.js'
+import { appBridge, Feel } from './wheel-feel.js'
 import { Taptic } from './wheel-taptic.js'
 import { WheelLink } from './wheel-link.js'
 import { codeFrom, keyFrom, keyHash, readCar, readMusic } from './wheel-protocol.js'
@@ -15,7 +15,8 @@ const el = id => document.getElementById(id)
 const root = document.documentElement
 const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x))
 const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent)
-const installed = navigator.standalone === true || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches
+const app = appBridge()
+const installed = !!app || navigator.standalone === true || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches
 const screenAngle = () => ((screen.orientation?.angle ?? window.orientation ?? 0) % 360 + 360) % 360
 const naturallyWide = (innerWidth > innerHeight) === (screenAngle() % 180 === 0)
 
@@ -62,8 +63,8 @@ function setPause() {
   el('pauseCap').querySelector('span').textContent = name
 }
 let turned = 0
-const taptic = new Taptic(() => turned), feel = new Feel(navigator, taptic)
-taptic.attach(document.querySelectorAll('.pad,.cap,.drift'))
+const taptic = new Taptic(() => turned), feel = new Feel(navigator, taptic, app)
+if (!app) taptic.attach(document.querySelectorAll('.pad,.cap,.drift'))
 function receive(packet) {
   if (packet.type === 'hit' && packet.v > 0 && started) {
     feel.hit(packet.v, performance.now())

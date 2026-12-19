@@ -12,6 +12,7 @@ I ran the game and the wheel page in Chrome on one Mac, with simulated tilt and 
 - **Touch.** On 844 × 390 and 667 × 375 screens I touched the whole wheel on a grid while driving. Every point outside the middle screen reached its nearest button. A quick tap on **Pause** paused and resumed the game. Three fingers worked together at five sizes from 568 × 320 to 1180 × 820, including a page rotated to portrait.
 - **Recovery.** A refreshed phone reconnected without a code. A phone that closed in a solo drive paused the game after about one second. A wrong code, a forgotten phone, a second phone and blocked motion each led to the right screen.
 - **Wheel on screen.** With the phone turned 45° at over 100 km/h, the wheel in the GT-R and the F1 car turned 45°.
+- **iPhone app.** In Chrome, I ran the wheel page inside a stand-in for the app and held Gas without moving the thumb at all. Eight crashes reached the app 0 to 1 ms after the computer reported them. Kerbs, gravel, grass, shifts and pedal presses each sent their own message, and nothing used the browser’s vibration. On an iPhone with iOS 27.2.1, one player felt every vibration on the app’s test screen and liked their strength. Driving with the app on that iPhone is unconfirmed.
 - **iPhone ticks.** I counted the moments a simulated iPhone would tick under a moving thumb. A 10 m/s crash gave about 46 in 0.7 seconds, and each kerb beat at 75 km/h gave a separate group of four.
 - **Frame rate.** An AI race with six rivals ran at 61 fps with the phone connected.
 

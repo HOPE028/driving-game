@@ -64,7 +64,27 @@ Turn the phone to steer. **Gas** is under your right thumb, **Brake** and **Drif
 
 The middle screen shows gear, speed, lap time, position, tire temperatures and damage. It also has Spootify, Maps and Car. Songs play on the computer.
 
-You feel crashes, gear shifts and hard braking through the phone. Kerbs beat, gravel crunches and grass thuds. Smooth asphalt stays quiet until the car passes 90% of its top speed, when it starts to hum. Android phones vibrate. iPhones don’t let web pages vibrate, so they give light ticks under a thumb that is on a pedal. Turn this off with **Feel the car through the phone**.
+You feel crashes, gear shifts and hard braking through the phone. Kerbs beat, gravel crunches and grass thuds. Smooth asphalt stays quiet until the car passes 90% of its top speed, when it starts to hum. Android phones vibrate. iPhones don’t let web pages vibrate, so a browser there only gives light ticks, and only while a thumb moves on a pedal. For real vibration, use the iPhone app below. Turn all of it off with **Feel the car through the phone**.
+
+#### Full vibration on an iPhone
+
+`phone-app/` is a small app that shows the same wheel page full screen and vibrates when the page asks. It runs inside the free [Expo Go](https://apps.apple.com/app/expo-go/id982107779) app, so it doesn’t need Xcode. It is separate from the game, which still has nothing to install or build.
+
+1. Install Expo Go on the iPhone and sign in with a free Expo account.
+2. On the computer, sign in to the same account and start the app’s server:
+
+   ```sh
+   cd phone-app
+   npm install
+   npx expo login
+   EXPO_PUBLIC_WHEEL_URL=https://example.com/steering.html npm start
+   ```
+
+   `EXPO_PUBLIC_WHEEL_URL` is the wheel page to open. It has to be HTTPS and come from the same copy of the game as the computer runs. Without it, the app opens the live site.
+3. With the phone on the same Wi-Fi, open **Velocity Wheel** in Expo Go, or scan the QR code in the terminal with the Camera app. If the Wi-Fi keeps devices apart, run `npm start -- --tunnel` instead. That opens a public link to the app’s server until you stop it.
+4. Try the vibrations, then tap **Open steering wheel**. In the game, choose **Add steering wheel** and type its six-digit code on the phone.
+
+iOS plays no knocks in Low Power Mode. For vibration in silent mode, choose **Always Play** under Settings > Sounds & Haptics > Haptics.
 
 Your phone reconnects by itself next time. If it drops out, the pedals release after a quarter of a second. Time trials, Drift and AI races pause after one second. Multiplayer races keep running. Choose **Forget phone** on the card to remove it. Motion needs a secure (HTTPS) page. Without it, choose **Steer with buttons**.
 

@@ -1,6 +1,8 @@
 // Crashes, gear shifts, rough ground, hard braking and top speed, felt
-// through the phone and never heard. Android can vibrate from a web page. iPhones only
-// tick, under a finger on the wheel. See wheel-taptic.js.
+// through the phone and never heard. Android can vibrate from a web page.
+// iPhone browsers only tick, under a finger that moves. See wheel-taptic.js.
+// The iPhone app in phone-app can vibrate at any time, so there the page
+// names each moment and how strong it is, and the app plays it.
 import { spacing } from './wheel-taptic.js'
 
 const clamp = x => Math.min(1, Math.max(0, x))
@@ -26,11 +28,22 @@ const stripe = 2
 const frame = 16
 export const kerbBeat = speed => Math.min(400, Math.max(125, 1000 * stripe / Math.max(1, Math.abs(speed))))
 
+// How long the app takes over a hit. See phone-app/haptics.js.
+export const hitStrength = speed => clamp(speed / 14)
+export const hitLasts = strength => strength < .2 ? 180 : 430 + 80 * (1 + Math.round(5 * strength))
+
+// Null outside the app.
+export function appBridge(view = globalThis.window) {
+  const app = view?.ReactNativeWebView
+  return app ? (name, strength = 1) => app.postMessage(JSON.stringify({ type: 'feel', name, strength })) : null
+}
+
 export class Feel {
-  constructor(device = globalThis.navigator, taptic = null) {
+  constructor(device = globalThis.navigator, taptic = null, app = null) {
     this.device = device
-    this.taptic = taptic?.works ? taptic : null
-    this.vibrates = typeof device?.vibrate === 'function'
+    this.app = app
+    this.taptic = !app && taptic?.works ? taptic : null
+    this.vibrates = !app && typeof device?.vibrate === 'function'
     this.enabled = true
     this.busy = this.crash = this.next = this.nextKerb = this.nextStone = 0
   }
@@ -38,6 +51,7 @@ export class Feel {
   // Two beats for the brake tell it from the gas.
   tick(name) {
     if (!this.enabled) return
+    this.app?.(name === 'b' ? 'brakePress' : 'press')
     this.taptic?.ask(6, performance.now(), 160)
     if (this.vibrates) this.device.vibrate(name === 'b' ? [45, 45, 45] : name === 'g' || name === 'h' ? 45 : 60)
   }
@@ -46,8 +60,10 @@ export class Feel {
   hit(speed, now) {
     if (!this.enabled) return
     const pattern = hitPattern(speed), ticks = hitTicks(speed)
-    const lasts = this.taptic ? ticks * frame : pattern.reduce((a, b) => a + b)
+    const strength = hitStrength(speed)
+    const lasts = this.app ? hitLasts(strength) : this.taptic ? ticks * frame : pattern.reduce((a, b) => a + b)
     this.busy = this.crash = now + lasts + 120
+    this.app?.('hit', strength)
     // Wait longer than usual for a thumb that is holding still.
     this.taptic?.ask(ticks, now, lasts + 1500)
     if (this.vibrates) this.device.vibrate(pattern)
@@ -56,6 +72,7 @@ export class Feel {
   shift(now) {
     if (!this.enabled || now < this.crash) return
     this.busy = now + 260
+    this.app?.('shift')
     this.taptic?.ask(10, now, 240)
     if (this.vibrates) this.device.vibrate(100)
   }
@@ -71,36 +88,38 @@ export class Feel {
     if (kerb > 0) {
       if (now < this.nextKerb) return
       this.nextKerb = now + kerbBeat(speed)
-      return this.bump(4, 60, now)
+      return this.bump('kerb', 1, 4, 60, now)
     }
     if (rough + soft > 0) {
       if (now < this.nextStone) return
       const quick = clamp(Math.abs(speed) / 35), chance = Math.random()
       if (rough >= soft) {
         this.nextStone = now + (45 + 130 * chance) * (1.5 - quick) / (.5 + .5 * clamp(rough))
-        return this.bump(2 + Math.round(4 * Math.random() * rough), Math.round(35 + 50 * rough * Math.random()), now)
+        return this.bump('stone', rough * Math.random(), 2 + Math.round(4 * Math.random() * rough), Math.round(35 + 50 * rough * Math.random()), now)
       }
       this.nextStone = now + (170 + 160 * chance) * (1.4 - quick)
-      return this.bump(4, 45, now)
+      return this.bump('grass', 1, 4, 45, now)
     }
     if (now < this.next) return
     // Drag alone slows the F1 car hard, so this needs the pedal too.
     if (brake > .1 && slow > .4) {
       const braking = slowLevel(slow)
       this.next = now + 140
-      return this.bump(3 + Math.round(2 * braking), Math.round(50 + 40 * braking), now)
+      return this.bump('brake', braking, 3 + Math.round(2 * braking), Math.round(50 + 40 * braking), now)
     }
     if (pace < .9) return
     const level = flatOut(pace)
     this.next = now + 190 - 80 * level
-    this.bump(2, Math.round(25 + 20 * level), now)
+    this.bump('topSpeed', level, 2, Math.round(25 + 20 * level), now)
   }
-  bump(ticks, ms, now) {
+  bump(name, strength, ticks, ms, now) {
+    this.app?.(name, strength)
     // Drop what is left over, or the beats run into each other.
     this.taptic?.ask(ticks, now, ticks * frame + 8)
     if (this.vibrates) this.device.vibrate(ms)
   }
   stop() {
+    this.app?.('stop')
     this.taptic?.clear()
     if (this.vibrates) this.device.vibrate(0)
   }
