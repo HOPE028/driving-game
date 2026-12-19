@@ -38,7 +38,7 @@ const allowed = new Set([
     'monaco','monaco-scenery','monaco-city','monaco-crowd','monaco-harbour','monaco-audio',
     'graphics','monaco-max','monaco-textures','monaco-light','monaco-surfaces','monaco-portier','monaco-hills',
     'monaco-post','monaco-water','monaco-yachts','monaco-spectators','monaco-reflections',
-    'monaco-architecture','monaco-gardens',
+    'monaco-architecture','monaco-gardens','monaco-spray',
     'driving-line','driving-line-plan',
     'stages','stage-road','stage-gravel','aggregate','stage-landscape','stage-surfaces',
     'lamborghini-cabin','lamborghini-cluster','lamborghini-wheel',

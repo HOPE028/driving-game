@@ -7,6 +7,7 @@ import {portier,overlook} from './monaco-portier.js'
 import {hills} from './monaco-hills.js'
 import {cityCamera} from './monaco-post.js'
 import {harbourWater} from './monaco-water.js'
+import {tireSpray} from './monaco-spray.js'
 import {yacht,moorings} from './monaco-yachts.js'
 import {spectator,seatBanks,walkingMotion,footShadows} from './monaco-spectators.js'
 import {loadImages} from './monaco-textures.js'
@@ -292,5 +293,5 @@ export async function loadMaxMap(progress){
     return maps
   }
   return {tileSize,rail,spectator,seatBanks,walkingMotion,footShadows,createGardens,createArchitecture,
-    dress,lighting,balcony,yacht,moorings,harbourWater,cityCamera,textures}
+    dress,lighting,balcony,yacht,moorings,harbourWater,cityCamera,tireSpray,textures}
 }
