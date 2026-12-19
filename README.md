@@ -155,7 +155,7 @@ Once the lap clock starts, open **Pause → Watch replay**. After you finish a l
 
 **Lap times** in the garage or pause menu also lets you replay the clear or rainy personal best for the selected car and circuit when a complete ghost is available. These older recordings only contain position and heading, so the viewer estimates speed from the path and hides the gear and pedal readings.
 
-- **Trackside** pans and cuts between fixed cameras. Use the camera list or C to switch to Chase, High chase or Hood without losing your place.
+- **Trackside** usually holds each view for 5–7 seconds. It pans from the roadside, follows the car through tight bends and occasionally switches to a drone view for about 8 seconds. Use the camera list or C to switch to Chase, High chase or Hood without losing your place.
 - **Space** plays or pauses. Drag the timeline to pause at a corner, use −5s / +5s or ← / → to skip five seconds, or choose 0.25×, 0.5×, 1× or 2× speed.
 - **Esc** returns to the menu you opened. Your live run stays paused until you resume.
 
