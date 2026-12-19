@@ -222,12 +222,14 @@ export class Suspension {
     const frontMass = massKg*frontWeight, rearMass = massKg-frontMass
     const transfer = -massKg*(pose?.ax ?? this.followAx)*cgHeight/wheelbase
     const down = this.airborne ? 0 : pose?.downforce ?? 0
+    // Opening the F1 rear flap unloads the rear axle only.
+    const frontAero = Math.min(down, pose?.frontAero ?? .42*down)
     const direct = .40*transfer
     // Split vertical inertia the same way as brake dive. It reaches the
     // tires once through these reactions, separately from aerodynamic load.
     const gravity = G + .40*this.vertical
-    const f = this.front.step(dt, (transfer-direct + .42*down)/frontMass + .60*this.vertical)
-    const r = this.rear.step(dt, (direct-transfer + .58*down)/rearMass + .60*this.vertical)
+    const f = this.front.step(dt, (transfer-direct + frontAero)/frontMass + .60*this.vertical)
+    const r = this.rear.step(dt, (direct-transfer + (down-frontAero))/rearMass + .60*this.vertical)
     const front = Math.max(0,frontMass*(gravity+f) + direct)
     const rear = Math.max(0,rearMass*(gravity+r) - direct)
     // Positive lateral acceleration loads the right tires in a left turn.

@@ -167,11 +167,16 @@ export function mobileControls(onRotate) {
       }
       if (left || right) {
         input.steer = Number(left) - Number(right)
+        input.directWheel = input.analogSteer = false
         input.steerResponse = 1
       }
       if (center != null) {
         const steer = steering(angle, center)
-        if (!input.steer) input.steer = steer
+        if (!input.steer && steer) {
+          input.steer = steer
+          input.analogSteer = true
+          input.directWheel = false
+        }
         wheel.style.transform = 'rotate(' + Math.round(-steer * 90) + 'deg)'
       }
     },

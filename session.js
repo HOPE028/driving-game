@@ -55,10 +55,14 @@ export function samplePath(frames,ticks,totalTicks,out){
 
 // Only the path goes to LapRecords. Keep wheel and gauge samples in
 // memory for the current and previous solo laps, including skipped laps.
+export const formulaTelemetry=['frontSpinOffset','rearSpinOffset','rpm','aeroOpen','frontTemp','rearTemp']
+
 function appendSample(c,frames,telemetry){
   frames.push(Math.round(c.x*100),Math.round(c.z*100),Math.round(c.yaw*1000))
   const {speed,gear,throttle,brake,braking,steering,rearSteering,frontSpin,rearSpin}=c
-  telemetry.push({speed,gear,throttle,brake,braking,steering,rearSteering,frontSpin,rearSpin})
+  const sample={speed,gear,throttle,brake,braking,steering,rearSteering,frontSpin,rearSpin}
+  if(c.spec.openWheel)for(const key of formulaTelemetry)sample[key]=c[key]
+  telemetry.push(sample)
 }
 
 export function bestRecording(records,wet){

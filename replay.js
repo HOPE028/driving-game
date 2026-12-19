@@ -1,4 +1,4 @@
-import {samplePath,stepSize,cadence} from './session.js'
+import {samplePath,stepSize,cadence,formulaTelemetry} from './session.js'
 import {Suspension} from './suspension.js'
 import {RideMotion} from './motion.js'
 import {chaseDistance,drivingCamera} from './cameras.js'
@@ -53,6 +53,9 @@ export class Replay {
     p.speed=mix('speed')
     if(clip.telemetry){
       for(const key of ['frontSpin','rearSpin','steering','rearSteering','throttle','brake'])p[key]=mix(key)
+      if(p.spec.openWheel)for(const key of formulaTelemetry){
+        if(a[key]!=null&&b[key]!=null)p[key]=mix(key)
+      }
       p.gear=a.gear;p.braking=a.braking
     }else{
       const travel=mix('travel')

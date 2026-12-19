@@ -74,6 +74,9 @@
 }
 .hardware .hw-grid output { float: right; color: #fff; }
 .hardware .hw-grid input { margin: 4px 0 0; width: 100%; accent-color: #ff373b; }
+.hardware .hw-grid .hw-direct { display: flex; align-items: center; gap: 8px; min-height: 34px; color: inherit; cursor: pointer; }
+.hardware .hw-direct input { width: 16px; height: 16px; margin: 0; flex: none; }
+.hardware .hw-grid p { grid-column: 1 / -1; margin: 0; }
 .hardware .hw-restore, .hardware .hw-stop { justify-content: center; }
 .hardware .hw-restore { margin-top: 6px; }
 @media (max-width: 440px) {

@@ -1,6 +1,7 @@
 import { Suspension } from './suspension.js'
+import { FormulaTires, steerFormula } from './formula-physics.js'
 
-// A dynamic bicycle model. Integrate at a fixed 120 Hz, independently of rendering.
+// Integrate axle or individual tire forces at 120 Hz, independently of rendering.
 // World forward at zero yaw is -Z, with positive yaw and steering to the left.
 const G = 9.81
 const RPM = 30 / Math.PI
@@ -112,6 +113,7 @@ function tireTemp(temp, dt, speed, wet, load, fx, fy, side, slipSpeed) {
 export class Vehicle {
   constructor(spec, wheelCenters) {
     this.spec = spec
+    if (spec.openWheel) this.slicks = new FormulaTires()
     this.suspension = new Suspension(spec, wheelCenters)
     this.manual = false
     this.abs = this.tc = this.steeringAssist = true
@@ -127,6 +129,12 @@ export class Vehicle {
     this.kerbLoad = 0
     // Front right, front left, rear right, rear left. Null means clear tarmac.
     this.suspension.reset()
+    if (this.slicks) {
+      this.slicks.active = false
+      this.slicks.tread.fill(0)
+      this.slicks.slip.fill(0)
+      this.frontAero = this.frontSpinOffset = this.rearSpinOffset = 0
+    }
     this.tireContacts = this.suspension.contacts
     this.surfaceGrip = 1
     this.speed = this.forwardSpeed = this.steering = this.rearSteering = this.throttle = 0
@@ -141,7 +149,7 @@ export class Vehicle {
     this.drifting = this.braking = this.shifting = this.launching = false
     this.slideWindow = this.powerSlide = 0
     // Reset a run with pre-warmed tires, retaining the chosen driver aids.
-    this.frontTemp = this.rearTemp = mix(68, 48, this.wetness)
+    this.frontTemp = this.rearTemp = this.slicks ? mix(72, 55, this.wetness) : mix(68, 48, this.wetness)
     this.handbrakeRelief = this.frontLock = this.rearLock = this.wheelspin = 0
     this.absActive = this.tcActive = false
     this.gear = 1
@@ -177,19 +185,20 @@ export class Vehicle {
     // The throttle blip handles most of the rev match. The wheels supply
     // the remainder as the new clutch takes up. A dip during a limiter
     // cut doesn't create a fresh rev match if the driver downshifts again.
-    const current = this.limiterPhase >= 0 ? this.spec.redline : this.rpm
-    const jump = clamp(Math.min(targetRpm, this.spec.redline) - current, 0, this.spec.redline / 2)
+    const current = this.limiterPhase >= 0 ? Math.max(this.spec.redline, this.rpm) : this.rpm
+    const ceiling = this.spec.overrunRpm ?? this.spec.redline
+    const jump = clamp(Math.min(targetRpm, ceiling) - current, 0, this.spec.redline / 2)
     this.syncMomentum = direction < 0 ? Math.max(this.syncMomentum, this.spec.syncInertia * jump / RPM) : 0
     this.limiterPhase = -1
     if (!automatic) this.manual = true
     this.gear = next
-    // The limiter clips revs, never road speed. Allow upshifts through any
+    // Blip to redline before the clutch engages. Allow upshifts through any
     // intermediate gears that are still above the limiter.
     if (targetRpm >= this.spec.redline) this.rpm = this.spec.redline
     this.shifting = true
     this.shiftDuration = this.spec.shiftSeconds * (quickDown ? 0.5 : 1)
     this.shiftTime = this.shiftDuration
-    this.shiftCooldown = this.shiftTime + 0.22
+    this.shiftCooldown = this.shiftTime + (this.slicks ? .09 : .22)
     if (direction < 0) this.onDownshift?.(targetRpm)
     return true
   }
@@ -208,6 +217,13 @@ export class Vehicle {
     const powered = this.throttle > .2 && driven >= max - (holding ? 145 + .28*spinRpm : 15)
     if (this.shifting || this.handbrake > .2 || (road < max && !powered)) {
       this.limiterPhase = -1
+      return
+    }
+    // A fuel cut can't stop the driven wheels winding up the crank on a
+    // forced downshift. Let the clutch slip at the mechanical ceiling.
+    if (this.manual && this.gear > 0 && this.spec.overrunRpm && road > max) {
+      this.limiterPhase = 0
+      this.rpm = Math.min(road, this.spec.overrunRpm)
       return
     }
     // Count cycles in physics time. Slightly uneven pickup keeps the
@@ -236,8 +252,9 @@ export class Vehicle {
     // A firm first bite, then a progressive squeeze. Tapping S reaches
     // partial pressure. Pedals and triggers can hold it indefinitely.
     const request = clamp(this.gear < 0 ? accelerator : pedal)
-    const pressure = request * (1 + .12 * (1 - request))
-    this.brake = follow(this.brake, pressure, pressure > this.brake ? 17 : 24, dt)
+    const pressure = this.slicks ? request : request * (1 + .12 * (1 - request))
+    const rate = this.slicks ? (pressure > this.brake ? 26 : 38) : (pressure > this.brake ? 17 : 24)
+    this.brake = follow(this.brake, pressure, rate, dt)
     if (!request && this.brake < .005) this.brake = 0
     this.braking = request > 0 || lever > 0
     const gas = request ? 0 : this.gear < 0 ? pedal * 0.55 : accelerator
@@ -254,8 +271,12 @@ export class Vehicle {
     if (!this.manual && this.gear > 0 && !this.shiftCooldown && !this.drifting && !lever && this.powerSlide < .1) {
       // Returning to AT while coasting must also recover from a forced downshift.
       const up = gas ? s.redline * (0.60 + 0.38 * gas) : s.redline
-      const down = s.redline * (0.45 + 0.4 * gas + 0.20 * request)
-      if (this.roadRpm(this.gear) > up) this.shift(1, true)
+      const down = s.redline * (this.slicks
+        ? .50 + Math.max(.34 * gas, .42 * request)
+        : .45 + .4 * gas + .20 * request)
+      // Include rolling slip in the shift point, but don't chase a burnout.
+      const shaft = this.forwardSpeed + (this.slicks?.active ? Math.min(.09 * this.speed, this.rearExcess) : 0)
+      if (Math.abs(shaft) * this.rpmPerMps(this.gear) > up) this.shift(1, true)
       else if (this.gear > 1 && this.roadRpm(this.gear - 1) < down) this.shift(-1, true)
     }
     // Clutch slip on launch and rev matching during a shift.
@@ -265,18 +286,19 @@ export class Vehicle {
     // shaft catches up. Keep the GT-R's boost-building launch control.
     const takeup = s.torqueCurve ? .84 + .16*clamp(road / s.launchRpm) : 1
     const launch = this.gear === 1 ? s.launchRpm * takeup : s.idleRpm + 750
-    const spinRpm = this.wheelspin * rpmRate
+    const spinRpm = (this.slicks?.active ? this.rearExcess : this.wheelspin) * rpmRate
     const rpm = clamp(Math.max(road + spinRpm, mix(s.idleRpm, launch, this.throttle)), s.idleRpm, s.redline)
     const matchRate = this.shifting ? 17 * s.shiftSeconds / this.shiftDuration : 48
     this.rpm = follow(this.rpm, rpm, matchRate, dt)
     this.updateLimiter(dt, road, spinRpm)
     // A single dry clutch interrupts drive more distinctly than a DCT.
-    const interruption = s.transmission === 'ISR' || s.transmission === 'MT' ? 1 : s.transmission === 'PDK' ? .46 : .75
+    const interruption = this.slicks ? .21 : s.transmission === 'ISR' || s.transmission === 'MT' ? 1 : s.transmission === 'PDK' ? .46 : .75
     const clutch = 1 - interruption * Math.sin(Math.PI * this.shiftTime / this.shiftDuration)
     // Let taller gears reach the cut under load. Feather torque on pickup
     // so a low gear cannot push past its road-speed limit in a single tick.
     const pickup = this.limiterPhase >= 0 ? 75 : 15
-    const cut = this.limiterCut ? 0 : clamp((s.redline - road) / pickup) * clamp((s.topSpeedKph - this.speed * 3.6) / .5)
+    const driven = this.slicks?.active ? road + spinRpm : road
+    const cut = this.limiterCut ? 0 : clamp((s.redline - driven) / pickup) * clamp((s.topSpeedKph - this.speed * 3.6) / .5)
     const gearing = rpmRate / RPM
     const drive = this.braking ? 0 : this.throttle * clutch * cut * (1 - this.handbrake) * (1 - this.damage * .22)
     const powered = engineTorque(s, this.rpm) * drive * s.drivetrainEfficiency
@@ -302,7 +324,7 @@ export class Vehicle {
     }
     // Under power the cut briefly reverses torque before combustion
     // resumes. Above the gear's speed range keep the forced shift slipping.
-    const closed = this.limiterCut && road <= s.redline && spinRpm < 145 ? 1 : 1 - this.throttle
+    const closed = this.limiterCut && (this.rpm > s.redline || (road <= s.redline && spinRpm < 145)) ? 1 : 1 - this.throttle
     const overrun = this.forwardSpeed * this.gear > 0
       ? (drag * clutch + impulse / dt) * coupled * closed / s.drivetrainEfficiency
       : 0
@@ -310,7 +332,7 @@ export class Vehicle {
     // during a cut. Reflect the driveline inertia to the tread and add
     // the four wheels' estimated equivalent mass. Tire limits still apply.
     const rotatingMass = wheelMass + s.syncInertia * gearing * gearing
-    const carry = this.limiterCut && !this.braking ? rotatingMass * spinDecay * this.wheelspin : 0
+    const carry = this.limiterCut && !this.braking && !this.slicks?.active ? rotatingMass * spinDecay * this.wheelspin : 0
     return (powered - overrun) * gearing + carry
   }
 
@@ -423,7 +445,8 @@ export class Vehicle {
   }
 
   // TimeTrial resolves barriers and resamples the road between these steps.
-  stepPlanar(dt, { throttle = 0, brake = 0, steer = 0, steerResponse, handbrake = 0 }, grip = 1, grade = 0) {
+  stepPlanar(dt, { throttle = 0, brake = 0, steer = 0, steerResponse = 1, handbrake = 0,
+    analogSteer = false, directWheel = false }, grip = 1, grade = 0) {
     const s = this.spec
     const m = s.massKg
     const a = s.wheelbase * (1 - s.frontWeight)
@@ -437,15 +460,19 @@ export class Vehicle {
     this.surfaceGrip = grip
 
     // Load transfer, aerodynamic loads and road condition.
-    const aero = 0.5 * 1.225 * s.frontalArea * this.speed ** 2
+    const area = 0.5 * 1.225 * s.frontalArea
+    const aero = area * this.speed ** 2
     // Open active aero on a full-throttle straight and restore wing load
     // before a turn or under braking. Figures are maximum downforce.
     if (s.aeroRelief) {
       const straight = clamp(1 - Math.abs(this.ay) / 4 - Math.abs(steer))
       const open = this.braking ? 0 : straight * clamp((this.throttle - .7) / .3) * clamp((this.speed - 20) / 10)
-      this.aeroOpen = follow(this.aeroOpen, open, 11, dt)
+      const flap = this.slicks ? +(open > .92 && u > 38 && !this.wetness && Math.abs(this.driftAngle) < .03) : open
+      this.aeroOpen = follow(this.aeroOpen, flap, this.slicks && !flap ? 34 : 11, dt)
     }
-    this.downforce = s.downforceCoefficient * aero * (1 - this.aeroOpen * (s.aeroRelief ?? 0))
+    const fullLoad = s.downforceCoefficient * (this.slicks ? area * u * u : aero)
+    this.downforce = fullLoad * (1 - this.aeroOpen * (s.aeroRelief ?? 0))
+    if (this.slicks) this.frontAero = .42 * fullLoad
     const wet = clamp(this.wetness)
     const waterGrip = 1 - wet * (0.21 + 0.1 * clamp(this.speed / 70))
     const condition = waterGrip * (1 - this.damage * 0.1)
@@ -460,7 +487,16 @@ export class Vehicle {
     const loose = soft * fast
     this.updateSlide(dt, steer, throttle, brake, handbrake, grip)
     const spin = clamp(this.wheelspin / maxWheelspin) * clamp((1 - grip) / 0.45) * (1 - .54 * loose)
-    this.steer(dt, steer, u, v, traction * (1 - spinGripLoss * spin), soft, loose, steerResponse)
+    // Keep the shared loose-surface, reverse and deliberate drift handling.
+    // Re-seed wheel speeds from the road on return to the circuit.
+    const circuit = this.slicks && !soft && this.gear > 0 && !this.powerSlide &&
+      !this.slideWindow && this.handbrake < .001 && !this.suspension.airborne
+    if (this.slicks && !circuit) this.slicks.active = false
+    if (this.slicks && directWheel) {
+      this.stick = steer
+      this.steering = s.steeringLock * steer
+    } else if (circuit) steerFormula(this, dt, steer, u, v, traction, steerResponse, analogSteer)
+    else this.steer(dt, steer, u, v, traction * (1 - spinGripLoss * spin), soft, loose, steerResponse)
     const drag = (s.dragCoefficient - this.aeroOpen * (s.dragRelief ?? 0)) * aero / Math.max(this.speed, 0.1)
     if (this.suspension.airborne) {
       // Only air drag acts in XZ. Steering assist damps the rotation left
@@ -468,6 +504,10 @@ export class Vehicle {
       if (this.steeringAssist) this.yawRate *= Math.exp(-2.6*dt)
       this.freeWheels(dt, engineForce)
       this.integrate(dt, sin, cos, -drag * u / m, -drag * v / m, 0)
+      return
+    }
+    if (circuit) {
+      this.slicks.step(this, dt, u, v, engineForce, condition, grip, drag, grade)
       return
     }
     const weight = m * G

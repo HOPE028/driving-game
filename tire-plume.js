@@ -93,7 +93,7 @@ export class TirePlume {
       const stage = surface === 'dirt' || surface === 'snow'
       const dirt = surface === 'gravel' || surface === 'dirt', grass = surface === 'grass'
       const loose = dirt || surface === 'snow'
-      const slip = front ? car.frontSlip : car.rearSlip
+      const slip = car.slicks?.active ? car.slicks.slip[i] : front ? car.frontSlip : car.rearSlip
       const kind = wet ? 'mist' : stage ? surface : dirt ? 'sand' : grass ? 'grass' : 'smoke'
       const smoke = kind === 'smoke'
       // Null patches are common on clear asphalt. Normal force tells us
@@ -123,7 +123,7 @@ export class TirePlume {
       if (smoke) {
         // Rear slip can saturate early in a powered slide. Sideslip
         // separates a shallow slide from a full drift even then.
-        const slide = front ? 1 : .3 + .7*clamp((Math.abs(car.driftAngle) - .09)/.4)
+        const slide = front || car.slicks?.active ? 1 : .3 + .7*clamp((Math.abs(car.driftAngle) - .09)/.4)
         const target = clamp((slip - .15)/.85) * slide * clamp((speed - 1)/5)
         const current = this.smoke[i]
         const response = 1 - Math.exp(-dt*(target > current ? 5 : 9))

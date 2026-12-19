@@ -36,9 +36,11 @@ export async function fleetAudioTest(page) {
     }
     const buffer = await render
     const signal = buffer.getChannelData(0)
+    const right = buffer.getChannelData(1)
     const db = x => +(20 * Math.log10(x)).toFixed(2)
     return notes.map(({ id, cockpit, hz }, i) => {
-      const samples = signal.subarray((i + .5) * rate, (i + 1) * rate)
+      const start = (i + .5) * rate
+      const samples = signal.subarray(start, (i + 1) * rate)
       function tone(frequency) {
         const w = 2 * Math.PI * frequency / rate
         let re = 0, im = 0
@@ -58,7 +60,16 @@ export async function fleetAudioTest(page) {
       if (!(peak <= .861 && prominenceDb > 8 && rmsDb > -24)) throw Error(id + ' bad mix at ' + hz + ' Hz')
       if (i % 2 && rmsDb < notes[i - 1].rmsDb + 2) throw Error(id + ' lost top-end level')
       notes[i].rmsDb = rmsDb
-      return { id, cockpit, hz, rmsDb, peakDb: db(peak), prominenceDb }
+      // A loud mono exhaust alone can mask the loss of open-air sound.
+      // Compare stereo ambience as well as overall level at matched RPM.
+      if (id === 'f1') {
+        let side = 0
+        for (let j = 0; j < samples.length; j++) side += ((samples[j] - right[start + j]) / 2) ** 2
+        const sideDb = notes[i].sideDb = db(Math.sqrt(side / samples.length))
+        if (cockpit && !(Math.abs(rmsDb - notes[i-2].rmsDb) < 1.5 && Math.abs(sideDb - notes[i-2].sideDb) < 3))
+          throw Error('F1 cockpit lost open-air sound at ' + hz + ' Hz')
+      }
+      return { ...notes[i], peakDb: db(peak), prominenceDb }
     })
   })
 }

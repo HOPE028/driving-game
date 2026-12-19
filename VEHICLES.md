@@ -34,13 +34,14 @@ After adding cars, run `node --test tests/garage-stats.test.js` to check all fiv
 - [MotorTrend's 2006 road test](https://www.motortrend.com/reviews/2006-mitsubishi-evolution-ix-vs-subaru-wrx-sti-comparison-test-review) supplies the STI's 58/42 weight balance. The center differential starts at 41% front torque and can send up to 50% forward as the rear tires run out of grip. The game models automatic operation. The suspension is softer than the GT-R's and the spinning rear tires retain a little more cornering force on gravel. Deliberate first-gear drift launches trade some rear thrust for wheelspin while retaining AWD.
 - The Raptor uses the [SuperCab dimensions](https://www.caranddriver.com/reviews/a15097031/2017-ford-f-150-raptor-supercab-test-review/), [front and rear tracks](https://www.f150hub.com/trucks/2nd-gen-raptor.html) and Car and Driver's 5,696 lb (2,584 kg) test weight. Its twin-turbo V6 reaches 510 lb-ft at 3,500 rpm. The [10R80 ratios](https://www.blueovaltrucks.com/tech-articles/ford-10r80-10-speed-automatic-transmission/) drive [4.10 axles and 315/70 R17 tires](https://www.fordservicecontent.com/Ford_Content/Catalog/owner_information/2017-Ford-F-150-Raptor-Supplement-version-1_su_EN-US-EN-US_10_2016.pdf#page=8). At full throttle the 107 mph governor intervenes in sixth. Manual shifts can reach tenth.
 - The Raptor approximates automatic four-wheel drive with an estimated 31–50% front torque share. Other estimates include a 56% front weight bias, 0.425 m rolling radius and 6,000 rpm limiter. The truck has softer springs, less paved braking grip and more lateral grip from spinning tires on gravel. Speed-sensitive steering requests less lateral acceleration to help the long wheelbase through loose turns.
-- The generic 2022 Formula 1 car combines a 1.6 L turbo V6 with up to 120 kW of electric assist. Velocity estimates the torque curve, eight gear ratios, downforce and slick tire grip. The stiff suspension limits body roll and the quick steering rack lets the driver turn through the Monaco hairpin without changing grip on the wheel.
+- The generic 2022 Formula 1 car combines a 1.6 L turbo V6 with up to 120 kW of electric assist. Velocity estimates the torque curve, eight gear ratios, downforce and slick tire grip. The steering rack uses partial Ackermann geometry, so the inside front tire turns more sharply. The wheel layout takes inspiration from the [Mercedes steering wheel guide](https://www.mercedesamgf1.com/news/how-does-an-f1-steering-wheel-work). It uses the original model’s three rotaries and an original display layout.
+- On paved circuits, the single-seater computes slip, spin and combined braking and cornering forces at each tire. A limited-slip differential couples the rear wheels. As the driver eases off the brakes, [brake migration](https://www.mercedesamgf1.com/news/insight-hitting-the-brakes-in-monza) shifts some of the pressure rearward. The model estimates [downforce](https://www.mercedesamgf1.com/news/feature-downforce-in-formula-one-explained) from forward speed squared. Opening the flap reduces drag and rear load. The game uses straight-line throttle, speed and dry conditions to trigger it, with no race-specific activation zones. The car shares the fleet’s handling model in reverse, on loose surfaces and during handbrake slides. These are tuning estimates for the game.
 
 On stages that support tire fitment, the STI uses winter tires on snow (1.06 times the stage grip). The Raptor's all-terrain tires use 1.12 on dirt and 1.10 on snow. These are game estimates. The multipliers leave paved circuits and their gravel traps unchanged.
 
 The game interpolates estimated torque curves through published peaks. Wheel speed uses gear, transfer and axle ratios with a loaded tire radius. Thrust tapers at each speed target, using 352 km/h for the two open-ended ratings. Dry grip, brake balance, losses, shift timing, aero transitions and steering angles are tuning estimates. The two Lamborghinis and the Porsche steer the rear wheels opposite the fronts at low speeds and in phase at high speeds.
 
-Each tire samples the surface. Grip, temperature, combined braking and cornering forces resolve per axle. Only driven axles receive propulsion or engine drag. AWD apportions torque according to remaining grip. The model omits individual differential internals and factory torque-vectoring maps.
+Each tire samples the surface. Temperature resolves per axle. The road cars also resolve combined braking and cornering forces per axle. Only driven axles receive propulsion or engine drag. AWD apportions torque according to remaining grip. The model omits individual differential internals and factory torque-vectoring maps.
 
 ## Sound references
 
@@ -52,6 +53,8 @@ The game synthesizes its own pressure pulses, intake, transmission and shift tra
 | [Countach at 1:53](https://www.youtube.com/watch?v=K7qn0gwVOTA&t=113s) | Broad low growl, narrower bark at high rpm, pause and snap on shifts |
 | [Aventador SVJ at 4:54](https://www.youtube.com/watch?v=rLK_Yey4atk&t=294s) | Strong low pulse and a rougher edge under load |
 | [GT3 RS at 0:08](https://www.youtube.com/watch?v=fIPjrLCjQwE&t=8s) | Raspy flat-six building to a bright howl with quick PDK drops |
+
+The F1 cockpit retains the turbo, intake, tires and wind in stereo. A 7.2 kHz low-pass filter and 5% output gain reduction simulate a small amount of helmet attenuation. The chase camera uses an 8.5 kHz filter.
 
 The STI and Raptor use original synthesized profiles. A delay between the STI's two banks groups the flat-four pulses into pairs. The truck's V6 has a lower intake resonance and less transmission whine. Both profiles respond to boost and throttle lift.
 
@@ -68,7 +71,7 @@ The STI and Raptor use original synthesized profiles. A delay between the STI's 
 | Silvia S13 Drift | Custom tune | 3.79 / 10.98 |
 | Impreza WRX STI | See mph figures below | 4.76 / 19.83 |
 | F-150 Raptor SuperCab | See mph figures below | 5.25 / above governor |
-| Formula 1 | Game estimates | 2.74 / 5.02 |
+| Formula 1 | Game estimates | 2.66 / 4.88 |
 
 MotorTrend measured 4.5 s to 60 mph and 12.1 s to 100 mph for the STI. The simulation takes 4.52 s and 11.92 s respectively. Its 60–0 mph stop takes 33.0 m on dry asphalt, close to the measured 108 ft (32.9 m), and 42.8 m on gravel.
 

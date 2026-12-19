@@ -203,7 +203,7 @@ export const CARS = [
     length: 5.32, width: 2, height: 1.07, wheelbase: 3.58, trackWidth: 1.635,
     massKg: 798, frontWeight: .455, cgHeight: .31, yawInertia: 1580,
     horsepower: 975, powerRpm: 11000, torqueNm: 659, torqueRpm: [9200, 9200],
-    redline: 12500, idleRpm: 3500, launchRpm: 7800,
+    redline: 12500, overrunRpm: 15000, idleRpm: 3500, launchRpm: 7800,
     torqueCurve: [[3500, 170], [6500, 366], [9200, 534.5], [11000, 527], [12500, 446]],
     motor: {powerKw: 120, torqueNm: 175},
     gearRatios: [3.75, 2.80, 2.28, 1.93, 1.66, 1.46, 1.307, 1.17],
@@ -212,7 +212,7 @@ export const CARS = [
     drivetrainEfficiency: .91, engineBrakeNm: 62, syncInertia: .021,
     topSpeedKph: 342, dragCoefficient: .91, frontalArea: 1.46, downforceCoefficient: 3.60,
     aeroRelief: .21, dragRelief: .14,
-    tireMu: 1.61, brakeMu: 1.70, brakeForceG: 4.50, brakeBias: .57,
+    tireMu: 1.61, brakeMu: 1.70, brakeForceG: 4.80, brakeBias: .57,
     steeringLock: .50, steeringRatio: 4.2, looseCornering: 9.8,
   },
 ]

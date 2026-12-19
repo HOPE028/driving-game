@@ -98,7 +98,7 @@ The model has short rear doors and a 3.41 m wheelbase at the scale of the 2017 S
 
 [Formula 1 2022 Car](https://sketchfab.com/3d-models/formula-1-2022-car-65dcd974798f4f03be5cdf4f79e228d8) by [Luis Adrian V.](https://sketchfab.com/luis.adrian.designs3D) (credited in the file as luis.adrian.villagrana), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The unchanged [models/f1.glb](models/f1.glb) comes from the [Objaverse mirror](https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-122/65dcd974798f4f03be5cdf4f79e228d8.glb). Its SHA-256 is `3bc57199b9aeb0befb979de610167aec28069816011822eaa0d14b009762bba7`.
 
-The [runtime rig](supplied-f1.js) converts the single-seater to metres and separates the original tires, wheel covers, deflectors, steering wheel, gloves and body panels for animation and damage. Velocity adds finishes, markings, a helmeted driver, mirrors, lights and digital instruments. This is a generic 2022 single-seater. No team, championship or manufacturer endorsement is implied.
+The [runtime rig](supplied-f1.js) converts the single-seater to metres and separates the original tires, wheel covers, deflectors, steering wheel, gloves and body panels for animation and damage. Velocity adds finishes, markings, a helmeted driver, mirrors, lights and digital instruments. The [wheel finish](formula-wheel.js) adds carbon weave, dial scales, button markings, a live display and shift lights. The runtime rig repositions the wheel and gloves and adds fabric textures to the hands and sleeves. This is a generic 2022 single-seater. No team, championship or manufacturer endorsement is implied.
 
 ## In-car songs
 

@@ -5,13 +5,14 @@ import * as T from 'three'
 import {mergeGeometries} from './vendor/utils/BufferGeometryUtils.js'
 import {mirrorUV} from './optics.js'
 import {sections} from './raptor-mesh.js'
+import {wheelFinish,instruments,fabric} from './formula-wheel.js'
 
 const finishes={
   Paint:[0xe7182c,.24,.57], Composite:[0x22242c,.45,.27], Metal:[0x78808c,.35,.72],
   Mirror:[0xdbe3f3,.10,.94], Brake:[0xde0714,.26,.18], Halo:[0x1d1f24,.34,.29],
   Wing:[0xffffff,.35,.28], Wheel:[0x343844,.4,.49], Nut:[0xc8a16e,.27,.63],
   Tire:[0x222329,.79,.03], Sidewall:[0xffffff,.78,.03], Stripe:[0xffc942,.51,.17],
-  Control:[0xffffff,.56,.11], Gloves:[0x343945,.86,.06], Sleeves:[0x252933,.83,.05]
+  Control:[0xffffff,.56,.11], Gloves:[0xffffff,.94,0], Sleeves:[0xffffff,.93,0]
 }
 
 function artwork(width,height,draw){
@@ -107,46 +108,28 @@ function lettering(){
     c.fillStyle='#f8fcff'
     c.fillText('VELOCITY',123,113,586)
   })
-  return {Sidewall,Wing}
+  return {Sidewall,Wing,Gloves:fabric(false),Sleeves:fabric(true)}
 }
 
 // The front of the imported steering wheel carries a small live dash.
 export function formulaDisplay(model,spec){
-  const map=model.getObjectByName('Steer_Control').material.map
+  const update=instruments(model.getObjectByName('Steer_Control').material.emissiveMap,spec)
   const sleeves=model.getObjectByName('Interior_Sleeves').geometry
   const p=sleeves.attributes.position.setUsage(T.DynamicDrawUsage),rest=p.array.slice()
   const [cx,cy]=model.userData.steering
-  const ctx=map.image.getContext('2d')
-  ctx.textAlign='center'
-  let next=0,lastGear,lastSteer
+  let lastSteer
   return (car,cockpit)=>{
     // Keep the shoulders in the seat while the cuffs follow the gloves.
     if(lastSteer!==car.steering){
       lastSteer=car.steering
       for(let i=0;i<p.count;i++){
         const x=rest[i*3]-cx,y=rest[i*3+1]-cy
-        const a=-car.steering*spec.steeringRatio*T.MathUtils.smoothstep(rest[i*3+2],-.12,.20)
+        const a=-car.steering*spec.steeringRatio*T.MathUtils.smoothstep(rest[i*3+2],-.12,.135)
         p.setXY(i,cx+x*Math.cos(a)-y*Math.sin(a),cy+x*Math.sin(a)+y*Math.cos(a))
       }
       p.needsUpdate=true
     }
-    if(!cockpit)return
-    const time=performance.now()
-    if(time<next&&lastGear===car.gear)return
-    next=time+50;lastGear=car.gear
-    ctx.fillStyle='#11151b';ctx.fillRect(0,0,512,320)
-    ctx.fillStyle='#03070c';ctx.fillRect(120,70,272,147)
-    for(let i=0;i<13;i++){
-      ctx.fillStyle=car.rpm/spec.redline>.55+i*.035?i<5?'#22f792':i<10?'#ff3635':'#42d7ff':'#34404c'
-      ctx.fillRect(128+i*20,49,15,12)
-    }
-    ctx.fillStyle='#ffe243';ctx.font='900 114px Arial'
-    ctx.fillText(car.gear<0?'R':car.gear,197,188)
-    ctx.fillStyle='#f1f7fb';ctx.font='bold 61px Arial'
-    ctx.fillText(Math.round(car.speed*3.6),316,157)
-    ctx.fillStyle='#a1fcff';ctx.font='bold 21px Arial'
-    ctx.fillText('KM/H',316,191)
-    map.needsUpdate=true
+    if(cockpit)update(car)
   }
 }
 
@@ -203,8 +186,6 @@ function driver(model){
 
 export function prepareFormula(scene,spec){
   const model=new T.Group(),groups=new Map(),maps=lettering()
-  maps.Control=artwork(512,320,c=>{c.fillStyle='#15191e';c.fillRect(0,0,512,320)})
-  maps.Control.generateMipmaps=false;maps.Control.minFilter=T.LinearFilter
   // Remove the small yaw in the export. Raw X points forward and Z down.
   const source=i=>scene.getObjectByName('Object_'+i).geometry.rotateZ(.01714).translate(0,-.034,0)
   const axle=spec.wheelbase/18.688
@@ -223,7 +204,7 @@ export function prepareFormula(scene,spec){
   add('Steer_Gloves',source(5))
   add('Steer_Control',source(12))
   add('Body_Halo',source(6))
-  model.userData.steering=[-.007,.591,.27,.045]
+  model.userData.steering=[0,.591,.205,.045]
   for(const i of [7,8])partition(i,(_,box)=>{
     // The front wing endplates are just as wide as the center locks.
     if(box.max.x<8 && (box.min.y>4.62||box.max.y< -4.62))return corner(box)+'_Nut'
@@ -279,15 +260,28 @@ export function prepareFormula(scene,spec){
         diffuseColor *= texture2D(map,wingUV);
       `)
     }
-    if(maps[role]){
+    if(role==='Control')wheelFinish(material)
+    if(maps[role]||role==='Control'){
       const p=g.attributes.position,uv=new T.BufferAttribute(new Float32Array(2*p.count),2)
       for(let i=0;i<p.count;i++){
         const x=p.getX(i),y=p.getY(i),z=p.getZ(i)
         if(role==='Wing')uv.setXY(i,.5-x/1.06,(y-.856)/.113)
-        if(role==='Control')uv.setXY(i,.5-(x+.007)/.28,.5+(y-.591)/.15)
+        if(role==='Control')uv.setXY(i,.5-(x+.007)/.30,.5+(y-.591+Math.max(0,z-.267)*.6)/.16)
+        if(role==='Gloves')uv.setXY(i,Math.abs(x+.007)/.22,.5+(y-.591+.35*(z-.27))/.20)
+        if(role==='Sleeves')uv.setXY(i,Math.abs(x)/.22,(z+.16)/.39)
         if(role==='Sidewall')uv.setXY(i,.5-z*wheel.side/.72,.5+y/.72)
       }
       g.setAttribute('uv',uv)
+    }
+    // Centre the imported wheel on the seat and bring it within reach.
+    // Carry the gloves and cuffs with it, leaving both shoulders fixed.
+    if(part==='Steer')g.translate(.007,0,-.065)
+    if(role==='Sleeves'){
+      const p=g.attributes.position
+      for(let i=0;i<p.count;i++){
+        const z=p.getZ(i),f=T.MathUtils.smoothstep(z,-.12,.20)
+        p.setXYZ(i,p.getX(i)+.007*f,p.getY(i),z-.065*f)
+      }
     }
     // The small front deflectors steer with the hub but never spin.
     const parent=wheel?(role==='Composite'?wheel.hub:wheel.rim):model

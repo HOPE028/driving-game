@@ -122,6 +122,7 @@ export class Hardware {
     for (const key of analog) {
       input[key] = value(pad, mapping[key], key === 'steer' ? mapping.deadzone : .025)
     }
+    if (mapping.directWheel === true) input.directWheel = true
     input.lookBehind = value(pad, mapping.lookBehind, 0) > .5
     for (const key of commands) {
       const pressed = value(pad, mapping[key], 0) > .5
@@ -161,6 +162,17 @@ export class Hardware {
       key, axes: [...this.pad.axes], buttons: this.pad.buttons.map(buttonValue),
     }
     this.instruct()
+  }
+
+  setDirectWheel(enabled) {
+    this.mapping.directWheel = enabled
+    save(this.profile, this.mapping)
+  }
+
+  restoreDefaults() {
+    this.mapping = defaults(this.standard)
+    save(this.profile, this.mapping)
+    this.cancel()
   }
 
   commit() {
@@ -204,6 +216,7 @@ export class Hardware {
     this.grid.hidden = false
     this.slider.value = Math.round(this.mapping.deadzone * 100)
     this.percent.textContent = this.slider.value + '%'
+    this.directWheel.checked = this.mapping.directWheel === true
     this.hint.textContent = 'Center the wheel and release the pedals before selecting a control to bind.'
     for (const item of this.grid.querySelectorAll('[data-bind]')) {
       const choices = this.mapping[item.dataset.bind] || []
@@ -253,7 +266,12 @@ export class Hardware {
           <label>Steering dead zone <output></output>
             <input type="range" min="0" max="30" step="1" aria-label="Steering dead zone">
           </label>
+          <label class="hw-direct">
+            <input type="checkbox" aria-describedby="directWheelHelp">
+            Direct F1 wheel steering
+          </label>
           <button type="button" class="hw-restore">Restore defaults</button>
+          <p id="directWheelHelp">Your wheel controls the F1 car’s full steering range at any speed. You catch slides yourself.</p>
         </div>
       </details>`)
     const picker = el.querySelector('select')
@@ -271,18 +289,16 @@ export class Hardware {
     for (const button of this.grid.querySelectorAll('[data-bind]')) {
       button.onclick = () => this.bind(button.dataset.bind)
     }
-    this.slider = el.querySelector('input')
+    this.slider = el.querySelector('input[type=range]')
     this.percent = el.querySelector('output')
     this.slider.oninput = () => {
       this.mapping.deadzone = Number(this.slider.value) / 100
       this.percent.textContent = this.slider.value + '%'
       save(this.profile, this.mapping)
     }
-    el.querySelector('.hw-restore').onclick = () => {
-      this.mapping = defaults(this.standard)
-      save(this.profile, this.mapping)
-      this.cancel()
-    }
+    this.directWheel = el.querySelector('.hw-direct input')
+    this.directWheel.onchange = () => this.setDirectWheel(this.directWheel.checked)
+    el.querySelector('.hw-restore').onclick = () => this.restoreDefaults()
     const details = el.querySelector('details')
     details.open = !this.standard && !this.mapping.throttle?.length
     details.ontoggle = () => { if (!details.open && this.recording) this.cancel() }

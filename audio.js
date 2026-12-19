@@ -445,7 +445,7 @@ export class MotorAudio {
     source.buffer = this.pops[Math.floor(Math.random() * this.pops.length)]
     source.playbackRate.value = 1.1 - .14 * strength + .07 * random()
     const level = ctx.createGain()
-    level.gain.value = strength * (cockpit ? .81 : 1.16)
+    level.gain.value = strength * (cockpit && this.profile !== voices.f1 ? .81 : 1.16)
     source.connect(level)
     level.connect(this.channels.engine)
     releaseOnEnd(source, level)
@@ -507,11 +507,15 @@ export class MotorAudio {
     const responseTime = limiting ? .005 : profile ? (shifting ? .009 : .023) : .033
     const idle = (1 - rev) ** 6
     const jitter = idle * (.013 * Math.sin(t * 12) + .009 * random())
-    const exterior = cockpit ? .62 : 1
+    // The F1 driver's helmet softens the top end slightly. Keep the open
+    // intake, turbo, tire and wind sounds, even in the driver's view.
+    const openCockpit = cockpit && car.spec.openWheel
+    const enclosed = cockpit && !openCockpit
+    const exterior = enclosed ? .62 : openCockpit ? .95 : 1
     this.speakers.update(cockpit)
-    track(this.cabin.frequency, cockpit ? 2250 : 8500, t, .055)
-    track(this.v6Outside.gain, cockpit ? 0 : 1, t)
-    track(this.v6Inside.gain, cockpit ? 1 : 0, t)
+    track(this.cabin.frequency, enclosed ? 2250 : openCockpit ? 7200 : 8500, t, .055)
+    track(this.v6Outside.gain, enclosed ? 0 : 1, t)
+    track(this.v6Inside.gain, enclosed ? 1 : 0, t)
     const roll = clamp(speed / 14)
     const pull = load * (.34 + .66*rev)
     // Build exhaust and intake level through the upper half of the rev
@@ -528,41 +532,42 @@ export class MotorAudio {
     const drive = 1 + (cut ? 0 : .5*roar)
     // Recover part of the rise after compression so the compressor
     // doesn't push the tires and gear changes under the engine.
-    track(this.output.gain, trim * (1 + (cockpit ? .32 : .47)*roar), t, .023)
+    const level = openCockpit ? .95 * trim : trim
+    track(this.output.gain, level * (1 + (enclosed ? .32 : .47)*roar), t, .023)
     // Four-stroke engines fire each cylinder once per two revolutions.
     const firingHz = rpm * (profile?.cylinders.length ?? 6) / 120
-    const presence = profile ? firingHz * (cockpit ? 1 : 1.27) : cockpit ? firingHz : 1270
+    const presence = profile ? firingHz * (enclosed ? 1 : 1.27) : enclosed ? firingHz : 1270
     track(this.presence.frequency, presence, t, .055)
-    track(this.presence.gain, (cockpit ? 2 : profile ? 4 : 6) * top, t, .03)
+    track(this.presence.gain, (enclosed ? 2 : profile ? 4 : 6) * top, t, .03)
     track(this.engine.source.playbackRate, rpm / 3600 + jitter, t, limiting ? .005 : .016)
     const edge = limiting ? (cut ? -230 : 490) : 0
     const exhaust = 200*rev + 1100*pull + 460*rise + 210*overrun + edge
-    track(this.engine.tone.frequency, 320 + exterior*exhaust + (cockpit ? 0 : 820)*roar, t, responseTime)
+    track(this.engine.tone.frequency, 320 + exterior*exhaust + (enclosed ? 0 : 820)*roar, t, responseTime)
     const pressure = .23 + rev*.23 + load*.67 + .10*overrun
     track(this.engine.gain, drive * limit * pressure * (1 + .77*rise), t, responseTime)
 
     // Fade the continuous white-noise loops out inside the car. Leave
     // boost release, tire slip and surface sounds tied to driving events.
     track(this.intake.tone.frequency, 290 + rev*(profile?.intake ?? 700), t)
-    const airflow = cockpit ? 0 : .065*rev + pull*(profile ? .43 : .68)
+    const airflow = enclosed ? 0 : .065*rev + pull*(profile ? .43 : .68)
     track(this.intake.gain, drive * airflow * (1 + .51*rise) * (cut ? .37 : 1), t, responseTime)
     track(this.resonance.tone.frequency, 88 + 47*rev, t)
-    track(this.resonance.gain, cockpit ? 0 : (.33 + .6*pull + .22*rev + .14*overrun) * (cut ? .36 : 1), t, responseTime)
+    track(this.resonance.gain, enclosed ? 0 : (.33 + .6*pull + .22*rev + .14*overrun) * (cut ? .36 : 1), t, responseTime)
     track(this.gears.source.frequency, gear < 0 ? 190 + speed*57 : rpm*(profile?.whine ?? .234), t)
     track(this.gears.gain, roll * (gear < 0 ? .022 : .002 + .003*load), t)
     track(this.spool.tone.frequency, 900 + 2220 * this.boost, t)
-    track(this.spool.gain, cockpit ? 0 : this.boost * (profile?.turbo ? .16 : .095), t)
+    track(this.spool.gain, enclosed ? 0 : this.boost * (profile?.turbo ? .16 : .095), t)
     track(this.vent.tone.frequency, 870 + 2150 * this.boost, t, .058)
     track(this.vent.gain, relief * (profile?.turbo ? .42 : .22) * exterior, t, .055)
 
     const loose = this.surfaces.update(car, t)
-    this.rain.update(car.wetness, speed, cockpit, t)
+    this.rain.update(car.wetness, speed, enclosed, t)
     const airspeed = clamp(speed/70)
     track(this.rush.tone.frequency, 290 + 930 * airspeed * exterior, t, .1)
-    track(this.rush.gain, cockpit ? 0 : .39 * airspeed ** 1.25, t, .1)
+    track(this.rush.gain, enclosed ? 0 : .39 * airspeed ** 1.25, t, .1)
     track(this.road.tone.frequency, 260 + 540 * airspeed + 620 * car.wetness, t)
     const contact = car.suspension?.airborne ? 0 : roll
-    track(this.road.gain, cockpit ? 0 : contact * (.22 + .23*airspeed) * grip, t)
+    track(this.road.gain, enclosed ? 0 : contact * (.22 + .23*airspeed) * grip, t)
 
     const dry = 1 - .65 * car.wetness
     this.updateTires(car, t, contact * (1 - .98*loose) * dry * exterior, airspeed)

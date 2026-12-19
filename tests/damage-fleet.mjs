@@ -22,11 +22,14 @@ globalThis.createImageBitmap=async()=>({width:1,height:1})
 globalThis.Path2D=class {lineTo(){} closePath(){}}
 const gradient=()=>({addColorStop:noop})
 const pixels=()=>({data:new Uint8ClampedArray(0)})
-globalThis.document={createElement:()=>({getContext:()=>new Proxy({
-  createLinearGradient:gradient,createRadialGradient:gradient,createImageData:pixels,getImageData:pixels,
-  measureText:text=>({width:8*text.length})
-},{get:(obj,key)=>obj[key]??noop})})}
-globalThis.Path2D=class{lineTo(){} closePath(){}}
+globalThis.document={createElement(){
+  return {getContext(){
+    return new Proxy({
+      canvas:this,createLinearGradient:gradient,createRadialGradient:gradient,createImageData:pixels,getImageData:pixels,
+      measureText:text=>({width:8*text.length})
+    },{get:(obj,key)=>obj[key]??noop})
+  }}
+}}
 const {loadVehicle}=await import('../vehicle-view.js')
 const {carplay}=await import('../carplay.js')
 const {Driving}=await import('../driving.js')
@@ -140,7 +143,7 @@ test('F1 cockpit keeps the wheels visible, steers the gloves and updates the das
   t.after(()=>view.dispose())
   const part=name=>view.model.getObjectByName(name)
   const car=new Vehicle(spec,view.wheelCenters),track=layoutFor('monaco')
-  const control=part('Steer_Control'),dash=control.material.map
+  const control=part('Steer_Control'),dash=control.material.emissiveMap
   const helmet=part('Body_DriverHelmet'),halo=part('Body_Halo')
   const visible=mesh=>{
     const items=new Set()
@@ -152,20 +155,22 @@ test('F1 cockpit keeps the wheels visible, steers the gloves and updates the das
   view.pose(car,null,track)
   assert.ok(visible(control)&&visible(part('Steer_Gloves'))&&!visible(helmet))
   assert.ok(halo.material.transparent&&!halo.material.depthWrite)
-  const version=dash.version
+  const version=dash.version,face=control.material.map.version
   const sleeve=part('Interior_Sleeves').geometry.attributes.position
   const rest=sleeve.array.slice()
-  Object.assign(car,{steering:.17,frontSpin:.46,rpm:10000,gear:4,speed:54})
+  Object.assign(car,{steering:.17,frontSpin:.46,frontSpinOffset:.06,rpm:10000,gear:4,speed:54})
   view.pose(car,null,track)
   assert.ok(dash.version>version)
+  assert.equal(control.material.map.version,face)
   assert.notDeepEqual(sleeve.array,rest)
   assert.equal(control.parent,part('Steer_Gloves').parent)
   assert.equal(control.parent.rotation.z,-car.steering*spec.steeringRatio)
   for(const side of ['FL','FR']){
     const hub=part('Hub'+side),rim=part('Wheel'+side)
     assert.ok(visible(hub)&&visible(rim))
-    assert.equal(hub.rotation.y,car.steering)
-    assert.equal(rim.rotation.x,car.frontSpin)
+    const inside=side==='FL'
+    assert.ok(inside ? hub.rotation.y>car.steering : hub.rotation.y<car.steering)
+    assert.equal(rim.rotation.x,car.frontSpin+(inside?-1:1)*car.frontSpinOffset)
     assert.equal(part('Wheel'+side+'_Composite').parent,hub)
   }
   view.cockpit(false)

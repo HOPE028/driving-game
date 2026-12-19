@@ -7,6 +7,7 @@ import {TimeTrial,stepSize,bestRecording} from '../session.js'
 import {layoutFor} from '../layout.js'
 import {Replay} from '../replay.js'
 import {drivingCamera} from '../cameras.js'
+import {RenderPose,wheelSpin} from '../motion.js'
 
 const track=layoutFor('tsukuba')
 const gas={throttle:1}
@@ -65,6 +66,33 @@ for(const spec of CARS)test(spec.id+' can switch views, seek and replay without 
   advance(run,21)
   assert.equal(run.frames.length,41*3)
   assert.equal(run.telemetry.length,41)
+})
+
+test('F1 replays retain the four wheel rotations and live dash through a partial final sample',()=>{
+  const spec=CARS.find(s=>s.id==='f1'),car=new Vehicle(spec),run=new TimeTrial(car,track)
+  advance(run,480)
+  const corner={brake:.3,steer:.8}
+  advance(run,36,corner)
+  const pose=new RenderPose(car)
+  const start=run.telemetry.at(-1)
+  advance(run,9,corner)
+  const clip=run.recording(),player=new Replay(clip,spec,undefined,track)
+  player.seek(clip.duration-4.5*stepSize)
+  pose.sample(car,car.suspension,.5)
+  for(const key of ['frontSpinOffset','rearSpinOffset','rpm','aeroOpen','frontTemp','rearTemp']){
+    close(player.pose[key],(start[key]+car[key])/2)
+  }
+  assert.ok(car.frontSpinOffset>0 && car.rearSpinOffset>0)
+  for(let i=0;i<4;i++)close(wheelSpin(player.pose,i),wheelSpin(pose.car,i))
+  player.seek(clip.duration)
+  close(wheelSpin(player.pose,0),car.frontSpin+car.frontSpinOffset)
+  close(wheelSpin(player.pose,1),car.frontSpin-car.frontSpinOffset)
+  close(wheelSpin(player.pose,2),car.rearSpin+car.rearSpinOffset)
+  close(wheelSpin(player.pose,3),car.rearSpin-car.rearSpinOffset)
+
+  const saved=new Replay({...clip,telemetry:undefined},spec,undefined,track)
+  saved.seek(clip.duration)
+  for(let i=0;i<4;i++)close(wheelSpin(saved.pose,i),saved.pose.frontSpin)
 })
 
 test('seeking a saved Eifelring ghost places every camera above the road at crests and dips',()=>{

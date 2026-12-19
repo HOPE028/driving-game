@@ -143,6 +143,33 @@ test('wheel calibration saves inverted steering and a shared pedal axis', t => {
   assert.deepEqual(saved.poll(), { steer: 1, throttle: 0, brake: 1, handbrake: 0, lookBehind: false })
 })
 
+test('direct F1 steering follows the calibrated device and resets with its bindings', t => {
+  const { pad, hw, devices } = fixture(t, false)
+  assert.equal(hw.poll().directWheel, undefined)
+  hw.setDirectWheel(true)
+  hw.bind('steer')
+  for (const value of [.8, -.9, 0]) {
+    pad.axes[2] = value
+    assert.equal(hw.poll().directWheel, undefined)
+  }
+  pad.axes[2] = .8 * .51 // Half travel after the wheel's 2% dead zone.
+  const saved = new Hardware(null, () => {})
+  const input = saved.poll()
+  assert.equal(input.directWheel, true)
+  assert.ok(Math.abs(input.steer - .5) < 1e-10)
+
+  devices[1] = { ...pad, id: 'Other wheel' }
+  assert.equal(saved.poll().directWheel, undefined)
+  devices[1] = pad
+  assert.equal(saved.poll().directWheel, true)
+  saved.setDirectWheel(false)
+  assert.equal(new Hardware(null, () => {}).poll().directWheel, undefined)
+  saved.setDirectWheel(true)
+  saved.restoreDefaults()
+  assert.equal(new Hardware(null, () => {}).poll().directWheel, undefined)
+  assert.equal(saved.poll().steer, 0)
+})
+
 test('standalone pedals resting at +1 stay neutral and rebinding avoids duplicate commands', t => {
   const { pad, hw, actions } = fixture(t)
   pad.axes[3] = 1

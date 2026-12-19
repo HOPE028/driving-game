@@ -8,6 +8,8 @@ import {stiDisplay} from './sti-instruments.js'
 import {raptorDisplay} from './raptor-display.js'
 import {prepareRaptor} from './supplied-raptor.js'
 import {prepareFormula,formulaDisplay,formulaLivery} from './supplied-f1.js'
+import {formulaWheelAngle} from './formula-physics.js'
+import {wheelSpin} from './motion.js'
 import {prepareSTI} from './supplied-sti.js'
 import {prepareS13} from './supplied-s13.js'
 import {silviaCabin} from './silvia-cabin.js'
@@ -370,9 +372,11 @@ export async function loadVehicle(spec,mirrorMap,data,cabinData) {
         // Camber gain tucks the top of the outside wheel in compression.
         // Apply tire deflection vertically above the spinning wheel group.
         const camber=suspension?T.MathUtils.clamp(suspension.travel[i]*.58,-.019,.032):0
-        hub.rotation.set(0,i<2?car.steering:(car.rearSteering??0),i%2?camber:-camber,'YXZ')
+        const steer=i<2?car.steering:(car.rearSteering??0)
+        const angle=spec.openWheel&&i<2?formulaWheelAngle(spec,steer,i):steer
+        hub.rotation.set(0,angle,i%2?camber:-camber,'YXZ')
         hub.scale.y=suspension?1+suspension.flex[i]/rest:1
-        rim.rotation.x=i<2?car.frontSpin:car.rearSpin
+        rim.rotation.x=wheelSpin(car,i)
       }
       steeringColumn.rotation.z=-car.steering*(spec.steeringRatio??9.8)
       if(driver)driver.rotation.set(0,car.steering*.65,car.steering*.085)

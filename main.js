@@ -907,6 +907,8 @@ function ticks(pad){
     brake:Math.max(pad.brake,pressed('KeyS','ArrowDown')),
     handbrake:Math.max(pad.handbrake,+held.has('Space')),
     steer:keyboard||pad.steer,
+    analogSteer:!keyboard&&!!hardware.pad,
+    directWheel:!keyboard&&pad.directWheel,
     steerResponse:keyboard?prefs.steeringSensitivity/100:1,
   }
   mobile?.apply(input)

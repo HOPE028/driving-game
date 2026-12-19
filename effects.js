@@ -278,10 +278,12 @@ export function tireEffects(scene){
     update(car,track){
       wake.sync()
       const c=Math.cos(car.yaw),s=Math.sin(car.yaw)
+      const slicks=car.slicks?.active
       for(let i=0;i<4;i++){
-        const front=i<2, slip=front?car.frontSlip:car.rearSlip
-        const sliding=car.speed>2&&(slip>.34||(!front&&car.drifting))
+        const front=i<2, slip=slicks?car.slicks.slip[i]:front?car.frontSlip:car.rearSlip
+        const sliding=car.speed>2&&(slip>.34||(!slicks&&!front&&car.drifting))
         const prev=last[i], contact=car.tireContacts[i]
+        if(slicks&&!car.suspension.normal[i]){prev.active=false;continue}
         const sand=contact?.surface==='gravel'
         // Desert circuits keep their own long-lived, terrain-fitted prints.
         if(contact?.soil||(sand&&track?.gravelBed)){prev.active=false;continue}

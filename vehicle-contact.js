@@ -136,6 +136,9 @@ export function resolveContact(a, b) {
   b.x += nx * push * mb
   b.z += nz * push * mb
   for (const car of [a, b]) {
+    // The impulse already includes wheel mass. Rebase the tire speeds
+    // so the old wheel momentum cannot drive the cars back together.
+    if (normal && car.slicks) car.slicks.active = false
     car.speed = Math.hypot(car.vx, car.vz)
     car.forwardSpeed = -car.vx * Math.sin(car.yaw) - car.vz * Math.cos(car.yaw)
   }

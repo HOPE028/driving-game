@@ -42,7 +42,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23ff313b' d='M1 21L8 3h6L7 21zm9 0 7-18h6l-7 18z'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css?v=tips1">
 <link rel="stylesheet" href="car-menu.css?v=gallery1">
-<link rel="stylesheet" href="controls.css?v=combined1">
+<link rel="stylesheet" href="controls.css?v=formula2">
 <link rel="stylesheet" href="race-menu.css?v=combined1">
 <link rel="stylesheet" href="tracks.css?v=monaco2">
 <link rel="stylesheet" href="replay.css?v=combined1">
@@ -54,7 +54,7 @@
 <script type="importmap">
 {"imports":{
   "three":"./vendor/three.module.min.js",
-  "./mobile.js":"./mobile.js?v=settings1",
+  "./mobile.js":"./mobile.js?v=formula2",
   "./standings.js":"./standings.js?v=circuits1",
   "./rival-motion.js":"./rival-motion.js?v=combined1",
   "./race.js":"./race.js?v=mesa1",
@@ -64,7 +64,7 @@
   "./race-link.js":"./race-link.js?v=rivals2",
   "./multiplayer.js":"./multiplayer.js?v=combined1",
   "./wet-weather.js":"./wet-weather.js?v=monaco2",
-  "./cars.js":"./cars.js?v=formula1",
+  "./cars.js":"./cars.js?v=formula2",
   "./car-menu.js":"./car-menu.js?v=gallery1",
   "./garage-stats.js":"./garage-stats.js?v=garage1",
   "./lamborghini-cabin.js":"./lamborghini-cabin.js?v=carplay10",
@@ -75,11 +75,13 @@
   "./shadow-ground.js":"./shadow-ground.js?v=shadows1",
   "./shadow-profile.js":"./shadow-profile.js?v=shadows1",
   "./vehicle-shadow.js":"./vehicle-shadow.js?v=mesa1",
-  "./vehicle-view.js":"./vehicle-view.js?v=carplay10",
+  "./vehicle-view.js":"./vehicle-view.js?v=formula2",
   "./silvia-cabin.js":"./silvia-cabin.js?v=silvia3",
   "./silvia-cluster.js":"./silvia-cluster.js?v=silvia3",
   "./silvia-loading.js":"./silvia-loading.js?v=silvia3",
-  "./supplied-f1.js":"./supplied-f1.js?v=formula1",
+  "./formula-physics.js":"./formula-physics.js?v=formula2",
+  "./formula-wheel.js":"./formula-wheel.js?v=formula2",
+  "./supplied-f1.js":"./supplied-f1.js?v=formula2",
   "./supplied-raptor.js":"./supplied-raptor.js?v=raptor1",
   "./raptor-wheels.js":"./raptor-wheels.js?v=raptor1",
   "./raptor-mesh.js":"./raptor-mesh.js?v=raptor1",
@@ -92,17 +94,17 @@
   "./optics.js":"./optics.js?v=mesa1",
   "./scenery.js":"./scenery.js?v=monaco1",
   "./circuit.js":"./circuit.js?v=monaco2",
-  "./effects.js":"./effects.js?v=monaco1",
+  "./effects.js":"./effects.js?v=formula2",
   "./surface-audio.js":"./surface-audio.js?v=mesa1",
   "./impact-audio.js":"./impact-audio.js?v=mixer1",
   "./lobby-music.js":"./lobby-music.js?v=mixer1",
   "./rain-audio.js":"./rain-audio.js?v=mixer1",
-  "./audio.js":"./audio.js?v=carplay10",
-  "./suspension.js":"./suspension.js?v=mesa1",
-  "./motion.js":"./motion.js?v=mesa1",
-  "./tire-plume.js":"./tire-plume.js?v=stages3",
-  "./physics.js":"./physics.js?v=mesa1",
-  "./session.js":"./session.js?v=mesa1",
+  "./audio.js":"./audio.js?v=formula2",
+  "./suspension.js":"./suspension.js?v=formula2",
+  "./motion.js":"./motion.js?v=formula2",
+  "./tire-plume.js":"./tire-plume.js?v=formula2",
+  "./physics.js":"./physics.js?v=formula2",
+  "./session.js":"./session.js?v=formula2",
   "./drift-layout.js":"./drift-layout.js?v=drift3",
   "./drift-scenery.js":"./drift-scenery.js?v=drift1",
   "./driving.js":"./driving.js?v=mesa1",
@@ -118,7 +120,7 @@
   "./track-menu.js":"./track-menu.js?v=monaco1",
   "./lap-records.js":"./lap-records.js?v=circuits1",
   "./layout.js":"./layout.js?v=mesa1",
-  "./controls.js":"./controls.js?v=combined1",
+  "./controls.js":"./controls.js?v=formula2",
   "./camera-controls.js":"./camera-controls.js?v=look2",
   "./surface-detail.js":"./surface-detail.js?v=combined1",
   "./model-loading.js":"./model-loading.js?v=combined1",
@@ -129,7 +131,7 @@
   "./driving-line.js":"./driving-line.js?v=stages3",
   "./driving-line-plan.js":"./driving-line-plan.js?v=stages2",
   "./race-contact.js":"./race-contact.js?v=rivals2",
-  "./vehicle-contact.js":"./vehicle-contact.js?v=damage1",
+  "./vehicle-contact.js":"./vehicle-contact.js?v=formula2",
   "./monaco-max.js":"./monaco-max.js?v=monaco2",
   "./monaco-light.js":"./monaco-light.js?v=monaco2",
   "./monaco-architecture.js":"./monaco-architecture.js?v=monaco2",
@@ -142,13 +144,13 @@
   "./monaco-audio.js":"./monaco-audio.js?v=monaco1",
   "./eifel.js":"./eifel.js?v=monaco1",
   "./eifel-scenery.js":"./eifel-scenery.js?v=combined1",
-  "./ai-drivers.js":"./ai-drivers.js?v=mesa1",
+  "./ai-drivers.js":"./ai-drivers.js?v=formula2",
   "./ai-race.js":"./ai-race.js?v=rivals2",
-  "./ai-view.js":"./ai-view.js?v=mesa1",
+  "./ai-view.js":"./ai-view.js?v=formula2",
   "./cameras.js":"./cameras.js?v=mesa1",
   "./observation-wheel.js":"./observation-wheel.js?v=combined1",
   "./replay-controls.js":"./replay-controls.js?v=drift1",
-  "./replay.js":"./replay.js?v=mesa1",
+  "./replay.js":"./replay.js?v=formula2",
   "./terraces.js":"./terraces.js?v=combined1",
   "./trackside.js":"./trackside.js?v=drone1",
   "./vegetation.js":"./vegetation.js?v=combined1",
@@ -744,8 +746,7 @@
   <p id="rotateHint">Turn your device sideways to play. If the screen stays upright, turn off rotation lock.</p>
   <button id="landscapeButton" class="primary">Go landscape</button>
 </dialog>
-<script type="module" src="main.js?v=carplay10"></script>
-<script type="module" src="main.js?v=tips1"></script>
+<script type="module" src="main.js?v=formula2"></script>
 <script type="module">
 // Keep the optional module out of local, LAN and preview builds.
 if (location.origin === 'https://hope028.github.io' &&

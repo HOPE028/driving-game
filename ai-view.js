@@ -2,7 +2,8 @@ import * as T from 'three'
 import {contactShadow,ghostFinish,placeOnRoad} from './vehicle-view.js'
 import {createShadowProfile} from './shadow-profile.js'
 import {sunShadow,rivalSunStrength} from './vehicle-shadow.js'
-import {RenderPose} from './motion.js'
+import {RenderPose,wheelSpin} from './motion.js'
+import {formulaWheelAngle} from './formula-physics.js'
 import {ghostOpacity} from './race-contact.js'
 
 // Keep the selected car's bodywork, glazing, lamps and wheels without six
@@ -190,7 +191,9 @@ export class AIView{
       for(let i=0;i<4;i++){
         const wheel=tires[i]
         wheel.position.y=this.wheels[i].center.y+ride.hub[i]
-        wheel.rotation.set(i<2?car.frontSpin:car.rearSpin,i<2?car.steering:car.rearSteering,this.wheels[i].camber,'YZX')
+        const steer=i<2?car.steering:car.rearSteering
+        const angle=this.spec.openWheel&&i<2?formulaWheelAngle(this.spec,steer,i):steer
+        wheel.rotation.set(wheelSpin(car,i),angle,this.wheels[i].camber,'YZX')
       }
     }
     this.mirror(false)

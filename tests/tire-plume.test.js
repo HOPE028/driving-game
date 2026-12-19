@@ -171,6 +171,21 @@ test('faster sand passes produce larger and longer-lived trails', () => {
   }
 })
 
+test('only the slipping F1 slick emits smoke until the car switches back to axle slip', () => {
+  const car = new Vehicle(CARS.find(spec => spec.id === 'f1')), plume = new TirePlume()
+  car.speed = 30
+  car.vz = -car.speed
+  car.frontSlip = 1
+  car.slicks.active = true
+  car.slicks.slip[1] = 1
+  for (let i = 0; i < 30; i++) plume.step(car, dt)
+  assert.deepEqual(plume.emitting, [null, 'smoke', null, null])
+  assert.ok(plume.count > 0 && plume.particles.slice(0, plume.count).every(p => p.x < 0))
+  car.slicks.active = false
+  plume.step(car, dt)
+  assert.deepEqual(plume.emitting, ['smoke', 'smoke', null, null])
+})
+
 test('handbrake slides make lingering smoke in the dry and spray in the wet', () => {
   for (const wet of [0, 1]) {
     const { car, advance } = rolling(85)

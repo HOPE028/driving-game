@@ -114,7 +114,7 @@ class Driver{
     trial.setDamageEnabled(player.damageEnabled)
     grid(trial,seat)
     trial.running=true
-    this.input={throttle:0,steer:0,brake:0}
+    this.input={throttle:0,steer:0,brake:0,analogSteer:true}
     this.plan=speedPlan(route,car,skill,corner,brake)
     this.finish=null
     this.side=0

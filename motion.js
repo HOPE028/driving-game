@@ -65,10 +65,19 @@ export class RideMotion {
   }
 }
 
+// FR, FL, RR, RL. The right slick's displacement from the axle mean
+// is the left slick's displacement in the opposite direction.
+export function wheelSpin(car, i) {
+  const spin = i < 2 ? car.frontSpin : car.rearSpin
+  const offset = i < 2 ? car.frontSpinOffset : car.rearSpinOffset
+  return spin + (i % 2 ? -1 : 1) * (offset ?? 0)
+}
+
 // Interpolate the previous and current fixed ticks, including the camera
 // arm. Local yaw and wheel spin are continuous, even across the finish line.
 // Discrete state (gear, lamps, surface, etc.) stays on the live simulation.
 const vehicleFields = ['x','z','yaw','steering','rearSteering','frontSpin','rearSpin']
+const formulaFields = [...vehicleFields,'frontSpinOffset','rearSpinOffset']
 const bodyFields = ['pitch','roll','heave']
 const viewFields = [...bodyFields,'jolt','followYaw','turn','glance','insetX','insetZ','speedBlend']
 const wheelFields = ['hub','travel','flex']
@@ -77,6 +86,7 @@ const terrainFields = ['baseY','grade','nx','nz']
 export class RenderPose {
   constructor(car, ride = car.suspension) {
     // AI cars have suspension motion but no camera arm.
+    this.vehicleFields = car.spec.openWheel ? formulaFields : vehicleFields
     this.fields = ride === car.suspension ? bodyFields : viewFields
     this.car = Object.create(car)
     this.ride = Object.create(ride)
@@ -91,7 +101,7 @@ export class RenderPose {
   }
 
   capture(car, ride = car.suspension) {
-    for (const field of vehicleFields) this.previous[field] = car[field]
+    for (const field of this.vehicleFields) this.previous[field] = car[field]
     for (const field of this.fields) this.previous[field] = ride[field]
     for (const k of wheelFields) this.previous[k].set(car.suspension[k])
     for (const k of flightFields) this.previous[k] = car.suspension[k]
@@ -100,7 +110,7 @@ export class RenderPose {
 
   sample(car, ride, t) {
     const p = this.previous
-    for (const k of vehicleFields) this.car[k] = p[k] + (car[k] - p[k]) * t
+    for (const k of this.vehicleFields) this.car[k] = p[k] + (car[k] - p[k]) * t
     for (const k of this.fields) this.ride[k] = p[k] + (ride[k] - p[k]) * t
     // Keep the tires on the same clock as the sprung body. Never write
     // interpolated hub positions or road heights into the simulation.
