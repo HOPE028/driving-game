@@ -56,7 +56,7 @@ function begin(scene,b,helpers){
   const spray=b.track.surface?null:tireSpray(scene,b.textures.stucco,false,title)
   let light,seconds=0
   return {
-    sky:b.textures.sky,camera,spray,
+    sky:b.textures.sky,camera,spray,selectTrees:gardens.selectTrees,
     finish(){
       b.map.build(scene,b,tools,sites)
       b.sites?.plant()

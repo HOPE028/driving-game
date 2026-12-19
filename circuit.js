@@ -651,7 +651,7 @@ export function createCircuit(scene,id='tsukuba',variant=null) {
   for(const [key,mesh] of Object.entries(meshes)){
     if(map || key!=='quay')shareColors(mesh);
   }
-  const removeCulling=cullScenery(scene,Object.values(meshes));
+  const removeCulling=cullScenery(scene,Object.values(meshes),streets?.selectTrees);
   const gravelBed=track.surface||id==='bahrain' ? movingGravel(scene,track,batches.detail,shadowGround) : null;
   return {...track,...weather,mapDetail:map?'max':'performance',streets,gravelBed,occluders:batches.occluders,shadowGround,sunDirection:batches.sun,dispose(){
     removeCulling();

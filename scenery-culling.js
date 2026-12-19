@@ -65,7 +65,7 @@ function visibleGroups({data,count},planes,groups,pool){
 
 // Install after weather. Its nested reflection render finishes before we
 // select the main view, so mirror and screen can share the same geometry.
-export function cullScenery(scene,roots){
+export function cullScenery(scene,roots,selectInstances){
   const batches=[],selected=[],frustum=new Frustum(),matrix=new Matrix4()
   for(const root of roots)root?.traverse(mesh=>{
     const {geometry:g,material}=mesh
@@ -81,6 +81,7 @@ export function cullScenery(scene,roots){
   function select(renderer,active,camera,target){
     before.call(this,renderer,active,camera,target)
     frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+    selectInstances?.(frustum)
     for(const batch of batches){
       const {mesh,blocks,groups,pool,materials}=batch
       if(!mesh.layers.test(camera.layers)||!crossesBoundary(frustum.planes,mesh.geometry.boundingSphere))continue
@@ -106,6 +107,7 @@ export function cullScenery(scene,roots){
     // A longer-lived observer may have wrapped a hook after the circuit
     // loaded. Release the old meshes without removing that observer.
     batches.length=selected.length=0
+    selectInstances=undefined
     if(scene.onBeforeRender===select)scene.onBeforeRender=before
     if(scene.onAfterRender===restore)scene.onAfterRender=after
   }

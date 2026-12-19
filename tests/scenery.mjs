@@ -67,6 +67,7 @@ export async function sceneryTest(page,{city=false}={}){
       const gl=renderer.getContext(),info=renderer.info
       const {render}=renderer,autoReset=info.autoReset
       const pairs=window.sceneryPairs
+      const entireGrove={intersectsSphere:()=>true}
       let full,water,mirrored,time=10000
       Object.defineProperty(performance,'now',{configurable:true,value:()=>time})
       info.autoReset=false
@@ -97,6 +98,7 @@ export async function sceneryTest(page,{city=false}={}){
         if(renderer.getRenderTarget()===rear.target)mirrored=true
         if(full)scene.onBeforeRender=function(...args){
           before.apply(this,args)
+          if(scene===world.scene)track.streets?.selectTrees?.(entireGrove)
           scene.traverse(o=>{
             if(pairs.has(o.geometry)&&Array.isArray(o.material))
               o.geometry.groups=[{start:0,count:o.geometry.index.count,materialIndex:0}]
@@ -162,6 +164,9 @@ export async function sceneryTest(page,{city=false}={}){
           game.ride.followYaw=car.yaw
           game.pose.capture(car,game.ride)
           game.step(0,{})
+          // A teleport changes the camera at the end of the first step.
+          // Select the plants surrounding the new eye before comparing.
+          if(track.streets?.selectTrees)game.step(0,{})
           // The full city mirror samples the preceding main view's wet
           // reflection. Prime that texture at this pose for both draws.
           if(track.mapDetail==='max')draw(true,rain)

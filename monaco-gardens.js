@@ -272,7 +272,7 @@ function plant(kind,level,randomSequence,flora){
 export function createGardens(scene,b,{point,block,randomSequence},flora){
   const random=randomSequence(7911),clock={value:0},sunTrees=[]
   const names=flora?.names??['Date palms','Feather palms','Holm oaks','Italian cypresses','Geraniums']
-  const beds=names.map(name=>({name,items:[]}))
+  const beds=names.map(name=>({name,items:[],layers:[]}))
   const material=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})
   if(flora)material.defines={LEAF_TWIG:1}
   material.onBeforeCompile=shader=>{
@@ -378,89 +378,115 @@ export function createGardens(scene,b,{point,block,randomSequence},flora){
     }
   }
 
-  // A single city-wide box forced the GPU to draw every leaf behind the
-  // driver. Split the instances into short street sections, sharing one
-  // geometry per species and level. The mirrors cull the same cells from
-  // their own camera. Only repack the two cells a moving boundary touches.
-  const cells=[],geometrySet=[],changed=new Set()
-  function repack({mesh,items,level}){
-    mesh.count=0
+  // Keep independent, low-detail crowns for the sun, wet asphalt and
+  // paint. Those cameras can see behind the driver and far beyond a bend.
+  function shadowCells(items,geometry){
+    const span=flora?112:180,groups=new Map()
     for(const item of items){
-      if(level!==item.level)continue
-      mesh.setMatrixAt(mesh.count,item.matrix)
-      mesh.setColorAt(mesh.count++,item.color)
+      const m=item.matrix.elements
+      const key=Math.floor(m[12]/span)+4096*Math.floor(m[14]/span)
+      if(!groups.has(key))groups.set(key,[])
+      groups.get(key).push(item)
     }
-    mesh.visible=mesh.count>0
-    if(!mesh.visible)return
-    replacePrefix(mesh.instanceMatrix,mesh.count)
-    replacePrefix(mesh.instanceColor,mesh.count)
-    mesh.computeBoundingSphere()
+    for(const cluster of groups.values()){
+      const shadow=new T.InstancedMesh(geometry,material,cluster.length)
+      cluster.forEach(({matrix},j)=>shadow.setMatrixAt(j,matrix))
+      shadow.computeBoundingSphere()
+      sunTrees.push(shadow)
+    }
   }
+
+  function bounds(sphere,geometry,matrix){
+    sphere.copy(geometry.boundingSphere).applyMatrix4(matrix)
+    // The shader projects the wind onto the local axes, then transforms
+    // it back to the world. Both operations scale the displacement.
+    sphere.radius+=.04+.16*matrix.getMaxScaleOnAxis()**2
+    return sphere
+  }
+
+  // Batch by species and level. Keep a stable sorting centre spanning
+  // every planting site, even when a mirror sees a different subset.
   function finish(){
-    for(const [kind,{name,items}] of beds.entries()){
+    const sphere=new T.Sphere()
+    for(const [kind,{name,items,layers}] of beds.entries()){
       if(!items.length)continue
       for(let level=0;level<(!flora&&kind===4?2:3);level++){
         const geometry=plant(kind,level,randomSequence,flora)
-        geometrySet.push(geometry)
-        const span=(flora?[37,67,112]:[25,70,180])[level],groups=new Map()
-        for(const item of items){
-          const m=item.matrix.elements
-          const key=Math.floor(m[12]/span)+4096*Math.floor(m[14]/span)
-          if(!groups.has(key))groups.set(key,[])
-          groups.get(key).push(item)
-        }
-        for(const cluster of groups.values()){
-          const mesh=new T.InstancedMesh(geometry,material,cluster.length)
-          mesh.name=(flora?.prefix??'Monaco')+' · '+name
-          mesh.matrixAutoUpdate=false
-          mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
-          const cell={mesh,items:cluster,level}
-          cells.push(cell)
-          for(const item of cluster)(item.cells??=[]).push(cell)
-          repack(cell)
-          scene.add(mesh)
-          if(level===2){
-            // Reflection and shadow cameras can see behind the driver.
-            // Give them the complete crown set with fixed transforms.
-            const shadow=new T.InstancedMesh(geometry,material,cluster.length)
-            cluster.forEach(({matrix},j)=>shadow.setMatrixAt(j,matrix))
-            shadow.computeBoundingSphere()
-            sunTrees.push(shadow)
-          }
-        }
+        const mesh=new T.InstancedMesh(geometry,material,items.length)
+        mesh.name=(flora?.prefix??'Monaco')+' · '+name
+        mesh.matrixAutoUpdate=mesh.matrixWorldAutoUpdate=mesh.frustumCulled=false
+        mesh.boundingSphere=new T.Sphere()
+        for(const item of items)mesh.boundingSphere.union(bounds(sphere,geometry,item.matrix))
+        mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+        mesh.setColorAt(0,items[0].color)
+        mesh.instanceColor.setUsage(T.DynamicDrawUsage)
+        mesh.count=0
+        mesh.visible=false
+        layers.push({mesh,active:[],size:0,rows:[]})
+        scene.add(mesh)
+        if(level===2)shadowCells(items,geometry)
       }
     }
   }
+
+  // Each camera sees a different part of the active grove. Compact only
+  // visible crowns, reusing both instance buffers until their rows change.
+  function selectTrees(frustum){
+    for(const {layers} of beds)for(const {mesh,active,size,rows} of layers){
+      let count=0,changed=false
+      for(let i=0;i<size;i++){
+        const item=active[i]
+        if(!frustum.intersectsSphere(item.bounds))continue
+        if(count>=mesh.count||rows[count]!==item){
+          rows[count]=item
+          mesh.setMatrixAt(count,item.matrix)
+          mesh.setColorAt(count,item.color)
+          changed=true
+        }
+        count++
+      }
+      mesh.count=count
+      mesh.visible=count>0
+      if(changed){
+        replacePrefix(mesh.instanceMatrix,count)
+        replacePrefix(mesh.instanceColor,count)
+      }
+    }
+  }
+
   function update(seconds,wet,eye){
     clock.value=seconds
     material.color.setHex(wet?0xacbed2:0xffffff)
     if(!eye)return
     for(const [kind,bed] of beds.entries()){
       const shrubs=flora?flora.small.has(kind):kind===4
+      for(const layer of bed.layers)layer.size=0
       for(const item of bed.items){
         const m=item.matrix.elements
         const d=(eye.x-m[12])**2+(eye.z-m[14])**2+(shrubs?(eye.y-m[13])**2:0)
         const close=(shrubs?flora?15:24:flora?31:56)+(item.level===0?5:0)
         const middle=(shrubs?flora?46:109:flora?83:164)+(item.level<=1?9:0)
         const level=d<close*close?0:d<middle*middle?1:d<(flora?(shrubs?132:423):640)**2?2:3
-        if(level!==item.level){
-          if(item.cells[item.level])changed.add(item.cells[item.level])
-          if(item.cells[level])changed.add(item.cells[level])
-          item.level=level
+        const layer=bed.layers[level]
+        if(layer){
+          if(level!==item.level||!item.bounds){
+            item.bounds??=new T.Sphere()
+            bounds(item.bounds,layer.mesh.geometry,item.matrix)
+          }
+          layer.active[layer.size++]=item
         }
+        item.level=level
       }
     }
-    for(const cell of changed)repack(cell)
-    changed.clear()
   }
   function dispose(){
-    for(const {mesh} of cells){
+    for(const {layers} of beds)for(const {mesh} of layers){
       scene.remove(mesh)
       mesh.dispose()
+      mesh.geometry.dispose()
     }
-    for(const geometry of geometrySet)geometry.dispose()
     for(const mesh of sunTrees)mesh.dispose()
     material.dispose()
   }
-  return {place,tree,flowers,potted,finish,update,dispose,sunTrees,material}
+  return {place,tree,flowers,potted,finish,update,selectTrees,dispose,sunTrees,material}
 }

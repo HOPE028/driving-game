@@ -5,8 +5,54 @@ import {tracks,driftCourse} from '../tracks.js'
 import {layoutFor} from '../layout.js'
 import {artwork,sources} from '../max-textures.js'
 import {landscape} from '../max-landscape.js'
+import {PerspectiveCamera,Scene,Vector3} from '../vendor/three.core.min.js'
+import {createGardens} from '../monaco-gardens.js'
+import {randomSequence} from '../scenery.js'
+import {cullScenery} from '../scenery-culling.js'
 
 const venues=[...tracks.filter(t=>t.id!=='monaco'),driftCourse]
+
+test('the road and mirrors draw their own trees, retaining colours and independent shadow casters',()=>{
+  const scene=new Scene(),eye=new Vector3(0,4,0),camera=new PerspectiveCamera(55,1,.1,1000)
+  const gardens=createGardens(scene,{},{randomSequence})
+  for(const z of [-20,25,-30,40])gardens.place(3,[0,0,z],1,1)
+  gardens.finish()
+  const release=cullScenery(scene,[],gardens.selectTrees)
+  const [near,middle,far]=scene.children
+  const shadows=gardens.sunTrees.map(tree=>tree.instanceMatrix.array.slice())
+  function view(yaw){
+    camera.position.copy(eye)
+    camera.rotation.y=yaw
+    camera.updateMatrixWorld()
+    scene.onBeforeRender(null,scene,camera)
+    scene.onAfterRender()
+    return scene.children.flatMap(mesh=>mesh.visible?
+      Array.from({length:mesh.count},(_,i)=>mesh.instanceMatrix.array[16*i+14]):[])
+  }
+  gardens.update(0,false,eye)
+  assert.deepEqual(view(0),[-20,-30])
+  const colours=near.instanceColor.array.slice(0,6),version=near.instanceMatrix.version
+  gardens.update(.1,false,eye)
+  assert.deepEqual(view(0),[-20,-30])
+  assert.equal(near.instanceMatrix.version,version,'no upload for an unchanged view')
+  assert.deepEqual(view(Math.PI),[25,40])
+  assert.notDeepEqual(near.instanceColor.array.slice(0,6),colours)
+  assert.deepEqual(view(Math.PI/2),[])
+  assert.deepEqual(view(0),[-20,-30])
+  assert.deepEqual(near.instanceColor.array.slice(0,6),colours)
+  for(const [z,layer,positions] of [
+    [110,middle,[-20,25,-30,40]],[350,far,[-20,25,-30,40]],[800,undefined,[]],[0,near,[-20,-30]]
+  ]){
+    eye.z=z
+    gardens.update(.2,true,eye)
+    assert.deepEqual(view(0),positions)
+    assert.equal(scene.children.find(mesh=>mesh.visible),layer)
+  }
+  assert.deepEqual(gardens.sunTrees.map(tree=>tree.instanceMatrix.array),shadows)
+  release()
+  gardens.dispose()
+  assert.equal(scene.children.length,0)
+})
 
 test('each new Max scene requests only its own sky and ground material',()=>{
   const used=new Set()
@@ -61,7 +107,6 @@ function terrainIndex(){
 
 for(const {id,name} of venues)test(name+' · the Max landscape clears the entire driving corridor',()=>{
   const track=layoutFor(id),terrain=terrainIndex()
-  const randomSequence=seed=>()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
   const plant=(position,k,h)=>{
     assert.ok(Number.isInteger(k)&&k>=0&&k<4&&h>0&&position.every(Number.isFinite))
   }

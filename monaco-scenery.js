@@ -417,7 +417,7 @@ export function monacoScenery(scene,b,helpers,map){
       b.berths?.prepare(meshes,crowd)
       port.prepare(meshes)
     },
-    camera,spray,
+    camera,spray,selectTrees:gardens?.selectTrees,
     get lightRival(){return light?.lightRival},
     park(){light?.park();camera?.release();spray?.clear()},
     update(dt,eye,graphics,s,wet,sound,speed,renderer,view){
