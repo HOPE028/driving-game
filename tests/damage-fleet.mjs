@@ -8,6 +8,8 @@ import {registerHooks} from 'node:module'
 import {CARS} from '../cars.js'
 import {layoutFor} from '../layout.js'
 import {Vehicle} from '../physics.js'
+import {drivingCamera} from '../cameras.js'
+import {RideMotion} from '../motion.js'
 import {AIField} from '../ai-drivers.js'
 import {Box3,PerspectiveCamera,Raycaster,Vector3} from '../vendor/three.core.min.js'
 import {createShadowGround} from '../shadow-ground.js'
@@ -33,6 +35,7 @@ globalThis.document={createElement(){
 const {loadVehicle}=await import('../vehicle-view.js')
 const {carplay}=await import('../carplay.js')
 const {Driving}=await import('../driving.js')
+const {rearView}=await import('../optics.js')
 const {AIView,remoteExterior}=await import('../ai-view.js')
 const {sunDirection}=await import('../effects.js')
 
@@ -135,6 +138,56 @@ test('LaFerrari rear carbon covers the paint at the grille, bumper seam and diff
     assert.equal(panel(x,y),'Body_1',`carbon at ${x}, ${y}`)
   }
   assert.equal(panel(0,.55),'Body_Paint','painted centre support')
+})
+
+test('F1 keeps both mirrors in frame and shows the road directly behind and on each flank',async t=>{
+  const spec=CARS.find(s=>s.openWheel),rear=rearView()
+  const view=await loadVehicle(spec,rear.target.texture,await modelData(spec.model))
+  t.after(()=>{view.dispose();rear.target.dispose()})
+  const car=new Vehicle(spec,view.wheelCenters),ride=new RideMotion()
+  const glass=view.model.getObjectByName('Body_Mirror')
+  view.driving(true)
+  view.cockpit(true)
+  view.pose(car,ride)
+  view.root.updateMatrixWorld(true)
+  assert.equal(glass.material.map,rear.target.texture)
+
+  const camera=new PerspectiveCamera(),p=glass.geometry.attributes.position
+  for(const aspect of [4/3,16/10,16/9,21/9])for(const glance of [-.13,0,.13]){
+    camera.aspect=aspect
+    ride.glance=glance
+    drivingCamera(camera,'cockpit',car,ride,view.root)
+    camera.updateProjectionMatrix()
+    camera.updateMatrixWorld()
+    for(let i=0;i<p.count;i++){
+      const point=new Vector3().fromBufferAttribute(p,i).applyMatrix4(glass.matrixWorld).project(camera)
+      assert.ok(Math.max(Math.abs(point.x),Math.abs(point.y),Math.abs(point.z))<1,'glass clipped')
+    }
+  }
+
+  // Check the texture coordinates actually visible past the housing.
+  let feed
+  rear.update({setRenderTarget:noop,render(_,camera){feed=camera;feed.updateMatrixWorld()}},{},view,car,0,true)
+  const visible=[]
+  view.root.traverseVisible(m=>{if(m.isMesh&&!m.material.transparent)visible.push(m)})
+  for(const side of [-1,1]){
+    function sample(across,down){
+      const direction=new Vector3(side*across,-down,-1).normalize()
+      const [hit]=new Raycaster(camera.position,direction,.035,1).intersectObjects(visible,false)
+      assert.equal(hit?.object.name,glass.name)
+      return hit.uv.multiplyScalar(2).subScalar(1) // Rear camera projection coordinates.
+    }
+    const inner=sample(.94,.13),outer=sample(1.17,.19)
+    const wing=new Vector3(0,.08,3).project(feed)
+    const flank=new Vector3(side*4,1,5).project(feed)
+    // Positive X on the rear camera is driver left.
+    const outward=point=>-side*point.x
+    assert.ok(outward(inner)<outward(wing),'inner edge overlaps the centre')
+    assert.ok(outward(wing)<outward(flank) && outward(flank)<outward(outer),'correct side')
+    assert.ok(outer.y<wing.y && wing.y<flank.y && flank.y<inner.y,'close nose and horizon visible')
+  }
+  view.cockpit(false)
+  assert.notEqual(glass.material.map,rear.target.texture)
 })
 
 test('F1 cockpit keeps the wheels visible, steers the gloves and updates the dash',async t=>{

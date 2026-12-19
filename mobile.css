@@ -56,6 +56,17 @@ body:not(.mobile) :is(#hud,#pausePanel) [data-steering],body:not(.mobile) .mobil
 .touch button.held{transform:scale(.94);background:#f8fafc;color:#111927;box-shadow:0 0 20px #ffffff4a}
 .mobile #meters{left:50%;bottom:var(--foot);transform:translateX(-50%) skew(-8deg);width:clamp(122px,16vw,205px)}
 .mobile #mapbox{bottom:calc(var(--foot) + var(--pedal) + 20px)}
+/* Fit the map between the left mirror and the steering buttons. */
+.mobile .formula-cockpit #mapbox{
+  display:flex;flex-direction:column;
+  bottom:calc(var(--foot) + var(--pedal) + 6px);
+  max-height:calc(39dvh - var(--foot) - var(--pedal) - 6px)
+}
+.mobile .formula-cockpit #mapbox .map{flex-shrink:1;min-height:0}
+@media(max-height:550px){
+  /* On phones there isn't room below the mirror. Use the space beside it. */
+  .mobile .formula-cockpit #mapbox{left:23vw;max-height:none}
+}
 .mobile .telemetry{left:auto;right:var(--edge);bottom:calc(var(--foot) + var(--pedal)*1.22 + 16px)}
 .mobile #status{bottom:calc(var(--foot) + 145px)}
 .mobile #result{z-index:1}
