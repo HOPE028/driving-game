@@ -2,6 +2,7 @@
 .selectArrow{width:14px;height:14px;transform:rotate(90deg);color:#b5beca}
 #trackDetail{white-space:pre}
 .flag{display:inline-block;flex:none}
+.flag[data-track="monaco"]{background:linear-gradient(#e41a43 50%,#fff 50%)}
 .flag[data-track="monza"]{background:linear-gradient(to right,#009246 33.33%,white 33.33% 66.66%,#ce2b37 66.66%)}
 .flag[data-track="eifel"]{background:linear-gradient(#111 33.33%,#dd0011 33.33% 66.66%,#ffce00 66.66%)}
 .flag[data-track="bahrain"]{position:relative;background:#ce1126}
@@ -24,18 +25,19 @@
 #trackJumps button{border:1px solid #ffffff2b;border-radius:5px;font-size:14px;font-weight:600;min-width:68px}
 #trackJumps button::after{content:"";width:5px;height:5px;border:solid var(--muted);border-width:0 1.5px 1.5px 0;transform:translateY(-1px) rotate(45deg)}
 #trackOptions{overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;padding:8px;margin:0 -8px;scrollbar-color:#647082 transparent}
-.trackGroup{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.trackGroup{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px}
 .trackGroup+.trackGroup{margin-top:26px}
 .trackGroup h3{grid-column:1/-1;display:flex;align-items:center;gap:14px;margin:0;font-size:14px;text-transform:uppercase;letter-spacing:.14em}
 .trackGroup h3::after{content:"";height:1px;flex:1;background:#ffffff29}
 [data-circuit]{
-  overflow:hidden;background:#19222f;display:block;color:#fff;text-align:left;min-width:0;
+  overflow:hidden;background:#19222f;display:flex;flex-direction:column;color:#fff;text-align:left;min-width:0;
   padding:0 0 19px;border-radius:8px;border:1px solid #ffffff21;scroll-margin-block:38px 8px
 }
 [data-circuit]:hover{background:#2b3747;border-color:#bfcde0}
 [data-circuit][aria-pressed="true"]{border-color:var(--red);box-shadow:0 0 0 1px var(--red)}
-.landscape{position:relative;display:grid;place-items:center;height:clamp(145px,23vh,211px);isolation:isolate;
+.landscape{position:relative;width:100%;display:grid;place-items:center;height:clamp(145px,23vh,211px);isolation:isolate;
   background:linear-gradient(#112945,#6894b7 55%,#cda888)}
+[data-circuit="monaco"] .landscape{background:linear-gradient(#10446e,#56b8db 55%,#ffe0b1 77%,#018ba5 78%)}
 [data-circuit="monza"] .landscape{background:linear-gradient(#143641,#76a395 60%,#e0cba1)}
 [data-circuit="bahrain"] .landscape{background:linear-gradient(#603d55,#ec9268 60%,#ffd891)}
 [data-circuit="eifel"] .landscape{background:linear-gradient(#183651,#88a9ab 46%,#ffc280 73%)}
@@ -62,12 +64,17 @@
 .trackTitle,.trackSpecs,.trackStyle{display:block;margin:0 18px}
 .trackTitle{font-size:clamp(20px,2.2vw,26px);font-weight:bold;letter-spacing:-.035em;margin-top:18px}
 .trackSpecs{font-size:14px;color:#d1d9e3;margin-top:7px}
-.trackStyle{padding-top:13px;border-top:1px solid #ffffff1f;font-size:13px;color:var(--muted);margin-top:16px}
+.trackStyle{align-self:stretch;padding-top:13px;border-top:1px solid #ffffff1f;font-size:13px;color:var(--muted);margin-top:16px}
 [data-circuit]:only-of-type{grid-column:1/-1;display:grid;grid-template-columns:40% 1fr;align-items:center;gap:0;padding:0}
 [data-circuit]:only-of-type .landscape{height:clamp(128px,19dvh,170px);grid-row:1/4}
 [data-circuit]:only-of-type .trackTitle{margin-top:0;align-self:end}
 [data-circuit]:only-of-type .trackSpecs{margin-top:0}
 [data-circuit]:only-of-type .trackStyle{padding:0;border:0;margin-top:0;align-self:start}
+@media(min-width:981px){
+  [data-circuit]:not(:only-of-type) :is(.trackTitle,.trackSpecs,.trackStyle){margin-inline:12px}
+  .trackTitle{font-size:clamp(19px,1.84vw,22px)}
+  .trackSpecs,.trackStyle{font-size:clamp(11px,1.1vw,13px)}
+}
 @media(max-aspect-ratio:11/10){
   #chooseTrack{flex:1 0 48%}
 }

@@ -114,6 +114,44 @@ for(const id of ['sti','raptor'])test(id+' cockpit sightlines and live instrumen
   assert.deepEqual(versions(),live)
 })
 
+test('F1 cockpit keeps the wheels visible, steers the gloves and updates the dash',async t=>{
+  const spec=CARS.find(s=>s.openWheel)
+  const view=await loadVehicle(spec,null,await modelData(spec.model))
+  t.after(()=>view.dispose())
+  const part=name=>view.model.getObjectByName(name)
+  const car=new Vehicle(spec,view.wheelCenters),track=layoutFor('monaco')
+  const control=part('Steer_Control'),dash=control.material.map
+  const helmet=part('Body_DriverHelmet'),halo=part('Body_Halo')
+  const visible=mesh=>{
+    const items=new Set()
+    view.model.traverseVisible(item=>items.add(item))
+    return items.has(mesh)
+  }
+  view.driving(true)
+  view.cockpit(true)
+  view.pose(car,null,track)
+  assert.ok(visible(control)&&visible(part('Steer_Gloves'))&&!visible(helmet))
+  assert.ok(halo.material.transparent&&!halo.material.depthWrite)
+  const version=dash.version
+  const sleeve=part('Interior_Sleeves').geometry.attributes.position
+  const rest=sleeve.array.slice()
+  Object.assign(car,{steering:.17,frontSpin:.46,rpm:10000,gear:4,speed:54})
+  view.pose(car,null,track)
+  assert.ok(dash.version>version)
+  assert.notDeepEqual(sleeve.array,rest)
+  assert.equal(control.parent,part('Steer_Gloves').parent)
+  assert.equal(control.parent.rotation.z,-car.steering*spec.steeringRatio)
+  for(const side of ['FL','FR']){
+    const hub=part('Hub'+side),rim=part('Wheel'+side)
+    assert.ok(visible(hub)&&visible(rim))
+    assert.equal(hub.rotation.y,car.steering)
+    assert.equal(rim.rotation.x,car.frontSpin)
+    assert.equal(part('Wheel'+side+'_Composite').parent,hub)
+  }
+  view.cockpit(false)
+  assert.ok(visible(helmet)&&!halo.material.transparent&&halo.material.depthWrite)
+})
+
 function snapshot(view){
   const arrays=[]
   view.root.traverse(mesh=>{

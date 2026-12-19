@@ -172,7 +172,9 @@ export class Driving {
     this.shadow.pose(car,car.suspension,track)
     track.economy(world.economy)
     track.gravelBed?.update(car,dt,this.graphics,world.economy,car===this.pose.car)
-    weather.step(dt)
+    const station=car.suspension.road?.s??0
+    track.streets?.update(dt,world.camera.position,this.graphics,station,car.wetness,this.sound,car.speed)
+    weather.step(dt,station)
     this.sun.pose(car,track)
     world.rear.update(world.renderer,world,view,car,dt,cockpit)
   }

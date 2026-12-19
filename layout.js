@@ -1,4 +1,5 @@
 import { monza, bahrain } from './routes.js';
+import { monaco, inTunnel } from './monaco.js';
 import { eifel } from './eifel.js';
 import { mesa, kelo } from './stages.js';
 import { stageSurfaces } from './stage-surfaces.js';
@@ -248,7 +249,7 @@ function createLayout({ id, length, sections, dimensions, kerb, gravel, braking,
         surface = 'kerb';
         grip = .86;
         height = kerbHeight(x, z, striped);
-      } else if (edge < (striped ? verge.drainEnd : verge.shoulder)) {
+      } else if (id === 'monaco' || edge < (striped ? verge.drainEnd : verge.shoulder)) {
         grip = .94;
       } else if (id === 'bahrain' || (edge >= verge.gravelStart && gravel(a.s,side))) {
         surface = 'gravel';
@@ -278,7 +279,7 @@ function createLayout({ id, length, sections, dimensions, kerb, gravel, braking,
   // Use the same segment for the visible barrier and the impact sound.
   function barrierMaterial(index, side) {
     const s = centerline[index].s;
-    if (soil) return 'concrete';
+    if (soil || (id === 'monaco' && inTunnel(s))) return 'concrete';
     if (id === 'drift') return s < 130 || s > length-130 ? 'concrete' : 'rail';
     if (s < 148 || s > length-47) return 'concrete';
     return id === 'tsukuba' && gravel(s, side) ? 'padding' : 'rail';
@@ -295,7 +296,7 @@ const tsukuba = createLayout({
 export const { sample, locate, centerline, barrierMaterial } = tsukuba;
 
 const layouts = new Map([['tsukuba', tsukuba]]);
-const courses = new Map([monza, bahrain, eifel, drift, mesa, kelo].map(course => [course.id, course]));
+const courses = new Map([monza, bahrain, eifel, monaco, drift, mesa, kelo].map(course => [course.id, course]));
 export function layoutFor(id = 'tsukuba') {
   if (!layouts.has(id)) {
     const config = courses.get(id);

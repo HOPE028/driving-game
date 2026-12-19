@@ -4,6 +4,7 @@ export const tracks = [
   {id:'monza',name:'Monza',short:'Monza',country:'Italy',layout:'Grand Prix',character:'High-speed straights'},
   {id:'bahrain',name:'Bahrain',short:'Bahrain',country:'Bahrain',layout:'Grand Prix',character:'Desert switchbacks'},
   {id:'eifel',name:'Eifelring',short:'Eifelring',country:'Germany',layout:'North Loop',character:'Forest crests & drops'},
+  {id:'monaco',name:'Monaco',short:'Monaco',country:'Monaco',layout:'Monte Carlo',character:'Harbour street circuit'},
   {id:'mesa',name:'Red Mesa',short:'Red Mesa',country:'USA',layout:'Sand stage',character:'Red rock switchbacks',group:'Dirt',surface:'dirt'},
   {id:'kelo',name:'Kelo Forest',short:'Kelo',country:'Finland',layout:'Packed snow',character:'Slippery forest bends',group:'Snow',surface:'snow'}
 ].map(track=>({group:'Track',surface:'asphalt',...track}))

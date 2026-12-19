@@ -124,7 +124,7 @@ export function bindWeather(scene,meshes,surface) {
   // geometry and materials with the main scene. No duplicate car or rain.
   const reflected=new THREE.Scene();
   reflected.background=new THREE.Color(0xb3bec8);
-  const structures=[meshes.paddock,meshes.wheel].filter(Boolean);
+  const structures=[meshes.paddock,meshes.wheel,meshes.city,meshes.quay].filter(Boolean);
   for(const k of ['trees','props','metal','signs','fence']) reflected.add(meshes[k].clone());
   for(const mesh of structures)reflected.add(mesh.clone());
   const mirror=new THREE.PerspectiveCamera();
@@ -201,7 +201,7 @@ export function bindWeather(scene,meshes,surface) {
     uniforms.rain.value=!!wet;
     previousUpdate=-Infinity;
     for(const [key,color] of Object.entries(wetTints)) {
-      meshes[key].material.color.setHex(wet ? color : 0xffffff);
+      if(meshes[key])meshes[key].material.color.setHex(wet ? color : 0xffffff);
     }
     for(const mesh of structures)mesh.material.color.copy(meshes.props.material.color);
     meshes.shade.material.opacity=wet ? .46 : 1;

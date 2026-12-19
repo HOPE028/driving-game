@@ -28,7 +28,7 @@ test('trackside cuts hold through stops and repeat after seeking to a partial fi
   assert.deepEqual(at(duration),finish)
 })
 
-for(const id of ['tsukuba','monza','bahrain','eifel']){
+for(const id of ['tsukuba','monza','bahrain','eifel','monaco']){
   test('trackside pans keep the car in frame inside the barriers on '+id,()=>{
     const track=layoutFor(id),duration=track.length/24
     assert.equal(track.id,id)
@@ -67,7 +67,7 @@ for(const id of ['tsukuba','monza','bahrain','eifel']){
       for(let u=.2;u<1;u+=.2){
         const r=track.locate(pose.x+u*(previous.x-pose.x),pose.z+u*(previous.z-pose.z),hint)
         assert.ok(Math.abs(r.lateral)<r.barrier)
-        if(id==='eifel')assert.ok((1-u)*(pose.baseY+.65)+u*previous.y>r.baseY)
+        if(pose.baseY!==undefined)assert.ok((1-u)*(pose.baseY+.65)+u*previous.y>r.baseY)
         hint=r.index
       }
     }

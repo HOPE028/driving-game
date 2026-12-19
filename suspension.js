@@ -24,6 +24,7 @@ const tuning = {
   s13:       [1.88, 2.06, 2.16, .57],
   sti:       [1.64, 1.78, 1.91, .57],
   raptor:    [1.42, 1.54, 1.73, .54],
+  f1:        [4.65, 4.88, 5.13, .65],
 }
 
 // Mass-normalized spring. Positive displacement means compression. Return

@@ -12,7 +12,7 @@ const recordingTicks=900/stepSize
 const wrongWayMetres=3
 // Hand over on a straight with roughly a third of a kilometre left.
 // Leave room for Tsukuba's turn-in and clear Eifelring's left-hander.
-const runUpMetres={tsukuba:360,eifel:310,monza:330,bahrain:310}
+const runUpMetres={tsukuba:360,monaco:155,eifel:310,monza:330,bahrain:310}
 const rollingSpeed=20, countdownSeconds=3
 
 // A long vehicle can straddle several wall segments. Near a stage wall,

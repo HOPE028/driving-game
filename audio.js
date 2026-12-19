@@ -57,6 +57,10 @@ function exhaustBuffer(ctx) {
 // Each row spans two crank revolutions. Pulse strengths, bank imbalance,
 // resonances and timing scatter are listening-based estimates (VEHICLES.md).
 const voices = {
+  f1: {
+    cylinders: [1, .85, .78, .92, .87, .81], turbo: true, delay: .035,
+    scatter: .016, body: .48, ring: 2.98, bite: .39, intake: 1460, whine: .34, level: .40,
+  },
   laferrari: {
     cylinders: [1, .70, .89, .62, .97, .58, 1, .73, .83, .70, .95, .62],
     scatter: .032, body: .39, ring: 2.06, bite: .34, intake: 980, whine: .24, level: .50,

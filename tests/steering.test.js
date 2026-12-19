@@ -87,7 +87,8 @@ test('a held turn from 100 km/h settles without uncommanded opposite lock', () =
     // Check the direction of travel as well as wheel angle.
     const course = Math.atan2(-car.vx, -car.vz) * steer
     // All-terrain tires have less lateral grip than the sports cars.
-    assert.ok(course > 34 * Math.min(1, spec.tireMu) * degree && course < 54 * degree, spec.id)
+    if (spec.openWheel) assert.ok(course > 65 * degree && course < 80 * degree, spec.id)
+    else assert.ok(course > 34 * Math.min(1, spec.tireMu) * degree && course < 54 * degree, spec.id)
   }
 })
 
