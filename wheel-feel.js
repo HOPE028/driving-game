@@ -1,4 +1,4 @@
-// Crashes, gear shifts, rough ground, hard braking and top speed, felt
+// The car gaining speed, gear changes, rough ground, hard braking and crashes, felt
 // through the phone and never heard. Android can vibrate from a web page.
 // iPhone browsers only tick, under a finger that moves. See wheel-taptic.js.
 // The iPhone app in phone-app can vibrate at any time, so there the page
@@ -15,8 +15,12 @@ export function hitPattern(speed) {
 }
 // Braking hard is about 1 g in a road car and over 4 g in the F1 car.
 export const slowLevel = g => Math.sqrt(clamp((g - .15) / 1.6))
-// The last tenth before the car's top speed, from 0 to 1.
-export const flatOut = pace => clamp((pace - .9) / .1)
+// The road's own beat, in milliseconds. `pace` is the share of the car's top
+// speed. Most driving happens in the lower half, so most of the change does too.
+export const build = pace => Math.sqrt(clamp(pace))
+export const speedBeat = pace => 250 - 155 * build(pace)
+// Between two gears the engine lets go of the car, and the next beat is late.
+const breath = 190
 
 // The same for an iPhone. Its ticks all have one strength, so a stronger
 // effect is more of them, closer together.
@@ -45,7 +49,7 @@ export class Feel {
     this.taptic = !app && taptic?.works ? taptic : null
     this.vibrates = !app && typeof device?.vibrate === 'function'
     this.enabled = true
-    this.busy = this.crash = this.next = this.nextKerb = this.nextStone = 0
+    this.busy = this.crash = this.next = this.nextSpeed = this.nextKerb = this.nextStone = this.pace = 0
   }
   // The driver is watching the computer, so every press answers by touch.
   // Two beats for the brake tell it from the gas.
@@ -68,22 +72,17 @@ export class Feel {
     this.taptic?.ask(ticks, now, lasts + 1500)
     if (this.vibrates) this.device.vibrate(pattern)
   }
-  // One firm knock as the next gear goes in.
-  shift(now) {
-    if (!this.enabled || now < this.crash) return
-    this.busy = now + 260
-    this.app?.('shift')
-    this.taptic?.ask(10, now, 240)
-    if (this.vibrates) this.device.vibrate(100)
-  }
+  // A gear change is a breath in the beat of the road. Nothing plays, and
+  // anything else the car is doing carries on.
+  shift(now) { this.nextSpeed = Math.min(Math.max(now, this.nextSpeed), now + speedBeat(this.pace)) + breath }
   // Called every frame with what the car is doing: the share of it on a
   // kerb, on stones or on something soft, how fast it slows in g, its brake
-  // and speed, and its pace as a share of its top speed. Plain asphalt stays silent, or the
-  // hands go numb and nothing stands out. Each of the rest has its own rhythm
+  // and speed, and its pace as a share of its top speed. Each has its own rhythm
   // and the most important one wins. Kerbs beat evenly, gravel crunches at
-  // random, grass thuds now and then, hard braking pulses and the car hums as
-  // it nears its top speed.
+  // random, grass thuds now and then and hard braking pulses. Plain asphalt
+  // is the lightest, and beats quicker and firmer as the car speeds up.
   road({ kerb = 0, rough = 0, soft = 0, slow = 0, brake = 0, speed = 0, pace = 0 }, now) {
+    this.pace = pace
     if (!this.enabled || now < this.busy || !(Math.abs(speed) > 1.5)) return
     if (kerb > 0) {
       if (now < this.nextKerb) return
@@ -100,17 +99,17 @@ export class Feel {
       this.nextStone = now + (170 + 160 * chance) * (1.4 - quick)
       return this.bump('grass', 1, 4, 45, now)
     }
-    if (now < this.next) return
     // Drag alone slows the F1 car hard, so this needs the pedal too.
     if (brake > .1 && slow > .4) {
+      if (now < this.next) return
       const braking = slowLevel(slow)
       this.next = now + 140
       return this.bump('brake', braking, 3 + Math.round(2 * braking), Math.round(50 + 40 * braking), now)
     }
-    if (pace < .9) return
-    const level = flatOut(pace)
-    this.next = now + 190 - 80 * level
-    this.bump('topSpeed', level, 2, Math.round(25 + 20 * level), now)
+    if (now < this.nextSpeed || now < this.next) return
+    const level = build(pace)
+    this.nextSpeed = now + speedBeat(pace)
+    this.bump('speed', level, 1 + Math.round(level), Math.round(16 + 26 * level), now)
   }
   bump(name, strength, ticks, ms, now) {
     this.app?.(name, strength)
