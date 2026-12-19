@@ -40,7 +40,6 @@ export async function rivalDetailTest(page){
   })
   await page.click('#aiRace')
   await page.click('#aiStart')
-  if(await page.locator('body.mobile').count())await page.tap('#useArrows')
   await page.waitForFunction(()=>window.detailGame?.world.rival?.grid)
   const result=await page.evaluate(()=>{
     const game=window.detailGame,{world,car}=game,{camera,rival,renderer,track}=world
@@ -118,7 +117,6 @@ export async function rivalMultiplayerTest(host,guest){
     await configure(page,page===host?'quality':'performance')
     await observe(page)
     await page.click('#multiplayer')
-    if(await page.locator('body.mobile').count())await page.tap('#useArrows')
   }
   await host.click('#lobbyHost')
   await host.waitForSelector('#lobbyOutput')

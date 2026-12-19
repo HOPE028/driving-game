@@ -35,6 +35,20 @@ Invites keep the code in the [URL fragment](https://developer.mozilla.org/en-US/
 
 If the code is unavailable, check that everyone loaded the current game and the host is still waiting, then make a new lobby. A network that blocks `0.peerjs.com` will prevent matching. When a network blocks direct connections, access to `itty.ws` is needed for the relay. Use LAN when everyone is on the same trusted network and the online services are unavailable.
 
+## Phone steering wheels
+
+Each player can pair one phone with their own computer. The phone talks only to that computer, so it adds nothing to the race connection, and each player keeps their own sensitivity. `phone-wheel.js` is the computer’s side and `wheel-link.js` the phone’s.
+
+- **Pairing.** The QR code and the typed code are the same six digits. They work only while the card is open. The computer then gives the phone a random 128-bit key, and both save it to reconnect without a code. The public meeting point for reconnecting is a hash of that key. **Forget phone** replaces the key. On an iPhone in Safari, the key also stays in the page’s URL fragment so that a home screen icon can keep it.
+- **Connection.** It uses the same direct WebRTC channel and encrypted relay as a race, under a separate namespace. Steering travels on the unordered channel with no resends, usually over UDP. Each message holds the full state of the wheel, so a lost one does no harm.
+- **Lag.** Regular round trips match the two clocks. The wheel shows how old its readings are on arrival. The computer ignores readings that are out of order or over 500 ms old. It carries the steering forward by up to 80 ms, and never more than 12°, from how fast the phone is turning.
+- **Dropouts.** Pedals and steering release after 250 ms without a reading. Time trials, Drift and AI races pause after one second. Multiplayer races keep running.
+- **What is sent.** The phone sends its steering angle, button presses and song choices. The computer sends gauge numbers, position, lap data, the current song and impacts.
+
+As with races, players rely on PeerJS to introduce the right two devices.
+
+Phones only share motion with secure pages. On localhost and the LAN server, the QR code opens the public site, which then connects to your computer. To test unpublished changes on a phone, run the LAN server behind an HTTPS tunnel and set `PHONE_URL` to the tunnel’s address.
+
 ## Play on one trusted local network
 
 1. From the game folder on one computer with Node.js installed, run `npm run lobby`. The server uses Node's built-in modules. The equivalent command is `node lobby-server.mjs --lan`.

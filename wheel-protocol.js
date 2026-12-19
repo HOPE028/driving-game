@@ -1,0 +1,171 @@
+// What a phone and a computer say to each other, checked at both ends. No
+// DOM or sockets here.
+import { wheelSteer } from './wheel-tilt.js'
+
+// Raise this when the messages change. Mismatched pages ask for a refresh.
+export const version = 1
+export const namespace = 'velocity-wheel-v1-'
+export const actions = new Set(['start', 'pause', 'camera'])
+const music = new Set(['toggle', 'next', 'previous', 'shuffle', 'song', 'seek'])
+
+const hex = bytes => Array.from(bytes, n => n.toString(16).padStart(2, '0')).join('')
+export const isKey = key => typeof key === 'string' && /^[0-9a-f]{32}$/.test(key)
+export const newKey = () => hex(crypto.getRandomValues(new Uint8Array(16)))
+// The meeting point is public, so derive it from the key and never reveal
+// the key itself to the connection service.
+export async function roomFor(key) {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(namespace + key))
+  return hex(new Uint8Array(digest)).slice(0, 32)
+}
+
+// The QR code carries the same six digits as the card, which stop working
+// when it closes. The lasting key only ever travels once the phone is in.
+export function joinLink(page, code) {
+  const url = new URL(page)
+  url.search = new URLSearchParams({ join: code })
+  return url.href
+}
+export function codeFrom(search) {
+  const code = new URLSearchParams(search).get('join')
+  return /^\d{6}$/.test(code) ? code : null
+}
+// An iPhone saves the page's address with its home screen icon. A fragment
+// never leaves the phone, so the icon can carry the key.
+export const keyHash = key => '#wheel=' + key
+export function keyFrom(hash) {
+  const key = new URLSearchParams(String(hash).replace(/^#/, '')).get('wheel')
+  return isKey(key) ? key : null
+}
+
+// Only a phone with the key, or one that typed the code on screen, may drive.
+export function admit(packet, { key, byCode }) {
+  if (packet?.type !== 'hello') return 'ignore'
+  if (packet.v !== version) return 'refresh'
+  return byCode || packet.key === key ? 'welcome' : 'denied'
+}
+
+export function musicAction(packet, songs) {
+  const { do: name, value } = packet
+  if (!music.has(name)) return null
+  if (name === 'song') return Number.isInteger(value) && value >= 0 && value < songs ? [name, value] : null
+  if (name === 'seek') return value >= 0 && value <= 1 ? [name, value] : null
+  return [name]
+}
+
+// Two devices have unrelated clocks. The quickest round trip gives the best
+// estimate of the difference, since it had the least time to be lopsided.
+export class ClockMatch {
+  constructor() { this.samples = [] }
+  add(sent, theirs, now) {
+    const trip = now - sent
+    if (!(trip >= 0) || !Number.isFinite(theirs)) return
+    const offset = theirs - (sent + now) / 2
+    // A phone's clock can stop while it sleeps. Start over when it jumps.
+    if (this.ready && Math.abs(offset - this.best.offset) > trip + this.best.trip + 50) this.samples = []
+    this.samples.push({ trip, offset })
+    if (this.samples.length > 20) this.samples.shift()
+  }
+  get ready() { return this.samples.length > 0 }
+  get best() { return this.samples.reduce((a, b) => b.trip < a.trip ? b : a) }
+  // How long ago the other device took a reading stamped with its own clock.
+  age(stamp, now) {
+    if (!this.ready) return 0
+    return Math.max(0, now + this.best.offset - stamp)
+  }
+}
+
+export const silence = 250, late = 500, lostAfter = 1000
+// Carry the driver's hands forward over the delay and any missed updates.
+// Guessing further than this would be steering for them.
+export const foresight = 80
+const furthest = 12
+const idle = Object.freeze({ steer: 0, throttle: 0, brake: 0, handbrake: 0, lookBehind: false })
+const pressed = x => x === 1 ? 1 : 0
+
+// Keep only the newest reading from the phone. Let go of everything when the
+// readings stop, so a lost connection never leaves the gas pressed.
+export class PhoneInput {
+  constructor() { this.clear() }
+  clear() {
+    this.clock = new ClockMatch()
+    this.last = -1
+    this.packet = null
+    this.arrived = -Infinity
+    this.delay = null
+    this.rate = 0
+  }
+  receive(packet, now) {
+    const { n, t, a, s } = packet
+    if (!Number.isSafeInteger(n) || n <= this.last || !Number.isFinite(t) || !Number.isFinite(a)) return false
+    this.last = n
+    const age = this.clock.age(t, now)
+    if (this.clock.ready) this.delay = this.delay === null ? age : this.delay + (age - this.delay) * .1
+    // How fast the wheel is turning, in degrees per millisecond. Smooth it,
+    // as two close readings from a sensor differ mostly by noise.
+    const before = this.packet, dt = before ? t - this.stamp : 0
+    if (dt > 0 && dt < 120) this.rate += ((a - before.a) / dt - this.rate) * (1 - Math.exp(-dt / 25))
+    else if (dt) this.rate = 0
+    this.stamp = t
+    // A reading can wait behind a stall. Too old is as good as missing.
+    if (age > late) return false
+    this.packet = { a, s: s === 1 || s === -1 ? s : 0, g: pressed(packet.g), b: pressed(packet.b), h: pressed(packet.h), l: pressed(packet.l) }
+    this.arrived = now
+    return true
+  }
+  release() { this.packet = null; this.rate = 0 }
+  // Where the phone has probably turned to by now.
+  angle(now) {
+    const ahead = Math.min(foresight, (this.delay ?? 0) + this.quiet(now))
+    const turn = this.rate * ahead
+    return this.packet.a + Math.sign(turn) * Math.min(furthest, Math.abs(turn))
+  }
+  quiet(now) { return now - this.arrived }
+  sample(now, lock) {
+    const p = this.packet
+    if (!p || this.quiet(now) > silence) return idle
+    return {
+      steer: p.s || wheelSteer(this.angle(now), lock),
+      throttle: p.g, brake: p.b, handbrake: p.h, lookBehind: p.l === 1,
+    }
+  }
+}
+
+// Numbers for the screen on the wheel. Short lists of rounded values keep
+// each update well under the connection's size limit.
+const round = (x, places = 0) => {
+  const k = 10 ** places
+  return Number.isFinite(x) ? Math.round(x * k) / k : 0
+}
+const gauges = ['x', 'z', 'yaw', 'speed', 'rpm', 'gear', 'steering', 'frontTemp', 'rearTemp', 'damage', 'brake', 'throttle']
+const places = [1, 1, 3, 2, 0, 0, 3, 0, 0, 2, 2, 2]
+export function packCar(car) {
+  const load = Math.hypot(car.ax || 0, car.ay || 0) / 9.81
+  return [...gauges.map((name, i) => round(car[name], places[i])), +!!car.manual, +!!car.limiterCut, round(load, 2)]
+}
+export function readCar(values, car) {
+  if (!Array.isArray(values) || values.length !== gauges.length + 3 || !values.every(Number.isFinite)) return false
+  gauges.forEach((name, i) => { car[name] = values[i] })
+  car.manual = values[gauges.length] === 1
+  car.limiterCut = values[gauges.length + 1] === 1
+  car.load = values[gauges.length + 2]
+  return true
+}
+
+// The song plays on the computer. The phone only mirrors what is on.
+export const packMusic = state => [+state.enabled, state.index, +state.playing, +state.shuffle,
+  round(state.position, 1), round(state.duration, 1), state.notice]
+export function readMusic(values, state) {
+  if (!Array.isArray(values) || values.length !== 7) return false
+  const [enabled, index, playing, shuffle, position, length, notice] = values
+  if (!state.songs[index] || !Number.isFinite(position) || !(length > 0) || typeof notice !== 'string') return false
+  const was = [state.enabled, state.index, state.playing, state.shuffle, state.notice].join()
+  state.enabled = enabled === 1
+  state.index = index
+  state.playing = playing === 1
+  state.shuffle = shuffle === 1
+  state.position = position
+  state.length = length
+  state.remoteNotice = notice.slice(0, 80)
+  if (was !== [state.enabled, state.index, state.playing, state.shuffle, state.notice].join()) state.changed()
+  return true
+}

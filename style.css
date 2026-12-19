@@ -106,7 +106,6 @@ h1.other{font-size:calc(var(--unit)*4.25);letter-spacing:-.045em;max-width:25vw}
 #orbitHint{display:flex;gap:9px;align-items:center;position:absolute;left:64%;bottom:21.5%;transform:translateX(-50%);font-size:12px;color:#d2d7df;text-shadow:0 1px 3px #0009}
 #orbitHint svg{width:23px;stroke-width:1.45}
 #orbitHint span{border-left:1px solid #fff5;padding-left:10px}
-.mobile #orbitHint span{display:none}
 #view:active ~ #garage #orbitHint{opacity:0}
 footer{bottom:calc(var(--gutter)*1.15);border-top:1px solid #ffffff36;padding-top:3.5vh;gap:1.75vw}
 .map{width:clamp(64px,6vw,140px);height:clamp(40px,7.6vh,108px);overflow:visible}
@@ -122,7 +121,7 @@ footer{bottom:calc(var(--gutter)*1.15);border-top:1px solid #ffffff36;padding-to
 .primary{border-radius:3px;background:linear-gradient(110deg,#fb2837,#f1212f);height:clamp(56px,7.8vh,94px);min-width:clamp(198px,18vw,356px);gap:1.25em;text-transform:uppercase;font-weight:800;font-style:italic;font-size:clamp(19px,1.53vw,34px);letter-spacing:.065em;box-shadow:0 7px 36px #ea0a231d}
 .primary:hover{background:#ff3d45;box-shadow:0 5px 35px #ff172938}
 .primary svg{width:1.2em;height:1.2em;transform:skew(-10deg)}
-#hud{--edge:clamp(20px,3.5vw,90px);--base:clamp(22px,5vh,78px);text-shadow:0 1px 6px #071423a8;background:linear-gradient(#07142177,transparent 21%,transparent 72%,#060a128c)}
+#hud{container:drive/size;--edge:clamp(20px,3.5vw,90px);--base:clamp(22px,5vh,78px);text-shadow:0 1px 6px #071423a8;background:linear-gradient(#07142177,transparent 21%,transparent 72%,#060a128c)}
 .time,#hud nav,#status,#meters,#mapbox,#notice,.telemetry,#fps,#tips{position:absolute}
 .time{top:var(--base);left:var(--edge);font-variant-numeric:tabular-nums}
 .lap,.record,.indicators,.telemetry{display:flex;align-items:center;gap:.68em}
@@ -209,7 +208,6 @@ footer{bottom:calc(var(--gutter)*1.15);border-top:1px solid #ffffff36;padding-to
 }
 @media(max-width:1239px){.shiftTips{display:none}}
 kbd{display:inline-grid;place-items:center;min-width:25px;height:24px;padding:0 6px;font:600 12px system-ui,sans-serif;border:1px solid #ffffff65;border-bottom:2px solid #ffffff70;border-radius:4px;background:#15202f70}
-.touch{display:none}
 dialog{padding:30px 34px;border:1px solid #ffffff27;background:linear-gradient(150deg,#212a37,#0d131c);color:#fff;width:min(91vw,520px);max-height:89dvh;border-radius:12px;overflow:auto;box-shadow:0 15px 90px #0007;overscroll-behavior:contain;touch-action:pan-y}
 dialog::backdrop{backdrop-filter:blur(9px);background:#0208129e}
 #dismiss{position:absolute;top:16px;right:18px;border-radius:6px}
@@ -647,8 +645,8 @@ body.racing .time .record,body.racing #hud [data-action="reset"],body.racing #hu
   #tips kbd{transition:background-color .1s,color .1s,translate .1s}
   #tips kbd.held{translate:0 2px}
   @keyframes gasHint{from{opacity:.9;scale:1}to{opacity:0;scale:1.32}}
-  #tips>kbd:first-child,.touch [data-control=throttle]{position:relative}
-  #hud[data-hints=ready] :is(#tips>kbd:first-child,.touch [data-control=throttle])::after{
+  #tips>kbd:first-child{position:relative}
+  #hud[data-hints=ready] #tips>kbd:first-child::after{
     content:"";position:absolute;inset:-2px;border-radius:inherit;border:2px solid #fff;
     pointer-events:none;animation:gasHint .68s ease-out .32s 2 both;
   }
@@ -659,6 +657,5 @@ body.racing .time .record,body.racing #hud [data-action="reset"],body.racing #hu
   #resultTimes>div,#rematch{animation:uiFade .2s ease-out}
 }
 @media(prefers-reduced-motion:reduce){
-  button,#hud .touch button{transition:none}
-  #hud .touch button.held{transform:none}
+  button{transition:none}
 }

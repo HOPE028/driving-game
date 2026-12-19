@@ -14,7 +14,6 @@ async function pointer(page) {
 async function enterMode(page, press, entry) {
   await press(entry)
   if (entry === '#aiRace') await press('#aiStart')
-  if (await page.isVisible('#steeringPanel')) await press('#useArrows')
   await page.waitForSelector('#hud')
 }
 
@@ -45,7 +44,8 @@ export async function settingsTest(page) {
   }
   await press('#controlsTab')
   await page.keyboard.press('Tab')
-  assert.equal(await page.evaluate(() => document.activeElement.id), 'steeringSensitivity')
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'phoneLock')
+  await page.focus(slider)
   await page.keyboard.press('Home')
   assert.equal(await page.inputValue(slider), '25')
   await page.selectOption('#shiftUp', 'E')
@@ -129,7 +129,7 @@ export async function driftLayoutTest(page, snapshot = async () => {}) {
       const rect = node => node.getBoundingClientRect()
       const visible = node => rect(node).width > 0 && rect(node).height > 0
       const cards = ['#driftAdvice','#driftHint'].map(s => document.querySelector(s))
-      const controls = [...document.querySelectorAll('#hud nav button,.touch button,#driftHud,#fps,#mapbox,#meters')]
+      const controls = [...document.querySelectorAll('#hud nav button,#driftHud,#fps,#mapbox,#meters')]
       const overlaps = (a,b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
       const collisions = []
       for (const card of cards) {

@@ -54,7 +54,6 @@ export async function driftTest(page, { rain = false } = {}) {
   const circuit = await page.innerText('#chooseTrack')
   if (rain) await page.click('#weather')
   await page.click('#drift')
-  if (await page.isVisible('#useArrows')) await page.tap('#useArrows')
   await page.waitForSelector('#driftHud')
   await minimapTest(page)
   assert.equal(await page.isVisible('#startCue'), false)

@@ -1,11 +1,9 @@
-// Run with a fresh Playwright page at the game URL. Repeat on a touch
-// page in landscape. All instrumentation lives on the test page.
+// Run with a fresh Playwright page at the game URL. All instrumentation lives on the test page.
 import assert from 'node:assert/strict'
 
 export async function damageSettingsTest(page){
   await page.waitForSelector('#drive',{timeout:60000})
-  const touch=await page.evaluate(()=>document.body.classList.contains('mobile'))
-  const press=selector=>touch?page.tap(selector):page.click(selector)
+  const press=selector=>page.click(selector)
   const open=async from=>{
     await press(from+' [data-open=settings]')
     await press('#assistsTab')
@@ -32,7 +30,6 @@ export async function damageSettingsTest(page){
     }
   })
   await press('#drift')
-  if(touch)await press('#useArrows')
   await page.waitForSelector('#driftHud')
   const strike=()=>page.evaluate(()=>{
     const {trial,car,view}=window.testDrive

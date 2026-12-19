@@ -1,0 +1,115 @@
+// The pairing card on the computer. The QR code is drawn here, so the key
+// inside it never goes to anyone else's server.
+import qrcode from './vendor/qrcode.mjs'
+import { joinLink } from './wheel-protocol.js'
+import { phonePage } from './phone-wheel.js'
+
+export function qrPath(text) {
+  const qr = qrcode(0, 'M')
+  qr.addData(text)
+  qr.make()
+  const size = qr.getModuleCount()
+  let d = ''
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) if (qr.isDark(y, x)) d += `M${x} ${y}h1v1h-1z`
+  return { d, size }
+}
+
+const preview = `
+  <svg class="wcWheel" viewBox="-110 -66 220 132" aria-hidden="true">
+    <g data-wc="wheel">
+      <path class="wcPlate" d="M-58-56H58L84-40Q100-30 102-8L100 34Q98 54 82 56 68 57 62 42L58 34H42L36 50H-36L-42 34H-58L-62 42Q-68 57-82 56-98 54-100 34L-102-8Q-100-30-84-40z"/>
+      <rect class="wcScreen" x="-40" y="-34" width="80" height="52" rx="4"/>
+      <path class="wcLights" d="M-38-45H38"/>
+      <rect data-wc="b" x="60" y="4" width="13" height="26" rx="4"/>
+      <rect data-wc="g" x="77" y="-6" width="15" height="36" rx="4"/>
+      <rect data-wc="h" x="-90" y="-2" width="26" height="30" rx="5"/>
+    </g>
+  </svg>`
+
+export class WheelCard {
+  constructor(phone, root, lock) {
+    this.phone = phone
+    this.root = root
+    this.lock = lock
+    root.innerHTML = `
+      <h2 id="phoneTitle">Add a steering wheel</h2>
+      <div class="wcPair" data-wc="pair">
+        <svg class="wcCode" role="img" aria-label="QR code that opens the steering wheel on your phone"><path/></svg>
+        <div>
+          <ol>
+            <li>Scan this with your phone’s camera.</li>
+            <li>Tap <b>Start</b> and hold the phone sideways.</li>
+            <li>Turn it like a wheel.</li>
+          </ol>
+          <p>Can’t scan it? Type this code at <b data-wc="page"></b></p>
+          <output data-wc="code" aria-label="Pairing code"></output>
+        </div>
+      </div>
+      <div class="wcLive" data-wc="live" hidden>
+        ${preview}
+        <p><b>Phone connected</b><span data-wc="delay"></span></p>
+      </div>
+      <p class="wcStatus" data-wc="status" role="status"></p>
+      <div class="wcActions">
+        <button id="phoneDrive" class="primary">Drive</button>
+        <button id="forgetPhone">Forget phone</button>
+      </div>`
+    this.parts = Object.fromEntries([...root.querySelectorAll('[data-wc]')].map(node => [node.dataset.wc, node]))
+    this.labels = document.querySelectorAll('[data-phone-label]')
+    this.forgetButton = root.querySelector('#forgetPhone')
+    this.driveButton = root.querySelector('#phoneDrive')
+    this.parts.page.textContent = phonePage().replace('https://', '')
+    this.refresh()
+  }
+  open() {
+    this.visible = true
+    this.phone.openCard()
+    this.refresh()
+  }
+  close() {
+    this.visible = false
+    this.phone.closeCard()
+  }
+  refresh() {
+    const { phone, parts, root } = this
+    const { connected, paired, code } = phone
+    const label = connected ? 'Phone connected' : paired ? 'Connect your phone' : 'Add steering wheel'
+    for (const node of this.labels) node.textContent = label
+    document.getElementById('addWheel').classList.toggle('connected', connected)
+    root.querySelector('h2').textContent = connected ? 'Your steering wheel' : paired ? 'Connect your phone' : 'Add a steering wheel'
+    parts.pair.hidden = connected
+    parts.live.hidden = !connected
+    this.forgetButton.hidden = !paired
+    this.driveButton.hidden = !connected
+    this.driveButton.textContent = document.body.dataset.mode === 'garage' ? 'Drive' : 'Keep driving'
+    const svg = root.querySelector('.wcCode')
+    svg.classList.toggle('waiting', !code)
+    if (code && this.drawn !== code) {
+      this.drawn = code
+      const { d, size } = qrPath(joinLink(phonePage(), code))
+      svg.setAttribute('viewBox', `-4 -4 ${size + 8} ${size + 8}`)
+      svg.firstElementChild.setAttribute('d', d)
+    }
+    const digits = code ? code.slice(0, 3) + ' ' + code.slice(3) : '––– –––'
+    if (parts.code.textContent !== digits) parts.code.textContent = digits
+    const status = connected ? ''
+      : this.visible && !code ? 'Getting a code. This needs an internet connection.'
+      : paired ? 'Open Velocity Wheel on your phone. It connects by itself.'
+      : 'Everything your phone sends is encrypted.'
+    if (parts.status.textContent !== status) parts.status.textContent = status
+  }
+  // Turn the drawing with the phone, so the driver sees it working.
+  update(now) {
+    if (!this.visible || !this.phone.connected || now < (this.next ?? 0)) return
+    this.next = now + 30
+    const { phone, parts } = this, hands = phone.sample(now, this.lock())
+    const angle = phone.input.packet?.s ? hands.steer * 30 : phone.input.packet?.a ?? 0
+    parts.wheel.style.transform = `rotate(${(-angle).toFixed(1)}deg)`
+    parts.g.classList.toggle('held', hands.throttle > 0)
+    parts.b.classList.toggle('held', hands.brake > 0)
+    parts.h.classList.toggle('held', hands.handbrake > 0)
+    const delay = phone.quiet(now) > 1000 ? 'Waiting for your phone'
+      : phone.delay === null ? 'Measuring delay' : Math.round(phone.delay) + ' ms delay'
+    if (parts.delay.textContent !== delay) parts.delay.textContent = delay
+  }
+}

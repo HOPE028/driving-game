@@ -1,11 +1,10 @@
 import assert from 'node:assert/strict'
 
-// Fresh garage page, desktop or landscape touch. Advance the car on the
+// Fresh garage page. Advance the car on the
 // start straight only when requested, independent of browser frame times.
 export async function cameraFeelTest(page) {
   await page.waitForSelector('#drive',{timeout:60000})
-  const touch = await page.locator('body').evaluate(b => b.classList.contains('mobile'))
-  const press = selector => touch ? page.tap(selector) : page.click(selector)
+  const press = selector => page.click(selector)
   const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('apex.prefs.2')).cameraFeel)
   const settings = async panel => {
     await press(panel+' [data-open=settings]')
@@ -51,7 +50,6 @@ export async function cameraFeelTest(page) {
     }
   })
   await press('#drive')
-  if (touch) await press('#useArrows')
   const advance = async (input={},remaining=1,dt=0) => {
     await page.evaluate(args => Object.assign(window.cameraAudit,args),{input,remaining,dt})
     await page.waitForFunction(() => !window.cameraAudit.remaining)
@@ -131,7 +129,6 @@ export async function driftCameraTest(page) {
     }
   })
   await page.click('#drift')
-  if (await page.locator('body.mobile').count()) await page.tap('#useArrows')
   await page.waitForFunction(() => window.driftGame?.trial.ticks >= 480)
   const read = () => page.evaluate(() => [driftGame.world.camera.fov,driftGame.car.z])
   const live = await read()

@@ -27,6 +27,8 @@ screenshots/
 *.png
 *.jpg
 !/velocity-preview.jpg
+!/wheel-icon-180.png
+!/wheel-icon-512.png
 *.webm
 # Allow only the models used by the garage.
 assets/

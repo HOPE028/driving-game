@@ -1,0 +1,161 @@
+/* The phone's steering wheel. Colors and parts follow the wheel in the F1
+   cockpit (formula-wheel.js): yellow for gears, green for gas, red for
+   brake, blue for drift. wheel.js sets the sizes, so the face keeps its
+   place on the glass when the browser rotates the page. */
+:root{
+  --void:#05070a;--rubber:#0d1015;--ink:#f0f4ff;--quiet:#93a0b4;
+  --green:#1cf59e;--red:#ff3641;--blue:#2eb9ff;--yellow:#ffd339;
+  --face:"Avenir Next Condensed","Roboto Condensed","Arial Narrow",system-ui,sans-serif
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{
+  margin:0;overflow:hidden;overscroll-behavior:none;background:var(--void);color:var(--ink);
+  font:500 16px/1.45 system-ui,-apple-system,"Segoe UI",Arial,sans-serif;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-text-size-adjust:100%
+}
+button{appearance:none;border:0;margin:0;padding:0;background:none;color:inherit;font:inherit;touch-action:none;cursor:pointer}
+[hidden]{display:none!important}
+#icons{position:absolute;width:0;height:0}
+svg{fill:currentColor}
+:focus-visible{outline:3px solid #fff;outline-offset:2px}
+
+#wheel{position:fixed;inset:0;overflow:hidden;touch-action:none;background:radial-gradient(ellipse at 50% 30%,#1b222d,var(--void) 72%)}
+#face{
+  position:absolute;left:50%;top:50%;width:var(--w);height:var(--h);
+  transform:translate(-50%,-50%) rotate(var(--turn,0deg));container:drive/size
+}
+#jolt{position:absolute;inset:0}
+#jolt>*{position:absolute}
+#plate{inset:0;width:100%;height:100%;pointer-events:none;filter:drop-shadow(0 8px 12px #000c)}
+
+#lights{
+  left:var(--cx);width:var(--cw);top:calc(var(--st) + 9px);height:var(--rev);display:flex;align-items:center;justify-content:space-evenly;
+  border-radius:8px;background:#04060a;box-shadow:inset 0 0 0 1px #2c333e,0 1px #4d5664
+}
+#lights i{width:min(4.2%,calc(var(--rev)*.62));aspect-ratio:1;border-radius:50%;background:#161b24;box-shadow:inset 0 1px 2px #000}
+#lights i.on{background:radial-gradient(circle at 50% 45%,#fff 0 18%,var(--on) 46%);box-shadow:0 0 calc(var(--rev)*.5) var(--on)}
+
+/* Domed caps in anodized collars. */
+.caps{top:calc(var(--shoulder) + var(--gap));height:var(--caps);display:flex;justify-content:space-evenly}
+.caps.left{left:var(--sl);width:var(--left)}
+.caps.right{right:var(--sr);width:var(--right)}
+.cap{position:relative;display:grid;justify-items:center;align-content:center;gap:8px;min-width:52px;font:700 12px/1 var(--face);color:#cfd7e4}
+.cap::before{content:"";position:absolute;inset:-4px -6px 0}
+/* Fills while a cap is held, see press() in wheel.js. */
+.cap i{position:relative}
+.cap i::after{content:"";position:absolute;inset:-9px;border-radius:50%;border:4px solid #fff;opacity:0;transform:scale(.8)}
+.cap.arming i::after{opacity:1;transform:none;transition:transform .3s linear,opacity .3s linear}
+.cap i{
+  display:grid;place-items:center;width:calc(var(--caps)*.6);aspect-ratio:1;border-radius:50%;color:#07090d;
+  background:radial-gradient(circle at 42% 18%,#ffffffc0,#fff0 46%),radial-gradient(circle at 50% 110%,#0009,#0000 60%),var(--cap);
+  box-shadow:0 0 0 2px #05070a,0 0 0 4px #79838f,0 0 0 5px #0b0d11,0 4px 7px #000a
+}
+.cap svg{width:52%;height:52%}
+.cap.yellow{--cap:var(--yellow)}.cap.blue{--cap:var(--blue)}.cap.white{--cap:var(--ink)}.cap.red{--cap:var(--red)}
+.cap.held i{transform:scale(.91);filter:brightness(1.25);box-shadow:0 0 0 2px #05070a,0 0 0 4px #c5cedb,0 0 18px var(--cap)}
+
+.grip{top:calc(var(--shoulder) + var(--gap)*2 + var(--caps));bottom:calc(var(--sb) + 9px);display:flex;gap:18px;align-items:flex-end}
+.grip.left{left:calc(var(--sl) + 5px);width:calc(var(--left) - 10px)}
+.grip.right{right:calc(var(--sr) + 5px);width:calc(var(--right) - 10px)}
+.pad{
+  position:relative;flex:1;height:100%;border-radius:17px;color:var(--ink);font:800 clamp(16px,calc(var(--h)*.054),26px)/1 var(--face);
+  background:repeating-linear-gradient(0deg,#0000 0 9px,#0006 9px 12px,#ffffff12 12px 13px),linear-gradient(#313843,#171b22);
+  box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--pad) 62%,#0000),inset 0 2px 1px 2px #ffffff26,0 4px 8px #000b
+}
+.pad span{position:absolute;inset:auto 0 14px;text-align:center;text-shadow:0 1px 3px #000}
+.pad::after{content:"";position:absolute;left:24%;right:24%;top:14px;height:5px;border-radius:3px;background:var(--pad)}
+.gas{--pad:var(--green);flex:1.12}
+.brake{--pad:var(--red);height:78%}
+/* Shorter to look at, but a thumb arriving high still finds it. */
+.brake::before{content:"";position:absolute;inset:-28.2% 0 0}
+.drift{--pad:var(--blue)}
+.pad.held{background:linear-gradient(color-mix(in srgb,var(--pad) 82%,#fff),var(--pad));color:#05070a;transform:translateY(2px);box-shadow:0 0 22px color-mix(in srgb,var(--pad) 70%,#0000)}
+.pad.held span{text-shadow:none}
+.pad.held::after{background:#05070a}
+
+/* Only when motion is off. The arrows share the left grip with Drift. */
+.steerKeys{display:none}
+.keys .grip.left{flex-direction:column}
+.keys .steerKeys{display:flex;gap:9px;width:100%;flex:1.7}
+.keys .drift{width:100%;height:auto}
+.steerKeys button{flex:1;display:grid;place-items:center;border-radius:15px;background:linear-gradient(#313843,#171b22);box-shadow:inset 0 0 0 2px #ffffff5c}
+.steerKeys svg{width:44%;height:44%}
+.steerKeys button+button svg{transform:scaleX(-1)}
+.steerKeys .held{background:var(--ink);color:var(--void)}
+
+#display{left:var(--cx);width:var(--cw);top:calc(var(--st) + var(--rev) + 18px);bottom:calc(var(--sb) + 31px)}
+#wheel #carplayPanel{
+  position:absolute;inset:0;width:auto;height:auto;min-height:0;translate:none;border-radius:12px;
+  grid-template-columns:clamp(46px,14cqw,64px) minmax(0,1fr);box-shadow:0 0 0 4px #05070a,0 0 0 5px #6a7482,inset 0 0 0 1px #000
+}
+#wheel #carplayPanel .cpClose{display:none}
+#wheel .cpDock{justify-content:space-evenly;gap:4px}
+#wheel .dashOnly .cpDock{display:none}
+#wheel #carplayPanel.dashOnly{grid-template-columns:minmax(0,1fr)}
+#display{container:screen/size}
+@container screen (max-width:430px){
+  /* A narrow screen keeps the artwork out of the song list's way. */
+  #wheel .cpMusic{grid-template-columns:minmax(0,.9fr) minmax(0,1fr)}
+  #wheel .cpSongs{padding:6px 4px}
+  #wheel #carplayPanel .cpSongs button{padding:6px;gap:8px}
+  #wheel #carplayPanel .cpSongs .cpCover{width:32px;height:32px}
+  #wheel .cpSongs time{display:none}
+  #wheel .cpRow .cpControls{gap:2px}
+  #wheel .cpRow{display:flex;flex-direction:column;align-items:center;gap:2px}
+  #wheel #carplayPanel [data-do=shuffle]{position:static;order:1}
+}
+
+#coach{
+  position:absolute;inset:0;z-index:2;display:grid;place-content:center;justify-items:center;gap:5px;padding:16px;text-align:center;
+  border-radius:12px;background:#05070aee;font-size:15px;color:var(--quiet)
+}
+#coach b{font:800 25px/1.1 var(--face);color:var(--ink)}
+#coach svg{width:132px;fill:none;stroke:var(--ink);stroke-width:3;stroke-linecap:round}
+#coach path{stroke:var(--yellow)}
+#coach rect{transform-box:fill-box;transform-origin:center;transform:rotate(var(--lean,0deg))}
+#coach.steady path{stroke:var(--green)}
+
+#line{left:var(--cx);width:var(--cw);bottom:calc(var(--sb) + 5px);height:20px;margin:0;display:flex;align-items:center;justify-content:center;gap:7px;font:650 13px/1 var(--face);font-variant-numeric:tabular-nums;color:#cfd7e4;white-space:nowrap}
+#line i{width:8px;height:8px;border-radius:50%;background:var(--yellow)}
+#line.live i{background:var(--green)}
+#line.slow i{background:var(--red)}
+#goFull{position:relative;margin-left:12px;padding:3px 11px;border-radius:11px;background:var(--ink);color:var(--void);font-weight:750}
+#goFull::before{content:"";position:absolute;inset:-9px}
+
+/* Setup reads upright, in whichever way the phone is held. */
+#setup{
+  position:fixed;inset:0;overflow:auto;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column;
+  padding:max(24px,env(safe-area-inset-top)) max(24px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(24px,env(safe-area-inset-left));
+  background:radial-gradient(ellipse at 50% 0,#232d3b,var(--void) 70%)
+}
+.brand{font:1000 22px/1 "Arial Black","Helvetica Neue",sans-serif;letter-spacing:-.065em;transform:skew(-15deg);color:#fff;padding-left:22px;background:linear-gradient(90deg,#fb2837 0 5px,#0000 5px 8px,#fb2837 8px 13px,#0000 13px) no-repeat}
+#setup section{width:100%;max-width:430px;margin:auto}
+#setup h1{margin:0 0 10px;font:800 38px/1.04 var(--face);letter-spacing:-.01em;text-wrap:balance}
+#setup p{margin:0 0 22px;color:#b7c1d1;text-wrap:pretty}
+#setup b{color:#fff;font-weight:650}
+#setup button{display:block;min-height:44px;margin:14px auto 0;padding:0 14px;color:#cfd7e4;font-weight:600;touch-action:manipulation}
+#setup .main{width:100%;min-height:60px;margin:0;border-radius:8px;background:#f1212f;color:#fff;font:italic 800 23px/1 var(--face)}
+#setup .main:active{background:#ff5962}
+#setup .main:disabled{background:#3a424e;color:#b7c1d1}
+#setup p[role=status]{min-height:1.45em;margin:12px 0 0;font-size:14px;text-align:center}
+#code{
+  width:100%;height:78px;margin-bottom:12px;padding:0;border:2px solid #59626f;border-radius:8px;background:#020409;color:var(--yellow);
+  font:800 46px/1 var(--face);letter-spacing:.06em;text-align:center;font-variant-numeric:tabular-nums;-webkit-user-select:text;user-select:text
+}
+#code::placeholder{color:#3a424e}
+#code:focus{outline:0;border-color:var(--yellow)}
+#setup ol{list-style:none;margin:0;padding:0;display:grid;gap:18px}
+#setup li{display:grid;grid-template-columns:46px 1fr;gap:14px;align-items:center}
+#setup li :is(svg,img){width:46px;height:46px;border-radius:11px}
+#setup li svg{padding:10px;background:#262e3a;color:#fff}
+@media(orientation:landscape) and (max-height:500px){
+  #setup section{max-width:560px}
+  #setup h1{font-size:30px}
+  #setup p{margin-bottom:14px}
+  #setup ol{gap:10px}
+  #code{height:60px;font-size:36px}
+}
+@media(prefers-reduced-motion:no-preference){
+  .cap i,.pad{transition:transform .06s}
+}

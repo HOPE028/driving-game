@@ -10,18 +10,27 @@ import {CARS} from './cars.js'
 import {songs} from './songs.js'
 
 const root = realpathSync(fileURLToPath(new URL('.', import.meta.url)))
-const html = readFileSync(resolve(root, 'index.html'), 'utf8').replace('<head>', '<head>\n<meta name="apex-lobby">')
-const types = {'.css':'text/css', '.js':'text/javascript', '.glb':'model/gltf-binary', '.webp':'image/webp', '.mp3':'audio/mpeg'}
+// The QR code for a phone wheel opens the public site. Set PHONE_URL to an
+// HTTPS address of this server to try the wheel page from this copy.
+function phonePage() {
+  const { PHONE_URL } = process.env
+  if (!PHONE_URL) return ''
+  const url = new URL('steering', PHONE_URL)
+  if (url.protocol !== 'https:') throw Error('PHONE_URL must start with https://')
+  return '\n<meta name="velocity-phone-url" content="' + url.href.replace(/[&"<]/g, c => '&#' + c.charCodeAt(0) + ';') + '">'
+}
+const html = readFileSync(resolve(root, 'index.html'), 'utf8').replace('<head>', '<head>\n<meta name="apex-lobby">' + phonePage())
+const types = {'.html':'text/html; charset=utf-8', '.css':'text/css', '.js':'text/javascript', '.mjs':'text/javascript', '.png':'image/png', '.webmanifest':'application/manifest+json', '.glb':'model/gltf-binary', '.webp':'image/webp', '.mp3':'audio/mpeg'}
 const allowed = new Set([
-  'LICENSE', 'vendor/LICENSE',
-  'CREDITS.md', 'VEHICLES.md', 'MULTIPLAYER.md', 'style.css', 'controls.css', 'mobile.css', 'race-menu.css', 'tracks.css',
+  'steering.html', 'LICENSE', 'vendor/LICENSE',
+  'CREDITS.md', 'VEHICLES.md', 'MULTIPLAYER.md', 'style.css', 'controls.css', 'wheel-card.css', 'wheel.css', 'wheel.webmanifest', 'wheel-icon-180.png', 'wheel-icon-512.png', 'vendor/qrcode.mjs', 'vendor/qrcode-LICENSE', 'race-menu.css', 'tracks.css',
   'pace.css', 'replay.css', 'ai-race.css', 'drift.css', 'car-menu.css', 'car-menu.js',
   ...CARS.map(car=>'previews/'+car.id+'.webp'),
   'carplay.css', 'vendor/carplay-dashboard-LICENSE',
   'vendor/three.core.min.js','vendor/three.module.min.js','vendor/loaders/GLTFLoader.js',
   'vendor/utils/SkeletonUtils.js','vendor/utils/BufferGeometryUtils.js',
   ...['afterfire','audio','audio-nodes','body-damage','cars','circuit','controls','drift-layout','drift-scenery','driving','effects','exhaust','impact-audio','lap-records',
-    'layout','camera-controls','main','mobile','motion','multiplayer','optics','physics','race-link','race-relay','race-menu','race','rival-motion','standings','routes','tracks','track-menu','landmarks',
+    'layout','camera-controls','main','motion','multiplayer','optics','physics','race-link','race-relay','race-menu','race','rival-motion','standings','routes','tracks','track-menu','landmarks',
     'scenery','session','showroom','supplied-car','supplied-s13','supplied-sti','supplied-raptor','supplied-f1','formula-physics','formula-wheel','raptor-wheels','raptor-mesh','raptor-cabin','driver-cabin','supplied-wheels','surface-audio','surface-detail','suspension','tire-plume',
     'ai-drivers','ai-race','ai-view','rival-detail','cameras','eifel-scenery','eifel','garage-stats',
     'monaco','monaco-scenery','monaco-city','monaco-crowd','monaco-harbour','monaco-audio',
@@ -34,7 +43,7 @@ const allowed = new Set([
     'silvia-cabin','silvia-cluster','silvia-loading',
     'lobby-music','model-loading','observation-wheel','pace-hud','pace-reference','pace','race-contact','rain-audio',
     'replay-controls','replay','terraces','trackside','vegetation','vehicle-contact',
-    'shadow-clip','shadow-profile','shadow-ground','vehicle-shadow','vehicle-view','wet-weather'].map(name => name+'.js'),
+    'shadow-clip','shadow-profile','shadow-ground','vehicle-shadow','vehicle-view','wet-weather','phone-wheel','wheel-card','wheel-protocol','wheel-tilt','wheel-dash','wheel-feel','wheel-link','wheel'].map(name => name+'.js'),
   ...CARS.flatMap(car=>[car.model,car.cabin]).filter(Boolean)
     .map(url=>url.replace(/^\.\//,'')).filter(path=>/^(?:models\/)?[\w.-]+\.glb$/.test(path)),
   ...songs.map(song => song.file.replace(/^\.\//,''))
@@ -43,6 +52,8 @@ const localAddress = ip => /^(?:127\.|10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\
 const finish = (res, status) => res.writeHead(status).end()
 
 function serve(path, res, range) {
+  // GitHub Pages serves this page without its extension too.
+  if (path === 'steering') path += '.html'
   if (!path || path === 'index.html') {
     res.writeHead(200, {'Content-Type':'text/html; charset=utf-8'}).end(html)
     return

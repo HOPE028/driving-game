@@ -51,7 +51,6 @@ export async function aiDrivingTest(page, shot = async () => {}) {
       }
     })
     await page.click('#aiStart')
-    if (await page.isVisible('#useArrows')) await page.tap('#useArrows')
     await page.waitForFunction(() => window.aiCheck.hold)
     const result = await page.evaluate(() => aiCheck.result)
     assert.equal(result.contact, contact)

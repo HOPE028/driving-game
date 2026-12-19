@@ -50,7 +50,6 @@ export async function drivingLineTest(page, shot = async () => {}) {
   const wait = expected => page.waitForFunction(expected =>
     Object.entries(expected).every(([k,v]) => window.lineTest.frame?.[k]===v),expected)
   await click('#drive')
-  if (await page.locator('body.mobile').count()) await click('#useArrows')
   await wait({mode:'drive',visible:true,count:1,angle:'chase'})
   // Park on approach for comparable screenshots at a controlled speed.
   await page.evaluate(() => {

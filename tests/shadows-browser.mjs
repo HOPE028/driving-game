@@ -21,7 +21,6 @@ export async function shadowViewsTest(page,capture=async()=>{}){
   })
   try{
     await page.click('#drive')
-    if(await page.locator('body.mobile').count())await page.tap('#useArrows')
     await page.waitForFunction(()=>window.shadowTestGame&&document.body.dataset.mode==='drive')
     for(let i=0;i<4;i++){
       const state=await page.evaluate(()=>{

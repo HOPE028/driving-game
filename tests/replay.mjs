@@ -31,7 +31,6 @@ export async function replayTest(page,{car=0,rain=false,output}={}){
       step.apply(this,args)
     }
     document.getElementById('drive').click()
-    if(!document.getElementById('steeringPanel').hidden)document.getElementById('useArrows').click()
     await frame()
     Driving.prototype.step=step
     const {car:c,trial:t,world,view}=gameTest
