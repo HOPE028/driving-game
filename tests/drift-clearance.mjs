@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 // Optional Playwright regression. Use a fresh page at the garage. Brake on
 // the steep inside line where the Aventador's front trim cut into the road.
 export async function driftClearanceTest(page) {
-  await page.selectOption('#cars', {label:'Lamborghini Aventador SVJ'})
+  await page.click('#cars')
+  await page.click('#carOptions [data-car="aventador"]')
   await page.waitForSelector('#drift')
   await page.evaluate(async () => {
     const {Driving} = await import('./driving.js')

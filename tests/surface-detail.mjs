@@ -58,9 +58,12 @@ export async function surfaceDetailTest(page, {output}={}) {
     return id
   }
   try {
-    const count=await page.locator('#cars option').count()
+    const count=await page.locator('#carOptions [data-car]').count()
     for(let i=0;i<count;i++){
-      if(i)await page.click('#nextCar')
+      if(i){
+        await page.click('#nextCar')
+        await page.click('#carPreview')
+      }
       await ready()
       fleet.push(await drive('tsukuba',[['grass',1390,-8.6,'grass'],['trap',242,-13,'gravel']]))
     }

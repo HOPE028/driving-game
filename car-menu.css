@@ -1,0 +1,85 @@
+#menu:has(#carsPanel:not([hidden])){
+  width:min(1120px,94vw);padding:0;background:#0d141e;
+  max-height:94dvh;overflow-x:hidden;
+}
+#carsPanel{
+  --inset:clamp(16px,2.6vw,34px);
+  --photo:min(44dvh,40vw,425px);
+  background:linear-gradient(115deg,#1c293a,transparent 60%),#101925;
+}
+.carHeader{display:flex;align-items:center;gap:18px;padding:20px var(--inset) 0}
+.carHeader h2{font-size:26px;margin:0}
+#previewNumber{font-size:14px;letter-spacing:.1em;font-weight:600;font-variant-numeric:tabular-nums;color:var(--muted)}
+.carStage{position:relative}
+.carStage>button:not(#carPreview){
+  position:absolute;z-index:1;top:calc(var(--photo)/2);translate:0 -50%;
+  width:48px;height:48px;border:1px solid #ffffff47;border-radius:50%;
+}
+#prevPreview{left:var(--inset)}
+#prevPreview svg{rotate:180deg}
+#nextPreview{right:var(--inset)}
+#carPreview{
+  display:block;width:100%;padding:0;background:none;text-align:left;outline:none;
+}
+#carPreview:focus-visible .carAction{outline:2px solid white;outline-offset:4px}
+#previewArt{
+  display:grid;place-items:center;height:var(--photo);color:var(--muted);
+  background:
+    radial-gradient(ellipse 56% 46% at 50% 54%,#bacbdf4d,transparent),
+    linear-gradient(transparent 15%,#9cc1f21f 56%,#bedbff36 59%,#7990ad33 65%,transparent 98%);
+}
+#previewArt img{width:78%;height:var(--photo);object-fit:contain;scale:1.08;translate:0 -2%}
+.carCaption{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 var(--inset) 26px}
+#previewName{display:block;font:bold italic clamp(24px,3vw,40px)/1.1 Arial,sans-serif;letter-spacing:-.04em}
+#previewSpecs{display:block;white-space:pre;margin-top:9px;font-size:clamp(13px,1.35vw,17px);color:#c5cfdd}
+.carAction{
+  display:flex;align-items:center;justify-content:center;gap:16px;min-width:11em;height:3.3em;
+  font-size:clamp(14px,1.35vw,18px);background:var(--red);border-radius:4px;
+  letter-spacing:.06em;font-weight:800;text-transform:uppercase;font-style:italic;
+}
+.current .carAction{background:#ffffff0d;border:1px solid #ffffff52}
+#carPreview:hover .carAction{filter:brightness(1.15)}
+#carOptions{
+  display:flex;gap:8px;padding:20px var(--inset) 24px;overflow-x:auto;overscroll-behavior-x:contain;
+  scroll-padding-inline:var(--inset);scrollbar-width:thin;scrollbar-color:#586980 transparent;
+  background:#080f19a6;border-top:1px solid #ffffff21;touch-action:pan-x;
+}
+#carOptions button{
+  flex:1 0 93px;flex-direction:column;gap:4px;position:relative;padding:6px 0 11px;
+  font-size:clamp(11px,1vw,13px);font-weight:600;white-space:nowrap;color:#c9d4df;
+  background:linear-gradient(#263343,#161f2d);border:1px solid #ffffff21;border-radius:6px;
+}
+#carOptions img{width:100%;height:clamp(47px,5vw,58px);object-fit:contain;pointer-events:none}
+#carOptions .previewing{background:linear-gradient(#46576e,#263343);border-color:var(--red);box-shadow:0 0 0 1px var(--red);color:white}
+#carOptions [aria-current=true]::after{
+  content:"✓";position:absolute;right:4px;top:4px;background:#f3f6fb;border-radius:50%;
+  font:bold 12px/16px Arial,sans-serif;width:16px;color:#111c29;
+}
+@media(max-width:750px),(max-height:600px){
+  #carsPanel{--inset:16px;--photo:min(43dvh,38vw)}
+  .carHeader{padding-top:12px;gap:12px}
+  .carHeader h2{font-size:20px}
+  #previewNumber{font-size:12px}
+  #menu:has(#carsPanel:not([hidden])) #dismiss{top:4px;right:8px}
+  .carStage>button:not(#carPreview){width:38px;height:38px}
+  #previewArt img{width:69%}
+  .carCaption{padding-bottom:14px}
+  #previewName{font-size:clamp(17px,3.4vw,24px)}
+  #previewSpecs{font-size:12px;margin-top:5px;white-space:normal}
+  .carAction{font-size:13px;min-width:9.5em;gap:8px}
+  .carAction svg{width:16px}
+  #carOptions{padding-block:10px;gap:6px}
+  #carOptions button{padding:2px 0 6px;gap:1px;font-size:11px;flex-basis:78px}
+  #carOptions img{height:40px}
+}
+@media(max-width:480px){
+  #carsPanel{--inset:12px;--photo:44vw}
+  #previewArt img{width:calc(100% - 100px)}
+  .carCaption{flex-direction:column;align-items:stretch;text-align:center;gap:15px}
+}
+@media(max-height:380px) and (orientation:landscape){
+  #carsPanel{--photo:37dvh}
+  #previewName{font-size:18px}
+  .carCaption{padding-bottom:8px}
+  #carOptions img{height:34px}
+}

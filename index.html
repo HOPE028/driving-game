@@ -40,7 +40,8 @@
 }
 </script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23ff313b' d='M1 21L8 3h6L7 21zm9 0 7-18h6l-7 18z'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=visits3">
+<link rel="stylesheet" href="style.css?v=gallery1">
+<link rel="stylesheet" href="car-menu.css?v=gallery1">
 <link rel="stylesheet" href="controls.css?v=combined1">
 <link rel="stylesheet" href="race-menu.css?v=combined1">
 <link rel="stylesheet" href="tracks.css?v=monaco2">
@@ -63,6 +64,7 @@
   "./multiplayer.js":"./multiplayer.js?v=combined1",
   "./wet-weather.js":"./wet-weather.js?v=monaco2",
   "./cars.js":"./cars.js?v=formula1",
+  "./car-menu.js":"./car-menu.js?v=gallery1",
   "./garage-stats.js":"./garage-stats.js?v=garage1",
   "./lamborghini-cabin.js":"./lamborghini-cabin.js?v=lambo1",
   "./lamborghini-cluster.js":"./lamborghini-cluster.js?v=stages2",
@@ -245,11 +247,12 @@
     </div>
     <div id="mechanical"></div>
     <div class="picker">
-      <button id="prevCar" aria-label="Previous car" aria-describedby="name"><svg><use href="#go"/></svg></button>
-      <label><span id="carNumber"></span> Change car <span aria-hidden="true">⌄</span>
-        <select id="cars" aria-label="Choose car"></select>
-      </label>
-      <button id="nextCar" aria-label="Next car" aria-describedby="name"><svg><use href="#go"/></svg></button>
+      <button id="prevCar" aria-label="Preview previous car" aria-haspopup="dialog"><svg><use href="#go"/></svg></button>
+      <button id="cars" aria-haspopup="dialog" aria-describedby="name">
+        <span id="carNumber"></span> Change car
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 1h5v5H1zM10 1h5v5h-5zM1 10h5v5H1zM10 10h5v5h-5z"/></svg>
+      </button>
+      <button id="nextCar" aria-label="Preview next car" aria-haspopup="dialog"><svg><use href="#go"/></svg></button>
     </div>
     <div class="stats" role="group" aria-labelledby="name" aria-describedby="statScale">
       <div role="meter" aria-labelledby="powerLabel powerValue">
@@ -465,6 +468,27 @@
     <p id="tiltHint" role="status"></p>
     <div><button id="setCenter" class="primary">Set center</button><button id="useArrows">Use arrows</button></div>
   </section>
+  <section id="carsPanel" aria-labelledby="carsTitle" hidden>
+    <div class="carHeader">
+      <h2 id="carsTitle">Choose a car</h2>
+      <span id="previewNumber"></span>
+    </div>
+    <div class="carStage">
+      <button id="prevPreview" aria-label="Previous preview"><svg><use href="#go"/></svg></button>
+      <button id="carPreview">
+        <span id="previewArt"></span>
+        <span class="carCaption">
+          <span aria-live="polite" aria-atomic="true">
+            <strong id="previewName"></strong>
+            <span id="previewSpecs"></span>
+          </span>
+          <span class="carAction"><span id="previewAction"></span><svg><use href="#go"/></svg></span>
+        </span>
+      </button>
+      <button id="nextPreview" aria-label="Next preview"><svg><use href="#go"/></svg></button>
+    </div>
+    <div id="carOptions" role="group" aria-label="Select a car to load"></div>
+  </section>
   <section id="tracksPanel" hidden>
     <div class="trackHeader">
       <h2>Choose a track</h2>
@@ -669,7 +693,7 @@
   </section>
   <section id="creditsPanel">
     <h2>Credits</h2>
-    <p>Velocity’s original code is open source under the MIT License. Three.js retains its own MIT notice. Car models, artwork and other third-party materials have separate terms.</p>
+    <p>Velocity’s original code is open source under the MIT License. Three.js retains its own MIT notice. Car models, artwork and other third-party materials have separate terms. The garage pictures show the models below in their default finishes and retain the same credits and terms.</p>
     <p><a href="https://sketchfab.com/3d-models/2023-nissan-gt-r-r35-nismo-5d0613a865884231b538eecd1d262abe" target="_blank" rel="noopener">2023 Nissan GT-R R35 Nismo</a> by Galaxy Car Showroom. The GLB lists <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Adapted with animated wheels, lights, paint, instruments and damage.</p>
     <p>Reported source game <i>Assoluto Racing</i> by Infinity Vector. Upstream redistribution rights remain unverified.</p>
     <p><a href="https://sketchfab.com/3d-models/ferrari-laferrari-wwwvecarzcom-979f7085012e4d6399f38de3f9c39012" target="_blank" rel="noopener">LaFerrari</a> by vecarz, based on a model credited to SC (now XENVOR creations). <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noopener">CC BY-NC-SA 4.0</a>.</p>
@@ -693,7 +717,7 @@
   <p id="rotateHint">Turn your device sideways to play. If the screen stays upright, turn off rotation lock.</p>
   <button id="landscapeButton" class="primary">Go landscape</button>
 </dialog>
-<script type="module" src="main.js?v=monaco2"></script>
+<script type="module" src="main.js?v=gallery1"></script>
 <script type="module">
 // Keep the optional module out of local, LAN and preview builds.
 if (location.origin === 'https://hope028.github.io' &&

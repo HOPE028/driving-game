@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {CARS} from './cars.js'
+import {setupCarMenu} from './car-menu.js'
 import {garageStats} from './garage-stats.js'
 import {MotorAudio} from './audio.js'
 import {Hardware} from './controls.js'
@@ -231,7 +232,6 @@ async function chooseCar(index,download){
     }else if(!game){
       throw error
     }
-    el('cars').value=prefs.car
     label('loadError','Could not load '+spec.displayName+'. Check your connection and retry.')
     el('loadError').hidden=false
     setMode('garage')
@@ -675,15 +675,10 @@ function inputs(){
     b.onclick=()=>paint(i)
     el('swatches').append(b)
   }
-  el('cars').hidden=CARS.length===1
-  // Leave the native selection keys and Space on the arrow buttons intact.
-  document.querySelector('.picker').onkeydown=e=>{
-    if(e.code==='Space'||e.code.startsWith('Arrow'))e.stopPropagation()
-  }
-  CARS.forEach((c,i)=>el('cars').add(new Option(c.name,i)))
-  el('cars').onchange=e=>chooseCar(+e.target.value)
-  el('prevCar').onclick=()=>chooseCar((prefs.car+CARS.length-1)%CARS.length)
-  el('nextCar').onclick=()=>chooseCar((prefs.car+1)%CARS.length)
+  setupCarMenu(()=>openPanel('cars'),index=>{
+    closeAll()
+    chooseCar(index)
+  })
   for(const b of all('[data-open]'))b.onclick=()=>openPanel(b.dataset.open)
   for(const b of all('[data-detail]'))b.onclick=()=>selectTrack('monaco',b.dataset.detail)
   el('openAssists').onclick=()=>{
@@ -978,7 +973,7 @@ function frame(now){
   requestAnimationFrame(frame)
   const pad=hardware.poll()
   if(mode==='garage'){
-    if(dirty)dirty=studio.draw((now-last)*.001,reducedMotion.matches||menu.open,game.car.spec)
+    if(dirty&&panel!=='cars')dirty=studio.draw((now-last)*.001,reducedMotion.matches||menu.open,game.car.spec)
   }else if(mode==='replay'&&!mobile?.portrait){
     if(dirty||viewer.needsFrame){
       dirty=false

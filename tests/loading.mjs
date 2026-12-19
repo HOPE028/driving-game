@@ -46,7 +46,10 @@ export async function loadingTest(page,url){
     await page.emulateMedia({reducedMotion:null})
   }finally{resume()}
   for(const [i,car] of CARS.entries()){
-    if(i)await page.selectOption('#cars',String(i))
+    if(i){
+      await page.click('#cars')
+      await page.click('#carOptions [data-car="'+car.id+'"]')
+    }
     await page.waitForFunction(()=>window.sendModel!==undefined,null,{timeout:120000})
     assert.equal(await page.innerText('#loadCar'),car.name)
     assert.equal(await page.isVisible('#drive'),false)
@@ -66,7 +69,7 @@ export async function loadingTest(page,url){
     assert.equal(await page.textContent('#loadText'),'Model downloaded')
     assert.equal(await page.textContent('#loadCar'),'Preparing '+car.name)
     await page.waitForSelector('#drive',{timeout:120000})
-    assert.equal(await page.inputValue('#cars'),String(i))
+    assert.equal(await page.getAttribute('#cars','value'),String(i))
     assert.equal(await page.isVisible('#loading'),false)
   }
   assert.deepEqual(errors,[])

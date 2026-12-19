@@ -1,6 +1,6 @@
 # Velocity
 
-[Play in a WebGL 2 browser](https://hope028.github.io/driving-game/?v=monaco2). Choose a Nissan GT-R NISMO, Ferrari LaFerrari, Lamborghini Countach LPI 800-4, Lamborghini Aventador SVJ, Porsche 911 GT3 RS, Nissan Silvia S13 Drift, Subaru Impreza WRX STI, Ford F-150 Raptor SuperCab or 2022 Formula 1 car. Race your ghost, six AI drivers or up to two friends on five paved circuits and two loose-surface stages, or practice drifting at Kirisame Hills.
+[Play in a WebGL 2 browser](https://hope028.github.io/driving-game/?v=gallery1). Choose a Nissan GT-R NISMO, Ferrari LaFerrari, Lamborghini Countach LPI 800-4, Lamborghini Aventador SVJ, Porsche 911 GT3 RS, Nissan Silvia S13 Drift, Subaru Impreza WRX STI, Ford F-150 Raptor SuperCab or 2022 Formula 1 car. Race your ghost, six AI drivers or up to two friends on five paved circuits and two loose-surface stages, or practice drifting at Kirisame Hills.
 
 ## License
 
@@ -12,7 +12,9 @@ The [MIT License](LICENSE) covers Velocity’s original source code and accompan
 
 For a local session, run `python3 -m http.server 8085 --bind 127.0.0.1` from the project root and open [localhost](http://127.0.0.1:8085/). You can also use `npm start` or double-click `Play.command` on macOS. Keep the server running. The game includes the runtime libraries and models. No package installation or Blender export is needed.
 
-Use **Change car** or the adjacent arrows to select a model. The game remembers your last selection and the paint for each car. Drag the car in the garage to orbit it, scroll to zoom, choose a paint finish and click the weather control to switch between clear skies and rain. The sliders button opens **Driving settings**, with tabs for Controls, Assists, Timing, Display and Audio. The full-screen button in the garage and driving toolbar enters or exits full screen when your browser supports it.
+Open **Change car** or either adjacent arrow to browse pictures of the fleet. Hover over a thumbnail or use the left and right arrows to compare cars. Click a thumbnail, click the large picture or press **Enter** to load that model. **Esc** keeps your current car. The pictures show the default colors. The garage remembers your last selection and the paint for each car.
+
+Drag the car in the garage to orbit it, scroll to zoom, choose a paint finish and click the weather control to switch between clear skies and rain. The sliders button opens **Driving settings**, with tabs for Controls, Assists, Timing, Display and Audio. The full-screen button in the garage and driving toolbar enters or exits full screen when your browser supports it.
 
 **Nissan Silvia S13 Drift.** Select car **06**. The [imported Silvia by Lexyc16 and myedsu](CREDITS.md#nissan-silvia-s13-drift) sends 400 hp to the rear wheels through a short-geared five-speed. Choose **Drift** and tap **C** for a right-hand-drive [180SX cockpit by autoNgraphic](CREDITS.md#silvia-cockpit). Follow the yellow steering stripe when countersteering. The small display by the center vents shows drift angle. The twin dials show road speed and engine speed, with shift lights and gear between them.
 

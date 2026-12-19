@@ -5,20 +5,25 @@ import {Writable} from 'node:stream'
 import {EventEmitter} from 'node:events'
 import {lobbyServer} from '../lobby-server.mjs'
 import {RoomLink} from '../race-link.js'
+import {CARS} from '../cars.js'
 
-test('LAN serves the game’s stylesheets, modules and license notices', async t => {
+test('LAN serves the game’s stylesheets, modules, car pictures and license notices', async t => {
   const server = lobbyServer()
   t.after(() => server.close())
   function get(url) {
     return new Promise((resolve,reject) => {
       const req = {method:'GET',url,headers:{host:'localhost:8086'},
         socket:{remoteAddress:'127.0.0.1',localAddress:'127.0.0.1',localPort:8086}}
-      let body = '', contentType
-      const res = new Writable({write(chunk,enc,done){body+=chunk;done()}})
+      const chunks = []
+      let contentType
+      const res = new Writable({write(chunk,enc,done){chunks.push(chunk);done()}})
       res.status = 200
       res.setHeader = (name,value) => { if (name.toLowerCase()==='content-type') contentType=value }
       res.writeHead = status => { res.status=status; return res }
-      res.on('finish',()=>resolve({status:res.status,body,contentType}))
+      res.on('finish',()=>{
+        const data=Buffer.concat(chunks)
+        resolve({status:res.status,body:contentType==='image/webp'?data:data.toString(),contentType})
+      })
       res.on('error',reject)
       server.emit('request',req,res)
     })
@@ -27,13 +32,20 @@ test('LAN serves the game’s stylesheets, modules and license notices', async t
   const files = new Set([...body.matchAll(/"(?:\.\/)?([\w./-]+\.(?:js|css)(?:\?v=\w+)?)"/g)].map(m=>m[1]))
   assert.ok(files.has('race-menu.js'))
   for (const path of files) assert.equal((await get('/'+path)).status,200,path)
+  for(const {id} of CARS){
+    const image=await get('/previews/'+id+'.webp')
+    assert.equal(image.status,200,id)
+    assert.equal(image.contentType,'image/webp')
+    assert.equal(image.body.toString('ascii',0,4),'RIFF',id)
+    assert.equal(image.body.toString('ascii',8,12),'WEBP',id)
+  }
   for (const path of ['LICENSE','vendor/LICENSE']) {
     const notice = await get('/'+path)
     assert.equal(notice.status,200,path)
     assert.equal(notice.contentType,'text/plain; charset=utf-8')
     assert.equal(notice.body,readFileSync(new URL('../'+path,import.meta.url),'utf8'))
   }
-  for (const path of ['lobby-server.mjs','.git/config','tests/lan-rooms.test.js'])
+  for (const path of ['lobby-server.mjs','.git/config','tests/lan-rooms.test.js','previews/other.webp'])
     assert.equal((await get('/'+path)).status,404,path)
 })
 

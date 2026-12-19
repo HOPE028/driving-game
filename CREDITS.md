@@ -5,8 +5,10 @@
 Velocity’s [MIT License](LICENSE) covers the project’s original code and accompanying documentation. Third-party materials retain their own terms.
 
 - Three.js and its helpers in `vendor/` retain the [Three.js authors’ MIT notice](vendor/LICENSE).
-- The supplied GT-R, all files in `models/`, their textures and adaptations, and the preview image `velocity-preview.jpg` are outside the project license. Review the asset terms and unresolved rights below before sharing models, renders or builds.
+- The supplied GT-R, all files in `models/`, their textures and adaptations, the garage pictures in `previews/` and the preview image `velocity-preview.jpg` are outside the project license. Review the asset terms and unresolved rights below before sharing models, renders or builds.
 - The [GitHub mark](https://brand.github.com/foundations/logo) belongs to GitHub, Inc. The project license grants no rights to third-party names, logos or trademarks, including vehicle and circuit brands.
+
+The garage pictures show the corresponding in-game models in their default finishes with studio lighting and a contact shadow. Each WebP filename matches the vehicle ID in [cars.js](cars.js). The model credits, terms and unresolved rights below also apply to these pictures.
 
 ## Supplied GT-R
 

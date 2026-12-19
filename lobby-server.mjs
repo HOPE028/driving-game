@@ -10,11 +10,12 @@ import {CARS} from './cars.js'
 
 const root = realpathSync(fileURLToPath(new URL('.', import.meta.url)))
 const html = readFileSync(resolve(root, 'index.html'), 'utf8').replace('<head>', '<head>\n<meta name="apex-lobby">')
-const types = {'.css':'text/css', '.js':'text/javascript', '.glb':'model/gltf-binary'}
+const types = {'.css':'text/css', '.js':'text/javascript', '.glb':'model/gltf-binary', '.webp':'image/webp'}
 const allowed = new Set([
   'LICENSE', 'vendor/LICENSE',
   'CREDITS.md', 'VEHICLES.md', 'MULTIPLAYER.md', 'style.css', 'controls.css', 'mobile.css', 'race-menu.css', 'tracks.css',
-  'pace.css', 'replay.css', 'ai-race.css', 'drift.css',
+  'pace.css', 'replay.css', 'ai-race.css', 'drift.css', 'car-menu.css', 'car-menu.js',
+  ...CARS.map(car=>'previews/'+car.id+'.webp'),
   'vendor/three.core.min.js','vendor/three.module.min.js','vendor/loaders/GLTFLoader.js',
   'vendor/utils/SkeletonUtils.js','vendor/utils/BufferGeometryUtils.js',
   ...['afterfire','audio','audio-nodes','body-damage','cars','circuit','controls','drift-layout','drift-scenery','driving','effects','exhaust','impact-audio','lap-records',

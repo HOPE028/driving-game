@@ -9,8 +9,11 @@ export async function replayTest(page,{car=0,rain=false,output}={}){
   page.on('pageerror',report)
   const shot=async name=>output&&page.screenshot({path:output+'/'+car+'-'+name+'.png'})
   await page.waitForSelector('#drive',{timeout:90000})
-  if(car)await page.selectOption('#cars',String(car))
-  await page.waitForSelector('#drive',{timeout:90000})
+  if(car){
+    await page.click('#cars')
+    await page.locator('#carOptions [data-car]').nth(car).click()
+    await page.waitForSelector('#drive',{timeout:90000})
+  }
   if(rain)await page.click('#weather')
   // The LAN server only permits game assets. Supply this test-only
   // driving helper directly, without opening access to the tests folder.
