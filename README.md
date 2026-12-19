@@ -81,7 +81,7 @@ Turn the phone to steer. **Gas** is under your right thumb, **Brake** and **Drif
 
 The middle screen shows gear, speed, lap time, position, tire temperatures and damage. It also has Spootify, Maps and Car. Songs play on the computer.
 
-You feel crashes, gear shifts and hard braking through the phone. Kerbs beat, gravel crunches and grass thuds. Smooth asphalt stays quiet until the car passes 90% of its top speed, when it starts to hum. Android phones vibrate. iPhones don’t let web pages vibrate, so a browser there only gives light ticks, and only while a thumb moves on a pedal. For real vibration, use the iPhone app below. Turn all of it off with **Feel the car through the phone**.
+You feel the car through the phone. On smooth asphalt a light beat gets quicker and firmer as you speed up, and skips for a moment as the gear changes. Kerbs beat harder, gravel crunches, grass thuds, hard braking pulses and crashes jolt. Android phones vibrate. iPhones don’t let web pages vibrate, so a browser there only gives light ticks, and only while a thumb moves on a pedal. For real vibration, use the iPhone app below. Turn all of it off with **Feel the car through the phone**.
 
 #### Full vibration on an iPhone
 

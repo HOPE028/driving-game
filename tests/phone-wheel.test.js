@@ -159,13 +159,12 @@ test('harder hits feel stronger, and settings turn them off', () => {
   assert.equal(asked.length, 2)
   feel.hit(10, 1150)
   kerb(1300)
-  feel.shift(1320)
   assert.equal(asked.length, 3, 'a kerb must not cut a hit short')
   feel.enabled = false
-  feel.hit(10, 5000); kerb(6000); feel.shift(7000)
+  feel.hit(10, 5000); kerb(6000)
   assert.equal(asked.length, 3)
 })
-test('each surface has its own feel, and asphalt stays quiet below top speed', () => {
+test('each surface has its own feel, and asphalt builds with speed', () => {
   const pulses = (state, device = { vibrate: x => asked.push([t, x]) }) => {
     asked = []
     const feel = new Feel(device)
@@ -175,19 +174,39 @@ test('each surface has its own feel, and asphalt stays quiet below top speed', (
   let asked, t
   const gaps = list => list.slice(1).map(([at], i) => at - list[i][0])
   const spread = list => Math.max(...gaps(list)) - Math.min(...gaps(list))
-  assert.equal(pulses({ pace: .89, throttle: 1, rpm: 8000, steering: .4 }).length, 0, 'asphalt')
-  assert.equal(pulses({ slow: 1.2, brake: 0 }).length, 0, 'drag is not braking')
-  const near = pulses({ pace: .91 }), flat = pulses({ pace: 1 })
-  assert.ok(near.length > 10 && flat.length > 1.4 * near.length && flat[0][1] > near[0][1], 'top speed builds')
+  const paces = [.05, .25, .5, 1].map(pace => pulses({ pace }))
+  for (let i = 1; i < paces.length; i++)
+    assert.ok(paces[i].length > paces[i - 1].length && paces[i][0][1] > paces[i - 1][0][1], 'quicker and firmer')
+  assert.ok(paces[0].length > 10 && paces[3].length > 2 * paces[0].length)
+  assert.deepEqual(pulses({ pace: .5, slow: 1.2, brake: 0 }), paces[2], 'drag is not braking')
   const kerb = pulses({ kerb: .5 }), gravel = pulses({ rough: 1 }), grass = pulses({ soft: 1 })
   assert.ok(spread(kerb) <= 16, 'kerbs keep a beat')
   assert.ok(spread(gravel) > 60, 'gravel does not')
   assert.ok(gravel.length > 1.5 * grass.length)
+  assert.ok(Math.min(...kerb.map(x => x[1]), pulses({ slow: .6, brake: 1 })[0][1]) > 1.3 * paces[3][0][1], 'the rest stands out')
   assert.ok(pulses({ slow: 4, brake: 1 })[0][1] > pulses({ slow: .6, brake: 1 })[0][1], 'harder braking is stronger')
   assert.equal(pulses({ rough: 1, kerb: 1, speed: 0 }).length, 0, 'a parked car is still')
   const car = { ...packedCar, forwardSpeed: 30, ax: -19.62, ay: 0, kerbLoad: 0, tireContacts: [{ surface: 'gravel' }, { surface: 'gravel' }, { surface: 'grass' }, { surface: 'asphalt' }] }, there = {}
   assert.ok(readCar(packCar(car), there))
   assert.deepEqual([there.rough, there.soft, there.slow, there.kerb], [.5, .25, 2, 0])
+})
+test('a gear change skips the beat of the road and nothing else', () => {
+  for (const pace of [.1, .4, .9]) {
+    let at = [], t
+    const feel = new Feel({ vibrate: () => at.push(t) })
+    for (t = 1000; t < 4000; t += 16) {
+      if (t === 2504) feel.shift(t)
+      feel.road({ speed: 20, pace }, t)
+    }
+    const gaps = at.slice(1).map((x, i) => x - at[i]), beat = gaps[0], longest = Math.max(...gaps)
+    assert.equal(gaps.filter(gap => gap > 1.3 * beat).length, 1, 'one gap')
+    assert.ok(longest > beat + 150 && longest < beat + 230, `${beat} then ${longest} ms`)
+  }
+  let kerbs = 0
+  const feel = new Feel({ vibrate: () => kerbs++ })
+  feel.shift(1000)
+  feel.road({ speed: 20, kerb: 1 }, 1010)
+  assert.equal(kerbs, 1, 'kerbs carry on')
 })
 const packedCar = { x: 0, z: 0, yaw: 0, speed: 30, rpm: 5000, gear: 3, steering: 0, frontTemp: 80, rearTemp: 80, damage: 0, brake: 1, throttle: 0 }
 
@@ -317,21 +336,20 @@ test('the iPhone app is told what to play and nothing else vibrates', () => {
   const names = () => sent.map(text => read(text).name)
   const during = (state, until = 4000) => {
     sent.length = 0
-    feel.busy = feel.crash = feel.next = feel.nextKerb = feel.nextStone = 0
+    feel.busy = feel.crash = feel.next = feel.nextSpeed = feel.nextKerb = feel.nextStone = 0
     for (let t = 1000; t < until; t += 16) feel.road({ speed: 20, ...state }, t)
     return names()
   }
   for (const [name, state] of Object.entries({
-    kerb: { kerb: 1 }, stone: { rough: 1 }, grass: { soft: 1 }, brake: { slow: 3, brake: 1 }, topSpeed: { pace: .95 },
+    kerb: { kerb: 1 }, stone: { rough: 1 }, grass: { soft: 1 }, brake: { slow: 3, brake: 1 }, speed: { pace: .95 },
   })) {
     const played = during(state)
     assert.ok(played.length > 3 && played.every(x => x === name), name)
-    assert.ok(played.length < 3 * 16, name + ' must not flood the app')
+    assert.ok(played.length < 3 * 12, name + ' must not flood the app')
   }
-  assert.deepEqual(during({ pace: .85, throttle: 1 }), [], 'asphalt is quiet')
   sent.length = 0
   feel.tick('g'); feel.tick('b'); feel.shift(5000)
-  assert.deepEqual(names(), ['press', 'brakePress', 'shift'])
+  assert.deepEqual(names(), ['press', 'brakePress'])
   sent.length = 0
   feel.hit(14, 6000)
   feel.shift(6100); feel.road({ kerb: 1, speed: 20 }, 6200)
@@ -340,7 +358,7 @@ test('the iPhone app is told what to play and nothing else vibrates', () => {
   assert.equal(names().at(-1), 'stop')
   sent.length = 0
   feel.enabled = false
-  feel.hit(14, 9000); feel.shift(9900); feel.tick('g'); feel.road({ kerb: 1, speed: 20 }, 9950)
+  feel.hit(14, 9000); feel.tick('g'); feel.road({ kerb: 1, speed: 20 }, 9950)
   assert.equal(sent.length, 0)
   assert.equal(vibrated.length, 0)
   assert.equal(appBridge({}), null)

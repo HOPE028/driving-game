@@ -40,16 +40,25 @@ function perform(message) {
 }
 
 // Feel each moment before pairing. The beats match the pace of a real drive.
+// Speeding up through four gears, with the gap between them. The beat is the
+// one in wheel-feel.js.
+const pull = []
+for (let gear = 0, at = 0; gear < 4; gear++, at += 240)
+  for (let beat = 0; beat < 9; beat++) {
+    const level = Math.sqrt((gear * 9 + beat + 3) / 39)
+    pull.push([at, level])
+    at += 250 - 155 * level
+  }
 const samples = [
-  ['Big crash', 'hit', 1], ['Small crash', 'hit', .35], ['Gear shift', 'shift', 1],
-  ['Kerbs', 'kerb', 1, 10, 125], ['Gravel', 'stone', .8, 14, 90], ['Hard braking', 'brake', 1, 10, 140], ['Grass', 'grass', 1, 8, 250], ['Top speed', 'topSpeed', 1, 16, 110],
+  ['Speeding up', 'speed', 0, pull], ['Big crash', 'hit', 1], ['Small crash', 'hit', .35],
+  ['Kerbs', 'kerb', 1, 10, 125], ['Gravel', 'stone', .8, 14, 90], ['Hard braking', 'brake', 1, 10, 140], ['Grass', 'grass', 1, 8, 250],
 ]
 let sampling = []
 function sample([, name, strength, times = 1, pause = 0], wait = 0) {
   sampling.forEach(clearTimeout)
   perform(read('{"type":"feel","name":"stop","strength":1}'))
-  const message = read(JSON.stringify({ type: 'feel', name, strength }))
-  sampling = Array.from({ length: times }, (_, i) => setTimeout(perform, wait + i * pause, message))
+  const beats = Array.isArray(times) ? times : Array.from({ length: times }, (_, i) => [i * pause, strength])
+  sampling = beats.map(([at, level]) => setTimeout(perform, wait + at, read(JSON.stringify({ type: 'feel', name, strength: level }))))
 }
 function TestScreen({ open }) {
   const [waiting, setWaiting] = useState(false)

@@ -15,12 +15,12 @@ const feels = {
     const more = 1 + Math.round(5 * strength)
     return [[0, 'buzz'], ...Array.from({ length: more }, (_, i) => [buzz + i * gap, 'heavy'])]
   },
-  shift: () => knock('rigid'),
   kerb: () => knock('heavy'),
   stone: strength => knock(by(strength, 'medium', 'rigid')),
   grass: () => knock('soft'),
   brake: strength => knock(by(strength, 'light', 'medium', 'heavy')),
-  topSpeed: strength => knock(by(strength, 'light', 'medium')),
+  // The lightest of all, so everything else stands out from it.
+  speed: strength => knock(by(strength, 'soft', 'light', 'light', 'medium')),
   press: () => knock('medium'),
   // Two beats tell the brake from the gas without looking.
   brakePress: () => [[0, 'medium'], [90, 'medium']],
