@@ -137,7 +137,7 @@ function streets(b,{point,block,panel,boards,crowd,randomSequence}){
 
   // Alternating shadow and sun between apartment blocks. A ribbon for
   // each span follows the crossfall, including the high point at Casino.
-  for(const [s0,s1,side,reach] of [[-49,-18,-1,1.8],[42,78,-1,1.21],
+  if(!b.map)for(const [s0,s1,side,reach] of [[-49,-18,-1,1.8],[42,78,-1,1.21],
     [254,310,-1,1.39],[332,383,-1,1.54],[406,436,-1,1],[468,522,-1,1.83],
     [669,717,-1,.9],[837,855,-1,1.35],[956,985,-1,1.73],[1012,1063,-1,1.4],
     [1101,1149,-1,1.6],[1205,1232,1,1.31],[1329,1356,-1,1.45],
@@ -196,7 +196,7 @@ function streets(b,{point,block,panel,boards,crowd,randomSequence}){
   }
 }
 
-function buildings(b,{city,panel,block,frame,randomSequence,crowd}){
+function buildings(b,{city,point,panel,block,frame,randomSequence,crowd}){
   const {sample,centerline}=b.track,random=randomSequence(866)
   // A dense second skyline climbs above the promenade, with a clear sector
   // southeast over the Mediterranean. Near buildings use modelled balconies.
@@ -270,22 +270,28 @@ function buildings(b,{city,panel,block,frame,randomSequence,crowd}){
     const terrace={...p,baseY:p.baseY+8.69}
     for(let k=0;k<6;k++){
       block(b,terrace,3,1.52+3*k,0,19,3.04,56,0x588194)
-      block(b,terrace,3,3+3*k,0,21,.36,56,ivory)
+      block(b,terrace,3,3+3*k,0,b.map?22.1:21,.36,56,ivory)
       for(const side of both){
         panel(b,'glass',terrace,3+side*9.54,1.41+3*k,0,55.9,2.85,-side*Math.PI/2)
         for(let j=-26;j<28;j+=4)block(b,terrace,3+side*9.66,1.52+3*k,j,.23,3,.21,ivory)
-        block(b,terrace,3+side*10.34,.6+k*3,0,.09,1.3,56,0xbdd6da)
-        block(b,terrace,3+side*10.42,1.24+k*3,0,.11,.095,56,navy)
+        if(b.map)b.map.balcony(b,terrace,side,k,{point,block})
+        else{
+          block(b,terrace,3+side*10.34,.6+k*3,0,.09,1.3,56,0xbdd6da)
+          block(b,terrace,3+side*10.42,1.24+k*3,0,.11,.095,56,navy)
+        }
       }
     }
     for(const z of [-17,0,17])crowd.flag(terrace,13.4,18.2,z)
-    if(s<1670)panel(b,'circuit',terrace,13.61,13,0,17,3.66,-Math.PI/2)
+    if(s<1670){
+      if(b.map)block(b,terrace,14.44,13,0,.24,3.99,17.32,navy)
+      panel(b,'circuit',terrace,b.map?14.58:13.61,13,0,17,3.66,-Math.PI/2)
+    }
     crowd.row(terrace,1,13.02,6.18,47)
     crowd.row(terrace,-1,7.1,.02,45)
   }
 }
 
-function promenade(b,{point,block,panel,frame,bridge,randomSequence,crowd}){
+function promenade(b,{point,block,panel,frame,bridge,randomSequence,crowd,gardens}){
   const {sample}=b.track,random=randomSequence(782)
   bridge(b)
   // Pit garages, glazed timing gallery and rooftop hospitality.
@@ -338,7 +344,8 @@ function promenade(b,{point,block,panel,frame,bridge,randomSequence,crowd}){
   }
   crowd.row(pool,-1,22,.06,71)
 
-  function tree(p,x,z,h,k){
+  function tree(p,x,z,h,k,planter=false){
+    if(gardens)return gardens.tree(p,x,z,h,k,planter)
     const r=h*.47, u=k*.25,light=.78+random()*.31
     for(const [dx,dz] of [[r,0],[0,r]]){
       b.trees.quad(point(p,x-dx,-.06,z-dz),point(p,x+dx,-.06,z+dz),
@@ -354,7 +361,7 @@ function promenade(b,{point,block,panel,frame,bridge,randomSequence,crowd}){
     if(s>2120&&s<2190||s>2430&&s<2890||s>1230&&s<1370)continue
     const p=sample(s),x=side*(edge(p,side)+2.38)
     block(b,p,x,.28,0,1.85,.5,2.48,0xd8bc9d)
-    tree(p,x,0,7+random()*6,random()<.33?2:random()<.5?0:1)
+    tree(p,x,0,7+random()*6,random()<.33?2:random()<.5?0:1,true)
   }
   for(const [s,side] of [[349,1],[485,1],[576,1],[632,1],[727,1],[780,1],
     [855,1],[874,1],[921,1],[937,1],[1071,1],[1129,1],[1395,1],[1826,1]]){
@@ -369,26 +376,33 @@ function promenade(b,{point,block,panel,frame,bridge,randomSequence,crowd}){
     const at=(r,h,k)=>[x+r*Math.cos(a+k*Math.PI/20),y+h,z+r*Math.sin(a+k*Math.PI/20)]
     b.props.quad(at(5.7,-3,0),at(5.7,-3,1),at(5.7,2.15,1),at(5.7,2.15,0),i%3?0xd4b58f:0xe2cba8)
     b.props.quad(at(5.7,2.15,0),at(5.7,2.15,1),at(0,2.15,1),at(0,2.15,0),0x4b8538)
-    for(const r of [3.5,4.2,5])block(b,garden,r*Math.cos(a),2.22+random()*.16,r*Math.sin(a),.63,.39,.64,
+    if(!gardens)for(const r of [3.5,4.2,5])block(b,garden,r*Math.cos(a),2.22+random()*.16,r*Math.sin(a),.63,.39,.64,
       random()<.3?ivory:r===4.2?0x46813b:0xf93762)
   }
   tree({...garden,baseY:y+2},0,0,12,0)
 }
 
-export function monacoScenery(scene,b,helpers){
-  const crowd=createCrowd(scene,b,helpers)
-  const api={...helpers,crowd}
-  const city=createCity(b,api)
+export function monacoScenery(scene,b,helpers,map){
+  const crowd=createCrowd(scene,b,helpers,!!map)
+  const gardens=map?.createGardens(scene,b,helpers)
+  const api={...helpers,crowd,gardens,createArchitecture:map?.createArchitecture}
+  const city=createCity(b,api,!!map)
   buildings(b,{...api,city})
   streets(b,api)
   promenade(b,api)
   const decorate=decorations(b,api)
   const port=harbour(scene,b,api)
+  map?.dress(b,api)
+  gardens?.finish()
   crowd.finish()
-  let seconds=0,audio
+  let seconds=0,audio,light
   return {
-    update(dt,eye,graphics,s,wet,sound,speed){
+    prepare(meshes){light=map?.lighting(b,meshes,gardens)},
+    update(dt,eye,graphics,s,wet,sound,speed,renderer){
       seconds+=dt
+      if(map)graphics='max'
+      gardens?.update(seconds,wet,eye)
+      light?.update(renderer,eye,wet)
       decorate(seconds,graphics,s,speed)
       crowd.update(seconds,eye,graphics)
       port.update(seconds,graphics,wet)
@@ -398,6 +412,8 @@ export function monacoScenery(scene,b,helpers){
       }
     },
     dispose(){
+      light?.dispose()
+      gardens?.dispose()
       crowd.dispose()
       port.dispose()
       audio?.dispose()

@@ -22,6 +22,7 @@ const allowed = new Set([
     'scenery','session','showroom','supplied-car','supplied-s13','supplied-sti','supplied-raptor','supplied-f1','raptor-wheels','raptor-mesh','raptor-cabin','driver-cabin','supplied-wheels','surface-audio','surface-detail','suspension','tire-plume',
     'ai-drivers','ai-race','ai-view','rival-detail','cameras','eifel-scenery','eifel','garage-stats',
     'monaco','monaco-scenery','monaco-city','monaco-crowd','monaco-harbour','monaco-audio',
+    'monaco-max','monaco-light','monaco-architecture','monaco-gardens',
     'driving-line','driving-line-plan',
     'stages','stage-road','stage-gravel','aggregate','stage-landscape','stage-surfaces',
     'lamborghini-cabin','lamborghini-cluster','lamborghini-wheel',

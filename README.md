@@ -1,6 +1,6 @@
 # Velocity
 
-[Play in a WebGL 2 browser](https://hope028.github.io/driving-game/?v=monaco1). Choose a Nissan GT-R NISMO, Ferrari LaFerrari, Lamborghini Countach LPI 800-4, Lamborghini Aventador SVJ, Porsche 911 GT3 RS, Nissan Silvia S13 Drift, Subaru Impreza WRX STI, Ford F-150 Raptor SuperCab or 2022 Formula 1 car. Race your ghost, six AI drivers or up to two friends on five paved circuits and two loose-surface stages, or practice drifting at Kirisame Hills.
+[Play in a WebGL 2 browser](https://hope028.github.io/driving-game/?v=monaco2). Choose a Nissan GT-R NISMO, Ferrari LaFerrari, Lamborghini Countach LPI 800-4, Lamborghini Aventador SVJ, Porsche 911 GT3 RS, Nissan Silvia S13 Drift, Subaru Impreza WRX STI, Ford F-150 Raptor SuperCab or 2022 Formula 1 car. Race your ghost, six AI drivers or up to two friends on five paved circuits and two loose-surface stages, or practice drifting at Kirisame Hills.
 
 ## License
 
@@ -20,7 +20,11 @@ Use **Change car** or the adjacent arrows to select a model. The game remembers 
 
 **Formula 1.** Select **09** for the [2022 single-seater by Luis Adrian V.](CREDITS.md#2022-formula-1). It has a simulated 975 hp turbo hybrid V6, an eight-speed sequential gearbox and slick tires. Press **C** from chase view to see the shift lights, gear and speed on the steering wheel.
 
-**Monaco.** Choose **Monaco** in the track menu and start an AI race to line up on Boulevard Albert Ier. Listen for the stands as you pass the pits and the engine echo under the hotel. Try **Driving settings → Display → Graphics → Max Max Max** for spectators who follow the cars, waving handheld flags, gulls and reflections of the yachts in Port Hercule. Adjust the crowd with the rain and wind slider and the tunnel echo with the engine slider.
+**Monaco.** Select **Monaco** in the track menu and choose how much of the city to load. **Performance** is the default. **Max Max Max** loads a separate 3D scene with palm fronds, flower beds, shopfronts, balconies, grandstand seats, spectators and yacht decks. Sunlight casts shadows from the buildings and trees. This map uses more graphics memory and can take longer to load.
+
+Change the map with **Map detail** beside Monaco in the garage, or use **Driving settings → Display → Monaco map detail** before driving. The browser remembers your choice separately from **Graphics**, so you can adjust resolution and reflection frequency while keeping the full city. Both maps share the same road, lap records, ghosts and multiplayer grid. Each driver can choose their own detail level.
+
+Start an AI race to line up on Boulevard Albert Ier. Listen for the stands as you pass the pits and the engine echo under the hotel. Adjust the crowd with the rain and wind slider and the tunnel echo with the engine slider.
 
 **Drift mode.** Choose **Drift** in the garage to start on the 168 m donut pad at Kirisame Hills. The fictional 3.333 km loop has 19 bends and four climbs and descents. Follow the yellow arrows through either gate and use the striped inside boxes to aim for each apex. You can turn around freely. Returning to the garage restores your selected racing circuit.
 
@@ -206,6 +210,8 @@ blender --background --factory-startup --python-exit-code 1 --python model/prepa
 These optional GT-R exports stay out of Git. The Silvia uses its original GLB directly. To reproduce the four optimized Ferrari, Lamborghini and Porsche assets under `models/`, run `model/prepare-fleet.py` with Blender’s bundled Python and NumPy. The optional first argument sets the directory containing the exact original downloads, followed by one or more car IDs. The script writes only the corresponding game models. GitHub Pages serves the repository root from `main`.
 
 Run `npm test` or `node --test tests/*.test.js`. The suite covers drivetrain, drifting and energy loss, assists, tires, barriers, projection, lap validity, ghost replay and simulated controllers. [tests/browser.mjs](tests/browser.mjs) exports a separate real-time Playwright lap check. Pass a fresh, already navigated page to `lapTest(page, {rain: false})` or `lapTest(page, {rain: true})`. The test driver issues digital keyboard events and captures the screen at several turns and the finish. The browser checks use an existing Playwright installation.
+
+[tests/map-detail.mjs](tests/map-detail.mjs) exports `mapDetailTest(page)` for a fresh garage. It checks that the Performance map skips the Max download, switching replaces the geometry and a reload preserves the selected detail.
 
 [tests/analytics.mjs](tests/analytics.mjs) exports `analyticsTest(page)`. Pass a fresh blank Playwright page. It serves the game from disk, intercepts the tag and lobby connections, checks the default, saved opt-out and page-view configuration, then drives with the tag blocked.
 

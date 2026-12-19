@@ -58,6 +58,7 @@ function marina(b,{block,point,crowd,randomSequence,frame}){
       for(const side of [-1,1])for(let j=0;j<4;j++)box(side*(w-.12),h+1.2,(j-1)*2.1,.1,1.43,.13,white)
     }
     const h=2.45+tiers*2.31
+    if(b.map&&guests)b.map.topside(b,p,scale,h,at,ring,block,sail)
     box(0,h+1,0,1,2,1,steel)
     box(0,h+2,0,3.1,.28,.78,white)
     box(0,h+2.49,0,.92,.77,.9,white)

@@ -214,11 +214,12 @@ function facades(random){
 const ivory=0xfff0d4, limestone=0xe9d0ab, gilt=0xe1ad54, copper=0x407976
 const ends=[-1,1]
 
-export function createCity(b,{point,block,randomSequence,crowd}){
+export function createCity(b,{point,block,randomSequence,crowd,createArchitecture},ultra=false){
   const random=randomSequence(5741)
   b.city=new Batch('Monte Carlo façades',facades(randomSequence(349)),{
     alphaTest:.38,onBeforeCompile:facadeShader
   })
+  const details=ultra?createArchitecture(b,{tile,randomSequence}):null
 
   // Local u runs right when facing the building. Depth increases away from
   // the road. This keeps storefront lettering legible on both sides.
@@ -242,15 +243,17 @@ export function createCity(b,{point,block,randomSequence,crowd}){
           tile(id,depth/9,depth/7),.83+.26*s*right)
       }
     }
-    return {at,box,wall,roof}
+    return {at,box,wall,roof,frontLight:front,rightLight:right}
   }
 
   function building(p,side,offset,length,depth,floors,style='apartment'){
-    const {at,box,wall,roof}=plot(p,side,offset)
+    const site=plot(p,side,offset), {at,box,wall,roof}=site
     const far=style==='distant', hotel=style==='hotel'
     const kind=hotel?2+Math.floor(random()*2):Math.floor(random()*8)
     const modern=kind>=4, pitch=modern?3.17:3.46
-    const w=length*.5-.23, back=depth-.22, front=far?.22:Math.min(2.1,depth*.32)
+    // Keep all projecting cornices and bays within the surveyed footprint.
+    const w=length*.5-(ultra?1.1:.23), back=depth-(ultra?1.1:.22)
+    const front=far?(ultra?1.1:.22):Math.min(2.1,depth*.32)
     const mid=(back+front)/2, span=back-front
     const height=4.35+(Math.max(floors,1)-1)*pitch
     const tint=[0xfffaf3,0xf0f8ff,0xffeee9,0xffffff][Math.floor(random()*4)]
@@ -262,6 +265,7 @@ export function createCity(b,{point,block,randomSequence,crowd}){
     wall(w,front,w,back,floor,height-floor,sideUV,tint)
     wall(-w,back,-w,front,floor,height-floor,sideUV,tint)
     wall(w,back,-w,back,floor,height-floor,rearUV,tint)
+    const ornament=details?.exterior(site,{w,front,back,height,floors,pitch,kind,far,hotel,bays})
     if(far){
       wall(-w,front,w,front,floor,height-floor,rearUV,tint)
       if(modern)b.props.quad(at(-w,height,front),at(w,height,front),
@@ -281,13 +285,18 @@ export function createCity(b,{point,block,randomSequence,crowd}){
     if(floors>1)wall(-w,front,w,front,4.35,height-4.35,
       tile(kind,bays(2*w),(floors-1)*.25),tint)
     const store=style==='shop'||hotel||random()<.42
-    if(store){
+    if(store&&ornament){
+      ornament.shops()
+    }else if(store){
       wall(-w,front,w,front,0,4.35,tile(random()<.5?8:9,Math.max(1,Math.round(w/4))*.5,
         .49,0,random()<.5?0:.5))
       const stripe=tile(12,w/1.95,.10,0,random()<.5?.01:.135)
       b.city.quad(at(-w,2.66,.04),at(w,2.66,.04),at(w,3.34,front),at(-w,3.34,front),0xffffff,stripe)
       wall(-w,.04,w,.04,2.35,.31,stripe,0xe4d9cc)
-    }else wall(-w,front,w,front,0,4.35,tile(kind,bays(w*2),.25),tint)
+    }else{
+      wall(-w,front,w,front,0,4.35,tile(kind,bays(w*2),.25),tint)
+      ornament?.entrance()
+    }
     if(hotel&&floors>=3){
       const u=side*(w-.11), start=front*.18, end=front-.1
       box(u,7.1,(start+end)/2,.18,5.62,end-start,copper)
@@ -305,6 +314,7 @@ export function createCity(b,{point,block,randomSequence,crowd}){
       const y=4.35+(i-1)*pitch, edge=modern?.1:.29, u=w-.22
       const rail=tile(12,2*u/4.2,.22,0,railY)
       box(0,y-.135,(front+edge)/2,2*u+.1,.27,front-edge+.05,ivory)
+      ornament?.balcony(u,y,edge,i===1)
       wall(-u,edge,u,edge,y,1,rail)
       for(const s of ends)wall(s*u,edge,s*u,front,y,1,tile(12,(front-edge)/4.2,.22,0,railY))
       if((i===1||i===floors-1&&hotel)&&random()<(hotel?.96:.64)){
@@ -325,7 +335,8 @@ export function createCity(b,{point,block,randomSequence,crowd}){
   }
 
   function casino(p,side,offset){
-    const {at,box,wall,roof}=plot(p,side,offset)
+    const site=plot(p,side,offset), {at,box,wall,roof}=site
+    details?.casino(site)
     // The wings recede behind the two clock-court pavilions.
     box(0,-2.5,17,67.5,33,17.6,limestone)
     wall(-33.75,8.15,33.75,8.15,0,14,tile(10,6.5,1))

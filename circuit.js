@@ -38,23 +38,23 @@ function projectShadow(sun,ground=0) {
   };
 }
 
-function paintBatches(track) {
+function paintBatches(track,map) {
   const {id}=track;
-  const {regions,map} = graphics(id);
+  const {regions,map:signAtlas} = graphics(id);
   const overlay = {polygonOffset:true, polygonOffsetFactor:-1, polygonOffsetUnits:-2};
   const alpha = {transparent:true,depthWrite:false};
   return {
-    regions,track,occluders:[],
+    regions,track,map,occluders:[],
     road:new Batch('Asphalt',groundTexture('road',id)),
     grass:id==='monaco'?null:new Batch('Infield',groundTexture('grass',id),{onBeforeCompile:groundRelief}),
     grit:id==='monaco'?null:new Batch('Gravel traps',groundTexture('gravel',id),{...overlay,onBeforeCompile:groundRelief}),
     rubber:new Batch('Rubber deposits',rubberTexture(),{...alpha,...overlay}),
     metal:new Batch('Armco',wallTexture()),
     fence:new Batch('Catch fencing',fenceTexture(),alpha),
-    trees:new Batch('Tree line',treesTexture(id),{alphaTest:.35}),
+    trees:map?null:new Batch('Tree line',treesTexture(id),{alphaTest:.35}),
     shade:new Batch('Canopy shadows',canopyShadow(),{...alpha,...overlay}),
     props:new Batch('Static buildings and furniture'),
-    signs:new Batch('Circuit signage',map),
+    signs:new Batch('Circuit signage',signAtlas),
     paint:new Batch('Grid and edge markings',null,{...overlay,...paintDetail()}),
     shadows:new Batch('Static shadows',null,{...alpha,...overlay,opacity:.36}),
     sun:sunDirection(id),
@@ -197,7 +197,9 @@ function surface(b) {
         (s<440 || s>length-240 || trap || (id==='monza' && side<0))
         : (s>194&&s<356&&side<0) || (s>772&&s<892)
         || (s>1140&&s<1274&&side<0) || (s>1580&&s<1975&&side<0));
-      if (wall) {
+      if (b.map) {
+        b.map.rail(b,{a,c,d,f,side,strip,wall,fence,i,tunnel,point,block});
+      } else if (wall) {
         strip(b.props,d,f,-.05,d,f,1.12,tunnel?0x76695d:side<0?0xaaa9a0:0xdddcd5);
         strip(b.props,d,f,1.12,d+.44,f+.44,1.12,0xf0eee5);
         strip(b.props,d+.44,f+.44,1.12,d+.44,f+.44,-.04,0x868784);
@@ -219,7 +221,7 @@ function surface(b) {
         strip(b.fence,d+.18,f+.18,wall?1.13:.9,d+.18,f+.18,3.44,0xffffff,[i,0,i+1,1]);
         strip(b.fence,d+.18,f+.18,3.44,d-.36,f-.36,3.98,0xffffff,[i,0,i+1,.36]);
       }
-      if(i%2===0) {
+      if(!b.map&&i%2===0) {
         // Crossed thin sheets stay visible from either side and save nearly
         // ten thousand triangles versus individual square posts.
         const height=fence?3.47:.92;
@@ -587,13 +589,14 @@ function surroundings(b) {
   trees(b,occupied);
 }
 
-export function createCircuit(scene,id='tsukuba') {
+export function createCircuit(scene,id='tsukuba',variant=null) {
   const track=layoutFor(id);
-  const batches=track.surface ? stageBatches(track,{point,block,panel,randomSequence,sun:sunDirection(id)}) : paintBatches(track);
+  const map=id==='monaco'?variant:null;
+  const batches=track.surface ? stageBatches(track,{point,block,panel,randomSequence,sun:sunDirection(id)}) : paintBatches(track,map);
   let streets;
   if(!track.surface){
     surface(batches);
-    if(id==='monaco')streets=monacoScenery(scene,batches,{point,frame,block,panel,boards,bridge,randomSequence});
+    if(id==='monaco')streets=monacoScenery(scene,batches,{point,frame,block,panel,boards,bridge,randomSequence},map);
     else if(id==='drift')driftScenery(batches,{point,block,panel,grandstand,randomSequence});
     else {
       sponsorsAndSafety(batches);
@@ -616,13 +619,15 @@ export function createCircuit(scene,id='tsukuba') {
   const meshes={};
   for(const [key,batch] of Object.entries(batches)) {
     if(batch instanceof Batch){
-      const mesh=batch.finish(scene,id==='eifel'||id==='monaco'||!!track.surface,id==='monaco'?210:440);
+      const mesh=batch.finish(scene,id==='eifel'||id==='monaco'||!!track.surface,
+        map&&key==='relief'?86:id==='monaco'?210:440);
       if(mesh)meshes[key]=mesh;
     }
   }
   const weather=bindWeather(scene,meshes,track.surface);
+  streets?.prepare?.(meshes);
   const gravelBed=track.surface||id==='bahrain' ? movingGravel(scene,track,batches.detail,shadowGround) : null;
-  return {...track,...weather,streets,gravelBed,occluders:batches.occluders,shadowGround,sunDirection:batches.sun,dispose(){
+  return {...track,...weather,mapDetail:map?'max':'performance',streets,gravelBed,occluders:batches.occluders,shadowGround,sunDirection:batches.sun,dispose(){
     streets?.dispose();
     gravelBed?.dispose();
     weather.dispose();

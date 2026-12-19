@@ -43,7 +43,7 @@
 <link rel="stylesheet" href="style.css?v=visits3">
 <link rel="stylesheet" href="controls.css?v=combined1">
 <link rel="stylesheet" href="race-menu.css?v=combined1">
-<link rel="stylesheet" href="tracks.css?v=monaco1">
+<link rel="stylesheet" href="tracks.css?v=monaco2">
 <link rel="stylesheet" href="replay.css?v=combined1">
 <link rel="stylesheet" href="pace.css?v=combined1">
 <link rel="stylesheet" href="ai-race.css?v=drift1">
@@ -61,7 +61,7 @@
   "./race-relay.js":"./race-relay.js?v=circuits1",
   "./race-link.js":"./race-link.js?v=rivals2",
   "./multiplayer.js":"./multiplayer.js?v=combined1",
-  "./wet-weather.js":"./wet-weather.js?v=monaco1",
+  "./wet-weather.js":"./wet-weather.js?v=monaco2",
   "./cars.js":"./cars.js?v=formula1",
   "./garage-stats.js":"./garage-stats.js?v=garage1",
   "./lamborghini-cabin.js":"./lamborghini-cabin.js?v=lambo1",
@@ -88,7 +88,7 @@
   "./supplied-s13.js":"./supplied-s13.js?v=silvia2",
   "./optics.js":"./optics.js?v=raptor1",
   "./scenery.js":"./scenery.js?v=monaco1",
-  "./circuit.js":"./circuit.js?v=monaco1",
+  "./circuit.js":"./circuit.js?v=monaco2",
   "./effects.js":"./effects.js?v=monaco1",
   "./surface-audio.js":"./surface-audio.js?v=stages2",
   "./impact-audio.js":"./impact-audio.js?v=mixer1",
@@ -102,7 +102,7 @@
   "./session.js":"./session.js?v=monaco1",
   "./drift-layout.js":"./drift-layout.js?v=drift3",
   "./drift-scenery.js":"./drift-scenery.js?v=drift1",
-  "./driving.js":"./driving.js?v=monaco1",
+  "./driving.js":"./driving.js?v=monaco2",
   "./landmarks.js":"./landmarks.js?v=combined1",
   "./stages.js":"./stages.js?v=stages3",
   "./stage-surfaces.js":"./stage-surfaces.js?v=stages3",
@@ -127,11 +127,15 @@
   "./driving-line-plan.js":"./driving-line-plan.js?v=stages2",
   "./race-contact.js":"./race-contact.js?v=rivals2",
   "./vehicle-contact.js":"./vehicle-contact.js?v=damage1",
+  "./monaco-max.js":"./monaco-max.js?v=monaco2",
+  "./monaco-light.js":"./monaco-light.js?v=monaco2",
+  "./monaco-architecture.js":"./monaco-architecture.js?v=monaco2",
+  "./monaco-gardens.js":"./monaco-gardens.js?v=monaco2",
   "./monaco.js":"./monaco.js?v=monaco1",
-  "./monaco-scenery.js":"./monaco-scenery.js?v=monaco1",
-  "./monaco-city.js":"./monaco-city.js?v=monaco1",
-  "./monaco-crowd.js":"./monaco-crowd.js?v=monaco1",
-  "./monaco-harbour.js":"./monaco-harbour.js?v=monaco1",
+  "./monaco-scenery.js":"./monaco-scenery.js?v=monaco2",
+  "./monaco-city.js":"./monaco-city.js?v=monaco2",
+  "./monaco-crowd.js":"./monaco-crowd.js?v=monaco2",
+  "./monaco-harbour.js":"./monaco-harbour.js?v=monaco2",
   "./monaco-audio.js":"./monaco-audio.js?v=monaco1",
   "./eifel.js":"./eifel.js?v=monaco1",
   "./eifel-scenery.js":"./eifel-scenery.js?v=combined1",
@@ -187,6 +191,11 @@
 <canvas id="view" aria-label="Velocity driving simulator"></canvas>
 <div id="loading">
   <div class="brand"><i></i>VELOCITY</div>
+  <div id="mapLoading" hidden>
+    <svg class="trackPreview" aria-hidden="true"><use href="#route-monaco"/></svg>
+    <strong>Monaco</strong>
+    <span id="mapLoadingDetail"></span>
+  </div>
   <div class="loadPanel">
     <div class="loadStatus">
       <svg id="loadWheel" viewBox="0 0 40 40" aria-hidden="true">
@@ -274,6 +283,10 @@
     <button id="chooseTrack" data-open="tracks" aria-haspopup="dialog" title="Change track">
       <svg class="map" aria-hidden="true"><path/><g class="startLine"><polyline/><polyline/></g></svg>
       <span class="course"><span><i class="flag"></i><span data-track-name>Tsukuba Circuit</span></span><small id="trackDetail"></small></span>
+      <svg class="selectArrow" aria-hidden="true"><use href="#go"/></svg>
+    </button>
+    <button id="chooseDetail" data-open="detail" aria-haspopup="dialog" hidden>
+      <span>Map detail<strong id="detailName"></strong></span>
       <svg class="selectArrow" aria-hidden="true"><use href="#go"/></svg>
     </button>
     <button id="weather" title="Change weather"><svg><use href="#sun"/></svg><span>Clear</span><b>⌄</b></button>
@@ -459,6 +472,23 @@
     </div>
     <div id="trackOptions"></div>
   </section>
+  <section id="detailPanel" hidden>
+    <div class="small"><i class="flag" data-track="monaco"></i> Monaco &nbsp;·&nbsp; Monte Carlo</div>
+    <h2>Choose map detail</h2>
+    <div class="detailOptions">
+      <button data-detail="performance" aria-pressed="true">
+        <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M4 30a17 17 0 1 1 32 0M9 27a12 12 0 0 1 14-16M20 24l10-10"/><circle cx="20" cy="24" r="2.5"/></svg>
+        <strong>Performance</strong>
+        <span>Faster loading and lighter scenery. Best for smooth racing on most devices.</span>
+      </button>
+      <button data-detail="max" aria-pressed="false">
+        <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M4 34V15l9-4v23M13 18l12-5v21M25 19l10 4v11M7 19v2m0 3v2m0 3v2m10-11h4m-4 5h4m-4 5h4m8-4h2m-2 4h2M2 34h36M31 3l1.8 4.2L37 9l-4.2 1.8L31 15l-1.8-4.2L25 9l4.2-1.8Z"/></svg>
+        <strong>Max Max Max</strong>
+        <span>Load the full 3D city, trees, crowds and harbour. Uses more graphics memory and may lower frame rate.</span>
+      </button>
+    </div>
+    <p>Same circuit and lap records. Change this anytime in the garage.</p>
+  </section>
   <section id="aiPanel" hidden>
     <div class="small"><span data-track-name>Tsukuba Circuit</span> · <span id="aiWeather"></span></div>
     <h2>AI race</h2>
@@ -611,7 +641,9 @@
         <label>Look around<select id="lookAroundMode" aria-describedby="lookAroundHelp"><option value="hold">Hold</option><option value="toggle">Toggle</option></select></label>
         <p id="lookAroundHelp"></p>
         <label>Graphics<select id="graphics" aria-describedby="graphicsHelp"><option value="adaptive">Adaptive</option><option value="performance">Performance</option><option value="max">Max Max Max</option></select></label>
-        <p id="graphicsHelp">Performance mode reduces resolution and refreshes reflections less often. All settings show tire tracks in sand and snow. Max Max Max adds livelier crowds, harbour activity and water reflections in Monaco, and loose stones on Red Mesa.</p>
+        <p id="graphicsHelp">Performance reduces resolution and refreshes reflections less often. Max Max Max adds loose stones on Red Mesa. Choose Monaco’s scenery separately below.</p>
+        <label>Monaco map detail<select id="mapDetail" aria-describedby="mapDetailHelp"><option value="performance">Performance</option><option value="max">Max Max Max</option></select></label>
+        <p id="mapDetailHelp">Change this in the garage. Max Max Max loads a separate 3D city with detailed trees, architecture, spectators and harbour lighting.</p>
         <label>Rival car detail<select id="rivalDetail" aria-describedby="rivalDetailHelp"><option value="performance">Performance</option><option value="balanced" selected>Balanced</option><option value="quality">Quality</option></select></label>
         <p id="rivalDetailHelp">In AI Race and Multiplayer, Quality keeps visible cars at full detail. Balanced simplifies distant cars. Performance does so sooner.</p>
         <label>Show frame rate<input type="checkbox" id="frameRate"></label>
@@ -661,7 +693,7 @@
   <p id="rotateHint">Turn your device sideways to play. If the screen stays upright, turn off rotation lock.</p>
   <button id="landscapeButton" class="primary">Go landscape</button>
 </dialog>
-<script type="module" src="main.js?v=monaco1"></script>
+<script type="module" src="main.js?v=monaco2"></script>
 <script type="module">
 // Keep the optional module out of local, LAN and preview builds.
 if (location.origin === 'https://hope028.github.io' &&
