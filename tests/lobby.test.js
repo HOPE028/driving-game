@@ -145,11 +145,54 @@ async function room(t, load, track, laps, contact) {
     assert.ok(logs[0].starts.at(-1)>clock)
     clock=logs[0].starts.at(-1)
   }
-  return {host,first,second,drivers,logs,arrive,leave,flush,start,queue}
+  return {host,first,second,drivers,logs,arrive,leave,flush,start,queue,advance:ms=>{clock+=ms}}
 }
 
 const state={x:4,z:-50,yaw:1,lap:1,speed:27,elapsed:1,distance:30}
 const finish={...state,elapsed:270,lap:3,distance:3*2045,finished:true}
+
+test('motion stays at 20 Hz at different frame rates', async t => {
+  const {host,first,arrive,flush,start,advance,queue}=await room(t)
+  arrive(1)
+  await flush()
+  await start()
+  for (const fps of [20,24,25,30,45,60,90,120,144]) {
+    advance(1000)
+    const before=host.sent
+    for(let i=0;i<fps*5;i++){
+      host.send({...state,elapsed:(performance.now()-host.deadline)/1000})
+      advance(1000/fps)
+    }
+    assert.equal(host.sent-before,100,'Motion count at '+fps+' FPS')
+  }
+  assert.equal(queue.length,host.sent)
+  await flush()
+  assert.equal(first.received.get(0),host.sent)
+})
+
+test('a late frame never causes a motion burst or delays a finish', async t => {
+  const {host,arrive,flush,start,advance}=await room(t)
+  arrive(1)
+  await flush()
+  await start()
+  assert.ok(host.send(state))
+  advance(90)
+  assert.ok(host.send(state))
+  advance(10)
+  assert.equal(host.send(state),false)
+  advance(15)
+  assert.ok(host.send(state))
+  advance(5000)
+  assert.equal(host.send({...state,speed:NaN}),false)
+  assert.ok(host.send(state))
+  advance(35)
+  assert.equal(host.send(state),false)
+  advance(15)
+  assert.ok(host.send(state))
+  assert.ok(host.send(finish))
+  assert.equal(host.send(finish),false)
+  assert.equal(host.sent,6)
+})
 
 test('no contact is the default and malformed modes cannot enter a lobby', async t => {
   const {host,first,arrive,queue,flush}=await room(t)

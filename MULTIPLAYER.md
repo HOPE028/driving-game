@@ -72,7 +72,9 @@ Only ordinary motion updates travel over the network. Each browser applies its o
 
 ## How timing and verification work
 
-Each driver simulates their own car. The host waits for everyone to confirm the roster, laps and contact setting, estimates the difference between each guest’s clock and the host clock, then schedules a shared start four seconds ahead. Each side sends motion about 20 times per second. Finish packets bypass the motion limit. Race IDs, seat assignments and sequence numbers keep earlier samples out of a rematch. Results depend on each browser’s simulation and are intended for friendly competition.
+Each driver simulates their own car. The host waits for everyone to confirm the roster, laps and contact setting, estimates the difference between each guest’s clock and the host clock, then schedules a shared start four seconds ahead. Race IDs, seat assignments and sequence numbers keep earlier samples out of a rematch. Results depend on each browser’s simulation and are intended for friendly competition.
+
+Motion updates use a 20 Hz clock. At 30 FPS, for example, updates alternate between gaps of one and two frames. The game sends at most one pose per frame and skips missed updates after a stall. A slow connection can still drop or combine updates. Finish packets bypass the motion limit.
 
 Run `npm test` for protocol, encryption and game checks. With an existing Playwright harness, pass fresh pages at the same game URL to the functions in [tests/multiplayer.mjs](tests/multiplayer.mjs). Use separate browsers on one machine for the clock-skew check. Omit the third page for a two-driver run.
 

@@ -5,6 +5,7 @@ import { DirectLink, RoomLink, roomServer } from './race-link.js'
 export { roomServer, inviteURL, inviteCode } from './race-link.js'
 
 const now = () => performance.now()
+const motionInterval = 50
 const valid = (n, bound) => Number.isFinite(n) && Math.abs(n) <= bound
 // Older builds always ghost. Only an omitted field may default to false.
 const contactMode = ({contact=false}) => contact
@@ -311,6 +312,7 @@ export class Lobby {
     this.pending = null
     this.deadline = deadline
     this.lastSent = -Infinity
+    this.nextMotion = -Infinity
     this.finished = false
     this.results.clear()
     this.received.clear()
@@ -383,9 +385,15 @@ export class Lobby {
   send(data) {
     const time = now()
     if (!this.connected || !this.epoch || this.finished || time<this.deadline ||
-        (!data.finished && time-this.lastSent<49)) return false
+        (!data.finished && (time<this.nextMotion-1 || time-this.lastSent<motionInterval/2))) return false
     const state = snapshot(data,this.laps,this.lapLength)
     if (!state) return false
+    // Keep the 20 Hz clock independent of the render cadence. At 30 FPS,
+    // waiting 50 ms from each actual send would only produce 15 updates/s.
+    // Allow 1 ms of timer rounding and at most half a period of catch-up
+    // between packets. After a missed period, send only the latest pose.
+    const target = time-this.nextMotion>=motionInterval ? time : this.nextMotion
+    this.nextMotion = target+motionInterval
     this.lastSent = time
     this.finished = state.finished
     this.link.send({type:'state',id:this.epoch,seat:this.seat,seq:++this.sent,...state})
