@@ -1,0 +1,11 @@
+{
+  "expo": {
+    "name": "Velocity Wheel",
+    "slug": "velocity-wheel",
+    "version": "1.0.0",
+    "platforms": ["ios"],
+    "orientation": "landscape",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#05070a"
+  }
+}

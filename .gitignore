@@ -15,6 +15,7 @@
 .npmrc
 # Dependencies, test output and builds
 node_modules/
+.expo/
 __pycache__/
 *.py[cod]
 dist/

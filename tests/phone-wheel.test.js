@@ -4,7 +4,8 @@ import test from 'node:test'
 import { Vehicle } from '../physics.js'
 import { CARS as cars } from '../cars.js'
 import { PhoneWheel } from '../phone-wheel.js'
-import { Feel, hitPattern, hitTicks, loadLevel } from '../wheel-feel.js'
+import { appBridge, Feel, hitLasts, hitPattern, hitStrength, hitTicks, loadLevel } from '../wheel-feel.js'
+import { read } from '../phone-app/haptics.js'
 import { WheelLink } from '../wheel-link.js'
 import { spacing, Taptic } from '../wheel-taptic.js'
 import { grip, lockRange, Settle, wheelAngle, wheelSteer } from '../wheel-tilt.js'
@@ -309,4 +310,56 @@ test('the LAN server offers everything the steering page loads', () => {
     for (const [, next] of code.matchAll(/(?:from|import)\s*\(?['"]\.\/([\w/.-]+)['"]/g)) if (!next.startsWith('vendor/')) visit(next)
   }
   visit('wheel.js')
+})
+
+// The iPhone app plays what the page names, with no finger involved.
+test('the iPhone app is told what to play and nothing else vibrates', () => {
+  const sent = [], vibrated = []
+  const app = appBridge({ ReactNativeWebView: { postMessage: text => sent.push(text) } })
+  const taptic = { works: true, ask() { vibrated.push('tick') }, clear() {} }
+  const feel = new Feel({ vibrate: x => vibrated.push(x) }, taptic, app)
+  const names = () => sent.map(text => read(text).name)
+  const during = (state, until = 4000) => {
+    sent.length = 0
+    feel.busy = feel.crash = feel.next = feel.nextKerb = feel.nextStone = 0
+    for (let t = 1000; t < until; t += 16) feel.road({ speed: 20, ...state }, t)
+    return names()
+  }
+  for (const [name, state] of Object.entries({
+    kerb: { kerb: 1, load: 2 }, stone: { rough: 1 }, grass: { soft: 1 }, limiter: { limiterCut: true, throttle: 1 },
+    brake: { slow: 3, load: 3 }, slide: { slip: .8 }, corner: { load: 2 }, engine: { revs: .5 },
+  })) {
+    const played = during(state)
+    assert.ok(played.length > 3 && played.every(x => x === name), name)
+    assert.ok(played.length < 3 * 16, name + ' must not flood the app')
+  }
+  sent.length = 0
+  feel.tick('g'); feel.tick('b'); feel.shift(5000)
+  assert.deepEqual(names(), ['press', 'brakePress', 'shift'])
+  sent.length = 0
+  feel.hit(14, 6000)
+  feel.shift(6100); feel.road({ kerb: 1, speed: 20 }, 6200)
+  assert.deepEqual(names(), ['hit'], 'a crash has the phone to itself')
+  feel.stop()
+  assert.equal(names().at(-1), 'stop')
+  sent.length = 0
+  feel.enabled = false
+  feel.hit(14, 9000); feel.shift(9900); feel.tick('g'); feel.road({ kerb: 1, speed: 20 }, 9950)
+  assert.equal(sent.length, 0)
+  assert.equal(vibrated.length, 0)
+  assert.equal(appBridge({}), null)
+})
+test('the iPhone app shakes hardest for a crash and ignores anything odd', () => {
+  const play = (name, strength) => read(JSON.stringify({ type: 'feel', name, strength }))?.effects
+  for (let speed = .5; speed < 30; speed += .5) {
+    const strength = hitStrength(speed), effects = play('hit', strength)
+    assert.ok(effects.at(-1)[0] < hitLasts(strength) + 120, 'the road waits for the last knock')
+    assert.equal(effects[0][1], strength < .2 ? 'heavy' : 'buzz')
+  }
+  assert.ok(play('hit', 1).length > play('hit', .3).length)
+  assert.deepEqual([play('brake', 0), play('brake', .5), play('brake', 1)].map(x => x[0][1]), ['light', 'medium', 'heavy'])
+  assert.deepEqual(play('stop', 1), [])
+  for (const bad of ['', '{', 'null', '[]', '"hit"', '{"type":"state"}']) assert.equal(read(bad), null)
+  for (const [name, strength] of [['nope', 1], ['constructor', 1], ['__proto__', 1], ['hit', 2], ['hit', -1], ['hit', '1'], ['hit', null], ['hit']])
+    assert.equal(play(name, strength), undefined, String(name))
 })
