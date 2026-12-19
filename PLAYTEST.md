@@ -81,6 +81,24 @@ On Performance the WRX STI was the first rival at Tsukuba, the second at Red Mes
 
 I repeated dry Tsukuba at Performance's usual 1920 × 1080. The GT-R alone took 2.20 ms and adding the Countach brought it to 2.46 ms. With the GT3 RS in the second slot the median was 2.67 ms. With the STI in that slot it was 6.53 ms. These measurements use the original full-size lamp pass.
 
+### Two nearby opponents on all seven circuits
+
+I compared `7ecb211` with `5dccd22` at six locations on each race circuit, using the weather and cameras from the table above. The two opponents followed the road 14 and 28 metres ahead of the camera car. I ran four pairs of 12-frame batches per location, alternating which build ran first and waiting for GPU completion after each batch. This measures drawing the same workload without networking, game physics, HUD updates or presentation. Two independently loaded copies of the same build sometimes produced different animated frames. The pixel checks above use a single frozen scene.
+
+| Circuit | Max, 2880 × 1620 | Performance, 1920 × 1080 |
+| --- | ---: | ---: |
+| Tsukuba | 12.64 → 12.08 ms | 6.74 → 5.78 ms |
+| Monza | 14.88 → 14.61 ms | 2.90 → 2.88 ms |
+| Bahrain | 9.78 → 9.55 ms | 2.75 → 2.75 ms |
+| Eifelring | 13.11 → 12.40 ms | 3.18 → 3.11 ms |
+| Monaco | 17.43 → 17.17 ms | 3.20 → 3.10 ms |
+| Red Mesa | 9.73 → 9.16 ms | 6.37 → 5.40 ms |
+| Kelo Forest | 9.85 → 9.39 ms | 6.02 → 5.09 ms |
+
+The table gives median milliseconds per frame for each build. Of the 168 Max pairs, 147 were faster in the new build. The median of the individual time reductions was 3.4%. The median CPU submission time rose from 2.55 to 2.70 ms, including the extra visibility checks. Devices limited by CPU time may see less benefit.
+
+Of the 168 Performance pairs, 132 were faster. The median reduction was 4.6% overall and 14.6% across the 72 pairs with an STI, all of which improved. The other 96 pairs had a median reduction of 0.7%, small enough to warrant a repeat before drawing conclusions.
+
 ### Race starts
 
 I traced two different stalls during multiplayer starts. With the Countach, STI and GT-R together at Tsukuba on Performance, the STI's lens first drew the GT-R into its refraction buffer about one second after launch. Seven new shaders were linked then, whichever opponent had arrived first. The worst frame was 54.1 or 56.8 ms depending on that order. Preparing both opponents together in the lobby linked all seven before the countdown. The worst frame in the repeat was 17.8 ms.
@@ -132,6 +150,12 @@ An uneven 25 FPS drive exposed a second source of missed updates. A frame coming
 I replayed a second three-player recording with all three games averaging 22–23 FPS after the first eight seconds. Send rates rose from 11.8–12.0 to 18.1–18.3 updates/s. Gaps of at least 100 ms across all three drivers fell from 139 to 45. In a third race with more even frames at 18.7 FPS, rates stayed near 18.5–18.6 updates/s.
 
 I also replayed the frames from a wet Max Monza race with all three games sharing the GPU. At 16.3–16.4 FPS, send rates improved from 8.2–8.3 to 16.3 updates/s. The number of gaps of at least 100 ms fell from 984 to 264 across all drivers. In these replays, no pair of ordinary updates was closer than 12.5 ms and no three spanned less than 49 ms. A driver still has to complete a frame to send a fresh position.
+
+### Maximum race distance in simulation
+
+I exercised the send, forward, receive and playback code for three drivers over 99 simulated laps per circuit. I replayed three recorded frame schedules, switching schedules each minute. Positions followed the centreline at a constant 44 m/s. I added 11–27 ms on one link and 55–71 ms on the other. Each hop independently dropped about 3% of ordinary updates and held deliveries for 170 ms every 9.7 seconds. Finishes stayed reliable. This used the game's lobby and playback code in memory, without sockets, physics or WebGL.
+
+Across all seven races the two builds each processed 5,829,390 driver frames. Sending averaged 15.45 Hz on `7ecb211` and 18.77 Hz on `5dccd22`. The updated build delivered 8,300,224 position messages, including forwarded messages, and all 42 expected finish notifications arrived. Histories never exceeded 12 samples. Comparing the first and last thirds of each race, the largest change in mean send rate was 0.08 Hz and the largest change in mean playback delay was 0.03 ms. The different send rates change which packets encounter a simulated loss, so individual drops do not match across builds.
 
 ### Two browsers racing on one GPU
 
