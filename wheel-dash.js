@@ -1,17 +1,18 @@
 // The first page on the wheel's screen, after the one in the F1 cockpit:
-// yellow gear, white speed, then timing and the state of the car.
+// yellow gear, white speed, then timing and the state of the car. The
+// display's dots show through behind it.
 import { gearLabel, rounded, text, tireColor } from './carplay-draw.js'
 
-const face = '"Avenir Next Condensed","Roboto Condensed","Arial Narrow",system-ui,sans-serif'
-export const lights = { green: '#1cf59e', red: '#ff3641', blue: '#2eb9ff', yellow: '#ffd339', white: '#f0f4ff', quiet: '#93a0b4', cell: '#10151d' }
+const face = '"Titillium Web",system-ui,sans-serif'
+export const lights = { green: '#22e06b', red: '#ff2b2b', blue: '#2e7dff', yellow: '#ffd000', white: '#f2f4f7', quiet: '#a3a9b3', cell: '#15171bd9' }
 
-// Fifteen lights, in the same order and at the same engine speeds as the
-// cockpit's. All red at the limiter.
+// Fifteen lights, at the same engine speeds as the cockpit's: blue, then
+// yellow, then red. All red at the limiter.
 export function revLights(car) {
   if (!car.spec) return []
   const revs = car.rpm / car.spec.redline
   return Array.from({ length: 15 }, (_, i) => car.limiterCut ? lights.red
-    : revs < .68 + i * .021 ? '' : i < 5 ? lights.green : i < 10 ? lights.red : lights.blue)
+    : revs < .68 + i * .021 ? '' : i < 5 ? lights.blue : i < 10 ? lights.yellow : lights.red)
 }
 
 export function clock(ms) {
@@ -25,7 +26,7 @@ export function gapText(ms) {
   return (tenths ? ms < 0 ? '−' : '+' : '') + (tenths / 100).toFixed(2)
 }
 
-function say(c, value, x, y, size, color, align = 'left', weight = 800) {
+function say(c, value, x, y, size, color, align = 'left', weight = 900) {
   c.font = weight + ' ' + size + 'px ' + face
   c.textAlign = align
   c.textBaseline = 'alphabetic'
@@ -34,24 +35,23 @@ function say(c, value, x, y, size, color, align = 'left', weight = 800) {
   return c.measureText(value).width
 }
 function field(c, x, y, w, h, name, value, color = lights.white) {
-  say(c, name, x, y + h * .34, h * .27, lights.quiet, 'left', 600)
+  say(c, name, x, y + h * .34, Math.min(h * .27, w * .18), lights.quiet, 'left', 700)
   let size = h * .56
-  c.font = '800 ' + size + 'px ' + face
+  c.font = '700 ' + size + 'px ' + face
   size *= Math.min(1, w / Math.max(1, c.measureText(value).width))
-  say(c, value, x, y + h * .88, size, color)
+  say(c, value, x, y + h * .88, size, color, 'left', 700)
 }
 
 export function drawDash(c, { w, h }, car) {
-  c.fillStyle = '#020409'
-  c.fillRect(0, 0, w, h)
+  c.clearRect(0, 0, w, h)
   if (!car.spec) {
-    text(c, 'Waiting for your computer', w / 2, h / 2, Math.min(18, w * .05), lights.quiet, 600)
+    text(c, 'Waiting for your computer', w / 2, h / 2, Math.min(18, w * .05), lights.quiet, 700)
     return
   }
   const pad = Math.max(8, w * .03), run = car.run
   const top = h * .58, gearWidth = w * .34
   rounded(c, pad, pad, gearWidth, top - pad, 8, lights.cell)
-  const high = (top - pad) * 1.02
+  const high = Math.min((top - pad) * 1.02, gearWidth * 1.35)
   say(c, gearLabel(car), pad + gearWidth / 2, pad + (top - pad) / 2 + high * .355, high, lights.yellow, 'center')
 
   const x = pad * 2 + gearWidth, room = w - x - pad
@@ -59,7 +59,7 @@ export function drawDash(c, { w, h }, car) {
   // Keep the unit on the screen however many digits the speed has.
   const size = Math.min(h * .36, room * (speed.length > 2 ? .4 : .5))
   const width = say(c, speed, x, pad + size * .78, size, lights.white)
-  say(c, 'km/h', x + width + 6, pad + size * .78, size * .24, lights.quiet, 'left', 600)
+  say(c, 'km/h', x + width + 6, pad + size * .78, size * .24, lights.quiet, 'left', 700)
 
   // Gas and brake as the car receives them, so the driver can trust them.
   const bars = pad + size * .78 + h * .05, bar = Math.max(5, h * .028)
