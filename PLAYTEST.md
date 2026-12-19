@@ -4,13 +4,15 @@ The game ran in locally installed Chrome with an Apple M3 Metal renderer at a 14
 
 ## Phone steering wheel
 
-I ran the game and the wheel page in Chrome on one Mac, with simulated tilt and real multi-touch input, paired over live WebRTC. No physical phone has been tested yet, so motion permission, vibration, the iPhone home screen icon and lag over Wi-Fi are unconfirmed.
+I ran the game and the wheel page in Chrome on one Mac, with simulated tilt and real multi-touch input, paired over live WebRTC. One player has also driven with an iPhone on iOS 27.2 in Safari and Chrome. Pairing, steering and the pedals worked, with about 50 ms of delay. The final strength of the ticks on that iPhone, the home screen icon and vibration on Android are unconfirmed.
 
-- **Two players.** Two computers, each with its own phone, raced online. The same 11° turn gave 48% steering at a 20° setting and 14% at 60°. Braking on one phone slowed only that car. Closing one phone released its gas and the race kept running.
-- **Lag.** On one computer, readings arrived 1–3 ms old over the direct connection. They were 91 ms old in one run through the encrypted relay. In `physics.js`, steering reaches 90% of a full turn in 42 ms with the wheel and 317 ms with a key.
+- **Two players.** Two computers, each with its own phone, raced online. The same 11° turn gave 8% steering at the standard 90° setting and 12% at 60°. Braking on one phone slowed only that car. Closing one phone released its gas and the race kept running.
+- **Lag.** On one computer, readings arrived 1–3 ms old over the direct connection. They were 46–91 ms old through the encrypted relay. A phone that started on the relay moved to a direct connection in mid-drive, from 49 ms to 2 ms, and the gas never let go. In `physics.js`, steering reaches 90% of a full turn in 42 ms with the wheel and 317 ms with a key.
 - **Prediction.** In a simulation with hands weaving at 1 Hz, 40 ms of delay and a third of the updates lost, the RMS steering error fell from 5.9° to 2.1°.
-- **Touch.** On 844 × 390 and 667 × 375 screens I touched the whole wheel on a grid while driving. Every point outside the middle screen reached its nearest button, and no quick touch paused the game. Three fingers worked together at five sizes from 568 × 320 to 1180 × 820, including a page rotated to portrait.
+- **Touch.** On 844 × 390 and 667 × 375 screens I touched the whole wheel on a grid while driving. Every point outside the middle screen reached its nearest button. A quick tap on **Pause** paused and resumed the game. Three fingers worked together at five sizes from 568 × 320 to 1180 × 820, including a page rotated to portrait.
 - **Recovery.** A refreshed phone reconnected without a code. A phone that closed in a solo drive paused the game after about one second. A wrong code, a forgotten phone, a second phone and blocked motion each led to the right screen.
+- **Wheel on screen.** With the phone turned 45° at over 100 km/h, the wheel in the GT-R and the F1 car turned 45°.
+- **iPhone ticks.** I counted the moments a simulated iPhone would tick under a moving thumb. A 10 m/s crash gave about 46 in 0.7 seconds, and each kerb beat at 75 km/h gave a separate group of four.
 - **Frame rate.** An AI race with six rivals ran at 61 fps with the phone connected.
 
 `tests/phone-wheel.test.js` covers the steering math, stale input, clock matching, prediction, pairing rules and feedback without a browser.

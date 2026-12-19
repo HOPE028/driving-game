@@ -41,9 +41,9 @@ Each player can pair one phone with their own computer. The phone talks only to 
 
 - **Pairing.** The QR code and the typed code are the same six digits. They work only while the card is open. The computer then gives the phone a random 128-bit key, and both save it to reconnect without a code. The public meeting point for reconnecting is a hash of that key. **Forget phone** replaces the key. On an iPhone in Safari, the key also stays in the page’s URL fragment so that a home screen icon can keep it.
 - **Connection.** It uses the same direct WebRTC channel and encrypted relay as a race, under a separate namespace. Steering travels on the unordered channel with no resends, usually over UDP. Each message holds the full state of the wheel, so a lost one does no harm.
-- **Lag.** Regular round trips match the two clocks. The wheel shows how old its readings are on arrival. The computer ignores readings that are out of order or over 500 ms old. It carries the steering forward by up to 80 ms, and never more than 12°, from how fast the phone is turning.
+- **Lag.** Regular round trips match the two clocks. The wheel shows how old its readings are on arrival. The computer ignores readings that are out of order or over 500 ms old. If a phone starts on the relay, it keeps trying for a direct connection and moves over while you drive. For a direct connection, use the same Wi-Fi and allow Local Network access for both browsers. The computer carries the steering forward by up to 100 ms, and never more than 12°, from how fast the phone is turning.
 - **Dropouts.** Pedals and steering release after 250 ms without a reading. Time trials, Drift and AI races pause after one second. Multiplayer races keep running.
-- **What is sent.** The phone sends its steering angle, button presses and song choices. The computer sends gauge numbers, position, lap data, the current song and impacts.
+- **What is sent.** The phone sends its steering angle, button presses and song choices. The computer sends gauge numbers, position, lap data, the current song, impacts and what the tires are doing, so the phone can shake to match.
 
 As with races, players rely on PeerJS to introduce the right two devices.
 

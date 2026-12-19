@@ -60,7 +60,6 @@ function setPause() {
 }
 let turned = 0
 const taptic = new Taptic(() => turned), feel = new Feel(navigator, taptic)
-if (!feel.vibrates) el('volumeTip').hidden = false
 taptic.attach(document.querySelectorAll('.pad,.cap,.drift'))
 function receive(packet) {
   if (packet.type === 'hit' && packet.v > 0 && started) {
@@ -213,7 +212,6 @@ async function start() {
   const motion = readMotion()
   fillScreen()
   stayAwake()
-  feel.unlock()
   try {
     await motion
     keys = false
@@ -416,7 +414,6 @@ function lift(event) {
   const touch = touches.get(event.pointerId)
   if (!touch) return
   touches.delete(event.pointerId)
-  feel.wake()
   touch.tap?.classList.remove('held')
   if (touch.cap) {
     if (!touch.fired && event.type === 'pointerup') hint('Hold ' + touch.cap.textContent.trim() + ' to use it')

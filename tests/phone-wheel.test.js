@@ -156,7 +156,7 @@ test('harder hits and higher loads feel stronger, and settings turn them off', (
   assert.ok(loadLevel(4) > 1.5 * loadLevel(1))
   const asked = [], feel = new Feel({ vibrate: x => asked.push(x) })
   const load = (g, t) => feel.road({ load: g, speed: 30 }, t)
-  load(3, 1000); load(3, 1050); load(3, 1100)
+  load(3, 1000); load(3, 1050); load(3, 1120)
   assert.equal(asked.length, 2)
   feel.hit(10, 1150)
   load(3, 1300)
@@ -180,6 +180,8 @@ test('each surface has its own feel, and asphalt leaves only the engine', () => 
   const idle = pulses({ revs: .15, speed: 0 }), flat = pulses({ revs: .95, throttle: 1 })
   assert.ok(idle.length > 5 && flat.length > 2 * idle.length, 'the engine quickens')
   assert.ok(pulses({ revs: .95, throttle: 1, limiterCut: true })[0][1] > flat[0][1])
+  const busy = list => list.reduce((sum, [, ms]) => sum + ms, 0) / 4000
+  assert.ok(busy(flat) < .25 && busy(pulses({ load: 1, revs: .7 })) < .5, 'the background leaves room for the rest')
   const kerb = pulses({ kerb: .5 }), gravel = pulses({ rough: 1 }), grass = pulses({ soft: 1 })
   assert.ok(spread(kerb) <= 16, 'kerbs keep a beat')
   assert.ok(spread(gravel) > 60, 'gravel does not')
