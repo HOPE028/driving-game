@@ -11,7 +11,7 @@ Track barriers work in both modes. The translucent leaderboard below the timer h
 
 ## Play over the internet
 
-1. Everyone should open the [current game](https://hope028.github.io/driving-game/?v=rivals2). Refresh older tabs and create a fresh lobby. Codes from older single-lap builds are incompatible.
+1. Everyone should open the [current game](https://hope028.github.io/driving-game/?v=frames1). Refresh older tabs and create a fresh lobby. Codes from older single-lap builds are incompatible.
 2. The host opens **Multiplayer**, uses **−** or **+** or types a lap count, then selects **Create lobby**. Share the same six digits or **Copy link** invitation with one or two friends. On supported devices, **Share** opens the system share sheet.
 3. Open the link to join automatically with your last car and paint. To change cars first, choose a car in the garage, open **Multiplayer**, type the code or paste the link and select **Join**.
 4. The host can select **Start race** after one friend is ready or wait for the second. The invitation stays available while there is a free seat. The host can change laps and vehicle contact while friends join. Everyone sees both settings and the total distance. The first start locks the grid and settings for the race and any rematches. Keep game tabs visible because the race clock keeps running in the background.
@@ -84,3 +84,11 @@ Run `npm test` for protocol, encryption and game checks. With an existing Playwr
 Run `node tests/motion-benchmark.mjs` to replay the same delayed updates through the original and current renderers. For browser testing, call `stressMotion(host)` in [tests/jitter-drive.mjs](tests/jitter-drive.mjs) before the full lap and `motionReport(host)` afterwards. Only the test host injects delays, loss and bursts.
 
 Separate processes on one computer can exercise the live services but cannot establish reachability across every router or firewall.
+
+## Measuring frame rate
+
+While the lobby shows **Loading cars**, each browser prepares the other drivers’ full cars, pass-through silhouettes, and mirror views with the host’s weather. This can add time to joining a lobby. It keeps model uploads and shader compilation out of the first overtake. A rematch uses the same cars.
+
+The [WebGL endurance test](README.md#webgl-performance) can run a host or guest against one or two [local drivers](tests/multiplayer-performance.mjs). Only the measured driver renders the race. The other browsers use the regular lobby and motion messages to stay about 14 and 28 metres ahead. This keeps the opposing cars close through the lap. It measures rendering, simulation and local message handling. Internet latency and relay throughput need separate tests.
+
+The log separates countdown work from racing frames. Each 30-second sample records sent and received motion, plus the animation callback rate on each peer without a 3D canvas. Check these rates when diagnosing a drop. A peer also slowing down can point to browser or system load. The test fails if motion stops in either direction, a driver drops out, the drawing size or detail changes, or frame pacing degrades late in the drive.

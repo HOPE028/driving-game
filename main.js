@@ -385,17 +385,35 @@ async function chooseCar(index,download){
   warmup()
   picker?.focus()
 }
-function warmup(){
+function warmup(rival,rain=prefs.rain){
+  // A guest can arrive from another circuit or weather setting. Prepare
+  // the host's track lights and cameras before drawing any rival, then
+  // restore the showroom in the same turn without closing the room.
+  if(!rival){
+    prepareDrive(rain)
+    garage()
+    return
+  }
+  try{
+    prepareDrive(rain,rival)
+  }finally{
+    showCar()
+    dirty=studio.draw(0,true,game.car.spec)
+  }
+}
+function prepareDrive(rain,rival){
   // Warm the road and smoke programs under the loading screen. Switching
   // from the material preview should not hitch the first use of Space.
   renderer.toneMapping=T.NoToneMapping
-  game.start(prefs,{warmup:true})
+  game.start({...prefs,rain},{warmup:true})
   game.step(0,{})
   world.tires.prepare()
   if(!game.cockpit)view.exhaust?.prepare()
   game.ghost.group.position.set(0,0,-8)
   game.ghost.group.visible=true
-  game.renderScene()
+  if(rain)world.track.streets?.spray?.warm()
+  if(rival)rival.warm(game,rain)
+  else game.renderScene()
   // Rendering to a mirror texture uses a different output colour space.
   // Prepare the rear-view ghost and tire plume before the first slide or pass.
   game.ghost.group.position.z=10
@@ -409,7 +427,6 @@ function warmup(){
   if(!game.cockpit)view.exhaust?.prepare()
   game.renderScene()
   world.tires.reset()
-  garage()
 }
 function garage(){
   drivingLine?.dispose()
@@ -417,15 +434,18 @@ function garage(){
   if(ai){ai.close();ai=null}
   if(race.active)race.close()
   restoreTrack()
+  closeAll()
+  showCar()
+  el('garage').classList.toggle('returning',mode==='drive')
+  setMode('garage')
+}
+function showCar(){
   // The showroom draws straight to the canvas. Release full-size multisample
   // buffers while keeping the track's shaders and lighting warm.
   world.track.streets?.camera?.release()
-  closeAll()
   game.trial.reset();view.reset();view.driving(false);view.cockpit(false);view.pose(game.car,0)
   studio.scene.add(view.root,studioShadow)
   renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=.83
-  el('garage').classList.toggle('returning',mode==='drive')
-  setMode('garage')
 }
 async function startDrift(){
   setMode('loading')
@@ -1272,7 +1292,7 @@ async function init(){
   studio=showroom(renderer)
   world=createWorld(renderer,prefs.track,activeMap(prefs.track))
   el('mapLoading').hidden=true
-  race=new Race(world,openPanel,start,changeTrack,restoreTrack)
+  race=new Race(world,openPanel,start,changeTrack,restoreTrack,warmup)
   driver=document.querySelector('#mapbox [data-player]')
   syncMapDetail()
   displayTrack(world.track)

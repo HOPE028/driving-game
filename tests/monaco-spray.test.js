@@ -16,6 +16,22 @@ function fixture(){
   return {car:driver(),spray,scene,get mesh(){return scene.getObjectByName('Monaco · tire spray')}}
 }
 
+test('warming a wet grid prepares one empty spray draw and leaves the first wake unchanged',()=>{
+  const a=fixture(),b=fixture()
+  a.spray.warm()
+  a.spray.warm()
+  assert.equal(a.scene.children.length,1)
+  assert.equal(a.mesh.visible,true)
+  assert.equal(a.mesh.geometry.instanceCount,0)
+  a.spray.clear()
+  for(const {spray,car} of [a,b])spray.update(car,.1)
+  assert.ok(a.mesh.geometry.instanceCount>0)
+  assert.equal(a.mesh.geometry.instanceCount,b.mesh.geometry.instanceCount)
+  assert.deepEqual(a.mesh.geometry.attributes.start.data.array,b.mesh.geometry.attributes.start.data.array)
+  a.spray.dispose()
+  b.spray.dispose()
+})
+
 test('only loaded tires lift water and the release points follow the road grade',()=>{
   const f=fixture(),{car,spray}=f
   car.wetness=0

@@ -80,7 +80,7 @@ export function compareWindows(samples){
   return {first,last,drops,degraded}
 }
 
-export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',rain=false,ai=false,windows=12,seconds=30,offline=false,gpu=false,output}={}){
+export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',rain=false,ai=false,room,windows=12,seconds=30,offline=false,gpu=false,output}={}){
   const drift=trackId==='drift'
   assert.ok(!drift||!ai,'Drift is a solo mode')
   const ready=()=>page.waitForSelector('#drive',{timeout:60000})
@@ -103,7 +103,7 @@ export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',ra
     await page.fill('#aiLaps','99')
   }
   const client=await page.context().newCDPSession(page)
-  await page.evaluate(async gpu=>{
+  await page.evaluate(async({gpu,multiplayer})=>{
     const {Driving}=await import('./driving.js')
     const {BufferGeometry}=await import('three')
     const {controls,stageDriver}=await import('./tests/lap-driver.js')
@@ -113,6 +113,8 @@ export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',ra
     let width,height,economy,layout,detail,graphics,rivalDetail
     let changed=0,ghost=0,distance=0,damage=0,invalid=false
     let worst=0,worstAt,donuts,replayClips=0,recorded
+    let lobby,gridStart
+    const received={},grid={frames:0,worstWorkMs:0}
     const frameTimes=[],workTimes=[],laps=[]
     // Three assigns consecutive geometry IDs. Count constructions between
     // samples independently of first uploads, excluding these empty probes.
@@ -141,9 +143,18 @@ export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',ra
       gl.beginQuery(timer.TIME_ELAPSED_EXT,query)
     }
     window.readSections=()=>laps.flatMap(sections=>Object.values(sections))
+    window.sampleElapsed=()=>prevTime-start
     let work=0
     Driving.prototype.render=function(...args){
       const result=render.apply(this,args)
+      if(gridStart!==undefined){
+        const ms=performance.now()-gridStart
+        grid.frames++
+        grid.worstWorkMs=Math.max(grid.worstWorkMs,+ms.toFixed(1))
+        grid.programs=this.world.renderer.info.programs.length
+        gridStart=undefined
+        return result
+      }
       if(query){
         gl.endQuery(timer.TIME_ELAPSED_EXT)
         pending.push(query)
@@ -170,6 +181,8 @@ export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',ra
         triangles:Math.round(triangles/frames),calls:Math.round(calls/frames),
         layout,detail,graphics,rivalDetail,prints,created,programs:info.programs.length,...info.memory}
       if(donuts!==undefined)Object.assign(stats,{donuts,replayClips,recorded})
+      if(lobby)stats.network={host:lobby.host,contact:lobby.contact,connected:lobby.connected,
+        sent:lobby.sent,received,grid}
       if(gpu){
         durations.sort((a,b)=>a-b)
         stats.gpu=timer?{samples:durations.length,medianMs:durations[durations.length>>1],
@@ -208,7 +221,26 @@ export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',ra
     Driving.prototype.step=function(dt,input){
       const {car:c,trial:t,world}=this
       const now=performance.now()
+      if(multiplayer){
+        // A guest may warm a new circuit before the room is ready. Keep
+        // the shared countdown and its first render out of the lap clock.
+        const race=world.rival
+        if(!race)return step.call(this,dt,input)
+        if(!lobby){
+          lobby=race.net.lobby
+          const receive=lobby.events.onState
+          lobby.events.onState=(state,seat)=>{
+            received[seat]=(received[seat]??0)+1
+            receive(state,seat)
+          }
+        }
+        if(race.time<0){
+          gridStart=now
+          return step.call(this,dt,input)
+        }
+      }
       if(!info){
+        if(multiplayer)window.racing=true
         info=world.renderer.info
         scene=world.scene
         info.autoReset=false
@@ -257,23 +289,33 @@ export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',ra
       damage=c.damage
       invalid=t.hadInvalidLap||t.invalid
     }
-  },gpu)
+  },{gpu,multiplayer:!!room})
   const samples=[]
   // Also time a low-frequency timer outside Chrome. A large delay here
   // identifies interruptions that extend beyond the game's render loop.
   const period=250,delay=monitorEventLoopDelay({resolution:period})
   let requests=0
-  const request=()=>requests++
+  const send=room&&new URL('_race/send',room.site).href
+  const request=req=>{if(req.url()!==send||req.method()!=='POST')requests++}
   try{
     if(offline)await page.context().setOffline(true)
+    if(room){
+      await room.start(page)
+      await page.waitForFunction(()=>window.racing)
+    }
     page.on('request',request)
-    await page.click(drift?'#drift':ai?'#aiStart':'#drive')
+    if(!room)await page.click(drift?'#drift':ai?'#aiStart':'#drive')
     delay.enable()
     for(let i=0;i<windows;i++){
       await page.waitForTimeout(seconds*1000)
+      // The host timer can expire while the laptop is asleep. Count
+      // only time covered by actual animation intervals in this window.
+      await page.waitForFunction(ms=>window.sampleElapsed()>=ms,seconds*1000,
+        {timeout:Math.max(60000,seconds*2000)})
       const stats=await page.evaluate(last=>window.readSample(last),i===windows-1)
       const timerLagMs=+Math.max(0,delay.max/1e6-period).toFixed(1)
       delay.reset()
+      if(room)stats.network.peers=await room.sample(stats.network)
       const heap=await client.send('Runtime.getHeapUsage')
       const {nodes,jsEventListeners}=await client.send('Memory.getDOMCounters')
       const row={...stats,timerLagMs,heapMiB:+(heap.usedSize/1048576).toFixed(1),
@@ -289,10 +331,9 @@ export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',ra
     }
     const trend=compareWindows(samples)
     if(trend)console.log(JSON.stringify(trend))
-    // Compare with requestAnimationFrame on the same page while the car,
-    // track and effects remain loaded but no frames are being rendered.
+    // An online race cannot pause. Use the garage after leaving it.
     await page.keyboard.press('Escape')
-    await page.waitForSelector('#pausePanel')
+    await page.waitForSelector(room?'#drive':'#pausePanel')
     const pausedFps=await page.evaluate(async()=>{
       const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve))
       for(let i=0;i<5;i++)await frame()
@@ -301,7 +342,7 @@ export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',ra
       while(now-begin<2000){now=await frame();count++}
       return +(count*1000/(now-begin)).toFixed(2)
     })
-    console.log(JSON.stringify({pausedFps}))
+    console.log(JSON.stringify(room?{garageFps:pausedFps}:{pausedFps}))
     // Querying the context can stall the driver. Check once after timing.
     const healthy=await page.evaluate(()=>{
       const gl=document.querySelector('#view').getContext('webgl2')
@@ -309,6 +350,7 @@ export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',ra
     })
     assert.ok(healthy,'WebGL error or lost context during the drive')
     assert.equal(requests,0)
+    assert.ok(samples.at(-1).s>=windows*seconds,'Drive ended before the requested duration')
     assert.ok(samples.every(row=>!row.changed),'Resolution or detail changed during the drive')
     if(drift){
       assert.ok(samples.at(-1).donuts>samples[0].donuts,'Continued drifting')
@@ -341,6 +383,8 @@ export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',ra
     page.off('request',request)
     if(offline)await page.context().setOffline(false)
     await client.detach()
-    await page.reload()
+    // A room owns fresh contexts and closes them after the drive. A
+    // reload would open a new game and can mask a broken connection.
+    if(!room)await page.reload()
   }
 }

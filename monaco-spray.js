@@ -163,6 +163,13 @@ export function tireSpray(scene,grit){
     }
   }
   return {
+    // Link the spray shader with the other wet-weather programs before
+    // the first launch. Do not advance any source or create a visible drop.
+    warm(){
+      if(!mesh)prepare()
+      mesh.geometry.instanceCount=0
+      mesh.visible=true
+    },
     update(car,dt,rivals){
       if(!car.wetness){if(player)clear();return}
       // A replay seek or a reset starts a new trail, even while paused.

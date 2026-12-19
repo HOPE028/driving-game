@@ -33,6 +33,41 @@ class Rival{
     this.ghost=new T.Mesh(silhouette(view),ghostFinish(color))
     this.ghost.renderOrder=10
   }
+  // Run while the lobby is loading, before the host sets a start time.
+  // An overlapping car starts as a silhouette. Its first solid frame can
+  // otherwise link dozens of programs and upload the whole imported rig.
+  warm(game,wet){
+    const {scene,track,renderer,camera,rear}=game.world
+    const light=track.streets?.lightRival
+    if(light){
+      const materials=new Set(this.far.material)
+      this.far.material[1].name='Paint'
+      this.view.model.traverse(m=>{if(m.isMesh)materials.add(m.material)})
+      for(const material of materials)light(material)
+    }
+    const root=this.view.root
+    const image=wet?puddleCar(track,this.far):null
+    root.position.z=this.far.position.z=this.ghost.position.z=-9
+    scene.add(root,this.far,this.ghost)
+    const saved=renderer.getRenderTarget()
+    try{
+      game.renderScene()
+      // Compile with the offscreen colour space. A mirror never draws
+      // the full rig that samples it. The city can also render the whole
+      // street through a transmissive lens, including the distant tunnel.
+      renderer.setRenderTarget(rear.target)
+      if(light)renderer.compile(scene,camera)
+      else{
+        renderer.compile(this.far,camera,scene)
+        renderer.compile(this.ghost,camera,scene)
+      }
+      if(image)renderer.compile(track.reflected,camera)
+    }finally{
+      renderer.setRenderTarget(saved)
+      scene.remove(root,this.far,this.ghost)
+      image?.removeFromParent()
+    }
+  }
   grid(x,world,marker,contact,wet){
     const {scene,track}=world
     this.marker?.setAttribute('hidden','')
@@ -50,14 +85,6 @@ class Rival{
     this.lod={}
     this.contact=contact?new RivalContact(this.spec,this.motion):null
     this.ghost.visible=false
-    const light=track.streets?.lightRival
-    if(light&&this.lighting!==light){
-      const materials=new Set(this.far.material)
-      this.far.material[1].name='Paint'
-      this.view.model.traverse(m=>{if(m.isMesh)materials.add(m.material)})
-      for(const material of materials)light(material)
-      this.lighting=light
-    }
     this.reflection?.removeFromParent()
     this.reflection=wet?puddleCar(track,this.far):null
     scene.add(this.view.root,this.shadow,this.far,this.ghost)
@@ -129,8 +156,9 @@ class Rival{
 }
 
 export class Race{
-  constructor(world,openPanel,start,changeTrack,restoreTrack){
+  constructor(world,openPanel,start,changeTrack,restoreTrack,warmup){
     this.world=world
+    this.warmup=warmup
     this.rivals=new Map()
     this.net=new RaceMenu({
       openPanel,
@@ -236,6 +264,7 @@ export class Race{
       // A replacement may now occupy this seat.
       if(this.rivals.get(seat)!==rival){view.dispose();return}
       rival.car=new Rival(view,rival.spec,rival.color)
+      this.warmup(rival.car,this.net.lobby.players.get(0).rain)
       return
     }
   }

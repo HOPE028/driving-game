@@ -237,7 +237,7 @@ Run `npm test` or `node --test tests/*.test.js`. The suite covers drivetrain, dr
 
 ### WebGL performance
 
-With Chrome installed and `playwright` available to Node, run [the WebGL checks](tests/webgl.mjs) from the repository root. They use a fresh browser profile, serve the game directly from disk and block external requests. Run one at a time.
+With Chrome installed and `playwright` available to Node, run [the WebGL checks](tests/webgl.mjs) from the repository root. They use a fresh browser profile and block external requests. Solo runs read files directly. Multiplayer runs use the local lobby server on a temporary loopback port. Run one at a time.
 
 ```sh
 node tests/webgl.mjs --check
@@ -247,10 +247,14 @@ node tests/webgl.mjs --track bahrain --minutes 15 --ai
 node tests/webgl.mjs --track monaco --minutes 15 --car 8 --map-detail performance
 node tests/webgl.mjs --track monaco --minutes 15 --car 8
 node tests/webgl.mjs --track monaco --minutes 15 --car 8 --rain --cockpit --ai --gpu
+node tests/webgl.mjs --track monaco --minutes 15 --car 8 --rain --cockpit --opponents 0,2 --gpu
+node tests/webgl.mjs --track tsukuba --minutes 6 --car 0 --opponents 6 --guest --contact
 node tests/webgl.mjs --track drift --minutes 33
 ```
 
 `--check` compares [the original scenery and the optimized render](tests/scenery.mjs) pixel for pixel. It also compares [sun reflections](tests/sun-glints.mjs) with a full-screen scan and exercises [both resolution settings](tests/settings.mjs) at a simulated 20 FPS.
+
+Use `--opponents` with one or two comma-separated indices from [cars.js](cars.js) for a [networked race](MULTIPLAYER.md#measuring-frame-rate). The measured driver hosts unless you add `--guest`. Use `--contact` for collisions. AI and Drift use separate modes.
 
 The [timed drives](tests/endurance.mjs) use a 1920 × 1080 viewport, maximum graphics and Quality rivals. Monaco defaults to the full city at 2880 × 1620. Use `--map-detail performance` to test the other Monaco map at 1920 × 1080 with the same graphics and rival settings. The test logs frame times, stalls and resource counts every 30 seconds. It compares early and late windows and fails on unexpected quality changes or a sustained slowdown. A per-lap report highlights 200-metre sections that repeatedly run below 59 FPS. Drift keeps spinning on the pad to exercise smoke, skid buffers and the 15-minute replay rollover. See [playtest results](PLAYTEST.md) for measurements and limitations.
 
