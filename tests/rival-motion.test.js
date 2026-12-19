@@ -30,6 +30,38 @@ test('bursty delivery does not change constant-speed motion or rewind the car',(
   }
 })
 
+test('jitter at 20 Hz does not cause sudden speed changes between rendered frames',()=>{
+  const speed=38
+  const car=t=>pose(t,{z:-speed*t,speed,vz:-speed,distance:t*speed})
+  for(const fps of [20,24,30,60,120,144]){
+    const motion=new RivalMotion(car(0)),changes=[]
+    // Vary latency by 0–32 ms. Add a sustained delay to ensure that
+    // smoothing small fluctuations still lets the buffer grow and recover.
+    const arrival=i=>i/20+(i>170&&i<=325 ? .136 : .048)+(17*i%33)/1000
+    let next=1,z=0,previous=0
+    for(let frame=1;frame<=fps*26;frame++){
+      const now=frame/fps
+      while(arrival(next)<=now){
+        motion.receive(car(next/20),arrival(next))
+        next++
+      }
+      const p=motion.sample(now),v=(z-p.z)*fps
+      if(now>=3){
+        changes.push(Math.abs(v-previous))
+        assert.ok(Math.abs(v-speed)<=speed*.015+1e-6)
+      }
+      // The extra 88 ms of latency adds about 19 ms to the display buffer.
+      if(now===7)near(motion.delay,.052,.003)
+      if(now===16)near(motion.delay,.071,.003)
+      z=p.z
+      previous=v
+    }
+    near(motion.delay,.052,.003)
+    changes.sort((a,b)=>a-b)
+    assert.ok(changes[Math.floor(changes.length*.95)]<.12,'Speed changes at '+fps+' FPS')
+  }
+})
+
 test('prediction in a drift uses actual direction while the car rotates',()=>{
   const slide=t=>pose(t,{yaw:.65+1.6*t,yawRate:1.6})
   const m=new RivalMotion(slide(0))

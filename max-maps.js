@@ -1,5 +1,6 @@
 // This entry point and its dependencies are only requested by Max. The
 // driver pays for one venue module, one sky and that venue's surface scans.
+import {DoubleSide} from 'three'
 import {Batch} from './scenery.js'
 import {driftCourse,trackInfo} from './tracks.js'
 import {loadImages} from './monaco-textures.js'
@@ -54,19 +55,23 @@ function begin(scene,b,helpers){
   b.stageSite=(p,x)=>sites.push({p,x})
   const camera=cityCamera(scene)
   const spray=b.track.surface?null:tireSpray(scene,b.textures.stucco,false,title)
-  let light,forest,seconds=0
+  let light,forest,ridges,seconds=0
   return {
     sky:b.textures.sky,camera,spray,
-    selectTrees(frustum){
+    selectTrees(frustum,eye){
       gardens.selectTrees(frustum)
-      forest?.select(frustum)
+      if(!forest)return
+      const mat=ridges?.material
+      const solid=eye&&ridges?.visible&&ridges.layers.test(eye.layers)&&mat.visible&&mat.depthWrite&&
+        !mat.transparent&&!mat.wireframe&&!mat.alphaTest&&!scene.overrideMaterial&&mat.side===DoubleSide
+      forest.select(frustum,solid?eye:null)
     },
     finish(){
       b.map.build(scene,b,tools,sites)
       b.sites?.plant()
-      const groves=landscape(b,tools)
+      const {groves,cover}=landscape(b,tools)
       if(groves.length){
-        forest=woodland(scene,b,groves,tools.randomSequence)
+        forest=woodland(scene,b,groves,tools.randomSequence,cover)
         b.life.add(forest)
       }
       for(const [position,kind,h,...args] of plantings){
@@ -80,8 +85,13 @@ function begin(scene,b,helpers){
       // Surface shaders are installed after packing and also read UVs on
       // untextured batches, including the window frames and light strips.
       for(const batch of Object.values(b))if(batch instanceof Batch)batch.shaderInputs=true
+      // These finishes project from world position. Fittings also use
+      // the vertical UV for the emissive strips on the walls.
+      for(const batch of [b.terrain,b.paddock,b.masonry,b.timber,b.grit])if(batch)batch.shaderInputs='world'
+      for(const batch of [b.props,b.relief])if(batch)batch.shaderInputs='height'
     },
     prepare(meshes,reflected,ground){
+      ridges=meshes.terrain
       light=lighting(scene,b,meshes,gardens,crowd,reflected)
       b.life.add(verges(scene,b,tools,ground,light.sun))
       scene.userData.sunAtlas=light

@@ -51,7 +51,7 @@ const allowed = new Set([
     'carplay','carplay-draw','carplay-layout','carplay-panel','carplay-screen','songs','stereo',
     'silvia-cabin','silvia-cluster','silvia-loading',
     'lobby-music','model-loading','observation-wheel','pace-hud','pace-reference','pace','race-contact','rain-audio',
-    'replay-controls','replay','terraces','trackside','vegetation','vehicle-contact','vehicle-images',
+    'replay-controls','replay','terraces','trackside','vegetation','vehicle-contact','vehicle-geometry','vehicle-images',
     'shadow-clip','shadow-profile','shadow-ground','sun-glints','vehicle-shadow','vehicle-view','wet-weather','phone-wheel','phone-menu','finishes','track-art','wheel-menu','wheel-car','wheel-stage','reflections','wheel-card','wheel-protocol','wheel-tilt','wheel-dash','wheel-feel','wheel-taptic','wheel-link','wheel'].map(name => name+'.js'),
   ...CARS.flatMap(car=>[car.model,car.cabin]).filter(Boolean)
     .map(url=>url.replace(/^\.\//,'')).filter(path=>/^(?:models\/)?[\w.-]+\.glb$/.test(path)),
@@ -151,38 +151,52 @@ export function lobbyServer() {
     players.set(id,player)
     stream.once('close', () => remove(player))
     stream.writeHead(200, {'Content-Type':'application/x-ndjson', 'X-Accel-Buffering':'no'})
-    write(player,{room:code,id})
+    write(player,{room:code,id,motionBatch:host})
     if (!host) {
       clearTimeout(room.timer)
       write(player,{joined:0})
       write(room.seats.get(0),{joined:seat,serial})
     }
   }
-  function send({id,packet,to,action}, res) {
+  const recipients = to => Array.isArray(to) && to.length<=2 && to.every(Number.isSafeInteger)
+  function send({id,packet,to,action,motion}, res) {
     const from = players.get(id)
     if (!from) return finish(res,400)
     const {room,seat} = from
+    if (motion!==undefined) {
+      // A host may drain several waiting driver updates in one POST.
+      // Validate the whole request before forwarding the first packet.
+      if (seat!==0 || packet!==undefined || to!==undefined || action!==undefined ||
+          !Array.isArray(motion) || motion.length<2 || motion.length>3 ||
+          !motion.every(m=>m?.packet?.type==='state' && !m.packet.finished &&
+            m.action===undefined && recipients(m.to))) return finish(res,400)
+    }
+    const cost = motion?.length ?? 1
     const t = Date.now()
     from.tokens = Math.min(160,from.tokens + (t-from.last)*(seat === 0 ? .12 : .05))
     from.last = t
-    if (from.tokens < 1) return finish(res,429)
-    from.tokens--
+    if (from.tokens < cost) return finish(res,429)
+    from.tokens -= cost
     const isPacket = packet && typeof packet.type === 'string'
     if (seat !== 0) {
       if (!isPacket || to !== undefined || action !== undefined) return finish(res,400)
       // The sender is derived from the private seat ID, never from the JSON.
       write(room.seats.get(0),{packet,from:seat,serial:from.serial})
     } else {
-      if (!Array.isArray(to) || to.length>2 || !to.every(Number.isSafeInteger)) return finish(res,400)
-      if (action === 'lock') room.locked = true
-      else if (action !== 'drop' && (action !== undefined || !isPacket)) return finish(res,400)
-      for (const guest of room.seats.values()) {
-        if (guest.seat === 0) continue
-        const selected = to.includes(guest.serial)
-        // Discard a guest who joined between the host's click and the lock
-        // reaching the server. Already seated drivers remain in the race.
-        if (action === 'lock' && !selected || action === 'drop' && selected) remove(guest)
-        else if (selected && isPacket) write(guest,{packet,from:0})
+      if (!motion) {
+        if (!recipients(to)) return finish(res,400)
+        if (action === 'lock') room.locked = true
+        else if (action !== 'drop' && (action !== undefined || !isPacket)) return finish(res,400)
+      }
+      for (const message of motion ?? [{to,packet}]) {
+        for (const guest of room.seats.values()) {
+          if (guest.seat === 0) continue
+          const selected = message.to.includes(guest.serial)
+          // Discard a guest who joined between the host's click and the lock
+          // reaching the server. Already seated drivers remain in the race.
+          if (action === 'lock' && !selected || action === 'drop' && selected) remove(guest)
+          else if (selected && (motion || isPacket)) write(guest,{packet:message.packet,from:0})
+        }
       }
     }
     finish(res,204)

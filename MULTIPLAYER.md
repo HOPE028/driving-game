@@ -76,6 +76,8 @@ Each driver simulates their own car. The host waits for everyone to confirm the 
 
 Motion updates use a 20 Hz clock. At 30 FPS, for example, updates alternate between gaps of one and two frames. The game sends at most one pose per frame and skips missed updates after a stall. A slow connection can still drop or combine updates. Finish packets bypass the motion limit.
 
+On LAN, the host sends its own position and forwards each guest’s position to the other guest. The first update leaves immediately. If two or three updates are already waiting for the previous HTTP request to finish, a compatible server can take them together. Each packet keeps its original recipients and counts toward the rate limit. Starts, finishes and other control messages remain separate. Older LAN servers continue to receive one update per request.
+
 Run `npm test` for protocol, encryption and game checks. With an existing Playwright harness, pass fresh pages at the same game URL to the functions in [tests/multiplayer.mjs](tests/multiplayer.mjs). Use separate browsers on one machine for the clock-skew check. Omit the third page for a two-driver run.
 
 - `networkTest(host, guest, third)` checks pairing, room capacity, countdown, telemetry between every pair, finishes, rematches and departure. Run against the static game and again on LAN.
@@ -91,8 +93,14 @@ Separate processes on one computer can exercise the live services but cannot est
 
 While the lobby shows **Loading cars**, each browser prepares the other drivers’ full cars, pass-through silhouettes, and mirror views with the host’s weather. This can add time to joining a lobby. It keeps model uploads and shader compilation out of the first overtake. A rematch uses the same cars.
 
-The [WebGL endurance test](README.md#webgl-performance) can run a host or guest against one or two [local drivers](tests/multiplayer-performance.mjs). Only the measured driver renders the race. The other browsers use the regular lobby and motion messages to stay about 14 and 28 metres ahead. This keeps the opposing cars close through the lap. It measures rendering, simulation and local message handling. Internet latency and relay throughput need separate tests.
+Drivers using the same model share embedded images and matching static geometry on that browser. The player's damageable panels stay separate. The two opponents can also share fixed body panels with each other. Each car retains its own paint, brake lights, steering and suspension. The last car using shared buffers releases them on departure.
+
+The [WebGL endurance test](README.md#webgl-performance) can run a host or guest against one or two [local drivers](tests/multiplayer-performance.mjs). By default only the measured driver renders the race. The other browsers use the regular lobby and motion messages to stay about 14 and 28 metres ahead by default. Use `--gaps=14,-18` with two opponents to keep one in front and the other in the rear-view mirror. Distances follow the course in metres. This measures rendering, simulation and local message handling. Internet latency and relay throughput need separate tests.
+
+For a shared-GPU stress test, use `--render-peers`. Each driver launches a separate game in a fresh Chrome context, loads the same map detail, joins the lobby through the UI and drives from its grid position. Seat 0 is the host. Each client checks its own frame times and resolution. They exchange counters once per measurement window. Sharing one GPU can make every driver's frame rate lower than in a race across separate computers.
 
 For a comparison with the standard LAN run, repeat the same command with `--transport direct`, `--transport relay` or, with two opponents, `--transport mixed`. The test verifies the route on the host before the start. Chrome handles the WebRTC data channels. [Local signaling](tests/local-signaling.mjs) keeps the socket traffic in memory and prevents contact with public matchmaking or relay services. In a mixed race the first guest connects directly and the second uses the encrypted relay.
 
 The log separates countdown work from racing frames. Each 30-second sample records sent and received motion, plus the animation callback rate on each peer without a 3D canvas. Check these rates when diagnosing a drop. A peer also slowing down can point to browser or system load. The test fails if motion stops in either direction, a driver drops out, the drawing size or detail changes, or frame pacing degrades late in the drive.
+
+If one car hesitates, compare the gaps between its sends with the gaps between its arrivals at the other browser. Each peer reports its own seat number. Check `network.prediction.beyond300` for views where the game started slowing a rival because it ran short of fresh positions. A delayed update and a slow frame can occur independently.

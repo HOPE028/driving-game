@@ -10,7 +10,7 @@ import { plantCircuit } from './vegetation.js';
 import { landmarks } from './landmarks.js';
 import { sunDirection } from './effects.js';
 import {
-  Batch, shareColors, randomSequence, groundTexture, groundRelief, paintDetail, rubberTexture,
+  Batch, shareColors, localIndices, randomSequence, groundTexture, groundRelief, paintDetail, rubberTexture,
   wallTexture, fenceTexture, treesTexture, graphics, canopyShadow,
 } from './scenery.js';
 import { createShadowGround } from './shadow-ground.js';
@@ -650,6 +650,7 @@ export function createCircuit(scene,id='tsukuba',variant=null) {
   // its quay geometry with a separate mirror material that reads RGB.
   for(const [key,mesh] of Object.entries(meshes)){
     if(map || key!=='quay')shareColors(mesh);
+    localIndices(mesh);
   }
   const removeCulling=cullScenery(scene,Object.values(meshes),streets?.selectTrees);
   const gravelBed=track.surface||id==='bahrain' ? movingGravel(scene,track,batches.detail,shadowGround) : null;

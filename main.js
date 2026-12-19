@@ -185,6 +185,10 @@ function setMode(next){
   mixer.hidePopover?.()
   if(next!==mode&&next==='loading')startLoadingTips()
   if(next!=='loading'&&mode==='loading')clearInterval(loadTipTimer)
+  if(next==='drive'||next==='replay'){
+    studio.release()
+    view.releaseLenses(studio.scene)
+  }
   mode=next;document.body.dataset.mode=mode
   scale=1;stable=slow=frames=measureStart=0;nextTelemetry=nextHud=0
   resize();syncAudio()
@@ -390,7 +394,7 @@ async function chooseCar(index,download){
   warmup()
   picker?.focus()
 }
-function warmup(rival,rain=prefs.rain){
+function warmup(rival,rain=prefs.rain,other){
   // A guest can arrive from another circuit or weather setting. Prepare
   // the host's track lights and cameras before drawing any rival, then
   // restore the showroom in the same turn without closing the room.
@@ -400,13 +404,13 @@ function warmup(rival,rain=prefs.rain){
     return
   }
   try{
-    prepareDrive(rain,rival)
+    prepareDrive(rain,rival,other)
   }finally{
     showCar()
     dirty=studio.draw(0,true,game.car.spec)
   }
 }
-function prepareDrive(rain,rival){
+function prepareDrive(rain,rival,other){
   // Warm the road and smoke programs under the loading screen. Switching
   // from the material preview should not hitch the first use of Space.
   renderer.toneMapping=T.NoToneMapping
@@ -417,7 +421,7 @@ function prepareDrive(rain,rival){
   game.ghost.group.position.set(0,0,-8)
   game.ghost.group.visible=true
   if(rain)world.track.streets?.spray?.warm()
-  if(rival)rival.warm(game,rain)
+  if(rival)rival.warm(game,rain,other)
   else game.renderScene()
   // Rendering to a mirror texture uses a different output colour space.
   // Prepare the rear-view ghost and tire plume before the first slide or pass.
@@ -448,6 +452,9 @@ function showCar(){
   // The showroom draws straight to the canvas. Release full-size multisample
   // buffers while keeping the track's shaders and lighting warm.
   world.track.streets?.camera?.release()
+  // Max uses the street probe for lamps. A car carried over from a
+  // Performance circuit may still own lens buffers for both scenes.
+  if(world.track.mapDetail==='max')view.releaseLenses()
   game.trial.reset();view.reset();view.driving(false);view.cockpit(false);view.pose(game.car,0)
   studio.scene.add(view.root,studioShadow)
   renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=.83

@@ -6,6 +6,23 @@ export async function lampTest(page){
   await page.waitForSelector('#drive',{timeout:90000})
   await page.evaluate(async()=>{
     const {Driving}=await import('./driving.js')
+    const {WebGLRenderTarget}=await import('three')
+    const released=new Set()
+    const dispose=WebGLRenderTarget.prototype.dispose
+    WebGLRenderTarget.prototype.dispose=function(){
+      if(this.texture.generateMipmaps)released.add(this)
+      dispose.call(this)
+    }
+    window.releasedStudio=()=>{
+      delete WebGLRenderTarget.prototype.dispose
+      const counts={floor:0,lenses:0}
+      for(const target of released){
+        if(target.samples)counts.lenses++
+        else if(target.width===960&&target.height===540)counts.floor++
+      }
+      released.clear()
+      return counts
+    }
     const step=Driving.prototype.step
     Driving.prototype.step=function(...args){
       window.lampGame=this
@@ -15,7 +32,10 @@ export async function lampTest(page){
   })
   await page.click('#drive')
   await page.waitForFunction(()=>window.lampGame)
+  // Both studio cameras use refraction. Keep the race camera warm.
+  assert.deepEqual(await page.evaluate(()=>window.releasedStudio()),{floor:1,lenses:2})
   const rows=await page.evaluate(async()=>{
+    const {loadVehicle}=await import('./vehicle-view.js')
     const {drivingCamera}=await import('./cameras.js')
     const game=window.lampGame,{world,view}=game
     const {renderer,camera,track}=world,{lenses}=view
@@ -23,17 +43,29 @@ export async function lampTest(page){
     const prefs=JSON.parse(localStorage.getItem('apex.prefs.2'))
     const pixels=()=>new Uint8Array(4*gl.drawingBufferWidth*gl.drawingBufferHeight)
     const a=pixels(),b=pixels()
-    let passes
+    const rivals=await Promise.all([0,1].map(()=>loadVehicle(game.car.spec,world.rear.target.texture)))
+    const {setScissorTest}=renderer.state
+    let passes,clipped,allowClip
+    // Force a full blit for the reference in the same renderer.
+    renderer.state.setScissorTest=function(enabled){
+      if(enabled&&renderer.getRenderTarget()?.texture.generateMipmaps){
+        if(!allowClip)return
+        clipped++
+      }
+      setScissorTest.call(this,enabled)
+    }
     const results=[]
     renderer.renderBufferDirect=function(cam,scene,geometry,mat,...rest){
       if(mat.transmission&&scene===world.scene)passes++
       return renderBufferDirect.call(this,cam,scene,geometry,mat,...rest)
     }
-    function draw(frame,cull){
-      passes=0
+    function draw(frame,cull,clip=cull){
+      passes=clipped=0
+      allowClip=clip
       lenses.hidden=cull?hidden:()=>false
       game.render()
       gl.readPixels(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight,gl.RGBA,gl.UNSIGNED_BYTE,frame)
+      if(gl.isEnabled(gl.SCISSOR_TEST))throw Error('Lamp scissor left on after rendering')
       return passes
     }
     Object.defineProperty(performance,'now',{configurable:true,value:()=>30000})
@@ -51,11 +83,30 @@ export async function lampTest(page){
         for(let i=0;i<a.length;i++)if(a[i]!==b[i])throw Error('Changed '+angle+' pixels at byte '+i)
         results.push({angle,yaw,damage,before,after,visible:lenses.cover.visible&&lenses.tail.visible})
       }
+      // Keep the driver in the cockpit and vary the two imported cars
+      // ahead. Their lamps share one refraction texture for this camera.
+      for(const [i,rival] of rivals.entries()){
+        const p=track.sample(11+i*12)
+        rival.driving(true)
+        rival.pose({...game.pose.car,x:p.x+(i?1.75:-1.75),z:p.z,yaw:p.yaw,braking:!!i})
+        world.scene.add(rival.root)
+      }
+      const automatic=!!gl.getExtension('WEBGL_multisampled_render_to_texture')
+      for(const mode of ['intact','damaged','repaired']){
+        if(mode==='damaged')rivals[0].dent(0,0,.7,{nx:.28,nz:-.96,slide:17,wall:true})
+        if(mode==='repaired')rivals[0].repair()
+        const before=draw(a,true,false),after=draw(b,true,true)
+        if(before!==after||!before)throw Error('Missing visible lamp refraction')
+        if(!automatic&&clipped!==+(mode!=='damaged'))throw Error(mode+' unexpected lamp scissor count '+clipped)
+        for(let i=0;i<a.length;i++)if(a[i]!==b[i])throw Error('Changed '+mode+' rival lamps at byte '+i)
+      }
       if(gl.getError()!==gl.NO_ERROR)throw Error('WebGL error during lens check')
       return results
     }finally{
       lenses.hidden=hidden
+      renderer.state.setScissorTest=setScissorTest
       renderer.renderBufferDirect=renderBufferDirect
+      for(const rival of rivals)rival.dispose()
       delete performance.now
     }
   })

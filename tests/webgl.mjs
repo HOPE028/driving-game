@@ -8,7 +8,7 @@ import {parseArgs} from 'node:util'
 import {CARS} from '../cars.js'
 import {trackInfo,tracks} from '../tracks.js'
 import {endurance} from './endurance.mjs'
-import {localRace} from './multiplayer-performance.mjs'
+import {localRace,renderedDrivers} from './multiplayer-performance.mjs'
 import {sceneryTest} from './scenery.mjs'
 import {resolutionTest} from './settings.mjs'
 import {sunGlintsTest} from './sun-glints.mjs'
@@ -18,10 +18,17 @@ const {values}=parseArgs({options:{
   check:{type:'boolean'},track:{type:'string',default:'tsukuba'},minutes:{type:'string',default:'6'},
   car:{type:'string',default:'0'},cockpit:{type:'boolean'},line:{type:'boolean'},
   rain:{type:'boolean'},ai:{type:'boolean'},gpu:{type:'boolean'},'map-detail':{type:'string'},
-  opponents:{type:'string'},guest:{type:'boolean'},contact:{type:'boolean'},
+  opponents:{type:'string'},gaps:{type:'string'},guest:{type:'boolean'},contact:{type:'boolean'},
+  'render-peers':{type:'boolean'},
   transport:{type:'string'},'min-fps':{type:'string'},
+  viewport:{type:'string',default:'1920x1080'},dpr:{type:'string',default:'1'},
 }})
 const {track:trackId,ai,rain,guest,contact,'map-detail':mapDetail='max'}=values
+assert.match(values.viewport,/^[1-9]\d*x[1-9]\d*$/,'Use --viewport WIDTHxHEIGHT in CSS pixels')
+const [cssWidth,cssHeight]=values.viewport.split('x').map(Number)
+assert.ok([cssWidth,cssHeight].every(Number.isSafeInteger),'Invalid viewport dimensions')
+const viewport={width:cssWidth,height:cssHeight},deviceScaleFactor=Number(values.dpr)
+assert.ok(Number.isFinite(deviceScaleFactor)&&deviceScaleFactor>0,'Use a positive --dpr')
 const car=Number(values.car),windows=Number(values.minutes)*2
 const minFps=Number(values['min-fps']??0)
 assert.ok(values['min-fps']===undefined||!values.check&&Number.isFinite(minFps)&&minFps>0,
@@ -31,10 +38,17 @@ assert.ok(['max','performance'].includes(mapDetail),
   'Use --map-detail max or --map-detail performance')
 assert.ok(CARS[car] && Number.isInteger(car),'Use a car index from cars.js')
 assert.ok(Number.isInteger(windows)&&windows>=6,'Run at least three minutes in 30-second increments')
-const opponents=values.opponents?.split(',').map(value=>{
+const indices=values.opponents?.split(',').map(value=>{
   assert.ok(/^\d+$/.test(value)&&CARS[Number(value)],'Use comma-separated opponent indices from cars.js')
-  return CARS[Number(value)].id
+  return Number(value)
 })
+const opponents=indices?.map(i=>CARS[i].id)
+const gaps=values.gaps?.split(',').map(value=>value.trim()?Number(value):NaN)
+const renderPeers=values['render-peers']
+assert.ok(!renderPeers||opponents&&!gaps&&!guest,
+  'Use --render-peers with --opponents and without scripted gaps or --guest')
+assert.ok(!gaps||gaps.length===opponents?.length&&gaps.every(Number.isFinite),
+  'Use --gaps with one signed distance in metres per opponent')
 assert.ok(!(guest||contact||values.transport)||opponents,'Use --guest, --contact or --transport with --opponents')
 assert.ok(!opponents||opponents.length<=2&&!ai&&!values.check&&trackId!=='drift',
   'Multiplayer takes one or two opponents on a race track without --ai or --check')
@@ -44,19 +58,19 @@ const browser=await chromium.launch({channel:'chrome',headless:true})
 const root=fileURLToPath(new URL('../',import.meta.url))
 let room
 
-async function run(test,settings={}){
-  const site=room?.site??'http://127.0.0.1/'
-  const page=await browser.newPage({viewport:{width:1920,height:1080}})
+async function run(test,settings={},driver=room){
+  const site=driver?.site??'http://127.0.0.1/'
+  const page=await browser.newPage({viewport,deviceScaleFactor})
   const errors=[]
   page.on('pageerror',error=>errors.push(error.message))
   page.on('console',msg=>{if(msg.type()==='error')errors.push(msg.text())})
-  if(room)await room.setup(page)
+  if(driver)await driver.setup(page)
   else await page.routeWebSocket('**/*',socket=>socket.close())
   await page.route('**/*',route=>{
     const url=route.request().url()
     if(!url.startsWith(site))return route.abort()
     const name=new URL(url).pathname.slice(1)
-    if(room?.useLan&&!name.startsWith('tests/'))return route.continue()
+    if(driver?.useLan&&!name.startsWith('tests/'))return route.continue()
     const path=resolve(root,name||'index.html')
     return path.startsWith(root)?route.fulfill({path}):route.abort()
   })
@@ -87,16 +101,52 @@ try{
     await run(resolutionTest)
     await run(resolutionTest,{track:'monaco',mapDetail:'max'})
     console.log('Fixed and dynamic resolution checks passed.')
+    // On Performance the STI lens sees the GT-R in a second colour
+    // space. Both start as silhouettes and pull away after the lights.
+    room=await localRace(browser,{trackId:'tsukuba',opponents:['sti','r35']})
+    const [launch]=await run(page=>endurance(page,{
+      room,car:2,mapDetail:'performance',windows:1,seconds:8
+    }),{camera:'chase',drivingLine:false})
+    const {grid,rivalsPerView}=launch.network
+    assert.ok(grid.frames>0&&rivalsPerView.full>1&&rivalsPerView.silhouette>0,
+      'Expected both opponents to transition to full detail')
+    assert.equal(launch.programs,grid.programs,'New WebGL programs during the three-car launch')
+    console.log('Both opponents and their refraction shaders were ready before launch.')
+    await room.close()
+    room=null
+    // A previously linked program can still block for hundreds of
+    // milliseconds on its first use in the GT-R's mirror.
+    room=await localRace(browser,{trackId:'monza',opponents:['laferrari','gt3rs'],rain:true})
+    const [wet]=await run(page=>endurance(page,{
+      room,trackId:'monza',rain:true,windows:1,seconds:8
+    }),{camera:'cockpit',drivingLine:false})
+    assert.ok(wet.network.grid.frames>0&&wet.network.rivalsPerView.full>1)
+    assert.equal(wet.network.shaderChecks,0,'Late shader setup during the wet Max launch')
+    console.log('Wet Max mirrors and reflections were ready before launch.')
   }else{
-    const [width,height]=mapDetail==='max'?[2880,1620]:[1920,1080]
-    console.log('Driving at',width,'×',height,'with maximum detail',values)
-    if(opponents)room=await localRace(browser,{trackId,opponents,guest,contact,rain,transport:values.transport})
-    const samples=await run(page=>endurance(page,{trackId,mapDetail,car,rain,ai,windows,room,offline:!room,gpu:values.gpu}))
-    assert.ok(samples.every(r=>r.width===width&&r.height===height&&!r.economy&&
-      r.layout===trackId&&r.detail===mapDetail&&
-      r.graphics==='max'&&r.rivalDetail==='quality'),
-      'Expected '+trackId+' at '+width+' × '+height+' with maximum graphics and Quality rivals')
-    const slowest=Math.min(...samples.map(row=>row.fps))
+    if(opponents)room=await localRace(browser,{trackId,opponents,gaps,guest,contact,rain,transport:values.transport})
+    const cars=renderPeers?[car,...indices]:[car]
+    const drivers=renderPeers?renderedDrivers(room,cars.length,contact):[room]
+    // Independently check both drawing budgets. A fixed but unexpectedly
+    // small buffer would otherwise pass the no-resizing check.
+    async function drive(page,driver,car){
+      await page.waitForSelector('#drive',{timeout:60000})
+      const {dpr,limit}=await page.evaluate(()=>{
+        const gl=document.querySelector('#view').getContext('webgl2')
+        return {dpr:devicePixelRatio,limit:gl.getParameter(gl.MAX_TEXTURE_SIZE)}
+      })
+      assert.ok(Math.abs(dpr-deviceScaleFactor)<.001,'Unexpected device pixel ratio')
+      const area=cssWidth*cssHeight
+      const ratio=mapDetail==='max'
+        ?Math.min(Math.sqrt(3840*2160/area),limit/Math.max(cssWidth,cssHeight),Math.max(1.5,Math.min(dpr,2.5)))
+        :Math.min(dpr,1.8,Math.sqrt(2170000/area))
+      const width=Math.round(cssWidth*ratio),height=Math.round(cssHeight*ratio)
+      console.log('Driving at',width,'×',height,'with maximum detail',CARS[car].id,values)
+      return endurance(page,{trackId,mapDetail,car,rain,ai,windows,room:driver,
+        offline:!driver,gpu:values.gpu,resolution:{width,height}})
+    }
+    const results=await Promise.all(drivers.map((driver,i)=>run(page=>drive(page,driver,cars[i]),{},driver)))
+    const slowest=Math.min(...results.flatMap(samples=>samples.map(row=>row.fps)))
     assert.ok(slowest>=minFps,'Slowest window averaged '+slowest+' FPS, below the requested '+minFps)
   }
 }finally{

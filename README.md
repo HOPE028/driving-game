@@ -265,20 +265,38 @@ node tests/webgl.mjs --track monaco --minutes 15 --car 8 --rain --cockpit --ai -
 node tests/webgl.mjs --track monaco --minutes 15 --car 8 --rain --cockpit --opponents 0,2 --gpu
 node tests/webgl.mjs --track tsukuba --minutes 6 --car 0 --opponents 6 --guest --contact
 node tests/webgl.mjs --track monza --minutes 12 --car 1 --opponents 0,4 --transport mixed --rain --cockpit --gpu
+node tests/webgl.mjs --track tsukuba --minutes 6 --opponents 6,2 --transport mixed --render-peers --gpu
+node tests/webgl.mjs --track monaco --minutes 8 --car 8 --opponents 0,2 --gaps=14,-18 --transport mixed --rain --cockpit --dpr 2 --gpu
+node tests/webgl.mjs --track tsukuba --minutes 6 --opponents 6,2 --guest --contact --viewport 1280x720 --dpr 1.5
+node tests/webgl.mjs --track tsukuba --minutes 6 --opponents 6,2 --guest --contact --viewport 1280x720 --dpr 1.5 --map-detail performance
 node tests/webgl.mjs --track drift --minutes 33
 ```
 
-`--check` compares [the original scenery and the optimized render](tests/scenery.mjs) pixel for pixel on both detail settings for every course. It also compares [sun reflections](tests/sun-glints.mjs) with a full-screen scan and exercises [both resolution settings](tests/settings.mjs) at a simulated 20 FPS.
+`--check` compares [the original scenery and the optimized render](tests/scenery.mjs) pixel for pixel on both detail settings for every course. It also compares [sun reflections](tests/sun-glints.mjs) with a full-screen scan and exercises [both resolution settings](tests/settings.mjs) at a simulated 20 FPS. Two three-car races on the local lobby server check that shaders are ready when the cars separate. One covers STI lens refraction at Tsukuba on Performance. The other covers mirrors and puddles at wet Monza on Max.
 
 Use `--opponents` with one or two comma-separated indices from [cars.js](cars.js) for a [networked race](MULTIPLAYER.md#measuring-frame-rate). The measured driver hosts unless you add `--guest`. Use `--contact` for collisions. AI and Drift use separate modes.
+
+By default one client renders and the peers only exchange motion. Add `--render-peers` to stress one GPU with two or three full games at the requested resolution. Seat 0 hosts and the guests drive independently. Each result includes its seat. Omit `--guest` and `--gaps` in this mode.
 
 The default transport uses a local LAN server. Use `--transport direct` for WebRTC, `--transport relay` for encrypted fallback or `--transport mixed` for one of each with two opponents. Signaling and relay delivery stay on the test machine.
 
 The [timed drives](tests/endurance.mjs) use a 1920 × 1080 viewport, maximum graphics and Quality rivals. All courses default to the Max scene at 2880 × 1620 in this test. Use `--map-detail performance` to test the lighter scene at 1920 × 1080 with the same graphics and rival settings. The test logs frame times, stalls and resource counts every 30 seconds. It compares early and late windows and fails on unexpected quality changes or a sustained slowdown. A per-lap report highlights 200-metre sections that repeatedly run below 59 FPS. Drift keeps spinning on the pad to exercise smoke, skid buffers and the 15-minute replay rollover. See [playtest results](PLAYTEST.md) for measurements and limitations.
 
+Use `--viewport WIDTHxHEIGHT` for the browser size in CSS pixels and `--dpr` for device pixel ratio. The default viewport with `--dpr 2` runs Max at 3840 × 2160. Use `--viewport 1280x720 --dpr 1.5` on both maps to hold the drawing buffer at 1920 × 1080 and the HUD at the same size. The test checks the drawing size throughout each run.
+
 After four complete laps, `matchedSections` compares the same stretches of road on early and late laps. It reports the median change in FPS and frame processing time across those sections, plus how many lost over 5% of their FPS. This helps distinguish a slow corner from a slowdown that spreads across the lap.
 
-The summary counts 30-second windows below 59 FPS even on a steady drive. Add `--min-fps 59` to fail if any window falls below that rate. Multiplayer runs also report `motionHz` for updates sent, received from each opponent and delivered to each peer.
+The summary counts 30-second windows below 59 FPS even on a steady drive. Add `--min-fps 59` to fail if any window falls below that rate.
+
+Multiplayer runs report `motionHz` for updates sent, received from each opponent and delivered to each peer. Compare `network.intervals` at the measured driver with `network.peers[].intervals` at the corresponding seat. Look at the 95th percentile, the longest gap and the count over 100 ms. A connection can average 20 updates a second and still deliver several close together after a pause. These intervals include browser scheduling. They measure the spacing of updates on one clock, so they cannot tell you how long a packet spent in transit.
+
+`network.prediction` counts rendered views where at least one rival's playback passed its latest known position by over 100 or 300 ms. Beyond 300 ms the predictor starts slowing the rival down. This can make a car hesitate even while the scene keeps rendering at 60 FPS.
+
+`network.shaderChecks` counts WebGL program log queries during each racing window. Three can defer these until the first draw even if it has already linked the shader. Compare a spike in `worstAt.workMs` with these checks when a new opponent or reflection appears.
+
+The final `motionGaps` report totals those views and the gaps over 100 ms. Each seat shows both directions. The longest gap's `windowEnd` is the elapsed time in seconds at the end of that sample. Match it to the row with the same `s` to compare frame times, CPU work and host timer delays.
+
+`network.rivalsPerView` shows the average number of full models, distant shells and pass-through silhouettes selected for the main camera. The separate `inView` count uses the game's conservative visibility bounds. A full model can be selected even when its parts fall outside the view. Rivals behind the driver can still appear in the mirrors.
 
 After the drive, `pausedFps` measures browser callbacks for two seconds with rendering paused. The optional `--gpu` flag times every 31st frame with WebGL timer queries when available. The log shows `gpu: null` on unsupported devices. Leave it off for ordinary comparisons because queries can affect timings.
 

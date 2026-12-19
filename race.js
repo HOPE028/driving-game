@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {CARS} from './cars.js'
-import {loadVehicle,finishes,contactShadow,ghostFinish,placeOnRoad} from './vehicle-view.js'
+import {loadRivalVehicle,finishes,contactShadow,ghostFinish,placeOnRoad} from './vehicle-view.js'
 import {sunShadow,rivalSunStrength} from './vehicle-shadow.js'
 import {silhouette} from './driving.js'
 import {remoteExterior,puddleCar} from './ai-view.js'
@@ -36,7 +36,7 @@ class Rival{
   // Run while the lobby is loading, before the host sets a start time.
   // An overlapping car starts as a silhouette. Its first solid frame can
   // otherwise link dozens of programs and upload the whole imported rig.
-  warm(game,wet){
+  warm(game,wet,other){
     const {scene,track,renderer,camera,rear}=game.world
     const light=track.streets?.lightRival
     if(light){
@@ -49,6 +49,11 @@ class Rival{
     const image=wet?puddleCar(track,this.far):null
     root.position.z=this.far.position.z=this.ghost.position.z=-9
     scene.add(root,this.far,this.ghost)
+    // On Performance, an STI lens renders the other car's opaque parts
+    // into a linear refraction buffer. Warm that combination exactly once
+    // when the second rig arrives, whichever one finished loading last.
+    const extra=!light&&other&&(this.view.lenses||other.view.lenses)?other.view.root:null
+    if(extra)scene.add(extra)
     const saved=renderer.getRenderTarget()
     try{
       game.renderScene()
@@ -62,9 +67,15 @@ class Rival{
         renderer.compile(this.ghost,camera,scene)
       }
       if(image)renderer.compile(track.reflected,camera)
+      // Three links programs during compile(), but defers the WebGL log
+      // checks and uniform lookups until first use. On a busy GPU even a
+      // single new surface in a mirror or puddle can then block a frame.
+      // Finish those lookups in the lobby. Prior programs return the cache.
+      for(const program of renderer.info.programs)program.getUniforms()
     }finally{
       renderer.setRenderTarget(saved)
       scene.remove(root,this.far,this.ghost)
+      extra?.removeFromParent()
       image?.removeFromParent()
     }
   }
@@ -255,7 +266,7 @@ export class Race{
     for(let attempt=0;this.rivals.get(seat)===rival;attempt++){
       let view
       try{
-        view=await loadVehicle(rival.spec,this.world.rear.target.texture)
+        view=await loadRivalVehicle(rival.spec,this.world.rear.target.texture)
       }catch(error){
         if(attempt>=2||!(error instanceof TypeError||error.name==='NetworkError'))throw error
         await new Promise(resolve=>setTimeout(resolve,400*3**attempt))
@@ -268,7 +279,8 @@ export class Race{
       // A replacement may now occupy this seat.
       if(this.rivals.get(seat)!==rival){view.dispose();return}
       rival.car=new Rival(view,rival.spec,rival.color)
-      this.warmup(rival.car,this.net.lobby.players.get(0).rain)
+      const other=[...this.rivals.values()].find(r=>r!==rival&&r.car)
+      this.warmup(rival.car,this.net.lobby.players.get(0).rain,other?.car)
       return
     }
   }

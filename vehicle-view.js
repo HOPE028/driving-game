@@ -11,13 +11,14 @@ import {prepareRaptor} from './supplied-raptor.js'
 import {prepareFormula,formulaDisplay,formulaLivery} from './supplied-f1.js'
 import {formulaWheelAngle} from './formula-physics.js'
 import {wheelSpin} from './motion.js'
-import {prepareSTI,stiLenses} from './supplied-sti.js'
+import {prepareSTI,stiLenses,resolveLamps} from './supplied-sti.js'
 import {prepareS13} from './supplied-s13.js'
 import {silviaCabin} from './silvia-cabin.js'
 import {exhaustEffects} from './exhaust.js'
 import {CarScreen,fitScreen} from './carplay-screen.js'
 import {carplay} from './carplay.js'
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js'
+import {skipUnusedChannels,compactIndices,fixedTrim,rigGeometry,rivalPanels} from './vehicle-geometry.js'
 import {vehicleImages} from './vehicle-images.js'
 import { environment } from './reflections.js'
 export { finishes } from './finishes.js'
@@ -91,13 +92,14 @@ export function placeOnRoad(root,pose,road,offset,ride) {
   root.rotation.set(pitch-(ride?.pitch??0),yaw,roll-(ride?.roll??0),'YXZ')
 }
 
-async function loadModel(loader,spec,data) {
+async function loadModel(loader,spec,data,layers) {
+  skipUnusedChannels(loader,spec)
   // The garage already has the bytes. Rival cars share Three's normal loader.
   const {scene}=await (data
     ? loader.parseAsync(data,T.LoaderUtils.extractUrlBase(spec.model))
     : loader.loadAsync(spec.model))
   if(spec.rig==='sketchfab-raptor')return prepareRaptor(scene,spec)
-  if(spec.rig==='sketchfab-f1')return prepareFormula(scene,spec)
+  if(spec.rig==='sketchfab-f1')return prepareFormula(scene,spec,layers)
   if(spec.rig==='sketchfab-sti')return prepareSTI(scene,spec)
   if(spec.rig==='sketchfab-s13')return prepareS13(scene)
   return spec.rig==='sketchfab-r35'?prepareR35(scene):scene
@@ -115,18 +117,26 @@ function alignPorscheWheel(rim,corner){
   for(const mesh of rim.children)mesh.applyMatrix4(toAxle)
 }
 
-export async function loadVehicle(spec,mirrorMap,data,cabinData) {
+export function loadVehicle(spec,mirrorMap,data,cabinData){
+  return assemble(spec,mirrorMap,false,data,cabinData)
+}
+
+export function loadRivalVehicle(spec,mirrorMap){
+  return assemble(spec,mirrorMap,true)
+}
+
+async function assemble(spec,mirrorMap,remote,data,cabinData){
   const loader=new GLTFLoader(),images=vehicleImages(loader,spec)
   try{
-    const model=await loadModel(loader,spec,data)
-    return await rigVehicle(model,spec,mirrorMap,cabinData,images)
+    const model=await loadModel(loader,spec,data,images.layers)
+    return await rigVehicle(model,spec,mirrorMap,cabinData,images,remote)
   }catch(error){
     images.dispose()
     throw error
   }
 }
 
-async function rigVehicle(model,spec,mirrorMap,cabinData,images){
+async function rigVehicle(model,spec,mirrorMap,cabinData,images,remote){
   let detail
   if(cabinData){
     try{
@@ -146,15 +156,16 @@ async function rigVehicle(model,spec,mirrorMap,cabinData,images){
   let stopping
   model.traverse(item=>{
     if(!item.isMesh) return
+    compactIndices(item.geometry)
     let m=item.material
     const name=m.name
     if(name==='Paint'){
       m=item.material=new T.MeshPhysicalMaterial({color:0x155ad6,roughness:.255,metalness:.61,clearcoat:1,clearcoatRoughness:.105,side:T.DoubleSide})
       m.name=name
       const wear=new T.Uint8BufferAttribute(item.geometry.attributes.position.count,1,true)
-      item.geometry.setAttribute('wear',wear.setUsage(T.DynamicDrawUsage))
+      item.geometry.setAttribute('wear',remote?wear:wear.setUsage(T.DynamicDrawUsage))
       lacquer(m,feed)
-      if(spec.rig==='sketchfab-f1')formulaLivery(item)
+      if(spec.rig==='sketchfab-f1')formulaLivery(item,images.layers)
     }
     mats[name]=m
     if(name==='Mirror'&&spec.id==='r35')mirrorGlass(item,mirrorMap,item.name==='Body_Mirrors')
@@ -169,7 +180,7 @@ async function rigVehicle(model,spec,mirrorMap,cabinData,images){
     if(item.name.startsWith('Interior_')||item.name.startsWith('Steer_'))cabin.push(item)
     if(item.parent===model&&isPanel(spec,item)){
       panels.push(item)
-      item.geometry.attributes.position.setUsage(T.DynamicDrawUsage)
+      if(!remote)item.geometry.attributes.position.setUsage(T.DynamicDrawUsage)
     }
   })
   // Use the rig's own axle positions for ground contact. The model faces
@@ -197,7 +208,7 @@ async function rigVehicle(model,spec,mirrorMap,cabinData,images){
     panels.push(plate)
   }
   const exhaust=spec.exhausts?.length?exhaustEffects(chassis,root,spec.exhausts):null
-  const damage=bodyDamage(spec,panels,exhaust)
+  const damage=remote?{damaged:false,dent(){},repair(){}}:bodyDamage(spec,panels,exhaust)
   const steeringColumn=new T.Group()
   const spindle=detail?.spindle??model.userData.steering??[-.37,.887,.152,.306]
   steeringColumn.position.fromArray(spindle)
@@ -236,7 +247,7 @@ async function rigVehicle(model,spec,mirrorMap,cabinData,images){
     // Keep seats, trim and the dashboard visible through tinted glass in chase.
     for(const item of cabin){
       const replaced=detail&&(spec.id!=='aventador'||item.name.startsWith('Steer_')||item.name==='Interior_28')
-      item.visible=cockpit?!replaced:!onTrack||['Interior_24','Interior_26','Interior_30','Interior_Seats'].includes(item.name)
+      item.visible=cockpit?!replaced:!onTrack||fixedTrim(item.name)
       if(spec.openWheel)item.visible=true
     }
     if(liners)liners.visible=!cockpit
@@ -245,11 +256,23 @@ async function rigVehicle(model,spec,mirrorMap,cabinData,images){
   // Take ownership before the game attaches any shared shadows or effects.
   // Geometry, textures and materials may be reused across several car parts.
   const resources=new Set()
+  const shared=rigGeometry(spec,wheels,chassis,panels)
+  const skin=remote?rivalPanels(spec,panels):null
+  if(skin)resources.add(skin)
+  if(shared)resources.add(shared)
   if(liveMirror)resources.add(liveMirror)
   // The STI's lenses use physical transmission. Three allocates a full
   // multisample target per camera and caches it on the scene, which
   // outlives the car. Release its GPU storage when changing vehicles.
   // Three reuses the target object and allocates storage again on demand.
+  const lensTargets=new Map()
+  function releaseLenses(inactive){
+    for(const [target,scene] of lensTargets){
+      if(inactive&&inactive!==scene)continue
+      lensTargets.delete(target)
+      target.dispose()
+    }
+  }
   function collectTransmission(mesh,material){
     const compile=material.onBeforeCompile,after=mesh.onAfterRender
     let sampler
@@ -257,15 +280,18 @@ async function rigVehicle(model,spec,mirrorMap,cabinData,images){
       compile.call(this,shader,renderer)
       sampler=shader.uniforms.transmissionSamplerMap
     }
-    mesh.onAfterRender=function(...args){
+    mesh.onAfterRender=function(renderer,scene,camera,...rest){
       const target=sampler?.value?.renderTarget
-      if(target)resources.add(target)
-      after.apply(this,args)
+      if(target&&material.transmission>0)lensTargets.set(target,scene)
+      after.call(this,renderer,scene,camera,...rest)
+      if(target&&material.side===T.BackSide&&target===renderer.getRenderTarget()){
+        resolveLamps(renderer,scene,camera,mesh,target)
+      }
     }
   }
   function collect(item){
     if(!item.isMesh)return
-    resources.add(item.geometry)
+    if(!shared?.geometries.has(item.geometry)&&!skin?.geometries.has(item.geometry))resources.add(item.geometry)
     if(item.isInstancedMesh)resources.add(item)
     for(const m of [item.material].flat()){
       if(m.transmission>0)collectTransmission(item,m)
@@ -299,10 +325,11 @@ async function rigVehicle(model,spec,mirrorMap,cabinData,images){
     tablet?.group.traverse(collect)
   }
   return {
-    root,model,mats,exhaust,wheelCenters,
+    root,model,mats,exhaust,wheelCenters,releaseLenses,
     lenses:spec.rig==='sketchfab-sti'?stiLenses(chassis,damage,()=>cockpit):null,
     dispose(){
       root.removeFromParent()
+      releaseLenses()
       for(const resource of resources)resource.dispose()
       resources.clear()
       images.dispose()

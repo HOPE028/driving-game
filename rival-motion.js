@@ -112,9 +112,13 @@ export class RivalMotion {
   }
   sample(now){
     const desired=clamp(.032+.22*this.latency+.65*this.jitter,.032,.105)
-    // Change playback speed by at most 1.5% when the network changes.
-    const step=Math.max(0,now-this.delay-this.time)*.015
-    this.delay+=clamp(desired-this.delay,-step,step)
+    // Ease small timing corrections over four 20 Hz updates. Snapping to
+    // every new jitter estimate can flip between speeding up and slowing
+    // down on consecutive frames, even for a car at constant speed.
+    const span=Math.max(0,now-this.delay-this.time)
+    const change=(desired-this.delay)*(1-Math.exp(-5*span))
+    const step=span*.015 // Keep the existing 1.5% playback speed limit.
+    this.delay+=clamp(change,-step,step)
     const t=Math.max(0,now-this.delay),dt=t-this.time
     if(dt<=0)return this.pose
     const p=this.next,old=this.pose,ref=this.ref

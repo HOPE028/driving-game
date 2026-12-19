@@ -81,7 +81,7 @@ export function cullScenery(scene,roots,selectInstances){
   function select(renderer,active,camera,target){
     before.call(this,renderer,active,camera,target)
     frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
-    selectInstances?.(frustum)
+    selectInstances?.(frustum,camera)
     for(const batch of batches){
       const {mesh,blocks,groups,pool,materials}=batch
       if(!mesh.layers.test(camera.layers)||!crossesBoundary(frustum.planes,mesh.geometry.boundingSphere))continue

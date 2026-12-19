@@ -51,6 +51,36 @@ export function lapReport(sections,currentLap){
   return report
 }
 
+// Compare both directions separately. An average rate alone hides a stall
+// followed by a burst, especially on a reliable relay. Do not average the
+// window percentiles or subtract timestamps taken on different devices.
+function motionReport(samples,network){
+  function gaps(read){
+    let over100ms=0,maxMs=0,windowEnd
+    for(const row of samples){
+      const log=read(row.network)
+      if(!log)continue
+      over100ms+=log.over100ms
+      if(windowEnd===undefined||log.maxMs>maxMs){
+        maxMs=log.maxMs
+        windowEnd=row.s
+      }
+    }
+    return windowEnd===undefined?null:{over100ms,maxMs,windowEnd}
+  }
+  const prediction={views:0,beyond100:0,beyond300:0,maxMs:0}
+  for(const {network:{prediction:p}} of samples){
+    prediction.views+=p.views
+    prediction.beyond100+=p.beyond100
+    prediction.beyond300+=p.beyond300
+    prediction.maxMs=Math.max(prediction.maxMs,p.maxMs)
+  }
+  return {sent:gaps(n=>n.intervals.sent),prediction,
+    peers:network.peers.map(({seat})=>({seat,
+      received:gaps(n=>n.intervals.received[seat]),
+      delivered:gaps(n=>n.peers.find(p=>p.seat===seat).intervals.received)}))}
+}
+
 // Use elapsed time, since a busy browser can delay a sampling callback.
 // A stable but consistently slow drive still needs to show up in the log.
 export function driveSummary(samples){
@@ -65,6 +95,7 @@ export function driveSummary(samples){
     windows:samples.length,windowsBelow59:samples.filter(r=>r.fps<59).length,
     ...(network&&{motionHz:{sent:rate(network.sent),received:Object.values(network.received).map(rate),
       delivered:network.peers.map(peer=>rate(peer.received))}}),
+    ...(network?.intervals&&{motionGaps:motionReport(samples,network)}),
     percentOver30ms:+(100*stalls/frames).toFixed(3),
     slowestWindow:{end:slowest.s,fps:slowest.fps},
     worst:longest.worst,worstAt:longest.worstAt}
@@ -101,7 +132,15 @@ export function compareWindows(samples){
   return {first,last,drops,degraded}
 }
 
-export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',rain=false,ai=false,room,windows=12,seconds=30,offline=false,gpu=false,output}={}){
+// Each new tire-print chunk creates exactly one BufferGeometry. Remove it
+// from both counters. Uploads of existing tiles can continue on later laps
+// when a different line through a corner reveals more of the scenery.
+export function stableGeometry(first,last){
+  const prints=last.prints-first.prints
+  return last.geometries-first.geometries<=prints+2||last.created-first.created===prints
+}
+
+export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',rain=false,ai=false,room,windows=12,seconds=30,offline=false,gpu=false,output,resolution}={}){
   const drift=trackId==='drift'
   assert.ok(!drift||!ai,'Drift is a solo mode')
   const ready=()=>page.waitForSelector('#drive',{timeout:60000})
@@ -131,13 +170,16 @@ export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',ra
     const {BufferGeometry}=await import('three')
     const {controls,stageDriver}=await import('./tests/lap-driver.js')
     const {forestDriver}=await import('./tests/eifel-drive.mjs')
+    const {motionIntervals}=await import('./tests/motion-intervals.js')
     const {step,render}=Driving.prototype,canvas=document.querySelector('#view')
     let first,start,prevTime,triangles=0,calls=0,info,scene,lap
     let width,height,economy,layout,detail,graphics,rivalDetail
     let changed=0,ghost=0,distance=0,damage=0,invalid=false
     let worst=0,worstAt,donuts,replayClips=0,recorded
     let lobby,gridStart
-    const received={},grid={frames:0,worstWorkMs:0}
+    const received={},arrivals={},sends=motionIntervals(),grid={frames:0,worstWorkMs:0}
+    let views=0,full=0,shell=0,silhouette=0,inView=0
+    let worstAge=0,beyond100=0,beyond300=0
     const frameTimes=[],workTimes=[],laps=[]
     // Three assigns consecutive geometry IDs. Count constructions between
     // samples independently of first uploads, excluding these empty probes.
@@ -147,8 +189,19 @@ export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',ra
     let probes=0
     // A prime interval avoids repeatedly sampling the same side of an
     // alternating mirror refresh. Read each query on a later frame.
-    const gl=gpu&&canvas.getContext('webgl2')
-    let timer=gl&&gl.getExtension('EXT_disjoint_timer_query_webgl2')
+    const gl=canvas.getContext('webgl2')
+    // A linked but unused program can still force a synchronous driver
+    // query the first time it appears in a puddle or mirror. The total
+    // program count alone misses these stalls.
+    let shaderChecks=0
+    if(multiplayer){
+      const log=gl.getProgramInfoLog
+      gl.getProgramInfoLog=function(program){
+        if(info)shaderChecks++
+        return log.call(this,program)
+      }
+    }
+    let timer=gpu&&gl.getExtension('EXT_disjoint_timer_query_webgl2')
     const pending=[],durations=[]
     let counter=0,query
     function beginTimer(){
@@ -186,11 +239,29 @@ export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',ra
       // Wall time from simulation entry through WebGL submission. This
       // excludes the HUD and any subsequent GPU or browser scheduling.
       work=performance.now()-prevTime
+      if(lobby&&this.world.rival?.rivals){
+        views++
+        let age=0
+        for(const {car} of this.world.rival.rivals.values()){
+          if(car.view.root.visible)full++
+          else if(car.far.visible)shell++
+          else if(car.ghost.visible)silhouette++
+          if(car.lod.inView)inView++
+          // Compare playback to the latest known pose on the same race
+          // timeline. After 300 ms the predictor starts easing to a stop.
+          if(!car.last.finished)age=Math.max(age,car.motion.time-car.last.elapsed)
+        }
+        worstAge=Math.max(worstAge,age)
+        if(age>.1)beyond100++
+        if(age>.3)beyond300++
+      }
       return result
     }
     window.readSample=last=>{
       const frames=frameTimes.length
       if(!frames)throw Error('The game produced no frames in this sample')
+      if(gl.drawingBufferWidth!==width||gl.drawingBufferHeight!==height)
+        throw Error('WebGL drawing buffer does not match the requested canvas size')
       frameTimes.sort((a,b)=>a-b)
       workTimes.sort((a,b)=>a-b)
       const percentile=(p,list=frameTimes)=>+list[Math.ceil(frames*p)-1].toFixed(2)
@@ -204,8 +275,17 @@ export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',ra
         triangles:Math.round(triangles/frames),calls:Math.round(calls/frames),
         layout,detail,graphics,rivalDetail,prints,created,programs:info.programs.length,...info.memory}
       if(donuts!==undefined)Object.assign(stats,{donuts,replayClips,recorded})
-      if(lobby)stats.network={host:lobby.host,contact:lobby.contact,connected:lobby.connected,
-        sent:lobby.sent,received,grid}
+      if(lobby){
+        if(!views)throw Error('Missing multiplayer camera samples')
+        const perView=n=>+(n/views).toFixed(3)
+        stats.network={host:lobby.host,contact:lobby.contact,connected:lobby.connected,
+          sent:lobby.sent,received,grid,shaderChecks,
+          rivalsPerView:{full:perView(full),shell:perView(shell),silhouette:perView(silhouette),inView:perView(inView)},
+          prediction:{views,maxMs:+(1000*worstAge).toFixed(1),beyond100,beyond300},
+          intervals:{sent:sends.sample(),
+            received:Object.fromEntries(Object.entries(arrivals).map(([seat,log])=>[seat,log.sample()]))}}
+        views=full=shell=silhouette=inView=worstAge=beyond100=beyond300=shaderChecks=0
+      }
       if(gpu){
         durations.sort((a,b)=>a-b)
         stats.gpu=timer?{samples:durations.length,medianMs:durations[durations.length>>1],
@@ -251,8 +331,16 @@ export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',ra
         if(!race)return step.call(this,dt,input)
         if(!lobby){
           lobby=race.net.lobby
+          const send=lobby.send
+          lobby.send=function(state){
+            const sent=send.call(this,state)
+            if(sent)sends.mark(this.lastSent)
+            return sent
+          }
           const receive=lobby.events.onState
           lobby.events.onState=(state,seat)=>{
+            const log=arrivals[seat]??=motionIntervals()
+            log.mark(performance.now())
             received[seat]=(received[seat]??0)+1
             receive(state,seat)
           }
@@ -314,6 +402,7 @@ export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',ra
     }
   },{gpu,multiplayer:!!room})
   const samples=[]
+  const report=row=>console.log(JSON.stringify(room?.seat===undefined?row:{...row,seat:room.seat}))
   // Also time a low-frequency timer outside Chrome. A large delay here
   // identifies interruptions that extend beyond the game's render loop.
   const period=250,delay=monitorEventLoopDelay({resolution:period})
@@ -343,17 +432,23 @@ export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',ra
       const {nodes,jsEventListeners}=await client.send('Memory.getDOMCounters')
       const row={...stats,timerLagMs,heapMiB:+(heap.usedSize/1048576).toFixed(1),
         buffersMiB:+(heap.backingStorageSize/1048576).toFixed(1),nodes,jsEventListeners,requests}
-      console.log(JSON.stringify(row))
+      report(row)
+      if(resolution){
+        const {width,height}=resolution
+        assert.ok(row.width===width&&row.height===height&&!row.economy&&!row.changed&&
+          row.layout===trackId&&row.detail===mapDetail&&row.graphics==='max'&&row.rivalDetail==='quality',
+          'Expected '+trackId+' at '+width+' × '+height+' with maximum graphics and Quality rivals')
+      }
       samples.push(row)
       if(output&&(i===0||i===windows-1))await page.screenshot({path:output+'-'+row.s+'.png'})
     }
-    console.log(JSON.stringify(driveSummary(samples)))
+    report(driveSummary(samples))
     if(!drift){
       const sections=await page.evaluate(()=>window.readSections())
-      console.log(JSON.stringify(lapReport(sections,samples.at(-1).lap)))
+      report(lapReport(sections,samples.at(-1).lap))
     }
     const trend=compareWindows(samples)
-    if(trend)console.log(JSON.stringify(trend))
+    if(trend)report(trend)
     // An online race cannot pause. Use the garage after leaving it.
     await page.keyboard.press('Escape')
     await page.waitForSelector(room?'#drive':'#pausePanel')
@@ -365,7 +460,7 @@ export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',ra
       while(now-begin<2000){now=await frame();count++}
       return +(count*1000/(now-begin)).toFixed(2)
     })
-    console.log(JSON.stringify(room?{garageFps:pausedFps}:{pausedFps}))
+    report(room?{garageFps:pausedFps}:{pausedFps})
     // Querying the context can stall the driver. Check once after timing.
     const healthy=await page.evaluate(()=>{
       const gl=document.querySelector('#view').getContext('webgl2')
@@ -391,14 +486,8 @@ export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',ra
     assert.ok(samples.every(row=>row.prints<=64),'Bounded tire print buffers')
     const warm=['mesa','kelo','eifel','monaco'].includes(trackId)?2:1
     const loaded=samples.find(row=>row.lap>=warm)
-    const permanent=row=>row.geometries-row.prints
-    if(loaded){
-      const last=samples.at(-1)
-      // Additional uploads without any new geometry must have come from
-      // the existing pool. Keep checking both counts for actual growth.
-      assert.ok(permanent(last)<=permanent(loaded)+2||last.created===loaded.created,
-        'Geometry allocations and GPU count both grew after warmup')
-    }
+    if(loaded)assert.ok(stableGeometry(loaded,samples.at(-1)),
+      'Geometry allocations and GPU count both grew after warmup')
     assert.ok(!trend?.degraded,'Late frame pacing degraded: '+JSON.stringify(trend))
     return samples
   }finally{

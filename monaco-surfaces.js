@@ -233,7 +233,11 @@ export function surfaceFinish(shader,key,sunShader,finish=finishes[key]){
   shader.vertexShader=varying+shader.vertexShader.replace('#include <project_vertex>',`
     #include <project_vertex>
     streetRelative=transformed-cameraPosition;
-    streetUV=uv;
+    #ifdef WALL_HEIGHT
+      streetUV=uv.xx;
+    #else
+      streetUV=uv;
+    #endif
   `)
   shader.fragmentShader=varying+sunShader+`
     uniform sampler2D concreteMap,stuccoMap,asphaltMap,aggregateMap,skyMap,fieldMap,woodMap,cliffsMap;

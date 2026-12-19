@@ -50,6 +50,8 @@ export function showroom(renderer) {
   backdrop.frustumCulled=false;backdrop.renderOrder=-20;scene.add(backdrop)
   let theta=-2.36, elev=.146, zoom=1, targetZoom=1
   return {scene,camera,
+    // The next garage draw repopulates the mirror before the floor uses it.
+    release(){reflected.dispose()},
     orbit(dx,dy){theta+=dx;elev=T.MathUtils.clamp(elev+dy,.051,.77)},
     zoom(d){targetZoom=T.MathUtils.clamp(targetZoom+d,.8,1.26)},
     draw(dt,instant,spec){

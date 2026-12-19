@@ -170,6 +170,62 @@ test('motion stays at 20 Hz at different frame rates', async t => {
   assert.equal(first.received.get(0),host.sent)
 })
 
+test('alternating long and short frames keep the 20 Hz motion clock',async t=>{
+  const {host,arrive,flush,start,advance,queue}=await room(t)
+  arrive(1)
+  await flush()
+  await start()
+  for(let i=0;i<300;i++){
+    host.send({...state,elapsed:(performance.now()-host.deadline)/1000})
+    advance(i%2?1000/60:50)
+  }
+  assert.equal(host.sent,200)
+  assert.equal(queue.length,200)
+  for(let i=1;i<queue.length;i++){
+    const gap=queue[i].packet.elapsed-queue[i-1].packet.elapsed
+    assert.ok(gap>.015&&gap<.068)
+  }
+})
+
+test('an uneven 25 FPS drive can send on the short frame after a missed tick',async t=>{
+  const {host,arrive,flush,start,advance,queue}=await room(t)
+  arrive(1)
+  await flush()
+  await start()
+  for(let i=0;i<250;i++){
+    host.send({...state,elapsed:(performance.now()-host.deadline)/1000})
+    advance(i%2?16:64)
+  }
+  // Avoid falling back to one packet per pair of frames (12.5 Hz).
+  assert.ok(host.sent>=185&&host.sent<=200)
+  assert.equal(queue.length,host.sent)
+  for(let i=2;i<queue.length;i++){
+    const at=queue[i].packet.elapsed
+    assert.ok(at-queue[i-1].packet.elapsed>=.0125)
+    assert.ok(at-queue[i-2].packet.elapsed>=.049)
+  }
+})
+
+test('a slow renderer does not get stuck sending every other frame',async t=>{
+  const {host,arrive,flush,start,advance}=await room(t)
+  arrive(1)
+  await flush()
+  await start()
+  // About 16 FPS on a shared GPU. Slip past 100 ms, then a new
+  // position is available on the next frame just 18 ms later.
+  for(let i=0;i<160;i++){
+    assert.ok(host.send({...state,elapsed:(performance.now()-host.deadline)/1000}))
+    advance(i%2?18:107)
+  }
+  assert.equal(host.sent,160)
+  advance(232)
+  assert.ok(host.send(state))
+  advance(18)
+  assert.equal(host.send(state),false)
+  advance(32)
+  assert.ok(host.send(state))
+})
+
 test('a late frame never causes a motion burst or delays a finish', async t => {
   const {host,arrive,flush,start,advance}=await room(t)
   arrive(1)

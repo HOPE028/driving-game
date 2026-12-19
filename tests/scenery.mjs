@@ -94,6 +94,11 @@ export async function sceneryTest(page,{max}={}){
             else mat.defines.SCENERY_PALETTE=1
             mat.needsUpdate=true
           }
+          if(pair.packed.attributes.uv?.itemSize===1&&!!mat.defines.WALL_HEIGHT===full){
+            if(full)delete mat.defines.WALL_HEIGHT
+            else mat.defines.WALL_HEIGHT=1
+            mat.needsUpdate=true
+          }
           const colors=full||pair.tinted
           if(mat.vertexColors!==colors){
             mat.vertexColors=colors
@@ -103,6 +108,13 @@ export async function sceneryTest(page,{max}={}){
         const before=scene.onBeforeRender
         if(scene===track.reflected)water=renderer.getRenderTarget()
         if(renderer.getRenderTarget()===rear.target)mirrored=true
+        if(scene===world.scene&&cam===camera&&track.mapDetail==='max'){
+          const frame=renderer.getRenderTarget()
+          const w=gl.drawingBufferWidth,h=gl.drawingBufferHeight
+          const samples=Math.min(w*h>4800000?2:4,renderer.capabilities.maxSamples)
+          if(!frame?.isCityView||!frame.depthTexture||frame.width!==w||frame.height!==h||frame.samples!==samples)
+            throw Error(id+' unexpected Max scene size, depth or MSAA')
+        }
         if(full)scene.onBeforeRender=function(...args){
           before.apply(this,args)
           if(scene===world.scene)track.streets?.selectTrees?.(entireGrove)
@@ -132,11 +144,15 @@ export async function sceneryTest(page,{max}={}){
         // Force a fresh rear view for every comparison, even in chase.
         rear.update(renderer,world,game.view,game.pose.car,0,game.cockpit||track.mapDetail==='max')
         if(!mirrored)throw Error('Missing rear view at '+id)
+        if(track.mapDetail==='max'&&(rear.target.width!==768||rear.target.height!==432))
+          throw Error('Unexpected Max rear-view resolution at '+id)
         time+=50
         game.render(camera)
         const images=[renderer.domElement,rear.target]
         if(rain&&!track.surface){
           if(!water)throw Error('Missing wet-road reflection')
+          if(track.mapDetail==='max'&&(water.width!==1024||water.height!==576))
+            throw Error('Unexpected Max reflection resolution at '+id)
           images.push(water)
         }
         return {triangles:info.render.triangles,calls:info.render.calls,images:images.map(read)}
@@ -150,7 +166,11 @@ export async function sceneryTest(page,{max}={}){
           if(!g)return
           for(const attr of [g.index,...Object.values(g.attributes)]){
             if(seen.has(attr))continue
-            size+=attr.array.byteLength+(attr.palette?.image.data.byteLength??0)
+            size+=attr.array.byteLength
+            if(attr.palette&&!seen.has(attr.palette)){
+              seen.add(attr.palette)
+              size+=attr.palette.image.data.byteLength
+            }
             seen.add(attr)
           }
         })

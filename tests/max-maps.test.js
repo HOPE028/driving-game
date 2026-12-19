@@ -4,13 +4,53 @@ import {statSync} from 'node:fs'
 import {tracks,driftCourse} from '../tracks.js'
 import {layoutFor} from '../layout.js'
 import {artwork,sources} from '../max-textures.js'
-import {landscape} from '../max-landscape.js'
+import {landscape,terrainCover} from '../max-landscape.js'
 import {PerspectiveCamera,Scene,Vector3} from '../vendor/three.core.min.js'
 import {createGardens} from '../monaco-gardens.js'
 import {randomSequence} from '../scenery.js'
 import {cullScenery} from '../scenery-culling.js'
 
 const venues=[...tracks.filter(t=>t.id!=='monaco'),driftCourse]
+
+test('a ridge must cover the whole cone to the treetops and clear the near plane',()=>{
+  const camera=new PerspectiveCamera(62,16/9,.1,3400)
+  const cols=19,heights=new Float32Array(cols*13)
+  // A wall of high grid vertices between the eye and the far crowns.
+  for(let v=0;v<13;v++)heights.fill(24,v*cols+7,v*cols+11)
+  const at=(x,y,z,field=heights,jitter=0)=>{
+    camera.position.set(x,y,z)
+    camera.updateMatrixWorld()
+    const vertices=Array.from(field,(h,i)=>[
+      20*(i%cols)+jitter*Math.abs(Math.sin(i)),h,20*Math.floor(i/cols)+jitter*Math.abs(Math.cos(i))
+    ])
+    return terrainCover(vertices,cols,0,0,20)(camera)
+  }
+  const hidden=at(56,3,135)
+  assert.ok(hidden(296,135,12,15))
+  // The cone to a 49 m tree hits the front slope even when its peak
+  // rises above the ridge. A taller one can peek over the crest.
+  assert.ok(hidden(296,135,12,49))
+  assert.ok(!hidden(296,135,12,80))
+  assert.ok(!hidden(296,135,72,15))
+  assert.ok(!hidden(80,135,12,15))
+  const gap=heights.slice()
+  gap.fill(0,6*cols,8*cols)
+  for(const jitter of [0,7.6]){
+    assert.ok(!at(56,3,135,gap,jitter)(296,135,12,15))
+    const edge=heights.slice()
+    edge.fill(0,8*cols)
+    const blocked=at(56,3,135,edge,jitter)
+    assert.ok(blocked(296,135,12,15))
+    assert.ok(!blocked(296,135,72,15))
+  }
+  assert.equal(at(56,.2,135),undefined)
+  assert.equal(at(1,3,135),undefined)
+  camera.scale.setScalar(2)
+  assert.equal(at(56,3,135),undefined)
+  camera.scale.setScalar(1)
+  camera.setViewOffset(1920,1080,100,0,960,1080)
+  assert.equal(at(56,3,135),undefined)
+})
 
 test('the road and mirrors draw their own trees, retaining colours and independent shadow casters',()=>{
   const scene=new Scene(),eye=new Vector3(0,4,0),camera=new PerspectiveCamera(55,1,.1,1000)
@@ -104,6 +144,37 @@ function terrainIndex(){
     }
   }
 }
+
+test('hidden treetops lie behind the actual Max terrain triangles, including the edges of a grove',()=>{
+  const camera=new PerspectiveCamera(65,16/9,.08,3200)
+  for(const id of ['tsukuba','monza','eifel','kelo','drift']){
+    const track=layoutFor(id),terrain=terrainIndex()
+    const {groves,cover}=landscape({track,terrain,plant(){}},{id,randomSequence})
+    let checked=0
+    for(let n=0;n<8;n++){
+      const {x,z,baseY=0}=track.sample(track.length*n/8),y=baseY+2
+      camera.position.set(x,y,z)
+      camera.updateMatrixWorld()
+      const hidden=cover(camera)
+      if(!hidden)continue
+      for(let i=n;i<groves.length;i+=23){
+        const [tx,ty,tz,scale]=groves[i],peak=ty+13*scale,r=12*scale
+        if(!hidden(tx,tz,r,peak))continue
+        checked++
+        for(let k=0;k<8;k++){
+          const dx=tx-x+r*Math.cos(k*Math.PI/4),dz=tz-z+r*Math.sin(k*Math.PI/4)
+          let behind=false
+          for(let j=1;j<32;j++){
+            const t=j/32
+            if(terrain.height(x+t*dx,z+t*dz)>y+t*(peak-y)){behind=true;break}
+          }
+          assert.ok(behind,id+' exposed edge at '+n+' / '+i)
+        }
+      }
+    }
+    assert.ok(checked>0,id+' exercised hill occlusion')
+  }
+})
 
 for(const {id,name} of venues)test(name+' · the Max landscape clears the entire driving corridor',()=>{
   const track=layoutFor(id),terrain=terrainIndex()

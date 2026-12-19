@@ -5,7 +5,7 @@ import { Relay, handshake } from './race-relay.js'
 export const roomServer = !!globalThis.document?.querySelector('meta[name="apex-lobby"]')
 export function inviteURL(code) {
   const url = new URL(location.pathname,location.origin)
-  url.search = '?v=frames2'
+  url.search = '?v=frames3'
   url.hash = 'race=' + code
   return url.href
 }
@@ -370,6 +370,7 @@ export class RoomLink {
   constructor(events) {
     this.events = events
     this.controller = new AbortController()
+    this.encoder = new TextEncoder()
     this.queue = []
     this.peers = new Map()
   }
@@ -401,6 +402,7 @@ export class RoomLink {
     }
     const seat = await next()
     this.seat = seat.id
+    this.bundle = host && seat.motionBatch === true
     const listen = async () => {
       while (!this.controller.signal.aborted) {
         const data = await next()
@@ -459,10 +461,25 @@ export class RoomLink {
       if (!this.controller.signal.aborted) this.events.lost('Lost the LAN connection.')
     })
   }
+  nextRequest() {
+    // Send immediately. If several drivers have updates waiting behind
+    // one POST, share the next round trip. Keep finishes and controls
+    // separate and respect the LAN server's byte limit.
+    const queue = this.queue
+    if (this.bundle && isMotion(queue[0].packet) && isMotion(queue[1]?.packet)) {
+      const n = isMotion(queue[2]?.packet) ? 3 : 2
+      const batch = {id:this.seat,motion:queue.slice(0,n)}
+      if (this.encoder.encode(JSON.stringify(batch)).length<=2048) {
+        queue.splice(0,n)
+        return batch
+      }
+    }
+    return {id:this.seat,...queue.shift()}
+  }
   async flush() {
     this.posting = true
     while (this.queue.length && !this.controller.signal.aborted) {
-      const response = await this.post('send', {id:this.seat,...this.queue.shift()})
+      const response = await this.post('send',this.nextRequest())
       if (!response.ok) throw Error('LAN room closed.')
     }
     this.posting = false

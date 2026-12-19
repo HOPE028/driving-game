@@ -224,6 +224,7 @@ function dress(b,{point,frame,block,panel,randomSequence,gardens,city,crowd}){
   // The city attaches its shaders after packing. They read UVs even on
   // untextured materials, e.g. the tunnel lights and shop windows.
   for(const batch of Object.values(b))if(batch instanceof Batch)batch.shaderInputs=true
+  for(const batch of [b.props,b.relief])if(batch)batch.shaderInputs='height'
   b.berths.identify(b)
 }
 

@@ -1,6 +1,42 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { layoutFor, sample, locate, centerline, runoffGrip } from '../layout.js'
+import { monza, bahrain } from '../routes.js'
+import { monaco } from '../monaco.js'
+import { eifel } from '../eifel.js'
+import { kelo, mesa } from '../stages.js'
+import { drift } from '../drift-layout.js'
+
+test('a distance rounded up to the lap length samples the timing line', () => {
+  for (const id of ['tsukuba', 'monza', 'bahrain', 'monaco', 'eifel', 'kelo', 'mesa', 'drift']) {
+    const track = layoutFor(id)
+    assert.deepEqual(track.sample(-Number.EPSILON), track.sample(0), id)
+  }
+})
+
+test('cached arcs match a full walk through the route on either side of each tangent', () => {
+  for (const {id, length, sections} of [monza, bahrain, monaco, eifel, kelo, mesa, drift]) {
+    const track = layoutFor(id)
+    let end = 0
+    for (const [, span] of sections) {
+      end += span
+      for (const distance of [end-span*.5, end-1e-8, end, end+1e-8, end-length, end+length]) {
+        const point = track.sample(distance)
+        let remaining = point.s, x = 0, z = 0, angle = 0
+        for (const [radius, metres] of sections) {
+          const step = Math.min(remaining, metres)
+          const next = radius ? angle + step/radius : angle
+          x += radius ? radius*(Math.cos(angle)-Math.cos(next)) : Math.sin(angle)*step
+          z += radius ? radius*(Math.sin(angle)-Math.sin(next)) : -Math.cos(angle)*step
+          angle = next
+          remaining -= step
+          if (remaining <= 0) break
+        }
+        assert.deepEqual([point.x, point.z, point.yaw], [x, z, -angle], id+' at '+distance)
+      }
+    }
+  }
+})
 
 test('legacy and unknown tracks resolve to the original Tsukuba geometry', () => {
   const track = layoutFor()

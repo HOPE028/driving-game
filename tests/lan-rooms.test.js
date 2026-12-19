@@ -223,3 +223,108 @@ test('LAN backpressure coalesces motion by driver and recipient, preserving fini
   host.close()
   assert.equal(host.queue.length,0)
 })
+
+test('the LAN host can share an HTTP request between pending motion updates', async t => {
+  const {open,send}=relay(t)
+  const stream=open(null),{room,id,motionBatch}=stream.messages[0]
+  const first=open(room),second=open(room)
+  assert.equal(motionBatch,true)
+  assert.equal(first.messages[0].motionBatch,false)
+  const a=stream.messages[1].serial,b=stream.messages[2].serial
+  const host=new RoomLink({})
+  host.host=true
+  host.peers=new Map([[1,a],[2,b]])
+  host.seat=id
+  host.bundle=motionBatch
+  const requests=[]
+  host.post=async(action,body)=>{
+    requests.push(body)
+    assert.equal(action,'send')
+    assert.equal(send(id,body).status,204)
+    return {ok:true}
+  }
+  const state=seat=>({type:'state',seat})
+  host.posting=true
+  host.send(state(0))
+  host.send(state(1),2)
+  host.send(state(2),1)
+  host.send({...state(0),finished:true})
+  host.send(state(1),2)
+  host.send({type:'prepare'})
+  await host.flush()
+  assert.deepEqual(requests.map(r=>r.motion?.length??r.packet.type),[3,'state','state','prepare'])
+  assert.ok(requests[1].packet.finished)
+  assert.deepEqual(first.messages.slice(2).map(m=>m.packet.seat),[0,2,0,undefined])
+  assert.deepEqual(second.messages.slice(2).map(m=>m.packet.seat),[0,1,0,1,undefined])
+  host.close()
+  stream.end()
+})
+
+test('LAN motion respects the request size and works with single-message servers',async()=>{
+  for(const bundle of [true,false]){
+    const link=new RoomLink({}),sent=[]
+    link.host=true
+    link.peers.set(1,2)
+    link.posting=true
+    link.bundle=bundle
+    link.post=async(action,data)=>{sent.push(data);return {ok:true}}
+    for(const seat of [0,2])link.send({type:'state',seat,payload:bundle?'€'.repeat(345):''})
+    await link.flush()
+    assert.deepEqual(sent.map(m=>m.packet.seat),[0,2])
+    link.close()
+  }
+})
+
+test('LAN checks all motion destinations and charges the host per packet',t=>{
+  const {open,send}=relay(t)
+  const stream=open(null),{room,id}=stream.messages[0]
+  const first=open(room),a=stream.messages[1].serial
+  const update={packet:{type:'state',seat:0},to:[a]},motion=[update,update]
+  assert.equal(send(first.messages[0].id,{motion}).status,400)
+  assert.equal(send(id,{motion,action:'lock'}).status,400)
+  for(const bad of [null,{},[],[update],[...motion,...motion],[update,null],
+    [update,{...update,action:'drop'}],[update,{...update,to:[null]}],
+    [update,{...update,packet:{type:'state',finished:true}}],
+    [update,{...update,packet:{type:'start'}}]]){
+    assert.equal(send(id,{motion:bad}).status,400)
+  }
+  assert.equal(first.messages.length,2)
+  const clock=Date.now()
+  t.mock.method(Date,'now',()=>clock)
+  for(let i=0;i<80;i++)assert.equal(send(id,{motion}).status,204)
+  assert.equal(send(id,{motion}).status,429)
+  assert.equal(first.messages.length,162)
+  stream.end()
+})
+
+test('a lone LAN update starts immediately and a queued batch stays with the original occupants',async t=>{
+  const {open,send}=relay(t)
+  const stream=open(null),{id,room}=stream.messages[0]
+  const first=open(room),other=open(room)
+  const host=new RoomLink({})
+  host.seat=id
+  host.host=host.bundle=true
+  host.peers=new Map([[1,stream.messages[1].serial],[2,stream.messages[2].serial]])
+  let resume
+  const pending=new Promise(resolve=>{resume=resolve}),posts=[]
+  host.post=async(action,data)=>{
+    posts.push(data)
+    if(posts.length===1)await pending
+    return {ok:send(id,data).status===204}
+  }
+  host.send({type:'state',seat:0,seq:1})
+  assert.equal(posts.length,1)
+  host.send({type:'state',seat:1,seq:1},2)
+  host.send({type:'state',seat:2,seq:1},1)
+  host.send({type:'state',seat:1,seq:2},2)
+  first.end()
+  const replacement=open(room)
+  resume()
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.equal(posts.length,2)
+  assert.deepEqual(posts[1].motion.map(m=>m.packet.seq),[2,1])
+  assert.equal(replacement.messages.length,2)
+  assert.deepEqual(other.messages.slice(2).map(m=>m.packet.seq),[1,2])
+  host.close()
+  stream.end()
+})

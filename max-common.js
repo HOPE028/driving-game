@@ -67,7 +67,11 @@ export function textureFactory(images,label){
     for(const [key,image] of Object.entries(images)){
       const tex=maps[key]=new T.Texture(image)
       tex.name=label+' · '+key
-      if(key!=='aggregate'&&key!=='cutout')tex.colorSpace=T.SRGBColorSpace
+      // The linear foliage mask uses red. Asphalt, sand and snow read
+      // just the first two normal components. Keep all texels and mips.
+      if(key==='cutout')tex.format=T.RedFormat
+      else if(key==='aggregate')tex.format=T.RGFormat
+      else tex.colorSpace=T.SRGBColorSpace
       tex.wrapS=T.RepeatWrapping
       if(key!=='sky')tex.wrapT=T.RepeatWrapping
       tex.anisotropy=key==='sky'?1:key==='asphalt'||key==='aggregate'?8:4

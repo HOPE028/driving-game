@@ -6,8 +6,15 @@ import { asphaltPixels, fieldPixels, fieldSize, fieldSpan, heightSpan, roadSize 
 // Verify every attribute before sharing a vertex across two quads.
 const buckets=8192,ways=4;
 function pack({pos,col,uv,mat,shaderInputs,parts}) {
-  const custom=shaderInputs || Object.hasOwn(mat,'onBeforeCompile');
-  const textured=mat.map || custom; // The observation wheel animates its UVs.
+  const hook=Object.hasOwn(mat,'onBeforeCompile');
+  const custom=!!shaderInputs || hook;
+  // Preserve the full vertical coordinate for the lighting test, including
+  // interpolation outside a tiny face at a partially covered MSAA pixel.
+  // Only plain surfaces with a known world projection opt into this.
+  const plain=!parts&&!mat.map&&!hook&&!mat.userData.vertexMotion;
+  const height=plain&&shaderInputs==='height';
+  const textured=mat.map || (custom&&!(plain&&shaderInputs==='world'));
+  if(!textured&&custom)mat.defaultAttributeValues={uv:[0,0]};
   const tinted=custom || col.some(v=>v!==1);
   // Preserve blend rounding on translucent strips and leave arbitrary
   // animated vertices alone. Rigid parts carry a separate ID below.
@@ -25,7 +32,7 @@ function pack({pos,col,uv,mat,shaderInputs,parts}) {
       if(j<0)break;
       if(parts&&parts.ids[i]!==parts.ids[j])continue;
       if(!same3(pos,k,j*3) || (tinted && !same3(col,k,j*3)))continue;
-      if(textured && (uv[2*i]!==uv[2*j] || uv[2*i+1]!==uv[2*j+1]))continue;
+      if(textured && ((!height&&uv[2*i]!==uv[2*j]) || uv[2*i+1]!==uv[2*j+1]))continue;
       remap[i]=remap[j];
       continue vertex;
     }
@@ -42,7 +49,8 @@ function pack({pos,col,uv,mat,shaderInputs,parts}) {
   }
   const attribute=(size,Type=Float32Array)=>new THREE.BufferAttribute(new Type(count*size),size);
   const position=attribute(3),color=tinted&&attribute(3);
-  const tex=textured&&attribute(2,uvType);
+  const tex=textured&&attribute(height?1:2,uvType);
+  if(height)mat.defines={...mat.defines,WALL_HEIGHT:1};
   const part=parts&&attribute(1,parts.ids.constructor);
   if(part)part.name=parts.name;
   for(let i=0,j=0;i<remap.length;i++){
@@ -51,7 +59,8 @@ function pack({pos,col,uv,mat,shaderInputs,parts}) {
     position.setXYZ(j,pos[k],pos[k+1],pos[k+2]);
     if(part)part.setX(j,parts.ids[i]);
     if(color)color.setXYZ(j,col[k],col[k+1],col[k+2]);
-    if(tex)tex.setXY(j,uv[2*i],uv[2*i+1]);
+    if(height)tex.setX(j,uv[2*i+1]);
+    else if(tex)tex.setXY(j,uv[2*i],uv[2*i+1]);
     j++;
   }
   mat.vertexColors=tinted;
@@ -63,7 +72,7 @@ function pack({pos,col,uv,mat,shaderInputs,parts}) {
 // Leave small batches and high-variation surfaces on the ordinary path.
 export function shareColors(mesh) {
   const {color}=mesh.geometry.attributes,mat=mesh.material;
-  if(!color || color.count<65536 || mat.transparent)return;
+  if(!color || color.count<(mat.defines?.WALL_HEIGHT?32768:65536) || mat.transparent)return;
   const data=color.array,bits=new Uint32Array(data.buffer,data.byteOffset,data.length);
   const limit=Math.min(65536,Math.floor(color.count/4));
   const slots=new Uint32Array(2**Math.ceil(Math.log2(limit*2)));
@@ -111,6 +120,69 @@ export function shareColors(mesh) {
     `);
   };
   mat.addEventListener('dispose',()=>palette.dispose());
+}
+
+// Share corner attributes across consecutive tiles with 16-bit indices.
+// WebGL reserves 65535 for primitive restart. Keep both the tile order
+// and the triangle order, including for mirrors and shadow maps.
+export function localIndices(mesh) {
+  const {geometry,children,material}=mesh;
+  const count=geometry.attributes.position.count;
+  if(!children.length||count<=65535||material.transparent||material.userData.vertexMotion)return;
+  const attrs=Object.entries(geometry.attributes);
+  let stride=0,length=0;
+  for(const [,attr] of attrs){
+    if(attr.count!==count||attr.isInterleavedBufferAttribute||attr.usage!==THREE.StaticDrawUsage)return;
+    stride+=attr.itemSize*attr.array.BYTES_PER_ELEMENT;
+  }
+  const tiles=[mesh,...children];
+  for(const {geometry:g} of tiles){
+    if(!g.index||g.index.usage!==THREE.StaticDrawUsage||attrs.some(([name,attr])=>g.attributes[name]!==attr))return;
+    length+=g.index.count;
+  }
+
+  // Each slot stores the last copy of this corner plus one. An earlier
+  // page may share a few boundary vertices with the current one.
+  const slots=new Uint32Array(count),order=new Uint32Array(length),pages=[];
+  let page,total=0,saved=0;
+  for(const {geometry:g} of tiles){
+    const src=g.index.array;
+    if(!page||total-page.start+src.length>65535){
+      page={start:total,tiles:[]};
+      pages.push(page);
+    }
+    const start=page.start;
+    let dst=src.length>65535?new Uint32Array(src.length):new Uint16Array(src.length);
+    for(let i=0;i<src.length;i++){
+      const key=src[i];
+      if(slots[key]<=start){
+        order[total]=key;
+        slots[key]=++total;
+      }
+      dst[i]=slots[key]-start-1;
+    }
+    page.end=total;
+    if(dst instanceof Uint32Array&&total-start<=65535)dst=new Uint16Array(dst);
+    saved+=src.byteLength-dst.byteLength;
+    page.tiles.push({g,dst});
+  }
+  // Keep the wide buffers if extra copies across boundaries cost more.
+  if(saved<=(total-count)*stride)return;
+  for(const {tiles,start,end} of pages){
+    for(const {g,dst} of tiles)g.setIndex(new THREE.BufferAttribute(dst,1));
+    for(const [name,attr] of attrs){
+      const {array,itemSize}=attr,data=new array.constructor((end-start)*itemSize);
+      for(let i=start,j=0;i<end;i++){
+        const k=order[i]*itemSize;
+        for(let c=0;c<itemSize;c++)data[j++]=array[k+c];
+      }
+      const local=new THREE.BufferAttribute(data,itemSize,attr.normalized);
+      local.name=attr.name;
+      local.gpuType=attr.gpuType;
+      if(attr.palette)local.palette=attr.palette;
+      for(const {g} of tiles)g.setAttribute(name,local);
+    }
+  }
 }
 
 // Static scenery with the same material is collected in a

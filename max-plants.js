@@ -254,17 +254,29 @@ function crownSelection(mesh){
   const matrices=instanceMatrix.array.slice(),colors=instanceColor.array.slice()
   const bounds=new Float32Array(4*count),indices=new Uint32Array(count)
   const matrix=new T.Matrix4(),color=new T.Color(),sphere=new T.Sphere()
+  if(!mesh.geometry.boundingBox)mesh.geometry.computeBoundingBox()
+  const peak=new Float32Array(count),radiusXZ=new Float32Array(count)
+  // A ridge must cover the entire horizontal footprint.
+  // The frustum still tests the complete three-dimensional sphere.
+  const {position}=mesh.geometry.attributes,center=mesh.geometry.boundingSphere.center
+  let breadth=0
+  for(let i=0;i<position.count;i++){
+    breadth=Math.max(breadth,Math.hypot(position.getX(i)-center.x,position.getZ(i)-center.z))
+  }
   for(let i=0;i<count;i++){
     mesh.getMatrixAt(i,matrix)
     sphere.copy(mesh.geometry.boundingSphere).applyMatrix4(matrix)
     sphere.center.toArray(bounds,4*i)
+    // Woodland clusters only rotate around the vertical axis.
+    radiusXZ[i]=breadth*Math.hypot(matrix.elements[0],matrix.elements[2])+.08
+    peak[i]=matrix.elements[13]+matrix.elements[5]*mesh.geometry.boundingBox.max.y+.08
     // Keep a margin for floating-point projection on the longest routes.
     bounds[4*i+3]=sphere.radius+.08
     indices[i]=i
   }
   instanceMatrix.setUsage(T.DynamicDrawUsage)
   instanceColor.setUsage(T.DynamicDrawUsage)
-  return frustum=>{
+  return (frustum,hidden)=>{
     if(!mesh.visible||!frustum.intersectsSphere(mesh.boundingSphere))return
     const planes=frustum.planes
     let visible=0,first=count,end=0
@@ -274,6 +286,7 @@ function crownSelection(mesh){
         const {normal,constant}=planes[k]
         if(normal.x*x+normal.y*y+normal.z*z+constant< -r)continue outer
       }
+      if(hidden?.(x,z,radiusXZ[i],peak[i]))continue
       if(indices[visible]!==i){
         indices[visible]=i
         first=Math.min(first,visible)
@@ -293,7 +306,7 @@ function crownSelection(mesh){
 
 // At several hundred metres the outline of a treetop is still discernible
 // against the sky. Cluster small, shaded crowns and cull them as a group.
-export function woodland(scene,b,groves,randomSequence){
+export function woodland(scene,b,groves,randomSequence,cover){
   const random=randomSequence(541),{id}=b.track
   const conifer=id==='kelo'||id==='eifel'
   const palette=id==='kelo'?[0x7493ae,0xa3b7c4,0xe5eef7]:
@@ -369,7 +382,10 @@ export function woodland(scene,b,groves,randomSequence){
   }
   const selections=meshes.map(crownSelection)
   return {
-    select(frustum){for(const choose of selections)choose(frustum)},
+    select(frustum,camera){
+      const hidden=camera&&cover?.(camera)
+      for(const choose of selections)choose(frustum,hidden)
+    },
     update(seconds,eye){
       for(const mesh of meshes){
         const {center,radius}=mesh.boundingSphere

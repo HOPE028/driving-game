@@ -1,12 +1,76 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Box3,Frustum,Matrix4,Scene,PerspectiveCamera,Texture,Vector3,BufferAttribute} from '../vendor/three.core.min.js'
-import {Batch,shareColors} from '../scenery.js'
+import {Box3,Frustum,Matrix4,Scene,PerspectiveCamera,Texture,Vector3,BufferAttribute,BufferGeometry} from '../vendor/three.core.min.js'
+import {Batch,shareColors,localIndices} from '../scenery.js'
 import {cullScenery} from '../scenery-culling.js'
 
 function panel(b,x,z,tint=0xffffff,uv=[0,0,1,1]){
   b.quad([x,0,z],[x+1,0,z],[x+1,1,z],[x,1,z],tint,uv)
 }
+
+test('large tiled scenery reuses local corners with unchanged shader inputs, bounds and ordering',()=>{
+  const batch=new Batch('Illuminated panels',new Texture())
+  for(let i=0;i<17000;i++)panel(batch,i,0,i%2?0xa0b0c0:0x405060,[-7,0,1,2])
+  batch.parts={name:'craft',ids:Uint16Array.from({length:68000},(_,i)=>i%320)}
+  const mesh=batch.finish(new Scene(),true,1000)
+  shareColors(mesh)
+  const tiles=[mesh,...mesh.children].map(m=>m.geometry),attrs={...mesh.geometry.attributes}
+  const originals=tiles.map(g=>({indices:g.index.array,bounds:g.boundingSphere.clone()}))
+  assert.equal(attrs.position.count,68000)
+  assert.ok(attrs.color.palette)
+  localIndices(mesh)
+  assert.equal(tiles[0].attributes.position,tiles[1].attributes.position)
+  assert.notEqual(tiles[0].attributes.position,tiles.at(-1).attributes.position)
+  for(const [t,g] of tiles.entries()){
+    const {indices,bounds}=originals[t]
+    assert.ok(g.index.array instanceof Uint16Array)
+    assert.equal(g.index.count,indices.length)
+    assert.deepEqual(g.boundingSphere,bounds)
+    for(const [key,source] of Object.entries(attrs)){
+      const local=g.attributes[key]
+      assert.equal(local.name,source.name)
+      assert.equal(local.array.constructor,source.array.constructor)
+      assert.equal(local.normalized,source.normalized)
+      assert.equal(local.palette,source.palette)
+      for(let i=0;i<indices.length;i++){
+        const start=g.index.array[i]*local.itemSize,old=indices[i]*source.itemSize
+        for(let j=0;j<local.itemSize;j++)assert.equal(local.array[start+j],source.array[old+j])
+      }
+    }
+  }
+})
+
+test('a tile larger than 65535 corners keeps wide indices while a small neighbour can shrink',()=>{
+  const batch=new Batch('Very dense block',new Texture())
+  for(let i=0;i<16385;i++)panel(batch,i,0)
+  const mesh=batch.finish(new Scene(),true,16384)
+  localIndices(mesh)
+  assert.ok(mesh.geometry.index.array instanceof Uint32Array)
+  assert.equal(mesh.geometry.index.array.at(-1),65535)
+  const g=mesh.children[0].geometry
+  assert.ok(g.index.array instanceof Uint16Array)
+  assert.deepEqual([...g.index.array],[0,1,2,0,2,3])
+  assert.equal(g.attributes.position.getX(0),16384)
+})
+
+test('keep shared buffers when duplicating the boundary costs more than shorter indices save',()=>{
+  const batch=new Batch('Overlapping panels')
+  panel(batch,0,0)
+  const mesh=batch.finish(new Scene()),tile=mesh.clone()
+  const p=new BufferAttribute(new Float32Array(65536*3),3)
+  mesh.geometry.setAttribute('position',p)
+  const a=new BufferAttribute(Uint32Array.from({length:65535},(_,i)=>i),1)
+  const b=new BufferAttribute(Uint32Array.from({length:65535},(_,i)=>i+1),1)
+  mesh.geometry.setIndex(a)
+  tile.geometry=new BufferGeometry()
+  tile.geometry.setAttribute('position',p)
+  tile.geometry.setIndex(b)
+  mesh.add(tile)
+  localIndices(mesh)
+  assert.equal(mesh.geometry.index,a)
+  assert.equal(tile.geometry.index,b)
+  assert.equal(tile.geometry.attributes.position,p)
+})
 
 test('packed scenery shares exact corners but preserves UV and baked color seams',()=>{
   const batch=new Batch('Wall',new Texture())
@@ -111,6 +175,45 @@ test('constant white and unused UVs take no storage, custom shaders keep their i
     assert.equal(!!g.attributes.color,!!custom)
     assert.equal(material.vertexColors,!!custom)
     assert.equal(g.attributes.position.count,custom?8:6)
+  }
+})
+
+test('world projections discard unused UVs and keep every lighting height on shared edges',()=>{
+  for(const inputs of ['world','height']){
+    const sheet=new Batch('Fittings')
+    sheet.shaderInputs=inputs
+    panel(sheet,0,0,0xffffff,[0,-2,1,1])
+    panel(sheet,1,0,0xffffff,[0,-2,1,1])
+    panel(sheet,2,0,0xffffff,[0,0,1,1])
+    const {geometry:g,material}=sheet.finish(new Scene())
+    const {position,color,uv}=g.attributes
+    assert.equal(color.count,position.count)
+    if(inputs==='world'){
+      assert.equal(position.count,8)
+      assert.equal(uv,undefined)
+    }else{
+      assert.equal(position.count,9)
+      assert.equal(material.defines.WALL_HEIGHT,1)
+      assert.equal(uv.itemSize,1)
+      assert.ok(uv.array instanceof Int8Array)
+      assert.deepEqual(Array.from(g.index.array,i=>uv.getX(i)),[
+        -2,-2,1,-2,1,1, -2,-2,1,-2,1,1, 0,0,1,0,1,1
+      ])
+    }
+  }
+})
+
+test('a texture or a separate shader keeps the complete UV pair on a projected surface',()=>{
+  for(const inputs of ['height','world'])for(const map of [null,new Texture()]){
+    const batch=new Batch('Sign',map)
+    if(!map)batch.mat.onBeforeCompile=()=>{}
+    batch.shaderInputs=inputs
+    panel(batch,0,0)
+    panel(batch,1,0)
+    const {geometry,material}=batch.finish(new Scene())
+    assert.equal(geometry.attributes.uv.itemSize,2)
+    assert.equal(geometry.attributes.uv.count,8)
+    assert.equal(material.defines?.WALL_HEIGHT,undefined)
   }
 })
 

@@ -126,27 +126,42 @@ function sampleGrid(sections, count, sample) {
 function createLayout({ id, length, sections, dimensions, kerb, gravel, braking, corners, elevation, jumps, surface: courseSurface }, count) {
   const soil = stageSurfaces[courseSurface];
   const ds = length / count;
-  const wrap = s => s - length * Math.floor(s / length);
+  function wrap(s) {
+    const distance = s - length * Math.floor(s / length);
+    // A tiny negative distance can round to exactly one lap.
+    return distance === length ? 0 : distance;
+  }
   const maxBarrier = Math.max(...dimensions.map(([, , left, right]) => Math.max(left, right)));
+
+  // Integrate each complete section once. Keep subtracting spans in the
+  // original order so saved laps land at the same floating-point positions.
+  function advance({x, z, angle, radius}, step) {
+    if (!radius) {
+      x += Math.sin(angle) * step;
+      z -= Math.cos(angle) * step;
+    } else {
+      const next = angle + step / radius;
+      x += radius * (Math.cos(angle) - Math.cos(next));
+      z += radius * (Math.sin(angle) - Math.sin(next));
+      angle = next;
+    }
+    return {x, z, angle};
+  }
+  const arcs = [];
+  let start = {x:0, z:0, angle:0};
+  for (const [radius, span] of sections) {
+    const arc = {...start, radius, span};
+    arcs.push(arc);
+    start = advance(arc, span);
+  }
 
   function sample(distance) {
     const s = wrap(distance);
-    let x = 0, z = 0, angle = 0, remaining = s;
-    for (const [radius, span] of sections) {
-      const step = Math.min(remaining, span);
-      if (!radius) {
-        x += Math.sin(angle) * step;
-        z -= Math.cos(angle) * step;
-      } else {
-        const next = angle + step / radius;
-        x += radius * (Math.cos(angle) - Math.cos(next));
-        z += radius * (Math.sin(angle) - Math.sin(next));
-        angle = next;
-      }
-      remaining -= step;
-      if (remaining <= 0) break;
-    }
-    const j = dimensions.findIndex(d => d[0] > s);
+    let remaining = s, i = 0;
+    while (i < arcs.length - 1 && remaining > arcs[i].span) remaining -= arcs[i++].span;
+    const {x, z, angle} = advance(arcs[i], Math.min(remaining, arcs[i].span));
+    let j = 1;
+    while (dimensions[j][0] <= s) j++;
     const a = dimensions[j-1], b = dimensions[j];
     let t = (s-a[0]) / (b[0]-a[0]);
     t = t*t*(3-2*t);

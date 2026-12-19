@@ -4,6 +4,42 @@ import * as T from 'three'
 import {mirrorUV} from './optics.js'
 import {driverCabin} from './driver-cabin.js'
 
+// Three resolves the whole scene for refraction, draws the double-sided
+// lenses' back faces, then resolves the same target again. Only pixels
+// covered by those lenses can have changed. Keep the full first resolve
+// and regenerate all mip levels, including the surroundings of the glass.
+const lensBounds=new WeakMap()
+const viewBox=new T.Box3(),modelView=new T.Matrix4(),rect=new T.Vector4()
+export function resolveLamps(renderer,scene,camera,mesh,target){
+  // This hook runs after the last back face in the bundled Three renderer.
+  // A different material, projection or target keeps the ordinary blit.
+  if(!camera.isPerspectiveCamera||target.scissorTest||!target.samples||
+    !target.texture.generateMipmaps||target.resolveDepthBuffer||renderer.xr.isPresenting)return
+  const items=renderer.renderLists.get(scene,0).transmissive
+  if(items.at(-1)?.object!==mesh)return
+  const {width,height}=target
+  let left=width,bottom=height,right=0,top=0
+  for(const {object,geometry} of items){
+    const lens=lensBounds.get(object)
+    if(!lens||lens.geometry!==geometry||lens.damage.damaged)return
+    modelView.multiplyMatrices(camera.matrixWorldInverse,object.matrixWorld)
+    viewBox.copy(lens.box).applyMatrix4(modelView)
+    if(viewBox.max.z>=-camera.near)return
+    viewBox.applyMatrix4(camera.projectionMatrix)
+    left=Math.min(left,Math.floor((viewBox.min.x+1)*.5*width)-4)
+    bottom=Math.min(bottom,Math.floor((viewBox.min.y+1)*.5*height)-4)
+    right=Math.max(right,Math.ceil((viewBox.max.x+1)*.5*width)+4)
+    top=Math.max(top,Math.ceil((viewBox.max.y+1)*.5*height)+4)
+  }
+  left=Math.max(0,left);bottom=Math.max(0,bottom)
+  right=Math.min(width,right);top=Math.min(height,top)
+  if(!(right>left&&top>bottom))return
+  // Target pixels include the device scale. setRenderTarget restores
+  // the destination's scissor before the main colour draw.
+  renderer.state.scissor(rect.set(left,bottom,right-left,top-bottom))
+  renderer.state.setScissorTest(true)
+}
+
 // The GLB puts the front and rear lens covers in one mesh. Its bounds
 // surround the driver, so Three would redraw the entire opaque scene for
 // refraction even when the hood and dash cover every lamp. These small
@@ -14,6 +50,11 @@ export function stiLenses(chassis,damage,inCockpit){
   const paint=chassis.getObjectByName('Body_Paint')
   const triangles=mesh=>mesh?.geometry.index?.count/3
   if(triangles(cover)!==567||triangles(tail)!==190||triangles(paint)!==9237)return null
+  for(const lamp of [cover,tail]){
+    const {geometry}=lamp
+    const box=new T.Box3().setFromBufferAttribute(geometry.attributes.position).expandByScalar(.02)
+    lensBounds.set(lamp,{geometry,box,damage})
+  }
   const eye=new T.Matrix4()
   function hidden(camera){
     if(!cover.material.transmission||!camera.isPerspectiveCamera||damage.damaged)return false

@@ -8,18 +8,22 @@ const vehicles=new WeakMap()
 
 export function vehicleImages(loader,spec){
   let shared
+  function acquire(){
+    if(shared)return shared
+    shared=vehicles.get(spec)
+    if(!shared){
+      shared={users:0,textures:new Map(),artwork:new Map(),bitmaps:new Set()}
+      vehicles.set(spec,shared)
+    }
+    shared.users++
+    return shared
+  }
   const cabin=new Set()
   loader.register(parser=>{
     const hook={name:'VehicleImages'}
     if(Cache.enabled||!parser.json.images?.length||
       !parser.json.images.every(image=>image.bufferView!=null))return hook
-    shared=vehicles.get(spec)
-    if(!shared){
-      shared={users:0,textures:new Map(),bitmaps:new Set()}
-      vehicles.set(spec,shared)
-    }
-    shared.users++
-    const pool=shared
+    const pool=acquire()
     hook.loadTexture=index=>{
       // Share the promise too. Two opponents can join while the first
       // copy is still decoding. A missing image must remain retryable.
@@ -48,6 +52,15 @@ export function vehicleImages(loader,spec){
   })
   return {
     cabin,
+    // Fixed artwork can share its canvas and GPU allocation. Keep the
+    // wheel's live instruments private to each driver's car.
+    layers(create){
+      const {artwork}=acquire()
+      if(!artwork.has(create))artwork.set(create,create())
+      const result={}
+      for(const [name,texture] of Object.entries(artwork.get(create)))result[name]=texture.clone()
+      return result
+    },
     dispose(){
       for(const bitmap of cabin)bitmap.close()
       cabin.clear()
@@ -57,6 +70,7 @@ export function vehicleImages(loader,spec){
         for(const bitmap of shared.bitmaps)bitmap.close()
         shared.bitmaps.clear()
         shared.textures.clear()
+        shared.artwork.clear()
       }
       shared=null
     }

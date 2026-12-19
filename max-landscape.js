@@ -95,11 +95,12 @@ export function landscape(b,{id,randomSequence}){
     }
     return [x,height,z]
   }
+  const vertices=[]
   let previous
   for(let z=z1;z<z2;z+=step){
     const row=[]
     for(let x=x1;x<x2;x+=step){
-      const a=site(x+random()*step*.42,z+random()*step*.42),k=row.length
+      const a=site(x+random()*step*jitter,z+random()*step*jitter),k=row.length
       if(k&&previous){
         const q=row[k-1],c=previous[k],d=previous[k-1]
         const light=desert?.94:.86+.38*Math.tanh((a[1]-d[1])*.042)
@@ -107,8 +108,95 @@ export function landscape(b,{id,randomSequence}){
         b.terrain.quad(d,c,a,q,ridge?0x637087:ground,undefined,light)
       }
       row.push(a)
+      if(wood)vertices.push(a)
     }
     previous=row
   }
-  return groves
+  const cover=groves.length?terrainCover(vertices,previous.length,x1,z1,step):null
+  return {groves,cover}
+}
+
+// A grid cell can reach beyond its nominal right and bottom edges by
+// this fraction. The terrain is a continuous, opaque sheet of triangles.
+const jitter=.42,split=3
+
+// Divide each grid interval in three. A plane is lowest at a corner
+// of a square. Both that value and the triangle's lowest vertex bound
+// the terrain from below, so take the larger of the two for each face.
+function floorGrid(vertices,cols,x1,z1,step){
+  const inv=split/step,width=cols*split
+  const floor=new Float32Array(vertices.length*split*split).fill(Infinity)
+  function triangle(a,b,c){
+    // Use the same position precision as the packed geometry.
+    const ax=(Math.fround(a[0])-x1)*inv,az=(Math.fround(a[2])-z1)*inv,ay=Math.fround(a[1])
+    const bx=(Math.fround(b[0])-x1)*inv,bz=(Math.fround(b[2])-z1)*inv,by=Math.fround(b[1])
+    const cx=(Math.fround(c[0])-x1)*inv,cz=(Math.fround(c[2])-z1)*inv,cy=Math.fround(c[1])
+    const dx=bx-ax,dz=bz-az,ex=cx-ax,ez=cz-az
+    const det=dx*ez-dz*ex
+    const gx=((by-ay)*ez-(cy-ay)*dz)/det
+    const gz=(dx*(cy-ay)-ex*(by-ay))/det
+    const base=ay-gx*ax-gz*az+Math.min(0,gx)+Math.min(0,gz)
+    const left=Math.floor(Math.min(ax,bx,cx)),right=Math.floor(Math.max(ax,bx,cx))
+    const top=Math.floor(Math.min(az,bz,cz)),bottom=Math.floor(Math.max(az,bz,cz))
+    const low=Math.min(ay,by,cy)
+    for(let v=top;v<=bottom;v++)for(let u=left;u<=right;u++){
+      const j=v*width+u
+      floor[j]=Math.min(floor[j],Math.max(low,base+gx*u+gz*v))
+    }
+  }
+  // Match the d-c-a and d-a-q triangles sent to the GPU.
+  for(let i=cols+1;i<vertices.length;i++){
+    if(i%cols===0)continue
+    const d=vertices[i-cols-1],a=vertices[i]
+    triangle(d,vertices[i-cols],a)
+    triangle(d,a,vertices[i-1])
+  }
+  return {floor,width}
+}
+
+// Consider all lines from the eye to a group of trees. At fraction t,
+// their horizontal spread is at most t times the group's radius. When the
+// entire cross-section lies under a ridge, every line had to cross it.
+export function terrainCover(vertices,cols,x1,z1,step){
+  const heights=Float32Array.from(vertices,p=>p[1])
+  const {floor,width}=floorGrid(vertices,cols,x1,z1,step)
+  const rows=heights.length/cols,inv=1/step
+  let x,y,z
+
+  function hidden(cx,cz,r,peak){
+    const dx=(cx-x1)*inv-x,dz=(cz-z1)*inv-z
+    if(dx*dx+dz*dz<16)return false
+    section:for(let i=1;i<16;i++){
+      const t=i/16,a=x+t*dx,b=z+t*dz
+      const ceiling=y+t*(peak-y)+.25
+      if(floor[Math.floor(b*split)*width+Math.floor(a*split)]<ceiling)continue
+      const pad=(t*r+.25)*inv
+      if(a-pad<jitter||b-pad<jitter||a+pad>=cols-1||b+pad>=rows-1)continue
+      const left=Math.floor((a-pad)*split),right=Math.floor((a+pad)*split)
+      const top=Math.floor((b-pad)*split),bottom=Math.floor((b+pad)*split)
+      for(let v=top;v<=bottom;v++)for(let u=left;u<=right;u++){
+        const sample=floor[v*width+u]
+        if(sample<ceiling||!Number.isFinite(sample))continue section
+      }
+      return true
+    }
+    return false
+  }
+
+  return camera=>{
+    if(!camera?.isPerspectiveCamera||camera.near<.03||camera.far>3500)return
+    // All four corners of the near plane must also clear the landscape.
+    // Leave asymmetric projections and cameras at the edge of the grid alone.
+    const p=camera.projectionMatrix.elements,e=camera.matrixWorld.elements
+    const guard=camera.near*Math.hypot(1/p[0],1/p[5],1)+.25
+    if(guard>1||p[8]||p[9]||camera.matrixWorld.getMaxScaleOnAxis()>1.00001)return
+    x=(e[12]-x1)*inv;z=(e[14]-z1)*inv;y=e[13]
+    const left=Math.floor(x-guard*inv-jitter),right=Math.floor(x+guard*inv)+1
+    const top=Math.floor(z-guard*inv-jitter),bottom=Math.floor(z+guard*inv)+1
+    if(left<0||top<0||right>=cols||bottom>=rows)return
+    for(let v=top;v<=bottom;v++)for(let u=left;u<=right;u++){
+      if(heights[v*cols+u]>=y-guard)return
+    }
+    return hidden
+  }
 }

@@ -12,20 +12,146 @@ The [scenery test](tests/scenery.mjs) compares whole tiles and groves against th
 
 | Map setting | Images | Triangles in reference | Triangles submitted | Draw calls before and after | Packed scenery buffer savings |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Performance | 228 | 45,079,406 | 36,048,204 | 13,072 → 13,962 | 36.3% |
-| Max Max Max | 228 | 252,223,602 | 159,960,014 | 34,825 → 34,506 | 38.6% |
+| Performance | 228 | 45,079,406 | 36,048,204 | 13,072 → 13,962 | 39.0% |
+| Max Max Max | 228 | 252,223,602 | 142,069,820 | 34,825 → 34,358 | 48.8% |
 
-The Max comparison saved 36.6% of the triangle submissions. The buffer figures cover the measured indexed scenery and colour palettes. They exclude vehicle assets, postprocessing targets and other textures. Fewer triangles can leave room for more geometry without shortening a frame that spends most of its time shading pixels.
+The Max comparison saved 43.7% of the triangle submissions. The buffer figures cover the measured indexed scenery and colour palettes. They exclude vehicle assets, postprocessing targets and other textures. Fewer triangles can leave room for more geometry without shortening a frame that spends most of its time shading pixels.
 
 I also tested rain against an always-allocated sunlight reference. After warming the live F1 instruments, all 64 paired wet and clear views across eight layouts matched, including their mirrors and available wet-road reflections. The cold reference differed from itself in a small dashboard region. Rain freed the 4096 × 4096 and 2048 × 2048 colour and depth targets on seven layouts. Monaco retained the 4096 × 4096 target for the harbour. Returning to dry weather restored the full shadows.
 
 For three GT-Rs, the six original and updated views matched across paint changes, departures and reloads. The embedded images decoded 13 times instead of 39, reducing the uncompressed RGBA size from 152.25 to 50.75 MiB. In the isolated car renderer, Three reported 17 textures with the three cars loaded, down from 43. The Aventador, Countach, LaFerrari, GT3 RS and Silvia passed the same checks. All 36 frames matched, and no embedded car bitmaps remained open after the last vehicle left. Sharing applies only when cars use the same source.
+
+### Room for more scenery and cars
+
+I repeated the 456 image comparisons with the smaller index buffers. All 713,318,400 pixels matched. Summed across the eight layouts, the measured Performance buffers used 63,060,688 of 103,398,868 reference bytes and the Max buffers used 204,833,335 of 368,822,588 reference bytes. Only the active layout needs to be resident.
+
+I then removed unused texture coordinates on Max surfaces that project by world position. Wall lighting still needs the original vertical coordinate, including on the edges of tiny triangles. All 228 Max views matched the original geometry again, at 188,707,716 bytes. The combined savings against the unpacked reference were 39.0% on Performance and 48.8% on Max.
+
+Grouping neighboring tiles to use 16-bit indices trades some loading work for that space. On Max Monaco the extra work took about 111 ms during loading. Of 120 paired batches with two nearby cars, 61 were faster. The median difference rounded to zero. I would budget the extra memory for objects without assuming the smaller buffers will raise FPS.
+
+I compared the terrain visibility test with the same packed scenery using only camera frustum checks. A group of trees can be skipped if every line from the eye to its canopy passes through opaque terrain. Across 124 poses each at Tsukuba, Monza, Eifelring, Kelo Forest and Kirisame Hills, 1,480 images matched byte for byte (3,279,444,480 pixels). These included rear views, wet reflections, 4K, wide and portrait buffers. Submissions fell from 1,128,123,862 to 937,065,806 triangles, down 16.9%.
+
+A separate survey of 360 forward views per course cut triangle submissions by 17.1% overall. It showed the most benefit on Eifelring (26.4% fewer triangles) and the least on Monza (6.2%). Testing terrain cost roughly 0.06–0.16 ms of CPU time per view.
+
+For a capacity check I spaced extra copies of Monza's existing 118-triangle street lamp along the course, alternating sides in the same batch. With 2,000 extra lamps, the measured Max buffers used 29,237,558 bytes, still below the 35,888,228-byte unpacked reference **without** extra lamps. Each density passed 30 image comparisons against its own unpacked version.
+
+At eight spots in wet Max Monza I timed 24 batches of 18 frames per density from the cockpit of a LaFerrari, with a GT-R and GT3 RS ahead. The averages grew from 2.305 to 2.360 million submitted triangles with about 605 draws in both cases. Median render times were 14.97, 14.39 and 15.69 ms with 0, 1,000 and 2,000 extra lamps. Separate runs varied enough that the 1,000-lamp result should not be read as a speedup. The lamps were only in the test. Animated or individually drawn objects have different costs.
+
+I loaded three copies of each of the nine imported vehicles in turn, with different paint, steering and wheel angles. The first was the player, the other two were multiplayer rivals. All 54 images matched the previous renderer, including departures and reloads. Denting the player left the opponent's image unchanged. Each group returned to zero tracked buffers and geometries when the last car was disposed.
+
+With three GT-Rs, the tracked WebGL vertex and index buffers fell from 20.66 to 9.99 MiB and the uploaded geometry count fell from 126 to 59. The Raptor went from 17.02 to 9.82 MiB and the STI from 2.82 to 1.32 MiB. The savings across the nine three-car groups ranged from 1.49 to 10.66 MiB per group. These measurements exclude textures. All drivers can share identical fixed parts, including the seats and interior trim. The player's damageable panels stay private. Rivals can share identical, fixed panels because the multiplayer protocol only transmits their motion and driving state.
+
+The three F1 cars went from 25 to 11 active textures by sharing the fixed artwork while keeping the live instruments separate. The Raptor and F1 loaders also skip copying attributes that their original adapters discarded. Instrumenting `ArrayBuffer.slice` during one load showed 25,431,456 fewer bytes copied for the Raptor and 1,477,536 fewer for the F1. Download sizes are unchanged.
+
+The Max foliage mask now uses one eight-bit channel. The asphalt, sand and snow normal maps each use two. At 1024 × 1024 including all 11 mip levels this saves 4 MiB for the mask and 2.67 MiB for the active normal map. Chrome and a local WebKit view each matched every channel used by the shaders and 1,048,576 filtered samples per map against the four-channel versions.
+
+The garage now releases its floor reflection and refraction buffers when leaving for a race or replay. For the STI at 1920 × 1080, Chrome reported 29 active textures during a Performance drive, down from 32. The two unused studio refraction targets requested 98.9 MiB of four-sample and resolved RGBA16F colour storage alone, excluding depth, mipmaps and driver overhead. Actual physical memory use depends on the GPU. Switching to Max also released the old Performance race target. Over 24 checks with the STI and GT-R, the garage images before disposal and after recreation matched exactly.
+
+### Circuit sampling
+
+I compared the cached start of each straight and bend with integrating the course from the timing line for every query. All eight centreline meshes, 192,224 samples and 96,112 road lookups matched exactly, including samples on either side of section boundaries. The [route tests](tests/layouts.test.js) repeat the integration at tangents and around the start of a lap.
+
+Across seven timed batches of 40,000 samples in Node, the median time per query fell from 2.28 to 0.30 µs at Monaco, 2.26 to 0.32 µs at Eifelring and 0.58 to 0.12 µs at Tsukuba. This saves CPU time when building the circuit and querying positions along a route. It does not change the physics tick rate or the cost of shading a frame.
 
 ### WRX STI on Performance maps
 
 The original combined lens bounds enclose the driver. In a forward cockpit or hood view the physical transmission pass could redraw the opaque scene for lamps hidden by the intact body. The [lens check](tests/sti-lamps.mjs) covers a head turn, a rearward look, exterior views, damage and repair. A separate sweep matched all 540 poses across Tsukuba, Monaco and Kelo Forest. Max maps already use their own vehicle reflection shader.
 
 At 1920 × 1080 with two nearby opponents, the median batch time per frame went from 6.81 to 2.27 ms at wet Tsukuba, 7.22 to 3.24 ms at dry Monaco and 7.08 to 2.33 ms at wet Kelo Forest. These timed draws included GPU completion at the end of each batch and excluded browser presentation, the HUD and networking.
+
+When the STI belongs to a rival, its lamps can be visible for most of the lap. Three resolves the refraction target twice. The second resolve now copies only the area enclosing all back faces of the lenses. It keeps the full first resolve, both mip chains and the original sample count. Damage, a near-plane intersection or another transmissive object keeps the full copy. All 544 paired frames across five courses matched (1,029,265,920 pixels), including 34 damage cases. Of the 416 poses with a lens pass, 371 used the smaller copy.
+
+In 24 pairs of timed batches per scene at 1920 × 1080 with two rivals, median frame time went from 6.43 to 5.50 ms at dry Tsukuba, 5.84 to 4.97 ms at wet Kelo, 7.80 to 6.86 ms at wet Monaco and 5.89 to 5.02 ms with three STIs at dry Monza. The median paired reductions ranged from 12.5% to 14.9%. These measurements apply to Performance scenery.
+
+### Separating car count from map detail
+
+I measured draw time with the same 2880 × 1620 output for both maps, including on Performance, which normally uses 1920 × 1080 at this viewport. At 5%, 43% and 71% of each course I varied the number of rivals in the same browser scene. The cars used the imported rigs at Quality, about 14 and 28 metres ahead. The columns show median milliseconds per frame across 12 batches of 18 frames. Each batch waited for GPU completion. The test omits presentation, the HUD, networking and the physics loop. These numbers cannot predict live FPS.
+
+| Track and camera | Performance solo | One rival | Two rivals | Max solo | One rival | Two rivals |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Tsukuba, dry chase | 4.18 | 12.19 | 12.64 | 10.16 | 10.36 | 11.15 |
+| Monza, wet cockpit | 4.46 | 4.74 | 4.81 | 13.79 | 14.49 | 14.47 |
+| Bahrain, dry chase | 3.85 | 4.16 | 4.51 | 7.93 | 8.68 | 9.24 |
+| Eifelring, dry chase | 4.73 | 5.16 | 5.34 | 12.17 | 12.49 | 12.96 |
+| Monaco, wet cockpit | 6.83 | 7.35 | 7.01 | 28.84 | 29.47 | 28.79 |
+| Red Mesa, wet chase | 4.11 | 4.54 | 12.58 | 11.91 | 12.67 | 13.11 |
+| Kelo Forest, wet chase | 11.45 | 12.44 | 12.85 | 10.91 | 11.36 | 11.68 |
+
+On Performance the WRX STI was the first rival at Tsukuba, the second at Red Mesa and the driver's car at Kelo. A visible STI lens can trigger a second opaque pass and two full-size multisample resolves. On Max the existing vehicle shader uses the street environment probe. At wet Monaco the Max scene alone was already above the 16.67 ms budget for 60 FPS. The small differences between its one-, two- and three-car timings were within run-to-run variation.
+
+I repeated dry Tsukuba at Performance's usual 1920 × 1080. The GT-R alone took 2.20 ms and adding the Countach brought it to 2.46 ms. With the GT3 RS in the second slot the median was 2.67 ms. With the STI in that slot it was 6.53 ms. These measurements use the original full-size lamp pass.
+
+### Race starts
+
+I traced two different stalls during multiplayer starts. With the Countach, STI and GT-R together at Tsukuba on Performance, the STI's lens first drew the GT-R into its refraction buffer about one second after launch. Seven new shaders were linked then, whichever opponent had arrived first. The worst frame was 54.1 or 56.8 ms depending on that order. Preparing both opponents together in the lobby linked all seven before the countdown. The worst frame in the repeat was 17.8 ms.
+
+On Max the number of linked programs stayed level. I timed the individual WebGL calls. The first use of a linked program in a puddle at Monaco and in the mirror at Monza still made synchronous driver queries. The lobby now finishes those lookups too.
+
+| Wet Max cockpit, GT-R | Games on one GPU | Buffer per driver | Worst interval in first 8 seconds | Work in that frame |
+| --- | ---: | ---: | ---: | ---: |
+| Monaco, local relay | 2 | 2880 × 1620 | 164.6 → 72.6 ms | 161.3 → 11.3 ms |
+| Monza, LAN | 3 | 1920 × 1080 | 234.9 → 67.4 ms | 233.5 → 11.0 ms |
+
+Both repeats had zero program log queries during the timed 16 seconds. The preparation costs time before the race. Warming the F1 rival on the GT-R page at Monaco took 586 ms before and 732 ms after. GPU load and frame rate varied between runs. The GT-R averaged only 18.1 FPS at Monaco and 17.1 at Monza in those first eight seconds of the repeats, so removing this hitch did not resolve sustained GPU saturation.
+
+The [launch regressions](tests/webgl.mjs) run one game with two scripted LAN opponents. In eight seconds after the lights, Tsukuba on Performance averaged 60.0 FPS and wet Max Monza averaged 49.3 FPS. Their longest intervals were 17.6 and 26.0 ms respectively. Neither race had any in-race program log queries.
+
+### Delivery during multiplayer
+
+I alternated the LAN host's old and new send paths in eight 12-second windows per drive, four per mode. The host rendered Max with two scripted guests on the same machine. I measured the rate at which each guest accepted the host's state and counted gaps over 100 ms across both guests. The updated host sends the next two or three positions together only when they're already waiting behind an outstanding request.
+
+| Scene | Host motion requests/s | Positions received/s per guest | Gaps over 100 ms | Mean window FPS |
+| --- | ---: | ---: | ---: | ---: |
+| Tsukuba, dry chase | 59.9 → 45.7 | 20.0 → 20.0 | 2 → 0 | 59.6 → 60.0 |
+| Monaco, wet cockpit | 60.1 → 58.8 | 20.0 → 19.9 | 2 → 2 | 32.2 → 31.9 |
+| Tsukuba, 20 ms extra wait | 41.1 → 41.3 | 13.6 → 20.0 | 53 → 0 | 50.3 → 51.5 |
+
+The extra wait delayed the host's next send by 20 ms after each HTTP response. It models a busy LAN connection. In that run the first four windows averaged 60 FPS and the last window dropped to 24.6 FPS. Delivery improved under load, but batching did not fix the rendering slowdown. The public game's direct WebRTC and encrypted relay connections do not use this LAN path.
+
+### Local and delayed links
+
+I repeated four three-player races for 90 seconds each with one full Max renderer and two scripted peers. Each used local signaling. I added delay to motion after transport and before lobby processing on each hop. A direct hop took an extra 39–71 ms, dropped every thirteenth update and had a 140 ms outage every seven seconds. A relay hop took an extra 61–93 ms and queued updates in order through the outage. A guest sees the other guest via the host, so that path includes two hops.
+
+| Driver and link to host | Local FPS | Delayed FPS | Received gaps over 100 ms with delays | Views predicting any car over 100 ms ahead of its last update |
+| --- | ---: | ---: | ---: | ---: |
+| Tsukuba guest, direct | 32.70 | 30.45 | 300 | 25.4% |
+| Tsukuba guest, mixed room | 29.11 | 46.72 | 213 | 50.1% |
+| Wet Monaco host, mixed room | 37.43 | 31.13 | 104 | 3.6% |
+| Wet Monza guest, relay | 59.05 | 59.23 | 76 | 78.7% |
+
+The four local runs had zero incoming gaps over 100 ms and no predictions that long. Monza had just two frame intervals over 30 ms in each run. Tsukuba and Monaco triggered the late slowdown check with both link conditions. Rendering throughput varied between runs, so these FPS differences do not measure the cost of adding latency. These were controlled conditions on one Mac, with no public room or external relay.
+
+The [opponent motion test](tests/rival-motion.test.js) isolates playback jitter. At 38 m/s, 20 position updates per second and a varying 48–80 ms transit time, the 95th percentile change in apparent speed between frames at 60 FPS fell from 1.09 to 0.09 m/s. Small timing errors now settle gradually. With another 88 ms of sustained delay, the buffer still grew from about 52 to 71 ms and returned to 52 ms. The test spans 20, 24, 30, 60, 120 and 144 FPS. The 1.5% playback speed limit, physics and contact rules are unchanged.
+
+I also replayed the actual position updates from two 65-second three-driver races. I compared the speed of each displayed car with the speed along its driver's recorded path at the same playback time. Across the 12 sender and receiver pairs, the mean of the 95th percentile speed errors fell from 0.238 to 0.133 m/s. The mean of the median playback delays stayed at about 38.2 ms. This comparison used 17,994 samples after the first three seconds and excluded intervals longer than 200 ms.
+
+One guest averaged 30.2 FPS after the first eight seconds but alternated longer and shorter frames. Replaying those frame times with the previous 25 ms minimum send gap gave 15.2 updates/s. With a 12.5 ms minimum and the clock correction below, the same 20 Hz clock gave 20.0 updates/s and the 95th percentile send interval fell from 78.9 to 72.0 ms.
+
+An uneven 25 FPS drive exposed a second source of missed updates. A frame coming more than a tick late could restart the clock even if the last packet had gone out less than 100 ms earlier. The next short frame then missed its turn. The clock can now keep a deadline as early as the current frame. After 250 ms of silence it restarts with a full interval, matching the game's simulation catch-up limit. Only the newest position goes out, once per frame, and finishes still go straight through.
+
+I replayed a second three-player recording with all three games averaging 22–23 FPS after the first eight seconds. Send rates rose from 11.8–12.0 to 18.1–18.3 updates/s. Gaps of at least 100 ms across all three drivers fell from 139 to 45. In a third race with more even frames at 18.7 FPS, rates stayed near 18.5–18.6 updates/s.
+
+I also replayed the frames from a wet Max Monza race with all three games sharing the GPU. At 16.3–16.4 FPS, send rates improved from 8.2–8.3 to 16.3 updates/s. The number of gaps of at least 100 ms fell from 984 to 264 across all drivers. In these replays, no pair of ordinary updates was closer than 12.5 ms and no three spanned less than 49 ms. A driver still has to complete a frame to send a fresh position.
+
+### Two browsers racing on one GPU
+
+I also ran two separate Chrome instances, each playing the game and rendering a 1920 × 1080 viewport. They joined the same dry Tsukuba race over direct WebRTC with local signaling. The host drove the GT-R and the guest drove the STI. Both ran maximum graphics and Quality rivals. They started together with contact off, so the overlap silhouette was visible for much of the start. This stresses one Mac with two complete games. On separate machines each GPU would only have to render its own driver's view.
+
+| Host and guest maps | Seconds | Host FPS | Guest FPS | Host received per second | Guest received per second |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Max and Performance | 70 | 42.99 | 48.62 | 20.01 | 20.00 |
+| Max and Max | 70 | 33.37 | 33.59 | 19.85 | 19.87 |
+| Performance and Performance | 80 | 57.48 | 51.52 | 19.90 | 19.97 |
+
+With both on Max, the first 14 seconds averaged 35.88 and 36.18 FPS and the last 14 seconds averaged 23.02 and 22.80 FPS. Samples of total GPU use taken about every five seconds ranged from 97% to 100%. Each driver had two gaps between updates over 100 ms. Neither needed to project an opponent more than 100 ms beyond the latest position. During the Performance run the Node test runner also recorded timer delays of up to two seconds, so the three rows are observations under different loads. Both Performance clients reached 60 FPS in their last window.
+
+In a separate test three Chrome contexts played Tsukuba for 65 seconds each, using one direct and one locally relayed connection to the host. The GT-R host ran Max. The STI and Countach guests first used Performance, then Max. The three drivers averaged 31.41, 31.41 and 30.67 FPS in the first race and 18.03 FPS each in the second. With all three on Max, the last 13 seconds averaged 15.1 FPS per driver and position updates averaged 17.8 Hz over the race. These tests multiply both rendering work and browser scheduling on one computer.
+
+### Returning to the lobby
+
+I joined, started and left 24 wet Max Monaco races on the same page, rotating through three different pairs of opponents. The host rendered both rivals and their wet-road reflections in each race. Both rivals and both reflection objects were gone after every departure.
+
+After the first two visits, the garage held steady at 52 textures, 146 programs, 600 uploaded geometries and 247 event listeners. Chromium reported 102.16 MiB of backing storage after garbage collection. The first three extra geometries belonged to sections of the trackside crowd. The page kept 2,932 connected descendants. Chromium's broader node count grew by one per visit, so this check does not rule out smaller retained allocations.
 
 ## WebGL frame pacing and scenery
 

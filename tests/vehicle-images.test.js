@@ -62,3 +62,26 @@ test('an abandoned model releases pending images and leaves external images to t
   assert.equal(external.hook.loadTexture,undefined)
   external.resources.dispose()
 })
+
+test('fixed artwork shares sources without retaining them after the final car',()=>{
+  const spec={},open=()=>attach(spec,null,[]).resources
+  let draws=0
+  function create(){
+    draws++
+    return {map:new Texture({}),bumpMap:new Texture({})}
+  }
+  const first=open(),second=open()
+  const a=first.layers(create),b=second.layers(create)
+  assert.equal(draws,1)
+  assert.notEqual(a.map,b.map)
+  assert.equal(a.map.source,b.map.source)
+  assert.equal(a.bumpMap.source,b.bumpMap.source)
+  assert.notEqual(a.map.source,b.bumpMap.source)
+  first.dispose()
+  assert.equal(second.layers(create).map.source,b.map.source)
+  second.dispose()
+  const next=open()
+  assert.notEqual(next.layers(create).map.source,b.map.source)
+  assert.equal(draws,2)
+  next.dispose()
+})

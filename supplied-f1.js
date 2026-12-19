@@ -24,18 +24,8 @@ function artwork(width,height,draw){
   return map
 }
 
-// Wrap the stripe around the sidepods by unfolding the flanks toward
-// the edges of one top projection. UVs follow the panels through impacts.
-export function formulaLivery({geometry:g,material:m}){
-  const p=g.attributes.position,uv=new T.BufferAttribute(new Float32Array(2*p.count),2)
-  for(let i=0;i<p.count;i++){
-    const x=p.getX(i),y=p.getY(i),z=p.getZ(i)
-    const side=T.MathUtils.smoothstep(Math.abs(x),.3,.49)
-    const across=T.MathUtils.lerp(x,Math.sign(x)*(1.22-y),side)
-    uv.setXY(i,.5+across/2.7,.5-z/5.4)
-  }
-  g.setAttribute('uv',uv)
-  m.map=artwork(768,1536,c=>{
+function paintwork(){
+  const map=artwork(768,1536,c=>{
     c.translate(384,768)
     c.scale(768/2.7,768/2.7)
     const dark='#10151e',gold='#ffbd26'
@@ -67,6 +57,21 @@ export function formulaLivery({geometry:g,material:m}){
     c.fillStyle=gold
     c.fillRect(-23,699,46,12);c.fillRect(-23,718,46,12)
   })
+  return {map}
+}
+
+// Wrap the stripe around the sidepods by unfolding the flanks toward
+// the edges of one top projection. UVs follow the panels through impacts.
+export function formulaLivery({geometry:g,material:m},layers){
+  const p=g.attributes.position,uv=new T.BufferAttribute(new Float32Array(2*p.count),2)
+  for(let i=0;i<p.count;i++){
+    const x=p.getX(i),y=p.getY(i),z=p.getZ(i)
+    const side=T.MathUtils.smoothstep(Math.abs(x),.3,.49)
+    const across=T.MathUtils.lerp(x,Math.sign(x)*(1.22-y),side)
+    uv.setXY(i,.5+across/2.7,.5-z/5.4)
+  }
+  g.setAttribute('uv',uv)
+  m.map=layers(paintwork).map
   const coat=m.onBeforeCompile
   m.onBeforeCompile=shader=>{
     coat(shader)
@@ -200,8 +205,8 @@ function driver(model){
   part('Visor',visor,0x14203a,.145,.65)
 }
 
-export function prepareFormula(scene,spec){
-  const model=new T.Group(),groups=new Map(),maps=lettering()
+export function prepareFormula(scene,spec,layers){
+  const model=new T.Group(),groups=new Map(),maps=layers(lettering)
   // Remove the small yaw in the export. Raw X points forward and Z down.
   const source=i=>scene.getObjectByName('Object_'+i).geometry.rotateZ(.01714).translate(0,-.034,0)
   const axle=spec.wheelbase/18.688
@@ -279,7 +284,7 @@ export function prepareFormula(scene,spec){
         diffuseColor *= texture2D(map,wingUV);
       `)
     }
-    if(role==='Control')wheelFinish(material)
+    if(role==='Control')wheelFinish(material,layers)
     if(maps[role]||role==='Control'){
       const p=g.attributes.position,uv=new T.BufferAttribute(new Float32Array(2*p.count),2)
       for(let i=0;i<p.count;i++){

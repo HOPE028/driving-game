@@ -386,15 +386,20 @@ export class Lobby {
   send(data) {
     const time = now()
     if (!this.connected || !this.epoch || this.finished || time<this.deadline ||
-        (!data.finished && (time<this.nextMotion-1 || time-this.lastSent<motionInterval/2))) return false
+        (!data.finished && (time<this.nextMotion-1 || time-this.lastSent<motionInterval/4))) return false
     const state = snapshot(data,this.laps,this.lapLength)
     if (!state) return false
     // Keep the 20 Hz clock independent of the render cadence. At 30 FPS,
     // waiting 50 ms from each actual send would only produce 15 updates/s.
-    // Allow 1 ms of timer rounding and at most half a period of catch-up
-    // between packets. After a missed period, send only the latest pose.
-    const target = time-this.nextMotion>=motionInterval ? time : this.nextMotion
-    this.nextMotion = target+motionInterval
+    // A short frame after a long one can already be due. Keep the next
+    // deadline at or after this send, even when more than one tick was
+    // missed. Alternating long and short frames can put good updates
+    // more than 100 ms apart. Restart with a full interval at the same
+    // 250 ms threshold where Race stops catching up the simulation.
+    // The check above leaves at least a quarter period between updates
+    // and allows 1 ms of timer rounding at a deadline.
+    this.nextMotion = time-this.lastSent>=250
+      ? time+motionInterval : Math.max(time,this.nextMotion+motionInterval)
     this.lastSent = time
     this.finished = state.finished
     this.link.send({type:'state',id:this.epoch,seat:this.seat,seq:++this.sent,...state})

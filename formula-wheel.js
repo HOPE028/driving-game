@@ -186,11 +186,14 @@ function faceplate(ctx, relief) {
   rotary(ctx, 38.2, 34.8, red, 3, 'ENG')
 }
 
-export function wheelFinish(material) {
+function controls() {
   const face = canvas(300, 160, 5), relief = canvas(300, 160, 3)
   faceplate(face, relief)
-  material.map = texture(face)
-  material.bumpMap = new T.CanvasTexture(relief.canvas)
+  return {map: texture(face), bumpMap: new T.CanvasTexture(relief.canvas)}
+}
+
+export function wheelFinish(material, layers) {
+  Object.assign(material, layers(controls))
   material.bumpScale = .0013
   // Upload only the screen and rev strip during play. Their emission is
   // independent of sunlight, unlike the carbon, buttons and dial markings.
