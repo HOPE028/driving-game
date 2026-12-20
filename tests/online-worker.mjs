@@ -11,18 +11,32 @@ const { Miniflare, convertV4MiniflareOptions } = createRequire(import.meta.url)(
 const origin = 'https://velocity.test'
 
 test('Worker and D1 register, edit, authenticate, separate personal and ranked laps and revoke', async t => {
+  const model = readFileSync('models/raptor.glb')
+  const split = 20 * 1024 * 1024
   const options = {
     modules: [
-      'online/worker', 'online/auth', 'online/errors', 'driver-profile', 'lap-conditions',
+      'online/production', 'online/worker', 'online/auth', 'online/errors', 'driver-profile', 'lap-conditions',
       'cars', 'tracks', 'layout', 'routes', 'stages', 'monaco', 'eifel', 'stage-surfaces', 'drift-layout',
       'city-layout', 'vehicle-contact'
     ].map(file => ({type:'ESModule', path:file + '.js'})),
     compatibilityDate:'2026-07-01', compatibilityFlags:['nodejs_compat'],
+    ratelimits:{REQUESTS:{namespace_id:'7418201', simple:{limit:120, period:60}}},
+    serviceBindings:{ASSETS:request => {
+      assert.equal(request.headers.get('cookie'), null)
+      const path = new URL(request.url).pathname
+      assert.ok(['/models/raptor.part1','/models/raptor.part2'].includes(path))
+      const bytes = path.endsWith('1') ? model.subarray(0,split) : model.subarray(split)
+      return new Response(bytes, {headers:{'Content-Length':String(bytes.length)}})
+    }},
     d1Databases:['DB'], d1Persist:false, bindings:{ORIGIN:origin},
     cf:false, host:'127.0.0.1', outboundService:() => new Response(null, {status:403})
   }
   const mf = new Miniflare(convertV4MiniflareOptions ? convertV4MiniflareOptions(options) : options)
   t.after(() => mf.dispose())
+  const response = await mf.dispatchFetch(origin + '/models/raptor.glb?v=1', {headers:{cookie:'private=test'}})
+  assert.equal(response.status, 200)
+  assert.ok(model.equals(Buffer.from(await response.arrayBuffer())), 'Raptor bytes must match the original')
+  assert.equal((await mf.dispatchFetch(origin + '/api/missing')).status, 404)
   const db = await mf.getD1Database('DB')
   // The current migrations use simple statements and full-line comments.
   for (const file of readdirSync('online').sort().filter(name => /^\d{4}-.+\.sql$/.test(name))) {

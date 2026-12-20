@@ -7,9 +7,12 @@ import { OnlineLaps, request } from './online-laps.js'
 
 const el = id => document.getElementById(id)
 const guestKey = 'velocity.guestDriver'
-const offline = 'Online accounts and boards aren’t enabled on this host.'
 const enabled = !!document.querySelector('meta[name="velocity-online"][content="enabled"]') &&
   (location.protocol === 'https:' || location.hostname === '127.0.0.1')
+
+const pages = !enabled && location.origin === 'https://hope028.github.io' &&
+  ['/driving-game/', '/driving-game/index.html'].includes(location.pathname)
+const offline = pages ? '' : 'Online accounts and boards aren’t enabled on this host.'
 
 function guestProfile() {
   try {
@@ -62,6 +65,11 @@ export function driverRecords(currentSetup, drivingLine) {
   let guest = guestProfile(), player = null, panel = '', access = 'login', avatar = 0
   let busy = false, sessionError = '', query = 0, lastSync = '', holdUntil = 0
   const controls = boardControls()
+  if (pages) {
+    for (const link of document.querySelectorAll('.onlineRoute')) link.hidden = false
+    for (const selector of ['#boardFilters','.boardActions','#worldRules','#boardNotice'])
+      document.querySelector(selector).hidden = true
+  }
   const tabs = [...document.querySelectorAll('[data-access]')]
   const pictures = avatars.map((image, i) => {
     const button = document.createElement('button')
@@ -79,7 +87,7 @@ export function driverRecords(currentSetup, drivingLine) {
 
   function updateHeader() {
     const {name, avatar} = player ?? guest
-    el('driverLabel').textContent = name || (enabled ? 'Sign in' : 'Profile')
+    el('driverLabel').textContent = name || (enabled || pages ? 'Sign in' : 'Profile')
     el('driverIcon').textContent = avatars[avatar ?? 0]
     el('driverButton').title = (name ? name + ' · ' : '') + (player ? 'Driver profile' : 'Guest profile')
     el('worldProfile').textContent = player?.name ?? (enabled ? 'Sign in' : 'Driver profile')
@@ -259,6 +267,7 @@ export function driverRecords(currentSetup, drivingLine) {
   restore()
   return {
     laps,
+    enabled,
     multiplayer() {
       const {name,avatar} = player ?? guest
       return driverName(name) && validAvatar(avatar) ? {name,avatar} : {}

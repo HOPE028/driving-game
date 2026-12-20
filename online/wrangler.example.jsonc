@@ -1,15 +1,20 @@
 {
-  // Template only. Copy to wrangler.local.jsonc in this directory.
   "name": "velocity-records",
-  "main": "worker.js",
+  "main": "production.js",
   "compatibility_date": "2026-07-01",
   "compatibility_flags": ["nodejs_compat"],
-  "workers_dev": false,
+  "workers_dev": true,
   "preview_urls": false,
-  "route": {
-    "pattern": "game.example.invalid/api/velocity/*",
-    "zone_name": "example.invalid"
+  "limits": { "cpu_ms": 1000 },
+  "observability": { "enabled": false },
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*", "/models/raptor.glb"]
   },
+  "ratelimits": [
+    { "name": "REQUESTS", "namespace_id": "7418201", "simple": { "limit": 120, "period": 60 } }
+  ],
   "vars": { "ORIGIN": "https://game.example.invalid" },
   "d1_databases": [{
     "binding": "DB",

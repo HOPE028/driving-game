@@ -19,14 +19,28 @@ const password = crypto.randomUUID()
 const api = page => page.waitForResponse(r => r.url() === site + 'api/velocity/finish')
 const legacy = JSON.stringify({time:50, frames:[1,2,3]})
 
-async function open(staticOnly = false) {
+const production = process.argv.includes('--production-assets')
+async function open(staticOnly = false, link = '') {
   const page = await browser.newPage({serviceWorkers:'block',viewport:{width:1280,height:800}})
   page.on('pageerror', e => errors.push(e.message))
+  page.on('console', event => {
+    if (event.type() === 'error' && event.text().includes('Content Security Policy')) errors.push('CSP error')
+  })
+  await page.addInitScript({content: 'window.control = ' + controls.toString()})
   await page.routeWebSocket('**/*', socket => socket.close())
   await page.route('**/*', async route => {
     const url = route.request().url()
     if (!url.startsWith(site)) return route.abort()
     if (staticOnly && url === site) return route.fulfill({path:'index.html'})
+    if (production && !staticOnly && !url.startsWith(site + 'api/')) {
+      const file = new URL(url).pathname.slice(1) || 'index.html'
+      const headers = {}
+      if (file === 'index.html') {
+        const [policy] = readFileSync('online/dist/_headers', 'utf8').match(/(?<=Content-Security-Policy: ).+/)
+        headers['Content-Security-Policy'] = policy
+      }
+      return route.fulfill({path:'online/dist/' + file, headers})
+    }
     if (staticOnly && url.startsWith(site + 'api/')) errors.push('API call on static host')
     return route.continue()
   })
@@ -38,17 +52,18 @@ async function open(staticOnly = false) {
       localStorage.setItem('apex.2.r35.tsukuba.dry', legacy)
     }
   }, legacy)
-  await page.goto(site)
+  await page.goto(site + link)
   await page.click('#skipWheel', {timeout:60000})
   return page
 }
 
 async function check() {
-  const page = await open()
+  const page = await open(false, '#profile')
   const text = selector => page.innerText(selector)
   const until = (selector, value) => page.waitForFunction(([selector, value]) =>
     document.querySelector(selector).textContent.includes(value), [selector, value])
-  await page.click('#driverButton')
+  await page.waitForSelector('#accountForm')
+  assert.equal(new URL(page.url()).hash, '')
   await page.click('[data-access=guest]')
   await page.fill('#profileName', 'R3T4RD')
   await page.click('#saveDriver')
@@ -80,7 +95,6 @@ async function check() {
   // Advance the real solo simulation in this test tab only. Pause at the
   // start line to let the server issue the attempt and adjust the elapsed
   // wall time only in the isolated fixture database.
-  await page.addScriptTag({content: 'window.control = ' + controls.toString()})
   await page.evaluate(async () => {
     const {Driving} = await import('./driving.js')
     Driving.prototype.step = function() { window.testTrial = this.trial }
@@ -128,9 +142,7 @@ async function check() {
   assert.equal(await text('#totalLaps'),'1')
   await page.context().close()
 
-  const guest = await open()
-  await guest.click('header [data-open=times]')
-  await guest.click('#timesPanel [data-open=world]')
+  const guest = await open(false, '#world')
   await guest.waitForSelector('#worldTable')
   assert.match(await guest.innerText('#worldTable'), /Local_02/)
   assert.equal(await guest.isVisible('#myTimes'), false)

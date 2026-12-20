@@ -2,6 +2,8 @@
 
 [Play in a WebGL 2 browser](https://hope028.github.io/driving-game/?v=lobby1). Choose a Nissan GT-R NISMO, Ferrari LaFerrari, Lamborghini Countach LPI 800-4, Lamborghini Aventador SVJ, Porsche 911 GT3 RS, Nissan Silvia S13 Drift, Subaru Impreza WRX STI, Ford F-150 Raptor SuperCab or 2022 Formula 1 car. Race your ghost, six AI drivers or up to two friends on five paved circuits and two loose-surface stages, or practice drifting at Kirisame Hills.
 
+[Sign in and play online](https://velocity-records.yaypasha.workers.dev/#profile) · [World leaderboard](https://velocity-records.yaypasha.workers.dev/#world). The online game opens on a separate site. Your existing guest times and settings stay in this browser on the original site.
+
 ## License
 
 The [MIT License](LICENSE) covers Velocity’s original source code and accompanying documentation. Third-party software, models, artwork and trademarks are excluded. See the [license scope and exceptions](CREDITS.md#license-scope) before redistributing the game.
@@ -175,7 +177,7 @@ Local times stay in this browser profile on this device. The local server and th
 
 ### Driver profiles and world leaderboards
 
-Open **Profile** in the garage to set a guest name and picture for multiplayer. On an account-enabled host, use **Sign in** to save solo stats and automatically submit new laps. To try the service locally with disposable accounts, use `npm run online` on Node 24 and open [the test game](http://127.0.0.1:8087/). The static site and LAN relay keep guest play available.
+Open your driver profile in the garage to set a guest name and picture for multiplayer. Use **Sign in** on the online game to save solo stats and automatically submit new laps. To try the service locally with disposable accounts, use `npm run online` on Node 24 and open [the test game](http://127.0.0.1:8087/). The static site and LAN relay keep guest play available.
 
 Choose **Lap times → World leaderboard** to compare the same car, track, weather and settings, including traction control. Personal laps remain flexible. World laps require tarmac on paved circuits or the actual dirt or snow road on stages, no contact with kerbs, walls, vehicles or solid obstacles, and unchanged settings. Times are client-reported. See [account setup, privacy and integrity limits](ONLINE.md).
 

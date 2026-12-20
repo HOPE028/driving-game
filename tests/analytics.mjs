@@ -112,6 +112,11 @@ export async function analyticsTest(page) {
   await page.click('#skipWheel')
   await page.click('#driverButton')
   assert.equal(await page.isVisible('#loginPassword'), false)
+  assert.equal(await page.getAttribute('#profilePanel .onlineRoute a','href'),
+    'https://velocity-records.yaypasha.workers.dev/#profile')
+  assert.ok(await page.isVisible('#profilePanel .onlineRoute a'))
+  assert.equal(await page.getAttribute('#worldPanel .onlineRoute a','href'),
+    'https://velocity-records.yaypasha.workers.dev/#world')
   await page.fill('#profileName','LocalTrackProbe')
   await page.click('#saveDriver')
   await page.waitForSelector('#driverLabel:has-text("LocalTrackProbe")')

@@ -1586,7 +1586,13 @@ async function init(){
   requestAnimationFrame(frame)
 }
 function openInvitation(){
-  if(mode==='garage'&&!menu.open&&location.hash.startsWith('#race='))action('lobby')
+  if(mode!=='garage'||menu.open)return
+  if(location.hash.startsWith('#race='))return action('lobby')
+  if(records.enabled&&['#profile','#world'].includes(location.hash)){
+    const destination=location.hash.slice(1)
+    history.replaceState(history.state,'',location.pathname+location.search)
+    openPanel(destination)
+  }
 }
 init().catch(e=>{
   console.error(e)
