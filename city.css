@@ -1,0 +1,57 @@
+#city{
+  flex:none;white-space:nowrap;height:clamp(56px,7.8vh,94px);padding-inline:1.65vw;
+  background:#112b3891;border:1px solid #98e1ff80;border-radius:3px;
+  font-size:clamp(15px,1.16vw,24px);font-weight:650
+}
+#city svg{width:1.4em;height:1.4em;color:#7de5ee}
+#city:hover{background:#42d8ff24;border-color:#7de5ee}
+#hud:not(.touring) :is(#cityHud,#cityMap),#hud.touring :is(#lapHud,#tips,#mapbox .map,.distance){display:none}
+#cityHud .lap{font-size:clamp(15px,1.25vw,22px);font-weight:700}
+#cityHud i{background:#69f2ff;box-shadow:.35em 0 #69f2ff}
+#trip{margin:4px 0 9px;font-weight:650;font-size:clamp(20px,1.8vw,36px);font-style:italic}
+#nextSignal{
+  display:flex;align-items:center;gap:8px;background:#0a1429db;border-radius:4px;padding:8px 11px;
+  font-size:13px;font-weight:650;width:fit-content;white-space:nowrap
+}
+#nextSignal::before{content:"";width:10px;height:10px;border-radius:50%;background:currentColor;color:#ff4e57;box-shadow:0 0 9px currentColor}
+#nextSignal[data-light=Green]::before{color:#41ffbe}
+#cityMap{
+  display:block;width:clamp(132px,min(17vw,27vh),275px);height:auto;
+  border-radius:9px;border:1px solid #ffffff52;background:#101e32da;box-shadow:0 4px 20px #0003;margin-bottom:8px
+}
+@media(max-width:1800px){
+  #city{gap:7px;padding-inline:12px}
+}
+@media(max-width:1420px){
+  footer:has(#city) #chooseTrack .map{display:none}
+  #orbitHint{left:55%}
+}
+@media(max-width:1250px){
+  #orbitHint{display:none}
+  footer:has(#city) :is(#weather span,#lobbyText){display:none}
+  #city{font-size:14px}
+}
+@media(max-width:1030px){
+  footer:has(#city) :is(#city,#multiplayer,#drift,#aiRace){padding-inline:8px}
+  footer:has(#city) :is(#drift svg,#aiRace svg,#city svg){display:none}
+}
+@media(max-width:840px){
+  #city span span{display:none}
+}
+@media(max-aspect-ratio:11/10){
+  footer:has(#city){grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+  footer:has(#city) #chooseTrack{grid-column:span 3}
+  #city{height:48px;padding-inline:4px;min-width:0}
+}
+@media(max-width:690px){
+  footer:has(#city) :is(#city,#multiplayer,#drift,#aiRace,#drive){padding-inline:4px;font-size:13px}
+  footer:has(#city) #drive{min-width:0}
+}
+@media(max-height:550px) and (orientation:landscape){
+  #city{height:40px}
+  #cityMap{width:min(132px,35vh)}
+}
+@media(max-width:550px) and (orientation:portrait){
+  #cityHud{top:calc(var(--base) + 52px)}
+  #cityMap{width:min(33vw,132px)}
+}

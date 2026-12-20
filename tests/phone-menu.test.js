@@ -5,6 +5,8 @@ import { CARS, garageCars } from '../cars.js'
 import { PhoneMenu } from '../phone-menu.js'
 import { paths } from '../wheel-menu.js'
 import { menuAction } from '../wheel-protocol.js'
+import { drawDash } from '../wheel-dash.js'
+import { cityCourse } from '../tracks.js'
 
 const tick = () => new Promise(resolve => setImmediate(resolve))
 // A garage whose cars finish loading when the test says so.
@@ -145,9 +147,39 @@ test('a full lobby fits the backup relay', () => {
   assert.ok(JSON.stringify(sent[0]).length < 2000)
 })
 
-test('drift and joining skip the track', () => {
+test('city touring, drift and joining skip the track', () => {
   assert.ok(paths.solo.includes('track') && paths.ai.includes('track') && paths.create.includes('track'))
   assert.ok(!paths.drift.includes('track') && !paths.join.includes('track'))
+  assert.deepEqual(paths.city, ['mode', 'car', 'race'])
+  assert.equal(menuAction({ do: 'track', value: 'city' }), null)
+  assert.equal(menuAction({ do: 'lookTrack', value: 'city' }), null)
+})
+
+test('city touring waits for the selected car and keeps the garage circuit', async () => {
+  const { game, log, pick, loaded } = garage()
+  pick('car', 's13')
+  pick('go', ['city', 's13'])
+  assert.deepEqual(log, ['load s13'])
+  await loaded()
+  assert.deepEqual(log, ['load s13', 'go city'])
+  assert.equal(game.now.track, 'tsukuba')
+})
+
+test('the phone dash shows the trip from rest and restores lap fields on return to racing', () => {
+  const labels = []
+  const context = {
+    clearRect() { labels.length = 0 }, fillText(text) { labels.push(text) },
+    measureText(text) { return { width: String(text).length * 8 } },
+    beginPath() {}, roundRect() {}, fill() {}, fillRect() {}
+  }
+  const draw = run => drawDash(context, { w: 500, h: 350 }, { spec: CARS[0], gear: 1, speed: 0, run })
+  for (const [trip, distance] of [[0, '0 m'], [936, '936 m'], [1780, '1.78 km']]) {
+    draw({ trip })
+    assert.ok(labels.includes('Trip') && labels.includes(distance) && labels.includes(cityCourse.name))
+    assert.ok(!labels.includes('Lap time') && !labels.includes('Lap') && !labels.includes('Best'))
+  }
+  draw({ lap: 1, time: 1200 })
+  assert.ok(labels.includes('Lap time') && !labels.includes('Trip'))
 })
 
 test('every car has a small phone copy that keeps its credit', () => {

@@ -9,7 +9,7 @@ export function rearView(){
   return {target,
     invalidate(){lastYaw=Infinity;elapsed=1},
     update(renderer,world,view,car,dt,cockpit){
-      const city=world.track?.mapDetail==='max'
+      const city=world.track?.mapDetail==='max'&&!world.track.tour
       // The full city has its own complete reflection probe for paint.
       if(city&&!cockpit)return
       const far=city?world.camera.far:1100
@@ -23,7 +23,7 @@ export function rearView(){
       }
       elapsed+=dt
       const interval=cockpit?(world.economy?.09:city?(level?.055:.035):.064):(world.economy?.16:.11)
-      if(elapsed<interval||!world.rival&&Math.abs(car.x-lastX)+Math.abs(car.z-lastZ)+Math.abs(car.yaw-lastYaw)<.002)return
+      if(elapsed<interval||!world.rival&&!world.track?.tour&&Math.abs(car.x-lastX)+Math.abs(car.z-lastZ)+Math.abs(car.yaw-lastYaw)<.002)return
       if(quality?.secondary&&elapsed<interval+.023)return
       if(quality)quality.secondary=true
       elapsed=0;lastX=car.x;lastZ=car.z;lastYaw=car.yaw

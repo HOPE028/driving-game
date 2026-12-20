@@ -21,7 +21,7 @@ import {downloadSilviaCabin} from './silvia-loading.js'
 import {showroom} from './showroom.js'
 import {createWorld,Driving} from './driving.js'
 import {setupTracks,displayTrack,focusTrack,previewTrack} from './track-menu.js'
-import {trackInfo,driftCourse} from './tracks.js'
+import {trackInfo,driftCourse,cityCourse} from './tracks.js'
 import {Race} from './race.js'
 import {defaultLaps,validLaps,lapTime,bestRecording} from './session.js'
 import {replayControls} from './replay-controls.js'
@@ -199,6 +199,7 @@ const phoneMenu=new PhoneMenu({
   },
   async go(kind,code){
     closeAll()
+    if(kind==='city')return startCity()
     if(kind==='drift')return startDrift()
     if(kind==='ai'){
       ;[prefs.aiDifficulty,prefs.aiLaps,prefs.aiContact]=this.describe().ai
@@ -570,6 +571,30 @@ function showCar(){
   studio.scene.add(view.root,studioShadow)
   renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=studioExposure
 }
+async function startCity(){
+  setMode('loading')
+  el('loadError').hidden=true
+  previewTrack(cityCourse.id)
+  label('mapLoadingDetail',prefs.mapDetail==='max'?'Max Max Max':'Performance')
+  el('mapLoading').hidden=false
+  loadingStatus('Preparing city traffic')
+  try{
+    const {loadCity}=await import('./city-world.js')
+    const build=await loadCity()
+    loadingStatus('Building '+cityCourse.name)
+    await paintLoading()
+    changeTrack(cityCourse.id,prefs.mapDetail==='max',build)
+    start()
+  }catch(error){
+    console.error('City tour unavailable',error)
+    el('loadError').dataset.source='map'
+    label('loadError','Could not load the city. Check your connection and try again.')
+    el('loadError').hidden=false
+    garage()
+  }finally{
+    el('mapLoading').hidden=true
+  }
+}
 async function startDrift(){
   setMode('loading')
   const map=await loadMap(driftCourse.id,prefs.mapDetail)
@@ -598,7 +623,7 @@ function driftTip(){
     : launch+'. Steer the other way to catch the slide.')
 }
 function syncDrivingLine(){
-  const enabled=mode==='drive'&&prefs.drivingLine===true&&!game.trial.drift
+  const enabled=mode==='drive'&&prefs.drivingLine===true&&!game.trial.drift&&!game.trial.touring
   if(enabled&&drivingLine?.matches(game))return
   drivingLine?.dispose()
   drivingLine=enabled ? new DrivingLine(game) : null
@@ -610,6 +635,8 @@ function start(duelRain,raceLaps,difficulty){
   game.start(typeof duelRain==='boolean'?{...prefs,duel:true,aiRace:!!difficulty,raceLaps,rain:duelRain,ghost:false}:prefs)
   if(difficulty)ai=new AIRace(game,difficulty,prefs.aiContact===true)
   hudPanel.classList.toggle('practice',!!game.trial.drift)
+  hudPanel.classList.toggle('touring',game.trial.touring)
+  if(game.trial.touring)el('startCue').hidden=true
   if(game.trial.drift){
     el('startCue').hidden=true
     driftTip()
@@ -716,8 +743,8 @@ function openPanel(id,condition){
   if(id==='times')showTimes(condition??(mode==='garage'?'all':game.car.wetness?'wet':'dry'))
   if(id==='pause'){
     const ready=!!(game.trial.lastRecording||game.trial.canReplay)
-    el('pausePanel').querySelector('[data-open="times"]').hidden=!!game.trial.drift
-    el('watchReplay').hidden=!!ai
+    el('pausePanel').querySelector('[data-open="times"]').hidden=!!game.trial.drift||game.trial.touring
+    el('watchReplay').hidden=!!ai||game.trial.touring
     el('watchReplay').disabled=!ready
     el('watchReplay').title=ready?'Watch this run':game.trial.drift?'Drive to begin recording':'Cross the start line to begin recording'
   }
@@ -729,6 +756,7 @@ function openPanel(id,condition){
   if(id==='settings'){
     el('settingsContent').scrollTop=0
     el('mapDetail').disabled=mode!=='garage'
+    for(const setting of ['drivingLine','ghost','showPace'])el(setting).disabled=game.trial.touring
   }
   if(id==='tracks')focusTrack()
   else if(id==='detail')menu.querySelector('[data-detail][aria-pressed=true]').focus()
@@ -765,6 +793,7 @@ function action(name,event){
     return
   }
   if(mode==='garage'){
+    if(name==='city')return startCity()
     if(name==='drift')return startDrift()
     if(name==='ai')start(prefs.rain,prefs.aiLaps,prefs.aiDifficulty)
     if(name==='lobby')openLobby()
@@ -863,8 +892,8 @@ async function loadMap(id,detail,show=true){
 function openLobby(){
   race.net.open({track:prefs.track,car:game.car.spec.id,paint:prefs.paint,rain:prefs.rain})
 }
-function changeTrack(id,map){
-  if(game.changeTrack(id,map))displayTrack(world.track)
+function changeTrack(id,map,build){
+  if(game.changeTrack(id,map,build))displayTrack(world.track)
   syncMapDetail()
 }
 async function visitTrack(id){
@@ -1236,7 +1265,8 @@ function phoneState(){
   phoneKerb=0
   if(mode!=='drive')return packet
   const t=game.trial
-  if(t.drift)packet.run={chain:Math.floor(t.drift.chain),best:Math.floor(t.drift.best),donuts:t.drift.donuts}
+  if(t.touring)packet.run={trip:Math.floor(t.distance)}
+  else if(t.drift)packet.run={chain:Math.floor(t.drift.chain),best:Math.floor(t.drift.best),donuts:t.drift.donuts}
   else{
     const driver=ai?.field.local??race.local
     const gap=t.duel||t.invalid||t.wrong||t.approachTicks!==null?null:t.pace?.gap(t.distance,t.elapsed)
@@ -1304,7 +1334,8 @@ function driftHud(c,t){
 }
 function hud(now){
   const {car:c,trial:t}=game
-  if(t.drift)driftHud(c,t)
+  if(t.touring)world.track.updateHud(c,t.distance)
+  else if(t.drift)driftHud(c,t)
   else lapHud(t,now)
   label('speed',Math.round(c.speed*3.6))
   const gear=el('gearNum'),number=c.gear<0?'R':String(c.gear)

@@ -1,5 +1,5 @@
 import {CanvasTexture,SRGBColorSpace} from 'three'
-import {driftCourse,formatLength,trackInfo,mapStart} from './tracks.js'
+import {cityCourse,driftCourse,formatLength,trackInfo,mapStart,navigationPath} from './tracks.js'
 
 // Both Corsa layouts sweep through 10,000 rpm. The SVJ has a notched
 // segmented ribbon and ALA diagram, the LPI a continuous scale and boost bar.
@@ -180,8 +180,9 @@ export function navigationTexture(spec){
   let id,next=0,scale,ox,oy
   function route(track){
     id=track.id
-    const info=id===driftCourse.id?driftCourse:trackInfo(id)
-    const xs=track.centerline.map(p=>-p.z),ys=track.centerline.map(p=>p.x)
+    const info=track.roads?cityCourse:id===driftCourse.id?driftCourse:trackInfo(id)
+    const points=track.nodes??track.centerline
+    const xs=points.map(p=>-p.z),ys=points.map(p=>p.x)
     // Leave room for the full width of the drift pad and its driver marker.
     const pad=id===driftCourse.id?track.centerline[0].halfWidth:0
     const left=Math.min(...xs),top=Math.min(...ys)-pad
@@ -189,16 +190,14 @@ export function navigationTexture(spec){
     scale=Math.min((portrait?212:128)/dx,(portrait?170:70)/dy)
     ox=(portrait?130:85)-dx*scale/2-left*scale
     oy=(portrait?112:52)-dy*scale/2-top*scale
-    const path=new Path2D()
-    for(let i=0;i<xs.length;i++)path.lineTo(ox+xs[i]*scale,oy+ys[i]*scale)
-    path.closePath()
+    const path=navigationPath(track,p=>[ox-p.z*scale,oy+p.x*scale])
 
     base.fillStyle='#06111d';base.fillRect(0,0,w,h)
     base.fillStyle='#142a3d'
     for(let x=0;x<w;x+=22)base.fillRect(x,0,1,h)
     for(let y=0;y<h;y+=22)base.fillRect(0,y,w,1)
-    base.strokeStyle='#125370';base.lineWidth=portrait?13:8;base.stroke(path)
-    base.strokeStyle='#92e8ff';base.lineWidth=portrait?6:4;base.stroke(path)
+    base.strokeStyle='#125370';base.lineWidth=track.roads?4:portrait?13:8;base.stroke(path)
+    base.strokeStyle='#92e8ff';base.lineWidth=track.roads?1.6:portrait?6:4;base.stroke(path)
     if(pad){
       base.beginPath();base.arc(ox,oy,pad*scale,0,Math.PI*2)
       base.fillStyle='#125370';base.fill();base.lineWidth=2;base.stroke()
@@ -213,7 +212,7 @@ export function navigationTexture(spec){
     else base.fillRect(170,0,w-170,h)
     const x=portrait?130:242
     label(base,info.short.toUpperCase(),x,portrait?256:39,portrait?26:21)
-    label(base,formatLength(track.length),x,portrait?294:70,portrait?21:17,'#8cc4dc',false)
+    label(base,track.roads?info.layout:formatLength(track.length),x,portrait?294:70,portrait?21:17,'#8cc4dc',false)
   }
   function update(car,track){
     if(!track)return

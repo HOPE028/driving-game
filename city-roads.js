@@ -1,0 +1,127 @@
+import {DataTexture,SRGBColorSpace} from './vendor/three.core.min.js'
+import {Batch} from './scenery.js'
+import {city} from './city-layout.js'
+import {green,signalised,stopLine} from './city-traffic.js'
+import {routeSign} from './city-art.js'
+
+const white=0xf7f3e7,amber=0xf7a234,steel=0x777f87
+const sides=[-1,1]
+
+// One texel per lamp. Even the opposing approaches at a junction read
+// the same three texels. Repaint only on a change of phase.
+function signals(b){
+  const data=new Uint8Array(3*2*city.nodes.length*4)
+  const map=new DataTexture(data,3,2*city.nodes.length)
+  map.colorSpace=SRGBColorSpace
+  b.signals=new Batch('City · traffic lights',map,{
+    onBeforeCompile(shader){
+      shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
+        vec2 led=fract(vMapUv)*2.-1.;
+        float r=dot(led,led);
+        if(r>1.)discard;
+        vec2 address=(floor(vMapUv)+.5)/vec2(textureSize(map,0));
+        vec3 lamp=texture2D(map,address).rgb;
+        diffuseColor.rgb=lamp*(1.55-.84*r)+vec3(.028)*smoothstep(.7,.93,r);
+      `)
+    }
+  })
+  const states=[]
+  return time=>{
+    let changed=false
+    for(const node of city.nodes)for(const axis of ['x','z']){
+      const i=node.id*2+(axis==='z'?1:0)
+      const go=green(node,axis,time)
+      if(states[i]===go)continue
+      states[i]=go
+      data.set(go?[20,255,186,255,52,45,37,255,57,36,38,255]:
+        [24,46,46,255,52,45,37,255,255,43,21,255],i*12)
+      changed=true
+    }
+    if(changed)map.needsUpdate=true
+  }
+}
+
+function crossing(b,p,node,axis){
+  const {box,wall,strip}=p
+  for(let j=-7.5;j<8;j++){
+    strip(b.paint,j,-10.4,.54,3.44,.006,white)
+  }
+  strip(b.paint,-4,-stopLine,7.52,.43,.006,white)
+  for(const side of sides){
+    strip(b.paint,side*8.52,-10.4,.6,3.44,.158,0xf3be41)
+  }
+  // Japanese horizontal heads face inbound drivers from the far curb.
+  // Each approach has its own pole at the left corner of the crossing.
+  box(-9,3.15,9,.19,6.3,.19,steel)
+  box(-9,.7,9,.28,1.4,.28,0x585c5a)
+  box(-6.6,5.91,9,5,.13,.13,steel)
+  box(-4.25,5.63,9,.11,.56,.12,steel)
+  box(-4.25,5.34,9,1.68,.65,.33,0xced2cd)
+  box(-4.25,5.35,8.814,1.58,.56,.07,0x1c2631)
+  box(-4.25,5.65,8.79,1.68,.054,.45,0x3b4344)
+  const row=node.id*2+(axis==='z'?1:0)
+  for(let i=0;i<3;i++){
+    const x=-4.75+i*.5
+    wall(b.signals,x,5.35,8.77,.44,.44,[i+.01,row+.01,i+.99,row+.99])
+  }
+  box(-7,5.3,9,2.94,1.13,.16,0x8898a5)
+  wall(b.city,-7,5.3,8.91,2.88,1.09,routeSign(node,axis))
+}
+
+function arrow(p,b,lane,straight,turn){
+  const {strip,at}=p
+  const y=.007,t=-22
+  const fill=(a,c,d,e=d)=>b.paint.quad(a,c,d,e,white)
+  strip(b.paint,lane,t-.87,.18,2.26,y,white)
+  if(straight){
+    strip(b.paint,lane,t+.56,.18,1.18,y,white)
+    fill(at(lane-.5,y,t+.82),at(lane+.5,y,t+.82),at(lane,y,t+2.25))
+  }
+  if(turn){
+    const q=(x,z)=>at(lane+x*turn,y,t+z)
+    fill(q(-.09,.15),q(.09,-.19),q(.91,.29),q(.8,.5))
+    fill(q(.48,.6),q(.84,-.04),q(1.38,.72))
+  }
+}
+
+export function cityRoads(b,frame){
+  const light=signals(b)
+  const links=city.nodes.map(()=>[])
+  const half=city.halfWidth
+  for(const {a,b:end} of city.roads){
+    const dx=end.x-a.x,dz=end.z-a.z
+    const length=Math.hypot(dx,dz)
+    const fx=dx/length,fz=dz/length
+    const {strip}=frame(a.x,a.z,-fz,fx)
+    const span=length-2*half
+    links[a.id].push([fx,fz])
+    links[end.id].push([-fx,-fz])
+    strip(b.road,0,length/2,2*half,span,0,0xf6f5ff,[0,0,1,span/15])
+    for(const side of sides){
+      strip(b.paint,side*7.54,length/2,.145,span,.005,white)
+      strip(b.paint,side*7.9,length/2,.19,span,.004,0x8d8b87)
+      strip(b.rubber,side*4,length/2,7.6,span,.002,0xffffff,[0,0,1,span/48])
+      for(let d=17;d<length-16;d+=8){
+        strip(b.paint,side*4,d,.145,3.8,.005,white)
+      }
+    }
+    strip(b.paint,0,length/2,.2,length-2*stopLine,.005,amber)
+  }
+  for(const node of city.nodes){
+    const roads=links[node.id]
+    const ground=frame(node.x,node.z,1,0)
+    ground.strip(b.road,0,0,2*half,2*half,0,0xf6f5ff)
+    for(const [dx,dz] of roads){
+      const p=frame(node.x,node.z,dz,-dx)
+      if(signalised(node)){
+        crossing(b,p,node,dx?'x':'z')
+        const has=(x,z)=>roads.some(([a,c])=>a===x&&c===z)
+        const straight=has(-dx,-dz)
+        arrow(p,b,-2,straight,has(dz,-dx)?1:0)
+        arrow(p,b,-6,straight,has(-dz,dx)?-1:0)
+      }
+    }
+  }
+  light(0)
+  return light
+}
