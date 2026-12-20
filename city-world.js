@@ -45,7 +45,7 @@ export async function loadCity(){
       prior.call(this,renderer,active,camera,...rest)
     }
     return {...city,tour,mapDetail:max?'max':'performance',sunDirection:sunDirection(id),
-      shadowGround:streets.shadowGround,occluders:streets.occluders,
+      shadowGround:streets.shadowGround,occluders:streets.occluders,reflected:streets.reflected,
       clipCamera:(car,eye)=>streets.props.clipCamera(car,eye),
       setWet:streets.setWet,economy:streets.economy,setRearLights:streets.setRearLights,
       updateCity(car,fraction,tier,low){

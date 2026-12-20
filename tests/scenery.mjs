@@ -37,7 +37,7 @@ async function checkVehiclePrograms(page){
 // Fresh Playwright page at the default garage. Retain the four original
 // vertices per quad only for this test. Both versions share the same
 // textures, lighting and frozen camera, including the rear and wet views.
-export async function sceneryTest(page,{max}={}){
+export async function sceneryTest(page,{max,city=false}={}){
   await page.waitForSelector('#drive',{timeout:60000})
   await page.evaluate(async()=>{
     const {Batch}=await import('./scenery.js')
@@ -71,7 +71,7 @@ export async function sceneryTest(page,{max}={}){
     }
   })
   if(max){
-    if(max==='drift')await page.click('#chooseDetail')
+    if(city||max==='drift')await page.click('#chooseDetail')
     else{
       await page.click('#chooseTrack')
       await page.click('[data-circuit="'+max+'"]')
@@ -90,18 +90,19 @@ export async function sceneryTest(page,{max}={}){
       return step.apply(this,args)
     }
   })
-  await page.click(max==='drift'?'#drift':'#drive')
+  await page.click(city?'#city':max==='drift'?'#drift':'#drive')
   await page.waitForFunction(()=>window.sceneryGame)
   if(max==='tsukuba')await checkVehiclePrograms(page)
   if(max==='drift')await page.waitForSelector('#driftHint',{timeout:60000})
   const results=[]
   // Rebuild the initial garage layout too, after installing the reference.
-  const courses=max?[max]:['drift',...tracks.map(t=>t.id)]
+  const courses=city?['city']:max?[max]:['drift',...tracks.map(t=>t.id)]
   for(const id of courses){
     const result=await page.evaluate(id=>{
       const game=window.sceneryGame
       // Load each Max layout in the garage. Calling changeTrack without
       // the optional map would swap it for Performance.
+      if(id==='city'&&!game.world.track.tour)throw Error('City tour did not start')
       if(game.world.track.id!==id)game.changeTrack(id)
       const {world,car,trial}=game,{renderer,track,camera,rear}=world
       const prefs=JSON.parse(localStorage.getItem('apex.prefs.2'))
@@ -109,6 +110,9 @@ export async function sceneryTest(page,{max}={}){
       const {render}=renderer,autoReset=info.autoReset
       const pairs=window.sceneryPairs
       const entireGrove={planes:[],intersectsSphere:()=>true}
+      // Hikari has a full-size canvas, a standard rear camera and
+      // detailed wet asphalt. It has no track-specific post or sun atlas.
+      const atlas=track.mapDetail==='max'&&!track.tour
       let full,water,mirrored,time=10000
       Object.defineProperty(performance,'now',{configurable:true,value:()=>time})
       info.autoReset=false
@@ -142,7 +146,7 @@ export async function sceneryTest(page,{max}={}){
         const before=scene.onBeforeRender
         if(scene===track.reflected)water=renderer.getRenderTarget()
         if(renderer.getRenderTarget()===rear.target)mirrored=true
-        if(scene===world.scene&&cam===camera&&track.mapDetail==='max'){
+        if(scene===world.scene&&cam===camera&&atlas){
           const frame=renderer.getRenderTarget()
           const w=gl.drawingBufferWidth,h=gl.drawingBufferHeight
           const samples=Math.min(w*h>4800000?2:4,renderer.capabilities.maxSamples)
@@ -178,12 +182,12 @@ export async function sceneryTest(page,{max}={}){
         // Force a fresh rear view for every comparison, even in chase.
         rear.update(renderer,world,game.view,game.pose.car,0,game.cockpit||track.mapDetail==='max')
         if(!mirrored)throw Error('Missing rear view at '+id)
-        if(track.mapDetail==='max'&&(rear.target.width!==768||rear.target.height!==432))
-          throw Error('Unexpected Max rear-view resolution at '+id)
+        if(rear.target.width!==(atlas?768:384)||rear.target.height!==(atlas?432:216))
+          throw Error('Unexpected rear-view resolution at '+id)
         time+=50
         game.render(camera)
         const images=[renderer.domElement,rear.target]
-        if(rain&&!track.surface){
+        if(rain&&(!track.surface||track.tour)){
           if(!water)throw Error('Missing wet-road reflection')
           if(track.mapDetail==='max'&&(water.width!==1024||water.height!==576))
             throw Error('Unexpected Max reflection resolution at '+id)
@@ -211,14 +215,28 @@ export async function sceneryTest(page,{max}={}){
         result[key]=size
       }
       try{
-        for(const [angle,fraction,rain] of [
+        const views=[
           ['chase',0,false],['cockpit',.27,true],['high',.51,true],['hood',.89,false],
           ['high',.045,false],['chase',.985,true],['hood',.789,true],['cockpit',.093,false],
           ['chase',.333,false],['cockpit',.67,true],['high',.823,true],['hood',.535,false],
-        ]){
+        ]
+        if(track.tour){
+          for(const [i,route] of track.routes.entries()){
+            views.push([i%2?'cockpit':'chase',.5,i%2===0,route])
+          }
+        }
+        for(const [angle,fraction,rain,route] of views){
           game.start({...prefs,camera:angle,rain},{warmup:true})
-          const p=track.sample(track.length*fraction)
-          car.reset(p.x,p.z,p.yaw)
+          if(track.tour){
+            // City tour has no lap distance. Spread views across avenues
+            // and face along each road with its traffic still in place.
+            const i=Math.floor((route?.length??track.roads.length)*fraction)
+            const {a,b}=route?{a:route[i-1],b:route[i]}:track.roads[i]
+            car.reset((a.x+b.x)/2,(a.z+b.z)/2,Math.atan2(a.x-b.x,a.z-b.z))
+          }else{
+            const p=track.sample(track.length*fraction)
+            car.reset(p.x,p.z,p.yaw)
+          }
           trial.road=track.locate(car.x,car.z)
           trial.sampleTires()
           game.ride.followYaw=car.yaw
@@ -227,7 +245,7 @@ export async function sceneryTest(page,{max}={}){
           // A teleport changes the camera at the end of the first step.
           // Select the plants surrounding the new eye before comparing.
           if(track.streets?.selectTrees)game.step(0,{})
-          if(track.mapDetail==='max'){
+          if(atlas){
             const {cityDepth,streetDepth}=world.scene.userData.sunAtlas.sun
             const limit=renderer.capabilities.maxTextureSize
             const city=rain&&id!=='monaco'?768:Math.min(4096,limit)
@@ -247,7 +265,7 @@ export async function sceneryTest(page,{max}={}){
           for(let i=0;i<a.images.length;i++){
             const left=a.images[i],right=b.images[i]
             if(!left.every((value,j)=>value===right[j]))
-              throw Error(id+' '+angle+' at '+fraction+' changed pixels in pass '+i)
+              throw Error((route?.name??id)+' '+angle+' at '+fraction+' changed pixels in pass '+i)
             result.pixels+=left.length/4
             result.images++
           }

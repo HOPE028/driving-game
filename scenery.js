@@ -5,7 +5,9 @@ import { asphaltPixels, fieldPixels, fieldSize, fieldSpan, heightSpan, roadSize 
 // often alternate between a few colors or UVs at the same position.
 // Verify every attribute before sharing a vertex across two quads.
 const buckets=8192,ways=4;
-function pack({pos,col,uv,mat,shaderInputs,parts}) {
+function pack(batch) {
+  const {pos,tints:col,coords:uv,mat,shaderInputs,parts,perCorner}=batch;
+  const rgb=i=>3*(perCorner?i:i>>2);
   const hook=Object.hasOwn(mat,'onBeforeCompile');
   const custom=!!shaderInputs || hook;
   // Preserve the full vertical coordinate for the lighting test, including
@@ -14,6 +16,9 @@ function pack({pos,col,uv,mat,shaderInputs,parts}) {
   const plain=!parts&&!mat.map&&!hook&&!mat.userData.vertexMotion;
   const height=plain&&shaderInputs==='height';
   const textured=mat.map || (custom&&!(plain&&shaderInputs==='world'));
+  // Rectangle corners read (u,v), (U,v), (U,V), (u,V).
+  const u=i=>uv[perCorner?2*i:(i&~3)+rectU[i&3]];
+  const v=i=>uv[perCorner?2*i+1:(i&~3)+rectV[i&3]];
   if(!textured&&custom)mat.defaultAttributeValues={uv:[0,0]};
   const tinted=custom || col.some(v=>v!==1);
   // Preserve blend rounding on translucent strips and leave arbitrary
@@ -31,8 +36,8 @@ function pack({pos,col,uv,mat,shaderInputs,parts}) {
       const j=lookup[n]-1;
       if(j<0)break;
       if(parts&&parts.ids[i]!==parts.ids[j])continue;
-      if(!same3(pos,k,j*3) || (tinted && !same3(col,k,j*3)))continue;
-      if(textured && ((!height&&uv[2*i]!==uv[2*j]) || uv[2*i+1]!==uv[2*j+1]))continue;
+      if(!same3(pos,k,j*3) || (tinted && !same3(col,rgb(i),rgb(j))))continue;
+      if(textured && ((!height&&u(i)!==u(j)) || v(i)!==v(j)))continue;
       remap[i]=remap[j];
       continue vertex;
     }
@@ -58,9 +63,12 @@ function pack({pos,col,uv,mat,shaderInputs,parts}) {
     const k=i*3;
     position.setXYZ(j,pos[k],pos[k+1],pos[k+2]);
     if(part)part.setX(j,parts.ids[i]);
-    if(color)color.setXYZ(j,col[k],col[k+1],col[k+2]);
-    if(height)tex.setX(j,uv[2*i+1]);
-    else if(tex)tex.setXY(j,uv[2*i],uv[2*i+1]);
+    if(color){
+      const t=rgb(i);
+      color.setXYZ(j,col[t],col[t+1],col[t+2]);
+    }
+    if(height)tex.setX(j,v(i));
+    else if(tex)tex.setXY(j,u(i),v(i));
     j++;
   }
   mat.vertexColors=tinted;
@@ -191,31 +199,72 @@ export class Batch {
   constructor(name, map=null, options={}) {
     this.name = name;
     this.pos = [];
-    this.col = [];
-    this.uv = [];
-    this.idx = [];
+    this.tints = [];
+    this.coords = [];
+    this.perCorner = false;
+    this.indices = null;
     this.mat = new THREE.MeshBasicMaterial({
       vertexColors:true, side:THREE.DoubleSide, map, ...options,
     });
     this.mat.forceSinglePass = true;
   }
 
+  // Most batches only need one tint and one UV rectangle per quad.
+  // Expand lazily for builders that author individual corners (e.g.
+  // terrain normals and road lighting). Keep later quads editable too.
+  get col() {this.expandCorners();return this.tints;}
+  get uv() {this.expandCorners();return this.coords;}
+
+  expandCorners() {
+    if(this.perCorner)return;
+    this.perCorner=true;
+    const {tints,coords}=this;
+    this.tints=[];
+    this.coords=[];
+    for(let t=0,i=0;i<coords.length;t+=3,i+=4){
+      this.addCorners(tints[t],tints[t+1],tints[t+2],coords[i],coords[i+1],coords[i+2],coords[i+3]);
+    }
+  }
+
+  addCorners(r,g,b,u,v,U,V) {
+    for(let k=0;k<4;k++)this.tints.push(r,g,b);
+    this.coords.push(u,v,U,v,U,V,u,V);
+  }
+
+  // Only surfaces used by the ground shadow lookup need explicit
+  // triangles before finish(). Other batches go directly to the tiles.
+  get idx() {
+    if(!this.indices){
+      this.indices=[];
+      for(let i=0;i<this.pos.length/3;i+=4)this.indices.push(i,i+1,i+2,i,i+2,i+3);
+    }
+    return this.indices;
+  }
+
   quad(a,b,c,d, tint=0xffffff, uv=[0,0,1,1], intensity=1) {
     const i = this.pos.length/3;
     const [u,v,U,V] = uv;
-    this.pos.push(...a,...b,...c,...d);
-    this.uv.push(u,v,U,v,U,V,u,V);
+    // Append the four triples directly. Spreading multiple triples
+    // here used to allocate a temporary list for every face.
+    this.pos.push(a[0],a[1],a[2],b[0],b[1],b[2],c[0],c[1],c[2],d[0],d[1],d[2]);
     shade.setHex(tint).multiplyScalar(intensity);
-    for(let k=0;k<4;k++) this.col.push(shade.r,shade.g,shade.b);
-    this.idx.push(i,i+1,i+2,i,i+2,i+3);
+    if(this.perCorner)this.addCorners(shade.r,shade.g,shade.b,u,v,U,V);
+    else{
+      this.tints.push(shade.r,shade.g,shade.b);
+      this.coords.push(u,v,U,V);
+    }
+    if(this.indices)this.indices.push(i,i+1,i+2,i,i+2,i+3);
   }
 
   finish(scene, tiled=false, tileSize=440) {
-    if (!this.idx.length) return;
+    if (!this.pos.length || this.indices?.length===0) return;
     const mesh=this.buildMeshes(scene,pack(this),tiled,tileSize);
     // Animated scenery can retain references to the batch through its
     // callbacks. Keep the packed attributes and release the build arrays.
-    this.pos.length=this.col.length=this.uv.length=this.idx.length=0;
+    this.pos.length=this.tints.length=this.coords.length=0;
+    if(this.indices)this.indices.length=0;
+    this.indices=null;
+    this.perCorner=false;
     this.parts=null;
     return mesh;
   }
@@ -237,25 +286,51 @@ export class Batch {
       (root??scene).add(mesh);
       root??=mesh;
     };
-    if (tiled && this.idx.length>12000) {
-      // Cull distant portions of a long circuit in all three camera passes.
-      // Only the indices are split. Tiles share GPU buffers and material.
-      const cells=new Map(), v=new THREE.Vector3();
-      for(let i=0;i<this.idx.length;i+=6){
-        const first=remap[this.idx[i]];
+    const source=this.indices,length=source?.length??remap.length/4*6,faces=length/6;
+    const vertex=(q,j)=>remap[source?source[6*q+j]:4*q+corners[j]];
+    if (tiled && faces>2000 && Number.isInteger(faces)) {
+      // Tiles share their vertex attributes. Link each tile's faces in
+      // order with one offset per quad, then fill the index buffers directly.
+      const cells=new Map(),next=new Uint32Array(faces),points=pos.array;
+      for(let q=0;q<faces;q++){
+        const first=vertex(q,0);
         const key=Math.floor(pos.getX(first)/tileSize)+128*Math.floor(pos.getZ(first)/tileSize);
-        if(!cells.has(key))cells.set(key,{box:new THREE.Box3(),indices:[]});
-        const {box,indices}=cells.get(key);
-        for(let j=0;j<6;j++){
-          const index=remap[this.idx[i+j]];
-          indices.push(index);
-          box.expandByPoint(v.fromBufferAttribute(pos,index));
-        }
+        let cell=cells.get(key);
+        if(!cell){
+          cell={start:q,end:q,count:0};
+          cells.set(key,cell);
+        }else next[cell.end]=q;
+        cell.end=q;
+        cell.count+=6;
       }
-      for(const {indices,box} of cells.values())meshFor(indices,box);
+      for(const {start,count} of cells.values()){
+        const box=new THREE.Box3(),{min,max}=box;
+        let high=0;
+        let indices=pos.count>65535?new Uint32Array(count):new Uint16Array(count);
+        let q=start;
+        for(let offset=0;offset<count;offset+=6,q=next[q]){
+          for(let j=0;j<6;j++){
+            const index=vertex(q,j);
+            indices[offset+j]=index;
+            high=Math.max(high,index);
+            // Each plain quad repeats the first and third corner.
+            if(!source&&(j===3||j===4))continue;
+            const k=3*index,x=points[k],y=points[k+1],z=points[k+2];
+            min.x=Math.min(min.x,x);min.y=Math.min(min.y,y);min.z=Math.min(min.z,z);
+            max.x=Math.max(max.x,x);max.y=Math.max(max.y,y);max.z=Math.max(max.z,z);
+          }
+        }
+        // 65535 is reserved for primitive restart in a 16-bit draw.
+        if(high<65535&&indices instanceof Uint32Array)indices=new Uint16Array(indices);
+        meshFor(new THREE.BufferAttribute(indices,1),box);
+      }
     } else {
-      const indices=pos.count>65535 ? new Uint32Array(this.idx.length) : new Uint16Array(this.idx.length);
-      for(let i=0;i<indices.length;i++)indices[i]=remap[this.idx[i]];
+      const indices=pos.count>65535 ? new Uint32Array(length) : new Uint16Array(length);
+      if(source){
+        for(let i=0;i<length;i++)indices[i]=remap[source[i]];
+      }else for(let q=0;q<faces;q++){
+        for(let j=0;j<6;j++)indices[6*q+j]=remap[4*q+corners[j]];
+      }
       meshFor(new THREE.BufferAttribute(indices,1));
     }
     return root;
@@ -263,6 +338,7 @@ export class Batch {
 }
 
 const shade = new THREE.Color();
+const corners=[0,1,2,0,2,3],rectU=[0,2,2,0],rectV=[1,1,3,3];
 
 export function randomSequence(seed) {
   return () => {

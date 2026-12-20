@@ -44,6 +44,8 @@ test('a tile larger than 65535 corners keeps wide indices while a small neighbou
   const batch=new Batch('Very dense block',new Texture())
   for(let i=0;i<16385;i++)panel(batch,i,0)
   const mesh=batch.finish(new Scene(),true,16384)
+  assert.ok(mesh.geometry.index.array instanceof Uint32Array)
+  assert.equal(mesh.geometry.index.array.at(-1),65535)
   localIndices(mesh)
   assert.ok(mesh.geometry.index.array instanceof Uint32Array)
   assert.equal(mesh.geometry.index.array.at(-1),65535)
@@ -51,6 +53,33 @@ test('a tile larger than 65535 corners keeps wide indices while a small neighbou
   assert.ok(g.index.array instanceof Uint16Array)
   assert.deepEqual([...g.index.array],[0,1,2,0,2,3])
   assert.equal(g.attributes.position.getX(0),16384)
+})
+
+test('interleaved tiles preserve face order, edited triangles and the bounds of every corner',()=>{
+  const batch=new Batch('Alternating walls')
+  const xs=[81,-28,42]
+  for(let i=0;i<2100;i++)panel(batch,xs[i%3],i/100)
+  // Change the first triangle pair after generating the usual indices.
+  // Its second triangle now extends all the way to the other wall.
+  batch.idx[3]=4
+  batch.idx[4]=6
+  const source=batch.idx.slice(),positions=Float32Array.from(batch.pos)
+  const root=batch.finish(new Scene(),true,40)
+  assert.equal(root.children.length,2)
+  for(const [tile,mesh] of [root,...root.children].entries()){
+    const {index,attributes,boundingSphere}=mesh.geometry
+    assert.ok(index.array instanceof Uint16Array)
+    assert.equal(index.count,700*6)
+    const p=new Vector3(),bounds=new Box3()
+    for(let i=0;i<index.count;i++){
+      const q=Math.floor(i/6)*3+tile,j=source[6*q+i%6]
+      p.fromArray(positions,3*j)
+      bounds.expandByPoint(p)
+      assert.deepEqual(new Vector3().fromBufferAttribute(attributes.position,index.getX(i)),p)
+    }
+    assert.equal(boundingSphere.radius,bounds.getSize(p).length()/2)
+    assert.deepEqual(boundingSphere.center,bounds.getCenter(p))
+  }
 })
 
 test('keep shared buffers when duplicating the boundary costs more than shorter indices save',()=>{
@@ -91,6 +120,66 @@ test('packed scenery shares exact corners but preserves UV and baked color seams
       assert.deepEqual([...actual],a.slice(offset,offset+n).map(Math.fround))
     }
   }
+})
+
+test('compact quads match editable corners across tiled edges, UV seams and repeated tints',()=>{
+  const compact=new Batch('Signs',new Texture()),editable=new Batch('Signs',new Texture())
+  const colors=editable.col,uv=editable.uv,indices=editable.idx
+  for(let i=0;i<2101;i++){
+    const u=i%6?i/4:-7
+    const tint=i%11===0?0x806040:0x90a0b0
+    for(const batch of [compact,editable])panel(batch,i,-4,tint,[u,0,(i+1)/4,1.25])
+  }
+  assert.equal(compact.tints.length,2101*3)
+  assert.equal(compact.coords.length,2101*4)
+  assert.equal(compact.indices,null)
+  const a=compact.finish(new Scene(),true,120)
+  const b=editable.finish(new Scene(),true,120)
+  for(const k of ['position','color','uv']){
+    assert.deepEqual(a.geometry.attributes[k].array,b.geometry.attributes[k].array,k)
+  }
+  assert.ok(a.children.length)
+  assert.deepEqual([a,...a.children].map(m=>m.geometry.index.array),
+    [b,...b.children].map(m=>m.geometry.index.array))
+  for(const array of [colors,uv,indices])assert.equal(array.length,0)
+})
+
+test('explicit indices retain a single triangle or remove a whole face',()=>{
+  const batch=new Batch('Cut panel')
+  panel(batch,0,-4)
+  panel(batch,1,-4)
+  batch.idx.splice(3)
+  const {geometry}=batch.finish(new Scene())
+  assert.deepEqual([...geometry.index.array],[0,1,2])
+  panel(batch,2,-4)
+  batch.idx.length=0
+  assert.equal(batch.finish(new Scene()),undefined)
+})
+
+test('editing a late corner and appending another face preserves the entire batch',()=>{
+  const batch=new Batch('Road',new Texture())
+  panel(batch,0,-4,0xff0000,[-5,2,1,4])
+  panel(batch,1,-4,0x00ff00)
+  const uv=batch.uv,indices=batch.idx
+  uv.splice(-2,2,-3.125,.25)
+  batch.col.fill(.625,-3)
+  panel(batch,2,-4,0x0000ff)
+  assert.deepEqual(indices.slice(-6),[8,9,10,8,10,11])
+  const {geometry:g}=batch.finish(new Scene())
+  const read=(key,j)=>{
+    const a=g.attributes[key],i=g.index.getX(j)*a.itemSize
+    return [...a.array.slice(i,i+a.itemSize)]
+  }
+  assert.deepEqual(read('uv',2),[1,4])
+  assert.deepEqual(read('color',2),[1,0,0])
+  assert.deepEqual(read('uv',11),[-3.125,.25])
+  assert.deepEqual(read('color',11),[.625,.625,.625])
+  assert.deepEqual(read('uv',17),[0,1])
+  assert.deepEqual(read('color',17),[0,0,1])
+  panel(batch,0,-8,0xff0000)
+  const next=batch.finish(new Scene()).geometry
+  assert.equal(next.index.count,6)
+  assert.equal(next.attributes.position.count,4)
 })
 
 test('a different per-corner normal or lighting value prevents sharing just that corner',()=>{

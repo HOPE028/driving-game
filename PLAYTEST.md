@@ -65,6 +65,41 @@ The Max foliage mask now uses one eight-bit channel. The asphalt, sand and snow 
 
 The garage now releases its floor reflection and refraction buffers when leaving for a race or replay. For the STI at 1920 × 1080, Chrome reported 29 active textures during a Performance drive, down from 32. The two unused studio refraction targets requested 98.9 MiB of four-sample and resolved RGBA16F colour storage alone, excluding depth, mipmaps and driver overhead. Actual physical memory use depends on the GPU. Switching to Max also released the old Performance race target. Over 24 checks with the STI and GT-R, the garage images before disposal and after recreation matched exactly.
 
+### Memory while building a map
+
+Most scenery quads send four positions, one tint and one texture rectangle to the builder. The common case now holds 19 numbers per quad, down from 38. Road lighting, terrain normals and hand-edited UVs still use individual corner values. The builder generates the same triangles in the same order when it packs the mesh.
+
+I compared the builder in [7e5d265](https://github.com/HOPE028/driving-game/commit/7e5d265) and the compact builder in Chrome 159, with the same local artwork and Max detail. I loaded each venue twice per version, reversing the order on the second pass. I measured the increase in live JavaScript heap from just before building the map to the first scenery batch being packed, collecting garbage at both points in the **test only**. Median savings across the nine venues were 32.9%.
+
+| Max scenery | Before | After |
+| --- | ---: | ---: |
+| Monaco | 283.3 MiB | 198.8 MiB |
+| Eifelring | 172.2 MiB | 114.5 MiB |
+| Kirisame Hills | 124.4 MiB | 83.1 MiB |
+| Bahrain | 119.1 MiB | 77.1 MiB |
+| Monza | 109.9 MiB | 73.7 MiB |
+| Hikari City | 98.2 MiB | 61.8 MiB |
+| Tsukuba | 59.1 MiB | 43.1 MiB |
+| Kelo Forest | 48.0 MiB | 38.1 MiB |
+| Red Mesa | 46.6 MiB | 34.4 MiB |
+
+This measures temporary build data. It excludes the garage, cars, traffic, GPU memory and frame buffers. The game releases the build arrays after packing, so the memory occupied by the finished meshes is unchanged. Peak usage between collections varies with the browser's collection schedule. In a separate set of 36 builds without forced collection inside the builder, the mean of the two sampled heap peaks fell from 802.9 to 531.3 MiB at Monaco and from 333.5 to 312.4 MiB at Eifelring. One earlier Eifelring pair went up by 24.7 MiB.
+
+I also built all nine layouts at both detail settings in Node using canvas stubs. The mesh and instance arrays, indices, material palettes, bounds and transforms matched in each pair. With Hikari's coastal expressway, the Max layouts stored 44.8% fewer numbers before packing 2,764,454 quads. The Performance layouts stored 42.9% fewer before packing 908,515. These counts describe the temporary arrays, independent of the engine's allocation policy.
+
+The Hikari checks include the coastal routes and their ramps. At both detail settings, the main camera, mirrors and wet road matched the original vertex colours and triangle order in 110 image comparisons covering 160,022,016 pixels.
+
+After packing, the tiler used to append six indices per quad to growing JavaScript arrays and copy those arrays into the final buffers. It now keeps a single link per quad and uses the face counts to size each tile's index buffer. Faces remain in the same order, including on walls that cross a tile boundary.
+
+I replayed the large tiled batches on each Max layout below in Node 24, rotating the order of the implementations and collecting garbage before each pass. Median process CPU time for this step fell in all four cases. The new tiler was faster in 32 of 32 pairs, with matching indices, index widths and bounding spheres. This only measures tile construction during loading. It excludes texture generation, asset transfer and in-race rendering.
+
+| Large tiled batches | Previous | Linked faces |
+| --- | ---: | ---: |
+| Monaco | 102.9 ms | 43.5 ms |
+| Eifelring | 45.7 ms | 27.2 ms |
+| Monza | 31.7 ms | 18.9 ms |
+| Hikari City | 26.0 ms | 17.9 ms |
+
 ### Loading opponents' interiors
 
 The GT-R and the four cars using the fleet loader used to decode cockpit meshes that the exterior multiplayer camera always hides. Opponents now skip those meshes while loading. Seats and trim visible through glass, the glass itself, the wheels and the surfaces used by the ghost remain. The player's own car still loads the original cockpit. The GLBs and network transfer sizes are unchanged.

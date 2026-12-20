@@ -109,6 +109,7 @@ try{
     for(const max of [...tracks.map(track=>track.id),'drift']){
       checks.push(...await run(page=>sceneryTest(page,{max})))
     }
+    for(const max of [false,true])checks.push(...await run(page=>sceneryTest(page,{city:true,max})))
     console.table(checks)
     await run(lampTest,{track:'tsukuba',mapDetail:'performance',car:6,camera:'cockpit',rain:false})
     console.log('STI cockpit and hood views matched with physical lens refraction.')
