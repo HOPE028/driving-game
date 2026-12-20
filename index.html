@@ -939,8 +939,12 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
         </div>
       </div>
       <div id="visitPrivacy" hidden>
-        <label>Google Analytics<input type="checkbox" id="visitToggle" aria-describedby="visitInfo"></label>
-        <p id="visitInfo">Google uses session cookies to count visits and measure time on this page. It receives device details and can estimate location from your IP address. Velocity leaves out lobby codes, referring pages and gameplay. This browser remembers your choice when storage is available.</p>
+        <label>Game analytics<input type="checkbox" id="visitToggle" aria-describedby="visitInfo"></label>
+        <div id="visitInfo">
+          <p>Google Analytics uses session cookies to count visits and measure time on this page.</p>
+          <p id="visitPosthog" hidden>PostHog stores a random browser ID, counts players and records selected garage clicks. It can replay masked menu interactions. Account, lobby and pairing panels, form values and the driving canvas are excluded.</p>
+          <p>Analytics services receive browser details and your IP address. Turn this off to stop future collection. This browser remembers your choice when storage is available.</p>
+        </div>
       </div>
     </div>
     <button class="link" data-open="credits">Credits and sources ↗</button>
@@ -967,7 +971,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
     <a href="CREDITS.md" target="_blank">Full credits and technical references</a>
   </section>
 </dialog>
-<script type="module" src="main.js?v=velocity1" id="gameModule"></script>
+<script type="module" src="main.js?v=velocity2" id="gameModule"></script>
 <script>
 // A failed static import prevents main.js from running its own startup handler.
 document.getElementById('gameModule').addEventListener('error',()=>{
@@ -981,7 +985,11 @@ document.getElementById('reloadGame').addEventListener('click',()=>location.relo
 if (location.origin === 'https://hope028.github.io' &&
     ['/driving-game/', '/driving-game/index.html'].includes(location.pathname)) {
   window.addEventListener('load', () => {
-    import('./analytics.js?v=visits3').catch(() => {}) // A content blocker can also block this module.
+    // Public project token only. Leave blank to run GA4 alone.
+    import('./analytics.js?v=velocity2').then(({setupAnalytics}) => setupAnalytics({
+      posthogHost: 'https://us.i.posthog.com',
+      posthogToken: ''
+    })).catch(() => {}) // A content blocker can also block this module.
   }, {once: true})
 }
 </script>

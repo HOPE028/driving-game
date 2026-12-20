@@ -191,13 +191,13 @@ Once the lap clock starts, open **Pause → Watch replay**. After you finish a l
 
 Replays interpolate the game's 10 Hz samples and use the current car appearance. They are silent and omit tire effects, backfires and damage changes. The recording limit is 15 minutes per lap. Multiplayer races have no replay.
 
-## Optional visit analytics
+## Game analytics
 
-Google Analytics is on by default in the [public game](https://hope028.github.io/driving-game/). To turn it off, open **Driving settings** from the garage or pause menu and switch off **Google Analytics** below any tab. Velocity remembers your choice when browser storage is available and honors earlier opt-outs. Local and LAN games skip analytics.
+Analytics is on by default in the [public game](https://hope028.github.io/driving-game/). Open **Driving settings → Game analytics** from the garage or pause menu to turn both providers off or back on. Velocity honors existing choices. With browser storage blocked, the choice lasts for this page. The phone controller, local games, LAN, previews and account hosts skip analytics.
 
-When analytics is on, Velocity requests one [standard page view](https://developers.google.com/analytics/devguides/collection/ga4/views) per page load, including reloads. The tag gets a fixed game title and URL with no query, fragment or referring page. Velocity sends no lobby codes, player IDs, driving inputs, lap times or custom events to Analytics. Enhanced measurement should stay off for this stream.
+Google Analytics uses session cookies to count visits and time on the page. PostHog is supported but dormant while its project token is blank. When configured, it uses a random browser ID to count players and measure repeat play, captures selected garage clicks and can replay masked menu interactions. Both services receive browser details and your IP address. Turning analytics off cannot retract data already sent.
 
-Google can use [first-party cookies](https://support.google.com/analytics/answer/11397207) and [automatic events](https://support.google.com/analytics/answer/9234069) to measure first visits, sessions and engagement. Requests expose your IP address, which can provide approximate location, and browser details such as language and screen size. The game requests session cookies scoped to the game path and disables Google signals and ad personalization. Turning analytics off stops future measurement. It cannot retract data already sent.
+See [Analytics configuration and data flows](ANALYTICS.md) for the exact SDK, project settings, privacy controls and test plan.
 
 ## Simulation and limits
 
@@ -316,7 +316,7 @@ The final `motionGaps` report totals those views and the gaps over 100 ms. Each 
 
 After the drive, `pausedFps` measures browser callbacks for two seconds with rendering paused. The optional `--gpu` flag times every 31st frame with WebGL timer queries when available. The log shows `gpu: null` on unsupported devices. Leave it off for ordinary comparisons because queries can affect timings.
 
-[tests/analytics.mjs](tests/analytics.mjs) exports `analyticsTest(page)`. Pass a fresh blank Playwright page. It serves the game from disk, intercepts the tag and lobby connections, checks the default, saved opt-out and page-view configuration, then drives with the tag blocked.
+Run `node --test tests/analytics.test.js` for lightweight provider mocks. [tests/analytics.mjs](tests/analytics.mjs) exports `analyticsTest(page)` for a fresh blank Playwright page. It serves the game from disk, substitutes both providers, blocks lobby connections and checks the settings switch, invites and actual drives.
 
 [tests/stereo.mjs](tests/stereo.mjs) exports `stereoTest(page)`, which renders the car stereo offline and compares it from the cockpit and from outside.
 
