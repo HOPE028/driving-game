@@ -21,12 +21,14 @@
 #crashHud [data-stage="1"]{color:var(--warn)}
 #crashHud :is([data-stage="2"],[data-stage="3"]){color:var(--bad)}
 #crashStatus{display:flex;gap:.6em;align-items:center;border-bottom:1px solid #ffffff30;padding:.72em 0}
-#crashStatus strong{font-style:italic;font-size:1.22em}
+#crashStatus strong{font-style:italic;font-size:1.22em;text-wrap:balance}
 #crashStatus svg{width:1.7em;height:1.7em}
 .condition{display:flex;gap:1em;align-items:center;padding:.85em 0}
 #partMap{width:30%;height:auto;stroke-width:2}
 #partMap [data-zone]{fill:currentColor;stroke:none}
 #partMap [data-stage="3"]{fill:none;stroke:currentColor;stroke-dasharray:3 4}
+#partMap .blowout{display:none;stroke:var(--bad);stroke-width:4}
+#partMap [data-stage="3"]+.blowout{display:inline}
 #partMap.rearEngine [data-zone="engine"]{transform:translateY(45px)}
 #partRows{flex:1;display:grid;gap:.46em}
 #partRows>div{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:.24em}
@@ -45,7 +47,7 @@
 #testHit{flex:1}
 #repairCar{flex:1.6}
 #crashHud.disabled #repairCar{background:#d31d32;border-color:#ff8189}
-#crashHud.disabled~#driftHint{display:none}
+#crashHud.disabled~#driftHint,#crashHud:not([hidden]):has(rect[data-stage="3"])~#driftHint{display:none}
 #carplayPanel:not([hidden])~#crashHud{visibility:hidden}
 #impactPad{margin-top:.8em;padding-top:.8em;border-top:1px solid #ffffff30;text-align:center}
 #impactPad span{font-size:.9em;letter-spacing:.08em;text-transform:uppercase;color:#ffcb6c}

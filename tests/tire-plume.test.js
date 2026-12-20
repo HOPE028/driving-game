@@ -304,3 +304,41 @@ test('crash smoke comes from the engine bay at rest, including with separate wet
     }
   }
 })
+
+test('only the damaged tire scrubs and a bare rim throws sparks on pavement', () => {
+  for (const kph of [-40, 40]) {
+    const { car, advance, plume } = rolling(kph)
+    car.parts = { engine: 0, tires: [0, 0, 0, .24] }
+    assert.equal(advance(.5).length, 0)
+    car.parts.tires[3] = .45
+    const wisps = advance(1)
+    assert.ok(wisps.length > 0 && wisps.every(p => p.kind === 'smoke' && p.x < 0))
+    plume.reset()
+    car.parts.tires[3] = 1
+    const sparks = advance(1).filter(p => p.kind === 'spark')
+    assert.ok(sparks.length > 0 && sparks.every(p => p.x < 0 && p.vx < 0 && p.vz*kph > 0))
+    assert.ok(sparks.every(p => p.y >= .012 && Number.isFinite(p.baseY + p.y)))
+    car.suspension.normal[3] = 0
+    assert.equal(advance(.5).some(p => p.kind === 'spark'), false)
+    car.suspension.normal[3] = 3000
+    for (const patch of [sand, {surface:'snow'}, {surface:'grass'}]) {
+      car.tireContacts[3] = patch
+      assert.equal(advance(.5).some(p => p.kind === 'spark'), false)
+    }
+    plume.reset()
+    assert.equal(plume.count, 0)
+    assert.equal(plume.sparks[3], 0)
+  }
+})
+
+test('wet street spray allows rim sparks without duplicating mist or sparking at rest', () => {
+  for (const kph of [0, 45]) {
+    const { car, plume } = rolling(kph)
+    car.parts = { engine: 0, tires: [1, 0, 0, 0] }
+    car.wetness = 1
+    for (let i = 0; i < 60; i++) plume.step(car, dt, true)
+    const live = plume.particles.slice(0, plume.count)
+    assert.equal(live.length > 0, kph > 0)
+    assert.ok(live.every(p => p.kind === 'spark' && p.x > 0))
+  }
+})

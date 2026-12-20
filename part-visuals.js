@@ -1,4 +1,5 @@
 import {changed} from './buffer-updates.js'
+import {damageStage} from './crash-damage.js'
 
 // Measured on the imported rigs, in metres before the model's half turn.
 // Each housing shares one or more material batches with the rest of the
@@ -16,10 +17,58 @@ const housings={
   f1:        [[.505,.692,.75,.20,.335,'Paint']]
 }
 
-// Allow the tread to settle against the road up to the rig's rim lip.
-// The metal wheel stays round and still spins around its original axle.
-const flatTravel={r35:.052,laferrari:.045,countach:.045,aventador:.022,gt3rs:.05,
-  s13:.07,sti:.064,raptor:.1,f1:.078}
+// Front and rear rim lips measured on the supplied wheels, in metres.
+// The Porsche batches spokes and tires together, so protect the entire
+// inner radius even when the mesh contains more than just rubber.
+const rimRadius={r35:[.289,.289],laferrari:[.276,.291],countach:[.29,.318],
+  aventador:[.291,.34],gt3rs:[.282,.299],s13:[.205,.206],sti:[.237,.237],
+  raptor:[.257,.257],f1:[.245,.245]}
+
+function tireShape(spec,wheel,i,stage,resources){
+  const lip=rimRadius[spec.id][i<2?0:1]
+  let width=0
+  // Lazily copy only the affected corner. Never edit the geometry shared
+  // with another car, and put that exact original back on repair.
+  wheel.rubber??=wheel.rim.children
+    .filter(m=>/_(tire|rubber|sidewall|backing)$/i.test(m.name)||spec.id==='gt3rs')
+    .map(mesh=>{
+      const source=mesh.geometry,damaged=source.clone()
+      resources.add(damaged)
+      return {mesh,source,damaged}
+    })
+  for(const {mesh,source,damaged} of wheel.rubber){
+    mesh.geometry=stage?damaged:source
+    if(!stage)continue
+    const p=damaged.attributes.position,rest=source.attributes.position
+    // Axle-local folds rotate with the tread. As the sidewall lets go,
+    // the rubber spreads outward, then shreds down to the metal lip.
+    for(let j=0;j<p.count;j++){
+      const x=rest.getX(j),y=rest.getY(j),z=rest.getZ(j)
+      const radius=Math.hypot(y,z)
+      if(radius<=lip)continue
+      width=Math.max(width,Math.abs(x))
+      const a=Math.atan2(y,z)+i
+      const fold=Math.sin(3*a)*Math.cos(8*a)
+      const loss=stage===1?.13+.075*fold:stage===2?.49+.22*fold:.9+.095*fold
+      const scale=1-loss*(radius-lip)/radius
+      const bulge=Math.min(1,(radius-lip)/.025)*(stage===1?.08:stage===2?.23:.13+.18*fold)
+      p.setXYZ(j,x*(1+bulge),y*scale,z*scale)
+    }
+    changed(p,0,p.count)
+  }
+  // Broad, low-profile tires ride on their outside edge under camber.
+  const wall=wheel.rest-lip
+  wheel.tilt=[0,.05,.14,.235][stage]
+  const travel=wall*[0,.19,.48,.81][stage]
+  const drop=travel-Math.min(.65*travel,.65*wheel.tilt*Math.max(0,width-wall))
+  wheel.hub.position.y+=wheel.drop-drop
+  wheel.drop=drop
+  wheel.stage=stage
+  // Tilt around the steering frame after spin, preserving the stationary
+  // brakes and F1 deflectors as well as the Porsche's factory camber.
+  wheel.rim.rotation.order=stage?'ZXY':wheel.order
+  if(!stage)wheel.rim.rotation.z=wheel.camber
+}
 
 function mirrorFaces(mesh,box){
   const {index,attributes:{position:p}}=mesh.geometry
@@ -73,12 +122,10 @@ export function partVisuals(spec,chassis,wheels,shared,resources){
         changed(index,faces[0],faces.at(-2)-faces[0]+1)
       }
     }
-    // FR, FL, RR, RL. Also update a paused pose when a repair happens
-    // between frames, without disturbing the current suspension travel.
+    // FR, FL, RR, RL. Rebuild only on a stage change, never while rolling.
     for(let i=0;i<4;i++){
-      const wheel=wheels[i],drop=parts?(flatTravel[spec.id]??.05)*parts.tires[i]**2:0
-      wheel.hub.position.y+=wheel.drop-drop
-      wheel.drop=drop
+      const stage=parts?damageStage(parts.tires[i]):0
+      if(stage!==wheels[i].stage)tireShape(spec,wheels[i],i,stage,resources)
     }
   }
 }

@@ -21,35 +21,42 @@ function drive(car, seconds, input = gas, grade = 0) {
   for (let i = 0; i < seconds / stepSize; i++) car.step(stepSize, input, 1, grade)
 }
 
-test('nose damage advances from warning through limp power to failure under load', () => {
+function condition({ parts, damage }) {
+  return [damage, parts.engine, parts.rear, ...parts.tires, ...parts.sides, ...parts.mirrors]
+}
+
+test('nose damage advances from warning through limp power to failure only on subsequent impacts', () => {
   assert.deepEqual([0, .249, .25, .649, .65, .999, 1].map(damageStage), [0, 0, 1, 1, 2, 2, 3])
   const trial = experiment(), { car } = trial
   assert.ok(trial.testImpact(0, -1))
   assert.ok(trial.invalid && trial.worldInvalidReason === 'Test impact')
-  const warning = car.parts.engine
-  assert.equal(damageStage(warning), 1)
+  assert.equal(damageStage(car.parts.engine), 1)
+  const warning = condition(car)
   drive(car, 10, {})
-  assert.equal(car.parts.engine, warning)
-  drive(car, 14)
+  assert.deepEqual(condition(car), warning)
+  assert.ok(trial.testImpact(0, -1))
   assert.equal(damageStage(car.parts.engine), 2)
   assert.equal(car.damage, car.parts.engine)
-  const speed = car.speed
-  drive(car, 6)
-  assert.ok(car.speed < speed)
-  drive(car, 15)
+  const critical = condition(car)
+  drive(car, 120)
+  assert.deepEqual(condition(car), critical)
+  assert.ok(car.speed > 1 && car.speed < 9 && car.z < -100)
+  assert.ok(trial.testImpact(0, -1))
   assert.equal(car.parts.engine, 1)
+  drive(car, 5)
   assert.equal(car.rpm, 0)
   assert.equal(car.speed, 0)
   assert.equal(trial.testImpact(0, -1), false)
 })
 
-test('hard frontal impacts leave limp power, then defeat reverse and hybrid drive across the fleet', () => {
+test('a second hard frontal impact defeats reverse and hybrid drive across the fleet', () => {
   for (const spec of CARS) {
     const trial = experiment(spec), { car } = trial
     trial.impact(0, -spec.length / 2, 45, 'concrete', 0, { wall: true, nx: 0, nz: -1 })
     assert.equal(damageStage(car.parts.engine), 2)
     drive(car, 2)
     assert.ok(car.speed > .1 && car.speed < 4, spec.id)
+    trial.impact(0, -spec.length / 2, 45, 'concrete', 0, { wall: true, nx: 0, nz: -1 })
     drive(car, 10)
     assert.ok(car.parts.disabled && car.speed === 0, spec.id)
     assert.equal(car.shift(1), false)
@@ -85,7 +92,7 @@ test('a glancing scrape snaps only the exposed mirror and cannot disable the car
   }
 })
 
-test('broadside impacts pull toward the damaged tires, then wear through them while driving', () => {
+test('broadside damage pulls toward the affected tires and remains stable over distance', () => {
   for (const spec of [nissan, formula]) for (const x of [-1, 1]) {
     const trial = experiment(spec), { car } = trial, { parts } = car
     const wheel = x > 0 ? 0 : 1, side = 1 - wheel
@@ -93,36 +100,59 @@ test('broadside impacts pull toward the damaged tires, then wear through them wh
     const panel = parts.sides[side], tire = parts.tires[wheel]
     assert.equal(damageStage(panel), 1)
     assert.equal(damageStage(tire), 1)
-    drive(car, 3, {})
-    assert.equal(parts.sides[side], panel)
-    assert.equal(parts.tires[wheel], tire)
+    const initial = condition(car)
     drive(car, 3)
     assert.ok(car.x * x > .2 && car.yaw * x < 0)
-    assert.ok(parts.sides[side] > panel && parts.tires[wheel] > tire)
     assert.ok(car.tireGrip(wheel, 1) < car.tireGrip(1 - wheel, 1))
     drive(car, 20)
-    assert.deepEqual(parts.tires, x > 0 ? [1, 0, 1, 0] : [0, 1, 0, 1])
-    assert.equal(parts.sides[1 - side], 0)
-    assert.ok(parts.disabled && car.speed === 0)
+    assert.deepEqual(condition(car), initial)
   }
 })
 
-test('each wheel well can develop an independent leak and blow out before immobilization', () => {
+test('each wheel well advances through three independent impact stages', () => {
   for (const spec of CARS) for (let i = 0; i < 4; i++) {
     const trial = experiment(spec), { parts } = trial.car
     for (let stage = 1; stage <= 3; stage++) {
       trial.testImpact(i % 2 ? -1 : 1, i < 2 ? -1 : 1)
       assert.equal(damageStage(parts.tires[i]), stage)
       assert.equal(parts.tires.filter(t => t > 0).length, 1)
+      assert.equal(parts.engine, 0)
+      assert.equal(parts.rear, 0)
       assert.equal(parts.disabled, false)
     }
   }
+})
+
+test('all cars can drive on any two flats without automatically losing the side panels', () => {
+  for (const spec of CARS) for (const pair of [[0, 1], [2, 3], [0, 2], [1, 3], [0, 3], [1, 2]]) {
+    const trial = experiment(spec), { car } = trial, { parts } = car
+    for (const i of pair) for (let n = 0; n < 3; n++) {
+      assert.ok(trial.testImpact(i % 2 ? -1 : 1, i < 2 ? -1 : 1))
+    }
+    assert.equal(parts.tires.filter(t => t === 1).length, 2)
+    assert.ok(parts.sides.every(side => side < 1))
+    assert.equal(parts.disabled, false)
+    const before = condition(car)
+    drive(car, 6)
+    assert.ok(car.speed > 2 && car.speed < 14 && car.z < -5, spec.id + ' on ' + pair)
+    assert.deepEqual(condition(car), before)
+  }
+})
+
+test('crushing both sides does not shut off the engine', () => {
+  const trial = experiment(), { car } = trial
+  for (const x of [-1, 1]) for (let i = 0; i < 3; i++) assert.ok(trial.testImpact(x, 0))
+  assert.deepEqual(car.parts.sides, [1, 1])
+  assert.equal(car.parts.disabled, false)
+  drive(car, 6)
+  assert.ok(car.speed > 1)
 })
 
 test('a wreck rolling downhill keeps its momentum, then settles even with four blown tires', () => {
   const { car } = experiment(CARS.find(s => s.id === 'raptor'))
   car.parts.sides.fill(1)
   car.parts.tires.fill(1)
+  car.parts.engine = 1
   car.abs = false
   car.vz = -12
   car.step(stepSize, gas, .6, -.18)
@@ -139,6 +169,10 @@ test('rear strikes damage the driveline and any rear or mid-mounted engine', () 
     assert.equal(damageStage(parts.rear), 1)
     trial.testImpact(0, 1)
     assert.equal(damageStage(parts.rear), 2)
+    const critical = condition(trial.car)
+    drive(trial.car, 20)
+    assert.deepEqual(condition(trial.car), critical)
+    assert.ok(trial.car.speed > .5)
     trial.testImpact(0, 1)
     assert.ok(parts.disabled)
   }
@@ -187,4 +221,20 @@ test('the wall solver damages the side or nose actually facing the rail', () => 
       assert.equal(sides[1-side], 0)
     }
   }
+})
+
+test('holding the throttle against a wall after a crash does not count as another hit', () => {
+  const { x, z, right } = track.sample(60)
+  const trial = experiment(), { car } = trial
+  car.reset(x + right - .7, z, -Math.PI / 2)
+  trial.road = track.locate(car.x, car.z)
+  car.vx = 20
+  trial.finishStep()
+  const initial = condition(car)
+  assert.equal(damageStage(car.parts.engine), 2)
+  // Start in sustained contact. A rebound followed by driving back
+  // into the rail at speed would be a separate impact.
+  car.vx = 0
+  for (let i = 0; i < 10 / stepSize; i++) trial.step(gas)
+  assert.deepEqual(condition(car), initial)
 })

@@ -20,6 +20,7 @@ export class TirePlume {
     this.particles = Array.from({length:capacity}, () => ({}))
     this.clouds = new Float32Array(4)
     this.grains = new Float32Array(4)
+    this.sparks = new Float32Array(4)
     this.smoke = new Float32Array(4)
     this.emitting = new Array(4)
     this.reset()
@@ -30,6 +31,7 @@ export class TirePlume {
     this.frontSpin = this.rearSpin = null
     this.clouds.fill(0)
     this.grains.fill(0)
+    this.sparks.fill(0)
     this.smoke.fill(0)
     this.emitting.fill(null)
   }
@@ -74,6 +76,40 @@ export class TirePlume {
     }
   }
 
+  // A bare rim skips along hard ground. Fire the streaks out past the
+  // wheel arch and trail the contact patch, even when backing up.
+  scrape(car, i, dt, dx, dz, vx, vz, c, s) {
+    const speed = Math.hypot(vx, vz)
+    if (speed < 2) return
+    const road = car.tireContacts[i] ?? car.suspension.road
+    const side = i%2 ? -1 : 1
+    this.sparks[i] += dt * Math.min(105, 6*speed)
+    while (this.sparks[i] >= 1) {
+      this.sparks[i]--
+      if (this.count === capacity) continue
+      const p = this.particles[this.count++]
+      const out = side * (3.1 + 2.1*random())
+      const behind = dt*Math.random()
+      p.kind = 'spark'
+      p.x = car.x + dx - vx*behind
+      p.z = car.z + dz - vz*behind
+      p.gx = road?.grade ? road.grade*road.nz : 0
+      p.gz = road?.grade ? -road.grade*road.nx : 0
+      p.baseY = tireBase(car,i,dx,dz) - (vx*p.gx + vz*p.gz)*behind
+      p.y = .04 + (car.tireContacts[i]?.height ?? 0)
+      p.carVX = car.vx
+      p.carVZ = car.vz
+      p.vx = c*out - .14*vx
+      p.vz = -s*out - .14*vz
+      p.vy = 1.45 + 1.1*random()
+      p.age = 0
+      p.life = .24 + .1*random()
+      p.size = .023 + .009*random()
+      p.shade = random()
+      p.alpha = 1
+    }
+  }
+
   step(car, dt, streetSpray = false) {
     if (dt <= 0) return
     this.time += dt
@@ -88,7 +124,7 @@ export class TirePlume {
         this.particles[this.count] = p
         continue
       }
-      if (p.kind === 'grain') {
+      if (p.kind === 'grain' || p.kind === 'spark') {
         p.vy -= 9.81*dt
         p.vx *= 1 - dt*.82
         p.vz *= 1 - dt*.82
@@ -117,8 +153,9 @@ export class TirePlume {
     }
 
     if (car.parts) this.engineSmoke(car, dt)
-    // Wet street circuits have their own tire spray renderer.
-    if (streetSpray) return
+    // Wet street circuits have their own spray renderer. Blown tires
+    // can still scrape the pavement underneath the water.
+    if (streetSpray && !car.parts?.tires?.includes(1)) return
 
     // The animated axle angles integrate signed tread travel. Sample on
     // every tick, including on asphalt and in the air, so landing or
@@ -148,6 +185,10 @@ export class TirePlume {
       const {across, along} = car.suspension.centers[i]
       const dx = c*across - s*along, dz = -s*across - c*along
       const vx = car.vx + car.yawRate*dz, vz = car.vz - car.yawRate*dx
+      const damage = car.parts?.tires[i] ?? 0
+      if (damage >= 1 && grounded && !loose && !grass)
+        this.scrape(car,i,dt,dx,dz,vx,vz,c,s)
+      if (streetSpray) continue
       let spin = 0, backX = 0, backZ = 0
       if (loose) {
         // Only tread moving faster than the rolling contact adds spray.
@@ -170,7 +211,10 @@ export class TirePlume {
         // Rear slip can saturate early in a powered slide. Sideslip
         // separates a shallow slide from a full drift even then.
         const slide = front || car.slicks?.active ? 1 : .3 + .7*clamp((Math.abs(car.driftAngle) - .09)/.4)
-        const target = clamp((slip - .15)/.85) * slide * clamp((speed - 1)/5)
+        // Damaged rubber scrubs even while driving straight. The wisps
+        // follow this wheel's current condition without adding any wear.
+        const scrub = damageStage(damage) ? .48*damage*clamp((speed-2)/10) : 0
+        const target = Math.max(scrub, clamp((slip - .15)/.85) * slide * clamp((speed - 1)/5))
         const current = this.smoke[i]
         const response = 1 - Math.exp(-dt*(target > current ? 5 : 9))
         strength = this.smoke[i] = grounded && speed > 1 ? current + (target - current)*response : 0

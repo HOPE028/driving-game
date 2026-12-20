@@ -61,13 +61,13 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
 <link rel="stylesheet" href="carplay.css?v=wheel1">
 <link rel="stylesheet" href="records.css?v=accounts1">
 <link rel="stylesheet" href="city.css?v=bay2">
-<link rel="stylesheet" href="crash.css?v=1">
+<link rel="stylesheet" href="crash.css?v=tires1">
 <script type="importmap">
 {"imports":{
-  "./crash-damage.js":"./crash-damage.js?v=1",
+  "./crash-damage.js":"./crash-damage.js?v=tires1",
   "./crash-recovery.js":"./crash-recovery.js?v=bay1",
-  "./crash-hud.js":"./crash-hud.js?v=1",
-  "./part-visuals.js":"./part-visuals.js?v=1",
+  "./crash-hud.js":"./crash-hud.js?v=tires1",
+  "./part-visuals.js":"./part-visuals.js?v=tires1",
   "./records-ui.js":"./records-ui.js?v=crash1",
   "./lap-conditions.js":"./lap-conditions.js?v=drivers1",
   "./online-laps.js":"./online-laps.js?v=crash1",
@@ -125,7 +125,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./vehicle-shadow.js":"./vehicle-shadow.js?v=frames1",
   "./vehicle-geometry.js":"./vehicle-geometry.js?v=frames7",
   "./vehicle-images.js":"./vehicle-images.js?v=frames3",
-  "./vehicle-view.js":"./vehicle-view.js?v=bay1",
+  "./vehicle-view.js":"./vehicle-view.js?v=tires1",
   "./silvia-cabin.js":"./silvia-cabin.js?v=silvia3",
   "./silvia-cluster.js":"./silvia-cluster.js?v=silvia3",
   "./silvia-loading.js":"./silvia-loading.js?v=silvia3",
@@ -146,17 +146,17 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./scenery.js":"./scenery.js?v=frames3",
   "./scenery-culling.js":"./scenery-culling.js?v=frames3",
   "./circuit.js":"./circuit.js?v=frames3",
-  "./effects.js":"./effects.js?v=crash1",
+  "./effects.js":"./effects.js?v=tires1",
   "./sun-glints.js":"./sun-glints.js?v=frames1",
   "./surface-audio.js":"./surface-audio.js?v=mesa1",
   "./impact-audio.js":"./impact-audio.js?v=mixer1",
   "./lobby-music.js":"./lobby-music.js?v=mixer1",
   "./rain-audio.js":"./rain-audio.js?v=mixer1",
-  "./audio.js":"./audio.js?v=crash1",
+  "./audio.js":"./audio.js?v=tires1",
   "./suspension.js":"./suspension.js?v=bay1",
   "./motion.js":"./motion.js?v=bay1",
-  "./tire-plume.js":"./tire-plume.js?v=crash1",
-  "./physics.js":"./physics.js?v=bay1",
+  "./tire-plume.js":"./tire-plume.js?v=tires1",
+  "./physics.js":"./physics.js?v=tires1",
   "./session.js":"./session.js?v=bay1",
   "./drift-layout.js":"./drift-layout.js?v=drift3",
   "./drift-scenery.js":"./drift-scenery.js?v=grandtour1",
@@ -270,6 +270,9 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   </symbol>
   <symbol id="cam" viewBox="0 0 24 24"><path d="M2 7h5l2-3h6l2 3h5v13H2z"/><circle cx="12" cy="13" r="4"/></symbol>
   <symbol id="mirror" viewBox="0 0 24 24"><path d="M12 4v4M4 8h16q2 0 2 2v6q0 2-2 2H4q-2 0-2-2v-6q0-2 2-2zM6 15l4-4m1 4 2-2"/></symbol>
+  <symbol id="tireIcon" viewBox="0 0 26 24">
+    <path d="M6 3Q-1 11 5 19H21Q27 11 20 3M6 19v2m4-2v2m6-2v2m4-2v2M13 6v6m0 3v.2" stroke-width="2.2"/>
+  </symbol>
   <symbol id="engineIcon" viewBox="0 0 26 24">
     <path d="M1 9v8m0-4h3m0-5h4l2-3h6l2 3h2v4h2l1-2h2v8h-2l-1-2h-2v4H9l-3-4H4zM9 2h8m-4 0v3"/>
   </symbol>
@@ -507,9 +510,13 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
         </g>
         <path data-zone="rear" d="M25 84h5l4-4h8l4 4h5v10h-5l-4 4h-8l-4-4h-5z"/>
         <rect data-zone="FL" x="6" y="5" width="12" height="28" rx="4"/>
+        <path class="blowout" d="M6 12l12 14m0-14L6 26"/>
         <rect data-zone="FR" x="58" y="5" width="12" height="28" rx="4"/>
+        <path class="blowout" d="M58 12l12 14m0-14L58 26"/>
         <rect data-zone="RL" x="6" y="75" width="12" height="28" rx="4"/>
+        <path class="blowout" d="M6 82l12 14m0-14L6 96"/>
         <rect data-zone="RR" x="58" y="75" width="12" height="28" rx="4"/>
+        <path class="blowout" d="M58 82l12 14m0-14L58 96"/>
         <path data-zone="left" d="M16 37h10v34H16z"/><path data-zone="right" d="M50 37h10v34H50z"/>
         <path data-zone="mirrorL" d="M15 42 6 38q-4-1-4 4v3l13 2z"/>
         <path data-zone="mirrorR" d="M61 42 70 38q4-1 4 4v3l-13 2z"/>
@@ -983,7 +990,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
         <label>Vehicle damage<input type="checkbox" id="damageEnabled" aria-describedby="damageHelp"></label>
         <p id="damageHelp">Turn off to repair dents and restore power and grip for you and AI drivers. Collision rules stay the same. Multiplayer always has damage on.</p>
         <label>Crash simulator<input type="checkbox" id="crashSimulator" aria-describedby="crashHelp"></label>
-        <p id="crashHelp">Try progressive damage in solo drives, Drift and City tour. Amber warns of trouble. Red means critical damage. Use Test hit for a simulated impact or R to repair nearby. Either skips the current timed lap.</p>
+        <p id="crashHelp">In solo drives, Drift and City tour, only another hit worsens damage. Amber warns of trouble. Red marks severe damage. You can still drive on flat tires. Use Test hit for a simulated impact or R to repair nearby. Either skips the current timed lap.</p>
       </div>
       <div role="tabpanel" id="settingsTiming" aria-labelledby="timingTab" hidden>
         <label>Personal best ghost<input type="checkbox" id="ghost" aria-describedby="ghostHelp"></label>

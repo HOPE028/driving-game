@@ -5,7 +5,7 @@ import { SurfaceAudio } from './surface-audio.js'
 import { ImpactAudio } from './impact-audio.js'
 import { RainAudio } from './rain-audio.js'
 import { LobbyMusic } from './lobby-music.js'
-import { track, releaseOnEnd } from './audio-nodes.js'
+import { track, disconnectSource, releaseOnEnd } from './audio-nodes.js'
 import { cabinSpeakers } from './stereo.js'
 
 const clamp = x => Math.max(0, Math.min(1, x))
@@ -180,6 +180,34 @@ function tireBuffer(ctx) {
   return buffer
 }
 
+// Drive a gain with one turn of tread. The loose section hits, rebounds,
+// then slaps the road again. Changing the cadence leaves the pitch alone.
+function treadPulse(ctx) {
+  const buffer = ctx.createBuffer(1, Math.round(ctx.sampleRate / 4), ctx.sampleRate)
+  const out = buffer.getChannelData(0)
+  const slap = x => clamp(120*x) * Math.exp(-16*Math.max(0, x))
+  for (let i = 0; i < out.length; i++) {
+    const turn = i / out.length
+    out[i] = .06 + slap(turn) + .55*slap(turn - .17)
+  }
+  return buffer
+}
+
+// Short pressure crack, falling rubber thump and a longer rush of air.
+function blowoutBuffer(ctx) {
+  const buffer = ctx.createBuffer(1, Math.round(ctx.sampleRate * .48), ctx.sampleRate)
+  const out = buffer.getChannelData(0)
+  let hiss = 0
+  for (let i = 0; i < out.length; i++) {
+    const t = i / ctx.sampleRate
+    hiss += .45 * (random() - hiss)
+    const thump = Math.sin(2 * Math.PI * (91*t + .47*(1 - Math.exp(-185*t))))
+    out[i] = clamp(t*2600) * Math.tanh(2.6*random()*Math.exp(-93*t) +
+      1.4*thump*Math.exp(-28*t) + 1.7*hiss*Math.exp(-10*t))
+  }
+  return buffer
+}
+
 function filter(ctx, type, hz, q) {
   const node = ctx.createBiquadFilter()
   node.type = type
@@ -329,6 +357,8 @@ export class MotorAudio {
     this.road = voice(this.noise, 'bandpass', 340, .7, tires)
     this.squeal = voice(tireBuffer(ctx), 'highpass', 850, 0, tires)
     this.scrub = voice(this.noise, 'bandpass', 2250, 6, tires)
+    this.flats = [null, null, null, null]
+    this.blown = 0
     this.pops = [-1, 1].map((variant, ch) => afterfireBuffer(ctx, this.noise.getChannelData(ch), variant))
     this.surfaces = new SurfaceAudio(ctx, tires)
     this.impacts = new ImpactAudio(ctx, impacts, bus.gain)
@@ -381,6 +411,10 @@ export class MotorAudio {
     const t = ctx.currentTime
     if (this.driveMix) {
       track(this.driveMix.gain, this.driving ? 1 : 0, t, .025)
+      if (!this.driving) {
+        for (let i = 0; i < 4; i++) this.stopFlat(i, t)
+        this.blown = null // Establish a fresh baseline on unmute.
+      }
       if (leavingTrack) {
         // Never carry a previous run's high revs or skid into the next grid.
         for (const gain of this.voiceGains) track(gain, 0, t, .018)
@@ -577,6 +611,71 @@ export class MotorAudio {
 
     const dry = 1 - .65 * car.wetness
     this.updateTires(car, t, contact * (1 - .98*loose) * dry * exterior, airspeed)
+    if (car.parts || this.flats.some(Boolean)) this.updateFlats(car, t)
+  }
+
+  // Allocate voices only for damaged wheels, in physics order FR, FL, RR, RL.
+  startFlat(i, t) {
+    const ctx = this.ctx
+    const pan = ctx.createStereoPanner()
+    pan.pan.value = i % 2 ? -.67 : .67
+    pan.connect(this.channels.tires)
+    const noise = ctx.createBufferSource(), pulse = ctx.createBufferSource()
+    noise.buffer = this.noise
+    pulse.buffer = this.treadPulse ??= treadPulse(ctx)
+    noise.loop = pulse.loop = true
+    const tone = filter(ctx, 'lowpass', 500, 9)
+    const gate = ctx.createGain(), level = ctx.createGain()
+    gate.gain.value = level.gain.value = 0
+    pulse.connect(gate.gain)
+    noise.connect(tone).connect(gate).connect(level).connect(pan)
+    noise.onended = pulse.onended = disconnectSource
+    noise.start(t, i*.37)
+    pulse.start(t, i*.23*pulse.buffer.duration)
+    return this.flats[i] = { noise, pulse, tone, gain:level.gain, pan }
+  }
+
+  stopFlat(i, t) {
+    const voice = this.flats[i]
+    if (!voice) return
+    track(voice.gain, 0, t, .008)
+    voice.noise.stop(t + .06)
+    voice.pulse.stop(t + .06)
+    voice.pop?.stop(t)
+    this.flats[i] = null
+  }
+
+  updateFlats(car, t) {
+    const roll = car.suspension?.airborne ? 0 : clamp(car.speed / 2)
+    let blown = 0
+    for (let i = 0; i < 4; i++) {
+      const damage = car.parts?.tires[i] ?? 0, stage = damageStage(damage)
+      if (!stage) {
+        this.stopFlat(i, t)
+        continue
+      }
+      const voice = this.flats[i] ?? this.startFlat(i, t)
+      if (stage === 3) {
+        blown |= 1 << i
+        if (this.blown !== null && !(this.blown & (1 << i)) && this.levels.tires) {
+          const pop = voice.pop = this.ctx.createBufferSource()
+          pop.buffer = this.blowout ??= blowoutBuffer(this.ctx)
+          pop.connect(voice.pan)
+          pop.onended = disconnectSource
+          // Let the body impact sound first so it doesn't mask the burst.
+          pop.start(t + .1)
+        }
+      }
+      const axle = i < 2 ? car.frontTread : car.rearTread
+      const tread = Math.abs(car.slicks?.active ? car.slicks.tread[i] : axle ?? car.speed)
+      const radius = (i < 2 && car.spec.frontWheelRadius) || car.spec.wheelRadius
+      const turns = tread / (2 * Math.PI * radius)
+      track(voice.pulse.playbackRate, turns * voice.pulse.buffer.duration, t, .025)
+      // The muffled rubber knock gives way to a bright, gritty rim scrape.
+      track(voice.tone.frequency, stage === 3 ? 2450 : 390 + 940*damage, t)
+      track(voice.gain, roll * clamp(tread) * (.28 + 1.29*damage**2.6), t, .018)
+    }
+    this.blown = blown
   }
 
   updateTires(car, t, contact, airspeed) {

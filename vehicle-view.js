@@ -193,7 +193,7 @@ async function rigVehicle(model,spec,mirrorMap,cabinData,images,remote){
   const wheels=['FR','FL','RR','RL'].map(s=>{
     const hub=model.getObjectByName('Hub'+s),rim=model.getObjectByName('Wheel'+s)
     if(spec.id==='gt3rs')alignPorscheWheel(rim,s)
-    return {hub,rest:hub.position.y,rim,drop:0}
+    return {hub,rest:hub.position.y,rim,drop:0,stage:0,tilt:0,order:rim.rotation.order,camber:rim.rotation.z}
   })
   const wheelCenters=wheels.map(({hub})=>({across:-hub.position.x,along:hub.position.z}))
   // Hubs move with the road independently of the sprung body.
@@ -381,7 +381,7 @@ async function rigVehicle(model,spec,mirrorMap,cabinData,images,remote){
         root.translateY(-spec.cgHeight)
       }
       for(let i=0;i<4;i++){
-        const {hub,rest,rim,drop}=wheels[i]
+        const {hub,rest,rim,drop,tilt}=wheels[i]
         hub.position.y=rest+(suspension?suspension.hub[i]:0)-drop
         // Camber gain tucks the top of the outside wheel in compression.
         // Apply tire deflection vertically above the spinning wheel group.
@@ -391,6 +391,12 @@ async function rigVehicle(model,spec,mirrorMap,cabinData,images,remote){
         hub.rotation.set(0,angle,i%2?camber:-camber,'YXZ')
         hub.scale.y=suspension?1+suspension.flex[i]/rest:1
         rim.rotation.x=wheelSpin(car,i)
+        // A bent wheel leans even when stopped. The wobble follows wheel
+        // rotation, fading at speed to avoid strobing on slower displays.
+        if(tilt){
+          const wobble=.27*Math.sin(rim.rotation.x)/(1+car.speed*.09)
+          rim.rotation.z=wheels[i].camber+(i%2?tilt:-tilt)*(1+wobble)
+        }
       }
       // A phone sets the angle of the driver's hands directly.
       steeringColumn.rotation.z=-(car.handAngle??car.steering*(spec.steeringRatio??9.8))

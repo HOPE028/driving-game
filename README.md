@@ -32,11 +32,12 @@ On pavement, squeeze the brakes hard at high speed and ease off as downforce fal
 
 Turn on **Crash simulator** in the garage, then choose **Drive**, **Drift** or **City tour**. You can also change it from **Driving settings → Assists**. The browser remembers the switch. Turning off Vehicle damage also turns off the simulator. AI races and multiplayer keep their usual damage rules.
 
-For a quick experiment, choose **Drift** and open **Test hit**. Each button applies the damage from a 50 km/h impact without moving the car. Try **Front** once, then accelerate. Watch the engine go from amber to red as power falls. To see all three stages without driving, start with a fresh car and hit **Front** three times. Try **Left** for a broken mirror, or **FR** for the front right tire.
+For a quick experiment, choose **Drift** and open **Test hit**. Each button applies the damage from a 50 km/h impact without moving the car. Only another impact worsens damage. On a fresh car, press **Front** once for an engine warning, again for limp mode, and a third time to seize the engine. Try **Left** for a broken mirror or press **RL** three times to blow the rear left tire.
 
 - The diagram shows each part. The bars show remaining health for the worst part in each row. Amber starts at 25% damage, red at 65%, and a dashed outline marks a failed part.
-- Nose hits damage cooling. Rear impacts damage the drivetrain and can also reach a rear or mid-mounted engine. Throttle worsens these faults. Listen for misfires and look for steam that turns to dark smoke.
-- Tire leaks worsen with distance. Side damage pulls the car off line and crushed panels rub the tires. One flat still rolls. Two flats, two crushed sides, a seized engine or a failed drivetrain stop the car.
+- Nose hits damage cooling. Rear impacts damage the drivetrain and can also reach a rear or mid-mounted engine. Listen for misfires and look for steam that turns to dark smoke. The engine can stay in limp mode indefinitely. A seized engine or failed drivetrain stops the car.
+- A damaged tire sags and makes a rhythmic thump as you drive. A blowout makes a sharp pop and puts a red X on the diagram. The bare rim can throw sparks on pavement. Adjust these sounds with the **Tires & road** volume control.
+- Damaged sides and tires pull the car off line. You can keep driving on two flat tires, with less grip and a lower top speed.
 - **Reset car** or **R** repairs the car and places it at rest roughly 10 m back, checking for nearby traffic in the city. A reset ends the current drift chain and keeps the best score and donut count. A test hit or nearby reset invalidates the active timed lap. **Pause → Restart run** starts over.
 
 ### Map detail

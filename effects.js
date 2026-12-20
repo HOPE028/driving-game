@@ -428,15 +428,20 @@ function plumeMesh(scene, plume) {
       varying float ground, grain;
       void main(){
         vec4 center=modelViewMatrix*vec4(origin.xyz,1.);
-        grain=detail.w;
+        // Positive height marks solid particles. A signed width separates
+        // luminous rim streaks from gravel in the same particle buffer.
+        bool spark=origin.w<0.;
+        grain=spark?2.:step(0.,detail.w);
         vec2 corner=position.xy;
         if(grain>0.){
           // A short exposure streak along the projected flight path.
           vec2 v=(mat3(viewMatrix)*detail.xyz).xy;
           float speed=length(v);
           vec2 dir=speed>.01?v/speed:vec2(1.,0.);
-          corner=dir*corner.x*(origin.w+min(.065,speed*.005))
-            +vec2(-dir.y,dir.x)*corner.y*origin.w*.72;
+          float width=abs(origin.w);
+          float trail=spark?min(.36,speed*.032):min(.065,speed*.005);
+          corner=dir*corner.x*(width+trail)
+            +vec2(-dir.y,dir.x)*corner.y*width*.72;
         }else{
           float c=cos(detail.x), s=sin(detail.x);
           corner=mat2(c,s,-s,c)*corner*origin.w;
@@ -445,7 +450,7 @@ function plumeMesh(scene, plume) {
         offset=detail.yz;
         shade=tint;
         shade.a*=smoothstep(.5,1.65,-center.z);
-        // Sign identifies grains. Magnitude is height above local ground.
+        // Height above local ground is stored as a magnitude.
         ground=abs(detail.w)+dot(viewMatrix[1].xy,corner);
         center.xy+=corner;
         gl_Position=projectionMatrix*center;
@@ -463,6 +468,10 @@ function plumeMesh(scene, plume) {
         vec4 color=shade;
         if(grain>0.){
           color.a*=1.-smoothstep(.46,1.,r2);
+          if(grain>1.){
+            color.rgb*=mix(vec3(1.,.24,.04),vec3(1.25),tex.x);
+            color.a*=smoothstep(0.,.64,tex.x);
+          }
         }else{
           // Warp the edge and the wisps inside it at different rates.
           vec2 p=q*2.8+offset;
@@ -484,7 +493,7 @@ function plumeMesh(scene, plume) {
   mesh.visible=false
   scene.add(mesh)
   const colors = {
-    engine:new T.Color(0x515968), steam:new T.Color(0xe1e8f2),
+    engine:new T.Color(0x515968), steam:new T.Color(0xe1e8f2), spark:new T.Color(0xffc150),
     smoke:new T.Color(0xeaf0f6), sand:new T.Color(0xd5b88c),
     dirt:new T.Color(0xce8357), snow:new T.Color(0xe2efff),
     grass:new T.Color(0x989060), mist:new T.Color(0xcbd5df), grain:new T.Color(0x936b3c),
@@ -499,14 +508,21 @@ function plumeMesh(scene, plume) {
       if (!n) return
       for (let i=0; i<n; i++) {
         const p=plume.particles[i], j=i*12
-        const age=p.age, progress=age/p.life, grain=p.kind==='grain'
-        const color=colors[p.kind], light=1+p.shade*(grain ? .68 : .16)
+        const age=p.age, progress=age/p.life, spark=p.kind==='spark', grain=p.kind==='grain'
+        const color=colors[p.kind], light=spark?1.4+.32*p.shade:1+p.shade*(grain ? .68 : .16)
         data[j]=p.x;data[j+1]=p.baseY+p.y;data[j+2]=p.z
         data[j+4]=color.r*light;data[j+5]=color.g*light;data[j+6]=color.b*light
-        if(grain){
-          data[j+3]=p.size
+        if(grain||spark){
+          // White-hot flecks turn orange before they go out. Use the
+          // gravel streak shader so damaged wheels need no extra draw.
+          data[j+3]=spark?-p.size:p.size
+          if(spark){
+            data[j+5]*=1.8-1.65*progress
+            data[j+6]*=7*(1-progress)**3
+          }
           data[j+7]=p.alpha*Math.min(1,5*(1-progress))
-          data[j+8]=p.vx;data[j+9]=p.vy+p.gx*p.vx+p.gz*p.vz;data[j+10]=p.vz;data[j+11]=p.y
+          const vx=spark?p.vx-p.carVX:p.vx,vz=spark?p.vz-p.carVZ:p.vz
+          data[j+8]=vx;data[j+9]=p.vy+p.gx*vx+p.gz*vz;data[j+10]=vz;data[j+11]=p.y
         }else{
           const rise=1-Math.exp(-6*age)
           data[j+3]=p.size*(.45+1.26*rise+1.5*age)

@@ -482,8 +482,7 @@ export class Vehicle {
     const v = -this.vx * cos + this.vz * sin
     this.speed = Math.hypot(u, v)
     if (this.parts) {
-      this.parts.step(dt, this)
-      this.damage = this.parts.worst
+      this.parts.updateForces(this.speed)
       if (this.parts.disabled) throttle = handbrake = steer = 0
     }
     const engineForce = this.drivetrain(dt, +throttle, +brake, +handbrake)

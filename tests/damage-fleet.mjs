@@ -320,6 +320,9 @@ for(const spec of CARS)test(spec.id+' broken mirrors and deflated tires stay loc
   const panels=glass.parent.children.filter(m=>m.isMesh&&m.name.startsWith('Body_')&&m.geometry.index)
   const rest=new Map(panels.map(m=>[m,m.geometry.index.array.slice()]))
   const hubs=['FR','FL','RR','RL'].map(end=>part('Hub'+end))
+  const rims=['FR','FL','RR','RL'].map(end=>part('Wheel'+end))
+  const originals=rims.map(rim=>rim.children.map(mesh=>[mesh,mesh.geometry]))
+  const camber=rims.map(rim=>rim.rotation.z)
   const height=hubs.map(h=>h.position.y)
   view.driving(true)
   for(const side of [0,1]){
@@ -333,9 +336,29 @@ for(const spec of CARS)test(spec.id+' broken mirrors and deflated tires stay loc
     const version=glass.geometry.index.version
     const half=hubs[corner].position.y
     assert.ok(half<height[corner])
+    const [tire,source]=originals[corner].find(([mesh,g])=>mesh.geometry!==g)
+    const pristine=source.attributes.position.array.slice()
+    const rubber=tire.geometry.attributes.position
+    assert.notDeepEqual(rubber.array,pristine)
+    const warning=rubber.array.slice()
+    parts.tires[corner]=.7
+    view.showDamage(parts)
+    assert.notDeepEqual(rubber.array,warning)
+    const critical=rubber.array.slice()
     parts.tires[corner]=1
     view.showDamage(parts)
+    assert.notDeepEqual(rubber.array,critical)
+    assert.deepEqual(source.attributes.position.array,pristine,'shared tire remains pristine')
+    const revision=rubber.version
+    car.frontSpin=0
     view.pose(car,car.suspension)
+    const tilt=rims[corner].rotation.z
+    assert.ok(Math.abs(tilt-camber[corner])>.18)
+    car.frontSpin=Math.PI/2
+    view.showDamage(parts)
+    view.pose(car,car.suspension)
+    assert.notEqual(rims[corner].rotation.z,tilt,'wobble follows axle rotation')
+    assert.equal(rubber.version,revision,'no vertex edits while rolling')
     assert.equal(glass.geometry.index.version,version)
     assert.deepEqual(shared.index.array,rest.get(glass),'shared glass remains pristine')
     assert.ok(hubs[corner].position.y<half)
@@ -353,13 +376,23 @@ for(const spec of CARS)test(spec.id+' broken mirrors and deflated tires stay loc
     }
     assert.ok(casing>100,'housing removed with glass')
     parts.mirrors.fill(1)
+    parts.tires.fill(1)
     view.showDamage(parts)
+    view.pose(car,car.suspension)
+    view.root.updateMatrixWorld(true)
+    rims.forEach((rim,i)=>{
+      assert.ok(Math.abs(rim.rotation.z-camber[i])>.18)
+      const bottom=new Box3().setFromObject(rim,true).min.y
+      assert.ok(bottom>-.04&&bottom<.01,'collapsed wheel still contacts ground')
+    })
     const all=glass.geometry.index.array
     for(let i=0;i<all.length;i+=3)assert.equal(all[i],all[i+1])
     if(side)view.reset()
     else view.repair()
     for(const [mesh,indices] of rest)assert.deepEqual(mesh.geometry.index.array,indices,mesh.name)
     hubs.forEach((hub,i)=>assert.ok(Math.abs(hub.position.y-height[i])<1e-8))
+    rims.forEach((rim,i)=>assert.equal(rim.rotation.z,camber[i]))
+    for(const [mesh,geometry] of originals.flat())assert.ok(mesh.geometry===geometry)
   }
 })
 
