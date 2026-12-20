@@ -399,10 +399,10 @@ async function start() {
   } finally {
     if (session === motionSession) for (const button of buttons) button.disabled = false
   }
-  keys = false
   drive()
 }
-function drive() {
+function drive(steering = 'rotation') {
+  keys = steering === 'arrows'
   started = true
   center = null
   el('editWheel').textContent = keys ? 'Enable rotation' : 'Wheel settings'
@@ -410,8 +410,8 @@ function drive() {
   if (!keys) { setup.open(profile); steer(captured) }
   else activate()
   root.classList.toggle('keys', keys)
-  document.querySelector(keys ? '.grip.right' : '.grip.left').append(document.querySelector('.brake'))
-  if (keys) document.querySelector('.grip.right').append(document.querySelector('.gas'))
+  // Both pedals stay anchored. Backup arrows occupy Drift's usual spot.
+  document.querySelector(keys ? '.grip.right' : '.grip.left').prepend(document.querySelector('.drift'))
   step('wheel')
   layout()
   showMode()
@@ -429,10 +429,9 @@ function stop() {
 el('start').onclick = el('retryMotion').onclick = start
 el('useKeys').onclick = () => {
   motionSession?.abort()
-  keys = true
   fillScreen()
   stayAwake()
-  drive()
+  drive('arrows')
 }
 
 const coach = el('coach')
@@ -623,7 +622,8 @@ el('wheel').addEventListener('pointermove', event => {
     // It has to get well inside, so resting near the edge never swaps them.
     const under = document.elementFromPoint(event.clientX, event.clientY)?.closest(pedals)
     const from = touch.node.parentNode
-    if (under && under !== touch.node && under.closest('.grip').contains(from) && within(under, event.clientX, event.clientY)) {
+    const canSlide = !keys || from.classList.contains('steerKeys')
+    if (canSlide && under && under !== touch.node && under.parentNode === from && within(under, event.clientX, event.clientY)) {
       disarm(touch)
       press(touch, under)
     }
@@ -677,7 +677,7 @@ function layout() {
   const edge = (inset, least) => Math.max(inset, least * u)
   const sizes = {
     w, h, u, st: edge(st, 16), sr: edge(sr, 24), sb: edge(sb, 16), sl: edge(sl, 24),
-    body: edge(st, 16) + 44 * u, left: 140 * u, right: (keys ? 230 : 140) * u,
+    body: edge(st, 16) + 44 * u, left: 140 * u, right: 140 * u,
   }
   for (const [name, value] of Object.entries(sizes)) el('face').style.setProperty('--' + name, value + 'px')
   el('face').style.setProperty('--turn', turned + 'deg')

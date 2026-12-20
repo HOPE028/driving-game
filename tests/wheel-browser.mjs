@@ -100,11 +100,33 @@ async function garage(game, phone, portrait) {
   }
 }
 
+// Measure in wheel coordinates, including when the face rotates inside a
+// portrait viewport. Touch tests below check the actual screen coordinates.
+async function checkPedals(phone, arrows = false) {
+  const layout = await phone.evaluate(() => {
+    const face = document.querySelector('#face')
+    const brake = face.querySelector('.brake'), gas = face.querySelector('.gas')
+    const keys = face.querySelector('.steerKeys')
+    return {
+      width: face.offsetWidth,
+      brakeRight: brake.offsetParent.offsetLeft + brake.offsetLeft + brake.offsetWidth,
+      brakeTop: brake.offsetTop,
+      gasLeft: gas.offsetParent.offsetLeft + gas.offsetLeft,
+      keysBottom: keys.offsetTop + keys.offsetHeight,
+    }
+  })
+  assert.ok(layout.brakeRight < layout.width / 2, 'Brake is on the left')
+  assert.ok(layout.gasLeft > layout.width / 2, 'Gas is on the right')
+  assert.equal(await phone.isVisible('.steerKeys'), arrows)
+  if (arrows) assert.ok(layout.keysBottom < layout.brakeTop, 'Arrows are separate from Brake')
+  return layout.brakeTop
+}
+
 async function driving(game, phone, relay) {
   await phone.tap('.pGo')
   await game.waitForSelector('#hud')
   await phone.waitForSelector('#pauseCap')
-  assert.equal(await phone.isVisible('.steerKeys'), false)
+  const brakeTop = await checkPedals(phone)
   assert.equal(await phone.isVisible('[data-tap=center]'), true)
   await phone.waitForFunction(() => document.querySelector('#line span').textContent.includes('ms'))
   await game.waitForFunction(() => window.controls && wheel.input.clock.ready)
@@ -196,9 +218,11 @@ async function driving(game, phone, relay) {
   await phone.tap('#useKeys')
   await game.waitForFunction(() => wheel.owned)
   await phone.waitForSelector('#face:not(.parked) .steerKeys')
-  await touches('touchStart', '[data-hold=left]')
-  await game.waitForFunction(() => controls.steer === 1)
+  assert.ok(Math.abs(await checkPedals(phone, true) - brakeTop) <= 1)
+  await touches('touchStart', '[data-hold=left]', '.brake')
+  await game.waitForFunction(() => controls.steer === 1 && controls.brake && !controls.throttle)
   await touches('touchEnd')
+  await game.waitForFunction(() => !controls.brake && !controls.steer)
   await hold(phone, '#pauseCap')
   await game.waitForSelector('#pausePanel')
   await phone.evaluate(() => { window.motionAllowed = true; window.gravityOnly = true })
@@ -206,7 +230,7 @@ async function driving(game, phone, relay) {
   await phone.waitForSelector('#training')
   await phone.waitForSelector('#training', { state: 'hidden' })
   await phone.waitForSelector('#face:not(.choosing) #stopped button:first-of-type')
-  assert.equal(await phone.isVisible('.steerKeys'), false)
+  assert.equal(await checkPedals(phone), brakeTop)
   await phone.tap('#stopped button:first-of-type')
   await phone.waitForSelector('#face:not(.parked) .gas')
   for (const turn of [36, -36]) {

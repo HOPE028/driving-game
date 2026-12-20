@@ -71,7 +71,7 @@ The garage and multiplayer lobby play an original jazz loop. If your browser blo
 1. Scan the garage QR code or open the [phone wheel](https://hope028.github.io/driving-game/steering.html) and type the six digits. **Add steering wheel** opens another code if the card closes. **Continue with desktop controls** works offline.
 2. Tap **Start with rotation** and allow motion. Hold the phone sideways with the screen upright, within 20° of vertical. Hold steady, turn comfortably left and return to center, then repeat to the right. Try Brake, Drift and Gas, then save.
 3. Choose map detail and a mode. Drag the car to orbit on both screens, pinch to zoom and double-tap to reset. Use the arrows to change cars. Swipe track cards or tap their arrows. Confirm the summary or enter the lobby.
-4. Turn to steer. **Gas**, **Brake**, **Drift** and **Rear** respond immediately. The gearbox shifts automatically. Hold **Pause**, **Camera**, **Recenter**, **Restart** or **Back to garage** for three seconds. Release early or slide off to cancel. **Resume** takes one tap. Multiplayer keeps running while you confirm leaving.
+4. Rotate the phone to steer. **Brake** stays on the left and **Gas** on the right, even with backup arrows. Both pedals, **Drift** and **Rear** respond immediately. The gearbox shifts automatically. Hold **Pause**, **Camera**, **Recenter**, **Restart** or **Back to garage** for three seconds. Release early or slide off to cancel. **Resume** takes one tap. Multiplayer keeps running while you confirm leaving.
 
 While the phone drives, keyboard and controller inputs stay out of the way. Press **F8** or choose **Use desktop controls** from pause. Tap **Start with rotation** on the phone to take control again.
 

@@ -81,13 +81,13 @@ svg{fill:currentColor}
 .cap.arming>i:first-child::after{opacity:1;transform:none;transition:transform 3s linear,opacity 3s linear}
 :is(.cap,.drift).held>i:first-child{transform:scale(.93);filter:brightness(1.2);box-shadow:0 0 calc(18*var(--u)) var(--cap),inset 0 1px 0 #ffffff4d}
 
-/* Drift stands apart from the pedals: round, above the brake. */
-.drift{--cap:var(--blue);flex:none;width:100%;gap:calc(5*var(--u));font-weight:900;font-size:calc(14*var(--u));letter-spacing:.14em}
+/* Drift sits above Brake when steering by rotation. */
+.drift{--cap:var(--blue);width:100%;gap:calc(5*var(--u));font-weight:900;font-size:calc(14*var(--u));letter-spacing:.14em}
 .drift>i:first-child{--rim:6;width:calc(78*var(--u))}
 .drift svg{width:calc(42*var(--u));height:calc(37*var(--u));fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 
-.grip{top:calc(var(--body) + 59*var(--u));bottom:var(--sb);display:flex;gap:calc(10*var(--u))}
-.grip.left{left:var(--sl);width:var(--left);flex-direction:column}
+.grip{top:calc(var(--body) + 59*var(--u));bottom:var(--sb);display:flex;flex-direction:column;gap:calc(10*var(--u))}
+.grip.left{left:var(--sl);width:var(--left)}
 .grip.right{right:var(--sr);width:var(--right)}
 .pad{
   position:relative;flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;gap:calc(12*var(--u));
@@ -109,11 +109,11 @@ svg{fill:currentColor}
 }
 .pad.held::before{background:repeating-linear-gradient(color-mix(in srgb,var(--pad) 70%,#fff) 0 4px,#1b1d22 4px 13px)}
 
-/* Only when motion is off. The arrows take the left thumb, so Brake moves
-   over beside Gas. */
+/* Reserve the same height as Drift so Brake stays under the left thumb. */
 .steerKeys{display:none}
-.keys .steerKeys{display:flex;gap:calc(10*var(--u));flex:1;order:1}
-.steerKeys button{flex:1;display:grid;place-items:center;border:2px solid #70757f;border-radius:calc(18*var(--u));background:linear-gradient(#2c2f36,#17191d)}
+.drift,.keys .steerKeys{flex:0 0 calc(97*var(--u));min-height:0}
+.keys .steerKeys{display:flex;gap:calc(10*var(--u))}
+.steerKeys button{flex:1;min-width:0;min-height:0;display:grid;place-items:center;border:2px solid #70757f;border-radius:calc(18*var(--u));background:linear-gradient(#2c2f36,#17191d)}
 .steerKeys svg{width:44%;height:44%}
 .steerKeys button+button svg{transform:scaleX(-1)}
 .steerKeys .held{background:var(--ink);color:var(--void)}
