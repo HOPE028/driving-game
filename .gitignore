@@ -1,6 +1,9 @@
 # Personal files, credentials and local configuration
 .DS_Store
 .env*
+.dev.vars*
+.wrangler/
+*.sqlite*
 *.local.*
 *.pem
 *.p12

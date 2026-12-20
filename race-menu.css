@@ -60,6 +60,10 @@
 }
 
 .race-grid span{white-space:nowrap}
+.race-grid :is(#lobbyYou,#lobbyRival,#lobbyRival2) span{white-space:pre-line;overflow-wrap:anywhere;line-height:1.4}
+#rivals:has(.named:not([hidden])){width:23em;max-width:90vw}
+#rivals .named th{overflow:hidden;text-overflow:ellipsis}
+body.racing:not(.ai-racing) #resultTimes span{overflow-wrap:anywhere;text-align:left}
 #lobbyPanel.can-invite #lobbyStatus{margin-top:15px}
 #lobbyPanel.can-invite #lobbyStatus[data-phase=invite]{margin-top:16px}
 #lobbyPanel.can-invite #lobbySubmit{margin-top:14px}

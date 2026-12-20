@@ -1,6 +1,7 @@
 import {defaultLaps,maxLaps,validLaps} from './session.js'
 import {trackInfo} from './tracks.js'
 import {layoutFor} from './layout.js'
+import {avatars, driverName, validAvatar} from './driver-profile.js'
 import { DirectLink, RoomLink, roomServer } from './race-link.js'
 export { roomServer, inviteURL, inviteCode } from './race-link.js'
 
@@ -10,11 +11,25 @@ const valid = (n, bound) => Number.isFinite(n) && Math.abs(n) <= bound
 // Older builds always ghost. Only an omitted field may default to false.
 const contactMode = ({contact=false}) => contact
 
+// Peer names are display labels, never proof of an online account. Ignore
+// malformed profile fields so a legacy or anonymous driver can still race.
+export function driverLabel(info) {
+  const name = driverName(info.name)
+  if (!name) return ''
+  return validAvatar(info.avatar) ? avatars[info.avatar] + ' ' + name : name
+}
+
 // Never forward arbitrary peer properties to the scene, UI or asset loader.
 function player(info) {
   if (!info || typeof info.car !== 'string' || !/^[a-z0-9_-]{1,40}$/i.test(info.car) ||
       !Number.isInteger(info.paint) || info.paint < 0 || info.paint > 255) return null
-  return {car:info.car, paint:info.paint, rain:!!info.rain}
+  const safe = {car:info.car, paint:info.paint, rain:!!info.rain}
+  const name = driverName(info.name)
+  if (name) {
+    safe.name = name
+    if (validAvatar(info.avatar)) safe.avatar = info.avatar
+  }
+  return safe
 }
 function snapshot(data, laps, lapLength) {
   const {x,z,yaw,speed,elapsed,distance,lap,steering=0,braking,finished,invalid} = data
@@ -201,6 +216,8 @@ export class Lobby {
     if (!roster.has(0) || !roster.has(m.seat)) return
     const own = roster.get(m.seat)
     if (own.car!==this.info.car || own.paint!==this.info.paint) return
+    // An older host may omit our profile. A hostile one may try to rename us.
+    roster.set(m.seat,{...this.info,rain:own.rain})
     this.track = m.track
     this.laps = m.laps
     this.contact = contact

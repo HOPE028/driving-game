@@ -1,0 +1,20 @@
+{
+  // Template only. Copy to wrangler.local.jsonc in this directory.
+  "name": "velocity-records",
+  "main": "worker.js",
+  "compatibility_date": "2026-07-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "preview_urls": false,
+  "route": {
+    "pattern": "game.example.invalid/api/velocity/*",
+    "zone_name": "example.invalid"
+  },
+  "vars": { "ORIGIN": "https://game.example.invalid" },
+  "d1_databases": [{
+    "binding": "DB",
+    "database_name": "velocity-records",
+    "database_id": "REPLACE_WITH_DATABASE_ID",
+    "migrations_dir": "."
+  }]
+}

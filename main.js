@@ -31,6 +31,8 @@ import {DrivingLine} from './driving-line.js'
 import {carplay} from './carplay.js'
 import {CarplayPanel} from './carplay-panel.js'
 import {Stereo} from './stereo.js'
+import {driverRecords} from './records-ui.js'
+import {garageSetup} from './lap-conditions.js'
 
 const el=id=>document.getElementById(id),all=sel=>document.querySelectorAll(sel)
 // Reuse text nodes in the live gauges instead of replacing the children
@@ -117,6 +119,8 @@ const phone=new PhoneWheel({
     notify(active?'Phone driving · F8 for desktop':'Desktop controls',3)
   }
 })
+const records=driverRecords(()=>garageSetup(game.trial.track.id,game.car.spec.id,prefs,phone.owned),
+  ()=>prefs.drivingLine)
 let lookAtCar
 // Everything the phone's menu can read and do. It uses the same calls as
 // the buttons here, so both screens follow the same rules.
@@ -379,6 +383,7 @@ function applySettings(){
   weather.querySelector('span').textContent=condition
   if(mode==='drive'){
     game.configure({...prefs,ghost:prefs.ghost&&!game.duel})
+    records.laps.check(game.trial)
     if(game.trial.drift)driftTip()
   }
   save();syncAudio()
@@ -493,6 +498,7 @@ async function chooseCar(index,download){
   label('name',nismo?'GT-R':spec.displayName)
   document.querySelector('.nismo').hidden=!nismo
   game=new Driving(world,view,spec,sound,notify)
+  records.laps.attach(game.trial)
   game.onKnock=speed=>phone.hit(speed)
   paint(prefs.paints[spec.id]);applySettings()
   warmup()
@@ -608,6 +614,7 @@ function start(duelRain,raceLaps,difficulty){
   const fromGarage=mode==='garage'||mode==='loading'
   closeAll()
   renderer.toneMapping=T.NoToneMapping
+  records.laps.reset()
   game.start(typeof duelRain==='boolean'?{...prefs,duel:true,aiRace:!!difficulty,raceLaps,rain:duelRain,ghost:false}:prefs)
   if(difficulty)ai=new AIRace(game,difficulty,prefs.aiContact===true)
   hudPanel.classList.toggle('practice',!!game.trial.drift)
@@ -714,6 +721,7 @@ function openPanel(id,condition){
     if(!difficulty.value)difficulty.value='normal'
     el('aiContact').value=prefs.aiContact===true?'on':'off'
   }
+  records.panel(id)
   if(id==='times')showTimes(condition??(mode==='garage'?'all':game.car.wetness?'wet':'dry'))
   if(id==='pause'){
     const ready=!!(game.trial.lastRecording||game.trial.canReplay)
@@ -737,6 +745,7 @@ function openPanel(id,condition){
   menu.scrollTop=0;syncAudio()
 }
 function closeAll(){
+  records.panel('')
   phone.nextState=0
   if(panel==='phone')wheelCard.close()
   clearInputs()
@@ -862,7 +871,7 @@ async function loadMap(id,detail,show=true){
   }
 }
 function openLobby(){
-  race.net.open({track:prefs.track,car:game.car.spec.id,paint:prefs.paint,rain:prefs.rain})
+  race.net.open({track:prefs.track,car:game.car.spec.id,paint:prefs.paint,rain:prefs.rain,...records.multiplayer()})
 }
 function changeTrack(id,map){
   if(game.changeTrack(id,map))displayTrack(world.track)
@@ -1060,6 +1069,7 @@ function inputs(){
     }
     prefs[b.id]=b.type==='checkbox'?b.checked:b.value
     if(b.id==='drivingLine'){
+      records.laps.check(game.trial)
       save()
       syncDrivingLine()
       return
@@ -1221,6 +1231,7 @@ function ticks(pad,now){
   phoneRear=phone.apply(input,now,prefs.phoneAngle)
   // The phone has no shifter. Leave the saved transmission for other controls.
   if(phone.owned)game.car.manual=false
+  if(records.laps.run && game.car.manual!==records.laps.run.setup.manual)records.laps.check(game.trial)
   return input
 }
 // Everything the screen on the phone needs, about twenty times a second.
@@ -1280,6 +1291,7 @@ function flyingStartHud(trial){
 }
 function lapHud(t,now){
   flyingStartHud(t)
+  records.hud(t)
   label('lap',t.duel?Math.min(t.lap,t.raceLaps)+' / '+t.raceLaps:String(t.lap).padStart(2,'0'))
   label('time',lapTime(race.active?Math.max(0,(now-race.deadline)*.001):ai?t.raceElapsed:t.elapsed))
   label('progress',t.raceFinished?world.track.length:Math.floor(Math.max(0,Math.min(world.track.length,t.distance))))

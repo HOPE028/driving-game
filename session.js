@@ -32,6 +32,25 @@ function stageOverlap(track,car,road,overlap,nx,nz,sin,cos){
   return overlap
 }
 
+function worldSurfaceLimit(track,patch,x,z){
+  const required=track.surface??'asphalt'
+  if(required==='asphalt'){
+    if(patch.surface==='kerb')return 'Kerb contact'
+    return patch.surface==='asphalt'&&Math.abs(patch.lateral)<patch.barrier?null:'Off tarmac'
+  }
+  // Stage materials extend beyond the road in locate(). Check the actual
+  // inside wall face drawn by stage-road.js. The interpolated normal used
+  // for physics can underestimate lateral distance on a curve by a few mm.
+  if(patch.surface!==required||!(Math.abs(patch.lateral)<patch.barrier))return 'Off stage'
+  const line=track.centerline,a=line[patch.index],b=line[(patch.index+1)%line.length]
+  const right=patch.lateral>=0
+  const da=right?a.right:-a.left,db=right?b.right:-b.left
+  const ax=a.x+da*a.nx,az=a.z+da*a.nz
+  const dx=b.x+db*b.nx-ax,dz=b.z+db*b.nz-az
+  const side=dx*(z-az)-dz*(x-ax)
+  return (right?side<0:side>0)?null:'Off stage'
+}
+
 // Ghosts and the replay viewer use the same 10 Hz path. A finish or a
 // pause can fall between samples, so the last interval may be shorter.
 export function samplePath(frames,ticks,totalTicks,out){
@@ -198,6 +217,32 @@ export class TimeTrial {
     this.lastRecording=null
     this.frames=[];this.telemetry=[]
     this.invalid=false;this.wrong=false;this.backtrack=0
+    this.worldInvalidReason=null
+  }
+  worldTrackLimit(wallContact){
+    // Use the collision solver, not damage or impact speed. A gentle scrape
+    // counts even with damage disabled. Dirt and snow extend wall to wall.
+    if(wallContact)return 'Wall contact'
+    const {car,track,road}=this
+    const center=worldSurfaceLimit(track,road,car.x,car.z)
+    if(center)return center
+    const s=Math.sin(car.yaw),c=Math.cos(car.yaw)
+    for(let i=0;i<4;i++){
+      const {across,along}=car.suspension.centers[i]
+      const x=car.x+c*across-s*along,z=car.z-s*across-c*along
+      // Suspension skips lookups on clear tarmac and shares a material
+      // sample on stages. Always resolve those wheels, even during jumps.
+      let patch=car.tireContacts[i]
+      if(patch?.lateral===undefined)patch=track.locate(x,z,road.index,true)
+      const reason=worldSurfaceLimit(track,patch,x,z)
+      if(reason)return reason
+    }
+    return null
+  }
+  startTimedLap(wallContact){
+    // The shared crossing sample belongs to both laps. Ignore the run-up.
+    this.worldInvalidReason=this.worldTrackLimit(wallContact)
+    this.onLapStart?.()
   }
   // Signed seconds to handoff on the simulation clock. Null once timed.
   get countdown(){return this.approachTicks===null?null:countdownSeconds-this.approachTicks*stepSize}
@@ -357,6 +402,7 @@ export class TimeTrial {
         this.approachTicks=null
         this.distance=r.s
         this.record()
+        this.startTimedLap(overlap>0)
       }
       return
     }
@@ -365,6 +411,9 @@ export class TimeTrial {
     this.ticks++;this.elapsed=this.ticks*stepSize
     if(!this.invalid)this.pace?.advance(this.distance,ds,this.elapsed,stepSize)
     if(this.ticks%cadence===0)this.record()
+    // Check every simulation tick, independently of ghost sampling. A
+    // missed world record must never discard an otherwise valid local best.
+    if(!this.duel)this.worldInvalidReason??=this.invalid?'Wrong way':this.worldTrackLimit(overlap>0)
     if(this.distance>=L-.001&&crossed){
       // Count the crossing tick even for an invalid lap. Convert to seconds
       // once across the full race so intermediate laps cannot add rounding.
@@ -379,10 +428,12 @@ export class TimeTrial {
           this.best=result.best;this.ghost=result.ghost;rank=result.rank
         }
         this.finish?.(this.elapsed,rank===1,this.invalid,rank)
+        this.onLapFinish?.()
       }
       this.pace?.finish(this.lap,this.lastLap,this.best,this.ghost)
       this.ticks=0;this.lap++;this.elapsed=0;this.distance-=L;this.invalid=false;this.backtrack=0
       this.frames=[];this.telemetry=[];this.record()
+      if(!this.duel)this.startTimedLap(overlap>0)
     }
   }
 }

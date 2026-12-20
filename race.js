@@ -6,6 +6,7 @@ import {silhouette} from './driving.js'
 import {remoteExterior,puddleCar} from './ai-view.js'
 import {lapTime} from './session.js'
 import {RaceMenu} from './race-menu.js'
+import {driverLabel} from './multiplayer.js'
 import {Suspension} from './suspension.js'
 import {RivalMotion} from './rival-motion.js'
 import {RivalContact,ghostOpacity} from './race-contact.js'
@@ -210,9 +211,10 @@ export class Race{
         el('rival2').hidden=seats.length<3
         this.entries=seats.map((seat,index)=>{
           const entry={seat,me:seat===lobby.seat}
+          const profile=driverLabel(lobby.players.get(seat))
           if(entry.me){
             car.x=lanes[index]
-            entry.name=car.spec.displayName
+            entry.name=profile||car.spec.displayName
             this.local=entry
             label('myName',entry.name)
             entry.row=el('myRow')
@@ -221,12 +223,14 @@ export class Race{
             const suffix=count++?'2':''
             entry.row=el('rival'+suffix)
             rival.entry=entry
-            entry.name=rival.spec.displayName
+            entry.name=profile||rival.spec.displayName
             rival.car.grid(lanes[index],world,el('opponent'+suffix),lobby.contact,car.wetness)
             label('rivalSeat'+suffix,'D'+(seat+1))
             label('rivalName'+suffix,entry.name)
           }
           entry.position=entry.row.querySelector('.place')
+          entry.row.classList.toggle('named',!!profile)
+          entry.row.querySelector('th').title=entry.name
           entry.row.classList.remove('out')
           return entry
         })

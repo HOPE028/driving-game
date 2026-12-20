@@ -50,7 +50,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
 <link rel="stylesheet" href="style.css?v=wheel1">
 <link rel="stylesheet" href="car-menu.css?v=gallery1">
 <link rel="stylesheet" href="controls.css?v=formula2">
-<link rel="stylesheet" href="race-menu.css?v=combined1">
+<link rel="stylesheet" href="race-menu.css?v=drivers1">
 <link rel="stylesheet" href="tracks.css?v=grandtour1">
 <link rel="stylesheet" href="replay.css?v=combined1">
 <link rel="stylesheet" href="pace.css?v=wheel1">
@@ -59,8 +59,13 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
 <link rel="stylesheet" href="wheel-card.css?v=guide3">
 <link rel="stylesheet" href="drift.css?v=wheel1">
 <link rel="stylesheet" href="carplay.css?v=wheel1">
+<link rel="stylesheet" href="records.css?v=drivers1">
 <script type="importmap">
 {"imports":{
+  "./records-ui.js":"./records-ui.js?v=drivers1",
+  "./lap-conditions.js":"./lap-conditions.js?v=drivers1",
+  "./online-laps.js":"./online-laps.js?v=drivers1",
+  "./driver-profile.js":"./driver-profile.js?v=drivers1",
   "three":"./vendor/three.module.min.js",
   "./reflections.js":"./reflections.js?v=driver1",
   "./phone-menu.js":"./phone-menu.js?v=driver1",
@@ -79,12 +84,12 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./graphics.js":"./graphics.js?v=grandtour1",
   "./standings.js":"./standings.js?v=circuits1",
   "./rival-motion.js":"./rival-motion.js?v=frames3",
-  "./race.js":"./race.js?v=frames3",
+  "./race.js":"./race.js?v=drivers1",
   "./rival-detail.js":"./rival-detail.js?v=detail1",
-  "./race-menu.js":"./race-menu.js?v=pits1",
+  "./race-menu.js":"./race-menu.js?v=drivers1",
   "./race-relay.js":"./race-relay.js?v=circuits1",
   "./race-link.js":"./race-link.js?v=frames3",
-  "./multiplayer.js":"./multiplayer.js?v=frames3",
+  "./multiplayer.js":"./multiplayer.js?v=drivers1",
   "./wet-weather.js":"./wet-weather.js?v=smooth1",
   "./cars.js":"./cars.js?v=driver1",
   "./car-menu.js":"./car-menu.js?v=driver1",
@@ -132,7 +137,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./motion.js":"./motion.js?v=formula2",
   "./tire-plume.js":"./tire-plume.js?v=formula2",
   "./physics.js":"./physics.js?v=wheel1",
-  "./session.js":"./session.js?v=formula2",
+  "./session.js":"./session.js?v=drivers1",
   "./drift-layout.js":"./drift-layout.js?v=drift3",
   "./drift-scenery.js":"./drift-scenery.js?v=grandtour1",
   "./driving.js":"./driving.js?v=smooth1",
@@ -301,6 +306,9 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
       </a>
     </div>
     <nav>
+      <button id="driverButton" class="ph-no-capture" data-open="profile" aria-haspopup="dialog">
+        <span id="driverIcon" aria-hidden="true">🏁</span><span id="driverLabel">Profile</span>
+      </button>
       <button data-open="times" class="navlabel" title="Lap times" aria-label="Lap times"><svg><use href="#trophy"/></svg>Lap times</button>
       <button data-open="controls" class="navlabel" title="Controls (H)"><svg><use href="#keyboard"/></svg>Controls</button>
       <div class="soundControl">
@@ -402,7 +410,8 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
     <div class="record" id="lineSpeed" hidden>Start <b id="entrySpeed"></b> km/h</div>
     <div class="record" id="lastLap" hidden>LAST <b id="lastTime"></b></div>
     <div id="paceLine" hidden><span id="paceTitle"></span><b id="sectorTime"></b><b id="paceDelta"></b></div>
-    <table id="rivals" hidden aria-label="Running order and gap to the leader">
+    <div id="worldStatus" class="ph-no-capture" hidden></div>
+    <table id="rivals" class="ph-no-capture" hidden aria-label="Running order and gap to the leader">
       <thead><tr><th scope="col">Pos</th><th scope="col">Driver</th><th scope="col">km/h</th><th scope="col">Gap</th></tr></thead>
       <tbody>
         <tr class="local" id="myRow">
@@ -441,7 +450,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   </div>
   <div id="duel" hidden>
     <div id="countdown" role="status"></div>
-    <div id="result" hidden>
+    <div id="result" class="ph-no-capture" hidden>
       <div class="small"><span id="resultTrack"></span> &nbsp; / &nbsp; <span id="resultLaps"></span></div>
       <h2 id="resultTitle" role="status"></h2>
       <div id="resultTimes"></div>
@@ -706,6 +715,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
     <div class="small"><i class="flag"></i> <span data-track-name></span></div>
     <h2>Lap times</h2>
     <div id="timesCar"></div>
+    <div class="recordNav"><strong>This browser</strong><button data-open="world">World leaderboard <svg><use href="#go"/></svg></button></div>
     <div class="timesFilter" role="group" aria-label="Filter lap times by weather">
       <button data-condition="all">All</button>
       <button data-condition="dry"><svg><use href="#sun"/></svg>Clear</button>
@@ -733,6 +743,60 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
       <tbody></tbody>
     </table>
     <div class="timesInfo" aria-live="polite"><span id="timesCount"></span><span id="timesStorage"></span></div>
+  </section>
+  <section id="profilePanel" class="ph-no-capture" hidden aria-labelledby="profileHeading">
+    <div class="small">Driver profile</div>
+    <h2 id="profileHeading">Guest</h2>
+    <div id="accountStats" hidden>
+      <div><strong id="totalLaps"></strong>Laps</div>
+      <div><strong id="cleanLaps"></strong>Clean</div>
+      <div><strong id="totalTracks"></strong>Tracks</div>
+      <div><strong id="totalCars"></strong>Cars</div>
+    </div>
+    <div class="timesFilter" id="accountTabs" role="group" aria-label="Driver access" hidden>
+      <button data-access="login">Sign in</button>
+      <button data-access="register">Create account</button>
+      <button data-access="guest">Guest</button>
+    </div>
+    <form method="post" id="accountForm" hidden>
+      <label>Username<input id="loginName" required autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="40"></label>
+      <label>Password<input id="loginPassword" type="password" required autocomplete="current-password"></label>
+      <p id="registerHelp" hidden>Use 3–20 letters, numbers, _ or - for your username and 15–128 characters for your password. Save it somewhere safe. There’s no password reset.</p>
+      <p>Signed-in solo laps sync automatically. Your username and picture appear in multiplayer and on public leaderboards with your best clean times and setup.</p>
+      <button id="accountSubmit" class="primary">Sign in</button>
+    </form>
+    <form method="post" id="driverForm" hidden>
+      <label>Multiplayer username<input id="profileName" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="40"></label>
+      <p id="nameHint"></p>
+      <fieldset><legend>Profile picture</legend><div id="driverPictures"></div></fieldset>
+      <p id="identityHint"></p>
+      <div class="profileActions">
+        <button id="saveDriver" class="primary">Save profile</button>
+        <button type="button" id="signOut" hidden>Sign out</button>
+      </div>
+    </form>
+    <p role="status" id="profileNotice"></p>
+    <button class="link" id="retryProfile" hidden>Retry connection</button>
+    <div class="recordNav"><button data-open="times">Local lap times</button><button data-open="world">World leaderboard <svg><use href="#go"/></svg></button></div>
+  </section>
+  <section id="worldPanel" class="ph-no-capture" hidden aria-labelledby="worldHeading">
+    <div class="small">Solo time trial</div>
+    <h2 id="worldHeading">World leaderboard</h2>
+    <div class="recordNav"><button data-open="times">This browser</button><button data-open="profile" id="worldProfile">Driver profile</button></div>
+    <div class="boardFilters" id="boardFilters">
+      <label>Track<select id="boardTrack"></select></label>
+      <label>Car<select id="boardCar"></select></label>
+    </div>
+    <div class="boardActions"><button id="useSetup">Use driving settings</button><button id="refreshWorld">Refresh</button></div>
+    <p id="worldRules"></p>
+    <div id="myTimes" hidden></div>
+    <table id="worldTable" aria-label="Fastest clean laps by driver" hidden>
+      <thead><tr><th>Rank</th><th>Driver</th><th>Best lap</th><th>Gap</th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <p id="boardNotice" role="status"></p>
+    <p id="syncNotice"></p>
+    <p class="integrity">One best per driver. Times and track limits are reported by the game client and can be manipulated.</p>
   </section>
   <section id="controlsPanel">
     <h2>Controls</h2>
@@ -815,7 +879,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
       </div>
       <div role="tabpanel" id="settingsTiming" aria-labelledby="timingTab" hidden>
         <label>Personal best ghost<input type="checkbox" id="ghost" aria-describedby="ghostHelp"></label>
-        <p id="ghostHelp">Grass and sand count toward your lap. Driving 3 m backwards along the circuit invalidates it. The fastest lap for each car and weather gets a ghost.</p>
+        <p id="ghostHelp">Grass and sand count toward your personal lap only. World laps require a clean run with no wall contact. Driving 3 m backwards along the circuit invalidates it. The fastest lap for each car and weather gets a ghost.</p>
         <label>Sector times and live gap<input type="checkbox" id="showPace" aria-describedby="paceHelp"></label>
         <p id="paceHelp">In time trials, a minus sign means you’re ahead of your best lap. Each split compares just that sector. Pause and open Lap times to review this run.</p>
       </div>
@@ -879,7 +943,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
     <a href="CREDITS.md" target="_blank">Full credits and technical references</a>
   </section>
 </dialog>
-<script type="module" src="main.js?v=frames8" id="gameModule"></script>
+<script type="module" src="main.js?v=drivers1" id="gameModule"></script>
 <script>
 // A failed static import prevents main.js from running its own startup handler.
 document.getElementById('gameModule').addEventListener('error',()=>{
