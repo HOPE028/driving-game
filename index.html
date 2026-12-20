@@ -56,7 +56,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
 <link rel="stylesheet" href="pace.css?v=wheel1">
 <link rel="stylesheet" href="ai-race.css?v=wheel1">
 <link rel="stylesheet" href="wheel-face.css?v=1">
-<link rel="stylesheet" href="wheel-card.css?v=driver1">
+<link rel="stylesheet" href="wheel-card.css?v=guide2">
 <link rel="stylesheet" href="drift.css?v=wheel1">
 <link rel="stylesheet" href="carplay.css?v=wheel1">
 <script type="importmap">
@@ -67,7 +67,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./finishes.js":"./finishes.js?v=pits1",
   "./track-art.js":"./track-art.js?v=pits1",
   "./phone-wheel.js":"./phone-wheel.js?v=driver1",
-  "./wheel-guide.js":"./wheel-guide.js?v=driver1",
+  "./wheel-guide.js":"./wheel-guide.js?v=guide2",
   "./wheel-card.js":"./wheel-card.js?v=driver1",
   "./wheel-face.js":"./wheel-face.js?v=1",
   "./wheel-options.js":"./wheel-options.js?v=driver1",
@@ -544,7 +544,20 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   </section>
   <section id="wheelGuide" hidden>
     <div id="guideBody">
-      <img id="guideWheel" src="wheel-rim.svg" alt="Live steering response">
+      <div class="guideArt">
+        <img id="guideWheel" src="wheel-rim.svg" alt="Live steering response">
+        <svg id="guideArrow" viewBox="0 0 240 240" aria-hidden="true" data-direction="">
+          <path d="M63 27a109 109 0 0 1 140 22m-1-32 3 34-34 2"/>
+        </svg>
+        <div id="guideTilt" hidden aria-hidden="true"><i></i><b></b><span>Upright</span></div>
+      </div>
+      <div id="guideCopy" hidden>
+        <div id="guideStep"></div>
+        <h2 id="guideTitle" aria-live="polite"></h2>
+        <p id="guideHint"></p>
+        <output id="guideValue" aria-live="off"></output>
+        <div id="guideProgress"><i></i></div>
+      </div>
       <div id="guideCar" hidden>
         <svg viewBox="0 0 240 440" role="img" aria-label="Front wheels showing steering direction">
           <defs>

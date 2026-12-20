@@ -2,7 +2,7 @@
 import { lessons, showLesson } from './wheel-face.js'
 import { Calibration, defaults } from './wheel-profile.js'
 import { validTuning } from './wheel-protocol.js'
-import { lockRange, practiceAngle, practiceTurns, steeringPreview, upright, uprightLimit, wrap } from './wheel-tilt.js'
+import { lockRange, practiceAngle, steeringPreview, wrap } from './wheel-tilt.js'
 
 const el = id => document.getElementById(id)
 export class WheelSetup {
@@ -54,30 +54,6 @@ export class WheelSetup {
     Object.assign(profile, { lock, dead, feel })
     this.sync(performance.now(), true)
   }
-  prompt(stage, turnIndex) {
-    let title, hint, step
-    if (stage === 'center') {
-      step = 'Hold the phone sideways'
-      if (!upright(this.pitch)) {
-        title = this.pitch > 0 ? 'Tilt the top toward you' : 'Tilt the top away from you'
-        hint = 'Within ' + uprightLimit + '° of upright is enough.'
-      } else if (Math.abs(this.turn) > 25) {
-        title = 'Level both hands'
-        hint = 'Keep the screen facing you.'
-      } else {
-        title = 'Hold the wheel steady'
-        hint = 'Finding center…'
-      }
-    } else {
-      step = 'Turn ' + (turnIndex + 1) + ' of ' + practiceTurns.length
-      title = stage === 'left' ? '← Turn left' : 'Turn right →'
-      hint = 'Lower your ' + stage + ' hand. Follow each arrow without stopping in the middle.'
-    }
-    if (el('tTitle').textContent === title && el('tStep').textContent === step) return
-    el('tStep').textContent = step
-    el('tTitle').textContent = title
-    el('tDetail').textContent = hint
-  }
   renderSettings({ lock, dead, feel }) {
     for (const [field, value, min, max] of [
       ['lock', lock, lockRange.min, lockRange.max], ['dead', dead, 1, 5],
@@ -120,8 +96,12 @@ export class WheelSetup {
       showLesson(this.face, stage === 'pedals' ? this.pedals : null)
       this.root.classList.toggle('review', stage === 'review')
       if (stage === 'review') this.renderSettings(profile)
+      else if (stage !== 'pedals') {
+        el('tStep').textContent = 'Wheel setup'
+        el('tTitle').textContent = 'Follow the guide on your computer'
+        el('tDetail').textContent = ''
+      }
     }
-    if (stage !== 'review' && stage !== 'pedals') this.prompt(stage, s.turnIndex)
     if (stage === 'review') {
       const text = steeringPreview(this.turn, profile.lock, profile.dead)
       if (el('steerPreview').textContent !== text) el('steerPreview').textContent = text

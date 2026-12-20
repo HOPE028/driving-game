@@ -104,8 +104,8 @@ function showMode() {
   if (!started || !active || mode !== 'pause' || !link.live || setup.active) drivingSettings.close()
   const page = leaving ? 'leaving' : mode
   const [title, ...buttons] = {
-    pause: ['Paused', ['resume', 'Resume'], ['restart', 'Restart'], ['garage', 'Back to garage'],
-      ['settings', 'Driving settings'], ...(keys ? [['rotation', 'Enable rotation']] : [])],
+    pause: ['Paused', ['resume', 'Resume'], ['restart', 'Restart'], ['settings', 'Driving settings'],
+      ...(keys ? [['rotation', 'Enable rotation']] : []), ['garage', 'Back to garage']],
     finish: [race?.result?.[0] || 'Finished', ...race?.result?.[1] ? [['again', 'Race again']] : [], ['garage', 'Back to garage']],
     replay: ['Replay on your computer', ['garage', 'Exit replay']],
     leaving: ['Leave the race?', ['stay', 'Keep driving'], ['garage', 'Leave race']],

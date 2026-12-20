@@ -50,7 +50,7 @@
 #wheelStart::backdrop{background:#040914bb;backdrop-filter:blur(8px)}
 #wheelStart h2{font-size:clamp(26px,4.7vh,42px);line-height:1.06;letter-spacing:-.04em;margin:.42em 0 .3em}
 #wheelStart p{font-size:clamp(14px,2vh,17px);margin:8px auto;max-width:35ch;text-wrap:balance}
-#controllerStatus{font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#ff8990}
+#controllerStatus,#guideStep{font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#ff8990}
 #controllerPair:has(#pairCode[hidden]) #controllerStatus{color:#60ecab}
 #wheelStart .wcCode{width:min(58vw,37vh,320px);margin:clamp(12px,2.6vh,28px) auto 14px}
 #startCode{font-size:clamp(24px,4vh,38px);font-variant-numeric:tabular-nums;letter-spacing:.09em;font-weight:800}
@@ -62,8 +62,37 @@
   width:min(94vw,960px);padding:0;background:transparent;border:0;box-shadow:none;overflow:visible
 }
 #guideBody{display:flex;justify-content:center;align-items:center;gap:5%;pointer-events:none}
-#guideWheel{width:min(78vmin,580px);filter:drop-shadow(0 12px 24px #0008)}
-#guideBody:has(#guideCar:not([hidden])) #guideWheel{width:min(65vmin,58%)}
+.guideArt{position:relative;width:min(78vmin,580px);aspect-ratio:1}
+#guideWheel{display:block;width:100%;filter:drop-shadow(0 12px 24px #0008)}
+#guideBody:has(#guideCar:not([hidden])) .guideArt{width:min(65vmin,58%)}
+
+/* Show the lesson beside the wheel only while centering or practicing turns. */
+#guideBody:has(#guideCopy:not([hidden])){
+  background:radial-gradient(ellipse at top,#203044,#0b1019 80%);border:1px solid #ffffff30;
+  border-radius:16px;padding:clamp(14px,4vmin,44px);gap:6%
+}
+#guideBody:has(#guideCopy:not([hidden])) .guideArt{width:min(46%,75vh);flex:none}
+#guideCopy:not([hidden]){width:48%;text-align:left}
+.guideArt:has(+ #guideCopy:not([hidden])) #guideWheel{position:absolute;inset:11%;width:78%}
+#guideArrow{position:absolute;inset:0;width:100%;height:100%;stroke:white;stroke-width:7}
+#guideArrow[data-direction=""]{display:none}
+#guideArrow[data-direction=left]{transform:scaleX(-1)}
+#guideTilt{position:absolute;inset:0;display:grid;place-items:center}
+#guideTilt i,#guideTilt b{position:absolute;top:10%;height:72%;width:9%;border-radius:9px}
+#guideTilt i{border:2px dashed #60ecab}
+#guideTilt b{background:#161d26;border:3px solid #f7f9fc;transform:rotate(var(--pitch))}
+#guideTilt b::before{content:"";position:absolute;top:4px;left:15%;right:15%;height:10%;background:var(--red);border-radius:4px}
+#guideTilt span{position:absolute;bottom:4%;font-weight:bold;color:#60ecab}
+#wheelStart #guideHint{max-width:36ch;line-height:1.45;margin:10px 0 20px;text-wrap:pretty}
+#guideValue{font-size:clamp(17px,3vh,24px);font-weight:700;font-variant-numeric:tabular-nums}
+#guideProgress{margin-top:14px;background:#ffffff28;height:8px;transform:skew(-15deg)}
+#guideProgress i{display:block;background:var(--red);height:100%;transform-origin:left}
+@media(max-width:600px) and (orientation:portrait){
+  #guideBody:has(#guideCopy:not([hidden])){flex-direction:column;gap:18px}
+  #guideBody:has(#guideCopy:not([hidden])) .guideArt{width:min(74%,42vh)}
+  #guideCopy:not([hidden]){width:100%;text-align:center}
+  #wheelStart #guideHint{margin-inline:auto}
+}
 #guideCar{width:min(39vmin,34%)}
 #guideCar svg{display:block;width:100%;height:auto;stroke:none}
 .frontTire use{transform:rotate(var(--steer))}

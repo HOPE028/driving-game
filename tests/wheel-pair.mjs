@@ -48,15 +48,28 @@ export async function pair(game, phone, site, guided = false) {
   if (guided) await phone.evaluate(() => { window.pitch = 35 })
   await phone.click('#start')
   if (guided) {
-    await phone.waitForFunction(() => document.querySelector('#tTitle').textContent === 'Tilt the top toward you')
+    await game.waitForSelector('#guideTilt')
+    await game.waitForFunction(() => document.querySelector('#guideTitle').textContent === 'Tilt the top toward you' &&
+      document.querySelector('#guideValue').textContent === '35° from upright' &&
+      document.querySelector('#guideHint').textContent.includes('30°'))
     await phone.evaluate(() => { window.pitch = -35 })
-    await phone.waitForFunction(() => document.querySelector('#tTitle').textContent === 'Tilt the top away from you')
-    await phone.evaluate(() => { window.pitch = 30 })
-    await phone.waitForFunction(() => document.querySelector('#tTitle').textContent.includes('Turn right'))
-    for (const [angle, pitch, arrow] of [[-10, 25, 'right'], [-22, -29, 'left'], [23, 31, 'right'], [-24, 28, 'left']]) {
+    await game.waitForFunction(() => document.querySelector('#guideTitle').textContent === 'Tilt the top away from you')
+    await phone.evaluate(() => { window.pitch = 30; window.turn = 34 })
+    await game.waitForFunction(() => document.querySelector('#guideTitle').textContent === 'Level both hands' &&
+      document.querySelector('#guideArrow').dataset.direction === 'right')
+    await phone.evaluate(() => { window.turn = 0 })
+    await game.waitForFunction(() => document.querySelector('#guideTitle').textContent === 'Turn right')
+    for (const [angle, pitch, arrow, step] of [[-10, 25, 'right', 1], [-22, -29, 'left', 2], [23, 31, 'right', 3], [-24, 28, 'left', 4]]) {
       await phone.evaluate(([a, p]) => { window.turn = a; window.pitch = p }, [angle, pitch])
-      await phone.waitForFunction(direction => document.querySelector('#tTitle').textContent.includes('Turn ' + direction), arrow)
-      await game.waitForFunction(a => document.querySelector('#guideWheel').style.transform === 'rotate(' + -a + 'deg)', angle)
+      await game.waitForFunction(([a, direction, n]) =>
+        document.querySelector('#guideTitle').textContent === 'Turn ' + direction &&
+        document.querySelector('#guideStep').textContent.endsWith('Turn ' + n + ' of 4') &&
+        document.querySelector('#guideArrow').dataset.direction === direction &&
+        document.querySelector('#guideWheel').style.transform === 'rotate(' + -a + 'deg)', [angle, arrow, step])
+      await game.waitForSelector('#guideArrow')
+      if (step === 1) await game.waitForFunction(() =>
+        document.querySelector('#guideValue').textContent === '10° / 20°' &&
+        document.querySelector('#guideProgress i').style.transform === 'scaleX(0.5)')
     }
     await phone.evaluate(() => { window.turn = 24 })
     await game.waitForSelector('#practice')

@@ -58,6 +58,8 @@ async function garage(game, phone, portrait) {
   await game.waitForSelector('#guideWheel')
   assert.equal(await game.locator('#wheelStart button:visible, #wheelStart input:visible').count(), 0)
   assert.equal(await game.isVisible('#guideCar'), false)
+  assert.equal(await game.isVisible('#guideCopy'), false)
+  assert.equal(await game.isVisible('#guideArrow'), false)
   await phone.evaluate(() => { window.turn = -60 })
   await game.waitForFunction(() => document.querySelector('#guideWheel').style.transform === 'rotate(130deg)')
   assert.equal(await phone.textContent('#steerPreview'), '100% right')
@@ -266,7 +268,8 @@ async function driving(game, phone, relay) {
   await game.waitForSelector('#pausePanel')
   await phone.waitForSelector('#stopped button')
   assert.equal(await phone.getAttribute('#rearCap', 'aria-pressed'), 'false')
-  assert.equal(await phone.textContent('#stopped button:nth-of-type(4)'), 'Driving settings')
+  assert.deepEqual(await phone.locator('#stopped button').allTextContents(),
+    ['Resume', 'Restart', 'Driving settings', 'Back to garage'])
   await phone.tap('#pauseSettings')
   const tab = name => phone.tap('[data-group=' + name + ']')
   const change = (name, option = '[role=switch]') => phone.tap('[data-setting=' + name + '] ' + option)
@@ -352,6 +355,9 @@ async function driving(game, phone, relay) {
   await game.waitForFunction(() => !controls.brake && !controls.steer)
   await phone.tap('#pauseCap')
   await game.waitForSelector('#pausePanel')
+  await phone.waitForSelector('#pauseRotation')
+  assert.deepEqual(await phone.locator('#stopped button').allTextContents(),
+    ['Resume', 'Restart', 'Driving settings', 'Enable rotation', 'Back to garage'])
   await phone.tap('#pauseSettings')
   await tab('Controls')
   assert.equal(await phone.locator('[data-setting=lock] button:disabled, [data-setting=dead] button:disabled').count(), 4)
@@ -376,7 +382,7 @@ async function driving(game, phone, relay) {
   await phone.waitForSelector('#face:not(.parked) .gas')
   await phone.tap('#pauseCap')
   await game.waitForSelector('#pausePanel')
-  await phone.tap('#stopped button:nth-of-type(3)')
+  await phone.tap('#stopped button:last-of-type')
   await game.waitForSelector('#drive')
 }
 
@@ -417,7 +423,7 @@ try {
     await phone.evaluate(() => { window.turn = 0 })
     await phone.tap('#editWheel')
     await phone.tap('#phoneAgain')
-    await phone.waitForFunction(() => document.querySelector('#tTitle').textContent === 'Hold the wheel steady')
+    await game.waitForFunction(() => document.querySelector('#guideTitle').textContent === 'Hold the wheel steady')
     await game.waitForSelector('#guideWheel')
     await game.keyboard.press('Escape')
     await phone.waitForSelector('#start')
