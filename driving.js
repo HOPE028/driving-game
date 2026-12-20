@@ -101,7 +101,7 @@ export class Driving {
     this.shadow=contactShadow(spec,view.wheelCenters)
     this.sun=sunShadow(view)
   }
-  changeTrack(id,map=null){
+  changeTrack(id,map=null,build=createCircuit){
     const world=this.world
     if(world.track.id===id&&world.track.mapDetail===(map?'max':'performance'))return false
     // Retain the current car, mirrors, camera, tire effects and renderer.
@@ -109,7 +109,7 @@ export class Driving {
     world.track.dispose()
     world.weather.dispose()
     world.renderer.renderLists.dispose()
-    world.track=createCircuit(world.scene,id,map)
+    world.track=build(world.scene,id,map)
     world.camera.far=sightline(map)
     world.camera.updateProjectionMatrix()
     world.weather=atmosphere(world.scene,id,world.track.streets?.sky)
@@ -135,7 +135,7 @@ export class Driving {
     this.car.wetness=options.rain?1:0
     this.duel=!!options.duel
     this.multiplayer=this.duel&&!options.aiRace
-    if(this.duel||warmup||track.id==='drift')this.trial.reset(this.duel,options.raceLaps,this.multiplayer)
+    if(this.duel||warmup||track.id==='drift'||this.trial.touring)this.trial.reset(this.duel,options.raceLaps,this.multiplayer)
     else this.trial.startFlyingLap()
     this.view.reset();tires.reset();this.fire.reset()
     track.streets?.spray?.clear()
@@ -172,7 +172,7 @@ export class Driving {
     this.rivalDetail=options.rivalDetail
     this.cockpit=this.angle==='cockpit'
     this.view.cockpit(this.cockpit)
-    this.showGhost=options.ghost&&!this.trial.drift
+    this.showGhost=options.ghost&&!this.trial.drift&&!this.trial.touring
   }
   // Replays borrow the model and lighting, never the live vehicle or clock.
   drawPose(car,ride,dt,cockpit,liveTires){
@@ -195,14 +195,14 @@ export class Driving {
     track.streets?.spray?.update(car,dt,liveTires?world.rival:null)
     weather.step(dt,station)
     track.streets?.update(dt,world.camera.position,this.graphics,station,car.wetness,this.sound,car.speed,world.renderer,view)
-    if(track.mapDetail==='max')this.sun.mesh.visible=false
+    if(track.mapDetail==='max'&&!track.tour)this.sun.mesh.visible=false
     else this.sun.pose(car,track)
     world.rear.update(world.renderer,world,view,car,dt,cockpit)
   }
   liveCamera(){
     const {camera}=this.world
     camera.aspect=innerWidth/innerHeight
-    drivingCamera(camera,this.angle,this.pose.car,this.pose.ride,this.view.root)
+    drivingCamera(camera,this.angle,this.pose.car,this.pose.ride,this.view.root,null,this.world.track)
     camera.updateProjectionMatrix()
   }
   render(camera=this.world.camera){
@@ -251,6 +251,7 @@ export class Driving {
     // The vehicle model advances the last AI inputs at 120 Hz between
     // decisions. Draw all seven cars at the same point between those ticks.
     world.rival?.update(car,fraction,dt)
+    track.updateCity?.(car,fraction,this.rivalDetail,world.economy)
     this.drawPose(car,ride,dt,this.cockpit,tires)
     this.sound.update(this.car,this.car.surfaceGrip,this.cockpit)
     const pop=this.fire.update(dt)

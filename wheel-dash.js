@@ -1,6 +1,7 @@
 // The steering graphic is a separate layer so it can follow the sensor
 // between telemetry redraws.
 import { gearLabel, rounded, text, tireColor } from './carplay-draw.js'
+import { cityCourse } from './tracks.js'
 
 const face = '"Helvetica Neue",Arial,sans-serif'
 export const lights = { green: '#22e06b', red: '#ff323d', blue: '#2e7dff', yellow: '#ffd000', white: '#f2f4f7', quiet: '#a3a9b3', cell: '#15171bd9' }
@@ -69,7 +70,11 @@ export function drawDash(c, { w, h }, car) {
     c.fillRect(x, y, room * Math.min(1, Math.max(0, amount || 0)), bar)
   }
   const first = bars + 2 * bar + h * .035, cell = h * .2
-  if (run?.chain !== undefined) {
+  const touring = run?.trip !== undefined
+  if (touring) {
+    const distance = run.trip < 1000 ? run.trip + ' m' : (run.trip / 1000).toFixed(2) + ' km'
+    field(c, x, first, room, cell, 'Trip', distance, lights.yellow)
+  } else if (run?.chain !== undefined) {
     field(c, x, first, room * .46, cell, 'Chain', run.chain + ' m', lights.yellow)
     field(c, x + room * .54, first, room * .46, cell, 'Best', run.best + ' m')
   } else if (run?.wait) field(c, x, first, room, cell, 'Take control in', String(run.wait), lights.yellow)
@@ -84,7 +89,7 @@ export function drawDash(c, { w, h }, car) {
 
   // One line for the race, one for the car.
   const rows = first + cell + h * .025, row = (h - rows - pad) / 2
-  const cells = run?.chain !== undefined
+  const cells = touring ? [[cityCourse.layout, cityCourse.name]] : run?.chain !== undefined
     ? [['Donuts', run.donuts]]
     : run ? [['Lap', run.lap], ['Best', clock(run.best)]]
     : []

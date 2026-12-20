@@ -4,19 +4,20 @@ import { CARS, garageCars } from './cars.js'
 import { finishes } from './finishes.js'
 import { layoutFor } from './layout.js'
 import { outline, skyline } from './track-art.js'
-import { driftCourse, formatLength, trackInfo, tracks } from './tracks.js'
+import { cityCourse, driftCourse, formatLength, trackInfo, tracks } from './tracks.js'
 import { difficulties } from './wheel-protocol.js'
 
-// The driver's path for each kind of race. Drift has one place of its own,
-// and the host picks the track for anyone who joins.
+// Touring and drift have dedicated venues. The host picks the track
+// for anyone joining a multiplayer race.
 export const paths = {
   solo: ['mode', 'car', 'track', 'race'],
   ai: ['mode', 'car', 'track', 'race'],
   drift: ['mode', 'car', 'race'],
+  city: ['mode', 'car', 'race'],
   create: ['mode', 'car', 'track', 'lobby'],
   join: ['mode', 'car', 'lobby'],
 }
-const kindNames = { solo: 'Solo drive', ai: 'AI race', drift: 'Drift', create: 'Multiplayer', join: 'Multiplayer' }
+const kindNames = { solo: 'Solo drive', ai: 'AI race', drift: 'Drift', city: cityCourse.layout, create: 'Multiplayer', join: 'Multiplayer' }
 const stepNames = { mode: 'Mode', car: 'Car', track: 'Track', race: 'Race', lobby: 'Lobby' }
 const capital = word => word[0].toUpperCase() + word.slice(1)
 const store = 'velocity.phone.menu'
@@ -26,6 +27,7 @@ const art = {
   solo: icon('<path d="M12 4A10 10 0 0 0 3.3 19h4.2v-2.2H4.6A7.8 7.8 0 0 1 11 6.3V9h2V6.3a7.8 7.8 0 0 1 6.4 10.5h-2.9V19h4.2A10 10 0 0 0 12 4zM15.8 9.6l-4.9 4.2a1.8 1.8 0 1 0 2.4 2.5z"/>'),
   ai: icon('<path d="M4 2h2v20H4zM7 3h13v11H7zm3.2 0v2.8H7v2.7h3.2v2.8H7V14h3.2v-2.7h3.3V14h3.2v-2.7H20V8.5h-3.3V5.8H20V3h-3.3v2.8h-3.2V3z" fill-rule="evenodd"/>'),
   drift: icon('<use href="#wc-drift"/>', '0 0 32 28'),
+  city: icon('<path fill-rule="evenodd" d="M2 21V9h6V4h3V2h2v2h3v9h6v8zM4 11v2h2v-2zm0 4v2h2v-2zm6-8v2h4V7zm0 4v2h4v-2zm0 4v6h4v-6zm8 0v2h2v-2z"/>'),
   multi: icon('<path d="M8 4a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7zM1 19c0-4 3-6.5 7-6.5s7 2.5 7 6.5zM16.5 5a3 3 0 1 1 0 6 3 3 0 0 1-1-.2 5.4 5.4 0 0 0 0-5.6 3 3 0 0 1 1-.2zM16.8 19c0-2.6-1-4.7-2.7-6.1 4.5-1 8.9 1.2 8.9 6.1z"/>'),
   sun: icon('<path d="M12 7.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zM11 1.5h2v4h-2zM11 18.5h2v4h-2zM1.5 11h4v2h-4zM18.5 11h4v2h-4zM4 5.4 5.4 4l2.9 2.9-1.4 1.4zM15.7 17.1l1.4-1.4L20 18.6 18.6 20zM4 18.6l2.9-2.9 1.4 1.4L5.4 20zM15.7 6.9 18.6 4 20 5.4l-2.9 2.9z"/>'),
   rain: icon('<path d="M7 15a5 5 0 0 1-.5-10A6.5 6.5 0 0 1 19 6.7 4.2 4.2 0 0 1 18.5 15zM7.5 17h2l-1.5 5H6zM12 17h2l-1.5 5h-2zM16.5 17h2L17 22h-2z"/>'),
@@ -49,12 +51,13 @@ export class WheelMenu {
     root.innerHTML = `
       <div class="pBrand brand"><i></i>VELOCITY</div>
       <div class="pTools"><button id="editWheel">Wheel settings</button><button id="undoWheel" hidden>Undo</button></div>
-      <nav class="pRail" aria-label="Race setup"></nav>
+      <nav class="pRail" aria-label="Drive setup"></nav>
       <div class="pStage">
         <section data-page="mode" class="pModes" aria-label="Mode">
           <button data-kind="solo">${art.solo}<b>Solo drive</b><span>Chase your best lap</span></button>
           <button data-kind="ai">${art.ai}<b>AI race</b><span>Six rivals in your car</span></button>
           <button data-kind="drift">${art.drift}<b>Drift</b><span>${driftCourse.name}</span></button>
+          <button data-kind="city">${art.city}<b>${cityCourse.layout}</b><span>${cityCourse.name}</span></button>
           <div class="pMulti">${art.multi}<b>Multiplayer</b><p><button data-kind="create">Create</button><button data-kind="join">Join</button></p></div>
         </section>
         <section data-page="car" class="pCar" aria-label="Car">
@@ -67,7 +70,7 @@ export class WheelMenu {
           <div class="pCard"></div>${arrows}
           <footer>${weather}</footer>
         </section>
-        <section data-page="race" class="pRace" aria-label="Race">
+        <section data-page="race" class="pRace" aria-label="Summary">
           <div class="pSlot" data-slot="race"></div>
           <div class="pRaceBar">
             <button class="pCourse" data-step="track"><span class="pMap"></span><b data-p="trackShort"></b></button>
@@ -329,13 +332,14 @@ export class WheelMenu {
     const { root, parts, menu, room, kind, step, look } = this, path = paths[kind]
     const spec = CARS.find(car => car.id === look.car), info = trackInfo(look.track)
     const paint = menu?.paints[CARS.indexOf(spec)] ?? 0, [paintName, color] = finishes[paint] ?? finishes[0]
-    const drift = kind === 'drift', course = drift ? driftCourse : info
+    const course = kind === 'city' ? cityCourse : kind === 'drift' ? driftCourse : info
+    const fixed = !path.includes('track')
     root.dataset.step = step
     for (const page of this.pages) page.hidden = page.dataset.page !== step
 
     const said = { mode: kindNames[kind], car: spec.displayName, track: info.short, race: 'Summary',
       lobby: room ? room.host ? 'Host' : 'Guest' : kind === 'join' ? 'Join' : 'Create' }
-    const rail = path.map((name, i) => `<button data-step="${name}"${name === step ? ' aria-current="step"' : ''}${room ? ' disabled' : ''}><i>${i + 1}</i><span><small>${stepNames[name]}</small><b>${i <= path.indexOf(step) || this.seen ? said[name] : '–'}</b></span></button>`).join('')
+    const rail = path.map((name, i) => `<button data-step="${name}"${name === step ? ' aria-current="step"' : ''}${room ? ' disabled' : ''}><i>${i + 1}</i><span><small>${fixed && name === 'race' ? 'Drive' : stepNames[name]}</small><b>${i <= path.indexOf(step) || this.seen ? said[name] : '–'}</b></span></button>`).join('')
     if (step === path.at(-1)) this.seen = true
     if (this.railed !== rail) parts.rail.innerHTML = this.railed = rail
 
@@ -344,9 +348,9 @@ export class WheelMenu {
     this.say('carSpecs', [spec.horsepower + ' HP', spec.drivetrain, (spec.topSpeedLabel ?? spec.topSpeedKph) + ' km/h'].join('   '))
     this.say('paintName', paintName)
     for (const b of root.querySelectorAll('[data-paint]')) b.setAttribute('aria-pressed', Number(b.dataset.paint) === paint)
-    parts.course.disabled = drift
+    parts.course.disabled = fixed
     this.say('trackName', course.name)
-    this.say('trackShort', course.short ?? course.name)
+    this.say('trackShort', kind === 'city' ? course.name : course.short ?? course.name)
     if (step === 'track') {
       const { svg, length } = this.map(info.id)
       this.say('trackSpecs', [info.country, length, info.character].join('   '))
@@ -359,7 +363,7 @@ export class WheelMenu {
     }
     if (step === 'race' && parts.map.dataset.map !== course.id) {
       parts.map.dataset.map = course.id
-      parts.map.replaceChildren(...drift ? [] : [this.map(info.id).svg.cloneNode(true)])
+      parts.map.replaceChildren(...fixed ? [] : [this.map(info.id).svg.cloneNode(true)])
     }
 
     const [difficulty, aiLaps, aiContact] = menu?.ai ?? ['normal', 3, false]

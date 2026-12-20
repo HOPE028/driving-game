@@ -1,0 +1,306 @@
+import {Batch,randomSequence,texture} from './scenery.js'
+import {city} from './city-layout.js'
+
+// The atlas contains four-storey repeats, shop fronts, vertical signs,
+// rooftop billboards, wayfinding and street fittings. A tower side takes
+// one quad regardless of its window count. Leave a gutter at every seam.
+function tile(id,x=0,y=0,w=1,h=1){
+  const u=32*(id%4)+x,v=32*(3-(id>>2))+y
+  return [u,v,u+w,v+h]
+}
+export const floors=(type,width,count)=>tile(type,0,0,Math.round(width/3.4)/4,Math.min(31,count/4))
+export const store=(i,repeats)=>tile(8+(i>>1),0,(i&1)?.004:.504,repeats,.492)
+export const blade=i=>tile(12+(i>>3),(i%8)/8+.003,0,.119,1)
+export const poster=i=>tile(14,0,(i&1)?.004:.504,1,.492)
+export const vending=tile(15,.005,.004,.245,.49)
+export const paving=(u,v)=>tile(7,0,0,Math.min(31,u/5),Math.min(31,v/5))
+
+const streets=axis=>[...new Set(city.nodes.map(p=>p[axis]))].sort((a,b)=>a-b)
+const avenues=streets('x'),roads=streets('z')
+export function routeSign(node,axis){
+  const i=axis==='x'?avenues.indexOf(node.x):avenues.length+roads.indexOf(node.z)
+  return tile(15,(i%4)*.25+.003,1-(Math.floor(i/4)+1)*.09375+.003,.244,.08775)
+}
+
+function facadeShader(shader){
+  shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
+    vec2 cell=floor(vMapUv/32.);
+    vec2 texel=(cell+.003+fract(vMapUv)*.994)*.25;
+    diffuseColor*=textureGrad(map,texel,dFdx(vMapUv)*.2485,dFdy(vMapUv)*.2485);
+  `)
+}
+
+const signs=[
+  ['星野書店','#153b49','#ffefbb'],['ラーメン','#cc3929','#fff9d5'],
+  ['カラオケ','#fe5d8a','#fff8fc'],['みなと薬局','#047462','#ffffeb'],
+  ['東都銀行','#eef8ff','#1655a8'],['新宿電気','#ffcb28','#25202a'],
+  ['珈琲茶房','#463236','#ffe3c8'],['居酒屋','#e83f24','#fff4dd'],
+  ['ホテル空','#1552a1','#d9fbff'],['レコード','#302443','#ffb7e9'],
+  ['寿司処海','#fff1db','#932327'],['太陽不動産','#f38032','#172d3a'],
+  ['東京楽器','#282d46','#ffffff'],['青空市場','#059fb6','#ffe269'],
+  ['ゲーム','#812b97','#ffe7a2'],['中央通り','#ad182b','#fffbec']
+]
+
+export function cityAtlas(max){
+  const random=randomSequence(28739)
+  const canvas=document.createElement('canvas')
+  canvas.width=canvas.height=max?3072:2048
+  const c=canvas.getContext('2d')
+  if(max)c.scale(1.5,1.5)
+  function rect(x,y,w,h,color){
+    c.fillStyle=color
+    c.fillRect(x,y,w,h)
+  }
+  function gradient(x,y,w,h,...colors){
+    const g=c.createLinearGradient(0,y,0,y+h)
+    colors.forEach((color,i)=>g.addColorStop(i/(colors.length-1),color))
+    rect(x,y,w,h,g)
+  }
+  function disc(x,y,r,color){
+    c.fillStyle=color
+    c.beginPath()
+    c.arc(x,y,r,0,Math.PI*2)
+    c.fill()
+  }
+  function text(s,x,y,size,width,color){
+    c.textAlign='center'
+    c.textBaseline='middle'
+    c.font='900 '+size+'px "Hiragino Sans", "Noto Sans CJK JP", sans-serif'
+    c.fillStyle=color
+    c.fillText(s,x,y,width)
+  }
+  function patch(i,draw){
+    c.save()
+    c.translate((i%4)*512,(i>>2)*512)
+    c.beginPath()
+    c.rect(0,0,512,512)
+    c.clip()
+    draw()
+    c.restore()
+  }
+
+  // Warm apartments and narrow tiled offices alternate with cool glass.
+  // Irregular blinds, reflections and occasional lit offices break up
+  // repeated windows without adding geometry to the skyline.
+  const wall=['#efd8bd','#eaeee9','#b28671','#ccd0cf','#566779','#8fa7ae','#d8c4ae']
+  for(let i=0;i<7;i++)patch(i,()=>{
+    const glass=i>=3&&i<=5,balcony=i===0||i===6
+    rect(0,0,512,512,wall[i])
+    if(!glass)for(let y=0;y<512;y+=8){
+      rect(0,y,512,1,'#55231428')
+      for(let x=0;x<512;x+=16)rect(x+(y%16?0:8),y,1,8,'#74604229')
+    }
+    for(let row=0;row<4;row++)for(let col=0;col<4;col++){
+      const x=128*col,y=128*row
+      const u=x+(glass?2:balcony?7:17),v=y+(glass?4:17)
+      const w=128-2*(u-x),h=glass?(i===3?89:117):balcony?97:75
+      const frame=glass?'#283e53':i===2?'#4d4041':'#e9e6db'
+      const warm=random()<.1
+      rect(u-3,v-3,w+6,h+8,'#2d3645')
+      if(warm)gradient(u,v,w,h,'#b98565','#ffdda1','#e4b482','#745756')
+      else if(i===4)gradient(u,v,w,h,'#244459','#40728a','#7197ae','#16364b')
+      else gradient(u,v,w,h,'#334356','#7c9bb0','#d3c9ba','#53677a')
+      for(let k=0;k<8;k++){
+        const dh=(.18+random()*.36)*h
+        rect(u+w*k/8,v+h-dh,w/8+1,dh,'#13284070')
+      }
+      const panes=glass?3:2
+      for(let j=0;j<panes;j++){
+        const a=u+j*w/panes,b=w/panes
+        rect(a,v,b,h,random()<.38?'#071a3580':'#b5bba517')
+        if(random()<.38){
+          const shade=h*(.12+random()*.64)
+          rect(a,v,b,shade,warm?'#fff9daac':'#d2c8bbac')
+          for(let p=4;p<shade;p+=4)rect(a,v+p,b,1,'#584a3a60')
+        }
+        rect(a,v,3,h,frame)
+        rect(a+3,v,2,h,'#151e2950')
+      }
+      rect(u+w-3,v,3,h,frame)
+      rect(u,v+h*.21,w,3,frame)
+      rect(u,v,w,6,'#151b265c')
+      rect(u-4,v+h+2,w+8,3,wall[i])
+      if(glass){
+        rect(x,y,128,4,'#25394b')
+        rect(x,y,2,128,'#d2e4ed')
+        if(i===3)rect(x,y+104,128,15,'#647580')
+      }else if(balcony){
+        rect(x,y,128,22,'#23313e5e')
+        rect(x,y+73,128,39,i===0?'#ede2d6':'#3e49578e')
+        rect(x,y+71,128,3,'#443c37')
+        if(i===6)for(let j=0;j<128;j+=8)rect(x+j,y+72,2,41,'#e6e0d6')
+        rect(x,y+113,128,5,'#564542')
+        rect(x,y+119,128,6,'#ffffed')
+      }else if(random()<.38){
+        rect(x+22,y+102,35,21,'#574e4a')
+        rect(x+21,y+100,35,21,'#dedbd5')
+        disc(x+32,y+110,8,'#625f59')
+        for(let j=0;j<4;j++)rect(x+26,y+105+3*j,26,1,'#b9b6a6')
+      }
+    }
+  })
+  patch(7,()=>{
+    rect(0,0,512,512,'#827d7d')
+    for(let y=0;y<512;y+=32)for(let x=0;x<512;x+=64){
+      rect(x+1,y+1,62,30,['#c1bab0','#bcb6b2','#b2afae','#beb9b7'][random()*4|0])
+      rect(x+1,y+1,62,1,'#f1ece2')
+    }
+    for(let i=0;i<22000;i++)rect(random()*512,random()*512,1,1,random()<.6?'#38323636':'#ffffff42')
+  })
+  const shops=[
+    ['あおぞらマート','AOZORA MART','#20865f','#ffdf59'],
+    ['中華そば  灯','RAMEN  •  AKARI','#c63524','#f5d9a0'],
+    ['星野書店','HOSHINO BOOKS','#263952','#e7c690'],
+    ['喫茶  月','KISSA TSUKI','#593c39','#f2e2cf'],
+    ['音楽堂','ONGAKUDO RECORDS','#fcbd29','#312537'],
+    ['みなと薬局','MINATO DRUG','#028c91','#effdfe'],
+    ['花の店  さくら','SAKURA FLOWERS','#cd6072','#ffdbdb'],
+    ['新宿電気','SHINJUKU ELECTRIC','#185bb1','#fff290']
+  ]
+  shops.forEach(([title,subtitle,bg,accent],i)=>patch(8+(i>>1),()=>{
+    const y=(i%2)*256
+    rect(0,y,512,256,'#252a30')
+    const wood=i===1||i===3
+    const frame=wood?'#382829':'#253947'
+    for(let j=0;j<6;j++){
+      const x=j*84+6
+      gradient(x,y+78,80,170,'#edbf8d','#886d5a','#423941')
+      if(j!==2&&j!==3){
+        for(let row=0;row<4;row++){
+          const h=y+166+row*22
+          rect(x,h,80,5,frame)
+          for(let k=0;k<9;k++){
+            const dh=5+random()*11
+            rect(x+1+8.6*k,h-dh,7,dh,['#ffecb1','#ff8f69','#f7e8d2','#a5ccbd'][random()*4|0])
+          }
+        }
+      }
+      gradient(x,y+80,80,168,'#47607a62','#dfdfdf6a','#212f4989')
+      rect(x+8,y+97,64,3,'#fff5cc')
+      rect(x,y+117,80,3,frame)
+      if(j===2||j===3)rect(x+(j===2?69:8),y+159,4,35,'#ece5d5')
+      else if(j===0||j===4){
+        rect(x+10,y+130,41,61,accent)
+        disc(x+30,y+152,12,bg)
+        rect(x+14,y+175,33,4,bg)
+        rect(x+14,y+181,27,3,bg)
+      }
+    }
+    if(wood)for(let x=0;x<512;x+=9){
+      if(x<93||x>418)rect(x,y+75,4,177,frame)
+    }
+    if(i===1){
+      // A split noren and paper lanterns above the ramen counter.
+      for(let j=0;j<5;j++){
+        rect(94+j*65,y+85,62,69,'#842127')
+        text('中華そば灯'[j],125+j*65,y+118,30,53,'#ffdf9b')
+      }
+      for(const x of [48,463]){
+        rect(x-5,y+99,10,105,'#291f21')
+        c.fillStyle='#fa5832';c.beginPath()
+        c.ellipse(x,y+150,30,46,0,0,2*Math.PI);c.fill()
+        for(let j=0;j<10;j++)rect(x-23,y+114+j*8,46,2,'#a72423')
+        text('麺',x,y+150,34,50,'#ffeebe')
+      }
+    }else if(i===3){
+      for(let j=0;j<6;j++){
+        const x=49+j*83
+        gradient(x-40,y+82,80,158,'#261f20','#644432','#211a20')
+        rect(x-2,y+82,3,45,'#efe3bb')
+        disc(x,y+125,12,'#ffcd6a')
+        for(let k=0;k<5;k++)rect(x-40,y+81+k*5,80,2,'#c6905a')
+        rect(x-40,y+168,80,3,'#ccb8a7')
+        rect(x-40,y+187,80,10,'#9a7244')
+        rect(x-16,y+177,15,10,'#f8ece2')
+        rect(x-21,y+199,42,6,'#bc824d')
+        rect(x-4,y+204,8,36,'#ab703b')
+      }
+    }else if(i===5){
+      rect(6,y+146,500,38,'#008a8a')
+      for(const x of [52,459]){
+        rect(x-8,y+130,16,70,'#eef9f5')
+        rect(x-35,y+157,70,16,'#eef9f5')
+      }
+      text('処 方 せ ん 受 付',256,y+165,26,235,'#e2ffe5')
+    }else if(i===6){
+      for(let j=0;j<360;j++){
+        const x=random()*146
+        disc(j%2?x+9:501-x,y+175+random()*62,random()*8+2,
+          ['#ff9881','#77a65d','#355e37','#ffe482','#e95089'][random()*5|0])
+      }
+    }else if(i===0){
+      for(const h of [104,110,119])rect(0,y+h,512,h===110?7:4,h===110?'#ffd52a':'#13ae8f')
+      for(const x of [66,434]){
+        rect(x-28,y+129,57,68,'#fff8dc')
+        rect(x-28,y+129,57,21,'#d73d27')
+        text('24H',x,y+171,27,52,'#0f6552')
+      }
+    }
+    rect(0,y+3,512,71,bg)
+    rect(0,y+67,512,6,accent)
+    text(title,256,y+27,39,465,i===4?accent:'#fff8ec')
+    text(subtitle,256,y+54,14,445,accent)
+    rect(0,y+75,512,9,'#101c2e6e')
+    rect(0,y+245,512,6,'#887d71')
+    for(const x of [12,494])rect(x,y+2,3,64,accent)
+  }))
+  signs.forEach(([name,bg,fg],i)=>patch(12+(i>>3),()=>{
+    const x=(i%8)*64
+    rect(x,0,64,512,bg)
+    for(const a of [4,58])rect(x+a,8,2,496,fg)
+    disc(x+32,49,19,fg)
+    disc(x+32,49,10,bg)
+    for(const [j,s] of [...name].entries())text(s,x+32,91+358*(j+.5)/name.length,51,47,fg)
+    rect(x+9,462,46,3,fg)
+    text('3F',x+32,486,20,40,fg)
+  }))
+  patch(14,()=>{
+    gradient(0,0,512,256,'#12205b','#8a4895','#ff9562')
+    disc(395,119,105,'#fc5048')
+    for(let i=0;i<8;i++)rect(284,120+16*i,228,3+i,'#7b3366')
+    for(let i=0;i<32;i++){
+      const height=14+67*random()
+      rect(i*16,256-height,18,height,'#15224c')
+    }
+    text('HIKARI',179,90,91,318,'#fff5d8')
+    text('音 楽 祭',174,158,37,278,'#ffe395')
+    rect(0,256,512,256,'#ffce2d')
+    disc(112,384,94,'#e34134')
+    for(let x=0;x<4;x++)rect(49+x*38,350-x*13,12,85,'#fff9e9')
+    text('都市放送',353,351,55,232,'#2d2340')
+    text('CITY RADIO',354,419,36,250,'#2d2340')
+  })
+  patch(15,()=>{
+    // An approaching driver sees the name of the cross street. The same
+    // name follows that street from one side of town to the other.
+    const streets=[
+      ['西山','Nishiyama'],['富士見','Fujimi'],['宮前','Miyamae'],['若松','Wakamatsu'],
+      ['光','Hikari'],['駅前','Ekimae'],['京橋','Kyobashi'],['東町','Higashimachi'],['港','Minato'],
+      ['北野','Kitano'],['白川','Shirakawa'],['桜','Sakura'],['塔前','Tomae'],['中央','Chuo'],
+      ['青山','Aoyama'],['銀杏','Icho'],['夕日','Yuhi'],['高松','Takamatsu'],['南','Minami']
+    ]
+    streets.forEach(([jp,en],i)=>{
+      const x=(i%4)*128,y=Math.floor(i/4)*48
+      rect(x,y,128,48,'#1856a9')
+      rect(x+3,y+3,122,42,'#f7ffff')
+      rect(x+4,y+4,120,40,'#1856a9')
+      text(jp+'通り',x+64,y+17,20,113,'#ffffff')
+      text(en+'-dori Ave.',x+64,y+35,11,113,'#ffffff')
+    })
+    rect(0,256,512,256,'#cc2d26')
+    rect(5,267,118,115,'#e5f7ff')
+    for(let j=0;j<3;j++)for(let k=0;k<8;k++){
+      const x=11+k*14,y=272+j*37
+      rect(x,y,9,20,['#ec544b','#718393','#f2b536','#287299'][random()*4|0])
+      rect(x,y+6,9,5,'#fdfce0')
+      rect(x-3,y+25,14,5,'#40545a')
+      rect(x+1,y+26,7,3,'#b4f6ff')
+    }
+    text('SODA',40,420,20,66,'#fffacf')
+    rect(82,391,36,53,'#2d373e')
+    rect(88,395,23,8,'#7ce0ca')
+    rect(21,463,86,25,'#3c2b34')
+    rect(21,464,86,7,'#a79996')
+  })
+  return new Batch('City · facades and shop fronts',texture(c,max?8:4),{onBeforeCompile:facadeShader})
+}

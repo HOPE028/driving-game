@@ -94,6 +94,7 @@ export function drivingCamera(camera,angle,car,ride,root,look,track){
     const rise=(road?.baseY??0)+.58*ride.heave-lift/(2+lift)*(1-tilt)*reach
     const slope=road?.grade?road.grade*(x*road.nz-z*road.nx):0
     camera.position.set(car.x+x,rise+slope+height+ride.jolt,car.z+z)
+    track?.clipCamera?.(car,camera.position)
     camera.lookAt(car.x-x*aim-z*pan,rise+.49-slope*aim*.76,car.z-z*aim+x*pan)
   }
 }

@@ -12,6 +12,8 @@ The garage pictures show the corresponding in-game models in their default finis
 
 The phone menu uses smaller copies: `models/phone/` and `previews/phone/`. [model/phone-cars.mjs](model/phone-cars.mjs) makes each model from the finished in-game car. It keeps the exterior only, simplifies it, resizes the textures to WebP and compresses the mesh. Each copy is an adaptation under the same terms as its source below and keeps the embedded author, source, license and changes. The GT-R’s unresolved rights apply to its copy too.
 
+Hikari City traffic reuses the existing exterior copies of the GT-R NISMO, Silvia S13 and Impreza WRX STI from `models/phone/`. The game varies their paint and brake lights at runtime. Their original credits, license terms and rights notices below apply to the traffic cars as well.
+
 ## Supplied GT-R
 
 [2023 Nissan GT-R R35 Nismo](https://sketchfab.com/3d-models/2023-nissan-gt-r-r35-nismo-5d0613a865884231b538eecd1d262abe) by [Galaxy Car Showroom](https://sketchfab.com/adrianaflak09) on Sketchfab. The listing identifies Assoluto Racing as the model source and displays [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/). The supplied file’s embedded title, author, source and license match the listing. Checked December 15, 2026.
