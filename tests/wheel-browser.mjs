@@ -60,6 +60,10 @@ async function garage(game, phone, portrait) {
   assert.equal(await game.isVisible('#guideCar'), false)
   assert.equal(await game.isVisible('#guideCopy'), false)
   assert.equal(await game.isVisible('#guideArrow'), false)
+  await game.waitForSelector('#guideReview')
+  assert.equal(await game.textContent('#reviewLock'), '60°')
+  assert.equal(await game.textContent('#reviewDead'), '5°')
+  assert.match(await game.innerText('.reviewNext'), /phone.*Save settings.*continue/s)
   await phone.evaluate(() => { window.turn = -60 })
   await game.waitForFunction(() => document.querySelector('#guideWheel').style.transform === 'rotate(130deg)')
   assert.equal(await phone.textContent('#steerPreview'), '100% right')
@@ -68,11 +72,13 @@ async function garage(game, phone, portrait) {
   await game.waitForFunction(() => document.querySelector('#guideCar').style.getPropertyValue('--steer') === '32deg')
   await phone.tap('#lockUp')
   await game.waitForFunction(() => parseFloat(document.querySelector('#guideWheel').style.transform.slice(7)) < 130)
+  assert.equal(await game.innerText('#reviewLock'), '65°')
   await phone.evaluate(() => { window.turn = 5 })
   await game.waitForFunction(() => document.querySelector('#guideWheel').style.transform === 'rotate(0deg)')
   assert.equal(await phone.isDisabled('#deadUp'), true)
   await phone.tap('#deadDown')
   await game.waitForFunction(() => parseFloat(document.querySelector('#guideWheel').style.transform.slice(7)) < 0)
+  assert.equal(await game.innerText('#reviewDead'), '4°')
   await phone.tap('#phoneFeel')
   assert.deepEqual(await game.evaluate(() => [wheel.lock, wheel.dead]), [60, 5])
   assert.equal(await phone.evaluate(() => JSON.parse(localStorage.getItem('velocity.grip.v1')).lock), 60)
@@ -386,6 +392,42 @@ async function driving(game, phone, relay) {
   await game.waitForSelector('#drive')
 }
 
+async function aiRace(game, phone) {
+  await phone.tap('.pRail [data-step=mode]')
+  await phone.tap('[data-kind=ai]')
+  await phone.tap('.pGo')
+  await phone.tap('.pGo')
+  const rivals = phone.locator('.pRivals')
+  const saved = (name, value) => game.waitForFunction(([key, expected]) =>
+    JSON.parse(localStorage.getItem('apex.prefs.2'))[key] === expected, [name, value])
+  for (const level of ['easy', 'normal', 'hard', 'pro']) {
+    const button = rivals.locator('[data-set=' + level + ']')
+    await button.tap()
+    await saved('aiDifficulty', level)
+    assert.equal(await button.getAttribute('aria-pressed'), 'true')
+  }
+  for (const laps of [2, 3, 4]) {
+    await rivals.locator('[data-laps="' + (laps === 2 ? -1 : 1) + '"]').tap()
+    await saved('aiLaps', laps)
+    assert.equal(await rivals.locator('[data-p=laps]').innerText(), String(laps))
+  }
+  for (const on of [true, false, true]) {
+    const button = rivals.locator('[data-set=' + on + ']')
+    await button.tap()
+    await saved('aiContact', on)
+    assert.equal(await button.getAttribute('aria-pressed'), 'true')
+  }
+  await phone.tap('.pGo')
+  await game.waitForSelector('body.ai-racing #hud')
+  assert.equal(await game.textContent('#resultLaps'), '4 laps · pro')
+  await phone.tap('#face:not(.parked) #pauseCap')
+  await game.waitForSelector('#pausePanel')
+  await phone.tap('#stopped button:last-of-type')
+  await game.waitForSelector('#drive')
+  await rivals.waitFor()
+  assert.equal(await rivals.locator('[data-set=true]').getAttribute('aria-pressed'), 'true')
+}
+
 try {
   for (const relay of [false, true]) {
     console.log('Checking', relay ? 'relay and portrait' : 'direct and landscape')
@@ -420,11 +462,14 @@ try {
     await garage(game, phone, relay)
     console.log('Calibration and garage passed')
     await driving(game, phone, relay)
+    await aiRace(game, phone)
     await phone.evaluate(() => { window.turn = 0 })
     await phone.tap('#editWheel')
     await phone.tap('#phoneAgain')
+    await game.waitForSelector('#guideCopy')
     await game.waitForFunction(() => document.querySelector('#guideTitle').textContent === 'Hold the wheel steady')
     await game.waitForSelector('#guideWheel')
+    assert.equal(await game.isVisible('#guideReview'), false)
     await game.keyboard.press('Escape')
     await phone.waitForSelector('#start')
     assert.equal(await phone.evaluate(() => JSON.parse(localStorage.getItem('velocity.grip.v1')).lock), 70)

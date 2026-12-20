@@ -81,7 +81,8 @@
 .pCar .pSlot{position:absolute;inset:calc(32*var(--u)) calc(34*var(--u)) calc(66*var(--u))}
 .pCar::before,.pRace::before{
   content:"";position:absolute;inset:calc(18*var(--u)) 0 calc(40*var(--u));
-  background:radial-gradient(ellipse 48% 42% at 50% 62%,#aebfda3d,#0000)
+  /* The showroom glow also covers the AI race controls. Let taps through. */
+  pointer-events:none;background:radial-gradient(ellipse 48% 42% at 50% 62%,#aebfda3d,#0000)
 }
 .pRace::before{inset:0 0 calc(54*var(--u))}
 .pCarView{position:absolute;inset:0}

@@ -28,6 +28,7 @@ export class WheelGuide {
       el('guideBody').hidden = pedals
       el('practice').hidden = !pedals
       el('guideCopy').hidden = review || pedals
+      el('guideReview').hidden = !review
     }
     if (pedals) {
       if (previous?.stage !== g.stage || previous.pedals !== g.pedals) showLesson(this.face, g.pedals)
@@ -40,6 +41,8 @@ export class WheelGuide {
       this.tilt.hidden = !tilted
     }
     if (review) {
+      if (previous?.stage !== 'review' || previous.lock !== g.lock) label('reviewLock', g.lock + '°')
+      if (previous?.stage !== 'review' || previous.dead !== g.dead) label('reviewDead', g.dead + '°')
       // Show the response curve used for driving, including the dead zone.
       if (this.arrow.dataset.direction) this.arrow.dataset.direction = ''
       const steer = wheelSteer(g.turn, g.lock, g.dead)
