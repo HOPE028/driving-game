@@ -1,0 +1,273 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { setupAnalytics } from '../analytics.js'
+
+const config = {posthogHost:'https://us.i.posthog.com', posthogToken:'phc_test'}
+const tag = 'https://www.googletagmanager.com/gtag/js?id=G-ESY1LLC47K'
+const sdk = 'https://us-assets.i.posthog.com/static/1.467.2/array.js'
+const preference = 'velocity.analytics'
+const disabled = 'ga-disable-G-ESY1LLC47K'
+
+// Hold both remote scripts at append. Tests choose when the SDK finishes loading.
+function page({settings = config, saved, suffix = '', blocked = false, fail,
+    site = 'https://hope028.github.io/driving-game/', referrer = ''} = {}) {
+  const scripts = [], elements = {}, store = new Map(), inits = [], captures = []
+  if (saved) store.set(preference, saved)
+  const document = {
+    body:{dataset:{mode:'garage'}}, referrer,
+    getElementById:id => elements[id] ??= {hidden:true},
+    querySelector:() => null,
+    createElement:() => new EventTarget(),
+    head:{append(script) {
+      if (script.src === fail) throw new Error('Script blocked')
+      scripts.push(script)
+    }}
+  }
+  const win = Object.assign(new EventTarget(), {
+    document, location:new URL(site + suffix),
+    localStorage:{
+      getItem:key => store.get(key) ?? null,
+      setItem:(key, value) => store.set(key, value),
+      removeItem:key => store.delete(key)
+    }
+  })
+  if (blocked) Object.defineProperty(win, 'localStorage', {get() { throw new Error('Storage blocked') }})
+  setupAnalytics(settings, win)
+  const toggle = elements.visitToggle
+  function choose(checked) {
+    toggle.checked = checked
+    toggle.onchange()
+  }
+  function emit(type, fields) {
+    win.dispatchEvent(Object.assign(new Event(type), fields))
+  }
+  function play() {
+    document.body.dataset.mode = 'drive'
+    emit('velocity:play-start')
+  }
+  function load() {
+    let out = false
+    win.posthog = {
+      init(token, options) { inits.push(token); this.config = options; return this },
+      opt_out_capturing() { out = true },
+      opt_in_capturing() { out = false },
+      has_opted_out_capturing() { return out },
+      stopSessionRecording() { this.stopped = true },
+      set_config(options) { Object.assign(this.config, options) },
+      capture(...args) { captures.push(args) }
+    }
+    scripts.find(script => script.src === sdk).onload()
+  }
+  const urls = () => scripts.map(script => script.src).sort()
+  return {win, store, toggle, urls, inits, captures, choose, emit, play, load}
+}
+
+test('default visits load both providers and count only the first drive on this page', () => {
+  const {toggle, urls, inits, captures, store, play, choose, win, load} = page()
+  assert.equal(toggle.checked, true)
+  assert.equal(store.has(preference), false)
+  assert.deepEqual(urls(), [sdk, tag])
+  load()
+  assert.deepEqual(captures, [])
+  play()
+  play()
+  assert.deepEqual(captures, [['game_started']])
+  choose(false)
+  assert.equal(store.get(preference), 'decline')
+  assert.equal(win[disabled], true)
+  assert.equal(win.posthog.has_opted_out_capturing(), true)
+  assert.ok(win.posthog.stopped && win.posthog.config.disable_persistence)
+  assert.equal(win.posthog.config.autocapture, false)
+  assert.equal(win.posthog.config.before_send({event:'$snapshot', properties:{}}), null)
+  choose(true)
+  assert.equal(store.get(preference), 'allow')
+  assert.equal(win[disabled], false)
+  assert.equal(win.posthog.has_opted_out_capturing(), false)
+  assert.equal(win.posthog.config.disable_persistence, false)
+  assert.equal(win.posthog.config.disable_session_recording, false)
+  assert.ok(win.posthog.config.autocapture)
+  play()
+  assert.deepEqual(captures, [['game_started']])
+  assert.deepEqual(inits, [config.posthogToken])
+  assert.deepEqual(urls(), [sdk, tag])
+})
+
+test('a saved decline suppresses both providers and re-enabling never backfills a drive', () => {
+  const {toggle, urls, captures, choose, play, load} = page({saved:'decline'})
+  assert.equal(toggle.checked, false)
+  play()
+  assert.deepEqual(urls(), [])
+  choose(true)
+  load()
+  assert.deepEqual(captures, [])
+  play()
+  assert.deepEqual(captures, [['game_started']])
+})
+
+test('withdrawal during SDK loading cancels initialization and any pending drive', () => {
+  const {inits, captures, choose, play, load, win} = page({saved:'allow'})
+  play()
+  choose(false)
+  load()
+  assert.equal(win[disabled], true)
+  assert.deepEqual(inits, [])
+  assert.deepEqual(captures, [])
+  choose(true)
+  assert.deepEqual(inits, [config.posthogToken])
+  assert.deepEqual(captures, [])
+})
+
+test('an enabled drive before SDK readiness counts once, unless another tab has just declined', () => {
+  for (const declined of [false, true]) {
+    const {store, load, play, inits, captures} = page()
+    play()
+    if (declined) store.set(preference, 'decline')
+    load()
+    assert.equal(inits.length, declined ? 0 : 1)
+    assert.deepEqual(captures, declined ? [] : [['game_started']])
+  }
+})
+
+test('a saved allow waits for the invite to clear and checks the latest choice', () => {
+  for (const withdraw of [false, true]) {
+    const {win, urls, emit, choose} = page({saved:'allow', suffix:'#race=012345'})
+    assert.deepEqual(urls(), [])
+    if (withdraw) choose(false)
+    win.location.hash = ''
+    emit('velocity:invite-consumed')
+    assert.deepEqual(urls(), withdraw ? [] : [sdk, tag])
+  }
+})
+
+test('unsafe queries and arbitrary fragments suppress both providers', () => {
+  for (const suffix of ['?token=private', '?v=frames3&username=private', '#private']) {
+    const {urls, play, emit} = page({saved:'allow', suffix})
+    emit('velocity:invite-consumed')
+    play()
+    assert.deepEqual(urls(), [])
+  }
+})
+
+test('only the two public routes can load tags, with no incoming credentials or private referrer', () => {
+  for (const site of ['http://localhost:8085/', 'https://account.example.invalid/driving-game/',
+    'https://hope028.github.io/driving-game/steering.html', 'https://hope028.github.io/api/velocity/profile',
+    'https://private@hope028.github.io/driving-game/']) {
+    assert.deepEqual(page({site}).urls(), [])
+  }
+  assert.deepEqual(page({referrer:'https://example.invalid/profile?token=private'}).urls(), [])
+  assert.deepEqual(page({suffix:'index.html'}).urls(), [sdk, tag])
+})
+
+test('page and click events keep only public fields and SDK IDs, with no user properties', () => {
+  const {win,load} = page()
+  load()
+  const options = win.posthog.config
+  const uuid = '019a0000-0000-7000-8000-000000000001'
+  const input = {
+    distinct_id:uuid, $session_id:uuid, $device_id:'private', $referrer:'private',
+    $current_url:'https://private.invalid/?password=private#race=012345',
+    $initial_current_url:'private', $title:'private', username:'private', $set:{name:'private'},
+    $input_value:'private', $event_type:'click', $elements:[
+      {tag_name:'button', attr__id:'drive', attr__title:'private', $el_text:'private'},
+      {tag_name:'div', attr__class:'private'}
+    ]
+  }
+  for (const event of ['$pageview', '$pageleave', 'game_started', '$autocapture']) {
+    const result = options.before_send({event, properties:input, $set_once:{login:'private'}})
+    assert.equal(result.properties.distinct_id, uuid)
+    assert.equal(result.properties.$current_url, 'https://hope028.github.io/driving-game/')
+    assert.equal(result.properties.$process_person_profile, false)
+    assert.equal(result.properties.$geoip_disable, true)
+    assert.doesNotMatch(JSON.stringify(result), /private|012345|password|username|login/)
+  }
+  for (const event of ['$identify', '$exception', 'private']) {
+    assert.equal(options.before_send({event, properties:input}), null)
+  }
+  assert.equal(options.before_send({event:'$autocapture', properties:{...input,$event_type:'submit'}}), null)
+  assert.equal(options.before_send({event:'$autocapture', properties:{
+    ...input, $elements:[{tag_name:'button',attr__id:'driverButton'}]
+  }}), null)
+  const replay = options.before_send({event:'$snapshot', properties:{
+    ...input, $snapshot_data:[{type:3}], $snapshot_bytes:10
+  }})
+  assert.deepEqual(replay.properties.$snapshot_data, [{type:3}])
+  assert.doesNotMatch(JSON.stringify(replay), /private|012345/)
+  const fields = win.dataLayer.find(args => args[0] === 'config')[2]
+  assert.equal(fields.page_referrer, '')
+  assert.equal(fields.allow_google_signals, false)
+  assert.equal(fields.page_location, 'https://hope028.github.io/driving-game/')
+})
+
+test('replay and autocapture exclude the login, multiplayer, phone and private data surfaces', () => {
+  const {win,load} = page()
+  load()
+  const options = win.posthog.config
+  const {autocapture, session_recording:replay} = options
+  assert.equal(options.api_host, config.posthogHost)
+  assert.equal(options.person_profiles, 'never')
+  assert.ok(options.mask_all_text && options.mask_all_element_attributes)
+  assert.deepEqual(autocapture.dom_event_allowlist, ['click'])
+  assert.deepEqual(autocapture.element_allowlist, ['button'])
+  assert.ok(autocapture.css_selector_allowlist.includes('#garage button#drive'))
+  assert.equal(autocapture.capture_copied_text, false)
+  for (const selector of ['.ph-no-capture', '[data-private]', 'form', 'input', 'select', 'textarea',
+    '[contenteditable]', '#driverButton', '#profilePanel', '#worldPanel', '#worldStatus',
+    '#lobbyPanel', '#wheelStart', '#phonePanel', '#hud', '#settingsPanel']) {
+    assert.ok(replay.blockSelector.split(',').includes(selector))
+    assert.ok(autocapture.css_selector_ignorelist.includes(selector))
+  }
+  assert.ok(replay.maskAllInputs && replay.maskAllElementAttributes)
+  assert.equal(replay.maskTextSelector, '*')
+  assert.equal(replay.maskCapturedNetworkRequestFn({name:'/api/velocity/login', body:'private'}), null)
+  for (const flag of [replay.recordBody, replay.recordHeaders, replay.captureCanvas.recordCanvas,
+    options.enable_recording_console_log, options.capture_performance, options.capture_exceptions,
+    options.save_referrer, options.save_campaign_params]) assert.equal(flag, false)
+})
+
+test('a decline in another tab applies on storage events and back-forward cache restores', () => {
+  for (const [type, fields] of [['storage', {key:preference}], ['pageshow', {persisted:true}]]) {
+    const {store, win, toggle, emit, play, load, captures} = page()
+    load()
+    store.set(preference, 'decline')
+    emit(type, fields)
+    assert.equal(toggle.checked, false)
+    assert.equal(win[disabled], true)
+    assert.equal(win.posthog.has_opted_out_capturing(), true)
+    play()
+    assert.deepEqual(captures, [])
+  }
+})
+
+test('missing or invalid PostHog configuration leaves GA4 independent', () => {
+  for (const settings of [
+    {}, {posthogToken:config.posthogToken}, {posthogHost:config.posthogHost},
+    {...config, posthogToken:'phx_private'}, {...config, posthogHost:'http://us.i.posthog.com'},
+    {...config, posthogHost:'https://us.i.posthog.com.example.invalid'}
+  ]) {
+    const {urls, play} = page({settings})
+    play()
+    assert.deepEqual(urls(), [tag])
+  }
+})
+
+test('blocked storage preserves an in-page withdrawal', () => {
+  const {urls, toggle, captures, choose, emit, play, load} = page({blocked:true})
+  assert.deepEqual(urls(), [sdk, tag])
+  load()
+  choose(false)
+  emit('pageshow', {persisted:true})
+  play()
+  assert.equal(toggle.checked, false)
+  assert.deepEqual(captures, [])
+})
+
+test('blocking either script leaves the other provider usable', () => {
+  const ph = page({fail:tag})
+  ph.load()
+  ph.play()
+  assert.deepEqual(ph.captures, [['game_started']])
+  const ga = page({fail:sdk})
+  assert.deepEqual(ga.urls(), [tag])
+  ga.choose(false)
+  assert.equal(ga.win[disabled], true)
+})

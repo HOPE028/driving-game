@@ -623,6 +623,7 @@ function start(duelRain,raceLaps,difficulty){
   if(fromGarage)sound.startEngine(game.car,game.cockpit)
   hud(performance.now())
   last=0
+  if(fromGarage)window.dispatchEvent(new Event('velocity:play-start'))
   return game
 }
 function restart(){
