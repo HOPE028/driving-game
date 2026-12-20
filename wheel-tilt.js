@@ -48,6 +48,12 @@ export function wheelAngle(reading, hold) {
 // The illustration always tracks the actual phone angle.
 export const lockRange = { min: 30, max: 130, step: 5, initial: 60 }
 export const defaultDead = 3
+export const uprightLimit = 15
+export const practiceAngle = 20
+export const practiceTurns = ['right', 'left', 'right', 'left']
+
+// Match the whole degrees shown on the guide, including the 15° boundary.
+export const upright = tilt => Number.isFinite(tilt) && Math.round(Math.abs(tilt)) <= uprightLimit
 
 // Ignore a small tremor, then rise steadily to full steering at `lock`
 // degrees. A phone is light and turns easily, so keep the middle calm and
@@ -56,6 +62,12 @@ export function wheelSteer(angle, lock = lockRange.initial, dead = defaultDead) 
   if (!Number.isFinite(angle)) return 0
   const travel = clamp((Math.abs(angle) - dead) / (lock - dead), 0, 1)
   return Math.sign(angle) * travel * (.65 + .35 * travel) || 0
+}
+
+// Both screens preview the same whole-degree reading from the guide.
+export function steeringPreview(angle, lock, dead) {
+  const value = Math.round(100 * wheelSteer(Math.round(angle), lock, dead))
+  return value ? Math.abs(value) + '% ' + (value > 0 ? 'left' : 'right') : 'Centered'
 }
 
 // Center the wheel once the phone is sideways and held still, so the driver

@@ -22,9 +22,12 @@ export async function wheelPage(browser, site, signal, { relay = false, guided =
     setInterval(() => {
       const angle = window.waving ? 24 * Math.sin(performance.now() / 350) : window.turn
       if (window.pitch) {
-        dispatchEvent(Object.assign(new Event('deviceorientation'), wide
-          ? { beta: 90 - window.pitch, gamma: 0 }
-          : { beta: 0, gamma: -90 + window.pitch }))
+        const rad = Math.PI / 180, tilt = window.pitch * rad, a = angle * rad
+        const right = Math.sin(a) * Math.cos(tilt), top = Math.cos(a) * Math.cos(tilt)
+        const [x, y] = wide ? [right, top] : [top, -right]
+        dispatchEvent(Object.assign(new Event('deviceorientation'), {
+          beta: Math.asin(y) / rad, gamma: Math.atan2(-x, Math.sin(tilt)) / rad,
+        }))
       } else if (window.gravityOnly) {
         const a = angle * Math.PI / 180
         const [x, y] = wide ? [Math.sin(a), Math.cos(a)] : [Math.cos(a), -Math.sin(a)]
@@ -48,22 +51,29 @@ export async function pair(game, phone, site, guided = false) {
     await game.waitForFunction(() => document.querySelector('#guideTitle').textContent === 'Tilt the top toward you')
     await phone.evaluate(() => { window.pitch = -35 })
     await game.waitForFunction(() => document.querySelector('#guideTitle').textContent === 'Tilt the top away from you')
-    await phone.evaluate(() => { window.pitch = 0 })
-    await game.waitForFunction(() => document.querySelector('#guideTitle').textContent === 'Turn left')
-    for (const [angle, arrow] of [[-10, 'left'], [63, 'right'], [0, 'right'], [-77, 'left']]) {
-      await phone.evaluate(a => { window.turn = a }, angle)
+    await phone.evaluate(() => { window.pitch = 15 })
+    await game.waitForFunction(() => document.querySelector('#guideTitle').textContent === 'Turn right')
+    for (const [angle, pitch, arrow] of [[-10, 25, 'right'], [-22, -29, 'left'], [23, 31, 'right'], [-24, 28, 'left']]) {
+      await phone.evaluate(([a, p]) => { window.turn = a; window.pitch = p }, [angle, pitch])
       await game.waitForFunction(([a, direction]) =>
+        document.querySelector('#guideTilt').hidden &&
         document.querySelector('#guideArrow').dataset.direction === direction &&
         document.querySelector('#guideWheel').style.transform === 'rotate(' + -a + 'deg)', [angle, arrow])
     }
-    await phone.evaluate(() => { window.turn = 0 })
+    await phone.evaluate(() => { window.turn = 24 })
     await game.waitForSelector('#practice')
+    await phone.evaluate(() => { window.turn = 0; window.pitch = 0 })
     await phone.tap('.gas') // Out of order should not skip the brake lesson.
     for (const pedal of ['brake', 'drift', 'gas']) {
       await game.waitForSelector('#practice .' + pedal + '.target')
       await phone.tap('.' + pedal + '.target')
     }
-    await game.click('#tSave')
+    await phone.tap('#lockDown')
+    await phone.tap('#deadDown')
+    await game.waitForFunction(() => document.querySelector('#tlock').value === '55' && document.querySelector('#tdead').value === '2')
+    await phone.tap('#phoneReset')
+    await game.waitForFunction(() => document.querySelector('#tlock').value === '60' && document.querySelector('#tdead').value === '3')
+    await phone.tap('#phoneSave')
   }
   await phone.waitForSelector('#pits')
   await game.waitForFunction(() => document.querySelector('#addWheel').textContent.includes('F8'))

@@ -14,7 +14,7 @@ import { codeFrom, keyFrom, keyHash, readCar, readMusic, validTuning } from './w
 import { Coaching, loadProfile, saveProfile, defaults } from './wheel-profile.js'
 import { buildFace } from './wheel-face.js'
 import { WheelSetup } from './wheel-setup.js'
-import { gravityReading, grip, lean, pitch, wheelAngle, wrap } from './wheel-tilt.js'
+import { gravityReading, grip, lean, pitch, upright, wheelAngle, wrap } from './wheel-tilt.js'
 
 const el = id => document.getElementById(id)
 const root = document.documentElement
@@ -453,7 +453,7 @@ function steer(now) {
   if (mode === 'drive' && profile && Math.abs(target.speed) > 3 && lean(reading) < 25) coaching.observe(angle(), now, profile)
 }
 function recenter() {
-  if (keys || !reading || lean(reading) > 20 || Math.abs(wheelAngle(reading, hold)) > 25)
+  if (keys || !reading || !upright(lean(reading)) || Math.abs(wheelAngle(reading, hold)) > 25)
     return hint('Level the wheel and hold it upright')
   center = wheelAngle(reading, hold)
   profile = { ...profile, center }

@@ -17,8 +17,8 @@
 <link rel="stylesheet" href="carplay.css?v=wheel1">
 <link rel="stylesheet" href="tracks.css?v=grandtour1">
 <link rel="stylesheet" href="wheel-face.css?v=1">
-<link rel="stylesheet" href="wheel.css?v=coach1">
-<link rel="stylesheet" href="wheel-menu.css?v=coach1">
+<link rel="stylesheet" href="wheel.css?v=coach2">
+<link rel="stylesheet" href="wheel-menu.css?v=coach2">
 <script type="importmap">
 {"imports":{
   "./cars.js":"./cars.js?v=formula2",
@@ -43,15 +43,15 @@
   "./stages.js":"./stages.js?v=mesa1",
   "./stage-surfaces.js":"./stage-surfaces.js?v=stages3",
   "./tracks.js":"./tracks.js?v=grandtour1",
-  "./wheel-profile.js":"./wheel-profile.js?v=coach1",
-  "./wheel-setup.js":"./wheel-setup.js?v=coach1",
+  "./wheel-profile.js":"./wheel-profile.js?v=coach2",
+  "./wheel-setup.js":"./wheel-setup.js?v=coach2",
   "./wheel-dash.js":"./wheel-dash.js?v=coach1",
   "./wheel-feel.js":"./wheel-feel.js?v=wheel3",
   "./wheel-taptic.js":"./wheel-taptic.js?v=wheel3",
   "./wheel-link.js":"./wheel-link.js?v=coach1",
   "./wheel-face.js":"./wheel-face.js?v=1",
-  "./wheel-protocol.js":"./wheel-protocol.js?v=coach1",
-  "./wheel-tilt.js":"./wheel-tilt.js?v=coach1"
+  "./wheel-protocol.js":"./wheel-protocol.js?v=coach2",
+  "./wheel-tilt.js":"./wheel-tilt.js?v=coach2"
 }}
 </script>
 </head>
@@ -61,6 +61,29 @@
   <symbol id="add" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 4h16v16H4zM12 8v8M8 12h8"/></symbol>
 </svg>
 
+<template id="tuningPanel">
+  <div id="phoneSettings">
+    <header><b>Fine-tune steering</b><span id="steerPreview"></span></header>
+    <div class="adjust">
+      <span>Full turn<small>Lower for quicker steering</small></span>
+      <button id="lockDown" aria-label="Decrease full turn">−</button>
+      <output id="lockValue"></output>
+      <button id="lockUp" aria-label="Increase full turn">+</button>
+    </div>
+    <div class="adjust">
+      <span>Ignore up to<small>Raise for a steadier center</small></span>
+      <button id="deadDown" aria-label="Decrease ignored angle">−</button>
+      <output id="deadValue"></output>
+      <button id="deadUp" aria-label="Increase ignored angle">+</button>
+    </div>
+    <div class="tuneRow">
+      <button id="phoneFeel">Feedback <b></b></button>
+      <button id="phoneReset">Reset</button>
+      <button id="phoneAgain">Recalibrate</button>
+    </div>
+    <button id="phoneSave" class="primary">Save settings</button>
+  </div>
+</template>
 <main id="wheel" aria-label="Steering wheel" hidden>
   <div id="face"><div id="jolt">
     <div id="display">
@@ -127,6 +150,6 @@
     <button id="pairInstead">Use this phone as a wheel</button>
   </section>
 </main>
-<script type="module" src="wheel.js?v=coach1"></script>
+<script type="module" src="wheel.js?v=coach2"></script>
 </body>
 </html>

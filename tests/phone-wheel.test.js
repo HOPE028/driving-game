@@ -425,30 +425,36 @@ test('default steering ignores three degrees on either side and reaches full ste
   }
 })
 test('guide snapshots require known stages, bounded posture, progress, pedals and tuning', () => {
-  const sample = { ...defaults, stage: 'center', pitch: 0, turn: 0, progress: 0, pedals: 0, returning: false }
+  const sample = { ...defaults, stage: 'center', pitch: 0, turn: 0, progress: 0, pedals: 0, turnIndex: 0 }
   assert.ok(validGuide(sample))
-  for (const input of [{ stage: 'drive' }, { pitch: NaN }, { turn: 200 }, { progress: -1 }, { pedals: 8 }, { dead: 0 }, { feel: 1 }]) {
+  for (const input of [{ stage: 'drive' }, { turnIndex: 5 }, { stage: 'left', turnIndex: 0 }, { pitch: NaN }, { turn: 200 }, { progress: -1 }, { pedals: 8 }, { dead: 0 }, { feel: 1 }]) {
     assert.equal(validGuide({ ...sample, ...input }), false)
   }
 })
 
-test('upright calibration requires both turns and a return, then only a quick neutral check', () => {
+test('calibration tolerates 15° at center and four alternating turns through changes of pitch', () => {
   for (const hold of [90, 270]) for (const turn of [-80, 0, 80]) near(lean(reading(turn, 38, hold)), 38)
   const s = new Calibration()
   s.step(3, 0, 0)
-  s.step(3, 21, 800)
-  s.step(3, 0, 810)
+  s.step(3, 16, 800)
+  s.step(3, 15, 810)
   assert.equal(s.stage, 'center')
   s.step(3, 15, 1600)
-  assert.equal(s.stage, 'left')
-  for (const angle of [-70, 0, 32, 0]) s.step(angle, 0, 1700)
-  assert.equal(s.stage, 'left')
-  s.step(86, 0, 1800)
-  s.step(2, 0, 1900)
   assert.equal(s.stage, 'right')
-  s.step(-60, 0, 2000)
+  // Center is 3°. Wrong direction, short turns and nearly flat readings do not count.
+  for (const [angle, tilt] of [[45, 24], [-16, 8], [-30, 80]]) s.step(angle, tilt, 1700)
+  assert.equal(s.turnIndex, 0)
+  s.step(-17, 32, 1800)
+  assert.equal(s.stage, 'left')
+  s.step(-24, 2, 1810)
+  s.step(24, 75, 1820)
+  assert.equal(s.turnIndex, 1)
+  s.step(23, 30, 1900)
   assert.equal(s.stage, 'right')
-  s.step(3, 0, 2100)
+  s.step(-26, 24, 2000)
+  assert.equal(s.stage, 'left')
+  s.step(24, 25, 2100)
+  assert.equal(s.turnIndex, 4)
   assert.equal(s.stage, 'pedals')
   assert.deepEqual(s.profile, { ...defaults, center: 3 })
   const returned = new Calibration(s.profile)
@@ -534,7 +540,7 @@ test('only ordered setup can open the guide and stale snapshots cannot rewind it
   const pc = new PhoneWheel({ storage: {} })
   pc.seat = { meeting, id: 1, phone: id }
   pc.command = 0
-  const guide = { ...defaults, stage: 'center', pitch: 0, turn: 0, progress: 0, pedals: 0, returning: false }
+  const guide = { ...defaults, stage: 'center', pitch: 0, turn: 0, progress: 0, pedals: 0, turnIndex: 0 }
   const send = body => pc.packet(meeting, { id, guide, ...body }, 1)
   send({ type: 'state', n: 1 })
   assert.equal(pc.guide, null)

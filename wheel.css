@@ -124,3 +124,27 @@ svg{fill:currentColor}
 #advice button{border:1px solid var(--edge);background:var(--plate);padding:.6em .9em;border-radius:5px;font-weight:600}
 #advice #applyAdvice{background:var(--red);color:white}
 #advice{inset:0;display:flex;align-items:center;justify-content:center;gap:1em;padding:10%;background:#080d17f7}
+
+/* The driver can complete setup without letting go of the phone. */
+#training.review{padding:0}
+#training.review>:not(#phoneSettings),#training:not(.review) #phoneSettings{display:none}
+#phoneSettings{
+  position:absolute;inset:0;display:grid;grid-template-rows:.65fr 1fr 1fr .9fr 1fr;
+  gap:2.5cqh;padding:3.5cqh 4cqw;font-size:clamp(12px,min(4.5cqw,5.6cqh),24px);
+  font-weight:700;line-height:1.12;text-align:left;font-variant-numeric:tabular-nums
+}
+#phoneSettings header,#phoneSettings .adjust{display:flex;align-items:center;justify-content:space-between}
+#phoneSettings header{font-size:1.17em;letter-spacing:-.03em}
+#steerPreview{color:var(--green);font-size:.82em;letter-spacing:0}
+#phoneSettings button{border:1px solid var(--edge);background:#ffffff0b;border-radius:5px;font-weight:700}
+#phoneSettings button:active{background:#ffffff35}
+#phoneSettings button:disabled{opacity:.32}
+#phoneSettings .adjust span{flex:1}
+#phoneSettings small{display:block;color:var(--quiet);font-size:.78em;font-weight:500;margin-top:.2em}
+#phoneSettings .adjust button{width:13cqw;height:100%;font-size:1.45em}
+#phoneSettings output{width:16cqw;text-align:center;font-size:1.18em}
+.tuneRow{display:grid;grid-template-columns:1.3fr .78fr 1.12fr;gap:1.7cqw;font-size:.88em}
+#phoneFeel b{color:var(--quiet)}
+#phoneFeel[aria-pressed=true] b{color:var(--green)}
+#phoneSettings #phoneSave{background:var(--red);color:white;font-size:1.05em;border:0}
+#phoneSettings #phoneSave:active{filter:brightness(1.2)}

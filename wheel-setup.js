@@ -1,9 +1,8 @@
-// The phone owns sensor calibration and physical pedal practice. The
-// computer renders the guide and sends the driver's final choices back.
+// Both screens preview the same draft. Only Save applies it to the car.
 import { lessons, showLesson } from './wheel-face.js'
-import { Calibration } from './wheel-profile.js'
+import { Calibration, defaults } from './wheel-profile.js'
 import { validTuning } from './wheel-protocol.js'
-import { wrap } from './wheel-tilt.js'
+import { lockRange, practiceAngle, practiceTurns, steeringPreview, wrap } from './wheel-tilt.js'
 
 const el = id => document.getElementById(id)
 const prompts = {
@@ -11,7 +10,6 @@ const prompts = {
   left: 'Turn left',
   right: 'Turn right',
   pedals: 'Try each pedal',
-  review: 'Try steering',
 }
 
 export class WheelSetup {
@@ -21,6 +19,16 @@ export class WheelSetup {
     this.publish = publish
     this.root = el('training')
     this.face = el('jolt')
+    this.root.append(el('tuningPanel').content)
+    for (const field of ['lock', 'dead']) {
+      const step = field === 'lock' ? lockRange.step : 1
+      el(field + 'Down').onclick = () => this.adjust({ [field]: this.session.profile[field] - step })
+      el(field + 'Up').onclick = () => this.adjust({ [field]: this.session.profile[field] + step })
+    }
+    el('phoneFeel').onclick = () => this.adjust({ feel: !this.session.profile.feel })
+    el('phoneReset').onclick = () => this.adjust(defaults)
+    el('phoneAgain').onclick = () => this.command({ action: 'again' })
+    el('phoneSave').onclick = () => this.command({ action: 'save' })
   }
   practice(key) {
     if (this.session.stage !== 'pedals') return
@@ -41,14 +49,29 @@ export class WheelSetup {
     this.lastStage = null
     this.sync(performance.now(), true)
   }
+  adjust(changes) {
+    const { profile } = this.session
+    const { lock, dead, feel } = { ...profile, ...changes }
+    if (!validTuning({ lock, dead }) || typeof feel !== 'boolean') return
+    Object.assign(profile, { lock, dead, feel })
+    this.sync(performance.now(), true)
+  }
   command(packet) {
     if (!this.active || this.session.stage !== 'review') return
-    if (packet.action === 'again') return this.open(null)
-    if (packet.action === 'save' && validTuning(packet) && typeof packet.feel === 'boolean') {
-      const { lock, dead, feel } = packet
-      Object.assign(this.session.profile, { lock, dead, feel })
-      this.finish()
+    if (packet.action === 'again') this.open(null)
+    if (packet.action === 'adjust' && validTuning(packet) && typeof packet.feel === 'boolean') this.adjust(packet)
+    if (packet.action === 'save') this.finish()
+  }
+  renderSettings({ lock, dead, feel }) {
+    for (const [field, value, min, max] of [
+      ['lock', lock, lockRange.min, lockRange.max], ['dead', dead, 1, 5],
+    ]) {
+      el(field + 'Value').value = value + '°'
+      el(field + 'Down').disabled = value <= min
+      el(field + 'Up').disabled = value >= max
     }
+    el('phoneFeel').setAttribute('aria-pressed', String(feel))
+    el('phoneFeel').firstElementChild.textContent = feel ? 'On' : 'Off'
   }
   close() {
     this.face.classList.remove('teaching')
@@ -73,17 +96,21 @@ export class WheelSetup {
     const change = this.lastStage !== stage
     if (!force && !change && now < this.next) return
     this.next = now + 32
-    const returning = (stage === 'left' || stage === 'right') && s[stage] >= 30
     const progress = stage === 'center' ? (s.still.since === null ? 0 : (now - s.still.since) / 700)
-      : returning ? 1 : (stage === 'left' ? this.turn : -this.turn) / 30
-    if (change || force) showLesson(this.face, stage === 'pedals' ? this.pedals : null)
-    if (stage !== 'pedals') {
-      const title = returning ? 'Return to center' : prompts[stage]
-      if (el('tTitle').textContent !== title || change) {
-        el('tStep').textContent = 'Wheel setup'
-        el('tTitle').textContent = title
-        el('tDetail').textContent = stage === 'review' ? 'Adjust and save on your computer.' : 'Follow the guide on your computer.'
+      : (stage === 'left' ? this.turn : stage === 'right' ? -this.turn : 0) / practiceAngle
+    if (change || force) {
+      showLesson(this.face, stage === 'pedals' ? this.pedals : null)
+      this.root.classList.toggle('review', stage === 'review')
+      if (stage === 'review') this.renderSettings(profile)
+      else if (stage !== 'pedals') {
+        el('tStep').textContent = stage === 'center' ? 'Wheel setup' : 'Turn ' + (s.turnIndex + 1) + ' of ' + practiceTurns.length
+        el('tTitle').textContent = prompts[stage]
+        el('tDetail').textContent = stage === 'center' ? 'Follow the guide on your computer.' : 'Lower your ' + stage + ' hand.'
       }
+    }
+    if (stage === 'review') {
+      const text = steeringPreview(this.turn, profile.lock, profile.dead)
+      if (el('steerPreview').textContent !== text) el('steerPreview').textContent = text
     }
     this.lastStage = stage
     // Repeat the ordered snapshot for reconnects and link upgrades. The
@@ -91,7 +118,7 @@ export class WheelSetup {
     const reliable = force || change || now >= this.repeat
     if (reliable) this.repeat = now + 1000
     this.publish({
-      stage, returning, pedals: this.pedals, pitch: Math.round(this.pitch), turn: Math.round(this.turn),
+      stage, turnIndex: s.turnIndex, pedals: this.pedals, pitch: Math.round(this.pitch), turn: Math.round(this.turn),
       progress: Math.round(100 * Math.max(0, Math.min(1, progress))),
       lock: profile.lock, dead: profile.dead, feel: profile.feel,
     }, reliable)

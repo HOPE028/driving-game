@@ -1,4 +1,4 @@
-import { defaultDead, lockRange, Settle, wrap } from './wheel-tilt.js'
+import { defaultDead, lockRange, practiceAngle, practiceTurns, Settle, upright, wrap } from './wheel-tilt.js'
 import { validTuning } from './wheel-protocol.js'
 
 const key = 'velocity.grip.v1'
@@ -27,10 +27,10 @@ export class Calibration {
     this.profile = { ...(profile ?? defaults) }
     this.stage = 'center'
     this.still = new Settle()
-    this.left = this.right = 0
+    this.turnIndex = 0
   }
   step(angle, lean, now) {
-    if (!Number.isFinite(angle) || !Number.isFinite(lean) || lean > 20) {
+    if (!Number.isFinite(angle) || !Number.isFinite(lean) || this.stage === 'center' && !upright(lean)) {
       this.still = new Settle()
       return
     }
@@ -43,19 +43,15 @@ export class Calibration {
       this.count++
       if (!settled) return
       this.profile.center = this.sum / this.count
-      this.stage = this.quick ? 'ready' : 'left'
+      this.stage = this.quick ? 'ready' : practiceTurns[0]
       return
     }
+    // Once centered, allow the driver's grip to move freely. Ignore
+    // unreliable readings near flat without losing any completed turns.
+    if (this.stage !== practiceTurns[this.turnIndex] || Math.abs(lean) > 60) return
     const turn = wrap(angle - this.profile.center)
-    if (this.stage === 'left') {
-      this.left = Math.max(this.left, turn)
-      if (this.left >= 30 && Math.abs(turn) < 10) this.stage = 'right'
-    } else if (this.stage === 'right') {
-      this.right = Math.max(this.right, -turn)
-      if (this.right >= 30 && Math.abs(turn) < 10) {
-        this.stage = 'pedals'
-      }
-    }
+    const toward = this.stage === 'right' ? -turn : turn
+    if (toward >= practiceAngle) this.stage = practiceTurns[++this.turnIndex] ?? 'pedals'
   }
 }
 
