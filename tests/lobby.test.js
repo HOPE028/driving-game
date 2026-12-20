@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Lobby, inviteCode } from '../multiplayer.js'
+import { Lobby, driverLabel, inviteCode } from '../multiplayer.js'
+import { avatars } from '../driver-profile.js'
 import { defaultLaps, maxLaps } from '../session.js'
 import { DirectLink } from '../race-link.js'
 
@@ -81,7 +82,7 @@ test('a late online registration cannot publish a code after leaving', async t =
 
 // Run real Lobby instances against queued, in-memory data channels. Guests
 // have no route to each other. A host broadcast reaches both live guests.
-async function room(t, load, track, laps, contact) {
+async function room(t, load, track, laps, contact, profiles=[]) {
   const links=[], live=new Set(), queue=[]
   let clock=1000
   t.mock.method(performance,'now',()=>clock)
@@ -111,9 +112,9 @@ async function room(t, load, track, laps, contact) {
   }))
   const [host,first,second]=drivers
   t.after(()=>drivers.forEach(lobby=>lobby.close()))
-  const code=await host.create({car:'r35',paint:0,rain:true,track,laps,contact})
-  await first.join(code,{car:'gt3rs',paint:1,rain:false,track:'bahrain',laps:7})
-  await second.join(code,{car:'countach',paint:2,rain:false})
+  const code=await host.create({car:'r35',paint:0,rain:true,track,laps,contact,...profiles[0]})
+  await first.join(code,{car:'gt3rs',paint:1,rain:false,track:'bahrain',laps:7,...profiles[1]})
+  await second.join(code,{car:'countach',paint:2,rain:false,...profiles[2]})
   function arrive(seat) {
     live.add(seat)
     links[0].events.open(seat)
@@ -153,6 +154,48 @@ async function room(t, load, track, laps, contact) {
 
 const state={x:4,z:-50,yaw:1,lap:1,speed:27,elapsed:1,distance:30}
 const finish={...state,elapsed:270,lap:3,distance:3*2045,finished:true}
+
+test('rosters share normalized public profiles, preserve legacy seats and exclude account data', async t => {
+  const profiles=[{name:'Turn_1',avatar:0,stats:{laps:9}},{name:'  Apex６  ',avatar:7,account:42}]
+  const {drivers,arrive,queue,flush,start,logs}=await room(t,null,'monza',3,false,profiles)
+  arrive(1)
+  arrive(2)
+  assert.deepEqual(queue[0].packet.info,{car:'gt3rs',paint:1,rain:false,name:'Apex6',avatar:7})
+  assert.deepEqual(queue[1].packet.info,{car:'countach',paint:2,rain:false})
+  await flush()
+  for (const {players} of drivers) {
+    assert.deepEqual(players.get(0),{car:'r35',paint:0,rain:true,name:'Turn_1',avatar:0})
+    assert.equal(driverLabel(players.get(0)),avatars[0]+' Turn_1')
+    assert.equal(driverLabel(players.get(1)),avatars[7]+' Apex6')
+    assert.equal(driverLabel(players.get(2)),'')
+  }
+  await start()
+  assert.ok(drivers[1].send({...state,name:'Changed',avatar:0}))
+  await flush()
+  assert.ok(!Object.hasOwn(logs[2].states[0],'name'))
+  assert.equal(drivers[2].players.get(1).name,'Apex6')
+})
+
+test('host and guests strip unsafe profile fields independently and keep their own identity', async t => {
+  const {host,first,arrive,queue,flush,start}=await room(t,null,'monza',3,false,
+    [null,{name:'Driver7',avatar:3}])
+  arrive(1)
+  const hello=queue.shift().packet
+  Object.assign(hello.info,{name:'<svg onload=alert(1)>',avatar:4,verified:true})
+  host.receive(hello,1)
+  const roster=queue[0].packet
+  assert.deepEqual(roster.players[1],{seat:1,car:'gt3rs',paint:1,rain:true})
+  Object.assign(roster.players[0],{name:'Driver8',avatar:'https://example.invalid/1',stats:{}})
+  Object.assign(roster.players[1],{name:'Impostor',avatar:1})
+  await flush()
+  assert.deepEqual(first.players.get(0),{car:'r35',paint:0,rain:true,name:'Driver8'})
+  assert.equal(driverLabel(first.players.get(1)),avatars[3]+' Driver7')
+  for (const avatar of [-1,avatars.length,1.5,Infinity,{},'0',null]) {
+    assert.equal(driverLabel({name:'Driver8',avatar}),'Driver8')
+  }
+  for (const name of ['A'.repeat(21),'🚗','<b>','R3T4RD','F4G_G0T',{},['Apex'],null]) assert.equal(driverLabel({name,avatar:1}),'')
+  await start()
+})
 
 test('motion stays at 20 Hz at different frame rates', async t => {
   const {host,first,arrive,flush,start,advance,queue}=await room(t)

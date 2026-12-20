@@ -3,7 +3,7 @@ import {layoutFor} from './layout.js'
 import { CARS } from './cars.js'
 import { finishes } from './vehicle-view.js'
 import {defaultLaps,maxLaps,validLaps} from './session.js'
-import { Lobby, inviteCode, inviteURL, roomServer } from './multiplayer.js'
+import { Lobby, driverLabel, inviteCode, inviteURL, roomServer } from './multiplayer.js'
 
 const panelMarkup = `
   <div class="small"><i class="flag"></i> <span id="lobbyTrack"></span><span id="lobbyRoute"></span></div>
@@ -72,6 +72,7 @@ export class RaceMenu {
     this.menu = document.getElementById('menu')
     const panel = this.panel = document.createElement('section')
     panel.id = 'lobbyPanel'
+    panel.classList.add('ph-no-capture')
     panel.hidden = true
     panel.innerHTML = panelMarkup
     this.menu.append(panel)
@@ -204,7 +205,8 @@ export class RaceMenu {
 
   driver(id, info, label) {
     const row = this.panel.querySelector('#'+id)
-    row.querySelector('span').textContent = label
+    const profile = driverLabel(info)
+    row.querySelector('span').textContent = profile ? label+'\n'+profile : label
     row.querySelector('strong').textContent = CARS.find(car => car.id === info.car)?.name ?? 'Unknown car'
     row.querySelector('i').style.background = finishes[info.paint]?.[1] ?? 'transparent'
     row.hidden = false

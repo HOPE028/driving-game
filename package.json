@@ -2,5 +2,10 @@
   "name": "velocity",
   "private": true,
   "type": "module",
-  "scripts": { "start": "python3 -m http.server 8085 --bind 127.0.0.1", "lobby": "node lobby-server.mjs --lan", "test": "node --test tests/*.test.js" }
+  "scripts": {
+    "start": "python3 -m http.server 8085 --bind 127.0.0.1",
+    "lobby": "node lobby-server.mjs --lan",
+    "online": "node online/local-server.mjs",
+    "test": "node --test tests/*.test.js"
+  }
 }

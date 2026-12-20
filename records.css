@@ -1,0 +1,60 @@
+#driverButton{gap:7px;background:#182333bd;border:1px solid #ffffff42;font-size:14px;font-weight:600}
+#driverButton:hover{background:#394657}
+#driverLabel,#worldProfile{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:12ch}
+#worldStatus{width:fit-content;max-width:240px;margin-top:7px;background:#09111fdf;padding:5px 9px;border-radius:3px;font-size:12px;line-height:1.3;color:#ffcf92;font-weight:600}
+#worldStatus.eligible{color:#84f2cc}
+.recordNav,.profileActions,.boardActions{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.recordNav{margin:12px 0;border-block:1px solid #ffffff20;font-size:14px}
+.recordNav svg{height:15px;width:15px}
+.recordNav button,.boardActions button,#signOut{font-size:14px;font-weight:600;color:#d9e6f9;border-radius:4px}
+.recordNav button:last-child{color:#fff}
+#timesPanel .recordNav+.timesFilter{margin-top:12px}
+#profilePanel .small,#worldPanel .small{color:var(--muted)}
+#profilePanel h2,#worldPanel h2{margin:8px 12px 12px 0;overflow-wrap:anywhere}
+#profilePanel p,#worldPanel p{font-size:13px;margin:10px 0}
+#profilePanel p:empty,#worldPanel p:empty{display:none}
+#accountStats{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;background:#080e1866;border-radius:6px;margin:15px 0;padding:12px 6px;text-align:center;color:var(--muted);font-size:12px}
+#accountStats strong{display:block;font-size:24px;font-weight:800;font-style:italic;color:white;font-variant-numeric:tabular-nums}
+#profilePanel label,#boardFilters label,#driverForm legend{display:grid;gap:5px;min-width:0;font-weight:600;font-size:13px;color:#ced8e6}
+#profilePanel label{margin-top:12px}
+#profilePanel input,#boardFilters select{width:100%;min-width:0;padding:9px 10px;border-radius:5px;border:1px solid #ffffff30;color:white;background:#111924;font-size:15px;font-weight:500}
+#profilePanel input{user-select:text;cursor:text}
+#profilePanel .primary{padding:10px 18px;font-size:14px;min-height:42px}
+#profilePanel button:disabled,#worldPanel button:disabled{opacity:.55;cursor:default}
+#accountSubmit{width:100%}
+#driverForm fieldset{border:0;padding:0;margin:16px 0;min-width:0}
+#driverPictures{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;margin-top:7px}
+#driverPictures button{font-size:23px;background:#070e1866;border-radius:5px;min-width:0;min-height:45px;padding:2px}
+#driverPictures button[aria-pressed=true]{background:#ffffff20;box-shadow:inset 0 0 0 2px #ff5d66}
+#driverPictures button:hover{background:#ffffff30}
+#profilePanel #profileNotice,#boardNotice{color:#fbe4b9}
+#menu:has(#worldPanel:not([hidden])){width:min(94vw,660px)}
+.boardFilters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 12px}
+#boardFilters select{padding:7px 4px;font-size:14px}
+.boardActions{margin:5px 0}
+.boardActions button{font-size:13px}
+#myTimes{font-size:14px;line-height:1.5;background:#75f4d010;color:#a7ffe7;padding:9px;border-left:3px solid #75f4d0}
+#worldPanel{font-variant-numeric:tabular-nums}
+#worldTable{width:100%;border-collapse:collapse;font-size:14px;margin-top:14px}
+#worldTable th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted)}
+#worldTable :is(th,td){padding:9px 4px}
+#worldTable :is(th,td):nth-last-child(-n+2){text-align:right}
+#worldTable td{border-top:1px solid #ffffff20}
+#worldTable td:nth-child(2){overflow-wrap:anywhere}
+#worldTable td:nth-child(3){font-size:17px;font-weight:bold;font-style:italic}
+#worldTable .mine{background:#75f4d018;color:#95ffdf}
+#worldTable tbody tr:first-child{box-shadow:inset 3px 0 var(--red)}
+#worldTable td:first-child{padding-left:10px}
+#worldPanel .integrity{font-size:12px;color:#adbace}
+@media(max-width:1460px){header .mode,header .divider{display:none}header .free{margin-left:3.6vw}}
+@media(max-width:1280px){header .navlabel{font-size:0;gap:0;margin:0}}
+@media(max-width:930px){header .free{margin:0}}
+@media(min-width:561px) and (max-width:815px){#driverLabel{display:none}}
+@media(max-width:510px){
+  #menu:has(:is(#profilePanel,#worldPanel):not([hidden])){padding:22px 14px}
+  .boardFilters{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #boardFilters label:nth-child(2){grid-row:1;grid-column:span 2}
+  #driverPictures{grid-template-columns:repeat(4,1fr)}
+  #worldTable,#worldTable td:nth-child(3){font-size:12px}
+  #worldTable :is(th,td){padding-inline:2px}
+}

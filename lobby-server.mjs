@@ -21,10 +21,13 @@ function phonePage() {
   if (url.protocol !== 'https:') throw Error('PHONE_URL must start with https://')
   return '\n<meta name="velocity-phone-url" content="' + url.href.replace(/[&"<]/g, c => '&#' + c.charCodeAt(0) + ';') + '">'
 }
-const html = readFileSync(resolve(root, 'index.html'), 'utf8').replace('<head>', '<head>\n<meta name="apex-lobby">' + phonePage())
+export function gamePage(meta) {
+  return readFileSync(resolve(root, 'index.html'), 'utf8').replace('<head>', () => '<head>\n' + meta)
+}
 const types = {'.html':'text/html; charset=utf-8', '.css':'text/css', '.js':'text/javascript', '.mjs':'text/javascript', '.svg':'image/svg+xml', '.png':'image/png', '.webmanifest':'application/manifest+json', '.glb':'model/gltf-binary', '.woff2':'font/woff2', '.webp':'image/webp', '.jpg':'image/jpeg', '.mp3':'audio/mpeg'}
 const allowed = new Set([
   'steering.html', 'LICENSE', 'vendor/LICENSE',
+  'records-ui.js', 'online-laps.js', 'lap-conditions.js', 'driver-profile.js', 'records.css',
   'CREDITS.md', 'VEHICLES.md', 'MULTIPLAYER.md', 'WHEEL.md', 'velocity.css', 'style.css', 'controls.css', 'wheel-card.css', 'wheel-face.css', 'wheel-rim.svg', 'wheel.css', 'wheel-menu.css', 'wheel.webmanifest', 'wheel-icon-180.png', 'wheel-icon-512.png', 'vendor/qrcode.mjs', 'vendor/qrcode-LICENSE', 'vendor/vibration-LICENSE', 'vendor/titillium-web/700.woff2', 'vendor/titillium-web/900.woff2', 'vendor/titillium-web/LICENSE', 'race-menu.css', 'tracks.css',
   'pace.css', 'replay.css', 'ai-race.css', 'drift.css', 'car-menu.css', 'car-menu.js',
   ...CARS.map(car=>'previews/'+car.id+'.webp'),
@@ -60,7 +63,7 @@ const allowed = new Set([
 const localAddress = ip => /^(?:127\.|10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.|169\.254\.)/.test(ip)
 const finish = (res, status) => res.writeHead(status).end()
 
-function serve(path, res, range) {
+export function serve(path, res, range, html) {
   // GitHub Pages serves this page without its extension too.
   if (path === 'steering') path += '.html'
   if (!path || path === 'index.html') {
@@ -102,6 +105,7 @@ function roomCode() {
 }
 
 export function lobbyServer() {
+  const html = gamePage('<meta name="apex-lobby">' + phonePage())
   const rooms = new Map()
   const players = new Map()
   const expire = code => setTimeout(() => leave(code),300000).unref()
@@ -221,7 +225,7 @@ export function lobbyServer() {
     if (!localAddress(remoteAddress) || ![ip+':'+localPort, 'localhost:'+localPort].includes(host))
       return finish(res,403)
     const path = req.url.split('?')[0].slice(1)
-    if (req.method === 'GET' || req.method === 'HEAD') return serve(path,res,req.headers.range)
+    if (req.method === 'GET' || req.method === 'HEAD') return serve(path,res,req.headers.range,html)
     if (req.method !== 'POST' || req.headers.origin !== 'http://' + host ||
         req.headers['content-type'] !== 'application/json') return finish(res,403)
     if (!['_race/open','_race/send'].includes(path)) return finish(res,404)

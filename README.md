@@ -163,11 +163,17 @@ To switch the apps off, open **Driving settings → Display** and turn off **In-
 
 **Vehicle damage.** In **Driving settings → Assists**, turn **Vehicle damage** off to repair the car immediately in time trials, Drift and AI races. The setting also applies to AI drivers. It clears dents and paint wear and restores power and grip. The browser saves your choice on this device. Turning it back on starts clean. Walls, car contact rules, impact sounds and camera movement still work. Multiplayer always has damage on, even for barrier hits in a no-contact race. Joining or leaving a room keeps your offline preference.
 
-**Solo timed laps.** Complete a full circuit and cross the line going forward. Grass, sand, wall contact and spins all count. Driving 3 m back along the course disqualifies the current lap, whether you use reverse or turn around. A brief rollback is fine. The next lap starts at the line. R restarts the run and clears damage and skid marks while keeping saved times.
+**Solo personal laps.** Complete a full circuit and cross the line going forward. Grass, sand, wall contact and spins all count. Driving 3 m back along the course disqualifies the current lap, whether you use reverse or turn around. A brief rollback is fine. The next lap starts at the line. R restarts the run and clears damage and skid marks while keeping saved times.
 
 **Lap times.** Open the trophy in the garage or **Lap times** in the pause menu. See your 10 fastest laps for the selected car and circuit, with the gap to first place, weather and date. Choose **All**, **Clear** or **Rain**. The garage starts with all weather and the pause menu starts with the current conditions. The finish notification and the ghost use your ranking for the current conditions. Only the fastest lap in each condition keeps its 10 Hz ghost. The ghost stays translucent even when you drive the same line.
 
-Times stay in this browser profile on this device. The local server and the public site have separate records. Clearing site data removes them. Previous personal bests carry over with a dash in the date column because the old game did not record dates. If storage is full or blocked, new results stay in memory until you leave the game.
+Local times stay in this browser profile on this device. The local server and the public site have separate records. Clearing site data removes them. Previous personal bests carry over with a dash in the date column because the old game did not record dates. If storage is full or blocked, new results stay in memory until you leave the game.
+
+### Driver profiles and world leaderboards
+
+Open **Profile** in the garage to set a guest name and picture for multiplayer. On an account-enabled host, use **Sign in** to save solo stats and automatically submit new laps. To try the service locally with disposable accounts, use `npm run online` on Node 24 and open [the test game](http://127.0.0.1:8087/). The static site and LAN relay keep guest play available.
+
+Choose **Lap times → World leaderboard** to compare the same car, track, weather and settings, including traction control. Personal laps remain flexible. World laps require tarmac on paved circuits or the actual dirt or snow road on stages, no kerb or wall contact and unchanged settings. Times are client-reported. See [account setup, privacy and integrity limits](ONLINE.md).
 
 ### Watch a solo replay
 
