@@ -50,7 +50,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
 <link rel="stylesheet" href="style.css?v=wheel1">
 <link rel="stylesheet" href="car-menu.css?v=gallery1">
 <link rel="stylesheet" href="controls.css?v=formula2">
-<link rel="stylesheet" href="race-menu.css?v=combined1">
+<link rel="stylesheet" href="race-menu.css?v=lobby1">
 <link rel="stylesheet" href="tracks.css?v=grandtour1">
 <link rel="stylesheet" href="replay.css?v=combined1">
 <link rel="stylesheet" href="pace.css?v=wheel1">
@@ -63,7 +63,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
 {"imports":{
   "three":"./vendor/three.module.min.js",
   "./reflections.js":"./reflections.js?v=driver1",
-  "./phone-menu.js":"./phone-menu.js?v=driver1",
+  "./phone-menu.js":"./phone-menu.js?v=lobby1",
   "./finishes.js":"./finishes.js?v=pits1",
   "./track-art.js":"./track-art.js?v=pits1",
   "./phone-wheel.js":"./phone-wheel.js?v=driver1",
@@ -79,12 +79,12 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./graphics.js":"./graphics.js?v=grandtour1",
   "./standings.js":"./standings.js?v=circuits1",
   "./rival-motion.js":"./rival-motion.js?v=frames3",
-  "./race.js":"./race.js?v=frames3",
+  "./race.js":"./race.js?v=lobby1",
   "./rival-detail.js":"./rival-detail.js?v=detail1",
-  "./race-menu.js":"./race-menu.js?v=pits1",
+  "./race-menu.js":"./race-menu.js?v=lobby1",
   "./race-relay.js":"./race-relay.js?v=circuits1",
-  "./race-link.js":"./race-link.js?v=frames3",
-  "./multiplayer.js":"./multiplayer.js?v=frames3",
+  "./race-link.js":"./race-link.js?v=lobby1",
+  "./multiplayer.js":"./multiplayer.js?v=lobby1",
   "./wet-weather.js":"./wet-weather.js?v=smooth1",
   "./cars.js":"./cars.js?v=driver1",
   "./car-menu.js":"./car-menu.js?v=driver1",
@@ -132,10 +132,10 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./motion.js":"./motion.js?v=formula2",
   "./tire-plume.js":"./tire-plume.js?v=formula2",
   "./physics.js":"./physics.js?v=wheel1",
-  "./session.js":"./session.js?v=formula2",
+  "./session.js":"./session.js?v=lobby1",
   "./drift-layout.js":"./drift-layout.js?v=drift3",
   "./drift-scenery.js":"./drift-scenery.js?v=grandtour1",
-  "./driving.js":"./driving.js?v=smooth1",
+  "./driving.js":"./driving.js?v=lobby1",
   "./landmarks.js":"./landmarks.js?v=grandtour1",
   "./stages.js":"./stages.js?v=mesa1",
   "./stage-surfaces.js":"./stage-surfaces.js?v=stages3",
@@ -431,7 +431,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
     <button data-action="camera" title="Change view (C)" aria-label="Change view"><svg><use href="#cam"/></svg></button>
     <button data-action="reset" title="Reset run (R)" aria-label="Reset run"><svg><use href="#reset"/></svg></button>
     <button data-full aria-label="Full screen" title="Full screen"><svg><use href="#full"/></svg></button>
-    <button id="leaveRace" data-action="garage" title="Leave race (Esc)" aria-label="Leave race" hidden><svg><use href="#close"/></svg></button>
+    <button id="raceMenu" title="Race menu (Esc)" aria-label="Race menu" hidden><svg><use href="#gear"/></svg></button>
     <button data-action="pause" title="Pause (Esc)" aria-label="Pause"><svg><use href="#pause"/></svg></button>
   </nav>
   <section id="carplayPanel" aria-label="Velocity Play" hidden></section>
@@ -445,7 +445,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
       <div class="small"><span id="resultTrack"></span> &nbsp; / &nbsp; <span id="resultLaps"></span></div>
       <h2 id="resultTitle" role="status"></h2>
       <div id="resultTimes"></div>
-      <button data-action="garage">Garage</button>
+      <button id="resultExit" data-action="garage">Garage</button>
       <button id="rematch" hidden>Rematch</button>
       <button id="raceAgain" data-action="reset" hidden>Race again</button>
     </div>
@@ -691,6 +691,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   <section id="pausePanel">
     <div class="small" data-track-name></div>
     <h2>Paused</h2>
+    <p id="liveRace" hidden>The race continues while this menu is open. Your car brakes automatically.</p>
     <p id="lostController" role="alert" hidden>Controller signal lost. Reconnect your phone or use manual controls.</p>
     <button class="primary" data-action="start">Resume <svg><use href="#go"/></svg></button>
     <button data-open="phone"><span data-phone-label>Add steering wheel</span> <svg><use href="#wheel"/></svg></button>
@@ -700,7 +701,9 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
     <button data-open="settings">Driving settings <svg><use href="#gear"/></svg></button>
     <button data-open="controls">Controls <svg><use href="#keyboard"/></svg></button>
     <button id="useDesktop" hidden>Use desktop controls · F8</button>
-    <button data-action="garage">Back to garage</button>
+    <button id="pauseGarage" data-action="garage">Back to garage</button>
+    <button id="leaveRace" hidden>Back to lobby</button>
+    <button id="endRace" hidden>End race for everyone</button>
   </section>
   <section id="timesPanel">
     <div class="small"><i class="flag"></i> <span data-track-name></span></div>
@@ -748,8 +751,8 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
       <dt>Look behind (hold)</dt><dd><kbd id="lookBehindKey"></kbd></dd>
       <dt id="lookAroundLabel">Look around</dt><dd><kbd id="lookAroundKey"></kbd></dd>
       <dt>Apps and music</dt><dd><kbd id="carplayKey"></kbd></dd>
-      <dt>Restart and repair</dt><dd><kbd>R</kbd></dd>
-      <dt>Pause</dt><dd><kbd>Esc</kbd></dd>
+      <dt>Restart and repair (offline)</dt><dd><kbd>R</kbd></dd>
+      <dt>Pause / race menu</dt><dd><kbd>Esc</kbd></dd>
     </dl>
     <p>Move the mouse, drag on the screen or use the arrow keys to look around. Drive with WASD. Choose Hold or Toggle in Driving settings → Display.</p>
     <p>In time trials the car drives itself through 3–2–1. Take control at GO and build speed. Timing and recording begin when you cross the line.</p>
@@ -879,7 +882,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
     <a href="CREDITS.md" target="_blank">Full credits and technical references</a>
   </section>
 </dialog>
-<script type="module" src="main.js?v=frames8" id="gameModule"></script>
+<script type="module" src="main.js?v=lobby1" id="gameModule"></script>
 <script>
 // A failed static import prevents main.js from running its own startup handler.
 document.getElementById('gameModule').addEventListener('error',()=>{

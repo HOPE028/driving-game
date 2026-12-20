@@ -11,8 +11,8 @@ const panelMarkup = `
   <div class="race-format"><span id="lobbyCount">2–3 drivers</span> <i></i> <span id="raceDistance"></span></div>
   <div class="race-grid">
     <div id="lobbyYou"><span>You</span><i></i><strong></strong></div>
-    <div id="lobbyRival" hidden><span>Rival</span><i></i><strong></strong></div>
-    <div id="lobbyRival2" hidden><span>Rival</span><i></i><strong></strong></div>
+    <div id="lobbyRival" hidden><span>Rival</span><i></i><strong></strong><button hidden>Remove</button></div>
+    <div id="lobbyRival2" hidden><span>Rival</span><i></i><strong></strong><button hidden>Remove</button></div>
     <div id="lobbyWeather"><span>Weather</span><b></b></div>
     <div id="lapSetting">
       <span id="lapLabel">Race laps</span>
@@ -55,8 +55,13 @@ const panelMarkup = `
     <small role="status"></small>
     <input id="lobbyLink" aria-label="Invitation link" readonly hidden>
   </div>
-  <div id="lobbyStatus" role="status"></div>
+  <div id="lobbyStatus" role="status" tabindex="-1"></div>
   <button class="primary" id="lobbySubmit" hidden>Start race <svg><use href="#go"/></svg></button>
+  <button id="lobbyEnd" hidden>End race for everyone</button>
+  <div id="lobbyConfirm" hidden>
+    <p role="alert"></p>
+    <button>Cancel</button><button>Confirm</button>
+  </div>
   <button id="lobbyReset" hidden>Leave lobby</button>
   <p id="lobbyNote"></p>
 `
@@ -78,6 +83,12 @@ export class RaceMenu {
     this.output = get('#lobbyOutput')
     this.link = get('#lobbyLink')
     this.submit = get('#lobbySubmit')
+    this.end = get('#lobbyEnd')
+    this.confirm = get('#lobbyConfirm')
+    const endRace = document.getElementById('endRace')
+    endRace.onclick = this.end.onclick = e => this.ask(e.currentTarget,
+      'End the race and bring everyone back to the lobby?', () => this.lobby.endRace())
+    get('#lobbyConfirm button').onclick = () => this.cancel()
     this.reset = get('#lobbyReset')
     this.error = get('#lobbyError')
     this.note = get('#lobbyNote')
@@ -137,9 +148,14 @@ export class RaceMenu {
     this.submit.onclick = () => {
       if (this.lobby.start()) this.setStep('pending','Synchronizing the start…')
     }
-    this.reset.onclick = () => {
+    const leave = () => {
       this.lobby.close()
       this.prepare()
+    }
+    this.reset.onclick = () => {
+      if (this.lobby.host && this.lobby.players.size>1) {
+        this.ask(this.reset,'Leaving as host closes this lobby for everyone. Leave lobby?',leave)
+      } else leave()
     }
     this.menu.addEventListener('close', () => {
       if (!this.menu.open && this.visible) this.close()
@@ -147,17 +163,43 @@ export class RaceMenu {
     this.lobby = new Lobby({
       onTrack: events.onTrack,
       onStatus: (phase, message) => this.update(phase, message),
+      onInvitation: () => this.showInvite(this.status.dataset.phase),
       validCar: info => CARS.some(car => car.id === info.car) && !!finishes[info.paint],
       onPeer: (info,seat) => events.onPeer(info,seat),
       onRemove: seat => events.onRemove(seat),
+      onWithdraw: seat => events.onWithdraw(seat),
+      onReturn: () => {
+        this.racing = false
+        this.visible = true
+        events.onReturn()
+        events.openPanel('lobby')
+      },
       onStart: (deadline,laps) => {
-        this.code = this.output.value = this.link.value = ''
+        this.output.value = this.link.value = ''
         this.visible = false
         this.racing = true
         events.onStart(deadline,laps)
       },
       onState: (state,seat) => events.onState(state,seat)
     })
+  }
+
+  ask(button,message,action) {
+    this.asked = button
+    button.after(this.confirm)
+    this.confirm.querySelector('p').textContent = message
+    this.confirm.querySelector('button:last-child').onclick = () => {
+      this.cancel()
+      action()
+    }
+    this.confirm.hidden = false
+    this.confirm.querySelector('button').focus()
+  }
+
+  cancel() {
+    this.confirm.hidden = true
+    this.asked?.focus()
+    this.asked = null
   }
 
   driver(id, info, label) {
@@ -224,7 +266,7 @@ export class RaceMenu {
     const {lobby} = this, setup = !this.setup.hidden
     const {track,laps,contact} = setup ? this.info : lobby
     return {
-      setup:+setup, host:+!!lobby.host, code:this.code ?? '', text:this.status.textContent,
+      setup:+setup, host:+!!lobby.host, code:this.share.hidden ? '' : this.code, text:this.status.textContent,
       error:this.error.hidden ? '' : this.error.textContent,
       edit:+!this.picker.hidden, start:+!this.submit.hidden, me:lobby.seat ?? 0,
       track:track ?? null, laps:laps ?? null, contact:contact ?? null,
@@ -235,8 +277,8 @@ export class RaceMenu {
 
   showRules(setup) {
     const {track,laps,contact} = setup ? this.info : this.lobby
-    const {host,pending,epoch} = this.lobby
-    const editable = setup || (host && !pending && !epoch)
+    const {host,pending,inRace} = this.lobby
+    const editable = setup || (host && !pending && !inRace)
     this.picker.hidden = !editable
     this.guestLaps.hidden = editable
     this.contact.hidden = !editable
@@ -265,12 +307,23 @@ export class RaceMenu {
     for (const [i,id] of ['lobbyRival','lobbyRival2'].entries()) {
       const n = others[i]
       if (n===undefined) this.panel.querySelector('#'+id).hidden = true
-      else this.driver(id,players.get(n),n===0 ? 'D1 · Host' : 'D'+(n+1))
+      else {
+        const {inRace,returned,host,pending} = this.lobby
+        const driver = 'D'+(n+1)
+        const state = inRace ? (returned.has(n) ? ' · Lobby' : ' · On track') : n===0 ? ' · Host' : ''
+        this.driver(id,players.get(n),driver+state)
+        const remove = this.panel.querySelector('#'+id+' button')
+        remove.hidden = !host || !!pending || inRace
+        remove.setAttribute('aria-label','Remove '+driver+' from lobby')
+        remove.onclick = () => this.ask(this.panel.querySelector('.race-grid'),
+          'Remove '+driver+' from this lobby?', () => this.lobby.kick(n))
+      }
     }
     if (assigned) this.weather(players.get(0).rain)
   }
 
   setStep(step, message) {
+    this.confirm.hidden = true
     this.showDrivers(step==='setup')
     this.showRules(step==='setup')
     this.error.hidden = true
@@ -280,19 +333,26 @@ export class RaceMenu {
       ? (roomServer ? 'LAN' : this.lobby.link.mode) : ''
     this.setup.hidden = step !== 'setup'
     this.reset.hidden = !this.setup.hidden
-    // Keep the same invitation available while a two-driver grid is ready.
-    const shareable = this.code && this.lobby.host && this.lobby.players.size<3 &&
-      !this.lobby.pending && !this.lobby.epoch && step!=='setup'
+    this.end.hidden = step !== 'racing' || !this.lobby.host
+    this.submit.hidden = step !== 'ready' || !this.lobby.host
+    this.showInvite(step)
+  }
+
+  showInvite(step) {
+    const {host,players,pending,inRace,inviting} = this.lobby
+    const open = this.code && host && players.size<3 && !pending && !inRace && step!=='setup'
+    const shareable = open && inviting
     this.share.hidden = !shareable
     this.panel.classList.toggle('can-invite',!!shareable)
     this.share.querySelector('small').textContent = ''
     this.link.hidden = true
     this.output.value = shareable ? this.code : ''
     this.link.value = shareable ? inviteURL(this.code) : ''
-    this.submit.hidden = step !== 'ready' || !this.lobby.host
-    this.note.hidden = step !== 'setup' && step !== 'invite'
-    this.note.textContent = roomServer ? 'Use the same LAN server as your friend.'
-      : step === 'invite' ? 'Share the same code with up to two friends. Expires in 5 minutes.'
+    this.note.hidden = step !== 'setup' && step !== 'invite' && !(open && !inviting) && step !== 'racing'
+    this.note.textContent = open && !inviting ? 'Invites unavailable. Connected drivers can still race.'
+      : step === 'racing' ? 'Your seat is saved. The next race can start when everyone is back.'
+      : roomServer ? 'Use the same LAN server as your friend.'
+      : step === 'invite' ? 'Share this code with up to two friends. It expires after 5 minutes without guests.'
       : 'The host sets the track, weather, laps and contact. Only join friends you trust.'
   }
 
@@ -332,6 +392,7 @@ export class RaceMenu {
     if (phase === 'connecting') this.setStep('pending',message)
     if (phase === 'waiting') this.setStep(this.lobby.host?'invite':'pending',message)
     if (phase === 'connected') this.setStep('ready',message)
+    if (phase === 'racing') this.setStep('racing',message)
     if (phase === 'closed' || phase === 'error' || phase === 'disconnected') {
       if (this.racing && phase !== 'closed') {
         this.racing = false

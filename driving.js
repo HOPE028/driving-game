@@ -135,7 +135,7 @@ export class Driving {
     this.car.wetness=options.rain?1:0
     this.duel=!!options.duel
     this.multiplayer=this.duel&&!options.aiRace
-    if(this.duel||warmup||track.id==='drift')this.trial.reset(this.duel,options.raceLaps)
+    if(this.duel||warmup||track.id==='drift')this.trial.reset(this.duel,options.raceLaps,this.multiplayer)
     else this.trial.startFlyingLap()
     this.view.reset();tires.reset();this.fire.reset()
     track.streets?.spray?.clear()

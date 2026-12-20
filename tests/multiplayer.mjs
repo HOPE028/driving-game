@@ -120,7 +120,16 @@ export async function networkTest(host, guest, third) {
         raceTest.lobby.connected && raceTest.peers.size === 1 && !raceTest.peers.has(2),null,{timeout:8000})))
     }
     await guest.evaluate(() => raceTest.lobby.close())
-    await host.waitForFunction(() => raceTest.phase === 'disconnected',null,{timeout:8000})
+    await host.waitForFunction(() => raceTest.lobby.players.size===1,null,{timeout:8000})
+    assert.ok(await host.evaluate(() => raceTest.lobby.inRace && raceTest.lobby.returnToLobby()))
+    await host.waitForFunction(() => raceTest.phase === 'waiting' && !raceTest.lobby.inRace,null,{timeout:8000})
+    await guest.evaluate(code=>raceTest.lobby.join(code,{car:'gt3rs',paint:0}),url)
+    await host.waitForFunction(()=>raceTest.lobby.canStart)
+    assert.ok(await host.evaluate(()=>raceTest.lobby.start()))
+    await guest.waitForFunction(()=>raceTest.lobby.inRace && raceTest.lobby.epoch===3)
+    await host.waitForFunction(()=>raceTest.lobby.inRace)
+    assert.ok(await host.evaluate(()=>raceTest.lobby.endRace()))
+    await guest.waitForFunction(()=>raceTest.lobby.connected && !raceTest.lobby.inRace)
     return {mode, packets:counts, startSkewMs}
   } finally {
     await Promise.all(pages.map(p => p.evaluate(() => raceTest.lobby.close())))
@@ -259,10 +268,20 @@ export async function contactRaceTest(host, guest, contact=false) {
     assert.equal(rear.damage+lead.damage,0)
     assert.ok(rear.ghost,'An overlapping car disappeared instead of becoming translucent')
   }
-  await guest.click('#leaveRace')
-  await host.waitForFunction(()=>document.querySelector('#resultTitle').textContent==='Race ended')
-  await host.keyboard.press('Escape')
+  await returnToLobby(guest)
+  await host.waitForFunction(()=>document.querySelector('#gap').textContent==='DNF')
+  await returnToLobby(host)
+  await host.waitForSelector('#lobbySubmit')
   return {contact,rear,lead}
+}
+
+async function returnToLobby(page) {
+  if (await page.isVisible('#resultExit')) await page.click('#resultExit')
+  else {
+    await page.click('#raceMenu')
+    await page.click('#leaveRace')
+  }
+  await page.waitForSelector('#lobbyReset')
 }
 
 // Exercise the production garage and race HUD in fresh browser contexts.
@@ -501,9 +520,22 @@ export async function raceMenuTest(host, guest, {third,output,fullLap=false,viaL
   await host.click('#rematch')
   await all(p=>wait(p,()=>document.querySelector('#result').hidden&&document.querySelector('#countdown').textContent))
   await all(async p=>assert.equal(await p.textContent('#lap'),'1 / '+laps))
+  await guest.keyboard.press('r')
+  await guest.keyboard.press('Escape')
+  await guest.waitForSelector('#liveRace')
+  assert.equal(await guest.isVisible('#pausePanel [data-action=reset]'),false)
+  assert.equal(await guest.isVisible('#endRace'),false)
+  await guest.keyboard.press('r')
+  await guest.click('#pausePanel [data-open=settings]')
+  await guest.keyboard.press('r')
+  const before=await guest.textContent('#time')
+  await guest.waitForFunction(t=>document.querySelector('#time').textContent!==t,before)
+  await guest.keyboard.press('Escape')
+  await guest.click('#pausePanel [data-action=start]')
+  assert.ok(await guest.isVisible('#rivals'))
   if(third){
     const pair = [host,guest]
-    await third.click('#leaveRace')
+    await returnToLobby(third)
     await Promise.all(pair.map(async p=>{
       await wait(p,()=>document.querySelector('#gap2').textContent.includes('DNF'))
       if (!fullLap) await p.keyboard.down('w')
@@ -522,15 +554,45 @@ export async function raceMenuTest(host, guest, {third,output,fullLap=false,viaL
           document.querySelector('#resultTimes').textContent.includes('DNF') &&
           !document.querySelector('#resultTimes').textContent.includes('Racing'))
       }))
-      await host.click('#rematch')
-      await Promise.all(pair.map(p=>wait(p,()=>document.querySelector('#result').hidden &&
-        document.querySelector('#rival2').hidden && document.querySelector('#countdown').textContent)))
-      await Promise.all(pair.map(p=>standings(p,2)))
+      assert.equal(await host.isVisible('#rematch'),false)
     }
   }
-  await guest.click('#leaveRace')
-  await wait(host,()=>document.querySelector('#resultTitle').textContent==='Race ended')
-  await host.keyboard.press('Escape')
+  await returnToLobby(guest)
+  await guest.keyboard.press('Escape')
+  await guest.waitForSelector('#lobbyStatus[data-phase=racing]')
+  await returnToLobby(host)
+  await all(p=>p.waitForSelector('#lobbyStatus[data-phase=ready]'))
+  if(!third)assert.ok(await host.inputValue('#lobbyOutput')===code)
+  const nextLaps=laps===99?98:laps+1
+  await host.click(laps===99?'#lapMinus':'#lapPlus')
+  await guest.waitForFunction(n=>document.querySelector('#guestLaps').textContent===String(n),nextLaps)
+  await all(p=>p.waitForSelector('#lobbyStatus[data-phase=ready]'))
+  await host.click('#lobbySubmit')
+  await all(p=>p.waitForSelector('#raceMenu'))
+  await all(async p=>assert.equal(await p.textContent('#lap'),'1 / '+nextLaps))
+  await host.click('#raceMenu')
+  await host.click('#endRace')
+  await host.click('#lobbyConfirm button:last-child')
+  await all(p=>p.waitForSelector('#lobbyStatus[data-phase=ready]'))
+  for(const page of pages.slice(1)){
+    await page.click('#lobbyReset')
+    await page.waitForSelector('#lobbySetup')
+  }
+  await host.waitForSelector('#lobbyStatus[data-phase=invite]')
+  assert.ok(await host.inputValue('#lobbyOutput')===code)
+  await guest.fill('#lobbyInput',code)
+  await guest.click('#lobbyJoin')
+  await host.waitForSelector('#lobbySubmit',{timeout:90000})
+  await host.click('#lobbyReset')
+  await host.click('#lobbyConfirm button:first-of-type')
+  assert.ok(await host.isVisible('#lobbySubmit'))
+  await host.click('#lobbyRival button')
+  await host.click('#lobbyConfirm button:last-child')
+  await guest.waitForSelector('#lobbyError')
+  assert.match(await guest.innerText('#lobbyError'),/removed/i)
+  await host.waitForSelector('#lobbyStatus[data-phase=invite]')
+  await host.click('#lobbyReset')
+  await all(p=>p.keyboard.press('Escape'))
   await all(p=>p.waitForSelector('#drive'))
   await all(async (p,i)=>{
     assert.equal(await p.textContent('#lapLength'),i?'2045':metres)

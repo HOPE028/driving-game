@@ -10,6 +10,7 @@ export const stepSize=1/120
 export const cadence=12
 const recordingTicks=900/stepSize
 const wrongWayMetres=3
+const multiplayerWrongWayMetres=25
 const impactThreshold=1.75 // m/s into the contact
 // Hand over on a straight with roughly a third of a kilometre left.
 // Leave room for Tsukuba's turn-in and clear Eifelring's left-hander.
@@ -157,8 +158,8 @@ export class TimeTrial {
     this.records=this.saves.get(id)
     this.reset(raceLaps!==undefined,raceLaps)
   }
-  reset(duel=false,raceLaps=defaultLaps){
-    this.resetTiming(duel,raceLaps)
+  reset(duel=false,raceLaps=defaultLaps,multiplayer=false){
+    this.resetTiming(duel,raceLaps,multiplayer)
     this.car.reset()
     this.road=this.track.locate(0,0)
     this.record()
@@ -178,10 +179,11 @@ export class TimeTrial {
     this.approachTicks=0
     this.running=true
   }
-  resetTiming(duel,raceLaps){
+  resetTiming(duel,raceLaps,multiplayer=false){
     if(duel&&!validLaps(raceLaps))
       throw new RangeError('Choose a race length of 1 to 99 laps.')
     this.duel=duel
+    this.multiplayer=duel&&multiplayer
     this.vehicleContacts=null
     this.raceLaps=duel?raceLaps:Infinity
     this.completedTicks=0
@@ -208,6 +210,7 @@ export class TimeTrial {
     return (this.lap-1)*this.track.length+this.distance
   }
   get raceInvalid(){return this.duel&&(this.hadInvalidLap||this.invalid)}
+  get wrongWayLimit(){return this.multiplayer?multiplayerWrongWayMetres:wrongWayMetres}
   record(){
     if(!this.duel&&this.ticks<=recordingTicks)appendSample(this.car,this.frames,this.telemetry)
   }
@@ -342,13 +345,15 @@ export class TimeTrial {
     }
     let ds=r.s-prev.s
     if(ds<-L*.5)ds+=L
-    if(ds>L*.5)ds-=L
+    else if(ds>L*.5)ds-=L
     this.distance+=ds
+    // Bound the total step across the line. Contact can push a fast car
+    // over a metre in one tick, almost entirely on one side of the line.
+    const crossed=r.s<prev.s&&ds>0&&ds<2
     // Measure actual travel against the track tangent, even in a forward
     // gear. Ignore a brief rollback or a sliding car facing the wrong way.
     const along=c.vx*r.nz-c.vz*r.nx
     this.wrong=c.speed>2&&along<-1.5
-    const crossed=prev.s>L-.99&&r.s<1
     if(this.approachTicks!==null){
       this.approachTicks++
       if(crossed&&this.distance>=-.001){
@@ -360,8 +365,13 @@ export class TimeTrial {
       }
       return
     }
-    this.backtrack=Math.max(0,this.backtrack-along*stepSize)
-    if(this.backtrack>=wrongWayMetres)this.invalid=true
+    // Online, give drivers room to back out of a pile-up. A shove can
+    // send a car backwards even at full forward throttle. Count only
+    // powered travel in the selected gear towards the wrong-way penalty.
+    // All backwards travel still costs distance, including across the line.
+    if(!this.multiplayer||along>=0||(c.throttle>.05&&c.forwardSpeed*c.gear>0))
+      this.backtrack=Math.max(0,this.backtrack-along*stepSize)
+    if(this.backtrack>=this.wrongWayLimit)this.invalid=true
     this.ticks++;this.elapsed=this.ticks*stepSize
     if(!this.invalid)this.pace?.advance(this.distance,ds,this.elapsed,stepSize)
     if(this.ticks%cadence===0)this.record()

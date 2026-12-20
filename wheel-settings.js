@@ -8,7 +8,7 @@ export class DrivingSettings {
     this.send = send
     this.tick = tick
     root.innerHTML = `
-      <header><button data-back>‹ Pause</button><h2>Driving settings</h2><button class="primary" data-resume>Resume</button></header>
+      <header><button data-back>‹ Back</button><h2>Driving settings</h2><button class="primary" data-resume>Resume</button></header>
       <nav aria-label="Driving settings categories">
         ${Object.keys(groups).map(name => `<button data-group="${name}">${name}</button>`).join('')}
       </nav>
@@ -54,7 +54,10 @@ export class DrivingSettings {
   close() {
     this.root.hidden = true
   }
-  open() {
+  open(online) {
+    this.online = online
+    this.root.querySelector('h2').textContent = online ? 'Settings · Race live' : 'Driving settings'
+    this.root.querySelector('[data-resume]').textContent = online ? 'Keep driving' : 'Resume'
     this.root.hidden = false
     this.select('Assists')
   }
@@ -71,7 +74,8 @@ export class DrivingSettings {
       const row = document.createElement('div')
       row.dataset.setting = name
       const rotation = name === 'lock' || name === 'dead'
-      const hint = rotation && this.settings.arrows ? 'Enable rotation from Pause to adjust.' : help
+      const hint = this.online && name === 'damageEnabled' ? 'Always on in multiplayer.'
+        : rotation && this.settings.arrows ? 'Enable rotation in the menu to adjust.' : help
       row.innerHTML = `<span>${title}${hint ? '<small>' + hint + '</small>' : ''}</span>`
       if (!spec) {
         row.insertAdjacentHTML('beforeend', `<button role="switch" aria-label="${title}"></button>`)
@@ -95,9 +99,10 @@ export class DrivingSettings {
     if (!this.settings) return
     const { pause, values } = this.settings
     for (const [name, { spec, rotation, buttons, output }] of this.rows) {
-      const value = values[name]
+      const forced = this.online && name === 'damageEnabled'
+      const value = forced || values[name]
       const valid = validSetting([pause, name, value])
-      for (const b of buttons) b.disabled = !valid
+      for (const b of buttons) b.disabled = forced || !valid
       if (!valid) continue
       if (!spec) {
         buttons[0].setAttribute('aria-checked', String(value))

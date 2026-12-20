@@ -18,7 +18,7 @@
 <link rel="stylesheet" href="tracks.css?v=grandtour1">
 <link rel="stylesheet" href="wheel-face.css?v=1">
 <link rel="stylesheet" href="wheel.css?v=driver1">
-<link rel="stylesheet" href="wheel-menu.css?v=guide3">
+<link rel="stylesheet" href="wheel-menu.css?v=lobby1">
 <script type="importmap">
 {"imports":{
   "./cars.js":"./cars.js?v=driver1",
@@ -28,7 +28,7 @@
   "./reflections.js":"./reflections.js?v=driver1",
   "./wheel-stage.js":"./wheel-stage.js?v=driver1",
   "./wheel-car.js":"./wheel-car.js?v=driver1",
-  "./wheel-menu.js":"./wheel-menu.js?v=driver1",
+  "./wheel-menu.js":"./wheel-menu.js?v=lobby1",
   "./carplay.js":"./carplay.js?v=wheel1",
   "./carplay-draw.js":"./carplay-draw.js?v=carplay10",
   "./carplay-panel.js":"./carplay-panel.js?v=wheel1",
@@ -37,7 +37,7 @@
   "./eifel.js":"./eifel.js?v=monaco1",
   "./layout.js":"./layout.js?v=frames3",
   "./monaco.js":"./monaco.js?v=monaco1",
-  "./race-link.js":"./race-link.js?v=frames3",
+  "./race-link.js":"./race-link.js?v=lobby1",
   "./race-relay.js":"./race-relay.js?v=circuits1",
   "./routes.js":"./routes.js?v=monaco1",
   "./stages.js":"./stages.js?v=mesa1",
@@ -50,7 +50,7 @@
   "./wheel-taptic.js":"./wheel-taptic.js?v=wheel3",
   "./wheel-link.js":"./wheel-link.js?v=coach1",
   "./wheel-face.js":"./wheel-face.js?v=1",
-  "./wheel-settings.js":"./wheel-settings.js?v=driver1",
+  "./wheel-settings.js":"./wheel-settings.js?v=lobby1",
   "./wheel-options.js":"./wheel-options.js?v=driver1",
   "./wheel-protocol.js":"./wheel-protocol.js?v=driver1",
   "./wheel-tilt.js":"./wheel-tilt.js?v=practice45"
@@ -59,6 +59,7 @@
 </head>
 <body>
 <svg id="icons" aria-hidden="true">
+  <symbol id="wc-menu" viewBox="0 0 24 24"><path d="M3 4h18v3H3zM3 10.5h18v3H3zM3 17h18v3H3z"/></symbol>
   <symbol id="share" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M8 10H5v11h14V10h-3M12 15V3M8 7l4-4 4 4"/></symbol>
   <symbol id="add" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 4h16v16H4zM12 8v8M8 12h8"/></symbol>
 </svg>
@@ -128,7 +129,7 @@
   <section data-step="start" hidden>
     <h1>Your phone is the wheel</h1>
     <p>Hold your phone sideways with the screen facing you. Allow motion access, then turn the phone like a steering wheel.</p>
-    <p>Brake on the left. Gas on the right. Tap Pause, Camera or Recenter once.</p>
+    <p>Brake on the left. Gas on the right. Tap Pause for settings. In multiplayer, tap Menu while the race continues.</p>
     <button id="start" class="main primary">Start with rotation</button>
     <p id="startHelp" role="status"></p>
     <button id="newCode">Connect to a different computer</button>
@@ -156,6 +157,6 @@
     <button id="pairInstead">Use this phone as a wheel</button>
   </section>
 </main>
-<script type="module" src="wheel.js?v=guide2"></script>
+<script type="module" src="wheel.js?v=lobby1"></script>
 </body>
 </html>

@@ -486,13 +486,17 @@ export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',ra
     }
     const trend=compareWindows(samples)
     if(trend)report(trend)
-    // An online race cannot pause. Use the garage after leaving it.
+    // An online race cannot pause. Measure idle frames back in the lobby.
     if(wheel){
       assert.match(await page.textContent('#addWheel'),/F8/,'Phone disconnected during timed drive')
       await page.keyboard.press('F8')
     }
     await page.keyboard.press('Escape')
-    await page.waitForSelector(room?'#drive':'#pausePanel')
+    await page.waitForSelector('#pausePanel')
+    if(room){
+      await page.click('#leaveRace')
+      await page.waitForSelector('#lobbyReset')
+    }
     const pausedFps=await page.evaluate(async()=>{
       const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve))
       for(let i=0;i<5;i++)await frame()

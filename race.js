@@ -153,9 +153,15 @@ class Rival{
     if(this.mx!==x)this.marker.setAttribute('cx',this.mx=x)
     if(this.my!==y)this.marker.setAttribute('cy',this.my=y)
   }
-  dispose(){
+  park(){
     this.reflection?.removeFromParent()
     this.marker?.setAttribute('hidden','')
+    this.marker=null
+    for(const m of [this.view.root,this.shadow,this.far,this.ghost])m.removeFromParent()
+    this.contact=this.motion=null
+  }
+  dispose(){
+    this.park()
     this.sun.dispose()
     this.view.dispose()
     this.shadow.material.map.dispose()
@@ -167,19 +173,26 @@ class Rival{
 }
 
 export class Race{
-  constructor(world,openPanel,start,changeTrack,restoreTrack,warmup){
+  constructor(world,openPanel,start,changeTrack,restoreTrack,warmup,returnToLobby){
     this.world=world
     this.warmup=warmup
     this.rivals=new Map()
+    this.loaded=new Map()
     this.net=new RaceMenu({
       openPanel,
       onTrack:changeTrack,
       onPeer:(info,seat)=>this.load(info,seat),
       onRemove:seat=>this.remove(seat),
+      onWithdraw:seat=>this.withdraw(seat),
+      onReturn:()=>{
+        this.stop()
+        returnToLobby()
+      },
       onCancel:()=>{this.clear();restoreTrack()},
       onLeave:reason=>{
         this.leaveReason=reason
         this.resultsDirty=true
+        label('resultExit','Garage')
         this.clear()
       },
       onState:(state,seat)=>{
@@ -196,6 +209,7 @@ export class Race{
         const {lobby}=this.net
         const seats=[...lobby.players.keys()].sort((a,b)=>a-b)
         this.active=true
+        this.rivals=new Map(this.loaded)
         this.leaveReason=this.finish=null
         this.resultsDirty=true
         this.deadline=this.prev=deadline
@@ -245,7 +259,8 @@ export class Race{
         trial.road=world.track.locate(car.x,car.z)
         world.rival=this
         document.body.classList.add('racing')
-        el('duel').hidden=el('leaveRace').hidden=false
+        label('resultExit','Back to lobby')
+        el('duel').hidden=el('raceMenu').hidden=false
         el('result').hidden=el('rematch').hidden=true
       }
     })
@@ -253,17 +268,17 @@ export class Race{
   }
   load(info,seat){
     const spec=CARS.find(car=>car.id===info.car),color=finishes[info.paint][1]
-    const prev=this.rivals.get(seat)
+    const prev=this.loaded.get(seat)
     if(prev?.spec===spec&&prev.color===color)return prev.ready
     if(prev)this.remove(seat)
     const rival={spec,color}
-    this.rivals.set(seat,rival)
+    this.loaded.set(seat,rival)
     return rival.ready=this.loadRival(rival,seat)
   }
   async loadRival(rival,seat){
     // Several large GLBs can arrive together on a three-car grid. Retry
     // interrupted transfers without losing the room or recreating its code.
-    for(let attempt=0;this.rivals.get(seat)===rival;attempt++){
+    for(let attempt=0;this.loaded.get(seat)===rival;attempt++){
       let view
       try{
         view=await loadRivalVehicle(rival.spec,this.world.rear.target.texture)
@@ -277,9 +292,9 @@ export class Race{
       try{await this.net.lobby.trackLoad}
       catch(error){view.dispose();throw error}
       // A replacement may now occupy this seat.
-      if(this.rivals.get(seat)!==rival){view.dispose();return}
+      if(this.loaded.get(seat)!==rival){view.dispose();return}
       rival.car=new Rival(view,rival.spec,rival.color)
-      const other=[...this.rivals.values()].find(r=>r!==rival&&r.car)
+      const other=[...this.loaded.values()].find(r=>r!==rival&&r.car)
       this.warmup(rival.car,this.net.lobby.players.get(0).rain,other?.car)
       return
     }
@@ -290,15 +305,13 @@ export class Race{
   prepare(detail){
     for(const {car} of this.rivals.values())car.prepare(detail)
   }
-  remove(seat){
+  // A withdrawal drops contact, motion and the marker immediately. Keep
+  // the imported model warm until its owner actually leaves the room.
+  withdraw(seat){
     const rival=this.rivals.get(seat)
     if(!rival)return
     this.rivals.delete(seat)
-    if(rival.car){
-      rival.car.dispose()
-      this.world.renderer.renderLists.dispose()
-    }
-    // Keep the driver's result, but release the model and sample buffer.
+    rival.car.park()
     const {entry}=rival
     if(entry&&!entry.finish){
       entry.dnf=true
@@ -306,18 +319,35 @@ export class Race{
       this.nextBoard=0
     }
   }
+  remove(seat){
+    this.withdraw(seat)
+    const rival=this.loaded.get(seat)
+    this.loaded.delete(seat)
+    if(rival?.car){
+      rival.car.dispose()
+      this.world.renderer.renderLists.dispose()
+    }
+  }
   clear(){
     if(this.game)this.game.trial.vehicleContacts=null
-    for(const seat of this.rivals.keys())this.remove(seat)
+    for(const seat of this.loaded.keys())this.remove(seat)
     this.world.rival=null
   }
-  close(){
+  stop(){
     this.active=false
-    this.net.close()
-    this.clear()
+    this.game.trial.vehicleContacts=null
+    this.world.rival=null
+    for(const seat of this.rivals.keys())this.withdraw(seat)
     this.game=this.order=this.entries=this.local=null
+    this.signal=null
     document.body.classList.remove('racing')
-    el('rivals').hidden=el('duel').hidden=el('leaveRace').hidden=true
+    label('resultExit','Garage')
+    el('rivals').hidden=el('duel').hidden=el('raceMenu').hidden=true
+  }
+  close(){
+    this.net.close()
+    this.stop()
+    this.clear()
   }
   update(player,fraction,dt){
     let other

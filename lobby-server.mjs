@@ -122,7 +122,7 @@ export function lobbyServer() {
     players.delete(player.id)
     room.seats.delete(seat)
     player.stream.end()
-    if (room.seats.size === 1) room.timer = expire(code)
+    if (room.seats.size === 1 && !room.locked) room.timer = expire(code)
     write(room.seats.get(0),{left:seat,serial})
   }
   function write(player,message) {
@@ -185,6 +185,17 @@ export function lobbyServer() {
     } else {
       if (!motion) {
         if (!recipients(to)) return finish(res,400)
+        if (action === 'unlock') {
+          if (to.length || packet !== undefined) return finish(res,400)
+          // A lone host may still be finishing a long race. The empty
+          // lobby countdown starts when invitations reopen.
+          if (room.locked && room.seats.size === 1) {
+            clearTimeout(room.timer)
+            room.timer = expire(from.code)
+          }
+          room.locked = false
+          return finish(res,204)
+        }
         if (action === 'lock') room.locked = true
         else if (action !== 'drop' && (action !== undefined || !isPacket)) return finish(res,400)
       }

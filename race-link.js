@@ -5,7 +5,7 @@ import { Relay, handshake } from './race-relay.js'
 export const roomServer = !!globalThis.document?.querySelector('meta[name="apex-lobby"]')
 export function inviteURL(code) {
   const url = new URL(location.pathname,location.origin)
-  url.search = '?v=frames3'
+  url.search = '?v=lobby1'
   url.hash = 'race=' + code
   return url.href
 }
@@ -17,7 +17,7 @@ export function inviteCode(value = location.href) {
   return /^\d{6}$/.test(code) ? code : ''
 }
 
-const namespace = 'apex-laps-v5-'
+const namespace = 'apex-laps-v6-'
 const unavailable = 'Lobby unavailable. Check the code or ask your friend for a new one.'
 const relayError = 'Both connection paths failed. Check that secure WebSockets are allowed and retry.'
 const offline = 'Could not reach the lobby service. Check your connection and retry.'
@@ -103,7 +103,7 @@ export class DirectLink {
       socket.onclose = () => {
         if (!current()) return
         if (!ready) reject(Error(offline))
-        else this.events.lost(offline)
+        else this.signalLost(id)
       }
       socket.onmessage = e => {
         if (!current() || typeof e.data !== 'string' || e.data.length > 24000) return
@@ -126,11 +126,38 @@ export class DirectLink {
         }
         if (m?.type === 'EXPIRE' && !this.host && !this.peers.get(0)?.receiving)
           return this.events.lost(unavailable)
-        if (m?.type === 'ERROR') return this.events.lost(offline)
+        if (m?.type === 'ERROR') return this.signalLost(id)
         if (!m || typeof m.src !== 'string' || !m.payload) return
         this.signal(m)
       }
     })
+  }
+  // Once a guest connects, signaling only controls the invitation. Keep
+  // racing over the existing channels even when the code service goes away.
+  // The phone wheel has its own recovery loop for its separate namespace.
+  signalLost(id) {
+    if (!this.host || this.namespace!==namespace) return this.events.lost(offline)
+    this.disconnectSignal()
+    this.events.invitation?.(false)
+    this.restoreSignal(id)
+  }
+  restoreSignal(id,delay=1500,taken=0) {
+    if (this.closed || taken>=3) return
+    this.reconnect = setTimeout(async () => {
+      const timeout = setTimeout(() => this.disconnectSignal(),15000)
+      try {
+        if (await this.register(id)) {
+          if (!this.closed) this.events.invitation?.(true)
+          return
+        }
+        // The server can briefly retain a stale registration. Stop if
+        // another lobby has claimed it and never advertise their code.
+        taken++
+      } catch {
+        this.disconnectSignal()
+      } finally { clearTimeout(timeout) }
+      this.restoreSignal(id,Math.min(15000,delay*2),taken)
+    },delay)
   }
   connect(seat,id,connectionId) {
     let pc
@@ -191,7 +218,7 @@ export class DirectLink {
     })
   }
   async signal({type,src,payload}) {
-    if (payload.type!=='data' || this.locked) return
+    if (payload.type!=='data' || (this.locked && type!=='OFFER')) return
     let peer = [...this.peers.values()].find(p => p.id===src)
     const validOffer = () => typeof payload.publicKey==='string' && payload.publicKey.length===88 &&
       validDescription(payload.sdp,this.host?'offer':'answer')
@@ -199,8 +226,8 @@ export class DirectLink {
       const guest = this.namespace+'guest-'
       if (!src.startsWith(guest) || !/^[0-9a-f]{24}$/.test(src.slice(guest.length)) ||
           !/^dc_[0-9a-f]{24}$/.test(payload.connectionId) || payload.label!=='apex' || !validOffer()) return
-      if (this.peers.size>=2) {
-        this.publish({id:src,connectionId:payload.connectionId},'ANSWER',{full:true,sdp:disabledStream('answer')})
+      if (this.locked || this.peers.size>=2) {
+        this.publish({id:src,connectionId:payload.connectionId},'ANSWER',{full:true,racing:!!this.locked,sdp:disabledStream('answer')})
         return
       }
       peer = this.connect(this.peers.has(1) ? 2 : 1,src,payload.connectionId)
@@ -214,7 +241,8 @@ export class DirectLink {
       else if (peer.pending.length<48) peer.pending.push(c)
       return
     }
-    if (!this.host && type==='ANSWER' && payload.full) return this.remove(peer,'Lobby is full.')
+    if (!this.host && type==='ANSWER' && payload.full)
+      return this.remove(peer,payload.racing ? 'Race in progress. Join between races.' : 'Lobby is full.')
     if (peer.receiving || type!==(this.host?'OFFER':'ANSWER') || !validOffer()) return
     peer.receiving = true
     if (payload.relayOnly || !pc) peer.blocked = true
@@ -344,13 +372,25 @@ export class DirectLink {
   }
   drop(seat) {
     const peer = this.peers.get(seat)
-    if (this.host && peer) this.remove(peer)
+    if (!this.host || !peer) return
+    // Release the seat immediately, but let a queued removal notice
+    // finish encrypting and reach the guest before the relay disconnects.
+    if (peer.route==='relay' && peer.relay?.queued) {
+      const relay = peer.relay
+      peer.relay = null
+      setTimeout(() => relay.close(),300)
+    }
+    this.remove(peer)
   }
   lock() {
     if (!this.host || this.locked) return
     this.locked = true
-    this.disconnectSignal()
+    // Keep the race code reserved while the grid is closed to new joins.
+    if (this.namespace!==namespace) this.disconnectSignal()
     for (const peer of this.peers.values()) if (!peer.live) this.remove(peer)
+  }
+  unlock() {
+    if (this.host && !this.closed && this.namespace===namespace) this.locked = false
   }
   disconnectSignal() {
     clearInterval(this.heartbeat)
@@ -361,6 +401,7 @@ export class DirectLink {
   }
   close() {
     this.closed = true
+    clearTimeout(this.reconnect)
     this.disconnectSignal()
     for (const peer of this.peers.values()) this.remove(peer)
   }
@@ -385,7 +426,7 @@ export class RoomLink {
     const room = host ? null : inviteCode(code)
     if (!host && !room) throw Error('Enter a six-digit code.')
     const response = await this.post('open', {room})
-    if (!response.ok) throw Error(response.status === 409 ? 'Room is full.' : 'Room unavailable. Check the code and retry.')
+    if (!response.ok) throw Error(response.status === 409 ? 'Room is full or racing.' : 'Room unavailable. Check the code and retry.')
     const reader = response.body.getReader()
     const decoder = new TextDecoder()
     let buffered = ''
@@ -434,6 +475,11 @@ export class RoomLink {
     if (!this.host || this.locked) return
     this.locked = true
     this.enqueue({action:'lock',to:[...this.peers.values()]})
+  }
+  unlock() {
+    if (!this.host || !this.locked) return
+    this.locked = false
+    this.enqueue({action:'unlock',to:[]})
   }
   send(packet,seat) {
     if (!this.host) return this.enqueue({packet})

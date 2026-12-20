@@ -2,26 +2,33 @@
 
 Each driver picks a car and paint in the garage. The host picks the circuit and weather in the garage. Each guest automatically loads that course before the ready screen. The host sets **Race laps** from 1 to 99, with 3 laps selected by default. Every race starts from a standing grid. Leaving the lobby restores your own circuit.
 
-The host chooses **Vehicle contact** before the first start.
+The host chooses **Vehicle contact** in the lobby before each race.
 
 - **No contact** is the default. Rivals become translucent as they draw alongside or overlap you. You can drive through them without changing speed, direction or damage.
 - **Cars collide** lets drivers push each other, spin or take damage. If someone has an older version, ask them to refresh and rejoin or switch back to **No contact**.
 
-Track barriers work in both modes. The translucent leaderboard below the timer highlights your row in red. Cars are ordered by total distance across all laps. Speeds are in km/h and gaps show distance behind the leader. FIN means finished, INV means invalid race and DNF means the driver left. The fastest valid total time wins. Driving 3 m backwards along the course invalidates the race, even on an earlier lap. Results are separate from solo times and ghosts.
+Track barriers work in both modes. The translucent leaderboard below the timer highlights your row in red. Cars are ordered by total distance across all laps. Speeds are in km/h and gaps show distance behind the leader. FIN means finished, INV means invalid race and DNF means the driver left. The fastest valid total time wins. A spin, shove or brief reversal can trigger a wrong-way warning. All backward travel costs distance. In multiplayer only, the race becomes invalid after 25 m of powered wrong-way travel in either gear. Forward progress reduces that total and each new lap starts the counter at zero. An invalid earlier lap still disqualifies the race. Results are separate from solo times and ghosts.
 
 ## Play over the internet
 
-1. Everyone should open the [current game](https://hope028.github.io/driving-game/?v=frames1). Refresh older tabs and create a fresh lobby. Codes from older single-lap builds are incompatible.
+1. Everyone should open the [current game](https://hope028.github.io/driving-game/?v=lobby1). Refresh older tabs and create a fresh lobby. Everyone needs the same lobby update.
 2. The host opens **Multiplayer**, uses **−** or **+** or types a lap count, then selects **Create lobby**. Share the same six digits or **Copy link** invitation with one or two friends. On supported devices, **Share** opens the system share sheet.
 3. Open the link to join automatically with your last car and paint. To change cars first, choose a car in the garage, open **Multiplayer**, type the code or paste the link and select **Join**.
-4. The host can select **Start race** after one friend is ready or wait for the second. The invitation stays available while there is a free seat. The host can change laps and vehicle contact while friends join. Everyone sees both settings and the total distance. The first start locks the grid and settings for the race and any rematches. Keep game tabs visible because the race clock keeps running in the background.
-5. After all remaining drivers finish, the host can select **Rematch** to race the same distance. Escape leaves the race. If one guest leaves during a three-driver race, an unfinished race counts as DNF and the remaining two can continue. If the host leaves, the lobby ends.
+4. The host can select **Start race** after one friend is ready or wait for the second. Everyone sees the lap count, total distance and contact setting. The grid locks for the race. New drivers can join between races.
+5. Press **Esc** or **P** or click the settings icon to open the race menu. On a phone wheel, tap **Menu**. Your car brakes while the race and clock continue. **Resume** puts you back in control. **R**, reset buttons and phone restart commands cannot restart an individual car in multiplayer.
 
-A code expires after five minutes with no guests. Before the first start a replacement can join a vacant seat with the same code. Anyone with the code can try to join, so share it only with trusted friends.
+## Race again with the same lobby
+
+- **Back to lobby** keeps your seat and the same invitation. An unfinished driver gets a DNF. Their car leaves the track and everyone else can keep racing, even when the host returns first. A recorded finish stands.
+- **End race for everyone** is available to the host in the race menu and while waiting in the lobby. Confirm to bring all drivers back together.
+- Once everyone is back, the host can change laps and contact, invite a replacement or select **Start race** again. The cars, track and weather stay the same. If everyone finishes and stays on the results screen, the host can also select **Rematch**.
+- **Leave lobby** disconnects you and restores your garage circuit. If the host leaves the lobby or disconnects, the room closes. Between races the host can select **Remove** next to a guest and confirm to free that seat. This does not ban the guest from rejoining.
+
+If the last guest disconnects during a race, the host can still finish. A lobby code expires after five minutes waiting without guests. Share it only with trusted friends. Keep your game tab open. Reloading the page ends your connection.
 
 ## Connections and privacy
 
-[PeerJS Cloud](https://peerjs.com/client/faq) reserves a random six-digit host ID. Each guest exchanges connection details with the host over secure WebSockets. The host checks incoming racing data and forwards it to the other guest. Guests do not need a direct route to one another. Signaling closes for guests once connected and for the host when the grid locks.
+[PeerJS Cloud](https://peerjs.com/client/faq) reserves a random six-digit host ID. Each guest exchanges connection details with the host over secure WebSockets. The host checks incoming racing data and forwards it to the other guest. Guests do not need a direct route to one another. Signaling closes for guests once connected. The host keeps the invitation reserved through races. If signaling drops, connected drivers can keep racing while the host tries to restore the same code.
 
 The ready screen shows the connection in use.
 

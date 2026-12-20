@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { CARS, garageCars } from '../cars.js'
 import { PhoneMenu } from '../phone-menu.js'
-import { paths } from '../wheel-menu.js'
+import { paths, WheelMenu } from '../wheel-menu.js'
 import { menuAction } from '../wheel-protocol.js'
 
 const tick = () => new Promise(resolve => setImmediate(resolve))
@@ -114,12 +114,47 @@ test('choices wait for loading that began on the computer and are dropped once a
 test('an open lobby keeps its car and track', () => {
   const { log, pick } = garage({ lobby: true })
   pick('car', 'f1')
+  pick('paint', ['r35', 1])
   pick('track', 'monza')
   pick('go', ['solo', 'r35'])
   assert.deepEqual(log, [])
   pick('laps', 5)
   pick('race')
   assert.deepEqual(log, [['laps', 5], ['race', undefined]])
+})
+
+test('returning from a race and leaving the lobby are separate commands', () => {
+  const { game, log, pick } = garage({ garage: false, exit() { log.push('return'); this.garage = this.lobby = true } })
+  pick('leave')
+  assert.deepEqual(log, [])
+  pick('garage')
+  assert.deepEqual(log, ['return'])
+  pick('leave')
+  assert.deepEqual(log, ['return', ['leave', undefined]])
+})
+
+test('the wheel returns to the same lobby whichever update arrives first', () => {
+  const { game } = garage()
+  for (const host of [0, 1]) for (const menuFirst of [false, true]) {
+    const wheel = Object.assign(Object.create(WheelMenu.prototype), {
+      step: 'mode', kind: 'solo', look: {}, browsed: {}, code: '012345', confirm: { hidden: true }, render() {},
+    })
+    const lobby = { host, setup: 0, drivers: [[0, 'r35', 0], [1, 'f1', 0]] }
+    const waiting = { ...game.describe(), lobby }
+    wheel.receive(waiting)
+    assert.equal(wheel.code, '')
+    for (let round = 0; round < 2; round++) {
+      wheel.receive({ ...game.describe(), online: 1 })
+      if (menuFirst) wheel.receive(waiting)
+      wheel.returned()
+      if (!menuFirst) wheel.receive(waiting)
+      assert.equal(wheel.step, 'lobby')
+      assert.equal(wheel.kind, host ? 'create' : 'join')
+      assert.equal(wheel.room, lobby)
+    }
+    wheel.receive(game.describe())
+    assert.equal(wheel.step, 'mode')
+  }
 })
 
 test('the phone hears about a change once, and again after it reconnects', () => {

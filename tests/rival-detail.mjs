@@ -173,6 +173,10 @@ export async function rivalMultiplayerTest(host,guest){
   await host.waitForFunction(()=>detailGame.world.camera.fov>60.2)
   await host.keyboard.up('w')
   await guest.waitForFunction(()=>[...detailGame.world.rival.rivals.values()][0].car.last.speed>12)
+  await guest.click('#raceMenu')
   await guest.click('#leaveRace')
-  await host.waitForSelector('#result')
+  await host.waitForFunction(()=>detailGame.world.rival.rivals.size===0)
+  await host.click('#raceMenu')
+  await host.click('#leaveRace')
+  await host.waitForSelector('#lobbySubmit')
 }

@@ -1,6 +1,6 @@
 # Velocity
 
-[Play in a WebGL 2 browser](https://hope028.github.io/driving-game/?v=frames8). Choose a Nissan GT-R NISMO, Ferrari LaFerrari, Lamborghini Countach LPI 800-4, Lamborghini Aventador SVJ, Porsche 911 GT3 RS, Nissan Silvia S13 Drift, Subaru Impreza WRX STI, Ford F-150 Raptor SuperCab or 2022 Formula 1 car. Race your ghost, six AI drivers or up to two friends on five paved circuits and two loose-surface stages, or practice drifting at Kirisame Hills.
+[Play in a WebGL 2 browser](https://hope028.github.io/driving-game/?v=lobby1). Choose a Nissan GT-R NISMO, Ferrari LaFerrari, Lamborghini Countach LPI 800-4, Lamborghini Aventador SVJ, Porsche 911 GT3 RS, Nissan Silvia S13 Drift, Subaru Impreza WRX STI, Ford F-150 Raptor SuperCab or 2022 Formula 1 car. Race your ghost, six AI drivers or up to two friends on five paved circuits and two loose-surface stages, or practice drifting at Kirisame Hills.
 
 ## License
 
@@ -15,6 +15,8 @@ For a local session, run `python3 -m http.server 8085 --bind 127.0.0.1` from the
 Open **Change car** or either adjacent arrow to browse pictures of the fleet. Hover over a thumbnail or use the left and right arrows to compare cars. Click a thumbnail, click the large picture or press **Enter** to load that model. **Esc** keeps your current car. The pictures show the default colors. The garage remembers your last selection and the paint for each car.
 
 Drag the car in the garage to orbit it, scroll to zoom, choose a paint finish and click the weather control to switch between clear skies and rain. The sliders button opens **Driving settings**, with tabs for Controls, Assists, Timing, Display and Audio. The full-screen button in the garage and driving toolbar enters or exits full screen when your browser supports it.
+
+**[Multiplayer](MULTIPLAYER.md).** Create a lobby or join a friend by code or invite link. Press **Esc** for settings while racing. Your car brakes and the race keeps running. Choose **Back to lobby** to keep your seat for the next race. The host can also bring everyone back together. Only **Leave lobby** disconnects you. If the host leaves the lobby, it closes for everyone.
 
 **Nissan Silvia S13 Drift.** Select car **07**. The [imported Silvia by Lexyc16 and myedsu](CREDITS.md#nissan-silvia-s13-drift) sends 400 hp to the rear wheels through a short-geared five-speed. Choose **Drift** and tap **C** for a right-hand-drive [180SX cockpit by autoNgraphic](CREDITS.md#silvia-cockpit). Follow the yellow steering stripe when countersteering. The small display by the center vents shows drift angle. The twin dials show road speed and engine speed, with shift lights and gear between them.
 
@@ -71,7 +73,7 @@ The garage and multiplayer lobby play an original jazz loop. If your browser blo
 1. Scan the QR code when the game opens or enter its six digits on the [phone wheel](https://hope028.github.io/driving-game/steering.html). Choose **Continue with manual controls** to play without a phone. You can connect later from the garage or pause menu.
 2. Tap **Start with rotation** and allow motion. Hold the phone sideways, facing you and within 30° of upright. Follow the tilt and level prompts on the computer. Once centered, follow the arrows **right → left → right → left**, 45° each way from center. Move straight through center without stopping. Tap **Brake**, **Drift** and **Gas** as each lights up. Try steering and tap **Save settings** in the phone’s center display.
 3. Choose a mode, car and track. On the Car and Summary screens, drag to rotate the car on both screens, pinch to zoom and double-tap to reset. Change paint on the Car screen. Use the steps on the left of Summary to revisit your choices. Check the track and weather along the bottom before tapping **Drive**.
-4. Rotate the phone to steer. **Brake** stays on the left and **Gas** on the right, even with backup arrows. Both pedals and **Drift** respond immediately. Tap **Rear** to look back and **Forward** to return. The gearbox shifts automatically. Tap **Pause**, **Camera**, **Recenter**, **Resume**, **Restart** or **Back to garage** once. Slide off a wheel button to cancel. Multiplayer keeps running while you confirm leaving.
+4. Rotate the phone to steer. **Brake** stays on the left and **Gas** on the right, even with backup arrows. Both pedals and **Drift** respond immediately. Tap **Rear** to look back and **Forward** to return. The gearbox shifts automatically. Tap **Pause**, **Camera**, **Recenter**, **Resume**, **Restart** or **Back to garage** once. Slide off a wheel button to cancel. In multiplayer, tap **Menu** for live settings or **Back to lobby**.
 
 While the phone drives, keyboard and controller inputs stay out of the way. Press **F8** or choose **Use desktop controls** from pause. Tap **Start with rotation** on the phone to take control again.
 
@@ -161,7 +163,7 @@ To switch the apps off, open **Driving settings → Display** and turn off **In-
 
 **Vehicle damage.** In **Driving settings → Assists**, turn **Vehicle damage** off to repair the car immediately in time trials, Drift and AI races. The setting also applies to AI drivers. It clears dents and paint wear and restores power and grip. The browser saves your choice on this device. Turning it back on starts clean. Walls, car contact rules, impact sounds and camera movement still work. Multiplayer always has damage on, even for barrier hits in a no-contact race. Joining or leaving a room keeps your offline preference.
 
-**Timed laps.** Complete a full circuit and cross the line going forward. Grass, sand, wall contact and spins all count. Driving 3 m back along the course disqualifies the current lap, whether you use reverse or turn around. A brief rollback is fine. The next lap starts at the line. R restarts the run and clears damage and skid marks while keeping saved times.
+**Solo timed laps.** Complete a full circuit and cross the line going forward. Grass, sand, wall contact and spins all count. Driving 3 m back along the course disqualifies the current lap, whether you use reverse or turn around. A brief rollback is fine. The next lap starts at the line. R restarts the run and clears damage and skid marks while keeping saved times.
 
 **Lap times.** Open the trophy in the garage or **Lap times** in the pause menu. See your 10 fastest laps for the selected car and circuit, with the gap to first place, weather and date. Choose **All**, **Clear** or **Rain**. The garage starts with all weather and the pause menu starts with the current conditions. The finish notification and the ghost use your ranking for the current conditions. Only the fastest lap in each condition keeps its 10 Hz ghost. The ghost stays translucent even when you drive the same line.
 
@@ -205,7 +207,7 @@ Under sustained load, the game first spaces out mirror and reflection updates. I
 
 The renderer shares matching scenery vertices and skips sections outside each camera's view, including in the rear and wet-road reflections. Smoke and skid buffers have fixed limits. Physics runs at 120 Hz with a 250 ms catch-up cap after a stall. The renderer interpolates the car, camera and ghost between ticks, adding up to 8.33 ms of visual delay without changing lap timing.
 
-**Rival car detail** applies to AI Race and Multiplayer. Pick it in **Driving settings → Display** before joining a lobby, or change it while an AI race is paused. Your browser saves it separately from Graphics and Camera feel. Every tier favors cars in view, including when you look behind.
+**Rival car detail** applies to AI Race and Multiplayer. Pick it in **Driving settings → Display** before joining a lobby, or change it in the race menu. Multiplayer keeps running while you adjust settings. Your browser saves it separately from Graphics and Camera feel. Every tier favors cars in view, including when you look behind.
 
 | Tier | What you see |
 | --- | --- |

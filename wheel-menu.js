@@ -93,12 +93,18 @@ export class WheelMenu {
         <p class="pNote" role="status"></p>
       </div>
       <button class="pLeave">Leave lobby</button>
-      <button class="pGo primary"><span></span>${icon('<path d="M9 4l10 8-10 8z"/>')}</button>`
+      <button class="pGo primary"><span></span>${icon('<path d="M9 4l10 8-10 8z"/>')}</button>
+      <div class="pConfirm" role="alertdialog" aria-labelledby="closeLobbyTitle" aria-describedby="closeLobbyText" hidden>
+        <h2 id="closeLobbyTitle">Close the lobby?</h2>
+        <p id="closeLobbyText">All drivers will disconnect and any race in progress will end.</p>
+        <div><button data-cancel>Stay in lobby</button><button data-close>Close lobby</button></div>
+      </div>`
     const all = selector => [...root.querySelectorAll(selector)]
     this.pages = all('[data-page]')
     this.labels = all('[data-p]')
     this.groups = all('[data-choice]')
     const one = selector => root.querySelector(selector)
+    this.confirm = one('.pConfirm')
     this.parts = { detail: one('.pDetail'), rail: one('.pRail'), card: one('.pCard'), note: one('.pNote'), go: one('.pGo'), leave: one('.pLeave'), map: one('.pMap'), course: one('.pCourse'), drivers: one('.pDrivers'), enter: one('.pEnter'), room: one('.pRoom'), code: one('.pCode') }
     root.addEventListener('click', event => this.click(event))
     root.addEventListener('contextmenu', event => event.preventDefault())
@@ -118,9 +124,14 @@ export class WheelMenu {
       if (!this.browsed[name] || this.step !== name) this.look[name] = menu[name]
     }
     const room = this.room
-    if (room && this.step !== 'lobby') {
+    if (!room?.host || room.drivers.length < 2) this.confirmClose(false)
+    if (room) {
       this.kind = room.host ? 'create' : 'join'
       this.step = 'lobby'
+      if (room.drivers.length) this.code = ''
+    } else if (before?.lobby && !before.lobby.setup && !menu.online && !menu.lobby?.error) {
+      // Leaving on the computer also closes the room on the phone.
+      this.step = 'mode'
     }
     // That car didn't load. Go back to choosing one, away from Drive.
     if (menu.error && !menu.mapError && menu.error !== before?.error) {
@@ -135,7 +146,8 @@ export class WheelMenu {
   // Back from a run, the next one is a single tap away.
   returned() {
     const path = paths[this.kind]
-    this.step = path.at(-1) === 'lobby' ? 'mode' : 'race'
+    // The reliable menu and the wheel's live state can arrive in either order.
+    this.step = this.room ? 'lobby' : path.at(-1) === 'lobby' ? 'mode' : 'race'
     this.code = this.sent = ''
     this.render()
   }
@@ -190,16 +202,24 @@ export class WheelMenu {
     this.pick(name, value)
     this.render()
   }
+  confirmClose(open) {
+    if (this.confirm.hidden === !open) return
+    this.confirm.hidden = !open
+    for (const child of this.root.children) if (child !== this.confirm) child.inert = open
+    if (open) this.confirm.querySelector('[data-cancel]').focus()
+    else if (this.visible && this.room) this.parts.leave.focus()
+  }
   click(event) {
     const button = event.target.closest('button')
     if (!button || button.disabled || !this.menu || button.matches('.pTools button')) return
     const { kind, step, browse, paint, set, laps, key } = button.dataset
     this.tick()
-    if (button === this.parts.leave) {
+    if (button.hasAttribute('data-cancel')) return this.confirmClose(false)
+    if (button === this.parts.leave || button.hasAttribute('data-close')) {
       if (!this.room) return
+      if (this.room.host && this.room.drivers.length > 1 && this.confirm.hidden) return this.confirmClose(true)
+      this.confirmClose(false)
       this.pick('leave')
-      this.step = 'mode'
-      this.render()
     } else if (kind) this.choose(kind)
     else if (step) this.open(step)
     else if (browse) this.browse(Number(browse))
@@ -300,6 +320,7 @@ export class WheelMenu {
     if (this.visible === visible && this.live === live) return
     this.visible = visible
     this.live = live
+    if (!visible || !live) this.confirmClose(false)
     this.root.hidden = !visible
     this.render()
   }
@@ -312,7 +333,8 @@ export class WheelMenu {
     root.dataset.step = step
     for (const page of this.pages) page.hidden = page.dataset.page !== step
 
-    const said = { mode: kindNames[kind], car: spec.displayName, track: info.short, race: 'Summary', lobby: kind === 'join' ? 'Join' : 'Create' }
+    const said = { mode: kindNames[kind], car: spec.displayName, track: info.short, race: 'Summary',
+      lobby: room ? room.host ? 'Host' : 'Guest' : kind === 'join' ? 'Join' : 'Create' }
     const rail = path.map((name, i) => `<button data-step="${name}"${name === step ? ' aria-current="step"' : ''}${room ? ' disabled' : ''}><i>${i + 1}</i><span><small>${stepNames[name]}</small><b>${i <= path.indexOf(step) || this.seen ? said[name] : '–'}</b></span></button>`).join('')
     if (step === path.at(-1)) this.seen = true
     if (this.railed !== rail) parts.rail.innerHTML = this.railed = rail
@@ -394,6 +416,8 @@ export class WheelMenu {
     go.disabled = !ready || last && waiting && !room
     go.hidden = !!room && !room.host
     leave.hidden = !room
+    leave.disabled = !live
+    leave.textContent = room?.host && room.drivers.length > 1 ? 'Close lobby' : 'Leave lobby'
     const text = !live ? 'Looking for your computer. Keep Velocity open on it.' : !menu ? 'Connecting'
       : room ? room.error || room.text : menu.lobby?.error && step === 'lobby' && !waiting ? menu.lobby.error
       : menu.mapError ? 'Max unavailable. Using Performance.'

@@ -428,6 +428,55 @@ async function aiRace(game, phone) {
   assert.equal(await rivals.locator('[data-set=true]').getAttribute('aria-pressed'), 'true')
 }
 
+async function multiplayer(game, phone) {
+  await phone.tap('.pRail [data-step=mode]')
+  await phone.tap('[data-kind=create]')
+  await phone.tap('.pGo')
+  await phone.tap('.pGo')
+  await game.waitForSelector('#lobbyOutput')
+  // Join through a second real connection, without rendering a second game.
+  await game.evaluate(async () => {
+    const { Lobby } = await import('./multiplayer.js')
+    window.friend = new Lobby()
+    await friend.join(document.querySelector('#lobbyOutput').value, { car: 'r35', paint: 0 })
+  })
+  try {
+    for (const epoch of [1, 2]) {
+      await phone.tap('#pits[data-step=lobby] .pGo:enabled')
+      await game.waitForFunction(n => friend.epoch === n && friend.inRace, epoch)
+      await phone.tap('#face:not(.parked) #pauseCap')
+      await game.waitForSelector('body.racing #pausePanel')
+      await phone.waitForSelector('#pauseSettings:enabled')
+      assert.deepEqual(await phone.locator('#stopped button').allTextContents(),
+        ['Keep driving', 'Driving settings', 'Back to lobby'])
+      if (epoch === 1) {
+        await phone.tap('#pauseSettings')
+        assert.ok(await phone.isDisabled('[data-setting=damageEnabled] button'))
+        const before = await game.isChecked('#tc')
+        await phone.tap('[data-setting=tc] button')
+        await game.waitForFunction(was => document.querySelector('#tc').checked !== was, before)
+        await phone.tap('#driveSettings [data-resume]')
+        await phone.tap('#face:not(.parked) #pauseCap')
+      }
+      await phone.tap('#stopped button:last-of-type')
+      await game.waitForFunction(() => friend.returned.has(0))
+      await phone.waitForSelector('#pits[data-step=lobby] .pRoom')
+      assert.ok(await phone.isDisabled('.pGo'))
+      await game.evaluate(() => friend.returnToLobby())
+    }
+    await phone.waitForSelector('.pGo:enabled')
+    await phone.tap('.pLeave')
+    await phone.tap('.pConfirm [data-cancel]')
+    assert.ok(await game.evaluate(() => friend.connected))
+    await phone.tap('.pLeave')
+    await phone.tap('.pConfirm [data-close]')
+    await game.waitForFunction(() => !friend.link)
+    await phone.waitForSelector('.pModes')
+  } finally {
+    await game.evaluate(() => { friend.close(); delete window.friend })
+  }
+}
+
 try {
   for (const relay of [false, true]) {
     console.log('Checking', relay ? 'relay and portrait' : 'direct and landscape')
@@ -463,6 +512,7 @@ try {
     console.log('Calibration and garage passed')
     await driving(game, phone, relay)
     await aiRace(game, phone)
+    await multiplayer(game, phone)
     await phone.evaluate(() => { window.turn = 0 })
     await phone.tap('#editWheel')
     await phone.tap('#phoneAgain')

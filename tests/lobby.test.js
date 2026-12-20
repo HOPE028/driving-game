@@ -86,6 +86,7 @@ async function room(t, load, track, laps, contact) {
   let clock=1000
   t.mock.method(performance,'now',()=>clock)
   t.mock.method(DirectLink.prototype,'open',async function(host) {
+    this.host=host
     links.push(this)
     return host ? '012345' : ''
   })
@@ -94,7 +95,9 @@ async function room(t, load, track, laps, contact) {
     const targets=from ? [0] : to===undefined ? [...live] : [to]
     for (const seat of targets) queue.push({from,seat,packet:structuredClone(packet)})
   })
-  t.mock.method(DirectLink.prototype,'lock',function(){ this.locked=true })
+  t.mock.method(DirectLink.prototype,'drop',function(seat){
+    if (this.host && live.delete(seat)) this.events.left(seat)
+  })
   const logs=[0,1,2].map(()=>({tracks:[],loads:[],states:[],starts:[],removed:[]}))
   const drivers=logs.map((log,index)=>new Lobby({
     onTrack:id=>log.tracks.push(id),
@@ -633,7 +636,187 @@ test('a departure during a race leaves two drivers able to finish and rematch', 
   await start()
   leave(2)
   assert.equal(host.connected,false)
-  assert.equal(host.link,null)
+  assert.ok(host.inRace && host.returnToLobby())
+  assert.ok(host.link && !host.link.locked)
+  assert.deepEqual([...host.players.keys()],[0])
+})
+
+test('a parked host keeps both guests racing, then reuses the room and models with new rules', async t => {
+  const {host,first,second,drivers,logs,arrive,flush,start}=await room(t)
+  const returns=[0,0,0]
+  drivers.forEach((driver,i)=>driver.events.onReturn=()=>returns[i]++)
+  arrive(1)
+  arrive(2)
+  await flush()
+  await start()
+  const original=host.link
+  assert.ok(host.returnToLobby())
+  assert.equal(host.returnToLobby(),false)
+  assert.equal(host.send(state),false)
+  await flush()
+  assert.deepEqual(returns,[1,0,0])
+  assert.ok(first.send(state))
+  assert.ok(second.send(finish))
+  await flush()
+  assert.equal(logs[1].states.at(-1).seat,2)
+  assert.equal(logs[2].states.at(-1).seat,1)
+  assert.equal(host.setLaps(2),false)
+  assert.equal(host.start(),false)
+  assert.equal(first.endRace(),false)
+  assert.ok(second.returnToLobby())
+  await flush()
+  assert.ok(first.send(finish))
+  assert.ok(first.returnToLobby())
+  await flush()
+  assert.ok(drivers.every(d=>d.connected && !d.inRace && d.players.size===3))
+  assert.deepEqual(returns,[1,1,1])
+  assert.equal(host.link,original)
+  assert.ok(!original.locked && host.setLaps(2) && host.setContact(true))
+  await flush()
+  await start()
+  assert.ok(drivers.every(d=>d.epoch===2 && d.contact && d.laps===2 && !d.returned.size))
+  assert.ok(logs.every(log=>log.loads.length===2 && log.tracks.length===1))
+})
+
+test('a guest can only retire its own car, and an old return cannot retire the next grid', async t => {
+  const {host,first,second,drivers,logs,arrive,flush,start}=await room(t)
+  arrive(1)
+  arrive(2)
+  await flush()
+  await start()
+  const retired=[]
+  second.events.onWithdraw=seat=>retired.push(seat)
+  const forged={type:'back',id:1,seat:2}
+  host.receive(forged,1)
+  host.receive(forged,1)
+  host.receive({type:'state',id:1,seq:9,...finish},1)
+  await flush()
+  assert.deepEqual(retired,[1])
+  assert.ok(drivers.every(d=>d.players.size===3 && d.returned.has(1) && d.inRace))
+  assert.equal(first.send(state),false)
+  assert.deepEqual(logs[2].states,[])
+  assert.ok(host.send(state))
+  await flush()
+  assert.deepEqual(logs[1].states,[])
+  assert.ok(host.endRace())
+  await flush()
+  assert.ok(drivers.every(d=>!d.inRace && !d.returned.size))
+  await start()
+  host.receive(forged,1)
+  second.receive(forged,0)
+  assert.ok(drivers.every(d=>d.inRace && !d.returned.size))
+  assert.ok(first.send(state))
+})
+
+test('one driver can finish after a rival returns, and both keep their seats', async t => {
+  const {host,first,arrive,flush,start}=await room(t)
+  arrive(1)
+  await flush()
+  await start()
+  assert.ok(first.returnToLobby())
+  await flush()
+  assert.ok(host.connected && host.inRace && host.send(finish))
+  assert.ok(!host.canStart && host.returnToLobby())
+  await flush()
+  await start()
+  assert.ok(first.send(finish) && host.send(finish))
+  await flush()
+  assert.ok(host.canStart)
+  // A rematch and a return can cross on the wire.
+  assert.ok(host.start() && first.returnToLobby())
+  await flush()
+  assert.ok(!host.inRace && !first.inRace && !host.pending && host.canStart)
+  await start()
+})
+
+test('the same code admits a fresh third seat after prior rounds', async t => {
+  const {host,first,second,arrive,flush,start}=await room(t)
+  arrive(1)
+  await flush()
+  await start()
+  assert.ok(host.endRace())
+  await flush()
+  arrive(2)
+  await flush()
+  assert.equal(second.epoch,1)
+  assert.ok(host.start())
+  await flush()
+  assert.ok([host,first,second].every(d=>d.epoch===2 && d.inRace))
+})
+
+test('only the host can remove a guest and only between races', async t => {
+  const {host,first,second,arrive,flush,start}=await room(t)
+  arrive(1)
+  arrive(2)
+  await flush()
+  assert.equal(first.kick(2),false)
+  assert.equal(host.kick(0),false)
+  await start()
+  assert.equal(host.kick(1),false)
+  host.endRace()
+  await flush()
+  assert.ok(host.kick(1))
+  await flush()
+  assert.ok(!first.link && host.canStart && second.connected)
+  assert.deepEqual([...second.players.keys()],[0,2])
+  await start()
+})
+
+test('losing both guests while the grid is locked frees both seats', async t => {
+  const {host,drivers,arrive,leave,flush,queue}=await room(t)
+  arrive(1)
+  arrive(2)
+  await flush()
+  assert.ok(host.start())
+  while (queue[0].packet.type!=='start') {
+    const {from,seat,packet}=queue.shift()
+    drivers[seat].receive(packet,from)
+  }
+  leave(1)
+  leave(2)
+  assert.deepEqual([...host.players.keys()],[0])
+  assert.ok(!host.pending && !host.link.locked && !host.inRace)
+})
+
+test('an unconfirmed countdown returns the whole room to ready without reusing the failed race ID', async t => {
+  t.mock.timers.enable({apis:['setTimeout','setInterval']})
+  const {host,first,arrive,queue,flush,drivers}=await room(t)
+  arrive(1)
+  await flush()
+  host.start()
+  while (queue[0].packet.type!=='ack') {
+    const {from,seat,packet}=queue.shift()
+    drivers[seat].receive(packet,from)
+  }
+  const stale=queue.shift().packet
+  assert.ok(first.inRace && host.pending)
+  t.mock.timers.tick(3000)
+  await flush()
+  assert.ok(!first.inRace && host.canStart && host.start())
+  host.receive(stale,1)
+  await flush()
+  assert.ok(first.inRace && host.inRace && first.epoch===2 && host.epoch===2)
+})
+
+test('a delayed local heartbeat allows buffered replies to arrive before timing out a guest', async t => {
+  const {host,first,arrive,advance,flush,start}=await room(t)
+  arrive(1)
+  await flush()
+  await start()
+  advance(25000)
+  host.checkConnections()
+  first.checkConnections()
+  await flush()
+  advance(2000)
+  host.checkConnections()
+  assert.ok(first.inRace && host.inRace && host.connected)
+  // A truly unresponsive driver still releases the seat.
+  for(let i=0;i<11;i++){
+    advance(2000)
+    host.checkConnections()
+  }
+  assert.ok(host.inRace && !host.players.has(1))
+  assert.ok(host.returnToLobby() && !host.link.locked)
 })
 
 test('closing during loading cannot acknowledge stale cars or reopen the room', async t => {

@@ -93,7 +93,7 @@ function phoneView(view){
   dirty=true
 }
 const phone=new PhoneWheel({
-  onAction:name=>{if(name!=='pause'||!race.active)action(name)},
+  onAction:name=>action(name),
   onPick:pick=>phoneMenu.receive(pick),music:carplay,changed:()=>{
     const connecting=wheelCard.start.open
     wheelCard.refresh()
@@ -123,10 +123,11 @@ let lookAtCar
 let pauseId=0
 const phoneMenu=new PhoneMenu({
   get paused(){
-    return mode==='drive'&&menu.open&&phone.owned&&!phone.guide&&!race.active&&!ai?.finish
+    return mode==='drive'&&menu.open&&phone.owned&&!phone.guide&&!ai?.finish
   },
   get pauseId(){return pauseId},
   setting(name,value){
+    if(race.active&&name==='damageEnabled')return
     // The protocol has already checked the setting, value and pause.
     // Use the same controls as a desktop edit, including their side effects.
     if(name==='lock'||name==='dead'||name==='phoneFeel'){
@@ -164,7 +165,7 @@ const phoneMenu=new PhoneMenu({
       error:el('loadError').hidden?'':el('loadError').textContent,
       mapError:!el('loadError').hidden&&el('loadError').dataset.source==='map',
       lobby:mode==='garage'?race?.net.state??null:null,
-      online:+!!race?.active,
+      online:+!!(race?.active&&!race.leaveReason),
       settings:this.paused?drivingSettings(pauseId,prefs,phone):undefined,
       result:finished?[el('resultTitle').textContent,+!!(ai||!el('rematch').hidden)]:null
     }
@@ -215,11 +216,11 @@ const phoneMenu=new PhoneMenu({
     if(name==='laps')net.chooseLaps(value)
     else if(name==='contact')net.chooseContact(value)
     else if(name==='race'&&!net.submit.hidden)net.submit.click()
-    else if(name==='leave')closeAll()
+    else if(name==='leave'){net.close();closeAll()}
   },
   resume(){if(mode==='drive'&&menu.open){closeAll();syncAudio();audioGesture()}},
   restart(){if(mode==='drive'&&!race.active)restart()},
-  garage(){if(mode==='drive')garage();else if(mode==='replay')exitReplay()},
+  exit(){if(mode==='drive')garage();else if(mode==='replay')exitReplay()},
   again(){
     if(ai?.finish)restart()
     else if(race.active&&!el('rematch').hidden)el('rematch').click()
@@ -362,7 +363,8 @@ function applySettings(){
   label('lookAroundHelp',cameraControls.toggle
     ?'Press '+prefs.lookAround+' to look around. Press again to smoothly return to your driving view.'
     :'Hold '+prefs.lookAround+' to look around. Release to smoothly return to your driving view.')
-  for(const key of ['audio','abs','tc','steeringAssist','drivingLine','damageEnabled','ghost','showPace','frameRate','carplayEnabled','phoneFeel','automaticPerformance','diagnostics'])el(key).checked=prefs[key]
+  for(const key of ['audio','abs','tc','steeringAssist','drivingLine','ghost','showPace','frameRate','carplayEnabled','phoneFeel','automaticPerformance','diagnostics'])el(key).checked=prefs[key]
+  el('damageEnabled').checked=!!race?.active||prefs.damageEnabled
   el('fps').hidden=!prefs.frameRate&&!prefs.diagnostics
   el('fps').classList.toggle('expanded',prefs.diagnostics)
   carplay.setEnabled(prefs.carplayEnabled)
@@ -548,11 +550,15 @@ function prepareDrive(rain,rival,other){
   world.tires.reset()
 }
 function garage(){
+  if(race.active&&race.net.lobby.link)return race.net.lobby.returnToLobby()
+  if(race.active)race.close()
+  restoreTrack()
+  showGarage()
+}
+function showGarage(){
   drivingLine?.dispose()
   drivingLine=null
   if(ai){ai.close();ai=null}
-  if(race.active)race.close()
-  restoreTrack()
   closeAll()
   showCar()
   el('garage').classList.toggle('returning',mode==='drive')
@@ -626,6 +632,7 @@ function start(duelRain,raceLaps,difficulty){
   return game
 }
 function restart(){
+  if(race.active)return
   if(!ai)return start()
   ai.close()
   ai=null
@@ -698,6 +705,7 @@ function syncTips(){
 function openPanel(id,condition){
   phone.nextState=0
   if(wheelCard.start.open)return
+  if(race)race.net.confirm.hidden=true
   hideDriftAdvice()
   carplayPanel.show(false)
   clearInputs()
@@ -716,9 +724,16 @@ function openPanel(id,condition){
   }
   if(id==='times')showTimes(condition??(mode==='garage'?'all':game.car.wetness?'wet':'dry'))
   if(id==='pause'){
+    const online=!!race.active
+    const pause=el('pausePanel')
+    pause.querySelector('h2').textContent=online?'Race menu':'Paused'
+    pause.querySelector('[data-action="reset"]').hidden=online
+    el('pauseGarage').hidden=online
+    el('liveRace').hidden=el('leaveRace').hidden=!online
+    el('endRace').hidden=!online||!race.net.lobby.host
     const ready=!!(game.trial.lastRecording||game.trial.canReplay)
-    el('pausePanel').querySelector('[data-open="times"]').hidden=!!game.trial.drift
-    el('watchReplay').hidden=!!ai
+    pause.querySelector('[data-open="times"]').hidden=online||!!game.trial.drift
+    el('watchReplay').hidden=online||!!ai
     el('watchReplay').disabled=!ready
     el('watchReplay').title=ready?'Watch this run':game.trial.drift?'Drive to begin recording':'Cross the start line to begin recording'
   }
@@ -730,6 +745,8 @@ function openPanel(id,condition){
   if(id==='settings'){
     el('settingsContent').scrollTop=0
     el('mapDetail').disabled=mode!=='garage'
+    el('damageEnabled').disabled=!!race.active
+    el('damageEnabled').checked=!!race.active||prefs.damageEnabled
   }
   if(id==='tracks')focusTrack()
   else if(id==='detail')menu.querySelector('[data-detail][aria-pressed=true]').focus()
@@ -745,6 +762,8 @@ function closeAll(){
   panel='';last=0
 }
 function back(){
+  if(race&&!race.net.confirm.hidden)return race.net.cancel()
+  if(panel==='lobby'&&race.net.lobby.link)return race.net.status.focus()
   if(panel==='credits')openPanel('settings')
   else if(mode==='drive'&&panel!=='pause')openPanel('pause')
   else {closeAll();syncAudio();audioGesture()}
@@ -752,6 +771,10 @@ function back(){
 function action(name,event){
   if(wheelCard.start.open||mode==='loading')return
   if(mode==='replay')return viewer.action(name)
+  if(race.active&&name==='reset'){
+    if(!menu.open&&!race.finish&&!race.leaveReason)notify('Multiplayer · Use the race menu to return to the lobby')
+    return
+  }
   if(menu.open){
     // Start on the phone drives straight off from its pairing card.
     if(panel==='phone'&&name==='start'){
@@ -775,8 +798,8 @@ function action(name,event){
   if(ai&&(name==='garage'||ai.finish&&name==='pause'))return garage()
   if(ai?.finish&&name!=='reset')return
   if(race.active){
-    if(name==='pause'||name==='garage')return garage()
-    if(name==='reset'||race.finish||race.leaveReason)return
+    if(name==='garage'||name==='pause'&&(race.finish||race.leaveReason))return garage()
+    if(race.finish||race.leaveReason)return
   }
   const c=game.car
   if(name==='carplay'&&prefs.carplayEnabled)carplayPanel.show(!carplayPanel.visible)
@@ -1042,6 +1065,8 @@ function inputs(){
   }
   for(const b of all('[data-condition]'))b.onclick=()=>showTimes(b.dataset.condition)
   for(const b of all('[data-action]'))b.onclick=()=>action(b.dataset.action)
+  el('raceMenu').onclick=()=>action('pause')
+  el('leaveRace').onclick=()=>action('garage')
   cameraControls.lookButton.onpointerdown=e=>{
     if(e.button!==0)return
     e.preventDefault()
@@ -1122,7 +1147,7 @@ function inputs(){
     if(menu.open){
       if(panel==='pause'&&!e.repeat&&['KeyP','KeyR'].includes(e.code))action(keys[e.code])
       // Try the keys on the steering bar. Menus keep their own letters.
-      if(panel==='settings'&&/^Key[AD]$/.test(e.code)&&!e.target.closest('select'))held.add(e.code)
+      if(panel==='settings'&&/^Key[AD]$/.test(e.code)&&!e.target.closest?.('select'))held.add(e.code)
       return
     }
     if(e.target.matches?.('[data-full],#driftAdvice button')){
@@ -1342,7 +1367,9 @@ function hud(now){
     ? (c.frontLock>.65&&c.rearLock>.65?'Wheel lock':c.frontLock>.65?'Front lock':'Rear lock')
     : c.slip>.68?(c.frontSlip>c.rearSlip+.2?'Front slip':c.rearSlip>c.frontSlip+.2?'Rear slip':'Skid'):''
   const slide=t.drift?'':'Drift  '+Math.round(Math.abs(c.driftAngle)*180/Math.PI)+'°'
-  label('status',t.wrong?'Wrong way':c.drifting?slide:c.handbrake>.5?'Handbrake':t.raceInvalid?'Race invalid · Wrong way':t.invalid?'Lap invalid · Wrong way':skid)
+  const warning=t.multiplayer&&t.wrong&&!t.raceInvalid&&t.backtrack>=5
+    ? 'Wrong way · Invalid in '+Math.ceil(t.wrongWayLimit-t.backtrack)+' m':'Wrong way'
+  label('status',t.raceInvalid?'Race invalid · Wrong way':t.wrong?warning:c.drifting?slide:c.handbrake>.5?'Handbrake':t.invalid?'Lap invalid · Wrong way':skid)
   if(showUntil&&now>showUntil)notify('')
   driver.setAttribute('cx',-c.z);driver.setAttribute('cy',c.x)
   const hints=phone.owned||t.countdown===null||t.countdown<=-4?'off':t.countdown>0?'ready':'driving'
@@ -1431,21 +1458,26 @@ function frame(now){
       game.renderScene()
       monitor(now)
     }else if(lastSample)resetMeter()
-  }else if(mode==='drive'&&!menu.open){
+  }else if(mode==='drive'&&(!menu.open||race.active)){
     // Resizing clears the canvas. Apply the monitor's decision immediately
     // before drawing, never after presenting a frame or during a pause.
     if(resizePending)resize()
     // Consume short frame stalls as fixed ticks so they don't slow the lap.
     // Limit catch-up after a longer interruption or a suspended browser.
     const dt=last?Math.min(.25,(now-last)*.001):0
-    const input=ticks(pad,performance.now())
+    // Online menus are live. Apply the brake for the current gear, with
+    // a little lever pressure to prevent an automatic shift into reverse.
+    const input=menu.open
+      ? {brake:game.car.gear<0?0:1,throttle:game.car.gear<0?1:0,handbrake:.05}
+      : ticks(pad,performance.now())
     beginFrame()
     if(race.active&&prefs.diagnostics)motionRate(now)
     if(race.active)race.step(now,dt,input)
     else if(ai)ai.step(dt,input)
     else game.step(dt,input)
     const finished=ai?.finish||race.active&&(race.finish||race.leaveReason)
-    if(finished)cameraControls.clear()
+    if(finished&&menu.open)closeAll()
+    if(finished||menu.open)cameraControls.clear()
     else cameraControls.update(dt,held,phone.owned?phoneRear:pad.lookBehind)
     if(cameraControls.behind||cameraControls.look)cameraControls.render(game)
     else if(drivingLine&&!finished){
@@ -1492,7 +1524,7 @@ async function init(){
   studio=showroom(renderer)
   world=createWorld(renderer,prefs.track,garageMap)
   el('mapLoading').hidden=true
-  race=new Race(world,openPanel,start,visitTrack,restoreTrack,warmup)
+  race=new Race(world,openPanel,start,visitTrack,restoreTrack,warmup,showGarage)
   driver=document.querySelector('#mapbox [data-player]')
   syncMapDetail()
   displayTrack(world.track)

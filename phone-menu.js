@@ -22,14 +22,15 @@ export class PhoneMenu {
       }
       return
     }
-    if (name === 'resume' || name === 'restart' || name === 'garage' || name === 'again') return game[name]()
+    if (name === 'garage') return game.exit()
+    if (name === 'resume' || name === 'restart' || name === 'again') return game[name]()
     if (!garage && !game.loading) return
-    if (name === 'paint') game.paint(...value)
-    else if (name === 'difficulty') game.rules({ aiDifficulty: value })
-    else if (game.lobby) {
+    if (game.lobby) {
       // The lobby fixed its cars and track when it opened.
       if (['laps', 'contact', 'race', 'leave'].includes(name)) game.lobbyAction(name, value)
-    } else if (name === 'laps') game.rules({ aiLaps: value })
+    } else if (name === 'paint') game.paint(...value)
+    else if (name === 'difficulty') game.rules({ aiDifficulty: value })
+    else if (name === 'laps') game.rules({ aiLaps: value })
     else if (name === 'contact') game.rules({ aiContact: value })
     else if (name === 'lookCar' || name === 'lookTrack') {
       if (garage && !this.busy) game.look(name === 'lookCar' ? 'car' : 'track', value)

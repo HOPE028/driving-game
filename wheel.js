@@ -61,9 +61,10 @@ carplay.listen(() => {
 })
 
 const caps = { pause: ['play', 'Resume'], finish: ['garage', 'Garage'] }
+const onlineCaps = { drive: ['menu', 'Menu'], pause: ['play', 'Drive'], finish: ['rear', 'Lobby'] }
 // Before a race the phone is a menu. In one, it is the wheel.
 const choosing = () => mode === 'garage' || mode === 'loading' || !mode
-let race = null, leaving = false, active = false, allowFeel = true, preview = false
+let race = null, active = false, allowFeel = true, preview = false
 let profile = loadProfile(), undo = null
 const coaching = new Coaching()
 function suggest() {
@@ -85,7 +86,6 @@ function suggest() {
 function setMode(next) {
   const before = choosing()
   mode = next
-  leaving = false
   if (started) release()
   if (before !== choosing()) {
     el('advice').hidden = true
@@ -95,21 +95,22 @@ function setMode(next) {
   showMode()
 }
 function showMode() {
-  const [icon, name] = caps[mode] ?? ['pause', 'Pause']
+  const online = !!race?.online
+  const [icon, name] = (online ? onlineCaps : caps)[mode] ?? ['pause', 'Pause']
   el('pauseCap').querySelector('use').setAttribute('href', '#wc-' + icon)
   el('pauseCap').querySelector('span').textContent = name
   el('face').classList.toggle('choosing', choosing())
   el('face').classList.toggle('parked', mode !== 'drive')
   menu.show(started && active && choosing() && !setup.active, link.live)
   if (!started || !active || mode !== 'pause' || !link.live || setup.active) drivingSettings.close()
-  const page = leaving ? 'leaving' : mode
+  const exit = ['garage', online ? 'Back to lobby' : 'Back to garage']
   const [title, ...buttons] = {
-    pause: ['Paused', ['resume', 'Resume'], ['restart', 'Restart'], ['settings', 'Driving settings'],
-      ...(keys ? [['rotation', 'Enable rotation']] : []), ['garage', 'Back to garage']],
-    finish: [race?.result?.[0] || 'Finished', ...race?.result?.[1] ? [['again', 'Race again']] : [], ['garage', 'Back to garage']],
+    pause: [online ? 'Race still running' : 'Paused', ['resume', online ? 'Keep driving' : 'Resume'],
+      ...(online ? [] : [['restart', 'Restart']]), ['settings', 'Driving settings'],
+      ...(keys ? [['rotation', 'Enable rotation']] : []), exit],
+    finish: [race?.result?.[0] || 'Finished', ...race?.result?.[1] ? [['again', online ? 'Rematch' : 'Race again']] : [], exit],
     replay: ['Replay on your computer', ['garage', 'Exit replay']],
-    leaving: ['Leave the race?', ['stay', 'Keep driving'], ['garage', 'Leave race']],
-  }[page] ?? ['']
+  }[mode] ?? ['']
   el('stopped').hidden = !title
   const text = JSON.stringify([title, buttons, !!race?.settings])
   if (showMode.text === text) return
@@ -119,8 +120,8 @@ function showMode() {
     button.onclick = () => {
       feel.tick()
       if (name === 'rotation') return start()
-      if (name === 'settings') return drivingSettings.open()
-      if (name === 'stay') { leaving = false; showMode() } else pick(name)
+      if (name === 'settings') return drivingSettings.open(online)
+      pick(name)
     }
     if (name === 'settings') {
       button.id = 'pauseSettings'
@@ -562,8 +563,6 @@ function tap(name) {
   if (name === 'center') recenter()
   else if (name === 'pause' && mode === 'pause') pick('resume')
   else if (name === 'pause' && mode !== 'drive') pick('garage')
-  // An online race can't pause. Ask first, with the pedals still working.
-  else if (name === 'pause' && race?.online) { leaving = !leaving; showMode() }
   else link.send({ type: 'do', name })
 }
 

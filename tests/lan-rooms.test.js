@@ -191,6 +191,58 @@ test('LAN locking a two-driver grid excludes any concurrent third join', t => {
   assert.equal(open(room).status,404)
 })
 
+test('a lone LAN host can finish the race before the empty lobby timeout begins', t => {
+  const {open,send} = relay(t)
+  const host = open(null)
+  const {room,id} = host.messages[0]
+  const guest = open(room)
+  send(id,{action:'lock',to:[host.messages[1].serial]})
+  guest.end()
+  t.mock.timers.tick(300000)
+  assert.ok(!host.closed)
+  assert.equal(send(id,{action:'unlock',to:[]}).status,204)
+  t.mock.timers.tick(300000)
+  assert.ok(host.closed)
+})
+
+test('only the LAN host can reopen the same code between races, preserving occupied seats', async t => {
+  const {open,send} = relay(t)
+  const stream = open(null)
+  const {room,id} = stream.messages[0]
+  const first = open(room),second = open(room)
+  const guest = second.messages[0].id
+  const host = new RoomLink({})
+  host.host = true
+  host.seat = id
+  host.peers = new Map([[1,stream.messages[1].serial],[2,stream.messages[2].serial]])
+  const posts = []
+  host.post = async (_,body) => {
+    posts.push(body.action)
+    return {ok:send(id,body).status===204}
+  }
+  host.posting = true
+  host.lock()
+  await host.flush()
+  first.end()
+  host.peers.delete(1)
+  assert.equal(send(guest,{action:'unlock',to:[]}).status,400)
+  assert.equal(send(id,{action:'unlock',to:[],packet:{type:'start'}}).status,400)
+  assert.equal(open(room).status,409)
+  host.posting = true
+  host.unlock()
+  host.unlock()
+  await host.flush()
+  assert.deepEqual(posts,['lock','unlock'])
+  const replacement = open(room)
+  assert.equal(stream.messages.at(-1).joined,1)
+  assert.notEqual(stream.messages.at(-1).serial,stream.messages[1].serial)
+  assert.equal(send(guest,{packet:{type:'ready'}}).status,204)
+  assert.equal(stream.messages.at(-1).from,2)
+  assert.equal(replacement.messages.length,2)
+  host.close()
+  stream.end()
+})
+
 test('LAN backpressure coalesces motion by driver and recipient, preserving finishes and controls', () => {
   const host = new RoomLink({})
   host.host = true

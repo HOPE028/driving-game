@@ -3,6 +3,9 @@ import assert from 'node:assert/strict'
 import { CARS } from '../cars.js'
 import { Vehicle } from '../physics.js'
 import { TimeTrial, stepSize } from '../session.js'
+import { resolveContact } from '../vehicle-contact.js'
+import { layoutFor } from '../layout.js'
+import { tracks } from '../tracks.js'
 
 // A repeating timing line keeps the real car and suspension in the loop.
 const strip = {
@@ -94,6 +97,84 @@ test('a wrong-way first lap invalidates the race but leaves the next lap and rem
   crossLine(run)
   assert.equal(run.raceFinished, true)
   assert.equal(run.raceDistance, strip.length)
+})
+
+test('multiplayer drivers can reverse out of trouble without gaining a lap or losing the race', () => {
+  const run = trial()
+  run.reset(true, 1, true)
+  for (let i = 0; i < 300; i++) run.step({ brake: 1 })
+  assert.ok(run.wrong && run.distance < -3 && !run.raceInvalid)
+  crossLine(run)
+  assert.ok(-run.car.z >= strip.length && !run.raceInvalid)
+  assert.equal(run.raceElapsed, run.lastLap)
+})
+
+test('a rival pushing a driver back across the line does not invalidate the next lap or score it twice', () => {
+  const run = trial()
+  run.reset(true, 2, true)
+  crossLine(run)
+  const { car } = run
+  const rival = new Vehicle(CARS.find(c => c.id === 'raptor'))
+  car.reset(0, car.z)
+  rival.reset(0, car.z - (car.spec.length + rival.spec.length) / 2 + .05, Math.PI)
+  rival.vz = 36
+  run.vehicleContacts = () => {
+    assert.ok(resolveContact(car, rival))
+    run.vehicleContacts = null
+  }
+  for (let i = 0; i < 240; i++) run.step(gas)
+  assert.ok(run.distance < -25 && run.wrong && !run.raceInvalid)
+  assert.equal(run.lap, 2)
+  crossLine(run)
+  assert.ok(-car.z >= 2 * strip.length && !run.raceInvalid)
+})
+
+test('coasting after a spin warns without counting the slide as powered wrong-way driving', () => {
+  const run = trial()
+  run.reset(true, 1, true)
+  run.running = true
+  run.car.yaw = Math.PI
+  run.car.vz = run.car.speed = run.car.forwardSpeed = 30
+  for (let i = 0; i < 120; i++) run.step({})
+  assert.ok(run.distance < -25 && run.wrong && !run.raceInvalid)
+})
+
+test('sustained powered wrong-way travel still invalidates multiplayer in either gear', () => {
+  const run = trial()
+  for (const reverse of [true, false]) {
+    run.reset(true, 1, true)
+    if (!reverse) run.car.yaw = Math.PI
+    const input = reverse ? { brake: 1 } : gas
+    for (let i = 0; i < 900 && !run.raceInvalid; i++) run.step(input)
+    assert.ok(run.wrong && run.raceInvalid)
+    assert.ok(run.distance <= -25 && run.distance > -26)
+  }
+  run.reset(true)
+  for (let i = 0; i < 240; i++) run.step({ brake: 1 })
+  assert.ok(run.raceInvalid, 'offline rules restored')
+})
+
+test('a contact-corrected crossing beyond one metre counts on every multiplayer track', () => {
+  for (const { id } of tracks) {
+    const track = layoutFor(id)
+    const run = new TimeTrial(new Vehicle(CARS.find(c => c.id === 'f1')), track)
+    run.reset(true, 1, true)
+    const { car } = run
+    car.reset(1.65, 1)
+    car.speed = car.forwardSpeed = 105
+    car.vz = -105
+    run.road = track.locate(car.x, car.z)
+    run.distance = run.road.s
+    const rival = new Vehicle(CARS.find(c => c.id === 'raptor'))
+    run.vehicleContacts = () => {
+      rival.reset(car.x, car.z + (car.spec.length + rival.spec.length) / 2 - .5)
+      rival.vz = -110
+      assert.ok(resolveContact(car, rival))
+    }
+    run.step(gas)
+    assert.ok(car.z < 0 && run.raceFinished && !run.raceInvalid, id)
+    assert.equal(run.raceDistance, track.length)
+  }
 })
 
 test('duels accept 1–99 laps and leave solo ghosts and continuous timing intact', () => {
