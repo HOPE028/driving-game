@@ -284,6 +284,89 @@ async function returnToLobby(page) {
   await page.waitForSelector('#lobbyReset')
 }
 
+// Exercise both pedal mappings on a real start. Watch every frame from Esc
+// through resume, including the first one after the dialog closes.
+export async function raceCoastTest(host,guest) {
+  const both=fn=>Promise.all([host,guest].map(fn))
+  await both(p=>p.waitForSelector('#drive',{timeout:60000}))
+  await host.click('#multiplayer')
+  await host.click('#lobbyHost')
+  await host.waitForSelector('#lobbyOutput')
+  await join(host,guest,await host.inputValue('#lobbyOutput'),false)
+  await both(p=>p.evaluate(async ()=>{
+    const {Race}=await import('./race.js')
+    const step=Race.prototype.step
+    const run=window.coast={restore:()=>{Race.prototype.step=step}}
+    Race.prototype.step=function(now,dt,input){
+      const open=document.querySelector('#menu').open
+      step.call(this,now,dt,input)
+      const {car,trial}=this.game
+      run.last={time:trial.raceElapsed,z:car.z,speed:car.forwardSpeed,gear:car.gear}
+      run.rival=this.rivals.values().next().value?.car.last
+      run.input=input
+      if(open){
+        run.first??={...run.last,elapsed:trial.raceElapsed+this.lostTime}
+        // Rendering a second page can delay the next click for several
+        // seconds. Measure the same interval of simulated coasting each run.
+        if(run.last.time>=run.first.time+.6)run.coasted??=run.last
+      }
+      if(run.first&&!run.done){
+        if(input.throttle||input.brake||input.handbrake||input.steer||car.braking)
+          run.unexpected??={open,input,braking:car.braking}
+        if(!open)run.resumed??=run.last.time
+      }
+    }
+  }))
+  await host.click('#lobbySubmit')
+  await both(p=>p.waitForSelector('#raceMenu'))
+  await host.keyboard.down('s')
+  await guest.keyboard.down('w')
+  // Release before opening on the host, and inside settings on the guest.
+  await both(async (p,i)=>{
+    await p.waitForFunction(forward=>forward?coast.last?.speed>12:coast.last?.speed < -5,!!i)
+    if(!i)await p.keyboard.up('s')
+    await p.keyboard.down('Escape')
+    await p.waitForSelector('#liveRace')
+    await p.keyboard.down('Escape') // OS auto-repeat must not dismiss the menu.
+    await p.keyboard.up('Escape')
+    await p.click('#pausePanel [data-open=settings]')
+  })
+  await guest.keyboard.up('w')
+  await guest.keyboard.down('a') // steering preview
+  await host.keyboard.down('s')
+  await both(async (p,i)=>{
+    await p.waitForFunction(()=>coast.coasted)
+    assert.ok(await p.isVisible('#settingsPanel'))
+    const {first,last}=await p.evaluate(()=>({first:coast.first,last:coast.coasted}))
+    const direction=i?1:-1
+    assert.ok(direction*(first.z-last.z)>1 && direction*last.speed>0,
+      'Car stopped coasting '+JSON.stringify({first,last}))
+    assert.equal(Math.sign(last.gear),direction)
+    // The other driver should see motion from inside the menu with brake lights off.
+    const other=i?host:guest
+    await other.waitForFunction(t=>coast.rival?.elapsed>t,first.elapsed+.3)
+    const rival=await other.evaluate(()=>coast.rival)
+    assert.ok(!rival.braking && direction*(first.z-rival.z)>0)
+  })
+  await both(async (p,i)=>{
+    const key=i?'a':'s'
+    await p.keyboard.press('Escape')
+    await p.click('#pausePanel [data-action=start]')
+    await p.keyboard.down(key) // Still held across resume.
+    await p.waitForFunction(()=>coast.last.time>coast.resumed+.15)
+    assert.equal(await p.evaluate(()=>{coast.done=true;return coast.unexpected}),undefined)
+    await p.keyboard.up(key)
+    await p.keyboard.down(key)
+    await p.waitForFunction(axis=>coast.input[axis]===1,i?'steer':'brake')
+    await p.keyboard.up(key)
+    await p.waitForFunction(axis=>coast.input[axis]===0,i?'steer':'brake')
+    await p.evaluate(()=>coast.restore())
+  })
+  await returnToLobby(guest)
+  await returnToLobby(host)
+  await both(p=>p.waitForSelector('#lobbyStatus[data-phase=ready]'))
+}
+
 // Exercise the production garage and race HUD in fresh browser contexts.
 // The short run places each car just before the timing line after a real start.
 // Pass fullLap:true to drive all laps, viaLink:true for a fresh link launch.

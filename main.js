@@ -796,6 +796,8 @@ function closeAll(){
   phone.nextState=0
   if(panel==='phone')wheelCard.close()
   clearInputs()
+  // Wait for a fresh wheel sample instead of driving with a settings preview.
+  if(menu.open&&race?.active)phone.input.release()
   if(menu.open)menu.close()
   if(hardware.recording)hardware.cancel()
   panel='';last=0
@@ -1168,6 +1170,12 @@ function inputs(){
     if(e.altKey||e.metaKey||e.ctrlKey||mode==='loading')return
     if(wheelCard.start.open)return
     if(e.code==='F8'&&(phone.owned||!wheelCard.warning.hidden)){e.preventDefault();manualControls();return}
+    // A held key must neither activate the dialog nor reapply a cleared
+    // driving input when the dialog closes. Keep arrow navigation in menus.
+    if(race.active&&e.repeat&&(menu.open?['Escape','Enter','Space']:driveKeys).includes(e.code)){
+      e.preventDefault()
+      return
+    }
     if(phone.owned&&mode==='drive'&&(!menu.open||panel==='pause')&&
       (driveKeys.includes(e.code)||keys[e.code]||e.code===cameraControls.lookCode||
        e.code==='Key'+prefs.shiftUp||e.code==='Key'+prefs.shiftDown)){
@@ -1478,7 +1486,7 @@ function frame(now){
   steeringBars(now,pad)
   wheelCard.update(now)
   // Only the drawing uses this. The tires follow the steering input.
-  if(game?.pose)game.pose.car.handAngle=phone.hands(performance.now())
+  if(game?.pose)game.pose.car.handAngle=menu.open?null:phone.hands(performance.now())
   if(phone.connected&&game)phoneKerb=Math.max(phoneKerb,game.car.kerbLoad)
   const readAt=performance.now()
   if(last&&now>last&&now-last<40)phone.input.frame+=.15*(now-last-phone.input.frame)
@@ -1510,11 +1518,8 @@ function frame(now){
     // Consume short frame stalls as fixed ticks so they don't slow the lap.
     // Limit catch-up after a longer interruption or a suspended browser.
     const dt=last?Math.min(.25,(now-last)*.001):0
-    // Online menus are live. Apply the brake for the current gear, with
-    // a little lever pressure to prevent an automatic shift into reverse.
-    const input=menu.open
-      ? {brake:game.car.gear<0?0:1,throttle:game.car.gear<0?1:0,handbrake:.05}
-      : ticks(pad,performance.now())
+    // Online menus keep simulating with all controls released, in either gear.
+    const input=menu.open?{}:ticks(pad,performance.now())
     beginFrame()
     if(race.active&&prefs.diagnostics)motionRate(now)
     if(race.active)race.step(now,dt,input)
