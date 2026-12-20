@@ -87,7 +87,7 @@ async function run(test,settings={},driver=room){
     localStorage.setItem('velocity.analytics','decline')
     if(!localStorage.getItem('apex.prefs.2'))localStorage.setItem('apex.prefs.2',JSON.stringify(prefs))
     document.addEventListener('webglcontextlost',()=>console.error('WebGL context lost'),true)
-  },{automaticPerformance:!values.check&&!!values.auto,frameRate:true,graphics:'max',drivingLine:!!values.line,
+  },{track:'tsukuba',mapDetail:'performance',automaticPerformance:!values.check&&!!values.auto,frameRate:true,graphics:'max',drivingLine:!!values.line,
     rivalDetail:'quality',camera:values.cockpit?'cockpit':'chase',...settings})
   await page.goto(site)
   if(signal){

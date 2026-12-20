@@ -2,10 +2,13 @@
 // the loaded scene and the drawing buffer after a one-click selection.
 import assert from 'node:assert/strict'
 import {images} from '../monaco-textures.js'
+import {reloadPerformance} from './track-menu.mjs'
 
 export async function mapDetailTest(page,shot=async()=>{}){
   const garage=()=>page.waitForSelector('#drive',{timeout:60000})
   await garage()
+  assert.equal(await page.getAttribute('[data-detail="max"]','aria-pressed'),'true')
+  await reloadPerformance(page)
   const observe=()=>page.evaluate(async()=>{
     const {Driving}=await import('./driving.js')
     const step=Driving.prototype.step

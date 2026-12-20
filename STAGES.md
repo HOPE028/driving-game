@@ -49,7 +49,7 @@ Red Mesa pairs red and white panels with sandstone spires on the approach to sel
 * Keep the stable IDs `mesa` and `kelo`. Add future entries to `tracks.js` and register their layouts in `layout.js`. Chooser sections and shortcuts use the first occurrence of each group. The stream selector uses the same registry. Its existing vehicle limit remains separate.
 * The optional car spec `surfaceGrip` object maps `dirt` and `snow` to tire multipliers. Each defaults to 1. Suspension, AI and the suggested driving line share `tireGrip`. The STI gains grip on snow and the Raptor on both surfaces. Circuit traps still use `gravelBite` separately.
 * Dry stage tires throw red dust and grains on dirt or pale powder on snow. Rain adds mist. Stage tire contacts omit absolute height, so the plume follows the road tangent. Only loaded wheels press tracks into the snow or push gravel aside.
-* In **Driving settings → Display**, Standard is the default. Performance limits gravel detail. Max Max Max adds wheel-displaced stones on Red Mesa. **Automatic performance** adjusts scene resolution and secondary effects under load. Turn it off for fixed graphics. Shadows use the stage lighting and the road, paint and bank geometry.
+* In **Driving settings → Display**, the default Max Max Max setting adds wheel-displaced stones on Red Mesa. Performance limits gravel detail. **Automatic performance** adjusts scene resolution and secondary effects under load. Turn it off for fixed graphics. Shadows use the stage lighting and the road, paint and bank geometry.
 
 ## Checks and remaining work
 

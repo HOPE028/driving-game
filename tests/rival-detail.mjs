@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
+import {chooseTrack} from './track-menu.mjs'
 
 // Use fresh Playwright contexts at the game URL. No production test hooks.
 async function configure(page,tier){
+  await chooseTrack(page,'tsukuba','performance')
   await page.click('#garage [data-open=settings]')
   if(await page.isVisible('#displayTab'))await page.click('#displayTab')
   assert.equal(await page.inputValue('#rivalDetail'),'balanced')

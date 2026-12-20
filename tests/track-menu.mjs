@@ -3,6 +3,22 @@ import {tracks,trackInfo} from '../tracks.js'
 import {layoutFor} from '../layout.js'
 import {checkStartLines} from './minimap.mjs'
 
+// Tests that depend on a particular layout should select it explicitly.
+export async function chooseTrack(page,id,detail){
+  await page.click('#chooseTrack')
+  await page.click('[data-circuit="'+id+'"]')
+  await page.click('[data-detail="'+detail+'"]')
+  await page.waitForSelector('#drive',{timeout:60000})
+}
+
+// Resource checks need a new page load without any Max imports or textures.
+export async function reloadPerformance(page){
+  await chooseTrack(page,'tsukuba','performance')
+  await page.reload()
+  await page.click('#skipWheel',{timeout:90000})
+  await page.waitForSelector('#drive')
+}
+
 // Fresh Playwright page at the game URL. Use 1280x720 for keyboard and a
 // landscape Chromium touch context (e.g. 844x390) for the swipe check.
 export async function trackMenuTest(page,{touch=false}={}){
@@ -21,13 +37,17 @@ export async function trackMenuTest(page,{touch=false}={}){
       return document.activeElement===node && rect.top>=clip.top && rect.bottom<=clip.bottom
     }),id+' should have focus within the scroll area')
   }
-  await garage('tsukuba')
+  await garage('monaco')
+  assert.equal(await page.textContent('#name'),'F1')
+  assert.equal(await page.textContent('#detailName'),'Max Max Max')
+  assert.equal(await page.inputValue('#graphics'),'max')
+  assert.equal(await page.inputValue('#rivalDetail'),'quality')
   if(touch)await press('#chooseTrack')
   else{
     await page.focus('#chooseTrack')
     await page.keyboard.press('Space')
   }
-  await focused('tsukuba')
+  await focused('monaco')
   assert.deepEqual(await page.locator('.trackGroup h3').allTextContents(),[...new Set(tracks.map(t=>t.group))])
   const options=page.locator('#trackOptions')
   await checkStartLines(options.locator('.trackPreview'))
@@ -45,11 +65,11 @@ export async function trackMenuTest(page,{touch=false}={}){
     await press('[data-circuit="mesa"]')
   }else{
     await page.keyboard.press('ArrowRight')
-    await focused('monza')
+    await focused('mesa')
     await page.keyboard.press('Escape')
     assert.equal(await page.evaluate(()=>document.activeElement.id),'chooseTrack')
     await page.keyboard.press('Enter')
-    await focused('tsukuba')
+    await focused('monaco')
     await page.keyboard.press('End')
     await focused('kelo')
     await page.keyboard.press('ArrowUp')
@@ -69,6 +89,7 @@ export async function trackMenuTest(page,{touch=false}={}){
   await page.reload()
   await page.click('#skipWheel', {timeout:90000})
   await garage('kelo')
+  assert.equal(await page.inputValue('#mapDetail'),'performance')
   await press('#chooseTrack')
   await focused('kelo')
   assert.equal(await page.locator('[data-circuit][aria-pressed=true]').getAttribute('data-circuit'),'kelo')

@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict'
 import {CARS} from '../cars.js'
 import {minimapTest} from './minimap.mjs'
+import {chooseTrack} from './track-menu.mjs'
 import {layoutFor} from '../layout.js'
 import {trackInfo,formatLength} from '../tracks.js'
 
@@ -317,15 +318,8 @@ export async function raceMenuTest(host, guest, {third,output,fullLap=false,viaL
     },index)
   })
   const metres=String(layoutFor(trackId).length)
-  await host.click('#chooseTrack')
-  await host.click('[data-circuit="'+trackId+'"]')
-  await host.click('[data-detail="'+hostDetail+'"]')
-  await host.waitForSelector('#drive')
-  if(guestDetail==='max')for(const p of pages.slice(1)){
-    await p.click('#chooseDetail')
-    await p.click('[data-detail="max"]')
-    await p.waitForSelector('#drive')
-  }
+  await chooseTrack(host,trackId,hostDetail)
+  for(const p of pages.slice(1))await chooseTrack(p,'tsukuba',guestDetail)
   if(hostDetail==='max'){
     assert.equal(await host.inputValue('#graphics'),'max')
     assert.equal(await host.inputValue('#rivalDetail'),'quality')

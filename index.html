@@ -313,9 +313,9 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   </header>
   <section id="details">
     <div class="modelTitle">
-      <div class="eyebrow"><span id="make">NISSAN</span><i></i><span id="chassis"></span><i></i><span id="year"></span></div>
-      <h1 id="name" aria-label="Nissan GT-R NISMO">GT-R</h1>
-      <div class="nismo">nism<b>o</b></div>
+      <div class="eyebrow"><span id="make"></span><i></i><span id="chassis"></span><i></i><span id="year"></span></div>
+      <h1 id="name"></h1>
+      <div class="nismo" hidden>nism<b>o</b></div>
     </div>
     <div id="mechanical"></div>
     <div class="picker">
@@ -357,7 +357,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   <footer>
     <button id="chooseTrack" data-open="tracks" aria-haspopup="dialog" title="Change track">
       <svg class="map" aria-hidden="true"><path/><g class="startLine"><polyline/><polyline/></g></svg>
-      <span class="course"><span><i class="flag"></i><span data-track-name>Tsukuba Circuit</span></span><small id="trackDetail"></small></span>
+      <span class="course"><span><i class="flag"></i><span data-track-name></span></span><small id="trackDetail"></small></span>
       <svg class="selectArrow" aria-hidden="true"><use href="#go"/></svg>
     </button>
     <button id="chooseDetail" data-open="detail" aria-haspopup="dialog">
@@ -442,7 +442,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   <div id="duel" hidden>
     <div id="countdown" role="status"></div>
     <div id="result" hidden>
-      <div class="small"><span id="resultTrack">Tsukuba</span> &nbsp; / &nbsp; <span id="resultLaps"></span></div>
+      <div class="small"><span id="resultTrack"></span> &nbsp; / &nbsp; <span id="resultLaps"></span></div>
       <h2 id="resultTitle" role="status"></h2>
       <div id="resultTimes"></div>
       <button data-action="garage">Garage</button>
@@ -462,7 +462,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
       <circle id="opponent" hidden/><circle id="opponent2" hidden/>
       <circle data-player r="12"/>
     </svg>
-    <div class="distance" aria-label="Lap progress in metres"><b id="progress">0</b> / <span id="lapLength">2045</span> m</div>
+    <div class="distance" aria-label="Lap progress in metres"><b id="progress">0</b> / <span id="lapLength"></span> m</div>
     <div id="driftZone">Kirisame Hills</div>
     <div class="meter-row grip">Grip used <b>F</b><i><span id="frontUsage"></span></i><b>R</b><i><span id="rearUsage"></span></i></div>
   </div>
@@ -643,12 +643,12 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
     <div class="small"><i id="detailFlag" class="flag"></i><span id="detailTrack"></span></div>
     <h2>Choose map detail</h2>
     <div class="detailOptions">
-      <button data-detail="performance" aria-pressed="true">
+      <button data-detail="performance" aria-pressed="false">
         <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M4 30a17 17 0 1 1 32 0M9 27a12 12 0 0 1 14-16M20 24l10-10"/><circle cx="20" cy="24" r="2.5"/></svg>
         <strong>Performance</strong>
         <span>Faster loading and lighter scenery. Best for smooth racing on most devices.</span>
       </button>
-      <button data-detail="max" aria-pressed="false">
+      <button data-detail="max" aria-pressed="true">
         <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M4 34V15l9-4v23M13 18l12-5v21M25 19l10 4v11M7 19v2m0 3v2m0 3v2m10-11h4m-4 5h4m-4 5h4m8-4h2m-2 4h2M2 34h36M31 3l1.8 4.2L37 9l-4.2 1.8L31 15l-1.8-4.2L25 9l4.2-1.8Z"/></svg>
         <strong>Max Max Max</strong>
         <span id="detailPreview"></span>
@@ -657,7 +657,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
     <p>Your choice also applies to Drift mode. Lap records stay the same. Max uses more memory and may lower frame rate.</p>
   </section>
   <section id="aiPanel" hidden>
-    <div class="small"><span data-track-name>Tsukuba Circuit</span> · <span id="aiWeather"></span></div>
+    <div class="small"><span data-track-name></span> · <span id="aiWeather"></span></div>
     <h2>AI race</h2>
     <div class="race-format">Six AI rivals in identical cars <i></i> <strong id="aiCar"></strong></div>
     <div class="ai-options">
@@ -689,7 +689,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   </section>
   <section id="phonePanel" aria-labelledby="phoneTitle" hidden></section>
   <section id="pausePanel">
-    <div class="small" data-track-name>Tsukuba Circuit</div>
+    <div class="small" data-track-name></div>
     <h2>Paused</h2>
     <p id="lostController" role="alert" hidden>Controller signal lost. Reconnect your phone or use manual controls.</p>
     <button class="primary" data-action="start">Resume <svg><use href="#go"/></svg></button>
@@ -703,7 +703,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
     <button data-action="garage">Back to garage</button>
   </section>
   <section id="timesPanel">
-    <div class="small"><i class="flag"></i> <span data-track-name>Tsukuba Circuit</span></div>
+    <div class="small"><i class="flag"></i> <span data-track-name></span></div>
     <h2>Lap times</h2>
     <div id="timesCar"></div>
     <div class="timesFilter" role="group" aria-label="Filter lap times by weather">
@@ -825,13 +825,13 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
         <p id="cameraFeelHelp">Simulation keeps a steady view. Fun pulls back and widens both chase views as you gain speed.</p>
         <label>Look around<select id="lookAroundMode" aria-describedby="lookAroundHelp"><option value="hold">Hold</option><option value="toggle">Toggle</option></select></label>
         <p id="lookAroundHelp"></p>
-        <label>Graphics<select id="graphics" aria-describedby="graphicsHelp"><option value="adaptive">Standard</option><option value="performance">Performance</option><option value="max">Max Max Max</option></select></label>
+        <label>Graphics<select id="graphics" aria-describedby="graphicsHelp"><option value="adaptive">Standard</option><option value="performance">Performance</option><option value="max" selected>Max Max Max</option></select></label>
         <p id="graphicsHelp">Performance lowers resolution and refreshes reflections less often. Max Max Max adds postprocessing on detailed maps and adds loose stones on Red Mesa.</p>
         <label>Automatic performance<input type="checkbox" id="automaticPerformance" aria-describedby="resolutionHelp"></label>
         <p id="resolutionHelp">Leave off to keep your resolution and effects fixed. Turn on to let the game lower them when targeting 60 FPS.</p>
-        <label>Map detail<select id="mapDetail" aria-describedby="mapDetailHelp"><option value="performance">Performance</option><option value="max">Max Max Max</option></select></label>
+        <label>Map detail<select id="mapDetail" aria-describedby="mapDetailHelp"><option value="performance">Performance</option><option value="max" selected>Max Max Max</option></select></label>
         <p id="mapDetailHelp">Max Max Max loads detailed scenery for every track, including Kirisame Hills in Drift mode. It also maximizes graphics and rival detail. You can adjust both while driving.</p>
-        <label>Rival car detail<select id="rivalDetail" aria-describedby="rivalDetailHelp"><option value="performance">Performance</option><option value="balanced" selected>Balanced</option><option value="quality">Quality</option></select></label>
+        <label>Rival car detail<select id="rivalDetail" aria-describedby="rivalDetailHelp"><option value="performance">Performance</option><option value="balanced">Balanced</option><option value="quality" selected>Quality</option></select></label>
         <p id="rivalDetailHelp">In AI Race and Multiplayer, Quality keeps visible cars at full detail. Balanced simplifies distant cars. Performance does so sooner.</p>
         <label>In-car apps and music<input type="checkbox" id="carplayEnabled" aria-describedby="carplayHelp"></label>
         <p id="carplayHelp">Velocity Play puts Spootify, Maps and Car on the dash. Turn it off to stop the music and bring back each car’s original display.</p>
@@ -879,7 +879,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
     <a href="CREDITS.md" target="_blank">Full credits and technical references</a>
   </section>
 </dialog>
-<script type="module" src="main.js?v=frames6" id="gameModule"></script>
+<script type="module" src="main.js?v=frames8" id="gameModule"></script>
 <script>
 // A failed static import prevents main.js from running its own startup handler.
 document.getElementById('gameModule').addEventListener('error',()=>{

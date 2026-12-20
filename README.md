@@ -1,6 +1,6 @@
 # Velocity
 
-[Play in a WebGL 2 browser](https://hope028.github.io/driving-game/?v=frames7). Choose a Nissan GT-R NISMO, Ferrari LaFerrari, Lamborghini Countach LPI 800-4, Lamborghini Aventador SVJ, Porsche 911 GT3 RS, Nissan Silvia S13 Drift, Subaru Impreza WRX STI, Ford F-150 Raptor SuperCab or 2022 Formula 1 car. Race your ghost, six AI drivers or up to two friends on five paved circuits and two loose-surface stages, or practice drifting at Kirisame Hills.
+[Play in a WebGL 2 browser](https://hope028.github.io/driving-game/?v=frames8). Choose a Nissan GT-R NISMO, Ferrari LaFerrari, Lamborghini Countach LPI 800-4, Lamborghini Aventador SVJ, Porsche 911 GT3 RS, Nissan Silvia S13 Drift, Subaru Impreza WRX STI, Ford F-150 Raptor SuperCab or 2022 Formula 1 car. Race your ghost, six AI drivers or up to two friends on five paved circuits and two loose-surface stages, or practice drifting at Kirisame Hills.
 
 ## License
 
@@ -26,7 +26,7 @@ On pavement, squeeze the brakes hard at high speed and ease off as downforce fal
 
 ### Map detail
 
-**Performance** is the default for every course. To load a different 3D scene, choose a track and select **Max Max Max**. You can also use **Map detail** in the garage or **Driving settings → Display → Map detail** before driving. Your selection follows you to other tracks, including **Drift** at Kirisame Hills. The game loads the selected venue on demand. A first visit uses about 10–14 MB of [sky photographs and surface scans](CREDITS.md#max-map-textures), some of which are shared. If a pack fails to download, you can drive in Performance and retry from the garage.
+New garages start with the **2022 Formula 1** car at **Monaco** with **Max Max Max** detail. The game remembers your car, track and detail settings. For faster loading, choose **Performance** under **Map detail** in the garage or **Driving settings → Display → Map detail** before driving. Your selection follows you to other tracks, including **Drift** at Kirisame Hills. The game loads the selected venue on demand. A first visit uses about 10–14 MB of [sky photographs and surface scans](CREDITS.md#max-map-textures), some of which are shared. If a pack fails to download, you can drive in Performance and retry from the garage.
 
 Max Max Max also sets **Graphics** to **Max Max Max** and **Rival car detail** to **Quality**. You can adjust both while driving. Choosing Max Max Max again reapplies both settings. Choosing Performance restores your previous settings unless you changed them manually. Road geometry, timing, ghosts and records are shared. Each multiplayer driver can use their own detail level.
 
@@ -210,8 +210,8 @@ The renderer shares matching scenery vertices and skips sections outside each ca
 | Tier | What you see |
 | --- | --- |
 | Performance | Nearby cars keep their detail. Distant cars switch sooner to simpler bodywork and fixed wheels. |
-| Balanced (default) | Cars keep their detailed bodywork and moving wheels farther down the road. |
-| Quality | Visible rivals keep their most detailed race models at any distance. Only cars far across the circuit and out of sight can be skipped. This costs more GPU time in a pack. |
+| Balanced | Cars keep their detailed bodywork and moving wheels farther down the road. |
+| Quality (default) | Visible rivals keep their most detailed race models at any distance. Only cars far across the circuit and out of sight can be skipped. This costs more GPU time in a pack. |
 
 Distance, fog and the selected drawing resolution still affect how cars appear. These settings leave the car’s actual size, handling, race order and network data unchanged. See the [camera and rival checks](PLAYTEST.md#camera-feel-and-rival-detail) for measurements.
 

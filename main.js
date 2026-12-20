@@ -49,8 +49,10 @@ const hudPanel=el('hud'),tipKeys=all('#tips kbd')
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)')
 const shiftDefaults={shiftUp:'K',shiftDown:'J'}
 const keyDefaults={...shiftDefaults,lookBehind:'V',lookAround:'Z',carplay:'T'}
-const prefs={track:'tsukuba',audio:true,abs:true,tc:true,steeringAssist:true,rain:false,ghost:true,showPace:true,camera:'chase',graphics:'adaptive',transmission:'auto',paint:0,frameRate:false,car:CARS.indexOf(garageCars[0]),...keyDefaults}
+const prefs={mapDetail:'max',audio:true,abs:true,tc:true,steeringAssist:true,rain:false,ghost:true,showPace:true,camera:'chase',graphics:'adaptive',transmission:'auto',paint:0,frameRate:false,...keyDefaults}
 try{Object.assign(prefs,JSON.parse(localStorage.getItem('apex.prefs.2')))}catch{}
+if(!Number.isInteger(prefs.car)||!CARS[prefs.car])prefs.car=CARS.indexOf(garageCars[0])
+if(!trackInfo(prefs.track))prefs.track='monaco'
 prefs.damageEnabled=prefs.damageEnabled!==false
 prefs.drivingLine=prefs.drivingLine===true
 prefs.phoneFeel=prefs.phoneFeel!==false
@@ -60,7 +62,6 @@ prefs.carplayEnabled=prefs.carplayEnabled!==false
 prefs.automaticPerformance=(prefs.automaticPerformance??prefs.dynamicResolution)===true
 delete prefs.dynamicResolution
 prefs.diagnostics=prefs.diagnostics===true
-if(!trackInfo(prefs.track))prefs.track='tsukuba'
 const cameras=Array.from(el('camera').options,option=>option.value)
 if(!cameras.includes(prefs.camera))prefs.camera='chase'
 if(prefs.cameraFeel!=='fun')prefs.cameraFeel='simulation'
@@ -156,7 +157,7 @@ const phoneMenu=new PhoneMenu({
   describe(){
     const finished=ai?.finish||race?.active&&(race.finish||race.leaveReason)
     return {
-      car:game?.car.spec.id??garageCars[0].id,track:prefs.track,mapDetail:prefs.mapDetail,
+      car:game?.car.spec.id??CARS[prefs.car].id,track:prefs.track,mapDetail:prefs.mapDetail,
       rain:prefs.rain,paints:CARS.map(spec=>prefs.paints[spec.id]??0),
       ai:[el('aiDifficulty').querySelector(`[value="${prefs.aiDifficulty}"]`)?prefs.aiDifficulty:'normal',
         validLaps(prefs.aiLaps)?prefs.aiLaps:defaultLaps,prefs.aiContact===true],
@@ -1483,7 +1484,7 @@ async function init(){
   renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
   gpu=gpuMeter(renderer.getContext())
   setupTracks(id=>openPanel('detail',id))
-  const download=prefs.mapDetail==='max'?null:downloadCar(CARS[prefs.car]||CARS[0])
+  const download=prefs.mapDetail==='max'?null:downloadCar(CARS[prefs.car])
   if(!download){
     garageMap=await loadMap(prefs.track,prefs.mapDetail)
     if(!garageMap)setMapDetail(prefs,'performance')

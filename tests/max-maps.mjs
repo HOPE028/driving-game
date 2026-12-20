@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import {tracks,driftCourse} from '../tracks.js'
 import {layoutFor} from '../layout.js'
 import {sources} from '../max-textures.js'
+import {reloadPerformance} from './track-menu.mjs'
 
 const garage=page=>page.waitForSelector('#drive',{timeout:60000})
 const light='[data-detail="performance"]',full='[data-detail="max"]'
@@ -93,9 +94,10 @@ async function inspect(page,{id,name}){
   return state.textures
 }
 
-// Fresh desktop Playwright page, default Performance map, 1280 × 720.
+// Fresh desktop Playwright page, 1280 × 720.
 export async function maxMapsTest(page,shot=async()=>{}){
   await garage(page)
+  await reloadPerformance(page)
   await observe(page)
   assert.equal(await page.inputValue('#mapDetail'),'performance')
   await choose(page,'mesa',light)

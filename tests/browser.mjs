@@ -1,4 +1,5 @@
 import {minimapTest} from './minimap.mjs'
+import {chooseTrack} from './track-menu.mjs'
 
 // Optional integration check. Requires a local server and an existing Playwright.
 // Run in a fresh browser context. Inputs are digital keyboard events. No
@@ -77,8 +78,9 @@ async function installLapDriver(p,{excursion=false,watchGhost=false}={}){
 
 export async function lapTest(p,{rain=false,output='screenshots',excursion=false}={}){
   const shot=title=>output&&p.screenshot({path:output+'/'+title+(rain?'-wet':'')+'.png'})
-  await p.waitForSelector('#drive',{timeout:15000})
+  await p.waitForSelector('#drive',{timeout:60000})
   if(await p.isVisible('#skipWheel'))await p.click('#skipWheel')
+  await chooseTrack(p,'tsukuba','performance')
   await p.waitForTimeout(420)
   if(!rain)await shot('garage')
   if(rain)await p.click('#weather')
@@ -139,6 +141,7 @@ export async function lapTimesTest(p,options={}){
 export async function speedTest(p) {
   await p.waitForSelector('#drive', {timeout:30000})
   if(await p.isVisible('#skipWheel'))await p.click('#skipWheel')
+  await chooseTrack(p,'tsukuba','performance')
   await p.evaluate(async () => {
     const {Driving} = await import('./driving.js')
     const step = Driving.prototype.step
