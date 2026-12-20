@@ -1,3 +1,4 @@
+import {exits,routeSurface,routeContact,routes} from './city-routes.js'
 import {contactOverlap} from './vehicle-contact.js'
 
 // Metres, with north along -Z. Roads are bidirectional. The ordering of
@@ -40,13 +41,32 @@ for(const [j,z] of rows.entries())for(const [i,x] of columns.entries()){
   nodes.push(b)
 }
 
-// Point samples serve the suspension and camera. Report clearance to the
-// closest real curb, including a diagonal normal at the corner of a lot.
-// The usual barrier - |lateral| is negative on the far side of the curb.
+for(const [i,block] of blocks.entries()){
+  block.park=i===0||i===6||block.minX===-147&&block.minZ===-365
+}
+const ramps=exits.map(exit=>{
+  const node=nodes.find(n=>n.x===exit.x-exit.dx*halfWidth&&n.z===exit.z-exit.dz*halfWidth)
+  const end={x:exit.x+exit.dx*140,z:exit.z+exit.dz*140}
+  return exit.dx>0?{a:node,b:end}:{a:end,b:node}
+})
+
+// Signed distance is to a change in driving surface, not a solid wall.
+// Each tire samples a rounded 15 cm curb separately. Ground height on
+// an elevated deck belongs to baseY, not the local suspension travel.
 function locate(x,z){
   const {minX,maxX,minZ,maxZ}=bounds
   let d=Math.min(x-minX,maxX-x,z-minZ,maxZ-z)
+  if(d<=0){
+    const deck=routeSurface(x,z)
+    if(deck && (d< -16||Math.abs(deck.lateral)<=deck.halfWidth))return deck
+  }
   let nx=d===x-minX?-1:d===maxX-x?1:0,nz=nx?0:d===z-minZ?-1:1
+  // The curb follows the sides of the ramp instead of crossing its mouth.
+  if(d>=0&&d<halfWidth){
+    if(nz===-1)d=Math.max(d,north.halfWidth-Math.abs(x-north.x))
+    if(nx===1)d=Math.max(d,east.halfWidth-Math.abs(z-east.z))
+  }
+  let lawn=false
   for(const b of blocks){
     const left=b.minX-x,right=x-b.maxX,dx=Math.max(left,right)
     if(dx>=d)continue
@@ -62,64 +82,53 @@ function locate(x,z){
     }else{
       d=dz;nx=0;nz=sz
     }
+    if(d<0){
+      lawn=b.park&&d< -5&&Math.abs(z-(b.minZ+b.maxZ)/2)>3
+      break
+    }
   }
   const barrier=Math.max(halfWidth,d)
-  return {s:0,index:0,nx,nz,wallNx:nx,wallNz:nz,halfWidth,barrier,lateral:barrier-d,
-    surface:'asphalt',grip:1,height:0}
+  const edge=Math.max(0,Math.min(1,(.12-d)/.32))
+  const surface=lawn?'grass':edge>0&&edge<1?'kerb':d<0?'paving':'asphalt'
+  const height=edge*.15+(lawn?.01:0)
+  return {s:0,index:0,nx,nz,halfWidth,barrier,lateral:barrier-d,baseY:0,grade:0,
+    surface,grip:lawn?.57:edge?.83:1,height}
 }
 
-// Reuse the oriented rectangle test for lot corners. A single tangent
-// through the closest curb point would block legal turns across a junction.
-const obstacles = blocks.map(({minX,maxX,minZ,maxZ})=>({
-  x:(minX+maxX)/2,z:(minZ+maxZ)/2,yaw:0,
-  spec:{width:maxX-minX,length:maxZ-minZ}
-}))
+// Close only the back of the outer shop rows. Split the perimeter at
+// the two actual exits. Separate wall segments allow driving back in.
+const perimeter=[]
+function fence(x,z,width,length){
+  perimeter.push({x,z,yaw:0,spec:{width,length}})
+}
+const l=bounds.minX-16,r=bounds.maxX+16,a=bounds.minZ-16,t=bounds.maxZ+16
+const [north,east]=exits
+fence(l,(a+t)/2,1,t-a+1)
+fence((l+r)/2,t,r-l+1,1)
+for(const [lo,hi] of [[l,north.x-north.halfWidth],[north.x+north.halfWidth,r]])
+  fence((lo+hi)/2,a,hi-lo,1)
+for(const [lo,hi] of [[a,east.z-east.halfWidth],[east.z+east.halfWidth,t]])
+  fence(r,(lo+hi)/2,1,hi-lo)
 function wallContact(car){
-  const {width,length}=car.spec
-  const c=Math.abs(Math.cos(car.yaw)),s=Math.abs(Math.sin(car.yaw))
-  const rx=(width*c+length*s)/2,rz=(width*s+length*c)/2
-  const dx=Math.max(0,car.x+rx-bounds.maxX)-Math.max(0,bounds.minX-car.x+rx)
-  const dz=Math.max(0,car.z+rz-bounds.maxZ)-Math.max(0,bounds.minZ-car.z+rz)
-  if(dx || dz){
-    const depth=Math.hypot(dx,dz)
-    return {nx:dx/depth,nz:dz/depth,depth}
-  }
-  for(let i=0;i<blocks.length;i++){
-    const b=blocks[i]
-    if(car.x+rx<=b.minX || car.x-rx>=b.maxX || car.z+rz<=b.minZ || car.z-rz>=b.maxZ)continue
-    const hit=contactOverlap(car,obstacles[i])
+  const {x,z}=car
+  if(x>l+5&&x<r-5&&z>a+5&&z<t-5&&z>bounds.minZ+5&&x<bounds.maxX-5)return null
+  for(const box of perimeter){
+    if(Math.abs(x-box.x)>box.spec.width/2+5||Math.abs(z-box.z)>box.spec.length/2+5)continue
+    const hit=contactOverlap(car,box)
     if(hit)return hit
   }
-  return null
+  return routeContact(car)
 }
-
-// Clip the whole arm against the lots. At a junction the camera itself
-// can be on pavement while the sightline passes through a corner building.
-function clipCamera({x,z},position){
-  const dx=position.x-x,dz=position.z-z,pad=.38
-  let t=1
-  if(dx)t=Math.min(t,((dx>0?bounds.maxX-pad:bounds.minX+pad)-x)/dx)
-  if(dz)t=Math.min(t,((dz>0?bounds.maxZ-pad:bounds.minZ+pad)-z)/dz)
-  for(const b of blocks){
-    const left=b.minX-pad,right=b.maxX+pad,top=b.minZ-pad,bottom=b.maxZ+pad
-    if(!dx && (x<left || x>right) || !dz && (z<top || z>bottom))continue
-    const enterX=dx?((dx>0?left:right)-x)/dx:-Infinity
-    const leaveX=dx?((dx>0?right:left)-x)/dx:Infinity
-    const enterZ=dz?((dz>0?top:bottom)-z)/dz:-Infinity
-    const leaveZ=dz?((dz>0?bottom:top)-z)/dz:Infinity
-    const enter=Math.max(enterX,enterZ)
-    if(enter>=0 && enter<=Math.min(t,leaveX,leaveZ))t=enter
-  }
-  position.x=x+dx*t
-  position.z=z+dz*t
-  return position
+function heightNear(x,z){
+  const road=locate(x,z)
+  return road.baseY+road.height
 }
 
 // There is no lap station in touring. The one sample is a spawn frame
 // for shared setup code. Maps and traffic use the entire graph above.
 const start={...spawn,s:0,nx:1,nz:0,halfWidth,left:halfWidth,right:halfWidth}
 export const city = {
-  id:'city',surface:'asphalt',spawn,nodes,roads,blocks,bounds,halfWidth,
-  locate,wallContact,clipCamera,barrierMaterial:()=>'concrete',
-  length:0,centerline:[start],sample:()=>start,heightNear:()=>0
+  id:'city',surface:'asphalt',spawn,nodes,roads,blocks,bounds,halfWidth,routes,ramps,
+  locate,wallContact,barrierMaterial:()=>'concrete',
+  length:0,centerline:[start],sample:()=>start,heightNear
 }

@@ -1,6 +1,9 @@
 import {city} from './city-layout.js'
+import {routeName} from './city-routes.js'
 import {navigationPath} from './tracks.js'
 import {signalised,green,stopLine} from './city-traffic.js'
+
+const approaches=[...city.roads,...city.ramps]
 
 // Only show the light for our actual approach. Looking along the axis at
 // a T must never pick a light on the other side of a solid block.
@@ -9,7 +12,7 @@ export function nextLight(car,time){
   if(Math.max(Math.abs(sx),Math.abs(sz))<.85)return null
   const axis=Math.abs(sx)>Math.abs(sz)?'x':'z',across=axis==='x'?'z':'x'
   const forward=(axis==='x'?sx:sz)>0
-  for(const {a,b} of city.roads){
+  for(const {a,b} of approaches){
     if(a[axis]===b[axis]||Math.abs(car[across]-a[across])>city.halfWidth)continue
     if(car[axis]<a[axis]||car[axis]>b[axis])continue
     const node=forward?b:a
@@ -20,14 +23,92 @@ export function nextLight(car,time){
   return null
 }
 
+// The overview uses world metres, with north along -Z. Only the driver's
+// arrow changes after the roads and labels have been built.
+function drawOverview(){
+  const routes=document.getElementById('cityRoutes'),labels=document.getElementById('cityLabels')
+  if(routes.childElementCount)return
+  const anchors={
+    'North Ramp':[265,-748],'East Ramp':[588,-156],
+    'Kōyō Circle':[-252,-997],'Minato Circle':[1230,42],
+    'Bay Expressway':[760,-1480,'#ffcf72'],'Shrine Coast':[725,-1040,'#69f2ff'],
+    'Maple Pass':[-542,-1110,'#ff9d86'],'Harbour Road':[1340,247,'#82efcb'],
+    'Harbour Drift Pier':[1150,590,'#82efcb']
+  }
+  const point=p=>Math.round(p.x)+','+Math.round(p.z)
+  document.getElementById('cityGrid').setAttribute('d',city.roads.map(({a,b})=>'M'+point(a)+'L'+point(b)).join(''))
+  for(const [name,[x,z,color='#eff5fd']] of Object.entries(anchors)){
+    const path=document.createElementNS(routes.namespaceURI,'path')
+    const lines=city.routes.filter(line=>line.name===name)
+    path.setAttribute('d',lines.map(line=>'M'+line.map(point).join('L')).join(''))
+    path.setAttribute('stroke',color)
+    routes.append(path)
+    const text=document.createElementNS(labels.namespaceURI,'text')
+    text.setAttribute('x',x)
+    text.setAttribute('y',z)
+    text.setAttribute('fill',color)
+    text.textContent=name
+    labels.append(text)
+  }
+}
+
+function cityOverview(){
+  const button=document.getElementById('cityMapButton'),panel=document.getElementById('cityOverview')
+  const close=document.getElementById('cityMapClose'),cursor=document.getElementById('cityCursor')
+  let controls
+  function dismiss(e){
+    if(e.type==='keydown'){
+      if(e.code!=='Escape')return
+      e.stopPropagation()
+      e.preventDefault()
+      show(false,true)
+    }else if(!button.contains(e.target)&&!panel.contains(e.target))show(false)
+  }
+  function show(open,keyboard){
+    controls?.abort()
+    if(open){
+      drawOverview()
+      // Listen only while open. Escape closes the map before it can
+      // trigger pause, and opening another HUD panel dismisses the map.
+      controls=new AbortController()
+      for(const event of ['keydown','pointerdown','focusin']){
+        document.addEventListener(event,dismiss,{signal:controls.signal})
+      }
+    }
+    panel.hidden=!open
+    button.setAttribute('aria-expanded',String(open))
+    if(keyboard)(open?close:button).focus({preventScroll:true})
+    else button.blur()
+  }
+  button.onclick=e=>show(panel.hidden,!e.detail)
+  close.onclick=e=>show(false,!e.detail)
+  button.onkeydown=close.onkeydown=e=>{
+    if(e.code==='Space'||e.code==='Enter'){
+      e.stopPropagation()
+      if(e.repeat)e.preventDefault()
+    }else if(e.code.startsWith('Arrow')||/^Key[WASD]$/.test(e.code))e.target.blur()
+  }
+  show(false)
+  return car=>{
+    if(!panel.hidden)cursor.setAttribute('transform',`translate(${car.x} ${car.z}) rotate(${-car.yaw*180/Math.PI})`)
+  }
+}
+
 export function cityHud(){
   const canvas=document.getElementById('cityMap'),c=canvas.getContext('2d')
   const trip=document.getElementById('trip'),signal=document.getElementById('nextSignal')
+  const district=document.getElementById('cityDistrict'),overview=cityOverview()
   const streets=navigationPath(city)
   const pointer=new Path2D('M0 -18 L13 13 L0 8 L-13 13 Z')
   const north=new Path2D('M0 -7 L5 5 L0 2 L-5 5 Z')
   const w=canvas.width,h=canvas.height
   return (car,traffic,metres)=>{
+    const road=routeName(car.x,car.z),place=road??'Hikari City'
+    if(district.textContent!==place){
+      district.textContent=place
+      district.classList.toggle('scenic',!!road)
+    }
+    overview(car)
     const light=nextLight(car,traffic.time)
     const text=(metres/1000).toFixed(2)+' km'
     if(trip.textContent!==text)trip.textContent=text

@@ -12,7 +12,7 @@ The garage pictures show the corresponding in-game models in their default finis
 
 The phone menu uses smaller copies: `models/phone/` and `previews/phone/`. [model/phone-cars.mjs](model/phone-cars.mjs) makes each model from the finished in-game car. It keeps the exterior only, simplifies it, resizes the textures to WebP and compresses the mesh. Each copy is an adaptation under the same terms as its source below and keeps the embedded author, source, license and changes. The GT-R’s unresolved rights apply to its copy too.
 
-Hikari City traffic reuses the existing exterior copies of the GT-R NISMO, Silvia S13 and Impreza WRX STI from `models/phone/`. The game varies their paint and brake lights at runtime. Their original credits, license terms and rights notices below apply to the traffic cars as well.
+Hikari City traffic reuses the existing exterior copies of the GT-R NISMO, Silvia S13 and Impreza WRX STI from `models/phone/`. The game animates their original wheels, varies the paint and controls their brake lights at runtime. Their original credits, license terms and rights notices below apply to the traffic cars as well.
 
 ## Supplied GT-R
 

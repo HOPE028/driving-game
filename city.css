@@ -5,8 +5,9 @@
 }
 #city svg{width:1.4em;height:1.4em;color:#7de5ee}
 #city:hover{background:#42d8ff24;border-color:#7de5ee}
-#hud:not(.touring) :is(#cityHud,#cityMap),#hud.touring :is(#lapHud,#tips,#mapbox .map,.distance){display:none}
+#hud:not(.touring) :is(#cityHud,#cityMapButton,#cityOverview),#hud.touring :is(#lapHud,#tips,#mapbox .map,.distance){display:none}
 #cityHud .lap{font-size:clamp(15px,1.25vw,22px);font-weight:700}
+#cityDistrict.scenic{font-size:clamp(13px,1.1vw,18px);letter-spacing:.01em;text-transform:none}
 #cityHud i{background:#69f2ff;box-shadow:.35em 0 #69f2ff}
 #trip{margin:4px 0 9px;font-weight:650;font-size:clamp(20px,1.8vw,36px);font-style:italic}
 #nextSignal{
@@ -15,10 +16,29 @@
 }
 #nextSignal::before{content:"";width:10px;height:10px;border-radius:50%;background:currentColor;color:#ff4e57;box-shadow:0 0 9px currentColor}
 #nextSignal[data-light=Green]::before{color:#41ffbe}
-#cityMap{
-  display:block;width:clamp(132px,min(17vw,27vh),275px);height:auto;
+#cityMapButton{
+  display:block;position:relative;width:clamp(132px,min(17vw,27vh),275px);padding:0;
   border-radius:9px;border:1px solid #ffffff52;background:#101e32da;box-shadow:0 4px 20px #0003;margin-bottom:8px
 }
+#cityMap{display:block;width:100%;height:auto;border-radius:inherit}
+#cityMapButton:hover,#cityMapButton[aria-expanded=true]{border-color:#69f2ff}
+#cityMapButton svg{
+  position:absolute;top:5px;left:5px;width:22px;height:22px;background:#0a1324de;
+  border-radius:5px;padding:4px;pointer-events:none
+}
+#cityOverview{
+  position:absolute;inset:0;margin:auto;z-index:2;pointer-events:auto;
+  width:min(92vw,calc(105dvh - 68px),680px);height:fit-content;background:#0b192bf5;
+  border:1px solid #91abc666;border-radius:12px;box-shadow:0 10px 44px #0008;text-shadow:none
+}
+.cityMapHeading{
+  display:flex;align-items:center;gap:14px;padding:2px 3px 2px 16px;border-bottom:1px solid #91abc633
+}
+.cityMapHeading strong{font-size:17px;font-style:italic}
+.cityMapHeading span{font-size:11px;font-weight:650;letter-spacing:.12em;text-transform:uppercase;color:#aabcce}
+#cityMapClose{width:42px;height:42px;margin-left:auto;border-radius:8px;outline-offset:-3px}
+#cityChart{display:block;width:100%;height:auto}
+#cityLabels{font-size:76px;font-weight:650}
 @media(max-width:1800px){
   #city{gap:7px;padding-inline:12px}
 }
@@ -49,23 +69,23 @@
 }
 @media(max-height:550px) and (orientation:landscape){
   #city{height:40px}
-  #cityMap{width:min(132px,35vh)}
+  #cityMapButton{width:min(132px,35vh)}
 }
 @media(max-width:550px) and (orientation:portrait){
   #cityHud{top:calc(var(--base) + 52px)}
-  #cityMap{width:min(33vw,132px)}
+  #cityMapButton{width:min(33vw,132px)}
 }
 /* Keep the cockpit's console and side mirror clear. Group the street map
    with the trip and signal while the grip meter stays by the tire readings. */
 #hud.touring.cockpit #mapbox{
   top:var(--base);display:flex;flex-direction:column;justify-content:space-between
 }
-#hud.touring.cockpit #cityMap{
+#hud.touring.cockpit #cityMapButton{
   margin-left:clamp(154px,13vw,220px);width:clamp(120px,min(13vw,19vh),210px)
 }
 @media(max-width:839px){
-  #hud.touring.cockpit #cityMap{margin:98px 0 0;width:min(27vw,25vh,132px)}
+  #hud.touring.cockpit #cityMapButton{margin:98px 0 0;width:min(27vw,25vh,132px)}
 }
 @media(max-width:550px) and (orientation:portrait){
-  #hud.touring.cockpit #cityMap{margin-top:150px}
+  #hud.touring.cockpit #cityMapButton{margin-top:150px}
 }

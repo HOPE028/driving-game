@@ -181,7 +181,7 @@ export function navigationTexture(spec){
   function route(track){
     id=track.id
     const info=track.roads?cityCourse:id===driftCourse.id?driftCourse:trackInfo(id)
-    const points=track.nodes??track.centerline
+    const points=track.routes?[...track.nodes,...track.routes.flat()]:track.centerline
     const xs=points.map(p=>-p.z),ys=points.map(p=>p.x)
     // Leave room for the full width of the drift pad and its driver marker.
     const pad=id===driftCourse.id?track.centerline[0].halfWidth:0

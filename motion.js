@@ -49,6 +49,7 @@ export class RideMotion {
 
     // Slide the camera along the wall instead of shortening the entire arm
     // on grazing angles. Spring back gently but enforce minimum clearance.
+    if (track.tour) return // The city clips against physical buildings, never curbs.
     this.insetX *= 1 - settle
     this.insetZ *= 1 - settle
     if (Math.abs(road.lateral + x * road.nx + z * road.nz) > road.barrier - 4) {
@@ -81,7 +82,7 @@ const formulaFields = [...vehicleFields,'frontSpinOffset','rearSpinOffset']
 const bodyFields = ['pitch','roll','heave']
 const viewFields = [...bodyFields,'jolt','followYaw','turn','glance','insetX','insetZ','speedBlend']
 const wheelFields = ['hub','travel','flex']
-const flightFields = ['clearance','gradeOffset']
+const flightFields = ['clearance','gradeOffset','crashPitch','crashRoll']
 const terrainFields = ['baseY','grade','nx','nz']
 export class RenderPose {
   constructor(car, ride = car.suspension) {

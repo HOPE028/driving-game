@@ -373,6 +373,13 @@ async function rigVehicle(model,spec,mirrorMap,cabinData,images,remote){
     pose(car,ride,track){
       const suspension=ride&&(car.suspension??ride)
       placeOnRoad(root,car,suspension?.frame,.003)
+      if(suspension?.crashPitch||suspension?.crashRoll){
+        // Both the hubs and cabin rotate around the same centre of mass.
+        root.position.y+=spec.cgHeight
+        root.rotation.x+=suspension.crashPitch
+        root.rotation.z+=suspension.crashRoll
+        root.translateY(-spec.cgHeight)
+      }
       for(let i=0;i<4;i++){
         const {hub,rest,rim,drop}=wheels[i]
         hub.position.y=rest+(suspension?suspension.hub[i]:0)-drop

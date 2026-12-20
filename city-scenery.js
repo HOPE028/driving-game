@@ -4,6 +4,9 @@ import {bindWeather} from './wet-weather.js'
 import {cullScenery} from './scenery-culling.js'
 import {city} from './city-layout.js'
 import {cityRoads} from './city-roads.js'
+import {CityProps} from './city-props.js'
+import {exits} from './city-routes.js'
+import {buildRoutes} from './city-route-art.js'
 import {blade,cityAtlas,floors,paving,poster,store,vending} from './city-art.js'
 
 const sides=[-1,1]
@@ -59,7 +62,11 @@ function streets(b){
       batch.quad(E,F,G,H,color,undefined,1.07)
       if(lo>.17)batch.quad(A,B,C,D,color,undefined,.34)
     }
-    return {at,box,wall,strip}
+    function fixture(kind,u,d,w,depth,h,batches,draw){
+      const [cx,,cz]=at(u,0,d)
+      b.solids.fixture(kind,cx,cz,rx?w:depth,rx?depth:w,h,batches,draw)
+    }
+    return {at,box,wall,strip,fixture}
   }
   return frame
 }
@@ -67,9 +74,12 @@ function streets(b){
 function plant(b,x,z,h,type){
   const r=h*.42,u=.25*type
   const uv=[u+.004,.004,u+.246,.994]
-  for(const [a,c] of [[r,r*.22],[-r*.22,r]]){
-    b.trees.quad([x-a,.15,z-c],[x+a,.15,z+c],[x+a,h,z+c],[x-a,h,z-c],0xfff3dc,uv,1.1)
-  }
+  const trunk=h*.045
+  b.solids.fixture('tree',x,z,trunk,trunk,h,[b.trees],()=>{
+    for(const [a,c] of [[r,r*.22],[-r*.22,r]]){
+      b.trees.quad([x-a,.15,z-c],[x+a,.15,z+c],[x+a,h,z+c],[x-a,h,z-c],0xfff3dc,uv,1.1)
+    }
+  })
 }
 
 function shopfront(b,p,u,d,w,id,shadow,max){
@@ -95,15 +105,19 @@ function shopfront(b,p,u,d,w,id,shadow,max){
   }
   if(id===3||id===6){
     for(const x of [l+1.1,r-1.1]){
-      box(x,.45,d-1.04,1.38,.6,.78,0xad7958)
-      box(x,.86,d-1.04,1.51,.48,.95,0x526d31)
-      if(max)for(const i of [-.55,-.14,.25,.54]){
-        box(x+i,1.14-Math.abs(i)*.16,d-1,.33,.19,.66,i<0?0xf6c054:0xe17067,b.relief)
-      }
+      p.fixture('planter',x,d-1.04,1.51,.95,1.15,[b.props,b.relief],()=>{
+        box(x,.45,d-1.04,1.38,.6,.78,0xad7958)
+        box(x,.86,d-1.04,1.51,.48,.95,0x526d31)
+        if(max)for(const i of [-.55,-.14,.25,.54]){
+          box(x+i,1.14-Math.abs(i)*.16,d-1,.33,.19,.66,i<0?0xf6c054:0xe17067,b.relief)
+        }
+      })
     }
   }else if(id===7||id===0){
-    box(l+.92,1.16,d-.42,1,2,.8,0xb92026)
-    wall(b.city,l+.92,1.16,d-.83,1,2,vending)
+    p.fixture('vending',l+.92,d-.42,1,.8,2.16,[b.props,b.city],()=>{
+      box(l+.92,1.16,d-.42,1,2,.8,0xb92026)
+      wall(b.city,l+.92,1.16,d-.83,1,2,vending)
+    })
   }
 }
 
@@ -113,6 +127,7 @@ function building(b,p,u,d,w,depth,count,kind,shops,max,random,shadow,address){
   const l=u-w/2,r=u+w/2,end=d+depth
   const [cx,,cz]=at(u,0,d+depth/2),[x,,z]=at(l,0,d)
   const width=2*Math.abs(cx-x),length=2*Math.abs(cz-z)
+  b.solids.addBox(cx,cz,width,length,h)
   shadow.cast(cx,cz,width,length,h)
   b.occluders.push({x:cx,y:h/2,z:cz,nx:1,nz:0,w:width/2,h:h/2,d:length/2})
   const tone=.87+random()*.17
@@ -168,6 +183,13 @@ const arcadeEast=[[5,2,0],[1,5,3],[6,6,2],[4,0,13],[2,4,14],[0,1,7],[3,7,5]]
 
 function boulevard(b,frame,shadow,max){
   const random=randomSequence(6189)
+  // Shadow sampling only needs the horizontal paving faces in the atlas.
+  // Index the existing vertices and leave the shop walls out of the grid.
+  const walk={pos:b.city.pos,idx:[]}
+  function sidewalk(p,w,d,offset=0){
+    p.strip(b.city,0,offset,w,d,.15,0xffffff,paving(w,d))
+    walk.idx.push(...b.city.idx.slice(-6))
+  }
   function street(x,z,rx,rz,length,inset,downtown,park){
     const p=frame(x,z,rx,rz)
     const {at,box,strip,wall}=p
@@ -191,42 +213,49 @@ function boulevard(b,frame,shadow,max){
     }
     const n=Math.max(2,Math.round(length/32))
     for(let i=0;i<n;i++){
-      const u=length*((i+.5)/n-.5)
-      box(u,3.84,.66,.14,7.5,.14,0x545a62)
-      box(u,7.54,-.36,.13,.13,2.16,steel)
-      box(u,7.49,-1.44,.43,.22,1.03,steel)
-      box(u,7.36,-1.44,.39,.05,.97,0xffedb3)
+      // Keep the path between the shrine gates clear on odd-length rows.
+      const u=park&&rz&&2*i+1===n?13:length*((i+.5)/n-.5)
+      p.fixture('lamp',u,.66,.18,.18,7.6,[b.props],()=>{
+        box(u,3.84,.66,.14,7.5,.14,0x545a62)
+        box(u,7.54,-.36,.13,.13,2.16,steel)
+        box(u,7.49,-1.44,.43,.22,1.03,steel)
+        box(u,7.36,-1.44,.39,.05,.97,0xffedb3)
+      })
       if(!downtown||i%2===0){
         const [tx,,tz]=at(u+5,0,1.1)
         strip(b.props,u+5,1.1,1.7,1.44,.154,0x544d3e)
         plant(b,tx,tz,5.4+random()*2.2,2+(i%2))
       }
-      if(!downtown&&max){
+      // Suspend the utility cables on brackets attached to the shops.
+      // Knocking down a freestanding lamp never leaves a cable floating.
+      if(!downtown&&!park&&max){
         const gap=length/n
-        box(u,8.39,.66,.14,1.9,.14,steel,b.relief)
+        box(u,8.18,4.89,.12,.14,3.26,steel,b.relief)
+        box(u,8.55,3.36,.085,.88,.085,dark,b.relief)
         if(i>0)for(const high of [8.25,8.96]){
-          const cable=t=>at(u-gap*t,high-2.24*t*(1-t),.66)
+          const cable=t=>at(u-gap*t,high-2.24*t*(1-t),3.36)
           for(let j=0;j<6;j++){
             const a=cable(j/6),c=cable((j+1)/6)
             b.relief.quad(a,c,[c[0],c[1]+.036,c[2]],[a[0],a[1]+.036,a[2]],dark)
           }
         }
       }
-      if(max||i%2===0){
+      if(i%2===0){
         const off=u-5.7
-        for(const k of [-3,0,3])box(off+k,.58,.43,.08,.88,.08,0xe2e2d7,b.relief)
-        for(const h of [.56,.95])box(off,h,.43,6,.067,.072,0xe4e5dc,b.relief)
+        p.fixture('rail',off,.43,6.08,.08,1.02,[b.relief],()=>{
+          for(const k of [-3,0,3])box(off+k,.58,.43,.08,.88,.08,0xe2e2d7,b.relief)
+          for(const h of [.56,.95])box(off,h,.43,6,.067,.072,0xe4e5dc,b.relief)
+        })
       }
     }
   }
-  function lot(block,i){
-    const {minX:l,maxX:r,minZ:a,maxZ:t}=block
+  function lot(block){
+    const {minX:l,maxX:r,minZ:a,maxZ:t,park}=block
     const w=r-l,d=t-a,x=(l+r)*.5,z=(a+t)*.5
     const p=frame(x,z,1,0)
     const central=Math.abs(x)<260&&Math.abs(z)<270
     const lookout=l===-147&&a===-365
-    const park=i===0||i===6||lookout
-    p.strip(b.city,0,0,w,d,.15,0xffffff,paving(w,d))
+    sidewalk(p,w,d)
     street(x,t,1,0,w,4.4,central,park)
     street(x,a,-1,0,w,4.4,central,park)
     street(l,z,0,1,d,22.4,central,park)
@@ -242,6 +271,8 @@ function boulevard(b,frame,shadow,max){
       else for(const side of sides){
         const gate=frame(x+side*(w/2-6),z,0,-side)
         for(const k of sides){
+          const [gx,,gz]=gate.at(k*3,0,0)
+          b.solids.addBox(gx,gz,.87,.87,7.8)
           gate.box(k*3,3.9,0,.7,7.8,.7,vermilion)
           gate.box(k*3,.58,0,.87,1.16,.87,dark)
         }
@@ -257,17 +288,27 @@ function boulevard(b,frame,shadow,max){
     }
   }
   city.blocks.forEach(lot)
-  // Continuous curb and a row of real frontages frame the outer avenues.
+  // Split both the pavement and frontages at the expressway entrances.
   const {minX:l,maxX:r,minZ:a,maxZ:t}=city.bounds
   for(const [x,z,rx,rz,length] of [[(l+r)/2,t,-1,0,r-l],[(l+r)/2,a,1,0,r-l],[l,(a+t)/2,0,-1,t-a],[r,(a+t)/2,0,1,t-a]]){
-    const count=Math.ceil(length/145)
-    for(let i=0;i<count;i++){
-      const u=((i+.5)/count-.5)*length
-      const p=frame(x+rx*u,z+rz*u,rx,rz)
-      p.strip(b.city,0,17,length/count,34,.15,0xffffff,paving(length/count,34))
-      street(x+rx*u,z+rz*u,rx,rz,length/count,0,false,false)
+    const cuts=[-length/2,length/2]
+    for(const exit of exits){
+      if(exit.dx!==rz||exit.dz!==-rx)continue
+      const u=rx*(exit.x-x)+rz*(exit.z-z)
+      cuts.push(u-exit.halfWidth,u+exit.halfWidth)
+    }
+    cuts.sort((a,b)=>a-b)
+    for(let j=0;j<cuts.length;j+=2){
+      const span=cuts[j+1]-cuts[j],count=Math.ceil(span/145),w=span/count
+      for(let i=0;i<count;i++){
+        const u=cuts[j]+(i+.5)*w
+        const p=frame(x+rx*u,z+rz*u,rx,rz)
+        sidewalk(p,w,34,17)
+        street(x+rx*u,z+rz*u,rx,rz,w,0,false,false)
+      }
     }
   }
+  return walk
 }
 
 function tower(b,p){
@@ -281,6 +322,10 @@ function tower(b,p){
     }
   }
   const radii=[18,13,9,7,5,4.7,4.5,4.1,3.6,3,2.5,2,1.6,1.3]
+  for(const i of sides)for(const j of sides){
+    const [x,,z]=at(i*17,0,j*17)
+    b.solids.addBox(x,z,2.42,2.42,7)
+  }
   for(let i=1;i<radii.length;i++){
     const r=radii[i-1],s=radii[i],y=i*10,c=i%5===0?ivory:vermilion
     for(const k of sides){
@@ -324,6 +369,7 @@ function shadeStreets(meshes,shadow){
       `+shader.fragmentShader.replace('#include <opaque_fragment>',`
         vec2 groundUv=vec2(.5)+cityPoint.xz*vec2(1.,-1.)/1600.;
         float cover=1.-texture2D(blockShadow,groundUv).r;
+        cover*=1.-step(800.,max(abs(cityPoint.x),abs(cityPoint.z)));
         float strength=(1.-wetSky*.97)*(1.-smoothstep(.2,7.,cityPoint.y));
         outgoingLight*=mix(vec3(1.22,1.12,1.),vec3(.53,.66,.89),cover*strength);
         #include <opaque_fragment>
@@ -343,12 +389,14 @@ export function cityScenery(root,max,scene){
     relief:new Batch('City · street furniture'),
     city:cityAtlas(max),
     trees:new Batch('City · street trees',treesTexture(),{alphaTest:.34}),
-    occluders:[]
+    occluders:[],solids:new CityProps()
   }
   const frame=streets(b),shadow=cityShadows(max)
   const lights=cityRoads(b,frame)
-  boulevard(b,frame,shadow,max)
-  const shadowGround=createShadowGround(b),meshes={}
+  const walk=boulevard(b,frame,shadow,max)
+  buildRoutes(b,frame,max)
+  b.solids.tag()
+  const shadowGround=createShadowGround({...b,grass:walk}),meshes={}
   for(const [key,batch] of Object.entries(b)){
     if(batch instanceof Batch)meshes[key]=batch.finish(root,true,key==='relief'?120:175)
   }
@@ -359,6 +407,7 @@ export function cityScenery(root,max,scene){
     shareColors(mesh)
     localIndices(mesh)
   }
+  b.solids.bind(meshes)
   const removeCulling=cullScenery(scene,Object.values(meshes))
   const ranges=[]
   for(const [key,mesh] of Object.entries(meshes)){
@@ -372,7 +421,7 @@ export function cityScenery(root,max,scene){
     image?.traverse(tile=>add(tile,near?90:200))
   }
   let lastX=Infinity,lastZ=Infinity
-  return {...weather,shadowGround,occluders:b.occluders,
+  return {...weather,shadowGround,occluders:b.occluders,props:b.solids,
     setWet(rain){
       shade.wet.value=rain?1:0
       weather.setWet(rain)

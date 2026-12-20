@@ -35,8 +35,8 @@ export async function loadCity(){
     const root=new T.Group()
     root.name='Hikari City'
     scene.add(root)
-    const tour=new CityTour(models.map(model=>model.spec))
     const streets=cityScenery(root,max,scene)
+    const tour=new CityTour(models.map(model=>model.spec),streets.props)
     const hud=cityHud()
     const prior=scene.onBeforeRender
     let prepare,blend=1,detail,economy
@@ -46,6 +46,7 @@ export async function loadCity(){
     }
     return {...city,tour,mapDetail:max?'max':'performance',sunDirection:sunDirection(id),
       shadowGround:streets.shadowGround,occluders:streets.occluders,
+      clipCamera:(car,eye)=>streets.props.clipCamera(car,eye),
       setWet:streets.setWet,economy:streets.economy,setRearLights:streets.setRearLights,
       updateCity(car,fraction,tier,low){
         prepare??=trafficView(root,models,tour.traffic)
@@ -53,6 +54,10 @@ export async function loadCity(){
         detail=tier
         economy=low
         streets.update(tour.traffic.time,car.x,car.z)
+        if(scene.fog){
+          const coast=Math.max(0,Math.min(1,Math.max(-car.z-595,car.x-510)/250))
+          scene.fog.density=car.wetness?.0057-.0021*coast:.0039-.00175*coast
+        }
       },
       updateHud(car,trip){hud(car,tour.traffic,trip)},
       dispose(){

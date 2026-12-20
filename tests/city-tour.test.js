@@ -43,7 +43,7 @@ test('touring stays untimed while parked, moving, reversing and resetting',()=>{
   assert.equal(trial.countdown,3)
 })
 
-test('a traffic impact slows the player and holds the other driver, with optional damage',()=>{
+test('a traffic impact transfers momentum and lets the other car roll away, with optional damage',()=>{
   for(const enabled of [false,true]){
     const trial=drive(),{car,track}=trial
     trial.onLapStart=trial.onLapFinish=()=>assert.fail('Touring opened a timed lap')
@@ -54,8 +54,11 @@ test('a traffic impact slows the player and holds the other driver, with optiona
     car.speed=car.forwardSpeed=24
     trial.step({})
     assert.ok(car.speed<23)
-    assert.equal(other.speed,0)
-    assert.ok(other.braking&&other.hold>0)
+    assert.ok(other.speed>other.cruise&&car.speed>0)
+    assert.ok(other.braking&&other.loose&&!other.lane)
+    const {z,wheelAngle}=other
+    for(let i=0;i<.5/stepSize;i++)trial.step({})
+    assert.ok(other.z<z-5&&other.wheelAngle<wheelAngle)
     assert.equal(car.damage>0,enabled)
     assert.equal(trial.worldInvalidReason,null)
     assert.equal(trial.records,undefined)
@@ -86,6 +89,20 @@ test('dashboard street strokes stay disconnected across solid blocks',t=>{
   }
   t.after(()=>{if(saved)globalThis.Path2D=saved;else delete globalThis.Path2D})
   const route=navigationPath(city,p=>[-p.z,p.x])
-  assert.deepEqual(route.points,city.roads.flatMap(({a,b})=>[['M',-a.z,a.x],['L',-b.z,b.x]]))
+  const grid=city.roads.flatMap(({a,b})=>[['M',-a.z,a.x],['L',-b.z,b.x]])
+  const coast=city.routes.flatMap(line=>line.map(({x,z},i)=>[i?'L':'M',-z,x]))
+  assert.deepEqual(route.points,[...grid,...coast])
   assert.deepEqual(navigationPath(layoutFor('monaco')).points.at(-1),['Z'])
+})
+
+test('both ramp approaches show a city light only while driving into the junction',()=>{
+  for(const [x,z,yaw,axis] of [[2,-764,Math.PI,'z'],[685,-82,Math.PI/2,'x']]){
+    for(const time of [0,13,16,27]){
+      const light=nextLight({x,z,yaw,spec},time)
+      assert.equal(light.node.x,axis==='z'?0:612)
+      assert.equal(light.node.z,axis==='z'?-697:-84)
+      assert.equal(light.green,green(light.node,axis,time))
+      assert.equal(nextLight({x,z,yaw:yaw+Math.PI,spec},time),null)
+    }
+  }
 })

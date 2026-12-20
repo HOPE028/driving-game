@@ -73,7 +73,7 @@ export function drivingCamera(camera,angle,car,ride,root,look,track){
     const insetWeight=follow**4
     let x=Math.sin(heading)*distance-ride.insetX*insetWeight
     let z=Math.cos(heading)*distance-ride.insetZ*insetWeight
-    if(yaw){
+    if(yaw&&!track?.tour){
       const end=track.locate(car.x+x,car.z+z,road?.index,true)
       const inset=Math.sign(end.lateral)*Math.max(0,Math.abs(end.lateral)-end.barrier+.38)
       x-=end.nx*inset

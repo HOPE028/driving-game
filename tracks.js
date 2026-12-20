@@ -23,6 +23,10 @@ export function navigationPath(track,project=p=>[p.x,p.z]){
       path.moveTo(...project(a))
       path.lineTo(...project(b))
     }
+    for(const line of track.routes??[]){
+      path.moveTo(...project(line[0]))
+      for(let i=1;i<line.length;i++)path.lineTo(...project(line[i]))
+    }
   }else{
     for(const p of track.centerline)path.lineTo(...project(p))
     path.closePath()

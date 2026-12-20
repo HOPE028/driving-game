@@ -1,28 +1,88 @@
 import {CityTraffic} from './city-traffic.js'
-import {applyContactDamage,resolveContact} from './vehicle-contact.js'
+import {applyContactDamage} from './vehicle-contact.js'
+import {collide,hull,settle,speedAfterImpact,vehicleHit} from './city-impact.js'
 
-// Ambient drivers follow their lanes. Resolve the player's impulse against
-// the other car's real mass and footprint, then keep it stopped on its path.
+// Once dislodged, a traffic car travels independently of its lane. Keep
+// its braking and lateral tire drag on the ground until it comes to rest.
+function coast(car,dt,wet){
+  const s=Math.sin(car.yaw),c=Math.cos(car.yaw)
+  if(!car.overturned&&car.bottomY-car.groundY<.01){
+    const skid=car.vx*c-car.vz*s
+    const traction=wet?.7:1
+    const friction=Math.max(0,1-4.9*traction*dt/Math.max(.01,car.speed))
+    const scrub=Math.sign(skid)*Math.min(Math.abs(skid),3*traction*dt)
+    car.vx=(car.vx-c*scrub)*friction
+    car.vz=(car.vz+s*scrub)*friction
+    car.yawRate*=Math.exp(-1.55*traction*dt)
+    car.steering*=Math.exp(-4*dt)
+  }
+  car.x+=car.vx*dt
+  car.z+=car.vz*dt
+  car.yaw+=car.yawRate*dt
+  speedAfterImpact(car)
+  car.wheelAngle-=car.forwardSpeed*dt/car.spec.wheelRadius
+}
+
 export class CityTour {
-  constructor(specs){
+  constructor(specs,props){
     this.specs=specs
+    this.props=props
   }
   reset(){
-    this.traffic=new CityTraffic(this.specs)
+    this.traffic=new CityTraffic(this.specs,true)
     this.cooldown=new WeakMap()
+    this.props?.reset()
+  }
+  obstacles(car,trial){
+    for(let i=0;i<4;i++){
+      const shape=hull(car)
+      const hit=this.props?.contact(shape)??trial.track.wallContact(shape)
+      if(!hit)break
+      const {vx,vz}=car
+      const result=collide(car,null,hit,this.props)
+      if(car!==trial.car||result.closing<.2)continue
+      const s=Math.sin(car.yaw),c=Math.cos(car.yaw)
+      const dx=result.x-car.x,dz=result.z-car.z
+      const speed=Math.hypot(vx-car.vx,vz-car.vz)
+      const material=hit.object?.kind==='tree'?'padding':result.breaks?'rail':'concrete'
+      trial.impact(dx*c-dz*s,dx*s+dz*c,speed,material,result.slide,{
+        nx:hit.nx*c-hit.nz*s,nz:hit.nx*s+hit.nz*c,slide:result.signedSlide,wall:true})
+    }
   }
   step(dt,trial){
-    const {car}=trial,{traffic}=this
+    const {car,track}=trial,{traffic}=this
+    this.props?.step(dt)
     traffic.step(dt,car)
-    for(const other of traffic.cars){
-      if(Math.abs(car.x-other.x)>7||Math.abs(car.z-other.z)>7)continue
-      const {vx,vz}=car
-      const hit=resolveContact(car,{x:other.x,z:other.z,yaw:other.yaw,
-        vx:other.vx,vz:other.vz,yawRate:other.yawRate,spec:other.spec})
-      if(!hit)continue
-      traffic.stop(other)
-      if(traffic.time<(this.cooldown.get(other)??0))continue
-      if(applyContactDamage(trial,hit,vx,vz))this.cooldown.set(other,traffic.time+.4)
+    for(const other of traffic.loose){
+      coast(other,dt,car.wetness)
+      traffic.recycle(other,car)
     }
+    const road=track.locate(car.x,car.z)
+    car.groundY=road.baseY+road.height
+    car.bottomY=car.groundY+Math.max(0,(car.body?.bottom??-car.spec.cgHeight)+car.spec.cgHeight+(car.body?.y??0))
+    for(const other of traffic.cars){
+      const hit=vehicleHit(car,other)
+      if(!hit)continue
+      traffic.dislodge(other)
+      const {vx,vz}=car
+      const impact=collide(car,other,hit)
+      if(traffic.time<(this.cooldown.get(other)??0))continue
+      if(applyContactDamage(trial,impact,vx,vz))this.cooldown.set(other,traffic.time+.35)
+    }
+    // Include newly dislodged cars in this very tick, so a line of
+    // stationary cars can transmit a shunt through the entire queue.
+    for(const a of traffic.loose){
+      for(const b of traffic.cars){
+        if(a===b||b.loose&&a.index>b.index)continue
+        const hit=vehicleHit(a,b)
+        if(!hit)continue
+        traffic.dislodge(b)
+        collide(a,b,hit)
+      }
+      this.obstacles(a,trial)
+      settle(a,track.locate(a.x,a.z),dt)
+    }
+    this.obstacles(car,trial)
+    settle(car,track.locate(car.x,car.z),dt)
   }
 }

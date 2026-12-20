@@ -104,6 +104,7 @@ export class Suspension {
     this.vertical = 0
     this.airborne = false
     this.clearance = this.gradeOffset = this.vy = 0
+    this.crashPitch = this.crashRoll = 0
   }
 
   // Wheels, chassis and mounted cameras move as one in flight. Keep the

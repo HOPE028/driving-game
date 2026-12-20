@@ -8,7 +8,8 @@ function clearSpot({car,track,touring},pose){
   const {width,length}=car.spec
   if(touring){
     const test={...pose,spec:{width:width+1.2,length:length+2}}
-    return !track.wallContact(test)&&!track.tour?.traffic.cars.some(other=>contactOverlap(test,other))
+    return !track.wallContact(test)&&!track.tour?.props?.contact(test)&&
+      !track.tour?.traffic.cars.some(other=>contactOverlap(test,other))
   }
   const road=track.locate(pose.x,pose.z)
   return road.halfWidth-Math.abs(road.lateral)>Math.hypot(width,length)/2+1
@@ -32,6 +33,21 @@ function cityLane(trial){
         const cost=Math.hypot(pose.x-x,pose.z-z)+6*(1-Math.cos(yaw-car.yaw))
         if(cost<score&&clearSpot(trial,pose)){best=pose;score=cost}
       }
+    }
+  }
+  // When the approach is occupied or the car rolled a long way, look
+  // along the same deck. Map polylines also cover the circular turnarounds.
+  for(const line of track.routes??[])for(let i=1;i<line.length;i++){
+    const a=line[i-1],b=line[i]
+    if(Math.abs(a.x-x)>40||Math.abs(a.z-z)>40)continue
+    const dx=b.x-a.x,dz=b.z-a.z,length=Math.hypot(dx,dz)
+    if(length<.01)continue
+    const nx=-dz/length,nz=dx/length
+    for(const side of [-1,1]){
+      const yaw=Math.atan2(nz*side,-nx*side)
+      const pose={x:a.x+2*side*nx,z:a.z+2*side*nz,yaw}
+      const cost=Math.hypot(pose.x-x,pose.z-z)+6*(1-Math.cos(yaw-car.yaw))
+      if(cost<score&&clearSpot(trial,pose)){best=pose;score=cost}
     }
   }
   return best

@@ -386,9 +386,15 @@ export class TimeTrial {
     // Walls, tire samples and timing all see the contact-corrected pose.
     const c=this.car,prev=this.road,L=this.track.length
     let r=this.road=this.track.locate(c.x,c.z,prev.index)
+    if(this.touring){
+      // CityTour has already resolved the vehicle, building and rail
+      // contacts together. A change of surface is not a collision.
+      this.sampleTires(stepSize)
+      c.suspension.step(stepSize,c)
+      this.distance+=c.speed*stepSize
+      return
+    }
     const side=r.lateral<0?-1:1
-    // City blocks have corners and open junctions. The closest curb to
-    // the centre of the car need not be the one its bumper touched.
     const contact=this.track.wallContact?.(c)
     const wx=contact?.nx??r.wallNx??side*r.nx,wz=contact?.nz??r.wallNz??side*r.nz
     const norm=Math.hypot(wx,wz),nx=wx/norm,nz=wz/norm
@@ -431,10 +437,6 @@ export class TimeTrial {
     // corrected pose, including the first frame after touching a barrier.
     this.sampleTires(stepSize)
     c.suspension.step(stepSize,c)
-    if(this.touring){
-      this.distance+=c.speed*stepSize
-      return
-    }
     if(this.drift){
       this.drift.step(c,r,overlap>0)
       // Free practice has no finish line. Bound replay memory to two

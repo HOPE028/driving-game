@@ -1516,7 +1516,8 @@ function hud(now){
   const slide=t.drift?'':'Drift  '+Math.round(Math.abs(c.driftAngle)*180/Math.PI)+'°'
   const warning=t.multiplayer&&t.wrong&&!t.raceInvalid&&t.backtrack>=5
     ? 'Wrong way · Invalid in '+Math.ceil(t.wrongWayLimit-t.backtrack)+' m':'Wrong way'
-  label('status',t.raceInvalid?'Race invalid · Wrong way':t.wrong?warning:c.drifting?slide:c.handbrake>.5?'Handbrake':t.invalidReason==='Wrong way'?'Lap invalid · Wrong way':skid)
+  const tipped=t.touring&&c.overturned&&c.speed<2
+  label('status',tipped?'Overturned · R to reset':t.raceInvalid?'Race invalid · Wrong way':t.wrong?warning:c.drifting?slide:c.handbrake>.5?'Handbrake':t.invalidReason==='Wrong way'?'Lap invalid · Wrong way':skid)
   if(showUntil&&now>showUntil)notify('')
   driver.setAttribute('cx',-c.z);driver.setAttribute('cy',c.x)
   const hints=phone.owned||t.countdown===null||t.countdown<=-4?'off':t.countdown>0?'ready':'driving'

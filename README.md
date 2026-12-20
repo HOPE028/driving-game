@@ -60,9 +60,16 @@ Every Max venue uses Monaco’s lighting, vehicle reflections and camera effects
 
 For a wet-weather comparison, start an AI race on [Monaco](CREDITS.md#monaco-textures). Watch each car's spray clear in the tunnel and the field's reflections return in the puddles at the exit. Listen for the stands as you pass the pits and the engine echo under the hotel. Adjust the crowd with the rain and wind slider and the tunnel echo with the engine slider.
 
-**City tour.** Choose **City tour** in the garage or on the phone wheel for an untimed drive through Hikari City. Keep left, turn at any junction and watch for oncoming cars. The map rotates with your heading. The colored indicator shows the light ahead and the distance from your front bumper to the stop line. Traffic queues on red and turns or continues on green. The trip meter counts distance in either direction. There are no laps, ghosts, leaderboards or replays in this mode.
+**City tour.** Choose **City tour** in the garage or on the phone wheel for an untimed drive through Hikari City. Keep left and watch for oncoming cars. Traffic queues on red and turns or continues on green. The colored indicator shows the light ahead and the distance from your front bumper to the stop line. The trip meter counts distance in either direction. There are no laps, ghosts, leaderboards or replays in this mode.
 
-Choose weather and map detail before setting off. **Max Max Max** adds finer storefronts, building trim and overhead wires. **Rival car detail** adjusts how far away traffic is visible. Press **Esc** to pause. With Crash simulator off, **R** restarts at the first avenue. **Back to garage** restores your racing circuit.
+Click or tap the rotating minimap to see the whole route with north at the top. Your red arrow keeps moving while the map is open. From the starting avenue you can take either of two routes out of town.
+
+- **Straight ahead** leads to Kōyō Circle. Go clockwise around the pagoda and take the uphill road to the Maple Pass turnaround, cross Minato Bridge on the Bay Expressway or wind past the torii gates on Shrine Coast.
+- **Right at the first lights** leads to Minato Circle. Take Harbour Road south to the open drift pier and use the handbrake to start a slide. The expressway and Shrine Coast both connect the two circles.
+
+Each wheel can climb the raised sidewalks. Watch for streetlights and railings that can break away, and solid buildings beyond them. A hard impact can send cars sliding into traffic or roll them onto their side or roof. With Crash simulator off, **R** resets the car, trip, traffic and street furniture. With it on, **R** repairs your car at a nearby clear spot and keeps the trip and city running.
+
+Choose weather and map detail before setting off. **Max Max Max** adds finer storefronts, building trim, bridge lights and overhead wires. **Rival car detail** adjusts how far away traffic is visible. Press **Esc** to close the overview or pause. **Back to garage** restores your racing circuit.
 
 **Drift mode.** Choose **Drift** in the garage to start on the 168 m donut pad at Kirisame Hills. The fictional 3.333 km loop has 19 bends and four climbs and descents. Follow the yellow arrows through either gate and use the striped inside boxes to aim for each apex. You can turn around freely. Returning to the garage restores your selected racing circuit.
 

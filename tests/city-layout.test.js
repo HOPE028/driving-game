@@ -42,9 +42,9 @@ test('the spawn and all four lanes on every street are clear for the largest car
   }
 })
 
-test('the drawn road network fills exactly the space between solid blocks',()=>{
+test('the drawn road network fills exactly the space between raised pavements',()=>{
   const {minX,minZ,maxX,maxZ}=city.bounds
-  for(let x=minX-3;x<maxX+8;x+=13)for(let z=minZ-4;z<maxZ+8;z+=11){
+  for(let x=minX+1;x<maxX;x+=13)for(let z=minZ+1;z<maxZ;z+=11){
     const onStreet=city.roads.some(({a,b})=>
       x>=a.x-city.halfWidth && x<=b.x+city.halfWidth &&
       z>=a.z-city.halfWidth && z<=b.z+city.halfWidth)
@@ -54,35 +54,35 @@ test('the drawn road network fills exactly the space between solid blocks',()=>{
   }
 })
 
-test('curbs, corner impacts and the outer perimeter resolve to a clear footprint',()=>{
-  for(const {x,z,yaw} of [
-    {x:7.2,z:0,yaw:0}, {x:-7.2,z:0,yaw:0},
-    {x:6.2,z:-77.8,yaw:-3*Math.PI/4},
-    {x:city.bounds.maxX-.5,z:city.bounds.minZ+1,yaw:0}
-  ]){
-    const car={x,z,yaw,spec:truck}
+test('curbs are traversable and lead to raised paving and park grass',()=>{
+  for(const sign of [-1,1]){
+    for(const x of [7.2,8,8.2,10,11.6]){
+      assert.equal(city.wallContact({x:x*sign,z:0,yaw:0,spec:truck}),null)
+    }
+    const curb=city.locate(sign*8,0),path=city.locate(sign*9,0)
+    assert.equal(curb.surface,'kerb')
+    assert.ok(curb.height>0&&curb.height<.15)
+    assert.equal(path.surface,'paving')
+    near(city.heightNear(sign*9,0),.15)
+    assert.ok(path.grip<1)
+  }
+  const park=city.blocks.find(b=>b.park)
+  assert.equal(city.locate(park.minX+8,park.minZ+9).surface,'grass')
+})
+
+test('the outside perimeter remains solid beyond the sidewalk, except at both ramp mouths',()=>{
+  const {minX,minZ,maxX,maxZ}=city.bounds
+  for(const [x,z] of [[minX-15,0],[maxX+15,0],[100,minZ-15],[100,maxZ+15]]){
+    const car={x,z,yaw:0,spec:truck}
     const {nx,nz,depth}=city.wallContact(car)
     assert.ok(depth>0)
     near(Math.hypot(nx,nz),1)
     car.x-=nx*(depth+1e-6)
     car.z-=nz*(depth+1e-6)
     assert.equal(city.wallContact(car),null)
-    car.x+=nx*2e-6
-    car.z+=nz*2e-6
-    assert.ok(city.wallContact(car))
   }
-})
-
-test('chase camera checks the whole sightline across corners and along straight walls',()=>{
-  const car={x:6,z:-72},eye={x:12,z:-78,y:2}
-  assert.ok(clearance(city.locate(eye.x,eye.z))>0)
-  city.clipCamera(car,eye)
-  near(eye.x,7.62)
-  near(eye.z,-73.62)
-  assert.equal(eye.y,2)
-  near(city.clipCamera(city.spawn,{x:-9,z:0}).x,-7.62)
-  const clear={x:0,z:-85}
-  assert.deepEqual(city.clipCamera({x:0,z:-79},{...clear}),clear)
-  const edge=city.bounds.maxX
-  near(city.clipCamera({x:edge-2,z:0},{x:edge+3,z:0}).x,edge-.38)
+  for(const d of [-.05,0,.05,15,16,17])for(const [x,z] of [[0,minZ-d],[maxX+d,-84]]){
+    near(city.heightNear(x,z),0)
+    assert.equal(city.wallContact({x,z,yaw:0,spec:truck}),null)
+  }
 })

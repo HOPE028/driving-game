@@ -130,6 +130,9 @@ export class Vehicle {
     this.kerbLoad = 0
     // Front right, front left, rear right, rear left. Null means clear tarmac.
     this.suspension.reset()
+    this.body = null
+    this.overturned = false
+    this.pitch = this.roll = this.lift = this.groundY = this.bottomY = 0
     if (this.slicks) {
       this.slicks.active = false
       this.slicks.tread.fill(0)

@@ -60,12 +60,12 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
 <link rel="stylesheet" href="drift.css?v=wheel1">
 <link rel="stylesheet" href="carplay.css?v=wheel1">
 <link rel="stylesheet" href="records.css?v=accounts1">
-<link rel="stylesheet" href="city.css?v=city2">
+<link rel="stylesheet" href="city.css?v=bay2">
 <link rel="stylesheet" href="crash.css?v=1">
 <script type="importmap">
 {"imports":{
   "./crash-damage.js":"./crash-damage.js?v=1",
-  "./crash-recovery.js":"./crash-recovery.js?v=1",
+  "./crash-recovery.js":"./crash-recovery.js?v=bay1",
   "./crash-hud.js":"./crash-hud.js?v=1",
   "./part-visuals.js":"./part-visuals.js?v=1",
   "./records-ui.js":"./records-ui.js?v=crash1",
@@ -73,15 +73,20 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./online-laps.js":"./online-laps.js?v=crash1",
   "./driver-profile.js":"./driver-profile.js?v=drivers1",
   "three":"./vendor/three.module.min.js",
-  "./city-layout.js":"./city-layout.js?v=city1",
-  "./city-world.js":"./city-world.js?v=city1",
-  "./city-tour.js":"./city-tour.js?v=city1",
-  "./city-traffic.js":"./city-traffic.js?v=city1",
-  "./city-vehicles.js":"./city-vehicles.js?v=city1",
-  "./city-scenery.js":"./city-scenery.js?v=city1",
+  "./city-routes.js":"./city-routes.js?v=bay1",
+  "./city-route-art.js":"./city-route-art.js?v=bay1",
+  "./city-wheels.js":"./city-wheels.js?v=bay1",
+  "./city-impact.js":"./city-impact.js?v=bay1",
+  "./city-props.js":"./city-props.js?v=bay1",
+  "./city-layout.js":"./city-layout.js?v=bay1",
+  "./city-world.js":"./city-world.js?v=bay1",
+  "./city-tour.js":"./city-tour.js?v=bay1",
+  "./city-traffic.js":"./city-traffic.js?v=bay1",
+  "./city-vehicles.js":"./city-vehicles.js?v=bay1",
+  "./city-scenery.js":"./city-scenery.js?v=bay1",
   "./city-art.js":"./city-art.js?v=city1",
-  "./city-roads.js":"./city-roads.js?v=city1",
-  "./city-hud.js":"./city-hud.js?v=city1",
+  "./city-roads.js":"./city-roads.js?v=bay1",
+  "./city-hud.js":"./city-hud.js?v=bay1",
   "./reflections.js":"./reflections.js?v=driver1",
   "./phone-menu.js":"./phone-menu.js?v=grid2",
   "./finishes.js":"./finishes.js?v=pits1",
@@ -110,7 +115,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./car-menu.js":"./car-menu.js?v=driver1",
   "./garage-stats.js":"./garage-stats.js?v=garage1",
   "./lamborghini-cabin.js":"./lamborghini-cabin.js?v=carplay10",
-  "./lamborghini-cluster.js":"./lamborghini-cluster.js?v=city1",
+  "./lamborghini-cluster.js":"./lamborghini-cluster.js?v=bay1",
   "./lamborghini-wheel.js":"./lamborghini-wheel.js?v=lambo1",
   "./body-damage.js":"./body-damage.js?v=frames2",
   "./buffer-updates.js":"./buffer-updates.js?v=frames1",
@@ -120,7 +125,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./vehicle-shadow.js":"./vehicle-shadow.js?v=frames1",
   "./vehicle-geometry.js":"./vehicle-geometry.js?v=frames7",
   "./vehicle-images.js":"./vehicle-images.js?v=frames3",
-  "./vehicle-view.js":"./vehicle-view.js?v=crash1",
+  "./vehicle-view.js":"./vehicle-view.js?v=bay1",
   "./silvia-cabin.js":"./silvia-cabin.js?v=silvia3",
   "./silvia-cluster.js":"./silvia-cluster.js?v=silvia3",
   "./silvia-loading.js":"./silvia-loading.js?v=silvia3",
@@ -148,11 +153,11 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./lobby-music.js":"./lobby-music.js?v=mixer1",
   "./rain-audio.js":"./rain-audio.js?v=mixer1",
   "./audio.js":"./audio.js?v=crash1",
-  "./suspension.js":"./suspension.js?v=formula2",
-  "./motion.js":"./motion.js?v=formula2",
+  "./suspension.js":"./suspension.js?v=bay1",
+  "./motion.js":"./motion.js?v=bay1",
   "./tire-plume.js":"./tire-plume.js?v=crash1",
-  "./physics.js":"./physics.js?v=crash1",
-  "./session.js":"./session.js?v=crash1",
+  "./physics.js":"./physics.js?v=bay1",
+  "./session.js":"./session.js?v=bay1",
   "./drift-layout.js":"./drift-layout.js?v=drift3",
   "./drift-scenery.js":"./drift-scenery.js?v=grandtour1",
   "./driving.js":"./driving.js?v=crash1",
@@ -164,7 +169,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./stage-gravel.js":"./stage-gravel.js?v=frames1",
   "./aggregate.js":"./aggregate.js?v=stages3",
   "./routes.js":"./routes.js?v=monaco1",
-  "./tracks.js":"./tracks.js?v=city1",
+  "./tracks.js":"./tracks.js?v=bay1",
   "./track-menu.js":"./track-menu.js?v=city1",
   "./lap-records.js":"./lap-records.js?v=circuits1",
   "./layout.js":"./layout.js?v=city1",
@@ -220,7 +225,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./ai-drivers.js":"./ai-drivers.js?v=formula2",
   "./ai-race.js":"./ai-race.js?v=rivals2",
   "./ai-view.js":"./ai-view.js?v=grandtour1",
-  "./cameras.js":"./cameras.js?v=city1",
+  "./cameras.js":"./cameras.js?v=bay1",
   "./observation-wheel.js":"./observation-wheel.js?v=combined1",
   "./replay-controls.js":"./replay-controls.js?v=drift1",
   "./replay.js":"./replay.js?v=formula2",
@@ -418,7 +423,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
     <button id="dismissAdvice" aria-label="Dismiss drift recommendation"><svg aria-hidden="true"><use href="#close"/></svg></button>
   </div>
   <div class="time" id="cityHud">
-    <div class="lap"><i></i>Hikari City</div>
+    <div class="lap"><i></i><span id="cityDistrict">Hikari City</span></div>
     <div id="trip">0.00 km</div>
     <div id="nextSignal" hidden></div>
   </div>
@@ -534,7 +539,10 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   <div id="notice" role="status"></div>
   <div id="status"></div>
   <div id="mapbox">
-    <canvas id="cityMap" width="420" height="300" aria-label="Hikari City streets and nearby traffic"></canvas>
+    <button id="cityMapButton" type="button" aria-label="City map" title="City map" aria-expanded="false" aria-controls="cityOverview">
+      <canvas id="cityMap" width="420" height="300" aria-label="Hikari City streets and nearby traffic"></canvas>
+      <svg aria-hidden="true"><use href="#full"/></svg>
+    </button>
     <svg class="map" role="img" aria-label="Circuit map">
       <path class="mapEdge" vector-effect="non-scaling-stroke" stroke="#091220" stroke-width="8"/>
       <path class="mapLine" vector-effect="non-scaling-stroke" stroke="white" stroke-width="4"/>
@@ -547,6 +555,18 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
     <div id="driftZone">Kirisame Hills</div>
     <div class="meter-row grip">Grip used <b>F</b><i><span id="frontUsage"></span></i><b>R</b><i><span id="rearUsage"></span></i></div>
   </div>
+  <section id="cityOverview" aria-label="City map" hidden>
+    <div class="cityMapHeading">
+      <strong>Hikari City</strong><span>North up</span>
+      <button id="cityMapClose" type="button" aria-label="Close city map" title="Close city map (Esc)"><svg aria-hidden="true"><use href="#close"/></svg></button>
+    </div>
+    <svg id="cityChart" viewBox="-808 -1640 2640 2500" role="img" aria-label="Hikari City and coastal roads. The red arrow shows your position and heading.">
+      <path id="cityGrid" stroke="#91abc6" stroke-width="13"/>
+      <g id="cityRoutes" stroke-width="24"></g>
+      <g id="cityLabels" text-anchor="middle" stroke="#0b192b" stroke-width="24" paint-order="stroke"></g>
+      <path id="cityCursor" d="M0 -69L50 50L0 32L-50 50Z" fill="#ff3344" stroke="white" stroke-width="14"/>
+    </svg>
+  </section>
   <div id="controllerWarning" role="status" hidden>Controller disconnected</div>
   <section id="meters">
     <img id="liveWheel" src="wheel-rim.svg" alt="Phone wheel" hidden>
@@ -1046,7 +1066,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
     <a href="CREDITS.md" target="_blank">Full credits and technical references</a>
   </section>
 </dialog>
-<script type="module" src="main.js?v=crash1" id="gameModule"></script>
+<script type="module" src="main.js?v=bay1" id="gameModule"></script>
 <script>
 // A failed static import prevents main.js from running its own startup handler.
 document.getElementById('gameModule').addEventListener('error',()=>{

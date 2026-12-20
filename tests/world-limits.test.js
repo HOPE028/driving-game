@@ -2,7 +2,7 @@ import test, { beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { CARS } from '../cars.js'
 import { layoutFor } from '../layout.js'
-import { city } from '../city-layout.js'
+import { CityProps } from '../city-props.js'
 import { contactOverlap, resolveContact } from '../vehicle-contact.js'
 import { OnlineLaps } from '../online-laps.js'
 import { Vehicle } from '../physics.js'
@@ -125,7 +125,9 @@ for (const obstacle of [false, true]) {
     run.startFlyingLap()
     cross(run)
     if (obstacle) {
-      run.track = {...run.track, wallContact:city.wallContact}
+      const props = new CityProps()
+      props.addBox(13, -30, 10, 12)
+      run.track = {...run.track, wallContact:car => props.contact(car)}
       probe(run, 30, 7.25)
       assert.ok(run.car.x < 7.25)
     } else {

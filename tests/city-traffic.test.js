@@ -23,7 +23,7 @@ test('T and four-way junctions alternate with clearance time, corners flow freel
   }
 })
 
-test('traffic passes the spawn on the left, stops for a parked player and recovers after impact',()=>{
+test('traffic passes the spawn on the left, stops for a parked player and accelerates when clear',()=>{
   const traffic=new CityTraffic(CARS[0])
   const player={...city.spawn,x:-6,spec:CARS[0]}
   const following=traffic.cars.find(c=>c.x===player.x&&c.z>0&&c.z<50)
@@ -39,13 +39,21 @@ test('traffic passes the spawn on the left, stops for a parked player and recove
   player.x=-2
   for(let tick=0;tick<2/stepSize;tick++)traffic.step(stepSize,player)
   assert.ok(following.speed>2)
-  traffic.stop(following)
-  const stopped=following.z
-  for(let tick=0;tick<1/stepSize;tick++)traffic.step(stepSize,player)
-  assert.equal(following.z,stopped)
-  assert.equal(Math.abs(following.vz),0)
-  for(let tick=0;tick<2/stepSize;tick++)traffic.step(stepSize,player)
-  assert.ok(following.z<stopped)
+  const {lane,wheelAngle,speed}=following
+  lane.end.active.add(following)
+  traffic.dislodge(following)
+  assert.equal(following.speed,speed)
+  assert.equal(following.wheelAngle,wheelAngle)
+  assert.equal(following.lane,null)
+  assert.ok(!lane.end.active.has(following))
+  assert.ok(!traffic.cars.some(c=>c.ahead===following))
+  assert.ok(traffic.loose.has(following))
+  following.speed=0
+  traffic.time+=13
+  traffic.recycle(following,player)
+  assert.ok(following.loose,'wrecks stay visible nearby')
+  for(let i=0;i<16&&following.loose;i++)traffic.recycle(following,{x:1400,z:-1400})
+  assert.ok(following.lane&&!following.loose&&!traffic.loose.has(following))
 })
 
 test('mixed traffic queues at red bars, clears on green and turns without overlap or jumps',()=>{
@@ -89,4 +97,28 @@ test('mixed traffic queues at red bars, clears on green and turns without overla
   }
   assert.ok(queued>0&&released>0)
   assert.deepEqual(turns,new Set([-1,0,1]))
+})
+
+test('coastal traffic keeps left, rotates wheels and clears the bridge and both circles',()=>{
+  const traffic=new CityTraffic(fleet,true)
+  traffic.cars=traffic.coast
+  const bridge=new Set(),turning=new Set()
+  for(let i=0;i<60*30;i++){
+    traffic.step(1/30)
+    for(const [j,car] of traffic.cars.entries()){
+      const spin=car.wheelAngle-car.prevWheelAngle
+      assert.ok(Math.abs(spin+car.speed/30/car.spec.wheelRadius)<1e-8)
+      if(car.z< -1418&&car.x>300&&car.x<1200){
+        bridge.add(Math.sign(car.vx))
+        assert.ok(car.vx*(car.z+1420)<0)
+        assert.ok(car.groundY>23&&Math.abs(car.groundY-city.heightNear(car.x,car.z))<.01)
+      }
+      if(Math.abs(car.steering)>.05)turning.add(car.direction)
+      if(i%6)continue
+      assert.equal(city.wallContact(car),null)
+      for(let k=0;k<j;k++)assert.equal(contactOverlap(car,traffic.cars[k]),null)
+    }
+  }
+  assert.equal(bridge.size,2)
+  assert.equal(turning.size,2)
 })

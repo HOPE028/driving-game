@@ -1,6 +1,7 @@
 import {DataTexture,SRGBColorSpace} from './vendor/three.core.min.js'
 import {Batch} from './scenery.js'
 import {city} from './city-layout.js'
+import {exits} from './city-routes.js'
 import {green,signalised,stopLine} from './city-traffic.js'
 import {routeSign} from './city-art.js'
 
@@ -41,31 +42,34 @@ function signals(b){
   }
 }
 
-function crossing(b,p,node,axis){
+function crossing(b,p,node,axis,exit){
   const {box,wall,strip}=p
   for(let j=-7.5;j<8;j++){
     strip(b.paint,j,-10.4,.54,3.44,.006,white)
   }
   strip(b.paint,-4,-stopLine,7.52,.43,.006,white)
-  for(const side of sides){
+  if(!exit)for(const side of sides){
     strip(b.paint,side*8.52,-10.4,.6,3.44,.158,0xf3be41)
   }
   // Japanese horizontal heads face inbound drivers from the far curb.
   // Each approach has its own pole at the left corner of the crossing.
-  box(-9,3.15,9,.19,6.3,.19,steel)
-  box(-9,.7,9,.28,1.4,.28,0x585c5a)
-  box(-6.6,5.91,9,5,.13,.13,steel)
-  box(-4.25,5.63,9,.11,.56,.12,steel)
-  box(-4.25,5.34,9,1.68,.65,.33,0xced2cd)
-  box(-4.25,5.35,8.814,1.58,.56,.07,0x1c2631)
-  box(-4.25,5.65,8.79,1.68,.054,.45,0x3b4344)
-  const row=node.id*2+(axis==='z'?1:0)
-  for(let i=0;i<3;i++){
-    const x=-4.75+i*.5
-    wall(b.signals,x,5.35,8.77,.44,.44,[i+.01,row+.01,i+.99,row+.99])
-  }
-  box(-7,5.3,9,2.94,1.13,.16,0x8898a5)
-  wall(b.city,-7,5.3,8.91,2.88,1.09,routeSign(node,axis))
+  const pole=(exit?.halfWidth??city.halfWidth)+1
+  p.fixture('signal',-pole,pole,.28,.28,6.3,[b.props,b.signals,b.city],()=>{
+    box(-pole,3.15,pole,.19,6.3,.19,steel)
+    box(-pole,.7,pole,.28,1.4,.28,0x585c5a)
+    box(-(pole+4.2)/2,5.91,pole,pole-4,.13,.13,steel)
+    box(-4.25,5.63,pole,.11,.56,.12,steel)
+    box(-4.25,5.34,pole,1.68,.65,.33,0xced2cd)
+    box(-4.25,5.35,pole-.186,1.58,.56,.07,0x1c2631)
+    box(-4.25,5.65,pole-.21,1.68,.054,.45,0x3b4344)
+    const row=node.id*2+(axis==='z'?1:0)
+    for(let i=0;i<3;i++){
+      const x=-4.75+i*.5
+      wall(b.signals,x,5.35,pole-.23,.44,.44,[i+.01,row+.01,i+.99,row+.99])
+    }
+    box(-7,5.3,pole,2.94,1.13,.16,0x8898a5)
+    wall(b.city,-7,5.3,pole-.09,2.88,1.09,routeSign(node,axis))
+  })
 }
 
 function arrow(p,b,lane,straight,turn){
@@ -109,12 +113,14 @@ export function cityRoads(b,frame){
   }
   for(const node of city.nodes){
     const roads=links[node.id]
+    const exit=exits.find(e=>node.x+e.dx*half===e.x&&node.z+e.dz*half===e.z)
+    if(exit)roads.push([exit.dx,exit.dz])
     const ground=frame(node.x,node.z,1,0)
     ground.strip(b.road,0,0,2*half,2*half,0,0xf6f5ff)
     for(const [dx,dz] of roads){
       const p=frame(node.x,node.z,dz,-dx)
       if(signalised(node)){
-        crossing(b,p,node,dx?'x':'z')
+        crossing(b,p,node,dx?'x':'z',exit)
         const has=(x,z)=>roads.some(([a,c])=>a===x&&c===z)
         const straight=has(-dx,-dz)
         arrow(p,b,-2,straight,has(dz,-dx)?1:0)
