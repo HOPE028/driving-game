@@ -3,7 +3,21 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {CARS} from '../cars.js'
 import {BufferAttribute,BufferGeometry,DynamicDrawUsage,Float32BufferAttribute} from '../vendor/three.core.min.js'
-import {compactIndices,skipUnusedChannels,rigGeometry,rivalPanels} from '../vehicle-geometry.js'
+import {compactIndices,skipUnusedChannels,skipRivalCabin,rigGeometry,rivalPanels} from '../vehicle-geometry.js'
+
+test('remote loading keeps visible trim, ghost surfaces and compound nodes',()=>{
+  const nodes=['Body_Paint','Interior_24','Interior_Seats','Steer_Wheel','Interior_Glass',
+    'Interior_Group','Interior_Trim','Steer_1','Interior_Dials'].map(name=>({name,mesh:0}))
+  nodes[4].mesh=1
+  nodes[5].children=[0]
+  nodes[6].mesh=2
+  const json={nodes,materials:[{name:'Trim'},{name:'Glass'}],meshes:[
+    {primitives:[{material:0}]},{primitives:[{material:1}]},{primitives:[{material:0},{material:1}]}
+  ]}
+  skipRivalCabin({register:plugin=>plugin({json}).beforeRoot()})
+  assert.deepEqual(nodes.map(n=>n.mesh),[0,0,0,0,1,0,2,undefined,undefined])
+  assert.deepEqual(nodes[5].children,[0])
+})
 
 test('untextured rigs skip only attributes discarded by their adapters',()=>{
   for(const id of ['raptor','f1']){

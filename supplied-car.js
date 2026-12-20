@@ -10,6 +10,13 @@ const shell = {
 }
 const steering = new Set([20, 38, 40, 42])
 
+// The multiplayer loader can recognize hidden cockpit parts before decoding
+// their textures. Wheel assemblies use the remaining IDs from 58 onwards.
+export function r35Part(id) {
+  if (!Number.isInteger(id) || id >= 58) return ''
+  return shell[id] ? 'Body_' + shell[id] : (steering.has(id) ? 'Steer_' : 'Interior_') + id
+}
+
 // Window transparency changes in the cockpit. The lamp covers must keep
 // the same finish from either camera, so give them a separate material.
 function splitGlass(mesh) {
@@ -61,7 +68,7 @@ export function prepareR35(scene) {
   })
   for (const [id, mesh] of meshes) {
     if (id >= 58) continue
-    mesh.name = shell[id] ? 'Body_' + shell[id] : (steering.has(id) ? 'Steer_' : 'Interior_') + id
+    mesh.name = r35Part(id)
     if (id === 14) model.add(splitGlass(mesh))
     if (id === 22) mesh.material.name = 'Paint'
     model.add(mesh)

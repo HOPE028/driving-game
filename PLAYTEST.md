@@ -65,6 +65,22 @@ The Max foliage mask now uses one eight-bit channel. The asphalt, sand and snow 
 
 The garage now releases its floor reflection and refraction buffers when leaving for a race or replay. For the STI at 1920 × 1080, Chrome reported 29 active textures during a Performance drive, down from 32. The two unused studio refraction targets requested 98.9 MiB of four-sample and resolved RGBA16F colour storage alone, excluding depth, mipmaps and driver overhead. Actual physical memory use depends on the GPU. Switching to Max also released the old Performance race target. Over 24 checks with the STI and GT-R, the garage images before disposal and after recreation matched exactly.
 
+### Loading opponents' interiors
+
+The GT-R and the four cars using the fleet loader used to decode cockpit meshes that the exterior multiplayer camera always hides. Opponents now skip those meshes while loading. Seats and trim visible through glass, the glass itself, the wheels and the surfaces used by the ghost remain. The player's own car still loads the original cockpit. The GLBs and network transfer sizes are unchanged.
+
+I loaded a rival, a second rival of the same model and then the player's copy in Chrome. These figures count four bytes per decoded image pixel, before GPU storage and mipmaps. Opponents using the same car share their images, so the saving applies once per model in a browser.
+
+| Opponent | Images decoded before → after | Image data before → after | Saving |
+| --- | ---: | ---: | ---: |
+| Nissan GT-R NISMO | 13 → 10 | 50.75 → 41.75 MiB | 9 MiB |
+| Porsche 911 GT3 RS | 32 → 30 | 15.13 → 7.13 MiB | 8 MiB |
+| Lamborghini Aventador SVJ | 16 → 13 | 57 → 52 MiB | 5 MiB |
+
+The LaFerrari and Countach saved geometry only. Across the five cars, hidden vertex and index storage fell by 0.10 to 1.14 MiB per opponent. Loading the driver's copy after a rival restored all the cockpit images. After the last car left, the tracked images, vertex buffers and geometries were back to zero.
+
+I compared the five affected vehicles with `58c576b` using 17 views per vehicle. All 85 images at 1920 × 1080 matched across 176,256,000 pixels, including close views through the windows, the ghost, the distant car, the wet-road reflection mesh and departures. The [vehicle tests](tests/damage-fleet.mjs) check the visible parts and the additional image decodes when loading the driver's car. A separate check on all nine vehicles compared the visible meshes and transforms at three steering angles, ghost and reflection geometry and sun-shadow profiles. All matched.
+
 ### Sharing vehicle shaders on Max
 
 The earlier renderer put every imported material name into the shader cache key. Two wheel finishes could compile the same code twice. Unmodified materials now use the generated surface finish and the tunnel lighting choice. Three still tracks texture flags, light counts and other program settings. Custom paint and sun glints retain their own hooks.

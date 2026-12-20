@@ -3,7 +3,7 @@ import {glossyFinish} from './sun-glints.js'
 import * as T from 'three'
 import {isPanel,bodyDamage} from './body-damage.js'
 import {lamborghiniCabin} from './lamborghini-cabin.js'
-import {prepareR35} from './supplied-car.js'
+import {prepareR35,r35Part} from './supplied-car.js'
 import {pedalGauges} from './driver-cabin.js'
 import {stiDisplay} from './sti-instruments.js'
 import {raptorDisplay} from './raptor-display.js'
@@ -18,7 +18,7 @@ import {exhaustEffects} from './exhaust.js'
 import {CarScreen,fitScreen} from './carplay-screen.js'
 import {carplay} from './carplay.js'
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js'
-import {skipUnusedChannels,compactIndices,fixedTrim,rigGeometry,rivalPanels} from './vehicle-geometry.js'
+import {skipUnusedChannels,skipRivalCabin,compactIndices,cabinPart,fixedTrim,rigGeometry,rivalPanels} from './vehicle-geometry.js'
 import {vehicleImages} from './vehicle-images.js'
 import { environment } from './reflections.js'
 export { finishes } from './finishes.js'
@@ -128,6 +128,10 @@ export function loadRivalVehicle(spec,mirrorMap){
 async function assemble(spec,mirrorMap,remote,data,cabinData){
   const loader=new GLTFLoader(),images=vehicleImages(loader,spec)
   try{
+    if(remote&&!spec.openWheel){
+      if(spec.rig==='fleet')skipRivalCabin(loader)
+      if(spec.rig==='sketchfab-r35')skipRivalCabin(loader,name=>r35Part(Number(name.split('_')[1])))
+    }
     const model=await loadModel(loader,spec,data,images.layers)
     return await rigVehicle(model,spec,mirrorMap,cabinData,images,remote)
   }catch(error){
@@ -177,7 +181,7 @@ async function rigVehicle(model,spec,mirrorMap,cabinData,images,remote){
     if(name==='Carbon'){m.color.set('#777f89');m.roughness=.39;m.metalness=.17}
     if(name==='Glossy_Black'){m.roughness=.31;m.metalness=.28}
     if(name.includes('LEATHER'))m.color.set(name.includes('GREY')?'#474951':'#55565a')
-    if(item.name.startsWith('Interior_')||item.name.startsWith('Steer_'))cabin.push(item)
+    if(cabinPart(item.name))cabin.push(item)
     if(item.parent===model&&isPanel(spec,item)){
       panels.push(item)
       if(!remote)item.geometry.attributes.position.setUsage(T.DynamicDrawUsage)
@@ -227,7 +231,7 @@ async function rigVehicle(model,spec,mirrorMap,cabinData,images,remote){
   }
   const tach=gauge('Interior_12',-.366,.922,.411)
   const speedo=gauge('Interior_6',-.28,.918,.41)
-  // The lightweight GLB interiors stay in the garage and in remote cars.
+  // Keep the lightweight GLB interiors in the garage.
   // Build close-up parts once, during the player's cockpit warm-up.
   const lambo=spec.id==='countach'||spec.id==='aventador'
   // The exterior exports close the Countach doors and STI wheel wells

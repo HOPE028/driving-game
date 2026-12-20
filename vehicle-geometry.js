@@ -46,9 +46,31 @@ function identical(g,source){
     keys.every(key=>sameData(g.attributes[key],source.attributes[key]))
 }
 
+export function cabinPart(name){
+  return name.startsWith('Interior_')||name.startsWith('Steer_')
+}
+
 // Original seats and trim visible through the glass, even for opponents.
 export function fixedTrim(name){
   return name==='Interior_24'||name==='Interior_26'||name==='Interior_30'||name==='Interior_Seats'
+}
+
+// Multiplayer opponents always use the exterior view. Leave the hierarchy
+// intact and skip only hidden leaf meshes, before the parser decodes their
+// images. Glass and wheel meshes also contribute to pass-through ghosts.
+export function skipRivalCabin(loader,partName=name=>name){
+  loader.register(({json})=>({
+    name:'RivalExterior',
+    beforeRoot(){
+      for(const node of json.nodes){
+        if(node.mesh==null||!node.name||node.children?.length)continue
+        const name=partName(node.name)
+        if(!cabinPart(name)||fixedTrim(name)||name.includes('Wheel'))continue
+        const parts=json.meshes[node.mesh].primitives
+        if(parts.length===1&&json.materials?.[parts[0].material]?.name!=='Glass')delete node.mesh
+      }
+    }
+  }))
 }
 
 // Match immutable chassis and hub parts at load time. Keep materials,

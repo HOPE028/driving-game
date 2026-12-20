@@ -20,6 +20,7 @@ registerHooks({resolve(id,context,next){
 }})
 const noop=()=>{}
 globalThis.self=globalThis
+globalThis.ProgressEvent??=class {}
 globalThis.createImageBitmap=async()=>({width:1,height:1})
 globalThis.Path2D=class {lineTo(){} closePath(){}}
 const gradient=()=>({addColorStop:noop})
@@ -32,7 +33,7 @@ globalThis.document={createElement(){
     },{get:(obj,key)=>obj[key]??noop})
   }}
 }}
-const {loadVehicle}=await import('../vehicle-view.js')
+const {loadVehicle,loadRivalVehicle}=await import('../vehicle-view.js')
 const {carplay}=await import('../carplay.js')
 const {Driving}=await import('../driving.js')
 const {rearView}=await import('../optics.js')
@@ -42,6 +43,43 @@ const {sunDirection}=await import('../effects.js')
 async function modelData(path){
   const file=await readFile(new URL('../'+path,import.meta.url))
   return file.buffer.slice(file.byteOffset,file.byteOffset+file.byteLength)
+}
+
+// Use the same loader and shared image cache as an actual lobby. The
+// driver's cockpit must still load when that car joins the garage later.
+for(const [id,missing] of Object.entries({r35:3,laferrari:0,countach:0,aventador:3,gt3rs:2})){
+  test(id+' opponent retains the visible trim and defers cockpit-only images',async t=>{
+    const original=CARS.find(car=>car.id===id)
+    const data=await modelData(original.model)
+    const spec={...original,model:URL.createObjectURL(new Blob([data]))}
+    t.after(()=>URL.revokeObjectURL(spec.model))
+    const decode=t.mock.method(globalThis,'createImageBitmap')
+    const opponent=await loadRivalVehicle(spec,null)
+    t.after(()=>opponent.dispose())
+    const before=decode.mock.callCount()
+    const driver=await loadVehicle(spec,null,data)
+    t.after(()=>driver.dispose())
+    assert.equal(decode.mock.callCount()-before,missing)
+    function exterior(view){
+      view.driving(true)
+      view.cockpit(false)
+      const parts=[]
+      view.root.traverseVisible(m=>{
+        if(m.isMesh)parts.push([m.name,m.material.name,m.geometry.attributes.position.count,m.geometry.index?.count])
+      })
+      return parts
+    }
+    assert.ok(before>0)
+    assert.deepEqual(exterior(opponent),exterior(driver))
+    // The loader preserves the GLB node names even on empty transforms.
+    const steeringMeshes=view=>{
+      const names=[]
+      view.model.traverse(m=>{if(m.isMesh&&m.name.startsWith('Steer_'))names.push(m.name)})
+      return names
+    }
+    assert.ok(steeringMeshes(driver).length>0)
+    assert.deepEqual(steeringMeshes(opponent),[])
+  })
 }
 
 function checkRaptorTires(spec,part){
