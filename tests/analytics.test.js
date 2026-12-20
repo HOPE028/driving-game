@@ -49,6 +49,9 @@ function page({settings = config, saved, suffix = '', blocked = false, account =
     let out = false
     win.posthog = {
       init(token, options) { inits.push(token); this.config = options; return this },
+      onFeatureFlags(callback) { this.flags = callback; return () => { this.unsubscribed = true } },
+      getFeatureFlag(key) { assert.equal(key, 'velocity-drive-label'); return 'test' },
+      getActiveMatchingSurveys(callback) { this.surveys = callback },
       opt_out_capturing() { out = true },
       opt_in_capturing() { out = false },
       has_opted_out_capturing() { return out },
@@ -59,7 +62,7 @@ function page({settings = config, saved, suffix = '', blocked = false, account =
     scripts.find(script => script.src === sdk).onload()
   }
   const urls = () => scripts.map(script => script.src).sort()
-  return {win, store, toggle, urls, inits, captures, choose, emit, play, load}
+  return {win, elements, store, toggle, urls, inits, captures, choose, emit, play, load}
 }
 
 test('default visits load both providers and count only the first drive on this page', () => {
@@ -223,8 +226,94 @@ test('replay and autocapture exclude the login, multiplayer, phone and private d
   assert.equal(replay.maskTextSelector, '*')
   assert.equal(replay.maskCapturedNetworkRequestFn({name:'/api/velocity/login', body:'private'}), null)
   for (const flag of [replay.recordBody, replay.recordHeaders, replay.captureCanvas.recordCanvas,
-    options.enable_recording_console_log, options.capture_performance, options.capture_exceptions,
+    options.enable_recording_console_log, options.capture_performance.network_timing,
+    options.capture_performance.web_vitals_attribution, options.capture_exceptions.capture_console_errors,
     options.save_referrer, options.save_campaign_params]) assert.equal(flag, false)
+})
+
+test('experiment exposures are limited to public flag variants and stop on withdrawal', () => {
+  const {win, elements, load, choose} = page()
+  load()
+  const client = win.posthog, {flags,config} = client
+  assert.equal(config.advanced_disable_feature_flags, false)
+  flags(['velocity-drive-label'])
+  assert.equal(elements.driveLabel.textContent, 'Start')
+  const exposure = (key, variant) => config.before_send({event:'$feature_flag_called', properties:{
+    $feature_flag:key, $feature_flag_response:variant, $feature_flag_payload:'private', $set:{login:'private'}
+  }})
+  const result = exposure('velocity-drive-label','test')
+  assert.equal(result.properties['$feature/velocity-drive-label'], 'test')
+  assert.doesNotMatch(JSON.stringify(result), /private/)
+  assert.equal(exposure('login','test'), null)
+  assert.equal(exposure('velocity-drive-label','private'), null)
+  choose(false)
+  assert.ok(client.unsubscribed)
+  assert.ok(config.advanced_disable_flags && config.disable_surveys)
+  assert.equal(config.capture_heatmaps, false)
+  assert.equal(config.capture_exceptions, false)
+  assert.equal(config.capture_performance, false)
+  assert.equal(exposure('velocity-drive-label','test'), null)
+  choose(true)
+  flags(['velocity-drive-label'])
+  assert.equal(elements.driveLabel.textContent, 'Drive')
+  client.flags(['velocity-drive-label'])
+  assert.equal(elements.driveLabel.textContent, 'Start')
+})
+
+test('API rating survey uses fixed choices, excludes text and ignores late callbacks', () => {
+  const {win,load,elements,choose,captures} = page()
+  load()
+  const {surveys,config} = win.posthog
+  assert.equal(config.disable_surveys, false)
+  assert.equal(config.disable_surveys_automatic_display, true)
+  const survey = elements.visitSurvey
+  const buttons = Array.from({length:6}, () => ({textContent:'private'}))
+  survey.querySelectorAll = () => buttons
+  const question = {id:crypto.randomUUID(),type:'rating',scale:5,question:'How would you rate Velocity?'}
+  const match = {type:'api',id:crypto.randomUUID(),questions:[question],current_iteration:1}
+  surveys([{...match, type:'popover'}, {...match,questions:[{...question,type:'open'}]}])
+  assert.ok(survey.hidden)
+  surveys([match])
+  assert.equal(survey.hidden, false)
+  survey.open = true
+  survey.ontoggle()
+  survey.onclick({target:buttons[3]})
+  survey.onclick({target:buttons[2]})
+  const events = captures.map(([event,properties]) => config.before_send({event,properties}))
+  assert.deepEqual(events.map(e => e.event), ['survey shown','survey sent'])
+  assert.equal(events[1].properties['$survey_response_' + question.id], '4')
+  assert.equal(events[1].properties.$survey_completed, true)
+  assert.doesNotMatch(JSON.stringify(events), /private|How would/)
+  assert.equal(config.before_send({event:'rating_sent',properties:{...captures[1][1],rating:'private'}}), null)
+  assert.equal(config.before_send({event:'survey sent',properties:{$survey_response:'private'}}), null)
+  choose(false)
+  choose(true)
+  surveys([match])
+  assert.ok(survey.hidden)
+})
+
+test('exception classes and numeric Web Vitals exclude stacks, messages, selectors and resource URLs', () => {
+  const {win,load} = page()
+  load()
+  const config = win.posthog.config
+  assert.ok(config.capture_performance.web_vitals)
+  assert.ok(config.capture_exceptions.capture_unhandled_rejections)
+  for (const type of ['TypeError','private']) {
+    const result = config.before_send({event:'$exception',properties:{
+      $exception_list:[{type,value:'private',stacktrace:{frames:[{filename:'private'}]}}],
+      $exception_message:'private', $exception_source:'private'
+    }})
+    assert.equal(result.properties.$exception_list[0].type, type === 'private' ? 'Error' : type)
+    assert.doesNotMatch(JSON.stringify(result), /private|stacktrace/)
+  }
+  const vitals = config.before_send({event:'$web_vitals',properties:{
+    $web_vitals_FCP_value:101.5, $web_vitals_INP_value:'private', $web_vitals_LCP_event:{element:'private'}
+  }})
+  assert.equal(vitals.properties.$web_vitals_FCP_value, 101.5)
+  assert.doesNotMatch(JSON.stringify(vitals), /private/)
+  assert.equal(config.before_send({event:'$$heatmap', properties:{$heatmap_data:{
+    'https://private.invalid/':[{type:'click',x:1,y:2}]
+  }}}), null)
 })
 
 test('a decline in another tab applies on storage events and back-forward cache restores', () => {

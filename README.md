@@ -195,7 +195,7 @@ Replays interpolate the game's 10 Hz samples and use the current car appearance.
 
 Analytics is on by default in the [public game](https://hope028.github.io/driving-game/). Open **Driving settings → Game analytics** from the garage or pause menu to turn both providers off or back on. Velocity honors existing choices. With browser storage blocked, the choice lasts for this page. The phone controller, local games, LAN, previews and account hosts skip analytics.
 
-Google Analytics uses session cookies to count visits and time on the page. PostHog is supported but dormant while its project token is blank. When configured, it uses a random browser ID to count players and measure repeat play, captures selected garage clicks and can replay masked menu interactions. Both services receive browser details and your IP address. Turning analytics off cannot retract data already sent.
+Google Analytics uses session cookies to count visits and time on the page. PostHog stays dormant while its project token is blank. When configured, it uses a random browser ID to count players and measure repeat play. It supports garage click heatmaps, masked menu replay, feature experiments, an optional game rating, page performance and error categories. Both services receive browser details and your IP address. Turning analytics off cannot retract data already sent.
 
 See [Analytics configuration and data flows](ANALYTICS.md) for the exact SDK, project settings, privacy controls and test plan.
 
