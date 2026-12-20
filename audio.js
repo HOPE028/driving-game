@@ -1,5 +1,6 @@
 // All continuous sounds run on the audio thread. The animation loop supplies
 // RPM, load and contact-patch data, with smoothing between updates.
+import { damageStage } from './crash-damage.js'
 import { SurfaceAudio } from './surface-audio.js'
 import { ImpactAudio } from './impact-audio.js'
 import { RainAudio } from './rain-audio.js'
@@ -529,7 +530,12 @@ export class MotorAudio {
     // exhaust between refires even if the throttle stays wide open.
     const top = limiting ? 1 : clamp((rev - .60) / .38)
     const roar = top ** 2.6 * (limiting ? 1 : .48 + .52*load)
-    const drive = 1 + (cut ? 0 : .5*roar)
+    // Intermittent misses become more audible in limp mode. Let rolling,
+    // rain and impact sounds continue after a seized engine falls silent.
+    const stage = damageStage(car.parts?.engine ?? 0)
+    const miss = stage && Math.sin(27*t) + .55*Math.sin(43*t) > 1.45 - .38*stage
+    const combustion = stage === 3 ? 0 : miss ? (stage === 2 ? .18 : .55) : 1
+    const drive = combustion * (1 + (cut ? 0 : .5*roar))
     // Recover part of the rise after compression so the compressor
     // doesn't push the tires and gear changes under the engine.
     const level = openCockpit ? .95 * trim : trim
@@ -539,7 +545,7 @@ export class MotorAudio {
     const presence = profile ? firingHz * (enclosed ? 1 : 1.27) : enclosed ? firingHz : 1270
     track(this.presence.frequency, presence, t, .055)
     track(this.presence.gain, (enclosed ? 2 : profile ? 4 : 6) * top, t, .03)
-    track(this.engine.source.playbackRate, rpm / 3600 + jitter, t, limiting ? .005 : .016)
+    track(this.engine.source.playbackRate, stage === 3 ? 0 : rpm / 3600 + jitter, t, limiting ? .005 : .016)
     const edge = limiting ? (cut ? -230 : 490) : 0
     const exhaust = 200*rev + 1100*pull + 460*rise + 210*overrun + edge
     track(this.engine.tone.frequency, 320 + exterior*exhaust + (enclosed ? 0 : 820)*roar, t, responseTime)
@@ -552,7 +558,7 @@ export class MotorAudio {
     const airflow = enclosed ? 0 : .065*rev + pull*(profile ? .43 : .68)
     track(this.intake.gain, drive * airflow * (1 + .51*rise) * (cut ? .37 : 1), t, responseTime)
     track(this.resonance.tone.frequency, 88 + 47*rev, t)
-    track(this.resonance.gain, enclosed ? 0 : (.33 + .6*pull + .22*rev + .14*overrun) * (cut ? .36 : 1), t, responseTime)
+    track(this.resonance.gain, enclosed ? 0 : combustion * (.33 + .6*pull + .22*rev + .14*overrun) * (cut ? .36 : 1), t, responseTime)
     track(this.gears.source.frequency, gear < 0 ? 190 + speed*57 : rpm*(profile?.whine ?? .234), t)
     track(this.gears.gain, roll * (gear < 0 ? .022 : .002 + .003*load), t)
     track(this.spool.tone.frequency, 900 + 2220 * this.boost, t)

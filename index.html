@@ -61,11 +61,16 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
 <link rel="stylesheet" href="carplay.css?v=wheel1">
 <link rel="stylesheet" href="records.css?v=accounts1">
 <link rel="stylesheet" href="city.css?v=city2">
+<link rel="stylesheet" href="crash.css?v=1">
 <script type="importmap">
 {"imports":{
-  "./records-ui.js":"./records-ui.js?v=accounts1",
+  "./crash-damage.js":"./crash-damage.js?v=1",
+  "./crash-recovery.js":"./crash-recovery.js?v=1",
+  "./crash-hud.js":"./crash-hud.js?v=1",
+  "./part-visuals.js":"./part-visuals.js?v=1",
+  "./records-ui.js":"./records-ui.js?v=crash1",
   "./lap-conditions.js":"./lap-conditions.js?v=drivers1",
-  "./online-laps.js":"./online-laps.js?v=drivers1",
+  "./online-laps.js":"./online-laps.js?v=crash1",
   "./driver-profile.js":"./driver-profile.js?v=drivers1",
   "three":"./vendor/three.module.min.js",
   "./city-layout.js":"./city-layout.js?v=city1",
@@ -115,11 +120,11 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./vehicle-shadow.js":"./vehicle-shadow.js?v=frames1",
   "./vehicle-geometry.js":"./vehicle-geometry.js?v=frames7",
   "./vehicle-images.js":"./vehicle-images.js?v=frames3",
-  "./vehicle-view.js":"./vehicle-view.js?v=frames7",
+  "./vehicle-view.js":"./vehicle-view.js?v=crash1",
   "./silvia-cabin.js":"./silvia-cabin.js?v=silvia3",
   "./silvia-cluster.js":"./silvia-cluster.js?v=silvia3",
   "./silvia-loading.js":"./silvia-loading.js?v=silvia3",
-  "./formula-physics.js":"./formula-physics.js?v=formula2",
+  "./formula-physics.js":"./formula-physics.js?v=crash1",
   "./formula-wheel.js":"./formula-wheel.js?v=frames3",
   "./supplied-car.js":"./supplied-car.js?v=frames7",
   "./supplied-f1.js":"./supplied-f1.js?v=frames3",
@@ -136,21 +141,21 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./scenery.js":"./scenery.js?v=frames3",
   "./scenery-culling.js":"./scenery-culling.js?v=frames3",
   "./circuit.js":"./circuit.js?v=frames3",
-  "./effects.js":"./effects.js?v=city1",
+  "./effects.js":"./effects.js?v=crash1",
   "./sun-glints.js":"./sun-glints.js?v=frames1",
   "./surface-audio.js":"./surface-audio.js?v=mesa1",
   "./impact-audio.js":"./impact-audio.js?v=mixer1",
   "./lobby-music.js":"./lobby-music.js?v=mixer1",
   "./rain-audio.js":"./rain-audio.js?v=mixer1",
-  "./audio.js":"./audio.js?v=formula2",
+  "./audio.js":"./audio.js?v=crash1",
   "./suspension.js":"./suspension.js?v=formula2",
   "./motion.js":"./motion.js?v=formula2",
-  "./tire-plume.js":"./tire-plume.js?v=formula2",
-  "./physics.js":"./physics.js?v=wheel1",
-  "./session.js":"./session.js?v=velocity2",
+  "./tire-plume.js":"./tire-plume.js?v=crash1",
+  "./physics.js":"./physics.js?v=crash1",
+  "./session.js":"./session.js?v=crash1",
   "./drift-layout.js":"./drift-layout.js?v=drift3",
   "./drift-scenery.js":"./drift-scenery.js?v=grandtour1",
-  "./driving.js":"./driving.js?v=velocity1",
+  "./driving.js":"./driving.js?v=crash1",
   "./landmarks.js":"./landmarks.js?v=grandtour1",
   "./stages.js":"./stages.js?v=mesa1",
   "./stage-surfaces.js":"./stage-surfaces.js?v=stages3",
@@ -260,6 +265,9 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   </symbol>
   <symbol id="cam" viewBox="0 0 24 24"><path d="M2 7h5l2-3h6l2 3h5v13H2z"/><circle cx="12" cy="13" r="4"/></symbol>
   <symbol id="mirror" viewBox="0 0 24 24"><path d="M12 4v4M4 8h16q2 0 2 2v6q0 2-2 2H4q-2 0-2-2v-6q0-2 2-2zM6 15l4-4m1 4 2-2"/></symbol>
+  <symbol id="engineIcon" viewBox="0 0 26 24">
+    <path d="M1 9v8m0-4h3m0-5h4l2-3h6l2 3h2v4h2l1-2h2v8h-2l-1-2h-2v4H9l-3-4H4zM9 2h8m-4 0v3"/>
+  </symbol>
   <symbol id="reset" viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 1 1 5m-1-5 5-1M4 11 3 6"/></symbol>
   <symbol id="close" viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5"/></symbol>
   <symbol id="yoke" viewBox="0 0 32 24"><path d="M9 3h14l6 4 1 10q-1 4-4 4-2 0-3-4h-1l-1 2H11l-1-2H9q-1 4-3 4-3 0-4-4L3 7z"/><path d="M11 7h10v6H11zM13.5 16h5"/></symbol>
@@ -329,6 +337,9 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
       <button data-full aria-label="Full screen" title="Full screen"><svg><use href="#full"/></svg></button>
     </nav>
   </header>
+  <button id="crashSwitch" role="switch" aria-checked="false" aria-label="Crash simulator" title="Progressive damage in solo drives, Drift and City tour">
+    <svg aria-hidden="true"><use href="#engineIcon"/></svg>Crash simulator<i aria-hidden="true"></i>
+  </button>
   <section id="details">
     <div class="modelTitle">
       <div class="eyebrow"><span id="make"></span><i></i><span id="chassis"></span><i></i><span id="year"></span></div>
@@ -478,6 +489,48 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
     </div>
   </div>
   <div id="fps" hidden></div>
+  <section id="crashHud" aria-label="Vehicle condition" hidden>
+    <div id="crashStatus" role="status" aria-atomic="true">
+      <svg aria-hidden="true"><use href="#engineIcon"/></svg><strong id="crashMessage"></strong>
+    </div>
+    <div class="condition">
+      <svg id="partMap" aria-hidden="true" viewBox="0 0 76 108">
+        <path stroke="#8395ad" stroke-width="3" d="M17 19H59M38 19V89M17 89H59M23 15V92M53 15V92"/>
+        <g data-zone="engine">
+          <rect x="26" y="7" width="24" height="24" rx="4"/>
+          <use href="#engineIcon" x="28" y="9" width="20" height="20" fill="none" stroke="#091421"/>
+        </g>
+        <path data-zone="rear" d="M25 84h5l4-4h8l4 4h5v10h-5l-4 4h-8l-4-4h-5z"/>
+        <rect data-zone="FL" x="6" y="5" width="12" height="28" rx="4"/>
+        <rect data-zone="FR" x="58" y="5" width="12" height="28" rx="4"/>
+        <rect data-zone="RL" x="6" y="75" width="12" height="28" rx="4"/>
+        <rect data-zone="RR" x="58" y="75" width="12" height="28" rx="4"/>
+        <path data-zone="left" d="M16 37h10v34H16z"/><path data-zone="right" d="M50 37h10v34H50z"/>
+        <path data-zone="mirrorL" d="M15 42 6 38q-4-1-4 4v3l13 2z"/>
+        <path data-zone="mirrorR" d="M61 42 70 38q4-1 4 4v3l-13 2z"/>
+        <path stroke="#091421" stroke-width="1.5" opacity=".6" d="M7 12h10m-10 7h10m-10 7h10M59 12h10m-10 7h10m-10 7h10M7 82h10m-10 7h10m-10 7h10M59 82h10m-10 7h10m-10 7h10"/>
+      </svg>
+      <div id="partRows"></div>
+    </div>
+    <div class="crashActions">
+      <button id="testHit" aria-controls="impactPad" aria-expanded="false">Test hit</button>
+      <button id="repairCar" data-action="reset" title="Repair and return to the road nearby"><span id="wrecked" hidden>Undrivable ·</span>Reset car <kbd>R</kbd></button>
+    </div>
+    <div id="impactPad" hidden>
+      <span>Test a 50 km/h hit</span>
+      <div role="group" aria-label="Impact location">
+        <button data-hit="-1,-1" aria-label="Front left tire">FL</button>
+        <button data-hit="0,-1">Front</button>
+        <button data-hit="1,-1" aria-label="Front right tire">FR</button>
+        <button data-hit="-1,0">Left</button>
+        <svg aria-hidden="true"><use href="#engineIcon"/></svg>
+        <button data-hit="1,0">Right</button>
+        <button data-hit="-1,1" aria-label="Rear left tire">RL</button>
+        <button data-hit="0,1">Rear</button>
+        <button data-hit="1,1" aria-label="Rear right tire">RR</button>
+      </div>
+    </div>
+  </section>
   <div id="notice" role="status"></div>
   <div id="status"></div>
   <div id="mapbox">
@@ -724,7 +777,8 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
     <button class="primary" data-action="start">Resume <svg><use href="#go"/></svg></button>
     <button data-open="phone"><span data-phone-label>Add steering wheel</span> <svg><use href="#wheel"/></svg></button>
     <button id="watchReplay">Watch replay <svg><use href="#play"/></svg></button>
-    <button data-action="reset">Restart run <kbd>R</kbd></button>
+    <button data-action="reset"><span id="resetLabel">Restart run</span> <kbd>R</kbd></button>
+    <button data-action="restart" hidden>Restart run <svg><use href="#reset"/></svg></button>
     <button data-open="times">Lap times <svg><use href="#trophy"/></svg></button>
     <button data-open="settings">Driving settings <svg><use href="#gear"/></svg></button>
     <button data-open="controls">Controls <svg><use href="#keyboard"/></svg></button>
@@ -848,7 +902,8 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
     <p>Move the mouse, drag on the screen or use the arrow keys to look around. Drive with WASD. Choose Hold or Toggle in Driving settings → Display.</p>
     <p>In time trials the car drives itself through 3–2–1. Take control at GO and build speed. Timing and recording begin when you cross the line.</p>
     <p>Pause a solo run to watch the current or last lap. Open Lap times to replay a saved best. Press C to change the replay camera.</p>
-    <p>Choose City tour in the garage to explore Hikari City at your own pace. Keep left and watch the lights at each junction. The map turns with your car. R returns you to the starting street.</p>
+    <p>Choose City tour in the garage to explore Hikari City at your own pace. Keep left and watch the lights at each junction. The map turns with your car. With Crash simulator off, R returns you to the starting street.</p>
+    <p>In Crash simulator, R repairs your car nearby. Use Test hit to try a 50 km/h impact on the front, rear, a side or an individual tire. A test hit or nearby reset skips the current timed lap. For a fresh run, choose Pause → Restart run.</p>
     <p>For a donut, hold W and either A or D from a stop in first gear. At speed, tap Space while turning. Stay on the gas to keep sliding, lift to straighten or switch sides to link drifts.</p>
     <p>Each full circle you drift on the Kirisame Hills pad counts as a donut. Follow the arrows into the hills. Switch sides while the rear tires slip to keep your chain. Only metres spent drifting count. The chain ends when you regain grip, stop, leave the road or hit a barrier.</p>
     <div id="hardware"></div>
@@ -907,6 +962,8 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
         <p id="drivingLineHelp">Green arrows suggest accelerating. Ease off through yellow and orange. Brake at red bars. Guidance assumes an undamaged car and a clear track. Available in time trials and races.</p>
         <label>Vehicle damage<input type="checkbox" id="damageEnabled" aria-describedby="damageHelp"></label>
         <p id="damageHelp">Turn off to repair dents and restore power and grip for you and AI drivers. Collision rules stay the same. Multiplayer always has damage on.</p>
+        <label>Crash simulator<input type="checkbox" id="crashSimulator" aria-describedby="crashHelp"></label>
+        <p id="crashHelp">Try progressive damage in solo drives, Drift and City tour. Amber warns of trouble. Red means critical damage. Use Test hit for a simulated impact or R to repair nearby. Either skips the current timed lap.</p>
       </div>
       <div role="tabpanel" id="settingsTiming" aria-labelledby="timingTab" hidden>
         <label>Personal best ghost<input type="checkbox" id="ghost" aria-describedby="ghostHelp"></label>
@@ -989,7 +1046,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
     <a href="CREDITS.md" target="_blank">Full credits and technical references</a>
   </section>
 </dialog>
-<script type="module" src="main.js?v=grid2" id="gameModule"></script>
+<script type="module" src="main.js?v=crash1" id="gameModule"></script>
 <script>
 // A failed static import prevents main.js from running its own startup handler.
 document.getElementById('gameModule').addEventListener('error',()=>{

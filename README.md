@@ -28,6 +28,17 @@ Drag the car in the garage to orbit it, scroll to zoom, choose a paint finish an
 
 On pavement, squeeze the brakes hard at high speed and ease off as downforce falls. Each front tire can lock independently. Try turning off **Anti-lock brakes**, **Traction control** and **Countersteer assist** in **Driving settings → Assists**. With a racing wheel connected, open **Controls** (**H**) → **Bindings & calibration** and enable **Direct F1 wheel steering** for full steering travel at any speed. This also leaves slide correction to you. Press **J** to downshift or **K** to upshift by default. An early downshift can drive the engine beyond its 12,500 RPM fuel cut. The simulated clutch slips at 15,000 RPM.
 
+### Crash simulator
+
+Turn on **Crash simulator** in the garage, then choose **Drive**, **Drift** or **City tour**. You can also change it from **Driving settings → Assists**. The browser remembers the switch. Turning off Vehicle damage also turns off the simulator. AI races and multiplayer keep their usual damage rules.
+
+For a quick experiment, choose **Drift** and open **Test hit**. Each button applies the damage from a 50 km/h impact without moving the car. Try **Front** once, then accelerate. Watch the engine go from amber to red as power falls. To see all three stages without driving, start with a fresh car and hit **Front** three times. Try **Left** for a broken mirror, or **FR** for the front right tire.
+
+- The diagram shows each part. The bars show remaining health for the worst part in each row. Amber starts at 25% damage, red at 65%, and a dashed outline marks a failed part.
+- Nose hits damage cooling. Rear impacts damage the drivetrain and can also reach a rear or mid-mounted engine. Throttle worsens these faults. Listen for misfires and look for steam that turns to dark smoke.
+- Tire leaks worsen with distance. Side damage pulls the car off line and crushed panels rub the tires. One flat still rolls. Two flats, two crushed sides, a seized engine or a failed drivetrain stop the car.
+- **Reset car** or **R** repairs the car and places it at rest roughly 10 m back, checking for nearby traffic in the city. A reset ends the current drift chain and keeps the best score and donut count. A test hit or nearby reset invalidates the active timed lap. **Pause → Restart run** starts over.
+
 ### Map detail
 
 New garages start with the **2022 Formula 1** car at **Monaco** with **Max Max Max** detail. The game remembers your car, track and detail settings. For faster loading, choose **Performance** under **Map detail** in the garage or **Driving settings → Display → Map detail** before driving. Your selection follows you to other tracks, including **Drift** at Kirisame Hills. The game loads the selected venue on demand. A first visit uses about 10–14 MB of [sky photographs and surface scans](CREDITS.md#max-map-textures), some of which are shared. If a pack fails to download, you can drive in Performance and retry from the garage.
@@ -51,7 +62,7 @@ For a wet-weather comparison, start an AI race on [Monaco](CREDITS.md#monaco-tex
 
 **City tour.** Choose **City tour** in the garage or on the phone wheel for an untimed drive through Hikari City. Keep left, turn at any junction and watch for oncoming cars. The map rotates with your heading. The colored indicator shows the light ahead and the distance from your front bumper to the stop line. Traffic queues on red and turns or continues on green. The trip meter counts distance in either direction. There are no laps, ghosts, leaderboards or replays in this mode.
 
-Choose weather and map detail before setting off. **Max Max Max** adds finer storefronts, building trim and overhead wires. **Rival car detail** adjusts how far away traffic is visible. Press **R** to restart at the first avenue or **Esc** to pause. **Back to garage** restores your racing circuit.
+Choose weather and map detail before setting off. **Max Max Max** adds finer storefronts, building trim and overhead wires. **Rival car detail** adjusts how far away traffic is visible. Press **Esc** to pause. With Crash simulator off, **R** restarts at the first avenue. **Back to garage** restores your racing circuit.
 
 **Drift mode.** Choose **Drift** in the garage to start on the 168 m donut pad at Kirisame Hills. The fictional 3.333 km loop has 19 bends and four climbs and descents. Follow the yellow arrows through either gate and use the striped inside boxes to aim for each apex. You can turn around freely. Returning to the garage restores your selected racing circuit.
 
@@ -60,7 +71,7 @@ Choose weather and map detail before setting off. **Max Max Max** adds finer sto
 - For a linked pair, approach the first gate at about 90 km/h. Initiate a right slide before the first bend, then steer left under power as the road changes direction. A short correction reduces the angle. Lift off or center the steering to exit.
 - The angle bar shows the direction of the turn. Switch sides while the rear tires are still sliding to keep one chain. The counter stays yellow through the transition, but only metres spent drifting on pavement or kerbs count. The chain ends after 0.6 seconds of steady grip or immediately if you stop, leave the road or hit a barrier.
 - Each full sliding circle on the pad counts as a donut. Brief steering corrections keep your progress. If you switch directions, the next circle starts where you changed direction.
-- Pause to watch your run. Practice keeps the current and previous 15-minute replay segments in memory. **R** repairs the car, clears the counters and returns you to the pad. Practice does not change lap records.
+- Pause to watch your run. Practice keeps the current and previous 15-minute replay segments in memory. With Crash simulator off, **R** repairs the car, clears the counters and returns you to the pad. Practice does not change lap records.
 
 **Manual countersteering.** In the garage or pause menu, open **Driving settings → Assists** and switch **Countersteer assist** off. On your first two visits to Drift, a short recommendation links to this switch while it’s on. Dismiss the recommendation to hide it on later visits. Turning off the assist disables automatic steering corrections and the target drift angle in all modes. ABS and traction control have separate switches. The assist starts on and the browser saves your choice.
 
@@ -169,7 +180,7 @@ To switch the apps off, open **Driving settings → Display** and turn off **In-
 
 **Vehicle damage.** In **Driving settings → Assists**, turn **Vehicle damage** off to repair the car immediately in time trials, Drift and AI races. The setting also applies to AI drivers. It clears dents and paint wear and restores power and grip. The browser saves your choice on this device. Turning it back on starts clean. Walls, car contact rules, impact sounds and camera movement still work. Multiplayer always has damage on, even for barrier hits in a no-contact race. Joining or leaving a room keeps your offline preference.
 
-**Solo personal laps.** Complete a full circuit and cross the line going forward. Grass, sand, wall contact and spins all count. Driving 3 m back along the course disqualifies the current lap, whether you use reverse or turn around. A brief rollback is fine. The next lap starts at the line. R restarts the run and clears damage and skid marks while keeping saved times.
+**Solo personal laps.** Complete a full circuit and cross the line going forward. Grass, sand, wall contact and spins all count. Driving 3 m back along the course disqualifies the current lap, whether you use reverse or turn around. A brief rollback is fine. The next lap starts at the line. With Crash simulator off, R restarts the run and clears damage and skid marks while keeping saved times.
 
 **Lap times.** Open the trophy in the garage or **Lap times** in the pause menu. See your 10 fastest laps for the selected car and circuit, with the gap to first place, weather and date. Choose **All**, **Clear** or **Rain**. The garage starts with all weather and the pause menu starts with the current conditions. The finish notification and the ghost use your ranking for the current conditions. Only the fastest lap in each condition keeps its 10 Hz ghost. The ghost stays translucent even when you drive the same line.
 
@@ -246,7 +257,7 @@ Distance, fog and the selected drawing resolution still affect how cars appear. 
 
 Add each new car ID to `exterior` in [body-damage.js](body-damage.js) with the audited suffixes of its `Body_` meshes. Unknown rigs retain mechanical damage, with no vertex edits. Include bumpers, attached lamps, painted panels and exhaust surrounds. Split out any cabin lining, wheels, hubs, steering, glass, mirrors or unrelated parts that share a material. Use direct children of the model with identity transforms, separate geometry and tightly packed float XYZ positions in metres. Keep the paint material named `Paint` for scuffs. Use a subdivided bumper or plate where the mesh would otherwise span a crease in one triangle.
 
-Check both ends and doors against the actual overhangs and bumper height. Set the car’s entry in `cabin` to the measured half-width of its door lining in metres plus a small clearance. The default strike height is 40% of vehicle height. For trucks, check ride height, wheel arches and bed separately. Tune the strike height or travel limit for the rig if necessary. Verify exhaust alignment, cockpit clearance and full repairs in each camera. Run `node --test tests/damage-fleet.mjs` with Node 24 to check all rigs without a renderer. Then inspect the result on track. The [damage settings check](tests/damage-settings.mjs) takes a fresh Playwright page at the garage and works with a touch viewport in landscape.
+Check both ends and doors against the actual overhangs and bumper height. Set the car’s entry in `cabin` to the measured half-width of its door lining in metres plus a small clearance. The default strike height is 40% of vehicle height. For trucks, check ride height, wheel arches and bed separately. Tune the strike height or travel limit for the rig if necessary. Verify exhaust alignment, cockpit clearance and full repairs in each camera. Run `node --test tests/damage-fleet.mjs` with Node 24 to check all rigs without a renderer. Then inspect the result on track. The [crash simulator check](tests/crash-mode.mjs) exercises targeted hits, immobilization and both resets. The [damage settings check](tests/damage-settings.mjs) takes a fresh Playwright page at the garage and works with a touch viewport in landscape.
 
 ## Rebuild and test
 

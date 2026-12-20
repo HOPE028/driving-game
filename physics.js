@@ -122,6 +122,7 @@ export class Vehicle {
   }
 
   reset(x = 0, z = 0, yaw = 0) {
+    this.parts?.repair()
     this.x = x
     this.z = z
     this.yaw = yaw
@@ -175,6 +176,7 @@ export class Vehicle {
   }
 
   shift(direction, automatic = false) {
+    if (this.parts?.disabled) return false
     const next = this.gear + Math.sign(direction)
     if (!direction || next < 1 || next > this.spec.gearRatios.length) return false
     // Each downshift tap can interrupt the previous clutch handoff, even from AT.
@@ -240,6 +242,18 @@ export class Vehicle {
 
   drivetrain(dt, accelerator, pedal, lever) {
     const s = this.spec
+    if (this.parts?.disabled) {
+      // Let the tires bring the wreck to rest and hold it on a slope.
+      // Bypass the reverse interlock and electric assistance as well.
+      this.braking = true
+      this.brake = Math.max(.55, pedal)
+      this.throttle = this.handbrake = this.motorForce = 0
+      this.shifting = false
+      this.syncMomentum = this.reverseTime = this.shiftTime = this.shiftCooldown = 0
+      this.limiterPhase = -1
+      this.rpm = this.parts.engine >= 1 ? 0 : s.idleRpm
+      return 0
+    }
     // Hold the opposite pedal at rest to change direction.
     const change = this.gear < 0 ? accelerator > 0 : pedal > 0 && !accelerator
     this.reverseTime = change && this.speed < 0.3 && !lever ? this.reverseTime + dt : 0
@@ -287,7 +301,8 @@ export class Vehicle {
     const takeup = s.torqueCurve ? .84 + .16*clamp(road / s.launchRpm) : 1
     const launch = this.gear === 1 ? s.launchRpm * takeup : s.idleRpm + 750
     const spinRpm = (this.slicks?.active ? this.rearExcess : this.wheelspin) * rpmRate
-    const rpm = clamp(Math.max(road + spinRpm, mix(s.idleRpm, launch, this.throttle)), s.idleRpm, s.redline)
+    const power = this.parts?.power ?? 1
+    const rpm = clamp(Math.max(road + spinRpm, mix(s.idleRpm, launch, this.throttle * power)), s.idleRpm, s.redline)
     const matchRate = this.shifting ? 17 * s.shiftSeconds / this.shiftDuration : 48
     this.rpm = follow(this.rpm, rpm, matchRate, dt)
     this.updateLimiter(dt, road, spinRpm)
@@ -300,14 +315,14 @@ export class Vehicle {
     const driven = this.slicks?.active ? road + spinRpm : road
     const cut = this.limiterCut ? 0 : clamp((s.redline - driven) / pickup) * clamp((s.topSpeedKph - this.speed * 3.6) / .5)
     const gearing = rpmRate / RPM
-    const drive = this.braking ? 0 : this.throttle * clutch * cut * (1 - this.handbrake) * (1 - this.damage * .22)
+    const drive = this.braking ? 0 : this.throttle * clutch * cut * (1 - this.handbrake) * (this.parts ? power : 1 - this.damage * .22)
     const powered = engineTorque(s, this.rpm) * drive * s.drivetrainEfficiency
     if (s.motor?.rearReduction) {
       const { torqueNm, powerKw, assistKph, rearReduction } = s.motor
       const boost = Math.min(torqueNm * rearReduction / s.wheelRadius, powerKw * 1000 / Math.max(1, this.speed))
       const available = clamp((assistKph - this.speed * 3.6) / 10)
       this.motorForce = !this.braking && this.gear > 0
-        ? boost * available * this.throttle * cut * (1 - this.handbrake) * .94 : 0
+        ? boost * available * this.throttle * cut * (1 - this.handbrake) * .94 * power : 0
     }
 
     // Back-driving the engine must overcome pumping, friction and gearbox
@@ -324,7 +339,7 @@ export class Vehicle {
     }
     // Under power the cut briefly reverses torque before combustion
     // resumes. Above the gear's speed range keep the forced shift slipping.
-    const closed = this.limiterCut && (this.rpm > s.redline || (road <= s.redline && spinRpm < 145)) ? 1 : 1 - this.throttle
+    const closed = this.limiterCut && (this.rpm > s.redline || (road <= s.redline && spinRpm < 145)) ? 1 : 1 - this.throttle * power
     const overrun = this.forwardSpeed * this.gear > 0
       ? (drag * clutch + impulse / dt) * coupled * closed / s.drivetrainEfficiency
       : 0
@@ -446,6 +461,11 @@ export class Vehicle {
     this.suspension.step(dt, this)
   }
 
+  tireGrip(i, fallback) {
+    const grip = this.tireContacts[i]?.grip ?? fallback
+    return this.parts ? grip * this.parts.grip(i) : grip
+  }
+
   // TimeTrial resolves barriers and resamples the road between these steps.
   stepPlanar(dt, { throttle = 0, brake = 0, steer = 0, steerResponse = 1, handbrake = 0,
     analogSteer = false, directWheel = false }, grip = 1, grade = 0) {
@@ -458,6 +478,11 @@ export class Vehicle {
     const u = this.forwardSpeed = -this.vx * sin - this.vz * cos
     const v = -this.vx * cos + this.vz * sin
     this.speed = Math.hypot(u, v)
+    if (this.parts) {
+      this.parts.step(dt, this)
+      this.damage = this.parts.worst
+      if (this.parts.disabled) throttle = handbrake = steer = 0
+    }
     const engineForce = this.drivetrain(dt, +throttle, +brake, +handbrake)
     this.surfaceGrip = grip
 
@@ -477,7 +502,7 @@ export class Vehicle {
     if (this.slicks) this.frontAero = .42 * fullLoad
     const wet = clamp(this.wetness)
     const waterGrip = 1 - wet * (0.21 + 0.1 * clamp(this.speed / 70))
-    const condition = waterGrip * (1 - this.damage * 0.1)
+    const condition = this.parts ? waterGrip : waterGrip * (1 - this.damage * 0.1)
     const traction = grip * condition
     // Keep the axles separate when only the front or rear has left the road.
     const patches = this.tireContacts
@@ -516,9 +541,9 @@ export class Vehicle {
     const loads = this.suspension.normal
     const frontLoad = loads[0] + loads[1], rearLoad = loads[2] + loads[3]
     const frontMax = s.tireMu * condition * thermalGrip(this.frontTemp) *
-      axleCapacity(loads[0], loads[1], weight * s.frontWeight, patches[0]?.grip ?? grip, patches[1]?.grip ?? grip)
+      axleCapacity(loads[0], loads[1], weight * s.frontWeight, this.tireGrip(0, grip), this.tireGrip(1, grip))
     const rearMax = s.tireMu * condition * thermalGrip(this.rearTemp) *
-      axleCapacity(loads[2], loads[3], weight * (1 - s.frontWeight), patches[2]?.grip ?? grip, patches[3]?.grip ?? grip)
+      axleCapacity(loads[2], loads[3], weight * (1 - s.frontWeight), this.tireGrip(2, grip), this.tireGrip(3, grip))
 
     // Velocity of each contact patch in its own wheel frame.
     const c = Math.cos(this.steering)
@@ -749,12 +774,20 @@ export class Vehicle {
   // Integrate forces in world coordinates and the axle moments about the CG.
   integrate(dt, sin, cos, ax, ay, moment) {
     const s = this.spec
+    if (this.parts && !this.suspension.airborne) {
+      const rolling = G * clamp(this.forwardSpeed / .9, -1, 1)
+      ax -= rolling * this.parts.drag
+      moment += rolling * s.massKg * s.trackWidth * .5 * this.parts.pull
+    }
     this.ax = follow(this.ax, ax, 13, dt)
     this.ay = follow(this.ay, ay, 13, dt)
     this.vx += (-ax * sin - ay * cos) * dt
     this.vz += (-ax * cos + ay * sin) * dt
     this.yawRate += moment / s.yawInertia * dt
-    if (!this.suspension.airborne && this.speed < 0.075 && (this.braking || this.throttle < 0.025)) {
+    // Four shredded tires can creep down steep grades as rolling drag
+    // fades near zero. Let the disabled car settle before that point.
+    const stopping = this.speed < .075 || (this.speed < .5 && this.parts?.disabled)
+    if (!this.suspension.airborne && stopping && (this.braking || this.throttle < 0.025)) {
       this.vx = this.vz = this.yawRate = 0
     }
     this.x += this.vx * dt

@@ -1,0 +1,190 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { CARS } from '../cars.js'
+import { damageStage } from '../crash-damage.js'
+import { layoutFor } from '../layout.js'
+import { Vehicle } from '../physics.js'
+import { TimeTrial, stepSize } from '../session.js'
+
+const track = layoutFor('tsukuba')
+const nissan = CARS.find(s => s.id === 'r35')
+const formula = CARS.find(s => s.id === 'f1')
+const gas = { throttle: 1 }
+
+function experiment(spec = nissan) {
+  const trial = new TimeTrial(new Vehicle(spec), track)
+  trial.setCrashSimulator(true)
+  return trial
+}
+
+function drive(car, seconds, input = gas, grade = 0) {
+  for (let i = 0; i < seconds / stepSize; i++) car.step(stepSize, input, 1, grade)
+}
+
+test('nose damage advances from warning through limp power to failure under load', () => {
+  assert.deepEqual([0, .249, .25, .649, .65, .999, 1].map(damageStage), [0, 0, 1, 1, 2, 2, 3])
+  const trial = experiment(), { car } = trial
+  assert.ok(trial.testImpact(0, -1))
+  assert.ok(trial.invalid && trial.worldInvalidReason === 'Test impact')
+  const warning = car.parts.engine
+  assert.equal(damageStage(warning), 1)
+  drive(car, 10, {})
+  assert.equal(car.parts.engine, warning)
+  drive(car, 14)
+  assert.equal(damageStage(car.parts.engine), 2)
+  assert.equal(car.damage, car.parts.engine)
+  const speed = car.speed
+  drive(car, 6)
+  assert.ok(car.speed < speed)
+  drive(car, 15)
+  assert.equal(car.parts.engine, 1)
+  assert.equal(car.rpm, 0)
+  assert.equal(car.speed, 0)
+  assert.equal(trial.testImpact(0, -1), false)
+})
+
+test('hard frontal impacts leave limp power, then defeat reverse and hybrid drive across the fleet', () => {
+  for (const spec of CARS) {
+    const trial = experiment(spec), { car } = trial
+    trial.impact(0, -spec.length / 2, 45, 'concrete', 0, { wall: true, nx: 0, nz: -1 })
+    assert.equal(damageStage(car.parts.engine), 2)
+    drive(car, 2)
+    assert.ok(car.speed > .1 && car.speed < 4, spec.id)
+    drive(car, 10)
+    assert.ok(car.parts.disabled && car.speed === 0, spec.id)
+    assert.equal(car.shift(1), false)
+    car.abs = car.tc = car.steeringAssist = false
+    drive(car, 2, { brake: 1, steer: 1 }, .14)
+    drive(car, 2, gas, -.14)
+    assert.equal(car.speed, 0)
+    assert.equal(car.motorForce, 0)
+    car.reset()
+    assert.equal(car.parts.worst, 0)
+    assert.equal(car.parts.disabled, false)
+    const healthy = new Vehicle(spec)
+    healthy.abs = healthy.tc = healthy.steeringAssist = false
+    drive(car, 2)
+    drive(healthy, 2)
+    assert.equal(car.speed, healthy.speed)
+  }
+})
+
+test('a glancing scrape snaps only the exposed mirror and cannot disable the car', () => {
+  for (const x of [-1, 1]) {
+    const trial = experiment(), { car: { parts } } = trial
+    const strike = speed => trial.impact(x * nissan.width / 2, 0, speed, 'rail', 30,
+      { wall: true, nx: x, nz: 0, slide: 30 })
+    assert.equal(strike(1.75), false)
+    assert.equal(parts.worst, 0)
+    assert.ok(strike(6))
+    assert.deepEqual(parts.mirrors, x > 0 ? [0, 1] : [1, 0])
+    assert.ok(Math.max(...parts.sides) < .25)
+    assert.equal(parts.engine, 0)
+    assert.equal(parts.rear, 0)
+    assert.equal(parts.disabled, false)
+  }
+})
+
+test('broadside impacts pull toward the damaged tires, then wear through them while driving', () => {
+  for (const spec of [nissan, formula]) for (const x of [-1, 1]) {
+    const trial = experiment(spec), { car } = trial, { parts } = car
+    const wheel = x > 0 ? 0 : 1, side = 1 - wheel
+    trial.testImpact(x, 0)
+    const panel = parts.sides[side], tire = parts.tires[wheel]
+    assert.equal(damageStage(panel), 1)
+    assert.equal(damageStage(tire), 1)
+    drive(car, 3, {})
+    assert.equal(parts.sides[side], panel)
+    assert.equal(parts.tires[wheel], tire)
+    drive(car, 3)
+    assert.ok(car.x * x > .2 && car.yaw * x < 0)
+    assert.ok(parts.sides[side] > panel && parts.tires[wheel] > tire)
+    assert.ok(car.tireGrip(wheel, 1) < car.tireGrip(1 - wheel, 1))
+    drive(car, 20)
+    assert.deepEqual(parts.tires, x > 0 ? [1, 0, 1, 0] : [0, 1, 0, 1])
+    assert.equal(parts.sides[1 - side], 0)
+    assert.ok(parts.disabled && car.speed === 0)
+  }
+})
+
+test('each wheel well can develop an independent leak and blow out before immobilization', () => {
+  for (const spec of CARS) for (let i = 0; i < 4; i++) {
+    const trial = experiment(spec), { parts } = trial.car
+    for (let stage = 1; stage <= 3; stage++) {
+      trial.testImpact(i % 2 ? -1 : 1, i < 2 ? -1 : 1)
+      assert.equal(damageStage(parts.tires[i]), stage)
+      assert.equal(parts.tires.filter(t => t > 0).length, 1)
+      assert.equal(parts.disabled, false)
+    }
+  }
+})
+
+test('a wreck rolling downhill keeps its momentum, then settles even with four blown tires', () => {
+  const { car } = experiment(CARS.find(s => s.id === 'raptor'))
+  car.parts.sides.fill(1)
+  car.parts.tires.fill(1)
+  car.abs = false
+  car.vz = -12
+  car.step(stepSize, gas, .6, -.18)
+  assert.ok(car.speed > 11 && car.speed < 12)
+  for (let i = 0; i < 12 / stepSize; i++) car.step(stepSize, gas, .6, -.18)
+  assert.equal(car.speed, 0)
+})
+
+test('rear strikes damage the driveline and any rear or mid-mounted engine', () => {
+  for (const spec of CARS) {
+    const trial = experiment(spec), { parts } = trial.car
+    trial.testImpact(0, 1)
+    assert.equal(parts.engine > 0, ['laferrari', 'aventador', 'countach', 'gt3rs', 'f1'].includes(spec.id))
+    assert.equal(damageStage(parts.rear), 1)
+    trial.testImpact(0, 1)
+    assert.equal(damageStage(parts.rear), 2)
+    trial.testImpact(0, 1)
+    assert.ok(parts.disabled)
+  }
+})
+
+test('changing damage rules clears faults and excludes experiments from races and countdowns', () => {
+  const trial = experiment(), { car } = trial
+  trial.testImpact(0, -1)
+  trial.setCrashSimulator(false)
+  assert.equal(car.damage, 0)
+  assert.equal(car.parts, null)
+  assert.equal(trial.testImpact(0, -1), false)
+  trial.setDamageEnabled(false)
+  trial.setCrashSimulator(true)
+  assert.equal(car.parts, null)
+  trial.setDamageEnabled(true)
+  trial.setCrashSimulator(true)
+  trial.startFlyingLap()
+  assert.equal(trial.testImpact(0, -1), false)
+  assert.equal(car.parts.worst, 0)
+  for (const online of [true, false]) {
+    trial.reset(true, 1, online)
+    trial.setCrashSimulator(true)
+    assert.equal(car.parts, null)
+    assert.equal(trial.testImpact(0, -1), false)
+  }
+})
+
+test('the wall solver damages the side or nose actually facing the rail', () => {
+  const { x, z, right } = track.sample(60)
+  for (const [yaw, side] of [[0, 1], [Math.PI, 0], [-Math.PI / 2, null]]) {
+    const trial = experiment(), { car } = trial
+    car.reset(x + right - .7, z, yaw)
+    trial.road = track.locate(car.x, car.z)
+    car.vx = 22
+    trial.finishStep()
+    assert.ok(car.vx < 0 && !trial.invalid)
+    const { engine, mirrors, sides } = car.parts
+    if (side === null) {
+      assert.equal(damageStage(engine), 2)
+      assert.equal(Math.max(...sides, ...mirrors), 0)
+    } else {
+      assert.equal(engine, 0)
+      assert.equal(mirrors[side], 1)
+      assert.equal(damageStage(sides[side]), 2)
+      assert.equal(sides[1-side], 0)
+    }
+  }
+})

@@ -2,6 +2,7 @@ import {lampInserts,lacquer,makePlate,mirrorGlass} from './optics.js'
 import {glossyFinish} from './sun-glints.js'
 import * as T from 'three'
 import {isPanel,bodyDamage} from './body-damage.js'
+import {partVisuals} from './part-visuals.js'
 import {lamborghiniCabin} from './lamborghini-cabin.js'
 import {prepareR35,r35Part} from './supplied-car.js'
 import {pedalGauges} from './driver-cabin.js'
@@ -192,7 +193,7 @@ async function rigVehicle(model,spec,mirrorMap,cabinData,images,remote){
   const wheels=['FR','FL','RR','RL'].map(s=>{
     const hub=model.getObjectByName('Hub'+s),rim=model.getObjectByName('Wheel'+s)
     if(spec.id==='gt3rs')alignPorscheWheel(rim,s)
-    return {hub,rest:hub.position.y,rim}
+    return {hub,rest:hub.position.y,rim,drop:0}
   })
   const wheelCenters=wheels.map(({hub})=>({across:-hub.position.x,along:hub.position.z}))
   // Hubs move with the road independently of the sprung body.
@@ -261,6 +262,11 @@ async function rigVehicle(model,spec,mirrorMap,cabinData,images,remote){
   // Geometry, textures and materials may be reused across several car parts.
   const resources=new Set()
   const shared=rigGeometry(spec,wheels,chassis,panels)
+  const showDamage=remote?()=>{}:partVisuals(spec,chassis,wheels,shared,resources)
+  function repair(){
+    showDamage(null)
+    damage.repair()
+  }
   const skin=remote?rivalPanels(spec,panels):null
   if(skin)resources.add(skin)
   if(shared)resources.add(shared)
@@ -368,8 +374,8 @@ async function rigVehicle(model,spec,mirrorMap,cabinData,images,remote){
       const suspension=ride&&(car.suspension??ride)
       placeOnRoad(root,car,suspension?.frame,.003)
       for(let i=0;i<4;i++){
-        const {hub,rest,rim}=wheels[i]
-        hub.position.y=rest+(suspension?suspension.hub[i]:0)
+        const {hub,rest,rim,drop}=wheels[i]
+        hub.position.y=rest+(suspension?suspension.hub[i]:0)-drop
         // Camber gain tucks the top of the outside wheel in compression.
         // Apply tire deflection vertically above the spinning wheel group.
         const camber=suspension?T.MathUtils.clamp(suspension.travel[i]*.58,-.019,.032):0
@@ -398,9 +404,9 @@ async function rigVehicle(model,spec,mirrorMap,cabinData,images,remote){
       if(mats.Tail)mats.Tail.emissiveIntensity=car.braking?5:.42
     },
     dent:damage.dent,
-    repair:damage.repair,
+    showDamage,repair,
     reset(){
-      damage.repair()
+      repair()
       exhaust?.reset()
       for(const {hub,rest} of wheels){
         hub.position.y=rest

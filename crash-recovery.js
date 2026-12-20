@@ -1,0 +1,91 @@
+import {contactOverlap} from './vehicle-contact.js'
+
+const rewind=10 // metres
+
+// City traffic can move into a previously clear spot while the player is
+// stopped. Test the whole footprint with some room to pull away.
+function clearSpot({car,track,touring},pose){
+  const {width,length}=car.spec
+  if(touring){
+    const test={...pose,spec:{width:width+1.2,length:length+2}}
+    return !track.wallContact(test)&&!track.tour?.traffic.cars.some(other=>contactOverlap(test,other))
+  }
+  const road=track.locate(pose.x,pose.z)
+  return road.halfWidth-Math.abs(road.lateral)>Math.hypot(width,length)/2+1
+}
+
+// If the recent trail is blocked, try nearby lanes on the city street
+// graph. Align with left-hand traffic and stay out of the junction itself.
+function cityLane(trial){
+  const {car,track}=trial
+  const x=car.x+rewind*Math.sin(car.yaw),z=car.z+rewind*Math.cos(car.yaw)
+  let best,score=Infinity
+  for(const {a,b} of track.roads){
+    const dx=Math.sign(b.x-a.x),dz=Math.sign(b.z-a.z)
+    const along=(x-a.x)*dx+(z-a.z)*dz,length=Math.hypot(b.x-a.x,b.z-a.z)
+    if(along< -24||along>length+24||Math.abs((x-a.x)*dz-(z-a.z)*dx)>24)continue
+    for(const lane of [2,-2,6,-6]){
+      const dir=Math.sign(lane),yaw=Math.atan2(-dx*dir,-dz*dir)
+      for(const offset of [0,-8,8]){
+        const d=Math.max(12,Math.min(length-12,along+offset))
+        const pose={x:a.x+dx*d+dz*lane,z:a.z+dz*d-dx*lane,yaw}
+        const cost=Math.hypot(pose.x-x,pose.z-z)+6*(1-Math.cos(yaw-car.yaw))
+        if(cost<score&&clearSpot(trial,pose)){best=pose;score=cost}
+      }
+    }
+  }
+  return best
+}
+
+function roadPose({track,road,drift}){
+  // Stay on this side of the timing line. Preserve the lateral position
+  // on the wide drift pad rather than transporting the car to its centre.
+  const p=track.sample(drift?road.s-rewind:Math.max(0,road.s-rewind))
+  const room=p.halfWidth-5
+  const offset=drift?Math.max(-room,Math.min(room,road.lateral)):0
+  return {x:p.x+p.nx*offset,z:p.z+p.nz*offset,yaw:p.yaw}
+}
+
+export class CrashRecovery {
+  constructor(trial){
+    this.trail=[]
+    this.capture(trial)
+  }
+  capture({car,drift,touring}){
+    // Streets and the practice pad have no prescribed driving direction.
+    // Save by distance so waiting after a crash never erases the approach.
+    if(!drift&&!touring)return
+    const {x,z,yaw}=car,last=this.trail.at(-1)
+    if(last&&(x-last.x)**2+(z-last.z)**2<1)return
+    this.trail.push({x,z,yaw})
+    if(this.trail.length>18)this.trail.shift()
+  }
+  recover(trial){
+    if(trial.duel||trial.countdown>0)return false
+    const {car,track,road,drift,touring}=trial
+    let pose,score=rewind
+    for(const p of this.trail){
+      const cost=Math.abs(Math.hypot(p.x-car.x,p.z-car.z)-rewind)
+      if(cost<score&&clearSpot(trial,p)){pose=p;score=cost}
+    }
+    pose??=touring?cityLane(trial):roadPose(trial)
+    if(!pose)return false
+    car.reset(pose.x,pose.z,pose.yaw)
+    trial.road=track.locate(car.x,car.z)
+    trial.sampleTires()
+    if(drift)drift.step(car,trial.road,true)
+    else if(!touring){
+      // Keep unwrapped distance in sync even when backing up before the
+      // line. Only an active timed lap is ineligible for times and ghosts.
+      trial.distance+=trial.road.s-road.s
+      trial.wrong=false
+      if(trial.approachTicks===null){
+        trial.invalid=true
+        trial.worldInvalidReason='Recovery'
+      }
+    }
+    this.trail.length=0
+    this.capture(trial)
+    return true
+  }
+}

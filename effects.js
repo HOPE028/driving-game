@@ -367,7 +367,7 @@ export function tireEffects(scene){
       geom.setDrawRange(0,0);cursor=0
       plume.reset();wake.sync()
     },
-    step(car,dt){plume.step(car,dt)},
+    step(car,dt,streetSpray){plume.step(car,dt,streetSpray)},
     update(car,track){
       wake.sync()
       const c=Math.cos(car.yaw),s=Math.sin(car.yaw)
@@ -484,6 +484,7 @@ function plumeMesh(scene, plume) {
   mesh.visible=false
   scene.add(mesh)
   const colors = {
+    engine:new T.Color(0x515968), steam:new T.Color(0xe1e8f2),
     smoke:new T.Color(0xeaf0f6), sand:new T.Color(0xd5b88c),
     dirt:new T.Color(0xce8357), snow:new T.Color(0xe2efff),
     grass:new T.Color(0x989060), mist:new T.Color(0xcbd5df), grain:new T.Color(0x936b3c),

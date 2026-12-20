@@ -66,7 +66,7 @@ test('freeze real car, weather and enabled assists at the beam, including the ph
 })
 
 test('switching back after a setup or account change cannot rescue the original attempt', async () => {
-  for (const key of [...Object.keys(switches),'name']) {
+  for (const key of [...Object.keys(switches),'name','parts']) {
     const {trial, calls, state, laps, reports} = fixture()
     const [target, field] = ({
       name:[state, 'name'], drivingLine:[state,'line'], rain:[trial.car,'wetness'],

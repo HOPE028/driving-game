@@ -1,0 +1,83 @@
+#crashSwitch{
+  position:absolute;top:calc(var(--gutter) + 58px);right:var(--side);gap:9px;
+  background:#1019299c;border:1px solid #ffffff45;border-radius:5px;
+  padding:8px 12px;font-size:14px;font-weight:600;white-space:nowrap
+}
+#crashSwitch svg{color:#ffc460}
+#crashSwitch:hover{background:#111927df}
+#crashSwitch i{background:#ffffff3b;width:30px;border-radius:14px;padding:3px}
+#crashSwitch i::before{content:"";display:block;width:12px;height:12px;border-radius:50%;background:white}
+#crashSwitch[aria-checked=true]{border-color:#ffc460b0;background:#291d10dc}
+#crashSwitch[aria-checked=true] i{background:#ffc460}
+#crashSwitch[aria-checked=true] i::before{background:#1b1308;transform:translateX(12px)}
+#crashHud{
+  position:absolute;right:var(--edge);top:calc(var(--base) + 54px);
+  --good:#75f4d0;--warn:#ffcb6c;--bad:#ff7279;
+  width:clamp(234px,18vw,320px);border:1px solid #b7d6ff42;border-radius:7px;
+  background:linear-gradient(125deg,#0d1829f2,#0a1221d9);box-shadow:0 6px 24px #02081225;
+  padding:0 .9em .8em;font-weight:600;font-size:clamp(12px,.9vw,16px)
+}
+#crashHud [data-stage="0"]{color:var(--good)}
+#crashHud [data-stage="1"]{color:var(--warn)}
+#crashHud :is([data-stage="2"],[data-stage="3"]){color:var(--bad)}
+#crashStatus{display:flex;gap:.6em;align-items:center;border-bottom:1px solid #ffffff30;padding:.72em 0}
+#crashStatus strong{font-style:italic;font-size:1.22em}
+#crashStatus svg{width:1.7em;height:1.7em}
+.condition{display:flex;gap:1em;align-items:center;padding:.85em 0}
+#partMap{width:30%;height:auto;stroke-width:2}
+#partMap [data-zone]{fill:currentColor;stroke:none}
+#partMap [data-stage="3"]{fill:none;stroke:currentColor;stroke-dasharray:3 4}
+#partMap.rearEngine [data-zone="engine"]{transform:translateY(45px)}
+#partRows{flex:1;display:grid;gap:.46em}
+#partRows>div{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:.24em}
+#partRows span{color:#f5f8ff}
+#partRows b{text-align:right;font-size:.92em}
+#partRows i{grid-row:2;grid-column:1/-1;height:3px;transform-origin:left;background:currentColor}
+#partRows>div::after{content:"";grid-area:2/1/3/-1;height:3px;background:#ffffff21}
+.crashActions{display:flex;gap:6px}
+#crashHud button{
+  border:1px solid #ffffff42;border-radius:4px;min-height:32px;padding:4px 8px;
+  font-size:1em;font-weight:650;gap:.55em;background:#ffffff0d
+}
+#crashHud button:hover,#crashHud button[aria-expanded=true]{background:#ffffff26}
+#crashHud button:disabled{opacity:.55;cursor:default}
+#crashHud kbd{height:1.6em;min-width:1.6em;padding:0;font-size:.95em}
+#testHit{flex:1}
+#repairCar{flex:1.6}
+#crashHud.disabled #repairCar{background:#d31d32;border-color:#ff8189}
+#crashHud.disabled~#driftHint{display:none}
+#carplayPanel:not([hidden])~#crashHud{visibility:hidden}
+#impactPad{margin-top:.8em;padding-top:.8em;border-top:1px solid #ffffff30;text-align:center}
+#impactPad span{font-size:.9em;letter-spacing:.08em;text-transform:uppercase;color:#ffcb6c}
+#impactPad div{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-top:.6em}
+#impactPad svg{place-self:center;color:#ffcb6c}
+#hud:has(#crashHud:not([hidden])) #fps{right:calc(var(--edge) + clamp(234px,18vw,320px) + 12px)}
+
+@media(max-width:1100px),(max-height:650px){
+  #crashHud{width:204px;font-size:11px;padding:0 9px 8px}
+  #partRows{gap:4px}
+  .condition{gap:9px;padding:7px 0}
+  #crashStatus{padding:6px 0}
+  #crashHud button{min-height:29px;padding:3px}
+  #crashSwitch{top:calc(var(--gutter) + 48px);font-size:12px;min-height:32px;padding:4px 8px}
+  #crashStatus strong{font-size:14px}
+  #impactPad{margin-top:6px;padding-top:6px}
+  #impactPad div{margin-top:4px}
+}
+@media(max-height:640px) and (min-width:600px){
+  #impactPad{position:absolute;right:calc(100% + 8px);top:0;width:168px;background:#0a1424ec;border-radius:5px;padding:8px;margin:0}
+}
+@media(max-height:440px),(max-width:600px){
+  #crashHud{top:calc(var(--base) + 48px);width:172px;padding:0 7px 6px;font-size:10px}
+  #crashStatus strong{font-size:12px}
+  #partRows{gap:3px}
+  #partRows>div{gap:1px}
+  .condition{gap:6px;padding:6px 0}
+  #crashSwitch{gap:6px;top:calc(var(--gutter) + 40px)}
+}
+@media(max-aspect-ratio:11/10){
+  #crashSwitch{top:26%;font-size:12px}
+}
+@media(max-height:360px){
+  #partRows i,#partRows>div::after{display:none}
+}

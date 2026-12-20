@@ -310,6 +310,59 @@ test('F1 cockpit keeps the wheels visible, steers the gloves and updates the das
   assert.ok(visible(helmet)&&!halo.material.transparent&&halo.material.depthWrite)
 })
 
+for(const spec of CARS)test(spec.id+' broken mirrors and deflated tires stay local and repair fully',async t=>{
+  const view=await loadVehicle(spec,null,await modelData(spec.model))
+  t.after(()=>view.dispose())
+  const car=new Vehicle(spec,view.wheelCenters)
+  const part=name=>view.model.getObjectByName(name)
+  const glass=part('Body_Mirror')??part('Body_Mirrors')
+  const shared=glass.geometry
+  const panels=glass.parent.children.filter(m=>m.isMesh&&m.name.startsWith('Body_')&&m.geometry.index)
+  const rest=new Map(panels.map(m=>[m,m.geometry.index.array.slice()]))
+  const hubs=['FR','FL','RR','RL'].map(end=>part('Hub'+end))
+  const height=hubs.map(h=>h.position.y)
+  view.driving(true)
+  for(const side of [0,1]){
+    view.cockpit(!side)
+    const parts={mirrors:[0,0],tires:[0,0,0,0]}
+    const corner=1-side
+    parts.mirrors[side]=1
+    parts.tires[corner]=.5
+    view.dent((side?1:-1)*spec.width/2,0,1)
+    view.showDamage(parts)
+    const version=glass.geometry.index.version
+    const half=hubs[corner].position.y
+    assert.ok(half<height[corner])
+    parts.tires[corner]=1
+    view.showDamage(parts)
+    view.pose(car,car.suspension)
+    assert.equal(glass.geometry.index.version,version)
+    assert.deepEqual(shared.index.array,rest.get(glass),'shared glass remains pristine')
+    assert.ok(hubs[corner].position.y<half)
+    for(let i=0;i<4;i++)if(i!==corner)assert.equal(hubs[i].position.y,height[i])
+    let casing=0
+    for(const [mesh,indices] of rest){
+      const {index,attributes:{position:p}}=mesh.geometry
+      for(let i=0;i<indices.length;i+=3){
+        const hit=p.getX(indices[i])*(side?-1:1)>0
+        if(mesh===glass&&hit)assert.equal(index.array[i],index.array[i+1])
+        if(indices[i]===index.array[i])continue
+        assert.ok(hit&&p.getY(indices[i])>spec.height*.45,mesh.name)
+        if(mesh!==glass)casing++
+      }
+    }
+    assert.ok(casing>100,'housing removed with glass')
+    parts.mirrors.fill(1)
+    view.showDamage(parts)
+    const all=glass.geometry.index.array
+    for(let i=0;i<all.length;i+=3)assert.equal(all[i],all[i+1])
+    if(side)view.reset()
+    else view.repair()
+    for(const [mesh,indices] of rest)assert.deepEqual(mesh.geometry.index.array,indices,mesh.name)
+    hubs.forEach((hub,i)=>assert.ok(Math.abs(hub.position.y-height[i])<1e-8))
+  }
+})
+
 function snapshot(view){
   const arrays=[]
   view.root.traverse(mesh=>{

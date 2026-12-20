@@ -1,3 +1,5 @@
+import {damageStage,rearEngine} from './crash-damage.js'
+
 // World-space tire debris. Advance on the same 120 Hz clock as the car,
 // independently of the number of times the scene is drawn (mirrors, rain).
 export const capacity = 1280
@@ -24,7 +26,7 @@ export class TirePlume {
   }
 
   reset() {
-    this.count = this.time = 0
+    this.count = this.time = this.vapor = 0
     this.frontSpin = this.rearSpin = null
     this.clouds.fill(0)
     this.grains.fill(0)
@@ -32,7 +34,47 @@ export class TirePlume {
     this.emitting.fill(null)
   }
 
-  step(car, dt) {
+  // Use the same pooled particles as tire smoke. Steam vents where the
+  // engine sits, rising at rest and trailing the car as it pulls away.
+  engineSmoke(car, dt) {
+    const heat = car.parts?.engine ?? 0
+    if (!damageStage(heat)) {
+      this.vapor = 0
+      return
+    }
+    const {spec, suspension} = car, road = suspension.road
+    const c = Math.cos(car.yaw), s = Math.sin(car.yaw)
+    const z = spec.length * (rearEngine(spec) ? .27 : -.34)
+    this.vapor += dt * (4 + 20*heat)
+    while (this.vapor >= 1) {
+      this.vapor--
+      if (this.count === capacity) continue
+      const p = this.particles[this.count++]
+      const x = .13*spec.width*random()
+      p.x = car.x + c*x + s*z
+      p.z = car.z - s*x + c*z
+      p.gx = road?.grade ? road.grade*road.nz : 0
+      p.gz = road?.grade ? -road.grade*road.nx : 0
+      p.baseY = (road?.baseY ?? 0) + p.gx*(p.x-car.x) + p.gz*(p.z-car.z)
+      p.y = spec.height*.61 + suspension.clearance
+      p.vx = car.vx*.65 + .35*random()
+      p.vz = car.vz*.65 + .35*random()
+      p.vy = .8 + .4*random()
+      p.kind = damageStage(heat)>=2 ? 'engine' : 'steam'
+      p.age = 0
+      p.phase = this.time*6
+      p.angle = Math.PI*random()
+      p.shade = random()
+      p.spin = 1.7*random()
+      p.drag = 1.6
+      p.lift = 1.1
+      p.life = .95 + heat + .25*random()
+      p.size = .32 + .27*heat + .1*random()
+      p.alpha = .14 + .45*heat
+    }
+  }
+
+  step(car, dt, streetSpray = false) {
     if (dt <= 0) return
     this.time += dt
     // The youngest part of the wake moves with the car. Once the air
@@ -73,6 +115,10 @@ export class TirePlume {
       p.y = Math.max(.012, p.y + p.vy*dt)
       p.z += p.vz*dt
     }
+
+    if (car.parts) this.engineSmoke(car, dt)
+    // Wet street circuits have their own tire spray renderer.
+    if (streetSpray) return
 
     // The animated axle angles integrate signed tread travel. Sample on
     // every tick, including on asphalt and in the air, so landing or

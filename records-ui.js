@@ -285,10 +285,11 @@ export function driverRecords(currentSetup, drivingLine) {
     },
     hud(trial) {
       const status = el('worldStatus'), run = laps.run
-      const reason = trial.invalid ? 'Wrong way' : trial.worldInvalidReason
+      const reason = trial.invalidReason ?? trial.worldInvalidReason
       let text = ''
       if (!trial.duel && !trial.touring && trial.approachTicks === null) {
-        if (reason) text = 'World skipped · ' + reason
+        if (trial.invalidReason && trial.invalidReason !== 'Wrong way') text = 'Lap skipped · ' + reason
+        else if (reason) text = 'World skipped · ' + reason
         else if (run?.changed) text = 'Local only · Setup changed'
         else if (lastSync && performance.now() < holdUntil) text = lastSync
         else if (run?.failed) text = 'Local only · Offline'

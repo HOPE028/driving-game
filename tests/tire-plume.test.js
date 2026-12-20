@@ -281,3 +281,26 @@ test('spray and gravel follow the launch grade above and below the grid', () => 
     assert.ok(live.every(p => Math.abs(p.baseY - elevation(p.z)) < 1e-9 && p.y >= .012))
   }
 })
+
+test('crash smoke comes from the engine bay at rest, including with separate wet street spray',()=>{
+  for(const id of ['r35','f1']){
+    const car=new Vehicle(CARS.find(spec=>spec.id===id))
+    const plume=new TirePlume()
+    car.suspension.road={baseY:43,nx:1,nz:0,grade:.12}
+    car.parts={engine:.24}
+    const emit=()=>{
+      for(let i=0;i<30;i++)plume.step(car,dt,true)
+      return plume.particles.slice(0,plume.count)
+    }
+    assert.equal(emit().length,0)
+    for(const [damage,kind] of [[.25,'steam'],[.65,'engine'],[1,'engine']]){
+      car.parts.engine=damage
+      const cloud=emit()
+      assert.ok(cloud.length>0&&cloud.every(p=>p.kind===kind))
+      assert.ok(cloud.every(p=>id==='f1'?p.z>0:p.z<0))
+      assert.ok(cloud.every(p=>p.y>0&&Math.abs(p.baseY-43+.12*p.z)<1e-8))
+      plume.reset()
+      assert.equal(plume.count,0)
+    }
+  }
+})

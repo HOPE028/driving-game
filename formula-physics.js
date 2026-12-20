@@ -105,7 +105,7 @@ export class FormulaTires {
       const rest = .5 * weight * (front ? s.frontWeight : 1 - s.frontWeight)
       const temp = front ? car.frontTemp : car.rearTemp
       const thermal = 1 - .24 * clamp((70 - temp) / 50) - .32 * clamp((temp - 100) / 40)
-      const normal = load * loadFactor(load / rest) * thermal * condition * (car.tireContacts[i]?.grip ?? grip)
+      const normal = load * loadFactor(load / rest) * thermal * condition * car.tireGrip(i, grip)
       const lateralLimit = s.tireMu * normal, longitudinalLimit = s.brakeMu * normal
       const speed = Math.max(6, Math.abs(roll))
       const sy = -(front ? 16 : 18) * Math.atan2(side, speed)

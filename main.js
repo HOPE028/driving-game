@@ -20,6 +20,7 @@ import {downloadModel} from './model-loading.js'
 import {downloadSilviaCabin} from './silvia-loading.js'
 import {showroom} from './showroom.js'
 import {createWorld,Driving} from './driving.js'
+import {crashHud} from './crash-hud.js'
 import {setupTracks,displayTrack,focusTrack,previewTrack} from './track-menu.js'
 import {trackInfo,driftCourse,cityCourse} from './tracks.js'
 import {Race} from './race.js'
@@ -56,6 +57,7 @@ try{Object.assign(prefs,JSON.parse(localStorage.getItem('apex.prefs.2')))}catch{
 if(!Number.isInteger(prefs.car)||!CARS[prefs.car])prefs.car=CARS.indexOf(garageCars[0])
 if(!trackInfo(prefs.track))prefs.track='monaco'
 prefs.damageEnabled=prefs.damageEnabled!==false
+prefs.crashSimulator=prefs.damageEnabled&&prefs.crashSimulator===true
 prefs.drivingLine=prefs.drivingLine===true
 prefs.phoneFeel=prefs.phoneFeel!==false
 prefs.carplayEnabled=prefs.carplayEnabled!==false
@@ -85,6 +87,12 @@ const cameraControls=new CameraControls(canvas,el('rearButton'),el('lookAroundBu
 prefs.paints={r35:prefs.paint,laferrari:4,countach:1,aventador:5,gt3rs:1,s13:1,sti:0,raptor:2,f1:4,...prefs.paints}
 const hardware=new Hardware(el('hardware'),(...args)=>{if(!phone.owned)action(...args)})
 const viewer=replayControls(exitReplay)
+const crash=crashHud((x,z)=>{
+  if(mode==='drive'&&!menu.open&&game.trial.testImpact(x,z)){
+    notify('')
+    nextHud=0
+  }
+})
 let pendingView
 function phoneView(view){
   if((mode!=='garage'&&mode!=='loading')||phoneMenu.game.lobby)return
@@ -356,6 +364,14 @@ function setupMixer(){
   }
   readLevels()
 }
+function syncDamageSettings(){
+  const online=!!race?.active||!!race?.net.visible
+  el('damageEnabled').disabled=online
+  el('damageEnabled').checked=online||prefs.damageEnabled
+  el('crashSwitch').setAttribute('aria-checked',prefs.crashSimulator)
+  el('crashSimulator').disabled=online||mode==='drive'&&game.duel
+  el('crashSimulator').checked=!el('crashSimulator').disabled&&prefs.crashSimulator
+}
 function applySettings(){
   hudPanel.classList.toggle('cockpit',prefs.camera==='cockpit')
   hudPanel.classList.toggle('formula-cockpit',prefs.camera==='cockpit'&&!!game?.car.spec.openWheel)
@@ -372,7 +388,7 @@ function applySettings(){
     ?'Press '+prefs.lookAround+' to look around. Press again to smoothly return to your driving view.'
     :'Hold '+prefs.lookAround+' to look around. Release to smoothly return to your driving view.')
   for(const key of ['audio','abs','tc','steeringAssist','drivingLine','ghost','showPace','frameRate','carplayEnabled','phoneFeel','automaticPerformance','diagnostics'])el(key).checked=prefs[key]
-  el('damageEnabled').checked=!!race?.active||!!race?.net.visible||prefs.damageEnabled
+  syncDamageSettings()
   el('fps').hidden=!prefs.frameRate&&!prefs.diagnostics
   el('fps').classList.toggle('expanded',prefs.diagnostics)
   carplay.setEnabled(prefs.carplayEnabled)
@@ -389,6 +405,7 @@ function applySettings(){
   weather.querySelector('span').textContent=condition
   if(mode==='drive'){
     game.configure({...prefs,ghost:prefs.ghost&&!game.duel})
+    crash.configure(game.car)
     records.laps.check(game.trial)
     if(game.trial.drift)driftTip()
   }
@@ -638,6 +655,7 @@ async function startDrift(){
   el('mapLoading').hidden=true
   start()
   // Count visits from the garage, never restarts or resumes.
+  if(game.car.parts)return
   const visits=prefs.driftAdviceVisits||0
   if(visits>=adviceLimit)return
   prefs.driftAdviceVisits=visits+1
@@ -671,6 +689,8 @@ function start(duelRain,raceLaps,difficulty){
   records.laps.reset()
   game.start(typeof duelRain==='boolean'?{...prefs,duel:true,aiRace:!!difficulty,raceLaps,rain:duelRain,ghost:false}:prefs)
   if(difficulty)ai=new AIRace(game,difficulty,prefs.aiContact===true)
+  crash.close()
+  crash.configure(game.car)
   hudPanel.classList.toggle('practice',!!game.trial.drift)
   hudPanel.classList.toggle('touring',game.trial.touring)
   if(game.trial.touring)el('startCue').hidden=true
@@ -688,6 +708,19 @@ function start(duelRain,raceLaps,difficulty){
   last=0
   if(fromGarage)window.dispatchEvent(new Event('velocity:play-start'))
   return game
+}
+function resetCar(){
+  if(!game.recovery)return restart()
+  if(!game.recover()){
+    notify(game.trial.countdown>0?'Wait for GO':'No room nearby · Try again')
+    return
+  }
+  closeAll()
+  crash.close()
+  carplayPanel.show(false)
+  nextHud=nextTelemetry=0
+  syncAudio()
+  notify('Car repaired')
 }
 function restart(){
   if(race.active)return
@@ -786,7 +819,9 @@ function openPanel(id,condition){
     const online=!!race.active
     const pause=el('pausePanel')
     pause.querySelector('h2').textContent=online?'Race menu':'Paused'
-    pause.querySelector('[data-action="reset"]').hidden=online
+    const reset=pause.querySelector('[data-action="reset"]')
+    reset.hidden=online
+    reset.disabled=!!game.recovery&&game.trial.countdown>0
     el('pauseGarage').hidden=online
     el('liveRace').hidden=el('leaveRace').hidden=!online
     el('endRace').hidden=!online||!race.net.lobby.host
@@ -804,8 +839,7 @@ function openPanel(id,condition){
   if(id==='settings'){
     el('settingsContent').scrollTop=0
     el('mapDetail').disabled=mode!=='garage'||(race.net.visible&&!race.net.lobby.canEditCar)
-    el('damageEnabled').disabled=!!race.active||race.net.visible
-    el('damageEnabled').checked=el('damageEnabled').disabled||prefs.damageEnabled
+    syncDamageSettings()
     for(const setting of ['drivingLine','ghost','showPace'])el(setting).disabled=game.trial.touring
   }
   if(id==='tracks')focusTrack()
@@ -849,7 +883,8 @@ function action(name,event){
     }
     if(panel==='pause'){
       if(name==='garage')garage()
-      if(name==='reset')restart()
+      if(name==='reset')resetCar()
+      if(name==='restart')restart()
       if(name==='start'||name==='pause')back()
     }
     return
@@ -870,7 +905,7 @@ function action(name,event){
   }
   const c=game.car
   if(name==='carplay'&&prefs.carplayEnabled)carplayPanel.show(!carplayPanel.visible)
-  if(name==='reset')restart()
+  if(name==='reset')resetCar()
   if(name==='pause')openPanel('pause')
   if(name==='lookAround')cameraControls.press(game.angle,event,true)
   if(name==='camera'){
@@ -1154,6 +1189,10 @@ function inputs(){
   }
   for(const b of all('[data-condition]'))b.onclick=()=>showTimes(b.dataset.condition)
   for(const b of all('[data-action]'))b.onclick=()=>action(b.dataset.action)
+  el('crashSwitch').onclick=()=>{
+    el('crashSimulator').checked=!prefs.crashSimulator
+    el('crashSimulator').onchange()
+  }
   el('raceMenu').onclick=()=>action('pause')
   el('leaveRace').onclick=()=>action('garage')
   cameraControls.lookButton.onpointerdown=e=>{
@@ -1178,6 +1217,8 @@ function inputs(){
       if(b.id in shiftDefaults||other in shiftDefaults)prefs.customShifts=true
     }
     prefs[b.id]=b.type==='checkbox'?b.checked:b.value
+    if(b.id==='crashSimulator'&&b.checked)prefs.damageEnabled=true
+    if(b.id==='damageEnabled'&&!b.checked)prefs.crashSimulator=false
     if(b.id==='drivingLine'){
       records.laps.check(game.trial)
       save()
@@ -1251,7 +1292,7 @@ function inputs(){
       if(panel==='settings'&&/^Key[AD]$/.test(e.code)&&!e.target.closest?.('select'))held.add(e.code)
       return
     }
-    if(e.target.matches?.('[data-full],#driftAdvice button')){
+    if(e.target.matches?.('[data-full],#driftAdvice button,#crashHud button,#crashSwitch')){
       if(e.code==='Enter'||e.code==='Space'){
         if(e.repeat)e.preventDefault()
         return
@@ -1466,6 +1507,7 @@ function hud(now){
     const state=c[axle+'Slip']>.34?'sliding':usage>.9?'near':''
     if(gauge.className!==state)gauge.className=state
   }
+  crash.update(t)
   label('damage',t.damageEnabled?'DMG '+Math.round(c.damage*100)+'%':'DMG OFF')
   el('damage').style.color=c.damage>.3?'#ff7568':''
   const skid=c.frontLock>.65||c.rearLock>.65
@@ -1474,7 +1516,7 @@ function hud(now){
   const slide=t.drift?'':'Drift  '+Math.round(Math.abs(c.driftAngle)*180/Math.PI)+'°'
   const warning=t.multiplayer&&t.wrong&&!t.raceInvalid&&t.backtrack>=5
     ? 'Wrong way · Invalid in '+Math.ceil(t.wrongWayLimit-t.backtrack)+' m':'Wrong way'
-  label('status',t.raceInvalid?'Race invalid · Wrong way':t.wrong?warning:c.drifting?slide:c.handbrake>.5?'Handbrake':t.invalid?'Lap invalid · Wrong way':skid)
+  label('status',t.raceInvalid?'Race invalid · Wrong way':t.wrong?warning:c.drifting?slide:c.handbrake>.5?'Handbrake':t.invalidReason==='Wrong way'?'Lap invalid · Wrong way':skid)
   if(showUntil&&now>showUntil)notify('')
   driver.setAttribute('cx',-c.z);driver.setAttribute('cy',c.x)
   const hints=phone.owned||t.countdown===null||t.countdown<=-4?'off':t.countdown>0?'ready':'driving'

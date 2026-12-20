@@ -46,7 +46,7 @@ export class OnlineLaps {
     if (!expectedName || trial.duel || trial.drift || trial.touring) return
     const setup = lapSetup(trial, this.getLine())
     if (!boardKey(setup)) return
-    const run = this.run = {expectedName, setup}
+    const run = this.run = {expectedName, setup, crashSimulator:!!trial.car.parts}
     run.start = this.send('start', {expectedName, setup, rules}).catch(error => {
       run.failed = true
       this.report(run, 'Local only · ' + error.message, error.status)
@@ -59,7 +59,8 @@ export class OnlineLaps {
     const run = this.run
     if (!run || run.changed) return
     const setup = lapSetup(trial, this.getLine())
-    if (boardKey(run.setup) !== boardKey(setup) || run.expectedName !== this.getName())
+    if (boardKey(run.setup) !== boardKey(setup) || run.expectedName !== this.getName() ||
+        run.crashSimulator !== !!trial.car.parts)
       run.changed = true
   }
 

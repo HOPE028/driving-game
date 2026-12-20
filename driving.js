@@ -8,6 +8,7 @@ import {driftRoadFrame} from './drift-layout.js'
 import {atmosphere,tireEffects} from './effects.js'
 import {TimeTrial,stepSize,lapTime} from './session.js'
 import {Vehicle} from './physics.js'
+import {CrashRecovery} from './crash-recovery.js'
 import {Suspension} from './suspension.js'
 import {RideMotion,RenderPose} from './motion.js'
 import {chaseDistance,drivingCamera} from './cameras.js'
@@ -87,7 +88,7 @@ export class Driving {
       this.ride.impact(kick)
     },(seconds,best,invalid,rank)=>{
       const title=best?'New best':rank?'Rank '+rank:'Lap'
-      notify(invalid?'Wrong way · Lap skipped':title+'  '+lapTime(seconds),3)
+      notify(invalid?this.trial.invalidReason+' · Lap skipped':title+'  '+lapTime(seconds),3)
     })
     // Normalize to the bodywork of the selected car. +X is right, +Z rear.
     this.trial.onContact=(x,z,speed,material,slide)=>{
@@ -143,25 +144,47 @@ export class Driving {
     scene.add(this.view.root,this.shadow,this.sun.mesh,this.ghost.group)
     this.view.driving(true)
     this.shadow.material.opacity=options.rain?.54:.76
-    this.ride=new RideMotion()
-    this.ride.followYaw=this.car.yaw
-    this.pose=new RenderPose(this.car,this.ride)
-    this.accumulator=0
+    this.recovery=null
+    this.resetPose()
     this.ghost.group.visible=false
     this.ghost.ride.reset()
     this.configure(options)
     track.setWet(options.rain);weather.set(options.rain)
     this.view.pose(this.car,this.ride,track)
   }
+  resetPose(){
+    this.ride=new RideMotion()
+    this.ride.followYaw=this.car.yaw
+    this.pose=new RenderPose(this.car,this.ride)
+    this.accumulator=0
+  }
+  recover(){
+    if(!this.recovery?.recover(this.trial))return false
+    this.view.reset()
+    this.world.tires.reset()
+    this.world.track.streets?.spray?.clear()
+    this.world.rear.invalidate()
+    this.fire.reset()
+    this.resetPose()
+    this.sound.startEngine(this.car,this.cockpit)
+    return true
+  }
   configure(options){
     // Online drivers always share the original damage rules, including
     // barrier damage in no-contact rooms and after camera changes.
     const enabled=this.multiplayer||options.damageEnabled!==false
+    const previous=this.car.parts,restore=this.trial.damageEnabled&&!enabled
     if(this.trial.damageEnabled!==enabled){
       this.trial.setDamageEnabled(enabled)
       for(const bot of this.field?.bots??[])bot.trial.setDamageEnabled(enabled)
-      if(!enabled)this.view.repair()
     }
+    this.trial.setCrashSimulator(options.crashSimulator)
+    if(previous!==this.car.parts||restore){
+      this.view.repair()
+      if(previous)this.world.tires.reset()
+    }
+    if(!this.car.parts)this.recovery=null
+    else this.recovery??=new CrashRecovery(this.trial)
     if(this.graphics==='max'&&options.graphics!=='max')this.world.track.streets?.camera?.release()
     this.graphics=options.graphics
     this.car.abs=options.abs;this.car.tc=options.tc
@@ -238,9 +261,13 @@ export class Driving {
         if(this.field)world.rival.capture()
       }
       if(this.field)this.field.step(input)
-      else trial.step(input)
+      else{
+        trial.step(input)
+        this.recovery?.capture(trial)
+      }
       this.accumulator-=stepSize
-      if(!this.car.wetness||!track.streets?.spray)tires.step(this.car,stepSize)
+      const streetSpray=this.car.wetness&&track.streets?.spray
+      if(!streetSpray||this.car.parts)tires.step(this.car,stepSize,!!streetSpray)
       this.ride.step(this.car,trial.road,track,chaseDistance,stepSize,this.cameraFeel==='fun')
     }
     // Never interpolate a grid placement or freeze just short of the line.
@@ -252,8 +279,10 @@ export class Driving {
     // decisions. Draw all seven cars at the same point between those ticks.
     world.rival?.update(car,fraction,dt)
     track.updateCity?.(car,fraction,this.rivalDetail,world.economy)
+    if(this.car.parts)view.showDamage(this.car.parts)
     this.drawPose(car,ride,dt,this.cockpit,tires)
     this.sound.update(this.car,this.car.surfaceGrip,this.cockpit)
+    if(this.car.parts?.disabled)this.fire.reset()
     const pop=this.fire.update(dt)
     if(pop)this.sound.afterfire(pop,this.cockpit)
     view.exhaust?.update(this.fire,car,this.cockpit)
