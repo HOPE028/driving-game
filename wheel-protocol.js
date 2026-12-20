@@ -7,7 +7,7 @@ import { trackInfo } from './tracks.js'
 import { defaultDead, practiceTurns, wheelSteer } from './wheel-tilt.js'
 
 // Raise this when the messages change. Mismatched pages ask for a refresh.
-export const version = 6
+export const version = 7
 export const namespace = 'velocity-wheel-v1-'
 export const actions = new Set(['start', 'pause', 'camera'])
 const music = new Set(['toggle', 'next', 'previous', 'shuffle', 'song', 'seek'])
