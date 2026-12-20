@@ -349,6 +349,7 @@ function setupMixer(){
   readLevels()
 }
 function applySettings(){
+  hudPanel.classList.toggle('cockpit',prefs.camera==='cockpit')
   hudPanel.classList.toggle('formula-cockpit',prefs.camera==='cockpit'&&!!game?.car.spec.openWheel)
   for(const key of ['camera','cameraFeel','lookAroundMode','transmission','graphics','rivalDetail'])el(key).value=prefs[key]
   el('mapDetail').value=world.track.mapDetail

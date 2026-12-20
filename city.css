@@ -55,3 +55,17 @@
   #cityHud{top:calc(var(--base) + 52px)}
   #cityMap{width:min(33vw,132px)}
 }
+/* Keep the cockpit's console and side mirror clear. Group the street map
+   with the trip and signal while the grip meter stays by the tire readings. */
+#hud.touring.cockpit #mapbox{
+  top:var(--base);display:flex;flex-direction:column;justify-content:space-between
+}
+#hud.touring.cockpit #cityMap{
+  margin-left:clamp(154px,13vw,220px);width:clamp(120px,min(13vw,19vh),210px)
+}
+@media(max-width:839px){
+  #hud.touring.cockpit #cityMap{margin:98px 0 0;width:min(27vw,25vh,132px)}
+}
+@media(max-width:550px) and (orientation:portrait){
+  #hud.touring.cockpit #cityMap{margin-top:150px}
+}
