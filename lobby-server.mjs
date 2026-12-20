@@ -43,7 +43,7 @@ export const allowed = new Set([
     'scenery','scenery-culling','session','showroom','supplied-car','supplied-s13','supplied-sti','supplied-raptor','supplied-f1','formula-physics','formula-wheel','raptor-wheels','raptor-mesh','raptor-cabin','driver-cabin','supplied-wheels','surface-audio','surface-detail','suspension','tire-plume',
     'ai-drivers','ai-race','ai-view','rival-detail','cameras','eifel-scenery','eifel','garage-stats',
     'city-layout','city-traffic','city-tour','city-world','city-vehicles','city-scenery','city-art','city-roads','city-hud',
-    'city-routes','city-route-art','city-wheels','impact-physics','city-props',
+    'city-routes','city-route-art','city-wheels','impact-physics','city-props','fixture-motion','city-debris',
     'monaco','monaco-scenery','monaco-city','monaco-crowd','monaco-harbour','monaco-audio',
     'max-common','max-textures','max-maps','max-plants','max-leaves','max-surfaces','max-structures','max-landscape',
     'max-paddock','max-circuits','max-eifel','max-stages','max-kirisame','max-life','max-verges',

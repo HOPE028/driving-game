@@ -198,6 +198,7 @@ export class Suspension {
       : null
     const s = Math.sin(pose.yaw), c = Math.cos(pose.yaw)
     const rolling = this.airborne ? 0 : Math.min(1, (pose.speed ?? 0)/6)
+    const props = track.tour?.props
     this.grip = 0
     for (let i = 0; i < 4; i++) {
       const {across,along} = this.centers[i]
@@ -213,6 +214,7 @@ export class Suspension {
         patch?.surface === 'kerb' ? 0 : .0035
       this.roadInput[i] = (patch?.height ?? 0) + rolling*amplitude*(
         .6*Math.sin(.43*x + .71*z) + .4*Math.sin(1.31*x - 1.07*z))
+      if (props?.rubble?.size) this.roadInput[i] += props.bump(x,z)
     }
   }
 

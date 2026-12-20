@@ -1,0 +1,274 @@
+import {changed} from './buffer-updates.js'
+
+// Each prop has a different anchor, centre of mass and stopping surface.
+// Values are in kg, metres and seconds. Yield speed is for a normal hit
+// from a 1.5 tonne car. Spring constants below are mass-normalized.
+const fixtures={
+  lamp:   {mass:115,yield:1.5, bounce:.19,hz:3.8,drag:.17},
+  signal: {mass:245,yield:2.75,bounce:.11,hz:2.7,drag:.23},
+  tree:   {mass:190,yield:3.5, bounce:.07,hz:1.9,drag:.18},
+  rail:   {mass:52, yield:.85, bounce:.09,hz:7.5,drag:.30},
+  planter:{mass:84, yield:1.2, bounce:.05,hz:4.2,drag:.27},
+  vending:{mass:280,yield:2.25,bounce:.14,hz:3.5,drag:.22}
+}
+const G=9.81
+const clamp=(x,lo,hi)=>Math.max(lo,Math.min(x,hi))
+const footHeight=.15
+
+// Resolve the foot and the head separately. A released post can skid out
+// from under its head. A nearby wall redirects the swing along the street.
+function release(props,obj,car,speed,nx,nz,offset,lean){
+  const {x,z,height:h,kind}=obj
+  const wall=props.clipCamera(obj,{x:x+nx*(h+6),z:z+nz*(h+6)})
+  const space=Math.hypot(wall.x-x,wall.z-z)
+  const post=kind==='lamp'||kind==='signal'
+  const tree=kind==='tree'
+  const drag=post?4.6:tree?8.5:kind==='planter'?6.4:7.3
+  const launch=speed*(kind==='lamp'?.92:kind==='signal'?.68:tree?.57:kind==='planter'?.72:.59)
+  const push=Math.min(launch*launch/(2*drag),post?5.7:tree?2.3:3.7,(post?.62:.92)*space)
+  // A glancing strike sends a pole out past the near corner of the car.
+  // A square strike has little lateral bias unless the head hits a wall.
+  const skew=clamp(offset/(car.spec.width*.5)+lean,-1,1)
+  const across=post||tree?Math.min(push,car.spec.width*(.65+.51*Math.abs(skew))+.12*push):0
+  let best
+  for(const k of [Math.sign(skew)||1,-Math.sign(skew)||-1]){
+    const base=props.clipCamera(obj,{x:x+push*nx-across*k*nz,z:z+push*nz+across*k*nx})
+    const forward=post||tree?clamp((space-push-.18)/h,0,.93-.42*Math.abs(skew)):1
+    const tangent=Math.sqrt(1-forward*forward)*k
+    const dx=forward*nx-tangent*nz,dz=forward*nz+tangent*nx
+    const tip=props.clipCamera(base,{x:base.x+dx*h,z:base.z+dz*h})
+    const reach=clamp(Math.hypot(tip.x-base.x,tip.z-base.z)/h,0,1)
+    const length=Math.hypot(base.x-x,base.z-z)
+    if(!best||reach>best.reach+.01)best={base,dx,dz,reach,length}
+    if(reach>.99)break
+  }
+  const {base,dx,dz,reach,length}=best
+  const velocity=post||tree?launch:Math.min(Math.sqrt(2*drag*length),launch)
+  // Broken bolts give the shoe a small kick. A cabinet stays in contact
+  // with the ground, losing energy to sliding friction from the outset.
+  const lift=post?Math.min(1.9,.095*speed):tree?Math.min(.83,.042*speed):0
+  const slide={x:0,y:0,z:0,vy:lift,v:velocity,travel:0,length,
+    u:(base.x-x)/(length||1),w:(base.z-z)/(length||1),drag}
+  return {dx,dz,slide,limit:Math.asin(reach)}
+}
+
+function slideFoot(p,dt){
+  const v=p.v
+  p.y+=dt*(p.vy-G*dt*.5)
+  p.vy-=G*dt
+  if(p.y<0){
+    p.y=0
+    p.vy=p.vy<-.6?-.24*p.vy:0
+  }
+  // As the anchor drags and the head digs in, brake over the final
+  // third of the skid instead of hitting a hard travel stop.
+  const remaining=p.length-p.travel
+  const drag=remaining<p.length*.33?v*v/(2*Math.max(remaining,.001)):0
+  p.v=Math.max(0,v-Math.max(drag,p.y?0:p.drag)*dt)
+  p.travel=Math.min(p.length,p.travel+(p.v+v)*dt*.5)
+  if(p.travel>=p.length)p.v=0
+  p.x=p.u*p.travel
+  p.z=p.w*p.travel
+  return p.v>0||p.y>0||p.vy>0
+}
+
+function save(obj){
+  for(const piece of obj.pieces){
+    const {position,first,count}=piece
+    piece.rest??=position.array.slice(3*first,3*(first+count))
+  }
+}
+
+export function restoreFixture(obj){
+  for(const piece of obj.pieces){
+    const {position,first,count,rest,lens}=piece
+    if(!rest)continue
+    position.array.set(rest,3*first)
+    changed(position,first,count)
+    if(piece.lit){
+      lens.array.set(piece.lit,2*first)
+      changed(lens,first,count)
+      piece.lit=null
+    }
+    piece.rest=null
+  }
+  obj.fallen=false
+  obj.slide=null
+  obj.span=0
+  obj.angle=obj.rate=obj.flex=obj.twist=0
+}
+
+// A broken circuit should never show a green signal lying in the road.
+// Each head has its own UVs, while the texture is shared across a junction.
+function knockOut(obj){
+  for(const piece of obj.pieces){
+    const {first,count,lens}=piece
+    if(!lens)continue
+    piece.lit=lens.array.slice(2*first,2*(first+count))
+    for(let i=first;i<first+count;i++)lens.setX(i,-1-lens.getX(i))
+    changed(lens,first,count)
+  }
+}
+
+export function strikeFixture(props,hit,car,closing){
+  const obj=hit.object,{x,z,kind,height:h,spec}=obj
+  const body=fixtures[kind]
+  if(!body||obj.fallen||closing<.25)return Infinity
+  const post=kind==='lamp'||kind==='signal',cabinet=kind==='planter'||kind==='vending'
+  // Variation in root stiffness and which mounting bolt tears first.
+  // Tie it to the fixture, so replays of a hit give the same result.
+  const lean=Math.sin(13.21*x+27.47*z)
+  const stiffness=1+(kind==='tree'?.18:post?.075:0)*Math.sin(5.16*x-3.19*z)
+  const massFactor=clamp(Math.sqrt((car.spec.massKg??1500)/1500),.68,1.32)
+  const speed=closing*massFactor
+  const threshold=body.yield*stiffness*(kind==='tree'?h/6:1)
+  const tangent=hit.nx*car.vz-hit.nz*car.vx
+  const off=hit.nx*(z-car.z)-hit.nz*(x-car.x)
+  const skim=clamp(.24*tangent/closing,-1.5,1.5)
+  let dx=(hit.nx-hit.nz*skim)/Math.hypot(1,skim)
+  let dz=(hit.nz+hit.nx*skim)/Math.hypot(1,skim)
+  if(kind==='rail'){
+    const alongX=spec.width>spec.length
+    dx=alongX?0:Math.sign(x-car.x)||1
+    dz=alongX?Math.sign(z-car.z)||1:0
+  }
+  let limit=Math.PI/2,slide=null
+  if((post||cabinet||kind==='tree')&&speed>=threshold){
+    const motion=release(props,obj,car,speed,dx,dz,off+.045*tangent,.18*lean)
+    ;({dx,dz,limit,slide}=motion)
+  }else{
+    const tip=props.clipCamera(obj,{x:x+dx*h,z:z+dz*h})
+    limit=Math.asin(Math.min(1,Math.hypot(tip.x-x,tip.z-z)/h))
+  }
+  const yields=speed>=threshold&&limit>.15
+  if(!yields&&props.moving.has(obj))return Infinity
+  save(obj)
+  const foot=(Math.abs(dx)*spec.width+Math.abs(dz)*spec.length)*.5
+  // Keep the whole head and cantilever clear of the road. Tree cards
+  // include empty pixels, so use the actual crown radius for their stop.
+  if(kind==='tree')limit=Math.min(limit,Math.atan2(.77,.29))
+  else for(const {rest:v} of obj.pieces)for(let i=0;i<v.length;i+=3){
+    const reach=(v[i]-x)*dx+(v[i+2]-z)*dz-foot
+    if(reach>0&&v[i+1]>h*.5)limit=Math.min(limit,Math.atan2(v[i+1]-footHeight,reach))
+  }
+  const lever=post?h*(kind==='lamp'?.48:.38):cabinet?Math.min(h*.5,car.spec.cgHeight*.82):h*.28
+  const rate=Math.min(8,3*speed*lever/(h*h*stiffness))
+  const omega=2*Math.PI*body.hz*Math.sqrt(stiffness)
+  const contactX=hit.x??x,contactZ=hit.z??z
+  const impact=dx*(contactZ-z)-dz*(contactX-x)
+  Object.assign(obj,{dx,dz,foot,limit,omega,twist:0,flex:0,flexRate:0,age:0,
+    slide:yields?slide:null,angle:0,rate:yields?rate:Math.min(omega*.065,speed*.6),
+    twistRate:post?clamp((.28*tangent-off*1.6)/h+.22*lean,-2,2):0,
+    impact,fallen:yields,landed:false,resting:false})
+  props.moving.add(obj)
+  if(!yields){
+    if(speed>5)props.debris?.burst(kind,contactX,Math.min(h*.6,.8),contactZ,dx,dz,speed)
+    return Infinity
+  }
+  if(kind==='rail'){
+    // The posts closest to a bumper fold first, with some springback.
+    obj.fold=Math.min(limit,clamp(.21+speed*.113,.35,1.53))
+    obj.span=clamp(1.45+speed*.23,1.8,5)
+  }
+  if(!obj.anchor)props.broken.push(obj)
+  if(kind==='signal')knockOut(obj)
+  props.debris?.burst(kind,contactX,Math.min(h*.6,.8),contactZ,dx,dz,speed)
+  return body.mass
+}
+
+// A cabinet pivots around the far edge. If it has too little energy
+// to raise its centre of mass over that edge it rocks back onto its feet.
+function tip(obj,dt,debris){
+  const {angle:a,height:h,foot,kind}=obj,body=fixtures[kind]
+  const cabinet=kind==='planter'||kind==='vending'
+  const L=h-footHeight
+  const arm=cabinet?L*.5:kind==='signal'?L*.67:L*.5
+  const heel=cabinet?foot:0
+  const inertia=(L*L+4*heel*heel)/3
+  const torque=G*(arm*Math.sin(a)-heel*Math.cos(a))
+  // Roots resist a fall until torn clear. The heavier signal head has a
+  // longer lever arm, but stores more of the initial impulse in flex.
+  const resistance=kind==='tree'?1.5*Math.exp(-2.6*a):body.drag
+  const before=obj.rate
+  obj.rate+=(torque/inertia-resistance*obj.rate)*dt
+  obj.angle+=obj.rate*dt
+  if(obj.angle<=0||obj.angle>=obj.limit){
+    const down=obj.angle>=obj.limit
+    obj.angle=down?obj.limit:0
+    const impact=Math.abs(obj.rate)*L
+    if(!obj.landed&&down){
+      const reach=L*Math.sin(obj.limit)
+      const x=obj.x+(obj.slide?.x??0)+obj.dx*reach
+      const z=obj.z+(obj.slide?.z??0)+obj.dz*reach
+      debris?.burst(kind,x,.27,z,obj.dx,obj.dz,impact,true)
+      obj.landed=true
+    }
+    obj.rate*=-body.bounce
+    if(!down||Math.abs(obj.rate)<.14||obj.rate**2*inertia>=2*G*arm*(1-Math.cos(obj.angle))){
+      obj.rate=0
+      obj.resting=true
+    }
+  }
+  if(kind==='tree'||kind==='lamp'||kind==='signal'){
+    // A second damped mode lets the crown and head lag the trunk, then
+    // spring back. The impulse on landing is felt even after the foot stops.
+    const k=obj.omega
+    obj.flexRate+=clamp((before-obj.rate)*.38,-3.5,3.5)
+    obj.flexRate-=(k*k*obj.flex+.49*k*obj.flexRate)*dt
+    obj.flex=clamp(obj.flex+obj.flexRate*dt,-.18,.18)
+  }
+}
+
+export function advanceFixture(obj,dt,debris){
+  const {omega:w,kind}=obj
+  obj.age+=dt
+  const sliding=obj.slide&&slideFoot(obj.slide,dt)
+  if(!obj.fallen||kind==='rail'){
+    const target=obj.fallen?obj.fold:0
+    obj.rate+=((target-obj.angle)*w*w-2*w*fixtures[kind].drag*obj.rate)*dt
+    obj.angle+=obj.rate*dt
+    if(obj.angle>obj.limit){obj.angle=obj.limit;obj.rate*=-.18}
+    if(Math.abs(obj.rate)+w*Math.abs(obj.angle-target)<.005){
+      obj.angle=target
+      obj.rate=0
+      obj.resting=true
+    }
+  }else if(!obj.resting)tip(obj,dt,debris)
+  else if(obj.flex||obj.flexRate){
+    obj.flexRate-=(w*w*obj.flex+.49*w*obj.flexRate)*dt
+    obj.flex+=obj.flexRate*dt
+  }
+  obj.twistRate*=Math.exp(-3.7*dt)
+  obj.twist+=obj.twistRate*dt
+  const done=obj.resting&&!sliding&&Math.abs(obj.twistRate)+Math.abs(obj.flexRate)+w*Math.abs(obj.flex)<.01
+  if(done){
+    obj.flex=obj.flexRate=obj.twistRate=0
+    if(!obj.fallen&&!obj.anchor){restoreFixture(obj);return true}
+  }
+  pose(obj)
+  return done
+}
+
+// Use the packed rest pose on every tick. The lower pole can bend below
+// its rigid arm. A rail wrinkles locally instead of pivoting as one unit.
+function pose({x,z,dx,dz,kind,height,foot,angle,flex,twist,pieces,slide,span,impact,anchor}){
+  const ox=slide?.x??0,oy=slide?.y??0,oz=slide?.z??0
+  const ax=anchor?.x??x,az=anchor?.z??z
+  const cr=Math.cos(twist),sr=Math.sin(twist)
+  for(const {position,rest,first,count} of pieces){
+    for(let i=0;i<count;i++){
+      const u=rest[3*i]-ax,h=rest[3*i+1]-footHeight,v=rest[3*i+2]-az
+      const right=dx*v-dz*u,front=dx*u+dz*v
+      const across=cr*right+sr*front
+      const t=clamp(h/height,0,1)
+      const fold=span?1/(1+((across-impact)/span)**2):1
+      const a=angle*fold+flex*t
+      const along=cr*front-sr*right-foot
+      const forward=foot+Math.cos(a)*along+Math.sin(a)*h
+      const y=h*Math.cos(a)-along*Math.sin(a)
+      position.setXYZ(first+i,x+ox+dx*forward-dz*across,
+        footHeight+oy+(kind==='tree'?y:Math.max(-.04,y)),z+oz+dz*forward+dx*across)
+    }
+    changed(position,first,count)
+  }
+}

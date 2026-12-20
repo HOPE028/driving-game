@@ -5,6 +5,7 @@ import {cullScenery} from './scenery-culling.js'
 import {city} from './city-layout.js'
 import {cityRoads} from './city-roads.js'
 import {CityProps} from './city-props.js'
+import {cityDebris} from './city-debris.js'
 import {exits} from './city-routes.js'
 import {buildRoutes} from './city-route-art.js'
 import {blade,cityAtlas,floors,paving,poster,store,vending} from './city-art.js'
@@ -73,11 +74,16 @@ function streets(b){
 
 function plant(b,x,z,h,type){
   const r=h*.42,u=.25*type
-  const uv=[u+.004,.004,u+.246,.994]
   const trunk=h*.045
   b.solids.fixture('tree',x,z,trunk,trunk,h,[b.trees],()=>{
     for(const [a,c] of [[r,r*.22],[-r*.22,r]]){
-      b.trees.quad([x-a,.15,z-c],[x+a,.15,z+c],[x+a,h,z+c],[x-a,h,z-c],0xfff3dc,uv,1.1)
+      // Separate the root, upper trunk and crown so a bending tree
+      // transfers the impulse upward before the leaves shake loose.
+      for(let j=0;j<3;j++){
+        const y=.15+j*(h-.15)/3,t=.15+(j+1)*(h-.15)/3
+        b.trees.quad([x-a,y,z-c],[x+a,y,z+c],[x+a,t,z+c],[x-a,t,z-c],
+          0xfff3dc,[u+.004,.004+.33*j,u+.246,.334+.33*j],1.1)
+      }
     }
   })
 }
@@ -216,7 +222,9 @@ function boulevard(b,frame,shadow,max){
       // Keep the path between the shrine gates clear on odd-length rows.
       const u=park&&rz&&2*i+1===n?13:length*((i+.5)/n-.5)
       p.fixture('lamp',u,.66,.18,.18,7.6,[b.props],()=>{
-        box(u,3.84,.66,.14,7.5,.14,0x545a62)
+        box(u,.31,.66,.26,.32,.26,0x454b52)
+        box(u,1.14,.66,.16,1.36,.16,0x545a62)
+        box(u,4.67,.66,.14,5.72,.14,0x646971)
         box(u,7.54,-.36,.13,.13,2.16,steel)
         box(u,7.49,-1.44,.43,.22,1.03,steel)
         box(u,7.36,-1.44,.39,.05,.97,0xffedb3)
@@ -244,7 +252,13 @@ function boulevard(b,frame,shadow,max){
         const off=u-5.7
         p.fixture('rail',off,.43,6.08,.08,1.02,[b.relief],()=>{
           for(const k of [-3,0,3])box(off+k,.58,.43,.08,.88,.08,0xe2e2d7,b.relief)
-          for(const h of [.56,.95])box(off,h,.43,6,.067,.072,0xe4e5dc,b.relief)
+          // Use continuous beams with intermediate vertices at the posts.
+          for(const h of [.56,.95])for(let j=-3;j<3;j++){
+            const a=j+off,c=a+1
+            wall(b.relief,a+.5,h,.394,1,.067,undefined,0xe4e5dc,.82)
+            strip(b.relief,a+.5,.43,1,.072,h+.0335,0xe4e5dc)
+            b.relief.quad(at(a,h-.0335,.466),at(c,h-.0335,.466),at(c,h+.0335,.466),at(a,h+.0335,.466),0xa3a8aa)
+          }
         })
       }
     }
@@ -408,6 +422,7 @@ export function cityScenery(root,max,scene){
     localIndices(mesh)
   }
   b.solids.bind(meshes)
+  b.solids.debris=cityDebris(root,max,city.heightNear)
   const removeCulling=cullScenery(scene,Object.values(meshes))
   const ranges=[]
   for(const [key,mesh] of Object.entries(meshes)){
@@ -428,6 +443,7 @@ export function cityScenery(root,max,scene){
     },
     update(time,x,z){
       lights(time)
+      b.solids.debris.draw()
       if((lastX-x)**2+(lastZ-z)**2<64)return
       lastX=x;lastZ=z
       for(const entry of ranges){

@@ -21,7 +21,7 @@ function signals(b){
         float r=dot(led,led);
         if(r>1.)discard;
         vec2 address=(floor(vMapUv)+.5)/vec2(textureSize(map,0));
-        vec3 lamp=texture2D(map,address).rgb;
+        vec3 lamp=vMapUv.x<0.?vec3(.018):texture2D(map,address).rgb;
         diffuseColor.rgb=lamp*(1.55-.84*r)+vec3(.028)*smoothstep(.7,.93,r);
       `)
     }
