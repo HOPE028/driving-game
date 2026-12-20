@@ -15,7 +15,7 @@ Track barriers work in both modes. The translucent leaderboard below the timer h
 2. The host opens **Multiplayer**, uses **−** or **+** or types a lap count, then selects **Create lobby**. Share the same six digits or **Copy link** invitation with one or two friends. On supported devices, **Share** opens the system share sheet.
 3. Open the link to join automatically with your last car and paint. To change cars first, choose a car in the garage, open **Multiplayer**, type the code or paste the link and select **Join**.
 4. The host can select **Start race** after one friend is ready or wait for the second. Everyone sees the lap count, total distance and contact setting. The grid locks for the race. New drivers can join between races.
-5. Press **Esc** or **P** or click the settings icon to open the race menu. On a phone wheel, tap **Menu**. Your car brakes while the race and clock continue. **Resume** puts you back in control. **R**, reset buttons and phone restart commands cannot restart an individual car in multiplayer.
+5. Press **Esc** or **P** or click the settings icon to open the race menu. On a phone wheel, tap **Menu**. Your car coasts while the race and clock continue. Choose **Resume** to take control. If you held a driving key when you opened the menu, release it and press it again. **R**, reset buttons and phone restart commands cannot restart an individual car in multiplayer.
 
 ## Race again with the same lobby
 
@@ -91,6 +91,7 @@ Run `npm test` for protocol, encryption and game checks. With an existing Playwr
 
 - `networkTest(host, guest, third)` checks pairing, room capacity, countdown, telemetry between every pair, finishes, rematches and departure. Run against the static game and again on LAN.
 - `contactRaceTest(host, guest)` checks a ghost pass through a stopped rival. Run again with `contactRaceTest(host, guest, true)` to check a host rule change, momentum transfer, separation and damage.
+- `raceCoastTest(host, guest)` checks forward and reverse coasting in the live race menu, motion and brake lights on the other screen, and held keys across settings and resume.
 - `blockedNetworkTest(host, guest, third)` prevents the last guest from gathering usable direct candidates. It verifies the live internet relay path and, with three drivers, a simultaneous direct connection.
 - `raceMenuTest(host, guest, {third, laps:2, editLaps:true, fullLap:true})` changes the length after a guest joins and tests a two-lap race through the garage, lobby, race and rematch. Use `viaLink:true` to have the first guest open a fresh invite. The other guest uses the alternate join method. Omit `fullLap` for a shorter check with simulated finish-line crossings.
 
