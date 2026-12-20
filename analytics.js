@@ -1,4 +1,5 @@
-import {posthogOptions} from './visit-privacy.js?v=players1'
+import {garageHeatmap, posthogOptions} from './visit-privacy.js?v=insights1'
+import {startFeatures} from './visit-features.js?v=insights1'
 
 const id = 'G-ESY1LLC47K'
 const disabled = 'ga-disable-' + id
@@ -38,7 +39,8 @@ function startGoogle(browser) {
 // imports this module. Never read configuration from a URL or a game profile.
 export function setupAnalytics({posthogHost, posthogToken}, browser = window) {
   const {document, location} = browser
-  if (location.origin !== 'https://hope028.github.io' ||
+  if (document.querySelector('meta[name="velocity-online"][content="enabled"]') ||
+      location.origin !== 'https://hope028.github.io' ||
       !['/driving-game/', '/driving-game/index.html'].includes(location.pathname)) return
   const toggle = document.getElementById('visitToggle')
   const configured = posthogHost === 'https://us.i.posthog.com' &&
@@ -46,13 +48,15 @@ export function setupAnalytics({posthogHost, posthogToken}, browser = window) {
   let enabled = true, googleStarted = false, unsaved = false
   let requested = false, sdkReady = false, client, active = false
   let pendingPlay = document.body.dataset.mode === 'drive', counted = false
+  const heatmap = garageHeatmap(browser)
+  let stopFeatures
 
   // The SDK has channels besides ordinary events (including replay metadata).
-  // Only the game's own invite version is safe. Wait for race-menu to remove
+  // Only allow the game's known invite versions. Wait for race-menu to remove
   // the entire fragment and skip links with arbitrary parameters or userinfo.
   function allowed() {
     return enabled && !location.hash && !location.username && !location.password &&
-      (!location.search || location.search === '?v=frames3') &&
+      ['', '?v=lobby1', '?v=frames3'].includes(location.search) &&
       (!document.referrer || /^https?:\/\/[^/?#@]+\/?$/.test(document.referrer))
   }
 
@@ -70,9 +74,15 @@ export function setupAnalytics({posthogHost, posthogToken}, browser = window) {
       if (!active) return
       active = false
       // Close the event filter first, including during a recorder flush.
+      heatmap.stop()
+      try { stopFeatures?.() } catch { /* Continue opting out. */ }
       try { client.stopSessionRecording() } catch { /* Recorder unavailable. */ }
       try { client.opt_out_capturing() } catch { /* Storage unavailable. */ }
-      client.set_config({disable_persistence:true, autocapture:false, advanced_disable_flags:true})
+      client.set_config({
+        disable_persistence:true, autocapture:false, advanced_disable_flags:true,
+        advanced_disable_feature_flags:true, disable_surveys:true, disable_session_recording:true,
+        capture_heatmaps:false, rageclick:false, capture_performance:false, capture_exceptions:false
+      })
       return
     }
     if (active) return
@@ -90,11 +100,14 @@ export function setupAnalytics({posthogHost, posthogToken}, browser = window) {
       document.head.append(script)
       return
     }
-    const options = posthogOptions(posthogHost, posthogToken, () => active && allowed())
+    const capturing = () => active && allowed()
+    const options = posthogOptions(posthogHost, posthogToken, capturing, heatmap)
     active = true
     if (!client) client = browser.posthog.init(posthogToken, options)
     else client.set_config(options)
     if (client.has_opted_out_capturing()) client.opt_in_capturing({captureEventName:false})
+    heatmap.start()
+    stopFeatures = startFeatures(client, document, capturing)
     if (pendingPlay) play()
   }
 

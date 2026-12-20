@@ -36,9 +36,16 @@ export async function analyticsTest(page) {
             this.capture('$pageview')
             return this
           },
-          capture(event) {
+          onFeatureFlags(callback) { callback(['velocity-drive-label']); return () => {} },
+          getFeatureFlag() { return 'test' },
+          getActiveMatchingSurveys(callback) {
+            callback([{type:'api', id:crypto.randomUUID(), questions:[
+              {id:crypto.randomUUID(), type:'rating', scale:5, question:'How would you rate Velocity?'}
+            ]}])
+          },
+          capture(event, props = {}) {
             const result = this.config.before_send({event, properties: {
-              $current_url: location.href, $referrer: document.referrer, username: 'private'
+              ...props, $current_url: location.href, $referrer: document.referrer, username: 'private'
             }})
             if (result) this.hits.push(result)
           },
@@ -99,6 +106,7 @@ export async function analyticsTest(page) {
   await page.goto(site)
   await page.waitForFunction(() => window.tagLoaded)
   await check(1)
+  assert.equal(await page.textContent('#driveLabel'), 'Start')
   assert.equal(await page.locator('#visitChoice').count(), 0)
   assert.equal(await page.evaluate(() => localStorage.getItem('velocity.analytics')), null)
   await page.click('#skipWheel')
@@ -106,6 +114,8 @@ export async function analyticsTest(page) {
   const toggle = page.getByRole('checkbox', {name:'Game analytics'})
   assert.ok(await toggle.isChecked())
   await toggle.press('Space')
+  assert.equal(await page.textContent('#driveLabel'), 'Drive')
+  assert.equal(await page.isVisible('#visitSurvey'), false)
   assert.equal(await page.evaluate(id => window['ga-disable-' + id], id), true)
   assert.ok(await page.evaluate(() => posthog.out && posthog.stopped && posthog.config.disable_persistence))
   await page.evaluate(() => posthog.capture('$pageleave'))
@@ -151,6 +161,29 @@ export async function analyticsTest(page) {
   assert.equal(await page.evaluate(() => localStorage.getItem('velocity.analytics')), 'allow')
   await check(1)
   if (size) await page.setViewportSize(size)
+
+  await page.click('#visitSurvey summary')
+  await page.waitForFunction(() => posthog.hits.some(hit => hit.event === 'survey shown'))
+  await page.getByRole('button', {name:'4', exact:true}).click()
+  await page.waitForSelector('#visitThanks')
+  assert.equal(await page.evaluate(() => posthog.hits.at(-1).event), 'survey sent')
+  await page.click('#dismiss')
+  // Only a trusted public garage click may contribute to the heatmap.
+  await page.evaluate(() => {
+    window.points = []
+    window.addEventListener('click', e => points.push({x:e.clientX,y:e.clientY,type:'click',attr:'private'}), true)
+  })
+  await page.click('#cars')
+  await page.click('#dismiss')
+  const heatmap = await page.evaluate(() => {
+    const event = posthog.config.before_send({event:'$$heatmap',properties:{
+      $heatmap_data:{'https://private.invalid/?token=private':[...points,{type:'mousemove',x:99,y:99}]}
+    }})
+    return event?.properties.$heatmap_data
+  })
+  assert.equal(heatmap?.[site]?.length, 1)
+  assert.doesNotMatch(JSON.stringify(heatmap), /private|mousemove/)
+  await check(1)
 
   // Third-party code must never see arbitrary URL credentials, even with saved allow.
   const referer = 'https://hope028.github.io/private?email=test%40example.invalid'

@@ -374,7 +374,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
     <button id="addWheel" data-open="phone" aria-haspopup="dialog">
       <svg aria-hidden="true"><use href="#yoke"/></svg><span data-phone-label>Add steering wheel</span>
     </button>
-    <button id="drive" class="primary">Drive <svg><use href="#go"/></svg></button>
+    <button id="drive" class="primary"><span id="driveLabel">Drive</span> <svg><use href="#go"/></svg></button>
   </footer>
 </main>
 <main id="hud">
@@ -855,9 +855,19 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
         <label>Game analytics<input type="checkbox" id="visitToggle" aria-describedby="visitInfo"></label>
         <div id="visitInfo">
           <p>Google Analytics uses session cookies to count visits and measure time on this page.</p>
-          <p id="visitPosthog" hidden>PostHog stores a random browser ID, counts players and records selected garage clicks. It can replay masked menu interactions. Account, lobby and pairing panels, form values and the driving canvas are excluded.</p>
+          <p id="visitPosthog" hidden>PostHog uses a random browser ID to count players and test features. It measures garage clicks, page performance and error types. It can replay masked menu interactions. Account, lobby and pairing panels, form values and the driving canvas are excluded.</p>
           <p>Analytics services receive browser details and your IP address. Turn this off to stop future collection. This browser remembers your choice when storage is available.</p>
         </div>
+        <details id="visitSurvey" class="ph-no-capture" hidden>
+          <summary>Rate Velocity</summary>
+          <p>How would you rate Velocity? Choose a score from 1 (poor) to 5 (excellent) to send it to PostHog.</p>
+          <div class="timesFilter" role="group" aria-label="Send a rating">
+            <button type="button">1</button><button type="button">2</button><button type="button">3</button>
+            <button type="button">4</button><button type="button">5</button>
+            <button type="button" class="link">Skip</button>
+          </div>
+        </details>
+        <p id="visitThanks" role="status" hidden>Thanks for rating Velocity.</p>
       </div>
     </div>
     <button class="link" data-open="credits">Credits and sources ↗</button>
@@ -898,7 +908,7 @@ if (location.origin === 'https://hope028.github.io' &&
     ['/driving-game/', '/driving-game/index.html'].includes(location.pathname)) {
   window.addEventListener('load', () => {
     // Public project token only. Leave blank to run GA4 alone.
-    import('./analytics.js?v=players1').then(({setupAnalytics}) => setupAnalytics({
+    import('./analytics.js?v=insights1').then(({setupAnalytics}) => setupAnalytics({
       posthogHost: 'https://us.i.posthog.com',
       posthogToken: ''
     })).catch(() => {}) // A content blocker can also block this module.
