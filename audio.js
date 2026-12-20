@@ -63,7 +63,7 @@ const voices = {
     // Cross-plane V8. Each bank fires at uneven intervals (270°, 180°,
     // 90°, 180°). Keep the two headers distinct through the collector.
     cylinders: [1, .72, .64, .96, .69, 1, .91, .67], bankOrder: [0, 1, 1, 0, 1, 0, 0, 1],
-    delay: .27, scatter: .032, body: 1.06, ring: 1.85, bite: .19, intake: 470, whine: .083, level: .36,
+    turbo: true, delay: .27, scatter: .032, body: 1.06, ring: 1.85, bite: .19, intake: 470, whine: .265, level: .36,
   },
   f1: {
     cylinders: [1, .85, .78, .92, .87, .81], turbo: true, delay: .035,
@@ -511,7 +511,7 @@ export class MotorAudio {
     const spinning = car.rocketSpool > 0, burning = car.rocketBurn > 0
     if (!spinning && !burning && !this.jetActive) return
     const { bass, turbine, blades, rumble, roar, air } = this.jet ??= this.createJet()
-    if (burning && !this.jetFiring && car.spec.rocket.seconds - car.rocketBurn < .15) {
+    if (burning && !this.jetFiring && car.rocketDuration - car.rocketBurn < .15) {
       // Short metal snap followed by the much heavier light-off pulse.
       this.burst(2.1 * exterior, 2900, 720, .23, 3.7)
       this.burst(1.05, 155, 43, .37, 1, true)
@@ -520,9 +520,9 @@ export class MotorAudio {
     this.jetActive = spinning || burning
     if (!this.jetActive) {
       track(turbine.source.frequency, 180, t, .19)
-      track(turbine.gain, 0, t, .075)
+      track(turbine.gain, 0, t, .15)
       track(blades.gain, 0, t, .09)
-      track(air.gain, 0, t, .054)
+      track(air.gain, 0, t, .115)
       track(roar.gain, 0, t, .024)
       track(rumble.gain, 0, t, .039)
       track(bass.gain, 0, t, .022)
@@ -530,8 +530,7 @@ export class MotorAudio {
     }
     // A rising compressor whistle rides above a widening intake hiss.
     // No delayed audio can outlive a cancelled tap.
-    const jet = car.spec.rocket
-    const spool = 1 - car.rocketSpool / jet.spool
+    const spool = 1 - car.rocketSpool / car.rocketDelay
     const pitch = 340 + 1060 * (1 - Math.exp(-spool * 6)) + 380 * spool + 9 * Math.sin(53 * spool)
     const hz = spinning ? pitch : 1630 + car.speed * 1.6
     const presence = .76 + .24 * exterior
@@ -546,7 +545,7 @@ export class MotorAudio {
       return
     }
     // Ignition punch, then a broad, uneven rumble under the moving jet.
-    const age = jet.seconds - car.rocketBurn
+    const age = car.rocketDuration - car.rocketBurn
     const surge = Math.exp(-age * 10)
     const flutter = Math.sin(age * 89) * .11 + Math.sin(age * 47) * .16 + Math.sin(age * 13) * .1
     track(bass.source.frequency, 54 + 70 * surge + car.speed * .12 + 9 * flutter, t, .014)
@@ -560,6 +559,11 @@ export class MotorAudio {
 
   startEngine(car, cockpit) {
     if (!this.ctx || !this.driving) return
+    if (car.spec.id === 'batmobile') {
+      // The relay and pump start immediately. Never hold up the driver.
+      this.burst(.46, 2200, 520, .08, 3)
+      this.burst(.075, 410, 1320, .85, 1, true)
+    }
     this.ignition = this.ctx.currentTime
     this.update(car, car.surfaceGrip, cockpit)
   }
@@ -567,6 +571,7 @@ export class MotorAudio {
   update(car, grip = 1, cockpit = false) {
     if (!this.ctx || !this.driving) return
     const profile = voices[car.spec.id]
+    const muscle = profile === voices.batmobile
     if (profile !== this.profile) this.changeEngine(profile)
     const t = this.ctx.currentTime
     const dt = Math.min(.1, t - (this.lastTime ?? t))
@@ -577,12 +582,22 @@ export class MotorAudio {
     // Driving off immediately takes precedence over the settling exhaust.
     if (this.ignition !== undefined) {
       const age = t - this.ignition
-      if (age >= 1.1 || speed > 1) this.ignition = undefined
+      if (muscle && age < .45 && speed < 1 && !throttle && !car.rocketSpool) {
+        // A few uneven starter strokes before the first exhaust bark.
+        const pulse = Math.max(0, Math.sin(age * 48))
+        rpm = 430 + 330 * pulse
+        throttle = .4 * pulse
+      } else if (age >= (muscle ? 1.55 : 1.1) || speed > 1 || (muscle && (throttle || car.rocketSpool))) this.ignition = undefined
       else {
-        const blip = Math.sin(Math.PI / 2 * clamp(age / .2)) * clamp((1.1 - age) / .9) ** 2
-        rpm = Math.max(rpm, car.spec.idleRpm + .35 * car.spec.redline * blip)
+        const fired = muscle ? age - .45 : age
+        const blip = Math.sin(Math.PI / 2 * clamp(fired / .2)) * clamp((1.1 - fired) / .9) ** 2
+        rpm = Math.max(rpm, car.spec.idleRpm + (muscle ? .28 : .35) * car.spec.redline * blip)
         throttle = Math.max(throttle, .63 * blip)
       }
+    }
+    if (muscle && rpm > 0) {
+      const lope = clamp((1400 - rpm) / 500) * (1 - throttle)
+      rpm += lope * (39 * Math.sin(15*t) + 22 * Math.sin(31*t))
     }
     const rev = clamp(rpm / car.spec.redline)
     const isr = car.spec.transmission === 'ISR'
@@ -590,8 +605,9 @@ export class MotorAudio {
     const change = this.gear !== undefined && this.gear !== gear
     if (change && speed > .5) {
       const duration = profile ? car.spec.shiftSeconds * (isr ? 1.4 : .92) : .15
-      this.burst(isr ? .32 : .23, isr ? 460 : 520, 180, duration)
-      this.burst((.085 + .11 * throttle) * (isr ? 1.26 : 1), 116, 66, duration + .02, 1, true)
+      if (muscle && gear > this.gear && throttle > .65) this.afterfire(.49, cockpit)
+      this.burst(muscle ? .74 : isr ? .32 : .23, muscle ? 720 : isr ? 460 : 520, 180, duration)
+      this.burst((.085 + .11 * throttle) * (muscle ? 2.25 : isr ? 1.26 : 1), 116, 66, duration + .02, 1, true)
     }
     this.gear = gear
 
@@ -599,7 +615,7 @@ export class MotorAudio {
     // The GT-R retains pressure through its short DCT shifts.
     const demand = !profile ? throttle * clamp((rev - .23) * 2.7)
       : profile.turbo ? load * clamp((rpm - 2300) / 2200) : 0
-    const response = demand > this.boost ? 5 : 6.5
+    const response = muscle ? 2.3 / car.spec.turboLag : demand > this.boost ? 5 : 6.5
     this.boost += (demand - this.boost) * (1 - Math.exp(-dt * response))
     const relief = clamp(this.boost - demand)
 
@@ -620,7 +636,6 @@ export class MotorAudio {
     const exterior = enclosed ? .62 : openCockpit ? .95 : 1
     this.speakers.update(cockpit)
     const jet = car.rocketSpool || car.rocketBurn
-    const muscle = profile === voices.batmobile
     track(this.cabin.frequency, enclosed ? (jet ? 4200 : 2250) : openCockpit ? 7200 : 8500, t, .055)
     track(this.v6Outside.gain, enclosed ? 0 : 1, t)
     track(this.v6Inside.gain, enclosed ? 1 : 0, t)
@@ -671,11 +686,12 @@ export class MotorAudio {
     track(this.resonance.tone.frequency, 88 + 47*rev, t)
     track(this.resonance.gain, enclosed ? 0 : combustion * (.33 + .6*pull + .22*rev + .14*overrun) * (cut ? .36 : 1), t, responseTime)
     track(this.gears.source.frequency, gear < 0 ? 190 + speed*57 : rpm*(profile?.whine ?? .234), t)
-    track(this.gears.gain, roll * (gear < 0 ? .022 : .002 + .003*load), t)
+    const whine = muscle ? (.007 + .046*this.boost) * drive : .002 + .003*load
+    track(this.gears.gain, roll * (gear < 0 ? .022 : whine), t)
     track(this.spool.tone.frequency, 900 + 2220 * this.boost, t)
-    track(this.spool.gain, enclosed ? 0 : this.boost * (profile?.turbo ? .16 : .095), t)
+    track(this.spool.gain, muscle ? .35*this.boost*exterior*drive : enclosed ? 0 : this.boost * (profile?.turbo ? .16 : .095), t)
     track(this.vent.tone.frequency, 870 + 2150 * this.boost, t, .058)
-    track(this.vent.gain, relief * (profile?.turbo ? .42 : .22) * exterior, t, .055)
+    track(this.vent.gain, relief * (muscle ? 1.35 : profile?.turbo ? .42 : .22) * exterior, t, .055)
 
     const loose = this.surfaces.update(car, t)
     this.rain.update(car.wetness, speed, enclosed, t)
@@ -770,8 +786,7 @@ export class MotorAudio {
     // Before breakaway, let the tread hiss as cornering force builds.
     // Axle usage alone would also play this on straight launches and stops.
     const lateral = clamp((Math.abs(car.ay) - 2.5) / 6.5)
-    const onset = car.spec?.id === 'batmobile' ? .30 : .35
-    const usage = clamp((Math.max(car.frontUsage, car.rearUsage) - onset) / (1 - onset))
+    const usage = clamp((Math.max(car.frontUsage, car.rearUsage) - .35) / .65)
     const scrub = Math.max(skid, .24 * lateral * usage) * contact
     const pitch = .72 + .18*slip + .14*angle + .18*airspeed - .14*push
     track(this.squeal.source.playbackRate, pitch, t, .035)

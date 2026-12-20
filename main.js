@@ -701,7 +701,7 @@ function start(duelRain,raceLaps,difficulty){
   setMode('drive');audioGesture()
   if(prefs.mapDetail==='max'&&world.track.mapDetail!=='max'){
     notify('Max scenery unavailable · Using Performance for this run',5)
-  }else if(game.car.spec.rocket)notify((phone.owned?'Tap Rocket':'Left Shift')+' · 2 s spin-up + 4 s boost',4)
+  }else if(game.car.spec.rocket)notify((phone.owned?'Tap Rocket':'Left Shift')+' · 2 s spin-up + '+game.car.spec.rocket.seconds+' s boost',4)
   else notify('')
   syncDrivingLine()
   if(fromGarage)sound.startEngine(game.car,game.cockpit)
@@ -913,7 +913,8 @@ function action(name,event){
       return notify('Rocket off')
     }
     if(game.trial.countdown>0)return notify('Rocket ready at GO')
-    if(c.fireRocket())notify('Thrust in 2 s · '+(phone.owned?'Tap Stop':'Press Left Shift again')+' to cancel',2)
+    if(!c.rocketReserve)return notify('Rocket tank empty')
+    if(c.fireRocket())notify('Thrust in '+c.rocketDelay+' s · '+(phone.owned?'Tap Stop':'Press Left Shift again')+' to cancel',c.rocketDelay)
     else if(!c.rocketCooldown)notify('Release the brakes and face forward')
     return
   }
@@ -1415,6 +1416,7 @@ function phoneState(){
   packet.car=game.car.spec.id
   if(game.car.spec.rocket){
     const c=game.car
+    packet.reserve=Math.ceil(c.rocketReserve)
     packet.rocket=Math.ceil(c.rocketBurn)-Math.ceil(c.rocketCooldown)
     if(c.rocketSpool)packet.spool=Math.ceil(c.rocketSpool)
   }

@@ -182,9 +182,9 @@ export function exhaustEffects(chassis, root, outlets, turbine = false) {
       if(turbine){
         if(!car.rocketBurn)return visible(false)
         visible(!cockpit)
-        uniforms.age.value=car.spec.rocket.seconds-car.rocketBurn
+        uniforms.age.value=car.rocketDuration-car.rocketBurn
         const rise=T.MathUtils.smoothstep(uniforms.age.value,0,.115)
-        uniforms.energy.value=rise*T.MathUtils.smoothstep(car.rocketBurn,0,.085)
+        uniforms.energy.value=rise*T.MathUtils.smoothstep(car.rocketBurn,0,car.spec.rocket.fade)
         uniforms.velocity.value=T.MathUtils.clamp(car.speed/112,0,1)
         uniforms.drift.value=T.MathUtils.clamp(car.driftAngle*.16,-.07,.07)
         uniforms.wet.value=car.wetness

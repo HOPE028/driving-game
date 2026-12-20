@@ -72,16 +72,16 @@ function panel(model,indicators){
   let next=0,last
   model.userData.instruments=car=>{
     const now=performance.now(),burn=car.rocketBurn,wait=car.rocketCooldown
-    const spool=car.rocketSpool,jet=car.spec.rocket
-    const state=spool?'SPIN UP':burn?'FIRING':wait?'COOLING':'ARMED'
+    const spool=car.rocketSpool
+    const state=spool?'SPIN UP':burn?'FIRING':wait?'COOLING':car.rocketReserve?'ARMED':'EMPTY'
     if(now<next&&state===last)return
     if(state!==last)indicators.color.setHex(burn?0x42caff:spool?0xc6f4ff:0xff942a)
     last=state
     next=now+33
     c.drawImage(print,0,0)
-    const color=burn||spool?blue:amber,remaining=spool||burn||wait
+    const color=burn||spool?blue:amber,remaining=spool||burn||wait||car.rocketReserve
     needle(157,car.rpm/7000,'#ff5927')
-    needle(803,spool?1-spool/jet.spool:burn?1:0,color)
+    needle(803,spool?1-spool/car.rocketDelay:burn?1:0,color)
     for(let i=0;i<16;i++){
       c.fillStyle=i/16<car.rpm/car.spec.redline?(i>12?'#ff4125':amber):'#29323a'
       c.fillRect(322+20*i,33,14,15)

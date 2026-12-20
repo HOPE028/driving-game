@@ -13,9 +13,11 @@ The garage shows mechanical horsepower (1 hp ≈ 745.7 W), including electric as
 | [Subaru Impreza WRX STI, 2006 US](https://www.auto-brochures.com/makes/Subaru/Impreza/Subaru_US%20Impreza_2006.pdf#page=22) | AWD, 6 MT | 300 | 407 | 6,000 / 7,000 | 250 estimated |
 | [Ford F-150 Raptor SuperCab, 2017 US](https://www.caranddriver.com/reviews/a15097031/2017-ford-f-150-raptor-supercab-test-review/) | 4WD, 10 AT | 450 | 691 | 5,000 / 6,000 estimated | 172 governed |
 | [Formula 1, 2022](https://www.fia.com/sites/default/files/formula_1_-_technical_regulations_-_2022_-_iss_8_-_2021-12-15.pdf), game estimates | Rear, 8 sequential | 975 | 659 combined | 11,000 / 12,500 | 342 |
-| Batmobile, fictional game tuning | Rear, 4 automatic | 650 | 820 | 6,100 / 6,500 | 250 on engine power |
+| Batmobile, Year Two | AWD, 4 automatic | 650 | 900 | 5,800 / 6,500 | 266 / 290 with jet |
 
-The Batmobile’s engine takes inspiration from the [454 big-block](https://www.roadandtrack.com/car-culture/a40773532/the-batman-batmobile/) and [650 bhp Chevrolet V8](https://www.gq-magazine.co.uk/lifestyle/article/batmobile-2022-robert-pattinson-the-batman) reported for the film. The four ratios, handling and speeds are game tuning. Above the V8 governor the wheels can outrun the engine. The turbine takes two seconds to spin up, then adds 28 kN of thrust for four seconds. Thrust tapers from 398.5 to 400 km/h. Braking or a second tap cancels the launch or burn. Once the rocket fires, it needs eight seconds to recharge after cutoff.
+The film used a [454 big-block](https://www.roadandtrack.com/car-culture/a40773532/the-batman-batmobile/) and [GQ reported 650 bhp](https://www.gq-magazine.co.uk/lifestyle/article/batmobile-2022-robert-pattinson-the-batman). Year Two is a fictional driving setup with a 6.2 L twin-turbo V8, 2,100 kg mass and 42% front weight. It retains the supplied model’s footprint. The four ratios are 2.48, 1.48, 1.00 and 0.75 with a 4.56 final drive. Reverse uses 2.07 and a 56 km/h governor. Front torque starts at 40% on launch, settles to 25% and drops during deliberate slides.
+
+The independent 4 kN jet ramps up over 0.7 seconds and tapers over the last 0.6 seconds. Each reset supplies 40 seconds of thrust in bursts of up to eight seconds. A full burst requires 25 seconds to cool. Short bursts cool proportionally with a one-second minimum. A restart within ten seconds of early cutoff takes 0.4 seconds to spool instead of two. Braking or tapping Stop cuts thrust immediately.
 
 ## Reading the garage bars
 

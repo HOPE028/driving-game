@@ -123,7 +123,11 @@ export class Vehicle {
 
   reset(x = 0, z = 0, yaw = 0) {
     this.parts?.repair()
-    this.rocketSpool = this.rocketBurn = this.rocketCooldown = 0
+    this.rocketSpool = this.rocketBurn = this.rocketCooldown = this.rocketWarm = 0
+    this.rocketReserve = this.spec.rocket?.capacity ?? 0
+    this.rocketDuration = this.spec.rocket?.seconds ?? 0
+    this.rocketDelay = this.spec.rocket?.spool ?? 0
+    this.kickdownTime = 0
     this.x = x
     this.z = z
     this.yaw = yaw
@@ -143,7 +147,7 @@ export class Vehicle {
     this.tireContacts = this.suspension.contacts
     this.surfaceGrip = 1
     this.speed = this.forwardSpeed = this.steering = this.rearSteering = this.throttle = 0
-    this.motorForce = this.aeroOpen = this.downforce = 0
+    this.boostPressure = this.motorForce = this.aeroOpen = this.downforce = 0
     this.frontSpin = this.rearSpin = this.slip = this.driftAngle = 0
     this.frontTread = this.rearTread = null
     this.frontExcess = this.rearExcess = 0 // m/s of tread speed above rolling
@@ -197,6 +201,7 @@ export class Vehicle {
     this.syncMomentum = direction < 0 ? Math.max(this.syncMomentum, this.spec.syncInertia * jump / RPM) : 0
     this.limiterPhase = -1
     if (!automatic) this.manual = true
+    this.kickdownTime = 0
     this.gear = next
     // Blip to redline before the clutch engages. Allow upshifts through any
     // intermediate gears that are still above the limiter.
@@ -288,26 +293,29 @@ export class Vehicle {
 
     if (!this.manual && this.gear > 0 && !this.shiftCooldown && !this.drifting && !lever && this.powerSlide < .1) {
       // Returning to AT while coasting must also recover from a forced downshift.
-      const up = gas ? s.redline * (0.60 + 0.38 * gas) : s.redline
-      const down = s.redline * (this.slicks
-        ? .50 + Math.max(.34 * gas, .42 * request)
-        : .45 + .4 * gas + .20 * request)
+      const up = !gas ? s.redline : s.kickdownDelay ? 2600 + 3800 * gas ** 1.6 : s.redline * (.60 + .38 * gas)
       // Include rolling slip in the shift point, but don't chase a burnout.
       const shaft = this.forwardSpeed + (this.slicks?.active ? Math.min(.09 * this.speed, this.rearExcess) : 0)
       if (Math.abs(shaft) * this.rpmPerMps(this.gear) > up) this.shift(1, true)
-      else if (this.gear > 1 && this.roadRpm(this.gear - 1) < down) this.shift(-1, true)
-    }
+      else if (this.gear > 1) {
+        const lower = this.roadRpm(this.gear - 1)
+        if (s.kickdownDelay) {
+          const kick = gas > .85 && lower < 5200
+          this.kickdownTime = kick ? this.kickdownTime + dt : 0
+          // Keep a gap to the next upshift so light pedal input cannot
+          // send the box hunting between two of the widely spaced ratios.
+          if (this.kickdownTime >= s.kickdownDelay ||
+              (this.roadRpm(this.gear) < 1700 + 450 * gas && lower < up - 400)) this.shift(-1, true)
+        } else {
+          const down = s.redline * (this.slicks
+            ? .50 + Math.max(.34 * gas, .42 * request)
+            : .45 + .4 * gas + .20 * request)
+          if (lower < down) this.shift(-1, true)
+        }
+      }
+    } else this.kickdownTime = 0
     // Clutch slip on launch and rev matching during a shift.
     const rpmRate = this.rpmPerMps(this.gear)
-    // Above the V8 governor a freewheel lets the jet outrun fourth gear.
-    // Keep the crank, tach and exhaust together without limiter chatter.
-    if (s.rocket && this.forwardSpeed * 3.6 > s.topSpeedKph) {
-      const free = mix(s.idleRpm, s.powerRpm, this.throttle)
-      this.rpm = follow(this.rpm, free, 6, dt)
-      this.limiterPhase = -1
-      this.syncMomentum = 0
-      return 0
-    }
     const road = Math.abs(this.forwardSpeed) * rpmRate
     // Let the engine bog under initial clutch load, then recover as the
     // shaft catches up. Keep the GT-R's boost-building launch control.
@@ -326,10 +334,21 @@ export class Vehicle {
     // so a low gear cannot push past its road-speed limit in a single tick.
     const pickup = this.limiterPhase >= 0 ? 75 : 15
     const driven = this.slicks?.active ? road + spinRpm : road
-    const cut = this.limiterCut ? 0 : clamp((s.redline - driven) / pickup) * clamp((s.topSpeedKph - this.speed * 3.6) / .5)
+    // During a burn the turbine supplements the V8 in fourth. Restore
+    // the normal governor on cutoff without changing the car's velocity.
+    const limit = this.gear < 0 && s.reverseLimitKph ? s.reverseLimitKph :
+      this.rocketBurn ? s.rocket.limitKph : s.topSpeedKph
+    const cut = this.limiterCut ? 0 : clamp((s.redline - driven) / pickup) * clamp((limit - this.speed * 3.6) / .5)
     const gearing = rpmRate / RPM
     const drive = this.braking ? 0 : this.throttle * clutch * cut * (1 - this.handbrake) * (this.parts ? power : 1 - this.damage * .22)
-    const powered = engineTorque(s, this.rpm) * drive * s.drivetrainEfficiency
+    let powered = engineTorque(s, this.rpm) * drive * s.drivetrainEfficiency
+    if (s.turboLag) {
+      // Reach 90% pressure in the configured spool time. Residual pressure
+      // carries through a shift but bleeds off on a closed throttle.
+      const demand = this.throttle * clamp((this.rpm - 1400) / 1600)
+      this.boostPressure = follow(this.boostPressure, demand, 2.3 / s.turboLag, dt)
+      powered *= 1 - .38 * Math.max(0, demand - this.boostPressure)
+    }
     if (s.motor?.rearReduction) {
       const { torqueNm, powerKw, assistKph, rearReduction } = s.motor
       const boost = Math.min(torqueNm * rearReduction / s.wheelRadius, powerKw * 1000 / Math.max(1, this.speed))
@@ -471,31 +490,41 @@ export class Vehicle {
   // cannot fire a delayed launch after braking or pausing.
   fireRocket() {
     const jet = this.spec.rocket
-    if (!jet || this.rocketSpool || this.rocketBurn || this.rocketCooldown ||
+    if (!jet || !this.rocketReserve || this.rocketSpool || this.rocketBurn || this.rocketCooldown ||
         this.gear < 1 || this.forwardSpeed < -.5 || this.braking ||
         this.parts?.disabled || this.overturned || this.suspension.airborne) return false
-    this.rocketSpool = jet.spool
+    this.rocketDelay = this.rocketWarm ? jet.warmSpool : jet.spool
+    this.rocketSpool = this.rocketDelay
+    this.rocketDuration = Math.min(this.rocketReserve, jet.seconds)
     return true
   }
 
   cancelRocket() {
-    if (this.rocketBurn) this.rocketCooldown = this.spec.rocket.recharge
+    if (this.rocketBurn) {
+      const jet = this.spec.rocket
+      const used = this.rocketDuration - this.rocketBurn
+      this.rocketCooldown = Math.max(1, jet.recharge * used / jet.seconds)
+      this.rocketWarm = 10
+    }
     this.rocketSpool = this.rocketBurn = 0
   }
 
   advanceRocket(dt) {
+    this.rocketWarm = Math.max(0, this.rocketWarm - dt)
     // Snap the last fractional tick at phase boundaries.
     if (this.rocketSpool) {
       this.rocketSpool -= dt
       if (this.rocketSpool <= 1e-9) {
         this.rocketSpool = 0
-        this.rocketBurn = this.spec.rocket.seconds
+        this.rocketBurn = this.rocketDuration
       }
     } else if (this.rocketBurn) {
+      this.rocketReserve -= Math.min(this.rocketBurn, dt)
+      if (this.rocketReserve < 1e-9) this.rocketReserve = 0
       this.rocketBurn -= dt
       if (this.rocketBurn <= 1e-9) {
         this.rocketBurn = 0
-        this.rocketCooldown = this.spec.rocket.recharge
+        this.rocketCooldown = this.rocketReserve ? this.spec.rocket.recharge : 0
       }
     } else if (this.rocketCooldown) {
       this.rocketCooldown -= dt
@@ -633,6 +662,12 @@ export class Vehicle {
     // A [0, 0] range makes both drive and engine braking purely rear-wheel.
     const transferable = demand > 0 ? clamp(1 - this.motorForce * (1 - cut) / demand) : 1
     this.frontShare = clamp(mix(share, .12, slide), minFront * transferable, maxFront * transferable)
+    // Open the transfer clutch partway on a deliberate slide, then
+    // recover normal rear-biased AWD smoothly as the tires hook up.
+    if (s.launchAWD) {
+      const launchShare = mix(maxFront, minFront, clamp((this.speed - 5) / 12))
+      this.frontShare = mix(Math.max(this.frontShare, launchShare), .12, slide)
+    }
     // In a powered slide, meter the transfer clutch against the thrust
     // the rear tires can put down. Excess engine torque spins the rears
     // instead of pulling the car straight through the front axle.
@@ -836,8 +871,9 @@ export class Vehicle {
       // the car back to its normal top speed when the burst ends.
       const jet = s.rocket
       const taper = clamp((jet.limitKph - this.speed * 3.6) / 1.5)
+      const thrust = Math.min(1, (this.rocketDuration - this.rocketBurn + dt) / jet.rise, this.rocketBurn / jet.fade)
       if (!this.suspension.airborne && !this.overturned && !this.parts?.disabled)
-        ax += jet.thrust / s.massKg * taper
+        ax += jet.thrust / s.massKg * taper * thrust
     }
     this.ax = follow(this.ax, ax, 13, dt)
     this.ay = follow(this.ay, ay, 13, dt)
