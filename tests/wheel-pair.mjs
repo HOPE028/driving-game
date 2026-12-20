@@ -41,10 +41,13 @@ export async function pair(game, phone, site, guided = false) {
   await phone.click('#start')
   if (guided) {
     await phone.waitForFunction(() => document.querySelector('#tTitle').textContent === 'Turn left')
-    for (const angle of [63, 0, -77, 0]) {
+    for (const [angle, arrow] of [[-10, 'left'], [63, 'right'], [0, 'right'], [-77, 'left']]) {
       await phone.evaluate(a => { window.turn = a }, angle)
-      await phone.waitForTimeout(170)
+      await phone.waitForFunction(([a, direction]) =>
+        document.querySelector('#tArrow').dataset.direction === direction &&
+        document.querySelector('#tGauge').style.transform === 'rotate(' + -a + 'deg)', [angle, arrow])
     }
+    await phone.evaluate(() => { window.turn = 0 })
     for (const pedal of ['b', 'h', 'g']) await phone.tap('[data-test-pedal=' + pedal + ']')
     await phone.tap('#tSave')
   }

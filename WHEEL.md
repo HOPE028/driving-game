@@ -31,7 +31,7 @@ The following illustrative messages share one input sequence. Sequence numbers a
 
 Send absolute `view` objects in `state` up to 30 Hz while dragging. Finish with reliable `type: "view"` and a newer sequence. A view has its own increasing `n`, a catalog `car` ID, `yaw` in ±π radians, `elevation` in 0.051–0.77 radians and a camera distance multiplier `zoom` in 0.8–1.26. Smaller means closer. Reset to −2.36, 0.146 and 1.
 
-Use reliable `pick` with `do` and optional `value` for the choices in `menuAction`. The computer sends authoritative `menu` updates and `state.mode`. Use reliable `do` with `name` for pause or camera. Enforce 3,000 ms holds on secondary controls locally, cancel on release or slide-off, and confirm online exit. Resume immediately. The desktop can update sensitivity with `tuning`.
+Use reliable `pick` with `do` and optional `value` for the choices in `menuAction`. The computer sends authoritative `menu` updates and `state.mode`. Use reliable `do` with `name` for pause or camera. Fire each secondary action once on tap release. Cancel on slide-off or pointer cancellation. Keep pedals active while pressed. Toggle rear view on tap and clear it on release of control, pause or camera change. Confirm online exit. The desktop can update sensitivity with `tuning`.
 
 Read `state.c` with `readCar` and `state.m` with `readMusic`. The game sends `hit.v` in m/s. Respect both `state.feel` and the local feedback switch. Apply [feedback rules](wheel-feel.js) only when supported. The iPhone bridge accepts only [known effects](phone-app/haptics.js) at finite strengths from 0 to 1. Steering never waits for feedback.
 

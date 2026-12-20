@@ -1,21 +1,18 @@
-/* The race setup on the phone. It lies on the same carbon face as the wheel
-   and uses its measurements: --u is one pixel of the 844 by 390 design. */
+/* Race setup uses the same safe area as the pedals. */
 .choosing #jolt{visibility:hidden}
-.parked :is(.pad,.drift,.steerKeys,[data-tap=camera],[data-hold=l]){opacity:.28;filter:saturate(.3)}
+.parked :is(.pad,.drift,.steerKeys,[data-tap=camera],[data-tap=center],[data-tap=rear]){opacity:.28;filter:saturate(.3)}
 #stopped{
   position:absolute;inset:0 0 24px;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(9*var(--u));
-  padding:calc(12*var(--u));border-radius:14px 14px 4px 4px;background:#0a0b0df5;font-family:var(--face)
+  padding:calc(12*var(--u));border-radius:6px 6px 0 0;background:#0a0e14fa;font-family:var(--face)
 }
 #stopped b{font-weight:900;font-size:calc(25*var(--u));line-height:1.1;margin-bottom:calc(4*var(--u));text-align:center}
 #stopped button{
-  width:min(100%,calc(250*var(--u)));height:calc(46*var(--u));border-radius:calc(10*var(--u));background:linear-gradient(#33363d,#212328);
-  box-shadow:inset 0 1px 0 #ffffff24,0 2px 5px #0009;font-weight:700;font-size:calc(17*var(--u))
+  width:min(100%,calc(250*var(--u)));height:calc(46*var(--u));font-size:calc(16*var(--u))
 }
-#stopped button:first-of-type{background:linear-gradient(#2bea78,#14a94c);color:#03150a}
+#stopped button:not(.primary){background:var(--plate);border:1px solid var(--edge);border-radius:5px;font-weight:600}
 #stopped button:active{filter:brightness(1.25)}
 
 #pits{
-  --edge:#ffffff1c;--plate:linear-gradient(#2a2d33,#191b1f);
   position:absolute;inset:var(--st) var(--sr) var(--sb) var(--sl);font-family:var(--face);font-size:calc(14*var(--u));line-height:1.2;touch-action:none
 }
 #pits :is(h2,p,dl,dd,dt,ol){margin:0;padding:0}
@@ -24,10 +21,10 @@
 #pits :is(.pRail,.pStage,.pGo,.pLeave){position:absolute}
 
 /* The steps stand on the left like a pit board. */
-.pRail{left:0;top:0;bottom:0;width:calc(158*var(--u));display:flex;flex-direction:column;gap:calc(8*var(--u))}
+.pRail{left:0;top:calc(42*var(--u));bottom:calc(52*var(--u));width:calc(158*var(--u));display:flex;flex-direction:column;gap:calc(8*var(--u))}
 .pRail button{
   flex:1;max-height:calc(82*var(--u));display:flex;align-items:center;gap:calc(11*var(--u));padding:0 calc(12*var(--u));text-align:left;
-  border-radius:calc(12*var(--u));background:#0b0c0ed9;box-shadow:inset 0 0 0 1px var(--edge);color:var(--quiet)
+  border-radius:calc(12*var(--u));background:var(--plate);box-shadow:inset 0 0 0 1px var(--edge);color:var(--quiet)
 }
 .pRail i{font:900 calc(25*var(--u))/1 var(--face);min-width:calc(15*var(--u));color:#6d737d}
 .pRail span{min-width:0}
@@ -38,19 +35,18 @@
 
 .pStage{left:calc(176*var(--u));right:0;top:0;bottom:0}
 .pStage>section{position:absolute;inset:0}
-.pStage h2{font-weight:700;font-size:calc(31*var(--u));line-height:1;white-space:nowrap}
-.pNote{position:absolute;left:0;right:calc(170*var(--u));bottom:0;font-weight:700;font-size:calc(13*var(--u));color:var(--yellow);pointer-events:none;text-wrap:balance}
+.pStage h2{font-weight:700;letter-spacing:-.035em;font-size:calc(31*var(--u));line-height:1;white-space:nowrap}
+.pNote{position:absolute;left:0;right:calc(170*var(--u));bottom:0;font-weight:700;font-size:calc(12*var(--u));color:var(--quiet);pointer-events:none;text-wrap:balance}
 .pNote.bad{color:#ff7a70}
 
 .pGo{
   right:0;bottom:0;min-width:calc(146*var(--u));height:calc(62*var(--u));padding:0 calc(16*var(--u)) 0 calc(22*var(--u));display:flex;align-items:center;justify-content:center;gap:calc(8*var(--u));
-  border-radius:calc(14*var(--u));background:linear-gradient(#f4f5f7,#c3c7cf);color:#0c0d10;box-shadow:0 0 0 3px #0b0c0e,0 0 0 4px #41454e,0 5px 14px #000a;
-  font-weight:900;font-size:calc(21*var(--u))
+  font-size:calc(17*var(--u));white-space:nowrap
 }
 .pGo svg{width:calc(17*var(--u));height:calc(17*var(--u))}
 #pits .pGo:disabled{background:#2b2e34;color:#8b919b;box-shadow:0 0 0 3px #0b0c0e,0 0 0 4px #33363d}
 #pits button:not(:disabled):active{filter:brightness(1.22)}
-.pLeave{right:0;top:0;height:calc(40*var(--u));padding:0 calc(14*var(--u));border-radius:calc(10*var(--u));background:#0b0c0ed9;box-shadow:inset 0 0 0 1px #ff7a7080;color:#ff8d84;font-weight:700}
+.pLeave{right:0;top:0;height:calc(40*var(--u));padding:0 calc(14*var(--u));border-radius:calc(10*var(--u));background:var(--plate);box-shadow:inset 0 0 0 1px #ff7a7080;color:#ff8d84;font-weight:700}
 
 .pModes{display:grid;grid-template:1fr 1fr/1fr 1fr;gap:calc(12*var(--u));bottom:calc(76*var(--u))!important}
 .pModes>*{
@@ -64,7 +60,7 @@
 .pModes span{color:#c3c8d0;font-weight:700}
 .pModes>[aria-pressed=true],.pMulti:has([aria-pressed=true]){box-shadow:inset 0 0 0 2px var(--tone)}
 .pMulti p{display:flex;gap:calc(8*var(--u));padding-top:calc(5*var(--u))!important}
-.pMulti button{flex:1;height:calc(40*var(--u));border-radius:calc(9*var(--u));background:#0b0c0e;box-shadow:inset 0 0 0 1px #ff57647a;font-weight:700;font-size:calc(15*var(--u))}
+.pMulti button{flex:1;height:calc(40*var(--u));border-radius:calc(9*var(--u));background:var(--plate);box-shadow:inset 0 0 0 1px var(--edge);font-weight:700;font-size:calc(15*var(--u))}
 .pMulti [aria-pressed=true]{background:#c81831;color:white}
 
 .pStage .pDetail[hidden]{display:none}
@@ -75,7 +71,7 @@
 .pStage footer{position:absolute;left:0;bottom:calc(19*var(--u));display:flex;align-items:center;gap:calc(12*var(--u));height:calc(44*var(--u));font-weight:700;z-index:1}
 .pArrow{
   position:absolute;z-index:2;top:50%;width:calc(54*var(--u));height:calc(74*var(--u));margin-top:calc(-50*var(--u));display:grid;place-items:center;
-  border-radius:calc(12*var(--u));background:#0b0c0ecc;box-shadow:inset 0 0 0 1px var(--edge)
+  border-radius:calc(12*var(--u));background:var(--plate);box-shadow:inset 0 0 0 1px var(--edge)
 }
 .pArrow[data-browse="-1"]{left:0}
 .pArrow[data-browse="1"]{right:0}
@@ -102,8 +98,8 @@
 #pits .pCard{display:block;padding:0;border:0;border-radius:calc(14*var(--u));overflow:hidden;background:none;box-shadow:0 0 0 1px #ffffff2e,0 6px 18px #0009}
 #pits .pCard .landscape{display:grid;width:100%;height:100%;grid-row:auto}
 #pits .trackPreview{width:84%;height:80%;margin:0;fill:none;stroke:#fff;stroke-linejoin:round}
-.pChoice{display:flex;padding:calc(3*var(--u));border-radius:calc(11*var(--u));background:#0b0c0e;box-shadow:inset 0 0 0 1px var(--edge)}
-.pChoice button{display:flex;align-items:center;gap:calc(6*var(--u));height:calc(43*var(--u));padding:0 calc(12*var(--u));border-radius:calc(8*var(--u));color:#b6bcc6;font-weight:700;font-size:calc(14.5*var(--u));white-space:nowrap}
+.pChoice{display:flex;padding:calc(3*var(--u));border-radius:5px;background:var(--plate);box-shadow:inset 0 0 0 1px var(--edge)}
+.pChoice button{display:flex;align-items:center;gap:calc(6*var(--u));height:calc(43*var(--u));padding:0 calc(12*var(--u));border-radius:3px;color:var(--quiet);font-weight:700;font-size:calc(14.5*var(--u));white-space:nowrap}
 .pChoice svg{width:calc(18*var(--u));height:calc(18*var(--u))}
 .pChoice [aria-pressed=true]{background:var(--ink);color:#0c0d10}
 
@@ -136,7 +132,7 @@
 .pCode span{display:block;font-weight:700;color:var(--quiet)}
 .pCode strong{font-weight:900;font-size:calc(50*var(--u));line-height:1.05;letter-spacing:.04em;color:var(--yellow);font-variant-numeric:tabular-nums}
 #pits .pDrivers{position:absolute;left:0;bottom:0;width:calc(262*var(--u));list-style:none;display:grid;gap:calc(7*var(--u))}
-.pDrivers li{display:flex;align-items:center;gap:calc(10*var(--u));height:calc(49*var(--u));padding:0 calc(14*var(--u));border-radius:calc(11*var(--u));background:#0b0c0ed9;box-shadow:inset 0 0 0 1px var(--edge);font-weight:700;color:var(--quiet)}
+.pDrivers li{display:flex;align-items:center;gap:calc(10*var(--u));height:calc(49*var(--u));padding:0 calc(14*var(--u));border-radius:calc(11*var(--u));background:var(--plate);box-shadow:inset 0 0 0 1px var(--edge);font-weight:700;color:var(--quiet)}
 .pDrivers i{width:calc(17*var(--u));height:calc(17*var(--u));border-radius:50%;box-shadow:0 0 0 1px #ffffff5c}
 .pDrivers b{flex:1;color:var(--ink);font-size:calc(17*var(--u))}
 .pDrivers .empty{box-shadow:none;border:1px dashed #ffffff30}
@@ -146,16 +142,10 @@
 .pRoom.guest :is(.pChoice,.pLaps button){display:none}
 .pRoom.guest .pLaps b{min-width:0}
 
-/* Carry the garage lighting and accent through setup. */
-#face.choosing{background:radial-gradient(ellipse at 68% 49%,#304258 0,#162131 38%,#080d15 81%)}
-#pits{--plate:linear-gradient(135deg,#223044db,#0a101cde)}
+#face.choosing{background:var(--garage)}
 .pBrand{position:absolute;top:calc(6*var(--u));font-size:calc(19*var(--u))}
 .pTools{position:absolute;bottom:0;left:0;width:calc(158*var(--u));display:flex;gap:4px}
 .pTools button{flex:auto;min-height:calc(42*var(--u));font-weight:700;background:#ffffff0e;border:1px solid var(--edge);border-radius:6px}
-.pRail{top:calc(42*var(--u));bottom:calc(52*var(--u))}
-.pRail button,.pModes>*,.pGo,.pArrow{border-radius:calc(7*var(--u));box-shadow:inset 0 0 0 1px var(--edge)}
-.pRail button{background:#0b122088}
-.pRail [aria-current]{background:linear-gradient(90deg,#57162799,#32172b45);box-shadow:inset 4px 0 #ff3447,inset 0 0 0 1px #ff344750}
+.pRail button,.pModes>*,.pArrow{border-radius:5px;box-shadow:inset 0 0 0 1px var(--edge)}
+.pRail [aria-current]{background:#ffffff12;box-shadow:inset 4px 0 var(--red),inset 0 0 0 1px var(--edge)}
 .pRail [aria-current] :is(i,small,b){color:#fff}
-.pGo.start,#stopped button:first-of-type{background:linear-gradient(130deg,#f42942,#bd1026);color:white;box-shadow:inset 0 1px #ffffff42,0 6px 24px #8000184d}
-.pNote{color:#c8d2e1}

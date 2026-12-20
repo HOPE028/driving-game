@@ -1,10 +1,9 @@
-// The first page on the wheel's screen, after the one in the F1 cockpit:
-// yellow gear, white speed, then timing and the state of the car. The
-// display's dots show through behind it.
+// The steering graphic is a separate layer so it can follow the sensor
+// between telemetry redraws.
 import { gearLabel, rounded, text, tireColor } from './carplay-draw.js'
 
-const face = '"Titillium Web",system-ui,sans-serif'
-export const lights = { green: '#22e06b', red: '#ff2b2b', blue: '#2e7dff', yellow: '#ffd000', white: '#f2f4f7', quiet: '#a3a9b3', cell: '#15171bd9' }
+const face = '"Helvetica Neue",Arial,sans-serif'
+export const lights = { green: '#22e06b', red: '#ff323d', blue: '#2e7dff', yellow: '#ffd000', white: '#f2f4f7', quiet: '#a3a9b3', cell: '#15171bd9' }
 
 // Fifteen lights, at the same engine speeds as the cockpit's: blue, then
 // yellow, then red. All red at the limiter.
@@ -49,20 +48,19 @@ export function drawDash(c, { w, h }, car) {
     return
   }
   const pad = Math.max(8, w * .03), run = car.run
-  const top = h * .58, gearWidth = w * .34
-  rounded(c, pad, pad, gearWidth, top - pad, 8, lights.cell)
-  const high = Math.min((top - pad) * 1.02, gearWidth * 1.35)
-  say(c, gearLabel(car), pad + gearWidth / 2, pad + (top - pad) / 2 + high * .355, high, lights.yellow, 'center')
-
-  const x = pad * 2 + gearWidth, room = w - x - pad
+  const x = w * .39, room = w - x - pad
   const speed = String(Math.round(Math.abs(car.speed) * 3.6))
-  // Keep the unit on the screen however many digits the speed has.
-  const size = Math.min(h * .36, room * (speed.length > 2 ? .4 : .5))
-  const width = say(c, speed, x, pad + size * .78, size, lights.white)
-  say(c, 'km/h', x + width + 6, pad + size * .78, size * .24, lights.quiet, 'left', 700)
+  const size = Math.min(h * .30, room * (speed.length > 2 ? .32 : .4))
+  const baseline = pad + size * .8
+  const gear = size * .61
+  rounded(c, x, baseline - gear, gear, gear, 4, '#ff323d')
+  say(c, gearLabel(car), x + gear / 2, baseline - gear * .22, gear * .76, lights.white, 'center')
+  const start = x + gear + size * .11
+  const width = say(c, speed, start, baseline, size, lights.white)
+  say(c, 'km/h', start + width + 4, baseline, size * .21, lights.quiet, 'left', 700)
 
   // Gas and brake as the car receives them, so the driver can trust them.
-  const bars = pad + size * .78 + h * .05, bar = Math.max(5, h * .028)
+  const bars = baseline + h * .05, bar = Math.max(5, h * .028)
   for (const [i, amount, color] of [[0, car.throttle, lights.green], [1, car.brake, lights.red]]) {
     const y = bars + i * (bar + 4)
     c.fillStyle = '#26303a'

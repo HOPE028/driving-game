@@ -25,7 +25,7 @@ const html = readFileSync(resolve(root, 'index.html'), 'utf8').replace('<head>',
 const types = {'.html':'text/html; charset=utf-8', '.css':'text/css', '.js':'text/javascript', '.mjs':'text/javascript', '.png':'image/png', '.webmanifest':'application/manifest+json', '.glb':'model/gltf-binary', '.woff2':'font/woff2', '.webp':'image/webp', '.jpg':'image/jpeg', '.mp3':'audio/mpeg'}
 const allowed = new Set([
   'steering.html', 'LICENSE', 'vendor/LICENSE',
-  'CREDITS.md', 'VEHICLES.md', 'MULTIPLAYER.md', 'WHEEL.md', 'style.css', 'controls.css', 'wheel-card.css', 'wheel.css', 'wheel-menu.css', 'wheel.webmanifest', 'wheel-icon-180.png', 'wheel-icon-512.png', 'vendor/qrcode.mjs', 'vendor/qrcode-LICENSE', 'vendor/vibration-LICENSE', 'vendor/titillium-web/700.woff2', 'vendor/titillium-web/900.woff2', 'vendor/titillium-web/LICENSE', 'race-menu.css', 'tracks.css',
+  'CREDITS.md', 'VEHICLES.md', 'MULTIPLAYER.md', 'WHEEL.md', 'velocity.css', 'style.css', 'controls.css', 'wheel-card.css', 'wheel.css', 'wheel-menu.css', 'wheel.webmanifest', 'wheel-icon-180.png', 'wheel-icon-512.png', 'vendor/qrcode.mjs', 'vendor/qrcode-LICENSE', 'vendor/vibration-LICENSE', 'vendor/titillium-web/700.woff2', 'vendor/titillium-web/900.woff2', 'vendor/titillium-web/LICENSE', 'race-menu.css', 'tracks.css',
   'pace.css', 'replay.css', 'ai-race.css', 'drift.css', 'car-menu.css', 'car-menu.js',
   ...CARS.map(car=>'previews/'+car.id+'.webp'),
   ...CARS.flatMap(car=>['previews/phone/'+car.id+'.webp','models/phone/'+car.id+'.glb']),

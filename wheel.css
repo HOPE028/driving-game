@@ -1,119 +1,76 @@
-/* The phone's steering wheel: carbon fiber, a full row of shift lights,
-   domed buttons in metal rings and two lit pedals. --u is one pixel of the
-   844 by 390 design. wheel.js sets it and the other sizes, so the face keeps
-   its place on the glass when the browser rotates the page. */
-@font-face{font-family:"Titillium Web";font-weight:700;font-display:swap;src:url(vendor/titillium-web/700.woff2) format("woff2")}
-@font-face{font-family:"Titillium Web";font-weight:900;font-display:swap;src:url(vendor/titillium-web/900.woff2) format("woff2")}
+/* The layout uses the same coordinate system in landscape and portrait lock. */
 :root{
-  --void:#070708;--ink:#f2f4f7;--quiet:#a3a9b3;
-  --green:#22e06b;--red:#ff2b2b;--blue:#2e7dff;--yellow:#ffc400;--orange:#ff7a1a;--purple:#8b5cf6;
-  --face:"Titillium Web",system-ui,sans-serif;
-  --carbon:
-    radial-gradient(ellipse 90% 70% at 50% 0,#ffffff12,#fff0 70%) 0 0/100% 100% no-repeat,
-    linear-gradient(27deg,#151515 5px,#0000 5px) 0 5px/20px 20px,
-    linear-gradient(207deg,#151515 5px,#0000 5px) 10px 0/20px 20px,
-    linear-gradient(27deg,#222 5px,#0000 5px) 0 10px/20px 20px,
-    linear-gradient(207deg,#222 5px,#0000 5px) 10px 5px/20px 20px,
-    linear-gradient(90deg,#1b1b1b 10px,#0000 10px) 0 0/20px 20px,
-    linear-gradient(#1d1d1d 25%,#1a1a1a 25%,#1a1a1a 50%,#0000 50%,#0000 75%,#242424 75%,#242424) 0 0/20px 20px,
-    #131313
+  --void:#0a0e14;--ink:#f7f9fc;--quiet:var(--muted);
+  --green:#3be494;--yellow:#ffd000;
+  --face:"Helvetica Neue",Arial,sans-serif;
+  --garage:radial-gradient(ellipse at 68% 48%,#405570,#192536 38%,#080d15 81%);
+  --edge:#ffffff38;--plate:#0c14248c
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{height:100%}
 body{
-  margin:0;overflow:hidden;overscroll-behavior:none;background:#131313;color:var(--ink);
-  font:500 16px/1.45 system-ui,-apple-system,"Segoe UI",Arial,sans-serif;
+  margin:0;overflow:hidden;overscroll-behavior:none;background:var(--void);color:var(--ink);
+  font:500 16px/1.45 var(--face);
   -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-text-size-adjust:100%
 }
-button,[role=button]{appearance:none;border:0;margin:0;padding:0;background:none;color:inherit;font:inherit;touch-action:none;cursor:pointer}
+:where(button,[role=button]){appearance:none;border:0;margin:0;padding:0;background:none;color:inherit;font:inherit;touch-action:none;cursor:pointer}
 [hidden]{display:none!important}
 #icons{position:absolute;width:0;height:0}
 svg{fill:currentColor}
 :focus-visible{outline:3px solid #fff;outline-offset:2px}
 
-#wheel{position:fixed;inset:0;overflow:hidden;touch-action:none;background:#131313}
+#wheel{position:fixed;inset:0;overflow:hidden;touch-action:none;background:var(--void)}
 #face{
-  position:absolute;left:50%;top:50%;width:var(--w);height:var(--h);background:var(--carbon);
-  transform:translate(-50%,-50%) rotate(var(--turn,0deg))
+  position:absolute;left:var(--x);top:var(--y);width:var(--w);height:var(--h);
+  background:radial-gradient(ellipse at 50% 0,#243247,#0a0e14 85%);
+  transform:rotate(var(--turn,0deg))
 }
 #jolt{position:absolute;inset:0}
 #jolt>*{position:absolute}
+.wheelHeader{
+  left:var(--sl);right:var(--sr);top:var(--st);height:calc(29*var(--u));
+  display:grid;align-items:center;grid-template-columns:var(--left) 1fr var(--right);gap:calc(18*var(--u))
+}
+.wheelHeader .brand{font-size:calc(19*var(--u))}
+.wheelHeader span{text-align:right;text-transform:uppercase;letter-spacing:.15em;font:700 calc(12*var(--u)) var(--face);color:var(--quiet)}
+#lights{display:flex;gap:calc(5*var(--u));transform:skew(-15deg)}
+#lights i{flex:1;height:calc(10*var(--u));background:#ffffff26}
+#lights i.on{background:var(--on);box-shadow:0 0 8px var(--on)}
 
-#lights{
-  left:var(--sl);right:var(--sr);top:var(--st);height:calc(30*var(--u));padding:0 calc(14*var(--u));
-  display:flex;align-items:center;justify-content:space-between;
-  border-radius:999px;background:var(--void);box-shadow:inset 0 2px 5px #000000d9,0 1px 0 #ffffff12
+.caps{top:var(--body);height:calc(56*var(--u));display:flex;gap:calc(7*var(--u))}
+.caps.left,.grip.left{left:var(--sl);width:var(--left)}
+.caps.right,.grip.right{right:var(--sr);width:var(--right)}
+.cap,.drift,.pad,.steerKeys button{
+  position:relative;display:flex;align-items:center;justify-content:center;
+  background:var(--plate);border:1px solid var(--edge);border-radius:5px;
+  font-weight:600;line-height:1
 }
-#lights i{
-  --dim:#16274a;width:calc(18*var(--u));aspect-ratio:1;border-radius:50%;border:1px solid var(--dim);
-  background:radial-gradient(circle at 35% 30%,#ffffff14,#fff0 45%),#15171b;box-shadow:inset 0 1px 2px #000000e6
-}
-#lights i:nth-child(n+6){--dim:#4a3e10}
-#lights i:nth-child(n+11){--dim:#4a1616}
-#lights i.on{
-  border-color:var(--on);background:radial-gradient(circle at 35% 30%,#fff9,#fff0 45%),var(--on);
-  box-shadow:0 0 6px 1px color-mix(in srgb,var(--on) 75%,#0000),0 0 14px 3px color-mix(in srgb,var(--on) 35%,#0000)
-}
-
-/* Domed buttons in metal rings, each named above. */
-.caps{top:var(--body);height:calc(52*var(--u));display:flex;justify-content:space-between}
-.caps.left{left:var(--sl);width:var(--left)}
-.caps.right{right:var(--sr);width:var(--right)}
-.keys .caps.right{justify-content:space-around}
-.cap,.drift{position:relative;display:flex;flex-direction:column;align-items:center;font-family:var(--face);line-height:1;text-transform:uppercase;color:var(--ink);white-space:nowrap}
-.cap{width:calc(65*var(--u));gap:calc(4*var(--u));font-weight:700;font-size:calc(11*var(--u));letter-spacing:.08em}
-.cap span,.drift span{order:-1}
-.cap::before{content:"";position:absolute;inset:-6px -3px -4px}
-.cap>i:first-child,.drift>i:first-child{
-  --rim:4;position:relative;flex:none;display:grid;place-items:center;width:calc(37*var(--u));aspect-ratio:1;border-radius:50%;color:#0b0c0e;
-  background:linear-gradient(160deg,#70757f,#2a2d33 45%,#0c0d0f);
-  box-shadow:0 3px 6px #000000a6,inset 0 1px 0 #ffffff4d,inset 0 -2px 3px #0009
-}
-.cap>i:first-child::before,.drift>i:first-child::before{
-  content:"";position:absolute;inset:calc(var(--rim)*var(--u));border-radius:50%;
-  background:radial-gradient(circle at 35% 30%,#fff9,#fff0 45%),var(--cap);
-  box-shadow:inset 0 -4px 6px #00000059,inset 0 2px 2px #ffffff40,0 1px 2px #000000d9
-}
-.cap svg,.drift svg{position:relative;width:calc(16*var(--u));height:calc(16*var(--u))}
-.cap.yellow{--cap:var(--yellow)}.cap.white{--cap:#e4e7eb}.cap.orange{--cap:var(--orange)}.cap.purple{--cap:var(--purple)}
-/* The ring marks a press. The bar below times the three-second hold. */
-.cap>i:first-child::after{content:"";position:absolute;inset:-5px;border-radius:50%;border:3px solid #fff;opacity:0;transform:scale(.85)}
-.cap.arming>i:first-child::after{opacity:1;transform:none;transition:transform 3s linear,opacity 3s linear}
-:is(.cap,.drift).held>i:first-child{transform:scale(.93);filter:brightness(1.2);box-shadow:0 0 calc(18*var(--u)) var(--cap),inset 0 1px 0 #ffffff4d}
-
-/* Drift sits above Brake when steering by rotation. */
-.drift{--cap:var(--blue);width:100%;gap:calc(5*var(--u));font-weight:900;font-size:calc(14*var(--u));letter-spacing:.14em}
-.drift>i:first-child{--rim:6;width:calc(78*var(--u))}
-.drift svg{width:calc(42*var(--u));height:calc(37*var(--u));fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
-
-.grip{top:calc(var(--body) + 59*var(--u));bottom:var(--sb);display:flex;flex-direction:column;gap:calc(10*var(--u))}
-.grip.left{left:var(--sl);width:var(--left)}
-.grip.right{right:var(--sr);width:var(--right)}
+.cap{flex:1;flex-direction:column;gap:calc(5*var(--u));font-size:max(10px,calc(12*var(--u)))}
+.cap i,.drift i{display:flex}
+.cap svg{width:calc(21*var(--u));height:calc(21*var(--u))}
+.drift{gap:calc(10*var(--u));font-size:calc(18*var(--u))}
+.drift svg{width:calc(32*var(--u));height:calc(28*var(--u));fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.cap.held,.cap[aria-pressed=true],.drift.held{background:var(--ink);color:var(--void)}
+.grip{top:calc(var(--body) + 68*var(--u));bottom:var(--sb);display:flex;flex-direction:column;gap:calc(10*var(--u))}
 .pad{
-  position:relative;flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;gap:calc(12*var(--u));
-  padding:calc(14*var(--u)) calc(14*var(--u)) calc(12*var(--u));
-  border:2px solid var(--pad);border-radius:calc(22*var(--u)) calc(22*var(--u)) calc(28*var(--u)) calc(28*var(--u));
-  background:linear-gradient(#2c2f36,#17191d);box-shadow:0 0 16px color-mix(in srgb,var(--pad) 35%,#0000),inset 0 1px 0 #ffffff1f;
-  color:var(--pad);font:900 calc(18*var(--u))/1 var(--face);letter-spacing:.14em;text-transform:uppercase
+  flex:1;min-height:0;flex-direction:column;gap:calc(16*var(--u));padding:calc(18*var(--u));
+  color:var(--pad);border-color:var(--pad);background:linear-gradient(var(--plate),color-mix(in srgb,var(--pad) 18%,#090f19));
+  font:bold italic calc(21*var(--u))/1 var(--face);letter-spacing:.065em;text-transform:uppercase
 }
-/* The rubber. */
 .pad::before{
-  content:"";width:100%;flex:1;min-height:0;border-radius:calc(12*var(--u));
-  background:repeating-linear-gradient(#3b3f48 0 4px,#1b1d22 4px 13px);box-shadow:inset 0 2px 5px #000000b3
+  content:"";width:75%;flex:1;min-height:0;transform:skew(-10deg);
+  background:repeating-linear-gradient(0deg,currentColor 0 3px,transparent 3px 11px);opacity:.38
 }
 .gas{--pad:var(--green)}
 .brake{--pad:var(--red)}
-.pad.held{
-  transform:translateY(2px);background:linear-gradient(color-mix(in srgb,var(--pad) 78%,#17191d),color-mix(in srgb,var(--pad) 48%,#17191d));color:#fff;
-  box-shadow:0 0 30px color-mix(in srgb,var(--pad) 75%,#0000),inset 0 1px 0 #ffffff40
-}
-.pad.held::before{background:repeating-linear-gradient(color-mix(in srgb,var(--pad) 70%,#fff) 0 4px,#1b1d22 4px 13px)}
+.pad.held{background:var(--pad);color:#08101b}
+.brake.held{color:white}
 
 /* Reserve the same height as Drift so Brake stays under the left thumb. */
 .steerKeys{display:none}
 .drift,.keys .steerKeys{flex:0 0 calc(97*var(--u));min-height:0}
 .keys .steerKeys{display:flex;gap:calc(10*var(--u))}
-.steerKeys button{flex:1;min-width:0;min-height:0;display:grid;place-items:center;border:2px solid #70757f;border-radius:calc(18*var(--u));background:linear-gradient(#2c2f36,#17191d)}
+.steerKeys button{flex:1;min-width:0;min-height:0}
 .steerKeys svg{width:44%;height:44%}
 .steerKeys button+button svg{transform:scaleX(-1)}
 .steerKeys .held{background:var(--ink);color:var(--void)}
@@ -122,21 +79,28 @@ svg{fill:currentColor}
 .taptic{position:absolute;inset:0;contain:strict;overflow:hidden;opacity:0}
 .taptic input{appearance:none;-webkit-appearance:none;position:absolute;left:0;top:0;width:100%;height:100%;margin:0;border:0;padding:0;touch-action:none}
 
-/* A dot-matrix display. The pages sit on its glass, with the connection
-   in a strip along the bottom. */
 #display{
-  left:calc(var(--sl) + var(--left) + 22*var(--u));right:calc(var(--sr) + var(--right) + 22*var(--u));top:var(--body);bottom:var(--sb);border-radius:14px;
-  background:linear-gradient(160deg,#ffffff0f,#fff0 38%),radial-gradient(circle,#1c2420 1px,#0000 1.6px) 0 0/5px 5px,#040505;
-  box-shadow:inset 0 0 28px #000000e6,0 0 0 4px #0b0c0e,0 0 0 6px #2a2d34,0 6px 18px #0009
+  left:calc(var(--sl) + var(--left) + 18*var(--u));right:calc(var(--sr) + var(--right) + 18*var(--u));
+  top:var(--body);bottom:var(--sb);border-radius:6px;background:#080e19c9;border:1px solid var(--edge)
+}
+#wheel #carplayPanel [data-app=dash]{container-type:size}
+#wheel #carplayPanel #liveWheel{
+  position:absolute;left:19.5%;top:30%;translate:-50% -50%;
+  width:min(35cqw,54cqh);height:min(35cqw,54cqh);pointer-events:none;stroke:none
 }
 #wheel #carplayPanel{
-  --ground:#101113;--raised:#1f2126;--dock:#08090ae6;--muted:#a3a9b3;
-  position:absolute;inset:0 0 24px;width:auto;height:auto;min-height:0;translate:none;border-radius:14px 14px 4px 4px;
+  --ground:#0c1424;--raised:#1c2a3b;--dock:#080e17;--muted:var(--quiet);
+  position:absolute;inset:0 0 24px;width:auto;height:auto;min-height:0;translate:none;border-radius:6px 6px 0 0;
   grid-template-columns:clamp(46px,14cqw,64px) minmax(0,1fr);background:none;box-shadow:none
 }
 #wheel .cpMain>:not([data-app=dash],.cpStatus){background:var(--ground)}
 #wheel #carplayPanel .cpClose{display:none}
-#wheel .cpDock{justify-content:space-evenly;gap:4px}
+#wheel .cpDock{justify-content:space-evenly;gap:3px;padding:5px 0}
+#wheel #carplayPanel .cpDock button{width:min(42px,11cqw,14cqh);height:min(42px,11cqw,14cqh);background:none;border-radius:5px;color:var(--quiet)}
+#wheel #carplayPanel .cpDock [aria-current]{background:#fff1;color:white}
+#wheel .cpApp[aria-current]::before{left:0;top:20%;bottom:20%;width:2px;background:var(--red)}
+#wheel #carplayPanel .cpDock svg{width:62%;height:62%}
+#wheel .cpDock time{font-size:calc(14*var(--u))}
 #wheel .dashOnly .cpDock{display:none}
 #wheel #carplayPanel.dashOnly{grid-template-columns:minmax(0,1fr)}
 #display{container:screen/size}
@@ -168,7 +132,7 @@ svg{fill:currentColor}
 #coach path{stroke:var(--yellow)}
 #coach rect{transform-box:fill-box;transform-origin:center;transform:rotate(var(--lean,0deg))}
 
-#line{left:0;right:0;bottom:0;height:24px;margin:0;position:absolute;z-index:3;display:flex;align-items:center;justify-content:center;gap:7px;font:700 13px/1 var(--face);font-variant-numeric:tabular-nums;color:#cfd4dc;white-space:nowrap}
+#line{left:0;right:0;bottom:0;height:24px;margin:0;position:absolute;z-index:3;display:flex;align-items:center;justify-content:center;gap:7px;font:600 clamp(10px,calc(12*var(--u)),16px)/1 var(--face);font-variant-numeric:tabular-nums;color:#cfd4dc;white-space:nowrap}
 #line i{width:8px;height:8px;border-radius:50%;background:var(--yellow)}
 #line.live i{background:var(--green)}
 #line.slow i{background:var(--red)}
@@ -179,17 +143,16 @@ svg{fill:currentColor}
 #setup{
   position:fixed;inset:0;overflow:auto;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column;
   padding:max(24px,env(safe-area-inset-top)) max(24px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(24px,env(safe-area-inset-left));
-  background:radial-gradient(ellipse at 70% 50%,#25344a,#0b1320 70%,#060b12)
+  background:var(--garage)
 }
-.brand{font:1000 22px/1 "Arial Black","Helvetica Neue",sans-serif;letter-spacing:-.065em;transform:skew(-15deg);color:#fff;padding-left:22px;background:linear-gradient(90deg,#fb2837 0 5px,#0000 5px 8px,#fb2837 8px 13px,#0000 13px) no-repeat}
+#setup .brand{font-size:23px;width:max-content;margin-bottom:22px}
 #setup section{width:100%;max-width:430px;margin:auto}
 #setup h1{margin:0 0 10px;font:700 34px/1.08 var(--face);text-wrap:balance}
 #setup p{margin:0 0 22px;color:#c3c8d0;text-wrap:pretty}
 #setup b{color:#fff;font-weight:650}
-#setup button{display:block;min-height:44px;margin:14px auto 0;padding:0 14px;color:#d5d9e0;font-weight:600;touch-action:manipulation}
+#setup button:not(.primary){display:block;min-height:44px;margin:14px auto 0;padding:0 14px;color:#d5d9e0;font-weight:600;touch-action:manipulation}
 #setup .main{
-  width:100%;min-height:56px;margin:0;border:0;border-radius:7px;background:linear-gradient(130deg,#f42942,#bd1026);
-  box-shadow:inset 0 1px #ffffff42,0 6px 24px #8000184d;color:white;font:700 21px/1 var(--face);letter-spacing:.03em
+  width:100%;min-height:52px;font-size:17px;touch-action:manipulation
 }
 #setup .main:active{background:#aa172a}
 #setup .main:disabled{border-color:#4a4f58;box-shadow:none;color:#a3a9b3}
@@ -208,49 +171,52 @@ svg{fill:currentColor}
   #setup section{max-width:560px}
   #setup h1{font-size:28px}
   #setup p{margin-bottom:14px}
+  #setup{padding-block:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-bottom))}
+  #setup .brand{margin-bottom:12px;font-size:20px}
+  #setup button:not(.primary){margin-top:4px}
+  #setup p[role=status]{margin-top:6px}
   #setup ol{gap:10px}
   #code{height:60px;font-size:36px}
 }
-@media(prefers-reduced-motion:no-preference){
-  .cap>i:first-child,.drift>i:first-child,.pad{transition:transform .06s}
-}
-
-.silent .taptic{display:none}
-.cap[data-tap]::after,[data-protect]::after{
-  content:"";position:absolute;bottom:-3px;left:0;right:0;height:4px;
-  background:#ff3447;transform-origin:left;transform:scaleX(0)
-}
-.cap[data-tap].arming::after,[data-protect].arming::after{transform:scaleX(1);transition:transform 3s linear}
-[data-protect]{position:relative}
-[data-protect]::before{content:"3s";margin-right:.6em;font-size:.8em;opacity:.75}
-.cap[data-tap] span::after{content:" 3s";opacity:.72;font-size:.86em}
-.parked #pauseCap span::after,.keys [data-tap=center]{display:none}
-
+.silent .taptic,.keys [data-tap=center]{display:none}
 #training,#advice{
-  position:absolute;z-index:5;inset:0;background:radial-gradient(ellipse at 70% 40%,#25354c,#101724 50%,#070c13);
-  font:700 calc(17*var(--u))/1.3 var(--face);touch-action:none
+  position:absolute;z-index:5;inset:0;background:var(--garage);
+  font:500 calc(17*var(--u))/1.35 var(--face);touch-action:none
 }
 #training{
-  padding:var(--st) var(--sr) var(--sb) var(--sl);display:grid;grid-template-columns:40% 54%;gap:6%;align-items:center
+  padding:var(--st) var(--sr) var(--sb) var(--sl);display:grid;grid-template-columns:43% 52%;gap:5%;align-items:center
 }
-#training .brand{margin-bottom:calc(26*var(--u))}
-#tStep,#tCenter{color:#ff687a;text-transform:uppercase;letter-spacing:.11em;font-size:.82em}
-#tTitle{margin:.15em 0;font-size:2.15em;line-height:1.05}
-#tDetail{color:#bdc9dc;margin:.65em 0}
-#training button,#advice button{border:1px solid #ffffff30;background:#192335;padding:.6em .9em;border-radius:6px}
-#tMeter,#tPedals,#tSettings{display:grid;gap:calc(14*var(--u));text-align:center}
-#tMeter{justify-items:center;gap:calc(32*var(--u))}
-#tGauge{width:calc(170*var(--u));height:calc(170*var(--u));display:grid;place-items:center;border-radius:50%;border:calc(12*var(--u)) solid #526178;border-top-color:#ff3346;box-shadow:inset 0 0 0 1px #fff4,0 4px 20px #0006}
-#tGauge svg{width:60%;height:60%}
-#tAngle{font-variant-numeric:tabular-nums}
+#training .brand{margin-bottom:calc(36*var(--u));font-size:calc(22*var(--u))}
+#tStep{color:#ff727a;text-transform:uppercase;letter-spacing:.15em;font-size:.75em}
+#tTitle{margin:.18em 0;font-size:2.12em;letter-spacing:-.04em;line-height:1.05}
+#tDetail{color:#d2dce9;margin:.7em 0;text-wrap:pretty}
+#training button:not(.primary),#advice button{border:1px solid var(--edge);background:var(--plate);padding:.6em .9em;border-radius:5px;font-weight:600}
+#tMeter,#tPedals,#tSettings{display:grid;gap:calc(12*var(--u));text-align:center}
+#tMeter{justify-items:center}
+.tGraphic{position:relative;width:calc(270*var(--u));aspect-ratio:1}
+#tGauge{position:absolute;inset:12%;width:76%;height:76%}
+#tArrow{position:absolute;inset:0;width:100%;height:100%}
+#tArrow:not([data-direction=left],[data-direction=right]){visibility:hidden}
+#tArrow[data-direction=left]{transform:scaleX(-1)}
+#tPreview{width:calc(62*var(--u));height:calc(62*var(--u))}
+#tResponse{width:6em;text-align:left}
+#tAngle,#tResponse{font-variant-numeric:tabular-nums;font-size:1.25em;font-weight:700}
+#tTrack{height:calc(6*var(--u));width:72%;background:#fff3;transform:skew(-18deg)}
+#tTrack i{display:block;height:100%;background:var(--red);transform:scaleX(0);transform-origin:left}
+#tTrack.complete i{background:var(--green)}
 #tPedals{grid-template-columns:1fr 1fr}
 #tPedals button{min-height:calc(96*var(--u));font-size:1.25em}
 #tPedals [data-test-pedal=g]{grid-column:2;grid-row:1/3}
 #tPedals [data-test-pedal=b]{grid-row:2}
-#tPedals [aria-pressed=true]{background:#125038;border-color:#4ae3a1}
+#training #tPedals [aria-pressed=true]{background:#125038;border-color:#4ae3a1}
+#tPedals [aria-pressed=true]::before{content:"✓ "}
+#tPedals [data-test-pedal=g]{color:var(--green)}
+#tPedals [data-test-pedal=b]{color:#ff727a}
 #tSettings label,#tSettings>div{display:flex;align-items:center;justify-content:center;gap:.7em}
 #tSettings input{accent-color:#ff354a;min-height:calc(28*var(--u))}
-#tSettings input[type=range]{flex:1;min-width:0}
-#tSettings output{width:3em}
-#training #tSave,#advice #applyAdvice{background:#db2037;color:white}
+#tSettings input[type=range]{flex:1;min-width:0;width:0}
+#tSettings label output{width:3em}
+#tSettings label{font-weight:600}
+#tSave{min-height:calc(50*var(--u))}
+#advice #applyAdvice{background:var(--red);color:white}
 #advice{inset:0;display:flex;align-items:center;justify-content:center;gap:1em;padding:10%;background:#080d17f7}

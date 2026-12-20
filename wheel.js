@@ -49,10 +49,9 @@ class RemoteCarPlay extends CarPlay {
   }
 }
 const carplay = new RemoteCarPlay()
-// The dash draws its own text, so its font has to be there first.
-document.fonts?.load('900 20px "Titillium Web"')
-document.fonts?.load('700 20px "Titillium Web"')
 const panel = new CarplayPanel(el('carplayPanel'), document.createElement('button'), carplay, drawDash)
+const liveWheel = el('liveWheel')
+panel.root.querySelector('[data-app=dash]').append(liveWheel)
 panel.refresh()
 carplay.listen(() => {
   // With in-car apps switched off in settings, only the dash is left.
@@ -113,25 +112,22 @@ function showMode() {
   const text = JSON.stringify([title, buttons])
   if (showMode.text === text) return
   showMode.text = text
-  el('stopped').replaceChildren(Object.assign(document.createElement('b'), { textContent: title }), ...buttons.map(([name, label]) => {
+  el('stopped').replaceChildren(Object.assign(document.createElement('b'), { textContent: title }), ...buttons.map(([name, label], index) => {
     const button = Object.assign(document.createElement('button'), { textContent: label })
-    const run = () => {
+    button.onclick = () => {
       feel.tick()
       if (name === 'rotation') return start()
       if (name === 'stay') { leaving = false; showMode() } else pick(name)
     }
     if (name === 'rotation') button.id = 'pauseRotation'
-    if (['garage', 'restart', 'again'].includes(name)) {
-      button.dataset.protect = ''
-      button.confirmHold = run
-    } else button.onclick = run
+    if (index === 0) button.className = 'primary'
     return button
   }))
 }
 const pick = (name, value) => link.send({ type: 'pick', do: name, value })
 let turned = 0
 const taptic = new Taptic(() => turned), feel = new Feel(navigator, taptic, app)
-if (!app) taptic.attach(document.querySelectorAll('.pad,.cap,.drift'))
+if (!app) taptic.attach(document.querySelectorAll('.pad,.drift'))
 const menu = new WheelMenu(el('pits'), { send: pick, tick: () => feel.tick(), turned: () => turned, view: new CarView(), pose: (view, final) => link.send({ type: final ? 'view' : 'state', view }) })
 function receive(packet) {
   if (packet.type === 'control') {
@@ -461,6 +457,12 @@ function recenter() {
 
 // ---- Touch ----------------------------------------------------------------
 const touches = new Map()
+let rear = false
+function setRear(on) {
+  rear = on
+  el('rearCap').setAttribute('aria-pressed', String(on))
+  el('rearCap').querySelector('span').textContent = on ? 'Forward' : 'Rear'
+}
 let serial = 0, sentAt = 0
 function down(name) {
   for (const touch of touches.values()) if (touch.node?.dataset.hold === name) return true
@@ -483,7 +485,7 @@ function send(urgent = false) {
   sentAt = now
   link.send({
     type: urgent ? 'edge' : 'state', n: serial++, t: now, at: keys ? now : captured, a: Math.round(angle() * 10) / 10,
-    s: down('left') - down('right'), g: +down('g'), b: +down('b'), h: +down('h'), l: +down('l'),
+    s: down('left') - down('right'), g: +down('g'), b: +down('b'), h: +down('h'), l: +rear,
   })
 }
 // Some sensors only fire when the driver moves.
@@ -495,8 +497,9 @@ function mark() {
 function release() {
   clearTimeout(pending)
   pending = null
-  for (const touch of touches.values()) { disarm(touch); touch.node?.classList.remove('held') }
+  for (const touch of touches.values()) touch.cap?.classList.remove('held')
   touches.clear()
+  if (rear) setRear(false)
   mark()
   link.send({ type: 'release', n: serial++ })
   feel.stop()
@@ -528,26 +531,13 @@ function press(touch, node) {
 }
 let tip = '', tipUntil = 0
 function hint(text) { tip = text; tipUntil = performance.now() + 1600 }
-function arm(touch, cap) {
-  if ([...touches.values()].some(other => other.cap === cap)) return
-  touch.cap = cap
-  cap.classList.add('arming')
-  touch.timer = setTimeout(() => {
-    if (document.hidden || !link.live || !cap.getClientRects().length) return disarm(touch)
-    cap.classList.remove('arming')
-    cap.classList.add('held')
-    touch.fired = true
-    if (cap.confirmHold) cap.confirmHold()
-    else tap(cap.dataset.tap)
-  }, 3000)
-}
-function disarm(touch) {
-  clearTimeout(touch.timer)
-  touch.cap?.classList.remove('arming', 'held')
-  touch.cap = null
-}
 function tap(name) {
   feel.tick()
+  if (name === 'rear' || (name === 'camera' && rear)) {
+    setRear(!rear)
+    send(true)
+    if (name === 'rear') return
+  }
   if (name === 'center') recenter()
   else if (name === 'pause' && mode === 'pause') pick('resume')
   else if (name === 'pause' && mode !== 'drive') pick('garage')
@@ -574,13 +564,6 @@ el('wheel').addEventListener('touchstart', event => {
 el('wheel').addEventListener('contextmenu', event => event.preventDefault())
 el('wheel').addEventListener('pointerdown', event => {
   if (setup.active || !active || !link.live || suspended || event.target.closest('#pauseRotation')) return
-  const protectedButton = event.target.closest('[data-protect]')
-  if (protectedButton) {
-    const touch = {}
-    touches.set(event.pointerId, touch)
-    arm(touch, protectedButton)
-    return
-  }
   if (choosing()) return
   const screen = event.target.closest('#display')
   const direct = event.target.closest(mode === 'drive' ? '[data-hold],[data-tap]' : '[data-tap]')
@@ -588,8 +571,10 @@ el('wheel').addEventListener('pointerdown', event => {
   const touch = { x: event.clientX, y: event.clientY, lastY: 0 }
   touches.set(event.pointerId, touch)
   if (node?.dataset.tap) {
-    if (node.id === 'pauseCap' && mode === 'pause') tap('pause')
-    else if (mode === 'drive' || node.id === 'pauseCap') arm(touch, node)
+    if ((mode === 'drive' || node.id === 'pauseCap') && !node.classList.contains('held')) {
+      touch.cap = node
+      node.classList.add('held')
+    }
   } else if (node) {
     press(touch, node)
   } else if (event.pointerType !== 'mouse') {
@@ -609,7 +594,8 @@ el('wheel').addEventListener('pointermove', event => {
   if (touch.cap) {
     const r = touch.cap.getBoundingClientRect()
     if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) {
-      disarm(touch)
+      touch.cap.classList.remove('held')
+      touch.cap = null
       const pedal = meant(event.clientX, event.clientY)
       if (pedal) press(touch, pedal)
       else touches.delete(event.pointerId)
@@ -624,7 +610,6 @@ el('wheel').addEventListener('pointermove', event => {
     const from = touch.node.parentNode
     const canSlide = !keys || from.classList.contains('steerKeys')
     if (canSlide && under && under !== touch.node && under.parentNode === from && within(under, event.clientX, event.clientY)) {
-      disarm(touch)
       press(touch, under)
     }
     return
@@ -639,8 +624,10 @@ function lift(event) {
   if (!touch) return
   touches.delete(event.pointerId)
   if (touch.cap) {
-    if (!touch.fired && event.type === 'pointerup') hint('Hold ' + touch.cap.textContent.trim() + ' for 3 seconds')
-    disarm(touch)
+    const cap = touch.cap
+    cap.classList.remove('held')
+    if (event.type === 'pointerup' && link.live && !suspended &&
+        cap.contains(document.elementFromPoint(event.clientX, event.clientY))) tap(cap.dataset.tap)
   }
   if (touch.node) {
     send(true)
@@ -652,6 +639,11 @@ function lift(event) {
   }
   if (event.type === 'pointerup') touch.button?.click()
 }
+// Keyboard and assistive technology clicks have no preceding pointer release.
+el('wheel').addEventListener('click', event => {
+  const cap = event.target.closest('[data-tap]')
+  if (cap && !event.detail && active && link.live && !suspended && (mode === 'drive' || cap.id === 'pauseCap')) tap(cap.dataset.tap)
+})
 window.addEventListener('pointerup', lift)
 window.addEventListener('pointercancel', lift)
 
@@ -668,16 +660,24 @@ function layout() {
   // A desktop window has no angle of its own to correct.
   if (keys) turned = innerWidth > innerHeight ? 0 : 90
   const upright = turned % 180 === 0
-  const w = upright ? innerWidth : innerHeight, h = upright ? innerHeight : innerWidth
+  const viewport = window.visualViewport
+  const width = Math.round(viewport?.width ?? innerWidth), height = Math.round(viewport?.height ?? innerHeight)
+  const w = upright ? width : height, h = upright ? height : width
   const style = getComputedStyle(probe)
   const insets = ['Top', 'Right', 'Bottom', 'Left'].map(side => parseFloat(style['padding' + side]) || 0)
   const [st, sr, sb, sl] = [0, 1, 2, 3].map(side => insets[(side + turned / 90) % 4])
-  // Everything is measured in the design's own pixels, 844 by 390.
-  const u = clamp(Math.min(h / 390, (w - sl - sr) / 760), .7, 1.7)
-  const edge = (inset, least) => Math.max(inset, least * u)
+  // In portrait lock the status bar lands beside one thumb. Some browser
+  // windows expose no safe inset there. Keep both grips equally far in.
+  const status = apple && !installed && !upright ? Math.min(60, w * .075) : 0
+  const margin = Math.max(sl, sr, status)
+  const u = Math.min((h - st - sb) / 360, h / 390, (w - 2 * margin) / 760, 1.7)
+  const edge = Math.max(margin, 24 * u)
+  const top = Math.max(st, 16 * u)
   const sizes = {
-    w, h, u, st: edge(st, 16), sr: edge(sr, 24), sb: edge(sb, 16), sl: edge(sl, 24),
-    body: edge(st, 16) + 44 * u, left: 140 * u, right: 140 * u,
+    x: Math.round((viewport?.offsetLeft ?? 0) + (width - w) / 2),
+    y: Math.round((viewport?.offsetTop ?? 0) + (height - h) / 2),
+    w, h, u, st: top, sr: edge, sb: Math.max(sb, 16 * u), sl: edge,
+    body: top + 44 * u, left: 140 * u, right: 140 * u,
   }
   for (const [name, value] of Object.entries(sizes)) el('face').style.setProperty('--' + name, value + 'px')
   el('face').style.setProperty('--turn', turned + 'deg')
@@ -685,11 +685,13 @@ function layout() {
 }
 for (const event of ['resize', 'orientationchange']) window.addEventListener(event, layout)
 screen.orientation?.addEventListener?.('change', layout)
+for (const event of ['resize', 'scroll']) window.visualViewport?.addEventListener(event, layout)
+document.addEventListener('fullscreenchange', layout)
 
 // ---- Every frame ----------------------------------------------------------
 for (let i = 0; i < 15; i++) el('lights').append(document.createElement('i'))
 const lamps = [...el('lights').children], line = el('line'), lineText = line.querySelector('span')
-let before = 0
+let before = 0, drawnAngle
 function frame(now) {
   requestAnimationFrame(frame)
   link.check(now)
@@ -720,6 +722,14 @@ function frame(now) {
   const driving = link.live && !suspended && !document.hidden && mode === 'drive'
   feel.road(driving ? { ...target, pace: Math.abs(target.speed) * 3.6 / (car.spec?.topSpeedKph ?? Infinity) } : {}, now)
   if (carplay.playing && link.live) carplay.position += dt
+  liveWheel.toggleAttribute('hidden', !car.spec)
+  if (car.spec && carplay.app === 'dash') {
+    const turn = Math.round(keys ? 60 * (down('left') - down('right')) : angle())
+    if (turn !== drawnAngle) {
+      liveWheel.style.transform = 'rotate(' + -turn + 'deg)'
+      drawnAngle = turn
+    }
+  }
   panel.update(car, track, now, paint)
   const lost = !link.live || suspended
   coach.hidden = !lost
@@ -737,7 +747,7 @@ function frame(now) {
 
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) return release()
-  if (started) stayAwake()
+  if (started) { layout(); stayAwake() }
   // Timers stopped while the phone slept, so look again right away.
   if (link.live ? performance.now() - link.heard > 3000 : link.state === 'searching') link.connect()
 })

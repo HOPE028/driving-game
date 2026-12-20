@@ -69,13 +69,13 @@ The garage and multiplayer lobby play an original jazz loop. If your browser blo
 **Use your phone as a steering wheel.** Velocity runs on a computer, and a phone or tablet becomes its wheel.
 
 1. Scan the garage QR code or open the [phone wheel](https://hope028.github.io/driving-game/steering.html) and type the six digits. **Add steering wheel** opens another code if the card closes. **Continue with desktop controls** works offline.
-2. Tap **Start with rotation** and allow motion. Hold the phone sideways with the screen upright, within 20° of vertical. Hold steady, turn comfortably left and return to center, then repeat to the right. Try Brake, Drift and Gas, then save.
+2. Tap **Start with rotation** and allow motion. Hold the phone sideways with the screen upright, within 20° of vertical. Hold steady. Follow the arrow until you reach at least 30°, then straighten the wheel. Repeat on the other side. Try Brake, Drift and Gas, then turn the phone to preview your steering percentage before saving.
 3. Choose map detail and a mode. Drag the car to orbit on both screens, pinch to zoom and double-tap to reset. Use the arrows to change cars. Swipe track cards or tap their arrows. Confirm the summary or enter the lobby.
-4. Rotate the phone to steer. **Brake** stays on the left and **Gas** on the right, even with backup arrows. Both pedals, **Drift** and **Rear** respond immediately. The gearbox shifts automatically. Hold **Pause**, **Camera**, **Recenter**, **Restart** or **Back to garage** for three seconds. Release early or slide off to cancel. **Resume** takes one tap. Multiplayer keeps running while you confirm leaving.
+4. Rotate the phone to steer. **Brake** stays on the left and **Gas** on the right, even with backup arrows. Both pedals and **Drift** respond immediately. Tap **Rear** to look back and **Forward** to return. The gearbox shifts automatically. Tap **Pause**, **Camera**, **Recenter**, **Resume**, **Restart** or **Back to garage** once. Slide off a wheel button to cancel. Multiplayer keeps running while you confirm leaving.
 
 While the phone drives, keyboard and controller inputs stay out of the way. Press **F8** or choose **Use desktop controls** from pause. Tap **Start with rotation** on the phone to take control again.
 
-The phone remembers wheel settings locally and checks neutral on each new session. Use **Wheel settings** to adjust full lock, dead zone and feedback or recalibrate. Repeated steering patterns can trigger a suggestion back in the garage. Choose **Apply** or **Keep**. **Undo** restores the previous settings. No raw motion history is saved.
+The phone remembers wheel settings locally and checks neutral on each new session. In **Wheel settings**, lower **Full turn** for faster steering or raise **Ignore up to** to filter small movements near center. You can also change feedback or tap **Recalibrate** to repeat the tutorial. Repeated steering patterns can trigger a suggestion back in the garage. Choose **Apply** or **Keep**. **Undo** restores the previous settings. No raw motion history is saved.
 
 The middle screen shows gear, speed, lap time, position, tire temperatures and damage. It also has Spootify, Maps and Car. Songs play on the computer.
 
@@ -103,7 +103,7 @@ iOS plays no knocks in Low Power Mode. For vibration in silent mode, choose **Al
 
 Your phone reconnects by itself next time. If it drops out, the pedals release after a quarter of a second. Time trials, Drift and AI races pause after one second. Multiplayer races keep running. Choose **Forget phone** on the card to remove it. Rotation needs HTTPS and motion access. If the sensor is unavailable, choose **Retry rotation** or explicitly select backup arrows for that session. From the garage or pause screen, **Enable rotation** returns to motion steering without pairing again.
 
-**Look behind.** Hold V, R3 or the **Rear** button. Chase and High chase show the front of your car and the road behind it. Cockpit and Hood give you a clear view straight back. Release to return to your previous view, including any angle you chose with Z.
+**Look behind.** Hold V, R3 or the desktop **Rear** button. Chase and High chase show the front of your car and the road behind it. Cockpit and Hood give you a clear view straight back. Release to return to your previous view, including any angle you chose with Z.
 
 **Look around.** Hold Z and move the mouse or use the arrow keys. Release to ease back to your driving view. To keep looking around hands-free, choose **Driving settings → Display → Look around → Toggle**. Press Z once to look around and again to return. The game remembers this choice.
 

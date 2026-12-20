@@ -1,0 +1,5 @@
+/* Shared by the garage and the phone controller. */
+:root{color-scheme:dark;--red:#ff323d;--muted:#b8c2cf;font-family:"Helvetica Neue",Arial,sans-serif;color:#f7f9fc;background:#0a0e14;font-synthesis:weight}
+.brand{display:flex;align-items:center;font:1000 clamp(24px,2.35vw,48px)/.87 "Arial Black","Helvetica Neue",sans-serif;letter-spacing:-.065em;transform:skew(-15deg) scaleX(1.14);transform-origin:left}
+.brand i,.lap i{display:block;background:var(--red);width:.248em;height:.76em;margin-right:.58em;box-shadow:.35em 0 var(--red);transform:skew(-5deg)}
+.primary{border-radius:3px;background:linear-gradient(110deg,#fb2837,#f1212f);text-transform:uppercase;font-weight:800;font-style:italic;letter-spacing:.065em;box-shadow:0 7px 36px #ea0a231d}

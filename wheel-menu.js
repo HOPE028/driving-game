@@ -47,7 +47,7 @@ export class WheelMenu {
     this.code = ''
     this.maps = new Map()
     root.innerHTML = `
-      <div class="pBrand brand">VELOCITY</div>
+      <div class="pBrand brand"><i></i>VELOCITY</div>
       <div class="pTools"><button id="editWheel">Wheel settings</button><button id="undoWheel" hidden>Undo</button></div>
       <nav class="pRail" aria-label="Race setup"></nav>
       <div class="pStage">
@@ -91,8 +91,8 @@ export class WheelMenu {
         </footer>
         <p class="pNote" role="status"></p>
       </div>
-      <button class="pLeave" data-protect>Leave lobby</button>
-      <button class="pGo"><span></span>${icon('<path d="M9 4l10 8-10 8z"/>')}</button>`
+      <button class="pLeave">Leave lobby</button>
+      <button class="pGo primary"><span></span>${icon('<path d="M9 4l10 8-10 8z"/>')}</button>`
     const all = selector => [...root.querySelectorAll(selector)]
     this.pages = all('[data-page]')
     this.labels = all('[data-p]')
@@ -101,12 +101,6 @@ export class WheelMenu {
     this.parts = { detail: one('.pDetail'), rail: one('.pRail'), card: one('.pCard'), note: one('.pNote'), go: one('.pGo'), leave: one('.pLeave'), map: one('.pMap'), dot: one('.pDot'), drivers: one('.pDrivers'), enter: one('.pEnter'), room: one('.pRoom'), code: one('.pCode') }
     root.addEventListener('click', event => this.click(event))
     root.addEventListener('contextmenu', event => event.preventDefault())
-    this.parts.leave.confirmHold = () => {
-      if (!this.room) return
-      this.pick('leave')
-      this.step = 'mode'
-      this.render()
-    }
     this.serial = 0
     this.swipes()
   }
@@ -197,10 +191,15 @@ export class WheelMenu {
   }
   click(event) {
     const button = event.target.closest('button')
-    if (!button || button.disabled || !this.menu || button.matches('[data-protect],.pTools button')) return
+    if (!button || button.disabled || !this.menu || button.matches('.pTools button')) return
     const { kind, step, browse, paint, set, laps, key } = button.dataset
     this.tick()
-    if (kind) this.choose(kind)
+    if (button === this.parts.leave) {
+      if (!this.room) return
+      this.pick('leave')
+      this.step = 'mode'
+      this.render()
+    } else if (kind) this.choose(kind)
     else if (step) this.open(step)
     else if (browse) this.browse(Number(browse))
     else if (button === this.parts.go) this.forward()
@@ -382,17 +381,15 @@ export class WheelMenu {
   drawActions() {
     const { parts, menu, room, kind, step, live } = this, { go, note, leave } = parts
     const waiting = !!this.sent || !!menu?.going
-    let label = 'Next', ready = !!menu && live, tone = ''
-    if (step === 'race') [label, tone] = [waiting ? 'Loading' : kind === 'ai' ? 'Start race' : 'Drive', 'start']
+    let label = 'Next', ready = !!menu && live
+    if (step === 'race') label = waiting ? 'Loading' : kind === 'ai' ? 'Start race' : 'Drive'
     else if (step === 'lobby') {
-      tone = 'start'
       if (room) [label, ready] = ['Start race', ready && !!room.start]
       else if (kind === 'create') label = waiting ? 'Creating' : 'Create lobby'
       else [label, ready] = [waiting ? 'Joining' : 'Join', ready && this.code.length === 6]
     }
     const last = step === 'race' || step === 'lobby'
     go.firstElementChild.textContent = label
-    go.className = 'pGo ' + tone
     go.disabled = !ready || last && waiting && !room
     go.hidden = !!room && !room.host
     leave.hidden = !room

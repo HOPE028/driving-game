@@ -1,4 +1,4 @@
-:root{color-scheme:dark;--red:#ff323d;--side:5.25vw;--gutter:5vh;--muted:#b8c2cf;font-family:"Helvetica Neue",Arial,sans-serif;color:#f7f9fc;background:#0a0e14;font-synthesis:weight}
+:root{--side:5.25vw;--gutter:5vh}
 *{box-sizing:border-box}
 body{margin:0;height:100dvh;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:none}
 svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;width:22px;height:22px;flex:none}
@@ -52,8 +52,6 @@ main button,main select,main nav{pointer-events:auto}
 header,footer{display:flex;align-items:center;position:absolute;left:var(--side);right:var(--side)}
 header{top:var(--gutter)}
 .identity{display:flex;align-items:center}
-.brand{display:flex;align-items:center;font:1000 clamp(24px,2.35vw,48px)/.87 "Arial Black","Helvetica Neue",sans-serif;letter-spacing:-.065em;transform:skew(-15deg) scaleX(1.14);transform-origin:left}
-.brand i,.lap i{display:block;background:var(--red);width:.248em;height:.76em;margin-right:.58em;box-shadow:.35em 0 var(--red);transform:skew(-5deg)}
 .divider{width:1px;height:23px;background:#ffffff45;margin:0 24px 0 clamp(36px,3.55vw,78px)}
 .small,.eyebrow,.lap,.record,.indicators,.telemetry{font-size:clamp(11px,.87vw,15px);font-weight:600;text-transform:uppercase;letter-spacing:.15em}
 .mode{color:#d0d5dc}
@@ -119,7 +117,7 @@ footer{bottom:calc(var(--gutter)*1.15);border-top:1px solid #ffffff36;padding-to
 #weather svg{color:#ffca57;width:20px}
 #weather.wet svg{color:#acdcff}
 .flex{flex:1}
-.primary{border-radius:3px;background:linear-gradient(110deg,#fb2837,#f1212f);height:clamp(56px,7.8vh,94px);min-width:clamp(198px,18vw,356px);gap:1.25em;text-transform:uppercase;font-weight:800;font-style:italic;font-size:clamp(19px,1.53vw,34px);letter-spacing:.065em;box-shadow:0 7px 36px #ea0a231d}
+.primary{height:clamp(56px,7.8vh,94px);min-width:clamp(198px,18vw,356px);gap:1.25em;font-size:clamp(19px,1.53vw,34px)}
 .primary:hover{background:#ff3d45;box-shadow:0 5px 35px #ff172938}
 .primary svg{width:1.2em;height:1.2em;transform:skew(-10deg)}
 #hud{container:drive/size;--edge:clamp(20px,3.5vw,90px);--base:clamp(22px,5vh,78px);text-shadow:0 1px 6px #071423a8;background:linear-gradient(#07142177,transparent 21%,transparent 72%,#060a128c)}

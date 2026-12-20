@@ -65,7 +65,10 @@ function TestScreen({ open }) {
   }, [waiting])
   return (
     <View style={look.message}>
-      <Text style={look.brand}>VELOCITY   /   WHEEL</Text>
+      <View style={look.brand}>
+        <View style={look.stripe} /><View style={look.stripe} />
+        <Text style={look.wordmark}>VELOCITY</Text>
+      </View>
       <Text style={look.title}>{waiting ? 'Hold still. Crash coming' : 'Feel it first'}</Text>
       <View style={look.samples}>
         {samples.map(item => (
@@ -133,18 +136,20 @@ export default function App() {
 }
 
 const look = StyleSheet.create({
-  page: { flex: 1, backgroundColor: '#0b1320' },
+  page: { flex: 1, backgroundColor: '#0a0e14' },
   message: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 12 },
-  brand: { color: '#ff586b', fontSize: 12, fontWeight: '800', letterSpacing: 2, marginBottom: 5 },
+  brand: { flexDirection: 'row', alignItems: 'center', gap: 3, transform: [{ skewX: '-15deg' }], marginBottom: 10 },
+  stripe: { width: 5, height: 16, backgroundColor: '#ff323d' },
+  wordmark: { color: '#f7f9fc', marginLeft: 5, fontSize: 22, fontWeight: '900', letterSpacing: -1 },
   title: { color: '#fff', fontSize: 22, fontWeight: '700' },
   text: { color: '#cfd7e4', fontSize: 16, lineHeight: 23, marginTop: 10, maxWidth: 420, textAlign: 'center' },
-  button: { marginTop: 22, minHeight: 48, paddingHorizontal: 26, borderRadius: 24, backgroundColor: '#fff', justifyContent: 'center' },
+  button: { marginTop: 22, minHeight: 48, paddingHorizontal: 26, borderRadius: 3, backgroundColor: '#f7f9fc', justifyContent: 'center' },
   samples: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginTop: 12, maxWidth: 540 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 10 },
-  sample: { minHeight: 44, minWidth: 160, paddingHorizontal: 16, borderRadius: 7, backgroundColor: '#1c2b41', alignItems: 'center', justifyContent: 'center' },
+  sample: { minHeight: 44, minWidth: 160, paddingHorizontal: 16, borderRadius: 5, backgroundColor: '#101928', borderWidth: 1, borderColor: '#ffffff38', alignItems: 'center', justifyContent: 'center' },
   pressed: { backgroundColor: '#33405a' },
   sampleLabel: { color: '#fff', fontSize: 16, fontWeight: '600' },
-  open: { marginTop: 0, minHeight: 48, borderRadius: 7, backgroundColor: '#cf1330' },
-  openLabel: { color: '#fff' },
+  open: { marginTop: 0, minHeight: 48, backgroundColor: '#f1212f' },
+  openLabel: { color: '#fff', fontWeight: '800', fontStyle: 'italic', textTransform: 'uppercase', letterSpacing: 1 },
   label: { color: '#05070a', fontSize: 16, fontWeight: '700' },
 })

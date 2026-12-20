@@ -350,7 +350,7 @@ On that seven-layout build, four cycles through every layout, driving in a wet c
 
 ### Protocol v3
 
-[Reproduction steps](WHEEL.md#verification) use two Chrome contexts and synthetic motion. On one Mac, median arrival-to-game-read times were 9.9 ms direct and 17.4 ms with an isolated local relay. The 95th percentiles were 16.1 and 32.4 ms respectively. These figures exclude time before receipt and display scanout. Both routes passed calibration, orbit, pinch, reset, car selection, simultaneous pedals, hold protection and desktop handover. The direct test also covered blur and reconnection.
+[Reproduction steps](WHEEL.md#verification) use two Chrome contexts and synthetic motion. On one Mac, median arrival-to-game-read times were 9.9 ms direct and 17.4 ms with an isolated local relay. The 95th percentiles were 16.1 and 32.4 ms respectively. These figures exclude time before receipt and display scanout. Both routes passed calibration, orbit, pinch, reset, car selection, simultaneous pedals, the original hold protection and desktop handover. The current wheel uses single taps and tests cancellation on slide-off. The direct test also covered blur and reconnection.
 
 At 1 Hz with 40 ms transit time and one in three updates lost, the 5° prediction cap and neutral guard gave 4.33° RMS error against 7.64° uncorrected. The revised test allows up to 58% of uncorrected error. The previous 50% limit required leading farther or guessing across neutral.
 
