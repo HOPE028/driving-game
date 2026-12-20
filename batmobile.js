@@ -1,8 +1,9 @@
-// Ander Artola's supplied GLB, preserved byte-for-byte. See CREDITS.md.
+// Ander Artola's model with smaller textures. See CREDITS.md.
 // The file's front is +Z, left is +X. Scale the 1.3-unit front tire
 // to 663 mm and center the axles at the origin.
 import * as T from 'three'
 import {mergeGeometries} from './vendor/utils/BufferGeometryUtils.js'
+import {padded} from './driver-cabin.js'
 import {fitCockpit} from './batmobile-cabin.js'
 
 const frame=new T.Matrix4().makeScale(.51,.51,.51).setPosition(0,.62725,-.0754)
@@ -41,9 +42,15 @@ function armor(model){
     panels.push(new T.BoxGeometry(.055,.047,1.63,3,3,36).translate(side*.905,.313,.015),
       new T.BoxGeometry(.072,.039,.38,3,4,9).rotateY(-side*1.18).translate(side*.768,.267,2.089),
       new T.BoxGeometry(.066,.045,.41,3,4,9).rotateY(side*.77).translate(side*.793,.478,-2.149))
-    pods.push(new T.BoxGeometry(.212,.096,.138,8,5,5).translate(side*.948,.949,.427),
-      new T.BoxGeometry(.21,.024,.052).rotateZ(side*.34).translate(side*.828,.9,.427))
-    glass.push(new T.PlaneGeometry(.181,.072).rotateY(Math.PI-side*.07).translate(side*.947,.949,.355))
+    pods.push(padded(.212,.096,.138,.024).translate(side*.948,.949,.427),
+      padded(.21,.024,.052,.01).rotateZ(side*.34).translate(side*.828,.9,.427))
+    // Crop opposite sides of the shared rear camera, with the nozzle
+    // just inside each inner edge and a clear view down the road.
+    const pane=new T.PlaneGeometry(.181,.072)
+    const uv=pane.attributes.uv
+    for(let i=0;i<uv.count;i++)
+      uv.setXY(i,.5+side*.18+(.5-uv.getX(i))*.64,.12+.53*uv.getY(i))
+    glass.push(pane.rotateY(Math.PI-side*.07).translate(side*.947,.949,.355))
   }
   add(model,'Body_Paint',mergeGeometries(panels),new T.MeshStandardMaterial({name:'Paint'}))
   add(model,'Body_Pods',mergeGeometries(pods),new T.MeshStandardMaterial({color:0x171a21,metalness:.6}))

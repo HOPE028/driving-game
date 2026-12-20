@@ -216,26 +216,30 @@ export const CARS = [
     steeringLock: .50, steeringRatio: 4.2, looseCornering: 9.8,
   },
   {
-    id: 'batmobile', model: './models/batmobile.glb', rig: 'batmobile', preview: 'previews/batmobile.svg',
+    id: 'batmobile', model: './models/batmobile-gt.glb', rig: 'batmobile', maxRenderPixels: 2560 * 1440,
     name: 'The Batmobile', displayName: 'Batmobile', chassis: 'Rocket GT', year: 2022,
-    drivetrain: 'RWD', engine: '5.2L supercharged V8', transmission: 'sequential',
-    eye: [-.325, 1.059, .23], cockpitPitch: -.142, exhausts: [[.004, .787, -2.55]],
+    drivetrain: 'RWD', engine: '7.4L big-block V8', transmission: 'AT',
+    eye: [-.325, 1.059, .278], cockpitPitch: -.177, exhausts: [[.004, .787, -2.55]],
     length: 4.92, width: 2.19, height: 1.25, wheelbase: 2.817, trackWidth: 1.78,
     massKg: 1400, frontWeight: .47, cgHeight: .37, yawInertia: 2400,
-    horsepower: 1180, powerRpm: 8100, torqueNm: 1110, torqueRpm: [4100, 6500],
-    redline: 8900, idleRpm: 1050, launchRpm: 4400,
-    gearRatios: [3.50, 2.60, 2.07, 1.72, 1.47, 1.28, 1.13, .96],
-    reverseRatio: 3.56, finalDrive: 3.20, frontDriveRange: [0, 0],
-    wheelRadius: .381, frontWheelRadius: .3315, shiftSeconds: .054,
+    horsepower: 650, powerRpm: 6100, torqueNm: 820, torqueRpm: [3200, 4800],
+    redline: 6500, idleRpm: 850, launchRpm: 3300,
+    gearRatios: [2.97, 1.95, 1.34, 1],
+    reverseRatio: 3.15, finalDrive: 3.50, frontDriveRange: [0, 0],
+    wheelRadius: .381, frontWheelRadius: .3315, shiftSeconds: .16,
     drivetrainEfficiency: .9, engineBrakeNm: 98, syncInertia: .035,
-    topSpeedKph: 338, dragCoefficient: .66, frontalArea: 1.91, downforceCoefficient: 3.85,
+    topSpeedKph: 250, dragCoefficient: .66, frontalArea: 1.91, downforceCoefficient: 3.85,
     aeroRelief: .18, dragRelief: .12, slicks: true,
     tireMu: 1.57, brakeMu: 1.67, brakeForceG: 4.45, brakeBias: .57,
     steeringLock: .52, steeringRatio: 5.5, looseCornering: 10,
-    rocket: { spool: 2, seconds: 4, recharge: 8, thrust: 28000, limitKph: 405 },
+    rocket: { spool: 2, seconds: 4, recharge: 8, thrust: 28000, limitKph: 400 },
   },
 ]
 
 // Save files and paint packets use the original catalog indices. Keep the
 // order shown in both pickers independent of those persistent indices.
-export const garageCars = [CARS.find(car => car.id === 'f1'), ...CARS.filter(car => car.id !== 'f1')]
+const featured = ['f1', 'batmobile']
+export const garageCars = [
+  ...featured.map(id => CARS.find(car => car.id === id)),
+  ...CARS.filter(car => !featured.includes(car.id)),
+]

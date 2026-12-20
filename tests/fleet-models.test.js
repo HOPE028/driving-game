@@ -72,7 +72,7 @@ for (const [id, [author, license, sources]] of Object.entries(notices)) {
 // both the exact downloads and the public notices that travel with them.
 for (const [id, author, title, hash] of [
   ['batmobile', 'Ander Artola', 'The Batmobile from The Batman movie',
-    'f10a2002afd615c0545b7309c7c1568366224392a6cb864b2f332fabcf1a7083'],
+    'ece747489a870df8c5b20c423873fc53a62bba12089bc1f295a15e214a256aef'],
   ['sti', 'iammoney45', '2006 Subaru Impreza WRX STI',
     '8b251847b4c42cd16b12014a3a7425edc6bbf93853fb7b94afbb8f5dd59ea9f1'],
   ['raptor', 'Samantha Smith', 'Ford Raptor 2017',
@@ -98,3 +98,30 @@ for (const [id, author, title, hash] of [
     }
   })
 }
+
+test('Batmobile keeps its geometry and stays within the Max texture budget', () => {
+  const spec = CARS.find(car => car.id === 'batmobile')
+  const file = readFileSync(new URL('../' + spec.model, import.meta.url))
+  assert.ok(file.length < 5 * 1024 * 1024)
+  const end = 20 + file.readUInt32LE(12)
+  const gltf = JSON.parse(file.toString('utf8', 20, end))
+  const bin = file.subarray(end + 8)
+  assert.equal(gltf.asset.extras.sourceSHA256, 'f10a2002afd615c0545b7309c7c1568366224392a6cb864b2f332fabcf1a7083')
+  assert.equal(createHash('sha256').update(bin.subarray(0, gltf.bufferViews[4].byteOffset)).digest('hex'),
+    '060e615fd865a680231fbc30de43f904fdcbc8e4872eb4625e728a210301e2a1')
+  let pixels = 0
+  assert.equal(gltf.images.length, 48)
+  for (const image of gltf.images) {
+    assert.equal(image.mimeType, 'image/jpeg')
+    const {byteOffset, byteLength} = gltf.bufferViews[image.bufferView]
+    const jpeg = bin.subarray(byteOffset, byteOffset + byteLength)
+    // Baseline JPEG Start Of Frame encodes height and width as big-endian words.
+    const frame = jpeg.indexOf(Buffer.from([0xff, 0xc0]))
+    assert.ok(frame > 0)
+    const side = jpeg.readUInt16BE(frame + 5)
+    assert.ok([128, 256, 512].includes(side))
+    assert.equal(jpeg.readUInt16BE(frame + 7), side)
+    pixels += side * side
+  }
+  assert.ok(pixels * 4 * 4 / 3 < 40 * 1024 * 1024)
+})

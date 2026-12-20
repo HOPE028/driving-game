@@ -17,8 +17,8 @@ export function setMapDetail(prefs,detail){
 // Supersample on standard screens and take advantage of Retina density.
 // Keep a 4K ceiling for the multisample buffers and a per-axis limit for
 // extreme aspect ratios. Only the extra samples are elastic on a 1× screen.
-export function maxResolution(width,height,dpr,limit){
-  const ceiling=Math.min(Math.sqrt(3840*2160/(width*height)),limit/Math.max(width,height))
+export function maxResolution(width,height,dpr,limit,pixelLimit=3840*2160){
+  const ceiling=Math.min(Math.sqrt(pixelLimit/(width*height)),limit/Math.max(width,height))
   const ratio=Math.min(ceiling,Math.max(1.5,Math.min(dpr,2.5)))
   const floor=Math.min(1,Math.max(1.25/ratio,.84))
   return {ratio,floor}

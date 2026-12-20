@@ -54,7 +54,7 @@ export class Stage {
     let scene
     if (id === 'batmobile') {
       const { phoneBatmobile } = await import('./batmobile-phone.js')
-      scene = await phoneBatmobile('./models/batmobile.glb')
+      scene = await phoneBatmobile('./models/batmobile-gt.glb')
     } else {
       scene = (await this.loader.loadAsync('./models/phone/' + id + '.glb')).scene
     }

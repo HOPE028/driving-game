@@ -49,7 +49,7 @@ assets/
 !/models/raptor.glb
 !/models/180sx.glb
 !/models/f1.glb
-!/models/batmobile.glb
+!/models/batmobile-gt.glb
 !/models/phone/*.glb
 # Early standalone exterior study, unused in this version
 /model/build.py

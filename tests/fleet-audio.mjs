@@ -22,7 +22,7 @@ export async function fleetAudioTest(page) {
       engine.update(car, 1, cockpit)
       // The very first update has no elapsed time to build boost.
       if (i && (engine.boost > 0) !== spec.engine.includes('turbo')) throw Error('Wrong boost on ' + spec.id)
-      const cylinders = spec.engine.includes('V12') ? 12 : /I4|flat-four/.test(spec.engine) ? 4 : 6
+      const cylinders = spec.engine.includes('V12') ? 12 : spec.engine.includes('V8') ? 8 : /I4|flat-four/.test(spec.engine) ? 4 : 6
       const hz = car.rpm * cylinders / 120
       notes.push({ id: spec.id, cockpit, hz })
     }
@@ -56,6 +56,10 @@ export async function fleetAudioTest(page) {
         peak = Math.max(peak, Math.abs(x))
       }
       const rmsDb = db(Math.sqrt(energy / samples.length))
+      if (id === 'batmobile') {
+        const growl = Math.max(tone(hz / 4), tone(hz * .375), tone(hz / 2))
+        if (growl < tone(hz)) throw Error('V8 lost its low bank rhythm at ' + hz + ' Hz')
+      }
       const prominenceDb = db(tone(hz) / Math.max(tone(hz - 22), tone(hz + 22)))
       if (!(peak <= .861 && prominenceDb > 8 && rmsDb > -24)) throw Error(id + ' bad mix at ' + hz + ' Hz')
       if (i % 2 && rmsDb < notes[i - 1].rmsDb + 2) throw Error(id + ' lost top-end level')

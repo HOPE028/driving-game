@@ -65,14 +65,13 @@ writeFileSync(join(output, '_headers'), headers, {flag:'wx'})
 for (const name of allowed) {
   const input = source(name), target = join(output, name)
   mkdirSync(dirname(target), {recursive:true})
-  if (name === 'models/raptor.glb' || name === 'models/batmobile.glb') {
-    const base = name.slice(0, -4)
+  if (name === 'models/raptor.glb') {
     // Reassembled by the Worker at the original GLB URL.
     const bytes = readFileSync(input), split = 20 * MiB
     if (bytes.length <= split || bytes.length > split + 25 * MiB)
-      throw Error('Check the asset split for ' + name)
-    writeFileSync(join(output, base + '.part1'), bytes.subarray(0, split), {flag:'wx'})
-    writeFileSync(join(output, base + '.part2'), bytes.subarray(split), {flag:'wx'})
+      throw Error('Check the Raptor asset split')
+    writeFileSync(join(output, 'models/raptor.part1'), bytes.subarray(0, split), {flag:'wx'})
+    writeFileSync(join(output, 'models/raptor.part2'), bytes.subarray(split), {flag:'wx'})
   } else {
     if (statSync(input).size > 25 * MiB) throw Error('Oversized static asset: ' + name)
     copyFileSync(input, target, constants.COPYFILE_EXCL)

@@ -268,7 +268,7 @@ function resize(){
   const full=active&&world.track.mapDetail==='max'&&prefs.graphics==='max'
   const limit=renderer.capabilities.maxTextureSize
   const budget=mode==='garage'?3500000:economy?1440000:2170000
-  const ratio=full?maxResolution(innerWidth,innerHeight,devicePixelRatio,limit).ratio:
+  const ratio=full?maxResolution(innerWidth,innerHeight,devicePixelRatio,limit,game.car.spec.maxRenderPixels).ratio:
     Math.min(devicePixelRatio,1.8,Math.sqrt(budget/(innerWidth*innerHeight)),limit/Math.max(innerWidth,innerHeight))
   const auto=active&&prefs.automaticPerformance
   const quality=auto?automaticSize(innerWidth,innerHeight,devicePixelRatio,limit,economy,pacing.level,pacing.boost):null
@@ -907,9 +907,13 @@ function action(name,event){
   }
   const c=game.car
   if(name==='rocket'){
-    if(!c.spec.rocket||c.rocketSpool||c.rocketBurn)return
+    if(!c.spec.rocket)return
+    if(c.rocketSpool||c.rocketBurn){
+      c.cancelRocket()
+      return notify('Rocket off')
+    }
     if(game.trial.countdown>0)return notify('Rocket ready at GO')
-    if(c.fireRocket())notify('Turbine starting · thrust in 2 s',2)
+    if(c.fireRocket())notify('Thrust in 2 s · '+(phone.owned?'Tap Stop':'Press Left Shift again')+' to cancel',2)
     else if(!c.rocketCooldown)notify('Release the brakes and face forward')
     return
   }

@@ -16,9 +16,9 @@ Hikari City traffic reuses the existing exterior copies of the GT-R NISMO, Silvi
 
 ## Batmobile
 
-[The Batmobile from The Batman movie](https://sketchfab.com/3d-models/the-batmobile-from-the-batman-movie-3a34bc5a098742de981a732d7f310c42) by [Ander Artola](https://sketchfab.com/artola3d) on Sketchfab. The supplied GLB identifies [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) in its embedded credit. The file is preserved unchanged in `models/batmobile.glb`. This credit covers the model. No rights to underlying franchise designs or trademarks are claimed and no endorsement is implied.
+[The Batmobile from The Batman movie](https://sketchfab.com/3d-models/the-batmobile-from-the-batman-movie-3a34bc5a098742de981a732d7f310c42) by [Ander Artola](https://sketchfab.com/artola3d) on Sketchfab. The supplied GLB identifies [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) in its embedded credit. The original GLB is preserved in commit `524643e` as `models/batmobile.glb`. [The packer](model/pack-batmobile.mjs) verifies its SHA-256, keeps the geometry unchanged and resizes its textures to 128–512 pixels for `models/batmobile-gt.glb`. This credit covers the model. No rights to underlying franchise designs or trademarks are claimed and no endorsement is implied.
 
-Velocity scales and rigs the car at runtime and adds finishes, mirrors, lights, damage, a driver’s cockpit and a fictional jet system. The phone reads the geometry from the beginning of that same GLB and applies simplified materials. The garage also uses an SVG illustration. The V8 and turbine sounds are synthesized in the browser. No film audio ships with the game.
+Velocity scales and rigs the car at runtime and adds finishes, mirrors, lights, damage, a driver’s cockpit and a fictional jet system. The phone reads the geometry from the beginning of that same GLB and applies simplified materials. The desktop and phone pictures show the optimized model rendered with the game’s studio lighting. The V8 and turbine sounds are synthesized in the browser. No film audio ships with the game.
 
 ## Supplied GT-R
 

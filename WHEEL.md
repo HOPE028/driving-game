@@ -43,7 +43,7 @@ Use reliable `pick` with `do` and optional `value` for the choices in `menuActio
 
 During a local pause, the computer includes `settings` with a pause ID and current values in `menu`. Send a reliable `pick` with `do: "setting"` and `value: [pauseId, name, value]`. Only accept [supported values](wheel-options.js) for the current pause. Changes take effect immediately. Persist wheel changes on receipt of `tuning`.
 
-For the Batmobile, replace Recenter with Rocket. Display `state.spool` when present for seconds to ignition. Otherwise `state.rocket` reports seconds of thrust as a positive value, seconds of cooldown as a negative value and zero when ready. The game owns the timers.
+For the Batmobile, replace Recenter with Rocket. Display `state.spool` when present for seconds to ignition. Otherwise `state.rocket` reports seconds of thrust as a positive value, seconds of cooldown as a negative value and zero when ready. During spin-up and firing, label the button Stop and send the same action on a second tap. Ignore taps during cooldown. The game owns the timers.
 
 Read `state.c` with `readCar` and `state.m` with `readMusic`. The game sends `hit.v` in m/s. Respect both `state.feel` and the local feedback switch. Apply [feedback rules](wheel-feel.js) only when supported. The iPhone bridge accepts only [known effects](phone-app/haptics.js) at finite strengths from 0 to 1. Steering never waits for feedback.
 

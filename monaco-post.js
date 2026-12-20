@@ -139,30 +139,33 @@ export function cityCamera(scene){
   screen.frustumCulled=false
   const size=new T.Vector2()
   const taps=[16,16,12,8,6]
-  let frame,ao,flare,halfFloat,automatic
+  let frame,ao,flare,halfFloat,compact
   function release(){
     if(!frame)return
     frame.dispose();ao.dispose();flare.dispose()
     frame=ao=flare=null
     uniforms.still.value=uniforms.depthMap.value=uniforms.contactMap.value=uniforms.glowMap.value=null
   }
-  function buffers(renderer){
+  function buffers(renderer,limited){
     const quality=scene.userData.quality
     const level=quality?.level??0
     const {x,y}=renderer.getDrawingBufferSize(size)
     const w=quality?.width??x,h=quality?.height??y
     uniforms.taps.value=taps[level]
-    if(frame&&frame.width===w&&frame.height===h&&automatic===!!quality)return
+    // Bound the peak when the showroom hands off to a Max drive. A
+    // texture-heavy car uses the compact buffers even at fixed resolution.
+    const lowMemory=limited||!!quality
+    if(frame&&frame.width===w&&frame.height===h&&compact===lowMemory)return
     release()
-    automatic=!!quality
+    compact=lowMemory
     const gl=renderer.getContext()
     halfFloat??=!!(renderer.extensions.has('EXT_color_buffer_float')&&
       gl.getInternalformatParameter(gl.RENDERBUFFER,gl.RGBA16F,gl.SAMPLES)?.includes(4))
     // Stay in one colour space when changing tiers. Reserve expensive
     // multisample HDR for the manual preset.
-    const hdr=!quality&&w*h<=4608000&&halfFloat
+    const hdr=!compact&&w*h<=4608000&&halfFloat
     const depthTexture=new T.DepthTexture(w,h)
-    const samples=Math.min(quality?(level>=3?0:2):w*h>4800000?2:4,renderer.capabilities.maxSamples)
+    const samples=Math.min(compact?(level>=3?0:2):w*h>4800000?2:4,renderer.capabilities.maxSamples)
     frame=new T.WebGLRenderTarget(w,h,{depthTexture,samples,
       ...(hdr?{type:T.HalfFloatType}:{colorSpace:T.SRGBColorSpace})})
     frame.isCityView=true
@@ -177,8 +180,8 @@ export function cityCamera(scene){
     uniforms.contactMap.value=ao.texture
     uniforms.glowMap.value=flare.texture
   }
-  function render(renderer,camera,scatter){
-    buffers(renderer)
+  function render(renderer,camera,scatter,limited=false){
+    buffers(renderer,limited)
     const p=camera.projectionMatrix.elements
     uniforms.lens.value.set(1/p[0],1/p[5],p[10],p[14])
     const saved=renderer.getRenderTarget()

@@ -37,8 +37,9 @@ function garage(extra = {}) {
 }
 
 test('the garage starts with F1 and preserves saved car indices', () => {
-  assert.equal(garageCars[0].id, 'f1')
-  assert.deepEqual(garageCars.slice(1), CARS.filter(car => car.id !== 'f1'))
+  assert.deepEqual(garageCars.slice(0, 2).map(car => car.id), ['f1', 'batmobile'])
+  assert.deepEqual(garageCars.slice(2), CARS.filter(car => !['f1', 'batmobile'].includes(car.id)))
+  assert.equal(CARS[9].id, 'batmobile')
   assert.equal(CARS[0].id, 'r35')
 })
 
@@ -155,7 +156,7 @@ test('lobby previews stay on the wheel until Apply, even when the roster updates
   assert.equal(wheel.step, 'lobby')
   assert.deepEqual(log, [])
   wheel.edit('car')
-  wheel.browse(-1)
+  wheel.browse(-2) // GT-R past Batmobile to F1
   wheel.draft.paints[CARS.findIndex(car => car.id === 'f1')] = 6
   lobby.drivers.push([1, 's13', 1])
   update()
@@ -211,7 +212,7 @@ test('guests can edit their own car only, and countdown or race entry discards t
     wheel.finishEdit(true)
     wheel.forward()
   }
-  assert.deepEqual(log, [['lobbyCar', ['r35', 0]]])
+  assert.deepEqual(log, [['lobbyCar', ['batmobile', 0]]])
 })
 
 test('returning from a race and leaving the lobby are separate commands', () => {
@@ -305,14 +306,15 @@ test('the phone dash shows the trip from rest and restores lap fields on return 
 })
 
 test('compressed phone copies keep their credit and paint material', () => {
-  for (const { id, model } of CARS.filter(car => car.rig !== 'batmobile')) {
+  for (const { id, model } of CARS) {
+    assert.ok(existsSync(new URL(`../previews/phone/${id}.webp`, import.meta.url)))
+    if (id === 'batmobile') continue // The original geometry prefix is checked in damage-fleet.mjs.
     const read = path => {
       const bytes = readFileSync(new URL('../' + path, import.meta.url))
       return JSON.parse(bytes.subarray(20, 20 + bytes.readUInt32LE(12)))
     }
     const path = `models/phone/${id}.glb`, copy = read(path), source = read(model)
     assert.ok(statSync(new URL('../' + path, import.meta.url)).size < 1.6e6, path)
-    assert.ok(existsSync(new URL(`../previews/phone/${id}.webp`, import.meta.url)))
     for (const key of ['author', 'license', 'source', 'title']) assert.equal(copy.asset.extras[key], source.asset.extras[key], `${id} ${key}`)
     assert.ok(copy.materials.some(material => material.name === 'Paint'), id + ' paint')
   }

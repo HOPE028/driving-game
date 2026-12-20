@@ -89,7 +89,7 @@ async function garage(game, phone, portrait) {
   if (!portrait) await game.click('#dismiss')
   await phone.tap('[data-kind=solo]')
   await phone.waitForSelector('.pCarView.live')
-  assert.equal(await game.textContent('#carNumber'), '01 / 09')
+  assert.equal(await game.textContent('#carNumber'), '01 / 10')
   assert.equal(await game.getAttribute('#carOptions button:first-child', 'data-car'), 'f1')
   const slot = '[data-slot=car]'
   const delta = (x, y) => portrait ? [-y, x] : [x, y]
@@ -114,6 +114,8 @@ async function garage(game, phone, portrait) {
   await game.waitForFunction(() => pose.zoom === 1 && pose.yaw === -2.36 && pose.elevation === .146)
   await phone.tap('[data-paint="2"]')
   await game.waitForFunction(() => wheel.owned && JSON.parse(localStorage.getItem('apex.prefs.2')).paints.f1 === 2)
+  await phone.tap('.pCar [data-browse="1"]')
+  await game.waitForFunction(() => pose.car === 'batmobile' && document.querySelector('#carNumber').textContent === '02 / 10')
   await phone.tap('.pCar [data-browse="1"]')
   await game.waitForFunction(() => pose.car === 'r35' && document.querySelector('#cars').value === '0')
   await phone.tap('.pGo')

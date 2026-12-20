@@ -143,15 +143,16 @@ let rocketStatus
 function showRocket(seconds, spool) {
   const status = spool ? 'Spin ' + spool : seconds
   if (rocketStatus === status) return
+  const active = !!spool || seconds > 0
   rocketStatus = status
   const cap = el('auxCap'), rocket = Number.isFinite(seconds)
   cap.dataset.tap = rocket ? 'rocket' : 'center'
   cap.querySelector('use').setAttribute('href', rocket ? '#wc-rocket' : '#wc-level')
-  cap.querySelector('span').textContent = !rocket ? 'Recenter' : spool ? status : seconds > 0 ? 'Firing ' + seconds :
+  cap.querySelector('span').textContent = !rocket ? 'Recenter' : active ? 'Stop ' + (spool || seconds) + 's' :
     seconds < 0 ? -seconds + ' s' : 'Rocket'
   cap.classList.toggle('firing', seconds > 0)
   cap.classList.toggle('cooling', seconds < 0)
-  cap.setAttribute('aria-label', rocket ? 'Rocket' : 'Recenter')
+  cap.setAttribute('aria-label', active ? 'Stop rocket' : rocket ? 'Rocket' : 'Recenter')
 }
 function receive(packet) {
   if (packet.type === 'control') {
@@ -569,7 +570,7 @@ function press(touch, node) {
 let tip = '', tipUntil = 0
 function hint(text) { tip = text; tipUntil = performance.now() + 1600 }
 function tap(name) {
-  if (name === 'rocket' && rocketStatus !== 0) return
+  if (name === 'rocket' && rocketStatus < 0) return
   feel.tick()
   if (name === 'rear' || (name === 'camera' && rear)) {
     setRear(!rear)

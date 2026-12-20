@@ -396,7 +396,6 @@ export class TimeTrial {
     // starting the damage cooldown for the next hit.
     this.onContact?.(localX,localZ,speed,material,slide)
     if(speed<=impactThreshold)return false
-    this.car.cancelRocket()
     const energy=Math.min(1,(speed-impactThreshold)/21)
     if(this.car.parts){
       this.car.parts.hit(this.car.spec,localX,localZ,energy,contact)

@@ -9,11 +9,11 @@ import {RenderPose} from '../motion.js'
 import {syncGround,tripBarrier} from '../impact-physics.js'
 
 const spec=CARS.find(c=>c.id==='r35')
-function broadside(id,speed,online=false){
-  const track=layoutFor(id),car=new Vehicle(spec),trial=new TimeTrial(car,track)
+function broadside(id,speed,online=false,model=spec){
+  const track=layoutFor(id),car=new Vehicle(model),trial=new TimeTrial(car,track)
   if(online)trial.reset(true,3,true)
   const p=track.sample(id==='drift'?15:45)
-  const side=p.right-spec.width/2-.34
+  const side=p.right-model.width/2-.34
   car.reset(p.x+p.nx*side,p.z+p.nz*side,p.yaw)
   trial.road=track.locate(car.x,car.z)
   trial.distance=trial.road.s
@@ -46,6 +46,25 @@ for(const id of [...tracks.map(t=>t.id),'drift']){
     assert.equal(ride.crashRoll,0)
   })
 }
+
+test('a wall hit can roll the Batmobile while its jet keeps running',()=>{
+  const bat=CARS.find(c=>c.id==='batmobile')
+  for(const burning of [false,true]){
+    const trial=broadside('monza',27,false,bat),{car}=trial
+    assert.ok(car.fireRocket())
+    if(burning)car.advanceRocket(bat.rocket.spool)
+    let flipped=false
+    for(let i=0;i<3/stepSize;i++){
+      trial.step({})
+      flipped ||= car.overturned
+      assert.ok(car.rocketSpool||car.rocketBurn)
+    }
+    assert.ok(flipped&&car.damage>0)
+    assert.ok(Math.abs(car.rocketBurn-(burning?1:3))<1e-6)
+    car.cancelRocket()
+    assert.equal(car.rocketCooldown,bat.rocket.recharge)
+  }
+})
 
 test('a complete roll retires the crash pose without rendering a backwards turn',()=>{
   const trial=broadside('tsukuba',31),{car}=trial,pose=new RenderPose(car)

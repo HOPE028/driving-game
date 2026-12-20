@@ -299,6 +299,15 @@ export class Vehicle {
     }
     // Clutch slip on launch and rev matching during a shift.
     const rpmRate = this.rpmPerMps(this.gear)
+    // Above the V8 governor a freewheel lets the jet outrun fourth gear.
+    // Keep the crank, tach and exhaust together without limiter chatter.
+    if (s.rocket && this.forwardSpeed * 3.6 > s.topSpeedKph) {
+      const free = mix(s.idleRpm, s.powerRpm, this.throttle)
+      this.rpm = follow(this.rpm, free, 6, dt)
+      this.limiterPhase = -1
+      this.syncMomentum = 0
+      return 0
+    }
     const road = Math.abs(this.forwardSpeed) * rpmRate
     // Let the engine bog under initial clutch load, then recover as the
     // shaft catches up. Keep the GT-R's boost-building launch control.
@@ -459,7 +468,7 @@ export class Vehicle {
   }
 
   // Only one phase runs at a time. Count simulation time so a slow frame
-  // cannot fire a delayed launch after a brake, impact or pause.
+  // cannot fire a delayed launch after braking or pausing.
   fireRocket() {
     const jet = this.spec.rocket
     if (!jet || this.rocketSpool || this.rocketBurn || this.rocketCooldown ||
@@ -518,13 +527,13 @@ export class Vehicle {
     const u = this.forwardSpeed = -this.vx * sin - this.vz * cos
     const v = -this.vx * cos + this.vz * sin
     this.speed = Math.hypot(u, v)
+    // Only driver input cuts a burst. Rebound and automatic crash braking
+    // must leave its clock, flame and sound running.
+    if ((this.rocketSpool || this.rocketBurn) && (brake || handbrake)) this.cancelRocket()
     if (this.parts) {
       this.parts.updateForces(this.speed)
       if (this.parts.disabled) throttle = handbrake = steer = 0
     }
-    if ((this.rocketSpool || this.rocketBurn) &&
-        (brake || handbrake || this.parts?.disabled || this.overturned || this.gear < 1 || u < -.5))
-      this.cancelRocket()
     const engineForce = this.drivetrain(dt, +throttle, +brake, +handbrake)
     this.surfaceGrip = grip
 
@@ -826,8 +835,9 @@ export class Vehicle {
       // and the engine governor. Taper near the jet limit without snapping
       // the car back to its normal top speed when the burst ends.
       const jet = s.rocket
-      const taper = clamp((jet.limitKph - this.speed * 3.6) / 18)
-      if (!this.suspension.airborne) ax += jet.thrust / s.massKg * taper
+      const taper = clamp((jet.limitKph - this.speed * 3.6) / 1.5)
+      if (!this.suspension.airborne && !this.overturned && !this.parts?.disabled)
+        ax += jet.thrust / s.massKg * taper
     }
     this.ax = follow(this.ax, ax, 13, dt)
     this.ay = follow(this.ay, ay, 13, dt)

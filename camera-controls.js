@@ -154,8 +154,13 @@ export class CameraControls {
     camera.updateProjectionMatrix()
     if(!hide)return game.render(camera)
     const visible=view.root.visible
+    const jet=game.cockpit&&car.rocketBurn
+    if(jet)view.exhaust.rear(world.scene,true)
     view.root.visible=false
     try{game.render(camera)}
-    finally{view.root.visible=visible}
+    finally{
+      view.root.visible=visible
+      if(jet)view.exhaust.rear(world.scene,false)
+    }
   }
 }

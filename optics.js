@@ -7,7 +7,7 @@ export function rearView(){
   const target=new T.WebGLRenderTarget(384,216,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
   const camera=new T.PerspectiveCamera(78,16/9,.1,1100)
   let lastYaw=999,lastX=999,lastZ=999,elapsed=1
-  let lastPitch=0,lastRoll=0,lastLift=0
+  let lastPitch=0,lastRoll=0,lastLift=0,lastJet=false
   return {target,
     invalidate(){lastYaw=Infinity;elapsed=1},
     update(renderer,world,view,car,dt,cockpit){
@@ -25,12 +25,15 @@ export function rearView(){
       }
       elapsed+=dt
       const interval=cockpit?(world.economy?.09:city?(level?.055:.035):.064):(world.economy?.16:.11)
-      if(elapsed<interval)return
+      const jet=cockpit&&!!car.rocketBurn
+      const changed=jet!==lastJet
+      if(!changed&&elapsed<interval)return
       const {crashPitch,crashRoll,clearance}=car.suspension
-      if(!world.rival&&!world.track?.tour&&
+      if(!jet&&!changed&&!world.rival&&!world.track?.tour&&
         Math.abs(car.x-lastX)+Math.abs(car.z-lastZ)+Math.abs(car.yaw-lastYaw)+
         Math.abs(crashPitch-lastPitch)+Math.abs(crashRoll-lastRoll)+Math.abs(clearance-lastLift)<.002)return
-      if(quality?.secondary&&elapsed<interval+.023)return
+      if(!changed&&quality?.secondary&&elapsed<interval+.023)return
+      lastJet=jet
       if(quality)quality.secondary=true
       elapsed=0;lastX=car.x;lastZ=car.z;lastYaw=car.yaw
       lastPitch=crashPitch;lastRoll=crashRoll;lastLift=clearance
@@ -38,6 +41,7 @@ export function rearView(){
       // of a car on the rear wing stays in view.
       const offset=car.spec.openWheel?-.25:1.9,height=car.spec.openWheel?.72:1.2
       mountRear(camera,car,view.root,offset,height,-.036)
+      if(jet)view.exhaust.rear(world.scene,true)
       view.root.visible=false
       // The close opponent uses the same paint texture as the local car.
       // Reflect a simple shell to avoid reading back from our active target.
@@ -50,6 +54,7 @@ export function rearView(){
         renderer.setRenderTarget(previous)
         world.rival?.mirror(false)
         view.root.visible=true
+        if(jet)view.exhaust.rear(world.scene,false)
       }
     }
   }

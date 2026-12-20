@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {CARS} from '../cars.js'
 import {maxResolution,setMapDetail} from '../graphics.js'
 
 test('Max includes graphics and rivals, even after an override and re-selection',()=>{
@@ -32,5 +33,15 @@ test('Max supersamples standard displays, reaches Retina and respects GPU limits
     assert.equal(ratio,target)
     assert.ok(floor<=1&&floor*ratio>=Math.min(target,1.25))
     assert.ok(width*height*ratio**2<=3840*2160)
+  }
+})
+
+test('Max bounds the Batmobile driving buffers without changing small screens or other cars',()=>{
+  const limit=CARS.find(car=>car.id==='batmobile').maxRenderPixels
+  assert.equal(maxResolution(1280,720,1,8192,limit).ratio,1.5)
+  for(const [w,h] of [[1920,1080],[3024,1964],[3840,2160]]){
+    const {ratio}=maxResolution(w,h,2,8192,limit)
+    assert.ok(Math.abs(w*h*ratio**2-2560*1440)<1)
+    assert.ok(maxResolution(w,h,2,8192).ratio>ratio)
   }
 })

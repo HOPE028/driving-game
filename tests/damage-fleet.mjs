@@ -11,7 +11,7 @@ import {Vehicle} from '../physics.js'
 import {drivingCamera} from '../cameras.js'
 import {RideMotion} from '../motion.js'
 import {AIField} from '../ai-drivers.js'
-import {Box3,PerspectiveCamera,Raycaster,Vector3} from '../vendor/three.core.min.js'
+import {Box3,PerspectiveCamera,Raycaster,Scene,Vector3} from '../vendor/three.core.min.js'
 import {createShadowGround} from '../shadow-ground.js'
 
 registerHooks({resolve(id,context,next){
@@ -643,4 +643,99 @@ test('Batmobile phone preview loads only the geometry prefix of the source', asy
   assert.ok(scene.getObjectByProperty('isMesh',true))
   const size=new Box3().setFromObject(scene).getSize(new Vector3())
   assert.ok(size.z>4 && size.z<6 && size.x>2 && size.y>1)
+})
+
+test('Batmobile cockpit keeps the road and center readout clear and lights the wheel on ignition',async t=>{
+  const spec=CARS.find(c=>c.id==='batmobile')
+  const view=await loadVehicle(spec,null,await modelData(spec.model))
+  t.after(()=>view.dispose())
+  const car=new Vehicle(spec,view.wheelCenters),track=layoutFor()
+  view.driving(true)
+  view.cockpit(true)
+  view.pose(car,null,track)
+  view.root.updateMatrixWorld(true)
+  const visible=[]
+  view.root.traverseVisible(m=>{if(m.isMesh&&!m.material.transparent)visible.push(m)})
+  const eye=new Vector3(...spec.eye)
+  const hit=direction=>new Raycaster(eye,direction.normalize(),.035,3)
+    .intersectObjects(visible,false)[0]?.object
+  const panel=view.model.getObjectByName('Interior_Cluster')
+  const wheel=visible.find(m=>m.name.startsWith('Steer_')&&m.material.isMeshBasicMaterial)
+  assert.ok(visible.includes(panel)&&wheel)
+  assert.equal(hit(new Vector3(0,0,-1)),undefined)
+  const center=new Box3().setFromObject(panel,true).getCenter(new Vector3())
+  assert.equal(hit(center.sub(eye))?.name,panel.name)
+  const pose=wheel.matrixWorld.clone()
+  assert.equal(wheel.material.color.getHex(),0xff942a)
+  car.rocketSpool=2
+  view.pose(car,null,track)
+  assert.equal(wheel.material.color.getHex(),0xc6f4ff)
+  car.rocketSpool=0
+  car.rocketBurn=4
+  car.steering=.13
+  view.pose(car,null,track)
+  view.root.updateMatrixWorld(true)
+  assert.ok(!wheel.matrixWorld.equals(pose))
+  assert.equal(wheel.material.color.getHex(),0x42caff)
+  view.cockpit(false)
+  assert.ok(!wheel.visible&&!panel.visible)
+})
+
+test('Batmobile plume and road light follow ignition, camera and cutoff',async t=>{
+  const spec=CARS.find(c=>c.id==='batmobile')
+  const view=await loadVehicle(spec,null,await modelData(spec.model))
+  t.after(()=>view.dispose())
+  const car=new Vehicle(spec,view.wheelCenters)
+  const effects=[]
+  view.root.traverse(m=>{if(m.material?.defines?.TURBINE)effects.push(m)})
+  assert.equal(effects.length,2)
+  function draw(cockpit,visible){
+    view.exhaust.update(null,car,cockpit)
+    assert.ok(effects.every(m=>m.visible===visible))
+  }
+  assert.ok(car.fireRocket())
+  draw(false,false)
+  car.rocketSpool=0
+  car.rocketBurn=3
+  car.speed=70
+  car.wetness=1
+  draw(false,true)
+  const {energy,wet,velocity}=effects[0].material.uniforms
+  assert.equal(energy.value,1)
+  assert.equal(wet.value,1)
+  assert.ok(velocity.value>0)
+  draw(true,false)
+  const {rearView}=await import('../optics.js')
+  const mirror=rearView(),scene=new Scene()
+  t.after(()=>mirror.target.dispose())
+  scene.add(view.root)
+  view.root.position.set(6,1,10)
+  view.root.rotation.y=.7
+  scene.updateMatrixWorld()
+  const poses=effects.map(m=>m.matrixWorld.clone())
+  const parents=effects.map(m=>m.parent)
+  let frames=0
+  const renderer={getRenderTarget:noop,setRenderTarget:noop,render(){
+    frames++
+    assert.equal(view.root.visible,false)
+    scene.updateMatrixWorld()
+    for(const [i,m] of effects.entries()){
+      assert.equal(m.visible,!!car.rocketBurn)
+      assert.equal(m.parent,car.rocketBurn?scene:parents[i])
+      assert.ok(m.matrixWorld.elements.every((x,j)=>Math.abs(x-poses[i].elements[j])<1e-6))
+    }
+  }}
+  function reflect(dt){
+    mirror.update(renderer,{scene},view,car,dt,true)
+    assert.ok(view.root.visible)
+    assert.ok(effects.every((m,i)=>!m.visible&&m.parent===parents[i]))
+  }
+  reflect(.1)
+  reflect(.1) // The jet animates even with the car stationary against a wall.
+  assert.equal(frames,2)
+  draw(false,true)
+  car.cancelRocket()
+  draw(false,false)
+  reflect(.001) // Clear the image immediately on cutoff.
+  assert.equal(frames,3)
 })

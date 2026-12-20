@@ -17,7 +17,7 @@ export async function carPreviewTest(page){
     assert.equal(await page.getAttribute('#carOptions .previewing','data-car'),spec.id)
     const image=page.locator('#previewArt img')
     await image.evaluate(img=>img.decode())
-    assert.ok((await image.getAttribute('src')).endsWith(spec.preview??'/'+spec.id+'.webp'))
+    assert.ok((await image.getAttribute('src')).endsWith('/'+spec.id+'.webp'))
   }
   page.on('request',record)
   try{
@@ -43,8 +43,9 @@ export async function carPreviewTest(page){
 
     await page.route('**/models/laferrari.glb',route=>route.abort(),{times:1})
     await page.click('#nextCar')
-    await page.click('#nextPreview')
-    await check(CARS[2])
+    await check(CARS[1])
+    await page.locator('[data-car="laferrari"]').hover()
+    await check(CARS.find(car=>car.id==='laferrari'))
     await page.click('#previewArt img')
     await page.waitForSelector('#loadError')
     assert.deepEqual(await saved(),before)

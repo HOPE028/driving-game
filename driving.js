@@ -243,7 +243,7 @@ export class Driving {
     const skip=lenses?.cover.visible&&lenses.tail.visible&&lenses.hidden(camera)
     if(skip)lenses.cover.visible=lenses.tail.visible=false
     try{
-      if(city&&this.graphics==='max'&&!renderer.getRenderTarget())city.render(renderer,camera,this.world.weather.scatter)
+      if(city&&this.graphics==='max'&&!renderer.getRenderTarget())city.render(renderer,camera,this.world.weather.scatter,!!this.car.spec.maxRenderPixels)
       else if(scene.userData.quality&&!renderer.getRenderTarget())
         this.world.scaler.draw(renderer,scene,camera,this.world.weather.scatter,scene.userData.quality)
       else renderer.render(scene,camera)
@@ -280,12 +280,12 @@ export class Driving {
     world.rival?.update(car,fraction,dt)
     track.updateCity?.(car,fraction,this.rivalDetail,world.economy)
     if(this.car.parts)view.showDamage(this.car.parts)
-    this.drawPose(car,ride,dt,this.cockpit,tires)
     this.sound.update(this.car,this.car.surfaceGrip,this.cockpit)
     if(this.car.parts?.disabled)this.fire.reset()
     const pop=this.fire.update(dt)
     if(pop)this.sound.afterfire(pop,this.cockpit)
     view.exhaust?.update(this.fire,car,this.cockpit)
+    this.drawPose(car,ride,dt,this.cockpit,tires)
     ghost.group.visible=false
     if(this.showGhost&&trial.replay(replay,Math.max(0,trial.ticks-1+fraction))){
       const distance=Math.hypot(car.x-replay.x,car.z-replay.z)

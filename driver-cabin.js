@@ -6,7 +6,7 @@ import {decal,stiLegends,steeringLeather} from './sti-instruments.js'
 
 // Roll the edges of the existing dash and trim blocks. The inner pair of
 // vertices on each face marks the straight section between the corners.
-function padded(w,h,d,r){
+export function padded(w,h,d,r){
   if(!r)return new T.BoxGeometry(w,h,d)
   const steps=r>.015?5:3,edge=.5/steps
   const g=new T.BoxGeometry(1,1,1,steps,steps,steps)

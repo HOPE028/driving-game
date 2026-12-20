@@ -20,7 +20,7 @@ function screen(group,name,map,outline,width,height,x,y,z,pitch=0){
 
 // A small repeating grain keeps the leather matte in the sun. The adjacent
 // carbon panels use a two-over, two-under twill with alternating highlights.
-function upholstery(carbon){
+export function upholstery(carbon){
   const size=128,data=new Uint8Array(size*size*4)
   let seed=173
   for(let i=0;i<size*size;i++){

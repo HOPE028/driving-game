@@ -227,7 +227,7 @@ async function rigVehicle(model,spec,mirrorMap,cabinData,images,remote){
     chassis.add(plate)
     panels.push(plate)
   }
-  const exhaust=spec.exhausts?.length?exhaustEffects(chassis,root,spec.exhausts):null
+  const exhaust=spec.exhausts?.length?exhaustEffects(chassis,root,spec.exhausts,!!spec.rocket):null
   const damage=remote?{damaged:false,dent(){},repair(){}}:bodyDamage(spec,panels,exhaust)
   const steeringColumn=new T.Group()
   const spindle=detail?.spindle??model.userData.steering??[-.37,.887,.152,.306]
