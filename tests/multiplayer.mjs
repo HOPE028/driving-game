@@ -286,13 +286,17 @@ async function returnToLobby(page) {
 
 // Exercise both pedal mappings on a real start. Watch every frame from Esc
 // through resume, including the first one after the dialog closes.
-export async function raceCoastTest(host,guest) {
+export async function raceCoastTest(host,guest,drivers) {
   const both=fn=>Promise.all([host,guest].map(fn))
   await both(p=>p.waitForSelector('#drive',{timeout:60000}))
   await host.click('#multiplayer')
   await host.click('#lobbyHost')
   await host.waitForSelector('#lobbyOutput')
   await join(host,guest,await host.inputValue('#lobbyOutput'),false)
+  if(drivers)await both(async (p,i)=>{
+    assert.ok((await p.textContent('#lobbyYou')).includes(drivers[i]))
+    assert.ok((await p.textContent('#lobbyRival')).includes(drivers[1-i]))
+  })
   await both(p=>p.evaluate(async ()=>{
     const {Race}=await import('./race.js')
     const step=Race.prototype.step
@@ -336,6 +340,10 @@ export async function raceCoastTest(host,guest) {
   await host.keyboard.down('s')
   await both(async (p,i)=>{
     await p.waitForFunction(()=>coast.coasted)
+    if(drivers){
+      assert.equal(await p.textContent('#myName'),drivers[i])
+      assert.equal(await p.textContent('#rivalName'),drivers[1-i])
+    }
     assert.ok(await p.isVisible('#settingsPanel'))
     const {first,last}=await p.evaluate(()=>({first:coast.first,last:coast.coasted}))
     const direction=i?1:-1

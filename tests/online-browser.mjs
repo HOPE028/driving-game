@@ -7,6 +7,9 @@ import { mkdirSync, writeFileSync, readFileSync, unlinkSync, rmdirSync } from 'n
 import { tmpdir } from 'node:os'
 import { localDatabase } from '../online/local-db.mjs'
 import { localServer } from '../online/local-server.mjs'
+import { lobbyServer } from '../lobby-server.mjs'
+import { analyticsTest } from './analytics.mjs'
+import { raceCoastTest } from './multiplayer.mjs'
 import { controls } from './lap-driver.js'
 
 const {chromium} = createRequire(import.meta.url)('playwright')
@@ -153,8 +156,56 @@ async function check() {
   await offline.click('#dismiss')
   await offline.click('#drive')
   await offline.waitForSelector('#hud')
+  await offline.context().close()
   assert.deepEqual(errors, [])
   console.log('Online profile, lobby, simulated lap, public board, network failure and static guest and garage default checks passed.')
+}
+
+// Optional combined pass. Each scenario gets its own contexts and the
+// browser lock stays held until every page and loopback server closes.
+async function checkIntegration() {
+  const mock = await browser.newPage({serviceWorkers:'block', viewport:{width:1100,height:680}, reducedMotion:'reduce'})
+  mock.setDefaultTimeout(60000)
+  await mock.addInitScript(() => { window.RTCPeerConnection = undefined })
+  await analyticsTest(mock)
+  await mock.context().close()
+  console.log('Mocked providers, city start, private panels, opt-out and invite checks passed.')
+
+  const lan = lobbyServer(), pages = []
+  try {
+    lan.listen(0,'127.0.0.1')
+    await once(lan,'listening')
+    const origin = 'http://127.0.0.1:' + lan.address().port + '/'
+    for (const [index,name] of ['PilotRed','PilotBlue'].entries()) {
+      const page = await browser.newPage({serviceWorkers:'block', viewport:{width:960,height:600}, reducedMotion:'reduce'})
+      pages.push(page)
+      page.setDefaultTimeout(65000)
+      page.on('pageerror', e => errors.push(e.message))
+      await page.routeWebSocket('**/*', socket => socket.close())
+      await page.route('**/*', route => route.request().url().startsWith(origin) ? route.continue() : route.abort())
+      await page.addInitScript(() => {
+        window.RTCPeerConnection = undefined
+        localStorage.setItem('apex.prefs.2', JSON.stringify({
+          car:0, track:'monaco', audio:false, mapDetail:'performance', graphics:'performance', rivalDetail:'performance'
+        }))
+      })
+      await page.goto(origin)
+      await page.click('#skipWheel')
+      await page.click('#driverButton')
+      await page.fill('#profileName',name)
+      await page.click('#driverPictures button:nth-child(' + (index + 3) + ')')
+      await page.click('#saveDriver')
+      await page.waitForSelector('#driverLabel:has-text("' + name + '")')
+      await page.click('#dismiss')
+    }
+    await raceCoastTest(pages[0], pages[1], ['🦊 PilotRed','🐼 PilotBlue'])
+    assert.deepEqual(errors, [])
+    console.log('Two-driver loopback race, profiles, coasting, resume and return to lobby passed.')
+  } finally {
+    await Promise.allSettled(pages.map(page => page.context().close()))
+    lan.closeAllConnections()
+    lan.close()
+  }
 }
 
 const lock = (process.platform === 'darwin' ? '/private/tmp' : tmpdir()) + '/velocity-chrome.lock'
@@ -171,6 +222,7 @@ try {
     '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'
   ]})
   await check()
+  if (process.argv.includes('--combined')) await checkIntegration()
 } finally {
   await browser?.close()
   if (server) {
