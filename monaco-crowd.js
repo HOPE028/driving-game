@@ -467,6 +467,29 @@ const trackside=[...shirts,0xcdd4cc,0x1e2124,0xfaf5e9,0xae3039,0xcdcfda,
 const complexions=[0xffcb98,0xc88660,0x8d543a,0xedb486,0xe49b74,0xb27453,0x724433]
 const hair=[0x371f18,0xd6a565,0x492d24,0x282024,0x965134,0x584c44]
 
+// Keep each of the three near spectator shapes in the same vertex and
+// index buffers. A seating tile can then change detail with just a draw
+// range, keeping its own instance attributes and WebGL bindings.
+function nearSpectators(spectator){
+  const shapes=[spectator(0),spectator(1),spectator(2)]
+  const vertices=shapes.reduce((n,s)=>n+s.position.count,0)
+  const indices=shapes.reduce((n,s)=>n+s.index.count,0)
+  const Index=vertices>65535?T.Uint32BufferAttribute:T.Uint16BufferAttribute
+  const result={ranges:[],index:new Index(indices,1)}
+  const keys=['position','normal','color']
+  for(const key of keys)result[key]=new T.Float32BufferAttribute(vertices*3,3)
+  let base=0,start=0
+  for(const shape of shapes){
+    for(const key of keys)result[key].array.set(shape[key].array,3*base)
+    const {array,count}=shape.index
+    for(let i=0;i<count;i++)result.index.array[start+i]=base+array[i]
+    result.ranges.push({start,count})
+    start+=count
+    base+=shape.position.count
+  }
+  return result
+}
+
 // Each cell has a single immutable buffer of people. Nearby geometry
 // draws directly from that buffer, while distant blocks share larger draws.
 function geometryFor(shape,instances,bounds) {
@@ -489,7 +512,7 @@ export function createCrowd(scene,b,{point,block,randomSequence},ultra=false) {
   const title=b.map?.title??'Monaco'
   const banks=b.map?.seatBanks(scene,title)
   const shadows=[],walkers=[]
-  let shadowShape
+  let shadowShape,levels
   const cellWidth=ultra?5:14, districtWidth=ultra?35:84
   const random=randomSequence(1931), pick=list=>list[Math.floor(random()*list.length)]
   const seating=randomSequence(9261)
@@ -739,8 +762,8 @@ export function createCrowd(scene,b,{point,block,randomSequence},ultra=false) {
     }
     walkers.length=0
     const recordSize=ultra?21:20
-    const full=ultra?b.map.spectator(0):figure('near'), simple=ultra?b.map.spectator(3):figure('flat')
-    const middle=ultra?b.map.spectator(1):null, standard=ultra?b.map.spectator(2):null
+    const full=ultra?nearSpectators(b.map.spectator):figure('near'), simple=ultra?b.map.spectator(3):figure('flat')
+    levels=full.ranges
     for(const {data,box} of cells.values()) {
       const bounds=box.getBoundingSphere(new T.Sphere())
       bounds.radius+=1.9
@@ -752,9 +775,7 @@ export function createCrowd(scene,b,{point,block,randomSequence},ultra=false) {
       const district=districts.get(key)
       district.box.union(box)
       district.size+=data.length
-      const mid=middle&&geometryFor(middle,instances,bounds)
-      const low=standard&&geometryFor(standard,instances,bounds)
-      district.tiles.push({box,near,full:near.geometry,mid,low,bounds,data:instances.array,distant:true})
+      district.tiles.push({box,near,bounds,data:instances.array,distant:true})
     }
     cells.clear()
     if(ultra){
@@ -801,10 +822,14 @@ export function createCrowd(scene,b,{point,block,randomSequence},ultra=false) {
     for(const district of districts.values()) {
       let changed=false
       for(const tile of district.tiles) {
-        const {near,bounds,full,mid,low}=tile
+        const {near,bounds}=tile
         const distance=bounds.center.distanceToSquared(eye)
         near.visible=distance<(close+bounds.radius*.54)**2
-        if(mid&&near.visible)near.geometry=distance<(15+bounds.radius*.48)**2?full:distance<(32+bounds.radius*.45)**2?mid:low
+        if(levels&&near.visible){
+          const level=distance<(15+bounds.radius*.48)**2?0:distance<(32+bounds.radius*.45)**2?1:2
+          const {start,count}=levels[level]
+          near.geometry.setDrawRange(start,count)
+        }
         const distant=!near.visible&&distance<(reach+bounds.radius)**2
         if(tile.distant!==distant)changed=true
         tile.distant=distant
@@ -816,11 +841,9 @@ export function createCrowd(scene,b,{point,block,randomSequence},ultra=false) {
     for(const {tiles,far} of districts.values()) {
       far.removeFromParent()
       far.geometry.dispose()
-      for(const {near,full,mid,low} of tiles) {
+      for(const {near} of tiles) {
         near.removeFromParent()
-        full.dispose()
-        mid?.dispose()
-        low?.dispose()
+        near.geometry.dispose()
       }
     }
     districts.clear()

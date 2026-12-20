@@ -73,6 +73,14 @@ I checked 167 material names from the supplied assets and the adapters, includin
 
 In 160 paired 12-frame batches on ten three-car grids spanning all seven circuits, the renderer linked 30 to 109 fewer programs per scene. The median paired reductions were 25.0% in linked programs and 11.5% in program switches. The submitted draw and triangle counts matched in every pair. The new build finished drawing faster in 107 pairs, with a median paired reduction of 2.7%. CPU submission increased by a median 0.10 ms. The clearest benefit is the space freed in the shader cache.
 
+### Changing spectator detail on Max
+
+Each seating tile now keeps one geometry and selects the required range of indices for the original close, middle and standard models. The distance thresholds, animation, distant figures and shadows remain the same. The [crowd test](tests/monaco-detail.test.js) checks the indices, positions, normals and colours as a camera moves past two tiles.
+
+I compared the change with `332a5d9` in the same frozen scenes, switching back to the original geometry as a control. All 144 images matched across 671,846,400 pixels at 2880 × 1620. The nine three-car grids covered all seven circuits. At wet Monaco the renderer used 2,204 WebGL vertex arrays, down from 2,483. It created 2,470 fewer geometry objects and used 1.57 MiB less JavaScript heap. At wet Monza the savings were 116 vertex arrays, 1,692 geometry objects and 0.98 MiB of heap.
+
+I used separate animated scenes for timing. Draw and triangle counts matched in all 288 paired 12-frame batches. The median paired change was a 0.04 ms reduction in total drawing time and a 0.08 ms reduction in CPU submission. The main benefit is capacity. A separate test with 8,944 people in 1,755 tiles created 1,828 geometries instead of 5,338. The median heap cost in Node fell from 9.25 to 5.87 MiB. Updating that crowd took about 52 µs per frame, up from 50 µs.
+
 ### Circuit sampling
 
 I compared the cached start of each straight and bend with integrating the course from the timing line for every query. All eight centreline meshes, 192,224 samples and 96,112 road lookups matched exactly, including samples on either side of section boundaries. The [route tests](tests/layouts.test.js) repeat the integration at tangents and around the start of a lap.
