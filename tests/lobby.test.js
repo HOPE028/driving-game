@@ -933,3 +933,202 @@ test('a guest waits for the selected course and shares one load across roster ch
   assert.equal(first.connected,true)
   await start()
 })
+
+test('a host can change course and car before friends join, and all wait for the original load',async t=>{
+  const {host,first,logs,arrive,flush,start}=await room(t)
+  const link=host.link, cars=[]
+  let release
+  host.events.onCar=async info=>{
+    cars.push(info)
+    await new Promise(resolve=>{release=resolve})
+  }
+  assert.ok(host.canEditCar && host.canEditTrack && host.canEditRules)
+  assert.equal(first.canEditCar,false)
+  assert.ok(host.setTrack('monza',false) && host.setCar('sti',3))
+  assert.deepEqual(cars,[{car:'sti',paint:3,rain:false}])
+  assert.deepEqual(logs[0].tracks,['monza'])
+  arrive(1)
+  await flush()
+  assert.equal(host.start(),false)
+  assert.equal(cars.length,1)
+  assert.equal(first.track,'monza')
+  assert.deepEqual(first.players.get(0),cars[0])
+  release()
+  await flush()
+  await start()
+  assert.equal(first.lapLength,5793)
+  assert.equal(host.link,link)
+})
+
+test('concurrent changes preserve each driver’s identity, car, paint and seat',async t=>{
+  const profiles=[{name:'Apex1',avatar:0},{name:'Apex2',avatar:2},{name:'Apex3',avatar:4}]
+  const {host,first,second,drivers,arrive,queue,flush,logs,start}=await room(t,null,'tsukuba',3,true,profiles)
+  const cars=[[],[],[]]
+  drivers.forEach((d,i)=>{d.events.onCar=info=>cars[i].push(info)})
+  arrive(1)
+  arrive(2)
+  await flush()
+  assert.ok(first.canEditCar && !first.canEditRules && !first.canEditTrack)
+  assert.ok(first.setCar('f1',6))
+  assert.equal(first.info.car,'gt3rs')
+  assert.deepEqual(cars[1],[])
+  const edit=queue[0].packet
+  Object.assign(edit,{seat:2,name:'Other',avatar:5,track:'monza',rain:true})
+  assert.ok(second.setCar('raptor',0))
+  assert.ok(host.setCar('r35',5) && host.setTrack('bahrain',false) && host.setLaps(2))
+  assert.equal(host.start(),false)
+  await flush()
+  const expected=[['r35',5],['f1',6],['raptor',0]]
+  for (const [seat,d] of drivers.entries()) {
+    assert.equal(d.track,'bahrain')
+    assert.equal(d.laps,2)
+    assert.ok(d.contact)
+    assert.deepEqual(d.players,host.players)
+    assert.deepEqual(d.info,{...profiles[seat],rain:false,car:expected[seat][0],paint:expected[seat][1]})
+    assert.deepEqual(cars[seat].map(({car,paint})=>[car,paint]),[expected[seat]])
+    // Seat zero only changed paint. Keep its model and refresh the finish.
+    assert.deepEqual(logs[seat].removed.sort(),[1,2].filter(s=>s!==seat))
+    if (seat) assert.equal(logs[seat].loads.findLast(r=>r.seat===0).paint,5)
+  }
+  const revision=host.revision
+  host.receive({...edit,car:'sti'},1)
+  assert.equal(host.revision,revision)
+  await start()
+  host.endRace()
+  await flush()
+  assert.ok(first.setCar('sti',1) && host.setRain(true))
+  await flush()
+  assert.ok(drivers.every(d=>d.players.get(1).car==='sti' && d.info.rain))
+  await start()
+})
+
+test('edits reject invalid choices, unrequested substitutions and changes during a race',async t=>{
+  const {host,first,arrive,flush,queue}=await room(t)
+  arrive(1)
+  await flush()
+  assert.ok(!first.setTrack('monza') && !first.setRain(false))
+  assert.ok(!host.setTrack('drift') && !host.setTrack('city') && !host.setRain('false'))
+  for (const [car,paint] of [['unknown',1],['r35',-1],['r35',7],['r35',1.5],['f1','1']]) {
+    assert.ok(!first.setCar(car,paint) && !host.setCar(car,paint))
+    host.receive({type:'edit',epoch:0,id:1,car,paint},1)
+  }
+  assert.ok(host.canStart && !queue.length)
+  assert.ok(first.setCar('s13',1))
+  host.receive(queue.shift().packet,1)
+  const forged=structuredClone(queue[0].packet)
+  forged.players[1].paint=4
+  first.receive(forged,0)
+  assert.equal(first.info.car,'gt3rs')
+  await flush()
+  assert.equal(first.info.car,'s13')
+  assert.ok(host.start())
+  assert.ok(!host.setCar('sti',1) && !host.setTrack('monza') && !host.reloadTrack())
+  host.receive({type:'edit',epoch:0,id:2,car:'f1',paint:1},1)
+  await flush()
+  assert.ok(first.returnToLobby())
+  await flush()
+  for(const d of [host,first]) {
+    assert.ok(!d.canEditCar && !d.canEditRules && !d.canEditTrack)
+    assert.ok(!d.setCar('r35',0) && !d.reloadTrack())
+  }
+  host.receive({type:'edit',epoch:1,id:3,car:'f1',paint:1},1)
+  assert.ok(host.inRace && host.players.get(1).car==='s13')
+})
+
+test('rapid guest edits coalesce and local map detail reloads gate readiness',async t=>{
+  const {host,first,arrive,flush,queue,logs}=await room(t)
+  arrive(1)
+  await flush()
+  const cars=[]
+  let release
+  first.events.onCar=info=>cars.push(info.car)
+  first.events.onTrack=()=>new Promise(resolve=>{release=resolve})
+  assert.ok(first.setCar('sti',0) && first.reloadTrack())
+  assert.ok(first.setCar('countach',3) && first.setCar('s13',2))
+  assert.equal(queue.length,1)
+  await flush()
+  assert.deepEqual(cars,['s13'])
+  assert.equal(host.players.get(1).paint,2)
+  assert.equal(host.start(),false)
+  assert.deepEqual(logs[0].tracks,['tsukuba'])
+  release()
+  await flush()
+  assert.ok(host.canStart && host.reloadTrack())
+  assert.equal(host.start(),false)
+  await flush()
+  assert.ok(host.canStart)
+  assert.deepEqual(logs[0].tracks,['tsukuba','tsukuba'])
+})
+
+test('stale downloads cannot unlock a new course, and failed loads can be retried in the same lobby',async t=>{
+  t.mock.timers.enable({apis:['setTimeout','setInterval']})
+  const {host,first,arrive,flush,start}=await room(t)
+  arrive(1)
+  await flush()
+  const links=[host.link,first.link]
+  let release,reject,tries=0
+  first.events.onTrack=id=>{
+    if (id==='monza') return new Promise((_,fail)=>{reject=fail})
+    if (id==='bahrain') return new Promise(resolve=>{release=resolve})
+  }
+  assert.ok(host.setTrack('monza') && host.setTrack('bahrain'))
+  await flush()
+  reject(Error('stale'))
+  await flush()
+  assert.ok(!first.loadFailed && !host.canStart)
+  release()
+  await flush()
+  assert.ok(host.canStart)
+  first.events.onCar=async ()=>{if (!tries++) throw Error('interrupted')}
+  assert.ok(first.setCar('f1',1))
+  await flush()
+  assert.ok(first.loadFailed && !host.canStart)
+  t.mock.timers.tick(91000)
+  await flush()
+  assert.ok(first.retryLoad())
+  await flush()
+  assert.ok(!first.loadFailed && !first.retryLoad())
+  assert.equal(tries,2)
+  assert.equal(host.link,links[0])
+  assert.equal(first.link,links[1])
+  await start()
+})
+
+test('older builds can still race without receiving incompatible changes',async t=>{
+  const {host,first,arrive,leave,flush,queue,start}=await room(t)
+  arrive(1)
+  const hello=queue.shift().packet
+  delete hello.edits
+  host.receive(hello,1)
+  delete queue[0].packet.edits
+  await flush()
+  assert.ok(!first.canEditCar && !first.setCar('f1',2))
+  assert.ok(!host.canEditTrack && !host.setTrack('monza'))
+  assert.ok(host.setRain(false) && host.setCar('raptor',3))
+  await flush()
+  await start()
+  host.endRace()
+  await flush()
+  leave(1)
+  assert.ok(host.canEditTrack && host.setTrack('monza'))
+})
+
+test('a guest edit crossing launch cancels only that preparation and keeps the latest choice',async t=>{
+  const {host,first,second,drivers,logs,arrive,flush,start}=await room(t)
+  arrive(1)
+  arrive(2)
+  await flush()
+  assert.ok(host.start() && first.setCar('f1',2))
+  assert.ok(first.setCar('raptor',3) && first.setCar(first.selection.car,6))
+  assert.equal(first.canStart,false)
+  await flush()
+  assert.ok(logs.every(log=>log.starts.length===0))
+  assert.ok(drivers.every(d=>d.canStart && d.players.get(1).car==='raptor' && d.players.get(1).paint===6))
+  assert.ok(host.start())
+  host.receive({type:'defer',id:1},1)
+  await flush()
+  assert.ok(host.inRace && first.inRace && second.inRace)
+  assert.ok(host.endRace())
+  await flush()
+  await start()
+})

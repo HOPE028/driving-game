@@ -26,8 +26,13 @@ export class PhoneMenu {
     if (name === 'resume' || name === 'restart' || name === 'again') return game[name]()
     if (!garage && !game.loading) return
     if (game.lobby) {
-      // The lobby fixed its cars and track when it opened.
-      if (['laps', 'contact', 'race', 'leave'].includes(name)) game.lobbyAction(name, value)
+      // Garage previews and delayed garage commands never change a live room.
+      if (['lobbyCar', 'lobbyTrack', 'laps', 'contact', 'race', 'leave'].includes(name)) {
+        game.lobbyAction(name, value)
+        // Reply even if the computer rejected a change during a countdown.
+        this.told = null
+        this.next = 0
+      }
     } else if (name === 'paint') game.paint(...value)
     else if (name === 'difficulty') game.rules({ aiDifficulty: value })
     else if (name === 'laps') game.rules({ aiLaps: value })

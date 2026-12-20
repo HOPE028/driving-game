@@ -60,13 +60,15 @@ export function musicAction(packet, songs) {
 export const difficulties = ['easy', 'normal', 'hard', 'pro']
 const isCar = id => CARS.some(car => car.id === id)
 const isPaint = n => Number.isInteger(n) && !!finishes[n]
+const paintedCar = pair => Array.isArray(pair) && pair.length === 2 && isCar(pair[0]) && isPaint(pair[1])
 const always = () => true
 const picks = {
   setting: validSetting,
   car: isCar, lookCar: isCar,
   track: id => !!trackInfo(id), lookTrack: id => !!trackInfo(id),
   mapDetail: value => value === 'max' || value === 'performance',
-  paint: pair => Array.isArray(pair) && pair.length === 2 && isCar(pair[0]) && isPaint(pair[1]),
+  paint: paintedCar, lobbyCar: paintedCar,
+  lobbyTrack: pair => Array.isArray(pair) && pair.length === 2 && !!trackInfo(pair[0]) && typeof pair[1] === 'boolean',
   rain: on => typeof on === 'boolean', contact: on => typeof on === 'boolean',
   laps: n => Number.isInteger(n) && n >= 1 && n <= 99,
   difficulty: name => difficulties.includes(name),

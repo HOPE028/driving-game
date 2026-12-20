@@ -1,6 +1,12 @@
 # Two or three drivers
 
-Each driver picks a car and paint in the garage. The host picks the circuit and weather in the garage. Each guest automatically loads that course before the ready screen. The host sets **Race laps** from 1 to 99, with 3 laps selected by default. Every race starts from a standing grid. Leaving the lobby restores your own circuit.
+The lobby starts with each driver's garage car and the host's track and weather. You can change the setup before the first race and between races without sharing another code.
+
+- **Change car** opens the garage picker. Select a car to load it or press **Esc** to keep yours. Pick a paint color under your name. Everyone sees your choice.
+- **Settings** opens your driving controls, assists, timing, display and audio. Press **Esc** to return to the lobby. Each driver can choose their own map detail.
+- The host uses **Change track** and **Weather** to set the conditions for everyone. **Race laps** ranges from 1 to 99 and defaults to 3. Each guest loads the course automatically. If a friend has an older version, they may need to refresh and rejoin to enable track changes.
+- On the phone wheel, select **Car & paint** or, as host, **Track & weather**. Choose **Apply changes** or **Cancel** after previewing.
+- **Start race** appears when all drivers have loaded the new setup. If a download fails, choose **Retry loading** or make another selection. Every race starts from a standing grid.
 
 The host chooses **Vehicle contact** in the lobby before each race.
 
@@ -13,7 +19,7 @@ Track barriers work in both modes. The translucent leaderboard below the timer h
 
 1. Everyone should open the [current game](https://hope028.github.io/driving-game/?v=lobby1). Refresh older tabs and create a fresh lobby. Everyone needs the same lobby update.
 2. The host opens **Multiplayer**, uses **−** or **+** or types a lap count, then selects **Create lobby**. Share the same six digits or **Copy link** invitation with one or two friends. On supported devices, **Share** opens the system share sheet.
-3. Open the link to join automatically with your last car and paint. To change cars first, choose a car in the garage, open **Multiplayer**, type the code or paste the link and select **Join**.
+3. Open the link to join automatically, or open **Multiplayer**, type the code or paste the link and select **Join**.
 4. The host can select **Start race** after one friend is ready or wait for the second. Everyone sees the lap count, total distance and contact setting. The grid locks for the race. New drivers can join between races.
 5. Press **Esc** or **P** or click the settings icon to open the race menu. On a phone wheel, tap **Menu**. Your car coasts while the race and clock continue. Choose **Resume** to take control. If you held a driving key when you opened the menu, release it and press it again. **R**, reset buttons and phone restart commands cannot restart an individual car in multiplayer.
 
@@ -21,7 +27,7 @@ Track barriers work in both modes. The translucent leaderboard below the timer h
 
 - **Back to lobby** keeps your seat and the same invitation. An unfinished driver gets a DNF. Their car leaves the track and everyone else can keep racing, even when the host returns first. A recorded finish stands.
 - **End race for everyone** is available to the host in the race menu and while waiting in the lobby. Confirm to bring all drivers back together.
-- Once everyone is back, the host can change laps and contact, invite a replacement or select **Start race** again. The cars, track and weather stay the same. If everyone finishes and stays on the results screen, the host can also select **Rematch**.
+- Once everyone is back, change cars and race options or keep the current setup. The host can invite a replacement or select **Start race** again. If everyone finishes and stays on the results screen, the host can also select **Rematch**.
 - **Leave lobby** disconnects you and restores your garage circuit. If the host leaves the lobby or disconnects, the room closes. Between races the host can select **Remove** next to a guest and confirm to free that seat. This does not ban the guest from rejoining.
 
 If the last guest disconnects during a race, the host can still finish. A lobby code expires after five minutes waiting without guests. Share it only with trusted friends. Keep your game tab open. Reloading the page ends your connection.
@@ -92,6 +98,7 @@ Run `npm test` for protocol, encryption and game checks. With an existing Playwr
 - `networkTest(host, guest, third)` checks pairing, room capacity, countdown, telemetry between every pair, finishes, rematches and departure. Run against the static game and again on LAN.
 - `contactRaceTest(host, guest)` checks a ghost pass through a stopped rival. Run again with `contactRaceTest(host, guest, true)` to check a host rule change, momentum transfer, separation and damage.
 - `raceCoastTest(host, guest)` checks forward and reverse coasting in the live race menu, motion and brake lights on the other screen, and held keys across settings and resume.
+- `lobbyEditTest(host, guest)` checks that two drivers can change cars, settings, track and weather across two starts with the same invitation.
 - `blockedNetworkTest(host, guest, third)` prevents the last guest from gathering usable direct candidates. It verifies the live internet relay path and, with three drivers, a simultaneous direct connection.
 - `raceMenuTest(host, guest, {third, laps:2, editLaps:true, fullLap:true})` changes the length after a guest joins and tests a two-lap race through the garage, lobby, race and rematch. Use `viaLink:true` to have the first guest open a fresh invite. The other guest uses the alternate join method. Omit `fullLap` for a shorter check with simulated finish-line crossings.
 

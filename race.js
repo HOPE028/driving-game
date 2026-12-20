@@ -33,18 +33,31 @@ class Rival{
     // Preserve the close-range pass-through silhouette independently of LOD.
     this.ghost=new T.Mesh(silhouette(view),ghostFinish(color))
     this.ghost.renderOrder=10
+    this.restoreLights=[]
+  }
+  repaint(color){
+    this.view.paint(color)
+    this.far.material[1].color.set(color)
+    this.ghost.material.dispose()
+    this.ghost.material=ghostFinish(color)
   }
   // Run while the lobby is loading, before the host sets a start time.
   // An overlapping car starts as a silhouette. Its first solid frame can
   // otherwise link dozens of programs and upload the whole imported rig.
   warm(game,wet,other){
     const {scene,track,renderer,camera,rear}=game.world
+    // A persistent rival can outlive a track's reflection and shadow maps.
+    for(const restore of this.restoreLights)restore()
+    this.restoreLights.length=0
     const light=track.streets?.lightRival
     if(light){
       const materials=new Set(this.far.material)
       this.far.material[1].name='Paint'
       this.view.model.traverse(m=>{if(m.isMesh)materials.add(m.material)})
-      for(const material of materials)light(material)
+      for(const material of materials){
+        const restore=light(material)
+        if(restore)this.restoreLights.push(restore)
+      }
     }
     const root=this.view.root
     const image=wet?puddleCar(track,this.far):null
@@ -174,14 +187,20 @@ class Rival{
 }
 
 export class Race{
-  constructor(world,openPanel,start,changeTrack,restoreTrack,warmup,returnToLobby){
+  constructor(world,openPanel,start,changeTrack,restoreTrack,warmup,returnToLobby,changeCar){
     this.world=world
     this.warmup=warmup
     this.rivals=new Map()
     this.loaded=new Map()
     this.net=new RaceMenu({
       openPanel,
-      onTrack:changeTrack,
+      onTrack:async id=>{
+        if(!await changeTrack(id))return
+        for(const rival of this.loaded.values()){
+          if(rival.car)this.warmup(rival.car,this.net.lobby.players.get(0).rain)
+        }
+      },
+      onCar:changeCar,
       onPeer:(info,seat)=>this.load(info,seat),
       onRemove:seat=>this.remove(seat),
       onWithdraw:seat=>this.withdraw(seat),
@@ -273,7 +292,13 @@ export class Race{
   load(info,seat){
     const spec=CARS.find(car=>car.id===info.car),color=finishes[info.paint][1]
     const prev=this.loaded.get(seat)
-    if(prev?.spec===spec&&prev.color===color)return prev.ready
+    if(prev?.spec===spec){
+      if(prev.color!==color){
+        prev.color=color
+        prev.car?.repaint(color)
+      }
+      return prev.ready
+    }
     if(prev)this.remove(seat)
     const rival={spec,color}
     this.loaded.set(seat,rival)

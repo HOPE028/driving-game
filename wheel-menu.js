@@ -37,6 +37,7 @@ const choices = (name, options) => `<div class="pChoice" data-choice="${name}">$
 const stepper = '<div class="pLaps"><button data-laps="-1" aria-label="Fewer laps">−</button><b data-p="laps"></b><button data-laps="1" aria-label="More laps">+</button></div>'
 const weather = choices('rain', [['false', art.sun + 'Clear'], ['true', art.rain + 'Rain']])
 const contact = choices('contact', [['false', 'Off'], ['true', 'On']])
+const editIcon = icon('<path d="M4 16 16 4l4 4L8 20l-5 1zm13-13 1-1a2 2 0 0 1 3 0l1 1a2 2 0 0 1 0 3l-1 1z"/>')
 
 export class WheelMenu {
   constructor(root, { send, tick, turned, view, pose }) {
@@ -61,12 +62,12 @@ export class WheelMenu {
           <div class="pMulti">${art.multi}<b>Multiplayer</b><p><button data-kind="create">Create</button><button data-kind="join">Join</button></p></div>
         </section>
         <section data-page="car" class="pCar" aria-label="Car">
-          <header><h2 data-p="carName"></h2><span data-p="carSpecs"></span></header>
+          <header><h2 data-p="carName" aria-live="polite"></h2><span data-p="carSpecs"></span></header>
           <div class="pSlot" data-slot="car"></div>${arrows}
           <footer><div class="pPaints">${finishes.map(([name, color], i) => `<button data-paint="${i}" aria-label="${name}" style="--paint:${color}"></button>`).join('')}</div><span data-p="paintName"></span></footer>
         </section>
         <section data-page="track" class="pTrack" aria-label="Track">
-          <header><h2 data-p="trackName"></h2><span data-p="trackSpecs"></span></header>
+          <header><h2 data-p="trackName" aria-live="polite"></h2><span data-p="trackSpecs"></span></header>
           <div class="pCard"></div>${arrows}
           <footer>${weather}</footer>
         </section>
@@ -127,28 +128,84 @@ export class WheelMenu {
       if (!this.browsed[name] || this.step !== name) this.look[name] = menu[name]
     }
     const room = this.room
+    if (this.draft && !this.canKeepEdit(before.lobby)) {
+      this.draft = null
+      this.step = 'lobby'
+    }
     if (!room?.host || room.drivers.length < 2) this.confirmClose(false)
     if (room) {
+      clearTimeout(this.following)
       this.kind = room.host ? 'create' : 'join'
-      this.step = 'lobby'
+      if (!this.draft) this.step = 'lobby'
       if (room.drivers.length) this.code = ''
-    } else if (before?.lobby && !before.lobby.setup && !menu.online && !menu.lobby?.error) {
+    } else if (before?.lobby && !before.lobby.setup && !menu.online) {
       // Leaving on the computer also closes the room on the phone.
-      this.step = 'mode'
+      this.step = menu.lobby?.error ? 'lobby' : 'mode'
     }
     // That car didn't load. Go back to choosing one, away from Drive.
     if (menu.error && !menu.mapError && menu.error !== before?.error) {
       this.look.car = menu.car
       this.browsed.car = false
-      if (!this.room) this.step = 'car'
+      if (!this.room && !menu.online) this.step = 'car'
     }
     if (!menu.busy || menu.lobby) this.sent = ''
     this.render()
   }
   get room() { return this.menu?.lobby && !this.menu.lobby.setup ? this.menu.lobby : null }
+  get driver() {
+    const { room } = this
+    return room?.drivers.find(([seat]) => seat === room.me)
+  }
+  canEdit(step) {
+    const { room } = this
+    if (!room || !this.live || this.sent || !this.driver) return false
+    if (step === 'car') return !!room.editCar
+    return step === 'track' && !!room.host && !!room.editRules && !!trackInfo(room.track)
+  }
+  // Keep previews through other drivers' changes, but don't let a stale
+  // preview replace a newer choice made on the computer.
+  canKeepEdit(last) {
+    const { room, step } = this
+    if (!this.canEdit(step) || room.me !== last.me) return false
+    if (room.code && last.code && room.code !== last.code) return false
+    if (step === 'track') return room.track === last.track && room.rain === last.rain
+    const [, car, paint] = this.driver
+    return last.drivers.some(([seat, id, color]) => seat === room.me && id === car && color === paint)
+  }
+  // Only Apply sends a choice. Keep garage browsing, paint preferences and
+  // the live room untouched while previews change on this phone.
+  edit(step) {
+    if (this.draft || !this.canEdit(step)) return
+    const [, car, paint] = this.driver
+    const paints = this.menu.paints.slice()
+    paints[CARS.findIndex(c => c.id === car)] = paint
+    this.draft = { car, paints, track: this.room.track ?? this.look.track, rain: this.room.rain }
+    this.step = step
+    this.render()
+  }
+  get change() {
+    const { draft, room } = this
+    if (!draft || !this.canEdit(this.step)) return null
+    if (this.step === 'car') {
+      const paint = draft.paints[CARS.findIndex(c => c.id === draft.car)] ?? 0
+      if (this.driver[1] !== draft.car || this.driver[2] !== paint) return ['lobbyCar', [draft.car, paint]]
+    } else if (draft.track !== room.track || draft.rain !== room.rain) {
+      return ['lobbyTrack', [draft.track, draft.rain]]
+    }
+    return null
+  }
+  finishEdit(apply) {
+    if (!this.draft) return
+    const change = apply && this.change
+    this.draft = null
+    this.step = 'lobby'
+    if (change) this.launch(...change)
+    else this.render()
+  }
   // Back from a run, the next one is a single tap away.
   returned() {
     const path = paths[this.kind]
+    this.draft = null
     // The reliable menu and the wheel's live state can arrive in either order.
     this.step = this.room ? 'lobby' : path.at(-1) === 'lobby' ? 'mode' : 'race'
     this.code = this.sent = ''
@@ -167,6 +224,7 @@ export class WheelMenu {
     this.browsed[name] = false
   }
   open(step) {
+    if (this.room) return
     this.settle()
     this.step = step
     this.render()
@@ -178,10 +236,12 @@ export class WheelMenu {
   }
   browse(offset) {
     const name = this.step, list = name === 'car' ? garageCars : tracks
-    const at = list.findIndex(item => item.id === this.look[name])
-    this.look[name] = list[(at + offset + list.length) % list.length].id
-    this.browsed[name] = true
+    const look = this.draft ?? this.look
+    const at = list.findIndex(item => item.id === look[name])
+    look[name] = list[(at + offset + list.length) % list.length].id
     this.slide = offset
+    if (this.draft) return this.render()
+    this.browsed[name] = true
     // The computer's picker comes along once the driver pauses on one.
     clearTimeout(this.following)
     this.following = setTimeout(() => {
@@ -191,12 +251,16 @@ export class WheelMenu {
     this.render()
   }
   forward() {
+    if (this.menu?.online || !this.live) return
+    if (this.room) {
+      if (!this.draft && this.room.host && this.room.start && !this.sent) this.pick('race')
+      return
+    }
     const path = paths[this.kind], next = path[path.indexOf(this.step) + 1]
     if (next) {
       this.open(next)
       if (this.kind === 'create' && next === 'lobby') this.launch('create', this.look.car)
     } else if (this.step === 'race') this.launch('go', [this.kind, this.look.car])
-    else if (this.room) this.pick('race')
     else if (this.kind === 'create') this.launch('create', this.look.car)
     else if (this.code.length === 6) this.launch('join', [this.code, this.look.car])
   }
@@ -217,6 +281,15 @@ export class WheelMenu {
     if (!button || button.disabled || !this.menu || button.matches('.pTools button')) return
     const { kind, step, browse, paint, set, laps, key } = button.dataset
     this.tick()
+    if (button.dataset.edit) return this.edit(button.dataset.edit)
+    if (this.draft) {
+      if (button.hasAttribute('data-apply')) return this.finishEdit(true)
+      if (button.hasAttribute('data-revert')) return this.finishEdit(false)
+      if (browse) return this.browse(Number(browse))
+      if (paint && this.step === 'car') this.draft.paints[CARS.findIndex(car => car.id === this.draft.car)] = Number(paint)
+      if (set && this.step === 'track') this.draft.rain = set === 'true'
+      return this.render()
+    }
     if (button.hasAttribute('data-cancel')) return this.confirmClose(false)
     if (button === this.parts.leave || button.hasAttribute('data-close')) {
       if (!this.room) return
@@ -246,7 +319,7 @@ export class WheelMenu {
     this.render()
   }
   syncView(final) {
-    if (!this.visible || !this.live || !this.view.id || this.view.id !== this.look.car) return
+    if (this.room || !this.visible || !this.live || !this.view.id || this.view.id !== this.look.car) return
     const now = performance.now()
     if (!final && now - this.sentView < 1000 / 30) return
     this.sentView = now
@@ -324,22 +397,38 @@ export class WheelMenu {
     this.visible = visible
     this.live = live
     if (!visible || !live) this.confirmClose(false)
+    if (!live && this.draft) {
+      this.draft = null
+      this.step = 'lobby'
+    }
     this.root.hidden = !visible
     this.render()
   }
+  roomRail() {
+    const { room, draft } = this
+    const title = draft ? this.step === 'car' ? 'Car & paint' : 'Track & weather' : room.host ? 'Host' : 'Guest'
+    const heading = `<span class="pRoomTitle"><small>Lobby</small><b>${title}</b></span>`
+    if (draft) return heading + `
+      <button data-apply${this.change ? '' : ' disabled'}>Apply changes</button>
+      <button data-revert>Cancel</button>`
+    const edit = (step, label) => `<button data-edit="${step}"${this.canEdit(step) ? '' : ' disabled'}>
+      ${editIcon}<span>${label}</span></button>`
+    return heading + edit('car', 'Car & paint') + (room.host ? edit('track', 'Track & weather') : '')
+  }
   render() {
     if (!this.visible) { clearTimeout(this.following); return this.view.close() }
-    const { root, parts, menu, room, kind, step, look } = this, path = paths[kind]
+    const { root, parts, menu, room, kind, step, draft } = this, path = paths[kind]
+    const look = draft ?? this.look
     const spec = CARS.find(car => car.id === look.car), info = trackInfo(look.track)
-    const paint = menu?.paints[CARS.indexOf(spec)] ?? 0, [paintName, color] = finishes[paint] ?? finishes[0]
+    const paint = (draft ?? menu)?.paints[CARS.indexOf(spec)] ?? 0, [paintName, color] = finishes[paint] ?? finishes[0]
     const course = kind === 'city' ? cityCourse : kind === 'drift' ? driftCourse : info
     const fixed = !path.includes('track')
     root.dataset.step = step
     for (const page of this.pages) page.hidden = page.dataset.page !== step
 
     const said = { mode: kindNames[kind], car: spec.displayName, track: info.short, race: 'Summary',
-      lobby: room ? room.host ? 'Host' : 'Guest' : kind === 'join' ? 'Join' : 'Create' }
-    const rail = path.map((name, i) => `<button data-step="${name}"${name === step ? ' aria-current="step"' : ''}${room ? ' disabled' : ''}><i>${i + 1}</i><span><small>${fixed && name === 'race' ? 'Drive' : stepNames[name]}</small><b>${i <= path.indexOf(step) || this.seen ? said[name] : '–'}</b></span></button>`).join('')
+      lobby: kind === 'join' ? 'Join' : 'Create' }
+    const rail = room ? this.roomRail() : path.map((name, i) => `<button data-step="${name}"${name === step ? ' aria-current="step"' : ''}><i>${i + 1}</i><span><small>${fixed && name === 'race' ? 'Drive' : stepNames[name]}</small><b>${i <= path.indexOf(step) || this.seen ? said[name] : '–'}</b></span></button>`).join('')
     if (step === path.at(-1)) this.seen = true
     if (this.railed !== rail) parts.rail.innerHTML = this.railed = rail
 
@@ -368,7 +457,7 @@ export class WheelMenu {
 
     const [difficulty, aiLaps, aiContact] = menu?.ai ?? ['normal', 3, false]
     parts.detail.hidden = step !== 'mode' || !menu?.mapDetail
-    const now = { rain: menu?.rain, mapDetail: menu?.mapDetail, difficulty, contact: room ? room.contact : aiContact }
+    const now = { rain: draft?.rain ?? menu?.rain, mapDetail: menu?.mapDetail, difficulty, contact: room ? room.contact : aiContact }
     for (const group of this.groups) for (const b of group.children) b.setAttribute('aria-pressed', b.dataset.set === String(now[group.dataset.choice]))
     this.say('laps', String((room ? room.laps : aiLaps) ?? '–'))
     for (const node of root.querySelectorAll('[data-ai]')) node.hidden = kind !== 'ai'
@@ -408,7 +497,7 @@ export class WheelMenu {
   drawActions() {
     const { parts, menu, room, kind, step, live } = this, { go, note, leave } = parts
     const waiting = !!this.sent || !!menu?.going
-    let label = 'Next', ready = !!menu && live
+    let label = 'Next', ready = !!menu && !menu.online && live
     if (step === 'race') label = waiting ? 'Loading' : kind === 'ai' ? 'Start race' : 'Drive'
     else if (step === 'lobby') {
       if (room) [label, ready] = ['Start race', ready && !!room.start]
@@ -417,13 +506,14 @@ export class WheelMenu {
     }
     const last = step === 'race' || step === 'lobby'
     go.firstElementChild.textContent = label
-    go.disabled = !ready || last && waiting && !room
-    go.hidden = !!room && !room.host
-    leave.hidden = !room
+    go.disabled = !ready || last && waiting
+    go.hidden = !!room && (!room.host || !!this.draft)
+    leave.hidden = !room || !!this.draft
     leave.disabled = !live
     leave.textContent = room?.host && room.drivers.length > 1 ? 'Close lobby' : 'Leave lobby'
     const text = !live ? 'Looking for your computer. Keep Velocity open on it.' : !menu ? 'Connecting'
-      : room ? room.error || room.text : menu.lobby?.error && step === 'lobby' && !waiting ? menu.lobby.error
+      : this.draft ? 'Apply changes to update the lobby.'
+      : room ? room.error || (waiting ? 'Updating lobby…' : room.text) : menu.lobby?.error && step === 'lobby' && !waiting ? menu.lobby.error
       : menu.mapError ? 'Max unavailable. Using Performance.'
       : menu.error || (menu.busy && step !== 'mode' ? 'Loading on your computer' : step === 'car' ? 'Drag to orbit · Pinch to zoom · Double-tap to reset' : '')
     if (note.textContent !== text) note.textContent = text

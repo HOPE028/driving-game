@@ -218,7 +218,9 @@ const phoneMenu=new PhoneMenu({
   },
   lobbyAction(name,value){
     const {net}=race
-    if(name==='laps')net.chooseLaps(value)
+    if(name==='lobbyCar')net.lobby.setCar(...value)
+    else if(name==='lobbyTrack')net.lobby.setTrack(...value)
+    else if(name==='laps')net.chooseLaps(value)
     else if(name==='contact')net.chooseContact(value)
     else if(name==='race'&&!net.submit.hidden)net.submit.click()
     else if(name==='leave'){net.close();closeAll()}
@@ -370,7 +372,7 @@ function applySettings(){
     ?'Press '+prefs.lookAround+' to look around. Press again to smoothly return to your driving view.'
     :'Hold '+prefs.lookAround+' to look around. Release to smoothly return to your driving view.')
   for(const key of ['audio','abs','tc','steeringAssist','drivingLine','ghost','showPace','frameRate','carplayEnabled','phoneFeel','automaticPerformance','diagnostics'])el(key).checked=prefs[key]
-  el('damageEnabled').checked=!!race?.active||prefs.damageEnabled
+  el('damageEnabled').checked=!!race?.active||!!race?.net.visible||prefs.damageEnabled
   el('fps').hidden=!prefs.frameRate&&!prefs.diagnostics
   el('fps').classList.toggle('expanded',prefs.diagnostics)
   carplay.setEnabled(prefs.carplayEnabled)
@@ -452,6 +454,12 @@ function showStats(spec){
     row.setAttribute('aria-valuetext',Math.round(percent)+'% of garage best')
   }
 }
+async function loadCarView(spec,download){
+  const {data,cabinData}=await (download??downloadCar(spec))
+  loadingStatus('Model downloaded','Preparing '+spec.name)
+  await paintLoading()
+  return loadVehicle(spec,world.rear.target.texture,data,cabinData)
+}
 async function chooseCar(index,download){
   const spec=CARS[index]||CARS[0]
   if(game?.car.spec===spec)return
@@ -461,10 +469,7 @@ async function chooseCar(index,download){
   if(game)el('loadError').hidden=true
   let next
   try{
-    const {data,cabinData}=await (download??downloadCar(spec))
-    loadingStatus('Model downloaded','Preparing '+spec.name)
-    await paintLoading()
-    next=await loadVehicle(spec,world.rear.target.texture,data,cabinData)
+    next=await loadCarView(spec,download)
   }catch(error){
     if(!game&&spec!==CARS[0]){
       await chooseCar(0)
@@ -478,6 +483,11 @@ async function chooseCar(index,download){
     picker?.focus()
     return
   }
+  installCar(spec,next,prefs.paints[spec.id])
+  warmup()
+  picker?.focus()
+}
+function installCar(spec,next,finish){
   if(game){
     game.dispose()
     renderer.renderLists.dispose()
@@ -504,15 +514,27 @@ async function chooseCar(index,download){
   game=new Driving(world,view,spec,sound,notify)
   records.laps.attach(game.trial)
   game.onKnock=speed=>phone.hit(speed)
-  paint(prefs.paints[spec.id]);applySettings()
-  warmup()
-  picker?.focus()
+  paint(finish);applySettings()
+}
+// Stay in the same modal while loading. A later choice or a departure
+// can supersede a model download without replacing the active car.
+let carVisit=0
+async function lobbyCar({car,paint:finish}){
+  const ticket=++carVisit
+  const spec=CARS.find(c=>c.id===car)
+  if(game.car.spec!==spec){
+    const next=await loadCarView(spec)
+    if(ticket!==carVisit){next.dispose();return}
+    installCar(spec,next,finish)
+    warmup(null,race.net.lobby.players.get(0).rain)
+  }else if(finish!==prefs.paint)paint(finish)
+  Object.assign(race.net.info,{car,paint:finish})
 }
 function warmup(rival,rain=prefs.rain,other){
   // A guest can arrive from another circuit or weather setting. Prepare
   // the host's track lights and cameras before drawing any rival, then
   // restore the showroom in the same turn without closing the room.
-  if(!rival){
+  if(!rival&&!race.net.visible){
     prepareDrive(rain)
     garage()
     return
@@ -781,13 +803,14 @@ function openPanel(id,condition){
   }
   if(id==='settings'){
     el('settingsContent').scrollTop=0
-    el('mapDetail').disabled=mode!=='garage'
-    el('damageEnabled').disabled=!!race.active
-    el('damageEnabled').checked=!!race.active||prefs.damageEnabled
+    el('mapDetail').disabled=mode!=='garage'||(race.net.visible&&!race.net.lobby.canEditCar)
+    el('damageEnabled').disabled=!!race.active||race.net.visible
+    el('damageEnabled').checked=el('damageEnabled').disabled||prefs.damageEnabled
     for(const setting of ['drivingLine','ghost','showPace'])el(setting).disabled=game.trial.touring
   }
   if(id==='tracks')focusTrack()
   else if(id==='detail')menu.querySelector('[data-detail][aria-pressed=true]').focus()
+  else if(id==='lobby'&&race.net.lobby.link)race.net.status.focus({preventScroll:true})
   else el('dismiss').focus()
   menu.scrollTop=0;syncAudio()
 }
@@ -806,6 +829,7 @@ function back(){
   if(race&&!race.net.confirm.hidden)return race.net.cancel()
   if(panel==='lobby'&&race.net.lobby.link)return race.net.status.focus()
   if(panel==='credits')openPanel('settings')
+  else if(race.net.visible&&panel!=='lobby')openPanel('lobby')
   else if(mode==='drive'&&panel!=='pause')openPanel('pause')
   else {closeAll();syncAudio();audioGesture()}
 }
@@ -820,7 +844,8 @@ function action(name,event){
     // Start on the phone drives straight off from its pairing card.
     if(panel==='phone'&&name==='start'){
       back()
-      return mode==='garage'?start():back()
+      if(!race.net.visible)return mode==='garage'?start():back()
+      return
     }
     if(panel==='pause'){
       if(name==='garage')garage()
@@ -883,7 +908,7 @@ function tapScreen(e){
 
 // Keep decoded images for the garage circuit while a drift session or a
 // guest race temporarily owns the world. GPU resources belong to the track.
-let garageMap,detailTrack,visit=0
+let garageMap,detailTrack,lobbyDetail,visit=0
 function syncMapDetail(){
   el('mapDetail').value=world.track.mapDetail
   el('graphics').value=prefs.graphics
@@ -930,16 +955,32 @@ function openLobby(){
   race.net.open({track:prefs.track,car:game.car.spec.id,paint:prefs.paint,rain:prefs.rain,...records.multiplayer()})
 }
 function changeTrack(id,map,build){
-  if(game.changeTrack(id,map,build))displayTrack(world.track)
+  const changed=game.changeTrack(id,map,build)
+  if(changed)displayTrack(world.track)
   syncMapDetail()
+  return changed
 }
 async function visitTrack(id){
   const ticket=++visit
-  const map=id===prefs.track?garageMap:await loadMap(id,prefs.mapDetail,false)
+  const detail=lobbyDetail??prefs.mapDetail
+  const home=id===prefs.track
+  const map=home&&!!garageMap===(detail==='max')?garageMap:await loadMap(id,detail,false)
+  // A guest keeps their own circuit when leaving. Only a local display
+  // change needs to update the saved garage scenery as well.
+  const nextHome=home?map:detail!==prefs.mapDetail?await loadMap(prefs.track,detail,false):garageMap
   // Leaving a lobby while artwork is in flight must cancel the track swap.
-  if(ticket===visit)changeTrack(id,map)
+  if(ticket!==visit)return
+  if(lobbyDetail){
+    garageMap=nextHome
+    setMapDetail(prefs,garageMap?'max':'performance')
+    lobbyDetail=null
+    save()
+  }
+  return changeTrack(id,map)
 }
 function restoreTrack(){
+  carVisit++
+  lobbyDetail=null
   visit++
   changeTrack(prefs.track,garageMap)
 }
@@ -1059,6 +1100,7 @@ function inputs(){
   el('useDesktop').onclick=el('desktopWheel').onclick=manualControls
   el('forgetPhone').onclick=()=>{phone.forget();wheelCard.open()}
   el('phoneDrive').onclick=()=>{
+    if(race.net.visible)return back()
     const inGarage=mode==='garage'
     closeAll()
     if(inGarage)start()
@@ -1090,6 +1132,11 @@ function inputs(){
     el('swatches').append(b)
   }
   lookAtCar=setupCarMenu(()=>openPanel('cars'),index=>{
+    if(race.net.visible){
+      const {id}=CARS[index]
+      race.net.lobby.setCar(id,prefs.paints[id]??0)
+      return openPanel('lobby')
+    }
     closeAll()
     chooseCar(index)
   })
@@ -1118,6 +1165,11 @@ function inputs(){
     prefs.audio=!prefs.audio;applySettings();audioGesture()
   }
   for(const b of all('#settingsPanel [role=tabpanel] :is(input[type=checkbox],select)'))b.onchange=()=>{
+    if(b.id==='mapDetail'&&race.net.visible){
+      lobbyDetail=b.value
+      if(!race.net.lobby.reloadTrack())lobbyDetail=null
+      return openPanel('lobby')
+    }
     if(b.id==='mapDetail')return selectTrack(prefs.track,b.value)
     // Selecting an assigned key swaps the two actions.
     if(bindings.includes(b.id)){
@@ -1565,7 +1617,11 @@ async function init(){
   startLoadingTips()
   renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
   gpu=gpuMeter(renderer.getContext())
-  setupTracks(id=>openPanel('detail',id))
+  setupTracks(id=>{
+    if(!race.net.visible)return openPanel('detail',id)
+    race.net.lobby.setTrack(id)
+    openPanel('lobby')
+  })
   const download=prefs.mapDetail==='max'?null:downloadCar(CARS[prefs.car])
   if(!download){
     garageMap=await loadMap(prefs.track,prefs.mapDetail)
@@ -1574,7 +1630,7 @@ async function init(){
   studio=showroom(renderer)
   world=createWorld(renderer,prefs.track,garageMap)
   el('mapLoading').hidden=true
-  race=new Race(world,openPanel,start,visitTrack,restoreTrack,warmup,showGarage)
+  race=new Race(world,openPanel,start,visitTrack,restoreTrack,warmup,showGarage,lobbyCar)
   driver=document.querySelector('#mapbox [data-player]')
   syncMapDetail()
   displayTrack(world.track)

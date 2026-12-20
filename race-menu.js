@@ -9,11 +9,23 @@ const panelMarkup = `
   <div class="small"><i class="flag"></i> <span id="lobbyTrack"></span><span id="lobbyRoute"></span></div>
   <h2>Multiplayer</h2>
   <div class="race-format"><span id="lobbyCount">2–3 drivers</span> <i></i> <span id="raceDistance"></span></div>
+  <div id="lobbyActions" hidden>
+    <button id="lobbyCar"><svg aria-hidden="true"><use href="#wheel"/></svg>Change car</button>
+    <button id="lobbyChangeTrack"><svg aria-hidden="true"><use href="#checkered"/></svg>Change track</button>
+    <button id="lobbySettings"><svg aria-hidden="true"><use href="#gear"/></svg>Settings</button>
+  </div>
   <div class="race-grid">
     <div id="lobbyYou"><span>You</span><i></i><strong></strong></div>
+    <div id="lobbyPaint" role="group" aria-label="Car paint" hidden><span>Paint</span></div>
     <div id="lobbyRival" hidden><span>Rival</span><i></i><strong></strong><button hidden>Remove</button></div>
     <div id="lobbyRival2" hidden><span>Rival</span><i></i><strong></strong><button hidden>Remove</button></div>
-    <div id="lobbyWeather"><span>Weather</span><b></b></div>
+    <div id="lobbyWeather">
+      <span>Weather</span><b></b>
+      <select id="lobbyRain" aria-label="Weather" hidden>
+        <option value="clear">Clear</option>
+        <option value="rain">Rain</option>
+      </select>
+    </div>
     <div id="lapSetting">
       <span id="lapLabel">Race laps</span>
       <div id="lapPicker">
@@ -56,6 +68,7 @@ const panelMarkup = `
     <input id="lobbyLink" aria-label="Invitation link" readonly hidden>
   </div>
   <div id="lobbyStatus" role="status" tabindex="-1"></div>
+  <button id="lobbyRetry" hidden>Retry loading</button>
   <button class="primary" id="lobbySubmit" hidden>Start race <svg><use href="#go"/></svg></button>
   <button id="lobbyEnd" hidden>End race for everyone</button>
   <div id="lobbyConfirm" hidden>
@@ -102,6 +115,25 @@ export class RaceMenu {
     this.contact = get('#lobbyContact')
     this.guestContact = get('#guestContact')
     this.distance = get('#raceDistance')
+    this.actions = get('#lobbyActions')
+    this.car = get('#lobbyCar')
+    this.track = get('#lobbyChangeTrack')
+    this.car.onclick = () => document.getElementById('cars').click()
+    this.track.onclick = () => events.openPanel('tracks')
+    get('#lobbySettings').onclick = () => events.openPanel('settings')
+    this.rain = get('#lobbyRain')
+    this.rain.onchange = () => this.lobby.setRain(this.rain.value==='rain')
+    this.retry = get('#lobbyRetry')
+    this.retry.onclick = () => this.lobby.retryLoad()
+    this.paint = get('#lobbyPaint')
+    this.swatches = finishes.map(([name,color],paint) => {
+      const button = document.createElement('button')
+      button.title = button.ariaLabel = name
+      button.style.setProperty('--paint',color)
+      button.onclick = () => this.lobby.setCar(this.lobby.selection.car,paint)
+      this.paint.append(button)
+      return button
+    })
     this.minus.onclick = () => this.chooseLaps(this.info.laps - 1)
     this.plus.onclick = () => this.chooseLaps(this.info.laps + 1)
     this.laps.onfocus = () => this.laps.select()
@@ -163,6 +195,7 @@ export class RaceMenu {
     })
     this.lobby = new Lobby({
       onTrack: events.onTrack,
+      onCar: events.onCar,
       onStatus: (phase, message) => this.update(phase, message),
       onInvitation: () => this.showInvite(this.status.dataset.phase),
       validCar: info => CARS.some(car => car.id === info.car) && !!finishes[info.paint],
@@ -271,16 +304,30 @@ export class RaceMenu {
       setup:+setup, host:+!!lobby.host, code:this.share.hidden ? '' : this.code, text:this.status.textContent,
       error:this.error.hidden ? '' : this.error.textContent,
       edit:+!this.picker.hidden, start:+!this.submit.hidden, me:lobby.seat ?? 0,
+      editCar:+!!lobby.canEditCar, editRules:+!!lobby.canEditTrack,
       track:track ?? null, laps:laps ?? null, contact:contact ?? null,
-      rain:setup || lobby.host ? this.info.rain : lobby.players.get(0)?.rain ?? null,
+      rain:setup ? this.info.rain : lobby.players.get(0)?.rain ?? null,
       drivers:setup ? [] : [...lobby.players].sort(([a],[b])=>a-b).map(([seat,{car,paint}]) => [seat,car,paint])
     }
   }
 
   showRules(setup) {
     const {track,laps,contact} = setup ? this.info : this.lobby
-    const {host,pending,inRace} = this.lobby
-    const editable = setup || (host && !pending && !inRace)
+    const {canEditCar,canEditRules,canEditTrack,players,seat,host,inRace} = this.lobby
+    const assigned = !setup && players.has(seat)
+    const editable = setup || canEditRules
+    this.actions.hidden = !assigned
+    this.car.hidden = !canEditCar
+    this.track.hidden = !host || inRace
+    this.track.disabled = !canEditTrack
+    this.track.title = !canEditTrack && canEditRules ? 'All drivers need the latest game to change tracks' : ''
+    this.paint.hidden = !canEditCar
+    if (assigned) {
+      this.swatches.forEach((b,i)=>b.setAttribute('aria-pressed',players.get(seat).paint===i))
+      this.rain.value = players.get(0).rain ? 'rain' : 'clear'
+    }
+    this.rain.hidden = !canEditRules
+    this.panel.querySelector('#lobbyWeather b').hidden = !!canEditRules
     this.picker.hidden = !editable
     this.guestLaps.hidden = editable
     this.contact.hidden = !editable
@@ -305,7 +352,7 @@ export class RaceMenu {
     this.panel.querySelector('#lobbyTrack').textContent=circuit.name
     this.panel.querySelector('.flag').dataset.track=circuit.id
     this.panel.querySelector('#lobbyCount').textContent = assigned ? players.size+' / 3 drivers' : '2–3 drivers'
-    this.driver('lobbyYou',this.info,assigned ? 'D'+(seat+1)+' · You' : 'You')
+    this.driver('lobbyYou',assigned ? players.get(seat) : this.info,assigned ? 'D'+(seat+1)+' · You' : 'You')
     for (const [i,id] of ['lobbyRival','lobbyRival2'].entries()) {
       const n = others[i]
       if (n===undefined) this.panel.querySelector('#'+id).hidden = true
@@ -331,6 +378,7 @@ export class RaceMenu {
     this.error.hidden = true
     this.status.textContent = message
     this.status.dataset.phase = step
+    this.retry.hidden = !this.lobby.loadFailed || step==='setup'
     this.panel.querySelector('#lobbyRoute').textContent = step==='ready'
       ? (roomServer ? 'LAN' : this.lobby.link.mode) : ''
     this.setup.hidden = step !== 'setup'
@@ -352,7 +400,7 @@ export class RaceMenu {
     this.link.value = shareable ? inviteURL(this.code) : ''
     this.note.hidden = step !== 'setup' && step !== 'invite' && !(open && !inviting) && step !== 'racing'
     this.note.textContent = open && !inviting ? 'Invites unavailable. Connected drivers can still race.'
-      : step === 'racing' ? 'Your seat is saved. The next race can start when everyone is back.'
+      : step === 'racing' ? 'Your seat is saved. Change cars and race options when everyone is back.'
       : roomServer ? 'Use the same LAN server as your friend.'
       : step === 'invite' ? 'Share this code with up to two friends. It expires after 5 minutes without guests.'
       : 'The host sets the track, weather, laps and contact. Only join friends you trust.'
@@ -403,6 +451,7 @@ export class RaceMenu {
       if (phase !== 'closed' && this.visible) {
         this.prepare()
         this.report(message)
+        if (this.panel.hidden) this.events.openPanel('lobby')
       }
     }
   }

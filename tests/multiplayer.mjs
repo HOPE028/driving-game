@@ -284,6 +284,80 @@ async function returnToLobby(page) {
   await page.waitForSelector('#lobbyReset')
 }
 
+// Two real starts with one invitation. Read the cars from the simulation
+// because a signed-in driver's name takes the place of the model on the HUD.
+export async function lobbyEditTest(host,guest) {
+  const pages=[host,guest], both=fn=>Promise.all(pages.map(fn))
+  const cars=['laferrari','countach'].map(id=>CARS.find(car=>car.id===id))
+  const timeout=90000
+  await both(p=>p.waitForSelector('#drive',{timeout}))
+  await host.click('#multiplayer')
+  await host.click('#lobbyHost')
+  await host.waitForSelector('#lobbyOutput')
+  const code=await host.inputValue('#lobbyOutput')
+  await join(host,guest,code,false)
+  const ready=async()=>{
+    await both(p=>p.waitForSelector('#lobbyStatus[data-phase=ready]',{timeout}))
+    assert.ok(await host.inputValue('#lobbyOutput')===code,'Lobby code changed')
+  }
+  await ready()
+  for(const selector of ['#lobbyChangeTrack','#lobbyRain']){
+    assert.ok(await host.isVisible(selector))
+    assert.ok(!await guest.isVisible(selector))
+  }
+  await guest.click('#lobbySettings')
+  await guest.click('#controlsTab')
+  await guest.selectOption('#transmission','manual')
+  await guest.keyboard.press('Escape')
+  await ready()
+  for(const [i,p] of pages.entries()){
+    await p.click('#lobbyCar')
+    await p.click('#carOptions [data-car="'+cars[i].id+'"]')
+    await pages[1-i].waitForFunction(name=>document.querySelector('#lobbyRival strong').textContent===name,cars[i].name,{timeout})
+    await ready()
+  }
+  for(const [track,rain] of [['tsukuba',false],['monza',true]]){
+    const name=trackInfo(track).name
+    if(await host.textContent('#lobbyTrack')!==name){
+      await host.click('#lobbyChangeTrack')
+      await host.click('#trackOptions [data-circuit="'+track+'"]')
+      await guest.waitForFunction(name=>document.querySelector('#lobbyTrack').textContent===name,name,{timeout})
+      await ready()
+    }
+    await host.selectOption('#lobbyRain',rain?'rain':'clear')
+    await guest.waitForFunction(text=>document.querySelector('#lobbyWeather b').textContent===text,rain?'Rain':'Clear',{timeout})
+    await ready()
+    await both(async (p,i)=>{
+      assert.equal(await p.textContent('#lobbyTrack'),name)
+      assert.equal(await p.textContent('#lobbyYou strong'),cars[i].name)
+      assert.equal(await p.textContent('#lobbyRival strong'),cars[1-i].name)
+      await p.evaluate(async()=>{
+        const {Race}=await import('./race.js')
+        const step=Race.prototype.step
+        window.editGrid=null
+        Race.prototype.step=function(...args){
+          step.apply(this,args)
+          const {car,trial}=this.game
+          if(!trial.raceElapsed)return
+          Race.prototype.step=step
+          window.editGrid={track:this.world.track.id,course:trial.track.id,rain:!!car.wetness,
+            manual:car.manual,car:car.spec.id,rivals:[...this.rivals.values()].map(r=>r.car.spec.id)}
+        }
+      })
+    })
+    await host.click('#lobbySubmit')
+    await both(async (p,i)=>{
+      await p.waitForFunction(()=>window.editGrid,null,{timeout})
+      assert.deepEqual(await p.evaluate(()=>editGrid),{track,course:track,rain,
+        manual:i===1,car:cars[i].id,rivals:[cars[1-i].id]})
+    })
+    await returnToLobby(guest)
+    await returnToLobby(host)
+    await ready()
+    assert.equal(await guest.inputValue('#transmission'),'manual')
+  }
+}
+
 // Exercise both pedal mappings on a real start. Watch every frame from Esc
 // through resume, including the first one after the dialog closes.
 export async function raceCoastTest(host,guest,drivers) {

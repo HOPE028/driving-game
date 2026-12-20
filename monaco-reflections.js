@@ -415,7 +415,7 @@ export function carLighting(scene,b,meshes,trees,sun,sunShader,reflected){
     lightRival(material,inks){
       if(!material.isMeshStandardMaterial)return
       if(inks)racePrint(material,inks)
-      finish(material,uniforms,sunShader,detailFor(material))
+      return finish(material,uniforms,sunShader,detailFor(material))
     },
     update(renderer,view,wet,graphics,s){
       if(!view)return

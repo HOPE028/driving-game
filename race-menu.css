@@ -6,16 +6,28 @@
 #lobbyPanel h2{margin:12px 0 4px}
 .race-format{display:flex;align-items:center;gap:11px;color:#c8d3df;font-size:14px}
 .race-format i{display:block;width:3px;height:3px;background:#8593a7;border-radius:50%}
+#lobbyActions{display:flex;gap:7px;margin-top:16px}
+#lobbyActions button,#lobbyRetry{background:#ffffff0e;border:1px solid #ffffff26;border-radius:6px;font-size:14px;font-weight:600}
+#lobbyActions button{flex:1;gap:7px;padding:6px;white-space:nowrap}
+#lobbyActions svg{width:17px;height:17px}
+#lobbyActions button:disabled{opacity:.55;cursor:default}
+#lobbyActions button:enabled:hover,#lobbyRetry:hover{background:#ffffff20}
+#lobbyRetry{width:100%;margin-top:12px}
 .race-grid{border-block:1px solid #ffffff24;font-size:14px;margin:17px 0}
 .race-grid>div{display:flex;align-items:center;gap:9px;padding:9px 0}
 .race-grid span{margin-right:auto;color:var(--muted)}
 .race-grid strong{font-size:14px;text-align:right}
 .race-grid i{flex:none;width:13px;height:13px;border-radius:50%;box-shadow:inset 0 0 0 1px #ffffff47}
 .race-grid b{font-weight:500}
-#lapSetting{border-top:1px solid #ffffff14;margin-top:2px;min-height:52px}
-#lapPicker,#lobbyContact{border:1px solid #ffffff3d;border-radius:5px;background:#0d1623}
-#lobbyContact{width:130px;min-height:36px;padding:0 8px;font-size:15px;font-weight:600}
-#lobbyContact:hover{border-color:#ffffff80}
+#lobbyWeather{border-top:1px solid #ffffff14;margin-top:2px}
+#lobbyPaint{gap:5px;padding-top:0}
+#lobbyPaint button{min-height:30px;width:30px;padding:3px;border:2px solid transparent;border-radius:50%}
+#lobbyPaint button::before{content:"";background:var(--paint);border-radius:50%;width:100%;aspect-ratio:1;box-shadow:inset 0 0 0 1px #ffffff47}
+#lobbyPaint button:hover{border-color:#ffffff69}
+#lobbyPaint button[aria-pressed=true]{border-color:white}
+#lapPicker,#lobbyContact,#lobbyRain{border:1px solid #ffffff3d;border-radius:5px;background:#0d1623}
+#lobbyContact,#lobbyRain{width:130px;min-height:36px;padding:0 8px;font-size:15px;font-weight:600}
+#lobbyContact:hover,#lobbyRain:hover{border-color:#ffffff80}
 #lapPicker{display:flex;align-items:stretch}
 #lapPicker button{padding:0;width:38px;min-height:34px;font-size:20px;line-height:1;background:#ffffff0e;touch-action:manipulation}
 #lapPicker button:hover:enabled{background:#ffffff24}
@@ -51,7 +63,7 @@
 #lobbySubmit{margin-top:20px}
 #lobbyReset{margin-top:15px;width:100%;background:#ffffff0d;border-radius:4px;font-size:14px}
 #lobbyReset:hover{background:#ffffff1f}
-#lobbyPanel .race-grid button:not(#lapMinus,#lapPlus){
+#lobbyPanel :is(#lobbyRival,#lobbyRival2) button{
   color:#ffc3c8;font-size:13px;min-height:32px;padding:5px 7px;border-radius:4px
 }
 #lobbyEnd{width:100%;margin-top:15px;border:1px solid #ffffff42;border-radius:4px}
@@ -67,6 +79,11 @@
 #lobbyStatus[data-phase=racing]{text-align:center;color:#ffd78e}
 #lobbyNote{font-size:12px;line-height:1.5;margin:15px 0 0;text-align:center}
 @media(max-width:520px){
+  #lobbyActions{gap:5px}
+  #lobbyActions button{font-size:13px;white-space:normal}
+  #lobbyActions svg{display:none}
+  #lobbyPaint{gap:2px}
+  #lobbyPaint button{width:clamp(23px,7vw,30px);min-height:0;aspect-ratio:1}
   .race-format{font-size:12px;gap:7px}
   .race-grid,.race-grid strong{font-size:13px}
   .race-grid>div{gap:7px}
@@ -84,6 +101,8 @@ body.racing:not(.ai-racing) #resultTimes span{overflow-wrap:anywhere;text-align:
 #lobbyPanel.can-invite #lobbyStatus[data-phase=invite]{margin-top:16px}
 #lobbyPanel.can-invite #lobbySubmit{margin-top:14px}
 @media(max-height:800px){
+  #menu:has(#lobbyPanel:not([hidden])){max-height:calc(100dvh - 24px);padding-block:16px}
+  #lobbyActions{margin-top:10px}
   #lobbyPanel h2{margin-top:6px}
   #lobbyPanel .race-grid{margin:11px 0}
   #lobbyPanel .race-grid>div{padding:6px 0}

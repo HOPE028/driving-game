@@ -428,6 +428,36 @@ async function aiRace(game, phone) {
   assert.equal(await rivals.locator('[data-set=true]').getAttribute('aria-pressed'), 'true')
 }
 
+async function editLobby(game, phone) {
+  const host = () => game.evaluate(() => {
+    const { car, paint, rain } = friend.players.get(0)
+    return { car, paint, rain, track: friend.track, code: document.querySelector('#lobbyOutput').value }
+  })
+  await phone.waitForSelector('#pits[data-step=lobby] .pGo:enabled')
+  const before = await host()
+  for (const apply of [false, true]) {
+    await phone.tap('[data-edit=car]:enabled')
+    assert.ok(await phone.isDisabled('[data-apply]'))
+    assert.ok(await phone.isHidden('.pLeave'))
+    assert.ok(await phone.isHidden('.pGo'))
+    await phone.tap('.pCar [data-browse="1"]')
+    await phone.tap('.pCar [data-paint="4"]')
+    assert.deepEqual(await host(), before)
+    await phone.tap(apply ? '[data-apply]:enabled' : '[data-revert]')
+  }
+  await game.waitForFunction(old => friend.connected && friend.players.get(0).car !== old.car &&
+    friend.players.get(0).paint === 4, before, { timeout: 90000 })
+  await phone.tap('[data-edit=track]:enabled')
+  assert.ok(await phone.isDisabled('[data-apply]'))
+  await phone.tap('.pTrack [data-browse="1"]')
+  await phone.tap('.pTrack [data-set=' + !before.rain + ']')
+  await phone.tap('[data-apply]:enabled')
+  await game.waitForFunction(old => friend.connected && friend.track !== old.track &&
+    friend.players.get(0).rain !== old.rain, before, { timeout: 90000 })
+  await phone.waitForSelector('#pits[data-step=lobby] .pGo:enabled', { timeout: 90000 })
+  assert.equal((await host()).code, before.code)
+}
+
 async function multiplayer(game, phone) {
   await phone.tap('.pRail [data-step=mode]')
   await phone.tap('[data-kind=create]')
@@ -463,6 +493,7 @@ async function multiplayer(game, phone) {
       await phone.waitForSelector('#pits[data-step=lobby] .pRoom')
       assert.ok(await phone.isDisabled('.pGo'))
       await game.evaluate(() => friend.returnToLobby())
+      if (epoch === 1) await editLobby(game, phone)
     }
     await phone.waitForSelector('.pGo:enabled')
     await phone.tap('.pLeave')

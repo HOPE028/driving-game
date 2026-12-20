@@ -60,9 +60,11 @@ test('phone settings accept only supported controls and values for the active pa
 
 test('the menu accepts only known choices', () => {
   for (const [name, value] of [['car', 'r35'], ['track', 'monaco'], ['mapDetail', 'max'], ['mapDetail', 'performance'], ['paint', ['f1', 6]], ['rain', true], ['laps', 99], ['difficulty', 'pro'],
+    ['lobbyCar', ['f1', 6]], ['lobbyTrack', ['monza', true]],
     ['go', ['drift', 's13']], ['join', ['012345', 'r35']], ['create', 'r35'], ['resume']])
     assert.deepEqual(menuAction({ do: name, value }), [name, value])
   for (const [name, value] of [['car', 'toString'], ['track', 'drift2'], ['mapDetail', 'other'], ['mapDetail', 1], ['paint', ['f1', 7]], ['paint', ['f1', '0']], ['rain', 1], ['laps', 0], ['laps', 2.5], ['laps', 100],
+    ['lobbyCar', ['f1', 7]], ['lobbyCar', ['other', 0]], ['lobbyCar', ['f1', 0, 1]], ['lobbyTrack', ['monza', 'true']], ['lobbyTrack', ['city', false]], ['lobbyTrack', ['drift', true]],
     ['difficulty', 'x'], ['go', 'solo'], ['go', ['solo', 'x']], ['join', ['12345', 'r35']], ['create', null], ['constructor', 1], ['__proto__', 1], [{}, 1], [undefined, 1]])
     assert.equal(menuAction({ do: name, value }), null, String(name))
 })
@@ -113,16 +115,103 @@ test('choices wait for loading that began on the computer and are dropped once a
   assert.deepEqual(log, ['track eifel'])
 })
 
-test('an open lobby keeps its car and track', () => {
-  const { log, pick } = garage({ lobby: true })
+test('only explicit lobby choices change the room, and late choices never change the garage', () => {
+  const { game, log, pick } = garage({ lobby: true })
   pick('car', 'f1')
   pick('paint', ['r35', 1])
   pick('track', 'monza')
+  pick('rain', true)
   pick('go', ['solo', 'r35'])
+  pick('create', 'r35')
   assert.deepEqual(log, [])
+  pick('lobbyCar', ['r35', 3])
+  pick('lobbyTrack', ['monza', false])
   pick('laps', 5)
+  pick('contact', true)
   pick('race')
-  assert.deepEqual(log, [['laps', 5], ['race', undefined]])
+  game.lobby = false
+  pick('lobbyCar', ['f1', 3])
+  pick('lobbyTrack', ['monaco', true])
+  assert.deepEqual(log, [['lobbyCar', ['r35', 3]], ['lobbyTrack', ['monza', false]], ['laps', 5], ['contact', true], ['race', undefined]])
+})
+
+function wheelMenu(send) {
+  return Object.assign(Object.create(WheelMenu.prototype), {
+    step: 'mode', kind: 'solo', look: {}, browsed: {}, code: '012345', confirm: { hidden: true }, render() {}, live: true, send,
+  })
+}
+
+test('lobby previews stay on the wheel until Apply, even when the roster updates', () => {
+  const { game, log, pick } = garage({ lobby: true }), wheel = wheelMenu(pick)
+  const lobby = { host: 1, editCar: 1, editRules: 1, start: 1, me: 0, track: 'monza', rain: true, drivers: [[0, 'r35', 3]] }
+  const update = () => wheel.receive({ ...game.describe(), lobby })
+  update()
+  wheel.edit('car')
+  assert.equal(wheel.change, null)
+  wheel.browse(-1)
+  assert.equal(wheel.following, undefined)
+  wheel.forward()
+  wheel.finishEdit(false)
+  assert.equal(wheel.step, 'lobby')
+  assert.deepEqual(log, [])
+  wheel.edit('car')
+  wheel.browse(-1)
+  wheel.draft.paints[CARS.findIndex(car => car.id === 'f1')] = 6
+  lobby.drivers.push([1, 's13', 1])
+  update()
+  assert.deepEqual(wheel.change, ['lobbyCar', ['f1', 6]])
+  wheel.finishEdit(true)
+  wheel.forward() // No start while waiting for acknowledgement.
+  assert.deepEqual(log, [['lobbyCar', ['f1', 6]]])
+  update()
+  wheel.edit('track')
+  assert.equal(wheel.change, null)
+  assert.equal(wheel.draft.track, 'monza')
+  wheel.browse(-1)
+  wheel.draft.rain = false
+  assert.equal(wheel.following, undefined)
+  wheel.finishEdit(true)
+  assert.deepEqual(log, [['lobbyCar', ['f1', 6]], ['lobbyTrack', ['tsukuba', false]]])
+  assert.deepEqual(wheel.look, { car: 'r35', track: 'tsukuba' })
+})
+
+test('a newer choice on the computer invalidates a conflicting phone preview', () => {
+  const { game, log, pick } = garage({ lobby: true }), wheel = wheelMenu(pick)
+  const lobby = { host: 1, editCar: 1, editRules: 1, me: 0, track: 'monza', rain: false, drivers: [[0, 'r35', 0]] }
+  for (const [step, change] of [['car', { drivers: [[0, 'r35', 1]] }], ['track', { rain: true }]]) {
+    wheel.receive({ ...game.describe(), lobby })
+    wheel.edit(step)
+    wheel.browse(-1)
+    wheel.receive({ ...game.describe(), lobby: { ...lobby, ...change } })
+    wheel.finishEdit(true)
+    assert.equal(wheel.step, 'lobby')
+    assert.deepEqual(log, [])
+  }
+})
+
+test('guests can edit their own car only, and countdown or race entry discards the draft', () => {
+  const { game, log, pick } = garage({ lobby: true }), wheel = wheelMenu(pick)
+  const lobby = { host: 0, editCar: 1, editRules: 1, me: 1, track: 'monza', rain: false, drivers: [[0, 'r35', 3], [1, 'f1', 2]] }
+  const waiting = { ...game.describe(), lobby }
+  wheel.receive(waiting)
+  assert.equal(wheel.canEdit('track'), false)
+  assert.ok(!wheel.roomRail().includes('data-edit="track"'))
+  wheel.edit('car')
+  assert.equal(wheel.draft.car, 'f1')
+  assert.equal(wheel.change, null)
+  wheel.browse(1)
+  wheel.finishEdit(true)
+  for (const next of [{ ...waiting, lobby: { ...lobby, editCar: 0 } }, { ...game.describe(), online: 1 }]) {
+    wheel.receive(waiting)
+    wheel.edit('car')
+    wheel.browse(1)
+    wheel.receive(next)
+    assert.equal(wheel.step, 'lobby')
+    assert.equal(wheel.draft, null)
+    wheel.finishEdit(true)
+    wheel.forward()
+  }
+  assert.deepEqual(log, [['lobbyCar', ['r35', 0]]])
 })
 
 test('returning from a race and leaving the lobby are separate commands', () => {
@@ -138,9 +227,7 @@ test('returning from a race and leaving the lobby are separate commands', () => 
 test('the wheel returns to the same lobby whichever update arrives first', () => {
   const { game } = garage()
   for (const host of [0, 1]) for (const menuFirst of [false, true]) {
-    const wheel = Object.assign(Object.create(WheelMenu.prototype), {
-      step: 'mode', kind: 'solo', look: {}, browsed: {}, code: '012345', confirm: { hidden: true }, render() {},
-    })
+    const wheel = wheelMenu()
     const lobby = { host, setup: 0, drivers: [[0, 'r35', 0], [1, 'f1', 0]] }
     const waiting = { ...game.describe(), lobby }
     wheel.receive(waiting)
@@ -177,7 +264,7 @@ test('the phone hears about a change once, and again after it reconnects', () =>
 test('a full lobby fits the backup relay', () => {
   const long = 'x'.repeat(160), drivers = CARS.slice(0, 3).map((car, seat) => [seat, car.id, 6])
   const { sent, menu, game } = garage(), plain = game.describe.bind(game)
-  game.describe = () => ({ ...plain(), error: long, result: [long, 1], lobby: { setup: 0, host: 1, code: '123456', text: long, error: long, edit: 1, start: 1, me: 0, track: 'tsukuba', laps: 99, contact: true, rain: true, drivers } })
+  game.describe = () => ({ ...plain(), error: long, result: [long, 1], lobby: { setup: 0, host: 1, code: '123456', text: long, error: long, edit: 1, editCar: 1, editRules: 1, start: 1, me: 0, track: 'tsukuba', laps: 99, contact: true, rain: true, drivers } })
   menu.update(0, 'a')
   assert.ok(JSON.stringify(sent[0]).length < 2000)
 })

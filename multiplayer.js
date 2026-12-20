@@ -1,5 +1,7 @@
 import {defaultLaps,maxLaps,validLaps} from './session.js'
 import {trackInfo} from './tracks.js'
+import {CARS} from './cars.js'
+import {finishes} from './finishes.js'
 import {layoutFor} from './layout.js'
 import {avatars, driverName, validAvatar} from './driver-profile.js'
 import { DirectLink, RoomLink, roomServer } from './race-link.js'
@@ -21,8 +23,7 @@ export function driverLabel(info) {
 
 // Never forward arbitrary peer properties to the scene, UI or asset loader.
 function player(info) {
-  if (!info || typeof info.car !== 'string' || !/^[a-z0-9_-]{1,40}$/i.test(info.car) ||
-      !Number.isInteger(info.paint) || info.paint < 0 || info.paint > 255) return null
+  if (!info || !CARS.some(c=>c.id===info.car) || !Number.isInteger(info.paint) || !finishes[info.paint]) return null
   const safe = {car:info.car, paint:info.paint, rain:!!info.rain}
   const name = driverName(info.name)
   if (name) {
@@ -51,6 +52,8 @@ function snapshot(data, laps, lapLength) {
 }
 
 const guestSeat = seat => seat === 1 || seat === 2
+const sameCar = (a,b) => a?.car===b.car && a.paint===b.paint
+const load = async (fn,...args) => fn?.(...args)
 
 // Seat 0 hosts. Each guest needs only one working route to the host, who
 // forwards the other guest's validated samples and coordinates the start.
@@ -83,6 +86,13 @@ export class Lobby {
     this.host = host
     this.seat = host ? 0 : null
     this.players = new Map(host ? [[0,this.info]] : [])
+    this.localCar = this.info
+    this.loadFailed = false
+    this.editable = host
+    this.legacy = new Set()
+    this.accepted = new Map()
+    this.editId = 0
+    this.request = this.queued = null
     this.loads = new Map()
     this.ready = new Set()
     this.lastSeen = new Map()
@@ -104,7 +114,7 @@ export class Lobby {
         this.connected = false
         this.status('connecting','Loading cars…')
         this.timeout(90000,'A driver took too long to load. Try again.')
-        if (!host) link.send({type:'hello',info:this.info})
+        if (!host) link.send({type:'hello',info:this.info,edits:true})
         this.heartbeat ??= setInterval(() => this.checkConnections(),2000)
       },
       retry: () => {
@@ -176,7 +186,8 @@ export class Lobby {
     this.returned.clear()
     this.players.clear()
     this.loads.clear()
-    this.trackLoad = null
+    this.trackLoad = this.carLoad = this.request = this.queued = null
+    this.loadFailed = false
     this.lastSeen.clear()
     link.close()
     this.status(phase,detail)
@@ -188,6 +199,78 @@ export class Lobby {
   get settings() {
     return {laps:this.laps,contact:this.contact}
   }
+  get canEditCar() {
+    return !!this.link && this.editable && !this.pending && !this.inRace && this.players.has(this.seat)
+  }
+  get canEditRules() {
+    return this.canEditCar && this.host
+  }
+  get canEditTrack() {
+    // Previous clients accept new rival cars but reject changes of circuit.
+    return this.canEditRules && !this.legacy.size
+  }
+  get selection() {
+    return this.queued ?? this.request ?? this.info
+  }
+  setTrack(track,rain=this.info?.rain) {
+    if (!this.canEditRules || !trackInfo(track) || typeof rain!=='boolean' ||
+        (track!==this.track && !this.canEditTrack)) return false
+    if (track===this.track && rain===this.info.rain) return true
+    if (track!==this.track) this.trackLoad = null
+    this.track = track
+    for (const [seat,driver] of this.players) this.players.set(seat,{...driver,rain})
+    this.info = this.players.get(0)
+    this.announce()
+    return true
+  }
+  setRain(rain) {
+    return typeof rain==='boolean' && this.setTrack(this.track,rain)
+  }
+  setCar(car,paint) {
+    if (!this.canEditCar) return false
+    const info = player({...this.info,car,paint})
+    if (!info || this.events.validCar?.(info)===false) return false
+    if (sameCar(this.selection,info)) return true
+    if (!this.host) return this.requestEdit(info)
+    this.info = info
+    this.players.set(0,info)
+    this.announce()
+    return true
+  }
+  reloadTrack() {
+    if (!this.canEditCar) return false
+    if (!this.host) return this.requestEdit(this.selection,true)
+    this.trackLoad = null
+    this.announce()
+    return true
+  }
+  // Only one guest request is in flight. A later selection supersedes the
+  // queued one. Nothing changes locally until the host confirms the choice.
+  requestEdit({car,paint},reload=false) {
+    const edit = {car,paint,reload:reload || !!this.queued?.reload}
+    if (this.request) this.queued = edit
+    else {
+      this.connected = false
+      this.request = {...edit,id:++this.editId}
+      this.link.send({type:'edit',epoch:this.epoch,id:this.request.id,car,paint})
+    }
+    if (this.link) this.status('connecting','Updating lobby…')
+    return true
+  }
+  acceptEdit(m,seat) {
+    if (!this.canEditRules || !this.players.has(seat) || this.legacy.has(seat) ||
+        m.epoch!==this.epoch || !Number.isSafeInteger(m.id) || m.id<=(this.accepted.get(seat)??0)) return
+    const old = this.players.get(seat)
+    const info = player({...old,car:m.car,paint:m.paint})
+    if (!info || this.events.validCar?.(info)===false) return
+    this.accepted.set(seat,m.id)
+    if (!sameCar(old,info)) {
+      if (old.car===info.car) this.loads.delete(seat)
+      else this.unload(seat)
+      this.players.set(seat,info)
+    }
+    this.announce()
+  }
   setLaps(laps) {
     return this.setSettings(laps,this.contact)
   }
@@ -195,7 +278,7 @@ export class Lobby {
     return this.setSettings(this.laps,contact)
   }
   setSettings(laps,contact) {
-    if (!this.link || !this.host || this.pending || this.inRace ||
+    if (!this.canEditRules ||
         !validLaps(laps) || typeof contact !== 'boolean') return false
     if (laps === this.laps && contact === this.contact) return true
     this.laps = laps
@@ -210,10 +293,10 @@ export class Lobby {
     const revision = ++this.revision
     this.ready.clear()
     this.connected = false
-    if (!this.lastSeen.size) return this.waitForDrivers()
     const players = Array.from(this.players, ([seat,info]) => ({seat,...info}))
     for (const seat of this.players.keys()) {
-      if (seat) this.link.send({type:'roster',revision,epoch:this.epoch,seat,players,track:this.track,...this.settings},seat)
+      if (seat) this.link.send({type:'roster',revision,epoch:this.epoch,seat,players,
+        edits:true,accepted:this.accepted.get(seat)??0,track:this.track,...this.settings},seat)
       // A failed send can remove the seat and publish a new roster.
       if (revision!==this.revision || !this.link) return
     }
@@ -225,7 +308,7 @@ export class Lobby {
         (this.seat!==null && this.seat!==m.seat) || !Array.isArray(m.players) ||
         m.players.length<2 || m.players.length>3) return
     const contact = contactMode(m)
-    if (!trackInfo(m.track) || (this.track && m.track!==this.track) ||
+    if (!trackInfo(m.track) ||
         !validLaps(m.laps) || typeof contact !== 'boolean') return
     const roster = new Map()
     for (const item of m.players) {
@@ -235,9 +318,20 @@ export class Lobby {
     }
     if (!roster.has(0) || !roster.has(m.seat)) return
     const own = roster.get(m.seat)
-    if (own.car!==this.info.car || own.paint!==this.info.paint) return
+    const confirmed = this.request && m.accepted===this.request.id && m.epoch===this.epoch
+    if (!sameCar(confirmed ? this.request : this.info,own)) return
+    if (this.track!==m.track || (confirmed && this.request.reload)) this.trackLoad = null
+    this.editable = m.edits===true
+    if (confirmed) this.request = null
+    // The host may have started synchronizing just as we clicked. Reissue
+    // the latest choice after that countdown has been cancelled.
+    if (this.request && m.epoch!==this.epoch) {
+      this.queued = {...this.selection,reload:this.request.reload || !!this.queued?.reload}
+      this.request = null
+    }
     // An older host may omit our profile. A hostile one may try to rename us.
-    roster.set(m.seat,{...this.info,rain:own.rain})
+    this.info = {...this.info,car:own.car,paint:own.paint,rain:roster.get(0).rain}
+    roster.set(m.seat,this.info)
     this.track = m.track
     this.laps = m.laps
     this.contact = contact
@@ -246,32 +340,57 @@ export class Lobby {
     this.resetRound(m.epoch)
     for (const [seat,old] of this.players) {
       const next = roster.get(seat)
-      if (seat!==this.seat && (!next || next.car!==old.car || next.paint!==old.paint)) this.remove(seat)
+      if (seat===this.seat) continue
+      if (!next || next.car!==old.car) this.remove(seat)
+      else if (next.paint!==old.paint) this.loads.delete(seat)
     }
     this.players = roster
+    if (this.request) return
+    if (this.queued) {
+      const next = this.queued
+      this.queued = null
+      return this.requestEdit(next,next.reload)
+    }
     this.loadCars()
   }
   async loadCars() {
     const {link,revision} = this
-    const loading = this.loads.size < this.players.size - 1
+    const loading = !this.trackLoad || !sameCar(this.localCar,this.info) || this.loads.size < this.players.size - 1
+    this.loadFailed = false
     this.status('connecting',loading ? 'Loading track and cars…' : 'Updating lobby…')
-    this.timeout(90000,'A driver took too long to load. Try again.')
-    try {
-      // Settings edits reuse loaded cars and pending promises without touching the scene.
-      this.trackLoad ??= Promise.resolve(this.events.onTrack?.(this.track))
-      for (const [seat,info] of this.players) {
-        if (seat===this.seat || this.loads.has(seat)) continue
-        this.loads.set(seat,Promise.resolve(this.events.onPeer?.(info,seat)))
-      }
-      await Promise.all([this.trackLoad,...this.loads.values()])
-    } catch {
-      if (this.link===link && this.revision===revision) this.end('error','Could not load the track or a rival car.')
-      return
+    // Heartbeats still detect disconnects. Leave room for a driver to retry
+    // a failed download without expiring the other seats while they wait.
+    clearTimeout(this.timer)
+    this.trackLoad ??= load(this.events.onTrack,this.track)
+    if (!sameCar(this.localCar,this.info)) {
+      this.localCar = this.info
+      this.carLoad = load(this.events.onCar,this.info)
     }
+    for (const [seat,info] of this.players) {
+      if (seat===this.seat || this.loads.has(seat)) continue
+      this.loads.set(seat,load(this.events.onPeer,info,seat))
+    }
+    const seats = [...this.loads.keys()]
+    const [track,local,...peers] = await Promise.allSettled([this.trackLoad,this.carLoad,...this.loads.values()])
     if (this.link!==link || this.revision!==revision) return
+    if (track.status==='rejected') this.trackLoad = null
+    if (local.status==='rejected') this.localCar = null
+    peers.forEach((result,i) => {
+      if (result.status==='rejected') this.unload(seats[i])
+    })
+    if (!this.trackLoad || !this.localCar || seats.length!==this.loads.size) {
+      this.loadFailed = true
+      return this.status('connecting','Could not load the track or a car. Retry or change your selection.')
+    }
     if (!this.host) return link.send({type:'ready',revision,...this.settings})
+    if (!this.lastSeen.size) return this.waitForDrivers()
     this.ready.add(0)
     this.checkReady()
+  }
+  retryLoad() {
+    if (!this.link || !this.loadFailed) return false
+    this.loadCars()
+    return true
   }
   checkReady() {
     if (this.connected || this.players.size<2 || this.lastSeen.size+1!==this.players.size ||
@@ -286,10 +405,15 @@ export class Lobby {
     this.status('connected',!this.host ? 'Waiting for the host to start.' :
       this.players.size===3 ? 'All three drivers are ready.' : 'Start now or invite one more driver.')
   }
-  remove(seat) {
+  unload(seat) {
     this.loads.delete(seat)
+    this.events.onRemove?.(seat)
+  }
+  remove(seat) {
     this.returned.delete(seat)
-    if (this.players.delete(seat)) this.events.onRemove?.(seat)
+    this.legacy.delete(seat)
+    this.accepted.delete(seat)
+    if (this.players.delete(seat)) this.unload(seat)
   }
   kick(seat) {
     if (!this.host || this.inRace || this.pending || !guestSeat(seat) || !this.players.has(seat)) return false
@@ -430,11 +554,17 @@ export class Lobby {
       const peer = player(m.info)
       if (!peer || this.events.validCar?.(peer)===false) return link.drop(source)
       peer.rain = this.info.rain
+      if (m.edits!==true) this.legacy.add(source)
       this.players.set(source,peer)
       return this.announce()
     }
+    if (this.host && m.type==='edit') return this.acceptEdit(m,source)
     if (!this.host && m.type==='roster') return this.acceptRoster(m)
     const sameContact = contactMode(m)===this.contact
+    if (!this.host && this.request) {
+      if (m.type==='prepare' && m.id===this.epoch+1) link.send({type:'defer',id:m.id})
+      return
+    }
     if (m.type==='ready' && !this.connected && m.revision===this.revision && m.laps===this.laps && this.players.has(source)) {
       if (!sameContact) {
         if (this.host && m.contact===undefined) {
@@ -464,6 +594,9 @@ export class Lobby {
       this.pending = {id:m.id}
       link.send({type:'armed',id:m.id,time:now(),contact:this.contact})
       this.status('connecting','Synchronizing the start…')
+    } else if (m.type==='defer' && this.host && !this.inRace && round && m.id===round.id &&
+               !round.deadline && !round.offsets.has(source)) {
+      this.endRace()
     } else if (m.type==='armed' && this.host && round && round.id===m.id && sameContact && !round.deadline &&
                !round.offsets.has(source) && valid(m.time,1e12)) {
       round.offsets.set(source,m.time-(round.sent+now())/2)
