@@ -38,7 +38,7 @@ export class WheelCard {
         <div>
           <ol>
             <li>Scan this with your phone’s camera.</li>
-            <li>Tap <b>Start</b> and hold the phone sideways.</li>
+            <li>Tap <b>Start with rotation</b> and allow motion.</li>
             <li>Turn it like a wheel.</li>
           </ol>
           <p>Can’t scan it? Type this code at <b data-wc="page"></b></p>

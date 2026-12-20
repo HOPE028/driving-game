@@ -21,7 +21,13 @@ export async function wheelPage(browser, site, signal, { relay = false, guided =
     const wide = (innerWidth > innerHeight) === (screen.orientation.angle % 180 === 0)
     setInterval(() => {
       const angle = window.waving ? 24 * Math.sin(performance.now() / 350) : window.turn
-      dispatchEvent(Object.assign(new Event('deviceorientation'), { beta: wide ? 90 - angle : -angle, gamma: -90 }))
+      if (window.gravityOnly) {
+        const a = angle * Math.PI / 180
+        const [x, y] = wide ? [Math.sin(a), Math.cos(a)] : [Math.cos(a), -Math.sin(a)]
+        dispatchEvent(Object.assign(new Event('devicemotion'), {
+          accelerationIncludingGravity: { x: x * 9.81, y: y * 9.81, z: 0 },
+        }))
+      } else dispatchEvent(Object.assign(new Event('deviceorientation'), { beta: wide ? 90 - angle : -angle, gamma: -90 }))
     }, 1000 / 60)
   }, guided)
   return phone

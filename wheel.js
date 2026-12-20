@@ -13,7 +13,7 @@ import { WheelMenu } from './wheel-menu.js'
 import { codeFrom, keyFrom, keyHash, readCar, readMusic, validTuning } from './wheel-protocol.js'
 import { Coaching, loadProfile, saveProfile, defaults } from './wheel-profile.js'
 import { WheelSetup } from './wheel-setup.js'
-import { grip, lean, wheelAngle, wrap } from './wheel-tilt.js'
+import { gravityReading, grip, lean, wheelAngle, wrap } from './wheel-tilt.js'
 
 const el = id => document.getElementById(id)
 const root = document.documentElement
@@ -103,7 +103,8 @@ function showMode() {
   menu.show(started && active && choosing() && !setup.active, link.live)
   const page = leaving ? 'leaving' : mode
   const [title, ...buttons] = {
-    pause: ['Paused', ['resume', 'Resume'], ['restart', 'Restart'], ['garage', 'Back to garage']],
+    pause: ['Paused', ['resume', 'Resume'], ...(keys ? [['rotation', 'Enable rotation']] : []),
+      ['restart', 'Restart'], ['garage', 'Back to garage']],
     finish: [race?.result?.[0] || 'Finished', ...race?.result?.[1] ? [['again', 'Race again']] : [], ['garage', 'Back to garage']],
     replay: ['Replay on your computer', ['garage', 'Exit replay']],
     leaving: ['Leave the race?', ['stay', 'Keep driving'], ['garage', 'Leave race']],
@@ -116,8 +117,10 @@ function showMode() {
     const button = Object.assign(document.createElement('button'), { textContent: label })
     const run = () => {
       feel.tick()
+      if (name === 'rotation') return start()
       if (name === 'stay') { leaving = false; showMode() } else pick(name)
     }
+    if (name === 'rotation') button.id = 'pauseRotation'
     if (['garage', 'restart', 'again'].includes(name)) {
       button.dataset.protect = ''
       button.confirmHold = run
@@ -136,7 +139,7 @@ function receive(packet) {
     if (!active) {
       stop()
       step('start')
-      el('startHelp').textContent = 'Desktop controls active. Tap Start to drive here.'
+      el('startHelp').textContent = 'Desktop controls active. Tap Start with rotation to drive here.'
     } else {
       showMode()
       send(true)
@@ -289,7 +292,8 @@ el('goFull').onclick = fillScreen
 
 // ---- Steering -------------------------------------------------------------
 let hold = screenAngle() % 180 ? screenAngle() : 90
-let center = null, reading = null, captured = 0, keys = false, listening = false
+let center = null, reading = null, captured = 0, keys = false
+let motionSession
 function feedback() {
   const enabled = allowFeel && profile?.feel !== false
   if (feel.enabled === enabled) return
@@ -312,13 +316,9 @@ function configure(p) {
   showMode()
 }
 const setup = new WheelSetup(configure, () => feel.tick())
-el('tButtons').onclick = () => {
-  setup.root.hidden = true
-  keys = true
-  drive()
-}
 el('editWheel').onclick = () => {
-  if (!choosing() || keys) return
+  if (!choosing()) return
+  if (keys) return start()
   el('advice').hidden = el('undoWheel').hidden = true
   setup.open(profile, true)
   showMode()
@@ -328,46 +328,84 @@ el('undoWheel').onclick = () => {
   el('undoWheel').hidden = true
 }
 
-async function readMotion() {
-  // iPhones ask for permission, and only from inside a tap.
-  const sensor = window.DeviceOrientationEvent
-  if (!sensor || !isSecureContext) throw Error('This phone has no motion sensor the browser can read.')
-  if (sensor.requestPermission && await sensor.requestPermission() !== 'granted')
-    throw Error('Velocity needs motion access to steer. Close this page, open it again and choose Allow.')
-  if (!listening) window.addEventListener('deviceorientation', event => {
-    if (!Number.isFinite(event.beta) || !Number.isFinite(event.gamma)) return
+async function readMotion(signal) {
+  if (!isSecureContext) throw Error('Open the HTTPS wheel link from the garage QR code to use rotation.')
+  const orientation = window.DeviceOrientationEvent, motion = window.DeviceMotionEvent
+  if (!orientation && !motion) throw Error('Open the wheel in a browser that supports motion sensors.')
+  // Ask inside the tap, before any other action can consume it.
+  const sensor = orientation?.requestPermission ? orientation : motion
+  if (sensor?.requestPermission && await sensor.requestPermission() !== 'granted')
+    throw Error('Allow motion access for this site, then retry rotation. If the prompt is blocked, reopen the wheel in your phone’s browser.')
+  if (signal.aborted) return
+
+  let source = ''
+  const accept = (event, value) => {
+    if (source && event.type !== source) return
     const now = performance.now()
     const stamp = event.timeStamp > 0 && event.timeStamp <= now ? event.timeStamp : now
     if (stamp < captured || now - stamp >= 250) return
+    source = event.type
     captured = stamp
-    reading = { beta: event.beta, gamma: event.gamma }
-    if (started && !document.hidden) steer(stamp)
-  })
-  listening = true
-  for (let i = 0; i < 25 && !Number.isFinite(reading?.beta); i++) await new Promise(resolve => setTimeout(resolve, 100))
-  if (!Number.isFinite(reading?.beta)) throw Error('The browser isn’t sharing motion. Allow motion sensors in its site settings.')
+    reading = value
+    if (started && !keys && !document.hidden) steer(stamp)
+  }
+  const orient = event => {
+    if (Number.isFinite(event.beta) && Number.isFinite(event.gamma))
+      accept(event, { beta: event.beta, gamma: event.gamma })
+  }
+  for (const type of ['deviceorientation', 'deviceorientationabsolute'])
+    window.addEventListener(type, orient, { signal })
+
+  // Prefer orientation. If unavailable, use gravity for the entire session
+  // so the wheel never changes coordinate systems during a corner.
+  const begin = performance.now()
+  const accelerate = event => {
+    if (source && source !== 'devicemotion') return
+    const gravity = gravityReading(event.accelerationIncludingGravity, apple)
+    if (gravity && performance.now() - begin >= 350) accept(event, gravity)
+  }
+  window.addEventListener('devicemotion', accelerate, { signal })
+  for (let i = 0; i < 60 && !reading && !signal.aborted; i++)
+    await new Promise(resolve => setTimeout(resolve, 50))
+  if (signal.aborted) return
+  if (!reading) throw Error('No rotation readings yet. Allow motion sensors for this site, move the phone slightly and retry.')
+  if (source === 'devicemotion') {
+    window.removeEventListener('deviceorientation', orient)
+    window.removeEventListener('deviceorientationabsolute', orient)
+  } else window.removeEventListener('devicemotion', accelerate)
 }
+
 async function start() {
-  el('start').disabled = true
-  // All three need this tap, so ask before waiting for any of them.
+  motionSession?.abort()
+  const session = motionSession = new AbortController()
+  const buttons = ['start', 'retryMotion', 'useKeys', 'editWheel', 'pauseRotation'].map(el).filter(Boolean)
+  for (const button of buttons) button.disabled = true
+  if (started) release()
   reading = null
-  const motion = readMotion()
-  fillScreen()
-  stayAwake()
+  const motion = readMotion(session.signal)
+  if (!started) {
+    fillScreen()
+    stayAwake()
+  }
   try {
     await motion
-    keys = false
+    if (session.signal.aborted) return
   } catch (error) {
+    if (session.signal.aborted) return
+    session.abort()
     el('motionHelp').textContent = error.message
     step('motion')
     return
-  } finally { el('start').disabled = false }
+  } finally {
+    if (session === motionSession) for (const button of buttons) button.disabled = false
+  }
+  keys = false
   drive()
 }
 function drive() {
   started = true
   center = null
-  el('editWheel').hidden = keys
+  el('editWheel').textContent = keys ? 'Enable rotation' : 'Wheel settings'
   feedback()
   if (!keys) { setup.open(profile); steer(captured) }
   else activate()
@@ -379,6 +417,7 @@ function drive() {
   showMode()
 }
 function stop() {
+  motionSession?.abort()
   if (!started) return
   started = active = false
   setup.root.hidden = el('advice').hidden = true
@@ -388,7 +427,8 @@ function stop() {
   if (document.fullscreenElement) document.exitFullscreen()
 }
 el('start').onclick = el('retryMotion').onclick = start
-el('useKeys').onclick = el('startButtons').onclick = () => {
+el('useKeys').onclick = () => {
+  motionSession?.abort()
   keys = true
   fillScreen()
   stayAwake()
@@ -530,11 +570,11 @@ const lowered = (dx, dy) => turned === 90 ? -dx : turned === 180 ? -dy : turned 
 // the gas. Work out every touch ourselves, the screen's buttons included.
 el('wheel').addEventListener('touchstart', event => {
   // The switch that ticks needs the touch for itself.
-  if (!event.target.closest('.taptic,#pits,#training,#advice')) event.preventDefault()
+  if (!event.target.closest('.taptic,#pits,#training,#advice,#pauseRotation')) event.preventDefault()
 }, { passive: false })
 el('wheel').addEventListener('contextmenu', event => event.preventDefault())
 el('wheel').addEventListener('pointerdown', event => {
-  if (setup.active || !active || !link.live || suspended) return
+  if (setup.active || !active || !link.live || suspended || event.target.closest('#pauseRotation')) return
   const protectedButton = event.target.closest('[data-protect]')
   if (protectedButton) {
     const touch = {}
@@ -689,7 +729,7 @@ function frame(now) {
   }
   const ms = Math.round(delay ?? 0)
   const path = link.relayed ? ' ms · Relay' : ' ms · Direct'
-  const status = now < tipUntil ? tip : lost ? 'Reconnecting' : delay === null ? 'Connected' : ms + path
+  const status = now < tipUntil ? tip : lost ? 'Reconnecting' : delay === null ? 'Connected' : (keys ? 'Backup arrows' : 'Rotation') + ' · ' + ms + path
   if (lineText.textContent !== status) lineText.textContent = status
   line.classList.toggle('live', !lost && ms < 80)
   line.classList.toggle('slow', !lost && ms >= 150)

@@ -9,7 +9,7 @@ import { Effects, read } from '../phone-app/haptics.js'
 import { Calibration, Coaching, defaults } from '../wheel-profile.js'
 import { WheelLink } from '../wheel-link.js'
 import { spacing, Taptic } from '../wheel-taptic.js'
-import { grip, lean, lockRange, Settle, wheelAngle, wheelSteer } from '../wheel-tilt.js'
+import { gravityReading, grip, lean, lockRange, Settle, wheelAngle, wheelSteer } from '../wheel-tilt.js'
 import { ClockMatch, PhoneInput, admit, codeFrom, foresight, isKey, joinLink, keyFrom, keyHash, musicAction,
   newKey, validView, validTuning, packCar, packMusic, readCar, readMusic, roomFor, silence, version } from '../wheel-protocol.js'
 
@@ -32,6 +32,17 @@ test('turning the phone steers the same way and amount in both landscape grips',
     if (Math.abs(turn) < 80) assert.equal(grip(r), hold)
     near(wheelAngle(r, hold), turn)
   }
+})
+test('accelerometer-only rotation preserves both landscape grips and rejects missing gravity', () => {
+  for (const inverted of [false, true]) for (const hold of [90, 270]) for (const turn of [-70, 0, 70]) {
+    const scale = (inverted ? -9.81 : 9.81) * (hold === 90 ? 1 : -1)
+    const r = gravityReading({ x: scale * Math.cos(turn * rad), y: -scale * Math.sin(turn * rad), z: 0 }, inverted)
+    assert.equal(grip(r), hold)
+    near(wheelAngle(r, hold), turn)
+    near(lean(r), 0)
+  }
+  for (const invalid of [null, {}, { x: null, y: 1, z: 2 }, { x: 0, y: 0, z: 0 }])
+    assert.equal(gravityReading(invalid), null)
 })
 test('leaning the phone back does not weaken the steering', () => {
   for (const lean of [20, 45, 60]) near(wheelAngle(reading(30, lean, 90), 90), 30)

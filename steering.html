@@ -16,7 +16,7 @@
 <link rel="preload" href="vendor/titillium-web/900.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="carplay.css?v=wheel1">
 <link rel="stylesheet" href="tracks.css?v=grandtour1">
-<link rel="stylesheet" href="wheel.css?v=wheel3">
+<link rel="stylesheet" href="wheel.css?v=rotation1">
 <link rel="stylesheet" href="wheel-menu.css?v=wheel3">
 <script type="importmap">
 {"imports":{
@@ -47,7 +47,7 @@
   "./wheel-taptic.js":"./wheel-taptic.js?v=wheel3",
   "./wheel-link.js":"./wheel-link.js?v=wheel3",
   "./wheel-protocol.js":"./wheel-protocol.js?v=wheel3",
-  "./wheel-tilt.js":"./wheel-tilt.js?v=wheel3"
+  "./wheel-tilt.js":"./wheel-tilt.js?v=rotation1"
 }}
 </script>
 </head>
@@ -101,7 +101,6 @@
       <strong id="tStep"></strong>
       <h1 id="tTitle" aria-live="polite"></h1>
       <p id="tDetail"></p>
-      <button id="tButtons">Steer with buttons</button>
     </div>
     <div id="tMeter">
       <div id="tGauge"><svg viewBox="0 0 24 24"><use href="#level"/></svg></div>
@@ -148,18 +147,17 @@
   </section>
   <section data-step="start" hidden>
     <h1>Your phone is the wheel</h1>
-    <p>Hold the screen upright in landscape. Set your steering range, then pick a car and track.</p>
+    <p>Turn your phone like a steering wheel to steer left and right. Hold it sideways with the screen upright and allow motion access.</p>
     <p>Hold Pause, Camera or Recenter for 3 seconds. Pedals and Rear respond immediately.</p>
-    <button id="start" class="main">Start</button>
+    <button id="start" class="main">Start with rotation</button>
     <p id="startHelp" role="status"></p>
-    <button id="startButtons">Steer with buttons</button>
     <button id="newCode">Connect to a different computer</button>
   </section>
   <section data-step="motion" hidden>
-    <h1>Motion is off</h1>
+    <h1>Rotation unavailable</h1>
     <p id="motionHelp"></p>
-    <button id="retryMotion" class="main">Try again</button>
-    <button id="useKeys">Steer with buttons</button>
+    <button id="retryMotion" class="main">Retry rotation</button>
+    <button id="useKeys">Use backup arrows for this session</button>
   </section>
   <section data-step="replaced" hidden>
     <h1>Another phone is the wheel</h1>
@@ -178,6 +176,6 @@
     <button id="pairInstead">Use this phone as a wheel</button>
   </section>
 </main>
-<script type="module" src="wheel.js?v=wheel3"></script>
+<script type="module" src="wheel.js?v=rotation1"></script>
 </body>
 </html>

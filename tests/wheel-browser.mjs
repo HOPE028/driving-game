@@ -104,6 +104,8 @@ async function driving(game, phone, relay) {
   await phone.tap('.pGo')
   await game.waitForSelector('#hud')
   await phone.waitForSelector('#pauseCap')
+  assert.equal(await phone.isVisible('.steerKeys'), false)
+  assert.equal(await phone.isVisible('[data-tap=center]'), true)
   await phone.waitForFunction(() => document.querySelector('#line span').textContent.includes('ms'))
   await game.waitForFunction(() => window.controls && wheel.input.clock.ready)
   await game.keyboard.down('w')
@@ -178,12 +180,39 @@ async function driving(game, phone, relay) {
   await game.keyboard.down('w')
   await game.waitForFunction(() => !wheel.owned && controls.throttle === 1)
   await game.keyboard.up('w')
-  await phone.tap('#startButtons')
+  // A denied permission is the only route to backup arrows in this test.
+  // Retrying from pause must restore real rotation without re-pairing.
+  assert.equal(await phone.isVisible('#useKeys'), false)
+  assert.equal(await phone.locator('#startButtons,#tButtons').count(), 0)
+  await phone.evaluate(() => {
+    window.motionAllowed = false
+    Object.defineProperty(DeviceOrientationEvent, 'requestPermission', {
+      value: async () => window.motionAllowed ? 'granted' : 'denied',
+    })
+  })
+  await phone.tap('#start')
+  await phone.waitForSelector('#retryMotion')
+  assert.equal(await game.evaluate(() => wheel.owned), false)
+  await phone.tap('#useKeys')
   await game.waitForFunction(() => wheel.owned)
   await phone.waitForSelector('#face:not(.parked) .steerKeys')
   await touches('touchStart', '[data-hold=left]')
   await game.waitForFunction(() => controls.steer === 1)
   await touches('touchEnd')
+  await hold(phone, '#pauseCap')
+  await game.waitForSelector('#pausePanel')
+  await phone.evaluate(() => { window.motionAllowed = true; window.gravityOnly = true })
+  await phone.tap('#pauseRotation')
+  await phone.waitForSelector('#training')
+  await phone.waitForSelector('#training', { state: 'hidden' })
+  await phone.waitForSelector('#face:not(.choosing) #stopped button:first-of-type')
+  assert.equal(await phone.isVisible('.steerKeys'), false)
+  await phone.tap('#stopped button:first-of-type')
+  await phone.waitForSelector('#face:not(.parked) .gas')
+  for (const turn of [36, -36]) {
+    await phone.evaluate(a => { window.turn = a }, turn)
+    await game.waitForFunction(a => controls.steer * Math.sign(a) > .2, turn)
+  }
   await hold(phone, '#pauseCap')
   await game.waitForSelector('#pausePanel')
   await hold(phone, '#stopped button:last-child')

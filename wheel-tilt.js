@@ -6,9 +6,21 @@ export const wrap = angle => ((angle + 180) % 360 + 360) % 360 - 180
 
 // World up in the phone's own axes: x to its right, y to its top, z out of
 // the glass.
-function up({ beta, gamma }) {
+function up({ beta, gamma, axes }) {
+  if (axes) return axes
   if (!Number.isFinite(beta) || !Number.isFinite(gamma)) return null
   return [-Math.cos(beta * rad) * Math.sin(gamma * rad), Math.sin(beta * rad)]
+}
+
+// Some browsers only supply accelerometer readings. Rotation about the
+// glass comes from the same two components of world up as orientation.
+export function gravityReading(gravity, inverted = false) {
+  const { x, y, z } = gravity ?? {}
+  if (![x, y, z].every(Number.isFinite)) return null
+  const magnitude = Math.hypot(x, y, z)
+  if (magnitude < 1) return null
+  const scale = (inverted ? -1 : 1) / magnitude
+  return { axes: [x * scale, y * scale] }
 }
 
 // The way up the driver is holding it. 90 has the top of the phone on the
