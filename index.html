@@ -63,7 +63,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
 <link rel="stylesheet" href="city.css?v=city1">
 <script type="importmap">
 {"imports":{
-  "./records-ui.js":"./records-ui.js?v=drivers1",
+  "./records-ui.js":"./records-ui.js?v=velocity2",
   "./lap-conditions.js":"./lap-conditions.js?v=drivers1",
   "./online-laps.js":"./online-laps.js?v=drivers1",
   "./driver-profile.js":"./driver-profile.js?v=drivers1",
@@ -147,7 +147,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./motion.js":"./motion.js?v=formula2",
   "./tire-plume.js":"./tire-plume.js?v=formula2",
   "./physics.js":"./physics.js?v=wheel1",
-  "./session.js":"./session.js?v=velocity1",
+  "./session.js":"./session.js?v=velocity2",
   "./drift-layout.js":"./drift-layout.js?v=drift3",
   "./drift-scenery.js":"./drift-scenery.js?v=grandtour1",
   "./driving.js":"./driving.js?v=velocity1",
@@ -174,7 +174,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./driving-line.js":"./driving-line.js?v=frames1",
   "./driving-line-plan.js":"./driving-line-plan.js?v=stages2",
   "./race-contact.js":"./race-contact.js?v=rivals2",
-  "./vehicle-contact.js":"./vehicle-contact.js?v=formula2",
+  "./vehicle-contact.js":"./vehicle-contact.js?v=velocity2",
   "./monaco-spray.js":"./monaco-spray.js?v=grandtour1",
   "./max-circuits.js":"./max-circuits.js?v=grandtour1",
   "./max-common.js":"./max-common.js?v=frames3",
@@ -902,7 +902,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
       </div>
       <div role="tabpanel" id="settingsTiming" aria-labelledby="timingTab" hidden>
         <label>Personal best ghost<input type="checkbox" id="ghost" aria-describedby="ghostHelp"></label>
-        <p id="ghostHelp">Grass and sand count toward your personal lap only. World laps require a clean run with no wall contact. Driving 3 m backwards along the circuit invalidates it. The fastest lap for each car and weather gets a ghost.</p>
+        <p id="ghostHelp">Grass and sand count toward your personal lap only. World laps require staying on the road and avoiding walls, vehicles and obstacles. Driving 3 m backwards along the circuit invalidates it. The fastest lap for each car and weather gets a ghost.</p>
         <label>Sector times and live gap<input type="checkbox" id="showPace" aria-describedby="paceHelp"></label>
         <p id="paceHelp">In time trials, a minus sign means you’re ahead of your best lap. Each split compares just that sector. Pause and open Lap times to review this run.</p>
       </div>

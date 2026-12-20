@@ -177,7 +177,7 @@ Local times stay in this browser profile on this device. The local server and th
 
 Open **Profile** in the garage to set a guest name and picture for multiplayer. On an account-enabled host, use **Sign in** to save solo stats and automatically submit new laps. To try the service locally with disposable accounts, use `npm run online` on Node 24 and open [the test game](http://127.0.0.1:8087/). The static site and LAN relay keep guest play available.
 
-Choose **Lap times → World leaderboard** to compare the same car, track, weather and settings, including traction control. Personal laps remain flexible. World laps require tarmac on paved circuits or the actual dirt or snow road on stages, no kerb or wall contact and unchanged settings. Times are client-reported. See [account setup, privacy and integrity limits](ONLINE.md).
+Choose **Lap times → World leaderboard** to compare the same car, track, weather and settings, including traction control. Personal laps remain flexible. World laps require tarmac on paved circuits or the actual dirt or snow road on stages, no contact with kerbs, walls, vehicles or solid obstacles, and unchanged settings. Times are client-reported. See [account setup, privacy and integrity limits](ONLINE.md).
 
 ### Watch a solo replay
 

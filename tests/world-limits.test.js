@@ -2,6 +2,9 @@ import test, { beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { CARS } from '../cars.js'
 import { layoutFor } from '../layout.js'
+import { city } from '../city-layout.js'
+import { contactOverlap, resolveContact } from '../vehicle-contact.js'
+import { OnlineLaps } from '../online-laps.js'
 import { Vehicle } from '../physics.js'
 import { TimeTrial, stepSize } from '../session.js'
 import { controls, stageDriver } from './lap-driver.js'
@@ -105,6 +108,76 @@ test('any barrier correction disqualifies even with no damage or audible impact'
   }
 })
 
+// Only barriers are solid on current solo courses. Exercise the same car
+// and block solvers as races and city touring inside a timed fixture.
+for (const obstacle of [false, true]) {
+  const reason = obstacle ? 'Obstacle contact' : 'Vehicle contact'
+  test(reason + ' preserves a personal lap but sends clean=false', async () => {
+    const run = trial('tsukuba')
+    run.setDamageEnabled(false)
+    const sent = [], reports = []
+    const online = new OnlineLaps(() => 'TestDriver', () => false,
+      (_, message) => reports.push(message), async (action, data) => {
+        if (action === 'finish') sent.push(data)
+        return {id:'fixture'}
+      })
+    online.attach(run)
+    run.startFlyingLap()
+    cross(run)
+    if (obstacle) {
+      run.track = {...run.track, wallContact:city.wallContact}
+      probe(run, 30, 7.25)
+      assert.ok(run.car.x < 7.25)
+    } else {
+      const other = trial('tsukuba')
+      run.vehicleContacts = () => {
+        const car = run.car
+        other.car.reset(car.x + spec.width - .03, car.z, car.yaw)
+        other.car.vx = car.vx
+        other.car.vz = car.vz
+        assert.ok(contactOverlap(car, other.car))
+        assert.equal(run.worldInvalidReason, null) // a query alone is harmless
+        const hit = resolveContact(other.car, car)
+        assert.ok(hit.depth > .02)
+        assert.equal(hit.closing, 0) // no impulse or damage callback
+        assert.equal(other.worldInvalidReason, reason)
+      }
+      probe(run, 30, 0)
+      run.vehicleContacts = null
+    }
+    assert.equal(run.car.damage, 0)
+    assert.equal(run.invalid, false)
+    assert.equal(run.worldInvalidReason, reason)
+    probe(run, 31, 0)
+    cross(run)
+    await new Promise(resolve => setImmediate(resolve))
+    assert.equal(run.worldInvalidReason, null)
+    assert.equal(run.records.read(false).count, 1)
+    assert.ok(Number.isFinite(run.best) && run.ghost.length)
+    assert.deepEqual(sent.map(({valid,clean}) => [valid,clean]), [[true,false]])
+    assert.deepEqual(reports, ['Personal only · ' + reason])
+  })
+}
+
+test('a car hit on the timing beam disqualifies both adjacent laps only', () => {
+  const run = trial('tsukuba'), other = new Vehicle(spec), finished = []
+  run.finish = () => finished.push(run.worldInvalidReason)
+  run.startFlyingLap()
+  cross(run)
+  run.vehicleContacts = () => {
+    other.reset(run.car.x + spec.width - .02, run.car.z)
+    other.vx = -8
+    assert.ok(resolveContact(run.car, other).closing > 7)
+  }
+  cross(run)
+  assert.equal(run.worldInvalidReason, 'Vehicle contact')
+  run.vehicleContacts = null
+  cross(run)
+  cross(run)
+  assert.deepEqual(finished, ['Vehicle contact', 'Vehicle contact', null])
+  assert.equal(run.records.read(false).count, 3)
+})
+
 test('stage limits follow the road mesh, including a single tire across a curved edge', () => {
   for (const [id, side, station] of [['mesa', -1, 994], ['kelo', 1, 2368.5]]) {
     const run = trial(id)
@@ -128,7 +201,7 @@ test('stage limits follow the road mesh, including a single tire across a curved
       run.road = track.locate(car.x, car.z)
       run.sampleTires()
       assert.ok(car.tireContacts.every(p => p.surface === track.surface))
-      assert.equal(run.worldTrackLimit(false), d > 0 ? 'Off stage' : null)
+      assert.equal(run.worldTrackLimit(), d > 0 ? 'Off stage' : null)
     }
   }
 })

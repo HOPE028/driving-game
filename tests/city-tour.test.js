@@ -46,6 +46,7 @@ test('touring stays untimed while parked, moving, reversing and resetting',()=>{
 test('a traffic impact slows the player and holds the other driver, with optional damage',()=>{
   for(const enabled of [false,true]){
     const trial=drive(),{car,track}=trial
+    trial.onLapStart=trial.onLapFinish=()=>assert.fail('Touring opened a timed lap')
     trial.setDamageEnabled(enabled)
     const other=track.tour.traffic.cars.find(c=>c.z===-35&&c.x===-2)
     car.reset(other.x,other.z+spec.length+.02)
@@ -56,6 +57,9 @@ test('a traffic impact slows the player and holds the other driver, with optiona
     assert.equal(other.speed,0)
     assert.ok(other.braking&&other.hold>0)
     assert.equal(car.damage>0,enabled)
+    assert.equal(trial.worldInvalidReason,null)
+    assert.equal(trial.records,undefined)
+    assert.equal(trial.frames.length,0)
   }
 })
 

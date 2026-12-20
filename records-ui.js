@@ -220,7 +220,7 @@ export function driverRecords(currentSetup, drivingLine) {
     el('worldRules').textContent = (surface === 'asphalt' ?
       'All four wheels on tarmac. Avoid kerbs, grass and sand.' :
       'Keep all four wheels inside the ' + surface + ' road, including over jumps.') +
-      ' No wall contact. Keep the same settings from start to finish.'
+      ' Avoid walls, vehicles and obstacles. Keep the same settings from start to finish.'
     el('worldTable').hidden = el('myTimes').hidden = true
     el('boardNotice').textContent = enabled ? 'Loading times…' : offline
     el('refreshWorld').disabled = !enabled

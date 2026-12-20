@@ -78,6 +78,10 @@ export function applyContactDamage(trial, hit, vx, vz) {
 export function resolveContact(a, b) {
   const hit = contactOverlap(a, b)
   if (!hit) return null
+  // Only resolved contacts count. Predictions also call contactOverlap.
+  // Report both sides even during the damage cooldown or at zero speed.
+  a.onVehicleContact?.()
+  b.onVehicleContact?.()
   const { x, z, nx, nz, depth } = hit
   const ma = 1 / a.spec.massKg, mb = 1 / b.spec.massKg
   const ia = 1 / a.spec.yawInertia, ib = 1 / b.spec.yawInertia

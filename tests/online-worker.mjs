@@ -14,7 +14,8 @@ test('Worker and D1 register, edit, authenticate, separate personal and ranked l
   const options = {
     modules: [
       'online/worker', 'online/auth', 'online/errors', 'driver-profile', 'lap-conditions',
-      'cars', 'tracks', 'layout', 'routes', 'stages', 'monaco', 'eifel', 'stage-surfaces', 'drift-layout'
+      'cars', 'tracks', 'layout', 'routes', 'stages', 'monaco', 'eifel', 'stage-surfaces', 'drift-layout',
+      'city-layout', 'vehicle-contact'
     ].map(file => ({type:'ESModule', path:file + '.js'})),
     compatibilityDate:'2026-07-01', compatibilityFlags:['nodejs_compat'],
     d1Databases:['DB'], d1Persist:false, bindings:{ORIGIN:origin},

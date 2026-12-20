@@ -17,7 +17,7 @@ const api = page => page.waitForResponse(r => r.url() === site + 'api/velocity/f
 const legacy = JSON.stringify({time:50, frames:[1,2,3]})
 
 async function open(staticOnly = false) {
-  const page = await browser.newPage({viewport:{width:1280,height:800}})
+  const page = await browser.newPage({serviceWorkers:'block',viewport:{width:1280,height:800}})
   page.on('pageerror', e => errors.push(e.message))
   await page.routeWebSocket('**/*', socket => socket.close())
   await page.route('**/*', async route => {
@@ -27,7 +27,7 @@ async function open(staticOnly = false) {
     if (staticOnly && url.startsWith(site + 'api/')) errors.push('API call on static host')
     return route.continue()
   })
-  await page.addInitScript(legacy => {
+  if (!staticOnly) await page.addInitScript(legacy => {
     if (!localStorage.getItem('apex.prefs.2')) {
       localStorage.setItem('apex.prefs.2', JSON.stringify({
         track:'tsukuba', car:0, audio:false, mapDetail:'performance', graphics:'performance'
@@ -137,7 +137,14 @@ async function check() {
   assert.equal(await guest.isVisible('#worldTable'), false)
   await guest.context().close()
 
+  // With no saved preferences, the static game keeps the garage defaults.
   const offline = await open(true)
+  await offline.waitForSelector('#drive')
+  assert.equal(await offline.textContent('#name'), 'F1')
+  assert.equal(await offline.textContent('#chooseTrack [data-track-name]'), 'Monaco')
+  assert.equal(await offline.textContent('#detailName'), 'Max Max Max')
+  assert.equal(await offline.inputValue('#graphics'), 'max')
+  assert.equal(await offline.inputValue('#rivalDetail'), 'quality')
   await offline.click('#driverButton')
   assert.equal(await offline.isVisible('#loginPassword'), false)
   assert.equal(await offline.isVisible('#driverForm'), true)
@@ -147,7 +154,7 @@ async function check() {
   await offline.click('#drive')
   await offline.waitForSelector('#hud')
   assert.deepEqual(errors, [])
-  console.log('Online profile, lobby, simulated lap, public board, network failure and static guest checks passed.')
+  console.log('Online profile, lobby, simulated lap, public board, network failure and static guest and garage default checks passed.')
 }
 
 const lock = (process.platform === 'darwin' ? '/private/tmp' : tmpdir()) + '/velocity-chrome.lock'
@@ -159,7 +166,10 @@ try {
   db = localDatabase()
   server = await localServer(db)
   site = 'http://127.0.0.1:' + server.address().port + '/'
-  browser = await chromium.launch({channel:'chrome', args:['--disable-background-networking']})
+  browser = await chromium.launch({channel:'chrome', headless:true, args:[
+    '--disable-background-networking', '--disable-component-update', '--disable-sync',
+    '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'
+  ]})
   await check()
 } finally {
   await browser?.close()

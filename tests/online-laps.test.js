@@ -170,7 +170,7 @@ test('invalid or outdated setups, race and drift fields, identity overrides and 
   const begin = {rules, setup, expectedName:a.name}
   await post('start', a, {...begin, rules:rules+1}, 400)
   for (const change of [
-    {car:'unknown'}, {track:'drift'}, {track:'unknown'}, {duel:true},
+    {car:'unknown'}, {track:'drift'}, {track:'city'}, {track:'unknown'}, {duel:true},
     {mode:'race'}, {tc:0}, {abs:undefined}, {rain:'false'}, {manual:null}
   ]) await post('start', a, {...begin, setup:{...setup, ...change}}, 400)
   const lap = await start(a)

@@ -76,7 +76,7 @@ export async function analyticsTest(page) {
     assert.equal(inits, 1)
     assert.equal(hits[0].event, '$pageview')
     assert.equal(hits[0].properties.$current_url, site)
-    assert.doesNotMatch(JSON.stringify(hits), /private|012345|example\.invalid/i)
+    assert.doesNotMatch(JSON.stringify(hits), /LocalTrackProbe|private|012345|example\.invalid/i)
     // A single config sends the standard page view. No manual events.
     assert.deepEqual(queue.map(args => args[0]), ['consent', 'js', 'config'])
     assert.deepEqual(queue[0].slice(1), ['default', {
@@ -93,7 +93,7 @@ export async function analyticsTest(page) {
     assert.equal(fields.cookie_expires, 0)
     assert.equal(fields.allow_google_signals, false)
     assert.equal(fields.allow_ad_personalization_signals, false)
-    assert.doesNotMatch(JSON.stringify(queue), /private|012345|example\.invalid/i)
+    assert.doesNotMatch(JSON.stringify(queue), /LocalTrackProbe|private|012345|example\.invalid/i)
   }
 
   await page.goto(site)
@@ -102,14 +102,42 @@ export async function analyticsTest(page) {
   assert.equal(await page.locator('#visitChoice').count(), 0)
   assert.equal(await page.evaluate(() => localStorage.getItem('velocity.analytics')), null)
   await page.click('#skipWheel')
-  await page.click('#garage [data-open=settings]')
+  await page.click('#driverButton')
+  assert.equal(await page.isVisible('#loginPassword'), false)
+  await page.fill('#profileName','LocalTrackProbe')
+  await page.click('#saveDriver')
+  await page.waitForSelector('#driverLabel:has-text("LocalTrackProbe")')
+  // Check real DOM ancestry too, as new garage buttons and lobby rows are
+  // assembled in JS. The mock cannot validate the SDK's encoded snapshots.
+  const exposed = await page.evaluate(() => {
+    const {session_recording:rec, autocapture:auto} = posthog.config
+    return ['driverButton','driverLabel','profilePanel','profileName','loginName','loginPassword',
+      'worldPanel','worldStatus','timesPanel','wheelStart','lobbyPanel','lobbyYou','hud','rivals',
+      'result','view','cityMap'].filter(id => {
+      const node = document.getElementById(id)
+      return !node?.closest(rec.blockSelector) || !node.closest(auto.css_selector_ignorelist.join(',')) ||
+        node.closest(auto.css_selector_allowlist.join(','))
+    })
+  })
+  assert.deepEqual(exposed, [])
+  await page.click('#dismiss')
+  assert.deepEqual(await page.evaluate(() => posthog.hits.map(hit => hit.event)), ['$pageview'])
+  await page.click('#city')
+  await page.waitForSelector('#hud.touring #cityHud', {timeout:90000})
+  assert.equal(await page.isVisible('#lapHud'), false)
+  assert.equal(await page.isVisible('#worldStatus'), false)
+  assert.deepEqual(await page.evaluate(() => posthog.hits.map(hit => hit.event)), ['$pageview','game_started'])
+  await page.keyboard.press('Escape')
+  await page.waitForSelector('#pausePanel')
+  assert.equal(await page.isVisible('#pausePanel [data-open=times]'), false)
+  await page.click('#pausePanel [data-open=settings]')
   const toggle = page.getByRole('checkbox', {name:'Game analytics'})
   assert.ok(await toggle.isChecked())
   await toggle.press('Space')
   assert.equal(await page.evaluate(id => window['ga-disable-' + id], id), true)
   assert.ok(await page.evaluate(() => posthog.out && posthog.stopped && posthog.config.disable_persistence))
   await page.evaluate(() => posthog.capture('$pageleave'))
-  assert.equal(await page.evaluate(() => posthog.hits.length), 1)
+  assert.equal(await page.evaluate(() => posthog.hits.length), 2)
   assert.equal(await page.evaluate(() => localStorage.getItem('velocity.analytics')), 'decline')
   assert.equal(await page.evaluate(() => 'visitToggle' in JSON.parse(localStorage.getItem('apex.prefs.2'))), false)
   await check(1)

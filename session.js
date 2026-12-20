@@ -167,6 +167,7 @@ export class TimeTrial {
   }
   constructor(car,track,hit,finish,raceLaps){
     this.car=car;this.track=track;this.hit=hit;this.finish=finish
+    car.onVehicleContact=()=>this.markWorldContact('Vehicle contact')
     this.saves=new Map()
     this.setTrack(track,raceLaps)
   }
@@ -229,11 +230,17 @@ export class TimeTrial {
     this.frames=[];this.telemetry=[]
     this.invalid=false;this.wrong=false;this.backtrack=0
     this.worldInvalidReason=null
+    this.tickContact=null
   }
-  worldTrackLimit(wallContact){
-    // Use the collision solver, not damage or impact speed. A gentle scrape
-    // counts even with damage disabled. Dirt and snow extend wall to wall.
-    if(wallContact)return 'Wall contact'
+  markWorldContact(reason){
+    if(this.duel||this.drift||this.touring)return
+    // Keep the crossing tick for the next lap as well. Earlier run-up
+    // contacts have no bearing on the timed lap.
+    this.tickContact??=reason
+    if(this.approachTicks===null)this.worldInvalidReason??=reason
+  }
+  worldTrackLimit(){
+    if(this.tickContact)return this.tickContact
     const {car,track,road}=this
     const center=worldSurfaceLimit(track,road,car.x,car.z)
     if(center)return center
@@ -250,9 +257,9 @@ export class TimeTrial {
     }
     return null
   }
-  startTimedLap(wallContact){
+  startTimedLap(){
     // The shared crossing sample belongs to both laps. Ignore the run-up.
-    this.worldInvalidReason=this.worldTrackLimit(wallContact)
+    this.worldInvalidReason=this.worldTrackLimit()
     this.onLapStart?.()
   }
   // Signed seconds to handoff on the simulation clock. Null once timed.
@@ -291,6 +298,9 @@ export class TimeTrial {
     car.surfaceGrip=suspension.grip
   }
   impact(localX,localZ,speed,material,slide,contact){
+    // Other solid objects can report an impact directly. The car and
+    // barrier solvers also report silent corrections before damage checks.
+    if(!contact?.wall)this.markWorldContact(material==='car'?'Vehicle contact':'Obstacle contact')
     // A light knock or scrape can be audible without denting a panel or
     // starting the damage cooldown for the next hit.
     this.onContact?.(localX,localZ,speed,material,slide)
@@ -316,6 +326,7 @@ export class TimeTrial {
   // pairs. Only a car that moved on this tick should run finishStep.
   beginStep(input){
     if(this.raceFinished)return false
+    this.tickContact=null
     const c=this.car,prev=this.road
     // Reuse the contact sample from the end of the previous fixed tick.
     // A grid reset or external reposition gives us a new road reference.
@@ -358,6 +369,7 @@ export class TimeTrial {
     // Allow for the curve between the bumper and the centre tangent.
     if(r.soil&&overlap>-.2)overlap=stageOverlap(this.track,c,r,overlap,nx,nz,s,k)
     if(overlap>0){
+      this.markWorldContact(contact?'Obstacle contact':'Wall contact')
       c.x-=nx*overlap;c.z-=nz*overlap
       const v=c.vx*nx+c.vz*nz
       if(v>0){
@@ -424,7 +436,7 @@ export class TimeTrial {
         this.approachTicks=null
         this.distance=r.s
         this.record()
-        this.startTimedLap(overlap>0)
+        this.startTimedLap()
       }
       return
     }
@@ -440,7 +452,7 @@ export class TimeTrial {
     if(this.ticks%cadence===0)this.record()
     // Check every simulation tick, independently of ghost sampling. A
     // missed world record must never discard an otherwise valid local best.
-    if(!this.duel)this.worldInvalidReason??=this.invalid?'Wrong way':this.worldTrackLimit(overlap>0)
+    if(!this.duel)this.worldInvalidReason??=this.invalid?'Wrong way':this.worldTrackLimit()
     if(this.distance>=L-.001&&crossed){
       // Count the crossing tick even for an invalid lap. Convert to seconds
       // once across the full race so intermediate laps cannot add rounding.
@@ -460,7 +472,7 @@ export class TimeTrial {
       this.pace?.finish(this.lap,this.lastLap,this.best,this.ghost)
       this.ticks=0;this.lap++;this.elapsed=0;this.distance-=L;this.invalid=false;this.backtrack=0
       this.frames=[];this.telemetry=[];this.record()
-      if(!this.duel)this.startTimedLap(overlap>0)
+      if(!this.duel)this.startTimedLap()
     }
   }
 }
