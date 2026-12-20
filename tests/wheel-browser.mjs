@@ -1,0 +1,219 @@
+// Requires an existing Playwright installation and Chrome. No external service,
+// saved pairings, captures or game instrumentation in production.
+import assert from 'node:assert/strict'
+import { createRequire } from 'node:module'
+import { resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { localSignaling } from './local-signaling.mjs'
+import { pair, wheelPage } from './wheel-pair.mjs'
+
+const { chromium } = createRequire(import.meta.url)('playwright')
+const root = fileURLToPath(new URL('../', import.meta.url))
+const site = 'http://127.0.0.1/'
+const browser = await chromium.launch({ channel: 'chrome', headless: true })
+
+async function inspectGame() {
+  const { PhoneWheel } = await import('./phone-wheel.js')
+  const { PhoneInput } = await import('./wheel-protocol.js')
+  const { apply, packet } = PhoneWheel.prototype, { receive } = PhoneInput.prototype
+  PhoneWheel.prototype.packet = function (...args) {
+    window.wheel = this
+    return packet.apply(this, args)
+  }
+  PhoneInput.prototype.receive = function (state, now) {
+    const ok = receive.call(this, state, now)
+    if (ok && window.stats && this.clock.ready) {
+      stats.age.push(this.clock.age(state.at, now))
+      if (stats.last) stats.interval.push(now - stats.last)
+      stats.last = now
+    }
+    return ok
+  }
+  PhoneWheel.prototype.apply = function (input, ...args) {
+    const rear = apply.call(this, input, ...args)
+    window.controls = { ...input, rear }
+    if (window.stats && this.input.packet) stats.wait.push(performance.now() - this.input.arrived)
+    return rear
+  }
+}
+
+async function center(phone, selector) {
+  const b = await phone.locator(selector).boundingBox()
+  assert.ok(b, selector)
+  return { x: b.x + b.width / 2, y: b.y + b.height / 2 }
+}
+
+async function hold(phone, selector, duration = 3100) {
+  const { x, y } = await center(phone, selector)
+  await phone.mouse.move(x, y)
+  await phone.mouse.down()
+  await phone.waitForTimeout(duration)
+  await phone.mouse.up()
+}
+
+async function garage(game, phone, portrait) {
+  await game.evaluate(() => {
+    const pose = wheel.onView
+    wheel.onView = view => { window.pose = view; pose(view) }
+  })
+  assert.equal(await game.evaluate(() => wheel.lock), 65)
+  await phone.tap('#editWheel')
+  await phone.tap('#tFeel')
+  await phone.tap('#tSave')
+  assert.equal(await phone.evaluate(() => JSON.parse(localStorage.getItem('velocity.grip.v1')).feel), false)
+  await phone.tap('[data-kind=solo]')
+  await phone.waitForSelector('.pCarView.live')
+  const slot = '[data-slot=car]'
+  const delta = (x, y) => portrait ? [-y, x] : [x, y]
+  const { x, y } = await center(phone, slot)
+  await phone.mouse.move(x, y)
+  await phone.mouse.down()
+  const [dx, dy] = delta(140, 50)
+  await phone.mouse.move(x + dx, y + dy, { steps: 8 })
+  await phone.mouse.up()
+  await game.waitForFunction(() => window.pose?.elevation > .35)
+  assert.equal(await game.evaluate(() => pose.car), 'r35', 'flicking should keep the same car')
+  const session = await phone.context().newCDPSession(phone)
+  const pinch = (type, dx) => session.send('Input.dispatchTouchEvent', {
+    type, touchPoints: dx ? [{ x: x - dx, y }, { x: x + dx, y }] : [],
+  })
+  await pinch('touchStart', 40)
+  await pinch('touchMove', 85)
+  await pinch('touchEnd')
+  await game.waitForFunction(() => pose.zoom < 1)
+  await phone.locator(slot).dblclick()
+  await game.waitForFunction(() => pose.zoom === 1 && pose.yaw === -2.36 && pose.elevation === .146)
+  await phone.tap('[data-paint="4"]')
+  await game.waitForFunction(() => wheel.owned && JSON.parse(localStorage.getItem('apex.prefs.2')).paints.r35 === 4)
+  await phone.tap('.pCar [data-browse="1"]')
+  await game.waitForFunction(() => pose.car === 'laferrari' && document.querySelector('#cars').value === '1')
+  await phone.tap('.pGo')
+  await phone.tap('.pGo')
+  await phone.waitForSelector('.pRace')
+  for (const [w, h] of [[667, 375], [844, 390]]) {
+    const [width, height] = portrait ? [h, w] : [w, h]
+    await phone.setViewportSize({ width, height })
+    for (const selector of ['.pGo', '#editWheel', '[data-slot=race]']) {
+      const { x, y } = await center(phone, selector)
+      assert.ok(x > 0 && x < width && y > 0 && y < height)
+    }
+  }
+}
+
+async function driving(game, phone, relay) {
+  await phone.tap('.pGo')
+  await game.waitForSelector('#hud')
+  await phone.waitForSelector('#pauseCap')
+  await phone.waitForFunction(() => document.querySelector('#line span').textContent.includes('ms'))
+  await game.waitForFunction(() => window.controls && wheel.input.clock.ready)
+  await game.keyboard.down('w')
+  await game.keyboard.press('Escape')
+  await game.waitForTimeout(120)
+  assert.equal(await game.evaluate(() => controls.throttle), 0)
+  await game.keyboard.up('w')
+  assert.equal(await game.isVisible('#pausePanel'), false)
+  await game.evaluate(() => { window.stats = { age: [], wait: [], interval: [] } })
+  await phone.evaluate(() => { window.waving = true })
+  await game.waitForFunction(() => controls.steer > .08)
+  await game.waitForFunction(() => controls.steer < -.08)
+  await phone.waitForTimeout(3000)
+  const stats = await game.evaluate(() => {
+    const percentiles = values => {
+      values.sort((a, b) => a - b)
+      return [.5, .95, .99].map(p => +values[Math.floor(values.length * p)].toFixed(2))
+    }
+    const { age, interval, wait } = window.stats
+    window.stats = null
+    return { relay: wheel.relayed, readings: age.length, sensorAgeMs: percentiles(age),
+      interarrivalMs: percentiles(interval), arrivalToReadMs: percentiles(wait) }
+  })
+  console.log('Local timing (median, p95, p99)', stats)
+  assert.equal(stats.relay, relay)
+  assert.ok(stats.readings > (relay ? 55 : 100))
+  await phone.evaluate(() => { window.waving = false })
+  const session = await phone.context().newCDPSession(phone)
+  const touches = async (type, ...selectors) => session.send('Input.dispatchTouchEvent', {
+    type, touchPoints: await Promise.all(selectors.map(selector => center(phone, selector))),
+  })
+  await touches('touchStart', '.brake', '.gas')
+  await game.waitForFunction(() => controls.brake && controls.throttle)
+  await touches('touchCancel')
+  await game.waitForFunction(() => !controls.brake && !controls.throttle)
+  await touches('touchStart', '.drift', '[data-hold=l]')
+  await game.waitForFunction(() => controls.handbrake && controls.rear)
+  await touches('touchEnd')
+  await game.waitForFunction(() => !controls.handbrake && !controls.rear)
+  await phone.tap('#pauseCap')
+  await phone.tap('[data-tap=camera]')
+  await phone.tap('[data-tap=center]')
+  await hold(phone, '#pauseCap', 450)
+  assert.equal(await game.isVisible('#pausePanel'), false)
+  await hold(phone, '#pauseCap')
+  await game.waitForSelector('#pausePanel')
+  await phone.waitForSelector('#stopped button')
+  await phone.tap('#stopped button:last-child')
+  assert.ok(await game.isVisible('#pausePanel'))
+  await phone.tap('#stopped button:first-of-type')
+  await game.waitForSelector('#pausePanel', { state: 'hidden' })
+  await phone.waitForSelector('#face:not(.parked) .gas')
+  if (!relay) {
+    await touches('touchStart', '.gas')
+    await game.waitForFunction(() => controls.throttle)
+    await phone.evaluate(() => window.dispatchEvent(new Event('blur')))
+    await game.waitForFunction(() => !controls.throttle)
+    await touches('touchEnd')
+    await game.waitForSelector('#pausePanel')
+    await phone.evaluate(() => window.dispatchEvent(new Event('focus')))
+    await phone.reload()
+    await phone.waitForFunction(() => document.querySelector('#startHelp').textContent.startsWith('Connected'))
+    await phone.tap('#start')
+    await phone.waitForSelector('#stopped button')
+    await game.waitForFunction(() => wheel.owned)
+    assert.equal(await game.evaluate(() => wheel.lock), 65)
+    await phone.tap('#stopped button:first-of-type')
+    await game.waitForSelector('#pausePanel', { state: 'hidden' })
+  }
+  await game.keyboard.press('F8')
+  await phone.waitForSelector('#start')
+  await game.keyboard.down('w')
+  await game.waitForFunction(() => !wheel.owned && controls.throttle === 1)
+  await game.keyboard.up('w')
+  await phone.tap('#startButtons')
+  await game.waitForFunction(() => wheel.owned)
+  await phone.waitForSelector('#face:not(.parked) .steerKeys')
+  await touches('touchStart', '[data-hold=left]')
+  await game.waitForFunction(() => controls.steer === 1)
+  await touches('touchEnd')
+  await hold(phone, '#pauseCap')
+  await game.waitForSelector('#pausePanel')
+  await hold(phone, '#stopped button:last-child')
+  await game.waitForSelector('#drive')
+}
+
+try {
+  for (const relay of [false, true]) {
+    console.log('Checking', relay ? 'relay and portrait' : 'direct and landscape')
+    const signal = localSignaling(), errors = []
+    const game = await browser.newPage({ viewport: { width: 1280, height: 720 } })
+    game.on('pageerror', error => errors.push(error.message))
+    await signal(game)
+    await game.route('**/*', route => {
+      const url = route.request().url(), path = resolve(root, new URL(url).pathname.slice(1) || 'index.html')
+      return url.startsWith(site) && path.startsWith(root) ? route.fulfill({ path }) : route.abort()
+    })
+    await game.addInitScript(() => localStorage.setItem('velocity.analytics', 'decline'))
+    await game.goto(site)
+    await game.waitForSelector('#drive')
+    await game.evaluate(inspectGame)
+    const phone = await wheelPage(browser, site, signal, { relay, guided: true, portrait: relay, errors })
+    await pair(game, phone, site, true)
+    await garage(game, phone, relay)
+    console.log('Calibration and garage passed')
+    await driving(game, phone, relay)
+    assert.deepEqual(errors, [])
+    await phone.context().close()
+    await game.context().close()
+  }
+} finally {
+  await browser.close()
+}

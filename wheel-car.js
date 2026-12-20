@@ -13,7 +13,7 @@ export class CarView {
     this.image.draggable = false
     this.node.append(this.image)
     this.cars = new Map()
-    this.angle = front
+    this.reset()
   }
   show(scene) {
     this.scene = scene
@@ -22,7 +22,7 @@ export class CarView {
     if (this.node.parentNode !== slot) slot.append(this.node)
     if (this.id !== car.id) {
       this.id = car.id
-      this.angle = front
+      this.reset()
       this.image.src = 'previews/phone/' + car.id + '.webp'
       if (slide && !calm())
         this.node.animate([{ transform: `translateX(${slide * 26}%)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 200, easing: 'cubic-bezier(.2,.8,.3,1)' })
@@ -30,9 +30,17 @@ export class CarView {
     this.ready()
     this.draw()
   }
-  // `across` is how far a finger moved, in pixels.
-  spin(across) {
-    this.angle -= across * .0085
+  reset() {
+    this.angle = front
+    this.elevation = .146
+    this.zoom = 1
+    this.draw()
+  }
+  move(x, y, zoom) {
+    const a = this.angle - x * .0085
+    this.angle = Math.atan2(Math.sin(a), Math.cos(a))
+    this.elevation = Math.max(.051, Math.min(.77, this.elevation + y * .005))
+    this.zoom = Math.max(.8, Math.min(1.26, this.zoom + zoom))
     this.draw()
   }
   // Give the steering the whole phone back.
@@ -108,7 +116,7 @@ export class CarView {
       this.frame = 0
       const { stage, scene, node } = this, model = this.cars.get(this.id)?.model
       const shown = !!(stage && scene && model)
-      if (shown) stage.draw(model, { car: scene.car, color: scene.color, angle: this.angle, width: node.offsetWidth, height: node.offsetHeight })
+      if (shown) stage.draw(model, { car: scene.car, color: scene.color, angle: this.angle, rise: this.elevation, zoom: this.zoom, width: node.offsetWidth, height: node.offsetHeight })
       node.classList.toggle('live', shown)
     })
   }

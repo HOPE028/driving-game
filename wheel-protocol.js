@@ -6,7 +6,7 @@ import { trackInfo } from './tracks.js'
 import { wheelSteer } from './wheel-tilt.js'
 
 // Raise this when the messages change. Mismatched pages ask for a refresh.
-export const version = 2
+export const version = 3
 export const namespace = 'velocity-wheel-v1-'
 export const actions = new Set(['start', 'pause', 'camera'])
 const music = new Set(['toggle', 'next', 'previous', 'shuffle', 'song', 'seek'])
@@ -99,13 +99,18 @@ export class ClockMatch {
   }
 }
 
-export const silence = 250, late = 500, lostAfter = 1000
-// Carry the driver's hands forward over the delay and any missed updates.
-// Guessing further than this would be steering for them.
-export const foresight = 100
-// The picture they react to appears about a frame after it is drawn.
-const frame = 16
-const furthest = 12
+export const silence = 250, lostAfter = 1000
+export const foresight = 50, maxLead = 5
+export function validView({ car, yaw, elevation, zoom, n }) {
+  return isCar(car) && Number.isSafeInteger(n) && n >= 0 &&
+    [yaw, elevation, zoom].every(Number.isFinite) && Math.abs(yaw) <= Math.PI &&
+    elevation >= .051 && elevation <= .77 && zoom >= .8 && zoom <= 1.26
+}
+export function validTuning({ lock, dead }) {
+  return Number.isInteger(lock) && lock >= 30 && lock <= 130 && lock % 5 === 0 &&
+    Number.isInteger(dead) && dead >= 1 && dead <= 5
+}
+
 const idle = Object.freeze({ steer: 0, throttle: 0, brake: 0, handbrake: 0, lookBehind: false })
 const pressed = x => x === 1 ? 1 : 0
 
@@ -119,39 +124,63 @@ export class PhoneInput {
     this.packet = null
     this.arrived = -Infinity
     this.delay = null
-    this.rate = 0
+    this.frame = 16
+    this.jitter = 0
+    this.release()
   }
   receive(packet, now) {
-    const { n, t, a, s } = packet
-    if (!Number.isSafeInteger(n) || n <= this.last || !Number.isFinite(t) || !Number.isFinite(a)) return false
-    this.last = n
+    const { n, t, a, s, at = t } = packet
+    if (!Number.isSafeInteger(n) || n <= this.last || !Number.isFinite(t) || t < 0 ||
+        !Number.isFinite(at) || at < 0 || at > t || !Number.isFinite(a) || Math.abs(a) > 180) return false
     const age = this.clock.age(t, now)
-    // Never let a rejected sample change the next steering prediction.
-    if (age > late) return false
-    if (this.clock.ready) this.delay = this.delay === null ? age : this.delay + (age - this.delay) * .1
-    // How fast the wheel is turning, in degrees per millisecond. Smooth it,
-    // as two close readings from a sensor differ mostly by noise.
-    const before = this.packet, dt = before ? t - this.stamp : 0
-    if (dt > 0 && dt < 120) this.rate += ((a - before.a) / dt - this.rate) * (1 - Math.exp(-dt / 25))
-    else if (dt) this.rate = 0
-    this.stamp = t
-    this.packet = { a, s: s === 1 || s === -1 ? s : 0, g: pressed(packet.g), b: pressed(packet.b), h: pressed(packet.h), l: pressed(packet.l) }
+    if (age >= silence) return false
+    this.last = n
+    if (this.clock.ready) {
+      const change = age - (this.delay ?? age)
+      this.jitter += (Math.abs(change) - this.jitter) * .15
+      this.delay = (this.delay ?? age) + change * .1
+    }
+    // Keepalive and pedal changes can repeat a sensor reading. Neither
+    // should look like a sudden stop followed by a faster turn.
+    const dt = at - this.stamp
+    if (!this.packet || dt > 0) {
+      const velocity = this.packet && dt < 120 ? (a - this.packet.a) / dt : 0
+      // Require two readings in the same direction before leading. Cut
+      // the forecast immediately on a reversal or a stationary sensor.
+      if (velocity * this.previousVelocity <= 0 || Math.abs(velocity) < .008) this.rate = 0
+      else if (!this.rate || Math.abs(velocity) < Math.abs(this.rate)) this.rate = velocity
+      else this.rate += (velocity - this.rate) * (1 - Math.exp(-dt / 18))
+      this.previousVelocity = velocity
+      this.stamp = at
+      this.captured = now - age - (t - at)
+    }
+    this.packet = { a: dt <= 0 && this.packet ? this.packet.a : a,
+      s: s === 1 || s === -1 ? s : 0, g: pressed(packet.g), b: pressed(packet.b), h: pressed(packet.h), l: pressed(packet.l) }
     this.arrived = now
+    this.expires = now + silence - age
     return true
   }
-  release() { this.packet = null; this.rate = 0 }
-  // Where the phone has probably turned to by now.
+  release(n = this.last) {
+    if (!Number.isSafeInteger(n) || n < this.last) return
+    this.last = n
+    this.packet = null
+    this.rate = this.previousVelocity = 0
+    this.stamp = -Infinity
+  }
   angle(now) {
-    const ahead = Math.min(foresight, (this.delay ?? 0) + this.quiet(now) + frame)
-    const turn = this.rate * ahead
-    return this.packet.a + Math.sign(turn) * Math.min(furthest, Math.abs(turn))
+    const { a } = this.packet
+    const age = Math.max(0, now - this.captured)
+    const confidence = Math.max(0, 1 - this.jitter / 45) * Math.max(0, Math.min(1, (120 - age) / 50))
+    const delta = this.rate * Math.min(foresight, age + this.frame)
+    const predicted = a + Math.max(-maxLead, Math.min(maxLead, delta)) * confidence
+    return predicted * a <= 0 ? 0 : predicted
   }
   quiet(now) { return now - this.arrived }
-  sample(now, lock) {
+  sample(now, lock, dead = 1) {
     const p = this.packet
-    if (!p || this.quiet(now) > silence) return idle
+    if (!p || now >= this.expires) return idle
     return {
-      steer: p.s || wheelSteer(this.angle(now), lock),
+      steer: p.s || (Math.abs(p.a) <= dead ? 0 : wheelSteer(this.angle(now), lock, dead)),
       throttle: p.g, brake: p.b, handbrake: p.h, lookBehind: p.l === 1,
     }
   }

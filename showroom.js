@@ -52,6 +52,7 @@ export function showroom(renderer) {
   return {scene,camera,
     // The next garage draw repopulates the mirror before the floor uses it.
     release(){reflected.dispose()},
+    pose(view){theta=view.yaw;elev=view.elevation;zoom=targetZoom=view.zoom},
     orbit(dx,dy){theta+=dx;elev=T.MathUtils.clamp(elev+dy,.051,.77)},
     zoom(d){targetZoom=T.MathUtils.clamp(targetZoom+d,.8,1.26)},
     draw(dt,instant,spec){

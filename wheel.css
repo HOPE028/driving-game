@@ -76,9 +76,9 @@ svg{fill:currentColor}
 }
 .cap svg,.drift svg{position:relative;width:calc(16*var(--u));height:calc(16*var(--u))}
 .cap.yellow{--cap:var(--yellow)}.cap.white{--cap:#e4e7eb}.cap.orange{--cap:var(--orange)}.cap.purple{--cap:var(--purple)}
-/* Fills while a cap is held, see press() in wheel.js. */
+/* The ring marks a press. The bar below times the three-second hold. */
 .cap>i:first-child::after{content:"";position:absolute;inset:-5px;border-radius:50%;border:3px solid #fff;opacity:0;transform:scale(.85)}
-.cap.arming>i:first-child::after{opacity:1;transform:none;transition:transform .3s linear,opacity .3s linear}
+.cap.arming>i:first-child::after{opacity:1;transform:none;transition:transform 3s linear,opacity 3s linear}
 :is(.cap,.drift).held>i:first-child{transform:scale(.93);filter:brightness(1.2);box-shadow:0 0 calc(18*var(--u)) var(--cap),inset 0 1px 0 #ffffff4d}
 
 /* Drift stands apart from the pedals: round, above the brake. */
@@ -167,7 +167,6 @@ svg{fill:currentColor}
 #coach svg{width:132px;fill:none;stroke:var(--ink);stroke-width:3;stroke-linecap:round}
 #coach path{stroke:var(--yellow)}
 #coach rect{transform-box:fill-box;transform-origin:center;transform:rotate(var(--lean,0deg))}
-#coach.steady path{stroke:var(--green)}
 
 #line{left:0;right:0;bottom:0;height:24px;margin:0;position:absolute;z-index:3;display:flex;align-items:center;justify-content:center;gap:7px;font:700 13px/1 var(--face);font-variant-numeric:tabular-nums;color:#cfd4dc;white-space:nowrap}
 #line i{width:8px;height:8px;border-radius:50%;background:var(--yellow)}
@@ -180,27 +179,27 @@ svg{fill:currentColor}
 #setup{
   position:fixed;inset:0;overflow:auto;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column;
   padding:max(24px,env(safe-area-inset-top)) max(24px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(24px,env(safe-area-inset-left));
-  background:var(--carbon)
+  background:radial-gradient(ellipse at 70% 50%,#25344a,#0b1320 70%,#060b12)
 }
 .brand{font:1000 22px/1 "Arial Black","Helvetica Neue",sans-serif;letter-spacing:-.065em;transform:skew(-15deg);color:#fff;padding-left:22px;background:linear-gradient(90deg,#fb2837 0 5px,#0000 5px 8px,#fb2837 8px 13px,#0000 13px) no-repeat}
 #setup section{width:100%;max-width:430px;margin:auto}
-#setup h1{margin:0 0 10px;font:900 34px/1.08 var(--face);text-wrap:balance}
+#setup h1{margin:0 0 10px;font:700 34px/1.08 var(--face);text-wrap:balance}
 #setup p{margin:0 0 22px;color:#c3c8d0;text-wrap:pretty}
 #setup b{color:#fff;font-weight:650}
 #setup button{display:block;min-height:44px;margin:14px auto 0;padding:0 14px;color:#d5d9e0;font-weight:600;touch-action:manipulation}
 #setup .main{
-  width:100%;min-height:60px;margin:0;border:2px solid var(--green);border-radius:18px;background:linear-gradient(#2c2f36,#17191d);
-  box-shadow:0 0 16px #22e06b59,inset 0 1px 0 #ffffff1f;color:var(--green);font:900 21px/1 var(--face);letter-spacing:.03em
+  width:100%;min-height:56px;margin:0;border:0;border-radius:7px;background:linear-gradient(130deg,#f42942,#bd1026);
+  box-shadow:inset 0 1px #ffffff42,0 6px 24px #8000184d;color:white;font:700 21px/1 var(--face);letter-spacing:.03em
 }
-#setup .main:active{background:#1a7a42;color:#fff}
+#setup .main:active{background:#aa172a}
 #setup .main:disabled{border-color:#4a4f58;box-shadow:none;color:#a3a9b3}
 #setup p[role=status]{min-height:1.45em;margin:12px 0 0;font-size:14px;text-align:center}
 #code{
-  width:100%;height:78px;margin-bottom:12px;padding:0;border:2px solid #4a4f58;border-radius:14px;background:#040505;color:var(--yellow);
+  width:100%;height:78px;margin-bottom:12px;padding:0;border:2px solid #4a4f58;border-radius:14px;background:#0a101b;color:var(--ink);
   font:900 44px/1 var(--face);letter-spacing:.06em;text-align:center;font-variant-numeric:tabular-nums;-webkit-user-select:text;user-select:text
 }
 #code::placeholder{color:#4a4f58}
-#code:focus{outline:0;border-color:var(--yellow)}
+#code:focus{outline:0;border-color:#ff4356}
 #setup ol{list-style:none;margin:0;padding:0;display:grid;gap:18px}
 #setup li{display:grid;grid-template-columns:46px 1fr;gap:14px;align-items:center}
 #setup li :is(svg,img){width:46px;height:46px;border-radius:11px}
@@ -215,3 +214,44 @@ svg{fill:currentColor}
 @media(prefers-reduced-motion:no-preference){
   .cap>i:first-child,.drift>i:first-child,.pad{transition:transform .06s}
 }
+
+.silent .taptic{display:none}
+.cap[data-tap]::after,[data-protect]::after{
+  content:"";position:absolute;bottom:-3px;left:0;right:0;height:4px;
+  background:#ff3447;transform-origin:left;transform:scaleX(0)
+}
+.cap[data-tap].arming::after,[data-protect].arming::after{transform:scaleX(1);transition:transform 3s linear}
+[data-protect]{position:relative}
+[data-protect]::before{content:"3s";margin-right:.6em;font-size:.8em;opacity:.75}
+.cap[data-tap] span::after{content:" 3s";opacity:.72;font-size:.86em}
+.parked #pauseCap span::after,.keys [data-tap=center]{display:none}
+
+#training,#advice{
+  position:absolute;z-index:5;inset:0;background:radial-gradient(ellipse at 70% 40%,#25354c,#101724 50%,#070c13);
+  font:700 calc(17*var(--u))/1.3 var(--face);touch-action:none
+}
+#training{
+  padding:var(--st) var(--sr) var(--sb) var(--sl);display:grid;grid-template-columns:40% 54%;gap:6%;align-items:center
+}
+#training .brand{margin-bottom:calc(26*var(--u))}
+#tStep,#tCenter{color:#ff687a;text-transform:uppercase;letter-spacing:.11em;font-size:.82em}
+#tTitle{margin:.15em 0;font-size:2.15em;line-height:1.05}
+#tDetail{color:#bdc9dc;margin:.65em 0}
+#training button,#advice button{border:1px solid #ffffff30;background:#192335;padding:.6em .9em;border-radius:6px}
+#training #tButtons{background:transparent;font-size:.9em}
+#tMeter,#tPedals,#tSettings{display:grid;gap:calc(14*var(--u));text-align:center}
+#tMeter{justify-items:center;gap:calc(32*var(--u))}
+#tGauge{width:calc(170*var(--u));height:calc(170*var(--u));display:grid;place-items:center;border-radius:50%;border:calc(12*var(--u)) solid #526178;border-top-color:#ff3346;box-shadow:inset 0 0 0 1px #fff4,0 4px 20px #0006}
+#tGauge svg{width:60%;height:60%}
+#tAngle{font-variant-numeric:tabular-nums}
+#tPedals{grid-template-columns:1fr 1fr}
+#tPedals button{min-height:calc(96*var(--u));font-size:1.25em}
+#tPedals [data-test-pedal=g]{grid-column:2;grid-row:1/3}
+#tPedals [data-test-pedal=b]{grid-row:2}
+#tPedals [aria-pressed=true]{background:#125038;border-color:#4ae3a1}
+#tSettings label,#tSettings>div{display:flex;align-items:center;justify-content:center;gap:.7em}
+#tSettings input{accent-color:#ff354a;min-height:calc(28*var(--u))}
+#tSettings input[type=range]{flex:1;min-width:0}
+#tSettings output{width:3em}
+#training #tSave,#advice #applyAdvice{background:#db2037;color:white}
+#advice{inset:0;display:flex;align-items:center;justify-content:center;gap:1em;padding:10%;background:#080d17f7}

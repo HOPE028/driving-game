@@ -5,12 +5,13 @@ import { Vehicle } from '../physics.js'
 import { CARS as cars } from '../cars.js'
 import { PhoneWheel } from '../phone-wheel.js'
 import { appBridge, Feel, hitLasts, hitPattern, hitStrength, hitTicks } from '../wheel-feel.js'
-import { read } from '../phone-app/haptics.js'
+import { Effects, read } from '../phone-app/haptics.js'
+import { Calibration, Coaching, defaults } from '../wheel-profile.js'
 import { WheelLink } from '../wheel-link.js'
 import { spacing, Taptic } from '../wheel-taptic.js'
-import { grip, lockRange, Settle, wheelAngle, wheelSteer } from '../wheel-tilt.js'
+import { grip, lean, lockRange, Settle, wheelAngle, wheelSteer } from '../wheel-tilt.js'
 import { ClockMatch, PhoneInput, admit, codeFrom, foresight, isKey, joinLink, keyFrom, keyHash, musicAction,
-  newKey, packCar, packMusic, readCar, readMusic, roomFor, silence, version } from '../wheel-protocol.js'
+  newKey, validView, validTuning, packCar, packMusic, readCar, readMusic, roomFor, silence, version } from '../wheel-protocol.js'
 
 const rad = Math.PI / 180
 const near = (a, b, by = .01) => assert.ok(Math.abs(a - b) <= by, `${a} is not within ${by} of ${b}`)
@@ -101,7 +102,9 @@ test('prediction cuts the lag of a moving wheel and leaves a still one alone', (
     }
     return Math.sqrt(sum / count)
   }
-  assert.ok(run(true) < .5 * run(false))
+  // At 40 ms with a third of samples lost, even a perfect forecast bounded
+  // to 5° and the measured side of neutral has at least 3.87° RMS error.
+  assert.ok(run(true) < .58 * run(false))
   const p = new PhoneInput()
   for (let n = 0; n < 20; n++) p.receive(packet(n, n * 16, { a: 12 }), n * 16)
   assert.equal(p.angle(304 + foresight), 12)
@@ -275,6 +278,7 @@ test('a phone on the relay moves to a direct path without letting go of the gas'
   await phone.connect(pc.code)
   assert.equal(phone.live, true)
   assert.equal(pc.relayed, true)
+  phone.send({ type: 'activate', n: 0, lock: 90, dead: 1 })
   phone.send(packet2(1))
   const other = new WheelLink({ packet() {}, state() {} }, { storage: memory(), makeLink })
   function packet2(n) { return { type: 'state', ...packet(n, performance.now(), { g: 1 }) } }
@@ -390,4 +394,161 @@ test('rejected packets never change the estimated delay or the next steering pre
     return [p.delay, p.angle(1601)]
   }
   assert.deepEqual(drive(true), drive(false))
+})
+
+test('upright calibration requires both turns and a return, then only a quick neutral check', () => {
+  for (const hold of [90, 270]) for (const turn of [-80, 0, 80]) near(lean(reading(turn, 38, hold)), 38)
+  const s = new Calibration()
+  s.step(3, 0, 0)
+  s.step(3, 21, 800)
+  s.step(3, 0, 810)
+  assert.equal(s.stage, 'center')
+  s.step(3, 15, 1600)
+  assert.equal(s.stage, 'left')
+  for (const angle of [-70, 0, 32, 0]) s.step(angle, 0, 1700)
+  assert.equal(s.stage, 'left')
+  s.step(86, 0, 1800)
+  s.step(2, 0, 1900)
+  assert.equal(s.stage, 'right')
+  s.step(-60, 0, 2000)
+  assert.equal(s.stage, 'right')
+  s.step(3, 0, 2100)
+  assert.equal(s.stage, 'pedals')
+  assert.deepEqual(s.profile, { ...defaults, center: 3, lock: 65 })
+  const returned = new Calibration(s.profile)
+  returned.step(-2, 10, 2200)
+  returned.step(-2, 10, 3000)
+  assert.equal(returned.stage, 'ready')
+  assert.equal(returned.profile.lock, 65)
+  assert.equal(returned.profile.center, -2)
+  assert.equal(wheelSteer(3, 65, 4), 0)
+})
+
+test('coaching needs repeated evidence, proposes bounded changes and never changes live settings', () => {
+  const p = Object.freeze({ ...defaults })
+  for (const [input, change] of [
+    [() => 4, { center: 1 }], [t => t % 200 ? 4 : -4, { dead: 2 }],
+    [t => t % 1000 < 500 ? 95 : 0, { lock: 95 }], [t => t % 1000 < 500 ? 30 : 0, { lock: 85 }],
+  ]) {
+    const c = new Coaching()
+    for (let t = 100; t <= 20000; t += 100) {
+      c.observe(input(t), t, p)
+      if (t < 14000) assert.equal(c.suggest(p), undefined)
+    }
+    assert.deepEqual(c.suggest(p)?.change, change)
+    c.reset()
+    assert.equal(c.suggest(p), undefined)
+  }
+})
+
+test('a reliable release fences delayed controls, repeated timestamps preserve turn rate and newer state wins', () => {
+  const p = new PhoneInput()
+  for (let n = 0; n < 3; n++) p.receive(packet(n, n * 16, { a: n * 4, g: 1 }), n * 16)
+  const predicted = p.angle(34)
+  assert.ok(predicted > 8)
+  p.receive(packet(3, 34, { at: 32, a: 8, b: 1 }), 34)
+  assert.equal(p.angle(34), predicted)
+  assert.equal(p.sample(34).brake, 1)
+  p.release(5)
+  assert.equal(p.receive(packet(4, 35, { g: 1 }), 40), false)
+  assert.equal(p.sample(40).throttle, 0)
+  assert.equal(p.receive(packet(6, 42, { at: 43 }), 42), false)
+  assert.equal(p.receive(packet(6, 42, { a: 181 }), 42), false)
+  p.receive(packet(6, 42, { g: 1 }), 42)
+  p.release(5)
+  assert.equal(p.sample(44).throttle, 1)
+  p.clock.add(0, 20, 40)
+  assert.ok(p.receive(packet(7, 60, { g: 1 }), 60 + silence - 1))
+  assert.equal(p.sample(60 + silence).throttle, 0)
+  assert.equal(p.receive(packet(8, 90), 90 + silence), false)
+})
+
+test('prediction stops at the first reversal, never crosses neutral and fades on stale sensors', () => {
+  const p = new PhoneInput()
+  for (const [n, a] of [10, 6, 2, 6, 10].entries()) {
+    p.receive(packet(n, n * 16, { a }), n * 16)
+    if (n === 2) assert.equal(p.angle(32), 0)
+    if (n === 3) assert.equal(p.angle(48), 6)
+  }
+  assert.equal(p.angle(100), 15)
+  assert.equal(p.angle(200), 10)
+})
+
+test('jitter, delay and missing packets keep prediction bounded on direct and relay paths', () => {
+  const hand = t => 25 * Math.sin(t * Math.PI / 500)
+  for (const [lag, ratio] of [[5,.45],[20,.5],[50,.72],[100,1]]) {
+    const p = new PhoneInput(), pending = []
+    p.clock.add(0, lag, lag * 2)
+    let n = 0, raw = 0, predicted = 0
+    for (let t = 0; t < 10000; t++) {
+      if (t % 16 === 0 && t / 16 % 3) pending.push({ ...packet(n++, t, { a: hand(t) }), due: t + lag + n % 7 * 1.5 })
+      while (pending[0]?.due <= t) p.receive(pending.shift(), t)
+      if (t < 1000) continue
+      const a = p.angle(t)
+      assert.ok(Math.abs(a - p.packet.a) <= 5.001 && a * p.packet.a >= 0)
+      predicted += (a - hand(t + 16)) ** 2
+      raw += (p.packet.a - hand(t + 16)) ** 2
+    }
+    assert.ok(Math.sqrt(predicted / raw) < ratio, lag + ' ms')
+  }
+})
+
+test('only the activated phone owns input, view and commands until deliberate takeover', () => {
+  const calls = [], id = newKey(), meeting = { link: { send() {} } }
+  const pc = new PhoneWheel({ storage: {}, onAction: name => calls.push(name), onView: view => calls.push(view.n) })
+  pc.seat = { meeting, id: 1, phone: id }
+  pc.command = 0
+  pc.lastView = -1
+  const send = body => pc.packet(meeting, { id, ...body }, 1)
+  const activate = { type: 'activate', n: 0, lock: 65, dead: 2 }
+  send({ ...activate, command: 1, id: newKey() })
+  assert.equal(pc.owned, false)
+  send({ ...activate, command: 1 })
+  assert.equal(pc.owned, true)
+  const t = performance.now()
+  send({ type: 'edge', command: 2, ...packet(1, t, { b: 1, a: 65 }) })
+  const input = { steer: -1, throttle: 1, handbrake: 1 }
+  pc.apply(input, t, 90)
+  assert.deepEqual([input.steer, input.throttle, input.brake, input.handbrake], [1, 0, 1, 0])
+  const view = { n: 3, car: 'r35', yaw: -1, elevation: .3, zoom: 1 }
+  send({ type: 'view', command: 3, view })
+  send({ type: 'state', view: { ...view, n: 1 } })
+  for (const command of [4, 4, 2]) send({ type: 'do', name: 'camera', command })
+  assert.deepEqual(calls, [3, 'camera'])
+  pc.desktop()
+  send({ type: 'do', name: 'pause', command: 5 })
+  send({ ...activate, command: 6, resume: true })
+  assert.equal(pc.owned, false)
+  assert.deepEqual(calls, [3, 'camera'])
+  assert.equal(pc.sample(t + 10).brake, 0)
+  send({ ...activate, command: 7 })
+  pc.watch(t + 20, true)
+  assert.equal(pc.dropped(t + 1000), false)
+  assert.equal(pc.dropped(t + 1021), true)
+  assert.equal(pc.dropped(t + 1022), false)
+  for (const invalid of [{ zoom: 0 }, { yaw: Infinity }, { car: 'unknown' }, { elevation: -.1 }, { n: 1.5 }])
+    assert.equal(validView({ ...view, ...invalid }), false)
+  for (const invalid of [{ lock: 131 }, { dead: 0 }, { lock: 34 }, { dead: 2.5 }])
+    assert.equal(validTuning({ ...activate, ...invalid }), false)
+})
+
+test('native feedback releases finished timers and cancels queued knocks on impact and stop', () => {
+  const timers = new Set(), played = []
+  const queue = new Effects(effect => played.push(effect), {
+    setTimeout(run) { timers.add(run); return run },
+    clearTimeout(run) { timers.delete(run) },
+  })
+  const play = name => queue.perform(read(JSON.stringify({ type: 'feel', name, strength: 1 })))
+  play('brakePress')
+  assert.equal(queue.pending.size, 1)
+  for (const run of timers) { timers.delete(run); run() }
+  assert.deepEqual(played, ['medium', 'medium'])
+  assert.equal(queue.pending.size, 0)
+  play('brakePress')
+  play('hit')
+  assert.equal(played.at(-1), 'buzz')
+  assert.equal(timers.size, 6)
+  play('stop')
+  assert.equal(timers.size, 0)
+  assert.equal(queue.pending.size, 0)
 })

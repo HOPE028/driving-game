@@ -14,8 +14,11 @@ import {resolutionTest} from './settings.mjs'
 import {sunGlintsTest} from './sun-glints.mjs'
 import {lampTest} from './sti-lamps.mjs'
 
+import {localSignaling} from './local-signaling.mjs'
+import {wheelPage,pair,measureWheel} from './wheel-pair.mjs'
+
 const {values}=parseArgs({options:{
-  check:{type:'boolean'},auto:{type:'boolean'},track:{type:'string',default:'tsukuba'},minutes:{type:'string',default:'6'},
+  wheel:{type:'boolean'},check:{type:'boolean'},auto:{type:'boolean'},track:{type:'string',default:'tsukuba'},minutes:{type:'string',default:'6'},
   car:{type:'string',default:'0'},cockpit:{type:'boolean'},line:{type:'boolean'},
   rain:{type:'boolean'},ai:{type:'boolean'},gpu:{type:'boolean'},'map-detail':{type:'string'},
   opponents:{type:'string'},gaps:{type:'string'},guest:{type:'boolean'},contact:{type:'boolean'},
@@ -53,6 +56,9 @@ assert.ok(!(guest||contact||values.transport)||opponents,'Use --guest, --contact
 assert.ok(!opponents||opponents.length<=2&&!ai&&!values.check&&trackId!=='drift',
   'Multiplayer takes one or two opponents on a race track without --ai or --check')
 
+assert.ok(!values.wheel||!values.check&&!renderPeers&&(!values.transport||values.transport==='lan'),
+  'Use --wheel with a timed solo, AI or local LAN drive')
+
 const {chromium}=createRequire(import.meta.url)('playwright')
 const browser=await chromium.launch({channel:'chrome',headless:true})
 const root=fileURLToPath(new URL('../',import.meta.url))
@@ -62,9 +68,12 @@ async function run(test,settings={},driver=room){
   const site=driver?.site??'http://127.0.0.1/'
   const page=await browser.newPage({viewport,deviceScaleFactor})
   const errors=[]
+  page.on('crash',()=>console.error('Game renderer crashed'))
   page.on('pageerror',error=>errors.push(error.message))
   page.on('console',msg=>{if(msg.type()==='error')errors.push(msg.text())})
-  if(driver)await driver.setup(page)
+  const signal=values.wheel&&localSignaling()
+  if(signal)await signal(page)
+  else if(driver)await driver.setup(page)
   else await page.routeWebSocket('**/*',socket=>socket.close())
   await page.route('**/*',route=>{
     const url=route.request().url()
@@ -81,6 +90,13 @@ async function run(test,settings={},driver=room){
   },{automaticPerformance:!values.check&&!!values.auto,frameRate:true,graphics:'max',drivingLine:!!values.line,
     rivalDetail:'quality',camera:values.cockpit?'cockpit':'chase',...settings})
   await page.goto(site)
+  if(signal){
+    const phone=await wheelPage(browser,site,signal,{errors})
+    phone.on('crash',()=>console.error('Wheel renderer crashed'))
+    await pair(page,phone,site)
+    await page.evaluate(measureWheel)
+    await phone.evaluate(()=>{window.waving=true})
+  }
   const result=await test(page)
   assert.deepEqual(errors,[])
   await page.context().close()
@@ -143,7 +159,7 @@ try{
       const width=Math.round(cssWidth*ratio),height=Math.round(cssHeight*ratio)
       console.log(values.auto?'Automatic performance':'Fixed '+width+' × '+height,CARS[car].id,values)
       return endurance(page,{trackId,mapDetail,car,rain,ai,windows,room:driver,
-        offline:!driver,gpu:values.gpu,automatic:values.auto,resolution:values.auto?undefined:{width,height}})
+        offline:!driver&&!values.wheel,wheel:values.wheel,gpu:values.gpu,automatic:values.auto,resolution:values.auto?undefined:{width,height}})
     }
     const results=await Promise.all(drivers.map((driver,i)=>run(page=>drive(page,driver,cars[i]),{},driver)))
     const slowest=Math.min(...results.flatMap(samples=>samples.map(row=>row.fps)))

@@ -34,13 +34,11 @@
 .pRail :is(small,b){display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pRail small{font-weight:700;font-size:calc(12.5*var(--u))}
 .pRail b{font-weight:700;font-size:calc(16*var(--u));color:var(--ink)}
-.pRail [aria-current]{background:var(--yellow);box-shadow:0 0 calc(18*var(--u)) #ffc40040}
-.pRail [aria-current] :is(i,small,b){color:#1a1300}
 .pRail button:disabled:not([aria-current]){opacity:.55}
 
 .pStage{left:calc(176*var(--u));right:0;top:0;bottom:0}
 .pStage>section{position:absolute;inset:0}
-.pStage h2{font-weight:900;font-size:calc(31*var(--u));line-height:1;white-space:nowrap}
+.pStage h2{font-weight:700;font-size:calc(31*var(--u));line-height:1;white-space:nowrap}
 .pNote{position:absolute;left:0;right:calc(170*var(--u));bottom:0;font-weight:700;font-size:calc(13*var(--u));color:var(--yellow);pointer-events:none;text-wrap:balance}
 .pNote.bad{color:#ff7a70}
 
@@ -50,7 +48,6 @@
   font-weight:900;font-size:calc(21*var(--u))
 }
 .pGo svg{width:calc(17*var(--u));height:calc(17*var(--u))}
-.pGo.start{background:linear-gradient(#2bea78,#12a248);box-shadow:0 0 0 3px #0b0c0e,0 0 0 4px #22e06b,0 0 calc(22*var(--u)) #22e06b59}
 #pits .pGo:disabled{background:#2b2e34;color:#8b919b;box-shadow:0 0 0 3px #0b0c0e,0 0 0 4px #33363d}
 #pits button:not(:disabled):active{filter:brightness(1.22)}
 .pLeave{right:0;top:0;height:calc(40*var(--u));padding:0 calc(14*var(--u));border-radius:calc(10*var(--u));background:#0b0c0ed9;box-shadow:inset 0 0 0 1px #ff7a7080;color:#ff8d84;font-weight:700}
@@ -61,14 +58,14 @@
   border-radius:calc(14*var(--u));background:var(--plate);box-shadow:inset 0 1px 0 #ffffff24,0 3px 8px #0008
 }
 .pModes>*>svg{grid-row:1/3;align-self:center;width:calc(46*var(--u));height:calc(46*var(--u));color:var(--tone)}
-.pModes [data-kind=solo]{--tone:var(--green)}.pModes [data-kind=ai]{--tone:var(--yellow)}.pModes [data-kind=drift]{--tone:#5b9aff}.pMulti{--tone:var(--orange)}
+.pModes>*{--tone:#ff5764}
 .pModes [data-kind=drift] svg{fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-.pModes b{font-weight:900;font-size:calc(23*var(--u));align-self:end}
+.pModes b{font-weight:700;font-size:calc(23*var(--u));align-self:end}
 .pModes span{color:#c3c8d0;font-weight:700}
 .pModes>[aria-pressed=true],.pMulti:has([aria-pressed=true]){box-shadow:inset 0 0 0 2px var(--tone)}
 .pMulti p{display:flex;gap:calc(8*var(--u));padding-top:calc(5*var(--u))!important}
-.pMulti button{flex:1;height:calc(40*var(--u));border-radius:calc(9*var(--u));background:#0b0c0e;box-shadow:inset 0 0 0 1px #ff7a1a99;font-weight:700;font-size:calc(15*var(--u))}
-.pMulti [aria-pressed=true]{background:var(--orange);color:#1c0b00}
+.pMulti button{flex:1;height:calc(40*var(--u));border-radius:calc(9*var(--u));background:#0b0c0e;box-shadow:inset 0 0 0 1px #ff57647a;font-weight:700;font-size:calc(15*var(--u))}
+.pMulti [aria-pressed=true]{background:#c81831;color:white}
 
 .pStage .pDetail[hidden]{display:none}
 .pStage .pDetail{max-width:calc(100% - 160*var(--u));white-space:nowrap;color:var(--quiet)}
@@ -148,3 +145,17 @@
 .pRoom dd>b{font-weight:700;font-size:calc(17*var(--u))}
 .pRoom.guest :is(.pChoice,.pLaps button){display:none}
 .pRoom.guest .pLaps b{min-width:0}
+
+/* Carry the garage lighting and accent through setup. */
+#face.choosing{background:radial-gradient(ellipse at 68% 49%,#304258 0,#162131 38%,#080d15 81%)}
+#pits{--plate:linear-gradient(135deg,#223044db,#0a101cde)}
+.pBrand{position:absolute;top:calc(6*var(--u));font-size:calc(19*var(--u))}
+.pTools{position:absolute;bottom:0;left:0;width:calc(158*var(--u));display:flex;gap:4px}
+.pTools button{flex:auto;min-height:calc(42*var(--u));font-weight:700;background:#ffffff0e;border:1px solid var(--edge);border-radius:6px}
+.pRail{top:calc(42*var(--u));bottom:calc(52*var(--u))}
+.pRail button,.pModes>*,.pGo,.pArrow{border-radius:calc(7*var(--u));box-shadow:inset 0 0 0 1px var(--edge)}
+.pRail button{background:#0b122088}
+.pRail [aria-current]{background:linear-gradient(90deg,#57162799,#32172b45);box-shadow:inset 4px 0 #ff3447,inset 0 0 0 1px #ff344750}
+.pRail [aria-current] :is(i,small,b){color:#fff}
+.pGo.start,#stopped button:first-of-type{background:linear-gradient(130deg,#f42942,#bd1026);color:white;box-shadow:inset 0 1px #ffffff42,0 6px 24px #8000184d}
+.pNote{color:#c8d2e1}

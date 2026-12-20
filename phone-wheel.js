@@ -1,7 +1,7 @@
 // The computer's side of the phone steering wheel (steering.html): pairing, the newest
 // input and the numbers for the phone's screen. The phone's page is wheel.js.
 import { DirectLink } from './race-link.js'
-import { ClockMatch, PhoneInput, actions, admit, isKey, lostAfter, menuAction, musicAction, namespace, newKey, packMusic, roomFor, silence } from './wheel-protocol.js'
+import { ClockMatch, PhoneInput, actions, admit, isKey, lostAfter, menuAction, musicAction, namespace, newKey, packMusic, roomFor, validTuning, validView } from './wheel-protocol.js'
 
 const store = 'velocity.wheel.v1'
 // Past this the arms drawn in the F1 car would twist.
@@ -72,10 +72,11 @@ class Meeting {
 }
 
 export class PhoneWheel {
-  constructor({ onAction, onPick = () => {}, music, changed = () => {}, storage = globalThis.localStorage,
+  constructor({ onAction, onPick = () => {}, onControl = () => {}, onTuning = () => {}, onView = () => {}, music, changed = () => {}, storage = globalThis.localStorage,
     makeLink = (events, options) => new DirectLink(events, options) }) {
-    Object.assign(this, { onAction, onPick, music, changed, storage, makeLink })
+    Object.assign(this, { onAction, onPick, onControl, onTuning, onView, music, changed, storage, makeLink })
     this.input = new PhoneInput()
+    this.owned = false
     this.seat = null
     this.heard = -Infinity
     this.nextPing = this.nextState = 0
@@ -94,7 +95,7 @@ export class PhoneWheel {
   save() {
     try { this.storage.setItem(store, JSON.stringify({ key: this.key, paired: this.paired })) } catch { /* This session only. */ }
   }
-  // Contact the service at startup only for someone who already uses a phone.
+  // A remembered phone has its own meeting point, independent of the card.
   resume() { if (this.paired) this.listen() }
   async listen() {
     if (this.home) return
@@ -129,7 +130,21 @@ export class PhoneWheel {
     try { this.storage.removeItem(store) } catch { /* Nothing was saved. */ }
     this.changed()
   }
+  desktop() {
+    if (this.seat) this.blocked = this.seat.phone
+    this.control(false)
+    this.used = false
+    this.send({ type: 'control', active: 0 })
+  }
+  control(active) {
+    this.input.release()
+    if (this.owned === active) return
+    this.owned = active
+    this.onControl(active)
+    this.changed()
+  }
   leave() {
+    this.control(false)
     this.seat = null
     this.heard = -Infinity
     this.input.clear()
@@ -150,13 +165,42 @@ export class PhoneWheel {
   packet(meeting, packet, id) {
     const now = performance.now()
     if (packet.type === 'hello') return this.hello(meeting, packet, id)
-    if (!this.mine(meeting, id)) return
+    if (!this.mine(meeting, id) || packet.id !== this.seat.phone) return
+    if (packet.type !== 'state') {
+      if (!Number.isSafeInteger(packet.command) || packet.command <= this.command) return
+      this.command = packet.command
+    }
     this.heard = now
-    if (packet.type === 'state') {
-      if (packet.q !== undefined) this.input.clock.add(packet.q, packet.t, now)
-      else if (this.input.receive(packet, now) && (packet.g || packet.b)) this.used = true
-    } else if (packet.type === 'release') this.input.release()
-    else if (packet.type === 'do' && actions.has(packet.name)) this.onAction(packet.name)
+    if (packet.type === 'state' && packet.q !== undefined) {
+      if (Number.isFinite(packet.q) && packet.q === this.ping) {
+        this.input.clock.add(packet.q, packet.t, now)
+        this.ping = null
+      }
+      return
+    }
+    if (packet.type === 'activate' && validTuning(packet) && Number.isSafeInteger(packet.n) && packet.n >= 0) {
+      if (this.blocked === packet.id && packet.resume) return this.desktop()
+      this.blocked = null
+      this.lock = packet.lock
+      this.dead = packet.dead
+      this.control(true)
+      this.input.release(packet.n)
+      this.onTuning(this.lock)
+      this.send({ type: 'control', active: 1 })
+      return
+    }
+    if (!this.owned) return
+    if (packet.type === 'view' || packet.type === 'state' && packet.view) {
+      const { view } = packet
+      if (view && validView(view) && view.n > this.lastView) {
+        this.lastView = view.n
+        this.onView(view)
+      }
+    } else if (packet.type === 'state' || packet.type === 'edge') {
+      this.input.receive(packet, now)
+    } else if (packet.type === 'release') {
+      if (Number.isSafeInteger(packet.n)) this.input.release(packet.n)
+    } else if (packet.type === 'do' && actions.has(packet.name)) this.onAction(packet.name)
     else if (packet.type === 'pick') {
       const pick = menuAction(packet)
       if (pick) this.onPick(pick)
@@ -173,11 +217,20 @@ export class PhoneWheel {
       setTimeout(() => link.drop(id), 400)
       return
     }
+    if (!isKey(packet.id)) return link.drop(id)
     const old = this.seat, same = !!old && isKey(packet.id) && old.phone === packet.id
     // A phone looking for a faster path must not take over from another.
     if (packet.better && !same) return link.drop(id)
-    if (same) this.input.clock = new ClockMatch()
-    else this.leave()
+    if (same) {
+      this.input.clock = new ClockMatch()
+      this.input.delay = null
+      this.input.jitter = 0
+    }
+    else {
+      this.leave()
+      this.command = 0
+      this.lastView = -1
+    }
     if (old) {
       if (!same) old.meeting.link.send({ type: 'replaced' }, old.id)
       setTimeout(() => old.meeting.link.drop(old.id), 250)
@@ -195,24 +248,19 @@ export class PhoneWheel {
 
   // The held pedals and the steering angle, or nothing at all once the
   // phone has been silent for a moment.
-  sample(now, lock) { return this.input.sample(now, lock) }
+  sample(now, lock) { return this.input.sample(now, this.lock ?? lock, this.dead) }
   // How far the driver has turned the phone, for the wheel on screen. The
   // front tires turn less and less with speed, so they can't show it.
   hands(now) {
     const { input } = this
-    if (!this.seat || !input.packet || input.packet.s || input.quiet(now) > silence) return null
+    if (!this.owned || !input.packet || input.packet.s || now >= input.expires) return null
     return Math.max(-furthestTurn, Math.min(furthestTurn, input.angle(now))) * Math.PI / 180
   }
   apply(input, now, lock) {
+    if (!this.owned) return false
     const phone = this.sample(now, lock)
-    // Keys held on the computer win, then a real wheel or stick.
-    if (this.connected && !input.steer) {
-      input.steer = phone.steer
-      input.analogSteer = true
-      input.directWheel = false
-      input.steerResponse = phoneResponse
-    }
-    for (const pedal of ['throttle', 'brake', 'handbrake']) input[pedal] = Math.max(input[pedal], phone[pedal])
+    Object.assign(input, { steer: phone.steer, throttle: phone.throttle, brake: phone.brake,
+      handbrake: phone.handbrake, analogSteer: true, directWheel: false, steerResponse: phoneResponse })
     return phone.lookBehind
   }
 
@@ -223,7 +271,8 @@ export class PhoneWheel {
     if (this.quiet(now) > 8000) return seat.meeting.link.drop(seat.id)
     const { relayed } = this
     if (now >= this.nextPing) {
-      this.nextPing = now + 500
+      this.ping = now
+      this.nextPing = now + (this.input.clock.ready ? 500 : 160)
       this.send({ type: 'state', p: now, ms: Math.round(this.delay ?? 0) })
     }
     if (now >= this.nextState) {
@@ -235,15 +284,22 @@ export class PhoneWheel {
   // new one has to be stronger or come a moment later.
   hit(speed) {
     const now = performance.now()
-    if (!this.seat || speed < .5) return
+    if (!this.owned || speed < .5) return
     if (now - this.hitAt < 130 && speed < this.hitSpeed * 1.4) return
     this.hitAt = now
     this.hitSpeed = speed
     this.send({ type: 'hit', v: Math.round(speed * 10) / 10 })
   }
-  // True once when a phone that was working the pedals goes quiet.
+  // Arm only during a drive, including when coasting with no pedals down.
+  watch(now, driving) {
+    if (!driving) this.used = false
+    else if (this.owned && !this.used) {
+      this.used = true
+      this.began = now
+    }
+  }
   dropped(now) {
-    if (!this.used || this.input.quiet(now) <= lostAfter) return false
+    if (!this.used || this.owned && Math.min(this.input.quiet(now), now - this.began) <= lostAfter) return false
     this.used = false
     return true
   }

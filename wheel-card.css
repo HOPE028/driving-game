@@ -46,3 +46,21 @@
 .steerBar i{position:absolute;left:50%;width:50%;height:100%;background:#1cf59e;transform-origin:left;transform:scaleX(0)}
 .steerBar::after{content:"";position:absolute;left:calc(50% - 1px);width:2px;height:100%;background:#fff}
 #phoneHelp .link{display:inline;min-height:0;min-width:0}
+
+#wheelStart{
+  --code-size:clamp(96px,14vh,152px);
+  position:absolute;right:var(--side);top:calc(var(--gutter) + 50px);z-index:1;
+  display:grid;grid-template-columns:var(--code-size) auto;justify-items:center;align-items:center;
+  padding:8px;column-gap:10px;background:#0b101aef;border:1px solid #ffffff30;border-radius:10px;
+  pointer-events:auto;box-shadow:0 8px 28px #0003;color:#fff;font-size:15px
+}
+#wheelStart .wcCode{width:var(--code-size);height:var(--code-size);grid-row:1/5}
+#wheelStart:has(.waiting){display:flex;flex-direction:column;gap:4px}
+#wheelStart .waiting,#wheelStart:has(.waiting) span{display:none}
+#wheelStart span{font-size:13px;color:#c5ccda}
+#startCode{font-size:20px;letter-spacing:.06em;font-variant-numeric:tabular-nums}
+#wheelStart button,#desktopWheel{font-size:13px;min-height:32px;padding:0 6px;text-decoration:underline;text-underline-offset:3px}
+@media(max-width:850px){
+  #wheelStart{--code-size:96px;top:calc(var(--gutter) + 68px);column-gap:4px;font-size:13px}
+  #wheelStart button{font-size:12px}
+}

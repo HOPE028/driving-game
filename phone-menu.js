@@ -8,6 +8,11 @@ export class PhoneMenu {
     this.want = {}
     this.next = 0
   }
+  cancel() {
+    // Settle may still be awaiting a model. Clear its original queue too.
+    for (const name of Object.keys(this.want)) delete this.want[name]
+    this.told = null
+  }
   receive([name, value]) {
     const { game, want } = this, garage = game.garage
     if (name === 'resume' || name === 'restart' || name === 'garage' || name === 'again') return game[name]()

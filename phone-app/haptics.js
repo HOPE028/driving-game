@@ -36,3 +36,31 @@ export function read(text) {
   if (typeof strength !== 'number' || !(strength >= 0 && strength <= 1)) return null
   return { name, effects: feels[name](strength) }
 }
+
+// A brake tap may have a second knock pending. Let it finish unless an
+// impact, a new preview or leaving the wheel cancels the queued effects.
+export class Effects {
+  constructor(play, clock = globalThis) {
+    this.play = play
+    this.clock = clock
+    this.pending = new Set()
+  }
+  stop() {
+    for (const timer of this.pending) this.clock.clearTimeout(timer)
+    this.pending.clear()
+  }
+  perform(message) {
+    if (!message) return
+    if (message.name === 'hit' || message.name === 'stop') this.stop()
+    for (const [delay, effect] of message.effects) {
+      if (!delay) this.play(effect)
+      else {
+        const timer = this.clock.setTimeout(() => {
+          this.pending.delete(timer)
+          this.play(effect)
+        }, delay)
+        this.pending.add(timer)
+      }
+    }
+  }
+}

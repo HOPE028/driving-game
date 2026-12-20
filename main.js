@@ -77,9 +77,38 @@ const frameHistory=[]
 const held=new Set()
 const cameraControls=new CameraControls(canvas,el('rearButton'),el('lookAroundButton'))
 prefs.paints={r35:prefs.paint,laferrari:4,countach:1,aventador:5,gt3rs:1,s13:1,sti:0,raptor:2,f1:4,...prefs.paints}
-const hardware=new Hardware(el('hardware'),action)
+const hardware=new Hardware(el('hardware'),(...args)=>{if(!phone.owned)action(...args)})
 const viewer=replayControls(exitReplay)
-const phone=new PhoneWheel({onAction:action,onPick:pick=>phoneMenu.receive(pick),music:carplay,changed:()=>wheelCard.refresh()})
+let pendingView
+function phoneView(view){
+  if((mode!=='garage'&&mode!=='loading')||phoneMenu.game.lobby)return
+  if(phoneMenu.loadingCar===view.car||phoneMenu.want.car===view.car){pendingView=view;return}
+  if(mode!=='garage'||view.car!==game.car.spec.id)return
+  if(panel==='tracks'||panel==='cars')closeAll()
+  studio.pose(view)
+  dirty=true
+}
+const phone=new PhoneWheel({
+  onAction:name=>{if(name!=='pause'||!race.active)action(name)},
+  onPick:pick=>phoneMenu.receive(pick),music:carplay,changed:()=>wheelCard.refresh(),
+  onView:phoneView,
+  onTuning(lock){
+    el('phoneAngle').value=lock
+    updateSlider(el('phoneAngle'),'°')
+  },
+  onControl(active){
+    clearInputs()
+    pendingView=null
+    if(!active){
+      phoneMenu.cancel()
+      el('phoneAngle').value=prefs.phoneAngle
+      updateSlider(el('phoneAngle'),'°')
+      if(game)game.car.manual=prefs.transmission==='manual'
+    }
+    if(active&&panel==='phone')back()
+    notify(active?'Phone driving · F8 for desktop':'Desktop controls',3)
+  }
+})
 let lookAtCar
 // Everything the phone's menu can read and do. It uses the same calls as
 // the buttons here, so both screens follow the same rules.
@@ -119,6 +148,11 @@ const phoneMenu=new PhoneMenu({
   async setCar(id){
     closeAll()
     await chooseCar(CARS.findIndex(spec=>spec.id===id))
+    if(pendingView?.car===game.car.spec.id&&mode==='garage'){
+      studio.pose(pendingView)
+      dirty=true
+    }
+    pendingView=null
   },
   setTrack:selectTrack,
   setRain(on){
@@ -203,6 +237,7 @@ function resetMeter(restart=false){
   lastSample=measured=work=gpuMs=0
 }
 function setMode(next){
+  phone.nextState=0
   hideDriftAdvice()
   carplayPanel.show(false)
   canvas.style.cursor=''
@@ -210,6 +245,7 @@ function setMode(next){
   if(next!==mode&&next==='loading')startLoadingTips()
   if(next!=='loading'&&mode==='loading')clearInterval(loadTipTimer)
   if(next==='drive'||next==='replay'){
+    pendingView=null
     studio.release()
     view.releaseLenses(studio.scene)
   }
@@ -518,7 +554,7 @@ function hideDriftAdvice(){
   driftAdvice.hidden=true
 }
 function driftTip(){
-  const launch=phone.connected?'Hold Gas and steer hard':hardware.pad?'Floor it and steer hard':'Hold W and either A or D'
+  const launch=phone.owned?'Hold Gas and steer hard':hardware.pad?'Floor it and steer hard':'Hold W and either A or D'
   label('driftTip',prefs.steeringAssist
     ? launch+' from a stop for a donut. Lift off to straighten.'
     : launch+'. Steer the other way to catch the slide.')
@@ -621,6 +657,8 @@ function syncTips(){
   }
 }
 function openPanel(id,condition){
+  phone.nextState=0
+  wheelCard.dismiss()
   hideDriftAdvice()
   carplayPanel.show(false)
   clearInputs()
@@ -657,6 +695,7 @@ function openPanel(id,condition){
   menu.scrollTop=0;syncAudio()
 }
 function closeAll(){
+  phone.nextState=0
   if(panel==='phone')wheelCard.close()
   clearInputs()
   if(menu.open)menu.close()
@@ -669,6 +708,7 @@ function back(){
   else {closeAll();syncAudio();audioGesture()}
 }
 function action(name,event){
+  wheelCard.dismiss()
   if(mode==='loading')return
   if(mode==='replay')return viewer.action(name)
   if(menu.open){
@@ -709,7 +749,7 @@ function action(name,event){
   }
   if(name==='transmission'||name==='up'||name==='down'){
     if(game.trial.countdown>0)return
-    if(phone.connected)return notify('The phone wheel shifts by itself')
+    if(phone.owned)return notify('The phone wheel shifts by itself')
     if(name==='transmission')c.toggleManual()
     else if(c.shift(name==='up'?1:-1))nextTelemetry=0
     prefs.transmission=c.manual?'manual':'auto'
@@ -831,7 +871,15 @@ function setupSensitivity(){
       prefs[id]=slider.valueAsNumber
       updateSlider(slider,id==='phoneAngle'?'°':'%')
     }
-    slider.oninput=()=>{read();save()}
+    slider.oninput=()=>{
+      if(id==='phoneAngle'&&phone.owned){
+        phone.lock=slider.valueAsNumber
+        updateSlider(slider,'°')
+      }else{read();save()}
+    }
+    if(id==='phoneAngle')slider.onchange=()=>{
+      if(phone.owned)phone.send({type:'tuning',lock:phone.lock,dead:phone.dead})
+    }
     read()
   }
 }
@@ -892,6 +940,11 @@ function inputs(){
   setupMixer()
   setupSettingsTabs()
   setupFullscreen()
+  el('skipWheel').onclick=()=>wheelCard.dismiss()
+  window.addEventListener('pointerdown',event=>{
+    if(!event.target.closest('#wheelStart'))wheelCard.dismiss()
+  },true)
+  el('useDesktop').onclick=el('desktopWheel').onclick=()=>phone.desktop()
   el('forgetPhone').onclick=()=>{phone.forget();wheelCard.open()}
   el('phoneDrive').onclick=()=>{
     const inGarage=mode==='garage'
@@ -1000,6 +1053,13 @@ function inputs(){
   }
   window.addEventListener('keydown',e=>{
     if(e.altKey||e.metaKey||e.ctrlKey||mode==='loading')return
+    if(e.code==='F8'&&phone.owned){e.preventDefault();phone.desktop();return}
+    if(phone.owned&&mode==='drive'&&(!menu.open||panel==='pause')&&
+      (driveKeys.includes(e.code)||keys[e.code]||e.code===cameraControls.lookCode||
+       e.code==='Key'+prefs.shiftUp||e.code==='Key'+prefs.shiftDown)){
+      if(!menu.open||!['Enter','Space','Escape'].includes(e.code))e.preventDefault()
+      return
+    }
     if(e.code==='Escape'&&mixer.hidePopover&&mixer.matches(':popover-open'))return
     if(mode==='replay')return viewer.keydown(e)
     if(carplayPanel.visible){
@@ -1112,7 +1172,7 @@ function ticks(pad,now){
   }
   phoneRear=phone.apply(input,now,prefs.phoneAngle)
   // The phone has no shifter. Leave the saved transmission for other controls.
-  if(phone.connected)game.car.manual=false
+  if(phone.owned)game.car.manual=false
   return input
 }
 // Everything the screen on the phone needs, about twenty times a second.
@@ -1120,7 +1180,7 @@ function ticks(pad,now){
 let phoneKerb=0
 function phoneState(){
   const finished=ai?.finish||race.active&&(race.finish||race.leaveReason)
-  const packet={feel:+prefs.phoneFeel,mode:mode==='drive'?finished?'finish':menu.open?'pause':'drive':mode}
+  const packet={feel:+prefs.phoneFeel,preview:+(panel==='phone'||panel==='settings'),mode:mode==='drive'?finished?'finish':menu.open?'pause':'drive':mode}
   if(!game||mode==='loading')return packet
   packet.car=game.car.spec.id
   packet.paint='#'+view.mats.Paint.color.getHexString()
@@ -1237,7 +1297,7 @@ function hud(now){
   label('status',t.wrong?'Wrong way':c.drifting?slide:c.handbrake>.5?'Handbrake':t.raceInvalid?'Race invalid · Wrong way':t.invalid?'Lap invalid · Wrong way':skid)
   if(showUntil&&now>showUntil)notify('')
   driver.setAttribute('cx',-c.z);driver.setAttribute('cy',c.x)
-  const hints=t.countdown===null||t.countdown<=-4?'off':t.countdown>0?'ready':'driving'
+  const hints=phone.owned||t.countdown===null||t.countdown<=-4?'off':t.countdown>0?'ready':'driving'
   if(hudPanel.dataset.hints!==hints){
     hudPanel.dataset.hints=hints
     syncTips()
@@ -1298,12 +1358,15 @@ function frame(now){
   steeringBars(now,pad)
   wheelCard.update(now)
   // Only the drawing uses this. The tires follow the steering input.
-  if(game?.pose)game.pose.car.handAngle=phone.hands(now)
+  if(game?.pose)game.pose.car.handAngle=phone.hands(performance.now())
   if(phone.connected&&game)phoneKerb=Math.max(phoneKerb,game.car.kerbLoad)
-  phone.update(now,phoneState)
+  const readAt=performance.now()
+  if(last&&now>last&&now-last<40)phone.input.frame+=.15*(now-last-phone.input.frame)
+  phone.watch(readAt,mode==='drive'&&!menu.open&&!ai?.finish)
+  phone.update(readAt,phoneState)
   phoneMenu.update(now,phone.connected?phone.seat.phone||'phone':'')
   // Online races carry on without the phone, as they do without a window.
-  if(phone.dropped(now)&&mode==='drive'&&!menu.open&&!race.active&&!ai?.finish){
+  if(phone.dropped(readAt)&&mode==='drive'&&!menu.open&&!race.active&&!ai?.finish){
     openPanel('pause')
     notify('Phone disconnected',4)
   }
@@ -1326,7 +1389,7 @@ function frame(now){
     // Consume short frame stalls as fixed ticks so they don't slow the lap.
     // Limit catch-up after a longer interruption or a suspended browser.
     const dt=last?Math.min(.25,(now-last)*.001):0
-    const input=ticks(pad,now)
+    const input=ticks(pad,performance.now())
     beginFrame()
     if(race.active&&prefs.diagnostics)motionRate(now)
     if(race.active)race.step(now,dt,input)
@@ -1334,7 +1397,7 @@ function frame(now){
     else game.step(dt,input)
     const finished=ai?.finish||race.active&&(race.finish||race.leaveReason)
     if(finished)cameraControls.clear()
-    else cameraControls.update(dt,held,pad.lookBehind||phoneRear)
+    else cameraControls.update(dt,held,phone.owned?phoneRear:pad.lookBehind)
     if(cameraControls.behind||cameraControls.look)cameraControls.render(game)
     else if(drivingLine&&!finished){
       // Only the forward view draws guidance. Keep the active camera's rival detail.
@@ -1392,6 +1455,7 @@ async function init(){
   window.addEventListener('hashchange',openInvitation)
   openInvitation()
   phone.resume()
+  if(!phone.paired&&!location.hash.startsWith('#race=')&&!menu.open)wheelCard.launch()
   requestAnimationFrame(frame)
 }
 init().catch(e=>{

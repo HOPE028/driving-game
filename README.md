@@ -68,16 +68,14 @@ The garage and multiplayer lobby play an original jazz loop. If your browser blo
 
 **Use your phone as a steering wheel.** Velocity runs on a computer, and a phone or tablet becomes its wheel.
 
-1. In the garage, choose **Add steering wheel**. You can also find it in the pause menu and in **Driving settings → Controls**.
-2. Scan the QR code with your phone’s camera. You can also open the address on the card, ending in `/steering`, and type the six-digit code. The code works only while the card is open.
-3. On an iPhone, add the wheel to your home screen for full screen, or choose **Use browser for now**. Android goes full screen by itself.
-4. Tap **Start**, allow motion access and hold the phone sideways. Use **Map detail** on the Mode screen to choose Performance or Max Max Max. Choose how you want to drive, your car and your track, then tap **Drive**.
+1. Scan the garage QR code or open the [phone wheel](https://hope028.github.io/driving-game/steering.html) and type the six digits. **Add steering wheel** opens another code if the card closes. **Continue with desktop controls** works offline.
+2. Tap **Start** and allow motion. Hold the phone sideways with the screen upright, within 20° of vertical. Hold steady, turn comfortably left and return to center, then repeat to the right. Try Brake, Drift and Gas, then save. **Steer with buttons** skips motion setup.
+3. Choose map detail and a mode. Drag the car to orbit on both screens, pinch to zoom and double-tap to reset. Use the arrows to change cars. Swipe track cards or tap their arrows. Confirm the summary or enter the lobby.
+4. Turn to steer. **Gas**, **Brake**, **Drift** and **Rear** respond immediately. The gearbox shifts automatically. Hold **Pause**, **Camera**, **Recenter**, **Restart** or **Back to garage** for three seconds. Release early or slide off to cancel. **Resume** takes one tap. Multiplayer keeps running while you confirm leaving.
 
-The phone shows these choices until you drive: mode, car, track, then a summary or the multiplayer lobby. Drag the car to turn it, and swipe or tap the arrows for the next one. The steps on the left take you back. The computer’s garage still works, and a change on either screen shows on the other. During a drive, **Pause** turns the phone’s middle screen into **Resume**, **Restart** and **Back to garage**. An online race can’t pause, so it asks before you leave.
+While the phone drives, keyboard and controller inputs stay out of the way. Press **F8** or choose **Use desktop controls** from pause. Tap **Start** on the phone to take control again.
 
-As a drive starts, hold the phone the way you want for straight ahead. It centers itself.
-
-Turn the phone to steer. **Gas** is under your right thumb, **Brake** and **Drift** are under your left, and the gearbox is automatic. Keep your eyes on the computer. A touch near a button counts as that button, and a thumb can roll straight from **Brake** to **Drift**. Tap **Pause** or **Camera**, and hold **Rear** to look behind. If the car pulls to one side, hold the phone straight and tap **Recenter**. A touch just beside one of these has to stay for a moment, so a brush does nothing.
+The phone remembers wheel settings locally and checks neutral on each new session. Use **Wheel settings** to adjust full lock, dead zone and feedback or recalibrate. Repeated steering patterns can trigger a suggestion back in the garage. Choose **Apply** or **Keep**. **Undo** restores the previous settings. No raw motion history is saved.
 
 The middle screen shows gear, speed, lap time, position, tire temperatures and damage. It also has Spootify, Maps and Car. Songs play on the computer.
 
@@ -121,7 +119,7 @@ To switch the apps off, open **Driving settings → Display** and turn off **In-
 
 **Steering sensitivity.** **Driving settings → Controls** has a slider and a live steering bar for each way to steer. The settings belong to the computer, so every player in a race keeps their own.
 
-- **Phone wheel** sets how far you turn the phone for full steering, from 20° to 90°. The default is 30°. Lower is sharper.
+- **Phone wheel** sets full steering from 30° to 130° in 5° steps. Lower is sharper. A connected wheel uses its calibrated range. Its dead zone is adjustable from 1° to 5° on the phone.
 - **Controller and wheel** scales a gamepad stick or a steering wheel from 50% to 200%.
 - **Keyboard** sets how quickly steering builds on A/D or the left/right arrow keys. At 25%, it builds at one quarter of the usual rate. A long hold can still reach full steering for the current speed.
 

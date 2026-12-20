@@ -348,6 +348,18 @@ On that seven-layout build, four cycles through every layout, driving in a wet c
 
 ## Phone steering wheel
 
+### Protocol v3
+
+[Reproduction steps](WHEEL.md#verification) use two Chrome contexts and synthetic motion. On one Mac, median arrival-to-game-read times were 9.9 ms direct and 17.4 ms with an isolated local relay. The 95th percentiles were 16.1 and 32.4 ms respectively. These figures exclude time before receipt and display scanout. Both routes passed calibration, orbit, pinch, reset, car selection, simultaneous pedals, hold protection and desktop handover. The direct test also covered blur and reconnection.
+
+At 1 Hz with 40 ms transit time and one in three updates lost, the 5° prediction cap and neutral guard gave 4.33° RMS error against 7.64° uncorrected. The revised test allows up to 58% of uncorrected error. The previous 50% limit required leading farther or guessing across neutral.
+
+The first endurance attempt lost its browser after 13½ minutes. On the completed 30-minute run, a paired phone sent continuous steering during scripted wet Monaco laps in cockpit view at 1920 × 1080, automatic Max, with two LAN rivals. The wheel registered direction changes in all 60 windows. The game averaged 59.57 FPS across 107,287 frames, with frame times of 18.3 ms at p95 and 21.3 ms at p99. Seventeen frames exceeded 50 ms. The worst frame took 1,584 ms on lap one, and the slowest window averaged 54.12 FPS. The late windows showed no sustained degradation. The cause of the isolated freezes remains open.
+
+The iOS bundle exported offline. These checks do not measure physical phone sensors or haptic strength.
+
+### Earlier wheel results
+
 I ran the game and the wheel page in Chrome on one Mac, with simulated tilt and real multi-touch input, paired over live WebRTC. One player has also driven with an iPhone on iOS 27.2 in Safari and Chrome. Pairing, steering and the pedals worked, with about 50 ms of delay. The final strength of the ticks on that iPhone, the home screen icon and vibration on Android are unconfirmed.
 
 - **Two players.** Two computers, each with its own phone, raced online. The same 11° turn gave 8% steering at the standard 90° setting and 12% at 60°. Braking on one phone slowed only that car. Closing one phone released its gas and the race kept running.

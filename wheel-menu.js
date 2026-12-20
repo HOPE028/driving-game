@@ -37,8 +37,8 @@ const weather = choices('rain', [['false', art.sun + 'Clear'], ['true', art.rain
 const contact = choices('contact', [['false', 'Off'], ['true', 'On']])
 
 export class WheelMenu {
-  constructor(root, { send, tick, turned, view }) {
-    Object.assign(this, { root, send, tick, turned, view })
+  constructor(root, { send, tick, turned, view, pose }) {
+    Object.assign(this, { root, send, tick, turned, view, pose })
     this.step = 'mode'
     this.kind = 'solo'
     try { const { kind } = JSON.parse(localStorage.getItem(store)); if (paths[kind]) this.kind = kind } catch { /* First visit. */ }
@@ -47,6 +47,8 @@ export class WheelMenu {
     this.code = ''
     this.maps = new Map()
     root.innerHTML = `
+      <div class="pBrand brand">VELOCITY</div>
+      <div class="pTools"><button id="editWheel">Wheel settings</button><button id="undoWheel" hidden>Undo</button></div>
       <nav class="pRail" aria-label="Race setup"></nav>
       <div class="pStage">
         <section data-page="mode" class="pModes" aria-label="Mode">
@@ -89,7 +91,7 @@ export class WheelMenu {
         </footer>
         <p class="pNote" role="status"></p>
       </div>
-      <button class="pLeave">Leave lobby</button>
+      <button class="pLeave" data-protect>Leave lobby</button>
       <button class="pGo"><span></span>${icon('<path d="M9 4l10 8-10 8z"/>')}</button>`
     const all = selector => [...root.querySelectorAll(selector)]
     this.pages = all('[data-page]')
@@ -99,6 +101,13 @@ export class WheelMenu {
     this.parts = { detail: one('.pDetail'), rail: one('.pRail'), card: one('.pCard'), note: one('.pNote'), go: one('.pGo'), leave: one('.pLeave'), map: one('.pMap'), dot: one('.pDot'), drivers: one('.pDrivers'), enter: one('.pEnter'), room: one('.pRoom'), code: one('.pCode') }
     root.addEventListener('click', event => this.click(event))
     root.addEventListener('contextmenu', event => event.preventDefault())
+    this.parts.leave.confirmHold = () => {
+      if (!this.room) return
+      this.pick('leave')
+      this.step = 'mode'
+      this.render()
+    }
+    this.serial = 0
     this.swipes()
   }
 
@@ -144,6 +153,7 @@ export class WheelMenu {
     if (name !== 'car' && name !== 'track') return
     clearTimeout(this.following)
     if (this.browsed[name] || this.look[name] !== this.menu?.[name]) this.pick(name, this.look[name])
+    if (name === 'car') this.syncView(true)
     this.browsed[name] = false
   }
   open(step) {
@@ -164,7 +174,10 @@ export class WheelMenu {
     this.slide = offset
     // The computer's picker comes along once the driver pauses on one.
     clearTimeout(this.following)
-    this.following = setTimeout(() => this.pick(name === 'car' ? 'lookCar' : 'lookTrack', this.look[name]), 160)
+    this.following = setTimeout(() => {
+      this.pick(name === 'car' ? 'car' : 'lookTrack', this.look[name])
+      if (name === 'car') this.syncView(true)
+    }, 160)
     this.render()
   }
   forward() {
@@ -184,17 +197,14 @@ export class WheelMenu {
   }
   click(event) {
     const button = event.target.closest('button')
-    if (!button || button.disabled || !this.menu) return
+    if (!button || button.disabled || !this.menu || button.matches('[data-protect],.pTools button')) return
     const { kind, step, browse, paint, set, laps, key } = button.dataset
     this.tick()
     if (kind) this.choose(kind)
     else if (step) this.open(step)
     else if (browse) this.browse(Number(browse))
     else if (button === this.parts.go) this.forward()
-    else if (button === this.parts.leave) {
-      this.pick('leave')
-      this.step = 'mode'
-    } else if (paint) {
+    else if (paint) {
       this.menu.paints[CARS.findIndex(car => car.id === this.look.car)] = Number(paint)
       this.pick('paint', [this.look.car, Number(paint)])
     } else if (set) {
@@ -212,37 +222,64 @@ export class WheelMenu {
     } else if (key) this.code = key === '⌫' ? this.code.slice(0, -1) : (this.code + key).slice(0, 6)
     this.render()
   }
-  // Drag to turn the car and flick for the next one. Tracks only flick.
+  syncView(final) {
+    if (!this.visible || !this.live || !this.view.id || this.view.id !== this.look.car) return
+    const now = performance.now()
+    if (!final && now - this.sentView < 1000 / 30) return
+    this.sentView = now
+    this.pose({ n: ++this.serial, car: this.view.id, yaw: this.view.angle,
+      elevation: this.view.elevation, zoom: this.view.zoom }, final)
+  }
+  // Only track cards flick. One finger orbits the showroom, two zoom it.
   swipes() {
-    let finger = null
-    const across = event => {
-      const x = event.clientX - finger.x, y = event.clientY - finger.y, turned = this.turned()
-      return turned === 90 ? y : turned === 180 ? -x : turned === 270 ? -y : x
+    const fingers = new Map()
+    let lastTap, moved
+    const point = e => {
+      const x = e.clientX, y = e.clientY, turn = this.turned()
+      return turn === 90 ? [y, -x] : turn === 180 ? [-x, -y] : turn === 270 ? [-y, x] : [x, y]
     }
-    this.root.addEventListener('pointerdown', event => {
-      if (finger || !event.target.closest('.pSlot,.pCard') || event.target.closest('button')) return
-      finger = { id: event.pointerId, x: event.clientX, y: event.clientY, at: event.timeStamp, far: 0 }
+    const distance = ([x, y], [a, b]) => Math.hypot(x - a, y - b)
+    this.root.addEventListener('pointerdown', e => {
+      const area = e.target.closest('.pSlot,.pCard')
+      if (!area || e.target.closest('button') || fingers.size >= (this.step === 'track' ? 1 : 2)) return
+      moved = !!fingers.size
+      fingers.set(e.pointerId, { start: point(e), pos: point(e), at: e.timeStamp, step: this.step })
+      area.setPointerCapture(e.pointerId)
     })
-    this.root.addEventListener('pointermove', event => {
-      if (event.pointerId !== finger?.id) return
-      const far = across(event)
-      if (this.step === 'track') this.parts.card.style.translate = far * .6 + 'px'
-      else this.view.spin(far - finger.far)
-      finger.far = far
+    this.root.addEventListener('pointermove', e => {
+      const finger = fingers.get(e.pointerId)
+      if (!finger || finger.step !== this.step) return
+      const p = point(e), prev = finger.pos
+      if (distance(p, finger.start) > 5) moved = true
+      if (this.step === 'track') this.parts.card.style.translate = (p[0] - finger.start[0]) * .6 + 'px'
+      else if (moved) {
+        const other = [...fingers.values()].find(item => item !== finger)
+        if (other) this.view.move(0, 0, (distance(prev, other.pos) - distance(p, other.pos)) * .003)
+        else this.view.move(p[0] - prev[0], p[1] - prev[1], 0)
+        this.syncView(false)
+      }
+      finger.pos = p
     })
-    const end = event => {
-      if (event.pointerId !== finger?.id) return
-      const far = across(event), quick = Math.abs(far) / Math.max(1, event.timeStamp - finger.at)
-      finger = null
+    const end = e => {
+      const finger = fingers.get(e.pointerId)
+      if (!finger) return
+      fingers.delete(e.pointerId)
       this.parts.card.style.translate = ''
-      const flick = this.step === 'track' ? Math.abs(far) > 45 : Math.abs(far) > 35 && quick > .45
-      if (event.type === 'pointerup' && flick && (this.step === 'car' || this.step === 'track')) {
-        this.tick()
-        this.browse(far < 0 ? 1 : -1)
+      if (fingers.size || finger.step !== this.step || !this.visible) return
+      const p = point(e), up = e.type === 'pointerup'
+      if (this.step === 'track') {
+        const far = p[0] - finger.start[0]
+        if (up && Math.abs(far) > 45) { this.tick(); this.browse(far < 0 ? 1 : -1) }
+      } else {
+        const tap = up && !moved && e.timeStamp - finger.at < 300
+        if (tap && lastTap && e.timeStamp - lastTap.at < 350 && distance(p, lastTap.p) < 30) {
+          this.view.reset()
+          lastTap = null
+        } else lastTap = tap ? { at: e.timeStamp, p } : null
+        this.syncView(true)
       }
     }
-    window.addEventListener('pointerup', end)
-    window.addEventListener('pointercancel', end)
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) window.addEventListener(type, end)
   }
 
   // ---- Drawing -------------------------------------------------------------
@@ -267,7 +304,7 @@ export class WheelMenu {
     this.render()
   }
   render() {
-    if (!this.visible) return this.view.close()
+    if (!this.visible) { clearTimeout(this.following); return this.view.close() }
     const { root, parts, menu, room, kind, step, look } = this, path = paths[kind]
     const spec = CARS.find(car => car.id === look.car), info = trackInfo(look.track)
     const paint = menu?.paints[CARS.indexOf(spec)] ?? 0, [paintName, color] = finishes[paint] ?? finishes[0]
@@ -362,7 +399,7 @@ export class WheelMenu {
     const text = !live ? 'Looking for your computer. Keep Velocity open on it.' : !menu ? 'Connecting'
       : room ? room.error || room.text : menu.lobby?.error && step === 'lobby' && !waiting ? menu.lobby.error
       : menu.mapError ? 'Max unavailable. Using Performance.'
-      : menu.error || (menu.busy && step !== 'mode' ? 'Loading on your computer' : '')
+      : menu.error || (menu.busy && step !== 'mode' ? 'Loading on your computer' : step === 'car' ? 'Drag to orbit · Pinch to zoom · Double-tap to reset' : '')
     if (note.textContent !== text) note.textContent = text
     note.classList.toggle('bad', !live || !!(room ? room.error : menu?.error || step === 'lobby' && menu?.lobby?.error && !waiting))
   }

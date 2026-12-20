@@ -1,0 +1,45 @@
+# Velocity Wheel protocol v3
+
+The game owns the vehicle, the race and the garage. The controller owns its grip, calibration and local feedback preferences. The Expo app currently hosts the same HTTPS page as the browser wheel. A future native client can use the same wire messages. See [pairing and transport](MULTIPLAYER.md#phone-steering-wheels) and the validators in [wheel-protocol.js](wheel-protocol.js).
+
+## Connect and take control
+
+Use the existing DirectLink transport in the `velocity-wheel-v1-` namespace. The namespace stays stable so older clients can receive a refresh prompt. Messages are JSON objects. All clocks are monotonic milliseconds relative to each device's own origin. Generate a fresh 32-character lowercase hex phone ID on launch. Keep it through reconnects and transport upgrades.
+
+1. Connect using the six digits on the open pairing card. Send `hello` with `v: 3` and `id`. For a remembered device, use the room returned by `roomFor(key)` and include `key`. Save the key from `welcome` locally. Keep it out of logs and public links.
+2. Include the phone ID in every message. On the reliable channel, attach an increasing positive integer `command` after the handshake. The receiver ignores duplicates. The unordered `state` stream uses its own ordering.
+3. After setup, send `activate` with full lock in degrees (30–130 in steps of 5), dead zone (1–5), and the next input sequence number. Wait for `control` with `active: 1`. A desktop takeover sends `active: 0`. Clear all touches and require an explicit start. Set `resume: true` only for automatic reconnects. Desktop takeover takes precedence over automatic resume.
+4. An upgrade from relay to direct uses the same ID and key with `better: true`. Switch on welcome without resetting counters. On `replaced` stop driving. On `forget` or `denied` remove the saved key. On `refresh` match versions before retrying.
+
+## Input and timing
+
+The following illustrative messages share one input sequence. Sequence numbers are nonnegative safe integers. Never retransmit a backlog of motion.
+
+```json
+{"type":"activate","id":"00000000000000000000000000000001","command":1,"n":0,"lock":90,"dead":2,"resume":false}
+{"type":"state","id":"00000000000000000000000000000001","n":1,"at":405.2,"t":406.1,"a":18.3,"s":0,"g":1,"b":0,"h":0,"l":0}
+{"type":"edge","id":"00000000000000000000000000000001","command":2,"n":2,"at":405.2,"t":408.5,"a":18.3,"s":0,"g":0,"b":1,"h":0,"l":0}
+{"type":"release","id":"00000000000000000000000000000001","command":3,"n":3}
+```
+
+- `at` marks sensor capture, `t` marks send time. Repeat the capture timestamp for a held reading. `a` is rotation relative to calibrated center in degrees, positive left, wrapped to ±180°. Button steering `s` is +1 left, −1 right or 0. Gas `g`, brake `b`, drift `h` and rear view `l` are numeric 0 or 1.
+- Send the newest state at up to 120 Hz direct or 30 Hz on relay, with periodic snapshots when still. Send touch changes immediately as reliable `edge` snapshots. Send reliable `release` on blur, suspension and mode changes. Its sequence blocks older packets from reviving inputs.
+- Echo the game's `state.p` as `state.q` with the phone's current `t`. The quickest recent round trip estimates the clock offset. The displayed delay estimates transit to the computer. Sensor sampling, rendering and panel scanout add time.
+- Ignore out-of-order input and expire it 250 ms after estimated send time. After a second without readings, pause local driving. An online race continues. Extrapolate by at most 50 ms and 5°, reducing the correction with jitter and age. Stop at neutral and on reversal.
+
+## Garage, actions and feedback
+
+Send absolute `view` objects in `state` up to 30 Hz while dragging. Finish with reliable `type: "view"` and a newer sequence. A view has its own increasing `n`, a catalog `car` ID, `yaw` in ±π radians, `elevation` in 0.051–0.77 radians and a camera distance multiplier `zoom` in 0.8–1.26. Smaller means closer. Reset to −2.36, 0.146 and 1.
+
+Use reliable `pick` with `do` and optional `value` for the choices in `menuAction`. The computer sends authoritative `menu` updates and `state.mode`. Use reliable `do` with `name` for pause or camera. Enforce 3,000 ms holds on secondary controls locally, cancel on release or slide-off, and confirm online exit. Resume immediately. The desktop can update sensitivity with `tuning`.
+
+Read `state.c` with `readCar` and `state.m` with `readMusic`. The game sends `hit.v` in m/s. Respect both `state.feel` and the local feedback switch. Apply [feedback rules](wheel-feel.js) only when supported. The iPhone bridge accepts only [known effects](phone-app/haptics.js) at finite strengths from 0 to 1. Steering never waits for feedback.
+
+## Verification
+
+Run from the repository root with the existing test dependencies.
+
+- `npm test` checks controls, calibration, clock matching, simulated loss, jitter, handover, feedback and menu validation.
+- `node tests/wheel-browser.mjs` pairs two Chrome contexts with synthetic tilt and isolated local signaling on direct and forced relay paths.
+- `node tests/webgl.mjs --wheel --track monaco --minutes 30 --rain --cockpit --opponents 1,4 --gpu --auto` adds a wheel to the scripted wet Max lap test. The lap driver still supplies the trajectory.
+- On a real phone, check permission denial, both grips, turning past 90°, multi-touch, screen lock, reconnect, backgrounding, and pedal release. In Expo Go test crash preview, open the wheel during playback and check that scheduled effects stop.

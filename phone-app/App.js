@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Pressable, StatusBar, StyleSheet, Text, Vibration, View } from 'react-native'
+import { AppState, Pressable, StatusBar, StyleSheet, Text, Vibration, View } from 'react-native'
 import { WebView } from 'react-native-webview'
 import * as Haptics from 'expo-haptics'
 import * as ScreenOrientation from 'expo-screen-orientation'
 import { useKeepAwake } from 'expo-keep-awake'
-import { read } from './haptics'
+import { Effects, read } from './haptics'
 
 // The wheel page to show. README.md says how to point it somewhere else.
 const address = process.env.EXPO_PUBLIC_WHEEL_URL || 'https://hope028.github.io/driving-game/steering.html'
@@ -16,27 +16,16 @@ const tunnel = /\.ngrok-free\.(app|dev)$/.test(home ?? '')
 
 const { Light, Medium, Heavy, Rigid, Soft } = Haptics.ImpactFeedbackStyle
 const styles = { light: Light, medium: Medium, heavy: Heavy, rigid: Rigid, soft: Soft }
-let timers = []
+const effects = new Effects(play)
 
 function play(effect) {
+  if (AppState.currentState && AppState.currentState !== 'active') return
   if (effect === 'buzz') Vibration.vibrate()
   else Haptics.impactAsync(styles[effect]).catch(() => {})
 }
 function feel({ nativeEvent }) {
   if (!home || originOf(nativeEvent.url) !== home) return
-  perform(read(nativeEvent.data))
-}
-function perform(message) {
-  if (!message) return
-  // Only a new crash or a stop cuts the knocks after a crash short.
-  if (message.name === 'hit' || message.name === 'stop') {
-    timers.forEach(clearTimeout)
-    timers = []
-  }
-  for (const [delay, effect] of message.effects) {
-    if (delay) timers.push(setTimeout(play, delay, effect))
-    else play(effect)
-  }
+  effects.perform(read(nativeEvent.data))
 }
 
 // Feel each moment before pairing. The beats match the pace of a real drive.
@@ -54,11 +43,18 @@ const samples = [
   ['Kerbs', 'kerb', 1, 10, 125], ['Gravel', 'stone', .8, 14, 90], ['Hard braking', 'brake', 1, 10, 140], ['Grass', 'grass', 1, 8, 250],
 ]
 let sampling = []
-function sample([, name, strength, times = 1, pause = 0], wait = 0) {
+function stopFeedback() {
   sampling.forEach(clearTimeout)
-  perform(read('{"type":"feel","name":"stop","strength":1}'))
+  sampling = []
+  effects.stop()
+  Vibration.cancel()
+}
+function sample([, name, strength, times = 1, pause = 0], wait = 0) {
+  stopFeedback()
   const beats = Array.isArray(times) ? times : Array.from({ length: times }, (_, i) => [i * pause, strength])
-  sampling = beats.map(([at, level]) => setTimeout(perform, wait + at, read(JSON.stringify({ type: 'feel', name, strength: level }))))
+  sampling = beats.map(([at, level]) => setTimeout(() => {
+    effects.perform(read(JSON.stringify({ type: 'feel', name, strength: level })))
+  }, wait + at))
 }
 function TestScreen({ open }) {
   const [waiting, setWaiting] = useState(false)
@@ -69,19 +65,20 @@ function TestScreen({ open }) {
   }, [waiting])
   return (
     <View style={look.message}>
+      <Text style={look.brand}>VELOCITY   /   WHEEL</Text>
       <Text style={look.title}>{waiting ? 'Hold still. Crash coming' : 'Feel it first'}</Text>
       <View style={look.samples}>
         {samples.map(item => (
-          <Pressable key={item[0]} style={({ pressed }) => [look.sample, pressed && look.pressed]} onPress={() => sample(item)}>
+          <Pressable key={item[0]} style={({ pressed }) => [look.sample, pressed && look.pressed]} onPress={() => { setWaiting(false); sample(item) }}>
             <Text style={look.sampleLabel}>{item[0]}</Text>
           </Pressable>
         ))}
       </View>
       <View style={look.row}>
-        <Pressable style={look.sample} onPress={() => { setWaiting(true); sample(samples[0], 3000) }}>
+        <Pressable style={look.sample} disabled={waiting} onPress={() => { setWaiting(true); sample(samples.find(([, name]) => name === 'hit'), 3000) }}>
           <Text style={look.sampleLabel}>Crash in 3 seconds</Text>
         </Pressable>
-        <Pressable style={[look.button, look.open]} onPress={open}><Text style={look.label}>Open steering wheel</Text></Pressable>
+        <Pressable style={[look.button, look.open]} onPress={() => { stopFeedback(); open() }}><Text style={[look.label, look.openLabel]}>Open steering wheel</Text></Pressable>
       </View>
     </View>
   )
@@ -96,7 +93,10 @@ export default function App() {
     // One fixed way up. The page turns its own face for a phone held the
     // other way, and iOS must not rotate it in the middle of a corner.
     ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.LANDSCAPE_RIGHT).catch(() => {})
-    return () => timers.forEach(clearTimeout)
+    const listener = AppState.addEventListener('change', state => {
+      if (state !== 'active') stopFeedback()
+    })
+    return () => { listener.remove(); stopFeedback() }
   }, [])
   const retry = useCallback(() => setFailed(false), [])
 
@@ -133,16 +133,18 @@ export default function App() {
 }
 
 const look = StyleSheet.create({
-  page: { flex: 1, backgroundColor: '#131313' },
-  message: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32 },
+  page: { flex: 1, backgroundColor: '#0b1320' },
+  message: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 12 },
+  brand: { color: '#ff586b', fontSize: 12, fontWeight: '800', letterSpacing: 2, marginBottom: 5 },
   title: { color: '#fff', fontSize: 22, fontWeight: '700' },
   text: { color: '#cfd7e4', fontSize: 16, lineHeight: 23, marginTop: 10, maxWidth: 420, textAlign: 'center' },
   button: { marginTop: 22, minHeight: 48, paddingHorizontal: 26, borderRadius: 24, backgroundColor: '#fff', justifyContent: 'center' },
-  samples: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10, marginTop: 18, maxWidth: 560 },
+  samples: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginTop: 12, maxWidth: 540 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 10 },
-  sample: { minHeight: 52, minWidth: 170, paddingHorizontal: 20, borderRadius: 14, backgroundColor: '#1b222d', alignItems: 'center', justifyContent: 'center' },
+  sample: { minHeight: 44, minWidth: 160, paddingHorizontal: 16, borderRadius: 7, backgroundColor: '#1c2b41', alignItems: 'center', justifyContent: 'center' },
   pressed: { backgroundColor: '#33405a' },
   sampleLabel: { color: '#fff', fontSize: 16, fontWeight: '600' },
-  open: { marginTop: 0, minHeight: 52 },
+  open: { marginTop: 0, minHeight: 48, borderRadius: 7, backgroundColor: '#cf1330' },
+  openLabel: { color: '#fff' },
   label: { color: '#05070a', fontSize: 16, fontWeight: '700' },
 })

@@ -40,9 +40,9 @@ export const lockRange = { min: 30, max: 130, step: 5, initial: 90 }
 // Ignore a small tremor, then rise steadily to full steering at `lock`
 // degrees. A phone is light and turns easily, so keep the middle calm and
 // save the quick part for the last few degrees.
-export function wheelSteer(angle, lock = lockRange.initial) {
+export function wheelSteer(angle, lock = lockRange.initial, dead = 1) {
   if (!Number.isFinite(angle)) return 0
-  const travel = clamp((Math.abs(angle) - 1) / (lock - 1), 0, 1)
+  const travel = clamp((Math.abs(angle) - dead) / (lock - dead), 0, 1)
   return Math.sign(angle) * travel * (.65 + .35 * travel) || 0
 }
 
@@ -58,4 +58,10 @@ export class Settle {
     }
     return now - this.since > 700
   }
+}
+
+// How far the glass leans away from vertical, independent of wheel rotation.
+export function lean(reading) {
+  const v = up(reading)
+  return v ? Math.acos(Math.min(1, Math.hypot(...v))) / rad : null
 }

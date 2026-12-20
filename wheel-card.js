@@ -53,6 +53,7 @@ export class WheelCard {
       <p class="wcStatus" data-wc="status" role="status"></p>
       <div class="wcActions">
         <button id="phoneDrive" class="primary">Drive</button>
+        <button id="desktopWheel">Use desktop controls</button>
         <button id="forgetPhone">Forget phone</button>
       </div>`
     this.parts = Object.fromEntries([...root.querySelectorAll('[data-wc]')].map(node => [node.dataset.wc, node]))
@@ -60,7 +61,17 @@ export class WheelCard {
     this.forgetButton = root.querySelector('#forgetPhone')
     this.driveButton = root.querySelector('#phoneDrive')
     this.parts.page.textContent = phonePage().replace('https://', '')
+    this.start = document.getElementById('wheelStart')
     this.refresh()
+  }
+  launch() {
+    this.start.hidden = false
+    this.open()
+  }
+  dismiss() {
+    if (this.start.hidden) return
+    this.start.hidden = true
+    this.close()
   }
   open() {
     this.visible = true
@@ -74,14 +85,17 @@ export class WheelCard {
   refresh() {
     const { phone, parts, root } = this
     const { connected, paired, code } = phone
-    const label = connected ? 'Phone connected' : paired ? 'Connect your phone' : 'Add steering wheel'
+    if (connected) this.dismiss()
+    document.getElementById('useDesktop').hidden = !phone.owned
+    document.getElementById('desktopWheel').hidden = !phone.owned
+    const label = phone.owned ? 'Phone driving · F8 for desktop' : connected ? 'Phone connected' : paired ? 'Connect your phone' : 'Add steering wheel'
     for (const node of this.labels) node.textContent = label
     document.getElementById('addWheel').classList.toggle('connected', connected)
     root.querySelector('h2').textContent = connected ? 'Your steering wheel' : paired ? 'Connect your phone' : 'Add a steering wheel'
     parts.pair.hidden = connected
     parts.live.hidden = !connected
     this.forgetButton.hidden = !paired
-    this.driveButton.hidden = !connected
+    this.driveButton.hidden = !phone.owned
     this.driveButton.textContent = document.body.dataset.mode === 'garage' ? 'Drive' : 'Keep driving'
     const svg = root.querySelector('.wcCode')
     svg.classList.toggle('waiting', !code)
@@ -92,6 +106,10 @@ export class WheelCard {
       svg.firstElementChild.setAttribute('d', d)
     }
     const digits = code ? code.slice(0, 3) + ' ' + code.slice(3) : '––– –––'
+    if (!this.start.hidden) {
+      this.start.querySelector('svg').replaceWith(svg.cloneNode(true))
+      document.getElementById('startCode').textContent = code ? digits : 'Getting code…'
+    }
     if (parts.code.textContent !== digits) parts.code.textContent = digits
     const status = connected ? ''
       : this.visible && !code ? 'Getting a code. This needs an internet connection.'

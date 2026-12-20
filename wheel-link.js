@@ -11,6 +11,7 @@ export class WheelLink {
     this.state = 'idle'
     // Tells this phone's second connection from another phone's first.
     this.id = newKey()
+    this.command = 0
     this.heard = 0
     try {
       const key = JSON.parse(storage.getItem(store))?.key
@@ -127,6 +128,11 @@ export class WheelLink {
   }
   // A sleeping phone can miss the moment its connection ends.
   check(now) { if (this.live && now - this.heard > 3000) this.lost() }
-  send(packet) { if (this.live) this.link?.send(packet) }
+  send(packet) {
+    if (!this.live) return
+    packet.id = this.id
+    if (packet.type !== 'state') packet.command = ++this.command
+    this.link?.send(packet)
+  }
   get relayed() { return this.link?.peers.get(0)?.route === 'relay' }
 }

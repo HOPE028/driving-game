@@ -141,7 +141,7 @@ export function stableGeometry(first,last){
   return last.geometries-first.geometries<=prints+2||last.created-first.created===prints
 }
 
-export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',rain=false,ai=false,room,windows=12,seconds=30,offline=false,gpu=false,automatic=false,output,resolution}={}){
+export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',rain=false,ai=false,room,windows=12,seconds=30,offline=false,wheel=false,gpu=false,automatic=false,output,resolution}={}){
   const drift=trackId==='drift'
   assert.ok(!drift||!ai,'Drift is a solo mode')
   const ready=()=>page.waitForSelector('#drive',{timeout:60000})
@@ -297,6 +297,7 @@ export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',ra
         tiers=[0,0,0,0,0]
         transitions=0
       }
+      if(window.wheelStats)stats.wheel=window.wheelStats()
       if(donuts!==undefined)Object.assign(stats,{donuts,replayClips,recorded})
       if(lobby){
         if(!views)throw Error('Missing multiplayer camera samples')
@@ -437,7 +438,7 @@ export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',ra
   // Also time a low-frequency timer outside Chrome. A large delay here
   // identifies interruptions that extend beyond the game's render loop.
   const period=250,delay=monitorEventLoopDelay({resolution:period})
-  let requests=0
+  let requests=0,completed=false
   const send=room&&new URL('_race/send',room.site).href
   const request=req=>{if(req.url()!==send||req.method()!=='POST')requests++}
   try{
@@ -464,6 +465,7 @@ export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',ra
       const row={...stats,timerLagMs,heapMiB:+(heap.usedSize/1048576).toFixed(1),
         buffersMiB:+(heap.backingStorageSize/1048576).toFixed(1),nodes,jsEventListeners,requests}
       report(row)
+      if(wheel)assert.ok(stats.wheel?.turns>0,'No live wheel movement during the sample')
       if(automatic)assert.ok(row.layout===trackId&&row.detail===mapDetail&&row.graphics==='max'&&row.rivalDetail==='quality')
       if(resolution){
         const {width,height}=resolution
@@ -482,6 +484,10 @@ export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',ra
     const trend=compareWindows(samples)
     if(trend)report(trend)
     // An online race cannot pause. Use the garage after leaving it.
+    if(wheel){
+      assert.match(await page.textContent('#addWheel'),/F8/,'Phone disconnected during timed drive')
+      await page.keyboard.press('F8')
+    }
     await page.keyboard.press('Escape')
     await page.waitForSelector(room?'#drive':'#pausePanel')
     const pausedFps=await page.evaluate(async()=>{
@@ -521,14 +527,18 @@ export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',ra
     if(loaded)assert.ok(stableGeometry(loaded,samples.at(-1)),
       'Geometry allocations and GPU count both grew after warmup')
     assert.ok(!trend?.degraded,'Late frame pacing degraded: '+JSON.stringify(trend))
+    completed=true
     return samples
   }finally{
     delay.disable()
     page.off('request',request)
-    if(offline)await page.context().setOffline(false)
-    await client.detach()
-    // A room owns fresh contexts and closes them after the drive. A
-    // reload would open a new game and can mask a broken connection.
-    if(!room)await page.reload()
+    // Preserve the actual failure when Chrome or its renderer has exited.
+    if(!page.isClosed()){
+      try{
+        if(offline)await page.context().setOffline(false)
+        await client.detach()
+        if(completed&&!room&&!wheel)await page.reload()
+      }catch(error){if(completed)throw error}
+    }
   }
 }

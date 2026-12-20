@@ -16,8 +16,8 @@
 <link rel="preload" href="vendor/titillium-web/900.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="carplay.css?v=wheel1">
 <link rel="stylesheet" href="tracks.css?v=grandtour1">
-<link rel="stylesheet" href="wheel.css?v=pits1">
-<link rel="stylesheet" href="wheel-menu.css?v=grandtour1">
+<link rel="stylesheet" href="wheel.css?v=wheel3">
+<link rel="stylesheet" href="wheel-menu.css?v=wheel3">
 <script type="importmap">
 {"imports":{
   "./cars.js":"./cars.js?v=formula2",
@@ -25,9 +25,9 @@
   "./track-art.js":"./track-art.js?v=pits1",
   "three":"./vendor/three.module.min.js",
   "./reflections.js":"./reflections.js?v=pits1",
-  "./wheel-stage.js":"./wheel-stage.js?v=pits1",
-  "./wheel-car.js":"./wheel-car.js?v=pits1",
-  "./wheel-menu.js":"./wheel-menu.js?v=grandtour1",
+  "./wheel-stage.js":"./wheel-stage.js?v=wheel3",
+  "./wheel-car.js":"./wheel-car.js?v=wheel3",
+  "./wheel-menu.js":"./wheel-menu.js?v=wheel3",
   "./carplay.js":"./carplay.js?v=wheel1",
   "./carplay-draw.js":"./carplay-draw.js?v=carplay10",
   "./carplay-panel.js":"./carplay-panel.js?v=wheel1",
@@ -42,12 +42,12 @@
   "./stages.js":"./stages.js?v=mesa1",
   "./stage-surfaces.js":"./stage-surfaces.js?v=stages3",
   "./tracks.js":"./tracks.js?v=grandtour1",
-  "./wheel-dash.js":"./wheel-dash.js?v=carbon1",
-  "./wheel-feel.js":"./wheel-feel.js?v=speed1",
-  "./wheel-taptic.js":"./wheel-taptic.js?v=wheel1",
-  "./wheel-link.js":"./wheel-link.js?v=wheel1",
-  "./wheel-protocol.js":"./wheel-protocol.js?v=smooth1",
-  "./wheel-tilt.js":"./wheel-tilt.js?v=wheel1"
+  "./wheel-dash.js":"./wheel-dash.js?v=wheel3",
+  "./wheel-feel.js":"./wheel-feel.js?v=wheel3",
+  "./wheel-taptic.js":"./wheel-taptic.js?v=wheel3",
+  "./wheel-link.js":"./wheel-link.js?v=wheel3",
+  "./wheel-protocol.js":"./wheel-protocol.js?v=wheel3",
+  "./wheel-tilt.js":"./wheel-tilt.js?v=wheel3"
 }}
 </script>
 </head>
@@ -94,7 +94,35 @@
       <p id="line"><i></i><span role="status"></span><button id="goFull" hidden>Full screen</button></p>
     </div>
   </div>
-  <section id="pits" aria-label="Race setup" hidden></section></div>
+  <section id="pits" aria-label="Race setup" hidden></section>
+  <section id="training" hidden aria-label="Wheel setup">
+    <div>
+      <div class="brand">VELOCITY</div>
+      <strong id="tStep"></strong>
+      <h1 id="tTitle" aria-live="polite"></h1>
+      <p id="tDetail"></p>
+      <button id="tButtons">Steer with buttons</button>
+    </div>
+    <div id="tMeter">
+      <div id="tGauge"><svg viewBox="0 0 24 24"><use href="#level"/></svg></div>
+      <output id="tAngle"></output>
+    </div>
+    <div id="tPedals" hidden>
+      <button data-test-pedal="b">Brake</button>
+      <button data-test-pedal="h">Drift</button>
+      <button data-test-pedal="g">Gas</button>
+    </div>
+    <div id="tSettings" hidden>
+      <span id="tCenter"></span>
+      <label>Full lock <input type="range" id="tlock" min="30" max="130" step="5"><output></output></label>
+      <label>Dead zone <input type="range" id="tdead" min="1" max="5"><output></output></label>
+      <label><input type="checkbox" id="tFeel"> Feedback when available</label>
+      <div><button id="tAgain">Recalibrate</button><button id="tReset">Reset</button></div>
+      <button id="tSave">Save wheel</button>
+    </div>
+  </section>
+  <div id="advice" hidden role="status"><span></span><button id="applyAdvice">Apply</button><button id="keepAdvice">Keep</button></div>
+  </div>
 </main>
 
 <main id="setup">
@@ -120,10 +148,11 @@
   </section>
   <section data-step="start" hidden>
     <h1>Your phone is the wheel</h1>
-    <p>Hold it sideways. Pick your car and track here, then turn the phone to steer. Gas is under your right thumb. Brake and Drift are under your left.</p>
-    <p>If the car pulls to one side, hold the phone straight and tap Recenter.</p>
+    <p>Hold the screen upright in landscape. Set your steering range, then pick a car and track.</p>
+    <p>Hold Pause, Camera or Recenter for 3 seconds. Pedals and Rear respond immediately.</p>
     <button id="start" class="main">Start</button>
     <p id="startHelp" role="status"></p>
+    <button id="startButtons">Steer with buttons</button>
     <button id="newCode">Connect to a different computer</button>
   </section>
   <section data-step="motion" hidden>
@@ -149,6 +178,6 @@
     <button id="pairInstead">Use this phone as a wheel</button>
   </section>
 </main>
-<script type="module" src="wheel.js?v=pits1"></script>
+<script type="module" src="wheel.js?v=wheel3"></script>
 </body>
 </html>

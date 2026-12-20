@@ -164,3 +164,13 @@ test('a phone can choose map detail before driving, including during car loading
   pick('mapDetail', 'max')
   assert.equal(menu.describe().mapDetail, 'performance')
 })
+
+test('desktop takeover cancels a queued drive while a phone-selected car loads', async () => {
+  const { log, pick, loaded, menu } = garage()
+  pick('car', 'laferrari')
+  pick('go', ['solo', 'laferrari'])
+  menu.cancel()
+  await loaded()
+  assert.deepEqual(log, ['load laferrari'])
+  assert.equal(menu.busy, false)
+})

@@ -58,7 +58,7 @@ export class Stage {
       },
     }
   }
-  draw(model, { color, angle, width, height }) {
+  draw(model, { color, angle, rise, zoom, width, height }) {
     if (!width || !height) return
     const { renderer, camera, scene, shade } = this, { size } = model
     if (this.model !== model) {
@@ -71,7 +71,7 @@ export class Stage {
     if (this.width !== width || this.height !== height) renderer.setSize(this.width = width, this.height = height, false)
     // Fits the car whichever way it is turned.
     const tall = Math.tan(camera.fov * Math.PI / 360), wide = tall * width / height
-    const far = Math.max(size.z * .5 / wide, size.y * .72 / tall) * 1.02 + size.x * .5, rise = .16
+    const far = (Math.max(size.z * .5 / wide, size.y * .72 / tall) * 1.02 + size.x * .5) * zoom
     camera.aspect = width / height
     camera.updateProjectionMatrix()
     camera.position.set(Math.sin(angle) * far * Math.cos(rise), size.y * .46 + far * Math.sin(rise), Math.cos(angle) * far * Math.cos(rise))
