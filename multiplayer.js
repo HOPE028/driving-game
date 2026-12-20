@@ -48,6 +48,15 @@ function snapshot(data, laps, lapLength) {
     state.vz=vz
     state.yawRate=yawRate
   }
+  // Optional road-relative crash pose. Never accept a remote world height,
+  // mass or contact result. A bad extension cannot invalidate a finish.
+  const {crash}=data
+  if (crash!==undefined) {
+    if (Array.isArray(crash) && crash.length===6 && valid(crash[0],250) && crash[0]>=0 &&
+        valid(crash[1],Math.PI) && valid(crash[2],Math.PI) && valid(crash[3],80) &&
+        valid(crash[4],10) && valid(crash[5],17)) state.crash=crash.slice()
+    else if (!finished) return null
+  }
   return state
 }
 

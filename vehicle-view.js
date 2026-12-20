@@ -93,6 +93,16 @@ export function placeOnRoad(root,pose,road,offset,ride) {
   root.rotation.set(pitch-(ride?.pitch??0),yaw,roll-(ride?.roll??0),'YXZ')
 }
 
+// The wheel hubs, cabin and exterior all rotate about the same point.
+// Apply after the road transform for both detailed and distant cars.
+export function placeCrash(root,spec,ride){
+  if(!ride?.crashPitch&&!ride?.crashRoll)return
+  root.position.y+=spec.cgHeight
+  root.rotation.x+=ride.crashPitch
+  root.rotation.z+=ride.crashRoll
+  root.translateY(-spec.cgHeight)
+}
+
 async function loadModel(loader,spec,data,layers) {
   skipUnusedChannels(loader,spec)
   // The garage already has the bytes. Rival cars share Three's normal loader.
@@ -373,13 +383,7 @@ async function rigVehicle(model,spec,mirrorMap,cabinData,images,remote){
     pose(car,ride,track){
       const suspension=ride&&(car.suspension??ride)
       placeOnRoad(root,car,suspension?.frame,.003)
-      if(suspension?.crashPitch||suspension?.crashRoll){
-        // Both the hubs and cabin rotate around the same centre of mass.
-        root.position.y+=spec.cgHeight
-        root.rotation.x+=suspension.crashPitch
-        root.rotation.z+=suspension.crashRoll
-        root.translateY(-spec.cgHeight)
-      }
+      placeCrash(root,spec,suspension)
       for(let i=0;i<4;i++){
         const {hub,rest,rim,drop,tilt}=wheels[i]
         hub.position.y=rest+(suspension?suspension.hub[i]:0)-drop

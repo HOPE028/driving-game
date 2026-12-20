@@ -4,6 +4,7 @@ import { LapRecords } from './lap-records.js'
 import { Pace } from './pace.js'
 import { padRadius } from './drift-layout.js'
 import { CrashDamage } from './crash-damage.js'
+import { hull, raceRecovery, settle, syncGround, tripBarrier } from './impact-physics.js'
 
 export const defaultLaps=3, maxLaps=99
 export const validLaps=count=>Number.isInteger(count)&&count>=1&&count<=maxLaps
@@ -34,6 +35,22 @@ function stageOverlap(track,car,road,overlap,nx,nz,sin,cos){
   return overlap
 }
 
+// Preserve room for the wheels when a car comes back upright. The
+// projected body can also be wider than the tires partway through a roll.
+function wallDepth(track,car,road,nx,nz,sin,cos){
+  const shape=hull(car)
+  if(shape!==car){
+    shape.spec.width=Math.max(shape.spec.width,car.spec.width)
+    shape.spec.length=Math.max(shape.spec.length,car.spec.length)
+  }
+  const scale=road.soil ? .5 : .48
+  const extent=scale*(Math.abs(nx*cos-nz*sin)*shape.spec.width+Math.abs(nx*sin+nz*cos)*shape.spec.length)
+  const side=road.lateral<0?-1:1
+  const clearance=(road.barrier-Math.abs(road.lateral))*side*(road.nx*nx+road.nz*nz)
+  const depth=extent-clearance
+  return road.soil&&depth>-.2?stageOverlap(track,shape,road,depth,nx,nz,sin,cos):depth
+}
+
 function worldSurfaceLimit(track,patch,x,z){
   const required=track.surface??'asphalt'
   if(required==='asphalt'){
@@ -55,7 +72,7 @@ function worldSurfaceLimit(track,patch,x,z){
 
 // Ghosts and the replay viewer use the same 10 Hz path. A finish or a
 // pause can fall between samples, so the last interval may be shorter.
-export function samplePath(frames,ticks,totalTicks,out){
+export function samplePath(frames,ticks,totalTicks,out,crashes){
   const i=Math.floor(ticks/cadence),a=3*i,b=Math.min(a+3,frames.length-3)
   if(a>=frames.length)return -1
   const length=Math.min(cadence,totalTicks-i*cadence)
@@ -72,15 +89,59 @@ export function samplePath(frames,ticks,totalTicks,out){
     out.vx=(frames[b]-frames[prev])/(100*duration)
     out.vz=(frames[b+1]-frames[prev+1])/(100*duration)
   }
+  if(crashes||out.body)sampleCrash(crashes,i+t,out)
   return i+t // Fractional index for matching wheel and gauge samples.
 }
 
-// Only the path goes to LapRecords. Keep wheel and gauge samples in
-// memory for the current and previous solo laps, including skipped laps.
+// Keep the x/z/yaw triples intact for pace, trackside shots and old
+// saves. A sparse set of poses follows the same clock, including a short
+// final interval. Ordinary stage jumps still come from Suspension.follow.
+const upright=[0,0,0,0]
+function sampleCrash(crashes,index,out){
+  const i=Math.floor(index),t=index-i
+  const a=crashes?.[i]??upright,b=crashes?.[i+1]??upright
+  const ride=out.suspension
+  if(a===upright&&(!t||b===upright)){
+    if(!out.body)return
+    out.body=null
+    out.overturned=false
+    if(ride){
+      ride.crashPitch=ride.crashRoll=ride.clearance=0
+      ride.airborne=false
+    }
+    return
+  }
+  // The live solver can retire a body at a multiple of 2π. Follow the
+  // short arc back onto the wheels instead of replaying a turn backwards.
+  const angle=k=>{
+    const delta=b[k]-a[k]
+    return a[k]+(delta-fullTurn*Math.round(delta/fullTurn))*t
+  }
+  const body=out.body??={}
+  body.p=angle(0)
+  body.r=angle(1)
+  body.y=a[2]+(b[2]-a[2])*t
+  const flags=(t<.5?a:b)[3]
+  out.overturned=!!(flags&2)
+  if(ride){
+    ride.crashPitch=body.p
+    ride.crashRoll=body.r
+    ride.clearance=body.y
+    ride.airborne=!!(flags&1)
+    ride.gradeOffset=ride.vy=0
+  }
+}
+
+// Keep wheel and gauge samples in memory for the current and previous
+// solo laps, including skipped laps.
 export const formulaTelemetry=['frontSpinOffset','rearSpinOffset','rpm','aeroOpen','frontTemp','rearTemp']
 
-function appendSample(c,frames,telemetry){
+function appendSample(c,frames,telemetry,crashes){
   frames.push(Math.round(c.x*100),Math.round(c.z*100),Math.round(c.yaw*1000))
+  if(c.body){
+    const {crashPitch,crashRoll,clearance,airborne}=c.suspension
+    crashes[telemetry.length]=[crashPitch,crashRoll,clearance,(airborne?1:0)|(c.overturned?2:0)]
+  }
   const {speed,gear,throttle,brake,braking,steering,rearSteering,frontSpin,rearSpin}=c
   const sample={speed,gear,throttle,brake,braking,steering,rearSteering,frontSpin,rearSpin}
   if(c.spec.openWheel)for(const key of formulaTelemetry)sample[key]=c[key]
@@ -88,11 +149,11 @@ function appendSample(c,frames,telemetry){
 }
 
 export function bestRecording(records,wet){
-  const {frames,times}=records.read(wet)
+  const {frames,times,crashes}=records.read(wet)
   const duration=times[0]?.time,ticks=Math.round(duration/stepSize)
   if(!(ticks>0&&ticks<=recordingTicks)||frames.length!==3*(1+Math.ceil(ticks/cadence))
     ||!frames.every(Number.isSafeInteger))return null
-  return {duration,ticks,frames,wet}
+  return {duration,ticks,frames,crashes,wet}
 }
 export function lapTime(t) {
   if(!Number.isFinite(t))return '–:––.–––'
@@ -235,10 +296,11 @@ export class TimeTrial {
     const saved=timed?this.records.read(this.car.wetness):{times:[],frames:[]}
     this.best=saved.times[0]?.time??Infinity
     this.ghost=saved.frames
+    this.ghostCrashes=saved.crashes
     this.pace=timed?new Pace(this.track,this.best,this.ghost,cadence*stepSize):null
     this.lap=1;this.running=false;this.elapsed=0;this.distance=0;this.ticks=0;this.lastLap=null
     this.lastRecording=null
-    this.frames=[];this.telemetry=[]
+    this.frames=[];this.telemetry=[];this.crashes={}
     this.invalid=false;this.wrong=false;this.backtrack=0
     this.worldInvalidReason=null
     this.tickContact=null
@@ -289,23 +351,23 @@ export class TimeTrial {
   }
   get wrongWayLimit(){return this.multiplayer?multiplayerWrongWayMetres:wrongWayMetres}
   record(){
-    if(!this.duel&&this.ticks<=recordingTicks)appendSample(this.car,this.frames,this.telemetry)
+    if(!this.duel&&this.ticks<=recordingTicks)appendSample(this.car,this.frames,this.telemetry,this.crashes)
   }
   get canReplay(){return !this.duel&&this.ticks>0&&this.ticks<=recordingTicks}
   recording(){
     if(!this.canReplay)return null
     const {ticks,lap,invalid,elapsed:duration}=this
-    let {frames,telemetry}=this
+    let {frames,telemetry,crashes}=this
     // A preview must never append an extra sample to a lap in progress.
     if(ticks%cadence){
-      frames=frames.slice();telemetry=telemetry.slice()
-      appendSample(this.car,frames,telemetry)
+      frames=frames.slice();telemetry=telemetry.slice();crashes={...crashes}
+      appendSample(this.car,frames,telemetry,crashes)
     }
-    return {duration,ticks,lap,invalid,frames,telemetry,wet:!!this.car.wetness}
+    return {duration,ticks,lap,invalid,frames,telemetry,crashes:Object.keys(crashes).length?crashes:undefined,wet:!!this.car.wetness}
   }
   replay(out,ticks=this.ticks){
     if(!this.running||this.approachTicks!==null||ticks*stepSize>this.best)return false
-    return samplePath(this.ghost,ticks,Math.round(this.best/stepSize),out)>=0
+    return samplePath(this.ghost,ticks,Math.round(this.best/stepSize),out,this.ghostCrashes)>=0
   }
   sampleTires(dt=0){
     const car=this.car, suspension=car.suspension
@@ -380,6 +442,7 @@ export class TimeTrial {
     // or spun around. The grid and flat circuits take the original path.
     const grade=prev.grade ? prev.grade*(prev.nx*Math.cos(c.yaw)-prev.nz*Math.sin(c.yaw)) : 0
     c.stepPlanar(stepSize,input,c.surfaceGrip,grade)
+    if(this.duel)syncGround(c,prev)
     return true
   }
   finishStep(){
@@ -394,18 +457,14 @@ export class TimeTrial {
       this.distance+=c.speed*stepSize
       return
     }
+    syncGround(c,r)
     const side=r.lateral<0?-1:1
-    const contact=this.track.wallContact?.(c)
+    const contact=this.track.wallContact?.(hull(c))
     const wx=contact?.nx??r.wallNx??side*r.nx,wz=contact?.nz??r.wallNz??side*r.nz
     const norm=Math.hypot(wx,wz),nx=wx/norm,nz=wz/norm
     const s=Math.sin(c.yaw),k=Math.cos(c.yaw)
     const localX=nx*k-nz*s,localZ=nx*s+nz*k
-    const scale=r.soil ? .5 : .48
-    const extent=Math.abs(localX)*c.spec.width*scale+Math.abs(localZ)*c.spec.length*scale
-    const clearance=(r.barrier-Math.abs(r.lateral))*side*(r.nx*nx+r.nz*nz)
-    let overlap=this.track.wallContact?(contact?.depth??0):extent-clearance
-    // Allow for the curve between the bumper and the centre tangent.
-    if(r.soil&&overlap>-.2)overlap=stageOverlap(this.track,c,r,overlap,nx,nz,s,k)
+    const overlap=this.track.wallContact?(contact?.depth??0):wallDepth(this.track,c,r,nx,nz,s,k)
     if(overlap>0){
       this.markWorldContact(contact?'Obstacle contact':'Wall contact')
       c.x-=nx*overlap;c.z-=nz*overlap
@@ -425,20 +484,36 @@ export class TimeTrial {
         c.yawRate=c.yawRate*Math.max(.69,1-v*.1)-localX*localZ*turn
         // As with car contact, start the slicks at the new ground speed.
         if(strike>0&&c.slicks)c.slicks.active=false
-        this.impact(localX*c.spec.width*.5,localZ*c.spec.length*.5,v,
-          this.track.barrierMaterial?.(r.index,side)??'concrete',Math.abs(slide),
+        const material=this.track.barrierMaterial?.(r.index,side)??'concrete'
+        if(strike>0)tripBarrier(c,nx,nz,v+rebound,material)
+        this.impact(localX*c.spec.width*.5,localZ*c.spec.length*.5,v,material,Math.abs(slide),
           {nx:localX,nz:localZ,slide,wall:true})
       }
       c.speed=Math.hypot(c.vx,c.vz)
       c.forwardSpeed=-c.vx*s-c.vz*k
       r=this.road=this.track.locate(c.x,c.z,r.index)
     }
+    if(c.body){
+      const grounded=settle(c,r,stepSize)
+      if(this.duel)raceRecovery(c,r,grounded,stepSize)
+      // Rotation itself can bring a corner through the barrier within this
+      // tick. Correct only the position, without charging a second impact.
+      if(!this.track.wallContact){
+        const depth=wallDepth(this.track,c,r,nx,nz,Math.sin(c.yaw),Math.cos(c.yaw))
+        if(depth>0){
+          this.markWorldContact('Wall contact')
+          c.x-=nx*depth;c.z-=nz*depth
+          r=this.road=this.track.locate(c.x,c.z,r.index)
+          syncGround(c,r)
+        }
+      }
+    }
     // Keep the suspension, wheels, effects and next physics tick at the
     // corrected pose, including the first frame after touching a barrier.
     this.sampleTires(stepSize)
     c.suspension.step(stepSize,c)
     if(this.drift){
-      this.drift.step(c,r,overlap>0)
+      this.drift.step(c,r,overlap>0||c.overturned)
       // Free practice has no finish line. Bound replay memory to two
       // consecutive clips, even if the driver never leaves the pad.
       this.ticks++
@@ -447,7 +522,7 @@ export class TimeTrial {
       if(this.ticks===recordingTicks){
         this.lastRecording=this.recording()
         this.ticks=this.elapsed=0
-        this.frames=[];this.telemetry=[];this.record()
+        this.frames=[];this.telemetry=[];this.crashes={};this.record()
       }
       return
     }
@@ -497,15 +572,15 @@ export class TimeTrial {
       if(!this.duel){
         this.lastRecording=this.recording()
         if(!this.invalid){
-          const result=this.records.add(c.wetness,this.elapsed,this.lastRecording?.frames??[])
-          this.best=result.best;this.ghost=result.ghost;rank=result.rank
+          const result=this.records.add(c.wetness,this.elapsed,this.lastRecording?.frames??[],this.lastRecording?.crashes)
+          this.best=result.best;this.ghost=result.ghost;this.ghostCrashes=result.crashes;rank=result.rank
         }
         this.finish?.(this.elapsed,rank===1,this.invalid,rank)
         this.onLapFinish?.()
       }
       this.pace?.finish(this.lap,this.lastLap,this.best,this.ghost)
       this.ticks=0;this.lap++;this.elapsed=0;this.distance-=L;this.invalid=false;this.backtrack=0
-      this.frames=[];this.telemetry=[];this.record()
+      this.frames=[];this.telemetry=[];this.crashes={};this.record()
       if(!this.duel)this.startTimedLap()
     }
   }

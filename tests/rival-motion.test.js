@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {RivalMotion} from '../rival-motion.js'
+import {RivalMotion,crashPose,followRival} from '../rival-motion.js'
+import {CARS} from '../cars.js'
+import {Suspension} from '../suspension.js'
+import * as track from '../layout.js'
 
 function pose(t,overrides={}){
   return {x:0,z:-30*t,yaw:0,vx:0,vz:-30,speed:30,yawRate:0,
@@ -137,4 +140,75 @@ test('prior clients without vector data can still show reversing and sliding',()
   const p=m.sample(.3)
   near(p.z,m.time*30)
   near(p.x,0)
+})
+
+test('crash motion crosses the roll wrap, advances between packets and stops on silence or finish',()=>{
+  const flip=t=>pose(t,{crash:[1+2*t,.4*t,Math.atan2(Math.sin(3+4*t),Math.cos(3+4*t)),2,.4,4]})
+  const m=new RivalMotion(flip(0))
+  m.receive(flip(.1),.14)
+  for(const t of [.09,.12,.17,.26]){
+    const p=m.sample(t)
+    near(p.lift,1+2*m.time)
+    near(p.pitch,.4*m.time)
+    near(Math.cos(p.roll),Math.cos(3+4*m.time))
+  }
+  const hold={...m.sample(.8)}
+  near(hold.wr,0)
+  near(hold.vy,0)
+  near(m.sample(2).lift,hold.lift)
+  m.receive({...flip(.4),finished:true},2)
+  const finish=m.sample(3)
+  near(finish.lift,1.8)
+  near(finish.pitch,.16)
+  near(Math.cos(finish.roll),Math.cos(4.6))
+  near(finish.wr,0)
+})
+
+test('a fast flip continues in the same direction after several dropped updates',()=>{
+  const m=new RivalMotion(pose(0,{crash:[3,0,0,0,0,17]}))
+  m.receive(pose(.2,{crash:[3,0,3.4-2*Math.PI,0,0,17]}),.24)
+  const p=m.sample(.15)
+  near(p.roll,17*m.time)
+})
+
+test('Mesa jump clearance is sent once, relative to the slope, and old peers still reconstruct it',()=>{
+  const mesa=track.layoutFor('mesa'),p=mesa.sample(mesa.jumps[1].s+4)
+  const ride=new Suspension(CARS[0]),remote=new Suspension(CARS[0])
+  const car={...pose(0),x:p.x,z:p.z,yaw:p.yaw,vx:48*p.nz,vz:-48*p.nx,speed:48}
+  ride.follow(mesa,car,1/60)
+  assert.ok(ride.airborne)
+  const crash=crashPose({...car,suspension:ride})
+  near(crash[3],ride.vy-48*ride.road.grade)
+  for(const extension of [undefined,crash]){
+    followRival(remote,mesa,new RivalMotion({...car,crash:extension}).pose,1/60)
+    near(remote.frame.baseY,ride.frame.baseY)
+    near(remote.frame.grade,ride.frame.grade)
+    assert.ok(remote.airborne)
+  }
+  const flip=new RivalMotion({...car,crash:[2,.2,.7,1,2,3]})
+  followRival(remote,mesa,flip.pose,1/60)
+  near(remote.frame.baseY,ride.road.baseY+2)
+  near(remote.frame.grade,ride.road.grade)
+  near(remote.crashRoll,.7)
+})
+
+test('pass-through rivals use the owner’s road-relative pose and clear it on a normal packet',()=>{
+  const ride=new Suspension(CARS[0])
+  const car={suspension:ride}
+  assert.equal(crashPose(car),undefined)
+  car.body={vy:1,wp:-.2,wr:3}
+  Object.assign(ride,{clearance:1.25,crashPitch:.2,crashRoll:Math.PI*2-.7})
+  const m=new RivalMotion(pose(0,{crash:crashPose(car)}))
+  const remote=new Suspension(CARS[0])
+  followRival(remote,track,m.pose,1/60)
+  near(remote.frame.baseY,1.25)
+  near(remote.crashPitch,.2)
+  near(remote.crashRoll,-.7)
+  assert.ok(remote.airborne)
+  m.receive(pose(.1),.15)
+  followRival(remote,track,m.sample(1),1/60)
+  near(remote.clearance,0)
+  near(remote.crashPitch,0)
+  near(remote.crashRoll,0)
+  assert.ok(!remote.airborne)
 })

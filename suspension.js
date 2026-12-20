@@ -112,7 +112,7 @@ export class Suspension {
   get frame() {
     const road = this.road
     return this.clearance > 0
-      ? {...road, baseY:road.baseY+this.clearance, grade:road.grade+this.gradeOffset}
+      ? {...road, baseY:(road?.baseY??0)+this.clearance, grade:(road?.grade??0)+this.gradeOffset}
       : road
   }
 
@@ -176,7 +176,8 @@ export class Suspension {
         ? (pose.speed ?? 0)*(road.nx*Math.cos(pose.yaw) - road.nz*Math.sin(pose.yaw))
         : pose.vx*road.nz - pose.vz*road.nx
       this.vertical = Math.max(-.32*G,Math.min(.38*G,road.curvatureY*along*along))
-      if (track.jumps) this.jump(track.jumps,road,along,dt)
+      // Once struck, the impact solver owns the trajectory through landing.
+      if (track.jumps && !pose.body) this.jump(track.jumps,road,along,dt)
       // A rolling start has no previous spring tick to supply the tire loads.
       if (!this.road) {
         const {massKg,frontWeight} = this.spec

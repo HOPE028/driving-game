@@ -21,17 +21,33 @@ function mount(camera,root,car,x,y,z,pitch,yaw,roll){
   }
 }
 
+// Both the mirrors and the direct rear view follow the same rotating
+// chassis as the driver's eye, including the pivot about the centre of mass.
+export function mountRear(camera,car,root,offset,height,pitch){
+  const ride=car.suspension
+  if(root&&(ride.crashPitch||ride.crashRoll)){
+    mount(camera,root,car,0,height+ride.heave,offset,pitch,Math.PI,0)
+    // The rear mount sits above the roof on low cars. When inverted,
+    // keep the near plane above the pavement under the lens.
+    const road=ride.road,{x,z}=camera.position
+    const slope=road?.grade?road.grade*((x-car.x)*road.nz-(z-car.z)*road.nx):0
+    const floor=(road?.baseY??0)+(road?.height??0)+slope
+    camera.position.y=Math.max(camera.position.y,floor+camera.near+.08)
+    return
+  }
+  const s=Math.sin(car.yaw),c=Math.cos(car.yaw),road=ride.frame
+  const slope=road?.grade?road.grade*(s*road.nz-c*road.nx):0
+  const y=(road?.baseY??0)+offset*slope+height+ride.heave
+  camera.position.set(car.x+offset*s,y,car.z+offset*c)
+  camera.rotation.set(Math.atan(slope)+pitch,car.yaw+Math.PI,0,'YXZ')
+}
+
 // Cockpit and hood have no trailing arm. Look straight back from within
 // the car's footprint, clear of spoilers and cabin trim on every rig.
-export function rearCamera(camera,car){
+export function rearCamera(camera,car,root){
   camera.near=.1
   camera.fov=Math.min(88,Math.max(54,78/camera.aspect**.44))
-  const offset=car.spec.length*.36,s=Math.sin(car.yaw),c=Math.cos(car.yaw)
-  const road=car.suspension.frame
-  const slope=road?.grade?road.grade*(s*road.nz-c*road.nx):0
-  const y=(road?.baseY??0)+offset*slope+1.48+car.suspension.heave
-  camera.position.set(car.x+offset*s,y,car.z+offset*c)
-  camera.rotation.set(Math.atan(slope)-.105,car.yaw+Math.PI,0,'YXZ')
+  mountRear(camera,car,root,car.spec.length*.36,1.48,-.105)
 }
 
 export function drivingCamera(camera,angle,car,ride,root,look,track){

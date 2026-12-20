@@ -63,6 +63,9 @@ export function replayControls(exit){
       ghost.group.visible=false
       world.tires.visible(false)
       world.scene.add(view.root)
+      // Clips have no tire or mirror damage timeline. Clear the visual
+      // damage temporarily while keeping the live car's state intact.
+      if(game.car.parts)view.showDamage(null)
       view.driving(true);view.cockpit(false)
       view.exhaust?.update(game.fire,game.car,true)
       world.track.setWet(wet);world.weather.set(wet)
@@ -105,6 +108,7 @@ export function replayControls(exit){
       ghost.group.visible=ghostVisible
       world.track.setWet(!!car.wetness);world.weather.set(!!car.wetness)
       shadow.material.opacity=car.wetness?.54:.76
+      if(game.car.parts)view.showDamage(game.car.parts)
       view.cockpit(cockpit)
       view.exhaust?.update(game.fire,car,cockpit)
       world.rear.invalidate()

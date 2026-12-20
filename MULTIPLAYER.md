@@ -81,7 +81,9 @@ Direct peers send replaceable poses over an [unordered WebRTC channel](https://d
 
 ## How vehicle contact works
 
-At 120 Hz each browser checks its car against a [prediction of each rival](race-contact.js) at the same instant on the race clock. The [collision solver](vehicle-contact.js) uses the length, width, mass and yaw inertia of each model. It transfers momentum at the impact point, limits sliding friction and spin, and separates overlapping bodies gradually. A hard hit can dent the car and reduce grip and power. Multiplayer keeps damage enabled for everyone, including barrier impacts in no-contact races. The Vehicle damage preference applies only offline. Dents stay local to each driver and add no network traffic.
+At 120 Hz each browser checks its car against a [prediction of each rival](race-contact.js) at the same instant on the race clock. The [collision solver](impact-physics.js) checks the height and footprint of each car as it tilts. It uses each model's dimensions, mass and inertia to transfer momentum at the impact point, limit sliding friction and spin, and separate overlapping bodies gradually. A hard hit can roll the car, dent it and reduce grip and power. Multiplayer keeps damage enabled for everyone, including barrier impacts in no-contact races. The Vehicle damage preference applies only offline. Dents stay local to each driver and add no network traffic.
+
+During jumps and crashes, motion updates include lift, pitch and roll relative to the road and their rates of change. Both contact settings show these movements. After about three seconds at rest, an overturned car rights itself in place with the same damage and lap progress. The clock keeps running.
 
 Only ordinary motion updates travel over the network. Each browser applies its own side of a collision, so timing and force can differ between drivers, especially on a slow relay. A rival with no fresh motion for 250 ms becomes non-contact. If a car reappears inside yours, it stays non-contact until clear. Finished cars also become non-contact. For unreliable connections, use **No contact**.
 

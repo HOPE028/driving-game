@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {CARS} from '../cars.js'
 import {CityProps} from '../city-props.js'
-import {collide} from '../city-impact.js'
+import {collide} from '../impact-physics.js'
 import {Batch} from '../scenery.js'
 import {Group} from '../vendor/three.core.min.js'
 

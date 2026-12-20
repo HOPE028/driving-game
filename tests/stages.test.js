@@ -7,6 +7,7 @@ import { stageSurfaces } from '../stage-surfaces.js'
 import { planLine } from '../driving-line-plan.js'
 import { AIField } from '../ai-drivers.js'
 import { Vehicle } from '../physics.js'
+import { hull } from '../impact-physics.js'
 import { TimeTrial } from '../session.js'
 import { tirePrintPixels } from '../aggregate.js'
 
@@ -175,9 +176,12 @@ for (const [id, surface, length, turns] of [
           assert.ok(car.vx*wallNx + car.vz*wallNz < 0 && car.forwardSpeed > 40)
         }
         const nx = Math.cos(car.yaw), nz = -Math.sin(car.yaw)
-        for (const x of [-truck.width/2, truck.width/2]) for (const z of [-truck.length/2, truck.length/2]) {
-          const q = locate(car.x + x*nx - z*nz, car.z + x*nz + z*nx, index, true)
-          assert.ok(Math.abs(q.lateral) <= q.barrier + .005, 'corner through wall at ' + q.s)
+        const tilted = hull(car).spec
+        for (const {width,length} of tilted === truck ? [truck] : [truck,tilted]) {
+          for (const x of [-width/2, width/2]) for (const z of [-length/2, length/2]) {
+            const q = locate(car.x + x*nx - z*nz, car.z + x*nz + z*nx, index, true)
+            assert.ok(Math.abs(q.lateral) <= q.barrier + .005, 'corner through wall at ' + q.s)
+          }
         }
       }
       assert.ok(hit, 'missed outside wall at ' + s)

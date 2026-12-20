@@ -2,7 +2,7 @@ import {sceneScaler} from './scene-scale.js'
 import {sunShadow} from './vehicle-shadow.js'
 import {rearView} from './optics.js'
 import * as T from 'three'
-import {environment,contactShadow,placeOnRoad} from './vehicle-view.js'
+import {environment,contactShadow,placeOnRoad,placeCrash} from './vehicle-view.js'
 import {createCircuit} from './circuit.js'
 import {driftRoadFrame} from './drift-layout.js'
 import {atmosphere,tireEffects} from './effects.js'
@@ -98,7 +98,7 @@ export class Driving {
     this.ghost=ghostCar(view)
     this.detail=new RivalDetail()
     this.ghost.ride=new Suspension(spec,view.wheelCenters)
-    this.replay={}
+    this.replay={suspension:this.ghost.ride}
     this.shadow=contactShadow(spec,view.wheelCenters)
     this.sun=sunShadow(view)
   }
@@ -297,6 +297,7 @@ export class Driving {
         ghost.material.opacity=.2+.32*clamp(distance/7,0,1)
         ghost.ride.follow(track,replay,dt)
         placeOnRoad(ghost.group,replay,ghost.ride.frame,.012+ghost.ride.heave,ghost.ride)
+        placeCrash(ghost.group,car.spec,ghost.ride)
       }
     }
     this.liveCamera()

@@ -1,18 +1,103 @@
-// City impacts use metres, seconds and kg. X points across the car, Z to
+// Impacts use metres, seconds and kg. X points across the car, Z to
 // the rear, Y up. Yaw and the drivetrain stay on the 120 Hz vehicle clock.
 // Pitch, roll and heave are measured from the local road plane at the CG.
-import {contactOverlap} from './vehicle-contact.js'
+
+// The right and rear axes of both rectangles are the four possible
+// separating axes. The least overlap gives the direction to push apart.
+function footprint(car) {
+  const c = Math.cos(car.yaw), s = Math.sin(car.yaw)
+  return [
+    { car, x:c, z:-s, half:car.spec.width / 2 },
+    { car, x:s, z:c, half:car.spec.length / 2 },
+  ]
+}
+
+function radius(box, x, z) {
+  return box[0].half * Math.abs(x * box[0].x + z * box[0].z) +
+         box[1].half * Math.abs(x * box[1].x + z * box[1].z)
+}
+
+// Inspect poses without changing either car. Only spec, x, z and yaw are required.
+export function contactOverlap(a, b) {
+  const dx = b.x - a.x, dz = b.z - a.z
+  // Reject distant cars before constructing the two footprints.
+  const reach = (a.spec.length + a.spec.width + b.spec.length + b.spec.width) / 2
+  if (dx * dx + dz * dz > reach * reach) return null
+
+  const A = footprint(a), B = footprint(b), axes = [...A, ...B]
+  let depth = Infinity, nx, nz, plane
+  for (const axis of axes) {
+    const { x, z } = axis
+    const d = dx * x + dz * z
+    const ra = radius(A, x, z)
+    const penetration = ra + radius(B, x, z) - Math.abs(d)
+    if (penetration <= 0) return null
+    if (penetration < depth) {
+      depth = penetration
+      nx = d < 0 ? -x : x
+      nz = d < 0 ? -z : z
+      plane = ra - depth / 2
+    }
+  }
+
+  // Clip a line through the middle of the overlap against both cars.
+  // The midpoint of that segment gives a lever arm for a corner hit
+  // without arbitrarily picking one corner on a bumper-to-bumper hit.
+  const x = a.x + nx * plane, z = a.z + nz * plane
+  let lo = -Infinity, hi = Infinity
+  for (const axis of axes) {
+    const tangent = -nz * axis.x + nx * axis.z
+    if (Math.abs(tangent) < 1e-8) continue
+    const center = ((axis.car.x - x) * axis.x + (axis.car.z - z) * axis.z) / tangent
+    const half = axis.half / Math.abs(tangent)
+    lo = Math.max(lo, center - half)
+    hi = Math.min(hi, center + half)
+  }
+  const mid = (lo + hi) / 2
+  return { x:x - nz * mid, z:z + nx * mid, nx, nz, depth }
+}
 
 const clamp=(x,n)=>Math.max(-n,Math.min(n,x))
 const gravity=9.81
+const climb=(car,road)=>road?.grade?road.grade*(car.vx*road.nz-car.vz*road.nx):0
 
 function body(car){
   if(car.body)return car.body
   const {width:w,length:l,height:h,massKg:m,yawInertia}=car.spec
+  // A mid-jump hit inherits the vertical motion once. Continue relative
+  // to the road tangent instead of starting a second flight at ground level.
+  const ride=car.suspension,y=ride?.clearance??0
+  const rise=y>0?climb(car,ride.road):0
+  const vy=y>0?ride.vy-rise:0
   return car.body={
     m:1/m,yaw:1/yawInertia,pitch:12/(m*(l*l+h*h)),roll:12/(m*(w*w+h*h)),
-    p:0,r:0,wp:0,wr:0,y:0,vy:0,top:h,bottom:-car.spec.cgHeight
+    p:0,r:0,wp:0,wr:0,y,vy,top:h+y,bottom:-car.spec.cgHeight,rest:0,
+    flightY:y>0?ride.road?.baseY??0:null,rise
   }
+}
+
+// The suspension provides the ride height until contact. Once tilted,
+// use the lowest vertex of the body instead of the four tire patches.
+export function syncGround(car,road){
+  const b=car.body
+  car.groundY=(road.baseY??0)+(road.height??0)
+  car.bottomY=car.groundY+(b?Math.max(0,car.spec.cgHeight+b.y+b.bottom):car.suspension?.clearance??0)
+}
+
+export function setImpactPose(car,road,lift=0,pitch=0,roll=0,vy=0,wp=0,wr=0){
+  if(lift||pitch||roll||vy||wp||wr){
+    const b=body(car)
+    Object.assign(b,{y:lift,p:pitch,r:roll,vy,wp,wr})
+    support(b,car.spec)
+    b.flightY=car.spec.cgHeight+lift+b.bottom>.002?road.baseY??0:null
+    b.rise=climb(car,road)
+    b.top+=car.spec.cgHeight+lift
+  }else car.body=null
+  car.overturned=Math.cos(pitch)*Math.cos(roll)<.35
+  car.pitch=pitch
+  car.roll=roll
+  car.lift=lift
+  syncGround(car,road)
 }
 
 export function speedAfterImpact(car){
@@ -37,8 +122,8 @@ export function hull(car){
 export function vehicleHit(a,b){
   if(Math.abs(a.x-b.x)>7||Math.abs(a.z-b.z)>7)return null
   const lowA=a.bottomY??a.groundY??0,lowB=b.bottomY??b.groundY??0
-  const highA=(a.groundY??0)+(a.body?.top??a.spec.height)
-  const highB=(b.groundY??0)+(b.body?.top??b.spec.height)
+  const highA=a.body?(a.groundY??0)+a.body.top:lowA+a.spec.height
+  const highB=b.body?(b.groundY??0)+b.body.top:lowB+b.spec.height
   if(lowA>=highB||lowB>=highA)return null
   return contactOverlap(hull(a),hull(b))
 }
@@ -55,20 +140,32 @@ function lever(car,x,y,z,nx,ny,nz){
   const yaw=dz*nx-dx*nz
   const k=b.m*(1+ny*ny)+b.yaw*yaw*yaw+b.roll*roll*roll+b.pitch*pitch*pitch
   const v=car.vx*nx+car.vz*nz+b.vy*ny+car.yawRate*yaw+b.wr*roll+b.wp*pitch
-  return {k,v,apply(j){
-    car.vx+=j*nx*b.m
-    car.vz+=j*nz*b.m
+  function tilt(j){
     b.vy+=j*ny*b.m
-    car.yawRate=clamp(car.yawRate+j*yaw*b.yaw,7)
     b.wr=clamp(b.wr+j*roll*b.roll,17)
     b.wp=clamp(b.wp+j*pitch*b.pitch,10)
+  }
+  return {k,v,tilt,apply(j,spinLimit=7){
+    car.vx+=j*nx*b.m
+    car.vz+=j*nz*b.m
+    car.yawRate=clamp(car.yawRate+j*yaw*b.yaw,spinLimit)
+    tilt(j)
   }}
+}
+
+// Circuit walls use the race's tuned scrub, restitution and yaw response.
+// Apply the impulse at bumper height to the same rigid body as a vehicle
+// strike. A soft tire stack trips the car less than a concrete wall.
+export function tripBarrier(car,nx,nz,speed,material){
+  const height=car.bottomY+Math.min(.43,.61*car.spec.cgHeight)
+  const firmness=material==='padding' ? .62 : material==='rail' ? .87 : 1
+  lever(car,car.x,height,car.z,nx,0,nz).tilt(-speed*car.spec.massKg*firmness)
 }
 
 // A struck breakaway object accepts momentum up to the point its base
 // gives way. An anchored wall has zero inverse mass. For two vehicles,
 // solve both sides in place, including the loss to tangential friction.
-export function collide(a,b,hit,props){
+export function collide(a,b,hit,props,racing=false){
   const {nx,nz,depth}=hit
   const x=hit.x??a.x+nx*a.spec.width/2,z=hit.z??a.z+nz*a.spec.width/2
   const baseA=a.groundY??0,baseB=b?.groundY??baseA
@@ -82,18 +179,31 @@ export function collide(a,b,hit,props){
   const closing=Math.max(0,A.v-(B?.v??0))
   const mass=hit.object?props.strike(hit,a,closing):Infinity
   const breaks=Number.isFinite(mass)
-  const elastic=closing>1.7?(b ? .12 : .17):0
+  const elastic=closing>1.7?(racing ? .09 : b ? .12 : .17):0
+  const limit=racing?4:7
   const impulse=(1+elastic)*closing/(A.k+(B?.k??1/mass))
-  A.apply(-impulse)
-  B?.apply(impulse)
+  A.apply(-impulse,limit)
+  B?.apply(impulse,limit)
   const ta=lever(a,x,y,z,-nz,0,nx),tb=b&&lever(b,x,y,z,-nz,0,nx)
   const slide=ta.v-(tb?.v??0)
-  const friction=clamp(slide/(ta.k+(tb?.k??1/mass)),impulse*(b ? .24 : .34))
-  ta.apply(-friction)
-  tb?.apply(friction)
+  const friction=clamp(slide/(ta.k+(tb?.k??1/mass)),impulse*(racing ? .18 : b ? .24 : .34))
+  ta.apply(-friction,limit)
+  tb?.apply(friction,limit)
+  if(racing){
+    // A yaw clamp, bumper climb or frictional torque can leave the
+    // footprints closing between network samples. Retain the small
+    // separating speed at the bumper, capped for high-speed blows.
+    const along=c=>c.vx*nx+c.vz*nz+c.yawRate*((z-c.z)*nx-(x-c.x)*nz)
+    const rebound=Math.min(2.2,elastic*closing)
+    const residual=Math.max(0,along(a)-along(b)+rebound)/(a.body.m+b.body.m)
+    a.vx-=residual*nx*a.body.m
+    a.vz-=residual*nz*a.body.m
+    b.vx+=residual*nx*b.body.m
+    b.vz+=residual*nz*b.body.m
+  }
   if(!breaks){
     const share=b?b.spec.massKg/(a.spec.massKg+b.spec.massKg):1
-    const push=depth+.0001
+    const push=racing?Math.min(.2,.65*Math.max(0,depth-.004)):depth+.0001
     a.x-=nx*push*share
     a.z-=nz*push*share
     if(b){
@@ -149,9 +259,18 @@ export function settle(car,road,dt){
   b.r+=b.wr*dt
   b.y+=dt*(b.vy-gravity*dt*.5)
   b.vy-=gravity*dt
+  // The solver and network exchange road-relative velocity. In free
+  // flight conserve world velocity even as a crest drops away below us.
+  const base=road.baseY??0,rise=climb(car,road)
+  if(b.flightY!==null){
+    b.y+=b.flightY-base+b.rise*dt
+    b.vy+=b.rise-rise
+  }
   support(b,car.spec)
   const gap=h+b.y+b.bottom
   const grounded=gap<.002
+  b.flightY=grounded?null:base
+  b.rise=rise
   if(grounded){
     b.y-=gap
     const speed=b.vy+b.dp*b.wp+b.dr*b.wr
@@ -196,10 +315,38 @@ export function settle(car,road,dt){
   }
   if(car.suspension){
     const suspension=car.suspension
+    suspension.gradeOffset=suspension.vy=0
     suspension.clearance=Math.max(0,b.y)
     suspension.crashPitch=b.p
     suspension.crashRoll=b.r
     suspension.airborne=!grounded||upright<.86
+    // Give future crest launches back to the normal suspension path.
+    if(grounded&&upright>.99999&&!b.wp&&!b.wr&&!b.vy&&!b.y)clearImpact(car,road)
   }
   return grounded
+}
+
+function clearImpact(car,road){
+  car.body=null
+  car.overturned=false
+  car.roll=car.pitch=car.lift=0
+  car.suspension.crashRoll=car.suspension.crashPitch=car.suspension.clearance=0
+  car.suspension.airborne=false
+  syncGround(car,road)
+}
+
+// Both online racers and the offline field have a running clock. Right a
+// stranded car in place without repairing it or advancing its lap station.
+export function raceRecovery(car,road,grounded,dt){
+  const b=car.body
+  if(!b)return
+  const stopped=grounded&&car.overturned&&car.speed<1&&Math.abs(b.wr)+Math.abs(b.wp)<.5
+  b.rest=stopped?b.rest+dt:0
+  if(b.rest<3)return
+  car.yaw+=Math.atan2(-road.nz*Math.cos(car.yaw)-road.nx*Math.sin(car.yaw),
+    road.nx*Math.cos(car.yaw)-road.nz*Math.sin(car.yaw))
+  car.vx=car.vz=car.speed=car.forwardSpeed=car.yawRate=0
+  car.frontTread=car.rearTread=0
+  if(car.slicks)car.slicks.active=false
+  clearImpact(car,road)
 }

@@ -17,7 +17,7 @@ test('Worker and D1 register, edit, authenticate, separate personal and ranked l
     modules: [
       'online/production', 'online/worker', 'online/auth', 'online/errors', 'driver-profile', 'lap-conditions',
       'cars', 'tracks', 'layout', 'routes', 'stages', 'monaco', 'eifel', 'stage-surfaces', 'drift-layout',
-      'city-layout', 'city-routes', 'vehicle-contact'
+      'city-layout', 'city-routes', 'vehicle-contact', 'impact-physics'
     ].map(file => ({type:'ESModule', path:file + '.js'})),
     compatibilityDate:'2026-07-01', compatibilityFlags:['nodejs_compat'],
     ratelimits:{REQUESTS:{namespace_id:'7418201', simple:{limit:120, period:60}}},

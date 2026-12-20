@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {PerspectiveCamera,Vector3} from '../vendor/three.core.min.js'
+import {registerHooks} from 'node:module'
+import {Object3D,PerspectiveCamera,Vector3} from '../vendor/three.core.min.js'
 import {CARS} from '../cars.js'
 import {Vehicle} from '../physics.js'
 import {layoutFor} from '../layout.js'
@@ -59,6 +60,48 @@ test('direct rear view looks back along the slope and keeps a wide lens',()=>{
   assert.ok(direction.x*Math.sin(p.yaw)+direction.z*Math.cos(p.yaw)>.96)
   assert.ok(camera.position.y>p.baseY+1)
   close(camera.fov,78/camera.aspect**.44)
+})
+
+test('Rear and the mirrors follow a stationary rollover and clear it on reset',async t=>{
+  const hook=registerHooks({resolve(id,ctx,next){
+    if(id!=='three')return next(id,ctx)
+    return {url:new URL('../vendor/three.module.min.js',import.meta.url).href,shortCircuit:true}
+  }})
+  t.after(()=>hook.deregister())
+  const {placeOnRoad,placeCrash}=await import('../vehicle-view.js')
+  const {CameraControls}=await import('../camera-controls.js')
+  const {rearView}=await import('../optics.js')
+  const mirror=rearView(),root=new Object3D(),camera=new PerspectiveCamera(60,16/9)
+  t.after(()=>mirror.target.dispose())
+  const spec=CARS.find(s=>s.id==='f1'),car=new Vehicle(spec)
+  const world={track,scene:{userData:{}},camera},view={root}
+  const control={camera:camera.clone(),behind:true}
+  let draws=0
+  function check(lens,pitch){
+    const local=lens.getWorldDirection(new Vector3()).applyQuaternion(root.quaternion.clone().invert())
+    close(local.y,-Math.sin(pitch))
+    close(local.z,Math.cos(pitch))
+    assert.ok(lens.position.y>lens.near)
+  }
+  const renderer={getRenderTarget(){},setRenderTarget(){},render(scene,lens){draws++;check(lens,.036)}}
+  function show(pitch,roll,lift){
+    Object.assign(car.suspension,{crashPitch:pitch,crashRoll:roll,clearance:lift})
+    placeOnRoad(root,car,car.suspension.frame,.003)
+    placeCrash(root,spec,car.suspension)
+    CameraControls.prototype.render.call(control,{world,view,angle:'hood',pose:{car},render(lens){check(lens,.105)}})
+    mirror.update(renderer,world,view,car,.2,true)
+    assert.ok(root.visible)
+  }
+  show(0,0,0)
+  show(0,0,2)
+  show(.4,0,2)
+  show(.4,1.2,2)
+  show(0,Math.PI,spec.height-2*spec.cgHeight)
+  show(0,Math.PI,spec.height-2*spec.cgHeight)
+  assert.equal(draws,5)
+  car.reset()
+  show(0,0,0)
+  assert.equal(draws,6)
 })
 
 test('rotated arms clear the nearby wall independently of the forward arm',()=>{

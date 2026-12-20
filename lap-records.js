@@ -3,6 +3,19 @@
 export const lapLimit = 10
 const validTime = t => Number.isFinite(t) && t > 0
 
+// A damaged optional pose must not invalidate a personal best or feed
+// non-finite values into the camera. Keys are sample indices in frames.
+function readCrashes(poses,frames) {
+  if (!poses || typeof poses !== 'object' || Array.isArray(poses)) return
+  for (const [key,pose] of Object.entries(poses)) {
+    const i = Number(key)
+    if (!Number.isInteger(i) || i < 0 || 3*i >= frames.length ||
+        !Array.isArray(pose) || pose.length !== 4 || !pose.every(Number.isFinite) ||
+        pose[2] < 0 || !Number.isInteger(pose[3]) || pose[3] < 0 || pose[3] > 3) return
+  }
+  return poses
+}
+
 export class LapRecords {
   constructor(carId,trackId='tsukuba') {
     this.prefix = 'apex.2.' + carId + '.' + trackId + '.'
@@ -22,7 +35,7 @@ export class LapRecords {
       times.unshift({ time: saved.time, date: null })
     const count = Number.isSafeInteger(saved?.count) ? Math.max(saved.count, times.length) : times.length
     const frames = Array.isArray(saved?.frames) && times[0]?.time === saved.time ? saved.frames : []
-    return { times: times.slice(0, lapLimit), count, frames }
+    return { times: times.slice(0, lapLimit), count, frames, crashes: readCrashes(saved?.crashes,frames) }
   }
 
   leaderboard(condition) {
@@ -38,13 +51,16 @@ export class LapRecords {
     return { count, laps: laps.slice(0, lapLimit), temporary: this.temporary.size > 0 }
   }
 
-  add(wet, time, frames) {
+  add(wet, time, frames, crashes) {
     // Read at the finish, so a run in another tab doesn't lose its place.
     const record = this.read(wet)
     const { times } = record
     const ahead = times.findIndex(lap => time < lap.time)
     const index = ahead < 0 ? times.length : ahead
-    if (index === 0) record.frames = frames
+    if (index === 0) {
+      record.frames = frames
+      record.crashes = crashes
+    }
     if (index < lapLimit) {
       times.splice(index, 0, { time, date: Date.now() })
       if (times.length > lapLimit) times.pop()
@@ -59,6 +75,6 @@ export class LapRecords {
       // Private or full storage must not interrupt a run or a restart.
       this.temporary.set(key, record)
     }
-    return { best: record.time, ghost: record.frames, rank: index < lapLimit ? index + 1 : null }
+    return { best: record.time, ghost: record.frames, crashes: record.crashes, rank: index < lapLimit ? index + 1 : null }
   }
 }

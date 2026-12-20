@@ -7,7 +7,7 @@ import {city} from '../city-layout.js'
 import {CityTour} from '../city-tour.js'
 import {CityProps} from '../city-props.js'
 import {CrashRecovery} from '../crash-recovery.js'
-import {collide,settle,vehicleHit} from '../city-impact.js'
+import {collide,settle,vehicleHit} from '../impact-physics.js'
 
 const spec=CARS.find(s=>s.id==='r35'),sti=CARS.find(s=>s.id==='sti')
 const flat=city.locate(0,0)

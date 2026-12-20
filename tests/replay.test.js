@@ -6,8 +6,11 @@ import {Vehicle} from '../physics.js'
 import {TimeTrial,stepSize,bestRecording} from '../session.js'
 import {layoutFor} from '../layout.js'
 import {Replay} from '../replay.js'
+import {replayControls} from '../replay-controls.js'
 import {drivingCamera} from '../cameras.js'
 import {RenderPose,wheelSpin} from '../motion.js'
+import {setImpactPose,settle} from '../impact-physics.js'
+import {Suspension} from '../suspension.js'
 
 const track=layoutFor('tsukuba')
 const gas={throttle:1}
@@ -141,6 +144,92 @@ test('ground and drone shots aim at an airborne car after seeking on Red Mesa',(
     close(target.x,0)
     close(target.y,0)
   }
+})
+
+test('a crash in a partial sample survives a seek on flat roads and jump stages',()=>{
+  for(const track of [layoutFor('tsukuba'),layoutFor('mesa')]){
+    const spec=CARS[0],car=new Vehicle(spec),run=new TimeTrial(car,track)
+    advance(run,18)
+    assert.equal(run.recording().crashes,undefined)
+    setImpactPose(car,run.road,2,.2,Math.PI-.1)
+    settle(car,run.road,0)
+    const clip=run.recording()
+    assert.deepEqual(Object.keys(clip.crashes),['2'])
+    assert.deepEqual(run.crashes,{})
+    const replay=new Replay(clip,spec,undefined,track)
+    const camera=new PerspectiveCamera(57,16/9,.12,1150)
+    const game=scene(track,camera,car)
+    replay.seek(15*stepSize)
+    replay.step(game,'chase',0)
+    const ride=replay.pose.suspension
+    close(ride.crashPitch,.1)
+    close(ride.crashRoll,(Math.PI-.1)/2)
+    close(ride.frame.baseY,(ride.road.baseY??0)+1)
+    replay.seek(clip.duration)
+    replay.step(game,'trackside',0)
+    close(ride.clearance,2)
+    assert.ok(ride.airborne&&replay.pose.overturned)
+    camera.updateMatrixWorld()
+    assert.ok(camera.matrixWorld.elements.every(Number.isFinite))
+    replay.seek(0)
+    replay.step(game,'chase',0)
+    assert.ok(!ride.airborne&&!replay.pose.body&&!replay.pose.overturned)
+    close(ride.crashPitch,0)
+    close(ride.crashRoll,0)
+    close(ride.clearance,0)
+  }
+})
+
+test('a saved solo ghost follows the short arc onto its wheels and clears its lift',()=>{
+  const spec=CARS[0],run=new TimeTrial(new Vehicle(spec),track)
+  const frames=[0,0,0,0,-100,0,0,-200,0]
+  run.records.add(false,.2,frames,{1:[.1,2*Math.PI-.2,.25,1]})
+  run.reset()
+  run.running=true
+  const ride=new Suspension(spec),ghost={suspension:ride}
+  const player=new Replay(bestRecording(run.records,false),spec,undefined,track)
+  for(const ticks of [12,18,24,0]){
+    assert.ok(run.replay(ghost,ticks))
+    ride.follow(track,ghost,.05)
+    player.seek(ticks*stepSize)
+    close(ride.crashRoll,player.pose.suspension.crashRoll)
+    close(ride.crashPitch,player.pose.suspension.crashPitch)
+    close(ride.clearance,player.pose.suspension.clearance)
+    if(ticks===18)close(ride.crashRoll,2*Math.PI-.1)
+    if(ticks===24)assert.ok(!ghost.body&&!ride.airborne&&!ride.clearance&&!ride.crashRoll)
+  }
+})
+
+test('opening a replay hides broken parts and restores the same damage before the live redraw',t=>{
+  const elements={}
+  elements.replayLap={selectedIndex:0,replaceChildren(){},add(option){this.selectedOptions=[option]}}
+  const doc=globalThis.document,option=globalThis.Option
+  globalThis.document={getElementById:id=>elements[id]??={}}
+  globalThis.Option=class{constructor(text){this.text=text}}
+  t.after(()=>{
+    if(doc)globalThis.document=doc;else delete globalThis.document
+    if(option)globalThis.Option=option;else delete globalThis.Option
+  })
+  const car=new Vehicle(CARS[0]),trial=new TimeTrial(car,track)
+  trial.setCrashSimulator(true)
+  advance(trial,24)
+  const clip=trial.recording()
+  trial.testImpact(1,0)
+  const before=car.parts.tires[0]
+  assert.ok(before>0)
+  let shown=car.parts
+  const game={
+    car,trial,pose:{car},ghost:{group:{}},shadow:{material:{}},
+    view:{driving(){},cockpit(){},showDamage(parts){shown=parts}},
+    world:{scene:{add(){}},tires:{visible(){}},rear:{invalidate(){}},weather:{set(){}},track:{...track,setWet(){}}},
+    drawPose(){assert.equal(shown,car.parts)},liveCamera(){}
+  }
+  const viewer=replayControls(()=>{})
+  viewer.open(game,[clip])
+  assert.equal(shown,null)
+  assert.equal(car.parts.tires[0],before)
+  viewer.close()
+  assert.equal(car.parts.tires[0],before)
 })
 
 test('last, current and saved paths stay separate, even on skipped laps and restarts',()=>{

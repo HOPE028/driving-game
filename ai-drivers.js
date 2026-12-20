@@ -123,6 +123,12 @@ class Driver{
     this.cooldown=0
   }
 
+  // Normal stage jumps keep the driver's planned inputs. During a crash
+  // the tires can't steer the car or hold a lane for another driver.
+  get tumbling(){
+    return this.car.overturned||!!this.car.body&&this.car.suspension.airborne
+  }
+
   // Reserve opposite sides through a bend. A third driver queues until
   // a lane opens. Only the initiating driver decides when to tuck back in.
   traffic(entries,limit,time,canPass){
@@ -136,9 +142,11 @@ class Driver{
       let gap=r.s-road.s
       if(gap>track.length/2)gap-=track.length
       if(gap<-track.length/2)gap+=track.length
-      // At high closing speeds start moving around a slow player sooner.
+      // Give players and tumbling cars room without relying on them to
+      // cooperate in a pass. Move over earlier at high closing speeds.
       // On loose ground the car takes longer to settle in the next lane.
-      const preview=other.me&&road.soil ? 1.5*Math.max(0,speed-other.car.speed) : 0
+      const obstacle=other.me||other.tumbling
+      const preview=obstacle&&road.soil ? 1.5*Math.max(0,speed-other.car.speed) : 0
       if(other!==this.passing&&(gap< -12||gap>Math.max(40,speed*2)+preview))continue
       const pace=other.car.vx*r.nz-other.car.vz*r.nx
       const closing=speed-pace
@@ -151,7 +159,7 @@ class Driver{
           this.cooldown=other.cooldown=time+1.5
         }
       }
-      if(other.me){
+      if(obstacle){
         if(gap< -8||gap>17+Math.max(0,closing)*1.7+speed*.34+preview)continue
         if(Math.abs(r.lateral)>limit+spec.width)continue
         const room=spec.width+1.35
@@ -284,7 +292,7 @@ export class AIField{
   step(input){
     // Stagger decisions across ticks. Physics and timing always run at 120 Hz.
     for(const bot of this.bots){
-      if(bot.finish)continue
+      if(bot.finish||bot.tumbling)continue
       const age=this.ticks-bot.release
       if(age>=0&&age%bot.interval===0)bot.drive(this.route,this.entries,this.ticks*stepSize)
     }
@@ -296,6 +304,11 @@ export class AIField{
     for(const bot of this.bots){
       if(bot.finish)continue
       bot.trial.finishStep()
+      if(bot.tumbling){
+        bot.input.throttle=bot.input.steer=bot.input.brake=0
+        const partner=bot.passing
+        if(partner)partner.passing=bot.passing=null
+      }
       if(bot.trial.raceFinished)bot.finish={elapsed:bot.trial.raceElapsed,invalid:bot.trial.raceInvalid}
     }
     this.ticks++

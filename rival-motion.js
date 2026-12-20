@@ -3,10 +3,51 @@
 const clamp=(x,lo,hi)=>Math.min(hi,Math.max(lo,x))
 const wrap=r=>Math.atan2(Math.sin(r),Math.cos(r))
 
+// Send only deviations from the road frame. Ordinary driving keeps the
+// old packet shape. A jump without an impact uses suspension flight data.
+export function crashPose(car){
+  const {body:b,suspension:ride}=car
+  const lift=ride.clearance
+  if(!lift&&!ride.crashPitch&&!ride.crashRoll&&!b?.wp&&!b?.wr&&!b?.vy)return
+  const road=ride.road
+  const vertical=b?.vy??ride.vy-(road?.grade?(car.vx*road.nz-car.vz*road.nx)*road.grade:0)
+  return [clamp(lift,0,250),wrap(ride.crashPitch),wrap(ride.crashRoll),
+    clamp(vertical,-80,80),clamp(b?.wp??0,-10,10),clamp(b?.wr??0,-17,17)]
+}
+
+// The same pose drives mirrors, detailed cars and pass-through silhouettes.
+// Older clients without the pose still reconstruct normal jumps locally.
+export function followRival(ride,track,pose,dt){
+  const airborne=pose.lift>.01||Math.cos(pose.pitch)*Math.cos(pose.roll)<.86
+  ride.crashPitch=pose.pitch
+  ride.crashRoll=pose.roll
+  ride.clearance=pose.lift
+  ride.airborne=airborne
+  ride.follow(track,pose,dt)
+  const tilted=Math.abs(pose.pitch)+Math.abs(pose.roll)>.001
+  if(track.jumps&&(pose.lift>.001||tilted)){
+    ride.clearance=pose.lift
+    ride.airborne=airborne
+    if(tilted)ride.gradeOffset=0
+  }
+}
+
+function unpack(state){
+  const [lift=0,pitch=0,roll=0,vy=0,wp=0,wr=0]=state.crash??[]
+  return {lift,pitch,roll,vy,wp,wr}
+}
+
 // Cubic Hermite through the measured poses, with endpoint derivatives in
 // metres (or radians) per second. A burst of packets still describes a curve.
 function curve(a,b,va,vb,span,u){
   return a+(b-a)*u*u*(3-2*u)+span*u*(1-u)*((1-u)*va-u*vb)
+}
+
+// A fast rollover can exceed half a turn between packets after a loss.
+// Unwrap around the measured angular travel to keep rotating forward.
+function spin(a,b,va,vb,span,u){
+  const expected=a+span*(va+vb)*.5
+  return curve(a,expected+wrap(b-expected),va,vb,span,u)
 }
 
 function interpolate(a,b,t,p){
@@ -17,6 +58,12 @@ function interpolate(a,b,t,p){
   p.vx=a.vx+(b.vx-a.vx)*u
   p.vz=a.vz+(b.vz-a.vz)*u
   p.yawRate=a.yawRate+(b.yawRate-a.yawRate)*u
+  p.lift=Math.max(0,curve(a.lift,b.lift,a.vy,b.vy,span,u))
+  p.pitch=spin(a.pitch,b.pitch,a.wp,b.wp,span,u)
+  p.roll=spin(a.roll,b.roll,a.wr,b.wr,span,u)
+  p.vy=a.vy+(b.vy-a.vy)*u
+  p.wp=a.wp+(b.wp-a.wp)*u
+  p.wr=a.wr+(b.wr-a.wr)*u
   p.steering=a.steering+(b.steering-a.steering)*u
   p.braking=u<.5?a.braking:b.braking
 }
@@ -41,6 +88,12 @@ export function predict(a,t,p){
   p.vx=(a.vx*(c*c-s*s)+a.vz*2*c*s)*k
   p.vz=(a.vz*(c*c-s*s)-a.vx*2*c*s)*k
   p.yawRate=a.yawRate*rate
+  p.lift=Math.max(0,a.lift+a.vy*dt)
+  p.pitch=a.pitch+a.wp*dt
+  p.roll=a.roll+a.wr*dt
+  p.vy=a.vy*rate
+  p.wp=a.wp*rate
+  p.wr=a.wr*rate
   p.steering=a.steering
   p.braking=a.braking
 }
@@ -48,7 +101,8 @@ export function predict(a,t,p){
 // Closed-form, critically damped decay of the *error* from the new path.
 // Filtering the position itself would add lag even at a constant speed.
 function reconcile(p,old,ref,pos,vel,dt,omega,decay){
-  const offset=pos==='yaw'?wrap(old[pos]-ref[pos]):old[pos]-ref[pos]
+  const deltaPos=old[pos]-ref[pos]
+  const offset=pos==='yaw'||pos==='pitch'||pos==='roll'?wrap(deltaPos):deltaPos
   const dv=old[vel]-ref[vel]
   const delta=(dv+omega*offset)*dt
   p[pos]+=(offset+delta)*decay
@@ -58,7 +112,7 @@ function reconcile(p,old,ref,pos,vel,dt,omega,decay){
 export class RivalMotion {
   constructor(initial){
     this.last={vx:0,vz:0,yawRate:0,steering:0,braking:false,elapsed:0,
-      distance:0,acceleration:0,turn:0,...initial}
+      distance:0,acceleration:0,turn:0,...initial,...unpack(initial)}
     this.samples=[this.last]
     this.pose={...this.last}
     this.next={}
@@ -74,7 +128,7 @@ export class RivalMotion {
     const age=clamp(arrival-state.elapsed,0,.45)
     this.jitter+=(Math.abs(age-this.latency)-this.jitter)*.1
     this.latency+=(age-this.latency)*.1
-    const a={...state,turn:0,acceleration:0,progressRate:0}
+    const a={...state,...unpack(state),turn:0,acceleration:0,progressRate:0}
     const recent=span>.005&&span<.4
     // Older builds only send speed and heading. Prefer observed travel to
     // body heading in that case too, including when the car reverses.
@@ -132,6 +186,12 @@ export class RivalMotion {
       reconcile(p,old,ref,'x','vx',dt,omega,decay)
       reconcile(p,old,ref,'z','vz',dt,omega,decay)
       reconcile(p,old,ref,'yaw','yawRate',dt,omega,decay)
+      if(Math.abs(old.lift-ref.lift)<1.5&&Math.abs(wrap(old.roll-ref.roll))<1&&Math.abs(wrap(old.pitch-ref.pitch))<1){
+        reconcile(p,old,ref,'lift','vy',dt,omega,decay)
+        reconcile(p,old,ref,'pitch','wp',dt,omega,decay)
+        reconcile(p,old,ref,'roll','wr',dt,omega,decay)
+        p.lift=Math.max(0,p.lift)
+      }
     }
     p.speed=Math.hypot(p.vx,p.vz)
     this.time=t

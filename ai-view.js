@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {contactShadow,ghostFinish,placeOnRoad} from './vehicle-view.js'
+import {contactShadow,ghostFinish,placeCrash,placeOnRoad} from './vehicle-view.js'
 import {createShadowProfile} from './shadow-profile.js'
 import {sunShadow,rivalSunStrength} from './vehicle-shadow.js'
 import {glossyFinish} from './sun-glints.js'
@@ -205,6 +205,7 @@ export class AIView{
       }
       const ride=car.suspension
       placeOnRoad(group,car,ride.frame,.003)
+      placeCrash(group,this.spec,ride)
       group.rotateY(Math.PI)
       shadow.pose(car,ride,this.world.track)
       body.position.y=ride.heave

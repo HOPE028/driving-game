@@ -116,7 +116,13 @@ export class RenderPose {
     // Keep the tires on the same clock as the sprung body. Never write
     // interpolated hub positions or road heights into the simulation.
     const suspension = this.car.suspension, live = car.suspension
-    for (const k of flightFields) suspension[k] = p[k] + (live[k] - p[k]) * t
+    for (const k of flightFields) {
+      const delta = live[k] - p[k]
+      // A landed roll may retire at a whole turn. A race recovery
+      // can also right a car between ticks. Neither should spin back.
+      const reset = (k === 'crashPitch' || k === 'crashRoll') && Math.abs(delta) > 1
+      suspension[k] = reset ? live[k] : p[k] + delta * t
+    }
     for (const k of wheelFields) {
       const start = p[k], end = live[k], out = suspension[k]
       for (let i = 0; i < 4; i++) out[i] = start[i] + (end[i] - start[i]) * t

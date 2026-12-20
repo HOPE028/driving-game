@@ -1,6 +1,6 @@
 import {CityTraffic} from './city-traffic.js'
 import {applyContactDamage} from './vehicle-contact.js'
-import {collide,hull,settle,speedAfterImpact,vehicleHit} from './city-impact.js'
+import {collide,hull,settle,speedAfterImpact,syncGround,vehicleHit} from './impact-physics.js'
 
 // Once dislodged, a traffic car travels independently of its lane. Keep
 // its braking and lateral tire drag on the ground until it comes to rest.
@@ -57,9 +57,7 @@ export class CityTour {
       coast(other,dt,car.wetness)
       traffic.recycle(other,car)
     }
-    const road=track.locate(car.x,car.z)
-    car.groundY=road.baseY+road.height
-    car.bottomY=car.groundY+Math.max(0,(car.body?.bottom??-car.spec.cgHeight)+car.spec.cgHeight+(car.body?.y??0))
+    syncGround(car,track.locate(car.x,car.z))
     for(const other of traffic.cars){
       const hit=vehicleHit(car,other)
       if(!hit)continue

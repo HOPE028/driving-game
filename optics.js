@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {mountRear} from './cameras.js'
 
 // Reuse a single rear camera for the mirrors and the standard clear coat.
 // Only update it when the car moves. A mip chain blurs the paint reflections.
@@ -6,6 +7,7 @@ export function rearView(){
   const target=new T.WebGLRenderTarget(384,216,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
   const camera=new T.PerspectiveCamera(78,16/9,.1,1100)
   let lastYaw=999,lastX=999,lastZ=999,elapsed=1
+  let lastPitch=0,lastRoll=0,lastLift=0
   return {target,
     invalidate(){lastYaw=Infinity;elapsed=1},
     update(renderer,world,view,car,dt,cockpit){
@@ -23,18 +25,19 @@ export function rearView(){
       }
       elapsed+=dt
       const interval=cockpit?(world.economy?.09:city?(level?.055:.035):.064):(world.economy?.16:.11)
-      if(elapsed<interval||!world.rival&&!world.track?.tour&&Math.abs(car.x-lastX)+Math.abs(car.z-lastZ)+Math.abs(car.yaw-lastYaw)<.002)return
+      if(elapsed<interval)return
+      const {crashPitch,crashRoll,clearance}=car.suspension
+      if(!world.rival&&!world.track?.tour&&
+        Math.abs(car.x-lastX)+Math.abs(car.z-lastZ)+Math.abs(car.yaw-lastYaw)+
+        Math.abs(crashPitch-lastPitch)+Math.abs(crashRoll-lastRoll)+Math.abs(clearance-lastLift)<.002)return
       if(quality?.secondary&&elapsed<interval+.023)return
       if(quality)quality.secondary=true
       elapsed=0;lastX=car.x;lastZ=car.z;lastYaw=car.yaw
-      const s=Math.sin(car.yaw),c=Math.cos(car.yaw)
-      const road=car.suspension.frame
-      const slope=road?.grade?road.grade*(s*road.nz-c*road.nx):0
+      lastPitch=crashPitch;lastRoll=crashRoll;lastLift=clearance
       // Put the shared F1 camera between the two mirrors so the nose
       // of a car on the rear wing stays in view.
       const offset=car.spec.openWheel?-.25:1.9,height=car.spec.openWheel?.72:1.2
-      camera.position.set(car.x+offset*s,(road?.baseY??0)+offset*slope+height+car.suspension.heave,car.z+offset*c)
-      camera.rotation.set(Math.atan(slope)-.036,car.yaw+Math.PI,0,'YXZ')
+      mountRear(camera,car,view.root,offset,height,-.036)
       view.root.visible=false
       // The close opponent uses the same paint texture as the local car.
       // Reflect a simple shell to avoid reading back from our active target.

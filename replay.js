@@ -46,7 +46,7 @@ export class Replay {
   sample(){
     const {clip,pose:p,samples}=this
     const ticks=this.time===clip.duration?clip.ticks:this.time/stepSize
-    const index=samplePath(clip.frames,ticks,clip.ticks,p)
+    const index=samplePath(clip.frames,ticks,clip.ticks,p,clip.crashes)
     const i=Math.floor(index),t=index-i
     const a=samples[i],b=samples[i+1]??a
     const mix=key=>a[key]+(b[key]-a[key])*t

@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {CARS} from './cars.js'
-import {loadRivalVehicle,finishes,contactShadow,ghostFinish,placeOnRoad} from './vehicle-view.js'
+import {loadRivalVehicle,finishes,contactShadow,ghostFinish,placeOnRoad,placeCrash} from './vehicle-view.js'
 import {sunShadow,rivalSunStrength} from './vehicle-shadow.js'
 import {silhouette} from './driving.js'
 import {remoteExterior,puddleCar} from './ai-view.js'
@@ -8,7 +8,7 @@ import {lapTime} from './session.js'
 import {RaceMenu} from './race-menu.js'
 import {driverLabel} from './multiplayer.js'
 import {Suspension} from './suspension.js'
-import {RivalMotion} from './rival-motion.js'
+import {RivalMotion,crashPose,followRival} from './rival-motion.js'
 import {RivalContact,ghostOpacity} from './race-contact.js'
 import {finishMs,measureDriver,rankDrivers} from './standings.js'
 
@@ -131,6 +131,7 @@ class Rival{
     const projected=solid?this.contact.display(sample,car,fraction):sample
     p.x=projected.x;p.z=projected.z;p.yaw=projected.yaw
     p.vx=projected.vx;p.vz=projected.vz
+    p.lift=projected.lift;p.pitch=projected.pitch;p.roll=projected.roll
     p.speed=projected.speed;p.steering=projected.steering;p.braking=projected.braking
     const roll=-projected.vx*Math.sin(p.yaw)-projected.vz*Math.cos(p.yaw)
     p.frontSpin+=dt*roll/(this.spec.frontWheelRadius??this.spec.wheelRadius)
@@ -144,7 +145,7 @@ class Rival{
     this.shadow.material.opacity=this.ghost.visible?.28:p.wetness?.54:.76
     // Keep the reconstructed ride and mirror shell current even when the
     // screen camera faces away. Switching views never samples motion twice.
-    this.ride.follow(track,p,dt)
+    followRival(this.ride,track,p,dt)
     const shell=this.ghost.visible?this.ghost:this.far
     this.far.material[2].color.setHex(p.braking?0xff3023:0xad0610)
     if(this.reflection){
@@ -152,6 +153,7 @@ class Rival{
       if(this.spec.openWheel)this.far.material[2].color.multiplyScalar(p.braking?5:3)
     }
     placeOnRoad(shell,p,this.ride.frame,.008+this.ride.heave,this.ride)
+    placeCrash(shell,this.spec,this.ride)
     this.shadow.pose(p,this.ride,track)
     p.road=this.ride.road
     this.sun.pose(p,track,shell,this.ghost.visible?0:rivalSunStrength(distSq,economy))
@@ -387,7 +389,7 @@ export class Race{
   }
   spray(emit){
     for(const {car,entry} of this.rivals.values()){
-      if(car&&entry&&!entry.finish&&!car.ghost.visible)emit(car.pose,car.ride)
+      if(car&&entry&&!entry.finish&&!car.ghost.visible&&!car.ride.airborne)emit(car.pose,car.ride)
     }
   }
   step(now,dt,input){
@@ -423,7 +425,7 @@ export class Race{
         const state={x:car.x,z:car.z,yaw:car.yaw,vx:car.vx,vz:car.vz,yawRate:car.yawRate,
           speed:car.speed,steering:car.steering,braking:car.braking,
           distance:trial.raceDistance,lap:Math.min(trial.lap,trial.raceLaps),
-          elapsed:trial.raceElapsed+this.lostTime,invalid:trial.raceInvalid,finished}
+          elapsed:trial.raceElapsed+this.lostTime,invalid:trial.raceInvalid,finished,crash:crashPose(car)}
         if(finished){
           this.finish=this.local.finish=state
           this.resultsDirty=true

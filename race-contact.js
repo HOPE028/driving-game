@@ -1,5 +1,6 @@
 import {predict} from './rival-motion.js'
-import {applyContactDamage,contactOverlap,resolveContact} from './vehicle-contact.js'
+import {applyContactDamage,resolveContact} from './vehicle-contact.js'
+import {setImpactPose,settle,vehicleHit} from './impact-physics.js'
 
 const wrap=angle=>Math.atan2(Math.sin(angle),Math.cos(angle))
 
@@ -13,7 +14,8 @@ export function ghostOpacity(car,rival,spec,wasGhost){
   const u=Math.abs(Math.cos(rival.yaw-car.yaw)),v=Math.abs(Math.sin(rival.yaw-car.yaw))
   const side=Math.abs(dx*c-dz*s)-(car.spec.width+u*spec.width+v*spec.length)/2
   const end=Math.abs(dx*s+dz*c)-(car.spec.length+u*spec.length+v*spec.width)/2
-  const gap=Math.max(side,end)
+  const rise=(rival.lift??0)-(car.suspension?.clearance??0)
+  const gap=Math.max(side,end,rise-car.spec.height,-rise-spec.height)
   if(gap>=(wasGhost?1.4:1.2))return 0
   const t=Math.min(1,Math.max(0,(gap+1)/2.2))
   return .24+.32*t*t*(3-2*t)
@@ -62,23 +64,32 @@ export class RivalContact {
       this.waitUntil=0
       predict(sample,time,p)
       const dx=p.x-b.x,dz=p.z-b.z
-      if(!this.active || dx*dx+dz*dz>1.5**2){
-        // A resumed stream or a teleport must first clear the local car.
-        Object.assign(b,p)
-        Object.assign(this.previous,b)
-        this.active=!contactOverlap(car,b)
+      if((p.x-car.x)**2+(p.z-car.z)**2>30**2){
+        this.active=false
         return
       }
+      // A resumed stream or a reset (including righting a flipped car
+      // in place) must first clear the local car before contact re-arms.
+      const reset=!this.active||dx*dx+dz*dz>1.5**2||Math.abs(p.lift-b.lift)>1.5||
+        Math.abs(wrap(p.roll-b.roll))>1||Math.abs(wrap(p.pitch-b.pitch))>1||Math.abs(wrap(p.yaw-b.yaw))>1
       // Ease small prediction errors out over a few ticks. Never convert
       // a network position correction into impact velocity.
-      b.x+=dx*.3
-      b.z+=dz*.3
-      b.yaw=p.yaw
-      b.vx=p.vx
-      b.vz=p.vz
-      b.yawRate=p.yawRate
-      b.steering=p.steering
-      b.braking=p.braking
+      Object.assign(b,p)
+      if(!reset){ b.x-=dx*.7; b.z-=dz*.7 }
+      this.road=trial.track.locate(b.x,b.z,this.road?.index)
+      setImpactPose(b,this.road,p.lift,p.pitch,p.roll,p.vy,p.wp,p.wr)
+      if(reset){
+        Object.assign(this.previous,b)
+        this.active=!vehicleHit(car,b)
+        return
+      }
+    }else{
+      this.road=trial.track.locate(b.x,b.z,this.road?.index)
+      settle(b,this.road,dt)
+      // settle also computes world angles. The draw buffer needs tilt
+      // relative to the road so it can sample the grade at the render pose.
+      b.pitch=b.body?.p??0
+      b.roll=b.body?.r??0
     }
 
     const {vx,vz}=car
@@ -98,9 +109,15 @@ export class RivalContact {
     const amount=Math.min(1,(24-Math.hypot(x-car.x,z-car.z))/16)
     if(amount<=0)return p
     const yaw=a.yaw+wrap(b.yaw-a.yaw)*fraction
+    const lift=a.lift+(b.lift-a.lift)*fraction
+    const pitch=a.pitch+wrap(b.pitch-a.pitch)*fraction
+    const roll=a.roll+wrap(b.roll-a.roll)*fraction
     const vx=p.vx+(b.vx-p.vx)*amount,vz=p.vz+(b.vz-p.vz)*amount
     return {x:p.x+(x-p.x)*amount,z:p.z+(z-p.z)*amount,
       yaw:p.yaw+wrap(yaw-p.yaw)*amount,
+      lift:(p.lift??0)*(1-amount)+lift*amount,
+      pitch:(p.pitch??0)+wrap(pitch-(p.pitch??0))*amount,
+      roll:(p.roll??0)+wrap(roll-(p.roll??0))*amount,
       vx,vz,speed:Math.hypot(vx,vz),braking:b.braking,steering:b.steering}
   }
 }

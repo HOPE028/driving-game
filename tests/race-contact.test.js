@@ -3,7 +3,7 @@ import test from 'node:test'
 import {CARS} from '../cars.js'
 import {Vehicle} from '../physics.js'
 import {TimeTrial,stepSize} from '../session.js'
-import {RivalMotion} from '../rival-motion.js'
+import {RivalMotion,crashPose} from '../rival-motion.js'
 import {RivalContact,ghostOpacity} from '../race-contact.js'
 import * as track from '../layout.js'
 
@@ -25,7 +25,7 @@ test('every pairing shows a ghost alongside and through overlap, then restores t
 
 function snapshot(trial){
   const {x,z,vx,vz,yaw,speed,yawRate,steering,braking}=trial.car
-  return {x,z,vx,vz,yaw,speed,yawRate,steering,braking,
+  return {x,z,vx,vz,yaw,speed,yawRate,steering,braking,crash:crashPose(trial.car),
     elapsed:trial.raceElapsed,distance:trial.raceDistance}
 }
 
@@ -148,4 +148,29 @@ test('a nearby solid rival stays aligned with the camera between contact ticks',
     assert.ok(Math.abs(drawn.z-(z-30*stepSize*fraction))<1e-9)
     assert.equal(proxy.body.z,end)
   }
+})
+
+test('airborne rivals clear the local car and resetting underneath cannot cause a hit',()=>{
+  const {trial,car,hits}=driver(0,0)
+  const peer=driver(-1,10)
+  const proxy=new RivalContact(peer.car.spec,peer.motion)
+  const sample={...snapshot(peer.trial),elapsed:.05,crash:[5,.25,.6,1,.7,3]}
+  peer.motion.receive(sample,.05)
+  const packet=structuredClone(peer.motion.last)
+  for(let i=1;i<=6;i++){
+    proxy.step(trial,.05+i*stepSize)
+    assert.ok(proxy.active)
+    assert.ok(proxy.body.bottomY>car.spec.height)
+    const visible=proxy.display(peer.motion.last,car,1)
+    assert.ok(Math.abs(visible.lift-(5+i*stepSize))<1e-6)
+    assert.ok(Math.abs(visible.roll-(.6+3*i*stepSize))<1e-6)
+    assert.equal(ghostOpacity(car,visible,peer.car.spec,false),0)
+  }
+  assert.deepEqual(peer.motion.last,packet)
+  peer.motion.receive({...snapshot(peer.trial),elapsed:.1,z:-.5},.1)
+  for(let i=1;i<=6;i++){
+    proxy.step(trial,.1+i*stepSize)
+    assert.ok(!proxy.active)
+  }
+  assert.deepEqual([car.x,car.z,car.speed,car.damage,hits.length],[0,0,0,0,0])
 })

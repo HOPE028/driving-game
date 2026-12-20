@@ -59,6 +59,22 @@ test('a legacy personal best keeps its original ghost and unknown date', () => {
   assert.deepEqual(saved.frames, frames)
 })
 
+test('impact samples travel only with the best path and clean laps keep the legacy format', () => {
+  const key = 'apex.2.r35.tsukuba.dry', records = new LapRecords('r35')
+  const frames = [0,0,0,0,-100,0], crashes = {1:[.12,2.8,.45,3]}
+  records.add(false, .1, frames, crashes)
+  records.add(false, .2, frames)
+  assert.deepEqual(new LapRecords('r35').read(false).crashes, crashes)
+  const saved = JSON.parse(localStorage.getItem(key))
+  saved.crashes[1][2] = null
+  localStorage.setItem(key, JSON.stringify(saved))
+  assert.equal(records.read(false).crashes, undefined)
+  assert.deepEqual(records.read(false).frames, frames)
+  records.add(false, .09, frames, crashes)
+  records.add(false, .08, frames)
+  assert.ok(!('crashes' in JSON.parse(localStorage.getItem(key))))
+})
+
 test('each circuit keeps its own times and ghost under the same car and weather', () => {
   const runs = [['tsukuba', 83], ['monza', 112], ['bahrain', 127]]
   for (const [track, time] of runs)

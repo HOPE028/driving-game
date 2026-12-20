@@ -28,6 +28,12 @@ Drag the car in the garage to orbit it, scroll to zoom, choose a paint finish an
 
 On pavement, squeeze the brakes hard at high speed and ease off as downforce falls. Each front tire can lock independently. Try turning off **Anti-lock brakes**, **Traction control** and **Countersteer assist** in **Driving settings → Assists**. With a racing wheel connected, open **Controls** (**H**) → **Bindings & calibration** and enable **Direct F1 wheel steering** for full steering travel at any speed. This also leaves slide correction to you. Press **J** to downshift or **K** to upshift by default. An early downshift can drive the engine beyond its 12,500 RPM fuel cut. The simulated clutch slips at 15,000 RPM.
 
+### Impacts and rollovers
+
+A hard side hit can lift the wheels or roll a car in Drive, Drift, City tour, AI races and multiplayer. This works even with damage off. With **No contact**, rivals can pass through each other and barriers still affect every car. Solo replays and best-lap ghosts show the roll.
+
+Press **R** to recover in solo modes. During AI and multiplayer races an overturned car rights itself in place after about three seconds at rest. The race clock keeps running and the car keeps its damage and lap progress.
+
 ### Crash simulator
 
 Turn on **Crash simulator** in the garage, then choose **Drive**, **Drift** or **City tour**. You can also change it from **Driving settings → Assists**. The browser remembers the switch. Turning off Vehicle damage also turns off the simulator. AI races and multiplayer keep their usual damage rules.

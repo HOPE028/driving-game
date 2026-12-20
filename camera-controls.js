@@ -149,7 +149,7 @@ export class CameraControls {
     camera.aspect=world.camera.aspect
     camera.far=world.camera.far
     const hide=this.behind&&(angle==='cockpit'||angle==='hood')
-    if(hide)rearCamera(camera,car)
+    if(hide)rearCamera(camera,car,view.root)
     else drivingCamera(camera,angle,car,ride,view.root,this.behind?behind:this.look,world.track)
     camera.updateProjectionMatrix()
     if(!hide)return game.render(camera)

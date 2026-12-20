@@ -641,6 +641,36 @@ test('only validated state is relayed, ordered and attributed by the sending cha
   assert.deepEqual([vx,vz,yawRate],[0,-27,-.36])
 })
 
+test('optional crash motion is bounded and relayed in both modes without changing finish ownership', async t => {
+  for(const contact of [false,true])await t.test(contact?'solid':'pass-through',async t=>{
+    const {host,first,logs,arrive,flush,start}=await room(t,null,'tsukuba',3,contact)
+    arrive(1)
+    arrive(2)
+    await flush()
+    await start()
+    const packet={type:'state',id:1,seq:1,...state}
+    for(const crash of [null,{},[],[1,2],[0,0,0,0,0,0,0],[-1,0,0,0,0,0],
+        [251,0,0,0,0,0],[1,NaN,0,0,0,0],[1,0,4,0,0,0],[1,0,0,Infinity,0,0],
+        [1,0,0,0,11,0],[1,0,0,0,0,-18],[1,0,'0',0,0,0]]){
+      host.receive({...packet,crash},1)
+    }
+    assert.equal(logs[0].states.length,0)
+    const crash=[2.5,-.2,Math.PI,3,-9,17]
+    assert.ok(first.send({...state,crash,groundY:100,body:{m:1}}))
+    await flush()
+    for(const log of [logs[0],logs[2]]){
+      assert.deepEqual(log.states[0].crash,crash)
+      assert.equal(log.states[0].seat,1)
+      assert.ok(!('groundY' in log.states[0]||'body' in log.states[0]))
+    }
+    host.receive({...packet,...finish,seq:2,seat:2,crash:[Infinity]},1)
+    await flush()
+    assert.deepEqual([...host.results],[1])
+    assert.ok(logs[2].states[1].finished)
+    assert.ok(!('crash' in logs[2].states[1]))
+  })
+})
+
 test('only the host can rematch after all three finishes, including an invalid lap', async t => {
   const {host,first,second,drivers,logs,arrive,flush,start}=await room(t)
   arrive(1)
