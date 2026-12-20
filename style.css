@@ -660,3 +660,9 @@ body.racing .time .record,body.racing #hud [data-action="reset"],body.racing #hu
 @media(prefers-reduced-motion:reduce){
   button{transition:none}
 }
+
+#fps.expanded{white-space:pre;text-align:right;pointer-events:none;padding:8px 10px;background:#080f18cc;border-radius:6px;line-height:1.45}
+#time{min-width:8ch}
+#speed{min-width:3ch;text-align:right}
+#gearNum{font-variant-numeric:tabular-nums}
+#graphicsRecovery button{border:1px solid #ffffff59;padding:8px 14px}

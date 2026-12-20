@@ -164,6 +164,13 @@ export function harbourWater(scene,b,meshes,level){
     if(lastEye.distanceToSquared(camera.position)<(seen?1.1**2:14**2)&&
         lastTurn.angleTo(camera.quaternion)<(seen?.029:.17)&&Math.abs(lens-lastLens)<.07&&
         lastWet===uniforms.rain.value&&uniforms.time.value-captured<(seen?.125:.48))return
+    const quality=scene.userData.quality
+    // Allow reprojection for one more frame when a mirror or paint face
+    // was captured. Large camera jumps must still invalidate immediately.
+    if(quality&&lastWet===uniforms.rain.value&&lastEye.distanceToSquared(camera.position)<36&&
+      lastTurn.angleTo(camera.quaternion)<.09&&Math.abs(lens-lastLens)<.07&&
+      uniforms.time.value-captured<(quality.level>=2?.09:quality.secondary?.05:0))return
+    if(quality)quality.secondary=true
     captured=uniforms.time.value
     lastLens=lens
     lastEye.copy(camera.position)

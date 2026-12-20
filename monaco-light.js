@@ -106,7 +106,7 @@ function sunlight(b,meshes,trees,people){
   }
   return {
     uniforms,
-    update(renderer,eye,wet,carDepth){
+    update(renderer,eye,wet,carDepth,quality){
       uniforms.dryCity.value=wet?0:1
       if(!renderer)return
       // Overcast surfaces skip both shadow lookups, but WebGL still
@@ -131,7 +131,10 @@ function sunlight(b,meshes,trees,people){
         releaseStreet()
         uniforms.streetDepth.value=atlas.depthTexture
       }
-      if(!wet&&last.distanceToSquared(eye)>16**2){
+      // The distant atlas is static. Space out local rebakes while
+      // keeping the driver inside the high-resolution central region.
+      if(!wet&&last.distanceToSquared(eye)>(quality?.level>=2?22:16)**2){
+        if(quality)quality.secondary=true
         local??=target(Math.min(2048,renderer.capabilities.maxTextureSize),uniforms.streetDepth)
         last.copy(eye)
         // Snap both axes to whole texels so a cache refresh never shifts
@@ -251,18 +254,18 @@ export function lighting(scene,b,meshes,gardens,crowd,reflected){
     const clone=reflected?.children.find(mesh=>mesh.geometry===original.geometry)
     clone?.traverse(mesh=>limit(mirrored,mesh,reflection))
   }
-  function cull(tiles,eye){
-    for(const {mesh,center,limit} of tiles)mesh.layers.mask=center.distanceToSquared(eye)<limit?1:0
+  function cull(tiles,eye,scale=1){
+    for(const {mesh,center,limit} of tiles)mesh.layers.mask=center.distanceToSquared(eye)<limit*scale?1:0
   }
   return {
     sun:sun.uniforms,projection:sun.uniforms.cityProjection,depth:sun.uniforms.cityDepth,
     park:car.park,lightRival:car.lightRival,
     update(renderer,eye,wet,view,graphics,s){
-      sun.update(renderer,eye,wet,car.uniforms.carDepth.value)
+      sun.update(renderer,eye,wet,car.uniforms.carDepth.value,scene.userData.quality)
       skyline?.update(renderer,wet)
       car.update(renderer,view,wet,graphics,s)
       cull(nearby,eye)
-      if(wet)cull(mirrored,eye)
+      if(wet)cull(mirrored,eye,scene.userData.quality?.level>=3?.72:1)
     },
     dispose(){skyline?.dispose();car.dispose();sun.dispose()}
   }

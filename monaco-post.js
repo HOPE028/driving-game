@@ -29,6 +29,7 @@ const common=`
 // of the car against the road. Samples past a wall or outside the radius
 // don't contribute.
 const shade=common+`
+  uniform int taps;
   vec3 tangentAt(vec3 centre,vec2 uv,vec2 delta){
     vec3 plus=eyePoint(uv+delta,metres(uv+delta))-centre;
     vec3 minus=centre-eyePoint(uv-delta,metres(uv-delta));
@@ -46,7 +47,8 @@ const shade=common+`
       float phase=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005838))))*6.2832;
       vec2 dir=vec2(cos(phase),sin(phase));
       for(int j=0;j<16;j++){
-        float f=(float(j)+1.)/16.;
+        if(j>=taps)break;
+        float f=(float(j)+1.)/float(taps);
         vec2 q=uv+floor(dir*(1.+pixels*f*f)+.5)*pixel;
         vec3 v=eyePoint(q,metres(q))-p;
         float square=dot(v,v);
@@ -55,7 +57,7 @@ const shade=common+`
         ao+=max(h-.073,0.)*range;
         dir=mat2(-.73737,.67549,-.67549,-.73737)*dir;
       }
-      ao*=.155*(1.-smoothstep(65.,128.,z));
+      ao*=.155*(16./float(taps))*(1.-smoothstep(65.,128.,z));
     }
     gl_FragColor=vec4(min(ao,.72),clamp(log2(1.+z)*.116,0.,1.),0.,1.);
   }
@@ -124,7 +126,7 @@ const print=common+`
 // GPUs without half-float buffers, use hardware sRGB colour storage.
 export function cityCamera(scene){
   const uniforms={
-    pixel:{value:new T.Vector2()},lens:{value:new T.Vector4()},
+    taps:{value:16},pixel:{value:new T.Vector2()},lens:{value:new T.Vector4()},
     still:{value:null},depthMap:{value:null},contactMap:{value:null},glowMap:{value:null}
   }
   const geometry=new T.BufferGeometry()
@@ -136,7 +138,8 @@ export function cityCamera(scene){
   const screen=new T.Mesh(geometry,contact)
   screen.frustumCulled=false
   const size=new T.Vector2()
-  let frame,ao,flare
+  const taps=[16,16,12,8,6]
+  let frame,ao,flare,halfFloat,automatic
   function release(){
     if(!frame)return
     frame.dispose();ao.dispose();flare.dispose()
@@ -144,19 +147,28 @@ export function cityCamera(scene){
     uniforms.still.value=uniforms.depthMap.value=uniforms.contactMap.value=uniforms.glowMap.value=null
   }
   function buffers(renderer){
-    const {x:w,y:h}=renderer.getDrawingBufferSize(size)
-    if(frame&&frame.width===w&&frame.height===h)return
+    const quality=scene.userData.quality
+    const level=quality?.level??0
+    const {x,y}=renderer.getDrawingBufferSize(size)
+    const w=quality?.width??x,h=quality?.height??y
+    uniforms.taps.value=taps[level]
+    if(frame&&frame.width===w&&frame.height===h&&automatic===!!quality)return
     release()
+    automatic=!!quality
     const gl=renderer.getContext()
-    const hdr=w*h<=4608000&&renderer.extensions.has('EXT_color_buffer_float')&&
-      gl.getInternalformatParameter(gl.RENDERBUFFER,gl.RGBA16F,gl.SAMPLES)?.includes(4)
+    halfFloat??=!!(renderer.extensions.has('EXT_color_buffer_float')&&
+      gl.getInternalformatParameter(gl.RENDERBUFFER,gl.RGBA16F,gl.SAMPLES)?.includes(4))
+    // Stay in one colour space when changing tiers. Reserve expensive
+    // multisample HDR for the manual preset.
+    const hdr=!quality&&w*h<=4608000&&halfFloat
     const depthTexture=new T.DepthTexture(w,h)
-    const samples=Math.min(w*h>4800000?2:4,renderer.capabilities.maxSamples)
+    const samples=Math.min(quality?(level>=3?0:2):w*h>4800000?2:4,renderer.capabilities.maxSamples)
     frame=new T.WebGLRenderTarget(w,h,{depthTexture,samples,
       ...(hdr?{type:T.HalfFloatType}:{colorSpace:T.SRGBColorSpace})})
     frame.isCityView=true
-    ao=new T.WebGLRenderTarget(Math.ceil(w*.5),Math.ceil(h*.5),{depthBuffer:false,format:T.RGFormat})
-    flare=new T.WebGLRenderTarget(Math.ceil(w*.25),Math.ceil(h*.25),{
+    const divisor=level>=3?3:2
+    ao=new T.WebGLRenderTarget(Math.ceil(w/divisor),Math.ceil(h/divisor),{depthBuffer:false,format:T.RGFormat})
+    flare=new T.WebGLRenderTarget(Math.ceil(w/(2*divisor)),Math.ceil(h/(2*divisor)),{
       depthBuffer:false,minFilter:T.LinearMipmapLinearFilter,generateMipmaps:true
     })
     uniforms.pixel.value.set(1/w,1/h)

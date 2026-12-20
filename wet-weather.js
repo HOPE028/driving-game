@@ -199,8 +199,11 @@ export function bindWeather(scene,meshes,surface,detailed=false) {
     prior.call(this,renderer,activeScene,camera,...rest);
     if(!uniforms.rain.value) return;
     projectLamps(camera);
+    const quality=scene.userData.quality;
+    const level=quality?.level??0;
+    const width=city?(level>=3?512:level>=2?768:1024):512;
     if(!target) {
-      target=new THREE.WebGLRenderTarget(city?1024:512,city?576:288,{
+      target=new THREE.WebGLRenderTarget(width,width*9/16,{
         generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter,
       });
       uniforms.reflection.value=target.texture;
@@ -212,7 +215,11 @@ export function bindWeather(scene,meshes,surface,detailed=false) {
     uniforms.rippleTime.value=time*.001;
     const previous=renderer.getRenderTarget();
     if(city&&previous&&!previous.isCityView)return;
-    if(previousUpdate>-Infinity&&((previous&&!previous.isCityView)||time-previousUpdate<period))return;
+    if(previousUpdate>-Infinity&&previous&&!previous.isCityView)return;
+    const interval=level>=3?66:level?48:period;
+    if(target.width===width&&time-previousUpdate<interval+(quality?.secondary?17:0))return;
+    if(quality)quality.secondary=true;
+    if(target.width!==width)target.setSize(width,width*9/16);
     previousUpdate=time;
     // Reflect the camera axes and origin through the road tangent under
     // the car, then flip the up vector for a right-handed basis.

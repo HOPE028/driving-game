@@ -1,0 +1,144 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {FramePacing,automaticSize,gpuMeter} from '../pacing.js'
+
+function windowAt(p,ms,{gpu=10,boost=false,auto=true}={}){
+  while(!p.record(ms,auto,gpu,boost)){}
+}
+
+test('one long interruption is reported without causing a second hitch from resizing',()=>{
+  const p=new FramePacing()
+  for(let i=0;i<5;i++){
+    p.record(275,true)
+    windowAt(p,1000/60)
+    assert.equal(p.worst,275)
+    assert.equal(p.level,0)
+    assert.ok(p.fps<50)
+  }
+  for(const count of [0,1,10]){
+    p.reset()
+    for(let i=0;i<count;i++)p.record(16,true)
+    assert.ok(p.record(3640,true))
+    assert.equal(p.worst,3640)
+    assert.equal(p.changed,false)
+  }
+})
+
+test('persistent multi-second frames still trigger recovery',()=>{
+  const p=new FramePacing()
+  p.record(1200,true)
+  assert.equal(p.level,0)
+  p.record(1200,true)
+  assert.equal(p.level,1)
+})
+
+test('rolling slowdown, cooldown and gradual recovery keep the scene stable',()=>{
+  const p=new FramePacing()
+  for(const expected of [0,1,1,1,2]){
+    windowAt(p,20)
+    assert.equal(p.level,expected)
+  }
+  p.reset()
+  for(const expected of [1,2,3,4,4]){
+    windowAt(p,50)
+    assert.equal(p.level,expected)
+  }
+  for(let i=0;i<7;i++)windowAt(p,16)
+  assert.equal(p.level,4)
+  windowAt(p,16)
+  assert.equal(p.level,3)
+  p.pause()
+  assert.equal(p.level,3)
+  for(let i=0;i<10;i++)windowAt(p,40,{auto:false})
+  assert.equal(p.level,3)
+})
+
+test('only unsuccessful upgrades incur a longer recovery delay',()=>{
+  const p=new FramePacing()
+  windowAt(p,40)
+  for(let i=0;i<8;i++)windowAt(p,16)
+  assert.equal(p.level,0)
+  windowAt(p,40)
+  for(let i=0;i<29;i++)windowAt(p,16)
+  assert.equal(p.level,1)
+  windowAt(p,16)
+  assert.equal(p.level,0)
+})
+
+test('high refresh rates are uncapped and extra pixels require GPU headroom',()=>{
+  for(const hz of [60,90,120,144]){
+    const p=new FramePacing()
+    for(let i=0;i<9;i++)windowAt(p,1000/hz,{boost:true,gpu:0})
+    assert.equal(p.fps,hz)
+    assert.equal(p.boost,false)
+    windowAt(p,1000/hz,{boost:true,gpu:6})
+    assert.equal(p.boost,true)
+    windowAt(p,45)
+    assert.equal(p.boost,false)
+    assert.equal(p.level,0)
+  }
+})
+
+test('scale only the 3D scene, preserve aspect and respect texture limits',()=>{
+  for(const [i,w] of [1920,1920,1728,1600,1280].entries()){
+    const size=automaticSize(1920,1080,1,4096,false,i,false)
+    assert.equal(size.width,w)
+    assert.equal(size.height,w*9/16)
+    assert.equal(size.outputWidth,1920)
+    assert.equal(size.outputHeight,1080)
+  }
+  for(const [w,h] of [[5120,1080],[720,1440],[1280,720]]){
+    const q=automaticSize(w,h,2,2048,false,0,true)
+    assert.ok(Math.max(q.width,q.height)<=2048)
+    assert.ok(Math.abs(q.width/q.height-w/h)<.01)
+    assert.ok(q.width<=q.outputWidth&&q.height<=q.outputHeight)
+  }
+  assert.equal(automaticSize(1920,1080,1,4096,true,0,false).width,1600)
+})
+
+test('a GPU without timing queries stays usable',()=>{
+  const timer=gpuMeter({getExtension:()=>null})
+  timer.begin()
+  timer.end()
+  assert.equal(timer.read(),0)
+  timer.clear()
+})
+
+test('GPU timer skips active profilers and discards disjoint or paused samples',()=>{
+  let external=true,available=false,disjoint=false,live=0,reads=0
+  const gl={
+    QUERY_RESULT_AVAILABLE:1,QUERY_RESULT:2,
+    getExtension:()=>({}),getParameter:()=>disjoint,getQuery:()=>external,
+    createQuery(){live++;return {}},
+    beginQuery(){assert.ok(!external)},endQuery(){},
+    deleteQuery(){live--},
+    getQueryParameter(q,key){
+      if(key===1)return available
+      assert.ok(available)
+      reads++
+      return 7000000
+    }
+  }
+  const timer=gpuMeter(gl)
+  function sample(){
+    for(let i=0;i<13;i++){timer.begin();timer.end()}
+  }
+  sample()
+  assert.equal(live,0)
+  external=false
+  for(let i=0;i<8;i++)sample()
+  assert.equal(live,3)
+  assert.equal(reads,0)
+  available=true
+  sample()
+  assert.equal(timer.read(),7)
+  assert.equal(reads,3)
+  disjoint=true
+  sample()
+  assert.equal(timer.read(),0)
+  assert.equal(live,0)
+  disjoint=false
+  sample()
+  timer.clear()
+  assert.equal(live,0)
+})

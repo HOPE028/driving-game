@@ -91,12 +91,13 @@ export function driveSummary(samples){
   const longest=samples.reduce((a,b)=>a.worst>b.worst?a:b)
   const network=samples.at(-1).network
   const rate=count=>+(count/seconds).toFixed(2)
-  return {seconds,frames,fps:+(frames/seconds).toFixed(2),stalls,
+  return {seconds,frames,fps:+(frames/seconds).toFixed(2),stalls,...samples.at(-1).overall,
     windows:samples.length,windowsBelow59:samples.filter(r=>r.fps<59).length,
     ...(network&&{motionHz:{sent:rate(network.sent),received:Object.values(network.received).map(rate),
       delivered:network.peers.map(peer=>rate(peer.received))}}),
     ...(network?.intervals&&{motionGaps:motionReport(samples,network)}),
     percentOver30ms:+(100*stalls/frames).toFixed(3),
+    percentOver50ms:+(100*samples.reduce((n,r)=>n+(r.over50??0),0)/frames).toFixed(3),
     slowestWindow:{end:slowest.s,fps:slowest.fps},
     worst:longest.worst,worstAt:longest.worstAt}
 }
@@ -140,7 +141,7 @@ export function stableGeometry(first,last){
   return last.geometries-first.geometries<=prints+2||last.created-first.created===prints
 }
 
-export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',rain=false,ai=false,room,windows=12,seconds=30,offline=false,gpu=false,output,resolution}={}){
+export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',rain=false,ai=false,room,windows=12,seconds=30,offline=false,gpu=false,automatic=false,output,resolution}={}){
   const drift=trackId==='drift'
   assert.ok(!drift||!ai,'Drift is a solo mode')
   const ready=()=>page.waitForSelector('#drive',{timeout:60000})
@@ -165,7 +166,7 @@ export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',ra
     await page.fill('#aiLaps','99')
   }
   const client=await page.context().newCDPSession(page)
-  await page.evaluate(async({gpu,multiplayer})=>{
+  await page.evaluate(async({gpu,multiplayer,automatic})=>{
     const {Driving}=await import('./driving.js')
     const {BufferGeometry}=await import('three')
     const {controls,stageDriver}=await import('./tests/lap-driver.js')
@@ -174,6 +175,7 @@ export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',ra
     const {step,render}=Driving.prototype,canvas=document.querySelector('#view')
     let first,start,prevTime,triangles=0,calls=0,info,scene,lap
     let width,height,economy,layout,detail,graphics,rivalDetail
+    let tiers=[0,0,0,0,0],lastLevel,transitions=0,internal
     let changed=0,ghost=0,distance=0,damage=0,invalid=false
     let worst=0,worstAt,donuts,replayClips=0,recorded
     let lobby,gridStart
@@ -181,6 +183,9 @@ export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',ra
     let views=0,full=0,shell=0,silhouette=0,inView=0
     let worstAge=0,beyond100=0,beyond300=0
     const frameTimes=[],workTimes=[],laps=[]
+    // Aggregate individual intervals, never average window percentiles.
+    // Bin in tenths of a millisecond with one overflow bin at 1 second.
+    const histogram=new Uint32Array(10001)
     // Three assigns consecutive geometry IDs. Count constructions between
     // samples independently of first uploads, excluding these empty probes.
     // A slightly different racing line can reveal an already built crowd
@@ -274,6 +279,24 @@ export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',ra
         stalls:frameTimes.filter(dt=>dt>30).length,width,height,economy,changed,ghost,
         triangles:Math.round(triangles/frames),calls:Math.round(calls/frames),
         layout,detail,graphics,rivalDetail,prints,created,programs:info.programs.length,...info.memory}
+      stats.over50=frameTimes.filter(dt=>dt>50).length
+      for(const ms of frameTimes)histogram[Math.min(10000,Math.round(ms*10))]++
+      if(last){
+        const total=histogram.reduce((n,x)=>n+x)
+        function quantile(p){
+          let remaining=Math.ceil(total*p)
+          for(let i=0;i<histogram.length;i++){
+            remaining-=histogram[i]
+            if(remaining<=0)return i/10
+          }
+        }
+        stats.overall={p95:quantile(.95),p99:quantile(.99)}
+      }
+      if(automatic){
+        Object.assign(stats,{tiers,internal,transitions})
+        tiers=[0,0,0,0,0]
+        transitions=0
+      }
       if(donuts!==undefined)Object.assign(stats,{donuts,replayClips,recorded})
       if(lobby){
         if(!views)throw Error('Missing multiplayer camera samples')
@@ -382,12 +405,20 @@ export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',ra
         triangles+=info.render.triangles
         if(this.ghost.group.visible)ghost++
       }
-      if(canvas.width!==width||canvas.height!==height||world.economy!==economy||
+      if(automatic){
+        const q=world.scene.userData.quality
+        if(!q||q.level<0||q.level>4||q.width>width||q.height>height)throw Error('Invalid automatic quality')
+        if(lastLevel!==undefined&&lastLevel!==q.level)transitions++
+        lastLevel=q.level
+        if(prevTime!==undefined)tiers[q.level]++
+        internal=q
+      }
+      if(canvas.width!==width||canvas.height!==height||!automatic&&world.economy!==economy||
         world.track.id!==layout||world.track.mapDetail!==detail||
         this.graphics!==graphics||this.rivalDetail!==rivalDetail)changed++
       prevTime=now
       info.reset()
-      if(timer&&counter++%31===0)beginTimer()
+      if(timer&&counter++%31===0&&!gl.getQuery(timer.TIME_ELAPSED_EXT,gl.CURRENT_QUERY))beginTimer()
       const ticks=t.approachTicks??t.ticks
       step.call(this,dt,input)
       if(t.drift){
@@ -400,7 +431,7 @@ export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',ra
       damage=c.damage
       invalid=t.hadInvalidLap||t.invalid
     }
-  },{gpu,multiplayer:!!room})
+  },{gpu,multiplayer:!!room,automatic})
   const samples=[]
   const report=row=>console.log(JSON.stringify(room?.seat===undefined?row:{...row,seat:room.seat}))
   // Also time a low-frequency timer outside Chrome. A large delay here
@@ -433,6 +464,7 @@ export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',ra
       const row={...stats,timerLagMs,heapMiB:+(heap.usedSize/1048576).toFixed(1),
         buffersMiB:+(heap.backingStorageSize/1048576).toFixed(1),nodes,jsEventListeners,requests}
       report(row)
+      if(automatic)assert.ok(row.layout===trackId&&row.detail===mapDetail&&row.graphics==='max'&&row.rivalDetail==='quality')
       if(resolution){
         const {width,height}=resolution
         assert.ok(row.width===width&&row.height===height&&!row.economy&&!row.changed&&

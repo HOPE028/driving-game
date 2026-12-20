@@ -28,6 +28,13 @@ function streetProbe(scene,meshes,trees){
         streets.add(sky)
       }
       const distance=previous.distanceToSquared(position)
+      const q=scene.userData.quality
+      // Refresh a rolling face on its own frame. Always capture all sides
+      // after a teleport, first placement or change of weather.
+      if(q&&distance<=144&&wet===rain){
+        if(q.secondary||q.frame%(q.level>=3?4:2)!==0)return
+        if(q.level>0)full=false
+      }
       if(distance<(full?.07:1.4)**2&&wet===rain)return
       // In the 256 px paint probe a far canopy is subpixel. Keep near
       // foliage behind the car even when hidden in the forward camera.
@@ -35,6 +42,7 @@ function streetProbe(scene,meshes,trees){
         const {center,radius}=tree.boundingSphere
         tree.visible=center.distanceToSquared(position)<(93+radius)**2
       }
+      if(q)q.secondary=true
       streets.fog=scene.fog
       cube.position.copy(position)
       cube.position.y+=.96
@@ -88,6 +96,9 @@ function vehicleShadow(axis){
   const light=new T.OrthographicCamera(-4,4,4,-4,.1,16)
   const casters=new T.Scene(),matte=new T.MeshBasicMaterial({colorWrite:false,side:T.DoubleSide})
   const center=new T.Vector3()
+  const localProjection=new T.Matrix4(),inverse=new T.Matrix4()
+  const orientation=new T.Quaternion(),position=new T.Vector3()
+  let captured=-Infinity
   return {
     uniforms:{carProjection:{value:projection},carDepth:{value:depth}},
     add(mesh){
@@ -98,21 +109,35 @@ function vehicleShadow(axis){
       object.frustumCulled=false
       casters.add(object)
     },
-    update(renderer,root){
+    update(renderer,root,quality){
       root.updateMatrixWorld(true)
+      // In a straight line the same shadow travels with the body. Keep
+      // the projection attached in car space between depth passes. Limit
+      // reuse for moving wheels and immediately redraw turns and resets.
+      const now=performance.now()
+      if(quality?.level>=1&&now-captured<(quality.level>=3?60:34)&&
+          position.distanceToSquared(root.position)<36&&
+          Math.abs(orientation.dot(root.quaternion))>.99997){
+        projection.multiplyMatrices(localProjection,inverse.copy(root.matrixWorld).invert())
+        return
+      }
+      captured=now
+      position.copy(root.position)
+      orientation.copy(root.quaternion)
       center.copy(root.position)
       center.y+=.76
       light.position.copy(center).addScaledVector(axis,8)
       light.lookAt(center)
       light.updateMatrixWorld()
       projection.multiplyMatrices(light.projectionMatrix,light.matrixWorldInverse)
+      localProjection.multiplyMatrices(projection,root.matrixWorld)
       const saved=renderer.getRenderTarget()
       try{
         renderer.setRenderTarget(target)
         renderer.render(casters,light)
       }finally{renderer.setRenderTarget(saved)}
     },
-    clear(){casters.clear()},
+    clear(){casters.clear();captured=-Infinity},
     dispose(){target.dispose();matte.dispose()}
   }
 }
@@ -414,7 +439,7 @@ export function carLighting(scene,b,meshes,trees,sun,sunShader,reflected){
         const {center,radius}=tree.boundingSphere
         tree.visible=center.distanceToSquared(view.root.position)<(168+radius)**2
       }
-      shadow.update(renderer,view.root)
+      shadow.update(renderer,view.root,scene.userData.quality)
       probe.update(renderer,view.root.position,wet,graphics==='max')
     },
     park,

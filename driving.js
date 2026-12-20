@@ -1,3 +1,4 @@
+import {sceneScaler} from './scene-scale.js'
 import {sunShadow} from './vehicle-shadow.js'
 import {rearView} from './optics.js'
 import * as T from 'three'
@@ -22,7 +23,7 @@ export function createWorld(renderer,trackId='tsukuba',map=null){
   const camera=new T.PerspectiveCamera(57,innerWidth/innerHeight,.12,sightline(map))
   const track=createCircuit(scene,trackId,map),weather=atmosphere(scene,trackId,track.streets?.sky),tires=tireEffects(scene)
   const rear=rearView()
-  return {renderer,scene,camera,track,weather,tires,rear}
+  return {renderer,scene,camera,track,weather,tires,rear,scaler:sceneScaler()}
 }
 
 // Cluster exterior vertices once in car space for personal best ghosts
@@ -183,6 +184,11 @@ export class Driving {
     view.pose(car,ride,track)
     if(car.wetness)track.setRearLights(car.x,car.z,car.yaw,car.braking,car.suspension.road,car.spec.openWheel)
     this.shadow.pose(car,car.suspension,track)
+    const quality=world.scene.userData.quality
+    if(quality){
+      quality.frame=(quality.frame??0)+1
+      quality.secondary=false
+    }
     track.economy(world.economy)
     track.gravelBed?.update(car,dt,this.graphics,world.economy,car===this.pose.car)
     const station=car.suspension.road?.s??0
@@ -215,6 +221,8 @@ export class Driving {
     if(skip)lenses.cover.visible=lenses.tail.visible=false
     try{
       if(city&&this.graphics==='max'&&!renderer.getRenderTarget())city.render(renderer,camera,this.world.weather.scatter)
+      else if(scene.userData.quality&&!renderer.getRenderTarget())
+        this.world.scaler.draw(renderer,scene,camera,this.world.weather.scatter,scene.userData.quality)
       else renderer.render(scene,camera)
     }finally{
       if(skip)lenses.cover.visible=lenses.tail.visible=true

@@ -126,6 +126,8 @@ export class PhoneInput {
     if (!Number.isSafeInteger(n) || n <= this.last || !Number.isFinite(t) || !Number.isFinite(a)) return false
     this.last = n
     const age = this.clock.age(t, now)
+    // Never let a rejected sample change the next steering prediction.
+    if (age > late) return false
     if (this.clock.ready) this.delay = this.delay === null ? age : this.delay + (age - this.delay) * .1
     // How fast the wheel is turning, in degrees per millisecond. Smooth it,
     // as two close readings from a sensor differ mostly by noise.
@@ -133,8 +135,6 @@ export class PhoneInput {
     if (dt > 0 && dt < 120) this.rate += ((a - before.a) / dt - this.rate) * (1 - Math.exp(-dt / 25))
     else if (dt) this.rate = 0
     this.stamp = t
-    // A reading can wait behind a stall. Too old is as good as missing.
-    if (age > late) return false
     this.packet = { a, s: s === 1 || s === -1 ? s : 0, g: pressed(packet.g), b: pressed(packet.b), h: pressed(packet.h), l: pressed(packet.l) }
     this.arrived = now
     return true

@@ -1,6 +1,6 @@
 # Velocity
 
-[Play in a WebGL 2 browser](https://hope028.github.io/driving-game/?v=frames4). Choose a Nissan GT-R NISMO, Ferrari LaFerrari, Lamborghini Countach LPI 800-4, Lamborghini Aventador SVJ, Porsche 911 GT3 RS, Nissan Silvia S13 Drift, Subaru Impreza WRX STI, Ford F-150 Raptor SuperCab or 2022 Formula 1 car. Race your ghost, six AI drivers or up to two friends on five paved circuits and two loose-surface stages, or practice drifting at Kirisame Hills.
+[Play in a WebGL 2 browser](https://hope028.github.io/driving-game/?v=smooth1). Choose a Nissan GT-R NISMO, Ferrari LaFerrari, Lamborghini Countach LPI 800-4, Lamborghini Aventador SVJ, Porsche 911 GT3 RS, Nissan Silvia S13 Drift, Subaru Impreza WRX STI, Ford F-150 Raptor SuperCab or 2022 Formula 1 car. Race your ghost, six AI drivers or up to two friends on five paved circuits and two loose-surface stages, or practice drifting at Kirisame Hills.
 
 ## License
 
@@ -41,7 +41,7 @@ Max Max Max also sets **Graphics** to **Max Max Max** and **Rival car detail** t
 | Kelo Forest | Snow-covered firs, chimney smoke, lookout towers and a jetty on a frozen lake. |
 | Kirisame Hills | Lanterns, market stalls, pagodas and falling maple leaves around the drift loop. |
 
-With map detail and graphics both on Max, the game renders above native resolution on standard displays and uses up to 2.5× pixel density on high-density screens. The total is capped at 3840 × 2160 pixels and the device texture limit. This takes more GPU memory. With **Dynamic resolution** enabled, a sustained frame-rate drop can reduce the internal resolution. Turn on the frame-rate counter in Display to see the actual drawing size.
+Every Max venue uses Monaco’s lighting, vehicle reflections and camera effects. **Automatic performance** is on by default. It keeps the selected scenery and rival detail as it adjusts the 3D rendering budget. Turn it off in **Driving settings → Display** to restore the previous fixed settings.
 
 For a wet-weather comparison, start an AI race on [Monaco](CREDITS.md#monaco-textures). Watch each car's spray clear in the tunnel and the field's reflections return in the puddles at the exit. Listen for the stands as you pass the pits and the engine echo under the hotel. Adjust the crowd with the rain and wind slider and the tunnel echo with the engine slider.
 
@@ -197,9 +197,11 @@ The vehicle integrates at 120 Hz. At 100 km/h it covers 27.78 m per second. With
 
 The GT-R uses 600 hp and 652 Nm. The 315 km/h limit, temperature curves, aero loads, collision response and assist tuning are estimates. Eifelring, Red Mesa, Kelo Forest and Kirisame Hills use the road grade and vertical curvature in the driving model. Damage reduces power and grip. The player’s car shows localized dents, creases and paint scrapes. The direction and strength of a blow determine which surfaces move and by how much. This is a visual approximation. Ghosts and rivals keep their original shared or simplified bodywork. Replays show the current condition of your car throughout the recording. Web Audio generates each engine’s exhaust rhythm, intake roar, turbo pressure release, gear changes, tire noise and impacts. Hits pan toward the struck side, with a sharper sound at the nose and a deeper thud at the rear. Hard impacts briefly lower the engine mix. Cars, concrete, guardrails and padded barriers sound different, and sliding along them adds a scrape. Tire scrub builds under cornering load before the higher squeal of a slide. The cockpit dampens high frequencies and brings out cabin resonance. This is a game simulation, with no claim of telemetry or manufacturer validation.
 
-Rendering targets 60 FPS. In **Driving settings → Display**, **Show frame rate** displays FPS and the internal drawing resolution. **Standard** (previously Adaptive) and **Max Max Max** use up to 2.17 megapixels, except when both map detail and graphics are on Max. Those scenes can render up to 4K. **Performance** uses up to 1.44 megapixels (1600 × 900 at 16:9) and refreshes reflections less often. Each preset still accounts for screen size and device pixel ratio.
+**Automatic performance** targets 60 FPS and allows faster displays to run above 60. It starts with up to 1920 × 1080 scene pixels (1600 × 900 for Performance graphics). With sustained headroom and GPU timing support, high-density displays can reach 2560 × 1440. The visible canvas and HUD keep their size as the internal image changes. The browser saves the switch separately from the graphics preset.
 
-**Dynamic resolution** is off by default, including for existing saves. Your chosen resolution and effects stay fixed during slow frames. On a slower device, you can enable it to let the game reduce resolution, refresh reflections less frequently and ease back on some effects under load. It restores them gradually as the frame rate recovers.
+Under sustained load, the game first spaces out mirror and reflection updates. It can then lower the scene resolution, ambient occlusion samples and reflection detail. A single long interruption still counts in the frame statistics. Recovery takes at least eight healthy seconds per step. Turning the switch off restores fixed graphics, including Max supersampling up to 3840 × 2160 when both Max settings are selected.
+
+**Show frame rate** displays FPS and internal scene dimensions. **Performance diagnostics** adds the recent 95th-percentile frame times, worst interval, average frame work and GPU time in milliseconds, draw calls, triangles and outgoing multiplayer motion rate. A dash means no GPU sample was available. If the browser loses its graphics context, the game reopens in the garage on recovery. An unfinished race cannot resume.
 
 The renderer shares matching scenery vertices and skips sections outside each camera's view, including in the rear and wet-road reflections. Smoke and skid buffers have fixed limits. Physics runs at 120 Hz with a 250 ms catch-up cap after a stall. The renderer interpolates the car, camera and ghost between ticks, adding up to 8.33 ms of visual delay without changing lap timing.
 
@@ -256,6 +258,8 @@ With Chrome installed and `playwright` available to Node, run [the WebGL checks]
 
 ```sh
 node tests/webgl.mjs --check
+node tests/webgl.mjs --track monaco --minutes 30 --rain --cockpit --opponents 1,4 --gpu --auto
+node tests/webgl.mjs --track monza --minutes 15 --rain --cockpit --opponents 1,4 --gpu --auto
 node tests/webgl.mjs --track mesa --minutes 15 --line
 node tests/webgl.mjs --track monza --minutes 15 --cockpit --rain --car 2
 node tests/webgl.mjs --track bahrain --minutes 15 --ai
@@ -280,13 +284,13 @@ By default one client renders and the peers only exchange motion. Add `--render-
 
 The default transport uses a local LAN server. Use `--transport direct` for WebRTC, `--transport relay` for encrypted fallback or `--transport mixed` for one of each with two opponents. Signaling and relay delivery stay on the test machine.
 
-The [timed drives](tests/endurance.mjs) use a 1920 × 1080 viewport, maximum graphics and Quality rivals. All courses default to the Max scene at 2880 × 1620 in this test. Use `--map-detail performance` to test the lighter scene at 1920 × 1080 with the same graphics and rival settings. The test logs frame times, stalls and resource counts every 30 seconds. It compares early and late windows and fails on unexpected quality changes or a sustained slowdown. A per-lap report highlights 200-metre sections that repeatedly run below 59 FPS. Drift keeps spinning on the pad to exercise smoke, skid buffers and the 15-minute replay rollover. See [playtest results](PLAYTEST.md) for measurements and limitations.
+The [timed drives](tests/endurance.mjs) use a 1920 × 1080 viewport, maximum graphics and Quality rivals. Timed tests use fixed Max at 2880 × 1620 unless you pass `--auto` to exercise the game’s default automatic mode. Automatic runs record the internal size, frames per quality level and transitions. They check that the presentation size, selected graphics, scenery and rival detail stay fixed. Use `--map-detail performance` to test the lighter scene at 1920 × 1080 with the same graphics and rival settings. The test logs frame times, stalls and resource counts every 30 seconds. It compares early and late windows and fails on unexpected quality changes or a sustained slowdown. A per-lap report highlights 200-metre sections that repeatedly run below 59 FPS. Drift keeps spinning on the pad to exercise smoke, skid buffers and the 15-minute replay rollover. See [playtest results](PLAYTEST.md) for measurements and limitations.
 
-Use `--viewport WIDTHxHEIGHT` for the browser size in CSS pixels and `--dpr` for device pixel ratio. The default viewport with `--dpr 2` runs Max at 3840 × 2160. Use `--viewport 1280x720 --dpr 1.5` on both maps to hold the drawing buffer at 1920 × 1080 and the HUD at the same size. The test checks the drawing size throughout each run.
+Use `--viewport WIDTHxHEIGHT` for the browser size in CSS pixels and `--dpr` for device pixel ratio. The default viewport with `--dpr 2` runs fixed Max at 3840 × 2160. Use `--viewport 1280x720 --dpr 1.5` on both maps to hold the drawing buffer at 1920 × 1080 and the HUD at the same size. The test checks the drawing size throughout each run.
 
 After four complete laps, `matchedSections` compares the same stretches of road on early and late laps. It reports the median change in FPS and frame processing time across those sections, plus how many lost over 5% of their FPS. This helps distinguish a slow corner from a slowdown that spreads across the lap.
 
-The summary counts 30-second windows below 59 FPS even on a steady drive. Add `--min-fps 59` to fail if any window falls below that rate.
+The summary reports whole-drive p95 and p99 in milliseconds (0.1 ms bins up to one second), the longest interval, the percentage of frames over 30 and 50 ms, and 30-second windows below 59 FPS. Add `--min-fps 59` to fail if any window falls below that rate.
 
 Multiplayer runs report `motionHz` for updates sent, received from each opponent and delivered to each peer. Compare `network.intervals` at the measured driver with `network.peers[].intervals` at the corresponding seat. Look at the 95th percentile, the longest gap and the count over 100 ms. A connection can average 20 updates a second and still deliver several close together after a pause. These intervals include browser scheduling. They measure the spacing of updates on one clock, so they cannot tell you how long a packet spent in transit.
 

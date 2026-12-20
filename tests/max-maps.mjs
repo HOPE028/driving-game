@@ -78,7 +78,7 @@ async function inspect(page,{id,name}){
     return {id:track.id,length:track.length,detail:track.mapDetail,live,images,
       flat:['Tree line','Frosted spruce','Desert scrub'].some(n=>!!scene.getObjectByName(n)),
       trees,branches,crowds,walkers,clearance,invalid,gl:gl.getError(),lost:gl.isContextLost(),
-      supersampled:renderer.domElement.width>innerWidth,textures:renderer.info.memory.textures}
+      fullSize:renderer.domElement.width>=innerWidth&&!!track.streets.camera&&!!scene.userData.sunAtlas,textures:renderer.info.memory.textures}
   },name)
   assert.equal(state.id,id)
   assert.equal(state.detail,'max')
@@ -86,7 +86,7 @@ async function inspect(page,{id,name}){
   assert.ok(state.live&&!state.flat&&state.trees>0&&state.branches>0,name+' scenery')
   assert.ok(state.crowds>0&&state.walkers>0&&state.clearance>.5,name+' pedestrians '+state.clearance)
   assert.equal(state.invalid,0,name+' geometry')
-  assert.ok(!state.lost&&!state.gl&&state.supersampled,name+' graphics')
+  assert.ok(!state.lost&&!state.gl&&state.fullSize,name+' graphics')
   for(const file of Object.values(sources(id))){
     assert.ok(state.images.some(path=>path.endsWith('/textures/'+file)),name+' · '+file)
   }

@@ -15,7 +15,7 @@ import {sunGlintsTest} from './sun-glints.mjs'
 import {lampTest} from './sti-lamps.mjs'
 
 const {values}=parseArgs({options:{
-  check:{type:'boolean'},track:{type:'string',default:'tsukuba'},minutes:{type:'string',default:'6'},
+  check:{type:'boolean'},auto:{type:'boolean'},track:{type:'string',default:'tsukuba'},minutes:{type:'string',default:'6'},
   car:{type:'string',default:'0'},cockpit:{type:'boolean'},line:{type:'boolean'},
   rain:{type:'boolean'},ai:{type:'boolean'},gpu:{type:'boolean'},'map-detail':{type:'string'},
   opponents:{type:'string'},gaps:{type:'string'},guest:{type:'boolean'},contact:{type:'boolean'},
@@ -78,7 +78,7 @@ async function run(test,settings={},driver=room){
     localStorage.setItem('velocity.analytics','decline')
     if(!localStorage.getItem('apex.prefs.2'))localStorage.setItem('apex.prefs.2',JSON.stringify(prefs))
     document.addEventListener('webglcontextlost',()=>console.error('WebGL context lost'),true)
-  },{frameRate:true,graphics:'max',drivingLine:!!values.line,
+  },{automaticPerformance:!values.check&&!!values.auto,frameRate:true,graphics:'max',drivingLine:!!values.line,
     rivalDetail:'quality',camera:values.cockpit?'cockpit':'chase',...settings})
   await page.goto(site)
   const result=await test(page)
@@ -98,9 +98,9 @@ try{
     console.log('STI cockpit and hood views matched with physical lens refraction.')
     await run(sunGlintsTest)
     console.log('Sun reflections matched the full-screen pass.')
-    await run(resolutionTest)
-    await run(resolutionTest,{track:'monaco',mapDetail:'max'})
-    console.log('Fixed and dynamic resolution checks passed.')
+    await run(resolutionTest,{automaticPerformance:undefined,dynamicResolution:false})
+    await run(resolutionTest,{track:'monaco',mapDetail:'max',rain:true,camera:'cockpit',automaticPerformance:undefined,dynamicResolution:true})
+    console.log('Automatic and fixed presentation checks passed.')
     // On Performance the STI lens sees the GT-R in a second colour
     // space. Both start as silhouettes and pull away after the lights.
     room=await localRace(browser,{trackId:'tsukuba',opponents:['sti','r35']})
@@ -141,9 +141,9 @@ try{
         ?Math.min(Math.sqrt(3840*2160/area),limit/Math.max(cssWidth,cssHeight),Math.max(1.5,Math.min(dpr,2.5)))
         :Math.min(dpr,1.8,Math.sqrt(2170000/area))
       const width=Math.round(cssWidth*ratio),height=Math.round(cssHeight*ratio)
-      console.log('Driving at',width,'×',height,'with maximum detail',CARS[car].id,values)
+      console.log(values.auto?'Automatic performance':'Fixed '+width+' × '+height,CARS[car].id,values)
       return endurance(page,{trackId,mapDetail,car,rain,ai,windows,room:driver,
-        offline:!driver,gpu:values.gpu,resolution:{width,height}})
+        offline:!driver,gpu:values.gpu,automatic:values.auto,resolution:values.auto?undefined:{width,height}})
     }
     const results=await Promise.all(drivers.map((driver,i)=>run(page=>drive(page,driver,cars[i]),{},driver)))
     const slowest=Math.min(...results.flatMap(samples=>samples.map(row=>row.fps)))

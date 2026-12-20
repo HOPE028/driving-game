@@ -11,6 +11,7 @@ import {WheelCard} from './wheel-card.js'
 import {PhoneMenu} from './phone-menu.js'
 import {packCar} from './wheel-protocol.js'
 import {lockRange} from './wheel-tilt.js'
+import {FramePacing,automaticSize,gpuMeter,levels} from './pacing.js'
 import {maxResolution,setMapDetail} from './graphics.js'
 import {loadVehicle,finishes,contactShadow} from './vehicle-view.js'
 import {downloadModel} from './model-loading.js'
@@ -52,7 +53,10 @@ prefs.damageEnabled=prefs.damageEnabled!==false
 prefs.drivingLine=prefs.drivingLine===true
 prefs.phoneFeel=prefs.phoneFeel!==false
 prefs.carplayEnabled=prefs.carplayEnabled!==false
-prefs.dynamicResolution=prefs.dynamicResolution===true
+// The old toggle only scaled extra Max samples. Keep all manual presets.
+prefs.automaticPerformance=prefs.automaticPerformance!==false
+delete prefs.dynamicResolution
+prefs.diagnostics=prefs.diagnostics===true
 if(!trackInfo(prefs.track))prefs.track='tsukuba'
 const cameras=Array.from(el('camera').options,option=>option.value)
 if(!cameras.includes(prefs.camera))prefs.camera='chase'
@@ -65,10 +69,11 @@ if(prefs.mapDetail!=='max')prefs.mapDetail='performance'
 else if(!prefs.beforeMax)setMapDetail(prefs,'max')
 function save(){try{localStorage.setItem('apex.prefs.2',JSON.stringify(prefs))}catch{}}
 let renderer,studio,world,game,view,studioShadow,race,ai,drivingLine
-let dirty=true,mode='loading',panel='',last=0,scale=1,showUntil=0,driver
-let measureStart=0,frames=0,slow=0,stable=0,nextHud=0
-let resolutionFloor=.64,resizePending=false,fullDetail=false,longestFrame=0
-let nextTelemetry=0
+let dirty=true,mode='loading',panel='',last=0,showUntil=0,driver
+let nextHud=0,nextTelemetry=0,resizePending=false
+const pacing=new FramePacing()
+let gpu,gpuMs=0,frameStart=0,work=0,measured=0,lastSample=0
+const frameHistory=[]
 const held=new Set()
 const cameraControls=new CameraControls(canvas,el('rearButton'),el('lookAroundButton'))
 prefs.paints={r35:prefs.paint,laferrari:4,countach:1,aventador:5,gt3rs:1,s13:1,sti:0,raptor:2,f1:4,...prefs.paints}
@@ -162,21 +167,40 @@ function notify(message,seconds=1.6){
   notice.append(text)
   showUntil=performance.now()+seconds*1000
 }
+// Defer canvas changes until the new scene can be drawn in the same
+// callback. In particular, a paused settings dialog must keep its backdrop.
+function requestSize(){
+  resizePending=dirty=true
+}
 function resize(){
   resizePending=false
-  // Bound the pixel budget on Retina and 4K panels independently of CSS layout.
-  const economy=(mode==='drive'||mode==='replay')&&prefs.graphics==='performance'
-  fullDetail=(mode==='drive'||mode==='replay')&&world.track.mapDetail==='max'&&prefs.graphics==='max'
+  const active=mode==='drive'||mode==='replay'
+  const economy=active&&prefs.graphics==='performance'
+  const full=active&&world.track.mapDetail==='max'&&prefs.graphics==='max'
+  const limit=renderer.capabilities.maxTextureSize
   const budget=mode==='garage'?3500000:economy?1440000:2170000
-  const {ratio,floor}=fullDetail
-    ? maxResolution(innerWidth,innerHeight,devicePixelRatio,renderer.capabilities.maxTextureSize)
-    : {ratio:Math.min(devicePixelRatio,1.8,Math.sqrt(budget/(innerWidth*innerHeight))),floor:.64}
-  resolutionFloor=floor
-  scale=Math.max(floor,scale)
-  const w=Math.round(innerWidth*ratio*scale),h=Math.round(innerHeight*ratio*scale)
+  const ratio=full?maxResolution(innerWidth,innerHeight,devicePixelRatio,limit).ratio:
+    Math.min(devicePixelRatio,1.8,Math.sqrt(budget/(innerWidth*innerHeight)),limit/Math.max(innerWidth,innerHeight))
+  const auto=active&&prefs.automaticPerformance
+  const quality=auto?automaticSize(innerWidth,innerHeight,devicePixelRatio,limit,economy,pacing.level,pacing.boost):null
+  const w=quality?.outputWidth??Math.max(1,Math.round(innerWidth*ratio))
+  const h=quality?.outputHeight??Math.max(1,Math.round(innerHeight*ratio))
   if(w!==canvas.width||h!==canvas.height)renderer.setSize(w,h,false)
-  world.economy=economy||(!fullDetail&&scale<.9)
+  if(quality)quality.level=pacing.level
+  world.scene.userData.quality=quality
+  world.economy=economy||auto&&pacing.level>=3
+  if(!quality||full)world.scaler.release()
+  if(!full)world.track.streets?.camera?.release()
   dirty=true
+}
+function resetMeter(restart=false){
+  if(restart){
+    pacing.reset()
+    frameHistory.length=0
+    label('fps','')
+  }else pacing.pause()
+  gpu?.clear()
+  lastSample=measured=work=gpuMs=0
 }
 function setMode(next){
   hideDriftAdvice()
@@ -190,8 +214,12 @@ function setMode(next){
     view.releaseLenses(studio.scene)
   }
   mode=next;document.body.dataset.mode=mode
-  scale=1;stable=slow=frames=measureStart=0;nextTelemetry=nextHud=0
-  resize();syncAudio()
+  resetMeter(true)
+  lastMotionTime=0
+  nextTelemetry=nextHud=0
+  requestSize()
+  if(next==='loading')resize()
+  syncAudio()
 }
 function syncAudio(){
   // Keep the song going through lobby panels and car / track changes.
@@ -259,8 +287,9 @@ function applySettings(){
   label('lookAroundHelp',cameraControls.toggle
     ?'Press '+prefs.lookAround+' to look around. Press again to smoothly return to your driving view.'
     :'Hold '+prefs.lookAround+' to look around. Release to smoothly return to your driving view.')
-  for(const key of ['audio','abs','tc','steeringAssist','drivingLine','damageEnabled','ghost','showPace','frameRate','carplayEnabled','phoneFeel','dynamicResolution'])el(key).checked=prefs[key]
-  el('fps').hidden=!prefs.frameRate
+  for(const key of ['audio','abs','tc','steeringAssist','drivingLine','damageEnabled','ghost','showPace','frameRate','carplayEnabled','phoneFeel','automaticPerformance','diagnostics'])el(key).checked=prefs[key]
+  el('fps').hidden=!prefs.frameRate&&!prefs.diagnostics
+  el('fps').classList.toggle('expanded',prefs.diagnostics)
   carplay.setEnabled(prefs.carplayEnabled)
   el('carplayButton').hidden=!prefs.carplayEnabled
   if(!prefs.carplayEnabled){
@@ -414,6 +443,12 @@ function prepareDrive(rain,rival,other){
   // Warm the road and smoke programs under the loading screen. Switching
   // from the material preview should not hitch the first use of Space.
   renderer.toneMapping=T.NoToneMapping
+  // Compile the same output colour space used for the driving view.
+  if(prefs.automaticPerformance){
+    world.scene.userData.quality=automaticSize(innerWidth,innerHeight,devicePixelRatio,
+      renderer.capabilities.maxTextureSize,prefs.graphics==='performance',0,false)
+    world.scene.userData.quality.level=0
+  }else world.scene.userData.quality=null
   game.start({...prefs,rain},{warmup:true})
   game.step(0,{})
   world.tires.prepare()
@@ -452,6 +487,8 @@ function showCar(){
   // The showroom draws straight to the canvas. Release full-size multisample
   // buffers while keeping the track's shaders and lighting warm.
   world.track.streets?.camera?.release()
+  world.scaler.release()
+  world.scene.userData.quality=null
   // Max uses the street probe for lamps. A car carried over from a
   // Performance circuit may still own lens buffers for both scenes.
   if(world.track.mapDetail==='max')view.releaseLenses()
@@ -536,6 +573,7 @@ function exitReplay(){
   }else{
     openPanel(returnTo.panel,returnTo.condition)
     setMode('drive')
+    resize()
     game.renderScene()
   }
   last=0
@@ -926,9 +964,9 @@ function inputs(){
       syncDrivingLine()
       return
     }
-    if(b.id==='graphics'||b.id==='dynamicResolution'){
-      scale=1;stable=slow=frames=measureStart=0
-      resize()
+    if(b.id==='graphics'||b.id==='automaticPerformance'){
+      resetMeter(true)
+      requestSize()
     }
     applySettings()
   }
@@ -1029,6 +1067,7 @@ function inputs(){
   }
   window.addEventListener('blur',loseFocus)
   document.addEventListener('visibilitychange',()=>{
+    resetMeter()
     if(document.hidden)loseFocus()
     syncAudio()
   })
@@ -1050,7 +1089,7 @@ function inputs(){
     if(mode!=='garage')return
     studio.zoom(e.deltaY*.0006);dirty=true
   }
-  window.addEventListener('resize',resize)
+  window.addEventListener('resize',requestSize)
   window.addEventListener('keydown',audioGesture)
   window.addEventListener('pointerdown',audioGesture)
   window.addEventListener('pointerup',audioGesture)
@@ -1163,6 +1202,7 @@ function hud(now){
   label('speed',Math.round(c.speed*3.6))
   const gear=el('gearNum'),number=c.gear<0?'R':String(c.gear)
   if(gear.textContent!==number){
+    for(const animation of gear.getAnimations())animation.cancel()
     gear.textContent=number
     if(t.running&&!reducedMotion.matches)gear.animate([{scale:'1.16'},{scale:'1'}],{duration:160,easing:'ease-out'})
   }
@@ -1203,36 +1243,57 @@ function hud(now){
     syncTips()
   }
 }
+function beginFrame(){
+  frameStart=performance.now()
+  if(!document.hidden&&(prefs.automaticPerformance||prefs.diagnostics))gpu.begin()
+  if(prefs.diagnostics){
+    renderer.info.autoReset=false
+    renderer.info.reset()
+  }
+}
 function monitor(now){
-  if(!prefs.frameRate&&!prefs.dynamicResolution)return
-  if(!measureStart){
-    measureStart=now
-    longestFrame=0
-  }
-  const span=now-measureStart
-  if(span>0){
-    frames++
-    longestFrame=Math.max(longestFrame,now-last)
-  }
-  if(span>=1100){
-    const fps=Math.round(frames*1000/span)
-    if(prefs.frameRate)label('fps',fps+' FPS  ·  '+canvas.width+' × '+canvas.height)
-    // A shader compile or a single stalled frame should not cost the map
-    // an entire lap of resolution. Keep reporting the unfiltered rate.
-    const rate=fullDetail&&frames>5?Math.round((frames-1)*1000/(span-longestFrame)):fps
-    frames=longestFrame=0;measureStart=now
-    if(!prefs.dynamicResolution)return
-    slow=rate<(fullDetail?55:57)?slow+1:0
-    stable=rate>=59?stable+1:0
-    if((slow>=2||rate<(fullDetail?35:50))&&scale>resolutionFloor){
-      scale=Math.max(resolutionFloor,scale*(rate<(fullDetail?45:48)?.85:.92));resizePending=true;slow=0
-    }else if(stable>=(fullDetail?5:12)&&scale<1){
-      scale=Math.min(1,scale+.04);resizePending=true;stable=0
+  gpu.end()
+  if(prefs.diagnostics)renderer.info.autoReset=true
+  if(document.hidden||(!prefs.frameRate&&!prefs.diagnostics&&!prefs.automaticPerformance))return
+  const interval=now-lastSample
+  if(!lastSample){lastSample=now;return}
+  lastSample=now
+  work+=performance.now()-frameStart
+  measured++
+  if(pacing.span+interval>=1000)gpuMs=gpu.read()
+  const quality=world.scene.userData.quality
+  if(!pacing.record(interval,prefs.automaticPerformance,gpuMs,quality?.canBoost))return
+  if(pacing.changed)requestSize()
+  if(prefs.frameRate||prefs.diagnostics){
+    let message=pacing.fps+' FPS  ·  '+(quality?.width??canvas.width)+' × '+(quality?.height??canvas.height)
+    if(prefs.diagnostics){
+      const {calls,triangles}=renderer.info.render
+      frameHistory.push(pacing.p95)
+      if(frameHistory.length>20)frameHistory.shift()
+      const chart=frameHistory.map(t=>'▁▂▃▄▅▆▇█'[Math.min(7,Math.floor(t/5))]).join('')
+      message+='\n'+(quality?levels[quality.level]:'Fixed')+'  '+chart+
+        '\nP95 '+pacing.p95.toFixed(1)+' · Worst '+pacing.worst.toFixed(1)+' ms'+
+        '\nCPU '+(work/measured).toFixed(1)+' · GPU '+(gpuMs?gpuMs.toFixed(1):'—')+' ms'+
+        '\n'+calls+' draws · '+Math.round(triangles/1000)+'k triangles'
+      if(race.active)message+='\nMotion '+motionHz.toFixed(1)+' Hz'
     }
+    label('fps',message)
+  }
+  work=measured=0
+}
+let motionHz=0,lastSent=0,lastMotionTime=0
+function motionRate(now){
+  const sent=race.net.lobby?.sent??0
+  if(!lastMotionTime||sent<lastSent){lastMotionTime=now;lastSent=sent;motionHz=0}
+  if(now-lastMotionTime>=1000){
+    motionHz=(sent-lastSent)*1000/(now-lastMotionTime)
+    lastSent=sent
+    lastMotionTime=now
   }
 }
 function frame(now){
   requestAnimationFrame(frame)
+  if(contextLost)return
   const pad=hardware.poll()
   steeringBars(now,pad)
   wheelCard.update(now)
@@ -1247,15 +1308,17 @@ function frame(now){
     notify('Phone disconnected',4)
   }
   if(mode==='garage'){
+    if(resizePending&&panel!=='cars')resize()
     if(dirty&&panel!=='cars')dirty=studio.draw((now-last)*.001,reducedMotion.matches||menu.open,game.car.spec)
   }else if(mode==='replay'){
     if(dirty||viewer.needsFrame){
       if(resizePending)resize()
       dirty=false
+      beginFrame()
       viewer.draw(last?Math.min(.25,(now-last)*.001):0)
       game.renderScene()
       monitor(now)
-    }else measureStart=frames=0
+    }else if(lastSample)resetMeter()
   }else if(mode==='drive'&&!menu.open){
     // Resizing clears the canvas. Apply the monitor's decision immediately
     // before drawing, never after presenting a frame or during a pause.
@@ -1264,6 +1327,8 @@ function frame(now){
     // Limit catch-up after a longer interruption or a suspended browser.
     const dt=last?Math.min(.25,(now-last)*.001):0
     const input=ticks(pad,now)
+    beginFrame()
+    if(race.active&&prefs.diagnostics)motionRate(now)
     if(race.active)race.step(now,dt,input)
     else if(ai)ai.step(dt,input)
     else game.step(dt,input)
@@ -1285,12 +1350,27 @@ function frame(now){
       nextHud=now+30
     }
     monitor(now)
-  }else{measureStart=frames=0}
+  }else if(lastSample)resetMeter()
   last=now
 }
+let contextLost=false
+el('reloadGame').addEventListener('click',()=>location.reload())
+el('graphicsRecovery').addEventListener('cancel',event=>event.preventDefault())
+canvas.addEventListener('webglcontextlost',event=>{
+  event.preventDefault()
+  contextLost=true
+  clearInputs()
+  if(menu.open)menu.close()
+  el('graphicsRecovery').hidden=false
+  el('graphicsRecovery').showModal()
+})
+// Static shadow maps and reflection probes cannot reuse the lost textures.
+// Re-enter through normal startup and warmup with the saved settings.
+canvas.addEventListener('webglcontextrestored',()=>location.reload())
 async function init(){
   startLoadingTips()
   renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
+  gpu=gpuMeter(renderer.getContext())
   setupTracks(id=>openPanel('detail',id))
   const download=prefs.mapDetail==='max'?null:downloadCar(CARS[prefs.car]||CARS[0])
   if(!download){

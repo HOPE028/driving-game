@@ -92,8 +92,8 @@ test('the overall FPS uses measured time, including a delayed sampling window',(
   const worstAt={lap:2,metres:5,workMs:3.4}
   assert.deepEqual(driveSummary([
     {...healthy,s:30,worst:32},
-    {s:70,frames:2000,fps:50,stalls:18,worst:65,worstAt}
-  ]),{seconds:70,frames:3800,fps:54.29,stalls:19,windows:2,windowsBelow59:1,percentOver30ms:.5,
+    {s:70,frames:2000,fps:50,stalls:18,over50:2,worst:65,worstAt,overall:{p95:21,p99:29}}
+  ]),{seconds:70,frames:3800,fps:54.29,stalls:19,p95:21,p99:29,windows:2,windowsBelow59:1,percentOver30ms:.5,percentOver50ms:.053,
     slowestWindow:{end:70,fps:50},worst:65,worstAt})
 })
 

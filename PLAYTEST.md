@@ -1,6 +1,24 @@
 # Playtest log
 
-These results describe the machine, build and workload in each test. Unless otherwise specified, older browser checks used a fresh profile in locally installed Chrome on Apple M3 Metal at a 1440 × 900 CSS viewport. Those earlier builds could reduce internal resolution automatically. Dynamic resolution now defaults to off.
+These results describe the machine, build and workload in each test. Unless otherwise specified, older browser checks used a fresh profile in locally installed Chrome on Apple M3 Metal at a 1440 × 900 CSS viewport. Those earlier builds could reduce internal resolution automatically. Current builds enable Automatic performance by default. Timed WebGL tests use fixed settings unless invoked with `--auto`.
+
+## Automatic performance on Max
+
+I used installed Chrome 159 on an Apple M2 Pro with 16 GB of memory, a 1920 × 1080 CSS viewport at 1× density and the GT-R. Both wet races used the cockpit, Quality rivals and two local motion peers driving the LaFerrari and 911 GT3 RS. Only the measured driver rendered the race. See the [WebGL commands](README.md#webgl-performance) to repeat these tests.
+
+| Max drive | Minutes | FPS | p95 | p99 | Over 50 ms | Worst |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Monaco, wet | 30 | 59.51 | 18.5 ms | 22.9 ms | 31 of 107,206 | 654.6 ms |
+| Monza, wet | 15 | 59.94 | 18.6 ms | 19.3 ms | 6 of 53,974 | 122.1 ms |
+| Tsukuba, dry, six AI drivers | 3 | 59.94 | 19.4 ms | 20.0 ms | 2 of 10,799 | 84.7 ms |
+
+The wet runs met the frame-time targets of 20 ms at p95, 30 ms at p99 and fewer than 0.1% of frames over 50 ms. Both maintained about 20 outgoing updates per second with no late shader checks or sustained slowdown. Monaco’s slowest 30 seconds averaged 57.41 FPS. Its longest pause occurred on lap three, 315 metres in. The prior frame submitted in 3.4 ms. The cause of the interruption is unknown.
+
+Automatic mode kept the 1080p canvas and selected detail throughout. Monaco rendered 74.8% of frames internally at 1080p, 15.0% at 972p, 8.6% at 900p and 1.6% at 720p. Monza stayed at 1080p. A simulated 20 FPS check exercised all levels, camera changes, pause and switching back to fixed graphics. It detected no blank frames at the sampled points or shifts of the timer, map or meters.
+
+For a same-build comparison, the first three minutes at wet Monaco averaged 59.96 FPS with automatic rendering. Five of 10,797 intervals exceeded 30 ms. A separate three-minute run with automatic rendering switched off averaged 46.43 FPS at 2880 × 1620. It recorded 1,484 of 8,363 intervals over 30 ms and failed the late slowdown check. The fixed run drew more pixels and refreshed reflections more frequently.
+
+An earlier 15-minute automatic Monaco run averaged 54.30 FPS and failed the late slowdown check under heavy system load. The final run included short reuse of car shadows on straights. Background load also varied. These measurements cannot isolate the effect of that change or guarantee 60 FPS on other machines.
 
 ## Max maps and multiplayer
 

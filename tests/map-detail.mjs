@@ -42,13 +42,20 @@ export async function mapDetailTest(page,shot=async()=>{}){
   assert.deepEqual(max,{...first,detail:'max',harbour:true,hills:true,textures:Object.keys(images).length,city:true,trees:true,flatTrees:false,imports:1})
   const crowd=await page.evaluate(()=>{
     const {scene,track}=testWorld
-    const guests=new Set(),flags=new Set()
-    const hulls=scene.getObjectByName('Port Hercule · yachts and pontoons')
-    const decks=scene.getObjectByName('Port Hercule · teak and polished steel')
-    const hullIds=new Set(hulls.geometry.attributes.craft.array)
-    const deckIds=new Set(decks.geometry.attributes.craft.array)
-    const flagIds=scene.getObjectByName('Monaco flags').geometry.attributes.craft
-    for(const id of flagIds.array)if(id)flags.add(id)
+    // The harbour batches span multiple tiles. Read just the craft
+    // component, including on interleaved geometry.
+    function craftIds(name){
+      const ids=new Set()
+      scene.traverse(mesh=>{
+        if(mesh.name!==name)return
+        const craft=mesh.geometry.attributes.craft
+        for(let i=0;i<craft.count;i++)ids.add(craft.getX(i))
+      })
+      return ids
+    }
+    const guests=new Set(),flags=craftIds('Monaco flags')
+    const hullIds=craftIds('Port Hercule · yachts and pontoons')
+    const deckIds=craftIds('Port Hercule · teak and polished steel')
     let chairs=0,open=0,seated=0,walking=0,clearance=Infinity
     for(const mesh of scene.children){
       if(mesh.name==='Monaco grandstand seats'){
@@ -175,13 +182,15 @@ export async function mapDetailTest(page,shot=async()=>{}){
       moving:data.some((v,i)=>i>=16&&v!==before[i]),error:renderer.getContext().getError()}
   })
   assert.deepEqual(motion,{shared:true,valid:true,fixed:[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1],moving:true,error:0})
-  const [ratio,limit,pixels]=await page.evaluate(()=>{
+  const [ratio,limit,pixels,expected]=await page.evaluate(()=>{
     const view=document.getElementById('view')
     const limit=Math.min(testWorld.renderer.capabilities.maxTextureSize/Math.max(innerWidth,innerHeight),
       Math.sqrt(3840*2160/(innerWidth*innerHeight)))
-    return [view.width/innerWidth,limit,view.width*view.height]
+    const expected=testWorld.scene.userData.quality
+      ?Math.min(devicePixelRatio,Math.sqrt(2073600/(innerWidth*innerHeight))):1.24
+    return [view.width/innerWidth,limit,view.width*view.height,expected]
   })
-  assert.ok(ratio>=Math.min(1.24,limit-.002))
+  assert.ok(ratio>=Math.min(expected,limit)-.002)
   assert.ok(pixels<=8300000)
   await page.keyboard.press('Escape')
   await page.click('#pausePanel [data-action=garage]')

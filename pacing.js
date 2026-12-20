@@ -1,0 +1,126 @@
+// One decision per active second. The raw timings still include hitches.
+// Leave one outlier out of the load estimate so a single stall doesn't
+// force another expensive buffer change as the driver recovers.
+export const levels=['Full','Balanced','Responsive','Reduced','Recovery']
+
+export class FramePacing {
+  constructor(){
+    this.samples=new Float64Array(512)
+    this.reset()
+  }
+  reset(){
+    this.level=0
+    this.cooldown=this.backoff=0
+    this.boost=this.upgraded=false
+    this.pause()
+  }
+  pause(){
+    this.slow=this.healthy=this.interruptions=this.age=0
+    this.count=this.span=0
+  }
+  record(ms,automatic,gpuMs,canBoost){
+    if(!(ms>0))return false
+    this.span+=ms
+    if(this.count<this.samples.length)this.samples[this.count++]=ms
+    if(this.span<1000)return false
+
+    const n=this.count,times=this.samples.subarray(0,n).sort()
+    this.fps=Math.round(1000*n/this.span)
+    this.worst=times[n-1]
+    this.p95=times[Math.ceil(.95*n)-1]
+    const span=this.span
+    this.count=this.span=0
+    this.changed=false
+    if(!automatic)return true
+    if(n<3&&++this.interruptions===1){
+      // A suspended tab or one long interruption can fill a whole window.
+      // Don't assume the next frame will take just as long.
+      this.slow=this.healthy=0
+      return true
+    }
+
+    if(n>=3)this.interruptions=0
+    const rate=n>=3?1000*(n-1)/(span-this.worst):this.fps
+    const tail=n>=3?times[Math.ceil(.95*(n-1))-1]:this.p95
+    const severe=rate<43
+    const busy=rate<57||tail>21
+    this.slow=busy?this.slow+1:0
+    this.healthy=rate>=59&&tail<=18.5&&(!gpuMs||gpuMs<13)?this.healthy+1:0
+    this.age++
+    if(this.cooldown)this.cooldown--
+    if(this.backoff)this.backoff--
+    if((severe||this.slow>=2&&!this.cooldown)&&(this.boost||this.level<levels.length-1)){
+      // A failed recovery gets a longer retry interval on the same course.
+      if(this.upgraded&&this.age<=5)this.backoff=30
+      this.upgraded=false
+      if(this.boost)this.boost=false
+      else this.level++
+      this.changed=true
+    }else if(this.healthy>=8&&!this.backoff&&!this.cooldown){
+      if(this.level>0){this.level--;this.changed=true}
+      else if(!this.boost&&canBoost&&gpuMs>0&&gpuMs<8){this.boost=true;this.changed=true}
+      if(this.changed)this.upgraded=true
+    }
+    if(this.changed){
+      this.cooldown=3
+      this.slow=this.healthy=this.age=0
+    }
+    return true
+  }
+}
+
+// The canvas stays put as quality changes. Scale only the scene texture.
+// A small viewport needn't use the entire laptop's pixel budget.
+export function automaticSize(w,h,dpr,limit,performance,level,boost){
+  const cap=performance?1440000:2073600
+  const native=Math.min(dpr,limit/Math.max(w,h))
+  const base=Math.min(native,Math.sqrt(cap/(w*h)))
+  const canBoost=!performance&&dpr>1&&native>base*1.1
+  const high=canBoost?Math.min(native,Math.sqrt(3686400/(w*h))):base
+  const scale=boost?high:base*[1,1,.9,5/6,2/3][level]
+  const pixels=(size,ratio)=>Math.max(1,Math.round(size*ratio))
+  return {width:pixels(w,scale),height:pixels(h,scale),
+    outputWidth:pixels(w,high),outputHeight:pixels(h,high),canBoost}
+}
+
+// Optional, asynchronous GPU samples. Never wait on a pending frame or
+// interfere with an external profiler already measuring a draw.
+export function gpuMeter(gl){
+  const ext=gl.getExtension('EXT_disjoint_timer_query_webgl2')
+  const pending=[]
+  let current,frame=0,total=0,n=0
+  return {
+    begin(){
+      if(!ext||frame++%13)return
+      if(gl.getParameter(ext.GPU_DISJOINT_EXT)){
+        for(const q of pending)gl.deleteQuery(q)
+        pending.length=total=n=0
+        return
+      }
+      while(pending.length&&gl.getQueryParameter(pending[0],gl.QUERY_RESULT_AVAILABLE)){
+        const q=pending.shift()
+        total+=gl.getQueryParameter(q,gl.QUERY_RESULT)/1e6
+        n++
+        gl.deleteQuery(q)
+      }
+      if(pending.length>=3||gl.getQuery(ext.TIME_ELAPSED_EXT,gl.CURRENT_QUERY))return
+      current=gl.createQuery()
+      if(current)gl.beginQuery(ext.TIME_ELAPSED_EXT,current)
+    },
+    end(){
+      if(!current)return
+      gl.endQuery(ext.TIME_ELAPSED_EXT)
+      pending.push(current)
+      current=null
+    },
+    read(){
+      const result=n?total/n:0
+      total=n=0
+      return result
+    },
+    clear(){
+      for(const q of pending)gl.deleteQuery(q)
+      pending.length=total=n=0
+    }
+  }
+}

@@ -14,14 +14,18 @@ export function rearView(){
       if(city&&!cockpit)return
       const far=city?world.camera.far:1100
       if(camera.far!==far){camera.far=far;camera.updateProjectionMatrix()}
-      const width=city&&!world.economy?768:384
+      const quality=world.scene.userData.quality
+      const level=quality?.level??0
+      const width=city&&!world.economy?(level>=2?512:768):384
       if(target.width!==width){
         target.setSize(width,width*9/16)
         lastYaw=Infinity;elapsed=1
       }
       elapsed+=dt
-      const interval=cockpit?(world.economy?.09:city?.035:.064):(world.economy?.16:.11)
+      const interval=cockpit?(world.economy?.09:city?(level?.055:.035):.064):(world.economy?.16:.11)
       if(elapsed<interval||!world.rival&&Math.abs(car.x-lastX)+Math.abs(car.z-lastZ)+Math.abs(car.yaw-lastYaw)<.002)return
+      if(quality?.secondary&&elapsed<interval+.023)return
+      if(quality)quality.secondary=true
       elapsed=0;lastX=car.x;lastZ=car.z;lastYaw=car.yaw
       const s=Math.sin(car.yaw),c=Math.cos(car.yaw)
       const road=car.suspension.frame
@@ -35,11 +39,15 @@ export function rearView(){
       // The close opponent uses the same paint texture as the local car.
       // Reflect a simple shell to avoid reading back from our active target.
       world.rival?.mirror(true)
-      renderer.setRenderTarget(target)
-      renderer.render(world.scene,camera)
-      renderer.setRenderTarget(null)
-      world.rival?.mirror(false)
-      view.root.visible=true
+      const previous=renderer.getRenderTarget()
+      try{
+        renderer.setRenderTarget(target)
+        renderer.render(world.scene,camera)
+      }finally{
+        renderer.setRenderTarget(previous)
+        world.rival?.mirror(false)
+        view.root.visible=true
+      }
     }
   }
 }

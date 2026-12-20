@@ -313,7 +313,7 @@ test('both pages load the same version of every shared module', () => {
   const game = entries('index.html'), wheel = entries('steering.html')
   for (const [name, url] of Object.entries(wheel)) if (game[name]) assert.equal(url, game[name], name)
 })
-test('the LAN server offers everything the steering page loads', () => {
+test('the LAN server offers the game and steering modules', () => {
   const server = readFileSync(new URL('../lobby-server.mjs', import.meta.url), 'utf8')
   const seen = new Set()
   const visit = file => {
@@ -325,6 +325,7 @@ test('the LAN server offers everything the steering page loads', () => {
     for (const [, next] of code.matchAll(/(?:from|import)\s*\(?['"]\.\/([\w/.-]+)['"]/g)) if (!next.startsWith('vendor/')) visit(next)
   }
   visit('wheel.js')
+  visit('main.js')
 })
 
 // The iPhone app plays what the page names, with no finger involved.
@@ -376,4 +377,17 @@ test('the iPhone app shakes hardest for a crash and ignores anything odd', () =>
   for (const bad of ['', '{', 'null', '[]', '"hit"', '{"type":"state"}']) assert.equal(read(bad), null)
   for (const [name, strength] of [['nope', 1], ['constructor', 1], ['__proto__', 1], ['hit', 2], ['hit', -1], ['hit', '1'], ['hit', null], ['hit']])
     assert.equal(play(name, strength), undefined, String(name))
+})
+
+test('rejected packets never change the estimated delay or the next steering prediction', () => {
+  function drive(stall) {
+    const p = new PhoneInput()
+    p.clock.add(990, 995, 1000)
+    p.receive(packet(1, 1000, { a: 0 }), 1010)
+    if (stall) assert.equal(p.receive(packet(2, 1050, { a: 5 }), 1580), false)
+    p.receive(packet(3, 1575, { a: 10 }), 1585)
+    p.receive(packet(4, 1591, { a: 11 }), 1601)
+    return [p.delay, p.angle(1601)]
+  }
+  assert.deepEqual(drive(true), drive(false))
 })

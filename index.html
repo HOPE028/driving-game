@@ -46,7 +46,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
 }
 </script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23ff313b' d='M1 21L8 3h6L7 21zm9 0 7-18h6l-7 18z'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=wheel2">
+<link rel="stylesheet" href="style.css?v=smooth1">
 <link rel="stylesheet" href="car-menu.css?v=gallery1">
 <link rel="stylesheet" href="controls.css?v=formula2">
 <link rel="stylesheet" href="race-menu.css?v=combined1">
@@ -66,9 +66,11 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./track-art.js":"./track-art.js?v=pits1",
   "./phone-wheel.js":"./phone-wheel.js?v=pits1",
   "./wheel-card.js":"./wheel-card.js?v=wheel1",
-  "./wheel-protocol.js":"./wheel-protocol.js?v=grandtour1",
+  "./wheel-protocol.js":"./wheel-protocol.js?v=smooth1",
   "./wheel-tilt.js":"./wheel-tilt.js?v=wheel1",
   "./vendor/qrcode.mjs":"./vendor/qrcode.mjs?v=wheel1",
+  "./scene-scale.js":"./scene-scale.js?v=smooth1",
+  "./pacing.js":"./pacing.js?v=smooth1",
   "./graphics.js":"./graphics.js?v=grandtour1",
   "./standings.js":"./standings.js?v=circuits1",
   "./rival-motion.js":"./rival-motion.js?v=frames3",
@@ -78,7 +80,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./race-relay.js":"./race-relay.js?v=circuits1",
   "./race-link.js":"./race-link.js?v=frames3",
   "./multiplayer.js":"./multiplayer.js?v=frames3",
-  "./wet-weather.js":"./wet-weather.js?v=grandtour1",
+  "./wet-weather.js":"./wet-weather.js?v=smooth1",
   "./cars.js":"./cars.js?v=formula2",
   "./car-menu.js":"./car-menu.js?v=pits1",
   "./garage-stats.js":"./garage-stats.js?v=garage1",
@@ -109,7 +111,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./driver-cabin.js":"./driver-cabin.js?v=cockpit1",
   "./sti-instruments.js":"./sti-instruments.js?v=cockpit1",
   "./supplied-s13.js":"./supplied-s13.js?v=silvia2",
-  "./optics.js":"./optics.js?v=riviera1",
+  "./optics.js":"./optics.js?v=smooth1",
   "./scenery.js":"./scenery.js?v=frames3",
   "./scenery-culling.js":"./scenery-culling.js?v=frames3",
   "./circuit.js":"./circuit.js?v=frames3",
@@ -127,7 +129,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./session.js":"./session.js?v=formula2",
   "./drift-layout.js":"./drift-layout.js?v=drift3",
   "./drift-scenery.js":"./drift-scenery.js?v=grandtour1",
-  "./driving.js":"./driving.js?v=frames2",
+  "./driving.js":"./driving.js?v=smooth1",
   "./landmarks.js":"./landmarks.js?v=grandtour1",
   "./stages.js":"./stages.js?v=mesa1",
   "./stage-surfaces.js":"./stage-surfaces.js?v=stages3",
@@ -172,13 +174,13 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./monaco-textures.js":"./monaco-textures.js?v=grandtour1",
   "./monaco-spectators.js":"./monaco-spectators.js?v=grandtour1",
   "./monaco-yachts.js":"./monaco-yachts.js?v=frames1",
-  "./monaco-water.js":"./monaco-water.js?v=frames1",
-  "./monaco-post.js":"./monaco-post.js?v=riviera1",
+  "./monaco-water.js":"./monaco-water.js?v=smooth1",
+  "./monaco-post.js":"./monaco-post.js?v=smooth1",
   "./monaco-hills.js":"./monaco-hills.js?v=riviera1",
   "./monaco-portier.js":"./monaco-portier.js?v=riviera2",
   "./monaco-surfaces.js":"./monaco-surfaces.js?v=frames3",
-  "./monaco-reflections.js":"./monaco-reflections.js?v=frames4",
-  "./monaco-light.js":"./monaco-light.js?v=frames2",
+  "./monaco-reflections.js":"./monaco-reflections.js?v=smooth1",
+  "./monaco-light.js":"./monaco-light.js?v=smooth1",
   "./monaco-architecture.js":"./monaco-architecture.js?v=riviera2",
   "./monaco-gardens.js":"./monaco-gardens.js?v=groves1",
   "./monaco.js":"./monaco.js?v=monaco1",
@@ -243,6 +245,10 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   <symbol id="wheel" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="2.5"/><path d="M2 10l8 1m4 0 8-1M12 15v7"/></symbol>
 </svg>
 <canvas id="view" aria-label="Velocity driving simulator"></canvas>
+<dialog id="graphicsRecovery" hidden aria-label="Graphics interrupted">
+  <p>Graphics interrupted. Velocity will reopen in the garage when the display recovers.</p>
+  <button type="button" id="reloadGame">Reload game</button>
+</dialog>
 <div id="loading">
   <div class="brand"><i></i>VELOCITY</div>
   <div id="mapLoading" hidden>
@@ -732,15 +738,16 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
         <label>Look around<select id="lookAroundMode" aria-describedby="lookAroundHelp"><option value="hold">Hold</option><option value="toggle">Toggle</option></select></label>
         <p id="lookAroundHelp"></p>
         <label>Graphics<select id="graphics" aria-describedby="graphicsHelp"><option value="adaptive">Standard</option><option value="performance">Performance</option><option value="max">Max Max Max</option></select></label>
-        <p id="graphicsHelp">Performance lowers resolution and refreshes reflections less often. Max Max Max raises resolution on detailed maps and adds loose stones on Red Mesa.</p>
-        <label>Dynamic resolution<input type="checkbox" id="dynamicResolution" aria-describedby="resolutionHelp"></label>
-        <p id="resolutionHelp">Allow the game to reduce resolution and some effects when the frame rate drops. Leave off to keep your chosen quality.</p>
+        <p id="graphicsHelp">Performance lowers resolution and refreshes reflections less often. Max Max Max adds postprocessing on detailed maps and adds loose stones on Red Mesa.</p>
+        <label>Automatic performance<input type="checkbox" id="automaticPerformance" aria-describedby="resolutionHelp"></label>
+        <p id="resolutionHelp">Target smooth 60 FPS by adjusting rendering resolution and secondary effects. Turn off to restore fixed graphics.</p>
         <label>Map detail<select id="mapDetail" aria-describedby="mapDetailHelp"><option value="performance">Performance</option><option value="max">Max Max Max</option></select></label>
         <p id="mapDetailHelp">Max Max Max loads detailed scenery for every track, including Kirisame Hills in Drift mode. It also maximizes graphics and rival detail. You can adjust both while driving.</p>
         <label>Rival car detail<select id="rivalDetail" aria-describedby="rivalDetailHelp"><option value="performance">Performance</option><option value="balanced" selected>Balanced</option><option value="quality">Quality</option></select></label>
         <p id="rivalDetailHelp">In AI Race and Multiplayer, Quality keeps visible cars at full detail. Balanced simplifies distant cars. Performance does so sooner.</p>
         <label>In-car apps and music<input type="checkbox" id="carplayEnabled" aria-describedby="carplayHelp"></label>
         <p id="carplayHelp">Velocity Play puts Spootify, Maps and Car on the dash. Turn it off to stop the music and bring back each car’s original display.</p>
+        <label>Performance diagnostics<input type="checkbox" id="diagnostics"></label>
         <label>Show frame rate<input type="checkbox" id="frameRate"></label>
       </div>
       <div role="tabpanel" id="settingsAudio" aria-labelledby="audioTab" hidden>
@@ -784,7 +791,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
     <a href="CREDITS.md" target="_blank">Full credits and technical references</a>
   </section>
 </dialog>
-<script type="module" src="main.js?v=frames3" id="gameModule"></script>
+<script type="module" src="main.js?v=smooth1" id="gameModule"></script>
 <script>
 // A failed static import prevents main.js from running its own startup handler.
 document.getElementById('gameModule').addEventListener('error',()=>{

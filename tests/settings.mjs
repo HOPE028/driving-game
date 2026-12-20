@@ -5,64 +5,82 @@ const garageSettings = '#garage [data-open=settings]'
 const slider = '#steeringSensitivity'
 const saved = page => page.evaluate(() => JSON.parse(localStorage.getItem('apex.prefs.2')))
 
-// Make the game's frame clock slow enough to trigger the original fallback,
-// independently of the test machine's GPU speed or display refresh rate.
+// Slow only the game's animation clock. The presentation surface must
+// survive adjustments and keep the paused frame until the next actual draw.
 export async function resolutionTest(page) {
+  await page.emulateMedia({reducedMotion:'reduce'})
   await page.waitForSelector('#drive',{timeout:60000})
-  const press = await pointer(page)
+  const press=await pointer(page)
   await press(garageSettings)
   await press('#displayTab')
-  assert.equal(await page.isChecked('#dynamicResolution'),false)
-  await page.check('#frameRate')
+  assert.equal(await page.isChecked('#automaticPerformance'),true)
+  await page.check('#diagnostics')
   await press('#dismiss')
-  await page.evaluate(async () => {
-    const {Driving} = await import('./driving.js')
-    const step = Driving.prototype.step
-    const request = window.requestAnimationFrame.bind(window)
-    let time = performance.now()
-    const state = window.resolutionTest = {frames:0}
-    window.requestAnimationFrame = fn => request(fn.name==='frame' ? () => fn(time+=50) : fn)
-    Driving.prototype.step = function(...args) {
-      state.frames++
-      state.economy = this.world.economy
-      state.city = this.world.track.mapDetail === 'max' && this.graphics === 'max'
+  await page.evaluate(async()=>{
+    const {Driving}=await import('./driving.js')
+    const {step,render}=Driving.prototype
+    const request=window.requestAnimationFrame.bind(window)
+    const canvas=document.getElementById('view'),gl=canvas.getContext('webgl2')
+    let time=performance.now()
+    const state=window.resolutionTest={frames:0,outputs:[],widths:[],clears:0,blank:0}
+    new MutationObserver(changes=>state.clears+=changes.length)
+      .observe(canvas,{attributes:true,attributeFilter:['width','height']})
+    window.requestAnimationFrame=fn=>request(fn.name==='frame'?()=>fn(time+=50):fn)
+    Driving.prototype.step=function(...args){
+      const q=this.world.scene.userData.quality
+      state.level=q?.level??-1
+      state.widths.push(q?.width??canvas.width)
+      state.outputs.push(canvas.width)
       step.apply(this,args)
+    }
+    Driving.prototype.render=function(...args){
+      render.apply(this,args)
+      state.frames++
+      const pixel=new Uint8Array(4)
+      let visible=false
+      for(const y of [.18,.5,.78]){
+        gl.readPixels(Math.floor(canvas.width*.56),Math.floor(canvas.height*y),1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel)
+        if(pixel[0]+pixel[1]+pixel[2]>8){visible=true;break}
+      }
+      if(!visible)state.blank++
     }
   })
   await enterMode(page,press,'#drive')
-  const size = () => page.evaluate(() => {
-    const canvas = document.getElementById('view')
-    return [canvas.width,canvas.height,window.resolutionTest.economy]
-  })
-  const toggle = async () => {
-    await press('#hud [data-action=pause]')
-    await press('#pausePanel [data-open=settings]')
-    await press('#displayTab')
-    await press('#dynamicResolution')
-    await press('#dismiss')
-    await press('#pausePanel [data-action=start]')
-  }
-  await page.waitForFunction(() => window.resolutionTest.frames>0)
-  const initial = await size()
-  const city = await page.evaluate(() => window.resolutionTest.city)
-  assert.equal(initial[2],false)
-  await page.waitForFunction(() => window.resolutionTest.frames>65)
-  assert.match(await page.textContent('#fps'),/^20 FPS/)
-  assert.deepEqual(await size(),initial)
-  await toggle()
-  assert.equal((await saved(page)).dynamicResolution,true)
-  await page.waitForFunction(width => document.getElementById('view').width < width,initial[0])
-  const low = await size()
-  assert.ok(low[0]<initial[0]&&low[1]<initial[1])
-  // The full city's dynamic mode only reduces its extra samples.
-  assert.equal(low[2],!city)
-  await toggle()
-  await page.waitForFunction(width => document.getElementById('view').width === width &&
-    !window.resolutionTest.economy,initial[0])
-  assert.deepEqual(await size(),initial)
+  await page.waitForFunction(()=>resolutionTest.frames>5)
+  const hud=()=>page.evaluate(()=>['time','meters','mapbox'].map(id=>{
+    const {x,y}=document.getElementById(id).getBoundingClientRect()
+    return [x,y]
+  }))
+  const positions=await hud()
+  await page.waitForFunction(()=>resolutionTest.level===4)
+  assert.deepEqual(await hud(),positions)
+  const state=await page.evaluate(()=>resolutionTest)
+  assert.equal(new Set(state.outputs).size,1,'Presentation buffer resized during play')
+  assert.ok(state.widths.at(-1)<state.widths[0])
+  assert.equal(state.blank,0)
+  assert.match(await page.textContent('#fps'),/^20 FPS[\s\S]*P95/)
+  await press('#hud [data-action=pause]')
+  await press('#pausePanel [data-open=settings]')
+  await press('#displayTab')
+  const clears=await page.evaluate(()=>resolutionTest.clears)
+  const graphics=await page.inputValue('#graphics')
+  await press('#automaticPerformance')
+  await page.selectOption('#graphics','performance')
+  await page.selectOption('#graphics',graphics)
+  assert.equal(await page.evaluate(()=>resolutionTest.clears),clears,'Cleared the paused backdrop')
+  await press('#dismiss')
+  await press('#pausePanel [data-action=start]')
+  await page.waitForFunction(()=>resolutionTest.level===-1)
+  await page.keyboard.press('c')
+  await page.keyboard.press('c')
+  await page.waitForFunction(n=>resolutionTest.frames>n+70,state.frames)
+  const fixed=await page.evaluate(()=>resolutionTest)
+  assert.equal(new Set(fixed.widths.slice(-60)).size,1)
+  assert.equal(fixed.blank,0)
+  assert.equal((await saved(page)).automaticPerformance,false)
   await page.reload()
   await page.waitForSelector('#drive',{timeout:60000})
-  assert.equal((await saved(page)).dynamicResolution,false)
+  assert.equal(await page.isChecked('#automaticPerformance'),false)
 }
 
 async function pointer(page) {
