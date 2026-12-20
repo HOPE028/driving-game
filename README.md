@@ -1,6 +1,6 @@
 # Velocity
 
-[Play in a WebGL 2 browser](https://hope028.github.io/driving-game/?v=frames5). Choose a Nissan GT-R NISMO, Ferrari LaFerrari, Lamborghini Countach LPI 800-4, Lamborghini Aventador SVJ, Porsche 911 GT3 RS, Nissan Silvia S13 Drift, Subaru Impreza WRX STI, Ford F-150 Raptor SuperCab or 2022 Formula 1 car. Race your ghost, six AI drivers or up to two friends on five paved circuits and two loose-surface stages, or practice drifting at Kirisame Hills.
+[Play in a WebGL 2 browser](https://hope028.github.io/driving-game/?v=frames6). Choose a Nissan GT-R NISMO, Ferrari LaFerrari, Lamborghini Countach LPI 800-4, Lamborghini Aventador SVJ, Porsche 911 GT3 RS, Nissan Silvia S13 Drift, Subaru Impreza WRX STI, Ford F-150 Raptor SuperCab or 2022 Formula 1 car. Race your ghost, six AI drivers or up to two friends on five paved circuits and two loose-surface stages, or practice drifting at Kirisame Hills.
 
 ## License
 
@@ -41,7 +41,7 @@ Max Max Max also sets **Graphics** to **Max Max Max** and **Rival car detail** t
 | Kelo Forest | Snow-covered firs, chimney smoke, lookout towers and a jetty on a frozen lake. |
 | Kirisame Hills | Lanterns, market stalls, pagodas and falling maple leaves around the drift loop. |
 
-Every Max venue uses Monaco’s lighting, vehicle reflections and camera effects. **Automatic performance** is on by default. It keeps the selected scenery and rival detail as it adjusts the 3D rendering budget. Turn it off in **Driving settings → Display** to restore the previous fixed settings.
+Every Max venue uses Monaco’s lighting, vehicle reflections and camera effects. New profiles keep resolution and effects fixed. In **Driving settings → Display**, leave **Automatic performance** off to keep the full rendering resolution. The game remembers this setting, including an earlier choice to enable Dynamic resolution.
 
 For a wet-weather comparison, start an AI race on [Monaco](CREDITS.md#monaco-textures). Watch each car's spray clear in the tunnel and the field's reflections return in the puddles at the exit. Listen for the stands as you pass the pits and the engine echo under the hotel. Adjust the crowd with the rain and wind slider and the tunnel echo with the engine slider.
 

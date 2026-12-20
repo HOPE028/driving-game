@@ -1,6 +1,6 @@
 # Playtest log
 
-These results describe the machine, build and workload in each test. Unless otherwise specified, older browser checks used a fresh profile in locally installed Chrome on Apple M3 Metal at a 1440 × 900 CSS viewport. Those earlier builds could reduce internal resolution automatically. Current builds enable Automatic performance by default. Timed WebGL tests use fixed settings unless invoked with `--auto`.
+These results describe the machine, build and workload in each test. Unless otherwise specified, older browser checks used a fresh profile in locally installed Chrome on Apple M3 Metal at a 1440 × 900 CSS viewport. Those earlier builds could reduce internal resolution automatically. New profiles use fixed settings. Timed WebGL tests use fixed settings unless invoked with `--auto`.
 
 ## Automatic performance on Max
 

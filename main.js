@@ -55,8 +55,9 @@ prefs.damageEnabled=prefs.damageEnabled!==false
 prefs.drivingLine=prefs.drivingLine===true
 prefs.phoneFeel=prefs.phoneFeel!==false
 prefs.carplayEnabled=prefs.carplayEnabled!==false
-// The old toggle only scaled extra Max samples. Keep all manual presets.
-prefs.automaticPerformance=prefs.automaticPerformance!==false
+// Keep the selected graphics fixed unless the driver chose automatic
+// rendering here or opted into dynamic resolution in an older build.
+prefs.automaticPerformance=(prefs.automaticPerformance??prefs.dynamicResolution)===true
 delete prefs.dynamicResolution
 prefs.diagnostics=prefs.diagnostics===true
 if(!trackInfo(prefs.track))prefs.track='tsukuba'

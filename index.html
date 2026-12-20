@@ -827,7 +827,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
         <label>Graphics<select id="graphics" aria-describedby="graphicsHelp"><option value="adaptive">Standard</option><option value="performance">Performance</option><option value="max">Max Max Max</option></select></label>
         <p id="graphicsHelp">Performance lowers resolution and refreshes reflections less often. Max Max Max adds postprocessing on detailed maps and adds loose stones on Red Mesa.</p>
         <label>Automatic performance<input type="checkbox" id="automaticPerformance" aria-describedby="resolutionHelp"></label>
-        <p id="resolutionHelp">Target smooth 60 FPS by adjusting rendering resolution and secondary effects. Turn off to restore fixed graphics.</p>
+        <p id="resolutionHelp">Leave off to keep your resolution and effects fixed. Turn on to let the game lower them when targeting 60 FPS.</p>
         <label>Map detail<select id="mapDetail" aria-describedby="mapDetailHelp"><option value="performance">Performance</option><option value="max">Max Max Max</option></select></label>
         <p id="mapDetailHelp">Max Max Max loads detailed scenery for every track, including Kirisame Hills in Drift mode. It also maximizes graphics and rival detail. You can adjust both while driving.</p>
         <label>Rival car detail<select id="rivalDetail" aria-describedby="rivalDetailHelp"><option value="performance">Performance</option><option value="balanced" selected>Balanced</option><option value="quality">Quality</option></select></label>
@@ -878,7 +878,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
     <a href="CREDITS.md" target="_blank">Full credits and technical references</a>
   </section>
 </dialog>
-<script type="module" src="main.js?v=driver1" id="gameModule"></script>
+<script type="module" src="main.js?v=frames6" id="gameModule"></script>
 <script>
 // A failed static import prevents main.js from running its own startup handler.
 document.getElementById('gameModule').addEventListener('error',()=>{

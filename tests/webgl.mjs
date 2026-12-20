@@ -114,8 +114,8 @@ try{
     console.log('STI cockpit and hood views matched with physical lens refraction.')
     await run(sunGlintsTest)
     console.log('Sun reflections matched the full-screen pass.')
-    await run(resolutionTest,{automaticPerformance:undefined,dynamicResolution:false})
-    await run(resolutionTest,{track:'monaco',mapDetail:'max',rain:true,camera:'cockpit',automaticPerformance:undefined,dynamicResolution:true})
+    await run(resolutionTest,{automaticPerformance:undefined})
+    await run(page=>resolutionTest(page,true),{track:'monaco',mapDetail:'max',rain:true,camera:'cockpit',automaticPerformance:undefined,dynamicResolution:true})
     console.log('Automatic and fixed presentation checks passed.')
     // On Performance the STI lens sees the GT-R in a second colour
     // space. Both start as silhouettes and pull away after the lights.

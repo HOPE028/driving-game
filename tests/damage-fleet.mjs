@@ -198,8 +198,18 @@ test('F1 keeps both mirrors in frame and shows the road directly behind and on e
   }
 
   // Check the texture coordinates actually visible past the housing.
-  let feed
-  rear.update({setRenderTarget:noop,render(_,camera){feed=camera;feed.updateMatrixWorld()}},{},view,car,0,true)
+  const previous={}
+  let feed,target=previous
+  rear.update({
+    getRenderTarget:()=>target,
+    setRenderTarget:value=>{target=value},
+    render(_,camera){
+      assert.equal(target,rear.target)
+      feed=camera
+      feed.updateMatrixWorld()
+    }
+  },{scene:{userData:{}}},view,car,0,true)
+  assert.equal(target,previous)
   const visible=[]
   view.root.traverseVisible(m=>{if(m.isMesh&&!m.material.transparent)visible.push(m)})
   for(const side of [-1,1]){
@@ -340,7 +350,7 @@ for(const spec of CARS)test(spec.id+' localized damage, repair and race rules',a
   if(spec.id==='s13')assert.ok(view.model.getObjectByName('Silvia_Cabin')?.visible)
   view.cockpit(false)
   const world={track:{...layoutFor('tsukuba'),setWet:noop},rear:{invalidate:noop},tires:{reset:noop},
-    weather:{set:noop},scene:{add:noop}}
+    weather:{set:noop},scene:{add:noop,userData:{}}}
   world.track.shadowGround=createShadowGround({road:{
     pos:[-128,0,-128,128,0,-128,128,0,128,-128,0,128],idx:[0,1,2,0,2,3]
   }})

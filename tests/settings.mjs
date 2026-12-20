@@ -7,13 +7,15 @@ const saved = page => page.evaluate(() => JSON.parse(localStorage.getItem('apex.
 
 // Slow only the game's animation clock. The presentation surface must
 // survive adjustments and keep the paused frame until the next actual draw.
-export async function resolutionTest(page) {
+export async function resolutionTest(page,automatic=false) {
   await page.emulateMedia({reducedMotion:'reduce'})
   await page.waitForSelector('#drive',{timeout:60000})
   const press=await pointer(page)
   await press(garageSettings)
   await press('#displayTab')
-  assert.equal(await page.isChecked('#automaticPerformance'),true)
+  assert.equal(await page.isChecked('#automaticPerformance'),automatic)
+  if(!automatic)await press('#automaticPerformance')
+  assert.equal((await saved(page)).automaticPerformance,true)
   await page.check('#diagnostics')
   await press('#dismiss')
   await page.evaluate(async()=>{

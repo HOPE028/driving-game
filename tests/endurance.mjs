@@ -2,6 +2,7 @@
 // intervals, then retain only aggregate values for the rest of the drive.
 import assert from 'node:assert/strict'
 import {monitorEventLoopDelay} from 'node:perf_hooks'
+import {CARS} from '../cars.js'
 
 function median(values){
   values.sort((a,b)=>a-b)
@@ -154,9 +155,11 @@ export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',ra
   }
   await page.click('[data-detail="'+mapDetail+'"]')
   await ready()
-  if(car){
+  // Garage order and the default car can change independently of the
+  // vehicle indices used by the command line and multiplayer fixtures.
+  if(await page.getAttribute('#cars','value')!==String(car)){
     await page.click('#cars')
-    await page.locator('#carOptions [data-car]').nth(car).click()
+    await page.click('#carOptions [data-car="'+CARS[car].id+'"]')
     await ready()
   }
   assert.equal(await page.getAttribute('#cars','value'),String(car))
@@ -413,7 +416,7 @@ export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',ra
         lastLevel=q.level
         if(prevTime!==undefined)tiers[q.level]++
         internal=q
-      }
+      }else if(world.scene.userData.quality)throw Error('Automatic scene scaling in a fixed-resolution drive')
       if(canvas.width!==width||canvas.height!==height||!automatic&&world.economy!==economy||
         world.track.id!==layout||world.track.mapDetail!==detail||
         this.graphics!==graphics||this.rivalDetail!==rivalDetail)changed++
