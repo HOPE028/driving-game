@@ -47,6 +47,10 @@ Every Max venue uses Monaco’s lighting, vehicle reflections and camera effects
 
 For a wet-weather comparison, start an AI race on [Monaco](CREDITS.md#monaco-textures). Watch each car's spray clear in the tunnel and the field's reflections return in the puddles at the exit. Listen for the stands as you pass the pits and the engine echo under the hotel. Adjust the crowd with the rain and wind slider and the tunnel echo with the engine slider.
 
+**City tour.** Choose **City tour** in the garage or on the phone wheel for an untimed drive through Hikari City. Keep left, turn at any junction and watch for oncoming cars. The map rotates with your heading. The colored indicator shows the light ahead and the distance from your front bumper to the stop line. Traffic queues on red and turns or continues on green. The trip meter counts distance in either direction. There are no laps, ghosts, leaderboards or replays in this mode.
+
+Choose weather and map detail before setting off. **Max Max Max** adds finer storefronts, building trim and overhead wires. **Rival car detail** adjusts how far away traffic is visible. Press **R** to restart at the first avenue or **Esc** to pause. **Back to garage** restores your racing circuit.
+
 **Drift mode.** Choose **Drift** in the garage to start on the 168 m donut pad at Kirisame Hills. The fictional 3.333 km loop has 19 bends and four climbs and descents. Follow the yellow arrows through either gate and use the striped inside boxes to aim for each apex. You can turn around freely. Returning to the garage restores your selected racing circuit.
 
 - For a donut, start from rest in first gear. Hold **W** and either **A** or **D**. The rear tires spin up to the limiter as the car turns sideways. Keep holding both keys to circle the pad. On a gamepad, squeeze **RT** fully and turn the left stick hard. On a phone wheel, hold **Gas** and turn hard.

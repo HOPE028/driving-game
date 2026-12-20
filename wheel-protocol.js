@@ -7,7 +7,7 @@ import { trackInfo } from './tracks.js'
 import { defaultDead, practiceTurns, wheelSteer } from './wheel-tilt.js'
 
 // Raise this when the messages change. Mismatched pages ask for a refresh.
-export const version = 6
+export const version = 7
 export const namespace = 'velocity-wheel-v1-'
 export const actions = new Set(['start', 'pause', 'camera'])
 const music = new Set(['toggle', 'next', 'previous', 'shuffle', 'song', 'seek'])
@@ -71,7 +71,7 @@ const picks = {
   laps: n => Number.isInteger(n) && n >= 1 && n <= 99,
   difficulty: name => difficulties.includes(name),
   // Starting names the car on the phone, so it can never be another one.
-  go: pair => Array.isArray(pair) && pair.length === 2 && ['solo', 'ai', 'drift'].includes(pair[0]) && isCar(pair[1]),
+  go: pair => Array.isArray(pair) && pair.length === 2 && ['solo', 'ai', 'drift', 'city'].includes(pair[0]) && isCar(pair[1]),
   join: pair => Array.isArray(pair) && pair.length === 2 && typeof pair[0] === 'string' && /^\d{6}$/.test(pair[0]) && isCar(pair[1]),
   create: isCar, race: always, leave: always, again: always, resume: always, restart: always, garage: always,
 }

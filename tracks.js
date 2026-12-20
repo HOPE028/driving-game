@@ -11,12 +11,29 @@ export const tracks = [
 export const trackInfo=id=>tracks.find(track=>track.id===id)
 // A separate practice venue, never a race choice or a saved time-trial track.
 export const driftCourse={id:'drift',name:'Kirisame Hills',short:'Kirisame',layout:'Drift mode'}
+export const cityCourse={id:'city',name:'Hikari City',short:'Hikari',layout:'City tour'}
 export const formatLength=metres=>(metres/1000).toFixed(3)+' km'
+
+// Keep each street as an independent stroke. Joining consecutive entries
+// would draw diagonal shortcuts through city blocks on every dashboard.
+export function navigationPath(track,project=p=>[p.x,p.z]){
+  const path=new Path2D()
+  if(track.roads){
+    for(const {a,b} of track.roads){
+      path.moveTo(...project(a))
+      path.lineTo(...project(b))
+    }
+  }else{
+    for(const p of track.centerline)path.lineTo(...project(p))
+    path.closePath()
+  }
+  return path
+}
 
 // The HUD, route cards and in-car navigation all plot (-Z, X). Cross
 // station zero along the road normal, with a length suited to the display.
 export function mapStart(track,halfLength){
-  if(track.id===driftCourse.id)return []
+  if(track.id===driftCourse.id||track.id===cityCourse.id)return []
   const {x,z,nx,nz}=track.centerline[0]
   return [-halfLength,halfLength].map(d=>[-z-nz*d,x+nx*d])
 }

@@ -108,6 +108,8 @@ const conditions={
     rays:0xffce97,elevation:.24,cover:.565,fog:.00232},
   drift:{horizon:0xffd8b2,zenith:0x3769a8,sun:0xffdfb5,ambient:0xbe9879,
     rays:0xffbf80,elevation:.44,cover:.55,fog:.00182},
+  city:{horizon:0xffdbc2,zenith:0x4379bb,sun:0xffdfbd,ambient:0xb2a1a0,
+    rays:0xffbd87,elevation:.48,cover:.57,fog:.0039},
   bahrain:{horizon:0xffbd85,zenith:0x596899,sun:0xffb178,ambient:0xe2ae87,
     rays:0xff984d,elevation:.185,cover:.614,fog:.00146}
 }

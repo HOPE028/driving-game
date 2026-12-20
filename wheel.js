@@ -28,7 +28,7 @@ const naturallyWide = (innerWidth > innerHeight) === (screenAngle() % 180 === 0)
 
 // ---- What the computer tells us -------------------------------------------
 const car = {}, target = {}
-const track = { id: '', centerline: [] }
+let track = { id: '', centerline: [] }
 let mode = '', paint, delay = null, limiterUntil = 0, newest = -1
 
 // Pages change on the phone alone. Music belongs to the computer.
@@ -195,8 +195,7 @@ function receive(packet) {
     feel.shift(performance.now())
   paint = packet.paint
   if (packet.track !== track.id) {
-    track.id = packet.track
-    track.centerline = layoutFor(packet.track).centerline
+    track = layoutFor(packet.track)
     Object.assign(car, target)
   }
   if (Math.hypot(target.x - car.x, target.z - car.z) > 40 || car.spec !== spec) Object.assign(car, target)

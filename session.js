@@ -154,14 +154,22 @@ export class TimeTrial {
   setTrack(track,raceLaps){
     this.track=track
     const id=track.id??'tsukuba'
-    if(!this.saves.has(id))this.saves.set(id,new LapRecords(this.car.spec.id,id))
+    this.touring=id==='city'
+    if(!this.touring&&!this.saves.has(id))this.saves.set(id,new LapRecords(this.car.spec.id,id))
     this.records=this.saves.get(id)
     this.reset(raceLaps!==undefined,raceLaps)
   }
   reset(duel=false,raceLaps=defaultLaps,multiplayer=false){
     this.resetTiming(duel,raceLaps,multiplayer)
-    this.car.reset()
-    this.road=this.track.locate(0,0)
+    const spawn=this.track.spawn
+    this.car.reset(spawn?.x,spawn?.z,spawn?.yaw)
+    this.road=this.track.locate(this.car.x,this.car.z)
+    if(this.touring){
+      this.running=true
+      this.track.tour?.reset()
+      this.sampleTires()
+      return
+    }
     this.record()
   }
   startFlyingLap(){
@@ -192,10 +200,11 @@ export class TimeTrial {
     this.drift=this.track.id==='drift'?new DriftRun():null
     // A side-by-side grid start uses a shared wall clock. Keep it out of
     // the solo leaderboard and avoid building a second ghost during a duel.
-    const saved=duel||this.drift?{times:[],frames:[]}:this.records.read(this.car.wetness)
+    const timed=!duel&&!this.drift&&!this.touring
+    const saved=timed?this.records.read(this.car.wetness):{times:[],frames:[]}
     this.best=saved.times[0]?.time??Infinity
     this.ghost=saved.frames
-    this.pace=duel||this.drift?null:new Pace(this.track,this.best,this.ghost,cadence*stepSize)
+    this.pace=timed?new Pace(this.track,this.best,this.ghost,cadence*stepSize):null
     this.lap=1;this.running=false;this.elapsed=0;this.distance=0;this.ticks=0;this.lastLap=null
     this.lastRecording=null
     this.frames=[];this.telemetry=[]
@@ -254,6 +263,7 @@ export class TimeTrial {
   }
   step(input){
     if(!this.beginStep(input))return
+    this.track.tour?.step(stepSize,this)
     this.vehicleContacts?.(this.raceElapsed+stepSize)
     this.finishStep()
   }
@@ -289,14 +299,17 @@ export class TimeTrial {
     const c=this.car,prev=this.road,L=this.track.length
     let r=this.road=this.track.locate(c.x,c.z,prev.index)
     const side=r.lateral<0?-1:1
-    const wx=r.wallNx??side*r.nx,wz=r.wallNz??side*r.nz
+    // City blocks have corners and open junctions. The closest curb to
+    // the centre of the car need not be the one its bumper touched.
+    const contact=this.track.wallContact?.(c)
+    const wx=contact?.nx??r.wallNx??side*r.nx,wz=contact?.nz??r.wallNz??side*r.nz
     const norm=Math.hypot(wx,wz),nx=wx/norm,nz=wz/norm
     const s=Math.sin(c.yaw),k=Math.cos(c.yaw)
     const localX=nx*k-nz*s,localZ=nx*s+nz*k
     const scale=r.soil ? .5 : .48
     const extent=Math.abs(localX)*c.spec.width*scale+Math.abs(localZ)*c.spec.length*scale
     const clearance=(r.barrier-Math.abs(r.lateral))*side*(r.nx*nx+r.nz*nz)
-    let overlap=extent-clearance
+    let overlap=this.track.wallContact?(contact?.depth??0):extent-clearance
     // Allow for the curve between the bumper and the centre tangent.
     if(r.soil&&overlap>-.2)overlap=stageOverlap(this.track,c,r,overlap,nx,nz,s,k)
     if(overlap>0){
@@ -329,6 +342,10 @@ export class TimeTrial {
     // corrected pose, including the first frame after touching a barrier.
     this.sampleTires(stepSize)
     c.suspension.step(stepSize,c)
+    if(this.touring){
+      this.distance+=c.speed*stepSize
+      return
+    }
     if(this.drift){
       this.drift.step(c,r,overlap>0)
       // Free practice has no finish line. Bound replay memory to two

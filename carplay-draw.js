@@ -1,6 +1,6 @@
 // Drawings shared by the dash screen and the pop-up.
 import {apps} from './carplay.js'
-import {driftCourse,trackInfo} from './tracks.js'
+import {driftCourse,cityCourse,trackInfo,navigationPath} from './tracks.js'
 
 export const palette={ground:'#141d31',raised:'#22304c',dock:'#0c1322',text:'#f4f7fd',muted:'#a3b3cf',play:'#35cf68',needle:'#ff5a3c',cold:'#59b6ff',good:'#43d67a',hot:'#ff9a3d',alert:'#ff4d4d'}
 const font='system-ui, -apple-system, "Segoe UI", Arial, sans-serif'
@@ -57,7 +57,7 @@ export const gearLabel=car=>car.gear<0?'R':String(car.gear)
 export const tireColor=temp=>temp<65?palette.cold:temp<=95?palette.good:temp<=120?palette.hot:palette.alert
 export const tireState=temp=>temp<65?'Cold':temp<=95?'Good grip':temp<=120?'Hot':'Overheating'
 
-export const courseName=track=>track?.id===driftCourse.id?driftCourse.short:trackInfo(track?.id)?.short??'Circuit'
+export const courseName=track=>track?.id===cityCourse.id?cityCourse.short:track?.id===driftCourse.id?driftCourse.short:trackInfo(track?.id)?.short??'Circuit'
 
 // Heading-up course map over a 50 m grid, so the ground visibly moves.
 const routes=new WeakMap()
@@ -69,9 +69,7 @@ export function drawMap(c,{x,y,w,h},car,track,{label=true,low=.64}={}){
   if(car&&track?.centerline?.length){
     let route=routes.get(track)
     if(!route){
-      route=new Path2D()
-      for(const p of track.centerline)route.lineTo(p.x,p.z)
-      route.closePath()
+      route=navigationPath(track)
       routes.set(track,route)
     }
     const pad=track.id===driftCourse.id?track.centerline[0]:null
@@ -90,6 +88,10 @@ export function drawMap(c,{x,y,w,h},car,track,{label=true,low=.64}={}){
     if(pad){
       c.beginPath();c.arc(pad.x,pad.z,pad.halfWidth,0,turn)
       c.fillStyle='#52678f';c.fill();c.strokeStyle='#e6eefc';c.lineWidth=4;c.stroke()
+    }else if(track.roads){
+      c.lineCap='square'
+      c.strokeStyle='#99b2d6';c.lineWidth=21;c.stroke(route)
+      c.strokeStyle='#496d9e';c.lineWidth=16;c.stroke(route)
     }else{
       c.strokeStyle='#0c1424';c.lineWidth=30;c.stroke(route)
       c.strokeStyle='#e6eefc';c.lineWidth=21;c.stroke(route)
