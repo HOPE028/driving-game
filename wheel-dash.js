@@ -48,16 +48,16 @@ export function drawDash(c, { w, h }, car) {
     return
   }
   const pad = Math.max(8, w * .03), run = car.run
-  const x = w * .39, room = w - x - pad
+  const gearWidth = w * .32, gearHeight = h * .55
+  rounded(c, pad, pad, gearWidth, gearHeight, 6, lights.cell)
+  const gear = Math.min(gearHeight, gearWidth * 1.25)
+  say(c, gearLabel(car), pad + gearWidth / 2, pad + gearHeight * .5 + gear * .35, gear, lights.yellow, 'center')
+  const x = pad * 2 + gearWidth, room = w - x - pad
   const speed = String(Math.round(Math.abs(car.speed) * 3.6))
-  const size = Math.min(h * .30, room * (speed.length > 2 ? .32 : .4))
+  const size = Math.min(h * .31, room * (speed.length > 2 ? .43 : .52))
   const baseline = pad + size * .8
-  const gear = size * .61
-  rounded(c, x, baseline - gear, gear, gear, 4, '#ff323d')
-  say(c, gearLabel(car), x + gear / 2, baseline - gear * .22, gear * .76, lights.white, 'center')
-  const start = x + gear + size * .11
-  const width = say(c, speed, start, baseline, size, lights.white)
-  say(c, 'km/h', start + width + 4, baseline, size * .21, lights.quiet, 'left', 700)
+  const width = say(c, speed, x, baseline, size, lights.white)
+  say(c, 'km/h', x + width + 4, baseline, size * .21, lights.quiet, 'left', 700)
 
   // Gas and brake as the car receives them, so the driver can trust them.
   const bars = baseline + h * .05, bar = Math.max(5, h * .028)

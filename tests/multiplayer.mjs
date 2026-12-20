@@ -170,6 +170,7 @@ async function join(host,guest,code,viaLink) {
     // Open a new document, not just a hash change in an existing garage.
     await guest.goto('about:blank')
     await guest.goto(link).catch(()=>{throw Error('Could not load the shared game link')})
+    await guest.click('#skipWheel', {timeout:90000})
   } else {
     assert.ok(await copied(host,'#lobbyCopyCode')===code)
     await guest.click('#multiplayer')

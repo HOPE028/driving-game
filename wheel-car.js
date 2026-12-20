@@ -12,6 +12,7 @@ export class CarView {
     this.image.alt = ''
     this.image.draggable = false
     this.node.append(this.image)
+    this.resize = new ResizeObserver(() => this.draw())
     this.cars = new Map()
     this.reset()
   }
@@ -20,6 +21,7 @@ export class CarView {
     if (!scene) return
     const { slot, car, slide } = scene
     if (this.node.parentNode !== slot) slot.append(this.node)
+    this.resize.observe(this.node)
     if (this.id !== car.id) {
       this.id = car.id
       this.reset()
@@ -45,6 +47,7 @@ export class CarView {
   }
   // Give the steering the whole phone back.
   close() {
+    this.resize.disconnect()
     this.scene = null
     this.session = {}
     const { stage } = this

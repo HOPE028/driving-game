@@ -16,6 +16,7 @@ export async function cameraFeelTest(page) {
   await page.selectOption('#cameraFeel','fun')
   assert.equal(await saved(),'fun')
   await page.reload()
+  await page.click('#skipWheel', {timeout:90000})
   await page.waitForSelector('#drive',{timeout:60000})
   await settings('#garage')
   assert.equal(await page.inputValue('#cameraFeel'),'fun')

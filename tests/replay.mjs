@@ -97,6 +97,7 @@ export async function replayTest(page,{car=0,rain=false,output}={}){
   assert.ok(await page.evaluate(()=>liveIntact()&&poseMatches()))
   await page.click('#pausePanel [data-action=garage]')
   await page.reload()
+  await page.click('#skipWheel', {timeout:90000})
   await page.click('#garage [data-open=times]',{timeout:90000})
   await page.click('[data-condition='+(rain?'wet':'dry')+']')
   await page.click(rain?'#watchWet':'#watchDry')

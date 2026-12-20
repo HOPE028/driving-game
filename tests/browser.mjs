@@ -78,6 +78,7 @@ async function installLapDriver(p,{excursion=false,watchGhost=false}={}){
 export async function lapTest(p,{rain=false,output='screenshots',excursion=false}={}){
   const shot=title=>output&&p.screenshot({path:output+'/'+title+(rain?'-wet':'')+'.png'})
   await p.waitForSelector('#drive',{timeout:15000})
+  if(await p.isVisible('#skipWheel'))await p.click('#skipWheel')
   await p.waitForTimeout(420)
   if(!rain)await shot('garage')
   if(rain)await p.click('#weather')
@@ -114,7 +115,7 @@ export async function lapTimesTest(p,options={}){
   if(!last||last!==await p.innerText('#best'))throw Error('Missing last lap or personal best')
   for(const menu of ['pausePanel','garage']){
     if(menu==='pausePanel')await p.keyboard.press('Escape')
-    else await p.reload()
+    else {await p.reload();await p.click('#skipWheel')}
     await p.click('#'+menu+' [data-open=times]',{timeout:30000})
     const condition=menu==='garage'?'all':options.rain?'wet':'dry'
     if(await p.getAttribute('[data-condition="'+condition+'"]','aria-pressed')!=='true'||
@@ -137,6 +138,7 @@ export async function lapTimesTest(p,options={}){
 // World coordinates are measured separately from projected lap distance.
 export async function speedTest(p) {
   await p.waitForSelector('#drive', {timeout:30000})
+  if(await p.isVisible('#skipWheel'))await p.click('#skipWheel')
   await p.evaluate(async () => {
     const {Driving} = await import('./driving.js')
     const step = Driving.prototype.step
@@ -218,6 +220,7 @@ export async function shiftTest(p) {
     }
   }
   await p.waitForSelector('#drive', {timeout:30000})
+  if(await p.isVisible('#skipWheel'))await p.click('#skipWheel')
   await checkBindings('K','J')
   await checkShifts(p, 'K','J','E','Q')
   await p.keyboard.press('Escape')
@@ -228,6 +231,7 @@ export async function shiftTest(p) {
   await p.selectOption('#shiftUp', 'J')
   await p.reload()
   await p.waitForSelector('#drive', {timeout:30000})
+  if(await p.isVisible('#skipWheel'))await p.click('#skipWheel')
   await checkBindings('J','K')
   await p.click('[data-open=settings]')
   await p.selectOption('#shiftDown', 'J')
@@ -236,6 +240,7 @@ export async function shiftTest(p) {
   await p.selectOption('#shiftDown', 'Q')
   await p.reload()
   await p.waitForSelector('#drive', {timeout:30000})
+  if(await p.isVisible('#skipWheel'))await p.click('#skipWheel')
   await checkBindings('E','Q')
   await checkShifts(p, 'E','Q','K','J')
 }

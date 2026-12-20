@@ -12,8 +12,9 @@ import { WheelLink } from './wheel-link.js'
 import { WheelMenu } from './wheel-menu.js'
 import { codeFrom, keyFrom, keyHash, readCar, readMusic, validTuning } from './wheel-protocol.js'
 import { Coaching, loadProfile, saveProfile, defaults } from './wheel-profile.js'
+import { buildFace } from './wheel-face.js'
 import { WheelSetup } from './wheel-setup.js'
-import { gravityReading, grip, lean, wheelAngle, wrap } from './wheel-tilt.js'
+import { gravityReading, grip, lean, pitch, wheelAngle, wrap } from './wheel-tilt.js'
 
 const el = id => document.getElementById(id)
 const root = document.documentElement
@@ -50,8 +51,7 @@ class RemoteCarPlay extends CarPlay {
 }
 const carplay = new RemoteCarPlay()
 const panel = new CarplayPanel(el('carplayPanel'), document.createElement('button'), carplay, drawDash)
-const liveWheel = el('liveWheel')
-panel.root.querySelector('[data-app=dash]').append(liveWheel)
+buildFace(el('jolt'))
 panel.refresh()
 carplay.listen(() => {
   // With in-car apps switched off in settings, only the dash is left.
@@ -95,7 +95,7 @@ function setMode(next) {
 }
 function showMode() {
   const [icon, name] = caps[mode] ?? ['pause', 'Pause']
-  el('pauseCap').querySelector('use').setAttribute('href', '#' + icon)
+  el('pauseCap').querySelector('use').setAttribute('href', '#wc-' + icon)
   el('pauseCap').querySelector('span').textContent = name
   el('face').classList.toggle('choosing', choosing())
   el('face').classList.toggle('parked', mode !== 'drive')
@@ -140,6 +140,11 @@ function receive(packet) {
       showMode()
       send(true)
     }
+    return
+  }
+  if (packet.type === 'setup' && started && !keys) {
+    if (packet.action === 'edit' && active && choosing() && !setup.active) el('editWheel').click()
+    else setup.command(packet)
     return
   }
   if (packet.type === 'tuning' && active && profile && validTuning(packet)) {
@@ -299,7 +304,7 @@ function feedback() {
 }
 function activate(resume = false) {
   const { lock, dead } = profile ?? defaults
-  link.send({ type: 'activate', lock, dead, resume, n: serial++ })
+  link.send({ type: 'activate', lock, dead, arrows: keys, resume, n: serial++ })
 }
 function configure(p) {
   profile = p
@@ -311,7 +316,9 @@ function configure(p) {
   activate()
   showMode()
 }
-const setup = new WheelSetup(configure, () => feel.tick())
+const setup = new WheelSetup(configure, () => feel.tick(), (guide, reliable) => {
+  link.send({ type: reliable ? 'guide' : 'state', n: serial++, guide })
+})
 el('editWheel').onclick = () => {
   if (!choosing()) return
   if (keys) return start()
@@ -407,7 +414,7 @@ function drive(steering = 'rotation') {
   else activate()
   root.classList.toggle('keys', keys)
   // Both pedals stay anchored. Backup arrows occupy Drift's usual spot.
-  document.querySelector(keys ? '.grip.right' : '.grip.left').prepend(document.querySelector('.drift'))
+  document.querySelector(keys ? '.wheelGrip.right' : '.wheelGrip.left').prepend(document.querySelector('.drift'))
   step('wheel')
   layout()
   showMode()
@@ -416,7 +423,8 @@ function stop() {
   motionSession?.abort()
   if (!started) return
   started = active = false
-  setup.root.hidden = el('advice').hidden = true
+  setup.close()
+  el('advice').hidden = true
   menu.show(false, false)
   release()
   awake?.release()
@@ -438,7 +446,7 @@ function steer(now) {
       const up = grip(reading, naturallyWide)
       if (up !== null && up !== hold && Math.abs(wheelAngle(reading, up)) < 45) { hold = up; layout() }
     }
-    return setup.update(wheelAngle(reading, hold), lean(reading), now)
+    return setup.update(wheelAngle(reading, hold), pitch(reading), now)
   }
   if (!active) return
   send()
@@ -563,7 +571,9 @@ el('wheel').addEventListener('touchstart', event => {
 }, { passive: false })
 el('wheel').addEventListener('contextmenu', event => event.preventDefault())
 el('wheel').addEventListener('pointerdown', event => {
-  if (setup.active || !active || !link.live || suspended || event.target.closest('#pauseRotation')) return
+  if (!link.live || suspended || event.target.closest('#pauseRotation')) return
+  if (setup.active) return setup.practice(event.target.closest('[data-hold]')?.dataset.hold)
+  if (!active) return
   if (choosing()) return
   const screen = event.target.closest('#display')
   const direct = event.target.closest(mode === 'drive' ? '[data-hold],[data-tap]' : '[data-tap]')
@@ -642,7 +652,7 @@ function lift(event) {
 // Keyboard and assistive technology clicks have no preceding pointer release.
 el('wheel').addEventListener('click', event => {
   const cap = event.target.closest('[data-tap]')
-  if (cap && !event.detail && active && link.live && !suspended && (mode === 'drive' || cap.id === 'pauseCap')) tap(cap.dataset.tap)
+  if (!setup.active && cap && !event.detail && active && link.live && !suspended && (mode === 'drive' || cap.id === 'pauseCap')) tap(cap.dataset.tap)
 })
 window.addEventListener('pointerup', lift)
 window.addEventListener('pointercancel', lift)
@@ -666,17 +676,20 @@ function layout() {
   const style = getComputedStyle(probe)
   const insets = ['Top', 'Right', 'Bottom', 'Left'].map(side => parseFloat(style['padding' + side]) || 0)
   const [st, sr, sb, sl] = [0, 1, 2, 3].map(side => insets[(side + turned / 90) % 4])
-  // In portrait lock the status bar lands beside one thumb. Some browser
-  // windows expose no safe inset there. Keep both grips equally far in.
-  const status = apple && !installed && !upright ? Math.min(60, w * .075) : 0
+  // Portrait Safari can reserve space below the viewport and blur above
+  // it. Balance the grips relative to the glass, accounting for that strip.
+  const portrait = !upright && height > width
+  const status = portrait && (sl || sr || apple && !installed) ? Math.min(96, w * .12) : 0
+  const bottom = portrait ? clamp(screen.height - height, 0, status) : 0
   const margin = Math.max(sl, sr, status)
-  const u = Math.min((h - st - sb) / 360, h / 390, (w - 2 * margin) / 760, 1.7)
-  const edge = Math.max(margin, 24 * u)
+  const left = turned === 270 ? Math.max(sl, margin - bottom) : margin
+  const right = turned === 90 ? Math.max(sr, margin - bottom) : margin
+  const u = Math.min((h - st - sb) / 360, h / 390, (w - left - right) / 760, 1.7)
   const top = Math.max(st, 16 * u)
   const sizes = {
     x: Math.round((viewport?.offsetLeft ?? 0) + (width - w) / 2),
     y: Math.round((viewport?.offsetTop ?? 0) + (height - h) / 2),
-    w, h, u, st: top, sr: edge, sb: Math.max(sb, 16 * u), sl: edge,
+    w, h, u, st: top, sr: Math.max(right, 24 * u), sb: Math.max(sb, 16 * u), sl: Math.max(left, 24 * u),
     body: top + 44 * u, left: 140 * u, right: 140 * u,
   }
   for (const [name, value] of Object.entries(sizes)) el('face').style.setProperty('--' + name, value + 'px')
@@ -689,7 +702,6 @@ for (const event of ['resize', 'scroll']) window.visualViewport?.addEventListene
 document.addEventListener('fullscreenchange', layout)
 
 // ---- Every frame ----------------------------------------------------------
-for (let i = 0; i < 15; i++) el('lights').append(document.createElement('i'))
 const lamps = [...el('lights').children], line = el('line'), lineText = line.querySelector('span')
 let before = 0, drawnAngle
 function frame(now) {
@@ -699,6 +711,7 @@ function frame(now) {
   // can finish the neutral check, but cannot stand in for a new turn.
   if (started && setup.active && setup.session.stage === 'center' && !document.hidden &&
       reading && now - captured > 50 && now - captured < 1000) steer(now)
+  if (started && setup.active && link.live && !document.hidden) setup.sync(now)
   if (!started || choosing() || setup.active || !active) return
   const dt = Math.min(.1, (now - before) / 1000)
   before = now
@@ -722,14 +735,6 @@ function frame(now) {
   const driving = link.live && !suspended && !document.hidden && mode === 'drive'
   feel.road(driving ? { ...target, pace: Math.abs(target.speed) * 3.6 / (car.spec?.topSpeedKph ?? Infinity) } : {}, now)
   if (carplay.playing && link.live) carplay.position += dt
-  liveWheel.toggleAttribute('hidden', !car.spec)
-  if (car.spec && carplay.app === 'dash') {
-    const turn = Math.round(keys ? 60 * (down('left') - down('right')) : angle())
-    if (turn !== drawnAngle) {
-      liveWheel.style.transform = 'rotate(' + -turn + 'deg)'
-      drawnAngle = turn
-    }
-  }
   panel.update(car, track, now, paint)
   const lost = !link.live || suspended
   coach.hidden = !lost

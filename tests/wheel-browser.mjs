@@ -48,20 +48,33 @@ async function garage(game, phone, portrait) {
     const pose = wheel.onView
     wheel.onView = view => { window.pose = view; pose(view) }
   })
-  assert.equal(await game.evaluate(() => wheel.lock), 65)
-  await phone.tap('#editWheel')
-  await phone.evaluate(() => { window.turn = -65 })
-  await phone.waitForFunction(() => document.querySelector('#tResponse').textContent === '100% right')
+  assert.deepEqual(await game.evaluate(() => [wheel.lock, wheel.dead]), [60, 3])
+  if (portrait) await phone.tap('#editWheel')
+  else {
+    await game.click('#addWheel')
+    await game.click('#editController')
+  }
+  await game.waitForSelector('#tSave')
+  await phone.evaluate(() => { window.turn = -60 })
+  await game.waitForFunction(() => document.querySelector('#guideValue').textContent === '100% right')
+  await phone.evaluate(() => { window.turn = 3 })
+  await game.waitForFunction(() => document.querySelector('#guideValue').textContent === 'Centered')
+  await game.focus('#tlock')
+  await game.keyboard.press('ArrowRight')
+  await game.focus('#tdead')
+  await game.keyboard.press('ArrowRight')
+  await game.click('#tFeel')
   await phone.evaluate(() => { window.turn = 0 })
-  await phone.waitForFunction(() => document.querySelector('#tResponse').textContent === 'Centered')
-  await phone.tap('#tFeel')
-  await phone.tap('#tSave')
+  await game.click('#tSave')
+  await game.waitForFunction(() => wheel.lock === 65 && wheel.dead === 4)
   assert.equal(await phone.evaluate(() => JSON.parse(localStorage.getItem('velocity.grip.v1')).feel), false)
+  if (!portrait) await game.click('#dismiss')
   await phone.tap('[data-kind=solo]')
   await phone.waitForSelector('.pCarView.live')
   const slot = '[data-slot=car]'
   const delta = (x, y) => portrait ? [-y, x] : [x, y]
-  const { x, y } = await center(phone, slot)
+  const start = await center(phone, slot)
+  const { x, y } = start
   await phone.mouse.move(x, y)
   await phone.mouse.down()
   const [dx, dy] = delta(140, 50)
@@ -70,7 +83,7 @@ async function garage(game, phone, portrait) {
   await game.waitForFunction(() => window.pose?.elevation > .35)
   assert.equal(await game.evaluate(() => pose.car), 'r35', 'flicking should keep the same car')
   const session = await phone.context().newCDPSession(phone)
-  const pinch = (type, dx) => session.send('Input.dispatchTouchEvent', {
+  const pinch = (type, dx, { x, y } = start) => session.send('Input.dispatchTouchEvent', {
     type, touchPoints: dx ? [{ x: x - dx, y }, { x: x + dx, y }] : [],
   })
   await pinch('touchStart', 40)
@@ -86,6 +99,33 @@ async function garage(game, phone, portrait) {
   await phone.tap('.pGo')
   await phone.tap('.pGo')
   await phone.waitForSelector('.pRace')
+  const summary = await center(phone, '[data-slot=race]')
+  assert.ok(Math.abs(summary[portrait ? 'y' : 'x'] - 422) < 2)
+  await phone.mouse.move(summary.x, summary.y)
+  await phone.mouse.down()
+  await phone.mouse.move(summary.x + dx, summary.y + dy, { steps: 6 })
+  await phone.mouse.up()
+  await game.waitForFunction(() => pose.car === 'laferrari' && pose.elevation > .35)
+  await pinch('touchStart', 40, summary)
+  await pinch('touchMove', 85, summary)
+  await pinch('touchEnd')
+  await game.waitForFunction(() => pose.zoom < 1)
+  await phone.locator('[data-slot=race]').dblclick()
+  await game.waitForFunction(() => pose.zoom === 1 && pose.yaw === -2.36)
+  assert.equal(await phone.locator('.pRace [data-p=paintName], .pRace .pDot').count(), 0)
+  await phone.tap('.pRaceBar [data-set=true]')
+  await game.waitForFunction(() => JSON.parse(localStorage.getItem('apex.prefs.2')).rain)
+  await phone.tap('.pCourse')
+  await phone.waitForSelector('.pTrack [data-set=true][aria-pressed=true]')
+  await phone.tap('.pGo')
+  await phone.tap('.pRaceBar [data-set=false]')
+  await game.waitForFunction(() => !JSON.parse(localStorage.getItem('apex.prefs.2')).rain)
+  const bottom = await center(phone, '.pGo')
+  for (const selector of ['.pCourse', '.pRaceBar .pChoice', '#editWheel']) {
+    const pos = await center(phone, selector)
+    const axis = portrait ? 'x' : 'y'
+    assert.ok(Math.abs(pos[axis] - bottom[axis]) < 8)
+  }
   for (const [w, h] of [[667, 375], [844, 390]]) {
     const [width, height] = portrait ? [h, w] : [w, h]
     await phone.setViewportSize({ width, height })
@@ -128,9 +168,21 @@ async function driving(game, phone, relay) {
   await phone.waitForSelector('#pauseCap')
   const brakeTop = await checkPedals(phone)
   if (relay) {
+    // Portrait lock with 62 px of browser chrome outside the viewport.
+    await phone.evaluate(() => Object.defineProperty(screen, 'height', { configurable: true, value: 874 }))
+    await phone.setViewportSize({ width: 402, height: 812 })
+    await phone.waitForFunction(() => document.querySelector('#face').offsetWidth === 812)
+    const gas = await phone.locator('.gas').boundingBox()
     const { y } = await phone.locator('.brake').boundingBox()
-    assert.ok(y >= 62, 'The left thumb clears the status bar in portrait lock')
+    assert.ok(Math.abs(y - (874 - gas.y - gas.height)) <= 2, 'Grips balance on the physical screen')
+    await phone.evaluate(() => delete screen.height)
+    await phone.setViewportSize({ width: 390, height: 844 })
+    await phone.waitForFunction(() => document.querySelector('#face').offsetWidth === 844)
+    assert.ok(y >= 94, 'The left thumb clears the status bar in portrait lock')
   }
+  const lamps = await phone.locator('#lights').boundingBox()
+  assert.ok((relay ? lamps.height : lamps.width) > 625)
+  assert.ok((relay ? lamps.width : lamps.height) >= 23)
   assert.equal(await phone.isVisible('[data-tap=center]'), true)
   await phone.waitForFunction(() => document.querySelector('#line span').textContent.includes('ms'))
   await game.waitForFunction(() => window.controls && wheel.input.clock.ready)
@@ -208,6 +260,7 @@ async function driving(game, phone, relay) {
     await game.waitForFunction(() => !controls.throttle && !controls.rear)
     await touches('touchEnd')
     await game.waitForSelector('#pausePanel')
+    await game.waitForSelector('#lostController')
     await phone.evaluate(() => window.dispatchEvent(new Event('focus')))
     await phone.reload()
     await phone.waitForFunction(() => document.querySelector('#startHelp').textContent.startsWith('Connected'))
@@ -215,6 +268,7 @@ async function driving(game, phone, relay) {
     await phone.waitForSelector('#stopped button')
     await game.waitForFunction(() => wheel.owned)
     assert.equal(await game.evaluate(() => wheel.lock), 65)
+    assert.equal(await game.isVisible('#lostController'), false)
     await phone.tap('#stopped button:first-of-type')
     await game.waitForSelector('#pausePanel', { state: 'hidden' })
   }
@@ -257,7 +311,7 @@ async function driving(game, phone, relay) {
   for (const turn of [36, -36]) {
     await phone.evaluate(a => { window.turn = a }, turn)
     await game.waitForFunction(a => controls.steer * Math.sign(a) > .2, turn)
-    await phone.waitForFunction(a => document.querySelector('#liveWheel').style.transform === 'rotate(' + -a + 'deg)', turn)
+    await game.waitForFunction(a => document.querySelector('#liveWheel').style.transform === 'rotate(' + -a + 'deg)', turn)
   }
   await phone.tap('#pauseCap')
   await game.waitForSelector('#pausePanel')
@@ -284,6 +338,16 @@ try {
     await game.addInitScript(() => localStorage.setItem('velocity.analytics', 'decline'))
     await game.goto(site)
     await game.waitForSelector('#drive')
+    await game.waitForSelector('#wheelStart[open]')
+    await game.keyboard.press('Escape')
+    await game.mouse.click(8, 8)
+    assert.ok(await game.isVisible('#wheelStart'))
+    if (!relay) {
+      await game.click('#skipWheel')
+      assert.equal(await game.isVisible('#wheelStart'), false)
+      await game.reload()
+      await game.waitForSelector('#wheelStart[open]')
+    }
     await game.evaluate(inspectGame)
     const phone = await wheelPage(browser, site, signal, { relay, guided: true, portrait: relay, errors })
     if (relay) {
@@ -294,6 +358,19 @@ try {
     await garage(game, phone, relay)
     console.log('Calibration and garage passed')
     await driving(game, phone, relay)
+    // Migrate the former automatic 1° setting, but respect an explicit
+    // adjustment back to 1° after the driver has tried the new defaults.
+    const profiles = await phone.evaluate(async () => {
+      const { loadProfile, saveProfile } = await import('./wheel-profile.js')
+      const old = { lock: 90, dead: 1, center: 2, feel: false }
+      localStorage.setItem('velocity.grip.v1', JSON.stringify(old))
+      const migrated = loadProfile()
+      saveProfile(old)
+      return [migrated, loadProfile()]
+    })
+    assert.deepEqual(profiles[0], { lock: 60, dead: 3, center: 2, feel: false })
+    assert.equal(profiles[1].dead, 1)
+    assert.equal(profiles[1].lock, 90)
     assert.deepEqual(errors, [])
     await phone.context().close()
     await game.context().close()

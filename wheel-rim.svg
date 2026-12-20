@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240">
+  <defs>
+    <radialGradient id="leather" gradientUnits="userSpaceOnUse" cx="120" cy="120" r="118">
+      <stop offset=".71" stop-color="#020408"/><stop offset=".77" stop-color="#161b23"/>
+      <stop offset=".88" stop-color="#414854"/><stop offset=".96" stop-color="#10141a"/><stop offset="1" stop-color="#020309"/>
+    </radialGradient>
+    <linearGradient id="steel" x2=".25" y2="1">
+      <stop stop-color="#f7fafc"/><stop offset=".15" stop-color="#9aa8ba"/><stop offset=".35" stop-color="#465061"/>
+      <stop offset=".7" stop-color="#222936"/><stop offset="1" stop-color="#99a4b2"/>
+    </linearGradient>
+    <linearGradient id="hub" x2="0" y2="1">
+      <stop stop-color="#474d56"/><stop offset=".5" stop-color="#1b2029"/><stop offset="1" stop-color="#090e16"/>
+    </linearGradient>
+    <g id="thumb">
+      <path d="M18 60Q34 63 40 81L52 93Q58 100 48 107L43 135Q29 143 27 172L17 174Q-8 121 18 60" fill="url(#hub)" stroke="#050a10" stroke-width="3"/>
+      <path d="M22 69Q31 72 35 88L45 100 36 131Q25 139 22 161" fill="none" stroke="#858d9b" stroke-width="2" stroke-dasharray="3 3"/>
+      <rect x="36" y="106" width="19" height="19" rx="8" fill="#0d1118" stroke="#7e8793"/>
+      <circle cx="45.5" cy="115.5" r="6" fill="#ff323d"/>
+    </g>
+    <g id="bolt"><circle cx="120" cy="89" r="3.2" fill="url(#steel)"/><circle cx="120" cy="89" r="1.5" fill="#121722"/></g>
+  </defs>
+  <g>
+    <circle cx="120" cy="120" r="102" fill="none" stroke="url(#leather)" stroke-width="32"/>
+    <circle cx="120" cy="120" r="118" fill="none" stroke="#89919c" stroke-width="1.4"/>
+    <circle cx="120" cy="120" r="90" fill="none" stroke="#ee4755" stroke-width="1.7" stroke-dasharray="4 3"/>
+    <path d="M111 3Q120 2 129 3L127 34H113Z" fill="#ff323d"/>
+    <path d="M111 9H129" stroke="#ff9290" stroke-width="4"/>
+    <path fill-rule="evenodd" fill="url(#steel)" stroke="#0a101a" stroke-width="3"
+      d="M25 96 89 98Q120 77 151 98L215 96V135L169 139Q143 143 143 205L97 205Q97 143 71 139L25 135Z
+         M108 159 115 194H125L132 159Z M60 110V121L80 124V111Z M180 110V121L160 124V111Z"/>
+    <use href="#thumb"/><use href="#thumb" transform="translate(240 0) scale(-1 1)"/>
+    <circle cx="120" cy="120" r="39" fill="url(#hub)" stroke="#10171f" stroke-width="4"/>
+    <use href="#bolt"/><use href="#bolt" transform="rotate(60 120 120)"/><use href="#bolt" transform="rotate(120 120 120)"/>
+    <use href="#bolt" transform="rotate(180 120 120)"/><use href="#bolt" transform="rotate(240 120 120)"/><use href="#bolt" transform="rotate(300 120 120)"/>
+    <circle cx="120" cy="120" r="24" fill="#0c111b" stroke="url(#steel)" stroke-width="3"/>
+    <path d="M115 109H123L115 131H107ZM127 109H135L127 131H119Z" fill="#ff323d"/>
+  </g>
+</svg>

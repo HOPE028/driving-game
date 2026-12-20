@@ -16,6 +16,7 @@ export async function damageSettingsTest(page){
   await page.selectOption('#cameraFeel','fun')
   await page.selectOption('#rivalDetail','performance')
   await page.reload()
+  await page.click('#skipWheel', {timeout:90000})
   await page.waitForSelector('#drive',{timeout:60000})
   await open('#garage')
   assert.equal(await page.isChecked('#damageEnabled'),false)

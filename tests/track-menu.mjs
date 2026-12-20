@@ -67,6 +67,7 @@ export async function trackMenuTest(page,{touch=false}={}){
   await press('[data-detail="performance"]')
   await garage('kelo')
   await page.reload()
+  await page.click('#skipWheel', {timeout:90000})
   await garage('kelo')
   await press('#chooseTrack')
   await focused('kelo')

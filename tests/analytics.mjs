@@ -59,6 +59,7 @@ export async function analyticsTest(page) {
   await check(1)
   assert.equal(await page.locator('#visitChoice').count(), 0)
   assert.equal(await page.evaluate(() => localStorage.getItem('velocity.analytics')), null)
+  await page.click('#skipWheel')
   await page.click('#garage [data-open=settings]')
   const toggle = page.getByRole('checkbox', {name:'Google Analytics'})
   assert.ok(await toggle.isChecked())
@@ -71,6 +72,7 @@ export async function analyticsTest(page) {
   // Start counting from the opted-out reload. No tag should load until re-enabled.
   requests.length = 0
   await page.reload()
+  await page.click('#skipWheel')
   await page.click('#garage [data-open=settings]')
   assert.equal(await toggle.isChecked(), false)
   await check(0)
@@ -118,6 +120,7 @@ export async function analyticsTest(page) {
     resume()
     await page.unroute('**/*.glb*', delayCar)
   }
+  await page.click('#skipWheel')
   await page.waitForSelector('#lobbyPanel')
   await page.waitForFunction(() => window.tagLoaded && !location.hash)
   assert.equal(await page.evaluate(() => window.tagHash), '')
@@ -128,6 +131,7 @@ export async function analyticsTest(page) {
   const failed = page.waitForEvent('requestfailed', request => request.url() === tag)
   await page.reload()
   await failed
+  await page.click('#skipWheel')
   await driftTest(page)
   await check(3)
 }

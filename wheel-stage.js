@@ -11,6 +11,26 @@ const prints = {
   front: 'diffuseColor *= texture2D(map, vec2(gl_FrontFacing ? 1. - vMapUv.x : vMapUv.x, vMapUv.y));',
 }
 
+// Keep the upper and lower silhouette across the footprint. Projecting
+// these few points during a drag avoids walking the mesh on every frame.
+function silhouette(scene, box, size) {
+  const cells = new Map(), v = new T.Vector3()
+  scene.traverse(node => {
+    const positions = node.geometry?.attributes.position
+    if (!positions) return
+    for (let i = 0; i < positions.count; i++) {
+      v.fromBufferAttribute(positions, i).applyMatrix4(node.matrixWorld)
+      const x = Math.floor(12 * (v.x - box.min.x) / size.x)
+      const z = Math.floor(24 * (v.z - box.min.z) / size.z)
+      const key = z * 16 + x, pair = cells.get(key)
+      if (!pair) cells.set(key, [v.clone(), v.clone()])
+      else if (v.y < pair[0].y) pair[0].copy(v)
+      else if (v.y > pair[1].y) pair[1].copy(v)
+    }
+  })
+  return [...cells.values()].flat()
+}
+
 export class Stage {
   constructor() {
     this.renderer = new T.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'low-power' })
@@ -38,7 +58,8 @@ export class Stage {
   }
   async load(id) {
     const { scene } = await this.loader.loadAsync('./models/phone/' + id + '.glb')
-    const size = new T.Box3().setFromObject(scene).getSize(new T.Vector3()), paint = [], owned = new Set()
+    const box = new T.Box3().setFromObject(scene)
+    const size = box.getSize(new T.Vector3()), paint = [], owned = new Set()
     scene.traverse(({ geometry, material }) => {
       if (!geometry) return
       owned.add(geometry).add(material)
@@ -51,7 +72,7 @@ export class Stage {
       }
     })
     return {
-      scene, size, paint,
+      scene, size, paint, outline: silhouette(scene, box, size),
       dispose() {
         scene.removeFromParent()
         for (const item of owned) { item.dispose(); item.source?.data?.close?.() }
@@ -69,13 +90,21 @@ export class Stage {
     }
     for (const material of model.paint) material.color.set(color)
     if (this.width !== width || this.height !== height) renderer.setSize(this.width = width, this.height = height, false)
-    // Fits the car whichever way it is turned.
-    const tall = Math.tan(camera.fov * Math.PI / 360), wide = tall * width / height
-    const far = (Math.max(size.z * .5 / wide, size.y * .72 / tall) * 1.02 + size.x * .5) * zoom
+    // Center the projected car, including the nearer end in a three-quarter
+    // view. Apply pinch zoom after fitting so a deliberate close-up still works.
+    const far = size.z * 1.65
     camera.aspect = width / height
-    camera.updateProjectionMatrix()
+    camera.clearViewOffset()
     camera.position.set(Math.sin(angle) * far * Math.cos(rise), size.y * .46 + far * Math.sin(rise), Math.cos(angle) * far * Math.cos(rise))
     camera.lookAt(0, size.y * .46, 0)
+    camera.updateMatrixWorld()
+    const bounds = new T.Box3(), v = new T.Vector3()
+    for (const point of model.outline) bounds.expandByPoint(v.copy(point).project(camera))
+    const { min, max } = bounds
+    const scale = Math.max(max.x - min.x, max.y - min.y) * zoom / 1.77
+    const x = (1 - scale) / 2 + (max.x + min.x) / 4
+    const y = (1 - scale) / 2 - (max.y + min.y) / 4
+    camera.setViewOffset(width, height, width * x, height * y, width * scale, height * scale)
     renderer.render(scene, camera)
   }
   dispose() {

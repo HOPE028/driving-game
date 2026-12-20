@@ -1,7 +1,7 @@
 // The computer's side of the phone steering wheel (steering.html): pairing, the newest
 // input and the numbers for the phone's screen. The phone's page is wheel.js.
 import { DirectLink } from './race-link.js'
-import { ClockMatch, PhoneInput, actions, admit, isKey, lostAfter, menuAction, musicAction, namespace, newKey, packMusic, roomFor, validTuning, validView } from './wheel-protocol.js'
+import { ClockMatch, PhoneInput, actions, admit, isKey, lostAfter, menuAction, musicAction, namespace, newKey, packMusic, roomFor, validGuide, validTuning, validView } from './wheel-protocol.js'
 
 const store = 'velocity.wheel.v1'
 // Past this the arms drawn in the F1 car would twist.
@@ -77,6 +77,7 @@ export class PhoneWheel {
     Object.assign(this, { onAction, onPick, onControl, onTuning, onView, music, changed, storage, makeLink })
     this.input = new PhoneInput()
     this.owned = false
+    this.guide = null
     this.seat = null
     this.heard = -Infinity
     this.nextPing = this.nextState = 0
@@ -138,14 +139,19 @@ export class PhoneWheel {
   }
   control(active) {
     this.input.release()
-    if (this.owned === active) return
+    const guiding = !!this.guide
+    this.guide = null
+    if (this.owned === active) {
+      if (guiding) this.changed()
+      return
+    }
     this.owned = active
     this.onControl(active)
     this.changed()
   }
   leave() {
-    this.control(false)
     this.seat = null
+    this.control(false)
     this.heard = -Infinity
     this.input.clear()
   }
@@ -178,9 +184,23 @@ export class PhoneWheel {
       }
       return
     }
+    // Only an ordered message may open setup. Late preview frames must
+    // never reopen it after activation or become driving inputs.
+    if (packet.type === 'guide' || packet.type === 'state' && packet.guide) {
+      if (!validGuide(packet.guide) || !Number.isSafeInteger(packet.n) || packet.n < 0) return
+      if (this.guide ? packet.n <= this.guide.n : packet.type === 'state') return
+      const opening = !this.guide
+      this.guide = { ...packet.guide, n: packet.n }
+      if (opening) {
+        this.input.release(packet.n)
+        this.changed()
+      }
+      return
+    }
     if (packet.type === 'activate' && validTuning(packet) && Number.isSafeInteger(packet.n) && packet.n >= 0) {
       if (this.blocked === packet.id && packet.resume) return this.desktop()
       this.blocked = null
+      this.arrows = packet.arrows === true
       this.lock = packet.lock
       this.dead = packet.dead
       this.control(true)
@@ -189,7 +209,7 @@ export class PhoneWheel {
       this.send({ type: 'control', active: 1 })
       return
     }
-    if (!this.owned) return
+    if (!this.owned || this.guide) return
     if (packet.type === 'view' || packet.type === 'state' && packet.view) {
       const { view } = packet
       if (view && validView(view) && view.n > this.lastView) {

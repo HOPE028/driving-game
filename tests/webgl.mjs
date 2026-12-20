@@ -96,7 +96,7 @@ async function run(test,settings={},driver=room){
     await pair(page,phone,site)
     await page.evaluate(measureWheel)
     await phone.evaluate(()=>{window.waving=true})
-  }
+  }else await page.click('#skipWheel',{timeout:60000})
   const result=await test(page)
   assert.deepEqual(errors,[])
   await page.context().close()

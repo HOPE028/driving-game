@@ -16,8 +16,9 @@
 <link rel="stylesheet" href="velocity.css?v=1">
 <link rel="stylesheet" href="carplay.css?v=wheel1">
 <link rel="stylesheet" href="tracks.css?v=grandtour1">
-<link rel="stylesheet" href="wheel.css?v=guide1">
-<link rel="stylesheet" href="wheel-menu.css?v=guide1">
+<link rel="stylesheet" href="wheel-face.css?v=1">
+<link rel="stylesheet" href="wheel.css?v=coach1">
+<link rel="stylesheet" href="wheel-menu.css?v=coach1">
 <script type="importmap">
 {"imports":{
   "./cars.js":"./cars.js?v=formula2",
@@ -25,9 +26,9 @@
   "./track-art.js":"./track-art.js?v=pits1",
   "three":"./vendor/three.module.min.js",
   "./reflections.js":"./reflections.js?v=pits1",
-  "./wheel-stage.js":"./wheel-stage.js?v=wheel3",
-  "./wheel-car.js":"./wheel-car.js?v=wheel3",
-  "./wheel-menu.js":"./wheel-menu.js?v=guide1",
+  "./wheel-stage.js":"./wheel-stage.js?v=coach1",
+  "./wheel-car.js":"./wheel-car.js?v=coach1",
+  "./wheel-menu.js":"./wheel-menu.js?v=coach1",
   "./carplay.js":"./carplay.js?v=wheel1",
   "./carplay-draw.js":"./carplay-draw.js?v=carplay10",
   "./carplay-panel.js":"./carplay-panel.js?v=wheel1",
@@ -42,94 +43,26 @@
   "./stages.js":"./stages.js?v=mesa1",
   "./stage-surfaces.js":"./stage-surfaces.js?v=stages3",
   "./tracks.js":"./tracks.js?v=grandtour1",
-  "./wheel-setup.js":"./wheel-setup.js?v=guide1",
-  "./wheel-dash.js":"./wheel-dash.js?v=guide1",
+  "./wheel-profile.js":"./wheel-profile.js?v=coach1",
+  "./wheel-setup.js":"./wheel-setup.js?v=coach1",
+  "./wheel-dash.js":"./wheel-dash.js?v=coach1",
   "./wheel-feel.js":"./wheel-feel.js?v=wheel3",
   "./wheel-taptic.js":"./wheel-taptic.js?v=wheel3",
-  "./wheel-link.js":"./wheel-link.js?v=wheel3",
-  "./wheel-protocol.js":"./wheel-protocol.js?v=wheel3",
-  "./wheel-tilt.js":"./wheel-tilt.js?v=rotation1"
+  "./wheel-link.js":"./wheel-link.js?v=coach1",
+  "./wheel-face.js":"./wheel-face.js?v=1",
+  "./wheel-protocol.js":"./wheel-protocol.js?v=coach1",
+  "./wheel-tilt.js":"./wheel-tilt.js?v=coach1"
 }}
 </script>
 </head>
 <body>
 <svg id="icons" aria-hidden="true">
-  <!-- The same three-spoke wheel follows the phone in setup and on the dash. -->
-  <defs>
-    <radialGradient id="leather" gradientUnits="userSpaceOnUse" cx="120" cy="120" r="118">
-      <stop offset=".71" stop-color="#020408"/><stop offset=".77" stop-color="#161b23"/>
-      <stop offset=".88" stop-color="#414854"/><stop offset=".96" stop-color="#10141a"/><stop offset="1" stop-color="#020309"/>
-    </radialGradient>
-    <linearGradient id="steel" x2=".25" y2="1">
-      <stop stop-color="#f7fafc"/><stop offset=".15" stop-color="#9aa8ba"/><stop offset=".35" stop-color="#465061"/>
-      <stop offset=".7" stop-color="#222936"/><stop offset="1" stop-color="#99a4b2"/>
-    </linearGradient>
-    <linearGradient id="hub" x2="0" y2="1">
-      <stop stop-color="#474d56"/><stop offset=".5" stop-color="#1b2029"/><stop offset="1" stop-color="#090e16"/>
-    </linearGradient>
-    <g id="thumb">
-      <path d="M18 60Q34 63 40 81L52 93Q58 100 48 107L43 135Q29 143 27 172L17 174Q-8 121 18 60" fill="url(#hub)" stroke="#050a10" stroke-width="3"/>
-      <path d="M22 69Q31 72 35 88L45 100 36 131Q25 139 22 161" fill="none" stroke="#858d9b" stroke-width="2" stroke-dasharray="3 3"/>
-      <rect x="36" y="106" width="19" height="19" rx="8" fill="#0d1118" stroke="#7e8793"/>
-      <circle cx="45.5" cy="115.5" r="6" fill="#ff323d"/>
-    </g>
-    <g id="bolt"><circle cx="120" cy="89" r="3.2" fill="url(#steel)"/><circle cx="120" cy="89" r="1.5" fill="#121722"/></g>
-  </defs>
-  <symbol id="rim" viewBox="0 0 240 240">
-    <circle cx="120" cy="120" r="102" fill="none" stroke="url(#leather)" stroke-width="32"/>
-    <circle cx="120" cy="120" r="118" fill="none" stroke="#89919c" stroke-width="1.4"/>
-    <circle cx="120" cy="120" r="90" fill="none" stroke="#ee4755" stroke-width="1.7" stroke-dasharray="4 3"/>
-    <path d="M111 3Q120 2 129 3L127 34H113Z" fill="#ff323d"/>
-    <path d="M111 9H129" stroke="#ff9290" stroke-width="4"/>
-    <path fill-rule="evenodd" fill="url(#steel)" stroke="#0a101a" stroke-width="3"
-      d="M25 96 89 98Q120 77 151 98L215 96V135L169 139Q143 143 143 205L97 205Q97 143 71 139L25 135Z
-         M108 159 115 194H125L132 159Z M60 110V121L80 124V111Z M180 110V121L160 124V111Z"/>
-    <use href="#thumb"/><use href="#thumb" transform="translate(240 0) scale(-1 1)"/>
-    <circle cx="120" cy="120" r="39" fill="url(#hub)" stroke="#10171f" stroke-width="4"/>
-    <use href="#bolt"/><use href="#bolt" transform="rotate(60 120 120)"/><use href="#bolt" transform="rotate(120 120 120)"/>
-    <use href="#bolt" transform="rotate(180 120 120)"/><use href="#bolt" transform="rotate(240 120 120)"/><use href="#bolt" transform="rotate(300 120 120)"/>
-    <circle cx="120" cy="120" r="24" fill="#0c111b" stroke="url(#steel)" stroke-width="3"/>
-    <path d="M115 109H123L115 131H107ZM127 109H135L127 131H119Z" fill="#ff323d"/>
-  </symbol>
-  <symbol id="pause" viewBox="0 0 24 24"><path d="M7 4h4v16H7zM13 4h4v16h-4z"/></symbol>
-  <symbol id="play" viewBox="0 0 24 24"><path d="M7 3.5v17L21 12z"/></symbol>
-  <symbol id="garage" viewBox="0 0 24 24"><path d="M12 3 2 9v12h4v-9h12v9h4V9zM8 14h8v2H8zM8 18h8v2H8z"/></symbol>
-  <symbol id="view" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M2 7h5l2-3h6l2 3h5v13H2zM12 9a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zM12 11.2a2.3 2.3 0 1 1 0 4.6 2.3 2.3 0 0 1 0-4.6z"/></symbol>
-  <symbol id="rear" viewBox="0 0 24 24"><path d="M9 4 1 12l8 8v-5h6a4 4 0 0 1 4 4h4c0-6-3-10-9-10H9z"/></symbol>
-  <symbol id="level" viewBox="0 0 24 24"><path d="M10.8 2h2.4v6h-2.4zM10.8 16h2.4v6h-2.4zM2 10.8h6v2.4H2zM16 10.8h6v2.4h-6zM12 10a2 2 0 1 1 0 4 2 2 0 0 1 0-4z"/></symbol>
-  <symbol id="drift" viewBox="0 0 32 28"><g transform="rotate(24 19 9)"><rect x="12" y="3" width="16" height="12" rx="3"/><path d="M15 3l2-2h6l2 2M14 15v2m12-2v2M15 11h2m6 0h2"/></g><path d="M10 16c-10 2 2 6-6 10m15-7c-8 2 3 5-5 8"/></symbol>
-  <symbol id="arrow" viewBox="0 0 24 24"><path d="M15 4 5 12l10 8z"/></symbol>
   <symbol id="share" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M8 10H5v11h14V10h-3M12 15V3M8 7l4-4 4 4"/></symbol>
   <symbol id="add" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 4h16v16H4zM12 8v8M8 12h8"/></symbol>
 </svg>
 
 <main id="wheel" aria-label="Steering wheel" hidden>
   <div id="face"><div id="jolt">
-    <div class="wheelHeader">
-      <div class="brand"><i></i>VELOCITY</div>
-      <div id="lights" aria-hidden="true"></div>
-      <span>Race control</span>
-    </div>
-    <svg id="liveWheel" viewBox="0 0 240 240" aria-hidden="true"><use href="#rim"/></svg>
-
-    <div class="caps left">
-      <button class="cap" data-tap="pause" id="pauseCap"><i><svg><use href="#pause"/></svg></i><span>Pause</span></button>
-      <button class="cap" data-tap="camera"><i><svg><use href="#view"/></svg></i><span>Camera</span></button>
-    </div>
-    <div class="caps right">
-      <button class="cap" id="rearCap" data-tap="rear" aria-pressed="false"><i><svg><use href="#rear"/></svg></i><span>Rear</span></button>
-      <button class="cap" data-tap="center"><i><svg><use href="#level"/></svg></i><span>Recenter</span></button>
-    </div>
-
-    <div class="grip left">
-      <div class="steerKeys"><button data-hold="left" aria-label="Steer left"><svg><use href="#arrow"/></svg></button><button data-hold="right" aria-label="Steer right"><svg><use href="#arrow"/></svg></button></div>
-      <div role="button" class="drift" data-hold="h"><i><svg><use href="#drift"/></svg></i><span>Drift</span></div>
-      <div role="button" class="pad brake" data-hold="b"><span>Brake</span></div>
-    </div>
-    <div class="grip right">
-      <div role="button" class="pad gas" data-hold="g"><span>Gas</span></div>
-    </div>
-
     <div id="display">
       <section id="carplayPanel" aria-label="Screen"></section>
       <div id="stopped" role="group" aria-live="polite" hidden></div>
@@ -138,40 +71,6 @@
     </div>
   </div>
   <section id="pits" aria-label="Race setup" hidden></section>
-  <section id="training" hidden aria-label="Wheel setup">
-    <div>
-      <div class="brand"><i></i>VELOCITY</div>
-      <strong id="tStep"></strong>
-      <h1 id="tTitle" aria-live="polite"></h1>
-      <p id="tDetail"></p>
-    </div>
-    <div id="tMeter">
-      <div class="tGraphic">
-        <svg id="tGauge" viewBox="0 0 240 240" aria-hidden="true"><use href="#rim"/></svg>
-        <svg id="tArrow" viewBox="0 0 240 240" aria-hidden="true">
-          <path d="M78 23A106 106 0 0 1 193 43m-2-27 5 30-30 3" fill="none" stroke="currentColor" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"/>
-        </svg>
-      </div>
-      <output id="tAngle" aria-live="off"></output>
-      <div id="tTrack"><i></i></div>
-    </div>
-    <div id="tPedals" hidden>
-      <button data-test-pedal="b">Brake</button>
-      <button data-test-pedal="h">Drift</button>
-      <button data-test-pedal="g">Gas</button>
-    </div>
-    <div id="tSettings" hidden>
-      <div>
-        <svg id="tPreview" viewBox="0 0 240 240" aria-hidden="true"><use href="#rim"/></svg>
-        <output id="tResponse" aria-live="off"></output>
-      </div>
-      <label>Full turn <input type="range" id="tlock" min="30" max="130" step="5"><output></output></label>
-      <label>Ignore up to <input type="range" id="tdead" min="1" max="5"><output></output></label>
-      <label><input type="checkbox" id="tFeel"> Feedback when available</label>
-      <div><button id="tAgain">Recalibrate</button><button id="tReset">Reset</button></div>
-      <button id="tSave" class="primary">Save settings</button>
-    </div>
-  </section>
   <div id="advice" hidden role="status"><span></span><button id="applyAdvice">Apply</button><button id="keepAdvice">Keep</button></div>
   </div>
 </main>
@@ -180,7 +79,7 @@
   <div class="brand"><i></i>VELOCITY</div>
   <section data-step="code" hidden>
     <h1>Connect to your computer</h1>
-    <p>On your computer, open Velocity and choose <b>Add steering wheel</b>. Type the code it shows.</p>
+    <p>Enter the six digits shown below the QR code on your computer.</p>
     <form id="codeForm">
       <input id="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]*" maxlength="7" placeholder="000 000" aria-label="Six-digit code" aria-describedby="codeHelp">
       <button class="main primary">Connect</button>
@@ -228,6 +127,6 @@
     <button id="pairInstead">Use this phone as a wheel</button>
   </section>
 </main>
-<script type="module" src="wheel.js?v=guide1"></script>
+<script type="module" src="wheel.js?v=coach1"></script>
 </body>
 </html>

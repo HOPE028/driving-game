@@ -107,6 +107,7 @@ export async function soundControlsTest(page) {
   assert.equal(await slider('weather').inputValue(), '0')
   assert.equal(await slider('engine').inputValue(), '100')
   await page.reload()
+  await page.click('#skipWheel', {timeout:90000})
   await page.waitForSelector('#drive', {timeout:60000})
   await page.click('#garage [popovertarget]')
   assert.equal(await slider('master').inputValue(), adjusted)

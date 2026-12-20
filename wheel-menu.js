@@ -25,7 +25,7 @@ const icon = (paths, box = '0 0 24 24') => `<svg viewBox="${box}" aria-hidden="t
 const art = {
   solo: icon('<path d="M12 4A10 10 0 0 0 3.3 19h4.2v-2.2H4.6A7.8 7.8 0 0 1 11 6.3V9h2V6.3a7.8 7.8 0 0 1 6.4 10.5h-2.9V19h4.2A10 10 0 0 0 12 4zM15.8 9.6l-4.9 4.2a1.8 1.8 0 1 0 2.4 2.5z"/>'),
   ai: icon('<path d="M4 2h2v20H4zM7 3h13v11H7zm3.2 0v2.8H7v2.7h3.2v2.8H7V14h3.2v-2.7h3.3V14h3.2v-2.7H20V8.5h-3.3V5.8H20V3h-3.3v2.8h-3.2V3z" fill-rule="evenodd"/>'),
-  drift: icon('<use href="#drift"/>', '0 0 32 28'),
+  drift: icon('<use href="#wc-drift"/>', '0 0 32 28'),
   multi: icon('<path d="M8 4a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7zM1 19c0-4 3-6.5 7-6.5s7 2.5 7 6.5zM16.5 5a3 3 0 1 1 0 6 3 3 0 0 1-1-.2 5.4 5.4 0 0 0 0-5.6 3 3 0 0 1 1-.2zM16.8 19c0-2.6-1-4.7-2.7-6.1 4.5-1 8.9 1.2 8.9 6.1z"/>'),
   sun: icon('<path d="M12 7.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zM11 1.5h2v4h-2zM11 18.5h2v4h-2zM1.5 11h4v2h-4zM18.5 11h4v2h-4zM4 5.4 5.4 4l2.9 2.9-1.4 1.4zM15.7 17.1l1.4-1.4L20 18.6 18.6 20zM4 18.6l2.9-2.9 1.4 1.4L5.4 20zM15.7 6.9 18.6 4 20 5.4l-2.9 2.9z"/>'),
   rain: icon('<path d="M7 15a5 5 0 0 1-.5-10A6.5 6.5 0 0 1 19 6.7 4.2 4.2 0 0 1 18.5 15zM7.5 17h2l-1.5 5H6zM12 17h2l-1.5 5h-2zM16.5 17h2L17 22h-2z"/>'),
@@ -69,13 +69,14 @@ export class WheelMenu {
         </section>
         <section data-page="race" class="pRace" aria-label="Race">
           <div class="pSlot" data-slot="race"></div>
-          <dl>
-            <dt>Car</dt><dd><i class="pDot"></i><b data-p="carName"></b></dd>
-            <dt>Track</dt><dd><span class="pMap"></span><b data-p="trackShort"></b></dd>
-            <dt>Weather</dt><dd>${weather}</dd>
-            <dt data-ai>Rivals</dt><dd data-ai>${choices('difficulty', difficulties.map(name => [name, capital(name)]))}</dd>
-            <dt data-ai>Laps</dt><dd data-ai>${stepper}<small>Contact</small>${contact}</dd>
-          </dl>
+          <div class="pRaceBar">
+            <button class="pCourse" data-step="track"><span class="pMap"></span><b data-p="trackShort"></b></button>
+            ${weather}
+          </div>
+          <div class="pRivals" data-ai>
+            <span>Rivals</span>${choices('difficulty', difficulties.map(name => [name, capital(name)]))}
+            <span>Laps</span>${stepper}<span>Contact</span>${contact}
+          </div>
         </section>
         <section data-page="lobby" class="pLobby" aria-label="Lobby">
           <div class="pEnter"><h2>Lobby code</h2><output data-p="code"></output><div class="pKeys">${[1, 2, 3, 4, 5, 6, 7, 8, 9, '', 0, '⌫'].map(key => key === '' ? '<i></i>' : `<button data-key="${key}"${key === '⌫' ? ' aria-label="Delete"' : ''}>${key}</button>`).join('')}</div></div>
@@ -98,7 +99,7 @@ export class WheelMenu {
     this.labels = all('[data-p]')
     this.groups = all('[data-choice]')
     const one = selector => root.querySelector(selector)
-    this.parts = { detail: one('.pDetail'), rail: one('.pRail'), card: one('.pCard'), note: one('.pNote'), go: one('.pGo'), leave: one('.pLeave'), map: one('.pMap'), dot: one('.pDot'), drivers: one('.pDrivers'), enter: one('.pEnter'), room: one('.pRoom'), code: one('.pCode') }
+    this.parts = { detail: one('.pDetail'), rail: one('.pRail'), card: one('.pCard'), note: one('.pNote'), go: one('.pGo'), leave: one('.pLeave'), map: one('.pMap'), course: one('.pCourse'), drivers: one('.pDrivers'), enter: one('.pEnter'), room: one('.pRoom'), code: one('.pCode') }
     root.addEventListener('click', event => this.click(event))
     root.addEventListener('contextmenu', event => event.preventDefault())
     this.serial = 0
@@ -321,7 +322,7 @@ export class WheelMenu {
     this.say('carSpecs', [spec.horsepower + ' HP', spec.drivetrain, (spec.topSpeedLabel ?? spec.topSpeedKph) + ' km/h'].join('   '))
     this.say('paintName', paintName)
     for (const b of root.querySelectorAll('[data-paint]')) b.setAttribute('aria-pressed', Number(b.dataset.paint) === paint)
-    parts.dot.style.background = color
+    parts.course.disabled = drift
     this.say('trackName', course.name)
     this.say('trackShort', course.short ?? course.name)
     if (step === 'track') {

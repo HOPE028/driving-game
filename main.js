@@ -90,7 +90,11 @@ function phoneView(view){
 }
 const phone=new PhoneWheel({
   onAction:name=>{if(name!=='pause'||!race.active)action(name)},
-  onPick:pick=>phoneMenu.receive(pick),music:carplay,changed:()=>wheelCard.refresh(),
+  onPick:pick=>phoneMenu.receive(pick),music:carplay,changed:()=>{
+    const connecting=wheelCard.start.open
+    wheelCard.refresh()
+    if(connecting&&!wheelCard.start.open)openInvitation()
+  },
   onView:phoneView,
   onTuning(lock){
     el('phoneAngle').value=lock
@@ -658,7 +662,7 @@ function syncTips(){
 }
 function openPanel(id,condition){
   phone.nextState=0
-  wheelCard.dismiss()
+  if(wheelCard.start.open)return
   hideDriftAdvice()
   carplayPanel.show(false)
   clearInputs()
@@ -708,8 +712,7 @@ function back(){
   else {closeAll();syncAudio();audioGesture()}
 }
 function action(name,event){
-  wheelCard.dismiss()
-  if(mode==='loading')return
+  if(wheelCard.start.open||mode==='loading')return
   if(mode==='replay')return viewer.action(name)
   if(menu.open){
     // Start on the phone drives straight off from its pairing card.
@@ -940,11 +943,17 @@ function inputs(){
   setupMixer()
   setupSettingsTabs()
   setupFullscreen()
-  el('skipWheel').onclick=()=>wheelCard.dismiss()
-  window.addEventListener('pointerdown',event=>{
-    if(!event.target.closest('#wheelStart'))wheelCard.dismiss()
-  },true)
-  el('useDesktop').onclick=el('desktopWheel').onclick=()=>phone.desktop()
+  function manualControls(){
+    if(phone.connected)phone.desktop()
+    wheelCard.warn(false)
+    clearInputs()
+  }
+  el('skipWheel').onclick=()=>{
+    wheelCard.dismiss()
+    manualControls()
+    openInvitation()
+  }
+  el('useDesktop').onclick=el('desktopWheel').onclick=manualControls
   el('forgetPhone').onclick=()=>{phone.forget();wheelCard.open()}
   el('phoneDrive').onclick=()=>{
     const inGarage=mode==='garage'
@@ -1053,7 +1062,8 @@ function inputs(){
   }
   window.addEventListener('keydown',e=>{
     if(e.altKey||e.metaKey||e.ctrlKey||mode==='loading')return
-    if(e.code==='F8'&&phone.owned){e.preventDefault();phone.desktop();return}
+    if(wheelCard.start.open)return
+    if(e.code==='F8'&&(phone.owned||!wheelCard.warning.hidden)){e.preventDefault();manualControls();return}
     if(phone.owned&&mode==='drive'&&(!menu.open||panel==='pause')&&
       (driveKeys.includes(e.code)||keys[e.code]||e.code===cameraControls.lookCode||
        e.code==='Key'+prefs.shiftUp||e.code==='Key'+prefs.shiftDown)){
@@ -1368,7 +1378,8 @@ function frame(now){
   // Online races carry on without the phone, as they do without a window.
   if(phone.dropped(readAt)&&mode==='drive'&&!menu.open&&!race.active&&!ai?.finish){
     openPanel('pause')
-    notify('Phone disconnected',4)
+    wheelCard.warn(true)
+    notify('Controller disconnected · Reconnect or use desktop controls',4)
   }
   if(mode==='garage'){
     if(resizePending&&panel!=='cars')resize()
@@ -1449,14 +1460,13 @@ async function init(){
   displayTrack(world.track)
   inputs()
   await chooseCar(prefs.car,download)
-  const openInvitation=()=>{
-    if(mode==='garage'&&!menu.open&&location.hash.startsWith('#race='))action('lobby')
-  }
   window.addEventListener('hashchange',openInvitation)
-  openInvitation()
   phone.resume()
-  if(!phone.paired&&!location.hash.startsWith('#race=')&&!menu.open)wheelCard.launch()
+  if(!menu.open)wheelCard.launch()
   requestAnimationFrame(frame)
+}
+function openInvitation(){
+  if(mode==='garage'&&!menu.open&&location.hash.startsWith('#race='))action('lobby')
 }
 init().catch(e=>{
   console.error(e)

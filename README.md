@@ -68,18 +68,18 @@ The garage and multiplayer lobby play an original jazz loop. If your browser blo
 
 **Use your phone as a steering wheel.** Velocity runs on a computer, and a phone or tablet becomes its wheel.
 
-1. Scan the garage QR code or open the [phone wheel](https://hope028.github.io/driving-game/steering.html) and type the six digits. **Add steering wheel** opens another code if the card closes. **Continue with desktop controls** works offline.
-2. Tap **Start with rotation** and allow motion. Hold the phone sideways with the screen upright, within 20° of vertical. Hold steady. Follow the arrow until you reach at least 30°, then straighten the wheel. Repeat on the other side. Try Brake, Drift and Gas, then turn the phone to preview your steering percentage before saving.
-3. Choose map detail and a mode. Drag the car to orbit on both screens, pinch to zoom and double-tap to reset. Use the arrows to change cars. Swipe track cards or tap their arrows. Confirm the summary or enter the lobby.
+1. Scan the QR code when the game opens or enter its six digits on the [phone wheel](https://hope028.github.io/driving-game/steering.html). Choose **Continue with manual controls** to play without a phone. You can connect later from the garage or pause menu.
+2. Tap **Start with rotation** and allow motion. Hold the phone sideways with the screen upright and facing you. Follow the guide on your computer to level the wheel, turn each way and return to center. Tap **Brake**, **Drift** and **Gas** as each lights up on the phone. Try steering, then select **Save settings** on the computer.
+3. Choose a mode, car and track. On the Car and Summary screens, drag to rotate the car on both screens, pinch to zoom and double-tap to reset. Change paint on the Car screen. Check the track and weather along the bottom of Summary before tapping **Drive**.
 4. Rotate the phone to steer. **Brake** stays on the left and **Gas** on the right, even with backup arrows. Both pedals and **Drift** respond immediately. Tap **Rear** to look back and **Forward** to return. The gearbox shifts automatically. Tap **Pause**, **Camera**, **Recenter**, **Resume**, **Restart** or **Back to garage** once. Slide off a wheel button to cancel. Multiplayer keeps running while you confirm leaving.
 
 While the phone drives, keyboard and controller inputs stay out of the way. Press **F8** or choose **Use desktop controls** from pause. Tap **Start with rotation** on the phone to take control again.
 
-The phone remembers wheel settings locally and checks neutral on each new session. In **Wheel settings**, lower **Full turn** for faster steering or raise **Ignore up to** to filter small movements near center. You can also change feedback or tap **Recalibrate** to repeat the tutorial. Repeated steering patterns can trigger a suggestion back in the garage. Choose **Apply** or **Keep**. **Undo** restores the previous settings. No raw motion history is saved.
+The phone remembers wheel settings locally and checks neutral on each new session. Open **Wheel settings** in the garage and adjust the sliders on your computer. **Full turn** defaults to 60° and **Ignore up to** defaults to 3°. Lower the first for faster steering or raise the second to filter small movements near center. Older profiles with a 1° dead zone start with the new defaults once. You can also change feedback or tap **Recalibrate** to repeat the tutorial. Repeated steering patterns can trigger a suggestion back in the garage. Choose **Apply** or **Keep**. **Undo** restores the previous settings. No raw motion history is saved.
 
 The middle screen shows gear, speed, lap time, position, tire temperatures and damage. It also has Spootify, Maps and Car. Songs play on the computer.
 
-You feel the car through the phone. On smooth asphalt a light beat gets quicker and firmer as you speed up, and skips for a moment as the gear changes. Kerbs beat harder, gravel crunches, grass thuds, hard braking pulses and crashes jolt. Android phones vibrate. iPhones don’t let web pages vibrate, so a browser there only gives light ticks, and only while a thumb moves on a pedal. For real vibration, use the iPhone app below. Turn all of it off with **Feel the car through the phone**.
+You feel the car through the phone. On smooth asphalt a light beat gets quicker and firmer as you speed up, and skips for a moment as the gear changes. Kerbs beat harder, gravel crunches, grass thuds, hard braking pulses and crashes jolt. Android phones vibrate. iPhones don’t let web pages vibrate, so a browser there only gives light ticks, and only while a thumb moves on a pedal. For real vibration, use the iPhone app below. Turn all of it off with **Feedback when available**.
 
 #### Full vibration on an iPhone
 
@@ -97,7 +97,7 @@ You feel the car through the phone. On smooth asphalt a light beat gets quicker 
 
    `EXPO_PUBLIC_WHEEL_URL` is the wheel page to open. It has to be HTTPS and come from the same copy of the game as the computer runs. Without it, the app opens the live site.
 3. With the phone on the same Wi-Fi, open **Velocity Wheel** in Expo Go, or scan the QR code in the terminal with the Camera app. If the Wi-Fi keeps devices apart, run `npm start -- --tunnel` instead. That opens a public link to the app’s server until you stop it.
-4. Try the vibrations, then tap **Open steering wheel**. In the game, choose **Add steering wheel** and type its six-digit code on the phone.
+4. Try the vibrations, then tap **Open steering wheel**. Type the six digits shown on your computer into the phone.
 
 iOS plays no knocks in Low Power Mode. For vibration in silent mode, choose **Always Play** under Settings > Sounds & Haptics > Haptics.
 
@@ -119,7 +119,7 @@ To switch the apps off, open **Driving settings → Display** and turn off **In-
 
 **Steering sensitivity.** **Driving settings → Controls** has a slider and a live steering bar for each way to steer. The settings belong to the computer, so every player in a race keeps their own.
 
-- **Phone wheel** sets full steering from 30° to 130° in 5° steps. Lower is sharper. A connected wheel uses its calibrated range. Its dead zone is adjustable from 1° to 5° on the phone.
+- **Phone wheel** sets full steering from 30° to 130° in 5° steps. Lower is sharper. A connected wheel uses its calibrated range. Adjust its dead zone from 1° to 5° in **Wheel settings** on the computer.
 - **Controller and wheel** scales a gamepad stick or a steering wheel from 50% to 200%.
 - **Keyboard** sets how quickly steering builds on A/D or the left/right arrow keys. At 25%, it builds at one quarter of the usual rate. A long hold can still reach full steering for the current speed.
 

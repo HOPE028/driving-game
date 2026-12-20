@@ -1,20 +1,24 @@
-import { Settle, wrap } from './wheel-tilt.js'
+import { defaultDead, lockRange, Settle, wrap } from './wheel-tilt.js'
 import { validTuning } from './wheel-protocol.js'
 
 const key = 'velocity.grip.v1'
-export const defaults = { lock: 90, dead: 1, center: 0, feel: true }
+export const defaults = { lock: lockRange.initial, dead: defaultDead, center: 0, feel: true }
 const limit = angle => Math.max(30, Math.min(130, Math.round(angle / 5) * 5))
 
 export function loadProfile() {
   try {
     const p = JSON.parse(localStorage.getItem(key))
     if (p && validTuning(p) && Number.isFinite(p.center) && Math.abs(p.center) <= 25 &&
-        typeof p.feel === 'boolean') return p
+        typeof p.feel === 'boolean') {
+      // Earlier calibration silently selected 1° and inferred the range from practice turns.
+      if (!p.tuned && p.dead === 1) return { ...defaults, center: p.center, feel: p.feel }
+      return p
+    }
   } catch { /* Use guided setup when storage is unavailable. */ }
   return null
 }
 export function saveProfile(profile) {
-  try { localStorage.setItem(key, JSON.stringify(profile)) } catch { /* Session only. */ }
+  try { localStorage.setItem(key, JSON.stringify({ ...profile, tuned: true })) } catch { /* Session only. */ }
 }
 
 export class Calibration {
@@ -33,14 +37,12 @@ export class Calibration {
     if (this.stage === 'center') {
       const settled = this.still.step(angle, now)
       if (this.still.since === null || this.still.since === now) {
-        this.sum = this.count = this.spread = 0
+        this.sum = this.count = 0
       }
       this.sum += angle
       this.count++
-      this.spread = Math.max(this.spread, Math.abs(angle - this.sum / this.count))
       if (!settled) return
       this.profile.center = this.sum / this.count
-      if (!this.quick) this.profile.dead = Math.max(1, Math.min(5, Math.ceil(this.spread)))
       this.stage = this.quick ? 'ready' : 'left'
       return
     }
@@ -51,7 +53,6 @@ export class Calibration {
     } else if (this.stage === 'right') {
       this.right = Math.max(this.right, -turn)
       if (this.right >= 30 && Math.abs(turn) < 10) {
-        this.profile.lock = limit(Math.min(this.left, this.right))
         this.stage = 'pedals'
       }
     }

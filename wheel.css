@@ -25,69 +25,10 @@ svg{fill:currentColor}
   background:radial-gradient(ellipse at 50% 0,#243247,#0a0e14 85%);
   transform:rotate(var(--turn,0deg))
 }
-#jolt{position:absolute;inset:0}
-#jolt>*{position:absolute}
-.wheelHeader{
-  left:var(--sl);right:var(--sr);top:var(--st);height:calc(29*var(--u));
-  display:grid;align-items:center;grid-template-columns:var(--left) 1fr var(--right);gap:calc(18*var(--u))
-}
-.wheelHeader .brand{font-size:calc(19*var(--u))}
-.wheelHeader span{text-align:right;text-transform:uppercase;letter-spacing:.15em;font:700 calc(12*var(--u)) var(--face);color:var(--quiet)}
-#lights{display:flex;gap:calc(5*var(--u));transform:skew(-15deg)}
-#lights i{flex:1;height:calc(10*var(--u));background:#ffffff26}
-#lights i.on{background:var(--on);box-shadow:0 0 8px var(--on)}
-
-.caps{top:var(--body);height:calc(56*var(--u));display:flex;gap:calc(7*var(--u))}
-.caps.left,.grip.left{left:var(--sl);width:var(--left)}
-.caps.right,.grip.right{right:var(--sr);width:var(--right)}
-.cap,.drift,.pad,.steerKeys button{
-  position:relative;display:flex;align-items:center;justify-content:center;
-  background:var(--plate);border:1px solid var(--edge);border-radius:5px;
-  font-weight:600;line-height:1
-}
-.cap{flex:1;flex-direction:column;gap:calc(5*var(--u));font-size:max(10px,calc(12*var(--u)))}
-.cap i,.drift i{display:flex}
-.cap svg{width:calc(21*var(--u));height:calc(21*var(--u))}
-.drift{gap:calc(10*var(--u));font-size:calc(18*var(--u))}
-.drift svg{width:calc(32*var(--u));height:calc(28*var(--u));fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
-.cap.held,.cap[aria-pressed=true],.drift.held{background:var(--ink);color:var(--void)}
-.grip{top:calc(var(--body) + 68*var(--u));bottom:var(--sb);display:flex;flex-direction:column;gap:calc(10*var(--u))}
-.pad{
-  flex:1;min-height:0;flex-direction:column;gap:calc(16*var(--u));padding:calc(18*var(--u));
-  color:var(--pad);border-color:var(--pad);background:linear-gradient(var(--plate),color-mix(in srgb,var(--pad) 18%,#090f19));
-  font:bold italic calc(21*var(--u))/1 var(--face);letter-spacing:.065em;text-transform:uppercase
-}
-.pad::before{
-  content:"";width:75%;flex:1;min-height:0;transform:skew(-10deg);
-  background:repeating-linear-gradient(0deg,currentColor 0 3px,transparent 3px 11px);opacity:.38
-}
-.gas{--pad:var(--green)}
-.brake{--pad:var(--red)}
-.pad.held{background:var(--pad);color:#08101b}
-.brake.held{color:white}
-
-/* Reserve the same height as Drift so Brake stays under the left thumb. */
-.steerKeys{display:none}
-.drift,.keys .steerKeys{flex:0 0 calc(97*var(--u));min-height:0}
-.keys .steerKeys{display:flex;gap:calc(10*var(--u))}
-.steerKeys button{flex:1;min-width:0;min-height:0}
-.steerKeys svg{width:44%;height:44%}
-.steerKeys button+button svg{transform:scaleX(-1)}
-.steerKeys .held{background:var(--ink);color:var(--void)}
-
 /* See wheel-taptic.js. Nothing here may show or catch on neighbors. */
 .taptic{position:absolute;inset:0;contain:strict;overflow:hidden;opacity:0}
 .taptic input{appearance:none;-webkit-appearance:none;position:absolute;left:0;top:0;width:100%;height:100%;margin:0;border:0;padding:0;touch-action:none}
 
-#display{
-  left:calc(var(--sl) + var(--left) + 18*var(--u));right:calc(var(--sr) + var(--right) + 18*var(--u));
-  top:var(--body);bottom:var(--sb);border-radius:6px;background:#080e19c9;border:1px solid var(--edge)
-}
-#wheel #carplayPanel [data-app=dash]{container-type:size}
-#wheel #carplayPanel #liveWheel{
-  position:absolute;left:19.5%;top:30%;translate:-50% -50%;
-  width:min(35cqw,54cqh);height:min(35cqw,54cqh);pointer-events:none;stroke:none
-}
 #wheel #carplayPanel{
   --ground:#0c1424;--raised:#1c2a3b;--dock:#080e17;--muted:var(--quiet);
   position:absolute;inset:0 0 24px;width:auto;height:auto;min-height:0;translate:none;border-radius:6px 6px 0 0;
@@ -179,44 +120,7 @@ svg{fill:currentColor}
   #code{height:60px;font-size:36px}
 }
 .silent .taptic,.keys [data-tap=center]{display:none}
-#training,#advice{
-  position:absolute;z-index:5;inset:0;background:var(--garage);
-  font:500 calc(17*var(--u))/1.35 var(--face);touch-action:none
-}
-#training{
-  padding:var(--st) var(--sr) var(--sb) var(--sl);display:grid;grid-template-columns:43% 52%;gap:5%;align-items:center
-}
-#training .brand{margin-bottom:calc(36*var(--u));font-size:calc(22*var(--u))}
-#tStep{color:#ff727a;text-transform:uppercase;letter-spacing:.15em;font-size:.75em}
-#tTitle{margin:.18em 0;font-size:2.12em;letter-spacing:-.04em;line-height:1.05}
-#tDetail{color:#d2dce9;margin:.7em 0;text-wrap:pretty}
-#training button:not(.primary),#advice button{border:1px solid var(--edge);background:var(--plate);padding:.6em .9em;border-radius:5px;font-weight:600}
-#tMeter,#tPedals,#tSettings{display:grid;gap:calc(12*var(--u));text-align:center}
-#tMeter{justify-items:center}
-.tGraphic{position:relative;width:calc(270*var(--u));aspect-ratio:1}
-#tGauge{position:absolute;inset:12%;width:76%;height:76%}
-#tArrow{position:absolute;inset:0;width:100%;height:100%}
-#tArrow:not([data-direction=left],[data-direction=right]){visibility:hidden}
-#tArrow[data-direction=left]{transform:scaleX(-1)}
-#tPreview{width:calc(62*var(--u));height:calc(62*var(--u))}
-#tResponse{width:6em;text-align:left}
-#tAngle,#tResponse{font-variant-numeric:tabular-nums;font-size:1.25em;font-weight:700}
-#tTrack{height:calc(6*var(--u));width:72%;background:#fff3;transform:skew(-18deg)}
-#tTrack i{display:block;height:100%;background:var(--red);transform:scaleX(0);transform-origin:left}
-#tTrack.complete i{background:var(--green)}
-#tPedals{grid-template-columns:1fr 1fr}
-#tPedals button{min-height:calc(96*var(--u));font-size:1.25em}
-#tPedals [data-test-pedal=g]{grid-column:2;grid-row:1/3}
-#tPedals [data-test-pedal=b]{grid-row:2}
-#training #tPedals [aria-pressed=true]{background:#125038;border-color:#4ae3a1}
-#tPedals [aria-pressed=true]::before{content:"✓ "}
-#tPedals [data-test-pedal=g]{color:var(--green)}
-#tPedals [data-test-pedal=b]{color:#ff727a}
-#tSettings label,#tSettings>div{display:flex;align-items:center;justify-content:center;gap:.7em}
-#tSettings input{accent-color:#ff354a;min-height:calc(28*var(--u))}
-#tSettings input[type=range]{flex:1;min-width:0;width:0}
-#tSettings label output{width:3em}
-#tSettings label{font-weight:600}
-#tSave{min-height:calc(50*var(--u))}
+#advice{position:absolute;z-index:5;font:500 calc(17*var(--u))/1.35 var(--face)}
+#advice button{border:1px solid var(--edge);background:var(--plate);padding:.6em .9em;border-radius:5px;font-weight:600}
 #advice #applyAdvice{background:var(--red);color:white}
 #advice{inset:0;display:flex;align-items:center;justify-content:center;gap:1em;padding:10%;background:#080d17f7}

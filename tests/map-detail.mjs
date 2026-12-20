@@ -102,6 +102,7 @@ export async function mapDetailTest(page,shot=async()=>{}){
   // Starting wet must work before the street shadow map has ever rendered.
   if(!await page.isVisible('#weather.wet'))await page.click('#weather')
   await page.reload()
+  await page.click('#skipWheel', {timeout:90000})
   await garage()
   assert.equal(await page.textContent('#detailName'),'Max Max Max')
   assert.equal(await page.inputValue('#graphics'),'max')
@@ -155,6 +156,7 @@ export async function mapDetailTest(page,shot=async()=>{}){
   assert.equal(await page.inputValue('#rivalDetail'),'balanced')
   assert.equal(await page.textContent('#detailName'),'Performance')
   await page.reload()
+  await page.click('#skipWheel', {timeout:90000})
   await garage()
   assert.equal(await page.inputValue('#mapDetail'),'performance')
   await observe()

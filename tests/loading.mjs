@@ -103,6 +103,7 @@ export async function loadingTest(page,url){
     assert.equal(await page.textContent('#loadText'),'Model downloaded')
     assert.equal(await page.textContent('#loadCar'),'Preparing '+car.name)
     await page.waitForSelector('#drive',{timeout:120000})
+    if(!i)await page.click('#skipWheel')
     assert.equal(await page.getAttribute('#cars','value'),String(i))
     assert.equal(await page.isVisible('#loading'),false)
   }

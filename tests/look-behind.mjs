@@ -117,6 +117,7 @@ export async function lookBehindTest(page) {
     options.some(o => 'WASDCHMPR'.includes(o.value))),false)
   await page.selectOption('#lookBehind','K')
   await page.reload()
+  await page.click('#skipWheel', {timeout:90000})
   await page.waitForSelector('#drive')
   assert.equal(await page.inputValue('#shiftUp'),'V')
   for (const id of ['#lookBehindKey','#lookBehindTip']) assert.equal(await page.textContent(id),'K')

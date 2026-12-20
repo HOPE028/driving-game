@@ -22,6 +22,7 @@ export async function drivingLineTest(page, shot = async () => {}) {
   await click('#displayTab')
   await page.selectOption('#cameraFeel','fun')
   await page.reload()
+  await page.click('#skipWheel', {timeout:90000})
   await page.waitForSelector('#drive')
   assert.equal(await page.isChecked('#drivingLine'),true)
   await page.evaluate(async () => {

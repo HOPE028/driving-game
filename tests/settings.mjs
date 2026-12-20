@@ -79,6 +79,7 @@ export async function resolutionTest(page) {
   assert.equal(fixed.blank,0)
   assert.equal((await saved(page)).automaticPerformance,false)
   await page.reload()
+  await page.click('#skipWheel', {timeout:90000})
   await page.waitForSelector('#drive',{timeout:60000})
   assert.equal(await page.isChecked('#automaticPerformance'),false)
 }
@@ -127,6 +128,7 @@ export async function settingsTest(page) {
   assert.equal(await page.inputValue(slider), '25')
   await page.selectOption('#shiftUp', 'E')
   await page.reload()
+  await page.click('#skipWheel', {timeout:90000})
   await press(garageSettings)
   assert.equal(await page.getAttribute(slider,'aria-valuetext'), '25%')
   assert.equal(await page.inputValue('#shiftUp'), 'E')
@@ -173,6 +175,7 @@ export async function driftAdviceTest(page) {
   assert.equal(await page.isVisible('#driftAdvice'), false)
   assert.equal((await saved(page)).steeringAssist, true)
   await page.reload()
+  await page.click('#skipWheel', {timeout:90000})
   await enterMode(page, press, '#drift')
   assert.equal(await page.isVisible('#driftAdvice'), false)
 }

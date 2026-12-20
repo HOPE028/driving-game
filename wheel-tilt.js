@@ -20,7 +20,7 @@ export function gravityReading(gravity, inverted = false) {
   const magnitude = Math.hypot(x, y, z)
   if (magnitude < 1) return null
   const scale = (inverted ? -1 : 1) / magnitude
-  return { axes: [x * scale, y * scale] }
+  return { axes: [x * scale, y * scale, z * scale] }
 }
 
 // The way up the driver is holding it. 90 has the top of the phone on the
@@ -45,14 +45,14 @@ export function wheelAngle(reading, hold) {
   return edge + wrap(turn - edge) * trust
 }
 
-// The wheel on screen turns exactly as far as the phone does, so full
-// steering sits at a quarter turn, where hands on a real wheel would be.
-export const lockRange = { min: 30, max: 130, step: 5, initial: 90 }
+// The illustration always tracks the actual phone angle.
+export const lockRange = { min: 30, max: 130, step: 5, initial: 60 }
+export const defaultDead = 3
 
 // Ignore a small tremor, then rise steadily to full steering at `lock`
 // degrees. A phone is light and turns easily, so keep the middle calm and
 // save the quick part for the last few degrees.
-export function wheelSteer(angle, lock = lockRange.initial, dead = 1) {
+export function wheelSteer(angle, lock = lockRange.initial, dead = defaultDead) {
   if (!Number.isFinite(angle)) return 0
   const travel = clamp((Math.abs(angle) - dead) / (lock - dead), 0, 1)
   return Math.sign(angle) * travel * (.65 + .35 * travel) || 0
@@ -75,5 +75,12 @@ export class Settle {
 // How far the glass leans away from vertical, independent of wheel rotation.
 export function lean(reading) {
   const v = up(reading)
-  return v ? Math.acos(Math.min(1, Math.hypot(...v))) / rad : null
+  return v ? Math.acos(Math.min(1, Math.hypot(v[0], v[1]))) / rad : null
+}
+
+// Positive when the glass faces up. The top edge must come toward the
+// driver in that case. Use the screen normal so either landscape grip works.
+export function pitch({ beta, gamma, axes }) {
+  const z = axes ? axes[2] : Math.cos(beta * rad) * Math.cos(gamma * rad)
+  return Math.asin(clamp(z, -1, 1)) / rad
 }

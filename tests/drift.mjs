@@ -10,6 +10,7 @@ export async function countersteerTest(page) {
   assert.equal(await page.isChecked('#steeringAssist'), true)
   await page.uncheck('#steeringAssist')
   await page.reload()
+  await page.click('#skipWheel', {timeout:90000})
   await page.click(settings)
   await page.click('#assistsTab')
   assert.equal(await page.isChecked('#steeringAssist'), false)

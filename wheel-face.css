@@ -1,0 +1,63 @@
+#jolt{position:absolute;inset:0}
+#jolt>*{position:absolute}
+#lights{
+  left:var(--sl);right:var(--sr);top:var(--st);height:calc(29*var(--u));
+  display:flex;gap:calc(6*var(--u))
+}
+#lights i{flex:1;height:100%;background:#ffffff30;transform:skew(-12deg)}
+#lights i.on{background:var(--on);box-shadow:0 0 8px var(--on)}
+
+.caps{top:var(--body);height:calc(56*var(--u));display:flex;gap:calc(7*var(--u))}
+.caps.left,.wheelGrip.left{left:var(--sl);width:var(--left)}
+.caps.right,.wheelGrip.right{right:var(--sr);width:var(--right)}
+.cap,.drift,.pad,.steerKeys button{
+  position:relative;display:flex;align-items:center;justify-content:center;
+  background:var(--plate);border:1px solid var(--edge);border-radius:5px;
+  font-weight:600;line-height:1
+}
+.cap{flex:1;flex-direction:column;gap:calc(5*var(--u));font-size:max(10px,calc(12*var(--u)))}
+.cap i,.drift i{display:flex}
+.cap svg{width:calc(21*var(--u));height:calc(21*var(--u))}
+.drift{gap:calc(10*var(--u));font-size:calc(18*var(--u))}
+.drift svg{width:calc(32*var(--u));height:calc(28*var(--u));fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.cap.held,.cap[aria-pressed=true],.drift.held{background:var(--ink);color:var(--void)}
+.wheelGrip{top:calc(var(--body) + 68*var(--u));bottom:var(--sb);display:flex;flex-direction:column;gap:calc(10*var(--u))}
+.pad{
+  flex:1;min-height:0;flex-direction:column;gap:calc(16*var(--u));padding:calc(18*var(--u));
+  color:var(--pad);border-color:var(--pad);background:linear-gradient(var(--plate),color-mix(in srgb,var(--pad) 18%,#090f19));
+  font:bold italic calc(21*var(--u))/1 var(--face);letter-spacing:.065em;text-transform:uppercase
+}
+.pad::before{
+  content:"";width:75%;flex:1;min-height:0;transform:skew(-10deg);
+  background:repeating-linear-gradient(0deg,currentColor 0 3px,transparent 3px 11px);opacity:.38
+}
+.gas{--pad:var(--green)}
+.brake{--pad:var(--red)}
+.pad.held{background:var(--pad);color:#08101b}
+.brake.held{color:white}
+
+/* Reserve the same height as Drift so Brake stays under the left thumb. */
+.steerKeys{display:none}
+.drift,.keys .steerKeys{flex:0 0 calc(97*var(--u));min-height:0}
+.keys .steerKeys{display:flex;gap:calc(10*var(--u))}
+.steerKeys button{flex:1;min-width:0;min-height:0}
+.steerKeys svg{width:44%;height:44%}
+.steerKeys button+button svg{transform:scaleX(-1)}
+.steerKeys .held{background:var(--ink);color:var(--void)}
+
+#display{
+  left:calc(var(--sl) + var(--left) + 18*var(--u));right:calc(var(--sr) + var(--right) + 18*var(--u));
+  top:var(--body);bottom:var(--sb);border-radius:6px;background:#080e19c9;border:1px solid var(--edge)
+}
+
+#training{
+  position:absolute;inset:0;z-index:5;display:grid;align-content:center;justify-items:center;
+  text-align:center;padding:calc(16*var(--u));background:#0b1422;border-radius:6px
+}
+#training #tTitle{font-size:calc(32*var(--u));letter-spacing:-.03em;margin:.3em 0;line-height:1.1}
+#training #tDetail{font-size:calc(17*var(--u));color:var(--quiet);margin:0;line-height:1.4;text-wrap:balance}
+#training #tStep{font-size:calc(13*var(--u));text-transform:uppercase;letter-spacing:.12em;color:#ff797f}
+.teaching .caps,.teaching .wheelGrip>:not(.target,.tried){opacity:.33}
+.teaching .tried::after{content:"✓";position:absolute;right:.45em;top:.4em;color:var(--green)}
+.teaching .target{background:#ffffff24;box-shadow:0 0 0 3px #fff,0 0 22px #ffffff40}
+.teaching #display>:not(#training){visibility:hidden}

@@ -55,7 +55,8 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
 <link rel="stylesheet" href="replay.css?v=combined1">
 <link rel="stylesheet" href="pace.css?v=wheel1">
 <link rel="stylesheet" href="ai-race.css?v=wheel1">
-<link rel="stylesheet" href="wheel-card.css?v=wheel3">
+<link rel="stylesheet" href="wheel-face.css?v=1">
+<link rel="stylesheet" href="wheel-card.css?v=coach1">
 <link rel="stylesheet" href="drift.css?v=wheel1">
 <link rel="stylesheet" href="carplay.css?v=wheel1">
 <script type="importmap">
@@ -65,10 +66,12 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./phone-menu.js":"./phone-menu.js?v=wheel3",
   "./finishes.js":"./finishes.js?v=pits1",
   "./track-art.js":"./track-art.js?v=pits1",
-  "./phone-wheel.js":"./phone-wheel.js?v=wheel3",
-  "./wheel-card.js":"./wheel-card.js?v=rotation1",
-  "./wheel-protocol.js":"./wheel-protocol.js?v=wheel3",
-  "./wheel-tilt.js":"./wheel-tilt.js?v=rotation1",
+  "./phone-wheel.js":"./phone-wheel.js?v=coach1",
+  "./wheel-guide.js":"./wheel-guide.js?v=1",
+  "./wheel-card.js":"./wheel-card.js?v=coach1",
+  "./wheel-face.js":"./wheel-face.js?v=1",
+  "./wheel-protocol.js":"./wheel-protocol.js?v=coach1",
+  "./wheel-tilt.js":"./wheel-tilt.js?v=coach1",
   "./vendor/qrcode.mjs":"./vendor/qrcode.mjs?v=wheel1",
   "./scene-scale.js":"./scene-scale.js?v=smooth1",
   "./pacing.js":"./pacing.js?v=smooth1",
@@ -306,13 +309,6 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
       <button data-full aria-label="Full screen" title="Full screen"><svg><use href="#full"/></svg></button>
     </nav>
   </header>
-  <aside id="wheelStart" hidden>
-    <svg class="wcCode" role="img" aria-label="Scan to pair your phone"><path/></svg>
-    <b>Drive with your phone</b>
-    <span>Scan or type the code</span>
-    <output id="startCode"></output>
-    <button id="skipWheel">Continue with desktop controls</button>
-  </aside>
   <section id="details">
     <div class="modelTitle">
       <div class="eyebrow"><span id="make">NISSAN</span><i></i><span id="chassis"></span><i></i><span id="year"></span></div>
@@ -468,7 +464,9 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
     <div id="driftZone">Kirisame Hills</div>
     <div class="meter-row grip">Grip used <b>F</b><i><span id="frontUsage"></span></i><b>R</b><i><span id="rearUsage"></span></i></div>
   </div>
+  <div id="controllerWarning" role="status" hidden>Controller disconnected</div>
   <section id="meters">
+    <img id="liveWheel" src="wheel-rim.svg" alt="Phone wheel" hidden>
     <div class="meter-row pressure">Brake<i><span id="brakePressure"></span></i><i><span id="gasPressure"></span></i>Gas</div>
     <div class="tach"><div id="revs"></div></div>
     <div class="digital"><div id="gearbox"><strong id="gearNum">1</strong><small id="auto">AT</small></div><div id="speed">0</div><span>km/h</span></div>
@@ -531,6 +529,48 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
     <button popovertarget="soundMixer" popovertargetaction="hide" aria-label="Close sound mixer"><svg><use href="#close"/></svg></button>
   </div>
 </section>
+<dialog id="wheelStart" autofocus aria-label="Phone controller">
+  <section id="controllerPair">
+    <strong id="controllerStatus" role="status">Controller not connected</strong>
+    <h2>Connect your controller</h2>
+    <p>Use your phone as a steering wheel for the full driving experience.</p>
+    <div id="pairCode">
+      <svg class="wcCode" role="img" aria-label="Scan to pair your phone"><path/></svg>
+      <p>Scan with your phone or enter this code on Velocity Wheel.</p>
+      <output id="startCode" aria-live="polite">Getting code…</output>
+    </div>
+    <p id="pairReady" hidden>Tap <b>Start with rotation</b> on your phone and allow motion access.</p>
+  </section>
+  <section id="wheelGuide" hidden>
+    <div id="guideStep"></div>
+    <div id="guideBody">
+      <div class="guideArt">
+        <img id="guideWheel" src="wheel-rim.svg" alt="">
+        <svg id="guideArrow" viewBox="0 0 240 240" aria-hidden="true">
+          <path d="M78 23A106 106 0 0 1 193 43m-2-27 5 30-30 3"/>
+        </svg>
+        <div id="guideTilt" hidden><i></i><b></b><span>Upright</span></div>
+      </div>
+      <div class="guideCopy">
+        <h2 id="guideTitle" aria-live="polite"></h2>
+        <p id="guideHint"></p>
+        <output id="guideValue" aria-live="off"></output>
+        <div id="guideProgress"><i></i></div>
+        <div id="guideSettings" hidden>
+          <label>Full turn <input type="range" id="tlock" min="30" max="130" step="5"><output></output></label>
+          <label>Ignore up to <input type="range" id="tdead" min="1" max="5"><output></output></label>
+          <label><input type="checkbox" id="tFeel"> Feedback when available</label>
+          <div><button id="tAgain">Recalibrate</button><button id="tReset">Reset</button></div>
+          <button id="tSave" class="primary">Save settings</button>
+        </div>
+      </div>
+    </div>
+    <div id="practice" hidden>
+      <div id="jolt" class="teaching" inert><div id="display"></div></div>
+    </div>
+  </section>
+  <button id="skipWheel">Continue with manual controls</button>
+</dialog>
 <dialog id="menu">
   <button id="dismiss" aria-label="Close"><svg><use href="#close"/></svg></button>
   <section id="carsPanel" aria-labelledby="carsTitle" hidden>
@@ -613,6 +653,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   <section id="pausePanel">
     <div class="small" data-track-name>Tsukuba Circuit</div>
     <h2>Paused</h2>
+    <p id="lostController" role="alert" hidden>Controller signal lost. Reconnect your phone or use manual controls.</p>
     <button class="primary" data-action="start">Resume <svg><use href="#go"/></svg></button>
     <button data-open="phone"><span data-phone-label>Add steering wheel</span> <svg><use href="#wheel"/></svg></button>
     <button id="watchReplay">Watch replay <svg><use href="#play"/></svg></button>
@@ -800,7 +841,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
     <a href="CREDITS.md" target="_blank">Full credits and technical references</a>
   </section>
 </dialog>
-<script type="module" src="main.js?v=wheel3" id="gameModule"></script>
+<script type="module" src="main.js?v=coach1" id="gameModule"></script>
 <script>
 // A failed static import prevents main.js from running its own startup handler.
 document.getElementById('gameModule').addEventListener('error',()=>{

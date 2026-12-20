@@ -3,10 +3,10 @@
 import { CARS } from './cars.js'
 import { finishes } from './finishes.js'
 import { trackInfo } from './tracks.js'
-import { wheelSteer } from './wheel-tilt.js'
+import { defaultDead, wheelSteer } from './wheel-tilt.js'
 
 // Raise this when the messages change. Mismatched pages ask for a refresh.
-export const version = 3
+export const version = 4
 export const namespace = 'velocity-wheel-v1-'
 export const actions = new Set(['start', 'pause', 'camera'])
 const music = new Set(['toggle', 'next', 'previous', 'shuffle', 'song', 'seek'])
@@ -106,6 +106,16 @@ export function validView({ car, yaw, elevation, zoom, n }) {
     [yaw, elevation, zoom].every(Number.isFinite) && Math.abs(yaw) <= Math.PI &&
     elevation >= .051 && elevation <= .77 && zoom >= .8 && zoom <= 1.26
 }
+export function validGuide(g) {
+  return !!g && validTuning(g) && typeof g.feel === 'boolean' &&
+    ['center', 'left', 'right', 'pedals', 'review'].includes(g.stage) &&
+    Number.isFinite(g.turn) && Math.abs(g.turn) <= 180 &&
+    Number.isFinite(g.pitch) && Math.abs(g.pitch) <= 90 &&
+    Number.isInteger(g.progress) && g.progress >= 0 && g.progress <= 100 &&
+    Number.isInteger(g.pedals) && g.pedals >= 0 && g.pedals <= 7 &&
+    typeof g.returning === 'boolean'
+}
+
 export function validTuning({ lock, dead }) {
   return Number.isInteger(lock) && lock >= 30 && lock <= 130 && lock % 5 === 0 &&
     Number.isInteger(dead) && dead >= 1 && dead <= 5
@@ -176,7 +186,7 @@ export class PhoneInput {
     return predicted * a <= 0 ? 0 : predicted
   }
   quiet(now) { return now - this.arrived }
-  sample(now, lock, dead = 1) {
+  sample(now, lock, dead = defaultDead) {
     const p = this.packet
     if (!p || now >= this.expires) return idle
     return {

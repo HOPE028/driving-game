@@ -123,6 +123,7 @@ export async function maxMapsTest(page,shot=async()=>{}){
   assert.equal(await page.evaluate(()=>testWorld.track.id),venues.at(-1).id)
   assert.equal(await page.evaluate(()=>testWorld.track.mapDetail),'max')
   await page.reload()
+  await page.click('#skipWheel', {timeout:90000})
   await garage(page)
   await observe(page)
   assert.equal(await page.inputValue('#mapDetail'),'max')

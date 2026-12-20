@@ -9,9 +9,9 @@ import { Effects, read } from '../phone-app/haptics.js'
 import { Calibration, Coaching, defaults } from '../wheel-profile.js'
 import { WheelLink } from '../wheel-link.js'
 import { spacing, Taptic } from '../wheel-taptic.js'
-import { gravityReading, grip, lean, lockRange, Settle, wheelAngle, wheelSteer } from '../wheel-tilt.js'
+import { gravityReading, grip, lean, pitch, lockRange, Settle, wheelAngle, wheelSteer } from '../wheel-tilt.js'
 import { ClockMatch, PhoneInput, admit, codeFrom, foresight, isKey, joinLink, keyFrom, keyHash, musicAction,
-  newKey, validView, validTuning, packCar, packMusic, readCar, readMusic, roomFor, silence, version } from '../wheel-protocol.js'
+  newKey, validView, validTuning, validGuide, packCar, packMusic, readCar, readMusic, roomFor, silence, version } from '../wheel-protocol.js'
 
 const rad = Math.PI / 180
 const near = (a, b, by = .01) => assert.ok(Math.abs(a - b) <= by, `${a} is not within ${by} of ${b}`)
@@ -407,6 +407,31 @@ test('rejected packets never change the estimated delay or the next steering pre
   assert.deepEqual(drive(true), drive(false))
 })
 
+test('pitch identifies which way to move the top edge in either grip', () => {
+  for (const tilt of [-35, 35]) {
+    for (const hold of [90, 270]) near(pitch(reading(5, tilt, hold)), tilt)
+    const z = Math.sin(tilt * rad)
+    const gravity = gravityReading({ x: 9.81 * Math.cos(tilt * rad), y: 0, z: 9.81 * z })
+    near(pitch(gravity), tilt)
+    near(lean(gravity), Math.abs(tilt))
+  }
+})
+test('default steering ignores three degrees on either side and reaches full steering at sixty', () => {
+  assert.equal(defaults.lock, 60)
+  assert.equal(defaults.dead, 3)
+  for (const sign of [-1, 1]) {
+    assert.equal(wheelSteer(3 * sign), 0)
+    assert.equal(wheelSteer(60 * sign), sign)
+  }
+})
+test('guide snapshots require known stages, bounded posture, progress, pedals and tuning', () => {
+  const sample = { ...defaults, stage: 'center', pitch: 0, turn: 0, progress: 0, pedals: 0, returning: false }
+  assert.ok(validGuide(sample))
+  for (const input of [{ stage: 'drive' }, { pitch: NaN }, { turn: 200 }, { progress: -1 }, { pedals: 8 }, { dead: 0 }, { feel: 1 }]) {
+    assert.equal(validGuide({ ...sample, ...input }), false)
+  }
+})
+
 test('upright calibration requires both turns and a return, then only a quick neutral check', () => {
   for (const hold of [90, 270]) for (const turn of [-80, 0, 80]) near(lean(reading(turn, 38, hold)), 38)
   const s = new Calibration()
@@ -425,12 +450,12 @@ test('upright calibration requires both turns and a return, then only a quick ne
   assert.equal(s.stage, 'right')
   s.step(3, 0, 2100)
   assert.equal(s.stage, 'pedals')
-  assert.deepEqual(s.profile, { ...defaults, center: 3, lock: 65 })
+  assert.deepEqual(s.profile, { ...defaults, center: 3 })
   const returned = new Calibration(s.profile)
   returned.step(-2, 10, 2200)
   returned.step(-2, 10, 3000)
   assert.equal(returned.stage, 'ready')
-  assert.equal(returned.profile.lock, 65)
+  assert.equal(returned.profile.lock, 60)
   assert.equal(returned.profile.center, -2)
   assert.equal(wheelSteer(3, 65, 4), 0)
 })
@@ -438,8 +463,8 @@ test('upright calibration requires both turns and a return, then only a quick ne
 test('coaching needs repeated evidence, proposes bounded changes and never changes live settings', () => {
   const p = Object.freeze({ ...defaults })
   for (const [input, change] of [
-    [() => 4, { center: 1 }], [t => t % 200 ? 4 : -4, { dead: 2 }],
-    [t => t % 1000 < 500 ? 95 : 0, { lock: 95 }], [t => t % 1000 < 500 ? 30 : 0, { lock: 85 }],
+    [() => 4, { center: 1 }], [t => t % 200 ? 4 : -4, { dead: 4 }],
+    [t => t % 1000 < 500 ? 95 : 0, { lock: 65 }], [t => t % 1000 < 500 ? 30 : 0, { lock: 55 }],
   ]) {
     const c = new Coaching()
     for (let t = 100; t <= 20000; t += 100) {
@@ -502,6 +527,26 @@ test('jitter, delay and missing packets keep prediction bounded on direct and re
     }
     assert.ok(Math.sqrt(predicted / raw) < ratio, lag + ' ms')
   }
+})
+
+test('only ordered setup can open the guide and stale snapshots cannot rewind it', () => {
+  const id = newKey(), meeting = { link: { send() {} } }
+  const pc = new PhoneWheel({ storage: {} })
+  pc.seat = { meeting, id: 1, phone: id }
+  pc.command = 0
+  const guide = { ...defaults, stage: 'center', pitch: 0, turn: 0, progress: 0, pedals: 0, returning: false }
+  const send = body => pc.packet(meeting, { id, guide, ...body }, 1)
+  send({ type: 'state', n: 1 })
+  assert.equal(pc.guide, null)
+  send({ type: 'guide', command: 1, n: 2 })
+  assert.equal(pc.guide.n, 2)
+  send({ type: 'state', n: 4 })
+  send({ type: 'guide', command: 2, n: 3 })
+  assert.equal(pc.guide.n, 4)
+  send({ type: 'activate', command: 3, n: 5, lock: 60, dead: 3 })
+  send({ type: 'state', n: 6 })
+  assert.equal(pc.guide, null)
+  assert.equal(pc.owned, true)
 })
 
 test('only the activated phone owns input, view and commands until deliberate takeover', () => {

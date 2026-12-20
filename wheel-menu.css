@@ -1,6 +1,6 @@
 /* Race setup uses the same safe area as the pedals. */
-.choosing #jolt{visibility:hidden}
-.parked :is(.pad,.drift,.steerKeys,[data-tap=camera],[data-tap=center],[data-tap=rear]){opacity:.28;filter:saturate(.3)}
+.choosing #jolt:not(.teaching){visibility:hidden}
+.parked #jolt:not(.teaching) :is(.pad,.drift,.steerKeys,[data-tap=camera],[data-tap=center],[data-tap=rear]){opacity:.28;filter:saturate(.3)}
 #stopped{
   position:absolute;inset:0 0 24px;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(9*var(--u));
   padding:calc(12*var(--u));border-radius:6px 6px 0 0;background:#0a0e14fa;font-family:var(--face)
@@ -83,7 +83,7 @@
   content:"";position:absolute;inset:calc(18*var(--u)) 0 calc(40*var(--u));
   background:radial-gradient(ellipse 48% 42% at 50% 62%,#aebfda3d,#0000)
 }
-.pRace::before{right:47%}
+.pRace::before{inset:0 0 calc(54*var(--u))}
 .pCarView{position:absolute;inset:0}
 .pCarView canvas{position:absolute;inset:0;width:100%;height:100%;visibility:hidden}
 .pCarView.live canvas{visibility:visible}
@@ -103,21 +103,28 @@
 .pChoice svg{width:calc(18*var(--u));height:calc(18*var(--u))}
 .pChoice [aria-pressed=true]{background:var(--ink);color:#0c0d10}
 
-.pRace .pSlot{position:absolute;left:calc(-12*var(--u));right:48%;top:calc(14*var(--u));bottom:calc(52*var(--u))}
-.pRace dl{
-  position:absolute;right:0;top:0;bottom:calc(80*var(--u));width:46%;display:grid;grid-template-columns:auto 1fr;grid-auto-rows:minmax(0,1fr);align-items:center;column-gap:calc(14*var(--u))
-}
-.pRace dt,.pRoom dt{color:var(--quiet);font-weight:700}
-.pRace dd{display:flex;align-items:center;justify-content:flex-end;gap:calc(9*var(--u));min-width:0}
-.pRace dd>b{font-weight:900;font-size:calc(20*var(--u));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pRace dd small{color:var(--quiet);font-weight:700;font-size:inherit}
-.pDot{flex:none;width:calc(19*var(--u));height:calc(19*var(--u));border-radius:50%;box-shadow:0 0 0 1px #ffffff5c}
-.pMap{width:calc(88*var(--u));height:calc(56*var(--u));flex:none}
+/* Summary leaves the full middle of the phone for two-finger car gestures. */
+#pits[data-step=race] .pBrand{display:none}
+#pits[data-step=race] .pRail{inset:0 0 auto;width:auto;height:calc(44*var(--u));flex-direction:row}
+#pits[data-step=race] .pRail button{min-width:0;justify-content:center;padding:0 calc(6*var(--u))}
+#pits[data-step=race] .pRail :is(i,small){display:none}
+#pits[data-step=race] .pRail b{font-size:calc(15*var(--u))}
+#pits[data-step=race] .pStage{left:0;top:calc(48*var(--u))}
+#pits[data-step=race] .pTools{height:calc(52*var(--u));z-index:1}
+#pits[data-step=race] .pGo{height:calc(52*var(--u));min-width:calc(165*var(--u));padding:0 calc(9*var(--u))}
+#pits[data-step=race] .pNote{bottom:calc(60*var(--u));left:0;right:0;text-align:center}
+.pRace .pSlot{position:absolute;inset:0 0 calc(56*var(--u))}
+.pRaceBar,.pRivals{display:flex;align-items:center;justify-content:space-between;gap:calc(10*var(--u))}
+.pRaceBar{position:absolute;left:calc(170*var(--u));right:calc(177*var(--u));bottom:0;height:calc(52*var(--u))}
+.pCourse{display:flex;flex:1;align-items:center;justify-content:center;gap:calc(10*var(--u));height:100%;min-width:0;border-radius:5px;background:var(--plate);border:1px solid var(--edge)}
+.pCourse b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:calc(16*var(--u))}
+.pMap{width:calc(65*var(--u));height:calc(38*var(--u));flex:none}
 .pMap:empty{display:none}
 #pits .pMap .trackPreview{width:100%;height:100%;stroke-width:calc(22px*var(--metre));filter:none}
 .pRace .pChoice button{padding:0 calc(9*var(--u))}
-.pRace dl:has([data-ai]:not([hidden])){width:max(51%,calc(334*var(--u)))}
-.pRace:has([data-ai]:not([hidden])) .pSlot{right:max(53%,calc(338*var(--u)))}
+.pRivals{font-weight:600;color:var(--quiet)}
+.pRace:has(.pRivals:not([hidden])) .pSlot{top:calc(50*var(--u))}
+.pRoom dt{color:var(--quiet);font-weight:700}
 .pLaps{display:flex;align-items:center;gap:calc(4*var(--u))}
 .pLaps b{min-width:calc(30*var(--u));text-align:center;font-weight:900;font-size:calc(20*var(--u))}
 .pLaps button{width:calc(40*var(--u));height:calc(40*var(--u));border-radius:calc(10*var(--u));background:var(--plate);box-shadow:inset 0 1px 0 #ffffff24;font-weight:900;font-size:calc(23*var(--u));line-height:1}

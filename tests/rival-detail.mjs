@@ -28,6 +28,7 @@ async function observe(page){
 export async function rivalDetailTest(page){
   await configure(page,'quality')
   await page.reload()
+  await page.click('#skipWheel', {timeout:90000})
   await page.waitForSelector('#drive')
   assert.equal(await page.inputValue('#rivalDetail'),'quality')
   assert.equal(await page.inputValue('#graphics'),'performance')

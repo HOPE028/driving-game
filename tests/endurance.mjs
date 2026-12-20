@@ -537,7 +537,10 @@ export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',ra
       try{
         if(offline)await page.context().setOffline(false)
         await client.detach()
-        if(completed&&!room&&!wheel)await page.reload()
+        if(completed&&!room&&!wheel){
+          await page.reload()
+          await page.click('#skipWheel',{timeout:60000})
+        }
       }catch(error){if(completed)throw error}
     }
   }

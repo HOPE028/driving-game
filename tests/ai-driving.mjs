@@ -70,6 +70,7 @@ export async function aiDrivingTest(page, shot = async () => {}) {
       await page.waitForFunction(() => aiCheck.clear)
     }
     await page.reload()
+    await page.click('#skipWheel', {timeout:90000})
   }
   await page.click('#aiRace')
   assert.equal(await page.inputValue('#aiContact'), 'on')
