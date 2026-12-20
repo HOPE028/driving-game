@@ -33,6 +33,7 @@ const dialProfiles={
   s13:[-.42,.802,.398,.16,.11]
 }
 function dial(model,spec){
+  if(model.userData.instruments)return model.userData.instruments
   if(spec.rig==='sketchfab-f1')return formulaDisplay(model,spec)
   const profile=model.userData.dial??dialProfiles[spec.id]
   if(!profile)return
@@ -103,12 +104,16 @@ export function placeCrash(root,spec,ride){
   root.translateY(-spec.cgHeight)
 }
 
-async function loadModel(loader,spec,data,layers) {
+async function loadModel(loader,spec,data,layers,remote) {
   skipUnusedChannels(loader,spec)
   // The garage already has the bytes. Rival cars share Three's normal loader.
   const {scene}=await (data
     ? loader.parseAsync(data,T.LoaderUtils.extractUrlBase(spec.model))
     : loader.loadAsync(spec.model))
+  if(spec.rig==='batmobile'){
+    const {prepareBatmobile}=await import('./batmobile.js')
+    return prepareBatmobile(scene,remote)
+  }
   if(spec.rig==='sketchfab-raptor')return prepareRaptor(scene,spec)
   if(spec.rig==='sketchfab-f1')return prepareFormula(scene,spec,layers)
   if(spec.rig==='sketchfab-sti')return prepareSTI(scene,spec)
@@ -143,7 +148,7 @@ async function assemble(spec,mirrorMap,remote,data,cabinData){
       if(spec.rig==='fleet')skipRivalCabin(loader)
       if(spec.rig==='sketchfab-r35')skipRivalCabin(loader,name=>r35Part(Number(name.split('_')[1])))
     }
-    const model=await loadModel(loader,spec,data,images.layers)
+    const model=await loadModel(loader,spec,data,images.layers,remote)
     return await rigVehicle(model,spec,mirrorMap,cabinData,images,remote)
   }catch(error){
     images.dispose()
@@ -264,8 +269,10 @@ async function rigVehicle(model,spec,mirrorMap,cabinData,images,remote){
       const replaced=detail&&(spec.id!=='aventador'||item.name.startsWith('Steer_')||item.name==='Interior_28')
       item.visible=cockpit?!replaced:!onTrack||fixedTrim(item.name)
       if(spec.openWheel)item.visible=true
+      if(model.userData.shell)item.visible=cockpit
     }
     if(liners)liners.visible=!cockpit
+    if(model.userData.shell)for(const panel of model.userData.shell)panel.visible=!cockpit
     if(detail)detail.dash.visible=detail.wheel.visible=cockpit
   }
   // Take ownership before the game attaches any shared shadows or effects.
@@ -379,7 +386,7 @@ async function rigVehicle(model,spec,mirrorMap,cabinData,images,remote){
       }
     },
     get screen(){return cockpit&&carplay.enabled?screen:null},
-    paint(color){mats.Paint.color.set(color)},
+    paint(color){mats.Paint.color.set(color);model.userData.tint?.(color)},
     pose(car,ride,track){
       const suspension=ride&&(car.suspension??ride)
       placeOnRoad(root,car,suspension?.frame,.003)
@@ -391,7 +398,7 @@ async function rigVehicle(model,spec,mirrorMap,cabinData,images,remote){
         // Apply tire deflection vertically above the spinning wheel group.
         const camber=suspension?T.MathUtils.clamp(suspension.travel[i]*.58,-.019,.032):0
         const steer=i<2?car.steering:(car.rearSteering??0)
-        const angle=spec.openWheel&&i<2?formulaWheelAngle(spec,steer,i):steer
+        const angle=spec.slicks&&i<2?formulaWheelAngle(spec,steer,i):steer
         hub.rotation.set(0,angle,i%2?camber:-camber,'YXZ')
         hub.scale.y=suspension?1+suspension.flex[i]/rest:1
         rim.rotation.x=wheelSpin(car,i)

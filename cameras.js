@@ -55,6 +55,7 @@ export function drivingCamera(camera,angle,car,ride,root,look,track){
   const pitch=look?.pitch??0,yaw=look?.yaw??0
   if(angle==='cockpit'){
     camera.near=.035;camera.fov=Math.min(96,Math.max(62,76/r**.44))
+    if(car.spec.id==='batmobile')camera.fov=Math.max(camera.fov,76)
     let glance=ride.glance
     if(car.spec.openWheel){
       // The F1 mirror rims reach 52° either side of centre. Allow room

@@ -113,7 +113,7 @@ function tireTemp(temp, dt, speed, wet, load, fx, fy, side, slipSpeed) {
 export class Vehicle {
   constructor(spec, wheelCenters) {
     this.spec = spec
-    if (spec.openWheel) this.slicks = new FormulaTires()
+    if (spec.slicks) this.slicks = new FormulaTires()
     this.suspension = new Suspension(spec, wheelCenters)
     this.manual = false
     this.abs = this.tc = this.steeringAssist = true
@@ -123,6 +123,7 @@ export class Vehicle {
 
   reset(x = 0, z = 0, yaw = 0) {
     this.parts?.repair()
+    this.rocketSpool = this.rocketBurn = this.rocketCooldown = 0
     this.x = x
     this.z = z
     this.yaw = yaw
@@ -457,6 +458,42 @@ export class Vehicle {
     return clamp(target, -s.steeringLock, s.steeringLock)
   }
 
+  // Only one phase runs at a time. Count simulation time so a slow frame
+  // cannot fire a delayed launch after a brake, impact or pause.
+  fireRocket() {
+    const jet = this.spec.rocket
+    if (!jet || this.rocketSpool || this.rocketBurn || this.rocketCooldown ||
+        this.gear < 1 || this.forwardSpeed < -.5 || this.braking ||
+        this.parts?.disabled || this.overturned || this.suspension.airborne) return false
+    this.rocketSpool = jet.spool
+    return true
+  }
+
+  cancelRocket() {
+    if (this.rocketBurn) this.rocketCooldown = this.spec.rocket.recharge
+    this.rocketSpool = this.rocketBurn = 0
+  }
+
+  advanceRocket(dt) {
+    // Snap the last fractional tick at phase boundaries.
+    if (this.rocketSpool) {
+      this.rocketSpool -= dt
+      if (this.rocketSpool <= 1e-9) {
+        this.rocketSpool = 0
+        this.rocketBurn = this.spec.rocket.seconds
+      }
+    } else if (this.rocketBurn) {
+      this.rocketBurn -= dt
+      if (this.rocketBurn <= 1e-9) {
+        this.rocketBurn = 0
+        this.rocketCooldown = this.spec.rocket.recharge
+      }
+    } else if (this.rocketCooldown) {
+      this.rocketCooldown -= dt
+      if (this.rocketCooldown <= 1e-9) this.rocketCooldown = 0
+    }
+  }
+
   // Pedals and handbrake range from 0 to 1, steering from -1 to +1.
   // grip scales dry asphalt traction, grade is rise/run along the car heading.
   step(dt, input, grip = 1, grade = 0) {
@@ -485,6 +522,9 @@ export class Vehicle {
       this.parts.updateForces(this.speed)
       if (this.parts.disabled) throttle = handbrake = steer = 0
     }
+    if ((this.rocketSpool || this.rocketBurn) &&
+        (brake || handbrake || this.parts?.disabled || this.overturned || this.gear < 1 || u < -.5))
+      this.cancelRocket()
     const engineForce = this.drivetrain(dt, +throttle, +brake, +handbrake)
     this.surfaceGrip = grip
 
@@ -781,6 +821,14 @@ export class Vehicle {
       ax -= rolling * this.parts.drag
       moment += rolling * s.massKg * s.trackWidth * .5 * this.parts.pull
     }
+    if (this.rocketBurn) {
+      // Thrust acts along the chassis independently of tire grip, gearing
+      // and the engine governor. Taper near the jet limit without snapping
+      // the car back to its normal top speed when the burst ends.
+      const jet = s.rocket
+      const taper = clamp((jet.limitKph - this.speed * 3.6) / 18)
+      if (!this.suspension.airborne) ax += jet.thrust / s.massKg * taper
+    }
     this.ax = follow(this.ax, ax, 13, dt)
     this.ay = follow(this.ay, ay, 13, dt)
     this.vx += (-ax * sin - ay * cos) * dt
@@ -789,9 +837,10 @@ export class Vehicle {
     // Four shredded tires can creep down steep grades as rolling drag
     // fades near zero. Let the disabled car settle before that point.
     const stopping = this.speed < .075 || (this.speed < .5 && this.parts?.disabled)
-    if (!this.suspension.airborne && stopping && (this.braking || this.throttle < 0.025)) {
+    if (!this.suspension.airborne && stopping && (this.braking || (!this.rocketBurn && this.throttle < 0.025))) {
       this.vx = this.vz = this.yawRate = 0
     }
+    if (s.rocket) this.advanceRocket(dt)
     this.x += this.vx * dt
     this.z += this.vz * dt
     this.yaw += this.yawRate * dt

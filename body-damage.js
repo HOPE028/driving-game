@@ -14,13 +14,14 @@ const exterior = {
     'Headlight','headlight_pl','headlight_chrome','blinker_glass','Tail','logo_panel.005',
     'logo_chrome','number_pl','number_tex'],
   sti: ['Paint','Plastic','LampCover','Tail','BrushedMetal','Headlight','Reflectors','TurnSignal'],
+  batmobile: ['Paint','Chasis','Capo','Parachoques','Rejilla','Backside','PlacasLateralesFrontales','JaulaMotor','TuboDeEscape','LuzDelantera','LuzTrasera'],
   f1: ['Paint','Composite','Brake','Wing','Metal'],
   raptor: ['Paint','Trim','Graphite','Steel','Amber','Headlight','LampCover','Brake','Tail','Steps','Plate']
 }
 
 // Half-width to keep clear at the doors, measured against the inside
 // trim of each rig. The Countach's side intake is particularly shallow.
-const cabin = {r35:.755,laferrari:.71,countach:.89,aventador:.68,gt3rs:.74,s13:.73,sti:.80,raptor:.93,f1:.36}
+const cabin = {r35:.755,laferrari:.71,countach:.89,aventador:.68,gt3rs:.74,s13:.73,sti:.80,raptor:.93,f1:.36,batmobile:.75}
 
 export function isPanel(spec,mesh){
   const position=mesh.geometry.attributes.position

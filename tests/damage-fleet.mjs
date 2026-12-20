@@ -628,3 +628,19 @@ for(const spec of CARS)test(spec.id+' localized damage, repair and race rules',a
   const cold=times[1],warm=times.slice(2,26).sort((a,b)=>a-b)
   t.diagnostic('CPU ms per hit, first '+cold.toFixed(2)+', warm median '+warm[12].toFixed(2)+', max '+warm.at(-1).toFixed(2))
 })
+
+test('Batmobile phone preview loads only the geometry prefix of the source', async t => {
+  const {geometryBytes,phoneBatmobile}=await import('../batmobile-phone.js')
+  const spec=CARS.find(c=>c.id==='batmobile')
+  const data=await modelData(spec.model)
+  assert.ok(geometryBytes<2*1024*1024)
+  t.mock.method(globalThis,'fetch',async(url,options)=>{
+    assert.equal(url,spec.model)
+    assert.equal(options.headers.Range,'bytes=0-'+(geometryBytes-1))
+    return new Response(data.slice(0,geometryBytes),{status:206})
+  })
+  const scene=await phoneBatmobile(spec.model)
+  assert.ok(scene.getObjectByProperty('isMesh',true))
+  const size=new Box3().setFromObject(scene).getSize(new Vector3())
+  assert.ok(size.z>4 && size.z<6 && size.x>2 && size.y>1)
+})

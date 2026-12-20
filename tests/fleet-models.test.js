@@ -71,6 +71,8 @@ for (const [id, [author, license, sources]] of Object.entries(notices)) {
 // Runtime conversions depend on the artist's original node layout. Check
 // both the exact downloads and the public notices that travel with them.
 for (const [id, author, title, hash] of [
+  ['batmobile', 'Ander Artola', 'The Batmobile from The Batman movie',
+    'f10a2002afd615c0545b7309c7c1568366224392a6cb864b2f332fabcf1a7083'],
   ['sti', 'iammoney45', '2006 Subaru Impreza WRX STI',
     '8b251847b4c42cd16b12014a3a7425edc6bbf93853fb7b94afbb8f5dd59ea9f1'],
   ['raptor', 'Samantha Smith', 'Ford Raptor 2017',

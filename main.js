@@ -84,7 +84,7 @@ let gpu,gpuMs=0,frameStart=0,work=0,measured=0,lastSample=0
 const frameHistory=[]
 const held=new Set()
 const cameraControls=new CameraControls(canvas,el('rearButton'),el('lookAroundButton'))
-prefs.paints={r35:prefs.paint,laferrari:4,countach:1,aventador:5,gt3rs:1,s13:1,sti:0,raptor:2,f1:4,...prefs.paints}
+prefs.paints={r35:prefs.paint,laferrari:4,countach:1,aventador:5,gt3rs:1,s13:1,sti:0,raptor:2,f1:4,batmobile:3,...prefs.paints}
 const hardware=new Hardware(el('hardware'),(...args)=>{if(!phone.owned)action(...args)})
 const viewer=replayControls(exitReplay)
 const crash=crashHud((x,z)=>{
@@ -519,7 +519,7 @@ function installCar(spec,next,finish){
   view=next
   prefs.car=CARS.indexOf(spec)
   el('cars').value=prefs.car
-  label('make',spec.name.split(' ')[0].toUpperCase())
+  label('make',spec.id==='batmobile'?'THE BATMAN':spec.name.split(' ')[0].toUpperCase())
   label('chassis',spec.chassis);label('year',spec.year)
   showStats(spec)
   label('mechanical',spec.engine+'   ·   '+spec.drivetrain+'   ·   '+spec.gearRatios.length+'-speed '+spec.transmission)
@@ -701,7 +701,8 @@ function start(duelRain,raceLaps,difficulty){
   setMode('drive');audioGesture()
   if(prefs.mapDetail==='max'&&world.track.mapDetail!=='max'){
     notify('Max scenery unavailable · Using Performance for this run',5)
-  }else notify('')
+  }else if(game.car.spec.rocket)notify((phone.owned?'Tap Rocket':'Left Shift')+' · 2 s spin-up + 4 s boost',4)
+  else notify('')
   syncDrivingLine()
   if(fromGarage)sound.startEngine(game.car,game.cockpit)
   hud(performance.now())
@@ -783,6 +784,7 @@ function showTimes(condition){
   label('timesStorage',temporary?'Session only · Storage unavailable':'Local to this browser')
 }
 function clearInputs(){
+  game?.car.cancelRocket()
   held.clear();syncTips();cameraControls.clear()
 }
 // Only refresh the key hints when inputs or visibility change.
@@ -904,6 +906,13 @@ function action(name,event){
     if(race.finish||race.leaveReason)return
   }
   const c=game.car
+  if(name==='rocket'){
+    if(!c.spec.rocket||c.rocketSpool||c.rocketBurn)return
+    if(game.trial.countdown>0)return notify('Rocket ready at GO')
+    if(c.fireRocket())notify('Turbine starting · thrust in 2 s',2)
+    else if(!c.rocketCooldown)notify('Release the brakes and face forward')
+    return
+  }
   if(name==='carplay'&&prefs.carplayEnabled)carplayPanel.show(!carplayPanel.visible)
   if(name==='reset')resetCar()
   if(name==='pause')openPanel('pause')
@@ -1141,7 +1150,7 @@ function inputs(){
     if(inGarage)start()
     else{syncAudio();audioGesture()}
   }
-  const keys={KeyC:'camera',KeyM:'transmission',KeyR:'reset',KeyH:'controls',Escape:'pause',KeyP:'pause',Enter:'start'}
+  const keys={ShiftLeft:'rocket',KeyC:'camera',KeyM:'transmission',KeyR:'reset',KeyH:'controls',Escape:'pause',KeyP:'pause',Enter:'start'}
   const driveKeys=['KeyW','KeyA','KeyS','KeyD','Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight']
   const available=[...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].filter(k=>!keys['Key'+k]&&!driveKeys.includes('Key'+k))
   // Earlier builds saved J up / K down even when the driver never chose keys.
@@ -1262,6 +1271,7 @@ function inputs(){
   window.addEventListener('keydown',e=>{
     if(e.altKey||e.metaKey||e.ctrlKey||mode==='loading')return
     if(wheelCard.start.open)return
+    if(e.code==='ShiftLeft'&&(mode!=='drive'||menu.open||!game.car.spec.rocket))return
     if(e.code==='F8'&&(phone.owned||!wheelCard.warning.hidden)){e.preventDefault();manualControls();return}
     // A held key must neither activate the dialog nor reapply a cleared
     // driving input when the dialog closes. Keep arrow navigation in menus.
@@ -1399,6 +1409,11 @@ function phoneState(){
   const packet={feel:+prefs.phoneFeel,preview:+(panel==='phone'||panel==='settings'),mode:mode==='drive'?finished?'finish':menu.open?'pause':'drive':mode}
   if(!game||mode==='loading')return packet
   packet.car=game.car.spec.id
+  if(game.car.spec.rocket){
+    const c=game.car
+    packet.rocket=Math.ceil(c.rocketBurn)-Math.ceil(c.rocketCooldown)
+    if(c.rocketSpool)packet.spool=Math.ceil(c.rocketSpool)
+  }
   packet.paint='#'+view.mats.Paint.color.getHexString()
   packet.track=world.track.id
   packet.c=packCar(game.car,phoneKerb)

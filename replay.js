@@ -53,7 +53,7 @@ export class Replay {
     p.speed=mix('speed')
     if(clip.telemetry){
       for(const key of ['frontSpin','rearSpin','steering','rearSteering','throttle','brake'])p[key]=mix(key)
-      if(p.spec.openWheel)for(const key of formulaTelemetry){
+      if(p.spec.slicks)for(const key of formulaTelemetry){
         if(a[key]!=null&&b[key]!=null)p[key]=mix(key)
       }
       p.gear=a.gear;p.braking=a.braking

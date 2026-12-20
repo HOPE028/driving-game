@@ -8,11 +8,17 @@ Velocity’s [MIT License](LICENSE) covers the project’s original code and acc
 - The supplied GT-R, all files in `models/`, their textures and adaptations, the garage pictures in `previews/` and the preview image `velocity-preview.jpg` are outside the project license. Review the asset terms and unresolved rights below before sharing models, renders or builds.
 - The [GitHub mark](https://brand.github.com/foundations/logo) belongs to GitHub, Inc. The project license grants no rights to third-party names, logos or trademarks, including vehicle and circuit brands.
 
-The garage pictures show the corresponding in-game models in their default finishes with studio lighting and a contact shadow. Each WebP filename matches the vehicle ID in [cars.js](cars.js). The model credits, terms and unresolved rights below also apply to these pictures.
+The garage WebP pictures show the corresponding in-game models in their default finishes with studio lighting and a contact shadow. Each WebP filename matches the vehicle ID in [cars.js](cars.js). The model credits, terms and unresolved rights below also apply to these pictures.
 
-The phone menu uses smaller copies: `models/phone/` and `previews/phone/`. [model/phone-cars.mjs](model/phone-cars.mjs) makes each model from the finished in-game car. It keeps the exterior only, simplifies it, resizes the textures to WebP and compresses the mesh. Each copy is an adaptation under the same terms as its source below and keeps the embedded author, source, license and changes. The GT-R’s unresolved rights apply to its copy too.
+For cars other than the Batmobile, the phone menu uses smaller copies in `models/phone/` and `previews/phone/`. [model/phone-cars.mjs](model/phone-cars.mjs) makes each model from the finished in-game car. It keeps the exterior only, simplifies it, resizes the textures to WebP and compresses the mesh. Each copy is an adaptation under the same terms as its source below and keeps the embedded author, source, license and changes. The GT-R’s unresolved rights apply to its copy too.
 
 Hikari City traffic reuses the existing exterior copies of the GT-R NISMO, Silvia S13 and Impreza WRX STI from `models/phone/`. The game animates their original wheels, varies the paint and controls their brake lights at runtime. Their original credits, license terms and rights notices below apply to the traffic cars as well.
+
+## Batmobile
+
+[The Batmobile from The Batman movie](https://sketchfab.com/3d-models/the-batmobile-from-the-batman-movie-3a34bc5a098742de981a732d7f310c42) by [Ander Artola](https://sketchfab.com/artola3d) on Sketchfab. The supplied GLB identifies [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) in its embedded credit. The file is preserved unchanged in `models/batmobile.glb`. This credit covers the model. No rights to underlying franchise designs or trademarks are claimed and no endorsement is implied.
+
+Velocity scales and rigs the car at runtime and adds finishes, mirrors, lights, damage, a driver’s cockpit and a fictional jet system. The phone reads the geometry from the beginning of that same GLB and applies simplified materials. The garage also uses an SVG illustration. The V8 and turbine sounds are synthesized in the browser. No film audio ships with the game.
 
 ## Supplied GT-R
 

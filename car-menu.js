@@ -53,7 +53,7 @@ export function setupCarMenu(open,select){
     for(const [i,card] of cards.entries()){
       card.ariaCurrent=String(i===current)
       const image=card.firstElementChild
-      if(!image.src)image.src='./previews/'+card.dataset.car+'.webp'
+      if(!image.src)image.src=garageCars[i].preview??'./previews/'+card.dataset.car+'.webp'
     }
   }
   function browse(offset){

@@ -59,6 +59,10 @@ function exhaustBuffer(ctx) {
 // Each row spans two crank revolutions. Pulse strengths, bank imbalance,
 // resonances and timing scatter are listening-based estimates (VEHICLES.md).
 const voices = {
+  batmobile: {
+    cylinders: [1, .48, .91, .59, .67, .95, .51, .79], delay: .052,
+    scatter: .045, body: .77, ring: 2.14, bite: .37, intake: 870, whine: .16, level: .48,
+  },
   f1: {
     cylinders: [1, .85, .78, .92, .87, .81], turbo: true, delay: .035,
     scatter: .016, body: .48, ring: 2.98, bite: .39, intake: 1460, whine: .34, level: .40,
@@ -353,6 +357,16 @@ export class MotorAudio {
     this.spool = voice(this.noise, 'bandpass', 2200, 5)
     this.vent = voice(this.noise, 'bandpass', 1600, 1.1)
     this.rush = voice(this.noise, 'lowpass', 680, 0, weather)
+    // Only build the turbine when a jet-equipped car first drives. The
+    // shared engine channel handles muting, gain, cabin EQ and limiting.
+    this.createJet = () => ({
+      bass: voice(null, 'lowpass', 180),
+      turbine: voice(null, 'lowpass', 1900),
+      blades: voice(null, 'bandpass', 2500, .8),
+      rumble: voice(this.noise, 'bandpass', 117, 1.9),
+      roar: voice(this.noise, 'lowpass', 1200),
+      air: voice(this.noise, 'bandpass', 800, 2),
+    })
     this.rain = new RainAudio(ctx, weather)
     this.road = voice(this.noise, 'bandpass', 340, .7, tires)
     this.squeal = voice(tireBuffer(ctx), 'highpass', 850, 0, tires)
@@ -417,6 +431,7 @@ export class MotorAudio {
       }
       if (leavingTrack) {
         // Never carry a previous run's high revs or skid into the next grid.
+        this.jetActive = false
         for (const gain of this.voiceGains) track(gain, 0, t, .018)
         this.rain.stop(t)
         this.surfaces.stop(t)
@@ -485,6 +500,49 @@ export class MotorAudio {
     level.connect(this.channels.engine)
     releaseOnEnd(source, level)
     source.start()
+  }
+
+  updateJet(car, t, exterior) {
+    const spinning = car.rocketSpool > 0, burning = car.rocketBurn > 0
+    if (!spinning && !burning && !this.jetActive) return
+    const { bass, turbine, blades, rumble, roar, air } = this.jet ??= this.createJet()
+    this.jetActive = spinning || burning
+    if (!this.jetActive) {
+      track(turbine.source.frequency, 180, t, .19)
+      track(turbine.gain, 0, t, .13)
+      track(blades.gain, 0, t, .09)
+      track(air.gain, 0, t, .15)
+      track(roar.gain, 0, t, .055)
+      track(rumble.gain, 0, t, .085)
+      track(bass.gain, 0, t, .042)
+      return
+    }
+    // Compress the reference's fast rise and slower 1.15–1.30 kHz climb
+    // into the actual spin-up. No delayed audio can outlive a cancelled tap.
+    const jet = car.spec.rocket
+    const spool = 1 - car.rocketSpool / jet.spool
+    const pitch = 300 + 834 * (1 - Math.exp(-spool * 12)) + 166 * spool
+    const hz = spinning ? pitch : 1240 + car.speed * 1.6
+    track(turbine.source.frequency, hz, t, .03)
+    track(blades.source.frequency, hz * 2.034, t, .03)
+    track(turbine.gain, exterior * (spinning ? .038 + .037 * spool : .027), t, .02)
+    track(blades.gain, exterior * (spinning ? .023 : .012), t)
+    track(air.tone.frequency, hz * 2.1, t)
+    if (spinning) {
+      track(air.gain, exterior * (.18 + .26 * spool), t)
+      track(rumble.gain, .3 + .42 * spool, t)
+      return
+    }
+    // Ignition punch, then a broad, uneven rumble under the moving jet.
+    const age = jet.seconds - car.rocketBurn
+    const surge = Math.exp(-age * 10)
+    const flutter = Math.sin(age * 89) * .06 + Math.sin(age * 47) * .09
+    track(bass.source.frequency, 59 + 69 * surge + car.speed * .045, t, .014)
+    track(bass.gain, (.18 + .39 * surge) * (.93 + flutter), t, .012)
+    track(rumble.gain, 2.1 + 1.25 * surge + flutter, t, .014)
+    track(roar.tone.frequency, 810 + 4 * car.speed + 240 * flutter, t)
+    track(roar.gain, exterior * (1.05 + .87 * surge + flutter), t, .018)
+    track(air.gain, exterior * (.50 + .22 * surge), t)
   }
 
   startEngine(car, cockpit) {
@@ -603,6 +661,7 @@ export class MotorAudio {
     const loose = this.surfaces.update(car, t)
     this.rain.update(car.wetness, speed, enclosed, t)
     const airspeed = clamp(speed/70)
+    this.updateJet(car, t, exterior)
     track(this.rush.tone.frequency, 290 + 930 * airspeed * exterior, t, .1)
     track(this.rush.gain, enclosed ? 0 : .39 * airspeed ** 1.25, t, .1)
     track(this.road.tone.frequency, 260 + 540 * airspeed + 620 * car.wetness, t)
@@ -692,7 +751,8 @@ export class MotorAudio {
     // Before breakaway, let the tread hiss as cornering force builds.
     // Axle usage alone would also play this on straight launches and stops.
     const lateral = clamp((Math.abs(car.ay) - 2.5) / 6.5)
-    const usage = clamp((Math.max(car.frontUsage, car.rearUsage) - .35) / .65)
+    const onset = car.spec?.id === 'batmobile' ? .32 : .35
+    const usage = clamp((Math.max(car.frontUsage, car.rearUsage) - onset) / (1 - onset))
     const scrub = Math.max(skid, .24 * lateral * usage) * contact
     const pitch = .72 + .18*slip + .14*angle + .18*airspeed - .14*push
     track(this.squeal.source.playbackRate, pitch, t, .035)

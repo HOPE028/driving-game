@@ -1,6 +1,6 @@
 # Velocity
 
-[Play in a WebGL 2 browser](https://hope028.github.io/driving-game/?v=frames9). Choose a Nissan GT-R NISMO, Ferrari LaFerrari, Lamborghini Countach LPI 800-4, Lamborghini Aventador SVJ, Porsche 911 GT3 RS, Nissan Silvia S13 Drift, Subaru Impreza WRX STI, Ford F-150 Raptor SuperCab or 2022 Formula 1 car. Race your ghost, six AI drivers or up to two friends on five paved circuits and two loose-surface stages, or practice drifting at Kirisame Hills.
+[Play in a WebGL 2 browser](https://hope028.github.io/driving-game/?v=rocket1). Choose a Nissan GT-R NISMO, Ferrari LaFerrari, Lamborghini Countach LPI 800-4, Lamborghini Aventador SVJ, Porsche 911 GT3 RS, Nissan Silvia S13 Drift, Subaru Impreza WRX STI, Ford F-150 Raptor SuperCab, 2022 Formula 1 car or Batmobile. Race your ghost, six AI drivers or up to two friends on five paved circuits and two loose-surface stages, or practice drifting at Kirisame Hills.
 
 [Sign in and play online](https://velocity-records.yaypasha.workers.dev/#profile) · [World leaderboard](https://velocity-records.yaypasha.workers.dev/#world). The online game opens on a separate site. Your existing guest times and settings stay in this browser on the original site.
 
@@ -11,6 +11,8 @@ The [MIT License](LICENSE) covers Velocity’s original source code and accompan
 **Noncommercial car assets.** See [credits, source links, modifications and license terms](CREDITS.md) before using the models. Redistribution rights are unresolved for the GT-R's Assoluto Racing source, the Aventador interior and the Porsche's CSR2 base. The Aventador exterior carries a noncommercial restriction. The Ferrari and Porsche adaptations carry ShareAlike terms.
 
 ## Play
+
+**Batmobile** is car 10. Go back one car from Formula 1. Switch from Chase to Cockpit with Camera or C to see the turbine gauge. Tap the blue Rocket button in place of Recenter or press Left Shift with manual controls. The turbine spins up for two seconds before four seconds of thrust, then recharges for eight seconds. Brake to cancel at any time.
 
 For a local session, run `python3 -m http.server 8085 --bind 127.0.0.1` from the project root and open [localhost](http://127.0.0.1:8085/). You can also use `npm start` or double-click `Play.command` on macOS. Keep the server running. The game includes the runtime libraries and models. No package installation or Blender export is needed.
 

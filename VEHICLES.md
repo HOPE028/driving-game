@@ -13,6 +13,9 @@ The garage shows mechanical horsepower (1 hp ≈ 745.7 W), including electric as
 | [Subaru Impreza WRX STI, 2006 US](https://www.auto-brochures.com/makes/Subaru/Impreza/Subaru_US%20Impreza_2006.pdf#page=22) | AWD, 6 MT | 300 | 407 | 6,000 / 7,000 | 250 estimated |
 | [Ford F-150 Raptor SuperCab, 2017 US](https://www.caranddriver.com/reviews/a15097031/2017-ford-f-150-raptor-supercab-test-review/) | 4WD, 10 AT | 450 | 691 | 5,000 / 6,000 estimated | 172 governed |
 | [Formula 1, 2022](https://www.fia.com/sites/default/files/formula_1_-_technical_regulations_-_2022_-_iss_8_-_2021-12-15.pdf), game estimates | Rear, 8 sequential | 975 | 659 combined | 11,000 / 12,500 | 342 |
+| Batmobile, fictional game tuning | Rear, 8 sequential | 1,180 | 1,110 | 8,100 / 8,900 | 338 on engine power |
+
+The Batmobile’s turbine takes two seconds to spin up, then adds 28 kN of thrust for four seconds. Thrust tapers from 387 to 405 km/h. Braking cancels the launch. Once the rocket fires, it needs eight seconds to recharge after cutoff.
 
 ## Reading the garage bars
 

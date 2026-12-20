@@ -144,7 +144,7 @@ function appendSample(c,frames,telemetry,crashes){
   }
   const {speed,gear,throttle,brake,braking,steering,rearSteering,frontSpin,rearSpin}=c
   const sample={speed,gear,throttle,brake,braking,steering,rearSteering,frontSpin,rearSpin}
-  if(c.spec.openWheel)for(const key of formulaTelemetry)sample[key]=c[key]
+  if(c.spec.slicks)for(const key of formulaTelemetry)sample[key]=c[key]
   telemetry.push(sample)
 }
 
@@ -396,6 +396,7 @@ export class TimeTrial {
     // starting the damage cooldown for the next hit.
     this.onContact?.(localX,localZ,speed,material,slide)
     if(speed<=impactThreshold)return false
+    this.car.cancelRocket()
     const energy=Math.min(1,(speed-impactThreshold)/21)
     if(this.car.parts){
       this.car.parts.hit(this.car.spec,localX,localZ,energy,contact)
@@ -425,7 +426,7 @@ export class TimeTrial {
     // Reuse the contact sample from the end of the previous fixed tick.
     // A grid reset or external reposition gives us a new road reference.
     if(c.suspension.road!==prev)this.sampleTires()
-    if(!this.running && !(input.throttle||input.brake||c.parts?.disabled)){
+    if(!this.running && !(input.throttle||input.brake||c.rocketSpool||c.rocketBurn||c.parts?.disabled)){
       c.suspension.step(stepSize,c)
       return false
     }

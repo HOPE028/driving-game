@@ -304,8 +304,8 @@ test('the phone dash shows the trip from rest and restores lap fields on return 
   assert.ok(labels.includes('Lap time') && !labels.includes('Trip'))
 })
 
-test('every car has a small phone copy that keeps its credit', () => {
-  for (const { id, model } of CARS) {
+test('compressed phone copies keep their credit and paint material', () => {
+  for (const { id, model } of CARS.filter(car => car.rig !== 'batmobile')) {
     const read = path => {
       const bytes = readFileSync(new URL('../' + path, import.meta.url))
       return JSON.parse(bytes.subarray(20, 20 + bytes.readUInt32LE(12)))

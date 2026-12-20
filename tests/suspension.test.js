@@ -186,7 +186,7 @@ test('all suspensions load the outside, transfer through a reversal and rebound'
     const entry = ride.roll
     hold(ride, turn, 300)
     // Stiffer spring rates settle sooner and keep the floor close to level.
-    const [rise, low, high, travel] = spec.openWheel ? [.9,.005,.01,.002] : [.4,.02,.065,.01]
+    const [rise, low, high, travel] = spec.slicks ? [.9,.005,.01,.002] : [.4,.02,.065,.01]
     assert.ok(entry > 0 && entry < rise*ride.roll, spec.id)
     assert.ok(ride.roll > low && ride.roll < high, spec.id)
     peakAngles.add(ride.roll.toFixed(4))
@@ -207,7 +207,7 @@ test('all suspensions load the outside, transfer through a reversal and rebound'
       ride.step(stepSize)
       rebound = Math.max(rebound, ride.roll)
     }
-    if (spec.openWheel) assert.ok(rebound > .0001 && rebound < .001, spec.id)
+    if (spec.slicks) assert.ok(rebound > .0001 && rebound < .001, spec.id)
     else assert.ok(rebound > .0005 && rebound < .01, spec.id)
     hold(ride, {}, 200)
     near(ride.roll, 0)
@@ -221,7 +221,7 @@ test('each car transmits acceleration, braking and aerodynamic load through its 
     const car = new Vehicle(spec), ride = car.suspension
     const staticFront = ride.normal[0]+ride.normal[1]
     for (let i = 0; i < 120; i++) car.step(stepSize, {throttle:1})
-    const lift = spec.openWheel ? .001 : .005
+    const lift = spec.slicks ? .001 : .005
     assert.ok(ride.pitch < -lift && ride.travel[2] > lift, spec.id)
     assert.ok(ride.normal[0]+ride.normal[1] < staticFront)
     for (let i = 0; i < 60; i++) car.step(stepSize, {brake:1})

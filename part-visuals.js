@@ -14,6 +14,7 @@ const housings={
   s13:       [[.685,.834,1.00,.215,.54,'Paint'],[.77,.87,.99,.22,.32,'body_plastic']],
   sti:       [[.765,.90,1.05,.51,.69,'Paint']],
   raptor:    [[1.01,1.21,1.51,.71,.93,'Trim','Graphite']],
+  batmobile: [[.72,.77,1,.22,.6,'Pods']],
   f1:        [[.505,.692,.75,.20,.335,'Paint']]
 }
 
@@ -22,7 +23,7 @@ const housings={
 // inner radius even when the mesh contains more than just rubber.
 const rimRadius={r35:[.289,.289],laferrari:[.276,.291],countach:[.29,.318],
   aventador:[.291,.34],gt3rs:[.282,.299],s13:[.205,.206],sti:[.237,.237],
-  raptor:[.257,.257],f1:[.245,.245]}
+  raptor:[.257,.257],batmobile:[.247,.268],f1:[.245,.245]}
 
 function tireShape(spec,wheel,i,stage,resources){
   const lip=rimRadius[spec.id][i<2?0:1]

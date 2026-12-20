@@ -87,7 +87,7 @@ const terrainFields = ['baseY','grade','nx','nz']
 export class RenderPose {
   constructor(car, ride = car.suspension) {
     // AI cars have suspension motion but no camera arm.
-    this.vehicleFields = car.spec.openWheel ? formulaFields : vehicleFields
+    this.vehicleFields = car.spec.slicks ? formulaFields : vehicleFields
     this.fields = ride === car.suspension ? bodyFields : viewFields
     this.car = Object.create(car)
     this.ride = Object.create(ride)

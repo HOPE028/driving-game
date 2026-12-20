@@ -43,8 +43,14 @@ test('LAN serves the game’s stylesheets, modules, car pictures and license not
   const open = await get(songs[0].file.slice(1),'bytes=100-')
   const [,end,size] = open.range.match(/^bytes 100-(\d+)\/(\d+)$/)
   assert.equal(Number(end),size-1)
-  for(const {id} of CARS){
-    const image=await get('/previews/'+id+'.webp')
+  for(const {id,preview} of CARS){
+    const image=await get('/'+(preview??'previews/'+id+'.webp'))
+    if(preview){
+      assert.equal(image.status,200,id)
+      assert.equal(image.contentType,'image/svg+xml')
+      assert.match(image.body.toString(),/<svg /)
+      continue
+    }
     assert.equal(image.status,200,id)
     assert.equal(image.contentType,'image/webp')
     assert.equal(image.body.toString('ascii',0,4),'RIFF',id)

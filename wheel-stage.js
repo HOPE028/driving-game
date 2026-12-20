@@ -51,7 +51,13 @@ export class Stage {
     this.loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
   }
   async load(id) {
-    const { scene } = await this.loader.loadAsync('./models/phone/' + id + '.glb')
+    let scene
+    if (id === 'batmobile') {
+      const { phoneBatmobile } = await import('./batmobile-phone.js')
+      scene = await phoneBatmobile('./models/batmobile.glb')
+    } else {
+      scene = (await this.loader.loadAsync('./models/phone/' + id + '.glb')).scene
+    }
     const box = new T.Box3().setFromObject(scene)
     const size = box.getSize(new T.Vector3()), paint = [], owned = new Set()
     scene.traverse(({ geometry, material }) => {

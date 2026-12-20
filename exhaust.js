@@ -22,7 +22,7 @@ const jetVertex = `
 const jetFragment = `
   varying vec3 start, ray;
   varying float seed, reach;
-  uniform float age, energy, drift;
+  uniform float age, energy, drift, rocket;
   uniform sampler2D noiseMap;
   float noiseAt(vec2 uv) { return texture2D(noiseMap,uv/128.).r - .5; }
   void main() {
@@ -40,15 +40,22 @@ const jetFragment = `
       float grain = noiseAt(flow*vec2(4.6,2.3) + vec2(2.,age*27.));
       vec2 center = u*vec2(drift + .085*curl, .042*u + .058*grain);
       float r = length(p.xy-center);
-      float radius = (.041 + .041*smoothstep(0.,.18,p.z))*(1.-.76*u*u);
+      float radius = (1.+rocket)*(.041 + .041*smoothstep(0.,.18,p.z))*(1.-.76*u*u);
       float heat = 1.-r/radius + (.25+u)*(.88*curl + 1.06*grain) - .42*u;
       float hot = smoothstep(.25,.91,heat);
       float edge = smoothstep(-.27,.4,heat);
       float tip = 1.-smoothstep(.68,1.,u);
-      // Cool blue edges at the outlet, a white core and orange filaments.
       vec3 flame = mix(vec3(.12,.25,1.),vec3(1.,.27,.04),smoothstep(.06,.34,u));
       flame += hot*vec3(.48,.7,.5);
-      color += flame*edge*tip + vec3(.12,.036,.012)*exp(-90.*r*r)*(1.-u);
+      vec3 glow = vec3(.12,.036,.012);
+      if (rocket > .5) {
+        // Cobalt plume, cyan shock cells and a white-hot throat.
+        float cell = .55 + .45*cos(31.*u - .7*curl);
+        flame = vec3(.004,.055,.64) + hot*vec3(.014,.30,.58)*cell;
+        flame += vec3(.54,.75,1.)*hot*hot*(1.-smoothstep(.04,.42,u));
+        glow = vec3(.001,.012,.10);
+      }
+      color += flame*edge*tip + glow*exp(-90.*r*r)*(1.-u);
     }
     gl_FragColor = vec4(color*stride*(5.+6.7*energy)*smoothstep(0.,.24,energy), 1.);
   }
@@ -64,13 +71,13 @@ const spillVertex = `
 `
 const spillFragment = `
   varying vec2 offset;
-  uniform float energy, wet;
+  uniform float energy, wet, rocket;
   void main(){
     vec2 p = offset*vec2(3.4,2.55);
     float spill = exp(-dot(p,p))*.12;
     vec2 reflection = vec2(p.x*1.9, (p.y-1.05)*.84);
     spill += wet*.22*exp(-dot(reflection,reflection));
-    gl_FragColor = vec4(vec3(1.,.36,.085)*energy*spill,1.);
+    gl_FragColor = vec4(mix(vec3(1.,.36,.085),vec3(.04,.36,1.),rocket)*energy*spill,1.);
   }
 `
 
@@ -84,7 +91,7 @@ export function exhaustEffects(chassis, root, outlets) {
   noise.needsUpdate = true
   const uniforms = {
     noiseMap:{value:noise}, shot:{value:0}, energy:{value:0},
-    age:{value:0}, drift:{value:0}, wet:{value:0}
+    age:{value:0}, rocket:{value:0}, drift:{value:0}, wet:{value:0}
   }
   function batch(parent, geometry, vertexShader, fragmentShader) {
     const material = new T.ShaderMaterial({
@@ -118,6 +125,17 @@ export function exhaustEffects(chassis, root, outlets) {
     prepare(){ visible(true) },
     reset(){ align(); visible(false) },
     update(fire,car,cockpit) {
+      // The central nozzle is dedicated to the turbine.
+      if(car.spec.rocket){
+        if(!car.rocketBurn)return visible(false)
+        uniforms.rocket.value=1
+        visible(!cockpit)
+        uniforms.age.value=car.spec.rocket.seconds-car.rocketBurn
+        uniforms.energy.value=3.2
+        uniforms.drift.value=T.MathUtils.clamp(car.driftAngle*.16,-.07,.07)
+        uniforms.wet.value=car.wetness
+        return
+      }
       const phase = fire.age / (.07 + .09*fire.power)
       visible(!cockpit && phase < 1 && fire.power > 0)
       if(!jets.visible) return

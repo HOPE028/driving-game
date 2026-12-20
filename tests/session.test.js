@@ -263,8 +263,8 @@ for (const model of CARS) test(model.id + ' turns more sharply on gravel than on
   }
   const road = turn(1400, -3.5, 'asphalt')
   const grass = turn(1400, -10.5, 'grass')
-  // The long, high-grip single-seater reaches the kerb from -10.5 m.
-  const sand = turn(1684, model.openWheel ? -11.25 : -10.5, 'gravel')
+  // The high-grip slicks reach the kerb from -10.5 m.
+  const sand = turn(1684, model.slicks ? -11.25 : -10.5, 'gravel')
   assert.ok(sand.angle > road.angle + .01 && grass.angle > sand.angle + .02)
   assert.ok(sand.course > road.course * .60 && sand.course < road.course * .85)
   assert.ok(sand.course > grass.course * 1.3 && grass.course > 0)

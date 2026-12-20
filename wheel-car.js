@@ -25,7 +25,7 @@ export class CarView {
     if (this.id !== car.id) {
       this.id = car.id
       this.reset()
-      this.image.src = 'previews/phone/' + car.id + '.webp'
+      this.image.src = car.preview ?? 'previews/phone/' + car.id + '.webp'
       if (slide && !calm())
         this.node.animate([{ transform: `translateX(${slide * 26}%)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 200, easing: 'cubic-bezier(.2,.8,.3,1)' })
     }

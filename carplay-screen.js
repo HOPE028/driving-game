@@ -154,6 +154,7 @@ function bounds(g){
 // +X is the driver's left, +Z points forward and pitch tilts the face up.
 // The GT-R's sits flush over the static picture on its own console.
 const mounts={
+  batmobile:{at:[-.037,.785,.323],size:[.242,.134],pitch:.22,yaw:.14,bezel:true},
   r35:{at:[-.004,.928,.283],size:[.193,.1],pitch:.437,yaw:.125},
   laferrari:{at:[-.155,.752,.80],size:[.2,.12],pitch:.16,yaw:-.12,bezel:true},
   gt3rs:{at:[-.045,.85,.376],size:[.165,.094],pitch:.07,yaw:0,bezel:true},

@@ -1,13 +1,13 @@
 import api from './worker.js'
 
-// The original Raptor exceeds the single-asset limit. Serve only these
+// Both original models exceed the single-asset limit. Serve only these
 // two fixed internal paths, without cookies, ranges or client URL data.
 // Stream the original byte sequence. The model loader requests it whole.
-async function raptor(request, assets) {
+async function largeModel(request, assets, base) {
   if (!['GET', 'HEAD'].includes(request.method))
     return new Response(null, {status:405, headers:{Allow:'GET, HEAD'}})
   const parts = await Promise.all([1, 2].map(n =>
-    assets.fetch(new URL('/models/raptor.part' + n, request.url), {method:request.method})))
+    assets.fetch(new URL(base + '.part' + n, request.url), {method:request.method})))
   if (parts.some(part => part.status !== 200)) return new Response(null, {status:502})
   const headers = {
     'Content-Type':'model/gltf-binary',
@@ -30,7 +30,8 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url)
     if (url.origin !== env.ORIGIN || url.protocol !== 'https:') return new Response(null, {status:403})
-    if (url.pathname === '/models/raptor.glb') return raptor(request, env.ASSETS)
+    if (url.pathname === '/models/raptor.glb' || url.pathname === '/models/batmobile.glb')
+      return largeModel(request, env.ASSETS, url.pathname.slice(0, -4))
     if (!url.pathname.startsWith('/api/velocity/')) return new Response(null, {status:404})
     const ip = request.headers.get('cf-connecting-ip')
     if (ip && !(await env.REQUESTS.limit({key:'velocity:' + ip})).success)

@@ -233,7 +233,7 @@ export class AIView{
         const wheel=tires[i]
         wheel.position.y=this.wheels[i].center.y+ride.hub[i]
         const steer=i<2?car.steering:car.rearSteering
-        const angle=this.spec.openWheel&&i<2?formulaWheelAngle(this.spec,steer,i):steer
+        const angle=this.spec.slicks&&i<2?formulaWheelAngle(this.spec,steer,i):steer
         wheel.rotation.set(wheelSpin(car,i),angle,this.wheels[i].camber,'YZX')
       }
     }
