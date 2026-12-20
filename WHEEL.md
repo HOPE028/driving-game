@@ -15,7 +15,7 @@ Use the existing DirectLink transport in the `velocity-wheel-v1-` namespace. The
 
 The phone sends an ordered `guide` message on each step and once a second during setup. Include an increasing input sequence `n` and the `guide` object checked by `validGuide`. Between steps, send previews in `state.guide` with the same sequence counter. Only an ordered message can open the guide. Ignore stale previews and suspend driving input until activation.
 
-Use the 30° upright check only for centering. The guide’s `turnIndex` counts completed practice turns from 0 to 4. Each turn requires 20° relative to the calibrated center, in order of right, left, right, left. Ordinary pitch changes leave the active arrow and completed turns intact.
+Use the 30° upright check only for centering. The guide’s `turnIndex` counts completed practice turns from 0 to 4. Each turn requires 45° relative to the calibrated center, in order of right, left, right, left. Ordinary pitch changes leave the active arrow and completed turns intact.
 
 The phone holds the draft and sends `lock`, `dead`, `feel` and optional `showCar` in each preview. The computer can request an edit with the ordered `setup` action `edit`. During review, use the driving response curve to animate the wheel and optional front tires. Adjust, recalibrate and save on the phone. Defaults are 60° full turn and 5° dead zone.
 

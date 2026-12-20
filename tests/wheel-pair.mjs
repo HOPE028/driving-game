@@ -59,7 +59,7 @@ export async function pair(game, phone, site, guided = false) {
       document.querySelector('#guideArrow').dataset.direction === 'right')
     await phone.evaluate(() => { window.turn = 0 })
     await game.waitForFunction(() => document.querySelector('#guideTitle').textContent === 'Turn right')
-    for (const [angle, pitch, arrow, step] of [[-10, 25, 'right', 1], [-22, -29, 'left', 2], [23, 31, 'right', 3], [-24, 28, 'left', 4]]) {
+    for (const [angle, pitch, arrow, step] of [[-20, 25, 'right', 1], [-47, -29, 'left', 2], [48, 31, 'right', 3], [-49, 28, 'left', 4]]) {
       await phone.evaluate(([a, p]) => { window.turn = a; window.pitch = p }, [angle, pitch])
       await game.waitForFunction(([a, direction, n]) =>
         document.querySelector('#guideTitle').textContent === 'Turn ' + direction &&
@@ -68,10 +68,10 @@ export async function pair(game, phone, site, guided = false) {
         document.querySelector('#guideWheel').style.transform === 'rotate(' + -a + 'deg)', [angle, arrow, step])
       await game.waitForSelector('#guideArrow')
       if (step === 1) await game.waitForFunction(() =>
-        document.querySelector('#guideValue').textContent === '10° / 20°' &&
-        document.querySelector('#guideProgress i').style.transform === 'scaleX(0.5)')
+        document.querySelector('#guideValue').textContent === '20° / 45°' &&
+        document.querySelector('#guideProgress i').style.transform === 'scaleX(0.44)')
     }
-    await phone.evaluate(() => { window.turn = 24 })
+    await phone.evaluate(() => { window.turn = 49 })
     await game.waitForSelector('#practice')
     await phone.evaluate(() => { window.turn = 0; window.pitch = 0 })
     await phone.tap('.gas') // Out of order should not skip the brake lesson.

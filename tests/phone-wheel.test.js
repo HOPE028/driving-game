@@ -432,7 +432,7 @@ test('guide snapshots require known stages, bounded posture, progress, pedals an
   }
 })
 
-test('calibration tolerates 30° at center and four alternating turns through changes of pitch', () => {
+test('calibration tolerates 30° at center and four alternating 45° turns through changes of pitch', () => {
   for (const hold of [90, 270]) for (const turn of [-80, 0, 80]) near(lean(reading(turn, 38, hold)), 38)
   const s = new Calibration()
   s.step(3, 0, 0)
@@ -442,18 +442,19 @@ test('calibration tolerates 30° at center and four alternating turns through ch
   s.step(3, 30, 1600)
   assert.equal(s.stage, 'right')
   // Center is 3°. Wrong direction, short turns and nearly flat readings do not count.
-  for (const [angle, tilt] of [[45, 24], [-16, 8], [-30, 80]]) s.step(angle, tilt, 1700)
+  for (const [angle, tilt] of [[52, 24], [-17, 8], [-41, 10], [-50, 80]]) s.step(angle, tilt, 1700)
   assert.equal(s.turnIndex, 0)
-  s.step(-17, 32, 1800)
+  s.step(-42, 32, 1800)
   assert.equal(s.stage, 'left')
-  s.step(-24, 2, 1810)
-  s.step(24, 75, 1820)
+  s.step(-50, 2, 1810)
+  s.step(47, 20, 1815)
+  s.step(50, 75, 1820)
   assert.equal(s.turnIndex, 1)
-  s.step(23, 30, 1900)
+  s.step(48, 30, 1900)
   assert.equal(s.stage, 'right')
-  s.step(-26, 24, 2000)
+  s.step(-50, 24, 2000)
   assert.equal(s.stage, 'left')
-  s.step(24, 25, 2100)
+  s.step(55, 25, 2100)
   assert.equal(s.turnIndex, 4)
   assert.equal(s.stage, 'pedals')
   assert.deepEqual(s.profile, { ...defaults, center: 3 })

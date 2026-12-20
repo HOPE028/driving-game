@@ -49,7 +49,7 @@ export function wheelAngle(reading, hold) {
 export const lockRange = { min: 30, max: 130, step: 5, initial: 60 }
 export const defaultDead = 5
 export const uprightLimit = 30
-export const practiceAngle = 20
+export const practiceAngle = 45
 export const practiceTurns = ['right', 'left', 'right', 'left']
 
 // Match the whole degrees shown on the guide, including the upright boundary.
