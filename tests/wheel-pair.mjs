@@ -48,17 +48,15 @@ export async function pair(game, phone, site, guided = false) {
   if (guided) await phone.evaluate(() => { window.pitch = 35 })
   await phone.click('#start')
   if (guided) {
-    await game.waitForFunction(() => document.querySelector('#guideTitle').textContent === 'Tilt the top toward you')
+    await phone.waitForFunction(() => document.querySelector('#tTitle').textContent === 'Tilt the top toward you')
     await phone.evaluate(() => { window.pitch = -35 })
-    await game.waitForFunction(() => document.querySelector('#guideTitle').textContent === 'Tilt the top away from you')
-    await phone.evaluate(() => { window.pitch = 15 })
-    await game.waitForFunction(() => document.querySelector('#guideTitle').textContent === 'Turn right')
+    await phone.waitForFunction(() => document.querySelector('#tTitle').textContent === 'Tilt the top away from you')
+    await phone.evaluate(() => { window.pitch = 30 })
+    await phone.waitForFunction(() => document.querySelector('#tTitle').textContent.includes('Turn right'))
     for (const [angle, pitch, arrow] of [[-10, 25, 'right'], [-22, -29, 'left'], [23, 31, 'right'], [-24, 28, 'left']]) {
       await phone.evaluate(([a, p]) => { window.turn = a; window.pitch = p }, [angle, pitch])
-      await game.waitForFunction(([a, direction]) =>
-        document.querySelector('#guideTilt').hidden &&
-        document.querySelector('#guideArrow').dataset.direction === direction &&
-        document.querySelector('#guideWheel').style.transform === 'rotate(' + -a + 'deg)', [angle, arrow])
+      await phone.waitForFunction(direction => document.querySelector('#tTitle').textContent.includes('Turn ' + direction), arrow)
+      await game.waitForFunction(a => document.querySelector('#guideWheel').style.transform === 'rotate(' + -a + 'deg)', angle)
     }
     await phone.evaluate(() => { window.turn = 24 })
     await game.waitForSelector('#practice')
@@ -70,9 +68,9 @@ export async function pair(game, phone, site, guided = false) {
     }
     await phone.tap('#lockDown')
     await phone.tap('#deadDown')
-    await game.waitForFunction(() => document.querySelector('#tlock').value === '55' && document.querySelector('#tdead').value === '2')
+    await phone.waitForFunction(() => document.querySelector('#lockValue').value === '55°' && document.querySelector('#deadValue').value === '4°')
     await phone.tap('#phoneReset')
-    await game.waitForFunction(() => document.querySelector('#tlock').value === '60' && document.querySelector('#tdead').value === '3')
+    await phone.waitForFunction(() => document.querySelector('#lockValue').value === '60°' && document.querySelector('#deadValue').value === '5°')
     await phone.tap('#phoneSave')
   }
   await phone.waitForSelector('#pits')

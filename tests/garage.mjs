@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {CARS} from '../cars.js'
+import {CARS as catalog,garageCars as CARS} from '../cars.js'
 import {garageStats} from '../garage-stats.js'
 
 // Fresh garage. Browsing or dismissing the gallery must never fetch a car,
@@ -43,11 +43,12 @@ export async function carPreviewTest(page){
 
     await page.route('**/models/laferrari.glb',route=>route.abort(),{times:1})
     await page.click('#nextCar')
-    await check(CARS[1])
+    await page.click('#nextPreview')
+    await check(CARS[2])
     await page.click('#previewArt img')
     await page.waitForSelector('#loadError')
     assert.deepEqual(await saved(),before)
-    assert.equal(await page.getAttribute('#cars','value'),'0')
+    assert.equal(await page.getAttribute('#cars','value'),String(catalog.indexOf(CARS[0])))
     await page.click('#cars')
     await page.click('[data-car="laferrari"]')
     await page.waitForSelector('#drive',{timeout:60000})
@@ -254,7 +255,7 @@ export async function garageTest(page,{cycles=2,output}={}){
       await page.click('#nextCar')
       await page.click('#carPreview')
       await page.waitForSelector('#drive',{timeout:60000})
-      assert.equal(await page.getAttribute('#cars','value'),String(i%count))
+      assert.equal(await page.getAttribute('#cars','value'),String(catalog.indexOf(CARS[i%count])))
       await checkStats(page,CARS[i%count])
       const id=await page.evaluate(()=>currentCar.car.spec.id)
       const paint=(i+2)%7

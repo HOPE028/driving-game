@@ -52,10 +52,13 @@ export class WheelCard {
     this.driveButton = root.querySelector('#phoneDrive')
     this.parts.page.textContent = phonePage().replace('https://', '')
     this.start = document.getElementById('wheelStart')
-    this.guide = new WheelGuide(phone)
+    this.guide = new WheelGuide()
     this.wheel = document.getElementById('liveWheel')
     this.warning = document.getElementById('controllerWarning')
-    this.start.oncancel = event => event.preventDefault()
+    this.start.oncancel = event => {
+      event.preventDefault()
+      if (phone.guide) document.getElementById('skipWheel').click()
+    }
     document.getElementById('editController').onclick = () => phone.send({ type: 'setup', action: 'edit' })
     this.refresh()
   }
@@ -90,6 +93,7 @@ export class WheelCard {
     if (!guiding && phone.owned) this.dismiss()
     if (!guiding && this.guide.last && !connected) this.phone.openCard()
     this.guide.update(phone.guide)
+    document.getElementById('skipWheel').hidden = guiding
     document.getElementById('wheelGuide').hidden = !guiding
     document.getElementById('controllerPair').hidden = guiding
     document.getElementById('pairCode').hidden = connected

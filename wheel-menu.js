@@ -1,6 +1,6 @@
 // Setting up a race on the phone: mode, car, track, then a summary or the
 // lobby. The computer keeps the choices. This shows them and asks for changes.
-import { CARS } from './cars.js'
+import { CARS, garageCars } from './cars.js'
 import { finishes } from './finishes.js'
 import { layoutFor } from './layout.js'
 import { outline, skyline } from './track-art.js'
@@ -42,7 +42,7 @@ export class WheelMenu {
     this.step = 'mode'
     this.kind = 'solo'
     try { const { kind } = JSON.parse(localStorage.getItem(store)); if (paths[kind]) this.kind = kind } catch { /* First visit. */ }
-    this.look = { car: CARS[0].id, track: tracks[0].id }
+    this.look = { car: garageCars[0].id, track: tracks[0].id }
     this.browsed = {}
     this.code = ''
     this.maps = new Map()
@@ -162,7 +162,7 @@ export class WheelMenu {
     this.open('car')
   }
   browse(offset) {
-    const name = this.step, list = name === 'car' ? CARS : tracks
+    const name = this.step, list = name === 'car' ? garageCars : tracks
     const at = list.findIndex(item => item.id === this.look[name])
     this.look[name] = list[(at + offset + list.length) % list.length].id
     this.browsed[name] = true

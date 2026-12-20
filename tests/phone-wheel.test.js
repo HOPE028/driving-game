@@ -416,30 +416,30 @@ test('pitch identifies which way to move the top edge in either grip', () => {
     near(lean(gravity), Math.abs(tilt))
   }
 })
-test('default steering ignores three degrees on either side and reaches full steering at sixty', () => {
+test('default steering ignores five degrees on either side and reaches full steering at sixty', () => {
   assert.equal(defaults.lock, 60)
-  assert.equal(defaults.dead, 3)
+  assert.equal(defaults.dead, 5)
   for (const sign of [-1, 1]) {
-    assert.equal(wheelSteer(3 * sign), 0)
+    assert.equal(wheelSteer(5 * sign), 0)
     assert.equal(wheelSteer(60 * sign), sign)
   }
 })
 test('guide snapshots require known stages, bounded posture, progress, pedals and tuning', () => {
   const sample = { ...defaults, stage: 'center', pitch: 0, turn: 0, progress: 0, pedals: 0, turnIndex: 0 }
   assert.ok(validGuide(sample))
-  for (const input of [{ stage: 'drive' }, { turnIndex: 5 }, { stage: 'left', turnIndex: 0 }, { pitch: NaN }, { turn: 200 }, { progress: -1 }, { pedals: 8 }, { dead: 0 }, { feel: 1 }]) {
+  for (const input of [{ stage: 'drive' }, { turnIndex: 5 }, { stage: 'left', turnIndex: 0 }, { pitch: NaN }, { turn: 200 }, { progress: -1 }, { pedals: 8 }, { dead: 0 }, { feel: 1 }, { showCar: 1 }]) {
     assert.equal(validGuide({ ...sample, ...input }), false)
   }
 })
 
-test('calibration tolerates 15° at center and four alternating turns through changes of pitch', () => {
+test('calibration tolerates 30° at center and four alternating turns through changes of pitch', () => {
   for (const hold of [90, 270]) for (const turn of [-80, 0, 80]) near(lean(reading(turn, 38, hold)), 38)
   const s = new Calibration()
   s.step(3, 0, 0)
-  s.step(3, 16, 800)
-  s.step(3, 15, 810)
+  s.step(3, 31, 800)
+  s.step(3, 30, 810)
   assert.equal(s.stage, 'center')
-  s.step(3, 15, 1600)
+  s.step(3, 30, 1600)
   assert.equal(s.stage, 'right')
   // Center is 3°. Wrong direction, short turns and nearly flat readings do not count.
   for (const [angle, tilt] of [[45, 24], [-16, 8], [-30, 80]]) s.step(angle, tilt, 1700)
@@ -467,7 +467,7 @@ test('calibration tolerates 15° at center and four alternating turns through ch
 })
 
 test('coaching needs repeated evidence, proposes bounded changes and never changes live settings', () => {
-  const p = Object.freeze({ ...defaults })
+  const p = Object.freeze({ ...defaults, dead: 3 })
   for (const [input, change] of [
     [() => 4, { center: 1 }], [t => t % 200 ? 4 : -4, { dead: 4 }],
     [t => t % 1000 < 500 ? 95 : 0, { lock: 65 }], [t => t % 1000 < 500 ? 30 : 0, { lock: 55 }],

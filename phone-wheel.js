@@ -201,6 +201,7 @@ export class PhoneWheel {
       if (this.blocked === packet.id && packet.resume) return this.desktop()
       this.blocked = null
       this.arrows = packet.arrows === true
+      this.feel = packet.feel !== false
       this.lock = packet.lock
       this.dead = packet.dead
       this.control(true)

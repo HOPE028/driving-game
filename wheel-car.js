@@ -1,6 +1,6 @@
 // The car on the phone's menu. A picture shows at once, then a small copy
 // of the model takes its place. Everything here goes away while driving.
-import { CARS } from './cars.js'
+import { garageCars } from './cars.js'
 
 const kept = 3, front = -2.36, calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -75,11 +75,11 @@ export class CarView {
       await session.stage
       if (this.session !== session) return
       // This one first, then its neighbors for the next swipe.
-      const at = CARS.findIndex(car => car.id === this.id)
+      const at = garageCars.findIndex(car => car.id === this.id)
       for (const offset of [0, 1, -1]) {
-        const { id } = CARS[(at + offset + CARS.length) % CARS.length]
+        const { id } = garageCars[(at + offset + garageCars.length) % garageCars.length]
         await this.fetch(id, session)
-        if (this.session !== session || CARS[at].id !== this.id) return
+        if (this.session !== session || garageCars[at].id !== this.id) return
         if (!offset) this.draw()
       }
     } catch (error) {

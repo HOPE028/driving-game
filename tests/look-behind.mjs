@@ -1,3 +1,4 @@
+import { CARS, garageCars } from '../cars.js'
 import assert from 'node:assert/strict'
 
 // Pass a fresh Playwright page at the game URL. Observe the camera actually
@@ -67,7 +68,7 @@ export async function lookBehindTest(page) {
       await page.click('#cars')
       await cars.nth(i).click()
       await page.waitForSelector('#drive',{timeout:60000})
-      assert.equal(await page.getAttribute('#cars','value'),String(i))
+      assert.equal(await page.getAttribute('#cars','value'),String(CARS.indexOf(garageCars[i])))
     }
     await page.click('#drive')
     await key.down('v')

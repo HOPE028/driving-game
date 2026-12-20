@@ -1,6 +1,7 @@
 // Browser integration check. Give this two or three fresh pages at the game
 // URL, ideally in separate browser processes. Never print signaling data.
 import assert from 'node:assert/strict'
+import {CARS} from '../cars.js'
 import {minimapTest} from './minimap.mjs'
 import {layoutFor} from '../layout.js'
 import {trackInfo,formatLength} from '../tracks.js'
@@ -306,7 +307,7 @@ export async function raceMenuTest(host, guest, {third,output,fullLap=false,viaL
   const cars = await all(async (p,index) => {
     await p.waitForSelector('#drive',{timeout:60000})
     await p.click('#cars')
-    await p.locator('#carOptions [data-car]').nth(index+1).click()
+    await p.click('#carOptions [data-car="'+CARS[index+1].id+'"]')
     await wait(p, () => document.body.dataset.mode === 'garage',60000)
     assert.equal(await p.getAttribute('#cars','value'),String(index+1))
     return p.evaluate(async index=>{

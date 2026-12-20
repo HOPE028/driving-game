@@ -15,6 +15,13 @@ export class PhoneMenu {
   }
   receive([name, value]) {
     const { game, want } = this, garage = game.garage
+    if (name === 'setting') {
+      if (game.paused && game.pauseId === value[0]) {
+        game.setting(value[1], value[2])
+        this.next = 0
+      }
+      return
+    }
     if (name === 'resume' || name === 'restart' || name === 'garage' || name === 'again') return game[name]()
     if (!garage && !game.loading) return
     if (name === 'paint') game.paint(...value)

@@ -1,4 +1,4 @@
-# Velocity Wheel protocol v5
+# Velocity Wheel protocol v6
 
 The game owns the vehicle, the race and the garage. The controller owns its grip, calibration and local feedback preferences. The Expo app currently hosts the same HTTPS page as the browser wheel. A future native client can use the same wire messages. See [pairing and transport](MULTIPLAYER.md#phone-steering-wheels) and the validators in [wheel-protocol.js](wheel-protocol.js).
 
@@ -6,25 +6,25 @@ The game owns the vehicle, the race and the garage. The controller owns its grip
 
 Use the existing DirectLink transport in the `velocity-wheel-v1-` namespace. The namespace stays stable so older clients can receive a refresh prompt. Messages are JSON objects. All clocks are monotonic milliseconds relative to each device's own origin. Generate a fresh 32-character lowercase hex phone ID on launch. Keep it through reconnects and transport upgrades.
 
-1. Connect using the six digits on the open pairing card. Send `hello` with `v: 5` and `id`. For a remembered device, use the room returned by `roomFor(key)` and include `key`. Save the key from `welcome` locally. Keep it out of logs and public links.
+1. Connect using the six digits on the open pairing card. Send `hello` with `v: 6` and `id`. For a remembered device, use the room returned by `roomFor(key)` and include `key`. Save the key from `welcome` locally. Keep it out of logs and public links.
 2. Include the phone ID in every message. On the reliable channel, attach an increasing positive integer `command` after the handshake. The receiver ignores duplicates. The unordered `state` stream uses its own ordering.
-3. After setup, send `activate` with full lock in degrees (30–130 in steps of 5), dead zone (1–5), `arrows` (true only for button steering) and the next input sequence number. Wait for `control` with `active: 1`. A desktop takeover sends `active: 0`. Clear all touches and require an explicit start. Set `resume: true` only for automatic reconnects. Desktop takeover takes precedence over automatic resume.
+3. After setup, send `activate` with full lock in degrees (30–130 in steps of 5), dead zone (1–5), `feel` (feedback enabled), `arrows` (true only for button steering) and the next input sequence number. Wait for `control` with `active: 1`. A desktop takeover sends `active: 0`. Clear all touches and require an explicit start. Set `resume: true` only for automatic reconnects. Desktop takeover takes precedence over automatic resume.
 4. An upgrade from relay to direct uses the same ID and key with `better: true`. Switch on welcome without resetting counters. On `replaced` stop driving. On `forget` or `denied` remove the saved key. On `refresh` match versions before retrying.
 
 ## Guided setup
 
 The phone sends an ordered `guide` message on each step and once a second during setup. Include an increasing input sequence `n` and the `guide` object checked by `validGuide`. Between steps, send previews in `state.guide` with the same sequence counter. Only an ordered message can open the guide. Ignore stale previews and suspend driving input until activation.
 
-Use the 15° upright check only for centering. The guide’s `turnIndex` counts completed practice turns from 0 to 4. Each turn requires 20° relative to the calibrated center, in order of right, left, right, left. Ordinary pitch changes leave the active arrow and completed turns intact.
+Use the 30° upright check only for centering. The guide’s `turnIndex` counts completed practice turns from 0 to 4. Each turn requires 20° relative to the calibrated center, in order of right, left, right, left. Ordinary pitch changes leave the active arrow and completed turns intact.
 
-The phone holds the draft and sends `lock`, `dead` and `feel` in each preview. The computer can send ordered `setup` actions. Use `edit` to open settings, `again` to recalibrate, `adjust` with all three values to update the draft, and `save` to accept it. Save on either screen writes the settings locally on the phone before activation. Defaults are 60° full turn and 3° dead zone.
+The phone holds the draft and sends `lock`, `dead`, `feel` and optional `showCar` in each preview. The computer can request an edit with the ordered `setup` action `edit`. During review, use the driving response curve to animate the wheel and optional front tires. Adjust, recalibrate and save on the phone. Defaults are 60° full turn and 5° dead zone.
 
 ## Input and timing
 
 The following illustrative messages share one input sequence. Sequence numbers are nonnegative safe integers. Never retransmit a backlog of motion.
 
 ```json
-{"type":"activate","id":"00000000000000000000000000000001","command":1,"n":0,"lock":60,"dead":3,"arrows":false,"resume":false}
+{"type":"activate","id":"00000000000000000000000000000001","command":1,"n":0,"lock":60,"dead":5,"feel":true,"arrows":false,"resume":false}
 {"type":"state","id":"00000000000000000000000000000001","n":1,"at":405.2,"t":406.1,"a":18.3,"s":0,"g":1,"b":0,"h":0,"l":0}
 {"type":"edge","id":"00000000000000000000000000000001","command":2,"n":2,"at":405.2,"t":408.5,"a":18.3,"s":0,"g":0,"b":1,"h":0,"l":0}
 {"type":"release","id":"00000000000000000000000000000001","command":3,"n":3}
@@ -40,6 +40,8 @@ The following illustrative messages share one input sequence. Sequence numbers a
 Send absolute `view` objects in `state` up to 30 Hz while dragging. Finish with reliable `type: "view"` and a newer sequence. A view has its own increasing `n`, a catalog `car` ID, `yaw` in ±π radians, `elevation` in 0.051–0.77 radians and a camera distance multiplier `zoom` in 0.8–1.26. Smaller means closer. Reset to −2.36, 0.146 and 1.
 
 Use reliable `pick` with `do` and optional `value` for the choices in `menuAction`. The computer sends authoritative `menu` updates and `state.mode`. Use reliable `do` with `name` for pause or camera. Fire each secondary action once on tap release. Cancel on slide-off or pointer cancellation. Keep pedals active while pressed. Toggle rear view on tap and clear it on release of control, pause or camera change. Confirm online exit. The desktop can update sensitivity with `tuning`.
+
+During a local pause, the computer includes `settings` with a pause ID and current values in `menu`. Send a reliable `pick` with `do: "setting"` and `value: [pauseId, name, value]`. Only accept [supported values](wheel-options.js) for the current pause. Changes take effect immediately. Persist wheel changes on receipt of `tuning`.
 
 Read `state.c` with `readCar` and `state.m` with `readMusic`. The game sends `hit.v` in m/s. Respect both `state.feel` and the local feedback switch. Apply [feedback rules](wheel-feel.js) only when supported. The iPhone bridge accepts only [known effects](phone-app/haptics.js) at finite strengths from 0 to 1. Steering never waits for feedback.
 

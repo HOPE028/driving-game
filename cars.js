@@ -216,3 +216,7 @@ export const CARS = [
     steeringLock: .50, steeringRatio: 4.2, looseCornering: 9.8,
   },
 ]
+
+// Save files and paint packets use the original catalog indices. Keep the
+// order shown in both pickers independent of those persistent indices.
+export const garageCars = [CARS.find(car => car.id === 'f1'), ...CARS.filter(car => car.id !== 'f1')]

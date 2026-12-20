@@ -1,0 +1,115 @@
+import { groups, validSetting } from './wheel-options.js'
+
+// Keep the list and its scroll position intact when the computer confirms
+// a change. Only the active tab needs controls on the phone.
+export class DrivingSettings {
+  constructor(root, send, tick) {
+    this.root = root
+    this.send = send
+    this.tick = tick
+    root.innerHTML = `
+      <header><button data-back>‹ Pause</button><h2>Driving settings</h2><button class="primary" data-resume>Resume</button></header>
+      <nav aria-label="Driving settings categories">
+        ${Object.keys(groups).map(name => `<button data-group="${name}">${name}</button>`).join('')}
+      </nav>
+      <div class="dsList"></div>
+      <div class="dsScroll">
+        <button data-page="-1" aria-label="Previous settings">⌃</button>
+        <button data-page="1" aria-label="More settings">⌄</button>
+      </div>`
+    this.list = root.querySelector('.dsList')
+    const [up, down] = root.querySelectorAll('[data-page]')
+    this.updateScroll = () => {
+      const { scrollTop, scrollHeight, clientHeight } = this.list
+      up.disabled = scrollTop < 1
+      down.disabled = scrollTop + clientHeight >= scrollHeight - 1
+    }
+    this.list.onscroll = this.updateScroll
+    new ResizeObserver(this.updateScroll).observe(this.list)
+    root.onclick = event => {
+      const button = event.target.closest('button')
+      if (!button || button.disabled || root.hidden) return
+      this.tick()
+      const { group, back, resume } = button.dataset
+      if (back !== undefined) return this.close()
+      if (resume !== undefined) return this.send('resume')
+      if (group) return this.select(group)
+      if (button.dataset.page) {
+        this.list.scrollBy({ top: Number(button.dataset.page) * this.list.clientHeight * .8, behavior: 'smooth' })
+        return
+      }
+      const name = button.closest('[data-setting]').dataset.setting
+      const { spec } = this.rows.get(name)
+      const before = this.settings.values[name]
+      const value = !spec ? !before : spec.unit
+        ? Math.min(spec.max, Math.max(spec.min, before + Number(button.dataset.delta) * spec.step))
+        : button.dataset.choice
+      const edit = [this.settings.pause, name, value]
+      if (value === before || !validSetting(edit)) return
+      this.settings.values[name] = value
+      this.render()
+      this.send('setting', edit)
+    }
+  }
+  close() {
+    this.root.hidden = true
+  }
+  open() {
+    this.root.hidden = false
+    this.select('Assists')
+  }
+  receive(settings) {
+    this.settings = settings
+    if (!settings) this.close()
+    else if (!this.root.hidden) this.render()
+  }
+  select(group) {
+    for (const b of this.root.querySelectorAll('[data-group]')) b.setAttribute('aria-pressed', b.dataset.group === group)
+    this.rows = new Map()
+    this.list.replaceChildren()
+    for (const [name, title, spec, help] of groups[group]) {
+      const row = document.createElement('div')
+      row.dataset.setting = name
+      const rotation = name === 'lock' || name === 'dead'
+      const hint = rotation && this.settings.arrows ? 'Enable rotation from Pause to adjust.' : help
+      row.innerHTML = `<span>${title}${hint ? '<small>' + hint + '</small>' : ''}</span>`
+      if (!spec) {
+        row.insertAdjacentHTML('beforeend', `<button role="switch" aria-label="${title}"></button>`)
+      } else if (spec.unit) {
+        row.insertAdjacentHTML('beforeend', `<div class="dsValue">
+          <button data-delta="-1" aria-label="Decrease ${title}">−</button>
+          <output></output><button data-delta="1" aria-label="Increase ${title}">+</button>
+        </div>`)
+      } else {
+        const choices = Object.entries(spec).map(([id, text]) => `<button data-choice="${id}">${text}</button>`)
+        row.insertAdjacentHTML('beforeend', `<div class="dsOptions">${choices.join('')}</div>`)
+      }
+      this.list.append(row)
+      this.rows.set(name, { spec, rotation, buttons: row.querySelectorAll('button'), output: row.querySelector('output') })
+    }
+    this.list.scrollTop = 0
+    this.render()
+    this.updateScroll()
+  }
+  render() {
+    if (!this.settings) return
+    const { pause, values } = this.settings
+    for (const [name, { spec, rotation, buttons, output }] of this.rows) {
+      const value = values[name]
+      const valid = validSetting([pause, name, value])
+      for (const b of buttons) b.disabled = !valid
+      if (!valid) continue
+      if (!spec) {
+        buttons[0].setAttribute('aria-checked', String(value))
+        buttons[0].textContent = value ? 'On' : 'Off'
+      } else if (spec.unit) {
+        output.value = value + spec.unit
+        const inactive = rotation && this.settings.arrows
+        buttons[0].disabled = inactive || value <= spec.min
+        buttons[1].disabled = inactive || value >= spec.max
+      } else {
+        for (const b of buttons) b.setAttribute('aria-pressed', b.dataset.choice === value)
+      }
+    }
+  }
+}

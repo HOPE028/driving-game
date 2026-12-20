@@ -1,5 +1,6 @@
 import * as T from 'three'
-import {CARS} from './cars.js'
+import {CARS,garageCars} from './cars.js'
+import {studioExposure} from './reflections.js'
 import {setupCarMenu} from './car-menu.js'
 import {garageStats} from './garage-stats.js'
 import {MotorAudio} from './audio.js'
@@ -10,6 +11,7 @@ import {PhoneWheel,phoneResponse} from './phone-wheel.js'
 import {WheelCard} from './wheel-card.js'
 import {PhoneMenu} from './phone-menu.js'
 import {packCar} from './wheel-protocol.js'
+import {drivingSettings,isVolume} from './wheel-options.js'
 import {lockRange} from './wheel-tilt.js'
 import {FramePacing,automaticSize,gpuMeter,levels} from './pacing.js'
 import {maxResolution,setMapDetail} from './graphics.js'
@@ -47,7 +49,7 @@ const hudPanel=el('hud'),tipKeys=all('#tips kbd')
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)')
 const shiftDefaults={shiftUp:'K',shiftDown:'J'}
 const keyDefaults={...shiftDefaults,lookBehind:'V',lookAround:'Z',carplay:'T'}
-const prefs={track:'tsukuba',audio:true,abs:true,tc:true,steeringAssist:true,rain:false,ghost:true,showPace:true,camera:'chase',graphics:'adaptive',transmission:'auto',paint:0,frameRate:false,car:0,...keyDefaults}
+const prefs={track:'tsukuba',audio:true,abs:true,tc:true,steeringAssist:true,rain:false,ghost:true,showPace:true,camera:'chase',graphics:'adaptive',transmission:'auto',paint:0,frameRate:false,car:CARS.indexOf(garageCars[0]),...keyDefaults}
 try{Object.assign(prefs,JSON.parse(localStorage.getItem('apex.prefs.2')))}catch{}
 prefs.damageEnabled=prefs.damageEnabled!==false
 prefs.drivingLine=prefs.drivingLine===true
@@ -116,14 +118,44 @@ const phone=new PhoneWheel({
 let lookAtCar
 // Everything the phone's menu can read and do. It uses the same calls as
 // the buttons here, so both screens follow the same rules.
+let pauseId=0
 const phoneMenu=new PhoneMenu({
+  get paused(){
+    return mode==='drive'&&menu.open&&phone.owned&&!phone.guide&&!race.active&&!ai?.finish
+  },
+  get pauseId(){return pauseId},
+  setting(name,value){
+    // The protocol has already checked the setting, value and pause.
+    // Use the same controls as a desktop edit, including their side effects.
+    if(name==='lock'||name==='dead'||name==='phoneFeel'){
+      if(name==='phoneFeel'){
+        phone.feel=value
+        el(name).checked=value
+        el(name).onchange()
+      }else{
+        if(phone.arrows)return
+        phone[name]=value
+        phone.onTuning(phone.lock)
+      }
+      phone.send({type:'tuning',lock:phone.lock,dead:phone.dead,feel:phone.feel})
+    }else if(isVolume(name)){
+      const slider=el('volumeControls').querySelector('input[name="'+name+'"]')
+      slider.value=value
+      slider.oninput()
+    }else{
+      const control=el(name)
+      if(control.type==='checkbox')control.checked=value
+      else control.value=value
+      control.onchange()
+    }
+  },
   get garage(){return mode==='garage'},
   get loading(){return mode==='loading'},
   get lobby(){return mode==='garage'&&!!race?.net.state&&!race.net.state.setup},
   describe(){
     const finished=ai?.finish||race?.active&&(race.finish||race.leaveReason)
     return {
-      car:game?.car.spec.id??CARS[0].id,track:prefs.track,mapDetail:prefs.mapDetail,
+      car:game?.car.spec.id??garageCars[0].id,track:prefs.track,mapDetail:prefs.mapDetail,
       rain:prefs.rain,paints:CARS.map(spec=>prefs.paints[spec.id]??0),
       ai:[el('aiDifficulty').querySelector(`[value="${prefs.aiDifficulty}"]`)?prefs.aiDifficulty:'normal',
         validLaps(prefs.aiLaps)?prefs.aiLaps:defaultLaps,prefs.aiContact===true],
@@ -131,6 +163,7 @@ const phoneMenu=new PhoneMenu({
       mapError:!el('loadError').hidden&&el('loadError').dataset.source==='map',
       lobby:mode==='garage'?race?.net.state??null:null,
       online:+!!race?.active,
+      settings:this.paused?drivingSettings(pauseId,prefs,phone):undefined,
       result:finished?[el('resultTitle').textContent,+!!(ai||!el('rematch').hidden)]:null
     }
   },
@@ -452,7 +485,7 @@ async function chooseCar(index,download){
   label('chassis',spec.chassis);label('year',spec.year)
   showStats(spec)
   label('mechanical',spec.engine+'   ·   '+spec.drivetrain+'   ·   '+spec.gearRatios.length+'-speed '+spec.transmission)
-  label('carNumber',String(prefs.car+1).padStart(2,'0')+' / '+String(CARS.length).padStart(2,'0'))
+  label('carNumber',String(garageCars.indexOf(spec)+1).padStart(2,'0')+' / '+String(CARS.length).padStart(2,'0'))
   const nismo=spec.id==='r35'
   el('name').classList.toggle('other',!nismo);el('name').ariaLabel=spec.name
   label('name',nismo?'GT-R':spec.displayName)
@@ -534,7 +567,7 @@ function showCar(){
   if(world.track.mapDetail==='max')view.releaseLenses()
   game.trial.reset();view.reset();view.driving(false);view.cockpit(false);view.pose(game.car,0)
   studio.scene.add(view.root,studioShadow)
-  renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=.83
+  renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=studioExposure
 }
 async function startDrift(){
   setMode('loading')
@@ -688,7 +721,10 @@ function openPanel(id,condition){
     el('watchReplay').title=ready?'Watch this run':game.trial.drift?'Drive to begin recording':'Cross the start line to begin recording'
   }
   for(const e of menu.querySelectorAll(':scope > section'))e.hidden=e.id!==id+'Panel'
-  if(!menu.open)menu.showModal()
+  if(!menu.open){
+    if(mode==='drive')pauseId++
+    menu.showModal()
+  }
   if(id==='settings'){
     el('settingsContent').scrollTop=0
     el('mapDetail').disabled=mode!=='garage'

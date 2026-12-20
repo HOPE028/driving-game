@@ -1,17 +1,12 @@
 import * as T from 'three'
-import {environment} from './vehicle-view.js'
+import {lightShowroom} from './reflections.js'
 
 // Camera-relative cyclorama and rough polished floor. The reflection is
 // drawn at half size and sampled at increasing mip levels toward the viewer.
 export function showroom(renderer) {
   const scene=new T.Scene(), camera=new T.PerspectiveCamera(28,1,.08,60)
   const mirror=camera.clone()
-  scene.environment=environment(renderer,true)
-  scene.environmentIntensity=.72
-  scene.add(new T.HemisphereLight(0xf3f8ff,0xa3b5d3,.44))
-  for(const [x,y,z,c,v] of [[-4,6,3,0xf6f8ff,1.8],[2,3,-2,0xd6eaff,1.8],[5,2,4,0xfcfaff,.65]]){
-    const l=new T.DirectionalLight(c,v);l.position.set(x,y,z);scene.add(l)
-  }
+  lightShowroom(scene,renderer)
   const reflected=new T.WebGLRenderTarget(960,540,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
   const backdrop=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
     uniforms:{refl:{value:reflected.texture},aspect:{value:1},floorLine:{value:.55}},

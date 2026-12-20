@@ -1,12 +1,13 @@
 // What a phone and a computer say to each other, checked at both ends. No
 // DOM or sockets here.
+import { validSetting } from './wheel-options.js'
 import { CARS } from './cars.js'
 import { finishes } from './finishes.js'
 import { trackInfo } from './tracks.js'
 import { defaultDead, practiceTurns, wheelSteer } from './wheel-tilt.js'
 
 // Raise this when the messages change. Mismatched pages ask for a refresh.
-export const version = 5
+export const version = 6
 export const namespace = 'velocity-wheel-v1-'
 export const actions = new Set(['start', 'pause', 'camera'])
 const music = new Set(['toggle', 'next', 'previous', 'shuffle', 'song', 'seek'])
@@ -61,6 +62,7 @@ const isCar = id => CARS.some(car => car.id === id)
 const isPaint = n => Number.isInteger(n) && !!finishes[n]
 const always = () => true
 const picks = {
+  setting: validSetting,
   car: isCar, lookCar: isCar,
   track: id => !!trackInfo(id), lookTrack: id => !!trackInfo(id),
   mapDetail: value => value === 'max' || value === 'performance',
@@ -113,6 +115,7 @@ export function validGuide(g) {
     Number.isFinite(g.pitch) && Math.abs(g.pitch) <= 90 &&
     Number.isInteger(g.progress) && g.progress >= 0 && g.progress <= 100 &&
     Number.isInteger(g.pedals) && g.pedals >= 0 && g.pedals <= 7 &&
+    (g.showCar === undefined || typeof g.showCar === 'boolean') &&
     Number.isInteger(g.turnIndex) && g.turnIndex >= 0 && g.turnIndex <= practiceTurns.length &&
     (g.stage !== 'left' && g.stage !== 'right' || practiceTurns[g.turnIndex] === g.stage)
 }

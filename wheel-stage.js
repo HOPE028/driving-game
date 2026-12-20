@@ -3,7 +3,7 @@
 import * as T from 'three'
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from './vendor/utils/meshopt_decoder.module.js'
-import { environment } from './reflections.js'
+import { lightShowroom, studioExposure } from './reflections.js'
 
 // Two of the F1's markings need more than a plain texture.
 const prints = {
@@ -35,17 +35,11 @@ export class Stage {
   constructor() {
     this.renderer = new T.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'low-power' })
     this.renderer.toneMapping = T.ACESFilmicToneMapping
+    this.renderer.toneMappingExposure = studioExposure
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
     this.camera = new T.PerspectiveCamera(24, 1, .5, 60)
     this.scene = new T.Scene()
-    this.scene.environment = environment(this.renderer, true)
-    this.scene.environmentIntensity = .85
-    this.scene.add(new T.HemisphereLight(0xf3f8ff, 0xa3b5d3, .5))
-    for (const [x, y, z, color, strength] of [[-4, 6, 3, 0xf6f8ff, 1.9], [2, 3, -2, 0xd6eaff, 1.9], [5, 2, 4, 0xfcfaff, .8]]) {
-      const light = new T.DirectionalLight(color, strength)
-      light.position.set(x, y, z)
-      this.scene.add(light)
-    }
+    lightShowroom(this.scene, this.renderer)
     const canvas = document.createElement('canvas'), pen = canvas.getContext('2d')
     canvas.width = canvas.height = 128
     const fade = pen.createRadialGradient(64, 64, 0, 64, 64, 64)

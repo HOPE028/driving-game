@@ -17,18 +17,18 @@
 <link rel="stylesheet" href="carplay.css?v=wheel1">
 <link rel="stylesheet" href="tracks.css?v=grandtour1">
 <link rel="stylesheet" href="wheel-face.css?v=1">
-<link rel="stylesheet" href="wheel.css?v=coach2">
-<link rel="stylesheet" href="wheel-menu.css?v=coach2">
+<link rel="stylesheet" href="wheel.css?v=driver1">
+<link rel="stylesheet" href="wheel-menu.css?v=driver1">
 <script type="importmap">
 {"imports":{
-  "./cars.js":"./cars.js?v=formula2",
+  "./cars.js":"./cars.js?v=driver1",
   "./finishes.js":"./finishes.js?v=pits1",
   "./track-art.js":"./track-art.js?v=pits1",
   "three":"./vendor/three.module.min.js",
-  "./reflections.js":"./reflections.js?v=pits1",
-  "./wheel-stage.js":"./wheel-stage.js?v=coach1",
-  "./wheel-car.js":"./wheel-car.js?v=coach1",
-  "./wheel-menu.js":"./wheel-menu.js?v=coach1",
+  "./reflections.js":"./reflections.js?v=driver1",
+  "./wheel-stage.js":"./wheel-stage.js?v=driver1",
+  "./wheel-car.js":"./wheel-car.js?v=driver1",
+  "./wheel-menu.js":"./wheel-menu.js?v=driver1",
   "./carplay.js":"./carplay.js?v=wheel1",
   "./carplay-draw.js":"./carplay-draw.js?v=carplay10",
   "./carplay-panel.js":"./carplay-panel.js?v=wheel1",
@@ -44,14 +44,16 @@
   "./stage-surfaces.js":"./stage-surfaces.js?v=stages3",
   "./tracks.js":"./tracks.js?v=grandtour1",
   "./wheel-profile.js":"./wheel-profile.js?v=coach2",
-  "./wheel-setup.js":"./wheel-setup.js?v=coach2",
+  "./wheel-setup.js":"./wheel-setup.js?v=driver1",
   "./wheel-dash.js":"./wheel-dash.js?v=coach1",
   "./wheel-feel.js":"./wheel-feel.js?v=wheel3",
   "./wheel-taptic.js":"./wheel-taptic.js?v=wheel3",
   "./wheel-link.js":"./wheel-link.js?v=coach1",
   "./wheel-face.js":"./wheel-face.js?v=1",
-  "./wheel-protocol.js":"./wheel-protocol.js?v=coach2",
-  "./wheel-tilt.js":"./wheel-tilt.js?v=coach2"
+  "./wheel-settings.js":"./wheel-settings.js?v=driver1",
+  "./wheel-options.js":"./wheel-options.js?v=driver1",
+  "./wheel-protocol.js":"./wheel-protocol.js?v=driver1",
+  "./wheel-tilt.js":"./wheel-tilt.js?v=driver1"
 }}
 </script>
 </head>
@@ -81,7 +83,10 @@
       <button id="phoneReset">Reset</button>
       <button id="phoneAgain">Recalibrate</button>
     </div>
-    <button id="phoneSave" class="primary">Save settings</button>
+    <div class="previewActions">
+      <button id="showCar" aria-pressed="false">Show car</button>
+      <button id="phoneSave" class="primary">Save settings</button>
+    </div>
   </div>
 </template>
 <main id="wheel" aria-label="Steering wheel" hidden>
@@ -93,6 +98,7 @@
       <p id="line"><i></i><span role="status"></span><button id="goFull" hidden>Full screen</button></p>
     </div>
   </div>
+  <section id="driveSettings" aria-label="Driving settings" hidden></section>
   <section id="pits" aria-label="Race setup" hidden></section>
   <div id="advice" hidden role="status"><span></span><button id="applyAdvice">Apply</button><button id="keepAdvice">Keep</button></div>
   </div>
@@ -150,6 +156,6 @@
     <button id="pairInstead">Use this phone as a wheel</button>
   </section>
 </main>
-<script type="module" src="wheel.js?v=coach2"></script>
+<script type="module" src="wheel.js?v=driver1"></script>
 </body>
 </html>

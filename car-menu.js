@@ -1,4 +1,4 @@
-import {CARS} from './cars.js'
+import {CARS,garageCars} from './cars.js'
 
 const el=id=>document.getElementById(id)
 const number=n=>String(n).padStart(2,'0')
@@ -8,8 +8,10 @@ const number=n=>String(n).padStart(2,'0')
 export function setupCarMenu(open,select){
   const picker=document.querySelector('.picker'),cars=el('cars')
   const preview=el('carPreview'),options=el('carOptions')
+  const currentIndex=()=>garageCars.indexOf(CARS[Number(cars.value)])
+  const load=i=>select(CARS.indexOf(garageCars[i]))
   let index
-  const cards=CARS.map((spec,i)=>{
+  const cards=garageCars.map((spec,i)=>{
     const button=document.createElement('button')
     button.dataset.car=spec.id
     button.ariaLabel=spec.name
@@ -21,7 +23,7 @@ export function setupCarMenu(open,select){
       if(e.pointerType==='mouse'&&index!==i)show(i,false)
     }
     button.onfocus=()=>show(i,false)
-    button.onclick=()=>select(i)
+    button.onclick=()=>load(i)
     options.append(button)
     return button
   })
@@ -31,8 +33,8 @@ export function setupCarMenu(open,select){
   }
   function show(i,scroll=true){
     cards[index]?.classList.remove('previewing')
-    index=(i+CARS.length)%CARS.length
-    const card=cards[index],spec=CARS[index]
+    index=(i+garageCars.length)%garageCars.length
+    const card=cards[index],spec=garageCars[index]
     card.classList.add('previewing')
     if(scroll)reveal()
     const image=card.firstElementChild.cloneNode()
@@ -42,12 +44,12 @@ export function setupCarMenu(open,select){
     el('previewName').textContent=spec.name
     el('previewSpecs').textContent=[spec.year,spec.horsepower+' HP',spec.drivetrain,
       (spec.topSpeedLabel??spec.topSpeedKph)+' km/h'].join('   ·   ')
-    const current=index===Number(cars.value)
+    const current=index===currentIndex()
     preview.classList.toggle('current',current)
     el('previewAction').textContent=current?'Keep car':'Load car'
   }
   function fill(){
-    const current=Number(cars.value)
+    const current=currentIndex()
     for(const [i,card] of cards.entries()){
       card.ariaCurrent=String(i===current)
       const image=card.firstElementChild
@@ -57,10 +59,10 @@ export function setupCarMenu(open,select){
   function browse(offset){
     fill()
     open()
-    show(Number(cars.value)+offset)
+    show(currentIndex()+offset)
     preview.focus()
   }
-  picker.hidden=CARS.length===1
+  picker.hidden=garageCars.length===1
   cars.onclick=()=>browse(0)
   el('prevCar').onclick=()=>browse(-1)
   el('nextCar').onclick=()=>browse(1)
@@ -72,7 +74,7 @@ export function setupCarMenu(open,select){
       browse(e.key==='ArrowLeft'?-1:1)
     }
   }
-  preview.onclick=()=>select(index)
+  preview.onclick=()=>load(index)
   el('prevPreview').onclick=()=>show(index-1)
   el('nextPreview').onclick=()=>show(index+1)
   window.addEventListener('resize',()=>{if(options.clientWidth)reveal()})
@@ -90,6 +92,6 @@ export function setupCarMenu(open,select){
   return i=>{
     fill()
     if(el('carsPanel').hidden||!el('menu').open)open()
-    show(i)
+    show(garageCars.indexOf(CARS[i]))
   }
 }

@@ -43,3 +43,17 @@ export function environment(renderer,studio) {
   pm.dispose();panorama.dispose()
   return result.texture
 }
+
+// Share the studio rig so the same paint and trim catch the same highlights
+// when the driver rotates the car on either screen.
+export const studioExposure = .83
+export function lightShowroom(scene, renderer) {
+  scene.environment = environment(renderer, true)
+  scene.environmentIntensity = .72
+  scene.add(new T.HemisphereLight(0xf3f8ff, 0xa3b5d3, .44))
+  for (const [x, y, z, color, strength] of [[-4, 6, 3, 0xf6f8ff, 1.8], [2, 3, -2, 0xd6eaff, 1.8], [5, 2, 4, 0xfcfaff, .65]]) {
+    const light = new T.DirectionalLight(color, strength)
+    light.position.set(x, y, z)
+    scene.add(light)
+  }
+}

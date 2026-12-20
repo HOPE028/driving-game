@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {CARS} from '../cars.js'
+import {CARS,garageCars} from '../cars.js'
 
 // A missing dependency can prevent even the game's initialization from running.
 export async function startupRetryTest(page,url,script='silvia-loading.js'){
@@ -63,7 +63,7 @@ export async function loadingTest(page,url){
     assert.equal(await spinning(),false)
     await page.emulateMedia({reducedMotion:null})
   }finally{resume()}
-  for(const [i,car] of CARS.entries()){
+  for(const [i,car] of garageCars.entries()){
     if(i){
       await page.click('#cars')
       await page.click('#carOptions [data-car="'+car.id+'"]')
@@ -104,7 +104,7 @@ export async function loadingTest(page,url){
     assert.equal(await page.textContent('#loadCar'),'Preparing '+car.name)
     await page.waitForSelector('#drive',{timeout:120000})
     if(!i)await page.click('#skipWheel')
-    assert.equal(await page.getAttribute('#cars','value'),String(i))
+    assert.equal(await page.getAttribute('#cars','value'),String(CARS.indexOf(car)))
     assert.equal(await page.isVisible('#loading'),false)
   }
   assert.deepEqual(errors,[])

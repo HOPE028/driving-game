@@ -9,6 +9,7 @@ import { appBridge, Feel } from './wheel-feel.js'
 import { Taptic } from './wheel-taptic.js'
 import { CarView } from './wheel-car.js'
 import { WheelLink } from './wheel-link.js'
+import { DrivingSettings } from './wheel-settings.js'
 import { WheelMenu } from './wheel-menu.js'
 import { codeFrom, keyFrom, keyHash, readCar, readMusic, validTuning } from './wheel-protocol.js'
 import { Coaching, loadProfile, saveProfile, defaults } from './wheel-profile.js'
@@ -100,16 +101,17 @@ function showMode() {
   el('face').classList.toggle('choosing', choosing())
   el('face').classList.toggle('parked', mode !== 'drive')
   menu.show(started && active && choosing() && !setup.active, link.live)
+  if (!started || !active || mode !== 'pause' || !link.live || setup.active) drivingSettings.close()
   const page = leaving ? 'leaving' : mode
   const [title, ...buttons] = {
-    pause: ['Paused', ['resume', 'Resume'], ...(keys ? [['rotation', 'Enable rotation']] : []),
-      ['restart', 'Restart'], ['garage', 'Back to garage']],
+    pause: ['Paused', ['resume', 'Resume'], ['restart', 'Restart'], ['garage', 'Back to garage'],
+      ['settings', 'Driving settings'], ...(keys ? [['rotation', 'Enable rotation']] : [])],
     finish: [race?.result?.[0] || 'Finished', ...race?.result?.[1] ? [['again', 'Race again']] : [], ['garage', 'Back to garage']],
     replay: ['Replay on your computer', ['garage', 'Exit replay']],
     leaving: ['Leave the race?', ['stay', 'Keep driving'], ['garage', 'Leave race']],
   }[page] ?? ['']
   el('stopped').hidden = !title
-  const text = JSON.stringify([title, buttons])
+  const text = JSON.stringify([title, buttons, !!race?.settings])
   if (showMode.text === text) return
   showMode.text = text
   el('stopped').replaceChildren(Object.assign(document.createElement('b'), { textContent: title }), ...buttons.map(([name, label], index) => {
@@ -117,7 +119,12 @@ function showMode() {
     button.onclick = () => {
       feel.tick()
       if (name === 'rotation') return start()
+      if (name === 'settings') return drivingSettings.open()
       if (name === 'stay') { leaving = false; showMode() } else pick(name)
+    }
+    if (name === 'settings') {
+      button.id = 'pauseSettings'
+      button.disabled = !race?.settings
     }
     if (name === 'rotation') button.id = 'pauseRotation'
     if (index === 0) button.className = 'primary'
@@ -128,6 +135,7 @@ const pick = (name, value) => link.send({ type: 'pick', do: name, value })
 let turned = 0
 const taptic = new Taptic(() => turned), feel = new Feel(navigator, taptic, app)
 if (!app) taptic.attach(document.querySelectorAll('.pad,.drift'))
+const drivingSettings = new DrivingSettings(el('driveSettings'), pick, () => feel.tick())
 const menu = new WheelMenu(el('pits'), { send: pick, tick: () => feel.tick(), turned: () => turned, view: new CarView(), pose: (view, final) => link.send({ type: final ? 'view' : 'state', view }) })
 function receive(packet) {
   if (packet.type === 'control') {
@@ -144,17 +152,21 @@ function receive(packet) {
   }
   if (packet.type === 'setup' && started && !keys) {
     if (packet.action === 'edit' && active && choosing() && !setup.active) el('editWheel').click()
-    else setup.command(packet)
     return
   }
-  if (packet.type === 'tuning' && active && profile && validTuning(packet)) {
-    profile = { ...profile, lock: packet.lock, dead: packet.dead }
-    saveProfile(profile)
-    coaching.reset()
+  if (packet.type === 'tuning' && active && validTuning(packet)) {
+    if (profile) {
+      profile = { ...profile, lock: packet.lock, dead: packet.dead }
+      if (typeof packet.feel === 'boolean') profile.feel = packet.feel
+      saveProfile(profile)
+      coaching.reset()
+      feedback()
+    }
     return
   }
   if (packet.type === 'menu') {
     race = packet
+    drivingSettings.receive(packet.settings)
     menu.receive(packet)
     return showMode()
   }
@@ -303,8 +315,8 @@ function feedback() {
   root.classList.toggle('silent', !enabled)
 }
 function activate(resume = false) {
-  const { lock, dead } = profile ?? defaults
-  link.send({ type: 'activate', lock, dead, arrows: keys, resume, n: serial++ })
+  const { lock, dead, feel } = profile ?? defaults
+  link.send({ type: 'activate', lock, dead, feel, arrows: keys, resume, n: serial++ })
 }
 function configure(p) {
   profile = p
@@ -424,6 +436,7 @@ function stop() {
   if (!started) return
   started = active = false
   setup.close()
+  drivingSettings.close()
   el('advice').hidden = true
   menu.show(false, false)
   release()
@@ -567,11 +580,11 @@ const lowered = (dx, dy) => turned === 90 ? -dx : turned === 180 ? -dy : turned 
 // the gas. Work out every touch ourselves, the screen's buttons included.
 el('wheel').addEventListener('touchstart', event => {
   // The switch that ticks needs the touch for itself.
-  if (!event.target.closest('.taptic,#pits,#training,#advice,#pauseRotation')) event.preventDefault()
+  if (!event.target.closest('.taptic,#pits,#driveSettings,#training,#advice,#pauseRotation')) event.preventDefault()
 }, { passive: false })
 el('wheel').addEventListener('contextmenu', event => event.preventDefault())
 el('wheel').addEventListener('pointerdown', event => {
-  if (!link.live || suspended || event.target.closest('#pauseRotation')) return
+  if (!link.live || suspended || event.target.closest('#pauseRotation,#driveSettings')) return
   if (setup.active) return setup.practice(event.target.closest('[data-hold]')?.dataset.hold)
   if (!active) return
   if (choosing()) return

@@ -2,16 +2,9 @@
 import { lessons, showLesson } from './wheel-face.js'
 import { Calibration, defaults } from './wheel-profile.js'
 import { validTuning } from './wheel-protocol.js'
-import { lockRange, practiceAngle, practiceTurns, steeringPreview, wrap } from './wheel-tilt.js'
+import { lockRange, practiceAngle, practiceTurns, steeringPreview, upright, uprightLimit, wrap } from './wheel-tilt.js'
 
 const el = id => document.getElementById(id)
-const prompts = {
-  center: 'Hold the phone sideways',
-  left: 'Turn left',
-  right: 'Turn right',
-  pedals: 'Try each pedal',
-}
-
 export class WheelSetup {
   constructor(done, tick, publish) {
     this.done = done
@@ -27,8 +20,12 @@ export class WheelSetup {
     }
     el('phoneFeel').onclick = () => this.adjust({ feel: !this.session.profile.feel })
     el('phoneReset').onclick = () => this.adjust(defaults)
-    el('phoneAgain').onclick = () => this.command({ action: 'again' })
-    el('phoneSave').onclick = () => this.command({ action: 'save' })
+    el('phoneAgain').onclick = () => this.open(null)
+    el('phoneSave').onclick = () => this.finish()
+    el('showCar').onclick = () => {
+      this.showCar = !this.showCar
+      this.sync(performance.now(), true)
+    }
   }
   practice(key) {
     if (this.session.stage !== 'pedals') return
@@ -45,6 +42,7 @@ export class WheelSetup {
     this.session = new Calibration(profile)
     if (edit) this.session.stage = 'review'
     this.turn = this.pitch = this.pedals = 0
+    this.showCar = false
     this.face.classList.add('teaching')
     this.lastStage = null
     this.sync(performance.now(), true)
@@ -56,11 +54,29 @@ export class WheelSetup {
     Object.assign(profile, { lock, dead, feel })
     this.sync(performance.now(), true)
   }
-  command(packet) {
-    if (!this.active || this.session.stage !== 'review') return
-    if (packet.action === 'again') this.open(null)
-    if (packet.action === 'adjust' && validTuning(packet) && typeof packet.feel === 'boolean') this.adjust(packet)
-    if (packet.action === 'save') this.finish()
+  prompt(stage, turnIndex) {
+    let title, hint, step
+    if (stage === 'center') {
+      step = 'Hold the phone sideways'
+      if (!upright(this.pitch)) {
+        title = this.pitch > 0 ? 'Tilt the top toward you' : 'Tilt the top away from you'
+        hint = 'Within ' + uprightLimit + '° of upright is enough.'
+      } else if (Math.abs(this.turn) > 25) {
+        title = 'Level both hands'
+        hint = 'Keep the screen facing you.'
+      } else {
+        title = 'Hold the wheel steady'
+        hint = 'Finding center…'
+      }
+    } else {
+      step = 'Turn ' + (turnIndex + 1) + ' of ' + practiceTurns.length
+      title = stage === 'left' ? '← Turn left' : 'Turn right →'
+      hint = 'Lower your ' + stage + ' hand. Follow each arrow without stopping in the middle.'
+    }
+    if (el('tTitle').textContent === title && el('tStep').textContent === step) return
+    el('tStep').textContent = step
+    el('tTitle').textContent = title
+    el('tDetail').textContent = hint
   }
   renderSettings({ lock, dead, feel }) {
     for (const [field, value, min, max] of [
@@ -70,6 +86,8 @@ export class WheelSetup {
       el(field + 'Down').disabled = value <= min
       el(field + 'Up').disabled = value >= max
     }
+    el('showCar').setAttribute('aria-pressed', String(this.showCar))
+    el('showCar').textContent = this.showCar ? 'Hide car' : 'Show car'
     el('phoneFeel').setAttribute('aria-pressed', String(feel))
     el('phoneFeel').firstElementChild.textContent = feel ? 'On' : 'Off'
   }
@@ -102,12 +120,8 @@ export class WheelSetup {
       showLesson(this.face, stage === 'pedals' ? this.pedals : null)
       this.root.classList.toggle('review', stage === 'review')
       if (stage === 'review') this.renderSettings(profile)
-      else if (stage !== 'pedals') {
-        el('tStep').textContent = stage === 'center' ? 'Wheel setup' : 'Turn ' + (s.turnIndex + 1) + ' of ' + practiceTurns.length
-        el('tTitle').textContent = prompts[stage]
-        el('tDetail').textContent = stage === 'center' ? 'Follow the guide on your computer.' : 'Lower your ' + stage + ' hand.'
-      }
     }
+    if (stage !== 'review' && stage !== 'pedals') this.prompt(stage, s.turnIndex)
     if (stage === 'review') {
       const text = steeringPreview(this.turn, profile.lock, profile.dead)
       if (el('steerPreview').textContent !== text) el('steerPreview').textContent = text
@@ -118,7 +132,7 @@ export class WheelSetup {
     const reliable = force || change || now >= this.repeat
     if (reliable) this.repeat = now + 1000
     this.publish({
-      stage, turnIndex: s.turnIndex, pedals: this.pedals, pitch: Math.round(this.pitch), turn: Math.round(this.turn),
+      stage, showCar: this.showCar, turnIndex: s.turnIndex, pedals: this.pedals, pitch: Math.round(this.pitch), turn: Math.round(this.turn),
       progress: Math.round(100 * Math.max(0, Math.min(1, progress))),
       lock: profile.lock, dead: profile.dead, feel: profile.feel,
     }, reliable)

@@ -52,7 +52,7 @@ const allowed = new Set([
     'silvia-cabin','silvia-cluster','silvia-loading',
     'lobby-music','model-loading','observation-wheel','pace-hud','pace-reference','pace','race-contact','rain-audio',
     'replay-controls','replay','terraces','trackside','vegetation','vehicle-contact','vehicle-geometry','vehicle-images',
-    'shadow-clip','shadow-profile','shadow-ground','sun-glints','vehicle-shadow','vehicle-view','wet-weather','phone-wheel','phone-menu','finishes','track-art','wheel-menu','wheel-car','wheel-stage','reflections','wheel-card','wheel-protocol','wheel-tilt','wheel-profile','wheel-face','wheel-guide','wheel-setup','wheel-dash','wheel-feel','wheel-taptic','wheel-link','wheel'].map(name => name+'.js'),
+    'shadow-clip','shadow-profile','shadow-ground','sun-glints','vehicle-shadow','vehicle-view','wet-weather','phone-wheel','phone-menu','finishes','track-art','wheel-menu','wheel-car','wheel-stage','reflections','wheel-card','wheel-protocol','wheel-tilt','wheel-profile','wheel-options','wheel-settings','wheel-face','wheel-guide','wheel-setup','wheel-dash','wheel-feel','wheel-taptic','wheel-link','wheel'].map(name => name+'.js'),
   ...CARS.flatMap(car=>[car.model,car.cabin]).filter(Boolean)
     .map(url=>url.replace(/^\.\//,'')).filter(path=>/^(?:models\/)?[\w.-]+\.glb$/.test(path)),
   ...songs.map(song => song.file.replace(/^\.\//,''))

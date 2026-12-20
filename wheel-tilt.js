@@ -45,14 +45,14 @@ export function wheelAngle(reading, hold) {
   return edge + wrap(turn - edge) * trust
 }
 
-// The illustration always tracks the actual phone angle.
+// Steering range and calibration defaults.
 export const lockRange = { min: 30, max: 130, step: 5, initial: 60 }
-export const defaultDead = 3
-export const uprightLimit = 15
+export const defaultDead = 5
+export const uprightLimit = 30
 export const practiceAngle = 20
 export const practiceTurns = ['right', 'left', 'right', 'left']
 
-// Match the whole degrees shown on the guide, including the 15° boundary.
+// Match the whole degrees shown on the guide, including the upright boundary.
 export const upright = tilt => Number.isFinite(tilt) && Math.round(Math.abs(tilt)) <= uprightLimit
 
 // Ignore a small tremor, then rise steadily to full steering at `lock`

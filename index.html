@@ -56,22 +56,23 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
 <link rel="stylesheet" href="pace.css?v=wheel1">
 <link rel="stylesheet" href="ai-race.css?v=wheel1">
 <link rel="stylesheet" href="wheel-face.css?v=1">
-<link rel="stylesheet" href="wheel-card.css?v=coach1">
+<link rel="stylesheet" href="wheel-card.css?v=driver1">
 <link rel="stylesheet" href="drift.css?v=wheel1">
 <link rel="stylesheet" href="carplay.css?v=wheel1">
 <script type="importmap">
 {"imports":{
   "three":"./vendor/three.module.min.js",
-  "./reflections.js":"./reflections.js?v=pits1",
-  "./phone-menu.js":"./phone-menu.js?v=wheel3",
+  "./reflections.js":"./reflections.js?v=driver1",
+  "./phone-menu.js":"./phone-menu.js?v=driver1",
   "./finishes.js":"./finishes.js?v=pits1",
   "./track-art.js":"./track-art.js?v=pits1",
-  "./phone-wheel.js":"./phone-wheel.js?v=coach1",
-  "./wheel-guide.js":"./wheel-guide.js?v=coach2",
-  "./wheel-card.js":"./wheel-card.js?v=coach1",
+  "./phone-wheel.js":"./phone-wheel.js?v=driver1",
+  "./wheel-guide.js":"./wheel-guide.js?v=driver1",
+  "./wheel-card.js":"./wheel-card.js?v=driver1",
   "./wheel-face.js":"./wheel-face.js?v=1",
-  "./wheel-protocol.js":"./wheel-protocol.js?v=coach2",
-  "./wheel-tilt.js":"./wheel-tilt.js?v=coach2",
+  "./wheel-options.js":"./wheel-options.js?v=driver1",
+  "./wheel-protocol.js":"./wheel-protocol.js?v=driver1",
+  "./wheel-tilt.js":"./wheel-tilt.js?v=driver1",
   "./vendor/qrcode.mjs":"./vendor/qrcode.mjs?v=wheel1",
   "./scene-scale.js":"./scene-scale.js?v=smooth1",
   "./pacing.js":"./pacing.js?v=smooth1",
@@ -85,8 +86,8 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./race-link.js":"./race-link.js?v=frames3",
   "./multiplayer.js":"./multiplayer.js?v=frames3",
   "./wet-weather.js":"./wet-weather.js?v=smooth1",
-  "./cars.js":"./cars.js?v=formula2",
-  "./car-menu.js":"./car-menu.js?v=pits1",
+  "./cars.js":"./cars.js?v=driver1",
+  "./car-menu.js":"./car-menu.js?v=driver1",
   "./garage-stats.js":"./garage-stats.js?v=garage1",
   "./lamborghini-cabin.js":"./lamborghini-cabin.js?v=carplay10",
   "./lamborghini-cluster.js":"./lamborghini-cluster.js?v=stages2",
@@ -150,7 +151,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./camera-controls.js":"./camera-controls.js?v=riviera1",
   "./surface-detail.js":"./surface-detail.js?v=combined1",
   "./model-loading.js":"./model-loading.js?v=combined1",
-  "./showroom.js":"./showroom.js?v=wheel3",
+  "./showroom.js":"./showroom.js?v=driver1",
   "./pace.js":"./pace.js?v=combined1",
   "./pace-reference.js":"./pace-reference.js?v=combined1",
   "./pace-hud.js":"./pace-hud.js?v=combined1",
@@ -542,27 +543,38 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
     <p id="pairReady" hidden>Tap <b>Start with rotation</b> on your phone and allow motion access.</p>
   </section>
   <section id="wheelGuide" hidden>
-    <div id="guideStep"></div>
     <div id="guideBody">
-      <div class="guideArt">
-        <img id="guideWheel" src="wheel-rim.svg" alt="">
-        <svg id="guideArrow" viewBox="0 0 240 240" aria-hidden="true">
-          <path d="M78 23A106 106 0 0 1 193 43m-2-27 5 30-30 3"/>
+      <img id="guideWheel" src="wheel-rim.svg" alt="Live steering response">
+      <div id="guideCar" hidden>
+        <svg viewBox="0 0 240 440" role="img" aria-label="Front wheels showing steering direction">
+          <defs>
+            <linearGradient id="bodyPaint">
+              <stop stop-color="#811020"/><stop offset=".26" stop-color="#ff4650"/>
+              <stop offset=".55" stop-color="#f5243a"/><stop offset="1" stop-color="#74091c"/>
+            </linearGradient>
+            <g id="guideTire">
+              <rect x="-20" y="-37" width="40" height="74" rx="8" fill="#0b1016" stroke="#738499" stroke-width="2"/>
+              <path d="M-12-34v68M12-34v68M-5-34v68M5-34v68" stroke="#333d49" stroke-width="3"/>
+              <path d="M-16-27h32" stroke="#fff" stroke-width="5"/>
+            </g>
+          </defs>
+          <g fill="#2a3340" stroke="#637184" stroke-width="2">
+            <path d="M42 97l78 17 78-17v9l-78 24-78-24zm0 28 78 32 78-32v8l-78 44-78-44z"/>
+            <path d="M41 336h158v24H41zM94 130h52l40 141-27 107H81L54 271z"/>
+          </g>
+          <g class="frontTire" transform="translate(42 106)"><use href="#guideTire"/></g>
+          <g class="frontTire" transform="translate(198 106)"><use href="#guideTire"/></g>
+          <use href="#guideTire" transform="translate(42 350) scale(1.27 1.1)"/>
+          <use href="#guideTire" transform="translate(198 350) scale(1.27 1.1)"/>
+          <g fill="url(#bodyPaint)" stroke="#fa5262">
+            <path d="M15 20l105-9 105 9v25l-105 8-105-8zM31 393h178v30H31z"/>
+            <path d="M108 26q12-10 24 0l12 125q3 19 33 49l4 58-35 84-6 58h-40l-6-58-35-84 4-58q30-30 33-49z"/>
+          </g>
+          <path d="M120 45v96m0 139v103" stroke="white" stroke-width="5"/>
+          <ellipse cx="120" cy="216" rx="29" ry="54" fill="#0a1320" stroke="#ff7c83" stroke-width="4"/>
+          <circle cx="120" cy="232" r="17" fill="#ffd039"/>
+          <path d="M104 225q16-10 32 0" stroke="#191f27" stroke-width="7" fill="none"/>
         </svg>
-        <div id="guideTilt" hidden><i></i><b></b><span>Upright</span></div>
-      </div>
-      <div class="guideCopy">
-        <h2 id="guideTitle" aria-live="polite"></h2>
-        <p id="guideHint"></p>
-        <output id="guideValue" aria-live="off"></output>
-        <div id="guideProgress"><i></i></div>
-        <div id="guideSettings" hidden>
-          <label>Full turn <input type="range" id="tlock" min="30" max="130" step="5"><output></output></label>
-          <label>Ignore up to <input type="range" id="tdead" min="1" max="5"><output></output></label>
-          <label><input type="checkbox" id="tFeel"> Feedback when available</label>
-          <div><button id="tAgain">Recalibrate</button><button id="tReset">Reset</button></div>
-          <button id="tSave" class="primary">Save settings</button>
-        </div>
       </div>
     </div>
     <div id="practice" hidden>
@@ -841,7 +853,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
     <a href="CREDITS.md" target="_blank">Full credits and technical references</a>
   </section>
 </dialog>
-<script type="module" src="main.js?v=coach1" id="gameModule"></script>
+<script type="module" src="main.js?v=driver1" id="gameModule"></script>
 <script>
 // A failed static import prevents main.js from running its own startup handler.
 document.getElementById('gameModule').addEventListener('error',()=>{

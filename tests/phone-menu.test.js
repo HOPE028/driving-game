@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync, statSync } from 'node:fs'
-import { CARS } from '../cars.js'
+import { CARS, garageCars } from '../cars.js'
 import { PhoneMenu } from '../phone-menu.js'
 import { paths } from '../wheel-menu.js'
 import { menuAction } from '../wheel-protocol.js'
@@ -33,6 +33,28 @@ function garage(extra = {}) {
   const pick = (name, value) => { const action = menuAction({ do: name, value }); assert.ok(action, name); menu.receive(action) }
   return { game, menu, log, sent, pick, async loaded(works) { waiting.shift()(works); await tick() } }
 }
+
+test('the garage starts with F1 and preserves saved car indices', () => {
+  assert.equal(garageCars[0].id, 'f1')
+  assert.deepEqual(garageCars.slice(1), CARS.filter(car => car.id !== 'f1'))
+  assert.equal(CARS[0].id, 'r35')
+})
+
+test('phone settings accept only supported controls and values for the active pause', () => {
+  const edits = []
+  const { game, pick } = garage({ garage: false, paused: true, pauseId: 2, setting: (...args) => edits.push(args) })
+  for (const value of [null, [], [2, 'lock'], [0, 'dead', 5], [2, 'dead', 6], [2, 'lock', 61],
+    [2, 'tc', 1], [2, 'mapDetail', 'max'], [2, 'shiftUp', 'KeyA'], [2, '__proto__', true],
+    [2, 'camera', 'toString'], [2, 'master', 101], [2, 'engine', NaN]]) {
+    assert.equal(menuAction({ do: 'setting', value }), null)
+  }
+  pick('setting', [1, 'dead', 1])
+  pick('setting', [2, 'dead', 5])
+  pick('setting', [2, 'tc', false])
+  game.paused = false
+  pick('setting', [2, 'lock', 90])
+  assert.deepEqual(edits, [['dead', 5], ['tc', false]])
+})
 
 test('the menu accepts only known choices', () => {
   for (const [name, value] of [['car', 'r35'], ['track', 'monaco'], ['mapDetail', 'max'], ['mapDetail', 'performance'], ['paint', ['f1', 6]], ['rain', true], ['laps', 99], ['difficulty', 'pro'],

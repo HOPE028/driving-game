@@ -146,5 +146,7 @@ svg{fill:currentColor}
 .tuneRow{display:grid;grid-template-columns:1.3fr .78fr 1.12fr;gap:1.7cqw;font-size:.88em}
 #phoneFeel b{color:var(--quiet)}
 #phoneFeel[aria-pressed=true] b{color:var(--green)}
+.previewActions{display:grid;grid-template-columns:1fr 2fr;gap:1.7cqw}
+#showCar[aria-pressed=true]{color:var(--green)}
 #phoneSettings #phoneSave{background:var(--red);color:white;font-size:1.05em;border:0}
 #phoneSettings #phoneSave:active{filter:brightness(1.2)}

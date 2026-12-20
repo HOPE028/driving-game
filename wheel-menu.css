@@ -155,3 +155,44 @@
 .pRail button,.pModes>*,.pArrow{border-radius:5px;box-shadow:inset 0 0 0 1px var(--edge)}
 .pRail [aria-current]{background:#ffffff12;box-shadow:inset 4px 0 var(--red),inset 0 0 0 1px var(--edge)}
 .pRail [aria-current] :is(i,small,b){color:#fff}
+
+/* Paused driving settings use the same rotated safe area as the garage. */
+#face:has(#driveSettings:not([hidden])) #jolt{visibility:hidden}
+#driveSettings{
+  position:absolute;inset:var(--st) var(--sr) var(--sb) var(--sl);display:grid;
+  grid-template:calc(49*var(--u)) minmax(0,1fr)/calc(158*var(--u)) minmax(0,1fr);
+  gap:calc(12*var(--u)) calc(18*var(--u));font:700 calc(16*var(--u))/1.16 var(--face)
+}
+#driveSettings header{grid-column:1/-1;display:flex;align-items:stretch;justify-content:space-between}
+#driveSettings h2{font-size:calc(27*var(--u));letter-spacing:-.04em;align-self:center;margin:0}
+#driveSettings button{border-radius:5px;font:inherit;touch-action:pan-y}
+#driveSettings header button{width:calc(158*var(--u))}
+#driveSettings button:not(.primary){background:var(--plate);box-shadow:inset 0 0 0 1px var(--edge)}
+#driveSettings header .primary{font-weight:800;font-style:italic}
+#driveSettings button:active{filter:brightness(1.35)}
+#driveSettings nav{display:grid;grid-template-rows:repeat(5,1fr);gap:calc(7*var(--u))}
+#driveSettings nav button{padding-left:calc(17*var(--u));text-align:left;color:var(--quiet)}
+#driveSettings nav [aria-pressed=true]{color:white;background:#ffffff12;box-shadow:inset 4px 0 var(--red),inset 0 0 0 1px var(--edge)}
+.dsScroll{display:none}
+#driveSettings:has(.dsList>:nth-child(6)){grid-template-columns:calc(158*var(--u)) minmax(0,1fr) calc(46*var(--u))}
+.dsList:has(>:nth-child(6))+.dsScroll{display:grid;grid-template-rows:1fr 1fr;gap:calc(7*var(--u))}
+#driveSettings .dsScroll button{font-size:1.65em}
+.dsList{
+  overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain;scrollbar-width:thin;
+  background:#080e19a6;border-radius:6px;padding:0 calc(14*var(--u));border:1px solid var(--edge)
+}
+.dsList [data-setting]{display:flex;align-items:center;justify-content:space-between;min-height:max(20%,calc(53*var(--u)));gap:6px}
+.dsList [data-setting]+[data-setting]{border-top:1px solid #ffffff20}
+.dsList small{display:block;font-weight:500;font-size:.8em;color:var(--quiet);margin-top:.25em}
+#driveSettings .dsList button{height:calc(42*var(--u));padding:0 calc(13*var(--u));font-size:.9em}
+#driveSettings .dsList [role=switch]{width:calc(92*var(--u));display:flex;align-items:center;justify-content:space-between}
+.dsList [role=switch]::after{content:'';width:.78em;height:.78em;border-radius:50%;background:currentColor}
+#driveSettings .dsList [aria-checked=true]{color:var(--green);background:#134033;box-shadow:inset 0 0 0 1px #3be49475}
+.dsList [aria-checked=false]{color:var(--quiet)}
+.dsValue,.dsOptions{display:flex;align-items:center;white-space:nowrap}
+.dsOptions{gap:calc(4*var(--u))}
+#driveSettings .dsOptions button{padding:0 calc(10*var(--u))}
+#driveSettings .dsOptions [aria-pressed=true]{background:var(--ink);color:var(--void)}
+#driveSettings .dsValue button{font-size:1.4em;width:calc(55*var(--u))}
+#driveSettings button:disabled{opacity:.35}
+.dsValue output{width:calc(73*var(--u));text-align:center;font-variant-numeric:tabular-nums}
