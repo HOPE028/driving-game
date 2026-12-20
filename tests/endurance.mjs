@@ -82,6 +82,28 @@ function motionReport(samples,network){
       delivered:gaps(n=>n.peers.find(p=>p.seat===seat).intervals.received)}))}
 }
 
+// Keep different resolutions and reflection workloads visible even when
+// the frame rate and output dimensions are stable. Count which passes
+// occurred together without trying to time individual GPU draws.
+function sceneSummary(rows){
+  if(!rows[0].sizes)return {}
+  let frames=0,pixels=0,smaller=0
+  const reflections={}
+  for(const row of rows){
+    for(const size of row.sizes){
+      frames+=size.frames
+      pixels+=size.frames*size.width*size.height
+      if(size.width<row.width||size.height<row.height)smaller+=size.frames
+    }
+    for(const [key,{frames,stalls}] of Object.entries(row.reflections)){
+      const sum=reflections[key]??={frames:0,stalls:0}
+      sum.frames+=frames
+      sum.stalls+=stalls
+    }
+  }
+  return {pixelsPerFrame:Math.round(pixels/frames),belowOutputPercent:+(100*smaller/frames).toFixed(2),reflections}
+}
+
 // Use elapsed time, since a busy browser can delay a sampling callback.
 // A stable but consistently slow drive still needs to show up in the log.
 export function driveSummary(samples){
@@ -92,7 +114,7 @@ export function driveSummary(samples){
   const longest=samples.reduce((a,b)=>a.worst>b.worst?a:b)
   const network=samples.at(-1).network
   const rate=count=>+(count/seconds).toFixed(2)
-  return {seconds,frames,fps:+(frames/seconds).toFixed(2),stalls,...samples.at(-1).overall,
+  return {seconds,frames,fps:+(frames/seconds).toFixed(2),stalls,...samples.at(-1).overall,...sceneSummary(samples),
     windows:samples.length,windowsBelow59:samples.filter(r=>r.fps<59).length,
     ...(network&&{motionHz:{sent:rate(network.sent),received:Object.values(network.received).map(rate),
       delivered:network.peers.map(peer=>rate(peer.received))}}),
@@ -112,7 +134,7 @@ export function compareWindows(samples){
     const middle=key=>median(rows.map(r=>r[key]))
     const frames=rows.reduce((sum,r)=>sum+r.frames,0)
     const stalls=rows.reduce((sum,r)=>sum+r.stalls,0)
-    return {fps:middle('fps'),p95:middle('p95'),p99:middle('p99'),stallRate:stalls/frames}
+    return {fps:middle('fps'),p95:middle('p95'),p99:middle('p99'),stallRate:stalls/frames,...sceneSummary(rows)}
   }
   const first=summarize(samples.slice(0,size)),last=summarize(samples.slice(-size))
   // A browser can switch cadence within the first third of a long
@@ -175,10 +197,11 @@ export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',ra
     const {controls,stageDriver}=await import('./tests/lap-driver.js')
     const {forestDriver}=await import('./tests/eifel-drive.mjs')
     const {motionIntervals}=await import('./tests/motion-intervals.js')
+    const {sceneTiming,gpuSamples}=await import('./tests/scene-timing.js')
     const {step,render}=Driving.prototype,canvas=document.querySelector('#view')
     let first,start,prevTime,triangles=0,calls=0,info,scene,lap
     let width,height,economy,layout,detail,graphics,rivalDetail
-    let tiers=[0,0,0,0,0],lastLevel,transitions=0,internal
+    let timing
     let changed=0,ghost=0,distance=0,damage=0,invalid=false
     let worst=0,worstAt,donuts,replayClips=0,recorded
     let lobby,gridStart
@@ -210,21 +233,21 @@ export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',ra
       }
     }
     let timer=gpu&&gl.getExtension('EXT_disjoint_timer_query_webgl2')
-    const pending=[],durations=[]
+    const pending=[],durations=gpuSamples()
     let counter=0,query
     function beginTimer(){
       if(gl.getParameter(timer.GPU_DISJOINT_EXT)){
-        for(const q of pending)gl.deleteQuery(q)
+        for(const {q} of pending)gl.deleteQuery(q)
         pending.length=0
       }
-      while(pending.length&&gl.getQueryParameter(pending[0],gl.QUERY_RESULT_AVAILABLE)){
-        const q=pending.shift()
-        durations.push(gl.getQueryParameter(q,gl.QUERY_RESULT)/1e6)
+      while(pending.length&&gl.getQueryParameter(pending[0].q,gl.QUERY_RESULT_AVAILABLE)){
+        const {q,label}=pending.shift()
+        durations.record(label,gl.getQueryParameter(q,gl.QUERY_RESULT)/1e6)
         gl.deleteQuery(q)
       }
       if(pending.length>=4)return
       query=gl.createQuery()
-      gl.beginQuery(timer.TIME_ELAPSED_EXT,query)
+      if(query)gl.beginQuery(timer.TIME_ELAPSED_EXT,query)
     }
     window.readSections=()=>laps.flatMap(sections=>Object.values(sections))
     window.sampleElapsed=()=>prevTime-start
@@ -241,7 +264,7 @@ export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',ra
       }
       if(query){
         gl.endQuery(timer.TIME_ELAPSED_EXT)
-        pending.push(query)
+        pending.push({q:query,label:timing.gpuLabel()})
         query=null
       }
       // Wall time from simulation entry through WebGL submission. This
@@ -295,11 +318,14 @@ export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',ra
         }
         stats.overall={p95:quantile(.95),p99:quantile(.99)}
       }
+      const {sizes,reflections,changes:transitions,internal}=timing.sample(last)
+      Object.assign(stats,{sizes,reflections})
+      if(last)timing=null
       if(automatic){
+        const tiers=[0,0,0,0,0]
+        for(const s of sizes)tiers[s.level]+=s.frames
         Object.assign(stats,{tiers,internal,transitions})
-        tiers=[0,0,0,0,0]
-        transitions=0
-      }
+      }else if(transitions)throw Error('Scene size or multisample setting changed during fixed rendering')
       if(window.wheelStats)stats.wheel=window.wheelStats()
       if(donuts!==undefined)Object.assign(stats,{donuts,replayClips,recorded})
       if(lobby){
@@ -314,13 +340,10 @@ export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',ra
         views=full=shell=silhouette=inView=worstAge=beyond100=beyond300=shaderChecks=0
       }
       if(gpu){
-        durations.sort((a,b)=>a-b)
-        stats.gpu=timer?{samples:durations.length,medianMs:durations[durations.length>>1],
-          p95Ms:durations[Math.ceil(durations.length*.95)-1]}:null
-        durations.length=0
+        stats.gpu=timer?durations.sample():null
         if(last){
           timer=null
-          for(const q of pending)gl.deleteQuery(q)
+          for(const {q} of pending)gl.deleteQuery(q)
           pending.length=0
         }
       }
@@ -381,6 +404,7 @@ export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',ra
         if(multiplayer)window.racing=true
         info=world.renderer.info
         scene=world.scene
+        timing=sceneTiming(world,canvas)
         info.autoReset=false
         width=canvas.width;height=canvas.height;economy=world.economy
         layout=world.track.id;detail=world.track.mapDetail
@@ -389,6 +413,7 @@ export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',ra
         drive(t)
       }else{
         const interval=now-prevTime
+        timing?.interval(interval)
         frameTimes.push(interval)
         workTimes.push(work)
         if(!t.drift&&t.approachTicks===null){
@@ -412,10 +437,6 @@ export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',ra
       if(automatic){
         const q=world.scene.userData.quality
         if(!q||q.level<0||q.level>4||q.width>width||q.height>height)throw Error('Invalid automatic quality')
-        if(lastLevel!==undefined&&lastLevel!==q.level)transitions++
-        lastLevel=q.level
-        if(prevTime!==undefined)tiers[q.level]++
-        internal=q
       }else if(world.scene.userData.quality)throw Error('Automatic scene scaling in a fixed-resolution drive')
       if(canvas.width!==width||canvas.height!==height||!automatic&&world.economy!==economy||
         world.track.id!==layout||world.track.mapDetail!==detail||
@@ -468,6 +489,8 @@ export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',ra
       const row={...stats,timerLagMs,heapMiB:+(heap.usedSize/1048576).toFixed(1),
         buffersMiB:+(heap.backingStorageSize/1048576).toFixed(1),nodes,jsEventListeners,requests}
       report(row)
+      assert.equal(row.sizes.reduce((n,s)=>n+s.frames,0),row.frames,'Scene draw count')
+      assert.equal(Object.values(row.reflections).reduce((n,r)=>n+r.stalls,0),row.stalls,'Reflection stall count')
       if(wheel)assert.ok(stats.wheel?.turns>0,'No live wheel movement during the sample')
       if(automatic)assert.ok(row.layout===trackId&&row.detail===mapDetail&&row.graphics==='max'&&row.rivalDetail==='quality')
       if(resolution){
@@ -505,7 +528,7 @@ export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',ra
       while(now-begin<2000){now=await frame();count++}
       return +(count*1000/(now-begin)).toFixed(2)
     })
-    report(room?{garageFps:pausedFps}:{pausedFps})
+    report(room?{lobbyFps:pausedFps}:{pausedFps})
     // Querying the context can stall the driver. Check once after timing.
     const healthy=await page.evaluate(()=>{
       const gl=document.querySelector('#view').getContext('webgl2')

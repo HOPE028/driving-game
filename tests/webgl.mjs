@@ -112,7 +112,7 @@ try{
     console.table(checks)
     await run(lampTest,{track:'tsukuba',mapDetail:'performance',car:6,camera:'cockpit',rain:false})
     console.log('STI cockpit and hood views matched with physical lens refraction.')
-    await run(sunGlintsTest)
+    await run(sunGlintsTest,{car:0,camera:'chase',rain:false})
     console.log('Sun reflections matched the full-screen pass.')
     await run(resolutionTest,{automaticPerformance:undefined})
     await run(page=>resolutionTest(page,true),{track:'monaco',mapDetail:'max',rain:true,camera:'cockpit',automaticPerformance:undefined,dynamicResolution:true})

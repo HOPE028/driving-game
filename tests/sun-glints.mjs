@@ -1,4 +1,4 @@
-// Pass a fresh Playwright page at the default GT-R garage, 1280 x 720.
+// The angles below catch the GT-R's paint and glass on dry Tsukuba.
 // Compare the same rendered pose with and without scattered sunlight.
 import assert from 'node:assert/strict'
 

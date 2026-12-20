@@ -2,10 +2,93 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {compareWindows,driveSummary,lapReport,stableGeometry} from './endurance.mjs'
 import {motionIntervals} from './motion-intervals.js'
+import {sceneTiming,gpuSamples} from './scene-timing.js'
 import {renderedDrivers} from './multiplayer-performance.mjs'
 
 const healthy={fps:60,p95:17,p99:18,frames:1800,stalls:1}
 const samples=Array(12).fill(healthy)
+
+test('timed draws count a boost at the same level and charge stalls to the preceding scene',()=>{
+  const scene={userData:{}},track={reflected:{}},rear={target:{}}
+  const canvas={width:2560,height:1440}
+  let target,draws=0
+  function render(object,camera){
+    assert.equal(this,renderer)
+    assert.equal(camera,'lens')
+    return ++draws
+  }
+  const renderer={render,getRenderTarget:()=>target}
+  const log=sceneTiming({renderer,scene,track,rear},canvas)
+  const draw=(object,rt)=>{target=rt;return renderer.render(object,'lens')}
+  const main=(width,height)=>{
+    scene.userData.quality={level:0,width,height}
+    draw(scene,{isCityView:true,width,height,samples:2})
+  }
+  assert.equal(draw(scene,rear.target),1)
+  main(1920,1080)
+  draw(track.reflected,{})
+  draw({},null) // final print to canvas
+  const pending=log.gpuLabel()
+  assert.equal(pending,'1920x1080/0/rear+road')
+  log.interval(31)
+  main(1920,1080)
+  const first=log.sample(false)
+  assert.equal(first.changes,0)
+  assert.deepEqual(first.reflections,{'rear+road':{frames:1,stalls:1}})
+  log.interval(15)
+  for(let i=0;i<6;i++)draw({},{isWebGLCubeRenderTarget:true})
+  main(2560,1440)
+  const label=log.gpuLabel()
+  assert.equal(label,'2560x1440/0/cube')
+  const gpu=gpuSamples()
+  gpu.record(pending,12)
+  gpu.record(label,8)
+  gpu.record(label,6)
+  const snapshot=gpu.sample()
+  assert.deepEqual(snapshot,{samples:3,medianMs:8,p95Ms:12,groups:{
+    [pending]:{samples:1,totalMs:12},[label]:{samples:2,totalMs:14}
+  }})
+  assert.equal(gpu.sample().samples,0)
+  gpu.record(pending,18)
+  assert.equal(snapshot.groups[pending].samples,1)
+  log.interval(30)
+  const last=log.sample(true)
+  assert.equal(last.changes,1)
+  assert.deepEqual(last.sizes,[
+    {width:1920,height:1080,level:0,samples:2,frames:1},
+    {width:2560,height:1440,level:0,samples:2,frames:1}
+  ])
+  assert.deepEqual(last.reflections,{none:{frames:1,stalls:0},cube:{frames:1,stalls:0}})
+  assert.equal(renderer.render,render)
+})
+
+test('a fixed canvas cannot mask an undersized offscreen render or a missed frame',()=>{
+  const scene={userData:{}},track={},rear={target:{}}
+  let target={width:1280,height:720,samples:4,isCityView:true}
+  const renderer={render(){},getRenderTarget:()=>target}
+  const log=sceneTiming({renderer,scene,track,rear},{width:1920,height:1080})
+  assert.throws(()=>renderer.render(scene),/scene size/)
+  target=null
+  renderer.render(scene)
+  log.interval(20)
+  assert.throws(()=>log.interval(21),/Missing scene draw/)
+  assert.deepEqual(log.sample(true).sizes,[{width:1920,height:1080,level:null,samples:null,frames:1}])
+})
+
+test('stable FPS can hide a fall in rendered pixels late in a race',()=>{
+  const rows=samples.map((row,i)=>({...row,s:(i+1)*30,width:1920,height:1080,
+    sizes:i<8?[{width:1920,height:1080,frames:1800}]:
+      [{width:1920,height:1080,frames:450},{width:1280,height:720,frames:1350}],
+    reflections:{rear:{frames:900,stalls:1},road:{frames:900,stalls:0}}}))
+  const trend=compareWindows(rows)
+  assert.equal(trend.degraded,false)
+  assert.equal(trend.first.pixelsPerFrame,2073600)
+  assert.equal(trend.last.pixelsPerFrame,1209600)
+  assert.equal(trend.last.belowOutputPercent,75)
+  const summary=driveSummary(rows)
+  assert.equal(summary.belowOutputPercent,25)
+  assert.deepEqual(summary.reflections.rear,{frames:10800,stalls:12})
+})
 
 test('three rendered drivers exchange only their own delivery counts for each window',async()=>{
   let starts=0

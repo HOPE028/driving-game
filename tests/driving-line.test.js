@@ -219,13 +219,22 @@ test('live line updates cannot change a flying lap or shared race simulation', (
     const track = tsukuba
     const trials = [0,1].map(() => new TimeTrial(new Vehicle(nissan), track))
     for (const t of trials) duel ? t.reset(true, 2) : t.startFlyingLap()
+    const contacts = trials.map(t => t.car.onVehicleContact)
     const line = new DrivingLine({world:{scene:new Scene(),track}, car:trials[0].car})
     for (let i=0; i<600; i++) {
       for (const t of trials) t.step({throttle:1, steer:i>455?-.25:0})
       if (i%2===0) line.update(trials[0], false)
     }
-    const state = t => [t.car, t.road, t.distance, t.elapsed, t.lap, t.ticks, t.raceElapsed, t.frames, t.telemetry]
-    assert.deepEqual(state(trials[0]), state(trials[1]))
+    const state = (t,i) => {
+      // The contact callback closes over its own trial. Check it against
+      // that driver's original handler, then compare all simulation data.
+      const {onVehicleContact,...car} = t.car
+      assert.equal(onVehicleContact, contacts[i])
+      return [car, t.road, t.distance, t.elapsed, t.lap, t.ticks, t.raceElapsed,
+        t.frames, t.telemetry, t.worldInvalidReason]
+    }
+    const [withLine,withoutLine] = trials.map(state)
+    assert.deepEqual(withLine, withoutLine)
     line.dispose()
   }
 })
