@@ -184,8 +184,8 @@ test('fork aprons carry both approaches continuously up to the matching parapets
 test('a repair with no usable trail returns to the same deck, facing the same way',()=>{
   for(const road of [...network.highways,...network.ramps]){
     const p=road.sample(road.length*.5)
-    for(const side of road.kind==='ramp'?[0]:[-6.4,6.4]){
-      const dir=side<0?-1:1
+    for(const side of road.laneOffsets??[-6.4,6.4]){
+      const dir=side<0&&road.kind!=='ramp'?-1:1
       const yaw=Math.atan2(-p.nz*dir,p.nx*dir)
       const spec={width:2.16,length:5.65,height:2}
       const vehicle={...offset(p,side),yaw,spec,reset(x,z,yaw){Object.assign(this,{x,z,yaw})}}

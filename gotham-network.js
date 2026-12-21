@@ -275,6 +275,10 @@ function destination(end){
 
 function connect(road){
   const {from,to}=road
+  // A 9.2 m deck fits two 3.8 m freeway lanes and 0.8 m shoulders.
+  // Street slips retain one lane and wide refuges at the landing.
+  road.laneOffsets=from.road.level&&to.road.level?[-1.9,1.9]:[0]
+  road.lanes=road.laneOffsets.length
   road.destination=to.road.level?destination(to):road.name
   road.forks=[]
   if(from.road.level){

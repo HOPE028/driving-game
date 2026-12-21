@@ -213,8 +213,8 @@ export function countySurface(network){
       }
       for(const [road,{s,d}] of nearest){
         if(d>(score+road.width)**2||road.length<18)continue
-        const lanes=road.oneWay||road.service||road.kind==='ramp'?[0]:road.kind==='highway'?
-          [2.5,6.4,10.6,-2.5,-6.4,-10.6]:road.width>7?[2.3,6.1,-2.3,-6.1]:[2.4,-2.4]
+        const lanes=road.laneOffsets??(road.oneWay||road.service?[0]:road.kind==='highway'?
+          [2.5,6.4,10.6,-2.5,-6.4,-10.6]:road.width>7?[2.3,6.1,-2.3,-6.1]:[2.4,-2.4])
         const same=road.level===level
         const low=road.closed&1?36:9,high=road.length-(road.closed&2?36:9)
         for(const delta of [0,-8,8,-16,16,-25,25]){
@@ -223,7 +223,7 @@ export function countySurface(network){
           if(!same&&Math.abs(p.y-height)>2.5)continue
           const junction=road.cuts?.some(q=>Math.abs(q.s-at)<14&&q.node.arms.length>1)
           for(const lane of lanes){
-            const direction=road.oneWay??(lane<0?-1:1),angle=Math.atan2(-p.nz*direction,p.nx*direction)
+            const direction=road.kind==='ramp'?1:road.oneWay??(lane<0?-1:1),angle=Math.atan2(-p.nz*direction,p.nx*direction)
             const q=offset(p,lane)
             const cost=Math.hypot(q.x-x,q.z-z)+11*(1-Math.cos(angle-yaw))+(same?0:39)+(junction?14:0)
             if(cost>=score)continue

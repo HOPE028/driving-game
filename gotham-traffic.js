@@ -329,16 +329,18 @@ export class CountyTraffic{
     const {road,s,direction:dir}=car
     if(road.kind==='ramp'){
       const {to}=road
-      if(to.road.level)return link(this.layout,car,road.length,to.road,to.p.s,to.heading,to.heading*10.6)
+      if(to.road.level)return link(this.layout,car,road.length,to.road,to.p.s,to.heading,to.heading*(road.lanes===2&&car.side<0?6.4:10.6))
       return this.toStreet(car,road.length,to.node,to)
     }
     if(road.kind==='highway'){
       let next
-      if(Math.abs(car.side)>9)for(const ramp of road.exits){
+      const inner=Math.abs(car.side)<9
+      if(Math.abs(car.side)>5)for(const ramp of road.exits){
+        if(inner&&ramp.lanes<2)continue
         const {heading,p}=ramp.from
         const gap=(p.s-s)*dir
         if(heading!==dir||gap<64||next&&(next.start-s)*dir<gap||this.random()>.56)continue
-        next=link(this.layout,car,p.s,ramp,0,1,0)??next
+        next=link(this.layout,car,p.s,ramp,0,1,ramp.laneOffsets[inner?0:ramp.lanes-1])??next
       }
       if(next)return next
       const end=dir>0?road.length:0
@@ -388,7 +390,7 @@ export class CountyTraffic{
       const s=a.s+ds*this.random()
       const ramp=road.kind==='ramp'
       const direction=road.oneWay??((ramp||this.random()>=.5)?1:-1)
-      const side=ramp||road.oneWay?0:direction*(road.level?[2.5,6.4,10.6][Math.floor(this.random()*3)]:
+      const side=ramp?road.laneOffsets[road.lanes===2&&this.random()>.5?1:0]:road.oneWay?0:direction*(road.level?[2.5,6.4,10.6][Math.floor(this.random()*3)]:
         road.width>7&&this.random()<.48?6.1:2.35)
       if(s<48||road.length-s<48)continue
       const spot=laneEnd(road,s,direction,side),d=sq(spot,player)

@@ -57,7 +57,7 @@ export function countySignPlan(layout){
       if(!site)continue
       const here=along(site.p.s)
       const face=r=>({name:r.destination,number:r.number,metres:Math.round(along(r.from.p.s)-here)})
-      const right={...face(exit),type:'exit'}
+      const right={...face(exit),type:'exit',lanes:exit.lanes}
       let left
       if(next)left={...face(next),type:'next'}
       else{
@@ -103,7 +103,7 @@ const headers={
 }
 const range=m=>m<1000?m+' m':(m/1000).toFixed(1)+' km'
 
-function paintFace(c,{name,type,number,metres}){
+function paintFace(c,{name,type,number,metres,lanes}){
   const exit=type==='exit',closed=type==='closed',danger=type==='sand'
   const green=exit||type==='next'||type==='local'||type==='entry'
   c.fillStyle=closed?'#7d3025':danger?'#925011':green?'#075344':'#123562'
@@ -132,27 +132,34 @@ function paintFace(c,{name,type,number,metres}){
       lines=[a,b]
     }
   }
-  const centre=exit?111:145
+  const double=exit&&lanes===2
+  const centre=double?96:exit?111:145
   c.font='bold '+(lines.length>1?29:35)+'px Arial'
-  for(const [i,line] of lines.entries())c.fillText(line,centre,lines.length>1?66+30*i:84,194)
+  for(const [i,line] of lines.entries())c.fillText(line,centre,lines.length>1?66+30*i:84,double?171:194)
   c.translate(exit?225:31,72)
   if(closed||danger){
     c.font='bold 39px Arial'
     c.fillText(closed?'↶':'!',0,12,36)
     return
   }
-  if(exit)c.rotate(Math.PI/4)
-  c.fillStyle=exit?'#ffd059':'white'
-  c.beginPath()
-  c.moveTo(0,-22)
-  c.lineTo(16,-4)
-  c.lineTo(5,-4)
-  c.lineTo(5,21)
-  c.lineTo(-5,21)
-  c.lineTo(-5,-4)
-  c.lineTo(-16,-4)
-  c.closePath()
-  c.fill()
+  if(double){c.translate(-17,0);c.scale(.68,.72)}
+  for(let i=0;i<(double?2:1);i++){
+    c.save()
+    if(i)c.translate(38,0)
+    if(exit)c.rotate(Math.PI/4)
+    c.fillStyle=exit?'#ffd059':'white'
+    c.beginPath()
+    c.moveTo(0,-22)
+    c.lineTo(16,-4)
+    c.lineTo(5,-4)
+    c.lineTo(5,21)
+    c.lineTo(-5,21)
+    c.lineTo(-5,-4)
+    c.lineTo(-16,-4)
+    c.closePath()
+    c.fill()
+    c.restore()
+  }
 }
 
 // Pack both halves of a decision board and single entrance boards in

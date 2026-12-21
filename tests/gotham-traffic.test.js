@@ -83,3 +83,40 @@ test('moving traffic steers through a turn and a merge without a position jump',
   }
   assert.ok(merged>0&&turned>0)
 })
+
+test('both transfer lanes clear the gore and lead to the corresponding freeway lane',()=>{
+  const sim=traffic(county.spawn,'quiet')
+  sim.random=()=>0
+  let count=0
+  for(const ramp of county.network.ramps){
+    const {road,heading,p}=ramp.from
+    if(!road.level||!ramp.to.road.level){
+      assert.deepEqual(ramp.laneOffsets,[0])
+      continue
+    }
+    count++
+    assert.equal(ramp.lanes,2)
+    assert.deepEqual(ramp.laneOffsets,[-1.9,1.9])
+    for(const side of ramp.laneOffsets){
+      const lane=side<0?6.4:10.6
+      const enter=sim.plan({road,s:p.s-heading*72,direction:heading,side:lane*heading})
+      const leave=sim.plan({road:ramp,s:0,direction:1,side})
+      const label='Exit '+ramp.number+' lane '+side
+      assert.ok(enter?.road===ramp&&enter.side===side,label)
+      assert.ok(leave?.road===ramp.to.road&&leave.side===ramp.to.heading*lane,label)
+      function check(p,level){
+        const hit=county.locate(p.x,p.z,level)
+        assert.ok(hit.surface==='asphalt'&&Math.abs(hit.baseY-p.y)<.3,label)
+        assert.ok(!county.wallContact({...p,yaw:Math.atan2(-p.nz,p.nx),groundY:p.y,spec:vehicle}),label)
+      }
+      for(const point of [...enter.points,...leave.points])check(point,point.level)
+      for(let s=0;s<ramp.length;s+=2){
+        const q=ramp.sample(s)
+        q.x+=side*q.nx
+        q.z+=side*q.nz
+        check(q,ramp.level)
+      }
+    }
+  }
+  assert.equal(count,60)
+})

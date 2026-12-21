@@ -165,7 +165,7 @@ test('each gantry points right to this exit and left to the next one in travel o
     const d=r=>heading*(r.from.p.s-sign.p.s)
     const upcoming=exits.filter(r=>r.from.road===road&&r.from.heading===heading&&d(r)>0).sort((a,b)=>d(a)-d(b))
     assert.ok(upcoming[0]===ramp&&d(ramp)>=90,ramp.name)
-    assert.deepEqual(right,{name:ramp.destination,number:ramp.number,metres:Math.round(d(ramp)),type:'exit'})
+    assert.deepEqual(right,{name:ramp.destination,number:ramp.number,metres:Math.round(d(ramp)),type:'exit',lanes:ramp.lanes})
     const next=upcoming[1]
     if(next)assert.deepEqual(left,{name:next.destination,number:next.number,metres:Math.round(d(next)),type:'next'})
     else assert.equal(left.type,road.closed&(heading>0?2:1)?'closed':'local')

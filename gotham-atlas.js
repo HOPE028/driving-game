@@ -67,17 +67,18 @@ export function countyRoads(group,layout){
     for(let i=1;i<r.line.length;i++){
       const a=r.line[i-1],b=r.line[i],tier=Math.round((a.y+b.y)/10)
       if(tier!==previous){
-        const bucket=tiers[tier]??=[[],[]]
+        const bucket=tiers[tier]??=[[],[],[]]
         run={line:[a]}
-        bucket[r.kind==='ramp'?0:1].push(run)
+        bucket[r.kind==='ramp'?r.lanes-1:2].push(run)
         previous=tier
       }
       run.line.push(b)
     }
   }
   for(const tier of tiers)if(tier){
-    const [slips,decks]=tier
+    const [slips,transfers,decks]=tier
     if(slips.length)layer(slips,'#70e3c6',13,1.05,true)
+    if(transfers.length)layer(transfers,'#70e3c6',20,1.4,true)
     if(decks.length)layer(decks,'#ffc76e',34,1.8,true)
   }
   for(const {p} of layout.pavement.barricades){
@@ -250,12 +251,13 @@ export function countyMini(layout){
   const palette=[
     ['#69809a','#49617a',12],['#aec4d7','#586f8b',17],
     ['#9be4ff','#467489',19],['#ffcd76','#906a3e',27],['#81efce','#436e6b',10],
-    ['#527689','#344d68',5.3],['#86aabc','#425774',7]
+    ['#527689','#344d68',5.3],['#86aabc','#425774',7],['#81efce','#436e6b',16]
   ]
   // Cache only local geometry. At a stack, ghost the higher decks and
   // draw the road under the tyres last, even under a parallel motorway.
   const layers=()=>palette.map(()=>new Path2D())
   function layer({road,water}){
+    if(road.lanes===2)return 7
     if(road.service||road.oneWay)return road.service?5:6
     return road.kind==='highway'?3:road.kind==='ramp'?4:water?2:road.kind==='avenue'?1:0
   }
@@ -298,7 +300,7 @@ export function countyMini(layout){
       for(const seg of nearby){
         const index=layer(seg)
         const over=Math.round((seg.a.y+seg.b.y)/10)>deck
-        add((over?above:below)[index],seg,(index===4||index===6)&&!over?arrows:null)
+        add((over?above:below)[index],seg,(index===4||index===6||index===7)&&!over?arrows:null)
       }
     }
     if(active!==patch?.roadId){
@@ -311,10 +313,10 @@ export function countyMini(layout){
     }
     ctx.lineJoin=ctx.lineCap='round'
     for(const [p,color] of areas){ctx.fillStyle=color;ctx.fill(p)}
-    for(const i of [5,6,0,1,2,3,4])stroke(ctx,below[i],i)
+    for(const i of [5,6,0,1,2,3,4,7])stroke(ctx,below[i],i)
     ctx.save()
     ctx.globalAlpha=.34
-    for(const i of [3,4])stroke(ctx,above[i],i)
+    for(const i of [3,4,7])stroke(ctx,above[i],i)
     ctx.restore()
     ctx.fillStyle='#cefff0'
     ctx.fill(arrows)

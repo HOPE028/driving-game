@@ -66,12 +66,13 @@ function laneGuidance(b,seg){
         const s=p.s-heading*lead
         if(s>=a.s&&s<end.s&&s>6&&s<road.length-6){
           directionArrow(b.paint,road,s,heading,10.6,true)
+          if(ramp.lanes===2)directionArrow(b.paint,road,s,heading,6.4,true)
         }
       }
     }
   }else if(road.kind==='ramp'){
     for(let s=Math.ceil((a.s-63)/101)*101+63;s<end.s&&s<road.length-35;s+=101){
-      directionArrow(b.paint,road,s,1,0,false)
+      for(const lane of road.laneOffsets)directionArrow(b.paint,road,s,1,lane,false)
     }
   }
 }
@@ -162,6 +163,36 @@ function forkPaving(b,{road,i},near){
   }
 }
 
+// Inset reflectors and precast joints stop at the actual parapet ends.
+// Generate them only in the near pass, using the existing metal and lamp batches.
+function reflectors(b,{a,b:end,type}){
+  const dx=end.x-a.x,dz=end.z-a.z,len=Math.hypot(dx,dz)
+  if(len<2)return
+  const nx=-dz/len,nz=dx/len,divider=type==='divider'
+  const width=divider?.31:.245,height=divider?.91:1.12
+  const count=Math.max(1,Math.round(len/8))
+  for(const sign of sides){
+    const at=(t,y,k=0)=>{
+      const d=sign*(width*(1-.48*y/height)+.007+k)
+      return [a.x+t*dx+nx*d,a.y+(end.y-a.y)*t+y,a.z+t*dz+nz*d]
+    }
+    b.metal.quad(at(0,.16),at(1,.16),at(1,.19),at(0,.19),0x526070)
+    b.metal.quad(at(0,height-.08),at(1,height-.08),at(1,height),at(0,height),0xcbd7dc)
+    for(let i=0;i<count;i++){
+      const t=i/count,u=t+.048/len
+      b.metal.quad(at(t,.01),at(u,.01),at(u,height),at(t,height),0x34424e)
+      if(i%2)continue
+      const v=(i+.5)/count
+      const plate=(batch,w,h,k,color)=>{
+        const l=v-w/len,r=v+w/len,y=height-.26
+        batch.quad(at(l,y-h,k),at(r,y-h,k),at(r,y+h,k),at(l,y+h,k),color)
+      }
+      plate(b.metal,.32,.103,.012,0x232832)
+      plate(b.lights,.215,.058,.026,divider?amber:0xfff1c9)
+    }
+  }
+}
+
 // Plate girders follow both edge normals on a curve. Keep the flanges
 // above six metres on a rising deck and clear of the lower traffic.
 function soffit(b,a,end,w){
@@ -238,7 +269,15 @@ export function paving(b,layout,seg,near){
     }
     return
   }
-  if(b.ultra&&(deck||slip))soffit(b,a,end,w)
+  if(b.ultra&&(deck||slip||water)){
+    soffit(b,a,end,w)
+    for(const rail of layout.pavement.barriers(seg))reflectors(b,rail)
+    if(mid.y>4)for(let s=Math.ceil(a.s/132)*132;s<end.s-.4;s+=132){
+      const joint=road.sample(s)
+      band(b.paint,joint,road.sample(s+.31),-w,w,.009,0x343c46)
+      band(b.paint,road.sample(s+.12),road.sample(s+.19),-w,w,.011,0x12191f)
+    }
+  }
   if(deck||slip)laneGuidance(b,seg)
   if(road.service||road.oneWay||kind==='street'&&w<5.15){
     if(road.oneWay)for(let s=Math.ceil((a.s-32)/83)*83+32;s<end.s&&s<road.length-12;s+=83){
@@ -267,7 +306,7 @@ export function paving(b,layout,seg,near){
     if(intersection(road,(start+stop)/2))continue
     const p=j?road.sample(start):a,q=j+1===steps?end:road.sample(stop)
     for(const side of sides){
-      const edge=side*(w-.45)
+      const edge=side*(w-(slip&&road.lanes===2?.8:.45))
       // Short white dashes mark a traversable edge. Suppress the slip's
       // own boundary until it has cleared the through lanes.
       const s=(start+stop)/2
@@ -284,10 +323,18 @@ export function paving(b,layout,seg,near){
       if(!slip)marking(p,q,side*(deck?.55:.13)-.07,side*(deck?.55:.13)+.07,amber)
     }
   }
-  if(w>7)for(let s=Math.floor(a.s/11)*11;s<end.s;s+=11){
+  if(w>7||slip&&road.lanes===2)for(let s=Math.floor(a.s/11)*11;s<end.s;s+=11){
     const start=Math.max(a.s,s),stop=Math.min(end.s,s+4)
     if(stop-start<.001||intersection(road,(start+stop)/2))continue
     const p=road.sample(start),q=road.sample(stop)
+    if(slip){
+      // The middle stripe starts on the highway lane divider and
+      // fans out over the taper with the two lanes of joining traffic.
+      const split=s=>-2.03*Math.max(0,1-Math.min(s,road.length-s)/22)**2
+      const left=split(start),right=split(stop)
+      b.paint.quad(xyz(p,left-.08,.026),xyz(p,left+.08,.026),xyz(q,right+.08,.026),xyz(q,right-.08,.026),white)
+      continue
+    }
     for(const side of sides)for(const lane of deck?[4.47,8.57]:[4.1]){
       marking(p,q,lane*side-.078,lane*side+.078,white)
     }

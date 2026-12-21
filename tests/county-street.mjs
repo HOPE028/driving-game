@@ -11,8 +11,8 @@ import assert from 'node:assert/strict'
 import {county} from '../gotham-county.js'
 
 const name=process.argv[2],wet=process.argv.includes('rain'),ultra=!process.argv.includes('standard')
-const custom=name?.startsWith('street=')
-assert.ok(custom||county.places.some(p=>p.name===name),'Expected a county destination or street=...')
+const custom=/^(street|ramp|node)=/.test(name)
+assert.ok(custom||county.places.some(p=>p.name===name),'Expected a county destination or street=..., ramp=..., node=...')
 const {chromium}=createRequire(import.meta.url)('playwright')
 const mac=process.platform==='darwin',temp=mac?'/private/tmp':tmpdir()
 const lock=resolve(temp,'velocity-chrome.lock'),owner='county-street '+process.pid+' '+crypto.randomUUID()
@@ -70,10 +70,14 @@ try{
       const {loadCounty}=await import('/gotham-world.js')
       const {closestStreet}=await import('/gotham-network.js')
       const site=landmarks.find(l=>l.name===name)
-      const manual=name.startsWith('street=')&&county.network.lines.find(r=>r.name===name.slice(7))
-      const origin=manual?manual.sample(manual.length*.6):county.places.find(p=>p.name===name).spawn
+      const [mode,ref,arm]=name.split(/[=/]/)
+      const junction=mode==='node'&&county.junctions.nodes[Number(ref)]?.approaches?.[Number(arm??0)]
+      const manual=mode==='street'?county.network.lines.find(r=>r.name===ref):
+        mode==='ramp'?county.network.ramps.find(r=>String(r.number)===ref):junction?.road
+      const at=junction?.s??(mode==='ramp'?manual?.length*Number(arm??.55):manual?.length*.6)
+      const origin=manual?manual.sample(at):county.places.find(p=>p.name===name).spawn
       const {road,p}=manual?{road:manual,p:origin}:closestStreet(county.network.streets,origin)
-      if(!county.county||county.locate(origin.x,origin.z,0).water||p.error>road.width+1)throw Error('Wrong map or street')
+      if(!county.county||county.locate(origin.x,origin.z,road.level).water||p.error>road.width+1)throw Error('Wrong map or street')
       const scene=new T.Scene(),root=new T.Group()
       scene.add(root)
       scene.background=new T.Color(0x10182c)
@@ -85,7 +89,12 @@ try{
       renderer.domElement.addEventListener('webglcontextlost',()=>console.error('Context lost'))
       const camera=new T.PerspectiveCamera(64,16/9,.18,3400)
       const car={...origin,groundY:0,wetness:wet?1:0,spec:{width:2,wheelbase:3},vx:0,vz:0,speed:0}
-      if(manual)origin.yaw=car.yaw=Math.atan2(-p.nz,p.nx)
+      if(manual){
+        const dir=junction?.dir??road.oneWay??1
+        origin.yaw=car.yaw=Math.atan2(-dir*p.nz,dir*p.nx)
+        origin.level=road.level
+        car.groundY=origin.y
+      }
       const build=await loadCounty(county,origin,true)
       const sky=new T.Group()
       sky.name='Sky'
@@ -94,7 +103,7 @@ try{
       city.setWet(wet,true)
       city.lighting.set(true,true,[.85,.65,-2])
       const chassis=new T.Group(),view={root:chassis}
-      const heading=road.oneWay??(manual||Math.cos(car.yaw)*p.nx-Math.sin(car.yaw)*p.nz>0?1:-1)
+      const heading=junction?.dir??road.oneWay??(manual||Math.cos(car.yaw)*p.nx-Math.sin(car.yaw)*p.nz>0?1:-1)
       const stats=[]
       window.sweep=async(seconds,begin,end,inspect)=>{
         const start=await new Promise(requestAnimationFrame)
@@ -103,15 +112,16 @@ try{
           const now=await new Promise(requestAnimationFrame)
           const t=Math.min(1,(now-start)/(seconds*1000))
           const at=road.sample(Math.max(0,Math.min(road.length,p.s+heading*(begin+(end-begin)*t))))
-          const shift=road.oneWay||road.service?0:heading*Math.min(2.5,road.width*.4)
+          const shift=road.laneOffsets?.[0]??(road.oneWay||road.service?0:heading*Math.min(2.5,road.width*.4))
           car.x=at.x+shift*at.nx;car.z=at.z+shift*at.nz
           car.yaw=Math.atan2(-heading*at.nz,heading*at.nx)
           chassis.rotation.y=car.yaw
-          chassis.position.set(car.x,0,car.z)
+          car.groundY=at.y
+          chassis.position.set(car.x,at.y,car.z)
           city.lighting.aim(chassis)
-          camera.position.set(car.x,inspect?2.1:1.52,car.z)
+          camera.position.set(car.x,at.y+(inspect?2.1:1.52),car.z)
           if(site&&inspect)camera.lookAt(site.x,Math.min(17,site.height*.27),site.z)
-          else camera.lookAt(car.x+heading*at.nz*34,3.5,car.z-heading*at.nx*34)
+          else camera.lookAt(car.x+heading*at.nz*34,at.y+3.5+heading*at.grade*34,car.z-heading*at.nx*34)
           city.update(now/1000,car.x,car.z,null,0,ultra,car)
           if(ultra)city.finish.update(.016,camera.position,'max',0,wet,null,0,renderer,view)
           renderer.render(scene,camera)
