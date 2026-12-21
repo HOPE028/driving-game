@@ -144,7 +144,7 @@ const drives=[
   tour('West River to the beach','west-bank','ferry','mariner','West Beach'),
   tour('Aparo to the docks','trigate','asylum','aparo-south','dixon-wharf','yards'),
   tour('Harbor and islands','adams','institution','sullivan','paris','yards'),
-  tour('Gotham after dark','mile','Amusement Wheel','Gotham Cathedral','Gotham Museum','botanical','asylum','Gotham University'),
+  tour('Gotham after dark','mile','Amusement Wheel','Amusement Mile Arcade','Gotham Cathedral','Gotham Museum','botanical','asylum','Gotham University'),
   tour('Under the towers','Heights Tower','Uptown Exchange','Wayne Tower','Diamond Tower','Gotham Plaza','Port Adams Station'),
   tour('Robinson Park to the beach','robinson','circus','essen','robins','carmine')
 ]

@@ -346,3 +346,33 @@ test('a wide car can enter Arkham and the foundry, with solid gateposts and furn
     }
   }
 })
+
+test('all twenty wheel cabins carry a single axle and clear the platform and ticket house roofs',()=>{
+  const site=landmarks.find(s=>s.kind==='wheel')
+  const b={wheel:observationWheel({value:0}),solid(){},caption(){},spill(){},halo(){}}
+  for(const name of ['metal','props','lights','city','walk','signs','posters'])b[name]=new Batch(name)
+  b.frame=streets(b)
+  landmark(b,site)
+  const {uv,pos}=b.wheel,pivots=new Set()
+  assert.equal(uv.length*3,pos.length*2)
+  for(let i=0;i<uv.length;i+=8){
+    const u=uv[i],y=uv[i+1]
+    for(let j=i+2;j<i+8;j+=2)assert.ok(uv[j]===u&&uv[j+1]===y)
+    if(u===0&&y===0)continue
+    pivots.add(u+','+y)
+    assert.ok(Math.abs(Math.hypot(u,y)-32)<1e-4)
+    for(let j=i*1.5;j<i*1.5+12;j+=3){
+      const dx=(pos[j]-site.x)*site.rx+(pos[j+2]-site.z)*site.rz-u
+      const dy=pos[j+1]-y
+      assert.ok(dy-32>2.06,'contact with loading deck')
+      // Sweep the bottom arc past both eaves, including between initial positions.
+      for(let k=-32;k<=32;k+=.5){
+        const r=Math.abs(Math.abs(k+dx)-24.19)
+        if(r>8.91)continue
+        const roof=4.93+3.86*Math.min(1,(8.91-r)/7.24)
+        assert.ok(dy-Math.sqrt(32**2-k*k)>roof,'contact with ticket roof')
+      }
+    }
+  }
+  assert.equal(pivots.size,20)
+})

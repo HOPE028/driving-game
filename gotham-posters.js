@@ -630,6 +630,66 @@ const prints={
       line([x,78,x,63],'#ffeab3',6)
       line([x,62,x,54],'#fffced',4)
     }
+  },
+  tickets({c,fill,label,line}){
+    fill('#670b30')
+    c.lineWidth=3
+    c.strokeStyle='#ffda8b'
+    c.strokeRect(14,14,484,228)
+    label('✦   SKY  WHEEL   ✦',256,41,25,'#ffc88a',405,'bold Georgia')
+    label('TICKETS',256,116,99,'#fff6c7',454,'bold Georgia')
+    line([48,174,464,174],'#ffca70',2)
+    label('ONE TURN   •   $5',256,206,24,'#ffd3b0',373)
+  },
+  midway({c,fill,label,line}){
+    fill('#241533')
+    for(let i=0;i<12;i++){
+      c.strokeStyle=i%2?'#ff3163':'#ffcb62'
+      c.lineWidth=i%2?7:3
+      c.beginPath()
+      c.moveTo(14,207-i*12)
+      c.quadraticCurveTo(256,89-i*12,498,207-i*12)
+      c.stroke()
+    }
+    c.fillStyle='#191936'
+    c.fillRect(18,84,476,121)
+    label('ARCADE',256,151,107,'#ff436c',446)
+    label('ARCADE',256,144,107,'#fff6be',446)
+    label('★    A M U S E M E N T    M I L E    ★',256,227,19,'#ffad6d',450)
+  },
+  games({c,fill,line,label,random}){
+    fill('#150c2a')
+    for(let i=0;i<92;i++){
+      c.fillStyle='#ffefab'
+      c.fillRect(random()*512,random()*256,2,2)
+    }
+    c.fillStyle='#ff6c6a'
+    c.beginPath()
+    c.arc(128,104,69,0,Math.PI*2)
+    c.fill()
+    for(let i=0;i<13;i++)line([38,105+i*6,213,105+i*6],'#431846',3)
+    line([0,74,21,120,117,142,201,82,255,125,255,256,0,256],'#371951',1,true)
+    line([0,256,120,139,141,139,250,256],'#0a0d23',1,true)
+    for(let j=0;j<6;j++)line([125,140+j*j*3,130,146+j*j*3],'#ffc265',5)
+    label('MIDNIGHT',128,49,40,'#ffffff',224)
+    label('TURBO',128,83,34,'#ffeb7b',222)
+    const inks=['#ffffbf','#8dffdb','#85dfff','#f996fb']
+    for(let i=0;i<4;i++)for(let j=0;j<5;j++){
+      const x=275+j*45,y=72+i*27
+      c.fillStyle=inks[i]
+      for(let a=0;a<5;a++)c.fillRect(x+a*6,y+Math.abs(a-2)*4,5,11)
+    }
+    label('STAR BEAT',383,33,34,'#7dfffa',226)
+    line([374,237,390,189,404,237,390,231],'#fc345e',1,true)
+    for(let j=0;j<5;j++)line([390,179-j*16,390,165-j*16],'#ffffff',2)
+    for(let y=0;y<256;y+=4)line([0,y,512,y],'#180b242e',1)
+  },
+  prizes({fill,label,line}){
+    fill('#221322')
+    label('G A M E S   ★   P R I Z E S   ★   O P E N   L A T E',256,65,41,'#ffe1a1',495)
+    line([18,17,494,17],'#f35b81',3)
+    line([18,112,494,112],'#f35b81',3)
+    label('T O K E N S',256,191,48,'#ff85ab',461)
   }
 }
 

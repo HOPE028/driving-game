@@ -8,85 +8,14 @@ import {parkland} from './gotham-parkland.js'
 import {heritage} from './gotham-heritage.js'
 import {narrows} from './gotham-narrows.js'
 import {manors} from './gotham-manor.js'
+import {mile} from './gotham-mile.js'
 import {bowery} from './gotham-bowery.js'
-import {Batch} from './scenery.js'
-import {landmarks,courtRadius} from './gotham-geography.js'
+export {observationWheel} from './gotham-mile.js'
+import {courtRadius} from './gotham-geography.js'
 import {tier} from './gotham-skyline.js'
 
 const gold=0xffcc78,frost=0xa0e8ff,slate=0x36455b,brass=0x997448,stone=0xb5aca1
 const sides=[-1,1],tau=2*Math.PI
-const hub=37,radius=32
-
-// The rim and all twenty cars use one draw. Cabins carry their axle in
-// UV space, so only the suspension point moves and the floor stays level.
-export function observationWheel(clock){
-  const {x,z,rx,rz}=landmarks.find(site=>site.kind==='wheel')
-  const batch=new Batch('Gotham · Amusement Mile',null,{
-    onBeforeCompile(shader){
-      shader.uniforms.fairTime=clock
-      shader.uniforms.fairAxis={value:[rx,rz]}
-      shader.uniforms.fairHub={value:[x,hub,z]}
-      shader.vertexShader=`
-        uniform float fairTime;
-        uniform vec2 fairAxis;
-        uniform vec3 fairHub;
-      `+shader.vertexShader.replace('#include <begin_vertex>',`
-        #include <begin_vertex>
-        vec3 spoke=position-fairHub;
-        vec2 pivot=dot(uv,uv)>1. ? uv : vec2(dot(spoke.xz,fairAxis),spoke.y);
-        float a=fairTime*.083;
-        float c=cos(a), s=sin(a);
-        vec2 delta=mat2(c,s,-s,c)*pivot-pivot;
-        transformed.xz+=fairAxis*delta.x;
-        transformed.y+=delta.y;
-      `)
-    }
-  })
-  batch.mat.userData.vertexMotion=true
-  return batch
-}
-
-function wheel(b,f){
-  const ring=(a,r,d)=>f.at(r*Math.cos(a),hub+r*Math.sin(a),d)
-  const rim=b.wheel,free=[0,0,0,0]
-  for(const side of sides){
-    const d=side*2.35
-    for(const x of [-13,13]){
-      const foot=x<0?-1:1
-      const ends=[[-.65,-.65],[.65,-.65],[.65,.65],[-.65,.65]]
-      const bottom=ends.map(([u,v])=>f.at(x+u,0,side*7+v))
-      const top=ends.map(([u,v])=>f.at(u,hub,d+v))
-      for(let i=0;i<4;i++){
-        const j=(i+1)%4
-        b.metal.quad(bottom[i],bottom[j],top[j],top[i],0xaac3cc,undefined,.56+.13*i)
-      }
-      b.lights.quad(f.at(x,0,side*7+side*.66),f.at(x+.18*foot,0,side*7+side*.66),
-        f.at(.18*foot,hub,d+side*.66),f.at(0,hub,d+side*.66),frost)
-    }
-    for(let i=0;i<80;i++){
-      const a=tau*i/80,c=tau*(i+1)/80
-      for(const [r,t,color] of [[radius,.44,i%8<4?0xff487f:gold],[radius-2,.25,frost]]){
-        rim.quad(ring(a,r,d),ring(c,r,d),ring(c,r-t,d),ring(a,r-t,d),color,free,1.54)
-      }
-      rim.quad(ring(a,radius,d),ring(a+.006,radius,d),ring(c+.006,radius-2,d),ring(c,radius-2,d),0x94aec6,free)
-      if(i%4===0)for(const step of [-.04,.04]){
-        rim.quad(ring(a+step,3,d),ring(a+step+.08,3,d),
-          ring(a+.004,radius-2,d),ring(a,radius-2,d),i%8?0xffad61:0x599cd5,free)
-      }
-    }
-  }
-  for(let i=0;i<20;i++){
-    const angle=tau*i/20,u=Math.cos(angle)*radius,v=Math.sin(angle)*radius
-    const cabin={quad(a,c,d,e,color,uv,gain){rim.quad(a,c,d,e,color,[u,v,u,v],gain)}}
-    f.box(u,hub+v,0,.36,.36,5.1,0x8191b4,cabin)
-    f.box(u,hub+v-1.12,0,2.4,1.8,2.83,0x203a5b,cabin)
-    f.box(u,hub+v-.95,0,2.45,.91,2.87,i%2?0xffda88:0x87eeff,cabin)
-    f.box(u,hub+v-2.02,0,2.58,.49,3.06,0xdc325a,cabin)
-  }
-  f.box(0,hub,0,3.3,3.3,6.6,slate,b.metal)
-  for(const side of sides)b.halo(f.at(0,hub,side*3.48),9,0xff5897,1.12)
-}
-
 // Stepped commercial crowns stay visible across the harbour. Near the
 // car, the same tiers acquire bronze fins, cornices and a proper lobby.
 function spire(b,f,u,y,d,width,h,ink){
@@ -234,7 +163,7 @@ function terminal(b,f,site){
   }
 }
 
-const venues={...manors,...narrows,...heritage,...parkland,...transit,...towers,...financial,...municipal,...theatre,...bowery}
+const venues={...mile,...manors,...narrows,...heritage,...parkland,...transit,...towers,...financial,...municipal,...theatre,...bowery}
 
 export function landmark(b,site){
   const build=venues[site.kind]
@@ -255,20 +184,16 @@ export function landmark(b,site){
   }
   const {x,z,rx,rz,width:w,depth:d,height:h,kind,approach}=site
   const f=b.frame(x,z,rx,rz),angle=Math.atan2(-rz,rx)
-  const base=kind==='wheel'?32:kind==='control'?w*.44:w
+  const base=kind==='control'?w*.44:w
   const depth=kind==='control'?d*.44:d
   // Only the continuous lower storeys can fully hide passing traffic.
   // Leave views past spires, stepped towers and the wheel's cabins open.
-  const solidHeight=kind==='wheel'?2:
-    kind==='works'?h*.22:h*.38
-  b.solid(x,z,base,depth,kind==='wheel'?3:h,angle,solidHeight)
-  if(kind==='wheel'){
-    f.box(0,1,0,32,2.12,d,slate)
-    wheel(b,f)
-  }else if(kind==='asylum'||kind==='prison'||kind==='estate')manor(b,f,site)
+  const solidHeight=kind==='works'?h*.22:h*.38
+  b.solid(x,z,base,depth,h,angle,solidHeight)
+  if(kind==='asylum'||kind==='prison'||kind==='estate')manor(b,f,site)
   else if(kind==='glass'||kind==='museum'||kind==='college')civic(b,f,site)
   else terminal(b,f,site)
-  const color=kind==='wheel'?0xff6482:kind==='glass'?0xabf8cb:gold
+  const color=kind==='glass'?0xabf8cb:gold
   // A continuous, open forecourt sets the approach apart from the road.
   f.strip(b.walk,0,0,w+7,d+7,-.024,stone)
   if(approach)f.strip(b.walk,0,-(d+approach)/2,18,approach,-.023,0x9aa7b7)
@@ -303,13 +228,6 @@ export function entrance(b,site,max){
   const {x,z,rx,rz,width:w,depth:d,height:h,kind}=site
   const f=b.frame(x,z,rx,rz),edge=-d/2
   if(kind==='control'||kind==='circus')return
-  if(kind==='wheel'){
-    b.caption(f,site,1.16,edge-.05,17)
-    for(const sign of sides)for(let j=0;j<7;j++){
-      f.box(sign*11,.14+j*.28,edge-2.6+j*.39,4.85,.29,.44,stone,b.relief)
-    }
-    return
-  }
   const tower=kind==='needle',glass=kind==='glass'||kind==='airport'
   const gothic=kind==='asylum'||kind==='estate'
   const stonework=kind==='college'||kind==='museum'

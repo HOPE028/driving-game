@@ -89,6 +89,7 @@ function plot(kind,name,u,v,width,depth,height,angle,approach=0,landing=0){
 }
 
 export const landmarks=[
+  plot('arcade','Amusement Mile Arcade',476.8541,200.4657,62,42,30,-2.657115,16),
   plot('foundry','Narrows Foundry',277.38,368.2438,78,53,62,0.27982,14),
   plot('cathedral','Gotham Cathedral',411.3222,252.927,63,103,117,2.02464,23),
   plot('stadium','Gotham Stadium',389.022,489.3484,184,126,47,-1.768192,37),
