@@ -6,7 +6,7 @@ import {streetProbe} from './monaco-reflections.js'
 import {createTunnelEcho} from './monaco-audio.js'
 import {inEastTunnel} from './gotham-expressway.js'
 
-// A camera-facing halo stays attached to its lamp even if the post falls.
+// Camera-facing halos share their fixture's position buffer and blackout.
 // Expand in view space so the same batch works in all rear-view cameras.
 export function lamps(b,max){
   b.bloom=new Batch('Gotham · lamp halos',null,{
@@ -40,7 +40,8 @@ export function lamps(b,max){
   ctx.scale(canvas.width/5120,canvas.height/4096)
   ctx.translate(2330,1840)
   ctx.globalCompositeOperation='lighter'
-  b.spill=([x,,z],r,rgb,gain)=>{
+  const pools=[]
+  function draw({x,z,r,rgb,gain}){
     const g=ctx.createRadialGradient(x,z,0,x,z,r)
     const color='#'+rgb.toString(16).padStart(6,'0')
     g.addColorStop(0,color)
@@ -51,8 +52,39 @@ export function lamps(b,max){
     ctx.fillStyle=g
     ctx.fillRect(x-r,z-r,r*2,r*2)
   }
+  b.spill=([x,,z],r,rgb,gain,fixture)=>{
+    const pool={x,z,r,rgb,gain,fixture,off:false}
+    pools.push(pool)
+    draw(pool)
+  }
   const map=new T.CanvasTexture(canvas)
   map.colorSpace=T.NoColorSpace
+  let last=0
+  b.updateLamps=()=>{
+    if(b.solids.broken.length===last)return
+    last=b.solids.broken.length
+    // Repaint the damaged footprints with their neighbours' overlapping
+    // pools intact. Repair at reset follows the same path.
+    let dirty=false
+    for(const p of pools){
+      if(!p.fixture||p.off===!!p.fixture.fallen)continue
+      p.off=!!p.fixture.fallen
+      const {x,z,r}=p
+      ctx.save()
+      ctx.beginPath()
+      ctx.rect(x-r,z-r,r*2,r*2)
+      ctx.clip()
+      ctx.globalCompositeOperation='source-over'
+      ctx.globalAlpha=1
+      ctx.fillStyle='#000'
+      ctx.fillRect(x-r,z-r,r*2,r*2)
+      ctx.globalCompositeOperation='lighter'
+      for(const q of pools)if(!q.fixture?.fallen&&Math.abs(q.x-x)<q.r+r&&Math.abs(q.z-z)<q.r+r)draw(q)
+      ctx.restore()
+      dirty=true
+    }
+    if(dirty)map.needsUpdate=true
+  }
   return map
 }
 
@@ -117,7 +149,7 @@ const masonry=`
   outgoingLight*=mix(1.,(.73*porous+.27)*(1.-.43*seam),notLamp);
 `
 
-// Bake the streetlamp pools once. The standard vehicle lighting pass
+// Bake the streetlamp pools between impacts. The standard vehicle lighting pass
 // then adds switchable headlights in car space before wet reflections.
 export function illumination(meshes,map,scans){
   const detail={}

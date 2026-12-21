@@ -224,10 +224,12 @@ function boulevard(b,frame,shadow,max){
     for(let i=0;i<n;i++){
       // Keep the path between the shrine gates clear on odd-length rows.
       const u=park&&rz&&2*i+1===n?13:length*((i+.5)/n-.5)
-      const fixture=p.fixture('lamp',u,.66,.18,.18,7.6,[b.props],()=>{
+      const fixture=p.fixture('lamp',u,.66,.18,.18,7.6,[b.props],joint=>{
         box(u,.31,.66,.26,.32,.26,0x454b52)
-        box(u,1.14,.66,.16,1.36,.16,0x545a62)
+        box(u,.58,.66,.16,.24,.16,0x545a62)
+        box(u,1.26,.66,.16,1.12,.16,0x545a62)
         box(u,4.67,.66,.14,5.72,.14,0x646971)
+        joint()
         box(u,7.54,-.36,.13,.13,2.16,steel)
         box(u,7.49,-1.44,.43,.22,1.03,steel)
         box(u,7.36,-1.44,.39,.05,.97,0xffedb3)
@@ -430,7 +432,7 @@ export function cityScenery(root,max,scene,ultra=false){
     city:cityAtlas(max),
     trees:new Batch('City · woodland',treesTexture(),{alphaTest:.34}),
     crowns:new Batch('City · street trees',foliage(),{alphaTest:.34}),detailed:max,
-    occluders:[],solids:new CityProps(),sidewalks:sidewalks(),lamps:[],tenants:ultra?tenantLight():null
+    occluders:[],solids:new CityProps(city.heightNear),sidewalks:sidewalks(),lamps:[],tenants:ultra?tenantLight():null
   }
   const frame=streets(b),shadow=cityShadows(max)
   const lights=cityRoads(b,frame)

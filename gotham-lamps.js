@@ -1,9 +1,9 @@
-// Swept poles, signal heads and cobra-head luminaires. The whole fixture
-// is still one breakable object, even where it crosses a tile boundary.
+// Swept poles and luminaires. Split the packed geometry at the first
+// bend to allow an impact to shear the arm off at the elbow.
 const iron=0x334154,steel=0x8995a0,bronze=0xb39468
 const angles=Array.from({length:9},(_,i)=>[Math.cos(i*Math.PI/4),Math.sin(i*Math.PI/4)])
 
-function pipe(batch,at,path){
+function pipe(batch,at,path,joint){
   // Build rings perpendicular to the centreline. Use a single highlight
   // along the galvanized side of the arm rather than flat box faces.
   let prior
@@ -15,18 +15,19 @@ function pipe(batch,at,path){
       batch.quad(prior[j],ring[j],ring[j+1],prior[j+1],steel,undefined,
         [.28,.41,.67,1.09,.79,.43,.33,.25][j])
     }
+    if(i===1)joint?.()
     prior=ring
   }
 }
 
-function arm(batch,at,h,length,r){
+function arm(batch,at,h,length,r,joint){
   const bend=Math.min(1.55,length*.55)
   pipe(batch,at,[[0,1.04,r*1.34],[0,h-bend,r],
     [.07*bend,h-.62*bend,r],[.28*bend,h-.31*bend,r*.94],
-    [.59*bend,h-.111*bend,r*.89],[bend,h-.04,r*.83],[length,h,r*.73]])
+    [.59*bend,h-.111*bend,r*.89],[bend,h-.04,r*.83],[length,h,r*.73]],joint)
 }
 
-function head(b,at,h,length,color){
+function head(b,at,h,length,color,fixture){
   const ring=(rise,w,l)=>angles.map(([x,z])=>at(length+l*x,h+rise,w*z))
   const crown=ring(.125,.105,.3),rim=ring(.02,.326,.76)
   const seam=ring(-.074,.29,.71),glass=ring(-.13,.23,.515)
@@ -41,18 +42,18 @@ function head(b,at,h,length,color){
   }
   const lamp=at(length,h-.23,0)
   b.halo(lamp,h>9?7.8:5.67,color,1.36)
-  b.spill(lamp,h>9?24:16,color,.94)
+  b.spill(lamp,h>9?24:16,color,.94,fixture)
 }
 
 export function streetlamp(b,p,u,cool){
   const at=(x,y,d)=>p.at(u+d,y,.87-x)
   const tint=cool?0xc4e7ff:0xffbf79
-  p.fixture('lamp',u,.87,.3,.3,7.94,[b.hardware,b.lights,b.bloom],()=>{
+  p.fixture('lamp',u,.87,.3,.3,7.94,[b.hardware,b.lights,b.bloom],(joint,fixture)=>{
     const batch=b.hardware
     pipe(batch,at,[[0,.14,.218],[0,.37,.215],[0,.48,.147],[0,1.13,.14],[0,1.27,.092]])
     p.box(u,1.07,.87,.29,.08,.29,bronze,batch)
-    arm(batch,at,7.68,3.22,.073)
-    head(b,at,7.68,3.22,tint)
+    arm(batch,at,7.68,3.22,.073,joint)
+    head(b,at,7.68,3.22,tint,fixture)
   })
 }
 
@@ -102,11 +103,11 @@ function signalHead(b,p,u,d,id){
   }
 }
 
-export function signalMast(b,p,u,d,id){
+export function signalMast(b,p,u,d,id,joint){
   const at=(x,y,z)=>p.at(u-x,y,d+z)
   p.box(u,.66,d,.34,1.16,.34,iron,b.hardware)
   p.box(u,1.12,d,.35,.094,.35,0xffbc47,b.hardware)
-  arm(b.hardware,at,6.59,u-1.33,.104)
+  arm(b.hardware,at,6.59,u-1.33,.104,joint)
   for(const lane of [2,6]){
     p.box(lane,6.42,d,.11,.31,.11,steel,b.hardware)
     signalHead(b,p,lane,d,id)

@@ -1,5 +1,6 @@
 import {changed} from './buffer-updates.js'
 import {branchClearance,releaseTree} from './tree-contact.js'
+import {advancePole,releasePole} from './pole-physics.js'
 
 // Each prop has a different anchor, centre of mass and stopping surface.
 // Values are in kg, metres and seconds. Yield speed is for a normal hit
@@ -27,7 +28,9 @@ function release(props,obj,car,speed,nx,nz,offset,lean){
   const tree=kind==='tree'
   const drag=post?4.6:tree?8.5:kind==='planter'?6.4:7.3
   const launch=speed*(kind==='lamp'?.92:kind==='signal'?.68:tree?.57:kind==='planter'?.72:.59)
-  const push=Math.min(launch*launch/(2*drag),post?5.7:tree?2.3:3.7,(post?.62:.92)*space)
+  // Released assemblies travel farther under their own momentum once
+  // clear of the mounting, so the shoe only needs the initial kick.
+  const push=Math.min(launch*launch/(2*drag),obj.jointed?3.4:post?5.7:tree?2.3:3.7,(post?.62:.92)*space)
   // A glancing strike sends a pole out past the near corner of the car.
   // A square strike has little lateral bias unless the head hits a wall.
   const skew=clamp(offset/(car.spec.width*.5)+lean,-1,1)
@@ -101,6 +104,7 @@ export function restoreFixture(obj){
   }
   obj.fallen=false
   obj.dent=null
+  obj.pole=null
   obj.slide=null
   obj.landing=null
   obj.split=0
@@ -204,7 +208,7 @@ export function strikeFixture(props,hit,car,closing){
   // Keep each cantilever and signal head clear of the ground. Simple
   // background trees without separate branches use a single envelope.
   if(kind==='tree'&&!obj.wood)limit=Math.min(limit,Math.atan2(.77,.29))
-  if(kind!=='tree')for(const {rest:v} of obj.pieces)for(let i=0;i<v.length;i+=3){
+  if(kind!=='tree'&&!obj.jointed)for(const {rest:v} of obj.pieces)for(let i=0;i<v.length;i+=3){
     const reach=(v[i]-x)*dx+(v[i+2]-z)*dz-foot
     if(reach>0&&v[i+1]>h*.5)limit=Math.min(limit,Math.atan2(v[i+1]-footHeight,reach))
   }
@@ -230,6 +234,7 @@ export function strikeFixture(props,hit,car,closing){
   }
   if(!obj.anchor&&!obj.dent)props.broken.push(obj)
   if(kind==='signal')knockOut(obj)
+  if(obj.jointed)obj.pole=releasePole(props,obj,speed,car)
   if(split)props.debris?.burst('wood',x,footHeight+split,z,dx,dz,speed)
   props.debris?.burst(kind,contactX,Math.min(h*.6,.8),contactZ,dx,dz,speed,false,obj.wood)
   return obj.wood?body.mass*clamp(size*size*h/6,.58,5.6)*(split?.91:1.28):body.mass
@@ -281,6 +286,10 @@ function tip(obj,dt,debris){
 export function advanceFixture(obj,dt,debris){
   const {omega:w,kind}=obj
   obj.age+=dt
+  if(obj.pole){
+    if(obj.pole.hinged)slideFoot(obj.slide,dt)
+    return advancePole(obj,dt,debris)
+  }
   const sliding=obj.slide&&slideFoot(obj.slide,dt)
   if(!obj.fallen||kind==='rail'){
     const target=obj.fallen?obj.fold:0

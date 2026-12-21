@@ -165,7 +165,7 @@ export function bindWeather(scene,meshes,surface,detailed=false) {
   const reflected=new THREE.Scene();
   reflected.background=new THREE.Color(0xb3bec8);
   const structures=[meshes.paddock,meshes.wheel,meshes.hills,meshes.city,meshes.quay,meshes.relief,meshes.pier,meshes.rampart,meshes.gallery,meshes.club,meshes.terrain,meshes.glass,meshes.timber,meshes.lights,meshes.masonry,meshes.rock,meshes.bloom].filter(Boolean);
-  for(const k of ['trees','crowns','props','metal','accent','signs','fence']) if(meshes[k])reflected.add(meshes[k].clone());
+  for(const k of ['trees','crowns','props','metal','accent','signs','fence','hardware','signals']) if(meshes[k])reflected.add(meshes[k].clone());
   for(const mesh of structures)reflected.add(mesh.clone());
   const removeCulling=cullScenery(reflected,reflected.children);
   const mirror=new THREE.PerspectiveCamera();

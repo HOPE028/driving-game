@@ -180,6 +180,13 @@ function fallenShadows(root,ground){
     for(let i=broken.length-1;i>=0&&count<capacity*6;i--){
       const obj=broken[i],{angle,kind,dx,dz,wood,slide,foot}=obj
       if(!obj.fallen||Math.abs(obj.x-cx)>85||Math.abs(obj.z-cz)>85)continue
+      if(obj.pole){
+        for(const {p,radius:r} of obj.pole.patches){
+          const high=Math.max(0,p.y-ground(p.x,p.z))
+          patch(p.x,p.z,r*1.64,r*1.64,1,0,.65/(1+high*high*6))
+        }
+        continue
+      }
       const x=obj.x+(slide?.x??0),z=obj.z+(slide?.z??0)
       const c=Math.cos(angle),s=Math.sin(angle)
       if(wood){

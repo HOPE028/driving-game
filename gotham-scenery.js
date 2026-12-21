@@ -52,7 +52,7 @@ function gothamScenery(root,max,scene,buildings,scans,photos){
     // Keep the underside of the bridge out of the wet road mirror.
     foundation:new Batch('Gotham · piers and shoreline'),
     lights:new Batch('Gotham · lamps'),
-    solids:new CityProps()
+    solids:new CityProps(gotham.heightNear)
   }
   b.frame=streets(b)
   const lightMap=lamps(b,max)
@@ -101,6 +101,7 @@ function gothamScenery(root,max,scene,buildings,scans,photos){
     update(time,x,z,traffic,fraction,enhanced,car){
       clock.value=time
       trees.update?.(time,x,z,!!car.wetness)
+      b.updateLamps()
       signals(time)
       trains?.(time)
       b.solids.debris.draw(b.solids,x,z)

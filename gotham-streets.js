@@ -26,8 +26,8 @@ function crossing(b,node,dx,dz,w,end){
   const [x,,v]=p.at(u,0,d)
   if(gotham.locate(x,v).height<.14)return
   const id=node.id*2+(dx?0:1)
-  p.fixture('signal',u,d,.31,.31,6.69,[b.props,b.city,b.hardware,b.signals],()=>{
-    signalMast(b,p,u,d,id)
+  p.fixture('signal',u,d,.31,.31,6.69,[b.props,b.city,b.hardware,b.signals],joint=>{
+    signalMast(b,p,u,d,id,joint)
     const sign=dx?node.i:node.j+8
     box(4,5.86,d,3.14,.79,.12,steel)
     wall(b.city,4,5.86,d-.074,3.09,.74,streetSign(sign),0xffffff,1.22)

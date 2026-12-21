@@ -3,6 +3,7 @@ import {advanceFixture,restoreFixture,strikeFixture} from './fixture-motion.js'
 
 const cell=x=>Math.floor(x/12)
 const key=(x,z)=>x+65536*z
+const armBit=0x8000
 
 function insert(grid,box){
   for(let i=cell(box.minX);i<=cell(box.maxX);i++)for(let j=cell(box.minZ);j<=cell(box.maxZ);j++){
@@ -16,7 +17,8 @@ function insert(grid,box){
 // Store exact footprints from the same pass that draws the shops. The
 // sidewalk, gap between buildings and paths across a park remain open.
 export class CityProps{
-  constructor(){
+  constructor(ground){
+    this.ground=ground
     this.grid=new Map()
     this.visit=0
     this.ranges=new Map()
@@ -51,20 +53,35 @@ export class CityProps{
     obj.pieces=[]
     const id=this.parts.push(obj)-1
     const starts=batches.map(b=>b.pos.length/3)
-    draw()
+    // A cantilever may tear away from its column. Keep the joint in the
+    // packed mesh even when the two sections share a corner and material.
+    let joint
+    draw(()=>{joint=batches.map(b=>b.pos.length/3)},obj)
+    obj.jointed=!!joint
     batches.forEach((b,i)=>{
       let ranges=this.ranges.get(b)
       if(!ranges)this.ranges.set(b,ranges=[])
-      ranges.push({id,first:starts[i],end:b.pos.length/3})
+      const end=b.pos.length/3
+      ranges.push({id,first:starts[i],end:joint?joint[i]:end})
+      if(joint)ranges.push({id:id|armBit,first:joint[i],end})
     })
     return obj
   }
   tag(){
     for(const [batch,ranges] of this.ranges){
       const ids=new Uint16Array(batch.pos.length/3)
-      for(const {id,first,end} of ranges)ids.fill(id,first,end)
+      let reach=0
+      for(const {id,first,end} of ranges){
+        ids.fill(id,first,end)
+        if(!(id&armBit))continue
+        const {x,z}=this.parts[id&~armBit]
+        for(let i=first*3;i<end*3;i+=3){
+          reach=Math.max(reach,(batch.pos[i]-x)**2+(batch.pos[i+2]-z)**2)
+        }
+      }
       batch.parts={name:'fixture',ids}
-      batch.mat.userData.motionMargin=16
+      // The far tip of a rotating arm can move beyond the shoe's range.
+      batch.mat.userData.motionMargin=16+Math.ceil(1.5*Math.sqrt(reach))
     }
     this.ranges.clear()
   }
@@ -72,11 +89,11 @@ export class CityProps{
   // share position buffers. Only struck objects need a saved rest pose.
   bind(meshes){
     const seen=new Set()
-    for(const [key,mesh] of Object.entries(meshes))mesh.traverse(({geometry:g})=>{
+    for(const [key,mesh] of Object.entries(meshes))mesh.traverse(({geometry:g,material})=>{
       const {position,fixture}=g.attributes
       if(!fixture)return
       g.deleteAttribute('fixture')
-      g.boundingSphere.radius+=16
+      g.boundingSphere.radius+=material.userData.motionMargin
       if(seen.has(position))return
       seen.add(position)
       const ids=fixture.array
@@ -84,8 +101,9 @@ export class CityProps{
         const first=i,id=ids[i++]
         while(i<ids.length&&ids[i]===id)i++
         if(id){
-          const fixture=this.parts[id]
+          const fixture=this.parts[id&~armBit]
           fixture.pieces.push({position,first,count:i-first,stump:key==='props'&&!!fixture.wood,
+            arm:!!(id&armBit),bulb:key==='lights'||key==='bloom',
             lens:key==='signals'?g.attributes.uv:null,
             display:key==='city'&&fixture.panel?g.attributes.uv:null})
         }
@@ -169,6 +187,16 @@ export class CityProps{
   }
   settle(obj){
     const {kind,slide,spec,dx,dz}=obj
+    if(obj.pole){
+      // Contact follows each landed part, including a separated head.
+      // Leave room to drive underneath a section still leaning on a wall.
+      for(const {p:{x,y,z},radius:r,height} of obj.pole.patches){
+        if(y-obj.pole.ground(x,z)>.74)continue
+        insert(this.rubble,{x,z,u:dx,v:dz,length:0,height,radius:r,
+          minX:x-r,maxX:x+r,minZ:z-r,maxZ:z+r})
+      }
+      return
+    }
     let x=obj.x+(slide?.x??0),z=obj.z+(slide?.z??0)
     // If the cabinet rocked back upright, keep colliding at the new
     // location. Preserve the original anchor for a fresh drive.

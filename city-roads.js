@@ -69,9 +69,11 @@ function crossing(b,p,node,axis,exit){
   // Japanese horizontal heads face inbound drivers from the far curb.
   // Each approach has its own pole at the left corner of the crossing.
   const pole=(exit?.halfWidth??city.halfWidth)+1
-  p.fixture('signal',-pole,pole,.28,.28,6.3,[b.props,b.signals,b.city],()=>{
-    box(-pole,3.15,pole,.19,6.3,.19,steel)
-    box(-pole,.7,pole,.28,1.4,.28,0x585c5a)
+  p.fixture('signal',-pole,pole,.28,.28,6.3,[b.props,b.signals,b.city],joint=>{
+    box(-pole,3.85,pole,.19,4.9,.19,steel)
+    box(-pole,.425,pole,.28,.55,.28,0x585c5a)
+    box(-pole,1.05,pole,.28,.7,.28,0x585c5a)
+    joint()
     box(-(pole+4.2)/2,5.91,pole,pole-4,.13,.13,steel)
     box(-4.25,5.63,pole,.11,.56,.12,steel)
     box(-4.25,5.34,pole,1.68,.65,.33,0xced2cd)

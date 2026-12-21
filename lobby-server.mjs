@@ -47,7 +47,7 @@ export const allowed = new Set([
     'city-layout','city-traffic','city-tour','city-world','city-vehicles','city-fleet-detail','vehicle-shell','city-scenery','city-art','city-roads','city-hud',
     'gotham-layout','gotham-buildings','gotham-expressway','gotham-art','gotham-scenery','gotham-streets',
     'gotham-architecture','gotham-bay','gotham-bay-art','gotham-signs','gotham-chart','gotham-parks','gotham-harbor','gotham-lamps','gotham-pylons','gotham-highway','gotham-light','gotham-rail','city-deck',
-    'city-starts','city-menu','city-optics','city-daylight','city-routes','city-route-art','city-country','city-port','city-wheels','impact-physics','city-props','fixture-motion','city-debris',
+    'city-starts','city-menu','city-optics','city-daylight','city-routes','city-route-art','city-country','city-port','city-wheels','impact-physics','city-props','fixture-motion','pole-physics','city-debris',
     'city-guide','city-waypoint','city-junctions','city-rejoin','city-audio','city-horn','city-rain',
     'city-sidewalks','city-people','city-trees','tree-contact',
     'night-lighting','headlights','street-lights',
