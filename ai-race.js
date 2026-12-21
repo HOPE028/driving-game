@@ -43,7 +43,7 @@ export class AIRace{
     this.original.replaceWith(body)
     document.body.classList.add('ai-racing')
     el('aiPosition').hidden=el('rivals').hidden=el('duel').hidden=false
-    el('result').hidden=el('rematch').hidden=true
+    el('result').hidden=el('rematch').hidden=el('rematchCrashRule').hidden=true
     const laps=game.trial.raceLaps
     write(el('resultLaps'),laps+(laps===1?' lap':' laps')+' · '+difficulty)
     this.standings()
@@ -56,6 +56,7 @@ export class AIRace{
     for(const bot of this.field.bots)bot.marker.remove()
     el('rivals').tBodies[0].replaceWith(this.original)
     el('aiPosition').hidden=el('rivals').hidden=el('duel').hidden=el('raceAgain').hidden=true
+    el('rematchCrashRule').hidden=true
     document.body.classList.remove('ai-racing','ai-results')
   }
 
@@ -122,6 +123,13 @@ export class AIRace{
     document.body.classList.add('ai-results')
     el('rivals').hidden=true
     el('result').hidden=el('raceAgain').hidden=false
+    // Later finishers redraw the standings. Keep the driver's choice for
+    // the next grid even if another car crosses the line while editing.
+    if(el('rematchCrashRule').hidden){
+      el('rematchCrashSimulator').value=local.car.parts?'on':'off'
+      el('rematchCrashValue').hidden=true
+      el('rematchCrashSimulator').hidden=el('rematchCrashRule').hidden=false
+    }
     const suffix=local.place===2?'nd':local.place===3?'rd':'th'
     let title=local.place+suffix+' place'
     if(local.invalid)title='Race invalid'

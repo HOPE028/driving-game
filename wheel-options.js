@@ -10,6 +10,7 @@ export const groups = {
     ['steeringAssist', 'Countersteer assist'],
     ['drivingLine', 'Suggested driving line'],
     ['damageEnabled', 'Vehicle damage', null, 'Turning off repairs the car.'],
+    ['crashSimulator', 'Crash simulator', null, 'Impacts damage individual parts. Use Pause to repair nearby.'],
   ],
   Timing: [
     ['ghost', 'Personal best ghost', null, 'Show your best lap in time trials.'],
@@ -57,12 +58,22 @@ export function validSetting(change) {
   return typeof value === 'string' && Object.hasOwn(spec, value)
 }
 
-export function drivingSettings(pause, prefs, phone) {
+export function drivingSettings(pause, prefs, phone, game) {
   const values = {}
   for (const name of options.keys()) {
     if (name === 'lock' || name === 'dead') values[name] = phone[name]
     else if (name === 'phoneFeel') values[name] = prefs.phoneFeel && phone.feel !== false
     else values[name] = isVolume(name) ? prefs.volumes[name] : prefs[name]
   }
-  return { pause, values, arrows: phone.arrows === true }
+  // Send the active race rule without overwriting the solo preference.
+  const locked = []
+  if (game?.duel) {
+    values.crashSimulator = !!game.raceCrash
+    locked.push('crashSimulator')
+    if (game.multiplayer || game.raceCrash) {
+      values.damageEnabled = true
+      locked.push('damageEnabled')
+    }
+  }
+  return { pause, values, locked, arrows: phone.arrows === true }
 }

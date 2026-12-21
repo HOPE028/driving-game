@@ -15,6 +15,14 @@ export class PhoneMenu {
   }
   receive([name, value]) {
     const { game, want } = this, garage = game.garage
+    if (name === 'rematchCrash') {
+      if (game.canSetRematch) game.rematchCrash(value)
+      return
+    }
+    if (name === 'repair') {
+      if (game.paused && game.pauseId === value) game.repair()
+      return
+    }
     if (name === 'setting') {
       if (game.paused && game.pauseId === value[0]) {
         game.setting(value[1], value[2])
@@ -27,7 +35,7 @@ export class PhoneMenu {
     if (!garage && !game.loading) return
     if (game.lobby) {
       // Garage previews and delayed garage commands never change a live room.
-      if (['lobbyCar', 'lobbyTrack', 'laps', 'contact', 'race', 'leave'].includes(name)) {
+      if (['lobbyCar', 'lobbyTrack', 'laps', 'contact', 'crashSimulator', 'race', 'leave'].includes(name)) {
         game.lobbyAction(name, value)
         // Reply even if the computer rejected a change during a countdown.
         this.told = null
@@ -37,6 +45,7 @@ export class PhoneMenu {
     else if (name === 'difficulty') game.rules({ aiDifficulty: value })
     else if (name === 'laps') game.rules({ aiLaps: value })
     else if (name === 'contact') game.rules({ aiContact: value })
+    else if (name === 'crashSimulator') game.rules({ aiCrashSimulator: value })
     else if (name === 'lookCar' || name === 'lookTrack') {
       if (garage && !this.busy) game.look(name === 'lookCar' ? 'car' : 'track', value)
     } else if (name === 'go') want.go = { kind: value[0], car: value[1], city: value[2] }

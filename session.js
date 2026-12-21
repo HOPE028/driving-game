@@ -3,7 +3,7 @@
 import { LapRecords } from './lap-records.js'
 import { Pace } from './pace.js'
 import { padRadius } from './drift-layout.js'
-import { CrashDamage } from './crash-damage.js'
+import { CrashDamage, damageStage } from './crash-damage.js'
 import { hull, raceRecovery, settle, syncGround, tripBarrier } from './impact-physics.js'
 
 export const defaultLaps=3, maxLaps=99
@@ -231,7 +231,7 @@ export class TimeTrial {
     }
   }
   setCrashSimulator(enabled){
-    enabled=!!enabled&&this.damageEnabled&&!this.duel
+    enabled=!!enabled&&this.damageEnabled
     if(enabled===!!this.car.parts)return
     this.car.damage=0
     this.car.parts=enabled?new CrashDamage():null
@@ -285,7 +285,6 @@ export class TimeTrial {
     if(duel&&!validLaps(raceLaps))
       throw new RangeError('Choose a race length of 1 to 99 laps.')
     this.duel=duel
-    if(duel)this.setCrashSimulator(false)
     this.multiplayer=duel&&multiplayer
     this.vehicleContacts=null
     this.raceLaps=duel?raceLaps:Infinity
@@ -341,6 +340,9 @@ export class TimeTrial {
   // Signed seconds to handoff on the simulation clock. Null once timed.
   get countdown(){return this.approachTicks===null?null:countdownSeconds-this.approachTicks*stepSize}
   get raceFinished(){return this.lap>this.raceLaps}
+  get canRepairRace(){
+    return this.duel&&this.running&&!this.raceFinished&&damageStage(this.car.parts?.worst)>=2
+  }
   get raceElapsed(){return (this.completedTicks+this.ticks)*stepSize}
   get raceDistance(){
     if(this.raceFinished)return this.raceLaps*this.track.length
@@ -349,8 +351,7 @@ export class TimeTrial {
   get raceInvalid(){return this.duel&&(this.hadInvalidLap||this.invalid)}
   get invalidReason(){
     if(!this.invalid)return null
-    const reason=this.worldInvalidReason
-    return reason==='Recovery'||reason==='Test impact'?reason:'Wrong way'
+    return this.worldInvalidReason==='Recovery'?'Recovery':'Wrong way'
   }
   get wrongWayLimit(){return this.multiplayer?multiplayerWrongWayMetres:wrongWayMetres}
   record(){
@@ -377,19 +378,6 @@ export class TimeTrial {
     suspension.sample(this.track,car,this.road,dt)
     car.kerbLoad=suspension.kerbLoad
     car.surfaceGrip=suspension.grip
-  }
-  // Apply the same local damage and feedback as a real strike, without
-  // changing momentum. Keep experiments out of personal and world records.
-  testImpact(x,z){
-    const {parts,spec}=this.car
-    if(!parts||parts.disabled||this.duel||this.countdown>0)return false
-    if(!this.drift&&!this.touring&&this.approachTicks===null){
-      this.invalid=true
-      this.worldInvalidReason='Test impact'
-    }
-    const along=x?spec.wheelbase:spec.length
-    return this.impact(x*spec.width/2,z*along/2,50/3.6,'concrete',0,
-      {nx:x,nz:x?0:z,wall:false,slide:0})
   }
   impact(localX,localZ,speed,material,slide,contact){
     // Other solid objects can report an impact directly. The car and

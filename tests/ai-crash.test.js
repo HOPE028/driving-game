@@ -5,6 +5,7 @@ import {CARS} from '../cars.js'
 import {layoutFor} from '../layout.js'
 import {Vehicle} from '../physics.js'
 import {TimeTrial,stepSize} from '../session.js'
+import {contactOverlap} from '../vehicle-contact.js'
 
 const spec=CARS.find(c=>c.id==='r35')
 
@@ -16,6 +17,63 @@ function position(trial,distance,yaw=0,speed=0){
   trial.road=track.locate(car.x,car.z)
   trial.distance=distance
 }
+
+test('the AI grid shares the simulator rule independently of vehicle contact',()=>{
+  for(const contact of [false,true]){
+    const player=new TimeTrial(new Vehicle(spec),layoutFor('monza'),null,null,1)
+    player.setCrashSimulator(true)
+    player.running=true
+    const field=new AIField(player,'normal',contact)
+    const {car,trial}=field.bots[0]
+    assert.ok(field.entries.every(driver=>driver.car.parts))
+    assert.equal(new Set(field.entries.map(driver=>driver.car.parts)).size,7)
+    assert.deepEqual(field.rivals(),field.bots.map(bot=>bot.car))
+    trial.impact(0,-spec.length/2,14,'concrete',0,{wall:true,nx:0,nz:-1})
+    const warning=car.parts.engine
+    assert.ok(warning>.25&&warning<.65)
+    for(let i=0;i<3/stepSize;i++)field.step({})
+    assert.equal(car.parts.engine,warning)
+    assert.equal(player.car.parts.worst,0)
+    player.reset(true,1)
+    player.setCrashSimulator(false)
+    const next=new AIField(player,'normal',contact)
+    assert.ok(next.entries.every(driver=>!driver.car.parts&&!driver.car.damage))
+  }
+})
+
+test('a disabled bot loses time, repairs clear of traffic and rejoins after the player finishes',()=>{
+  const player=new TimeTrial(new Vehicle(spec),layoutFor('monza'),null,null,1)
+  player.setCrashSimulator(true)
+  const field=new AIField(player,'normal',true)
+  player.lap++
+  const [bot,partner]=field.bots,{trial,car}=bot
+  for(const other of field.bots)if(other!==bot)other.release=Infinity
+  bot.passing=partner
+  partner.passing=bot
+  position(trial,120)
+  // Occupy the usual recovery spot on the right edge of the straight.
+  position(partner.trial,110)
+  partner.car.x=partner.trial.road.halfWidth-2.5
+  partner.trial.road=player.track.locate(partner.car.x,partner.car.z)
+  assert.ok(!field.rivals(bot).includes(player.car))
+  for(let i=0;i<2;i++)trial.impact(0,-spec.length/2,26,'concrete',0,{wall:true,nx:0,nz:-1})
+  for(let i=0;i<2/stepSize;i++)field.step()
+  assert.equal(bot.passing,null)
+  assert.equal(partner.passing,null)
+  assert.ok(car.parts.disabled)
+  assert.equal(trial.raceDistance,120)
+  field.step()
+  assert.equal(car.parts.worst,0)
+  assert.equal(car.damage,0)
+  assert.equal(trial.raceDistance,110)
+  assert.ok(!contactOverlap(car,partner.car))
+  assert.equal(trial.raceElapsed,2+stepSize)
+  assert.equal(player.raceElapsed,0)
+  assert.equal(trial.lap,1)
+  for(let i=0;i<3/stepSize;i++)field.step()
+  assert.ok(car.forwardSpeed>5&&trial.raceDistance>120)
+  assert.ok(!trial.raceInvalid)
+})
 
 test('a bot can roll back onto its wheels against a barrier even with contact and damage off',()=>{
   const player=new TimeTrial(new Vehicle(spec),layoutFor('tsukuba'),null,null,1)

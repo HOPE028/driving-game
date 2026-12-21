@@ -71,6 +71,9 @@ const picks = {
   paint: paintedCar, lobbyCar: paintedCar,
   lobbyTrack: pair => Array.isArray(pair) && pair.length === 2 && !!trackInfo(pair[0]) && typeof pair[1] === 'boolean',
   rain: on => typeof on === 'boolean', contact: on => typeof on === 'boolean',
+  crashSimulator: on => typeof on === 'boolean',
+  rematchCrash: on => typeof on === 'boolean',
+  repair: pause => Number.isSafeInteger(pause) && pause > 0,
   laps: n => Number.isInteger(n) && n >= 1 && n <= 99,
   difficulty: name => difficulties.includes(name),
   // Starting names the car on the phone, so it can never be another one.

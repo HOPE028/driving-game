@@ -47,6 +47,8 @@ export class DrivingSettings {
       const edit = [this.settings.pause, name, value]
       if (value === before || !validSetting(edit)) return
       this.settings.values[name] = value
+      if (name === 'crashSimulator' && value) this.settings.values.damageEnabled = true
+      if (name === 'damageEnabled' && !value) this.settings.values.crashSimulator = false
       this.render()
       this.send('setting', edit)
     }
@@ -71,10 +73,13 @@ export class DrivingSettings {
     this.rows = new Map()
     this.list.replaceChildren()
     for (const [name, title, spec, help] of groups[group]) {
+      if (name === 'crashSimulator' && this.settings.values[name] === undefined) continue
       const row = document.createElement('div')
       row.dataset.setting = name
       const rotation = name === 'lock' || name === 'dead'
       const hint = this.online && name === 'damageEnabled' ? 'Always on in multiplayer.'
+        : this.settings.locked?.includes(name) ? name === 'damageEnabled' ? 'Required by Crash simulator.'
+          : this.online ? 'Chosen by the host.' : 'Chosen in AI race setup.'
         : rotation && this.settings.arrows ? 'Enable rotation in the menu to adjust.' : help
       row.innerHTML = `<span>${title}${hint ? '<small>' + hint + '</small>' : ''}</span>`
       if (!spec) {
@@ -102,7 +107,7 @@ export class DrivingSettings {
       const forced = this.online && name === 'damageEnabled'
       const value = forced || values[name]
       const valid = validSetting([pause, name, value])
-      for (const b of buttons) b.disabled = forced || !valid
+      for (const b of buttons) b.disabled = forced || !valid || !!this.settings.locked?.includes(name)
       if (!valid) continue
       if (!spec) {
         buttons[0].setAttribute('aria-checked', String(value))

@@ -139,6 +139,8 @@ export class Driving {
     this.car.wetness=options.rain?1:0
     this.duel=!!options.duel
     this.multiplayer=this.duel&&!options.aiRace
+    // Keep the grid rule for the whole round, including camera and assist edits.
+    this.raceCrash=this.duel&&options.crashSimulator===true
     if(this.duel||warmup||track.id==='drift'||this.trial.touring)this.trial.reset(this.duel,options.raceLaps,this.multiplayer)
     else this.trial.startFlyingLap()
     this.view.reset();tires.reset();this.fire.reset()
@@ -159,14 +161,16 @@ export class Driving {
     this.pose=new RenderPose(this.car,this.ride)
     this.accumulator=0
   }
-  recover(){
-    if(!this.recovery?.recover(this.trial))return false
+  recover(rivals=[]){
+    if(!this.recovery?.recover(this.trial,rivals))return false
     this.view.reset()
     this.world.tires.reset()
     this.world.track.streets?.spray?.clear()
     this.world.rear.invalidate()
     this.fire.reset()
+    const fraction=this.accumulator
     this.resetPose()
+    if(this.duel)this.accumulator=fraction
     this.sound.startEngine(this.car,this.cockpit)
     return true
   }
@@ -187,15 +191,15 @@ export class Driving {
     rear.invalidate()
   }
   configure(options,starting=false){
-    // Online drivers always share the original damage rules, including
-    // barrier damage in no-contact rooms and after camera changes.
-    const enabled=this.multiplayer||options.damageEnabled!==false
+    // Basic wall damage stays on in multiplayer even without car contact.
+    const simulator=this.duel?this.raceCrash:options.crashSimulator
+    const enabled=this.multiplayer||this.raceCrash||options.damageEnabled!==false
     const previous=this.car.parts,restore=this.trial.damageEnabled&&!enabled
     if(this.trial.damageEnabled!==enabled){
       this.trial.setDamageEnabled(enabled)
       for(const bot of this.field?.bots??[])bot.trial.setDamageEnabled(enabled)
     }
-    this.trial.setCrashSimulator(options.crashSimulator)
+    this.trial.setCrashSimulator(simulator)
     if(previous!==this.car.parts||restore){
       this.view.repair()
       if(previous)this.world.tires.reset()

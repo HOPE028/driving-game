@@ -37,7 +37,9 @@ const arrows = ['Previous', 'Next'].map((name, i) => `<button class="pArrow" dat
 const choices = (name, options) => `<div class="pChoice" data-choice="${name}">${options.map(([value, label]) => `<button data-set="${value}">${label}</button>`).join('')}</div>`
 const stepper = '<div class="pLaps"><button data-laps="-1" aria-label="Fewer laps">−</button><b data-p="laps"></b><button data-laps="1" aria-label="More laps">+</button></div>'
 const weather = choices('rain', [['false', art.sun + 'Clear'], ['true', art.rain + 'Rain']])
-const contact = choices('contact', [['false', 'Off'], ['true', 'On']])
+const onOff = [['false', 'Off'], ['true', 'On']]
+const contact = choices('contact', onOff)
+const simulator = choices('crashSimulator', onOff)
 const editIcon = icon('<path d="M4 16 16 4l4 4L8 20l-5 1zm13-13 1-1a2 2 0 0 1 3 0l1 1a2 2 0 0 1 0 3l-1 1z"/>')
 
 export class WheelMenu {
@@ -94,6 +96,7 @@ export class WheelMenu {
           <div class="pRivals" data-ai>
             <span>Rivals</span>${choices('difficulty', difficulties.map(name => [name, capital(name)]))}
             <span>Laps</span>${stepper}<span>Contact</span>${contact}
+            <span class="pCrashLabel">Crash simulator</span>${simulator}
           </div>
         </section>
         <section data-page="lobby" class="pLobby" aria-label="Lobby">
@@ -101,7 +104,12 @@ export class WheelMenu {
           <div class="pRoom">
             <div class="pCode"><span>Lobby code</span><strong data-p="room"></strong></div>
             <ol class="pDrivers"></ol>
-            <dl><dt>Track</dt><dd><b data-p="roomTrack"></b></dd><dt>Laps</dt><dd>${stepper}</dd><dt>Contact</dt><dd>${contact}<b data-p="contact"></b></dd></dl>
+            <dl>
+              <dt>Track</dt><dd><b data-p="roomTrack"></b></dd>
+              <dt>Laps</dt><dd>${stepper}</dd>
+              <dt>Contact</dt><dd>${contact}<b data-p="contact"></b></dd>
+              <dt class="pCrashLabel">Crash simulator</dt><dd>${simulator}<b data-p="crashSimulator"></b></dd>
+            </dl>
           </div>
         </section>
         <footer class="pDetail" hidden>
@@ -342,8 +350,10 @@ export class WheelMenu {
       const { choice } = button.parentNode.dataset
       const value = choice === 'difficulty' || choice === 'mapDetail' ? set : set === 'true'
       if (choice === 'rain' || choice === 'mapDetail') this.menu[choice] = value
-      else if (this.room) this.room.contact = value
-      else this.menu.ai[choice === 'difficulty' ? 0 : 2] = value
+      else if (this.room) {
+        if (!this.room.host || !this.room.edit) return
+        this.room[choice] = value
+      } else this.menu.ai[choice === 'difficulty' ? 0 : choice === 'contact' ? 2 : 3] = value
       this.pick(choice, value)
     } else if (laps) {
       const now = this.room ? this.room.laps : this.menu.ai[1], next = Math.min(99, Math.max(1, now + Number(laps)))
@@ -497,9 +507,13 @@ export class WheelMenu {
       parts.map.replaceChildren(...fixed ? [] : [this.map(info.id).svg.cloneNode(true)])
     }
 
-    const [difficulty, aiLaps, aiContact] = menu?.ai ?? ['normal', 3, false]
+    const [difficulty, aiLaps, aiContact, aiCrashSimulator] = menu?.ai ?? ['normal', 3, false]
     parts.detail.hidden = step !== 'mode' || !menu?.mapDetail
-    const now = { rain: draft?.rain ?? menu?.rain, mapDetail: menu?.mapDetail, difficulty, contact: room ? room.contact : aiContact }
+    const now = { rain: draft?.rain ?? menu?.rain, mapDetail: menu?.mapDetail, difficulty, contact: room ? room.contact : aiContact,
+      crashSimulator: room ? room.crashSimulator : aiCrashSimulator }
+    // Older computers omit this rule. A null lobby value means the guest
+    // is still waiting for the host's settings.
+    for (const node of root.querySelectorAll('.pCrashLabel, .pCrashLabel + *')) node.hidden = now.crashSimulator === undefined
     if (setup) Object.assign(now, { cityTime: this.city.night, cityWeather: this.city.rain, cityTraffic: this.city.traffic })
     for (const group of this.groups) for (const b of group.children) b.setAttribute('aria-pressed', b.dataset.set === String(now[group.dataset.choice]))
     this.say('laps', String((room ? room.laps : aiLaps) ?? '–'))
@@ -524,8 +538,10 @@ export class WheelMenu {
     parts.code.hidden = !room.code
     this.say('room', room.code.replace(/(...)/, '$1 '))
     this.say('roomTrack', room.track ? trackInfo(room.track)?.name + (room.rain === null ? '' : room.rain ? ', rain' : ', clear') : 'Chosen by host')
-    this.say('contact', room.edit ? '' : room.contact === null ? 'Chosen by host' : room.contact ? 'On' : 'Off')
-    parts.room.classList.toggle('guest', !room.edit)
+    const edit = room.host && room.edit
+    for (const rule of ['contact', 'crashSimulator'])
+      this.say(rule, edit ? '' : room[rule] == null ? 'Chosen by host' : room[rule] ? 'On' : 'Off')
+    parts.room.classList.toggle('guest', !edit)
     const rows = [0, 1, 2].map(i => {
       const driver = room.drivers[i], row = document.createElement('li')
       if (!driver) { row.className = 'empty'; row.textContent = 'Open seat'; return row }

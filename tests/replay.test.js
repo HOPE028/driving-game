@@ -214,7 +214,7 @@ test('opening a replay hides broken parts and restores the same damage before th
   trial.setCrashSimulator(true)
   advance(trial,24)
   const clip=trial.recording()
-  trial.testImpact(1,0)
+  trial.impact(car.spec.width/2,0,14,'concrete',0,{wall:true,nx:1,nz:0})
   const before=car.parts.tires[0]
   assert.ok(before>0)
   const lighting=[]

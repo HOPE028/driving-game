@@ -40,15 +40,18 @@ Press **R** to recover in solo modes. During AI and multiplayer races an overtur
 
 ### Crash simulator
 
-Turn on **Crash simulator** in the garage, then choose **Drive**, **Drift** or **City Driving**. You can also change it from **Driving settings → Assists**. The browser remembers the switch. Turning off Vehicle damage also turns off the simulator. AI races and multiplayer keep their usual damage rules.
+- **Drive, Drift and City Driving** share a switch under **Driving settings → Assists**. Turning off Vehicle damage turns off the simulator too.
+- **AI race** has a separate switch in race setup and on the results screen. The browser remembers it for the next race. All seven drivers use the same rule.
+- **Multiplayer** starts with the simulator off. The host can change it in the lobby or before a rematch. Everyone sees the setting, and it stays fixed for the race.
 
-For a quick experiment, choose **Drift** and open **Test hit**. Each button applies the damage from a 50 km/h impact without moving the car. Only another impact worsens damage. On a fresh car, press **Front** once for an engine warning, again for limp mode, and a third time to seize the engine. Try **Left** for a broken mirror or press **RL** three times to blow the rear left tire.
+The car diagram shows where a hit landed. Amber starts at 25% damage, red at 65% and a dashed border marks a failed part. Only another impact makes damage worse. A struggling engine can stay in limp mode indefinitely. A seized engine or failed drivetrain stops the car.
 
-- The diagram shows each part. The bars show remaining health for the worst part in each row. Amber starts at 25% damage, red at 65%, and a dashed outline marks a failed part.
-- Nose hits damage cooling. Rear impacts damage the drivetrain and can also reach a rear or mid-mounted engine. Listen for misfires and look for steam that turns to dark smoke. The engine can stay in limp mode indefinitely. A seized engine or failed drivetrain stops the car.
-- A damaged tire sags and makes a rhythmic thump as you drive. A blowout makes a sharp pop and puts a red X on the diagram. The bare rim can throw sparks on pavement. Adjust these sounds with the **Tires & road** volume control.
-- Damaged sides and tires pull the car off line. You can keep driving on two flat tires, with less grip and a lower top speed.
-- **Reset car** or **R** repairs the car and places it at rest roughly 10 m back, checking for nearby traffic in the city. A reset ends the current drift chain and keeps the best score and donut count. A test hit or nearby reset invalidates the active timed lap. **Pause → Restart run** starts over.
+A damaged tire sags and makes a rhythmic thump as you drive. A blowout makes a sharp pop and the bare rim can throw sparks on pavement. Adjust these sounds with **Tires & road**. Two flat tires still leave the car drivable, with less grip and a lower top speed.
+
+When damage is critical, click **R** on the diagram or press **R** to repair at a clear spot roughly 10 m back. A broken mirror alone won’t trigger the prompt.
+
+- In solo modes the keyboard shortcut also works before critical damage. A repair invalidates the active timed lap or ends the current drift chain. **Pause → Restart run** starts over.
+- In AI races and multiplayer you can repair only at critical damage after the start. The clock keeps running and completed laps stand. AI drivers wait two seconds before attempting a repair. If there’s no space, try again once traffic clears.
 
 ### Night mode and headlights
 
@@ -204,7 +207,7 @@ To switch the apps off, open **Driving settings → Display** and turn off **In-
 
 **Cornering.** On your first lap, start braking near the 100 m board and ease into the tightening first turn. To try a drift, enter Turn 1 at about 80–85 km/h, hold D and pull Space as you turn in. Release Space as the car starts to follow the bend. Hold D and feed in power to sustain the slide. Ease off the gas to tighten the line or tap A to catch too much rotation. Sustained tire slip dissipates kinetic energy and heats the tires. ABS applies to the service brake. It cannot release the handbrake. Switch ABS and traction control independently in Driving settings. Amber assist labels show intervention. F and R report front and rear tire temperatures in °C. DMG shows accumulated impact damage.
 
-**Vehicle damage.** In **Driving settings → Assists**, turn **Vehicle damage** off to repair the car immediately in time trials, Drift and AI races. The setting also applies to AI drivers. It clears dents and paint wear and restores power and grip. The browser saves your choice on this device. Turning it back on starts clean. Walls, car contact rules, impact sounds and camera movement still work. Multiplayer always has damage on, even for barrier hits in a no-contact race. Joining or leaving a room keeps your offline preference.
+**Vehicle damage.** In **Driving settings → Assists**, turn **Vehicle damage** off to repair dents and paint wear and restore power and grip. Walls, car contact rules, impact sounds and camera movement still work. The setting applies to solo driving and the entire AI field. Multiplayer and AI races with Crash simulator enabled require vehicle damage. Switching the simulator off in multiplayer keeps basic damage on, including barrier hits in no-contact rooms. Race rules leave your saved solo preference intact.
 
 **Solo personal laps.** Complete a full circuit and cross the line going forward. Grass, sand, wall contact and spins all count. Driving 3 m back along the course disqualifies the current lap, whether you use reverse or turn around. A brief rollback is fine. The next lap starts at the line. With Crash simulator off, R restarts the run and clears damage and skid marks while keeping saved times.
 
@@ -283,7 +286,7 @@ Distance, fog and the selected drawing resolution still affect how cars appear. 
 
 Add each new car ID to `exterior` in [body-damage.js](body-damage.js) with the audited suffixes of its `Body_` meshes. Unknown rigs retain mechanical damage, with no vertex edits. Include bumpers, attached lamps, painted panels and exhaust surrounds. Split out any cabin lining, wheels, hubs, steering, glass, mirrors or unrelated parts that share a material. Use direct children of the model with identity transforms, separate geometry and tightly packed float XYZ positions in metres. Keep the paint material named `Paint` for scuffs. Use a subdivided bumper or plate where the mesh would otherwise span a crease in one triangle.
 
-Check both ends and doors against the actual overhangs and bumper height. Set the car’s entry in `cabin` to the measured half-width of its door lining in metres plus a small clearance. The default strike height is 40% of vehicle height. For trucks, check ride height, wheel arches and bed separately. Tune the strike height or travel limit for the rig if necessary. Verify exhaust alignment, cockpit clearance and full repairs in each camera. Run `node --test tests/damage-fleet.mjs` with Node 24 to check all rigs without a renderer. Then inspect the result on track. The [crash simulator check](tests/crash-mode.mjs) exercises targeted hits, immobilization and both resets. The [damage settings check](tests/damage-settings.mjs) takes a fresh Playwright page at the garage and works with a touch viewport in landscape.
+Check both ends and doors against the actual overhangs and bumper height. Set the car’s entry in `cabin` to the measured half-width of its door lining in metres plus a small clearance. The default strike height is 40% of vehicle height. For trucks, check ride height, wheel arches and bed separately. Tune the strike height or travel limit for the rig if necessary. Verify exhaust alignment, cockpit clearance and full repairs in each camera. Run `node --test tests/damage-fleet.mjs` with Node 24 to check all rigs without a renderer. Then inspect the result on track. The [solo and multiplayer checks](tests/crash-mode.mjs) and the [AI race check](tests/ai-crash-mode.mjs) exercise the diagram, repairs and race rules with simulated impacts in Playwright. The [damage settings check](tests/damage-settings.mjs) takes a fresh Playwright page at the garage and works with a touch viewport in landscape.
 
 ## Rebuild and test
 

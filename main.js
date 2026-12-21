@@ -61,6 +61,7 @@ if(!Number.isInteger(prefs.car)||!CARS[prefs.car])prefs.car=CARS.indexOf(garageC
 if(!trackInfo(prefs.track))prefs.track='monaco'
 prefs.damageEnabled=prefs.damageEnabled!==false
 prefs.crashSimulator=prefs.damageEnabled&&prefs.crashSimulator===true
+prefs.aiCrashSimulator=prefs.aiCrashSimulator===true
 prefs.drivingLine=prefs.drivingLine===true
 prefs.night=prefs.night===true
 if(!['on','off'].includes(prefs.headlights))prefs.headlights='auto'
@@ -95,12 +96,7 @@ const hardware=new Hardware(el('hardware'),(...args)=>{if(!phone.owned)action(..
 const viewer=replayControls(exitReplay)
 let cityMenu
 const driveSettings=()=>world.track.tour?citySettings(prefs):prefs
-const crash=crashHud((x,z)=>{
-  if(mode==='drive'&&!menu.open&&game.trial.testImpact(x,z)){
-    notify('')
-    nextHud=0
-  }
-})
+const crash=crashHud()
 let pendingView
 function phoneView(view){
   if((mode!=='garage'&&mode!=='loading')||phoneMenu.game.lobby)return
@@ -147,7 +143,8 @@ const phoneMenu=new PhoneMenu({
   },
   get pauseId(){return pauseId},
   setting(name,value){
-    if(race.active&&name==='damageEnabled')return
+    if(name==='damageEnabled'&&(race.active||game.raceCrash))return
+    if(name==='crashSimulator'&&game.duel)return
     // The protocol has already checked the setting, value and pause.
     // Use the same controls as a desktop edit, including their side effects.
     if(name==='lock'||name==='dead'||name==='phoneFeel'){
@@ -182,12 +179,14 @@ const phoneMenu=new PhoneMenu({
       city:citySetup(prefs.cityDrive,prefs),
       rain:prefs.rain,paints:CARS.map(spec=>prefs.paints[spec.id]??0),
       ai:[el('aiDifficulty').querySelector(`[value="${prefs.aiDifficulty}"]`)?prefs.aiDifficulty:'normal',
-        validLaps(prefs.aiLaps)?prefs.aiLaps:defaultLaps,prefs.aiContact===true],
+        validLaps(prefs.aiLaps)?prefs.aiLaps:defaultLaps,prefs.aiContact===true,prefs.aiCrashSimulator],
       error:el('loadError').hidden?'':el('loadError').textContent,
       mapError:!el('loadError').hidden&&el('loadError').dataset.source==='map',
       lobby:mode==='garage'?race?.net.state??null:null,
       online:+!!(race?.active&&!race.leaveReason),
-      settings:this.paused?drivingSettings(pauseId,prefs,phone):undefined,
+      settings:this.paused?drivingSettings(pauseId,prefs,phone,game):undefined,
+      repair:mode==='drive'&&!finished&&!el('repairCar').hidden&&!!game.car.parts,
+      rematchCrash:this.canSetRematch?el('rematchCrashSimulator').value==='on':undefined,
       result:finished?[el('resultTitle').textContent,+!!(ai||!el('rematch').hidden)]:null
     }
   },
@@ -239,12 +238,23 @@ const phoneMenu=new PhoneMenu({
     else if(name==='lobbyTrack')net.lobby.setTrack(...value)
     else if(name==='laps')net.chooseLaps(value)
     else if(name==='contact')net.chooseContact(value)
+    else if(name==='crashSimulator')net.chooseCrashSimulator(value)
     else if(name==='race'&&!net.submit.hidden)net.submit.click()
     else if(name==='leave'){net.close();closeAll()}
   },
   resume(){if(mode==='drive'&&menu.open){closeAll();syncAudio();audioGesture()}},
   restart(){if(mode==='drive'&&!race.active)restart()},
+  repair(){if(mode==='drive'&&game.recovery&&!el('repairCar').hidden)action('reset')},
   exit(){if(mode==='drive')garage();else if(mode==='replay')exitReplay()},
+  get canSetRematch(){
+    return !el('rematchCrashRule').hidden&&!!(ai?.finish||race?.active&&race.net.lobby.canEditRematch)
+  },
+  rematchCrash(enabled){
+    if(!this.canSetRematch)return
+    const select=el('rematchCrashSimulator')
+    select.value=enabled?'on':'off'
+    select.dispatchEvent(new Event('change'))
+  },
   again(){
     if(ai?.finish)restart()
     else if(race.active&&!el('rematch').hidden)el('rematch').click()
@@ -375,12 +385,15 @@ function setupMixer(){
   readLevels()
 }
 function syncDamageSettings(){
-  const online=!!race?.active||!!race?.net.visible
-  el('damageEnabled').disabled=online
-  el('damageEnabled').checked=online||prefs.damageEnabled
-  el('crashSwitch').setAttribute('aria-checked',prefs.crashSimulator)
-  el('crashSimulator').disabled=online||mode==='drive'&&game.duel
-  el('crashSimulator').checked=!el('crashSimulator').disabled&&prefs.crashSimulator
+  const lobby=race?.net.visible,round=mode==='drive'&&game.duel
+  const forced=!!(lobby||race?.active||round&&game.raceCrash)
+  el('damageEnabled').disabled=forced
+  el('damageEnabled').checked=forced||prefs.damageEnabled
+  el('crashSimulator').disabled=!!(round||lobby)
+  el('crashSimulator').checked=round?game.raceCrash:lobby?!!race.net.state?.crashSimulator:prefs.crashSimulator
+  label('crashHelp',lobby||race?.active?'The host chooses this rule in the lobby or before a rematch.':
+    round?'Choose this rule in AI race setup or before racing again.':
+    'Impacts damage individual parts. Red means critical damage. Press R to repair nearby.')
 }
 function setConditions(rain,night){
   prefs.rain=rain
@@ -428,6 +441,7 @@ function applySettings(){
   if(mode==='drive'){
     game.configure({...driveSettings(),ghost:prefs.ghost&&!game.duel})
     crash.configure(game.car)
+    crash.update(game.trial)
     records.laps.check(game.trial)
     if(game.trial.drift)driftTip()
   }
@@ -710,14 +724,14 @@ function syncDrivingLine(){
   drivingLine?.dispose()
   drivingLine=enabled ? new DrivingLine(game) : null
 }
-function start(duelRain,raceLaps,difficulty){
+function start(duelRain,raceLaps,difficulty,roomCrash=false){
   const fromGarage=mode==='garage'||mode==='loading'
   closeAll()
   renderer.toneMapping=T.NoToneMapping
   records.laps.reset()
-  game.start(typeof duelRain==='boolean'?{...prefs,duel:true,aiRace:!!difficulty,raceLaps,rain:duelRain,ghost:false}:driveSettings())
+  game.start(typeof duelRain==='boolean'?{...prefs,duel:true,aiRace:!!difficulty,raceLaps,rain:duelRain,ghost:false,
+    crashSimulator:difficulty?prefs.aiCrashSimulator:roomCrash}:driveSettings())
   if(difficulty)ai=new AIRace(game,difficulty,prefs.aiContact===true)
-  crash.close()
   crash.configure(game.car)
   hudPanel.classList.toggle('practice',!!game.trial.drift)
   hudPanel.classList.toggle('touring',game.trial.touring)
@@ -740,13 +754,16 @@ function start(duelRain,raceLaps,difficulty){
   return game
 }
 function resetCar(){
-  if(!game.recovery)return restart()
-  if(!game.recover()){
+  if(!game.recovery||ai?.finish)return restart()
+  if(game.duel&&!game.trial.canRepairRace)return
+  const rivals=race.active?race.recoveryRivals():ai?.field.rivals()
+  if(!game.recover(rivals)){
     notify(game.trial.countdown>0?'Wait for GO':'No room nearby · Try again')
     return
   }
-  closeAll()
-  crash.close()
+  if(race.active)race.recovered()
+  if(menu.open)closeAll()
+  crash.update(game.trial)
   carplayPanel.show(false)
   nextHud=nextTelemetry=0
   syncAudio()
@@ -847,6 +864,7 @@ function openPanel(id,condition){
     difficulty.value=prefs.aiDifficulty
     if(!difficulty.value)difficulty.value='normal'
     el('aiContact').value=prefs.aiContact===true?'on':'off'
+    el('aiCrashSimulator').value=prefs.aiCrashSimulator?'on':'off'
   }
   records.panel(id)
   if(id==='times')showTimes(condition??(mode==='garage'?'all':game.car.wetness?'wet':'dry'))
@@ -855,8 +873,9 @@ function openPanel(id,condition){
     const pause=el('pausePanel')
     pause.querySelector('h2').textContent=online?'Race menu':'Paused'
     const reset=pause.querySelector('[data-action="reset"]')
-    reset.hidden=online
-    reset.disabled=!!game.recovery&&game.trial.countdown>0
+    reset.hidden=online||!!game.recovery
+    const restart=pause.querySelector('[data-action="restart"]')
+    restart.hidden=online||!game.recovery
     el('pauseGarage').hidden=online
     el('changeDistrict').hidden=!game.trial.touring
     el('liveRace').hidden=el('leaveRace').hidden=!online
@@ -908,7 +927,7 @@ function back(){
 function action(name,event){
   if(wheelCard.start.open||mode==='loading')return
   if(mode==='replay')return viewer.action(name)
-  if(race.active&&name==='reset'){
+  if(race.active&&name==='reset'&&(!game.recovery||race.finish||race.leaveReason)){
     if(!menu.open&&!race.finish&&!race.leaveReason)notify('Multiplayer · Use the race menu to return to the lobby')
     return
   }
@@ -1249,10 +1268,12 @@ function inputs(){
   }
   for(const b of all('[data-condition]'))b.onclick=()=>showTimes(b.dataset.condition)
   for(const b of all('[data-action]'))b.onclick=()=>action(b.dataset.action)
-  el('crashSwitch').onclick=()=>{
-    el('crashSimulator').checked=!prefs.crashSimulator
-    el('crashSimulator').onchange()
-  }
+  el('repairCar').onclick=()=>action('reset')
+  el('rematchCrashSimulator').addEventListener('change',event=>{
+    if(!ai?.finish)return
+    prefs.aiCrashSimulator=event.target.value==='on'
+    save()
+  })
   el('raceMenu').onclick=()=>action('pause')
   el('leaveRace').onclick=()=>action('garage')
   cameraControls.lookButton.onpointerdown=e=>{
@@ -1306,6 +1327,7 @@ function inputs(){
     prefs.aiDifficulty=el('aiDifficulty').value
     prefs.aiLaps=el('aiLaps').valueAsNumber
     prefs.aiContact=el('aiContact').value==='on'
+    prefs.aiCrashSimulator=el('aiCrashSimulator').value==='on'
     save()
     closeAll()
     action('ai')
@@ -1362,7 +1384,7 @@ function inputs(){
       if(panel==='settings'&&/^Key[AD]$/.test(e.code)&&!e.target.closest?.('select'))held.add(e.code)
       return
     }
-    if(e.target.matches?.('[data-full],#driftAdvice button,#crashHud button,.driveOptions button,#weather,#weatherPicker button')){
+    if(e.target.matches?.('[data-full],#driftAdvice button,#crashHud button,#weather,#weatherPicker button')){
       if(e.code==='Enter'||e.code==='Space'){
         if(e.repeat)e.preventDefault()
         return

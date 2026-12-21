@@ -5,6 +5,7 @@ import { CARS, garageCars } from '../cars.js'
 import { PhoneMenu } from '../phone-menu.js'
 import { paths, WheelMenu } from '../wheel-menu.js'
 import { menuAction } from '../wheel-protocol.js'
+import { drivingSettings } from '../wheel-options.js'
 import { drawDash } from '../wheel-dash.js'
 import { cityCourse } from '../tracks.js'
 
@@ -14,7 +15,7 @@ function garage(extra = {}) {
   const log = [], waiting = []
   const game = {
     garage: true, loading: false, lobby: false, now: { car: 'r35', track: 'tsukuba', rain: false },
-    describe() { return { ...this.now, paints: CARS.map(() => 0), ai: ['normal', 3, false], error: '', lobby: null, online: 0, result: null } },
+    describe() { return { ...this.now, paints: CARS.map(() => 0), ai: ['normal', 3, false, false], error: '', lobby: null, online: 0, result: null } },
     setCar(id) {
       log.push('load ' + id)
       this.garage = false; this.loading = true
@@ -47,27 +48,66 @@ test('phone settings accept only supported controls and values for the active pa
   const edits = []
   const { game, pick } = garage({ garage: false, paused: true, pauseId: 2, setting: (...args) => edits.push(args) })
   for (const value of [null, [], [2, 'lock'], [0, 'dead', 5], [2, 'dead', 6], [2, 'lock', 61],
-    [2, 'tc', 1], [2, 'dramaticMode', 'on'], [2, 'mapDetail', 'max'], [2, 'shiftUp', 'KeyA'], [2, '__proto__', true],
+    [2, 'tc', 1], [2, 'crashSimulator', 1], [2, 'dramaticMode', 'on'], [2, 'mapDetail', 'max'], [2, 'shiftUp', 'KeyA'], [2, '__proto__', true],
     [2, 'camera', 'toString'], [2, 'master', 101], [2, 'engine', NaN]]) {
     assert.equal(menuAction({ do: 'setting', value }), null)
   }
   pick('setting', [1, 'dead', 1])
   pick('setting', [2, 'dead', 5])
   pick('setting', [2, 'tc', false])
+  pick('setting', [2, 'crashSimulator', true])
   pick('setting', [2, 'dramaticMode', false])
   game.paused = false
   pick('setting', [2, 'lock', 90])
   pick('setting', [2, 'dramaticMode', true])
-  assert.deepEqual(edits, [['dead', 5], ['tc', false], ['dramaticMode', false]])
+  assert.deepEqual(edits, [['dead', 5], ['tc', false], ['crashSimulator', true], ['dramaticMode', false]])
+})
+
+test('phone Assists follow the active race rule without changing solo preferences', () => {
+  const prefs = { volumes: {}, damageEnabled: false, crashSimulator: false }
+  for (const multiplayer of [true, false]) for (const raceCrash of [true, false]) {
+    const { values, locked } = drivingSettings(2, prefs, {}, { duel: true, raceCrash, multiplayer })
+    assert.equal(values.crashSimulator, raceCrash)
+    assert.equal(values.damageEnabled, multiplayer || raceCrash)
+    assert.ok(locked.includes('crashSimulator'))
+    assert.equal(locked.includes('damageEnabled'), multiplayer || raceCrash)
+  }
+  const solo = drivingSettings(3, prefs, {}, { duel: false })
+  assert.deepEqual(solo.locked, [])
+  assert.equal(solo.values.damageEnabled, false)
+  assert.equal(solo.values.crashSimulator, false)
+})
+
+test('only an editable results screen accepts the next crash rule from the phone', () => {
+  const { game, log, pick } = garage({ garage: false, rematchCrash: value => log.push(value) })
+  assert.equal(menuAction({ do: 'rematchCrash', value: 'on' }), null)
+  pick('rematchCrash', true)
+  game.canSetRematch = true
+  pick('rematchCrash', false)
+  game.canSetRematch = false
+  pick('rematchCrash', true)
+  assert.deepEqual(log, [false])
+})
+
+test('phone repair is scoped to the current pause and separate from restart', () => {
+  const { game, log, pick } = garage({ garage: false, paused: true, pauseId: 3,
+    repair: () => log.push('repair'), restart: () => log.push('restart') })
+  for (const id of [null, true, '3', 0, -2, 3.5]) assert.equal(menuAction({ do: 'repair', value: id }), null)
+  pick('repair', 2)
+  pick('repair', 3)
+  pick('restart')
+  game.paused = false
+  pick('repair', 3)
+  assert.deepEqual(log, ['repair', 'restart'])
 })
 
 test('the menu accepts only known choices', () => {
   for (const [name, value] of [['car', 'r35'], ['track', 'monaco'], ['mapDetail', 'max'], ['mapDetail', 'performance'], ['paint', ['f1', 6]], ['rain', true], ['laps', 99], ['difficulty', 'pro'],
-    ['lobbyCar', ['f1', 6]], ['lobbyTrack', ['monza', true]],
+    ['lobbyCar', ['f1', 6]], ['lobbyTrack', ['monza', true]], ['crashSimulator', true], ['crashSimulator', false],
     ['go', ['drift', 's13']], ['join', ['012345', 'r35']], ['create', 'r35'], ['resume']])
     assert.deepEqual(menuAction({ do: name, value }), [name, value])
   for (const [name, value] of [['car', 'toString'], ['track', 'drift2'], ['mapDetail', 'other'], ['mapDetail', 1], ['paint', ['f1', 7]], ['paint', ['f1', '0']], ['rain', 1], ['laps', 0], ['laps', 2.5], ['laps', 100],
-    ['lobbyCar', ['f1', 7]], ['lobbyCar', ['other', 0]], ['lobbyCar', ['f1', 0, 1]], ['lobbyTrack', ['monza', 'true']], ['lobbyTrack', ['city', false]], ['lobbyTrack', ['drift', true]],
+    ['lobbyCar', ['f1', 7]], ['lobbyCar', ['other', 0]], ['lobbyCar', ['f1', 0, 1]], ['lobbyTrack', ['monza', 'true']], ['lobbyTrack', ['city', false]], ['lobbyTrack', ['drift', true]], ['crashSimulator', 'off'],
     ['difficulty', 'x'], ['go', 'solo'], ['go', ['solo', 'x']], ['join', ['12345', 'r35']], ['create', null], ['constructor', 1], ['__proto__', 1], [{}, 1], [undefined, 1]])
     assert.equal(menuAction({ do: name, value }), null, String(name))
 })
@@ -143,6 +183,28 @@ function wheelMenu(send) {
     step: 'mode', kind: 'solo', look: {}, browsed: {}, code: '012345', confirm: { hidden: true }, render() {}, live: true, send,
   })
 }
+
+test('the phone edits Crash simulator independently of contact in AI setup and as lobby host', () => {
+  const { game, log, pick } = garage(), wheel = wheelMenu(pick)
+  wheel.tick = () => {}
+  const button = { dataset: { set: 'true' }, matches: () => false, hasAttribute: () => false,
+    parentNode: { dataset: { choice: 'crashSimulator' } } }
+  const press = () => wheel.click({ target: { closest: () => button } })
+  wheel.parts = {}
+  wheel.receive(game.describe())
+  press()
+  assert.deepEqual(wheel.menu.ai.slice(2), [false, true])
+  game.lobby = true
+  const lobby = { edit: 1, host: 1, contact: false, crashSimulator: false, drivers: [] }
+  wheel.receive({ ...game.describe(), lobby })
+  press()
+  assert.ok(lobby.crashSimulator && !lobby.contact)
+  for (const [host, edit] of [[0, 1], [1, 0]]) {
+    wheel.receive({ ...game.describe(), lobby: { ...lobby, host, edit } })
+    press()
+  }
+  assert.deepEqual(log, [{ aiCrashSimulator: true }, ['crashSimulator', true]])
+})
 
 test('lobby previews stay on the wheel until Apply, even when the roster updates', () => {
   const { game, log, pick } = garage({ lobby: true }), wheel = wheelMenu(pick)

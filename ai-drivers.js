@@ -2,6 +2,7 @@ import {Vehicle} from './physics.js'
 import {tireGrip} from './stage-surfaces.js'
 import {TimeTrial,stepSize} from './session.js'
 import {resolveContact,applyContactDamage} from './vehicle-contact.js'
+import {CrashRecovery} from './crash-recovery.js'
 
 const clamp=(x,min=0,max=1)=>Math.max(min,Math.min(max,x))
 const mix=(x,y,f)=>x+(y-x)*f
@@ -112,8 +113,10 @@ class Driver{
     car.wetness=player.car.wetness
     const trial=this.trial=new TimeTrial(car,player.track,null,null,player.raceLaps)
     trial.setDamageEnabled(player.damageEnabled)
+    trial.setCrashSimulator(!!player.car.parts)
     grid(trial,seat)
     trial.running=true
+    this.repairAt=0
     this.input={throttle:0,steer:0,brake:0,analogSteer:true}
     this.plan=speedPlan(route,car,skill,corner,brake)
     this.finish=null
@@ -127,6 +130,10 @@ class Driver{
   // the tires can't steer the car or hold a lane for another driver.
   get tumbling(){
     return this.car.overturned||!!this.car.body&&this.car.suspension.airborne
+  }
+  cancelPass(){
+    const partner=this.passing
+    if(partner)partner.passing=this.passing=null
   }
 
   // Reserve opposite sides through a bend. A third driver queues until
@@ -145,7 +152,7 @@ class Driver{
       // Give players and tumbling cars room without relying on them to
       // cooperate in a pass. Move over earlier at high closing speeds.
       // On loose ground the car takes longer to settle in the next lane.
-      const obstacle=other.me||other.tumbling
+      const obstacle=other.me||other.tumbling||other.repairAt
       const preview=obstacle&&road.soil ? 1.5*Math.max(0,speed-other.car.speed) : 0
       if(other!==this.passing&&(gap< -12||gap>Math.max(40,speed*2)+preview))continue
       const pace=other.car.vx*r.nz-other.car.vz*r.nx
@@ -223,7 +230,7 @@ class Driver{
       const bend=Math.max(Math.abs(here.curve),Math.abs(a.curve),Math.abs(ahead.curve))
       canPass=bend*speed*speed<4*route.surfaceGrip
     }
-    this.traffic(entries,margin,time,canPass)
+    this.traffic(entries,margin,time,canPass&&!this.repairAt)
     const shift=(speed>40?1.65:3.1)*this.interval*stepSize
     this.target=clamp(this.target,prior-shift,prior+shift)
     const dx=car.x-mix(a.x,b.x,f)-a.nx*this.target
@@ -248,6 +255,7 @@ class Driver{
     const heat=clamp((Math.max(car.frontTemp,car.rearTemp)-93)/50)
     const reserve=1-(pro ? .16 : .18)*heat-.06*skill.error*(1+Math.sin(phase*.61))
     target=Math.min(this.pace,target*reserve)
+    if(this.repairAt)target=Math.min(target,5)
     // Leave some of the tire budget for steering. On a fast sweeper,
     // continuing to accelerate at full lock can carry the car into runoff.
     const demand=clamp((Math.abs(input.steer)-.36)*2)*clamp((speed-18)/12)
@@ -277,6 +285,27 @@ export class AIField{
     if(contact)this.pairs=this.entries.flatMap((a,i)=>this.entries.slice(i+1).map(b=>({a,b,nextHit:0})))
     this.ticks=0
   }
+  rivals(driver=this.local){
+    return this.entries.filter(other=>other!==driver&&!other.trial.raceFinished).map(other=>other.car)
+  }
+  repair(bot){
+    // Slow down before requesting the same nearby recovery as the
+    // player. While the road is occupied the race clock keeps running.
+    if(!bot.repairAt){
+      bot.cancelPass()
+      bot.repairAt=this.ticks+2/stepSize
+    }
+    if(this.ticks<bot.repairAt||bot.car.suspension.airborne)return
+    bot.recovery??=new CrashRecovery(bot.trial)
+    if(!bot.recovery.recover(bot.trial,this.rivals(bot))){
+      bot.repairAt=this.ticks+.25/stepSize
+      return
+    }
+    bot.repairAt=0
+    bot.repairedAt=this.ticks
+    bot.target=bot.trial.road.lateral
+    bot.input.throttle=bot.input.steer=bot.input.brake=0
+  }
   resolveContacts(){
     for(const pair of this.pairs){
       const {a,b}=pair
@@ -293,6 +322,8 @@ export class AIField{
     // Stagger decisions across ticks. Physics and timing always run at 120 Hz.
     for(const bot of this.bots){
       if(bot.finish||bot.tumbling)continue
+      if(bot.trial.canRepairRace)this.repair(bot)
+      else bot.repairAt=0
       const age=this.ticks-bot.release
       if(age>=0&&age%bot.interval===0)bot.drive(this.route,this.entries,this.ticks*stepSize)
     }
@@ -306,8 +337,7 @@ export class AIField{
       bot.trial.finishStep()
       if(bot.tumbling){
         bot.input.throttle=bot.input.steer=bot.input.brake=0
-        const partner=bot.passing
-        if(partner)partner.passing=bot.passing=null
+        bot.cancelPass()
       }
       if(bot.trial.raceFinished)bot.finish={elapsed:bot.trial.raceElapsed,invalid:bot.trial.raceInvalid}
     }

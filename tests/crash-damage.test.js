@@ -17,6 +17,14 @@ function experiment(spec = nissan) {
   return trial
 }
 
+// Strike the specified bumper, side or wheel at 50 km/h.
+function testImpact(trial, x, z) {
+  const { spec } = trial.car
+  const along = x ? spec.wheelbase : spec.length
+  return trial.impact(x * spec.width / 2, z * along / 2, 50 / 3.6, 'concrete', 0,
+    { nx: x, nz: x ? 0 : z, wall: false, slide: 0 })
+}
+
 function drive(car, seconds, input = gas, grade = 0) {
   for (let i = 0; i < seconds / stepSize; i++) car.step(stepSize, input, 1, grade)
 }
@@ -28,25 +36,24 @@ function condition({ parts, damage }) {
 test('nose damage advances from warning through limp power to failure only on subsequent impacts', () => {
   assert.deepEqual([0, .249, .25, .649, .65, .999, 1].map(damageStage), [0, 0, 1, 1, 2, 2, 3])
   const trial = experiment(), { car } = trial
-  assert.ok(trial.testImpact(0, -1))
-  assert.ok(trial.invalid && trial.worldInvalidReason === 'Test impact')
+  assert.ok(testImpact(trial, 0, -1))
   assert.equal(damageStage(car.parts.engine), 1)
   const warning = condition(car)
   drive(car, 10, {})
   assert.deepEqual(condition(car), warning)
-  assert.ok(trial.testImpact(0, -1))
+  assert.ok(testImpact(trial, 0, -1))
   assert.equal(damageStage(car.parts.engine), 2)
   assert.equal(car.damage, car.parts.engine)
   const critical = condition(car)
   drive(car, 120)
   assert.deepEqual(condition(car), critical)
   assert.ok(car.speed > 1 && car.speed < 9 && car.z < -100)
-  assert.ok(trial.testImpact(0, -1))
+  assert.ok(testImpact(trial, 0, -1))
   assert.equal(car.parts.engine, 1)
   drive(car, 5)
   assert.equal(car.rpm, 0)
   assert.equal(car.speed, 0)
-  assert.equal(trial.testImpact(0, -1), false)
+  assert.ok(car.parts.disabled)
 })
 
 test('a second hard frontal impact defeats reverse and hybrid drive across the fleet', () => {
@@ -96,7 +103,7 @@ test('broadside damage pulls toward the affected tires and remains stable over d
   for (const spec of [nissan, formula]) for (const x of [-1, 1]) {
     const trial = experiment(spec), { car } = trial, { parts } = car
     const wheel = x > 0 ? 0 : 1, side = 1 - wheel
-    trial.testImpact(x, 0)
+    testImpact(trial, x, 0)
     const panel = parts.sides[side], tire = parts.tires[wheel]
     assert.equal(damageStage(panel), 1)
     assert.equal(damageStage(tire), 1)
@@ -113,7 +120,7 @@ test('each wheel well advances through three independent impact stages', () => {
   for (const spec of CARS) for (let i = 0; i < 4; i++) {
     const trial = experiment(spec), { parts } = trial.car
     for (let stage = 1; stage <= 3; stage++) {
-      trial.testImpact(i % 2 ? -1 : 1, i < 2 ? -1 : 1)
+      testImpact(trial, i % 2 ? -1 : 1, i < 2 ? -1 : 1)
       assert.equal(damageStage(parts.tires[i]), stage)
       assert.equal(parts.tires.filter(t => t > 0).length, 1)
       assert.equal(parts.engine, 0)
@@ -127,7 +134,7 @@ test('all cars can drive on any two flats without automatically losing the side 
   for (const spec of CARS) for (const pair of [[0, 1], [2, 3], [0, 2], [1, 3], [0, 3], [1, 2]]) {
     const trial = experiment(spec), { car } = trial, { parts } = car
     for (const i of pair) for (let n = 0; n < 3; n++) {
-      assert.ok(trial.testImpact(i % 2 ? -1 : 1, i < 2 ? -1 : 1))
+      assert.ok(testImpact(trial, i % 2 ? -1 : 1, i < 2 ? -1 : 1))
     }
     assert.equal(parts.tires.filter(t => t === 1).length, 2)
     assert.ok(parts.sides.every(side => side < 1))
@@ -141,7 +148,7 @@ test('all cars can drive on any two flats without automatically losing the side 
 
 test('crushing both sides does not shut off the engine', () => {
   const trial = experiment(), { car } = trial
-  for (const x of [-1, 1]) for (let i = 0; i < 3; i++) assert.ok(trial.testImpact(x, 0))
+  for (const x of [-1, 1]) for (let i = 0; i < 3; i++) assert.ok(testImpact(trial, x, 0))
   assert.deepEqual(car.parts.sides, [1, 1])
   assert.equal(car.parts.disabled, false)
   drive(car, 6)
@@ -164,40 +171,43 @@ test('a wreck rolling downhill keeps its momentum, then settles even with four b
 test('rear strikes damage the driveline and any rear or mid-mounted engine', () => {
   for (const spec of CARS) {
     const trial = experiment(spec), { parts } = trial.car
-    trial.testImpact(0, 1)
+    testImpact(trial, 0, 1)
     assert.equal(parts.engine > 0, ['laferrari', 'aventador', 'countach', 'gt3rs', 'f1'].includes(spec.id))
     assert.equal(damageStage(parts.rear), 1)
-    trial.testImpact(0, 1)
+    testImpact(trial, 0, 1)
     assert.equal(damageStage(parts.rear), 2)
     const critical = condition(trial.car)
     drive(trial.car, 20)
     assert.deepEqual(condition(trial.car), critical)
     assert.ok(trial.car.speed > .5)
-    trial.testImpact(0, 1)
+    testImpact(trial, 0, 1)
     assert.ok(parts.disabled)
   }
 })
 
-test('changing damage rules clears faults and excludes experiments from races and countdowns', () => {
+test('solo and race trials share the selected damage rules and reset repairs all faults', () => {
   const trial = experiment(), { car } = trial
-  trial.testImpact(0, -1)
+  testImpact(trial, 0, -1)
   trial.setCrashSimulator(false)
   assert.equal(car.damage, 0)
   assert.equal(car.parts, null)
-  assert.equal(trial.testImpact(0, -1), false)
   trial.setDamageEnabled(false)
   trial.setCrashSimulator(true)
   assert.equal(car.parts, null)
   trial.setDamageEnabled(true)
-  trial.setCrashSimulator(true)
-  trial.startFlyingLap()
-  assert.equal(trial.testImpact(0, -1), false)
-  assert.equal(car.parts.worst, 0)
   for (const online of [true, false]) {
     trial.reset(true, 1, online)
     trial.setCrashSimulator(true)
+    assert.equal(car.parts.worst, 0)
+    trial.running = true
+    trial.impact(0, -nissan.length / 2, 23, 'concrete', 0, { wall: true, nx: 0, nz: -1 })
+    assert.equal(damageStage(car.parts.engine), 2)
+    assert.equal(car.damage, car.parts.worst)
+    assert.equal(trial.raceInvalid, false)
+    trial.reset(true, 1, online)
+    assert.equal(car.parts.worst, 0)
+    trial.setCrashSimulator(false)
     assert.equal(car.parts, null)
-    assert.equal(trial.testImpact(0, -1), false)
   }
 })
 

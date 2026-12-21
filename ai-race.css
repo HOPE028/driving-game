@@ -9,10 +9,10 @@
 #aiPanel h2{margin:10px 0 4px}
 #aiPanel .race-format{flex-wrap:wrap;gap:6px 10px}
 #aiCar{color:white}
-.ai-options{display:grid;grid-template-columns:1.4fr .85fr 1.75fr;gap:12px;margin-top:21px;border-top:1px solid #ffffff24;padding-top:18px}
-@media(max-width:480px){
-  .ai-options{grid-template-columns:2fr 1fr}
-  .ai-options label:last-child{grid-column:1/-1}
+.ai-options{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:21px;border-top:1px solid #ffffff24;padding-top:18px}
+@media(max-height:550px) and (min-width:590px){
+  #menu:has(#aiPanel:not([hidden])){width:min(94vw,640px)}
+  .ai-options{grid-template-columns:1.2fr .75fr 1.45fr 1.35fr}
 }
 .ai-options label{min-width:0;font-size:14px;font-weight:600;color:#dbe3ee}
 .ai-options select,.ai-options input{
@@ -68,7 +68,8 @@
   #aiStart{height:40px}
 }
 
-.ai-racing .time .record,.ai-racing #tips,.ai-results :is(#hud nav,#status,#notice){display:none}
+.ai-racing .time .record,.ai-racing #tips,.ai-results #hud>:not(#duel){display:none}
+.ai-results #result{max-height:96dvh;overflow:auto;pointer-events:auto;touch-action:pan-y}
 #aiPosition{font-size:1.05em;letter-spacing:.04em;background:#b51426;padding:3px 9px;transform:skew(-7deg)}
 .ai-racing #rivals{width:16em}
 /* Leave the left mirror clear on short and ultrawide screens. */
@@ -79,6 +80,15 @@
 .ai-results #resultTimes span{white-space:pre}
 #raceAgain{background:#e82032}
 #raceAgain:hover{background:#ff3d45}
+/* Keep repair notices clear of the car diagram, race order and controls. */
+@media(max-width:1340px){
+  .ai-racing #crashHud:not([hidden])~#notice{
+    top:calc(var(--base) + 52px);max-width:40vw;white-space:normal;text-wrap:balance;text-align:center;letter-spacing:.06em
+  }
+}
+@media(max-width:640px) and (orientation:portrait){
+  .ai-racing #crashHud:not([hidden])~#notice{top:calc(var(--base) + 206px);max-width:90vw}
+}
 @media(max-height:550px),(max-width:640px){
   .ai-racing #rivals .distant{display:none}
   .ai-racing #rivals{font-size:11px;margin-top:.5em}

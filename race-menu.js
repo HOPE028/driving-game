@@ -43,6 +43,14 @@ const panelMarkup = `
       </select>
       <strong id="guestContact" aria-live="polite" hidden></strong>
     </div>
+    <div>
+      <span id="crashLabel">Crash simulator</span>
+      <select id="lobbyCrashSimulator" aria-labelledby="crashLabel">
+        <option value="off">Off</option>
+        <option value="on">On</option>
+      </select>
+      <strong id="guestCrashSimulator" aria-live="polite" hidden></strong>
+    </div>
   </div>
   <div role="alert" id="lobbyError" hidden></div>
   <div id="lobbySetup">
@@ -114,6 +122,8 @@ export class RaceMenu {
     this.guestLaps = get('#guestLaps')
     this.contact = get('#lobbyContact')
     this.guestContact = get('#guestContact')
+    this.crash = get('#lobbyCrashSimulator')
+    this.guestCrash = get('#guestCrashSimulator')
     this.distance = get('#raceDistance')
     this.actions = get('#lobbyActions')
     this.car = get('#lobbyCar')
@@ -149,6 +159,7 @@ export class RaceMenu {
     this.contact.onchange = () => {
       this.chooseContact(this.contact.value === 'on')
     }
+    this.crash.onchange = () => this.chooseCrashSimulator(this.crash.value === 'on')
     get('#lobbyHost').onclick = () => this.enter(true)
     get('form').onsubmit = e => {
       e.preventDefault()
@@ -252,7 +263,7 @@ export class RaceMenu {
 
   open(info) {
     this.visible = true
-    this.info = {...info, laps:defaultLaps, contact:false}
+    this.info = {...info, laps:defaultLaps, contact:false, crashSimulator:false}
     this.prepare()
     this.events.openPanel('lobby')
     // A link opens directly into the room with the last selected car.
@@ -295,24 +306,32 @@ export class RaceMenu {
     this.showRules(setup)
   }
 
+  chooseCrashSimulator(enabled) {
+    if (this.crash.hidden || !this.visible || typeof enabled !== 'boolean') return
+    const setup = !this.setup.hidden
+    if (setup || this.lobby.setCrashSimulator(enabled)) this.info.crashSimulator = enabled
+    this.showRules(setup)
+  }
+
   // What the phone's menu shows while this panel is open.
   get state() {
     if (!this.visible) return null
     const {lobby} = this, setup = !this.setup.hidden
-    const {track,laps,contact} = setup ? this.info : lobby
+    const {track,laps,contact,crashSimulator} = setup ? this.info : lobby
     return {
       setup:+setup, host:+!!lobby.host, code:this.share.hidden ? '' : this.code, text:this.status.textContent,
       error:this.error.hidden ? '' : this.error.textContent,
       edit:+!this.picker.hidden, start:+!this.submit.hidden, me:lobby.seat ?? 0,
       editCar:+!!lobby.canEditCar, editRules:+!!lobby.canEditTrack,
       track:track ?? null, laps:laps ?? null, contact:contact ?? null,
+      crashSimulator:crashSimulator ?? null,
       rain:setup ? this.info.rain : lobby.players.get(0)?.rain ?? null,
       drivers:setup ? [] : [...lobby.players].sort(([a],[b])=>a-b).map(([seat,{car,paint}]) => [seat,car,paint])
     }
   }
 
   showRules(setup) {
-    const {track,laps,contact} = setup ? this.info : this.lobby
+    const {track,laps,contact,crashSimulator} = setup ? this.info : this.lobby
     const {canEditCar,canEditRules,canEditTrack,players,seat,host,inRace} = this.lobby
     const assigned = !setup && players.has(seat)
     const editable = setup || canEditRules
@@ -333,6 +352,9 @@ export class RaceMenu {
     this.contact.hidden = !editable
     this.guestContact.hidden = editable
     this.contact.value = contact ? 'on' : 'off'
+    this.crash.hidden = !editable
+    this.guestCrash.hidden = editable
+    this.crash.value = crashSimulator ? 'on' : 'off'
     if (editable) {
       if (this.laps.value !== String(laps)) this.laps.value = laps
       this.minus.disabled = laps <= 1
@@ -340,6 +362,7 @@ export class RaceMenu {
     } else {
       this.guestLaps.textContent = laps ? String(laps) : 'Chosen by host'
       this.guestContact.textContent = contact == null ? 'Chosen by host' : this.contact.selectedOptions[0].label
+      this.guestCrash.textContent = crashSimulator == null ? 'Chosen by host' : this.crash.selectedOptions[0].label
     }
     this.distance.textContent = track && laps ? formatLength(layoutFor(track).length * laps) : 'Joining…'
   }
@@ -403,7 +426,7 @@ export class RaceMenu {
       : step === 'racing' ? 'Your seat is saved. Change cars and race options when everyone is back.'
       : roomServer ? 'Use the same LAN server as your friend.'
       : step === 'invite' ? 'Share this code with up to two friends. It expires after 5 minutes without guests.'
-      : 'The host sets the track, weather, laps and contact. Only join friends you trust.'
+      : 'The host sets the track, weather, laps, contact and Crash simulator. Only join friends you trust.'
   }
 
   report(message) {

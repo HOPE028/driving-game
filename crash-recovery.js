@@ -1,4 +1,4 @@
-import {contactOverlap} from './vehicle-contact.js'
+import {contactOverlap,hull,syncGround} from './impact-physics.js'
 
 const rewind=10 // metres
 
@@ -62,6 +62,50 @@ function roadPose({track,road,drift}){
   return {x:p.x+p.nx*offset,z:p.z+p.nz*offset,yaw:p.yaw}
 }
 
+// Reserve each rival's current footprint and the space it can sweep
+// through in the next 0.75 s, including a car sliding sideways.
+function approach(other){
+  const {x,z,yaw,spec}=hull(other),c=Math.cos(yaw),s=Math.sin(yaw)
+  const dx=(other.vx??0)*.75,dz=(other.vz??0)*.75
+  return {x:x+dx/2,z:z+dz/2,yaw,spec:{
+    width:spec.width+Math.abs(dx*c-dz*s),length:spec.length+Math.abs(dx*s+dz*c)
+  }}
+}
+
+function repairRace(trial,rivals){
+  if(!trial.canRepairRace)return false
+  const {car,track,road}=trial
+  const reserved=rivals.filter(other=>other!==car).map(approach)
+  const spec={width:car.spec.width+1.2,length:car.spec.length+2}
+  // Prefer an edge of the track. Leave the car untouched if the pack
+  // covers every nearby slot so the driver can retry when it clears.
+  for(const back of [rewind,16,5,22]){
+    const p=track.sample(road.s-back)
+    const edge=(p.halfWidth-spec.width/2-1)*(road.lateral<0?-1:1)
+    for(const offset of [edge,-edge,0]){
+      const x=p.x+offset*p.nx,z=p.z+offset*p.nz
+      const pose={x,z,yaw:p.yaw,spec}
+      if(reserved.some(other=>contactOverlap(pose,other)))continue
+      const next=track.locate(x,z)
+      // Unwrap the actual change, even on the starting grid or just
+      // after crossing the stripe. Reject a jump to an adjacent bend.
+      const loss=(road.s-next.s+track.length)%track.length
+      if(Math.abs(loss-back)>.1)continue
+      car.cancelRocket()
+      const {rocketCooldown,rocketWarm}=car
+      car.reset(x,z,p.yaw)
+      car.rocketCooldown=rocketCooldown
+      car.rocketWarm=rocketWarm
+      trial.distance-=loss
+      trial.road=next
+      trial.sampleTires()
+      syncGround(car,next)
+      return true
+    }
+  }
+  return false
+}
+
 export class CrashRecovery {
   constructor(trial){
     this.trail=[]
@@ -76,8 +120,9 @@ export class CrashRecovery {
     this.trail.push({x,z,yaw})
     if(this.trail.length>18)this.trail.shift()
   }
-  recover(trial){
-    if(trial.duel||trial.countdown>0)return false
+  recover(trial,rivals=[]){
+    if(trial.duel)return repairRace(trial,rivals)
+    if(trial.countdown>0)return false
     const {car,track,road,drift,touring}=trial
     let pose,score=rewind
     for(const p of this.trail){

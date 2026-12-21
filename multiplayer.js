@@ -10,8 +10,10 @@ export { roomServer, inviteURL, inviteCode } from './race-link.js'
 const now = () => performance.now()
 const motionInterval = 50
 const valid = (n, bound) => Number.isFinite(n) && Math.abs(n) <= bound
-// Older builds always ghost. Only an omitted field may default to false.
+// Older builds omit the rules they do not support. Only an omitted
+// field may default to false, so a malformed value cannot confirm a start.
 const contactMode = ({contact=false}) => contact
+const crashMode = ({crashSimulator=false}) => crashSimulator
 
 // Peer names are display labels, never proof of an online account. Ignore
 // malformed profile fields so a legacy or anonymous driver can still race.
@@ -32,13 +34,15 @@ function player(info) {
   }
   return safe
 }
-function snapshot(data, laps, lapLength) {
+function snapshot(data, laps, lapLength, crashSimulator) {
   const {x,z,yaw,speed,elapsed,distance,lap,steering=0,braking,finished,invalid} = data
   if (!valid(x,5000) || !valid(z,5000) || !valid(yaw,1e5) || !valid(speed,200) ||
       !valid(elapsed,86400) || elapsed < 0 || !valid(distance,maxLaps*lapLength) || !valid(steering,2) ||
       !validLaps(lap) || lap > laps || distance > lap*lapLength ||
       (finished && (lap !== laps || distance !== laps*lapLength))) return null
   const state={x,z,yaw,speed,elapsed,distance,lap,steering,braking:!!braking,finished:!!finished,invalid:!!invalid}
+  // The cumulative counter survives lost motion packets after a repair.
+  if (crashSimulator && Number.isSafeInteger(data.repairs) && data.repairs>0) state.repairs=data.repairs
   // All three are optional together for races with the previous build.
   const {vx,vz,yawRate}=data
   if (vx!==undefined || vz!==undefined || yawRate!==undefined) {
@@ -72,6 +76,7 @@ export class Lobby {
     this.connected = false
     this.laps = defaultLaps
     this.contact = false
+    this.crashSimulator = false
     this.players = new Map()
   }
   create(info) {
@@ -90,8 +95,11 @@ export class Lobby {
     if (host && !validLaps(laps)) throw Error(`Choose between 1 and ${maxLaps} laps.`)
     const contact = contactMode(info)
     if (host && typeof contact !== 'boolean') throw Error('Choose whether to allow vehicle contact.')
+    const crashSimulator = crashMode(info)
+    if (host && typeof crashSimulator !== 'boolean') throw Error('Choose whether to use Crash simulator.')
     this.laps = host ? laps : null
     this.contact = host ? contact : null
+    this.crashSimulator = host ? crashSimulator : null
     this.host = host
     this.seat = host ? 0 : null
     this.players = new Map(host ? [[0,this.info]] : [])
@@ -99,6 +107,7 @@ export class Lobby {
     this.loadFailed = false
     this.editable = host
     this.legacy = new Set()
+    this.noCrashSupport = new Set()
     this.accepted = new Map()
     this.editId = 0
     this.request = this.queued = null
@@ -206,7 +215,7 @@ export class Lobby {
   }
 
   get settings() {
-    return {laps:this.laps,contact:this.contact}
+    return {laps:this.laps,contact:this.contact,crashSimulator:this.crashSimulator}
   }
   get canEditCar() {
     return !!this.link && this.editable && !this.pending && !this.inRace && this.players.has(this.seat)
@@ -286,6 +295,20 @@ export class Lobby {
   setContact(contact) {
     return this.setSettings(this.laps,contact)
   }
+  get canEditRematch() {
+    return this.host && this.inRace && this.canStart && !this.noCrashSupport.size
+  }
+  setCrashSimulator(enabled) {
+    if (typeof enabled !== 'boolean' || !(this.canEditRules || this.canEditRematch)) return false
+    if (enabled===this.crashSimulator) return true
+    this.crashSimulator = enabled
+    if (this.inRace) {
+      // A roster would take everyone off the results screen. Send the
+      // next rule on the ordered channel ahead of the normal start handshake.
+      this.link.send({type:'rematchRule',id:this.epoch,revision:++this.revision,crashSimulator:enabled})
+    } else if (this.players.size>1) this.announce()
+    return true
+  }
   setSettings(laps,contact) {
     if (!this.canEditRules ||
         !validLaps(laps) || typeof contact !== 'boolean') return false
@@ -316,9 +339,9 @@ export class Lobby {
         !Number.isSafeInteger(m.epoch) || m.epoch<this.epoch ||
         (this.seat!==null && this.seat!==m.seat) || !Array.isArray(m.players) ||
         m.players.length<2 || m.players.length>3) return
-    const contact = contactMode(m)
+    const contact = contactMode(m), crashSimulator = crashMode(m)
     if (!trackInfo(m.track) ||
-        !validLaps(m.laps) || typeof contact !== 'boolean') return
+        !validLaps(m.laps) || typeof contact !== 'boolean' || typeof crashSimulator !== 'boolean') return
     const roster = new Map()
     for (const item of m.players) {
       const info = player(item)
@@ -344,6 +367,7 @@ export class Lobby {
     this.track = m.track
     this.laps = m.laps
     this.contact = contact
+    this.crashSimulator = crashSimulator
     this.seat = m.seat
     this.revision = m.revision
     this.resetRound(m.epoch)
@@ -421,6 +445,7 @@ export class Lobby {
   remove(seat) {
     this.returned.delete(seat)
     this.legacy.delete(seat)
+    this.noCrashSupport.delete(seat)
     this.accepted.delete(seat)
     if (this.players.delete(seat)) this.unload(seat)
   }
@@ -569,19 +594,29 @@ export class Lobby {
     }
     if (this.host && m.type==='edit') return this.acceptEdit(m,source)
     if (!this.host && m.type==='roster') return this.acceptRoster(m)
-    const sameContact = contactMode(m)===this.contact
+    if (m.type==='rematchRule' && !this.host && this.inRace && this.canStart && m.id===this.epoch &&
+        Number.isSafeInteger(m.revision) && m.revision>this.revision && typeof m.crashSimulator==='boolean') {
+      this.revision = m.revision
+      this.crashSimulator = m.crashSimulator
+      return
+    }
+    const sameRules = contactMode(m)===this.contact && crashMode(m)===this.crashSimulator
     if (!this.host && this.request) {
       if (m.type==='prepare' && m.id===this.epoch+1) link.send({type:'defer',id:m.id})
       return
     }
     if (m.type==='ready' && !this.connected && m.revision===this.revision && m.laps===this.laps && this.players.has(source)) {
-      if (!sameContact) {
-        if (this.host && m.contact===undefined) {
+      if (!sameRules) {
+        if (this.host && m.crashSimulator===undefined && this.crashSimulator) {
+          this.status('connecting','A driver needs to refresh. Turn Crash simulator off to race now.')
+        } else if (this.host && m.contact===undefined && this.contact) {
           this.status('connecting','A driver needs to refresh to use contact. Turn contact off to race now.')
         }
         return
       }
       if (!this.host) return this.readyToStart()
+      if (m.crashSimulator===undefined) this.noCrashSupport.add(source)
+      else this.noCrashSupport.delete(source)
       this.ready.add(source)
       return this.checkReady()
     }
@@ -599,22 +634,22 @@ export class Lobby {
       }
     } else if (m.type==='left' && !this.host && guestSeat(m.seat) && m.seat!==this.seat && this.players.has(m.seat)) {
       this.leave(m.seat)
-    } else if (m.type==='prepare' && !this.host && this.canStart && m.id===this.epoch+1 && m.laps===this.laps && sameContact) {
+    } else if (m.type==='prepare' && !this.host && this.canStart && m.id===this.epoch+1 && m.laps===this.laps && sameRules) {
       this.pending = {id:m.id}
-      link.send({type:'armed',id:m.id,time:now(),contact:this.contact})
+      link.send({type:'armed',id:m.id,time:now(),...this.settings})
       this.status('connecting','Synchronizing the start…')
     } else if (m.type==='defer' && this.host && !this.inRace && round && m.id===round.id &&
                !round.deadline && !round.offsets.has(source)) {
       this.endRace()
-    } else if (m.type==='armed' && this.host && round && round.id===m.id && sameContact && !round.deadline &&
+    } else if (m.type==='armed' && this.host && round && round.id===m.id && sameRules && !round.deadline &&
                !round.offsets.has(source) && valid(m.time,1e12)) {
       round.offsets.set(source,m.time-(round.sent+now())/2)
       this.checkStart()
-    } else if (m.type==='start' && !this.host && round && m.id===round.id && m.laps===this.laps && sameContact &&
+    } else if (m.type==='start' && !this.host && round && m.id===round.id && m.laps===this.laps && sameRules &&
                valid(m.deadline-now(),5500) && m.deadline>now()) {
-      link.send({type:'ack',id:m.id,contact:this.contact})
+      link.send({type:'ack',id:m.id,...this.settings})
       this.begin(m.deadline)
-    } else if (m.type==='ack' && this.host && round?.deadline && m.id===round.id && sameContact) {
+    } else if (m.type==='ack' && this.host && round?.deadline && m.id===round.id && sameRules) {
       round.acks.add(source)
       this.checkStart()
     } else if (m.type==='state' && m.id===this.epoch && this.inRace) {
@@ -623,7 +658,7 @@ export class Lobby {
       const seat = this.host ? source : m.seat
       if (seat===this.seat || !this.players.has(seat) || this.results.has(seat) || this.returned.has(seat) ||
           !Number.isSafeInteger(m.seq) || m.seq<=(this.received.get(seat)??0)) return
-      const state = snapshot(m,this.laps,this.lapLength)
+      const state = snapshot(m,this.laps,this.lapLength,this.crashSimulator)
       if (!state) return
       this.received.set(seat,m.seq)
       if (state.finished) this.results.add(seat)
@@ -639,7 +674,7 @@ export class Lobby {
     const time = now()
     if (!this.connected || !this.inRace || this.returned.has(this.seat) || this.finished || time<this.deadline ||
         (!data.finished && (time<this.nextMotion-1 || time-this.lastSent<motionInterval/4))) return false
-    const state = snapshot(data,this.laps,this.lapLength)
+    const state = snapshot(data,this.laps,this.lapLength,this.crashSimulator)
     if (!state) return false
     // Keep the 20 Hz clock independent of the render cadence. At 30 FPS,
     // waiting 50 ms from each actual send would only produce 15 updates/s.

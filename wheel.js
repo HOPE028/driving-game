@@ -104,30 +104,42 @@ function showMode() {
   menu.show(started && active && choosing() && !setup.active, link.live)
   if (!started || !active || mode !== 'pause' || !link.live || setup.active) drivingSettings.close()
   const exit = ['garage', online ? 'Back to lobby' : 'Back to garage']
+  const rematch = race?.rematchCrash
   const [title, ...buttons] = {
     pause: [online ? 'Race still running' : 'Paused', ['resume', online ? 'Keep driving' : 'Resume'],
+      ...(race?.repair && race.settings ? [['repair', 'R', race.settings.pause]] : []),
       ...(online ? [] : [['restart', 'Restart']]), ['settings', 'Driving settings'],
       ...(keys ? [['rotation', 'Enable rotation']] : []), exit],
-    finish: [race?.result?.[0] || 'Finished', ...race?.result?.[1] ? [['again', online ? 'Rematch' : 'Race again']] : [], exit],
+    finish: [race?.result?.[0] || 'Finished',
+      ...(race?.result?.[1] ? [['again', online ? 'Rematch' : 'Race again']] : []),
+      ...(typeof rematch === 'boolean' ? [['rematchCrash', 'Crash simulator · ' + (rematch ? 'On' : 'Off'), !rematch]] : []), exit],
     replay: ['Replay on your computer', ['garage', 'Exit replay']],
   }[mode] ?? ['']
   el('stopped').hidden = !title
   const text = JSON.stringify([title, buttons, !!race?.settings])
   if (showMode.text === text) return
   showMode.text = text
-  el('stopped').replaceChildren(Object.assign(document.createElement('b'), { textContent: title }), ...buttons.map(([name, label], index) => {
+  el('stopped').replaceChildren(Object.assign(document.createElement('b'), { textContent: title }), ...buttons.map(([name, label, value], index) => {
     const button = Object.assign(document.createElement('button'), { textContent: label })
     button.onclick = () => {
       feel.tick()
       if (name === 'rotation') return start()
       if (name === 'settings') return drivingSettings.open(online)
-      pick(name)
+      pick(name, value)
     }
     if (name === 'settings') {
       button.id = 'pauseSettings'
       button.disabled = !race?.settings
     }
     if (name === 'rotation') button.id = 'pauseRotation'
+    if (name === 'repair') {
+      button.id = 'pauseRepair'
+      button.setAttribute('aria-label', 'Repair car nearby')
+    }
+    if (name === 'rematchCrash') {
+      button.id = 'rematchCrash'
+      button.setAttribute('aria-pressed', String(rematch))
+    }
     if (index === 0) button.className = 'primary'
     return button
   }))

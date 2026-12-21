@@ -120,3 +120,98 @@ test('city recovery rechecks occupied spots without resetting traffic or trip di
   assert.equal(traffic.time,time)
   assert.equal(trial.distance,distance)
 })
+
+function race(distance=60,online=true,model=spec){
+  const track=layoutFor('tsukuba'),car=new Vehicle(model),trial=new TimeTrial(car,track)
+  trial.reset(true,3,online)
+  trial.setCrashSimulator(true)
+  const p=track.sample(distance)
+  car.reset(p.x,p.z,p.yaw)
+  trial.road=track.locate(car.x,car.z)
+  trial.distance=distance
+  trial.running=true
+  return trial
+}
+
+test('AI races and multiplayer restrict repair to critical damage between GO and the finish',()=>{
+  for(const online of [true,false]){
+    const trial=race(60,online),{car}=trial,reset=new CrashRecovery(trial)
+    car.parts.engine=.649
+    car.parts.mirrors[0]=1
+    assert.equal(reset.recover(trial),false)
+    car.parts.tires[1]=.65
+    trial.running=false
+    assert.equal(reset.recover(trial),false)
+    trial.running=true
+    assert.ok(trial.canRepairRace&&reset.recover(trial))
+    assert.equal(car.parts.worst,0)
+    assert.equal(car.parts.mirrors[0],0)
+    assert.ok(!trial.raceInvalid&&!trial.canRepairRace)
+    car.parts.engine=1
+    trial.lap=trial.raceLaps+1
+    assert.equal(reset.recover(trial),false)
+    assert.ok(car.parts.disabled)
+  }
+})
+
+test('repair retains race timing, lap and wrong-way penalties and deducts distance',()=>{
+  const trial=race(),{car}=trial
+  Object.assign(trial,{lap:2,completedTicks:5200,ticks:240,elapsed:2,backtrack:27,invalid:true,hadInvalidLap:true})
+  const {raceElapsed,raceDistance}=trial
+  car.parts.engine=1
+  car.speed=car.vx=12
+  assert.ok(new CrashRecovery(trial).recover(trial))
+  assert.equal(trial.raceDistance,raceDistance-10)
+  assert.equal(trial.lap,2)
+  assert.equal(trial.raceElapsed,raceElapsed)
+  assert.equal(trial.backtrack,27)
+  assert.ok(trial.invalid&&trial.hadInvalidLap&&trial.raceInvalid)
+  assert.equal(car.speed,0)
+  assert.equal(car.parts.worst,0)
+  assert.equal(car.suspension.road,trial.road)
+})
+
+test('repair across the stripe or from a staggered grid cannot award a lap',()=>{
+  for(const [start,lap] of [[-29.35,1],[0,1],[2,2]]){
+    const trial=race(start),{car}=trial
+    trial.lap=lap
+    car.parts.rear=1
+    assert.ok(new CrashRecovery(trial).recover(trial))
+    assert.ok(Math.abs(trial.distance-start+10)<.01)
+    for(let i=0;i<600&&trial.distance<1;i++)trial.step({throttle:1})
+    assert.ok(trial.distance>=1&&trial.distance<2)
+    assert.equal(trial.lap,lap)
+    assert.equal(trial.raceInvalid,false)
+  }
+})
+
+test('race repair waits for a gap in approaching traffic and avoids a stationary rival',()=>{
+  const trial=race(),{car}=trial,reset=new CrashRecovery(trial)
+  const pack=[-5,0,5].map(x=>({x,z:-20,vx:0,vz:-60,yaw:0,spec}))
+  car.parts.engine=1
+  assert.equal(reset.recover(trial,pack),false)
+  assert.ok(car.parts.disabled&&trial.distance===60)
+  pack[0].z=-50
+  pack[0].vz=0
+  pack.pop()
+  assert.ok(reset.recover(trial,pack))
+  assert.ok(car.x>2&&trial.distance===50)
+  assert.ok(pack.every(other=>!contactOverlap(car,other)))
+})
+
+test('race repair cancels jet thrust without refilling it or clearing an existing cooldown',()=>{
+  const trial=race(60,true,CARS.find(c=>c.rocket)),{car}=trial
+  const reset=new CrashRecovery(trial),jet=car.spec.rocket
+  assert.ok(car.fireRocket())
+  car.advanceRocket(jet.spool)
+  car.advanceRocket(jet.seconds/2)
+  car.parts.engine=1
+  assert.ok(reset.recover(trial))
+  assert.equal(car.rocketBurn,0)
+  assert.equal(car.rocketCooldown,jet.recharge/2)
+  car.advanceRocket(1)
+  car.parts.rear=1
+  assert.ok(reset.recover(trial))
+  assert.equal(car.rocketCooldown,jet.recharge/2-1)
+  assert.equal(car.fireRocket(),false)
+})

@@ -50,18 +50,18 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
 <link rel="stylesheet" href="style.css?v=rocketHint1">
 <link rel="stylesheet" href="car-menu.css?v=gallery1">
 <link rel="stylesheet" href="controls.css?v=formula2">
-<link rel="stylesheet" href="race-menu.css?v=grid2">
+<link rel="stylesheet" href="race-menu.css?v=raceparts1">
 <link rel="stylesheet" href="tracks.css?v=conditions1">
 <link rel="stylesheet" href="replay.css?v=combined1">
 <link rel="stylesheet" href="pace.css?v=wheel1">
-<link rel="stylesheet" href="ai-race.css?v=conditions1">
+<link rel="stylesheet" href="ai-race.css?v=raceparts1">
 <link rel="stylesheet" href="wheel-face.css?v=rocket1">
 <link rel="stylesheet" href="wheel-card.css?v=guide3">
 <link rel="stylesheet" href="drift.css?v=wheel1">
 <link rel="stylesheet" href="carplay.css?v=wheel1">
 <link rel="stylesheet" href="records.css?v=accounts1">
 <link rel="stylesheet" href="city.css?v=conditions1">
-<link rel="stylesheet" href="crash.css?v=conditions1">
+<link rel="stylesheet" href="crash.css?v=raceparts1">
 <script type="importmap">
 {"imports":{
   "./batmobile.js":"./batmobile.js?v=gold",
@@ -72,8 +72,8 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./street-lights.js":"./street-lights.js?v=hinoki1",
   "./exhaust.js":"./exhaust.js?v=gold",
   "./crash-damage.js":"./crash-damage.js?v=tires1",
-  "./crash-recovery.js":"./crash-recovery.js?v=bay1",
-  "./crash-hud.js":"./crash-hud.js?v=tires1",
+  "./crash-recovery.js":"./crash-recovery.js?v=raceparts1",
+  "./crash-hud.js":"./crash-hud.js?v=raceparts1",
   "./part-visuals.js":"./part-visuals.js?v=rocket1",
   "./records-ui.js":"./records-ui.js?v=crash1",
   "./lap-conditions.js":"./lap-conditions.js?v=drivers1",
@@ -103,15 +103,15 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./city-roads.js":"./city-roads.js?v=lanes1",
   "./city-hud.js":"./city-hud.js?v=district1",
   "./reflections.js":"./reflections.js?v=driver1",
-  "./phone-menu.js":"./phone-menu.js?v=district1",
+  "./phone-menu.js":"./phone-menu.js?v=crashrace1",
   "./finishes.js":"./finishes.js?v=pits1",
   "./track-art.js":"./track-art.js?v=pits1",
   "./phone-wheel.js":"./phone-wheel.js?v=driver1",
   "./wheel-guide.js":"./wheel-guide.js?v=guide3",
   "./wheel-card.js":"./wheel-card.js?v=driver1",
   "./wheel-face.js":"./wheel-face.js?v=rocket1",
-  "./wheel-options.js":"./wheel-options.js?v=dramatic",
-  "./wheel-protocol.js":"./wheel-protocol.js?v=district1",
+  "./wheel-options.js":"./wheel-options.js?v=crashrace1",
+  "./wheel-protocol.js":"./wheel-protocol.js?v=crashrace1",
   "./wheel-tilt.js":"./wheel-tilt.js?v=practice45",
   "./vendor/qrcode.mjs":"./vendor/qrcode.mjs?v=wheel1",
   "./scene-scale.js":"./scene-scale.js?v=smooth1",
@@ -119,12 +119,12 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./graphics.js":"./graphics.js?v=gt2",
   "./standings.js":"./standings.js?v=circuits1",
   "./rival-motion.js":"./rival-motion.js?v=impact1",
-  "./race.js":"./race.js?v=night1",
+  "./race.js":"./race.js?v=raceparts1",
   "./rival-detail.js":"./rival-detail.js?v=detail1",
-  "./race-menu.js":"./race-menu.js?v=grid2",
+  "./race-menu.js":"./race-menu.js?v=raceparts1",
   "./race-relay.js":"./race-relay.js?v=circuits1",
   "./race-link.js":"./race-link.js?v=lobby1",
-  "./multiplayer.js":"./multiplayer.js?v=impact1",
+  "./multiplayer.js":"./multiplayer.js?v=raceparts1",
   "./wet-weather.js":"./wet-weather.js?v=night1",
   "./cars.js":"./cars.js?v=dramatic",
   "./car-menu.js":"./car-menu.js?v=gt2",
@@ -173,10 +173,10 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./motion.js":"./motion.js?v=rocket1",
   "./tire-plume.js":"./tire-plume.js?v=tires1",
   "./physics.js":"./physics.js?v=rocketHint1",
-  "./session.js":"./session.js?v=district1",
+  "./session.js":"./session.js?v=raceparts1",
   "./drift-layout.js":"./drift-layout.js?v=drift3",
   "./drift-scenery.js":"./drift-scenery.js?v=grandtour1",
-  "./driving.js":"./driving.js?v=district1",
+  "./driving.js":"./driving.js?v=raceparts1",
   "./landmarks.js":"./landmarks.js?v=night1",
   "./stages.js":"./stages.js?v=mesa1",
   "./stage-surfaces.js":"./stage-surfaces.js?v=stages3",
@@ -238,9 +238,9 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./monaco-audio.js":"./monaco-audio.js?v=grandtour1",
   "./eifel.js":"./eifel.js?v=monaco1",
   "./eifel-scenery.js":"./eifel-scenery.js?v=grandtour1",
-  "./ai-drivers.js":"./ai-drivers.js?v=impact1",
-  "./ai-race.js":"./ai-race.js?v=rivals2",
-  "./ai-view.js":"./ai-view.js?v=night1",
+  "./ai-drivers.js":"./ai-drivers.js?v=raceparts1",
+  "./ai-race.js":"./ai-race.js?v=raceparts1",
+  "./ai-view.js":"./ai-view.js?v=raceparts1",
   "./cameras.js":"./cameras.js?v=rocket1",
   "./observation-wheel.js":"./observation-wheel.js?v=combined1",
   "./replay-controls.js":"./replay-controls.js?v=night1",
@@ -288,12 +288,6 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   </symbol>
   <symbol id="cam" viewBox="0 0 24 24"><path d="M2 7h5l2-3h6l2 3h5v13H2z"/><circle cx="12" cy="13" r="4"/></symbol>
   <symbol id="mirror" viewBox="0 0 24 24"><path d="M12 4v4M4 8h16q2 0 2 2v6q0 2-2 2H4q-2 0-2-2v-6q0-2 2-2zM6 15l4-4m1 4 2-2"/></symbol>
-  <symbol id="tireIcon" viewBox="0 0 26 24">
-    <path d="M6 3Q-1 11 5 19H21Q27 11 20 3M6 19v2m4-2v2m6-2v2m4-2v2M13 6v6m0 3v.2" stroke-width="2.2"/>
-  </symbol>
-  <symbol id="engineIcon" viewBox="0 0 26 24">
-    <path d="M1 9v8m0-4h3m0-5h4l2-3h6l2 3h2v4h2l1-2h2v8h-2l-1-2h-2v4H9l-3-4H4zM9 2h8m-4 0v3"/>
-  </symbol>
   <symbol id="reset" viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 1 1 5m-1-5 5-1M4 11 3 6"/></symbol>
   <symbol id="close" viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5"/></symbol>
   <symbol id="yoke" viewBox="0 0 32 24"><path d="M9 3h14l6 4 1 10q-1 4-4 4-2 0-3-4h-1l-1 2H11l-1-2H9q-1 4-3 4-3 0-4-4L3 7z"/><path d="M11 7h10v6H11zM13.5 16h5"/></symbol>
@@ -404,11 +398,6 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
       <div id="swatches" role="group" aria-label="Paint color"></div>
     </section>
   </section>
-  <div class="driveOptions">
-    <button id="crashSwitch" role="switch" aria-checked="false" aria-label="Crash simulator" title="Progressive damage in solo drives, Drift and City Driving">
-      <svg aria-hidden="true"><use href="#engineIcon"/></svg>Crash simulator<i aria-hidden="true"></i>
-    </button>
-  </div>
   <p id="loadError" role="alert" hidden></p>
   <div id="orbitHint"><svg><use href="#turn"/></svg>Drag to rotate<span>Scroll to zoom</span></div>
   <footer>
@@ -514,6 +503,10 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
       <div class="small"><span id="resultTrack"></span> &nbsp; / &nbsp; <span id="resultLaps"></span></div>
       <h2 id="resultTitle" role="status"></h2>
       <div id="resultTimes"></div>
+      <label id="rematchCrashRule" hidden>Crash simulator
+        <select id="rematchCrashSimulator"><option value="off">Off</option><option value="on">On</option></select>
+        <strong id="rematchCrashValue" aria-live="polite" hidden></strong>
+      </label>
       <button id="resultExit" data-action="garage">Garage</button>
       <button id="rematch" hidden>Rematch</button>
       <button id="raceAgain" data-action="reset" hidden>Race again</button>
@@ -521,50 +514,22 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   </div>
   <div id="fps" hidden></div>
   <section id="crashHud" aria-label="Vehicle condition" hidden>
-    <div id="crashStatus" role="status" aria-atomic="true">
-      <svg aria-hidden="true"><use href="#engineIcon"/></svg><strong id="crashMessage"></strong>
-    </div>
-    <div class="condition">
-      <svg id="partMap" aria-hidden="true" viewBox="0 0 76 108">
-        <path stroke="#8395ad" stroke-width="3" d="M17 19H59M38 19V89M17 89H59M23 15V92M53 15V92"/>
-        <g data-zone="engine">
-          <rect x="26" y="7" width="24" height="24" rx="4"/>
-          <use href="#engineIcon" x="28" y="9" width="20" height="20" fill="none" stroke="#091421"/>
-        </g>
-        <path data-zone="rear" d="M25 84h5l4-4h8l4 4h5v10h-5l-4 4h-8l-4-4h-5z"/>
-        <rect data-zone="FL" x="6" y="5" width="12" height="28" rx="4"/>
-        <path class="blowout" d="M6 12l12 14m0-14L6 26"/>
-        <rect data-zone="FR" x="58" y="5" width="12" height="28" rx="4"/>
-        <path class="blowout" d="M58 12l12 14m0-14L58 26"/>
-        <rect data-zone="RL" x="6" y="75" width="12" height="28" rx="4"/>
-        <path class="blowout" d="M6 82l12 14m0-14L6 96"/>
-        <rect data-zone="RR" x="58" y="75" width="12" height="28" rx="4"/>
-        <path class="blowout" d="M58 82l12 14m0-14L58 96"/>
-        <path data-zone="left" d="M16 37h10v34H16z"/><path data-zone="right" d="M50 37h10v34H50z"/>
-        <path data-zone="mirrorL" d="M15 42 6 38q-4-1-4 4v3l13 2z"/>
-        <path data-zone="mirrorR" d="M61 42 70 38q4-1 4 4v3l-13 2z"/>
-        <path stroke="#091421" stroke-width="1.5" opacity=".6" d="M7 12h10m-10 7h10m-10 7h10M59 12h10m-10 7h10m-10 7h10M7 82h10m-10 7h10m-10 7h10M59 82h10m-10 7h10m-10 7h10"/>
-      </svg>
-      <div id="partRows"></div>
-    </div>
-    <div class="crashActions">
-      <button id="testHit" aria-controls="impactPad" aria-expanded="false">Test hit</button>
-      <button id="repairCar" data-action="reset" title="Repair and return to the road nearby"><span id="wrecked" hidden>Undrivable ·</span>Reset car <kbd>R</kbd></button>
-    </div>
-    <div id="impactPad" hidden>
-      <span>Test a 50 km/h hit</span>
-      <div role="group" aria-label="Impact location">
-        <button data-hit="-1,-1" aria-label="Front left tire">FL</button>
-        <button data-hit="0,-1">Front</button>
-        <button data-hit="1,-1" aria-label="Front right tire">FR</button>
-        <button data-hit="-1,0">Left</button>
-        <svg aria-hidden="true"><use href="#engineIcon"/></svg>
-        <button data-hit="1,0">Right</button>
-        <button data-hit="-1,1" aria-label="Rear left tire">RL</button>
-        <button data-hit="0,1">Rear</button>
-        <button data-hit="1,1" aria-label="Rear right tire">RR</button>
-      </div>
-    </div>
+    <svg id="partMap" role="img" aria-label="Car in good condition" viewBox="0 0 76 126">
+      <path class="shell" d="M14 12Q16 4 38 4T62 12Q66 20 65 45L66 94Q67 117 60 119Q38 125 16 119Q9 117 10 94L11 45Q10 20 14 12Z"/>
+      <path data-zone="engine" d="M15 14Q17 6 38 6T61 14L55 38Q38 32 21 38Z"/>
+      <path data-zone="rear" d="M20 100Q38 105 56 100L61 116Q38 123 15 116Z"/>
+      <path data-zone="FL" d="M14 17L19 39L15 45H12Q11 26 14 17Z"/>
+      <path data-zone="FR" d="M62 17L57 39L61 45H64Q65 26 62 17Z"/>
+      <path data-zone="RL" d="M12 85H17L19 98L14 114Q11 108 12 85Z"/>
+      <path data-zone="RR" d="M64 85H59L57 98L62 114Q65 108 64 85Z"/>
+      <path data-zone="left" d="M12 48H16L21 60L19 83H12Z"/>
+      <path data-zone="right" d="M64 48H60L55 60L57 83H64Z"/>
+      <path data-zone="mirrorL" d="M11 46L3 51Q1 55 5 55L11 53Z"/>
+      <path data-zone="mirrorR" d="M65 46L73 51Q75 55 71 55L65 53Z"/>
+      <path class="roof" d="M18 43Q38 34 58 43L52 58H24ZM24 62H52L54 84H22ZM22 88H54L57 97Q38 102 19 97Z"/>
+      <path class="lamps" d="M18 14L28 11M48 11L58 14M19 114L28 115M48 115L57 114"/>
+    </svg>
+    <button id="repairCar" type="button" hidden aria-label="Repair car nearby" aria-keyshortcuts="R" title="Repair car nearby (R)">R</button>
   </section>
   <div id="notice" role="status"></div>
   <div id="status"></div>
@@ -865,6 +830,12 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
           <option value="on">Cars collide</option>
         </select>
       </label>
+      <label>Crash simulator
+        <select id="aiCrashSimulator">
+          <option value="off">Off</option>
+          <option value="on">On</option>
+        </select>
+      </label>
     </div>
     <p id="aiHint" aria-live="polite">
       <span>Drivers brake early, leave space and hesitate before passing.</span>
@@ -884,7 +855,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
     <button data-open="phone"><span data-phone-label>Add steering wheel</span> <svg><use href="#wheel"/></svg></button>
     <button id="watchReplay">Watch replay <svg><use href="#play"/></svg></button>
     <button id="changeDistrict" data-open="city" hidden>District and conditions <svg><use href="#go"/></svg></button>
-    <button data-action="reset"><span id="resetLabel">Restart run</span> <kbd>R</kbd></button>
+    <button data-action="reset">Restart run <kbd>R</kbd></button>
     <button data-action="restart" hidden>Restart run <svg><use href="#reset"/></svg></button>
     <button data-open="times">Lap times <svg><use href="#trophy"/></svg></button>
     <button data-open="settings">Driving settings <svg><use href="#gear"/></svg></button>
@@ -1004,7 +975,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
       <dt id="lookAroundLabel">Look around</dt><dd><kbd id="lookAroundKey"></kbd></dd>
       <dt>Apps and music</dt><dd><kbd id="carplayKey"></kbd></dd>
       <dt>Headlights</dt><dd><kbd id="lampKey"></kbd></dd>
-      <dt>Restart and repair (offline)</dt><dd><kbd>R</kbd></dd>
+      <dt>Repair nearby or restart offline</dt><dd><kbd>R</kbd></dd>
       <dt>Pause / race menu</dt><dd><kbd>Esc</kbd></dd>
     </dl>
     <p>Move the mouse, drag on the screen or use the arrow keys to look around. Drive with WASD. Choose Hold or Toggle in Driving settings → Display.</p>
@@ -1012,7 +983,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
     <p>Pause a solo run to watch the current or last lap. Open Lap times to replay a saved best. Press C to change the replay camera.</p>
     <p>In the Batmobile, tap Rocket on the phone or press Left Shift on the keyboard. Allow two seconds for the turbine to spin up. Thrust lasts up to 15 seconds. Brake to cancel.</p>
     <p>Open City Driving and pick a starting district, time, weather and traffic level. Drive between districts at your own pace. Pause to start a new drive with different conditions. Keep left and watch the lights at each junction. The map turns with your car. With Crash simulator off, R returns you to the starting street.</p>
-    <p>In Crash simulator, R repairs your car nearby. Use Test hit to try a 50 km/h impact on the front, rear, a side or an individual tire. A test hit or nearby reset skips the current timed lap. For a fresh run, choose Pause → Restart run.</p>
+    <p>With Crash simulator on, press R to repair nearby. In AI and multiplayer races, R appears at critical damage and the race continues. A solo repair skips the current timed lap.</p>
     <p>For a donut, hold W and either A or D from a stop in first gear. At speed, tap Space while turning. Stay on the gas to keep sliding, lift to straighten or switch sides to link drifts.</p>
     <p>Each full circle you drift on the Kirisame Hills pad counts as a donut. Follow the arrows into the hills. Switch sides while the rear tires slip to keep your chain. Only metres spent drifting count. The chain ends when you regain grip, stop, leave the road or hit a barrier.</p>
     <div id="hardware"></div>
@@ -1071,9 +1042,9 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
         <label>Suggested driving line<input type="checkbox" id="drivingLine" aria-describedby="drivingLineHelp"></label>
         <p id="drivingLineHelp">Green arrows suggest accelerating. Ease off through yellow and orange. Brake at red bars. Guidance assumes an undamaged car and a clear track. Available in time trials and races.</p>
         <label>Vehicle damage<input type="checkbox" id="damageEnabled" aria-describedby="damageHelp"></label>
-        <p id="damageHelp">Turn off to repair dents and restore power and grip for you and AI drivers. Collision rules stay the same. Multiplayer always has damage on.</p>
+        <p id="damageHelp">Turn off to repair dents and restore power and grip. Multiplayer and races with Crash simulator require damage.</p>
         <label>Crash simulator<input type="checkbox" id="crashSimulator" aria-describedby="crashHelp"></label>
-        <p id="crashHelp">In solo drives, Drift and City Driving, only another hit worsens damage. Amber warns of trouble. Red marks severe damage. You can still drive on flat tires. Use Test hit for a simulated impact or R to repair nearby. Either skips the current timed lap.</p>
+        <p id="crashHelp">Impacts damage individual parts. Red means critical damage. Press R to repair nearby.</p>
       </div>
       <div role="tabpanel" id="settingsTiming" aria-labelledby="timingTab" hidden>
         <label>Personal best ghost<input type="checkbox" id="ghost" aria-describedby="ghostHelp"></label>
@@ -1164,7 +1135,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
     <a href="CREDITS.md" target="_blank">Full credits and technical references</a>
   </section>
 </dialog>
-<script type="module" src="main.js?v=rocketHint1" id="gameModule"></script>
+<script type="module" src="main.js?v=raceparts1" id="gameModule"></script>
 <script>
 // A failed static import prevents main.js from running its own startup handler.
 document.getElementById('gameModule').addEventListener('error',()=>{

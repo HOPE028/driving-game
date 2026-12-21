@@ -13,6 +13,10 @@ The host chooses **Vehicle contact** in the lobby before each race.
 - **No contact** is the default. Rivals become translucent as they draw alongside or overlap you. You can drive through them without changing speed, direction or damage.
 - **Cars collide** lets drivers push each other, spin or take damage. If someone has an older version, ask them to refresh and rejoin or switch back to **No contact**.
 
+The host can also turn on **Crash simulator**. It starts off in every new lobby and works with either contact setting. Everyone sees the same rule. Amber marks a damaged part. Red means critical damage, and another impact can cause a failure. Engine or drivetrain failure stops the car.
+
+When the red **R** button appears, press **R** or select the button to repair your car. This becomes available at critical damage after the start. Repairs place you a short distance back in a clear spot. You keep your lap count and the clock keeps running. If other cars block the nearby spots, try again once they pass.
+
 Track barriers work in both modes. The translucent leaderboard below the timer highlights your row in red. Cars are ordered by total distance across all laps. Speeds are in km/h and gaps show distance behind the leader. FIN means finished, INV means invalid race and DNF means the driver left. The fastest valid total time wins. A spin, shove or brief reversal can trigger a wrong-way warning. All backward travel costs distance. In multiplayer only, the race becomes invalid after 25 m of powered wrong-way travel in either gear. Forward progress reduces that total and each new lap starts the counter at zero. An invalid earlier lap still disqualifies the race. Results are separate from solo times and ghosts.
 
 ## Play over the internet
@@ -20,14 +24,15 @@ Track barriers work in both modes. The translucent leaderboard below the timer h
 1. Everyone should open the [current game](https://hope028.github.io/driving-game/?v=lobby1). Refresh older tabs and create a fresh lobby. Everyone needs the same lobby update.
 2. The host opens **Multiplayer**, uses **−** or **+** or types a lap count, then selects **Create lobby**. Share the same six digits or **Copy link** invitation with one or two friends. On supported devices, **Share** opens the system share sheet.
 3. Open the link to join automatically, or open **Multiplayer**, type the code or paste the link and select **Join**.
-4. The host can select **Start race** after one friend is ready or wait for the second. Everyone sees the lap count, total distance and contact setting. The grid locks for the race. New drivers can join between races.
-5. Press **Esc** or **P** or click the settings icon to open the race menu. On a phone wheel, tap **Menu**. Your car coasts while the race and clock continue. Choose **Resume** to take control. If you held a driving key when you opened the menu, release it and press it again. **R**, reset buttons and phone restart commands cannot restart an individual car in multiplayer.
+4. The host can select **Start race** after one friend is ready or wait for the second. Everyone sees the lap count, total distance, vehicle contact and Crash simulator settings. The grid locks for the race. New drivers can join between races.
+5. Press **Esc** or **P** or click the settings icon to open the race menu. On a phone wheel, tap **Menu**. Your car coasts while the race and clock continue. Choose **Resume** to take control. If you held a driving key when you opened the menu, release it and press it again. Drivers cannot restart the race individually.
 
 ## Race again with the same lobby
 
 - **Back to lobby** keeps your seat and the same invitation. An unfinished driver gets a DNF. Their car leaves the track and everyone else can keep racing, even when the host returns first. A recorded finish stands.
 - **End race for everyone** is available to the host in the race menu and while waiting in the lobby. Confirm to bring all drivers back together.
-- Once everyone is back, change cars and race options or keep the current setup. The host can invite a replacement or select **Start race** again. If everyone finishes and stays on the results screen, the host can also select **Rematch**.
+- Once everyone is back, change cars and race options or keep the current setup. The host can invite a replacement or select **Start race** again.
+- If everyone finishes and stays on the results screen, the host can change **Crash simulator** there before selecting **Rematch**. Guests see the new setting immediately. Older versions can race with the simulator off. Everyone needs the current version to turn it on.
 - **Leave lobby** disconnects you and restores your garage circuit. If the host leaves the lobby or disconnects, the room closes. Between races the host can select **Remove** next to a guest and confirm to free that seat. This does not ban the guest from rejoining.
 
 If the last guest disconnects during a race, the host can still finish. A lobby code expires after five minutes waiting without guests. Share it only with trusted friends. Keep your game tab open. Reloading the page ends your connection.
@@ -85,11 +90,13 @@ At 120 Hz each browser checks its car against a [prediction of each rival](race-
 
 During jumps and crashes, motion updates include lift, pitch and roll relative to the road and their rates of change. Both contact settings show these movements. After about three seconds at rest, an overturned car rights itself in place with the same damage and lap progress. The clock keeps running.
 
-Only ordinary motion updates travel over the network. Each browser applies its own side of a collision, so timing and force can differ between drivers, especially on a slow relay. A rival with no fresh motion for 250 ms becomes non-contact. If a car reappears inside yours, it stays non-contact until clear. Finished cars also become non-contact. For unreliable connections, use **No contact**.
+After a repair, each motion update includes the number of repairs so far in this race. A new count tells the other browsers to discard the earlier path and start drawing the car at its new location. This works even if the first update after a repair gets lost.
+
+Each browser applies its own side of a collision, so timing and force can differ between drivers, especially on a slow relay. A rival with no fresh motion for 250 ms becomes non-contact. If a car reappears inside yours, it stays non-contact until clear. Finished cars also become non-contact. For unreliable connections, use **No contact**.
 
 ## How timing and verification work
 
-Each driver simulates their own car. The host waits for everyone to confirm the roster, laps and contact setting, estimates the difference between each guest’s clock and the host clock, then schedules a shared start four seconds ahead. Race IDs, seat assignments and sequence numbers keep earlier samples out of a rematch. Results depend on each browser’s simulation and are intended for friendly competition.
+Each driver simulates their own car. The host waits for everyone to confirm the roster, laps, vehicle contact and Crash simulator settings, estimates the difference between each guest’s clock and the host clock, then schedules a shared start four seconds ahead. Race IDs, seat assignments and sequence numbers keep earlier samples out of a rematch. Results depend on each browser’s simulation and are intended for friendly competition.
 
 Motion updates use a 20 Hz clock. At 30 FPS, for example, updates alternate between gaps of one and two frames. The game sends at most one pose per frame and skips missed updates after a stall. A slow connection can still drop or combine updates. Finish packets bypass the motion limit.
 
@@ -101,6 +108,7 @@ Run `npm test` for protocol, encryption and game checks. With an existing Playwr
 - `contactRaceTest(host, guest)` checks a ghost pass through a stopped rival. Run again with `contactRaceTest(host, guest, true)` to check a host rule change, momentum transfer, separation and damage.
 - `raceCoastTest(host, guest)` checks forward and reverse coasting in the live race menu, motion and brake lights on the other screen, and held keys across settings and resume.
 - `lobbyEditTest(host, guest)` checks that two drivers can change cars, settings, track and weather across two starts with the same invitation.
+- `multiplayerCrashTest(host, guest)` in [tests/crash-mode.mjs](tests/crash-mode.mjs) checks a host enabling the simulator, both drivers repairing their cars and the host switching it off for a rematch.
 - `blockedNetworkTest(host, guest, third)` prevents the last guest from gathering usable direct candidates. It verifies the live internet relay path and, with three drivers, a simultaneous direct connection.
 - `raceMenuTest(host, guest, {third, laps:2, editLaps:true, fullLap:true})` changes the length after a guest joins and tests a two-lap race through the garage, lobby, race and rematch. Use `viaLink:true` to have the first guest open a fresh invite. The other guest uses the alternate join method. Omit `fullLap` for a shorter check with simulated finish-line crossings.
 

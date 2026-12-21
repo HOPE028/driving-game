@@ -119,6 +119,11 @@ export class AIView{
     const night=!!this.world.scene.userData.night
     for(const rival of this.grid){
       const {bot,group,body,tires,shadow,lamps,glow,ghost,solid,pose,reflection}=rival
+      // Never interpolate across a repair and sweep through the pack.
+      if(rival.repairedAt!==bot.repairedAt){
+        pose.capture(bot.car)
+        rival.repairedAt=bot.repairedAt
+      }
       pose.sample(bot.car,bot.car.suspension,fraction)
       const {car}=pose
       if(bot.finish){

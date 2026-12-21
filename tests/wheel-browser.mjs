@@ -413,21 +413,49 @@ async function aiRace(game, phone) {
     await saved('aiLaps', laps)
     assert.equal(await rivals.locator('[data-p=laps]').innerText(), String(laps))
   }
-  for (const on of [true, false, true]) {
-    const button = rivals.locator('[data-set=' + on + ']')
+  for (const [rule, pref] of [['contact', 'aiContact'], ['crashSimulator', 'aiCrashSimulator']]) for (const on of [true, false, true]) {
+    const button = rivals.locator('[data-choice=' + rule + '] [data-set=' + on + ']')
     await button.tap()
-    await saved('aiContact', on)
+    await saved(pref, on)
     assert.equal(await button.getAttribute('aria-pressed'), 'true')
   }
+  await game.evaluate(async () => {
+    const { AIRace } = await import('./ai-race.js')
+    const step = AIRace.prototype.step
+    AIRace.prototype.step = function (...args) {
+      window.aiTrial = this.game.trial
+      AIRace.prototype.step = step
+      return step.apply(this, args)
+    }
+  })
   await phone.tap('.pGo')
   await game.waitForSelector('body.ai-racing #hud')
   assert.equal(await game.textContent('#resultLaps'), '4 laps · pro')
   await phone.tap('#face:not(.parked) #pauseCap')
   await game.waitForSelector('#pausePanel')
+  await phone.tap('#pauseSettings:enabled')
+  for (const name of ['damageEnabled', 'crashSimulator']) {
+    const toggle = phone.locator('[data-setting=' + name + '] button')
+    assert.ok(await toggle.isDisabled())
+    assert.equal(await toggle.getAttribute('aria-checked'), 'true')
+  }
+  await phone.tap('#driveSettings [data-resume]')
+  await game.waitForFunction(() => window.aiTrial?.running)
+  await game.evaluate(() => aiTrial.impact(0, -aiTrial.car.spec.length / 2, 24, 'concrete', 0, { wall: true, nx: 0, nz: -1 }))
+  await game.waitForSelector('#repairCar')
+  await phone.tap('#face:not(.parked) #pauseCap')
+  await phone.tap('#pauseRepair')
+  await game.waitForFunction(() => !aiTrial.car.parts.worst && aiTrial.raceDistance < 0)
+  await game.evaluate(() => { aiTrial.lap = aiTrial.raceLaps + 1 })
+  for (const value of [false, true]) {
+    await phone.tap('#rematchCrash[aria-pressed=' + !value + ']')
+    await saved('aiCrashSimulator', value)
+    await game.waitForFunction(on => document.querySelector('#rematchCrashSimulator').value === (on ? 'on' : 'off'), value)
+  }
   await phone.tap('#stopped button:last-of-type')
   await game.waitForSelector('#drive')
   await rivals.waitFor()
-  assert.equal(await rivals.locator('[data-set=true]').getAttribute('aria-pressed'), 'true')
+  assert.equal(await rivals.locator('[data-set=true][aria-pressed=true]').count(), 2)
 }
 
 async function editLobby(game, phone) {
@@ -474,6 +502,9 @@ async function multiplayer(game, phone) {
   })
   try {
     for (const epoch of [1, 2]) {
+      const enabled = epoch === 1
+      await phone.tap('.pRoom [data-choice=crashSimulator] [data-set=' + enabled + ']')
+      await game.waitForFunction(value => friend.crashSimulator === value, enabled)
       await phone.tap('#pits[data-step=lobby] .pGo:enabled')
       await game.waitForFunction(n => friend.epoch === n && friend.inRace, epoch)
       await phone.tap('#face:not(.parked) #pauseCap')
@@ -484,6 +515,7 @@ async function multiplayer(game, phone) {
       if (epoch === 1) {
         await phone.tap('#pauseSettings')
         assert.ok(await phone.isDisabled('[data-setting=damageEnabled] button'))
+        assert.ok(await phone.isDisabled('[data-setting=crashSimulator] button'))
         const before = await game.isChecked('#tc')
         await phone.tap('[data-setting=tc] button')
         await game.waitForFunction(was => document.querySelector('#tc').checked !== was, before)

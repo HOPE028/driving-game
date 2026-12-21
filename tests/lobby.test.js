@@ -129,7 +129,10 @@ async function room(t, load, track, laps, contact, profiles=[]) {
     do {
       while (queue.length) {
         const {from,seat,packet}=queue.shift()
-        if (legacy) delete packet.contact
+        if (legacy) {
+          delete packet.contact
+          delete packet.crashSimulator
+        }
         links[seat].events.packet(packet,from)
       }
       // Include acknowledgements produced by asynchronous car loads.
@@ -381,6 +384,132 @@ test('contact locks during launch and every start packet must agree on the mode'
   }
   assert.equal(host.epoch,1)
   assert.equal(first.epoch,1)
+})
+
+test('Crash simulator is a separate host rule confirmed by every seat before a start', async t => {
+  const {host,first,second,drivers,arrive,queue,flush,start}=await room(t)
+  assert.equal(host.crashSimulator,false)
+  const bad=[null,0,1,'true',[],{}]
+  for (const crashSimulator of bad) {
+    await assert.rejects(new Lobby().create({car:'r35',paint:0,crashSimulator}),/Crash simulator/)
+    assert.equal(host.setCrashSimulator(crashSimulator),false)
+  }
+  arrive(1)
+  host.receive(queue.shift().packet,1)
+  for (const crashSimulator of bad) first.receive({...queue[0].packet,crashSimulator},0)
+  assert.equal(first.revision,0)
+  await flush()
+  assert.equal(first.setCrashSimulator(true),false)
+  const old=host.revision
+  assert.ok(host.setCrashSimulator(true))
+  await new Promise(resolve=>setImmediate(resolve))
+  for (const crashSimulator of [...bad,undefined,false]) {
+    host.receive({type:'ready',revision:host.revision,laps:3,contact:false,crashSimulator},1)
+  }
+  host.receive({type:'ready',revision:old,laps:3,crashSimulator:true},1)
+  assert.equal(host.start(),false)
+  await flush()
+  arrive(2)
+  await flush()
+  assert.ok(drivers.every(d=>d.crashSimulator && !d.contact))
+  assert.ok(host.setContact(true))
+  await flush()
+  await start()
+  assert.ok(drivers.every(d=>d.crashSimulator && d.contact && !d.setCrashSimulator(false)))
+  assert.ok(host.send(finish) && first.send(finish))
+  await flush()
+  assert.equal(host.setCrashSimulator(false),false)
+  assert.ok(second.send(finish))
+  await flush()
+  assert.ok(host.canEditRematch)
+  assert.equal(first.setCrashSimulator(false),false)
+  assert.ok(host.setCrashSimulator(false))
+  const stale=queue[0].packet
+  await flush()
+  assert.ok(drivers.every(d=>d.inRace && d.finished && !d.crashSimulator))
+  assert.ok(host.setCrashSimulator(true))
+  // No round trip between changing the rule and clicking Rematch.
+  await start()
+  first.receive(stale,0)
+  assert.ok(drivers.every(d=>d.epoch===2 && d.crashSimulator))
+  assert.ok(host.endRace())
+  await flush()
+  assert.ok(drivers.every(d=>d.crashSimulator && !d.inRace))
+})
+
+test('omitted Crash simulator fields allow legacy races only with the rule off', async t => {
+  const {host,first,arrive,flush,advance}=await room(t,null,'tsukuba',3,false,[{crashSimulator:true}])
+  let message
+  host.events.onStatus=(_,detail)=>{message=detail}
+  arrive(1)
+  await flush({legacy:true})
+  assert.equal(first.crashSimulator,false)
+  assert.equal(host.start(),false)
+  assert.match(message,/Turn Crash simulator off/i)
+  assert.ok(host.setCrashSimulator(false))
+  await flush({legacy:true})
+  assert.ok(host.start())
+  await flush({legacy:true})
+  assert.ok(host.inRace && first.inRace)
+  advance(4000)
+  assert.ok(host.send(finish) && first.send(finish))
+  await flush({legacy:true})
+  assert.ok(host.canStart)
+  assert.equal(host.setCrashSimulator(true),false)
+})
+
+test('each phase of initial launch and rematch rejects a mismatched Crash simulator rule', async t => {
+  const {host,first,drivers,arrive,flush,queue,advance}=await room(t)
+  arrive(1)
+  await flush()
+  for (let epoch=0;epoch<2;epoch++) {
+    const enabled=epoch===0
+    assert.ok(host.setCrashSimulator(enabled))
+    await flush()
+    assert.ok(host.start())
+    assert.equal(host.setCrashSimulator(!enabled),false)
+    for (const type of ['prepare','armed','start','ack']) {
+      const {packet,seat,from}=queue.shift()
+      assert.equal(packet.type,type)
+      assert.equal(packet.crashSimulator,enabled)
+      const recipient=drivers[seat]
+      for (const crashSimulator of [!enabled,'true',null]) recipient.receive({...packet,crashSimulator},from)
+      assert.equal(queue.length,0)
+      assert.equal(recipient.epoch,epoch)
+      recipient.receive(packet,from)
+    }
+    assert.ok(host.inRace && first.inRace)
+    advance(4000)
+    assert.ok(host.send(finish) && first.send(finish))
+    await flush()
+  }
+})
+
+test('repair counters survive a dropped update and relay only in a crash race', async t => {
+  const {host,first,logs,arrive,flush,start,advance,queue}=await room(t)
+  arrive(1)
+  arrive(2)
+  await flush()
+  await start()
+  assert.ok(first.send({...state,repairs:1}))
+  await flush()
+  assert.equal(logs[2].states.at(-1).repairs,undefined)
+  assert.ok(host.endRace() && host.setCrashSimulator(true))
+  await flush()
+  await start()
+  for (const repairs of [true,-1,2.5,Infinity,'2']) {
+    assert.ok(first.send({...state,repairs}))
+    await flush()
+    assert.equal(logs[0].states.at(-1).repairs,undefined)
+    advance(60)
+  }
+  assert.ok(first.send({...state,repairs:1}))
+  queue.shift()
+  advance(60)
+  assert.ok(first.send({...state,repairs:1}))
+  await flush()
+  assert.equal(logs[0].states.at(-1).repairs,1)
+  assert.equal(logs[2].states.at(-1).repairs,1)
 })
 
 test('lap counts default to three and invalid counts cannot enter the room or roster', async t => {

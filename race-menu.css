@@ -25,9 +25,17 @@
 #lobbyPaint button::before{content:"";background:var(--paint);border-radius:50%;width:100%;aspect-ratio:1;box-shadow:inset 0 0 0 1px #ffffff47}
 #lobbyPaint button:hover{border-color:#ffffff69}
 #lobbyPaint button[aria-pressed=true]{border-color:white}
-#lapPicker,#lobbyContact,#lobbyRain{border:1px solid #ffffff3d;border-radius:5px;background:#0d1623}
-#lobbyContact,#lobbyRain{width:130px;min-height:36px;padding:0 8px;font-size:15px;font-weight:600}
-#lobbyContact:hover,#lobbyRain:hover{border-color:#ffffff80}
+#lapPicker,.race-grid select,#rematchCrashSimulator{border:1px solid #ffffff3d;border-radius:5px;background:#0d1623}
+.race-grid select,#rematchCrashSimulator{width:130px;min-height:36px;padding:0 8px;font-size:15px;font-weight:600}
+.race-grid select:hover,#rematchCrashSimulator:hover{border-color:#ffffff80}
+#rematchCrashRule{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:14px;color:#c8d3df;border-top:1px solid #ffffff24;padding:10px 0 4px}
+#rematchCrashSimulator{width:95px;color:white}
+#rematchCrashValue{color:white}
+body.racing:not(.ai-racing) #result{max-height:96dvh;overflow:auto;pointer-events:auto;touch-action:pan-y}
+@media(max-height:450px){
+  #rematchCrashRule{padding:5px 0 0}
+  #rematchCrashSimulator{min-height:30px}
+}
 #lapPicker{display:flex;align-items:stretch}
 #lapPicker button{padding:0;width:38px;min-height:34px;font-size:20px;line-height:1;background:#ffffff0e;touch-action:manipulation}
 #lapPicker button:hover:enabled{background:#ffffff24}

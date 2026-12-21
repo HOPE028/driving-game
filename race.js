@@ -9,7 +9,7 @@ import {lapTime} from './session.js'
 import {RaceMenu} from './race-menu.js'
 import {driverLabel} from './multiplayer.js'
 import {Suspension} from './suspension.js'
-import {RivalMotion,crashPose,followRival} from './rival-motion.js'
+import {RivalMotion,crashPose,followRival,predict} from './rival-motion.js'
 import {RivalContact,ghostOpacity} from './race-contact.js'
 import {finishMs,measureDriver,rankDrivers} from './standings.js'
 
@@ -113,6 +113,7 @@ class Rival{
     this.pose={x,z:0,yaw:0,speed:0,frontSpin:0,rearSpin:0,rpm:this.spec.idleRpm,steering:0,braking:false}
     this.ride.reset()
     this.pose.tireContacts=this.ride.contacts
+    this.repairs=0
     this.motion=new RivalMotion(this.pose)
     this.lod={}
     this.contact=contact?new RivalContact(this.spec,this.motion):null
@@ -122,6 +123,16 @@ class Rival{
     scene.add(this.view.root,this.shadow,this.far,this.ghost)
   }
   get last(){return this.motion.last}
+  receive(state,arrival){
+    if(state.repairs>this.repairs){
+      // The position changed discontinuously. Never interpolate through
+      // another car, or carry a pre-repair impulse into the new position.
+      this.repairs=state.repairs
+      this.motion=new RivalMotion(state)
+      this.ride.reset()
+      if(this.contact)this.contact=new RivalContact(this.spec,this.motion)
+    }else this.motion.receive(state,arrival)
+  }
   mirror(active){
     this.shadow.visible=active||this.lod.level!=='hidden'
     this.view.root.visible=this.lod.level==='full'&&!active&&!this.ghost.visible
@@ -235,7 +246,7 @@ export class Race{
       onState:(state,seat)=>{
         const rival=this.rivals.get(seat)
         if(!rival?.entry||rival.entry.finish)return
-        rival.car.motion.receive(state,(performance.now()-this.deadline)*.001)
+        rival.car.receive(state,(performance.now()-this.deadline)*.001)
         if(state.finished){
           rival.entry.finish=state
           this.resultsDirty=true
@@ -251,8 +262,9 @@ export class Race{
         this.resultsDirty=true
         this.deadline=this.prev=deadline
         this.lostTime=0
+        this.repairs=0
         label('resultLaps',laps+(laps===1?' lap':' laps'))
-        const game=this.game=start(lobby.players.get(0).rain,laps)
+        const game=this.game=start(lobby.players.get(0).rain,laps,undefined,lobby.crashSimulator)
         const {car,trial}=game
         // Seats can have gaps after a disconnect. All clients grid in
         // the same order, independent of the order their models loaded.
@@ -301,10 +313,31 @@ export class Race{
         document.body.classList.add('racing')
         label('resultExit','Back to lobby')
         el('duel').hidden=el('raceMenu').hidden=false
-        el('result').hidden=el('rematch').hidden=true
+        el('result').hidden=el('rematch').hidden=el('rematchCrashRule').hidden=true
       }
     })
     el('rematch').onclick=()=>this.net.lobby.start()
+    el('rematchCrashSimulator').addEventListener('change',event=>{
+      if(this.active)this.net.lobby.setCrashSimulator(event.target.value==='on')
+    })
+  }
+  recoveryRivals(){
+    const cars=[]
+    for(const {car,spec,entry} of this.rivals.values()){
+      if(!entry||entry.finish)continue
+      // Prefer the actual contact proxy, otherwise predict the rival on
+      // the current race clock rather than using the delayed drawing.
+      const p=car.contact?.active?car.contact.body:{}
+      if(!car.contact?.active)predict(car.last,this.time,p)
+      cars.push({spec,x:p.x,z:p.z,yaw:p.yaw,vx:p.vx,vz:p.vz})
+    }
+    return cars
+  }
+  recovered(){
+    this.repairs++
+    for(const {car} of this.rivals.values()){
+      if(car.contact)car.contact.active=false
+    }
   }
   load(info,seat){
     const spec=CARS.find(car=>car.id===info.car),color=finishes[info.paint][1]
@@ -388,7 +421,7 @@ export class Race{
     this.signal=null
     document.body.classList.remove('racing')
     label('resultExit','Garage')
-    el('rivals').hidden=el('duel').hidden=el('raceMenu').hidden=true
+    el('rivals').hidden=el('duel').hidden=el('raceMenu').hidden=el('rematchCrashRule').hidden=true
   }
   close(){
     this.net.close()
@@ -441,6 +474,7 @@ export class Race{
           speed:car.speed,steering:car.steering,braking:car.braking,
           distance:trial.raceDistance,lap:Math.min(trial.lap,trial.raceLaps),
           elapsed:trial.raceElapsed+this.lostTime,invalid:trial.raceInvalid,finished,crash:crashPose(car)}
+        if(this.repairs)state.repairs=this.repairs
         if(finished){
           this.finish=this.local.finish=state
           this.resultsDirty=true
@@ -461,9 +495,21 @@ export class Race{
     }
     if(leaveReason||this.finish){
       if(this.resultsDirty)this.result(leaveReason)
-      const hideRematch=!!leaveReason||!(lobby.host&&lobby.canStart)
-      if(el('rematch').hidden!==hideRematch)el('rematch').hidden=hideRematch
+      this.showRematch(lobby,!leaveReason&&lobby.canStart)
     }
+  }
+  showRematch(lobby,ready){
+    const button=el('rematch'),rule=el('rematchCrashRule')
+    const show=ready&&lobby.host
+    if(button.hidden===show)button.hidden=!show
+    if(rule.hidden===ready)rule.hidden=!ready
+    if(!ready)return
+    const edit=lobby.canEditRematch,select=el('rematchCrashSimulator'),value=el('rematchCrashValue')
+    if(select.hidden===edit)select.hidden=!edit
+    if(value.hidden!==edit)value.hidden=edit
+    const choice=lobby.crashSimulator?'on':'off'
+    if(select.value!==choice)select.value=choice
+    label('rematchCrashValue',lobby.crashSimulator?'On':'Off')
   }
   standings(time,speed){
     this.local.speed=speed
