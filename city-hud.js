@@ -26,7 +26,6 @@ function drawOverview(city){
   if(city.county){
     countyLand(document.getElementById('cityCoast'))
     countyRoads(routes,city)
-    countyLabels(labels,document.getElementById('cityExits'),city)
     document.getElementById('cityGrid').setAttribute('d','')
     routes.dataset.city=key
     return
@@ -116,13 +115,21 @@ function mapControls(panel,city,driver,signal){
   const plus=panel.querySelector('#cityZoomIn'),minus=panel.querySelector('#cityZoomOut')
   const bounds=boundsFor(city),maximum=city.county?26:5
   let box=bounds,zoom=1,drag,moved=false
+  function annotate(){
+    if(!city.county)return
+    const width=chart.clientWidth||920
+    chart.style.setProperty('--county-symbol',box[2]/width*.17)
+    chart.style.setProperty('--county-unit',box[2]/width+'px')
+    countyLabels(panel.querySelector('#cityLabels'),panel.querySelector('#cityExits'),city,box,width)
+  }
+  if(city.county)window.addEventListener('resize',annotate,{signal})
   function frame(x,z){
     box=mapWindow(bounds,zoom,x,z)
     chart.setAttribute('viewBox',box.join(' '))
     chart.style.setProperty('--map-scale',zoom)
     chart.toggleAttribute('data-zoomed',zoom>1)
     chart.toggleAttribute('data-exits',city.bay&&zoom>=2.5)
-    chart.toggleAttribute('data-beaches',city.county&&zoom>=4)
+    if(!drag)annotate()
     minus.disabled=zoom===1
     plus.disabled=zoom===maximum
   }
@@ -165,7 +172,11 @@ function mapControls(panel,city,driver,signal){
     const [x,z,w,h]=drag.box
     frame(x+w/2-dx*drag.unit,z+h/2-dy*drag.unit)
   },{signal})
-  chart.addEventListener('lostpointercapture',()=>{drag=null},{signal})
+  // Keep the captured label in the DOM until its drag ends.
+  chart.addEventListener('lostpointercapture',()=>{
+    drag=null
+    if(moved)annotate()
+  },{signal})
   // A completed drag must never replace an active trip with a stray pin.
   chart.addEventListener('click',e=>{
     if(moved)e.stopImmediatePropagation()
@@ -188,6 +199,7 @@ function cityOverview(guide,city){
   }
   function show(open,keyboard){
     controls?.abort()
+    panel.hidden=!open
     if(open){
       drawOverview(city)
       guide.open()
@@ -199,7 +211,6 @@ function cityOverview(guide,city){
         document.addEventListener(event,dismiss,{signal:controls.signal})
       }
     }
-    panel.hidden=!open
     button.setAttribute('aria-expanded',String(open))
     if(keyboard)(open?close:button).focus({preventScroll:true})
     else button.blur()

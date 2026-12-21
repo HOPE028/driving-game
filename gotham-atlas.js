@@ -41,82 +41,172 @@ export function countyLand(group){
 export function countyRoads(group,layout){
   group.replaceChildren()
   const {streets,highways,ramps}=layout.network
-  function layer(lines,stroke,width,border=false){
-    const d=lines.map(r=>path(r.line)).join('')
-    const style={d,fill:'none','stroke-linecap':'round','stroke-linejoin':'round'}
-    if(border)element(group,'path',{...style,stroke:'#0a1c30','stroke-width':width+17})
-    element(group,'path',{...style,stroke,'stroke-width':width})
+  // Preserve the road widths in world units up close. At county and
+  // thumbnail scales, keep a minimum stroke in screen pixels.
+  function line(d,stroke,width,pixels){
+    element(group,'path',{d,fill:'none',stroke,'stroke-width':width,'stroke-linecap':'round','stroke-linejoin':'round',
+      style:'--metres:'+width+'px;--line:'+pixels})
   }
-  layer(streets.filter(r=>r.kind==='street'),'#647e92',13)
-  layer(streets.filter(r=>r.kind==='avenue'),'#a6becc',19)
-  layer(streets.filter(r=>r.quay),'#bce1e5',22)
-  layer(streets.filter(r=>r.kind==='bridge'),'#96e6ff',24,true)
-  layer(highways,'#ffc76e',43,true)
-  layer(ramps,'#70e3c6',21)
+  function layer(lines,stroke,width,pixels,border=false){
+    const d=lines.map(r=>path(r.line)).join('')
+    if(border)line(d,'#0a1c30',width+12,pixels+1)
+    line(d,stroke,width,pixels)
+  }
+  layer(streets.filter(r=>r.kind==='street'),'#647e92',13,.5)
+  layer(streets.filter(r=>r.kind==='avenue'),'#a6becc',19,.75)
+  layer(streets.filter(r=>r.quay),'#bce1e5',22,.95)
+  layer(streets.filter(r=>r.kind==='bridge'),'#96e6ff',24,1.2,true)
+  layer(highways,'#ffc76e',34,1.8,true)
+  layer(ramps,'#70e3c6',13,1.05)
   for(const {p} of layout.pavement.barricades){
-    element(group,'path',{d:'M'+pair(offset(p,-76))+'L'+pair(offset(p,76)),stroke:'#ff655e','stroke-width':51})
+    line('M'+pair(offset(p,-76))+'L'+pair(offset(p,76)),'#ff655e',51,2.5)
   }
 }
 
-export function countyLabels(group,exits,layout){
+const gold='#ffd68a',ink='#e7f4ff',blue='#97e4ff',lilac='#efcafe'
+const districts=[
+  ['Somerset',61,369],['Goodwin Airport',72,162],['Merchants Bridge',261,37,gold],
+  ['Bristol',452,76],['Robert Kane Bridge',626,223,gold],['Trigate Bridge',190,281,gold],
+  ['Amusement Mile',412,159],['Robinson Park',324,468,'#afffcd'],
+  ['Arkham Asylum',263,347],['Cape Carmine',582,456,sand],
+  ['Brown Bridge',139,600,gold],['Port Adams',585,595],
+  ['Dixon Docks',167,691],['Tricorner Yards',238,793],
+  ['Blackgate Isle',480,789],['Diamond District',394,572],
+  ['GOTHAM RIVER',174,434,blue],['GOTHAM HARBOR',375,862,blue]
+]
+const local=[
+  ['Gotham Parkway',491,414,gold],['Essen-Gordon Expressway',365,310,gold],
+  ['Botanical Gardens',367,259],['Rogers Yacht Basin',471,234,blue],
+  ['Sheldon Park',542,273],['Robbinsville',532,367],
+  ['West River Drive',202,424],['Ocean Avenue',435,180],
+  ['Harbor Esplanade',549,645],['Aparo South',233,493,gold],['Times Square',359,616],
+  ['Grand Circus',400,560],['Sullivan Island',409,701],
+  ['Paris Island',355,716],['Wayne Manor Road',526,48]
+]
+
+// Lay out type in screen pixels. Only recalculate when the map view
+// changes, never on the car update path. Reserve space for exits first.
+export function countyAnnotations(layout,box,width){
+  const [left,top,w,h]=box,zoom=layout.chart[2]/w,unit=w/width
+  const items=[],used=new Set(),large=width>=770?13:width>=510?11.5:10.5
+  function add(type,name,x,z,size,fill,angle=0,link){
+    if(used.has(name))return false
+    const dx=Math.abs(Math.cos(angle)),dz=Math.abs(Math.sin(angle))
+    const badge=type==='exit',height=size*(badge?1.68:1.29),length=badge?size*2.22:size*(name.length*.599+.5)
+    const a=unit*(dx*length+dz*height+3)/2,b=unit*(dx*height+dz*length+3)/2
+    if(x-a<left||x+a>left+w||z-b<top||z+b>top+h)return false
+    if(zoom===1&&x-a<left+w*.04+unit*96&&z-b<top+h*.055+unit*158)return false
+    if(items.some(t=>Math.abs(t.x-x)<a+t.a&&Math.abs(t.z-z)<b+t.b))return false
+    items.push({type,name,x,z,a,b,size:size*unit,fill,angle,link})
+    used.add(name)
+    return true
+  }
+  if(zoom>=2.5){
+    for(const r of layout.network.ramps){
+      if(!r.number)continue
+      const p=r.sample(Math.min(90,r.length*.24))
+      if(p.x<left||p.x>left+w||p.z<top||p.z>top+h)continue
+      const side=r.from.heading
+      const dx=p.nx*side,dz=p.nz*side
+      for(const [away,along] of [[19,0],[-19,0],[16,21],[-16,-21],[16,-21],[-16,21],[0,0]]){
+        const x=p.x+unit*(dx*away+dz*along),z=p.z+unit*(dz*away-dx*along)
+        if(add('exit',String(r.number),x,z,11,'#effff7',0,p))break
+      }
+    }
+  }
+  if(zoom<4){
+    for(const [name,u,v,color] of zoom>=2.5?[...districts,...local]:districts){
+      const {x,z}=position(u,v)
+      add('district',name,x,z,large,color??ink)
+    }
+    return items
+  }
+  // At street scale, use actual mapped entrances instead of the label
+  // offsets on the county plate. Text stays clear of the point itself.
+  function mark(name,p,color){
+    if(p.x<left||p.x>left+w||p.z<top||p.z>top+h)return
+    for(const y of [-12,13,-25,26]){
+      if(add('place',name,p.x,p.z+y*unit,large,color,0,p))break
+    }
+  }
+  for(const beach of beaches)mark(beach.name,beach.point(beach.length/2,12),sand)
+  for(const site of landmarks)mark(site.name,site,lilac)
+  for(const place of [...layout.starts,...layout.places])if(!used.has(place.name))mark(place.name,place.spawn,ink)
+  // Pick the straightest visible stretch near the middle of each road.
+  // Keep the lettering upright even on southbound and westbound streets.
+  const cx=left+w/2,cz=top+h/2,nearby=new Map()
+  for(const {road:r,mid,a,b} of layout.network.segments.around(cx,cz,w/2)){
+    if(r.kind==='ramp'||used.has(r.name)||mid.x<left||mid.x>left+w||mid.z<top||mid.z>top+h)continue
+    const s=(a.s+b.s)*.5,half=unit*(r.name.length*3.4+4)
+    if(Math.min(s,r.length-s)<half)continue
+    const dist=(mid.x-cx)**2+(mid.z-cz)**2
+    const current=nearby.get(r)
+    if(current&&current.dist<=dist)continue
+    const start=r.sample(s-half),end=r.sample(s+half)
+    if(Math.hypot(start.x+end.x-2*mid.x,start.z+end.z-2*mid.z)>unit*6)continue
+    nearby.set(r,{r,s,dist,rank:r.level?0:r.quay?1:r.kind==='bridge'?2:r.width>=8?3:4})
+  }
+  const candidates=[...nearby.values()].sort((a,b)=>a.rank-b.rank||a.dist-b.dist)
+  for(const {r,s,rank} of candidates){
+    const p=r.sample(s)
+    const angle=Math.atan2(-p.nx,p.nz)
+    const upright=angle>Math.PI/2?angle-Math.PI:angle< -Math.PI/2?angle+Math.PI:angle
+    const color=[gold,'#bde9f2',blue,'#d9e9ff','#b7cadc'][rank]
+    for(const side of [1,-1]){
+      const q=offset(p,side*(r.width+unit*7))
+      if(add('street',r.name,q.x,q.z,rank<3?11:10,color,upright))break
+    }
+    if(items.length>=96)break
+  }
+  return items
+}
+
+export function countyLabels(group,exits,layout,box=layout.chart,width=990){
+  group.replaceChildren()
   exits.replaceChildren()
-  for(const road of layout.network.ramps){
-    if(!road.number)continue
-    const {x,z}=road.sample(Math.min(135,road.length*.36))
-    const label=element(exits,'g',{transform:'translate('+x+' '+z+')'})
-    element(label,'rect',{x:-75,y:-53,width:150,height:106,rx:19,fill:'#134e51',stroke:'#97ffdb','stroke-width':7})
-    element(label,'text',{y:25,fill:'#effff7','font-size':75},road.number)
+  for(const {type,name,x,z,size,fill,angle,link} of countyAnnotations(layout,box,width)){
+    if(type==='exit'){
+      const g=element(exits,'g',{transform:'translate('+x+' '+z+') scale('+size+')'})
+      element(g,'path',{d:'M0 0L'+(link.x-x)/size+' '+(link.z-z)/size,stroke:'#97ffdb','stroke-width':.11})
+      const sign=element(g,'g',{class:'countyExit'})
+      sign.dataset.exit=name
+      element(sign,'title',{},'Route to Exit '+name)
+      element(sign,'rect',{x:-1.11,y:-.84,width:2.22,height:1.68,rx:.31,fill:'#104d46',stroke:'#91f9d6','stroke-width':.1})
+      element(sign,'text',{y:.34,fill,'font-size':1},name)
+      continue
+    }
+    if(link)element(group,'circle',{cx:link.x,cy:link.z,r:size*.27,fill,stroke:'#0c1c2b','stroke-width':size*.13})
+    const text=element(group,'text',{transform:'translate('+x+' '+z+') rotate('+(angle*180/Math.PI)+')',
+      y:size*.34,fill,'font-size':size,'stroke-width':size*.2,class:type},name)
+    if(type!=='street'&&!name.startsWith('GOTHAM '))text.dataset.place=name
   }
-  for(const {name,length,point} of beaches){
-    const {x,z}=point(length/2,176)
-    const label=element(group,'text',{x,y:z,fill:sand,class:'beachName'},name)
-    label.dataset.place=name
-  }
-  function print(name,x,z,ink,detail=false){
-    const p=position(x,z)
-    const text=element(group,'text',{x:p.x,y:p.z,fill:ink,class:detail?'local':'major'},name)
-    text.dataset.place=name
-  }
-  const road='#ffd68a',land='#e7f4ff',blue='#97e4ff'
-  for(const [name,x,z,color,detail] of [
-    ['Somerset',61,369,land],['Goodwin Airport',72,162,land],['Merchants Bridge',261,37,road],
-    ['Bristol',452,76,land],['Robert Kane Bridge',626,223,road],['Trigate Bridge',190,281,road],
-    ['Amusement Mile',412,159,land],['Robinson Park',324,468,'#afffcd'],
-    ['Arkham Asylum',263,347,land],['Cape Carmine',582,456,sand],
-    ['Brown Bridge',139,600,road],['Port Adams',585,595,land],
-    ['Dixon Docks',167,691,land],['Tricorner Yards',238,793,land],
-    ['Blackgate Isle',480,789,land],['Diamond District',394,572,land],
-    ['GOTHAM RIVER',174,434,blue],['GOTHAM HARBOR',375,862,blue],
-    ['Gotham Parkway',491,414,road,true],['Essen-Gordon Expressway',365,310,road,true],
-    ['Botanical Gardens',367,259,land,true],['Rogers Yacht Basin',471,234,blue,true],
-    ['Sheldon Park',542,273,land,true],['Robbinsville',532,367,land,true],
-    ['West River Drive',202,424,land,true],['Ocean Avenue',435,180,land,true],
-    ['Harbor Esplanade',549,645,land,true],['Aparo South',233,493,road,true],['Times Square',359,616,land,true],
-    ['Grand Circus',400,560,land,true],['Sullivan Island',409,701,land,true],
-    ['Paris Island',355,716,land,true],['Wayne Manor Road',526,48,land,true]
-  ])print(name,x,z,color,detail)
-  const key=element(group,'g',{class:'countyLegend','text-anchor':'start',fill:'#bad2e4','font-size':302,'stroke-width':0})
+  if(box[2]<layout.chart[2])return
+  const unit=box[2]/width
+  const key=element(group,'g',{class:'countyLegend','text-anchor':'start',fill:'#bad2e4','font-size':11*unit,'stroke-width':0})
   function note(x,z,text,extra={}){
     const p=position(x,z)
     element(key,'text',{x:p.x,y:p.z,...extra},text)
   }
-  note(-222,57,'GOTHAM',{fill:'#f4f8ff','font-size':445,'font-weight':900})
-  note(-222,79,'COUNTY  /  NIGHT',{fill:'#8ecde6','letter-spacing':33,'font-size':240})
-  for(const [i,[title,color]] of [
+  const p=position(width<510?-239:-222,44),scale=width<510?.88:1
+  const title=element(key,'g',{transform:'translate('+p.x+' '+p.z+') scale('+unit*scale+')','font-size':11})
+  element(title,'text',{y:12,fill:'#f4f8ff','font-size':16,'font-weight':900},'GOTHAM')
+  element(title,'text',{y:29,fill:'#8ecde6','letter-spacing':1,'font-size':9},'COUNTY  /  NIGHT')
+  for(const [i,[label,color]] of [
     ['Expressway','#ffc76e'],['Exit ramp','#70e3c6'],['Bridge','#96e6ff'],
     ['Beach',sand],['Closed end','#ff655e']
   ].entries()){
-    const v=127+i*30
-    element(key,'path',{d:path([position(-222,v-4),position(-198,v-4)]),stroke:color,'stroke-width':55})
-    note(-185,v,title)
+    const z=52+i*20
+    element(title,'path',{d:'M0 '+(z-4)+'h17',stroke:color,'stroke-width':2.5})
+    element(title,'text',{x:24,y:z},label)
   }
+  element(title,'text',{y:155,fill:'#95efe1','font-size':10},'Zoom for exits')
   for(let i=0;i<3;i++){
     const p=position(655+i*64,872)
     element(key,'rect',{x:p.x,y:p.z,width:1609.344,height:92,fill:i%2?'#3c657b':'#bedce8'})
   }
-  note(655,895,'0')
-  note(847,895,'3 MI',{'text-anchor':'end'})
-  note(782,60,'N',{'text-anchor':'middle','font-size':318})
+  note(655,872,'0',{dy:unit*14+92})
+  note(847,872,'3 MI',{dy:unit*14+92,'text-anchor':'end'})
+  note(782,60,'N',{'text-anchor':'middle'})
   polygon(key,[position(782,69),position(771,98),position(782,91),position(793,98)],'#b9deef','none')
 }
 

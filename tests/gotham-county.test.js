@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {CrashRecovery} from '../crash-recovery.js'
 import {county} from '../gotham-county.js'
+import {countyAnnotations} from '../gotham-atlas.js'
 import {beaches,landAt,landmarks,metre,pierAt,piers,position,reserved,runways,sandStart,shallowsEnd,tide} from '../gotham-geography.js'
 import {distance,offset} from '../gotham-network.js'
 import {parcels} from '../gotham-lots.js'
@@ -276,5 +277,40 @@ test('the marked runways are open asphalt with no building lots',()=>{
       const road=county.locate(x,z,0)
       assert.ok(!road.water&&road.grip>=.9,strip.name)
     }
+  }
+})
+
+test('the overview fits its labels and reveals routable exit numbers at street scale',()=>{
+  const [left,top,width,height]=county.chart
+  const names=new Set([...county.starts,...county.places].map(p=>p.name))
+  function labels(box,pixels){
+    const [x,z,w,h]=box
+    const items=countyAnnotations(county,box,pixels)
+    for(const [i,t] of items.entries()){
+      assert.ok(t.x-t.a>=x&&t.x+t.a<=x+w&&t.z-t.b>=z&&t.z+t.b<=z+h,t.name)
+      for(let j=0;j<i;j++){
+        const other=items[j]
+        assert.ok(Math.abs(other.x-t.x)>=other.a+t.a||Math.abs(other.z-t.z)>=other.b+t.b,t.name)
+      }
+      if(t.type==='place'||t.type==='district'&&!t.name.startsWith('GOTHAM '))assert.ok(names.has(t.name),t.name)
+    }
+    return items
+  }
+  for(const pixels of [380,680,990]){
+    const full=labels(county.chart,pixels)
+    assert.ok(full.some(t=>t.name==='Robinson Park'))
+    assert.ok(full.every(t=>t.type==='district'))
+  }
+  const w=width/12,h=height/12
+  for(const r of network.ramps){
+    if(!r.number)continue
+    const p=r.sample(r.length*.5)
+    const box=[Math.max(left,Math.min(left+width-w,p.x-w/2)),Math.max(top,Math.min(top+height-h,p.z-h/2)),w,h]
+    const badge=labels(box,680).find(t=>t.type==='exit'&&t.name===String(r.number))
+    assert.ok(badge,r.name)
+    const trip=planTrip(p,'Exit '+r.number,county)
+    assert.ok(distance(trip.target,p)<1,r.name)
+    const route=trip.route(county.spawn)
+    assert.ok(distance(route.points.at(-1),trip.target)<1,r.name)
   }
 })

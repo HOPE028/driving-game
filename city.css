@@ -386,20 +386,21 @@
 
 /* County view. Map units are metres. Keep pins and type legible across
    the whole river and down to an individual slip road. */
-#cityChart[data-county] #cityLabels{
-  font-size:calc(340px / var(--map-scale,1));stroke-width:calc(78px / var(--map-scale,1))
-}
-#cityChart[data-county] :is(.local,.beachName),#cityChart[data-county][data-zoomed] .countyLegend{display:none}
-#cityChart[data-county][data-beaches] .beachName{display:inline}
-#cityChart[data-county][data-exits] .local{display:inline}
-#cityChart[data-county] #cityLabels .countyLegend{pointer-events:none}
+#cityChart[data-county] #cityLabels :is(text:not([data-place]),circle,.countyLegend){pointer-events:none}
+#cityChart[data-county] .countyExit{pointer-events:all;cursor:pointer}
+#cityChart[data-county] .countyExit:hover rect{fill:#0e7360;stroke:#d3ffb3}
 #cityChart[data-county] :is(#cityCursor path,#cityPin circle,#cityStops circle){
-  transform-box:fill-box;transform-origin:center;scale:calc(5 / var(--map-scale,1))
+  transform-box:fill-box;transform-origin:center;scale:var(--county-symbol,1)
 }
-#cityChart[data-county] :is(#cityFuture,#cityTrail){stroke-width:max(36px,calc(139px / var(--map-scale,1)))}
-#cityChart[data-county] use{stroke-width:max(19px,calc(77px / var(--map-scale,1)))}
+#cityChart[data-county] .cityRouteOutline{stroke-width:max(10px,var(--county-unit) * 5)}
+#cityChart[data-county] use{stroke-width:max(6px,var(--county-unit) * 3)}
+#cityChart[data-county] use[href="#cityFuture"]{
+  stroke-dasharray:max(16px,var(--county-unit) * 9) max(10px,var(--county-unit) * 5)
+}
+#cityChart[data-county] #cityRoutes path{stroke-width:max(var(--metres),var(--county-unit) * var(--line))}
+#cityAtlas[data-county] #atlasHighways path{vector-effect:non-scaling-stroke;stroke-width:calc(1px * var(--line))}
 #cityAtlas[data-county] #atlasNorth{display:none}
-#cityAtlas[data-county] #atlasActive{stroke-width:95px;fill:none}
+#cityAtlas[data-county] #atlasActive{stroke-width:2.2px;vector-effect:non-scaling-stroke;fill:none}
 #cityAtlas[data-county] button{
   width:clamp(17px,5cqw,29px);height:auto;min-height:0;aspect-ratio:1;
   font-size:clamp(9px,2.3cqw,12px)
@@ -407,4 +408,7 @@
 #cityAtlas[data-county] button:not(:is(:hover,:focus-visible,[aria-pressed=true])) span{display:none}
 #cityAtlas[data-county] button:is(:hover,:focus-visible,[aria-pressed=true]){z-index:2}
 #cityAtlas[data-county] button span{left:50%;translate:-50% 0}
-#cityAtlas[data-county]+.cityKey span:nth-child(2){display:none}
+#cityAtlas[data-county]+.cityKey{gap:7px 16px;flex-wrap:wrap}
+#cityAtlas[data-county]+.cityKey .legacyKey,#cityAtlas:not([data-county])+.cityKey .countyKey{display:none}
+.cityKey .selected::before{background:#fff4cd}
+.cityKey .ramp::before{background:#70e3c6}

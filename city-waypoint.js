@@ -47,6 +47,19 @@ export function waypoints(layout=city){
   if(!layout.highway)group('Connections',decks.filter(d=>!locations.has(d.name)).map(d=>({
     name:d.name,spawn:d.line[Math.floor(d.line.length*.5)]
   })))
+  // A label is offset for readability. Route to the slip itself, with
+  // its elevation, even when another road runs under the badge.
+  const exits=new Map()
+  if(layout.county){
+    const choices=[]
+    for(const r of layout.network.ramps){
+      if(!r.number)continue
+      const name='Exit '+r.number+' · '+r.name
+      exits.set(String(r.number),name)
+      choices.push({name,spawn:r.sample(r.length*.5)})
+    }
+    group('Expressway exits',choices)
+  }
   let plan,last,path,arrival,driver,clock,tail,onward,active
   function label(target,value){
     if(target.textContent!==value)target.textContent=value
@@ -99,7 +112,7 @@ export function waypoints(layout=city){
   }
   cancel()
   chart.onclick=e=>{
-    const name=e.target.dataset.place
+    const name=e.target.dataset.place??exits.get(e.target.closest('.countyExit')?.dataset.exit)
     if(locations.has(name))select(locations.get(name),name)
     else{
       const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(chart.getScreenCTM().inverse())
