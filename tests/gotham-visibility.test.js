@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {streetView} from '../gotham-visibility.js'
+import {streetView,reflections,detachReflections} from '../gotham-visibility.js'
 
 const tower={x:0,z:-32,width:24,depth:22,rx:1,rz:0,height:45}
 const bounds=(x,z,low,high,w=5)=>({
@@ -37,4 +37,37 @@ test('a second camera, a gap and the angle seam cannot inherit a hidden wall',()
   view.begin({x:0,y:51,z:0})
   view.block(tower)
   assert.ok(!view.hidden(bounds(0,-145,0,16)))
+})
+
+test('the reflection scenes keep only nearby blocks and ignore the main camera visibility',()=>{
+  const wet=new Set(),paint=new Set()
+  const weather={reflected:{add(copy){wet.add(copy)}}}
+  const finish={attach(mesh){
+    const copy={visible:mesh.visible,removeFromParent(){paint.delete(copy)}}
+    paint.add(copy)
+    return copy
+  }}
+  const meshes=['city','walk','signals','paint'].map(key=>({key,mesh:{
+    visible:false,clone(){return {visible:false,removeFromParent(){wet.delete(this)}}}
+  }}))
+  const tile={meshes}
+  function move(distance,expected,shown){
+    tile.distance=distance
+    reflections(tile,weather,finish)
+    assert.equal(wet.size,expected)
+    assert.equal(paint.size,expected)
+    for(const copy of [...wet,...paint])assert.equal(copy.visible,shown)
+    for(const item of meshes)assert.equal(item.mesh.visible,false)
+  }
+  move(400,0)
+  move(190,2,true)
+  const first=meshes[0].probe
+  move(220,2,false)
+  move(184,2,true)
+  assert.equal(first,meshes[0].probe)
+  move(290,0)
+  move(50,2,true)
+  assert.ok(first!==meshes[0].probe)
+  for(const item of meshes)detachReflections(item)
+  assert.equal(wet.size+paint.size,0)
 })

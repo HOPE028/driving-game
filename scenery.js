@@ -5,6 +5,14 @@ import { asphaltPixels, fieldPixels, fieldSize, fieldSpan, heightSpan, roadSize 
 // often alternate between a few colors or UVs at the same position.
 // Verify every attribute before sharing a vertex across two quads.
 const buckets=8192,ways=4;
+// Packing is synchronous and no geometry retains the corner lookup.
+// A city block may finish a dozen batches, including very small signs.
+let cornerTable;
+function clearCornerTable() {
+  if(!cornerTable)cornerTable=new Uint32Array(buckets*ways);
+  else cornerTable.fill(0);
+  return cornerTable;
+}
 function pack(batch) {
   const {pos,tints:col,coords:uv,mat,shaderInputs,parts,perCorner}=batch;
   const rgb=i=>3*(perCorner?i:i>>2);
@@ -23,7 +31,7 @@ function pack(batch) {
   const tinted=custom || col.some(v=>v!==1);
   // Preserve blend rounding on translucent strips and leave arbitrary
   // animated vertices alone. Rigid parts carry a separate ID below.
-  const lookup=mat.transparent||mat.userData.vertexMotion?null:new Uint32Array(buckets*ways);
+  const lookup=mat.transparent||mat.userData.vertexMotion?null:clearCornerTable();
   const remap=new Uint32Array(pos.length/3);
   let count=0;
   const same3=(a,i,j)=>a[i]===a[j] && a[i+1]===a[j+1] && a[i+2]===a[j+2];

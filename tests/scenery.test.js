@@ -8,6 +8,18 @@ function panel(b,x,z,tint=0xffffff,uv=[0,0,1,1]){
   b.quad([x,0,z],[x+1,0,z],[x+1,1,z],[x,1,z],tint,uv)
 }
 
+test('a new block starts with an empty corner lookup even at the same address',()=>{
+  const batch=new Batch('Streamed shop',new Texture())
+  for(const x of [4,5,4,3,4]){
+    panel(batch,x,10)
+    panel(batch,x,10)
+    const {geometry}=batch.finish(new Scene())
+    assert.equal(geometry.attributes.position.count,4)
+    assert.equal(geometry.attributes.position.getX(0),x)
+    assert.deepEqual([...geometry.index.array],[0,1,2,0,2,3,0,1,2,0,2,3])
+  }
+})
+
 test('large tiled scenery reuses local corners with unchanged shader inputs, bounds and ordering',()=>{
   const batch=new Batch('Illuminated panels',new Texture())
   for(let i=0;i<17000;i++)panel(batch,i,0,i%2?0xa0b0c0:0x405060,[-7,0,1,2])

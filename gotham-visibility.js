@@ -59,3 +59,41 @@ export function streetView(){
   }
   return {begin,block,hidden}
 }
+
+const reflectedKeys=new Set(['city','props','signs','metal','lights','signals','trees','hardware','bloom','wheel'])
+const paintKeys=new Set(['road','city','props','signs','metal','lights','walk','wheel'])
+
+export function detachReflections(item){
+  item.mirror?.removeFromParent()
+  item.probe?.removeFromParent()
+  item.mirror=item.probe=null
+}
+
+// Reflection scenes have much shorter reach than the street camera.
+// Only register tiles that can contribute. Keep a small buffer on the
+// way out so reversing at the boundary doesn't keep cloning the scene.
+export function reflections(tile,weather,finish){
+  const near=tile.distance<196
+  if(!near&&!tile.linked)return
+  if(!near&&tile.distance>248){
+    for(const item of tile.meshes)detachReflections(item)
+    tile.linked=false
+    return
+  }
+  if(tile.linked&&tile.reflecting===near)return
+  for(const item of tile.meshes){
+    if(!tile.linked){
+      const {mesh,key}=item
+      if(reflectedKeys.has(key)){
+        item.mirror=mesh.clone(false)
+        weather.reflected.add(item.mirror)
+      }
+      if(finish&&paintKeys.has(key))item.probe=finish.attach(mesh)
+    }
+    // The source may already be hidden in the main camera.
+    if(item.mirror)item.mirror.visible=near
+    if(item.probe)item.probe.visible=near
+  }
+  tile.reflecting=near
+  tile.linked=true
+}

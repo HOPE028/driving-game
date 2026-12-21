@@ -1,6 +1,6 @@
 import {Box3,Vector3} from 'three'
 import {wharfDetail} from './gotham-coast.js'
-import {streetView} from './gotham-visibility.js'
+import {streetView,reflections,detachReflections} from './gotham-visibility.js'
 import {landmark,distantLandmark,entrance} from './gotham-landmarks.js'
 import {distanceToWater,landmarks} from './gotham-geography.js'
 import {Batch} from './scenery.js'
@@ -13,8 +13,6 @@ const size=240
 const cell=x=>Math.floor(x/size)
 const index=(x,z)=>x+65536*z
 const owner=p=>index(cell(p.x),cell(p.z))
-const reflectedKeys=new Set(['city','props','signs','metal','lights','signals','trees','hardware','bloom','wheel'])
-const paintKeys=new Set(['road','city','props','signs','metal','lights','walk','wheel'])
 
 // A segment belongs to its midpoint. Allow for its other end and an
 // adjacent lane when the car straddles a tile boundary on two decks.
@@ -37,7 +35,7 @@ function contactGround(tiles){
 
 // Bound each batch once as it arrives. Test a whole group before
 // touching individual materials and keep transparent halo margins.
-function submit(list,mesh,mirror,probe){
+function submit(list,mesh,key){
   const g=mesh.geometry
   if(!g.boundingBox)g.computeBoundingBox()
   if(mesh.material.transparent){
@@ -46,14 +44,13 @@ function submit(list,mesh,mirror,probe){
   }
   list.bounds??=new Box3()
   list.bounds.union(g.boundingBox)
-  list.push({mesh,mirror,probe})
+  list.push({mesh,key})
 }
 function release(meshes){
-  for(const {mesh,mirror,probe} of meshes){
-    mirror?.removeFromParent()
-    probe?.removeFromParent()
-    mesh.removeFromParent()
-    mesh.geometry.dispose()
+  for(const item of meshes){
+    detachReflections(item)
+    item.mesh.removeFromParent()
+    item.mesh.geometry.dispose()
   }
   meshes.length=0
   meshes.bounds=null
@@ -78,30 +75,11 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
   const pools=[]
   b.spill=([x,,z],r,rgb,gain)=>pools.push({x,z,r,rgb,gain})
   let hereX=Infinity,hereZ=Infinity,shore=0
-  function mirrors(tile){
-    const near=tile.distance<196
-    for(const {mirror,probe} of tile.meshes){
-      if(mirror)mirror.visible=near
-      if(probe)probe.visible=near
-    }
-  }
   function pack(tile,detail){
     for(const [key,batch] of batches){
-      if(!batch.pos.length)continue
-      const mesh=batch.finish(root)
-      if(detail){
-        submit(tile.trim,mesh)
-        continue
-      }
-      let mirror,probe
-      if(reflectedKeys.has(key)){
-        mirror=mesh.clone(false)
-        weather.reflected.add(mirror)
-      }
-      if(finish&&paintKeys.has(key))probe=finish.attach(mesh)
-      submit(tile.meshes,mesh,mirror,probe)
+      if(batch.pos.length)submit(detail?tile.trim:tile.meshes,batch.finish(root),key)
     }
-    mirrors(tile)
+    if(!detail)reflections(tile,weather,finish)
   }
   // Build a reduced version only for distant plots likely to clear
   // the fog. No collision data, lamp atlas or mirror copies this far out.
@@ -180,7 +158,7 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
         release(tile.meshes)
         for(const box of tile.boxes)b.solids.removeBox(box)
         tiles.delete(tile.id)
-      }else mirrors(tile)
+      }else reflections(tile,weather,finish)
     }
     for(let j=cell(z-reach);j<=cell(z+reach);j++)for(let i=cell(x-reach);i<=cell(x+reach);i++){
       const u=(i+.5)*size,v=(j+.5)*size,id=index(i,j)
