@@ -155,6 +155,25 @@ test('infill respects tile edges, buildings, road clearance, parks and reserved 
   }
 })
 
+test('historic civic wings keep dressed stone or brick on both returns and the back at street distance',()=>{
+  for(const kind of ['hall','courthouse','library','bank']){
+    const site=landmarks.find(s=>s.kind===kind)
+    const {x,z,rx,rz,depth:d,width:w}=site
+    const b={max:true,solid(){},spill(){},halo(){},caption(){}}
+    for(const k of ['walk','lights','props','city','ashlar','posters','signs'])b[k]=new Batch(k)
+    b.frame=streets(b)
+    landmark(b,site)
+    // Inspect actual world vertices in the shell, before nearby trim streams in.
+    const sides=[0,0,0],p=b.ashlar.pos
+    for(let i=0;i<p.length;i+=3){
+      const u=(p[i]-x)*rx+(p[i+2]-z)*rz,v=(p[i]-x)*rz-(p[i+2]-z)*rx
+      if(Math.abs(v)<d/2-1&&Math.abs(u)>w/2-.1)sides[Number(u>0)]++
+      if(Math.abs(u)<w/2-1&&v>d/2-.1)sides[2]++
+    }
+    assert.ok(sides.every(count=>count>=8),site.name+' has an unbuilt elevation')
+  }
+})
+
 test('the gate admits a wide car both ways from Fourth Street to Fourth Avenue',()=>{
   const site=landmarks.find(s=>s.kind==='gate')
   const props=new CityProps()

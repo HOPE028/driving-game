@@ -90,3 +90,35 @@ export function bench(s,u,v,w,tint=0x905946){
   }
   for(let i=-1;i<=1;i++)s.wall(u,.82+i*.19,v+.21,w,.03,0x281e1d)
 }
+
+// A fanlight with a forged grille over a deep set window. Glass and
+// masonry are permanent. Only the fine bars and panes are local.
+export function fanlight(s,u,y,v,w,h,picture,trim=limestone,power=1){
+  const {near,box,wall,at,body,beam}=s
+  const r=w*.5,R=Math.min(r,h*.39),H=h-R,top=y+H
+  const lip=v-.31
+  if(!near){
+    if(picture)s.f.wall(s.b.posters,u,y+H*.5,v,w,H,poster(picture),0xffffff,power)
+    else wall(u,y+H*.5,v,w,H,glass)
+    for(let i=0;i<12;i++){
+      const p=j=>at(u+r*Math.cos(j*Math.PI/12),top+R*Math.sin(j*Math.PI/12),v)
+      const q=at(u,top,v)
+      body.quad(p(i),p(i+1),q,q,glass)
+    }
+    box(u,y-.09,lip,w+.64,.21,.56,trim)
+    return
+  }
+  if(s.b.panes)s.f.wall(s.b.panes,u,y+H/2,v-.031,w,H,undefined,0x9abcd1)
+  for(const k of both)box(u+(r+.08)*k,y+H*.5,v-.087,.22,H+.14,.48,trim)
+  s.arch(u,top,lip-.018,r+.19,R+.19,.21,trim,body,12)
+  box(u,top+R+.08,v-.14,.36,.45,.62,trim)
+  wall(u,y+H*.5,v-.09,.099,H,iron)
+  box(u,top,v-.11,w,.14,.26,bronze)
+  const rows=Math.ceil(H/2.2)
+  for(let j=1;j<rows;j++)wall(u,y+H*j/rows,v-.086,w,.063,iron)
+  if(!s.max)return
+  for(let i=-2;i<=2;i++)beam([u,top,v-.082],
+    [u+(r-.045)*Math.sin(i*Math.PI/6),top+(R-.05)*Math.cos(i*Math.PI/6),v-.082],
+    .061,bronze,body,0)
+  s.arch(u,top,v-.113,r*.48,R*.48,.061,bronze,body,10)
+}

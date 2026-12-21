@@ -308,7 +308,7 @@ const prints={
     label('GOTHAM WATER',256,147,47,'#f7d49c',456,'bold Georgia')
     label('R E S E R V O I R    •    1 8 9 6',256,205,24,'#fff3ce')
   },
-  recital({fill,c,line,label}){
+  parkMusic({fill,c,line,label}){
     fill('#103039')
     for(let j=0;j<28;j++){
       c.beginPath()
@@ -383,6 +383,27 @@ const prints={
     label('Recitals',365,155,45,'#ffe9bf',221,'bold Georgia')
     line([19,186,493,186],'#e1be76',3)
     label('FRIDAYS   /   8 PM    •    FREE  ADMISSION',256,217,21,'#ffdd99',454)
+  },
+  afterHours({c,fill,label,line,random}){
+    fill('#303440')
+    for(let j=0;j<21;j++)line([0,j*13,512,j*13],'#111722',3)
+    label('GNB   /   NIGHT   DEPOSIT',256,33,24,'#e1c48b',474)
+    c.translate(258,133)
+    c.rotate(.08)
+    for(let i=0;i<480;i++){
+      const x=random()*492-246,y=random()*132-57
+      c.fillStyle=random()<.6?'#da4840':'#0c1e2a'
+      c.fillRect(x,y,random()*4,random()*4)
+    }
+    line([-250,44,-167,-70,-98,-54,-116,-87,180,-58,235,-15,158,7,224,36,148,41,-149,82,-107,47],'#752645',8,true)
+    for(let j=0;j<29;j++){
+      const x=random()*345-182
+      line([x,30,x+random()*3,47+random()*68],j%4?'#bb3442':'#7dcace',1.3+random()*3)
+    }
+    for(const [x,y,color] of [[0,9,'#081624'],[2,4,'#57d3cf'],[-1,-2,'#f9db9a']])
+      label('AFTER DARK',x,y,72,color,403,'italic 900 Arial')
+    line([-204,64,109,39,-94,65,211,38],'#ff685b',5)
+    label('G C   2 7',198,75,15,'#fff6e3',81,'bold monospace')
   }
 }
 

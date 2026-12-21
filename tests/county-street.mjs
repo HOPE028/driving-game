@@ -12,6 +12,8 @@ import assert from 'node:assert/strict'
 import {county} from '../gotham-county.js'
 
 const name=process.argv[2],wet=process.argv.includes('rain'),ultra=!process.argv.includes('standard')
+// "right" or "left" inspects the return, then the rear of the same plot.
+const corner=process.argv.includes('right')?1:process.argv.includes('left')?-1:0
 const dial=process.argv.includes('dial')
 const skyline=process.argv.includes('skyline')
 const custom=/^(street|ramp|node|court|highway)=/.test(name)
@@ -66,7 +68,7 @@ try{
       return path.startsWith(root)?route.fulfill({path}):route.abort()
     })
     await page.goto(url)
-    const meta=await page.evaluate(async({name,wet,ultra,skyline,dial})=>{
+    const meta=await page.evaluate(async({name,wet,ultra,skyline,dial,corner})=>{
       const T=await import('three')
       const {county}=await import('/gotham-county.js')
       const {landmarks}=await import('/gotham-geography.js')
@@ -181,7 +183,15 @@ try{
           chassis.position.set(car.x,at.y,car.z)
           city.lighting.aim(chassis)
           camera.position.set(car.x,at.y+(inspect?2.1:1.52),car.z)
-          if(site&&skyline&&begin===-10){
+          if(site&&corner){
+            const {width:w,depth:d,rx,rz,x,z}=site
+            const pt=(u,h,v)=>[x+corner*rx*u+rz*(v-d/2),h,z+corner*rz*u-rx*(v-d/2)]
+            const [u,v,a,c]=begin===-10?[w/2+3,d+7+3*t,w*.13,d]:
+              inspect?[w/2+8,-8+t*d*.78,w/2,t*d*.78+5]:
+              [w/2+35-14*t,-site.approach-10,w*.31,2]
+            camera.position.set(...pt(u,2.46,v))
+            camera.lookAt(...pt(a,inspect?6:10,c))
+          }else if(site&&skyline&&begin===-10){
             const d=site.height*.88+site.depth*.5
             camera.position.set(site.x+site.rx*(t-.45)*42-d*site.rz,site.height*.32,site.z+site.rz*(t-.45)*42+d*site.rx)
             camera.lookAt(site.x,site.height*.5,site.z)
@@ -204,7 +214,7 @@ try{
           calls:renderer.info.render.calls,triangles:renderer.info.render.triangles}
       }
       return {name,street:road.name,county:county.county,wet,ultra}
-    },{name,wet,ultra,skyline,dial})
+    },{name,wet,ultra,skyline,dial,corner})
     console.log(meta)
     if(dial){
       const results=[]

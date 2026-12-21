@@ -1,3 +1,4 @@
+import {fanlight} from './gotham-ornament.js'
 import {clockFace} from './gotham-art.js'
 import {iron,slate,coal,brass,bronze,limestone,ice,gold,both,tau} from './gotham-masonry.js'
 
@@ -58,11 +59,89 @@ function stairLight(s,u,v,y=0){
   s.halo(u,y+3.82,v,5.71,gold,.96)
 }
 
+// Turn the portico around the wings. Match the bands to the front
+// elevation and continue the same bays along the rear of each block.
+function civicWings(s,H,extension){
+  const {w,d,near,far,box,site}=s
+  const hall=site.kind==='hall',library=site.kind==='library'
+  const floor=hall?6.31:library?4.56:3.6,top=hall?21.92:library?18.18:15.61
+  const tint=hall?carved:library?limestone:0xb65f4b
+  if(far){
+    box(0,H/2,d/2,w,H,d,tint)
+    return
+  }
+  if(!near){
+    s.ground(0,d/2,w,d,slate,H,s.body)
+    s.wall(0,H*.5,0,w,H,tint)
+  }
+  for(const k of [-1,0,1]){
+    const face=s.flank(k)
+    const length=face.w+(k?extension:0),mid=-k*extension*.5
+    const n=2*Math.floor(length/(library?16:11.8))+1,step=(length-2)/n
+    const moulding=hall?[1,floor,top,25.37,H+.27]:library?[1.34,floor,top,H]:[floor,top,19.86,H]
+    if(!near){
+      face.stone(mid,H*.5,-.126,length,H,0xfff8f3,hall||library?'ashlar':'kiln')
+      for(const y of moulding){
+        if(!k&&y<3.94){
+          for(const dir of both)face.box(dir*(length*.25+1),y,-.3,length*.5-1.75,.43,1.11,limestone)
+        }else face.box(mid,y,-.3,length+.98,.43,1.11,limestone)
+        if(y>4)face.box(mid,y-.36,-.27,length+.72,.21,.81,granite)
+      }
+      if(k)for(const end of both){
+        const u=mid+end*(length/2-.12)
+        face.box(u,H*.5,-.17,.91,H,.69,limestone)
+        for(const y of moulding)face.box(u,y,-.45,1.29,.51,1.09,carved)
+      }
+      for(const a of both)face.glow(mid+a*length*.32,4,-2,18,hall?warm:0xffcd92,.73)
+      if(!k){
+        face.box(0,4,-.67,step*2.85,.69,1.82,bronze)
+        face.box(0,3.71,-1,step*2.59,.21,.89,gold,s.lit)
+        const width=Math.min(15,step*2.43)
+        face.box(0,5.09,-.79,width+.45,1.51,1.78,bronze)
+        face.sign(0,5.09,-1.79,width)
+      }
+    }
+    const pane=step*(library?.79:.61)
+    for(let i=0;i<n;i++){
+      const x=mid+(i-(n-1)/2)*step
+      const main=i===(n-1)/2,lamp=(i*17+k*4+17)%7
+      const lit=lamp===0?null:lamp>2?'hearth':'twilight'
+      if(k||!main){
+        const bottom=hall?1.5:library?1.87:.48
+        fanlight(face,x,bottom,-.34,library?3:pane*.88,floor-bottom-.48,
+          lamp%3===0?'twilight':null,granite,.82)
+      }else if(near)face.doors(x,.04,-.62,3.33,bronze)
+      fanlight(face,x,floor+.84,-.36,pane,top-floor-1.62,lit,limestone,lit==='hearth'?1.18:1)
+      if(!near){
+        if(hall){
+          face.box(x,16,-.75,pane+.45,.4,1.2,granite)
+          face.box(x,23.66,-.21,pane,.67,.33,limestone)
+        }else if(!library){
+          for(let j=-1;j<=1;j++)face.wall(x+j,17.59,-.34,.63,2.48,0x402b2b)
+        }
+        continue
+      }
+      if(library)for(let j=-1;j<=1;j++)face.box(x+j*pane*.3,9.81,-.52,.103,8.84,.23,bronze)
+      if(hall&&s.max){
+        for(let a=-2;a<=2;a++)face.box(x+a*.9,24.91,-.45,.43,.32,.6,carved)
+      }
+      if(i===0)continue
+      const u=x-step*.5
+      if((i%3===0||i===1||i===n-1)&&!library){
+        face.box(u,H*.5,-.36,.98,H,.68,limestone)
+        for(const h of moulding)face.box(u,h,-.74,1.35,.52,.67,carved)
+        for(const j of [-1,0,1])face.wall(u+j*.21,(floor+top)*.5,-.72,.052,top-floor-1.5,granite)
+      }
+    }
+    if(near&&hall)balustrade(face,mid-length/2,mid+length/2,-.6,H+.49)
+  }
+}
+
 function hall(s){
   const {w,d,near,far,level,box,art,drum,dome,beam,lit,solid,glow}=s
   const centre=24
+  civicWings(s,26,3.42)
   if(!near){
-    level(0,w,26,d,6,0xffe7cd)
     level(26,69,7,42,2)
     drum(0,32,centre,19,2.5,limestone,19,20)
     drum(0,34,centre,16.5,11,slate,16.5,20)
@@ -124,7 +203,7 @@ function hall(s){
     }
     for(const sign of both){
       const u=sign*38
-      s.stone(u,13.72,-3.44,19.97,27.3)
+      s.stone(u,13.72,-3.61,19.97,27.3)
       for(const y of [1,6.31,21.92,25.37])box(u,y,-3.69,20.53,.45,1.12,carved)
       for(let i=-1;i<=1;i++){
         const a=u+5.45*i
@@ -146,10 +225,10 @@ function hall(s){
 
 
 function courthouse(s){
-  const {w,d,near,far,box,art,lit,level,solid,glow,wall,drum,sign,ground}=s
+  const {w,d,near,far,box,art,lit,solid,glow,wall,drum,sign,ground}=s
   const brick=0x875140
+  civicWings(s,21,.75)
   if(!near){
-    level(0,w,21,d,0,0xb68e7e)
     box(0,16.1,4.1,23.1,32.22,16.22,brick)
     box(0,39.66,4.1,17.42,16.34,14.83,0x655557)
     for(const [y,W,h,color] of [[23,24,.67,bronze],[31,23,1.5,limestone],[47.8,19.4,1.31,limestone]]){
@@ -159,11 +238,15 @@ function courthouse(s){
     drum(0,60,4,1.32,7.8,brass,.19,8)
     drum(0,67.81,4,.51,.46,gold,.48,6,lit)
     if(far)return
+    s.stone(0,15.67,-4.089,23.08,31.32,0xfff7e9,'kiln')
+    for(const j of both){
+      s.flank(j).stone(j*(4.1-d/2),16.08,(w-23.1)/2-.18,16.21,32.2,0xfff3de,'kiln')
+    }
     solid(0,d/2,w,d,21)
     solid(0,-2.2,23.09,4.42,32)
     solid(0,-7.6,22.1,6.5,2)
     for(const j of both){
-      box(23.96*j,10,-.25,25,20,1,brick)
+      s.stone(23.96*j,10,-.75,25,20,0xfff8f3,'kiln')
       box(23.96*j,21,-.67,25,1.6,2.14,limestone)
       for(const y of [3.6,15.61,19.86])box(23.96*j,y,-.94,24.83,.42,1.08,limestone)
       const frame=s.b.frame(s.site.x,s.site.z,j*s.site.rz,-j*s.site.rx)
@@ -213,8 +296,8 @@ function courthouse(s){
 function library(s){
   const {w,d,near,far,level,box,wall,lit,art,solid,glow,ground}=s
   const marble=0xf1e1ce
+  civicWings(s,19,2.3)
   if(!near){
-    level(0,w,19,d,6)
     level(19,48,10,d-9,1)
     box(0,29.44,d/2,50,1.1,d-7,limestone)
     // North-light reading room
@@ -253,7 +336,7 @@ function library(s){
   }
   for(const dir of both){
     const u=dir*26.44
-    s.stone(u,9.87,-2.36,18,19.64)
+    s.stone(u,9.87,-2.45,18,19.64)
     s.window(u,4.74,-2.54,11.93,13.11,0,limestone,true)
     art('hearth',u,8.27,-2.62,11.56,6.73,1.19)
     for(let j=-2;j<=2;j++)box(u+j*2.05,8.24,-2.79,.19,7.16,.36,bronze)

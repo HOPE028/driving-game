@@ -8,7 +8,8 @@ const pearl=0xede1c5,blue=0x497cff,granite=0x96877f,verdigris=0x377470
 function bank(s){
   const {box,level,solid,w,d,near,far,lit,wall,glow,sign,flank}=s
   if(!near){
-    box(0,9,d/2,w,18,d,granite)
+    if(far)box(0,9,d/2,w,18,d,granite)
+    else s.ground(0,d/2,w,d,slate,18,s.body)
     level(18,56,25,51,6,0xeae0ce)
     level(43,44,18,42,0)
     level(61,32,13,33,6)
@@ -25,6 +26,7 @@ function bank(s){
       box(0,y-.46,26,width+.42,.19,depth+.48,bronze)
     }
     for(const face of [s,flank(1),flank(-1),flank(0)]){
+      face.stone(0,9,0,face.w,18,0xfff3dd)
       for(let i=-4;i<=4;i++){
         const x=i*face.w*.112
         const column=x*.958
@@ -48,7 +50,6 @@ function bank(s){
     return
   }
   for(const face of [s,flank(1),flank(-1),flank(0)]){
-    face.stone(0,8.26,-.026,face.w,16.5,0xfff3dd)
     for(let i=-4;i<=4;i++){
       const column=i*face.w*.112*.958
       if(face!==s||Math.abs(i)>1)for(const y of [1.8,7.3,15.47]){
@@ -69,8 +70,8 @@ function bank(s){
   }
   function shutter(face,x,v,W,H){
     face.box(x,H/2+.28,v,W+.43,H+.57,.34,coal)
-    face.art('mural',x,H/2+.37,v-.19,W,H,1.7)
-    for(let j=1;j<20;j++)face.wall(x,.37+j*H/20,v-.215,W,.018,iron)
+    face.art(face===s?'mural':'afterHours',x,H/2+.37,v-.24,W,H,1.43)
+    for(let j=1;j<20;j++)face.wall(x,.37+j*H/20,v-.289,W,.018,iron)
     for(const dir of both){
       face.box(x+dir*W*.5,H/2+.3,v-.25,.16,H+.56,.15,slate)
       face.box(x+dir*.31*W,H+.97,v-.48,2.73,.18,.93,iron)
@@ -79,7 +80,9 @@ function bank(s){
   }
   shutter(s,18.9,-.76,14.92,6.12)
   shutter(flank(1),-5.4,-.78,19.6,6.19)
-  flank(1).art('vault',12,4,-.71,9,4.5)
+  const deposit=flank(1)
+  deposit.box(12,4,-.96,9.31,4.8,.38,brass)
+  deposit.art('vault',12,4,-1.19,9,4.5)
   s.stairs(0,-3.45,21,7,.16,.42)
   for(const dir of both){
     for(const x of [7,9.7]){
