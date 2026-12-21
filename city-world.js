@@ -90,6 +90,9 @@ export async function loadCity(options={}){
         // the actual lights, render target, wheel rig and rain shaders.
         // No synthetic positions are written to the simulation.
         if(!prepare||!models.length)return
+        // The zero-time setup step can't emit spray. Link its empty draw
+        // here so the first moving car doesn't stall the driving camera.
+        spray?.warm()
         prepare.warming=true
         try{draw()}finally{prepare.warming=false}
       },

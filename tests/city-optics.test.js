@@ -13,6 +13,29 @@ const {trafficSpray}=await import('../city-rain.js')
 const {localSun}=await import('../city-daylight.js')
 hook.deregister()
 
+test('warming wet traffic draws no drops and preserves the first spray pattern',()=>{
+  function launch(warm){
+    const root=new Group(),rain=trafficSpray(root,{id:'gotham',tunnelShade:()=>0})
+    const driver={x:0,z:0,wetness:1}
+    const traffic={cars:[{spec:{id:'gt3rs'},x:6,z:0,prevX:6,prevZ:0,prevYaw:0,yaw:0,
+      groundY:0,prevGroundY:0,groundPitch:0,roll:0,lift:0,speed:26}]}
+    rain.update(driver,traffic,1,0,true,16)
+    assert.equal(root.children.length,0)
+    if(warm){
+      rain.warm()
+      assert.equal(root.children[0].visible,true)
+      assert.equal(root.children[0].geometry.instanceCount,0)
+    }
+    rain.update(driver,traffic,1,.1,true,16)
+    assert.equal(root.children.length,1)
+    const {instanceCount,attributes}=root.children[0].geometry
+    assert.ok(instanceCount>0)
+    rain.dispose()
+    return {instanceCount,particles:attributes.start.data.array}
+  }
+  assert.deepEqual(launch(true),launch(false))
+})
+
 test('spray starts at the imported wheel tracks and follows a sloped road as a car brakes',()=>{
   const root=new Group()
   const rain=trafficSpray(root,{id:'city',tunnelShade:()=>0})

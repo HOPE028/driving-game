@@ -34,6 +34,7 @@ export function trafficSpray(root,layout){
     }
   }}
   return {
+    warm:spray.warm,
     update(player,traffic,fraction,dt,dark,limit){
       if(trip!==traffic||!limit||!player.wetness){
         spray.clear()
