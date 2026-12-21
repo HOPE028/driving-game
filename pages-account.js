@@ -15,11 +15,15 @@ export function pagesAccount({busy, notice, signedIn}) {
   document.getElementById('accountForm').replaceWith(loading, frame)
   let connected = false, pending, ready
   let mode = '', disabled = false
+  const heights = new Map()
 
   function show(next, locked) {
     mode = next
     disabled = locked
     loading.hidden = connected || !mode || !disabled
+    // Restore each tab at its measured height before revealing it. Reusing
+    // the shorter login frame briefly puts the signup button out of bounds.
+    if (heights.has(mode)) frame.height = heights.get(mode)
     frame.hidden = !connected || !mode
     if (connected) frame.contentWindow.postMessage({mode, disabled, height:innerHeight}, service)
   }
@@ -33,8 +37,11 @@ export function pagesAccount({busy, notice, signedIn}) {
         show(mode, disabled)
         ready?.()
         break
-      case 'height':
-        if (value > 0 && value < 2000) frame.height = Math.ceil(value)
+      case 'size':
+        if (value.height > 0 && value.height < 2000) {
+          heights.set(value.access, Math.ceil(value.height))
+          if (mode === value.access) frame.height = heights.get(mode)
+        }
         break
       case 'busy': busy(value); break
       case 'notice': notice(value); break

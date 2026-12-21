@@ -36,8 +36,10 @@ function start() {
     notice: value => post('notice', value),
     signedIn: value => post('signedIn', value)
   })
-  new ResizeObserver(() => post('height', document.body.getBoundingClientRect().height))
-    .observe(document.body)
+  let access = ''
+  new ResizeObserver(() => {
+    if (access) post('size', {access, height:document.body.getBoundingClientRect().height})
+  }).observe(document.body)
   window.addEventListener('keydown', event => {
     if (event.key === 'Escape') {
       event.preventDefault()
@@ -48,6 +50,7 @@ function start() {
     if (event.origin !== game || event.source !== parent) return
     const {mode, disabled, height, action, body} = event.data ?? {}
     if (['', 'login', 'register'].includes(mode)) {
+      access = mode
       const size = height <= 550 ? 42 : Math.max(56, Math.min(94, height * .078))
       document.documentElement.style.setProperty('--submit-height', size + 'px')
       show(mode, disabled)
