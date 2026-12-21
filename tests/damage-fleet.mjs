@@ -589,6 +589,12 @@ for(const spec of CARS)test(spec.id+' localized damage, repair and race rules',a
   assert.ok(displacement(paint,1,0).peak>first)
   const side=paint.data.slice()
   hit(0,1,24)
+  if(spec.id==='batmobile'){
+    // The armor reduces mechanical wear tenfold. Keep the same side dent
+    // and finish the damage test with equivalent rear impacts.
+    assert.ok(car.damage>0&&car.damage<1)
+    for(let i=1;i<10;i++)hit(0,1,24)
+  }
   flush()
   assert.equal(car.damage,1)
   for(let i=0;i<side.length;i++){
