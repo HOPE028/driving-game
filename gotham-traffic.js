@@ -1,28 +1,240 @@
 import {initialize,capture,green,stopLine} from './city-traffic.js'
 import {clamp,offset} from './gotham-network.js'
+import {contactOverlap} from './vehicle-contact.js'
 
 const density={empty:0,quiet:24,normal:48,rush:82}
 const sq=(a,b)=>(b.x-a.x)**2+(b.z-a.z)**2
 
+// The survey corners are exact junctions. Round the traffic lanes
+// inside the road width without moving any of those junctions. A
+// constant-radius arc also keeps the inside and outside lanes apart.
+const curbs=new WeakMap()
+function streetShape(road){
+  let shape=curbs.get(road)
+  if(shape)return shape
+  const {line}=road,parts=[],corners=[]
+  for(let i=1;i<line.length;i++){
+    const p=line[i],a=line[i-1],ds=p.s-a.s
+    const nx=(a.z-p.z)/ds,nz=(p.x-a.x)/ds
+    const part={a,nx,nz}
+    if(parts.length){
+      const last=parts.at(-1)
+      const sweep=Math.atan2(last.nx*nz-last.nz*nx,last.nx*nx+last.nz*nz)
+      if(Math.abs(sweep)>.0001){
+        const tan=Math.tan(Math.abs(sweep)/2)
+        const radius=Math.sign(sweep)*Math.min(road.width+(Math.abs(sweep)>1.58?1.3:4.7),
+          Math.min(a.s-last.a.s,ds)*.49/tan)
+        const trim=Math.abs(radius)*tan
+        const x=a.x-trim*last.nz+last.nx*radius,z=a.z+trim*last.nx+last.nz*radius
+        const bend={x,z,start:a.s-trim,end:a.s+trim,nx:last.nx,nz:last.nz,sweep,radius}
+        part.entry=last.exit=bend
+        if(Math.abs(sweep)>.22)corners.push(bend)
+      }
+    }
+    parts.push(part)
+  }
+  shape={parts,corners}
+  curbs.set(road,shape)
+  return shape
+}
+
+function laneEnd(road,s,direction,side){
+  if(road.level||road.quay){
+    const p=road.sample(s)
+    return {...offset(p,side),nx:p.nx*direction,nz:p.nz*direction,grade:p.grade*direction}
+  }
+  const {parts}=streetShape(road)
+  let lo=0,hi=parts.length
+  while(hi-lo>1){
+    const i=(lo+hi)>>1
+    if(parts[i].a.s>s)hi=i
+    else lo=i
+  }
+  const {a,nx,nz,entry,exit}=parts[lo]
+  const bend=entry&&s<entry.end?entry:exit&&s>exit.start?exit:null
+  if(bend){
+    const theta=bend.sweep*(s-bend.start)/(bend.end-bend.start)
+    const c=Math.cos(theta),v=Math.sin(theta)
+    const u=c*bend.nx-v*bend.nz,w=c*bend.nz+v*bend.nx
+    return {x:bend.x+(side-bend.radius)*u,z:bend.z+(side-bend.radius)*w,
+      y:0,nx:direction*u,nz:direction*w,grade:0}
+  }
+  return {x:a.x+nz*(s-a.s)+nx*side,z:a.z-nx*(s-a.s)+nz*side,
+    y:0,nx:direction*nx,nz:direction*nz,grade:0}
+}
+
+// Trim both lanes and connect their tyre paths with a tangent curve.
+function link(layout,car,at,road,station,direction,side){
+  const from=car.road,dir=car.direction
+  const highway=from.kind==='highway'||road.kind==='highway'
+  const trim=highway?17:12
+  const start=at-dir*trim,end=station+direction*trim
+  if((start-car.s)*dir<0||end<9||end>road.length-9)return
+  const a=laneEnd(from,start,dir,car.side),b=laneEnd(road,end,direction,side)
+  const cosine=a.nx*b.nx+a.nz*b.nz
+  if(cosine<-.59)return
+  const chord=Math.hypot(b.x-a.x,b.z-a.z)
+  const tangent=chord*(1.04+.32*(1-cosine))
+  const points=[]
+  let length=0,bend=0,last=a
+  for(let i=0;i<=12;i++){
+    const t=i/12,u=1-t,k=t*t*(1+2*u),m=tangent*u*u*t,n=tangent*t*t*u
+    const x=a.x+(b.x-a.x)*k+a.nz*m-b.nz*n
+    const z=a.z+(b.z-a.z)*k-a.nx*m+b.nx*n
+    const dx=6*t*u*(b.x-a.x)+tangent*(a.nz*u*(1-3*t)+b.nz*t*(3*t-2))
+    const dz=6*t*u*(b.z-a.z)-tangent*(a.nx*u*(1-3*t)+b.nx*t*(3*t-2))
+    const scale=Math.hypot(dx,dz)
+    if(scale<.5)return
+    const nx=-dz/scale,nz=dx/scale,level=i<6?from.level:road.level
+    const hit=layout.locate(x,z,level)
+    if(hit.surface!=='asphalt'||Math.abs(hit.baseY-(a.y+(b.y-a.y)*t))>1.2)return
+    if(i){
+      const ds=Math.hypot(x-last.x,z-last.z)
+      bend=Math.max(bend,Math.hypot(nx-last.nx,nz-last.nz)/ds)
+      length+=ds
+    }
+    last={x,z,nx,nz,y:hit.baseY,grade:a.grade+(b.grade-a.grade)*t,level,s:length}
+    points.push(last)
+  }
+  if(bend>.36)return
+  const turn=a.nz*b.nx-a.nx*b.nz
+  const signal=from.kind==='highway'&&road.kind==='ramp'?-1:
+    from.kind==='ramp'&&road.kind==='highway'?1:Math.abs(turn)>.13?Math.sign(turn):0
+  const limit=Math.min(Math.sqrt(3.8/Math.max(bend,.001)),road.level?29:12)
+  return {start,road,end,direction,side,length,points,limit,signal,progress:0,index:1}
+}
+
+function pathPoint(path,progress=path.progress){
+  const {points}=path
+  let index=path.index
+  while(index<points.length-1&&points[index].s<progress)index++
+  if(progress===path.progress)path.index=index
+  const a=points[index-1],b=points[index]
+  const t=(progress-a.s)/(b.s-a.s)
+  return {x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t,y:a.y+(b.y-a.y)*t,
+    nx:a.nx+(b.nx-a.nx)*t,nz:a.nz+(b.nz-a.nz)*t,level:b.level,grade:a.grade+(b.grade-a.grade)*t}
+}
+
+function cruising(road,pace){
+  return road.kind==='highway'?23+pace*11:road.kind==='ramp'?15+pace*5:
+    road.kind==='street'?8+pace*3:11+pace*5
+}
+
+function advance(car,distance){
+  const {path,direction}=car
+  if(path){
+    const left=direction*(path.start-car.s)
+    if(distance>left){
+      car.s=path.start
+      path.progress+=distance-left
+      if(path.progress<path.length)return false
+      car.road=path.road
+      car.direction=path.direction
+      car.side=path.side
+      car.cruise=cruising(path.road,car.pace)
+      car.s=path.end+(path.progress-path.length)*path.direction
+      car.signal=0
+      car.path=null
+      return true
+    }
+  }
+  car.s=clamp(car.s+direction*distance,5,car.road.length-5)
+  return false
+}
+
 function pose(car,dt){
-  const {road,s,direction,side}=car
-  const p=road.sample(s)
-  const angle=Math.atan2(-p.nz*direction,p.nx*direction)
-  const yaw=angle
+  const turning=car.path?.progress>0
+  const p=turning?pathPoint(car.path):laneEnd(car.road,car.s,car.direction,car.side)
+  const yaw=Math.atan2(-p.nz,p.nx)
   const delta=dt?Math.atan2(Math.sin(yaw-car.prevYaw),Math.cos(yaw-car.prevYaw)):0
   car.yaw=dt?car.prevYaw+delta:yaw
   car.yawRate=dt?delta/dt:0
-  car.x=p.x+side*p.nx
-  car.z=p.z+side*p.nz
-  car.level=road.level
+  car.x=p.x
+  car.z=p.z
+  car.level=turning?p.level:car.road.level
   car.groundY=car.bottomY=p.y
-  car.pitch=car.groundPitch=direction*Math.atan(p.grade)
+  car.pitch=car.groundPitch=Math.atan(p.grade)
   car.vx=-Math.sin(car.yaw)*car.speed
   car.vz=-Math.cos(car.yaw)*car.speed
   car.forwardSpeed=car.speed
   const turn=Math.atan(car.spec.wheelbase*car.yawRate/Math.max(2,car.speed))
   car.steering=clamp(turn,-car.spec.steeringLock,car.spec.steeringLock)
   car.wheelAngle-=car.speed*dt/car.spec.wheelRadius
+}
+
+function travelPoint(car,travel){
+  const {path,direction}=car
+  const start=path?(path.start-car.s)*direction:Infinity
+  if(travel<start){
+    const s=clamp(car.s+direction*travel,5,car.road.length-5)
+    return laneEnd(car.road,s,direction,car.side)
+  }
+  const along=path.progress+travel-start
+  return along<path.length?pathPoint(path,along):
+    laneEnd(path.road,path.end+path.direction*(along-path.length),path.direction,path.side)
+}
+
+// A short, last-resort bumper check between AI decisions. The player's
+// car and loose vehicles are always handled by the impact solver.
+function blocked(car,travel){
+  let next
+  for(const other of car.nearby){
+    if(other.loose||sq(car,other)>(8+travel)**2)continue
+    if(!next){
+      const p=travelPoint(car,travel)
+      next={x:p.x,z:p.z,y:p.y,yaw:Math.atan2(-p.nz,p.nx),spec:car.spec}
+    }
+    if(Math.abs(next.y-other.groundY)<2.8&&contactOverlap(next,other))return true
+  }
+  return false
+}
+
+// Predict a few seconds of travel only for pairs within braking range.
+// Keep a scratch strip per car, shared by all its neighbours this tick.
+const horizon=12
+function forecast(car,time){
+  if(car.forecastAt===time)return car.forecast
+  car.forecastAt=time
+  const points=car.forecast??=new Float64Array(4*(horizon+1))
+  points[0]=car.x;points[1]=car.z;points[2]=car.groundY
+  const {path,direction}=car
+  const start=path?(path.start-car.s)*direction:Infinity
+  let travel=0,speed=car.speed
+  for(let i=1;i<=horizon;i++){
+    const target=path&&travel>=start?Math.min(path.limit,car.goal):car.goal
+    speed+=clamp(target-speed,-1.95,.84)
+    travel+=speed*.34
+    const p=travelPoint(car,travel)
+    const k=i*4
+    points[k]=p.x;points[k+1]=p.z;points[k+2]=p.y;points[k+3]=travel
+  }
+  return points
+}
+
+// If the paths cross between two samples, compare the closest points
+// at the same instant. Through traffic has priority over a merging car.
+function yieldSpeed(car,other,time,x,z){
+  const a=forecast(car,time),b=forecast(other,time)
+  let u=x,v=z
+  for(let i=4;i<a.length;i+=4){
+    const dx=a[i]-a[i-4],dz=a[i+1]-a[i-3],rx=b[i]-b[i-4],rz=b[i+1]-b[i-3]
+    const du=rx-dx,dv=rz-dz
+    const t=clamp(-(u*du+v*dv)/Math.max(.0001,du*du+dv*dv))
+    const near=(u+t*du)**2+(v+t*dv)**2
+    u=b[i]-a[i];v=b[i+1]-a[i+1]
+    if(near>30||Math.abs(a[i+2]-b[i+2])>2.9)continue
+    const aligned=(dx*rx+dz*rz)/Math.max(.001,Math.hypot(dx,dz)*Math.hypot(rx,rz))
+    if(Math.abs(aligned)>.85&&near>7.8)continue
+    const turning=!!car.signal
+    if(aligned>.66){
+      if(x*Math.sin(car.yaw)+z*Math.cos(car.yaw)>0&&!turning)break
+    }else if(b[i+3]>1){
+      if(!turning&&other.signal||turning===!!other.signal&&car.index<other.index)break
+    }
+    const distance=a[i-1]+t*(a[i+3]-a[i-1])
+    return Math.sqrt(5.5*Math.max(0,distance-4))
+  }
+  return Infinity
 }
 
 function ahead(car,road,s,sign){
@@ -59,9 +271,18 @@ export class CountyTraffic{
     this.seed=1959
     this.candidates=[]
     if(!specs.length||!density[amount])return
+    // Junctions are lazy. Resolve them before indexing the ramp toes.
+    this.junctions=layout.junctions
+    this.entries=new Map()
+    for(const r of layout.network.ramps){
+      if(r.from.road.level)continue
+      const {node}=r.from
+      if(!this.entries.has(node))this.entries.set(node,[])
+      this.entries.get(node).push(r)
+    }
     this.roadsAt(spawn)
     for(let index=0;index<density[amount];index++){
-      const car={index,spec:specs[(index*13+Math.floor(index/7))%specs.length]}
+      const car={index,nearby:[],spec:specs[(index*13+Math.floor(index/7))%specs.length]}
       if(this.respawn(car,spawn,true))this.cars.push(car)
     }
   }
@@ -69,11 +290,72 @@ export class CountyTraffic{
     this.seed=(Math.imul(this.seed,1664525)+1013904223)>>>0
     return this.seed/4294967296
   }
+  // Pick a legal lane through a real junction. A ramp that meets the
+  // end of an avenue can continue along another arm of the same node.
+  toStreet(car,at,node,preferred){
+    const stages=preferred?[{road:preferred.road,s:preferred.p.s},...node.arms]:node.arms
+    for(const {road,s} of stages){
+      if(road===car.road||road.beach||road.length<90)continue
+      const sign=preferred?.road===road?preferred.heading:1
+      for(const dir of [sign,-sign]){
+        if((dir>0?road.length-s:s)<46)continue
+        const outside=road.width>7&&Math.abs(car.side)>5
+        const path=link(this.layout,car,at,road,s,dir,dir*(outside?6.1:2.35))
+        if(!path)continue
+        if(car.road.kind!=='ramp'&&path.signal>0&&Math.abs(car.side)>5)continue
+        if(car.road.kind==='avenue'&&path.signal<0&&Math.abs(car.side)<5)continue
+        return path
+      }
+    }
+  }
+  plan(car){
+    const {road,s,direction:dir}=car
+    if(road.kind==='ramp'){
+      const {to}=road
+      if(to.road.level)return link(this.layout,car,road.length,to.road,to.p.s,to.heading,to.heading*10.6)
+      return this.toStreet(car,road.length,to.node,to)
+    }
+    if(road.kind==='highway'){
+      let next
+      if(Math.abs(car.side)>9)for(const ramp of road.exits){
+        const {heading,p}=ramp.from
+        const gap=(p.s-s)*dir
+        if(heading!==dir||gap<64||next&&(next.start-s)*dir<gap||this.random()>.56)continue
+        next=link(this.layout,car,p.s,ramp,0,1,0)??next
+      }
+      if(next)return next
+      const end=dir>0?road.length:0
+      const port=road.ports[dir>0?1:0].find(p=>p.s===end)
+      if(port?.node.arms)return this.toStreet(car,end,port.node)
+      return null
+    }
+    const cuts=road.cuts
+    for(let i=dir>0?0:cuts.length-1;i>=0&&i<cuts.length;i+=dir){
+      const {node,s:at}=cuts[i]
+      const distance=(at-s)*dir
+      if(distance<26)continue
+      const remaining=dir>0?road.length-at:at
+      const entries=this.entries.get(node)
+      if(entries&&this.random()<.68){
+        for(const ramp of entries){
+          const path=link(this.layout,car,at,ramp,0,1,0)
+          if(path)return path
+        }
+      }
+      if(node.arms.length<2||remaining>65&&this.random()>.19)continue
+      const path=this.toStreet(car,at,node)
+      if(path)return path
+    }
+    return null
+  }
   roadsAt(player){
-    this.candidates=[]
+    this.candidates.length=0
     const {segments}=this.layout.network
     for(const seg of segments.around(player.x,player.z,1030)){
-      if(seg.road.beach||seg.road.kind==='ramp'||seg.road.length<180)continue
+      if(seg.road.beach||seg.road.length<180)continue
+      // Ramps are surveyed every nine metres, main lanes every 36.
+      // Avoid filling a one-lane slip with most of the district's pool.
+      if(seg.road.kind==='ramp'&&this.random()<.88)continue
       if(seg.road.kind==='street'&&this.random()<.49)continue
       this.candidates.push(seg)
     }
@@ -86,19 +368,28 @@ export class CountyTraffic{
       if(!seg)break
       const {road,a,ds}=seg
       const s=a.s+ds*this.random()
-      const direction=this.random()<.5?-1:1
-      const side=direction*(road.level?[2.5,6.4,10.5][Math.floor(this.random()*3)]:
+      const ramp=road.kind==='ramp'
+      const direction=(ramp||this.random()>=.5)?1:-1
+      const side=ramp?0:direction*(road.level?[2.5,6.4,10.6][Math.floor(this.random()*3)]:
         road.width>7&&this.random()<.48?6.1:2.35)
       if(s<48||road.length-s<48)continue
-      const p=road.sample(s),spot=offset(p,side),d=sq(spot,player)
+      const spot=laneEnd(road,s,direction,side),d=sq(spot,player)
       if(d<(first?46:525)**2||d>(first&&car.index<8&&i<35?365:1050)**2)continue
-      if(this.cars.some(other=>other!==car&&sq(spot,other)<26**2&&Math.abs(p.y-other.groundY)<3))continue
-      if(this.layout.wallContact({...spot,yaw:Math.atan2(-p.nz,p.nx),spec:car.spec}))continue
+      const space=i<22?26:i<43?20:14
+      if(this.cars.some(other=>other!==car&&sq(spot,other)<space*space&&Math.abs(spot.y-other.groundY)<3))continue
+      if(this.layout.wallContact({...spot,yaw:Math.atan2(-spot.nz,spot.nx),spec:car.spec}))continue
       const pace=this.random()
-      const cruise=road.level?23+pace*11:road.kind==='street'?8+pace*3:11+pace*5
-      Object.assign(car,{road,s,direction,side,cruise,speed:cruise*.76,goal:cruise,
+      const cruise=cruising(road,pace)
+      Object.assign(car,{road,s,direction,side,pace,cruise,speed:cruise*.76,goal:cruise,
         braking:false,loose:false,dents:null,nextBurst:0,signal:0,steering:0})
       initialize(car)
+      car.path=this.plan(car)
+      car.nearby.length=0
+      car.forecastAt=-1
+      if(car.path){
+        const approach=(car.path.start-s)*direction
+        car.speed=Math.min(car.speed,Math.sqrt(car.path.limit**2+4*approach))
+      }
       pose(car,0)
       capture(car)
       this.loose.delete(car)
@@ -121,20 +412,76 @@ export class CountyTraffic{
   pace(car,player){
     const {road,s,direction}=car
     const remaining=direction>0?road.length-s:s
-    const stop=road.closed?30:9
-    let goal=Math.min(car.cruise,Math.sqrt(6*Math.max(0,remaining-stop)))
-    const signal=ahead(car,road,s,direction)
-    if(signal&&!green(signal.node,signal.axis,this.time)){
+    const stop=(road.closed&(direction>0?2:1))?33:stopLine+car.spec.length*.5+3
+    const {path}=car
+    const distance=path?Math.max(0,direction*(path.start-s)):remaining-stop
+    const target=path?.limit??0
+    let goal=Math.min(car.cruise,Math.sqrt(target*target+6*Math.max(0,distance)))
+    if(!road.level&&!road.quay)for(const corner of streetShape(road).corners){
+      const start=direction>0?corner.start:corner.end,end=direction>0?corner.end:corner.start
+      if((end-s)*direction<0)continue
+      const ahead=Math.max(0,(start-s)*direction)
+      goal=Math.min(goal,Math.sqrt(3.9*Math.abs(corner.radius-car.side)+6*ahead))
+    }
+    car.signal=path&&distance<Math.max(34,3.4*car.speed)?path.signal:0
+    const signal=path?.progress>0?null:ahead(car,road,s,direction)
+    if(signal&&signal.distance<=distance+1&&!green(signal.node,signal.axis,this.time)){
       goal=Math.min(goal,Math.sqrt(6*Math.max(0,signal.distance-1)))
     }
     const sx=-Math.sin(car.yaw),sz=-Math.cos(car.yaw)
+    const time=this.time
+    car.nearby.length=0
     function follow(other){
       if(other===car||Math.abs(other.groundY-car.groundY)>3.5)return
       const x=other.x-car.x,z=other.z-car.z
+      if(Math.abs(x)>200||Math.abs(z)>200)return
       const d=sx*x+sz*z
-      if(d<=0||d>100||Math.abs(sx*z-sz*x)>2.55)return
-      const gap=d-(car.spec.length+other.spec.length)/2
-      const pace=Math.max(0,(other.vx??0)*sx+(other.vz??0)*sz)
+      if(d< -135||d>146)return
+      const sideways=Math.abs(sx*z-sz*x)
+      if(sideways>136)return
+      if(other!==player&&x*x+z*z<21**2)car.nearby.push(other)
+      // A car joining the outer lane must first let through traffic
+      // pass. Account for closing speed even with a car still behind.
+      if(path&&other.path&&path.road===other.path.road&&path.side===other.path.side&&
+          Math.abs(path.end-other.path.end)<55&&!other.loose){
+        // Two slips can feed the same lane. Establish a following
+        // distance in that lane before their centre lines meet.
+        const first=other.path
+        const gap=distance+path.length-path.progress-(first.start-other.s)*other.direction-
+          first.length+first.progress+(first.end-path.end)*path.direction
+        if(gap>0&&distance<95&&gap<11+car.speed*1.5){
+          goal=Math.min(goal,Math.max(0,(gap-7)*.72))
+        }
+      }
+      if(path&&path.road===other.road&&other.side===path.side&&!other.loose){
+        const approach=distance+path.length*.5-path.progress
+        const eta=approach/Math.max(4,car.speed)
+        const delta=(other.s-path.end)*path.direction+path.length*.5
+        const projected=delta+other.speed*eta
+        // Once committed to yielding, hold that decision until the
+        // vehicle passes. Re-evaluating only the ETA causes both cars
+        // to alternate braking and accelerating beside the gore.
+        if(delta<5&&approach>10&&(path.wait===other||
+            approach>22&&eta<5.8&&projected> -14-other.speed*1.4&&projected<10+car.speed)){
+          path.wait=other
+          goal=Math.min(goal,Math.sqrt(5*Math.max(0,approach-24)))
+        }
+      }
+      if(other.path?.wait===car&&sideways>2.8)return
+      if(d< -10)return
+      if(other!==player&&!other.loose&&
+          (car.road!==other.road||car.signal||other.signal)&&
+          x*x+z*z<(15+Math.max(car.speed,other.speed)*4)**2){
+        goal=Math.min(goal,yieldSpeed(car,other,time,x,z))
+      }
+      // On bends the lead car can be outside a straight sight line.
+      // The signed station is a more reliable gap on the same lane.
+      const same=road===other.road&&other.side===car.side&&!other.loose&&
+        !path?.progress&&!other.path?.progress
+      const along=same?Math.min((other.s-s)*direction,Math.hypot(x,z)):d
+      if(along<=0||!same&&sideways>2.55)return
+      const gap=along-(car.spec.length+other.spec.length)/2
+      const pace=same?other.speed:Math.max(0,(other.vx??0)*sx+(other.vz??0)*sz)
       goal=Math.min(goal,Math.sqrt(pace*pace+8*Math.max(0,gap-3-pace*.72)),Math.max(0,(gap-2.5)*.85))
     }
     follow(player)
@@ -156,8 +503,13 @@ export class CountyTraffic{
         this.pace(car,player)
       }
       car.braking=car.goal<car.speed-.22
-      car.speed+=clamp(car.goal-car.speed,-dt*6,dt*2.65)
-      car.s=clamp(car.s+car.direction*car.speed*dt,5,car.road.length-5)
+      const brake=car.speed-car.goal>4?9:6
+      car.speed+=clamp(car.goal-car.speed,-dt*brake,dt*2.65)
+      if(car.speed&&car.nearby.length&&blocked(car,car.speed*dt)){
+        car.braking=true
+        car.speed=car.goal=0
+      }
+      if(advance(car,car.speed*dt))car.path=this.plan(car)
       pose(car,dt)
     }
   }
