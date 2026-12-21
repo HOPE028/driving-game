@@ -46,6 +46,8 @@ export const countyStarts=[
     'Cross Gotham River toward Arkham. At the far bank, stay on Trigate for the lights of Uptown or take Exit 9 to the island.'),
   approachStart('county-bowery','Bowery at night','club',
     'Look for the neon iceberg on Tribune Street. Follow the service roads through the Bowery.'),
+  approachStart('county-neon','Theatre District','square',
+    'Follow the light boards through Times Square and turn onto Theatre Row for the Orpheum.'),
   place('west-bank','West River Drive','West River Drive',239,413,1,
     'Southbound beside Gotham River. Keep the city on your left and the water on your right, then pass under Brown Bridge for West Beach.'),
   place('mile','Amusement Mile','Amusement Mile',377,187,1,
@@ -75,7 +77,7 @@ export const countyStarts=[
 function visit(site){
   let spawn
   const {kind,name,x,z,rx,rz,approach,depth}=site
-  const ids={prison:'institution',asylum:'asylum',circus:'circus'}
+  const ids={square:'square',prison:'institution',asylum:'asylum',circus:'circus'}
   const id=ids[kind]??(name==='Botanical Gardens'?'botanical':name)
   return {id,name,get spawn(){
     if(spawn)return spawn
@@ -89,7 +91,6 @@ function visit(site){
 export const countyPlaces=[
   ...landmarks.map(visit),
   place('dixon-wharf','Dixon Docks','Dixon Docks',209,579,1),
-  place('square','Times Square','Times Square',364,619,1),
   place('diamond','Diamond District','Diamond Avenue',389,470,1),
   place('marina','Rogers Yacht Basin','Rogers Yacht Basin',458,242,1),
   place('robins','Robbinsville','Carmine Drive',527,393,1),
@@ -110,6 +111,7 @@ export const countyPlaces=[
 
 const tour=(name,...ids)=>({name,stops:ids.map(id=>[...countyStarts,...countyPlaces].find(p=>p.id===id))})
 const drives=[
+  tour('Opening night','Iceberg Lounge','square','Diamond Tower','Orpheum Theatre','Gotham Opera House','Gotham Plaza'),
   tour('Three bridges at night','brown','robinson','mile','kane','bristol','merchant-span','goodwin'),
   tour('West River to the beach','west-bank','ferry','mariner','West Beach'),
   tour('Aparo to the docks','trigate','asylum','aparo-south','dixon-wharf','yards'),

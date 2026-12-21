@@ -88,6 +88,9 @@ function plot(kind,name,u,v,width,depth,height,angle,approach=0){
 }
 
 export const landmarks=[
+  plot('square','Times Square',364.6642,620.862,60,48,164,2.691614,22),
+  plot('orpheum','Orpheum Theatre',402.5569,605.791,45,48,38,2.907849,14),
+  plot('opera','Gotham Opera House',404.2796,619.9391,72,53,52,-1.196463,21),
   plot('club','Iceberg Lounge',261.4159,587.0799,54,40,33,-1.863799,16),
   plot('wheel','Amusement Wheel',459.5,206,70,17,72,1.435,32),
   plot('museum','Gotham Museum',372,224,70,48,49,Math.PI,27),

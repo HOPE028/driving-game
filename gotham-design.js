@@ -86,9 +86,10 @@ export function design(lot,district){
   const tone=finishes[kind===1?0:kind>=3&&kind<=5?2:1][(seed>>>20)%6]
   const height=4.85+floors*(type===8?4.8:3.36)
   const crown=floors>5&&(tower||shape>1)
-  const billboard=!inner&&district==='central'&&(seed>>>4)%5===0&&w>15
+  const neon=!inner&&district==='central'&&/^(Times Square|Theatre Row|Design Way)$/.test(lot.street)
+  const billboard=!inner&&district==='central'&&(neon||(seed>>>4)%5===0)&&w>15
   Object.assign(lot,{district,family,style,variant,shape,roof,use,kind,tone,columns,floors,height,
-    crown,billboard,docks:type===8,baseHeight:crown?height*[.84,.75,.64,.79,.7][shape]:height})
+    crown,neon,billboard,docks:type===8,baseHeight:crown?height*[.84,.75,.64,.79,.7][shape]:height})
   return lot
 }
 

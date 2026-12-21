@@ -83,6 +83,15 @@ export function skyline(b,lot){
   }
   if(lot.billboard){
     const panelHeight=Math.min(22,h-7)
+    if(lot.neon){
+      const u=w*.35,top=5.9+panelHeight
+      if(lot.baseHeight>top+6){
+        const h=Math.min(19,lot.baseHeight-top-1)
+        f.wall(b.signs,0,top+.62+h/2,edge-.37,w*.89,h,panel((seed+3)%8),0xffffff,1.21)
+      }
+      f.wall(b.signs,0,5.27,edge-.69,w*.92,1.02,panel(12,1.3,.235,0,.015),0xffffff,1.63)
+      for(const side of [-1,1])f.wall(b.lights,side*(u+.101*w),5.9+panelHeight/2,edge-.39,.11,panelHeight,undefined,lamps[seed%8])
+    }
     f.wall(b.signs,0,5.9+panelHeight/2,edge-.35,w*.86,panelHeight,panel(seed%8),0xffffff,1.49)
     b.spill(f.at(0,7,edge-5),25,lamps[seed%8],.74)
   }
