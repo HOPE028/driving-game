@@ -30,7 +30,7 @@ export function workshop(b,site,pass,max,identity=site){
     const [a,,c]=at(u,0,v)
     b.solid(a,c,W,D,H,Math.atan2(-rz,rx),opaque)
     const spread=Math.min(3,.25+H*.185)
-    if(W>.6)shadeEdge(b,f,u,v-D/2,W+spread,spread,.082,.73)
+    if(opaque>0&&W>.6)shadeEdge(b,f,u,v-D/2,W+spread,spread,.082,.73)
   }
   function sign(u,y,v,width){
     const [a,,c]=at(u,0,0)

@@ -136,7 +136,7 @@ const drives=[
   tour('Freight by night','Port Adams Station','brown','Dixon Docks Crane Hall','dixon-wharf','Tricorner Roundhouse'),
   tour('East End lights','East Market Hall','Sheldon Park Observatory','Rogers Yacht Club','robins','Cape Carmine Lighthouse','carmine'),
   tour('From sail to steam','Rogers Yacht Club','Amusement Mile Arcade','Amusement Wheel','West River Ferry Terminal','dixon-wharf'),
-  tour('Bristol at midnight','Goodwin Terminal','merchant-span','bristol','Wayne Manor'),
+  tour('Bristol at midnight','Goodwin Aircraft Hangars','Goodwin Tower','Goodwin Terminal','merchant-span','bristol','Wayne Manor'),
   tour('Across the Narrows','Gotham University','Narrows Foundry','asylum','botanical'),
   tour('Game night','Gotham Stadium','Reservoir Gatehouse','Gotham Central Station','Gotham Plaza'),
   tour('Last train','54th Street Elevated Station','Gotham Central Station','Gotham General Hospital'),

@@ -203,10 +203,12 @@ try{
             const range=begin+(end-begin)*t
             // A road which passes the gates has no driveway landing. Approach
             // it from the curb, then pass through Blackgate into its yard.
-            const stop=site.kind==='prison'?-28:Math.min(14,length)
+            const hangar=site.kind==='hangar'
+            const stop=site.kind==='prison'?-28:hangar?-39:Math.min(14,length)
             const d=depth*.5+stop+(length-stop)*(9-range)/75
-            car.x=x+rx*2.2-rz*d
-            car.z=z+rz*2.2+rx*d
+            const lateral=hangar?-38.5:2.2
+            car.x=x+rx*lateral-rz*d
+            car.z=z+rz*lateral+rx*d
             car.yaw=Math.atan2(-rz,rx)
           }
           chassis.rotation.y=car.yaw
@@ -219,6 +221,9 @@ try{
             const dist=pier.berth==='sail'?36:45
             if(begin===-10)camera.lookAt(site.x,site.height*.32,site.z)
             else camera.lookAt(x+nx*dist+nz*13,2.63,z+nz*dist-nx*13)
+          }else if(arrival&&site.kind==='hangar'){
+            const {x,z,rx,rz}=site
+            camera.lookAt(x-rx*27.5-rz*9,4,z-rz*27.5+rx*9)
           }else if(arrival)camera.lookAt(site.x,site.kind==='prison'&&begin===-10?4:Math.min(15,site.height*.21),site.z)
           else if(site&&corner){
             const {width:w,depth:d,rx,rz,x,z}=site

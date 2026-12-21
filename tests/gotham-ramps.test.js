@@ -9,7 +9,7 @@ import {vacant as streetClear} from '../gotham-network.js'
 import {lighthouseBeam} from '../gotham-east.js'
 import {mooring} from '../gotham-marina.js'
 import {landmarks,piers} from '../gotham-geography.js'
-import {distantLandmark,landmark,entrance,observationWheel} from '../gotham-landmarks.js'
+import {distantLandmark,landmark,entrance,observationWheel,venues} from '../gotham-landmarks.js'
 import {CARS} from '../cars.js'
 import {buildStreets} from '../gotham-streets.js'
 import {elevatedLine} from '../gotham-rail.js'
@@ -250,6 +250,13 @@ test('County lights have a clear support and visible lenses for every approach',
   assert.ok(count>1600)
 })
 
+test('every county landmark has a dedicated builder and a named destination',()=>{
+  assert.ok(landmarks.length>=48)
+  assert.deepEqual(Object.keys(venues).sort(),landmarks.map(s=>s.kind).sort())
+  assert.equal(new Set(Object.values(venues)).size,landmarks.length)
+  for(const {name} of landmarks)assert.ok(county.places.some(p=>p.name===name),name)
+})
+
 test('landmark detail is local, keeps the same collision body and uses finite coordinates',()=>{
   const b={wheel:observationWheel({value:0}),halo(){},spill(){},caption(){}}
   for(const key of ['walk','city','metal','props','lights','relief','posters','signs'])b[key]=new Batch(key)
@@ -349,6 +356,35 @@ test('gatehouses, freight gantries and station canopies have driveable lanes, so
       for(let t=start;t<=end;t+=.25)assert.ok(!hit(k*2.28,t),kind+' blocked at '+t)
       assert.ok(hit(k*post,v),kind+' support')
       assert.ok(hit(k*2.28,end+3),kind+' stop')
+    }
+  }
+})
+
+test('Goodwin has two clear drop-off lanes, and cars fit beside the jet up to the hangar doors',()=>{
+  for(const kind of ['airport','hangar']){
+    const site=landmarks.find(s=>s.kind===kind),store=new CityProps(county.heightNear)
+    const b={max:true,halo(){},spill(){},caption(){},solid:(...args)=>store.addBox(...args)}
+    for(const key of ['walk','city','metal','props','lights','signs','posters'])b[key]=new Batch(key)
+    b.frame=streets(b)
+    landmark(b,site)
+    const along=kind==='airport'
+    const hit=(u,t)=>store.contact({
+      x:site.x+site.rx*u+site.rz*(t-site.depth/2),z:site.z+site.rz*u-site.rx*(t-site.depth/2),
+      spec:{width:2.3,length:5.2,height:1.8},bottomY:0,
+      yaw:along?Math.atan2(-site.rx,-site.rz):Math.atan2(-site.rz,site.rx)
+    })
+    for(const k of [-1,1]){
+      if(along){
+        for(let u=-62;u<=62;u+=.25)assert.ok(!hit(u,-14.38+k*2.28),'arrivals lane')
+        assert.ok(hit(k*9.8,-6.7),'terminal canopy post')
+      }else{
+        const u=-27.5+11*k
+        for(let v=-5;v<=68;v+=.25)assert.ok(!hit(u,v),'hangar wing clearance at '+v)
+        assert.ok(hit(u,71),'rear wall')
+        assert.ok(hit(-27.5+k*5.67,29),'engine')
+        assert.ok(hit(-27.5,20),'nose gear')
+        assert.ok(hit(27.5,0),'freight door')
+      }
     }
   }
 })

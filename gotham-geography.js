@@ -89,6 +89,7 @@ function plot(kind,name,u,v,width,depth,height,angle,approach=0,landing=0){
 }
 
 export const landmarks=[
+  plot('hangar','Goodwin Aircraft Hangars',79.5529,66.7896,111,74,36,1.156289,28),
   plot('customs','Somerset Customs Hall',80.1117,623.9218,83,59,44,1.396124,28),
   plot('dockWorks','Dixon Docks Crane Hall',208.3007,611.4393,88,67,56,1.681454,21),
   plot('yard','Tricorner Roundhouse',264.0051,745.7344,114,85,36,2.872425,33),

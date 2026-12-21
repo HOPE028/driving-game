@@ -907,6 +907,33 @@ const prints={
       const x=18+31*i
       line([x,228,x+21,192],'#e6bb6b',12)
     }
+  },
+  aerodrome({c,fill,label,line}){
+    fill('#0c2f4d')
+    for(let i=0;i<6;i++)line([0,218-i*14,111-i*9,211-i*14,186,151,293,151,405,218-i*14,512,221-i*14],i%2?'#41bfd3':'#235586',7)
+    line([100,166,216,89,248,24,265,24,296,89,413,166,401,177,279,137,269,196,303,218,259,210,213,218,244,196,231,137,111,177],'#f2ffff',1,true)
+    label('G   W',91,66,57,'#ffdd82',129)
+    label('3 4',432,66,49,'#ffdd82',116)
+  },
+  maintenance({c,fill,label,line}){
+    fill('#112438')
+    for(let i=0;i<2;i++){
+      const x=128+i*256
+      label(i?'02':'01',x,115,147,'#fff1b4',219)
+      label(i?'AIR FREIGHT':'MAINTENANCE',x,209,23,'#9cd6f9',221)
+      line([x-104,24,x+104,24],'#638eb3',6)
+    }
+  },
+  gates({c,fill,label,line}){
+    fill('#0a213a')
+    for(const [i,text] of ['Departures   A · B','Arrivals   /   Taxis','Departures   C · D'].entries()){
+      const y=43+i*85
+      c.fillStyle=i===1?'#77ecbe':'#ffce69'
+      c.fillRect(12,y-30,64,60)
+      label(String(i+1),44,y+1,49,'#14314a')
+      label(text,267,y+1,38,'#f4f7ff',332)
+      line([438,y,493,y,474,y-19,493,y,474,y+19],'#ffdf96',6)
+    }
   }
 }
 
