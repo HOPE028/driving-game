@@ -25,6 +25,9 @@ const display=process.argv.includes('display')&&!parcel&&!dial
 const level=process.argv.includes('recovery')?4:0
 const brief=display||parcel||process.argv.includes('brief')
 const dock=process.argv.includes('dock')
+// Sweep forwards while crossing multiple tile and detail boundaries.
+const approach=process.argv.includes('approach')
+if(approach&&!name.startsWith('highway='))throw Error('Choose a highway for the approach sweep')
 const skyline=process.argv.includes('skyline')
 const custom=/^(street|ramp|node|court|highway)=/.test(name)
 assert.ok(custom||county.places.some(p=>p.name===name),'Expected a county destination or street=..., ramp=..., node=..., court=x/z or highway=key/metres/signedLane')
@@ -79,7 +82,7 @@ try{
       return path.startsWith(root)?route.fulfill({path}):route.abort()
     })
     await page.goto(url)
-    const meta=await page.evaluate(async({name,wet,ultra,skyline,dial,corner,arrival,dock,parcel,display,level})=>{
+    const meta=await page.evaluate(async({name,wet,ultra,skyline,dial,corner,arrival,dock,parcel,display,level,approach})=>{
       const T=await import('three')
       const {county}=await import('/gotham-county.js')
       const {landmarks,piers}=await import('/gotham-geography.js')
@@ -195,10 +198,16 @@ try{
       city.setWet(wet,true)
       city.lighting.set(true,true,[.85,.65,-2])
       const chassis=new T.Group(),view={root:chassis}
+      const loaded=new Set()
+      if(approach)root.addEventListener('childadded',event=>{
+        const mesh=event.child
+        if(mesh.isMesh)loaded.add(mesh)
+      })
       const heading=highway?Math.sign(Number(lane)||10.6):junction?.dir??road.oneWay??(manual||Math.cos(car.yaw)*p.nx-Math.sin(car.yaw)*p.nz>0?1:-1)
       window.sweep=async(seconds,begin,end,inspect)=>{
         const stats=[],cost=[],submitted=[]
         const quality=scene.userData.quality
+        const layers={}
         const start=await new Promise(requestAnimationFrame)
         let last=start
         for(;;){
@@ -265,6 +274,18 @@ try{
             quality.secondary=false
           }
           city.update(now/1000,car.x,car.z,null,0,ultra&&level<3,car)
+          if(approach){
+            for(const mesh of loaded){
+              const band=mesh.material.userData.buildingBand
+              if(!band)continue
+              const stats=layers[band.outer]??={count:0,late:0}
+              const {min,max}=mesh.geometry.boundingBox
+              const d=Math.hypot(Math.max(0,min.x-car.x,car.x-max.x),Math.max(0,min.z-car.z,car.z-max.z))
+              stats.count++
+              if(d<band.outer-1)stats.late++
+            }
+            loaded.clear()
+          }
           if(ultra)city.finish.update(.016,camera.position,'max',0,wet,null,0,renderer,view)
           if(display)city.finish.camera.render(renderer,camera,()=>{},true)
           else renderer.render(scene,camera)
@@ -280,7 +301,7 @@ try{
         })
         const samples=stats.slice(3).sort((a,b)=>a-b)
         const cpu=cost.slice(3).sort((a,b)=>a-b)
-        return {frames:stats.length,median:samples[Math.floor(samples.length*.5)],
+        return {...(approach?{layers}:{}),frames:stats.length,median:samples[Math.floor(samples.length*.5)],
           submit95:cpu[Math.floor(cpu.length*.95)],meanTriangles:Math.round(submitted.reduce((a,b)=>a+b,0)/submitted.length),
           p95:samples[Math.floor(samples.length*.95)],
           p99:samples[Math.floor(samples.length*.99)],long:samples.filter(t=>t>50).length,
@@ -289,7 +310,7 @@ try{
       const quality=scene.userData.quality
       return {name,street:road.name,county:county.county,wet,ultra,
         ...(display?{width:quality.width,height:quality.height,level}:{})}
-    },{name,wet,ultra,skyline,dial,corner,arrival,dock,parcel,display,level})
+    },{name,wet,ultra,skyline,dial,corner,arrival,dock,parcel,display,level,approach})
     console.log(meta)
     if(dial){
       const results=[]
@@ -304,15 +325,23 @@ try{
       assert.ok(results.every(r=>r.bad===0),'Clock face lost illumination')
       return
     }
-    await page.evaluate(()=>window.sweep(.6,-67,-66,false))
-    for(const [i,args] of [[1,[2,-66,-36,false]],[2,[2,-36,-10,true]],[3,[1,-10,9,true]]]){
-      if(brief)args[0]=Math.min(args[0],.85)
+    await page.evaluate(approach?()=>window.sweep(1,0,0,false):()=>window.sweep(.6,-67,-66,false))
+    const totals=new Map()
+    const runs=approach?[[1,[1.6,0,144,false]],[2,[1.6,144,288,false]],[3,[1.6,288,432,false]]]:
+      [[1,[2,-66,-36,false]],[2,[2,-36,-10,true]],[3,[1,-10,9,true]]]
+    for(const [i,args] of runs){
+      if(brief&&!approach)args[0]=Math.min(args[0],.85)
       const result=await page.evaluate(args=>window.sweep(...args),args)
       assert.ok(result.frames>15&&result.triangles>300,'Insufficient samples or empty street')
       assert.deepEqual(errors,[])
       await page.screenshot({path:out+'/'+i+'.jpg',type:'jpeg',quality:92,timeout:2500})
       console.log(i,result)
+      if(approach)for(const [outer,layer] of Object.entries(result.layers)){
+        totals.set(outer,(totals.get(outer)??0)+layer.count)
+        assert.equal(layer.late,0,'Detail reached the camera before its geometry was ready at '+outer+' m')
+      }
     }
+    if(approach)assert.equal(totals.size,3,'Expected to cross all three additive ranges')
     console.log(out)
     await page.close()
     await browser.close()

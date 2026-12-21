@@ -8,7 +8,7 @@ const casings=[
   0xa79377,0x745c50,0x5c5855,0xb0a598,0x495260,0x534f42,0x7f6954,0x70463b
 ]
 
-// Only the closest 80 m groups get physical window joinery. All recesses
+// Only the closest street groups get physical window joinery. All recesses
 // use the same opening as the lit room. Extrude just the visible faces.
 function elevation(b,f,edge,sun){
   const at=(x,y,k)=>f.at(x,y,edge-k)
@@ -60,7 +60,7 @@ function service(b,lot,detail,x,bay){
   face(x+width*.39,4.46,.28,.113,.17,0xce3b27)
 }
 
-function windows(b,lot,side){
+function windows(b,lot,side,pass){
   const {width:w,depth:d,columns,x,z,rx,rz,seed,style,baseHeight:height}=lot
   const main=side===0,rear=side===2,flank=!main&&!rear
   const dir=flank?side:rear?-1:1
@@ -79,7 +79,7 @@ function windows(b,lot,side){
   const backDoor=Math.floor(count*(.26+(seed%47)/100))
   const pipe=width*(seed%2?.5:-.5)
   const pipeX=pipe-Math.sign(pipe)*.25
-  if(!main){
+  if(!main&&pass!=='fine'){
     shadeEdge(b,f,0,edge,width+.43,1.14,.093)
     rib(0,.01,width,.33,.15,steel)
     rib(0,4.67,width+.08,.27,.29,tint)
@@ -94,10 +94,8 @@ function windows(b,lot,side){
       rib(0,4.78+j*pitch,width,.156,metal?.23:.295,tint)
     }
     if(rear)service(b,lot,details,(backDoor+.5)*step-width/2,step)
-  }
-  if(!main){
-    const count=width>28?2:1
-    for(let i=0;i<count;i++){
+    const lamps=width>28?2:1
+    for(let i=0;i<lamps;i++){
       const x=sconceAt(width,seed,i)
       const col=seed%3?0xffce88:0xb2ddff
       rib(x,3.31,.33,.67,.25,lead,true)
@@ -106,6 +104,7 @@ function windows(b,lot,side){
       for(const k of sides)face(x+.086*k,3.6,.032,.58,.279,bronze)
     }
   }
+  if(pass==='street')return
   if(!metal){
     const h=Math.min(height,21.4)
     rib(pipeX,.15,.14,h-.18,.249,lead,true)
@@ -165,9 +164,9 @@ function windows(b,lot,side){
   }
 }
 
-export function joinery(b,lot){
-  if(!lot.billboard)windows(b,lot,0)
-  windows(b,lot,-1)
-  windows(b,lot,1)
-  windows(b,lot,2)
+export function joinery(b,lot,pass='all'){
+  if(!lot.billboard&&pass!=='street')windows(b,lot,0,pass)
+  windows(b,lot,-1,pass)
+  windows(b,lot,1,pass)
+  windows(b,lot,2,pass)
 }

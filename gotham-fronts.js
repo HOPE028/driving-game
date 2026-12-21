@@ -9,8 +9,8 @@ const sides=[-1,1]
 
 // Street-scale geometry only. The back of each display is part of the
 // ordinary block so it never disappears between detail levels.
-export function doorstep(b,lot){
-  const {width:w,depth:d,rx,rz,seed,kind,style,variant,brand,use}=lot
+function door(b,lot){
+  const {width:w,depth:d,rx,rz,seed,variant,brand,use}=lot
   const f=b.frame(lot.x,lot.z,rx,rz),edge=-d/2
   shadeEdge(b,f,0,edge,w+1.27,Math.min(2.87,d/4),.114)
   const box=(x,y,z,w,h,d,c)=>f.box(x,y,edge+z,w,h,d,c,b.relief)
@@ -20,7 +20,6 @@ export function doorstep(b,lot){
     const tint=brand==null?0xffda98:signTint(brand)
     for(let i=0;i<n;i++){
       const u=(i+.5)*bay-w/2
-      if(b.ultra)fitShop(b,lot,f,u,bay,edge,i)
       if(b.panes)f.wall(b.panes,u,1.86,edge-.024,bay-.343,3.12,undefined,0xb1def7)
       line(u,3.41,.14,bay-.48,.07,tint,true)
       for(const sign of sides){
@@ -84,10 +83,21 @@ export function doorstep(b,lot){
     box(u+span*.5+.45,1.44,-.15,.32,.49,.35,iron)
     for(let j=0;j<4;j++)line(u+span*.5+.45,1.29+j*.082,-.34,.16,.035,gold)
   }
-  if(b.ultra&&b.fabric)joinery(b,lot)
+  if(b.ultra&&!lot.billboard)balconies(b,lot,f)
+  if(b.ultra&&b.fabric)joinery(b,lot,'street')
+}
+
+function fittings(b,lot){
+  const {width:w,depth:d,rx,rz,seed,kind,style,brand,use}=lot
+  const f=b.frame(lot.x,lot.z,rx,rz),edge=-d/2
+  if(b.ultra&&(brand!=null||use==='lobby')){
+    const n=Math.max(1,Math.round(w/9)),bay=w/n
+    for(let i=0;i<n;i++)fitShop(b,lot,f,(i+.5)*bay-w/2,bay,edge,i)
+  }
+  if(b.ultra&&b.fabric)return joinery(b,lot,'fine')
   if(lot.billboard)return
-  if(b.ultra)balconies(b,lot,f)
-  if(b.ultra&&b.fabric)return
+  const box=(x,y,z,w,h,d,c)=>f.box(x,y,edge+z,w,h,d,c,b.relief)
+  const line=(x,y,z,w,h,c)=>f.wall(b.relief,x,y,edge+z,w,h,undefined,c)
   const stone=style==='stone'||style==='deco'
   const metal=style==='glass'||style==='works'
   const step=w/lot.columns,span=step*(kind===6?.51:metal?.91:.68)
@@ -117,4 +127,9 @@ export function doorstep(b,lot){
     box(u,4.73,-.26,.113,9.18,.116,steel)
     for(let i=0;i<5;i++)box(u,.35+2.07*i,-.27,.165,.073,.165,iron)
   }
+}
+
+export function doorstep(b,lot,pass='all'){
+  if(pass!=='fine')door(b,lot)
+  if(pass!=='street')fittings(b,lot)
 }

@@ -49,7 +49,7 @@ export const allowed = new Set([
     'city-layout','city-traffic','city-tour','city-world','city-vehicles','city-fleet-detail','city-panels','paint-wear','vehicle-shell','city-scenery','city-art','city-roads','city-hud',
     'gotham-atlas','gotham-facades','gotham-joinery','gotham-rooftops','gotham-profiles','gotham-design','gotham-retail','gotham-fronts','gotham-sidewalk','gotham-masonry','gotham-posters','gotham-bowery','gotham-theatre','gotham-civic','gotham-avenues','gotham-courts','gotham-courtyard-art','gotham-bays','gotham-finish','gotham-financial','gotham-towers','gotham-transit','gotham-parkland','gotham-lanes','gotham-ornament','gotham-heritage','gotham-narrows','gotham-manor','gotham-mile','gotham-marina','gotham-east','gotham-yards','gotham-shoreline','gotham-goodwin','gotham-blocks','gotham-boroughs','gotham-coast','gotham-county',
     'gotham-freeways','gotham-gantries','gotham-geography','gotham-junctions','gotham-landmarks','gotham-lots',
-    'gotham-network','gotham-addresses','gotham-corners','gotham-pavement','gotham-skyline','gotham-stream',
+    'gotham-network','gotham-addresses','gotham-corners','gotham-pavement','gotham-skyline','gotham-stream','gotham-detail',
     'gotham-surface','gotham-traffic','gotham-water','gotham-water-grid','gotham-visibility','gotham-world',
     'gotham-layout','gotham-buildings','gotham-expressway','gotham-art','gotham-scenery','gotham-streets',
     'gotham-architecture','gotham-bay','gotham-bay-art','gotham-river','gotham-river-art','gotham-signs','gotham-chart','gotham-parks','gotham-harbor','gotham-lamplight','gotham-lamps','gotham-pylons','gotham-highway','gotham-light','gotham-rail','city-deck',

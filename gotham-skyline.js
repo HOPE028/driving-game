@@ -30,7 +30,7 @@ export function tier(b,f,y,width,depth,height,kind,seed,cap,tone=0xffffff,column
 // can hide another street when looking through roofline setbacks.
 function mass(b,f,lot,close){
   const {kind,seed,tone,baseHeight:y,width:w,height:h,depth:d,columns,shape,roof}=lot
-  const base=close&&!lot.inner?4.85:-.08
+  const base=lot.inner?-.08:4.85
   const skin=b.fabric?lot:null
   tier(b,f,base,w,d,y-base,kind,seed,close,tone,columns,skin)
   if(y===h)return roofExtras(b,f,lot,close)
@@ -51,7 +51,14 @@ function mass(b,f,lot,close){
 }
 
 export function silhouette(b,lot){
-  mass(b,b.frame(lot.x,lot.z,lot.rx,lot.rz),lot,false)
+  const {x,z,rx,rz,depth,width}=lot
+  mass(b,b.frame(x,z,rx,rz),lot,false)
+  // The first residential floor stays at exactly 4.85 m at both
+  // distances. Only the strip underneath changes into a storefront.
+  if(!lot.inner)for(const s of [-1,1]){
+    b.frame(x,z,s*rx,s*rz).wall(b.metal,0,2.385,-depth/2,width,4.93,undefined,iron)
+    b.frame(x,z,s*rz,-s*rx).wall(b.metal,0,2.385,-width/2,depth,4.93,undefined,iron)
+  }
 }
 
 const bays=lot=>Math.max(1,Math.round(lot.width/(lot.use==='freight'?6:9)))
