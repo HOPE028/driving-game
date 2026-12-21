@@ -7,7 +7,7 @@ import {fileURLToPath} from 'node:url'
 import {parseArgs} from 'node:util'
 import {CARS} from '../cars.js'
 import {trackInfo,tracks} from '../tracks.js'
-import {endurance} from './endurance.mjs'
+import {endurance,fixedScene} from './endurance.mjs'
 import {localRace,renderedDrivers} from './multiplayer-performance.mjs'
 import {sceneryTest} from './scenery.mjs'
 import {resolutionTest} from './settings.mjs'
@@ -20,7 +20,7 @@ import {wheelPage,pair,measureWheel} from './wheel-pair.mjs'
 const {values}=parseArgs({options:{
   wheel:{type:'boolean'},check:{type:'boolean'},auto:{type:'boolean'},track:{type:'string',default:'tsukuba'},minutes:{type:'string',default:'6'},
   car:{type:'string',default:'0'},cockpit:{type:'boolean'},line:{type:'boolean'},
-  rain:{type:'boolean'},ai:{type:'boolean'},gpu:{type:'boolean'},'map-detail':{type:'string'},
+  rain:{type:'boolean'},night:{type:'boolean'},ai:{type:'boolean'},gpu:{type:'boolean'},'map-detail':{type:'string'},
   opponents:{type:'string'},gaps:{type:'string'},guest:{type:'boolean'},contact:{type:'boolean'},
   'render-peers':{type:'boolean'},
   transport:{type:'string'},'min-fps':{type:'string'},
@@ -144,23 +144,17 @@ try{
     if(opponents)room=await localRace(browser,{trackId,opponents,gaps,guest,contact,rain,transport:values.transport})
     const cars=renderPeers?[car,...indices]:[car]
     const drivers=renderPeers?renderedDrivers(room,cars.length,contact):[room]
-    // Independently check both drawing budgets. A fixed but unexpectedly
-    // small buffer would otherwise pass the no-resizing check.
     async function drive(page,driver,car){
       await page.waitForSelector('#drive',{timeout:60000})
-      const {dpr,limit}=await page.evaluate(()=>{
+      const display=await page.evaluate(()=>{
         const gl=document.querySelector('#view').getContext('webgl2')
-        return {dpr:devicePixelRatio,limit:gl.getParameter(gl.MAX_TEXTURE_SIZE)}
+        return {dpr:devicePixelRatio,limit:gl.getParameter(gl.MAX_TEXTURE_SIZE),maxSamples:gl.getParameter(gl.MAX_SAMPLES)}
       })
-      assert.ok(Math.abs(dpr-deviceScaleFactor)<.001,'Unexpected device pixel ratio')
-      const area=cssWidth*cssHeight
-      const ratio=mapDetail==='max'
-        ?Math.min(Math.sqrt(3840*2160/area),limit/Math.max(cssWidth,cssHeight),Math.max(1.5,Math.min(dpr,2.5)))
-        :Math.min(dpr,1.8,Math.sqrt(2170000/area))
-      const width=Math.round(cssWidth*ratio),height=Math.round(cssHeight*ratio)
-      console.log(values.auto?'Automatic performance':'Fixed '+width+' × '+height,CARS[car].id,values)
-      return endurance(page,{trackId,mapDetail,car,rain,ai,windows,room:driver,
-        offline:!driver&&!values.wheel,wheel:values.wheel,gpu:values.gpu,automatic:values.auto,resolution:values.auto?undefined:{width,height}})
+      assert.ok(Math.abs(display.dpr-deviceScaleFactor)<.001,'Unexpected device pixel ratio')
+      const resolution=values.auto?undefined:fixedScene(viewport,mapDetail,CARS[car],display)
+      console.log(resolution?'Fixed '+resolution.width+' × '+resolution.height:'Automatic performance',CARS[car].id,values)
+      return endurance(page,{trackId,mapDetail,night:values.night,car,rain,ai,windows,room:driver,
+        offline:!driver&&!values.wheel,wheel:values.wheel,gpu:values.gpu,automatic:values.auto,resolution})
     }
     const results=await Promise.all(drivers.map((driver,i)=>run(page=>drive(page,driver,cars[i]),{},driver)))
     const slowest=Math.min(...results.flatMap(samples=>samples.map(row=>row.fps)))

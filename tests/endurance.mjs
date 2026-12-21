@@ -5,6 +5,20 @@ import {monitorEventLoopDelay} from 'node:perf_hooks'
 import {CARS} from '../cars.js'
 import {chooseWeather} from './weather.mjs'
 
+// Compute expectations per rendering driver, independently of the game's
+// resize code. A rival's pixel budget must never resize the local view.
+export function fixedScene({width:w,height:h},detail,car,{dpr,limit,maxSamples}){
+  const max=detail==='max',cap=car.maxRenderPixels
+  const pixels=max?(cap??3840*2160):2170000
+  const density=max?Math.max(1.5,Math.min(dpr,2.5)):Math.min(dpr,1.8)
+  const ratio=Math.min(density,Math.sqrt(pixels/(w*h)),limit/Math.max(w,h))
+  const width=Math.round(w*ratio),height=Math.round(h*ratio)
+  // Performance draws straight to the canvas. Only offscreen targets
+  // have an application-requested sample count.
+  const samples=max?Math.min(maxSamples,(cap||width*height>4800000)?2:4):null
+  return {width,height,samples}
+}
+
 function median(values){
   values.sort((a,b)=>a-b)
   const i=Math.floor(values.length/2)
@@ -165,7 +179,7 @@ export function stableGeometry(first,last){
   return last.geometries-first.geometries<=prints+2||last.created-first.created===prints
 }
 
-export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',rain=false,ai=false,room,windows=12,seconds=30,offline=false,wheel=false,gpu=false,automatic=false,output,resolution}={}){
+export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',rain=false,night=false,ai=false,room,windows=12,seconds=30,offline=false,wheel=false,gpu=false,automatic=false,output,resolution}={}){
   const drift=trackId==='drift'
   assert.ok(!drift||!ai,'Drift is a solo mode')
   const ready=()=>page.waitForSelector('#drive',{timeout:60000})
@@ -186,13 +200,13 @@ export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',ra
     await ready()
   }
   assert.equal(await page.getAttribute('#cars','value'),String(car))
-  if(rain)await chooseWeather(page,'rain')
+  if(rain||night)await chooseWeather(page,rain?'rain':'clear',night?'night':'day')
   if(ai){
     await page.click('#aiRace')
     await page.fill('#aiLaps','99')
   }
   const client=await page.context().newCDPSession(page)
-  await page.evaluate(async({gpu,multiplayer,automatic})=>{
+  await page.evaluate(async({gpu,multiplayer,automatic,night})=>{
     const {Driving}=await import('./driving.js')
     const {BufferGeometry}=await import('three')
     const {controls,stageDriver}=await import('./tests/lap-driver.js')
@@ -305,7 +319,7 @@ export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',ra
         p95:percentile(.95),p99:percentile(.99),workP95:percentile(.95,workTimes),worst:percentile(1),worstAt,
         stalls:frameTimes.filter(dt=>dt>30).length,width,height,economy,changed,ghost,
         triangles:Math.round(triangles/frames),calls:Math.round(calls/frames),
-        layout,detail,graphics,rivalDetail,prints,created,programs:info.programs.length,...info.memory}
+        layout,detail,graphics,rivalDetail,night:!!scene.userData.night,prints,created,programs:info.programs.length,...info.memory}
       stats.over50=frameTimes.filter(dt=>dt>50).length
       for(const ms of frameTimes)histogram[Math.min(10000,Math.round(ms*10))]++
       if(last){
@@ -441,7 +455,8 @@ export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',ra
       }else if(world.scene.userData.quality)throw Error('Automatic scene scaling in a fixed-resolution drive')
       if(canvas.width!==width||canvas.height!==height||!automatic&&world.economy!==economy||
         world.track.id!==layout||world.track.mapDetail!==detail||
-        this.graphics!==graphics||this.rivalDetail!==rivalDetail)changed++
+        this.graphics!==graphics||this.rivalDetail!==rivalDetail||!!scene.userData.night!==night||
+        night&&!this.headlights)changed++
       prevTime=now
       info.reset()
       if(timer&&counter++%31===0&&!gl.getQuery(timer.TIME_ELAPSED_EXT,gl.CURRENT_QUERY))beginTimer()
@@ -457,7 +472,7 @@ export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',ra
       damage=c.damage
       invalid=t.hadInvalidLap||t.invalid
     }
-  },{gpu,multiplayer:!!room,automatic})
+  },{gpu,multiplayer:!!room,automatic,night})
   const samples=[]
   const report=row=>console.log(JSON.stringify(room?.seat===undefined?row:{...row,seat:room.seat}))
   // Also time a low-frequency timer outside Chrome. A large delay here
@@ -496,6 +511,8 @@ export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',ra
       if(automatic)assert.ok(row.layout===trackId&&row.detail===mapDetail&&row.graphics==='max'&&row.rivalDetail==='quality')
       if(resolution){
         const {width,height}=resolution
+        assert.deepEqual(row.sizes,[{...resolution,level:null,frames:row.frames}],
+          'Expected fixed scene dimensions and antialiasing throughout the window')
         assert.ok(row.width===width&&row.height===height&&!row.economy&&!row.changed&&
           row.layout===trackId&&row.detail===mapDetail&&row.graphics==='max'&&row.rivalDetail==='quality',
           'Expected '+trackId+' at '+width+' × '+height+' with maximum graphics and Quality rivals')
@@ -538,7 +555,7 @@ export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',ra
     assert.ok(healthy,'WebGL error or lost context during the drive')
     assert.equal(requests,0)
     assert.ok(samples.at(-1).s>=windows*seconds,'Drive ended before the requested duration')
-    assert.ok(samples.every(row=>!row.changed),'Resolution or detail changed during the drive')
+    assert.ok(samples.every(row=>!row.changed),'Resolution, detail or lighting changed during the drive')
     if(drift){
       assert.ok(samples.at(-1).donuts>samples[0].donuts,'Continued drifting')
       assert.ok(samples.every(r=>r.recorded<=9001),'Replay recording is bounded')

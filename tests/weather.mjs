@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
 
-// Change the sky without disturbing the driver's time of day.
-export async function chooseWeather(page,sky){
+// Keep the current time of day unless the test requests a specific one.
+export async function chooseWeather(page,sky,time){
   await page.click('#weather')
   await page.click('#weatherPicker [data-sky="'+sky+'"]')
+  if(time)await page.click('#weatherPicker [data-time="'+time+'"]')
   await page.click('#weather')
 }
 

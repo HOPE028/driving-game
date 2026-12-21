@@ -315,6 +315,7 @@ With Chrome installed and `playwright` available to Node, run [the WebGL checks]
 ```sh
 node tests/webgl.mjs --check
 node tests/webgl.mjs --track monaco --minutes 3 --rain --cockpit --opponents 1,4 --gpu
+node tests/webgl.mjs --track monaco --minutes 3 --rain --cockpit --opponents 1,4 --gpu --night
 node tests/webgl.mjs --track monaco --minutes 3 --rain --cockpit --opponents 1,4 --gpu --auto
 node tests/webgl.mjs --track monaco --minutes 30 --rain --cockpit --opponents 1,4 --gpu --auto
 node tests/webgl.mjs --track monza --minutes 15 --rain --cockpit --opponents 1,4 --gpu --auto
@@ -328,6 +329,7 @@ node tests/webgl.mjs --track monaco --minutes 15 --car 8 --rain --cockpit --oppo
 node tests/webgl.mjs --track tsukuba --minutes 6 --car 0 --opponents 6 --guest --contact
 node tests/webgl.mjs --track monza --minutes 12 --car 1 --opponents 0,4 --transport mixed --rain --cockpit --gpu
 node tests/webgl.mjs --track tsukuba --minutes 6 --opponents 6,2 --transport mixed --render-peers --gpu
+node tests/webgl.mjs --track tsukuba --minutes 3 --car 0 --opponents 9 --render-peers --gpu
 node tests/webgl.mjs --track monaco --minutes 8 --car 8 --opponents 0,2 --gaps=14,-18 --transport mixed --rain --cockpit --dpr 2 --gpu
 node tests/webgl.mjs --track tsukuba --minutes 6 --opponents 6,2 --guest --contact --viewport 1280x720 --dpr 1.5
 node tests/webgl.mjs --track tsukuba --minutes 6 --opponents 6,2 --guest --contact --viewport 1280x720 --dpr 1.5 --map-detail performance
@@ -344,13 +346,17 @@ The default transport uses a local LAN server. Use `--transport direct` for WebR
 
 The [timed drives](tests/endurance.mjs) use a 1920 × 1080 viewport, maximum graphics and Quality rivals. Fixed Max draws at 2880 × 1620 by default. Pass `--auto` to enable Automatic performance or `--map-detail performance` to test the lighter scene at 1920 × 1080 with the same graphics and rival settings.
 
-The two three-minute Monaco commands compare fixed and automatic rendering. Check `sizes` for the actual scene dimensions, requested offscreen samples and frame counts. Compare `pixelsPerFrame` and `belowOutputPercent` early and late in the race. A steady FPS reading can hide a drop in resolution. The `reflections` counts group frames and stalls over 30 ms by the rear camera, wet road and cube map updates in the same draw. That shows which updates coincide with slow frames. It cannot measure the cost of an individual pass.
+The mixed GT-R and Batmobile test uses the indices in [cars.js](cars.js), which differ from the garage order. At the default viewport, fixed Max requests 2880 × 1620 with four samples for the GT-R and 2560 × 1440 with two samples for the Batmobile. The test checks every driver against their own dimensions and sample count, subject to the GPU limits. Compare runs with the same driver and settings.
+
+The three-minute Monaco runs start with the same wet grid. Compare the first run with `--night` to measure night driving with headlights, or with `--auto` to measure automatic rendering. The night test checks the lighting throughout the drive. Daytime headlights can still switch on in tunnels.
+
+Check `sizes` for the actual scene dimensions, requested offscreen samples and frame counts. Compare `pixelsPerFrame` and `belowOutputPercent` early and late in the race. A steady FPS reading can hide a drop in resolution. The `reflections` counts group frames and stalls over 30 ms by the rear camera, wet road and cube map updates in the same draw. That shows which updates coincide with slow frames. It cannot measure the cost of an individual pass.
 
 With `--gpu` and timer query support, `gpu.groups` groups sampled GPU times by scene size, quality level and reflection updates. For each group, divide the sum of `totalMs` by the sum of `samples` to get the mean GPU time per sampled frame. Results can arrive in a later window. Each label describes the original frame.
 
 The test logs frame times, stalls and resource counts every 30 seconds. It compares early and late windows and fails on unexpected quality changes or a sustained slowdown. A per-lap report highlights 200-metre sections that repeatedly run below 59 FPS. Drift keeps spinning on the pad to exercise smoke, skid buffers and the 15-minute replay rollover. See [playtest results](PLAYTEST.md) for measurements and limitations.
 
-Use `--viewport WIDTHxHEIGHT` for the browser size in CSS pixels and `--dpr` for device pixel ratio. The default viewport with `--dpr 2` runs fixed Max at 3840 × 2160. Use `--viewport 1280x720 --dpr 1.5` on both maps to hold the drawing buffer at 1920 × 1080 and the HUD at the same size. The test checks the drawing size throughout each run.
+Use `--viewport WIDTHxHEIGHT` for the browser size in CSS pixels and `--dpr` for device pixel ratio. The default viewport with `--dpr 2` runs fixed Max at 3840 × 2160 for cars without a lower cap. Use `--viewport 1280x720 --dpr 1.5` on both maps to hold the drawing buffer at 1920 × 1080 and the HUD at the same size. The test checks the drawing size throughout each run.
 
 After four complete laps, `matchedSections` compares the same stretches of road on early and late laps. It reports the median change in FPS and frame processing time across those sections, plus how many lost over 5% of their FPS. This helps distinguish a slow corner from a slowdown that spreads across the lap.
 

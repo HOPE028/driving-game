@@ -1,12 +1,30 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {compareWindows,driveSummary,lapReport,stableGeometry} from './endurance.mjs'
+import {CARS} from '../cars.js'
+import {compareWindows,driveSummary,fixedScene,lapReport,stableGeometry} from './endurance.mjs'
 import {motionIntervals} from './motion-intervals.js'
 import {sceneTiming,gpuSamples} from './scene-timing.js'
 import {renderedDrivers} from './multiplayer-performance.mjs'
 
 const healthy={fps:60,p95:17,p99:18,frames:1800,stalls:1}
 const samples=Array(12).fill(healthy)
+
+test('each fixed Max driver keeps their own scene and sample budget in a mixed room',()=>{
+  const display={dpr:1,limit:8192,maxSamples:4}
+  const screen={width:1920,height:1080}
+  const cars=['r35','batmobile','f1'].map(id=>CARS.find(c=>c.id===id))
+  const large={width:2880,height:1620,samples:4}
+  const compact={width:2560,height:1440,samples:2}
+  assert.deepEqual(cars.map(car=>fixedScene(screen,'max',car,display)),[large,compact,large])
+  for(const car of CARS){
+    assert.deepEqual(fixedScene(screen,'performance',car,display),{...screen,samples:null})
+    assert.deepEqual(fixedScene(screen,'max',car,{...display,dpr:2}),
+      car.id==='batmobile'?compact:{width:3840,height:2160,samples:2})
+  }
+  assert.deepEqual(fixedScene({width:1280,height:720},'max',cars[1],display),{...screen,samples:2})
+  assert.deepEqual(fixedScene(screen,'max',cars[0],{...display,limit:2048,maxSamples:1}),
+    {width:2048,height:1152,samples:1})
+})
 
 test('timed draws count a boost at the same level and charge stalls to the preceding scene',()=>{
   const scene={userData:{}},track={reflected:{}},rear={target:{}}
