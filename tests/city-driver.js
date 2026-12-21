@@ -1,3 +1,4 @@
+import {nearest} from '../gotham-network.js'
 import {stopLine} from '../city-traffic.js'
 
 // Closed routes for repeatable City Driving runs. Only the steering and
@@ -76,6 +77,42 @@ function waterfront(layout,harbor){
   }
   // Starting stations in city-starts.js.
   const start=harbor?highway.crossLength+590-entry:1115
+  return followLoop(sample,start,loop,turn,harbor?north:Infinity)
+}
+
+// Trigate to Aparo, Brown Bridge and Somerset. Stay on the upper
+// roads to exercise the widest skyline, including both river crossings.
+function countyLoop(layout){
+  const ramps=[54,57,53,46].map(number=>layout.network.ramps.find(r=>r.number===number))
+  const legs=[]
+  let loop=0
+  function add(road,start,sign,length){
+    legs.push({road,start,sign,at:loop,length})
+    loop+=length
+  }
+  for(const [i,ramp] of ramps.entries()){
+    const {road,p,heading}=ramps.at(i-1).to
+    if(road!==ramp.from.road||heading!==ramp.from.heading)throw Error('Disconnected county route')
+    add(road,p.s,heading,heading*(ramp.from.p.s-p.s))
+    add(ramp,0,1,ramp.length)
+  }
+  const start=nearest(legs[0].road,layout.spawn).s-legs[0].start
+  function sample(s){
+    if(s<0)s+=loop
+    if(s>=loop)s-=loop
+    const {road,start,sign,at,length}=legs.findLast(leg=>leg.at<=s)
+    const u=s-at,left=length-u,p=road.sample(start+sign*u)
+    const ramp=road.kind==='ramp'
+    // Both ends of each ramp meet the outside lane on the highway.
+    const lane=ramp?Math.min(road.laneOffsets.at(-1),u*.08,left*.08):10.6
+    const speed=ramp?15:Math.min(25,15+Math.min(u,left)*.12)
+    return {x:p.x+sign*lane*p.nx,z:p.z+sign*lane*p.nz,
+      dx:sign*p.nz,dz:-sign*p.nx,speed}
+  }
+  return followLoop(sample,start,loop)
+}
+
+function followLoop(sample,start,loop,turn=Infinity,north=Infinity){
   let station=start,passes=0
   return function guide({x,z,speed,yaw,yawRate}){
     // Refine the projection of the actual car, including at the corner.
@@ -85,7 +122,7 @@ function waterfront(layout,harbor){
       if(Math.abs(offset)<.03)break
       station+=Math.min(7,Math.max(-3,offset))
       if(Math.abs(turn-station)<2.3)station=turn+3
-      if(harbor&&Math.abs(north-station)<2.3)station=north+3
+      if(Math.abs(north-station)<2.3)station=north+3
       if(station>=loop){station-=loop;passes++}
     }
     const p=sample(station)
@@ -97,7 +134,7 @@ function waterfront(layout,harbor){
     if(Math.abs(error)>.42)target=Math.min(target,5.2)
     return {dx:p.dx,dz:p.dz,target,steer:(3.6+.07*speed)*error-.057*yawRate,
       travel:passes*loop+station-start,loop,
-      leftTurn:harbor&&station>turn&&station<north?north-station:Infinity}
+      leftTurn:station>turn&&station<north?north-station:Infinity}
   }
 }
 
@@ -108,7 +145,7 @@ function followingSpeed(car,lead,distance,speed){
 
 export function cityDriver(track,nextLight,route={},harbor=false){
   const layout=track.tour.options.layout
-  const guide=layout.highway?waterfront(layout,harbor):districtLoop(track.spawn)
+  const guide=layout.county?countyLoop(layout):layout.highway?waterfront(layout,harbor):districtLoop(track.spawn)
   return function drive({car}){
     const {x,z,speed}=car
     const {traffic}=track.tour

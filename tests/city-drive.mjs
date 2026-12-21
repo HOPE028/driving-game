@@ -9,6 +9,7 @@ import {TimeTrial,stepSize} from '../session.js'
 import {CityTour} from '../city-tour.js'
 import {city} from '../city-layout.js'
 import {gotham} from '../gotham-layout.js'
+import {county} from '../gotham-county.js'
 import {roadSample} from '../gotham-expressway.js'
 import {nextLight} from '../city-hud.js'
 import {districtFor} from '../city-starts.js'
@@ -214,3 +215,27 @@ for(const [layout,start] of [[city,'central'],[gotham,'narrows'],[gotham,'aparo'
     assert.equal(trial.car.damage,0)
   })
 }
+
+test('the county benchmark returns to Trigate past four motorway junctions in rain',()=>{
+  const spawn=county.spawn,tour=new CityTour([],null,{layout:county,spawn,traffic:'empty'})
+  const track={...county,spawn,tour}
+  const car=new Vehicle(CARS[0])
+  car.wetness=1
+  const trial=new TimeTrial(car,track),route={},roads=new Set()
+  const drive=cityDriver(track,nextLight,route)
+  let keys,contacts=0
+  trial.onContact=()=>{contacts++}
+  for(let tick=0;tick<1350/stepSize&&(route.lap??1)<2;tick++){
+    if(tick%8===0){
+      keys=drive(trial)
+      roads.add(trial.road.name)
+    }
+    trial.step(keys)
+  }
+  assert.equal(route.lap,2)
+  assert.ok(trial.distance>24000)
+  assert.ok(Math.hypot(car.x-spawn.x,car.z-spawn.z)<12)
+  for(const id of ['trigate','aparo','brown','west'])assert.ok(roads.has(county.network.main.get(id).name))
+  assert.equal(contacts,0)
+  assert.equal(car.damage,0)
+})

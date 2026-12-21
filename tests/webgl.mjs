@@ -24,7 +24,7 @@ const {values}=parseArgs({options:{
   car:{type:'string',default:'0'},cockpit:{type:'boolean'},line:{type:'boolean'},
   rain:{type:'boolean'},night:{type:'boolean'},ai:{type:'boolean'},gpu:{type:'boolean'},'map-detail':{type:'string'},
   opponents:{type:'string'},gaps:{type:'string'},guest:{type:'boolean'},contact:{type:'boolean'},
-  'city-plus':{type:'boolean'},aparo:{type:'boolean'},traffic:{type:'string'},
+  'city-plus':{type:'boolean'},aparo:{type:'boolean'},county:{type:'boolean'},traffic:{type:'string'},
   'render-peers':{type:'boolean'},
   transport:{type:'string'},'min-fps':{type:'string'},
   viewport:{type:'string',default:'1920x1080'},dpr:{type:'string',default:'1'},
@@ -44,6 +44,7 @@ const traffic=values.traffic??'normal'
 assert.ok(trackInfo(trackId)||trackId==='drift'||tour,'Use a layout ID from tracks.js')
 assert.ok(tour||!plus&&!values.traffic,'Use --city-plus and --traffic with --track city or --track gotham')
 assert.ok(!values.aparo||trackId==='gotham','Use --aparo with --track gotham')
+assert.ok(!values.county||trackId==='gotham'&&!values.aparo,'Use --county with --track gotham and omit --aparo')
 assert.ok(!tour||!ai&&!values.check&&!values.opponents,'City Driving is a solo mode')
 assert.ok(!plus||mapDetail==='max','Max Max Max + requires Max maps')
 assert.ok(trafficChoices.some(([key])=>key===traffic),'Use --traffic empty, quiet, normal or rush')
@@ -166,7 +167,7 @@ try{
       const resolution=values.auto?undefined:fixedScene(viewport,mapDetail,CARS[car],display,trackId)
       console.log(resolution?'Fixed '+resolution.width+' × '+resolution.height:'Automatic performance',CARS[car].id,values)
       return endurance(page,{trackId,mapDetail,night:trackId==='gotham'||values.night,car,rain,ai,windows,room:driver,
-        city:tour?{traffic,plus,aparo:!!values.aparo}:null,
+        city:tour?{traffic,plus,aparo:!!values.aparo,county:!!values.county}:null,
         offline:!driver&&!values.wheel,wheel:values.wheel,gpu:values.gpu,automatic:values.auto,resolution})
     }
     const results=await Promise.all(drivers.map((driver,i)=>run(page=>drive(page,driver,cars[i]),{},driver)))

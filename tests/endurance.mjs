@@ -181,7 +181,7 @@ export function stableGeometry(first,last){
 
 export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',rain=false,night=false,ai=false,room,city=null,windows=12,seconds=30,offline=false,wheel=false,gpu=false,automatic=false,output,resolution}={}){
   const drift=trackId==='drift'
-  const district=trackId==='gotham'?(city?.aparo?'aparo':'narrows'):'central'
+  const district=trackId==='gotham'?(city?.county?'trigate':city?.aparo?'aparo':'narrows'):'central'
   assert.ok(!drift||!ai,'Drift is a solo mode')
   const ready=()=>page.waitForSelector('#drive',{timeout:60000})
   await ready()
@@ -391,6 +391,7 @@ export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',ra
       // Use the more frequent steering corrections on Bahrain too. Its
       // tight switchbacks otherwise send the driver into the sand.
       const technical=(track.id==='eifel'||track.id==='bahrain')&&forestDriver(track,car.wetness)
+      if(city&&!!track.county!==(city.district==='trigate'))throw Error('Unexpected City Driving layout')
       const guide=city&&cityDriver(track,nextLight,route,city.district==='aparo')
       const stage=!guide&&track.surface&&stageDriver(track,car.wetness)
       // Shorter corrections keep repeated jump landings on course.
