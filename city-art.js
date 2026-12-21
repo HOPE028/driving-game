@@ -50,11 +50,13 @@ function facadeShader(shader){
       vec3 seed=fract(vec3(floor(pitch),floor(tone*173.))*.1031);
       seed+=dot(seed,seed.yzx+33.33);
       float random=fract((seed.x+seed.y)*seed.z);
-      float light=smoothstep(.49,.87,random);
+      // A whole floor can close early while individual desks still glow.
+      float occupied=fract(sin(floor(pitch.y)*21.43+floor(tone*173.))*341.72);
+      float light=smoothstep(.43,.87,random)*smoothstep(.06,.33,occupied);
       vec3 lamp=mix(vec3(1.,.57,.24),vec3(.57,.78,1.),step(.83,random));
       // Retain the atlas's shutters, silhouettes and dark window frames.
       float value=dot(tint,vec3(.29,.55,.16))/max(tone,.01);
-      return lamp*value*pane*light*(glass?.76:1.15);
+      return lamp*value*pane*light*(glass?.84:1.15);
     }
   `+shader.fragmentShader.replace('#include <map_fragment>',`
     vec2 cell=floor(vMapUv/32.);

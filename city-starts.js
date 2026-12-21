@@ -14,9 +14,9 @@ export const districts=[
     description:'Follow the shopfronts north to the pagoda at Kōyō Circle.'},
   {id:'bay',name:'Bay Expressway',spawn:lane('Bay Expressway',.205),
     description:'Cross Minato Bridge on the high road over the bay.'},
-  {id:'coast',name:'Shrine Coast',spawn:lane('Shrine Coast',.08),
+  {id:'coast',name:'Shrine Coast',spawn:lane('Shrine Coast',.115),
     description:'Wind along the water past vermilion torii gates.'},
-  {id:'maple',name:'Maple Pass',spawn:lane('Maple Pass',.11),
+  {id:'maple',name:'Maple Pass',spawn:lane('Maple Pass',.29),
     description:'Climb from the city to the temple turnaround.'},
   {id:'hinoki',name:'Hinoki Pass',spawn:lane('Hinoki Pass',.22),
     description:'Descend the forest switchbacks through a mountain tunnel.'},
@@ -38,18 +38,27 @@ export function citySetup(saved,defaults={}){
     district:districtFor(saved?.district).id,
     traffic:trafficChoices.some(([id])=>id===saved?.traffic)?saved.traffic:'normal',
     rain:typeof saved?.rain==='boolean'?saved.rain:defaults.rain===true,
-    night:typeof saved?.night==='boolean'?saved.night:defaults.night===true
+    night:typeof saved?.night==='boolean'?saved.night:defaults.night===true,
+    ultra:saved?.ultra===true
   }
 }
 export function validCitySetup(value){
   if(!value||typeof value!=='object'||Array.isArray(value))return false
   const setup=citySetup(value)
+  // A wheel loaded before the graphics upgrade has four fields.
+  if(!Object.hasOwn(value,'ultra'))delete setup.ultra
   return Object.keys(value).length===Object.keys(setup).length&&
     Object.entries(setup).every(([key,v])=>Object.hasOwn(value,key)&&value[key]===v)
 }
-export function citySettings(prefs){
-  const {rain,night}=citySetup(prefs.cityDrive,prefs)
-  return {...prefs,rain,night}
+export function citySettings(prefs,display={}){
+  const {rain,night,ultra}=citySetup(prefs.cityDrive,prefs)
+  const options={...prefs,rain,night}
+  if(ultra){
+    options.graphics=display.graphics??'max'
+    options.rivalDetail=display.rivalDetail??'quality'
+    options.mapDetail='max'
+  }
+  return options
 }
 
 const point=p=>Math.round(p.x)+','+Math.round(p.z)

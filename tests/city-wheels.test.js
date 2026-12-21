@@ -42,11 +42,13 @@ for(const id of trafficModels){
       wheelAngle:-Math.PI,prevWheelAngle:0,steering:.2}
     const flipped={...moving,prevRoll:Math.PI,roll:Math.PI,lift:2,prevLift:2,steering:0,wheelAngle:0}
     const traffic={cars:[moving,flipped]},root=new Group(),camera=new PerspectiveCamera()
-    const prepare=trafficView(root,[{spec,scene}],traffic)
+    const mirror=new Group()
+    const prepare=trafficView(root,[{spec,scene}],traffic,null,mirror)
     prepare(camera,traffic,.5,'quality',false)
     const rolling=new Set(),calipers=new Set(),v=new Vector3(),mat=new Matrix4()
     let count=0,pose,front,running
     assert.equal(root.children.length,scene.children.length+1)
+    assert.equal(mirror.children.length,0)
     for(const mesh of root.children){
       const {geometry,material}=mesh
       const {wheelHub,wheelPose,contactFade,position}=geometry.attributes
@@ -100,9 +102,19 @@ for(const id of trafficModels){
     assert.equal(rolling.size,4)
     assert.deepEqual(calipers,rolling)
     const low=front(),glow=root.getObjectByName('Lamp glow')
+    prepare(camera,traffic,.5,'quality',false,false,true)
+    const reflected=mirror.children[0]
+    assert.equal(reflected.count,2)
+    assert.ok(reflected.material.isMeshBasicMaterial)
+    const unlit={...ShaderLib.basic,uniforms:{}}
+    reflected.material.onBeforeCompile(unlit)
+    const vertex=unlit.vertexShader
+    assert.ok(vertex.indexOf('mat3 wheelBasis')>=0&&vertex.indexOf('mat3 wheelBasis')<vertex.indexOf('USE_ENVMAP'))
+    near(reflected.geometry.attributes.wheelPose.getY(0),-1)
     assert.equal(glow.visible,false)
     assert.equal(glow.geometry.attributes.trafficPose,glow.parent.instanceMatrix)
     prepare(camera,traffic,.5,'quality',false,true)
+    assert.equal(reflected.visible,false)
     assert.ok(glow.visible&&glow.geometry.instanceCount===2)
     assert.ok(front()>low&&running.value===1)
     prepare(camera,traffic,.5,'quality',false,false)
@@ -158,5 +170,7 @@ for(const id of trafficModels){
     flipped.x=flipped.prevX=1000
     prepare(camera,traffic,.5,'quality',false,true)
     assert.ok(!glow.visible&&!farGlow.visible&&farGlow.geometry.instanceCount===0)
+    prepare.dispose()
+    assert.equal(mirror.children.length,0)
   })
 }

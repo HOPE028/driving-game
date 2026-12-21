@@ -9,13 +9,21 @@ import {citySetup,citySettings,chartBox,districts,districtFor,trafficChoices} fr
 
 test('city weather starts from the garage, then stays independent of race and display settings',()=>{
   const prefs={track:'monaco',night:true,rain:true,graphics:'performance',headlights:'auto'}
-  const first={district:'central',traffic:'normal',night:true,rain:true}
+  const first={district:'central',traffic:'normal',night:true,rain:true,ultra:false}
   assert.deepEqual(citySetup(null,prefs),first)
   assert.deepEqual(citySetup({district:'not-a-place',traffic:2,rain:'no'},prefs),first)
   assert.equal(districtFor('central').spawn,city.spawn)
-  const cityDrive={district:'market',traffic:'quiet',night:false,rain:false}
+  const cityDrive={district:'market',traffic:'quiet',night:false,rain:false,ultra:false}
   const launch=citySettings({...prefs,cityDrive})
   assert.deepEqual(launch,{...prefs,night:false,rain:false,cityDrive})
+  const saved={...prefs,mapDetail:'performance',rivalDetail:'balanced',cityDrive:{...cityDrive,ultra:true}}
+  const enhanced=citySettings(saved)
+  assert.equal(enhanced.mapDetail,'max')
+  assert.equal(enhanced.graphics,'max')
+  assert.equal(enhanced.rivalDetail,'quality')
+  assert.equal(citySettings(saved,{graphics:'adaptive'}).graphics,'adaptive')
+  assert.equal(saved.graphics,'performance')
+  assert.equal(saved.mapDetail,'performance')
   assert.equal(prefs.rain,true)
   assert.equal(prefs.night,true)
   assert.equal(new Set(districts.map(d=>d.id)).size,10)

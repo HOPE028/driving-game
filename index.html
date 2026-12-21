@@ -60,7 +60,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
 <link rel="stylesheet" href="drift.css?v=wheel1">
 <link rel="stylesheet" href="carplay.css?v=wheel1">
 <link rel="stylesheet" href="records.css?v=accounts2">
-<link rel="stylesheet" href="city.css?v=conditions1">
+<link rel="stylesheet" href="city.css?v=baylight1">
 <link rel="stylesheet" href="crash.css?v=raceparts1">
 <script type="importmap">
 {"imports":{
@@ -83,25 +83,27 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./driver-profile.js":"./driver-profile.js?v=drivers1",
   "three":"./vendor/three.module.min.js",
   "./city-routes.js":"./city-routes.js?v=hinoki1",
-  "./city-port.js":"./city-port.js?v=hinoki1",
-  "./city-country.js":"./city-country.js?v=hinoki1",
-  "./city-menu.js":"./city-menu.js?v=district1",
-  "./city-starts.js":"./city-starts.js?v=district1",
-  "./city-route-art.js":"./city-route-art.js?v=hinoki1",
-  "./city-wheels.js":"./city-wheels.js?v=lanes1",
+  "./city-port.js":"./city-port.js?v=baylight1",
+  "./city-country.js":"./city-country.js?v=baylight1",
+  "./city-menu.js":"./city-menu.js?v=baylight1",
+  "./city-starts.js":"./city-starts.js?v=baylight1",
+  "./city-optics.js":"./city-optics.js?v=baylight1",
+  "./city-daylight.js":"./city-daylight.js?v=baylight1",
+  "./city-route-art.js":"./city-route-art.js?v=baylight1",
+  "./city-wheels.js":"./city-wheels.js?v=baylight1",
   "./impact-physics.js":"./impact-physics.js?v=impact1",
   "./city-props.js":"./city-props.js?v=night1",
   "./fixture-motion.js":"./fixture-motion.js?v=anchor1",
   "./city-debris.js":"./city-debris.js?v=anchor1",
   "./city-layout.js":"./city-layout.js?v=hinoki1",
-  "./city-world.js":"./city-world.js?v=hinoki1",
+  "./city-world.js":"./city-world.js?v=baylight1",
   "./vehicle-shell.js":"./vehicle-shell.js?v=lanes1",
-  "./city-fleet-detail.js":"./city-fleet-detail.js?v=night1",
+  "./city-fleet-detail.js":"./city-fleet-detail.js?v=baylight1",
   "./city-tour.js":"./city-tour.js?v=lanes1",
   "./city-traffic.js":"./city-traffic.js?v=hinoki1",
-  "./city-vehicles.js":"./city-vehicles.js?v=night1",
-  "./city-scenery.js":"./city-scenery.js?v=hinoki1",
-  "./city-art.js":"./city-art.js?v=night1",
+  "./city-vehicles.js":"./city-vehicles.js?v=baylight1",
+  "./city-scenery.js":"./city-scenery.js?v=baylight1",
+  "./city-art.js":"./city-art.js?v=baylight1",
   "./city-roads.js":"./city-roads.js?v=lanes1",
   "./city-hud.js":"./city-hud.js?v=district1",
   "./reflections.js":"./reflections.js?v=driver1",
@@ -127,7 +129,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./race-relay.js":"./race-relay.js?v=circuits1",
   "./race-link.js":"./race-link.js?v=lobby1",
   "./multiplayer.js":"./multiplayer.js?v=raceparts1",
-  "./wet-weather.js":"./wet-weather.js?v=night1",
+  "./wet-weather.js":"./wet-weather.js?v=baylight1",
   "./cars.js":"./cars.js?v=dramatic",
   "./car-menu.js":"./car-menu.js?v=gt2",
   "./garage-stats.js":"./garage-stats.js?v=garage1",
@@ -163,7 +165,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./scenery.js":"./scenery.js?v=frames9",
   "./scenery-culling.js":"./scenery-culling.js?v=frames3",
   "./circuit.js":"./circuit.js?v=night1",
-  "./effects.js":"./effects.js?v=hinoki1",
+  "./effects.js":"./effects.js?v=baylight1",
   "./sun-glints.js":"./sun-glints.js?v=frames1",
   "./surface-audio.js":"./surface-audio.js?v=mesa1",
   "./impact-audio.js":"./impact-audio.js?v=mixer1",
@@ -178,7 +180,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./session.js":"./session.js?v=raceparts1",
   "./drift-layout.js":"./drift-layout.js?v=drift3",
   "./drift-scenery.js":"./drift-scenery.js?v=grandtour1",
-  "./driving.js":"./driving.js?v=raceparts1",
+  "./driving.js":"./driving.js?v=baylight1",
   "./landmarks.js":"./landmarks.js?v=night1",
   "./stages.js":"./stages.js?v=mesa1",
   "./stage-surfaces.js":"./stage-surfaces.js?v=stages3",
@@ -806,6 +808,8 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
         <fieldset id="cityWeather"><legend>Weather</legend></fieldset>
       </div>
       <fieldset id="cityDensity"><legend>Traffic</legend></fieldset>
+      <fieldset id="cityVisuals" aria-describedby="cityVisualsHelp"><legend>City graphics</legend></fieldset>
+      <p id="cityVisualsHelp">Max Max Max + adds sun shadows, moving water, shop lighting and traffic reflections. It uses more GPU power.</p>
       <strong id="cityCar"></strong>
       <button id="cityStart" class="primary"><span>Start drive</span> <svg aria-hidden="true"><use href="#go"/></svg></button>
     </div>
@@ -1129,7 +1133,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
     <a href="CREDITS.md" target="_blank">Full credits and technical references</a>
   </section>
 </dialog>
-<script type="module" src="main.js?v=raceparts1" id="gameModule"></script>
+<script type="module" src="main.js?v=baylight1" id="gameModule"></script>
 <script>
 // A failed static import prevents main.js from running its own startup handler.
 document.getElementById('gameModule').addEventListener('error',()=>{

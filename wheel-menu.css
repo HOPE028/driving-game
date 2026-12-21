@@ -137,6 +137,10 @@
   background:var(--plate);border:1px solid var(--edge);border-radius:calc(9*var(--u))
 }
 .pCity p{text-align:center;font-size:calc(13*var(--u))}
+@media(min-aspect-ratio:2/1){
+  .pCity p{display:none}
+  #pits .pCityRow button{height:calc(36*var(--u))}
+}
 .pCityRow>.pChoice{flex:auto}
 .pCityRow .pChoice button{flex:auto;justify-content:center}
 #pits .pCityRow button{padding:0 calc(5*var(--u))}

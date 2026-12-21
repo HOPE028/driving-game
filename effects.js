@@ -111,7 +111,7 @@ const conditions={
     rays:0xffce97,elevation:.24,cover:.565,fog:.00232},
   drift:{horizon:0xffd8b2,zenith:0x3769a8,sun:0xffdfb5,ambient:0xbe9879,
     rays:0xffbf80,elevation:.44,cover:.55,fog:.00182},
-  city:{horizon:0xffdbc2,zenith:0x4379bb,sun:0xffdfbd,ambient:0xb2a1a0,
+  city:{horizon:0xffdbc2,zenith:0x4379bb,sun:0xffdfbd,ambient:0xb2a1a0,haze:0xb3c6d0,
     rays:0xffbd87,elevation:.48,cover:.57,fog:.0039},
   bahrain:{horizon:0xffbd85,zenith:0x596899,sun:0xffb178,ambient:0xe2ae87,
     rays:0xff984d,elevation:.185,cover:.614,fog:.00146}
@@ -141,7 +141,7 @@ export function atmosphere(scene,trackId='tsukuba',photograph=null) {
     skyFloor:{value:skyPhoto?.floor??.048},sunHeight:{value:skyPhoto?.sunHeight??0}
   }
   const sky=new T.Mesh(new T.SphereGeometry(850,48,24),new T.ShaderMaterial({
-    defines:photograph?{PHOTOGRAPHIC_SKY:1}:{},
+    defines:photograph?{PHOTOGRAPHIC_SKY:1}:trackId==='city'?{CITY_BAY:1}:{},
     side:T.BackSide,depthWrite:false,uniforms,
     vertexShader:`varying vec3 dir;
     void main(){
@@ -277,6 +277,11 @@ export function atmosphere(scene,trackId='tsukuba',photograph=null) {
       // On a descent a significant part of the view can be below level.
       if(valley && d.y<.04)
         col=mix(col,lo,.73*(1.-smoothstep(-.14,.04,d.y)));
+      #ifdef CITY_BAY
+        // The water and far islands disappear into sea mist. Match the
+        // panorama at the horizon so it never cuts across the 3D islands.
+        col=mix(haze,col,smoothstep(.003,.115,d.y));
+      #endif
       #endif
       gl_FragColor=vec4(col,1.);
       #include <colorspace_fragment>
@@ -353,7 +358,7 @@ export function atmosphere(scene,trackId='tsukuba',photograph=null) {
     scatter:glints.scatter,
     set(wet,night=false){
       uniforms.wet.value=+wet;uniforms.night.value=night
-      const fog=photograph?(wet?0x92a2b1:skyPhoto.fog??0x98b4c8):(wet?0xabbaca:light.horizon)
+      const fog=photograph?(wet?0x92a2b1:skyPhoto.fog??0x98b4c8):(wet?0xabbaca:light.haze??light.horizon)
       const density=photograph?(wet?.00218:skyPhoto.density??.00131):(wet?.0057:light.fog)
       scene.fog=new T.FogExp2(night?(wet?0x26374e:0x293957):fog,density*(night?1.2:1))
       uniforms.haze.value.copy(scene.fog.color)

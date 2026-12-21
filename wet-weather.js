@@ -78,6 +78,8 @@ function shaderFor(uniforms) {
           // it can shimmer. The covered section stays wet without drops.
           #ifdef MONACO_GALLERY
             float station=streetUV.y*(3337./222.);
+          #elif defined(HINOKI_TUNNEL)
+            float station=abs(roadPosition.x+844.)<8.&&roadPosition.z> -211.&&roadPosition.z< -72.?1600.:0.;
           #else
             float station=0.;
           #endif
@@ -157,7 +159,7 @@ export function bindWeather(scene,meshes,surface,detailed=false) {
   const reflected=new THREE.Scene();
   reflected.background=new THREE.Color(0xb3bec8);
   const structures=[meshes.paddock,meshes.wheel,meshes.hills,meshes.city,meshes.quay,meshes.relief,meshes.pier,meshes.rampart,meshes.gallery,meshes.club,meshes.terrain,meshes.glass,meshes.timber,meshes.lights,meshes.masonry,meshes.rock].filter(Boolean);
-  for(const k of ['trees','props','metal','signs','fence']) if(meshes[k])reflected.add(meshes[k].clone());
+  for(const k of ['trees','props','metal','accent','signs','fence']) if(meshes[k])reflected.add(meshes[k].clone());
   for(const mesh of structures)reflected.add(mesh.clone());
   const removeCulling=cullScenery(reflected,reflected.children);
   const mirror=new THREE.PerspectiveCamera();

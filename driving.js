@@ -309,7 +309,7 @@ export class Driving {
     // The vehicle model advances the last AI inputs at 120 Hz between
     // decisions. Draw all seven cars at the same point between those ticks.
     world.rival?.update(car,fraction,dt)
-    track.updateCity?.(car,fraction,this.rivalDetail,world.economy)
+    track.updateCity?.(car,fraction,this.rivalDetail,world.economy,this.graphics)
     if(this.car.parts)view.showDamage(this.car.parts)
     this.sound.update(this.car,this.car.surfaceGrip,this.cockpit)
     if(this.car.parts?.disabled)this.fire.reset()

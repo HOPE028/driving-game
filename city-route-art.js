@@ -190,6 +190,8 @@ export function buildRoutes(b,frame,max){
   // seawall cap, undersides and piers out of the reflected metal batch.
   b.foundation=new Batch('Bay · seawall and foundations')
   b.metal=new Batch('Bay · decks and bridges')
+  b.accent=new Batch('Hikari · landmark lighting')
+  b.accent.mat.userData.nightEmission='outgoingLight+=diffuseColor.rgb*.74;'
   b.hills=new Batch('Bay · islands and volcanic skyline')
   viaducts(b,frame,max)
   circlesAndPier(b,frame)
@@ -226,7 +228,12 @@ function bridge(b,frame,max){
     for(const side of sides){
       iron(side*14,55,along,5,105,6,red)
       iron(side*14,106,along,5.8,5,6.6,white)
-      iron(side*14,109,along,.64,1.1,.64,0xff342a)
+      box(side*14,109,along,.64,1.1,.64,0xff342a,b.accent)
+      b.lamps.push({position:at(side*14,109.5,along)})
+      if(max)for(const z of sides){
+        box(side*12,66,along+z*3.06,.18,77,.14,0xff8350,b.accent)
+        box(side*15.8,66,along+z*3.06,.18,77,.14,0xff8350,b.accent)
+      }
     }
     for(const y of [46,75,102]){
       iron(0,y,along,25,3.8,4,0xc33329)
@@ -244,6 +251,10 @@ function bridge(b,frame,max){
         const y=t<=mast?34+(height-34)*(d/mast)**2:23+(height-23)*((438-t)/(438-mast))**2
         const top=pos(d,y)
         if(i)cable(b.metal,previous,top,.76,0xca3829)
+        if(max&&i%2===0){
+          iron(side*12.1,y+.17,d,.84,.46,.84,0x863429)
+          box(side*12.1,y+.53,d,.29,.31,.36,0xffc08b,b.accent)
+        }
         if(i&&i<n){
           cable(b.metal,pos(d,22),top,.14,steel)
           iron(side*11.2,22.4,d,2.3,.85,.9,red)
@@ -264,12 +275,19 @@ function bridge(b,frame,max){
 }
 
 function torii(b,frame,x,y,z,size,angle){
-  const {box}=frame(x,z,Math.cos(angle),Math.sin(angle))
+  const {box,at}=frame(x,z,Math.cos(angle),Math.sin(angle))
   const beam=(u,h,w,d,l,col)=>box(u*size,y+h*size,0,w*size,d*size,l*size,col,b.metal)
   for(const side of sides){
     beam(side*4,5,.91,10,.91,red)
     beam(side*4,.65,1.14,1.3,1.14,0x25262d)
     beam(side*4,9.44,1.42,.58,1.5,0x862f21)
+    for(const s of sides){
+      box(side*4*size,5.2*size+y,.49*s*size,.39*size,7.67*size,.06*size,0xdd482e,b.accent)
+    }
+    box(side*5.1*size,6.1*size+y,0,.58*size,.92*size,.6*size,0xff9c44,b.accent)
+    beam(side*5.1,6.64,.73,.19,.73,0x29353a)
+    beam(side*5.1,5.61,.61,.14,.61,0x29353a)
+    b.lamps.push({position:at(side*5.1*size,y+6.1*size,0)})
   }
   beam(0,7,12,.64,.66,red)
   beam(0,8.45,1.64,2.7,.8,0x493126)
@@ -287,9 +305,21 @@ function pagoda(b,frame,x,y,z,scale){
     wall(0,h+1.93,0,w*2,4,w*2,white)
     wall(0,h+3.56,0,w*2+2,.58,w*2+2,red)
     wall(0,h+3.93,0,w*2+2.65,.38,w*2+2.65,0xa02214)
+    for(const k of sides){
+      for(let j=-1.5;j<2;j++){
+        const t=j*w*.5*scale
+        const glow=j===-.5||j===.5?0xffbf69:0xc96c37
+        box(k*(w+.05)*scale,y+(h+1.81)*scale,t,.13*scale,2.41*scale,(w*.5-.39)*scale,glow,b.accent)
+        box(t,y+(h+1.81)*scale,k*(w+.05)*scale,(w*.5-.39)*scale,2.41*scale,.13*scale,glow,b.accent)
+      }
+    }
     for(const k of sides)for(let j=-2;j<=2;j++){
       wall(k*w,h+1.8,j*w/2,.41,3.6,.43,red)
       if(Math.abs(j)!==2)wall(j*w/2,h+1.8,k*w,.43,3.6,.41,red)
+    }
+    for(const k of sides)for(const t of [.66,1.71,2.87]){
+      wall(k*(w+.14),h+t,0,.09,.14,w*2,0x542b1b)
+      wall(0,h+t,k*(w+.14),w*2,.14,.09,0x542b1b)
     }
     // Each eave rises at the two ends. Continue the roof inward until it
     // disappears into the next storey, or under the bronze finial.
@@ -308,6 +338,7 @@ function pagoda(b,frame,x,y,z,scale){
 
 function shore(b,frame,max){
   const random=randomSequence(10071)
+  const forest=randomSequence(75242)
   const water=document.createElement('canvas')
   water.width=water.height=512
   const c=water.getContext('2d')
@@ -344,7 +375,20 @@ function shore(b,frame,max){
     const colors=snow?[0x354752,0x567464,0x455e7c,0xe0eef4,white]:[0x777571,0x5b7344,0x73864f,0x58773c,0x6b8b48]
     for(let j=0;j<n;j++){
       const a=points[j],d=points[(j+1)%n],light=.74+.48*Math.max(0,-Math.cos(tau*j/n-.7))
-      for(let k=0;k<5;k++)b.hills.quad(a[k],d[k],d[k+1],a[k+1],colors[k],undefined,light)
+      for(let k=0;k<5;k++){
+        b.hills.quad(a[k],d[k],d[k+1],a[k+1],colors[k],undefined,light)
+        if(!max||k===0||k>=(snow?3:4))continue
+        // Plant on the actual triangular faces, including the lower
+        // flanks of the peak. Break up the straight polygon silhouettes.
+        const count=Math.ceil(r/26)
+        for(let i=0;i<count;i++){
+          const u=forest(),v=forest()
+          const q=a[k].map((f,n)=>f+(d[k][n]-f)*u+(a[k+1][n]-f)*v+
+            (d[k+1][n]+f-d[k][n]-a[k+1][n])*Math.min(u,v))
+          tree(q[0],q[1]-1.8,q[2],6+forest()*8,i%2?2:1,
+            [0xa5bc99,0xa1b085,0x789c83,0x888564][Math.floor(forest()*4)])
+        }
+      }
     }
   }
   island(-335,-1368,239,184,true)

@@ -3,6 +3,8 @@ import {createShadowGround} from './shadow-ground.js'
 import {bindWeather} from './wet-weather.js'
 import {cullScenery} from './scenery-culling.js'
 import {city} from './city-layout.js'
+import {cityOptics,tenantLight} from './city-optics.js'
+import {localSun} from './city-daylight.js'
 import {cityRoads} from './city-roads.js'
 import {CityProps} from './city-props.js'
 import {cityDebris} from './city-debris.js'
@@ -91,6 +93,7 @@ function plant(b,x,z,h,type){
 
 function shopfront(b,p,u,d,w,id,shadow,max){
   const {at,box,wall}=p
+  b.tenants?.add(at(u,0,d-1.15),id)
   const color=[0x148261,0xc33024,0x253249,0x764436,0xfdbf35,0x11858a,0xd15179,0x184bad][id]
   const l=u-w/2,r=u+w/2
   if(id===1||id===3||id===6){
@@ -365,7 +368,7 @@ function tower(b,p){
 
 // Keep painted markings and pavement in the very same shade as the tar.
 // The puddle shader is installed first so all weather uniforms survive.
-function shadeStreets(meshes,shadow,max){
+function shadeStreets(meshes,shadow,max,sun){
   const map=texture(shadow.context,2)
   const wet={value:0},streetPlan={value:map}
   for(const key of ['city','road','paint','props']){
@@ -401,7 +404,8 @@ function shadeStreets(meshes,shadow,max){
           float cover=1.-texture2D(blockShadow,groundUv).r;
           cover*=1.-step(800.,max(abs(cityPoint.x),abs(cityPoint.z)));
           float strength=(1.-wetSky*.97)*(1.-smoothstep(.2,7.,cityPoint.y));
-          outgoingLight*=mix(vec3(1.22,1.12,1.),vec3(.53,.66,.89),cover*strength);
+          float shade=${sun?'streetShade(cityPoint,cover*strength)':'cover*strength'};
+          outgoingLight*=mix(vec3(1.22,1.12,1.),vec3(.53,.66,.89),shade);
         }
         if(abs(cityPoint.x+844.)<8.){
           float tunnel=smoothstep(0.,12.,min(cityPoint.z+211.,-72.-cityPoint.z));
@@ -411,11 +415,12 @@ function shadeStreets(meshes,shadow,max){
         #include <opaque_fragment>
       `)
     }
+    sun?.receive(mat,true)
   }
   return {wet,map,streetPlan}
 }
 
-export function cityScenery(root,max,scene){
+export function cityScenery(root,max,scene,ultra=false){
   const overlay={polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2}
   const b={
     road:new Batch('City · asphalt',groundTexture('road','city')),
@@ -425,11 +430,12 @@ export function cityScenery(root,max,scene){
     relief:new Batch('City · street furniture'),
     city:cityAtlas(max),
     trees:new Batch('City · street trees',treesTexture(),{alphaTest:.34}),
-    occluders:[],solids:new CityProps(),lamps:[]
+    occluders:[],solids:new CityProps(),lamps:[],tenants:ultra?tenantLight():null
   }
   const frame=streets(b),shadow=cityShadows(max)
   const lights=cityRoads(b,frame)
   const walk=boulevard(b,frame,shadow,max)
+  if(b.tenants)for(const tower of b.occluders)b.tenants.roof(tower)
   buildRoutes(b,frame,max)
   b.solids.tag()
   const shadowGround=createShadowGround({...b,grass:walk}),meshes={}
@@ -437,8 +443,10 @@ export function cityScenery(root,max,scene){
     if(batch instanceof Batch)meshes[key]=batch.finish(root,true,key==='relief'?120:175)
   }
   const weather=bindWeather(scene,meshes,null,max)
-  if(max)meshes.road.material.defines={DETAILED_PUDDLES:1}
-  const shade=shadeStreets(meshes,shadow,max)
+  if(max)meshes.road.material.defines={DETAILED_PUDDLES:1,HINOKI_TUNNEL:1}
+  const sun=ultra?localSun(meshes,b.solids):null
+  const shade=shadeStreets(meshes,shadow,max,sun)
+  const optics=ultra?cityOptics(meshes,b.tenants,shade.wet):null
   for(const mesh of Object.values(meshes)){
     shareColors(mesh)
     localIndices(mesh)
@@ -453,12 +461,17 @@ export function cityScenery(root,max,scene){
       const {center,radius}=tile.geometry.boundingSphere
       ranges.push({tile,x:center.x,z:center.z,range:(radius+distance)**2})
     }
-    mesh.traverse(tile=>add(tile,near?(max?280:195):535))
+    // Tall islands cross several tiles. Keep their silhouettes intact
+    // until the farthest faces have faded all the way into the haze.
+    const land=key==='hills'||key==='terrain'
+    const reach=near?(ultra?330:max?280:195):land?(ultra?1450:1080):ultra?860:535
+    mesh.traverse(tile=>add(tile,reach))
     const image=weather.reflected.children.find(m=>m.geometry===mesh.geometry)
     image?.traverse(tile=>add(tile,near?90:200))
   }
   let lastX=Infinity,lastZ=Infinity,lamps
   return {...weather,meshes,shadowGround,occluders:b.occluders,props:b.solids,
+    daylight:sun?.render,
     setWet(rain,night=false){
       shade.wet.value=rain?1:0
       if(night)lamps??=streetLights(root,weather.reflected,b.lamps,b.solids,false,3600)
@@ -467,8 +480,9 @@ export function cityScenery(root,max,scene){
       weather.setWet(rain,night)
       meshes.foundation.material.color.copy(meshes.metal.material.color)
     },
-    update(time,x,z){
+    update(time,x,z,traffic,fraction,enhanced){
       lights(time)
+      optics?.update(time,x,z,traffic,fraction,enhanced,scene.userData.night)
       lamps?.update()
       b.solids.debris.draw()
       if((lastX-x)**2+(lastZ-z)**2<64)return
@@ -482,6 +496,8 @@ export function cityScenery(root,max,scene){
       removeCulling()
       weather.dispose()
       shade.map.dispose()
+      sun?.dispose()
+      optics?.dispose()
       lamps?.dispose()
     }}
 }

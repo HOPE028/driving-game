@@ -65,7 +65,7 @@ export function brakeLens(node,states,running){
   return material
 }
 
-export function distantFleet(root,scene,spec,capacity,running){
+export function distantFleet(root,scene,spec,capacity,running,reflected=false){
   const parts=[]
   scene.traverse(node=>{
     if(node.isMesh&&node.material.name!=='LampCover')parts.push(exterior(node))
@@ -80,7 +80,10 @@ export function distantFleet(root,scene,spec,capacity,running){
   geometry.setAttribute('finish',surface)
   geometry.setAttribute('wheelPose',poses)
   geometry.setAttribute('lightState',states)
-  const material=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
+  // The puddle pass has a baked sky but no lights. Keep the brake lenses
+  // emissive there and shade each body with the original vertex normals.
+  const Surface=reflected?T.MeshBasicMaterial:T.MeshLambertMaterial
+  const material=new Surface({vertexColors:true,side:T.DoubleSide})
   material.onBeforeCompile=shader=>{
     turnWheels(shader)
     shader.uniforms.runningLights=running
@@ -88,10 +91,13 @@ export function distantFleet(root,scene,spec,capacity,running){
       '#include <color_vertex>',`
         #include <color_vertex>
         vColor.rgb=finish<.5?color.rgb:finish<1.5?instanceColor.rgb:lensColor(position.x);
+        ${reflected?`
+          if(finish<1.5)vColor.rgb*=(.59+.31*normal.y)*mix(vec3(1.),vec3(.11,.16,.24),runningLights);
+        `:''}
       `)
   }
   const mesh=new T.InstancedMesh(geometry,material,capacity)
-  mesh.name=spec.id+' · distant traffic'
+  mesh.name=spec.id+(reflected?' · wet reflection':' · distant traffic')
   mesh.instanceColor=instanceValues(capacity,3)
   mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
   mesh.frustumCulled=false
@@ -101,6 +107,14 @@ export function distantFleet(root,scene,spec,capacity,running){
   root.add(mesh)
   let count=0
   return {
+    dispose(){
+      mesh.removeFromParent()
+      glow.material.dispose()
+      glow.geometry.dispose()
+      mesh.dispose()
+      material.dispose()
+      geometry.dispose()
+    },
     write(transform,color,car,spin,flash){
       mesh.setMatrixAt(count,transform)
       mesh.setColorAt(count,color)

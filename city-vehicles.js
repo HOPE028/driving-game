@@ -31,7 +31,7 @@ export async function loadTrafficModels(){
 
 // One instance buffer per original primitive, shared by all copies of the
 // same car. A rear mirror and an orbit view have their own visible sets.
-function fleet(root,{scene,spec},capacity){
+function fleet(root,{scene,spec},capacity,reflected){
   const parts=[],rig=trafficWheels(spec,capacity)
   const states=instanceValues(capacity,3)
   const running={value:0}
@@ -87,9 +87,9 @@ function fleet(root,{scene,spec},capacity){
   shade.updateMatrixWorld()
   const shadow=add(shade,false,false,false)
   const transform=new T.Matrix4(),ground=new T.Matrix4(),world=new T.Matrix4(),angles=new T.Euler(0,0,0,'YXZ')
-  let count=0,shadows=0,distant
+  let count=0,shadows=0,distant,reflection
   return {
-    write(car,x,z,y,lift,fraction,color,far,flash){
+    write(car,x,z,y,lift,fraction,color,far,flash,mirror){
       const yaw=lerp(car.prevYaw,car.yaw,fraction)
       const pitch=lerp(car.prevPitch,car.pitch,fraction),roll=lerp(car.prevRoll,car.roll,fraction)
       // Rotate the body about its mass centre, not the ground under its tires.
@@ -100,6 +100,12 @@ function fleet(root,{scene,spec},capacity){
       fade.setX(shadows,1/(1+5*Math.max(0,lift)))
       shadow.setMatrixAt(shadows++,world.multiplyMatrices(ground,shade.matrixWorld))
       const spin=lerp(car.prevWheelAngle,car.wheelAngle,fraction)
+      if(mirror&&reflected){
+        // One clustered exterior per make serves the wet road even when
+        // its full imported mesh is being shown up close in the main view.
+        reflection??=distantFleet(reflected,scene,spec,capacity,running,true)
+        reflection.write(transform,color,car,spin,flash)
+      }
       if(far){
         distant??=distantFleet(root,scene,spec,capacity,running)
         distant.write(transform,color,car,spin,flash)
@@ -120,6 +126,7 @@ function fleet(root,{scene,spec},capacity){
       glow.visible=!!night&&count>0
       glow.geometry.instanceCount=count
       distant?.finish(night)
+      reflection?.finish(night)
       shadow.visible=shadows>0
       shadow.count=shadows
       replacePrefix(fade,shadows)
@@ -133,18 +140,19 @@ function fleet(root,{scene,spec},capacity){
         if(mesh.instanceColor)replacePrefix(mesh.instanceColor,count)
       }
       count=0
-    }
+    },
+    dispose(){reflection?.dispose()}
   }
 }
 
-export function trafficView(root,models,simulation,props){
+export function trafficView(root,models,simulation,props,reflected){
   const fleets=new Map()
   for(const model of models){
     const count=simulation.cars.filter(car=>car.spec===model.spec).length
-    fleets.set(model.spec,fleet(root,model,count))
+    fleets.set(model.spec,fleet(root,model,count,reflected))
   }
   const frustum=new T.Frustum(),matrix=new T.Matrix4(),bounds=new T.Sphere(new T.Vector3(),3)
-  return function prepare(camera,traffic,fraction,detail,economy,night){
+  function prepare(camera,traffic,fraction,detail,economy,night,mirror){
     camera.updateMatrixWorld()
     frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
     const low=economy||detail==='performance'
@@ -159,8 +167,10 @@ export function trafficView(root,models,simulation,props){
       if(d>range*range||!frustum.intersectsSphere(bounds))continue
       if(d>900&&props?.hidesCar(camera.position,bounds.center,Math.sqrt(d)))continue
       const flash=((traffic.time??0)+i*.139)%.76<.38
-      fleets.get(car.spec).write(car,x,z,y,lift,fraction,colors[i%colors.length],d>full*full,flash)
+      fleets.get(car.spec).write(car,x,z,y,lift,fraction,colors[i%colors.length],d>full*full,flash,mirror&&d<105**2)
     }
     for(const group of fleets.values())group.finish(night)
   }
+  prepare.dispose=()=>{for(const group of fleets.values())group.dispose()}
+  return prepare
 }

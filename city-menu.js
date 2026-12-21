@@ -34,6 +34,7 @@ export function setupCityMenu(start){
   const time=choices(el('cityTime'),'time',[[false,'Day'],[true,'Night']])
   const weather=choices(el('cityWeather'),'weather',[[false,'Clear'],[true,'Rain']])
   const traffic=choices(el('cityDensity'),'traffic',trafficChoices)
+  const graphics=choices(el('cityVisuals'),'visuals',[[false,'Use garage'],[true,'Max Max Max +']])
   el('atlasGrid').setAttribute('d',streetPath())
   el('atlasRoads').setAttribute('d',scenicPath())
   const [left,top,width,height]=chartBox
@@ -63,11 +64,11 @@ export function setupCityMenu(start){
       scenicPath(city.routes.filter(route=>route.name===district.name)))
   }
   origin.onchange=()=>select(origin.value)
-  el('cityStart').onclick=()=>start({district:origin.value,traffic:traffic.value,rain:weather.value,night:time.value})
+  el('cityStart').onclick=()=>start({district:origin.value,traffic:traffic.value,rain:weather.value,night:time.value,ultra:graphics.value})
   let row,direction
   const rows=[{focus:()=>origin.focus(),cycle(step){
     select(districts[(origin.selectedIndex+step+districts.length)%districts.length].id)
-  }},time,weather,traffic]
+  }},time,weather,traffic,graphics]
   function poll(buttons){
     const key=buttons.findIndex((button,i)=>i>=12&&i<=15&&button.pressed)
     if(direction===key)return
@@ -85,6 +86,7 @@ export function setupCityMenu(start){
     time.value=setup.night
     weather.value=setup.rain
     traffic.value=setup.traffic
+    graphics.value=setup.ultra
     el('cityCar').textContent=spec.displayName
     el('cityStart').querySelector('span').textContent=paused?'Start new drive':'Start drive'
   }

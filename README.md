@@ -91,7 +91,9 @@ Click or tap the rotating minimap to see the whole route with north at the top. 
 
 Each wheel can climb the raised sidewalks. Watch for streetlights and railings that can break away, and solid buildings beyond them. A hard impact can send cars sliding into traffic or roll them onto their side or roof. With Crash simulator off, **R** resets the car, trip, traffic and street furniture. With it on, **R** repairs your car at a nearby clear spot and keeps the trip and city running.
 
-From the pause menu, choose **District and conditions** to start a new trip. The game remembers your city choices separately from the weather and circuit you selected for racing. **Max Max Max** adds finer storefronts, building trim, bridge lights and overhead wires. **Rival car detail** adjusts how far away traffic is visible. Press **Esc** to close the overview or pause. **Back to garage** restores your racing circuit.
+From the pause menu, choose **District and conditions** to start a new trip. The game remembers your city choices separately from the weather and circuit you selected for racing. Press **Esc** to close the overview or pause. **Back to garage** restores your racing circuit.
+
+**Use garage** keeps the same graphics and map detail as your races. **Max Max Max** adds finer storefronts, building trim, bridge lights and overhead wires. **Max Max Max +** in the city picker adds local sun shadows, moving waves, reflective office windows, light from nearby shops and traffic, and reflections of passing cars in wet roads. It starts the trip at maximum graphics and rival detail. You can turn either down while driving without changing your racing settings. **Rival car detail** sets how far away you can see traffic.
 
 **Drift mode.** Choose **Drift** in the garage to start on the 168 m donut pad at Kirisame Hills. The fictional 3.333 km loop has 19 bends and four climbs and descents. Follow the yellow arrows through either gate and use the striped inside boxes to aim for each apex. You can turn around freely. Returning to the garage restores your selected racing circuit.
 

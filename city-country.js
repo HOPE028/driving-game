@@ -151,16 +151,46 @@ function tunnel(b,frame){
   }
 }
 
-function farmhouse(b,p,y,w,color){
-  const {box,at}=p,h=4.9,d=6.1
-  box(0,y+h*.5,0,w,h,d,color,b.metal)
+function farmhouse(b,p,y,w,color,style=0,max=false){
+  const {box,at}=p,h=style===1?6.72:style===2?3.83:4.9,d=6.1
+  const roof=[0x344452,0x4f534e,0x7c4334,0x313a42][style]
+  const beam=(x,t,z,w,h,d,tint)=>box(x,y+t,z,w,h,d,tint,b.metal)
+  beam(0,h*.5-.28,0,w,h+.56,d,color)
+  beam(0,.22,0,w+.22,.6,d+.22,stone)
+  beam(0,h+2.57,0,w+2.35,.26,.43,iron)
   for(const k of sides){
-    box(0,y+2,k*3.07,w*.92,2.9,.11,cedar,b.metal)
-    for(let j=0;j<5;j++)box((j-2)*w*.16,y+2,k*3.16,w*.145,2.55,.095,j%3?0x44575a:0xd9bf8a,b.metal)
-    box(0,y+4.2,k*3.38,w+.7,.2,1.67,iron,b.metal)
-    for(let j=0;j<4;j++){
-      const tile=(s,t)=>at(s*(w*.5+1.1-t*.26),y+h+2.6-2.73*t,k*4*t)
-      b.metal.quad(tile(-1,j/4),tile(1,j/4),tile(1,j/4+.25),tile(-1,j/4+.25),0x344452,undefined,k>0?.72:1.15)
+    beam(0,1.97,k*3.07,w*.92,2.9,.11,cedar)
+    for(let j=0;j<5;j++){
+      const x=(j-2)*w*.168,lit=(j+style)%3===0
+      box(x,y+1.97,k*3.16,w*.149,2.53,.095,lit?0xf7d49a:0x44575a,lit?b.accent:b.metal)
+      if(max){
+        beam(x,2,k*3.22,.052,2.56,.052,cedar)
+        for(const t of [1.22,2.62])beam(x,t,k*3.22,w*.15,.06,.058,cedar)
+      }
+    }
+    beam(0,3.61,k*3.38,w+.7,.2,1.67,iron)
+    beam(0,.41,k*3.63,w+.4,.27,1.31,cedar)
+    if(style===1){
+      beam(0,5.15,k*3.07,w*.92,2.16,.11,cedar)
+      for(let j=-3;j<=3;j++)beam(j*w*.128,5.14,k*3.15,w*.116,1.97,.068,0x566069)
+      beam(0,4.06,k*3.39,w,.18,1.21,iron)
+    }
+    for(const s of sides)beam(k*(w*.5-.22),1.97,s*4,.13,3.44,.13,cedar)
+    const rows=max?12:4
+    for(let j=0;j<rows;j++){
+      // Overlapping ceramic courses with deep shadow lines at the eaves.
+      const tile=(s,t,r)=>at(s*(w*.5+1.1-t*.26),y+h+2.6-2.9*t+.22*t*t+r,k*4*t)
+      const v=j/rows,t=(j+1)/rows
+      b.metal.quad(tile(-1,v,0),tile(1,v,0),tile(1,t,.05),tile(-1,t,.05),roof,undefined,k>0?.82:1.15)
+      b.metal.quad(tile(-1,t,.05),tile(1,t,.05),tile(1,t,-.04),tile(-1,t,-.04),roof,undefined,.39)
+    }
+    if(max){
+      beam(k*w*.5,h,0,.27,.22,d+.33,cedar)
+      beam(k*w*.5,h+1.17,0,.21,2.64,.21,cedar)
+      beam(k*w*.5,1.88,0,.12,2.59,3.84,cedar)
+      for(const z of [-1.22,0,1.22])beam(k*(w*.5+.1),1.92,z,.12,2.34,1.08,0x53605f)
+      beam(k*(w*.5+.15),2.65,0,.14,.1,3.85,cedar)
+      for(const s of sides)beam(k*(w*.5-.05),h/2,2.98*s,.21,h,.26,cedar)
     }
     const a=at(k*w/2,y+h,3.04),c=at(k*w/2,y+h,-3.04),e=at(k*w/2,y+h+2.6,0)
     b.metal.quad(a,c,e,e,color)
@@ -191,7 +221,19 @@ function village(b,frame,max,cable){
       if((i+6*k)%19===0){
         p.strip(b.hills,15*k,0,12.5,15,q.y-.08,0x7b7968)
         const [x,,z]=edge(q,17*k,0)
-        farmhouse(b,frame(x,z,q.nx*k,q.nz*k),q.y-.08,8+random()*3,random()<.6?cream:0xbe8868)
+        const style=(i+(k===1?1:3))%4
+        const facing=style===0||style===1
+        const home=facing?frame(x,z,-q.nz*k,q.nx*k):frame(x,z,q.nx*k,q.nz*k)
+        farmhouse(b,home,q.y-.08,8+random()*3,random()<.6?cream:0xbe8868,style,max)
+        for(const s of sides){
+          p.box(10.6*k,q.y+.22,4.94*s,.56,.68,4.2,stone,b.metal)
+          p.box(10.6*k,q.y+.65,4.94*s,.64,.27,4.23,iron,b.metal)
+          if(max){
+            for(let j=0;j<6;j++)p.box(10.65*k,q.y+1,4.94*s+j*.64-1.6,.12,.92,.11,cedar,b.metal)
+            p.box(10.65*k,q.y+1.27,4.94*s,.13,.11,4.12,cedar,b.metal)
+          }
+        }
+        p.box(10.25*k,q.y-.12,0,5.9,.24,4.4,stone,b.metal)
       }else if(i%6===0)woodland(b,...edge(q,11.2*k,-.18),5+random()*6,1,0xb9d19a,random()*3)
       if(k===1&&i%6===1){
         p.box(8.3,q.y+5,0,.21,10.6,.21,stone,b.metal)
@@ -215,7 +257,7 @@ export function country(b,frame,max,{torii,pagoda,cable}){
   const west=circles.find(c=>c.name==='Cedar Circle')
   torii(b,frame,west.x,west.y+.26,west.z,1.2,.32)
   const mill=circles.find(c=>c.name==='Inari Mill')
-  farmhouse(b,frame(mill.x,mill.z,1,0),mill.y+.25,16,cream)
+  farmhouse(b,frame(mill.x,mill.z,1,0),mill.y+.25,16,cream,1,max)
   frame(-1102,580,1,0).box(0,2,0,19,10,19,stone,b.metal)
   pagoda(b,frame,-1102,7,580,.72)
   for(const h of [west,mill])for(let j=0;j<17;j++){

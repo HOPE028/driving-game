@@ -94,8 +94,8 @@ const cameraControls=new CameraControls(canvas,el('rearButton'),el('lookAroundBu
 prefs.paints={r35:prefs.paint,laferrari:4,countach:1,aventador:5,gt3rs:1,s13:1,sti:0,raptor:2,f1:4,batmobile:3,...prefs.paints}
 const hardware=new Hardware(el('hardware'),(...args)=>{if(!phone.owned)action(...args)})
 const viewer=replayControls(exitReplay)
-let cityMenu
-const driveSettings=()=>world.track.tour?citySettings(prefs):prefs
+let cityMenu,cityDisplay
+const driveSettings=()=>world.track.tour?citySettings(prefs,cityDisplay):prefs
 const crash=crashHud()
 let pendingView
 function phoneView(view){
@@ -184,7 +184,7 @@ const phoneMenu=new PhoneMenu({
       mapError:!el('loadError').hidden&&el('loadError').dataset.source==='map',
       lobby:mode==='garage'?race?.net.state??null:null,
       online:+!!(race?.active&&!race.leaveReason),
-      settings:this.paused?drivingSettings(pauseId,prefs,phone,game):undefined,
+      settings:this.paused?drivingSettings(pauseId,driveSettings(),phone,game):undefined,
       repair:mode==='drive'&&!finished&&!el('repairCar').hidden&&!!game.car.parts,
       rematchCrash:this.canSetRematch?el('rematchCrashSimulator').value==='on':undefined,
       result:finished?[el('resultTitle').textContent,+!!(ai||!el('rematch').hidden)]:null
@@ -283,8 +283,8 @@ function requestSize(){
 function resize(){
   resizePending=false
   const active=mode==='drive'||mode==='replay'
-  const economy=active&&prefs.graphics==='performance'
-  const full=active&&world.track.mapDetail==='max'&&prefs.graphics==='max'
+  const economy=active&&game.graphics==='performance'
+  const full=active&&world.track.mapDetail==='max'&&game.graphics==='max'
   const limit=renderer.capabilities.maxTextureSize
   const budget=mode==='garage'?3500000:economy?1440000:2170000
   const ratio=full?maxResolution(innerWidth,innerHeight,devicePixelRatio,limit,game.car.spec.maxRenderPixels).ratio:
@@ -405,10 +405,11 @@ function conditionsLabel(){
   return (prefs.rain?'Rain':'Clear')+' / '+(prefs.night?'Night':'Day')
 }
 function applySettings(){
+  const settings=driveSettings()
   hudPanel.classList.toggle('cockpit',prefs.camera==='cockpit')
   hudPanel.classList.toggle('formula-cockpit',prefs.camera==='cockpit'&&!!game?.car.spec.openWheel)
-  for(const key of ['camera','cameraFeel','lookAroundMode','transmission','graphics','rivalDetail','headlights'])el(key).value=prefs[key]
-  el('night').checked=driveSettings().night
+  for(const key of ['camera','cameraFeel','lookAroundMode','transmission','graphics','rivalDetail','headlights'])el(key).value=settings[key]
+  el('night').checked=settings.night
   el('mapDetail').value=world.track.mapDetail
   for(const id of Object.keys(keyDefaults)){
     el(id).value=prefs[id]
@@ -439,7 +440,7 @@ function applySettings(){
     button.setAttribute('aria-pressed',sky?sky===(prefs.rain?'rain':'clear'):time===(prefs.night?'night':'day'))
   }
   if(mode==='drive'){
-    game.configure({...driveSettings(),ghost:prefs.ghost&&!game.duel})
+    game.configure({...settings,ghost:prefs.ghost&&!game.duel})
     crash.configure(game.car)
     crash.update(game.trial)
     records.laps.check(game.trial)
@@ -664,19 +665,21 @@ function showCar(){
 async function startCity(choice=prefs.cityDrive){
   if(mode!=='garage'&&!(mode==='drive'&&game.trial.touring&&panel==='city'))return
   const setup=citySetup(choice,prefs),district=districtFor(setup.district)
+  const full=setup.ultra||prefs.mapDetail==='max'
   closeAll()
   setMode('loading')
   el('loadError').hidden=true
   previewTrack(cityCourse.id)
-  label('mapLoadingDetail',prefs.mapDetail==='max'?'Max Max Max':'Performance')
+  label('mapLoadingDetail',setup.ultra?'Max Max Max +':full?'Max Max Max':'Performance')
   el('mapLoading').hidden=false
   loadingStatus('Preparing '+district.name)
   try{
     const {loadCity}=await import('./city-world.js')
-    const build=await loadCity({spawn:district.spawn,traffic:setup.traffic})
+    const build=await loadCity({spawn:district.spawn,traffic:setup.traffic,ultra:setup.ultra})
     loadingStatus('Building '+cityCourse.name)
     await paintLoading()
-    changeTrack(cityCourse.id,prefs.mapDetail==='max',build)
+    changeTrack(cityCourse.id,full,build)
+    cityDisplay={}
     prefs.cityDrive=setup
     save()
     start()
@@ -892,7 +895,9 @@ function openPanel(id,condition){
     menu.showModal()
   }
   if(id==='settings'){
-    el('night').checked=driveSettings().night
+    const settings=driveSettings()
+    for(const key of ['graphics','rivalDetail'])el(key).value=settings[key]
+    el('night').checked=settings.night
     el('settingsContent').scrollTop=0
     el('mapDetail').disabled=mode!=='garage'||(race.net.visible&&!race.net.lobby.canEditCar)
     syncDamageSettings()
@@ -1298,6 +1303,7 @@ function inputs(){
       if(b.id in shiftDefaults||other in shiftDefaults)prefs.customShifts=true
     }
     if(b.id==='night'&&world.track.tour)prefs.cityDrive.night=b.checked
+    else if(world.track.tour&&prefs.cityDrive.ultra&&['graphics','rivalDetail'].includes(b.id))cityDisplay[b.id]=b.value
     else prefs[b.id]=b.type==='checkbox'?b.checked:b.value
     if(b.id==='crashSimulator'&&b.checked)prefs.damageEnabled=true
     if(b.id==='damageEnabled'&&!b.checked)prefs.crashSimulator=false

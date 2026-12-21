@@ -36,34 +36,40 @@ export async function loadCity(options={}){
     const root=new T.Group()
     root.name='Hikari City'
     scene.add(root)
-    const streets=cityScenery(root,max,scene)
+    const ultra=!!options.ultra&&max
+    const streets=cityScenery(root,max,scene,ultra)
     const tour=new CityTour(models.map(model=>model.spec),streets.props,options)
     const hud=cityHud()
     const prior=scene.onBeforeRender
-    let prepare,blend=1,detail,economy
+    let prepare,blend=1,detail,economy,enhanced,wet=false
     scene.onBeforeRender=function(renderer,active,camera,...rest){
-      prepare?.(camera,tour.traffic,blend,detail,economy,scene.userData.night)
+      streets.daylight?.(renderer,camera,scene.userData.quality,enhanced&&!wet&&!scene.userData.night,tour.traffic.time)
+      prepare?.(camera,tour.traffic,blend,detail,economy,scene.userData.night,enhanced&&wet)
       prior.call(this,renderer,active,camera,...rest)
     }
-    return {...city,spawn:options.spawn??city.spawn,tour,mapDetail:max?'max':'performance',sunDirection:sunDirection(id),
+    return {...city,spawn:options.spawn??city.spawn,tour,ultra,mapDetail:max?'max':'performance',sunDirection:sunDirection(id),
       lighting:mapLighting(streets.meshes,[root]),
       shadowGround:streets.shadowGround,occluders:streets.occluders,reflected:streets.reflected,
       clipCamera:(car,eye)=>streets.props.clipCamera(car,eye),
       setWet:streets.setWet,economy:streets.economy,setRearLights:streets.setRearLights,
-      updateCity(car,fraction,tier,low){
-        prepare??=trafficView(root,models,tour.traffic,streets.props)
+      updateCity(car,fraction,tier,low,graphics){
+        prepare??=trafficView(root,models,tour.traffic,streets.props,ultra?streets.reflected:null)
+        enhanced=ultra&&graphics==='max'&&!low&&(scene.userData.quality?.level??0)<3
+        wet=!!car.wetness
         blend=fraction
         detail=tier
         economy=low
-        streets.update(tour.traffic.time,car.x,car.z)
+        streets.update(tour.traffic.time,car.x,car.z,tour.traffic,fraction,enhanced)
         if(scene.fog){
           const coast=Math.max(0,Math.min(1,Math.max(-car.z-595,Math.abs(car.x)-510,car.z-536)/250))
-          scene.fog.density=(car.wetness?.0057-.0021*coast:.0039-.00175*coast)*(scene.userData.night?1.2:1)
+          const clear=enhanced?.00345-.00178*coast:.0039-.00175*coast
+          scene.fog.density=(wet?.0057-.0021*coast:clear)*(scene.userData.night?1.2:1)
         }
       },
       updateHud(car,trip){hud(car,tour.traffic,trip)},
       dispose(){
         scene.onBeforeRender=prior
+        prepare?.dispose()
         streets.dispose()
         release(root)
       }

@@ -87,6 +87,7 @@ export class WheelMenu {
               ${choices('cityWeather', [['false',art.sun+'Clear'], ['true',art.rain+'Rain']])}
             </div>
             <div class="pCityRow"><span>Traffic</span>${choices('cityTraffic', trafficChoices)}</div>
+            <div class="pCityRow"><span>Graphics</span>${choices('cityUltra', [['false','Garage'], ['true','Max Max Max +']])}</div>
           </div>
           <div class="pSlot" data-slot="race"></div>
           <div class="pRaceBar">
@@ -289,7 +290,11 @@ export class WheelMenu {
     } else if (this.step === 'race') {
       // Older computers only accept the original two fields.
       const go = [this.kind, this.look.car]
-      if (this.kind === 'city' && this.menu?.city) go.push(this.city)
+      if (this.kind === 'city' && this.menu?.city) {
+        const setup = { ...this.city }
+        if (!Object.hasOwn(this.menu.city,'ultra')) delete setup.ultra
+        go.push(setup)
+      }
       this.launch('go', go)
     } else if (this.kind === 'create') this.launch('create', this.look.car)
     else if (this.code.length === 6) this.launch('join', [this.code, this.look.car])
@@ -331,6 +336,7 @@ export class WheelMenu {
         if (choice === 'cityTraffic') this.city.traffic = set
         if (choice === 'cityWeather') this.city.rain = set === 'true'
         if (choice === 'cityTime') this.city.night = set === 'true'
+        if (choice === 'cityUltra') this.city.ultra = set === 'true'
       }
       return this.render()
     }
@@ -514,7 +520,7 @@ export class WheelMenu {
     // Older computers omit this rule. A null lobby value means the guest
     // is still waiting for the host's settings.
     for (const node of root.querySelectorAll('.pCrashLabel, .pCrashLabel + *')) node.hidden = now.crashSimulator === undefined
-    if (setup) Object.assign(now, { cityTime: this.city.night, cityWeather: this.city.rain, cityTraffic: this.city.traffic })
+    if (setup) Object.assign(now, { cityTime: this.city.night, cityWeather: this.city.rain, cityTraffic: this.city.traffic, cityUltra: this.city.ultra })
     for (const group of this.groups) for (const b of group.children) b.setAttribute('aria-pressed', b.dataset.set === String(now[group.dataset.choice]))
     this.say('laps', String((room ? room.laps : aiLaps) ?? '–'))
     for (const node of root.querySelectorAll('[data-ai]')) node.hidden = kind !== 'ai'

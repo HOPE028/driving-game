@@ -84,8 +84,9 @@ export function turnWheels(shader){
   shader.vertexShader=`
     attribute vec4 wheelHub;
     attribute vec4 wheelPose;
-  `+shader.vertexShader.replace('#include <beginnormal_vertex>',`
-    #include <beginnormal_vertex>
+  `+shader.vertexShader.replace('#include <uv_vertex>',`
+    #include <uv_vertex>
+    // Unlit reflection materials can skip the entire normal block.
     vec2 turnX=abs(wheelHub.w)>.75?wheelPose.xy:vec2(1.,0.);
     vec2 turnY=wheelHub.w>0.?wheelPose.zw:vec2(1.,0.);
     mat3 wheelBasis=mat3(
@@ -93,6 +94,8 @@ export function turnWheels(shader){
       turnY.y*turnX.y,turnX.x,turnY.x*turnX.y,
       turnY.y*turnX.x,-turnX.y,turnY.x*turnX.x
     );
+  `).replace('#include <beginnormal_vertex>',`
+    #include <beginnormal_vertex>
     objectNormal=wheelBasis*objectNormal;
     #ifdef USE_TANGENT
       objectTangent=wheelBasis*objectTangent;
