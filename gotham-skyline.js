@@ -37,7 +37,8 @@ export function silhouette(b,lot){
 export function skyline(b,lot){
   const {x,z,width:w,depth:d,height:h,kind:k,rx,rz,seed,crown,inner}=lot
   const f=b.frame(x,z,rx,rz)
-  b.solid(x,z,w,d,h,Math.atan2(-rz,rx))
+  const top=crown?h*.72:h
+  b.solid(x,z,w,d,h,Math.atan2(-rz,rx),top)
   const podium=inner?-.08:4.85
   if(!inner){
     // All four directions have finished ground floors. Keep a separate
@@ -54,7 +55,6 @@ export function skyline(b,lot){
     b.frame(x,z,-rx,-rz).wall(b.city,0,2.38,-d/2,w,4.95,panel(k,w/21,.18),0xc8bfb4)
     b.spill(f.at(0,3,-d/2-2.8),12,lamps[seed%8],.48)
   }
-  const top=crown?h*.72:h
   tier(b,f,podium,w,d,top-podium,k,seed,true)
   if(crown){
     tier(b,f,top,w*.78,d*.78,h*.16,k,seed+1,true)

@@ -27,10 +27,11 @@ export class CityProps{
     this.moving=new Set()
     this.rubble=new Map()
   }
-  addBox(x,z,width,length,height=Infinity,yaw=0){
-    const c=Math.abs(Math.cos(yaw)),s=Math.abs(Math.sin(yaw))
+  addBox(x,z,width,length,height=Infinity,yaw=0,opaqueHeight=height){
+    const cos=Math.cos(yaw),sin=Math.sin(yaw)
+    const c=Math.abs(cos),s=Math.abs(sin)
     const w=(width*c+length*s)/2,d=(length*c+width*s)/2
-    const box={x,z,spec:{width,length},yaw,height,kind:'building',
+    const box={x,z,spec:{width,length},yaw,height,opaqueHeight,cos,sin,kind:'building',
       minX:x-w,maxX:x+w,minZ:z-d,maxZ:z+d}
     insert(this.grid,box)
     return box
@@ -155,7 +156,7 @@ export class CityProps{
       let u=dx,v=dz
       let ax=box.minX-pad-x,bx=box.maxX+pad-x,az=box.minZ-pad-z,bz=box.maxZ+pad-z
       if(box.yaw){
-        const c=Math.cos(box.yaw),s=Math.sin(box.yaw)
+        const {cos:c,sin:s}=box
         u=dx*c-dz*s
         v=dz*c+dx*s
         const a=(box.x-x)*c-(box.z-z)*s,b=(box.z-z)*c+(box.x-x)*s
@@ -184,7 +185,14 @@ export class CityProps{
       const boxes=this.grid.get(key(cell(x),cell(z)))
       if(!boxes)continue
       for(const b of boxes){
-        if(b.kind==='building'&&b.height>y+r&&b.minX<x-r&&b.maxX>x+r&&b.minZ<z-r&&b.maxZ>z+r)return true
+        if(b.kind!=='building'||b.opaqueHeight<=y+r||
+          b.minX>=x-r||b.maxX<=x+r||b.minZ>=z-r||b.maxZ<=z+r)continue
+        if(!b.yaw)return true
+        // The grid encloses empty triangles around a rotated building.
+        // A car in the street beside it must stay visible and audible.
+        const u=x-b.x,v=z-b.z
+        if(Math.abs(u*b.cos-v*b.sin)+r<b.spec.width/2&&
+          Math.abs(u*b.sin+v*b.cos)+r<b.spec.length/2)return true
       }
     }
     return false

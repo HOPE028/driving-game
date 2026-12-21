@@ -268,7 +268,11 @@ export function landmark(b,site){
   const f=b.frame(x,z,rx,rz),angle=Math.atan2(-rz,rx)
   const base=kind==='wheel'?32:kind==='control'?w*.44:w
   const depth=kind==='control'?d*.44:d
-  b.solid(x,z,base,depth,kind==='wheel'?3:h,angle)
+  // Only the continuous lower storeys can fully hide passing traffic.
+  // Leave views past spires, stepped towers and the wheel's cabins open.
+  const solidHeight=kind==='circus'?0:kind==='wheel'?2:kind==='needle'?h*.16:
+    kind==='works'?h*.22:h*.38
+  b.solid(x,z,base,depth,kind==='wheel'?3:h,angle,solidHeight)
   if(kind==='wheel'){
     f.box(0,1,0,32,2.12,d,slate)
     wheel(b,f)

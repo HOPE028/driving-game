@@ -184,7 +184,7 @@ export function waterfront(b,layout,clock,vacant){
     const p=point(length*.21,-7.8)
     if(!landAt(p.x,p.z)||!vacant(layout.network,p.x,p.z,5.8,0,6))continue
     const f=b.frame(p.x,p.z,-nz,nx)
-    b.solids.addBox(p.x,p.z,4.9,5.4,5.2,Math.atan2(-nx,-nz))
+    b.solids.addBox(p.x,p.z,4.9,5.4,5.2,Math.atan2(-nx,-nz),0)
     for(const x of [-1.84,1.84])for(const z of [-1.52,1.52]){
       f.box(x,1.09,z,.24,2.3,.24,0x715039,b.props)
     }
@@ -230,7 +230,7 @@ function harborCrane(b,f,w,d){
     f.box(u+a,7.3,v+c,.42,14.6,.42,ink,b.metal)
   }
   const [x,,z]=f.at(u,0,v),q=f.at(u,0,v+1)
-  b.solids.addBox(x,z,3.55,4.4,14.6,Math.atan2(x-q[0],z-q[2]))
+  b.solids.addBox(x,z,3.55,4.4,14.6,Math.atan2(x-q[0],z-q[2]),0)
   f.box(u,14.66,v,4.5,1.1,5.29,0x64636a,b.metal)
   f.box(u,16.23,v,3.67,2.18,3.74,ink,b.metal)
   f.box(u,16.48,v,3.76,.89,3.83,0x324756,b.metal)
