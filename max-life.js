@@ -1,7 +1,5 @@
 import * as T from 'three'
 import {texture} from './scenery.js'
-import {grandstand} from './monaco-audio.js'
-import {track} from './audio-nodes.js'
 
 // Same cloth artwork for the waving pennants and the flags draped over
 // the front rail. Keep the large signage atlas out of these small draws.
@@ -47,30 +45,6 @@ export function flagMap(id){
       ctx.fillStyle=red;ctx.beginPath();ctx.arc(w/2,h/2,90,0,2*Math.PI);ctx.fill()
   }
   return texture(ctx,4)
-}
-
-// The amount of cheering follows the *placed* spectator groups. A driver
-// on the next leg of a hairpin can still hear fans across the infield.
-function audience({ctx,channels},groups){
-  const source=ctx.createBufferSource(),gain=ctx.createGain()
-  source.buffer=grandstand(ctx)
-  source.loop=true
-  gain.gain.value=0
-  source.connect(gain).connect(channels.weather)
-  source.start()
-  return {
-    update(eye,speed){
-      let level=0
-      for(const {origin:[x,y,z],length} of groups){
-        const r=Math.hypot(x-eye.x,z-eye.z,y-eye.y)
-        const distance=Math.max(0,r-Math.min(66,length*.42))
-        const loud=Math.min(1,.28+length/40)/(1+(distance/29)**2)
-        level=Math.max(level,loud)
-      }
-      track(gain.gain,level*(.066+.22*Math.min(1,Math.abs(speed)/52)),ctx.currentTime,.112)
-    },
-    dispose(){source.stop();source.disconnect();gain.disconnect()}
-  }
 }
 
 // A folded petal or leaf falls through a world-aligned repeating volume.
@@ -135,21 +109,15 @@ function drift(scene,id,random){
 }
 
 export function animation(scene,b,randomSequence){
-  const parts=[],groups=b.cheers
+  const parts=[]
   const id=b.track.id
   if(['tsukuba','drift','kelo','monza'].includes(id))parts.push(drift(scene,id,randomSequence(602)))
-  let crowd
   return {
     add(part){parts.push(part)},
-    update(seconds,eye,wet,sound,speed){
+    update(seconds,eye,wet){
       for(const part of parts)part.update(seconds,eye,wet)
-      if(sound?.driving&&sound.ctx&&sound.driveMix&&groups.length){
-        crowd??=audience(sound,groups)
-        crowd.update(eye,speed)
-      }
     },
     dispose(){
-      crowd?.dispose()
       for(const part of parts)part.dispose()
     }
   }

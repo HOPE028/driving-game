@@ -1,7 +1,7 @@
 import {Batch,texture} from './scenery.js'
 import {createCity} from './monaco-city.js'
 import {createCrowd} from './monaco-crowd.js'
-import {createMonacoAudio} from './monaco-audio.js'
+import {createTunnelEcho} from './monaco-audio.js'
 import {harbour} from './monaco-harbour.js'
 import {inTunnel} from './monaco.js'
 
@@ -409,7 +409,7 @@ export function monacoScenery(scene,b,helpers,map){
   crowd.finish()
   const camera=map?.cityCamera(scene)
   const spray=map?.tireSpray(scene,b.textures.stucco)
-  let seconds=0,audio,light
+  let seconds=0,echo,light
   return {
     sky:b.textures?.sky,
     prepare(meshes,reflected){
@@ -431,8 +431,10 @@ export function monacoScenery(scene,b,helpers,map){
       decorate(seconds,graphics,s,speed)
       crowd.update(seconds,eye,graphics)
       if(sound?.driving&&sound.ctx&&sound.driveMix){
-        audio??=createMonacoAudio(sound)
-        audio.update(s,speed)
+        const inside=inTunnel(s)
+        echo??=createTunnelEcho(sound)
+        echo.update(inside)
+        crowd.listen(sound,view.root,speed,inside)
       }
     },
     dispose(){
@@ -445,7 +447,7 @@ export function monacoScenery(scene,b,helpers,map){
       gardens?.dispose()
       crowd.dispose()
       port.dispose()
-      audio?.dispose()
+      echo?.dispose()
     }
   }
 }

@@ -1,52 +1,4 @@
 import {track} from './audio-nodes.js'
-import {inTunnel, monaco} from './monaco.js'
-
-// A rolling stereo crowd. Bake the voices, clapping and whistles once,
-// wrapping individual calls through the loop seam. No recorded samples.
-export function grandstand(ctx) {
-  const rate=12000, length=6*rate, buffer=ctx.createBuffer(2,length,rate)
-  const left=buffer.getChannelData(0), right=buffer.getChannelData(1)
-  const wave=Float32Array.from({length:2048},(_,i)=>Math.sin(i*Math.PI/1024))
-  const random=Math.random, noise=Float32Array.from({length:16384},()=>random()-.5)
-  for(let j=0;j<270;j++) {
-    const start=Math.floor(length*random()), pan=.12+.76*random()
-    const whistle=j<5, count=Math.floor(rate*(.31+random()*.75))
-    const pitch=whistle?1340+random()*640:161+random()*254
-    const lift=whistle?.22:.1+random()*.83
-    const level=whistle?.61:.44+random()*.74
-    const drop=.2+.56*random(), vowel=.35+random()*.58
-    let phase=0, breath=0
-    for(let i=0;i<count;i++) {
-      const t=i/count, arc=4*t*(1-t)
-      const envelope=arc*arc*(1.27-.62*t)
-      breath+=.36*(noise[(i+j*263)&16383]-breath)
-      phase+=2048*pitch/rate*(1+lift*(arc-drop*t)+.08*breath+.023*wave[(i+j)*2&2047])
-      const note=wave[phase&2047]
-      const voice=whistle?note:vowel*note+(1.2-vowel)*wave[phase*2&2047]+.46*wave[phase*3&2047]+2.2*breath
-      const sample=level*envelope*voice, k=(start+i)%length
-      left[k]+=sample*(1-pan)
-      right[k]+=sample*pan
-    }
-  }
-  for(const out of [left,right]) {
-    // Short bursts of irregular applause on either side of the viewer.
-    for(let j=0;j<115;j++) {
-      const start=Math.floor(length*random()), beat=Math.floor(rate*(.15+.17*random()))
-      for(let clap=0;clap<6;clap++) {
-        let pressure=1.1+random()*1.9, last=0
-        const hit=start+clap*beat+Math.floor(random()*260)
-        for(let i=0;i<580;i++) {
-          const pulse=noise[(i+j*733+clap*163)&16383]
-          out[(hit+i)%length]+=(pulse-.45*last)*pressure
-          pressure*=.991
-          last=pulse
-        }
-      }
-    }
-    for(let i=0;i<length;i++)out[i]*=.09
-  }
-  return buffer
-}
 
 // A short stereo impulse response. Distinct ceiling and wall reflections
 // give way to a diffuse tail that loses high frequencies first.
@@ -86,36 +38,129 @@ export function createTunnelEcho({ctx,presence,channels}) {
   }
 }
 
-const stands=[[-170,180],[850,960],[1220,1320],[2040,2130],[2220,2340],
-  [2420,2510],[2580,2700],[2770,2890],[2940,2980]]
-const clamp=x=>Math.max(0,Math.min(1,x))
-
-export function createMonacoAudio({ctx,presence,channels}) {
-  const crowd=ctx.createBufferSource(), level=ctx.createGain()
-  level.gain.value=0
-  crowd.buffer=grandstand(ctx)
-  crowd.loop=true
-  crowd.connect(level).connect(channels.weather)
-  crowd.start()
-
-  const echo=createTunnelEcho({ctx,presence,channels})
-
-  function update(station,speed) {
-    const time=ctx.currentTime, pace=clamp(Math.abs(speed)/55)
-    const s=station>monaco.length-250?station-monaco.length:station
-    let proximity=0
-    for(const [start,end] of stands) {
-      const edge=Math.min(s-start,end-s)
-      proximity=Math.max(proximity,clamp((edge+51)/65))
+// The two continuous recordings have different lengths. Fold their heads
+// into their tails once, then loop back to the first untouched sample.
+const overlap=1.5
+function crossfade(buffer) {
+  const count=Math.round(overlap*buffer.sampleRate)
+  for(let ch=0;ch<buffer.numberOfChannels;ch++) {
+    const data=buffer.getChannelData(ch)
+    for(let i=0;i<count;i++) {
+      const j=data.length-count+i, angle=i*Math.PI/(2*count)
+      data[j]=data[j]*Math.cos(angle)+data[i]*Math.sin(angle)
     }
-    track(level.gain,proximity*(.064+.27*pace),time,.102)
-    echo.update(inTunnel(s))
   }
-  function dispose() {
-    crowd.stop()
-    crowd.disconnect()
-    level.disconnect()
-    echo.dispose()
+}
+
+// Share the recordings between courses. The crowd is filtered below 7 kHz,
+// so decoding at 24 kHz keeps all three stereo buffers under 17 MiB.
+const recordings=new Map()
+function recording(name) {
+  if(recordings.has(name))return recordings.get(name)
+  const clip={}
+  recordings.set(name,clip)
+  fetch(new URL('./music/crowd-'+name+'.mp3',import.meta.url))
+    .then(response=>{
+      if(!response.ok)throw Error('Crowd recording unavailable')
+      return response.arrayBuffer()
+    })
+    .then(data=>new OfflineAudioContext(2,1,24000).decodeAudioData(data))
+    .then(buffer=>{
+      if(name!=='cheer')crossfade(buffer)
+      clip.buffer=buffer
+    })
+    .catch(()=>recordings.delete(name)) // Leave other layers playing and retry on the next course.
+  return clip
+}
+
+// Each row runs along (-nz,nx). Listen to its closest point, even when
+// the driver is passing the far end of a long stand or across a hairpin.
+export function crowdAt(groups,{x,y,z},yaw) {
+  const rightX=Math.cos(yaw),rightZ=-Math.sin(yaw)
+  let level=0,balance=0,weight=0
+  for(const {origin,nx,nz,half,size} of groups) {
+    const dx=origin[0]-x,dz=origin[2]-z
+    const along=Math.max(-half,Math.min(half,dz*nx-dx*nz))
+    const rx=dx+along*nz,rz=dz-along*nx
+    const r2=rx*rx+rz*rz+(origin[1]-y)**2
+    if(r2>=120**2)continue
+    const loud=size*(1-r2/120**2)/(1+r2/25**2)
+    level=Math.max(level,loud)
+    // Blend directions so the sound crosses the road smoothly.
+    const power=loud*loud
+    balance+=power*(rx*rightX+rz*rightZ)/Math.sqrt(r2+36)
+    weight+=power
   }
-  return {update,dispose}
+  return {level,pan:weight?balance/weight:0}
+}
+
+export function createCrowdAudio({ctx,channels},groups) {
+  const air=ctx.createBiquadFilter(),pan=ctx.createStereoPanner()
+  air.type='lowpass'
+  air.Q.value=-3
+  air.connect(pan).connect(channels.weather)
+
+  function layer(name) {
+    const clip=recording(name),gain=ctx.createGain()
+    gain.gain.value=0
+    gain.connect(air)
+    let source
+    return {
+      play(volume,trigger=true) {
+        if(!clip.buffer)return
+        const t=ctx.currentTime
+        const start=!source&&trigger
+        if(start) {
+          source=ctx.createBufferSource()
+          source.buffer=clip.buffer
+          source.loop=name!=='cheer'
+          source.connect(gain)
+          source.onended=()=>{
+            source.disconnect()
+            source=null
+          }
+          // Join the ambient loops at independent points. The live cheer
+          // has two natural attacks, one at the start and one after a lull.
+          if(source.loop) {
+            source.loopStart=overlap
+            source.start(t,overlap+Math.random()*(clip.buffer.duration-overlap))
+          } else {
+            source.playbackRate.value=.94+Math.random()*.1
+            source.start(t,Math.random()<.5?.45:5.2)
+          }
+        }
+        track(gain.gain,source?volume:0,t,.105)
+        return start
+      },
+      dispose(){
+        source?.stop()
+        gain.disconnect()
+      }
+    }
+  }
+
+  const murmur=layer('murmur'),applause=layer('applause'),cheer=layer('cheer')
+  let armed=true
+  return {
+    update({position,rotation},speed,inside=false) {
+      const mix=inside?{level:0,pan:0}:crowdAt(groups,position,rotation.y)
+      const t=ctx.currentTime,pace=Math.min(1,Math.abs(speed)/52)
+      const response=mix.level*Math.sqrt(pace)
+      track(air.frequency,1100+4800*mix.level,t,.09)
+      track(pan.pan,.56*mix.pan,t,.085)
+      murmur.play(mix.level*(.31+.57*pace))
+      applause.play(.125*response*mix.level)
+      // Let one wave of voices greet a passing car. Staying by the same
+      // stand won't restart it. Pulling away from a stop can wake it again.
+      if(response<.19)armed=true
+      if(cheer.play(.8*response,armed&&response>.34))armed=false
+    },
+    dispose(){
+      murmur.dispose()
+      applause.dispose()
+      cheer.dispose()
+      air.disconnect()
+      pan.disconnect()
+    }
+  }
 }

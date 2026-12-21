@@ -1,5 +1,6 @@
 import * as T from './vendor/three.core.min.js'
 import {replacePrefix} from './buffer-updates.js'
+import {createCrowdAudio} from './monaco-audio.js'
 
 // A fan is modelled looking down local +Z, with both arms by their sides.
 // Near and distant versions share the same shoulders, palette and animation.
@@ -545,7 +546,7 @@ export function createCrowd(scene,b,{point,block,randomSequence},ultra=false) {
   const material=fanMaterial(clock,maximum,b.map)
   const title=b.map?.title??'Monaco'
   const banks=b.map?.seatBanks(scene,title)
-  const shadows=[],walkers=[]
+  const shadows=[],walkers=[],groups=[]
   let shadowShape,levels
   const cellWidth=ultra?5:14, districtWidth=ultra?35:84
   const random=randomSequence(1931), pick=list=>list[Math.floor(random()*list.length)]
@@ -553,7 +554,7 @@ export function createCrowd(scene,b,{point,block,randomSequence},ultra=false) {
   const cells=new Map(), districts=new Map(), center=new T.Vector3(), tint=new T.Color()
   const steel=0x617180, red=0xd61932, white=0xfbfbf4, navy=0x162338
   const box=(...args)=>block(b,...args)
-  let cloth,contacts
+  let cloth,contacts,audio
 
   // Local x and z follow the circuit frame. The spectator offset is
   // measured away from the viewer. Use a negative offset to face outward.
@@ -601,8 +602,13 @@ export function createCrowd(scene,b,{point,block,randomSequence},ultra=false) {
       person(p,side,offset+(sitting?.035:.16)*(random()-.5),y,z+dz,shade,false,sitting)
     }
   }
+  function group(p,x,y,length,rows=1) {
+    // A full grandstand carries much farther than a few fans on a balcony.
+    const size=Math.min(1,.08+length*rows/155)
+    groups.push({origin:point(p,x,y),nx:p.nx,nz:p.nz,half:length/2,size})
+  }
   function row(p,side,offset,y,length) {
-    b.cheers?.push({origin:point(p,side*offset,y),length})
+    group(p,side*offset,y+1.5,length)
     spectators(p,side,offset,y,0,length,1)
   }
   function walk([x,baseY,z],[X,,Z]){
@@ -627,7 +633,7 @@ export function createCrowd(scene,b,{point,block,randomSequence},ultra=false) {
   // A 0.9 m tread and 0.44 m rise per tier, plus 1 m total for the
   // walkway and rear structure. Covered stands have a raked white canopy.
   function stand(p,side,offset,length,rows,covered) {
-    b.cheers?.push({origin:point(p,side*offset,2),length})
+    group(p,side*offset,2.8,length,rows)
     const depth=.9*rows+1, top=1.8+(rows-1)*.44, roof=top+3
     const bays=Math.max(1,Math.round(length/12)), span=length/bays
     const seats=ultra?[]:null
@@ -871,7 +877,13 @@ export function createCrowd(scene,b,{point,block,randomSequence},ultra=false) {
       if(changed)refresh(district)
     }
   }
+  function listen(sound,root,speed,inside=false) {
+    if(!sound?.driving||!sound.ctx||!sound.driveMix||!groups.length)return
+    audio??=createCrowdAudio(sound,groups)
+    audio.update(root,speed,inside)
+  }
   function dispose() {
+    audio?.dispose()
     for(const {tiles,far} of districts.values()) {
       far.removeFromParent()
       far.geometry.dispose()
@@ -891,5 +903,5 @@ export function createCrowd(scene,b,{point,block,randomSequence},ultra=false) {
       mesh.material.dispose()
     }
   }
-  return {stand,row,walk,marshal,flag,finish,update,dispose,material,shadows,get cloth(){return cloth}}
+  return {stand,row,walk,marshal,flag,finish,update,listen,dispose,material,shadows,get cloth(){return cloth}}
 }

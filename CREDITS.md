@@ -124,6 +124,14 @@ The model has short rear doors and a 3.41 m wheelbase at the scale of the 2017 S
 
 The [runtime rig](supplied-f1.js) converts the single-seater to metres and separates the original tires, wheel covers, deflectors, steering wheel, gloves and body panels for animation and damage. Velocity adds finishes, markings, a helmeted driver, mirrors, lights and digital instruments. The [wheel finish](formula-wheel.js) adds carbon weave, dial scales, button markings, a live display and shift lights. The runtime rig repositions the wheel and gloves and adds fabric textures to the hands and sleeves. This is a generic 2022 single-seater. No team, championship or manufacturer endorsement is implied.
 
+## Trackside crowds
+
+These Freesound recordings are available under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Velocity ships the high-quality MP3 previews unchanged and crossfades, filters and pans them during play.
+
+- [Murmur](music/crowd-murmur.mp3) — [Large_crowd_medium_distance_stereo.wav](https://freesound.org/people/eguobyte/sounds/360703/) by eguobyte
+- [Applause](music/crowd-applause.mp3) — [Crowd Cheer](https://freesound.org/people/FoolBoyMedia/sounds/397434/) by FoolBoyMedia
+- [Cheers](music/crowd-cheer.mp3) — [Crowd Cheering](https://freesound.org/people/SoundsExciting/sounds/365132/) by SoundsExciting
+
 ## In-car songs
 
 The Spootify app plays eight songs by [Komiku and Loyalty Freak Music](https://loyaltyfreakmusic.com/), two names used by the same musician. Every source item on the Internet Archive is marked [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The artist’s [FAQ](https://loyaltyfreakmusic.com/faq) says nearly all of the work is CC0 and credit is optional. Their Bandcamp pages also show a Creative Commons Attribution badge, which this credit satisfies.
@@ -171,7 +179,7 @@ Tsukuba, Monza and Bahrain use original straight and arc geometry scaled to publ
 - **Monza Grand Prix, 5.793 km.** The [circuit guide](https://www.monzanet.it/en/circuit/) and [Formula 1 circuit profile](https://www.formula1.com/en/information/italy-autodromo-nazionalemonza.FiJN1jnQlRLeHqOxIt13m) informed the straight lengths and sequence of corners.
 - **Bahrain Grand Prix, 5.412 km.** See the [track specifications](https://www.bahraingp.com/corporate-sales/track-hire/) and [Formula 1 circuit profile](https://www.formula1.com/en/information/bahrain-bahrain-international-circuit-sakhir.2CaIdaOTCgQ3Yfnb37NmSS). The [BIC tower](https://www.bahraingp.com/blog/news/f1-fans-first-to-witness-bahrains-iconic-bic-tower-in-a-whole-new-light/) inspired the eight-storey landmark at the end of pit lane.
 - **Eifelring North Loop, 10.275 km.** An original forest circuit inspired by the Nürburgring Nordschleife. Its route, elevation profile, section names and landmarks are fictional. Lap progress uses horizontal centreline distance.
-- **Monaco, 3.337 km.** The [FIA circuit map](https://www.fia.com/system/files/decision-document/2025_monaco_event_-_circuit_map_-_monaco_2025_revised.pdf), [Formula 1 race profile](https://www.formula1.com/en/racing/2025/monaco) and [Port Palace guide](https://www.portpalace.com/en/actualites/circuit-monaco-guide) informed the course. The 44 m climb, street widths, façades and harbour are artistic approximations. The tightest turns have extra clearance for the road cars. The game synthesizes the crowd and tunnel acoustics.
+- **Monaco, 3.337 km.** The [FIA circuit map](https://www.fia.com/system/files/decision-document/2025_monaco_event_-_circuit_map_-_monaco_2025_revised.pdf), [Formula 1 race profile](https://www.formula1.com/en/racing/2025/monaco) and [Port Palace guide](https://www.portpalace.com/en/actualites/circuit-monaco-guide) informed the course. The 44 m climb, street widths, façades and harbour are artistic approximations. The tightest turns have extra clearance for the road cars. The game uses [crowd recordings](#trackside-crowds) and synthesizes the tunnel echo.
 
 ## Software
 

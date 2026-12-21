@@ -80,7 +80,7 @@ Max Max Max also sets **Graphics** to **Max Max Max** and **Rival car detail** t
 
 Every Max venue uses Monaco’s lighting, vehicle reflections and camera effects. New profiles keep resolution and effects fixed. In **Driving settings → Display**, leave **Automatic performance** off to keep the full rendering resolution. The game remembers this setting, including an earlier choice to enable Dynamic resolution.
 
-For a wet-weather comparison, start an AI race on [Monaco](CREDITS.md#monaco-textures). Watch each car's spray clear in the tunnel and the field's reflections return in the puddles at the exit. Listen for the stands as you pass the pits and the engine echo under the hotel. Adjust the crowd with the rain and wind slider and the tunnel echo with the engine slider.
+For a wet-weather comparison, start an AI race on [Monaco](CREDITS.md#monaco-textures). Watch each car's spray clear in the tunnel and the field's reflections return in the puddles at the exit. Listen for the [crowd](CREDITS.md#trackside-crowds) on your right as you pass the pits. The cheers fade to chatter when you stop and give way to the engine echo under the hotel. Adjust the crowd with **Rain & wind** and the tunnel echo with **Engine**.
 
 **City Driving.** Choose **City Driving** in the garage or on the phone wheel. Pick **Hikari City** or **Gotham City**, a starting district, clear weather or rain, and traffic from Off to Rush hour. On a gamepad use the D-pad to move between settings and change them, then press Drive. On the phone, use the arrows to pick a district after choosing your car. Traffic queues on red and turns or continues on green. The colored indicator shows the light ahead and the distance from your front bumper to the stop line. The trip meter counts distance in either direction. There are no laps, ghosts, leaderboards or replays in this mode.
 
@@ -343,6 +343,8 @@ Run `npm test` or `node --test tests/*.test.js`. The suite covers drivetrain, dr
 For the city, run `node --test tests/city-drive.mjs` to drive the mountain and coastal loops and both directions of the Gotham expressway with steering and pedal inputs. [tests/city-map.mjs](tests/city-map.mjs) exports `cityMapTest(page)` for a fresh garage after the steering-wheel prompt. It covers destinations, wet night driving, changing districts and restoring racing preferences.
 
 [tests/city-audio.mjs](tests/city-audio.mjs) exports `cityAudioTest(page)`. It renders the stereo traffic mix offline, including cabin attenuation, building occlusion, wet tires, separate volume controls and fixture impacts.
+
+[tests/crowd-audio.mjs](tests/crowd-audio.mjs) exports `crowdAudioTest(page)`. It renders the bundled recordings offline and checks direction, distance, passing and stopping, tunnel silence, muting and track cleanup.
 
 [tests/loading.mjs](tests/loading.mjs) exports `startupRetryTest(page, url)` for a blank page. It interrupts a required game file and verifies that Reload game returns to the garage at the same URL.
 

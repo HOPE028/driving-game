@@ -43,7 +43,6 @@ function begin(scene,b,helpers){
   }))b[key]=new Batch(title+' · '+label)
   b.fabric=new Batch(title+' · Banners',flagMap(id))
   b.fabric.mat.userData.vertexMotion=true
-  b.cheers=[]
   b.life=animation(scene,b,helpers.randomSequence)
   const tools=builders(b,helpers),flora=botany(id,title)
   const gardens=createGardens(scene,b,helpers,flora)
@@ -103,7 +102,8 @@ function begin(scene,b,helpers){
       seconds+=dt
       gardens.update(seconds,wet,eye)
       crowd.update(seconds,eye,'max')
-      b.life.update(seconds,eye,wet,sound,speed)
+      crowd.listen(sound,view.root,speed)
+      b.life.update(seconds,eye,wet)
       light.update(renderer,eye,wet,view,graphics,s)
     },
     dispose(){

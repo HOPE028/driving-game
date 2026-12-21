@@ -31,6 +31,7 @@ export const allowed = new Set([
   'account.js', 'pages-account.js', 'account-frame.js',
   'CREDITS.md', 'VEHICLES.md', 'MULTIPLAYER.md', 'WHEEL.md', 'velocity.css', 'style.css', 'controls.css', 'wheel-card.css', 'wheel-face.css', 'wheel-rim.svg', 'wheel.css', 'wheel-menu.css', 'wheel.webmanifest', 'wheel-icon-180.png', 'wheel-icon-512.png', 'vendor/qrcode.mjs', 'vendor/qrcode-LICENSE', 'vendor/vibration-LICENSE', 'vendor/titillium-web/700.woff2', 'vendor/titillium-web/900.woff2', 'vendor/titillium-web/LICENSE', 'race-menu.css', 'tracks.css',
   'crash.css', 'pace.css', 'replay.css', 'ai-race.css', 'drift.css', 'city.css', 'car-menu.css', 'car-menu.js',
+  'music/crowd-murmur.mp3','music/crowd-applause.mp3','music/crowd-cheer.mp3',
   'batmobile.js','batmobile-intakes.js','batmobile-cabin.js','batmobile-phone.js','jet-score.js','music/jet-ignition.mp3',
   ...CARS.flatMap(car=>['previews/'+car.id+'.webp','previews/phone/'+car.id+'.webp']),
   'models/gotham.bin',
