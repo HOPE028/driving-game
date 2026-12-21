@@ -19,7 +19,7 @@ function vacantLot(lot,near){
     const t=project(a,b,x,z),u=x-a.x-dx*t,v=z-a.z-dz*t
     const reach=Math.abs((u*rx+v*rz)*width)+Math.abs((u*rz-v*rx)*depth)
     const d=Math.hypot(u,v)
-    if(d<.01||d<road.width+3.2+reach/(2*d))return false
+    if(d<.01||d<road.width+(road.service?1.29:3.2)+reach/(2*d))return false
   }
   return true
 }
@@ -49,9 +49,9 @@ function address(network,road,s,sign,k,spacing,x,z,range,district,token){
   const near=network.segments.around(q.x,q.z,Math.hypot(width,depth)/2+18)
   if(!vacantLot(lot,near))return
   design(lot,district)
-  if(road.service)lot.use='yard'
+  if(road.service){lot.use='yard';lot.billboard=false}
   if(lot.use==='store'||lot.use==='cafe'){
-    const X=q.x+lot.rz*depth/2,Z=q.z-lot.rx*depth/2
+    const X=q.x-lot.rz*depth/2,Z=q.z+lot.rx*depth/2
     lot.brand=businessAt(X,Z)
     lot.shopCell=Math.floor(X/10)+65536*Math.floor(Z/10)
   }
@@ -60,7 +60,7 @@ function address(network,road,s,sign,k,spacing,x,z,range,district,token){
 
 function row(network,candidates,road,i,step,sign,x,z,range){
   const start=i*step,mid=road.sample(start+step*.5)
-  const district=neighborhood(mid.x,mid.z,road.name)
+  const district=road.service?road.zone:neighborhood(mid.x,mid.z,road.name)
   const n=hash(road.id+17,sign*(i+1))%10
   const broad=district==='industrial'||district==='harbor'||district==='central'||district==='civic'
   const fine=district==='village'||district==='night'||district==='garden'
@@ -79,7 +79,7 @@ export function parcels(network,x,z,size){
   const nearby=network.segments.around(x,z,range+80)
   const seen=new Set(),candidates=[]
   for(const {a,b,road} of nearby){
-    if(road.level||road.service)continue
+    if(road.level)continue
     const count=Math.max(1,Math.round(road.length/56)),step=road.length/count
     if(step<16||step>84)continue
     for(let i=Math.max(0,Math.ceil(a.s/step-.5));i<count&&(i+.5)*step<=b.s+.001;i++){

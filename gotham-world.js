@@ -57,10 +57,11 @@ function lightPlan(max){
     colors.set(rgb,tile)
     return tile
   }
-  let lastX,lastZ
-  return {map,update(x,z,tiles){
+  let lastX,lastZ,delay=0
+  return {map,dirty(){delay||=6},update(x,z,tiles){
     const u=Math.round(x/128)*128,v=Math.round(z/128)*128
-    if(u===lastX&&v===lastZ)return
+    if(u===lastX&&v===lastZ&&(!delay||--delay>0))return
+    delay=0
     lastX=u;lastZ=v
     area.x=radius-u;area.y=radius-v
     context.clearRect(0,0,n,n)

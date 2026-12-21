@@ -189,7 +189,7 @@ export function paving(b,layout,seg,near){
       for(const side of sides)band(b.walk,a,end,side*w,side*(w+4.1),-.008,0xd6d7d9)
     }
     // A light on a given station belongs to exactly one tile.
-    const every=deck?43:slip?47:kind==='street'?74:53
+    const every=deck?43:slip?47:road.service?53:kind==='street'?74:53
     for(let s=Math.ceil((a.s+.001)/every)*every;s<=end.s;s+=every){
       if(intersection(road,s))continue
       const p=road.sample(s)
@@ -197,12 +197,12 @@ export function paving(b,layout,seg,near){
       if(deck&&(p.y<4||s<60||s>road.length-60))continue
       const pole=offset(p,side*(w+.8))
       if(!vacant(layout.network,pole.x,pole.z,.8,p.y,p.y+11.4,road))continue
-      const color=deck?0xffca83:kind==='street'?0xffbe81:0xbce4ff
+      const color=deck?0xffca83:road.service?0x93badd:kind==='street'?0xffbe81:0xbce4ff
       const f=b.frame(pole.x,pole.z,p.nx,p.nz)
       const h=deck?12.1:9.74,len=deck?5.65:3.4
       for(const dir of deck?sides:[-side]){
         const pos=f.at(dir*len,p.y+h-.23,0)
-        b.spill(pos,deck?25:18,color,deck?.91:.83)
+        b.spill(pos,deck?25:road.service?14:20,color,deck?.91:road.service?.58:.9)
         b.halo(pos,deck?7.8:5.67,color,1.36)
       }
       b.poles.push({p,pole,side,color})
@@ -210,6 +210,26 @@ export function paving(b,layout,seg,near){
     return
   }
   if(deck||slip)laneGuidance(b,seg)
+  if(road.service||road.oneWay||kind==='street'&&w<5.15){
+    if(road.oneWay)for(let s=Math.ceil((a.s-32)/83)*83+32;s<end.s&&s<road.length-12;s+=83){
+      if(!intersection(road,s))directionArrow(b.paint,road,s,road.oneWay,0,false)
+    }
+    if(!intersection(road,centre)){
+      const f=b.frame(mid.x,mid.z,mid.nx,mid.nz)
+      // Grate at the low kerb and an offset utility cover.
+      const side=(seg.i%2?1:-1)*(w-.4)
+      f.strip(b.paint,side,0,.48,1.12,.016,0x242731)
+      for(let i=-3;i<=3;i++)f.strip(b.paint,side,i*.14,.5,.041,.019,steel)
+      if(seg.i%3===1){
+        for(let i=0;i<12;i++){
+          const pt=(k,r)=>f.at(.71+r*Math.cos(k*Math.PI/6),.018,r*Math.sin(k*Math.PI/6))
+          b.paint.quad(pt(i,.41),pt(i+1,.41),pt(i+1,.34),pt(i,.34),steel)
+        }
+        for(let i=-2;i<=2;i++)f.strip(b.paint,.71,.107*i,.52,.056,.018,0x414249)
+      }
+    }
+    return
+  }
   const marking=(a,c,l,r,color)=>band(b.paint,a,c,l,r,.014,color)
   const steps=Math.max(1,Math.ceil(ds/6.5))
   for(let j=0;j<steps;j++){
@@ -277,14 +297,16 @@ export function furnishings(b,layout,poles,signals,max){
   for(const node of signals)for(const [axis,{road,s}] of node.axes.entries()){
     const p=road.sample(s)
     for(const dir of sides){
+      if(road.oneWay&&road.oneWay!==dir)continue
       const frame=b.frame(node.x,node.z,dir*p.nx,dir*p.nz)
       const w=road.width
-      for(let n=-Math.floor(w);n<=w;n++)frame.strip(b.paint,n,-10.5,.5,2.94,.021,white)
-      frame.strip(b.paint,w*.5,-13,w-.3,.38,.022,white)
+      const stop=Math.max(10.5,node.axes[1-axis].road.width+2.1)
+      for(let n=-Math.floor(w);n<=w;n++)frame.strip(b.paint,n,-stop,.5,2.94,.021,white)
+      frame.strip(b.paint,road.oneWay?0:w*.5,-stop-2.5,road.oneWay?2*w-.4:w-.3,.38,.022,white)
       const mount=signalSite(layout.network,frame,w)
       if(!mount)continue
       const {u,d,anchor}=mount
-      signalMast(b,frame,u,d,node.id*2+axis,undefined,false,w>7?[2,6]:[2.65],anchor)
+      signalMast(b,frame,u,d,node.id*2+axis,undefined,false,road.oneWay?[0]:w>7?[2,6]:[2.65],anchor)
       b.streetName(frame,d,w>7?4:4.95,node.axes[1-axis].road.name)
     }
   }

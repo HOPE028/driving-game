@@ -94,8 +94,9 @@ export function frontage(b,lot,max){
   const accent=trim[k],n=bays(lot),bay=w/n
   const trimBox=(u,y,v,width,height,depth,color)=>f.box(u,y,v,width,height,depth,color,b.relief)
   if(lot.inner)return
-  f.strip(b.walk,0,edge-1.9,w+.22,4.27,.075,0xc6c4be)
-  f.wall(b.relief,0,.025,edge-4.04,w+.22,.15,undefined,0x868788)
+  const kerb=lot.service?1.42:4.04
+  f.strip(b.walk,0,edge-kerb/2+.12,w+.22,kerb+.24,.075,0xc6c4be)
+  f.wall(b.relief,0,.025,edge-kerb,w+.22,.15,undefined,0x868788)
   trimBox(0,4.95,edge-.22,w+.14,.29,.58,accent)
   trimBox(0,high-.32,edge-.12,w+.16,.52,.47,accent)
   const loading=use==='freight'||use==='yard'
@@ -184,11 +185,15 @@ export function windowGlass(material){
   const base=material.onBeforeCompile
   material.onBeforeCompile=shader=>{
     base(shader)
-    shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`
+    // Derivatives of interpolated world coordinates lose precision at
+    // street level several kilometres from the origin. Subtract first.
+    const ray='varying vec3 toEye;\n'
+    shader.vertexShader=ray+shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\ntoEye=cameraPosition-position;')
+    shader.fragmentShader=ray+shader.fragmentShader.replace('#include <color_fragment>',`
       #include <color_fragment>
-      vec3 toEye=cameraPosition-street;
       float range2=dot(toEye,toEye);
-      vec3 surfaceNormal=cross(dFdx(street),dFdy(street));
+      vec3 surfaceNormal=cross(dFdx(toEye),dFdy(toEye));
       float panelId=cell.x+(3.-cell.y)*4.;
       if(panelId<7.5&&range2<250000.){
         vec3 V=normalize(toEye),N=normalize(surfaceNormal);

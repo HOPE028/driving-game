@@ -127,6 +127,7 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
     }
     if(b.road.pos.length||b.walk.pos.length)tile.ground=createShadowGround({road:b.road,grass:b.walk})
     tile.pools=pools.splice(0)
+    if(distance<645&&tile.pools.length)lights.dirty()
     pack(tile,false)
     tiles.set(id,tile)
     return tile

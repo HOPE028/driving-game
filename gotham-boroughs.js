@@ -3,7 +3,7 @@ import {trace,position,shores,beaches} from './gotham-geography.js'
 // Each survey row records the two kerb lines and how many cross streets
 // fit before the next row. This lets adjoining grids fan out, follow a
 // headland, or turn a corner together without stretching the waterfront.
-export function streetPlans(){
+export function streetPlans(blocks=[]){
   const plans=[]
   function path(kind,name,numbers){
     plans.push({kind,name,line:trace(numbers)})
@@ -34,6 +34,10 @@ export function streetPlans(){
       }
     }
     row(...rows.at(-1))
+    for(let i=0;i<across.length-1;i++)for(let j=0;j<columns;j++){
+      const a=across[i],b=across[i+1]
+      blocks.push({name,i,j,points:[a[j],a[j+1],b[j+1],b[j]]})
+    }
     for(const [group,label] of [[along,'Ave'],[across,'St']]){
       group.forEach((line,i)=>{
         if(omit[label]?.includes(i+1))return

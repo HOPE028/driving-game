@@ -46,3 +46,31 @@ test('street and interior lots retain unique addresses, distinct elevations and 
   assert.ok(shops.size>=150&&!shops.has(undefined))
   assert.ok(low>900&&width>500&&total>25000)
 })
+
+test('alleys have dry tyre paths, marked yards and no traffic or ramp ports',()=>{
+  const {service,ramps,streets}=county.network
+  const oneWay=streets.filter(r=>r.oneWay)
+  assert.ok(oneWay.length>=32)
+  assert.ok(service.filter(s=>!s.yard).length>=150)
+  assert.ok(service.filter(s=>s.yard).length>=50)
+  for(const r of ramps)for(const end of [r.from,r.to]){
+    assert.ok(!end.road.oneWay&&!end.road.service,r.name)
+  }
+  const guided=new Set()
+  county.junctions.guide((name,from,to,line,priority,number,road)=>{
+    assert.ok(!road?.service)
+    if(!road?.oneWay)return
+    const p=road.sample(road.length/2),d=line.at(-1),a=line[0]
+    assert.ok(((d.x-a.x)*p.nz-(d.z-a.z)*p.nx)*road.oneWay>0,name)
+    guided.add(road)
+  })
+  assert.equal(guided.size,oneWay.length)
+  for(const road of service)for(let i=0;i<road.length;i+=5){
+    const p=road.sample(i)
+    for(const side of [-1.19,0,1.19]){
+      const x=p.x+side*p.nx,z=p.z+side*p.nz
+      assert.ok(landAt(x,z),road.name)
+      assert.equal(county.locate(x,z,0).surface,'asphalt',road.name)
+    }
+  }
+})

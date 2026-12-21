@@ -11,7 +11,8 @@ import assert from 'node:assert/strict'
 import {county} from '../gotham-county.js'
 
 const name=process.argv[2],wet=process.argv[3]==='rain'
-assert.ok(county.places.some(p=>p.name===name),'Expected a county destination')
+const custom=name?.startsWith('street=')
+assert.ok(custom||county.places.some(p=>p.name===name),'Expected a county destination or street=...')
 const {chromium}=createRequire(import.meta.url)('playwright')
 const mac=process.platform==='darwin',temp=mac?'/private/tmp':tmpdir()
 const lock=resolve(temp,'velocity-chrome.lock'),owner='county-street '+process.pid+' '+crypto.randomUUID()
@@ -69,8 +70,9 @@ try{
       const {loadCounty}=await import('/gotham-world.js')
       const {closestStreet}=await import('/gotham-network.js')
       const site=landmarks.find(l=>l.name===name)
-      const origin=county.places.find(p=>p.name===name).spawn
-      const {road,p}=closestStreet(county.network.streets,origin)
+      const manual=name.startsWith('street=')&&county.network.lines.find(r=>r.name===name.slice(7))
+      const origin=manual?manual.sample(manual.length*.6):county.places.find(p=>p.name===name).spawn
+      const {road,p}=manual?{road:manual,p:origin}:closestStreet(county.network.streets,origin)
       if(!county.county||county.locate(origin.x,origin.z,0).water||p.error>road.width+1)throw Error('Wrong map or street')
       const scene=new T.Scene(),root=new T.Group()
       scene.add(root)
@@ -83,12 +85,13 @@ try{
       renderer.domElement.addEventListener('webglcontextlost',()=>console.error('Context lost'))
       const camera=new T.PerspectiveCamera(64,16/9,.18,3400)
       const car={...origin,groundY:0,wetness:wet?1:0,spec:{width:2,wheelbase:3},vx:0,vz:0,speed:0}
+      if(manual)origin.yaw=car.yaw=Math.atan2(-p.nz,p.nx)
       const build=await loadCounty(county,origin,true)
       const city=build(root,true,scene)
       city.setWet(wet,true)
       city.lighting.set(true,true,[.85,.65,-2])
       const chassis=new T.Group()
-      const heading=Math.cos(car.yaw)*p.nx-Math.sin(car.yaw)*p.nz>0?1:-1
+      const heading=road.oneWay??(manual||Math.cos(car.yaw)*p.nx-Math.sin(car.yaw)*p.nz>0?1:-1)
       const stats=[]
       window.sweep=async(seconds,begin,end,inspect)=>{
         const start=await new Promise(requestAnimationFrame)
@@ -97,7 +100,7 @@ try{
           const now=await new Promise(requestAnimationFrame)
           const t=Math.min(1,(now-start)/(seconds*1000))
           const at=road.sample(Math.max(0,Math.min(road.length,p.s+heading*(begin+(end-begin)*t))))
-          const shift=heading*Math.min(2.5,road.width*.4)
+          const shift=road.oneWay||road.service?0:heading*Math.min(2.5,road.width*.4)
           car.x=at.x+shift*at.nx;car.z=at.z+shift*at.nz
           car.yaw=Math.atan2(-heading*at.nz,heading*at.nx)
           chassis.rotation.y=car.yaw
@@ -114,6 +117,7 @@ try{
         }
         const samples=stats.slice(12).sort((a,b)=>a-b)
         return {frames:stats.length,p95:samples[Math.floor(samples.length*.95)],
+          p99:samples[Math.floor(samples.length*.99)],long:samples.filter(t=>t>50).length,
           calls:renderer.info.render.calls,triangles:renderer.info.render.triangles}
       }
       return {name,street:road.name,county:county.county,wet}
@@ -122,7 +126,7 @@ try{
     await page.evaluate(()=>window.sweep(.6,-67,-66,false))
     for(const [i,args] of [[1,[2,-66,-36,false]],[2,[2,-36,-10,true]],[3,[1,-10,9,true]]]){
       const result=await page.evaluate(args=>window.sweep(...args),args)
-      assert.ok(result.triangles>300)
+      assert.ok(result.frames>15&&result.triangles>300,'Insufficient samples or empty street')
       assert.deepEqual(errors,[])
       await page.screenshot({path:out+'/'+i+'.jpg',type:'jpeg',quality:92,timeout:2500})
       console.log(i,result)

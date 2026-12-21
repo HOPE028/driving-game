@@ -29,7 +29,7 @@ export function countyJunctions(network){
       const a=line[i-1],b=line[i],dx=b.x-a.x,dz=b.z-a.z
       const near=segments.around((a.x+b.x)/2,(a.z+b.z)/2,(b.s-a.s)/2)
       for(const {a:c,dx:u,dz:v,ds,road:other} of near){
-        if(other.level||other.id<=road.id)continue
+        if(other.service||other.level||other.id<=road.id)continue
         const den=dx*v-dz*u
         if(Math.abs(den)<1e-6)continue
         const x=c.x-a.x,z=c.z-a.z
@@ -101,7 +101,7 @@ export function countyJunctions(network){
     if(station>.001&&station<owner.length-.001)continue
     let best=Infinity,meeting
     for(const {road,a,b,dx,dz,ds} of segments.at(n.x,n.z)){
-      if(road.level||road===n.arms[0].road)continue
+      if(road.service||road.level||road===n.arms[0].road)continue
       const t=project(a,b,n.x,n.z),p={x:a.x+dx*t,z:a.z+dz*t}
       const d=distance(p,n)
       if(d<.02||d>road.width-.2||d>=best)continue
@@ -123,8 +123,9 @@ export function countyJunctions(network){
       path.push(road.sample(b))
       if(side===0){
         // Navigation follows right-hand traffic in both directions.
-        add(road.name,start.node,end.node,path.map(p=>offset(p,2)),0,null,road)
-        add(road.name,end.node,start.node,path.reverse().map(p=>offset(p,-2)),0,null,road)
+        const side=road.oneWay?0:2
+        if(road.oneWay!==-1)add(road.name,start.node,end.node,path.map(p=>offset(p,side)),0,null,road)
+        if(road.oneWay!==1)add(road.name,end.node,start.node,path.reverse().map(p=>offset(p,-side)),0,null,road)
       }else{
         // Keep through traffic in the middle lane. Every ramp port
         // meets the outer lane at its own elevation and travel heading.

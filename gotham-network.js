@@ -1,4 +1,5 @@
 import {position,landAt,beaches} from './gotham-geography.js'
+import {streetProfile,backStreets} from './gotham-blocks.js'
 import {streetPlans} from './gotham-boroughs.js'
 import {corridors,interchanges,transfers,returnAccess} from './gotham-freeways.js'
 
@@ -505,10 +506,10 @@ function clearance(r,streets){
 }
 
 export function roadNetwork(){
-  const streets=streetPlans()
+  const blocks=[],streets=streetPlans(blocks)
   for(const road of streets){
     const {line}=road
-    road.width=road.kind==='street'?5.7:road.kind==='bridge'?9.4:8.55
+    road.width=streetProfile(road)
     road.level=0
     const x=line.map(p=>p.x),z=line.map(p=>p.z)
     road.bounds={x:Math.min(...x),z:Math.min(...z),u:Math.max(...x),v:Math.max(...z)}
@@ -551,5 +552,10 @@ export function roadNetwork(){
   for(const road of highways)for(const side of road.open)side.sort((a,b)=>a[0]-b[0])
   const lines=[...streets,...highways,...ramps]
   for(let i=streets.length;i<lines.length;i++)add(lines[i],i)
-  return {lines,streets,highways,ramps,segments,main}
+  const service=backStreets(blocks,segments,road=>{
+    measured(road,road.line,34)
+    add(road,lines.length)
+    lines.push(road)
+  })
+  return {lines,streets,highways,ramps,segments,main,service}
 }

@@ -40,7 +40,7 @@ export function countyLand(group){
 
 export function countyRoads(group,layout){
   group.replaceChildren()
-  const {streets,highways,ramps}=layout.network
+  const {streets,highways,ramps,service}=layout.network
   // Preserve the road widths in world units up close. At county and
   // thumbnail scales, keep a minimum stroke in screen pixels.
   function line(d,stroke,width,pixels,cap='round'){
@@ -52,7 +52,9 @@ export function countyRoads(group,layout){
     if(border)line(d,'#0a1c30',width+12,pixels+1,'butt')
     line(d,stroke,width,pixels)
   }
-  layer(streets.filter(r=>r.kind==='street'),'#647e92',13,.5)
+  layer(service,'#516979',5.4,.14)
+  layer(streets.filter(r=>r.oneWay),'#7c99ac',7,.39)
+  layer(streets.filter(r=>r.kind==='street'&&!r.oneWay),'#647e92',11,.5)
   layer(streets.filter(r=>r.kind==='avenue'),'#a6becc',19,.75)
   layer(streets.filter(r=>r.quay),'#bce1e5',22,.95)
   layer(streets.filter(r=>r.kind==='bridge'),'#96e6ff',24,1.2,true)
@@ -247,19 +249,22 @@ export function countyMini(layout){
   }
   const palette=[
     ['#69809a','#49617a',12],['#aec4d7','#586f8b',17],
-    ['#9be4ff','#467489',19],['#ffcd76','#906a3e',27],['#81efce','#436e6b',10]
+    ['#9be4ff','#467489',19],['#ffcd76','#906a3e',27],['#81efce','#436e6b',10],
+    ['#527689','#344d68',5.3],['#86aabc','#425774',7]
   ]
   // Cache only local geometry. At a stack, ghost the higher decks and
   // draw the road under the tyres last, even under a parallel motorway.
   const layers=()=>palette.map(()=>new Path2D())
   function layer({road,water}){
+    if(road.service||road.oneWay)return road.service?5:6
     return road.kind==='highway'?3:road.kind==='ramp'?4:water?2:road.kind==='avenue'?1:0
   }
-  function add(path,{a,b},arrows){
+  function add(path,{a,b,road},arrows){
     path.moveTo(a.x,a.z)
     path.lineTo(b.x,b.z)
     if(!arrows||Math.floor(a.s/95)===Math.floor(b.s/95))return
-    const tip=offset(a,0,6),l=offset(a,-3.6,-4),r=offset(a,3.6,-4)
+    const dir=road.oneWay||1
+    const tip=offset(a,0,6*dir),l=offset(a,-3.6,-4*dir),r=offset(a,3.6,-4*dir)
     arrows.moveTo(tip.x,tip.z)
     arrows.lineTo(l.x,l.z)
     arrows.lineTo(r.x,r.z)
@@ -293,20 +298,20 @@ export function countyMini(layout){
       for(const seg of nearby){
         const index=layer(seg)
         const over=Math.round((seg.a.y+seg.b.y)/10)>deck
-        add((over?above:below)[index],seg,index===4&&!over?arrows:null)
+        add((over?above:below)[index],seg,(index===4||index===6)&&!over?arrows:null)
       }
     }
     if(active!==patch?.roadId){
       active=patch?.roadId
       focus=null
       if(active!=null)for(const seg of nearby)if(seg.road.id===active){
-        focus??={path:new Path2D(),index:layer(seg),arrows:seg.road.kind==='ramp'?new Path2D():null}
+        focus??={path:new Path2D(),index:layer(seg),arrows:seg.road.kind==='ramp'||seg.road.oneWay?new Path2D():null}
         add(focus.path,seg,focus.arrows)
       }
     }
     ctx.lineJoin=ctx.lineCap='round'
     for(const [p,color] of areas){ctx.fillStyle=color;ctx.fill(p)}
-    for(let i=0;i<below.length;i++)stroke(ctx,below[i],i)
+    for(const i of [5,6,0,1,2,3,4])stroke(ctx,below[i],i)
     ctx.save()
     ctx.globalAlpha=.34
     for(const i of [3,4])stroke(ctx,above[i],i)

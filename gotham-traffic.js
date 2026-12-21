@@ -314,9 +314,10 @@ export class CountyTraffic{
       if(road===car.road||road.beach||road.length<90)continue
       const sign=preferred?.road===road?preferred.heading:1
       for(const dir of [sign,-sign]){
+        if(road.oneWay&&dir!==road.oneWay)continue
         if((dir>0?road.length-s:s)<46)continue
         const outside=road.width>7&&Math.abs(car.side)>5
-        const path=link(this.layout,car,at,road,s,dir,dir*(outside?6.1:2.35))
+        const path=link(this.layout,car,at,road,s,dir,road.oneWay?0:dir*(outside?6.1:2.35))
         if(!path)continue
         if(car.road.kind!=='ramp'&&path.signal>0&&Math.abs(car.side)>5)continue
         if(car.road.kind==='avenue'&&path.signal<0&&Math.abs(car.side)<5)continue
@@ -372,6 +373,7 @@ export class CountyTraffic{
       // Ramps are surveyed every nine metres, main lanes every 36.
       // Avoid filling a one-lane slip with most of the district's pool.
       if(seg.road.kind==='ramp'&&this.random()<.88)continue
+      if(seg.road.service)continue
       if(seg.road.kind==='street'&&this.random()<.49)continue
       this.candidates.push(seg)
     }
@@ -385,8 +387,8 @@ export class CountyTraffic{
       const {road,a,ds}=seg
       const s=a.s+ds*this.random()
       const ramp=road.kind==='ramp'
-      const direction=(ramp||this.random()>=.5)?1:-1
-      const side=ramp?0:direction*(road.level?[2.5,6.4,10.6][Math.floor(this.random()*3)]:
+      const direction=road.oneWay??((ramp||this.random()>=.5)?1:-1)
+      const side=ramp||road.oneWay?0:direction*(road.level?[2.5,6.4,10.6][Math.floor(this.random()*3)]:
         road.width>7&&this.random()<.48?6.1:2.35)
       if(s<48||road.length-s<48)continue
       const spot=laneEnd(road,s,direction,side),d=sq(spot,player)
