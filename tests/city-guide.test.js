@@ -35,6 +35,33 @@ test('all Hikari districts route to each other on asphalt, including the centre 
   }
 })
 
+test('the street guide follows the travel lane on both grids and diagonal Broadway',()=>{
+  for(const layout of [city,gotham]){
+    const roads=[layout.roads.find(r=>r.a.x===r.b.x),layout.roads.find(r=>r.a.z===r.b.z)]
+    if(layout===gotham)roads.push(...layout.roads.filter(r=>r.diagonal).slice(1,-1),layout.river.bridges[0])
+    for(const road of roads)for(const [a,b] of [[road.a,road.b],[road.b,road.a]]){
+      const d=length(a,b),dx=(b.x-a.x)/d,dz=(b.z-a.z)/d
+      const lane=layout.rightHand?2:-2
+      const at=t=>({x:a.x+dx*d*t-dz*lane,z:a.z+dz*d*t+dx*lane})
+      const car={...at(.25),yaw:bearing(a,b)}
+      const route=planTrip(at(.75),null,layout).route(car)
+      assert.ok(length(route.points[0],car)<.01)
+      assert.ok(length(route.points.at(-1),at(.75))<.01)
+      assert.ok(Math.abs(route.length-d/2)<.01)
+    }
+  }
+})
+
+test('the northbound lane stays clear of oncoming traffic from Times Square onto the expressway',()=>{
+  const path=planTrip(point('narrows'),'Bridge',gotham).route(gotham.spawn).points
+  let passed=false
+  for(const p of path){
+    assert.ok(Math.abs(p.x-2)<.01)
+    if(p.z<gotham.highway.a.z-30){passed=true;break}
+  }
+  assert.ok(passed)
+})
+
 test('the Gotham guide connects every launch to the grid, Broadway and both sides of the divided highway',()=>{
   for(const target of [...gothamDistricts,...gothamLandmarks]){
     const plan=planTrip(target.spawn,target.name,gotham)

@@ -24,22 +24,24 @@ function graph(layout){
     link(outgoing,from,edge)
     edges.push(edge)
   }
+  const junctions=new Set()
   function street(name,a,b){
-    add(name,a,b,[a,b])
-    add(name,b,a,[b,a])
-  }
-  function leftStreet(name,a,b){
-    const dx=Math.sign(b.x-a.x),dz=Math.sign(b.z-a.z)
-    const at=(p,side)=>({x:p.x+side*2*dz,z:p.z-side*2*dx})
+    // Two-way streets have an inner lane two metres either side of
+    // the stripe. Use a unit normal on diagonal streets like Broadway.
+    const lane=(layout.rightHand?-2:2)/distance(a,b)
+    const dx=lane*(b.x-a.x),dz=lane*(b.z-a.z)
+    const at=(p,side)=>({x:p.x+side*dz,z:p.z-side*dx})
     add(name,a,b,[at(a,1),at(b,1)])
     add(name,b,a,[at(b,-1),at(a,-1)])
+    junctions.add(a)
+    junctions.add(b)
   }
   if(layout.bay){
     layout.guideRoads(street)
     layout.bay.guide(add)
-    return {edges,incoming,outgoing}
+    return {edges,incoming,outgoing,junctions}
   }
-  for(const road of layout.roads)leftStreet(roadName(road),road.a,road.b)
+  for(const road of layout.roads)street(roadName(road),road.a,road.b)
   for(const hub of circles)for(const mouth of hub.mouths)ports.set(mouth,{enter:{},leave:{}})
   for(const {name,start,end,line} of decks){
     const ramp=!start.h&&city.nodes.find(n=>n.x===start.x-start.dx*city.halfWidth&&n.z===start.z-start.dz*city.halfWidth)
@@ -73,7 +75,7 @@ function graph(layout){
       add(hub.name,ports.get(a).enter,ports.get(b).leave,trafficTurn(a,b).points,exit)
     }
   }
-  return {edges,incoming,outgoing}
+  return {edges,incoming,outgoing,junctions}
 }
 
 // Match a location to a specific segment, not just a vertex. On a long
@@ -107,7 +109,7 @@ function penalty(a,b){
   return turn==='Straight'?0:turn==='U-turn'?200:18
 }
 
-// The two left-hand lanes meet at a corner, away from the centre of
+// The two travel lanes meet at a corner, away from the centre of
 // the intersection. Round that corner so the route never cuts back over
 // the centre stripe. The cue still counts down to the crossing itself.
 function corner(points,edge,next,trim){
@@ -115,9 +117,12 @@ function corner(points,edge,next,trim){
   const dx=Math.cos(edge.end),dz=Math.sin(edge.end)
   const x=a.x-trim*dx,z=a.z-trim*dz
   const u=b.x+trim*Math.cos(next.start),v=b.z+trim*Math.sin(next.start)
-  const back=Math.cos(next.start-edge.end)<-.8
-  const cx=back?(a.x+b.x)/2+dx*4:a.x+b.x-edge.to.x
-  const cz=back?(a.z+b.z)/2+dz*4:a.z+b.z-edge.to.z
+  // A diagonal crossing needs the intersection of the two offset
+  // lane tangents. Dividing their summed normals by 1 + cos(turn)
+  // keeps a gentle bend on the correct side of the centre stripe.
+  const dot=Math.cos(next.start-edge.end),node=edge.to
+  const cx=dot<-.8?(a.x+b.x)/2+dx*4:node.x+(a.x+b.x-2*node.x)/(1+dot)
+  const cz=dot<-.8?(a.z+b.z)/2+dz*4:node.z+(a.z+b.z-2*node.z)/(1+dot)
   let length=0
   for(let i=0;i<=10;i++){
     const q=i/10,r=1-q
@@ -134,7 +139,7 @@ function corner(points,edge,next,trim){
 // Saving the best continuation from each edge also handles missed exits.
 export function planTrip(point,name,layout=city){
   if(!networks.has(layout))networks.set(layout,graph(layout))
-  const {edges,incoming,outgoing}=networks.get(layout)
+  const {edges,incoming,outgoing,junctions}=networks.get(layout)
   const cost=new Map(),goal=new Map(),pending=new Set()
   const hits=edges.map(e=>project(e,point))
   let nearest=hits[0]
@@ -197,7 +202,8 @@ export function planTrip(point,name,layout=city){
       const stop=finish?Math.max(start,end.along):edge.length
       const next=finish?null:onward.get(edge)
       const turn=next?.ramp?'Exit '+next.ramp:next?direction(edge,next):'Arrive'
-      const bend=next&&layout===city&&edge.to.id!=null&&turn!=='Straight'
+      const bend=next&&junctions.has(edge.to)&&
+        (turn!=='Straight'||distance(edge.points.at(-1),next.points[0])>.001)
       const trim=bend?Math.min(7.5,stop-start,goal.get(next)?.along??Infinity):0
       for(let i=1;i<edge.points.length;i++){
         if(edge.s[i]>start&&edge.s[i]<=stop-trim)points.push(edge.points[i])

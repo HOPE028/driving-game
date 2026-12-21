@@ -232,15 +232,20 @@ function avoidQueue(car){
 // Drivers on the grid reserve the crossing through waiting/active sets.
 // A human driver is in neither set. Check for them before committing to
 // a turn across the oncoming lane, while there's still room to wait.
-function oncomingPlayer(lane,player){
+function oncomingPlayer(lane,player,time){
   const {dx,dz,end}=lane
   const x=player.x-end.node.x,z=player.z-end.node.z
   const d=x*dx+z*dz
   if(d< -10||d>145||Math.abs(x*dz-z*dx)>9)return false
   if(Math.abs((player.groundY??0)-(end.node.y??0))>3.5+.08*Math.abs(d))return false
   const closing=-player.vx*dx-player.vz*dz
+  // Give a driver waiting at the opposite line time to pull away
+  // on green. Once moving, protect the gap even at walking speed.
+  // A parked car behind the line only holds the start of this phase.
+  if(d<=stopLine+9&&closing>=-.4&&signalised(end.node)&&
+      phaseTime(end.node,lane.axis,time)<2.5&&Math.sin(player.yaw)*dx+Math.cos(player.yaw)*dz>.75)return true
   if(closing<.4)return d<=11&&closing>=-.4
-  return closing>.72*player.speed&&d<11+4*closing
+  return closing>.72*player.speed&&d<Math.max(21,11+4*closing)
 }
 
 // A driver who has crossed the stop line keeps priority until clear.
@@ -250,7 +255,7 @@ function canEnter(car,time,distance,player){
   const {lane,path,spec}=car,{end,axis}=lane
   const arrival=Math.min(2,distance/Math.max(1,car.speed))
   if(!green(end.node,axis,time)||!green(end.node,axis,time+arrival))return false
-  if(player&&path.turn*lane.offset<0&&oncomingPlayer(lane,player))return false
+  if(player&&path.turn*lane.offset<0&&oncomingPlayer(lane,player,time))return false
   const back=path.exit.last
   if(back&&back.s<(back.spec.length+spec.length)/2+3)return false
   // Give a driver who missed a gap a turn before the next uninterrupted

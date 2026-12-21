@@ -5,7 +5,7 @@ import {Vehicle} from '../physics.js'
 import {TimeTrial,stepSize} from '../session.js'
 import {CityTour} from '../city-tour.js'
 import {CityCruise} from '../city-cruise.js'
-import {CityTraffic,green} from '../city-traffic.js'
+import {CityTraffic,green,signalised} from '../city-traffic.js'
 import {city} from '../city-layout.js'
 import {gotham} from '../gotham-layout.js'
 import {districtFor} from '../city-starts.js'
@@ -202,6 +202,34 @@ test('a straight through car can inch past a stationary nose only with lateral c
     for(let i=0;i<120*4;i++)traffic.step(stepSize,player)
     if(gap<0)assert.ok(car.s<s+1)
     else assert.ok(car.s>s+7)
+  }
+})
+
+test('turning traffic waits for a green start but can pass someone parked behind the line',()=>{
+  for(const layout of [city,gotham])for(const parked of [true,false]){
+    const spec=CARS.find(c=>c.id==='r35')
+    const traffic=new CityTraffic(spec,false,'normal',layout.spawn,layout)
+    const car=traffic.cars.find(({lane})=>!lane.deck&&lane.bend?.turn*lane.offset<0&&signalised(lane.end.node))
+    const {lane}=car,{dx,dz,end}=lane
+    traffic.cars=[car]
+    Object.assign(car,{s:lane.length-6.4,speed:0,path:lane.bend,decided:true,ahead:null})
+    lane.bend.exit.last=null
+    end.waiting.clear()
+    end.active.clear()
+    for(let i=1;i<=28;i++)if(!green(end.node,lane.axis,i-1)&&green(end.node,lane.axis,i)){
+      traffic.time=i-.5
+      break
+    }
+    const incoming={spec,yaw:lane.yaw+Math.PI}
+    for(let i=0;i<6.5/stepSize;i++){
+      const t=parked?0:Math.max(0,i*stepSize-1.6)
+      const d=17.75-1.5*t*t
+      Object.assign(incoming,{x:end.node.x+dx*d-dz*lane.offset,z:end.node.z+dz*d+dx*lane.offset,
+        speed:3*t,vx:-dx*3*t,vz:-dz*3*t})
+      traffic.step(stepSize,incoming)
+      if(i*stepSize<2||!parked&&d> -9)assert.ok(!car.crossing)
+    }
+    assert.ok(car.crossing)
   }
 })
 

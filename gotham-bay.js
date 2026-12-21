@@ -80,6 +80,12 @@ function slip(name,from,to,curves,profile=[],level=0){
 function lanes(add,deck,a,b,end=deck.length){
   const {line,name,ports}=deck
   for(const side of [-1,1]){
+    // Continue in the inner lane across the junction at either end.
+    // Only the turnaround at a closed span merges at the centre.
+    function endpoint(at){
+      const p=at===a?line[0]:at===b&&end===deck.length?line.at(-1):null
+      return p?offset({...at,nx:p.nx,nz:p.nz},side*2):at
+    }
     const stations=ports.filter(p=>p.side===side)
       .sort((p,q)=>p.station-q.station)
     const markers=[{at:a,station:0},...stations,{at:b,station:end}]
@@ -90,10 +96,11 @@ function lanes(add,deck,a,b,end=deck.length){
         .map(p=>{
           const approach=g=>g.laneOffset===10?smooth(clamp(1-Math.abs(p.s-g.station)/112)):0
           const lane=2+8*Math.max(approach(u),approach(v))
-          return offset(p,side*lane*clamp(Math.min(p.s,end-p.s)/18))
+          const taper=end===deck.length?1:clamp((end-p.s)/18)
+          return offset(p,side*lane*taper)
         })
       if(side<0)mid.reverse()
-      add(deck.nameAt?.((u.station+v.station)/2)??name,u.at,v.at,[u.at,...mid,v.at])
+      add(deck.nameAt?.((u.station+v.station)/2)??name,u.at,v.at,[endpoint(u.at),...mid,endpoint(v.at)])
     }
   }
 }
