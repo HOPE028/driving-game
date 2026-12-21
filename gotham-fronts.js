@@ -1,3 +1,4 @@
+import {joinery} from './gotham-joinery.js'
 import {shadeEdge} from './gotham-finish.js'
 import {fitShop,balconies} from './gotham-bays.js'
 import {signTint} from './gotham-retail.js'
@@ -82,8 +83,10 @@ export function doorstep(b,lot){
     box(u+span*.5+.45,1.44,-.15,.32,.49,.35,iron)
     for(let j=0;j<4;j++)line(u+span*.5+.45,1.29+j*.082,-.34,.16,.035,gold)
   }
+  if(b.ultra&&b.fabric)joinery(b,lot)
   if(lot.billboard)return
   if(b.ultra)balconies(b,lot,f)
+  if(b.ultra&&b.fabric)return
   const stone=style==='stone'||style==='deco'
   const metal=style==='glass'||style==='works'
   const step=w/lot.columns,span=step*(kind===6?.51:metal?.91:.68)

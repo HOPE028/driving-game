@@ -15,6 +15,12 @@ export const finishFor=lot=>surfaces[lot.style][lot.variant]
 export const floorHeight=lot=>lot.docks?4.8:3.36
 export const sideBays=(lot,width)=>Math.max(2,Math.round(width/(lot.docks?4.8:3.28)))
 
+// Front-to-back position on either return. The lamp itself belongs to
+// close detail, while its pool must stay in the shared street light plan.
+export function sconceAt(width,seed,i=0){
+  return width>28?(i-.5)*width*.78:(width/2-.25)*(seed%2?.82:-.82)
+}
+
 // Use the next 128 UV units of the ordinary city material. The integer
 // eighths select a room without shifting a window across a building edge.
 // Phase also seeds the tenant, so it stays the same at every LOD.
@@ -80,9 +86,17 @@ export function addBays(shader,skin){
       float glass=smoothstep(.39,.97,sampleBay.a);
       // A shaded north face and a shallower, weathered recess at the rim.
       float keyLight=dot(N.xz,vec2(.78,.625));
-      float face=.106+.091*max(0.,keyLight);
+      float face=.141+.118*max(0.,keyLight);
       vec3 tint=mix(vec3(.69,.82,1.),vec3(.98,.87,.79),.38+.31*keyLight);
       vec3 wall=(sampleBay.rgb*face+.005)*tint*vColor.rgb;
+      // Thin ledge and deep lintel shadows stay on the wall when the
+      // physical joinery leaves the high detail radius.
+      vec2 sd=max(aperture.xy-bay,bay-aperture.zw);
+      float margin=max(sd.x,sd.y);
+      float lower=1.-smoothstep(.006,.073,aperture.y-bay.y);
+      float reveal=1.-smoothstep(0.,.073,max(0.,margin));
+      float shade=1.-.44*reveal-.19*lower*step(bay.y,aperture.y)*step(sd.x,.04);
+      wall*=mix(1.,shade,visibility);
       float lip=smoothstep(.0,.09,min(bay.x,1.-bay.x));
       wall*=mix(1.,.78+.22*lip,visibility);
       vec3 interior=vec3(.037,.038,.041);
@@ -90,9 +104,9 @@ export function addBays(shader,skin){
         vec3 hash=fract(floor(coord).xyx*vec3(.1031,.11369,.13787));
         hash+=dot(hash,hash.zyx+19.19);
         float key=fract((hash.x+hash.y)*hash.z);
-        float hue=fract(key*47.);
+        float hue=fract(key*47.)*.93;
         vec3 color=mix(vec3(1.,.53,.22),vec3(.48,.69,1.),smoothstep(.43,.73,hue));
-        vec3 light=vec3(.006,.011,.022)+color*mix(.024,.56,fract(key*23.))*smoothstep(.53,.58,key);
+        vec3 light=vec3(.006,.011,.022)+color*mix(.047,.7,fract(key*23.))*smoothstep(.49,.55,key);
         vec2 dir=-vec2(dot(V,vec3(N.z,0.,-N.x)),V.y)/max(.08,abs(dot(N,V)));
         interior=light*.79;
         if(closeUp>.001)interior=roomLight(p,dir*vec2(1.32,1.05),key,light,closeUp);

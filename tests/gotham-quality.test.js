@@ -15,6 +15,7 @@ import {vacant} from '../gotham-network.js'
 import {businessAt,design} from '../gotham-design.js'
 import {skyline,frontage} from '../gotham-skyline.js'
 import {finishFor,wallMap,openings,floorHeight} from '../gotham-facades.js'
+import {joinery} from '../gotham-joinery.js'
 import {doorstep} from '../gotham-fronts.js'
 import {recess,interior} from '../gotham-retail.js'
 
@@ -116,6 +117,25 @@ test('Plus adds local glass and relief with identical solid footprints in all ar
   for(const id of surfaces){
     const [x,y,X,Y]=openings[id]
     assert.ok(x>0&&y>0&&X>x&&X<1&&Y>y&&Y<1)
+  }
+})
+
+test('the near pass dresses each side and rear, even when signage covers the entire front',()=>{
+  const b={relief:new Batch('trim'),lights:new Batch('lamp'),panes:new Batch('glass')}
+  b.frame=streets(b)
+  const lot=design({x:0,z:0,rx:1,rz:0,width:28,depth:19,seed:566,street:'Times Square'},'central')
+  lot.billboard=true
+  joinery(b,lot)
+  for(const mesh of [b.relief,b.lights,b.panes]){
+    const sides=new Set()
+    for(let i=0;i<mesh.pos.length;i+=3){
+      const [x,y,z]=mesh.pos.slice(i,i+3)
+      if(x>14)sides.add('right')
+      if(x< -14)sides.add('left')
+      if(z< -9.5)sides.add('back')
+      assert.ok(Math.abs(x)<14.75&&Math.abs(z)<10.25&&y>=0&&y<=lot.height+.05)
+    }
+    assert.equal(sides.size,3,mesh.name)
   }
 })
 

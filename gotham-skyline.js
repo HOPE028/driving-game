@@ -1,5 +1,5 @@
 import {awning,fascia,signTint,recess,interior} from './gotham-retail.js'
-import {addBays,wallMap,finishFor,sideBays,floorHeight} from './gotham-facades.js'
+import {addBays,wallMap,finishFor,sideBays,floorHeight,sconceAt} from './gotham-facades.js'
 import {panel,shop,blade} from './gotham-art.js'
 
 const iron=0x3a4355,mortar=0x827e77
@@ -69,6 +69,13 @@ export function skyline(b,lot){
     b.frame(x,z,s*rz,-s*rx).wall(b.city,0,2.38,-w/2,d,4.95,ground(d,sideBays(lot,d),seed+s),lot.tone)
   }
   b.frame(x,z,-rx,-rz).wall(b.city,0,2.38,edge,w,4.95,ground(w,lot.columns,seed),lot.tone,.83)
+  if(b.fabric&&b.ultra){
+    const color=seed%3?0xffc77d:0xa4d7ff
+    for(const s of [-1,1])for(let i=0;i<(d>28?2:1);i++){
+      b.spill(f.at(s*(w/2+.9),3.6,s*sconceAt(d,seed,i)),8.72,color,.41)
+    }
+    for(let i=0;i<(w>28?2:1);i++)b.spill(f.at(-sconceAt(w,seed,i),3.6,d/2+.9),8.72,color,.41)
+  }
   const n=bays(lot),bay=w/n
   if(brand!=null||use==='lobby'||use==='freight'||use==='yard'){
     const loading=use==='freight'||use==='yard'
