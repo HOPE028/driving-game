@@ -11,18 +11,20 @@
 #cityHud i{background:#69f2ff;box-shadow:.35em 0 #69f2ff}
 .cityReadout{display:flex;align-items:center;gap:10px;margin:4px 0 9px;width:fit-content}
 #trip{font-weight:650;font-size:clamp(20px,1.8vw,36px);font-style:italic}
-#hornButton{
+#hornButton,#cruiseButton{
   display:flex;align-items:center;justify-content:center;gap:6px;min-height:30px;padding:4px 9px;
   color:white;font:600 12px/1 system-ui;background:#0a1429ac;border:1px solid #ffffff30;
   border-radius:5px;pointer-events:auto;touch-action:none
 }
-#hornTip{font-size:11px;border:1px solid #ffffff70;border-radius:3px;padding:1px 4px}
-#hornButton:hover{border-color:#69f2ff}
-#hornButton.held{background:#69f2ff;color:#071528}
+#hornTip,#cruiseTip{font-size:11px;border:1px solid #ffffff70;border-radius:3px;padding:1px 4px}
+#hornButton:hover,#cruiseButton:hover{border-color:#69f2ff}
+#hornButton.held,#cruiseButton.held{background:#69f2ff;color:#071528}
+#cruiseButton{min-width:90px}
 @media(max-width:620px),(max-height:490px){
   .cityReadout{gap:6px;margin:2px 0 5px}
-  #hornButton{min-height:27px;padding:3px 7px}
-  #hornTip{display:none}
+  #hornButton,#cruiseButton{min-height:27px;padding:3px 7px}
+  #cruiseButton{min-width:62px}
+  #hornTip,#cruiseTip{display:none}
 }
 #nextSignal{
   display:flex;align-items:center;gap:8px;background:#0a1429db;border-radius:4px;padding:8px 11px;
@@ -159,7 +161,7 @@
   top:var(--base);display:flex;flex-direction:column;justify-content:space-between
 }
 #hud.touring.cockpit #cityMapButton{
-  margin-left:clamp(218px,16vw,278px);width:clamp(120px,min(13vw,19vh),210px)
+  margin-left:clamp(283px,20vw,349px);width:clamp(120px,min(13vw,19vh),210px)
 }
 @media(max-width:899px){
   #hud.touring.cockpit #cityMapButton{margin:109px 0 0;width:min(27vw,25vh,132px)}

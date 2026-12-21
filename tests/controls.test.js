@@ -75,6 +75,21 @@ test('R3 looks behind while held without interrupting driving or toggling the ca
   assert.deepEqual(actions, [])
 })
 
+test('D-pad up holds city cruise and keeps a custom binding or a cleared slot', t => {
+  const { pad, hw, devices } = fixture(t)
+  const { cruise, ...older } = hw.mapping
+  pad.buttons[12].value = 1
+  assert.equal(hw.poll().cruise, true)
+  pad.buttons[12].value = 0
+  assert.ok(!hw.poll().cruise)
+  for (const saved of [older, { ...older, up: cruise }, { ...older, cruise: [] }]) {
+    localStorage.setItem('apex.controls.v1.' + hw.profile, JSON.stringify(saved))
+    hw.select(pad, devices)
+    pad.buttons[12].value = 1
+    assert.equal(!!hw.poll().cruise, saved === older)
+  }
+})
+
 test('L3 holds the horn beside gas and rear view, without stealing a saved L3 assignment', t => {
   const { pad, hw, devices, actions } = fixture(t)
   const { horn, ...older } = hw.mapping

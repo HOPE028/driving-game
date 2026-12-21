@@ -212,13 +212,27 @@ function avoidQueue(car){
   if(!tail||tail.s>back.s+26)car.path=other
 }
 
+// Drivers on the grid reserve the crossing through waiting/active sets.
+// A human driver is in neither set. Check for them before committing to
+// a turn across the oncoming lane, while there's still room to wait.
+function oncomingPlayer(lane,player){
+  const {dx,dz,end}=lane
+  const x=player.x-end.node.x,z=player.z-end.node.z
+  const d=x*dx+z*dz
+  if(d< -10||d>145||Math.abs(x*dz-z*dx)>9)return false
+  const closing=-player.vx*dx-player.vz*dz
+  if(closing<.4)return d<=11&&closing>=-.4
+  return closing>.72*player.speed&&d<11+4*closing
+}
+
 // A driver who has crossed the stop line keeps priority until clear.
 // Allow neighbours through together, yielding turns across oncoming
 // traffic, and keep the crossing clear if the destination lane is backed up.
-function canEnter(car,time,distance){
+function canEnter(car,time,distance,player){
   const {lane,path,spec}=car,{end,axis}=lane
   const arrival=Math.min(2,distance/Math.max(1,car.speed))
   if(!green(end.node,axis,time)||!green(end.node,axis,time+arrival))return false
+  if(player&&path.turn*lane.offset<0&&oncomingPlayer(lane,player))return false
   const back=path.exit.last
   if(back&&back.s<(back.spec.length+spec.length)/2+3)return false
   // Give a driver who missed a gap a turn before the next uninterrupted
@@ -307,7 +321,7 @@ function advance(car,traffic,dt,player){
     // Ease down to a comfortable lateral acceleration on the arc.
     target=Math.min(target,Math.sqrt(3*path.radius+2*brake*Math.max(0,remaining)))
   }
-  if(!car.crossing&&stop<50&&!canEnter(car,time,stop))room=stop
+  if(!car.crossing&&stop<50&&!canEnter(car,time,stop,player))room=stop
 
   // Each lane is a FIFO queue. No sorting or all-pairs traffic scan is
   // needed as drivers stay in their lanes through the junction.

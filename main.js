@@ -91,6 +91,7 @@ let gpu,gpuMs=0,frameStart=0,work=0,measured=0,lastSample=0
 const frameHistory=[]
 const held=new Set()
 const honk={pointer:null,until:0}
+const cruise={pointer:null,key:null}
 const cameraControls=new CameraControls(canvas,el('rearButton'),el('lookAroundButton'))
 prefs.paints={r35:prefs.paint,laferrari:4,countach:1,aventador:5,gt3rs:1,s13:1,sti:0,raptor:2,f1:4,batmobile:3,...prefs.paints}
 const hardware=new Hardware(el('hardware'),(...args)=>{if(!phone.owned)action(...args)})
@@ -851,6 +852,10 @@ function clearInputs(){
   game?.car.cancelRocket()
   game?.world?.track.quietHorns?.()
   honk.pointer=null;honk.until=0
+  cruise.pointer=cruise.key=null
+  game?.world?.track?.tour?.cruise?.release()
+  el('cruiseButton').classList.remove('held')
+  label('cruiseState','Cruise')
   el('hornButton').classList.remove('held')
   held.clear();syncTips();cameraControls.clear()
 }
@@ -1372,6 +1377,21 @@ function inputs(){
     if(e.key==='Enter'){e.preventDefault();el('aiStart').click()}
   }
   el('drive').onclick=()=>action('start')
+  const pace=el('cruiseButton')
+  pace.onpointerdown=e=>{
+    if(e.button!==0||phone.owned||cruise.pointer!==null)return
+    pace.setPointerCapture(e.pointerId)
+    cruise.pointer=e.pointerId
+  }
+  pace.onlostpointercapture=e=>{if(cruise.pointer===e.pointerId)cruise.pointer=null}
+  pace.onkeydown=e=>{
+    if(e.code!=='Space'&&e.code!=='Enter')return
+    e.stopPropagation()
+    e.preventDefault()
+    if(!e.repeat&&!phone.owned)cruise.key=e.code
+  }
+  pace.onblur=()=>cruise.key=null
+  pace.onclick=e=>{if(e.detail)pace.blur()}
   const horn=el('hornButton')
   horn.onpointerdown=e=>{
     if(e.button!==0||honk.pointer!==null)return
@@ -1466,7 +1486,9 @@ function inputs(){
     if(e.code==='Space'&&(e.target===el('chooseTrack')||e.target===el('city')))return
     if(e.code==='Enter'&&document.activeElement.matches('a[href],button:focus-visible,select'))return
     const hornKey=mode==='drive'&&game.trial.touring&&e.code==='Key'+prefs.horn
-    if(!driveKeys.includes(e.code)&&!command&&!hornKey)return
+    const cruiseKey=mode==='drive'&&game.trial.touring&&!phone.owned&&(e.code==='Digit1'||e.code==='Numpad1')
+    if(!driveKeys.includes(e.code)&&!command&&!hornKey&&!cruiseKey)return
+    if(cruiseKey&&e.repeat)return
     if(hornKey&&!e.repeat)honk.until=performance.now()+120
     e.preventDefault()
     if(mode==='garage'&&e.code==='KeyW')action('start')
@@ -1474,6 +1496,7 @@ function inputs(){
     if(mode==='drive'&&!menu.open&&!held.has(e.code)){held.add(e.code);syncTips()}
   })
   window.addEventListener('keyup',e=>{
+    if(e.code===cruise.key)cruise.key=null
     cameraControls.release(e.code)
     cameraControls.arrows.delete(e.code)
     if(held.delete(e.code))syncTips()
@@ -1530,6 +1553,7 @@ function ticks(pad,now){
   }
   phoneRear=phone.apply(input,now,prefs.phoneAngle)
   if(game.trial.touring){
+    if(!phone.owned)input.cruise=!!(pad.cruise||cruise.pointer!==null||cruise.key||held.has('Digit1')||held.has('Numpad1'))
     input.horn=!!(input.horn||pad.horn||held.has('Key'+prefs.horn)||honk.pointer!==null||now<honk.until)
     el('hornButton').classList.toggle('held',input.horn)
   }
@@ -1627,7 +1651,12 @@ function driftHud(c,t){
 }
 function hud(now){
   const {car:c,trial:t}=game
-  if(t.touring)world.track.updateHud(c,t.distance)
+  if(t.touring){
+    const pace=world.track.tour.cruise
+    el('cruiseButton').classList.toggle('held',pace.active)
+    label('cruiseState',pace.blocked?'Release':pace.active?pace.reason:'Cruise')
+    world.track.updateHud(c,t.distance)
+  }
   else if(t.drift)driftHud(c,t)
   else lapHud(t,now)
   const rocketHint=el('rocketHint')

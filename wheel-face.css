@@ -21,8 +21,9 @@
 .drift{gap:calc(10*var(--u));font-size:calc(18*var(--u))}
 .drift svg{width:calc(32*var(--u));height:calc(28*var(--u));fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 .cap.held,.cap[aria-pressed=true],.drift.held{background:var(--ink);color:var(--void)}
-.wheelGrip .wheelHorn{flex:0 0 max(42px,calc(58*var(--u)));font-size:max(13px,calc(16*var(--u)))}
-.wheelGrip .wheelHorn[hidden],.parked .wheelHorn,.teaching .wheelHorn{display:none}
+.wheelGrip .cityPedals{flex:0 0 max(42px,calc(58*var(--u)));display:flex;gap:calc(7*var(--u))}
+.cityPedals .cap{font-size:max(11px,calc(14*var(--u)));padding-inline:0}
+.wheelGrip .cityPedals[hidden],.parked .cityPedals,.teaching .cityPedals{display:none}
 .cap[data-tap=rocket]{color:#a6e7ff;border-color:#43bcff;background:linear-gradient(#123f74,#0c1c3e)}
 .cap[data-tap=rocket]:is(.held,.firing){color:#061637;background:#73dbff;box-shadow:0 0 15px #177aff88}
 .cap[data-tap=rocket].cooling{color:#bdc7d6;border-color:var(--edge);background:var(--plate)}

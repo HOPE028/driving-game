@@ -111,6 +111,8 @@ Traffic uses all four ramps in both directions. Watch the indicators as drivers 
 
 Traffic switches its lights on in rain and tunnels. On a wet road, moving cars throw spray from the tires. The mist lights up briefly when they brake.
 
+Hold **1**, **D-pad up**, or **Cruise** on the HUD or phone wheel for a gentler accelerator. Cruise aims for 38 km/h on city streets and up to 80 km/h on expressways. It eases off for traffic and red lights. You still steer, choose your gap at junctions and brake for obstacles. Release to coast or press the accelerator to pass. After braking, sliding or a collision, release Cruise before using it again.
+
 Listen for nearby traffic on either side. The engine pitch changes as cars pass and the tires get louder on wet pavement. In the sound mixer, **Engine** controls passing engines and tunnel echoes, **Tires & road** controls spray and tire hiss, and **Impacts & scrapes** controls the sound of street furniture hitting the ground.
 
 Hold **B**, press the left stick, or hold **Horn** beside the trip meter or on the phone wheel. Drivers can sound a short warning when your paths are about to cross. Horns share the Engine volume control. A driver who gets a light bump can wait for a gap and steer back into traffic.

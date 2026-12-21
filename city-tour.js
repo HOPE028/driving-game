@@ -1,4 +1,5 @@
 import {CityTraffic} from './city-traffic.js'
+import {CityCruise} from './city-cruise.js'
 import {noteImpact} from './city-rejoin.js'
 import {applyContactDamage} from './vehicle-contact.js'
 import {collide,hull,settle,speedAfterImpact,syncGround,vehicleHit} from './impact-physics.js'
@@ -29,12 +30,14 @@ export class CityTour {
     this.specs=specs
     this.props=props
     this.options=options
+    this.cruise=new CityCruise(options.layout)
   }
   reset(){
     this.traffic=new CityTraffic(this.specs,true,this.options.traffic,this.options.spawn,this.options.layout)
     this.cooldown=new WeakMap()
     this.props?.reset()
     this.guide?.reset()
+    this.cruise.release()
   }
   obstacles(car,trial){
     for(let i=0;i<4;i++){
@@ -45,6 +48,7 @@ export class CityTour {
       const result=collide(car,null,hit,this.props)
       if(car!==trial.car)noteImpact(car,result,this.traffic.time)
       if(car!==trial.car)continue
+      if(result.closing>1)this.cruise.cancel()
       const s=Math.sin(car.yaw),c=Math.cos(car.yaw)
       const dx=result.x-car.x,dz=result.z-car.z
       if(hit.object?.kind==='pylon'){
@@ -73,6 +77,7 @@ export class CityTour {
       traffic.dislodge(other)
       const {vx,vz}=car
       const impact=collide(car,other,hit)
+      if(impact.closing>1)this.cruise.cancel()
       noteImpact(other,impact,traffic.time)
       if(traffic.time<(this.cooldown.get(other)??0))continue
       if(applyContactDamage(trial,impact,vx,vz))this.cooldown.set(other,traffic.time+.35)

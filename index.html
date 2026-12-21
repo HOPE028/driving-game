@@ -55,12 +55,12 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
 <link rel="stylesheet" href="replay.css?v=combined1">
 <link rel="stylesheet" href="pace.css?v=wheel1">
 <link rel="stylesheet" href="ai-race.css?v=raceparts1">
-<link rel="stylesheet" href="wheel-face.css?v=horn1">
+<link rel="stylesheet" href="wheel-face.css?v=pace1">
 <link rel="stylesheet" href="wheel-card.css?v=guide3">
 <link rel="stylesheet" href="drift.css?v=wheel1">
 <link rel="stylesheet" href="carplay.css?v=wheel1">
 <link rel="stylesheet" href="records.css?v=accounts2">
-<link rel="stylesheet" href="city.css?v=river1">
+<link rel="stylesheet" href="city.css?v=pace1">
 <link rel="stylesheet" href="crash.css?v=raceparts1">
 <script type="importmap">
 {"imports":{
@@ -135,23 +135,25 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./city-world.js":"./city-world.js?v=harbor1",
   "./vehicle-shell.js":"./vehicle-shell.js?v=lanes1",
   "./city-fleet-detail.js":"./city-fleet-detail.js?v=harbor1",
-  "./city-tour.js":"./city-tour.js?v=river1",
-  "./city-traffic.js":"./city-traffic.js?v=river1",
+  "./city-tour.js":"./city-tour.js?v=pace1",
+  "./city-traffic.js":"./city-traffic.js?v=pace1",
   "./city-vehicles.js":"./city-vehicles.js?v=harbor1",
   "./city-scenery.js":"./city-scenery.js?v=lantern1",
   "./city-art.js":"./city-art.js?v=lantern1",
   "./city-roads.js":"./city-roads.js?v=mast2",
-  "./city-hud.js":"./city-hud.js?v=river1",
+  "./city-signals.js":"./city-signals.js?v=pace1",
+  "./city-cruise.js":"./city-cruise.js?v=pace1",
+  "./city-hud.js":"./city-hud.js?v=pace1",
   "./reflections.js":"./reflections.js?v=driver1",
   "./phone-menu.js":"./phone-menu.js?v=crashrace1",
   "./finishes.js":"./finishes.js?v=pits1",
   "./track-art.js":"./track-art.js?v=pits1",
-  "./phone-wheel.js":"./phone-wheel.js?v=horn1",
+  "./phone-wheel.js":"./phone-wheel.js?v=pace1",
   "./wheel-guide.js":"./wheel-guide.js?v=guide3",
   "./wheel-card.js":"./wheel-card.js?v=driver1",
-  "./wheel-face.js":"./wheel-face.js?v=horn1",
+  "./wheel-face.js":"./wheel-face.js?v=pace1",
   "./wheel-options.js":"./wheel-options.js?v=crashrace1",
-  "./wheel-protocol.js":"./wheel-protocol.js?v=horn1",
+  "./wheel-protocol.js":"./wheel-protocol.js?v=pace1",
   "./wheel-tilt.js":"./wheel-tilt.js?v=practice45",
   "./vendor/qrcode.mjs":"./vendor/qrcode.mjs?v=wheel1",
   "./scene-scale.js":"./scene-scale.js?v=smooth1",
@@ -214,7 +216,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./motion.js":"./motion.js?v=rocket1",
   "./tire-plume.js":"./tire-plume.js?v=tires1",
   "./physics.js":"./physics.js?v=blower1",
-  "./session.js":"./session.js?v=river1",
+  "./session.js":"./session.js?v=pace1",
   "./drift-layout.js":"./drift-layout.js?v=drift3",
   "./drift-scenery.js":"./drift-scenery.js?v=grandtour1",
   "./driving.js":"./driving.js?v=river1",
@@ -230,7 +232,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./track-menu.js":"./track-menu.js?v=gotham1",
   "./lap-records.js":"./lap-records.js?v=impact1",
   "./layout.js":"./layout.js?v=gotham1",
-  "./controls.js":"./controls.js?v=horn1",
+  "./controls.js":"./controls.js?v=pace1",
   "./camera-controls.js":"./camera-controls.js?v=gt2",
   "./surface-detail.js":"./surface-detail.js?v=combined1",
   "./model-loading.js":"./model-loading.js?v=frames11",
@@ -484,6 +486,9 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
       <div id="trip">0.00 km</div>
       <button id="hornButton" aria-label="Sound horn">
         Horn <span id="hornTip" aria-hidden="true"></span>
+      </button>
+      <button id="cruiseButton" aria-label="Hold to cruise" aria-keyshortcuts="1" title="Hold 1 to cruise. Steer and brake as needed. Release to coast.">
+        <span id="cruiseState">Cruise</span><span id="cruiseTip" aria-hidden="true">1</span>
       </button>
     </div>
     <div id="nextSignal" hidden></div>
@@ -1060,6 +1065,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
       <dt>Apps and music</dt><dd><kbd id="carplayKey"></kbd></dd>
       <dt>Headlights</dt><dd><kbd id="lampKey"></kbd></dd>
       <dt>City horn (hold)</dt><dd><kbd id="hornKey"></kbd></dd>
+      <dt>City cruise (hold)</dt><dd><kbd>1</kbd></dd>
       <dt>Repair nearby or restart offline</dt><dd><kbd>R</kbd></dd>
       <dt>Pause / race menu</dt><dd><kbd>Esc</kbd></dd>
     </dl>
@@ -1223,7 +1229,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
     <a href="CREDITS.md" target="_blank">Full credits and technical references</a>
   </section>
 </dialog>
-<script type="module" src="main.js?v=harbor1" id="gameModule"></script>
+<script type="module" src="main.js?v=pace1" id="gameModule"></script>
 <script>
 // A failed static import prevents main.js from running its own startup handler.
 document.getElementById('gameModule').addEventListener('error',()=>{

@@ -424,6 +424,8 @@ export class TimeTrial {
     // Reuse the contact sample from the end of the previous fixed tick.
     // A grid reset or external reposition gives us a new road reference.
     if(c.suspension.road!==prev)this.sampleTires()
+    const tour=this.track.tour
+    if(tour?.cruise)input=tour.cruise.pedals(input,c,prev,tour.traffic,stepSize)
     if(!this.running && !(input.throttle||input.brake||c.rocketSpool||c.rocketBurn||c.parts?.disabled)){
       c.suspension.step(stepSize,c)
       return false

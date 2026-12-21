@@ -283,6 +283,7 @@ export class PhoneWheel {
     Object.assign(input, { steer: phone.steer, throttle: phone.throttle, brake: phone.brake,
       handbrake: phone.handbrake, analogSteer: true, directWheel: false, steerResponse: phoneResponse })
     if (phone.horn) input.horn = true
+    if (phone.cruise) input.cruise = true
     return phone.lookBehind
   }
 

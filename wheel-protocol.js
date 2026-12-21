@@ -178,7 +178,7 @@ export class PhoneInput {
     }
     this.packet = { a: dt <= 0 && this.packet ? this.packet.a : a,
       s: s === 1 || s === -1 ? s : 0, g: pressed(packet.g), b: pressed(packet.b),
-      h: pressed(packet.h), l: pressed(packet.l), o: pressed(packet.o) }
+      h: pressed(packet.h), l: pressed(packet.l), o: pressed(packet.o), u: pressed(packet.u) }
     this.arrived = now
     this.expires = now + silence - age
     return true
@@ -206,6 +206,7 @@ export class PhoneInput {
       steer: p.s || (Math.abs(p.a) <= dead ? 0 : wheelSteer(this.angle(now), lock, dead)),
       throttle: p.g, brake: p.b, handbrake: p.h, lookBehind: p.l === 1,
       ...(p.o === 1 ? { horn: true } : {}),
+      ...(p.u === 1 ? { cruise: true } : {}),
     }
   }
 }

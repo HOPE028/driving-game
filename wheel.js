@@ -224,7 +224,7 @@ function receive(packet) {
   paint = packet.paint
   if (packet.track !== track.id) {
     track = layoutFor(packet.track)
-    el('face').querySelector('.wheelHorn').hidden = track.id !== 'city' && track.id !== 'gotham'
+    el('face').querySelector('.cityPedals').hidden = track.id !== 'city' && track.id !== 'gotham'
     Object.assign(car, target)
   }
   if (Math.hypot(target.x - car.x, target.z - car.z) > 40 || car.spec !== spec) Object.assign(car, target)
@@ -539,6 +539,7 @@ function send(urgent = false) {
     type: urgent ? 'edge' : 'state', n: serial++, t: now, at: keys ? now : captured, a: Math.round(angle() * 10) / 10,
     s: down('left') - down('right'), g: +down('g'), b: +down('b'), h: +down('h'), l: +rear,
     ...(down('horn') ? { o: 1 } : {}),
+    ...(down('cruise') ? { u: 1 } : {}),
   })
 }
 // Some sensors only fire when the driver moves.
@@ -662,7 +663,7 @@ el('wheel').addEventListener('pointermove', event => {
     // It has to get well inside, so resting near the edge never swaps them.
     const under = document.elementFromPoint(event.clientX, event.clientY)?.closest(pedals)
     const from = touch.node.parentNode
-    const canSlide = touch.node.dataset.hold !== 'horn' && (!keys || from.classList.contains('steerKeys'))
+    const canSlide = !from.classList.contains('cityPedals') && (!keys || from.classList.contains('steerKeys'))
     if (canSlide && under && under !== touch.node && under.parentNode === from && within(under, event.clientX, event.clientY)) {
       press(touch, under)
     }
