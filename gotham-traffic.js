@@ -279,7 +279,11 @@ function yieldSpeed(car,other,time,x,z){
     const near=(u+t*du)**2+(v+t*dv)**2
     u=b[i]-a[i];v=b[i+1]-a[i+1]
     if(near>30||Math.abs(a[i+2]-b[i+2])>2.9)continue
-    const aligned=(dx*rx+dz*rz)/Math.max(.001,Math.hypot(dx,dz)*Math.hypot(rx,rz))
+    // At a standstill the forecast has no direction. Use the cars'
+    // headings on the same motorway so parallel lanes can restart.
+    const span=Math.hypot(dx,dz)*Math.hypot(rx,rz)
+    const aligned=span<.001&&car.road===other.road&&car.road.kind==='highway'?
+      Math.cos(car.yaw-other.yaw):(dx*rx+dz*rz)/Math.max(.001,span)
     if(Math.abs(aligned)>.85&&near>7.8)continue
     const turning=!!car.signal
     if(aligned>.66){

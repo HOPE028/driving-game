@@ -120,3 +120,37 @@ test('both transfer lanes clear the gore and lead to the corresponding freeway l
   }
   assert.equal(count,60)
 })
+
+test('stopped drivers can restart side by side before the highway narrows',()=>{
+  for(const road of county.network.highways)for(const [lo,hi] of road.narrows){
+    for(const direction of [-1,1]){
+      const sim=traffic(county.spawn,'quiet')
+      sim.cars.length=2
+      sim.random=()=>1
+      const [through,merge]=sim.cars
+      const s=(direction>0?lo:hi)-435*direction
+      for(const car of sim.cars){
+        const side=direction*(car===merge?10.6:6.4)
+        Object.assign(car,{road,s,direction,side,speed:0,goal:0,cruise:25})
+        car.path=sim.plan(car)
+      }
+      // Both cars are stopped at the start of the lane change. Put them
+      // on the surveyed road before the first traffic decision.
+      const {path}=merge
+      assert.equal(path.road,road)
+      through.s=merge.s=path.start
+      const player=road.sample(path.start-190*direction)
+      sim.refresh=sim.check=Infinity
+      sim.step(0,player)
+      sim.check=-1
+      for(let i=0;i<20*120;i++){
+        sim.step(1/120,player)
+        assert.ok(!contactOverlap(through,merge))
+      }
+      for(const car of sim.cars){
+        assert.ok((car.s-path.end)*direction>0,'the merge must clear')
+        assert.equal(car.side,6.4*direction)
+      }
+    }
+  }
+})
