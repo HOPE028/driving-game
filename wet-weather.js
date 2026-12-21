@@ -61,6 +61,7 @@ function shaderFor(uniforms) {
         return core*.63+spill*.37;
       }
     ` + shader.fragmentShader.replace('#include <opaque_fragment>', `
+      // road lighting
       vec3 eye = normalize(cameraPosition-roadPosition);
       vec3 up = normalize(cross(dFdx(roadPosition),dFdy(roadPosition)));
       float grazing = clamp(1.0-abs(dot(eye,up)),0.0,1.0);
@@ -98,10 +99,10 @@ function shaderFor(uniforms) {
         vec3 reflected = textureLod(reflection, reflectedUV, 2.75-2.6*pool).rgb;
         // Fade the local mirror back to overcast sky beyond a crest.
         float offsetY = abs(dot(mirrorPlane, vec4(roadPosition,1.)));
-        reflected = mix(reflected, vec3(.45,.51,.58), smoothstep(.3,3.,offsetY));
+        reflected = mix(reflected, night?vec3(.019,.038,.077):vec3(.45,.51,.58), smoothstep(.3,3.,offsetY));
         float fresnel = .025+.975*pow(grazing,5.0);
         float strength = (.04+fresnel*.55) * (.52+.47*pool) + .16*pool;
-        vec3 tar = outgoingLight * vec3(.31,.36,.41) * (1.0-.44*pool);
+        vec3 tar = outgoingLight * (night?vec3(.69,.73,.78):vec3(.31,.36,.41)) * (1.0-.44*pool);
         outgoingLight = mix(tar,reflected,strength);
         #ifdef DETAILED_PUDDLES
           outgoingLight+=swell*vec3(.033,.059,.086);
@@ -118,7 +119,7 @@ function shaderFor(uniforms) {
           glow *= lampStreak.z*(.42+.58*pool)*(.38+waterSample.b);
           outgoingLight += vec3(.96,.014,.005)*glow;
         }
-      } else {
+      } else if(!night) {
         // A broad glint at grazing angles on dry, rough aggregate.
         float sky = pow(grazing,4.0);
         float sunlight = pow(max(0.0,dot(eye,vec3(.806,0.0,.591))),6.0);
@@ -248,8 +249,9 @@ export function bindWeather(scene,meshes,surface,detailed=false) {
     grass:0xb9c8c0, grit:0xb3bfc9, trees:0xa9bfce, props:0xc3d0de,
     signs:0xd2dbe5, metal:0xc3d0dd, fence:0xc7d5e4, paint:0xc6d3df,
   };
-  function setWet(wet) {
+  function setWet(wet,night=false) {
     uniforms.rain.value=!!wet;
+    reflected.background.setHex(night?0x26374e:0xb3bec8);
     previousUpdate=-Infinity;
     for(const [key,color] of Object.entries(wetTints)) {
       if(meshes[key])meshes[key].material.color.setHex(wet ? color : 0xffffff);

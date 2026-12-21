@@ -55,6 +55,7 @@ export class CityProps{
       if(!ranges)this.ranges.set(b,ranges=[])
       ranges.push({id,first:starts[i],end:b.pos.length/3})
     })
+    return obj
   }
   tag(){
     for(const [batch,ranges] of this.ranges){

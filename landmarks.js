@@ -306,6 +306,7 @@ export function landmarks(b, {
   }
 
   function floodlight(p) {
+    b.lamps.push({position:point(p,0,22,.35)})
     box(p,0,11.3,0,.24,22.6,.24,steel)
     box(p,0,22,0,5.2,2.51,.41,ink)
     box(p,0,20.6,0,5.57,.28,1.16,silver)

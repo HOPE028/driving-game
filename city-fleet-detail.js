@@ -5,6 +5,7 @@ import * as T from './vendor/three.core.min.js'
 import {replacePrefix} from './buffer-updates.js'
 import {shell} from './vehicle-shell.js'
 import {turnWheels} from './city-wheels.js'
+import {lampGlow} from './headlights.js'
 
 function exterior(node){
   const {geometry,material,matrixWorld}=node
@@ -38,14 +39,15 @@ export function lightState(buffer,i,car,flash){
 
 const lights=`
   attribute vec3 lightState;
+  uniform float runningLights;
   vec3 lensColor(float x){
     bool indicator=x<0.?lightState.x>.5:lightState.y>.5;
     if(indicator&&abs(x)>.44)return vec3(3.,.84,.015);
-    return mix(vec3(.30,.006,.009),vec3(2.,.056,.03),lightState.z);
+    return mix(vec3(.30+.56*runningLights,.006,.009),vec3(2.,.056,.03),lightState.z);
   }
 `
 
-export function brakeLens(node,states){
+export function brakeLens(node,states,running){
   const {geometry,matrixWorld}=node
   const p=geometry.attributes.position,point=new T.Vector3()
   const across=new T.BufferAttribute(new Float32Array(p.count),1)
@@ -56,13 +58,14 @@ export function brakeLens(node,states){
   // on the other side remain lit while the indicator is flashing.
   const material=new T.MeshBasicMaterial({name:node.material.name,side:T.DoubleSide})
   material.onBeforeCompile=shader=>{
+    shader.uniforms.runningLights=running
     shader.vertexShader=lights+'attribute float across;\n'+shader.vertexShader.replace(
       '#include <color_vertex>','#include <color_vertex>\nvColor.rgb=lensColor(across);')
   }
   return material
 }
 
-export function distantFleet(root,scene,spec,capacity){
+export function distantFleet(root,scene,spec,capacity,running){
   const parts=[]
   scene.traverse(node=>{
     if(node.isMesh&&node.material.name!=='LampCover')parts.push(exterior(node))
@@ -80,6 +83,7 @@ export function distantFleet(root,scene,spec,capacity){
   const material=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
   material.onBeforeCompile=shader=>{
     turnWheels(shader)
+    shader.uniforms.runningLights=running
     shader.vertexShader=lights+'attribute float finish;\n'+shader.vertexShader.replace(
       '#include <color_vertex>',`
         #include <color_vertex>
@@ -92,6 +96,8 @@ export function distantFleet(root,scene,spec,capacity){
   mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
   mesh.frustumCulled=false
   mesh.visible=false
+  const glow=lampGlow(spec,{mesh,states,local:new T.Matrix4()})
+  mesh.add(glow)
   root.add(mesh)
   let count=0
   return {
@@ -102,9 +108,11 @@ export function distantFleet(root,scene,spec,capacity){
       poses.setXYZW(count,Math.cos(spin),Math.sin(spin),Math.cos(car.steering),Math.sin(car.steering))
       count++
     },
-    finish(){
+    finish(night){
       mesh.count=count
       mesh.visible=count>0
+      glow.visible=!!night&&count>0
+      glow.geometry.instanceCount=count
       if(count){
         replacePrefix(states,count)
         replacePrefix(poses,count)

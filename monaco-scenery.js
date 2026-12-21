@@ -106,6 +106,7 @@ function streets(b,{point,block,panel,boards,crowd,randomSequence}){
         block(b,p,x-side,7.2,0,2.15,.11,.11,steel)
         block(b,p,x-side*2.18,7.21,0,1,.22,.53,navy)
         block(b,p,x-side*2.18,7.08,0,.91,.065,.48,0xffeab1)
+        b.lamps.push({position:point(p,x-side*2.18,7.03)})
       }
     }
     if(t){

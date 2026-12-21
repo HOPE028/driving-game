@@ -11,6 +11,38 @@ function facadeShader(shader){
   `)
 }
 
+// Work in the atlas's unwrapped addresses so occupancy varies from one
+// storey to the next. Keep the painted blinds and shadows inside the glass.
+const windows=`
+  if(cell.y>=1.){
+    bool apartment=cell.y>=2.;
+    bool loggia=cell.y==2.;
+    vec2 room=vMapUv*(apartment?4.:2.);
+    vec2 local=fract(room);
+    vec2 pixel=max(.5*fwidth(room),vec2(.012));
+    vec2 lo=apartment?(loggia?vec2(.05,.40):vec2(.31,.18)):vec2(.09,.038);
+    vec2 hi=apartment?(loggia?vec2(.95,.94):vec2(.69,.82)):vec2(.91,.73);
+    bool arch=!apartment&&cell.x==2.;
+    if(arch){lo=vec2(.2,.08);hi=vec2(.8,.57);}
+    vec2 edge=smoothstep(-pixel,pixel,min(local-lo,hi-local));
+    float pane=edge.x*edge.y;
+    if(arch&&local.y>.57) pane=1.-smoothstep(.29,.31,length(local-vec2(.5,.57)));
+    float seed=fract(sin(dot(floor(room),vec2(1.715,2.77))+floor(vColor.r*173.+.5))*298.51);
+    float level=apartment?smoothstep(.42,.94,seed):.96;
+    vec3 tint=mix(vec3(1.,.53,.21),vec3(1.,.81,.57),fract(3.7*seed));
+    vec3 ink=diffuseColor.rgb/max(.1,vColor.r);
+    if(!apartment&&cell.x==3.){
+      // Clock and gilded lettering.
+      outgoingLight+=ink*vec3(.8,.57,.31);
+    }else if(!apartment&&cell.x<2.&&local.y>.78){
+      outgoingLight+=ink*vec3(.91,.71,.53);
+    }else{
+      float light=.074+.73*dot(ink,vec3(.26,.57,.17));
+      outgoingLight+=tint*level*light*pane;
+    }
+  }
+`
+
 function tile(id,u=1,v=1,x=0,y=0){
   const a=(id%4)*32+x, b=(3-(id>>2))*32+y
   return [a,b,a+u,b+v]
@@ -220,6 +252,7 @@ export function createCity(b,{point,block,randomSequence,crowd,gardens,createArc
   b.city=new Batch('Monte Carlo façades',facades(randomSequence(349),ultra),{
     alphaTest:.38,onBeforeCompile:facadeShader
   })
+  b.city.mat.userData.nightEmission=windows
   const details=ultra?createArchitecture(b,{tile,randomSequence,gardens,crowd}):null
 
   // Local u runs right when facing the building. Depth increases away from

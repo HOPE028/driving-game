@@ -1,15 +1,20 @@
-#crashSwitch{
-  position:absolute;top:calc(var(--gutter) + 58px);right:var(--side);gap:9px;
+.driveOptions{
+  position:absolute;top:calc(var(--gutter) + 58px);right:var(--side);
+  display:flex;gap:8px
+}
+.driveOptions button{
+  --accent:#ffc460;--active:#291d10dc;gap:9px;
   background:#1019299c;border:1px solid #ffffff45;border-radius:5px;
   padding:8px 12px;font-size:14px;font-weight:600;white-space:nowrap
 }
-#crashSwitch svg{color:#ffc460}
-#crashSwitch:hover{background:#111927df}
-#crashSwitch i{background:#ffffff3b;width:30px;border-radius:14px;padding:3px}
-#crashSwitch i::before{content:"";display:block;width:12px;height:12px;border-radius:50%;background:white}
-#crashSwitch[aria-checked=true]{border-color:#ffc460b0;background:#291d10dc}
-#crashSwitch[aria-checked=true] i{background:#ffc460}
-#crashSwitch[aria-checked=true] i::before{background:#1b1308;transform:translateX(12px)}
+#nightSwitch{--accent:#adcaff;--active:#142850e6}
+.driveOptions svg{color:var(--accent)}
+.driveOptions button:hover{background:#111927df}
+.driveOptions i{background:#ffffff3b;width:30px;border-radius:14px;padding:3px}
+.driveOptions i::before{content:"";display:block;width:12px;height:12px;border-radius:50%;background:white}
+.driveOptions [aria-checked=true]{border-color:var(--accent);background:var(--active)}
+.driveOptions [aria-checked=true] i{background:var(--accent)}
+.driveOptions [aria-checked=true] i::before{background:#101929;transform:translateX(12px)}
 #crashHud{
   position:absolute;right:var(--edge);top:calc(var(--base) + 54px);
   --good:#75f4d0;--warn:#ffcb6c;--bad:#ff7279;
@@ -61,7 +66,8 @@
   .condition{gap:9px;padding:7px 0}
   #crashStatus{padding:6px 0}
   #crashHud button{min-height:29px;padding:3px}
-  #crashSwitch{top:calc(var(--gutter) + 48px);font-size:12px;min-height:32px;padding:4px 8px}
+  .driveOptions{top:calc(var(--gutter) + 48px)}
+  .driveOptions button{font-size:12px;min-height:32px;padding:4px 8px}
   #crashStatus strong{font-size:14px}
   #impactPad{margin-top:6px;padding-top:6px}
   #impactPad div{margin-top:4px}
@@ -75,10 +81,24 @@
   #partRows{gap:3px}
   #partRows>div{gap:1px}
   .condition{gap:6px;padding:6px 0}
-  #crashSwitch{gap:6px;top:calc(var(--gutter) + 40px)}
+  .driveOptions{top:calc(var(--gutter) + 40px)}
+  .driveOptions button{gap:6px}
 }
 @media(max-aspect-ratio:11/10){
-  #crashSwitch{top:26%;font-size:12px}
+  .driveOptions{top:max(30%,238px);left:var(--side);justify-content:center}
+  .driveOptions button{font-size:12px}
+}
+@media(max-width:390px){
+  .driveOptions svg{display:none}
+}
+@supports(top:anchor(bottom)){
+  header{anchor-name:--garage-header}
+  .driveOptions{top:calc(anchor(--garage-header bottom) + 10px)}
+  @media(max-aspect-ratio:11/10){
+    #details{anchor-name:--garage-details}
+    #details .stats{anchor-name:--garage-stats}
+    .driveOptions{top:calc(max(anchor(--garage-details bottom),anchor(--garage-stats bottom)) + 10px)}
+  }
 }
 @media(max-height:360px){
   #partRows i,#partRows>div::after{display:none}

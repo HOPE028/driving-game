@@ -44,6 +44,7 @@ export const allowed = new Set([
     'ai-drivers','ai-race','ai-view','rival-detail','cameras','eifel-scenery','eifel','garage-stats',
     'city-layout','city-traffic','city-tour','city-world','city-vehicles','city-fleet-detail','vehicle-shell','city-scenery','city-art','city-roads','city-hud',
     'city-routes','city-route-art','city-wheels','impact-physics','city-props','fixture-motion','city-debris',
+    'night-lighting','headlights','street-lights',
     'monaco','monaco-scenery','monaco-city','monaco-crowd','monaco-harbour','monaco-audio',
     'max-common','max-textures','max-maps','max-plants','max-leaves','max-surfaces','max-structures','max-landscape',
     'max-paddock','max-circuits','max-eifel','max-stages','max-kirisame','max-life','max-verges',

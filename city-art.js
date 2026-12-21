@@ -23,7 +23,40 @@ export function routeSign(node,axis){
 }
 
 function facadeShader(shader){
-  shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
+  // Match the pane margins and balcony heights painted below. Hash the
+  // full (unwrapped) window address and the facade tint so neighbouring
+  // buildings and stacked repetitions have different occupied rooms.
+  shader.fragmentShader=`
+    vec3 facadeLight(vec2 uv,vec3 tint,float tone){
+      vec2 block=floor(uv/32.);
+      float id=block.x+4.*(3.-block.y);
+      vec2 pitch=uv*4.;
+      vec2 pixel=max(vec2(.012),fwidth(pitch)*.5);
+      if(id>=8.){
+        // Tenants, blade signs, rooftop posters and street names.
+        if(id<12.)return tint*vec3(.82,.68,.56);
+        if(id<15.)return tint*1.13;
+        return tint*(fract(uv.y)<.5?.89:.42);
+      }
+      if(id==7.)return vec3(0.); // paving
+      bool glass=id>=3.&&id<=5.;
+      bool balcony=id==0.||id==6.;
+      vec2 local=fract(pitch);
+      local.y=1.-local.y;
+      vec2 lo=vec2(glass?.035:balcony?.079:.155,glass?.04:.14);
+      vec2 hi=vec2(1.-lo.x,glass?(id==3.?.72:.94):balcony?.55:.71);
+      vec2 inside=smoothstep(-pixel,pixel,min(local-lo,hi-local));
+      float pane=inside.x*inside.y;
+      vec3 seed=fract(vec3(floor(pitch),floor(tone*173.))*.1031);
+      seed+=dot(seed,seed.yzx+33.33);
+      float random=fract((seed.x+seed.y)*seed.z);
+      float light=smoothstep(.49,.87,random);
+      vec3 lamp=mix(vec3(1.,.57,.24),vec3(.57,.78,1.),step(.83,random));
+      // Retain the atlas's shutters, silhouettes and dark window frames.
+      float value=dot(tint,vec3(.29,.55,.16))/max(tone,.01);
+      return lamp*value*pane*light*(glass?.76:1.15);
+    }
+  `+shader.fragmentShader.replace('#include <map_fragment>',`
     vec2 cell=floor(vMapUv/32.);
     vec2 texel=(cell+.003+fract(vMapUv)*.994)*.25;
     diffuseColor*=textureGrad(map,texel,dFdx(vMapUv)*.2485,dFdy(vMapUv)*.2485);
@@ -302,5 +335,7 @@ export function cityAtlas(max){
     rect(21,463,86,25,'#3c2b34')
     rect(21,464,86,7,'#a79996')
   })
-  return new Batch('City · facades and shop fronts',texture(c,max?8:4),{onBeforeCompile:facadeShader})
+  const batch=new Batch('City · facades and shop fronts',texture(c,max?8:4),{onBeforeCompile:facadeShader})
+  batch.mat.userData.nightEmission='outgoingLight+=facadeLight(vMapUv,diffuseColor.rgb,vColor.r);'
+  return batch
 }

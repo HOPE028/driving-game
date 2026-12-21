@@ -45,7 +45,7 @@ for(const id of trafficModels){
     const prepare=trafficView(root,[{spec,scene}],traffic)
     prepare(camera,traffic,.5,'quality',false)
     const rolling=new Set(),calipers=new Set(),v=new Vector3(),mat=new Matrix4()
-    let count=0,pose
+    let count=0,pose,front,running
     assert.equal(root.children.length,scene.children.length+1)
     for(const mesh of root.children){
       const {geometry,material}=mesh
@@ -62,8 +62,11 @@ for(const id of trafficModels){
       mat.multiply(source.matrixWorld.clone().invert())
       near(mat.elements[5],-1)
       near(mat.elements[13],3.003+2*spec.cgHeight)
-      const shader={vertexShader:ShaderLib.physical.vertexShader}
+      const shader={...ShaderLib.physical,uniforms:{}}
       material.onBeforeCompile(shader)
+      if(material.name==='Headlight'||id==='countach'&&material.name==='Source5')front=()=>material.emissiveIntensity
+      if(shader.uniforms.lampLevel)front=()=>shader.uniforms.lampLevel.value
+      if(shader.uniforms.runningLights)running=shader.uniforms.runningLights
       assert.equal(shader.vertexShader.includes('wheelBasis'),!!wheelHub)
       if(!wheelHub)continue
       count++
@@ -96,6 +99,16 @@ for(const id of trafficModels){
     assert.equal(count,expected)
     assert.equal(rolling.size,4)
     assert.deepEqual(calipers,rolling)
+    const low=front(),glow=root.getObjectByName('Lamp glow')
+    assert.equal(glow.visible,false)
+    assert.equal(glow.geometry.attributes.trafficPose,glow.parent.instanceMatrix)
+    prepare(camera,traffic,.5,'quality',false,true)
+    assert.ok(glow.visible&&glow.geometry.instanceCount===2)
+    assert.ok(front()>low&&running.value===1)
+    prepare(camera,traffic,.5,'quality',false,false)
+    assert.equal(glow.visible,false)
+    assert.equal(front(),low)
+    assert.equal(running.value,0)
     near(pose.getX(0),0);near(pose.getY(0),-1)
     near(pose.getZ(0),Math.cos(.2));near(pose.getW(0),Math.sin(.2))
     // A different camera pass can cull the first car. Slot 0 must now
@@ -108,8 +121,10 @@ for(const id of trafficModels){
     // A distant car should use one combined exterior plus its shadow.
     flipped.signal=1
     flipped.braking=true
-    prepare(camera,traffic,.5,'quality',false)
+    prepare(camera,traffic,.5,'quality',false,true)
     const lens=root.children.find(m=>m.geometry.attributes.lightState)
+    assert.equal(glow.geometry.instanceCount,1)
+    assert.equal(glow.geometry.attributes.lightState,lens.geometry.attributes.lightState)
     assert.deepEqual([...lens.geometry.attributes.lightState.array.slice(0,3)],[1,0,1])
     flipped.z=flipped.prevZ=-135
     prepare(camera,traffic,.5,'quality',false)
@@ -123,8 +138,13 @@ for(const id of trafficModels){
     assert.deepEqual(new Set(finish.array),new Set([0,1,2]))
     const source=scene.children.reduce((n,o)=>n+o.geometry.index.count,0)
     assert.ok(distant.geometry.index.count<source*.5)
-    const shader={vertexShader:ShaderLib.lambert.vertexShader}
+    const shader={...ShaderLib.lambert,uniforms:{}}
     distant.material.onBeforeCompile(shader)
+    assert.equal(shader.uniforms.runningLights,running)
+    const farGlow=distant.getObjectByName('Lamp glow')
+    assert.equal(farGlow.visible,false)
+    assert.equal(farGlow.geometry.attributes.trafficPose,distant.instanceMatrix)
+    assert.equal(farGlow.geometry.attributes.lightState,lightState)
     assert.match(shader.vertexShader,/wheelBasis/)
     assert.match(shader.vertexShader,/lensColor\(position.x\)/)
     traffic.time=.32
@@ -132,7 +152,11 @@ for(const id of trafficModels){
     prepare(camera,traffic,.5,'quality',false)
     assert.deepEqual([...lightState.array.slice(0,3)],[0,0,1])
     traffic.time=.76
-    prepare(camera,traffic,.5,'quality',false)
+    prepare(camera,traffic,.5,'quality',false,true)
     assert.deepEqual([...lightState.array.slice(0,3)],[1,1,1])
+    assert.ok(!glow.visible&&farGlow.visible&&farGlow.geometry.instanceCount===1)
+    flipped.x=flipped.prevX=1000
+    prepare(camera,traffic,.5,'quality',false,true)
+    assert.ok(!glow.visible&&!farGlow.visible&&farGlow.geometry.instanceCount===0)
   })
 }

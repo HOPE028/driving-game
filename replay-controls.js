@@ -8,7 +8,7 @@ const el=id=>document.getElementById(id)
 export function replayControls(exit){
   const laps=el('replayLap'),angle=el('replayCamera'),rate=el('replayRate')
   const seek=el('replaySeek'),play=el('replayPlay')
-  let game,clips,replay,ghostVisible,redraw
+  let game,clips,replay,ghostVisible,redraw,lighting
 
   function select(){
     redraw=true
@@ -55,9 +55,10 @@ export function replayControls(exit){
     },
     pause(){replay.playing=false;redraw=true},
     get needsFrame(){return redraw||replay.playing},
-    open(driving,recordings){
+    open(driving,recordings,options={}){
       game=driving;clips=recordings
-      const {world,view,ghost,shadow}=game
+      lighting=options
+      const {world,view,ghost}=game
       const {wet}=clips[0]
       ghostVisible=ghost.group.visible
       ghost.group.visible=false
@@ -68,8 +69,7 @@ export function replayControls(exit){
       if(game.car.parts)view.showDamage(null)
       view.driving(true);view.cockpit(false)
       view.exhaust?.update(game.fire,game.car,true)
-      world.track.setWet(wet);world.weather.set(wet)
-      shadow.material.opacity=wet?.54:.76
+      game.setLighting(wet,lighting,true)
       el('replayCar').textContent=game.car.spec.name
       laps.replaceChildren()
       for(const [i,clip] of clips.entries()){
@@ -103,11 +103,10 @@ export function replayControls(exit){
       }
     },
     close(){
-      const {world,view,ghost,shadow,cockpit,pose:{car,ride}}=game
+      const {world,view,ghost,cockpit,pose:{car,ride}}=game
       world.tires.visible(true)
       ghost.group.visible=ghostVisible
-      world.track.setWet(!!car.wetness);world.weather.set(!!car.wetness)
-      shadow.material.opacity=car.wetness?.54:.76
+      game.setLighting(!!car.wetness,lighting,true)
       if(game.car.parts)view.showDamage(game.car.parts)
       view.cockpit(cockpit)
       view.exhaust?.update(game.fire,car,cockpit)

@@ -9,7 +9,10 @@ function cloudTexture(){
   let seed=457
   for(let i=0;i<pixels.data.length;i+=4){
     seed=Math.imul(seed,16807)>>>0
-    pixels.data[i]=seed>>24&255;pixels.data[i+3]=255
+    // The red channel drives the clouds. Use two more bytes for the
+    // sub-cell positions of stars without allocating another texture.
+    pixels.data[i]=seed>>>24;pixels.data[i+1]=seed>>16&255
+    pixels.data[i+2]=seed>>8&255;pixels.data[i+3]=255
   }
   ctx.putImageData(pixels,0,0)
   const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.magFilter=T.LinearFilter
@@ -119,6 +122,9 @@ export function sunDirection(trackId) {
   return new T.Vector3(-.75,elevation,-.55).normalize()
 }
 
+// The harbour uses the same direction for the moon's reflection.
+export const moonDirection=new T.Vector3(-.24,.275,-1).normalize()
+
 export function atmosphere(scene,trackId='tsukuba',photograph=null) {
   const light=conditions[trackId]??conditions.tsukuba
   const skyPhoto=photograph?.userData??{}
@@ -128,7 +134,8 @@ export function atmosphere(scene,trackId='tsukuba',photograph=null) {
     valley:{value:trackId==='eifel'||trackId==='drift'||trackId==='mesa'||trackId==='kelo'},
     maxY:{value:maxY},horizon:{value:new T.Color(light.horizon)},
     zenith:{value:new T.Color(light.zenith)},rays:{value:new T.Color(light.rays)},
-    sunDir:{value:sunDirection(trackId)},
+    sunDir:{value:sunDirection(trackId)},moonDir:{value:moonDirection},
+    night:{value:false},haze:{value:new T.Color()},
     cover:{value:light.cover}, photograph:{value:photograph},skyTime:{value:0},
     skyTone:{value:new T.Vector3(...(skyPhoto?.balance??[.93,1.11,1.24]))},
     skyFloor:{value:skyPhoto?.floor??.048},sunHeight:{value:skyPhoto?.sunHeight??0}
@@ -146,12 +153,12 @@ export function atmosphere(scene,trackId='tsukuba',photograph=null) {
     uniform sampler2D noisemap, ridges;
     #ifdef PHOTOGRAPHIC_SKY
       uniform sampler2D photograph;
-      uniform float skyTime,skyFloor,sunHeight;
+      uniform float skyFloor,sunHeight;
       uniform vec3 skyTone;
     #endif
-    uniform float wet,maxY,cover;
-    uniform bool valley;
-    uniform vec3 zenith,horizon,rays,sunDir;
+    uniform float wet,maxY,cover,skyTime;
+    uniform bool valley,night;
+    uniform vec3 zenith,horizon,rays,sunDir,moonDir,haze;
     float n(vec2 uv){return texture2D(noisemap,uv/256.).r;}
     float fbm(vec2 p){
       mat2 rot=mat2(1.62,1.21,-1.21,1.62);
@@ -161,11 +168,36 @@ export function atmosphere(scene,trackId='tsukuba',photograph=null) {
       p=rot*p; a+=.072*n(p);
       p=rot*p; return a+.038*n(p);
     }
-    void main(){
-      vec3 d=normalize(dir);
-      float t=max(0.,d.y);
-      float sun=max(0.,dot(d,sunDir));
-      vec3 lo=mix(horizon,vec3(.46,.535,.61),wet);
+    vec3 nightSky(vec3 d,float t){
+      vec3 col=mix(vec3(.0015,.003,.014),haze,exp(-5.8*t));
+      vec2 wind=vec2(.007,.003)*skyTime;
+      float cloud=fbm(d.xz*vec2(3.,6.)/(t+.10)+wind);
+      float veil=smoothstep(.01,.17,t);
+      float edge=smoothstep(.46,.69,cloud);
+      if(wet>.5){
+        vec3 storm=mix(vec3(.003,.007,.016),haze,smoothstep(.25,.85,cloud));
+        return mix(haze,storm,veil);
+      }
+      // Stereographic coordinates keep the field fixed in the sky with
+      // no seam at north or pole overhead. Filter to the camera's pixels.
+      vec2 p=d.xz*116./(1.+t);
+      vec3 seed=texelFetch(noisemap,ivec2(floor(p))&ivec2(255),0).rgb;
+      float size=clamp(length(dFdx(p))*.9,.058,.20);
+      float point=length(fract(p)-(.2+.6*seed.gb))/size;
+      float star=smoothstep(.947,1.,seed.r)*exp(-3.*point*point);
+      float r=distance(d,moonDir);
+      vec3 glow=vec3(.52,.73,1.)*(.074*exp(-12.*r)+.17*exp(-52.*r));
+      col+=glow+vec3(.56,.76,1.)*star*.73*veil;
+      if(r<.019){
+        vec2 uv=(d.xy-moonDir.xy)*1.6+.5;
+        float maria=textureLod(noisemap,uv,0.).r+.42*textureLod(noisemap,uv*3.,0.).r;
+        vec3 disc=vec3(.83,.91,1.)*(.63+.55*smoothstep(.26,.95,maria));
+        col=mix(col,disc,1.-smoothstep(.015,.017,r));
+      }
+      vec3 vapour=mix(vec3(.026,.041,.082),vec3(.005,.011,.03),edge)+glow*.61;
+      return mix(col,vapour,.88*veil*edge);
+    }
+    vec3 daySky(vec3 d,float t,float sun,vec3 lo){
       #ifdef PHOTOGRAPHIC_SKY
       // Rotate the panorama to the actual shadow direction. Hide the
       // original terrain below the haze and retain the local ridgelines.
@@ -217,12 +249,28 @@ export function atmosphere(scene,trackId='tsukuba',photograph=null) {
       col=mix(col,white,clouds*smoothstep(.02,.18,t));
       float glare=.39*pow(sun,8.)+.74*pow(sun,96.)+1.45*pow(sun,1200.);
       col+=(rays*glare+vec3(3.)*smoothstep(.99990,.99995,sun))*(1.-.61*clouds)*(1.-wet);
+      #endif
+      return col;
+    }
+    void main(){
+      vec3 d=normalize(dir);
+      float t=max(0.,d.y);
+      float sun=max(0.,dot(d,sunDir));
+      vec3 lo=night?haze:mix(horizon,vec3(.46,.535,.61),wet);
+      vec3 col=night?nightSky(d,t):daySky(d,t,sun,lo);
+      #ifndef PHOTOGRAPHIC_SKY
       if(d.y<maxY){
         vec2 uv=vec2(atan(d.x,-d.z)*.15915494+.5,t/maxY);
         vec4 ridge=texture2D(ridges,uv);
         // Outside the silhouette the atlas is transparent black.
-        vec3 terrain=mix(ridge.rgb/max(ridge.a,.001),lo,.10+.13*sun+.47*wet);
-        terrain+=rays*.16*pow(sun,12.)*(1.-wet);
+        vec3 terrain=ridge.rgb/max(ridge.a,.001);
+        if(night){
+          float relief=dot(terrain,vec3(.27,.58,.15));
+          terrain=lo*(.13+.77*relief+.28*wet);
+        }else{
+          terrain=mix(terrain,lo,.10+.13*sun+.47*wet);
+          terrain+=rays*.16*pow(sun,12.)*(1.-wet);
+        }
         col=mix(col,terrain,ridge.a);
       }
       // Blend the lowest ridge into the same haze as distant 3D trees.
@@ -249,7 +297,7 @@ export function atmosphere(scene,trackId='tsukuba',photograph=null) {
   }
   geo.setAttribute('position',new T.BufferAttribute(pos,3))
   const rain=new T.LineSegments(geo,new T.ShaderMaterial({
-    uniforms:{time:uniforms.skyTime,velocity:{value:new T.Vector2()}},
+    uniforms:{time:uniforms.skyTime,velocity:{value:new T.Vector2()},night:uniforms.night},
     defines:photograph?{RAIN_TRAILS:1}:{},transparent:true,depthWrite:false,
     vertexShader:`uniform float time;uniform vec2 velocity;varying float fade;void main(){
       vec3 p=position;
@@ -270,7 +318,9 @@ export function atmosphere(scene,trackId='tsukuba',photograph=null) {
         fade=.32*smoothstep(1.5,5.,distance(p,cameraPosition));
       #endif
       gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
-    }`,fragmentShader:`varying float fade;void main(){gl_FragColor=vec4(.78,.86,.93,fade);}`
+    }`,fragmentShader:`varying float fade;uniform bool night;void main(){
+      gl_FragColor=vec4(night?vec3(.42,.55,.72):vec3(.78,.86,.93),fade);
+    }`
   }))
   if(photograph){
     // Measure the lens itself, so the rain falls straight past a stationary
@@ -290,30 +340,38 @@ export function atmosphere(scene,trackId='tsukuba',photograph=null) {
     }
   }
   rain.frustumCulled=false;scene.add(rain)
+  let direct,fill,reflection
+  function illuminate(shade,restart=false){
+    const wet=uniforms.wet.value
+    sun.intensity=direct*(1-shade)
+    hemi.intensity=fill*(1-.38*shade)
+    scene.environmentIntensity=reflection*(1-.67*shade)
+    glints.set(wet||uniforms.night.value?0:1-shade,restart)
+    rain.visible=!!wet&&shade<.5
+  }
   return {
     scatter:glints.scatter,
-    set(wet){
-      uniforms.wet.value=+wet;rain.visible=wet
-      scene.fog=photograph
-        ?new T.FogExp2(wet?0x92a2b1:skyPhoto.fog??0x98b4c8,wet?.00218:skyPhoto.density??.00131)
-        :new T.FogExp2(wet?0xabbaca:light.horizon,wet?.0057:light.fog)
-      sun.color.setHex(wet?0xe7eef9:light.sun)
-      hemi.groundColor.setHex(wet?0x959eab:light.ambient)
-      scene.environmentIntensity=wet?.33:.48
-      hemi.intensity=wet?1.78:1.85;sun.intensity=wet?.62:2.04
-      glints.set(wet?0:1,true)
+    set(wet,night=false){
+      uniforms.wet.value=+wet;uniforms.night.value=night
+      const fog=photograph?(wet?0x92a2b1:skyPhoto.fog??0x98b4c8):(wet?0xabbaca:light.horizon)
+      const density=photograph?(wet?.00218:skyPhoto.density??.00131):(wet?.0057:light.fog)
+      scene.fog=new T.FogExp2(night?(wet?0x26374e:0x293957):fog,density*(night?1.2:1))
+      uniforms.haze.value.copy(scene.fog.color)
+      sun.position.copy(night?uniforms.moonDir.value:uniforms.sunDir.value)
+      sun.color.setHex(night?0xc4dcff:wet?0xe7eef9:light.sun)
+      hemi.color.setHex(night?0xadcaff:0xfffaff)
+      hemi.groundColor.setHex(night?0x696e92:wet?0x959eab:light.ambient)
+      direct=night?(wet?.12:.58):wet?.62:2.04
+      fill=night?.51:wet?1.78:1.85
+      reflection=night?(wet?.074:.092):wet?.33:.48
+      illuminate(0,true)
     },
     step(dt,s){
       uniforms.skyTime.value+=dt
       if(trackId==='monaco'){
         // Allow an instant for the eye to adapt at the two tunnel portals.
         const shade=T.MathUtils.smoothstep(Math.min(s-1505,1795-s),0,13)
-        const wet=uniforms.wet.value
-        sun.intensity=(wet?.62:2.04)*(1-shade)
-        glints.set(wet?0:1-shade)
-        hemi.intensity=(wet?1.78:1.85)*(1-.38*shade)
-        scene.environmentIntensity=(wet?.33:.48)*(1-.67*shade)
-        rain.visible=!!wet&&shade<.5
+        illuminate(shade)
       }
     },
     dispose(){
@@ -509,7 +567,8 @@ function plumeMesh(scene, plume) {
       for (let i=0; i<n; i++) {
         const p=plume.particles[i], j=i*12
         const age=p.age, progress=age/p.life, spark=p.kind==='spark', grain=p.kind==='grain'
-        const color=colors[p.kind], light=spark?1.4+.32*p.shade:1+p.shade*(grain ? .68 : .16)
+        const color=colors[p.kind], light=spark?1.4+.32*p.shade:
+          (scene.userData.night?.21:1)*(1+p.shade*(grain ? .68 : .16))
         data[j]=p.x;data[j+1]=p.baseY+p.y;data[j+2]=p.z
         data[j+4]=color.r*light;data[j+5]=color.g*light;data[j+6]=color.b*light
         if(grain||spark){

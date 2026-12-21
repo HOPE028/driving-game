@@ -1,0 +1,54 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {registerHooks} from 'node:module'
+import {Scene,Texture} from '../vendor/three.module.min.js'
+
+const hook=registerHooks({resolve(id,ctx,next){
+  if(id!=='three')return next(id,ctx)
+  return {url:new URL('../vendor/three.module.min.js',import.meta.url).href,shortCircuit:true}
+}})
+const {atmosphere}=await import('../effects.js')
+hook.deregister()
+
+// The only canvas upload is a tile of random pixels.
+globalThis.document={createElement:()=>({getContext:()=>({
+  createImageData:(w,h)=>({data:new Uint8ClampedArray(4*w*h)}),putImageData(){}
+})})}
+
+for(const photo of [null,new Texture()]){
+  test((photo?'Photographic':'Procedural')+' sky restores daylight after clear and rainy nights',()=>{
+    const scene=new Scene(),weather=atmosphere(scene,'monaco',photo)
+    const light=scene.children.find(child=>child.isDirectionalLight)
+    const hemi=scene.children.find(child=>child.isHemisphereLight)
+    const rain=scene.children.find(child=>child.isLineSegments)
+    const glints=scene.getObjectByName('Reflected sunlight')
+    const reflection=scene.getObjectByName('Sky').clone()
+    const {night,haze}=reflection.material.uniforms
+    const lighting=()=>[light.color.getHex(),light.intensity,...light.position.toArray(),
+      hemi.color.getHex(),hemi.groundColor.getHex(),hemi.intensity,scene.environmentIntensity,
+      scene.fog.color.getHex(),scene.fog.density,scene.userData.sunStrength,glints.visible,rain.visible]
+    for(const wet of [false,true]){
+      weather.set(wet)
+      const day=lighting(),ambient=scene.environmentIntensity
+      weather.set(wet,true)
+      const outside=lighting()
+      assert.equal(night.value,true)
+      assert.ok(haze.value.equals(scene.fog.color))
+      assert.ok(scene.environmentIntensity<ambient)
+      assert.equal(scene.userData.sunStrength,0)
+      assert.equal(glints.visible,false)
+      assert.equal(rain.visible,wet)
+      weather.step(.1,1600)
+      assert.equal(light.intensity,0)
+      assert.equal(rain.visible,false)
+      weather.step(.1,1820)
+      assert.deepEqual(lighting(),outside)
+      weather.set(wet)
+      assert.equal(night.value,false)
+      assert.deepEqual(lighting(),day)
+      assert.equal(glints.visible,!wet)
+    }
+    weather.dispose()
+    assert.equal(scene.children.length,0)
+  })
+}

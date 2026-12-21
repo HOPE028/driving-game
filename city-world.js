@@ -5,6 +5,7 @@ import {CityTour} from './city-tour.js'
 import {cityScenery} from './city-scenery.js'
 import {loadTrafficModels,trafficView} from './city-vehicles.js'
 import {cityHud} from './city-hud.js'
+import {mapLighting} from './night-lighting.js'
 
 function release(root){
   root.removeFromParent()
@@ -41,10 +42,11 @@ export async function loadCity(options={}){
     const prior=scene.onBeforeRender
     let prepare,blend=1,detail,economy
     scene.onBeforeRender=function(renderer,active,camera,...rest){
-      prepare?.(camera,tour.traffic,blend,detail,economy)
+      prepare?.(camera,tour.traffic,blend,detail,economy,scene.userData.night)
       prior.call(this,renderer,active,camera,...rest)
     }
     return {...city,spawn:options.spawn??city.spawn,tour,mapDetail:max?'max':'performance',sunDirection:sunDirection(id),
+      lighting:mapLighting(streets.meshes,[root]),
       shadowGround:streets.shadowGround,occluders:streets.occluders,reflected:streets.reflected,
       clipCamera:(car,eye)=>streets.props.clipCamera(car,eye),
       setWet:streets.setWet,economy:streets.economy,setRearLights:streets.setRearLights,

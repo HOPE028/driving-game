@@ -38,6 +38,8 @@ const {carplay}=await import('../carplay.js')
 const {Driving}=await import('../driving.js')
 const {rearView}=await import('../optics.js')
 const {AIView,remoteExterior}=await import('../ai-view.js')
+const {headlampPosition}=await import('../headlights.js')
+const {mapLighting}=await import('../night-lighting.js')
 const {sunDirection}=await import('../effects.js')
 
 async function modelData(path){
@@ -467,13 +469,43 @@ function displacement({data,rest},nx,nz){
   return {peak,moved}
 }
 
+function checkLamps(spec,view){
+  const [offset,height,depth]=headlampPosition(spec)
+  view.root.updateMatrixWorld(true)
+  for(const side of [-1,1]){
+    const eye=new Vector3(side*offset,height,-depth-.1)
+    const ray=new Raycaster(eye,new Vector3(0,0,1),0,.12)
+    const hit=ray.intersectObject(view.chassis,true).find(h=>h.object.name.startsWith('Body_'))
+    assert.ok(hit&&Math.abs(hit.distance-.1)<.01,spec.id+' lamp aligns with imported body')
+  }
+  const car=new Vehicle(spec,view.wheelCenters)
+  const rear=view.mats.Tail??view.mats.Brake
+  const glow=view.chassis.getObjectByName('Lamp glow')
+  view.pose(car)
+  const low=rear.emissiveIntensity
+  assert.equal(glow.visible,false)
+  view.setHeadlights(true)
+  const lit=rear.emissiveIntensity
+  assert.ok(glow.visible&&lit>low)
+  car.braking=true
+  view.pose(car)
+  assert.ok(rear.emissiveIntensity>lit)
+  car.braking=false
+  view.pose(car)
+  assert.equal(rear.emissiveIntensity,lit)
+  view.driving(false)
+  assert.equal(glow.visible,false)
+  assert.equal(rear.emissiveIntensity,low)
+}
+
 for(const spec of CARS)test(spec.id+' localized damage, repair and race rules',async t=>{
   const view=await loadVehicle(spec,null,await modelData(spec.model),spec.cabin&&await modelData(spec.cabin))
+  checkLamps(spec,view)
   // Include the optional Silvia cabin and the lazily built Lamborghini cockpits.
   view.cockpit(true)
   if(spec.id==='s13')assert.ok(view.model.getObjectByName('Silvia_Cabin')?.visible)
   view.cockpit(false)
-  const world={track:{...layoutFor('tsukuba'),setWet:noop},rear:{invalidate:noop},tires:{reset:noop},
+  const world={track:{...layoutFor('tsukuba'),setWet:noop,lighting:mapLighting({},[])},rear:{invalidate:noop},tires:{reset:noop},
     weather:{set:noop},scene:{add:noop,userData:{}}}
   world.track.shadowGround=createShadowGround({road:{
     pos:[-128,0,-128,128,0,-128,128,0,128,-128,0,128],idx:[0,1,2,0,2,3]
@@ -568,6 +600,18 @@ for(const spec of CARS)test(spec.id+' localized damage, repair and race rules',a
   assert.equal(firstRival.body.geometry,ai.full)
   assert.equal(firstRival.sun.mesh.parent,firstRival.shadow)
   assert.ok(firstRival.shadow.visible && firstRival.sun.mesh.visible && firstRival.sun.mesh.geometry.drawRange.count>0)
+  game.setLighting(false,{night:true})
+  assert.ok(game.headlights&&view.chassis.getObjectByName('Lamp glow').visible)
+  game.setLighting(false,{night:true,headlights:'off'})
+  assert.ok(!game.headlights&&!view.chassis.getObjectByName('Lamp glow').visible)
+  ai.update(car,1)
+  assert.ok(firstRival.glow.visible&&!firstRival.sun.mesh.visible)
+  game.setLighting(false,{night:false,headlights:'on'})
+  assert.ok(game.headlights)
+  game.setLighting(false,{night:false})
+  assert.ok(!game.headlights)
+  ai.update(car,1)
+  assert.ok(!firstRival.glow.visible&&firstRival.sun.mesh.visible)
   ai.mirror(true)
   assert.equal(firstRival.body.geometry,ai.far)
   ai.mirror(false)
@@ -610,7 +654,7 @@ for(const spec of CARS)test(spec.id+' localized damage, repair and race rules',a
   game.configure({camera:'high',damageEnabled:false})
   hit(0,-1,24)
   assert.ok(trial.damageEnabled && car.damage && wear.data.some(Boolean),'multiplayer damage stays on')
-  world.track={...layoutFor('drift'),setWet:noop}
+  world.track={...layoutFor('drift'),setWet:noop,lighting:mapLighting({},[])}
   trial.setTrack(world.track)
   game.start({damageEnabled:false})
   assert.ok(trial.drift)

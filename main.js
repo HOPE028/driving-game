@@ -51,7 +51,7 @@ let adviceTimer
 const hudPanel=el('hud'),tipKeys=all('#tips kbd')
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)')
 const shiftDefaults={shiftUp:'K',shiftDown:'J'}
-const keyDefaults={...shiftDefaults,lookBehind:'V',lookAround:'Z',carplay:'T'}
+const keyDefaults={...shiftDefaults,lookBehind:'V',lookAround:'Z',carplay:'T',lamp:'L'}
 const prefs={mapDetail:'max',audio:true,abs:true,tc:true,steeringAssist:true,rain:false,ghost:true,showPace:true,camera:'chase',graphics:'adaptive',transmission:'auto',paint:0,frameRate:false,...keyDefaults}
 try{Object.assign(prefs,JSON.parse(localStorage.getItem('apex.prefs.2')))}catch{}
 if(!Number.isInteger(prefs.car)||!CARS[prefs.car])prefs.car=CARS.indexOf(garageCars[0])
@@ -59,6 +59,8 @@ if(!trackInfo(prefs.track))prefs.track='monaco'
 prefs.damageEnabled=prefs.damageEnabled!==false
 prefs.crashSimulator=prefs.damageEnabled&&prefs.crashSimulator===true
 prefs.drivingLine=prefs.drivingLine===true
+prefs.night=prefs.night===true
+if(!['on','off'].includes(prefs.headlights))prefs.headlights='auto'
 prefs.phoneFeel=prefs.phoneFeel!==false
 prefs.dramaticMode=prefs.dramaticMode===true
 prefs.carplayEnabled=prefs.carplayEnabled!==false
@@ -376,7 +378,9 @@ function syncDamageSettings(){
 function applySettings(){
   hudPanel.classList.toggle('cockpit',prefs.camera==='cockpit')
   hudPanel.classList.toggle('formula-cockpit',prefs.camera==='cockpit'&&!!game?.car.spec.openWheel)
-  for(const key of ['camera','cameraFeel','lookAroundMode','transmission','graphics','rivalDetail'])el(key).value=prefs[key]
+  for(const key of ['camera','cameraFeel','lookAroundMode','transmission','graphics','rivalDetail','headlights'])el(key).value=prefs[key]
+  el('nightSwitch').setAttribute('aria-checked',prefs.night)
+  el('night').checked=prefs.night
   el('mapDetail').value=world.track.mapDetail
   for(const id of Object.keys(keyDefaults)){
     el(id).value=prefs[id]
@@ -740,7 +744,7 @@ function watch(clips){
   closeAll()
   renderer.toneMapping=T.NoToneMapping
   game.cameraFeel=prefs.cameraFeel
-  viewer.open(game,clips)
+  viewer.open(game,clips,prefs)
 }
 function exitReplay(){
   viewer.close()
@@ -811,7 +815,7 @@ function openPanel(id,condition){
   if(id==='detail')showDetail(condition??prefs.track)
   if(id==='ai'){
     label('aiCar',game.car.spec.displayName)
-    label('aiWeather',prefs.rain?'Rain':'Clear')
+    label('aiWeather',(prefs.rain?'Rain':'Clear')+(prefs.night?' · Night':''))
     el('aiLaps').value=validLaps(prefs.aiLaps)?prefs.aiLaps:defaultLaps
     const difficulty=el('aiDifficulty')
     difficulty.value=prefs.aiDifficulty
@@ -921,6 +925,12 @@ function action(name,event){
     return
   }
   if(name==='carplay'&&prefs.carplayEnabled)carplayPanel.show(!carplayPanel.visible)
+  if(name==='lights'){
+    const on=!game.headlights
+    prefs.headlights=on===prefs.night?'auto':on?'on':'off'
+    applySettings()
+    notify('Headlights '+(on?'on':'off')+(prefs.headlights==='auto'?' · Automatic':''))
+  }
   if(name==='reset')resetCar()
   if(name==='pause')openPanel('pause')
   if(name==='lookAround')cameraControls.press(game.angle,event,true)
@@ -1167,7 +1177,7 @@ function inputs(){
   }
   // Preserve earlier shift and rear bindings, including a custom Z.
   const used=new Set([prefs.shiftUp,prefs.shiftDown])
-  for(const id of ['lookBehind','lookAround','carplay']){
+  for(const id of ['lookBehind','lookAround','carplay','lamp']){
     const free=k=>available.includes(k)&&!used.has(k)
     if(!free(prefs[id]))prefs[id]=[keyDefaults[id],'B','X',...available].find(free)
     used.add(prefs[id])
@@ -1270,6 +1280,7 @@ function inputs(){
   }
   el('drive').onclick=()=>action('start')
   el('weather').onclick=()=>{prefs.rain=!prefs.rain;applySettings();view.cockpit(false)}
+  el('nightSwitch').onclick=()=>{prefs.night=!prefs.night;applySettings()}
   menu.oncancel=e=>{e.preventDefault();back()}
   menu.onclick=e=>{
     const b=menu.getBoundingClientRect()
@@ -1309,7 +1320,7 @@ function inputs(){
       if(panel==='settings'&&/^Key[AD]$/.test(e.code)&&!e.target.closest?.('select'))held.add(e.code)
       return
     }
-    if(e.target.matches?.('[data-full],#driftAdvice button,#crashHud button,#crashSwitch')){
+    if(e.target.matches?.('[data-full],#driftAdvice button,#crashHud button,.driveOptions button')){
       if(e.code==='Enter'||e.code==='Space'){
         if(e.repeat)e.preventDefault()
         return
@@ -1337,7 +1348,8 @@ function inputs(){
       if(!e.repeat)cameraControls.arrows.add(e.code)
       return
     }
-    const command=e.code==='Key'+prefs.shiftUp?'up':e.code==='Key'+prefs.shiftDown?'down':e.code==='Key'+prefs.carplay?'carplay':keys[e.code]
+    const command=e.code==='Key'+prefs.shiftUp?'up':e.code==='Key'+prefs.shiftDown?'down':
+      e.code==='Key'+prefs.carplay?'carplay':e.code==='Key'+prefs.lamp?'lights':keys[e.code]
     if(command==='controls'){if(!race.active&&!ai?.finish)openPanel('controls');return}
     if(e.code==='Space'&&e.target===el('chooseTrack'))return
     if(e.code==='Enter'&&document.activeElement.matches('a[href],button:focus-visible,select'))return

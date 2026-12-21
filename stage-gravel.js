@@ -72,7 +72,7 @@ function stoneMesh(count) {
 
 // Keep a lap of prints without drawing the whole lap in every mirror.
 // Allocate short stretches on demand, recycling the oldest one first.
-function furrows(scene,surface) {
+function furrows(scene,surface,lighting) {
   const {pixels,width,height}=tirePrintPixels(randomSequence(6041),surface)
   const capacity=512, limit=64, steps=[0,.18,.27,.73,.82,1]
   const chunks=[], point=new T.Vector3()
@@ -85,6 +85,7 @@ function furrows(scene,surface) {
   const material=new T.MeshBasicMaterial({map:tile(pixels,width,height),side:T.DoubleSide,transparent:true,
     depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1})
   material.forceSinglePass=true
+  lighting?.bind(material)
   function createChunk(){
     const geo=new T.BufferGeometry()
     geo.setAttribute('position',new T.BufferAttribute(new Float32Array(capacity*36),3).setUsage(T.DynamicDrawUsage))
@@ -152,12 +153,12 @@ const mix=(a,b,t)=>a+(b-a)*t
 const palette=[0xb88152,0xe2a971,0x95654b,0xb39478,0x8a5944,0xc47348]
 const cellCount=11, perCell=240
 
-export function movingGravel(scene,track,detail,ground) {
+export function movingGravel(scene,track,detail,ground,lighting) {
   // The slot index must wrap at the timing line on the same cell.
   const cellsPerLap=Math.round(track.length/(4*cellCount))*cellCount
   const cellWidth=track.length/cellsPerLap
   const printSurface=track.surface??'gravel'
-  const grooves=furrows(scene,printSurface)
+  const grooves=furrows(scene,printSurface,lighting)
   const starts=Array(4)
   let mesh, active, previous
   const cells=Array.from({length:cellCount},()=>({id:-1,stones:[]}))
@@ -310,7 +311,11 @@ export function movingGravel(scene,track,detail,ground) {
     }
     if(mesh)mesh.visible=level>0
     if(!level||!road)return
-    if(!mesh){mesh=stoneMesh(cellCount*perCell);scene.add(mesh)}
+    if(!mesh){
+      mesh=stoneMesh(cellCount*perCell)
+      lighting?.bind(mesh.material)
+      scene.add(mesh)
+    }
     const count=max?perCell:perCell/2
     mesh.count=count*cellCount
     // Cull whole cells outside the swept path, but let airborne stones

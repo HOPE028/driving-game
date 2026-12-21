@@ -4,6 +4,7 @@ import {loadRivalVehicle,finishes,contactShadow,ghostFinish,placeOnRoad,placeCra
 import {sunShadow,rivalSunStrength} from './vehicle-shadow.js'
 import {silhouette} from './driving.js'
 import {remoteExterior,puddleCar} from './ai-view.js'
+import {lampGlow} from './headlights.js'
 import {lapTime} from './session.js'
 import {RaceMenu} from './race-menu.js'
 import {driverLabel} from './multiplayer.js'
@@ -30,6 +31,9 @@ class Rival{
     this.sun=sunShadow(view,{rigid:true,anchor:this.shadow})
     this.ride=new Suspension(spec,view.wheelCenters)
     this.far=remoteExterior(view,color)
+    this.glow=lampGlow(spec)
+    this.glow.rotation.y=Math.PI // The distant shell bakes in the rig's half turn.
+    this.far.add(this.glow)
     // Preserve the close-range pass-through silhouette independently of LOD.
     this.ghost=new T.Mesh(silhouette(view),ghostFinish(color))
     this.ghost.renderOrder=10
@@ -46,6 +50,8 @@ class Rival{
   // otherwise link dozens of programs and upload the whole imported rig.
   warm(game,wet,other){
     const {scene,track,renderer,camera,rear}=game.world
+    this.glow.visible=!!scene.userData.night
+    this.view.setHeadlights(this.glow.visible)
     // A persistent rival can outlive a track's reflection and shadow maps.
     for(const restore of this.restoreLights)restore()
     this.restoreLights.length=0
@@ -95,6 +101,7 @@ class Rival{
   }
   grid(x,world,marker,contact,wet){
     const {scene,track}=world
+    this.scene=scene
     this.marker?.setAttribute('hidden','')
     this.marker=marker
     // Marker size is proportional to the circuit bounds. Compute the
@@ -147,7 +154,13 @@ class Rival{
     // screen camera faces away. Switching views never samples motion twice.
     followRival(this.ride,track,p,dt)
     const shell=this.ghost.visible?this.ghost:this.far
-    this.far.material[2].color.setHex(p.braking?0xff3023:0xad0610)
+    const night=!!this.scene.userData.night
+    if(night!==this.glow.visible){
+      this.glow.visible=night
+      this.view.setHeadlights(night)
+    }
+    this.glow.material.uniforms.stopping.value=p.braking?1:0
+    this.far.material[2].color.setHex(p.braking?0xff3023:night?0xef0c19:0xad0610)
     if(this.reflection){
       this.reflection.visible=distSq<65**2&&!this.ghost.visible
       if(this.spec.openWheel)this.far.material[2].color.multiplyScalar(p.braking?5:3)
@@ -156,7 +169,7 @@ class Rival{
     placeCrash(shell,this.spec,this.ride)
     this.shadow.pose(p,this.ride,track)
     p.road=this.ride.road
-    this.sun.pose(p,track,shell,this.ghost.visible?0:rivalSunStrength(distSq,economy))
+    this.sun.pose(p,track,shell,night||this.ghost.visible?0:rivalSunStrength(distSq,economy))
     // The grid is much narrower than a map dot. Use hollow rings when
     // markers overlap so both opponents and the local car stay visible.
     const packed=other&&(p.x-other.pose.x)**2+(p.z-other.pose.z)**2<this.dotGapSq
@@ -180,6 +193,8 @@ class Rival{
     this.park()
     this.sun.dispose()
     this.view.dispose()
+    this.glow.geometry.dispose()
+    this.glow.material.dispose()
     this.shadow.material.map.dispose()
     for(const m of [this.shadow,this.far,this.ghost]){
       m.removeFromParent();m.geometry.dispose()

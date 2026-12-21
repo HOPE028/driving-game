@@ -14,6 +14,7 @@ import {RideMotion,RenderPose} from './motion.js'
 import {chaseDistance,drivingCamera} from './cameras.js'
 import {Afterfire} from './afterfire.js'
 import {RivalDetail} from './rival-detail.js'
+import {headlampPosition} from './headlights.js'
 
 // Keep overlapping ridges at their actual depth even from the far shore.
 const sightline=map=>map?3400:1150
@@ -130,7 +131,7 @@ export class Driving {
     for(const mesh of this.ghost.group.children)mesh.material.dispose()
   }
   start(options,{warmup=false}={}){
-    const {scene,track,tires,weather}=this.world
+    const {scene,track,tires}=this.world
     // Grid starts and solo approaches have different scenery behind the car.
     this.world.rear.invalidate()
     this.car.wetness=options.rain?1:0
@@ -143,13 +144,11 @@ export class Driving {
     track.gravelBed?.reset()
     scene.add(this.view.root,this.shadow,this.sun.mesh,this.ghost.group)
     this.view.driving(true)
-    this.shadow.material.opacity=options.rain?.54:.76
     this.recovery=null
     this.resetPose()
     this.ghost.group.visible=false
     this.ghost.ride.reset()
-    this.configure(options)
-    track.setWet(options.rain);weather.set(options.rain)
+    this.configure(options,true)
     this.view.pose(this.car,this.ride,track)
   }
   resetPose(){
@@ -169,7 +168,22 @@ export class Driving {
     this.sound.startEngine(this.car,this.cockpit)
     return true
   }
-  configure(options){
+  setLighting(wet,{night=false,headlights='auto'},force=false){
+    const {scene,weather,track,rear}=this.world
+    const enabled=headlights==='on'||headlights==='auto'&&night
+    if(force||scene.userData.night!==night||this.wet!==wet){
+      this.wet=wet
+      scene.userData.night=night
+      track.setWet(wet,night)
+      weather.set(wet,night)
+      this.shadow.material.opacity=night?.48:wet?.54:.76
+    }else if(this.headlights===enabled)return
+    this.headlights=enabled
+    this.view.setHeadlights(enabled)
+    track.lighting.set(night,enabled,headlampPosition(this.car.spec))
+    rear.invalidate()
+  }
+  configure(options,starting=false){
     // Online drivers always share the original damage rules, including
     // barrier damage in no-contact rooms and after camera changes.
     const enabled=this.multiplayer||options.damageEnabled!==false
@@ -195,6 +209,8 @@ export class Driving {
     this.rivalDetail=options.rivalDetail
     this.cockpit=this.angle==='cockpit'
     this.view.cockpit(this.cockpit)
+    // In a lobby the host's weather can differ from the local preference.
+    this.setLighting(!!this.car.wetness,options,starting)
     this.showGhost=options.ghost&&!this.trial.drift&&!this.trial.touring
   }
   // Replays borrow the model and lighting, never the live vehicle or clock.
@@ -205,6 +221,7 @@ export class Driving {
     if(track.id==='drift')car.suspension.road=driftRoadFrame(track,car)
     liveTires?.update(car,track)
     view.pose(car,ride,track)
+    if(this.headlights)track.lighting.aim(view.chassis)
     if(car.wetness)track.setRearLights(car.x,car.z,car.yaw,car.braking,car.suspension.road,car.spec.openWheel)
     this.shadow.pose(car,car.suspension,track)
     const quality=world.scene.userData.quality
@@ -218,7 +235,7 @@ export class Driving {
     track.streets?.spray?.update(car,dt,liveTires?world.rival:null)
     weather.step(dt,station)
     track.streets?.update(dt,world.camera.position,this.graphics,station,car.wetness,this.sound,car.speed,world.renderer,view)
-    if(track.mapDetail==='max'&&!track.tour)this.sun.mesh.visible=false
+    if(world.scene.userData.night||track.mapDetail==='max'&&!track.tour)this.sun.mesh.visible=false
     else this.sun.pose(car,track)
     world.rear.update(world.renderer,world,view,car,dt,cockpit)
   }

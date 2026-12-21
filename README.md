@@ -1,6 +1,6 @@
 # Velocity
 
-[Play in a WebGL 2 browser](https://hope028.github.io/driving-game/?v=gold). Choose a Nissan GT-R NISMO, Ferrari LaFerrari, Lamborghini Countach LPI 800-4, Lamborghini Aventador SVJ, Porsche 911 GT3 RS, Nissan Silvia S13 Drift, Subaru Impreza WRX STI, Ford F-150 Raptor SuperCab, 2022 Formula 1 car or Batmobile. Race your ghost, six AI drivers or up to two friends on five paved circuits and two loose-surface stages, or practice drifting at Kirisame Hills.
+[Play in a WebGL 2 browser](https://hope028.github.io/driving-game/?v=night1). Choose a Nissan GT-R NISMO, Ferrari LaFerrari, Lamborghini Countach LPI 800-4, Lamborghini Aventador SVJ, Porsche 911 GT3 RS, Nissan Silvia S13 Drift, Subaru Impreza WRX STI, Ford F-150 Raptor SuperCab, 2022 Formula 1 car or Batmobile. Race your ghost, six AI drivers or up to two friends on five paved circuits and two loose-surface stages, or practice drifting at Kirisame Hills.
 
 [Sign in and play online](https://velocity-records.yaypasha.workers.dev/#profile) · [World leaderboard](https://velocity-records.yaypasha.workers.dev/#world). The online game opens on a separate site. Your existing guest times and settings stay in this browser on the original site.
 
@@ -49,6 +49,12 @@ For a quick experiment, choose **Drift** and open **Test hit**. Each button appl
 - A damaged tire sags and makes a rhythmic thump as you drive. A blowout makes a sharp pop and puts a red X on the diagram. The bare rim can throw sparks on pavement. Adjust these sounds with the **Tires & road** volume control.
 - Damaged sides and tires pull the car off line. You can keep driving on two flat tires, with less grip and a lower top speed.
 - **Reset car** or **R** repairs the car and places it at rest roughly 10 m back, checking for nearby traffic in the city. A reset ends the current drift chain and keeps the best score and donut count. A test hit or nearby reset invalidates the active timed lap. **Pause → Restart run** starts over.
+
+### Night mode and headlights
+
+Turn on **Night mode** in the garage or under **Driving settings → Display**. It works with clear skies and rain on every circuit and stage, in Drift and in City tour. You can change it during a run. Replays use your current lighting and the recording’s weather. In multiplayer, each driver chooses their own lighting.
+
+Headlights come on automatically at night. Press **L** to toggle them while driving, or choose **Automatic**, **On** or **Off** under **Display**. You can reassign **L** under **Controls**. The game remembers these settings. The Formula 1 car projects light from the front wing.
 
 ### Map detail
 

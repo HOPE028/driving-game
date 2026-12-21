@@ -17,7 +17,7 @@ function streetProbe(scene,meshes,trees){
   const groves=trees.map(tree=>tree.clone())
   for(const tree of groves)streets.add(tree)
   const previous=new T.Vector3(Infinity,Infinity,Infinity)
-  let face=0,wet,sky
+  let face=0,wet,night,sky
   const order=[0,4,2,1,5,3]
   return {
     texture:target.texture,
@@ -29,13 +29,14 @@ function streetProbe(scene,meshes,trees){
       }
       const distance=previous.distanceToSquared(position)
       const q=scene.userData.quality
+      const changed=wet!==rain||night!==scene.userData.night
       // Refresh a rolling face on its own frame. Always capture all sides
       // after a teleport, first placement or change of weather.
-      if(q&&distance<=144&&wet===rain){
+      if(q&&distance<=144&&!changed){
         if(q.secondary||q.frame%(q.level>=3?4:2)!==0)return
         if(q.level>0)full=false
       }
-      if(distance<(full?.07:1.4)**2&&wet===rain)return
+      if(distance<(full?.07:1.4)**2&&!changed)return
       // In the 256 px paint probe a far canopy is subpixel. Keep near
       // foliage behind the car even when hidden in the forward camera.
       if(meshes.terrain)for(const tree of groves){
@@ -46,9 +47,10 @@ function streetProbe(scene,meshes,trees){
       streets.fog=scene.fog
       cube.position.copy(position)
       cube.position.y+=.96
-      if(distance>12**2||wet!==rain){
+      if(distance>12**2||changed){
         cube.update(renderer,streets)
         wet=rain
+        night=scene.userData.night
       }else{
         cube.updateMatrixWorld()
         const saved=renderer.getRenderTarget()
@@ -211,7 +213,7 @@ const glazing=`
 `
 
 const wetFinish=`
-  if(dryCity<.5){
+  if(bodyRain){
     vec2 rainUV=vec2(localBody.x+.44*localBody.y,localBody.z+.71*localBody.y)*123.;
     vec2 cell=floor(rainUV);
     vec2 seed=fract(sin(vec2(dot(cell,vec2(38.51,95.27)),dot(cell,vec2(12.07,61.17))))*4103.);
@@ -298,6 +300,7 @@ function finish(material,uniforms,sunShader,detail){
       bodyWorld=(modelMatrix*vec4(transformed,1.)).xyz;
     `)
     shader.fragmentShader='#define STREET_CAPTURE\n'+varying+sunShader+carShadowShader+`
+      uniform bool bodyRain;
       uniform vec4 galleryFrame;
       uniform vec3 galleryLevel;
       uniform samplerCube localProbe;
@@ -374,24 +377,26 @@ export function carLighting(scene,b,meshes,trees,sun,sunShader,reflected){
   const probe=streetProbe(scene,meshes,trees)
   const shadow=vehicleShadow(b.sun)
   const uniforms={...sun.uniforms,...shadow.uniforms,localProbe:{value:probe.texture},
-    galleryFrame:{value:new T.Vector4()},galleryLevel:{value:new T.Vector3()},
+    bodyRain:{value:false},galleryFrame:{value:new T.Vector4()},galleryLevel:{value:new T.Vector3()},
     stuccoMap:{value:b.textures.stucco},concreteMap:{value:b.textures.concrete}}
   const materials=new Map()
   const mirror=new T.Group()
   const foliage=[]
-  let active,sky
+  let active,fill
   function puddles(view){
-    if(!sky){
-      sky=scene.getObjectByName('Sky').clone()
+    if(!fill){
+      const sky=scene.getObjectByName('Sky').clone()
       // The scene's buildings use baked colours. The imported car bodies
       // also need the overcast sky light to retain their paint in puddles.
-      reflected.add(sky,mirror,new T.HemisphereLight(0xe3ecfa,0x87919e,1.76))
+      fill=new T.HemisphereLight(0xe3ecfa,0x87919e)
+      reflected.add(sky,mirror,fill)
       for(const tree of trees){
         const crown=tree.clone()
         foliage.push(crown)
         reflected.add(crown)
       }
     }
+    fill.intensity=scene.userData.night?.39:1.76
     if(mirror.children.length)return
     view.model.traverse(mesh=>{
       if(!mesh.isMesh||!mesh.material.isMeshStandardMaterial)return
@@ -419,6 +424,7 @@ export function carLighting(scene,b,meshes,trees,sun,sunShader,reflected){
     },
     update(renderer,view,wet,graphics,s){
       if(!view)return
+      uniforms.bodyRain.value=!!wet
       if(b.track.id==='monaco'&&s>1460&&s<1840){
         const p=b.track.sample(s)
         uniforms.galleryFrame.value.set(p.x,p.z,p.nx,p.nz)

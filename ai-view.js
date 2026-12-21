@@ -7,6 +7,7 @@ import {RenderPose,wheelSpin} from './motion.js'
 import {formulaWheelAngle} from './formula-physics.js'
 import {ghostOpacity} from './race-contact.js'
 import {shell} from './vehicle-shell.js'
+import {lampGlow} from './headlights.js'
 
 function exterior(view){
   const parts=[]
@@ -93,6 +94,8 @@ export class AIView{
       paint.name='Paint'
       light?.(paint,inks)
       const body=new T.Mesh(this.near,solid)
+      const glow=lampGlow(spec)
+      body.add(glow)
       const reflection=bot.car.wetness?puddleCar(world.track,body,this.far):null
       group.add(body)
       const tires=wheels.map(({geometry,center})=>{
@@ -104,7 +107,7 @@ export class AIView{
       const shadow=contactShadow(spec,playerView.wheelCenters,this.shade.material)
       const sun=sunShadow(playerView,{rigid:true,basis:playerView.model,profile,anchor:shadow})
       this.root.add(group,shadow)
-      return {bot,group,body,tires,shadow,sun,paint,lamps,solid,ghost,reflection,lod:{},pose:new RenderPose(bot.car)}
+      return {bot,group,body,tires,shadow,sun,paint,lamps,glow,solid,ghost,reflection,lod:{},pose:new RenderPose(bot.car)}
     })
     this.wheels=wheels
     world.scene.add(this.root)
@@ -113,8 +116,9 @@ export class AIView{
     for(const {bot,pose} of this.grid)if(!bot.finish)pose.capture(bot.car)
   }
   update(player,fraction){
+    const night=!!this.world.scene.userData.night
     for(const rival of this.grid){
-      const {bot,group,body,tires,shadow,lamps,ghost,solid,pose,reflection}=rival
+      const {bot,group,body,tires,shadow,lamps,glow,ghost,solid,pose,reflection}=rival
       pose.sample(bot.car,bot.car.suspension,fraction)
       const {car}=pose
       if(bot.finish){
@@ -140,8 +144,10 @@ export class AIView{
       shadow.pose(car,ride,this.world.track)
       body.position.y=ride.heave
       body.rotation.set(ride.pitch,0,ride.roll)
-      rival.sun.pose(car,this.world.track,body,body.material===ghost?0:rivalSunStrength(distanceSq,this.world.economy))
-      lamps.color.setHex(car.braking?0xff3023:0xad0610)
+      rival.sun.pose(car,this.world.track,body,night||body.material===ghost?0:rivalSunStrength(distanceSq,this.world.economy))
+      glow.visible=night&&body.material===solid
+      glow.material.uniforms.stopping.value=car.braking?1:0
+      lamps.color.setHex(car.braking?0xff3023:night?0xef0c19:0xad0610)
       if(reflection){
         reflection.visible=distanceSq<65**2&&body.material===solid
         if(this.spec.openWheel)lamps.color.multiplyScalar(car.braking?5:3)
@@ -188,6 +194,8 @@ export class AIView{
       rival.ghost.dispose()
       rival.paint.dispose()
       rival.lamps.dispose()
+      rival.glow.geometry.dispose()
+      rival.glow.material.dispose()
     }
     this.full.dispose();this.near.dispose();this.far.dispose()
     for(const wheel of this.wheels)wheel.geometry.dispose()

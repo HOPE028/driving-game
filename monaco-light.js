@@ -261,7 +261,7 @@ export function lighting(scene,b,meshes,gardens,crowd,reflected){
     sun:sun.uniforms,projection:sun.uniforms.cityProjection,depth:sun.uniforms.cityDepth,
     park:car.park,lightRival:car.lightRival,
     update(renderer,eye,wet,view,graphics,s){
-      sun.update(renderer,eye,wet,car.uniforms.carDepth.value,scene.userData.quality)
+      sun.update(renderer,eye,wet||scene.userData.night,car.uniforms.carDepth.value,scene.userData.quality)
       skyline?.update(renderer,wet)
       car.update(renderer,view,wet,graphics,s)
       cull(nearby,eye)

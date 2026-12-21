@@ -7,11 +7,15 @@ import {CARS} from './cars.js'
 import {contactShadow} from './vehicle-shadow.js'
 import {replacePrefix} from './buffer-updates.js'
 import {trafficWheels} from './city-wheels.js'
+import {headlampPosition,lampGlow,projector} from './headlights.js'
 import {brakeLens,distantFleet,instanceValues,lightState} from './city-fleet-detail.js'
 
 const colors=[0xf7f6ef,0x223249,0xbfc9d0,0x1f252c,0xdd2830,0xeeeae3,0x336cba,0x555e6c,0xf1bc50,0x98a9b2,0x165952].map(hex=>new T.Color(hex))
 const {lerp}=T.MathUtils
 export const trafficModels=['sti','s13','r35','raptor','gt3rs','countach','aventador','laferrari']
+// The source atlas on these three cars also includes bodywork. Pick
+// the bulb behind each cover at its depth in the original chassis.
+const inserts={r35:['Texture',1.985],gt3rs:['Source15',1.687],laferrari:['Dark',1.890]}
 
 export async function loadTrafficModels(){
   const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
@@ -30,6 +34,8 @@ export async function loadTrafficModels(){
 function fleet(root,{scene,spec},capacity){
   const parts=[],rig=trafficWheels(spec,capacity)
   const states=instanceValues(capacity,3)
+  const running={value:0}
+  let lamp,daytime,insert
   function add(source,paint=false,lights=false,body=true){
     const mesh=new T.InstancedMesh(source.geometry,source.material,capacity)
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
@@ -47,14 +53,26 @@ function fleet(root,{scene,spec},capacity){
     rig.bind(node)
     const m=node.material,paint=m.name==='Paint',lights=m.name==='Brake'||m.name==='Tail'
     if(paint)m.color.set(0xffffff)
+    if(m.name==='Headlight'||spec.id==='countach'&&m.name==='Source5'){
+      lamp=m
+      daytime=m.emissiveIntensity
+    }
+    if(m.name===inserts[spec.id]?.[0]){
+      // Back out the quantization transform of the -Z forward export.
+      const [x,y]=headlampPosition(spec)
+      const bulb=new T.Vector3(x,y,-inserts[spec.id][1]).applyMatrix4(node.matrixWorld.clone().invert())
+      insert=projector(m,bulb,node.scale.x)
+    }
     // The light belongs to the imported lens. Give it a solid red core
     // so a driver can see the queue braking even in the rain.
     if(lights){
       m.dispose()
-      node.material=brakeLens(node,states)
+      node.material=brakeLens(node,states,running)
     }
     add(node,paint,lights)
   })
+  const glow=lampGlow(spec,{...parts[0],states})
+  parts[0].mesh.add(glow)
   const wheels=[]
   for(const side of [-1,1])for(const axle of [-1,1])
     wheels.push({across:side*spec.trackWidth/2,along:axle*spec.wheelbase/2})
@@ -83,7 +101,7 @@ function fleet(root,{scene,spec},capacity){
       shadow.setMatrixAt(shadows++,world.multiplyMatrices(ground,shade.matrixWorld))
       const spin=lerp(car.prevWheelAngle,car.wheelAngle,fraction)
       if(far){
-        distant??=distantFleet(root,scene,spec,capacity)
+        distant??=distantFleet(root,scene,spec,capacity,running)
         distant.write(transform,color,car,spin,flash)
         return
       }
@@ -95,8 +113,13 @@ function fleet(root,{scene,spec},capacity){
       }
       count++
     },
-    finish(){
-      distant?.finish()
+    finish(night){
+      if(lamp)lamp.emissiveIntensity=night?6:daytime
+      if(insert)insert.value=night?7:0
+      running.value=night?1:0
+      glow.visible=!!night&&count>0
+      glow.geometry.instanceCount=count
+      distant?.finish(night)
       shadow.visible=shadows>0
       shadow.count=shadows
       replacePrefix(fade,shadows)
@@ -121,7 +144,7 @@ export function trafficView(root,models,simulation,props){
     fleets.set(model.spec,fleet(root,model,count))
   }
   const frustum=new T.Frustum(),matrix=new T.Matrix4(),bounds=new T.Sphere(new T.Vector3(),3)
-  return function prepare(camera,traffic,fraction,detail,economy){
+  return function prepare(camera,traffic,fraction,detail,economy,night){
     camera.updateMatrixWorld()
     frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
     const low=economy||detail==='performance'
@@ -138,6 +161,6 @@ export function trafficView(root,models,simulation,props){
       const flash=((traffic.time??0)+i*.139)%.76<.38
       fleets.get(car.spec).write(car,x,z,y,lift,fraction,colors[i%colors.length],d>full*full,flash)
     }
-    for(const group of fleets.values())group.finish()
+    for(const group of fleets.values())group.finish(night)
   }
 }

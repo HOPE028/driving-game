@@ -17,7 +17,7 @@ function viaducts(b,frame,max){
         batch.quad(edge(a,l,y),edge(a,r,y),edge(c,r,y),edge(c,l,y),color,uv)
       }
       ribbon(b.road,-w,w,0,0xf4f4fa,[0,a.s/15,1,c.s/15])
-      ribbon(b.metal,-w,w,-1.05,0x39455b)
+      ribbon(b.foundation,-w,w,-1.05,0x39455b)
       const painted=!ramp||a.s>=16
       for(const k of sides){
         b.metal.quad(edge(a,k*w),edge(c,k*w),edge(c,k*w,-1.05),edge(a,k*w,-1.05),steel)
@@ -30,9 +30,9 @@ function viaducts(b,frame,max){
       if(painted&&!freeway)ribbon(b.paint,-.085,.085,.009,amber)
       if(i%8===1){
         const {box}=frame(a.x,a.z,a.nx,a.nz)
-        box(0,a.y-1.45,0,w*1.86,.92,2.3,0x8899a9,b.metal)
+        box(0,a.y-1.45,0,w*1.86,.92,2.3,0x8899a9,b.foundation)
         const suspended=a.z< -1419.99&&Math.abs(a.x-750)<438
-        if(!suspended)box(0,(a.y-8)/2,0,w*.56,a.y+5,2.3,0x798893,b.metal)
+        if(!suspended)box(0,(a.y-8)/2,0,w*.56,a.y+5,2.3,0x798893,b.foundation)
         if(max)box(0,a.y-.02,0,w*2,.06,.09,0x3e444b,b.metal)
       }
     }
@@ -139,6 +139,7 @@ function signs(b,frame){
     ctx.restore()
   }
   b.signs=new Batch('Bay · direction signs',texture(ctx))
+  b.signs.mat.userData.nightEmission='outgoingLight+=diffuseColor.rgb*.32;'
   function gantry(x,z,nx,nz,ids,w=9.3){
     const y=routeHeight(x,z)
     const {at,box,wall}=frame(x,z,nx,nz)
@@ -166,6 +167,9 @@ function signs(b,frame){
 }
 
 export function buildRoutes(b,frame,max){
+  // The wet-road mirror looks up from below the street. Keep the opaque
+  // seawall cap, undersides and piers out of the reflected metal batch.
+  b.foundation=new Batch('Bay · seawall and foundations')
   b.metal=new Batch('Bay · decks and bridges')
   b.hills=new Batch('Bay · islands and volcanic skyline')
   viaducts(b,frame,max)
@@ -233,6 +237,7 @@ function bridge(b,frame,max){
       iron(side*10.62,28.4,d,.11,9,.11,steel)
       iron(side*9.33,32.9,d,2.8,.14,.13,silver)
       iron(side*8.11,32.75,d,1.6,.14,.52,white)
+      b.lamps.push({position:at(side*8.11,32.65,d)})
     }
   }
 }
@@ -298,7 +303,7 @@ function shore(b,frame,max){
     0xffffff,[0,0,57,44])
   const {box}=frame(0,0,1,0)
   // Continue the city's outer pavement down to the seawall.
-  box(-4,-3.12,34,1316,6,1409,0x59636d,b.metal)
+  box(-4,-3.12,34,1316,6,1409,0x59636d,b.foundation)
   function tree(x,y,z,h,type=2,tint=0xffefe5){
     const r=h*.43,u=type*.25
     for(const [a,d] of [[r,.22*r],[-.22*r,r]])

@@ -6,6 +6,7 @@ import {city} from './city-layout.js'
 import {cityRoads} from './city-roads.js'
 import {CityProps} from './city-props.js'
 import {cityDebris} from './city-debris.js'
+import {streetLights} from './street-lights.js'
 import {exits} from './city-routes.js'
 import {buildRoutes} from './city-route-art.js'
 import {blade,cityAtlas,floors,paving,poster,store,vending} from './city-art.js'
@@ -65,7 +66,7 @@ function streets(b){
     }
     function fixture(kind,u,d,w,depth,h,batches,draw){
       const [cx,,cz]=at(u,0,d)
-      b.solids.fixture(kind,cx,cz,rx?w:depth,rx?depth:w,h,batches,draw)
+      return b.solids.fixture(kind,cx,cz,rx?w:depth,rx?depth:w,h,batches,draw)
     }
     return {at,box,wall,strip,fixture}
   }
@@ -221,7 +222,7 @@ function boulevard(b,frame,shadow,max){
     for(let i=0;i<n;i++){
       // Keep the path between the shrine gates clear on odd-length rows.
       const u=park&&rz&&2*i+1===n?13:length*((i+.5)/n-.5)
-      p.fixture('lamp',u,.66,.18,.18,7.6,[b.props],()=>{
+      const fixture=p.fixture('lamp',u,.66,.18,.18,7.6,[b.props],()=>{
         box(u,.31,.66,.26,.32,.26,0x454b52)
         box(u,1.14,.66,.16,1.36,.16,0x545a62)
         box(u,4.67,.66,.14,5.72,.14,0x646971)
@@ -229,6 +230,7 @@ function boulevard(b,frame,shadow,max){
         box(u,7.49,-1.44,.43,.22,1.03,steel)
         box(u,7.36,-1.44,.39,.05,.97,0xffedb3)
       })
+      b.lamps.push({position:at(u,7.34,-1.44),fixture})
       if(!downtown||i%2===0){
         const [tx,,tz]=at(u+5,0,1.1)
         strip(b.props,u+5,1.1,1.7,1.44,.154,0x544d3e)
@@ -363,16 +365,28 @@ function tower(b,p){
 
 // Keep painted markings and pavement in the very same shade as the tar.
 // The puddle shader is installed first so all weather uniforms survive.
-function shadeStreets(meshes,shadow){
+function shadeStreets(meshes,shadow,max){
   const map=texture(shadow.context,2)
-  const wet={value:0}
+  const wet={value:0},streetPlan={value:map}
   for(const key of ['city','road','paint','props']){
     const mat=meshes[key].material
     const base=mat.onBeforeCompile
+    mat.userData.nightEmission=(mat.userData.nightEmission??'')+`
+      vec2 planUv=vec2(.5)+cityPoint.xz*vec2(1.,-1.)/1600.;
+      float poolLight=texture2D(blockShadow,planUv).r*(1.-smoothstep(.25,7.,cityPoint.y));
+      ${max&&(key==='road'||key==='paint')?`
+        // The high span has its own lamps at 17.4 metre intervals.
+        if(cityPoint.z< -1408.&&abs(cityPoint.x-750.)<438.&&cityPoint.y>20.){
+          vec2 local=vec2(mod(cityPoint.x-750.+8.7,17.4)-8.7,abs(cityPoint.z+1420.)-8.11);
+          poolLight=exp2(-dot(local,local)*.027);
+        }
+      `:''}
+      outgoingLight+=diffuseColor.rgb*vec3(.62,.408,.217)*poolLight*${key==='road'?'(rain?1.95:1.)':'1.'};
+    `
     mat.customProgramCacheKey=()=>key+'-street-shade'
     mat.onBeforeCompile=(shader,renderer)=>{
       base.call(mat,shader,renderer)
-      shader.uniforms.blockShadow={value:map}
+      shader.uniforms.blockShadow=streetPlan
       shader.uniforms.wetSky=wet
       const pos='varying vec3 cityPoint;\n'
       shader.vertexShader=pos+shader.vertexShader.replace('#include <begin_vertex>',
@@ -381,16 +395,18 @@ function shadeStreets(meshes,shadow){
         uniform sampler2D blockShadow;
         uniform float wetSky;
       `+shader.fragmentShader.replace('#include <opaque_fragment>',`
-        vec2 groundUv=vec2(.5)+cityPoint.xz*vec2(1.,-1.)/1600.;
-        float cover=1.-texture2D(blockShadow,groundUv).r;
-        cover*=1.-step(800.,max(abs(cityPoint.x),abs(cityPoint.z)));
-        float strength=(1.-wetSky*.97)*(1.-smoothstep(.2,7.,cityPoint.y));
-        outgoingLight*=mix(vec3(1.22,1.12,1.),vec3(.53,.66,.89),cover*strength);
+        if(!night){
+          vec2 groundUv=vec2(.5)+cityPoint.xz*vec2(1.,-1.)/1600.;
+          float cover=1.-texture2D(blockShadow,groundUv).r;
+          cover*=1.-step(800.,max(abs(cityPoint.x),abs(cityPoint.z)));
+          float strength=(1.-wetSky*.97)*(1.-smoothstep(.2,7.,cityPoint.y));
+          outgoingLight*=mix(vec3(1.22,1.12,1.),vec3(.53,.66,.89),cover*strength);
+        }
         #include <opaque_fragment>
       `)
     }
   }
-  return {wet,map}
+  return {wet,map,streetPlan}
 }
 
 export function cityScenery(root,max,scene){
@@ -403,7 +419,7 @@ export function cityScenery(root,max,scene){
     relief:new Batch('City · street furniture'),
     city:cityAtlas(max),
     trees:new Batch('City · street trees',treesTexture(),{alphaTest:.34}),
-    occluders:[],solids:new CityProps()
+    occluders:[],solids:new CityProps(),lamps:[]
   }
   const frame=streets(b),shadow=cityShadows(max)
   const lights=cityRoads(b,frame)
@@ -416,7 +432,7 @@ export function cityScenery(root,max,scene){
   }
   const weather=bindWeather(scene,meshes,null,max)
   if(max)meshes.road.material.defines={DETAILED_PUDDLES:1}
-  const shade=shadeStreets(meshes,shadow)
+  const shade=shadeStreets(meshes,shadow,max)
   for(const mesh of Object.values(meshes)){
     shareColors(mesh)
     localIndices(mesh)
@@ -435,14 +451,19 @@ export function cityScenery(root,max,scene){
     const image=weather.reflected.children.find(m=>m.geometry===mesh.geometry)
     image?.traverse(tile=>add(tile,near?90:200))
   }
-  let lastX=Infinity,lastZ=Infinity
-  return {...weather,shadowGround,occluders:b.occluders,props:b.solids,
-    setWet(rain){
+  let lastX=Infinity,lastZ=Infinity,lamps
+  return {...weather,meshes,shadowGround,occluders:b.occluders,props:b.solids,
+    setWet(rain,night=false){
       shade.wet.value=rain?1:0
-      weather.setWet(rain)
+      if(night)lamps??=streetLights(root,weather.reflected,b.lamps,b.solids)
+      lamps?.setNight(night)
+      shade.streetPlan.value=night?lamps.map:shade.map
+      weather.setWet(rain,night)
+      meshes.foundation.material.color.copy(meshes.metal.material.color)
     },
     update(time,x,z){
       lights(time)
+      lamps?.update()
       b.solids.debris.draw()
       if((lastX-x)**2+(lastZ-z)**2<64)return
       lastX=x;lastZ=z
@@ -455,5 +476,6 @@ export function cityScenery(root,max,scene){
       removeCulling()
       weather.dispose()
       shade.map.dispose()
+      lamps?.dispose()
     }}
 }

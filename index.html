@@ -61,12 +61,15 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
 <link rel="stylesheet" href="carplay.css?v=wheel1">
 <link rel="stylesheet" href="records.css?v=accounts1">
 <link rel="stylesheet" href="city.css?v=lanes1">
-<link rel="stylesheet" href="crash.css?v=tires1">
+<link rel="stylesheet" href="crash.css?v=night1">
 <script type="importmap">
 {"imports":{
   "./batmobile.js":"./batmobile.js?v=gold",
   "./batmobile-cabin.js":"./batmobile-cabin.js?v=gold",
   "./afterfire.js":"./afterfire.js?v=gold",
+  "./headlights.js":"./headlights.js?v=night1",
+  "./night-lighting.js":"./night-lighting.js?v=night1",
+  "./street-lights.js":"./street-lights.js?v=night1",
   "./exhaust.js":"./exhaust.js?v=gold",
   "./crash-damage.js":"./crash-damage.js?v=tires1",
   "./crash-recovery.js":"./crash-recovery.js?v=bay1",
@@ -78,21 +81,21 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./driver-profile.js":"./driver-profile.js?v=drivers1",
   "three":"./vendor/three.module.min.js",
   "./city-routes.js":"./city-routes.js?v=lanes1",
-  "./city-route-art.js":"./city-route-art.js?v=bay1",
+  "./city-route-art.js":"./city-route-art.js?v=night1",
   "./city-wheels.js":"./city-wheels.js?v=lanes1",
   "./impact-physics.js":"./impact-physics.js?v=impact1",
-  "./city-props.js":"./city-props.js?v=lanes1",
+  "./city-props.js":"./city-props.js?v=night1",
   "./fixture-motion.js":"./fixture-motion.js?v=anchor1",
   "./city-debris.js":"./city-debris.js?v=anchor1",
   "./city-layout.js":"./city-layout.js?v=bay1",
-  "./city-world.js":"./city-world.js?v=lanes1",
+  "./city-world.js":"./city-world.js?v=night1",
   "./vehicle-shell.js":"./vehicle-shell.js?v=lanes1",
-  "./city-fleet-detail.js":"./city-fleet-detail.js?v=lanes1",
+  "./city-fleet-detail.js":"./city-fleet-detail.js?v=night1",
   "./city-tour.js":"./city-tour.js?v=lanes1",
   "./city-traffic.js":"./city-traffic.js?v=lanes1",
-  "./city-vehicles.js":"./city-vehicles.js?v=lanes1",
-  "./city-scenery.js":"./city-scenery.js?v=anchor1",
-  "./city-art.js":"./city-art.js?v=city1",
+  "./city-vehicles.js":"./city-vehicles.js?v=night1",
+  "./city-scenery.js":"./city-scenery.js?v=night1",
+  "./city-art.js":"./city-art.js?v=night1",
   "./city-roads.js":"./city-roads.js?v=lanes1",
   "./city-hud.js":"./city-hud.js?v=lanes1",
   "./reflections.js":"./reflections.js?v=driver1",
@@ -112,13 +115,13 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./graphics.js":"./graphics.js?v=gt2",
   "./standings.js":"./standings.js?v=circuits1",
   "./rival-motion.js":"./rival-motion.js?v=impact1",
-  "./race.js":"./race.js?v=impact1",
+  "./race.js":"./race.js?v=night1",
   "./rival-detail.js":"./rival-detail.js?v=detail1",
   "./race-menu.js":"./race-menu.js?v=grid2",
   "./race-relay.js":"./race-relay.js?v=circuits1",
   "./race-link.js":"./race-link.js?v=lobby1",
   "./multiplayer.js":"./multiplayer.js?v=impact1",
-  "./wet-weather.js":"./wet-weather.js?v=smooth1",
+  "./wet-weather.js":"./wet-weather.js?v=night1",
   "./cars.js":"./cars.js?v=dramatic",
   "./car-menu.js":"./car-menu.js?v=gt2",
   "./garage-stats.js":"./garage-stats.js?v=garage1",
@@ -133,7 +136,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./vehicle-shadow.js":"./vehicle-shadow.js?v=frames1",
   "./vehicle-geometry.js":"./vehicle-geometry.js?v=frames7",
   "./vehicle-images.js":"./vehicle-images.js?v=frames3",
-  "./vehicle-view.js":"./vehicle-view.js?v=gold",
+  "./vehicle-view.js":"./vehicle-view.js?v=night1",
   "./silvia-cabin.js":"./silvia-cabin.js?v=silvia3",
   "./silvia-cluster.js":"./silvia-cluster.js?v=silvia3",
   "./silvia-loading.js":"./silvia-loading.js?v=silvia3",
@@ -150,11 +153,11 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./driver-cabin.js":"./driver-cabin.js?v=gt2",
   "./sti-instruments.js":"./sti-instruments.js?v=cockpit1",
   "./supplied-s13.js":"./supplied-s13.js?v=silvia2",
-  "./optics.js":"./optics.js?v=gt2",
+  "./optics.js":"./optics.js?v=night1",
   "./scenery.js":"./scenery.js?v=frames9",
   "./scenery-culling.js":"./scenery-culling.js?v=frames3",
-  "./circuit.js":"./circuit.js?v=frames3",
-  "./effects.js":"./effects.js?v=tires1",
+  "./circuit.js":"./circuit.js?v=night1",
+  "./effects.js":"./effects.js?v=night1",
   "./sun-glints.js":"./sun-glints.js?v=frames1",
   "./surface-audio.js":"./surface-audio.js?v=mesa1",
   "./impact-audio.js":"./impact-audio.js?v=mixer1",
@@ -169,13 +172,13 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./session.js":"./session.js?v=gt2",
   "./drift-layout.js":"./drift-layout.js?v=drift3",
   "./drift-scenery.js":"./drift-scenery.js?v=grandtour1",
-  "./driving.js":"./driving.js?v=gt2",
-  "./landmarks.js":"./landmarks.js?v=grandtour1",
+  "./driving.js":"./driving.js?v=night1",
+  "./landmarks.js":"./landmarks.js?v=night1",
   "./stages.js":"./stages.js?v=mesa1",
   "./stage-surfaces.js":"./stage-surfaces.js?v=stages3",
   "./stage-road.js":"./stage-road.js?v=grandtour1",
   "./stage-landscape.js":"./stage-landscape.js?v=grandtour1",
-  "./stage-gravel.js":"./stage-gravel.js?v=frames1",
+  "./stage-gravel.js":"./stage-gravel.js?v=night1",
   "./aggregate.js":"./aggregate.js?v=stages3",
   "./routes.js":"./routes.js?v=monaco1",
   "./tracks.js":"./tracks.js?v=bay1",
@@ -209,34 +212,34 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./max-structures.js":"./max-structures.js?v=grandtour1",
   "./max-surfaces.js":"./max-surfaces.js?v=grandtour1",
   "./max-textures.js":"./max-textures.js?v=grandtour1",
-  "./max-verges.js":"./max-verges.js?v=grandtour1",
+  "./max-verges.js":"./max-verges.js?v=night1",
   "./monaco-max.js":"./monaco-max.js?v=frames3",
   "./monaco-textures.js":"./monaco-textures.js?v=grandtour1",
   "./monaco-spectators.js":"./monaco-spectators.js?v=grandtour1",
   "./monaco-yachts.js":"./monaco-yachts.js?v=frames1",
-  "./monaco-water.js":"./monaco-water.js?v=smooth1",
+  "./monaco-water.js":"./monaco-water.js?v=night1",
   "./monaco-post.js":"./monaco-post.js?v=gt2",
   "./monaco-hills.js":"./monaco-hills.js?v=riviera1",
   "./monaco-portier.js":"./monaco-portier.js?v=riviera2",
   "./monaco-surfaces.js":"./monaco-surfaces.js?v=frames3",
-  "./monaco-reflections.js":"./monaco-reflections.js?v=grid2",
-  "./monaco-light.js":"./monaco-light.js?v=smooth1",
+  "./monaco-reflections.js":"./monaco-reflections.js?v=night1",
+  "./monaco-light.js":"./monaco-light.js?v=night1",
   "./monaco-architecture.js":"./monaco-architecture.js?v=riviera2",
   "./monaco-gardens.js":"./monaco-gardens.js?v=groves1",
   "./monaco.js":"./monaco.js?v=monaco1",
-  "./monaco-scenery.js":"./monaco-scenery.js?v=groves1",
-  "./monaco-city.js":"./monaco-city.js?v=riviera2",
+  "./monaco-scenery.js":"./monaco-scenery.js?v=night1",
+  "./monaco-city.js":"./monaco-city.js?v=night1",
   "./monaco-crowd.js":"./monaco-crowd.js?v=frames5",
-  "./monaco-harbour.js":"./monaco-harbour.js?v=riviera1",
+  "./monaco-harbour.js":"./monaco-harbour.js?v=night1",
   "./monaco-audio.js":"./monaco-audio.js?v=grandtour1",
   "./eifel.js":"./eifel.js?v=monaco1",
   "./eifel-scenery.js":"./eifel-scenery.js?v=grandtour1",
   "./ai-drivers.js":"./ai-drivers.js?v=impact1",
   "./ai-race.js":"./ai-race.js?v=rivals2",
-  "./ai-view.js":"./ai-view.js?v=lanes1",
+  "./ai-view.js":"./ai-view.js?v=night1",
   "./cameras.js":"./cameras.js?v=rocket1",
   "./observation-wheel.js":"./observation-wheel.js?v=combined1",
-  "./replay-controls.js":"./replay-controls.js?v=impact1",
+  "./replay-controls.js":"./replay-controls.js?v=night1",
   "./replay.js":"./replay.js?v=rocket1",
   "./terraces.js":"./terraces.js?v=combined1",
   "./trackside.js":"./trackside.js?v=drone1",
@@ -354,9 +357,6 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
       <button data-full aria-label="Full screen" title="Full screen"><svg><use href="#full"/></svg></button>
     </nav>
   </header>
-  <button id="crashSwitch" role="switch" aria-checked="false" aria-label="Crash simulator" title="Progressive damage in solo drives, Drift and City tour">
-    <svg aria-hidden="true"><use href="#engineIcon"/></svg>Crash simulator<i aria-hidden="true"></i>
-  </button>
   <section id="details">
     <div class="modelTitle">
       <div class="eyebrow"><span id="make"></span><i></i><span id="chassis"></span><i></i><span id="year"></span></div>
@@ -398,6 +398,14 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
       <div id="swatches" role="group" aria-label="Paint color"></div>
     </section>
   </section>
+  <div class="driveOptions">
+    <button id="nightSwitch" role="switch" aria-checked="false" title="Drive at night on any map">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20.8 14.1A9 9 0 0 1 9.9 3.2 9 9 0 1 0 20.8 14.1Z"/><path d="M17 3v6m-3-3h6"/></svg>Night mode<i aria-hidden="true"></i>
+    </button>
+    <button id="crashSwitch" role="switch" aria-checked="false" aria-label="Crash simulator" title="Progressive damage in solo drives, Drift and City tour">
+      <svg aria-hidden="true"><use href="#engineIcon"/></svg>Crash simulator<i aria-hidden="true"></i>
+    </button>
+  </div>
   <p id="loadError" role="alert" hidden></p>
   <div id="orbitHint"><svg><use href="#turn"/></svg>Drag to rotate<span>Scroll to zoom</span></div>
   <footer>
@@ -932,6 +940,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
       <dt>Look behind (hold)</dt><dd><kbd id="lookBehindKey"></kbd></dd>
       <dt id="lookAroundLabel">Look around</dt><dd><kbd id="lookAroundKey"></kbd></dd>
       <dt>Apps and music</dt><dd><kbd id="carplayKey"></kbd></dd>
+      <dt>Headlights</dt><dd><kbd id="lampKey"></kbd></dd>
       <dt>Restart and repair (offline)</dt><dd><kbd>R</kbd></dd>
       <dt>Pause / race menu</dt><dd><kbd>Esc</kbd></dd>
     </dl>
@@ -987,6 +996,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
         </div>
         <div class="shiftKeys">
           <label>Open in-car apps<select id="carplay"></select></label>
+          <label>Headlights<select id="lamp"></select></label>
         </div>
         <p>Choosing a key that’s already assigned swaps the two actions.</p>
       </div>
@@ -1009,6 +1019,9 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
         <p id="paceHelp">In time trials, a minus sign means you’re ahead of your best lap. Each split compares just that sector. Pause and open Lap times to review this run.</p>
       </div>
       <div role="tabpanel" id="settingsDisplay" aria-labelledby="displayTab" hidden>
+        <label>Night mode<input type="checkbox" id="night"></label>
+        <label>Headlights<select id="headlights" aria-describedby="lampHelp"><option value="auto">Automatic</option><option value="on">On</option><option value="off">Off</option></select></label>
+        <p id="lampHelp">Automatic turns the lights on at night. Press <kbd id="lampTip"></kbd> while driving to switch them on or off.</p>
         <label>Camera<select id="camera"><option value="chase">Chase</option><option value="cockpit">Cockpit</option><option value="hood">Hood</option><option value="high">High chase</option></select></label>
         <label>Camera feel<select id="cameraFeel" aria-describedby="cameraFeelHelp"><option value="simulation">Simulation</option><option value="fun">Fun</option></select></label>
         <p id="cameraFeelHelp">Simulation keeps a steady view. Fun pulls back and widens both chase views as you gain speed.</p>
@@ -1088,7 +1101,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
     <a href="CREDITS.md" target="_blank">Full credits and technical references</a>
   </section>
 </dialog>
-<script type="module" src="main.js?v=dramatic" id="gameModule"></script>
+<script type="module" src="main.js?v=night1" id="gameModule"></script>
 <script>
 // A failed static import prevents main.js from running its own startup handler.
 document.getElementById('gameModule').addEventListener('error',()=>{

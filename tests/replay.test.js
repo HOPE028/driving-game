@@ -217,18 +217,21 @@ test('opening a replay hides broken parts and restores the same damage before th
   trial.testImpact(1,0)
   const before=car.parts.tires[0]
   assert.ok(before>0)
+  const lighting=[]
   let shown=car.parts
   const game={
     car,trial,pose:{car},ghost:{group:{}},shadow:{material:{}},
     view:{driving(){},cockpit(){},showDamage(parts){shown=parts}},
-    world:{scene:{add(){}},tires:{visible(){}},rear:{invalidate(){}},weather:{set(){}},track:{...track,setWet(){}}},
+    world:{scene:{add(){}},tires:{visible(){}},rear:{invalidate(){}},track},
+    setLighting(wet,{night,headlights}){lighting.push([wet,night,headlights])},
     drawPose(){assert.equal(shown,car.parts)},liveCamera(){}
   }
   const viewer=replayControls(()=>{})
-  viewer.open(game,[clip])
+  viewer.open(game,[{...clip,wet:true}],{night:true,headlights:'off'})
   assert.equal(shown,null)
   assert.equal(car.parts.tires[0],before)
   viewer.close()
+  assert.deepEqual(lighting,[[true,true,'off'],[false,true,'off']])
   assert.equal(car.parts.tires[0],before)
 })
 

@@ -98,6 +98,7 @@ export function verges(scene,b,{randomSequence,occupied,point},ground,sun){
         #include <colorspace_fragment>
       }`
   })
+  mat.userData.nightPosition='world'
   const mesh=new T.Mesh(shape,mat)
   mesh.name=b.map.title+' · Windblown verge'
   mesh.frustumCulled=false

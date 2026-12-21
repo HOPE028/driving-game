@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {Batch} from './scenery.js'
+import {moonDirection} from './effects.js'
 
 const seaLevel=-1.85
 
@@ -8,6 +9,23 @@ const seaLevel=-1.85
 function marina(b,{block,point,crowd,randomSequence,frame}){
   const random=randomSequence(5847)
   b.quay=new Batch('Port Hercule · yachts and pontoons')
+  // Max already supplies local glazing coordinates, from -3 at the sill
+  // to -2 at the lintel. Use the same interval on the lighter map.
+  if(!b.map){
+    b.quay.shaderInputs=true
+    b.quay.mat.defines={...b.quay.mat.defines,USE_UV:1}
+  }
+  b.quay.mat.userData.nightEmission=`
+    vec2 cabin=${b.map?'streetUV':'vUv'};
+    if(cabin.y<-.5){
+      float height=cabin.y+3.;
+      float trim=smoothstep(.038,.14,min(height,1.-height));
+      float blind=smoothstep(.012,.075,.5-abs(fract(cabin.x)-.5));
+      float lamp=fract(sin(floor(cabin.x)*3.76)*23.51);
+      float interior=.42+.58*smoothstep(.27,.7,height);
+      outgoingLight+=vec3(1.,.59,.28)*trim*blind*interior*(.018+.4*lamp*lamp);
+    }
+  `
   const fleet={...b,props:b.quay}, white=0xfff9e9, steel=0xb8c9d3, glass=0x143754
   const style=randomSequence(1886)
   function yacht(p,scale,guests,sail){
@@ -22,7 +40,13 @@ function marina(b,{block,point,crowd,randomSequence,frame}){
     const skin=(a,c,tint)=>{
       for(let i=0;i<a.length;i++){
         const j=(i+1)%a.length
-        b.quay.quad(a[i],a[j],c[j],c[i],tint,undefined,.86+.24*Math.cos(i*.76))
+        let uv
+        if(tint===glass){
+          const phase=Math.round(p.x*2+a[i][1]*3+i*7)%100
+          const count=Math.max(1,Math.round(Math.hypot(a[i][0]-a[j][0],a[i][2]-a[j][2])/2.7))
+          uv=[phase,-3,phase+count,-2]
+        }
+        b.quay.quad(a[i],a[j],c[j],c[i],tint,uv,.86+.24*Math.cos(i*.76))
       }
     }
     const deck=(edge,tint,y)=>skin(edge,edge.map(()=>at(0,y,0)),tint)
@@ -114,8 +138,9 @@ function marina(b,{block,point,crowd,randomSequence,frame}){
 // It reuses their GPU buffers and costs no second scene render or CPU readback.
 function water(scene){
   const clock={value:0},maximum={value:0},overcast={value:0}
+  const night={value:false},haze={value:new T.Color()}
   const mat=new T.ShaderMaterial({
-    transparent:true,uniforms:{clock,maximum,overcast},
+    transparent:true,uniforms:{clock,maximum,overcast,night,haze,moon:{value:moonDirection}},
     vertexShader:`
       varying vec3 world;
       void main(){
@@ -124,6 +149,8 @@ function water(scene){
       }`,
     fragmentShader:`
       uniform float clock,maximum,overcast;
+      uniform bool night;
+      uniform vec3 haze,moon;
       varying vec3 world;
       void main(){
         vec3 eye=normalize(cameraPosition-world);
@@ -133,10 +160,18 @@ function water(scene){
         float crest=sin(p.x+7.*p.y+swell+clock*2.)*.48+sin(p.y*11.3-p.x*4.1-clock)*.53;
         float glitter=smoothstep(.81,.97,crest)*(1.-smoothstep(40.,230.,d));
         float sky=pow(1.-abs(eye.y),4.);
-        vec3 blue=mix(vec3(.006,.19,.25),vec3(.085,.43,.56),sky);
-        blue+=.03*swell+.021*crest+glitter*(.28+.5*maximum);
-        blue=mix(blue,vec3(.125,.24,.29),overcast*.69);
-        blue=mix(blue,vec3(.6,.78,.89),smoothstep(135.,780.,d));
+        vec3 blue;
+        if(night){
+          vec3 ray=reflect(-eye,normalize(vec3(.033*crest,1.,.025*swell)));
+          float moonlight=pow(max(0.,dot(ray,moon)),510.)*(1.-overcast);
+          blue=mix(vec3(.001,.013,.022),haze,sky)*(.86+.094*swell+.088*crest);
+          blue+=vec3(.24,.36,.57)*moonlight*(.53+glitter);
+        }else{
+          blue=mix(vec3(.006,.19,.25),vec3(.085,.43,.56),sky);
+          blue+=.03*swell+.021*crest+glitter*(.28+.5*maximum);
+          blue=mix(blue,vec3(.125,.24,.29),overcast*.69);
+        }
+        blue=mix(blue,night?haze:vec3(.6,.78,.89),smoothstep(135.,780.,d));
         gl_FragColor=vec4(blue,1.-maximum*.31);
         #include <colorspace_fragment>
       }`
@@ -162,6 +197,9 @@ function water(scene){
       clock.value=seconds
       maximum.value=+(graphics==='max')
       overcast.value=+wet
+      night.value=!!scene.userData.night
+      if(night.value)haze.value=scene.fog.color
+      mirror.color.setHex(night.value?0x465b80:0xffffff)
       if(!reflection&&maximum.value){
         reflection=scene.getObjectByName('Port Hercule · yachts and pontoons').clone()
         reflection.traverse(o=>{o.material=mirror})

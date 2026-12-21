@@ -15,6 +15,8 @@ import {
 } from './scenery.js';
 import { createShadowGround } from './shadow-ground.js';
 import { bindWeather } from './wet-weather.js';
+import { mapLighting } from './night-lighting.js';
+import { streetLights } from './street-lights.js';
 import { cullScenery } from './scenery-culling.js';
 
 const sides = [-1,1];
@@ -46,7 +48,7 @@ function paintBatches(track,map) {
   const overlay = {polygonOffset:true, polygonOffsetFactor:-1, polygonOffsetUnits:-2};
   const alpha = {transparent:true,depthWrite:false};
   return {
-    regions,track,map,occluders:[],
+    regions,track,map,occluders:[],lamps:[],
     road:new Batch('Asphalt',groundTexture('road',id)),
     grass:id==='monaco'?null:new Batch('Infield',groundTexture('grass',id),{onBeforeCompile:groundRelief}),
     grit:id==='monaco'?null:new Batch('Gravel traps',groundTexture('gravel',id),{...overlay,onBeforeCompile:groundRelief}),
@@ -519,6 +521,7 @@ function tireBridge(b) {
 }
 
 function lamp(b,p,x,z) {
+  b.lamps.push({position:point(p,x,14.9,z+.16)});
   const shade=0x767d83;
   block(b,p,x,7.52,z,.17,15.05,.17,shade,true);
   block(b,p,x,14.9,z,2.6,1.09,.31,0x353c43);
@@ -601,6 +604,7 @@ function surroundings(b) {
 }
 
 export function createCircuit(scene,id='tsukuba',variant=null) {
+  const firstObject=scene.children.length;
   const track=layoutFor(id);
   const map=variant;
   const helpers={point,frame,block,panel,boards,mark,bridge,randomSequence,sun:sunDirection(id)};
@@ -653,11 +657,14 @@ export function createCircuit(scene,id='tsukuba',variant=null) {
     localIndices(mesh);
   }
   const removeCulling=cullScenery(scene,Object.values(meshes),streets?.selectTrees);
-  const gravelBed=track.surface||id==='bahrain' ? movingGravel(scene,track,batches.detail,shadowGround) : null;
-  return {...track,...weather,mapDetail:map?'max':'performance',streets,gravelBed,occluders:batches.occluders,shadowGround,sunDirection:batches.sun,dispose(){
+  const lamps=batches.lamps?.length?streetLights(scene,weather.reflected,batches.lamps,null,id!=='monaco'):null;
+  const lighting=mapLighting(meshes,scene.children.slice(firstObject),lamps);
+  const gravelBed=track.surface||id==='bahrain' ? movingGravel(scene,track,batches.detail,shadowGround,lighting) : null;
+  return {...track,...weather,lighting,mapDetail:map?'max':'performance',streets,gravelBed,occluders:batches.occluders,shadowGround,sunDirection:batches.sun,dispose(){
     removeCulling();
     streets?.dispose();
     gravelBed?.dispose();
+    lamps?.dispose();
     weather.dispose();
     for(const mat of unused){
       mat.map?.dispose();

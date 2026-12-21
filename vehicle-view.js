@@ -1,4 +1,5 @@
 import {lampInserts,lacquer,makePlate,mirrorGlass} from './optics.js'
+import {vehicleLamps} from './headlights.js'
 import {glossyFinish} from './sun-glints.js'
 import * as T from 'three'
 import {isPanel,bodyDamage} from './body-damage.js'
@@ -182,6 +183,7 @@ async function rigVehicle(model,spec,mirrorMap,cabinData,images,remote){
     spec.id==='raptor'?raptorDisplay(model):null
   const mirrors=[]
   const liveMirror=spec.rig!=='sketchfab-r35'&&mirrorMap?new T.MeshBasicMaterial({map:mirrorMap,color:0xc0cede,side:T.DoubleSide}):null
+  const headlights={value:0}
   let stopping
   model.traverse(item=>{
     if(!item.isMesh) return
@@ -202,7 +204,7 @@ async function rigVehicle(model,spec,mirrorMap,cabinData,images,remote){
     if(name==='Glass'){m.color.set('#071326');m.metalness=.29;m.roughness=.155;m.opacity=.82;m.depthWrite=false}
     if(name==='Paint'||name==='Glass')glossyFinish(m,name==='Paint')
     if(name==='LampCover'){m.color.set('#091122');m.metalness=.3;m.roughness=.13;m.opacity=.3;m.depthWrite=false}
-    if(name==='Texture'){stopping=lampInserts(m);m.clearcoat=.23;m.clearcoatRoughness=.27;m.roughness=.49;m.metalness=.52;m.normalScale.set(.6,.6)}
+    if(name==='Texture'){stopping=lampInserts(m,headlights);m.clearcoat=.23;m.clearcoatRoughness=.27;m.roughness=.49;m.metalness=.52;m.normalScale.set(.6,.6)}
     if(name==='Carbon'){m.color.set('#777f89');m.roughness=.39;m.metalness=.17}
     if(name==='Glossy_Black'){m.roughness=.31;m.metalness=.28}
     if(name.includes('LEATHER'))m.color.set(name.includes('GREY')?'#474951':'#55565a')
@@ -236,6 +238,7 @@ async function rigVehicle(model,spec,mirrorMap,cabinData,images,remote){
     chassis.add(plate)
     panels.push(plate)
   }
+  const lights=vehicleLamps(spec,chassis,mats,headlights)
   const exhaust=spec.exhausts?.length?exhaustEffects(chassis,root,spec.exhausts,!!spec.rocket):null
   const damage=remote?{damaged:false,dent(){},repair(){}}:bodyDamage(spec,panels,exhaust)
   const steeringColumn=new T.Group()
@@ -326,7 +329,7 @@ async function rigVehicle(model,spec,mirrorMap,cabinData,images,remote){
     }
   }
   function collect(item){
-    if(!item.isMesh)return
+    if(!item.isMesh&&!item.isPoints)return
     if(!shared?.geometries.has(item.geometry)&&!skin?.geometries.has(item.geometry))resources.add(item.geometry)
     if(item.isInstancedMesh)resources.add(item)
     for(const m of [item.material].flat()){
@@ -361,7 +364,8 @@ async function rigVehicle(model,spec,mirrorMap,cabinData,images,remote){
     tablet?.group.traverse(collect)
   }
   return {
-    root,model,mats,exhaust,wheelCenters,releaseLenses,
+    root,model,chassis,mats,exhaust,wheelCenters,releaseLenses,
+    setHeadlights:lights.switchLights,
     lenses:spec.rig==='sketchfab-sti'?stiLenses(chassis,damage,()=>cockpit):null,
     dispose(){
       root.removeFromParent()
@@ -370,7 +374,10 @@ async function rigVehicle(model,spec,mirrorMap,cabinData,images,remote){
       resources.clear()
       images.dispose()
     },
-    driving(active){onTrack=active;feed.drive.value=+active;updateLOD()},
+    driving(active){
+      onTrack=active;feed.drive.value=+active;updateLOD()
+      if(!active)lights.switchLights(false)
+    },
     cockpit(active){
       if(active&&lambo&&!detail){
         detail=lamborghiniCabin(spec,spindle,mirrorMap)
@@ -433,8 +440,7 @@ async function rigVehicle(model,spec,mirrorMap,cabinData,images,remote){
         chassis.position.y=ride.heave
         chassis.rotation.set(ride.pitch,0,ride.roll)
       }
-      if(mats.Brake)mats.Brake.emissiveIntensity=car.braking?14:.58
-      if(mats.Tail)mats.Tail.emissiveIntensity=car.braking?5:.42
+      lights.brake(car.braking)
     },
     dent:damage.dent,
     showDamage,repair,

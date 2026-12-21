@@ -1,0 +1,146 @@
+import * as T from 'three'
+
+// Measured on the imported lenses in the sprung chassis frame. +X left,
+// +Y up, +Z forward, metres from the axle midpoint. The single-seater has
+// no road lamps, so its driving lights project from the front wing.
+const clusters={
+  r35:       [[.631,.668,2.061],[.687,.870,-2.14],[.480,.849,-2.22]],
+  laferrari: [[.770,.550,1.992],[.768,.705,-1.98]],
+  countach:  [[.794,.608,2.027],[.638,.797,-2.23]],
+  aventador: [[.697,.550,2.052],[.639,.748,-2.10]],
+  gt3rs:     [[.695,.675,1.800],[.450,.810,-2.15]],
+  s13:       [[.560,.570,2.043],[.564,.684,-2.15]],
+  sti:       [[.568,.649,2.049],[.643,.879,-2.06]],
+  raptor:    [[.780,1.085,2.326],[.896,1.05,-2.85]],
+  f1:        [[.480,.225,2.326],[.609,.780,-2.65]],
+  batmobile: [[.724,.632,2.127],[.875,1.01,-2.40]]
+}
+
+export const headlampPosition=spec=>clusters[spec.id][0]
+
+// One depth-tested draw per car, including the cheaper shells in the rear
+// camera. Fade by viewing angle in chassis space so a driver's own lamps
+// can't shine back into the cockpit, even on a steep hill or during a roll.
+export function lampGlow(spec,traffic){
+  const coordinates=[]
+  for(const [x,y,z] of clusters[spec.id]){
+    const offset=z+(z>0?.02:-.045)
+    coordinates.push(-x,y,offset,x,y,offset)
+  }
+  const geometry=traffic?new T.InstancedBufferGeometry():new T.BufferGeometry()
+  geometry.setAttribute('position',new T.Float32BufferAttribute(coordinates,3))
+  const viewport=new T.Vector4()
+  const uniforms={viewport:{value:viewport},stopping:{value:0}}
+  if(traffic){
+    // Reuse an existing instance stream, undoing the compact export's
+    // local transform and half turn to get back to the chassis frame.
+    geometry.setAttribute('trafficPose',traffic.mesh.instanceMatrix)
+    geometry.setAttribute('lightState',traffic.states)
+    uniforms.lensBasis={value:traffic.local.clone().invert().multiply(new T.Matrix4().makeRotationY(Math.PI))}
+  }
+  const material=new T.ShaderMaterial({
+    transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+    uniforms,defines:traffic?{TRAFFIC:1}:{},
+    vertexShader:`
+      #ifdef TRAFFIC
+        attribute mat4 trafficPose;
+        attribute vec3 lightState;
+        uniform mat4 lensBasis;
+      #endif
+      uniform vec4 viewport;
+      uniform float stopping;
+      varying vec3 tint;
+      varying float strength;
+      void main(){
+        mat4 frame=modelViewMatrix;
+        #ifdef TRAFFIC
+          frame*=trafficPose*lensBasis;
+        #endif
+        vec4 p=frame*vec4(position,1.);
+        vec3 axis=normalize(frame[2].xyz)*sign(position.z);
+        float facing=dot(axis,normalize(-p.xyz));
+        bool front=position.z>0.;
+        tint=front?vec3(.76,.90,1.):vec3(1.,.006,.002);
+        float rear=.31+.49*stopping;
+        #ifdef TRAFFIC
+          // The half turn maps +X in this frame to the negative X of
+          // the left indicator on the compact traffic exports.
+          bool flash=position.x>0.?lightState.x>.5:lightState.y>.5;
+          if(!front&&flash)tint=vec3(1.,.38,.012);
+          rear=flash?.9:.31+.49*lightState.z;
+        #endif
+        strength=smoothstep(.12,.94,facing)*(front?1.:rear);
+        p.xyz-=normalize(p.xyz)*.06;
+        gl_Position=projectionMatrix*p;
+        float metres=front?1.82:1.16;
+        gl_PointSize=clamp(.5*viewport.w*projectionMatrix[1][1]*metres/max(.1,-p.z),5.,220.);
+      }`,
+    fragmentShader:`
+      varying vec3 tint;
+      varying float strength;
+      void main(){
+        vec2 p=2.*gl_PointCoord-1.;
+        float r=length(p);
+        float halo=.36*exp(-3.4*r)+1.48*exp(-143.*r*r);
+        float streak=.18*exp(-abs(p.y)*50.-r*3.8);
+        gl_FragColor=vec4(tint,strength*(halo+streak)*(1.-smoothstep(.72,1.,r)));
+        #include <colorspace_fragment>
+      }`
+  })
+  const points=new T.Points(geometry,material)
+  points.name='Lamp glow'
+  if(traffic)points.frustumCulled=false
+  points.renderOrder=7
+  points.visible=false
+  points.onBeforeRender=renderer=>renderer.getCurrentViewport(viewport)
+  return points
+}
+
+// Shared finishes also cover unrelated body trim. Illuminate just the
+// two projectors, using the local coordinates of the original geometry.
+export function projector(material,center,scale=1){
+  const level={value:0}
+  // The compact LaFerrari batches a wheel and the projector together.
+  const base=material.onBeforeCompile,key=material.customProgramCacheKey()
+  material.customProgramCacheKey=()=>key+'-projector'
+  material.onBeforeCompile=(shader,renderer)=>{
+    base.call(material,shader,renderer)
+    shader.uniforms.lampCenter={value:new T.Vector4(center.x,center.y,center.z,scale)}
+    shader.uniforms.lampLevel=level
+    shader.vertexShader='varying vec3 lensPoint;\n'+shader.vertexShader.replace(
+      '#include <begin_vertex>','#include <begin_vertex>\nlensPoint=position;')
+    shader.fragmentShader='uniform vec4 lampCenter; uniform float lampLevel; varying vec3 lensPoint;\n'+
+      shader.fragmentShader.replace('#include <opaque_fragment>',`
+        vec3 delta=(vec3(abs(lensPoint.x),lensPoint.yz)-lampCenter.xyz)*lampCenter.w;
+        outgoingLight+=vec3(.72,.88,1.)*lampLevel*(1.-smoothstep(.039,.054,length(delta*vec3(1.,1.,.34))));
+        #include <opaque_fragment>
+      `)
+  }
+  return level
+}
+
+export function vehicleLamps(spec,chassis,mats,headlights){
+  const glow=lampGlow(spec)
+  chassis.add(glow)
+  const lamp=mats.Headlight??mats.LuzDelantera??(spec.id==='countach'?mats.Source5:null)
+  const daytime=lamp?.emissiveIntensity
+  const insert=spec.id==='laferrari'?projector(mats.Dark,new T.Vector3(.77,.55,1.890)):
+    spec.id==='gt3rs'?projector(mats.Source15,new T.Vector3(.695,.675,1.687)):null
+  const stop=glow.material.uniforms.stopping
+  function brake(active){
+    stop.value=active?1:0
+    if(mats.Tail)mats.Tail.emissiveIntensity=active?5:glow.visible?1.12:.42
+    // The GT-R rings and the formula rain lamps double as running lights.
+    if(mats.Brake)mats.Brake.emissiveIntensity=active?14:glow.visible&&!mats.Tail?1.45:.58
+  }
+  return {
+    brake,
+    switchLights(on){
+      glow.visible=!!on
+      headlights.value=on?1:0
+      if(lamp)lamp.emissiveIntensity=on?6:daytime
+      if(insert)insert.value=on?5:0
+      brake(stop.value)
+    }
+  }
+}

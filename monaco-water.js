@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {cullScenery} from './scenery-culling.js'
+import {moonDirection} from './effects.js'
 
 // Several families of waves share the prevailing wind direction. Add a
 // shorter, crossing chop and advect both fields before evaluating the normal.
@@ -9,7 +10,8 @@ const waves=`
   uniform mat4 projection,cityProjection;
   uniform highp sampler2DShadow cityDepth;
   uniform float time,rain,hasMirror;
-  uniform vec3 sun;
+  uniform vec3 sun,hazeTint;
+  uniform bool night;
   uniform sampler2D reflection,noiseMap,skyMap,shelter;
   vec3 seaNormal(vec2 p,float d){
     vec2 chop=texture2D(noiseMap,p*vec2(.071,.179)+time*vec2(.019,-.012)).rg;
@@ -42,11 +44,16 @@ const waves=`
     vec3 bounce=reflect(-eye,n);
     float cosine=clamp(dot(n,eye),0.,1.);
     float angle=.052+.89*pow(1.-cosine,4.6);
-    vec2 skyUV=vec2(.59985+(atan(bounce.x,-bounce.z)-atan(sun.x,-sun.z))*.15915494,
-      max(.09,asin(clamp(bounce.y,0.,1.))*.628));
-    vec3 blue=vec3(.066,.249,.385);
-    vec3 overhead=textureLod(skyMap,skyUV,2.4).rgb;
-    vec3 image=mix(mix(blue,overhead,smoothstep(.02,.46,bounce.y)),vec3(.18,.27,.34),rain);
+    vec3 image;
+    if(night){
+      image=mix(hazeTint,vec3(.002,.006,.017),smoothstep(.02,.46,bounce.y));
+    }else{
+      vec2 skyUV=vec2(.59985+(atan(bounce.x,-bounce.z)-atan(sun.x,-sun.z))*.15915494,
+        max(.09,asin(clamp(bounce.y,0.,1.))*.628));
+      vec3 blue=vec3(.066,.249,.385);
+      vec3 overhead=textureLod(skyMap,skyUV,2.4).rgb;
+      image=mix(mix(blue,overhead,smoothstep(.02,.46,bounce.y)),vec3(.18,.27,.34),rain);
+    }
     if(hasMirror>.5){
       vec4 p=projection*vec4(world,1.);
       vec2 uv=p.xy/(2.*p.w)+.5;
@@ -61,12 +68,14 @@ const waves=`
     float current=texture2D(noiseMap,world.xz*.011+time*.003).g;
     shallow*=.62+1.26*current;
     shallow=mix(shallow,vec3(.018,.07,.096),rain);
+    if(night)shallow*=vec3(.075,.095,.16);
     float glint=max(dot(sun,bounce),.0);
     vec3 color=mix(shallow*(.46+.54*light),image,.21+.73*angle);
     color*=1.-.57*hull;
-    color+=vec3(1.09,.98,.79)*(pow(glint,225.)*.45+pow(glint,1970.)*3.)*(1.-rain)*light;
+    vec3 rayTint=night?vec3(.16,.23,.34):vec3(1.09,.98,.79);
+    color+=rayTint*(pow(glint,225.)*.45+pow(glint,1970.)*3.)*(1.-rain)*light;
     float haze=smoothstep(148.,1020.,d);
-    color=mix(color,mix(vec3(.53,.715,.83),vec3(.39,.48,.54),rain),haze);
+    color=mix(color,night?hazeTint:mix(vec3(.53,.715,.83),vec3(.39,.48,.54),rain),haze);
     gl_FragColor=vec4(color,1.);
     #include <colorspace_fragment>
   }
@@ -116,7 +125,7 @@ export function harbourWater(scene,b,meshes,level){
   const uniforms={
     reflection:{value:null},projection:{value:new T.Matrix4()},hasMirror:{value:0},
     shelter:{value:b.berths.shelter()},cityProjection:sun.projection,cityDepth:sun.depth,
-    time:{value:0},rain:{value:0},sun:{value:b.sun},
+    time:{value:0},rain:{value:0},sun:{value:b.sun},night:{value:false},hazeTint:{value:new T.Color()},
     noiseMap:{value:b.textures.stucco},skyMap:{value:b.textures.sky}
   }
   const mat=new T.ShaderMaterial({
@@ -195,6 +204,11 @@ export function harbourWater(scene,b,meshes,level){
     update(time,graphics,wet,s){
       uniforms.time.value=time
       uniforms.rain.value=+!!wet
+      const night=!!scene.userData.night
+      if(night!==uniforms.night.value)captured=-Infinity
+      uniforms.night.value=night
+      uniforms.sun.value=night?moonDirection:b.sun
+      if(night)uniforms.hazeTint.value=scene.fog.color
       active=graphics==='max'&&((s>1430&&s<3010)||(s>300&&s<650))
     },
     dispose(){
@@ -221,11 +235,11 @@ export function harbourSkyline(scene,meshes){
     if(meshes[key])land.add(meshes[key].clone())
   }
   const removeCulling=cullScenery(land,land.children)
-  let wet,sky
+  let wet,night,sky
   return {
     texture:cube.texture,
     update(renderer,rain){
-      if(!renderer||wet===rain)return
+      if(!renderer||wet===rain&&night===scene.userData.night)return
       if(!sky){
         sky=scene.getObjectByName('Sky').clone()
         land.add(sky)
@@ -233,6 +247,7 @@ export function harbourSkyline(scene,meshes){
       land.fog=scene.fog
       camera.update(renderer,land)
       wet=rain
+      night=scene.userData.night
     },
     dispose(){removeCulling();land.clear();cube.dispose()}
   }
