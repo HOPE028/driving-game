@@ -14,9 +14,9 @@ import {ImpactAudio} from '../impact-audio.js'
 
 const spec=CARS.find(c=>c.id==='batmobile'),{bay}=gotham
 const pos=(q,d)=>({x:q.x+d*q.nx,z:q.z+d*q.nz,yaw:Math.atan2(-q.nz,q.nx)})
-function drive(spawn,props){
-  const tour=new CityTour([spec],props,{traffic:'empty',layout:gotham,spawn})
-  return new TimeTrial(new Vehicle(spec),{...gotham,spawn,tour})
+function drive(spawn,props,model=spec){
+  const tour=new CityTour([model],props,{traffic:'empty',layout:gotham,spawn})
+  return new TimeTrial(new Vehicle(model),{...gotham,spawn,tour})
 }
 
 test('waterfront lanes, ramp seams and both decks at flyovers have independent solid boundaries',()=>{
@@ -88,7 +88,7 @@ test('the two quay curbs let the car fall into water and end even a damage-free 
 
 test('Gotham forgives repeated light hits without losing serious crash damage',()=>{
   for(const detailed of [true,false]){
-    const trial=drive(gotham.spawn)
+    const trial=drive(gotham.spawn,null,CARS.find(c=>c.id==='sti'))
     trial.setCrashSimulator(detailed)
     for(let j=0;j<30;j++)trial.impact(.8,-1.9,3.8,'concrete',2,{wall:true,nz:-1,nx:0})
     assert.equal(trial.car.damage,0)
@@ -96,6 +96,36 @@ test('Gotham forgives repeated light hits without losing serious crash damage',(
     assert.ok(trial.car.damage>.2&&trial.car.damage<.45)
     for(let j=0;j<5;j++)trial.impact(0,-2.1,30,'concrete',2,{wall:true,nz:-1,nx:0})
     assert.equal(trial.car.damage,1)
+  }
+})
+
+test('Batmobile armor divides wear by ten without adding weight or softening the collision',()=>{
+  for(const detailed of [true,false]){
+    assert.equal(spec.massKg,2100)
+    const plain={...spec,damageResistance:0}
+    const regular=drive(gotham.spawn,null,plain),bat=drive(gotham.spawn)
+    const impulses=[]
+    for(const trial of [regular,bat]){
+      trial.setCrashSimulator(detailed)
+      trial.hit=(x,z,speed,energy)=>impulses.push([speed,energy])
+      trial.impact(0,-2.1,30,'concrete',2,{wall:true,nz:-1,nx:0})
+    }
+    assert.deepEqual(impulses[0],impulses[1])
+    assert.ok(Math.abs(bat.car.damage-regular.car.damage*.1)<1e-6)
+    function endurance(trial){
+      let hits=1
+      while(trial.car.damage<1&&hits<60){
+        trial.impact(0,-2.1,30,'concrete',2,{wall:true,nz:-1,nx:0})
+        hits++
+      }
+      assert.equal(trial.car.damage,1)
+      return hits
+    }
+    const limit=endurance(regular)
+    const hits=endurance(bat)
+    assert.ok(hits>10*(limit-1)&&hits<=limit*10)
+    bat.reset()
+    assert.equal(bat.car.damage,0)
   }
 })
 

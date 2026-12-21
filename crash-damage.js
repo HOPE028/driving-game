@@ -37,7 +37,7 @@ export class CrashDamage {
   hit(spec, localX, localZ, energy, contact) {
     // Use the same normalized strike as body dents. Cap a single blow so a
     // head-on crash leaves limp power until the next damaging impact.
-    const crush = .8 * energy ** 1.2
+    const crush = .8 * energy ** 1.2 * (1 - (spec.damageResistance ?? 0))
     const x = 2 * localX / spec.width, z = 2 * localZ / spec.length
     const end = clamp((Math.abs(z) - .25) / .65)
     const flank = clamp((Math.abs(x) - .25) / .65)

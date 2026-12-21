@@ -400,7 +400,8 @@ export class TimeTrial {
       // Keep dents bounded while wall damage climbs from 84% to 100%
       // between 25 and 45 m/s of closing speed.
       const extra=contact?.wall&&!this.track.bay ? .008*Math.max(0,speed-25) : 0
-      this.car.damage=Math.min(1,this.car.damage+.84*wear**1.35+extra)
+      const exposure=1-(this.car.spec.damageResistance??0)
+      this.car.damage=Math.min(1,this.car.damage+(.84*wear**1.35+extra)*exposure)
     }
     // Keep the same camera impulse and pair cooldown with damage off.
     this.hit?.(localX,localZ,speed,energy,contact)

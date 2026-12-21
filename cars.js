@@ -223,6 +223,8 @@ export const CARS = [
     eye: [-.325, 1.059, .278], cockpitPitch: -.177, exhausts: [[.004, .787, -2.55]],
     // Retain the supplied model's physical footprint and axle positions.
     length: 4.92, width: 2.19, height: 1.25, wheelbase: 2.817, trackWidth: 1.78,
+    // The armor limits mechanical wear. Momentum and rollover use the full mass.
+    damageResistance: .9,
     massKg: 2100, frontWeight: .42, cgHeight: .51, yawInertia: 3300,
     horsepower: 900, powerRpm: 5800, torqueNm: 1250, torqueRpm: [3500, 3500],
     torqueCurve: [[900,350],[1500,650],[2000,860],[2500,1060],[3000,1190],[3500,1250],
