@@ -95,8 +95,8 @@ export function gardenCells(items,range){
   return {capacity,at}
 }
 
-const reflectedKeys=new Set(['city','props','signs','metal','lights','signals','trees','hardware','bloom','wheel','fascia'])
-const paintKeys=new Set(['road','city','props','signs','metal','lights','walk','wheel','fascia'])
+const reflectedKeys=new Set(['city','props','signs','metal','lights','signals','trees','hardware','bloom','wheel','fascia','posters'])
+const paintKeys=new Set(['road','city','props','signs','metal','lights','walk','wheel','fascia','posters'])
 
 export function detachReflections(item){
   item.mirror?.removeFromParent()

@@ -1,5 +1,5 @@
 import {contactOverlap} from './vehicle-contact.js'
-import {advanceFixture,restoreFixture,strikeFixture} from './fixture-motion.js'
+import {advanceFixture,restoreFixture,strikeFixture,loosePose,replaceLoose} from './fixture-motion.js'
 
 const cell=x=>Math.floor(x/12)
 const key=(x,z)=>x+65536*z
@@ -24,6 +24,7 @@ export class CityProps{
     this.ranges=new Map()
     this.parts=[null]
     this.broken=[]
+    this.displaced=new Map()
     this.moving=new Set()
     this.rubble=new Map()
   }
@@ -53,8 +54,8 @@ export class CityProps{
   // A single object can span several materials, e.g. a traffic light's
   // column, LED lenses and street-name panel. Tag its vertices before
   // packing, so coincident corners from independent objects stay separate.
-  fixture(kind,x,z,width,length,height,batches,draw){
-    const obj=this.addBox(x,z,width,length,height)
+  fixture(kind,x,z,width,length,height,batches,draw,yaw=0){
+    const obj=this.addBox(x,z,width,length,height,yaw)
     obj.kind=kind
     obj.pieces=[]
     const id=this.parts.push(obj)-1
@@ -115,7 +116,26 @@ export class CityProps{
         }
       }
     })
+    for(let i=1;i<this.parts.length;i++){
+      const obj=this.parts[i]
+      if(!obj.streetId)continue
+      const state=this.displaced.get(obj.streetId)
+      if(!state)continue
+      replaceLoose(obj,state)
+      this.broken.push(obj)
+      this.displaced.delete(obj.streetId)
+    }
     this.parts.length=1
+  }
+  unloadLoose(objects){
+    for(const obj of objects){
+      this.removeBox(obj)
+      if(!obj.fallen)continue
+      this.displaced.set(obj.streetId,loosePose(obj))
+      this.moving.delete(obj)
+      const i=this.broken.indexOf(obj)
+      if(i!==-1)this.broken.splice(i,1)
+    }
   }
   query(left,top,right,bottom,check){
     const tag=++this.visit
@@ -265,7 +285,7 @@ export class CityProps{
     for(const obj of this.moving){
       if(!advanceFixture(obj,dt,this.debris))continue
       this.moving.delete(obj)
-      if(obj.fallen&&obj.kind!=='pylon')this.settle(obj)
+      if(obj.fallen&&obj.kind!=='pylon'&&!obj.streetId)this.settle(obj)
     }
   }
   reset(){
@@ -277,6 +297,7 @@ export class CityProps{
         obj.anchor=null
       }
     }
+    this.displaced.clear()
     this.broken.length=0
     this.moving.clear()
     this.rubble.clear()

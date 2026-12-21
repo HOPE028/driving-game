@@ -5,6 +5,7 @@ import {landmark,distantLandmark,entrance} from './gotham-landmarks.js'
 import {distanceToWater,landmarks} from './gotham-geography.js'
 import {Batch} from './scenery.js'
 import {createShadowGround} from './shadow-ground.js'
+import {dressStreet} from './gotham-sidewalk.js'
 import {doorstep} from './gotham-fronts.js'
 import {parcels} from './gotham-lots.js'
 import {skyline,frontage,silhouette} from './gotham-skyline.js'
@@ -140,7 +141,15 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
     }
     furnishings(b,layout,tile.poles,signals.get(tile.id)??[],max)
     for(const lot of tile.lots)frontage(b,lot,max)
+    tile.loose=dressStreet(b,tile,layout.network,features.get(tile.id)??[])
+    if(tile.loose.length)b.solids.tag()
     pack(tile,true)
+    if(tile.loose.length){
+      const batch=tile.trim.find(item=>item.key==='loose')
+      b.solids.bind({loose:batch.mesh})
+      batch.mesh.geometry.boundingBox.expandByScalar(6)
+      tile.trim.bounds.union(batch.mesh.geometry.boundingBox)
+    }
     tile.detailed=true
   }
   const distance=(u,v,x,z)=>Math.hypot(Math.max(0,Math.abs(u-x)-size/2),Math.max(0,Math.abs(v-z)-size/2))
@@ -163,6 +172,8 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
         if(row.meshes.length&&Math.hypot(x-row.x,z-row.z)>191)release(row.meshes)
       }
       if(tile.distance>detail+79&&tile.detailed){
+        b.solids.unloadLoose(tile.loose)
+        tile.loose=null
         release(tile.trim)
         tile.detailed=false
       }

@@ -160,7 +160,8 @@ function paintFace(c,{name,type,number,metres}){
 export function countySigns(b,layout,max){
   const signs=countySignPlan(layout)
   const cols=16,w=max?256:160,h=w*7/16
-  const rows=Math.ceil(signs.reduce((n,s)=>n+s.faces.length,0)/cols)+2
+  const labels=Math.ceil(landmarks.length/(cols*1.5))
+  const rows=Math.ceil(signs.reduce((n,s)=>n+s.faces.length,0)/cols)+labels+1
   const canvas=document.createElement('canvas')
   canvas.width=w*cols;canvas.height=h*rows
   const c=canvas.getContext('2d')
@@ -197,19 +198,19 @@ export function countySigns(b,layout,max){
       frame.box(u,p.y+8.3,-.77,size*.68,.065,.14,white,b.lights)
     }
   }
-  // Fit all entrance inscriptions in one extra strip of the same sheet.
+  // Fit entrance inscriptions above the street letters of the same sheet.
   // Only the nearby detail mesh references these texels.
-  const height=h/3,inscriptions=new Map()
+  const height=h/3,base=labels+1,inscriptions=new Map()
   c.fillStyle='#122030'
-  c.fillRect(0,canvas.height-2*h,canvas.width,h)
+  c.fillRect(0,canvas.height-base*h,canvas.width,labels*h)
   c.textBaseline='middle'
   c.textAlign='center'
   c.font='bold '+height*.76+'px Georgia,serif'
   c.fillStyle='#ffdda4'
   for(const [i,site] of landmarks.entries()){
     const x=i%(cols/2)*2,y=Math.floor(2*i/cols)
-    c.fillText(site.name.toUpperCase(),(x+1)*w,canvas.height-2*h+(y+.55)*height,w*1.84)
-    inscriptions.set(site,[(x+.008)/cols,(2-(y+.97)/3)/rows,(x+1.992)/cols,(2-(y+.03)/3)/rows])
+    c.fillText(site.name.toUpperCase(),(x+1)*w,canvas.height-base*h+(y+.55)*height,w*1.84)
+    inscriptions.set(site,[(x+.008)/cols,(base-(y+.97)/3)/rows,(x+1.992)/cols,(base-(y+.03)/3)/rows])
   }
   b.caption=(f,site,y,d,width)=>f.wall(b.boards,0,y,d,width,width/12,
     inscriptions.get(site),0xffffff,1.43)

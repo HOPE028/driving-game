@@ -88,6 +88,7 @@ function plot(kind,name,u,v,width,depth,height,angle,approach=0){
 }
 
 export const landmarks=[
+  plot('club','Iceberg Lounge',261.4159,587.0799,54,40,33,-1.863799,16),
   plot('wheel','Amusement Wheel',459.5,206,70,17,72,1.435,32),
   plot('museum','Gotham Museum',372,224,70,48,49,Math.PI,27),
   plot('glass','Botanical Gardens',366,268,115,75,36,0,42),

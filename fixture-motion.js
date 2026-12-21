@@ -6,7 +6,11 @@ import {advancePole,releasePole} from './pole-physics.js'
 // Values are in kg, metres and seconds. Yield speed is for a normal hit
 // from a 1.5 tonne car. Spring constants below are mass-normalized.
 const fixtures={
-  pylon:  {mass:1.85,bounce:.22,drag:.32},
+  pylon:  {mass:1.85,bounce:.22,drag:.32,loose:true},
+  bin:    {mass:9.5,bounce:.24,drag:.38,loose:true},
+  crate:  {mass:6.3,bounce:.18,drag:.53,loose:true},
+  hurdle: {mass:13,bounce:.14,drag:.45,loose:true},
+  sack:   {mass:3.8,bounce:.09,drag:.82,loose:true},
   lamp:   {mass:115,yield:1.5, bounce:.19,hz:3.8,drag:.17},
   signal: {mass:245,yield:2.75,bounce:.11,hz:2.7,drag:.23},
   tree:   {mass:190,yield:3.5, bounce:.07,hz:1.9,drag:.18},
@@ -150,23 +154,41 @@ function crushPanel(props,obj,hit,car,speed){
 
 // A weighted rubber foot skids while the hollow post tips over it. Even
 // a glancing pass clears the contact, with no second strike on the way out.
-function strikePylon(props,obj,car,hit,closing){
+function strikeLoose(props,obj,car,hit,closing){
+  const {mass}=fixtures[obj.kind],post=obj.kind==='pylon'
   const speed=Math.hypot(car.vx,car.vz)
-  const v=Math.min(6,.38*speed),drag=7
+  const v=Math.min(6,.38*speed)*(post?1:1.22-mass*.033),drag=post?7:5+mass*.28
   const dx=speed?car.vx/speed:hit.nx,dz=speed?car.vz/speed:hit.nz
   save(obj)
-  Object.assign(obj,{dx,dz,foot:.225,split:0,angle:0,age:0,rate:clamp(2+closing*.7,3,14),
-    limit:1.74,omega:0,twist:0,twistRate:0,flex:0,flexRate:0,fallen:true,landed:false,resting:false,
+  const spin=post?0:clamp(((hit.x??obj.x)-obj.x)*dz-((hit.z??obj.z)-obj.z)*dx,-1,1)*Math.min(6,speed*.34)
+  Object.assign(obj,{dx,dz,foot:post?.225:Math.min(obj.spec.length,obj.spec.width)*.5,
+    split:0,angle:0,age:0,rate:clamp(2+closing*.7,3,14),
+    limit:post?1.74:Math.PI*.5,omega:0,twist:0,twistRate:spin,flex:0,flexRate:0,fallen:true,landed:false,resting:false,
     slide:{x:0,y:0,z:0,vy:Math.min(2,speed*.047),v,travel:0,length:v*v/(2*drag),u:dx,w:dz,drag}})
   props.moving.add(obj)
   props.broken.push(obj)
-  return fixtures.pylon.mass
+  return mass
+}
+
+// Keep a tiny final transform when the containing tile goes away. Never
+// retain positions or materials from the discarded geometry in this map.
+export function loosePose(obj){
+  return {dx:obj.dx,dz:obj.dz,foot:obj.foot,angle:obj.limit,twist:obj.twist,
+    x:obj.slide.v>0?obj.slide.length*obj.slide.u:obj.slide.x,
+    z:obj.slide.v>0?obj.slide.length*obj.slide.w:obj.slide.z}
+}
+export function replaceLoose(obj,state){
+  save(obj)
+  Object.assign(obj,{dx:state.dx,dz:state.dz,angle:state.angle,limit:state.angle,
+    twist:state.twist,foot:state.foot,split:0,flex:0,fallen:true,resting:true,landed:true,
+    slide:{x:state.x,z:state.z,y:0,length:Math.hypot(state.x,state.z),u:state.dx,w:state.dz}})
+  pose(obj)
 }
 
 export function strikeFixture(props,hit,car,closing){
   const obj=hit.object,{x,z,kind,height:h,spec}=obj
-  if(kind==='pylon'&&!obj.fallen)return strikePylon(props,obj,car,hit,closing)
   const body=fixtures[kind]
+  if(body?.loose&&!obj.fallen)return strikeLoose(props,obj,car,hit,closing)
   if(!body||obj.fallen||closing<.25)return Infinity
   const post=kind==='lamp'||kind==='signal',cabinet=kind==='planter'||kind==='vending'
   // Variation in root stiffness and which mounting bolt tears first.
@@ -264,7 +286,7 @@ function tip(obj,dt,debris){
       const reach=obj.landing?.along??L*Math.sin(obj.limit),across=obj.landing?.across??0
       const x=obj.x+(obj.slide?.x??0)+obj.dx*reach-obj.dz*across
       const z=obj.z+(obj.slide?.z??0)+obj.dz*reach+obj.dx*across
-      if(kind!=='pylon')debris?.burst(kind,x,obj.landing?.height??.27,z,obj.dx,obj.dz,impact,true,obj.wood)
+      if(!body.loose)debris?.burst(kind,x,obj.landing?.height??.27,z,obj.dx,obj.dz,impact,true,obj.wood)
       obj.landed=true
     }
     obj.rate*=-body.bounce
@@ -349,7 +371,7 @@ function pose({x,z,dx,dz,kind,height,baseY=footHeight,foot,angle,flex,twist,piec
       if(travel)forward=Math.min(forward,front+travel[i]-slide.travel)
       const y=h*Math.cos(a)-along*Math.sin(a)
       position.setXYZ(first+i,x+ox+dx*forward-dz*across,
-        baseY+(kind==='pylon'?oy+Math.max(-.04,y):Math.max(-.04,oy+y)),z+oz+dz*forward+dx*across)
+        baseY+(fixtures[kind].loose?oy+Math.max(-.04,y):Math.max(-.04,oy+y)),z+oz+dz*forward+dx*across)
     }
     changed(position,first,count)
   }

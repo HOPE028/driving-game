@@ -1,0 +1,112 @@
+import {hash} from './gotham-design.js'
+import {landAt,beachAt,reserved} from './gotham-geography.js'
+import {vacant} from './gotham-network.js'
+import {pylon} from './gotham-pylons.js'
+
+const sizes={bin:[.7,.74,1.11],sack:[.64,.54,.68],crate:[.86,.76,.72],hurdle:[1.85,.6,1.04]}
+const gray=0x394450,black=0x171d28,orange=0xf36927,white=0xefe8d6
+
+// Each object in this tile shares one material. Only the few actually
+// struck get rest poses and send updated vertex ranges to the GPU.
+export function looseItem(b,id,kind,x,z,rx,rz,base=.08){
+  const mat=b.loose,f=b.frame(x,z,rx,rz)
+  if(kind==='pylon'){
+    const cone=pylon({solids:b.solids,pylons:mat,frame:b.frame},{x,z,nx:rx,nz:rz,y:base},0)
+    cone.streetId=id
+    return cone
+  }
+  const [w,d,h]=sizes[kind]
+  const tint=hash(Math.floor(x),Math.floor(z))
+  const box=(u,y,v,W,H,D,color)=>f.box(u,y+base,v,W,H,D,color,mat)
+  const wall=(u,y,v,W,H,color)=>f.wall(mat,u,y+base,v,W,H,undefined,color)
+  const obj=b.solids.fixture(kind,x,z,w,d,base+h,[mat],()=>{
+    if(kind==='bin'){
+      const body=[0x23574c,0x2c475c,0x565e63][tint%3]
+      box(0,.51,0,.61,.91,.64,body)
+      box(0,.99,0,.69,.1,.72,black)
+      box(0,1.044,.02,.53,.065,.59,body)
+      for(const u of [-.26,.26]){
+        box(u,.128,.25,.1,.21,.22,black)
+        box(u,.54,-.33,.033,.7,.054,gray)
+      }
+      box(0,1.01,.352,.51,.07,.076,gray)
+      wall(0,.69,-.327,.27,.24,white)
+      wall(0,.69,-.334,.17,.17,body)
+      for(let i=0;i<3;i++)wall(0,.47-.052*i,-.33,.18-i*.025,.023,0xabada3)
+    }else if(kind==='hurdle'){
+      for(const side of [-1,1]){
+        box(side*.74,.064,0,.21,.128,d,black)
+        box(side*.74,.53,0,.093,.97,.13,orange)
+      }
+      for(const y of [.35,.8]){
+        box(0,y,0,w,.21,.11,white)
+        for(const j of [-1,1])for(let i=0;i<5;i++){
+          const p=(dx,t)=>f.at(i*.35-.84+dx+.14*t,base+y-.106+t*.212,.059*j)
+          mat.quad(p(0,0),p(.17,0),p(.17,1),p(0,1),orange)
+        }
+      }
+    }else if(kind==='crate'){
+      const wood=tint%2?0xac7741:0x967053
+      box(0,h/2,0,w-.06,h,d-.11,wood)
+      for(const s of [-1,1]){
+        for(let i=0;i<4;i++)box(0,.12+i*.166,s*.342,w,.133,.06,0xc19263)
+        box(s*.33,.36,0,.083,.72,.761,wood)
+        box(s*.28,h,0,.102,.04,d,wood)
+      }
+      wall(.05,.39,-.376,.18,.23,white)
+      for(let i=0;i<5;i++)wall(i*.023,.38,-.383,.012,.11,gray)
+    }else{
+      const point=(j,r,y)=>f.at(r*Math.sin(j*.785)+.07*y,base+y,.81*r*Math.cos(j*.785))
+      for(let i=0;i<8;i++){
+        const c=i%2?0x2e3642:0x191d25
+        for(const [a,l,t,r] of [[.22,0,.31,.16],[.31,.16,.27,.43],[.27,.43,.043,.6],[.043,.6,.11,.67]]){
+          mat.quad(point(i,a,l),point(i+1,a,l),point(i+1,t,r),point(i,t,r),c)
+        }
+      }
+    }
+  },Math.atan2(-rz,rx))
+  obj.streetId=id
+  obj.baseY=base
+  return obj
+}
+
+export function dressStreet(b,tile,network,sites){
+  const objects=[]
+  function place(id,owner,u,v,kind,base=.08,venue=false){
+    const {rx,rz}=owner
+    const x=owner.x+u*rx+v*rz,z=owner.z+u*rz-v*rx
+    if(!landAt(x,z)||beachAt(x,z)||!venue&&reserved(x,z,1))return
+    if(!vacant(network,x,z,kind==='hurdle'?1.2:.61,0,1.35))return
+    objects.push(looseItem(b,id,kind,x,z,rx,rz,base))
+  }
+  for(const lot of tile.lots){
+    if(lot.inner)continue
+    const {width:w,depth:d,address:id,seed}=lot
+    const work=lot.service||lot.use==='freight'||lot.use==='yard'
+    if(!work&&seed%5>1)continue
+    const u=w*.5-1,v=-d/2-(lot.service?1:2.62)
+    const type=work?['crate','bin','hurdle','pylon'][seed%4]:'bin'
+    place(id,lot,u,v,type)
+    if(w>8&&(work||seed%7===1))place(id+'/2',lot,u-1.52,v,work?'crate':'sack')
+    if(work&&w>11)place(id+'/3',lot,-u,v,'pylon')
+  }
+  for(const {road,i} of tile.roads){
+    if(!road.yard||i!==road.line.length-1)continue
+    const p=road.sample(road.length-2),frame={x:p.x,z:p.z,rx:p.nx,rz:p.nz}
+    for(const dir of [-1,1])place(road.name+dir,frame,dir*1.83,-1.44,'pylon',.02,true)
+    place(road.name,frame,0,0,'hurdle',.02,true)
+  }
+  for(const site of sites){
+    const {name,kind,depth:d,approach}=site
+    if(!kind||approach<11)continue
+    const spot=(index,u,v,type)=>place(name+'/'+index,site,u,-d/2-v,type,.04,true)
+    if(kind==='club'){
+      for(const [i,type] of ['bin','bin','sack','crate','crate'].entries())spot(i,-23+i*1.17,3.62,type)
+      for(let j=0;j<4;j++)spot(10+j,14+1.42*j,8.5,'pylon')
+      spot(21,21,8.5,'hurdle')
+    }else{
+      for(const sign of [-1,1])spot(sign,sign*7,approach-2,'bin')
+    }
+  }
+  return objects
+}

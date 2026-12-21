@@ -92,8 +92,8 @@ export class CityTour {
       if(result.closing>1)this.cruise.cancel()
       const s=Math.sin(car.yaw),c=Math.cos(car.yaw)
       const dx=result.x-car.x,dz=result.z-car.z
-      if(hit.object?.kind==='pylon'){
-        if(result.breaks)trial.onContact?.(dx*c-dz*s,dx*s+dz*c,Math.hypot(vx,vz),'pylon',0)
+      if(hit.object?.kind==='pylon'||hit.object?.streetId){
+        if(result.breaks)trial.onContact?.(dx*c-dz*s,dx*s+dz*c,Math.hypot(vx,vz),hit.object.kind,0)
         continue
       }
       if(result.closing<.2)continue

@@ -247,7 +247,7 @@ test('County lights have a clear support and visible lenses for every approach',
 
 test('landmark detail is local, keeps the same collision body and uses finite coordinates',()=>{
   const b={wheel:observationWheel({value:0}),halo(){},spill(){},caption(){}}
-  for(const key of ['walk','city','metal','props','lights','relief'])b[key]=new Batch(key)
+  for(const key of ['walk','city','metal','props','lights','relief','posters','signs'])b[key]=new Batch(key)
   b.frame=streets(b)
   const bodies=[]
   b.solid=(...args)=>bodies.push(args)

@@ -176,6 +176,17 @@ export class ImpactAudio {
       this.play(this.water, 1.85, 1, 0, .93)
       return
     }
+    // Separate the ring of a lid, wood on asphalt, hollow rails and bags.
+    // Use the existing short impulse and resonators so successive impacts
+    // have no sample synthesis or loading on the simulation path.
+    if (material==='bin'||material==='crate'||material==='hurdle'||material==='sack') {
+      const level=.36+.79*Math.sqrt(clamp(speed/27))
+      const tone=material==='bin'?1.71:material==='crate'?1.14:material==='sack'?.54:.78
+      this.play(this.pylon,level,tone+.045*noise(),pan,.18)
+      if(material!=='sack')this.play(material==='bin'?this.panels.rail:this.body,
+        level*(material==='crate'?.44:.56),material==='hurdle'?1.59:1.97,pan,.22)
+      return
+    }
     if (material === 'pylon') {
       const force = Math.sqrt(clamp(speed/30))
       this.play(this.pylon, .62+1.36*force, 1.05-.12*force+.063*noise(), pan, .164)

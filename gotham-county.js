@@ -26,9 +26,26 @@ function place(id,name,route,u,v,sign,description){
   return {id,name,description,get layout(){return county},get spawn(){return start().spawn},get road(){return start().road}}
 }
 
+// Start outside the entrance, far enough back to approach at street speed.
+function approachStart(id,title,kind,description){
+  let start
+  function approach(){
+    if(start)return start
+    const site=landmarks.find(site=>site.kind===kind)
+    const {road,p}=closestStreet(network().streets,visit(site).spawn)
+    const sign=road.oneWay??((site.x-p.x)*p.nx+(site.z-p.z)*p.nz>=0?1:-1)
+    const q=road.sample(Math.max(15,Math.min(road.length-15,p.s-80*sign)))
+    const spawn={...offset(q,road.oneWay?0:sign*2.28),level:0,yaw:Math.atan2(-sign*q.nz,sign*q.nx)}
+    return start={spawn,road}
+  }
+  return {id,name:title,description,get layout(){return county},get spawn(){return approach().spawn},get road(){return approach().road}}
+}
+
 export const countyStarts=[
   place('trigate','Trigate Bridge','trigate',159,301,1,
     'Cross Gotham River toward Arkham. At the far bank, stay on Trigate for the lights of Uptown or take Exit 9 to the island.'),
+  approachStart('county-bowery','Bowery at night','club',
+    'Look for the neon iceberg on Tribune Street. Follow the service roads through the Bowery.'),
   place('west-bank','West River Drive','West River Drive',239,413,1,
     'Southbound beside Gotham River. Keep the city on your left and the water on your right, then pass under Brown Bridge for West Beach.'),
   place('mile','Amusement Mile','Amusement Mile',377,187,1,
@@ -63,9 +80,9 @@ function visit(site){
   return {id,name,get spawn(){
     if(spawn)return spawn
     const d=approach+depth*.5
-    const {p}=closestStreet(network().streets,{x:x-rz*d,z:z+rx*d})
-    const sign=(x-p.x)*p.nx+(z-p.z)*p.nz>=0?1:-1
-    spawn={...offset(p,sign*2.2),yaw:Math.atan2(-sign*p.nz,sign*p.nx),level:0}
+    const {road,p}=closestStreet(network().streets,{x:x-rz*d,z:z+rx*d})
+    const sign=road.oneWay??((x-p.x)*p.nx+(z-p.z)*p.nz>=0?1:-1)
+    spawn={...offset(p,road.oneWay?0:sign*2.2),yaw:Math.atan2(-sign*p.nz,sign*p.nx),level:0}
     return spawn
   }}
 }

@@ -1,3 +1,5 @@
+import {workshop} from './gotham-masonry.js'
+import {bowery} from './gotham-bowery.js'
 import {Batch} from './scenery.js'
 import {landmarks} from './gotham-geography.js'
 import {tier} from './gotham-skyline.js'
@@ -263,7 +265,17 @@ function monument(b,f){
   }
 }
 
+const venues={...bowery}
+
 export function landmark(b,site){
+  const build=venues[site.kind]
+  if(build){
+    const model=workshop(b,site,'shell',b.max)
+    const {w,d,approach}=model
+    model.ground(0,(d-approach)/2,w+6,d+approach+3,stone,.018)
+    build(model)
+    return
+  }
   const {x,z,rx,rz,width:w,depth:d,height:h,kind,approach}=site
   const f=b.frame(x,z,rx,rz),angle=Math.atan2(-rz,rx)
   const base=kind==='wheel'?32:kind==='control'?w*.44:w
@@ -298,6 +310,11 @@ export function landmark(b,site){
 }
 
 export function distantLandmark(b,site){
+  const build=venues[site.kind]
+  if(build){
+    if(site.height>48)build(workshop(b,site,'far',false))
+    return
+  }
   // Only the taller, stepped towers show through the fog from a far bank.
   if(site.kind==='needle')tower(b,b.frame(site.x,site.z,site.rx,site.rz),site,true)
 }
@@ -305,6 +322,11 @@ export function distantLandmark(b,site){
 // The inner tile pass adds architectural relief without adding any
 // collision bodies. Its geometry can disappear behind the next block.
 export function entrance(b,site,max){
+  const build=venues[site.kind]
+  if(build){
+    build(workshop(b,site,'detail',max))
+    return
+  }
   const {x,z,rx,rz,width:w,depth:d,height:h,kind}=site
   const f=b.frame(x,z,rx,rz),edge=-d/2
   if(kind==='control'||kind==='circus')return

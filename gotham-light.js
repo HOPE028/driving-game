@@ -170,7 +170,7 @@ export function illumination(meshes,map,scans){
     tex.needsUpdate=true
     detail[name+'Map']={value:tex}
   }
-  const surfaces=['road','paint','walk','props','city','relief','metal','lawn','hardware']
+  const surfaces=['road','paint','walk','props','city','relief','metal','lawn','hardware','loose']
   if(meshes.sand)surfaces.push('sand')
   for(const key of surfaces){
     const mat=meshes[key].material,base=mat.onBeforeCompile
