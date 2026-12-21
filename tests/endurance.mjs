@@ -212,6 +212,10 @@ export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',ra
     const {cityDriver}=city?await import('./tests/city-driver.js'):{}
     const {nextLight}=city?await import('./city-hud.js'):{}
     const route={lap:1,metres:0}
+    let cityClick,firstCityWork
+    if(city)document.querySelector('#cityStart').addEventListener('click',()=>{
+      cityClick=performance.now()
+    },{capture:true,once:true})
     let trafficCount,ultra,waiting=0,continuousStop=0,longestStop=0
     const {BufferGeometry}=await import('three')
     const {controls,stageDriver}=await import('./tests/lap-driver.js')
@@ -290,6 +294,7 @@ export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',ra
       // Wall time from simulation entry through WebGL submission. This
       // excludes the HUD and any subsequent GPU or browser scheduling.
       work=performance.now()-prevTime
+      if(city&&info)firstCityWork??=work
       if(lobby&&this.world.rival?.rivals){
         views++
         let age=0
@@ -341,6 +346,8 @@ export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',ra
       const {sizes,reflections,changes:transitions,internal}=timing.sample(last)
       Object.assign(stats,{sizes,reflections})
       if(city){
+        if(start===first)stats.launch={clickToStepMs:+(first-cityClick).toFixed(1),
+          firstWorkMs:+firstCityWork.toFixed(1)}
         Object.assign(stats,{district:city.district,trafficCount,ultra,stoppedSeconds:+waiting.toFixed(2),
           longestStopSeconds:+longestStop.toFixed(2)})
         waiting=0
@@ -401,6 +408,9 @@ export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',ra
     }
     Driving.prototype.step=function(dt,input){
       const {car:c,trial:t,world}=this
+      // The city can draw traffic under the loading screen with step(0).
+      // Report that wait separately. Time every frame once controls open.
+      if(city&&!info&&!document.querySelector('#mapLoading').hidden)return step.call(this,dt,input)
       const now=performance.now()
       if(multiplayer){
         // A guest may warm a new circuit before the room is ready. Keep
@@ -599,6 +609,8 @@ export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',ra
       assert.ok(samples.every(r=>r.recorded<=9001),'Replay recording is bounded')
       assert.ok(samples.at(-1).replayClips>=Math.floor((windows*seconds-30)/900),'Rotated the replay')
     }else if(city){
+      const {clickToStepMs,firstWorkMs}=samples[0].launch
+      assert.ok(clickToStepMs>0&&firstWorkMs>=0,'Missing city launch timing')
       assert.ok(samples.every(r=>r.ultra===city.plus&&
         (city.traffic==='empty'?r.trafficCount===0:r.trafficCount>0)),'City graphics or traffic mismatch')
       assert.ok(samples.at(-1).distance>windows*seconds*3,'City driver stopped')
