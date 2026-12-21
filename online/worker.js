@@ -152,8 +152,8 @@ async function handle(request, { DB:db, ORIGIN }) {
   const action = url.pathname.slice(api.length)
   const body = await payload(request)
   if (['register', 'login', 'logout'].includes(action)) {
-    const {name, cookie} = await authenticate(action, body, request, db)
-    return reply({name}, 200, cookie)
+    const {name, cookie, token} = await authenticate(action, body, request, db)
+    return reply(token ? {name, token} : {name}, 200, cookie)
   }
   const player = await currentPlayer(request, db)
   if (action === 'profile') return reply(await editProfile(db, player, body))
@@ -169,7 +169,7 @@ async function handle(request, { DB:db, ORIGIN }) {
   if (action === 'board') return reply(await board(db, key, player))
   if (!player) throw new ApiError(401, 'Sign in again.')
   if (action === 'start') {
-    // Guard against another tab switching accounts. Only the cookie
+    // Guard against another tab switching accounts. Only the session
     // authenticates the request and selects the database owner.
     if (body.expectedName !== player.name) throw new ApiError(401, 'Account changed. Reopen your profile.')
     return reply(await begin(db, player, key))

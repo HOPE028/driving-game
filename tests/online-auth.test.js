@@ -61,6 +61,10 @@ test('loopback-only development cookies are distinct and the server enforces exp
   const local = 'http://127.0.0.1:8088'
   const user = driver()
   await assert.rejects(authenticate('register', user, request('', 'http://velocity.test'), db), {status:403})
+  for (const mode of ['embedded', 'temporary']) {
+    const req = new Request(local, {headers:{'x-velocity-session':mode}})
+    await assert.rejects(authenticate('register', user, req, db), {status:403})
+  }
   const first = await authenticate('register', user, request('', local), db)
   assert.match(first.cookie, /^velocity-local=/)
   assert.doesNotMatch(first.cookie, /Secure/)

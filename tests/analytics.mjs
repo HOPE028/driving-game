@@ -18,12 +18,16 @@ export async function analyticsTest(page) {
   let block = false
   // Use the standard performance circuit and a drift-capable car on all reloads.
   await page.addInitScript(() => {
+    if (window !== top) return
     localStorage['apex.prefs.2'] ??= JSON.stringify({track:'tsukuba',car:0,mapDetail:'performance',graphics:'performance'})
   })
   page.on('pageerror', error => errors.push(error.message))
   await page.routeWebSocket('**/*', socket => socket.close())
   await page.route('**/*', async route => {
     const request = route.request(), url = request.url()
+    // The guest profile must still work when the account service is blocked.
+    if (url.split('?')[0] === 'https://velocity-records.yaypasha.workers.dev/account')
+      return route.abort('blockedbyclient')
     if (url === sdk) {
       scripts.push(await request.allHeaders())
       return route.fulfill({contentType:'text/javascript', headers:{'access-control-allow-origin':'*'}, body:`
@@ -111,12 +115,9 @@ export async function analyticsTest(page) {
   assert.equal(await page.evaluate(() => localStorage.getItem('velocity.analytics')), null)
   await page.click('#skipWheel')
   await page.click('#driverButton')
-  assert.equal(await page.isVisible('#loginPassword'), false)
-  assert.equal(await page.getAttribute('#profilePanel .onlineRoute a','href'),
-    'https://velocity-records.yaypasha.workers.dev/#profile')
-  assert.ok(await page.isVisible('#profilePanel .onlineRoute a'))
-  assert.equal(await page.getAttribute('#worldPanel .onlineRoute a','href'),
-    'https://velocity-records.yaypasha.workers.dev/#world')
+  assert.equal(await page.textContent('#profileHeading'), 'Create account')
+  assert.equal(await page.locator('#loginPassword, #profilePanel a, #worldPanel a').count(), 0)
+  await page.click('[data-access=guest]')
   await page.fill('#profileName','LocalTrackProbe')
   await page.click('#saveDriver')
   await page.waitForSelector('#driverLabel:has-text("LocalTrackProbe")')
@@ -124,7 +125,7 @@ export async function analyticsTest(page) {
   // assembled in JS. The mock cannot validate the SDK's encoded snapshots.
   const exposed = await page.evaluate(() => {
     const {session_recording:rec, autocapture:auto} = posthog.config
-    return ['driverButton','driverLabel','profilePanel','profileName','loginName','loginPassword',
+    return ['driverButton','driverLabel','profilePanel','profileName','accountFrame',
       'worldPanel','worldStatus','timesPanel','wheelStart','lobbyPanel','lobbyYou','hud','rivals',
       'result','view','cityMap'].filter(id => {
       const node = document.getElementById(id)
@@ -208,6 +209,7 @@ export async function analyticsTest(page) {
     window.addEventListener('click', e => points.push({x:e.clientX,y:e.clientY,type:'click',attr:'private'}), true)
   })
   await page.click('#driverButton')
+  await page.click('[data-access=guest]')
   await page.click('#profileName')
   await page.click('#dismiss')
   await page.click('#cars')

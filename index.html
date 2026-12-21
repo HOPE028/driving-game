@@ -59,7 +59,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
 <link rel="stylesheet" href="wheel-card.css?v=guide3">
 <link rel="stylesheet" href="drift.css?v=wheel1">
 <link rel="stylesheet" href="carplay.css?v=wheel1">
-<link rel="stylesheet" href="records.css?v=accounts1">
+<link rel="stylesheet" href="records.css?v=accounts2">
 <link rel="stylesheet" href="city.css?v=conditions1">
 <link rel="stylesheet" href="crash.css?v=raceparts1">
 <script type="importmap">
@@ -75,9 +75,11 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./crash-recovery.js":"./crash-recovery.js?v=raceparts1",
   "./crash-hud.js":"./crash-hud.js?v=raceparts1",
   "./part-visuals.js":"./part-visuals.js?v=rocket1",
-  "./records-ui.js":"./records-ui.js?v=crash1",
+  "./records-ui.js":"./records-ui.js?v=accounts2",
+  "./account.js":"./account.js?v=accounts2",
+  "./pages-account.js":"./pages-account.js?v=accounts2",
   "./lap-conditions.js":"./lap-conditions.js?v=drivers1",
-  "./online-laps.js":"./online-laps.js?v=crash1",
+  "./online-laps.js":"./online-laps.js?v=accounts2",
   "./driver-profile.js":"./driver-profile.js?v=drivers1",
   "three":"./vendor/three.module.min.js",
   "./city-routes.js":"./city-routes.js?v=hinoki1",
@@ -901,10 +903,6 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   <section id="profilePanel" class="ph-no-capture" hidden aria-labelledby="profileHeading">
     <div class="small">Driver profile</div>
     <h2 id="profileHeading">Guest</h2>
-    <div class="onlineRoute" hidden>
-      <a href="https://velocity-records.yaypasha.workers.dev/#profile" target="_blank" rel="noopener noreferrer">Sign in or create an account ↗</a>
-      <p>Opens the online game in a new tab. Your guest profile and local lap times stay here.</p>
-    </div>
     <div id="accountStats" hidden>
       <div><strong id="totalLaps"></strong>Laps</div>
       <div><strong id="cleanLaps"></strong>Clean</div>
@@ -941,10 +939,6 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
     <div class="small">Solo time trial</div>
     <h2 id="worldHeading">World leaderboard</h2>
     <div class="recordNav"><button data-open="times">This browser</button><button data-open="profile" id="worldProfile">Driver profile</button></div>
-    <div class="onlineRoute" hidden>
-      <a href="https://velocity-records.yaypasha.workers.dev/#world" target="_blank" rel="noopener noreferrer">View the live leaderboard ↗</a>
-      <p>Opens the online game in a new tab. You can browse times as a guest.</p>
-    </div>
     <div class="boardFilters" id="boardFilters">
       <label>Track<select id="boardTrack"></select></label>
       <label>Car<select id="boardCar"></select></label>

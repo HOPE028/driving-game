@@ -3,7 +3,7 @@ import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
 import { ApiError } from './errors.js'
 import { driverName, loginName, nameHelp } from '../driver-profile.js'
 
-const lifetime = 7 * 24 * 60 * 60
+const cookieLifetime = 7 * 24 * 60 * 60
 const digest = text => createHash('sha256').update(text).digest('hex')
 
 // Keep the working set within a Worker isolate. See OWASP Password Storage
@@ -31,14 +31,29 @@ export async function throttle(db, key, limit, seconds) {
 function session(request) {
   const url = new URL(request.url)
   const local = url.protocol === 'http:' && url.hostname === '127.0.0.1'
-  if (!local && url.protocol !== 'https:') throw new ApiError(403, 'Sign in over HTTPS.')
-  const name = local ? 'velocity-local' : '__Host-velocity'
+  const mode = request.headers.get('x-velocity-session')
+  if (url.protocol !== 'https:' && (!local || mode !== null))
+    throw new ApiError(403, 'Sign in over HTTPS.')
+  if (mode !== null && mode !== 'embedded' && mode !== 'temporary')
+    throw new ApiError(403, 'Unknown session mode.')
+
+  // Keep existing first-party sessions valid, but never accept a token
+  // issued for one transport on another, even if the caller relabels it.
+  const hashToken = token => digest(mode ? mode + ':' + token : token)
+  if (mode === 'temporary') {
+    const token = request.headers.get('authorization')?.match(/^Bearer ([a-f0-9]{64})$/)?.[1]
+    return { hash: token ? hashToken(token) : null, hashToken, lifetime: 2 * 60 * 60 }
+  }
+  const embedded = mode === 'embedded'
+  const name = local ? 'velocity-local' : embedded ? '__Host-velocity-pages' : '__Host-velocity'
+  const flags = embedded ? 'SameSite=None; Secure; Partitioned' : local ? 'SameSite=Lax' : 'SameSite=Lax; Secure'
   const cookies = (request.headers.get('cookie') ?? '').split(';')
   const entry = cookies.map(c => c.trim()).find(c => c.startsWith(name + '='))
   const token = entry?.slice(name.length + 1) ?? ''
   return {
-    hash: /^[a-f0-9]{64}$/.test(token) ? digest(token) : null,
-    cookie: value => `${name}=${value}; Max-Age=${value ? lifetime : 0}; Path=/; HttpOnly; SameSite=Lax${local ? '' : '; Secure'}`
+    hash: /^[a-f0-9]{64}$/.test(token) ? hashToken(token) : null,
+    hashToken, lifetime: cookieLifetime,
+    cookie: value => `${name}=${value}; Max-Age=${value ? cookieLifetime : 0}; Path=/; HttpOnly; ${flags}`
   }
 }
 
@@ -52,13 +67,13 @@ export async function currentPlayer(request, db) {
 
 // The caller checks the request origin, method, JSON type and size.
 export async function authenticate(action, body, request, db) {
-  const { hash, cookie } = session(request)
+  const { hash, hashToken, lifetime, cookie } = session(request)
   if (!body || typeof body !== 'object' || Array.isArray(body))
     throw new ApiError(400, 'Invalid account request.')
   if (action === 'logout') {
     if (Object.keys(body).length) throw new ApiError(400, 'Unexpected logout fields.')
     if (hash) await db.prepare('DELETE FROM sessions WHERE hash = ?').bind(hash).run()
-    return { name: null, cookie: cookie('') }
+    return { name: null, cookie: cookie?.('') }
   }
   const name = action === 'register' ? driverName(body.name) : loginName(body.name)
   if (!['login', 'register'].includes(action) || Object.keys(body).length !== 2 || !name)
@@ -94,7 +109,7 @@ export async function authenticate(action, body, request, db) {
   await db.batch([
     db.prepare('DELETE FROM sessions WHERE hash = ? OR expires <= ?').bind(hash, now),
     db.prepare('INSERT INTO sessions (hash, player, expires) VALUES (?, ?, ?)')
-      .bind(digest(token), player.id, now + lifetime * 1000)
+      .bind(hashToken(token), player.id, now + lifetime * 1000)
   ])
-  return { name: player.name, cookie: cookie(token) }
+  return cookie ? { name: player.name, cookie: cookie(token) } : { name: player.name, token }
 }

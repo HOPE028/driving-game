@@ -1,32 +1,9 @@
 import { boardKey, lapSetup, rules } from './lap-conditions.js'
 
-// No identifiers in the URL, credential cache in JS, cross-origin redirects
-// or offline retry queue that could publish a lap under a different account.
-export async function request(action, body = {}) {
-  let result, response
-  try {
-    response = await fetch('/api/velocity/' + action, {
-      method: 'POST', credentials:'same-origin', mode:'same-origin', redirect:'error',
-      referrerPolicy:'strict-origin', cache:'no-store',
-      headers: {'Content-Type':'application/json','X-Velocity':'1'},
-      signal:AbortSignal.timeout(10000), body:JSON.stringify(body)
-    })
-    result = await response.json()
-  } catch {
-    throw Error('Service unavailable. Check your connection and retry.')
-  }
-  if (!response.ok) {
-    const error = Error(result.error || 'Request failed.')
-    error.status = response.status
-    throw error
-  }
-  return result
-}
-
 // Only an actual solo line crossing starts a submission. The game never
 // awaits networking and retains the existing local ghost/record pipeline.
 export class OnlineLaps {
-  constructor(getName, getLine, report, send = request) {
+  constructor(getName, getLine, report, send) {
     Object.assign(this, {getName, getLine, report, send})
   }
 

@@ -28,6 +28,7 @@ const types = {'.html':'text/html; charset=utf-8', '.css':'text/css', '.js':'tex
 export const allowed = new Set([
   'steering.html', 'LICENSE', 'vendor/LICENSE',
   'records-ui.js', 'online-laps.js', 'lap-conditions.js', 'driver-profile.js', 'records.css',
+  'account.js', 'pages-account.js', 'account-frame.js',
   'CREDITS.md', 'VEHICLES.md', 'MULTIPLAYER.md', 'WHEEL.md', 'velocity.css', 'style.css', 'controls.css', 'wheel-card.css', 'wheel-face.css', 'wheel-rim.svg', 'wheel.css', 'wheel-menu.css', 'wheel.webmanifest', 'wheel-icon-180.png', 'wheel-icon-512.png', 'vendor/qrcode.mjs', 'vendor/qrcode-LICENSE', 'vendor/vibration-LICENSE', 'vendor/titillium-web/700.woff2', 'vendor/titillium-web/900.woff2', 'vendor/titillium-web/LICENSE', 'race-menu.css', 'tracks.css',
   'crash.css', 'pace.css', 'replay.css', 'ai-race.css', 'drift.css', 'city.css', 'car-menu.css', 'car-menu.js',
   'batmobile.js','batmobile-cabin.js','batmobile-phone.js','jet-score.js','music/jet-ignition.mp3',

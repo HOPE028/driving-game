@@ -7,6 +7,7 @@ import { mkdirSync, writeFileSync, readFileSync, unlinkSync, rmdirSync } from 'n
 import { tmpdir } from 'node:os'
 import { localDatabase } from '../online/local-db.mjs'
 import { localServer } from '../online/local-server.mjs'
+import worker from '../online/worker.js'
 import { lobbyServer } from '../lobby-server.mjs'
 import { analyticsTest } from './analytics.mjs'
 import { raceCoastTest } from './multiplayer.mjs'
@@ -20,6 +21,13 @@ const api = page => page.waitForResponse(r => r.url() === site + 'api/velocity/f
 const legacy = JSON.stringify({time:50, frames:[1,2,3]})
 
 const production = process.argv.includes('--production-assets')
+function pagePolicy(path) {
+  const section = readFileSync('online/dist/_headers', 'utf8').split('\n' + path + '\n')[1]?.split(/\n\//)[0]
+  const policy = section?.match(/Content-Security-Policy: (.+)/)?.[1]
+  assert.ok(policy, 'Missing CSP for ' + path)
+  return {'Content-Security-Policy':policy}
+}
+
 async function open(staticOnly = false, link = '') {
   const page = await browser.newPage({serviceWorkers:'block',viewport:{width:1280,height:800}})
   page.on('pageerror', e => errors.push(e.message))
@@ -34,11 +42,7 @@ async function open(staticOnly = false, link = '') {
     if (staticOnly && url === site) return route.fulfill({path:'index.html'})
     if (production && !staticOnly && !url.startsWith(site + 'api/')) {
       const file = new URL(url).pathname.slice(1) || 'index.html'
-      const headers = {}
-      if (file === 'index.html') {
-        const [policy] = readFileSync('online/dist/_headers', 'utf8').match(/(?<=Content-Security-Policy: ).+/)
-        headers['Content-Security-Policy'] = policy
-      }
+      const headers = file === 'index.html' ? pagePolicy('/') : {}
       return route.fulfill({path:'online/dist/' + file, headers})
     }
     if (staticOnly && url.startsWith(site + 'api/')) errors.push('API call on static host')
@@ -63,6 +67,7 @@ async function check() {
   const until = (selector, value) => page.waitForFunction(([selector, value]) =>
     document.querySelector(selector).textContent.includes(value), [selector, value])
   await page.waitForSelector('#accountForm')
+  assert.equal(await text('#profileHeading'), 'Create account')
   assert.equal(new URL(page.url()).hash, '')
   await page.click('[data-access=guest]')
   await page.fill('#profileName', 'R3T4RD')
@@ -173,6 +178,104 @@ async function check() {
   console.log('Online profile, lobby, simulated lap, public board, network failure and static guest and garage default checks passed.')
 }
 
+// Simulate both public HTTPS origins from disk. Let Chrome enforce the frame
+// boundary and manage cookies, with the actual API backed by disposable SQLite.
+async function checkPages() {
+  const pages = 'https://hope028.github.io/driving-game/'
+  const ORIGIN = 'https://velocity-records.yaypasha.workers.dev'
+  const DB = localDatabase()
+  const page = await browser.newPage({serviceWorkers:'block', viewport:{width:1280,height:800}})
+  const form = page.frameLocator('#accountFrame')
+  const policy = pagePolicy('/account')
+  assert.match(policy['Content-Security-Policy'], /frame-ancestors https:\/\/hope028\.github\.io(?:;|$)/)
+  let blocked = false
+  page.on('pageerror', error => errors.push(error.message))
+  await page.routeWebSocket('**/*', socket => socket.close())
+  await page.route('**/*', async route => {
+    const req = route.request(), url = new URL(req.url())
+    if (url.href.startsWith(pages)) return route.fulfill({path:url.pathname.slice('/driving-game/'.length) || 'index.html'})
+    if (url.origin !== ORIGIN) return route.abort()
+    if (url.pathname === '/account') return route.fulfill({path:'online/dist/account.html', headers:policy})
+    if (!url.pathname.startsWith('/api/velocity/')) return route.fulfill({path:'online/dist' + url.pathname})
+    const headers = await req.allHeaders()
+    assert.equal(headers.origin, ORIGIN)
+    assert.equal(headers['x-velocity-session'], blocked ? 'temporary' : 'embedded')
+    const response = await worker.fetch(new Request(req.url(), {
+      method:req.method(), headers, body:req.postDataBuffer()
+    }), {DB, ORIGIN})
+    return route.fulfill({status:response.status, headers:Object.fromEntries(response.headers), body:await response.text()})
+  })
+  await page.addInitScript(({origin, secret}) => {
+    if (window !== top) return
+    localStorage.setItem('velocity.analytics','decline')
+    localStorage.setItem('apex.prefs.2', JSON.stringify({
+      car:0, track:'tsukuba', audio:false, mapDetail:'performance', graphics:'performance'
+    }))
+    window.addEventListener('message', event => {
+      if (event.origin !== origin) return
+      const text = JSON.stringify(event.data)
+      if (text.includes(secret) || /[a-f0-9]{64}/.test(text)) throw Error('Credential exposed to the game')
+    })
+  }, {origin:ORIGIN, secret:password})
+
+  async function submit() {
+    await form.locator('#loginName').fill('PagesDriver')
+    await form.locator('#loginPassword').fill(password)
+    await form.locator('#accountSubmit').click()
+    await page.waitForSelector('#accountStats')
+    assert.equal(await page.textContent('#driverLabel'), 'PagesDriver')
+    assert.equal(page.url(), pages)
+    assert.equal(page.context().pages().length, 1)
+  }
+
+  try {
+    await page.goto(pages)
+    await page.click('#skipWheel', {timeout:60000})
+    await page.click('#driverButton')
+    assert.equal(await page.textContent('#profileHeading'), 'Create account')
+    assert.equal(await page.getAttribute('[data-access=register]', 'aria-pressed'), 'true')
+    await form.locator('#registerHelp').waitFor()
+    assert.equal(await page.evaluate(() => document.querySelector('#accountFrame').contentDocument), null)
+    assert.equal(await page.locator('#loginPassword').count(), 0)
+    await page.click('[data-access=guest]')
+    await page.waitForSelector('#driverForm')
+    await page.click('[data-access=login]')
+    await form.locator('#loginPassword[autocomplete=current-password]').waitFor()
+    await page.click('#dismiss')
+    await page.click('#driverButton')
+    await form.locator('#loginPassword[autocomplete=new-password]').waitFor()
+    assert.equal(await form.locator('#accountSubmit').textContent(), 'Create account')
+    await submit()
+    await page.reload()
+    await page.click('#skipWheel', {timeout:60000})
+    await page.waitForSelector('#driverLabel:has-text("PagesDriver")')
+    await page.click('#driverButton')
+    await page.click('#profilePanel [data-open=world]')
+    await page.waitForSelector('#boardNotice:has-text("No clean laps")')
+    await page.click('#worldProfile')
+    await page.click('#signOut')
+    await page.waitForSelector('#driverLabel:has-text("Sign in")')
+    // With third-party storage unavailable, an existing account can still sign in.
+    blocked = true
+    await page.addInitScript(() => {
+      if (window !== top) Object.defineProperty(document, 'cookie', {get:() => '', set:() => {}})
+    })
+    await page.reload()
+    await page.click('#skipWheel', {timeout:60000})
+    await page.click('#driverButton')
+    await page.click('[data-access=login]')
+    await form.locator('#loginPassword[autocomplete=current-password]').waitFor()
+    await submit()
+    await page.click('#signOut')
+    await page.waitForSelector('#driverLabel:has-text("Sign in")')
+    assert.deepEqual(errors, [])
+    console.log('In-place Pages signup, session restore, leaderboard, logout and storage-blocked login passed.')
+  } finally {
+    await page.context().close()
+    DB.close()
+  }
+}
+
 // Optional combined pass. Each scenario gets its own contexts and the
 // browser lock stays held until every page and loopback server closes.
 async function checkIntegration() {
@@ -234,6 +337,7 @@ try {
     '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'
   ]})
   await check()
+  if (production) await checkPages()
   if (process.argv.includes('--combined')) await checkIntegration()
 } finally {
   await browser?.close()

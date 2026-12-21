@@ -60,6 +60,10 @@ test('API requires same-origin JSON POSTs, bounds the body and fails closed', as
     [{method:'GET'}, 405],
     [{origin:'https://other.test'}, 403],
     [{headers:{origin:'https://other.test'}}, 403],
+    [{headers:{origin:'https://hope028.github.io','x-velocity-session':'embedded'}}, 403],
+    [{headers:{'x-velocity-session':'temporary','x-velocity':''}}, 403],
+    [{headers:{'x-velocity-session':'unknown'}}, 403],
+    [{headers:{'x-velocity-session':''}}, 403],
     [{headers:{'x-velocity':''}}, 403],
     [{headers:{'content-type':'text/plain'}}, 415],
     [{raw:'{bad'}, 400], [{raw:'[]'}, 400], [{raw:'null'}, 400],
@@ -70,6 +74,59 @@ test('API requires same-origin JSON POSTs, bounds the body and fails closed', as
     assert.equal(res.headers.has('access-control-allow-origin'), false)
     assert.equal(res.headers.get('cache-control'), 'no-store')
   }
+})
+
+test('embedded sessions use a separate partitioned cookie without replacing the first-party login', async t => {
+  const {request, sign, post, password} = service(t)
+  const first = await sign('Driver_A')
+  const headers = {'x-velocity-session':'embedded'}
+  const user = {name:'Driver_B', password}
+  const res = await request('register', first, user, {headers})
+  assert.deepEqual(await res.json(), {name:user.name})
+  const cookie = res.headers.get('set-cookie')
+  assert.match(cookie, /^__Host-velocity-pages=[a-f0-9]{64}; Max-Age=604800; Path=\/; HttpOnly; SameSite=None; Secure; Partitioned$/)
+  const both = {cookie:first.cookie + '; ' + cookie.split(';')[0]}
+  const session = async driver => (await request('session', driver, {}, {headers})).json()
+  assert.deepEqual(await session(first), {name:null})
+  assert.equal((await session(both)).name, user.name)
+  assert.equal((await post('session', both)).name, first.name)
+  const out = await request('logout', both, {}, {headers})
+  assert.deepEqual(await out.json(), {name:null})
+  assert.match(out.headers.get('set-cookie'), /^__Host-velocity-pages=; Max-Age=0; Path=\/; HttpOnly; SameSite=None; Secure; Partitioned$/)
+  assert.deepEqual(await session(both), {name:null})
+  assert.equal((await post('session', both)).name, first.name)
+})
+
+test('temporary sessions ignore cookies, expire within two hours, rotate on login and revoke on logout', async t => {
+  const {DB, request, sign, post, password} = service(t)
+  const first = await sign('Driver_A')
+  const user = {name:'Driver_B', password}
+  async function temporary(action, token, body = {}) {
+    const headers = {'x-velocity-session':'temporary'}
+    if (token) headers.authorization = 'Bearer ' + token
+    const response = await request(action, first, body, {headers})
+    assert.equal(response.status, 200)
+    assert.equal(response.headers.has('set-cookie'), false)
+    assert.equal(response.headers.get('cache-control'), 'no-store')
+    return response.json()
+  }
+  const {name, token} = await temporary('register', null, user)
+  assert.equal(name, user.name)
+  assert.match(token, /^[a-f0-9]{64}$/)
+  const row = await DB.prepare('SELECT hash, expires FROM sessions ORDER BY expires LIMIT 1').first()
+  assert.notEqual(row.hash, token)
+  assert.ok(row.expires > Date.now() && row.expires <= Date.now() + 7200000)
+  assert.deepEqual(await temporary('session'), {name:null})
+  assert.deepEqual(await temporary('session', first.cookie.split('=')[1]), {name:null})
+  assert.deepEqual(await post('session', {cookie:'__Host-velocity=' + token}), {name:null})
+  assert.deepEqual(await temporary('session', token), {name, avatar:0, stats:{laps:0, clean:0, cars:0, tracks:0}})
+  const next = await temporary('login', token, user)
+  assert.match(next.token, /^[a-f0-9]{64}$/)
+  assert.deepEqual(await temporary('session', token), {name:null})
+  assert.equal((await temporary('session', next.token)).name, name)
+  assert.deepEqual(await temporary('logout', next.token), {name:null})
+  assert.deepEqual(await temporary('session', next.token), {name:null})
+  assert.equal((await post('session', first)).name, first.name)
 })
 
 test('guests can read only public records and cannot submit, including under a claimed name', async t => {

@@ -41,7 +41,7 @@ function pageHeaders(html, paths) {
     "worker-src 'self' blob:", "img-src 'self' data: blob:", "media-src 'self' blob:",
     "connect-src 'self' blob: wss://0.peerjs.com wss://itty.ws"
   ].join('; ')
-  return paths.map(path => path + '\n  Cache-Control: no-cache\n  Content-Security-Policy: ' + policy + '\n').join('')
+  return paths.map(path => path + '\n  X-Frame-Options: DENY\n  Cache-Control: no-cache\n  Content-Security-Policy: ' + policy + '\n').join('')
 }
 
 if (!allowed.has('steering.html') || !allowed.has('models/raptor.glb')) throw Error('Incomplete game allowlist')
@@ -49,18 +49,38 @@ source('index.html')
 const index = gamePage('<meta name="velocity-online" content="enabled">')
 if (!index.includes("posthogToken: ''")) throw Error('Check production analytics isolation before building')
 const steering = readFileSync(source('steering.html'), 'utf8')
+// The public garage can embed only the account form. Reuse the dedicated
+// game's markup without its bootstrap, analytics, or WebGL dependencies.
+const form = index.match(/<form method="post" id="accountForm" hidden>[\s\S]*?<\/form>/)?.[0]
+if (!form) throw Error('Missing driver account form')
+const styles = index.match(/<link rel="stylesheet" href="(?:velocity|style|records)\.css[^"]*">/g)
+if (styles?.length !== 3) throw Error('Missing driver account styles')
+const account = `<!doctype html>
+<html lang="en" class="accountPage">
+<head>
+<meta charset="utf-8">
+<title>Driver account</title>
+${styles.join('\n')}
+<script type="module" src="/account-frame.js?v=accounts2"></script>
+</head>
+<body id="profilePanel">${form}</body>
+</html>`
+const accountHeaders = ['/account','/account/','/account.html'].map(path => `${path}
+  Cache-Control: no-cache
+  Content-Security-Policy: default-src 'none'; frame-ancestors https://hope028.github.io; base-uri 'none'; form-action 'none'; script-src 'self'; style-src 'self'; connect-src 'self'
+`).join('')
 const headers = `/*
   X-Content-Type-Options: nosniff
-  X-Frame-Options: DENY
   Referrer-Policy: no-referrer
   Permissions-Policy: camera=(), microphone=(), geolocation=()
 ` + pageHeaders(index, ['/', '/index', '/index.html']) +
-  pageHeaders(steering, ['/steering', '/steering/', '/steering.html'])
+  pageHeaders(steering, ['/steering', '/steering/', '/steering.html']) + accountHeaders
 
 mkdirSync(staging, {recursive:true})
 if (realpathSync(staging) !== staging) throw Error('Unexpected build directory symlink')
 const output = mkdtempSync(join(staging, 'assets-'))
 writeFileSync(join(output, 'index.html'), index, {flag:'wx'})
+writeFileSync(join(output, 'account.html'), account, {flag:'wx'})
 writeFileSync(join(output, '_headers'), headers, {flag:'wx'})
 for (const name of allowed) {
   const input = source(name), target = join(output, name)

@@ -1,18 +1,21 @@
-import { avatars, driverName, loginName, nameHelp, validAvatar } from './driver-profile.js'
+import { avatars, driverName, nameHelp, validAvatar } from './driver-profile.js'
 import { garageCars } from './cars.js'
 import { tracks, trackInfo } from './tracks.js'
 import { switches, rules } from './lap-conditions.js'
 import { lapTime, stepSize } from './session.js'
-import { OnlineLaps, request } from './online-laps.js'
+import { OnlineLaps } from './online-laps.js'
+import { accountForm, request } from './account.js'
+import { pagesAccount } from './pages-account.js'
 
 const el = id => document.getElementById(id)
 const guestKey = 'velocity.guestDriver'
-const enabled = !!document.querySelector('meta[name="velocity-online"][content="enabled"]') &&
+const localAPI = !!document.querySelector('meta[name="velocity-online"][content="enabled"]') &&
   (location.protocol === 'https:' || location.hostname === '127.0.0.1')
 
-const pages = !enabled && location.origin === 'https://hope028.github.io' &&
+const pages = !localAPI && location.origin === 'https://hope028.github.io' &&
   ['/driving-game/', '/driving-game/index.html'].includes(location.pathname)
-const offline = pages ? '' : 'Online accounts and boards aren’t enabled on this host.'
+const enabled = localAPI || pages
+const offline = 'Online accounts and boards aren’t enabled on this host.'
 
 function guestProfile() {
   try {
@@ -62,14 +65,19 @@ function showBoard({own, rows, name}) {
 }
 
 export function driverRecords(currentSetup, drivingLine) {
-  let guest = guestProfile(), player = null, panel = '', access = 'login', avatar = 0
-  let busy = false, sessionError = '', query = 0, lastSync = '', holdUntil = 0
+  let guest = guestProfile(), player = null, panel = '', access = 'register', avatar = 0
+  let busy = false, checking = false, sessionError = '', query = 0, lastSync = '', holdUntil = 0
   const controls = boardControls()
-  if (pages) {
-    for (const link of document.querySelectorAll('.onlineRoute')) link.hidden = false
-    for (const selector of ['#boardFilters','.boardActions','#worldRules','#boardNotice'])
-      document.querySelector(selector).hidden = true
+  const callbacks = {
+    busy: setBusy,
+    notice: message => { el('profileNotice').textContent = message },
+    signedIn(data) {
+      changePlayer(data)
+      showProfile()
+    }
   }
+  const account = pages ? pagesAccount(callbacks) : {show:accountForm(request, callbacks), send:request}
+  const {send} = account
   const tabs = [...document.querySelectorAll('[data-access]')]
   const pictures = avatars.map((image, i) => {
     const button = document.createElement('button')
@@ -87,10 +95,16 @@ export function driverRecords(currentSetup, drivingLine) {
 
   function updateHeader() {
     const {name, avatar} = player ?? guest
-    el('driverLabel').textContent = name || (enabled || pages ? 'Sign in' : 'Profile')
+    el('driverLabel').textContent = name || (enabled ? 'Sign in' : 'Profile')
     el('driverIcon').textContent = avatars[avatar ?? 0]
-    el('driverButton').title = (name ? name + ' · ' : '') + (player ? 'Driver profile' : 'Guest profile')
+    el('driverButton').title = name ? name + (player ? ' · Driver profile' : ' · Guest profile') :
+      enabled ? 'Sign in or create an account' : 'Guest profile'
     el('worldProfile').textContent = player?.name ?? (enabled ? 'Sign in' : 'Driver profile')
+  }
+
+  function showAccess() {
+    const visible = panel === 'profile' && !player && enabled && access !== 'guest'
+    account.show(visible ? access : '', busy || checking)
   }
 
   function showProfile(message = '') {
@@ -100,12 +114,9 @@ export function driverRecords(currentSetup, drivingLine) {
     const register = access === 'register'
     el('profileHeading').textContent = player?.name ?? (edit ? 'Guest driver' : register ? 'Create account' : 'Sign in')
     el('driverForm').hidden = !edit
-    el('accountForm').hidden = edit
+    showAccess()
     el('accountTabs').hidden = !!player || !enabled
     el('signOut').hidden = !player
-    el('registerHelp').hidden = !register
-    el('loginPassword').autocomplete = register ? 'new-password' : 'current-password'
-    el('accountSubmit').textContent = register ? 'Create account' : 'Sign in'
     tabs.forEach(b => b.setAttribute('aria-pressed', b.dataset.access === access))
     el('accountStats').hidden = !player?.stats
     if (player?.stats) {
@@ -121,14 +132,16 @@ export function driverRecords(currentSetup, drivingLine) {
     el('identityHint').textContent = (player ?
       'This is also your sign-in name. Changes appear on past records and in your next lobby. Stats count synced solo laps.' :
       'Guest names are saved on this device and shared with your lobby. Clear the field to race by seat number. Guest laps stay local.') + ' Lobby names and pictures are shared even on invite links and aren’t verified.'
-    el('profileNotice').textContent = message || sessionError || (enabled ? '' : offline)
-    el('retryProfile').hidden = !sessionError
+    const error = access === 'guest' && !player ? '' : sessionError
+    el('profileNotice').textContent = message || (enabled ? error : offline)
+    el('retryProfile').hidden = !error
   }
 
   function setBusy(value) {
     busy = value
     for (const b of el('profilePanel').querySelectorAll('form button, [data-access], #retryProfile'))
       b.disabled = value
+    showAccess()
   }
 
   function changePlayer(next) {
@@ -143,16 +156,21 @@ export function driverRecords(currentSetup, drivingLine) {
   }
 
   async function restore() {
-    if (!enabled || busy) return
-    setBusy(true)
+    if (!enabled || busy || checking) return
+    checking = true
+    // Keep guest controls usable if the service is slow, but serialize
+    // edits and logout with refreshes of an existing player's session.
+    if (player) setBusy(true)
+    else showAccess()
     try {
-      const data = await request('session')
+      const data = await send('session')
       changePlayer(data.name ? data : null)
     } catch (error) {
       sessionError = error.message
     } finally {
-      setBusy(false)
-      showProfile()
+      checking = false
+      if (busy) setBusy(false)
+      if (player || access !== 'guest') showProfile()
     }
   }
 
@@ -161,21 +179,14 @@ export function driverRecords(currentSetup, drivingLine) {
     setBusy(true)
     el('profileNotice').textContent = 'Please wait…'
     try {
-      const result = await request(action, body)
+      const result = await send(action, body)
       if (action === 'logout') {
         changePlayer(null)
         access = 'login'
-        el('loginName').value = ''
         showProfile('Signed out.')
-      } else if (action === 'profile') {
+      } else {
         changePlayer({...player, ...result})
         showProfile('Profile saved.')
-      } else {
-        const data = await request('session')
-        if (!data.name || data.name !== result.name) throw Error('Could not restore sign-in. Check that cookies are enabled.')
-        changePlayer(data)
-        el('loginName').value = ''
-        showProfile()
       }
     } catch (error) {
       if (action === 'profile' && error.status === 401) {
@@ -190,22 +201,10 @@ export function driverRecords(currentSetup, drivingLine) {
 
   for (const tab of tabs) tab.onclick = () => {
     access = tab.dataset.access
-    el('loginPassword').value = ''
     showProfile()
   }
   el('retryProfile').onclick = restore
   el('signOut').onclick = () => submit('logout', {})
-  el('accountForm').onsubmit = event => {
-    event.preventDefault()
-    if (!enabled || busy) return
-    const name = (access === 'register' ? driverName : loginName)(el('loginName').value)
-    const password = el('loginPassword').value
-    if (!name) return el('profileNotice').textContent = nameHelp
-    if ([...password].length < 15 || [...password].length > 128)
-      return el('profileNotice').textContent = 'Use a password with 15–128 characters.'
-    el('loginPassword').value = ''
-    submit(access, {name, password})
-  }
   el('driverForm').onsubmit = event => {
     event.preventDefault()
     if (busy) return
@@ -234,7 +233,7 @@ export function driverRecords(currentSetup, drivingLine) {
     el('refreshWorld').disabled = !enabled
     if (!enabled) return
     try {
-      const data = await request('board', {rules, setup})
+      const data = await send('board', {rules, setup})
       if (revision !== query) return
       if (data.name !== (player?.name ?? null)) restore()
       showBoard(data)
@@ -261,7 +260,7 @@ export function driverRecords(currentSetup, drivingLine) {
     el('syncNotice').textContent = 'Last sync · ' + message
     if (panel === 'world') refresh()
     if (panel === 'profile') restore()
-  })
+  }, send)
 
   updateHeader()
   restore()
@@ -275,12 +274,11 @@ export function driverRecords(currentSetup, drivingLine) {
     panel(id) {
       panel = id
       query++
-      el('loginPassword').value = ''
       if (id === 'profile') {
-        access = 'login'
+        access = 'register'
         showProfile()
         restore()
-      }
+      } else showAccess()
       if (id === 'world') useSetup()
     },
     hud(trial) {
