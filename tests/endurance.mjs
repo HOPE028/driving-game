@@ -7,15 +7,15 @@ import {chooseWeather} from './weather.mjs'
 
 // Compute expectations per rendering driver, independently of the game's
 // resize code. A rival's pixel budget must never resize the local view.
-export function fixedScene({width:w,height:h},detail,car,{dpr,limit,maxSamples},tour=false){
+export function fixedScene({width:w,height:h},detail,car,{dpr,limit,maxSamples},trackId){
   const max=detail==='max',cap=car.maxRenderPixels
   const pixels=max?(cap??3840*2160):2170000
   const density=max?Math.max(1.5,Math.min(dpr,2.5)):Math.min(dpr,1.8)
   const ratio=Math.min(density,Math.sqrt(pixels/(w*h)),limit/Math.max(w,h))
   const width=Math.round(w*ratio),height=Math.round(h*ratio)
-  // City Driving and Performance draw straight to the canvas. Only an
-  // offscreen target has an application-requested sample count.
-  const samples=max&&!tour?Math.min(maxSamples,(cap||width*height>4800000)?2:4):null
+  // Hikari and Performance draw directly to the canvas. Max Gotham uses
+  // the same offscreen camera and multisampling as the Max circuits.
+  const samples=max&&trackId!=='city'?Math.min(maxSamples,(cap||width*height>4800000)?2:4):null
   return {width,height,samples}
 }
 

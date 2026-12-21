@@ -163,7 +163,7 @@ try{
         return {dpr:devicePixelRatio,limit:gl.getParameter(gl.MAX_TEXTURE_SIZE),maxSamples:gl.getParameter(gl.MAX_SAMPLES)}
       })
       assert.ok(Math.abs(display.dpr-deviceScaleFactor)<.001,'Unexpected device pixel ratio')
-      const resolution=values.auto?undefined:fixedScene(viewport,mapDetail,CARS[car],display,tour)
+      const resolution=values.auto?undefined:fixedScene(viewport,mapDetail,CARS[car],display,trackId)
       console.log(resolution?'Fixed '+resolution.width+' × '+resolution.height:'Automatic performance',CARS[car].id,values)
       return endurance(page,{trackId,mapDetail,night:trackId==='gotham'||values.night,car,rain,ai,windows,room:driver,
         city:tour?{traffic,plus,aparo:!!values.aparo}:null,
