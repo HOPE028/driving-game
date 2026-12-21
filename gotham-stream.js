@@ -5,6 +5,7 @@ import {streetView,reflections,detachReflections} from './gotham-visibility.js'
 import {landmark,distantLandmark,entrance} from './gotham-landmarks.js'
 import {distanceToWater,landmarks} from './gotham-geography.js'
 import {Batch} from './scenery.js'
+import {scenerySections} from './scenery-culling.js'
 import {createShadowGround} from './shadow-ground.js'
 import {dressStreet} from './gotham-sidewalk.js'
 import {doorstep} from './gotham-fronts.js'
@@ -55,6 +56,9 @@ function contactGround(tiles){
   return {visit,heights}
 }
 
+// Street furniture and the moving wheel can leave their original bounds.
+// Split only the fixed streetscape, never loose objects or animated meshes.
+const fixed=new Set(['relief','metal','props','hardware','city','lights'])
 // Bound each batch once as it arrives. Test a whole group before
 // touching individual materials and keep transparent halo margins.
 function submit(list,mesh,key){
@@ -66,7 +70,7 @@ function submit(list,mesh,key){
   }
   list.bounds??=new Box3()
   list.bounds.union(g.boundingBox)
-  list.push({mesh,key})
+  list.push({mesh,key,sections:fixed.has(key)?scenerySections(mesh):null})
 }
 function release(meshes){
   for(const item of meshes){
@@ -298,7 +302,7 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
   const hiddenCrown=sphere=>view.hidden(sphere.getBoundingBox(crownBox))
   // Each real camera has its own view. The wet-road and paint passes
   // keep independent mesh instances and never inherit this selection.
-  function select(frustum,camera,water,trees){
+  function select(frustum,camera,water,trees,clip){
     eye.setFromMatrixPosition(camera.matrixWorld)
     view.begin(eye,camera.near)
     for(const tile of tiles.values()){
@@ -310,9 +314,10 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
       const outside=!frustum.intersectsBox(list.bounds)||view.hidden(list.bounds)
       if(outside&&list.culled)return
       list.culled=outside
-      for(const {mesh} of list){
+      for(const {mesh,sections} of list){
         const box=mesh.geometry.boundingBox
         mesh.visible=!outside&&frustum.intersectsBox(box)&&!view.hidden(box)
+        if(mesh.visible&&sections)clip?.(sections,view.hidden)
       }
     }
     for(const tile of tiles.values()){

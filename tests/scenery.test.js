@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Box3,Frustum,Matrix4,Scene,PerspectiveCamera,Texture,Vector3,BufferAttribute,BufferGeometry} from '../vendor/three.core.min.js'
 import {Batch,shareColors,localIndices} from '../scenery.js'
-import {cullScenery} from '../scenery-culling.js'
+import {cullScenery,scenerySections} from '../scenery-culling.js'
 
 function panel(b,x,z,tint=0xffffff,uv=[0,0,1,1]){
   b.quad([x,0,z],[x+1,0,z],[x+1,1,z],[x,1,z],tint,uv)
@@ -480,4 +480,32 @@ test('nested cameras select different ranges and restore the full shared geometr
   assert.equal(scene.onBeforeRender,before)
   scene.onAfterRender()
   assert.equal(frames,1)
+})
+
+test('streamed shop detail uses the camera and intervening walls without trimming the next view',()=>{
+  const scene=new Scene(),camera=new PerspectiveCamera(60,1,.1,200),batch=new Batch('Doorsteps')
+  for(let i=0;i<12;i++)for(let j=0;j<128;j++)panel(batch,0,i===11?8:-4-i)
+  const mesh=batch.finish(scene),material=mesh.material,original=mesh.geometry.groups
+  const section=scenerySections(mesh)
+  assert.ok(section)
+  let end=-8
+  const release=cullScenery(scene,[],(frustum,eye,clip)=>{
+    assert.equal(eye,camera)
+    clip(section,box=>box.max.z<end)
+  })
+  for(const stop of [-8,-100,0]){
+    end=stop
+    scene.onBeforeRender(null,scene,camera)
+    const runs=mesh.geometry.groups.map(({start,count})=>[start,count/768])
+    assert.deepEqual(runs,stop===0?[]:[[0,stop===-8?5:11]])
+    scene.onAfterRender()
+    assert.equal(mesh.geometry.groups,original)
+    assert.equal(mesh.material,material)
+  }
+  release()
+  material.transparent=true
+  assert.equal(scenerySections(mesh),undefined)
+  material.transparent=false
+  material.userData.vertexMotion=true
+  assert.equal(scenerySections(mesh),undefined)
 })

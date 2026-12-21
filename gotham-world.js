@@ -235,8 +235,8 @@ function countyWorld(root,max,scene,city,spawn,scans,photos,ultra,buildings){
   const finish=max?nightPaint(scene,meshes,lights.map):null
   const water=harborWater(root,lights.map,clock,max)
   const blocks=countyStream(root,b,city,max,weather,finish,lights,city.junctions.nodes,spawn,[...docks,...trees.sites])
-  const removeCulling=cullScenery(scene,Object.values(meshes),(frustum,camera)=>{
-    blocks.select(frustum,camera,water.select,trees.selectTrees)
+  const removeCulling=cullScenery(scene,Object.values(meshes),(frustum,camera,clip)=>{
+    blocks.select(frustum,camera,water.select,trees.selectTrees,clip)
   })
   return {...weather,finish,lighting:lighting.lighting,props:b.solids,occluders:[],shadowGround:blocks.shadowGround,
     update(time,x,z,traffic,fraction,enhanced,car){

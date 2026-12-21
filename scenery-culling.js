@@ -48,10 +48,15 @@ function intersects(planes,data,i){
 
 // Skip only whole blocks outside a clip plane. Include short gaps to
 // avoid turning small pieces of an otherwise continuous strip into draws.
-function visibleGroups({data,count},planes,groups,pool){
+function visibleGroups({data,count},planes,groups,pool,hidden,box){
   let used=0,end=-Infinity,group
   for(let i=0,start=0;i<data.length;i+=6,start+=blockSize){
     if(!intersects(planes,data,i))continue
+    if(hidden){
+      box.min.fromArray(data,i)
+      box.max.fromArray(data,i+3)
+      if(hidden(box))continue
+    }
     if(start-end>=minGap){
       group=pool[used]??={materialIndex:0}
       group.start=start
@@ -63,33 +68,44 @@ function visibleGroups({data,count},planes,groups,pool){
   groups.length=used
 }
 
+// Streamed blocks come and go. Keep this small record with its tile so
+// it leaves with the geometry, without a second list of resident meshes.
+export function scenerySections(mesh){
+  const {geometry:g,material}=mesh
+  // Leave transparent batches intact for identical blending. The flags
+  // and observation wheel use material callbacks to animate vertices.
+  if(!g?.index||g.index.count<9*blockSize||material.transparent||material.userData.vertexMotion||
+    Object.hasOwn(material,'onBeforeRender'))return
+  let blocks=sections.get(g)
+  if(!blocks)sections.set(g,blocks=bounds(g,material.userData.motionMargin))
+  return {mesh,blocks,materials:[material],groups:[],pool:[],original:g.groups}
+}
+
 // Install after weather. Its nested reflection render finishes before we
 // select the main view, so mirror and screen can share the same geometry.
 export function cullScenery(scene,roots,selectInstances){
   const batches=[],selected=[],frustum=new Frustum(),matrix=new Matrix4()
   for(const root of roots)root?.traverse(mesh=>{
-    const {geometry:g,material}=mesh
-    // Leave transparent batches intact for identical blending. The flags
-    // and observation wheel use material callbacks to animate vertices.
-    if(!g?.index||g.index.count<9*blockSize||material.transparent||material.userData.vertexMotion||
-      Object.hasOwn(material,'onBeforeRender'))return
-    let blocks=sections.get(g)
-    if(!blocks)sections.set(g,blocks=bounds(g,material.userData.motionMargin))
-    batches.push({mesh,blocks,materials:[material],groups:[],pool:[],original:g.groups})
+    const batch=scenerySections(mesh)
+    if(batch)batches.push(batch)
   })
+  const box=new Box3()
+  function clip(batch,hidden){
+    const {mesh,blocks,groups,pool,materials}=batch
+    visibleGroups(blocks,frustum.planes,groups,pool,hidden,box)
+    if(groups.length===1&&groups[0].count===mesh.geometry.index.count)return
+    selected.push(batch)
+    mesh.geometry.groups=groups
+    mesh.material=materials
+  }
   const before=scene.onBeforeRender,after=scene.onAfterRender
   function select(renderer,active,camera,target){
     before.call(this,renderer,active,camera,target)
     frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
-    selectInstances?.(frustum,camera)
+    selectInstances?.(frustum,camera,clip)
     for(const batch of batches){
-      const {mesh,blocks,groups,pool,materials}=batch
-      if(!mesh.layers.test(camera.layers)||!crossesBoundary(frustum.planes,mesh.geometry.boundingSphere))continue
-      visibleGroups(blocks,frustum.planes,groups,pool)
-      if(groups.length===1&&groups[0].count===mesh.geometry.index.count)continue
-      selected.push(batch)
-      mesh.geometry.groups=groups
-      mesh.material=materials
+      const {mesh}=batch
+      if(mesh.layers.test(camera.layers)&&crossesBoundary(frustum.planes,mesh.geometry.boundingSphere))clip(batch)
     }
   }
   function restore(...args){
