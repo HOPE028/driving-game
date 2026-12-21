@@ -128,6 +128,23 @@ export class CityProps{
     eye.z=z+dz*t
     return eye
   }
+  // Cull only when the entire cone from the camera to the vehicle fits
+  // inside one building. A narrow corner or a low roof leaves it visible.
+  hidesCar(eye,point,distance){
+    const steps=Math.ceil(distance/7)
+    for(let i=1;i<steps;i++){
+      const t=i/steps,r=3.7*t+.12
+      const y=eye.y+(point.y-eye.y)*t
+      if(y<.1)continue
+      const x=eye.x+(point.x-eye.x)*t,z=eye.z+(point.z-eye.z)*t
+      const boxes=this.grid.get(key(cell(x),cell(z)))
+      if(!boxes)continue
+      for(const b of boxes){
+        if(b.kind==='building'&&b.height>y+r&&b.minX<x-r&&b.maxX>x+r&&b.minZ<z-r&&b.maxZ>z+r)return true
+      }
+    }
+    return false
+  }
   strike(hit,car,closingSpeed){
     return strikeFixture(this,hit,car,closingSpeed)
   }

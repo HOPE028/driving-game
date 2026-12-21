@@ -14,8 +14,12 @@ export const signalised=node=>degree.get(node.id)>2
 
 // Seconds on the same simulation clock for the signal heads and the drivers.
 // Offset adjacent crossings and leave both approaches red for two seconds.
+const phaseTime=(node,axis,time)=>(time+7*node.id+(axis==='x'?14:0))%28
 export function green(node,axis,time){
-  return !signalised(node)||(time+7*node.id+(axis==='x'?14:0))%28<12
+  return !signalised(node)||phaseTime(node,axis,time)<12
+}
+export function signalPhase(node,axis,time){
+  return !green(node,axis,time)?'red':green(node,axis,time+2)?'green':'amber'
 }
 
 // At each corner concentric arcs meet the four lanes at the same tangent.
@@ -23,8 +27,25 @@ export function green(node,axis,time){
 // for the inside of the body to clear a square curb.
 const tangent=9.5
 export const stopLine=13
+
+// Density affects the population, never signal timing, reaction speed
+// or collision rules. Successive resets reproduce the chosen drive.
+const levels={
+  empty:{lanes:0,coast:0},
+  quiet:{lanes:.34,coast:18},
+  normal:{lanes:1.12,coast:49},
+  rush:{lanes:1.94,coast:84}
+}
+const weights={sti:40,s13:32,r35:14,raptor:7,gt3rs:3,countach:1,aventador:2,laferrari:1}
+function choose(fleet,sample){
+  const total=fleet.reduce((n,c)=>n+(weights[c.id]??1),0)
+  let pick=total*sample
+  for(const spec of fleet)if((pick-=weights[spec.id]??1)<0)return spec
+  return fleet.at(-1)
+}
+
 function network(){
-  const junctions=new Map(city.nodes.map(node=>[node,{node,exits:[],active:new Set()}]))
+  const junctions=new Map(city.nodes.map(node=>[node,{node,exits:[],active:new Set(),waiting:new Set()}]))
   const lanes=[]
   function add(from,to,offset){
     const dx=Math.sign(to.x-from.x),dz=Math.sign(to.z-from.z)
@@ -42,6 +63,7 @@ function network(){
   }
   for(const lane of lanes){
     const {dx,dz,end,offset}=lane
+    lane.adjacent=lanes.find(l=>l.end===end&&l.dx===dx&&l.dz===dz&&l!==lane)
     for(const exit of end.exits){
       if(exit.offset!==offset||exit.dx*dx+exit.dz*dz<0)continue
       const turn=dz*exit.dx-dx*exit.dz // +1 left, -1 right
@@ -63,6 +85,13 @@ function place(car,dt){
     along=lane.length+path.turn*path.radius*Math.sin(angle)
     across=path.turn*path.radius*(1-Math.cos(angle))
   }
+  if(car.change){
+    const {start,width,length}=car.change
+    const t=Math.min(1,(s-start)/length)
+    across=width*(t*t*(3-2*t)-1)
+    angle=Math.atan(6*t*(1-t)*width/length)
+    if(t>=1)car.change=null
+  }
   car.x=lane.x+lane.dx*along+lane.dz*across
   car.z=lane.z+lane.dz*along-lane.dx*across
   car.yaw=lane.yaw+angle
@@ -71,9 +100,11 @@ function place(car,dt){
   car.yawRate=(car.yaw-car.prevYaw)/dt
   car.vx=-Math.sin(car.yaw)*speed
   car.vz=-Math.cos(car.yaw)*speed
-  const target=angle?Math.min(car.spec.steeringLock,Math.atan(car.spec.wheelbase/path.radius))*path.turn:0
+  const target=car.change?Math.atan(car.spec.wheelbase*car.yawRate/Math.max(1,speed)):
+    angle?Math.min(car.spec.steeringLock,Math.atan(car.spec.wheelbase/path.radius))*path.turn:0
   const steer=car.steering??0
   car.steering=steer+(target-steer)*(1-Math.exp(-14*dt))
+  car.signal=car.change?Math.sign(car.change.width):lane.length-s<32?path.turn:0
 }
 
 function capture(car){
@@ -96,11 +127,21 @@ function canEnter(car,time,distance){
   if(!green(end.node,axis,time)||!green(end.node,axis,time+arrival))return false
   const back=path.exit.last
   if(back&&back.s<(back.spec.length+spec.length)/2+3)return false
+  // Give a driver who missed a gap a turn before the next uninterrupted
+  // platoon. Opposing right turns can pass each other on their inside.
+  for(const other of end.waiting){
+    if(other.lane.axis!==axis||other.lane.dx===lane.dx&&other.lane.dz===lane.dz)continue
+    if((path.turn<0)===(other.path.turn<0))continue
+    const back=other.path.exit.last
+    const turning=phaseTime(end.node,axis,time)>=5
+    if(turning===(other.path.turn<0)&&(!back||back.s>10))return false
+  }
   for(const other of end.active){
+    if(other.lane===lane&&other.path===path&&other.s-car.s>12&&(!back||back.s>17))continue
     if(other.lane===lane||other.path.exit===path.exit)return false
     if(other.lane.axis!==axis)return false
     if(other.lane.dx!==lane.dx||other.lane.dz!==lane.dz){
-      if(path.turn<0||other.path.turn<0)return false
+      if((path.turn<0)!==(other.path.turn<0))return false
     }
   }
   return true
@@ -109,22 +150,52 @@ function canEnter(car,time,distance){
 const brake=3.6
 // Stop for the actual projected footprint, including cars spun across a
 // lane. A struck vehicle loses its place in the lane queue immediately.
-function clearance(car,other){
+function clearance(car,other,shift=0){
   const x=other.x-car.x,z=other.z-car.z
   if(Math.abs(x)>70||Math.abs(z)>70)return Infinity
   const u=Math.sin(car.yaw),v=Math.cos(car.yaw),along=-x*u-z*v
   if(along<=0)return Infinity
   const a=Math.abs(Math.sin(other.yaw-car.yaw)),b=Math.abs(Math.cos(other.yaw-car.yaw))
   const {length,width}=other.spec
-  if(Math.abs(x*v-z*u)>(car.spec.width+a*length+b*width)/2+.35)return Infinity
+  if(Math.abs(x*v-z*u+shift)>(car.spec.width+a*length+b*width)/2+.35)return Infinity
   return Math.max(0,along-(car.spec.length+a*width+b*length)/2-2)
 }
 
-function advance(car,time,dt,player,loose){
+// Leave enough road to clear a stationary obstruction before the next
+// crossing. Reserve a gap in the target lane for the entire manoeuvre.
+function pass(car,traffic,room,player){
+  const {lane,s}=car,target=lane.adjacent
+  if(!target||s<18||lane.length-s<52||car.change||room<29||room>58||car.speed<5)return false
+  if(car.ahead?.lane===lane&&car.ahead.s-s<33)return false
+  const shift=target.offset-lane.offset
+  if(player&&clearance(car,player,shift)<48)return false
+  for(const other of traffic.loose)if(clearance(car,other,shift)<48)return false
+  let behind=null,ahead=target.last
+  while(ahead&&ahead.lane===target&&ahead.s<s){behind=ahead;ahead=ahead.ahead}
+  if(ahead?.lane!==target)ahead=null
+  if(ahead&&ahead.s-s<33||behind&&s-behind.s<26)return false
+  for(const other of traffic.changing)if(other.lane===lane||other.lane===target)return false
+  traffic.unlink(car)
+  car.lane=target
+  car.ahead=ahead
+  if(behind)behind.ahead=car
+  else target.last=car
+  car.path=target.straight??target.bend
+  car.change={start:s,width:shift,length:26}
+  traffic.changing.add(car)
+  return true
+}
+
+function advance(car,traffic,dt,player){
+  const {time,loose,changing}=traffic
+  let obstruction=player?clearance(car,player):Infinity
+  for(const other of loose)obstruction=Math.min(obstruction,clearance(car,other))
+  if(obstruction<59&&(loose.size||!player?.speed||player.speed<3))pass(car,traffic,obstruction,player)
   const {lane,path,spec,speed}=car
   const remaining=lane.length-car.s
   const stop=Math.max(0,remaining-(stopLine-tangent)-spec.length/2-.35)
   let target=car.cruise,room=Infinity
+  if(!car.crossing&&stop<.5)lane.end.waiting.add(car)
   if(path.turn){
     // Ease down to a comfortable lateral acceleration on the arc.
     target=Math.min(target,Math.sqrt(3*path.radius+2*brake*Math.max(0,remaining)))
@@ -134,22 +205,26 @@ function advance(car,time,dt,player,loose){
   // Each lane is a FIFO queue. No sorting or all-pairs traffic scan is
   // needed as drivers stay in their lanes through the junction.
   const ahead=car.ahead
-  if(ahead&&ahead.lane!==lane)car.ahead=null
+  const entered=ahead&&ahead.lane===path.exit
+  if(ahead&&ahead.lane!==lane&&!entered)car.ahead=null
   else if(ahead){
-    const gap=ahead.s-car.s-(ahead.spec.length+spec.length)/2-2
+    // Maintain the gap as a platoon crosses the lane boundary. A tail
+    // still in the intersection must see its leader on the next road.
+    const gap=ahead.s+(entered?lane.length+path.length:0)-car.s-(ahead.spec.length+spec.length)/2-2
     room=Math.min(room,Math.max(0,gap))
     // Leave at least a second of headway while rolling. Settle completely
     // behind a stationary leader instead of creeping for the whole phase.
     target=Math.min(target,gap<.1?0:gap)
   }
-  if(player)room=Math.min(room,clearance(car,player))
-  for(const other of loose)room=Math.min(room,clearance(car,other))
+  room=Math.min(room,obstruction)
+  for(const other of changing)if(car!==other)room=Math.min(room,clearance(car,other))
   target=Math.min(target,Math.sqrt(2*brake*room))
   car.speed=Math.min(room/dt,Math.max(speed-6*dt,Math.min(speed+car.accel*dt,target)))
   car.braking=car.speed<speed-.2*dt||car.speed<.1
   const travel=car.speed*dt
   if(!car.crossing&&travel>stop){
     car.crossing=true
+    lane.end.waiting.delete(car)
     lane.end.active.add(car)
   }
   car.s+=travel
@@ -161,12 +236,17 @@ function initialize(car){
   car.bottomY=0
   car.overturned=false
   car.yawRate=0
+  car.change=null
+  car.detour=0
   capture(car)
 }
 
 function placeCoast(car,dt){
-  const point=coastLoop.sample(car.s,2*car.direction)
-  const yaw=point.yaw+(car.direction<0?Math.PI:0)
+  const t=car.change?.phase??1
+  const side=car.change?car.side-car.change.sign*(1-t*t*(3-2*t)):car.side
+  const point=coastLoop.sample(car.s,(2+4*side)*car.direction)
+  const angle=car.change?Math.atan(24*t*(1-t)*car.change.sign/car.change.length):0
+  const yaw=point.yaw+(car.direction<0?Math.PI:0)+angle
   const delta=Math.atan2(Math.sin(yaw-car.prevYaw),Math.cos(yaw-car.prevYaw))
   car.yaw=dt?car.prevYaw+delta:yaw
   car.yawRate=dt?delta/dt:0
@@ -174,35 +254,75 @@ function placeCoast(car,dt){
   car.z=point.z
   car.groundY=car.bottomY=point.y
   car.groundPitch=car.pitch=car.direction*point.pitch
-  car.limit=point.speed
+  car.entry=point.entry
+  car.merge=point.merge
+  car.limit=point.speed>17?point.speed*car.pace:point.speed
+  car.signal=car.change?.sign??(car.side&&point.merge<300?-1:0)
   car.vx=-Math.sin(yaw)*car.speed
   car.vz=-Math.cos(yaw)*car.speed
   car.steering=Math.atan(car.spec.wheelbase*car.yawRate/Math.max(.1,car.speed))
 }
 
-function advanceCoast(car,pack,player,loose,dt){
+function advanceCoast(car,player,loose,dt){
   const {length}=coastLoop
   let room=player?clearance(car,player):Infinity
   for(const other of loose)room=Math.min(room,clearance(car,other))
-  for(const other of pack){
-    if(other===car||other.loose||other.direction!==car.direction)continue
-    const ahead=((other.s-car.s)*car.direction+length)%length
-    room=Math.min(room,Math.max(0,ahead-9))
+  let obstacle=Math.sqrt(10*room)
+  const divided=car.entry>55&&car.merge>310
+  const pass=divided&&room>36&&room<64
+  let desired=divided&&car.slow?1:0
+  if(divided&&car.detour>0)desired=car.side
+  if(pass)desired=1-car.side
+  let change=desired!==car.side&&!car.change
+  if(change){
+    const shift=(desired-car.side)*4
+    if(player&&clearance(car,player,shift)<65)change=false
+    for(const other of loose)if(clearance(car,other,shift)<65)change=false
   }
-  const target=Math.min(car.limit,Math.sqrt(2*5*room),room)
+  let following=Infinity
+  // Neighbours in travel order are rebuilt once per tick for the two
+  // directions. Search only as far as a full braking distance.
+  if(change&&car.behind&&car.behind!==car){
+    const back=car.behind,d=((car.s-back.s)*car.direction+length)%length
+    if(d<Math.max(22,back.speed*1.5))change=false
+  }
+  for(let other=car.next;other&&other!==car;other=other.next){
+    const d=((other.s-car.s)*car.direction+length)%length
+    if(d>135)break
+    if(d<Math.max(25,car.speed*1.8))change=false
+    if(car.side!==other.side&&!other.change&&!car.change)continue
+    const gap=Math.max(0,d-9)
+    room=Math.min(room,gap)
+    following=Math.min(following,Math.sqrt(other.speed**2+9*gap),gap)
+    break
+  }
+  if(change){
+    car.change={phase:0,length:49,sign:desired-car.side}
+    car.side=desired
+    if(pass)car.detour=124
+  }
+  if(car.side&&!divided&&!car.change){
+    room=Math.min(room,Math.max(0,car.merge-65))
+    obstacle=Math.min(obstacle,Math.sqrt(10*room))
+  }
+  const target=Math.min(car.limit,obstacle,following,room)
   const speed=car.speed
   car.speed=Math.min(room/dt,Math.max(speed-6*dt,Math.min(speed+2*dt,target)))
+  if(car.detour>0)car.detour-=car.speed*dt
   car.braking=car.speed<speed-.2*dt||car.speed<.1
+  if(car.change&&(car.change.phase+=dt*car.speed/car.change.length)>=1)car.change=null
   car.s=(car.s+dt*car.speed*car.direction+length)%length
   placeCoast(car,dt)
 }
 
 export class CityTraffic{
-  constructor(spec,coastal=false){
+  constructor(spec,coastal=false,density='normal',spawn=city.spawn){
     const fleet=Array.isArray(spec)?spec:[spec]
     this.cars=[]
     this.loose=new Set()
+    this.changing=new Set()
     this.coast=[]
+    this.packs=[[],[]]
     this.lanes=network()
     this.time=0
     let seed=319
@@ -210,41 +330,59 @@ export class CityTraffic{
       seed=(Math.imul(seed,1664525)+1013904223)>>>0
       return seed/4294967296
     }
+    const level=levels[density]??levels.normal
+    if(!level.lanes)return
     for(const lane of this.lanes){
       // Show both directions immediately while keeping the spawn clear.
-      const here=!lane.end.node.x&&lane.z*(lane.z+lane.length*lane.dz)<0
-      if(!here&&this.random()>.68)continue
-      const car={spec:fleet[this.cars.length%fleet.length],cruise:10+this.random()*4,
-        accel:1.8+this.random()*.8,braking:false}
-      this.enter(car,lane)
-      const start=lane.dz>0?(lane.offset===2?-42:-20):(lane.offset===2?-35:30)
-      car.s=here?(start-lane.z)/lane.dz:8+this.random()*(lane.length-50)
-      car.speed=car.cruise
-      place(car,1)
-      initialize(car)
-      car.index=this.cars.length
-      this.cars.push(car)
+      const here=spawn===city.spawn&&!lane.end.node.x&&lane.z*(lane.z+lane.length*lane.dz)<0
+      const count=here?1:Math.floor(level.lanes*lane.length/130+this.random())
+      for(let i=count-1;i>=0;i--){
+        const start=lane.dz>0?(lane.offset===2?-42:-20):(lane.offset===2?-35:30)
+        const s=here?(start-lane.z)/lane.dz:8+(i+.27+this.random()*.46)*(lane.length-22)/count
+        if(!here&&Math.hypot(lane.x+s*lane.dx-spawn.x,lane.z+s*lane.dz-spawn.z)<15)continue
+        const car={spec:choose(fleet,this.random()),cruise:9.5+this.random()*4.5,s,
+          accel:1.8+this.random()*.8,braking:false}
+        this.enter(car,lane)
+        car.speed=Math.min(car.cruise,Math.sqrt(2*brake*(lane.length-s-7)))
+        place(car,1)
+        initialize(car)
+        car.index=this.cars.length
+        this.cars.push(car)
+      }
     }
-    if(coastal)for(const direction of [-1,1])for(let i=0;i<26;i++){
-      const s=(i+this.random()*.45)*coastLoop.length/26
-      const car={spec:fleet[this.cars.length%fleet.length],direction,s,speed:coastLoop.sample(s,2*direction).speed}
+    if(coastal)for(const direction of [-1,1])for(let i=0;i<level.coast;i++){
+      const s=(i+this.random()*.45)*coastLoop.length/level.coast
+      const pos=coastLoop.sample(s,2*direction)
+      if(Math.hypot(pos.x-spawn.x,pos.z-spawn.z)<24)continue
+      const spec=choose(fleet,this.random())
+      const slow=spec.id==='raptor'||this.random()<.57
+      const pace=(slow?.74:.99)+this.random()*.14
+      const car={spec,direction,s,speed:pos.speed,slow,pace,side:slow&&pos.entry>75&&pos.merge>310?1:0}
       initialize(car)
       placeCoast(car,0)
+      car.speed=car.limit
       capture(car)
       car.index=this.cars.length
       this.cars.push(car)
       this.coast.push(car)
     }
   }
-  dislodge(car){
-    if(car.loose)return
+  unlink(car){
     const lane=car.lane
     if(lane){
       lane.end.active.delete(car)
+      lane.end.waiting.delete(car)
       if(lane.last===car)lane.last=car.ahead?.lane===lane?car.ahead:null
       for(const behind of this.cars)if(behind.ahead===car)behind.ahead=car.ahead
       car.lane=car.ahead=null
     }
+  }
+  dislodge(car){
+    if(car.loose)return
+    this.unlink(car)
+    this.changing.delete(car)
+    car.change=null
+    car.signal=0
     car.loose=true
     car.braking=true
     car.struckAt=this.time
@@ -260,6 +398,7 @@ export class CityTraffic{
         this.cars.some(o=>Math.hypot(pos.x-o.x,pos.z-o.z)<40))return
       car.s=s
       car.speed=7
+      car.side=0
       initialize(car)
       placeCoast(car,0)
     }else{
@@ -285,15 +424,27 @@ export class CityTraffic{
   }
   step(dt,player){
     this.time+=dt
+    if(this.coast.length){
+      const packs=this.packs
+      packs[0].length=packs[1].length=0
+      for(const c of this.coast)if(!c.loose)packs[c.direction>0?1:0].push(c)
+      for(const pack of packs){
+        pack.sort((a,b)=>(a.s-b.s)*a.direction)
+        for(let i=0;i<pack.length;i++){
+          pack[i].next=pack[i+1]??pack[0]
+          pack[i].behind=pack[i-1]??pack.at(-1)
+        }
+      }
+    }
     for(const car of this.cars){
       capture(car)
       if(car.loose)continue
       if(car.direction){
-        advanceCoast(car,this.coast,player,this.loose,dt)
+        advanceCoast(car,player,this.loose,dt)
         car.wheelAngle-=car.speed*dt/car.spec.wheelRadius
         continue
       }
-      advance(car,this.time,dt,player,this.loose)
+      advance(car,this,dt,player)
       car.wheelAngle-=car.speed*dt/car.spec.wheelRadius
       const {lane,path}=car
       if(car.s>=lane.length+path.length){
@@ -303,6 +454,7 @@ export class CityTraffic{
         this.enter(car,path.exit)
       }
       place(car,dt)
+      if(!car.change&&this.changing.size)this.changing.delete(car)
     }
   }
 }

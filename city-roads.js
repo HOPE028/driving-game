@@ -2,7 +2,7 @@ import {DataTexture,SRGBColorSpace} from './vendor/three.core.min.js'
 import {Batch} from './scenery.js'
 import {city} from './city-layout.js'
 import {exits} from './city-routes.js'
-import {green,signalised,stopLine} from './city-traffic.js'
+import {signalPhase,signalised,stopLine} from './city-traffic.js'
 import {routeSign} from './city-art.js'
 
 const white=0xf7f3e7,amber=0xf7a234,steel=0x777f87
@@ -27,15 +27,19 @@ function signals(b){
     }
   })
   const states=[]
+  const colors={
+    green:[20,255,186,255,52,45,37,255,57,36,38,255],
+    amber:[24,46,46,255,255,179,18,255,57,36,38,255],
+    red:[24,46,46,255,52,45,37,255,255,43,21,255]
+  }
   return time=>{
     let changed=false
     for(const node of city.nodes)for(const axis of ['x','z']){
       const i=node.id*2+(axis==='z'?1:0)
-      const go=green(node,axis,time)
-      if(states[i]===go)continue
-      states[i]=go
-      data.set(go?[20,255,186,255,52,45,37,255,57,36,38,255]:
-        [24,46,46,255,52,45,37,255,255,43,21,255],i*12)
+      const phase=signalPhase(node,axis,time)
+      if(states[i]===phase)continue
+      states[i]=phase
+      data.set(colors[phase],i*12)
       changed=true
     }
     if(changed)map.needsUpdate=true

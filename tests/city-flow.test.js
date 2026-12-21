@@ -1,0 +1,129 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {CARS} from '../cars.js'
+import {city} from '../city-layout.js'
+import {CityTraffic,signalPhase} from '../city-traffic.js'
+import {CityTour} from '../city-tour.js'
+import {CityProps} from '../city-props.js'
+import {contactOverlap} from '../vehicle-contact.js'
+import {nextLight} from '../city-hud.js'
+
+const fleet=['sti','s13','r35','raptor','gt3rs','countach','aventador','laferrari'].map(id=>CARS.find(c=>c.id===id))
+
+test('traffic levels scale the population, keep a clear start and reset deterministically',()=>{
+  let previous=-1
+  for(const traffic of ['empty','quiet','normal','rush']){
+    const spawn={x:491,z:-1426,yaw:-Math.PI/2}
+    const tour=new CityTour(fleet,null,{traffic,spawn})
+    tour.reset()
+    const {cars}=tour.traffic
+    assert.ok(cars.length>previous)
+    previous=cars.length
+    if(traffic==='empty')assert.equal(cars.length,0)
+    else{
+      if(traffic==='normal')assert.ok(cars.length>600)
+      if(traffic==='rush')assert.ok(cars.length>1000)
+      assert.ok(cars.every(c=>Math.hypot(c.x-spawn.x,c.z-spawn.z)>15))
+      assert.ok(cars.filter(c=>c.spec.id==='sti').length>cars.filter(c=>c.spec.id==='countach').length*4)
+    }
+    const frame=c=>[c.spec.id,c.x,c.z,c.yaw]
+    const start=cars.map(frame)
+    tour.traffic.step(1/30)
+    tour.reset()
+    assert.deepEqual(tour.traffic.cars.map(frame),start)
+  }
+})
+
+test('drivers take the adjacent lane early around a parked car without snapping sideways or losing their queue',()=>{
+  const traffic=new CityTraffic(fleet,false,'quiet')
+  const car=traffic.cars.find(c=>c.s>25&&c.lane.length-c.s>75&&!c.lane.adjacent.last)
+  const {lane}=car
+  const parked={x:car.x+lane.dx*56,z:car.z+lane.dz*56,spec:fleet[0],speed:0,yaw:car.yaw}
+  const dt=1/120
+  let blinking=false
+  for(let i=0;i<600;i++){
+    traffic.step(dt,parked)
+    assert.equal(contactOverlap(car,parked),null)
+    assert.ok(Math.hypot(car.x-car.prevX,car.z-car.prevZ)<15*dt)
+    assert.ok(Math.abs(car.yaw-car.prevYaw)<.9*dt)
+    if(car.change){
+      blinking=true
+      assert.equal(car.signal,Math.sign(lane.adjacent.offset-lane.offset))
+    }
+  }
+  assert.ok(blinking)
+  assert.equal(car.lane,lane.adjacent)
+  assert.equal(car.change,null)
+  assert.ok(!traffic.changing.has(car))
+  assert.notEqual(lane.last,car)
+})
+
+test('traffic uses both sides of the divided lanes and merges before the roundabouts',()=>{
+  const traffic=new CityTraffic(fleet,true,'rush')
+  traffic.cars=traffic.coast
+  const lanes=new Set()
+  let merges=0
+  for(let i=0;i<30*58;i++){
+    traffic.step(1/30)
+    for(const car of traffic.cars){
+      if(car.x>310&&car.x<1200&&car.z< -1400&&!car.change)lanes.add(Math.round(car.z+1420))
+      if(car.merge<0)assert.ok(!car.change&&!car.side)
+      if(car.change&&car.change.sign<0)merges++
+      if(i%10)continue
+      assert.equal(city.wallContact(car),null)
+      for(const other of traffic.coast){
+        if(other.index<=car.index||Math.abs(other.x-car.x)>7||Math.abs(other.z-car.z)>7)continue
+        assert.equal(contactOverlap(car,other),null)
+      }
+    }
+  }
+  assert.ok(merges>0)
+  assert.deepEqual(lanes,new Set([-6,-2,2,6]))
+})
+
+test('both the HUD and physical light pass through amber with time for a safe stop',()=>{
+  const player={...city.spawn,spec:fleet[0]}
+  const phases=new Map()
+  for(let t=0;t<28;t++){
+    const light=nextLight(player,t)
+    const phase=signalPhase(light.node,'z',t)
+    assert.equal(light.amber,phase==='amber')
+    assert.equal(light.green,phase!=='red')
+    if(phase==='amber')assert.equal(signalPhase(light.node,'x',t),'red')
+    phases.set(phase,(phases.get(phase)??0)+1)
+  }
+  assert.deepEqual(Object.fromEntries(phases),{red:16,green:10,amber:2})
+})
+
+test('expressway traffic goes around a stopped driver, keeping space for the merge',()=>{
+  const parked={x:700,z:-1426,yaw:-Math.PI/2,speed:0,spec:fleet[2]}
+  const traffic=new CityTraffic(fleet,true,'normal',parked)
+  traffic.cars=traffic.coast
+  const passing=new Set()
+  let completed=false
+  for(let i=0;i<30*32;i++){
+    traffic.step(1/30,parked)
+    for(const car of traffic.coast){
+      if(car.x<614||car.x>790||Math.abs(car.z+1420)>10)continue
+      if(car.detour>0)passing.add(car)
+      if(car.x>705&&passing.has(car))completed=true
+      assert.equal(contactOverlap(car,parked),null)
+      for(const other of traffic.coast)if(other!==car&&Math.abs(other.x-car.x)<7){
+        assert.equal(contactOverlap(other,car),null)
+      }
+    }
+  }
+  assert.ok(completed)
+})
+
+test('a wall can hide traffic, a narrow post, low roof or a corner cannot',()=>{
+  const props=new CityProps()
+  const eye={x:-30,y:2,z:0},target={x:30,y:1,z:0}
+  props.addBox(-12,0,5,16,.8)
+  props.addBox(-6,0,3,.8,9)
+  props.addBox(10,5,8,10,9)
+  assert.ok(!props.hidesCar(eye,target,60))
+  props.addBox(2,0,11,15,10)
+  assert.ok(props.hidesCar(eye,target,60))
+  assert.ok(!props.hidesCar({...eye,y:34},target,69))
+})

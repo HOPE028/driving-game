@@ -1,50 +1,86 @@
 import {BufferAttribute,DynamicDrawUsage,InstancedBufferAttribute,Vector3} from './vendor/three.core.min.js'
 import {replacePrefix} from './buffer-updates.js'
 
-// Hub positions from supplied-sti, supplied-s13 and supplied-wheels in the
-// phone exports' frame (-Z forward). The visible tire radius can differ
-// slightly from the physics model's loaded rolling radius.
+// Axle pivots from the imported wheel assemblies, in the exterior
+// exports' frame (-Z forward). Use the visible sidewall centre, not
+// the tire's loaded radius or the nominal track in the handling spec.
+// Each axle stores [half track, height, distance from the car origin].
 const hubs={
-  // front and rear half tracks, height, half wheelbase
-  sti:[.7455,.748,.317,1.27],
-  s13:[.7354,.7354,.3011,1.23975],
-  r35:[.8,.8,.354,1.39]
+  sti:       [[.7455,.317,1.27],[.748,.317,1.27]],
+  s13:       [[.7354,.3011,1.23975],[.7354,.3011,1.23975]],
+  r35:       [[.8,.354,1.39],[.8,.354,1.39]],
+  raptor:    [[.936,.436,1.7045],[.936,.436,1.7045]],
+  gt3rs:     [[.804,.352,1.226],[.787,.371,1.226]],
+  countach:  [[.872,.351,1.410],[.863,.372,1.409]],
+  aventador: [[.898,.313,1.343],[.917,.373,1.343]],
+  laferrari: [[.858,.333,1.321],[.852,.351,1.321]]
 }
 
-// The exporter grouped triangles by material, sometimes all four rims
-// together. Some of those materials are also used on the body. Only rig
-// primitives lying entirely within the four wheel envelopes. The node's
-// translation and uniform scale unpack its quantized local coordinates.
+// The exterior exporter batches some wheels and stationary trim into
+// the same material. For these meshes keep a complete connected island
+// stationary if even one of its vertices reaches outside the tire.
+const mixed={
+  countach:['Silver','Source12'],
+  aventador:['Source1','Dark'],
+  laferrari:['Metal','Dark']
+}
+function separate(index,weights){
+  const parent=Uint32Array.from({length:weights.count},(_,i)=>i)
+  function root(i){
+    while(parent[i]!==i)i=parent[i]=parent[parent[i]]
+    return i
+  }
+  for(let i=0;i<index.length;i+=3){
+    const a=root(index[i])
+    parent[root(index[i+1])]=a
+    parent[root(index[i+2])]=a
+  }
+  for(let i=0;i<parent.length;i++)if(!weights.getW(i))weights.setW(root(i),0)
+  let any=false
+  for(let i=0;i<parent.length;i++){
+    if(!weights.getW(root(i)))weights.setXYZW(i,0,0,0,0)
+    else any=true
+  }
+  return any
+}
+
 function pivots(node,spec){
-  const [front,rear,y,z]=hubs[spec.id]
+  const axles=hubs[spec.id]
+  if(!axles)return null
+  const name=node.material.name
+  const shared=mixed[spec.id]?.includes(name)
   const p=node.geometry.attributes.position,point=new Vector3()
-  const radiusSq=(spec.wheelRadius+.03)**2
+  const data=new BufferAttribute(new Float32Array(p.count*4),4)
+  const local=node.matrixWorld.clone().invert()
+  const width=spec.id==='countach'||spec.id==='aventador'||spec.id==='gt3rs'?.20:.176
   let low=Infinity,high=-Infinity
   for(let i=0;i<p.count;i++){
     point.fromBufferAttribute(p,i).applyMatrix4(node.matrixWorld)
+    const steer=point.z<0
+    const [x,y,z]=axles[steer?0:1]
     const offset=Math.abs(point.z)-z
-    if(Math.abs(Math.abs(point.x)-(point.z<0?front:rear))>.17||
-      (point.y-y)**2+offset**2>radiusSq)return null
+    const radius=y+(shared?0:.019)
+    if(Math.abs(Math.abs(point.x)-x)>width||(point.y-y)**2+offset**2>radius*radius){
+      if(shared)continue
+      return null
+    }
     low=Math.min(low,offset)
     high=Math.max(high,offset)
+    point.set(Math.sign(point.x)*x,y,steer?-z:z).applyMatrix4(local)
+    data.setXYZW(i,point.x,point.y,point.z,steer?1:-1)
   }
-  // Only the fixed brake calipers sit entirely to one side of the axle.
-  // They steer with the hub but never rotate through the rim.
-  const rolling=low<0&&high>0
-  const local=node.matrixWorld.clone().invert()
-  const data=new BufferAttribute(new Float32Array(p.count*4),4)
-  for(let i=0;i<p.count;i++){
-    point.fromBufferAttribute(p,i).applyMatrix4(node.matrixWorld)
-    const steer=point.z<0
-    point.set(Math.sign(point.x)*(steer?front:rear),y,steer?-z:z).applyMatrix4(local)
-    data.setXYZW(i,point.x,point.y,point.z,(steer?1:-1)*(rolling?1:.5))
+  if(shared&&!separate(node.geometry.index.array,data))return null
+  // Some calipers extend across the axle. Respect the supplied role even
+  // when a simple front/back test would tag the whole caliper as a rim.
+  if(name==='Caliper'||spec.id==='gt3rs'&&name==='Source22'||low>=0||high<=0){
+    for(let i=0;i<p.count;i++)data.setW(i,.5*data.getW(i))
   }
   return data
 }
 
 // Apply steer about Y after spin about X. A shared per-car pose and a
 // per-vertex hub keep the original instance count, normals and UVs.
-function turnWheels(shader){
+export function turnWheels(shader){
   shader.vertexShader=`
     attribute vec4 wheelHub;
     attribute vec4 wheelPose;

@@ -16,6 +16,7 @@
 }
 #nextSignal::before{content:"";width:10px;height:10px;border-radius:50%;background:currentColor;color:#ff4e57;box-shadow:0 0 9px currentColor}
 #nextSignal[data-light=Green]::before{color:#41ffbe}
+#nextSignal[data-light=Amber]::before{color:#ffc454}
 #cityMapButton{
   display:block;position:relative;width:clamp(132px,min(17vw,27vh),275px);padding:0;
   border-radius:9px;border:1px solid #ffffff52;background:#101e32da;box-shadow:0 4px 20px #0003;margin-bottom:8px

@@ -29,14 +29,14 @@ function release(root){
 
 // Load the local exterior files before releasing the existing circuit.
 // A failed load leaves the garage and its last race selection intact.
-export async function loadCity(){
-  const models=await loadTrafficModels()
+export async function loadCity(options={}){
+  const models=options.traffic==='empty'?[]:await loadTrafficModels()
   return (scene,id,max)=>{
     const root=new T.Group()
     root.name='Hikari City'
     scene.add(root)
     const streets=cityScenery(root,max,scene)
-    const tour=new CityTour(models.map(model=>model.spec),streets.props)
+    const tour=new CityTour(models.map(model=>model.spec),streets.props,options)
     const hud=cityHud()
     const prior=scene.onBeforeRender
     let prepare,blend=1,detail,economy
@@ -44,12 +44,12 @@ export async function loadCity(){
       prepare?.(camera,tour.traffic,blend,detail,economy)
       prior.call(this,renderer,active,camera,...rest)
     }
-    return {...city,tour,mapDetail:max?'max':'performance',sunDirection:sunDirection(id),
+    return {...city,spawn:options.spawn??city.spawn,tour,mapDetail:max?'max':'performance',sunDirection:sunDirection(id),
       shadowGround:streets.shadowGround,occluders:streets.occluders,reflected:streets.reflected,
       clipCamera:(car,eye)=>streets.props.clipCamera(car,eye),
       setWet:streets.setWet,economy:streets.economy,setRearLights:streets.setRearLights,
       updateCity(car,fraction,tier,low){
-        prepare??=trafficView(root,models,tour.traffic)
+        prepare??=trafficView(root,models,tour.traffic,streets.props)
         blend=fraction
         detail=tier
         economy=low

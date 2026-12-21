@@ -24,12 +24,13 @@ function coast(car,dt,wet){
 }
 
 export class CityTour {
-  constructor(specs,props){
+  constructor(specs,props,options={}){
     this.specs=specs
     this.props=props
+    this.options=options
   }
   reset(){
-    this.traffic=new CityTraffic(this.specs,true)
+    this.traffic=new CityTraffic(this.specs,true,this.options.traffic,this.options.spawn)
     this.cooldown=new WeakMap()
     this.props?.reset()
   }

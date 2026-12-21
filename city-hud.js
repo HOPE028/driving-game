@@ -1,7 +1,7 @@
 import {city} from './city-layout.js'
 import {routeName} from './city-routes.js'
 import {navigationPath} from './tracks.js'
-import {signalised,green,stopLine} from './city-traffic.js'
+import {signalised,signalPhase,stopLine} from './city-traffic.js'
 
 const approaches=[...city.roads,...city.ramps]
 
@@ -18,7 +18,8 @@ export function nextLight(car,time){
     const node=forward?b:a
     const distance=Math.abs(car[axis]-node[axis])-stopLine-car.spec.length/2
     if(!signalised(node)||distance< -1||distance>125)return null
-    return {node,distance:Math.max(0,Math.round(distance)),green:green(node,axis,time)}
+    const phase=signalPhase(node,axis,time)
+    return {node,distance:Math.max(0,Math.round(distance)),green:phase!=='red',amber:phase==='amber'}
   }
   return null
 }
@@ -114,7 +115,7 @@ export function cityHud(){
     if(trip.textContent!==text)trip.textContent=text
     signal.hidden=!light
     if(light){
-      const state=light.green?'Green':'Red'
+      const state=light.amber?'Amber':light.green?'Green':'Red'
       const info=state+' · '+light.distance+' m'
       if(signal.textContent!==info){
         signal.dataset.light=state
@@ -138,7 +139,7 @@ export function cityHud(){
       c.beginPath()
       c.arc(light.node.x,light.node.z,9,0,Math.PI*2)
       c.strokeStyle='#132036';c.lineWidth=4;c.stroke()
-      c.fillStyle=light.green?'#41ffbe':'#ff454c';c.fill()
+      c.fillStyle=light.amber?'#ffc454':light.green?'#41ffbe':'#ff454c';c.fill()
     }
     c.fillStyle='#eff5fd'
     for(const other of traffic.cars){

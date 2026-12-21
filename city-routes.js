@@ -273,7 +273,12 @@ export const coastLoop={
     const a=path[i],b=path[j],t=(d-a.s)/(b.s-a.s)
     const nx=mix(a.nx,b.nx,t),nz=mix(a.nz,b.nz,t)
     const grade=mix(a.grade,b.grade,t)
+    // Distance along the divided section, in the direction of travel.
+    // Either end can be the merge back to a single circulating lane.
+    const bayLength=bay.at(-1).s
+    const entry=d>bayLength?-1:offset<0?bayLength-d:d
     return {x:mix(a.x,b.x,t)-offset*nx,z:mix(a.z,b.z,t)-offset*nz,y:mix(a.y,b.y,t),
+      entry,merge:entry<0?-1:bayLength-entry,
       yaw:Math.atan2(-nz,nx),pitch:Math.atan(grade),grade,speed:mix(a.speed,b.speed,t)}
   }
 }

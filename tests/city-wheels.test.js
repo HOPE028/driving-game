@@ -1,4 +1,4 @@
-// Exercise the three actual traffic GLBs and the camera-specific instance
+// Exercise the supplied traffic GLBs and the camera-specific instance
 // buffers. Only image decoding and painting the contact patch need stubs.
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -13,7 +13,7 @@ const hook=registerHooks({resolve(id,ctx,next){
   return {url:new URL('../vendor/three.module.min.js',import.meta.url).href,shortCircuit:true}
 }})
 const {GLTFLoader}=await import('../vendor/loaders/GLTFLoader.js')
-const {trafficView}=await import('../city-vehicles.js')
+const {trafficModels,trafficView}=await import('../city-vehicles.js')
 hook.deregister()
 globalThis.self=globalThis
 globalThis.createImageBitmap=async()=>({width:1,height:1})
@@ -21,12 +21,22 @@ globalThis.document={createElement:()=>({getContext:()=>({beginPath(){},roundRec
 const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
 const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-5,`${a} differs from ${b}`)
 
-for(const [id,expected] of Object.entries({sti:10,s13:6,r35:18})){
+const counts={sti:10,s13:6,r35:18,gt3rs:2,countach:6,aventador:6,laferrari:6,raptor:5}
+for(const id of trafficModels){
+  const expected=counts[id]
   test(id+' traffic keeps tires, rims and brakes on their own hubs through steering, spin and roll',async()=>{
     const file=await readFile(new URL('../models/phone/'+id+'.glb',import.meta.url))
     const {scene}=await loader.parseAsync(file.buffer.slice(file.byteOffset,file.byteOffset+file.length),'')
     scene.updateMatrixWorld(true)
     const spec=CARS.find(s=>s.id===id)
+    // For cars with different tire sizes, use the imported front/rear
+    // hubs from the full garage model as the independent reference.
+    const pivots={}
+    if(['gt3rs','countach','aventador','laferrari'].includes(id)){
+      const file=await readFile(new URL('../'+spec.model,import.meta.url))
+      const {nodes}=JSON.parse(file.subarray(20,20+file.readUInt32LE(12)))
+      for(const axle of ['F','R'])pivots[axle]=nodes.find(n=>n.name==='Hub'+axle+'L').translation
+    }
     const moving={spec,x:0,z:-15,prevX:0,prevZ:-15,prevYaw:0,yaw:0,groundY:1,prevGroundY:1,
       lift:0,prevLift:0,pitch:0,prevPitch:0,groundPitch:0,groundRoll:0,prevRoll:0,roll:0,
       wheelAngle:-Math.PI,prevWheelAngle:0,steering:.2}
@@ -59,13 +69,26 @@ for(const [id,expected] of Object.entries({sti:10,s13:6,r35:18})){
       count++
       pose??=wheelPose
       assert.equal(wheelPose,pose)
+      // A triangle crossing a moving/fixed boundary tears when spinning.
+      const indices=geometry.index.array
+      for(let i=0;i<indices.length;i+=3){
+        const role=wheelHub.getW(indices[i])
+        assert.equal(wheelHub.getW(indices[i+1]),role)
+        assert.equal(wheelHub.getW(indices[i+2]),role)
+      }
       for(let i=0;i<position.count;i++){
         const hub=v.fromBufferAttribute(wheelHub,i).applyMatrix4(source.matrixWorld)
         const flag=wheelHub.getW(i)
+        if(!flag)continue
         assert.equal(flag>0,hub.z<0)
-        assert.ok(Math.abs(Math.abs(hub.x)-spec.trackWidth/2)<.005)
-        assert.ok(Math.abs(Math.abs(hub.z)-spec.wheelbase/2)<.005)
-        assert.ok(Math.abs(hub.y-spec.wheelRadius)<.01)
+        const imported=pivots[flag>0?'F':'R']
+        if(imported){
+          near(Math.abs(hub.x),imported[0]);near(hub.y,imported[1]);near(hub.z,-imported[2])
+        }else{
+          assert.ok(Math.abs(Math.abs(hub.x)-spec.trackWidth/2)<.005)
+          assert.ok(Math.abs(Math.abs(hub.z)-spec.wheelbase/2)<.005)
+          assert.ok(Math.abs(hub.y-(id==='raptor'?.436:spec.wheelRadius))<.01)
+        }
         const corner=Math.sign(hub.x)+','+Math.sign(hub.z)
         ;(Math.abs(flag)===1?rolling:calipers).add(corner)
       }
@@ -81,5 +104,35 @@ for(const [id,expected] of Object.entries({sti:10,s13:6,r35:18})){
     prepare(camera,traffic,.5,'quality',false)
     assert.equal(root.children[0].count,1)
     assert.deepEqual([...pose.array.slice(0,4)],[1,0,1,0])
+    // Turning indicators and brake lights belong to the supplied lenses.
+    // A distant car should use one combined exterior plus its shadow.
+    flipped.signal=1
+    flipped.braking=true
+    prepare(camera,traffic,.5,'quality',false)
+    const lens=root.children.find(m=>m.geometry.attributes.lightState)
+    assert.deepEqual([...lens.geometry.attributes.lightState.array.slice(0,3)],[1,0,1])
+    flipped.z=flipped.prevZ=-135
+    prepare(camera,traffic,.5,'quality',false)
+    const distant=root.children.find(m=>m.name.includes('distant'))
+    assert.equal(distant.count,1)
+    assert.equal(root.children.filter(m=>m.visible).length,2)
+    const {wheelPose,wheelHub,lightState,finish}=distant.geometry.attributes
+    assert.deepEqual([...lightState.array.slice(0,3)],[1,0,1])
+    assert.deepEqual([...wheelPose.array.slice(0,4)],[1,0,1,0])
+    assert.ok(wheelHub.array.every(Number.isFinite))
+    assert.deepEqual(new Set(finish.array),new Set([0,1,2]))
+    const source=scene.children.reduce((n,o)=>n+o.geometry.index.count,0)
+    assert.ok(distant.geometry.index.count<source*.5)
+    const shader={vertexShader:ShaderLib.lambert.vertexShader}
+    distant.material.onBeforeCompile(shader)
+    assert.match(shader.vertexShader,/wheelBasis/)
+    assert.match(shader.vertexShader,/lensColor\(position.x\)/)
+    traffic.time=.32
+    flipped.loose=true
+    prepare(camera,traffic,.5,'quality',false)
+    assert.deepEqual([...lightState.array.slice(0,3)],[0,0,1])
+    traffic.time=.76
+    prepare(camera,traffic,.5,'quality',false)
+    assert.deepEqual([...lightState.array.slice(0,3)],[1,1,1])
   })
 }
