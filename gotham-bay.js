@@ -198,8 +198,10 @@ export function harbour(rows,highway,quays){
   ],[[0,0],[.009,0],[.125,12.5],[1,12.5]])
   const crossLength=cross.at(-1).s
   const shore=roadLine(west,[
-    [pt(-672,west.z),pt(-752,-321.9),pt(-815,-321.9)],
-    [pt(-1035,-321.9),pt(-1210,-178),pt(-1210,36)],
+    // Continue through the west abutment on a common tangent. Levelling
+    // out here made a short reverse bend in the middle of the descent.
+    [pt(-653,west.z),pt(-725,-348.9),pt(-815,-321.9)],
+    [pt(-1015,-261.9),pt(-1210,-178),pt(-1210,36)],
     [pt(-1210,198),pt(-1210,325),pt(-1210,508)],
     [pt(-1210,756),pt(-1045,899),pt(-839,1004)],
     [pt(-700,1075),pt(-598,1100),pt(-462,1100)],

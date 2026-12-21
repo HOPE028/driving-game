@@ -139,7 +139,12 @@ const barriers=()=>walls??=deckRails(decks,circles,
   (line,b)=>line===bay&&b.x>274&&b.x<1250&&b.z< -1419.99,
   line=>line===ridge||line===valley||line===market)
 export const routeRails=()=>barriers().rails
-export const routeContact=car=>barriers().contact(car)
+export function routeContact(car){
+  // Hikari has a single drivable surface here. A 2D probe (for example,
+  // a recovery position) belongs to the local deck, including in the hills.
+  if(car.groundY==null&&car.bottomY==null&&car.y==null)car={...car,groundY:routeHeight(car.x,car.z)}
+  return barriers().contact(car)
+}
 const surface=deckSurface(decks)
 
 export function routeSurface(x,z){

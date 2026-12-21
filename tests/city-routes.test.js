@@ -91,7 +91,10 @@ test('all scenic roads join the circles, stay within grade limits and have match
   }
   assert.equal(routeName(750,-1422),'Bay Expressway')
   near(routeHeight(750,-1422),24)
-  assert.ok(routeContact({x:750,z:-1421,yaw:-Math.PI/2,spec}))
+  const median={x:750,z:-1421,yaw:-Math.PI/2,spec}
+  assert.ok(routeContact(median))
+  assert.ok(routeContact({...median,groundY:24}))
+  assert.equal(routeContact({...median,groundY:0}),null)
   assert.equal(routeSurface(0,0),null)
 })
 
