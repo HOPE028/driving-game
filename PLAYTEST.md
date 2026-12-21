@@ -39,6 +39,14 @@ I also tested rain against an always-allocated sunlight reference. After warming
 
 For three GT-Rs, the six original and updated views matched across paint changes, departures and reloads. The embedded images decoded 13 times instead of 39, reducing the uncompressed RGBA size from 152.25 to 50.75 MiB. In the isolated car renderer, Three reported 17 textures with the three cars loaded, down from 43. The Aventador, Countach, LaFerrari, GT3 RS and Silvia passed the same checks. All 36 frames matched, and no embedded car bitmaps remained open after the last vehicle left. Sharing applies only when cars use the same source.
 
+### Max map images in a multiplayer lobby
+
+When a guest visits the host's track, the game keeps the home map for the return to the garage. Maps can now reuse the same decoded photographs and sky canvas by URL. Each map still creates its own textures with independent settings. Unreferenced images are eligible for garbage collection.
+
+I loaded Monaco and Monza together in installed Chrome using the local game server and normal browser caching. Calls to decode an image fell from 19 to 11. Sharing the sky avoided one 4096 × 1024 canvas, equivalent to 16 MiB at four bytes a pixel. Both versions made 11 image requests and created 19 textures. Keeping all eight Max layouts for a stress test reduced the number of distinct images from 77 to 19 and sky canvases from eight to three. All image pixels, dimensions, formats, colour spaces, wrapping and anisotropy matched. The [image tests](tests/map-images.test.js) also cover retries and simultaneous loads.
+
+I also connected two Chrome pages through WebRTC with local signaling. A guest with Monaco as the home track joined Monza. The host switched to Tsukuba, Monaco, Eifelring and Monza. The guest then left for the garage. The guest's cumulative image decodes fell from 49 to 11 and sky crops fell from five to one. Both versions reported 83 textures on the last visit to Monza and 23 when the guest returned. The number of decodes on a longer tour can depend on when the browser collects unused images.
+
 ### Room for more scenery and cars
 
 I repeated the 456 image comparisons with the smaller index buffers. All 713,318,400 pixels matched. Summed across the eight layouts, the measured Performance buffers used 63,060,688 of 103,398,868 reference bytes and the Max buffers used 204,833,335 of 368,822,588 reference bytes. Only the active layout needs to be resident.
