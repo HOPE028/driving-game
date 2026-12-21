@@ -65,6 +65,22 @@ test('three lanes each way and every slip stay on an uninterrupted, barrier-free
   }
 })
 
+test('through lanes keep their pavement when crossing kerbs and motorway approaches',()=>{
+  for(const road of network.streets){
+    const lanes=road.width>7?[-6.1,-2.15,2.15,6.1]:[-2,2]
+    for(const lane of lanes){
+      let level=0
+      for(let i=0;i<road.length;i+=6){
+        const p=road.sample(lane<0?road.length-i:i)
+        const state=asphalt(offset(p,lane),level)
+        level=state.index
+        assert.equal(state.surface,'asphalt',road.name)
+        assert.ok(!state.water&&Math.abs(state.baseY-p.y)<.48,road.name)
+      }
+    }
+  }
+})
+
 test('each signed exit belongs to the departing carriageway and has a clear shoulder',()=>{
   const exits=network.highways.flatMap(h=>h.exits)
   assert.equal(exits.length,network.ramps.filter(r=>r.number).length)

@@ -126,6 +126,8 @@ function expressway(road){
   const mark=(u,v)=>nearest(road,position(u,v)).s
   road.bridges=road.spans.map(([x,z,u,v])=>[mark(x,z),mark(u,v)])
   const deck=[0,9,18,18,9,18,9,27][level]
+  // Both ends meet Aparo Quay at grade before going under Trigate.
+  const apron=road.key==='crosstown'?88:0
   lift(road,s=>{
     let y=deck
     for(const [a,b] of road.bridges){
@@ -133,8 +135,8 @@ function expressway(road){
       y+=ease(t)*10
     }
     const descent=road.key==='crosstown'?610:road.key==='brown'?179:deck*12
-    if(!(closed&1))y*=ease(clamp((s-(road.key==='crosstown'?88:0))/Math.max(155,deck*12)))
-    if(!(closed&2))y*=ease(clamp((road.length-s)/Math.max(155,descent)))
+    if(!(closed&1))y*=ease(clamp((s-apron)/Math.max(155,deck*12)))
+    if(!(closed&2))y*=ease(clamp((road.length-s-apron)/Math.max(155,descent)))
     return y
   })
   return road
@@ -156,10 +158,10 @@ function cubic(a,b,c,d){
 // each other. Levels 100 onward enumerate off/on pairs then transfers.
 const setbacks={
   105:[0,-55],107:[-55,0],110:[0,55],111:[0,55],113:[55,0],
-  114:[110,0],115:[55,0],117:[-55,-110],118:[0,-70],120:[0,55],
-  122:[165,0],125:[55,0],144:[-110,0],145:[0,55],159:[55,-55],
-  160:[55,0],166:[55,0],177:[0,-55],183:[0,55],196:[0,55],
-  197:[0,140],201:[-55,0]
+  114:[110,0],115:[55,0],117:[-55,-110],118:[0,-15],120:[0,110],
+  121:[85,0],122:[165,35],125:[85,0],139:[-85,0],144:[-110,0],
+  145:[0,55],159:[55,-55],160:[55,0],166:[55,0],170:[0,-140],
+  177:[0,385],183:[0,115],196:[0,55],197:[0,140],201:[-55,0]
 }
 
 function shift(end,metres){

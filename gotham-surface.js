@@ -55,7 +55,10 @@ export function countySurface(network){
       // of an on-ramp. Ignore a nearby deck on the opposite carriageway.
       const outside=d>(road.width+.16)**2
       if(outside&&road.level!==level)continue
-      const score=d+rise*rise*20+(outside?500:0)-(level&&road.level===level?240:0)
+      // At a junction a narrow side street can end under the outside
+      // lane of a wider avenue. Continuous pavement wins over its kerb.
+      const kerb=!road.level&&d>(road.width-.13)**2
+      const score=d+rise*rise*20+(outside?500:kerb?150:0)-(level&&road.level===level?240:0)
       if(score>=error)continue
       error=score;chosen=seg;part=f;normal=(dz*rx-dx*rz)/ds;dist=d
     }
