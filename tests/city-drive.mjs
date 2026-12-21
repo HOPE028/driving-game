@@ -8,12 +8,13 @@ import {Vehicle} from '../physics.js'
 import {TimeTrial,stepSize} from '../session.js'
 import {CityTour} from '../city-tour.js'
 import {city} from '../city-layout.js'
+import {gotham} from '../gotham-layout.js'
 import {coastLoop,valleyLoop} from '../city-routes.js'
 
 const clamp=(n,lo,hi)=>Math.max(lo,Math.min(n,hi))
-function drive(route,id,rain){
+function drive(route,id,rain,layout=city){
   const spec=CARS.find(c=>c.id===id)
-  const track={...city,spawn:route.sample(0),tour:new CityTour([],null,{traffic:'empty'})}
+  const track={...layout,spawn:route.sample(0),tour:new CityTour([],null,{traffic:'empty',layout})}
   const trial=new TimeTrial(new Vehicle(spec),track),car=trial.car
   car.wetness=rain?1:0
   let s=0,contact=0,worst=0,highest=0,covered=0
@@ -38,7 +39,7 @@ function drive(route,id,rain){
     s+=clamp(car.speed*stepSize-along*.15,-.12,.46)
     worst=Math.max(worst,lateral)
     highest=Math.max(highest,car.groundY)
-    covered+=city.tunnelShade(car)*stepSize
+    covered+=layout.tunnelShade(car)*stepSize
   }
   assert.ok(s>=route.length)
   assert.ok(Math.abs(trial.distance-route.length)<route.length*.01)
@@ -46,6 +47,10 @@ function drive(route,id,rain){
   assert.equal(car.damage,0)
   assert.equal(contact,0)
   assert.ok(worst<2)
+  if(layout===gotham){
+    assert.ok(highest>26)
+    assert.ok(covered>6)
+  }
   if(route===valleyLoop){
     assert.ok(highest>48)
     assert.ok(covered>14)
@@ -56,5 +61,16 @@ for(const [id,rain] of [['r35',false],['raptor',true]]){
   test(id+' completes the mountain and seaside loops in '+(rain?'rain':'the dry'),()=>{
     drive(valleyLoop,id,rain)
     drive(coastLoop,id,rain)
+  })
+}
+
+for(const direction of [1,-1]){
+  test('Batmobile drives the wet Gotham expressway from '+(direction===1?'the park':'52nd Street'),()=>{
+    const {length,sample}=gotham.highway
+    drive({length,sample(s){
+      const p=sample(direction===1?s:length-s)
+      return {x:p.x+direction*2*p.nx,z:p.z+direction*2*p.nz,
+        yaw:Math.atan2(-direction*p.nz,direction*p.nx),speed:30}
+    }},'batmobile',true,gotham)
   })
 }

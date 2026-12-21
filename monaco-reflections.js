@@ -5,7 +5,7 @@ import {cullScenery} from './scenery-culling.js'
 // outward from the road, never through the driver or the body itself.
 // Share the static geometry and shaders, and exclude anything sampling
 // this same target. Rolling updates cover the sides first, then the roof.
-function streetProbe(scene,meshes,trees){
+export function streetProbe(scene,meshes,trees){
   const target=new T.WebGLCubeRenderTarget(256,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
   const cube=new T.CubeCamera(.16,195,target)
   const streets=new T.Scene()

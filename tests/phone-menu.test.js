@@ -338,8 +338,10 @@ test('city touring, drift and joining skip the track', () => {
   assert.ok(paths.solo.includes('track') && paths.ai.includes('track') && paths.create.includes('track'))
   assert.ok(!paths.drift.includes('track') && !paths.join.includes('track'))
   assert.deepEqual(paths.city, ['mode', 'car', 'race'])
-  assert.equal(menuAction({ do: 'track', value: 'city' }), null)
-  assert.equal(menuAction({ do: 'lookTrack', value: 'city' }), null)
+  for (const value of ['city', 'gotham']) {
+    assert.equal(menuAction({ do: 'track', value }), null)
+    assert.equal(menuAction({ do: 'lookTrack', value }), null)
+  }
 })
 
 test('city touring waits for the selected car and keeps the garage circuit', async () => {
@@ -380,6 +382,8 @@ test('only a complete, valid city choice can follow a city start request', () =>
   const go = (options,kind='city') => menuAction({ do:'go', value:[kind,'f1',options] })
   assert.ok(go(setup))
   assert.ok(go({ ...setup, ultra:true }))
+  const night = { district:'gotham', traffic:'rush', night:false, rain:true, ultra:true }
+  assert.ok(menuAction({ do:'go', value:['city', 'batmobile', night] }))
   assert.equal(go({ ...setup, ultra:'yes' }),null)
   for (const bad of [null, [], {}, { ...setup, district:'bahrain' }, { ...setup, rain:0 },
     { ...setup, night:'false' }, { ...setup, traffic:'unknown' }, { ...setup, track:'city' },
@@ -394,12 +398,14 @@ test('the phone dash shows the trip from rest and restores lap fields on return 
     measureText(text) { return { width: String(text).length * 8 } },
     beginPath() {}, roundRect() {}, fill() {}, fillRect() {}
   }
-  const draw = run => drawDash(context, { w: 500, h: 350 }, { spec: CARS[0], gear: 1, speed: 0, run })
+  const draw = (run, trackId) => drawDash(context, { w: 500, h: 350 }, { spec: CARS[0], gear: 1, speed: 0, run, trackId })
   for (const [trip, distance] of [[0, '0 m'], [936, '936 m'], [1780, '1.78 km']]) {
     draw({ trip })
     assert.ok(labels.includes('Trip') && labels.includes(distance) && labels.includes(cityCourse.name))
     assert.ok(!labels.includes('Lap time') && !labels.includes('Lap') && !labels.includes('Best'))
   }
+  draw({ trip: 0 }, 'gotham')
+  assert.ok(labels.includes('Gotham City'))
   draw({ lap: 1, time: 1200 })
   assert.ok(labels.includes('Lap time') && !labels.includes('Trip'))
 })

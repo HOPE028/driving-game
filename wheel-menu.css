@@ -142,6 +142,9 @@
   #pits .pCityRow button{height:calc(36*var(--u))}
 }
 .pCityRow>.pChoice{flex:auto}
+.pCityRow [data-choice=cityMap] button{flex-basis:50%}
+.pCityRow [data-set=gotham][aria-pressed=true]{background:#ffcc81}
+.pCityRow button:disabled{opacity:.42}
 .pCityRow .pChoice button{flex:auto;justify-content:center}
 #pits .pCityRow button{padding:0 calc(5*var(--u))}
 .pRaceBar,.pRivals{display:flex;align-items:center;justify-content:space-between;gap:calc(10*var(--u))}

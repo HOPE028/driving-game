@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {sunDirection} from './effects.js'
-import {city} from './city-layout.js'
+import {city as hikari} from './city-layout.js'
+import {tourCourse} from './tracks.js'
 import {CityTour} from './city-tour.js'
 import {cityScenery} from './city-scenery.js'
 import {loadTrafficModels,trafficView} from './city-vehicles.js'
@@ -32,16 +33,20 @@ function release(root){
 // Load the local exterior files before releasing the existing circuit.
 // A failed load leaves the garage and its last race selection intact.
 export async function loadCity(options={}){
-  const models=options.traffic==='empty'?[]:await loadTrafficModels()
+  const city=options.layout??hikari
+  const [models,scenery]=await Promise.all([
+    options.traffic==='empty'?[]:loadTrafficModels(),
+    city.id==='gotham'?import('./gotham-scenery.js').then(m=>m.loadGotham(options.full)):cityScenery
+  ])
   return (scene,id,max)=>{
     const root=new T.Group()
-    root.name='Hikari City'
+    root.name=tourCourse(city.id).name
     scene.add(root)
     const ultra=!!options.ultra&&max
-    const streets=cityScenery(root,max,scene,ultra)
+    const streets=scenery(root,max,scene,ultra)
     const tour=new CityTour(models.map(model=>model.spec),streets.props,options)
-    tour.guide=waypoints()
-    const hud=cityHud(tour.guide)
+    tour.guide=waypoints(city)
+    const hud=cityHud(tour.guide,city)
     const prior=scene.onBeforeRender
     let prepare,blend=1,detail,economy,enhanced,wet=false
     scene.onBeforeRender=function(renderer,active,camera,...rest){
@@ -50,7 +55,7 @@ export async function loadCity(options={}){
       prior.call(this,renderer,active,camera,...rest)
     }
     return {...city,spawn:options.spawn??city.spawn,tour,ultra,mapDetail:max?'max':'performance',sunDirection:sunDirection(id),
-      lighting:mapLighting(streets.meshes,[root]),
+      streets:streets.finish,lighting:streets.lighting??mapLighting(streets.meshes,[root]),
       shadowGround:streets.shadowGround,occluders:streets.occluders,reflected:streets.reflected,
       clipCamera:(car,eye)=>streets.props.clipCamera(car,eye),
       setWet:streets.setWet,economy:streets.economy,setRearLights:streets.setRearLights,
@@ -62,7 +67,7 @@ export async function loadCity(options={}){
         detail=tier
         economy=low
         streets.update(tour.traffic.time,car.x,car.z,tour.traffic,fraction,enhanced)
-        if(scene.fog){
+        if(scene.fog&&!city.night){
           const coast=Math.max(0,Math.min(1,Math.max(-car.z-595,Math.abs(car.x)-510,car.z-536)/250))
           const clear=enhanced?.00345-.00178*coast:.0039-.00175*coast
           scene.fog.density=(wet?.0057-.0021*coast:clear)*(scene.userData.night?1.2:1)

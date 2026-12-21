@@ -8,8 +8,8 @@ const heading=(a,b)=>Math.atan2(b.z-a.z,b.x-a.x)
 // Build only on the first navigation request. Each direction of travel
 // has its own edge. Connect a ramp to its actual downtown junction, and
 // keep the two ends of a roundabout entrance distinct, even for a U-turn.
-let network
-function graph(){
+const networks=new WeakMap()
+function graph(layout){
   const edges=[],incoming=new Map(),outgoing=new Map(),ports=new Map()
   function link(map,node,edge){
     if(!map.has(node))map.set(node,[])
@@ -24,27 +24,33 @@ function graph(){
     link(outgoing,from,edge)
     edges.push(edge)
   }
-  for(const road of city.roads){
-    const {a,b}=road,name=roadName(road)
+  function street(name,a,b){
     add(name,a,b,[a,b])
     add(name,b,a,[b,a])
   }
+  // Keep the route in the correct carriageway across a physical median.
+  // The centreline connects the two lanes to the grid at each end.
+  function lane({line,length},side){
+    return line.map(({x,z,s,nx,nz})=>{
+      const d=2*side*clamp(Math.min(s,length-s)/18)
+      return {x:x+d*nx,z:z+d*nz}
+    })
+  }
+  if(layout.highway){
+    layout.guideRoads(street)
+    const {a,b,name}=layout.highway
+    add(name,a,b,[a,...lane(layout.highway,1),b])
+    add(name,b,a,[b,...lane(layout.highway,-1).reverse(),a])
+    return {edges,incoming,outgoing}
+  }
+  for(const road of layout.roads)street(roadName(road),road.a,road.b)
   for(const hub of circles)for(const mouth of hub.mouths)ports.set(mouth,{enter:{},leave:{}})
   for(const {name,start,end,line,length} of decks){
     const ramp=!start.h&&city.nodes.find(n=>n.x===start.x-start.dx*city.halfWidth&&n.z===start.z-start.dz*city.halfWidth)
     const a=ports.get(start),b=ports.get(end)
-    // Guide on the left, clear of the actual centre barrier on the bay
-    // bridge. Blend back to the AI turning arcs at the ends of each deck.
-    function lane(side){
-      const path=line.map(({x,z,s,nx,nz})=>{
-        const d=2*side*clamp(Math.min(s,length-s)/18)
-        return {x:x+d*nx,z:z+d*nz}
-      })
-      if(ramp)path.unshift(ramp)
-      return path
-    }
-    add(name,ramp||a.leave,b.enter,lane(-1))
-    add(name,b.leave,ramp||a.enter,lane(1).reverse())
+    const approach=ramp?[ramp]:[]
+    add(name,ramp||a.leave,b.enter,[...approach,...lane({line,length},-1)])
+    add(name,b.leave,ramp||a.enter,[...approach,...lane({line,length},1)].reverse())
   }
   for(const hub of circles){
     if(!hub.inner){
@@ -97,8 +103,9 @@ function penalty(a,b){
 // Search backwards once per chosen pin. The cost of a turn includes
 // the manoeuvre, while the distance the player sees is always in metres.
 // Saving the best continuation from each edge also handles missed exits.
-export function planTrip(point,name){
-  const {edges,incoming,outgoing}=network??=graph()
+export function planTrip(point,name,layout=city){
+  if(!networks.has(layout))networks.set(layout,graph(layout))
+  const {edges,incoming,outgoing}=networks.get(layout)
   const cost=new Map(),goal=new Map(),pending=new Set()
   const hits=edges.map(e=>project(e,point))
   let nearest=hits[0]

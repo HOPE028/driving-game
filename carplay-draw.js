@@ -1,6 +1,6 @@
 // Drawings shared by the dash screen and the pop-up.
 import {apps} from './carplay.js'
-import {driftCourse,cityCourse,trackInfo,navigationPath} from './tracks.js'
+import {driftCourse,tourCourse,trackInfo,navigationPath} from './tracks.js'
 
 export const palette={ground:'#141d31',raised:'#22304c',dock:'#0c1322',text:'#f4f7fd',muted:'#a3b3cf',play:'#35cf68',needle:'#ff5a3c',cold:'#59b6ff',good:'#43d67a',hot:'#ff9a3d',alert:'#ff4d4d'}
 const font='system-ui, -apple-system, "Segoe UI", Arial, sans-serif'
@@ -57,7 +57,7 @@ export const gearLabel=car=>car.gear<0?'R':String(car.gear)
 export const tireColor=temp=>temp<65?palette.cold:temp<=95?palette.good:temp<=120?palette.hot:palette.alert
 export const tireState=temp=>temp<65?'Cold':temp<=95?'Good grip':temp<=120?'Hot':'Overheating'
 
-export const courseName=track=>track?.id===cityCourse.id?cityCourse.short:track?.id===driftCourse.id?driftCourse.short:trackInfo(track?.id)?.short??'Circuit'
+export const courseName=track=>tourCourse(track?.id)?.short??(track?.id===driftCourse.id?driftCourse.short:trackInfo(track?.id)?.short??'Circuit')
 
 // Heading-up course map over a 50 m grid, so the ground visibly moves.
 const routes=new WeakMap()

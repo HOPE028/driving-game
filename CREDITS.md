@@ -12,7 +12,13 @@ The garage WebP pictures show the corresponding in-game models in their default 
 
 For cars other than the Batmobile, the phone menu uses smaller copies in `models/phone/` and `previews/phone/`. [model/phone-cars.mjs](model/phone-cars.mjs) makes each model from the finished in-game car. It keeps the exterior only, simplifies it, resizes the textures to WebP and compresses the mesh. Each copy is an adaptation under the same terms as its source below and keeps the embedded author, source, license and changes. The GT-R’s unresolved rights apply to its copy too.
 
-Hikari City traffic reuses the existing exterior copies of the GT-R NISMO, Silvia S13, Impreza WRX STI, F-150 Raptor, 911 GT3 RS, Countach LPI 800-4, Aventador SVJ and LaFerrari from `models/phone/`. The game animates their original wheels, varies the paint and controls their headlights, brake lights and indicators at runtime. Their original credits, license terms and rights notices below apply to the traffic cars as well.
+Traffic in Hikari City and Gotham City reuses the existing exterior copies of the GT-R NISMO, Silvia S13, Impreza WRX STI, F-150 Raptor, 911 GT3 RS, Countach LPI 800-4, Aventador SVJ and LaFerrari from `models/phone/`. The game animates their original wheels, varies the paint and controls their headlights, brake lights and indicators at runtime. Their original credits, license terms and rights notices below apply to the traffic cars as well.
+
+## Gotham City
+
+[New York (Central Park, Upper Manhattan), USA](https://sketchfab.com/3d-models/new-york-central-park-upper-manhattan-usa-4d76236113c843a5ade34ef83cff3ded) by [Jack M Simmons (jack.simmons)](https://sketchfab.com/jack.simmons) on Sketchfab. The supplied `new_york_central_park_upper_manhattan_usa.glb` identifies [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Its SHA-256 is `5dcbd23cd563b834e064e48d068879add31ca70d439ead2adfc62aab4d37c241`.
+
+[The packer](model/pack-gotham.mjs) rotates the survey, isolates a Midtown district and nearby skyline, traces roof outlines, trims them to the street grid and rounds the coordinates to decimetres. The resulting [building data](models/gotham.bin) contains 1,474 outlines and heights. Velocity adjusts some heights and builds its own facades, signs, lighting, streets, elevated railway, bridge and tunnel. The road surfaces and masonry reuse the [Poly Haven scans](#monaco-textures). The district is fictional and implies no franchise endorsement.
 
 ## Batmobile
 

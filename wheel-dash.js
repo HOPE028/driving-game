@@ -1,7 +1,7 @@
 // The steering graphic is a separate layer so it can follow the sensor
 // between telemetry redraws.
 import { gearLabel, rounded, text, tireColor } from './carplay-draw.js'
-import { cityCourse } from './tracks.js'
+import { cityCourse, tourCourse } from './tracks.js'
 
 const face = '"Helvetica Neue",Arial,sans-serif'
 export const lights = { green: '#22e06b', red: '#ff323d', blue: '#2e7dff', yellow: '#ffd000', white: '#f2f4f7', quiet: '#a3a9b3', cell: '#15171bd9' }
@@ -89,7 +89,8 @@ export function drawDash(c, { w, h }, car) {
 
   // One line for the race, one for the car.
   const rows = first + cell + h * .025, row = (h - rows - pad) / 2
-  const cells = touring ? [[cityCourse.layout, cityCourse.name]] : run?.chain !== undefined
+  const city = tourCourse(car.trackId) ?? cityCourse
+  const cells = touring ? [[city.layout, city.name]] : run?.chain !== undefined
     ? [['Donuts', run.donuts]]
     : run ? [['Lap', run.lap], ['Best', clock(run.best)]]
     : []

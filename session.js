@@ -245,7 +245,7 @@ export class TimeTrial {
   setTrack(track,raceLaps){
     this.track=track
     const id=track.id??'tsukuba'
-    this.touring=id==='city'
+    this.touring=!!track.roads
     if(!this.touring&&!this.saves.has(id))this.saves.set(id,new LapRecords(this.car.spec.id,id))
     this.records=this.saves.get(id)
     this.reset(raceLaps!==undefined,raceLaps)

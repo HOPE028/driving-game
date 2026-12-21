@@ -4,9 +4,9 @@ import { CARS, garageCars } from './cars.js'
 import { finishes } from './finishes.js'
 import { layoutFor } from './layout.js'
 import { outline, skyline } from './track-art.js'
-import { cityCourse, driftCourse, formatLength, trackInfo, tracks } from './tracks.js'
+import { cityCourse, driftCourse, formatLength, gothamCourse, tourCourse, trackInfo, tracks } from './tracks.js'
 import { difficulties } from './wheel-protocol.js'
-import { citySetup, districts, districtFor, trafficChoices } from './city-starts.js'
+import { citySetup, districtsFor, districtFor, layoutForDistrict, trafficChoices } from './city-starts.js'
 
 // Touring and drift have dedicated venues. The host picks the track
 // for anyone joining a multiplayer race.
@@ -61,7 +61,7 @@ export class WheelMenu {
           <button data-kind="solo">${art.solo}<b>Solo drive</b><span>Chase your best lap</span></button>
           <button data-kind="ai">${art.ai}<b>AI race</b><span>Six rivals in your car</span></button>
           <button data-kind="drift">${art.drift}<b>Drift</b><span>${driftCourse.name}</span></button>
-          <button data-kind="city">${art.city}<b>${cityCourse.layout}</b><span>${cityCourse.name}</span></button>
+          <button data-kind="city">${art.city}<b>${cityCourse.layout}</b><span>${cityCourse.short} · ${gothamCourse.short}</span></button>
           <div class="pMulti">${art.multi}<b>Multiplayer</b><p><button data-kind="create">Create</button><button data-kind="join">Join</button></p></div>
         </section>
         <section data-page="car" class="pCar" aria-label="Car">
@@ -76,9 +76,10 @@ export class WheelMenu {
         </section>
         <section data-page="race" class="pRace" aria-label="Summary">
           <div class="pCity" hidden>
+            <div class="pCityRow">${choices('cityMap', [[cityCourse.id, cityCourse.name], [gothamCourse.id, gothamCourse.name]])}</div>
             <div class="pDistrict">
               <button data-route="-1" aria-label="Previous district">‹</button>
-              <div><small>Hikari City · Starting district</small><b data-p="district" aria-live="polite"></b></div>
+              <div><small>Starting district</small><b data-p="district" aria-live="polite"></b></div>
               <button data-route="1" aria-label="Next district">›</button>
             </div>
             <p data-p="districtInfo"></p>
@@ -329,10 +330,14 @@ export class WheelMenu {
     if (this.kind === 'city' && this.step === 'race' && button.closest('.pCity')) {
       const { route } = button.dataset
       if (route) {
+        const districts = districtsFor(this.city.district)
         const i = districts.findIndex(d => d.id === this.city.district)
         this.city.district = districts[(i + Number(route) + districts.length) % districts.length].id
       } else {
         const { choice } = button.parentNode.dataset
+        if (choice === 'cityMap' && layoutForDistrict(this.city.district).id !== set) {
+          this.city.district = set === gothamCourse.id ? 'gotham' : 'central'
+        }
         if (choice === 'cityTraffic') this.city.traffic = set
         if (choice === 'cityWeather') this.city.rain = set === 'true'
         if (choice === 'cityTime') this.city.night = set === 'true'
@@ -472,11 +477,13 @@ export class WheelMenu {
     const look = draft ?? this.look
     const spec = CARS.find(car => car.id === look.car), info = trackInfo(look.track)
     const paint = (draft ?? menu)?.paints[CARS.indexOf(spec)] ?? 0, [paintName, color] = finishes[paint] ?? finishes[0]
-    const course = kind === 'city' ? cityCourse : kind === 'drift' ? driftCourse : info
     const setup = kind === 'city' && !!menu?.city
+    const layout = setup ? layoutForDistrict(this.city.district) : null
+    const course = kind === 'city' ? tourCourse(layout?.id) ?? cityCourse : kind === 'drift' ? driftCourse : info
     this.cityPanel.hidden = !setup
     if (setup) {
       const district = districtFor(this.city.district)
+      this.cityPanel.querySelector('[data-choice="cityTime"] [data-set="false"]').disabled = !!layout.night
       this.say('district', district.name)
       this.say('districtInfo', district.description)
     }
@@ -520,7 +527,8 @@ export class WheelMenu {
     // Older computers omit this rule. A null lobby value means the guest
     // is still waiting for the host's settings.
     for (const node of root.querySelectorAll('.pCrashLabel, .pCrashLabel + *')) node.hidden = now.crashSimulator === undefined
-    if (setup) Object.assign(now, { cityTime: this.city.night, cityWeather: this.city.rain, cityTraffic: this.city.traffic, cityUltra: this.city.ultra })
+    if (setup) Object.assign(now, { cityMap: layout.id, cityTime: layout.night || this.city.night,
+      cityWeather: this.city.rain, cityTraffic: this.city.traffic, cityUltra: this.city.ultra })
     for (const group of this.groups) for (const b of group.children) b.setAttribute('aria-pressed', b.dataset.set === String(now[group.dataset.choice]))
     this.say('laps', String((room ? room.laps : aiLaps) ?? '–'))
     for (const node of root.querySelectorAll('[data-ai]')) node.hidden = kind !== 'ai'

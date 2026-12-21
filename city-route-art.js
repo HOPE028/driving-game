@@ -52,8 +52,8 @@ function viaducts(b,frame,max){
   }
 }
 
-function parapets(b,frame){
-  for(const [i,{a,b:c,median,open}] of routeRails().entries()){
+export function parapets(b,frame,rails=routeRails()){
+  for(const [i,{a,b:c,median,open}] of rails.entries()){
     const dx=c.x-a.x,dz=c.z-a.z,w=(median?.28:.23)/Math.hypot(dx,dz)
     const corner=(p,k,h)=>[p.x-k*dz*w,p.y+h,p.z+k*dx*w]
     if(open){
@@ -206,7 +206,7 @@ export function buildRoutes(b,frame,max){
 
 // A ribbon pair keeps long, narrow cables visible from the side and from
 // the driver's lane. Cross sections are in metres in the local gantry frame.
-function cable(batch,a,b,w,color){
+export function cable(batch,a,b,w,color){
   for(const axis of [0,2]){
     const offset=p=>{
       const q=p.slice()

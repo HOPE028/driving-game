@@ -15,7 +15,7 @@ const MiB = 1024 * 1024
 function source(name) {
   const file = join(root, name)
   const publicPath = /^(?:(?:models|previews|vendor|textures|music)\/(?:[\w-]+\/)*)?[\w-][\w.-]*$/
-  const publicType = /(?:\.(?:js|css|html|glb|woff2|svg|jpg|png|webp|mp3|webmanifest|md)|LICENSE)$/
+  const publicType = /(?:\.(?:js|css|html|glb|bin|woff2|svg|jpg|png|webp|mp3|webmanifest|md)|LICENSE)$/
   if (!publicPath.test(name) || /\.(?:test|local)\./.test(name) ||
       (!publicType.test(name) && name !== 'vendor/qrcode.mjs') ||
       realpathSync(file) !== file || !statSync(file).isFile()) {

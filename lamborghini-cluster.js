@@ -1,5 +1,5 @@
 import {CanvasTexture,SRGBColorSpace} from 'three'
-import {cityCourse,driftCourse,formatLength,trackInfo,mapStart,navigationPath} from './tracks.js'
+import {tourCourse,driftCourse,formatLength,trackInfo,mapStart,navigationPath} from './tracks.js'
 
 // Both Corsa layouts sweep through 10,000 rpm. The SVJ has a notched
 // segmented ribbon and ALA diagram, the LPI a continuous scale and boost bar.
@@ -180,7 +180,7 @@ export function navigationTexture(spec){
   let id,next=0,scale,ox,oy
   function route(track){
     id=track.id
-    const info=track.roads?cityCourse:id===driftCourse.id?driftCourse:trackInfo(id)
+    const info=track.roads?tourCourse(id):id===driftCourse.id?driftCourse:trackInfo(id)
     const points=track.routes?[...track.nodes,...track.routes.flat()]:track.centerline
     const xs=points.map(p=>-p.z),ys=points.map(p=>p.x)
     // Leave room for the full width of the drift pad and its driver marker.

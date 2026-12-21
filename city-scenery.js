@@ -41,7 +41,7 @@ function cityShadows(max){
 
 // Local +X points to the right, positive depth away from the viewer.
 // This also gives the incoming driver's frame at each intersection.
-function streets(b){
+export function streets(b){
   function frame(x,z,rx,rz){
     const at=(u,y,d)=>[x+rx*u+rz*d,y,z+rz*u-rx*d]
     function wall(batch,u,y,d,w,h,uv,color=0xffffff,light=1){

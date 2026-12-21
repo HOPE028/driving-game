@@ -1,4 +1,5 @@
-import {districts,scenicPath} from './city-starts.js'
+import {districts,gothamDistricts,gothamLandmarks,scenicPath} from './city-starts.js'
+import {city} from './city-layout.js'
 import {circles,decks} from './city-routes.js'
 import {planTrip} from './city-guide.js'
 
@@ -8,7 +9,7 @@ const symbols={Left:'↰',Right:'↱','U-turn':'↶',Exit:'↗',Ahead:'↑',Ente
 
 // Bind a route to the current trip. The dashboard, rotating map and
 // overview use the same line. No navigation state is saved to the garage.
-export function waypoints(){
+export function waypoints(layout=city){
   const chart=byId('cityChart'),menu=byId('cityDestination'),clear=byId('cityClear')
   const remaining=byId('cityRemaining'),pin=byId('cityPin'),trail=byId('cityTrail')
   const cue=byId('cityCue'),action=byId('cityAction'),street=byId('cityStreet'),icon=byId('cityDirection')
@@ -26,14 +27,14 @@ export function waypoints(){
     }
     menu.append(group)
   }
-  group('Districts',districts)
-  group('Landmarks',[
+  group('Districts',layout.highway?gothamDistricts:districts)
+  group('Landmarks',layout.highway?gothamLandmarks:[
     {name:'Hikari Tower',spawn:{x:0,z:-296}},
     {name:'Minato Bridge',spawn:{x:750,z:-1422}},
     {name:'Hinoki Tunnel',spawn:{x:-844,z:-146}},
     ...circles.filter(h=>!locations.has(h.name)).map(h=>({name:h.name,spawn:{x:h.x+h.radius,z:h.z}}))
   ])
-  group('Connections',decks.filter(d=>!locations.has(d.name)).map(d=>({
+  if(!layout.highway)group('Connections',decks.filter(d=>!locations.has(d.name)).map(d=>({
     name:d.name,spawn:d.line[Math.floor(d.line.length*.5)]
   })))
   let plan,last,path,arrival,driver,clock
@@ -52,7 +53,7 @@ export function waypoints(){
   function select(point,name){
     cancel()
     if(!point)return
-    plan=planTrip(point,name)
+    plan=planTrip(point,name,layout)
     const {target}=plan
     if(name)menu.value=name
     else{

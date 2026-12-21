@@ -128,7 +128,7 @@ export const moonDirection=new T.Vector3(-.24,.275,-1).normalize()
 export function atmosphere(scene,trackId='tsukuba',photograph=null) {
   const light=conditions[trackId]??conditions.tsukuba
   const skyPhoto=photograph?.userData??{}
-  const {panorama,maxY}=photograph?{panorama:null,maxY:-1}:horizonTexture(trackId)
+  const {panorama,maxY}=photograph||trackId==='gotham'?{panorama:null,maxY:-1}:horizonTexture(trackId)
   const uniforms={
     noisemap:{value:cloudTexture()},wet:{value:0},ridges:{value:panorama},
     valley:{value:trackId==='eifel'||trackId==='drift'||trackId==='mesa'||trackId==='kelo'},
@@ -361,6 +361,7 @@ export function atmosphere(scene,trackId='tsukuba',photograph=null) {
       const fog=photograph?(wet?0x92a2b1:skyPhoto.fog??0x98b4c8):(wet?0xabbaca:light.haze??light.horizon)
       const density=photograph?(wet?.00218:skyPhoto.density??.00131):(wet?.0057:light.fog)
       scene.fog=new T.FogExp2(night?(wet?0x26374e:0x293957):fog,density*(night?1.2:1))
+      if(trackId==='gotham')scene.fog.density=wet?.0036:.00268
       uniforms.haze.value.copy(scene.fog.color)
       sun.position.copy(night?uniforms.moonDir.value:uniforms.sunDir.value)
       sun.color.setHex(night?0xc4dcff:wet?0xe7eef9:light.sun)
@@ -369,11 +370,16 @@ export function atmosphere(scene,trackId='tsukuba',photograph=null) {
       direct=night?(wet?.12:.58):wet?.62:2.04
       fill=night?.51:wet?1.78:1.85
       reflection=night?(wet?.074:.092):wet?.33:.48
+      if(trackId==='gotham'){
+        // Neon signs and streetlamps add fill at car height.
+        fill=wet?1.03:1.24
+        reflection=wet?.22:.28
+      }
       illuminate(0,true)
     },
     step(dt,s,cover=0){
       uniforms.skyTime.value+=dt
-      if(trackId==='city')illuminate(cover)
+      if(trackId==='city'||trackId==='gotham')illuminate(cover)
       if(trackId==='monaco'){
         // Allow an instant for the eye to adapt at the two tunnel portals.
         const shade=T.MathUtils.smoothstep(Math.min(s-1505,1795-s),0,13)

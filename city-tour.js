@@ -30,7 +30,7 @@ export class CityTour {
     this.options=options
   }
   reset(){
-    this.traffic=new CityTraffic(this.specs,true,this.options.traffic,this.options.spawn)
+    this.traffic=new CityTraffic(this.specs,true,this.options.traffic,this.options.spawn,this.options.layout)
     this.cooldown=new WeakMap()
     this.props?.reset()
   }

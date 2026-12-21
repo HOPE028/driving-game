@@ -10,9 +10,9 @@ const sides=[-1,1]
 
 // One texel per lamp. Even the opposing approaches at a junction read
 // the same three texels. Repaint only on a change of phase.
-function signals(b){
-  const data=new Uint8Array(3*2*city.nodes.length*4)
-  const map=new DataTexture(data,3,2*city.nodes.length)
+export function signals(b,layout=city){
+  const data=new Uint8Array(3*2*layout.nodes.length*4)
+  const map=new DataTexture(data,3,2*layout.nodes.length)
   map.colorSpace=SRGBColorSpace
   b.signals=new Batch('City · traffic lights',map,{
     onBeforeCompile(shader){
@@ -34,7 +34,7 @@ function signals(b){
   }
   return time=>{
     let changed=false
-    for(const node of city.nodes)for(const axis of ['x','z']){
+    for(const node of layout.nodes)for(const axis of ['x','z']){
       const i=node.id*2+(axis==='z'?1:0)
       const phase=signalPhase(node,axis,time)
       if(states[i]===phase)continue
@@ -76,7 +76,7 @@ function crossing(b,p,node,axis,exit){
   })
 }
 
-function arrow(p,b,lane,straight,turn){
+export function arrow(p,b,lane,straight,turn){
   const {strip,at}=p
   const y=.007,t=-22
   const fill=(a,c,d,e=d)=>b.paint.quad(a,c,d,e,white)

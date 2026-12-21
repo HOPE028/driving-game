@@ -24,7 +24,7 @@ function phonePage() {
 export function gamePage(meta) {
   return readFileSync(resolve(root, 'index.html'), 'utf8').replace('<head>', () => '<head>\n' + meta)
 }
-const types = {'.html':'text/html; charset=utf-8', '.css':'text/css', '.js':'text/javascript', '.mjs':'text/javascript', '.svg':'image/svg+xml', '.png':'image/png', '.webmanifest':'application/manifest+json', '.glb':'model/gltf-binary', '.woff2':'font/woff2', '.webp':'image/webp', '.jpg':'image/jpeg', '.mp3':'audio/mpeg'}
+const types = {'.html':'text/html; charset=utf-8', '.css':'text/css', '.js':'text/javascript', '.mjs':'text/javascript', '.svg':'image/svg+xml', '.png':'image/png', '.webmanifest':'application/manifest+json', '.glb':'model/gltf-binary', '.bin':'application/octet-stream', '.woff2':'font/woff2', '.webp':'image/webp', '.jpg':'image/jpeg', '.mp3':'audio/mpeg'}
 export const allowed = new Set([
   'steering.html', 'LICENSE', 'vendor/LICENSE',
   'records-ui.js', 'online-laps.js', 'lap-conditions.js', 'driver-profile.js', 'records.css',
@@ -33,6 +33,7 @@ export const allowed = new Set([
   'crash.css', 'pace.css', 'replay.css', 'ai-race.css', 'drift.css', 'city.css', 'car-menu.css', 'car-menu.js',
   'batmobile.js','batmobile-cabin.js','batmobile-phone.js','jet-score.js','music/jet-ignition.mp3',
   ...CARS.flatMap(car=>['previews/'+car.id+'.webp','previews/phone/'+car.id+'.webp']),
+  'models/gotham.bin',
   ...CARS.filter(car=>car.rig!=='batmobile').map(car=>'models/phone/'+car.id+'.glb'),
   'carplay.css', 'vendor/carplay-dashboard-LICENSE', 'vendor/meshoptimizer-LICENSE',
   ...Object.values(artwork).map(file=>'textures/tracks/'+file),
@@ -44,6 +45,8 @@ export const allowed = new Set([
     'scenery','scenery-culling','session','showroom','supplied-car','supplied-s13','supplied-sti','supplied-raptor','supplied-f1','formula-physics','formula-wheel','raptor-wheels','raptor-mesh','raptor-cabin','driver-cabin','supplied-wheels','surface-audio','surface-detail','suspension','tire-plume',
     'ai-drivers','ai-race','ai-view','rival-detail','cameras','eifel-scenery','eifel','garage-stats',
     'city-layout','city-traffic','city-tour','city-world','city-vehicles','city-fleet-detail','vehicle-shell','city-scenery','city-art','city-roads','city-hud',
+    'gotham-layout','gotham-buildings','gotham-expressway','gotham-art','gotham-scenery','gotham-streets',
+    'gotham-architecture','gotham-highway','gotham-light','gotham-rail','city-deck',
     'city-starts','city-menu','city-optics','city-daylight','city-routes','city-route-art','city-country','city-port','city-wheels','impact-physics','city-props','fixture-motion','city-debris',
     'city-guide','city-waypoint',
     'night-lighting','headlights','street-lights',

@@ -60,7 +60,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
 <link rel="stylesheet" href="drift.css?v=wheel1">
 <link rel="stylesheet" href="carplay.css?v=wheel1">
 <link rel="stylesheet" href="records.css?v=accounts2">
-<link rel="stylesheet" href="city.css?v=tourmap1">
+<link rel="stylesheet" href="city.css?v=gotham1">
 <link rel="stylesheet" href="crash.css?v=raceparts1">
 <script type="importmap">
 {"imports":{
@@ -72,7 +72,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./street-lights.js":"./street-lights.js?v=hinoki1",
   "./exhaust.js":"./exhaust.js?v=gold",
   "./crash-damage.js":"./crash-damage.js?v=tires1",
-  "./crash-recovery.js":"./crash-recovery.js?v=raceparts1",
+  "./crash-recovery.js":"./crash-recovery.js?v=gotham1",
   "./crash-hud.js":"./crash-hud.js?v=raceparts1",
   "./part-visuals.js":"./part-visuals.js?v=rocket1",
   "./records-ui.js":"./records-ui.js?v=accounts2",
@@ -82,32 +82,43 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./online-laps.js":"./online-laps.js?v=accounts2",
   "./driver-profile.js":"./driver-profile.js?v=drivers1",
   "three":"./vendor/three.module.min.js",
-  "./city-routes.js":"./city-routes.js?v=tourmap1",
+  "./city-deck.js":"./city-deck.js?v=gotham1",
+  "./gotham-architecture.js":"./gotham-architecture.js?v=gotham1",
+  "./gotham-art.js":"./gotham-art.js?v=gotham1",
+  "./gotham-buildings.js":"./gotham-buildings.js?v=gotham1",
+  "./gotham-expressway.js":"./gotham-expressway.js?v=gotham1",
+  "./gotham-highway.js":"./gotham-highway.js?v=gotham1",
+  "./gotham-layout.js":"./gotham-layout.js?v=gotham1",
+  "./gotham-light.js":"./gotham-light.js?v=gotham1",
+  "./gotham-rail.js":"./gotham-rail.js?v=gotham1",
+  "./gotham-scenery.js":"./gotham-scenery.js?v=gotham1",
+  "./gotham-streets.js":"./gotham-streets.js?v=gotham1",
+  "./city-routes.js":"./city-routes.js?v=gotham1",
   "./city-port.js":"./city-port.js?v=baylight1",
   "./city-country.js":"./city-country.js?v=baylight1",
-  "./city-menu.js":"./city-menu.js?v=baylight1",
-  "./city-starts.js":"./city-starts.js?v=baylight1",
+  "./city-menu.js":"./city-menu.js?v=gotham1",
+  "./city-starts.js":"./city-starts.js?v=gotham1",
   "./city-optics.js":"./city-optics.js?v=baylight1",
   "./city-daylight.js":"./city-daylight.js?v=baylight1",
-  "./city-guide.js":"./city-guide.js?v=tourmap1",
-  "./city-waypoint.js":"./city-waypoint.js?v=tourmap1",
-  "./city-route-art.js":"./city-route-art.js?v=baylight1",
+  "./city-guide.js":"./city-guide.js?v=gotham1",
+  "./city-waypoint.js":"./city-waypoint.js?v=gotham1",
+  "./city-route-art.js":"./city-route-art.js?v=gotham1",
   "./city-wheels.js":"./city-wheels.js?v=baylight1",
   "./impact-physics.js":"./impact-physics.js?v=impact1",
-  "./city-props.js":"./city-props.js?v=cabinet1",
+  "./city-props.js":"./city-props.js?v=gotham1",
   "./fixture-motion.js":"./fixture-motion.js?v=cabinet1",
   "./city-debris.js":"./city-debris.js?v=anchor1",
   "./city-layout.js":"./city-layout.js?v=tourmap1",
-  "./city-world.js":"./city-world.js?v=tourmap1",
+  "./city-world.js":"./city-world.js?v=gotham1",
   "./vehicle-shell.js":"./vehicle-shell.js?v=lanes1",
   "./city-fleet-detail.js":"./city-fleet-detail.js?v=baylight1",
-  "./city-tour.js":"./city-tour.js?v=lanes1",
-  "./city-traffic.js":"./city-traffic.js?v=hinoki1",
+  "./city-tour.js":"./city-tour.js?v=gotham1",
+  "./city-traffic.js":"./city-traffic.js?v=gotham1",
   "./city-vehicles.js":"./city-vehicles.js?v=baylight1",
-  "./city-scenery.js":"./city-scenery.js?v=cabinet1",
+  "./city-scenery.js":"./city-scenery.js?v=gotham1",
   "./city-art.js":"./city-art.js?v=tourmap1",
-  "./city-roads.js":"./city-roads.js?v=lanes1",
-  "./city-hud.js":"./city-hud.js?v=tourmap1",
+  "./city-roads.js":"./city-roads.js?v=gotham1",
+  "./city-hud.js":"./city-hud.js?v=gotham1",
   "./reflections.js":"./reflections.js?v=driver1",
   "./phone-menu.js":"./phone-menu.js?v=crashrace1",
   "./finishes.js":"./finishes.js?v=pits1",
@@ -131,12 +142,12 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./race-relay.js":"./race-relay.js?v=circuits1",
   "./race-link.js":"./race-link.js?v=lobby1",
   "./multiplayer.js":"./multiplayer.js?v=raceparts1",
-  "./wet-weather.js":"./wet-weather.js?v=baylight1",
+  "./wet-weather.js":"./wet-weather.js?v=gotham1",
   "./cars.js":"./cars.js?v=blower1",
   "./car-menu.js":"./car-menu.js?v=gt2",
   "./garage-stats.js":"./garage-stats.js?v=garage1",
   "./lamborghini-cabin.js":"./lamborghini-cabin.js?v=gt2",
-  "./lamborghini-cluster.js":"./lamborghini-cluster.js?v=tourmap1",
+  "./lamborghini-cluster.js":"./lamborghini-cluster.js?v=gotham1",
   "./lamborghini-wheel.js":"./lamborghini-wheel.js?v=lambo1",
   "./body-damage.js":"./body-damage.js?v=rocket1",
   "./buffer-updates.js":"./buffer-updates.js?v=frames1",
@@ -158,7 +169,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./raptor-wheels.js":"./raptor-wheels.js?v=raptor1",
   "./raptor-mesh.js":"./raptor-mesh.js?v=raptor1",
   "./raptor-cabin.js":"./raptor-cabin.js?v=cockpit1",
-  "./raptor-display.js":"./raptor-display.js?v=tourmap1",
+  "./raptor-display.js":"./raptor-display.js?v=gotham1",
   "./supplied-sti.js":"./supplied-sti.js?v=frames3",
   "./driver-cabin.js":"./driver-cabin.js?v=gt2",
   "./sti-instruments.js":"./sti-instruments.js?v=cockpit1",
@@ -167,7 +178,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./scenery.js":"./scenery.js?v=frames9",
   "./scenery-culling.js":"./scenery-culling.js?v=frames3",
   "./circuit.js":"./circuit.js?v=night1",
-  "./effects.js":"./effects.js?v=baylight1",
+  "./effects.js":"./effects.js?v=gotham1",
   "./sun-glints.js":"./sun-glints.js?v=frames1",
   "./surface-audio.js":"./surface-audio.js?v=mesa1",
   "./impact-audio.js":"./impact-audio.js?v=mixer1",
@@ -179,7 +190,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./motion.js":"./motion.js?v=rocket1",
   "./tire-plume.js":"./tire-plume.js?v=tires1",
   "./physics.js":"./physics.js?v=blower1",
-  "./session.js":"./session.js?v=raceparts1",
+  "./session.js":"./session.js?v=gotham1",
   "./drift-layout.js":"./drift-layout.js?v=drift3",
   "./drift-scenery.js":"./drift-scenery.js?v=grandtour1",
   "./driving.js":"./driving.js?v=baylight1",
@@ -191,10 +202,10 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./stage-gravel.js":"./stage-gravel.js?v=night1",
   "./aggregate.js":"./aggregate.js?v=stages3",
   "./routes.js":"./routes.js?v=monaco1",
-  "./tracks.js":"./tracks.js?v=district1",
-  "./track-menu.js":"./track-menu.js?v=district1",
+  "./tracks.js":"./tracks.js?v=gotham1",
+  "./track-menu.js":"./track-menu.js?v=gotham1",
   "./lap-records.js":"./lap-records.js?v=impact1",
-  "./layout.js":"./layout.js?v=city1",
+  "./layout.js":"./layout.js?v=gotham1",
   "./controls.js":"./controls.js?v=formula2",
   "./camera-controls.js":"./camera-controls.js?v=gt2",
   "./surface-detail.js":"./surface-detail.js?v=combined1",
@@ -232,7 +243,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./monaco-hills.js":"./monaco-hills.js?v=riviera1",
   "./monaco-portier.js":"./monaco-portier.js?v=riviera2",
   "./monaco-surfaces.js":"./monaco-surfaces.js?v=frames3",
-  "./monaco-reflections.js":"./monaco-reflections.js?v=night1",
+  "./monaco-reflections.js":"./monaco-reflections.js?v=gotham1",
   "./monaco-light.js":"./monaco-light.js?v=night1",
   "./monaco-architecture.js":"./monaco-architecture.js?v=riviera2",
   "./monaco-gardens.js":"./monaco-gardens.js?v=groves1",
@@ -241,7 +252,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./monaco-city.js":"./monaco-city.js?v=night1",
   "./monaco-crowd.js":"./monaco-crowd.js?v=frames5",
   "./monaco-harbour.js":"./monaco-harbour.js?v=night1",
-  "./monaco-audio.js":"./monaco-audio.js?v=grandtour1",
+  "./monaco-audio.js":"./monaco-audio.js?v=gotham1",
   "./eifel.js":"./eifel.js?v=monaco1",
   "./eifel-scenery.js":"./eifel-scenery.js?v=grandtour1",
   "./ai-drivers.js":"./ai-drivers.js?v=raceparts1",
@@ -255,7 +266,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./trackside.js":"./trackside.js?v=drone1",
   "./vegetation.js":"./vegetation.js?v=combined1",
   "./carplay.js":"./carplay.js?v=wheel1",
-  "./carplay-draw.js":"./carplay-draw.js?v=tourmap1",
+  "./carplay-draw.js":"./carplay-draw.js?v=gotham1",
   "./carplay-layout.js":"./carplay-layout.js?v=carplay10",
   "./carplay-panel.js":"./carplay-panel.js?v=wheel1",
   "./carplay-screen.js":"./carplay-screen.js?v=rocket1",
@@ -791,8 +802,11 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   <section id="cityPanel" aria-labelledby="cityTitle" hidden>
     <div class="cityPlan">
       <header>
-        <div class="small">City Driving · Free roam</div>
-        <h2 id="cityTitle">Hikari City <span lang="ja">光市</span></h2>
+        <h2 class="small" id="cityTitle">City Driving · Free roam</h2>
+        <div id="cityChoice" role="group" aria-label="City">
+          <button type="button" data-city="city">Hikari City <span lang="ja">光市</span></button>
+          <button type="button" data-city="gotham">Gotham City <svg aria-hidden="true"><use href="#moon"/></svg></button>
+        </div>
       </header>
       <div id="cityAtlas" role="group" aria-label="Choose a starting district on the map">
         <svg viewBox="-1830 -1620 3660 2960" aria-hidden="true">
@@ -801,6 +815,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
               <path d="M0 0V82" stroke="#51e5ff" stroke-width="7" opacity=".11"/>
             </pattern>
           </defs>
+          <g id="hikariLand">
           <path d="M-1830 -1620H1830V1340H-1830Z" fill="url(#bayLines)" stroke="none"/>
           <path fill="#183734" stroke="#24524b" stroke-width="16" d="M-1860 -1650H-648Q-389 -1200 -118 -1042L127 -996 457 -818 673 -704 702 657 351 778 -497 731 -798 958 -1247 892 -1850 1042Z"/>
           <g stroke="#4a8971" fill="none" opacity=".34" stroke-width="6">
@@ -810,11 +825,20 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
             <path d="M-1830 -824Q-1060 -1442 -1008 -1113T-1061 -729T-1771 -339L-1830 -218"/>
           </g>
           <path fill="#192c3d" stroke="none" d="M-677 -754H668V680H-677Z"/>
+          </g>
+          <g id="gothamLand">
+            <path d="M-755 -1635H2235V783H-755Z" fill="url(#bayLines)" stroke="none"/>
+            <path d="M-755 -806H860V-110L1054 -102V116L860 121V783H-755Z" fill="#20283b" stroke="#6d7884" stroke-width="8"/>
+            <path d="M-560 -800H785V-578H-560Z" fill="#203d38"/>
+            <path d="M-560 -158H751" stroke="#ffbb68" opacity=".72" stroke-width="14" stroke-dasharray="21 17"/>
+          </g>
           <path id="atlasGrid" stroke="#7190a7" stroke-width="12"/>
           <path id="atlasRoads" stroke="#86bab8" stroke-width="21"/>
           <path id="atlasActive" stroke="#78fbff" stroke-width="31"/>
+          <g id="atlasNorth">
           <path d="M1620 -1510l-47 146 47-30 47 30z" fill="#fcfdff" stroke="none"/>
           <text x="1620" y="-1260" fill="#fcfdff" stroke="none" text-anchor="middle" font-size="90">N</text>
+          </g>
         </svg>
       </div>
     </div>
@@ -999,7 +1023,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
     <p>In time trials the car drives itself through 3–2–1. Take control at GO and build speed. Timing and recording begin when you cross the line.</p>
     <p>Pause a solo run to watch the current or last lap. Open Lap times to replay a saved best. Press C to change the replay camera.</p>
     <p>In the Batmobile, tap Rocket on the phone or press Left Shift on the keyboard. Allow two seconds for the turbine to spin up. Thrust lasts up to 15 seconds. Brake to cancel.</p>
-    <p>Open City Driving and pick a starting district, time, weather and traffic level. Drive between districts at your own pace. Pause to start a new drive with different conditions. Keep left and watch the lights at each junction. The map turns with your car. With Crash simulator off, R returns you to the starting street.</p>
+    <p>Open City Driving, choose a city and pick a starting district, weather and traffic level. Keep left in Hikari City. In Gotham City, keep right and follow the EXPWY signs north from Times Square to Narrows Bridge. Gotham is always at night. Pause to change districts or conditions. The map turns with your car. With Crash simulator off, R returns you to the starting street.</p>
     <p>With Crash simulator on, press R to repair nearby. In AI and multiplayer races, R appears at critical damage and the race continues. A solo repair skips the current timed lap.</p>
     <p>For a donut, hold W and either A or D from a stop in first gear. At speed, tap Space while turning. Stay on the gas to keep sliding, lift to straighten or switch sides to link drifts.</p>
     <p>Each full circle you drift on the Kirisame Hills pad counts as a donut. Follow the arrows into the hills. Switch sides while the rear tires slip to keep your chain. Only metres spent drifting count. The chain ends when you regain grip, stop, leave the road or hit a barrier.</p>
@@ -1083,7 +1107,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
         <label>Automatic performance<input type="checkbox" id="automaticPerformance" aria-describedby="resolutionHelp"></label>
         <p id="resolutionHelp">Leave off to keep your resolution and effects fixed. Turn on to let the game lower them when targeting 60 FPS.</p>
         <label>Map detail<select id="mapDetail" aria-describedby="mapDetailHelp"><option value="performance">Performance</option><option value="max" selected>Max Max Max</option></select></label>
-        <p id="mapDetailHelp">Max Max Max loads detailed scenery for every track, including Kirisame Hills in Drift mode and Hikari City in City Driving. It also maximizes graphics and rival detail. You can adjust both while driving.</p>
+        <p id="mapDetailHelp">Max Max Max loads detailed scenery for every track, including Kirisame Hills in Drift mode and both Hikari and Gotham in City Driving. It also maximizes graphics and rival detail. You can adjust both while driving.</p>
         <label>Rival car detail<select id="rivalDetail" aria-describedby="rivalDetailHelp"><option value="performance">Performance</option><option value="balanced">Balanced</option><option value="quality" selected>Quality</option></select></label>
         <p id="rivalDetailHelp">In AI Race and Multiplayer, Quality keeps visible cars at full detail. Balanced simplifies distant cars. Performance does so sooner. In City Driving this controls how far away you can see traffic.</p>
         <label>In-car apps and music<input type="checkbox" id="carplayEnabled" aria-describedby="carplayHelp"></label>
@@ -1148,11 +1172,12 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
     <p><a href="https://sketchfab.com/3d-models/batman-begins-batarang-1dbe15338f774d8d8682dc07ce8ac688" target="_blank" rel="noopener">Batman Begins Batarang</a> by Fr3akShow, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Velocity scales, rotates and curves the model, adds a gold finish and mounts it on the Batmobile steering wheel.</p>
     <p><a href="https://sketchfab.com/3d-models/ford-raptor-2017-890b926aea88487c9c72baae844ae736" target="_blank" rel="noopener">Ford Raptor 2017</a> by Samantha Smith, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Velocity scaled the F-150 Raptor SuperCab, assigned finishes and added working wheels, lights, mirrors, instruments, plates and damage.</p>
     <p><a href="https://sketchfab.com/3d-models/formula-1-2022-car-65dcd974798f4f03be5cdf4f79e228d8" target="_blank" rel="noopener">Formula 1 2022 Car</a> by Luis Adrian V. (luis.adrian.villagrana), <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Velocity scaled and rigged the single-seater and added paint, markings, a helmeted driver, live instruments, mirrors, lights and damage.</p>
+    <p>Gotham City uses building outlines adapted from <a href="https://sketchfab.com/3d-models/new-york-central-park-upper-manhattan-usa-4d76236113c843a5ade34ef83cff3ded" target="_blank" rel="noopener">New York (Central Park, Upper Manhattan), USA</a> by Jack M Simmons (jack.simmons), <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Velocity trims and simplifies the outlines, adjusts heights and adds fictional streets, facades, bridges and night lighting.</p>
     <p>The circuits include interpretations of Tsukuba Course 2000, Monza, Monaco and Bahrain. Sky photographs and surface scans for the Max Max Max maps come from <a href="https://polyhaven.com/license" target="_blank" rel="noopener">Poly Haven (CC0)</a>. Eifelring is an original layout inspired by the Nürburgring Nordschleife. Built with Blender and Three.js.</p>
     <a href="CREDITS.md" target="_blank">Full credits and technical references</a>
   </section>
 </dialog>
-<script type="module" src="main.js?v=blower1" id="gameModule"></script>
+<script type="module" src="main.js?v=gotham1" id="gameModule"></script>
 <script>
 // A failed static import prevents main.js from running its own startup handler.
 document.getElementById('gameModule').addEventListener('error',()=>{

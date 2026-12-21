@@ -5,6 +5,7 @@ import { mesa, kelo } from './stages.js';
 import { stageSurfaces } from './stage-surfaces.js';
 import { drift } from './drift-layout.js';
 import { city } from './city-layout.js';
+import { gotham } from './gotham-layout.js';
 
 // Tsukuba-inspired four-wheel course. Radii and arc distances based on the
 // circuit's own corner table, with estimated intermediate straight lengths.
@@ -311,7 +312,7 @@ const tsukuba = createLayout({
 
 export const { sample, locate, centerline, barrierMaterial } = tsukuba;
 
-const layouts = new Map([['tsukuba', tsukuba],['city',city]]);
+const layouts = new Map([['tsukuba', tsukuba],['city',city],['gotham',gotham]]);
 const courses = new Map([monza, bahrain, eifel, monaco, drift, mesa, kelo].map(course => [course.id, course]));
 export function layoutFor(id = 'tsukuba') {
   if (!layouts.has(id)) {

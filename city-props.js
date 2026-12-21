@@ -25,9 +25,11 @@ export class CityProps{
     this.moving=new Set()
     this.rubble=new Map()
   }
-  addBox(x,z,width,length,height=Infinity){
-    const box={x,z,spec:{width,length},yaw:0,height,kind:'building',
-      minX:x-width/2,maxX:x+width/2,minZ:z-length/2,maxZ:z+length/2}
+  addBox(x,z,width,length,height=Infinity,yaw=0){
+    const c=Math.abs(Math.cos(yaw)),s=Math.abs(Math.sin(yaw))
+    const w=(width*c+length*s)/2,d=(length*c+width*s)/2
+    const box={x,z,spec:{width,length},yaw,height,kind:'building',
+      minX:x-w,maxX:x+w,minZ:z-d,maxZ:z+d}
     insert(this.grid,box)
     return box
   }
@@ -122,10 +124,21 @@ export class CityProps{
     let t=1
     this.query(Math.min(x,eye.x)-pad,Math.min(z,eye.z)-pad,Math.max(x,eye.x)+pad,Math.max(z,eye.z)+pad,box=>{
       if(box.kind!=='building')return
-      const ax=box.minX-pad-x,bx=box.maxX+pad-x,az=box.minZ-pad-z,bz=box.maxZ+pad-z
-      if((!dx&&(ax>0||bx<0))||(!dz&&(az>0||bz<0)))return
-      const enterX=dx?(dx>0?ax:bx)/dx:-Infinity,exitX=dx?(dx>0?bx:ax)/dx:Infinity
-      const enterZ=dz?(dz>0?az:bz)/dz:-Infinity,exitZ=dz?(dz>0?bz:az)/dz:Infinity
+      // Test the camera segment in the wall's local axes. Using the
+      // broad-phase bounds here shortens the boom along angled shops.
+      let u=dx,v=dz
+      let ax=box.minX-pad-x,bx=box.maxX+pad-x,az=box.minZ-pad-z,bz=box.maxZ+pad-z
+      if(box.yaw){
+        const c=Math.cos(box.yaw),s=Math.sin(box.yaw)
+        u=dx*c-dz*s
+        v=dz*c+dx*s
+        const a=(box.x-x)*c-(box.z-z)*s,b=(box.z-z)*c+(box.x-x)*s
+        const w=box.spec.width/2+pad,d=box.spec.length/2+pad
+        ax=a-w;bx=a+w;az=b-d;bz=b+d
+      }
+      if((!u&&(ax>0||bx<0))||(!v&&(az>0||bz<0)))return
+      const enterX=u?(u>0?ax:bx)/u:-Infinity,exitX=u?(u>0?bx:ax)/u:Infinity
+      const enterZ=v?(v>0?az:bz)/v:-Infinity,exitZ=v?(v>0?bz:az)/v:Infinity
       const enter=Math.max(enterX,enterZ)
       if(enter>=0&&enter<=Math.min(t,exitX,exitZ))t=enter
     })

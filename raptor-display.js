@@ -1,6 +1,6 @@
 // Instruments and backlit switch markings for the untextured Raptor GLB.
 import * as T from 'three'
-import {cityCourse,driftCourse,navigationPath,trackInfo} from './tracks.js'
+import {tourCourse,driftCourse,navigationPath,trackInfo} from './tracks.js'
 
 function panel(g,width,height,bounds){
   const canvas=document.createElement('canvas')
@@ -129,7 +129,7 @@ export function raptorDisplay(model){
     if(!route||track.id!==id){
       id=track.id
       pad=id===driftCourse.id?track.centerline[0]:null
-      name=(track.roads?cityCourse.short:pad?driftCourse.short:trackInfo(id)?.short??'Circuit').toUpperCase()
+      name=(track.roads?tourCourse(id).short:pad?driftCourse.short:trackInfo(id)?.short??'Circuit').toUpperCase()
       route=navigationPath(track)
     }else if(now<next&&Math.abs(lastSpeed-speed)<5)return
     lastSpeed=speed

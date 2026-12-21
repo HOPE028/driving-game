@@ -1,20 +1,22 @@
 import {city} from './city-layout.js'
+import {inEastTunnel} from './gotham-expressway.js'
 import {routeName} from './city-routes.js'
-import {scenicPath,streetPath} from './city-starts.js'
-import {navigationPath} from './tracks.js'
+import {scenicPath,streetPath,boundsFor} from './city-starts.js'
+import {navigationPath,tourCourse} from './tracks.js'
 import {signalised,signalPhase,stopLine} from './city-traffic.js'
 
-const approaches=[...city.roads,...city.ramps]
+const approaches=new WeakMap()
 
 // Only show the light for our actual approach. Looking along the axis at
 // a T must never pick a light on the other side of a solid block.
-export function nextLight(car,time){
+export function nextLight(car,time,layout=city){
+  if(!approaches.has(layout))approaches.set(layout,[...layout.roads.filter(r=>!r.diagonal),...layout.ramps])
   const sx=-Math.sin(car.yaw),sz=-Math.cos(car.yaw)
   if(Math.max(Math.abs(sx),Math.abs(sz))<.85)return null
   const axis=Math.abs(sx)>Math.abs(sz)?'x':'z',across=axis==='x'?'z':'x'
   const forward=(axis==='x'?sx:sz)>0
-  for(const {a,b} of approaches){
-    if(a[axis]===b[axis]||Math.abs(car[across]-a[across])>city.halfWidth)continue
+  for(const {a,b,half} of approaches.get(layout)){
+    if(a[axis]===b[axis]||Math.abs(car[across]-a[across])>(half??layout.halfWidth))continue
     if(car[axis]<a[axis]||car[axis]>b[axis])continue
     const node=forward?b:a
     const distance=Math.abs(car[axis]-node[axis])-stopLine-car.spec.length/2
@@ -27,10 +29,22 @@ export function nextLight(car,time){
 
 // The overview uses world metres, with north along -Z. The base map is
 // static, so only the driver's marker and optional route need refreshing.
-function drawOverview(){
+function drawOverview(city){
   const routes=document.getElementById('cityRoutes'),labels=document.getElementById('cityLabels')
-  if(routes.childElementCount)return
-  const anchors={
+  if(routes.dataset.city===city.id)return
+  routes.dataset.city=city.id
+  routes.replaceChildren()
+  labels.replaceChildren()
+  const chart=document.getElementById('cityChart')
+  const title=tourCourse(city.id).name
+  document.querySelector('.cityMapHeading strong').textContent=title
+  chart.setAttribute('aria-label',title+(city.night?' and expressway':' mountains and coastal roads')+'. The red arrow shows your position and heading.')
+  chart.setAttribute('viewBox',boundsFor(city).join(' '))
+  const anchors=city.night?{
+    'Gotham Expressway':[1520,-824,'#ffcf72'],'Narrows Bridge':[980,-1292,'#9eeaff'],
+    'Park South':[355,-665],'Times Square':[0,680,'#ffabbc'],
+    'Broadway':[-371,-206,'#7df6df'],'Civic Center':[375,99],'East Tunnel':[1085,122,'#c7d6ff']
+  }:{
     'North Ramp':[265,-748],'East Ramp':[588,-156],
     'Kōyō Circle':[-252,-997],'Minato Circle':[1230,42],
     'Bay Expressway':[760,-1480,'#ffcf72'],'Shrine Coast':[725,-1040,'#69f2ff'],
@@ -42,10 +56,16 @@ function drawOverview(){
     'Nishi Expressway':[-1380,177,'#ffcf72'],'Hoshino Bridge':[-490,1209,'#ffc07a'],
     'Lantern Circle':[166,1008,'#82efcb'],'Fish Market':[702,1128,'#82efcb']
   }
-  document.getElementById('cityGrid').setAttribute('d',streetPath())
+  const highlights=city.night?{
+    'Narrows Bridge':city.highway.line.filter(p=>p.z<-1429&&p.x>=425&&p.x<=1560),
+    'East Tunnel':city.highway.line.filter(p=>inEastTunnel(p.x,p.z)),
+    'Times Square':city.nodes.filter(p=>p.name==='Seventh'&&p.z>=145),
+    'Broadway':city.broadway
+  }:{}
+  document.getElementById('cityGrid').setAttribute('d',streetPath(city))
   for(const [name,[x,z,color='#eff5fd']] of Object.entries(anchors)){
     const path=document.createElementNS(routes.namespaceURI,'path')
-    const lines=city.routes.filter(line=>line.name===name)
+    const lines=highlights[name]?[highlights[name]]:city.routes.filter(line=>line.name===name)
     path.setAttribute('d',scenicPath(lines))
     path.setAttribute('stroke',color)
     routes.append(path)
@@ -59,7 +79,7 @@ function drawOverview(){
   }
 }
 
-function cityOverview(guide){
+function cityOverview(guide,city){
   const button=document.getElementById('cityMapButton'),panel=document.getElementById('cityOverview')
   const close=document.getElementById('cityMapClose'),cursor=document.getElementById('cityCursor')
   let controls
@@ -74,7 +94,7 @@ function cityOverview(guide){
   function show(open,keyboard){
     controls?.abort()
     if(open){
-      drawOverview()
+      drawOverview(city)
       guide.open()
       // Listen only while open. Escape closes the map before it can
       // trigger pause, and opening another HUD panel dismisses the map.
@@ -108,23 +128,24 @@ function cityOverview(guide){
   return update
 }
 
-export function cityHud(guide){
+export function cityHud(guide,layout=city){
   const canvas=document.getElementById('cityMap'),c=canvas.getContext('2d')
+  canvas.setAttribute('aria-label',tourCourse(layout.id).name+' streets and nearby traffic')
   const trip=document.getElementById('trip'),signal=document.getElementById('nextSignal')
-  const district=document.getElementById('cityDistrict'),overview=cityOverview(guide)
-  const streets=navigationPath(city)
+  const district=document.getElementById('cityDistrict'),overview=cityOverview(guide,layout)
+  const streets=navigationPath(layout)
   const pointer=new Path2D('M0 -18 L13 13 L0 8 L-13 13 Z')
   const north=new Path2D('M0 -7 L5 5 L0 2 L-5 5 Z')
   const w=canvas.width,h=canvas.height
   const update=(car,traffic,metres)=>{
-    const road=routeName(car.x,car.z),place=road??'Hikari City'
+    const road=(layout.district??routeName)(car.x,car.z),place=road??tourCourse(layout.id).name
     if(district.textContent!==place){
       district.textContent=place
       district.classList.toggle('scenic',!!road)
     }
     overview(car)
     guide.update(car,traffic.time)
-    const light=nextLight(car,traffic.time)
+    const light=nextLight(car,traffic.time,layout)
     const text=(metres/1000).toFixed(2)+' km'
     if(trip.textContent!==text)trip.textContent=text
     signal.hidden=!light

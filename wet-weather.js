@@ -78,6 +78,8 @@ function shaderFor(uniforms) {
           // it can shimmer. The covered section stays wet without drops.
           #ifdef MONACO_GALLERY
             float station=streetUV.y*(3337./222.);
+          #elif defined(NIGHT_CITY)
+            float station=roadPosition.x>790.&&roadPosition.x<1025.&&abs(roadPosition.z)<13.?1600.:0.;
           #elif defined(HINOKI_TUNNEL)
             float station=abs(roadPosition.x+844.)<8.&&roadPosition.z> -211.&&roadPosition.z< -72.?1600.:0.;
           #else
@@ -104,6 +106,10 @@ function shaderFor(uniforms) {
         reflected = mix(reflected, night?vec3(.019,.038,.077):vec3(.45,.51,.58), smoothstep(.3,3.,offsetY));
         float fresnel = .025+.975*pow(grazing,5.0);
         float strength = (.04+fresnel*.55) * (.52+.47*pool) + .16*pool;
+        #ifdef NIGHT_CITY
+          strength = min(.86,strength*1.29);
+          outgoingLight*=vec3(.49,.55,.61);
+        #endif
         vec3 tar = outgoingLight * (night?vec3(.69,.73,.78):vec3(.31,.36,.41)) * (1.0-.44*pool);
         outgoingLight = mix(tar,reflected,strength);
         #ifdef DETAILED_PUDDLES
@@ -158,7 +164,7 @@ export function bindWeather(scene,meshes,surface,detailed=false) {
   const city=detailed||!!meshes.gallery;
   const reflected=new THREE.Scene();
   reflected.background=new THREE.Color(0xb3bec8);
-  const structures=[meshes.paddock,meshes.wheel,meshes.hills,meshes.city,meshes.quay,meshes.relief,meshes.pier,meshes.rampart,meshes.gallery,meshes.club,meshes.terrain,meshes.glass,meshes.timber,meshes.lights,meshes.masonry,meshes.rock].filter(Boolean);
+  const structures=[meshes.paddock,meshes.wheel,meshes.hills,meshes.city,meshes.quay,meshes.relief,meshes.pier,meshes.rampart,meshes.gallery,meshes.club,meshes.terrain,meshes.glass,meshes.timber,meshes.lights,meshes.masonry,meshes.rock,meshes.bloom].filter(Boolean);
   for(const k of ['trees','props','metal','accent','signs','fence']) if(meshes[k])reflected.add(meshes[k].clone());
   for(const mesh of structures)reflected.add(mesh.clone());
   const removeCulling=cullScenery(reflected,reflected.children);

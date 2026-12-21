@@ -16,17 +16,18 @@ function clearSpot({car,track,touring},pose){
 }
 
 // If the recent trail is blocked, try nearby lanes on the city street
-// graph. Align with left-hand traffic and stay out of the junction itself.
+// graph. Align with local traffic and stay out of the junction itself.
 function cityLane(trial){
   const {car,track}=trial
   const x=car.x+rewind*Math.sin(car.yaw),z=car.z+rewind*Math.cos(car.yaw)
   let best,score=Infinity
   for(const {a,b} of track.roads){
-    const dx=Math.sign(b.x-a.x),dz=Math.sign(b.z-a.z)
-    const along=(x-a.x)*dx+(z-a.z)*dz,length=Math.hypot(b.x-a.x,b.z-a.z)
+    const length=Math.hypot(b.x-a.x,b.z-a.z)
+    const dx=(b.x-a.x)/length,dz=(b.z-a.z)/length
+    const along=(x-a.x)*dx+(z-a.z)*dz
     if(along< -24||along>length+24||Math.abs((x-a.x)*dz-(z-a.z)*dx)>24)continue
     for(const lane of [2,-2,6,-6]){
-      const dir=Math.sign(lane),yaw=Math.atan2(-dx*dir,-dz*dir)
+      const dir=Math.sign(lane)*(track.rightHand?-1:1),yaw=Math.atan2(-dx*dir,-dz*dir)
       for(const offset of [0,-8,8]){
         const d=Math.max(12,Math.min(length-12,along+offset))
         const pose={x:a.x+dx*d+dz*lane,z:a.z+dz*d-dx*lane,yaw}
@@ -43,9 +44,10 @@ function cityLane(trial){
     const dx=b.x-a.x,dz=b.z-a.z,length=Math.hypot(dx,dz)
     if(length<.01)continue
     const nx=-dz/length,nz=dx/length
-    for(const side of [-1,1]){
-      const yaw=Math.atan2(nz*side,-nx*side)
-      const pose={x:a.x+2*side*nx,z:a.z+2*side*nz,yaw}
+    for(const lane of track.rightHand?[2,-2,6,-6]:[-2,2]){
+      const dir=Math.sign(lane)*(track.rightHand?1:-1)
+      const yaw=Math.atan2(-nz*dir,nx*dir)
+      const pose={x:a.x+lane*nx,z:a.z+lane*nz,yaw}
       const cost=Math.hypot(pose.x-x,pose.z-z)+6*(1-Math.cos(yaw-car.yaw))
       if(cost<score&&clearSpot(trial,pose)){best=pose;score=cost}
     }

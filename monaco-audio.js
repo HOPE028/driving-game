@@ -67,6 +67,25 @@ function tunnel(ctx) {
   return buffer
 }
 
+export function createTunnelEcho({ctx,presence,channels}) {
+  // Tap the existing engine before its fader. Close the send on exit so
+  // the last engine note can still ring out through the same mixer.
+  const send=ctx.createGain(), echo=ctx.createConvolver()
+  send.gain.value=0
+  echo.normalize=false
+  echo.buffer=tunnel(ctx)
+  presence.connect(send).connect(echo).connect(channels.engine)
+
+  return {
+    update(inside){track(send.gain,inside?1:0,ctx.currentTime,.046)},
+    dispose(){
+      presence.disconnect(send)
+      send.disconnect()
+      echo.disconnect()
+    }
+  }
+}
+
 const stands=[[-170,180],[850,960],[1220,1320],[2040,2130],[2220,2340],
   [2420,2510],[2580,2700],[2770,2890],[2940,2980]]
 const clamp=x=>Math.max(0,Math.min(1,x))
@@ -79,13 +98,7 @@ export function createMonacoAudio({ctx,presence,channels}) {
   crowd.connect(level).connect(channels.weather)
   crowd.start()
 
-  // Tap the existing engine before its fader. Close the send on exit so
-  // the last engine note can still ring out through the same mixer.
-  const send=ctx.createGain(), echo=ctx.createConvolver()
-  send.gain.value=0
-  echo.normalize=false
-  echo.buffer=tunnel(ctx)
-  presence.connect(send).connect(echo).connect(channels.engine)
+  const echo=createTunnelEcho({ctx,presence,channels})
 
   function update(station,speed) {
     const time=ctx.currentTime, pace=clamp(Math.abs(speed)/55)
@@ -96,15 +109,13 @@ export function createMonacoAudio({ctx,presence,channels}) {
       proximity=Math.max(proximity,clamp((edge+51)/65))
     }
     track(level.gain,proximity*(.064+.27*pace),time,.102)
-    track(send.gain,inTunnel(s)?1:0,time,.046)
+    echo.update(inTunnel(s))
   }
   function dispose() {
     crowd.stop()
     crowd.disconnect()
     level.disconnect()
-    presence.disconnect(send)
-    send.disconnect()
-    echo.disconnect()
+    echo.dispose()
   }
   return {update,dispose}
 }

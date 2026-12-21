@@ -1,6 +1,6 @@
 import {layoutFor} from './layout.js'
-import {streetPath,scenicPath,chartBox} from './city-starts.js'
-import {tracks,trackInfo,formatLength,driftCourse,cityCourse} from './tracks.js'
+import {streetPath,scenicPath,boundsFor} from './city-starts.js'
+import {tracks,trackInfo,formatLength,driftCourse,tourCourse} from './tracks.js'
 import {outline,skyline} from './track-art.js'
 import {padRadius} from './drift-layout.js'
 
@@ -79,11 +79,13 @@ export function setupTracks(select){
 
 export function previewTrack(id){
   const svg=el('mapLoading').querySelector('svg')
-  if(id===cityCourse.id){
+  const cityCourse=tourCourse(id)
+  if(cityCourse){
+    const city=layoutFor(id)
     el('mapLoadingName').textContent=cityCourse.name
     svg.style.setProperty('--metre',1.85)
-    svg.setAttribute('viewBox',chartBox.join(' '))
-    svg.querySelector('path').setAttribute('d',streetPath()+scenicPath())
+    svg.setAttribute('viewBox',boundsFor(city).join(' '))
+    svg.querySelector('path').setAttribute('d',streetPath(city)+scenicPath(city.routes))
     return
   }
   const info=id===driftCourse.id?driftCourse:trackInfo(id)
@@ -96,7 +98,8 @@ export function previewTrack(id){
 }
 
 export function displayTrack(track){
-  if(track.id===cityCourse.id){
+  const cityCourse=tourCourse(track.id)
+  if(cityCourse){
     document.title=gameTitle+' · '+cityCourse.name
     el('pausePanel').querySelector('[data-track-name]').textContent=cityCourse.name
     return

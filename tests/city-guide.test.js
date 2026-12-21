@@ -2,7 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {planTrip} from '../city-guide.js'
 import {city} from '../city-layout.js'
-import {districts,districtFor} from '../city-starts.js'
+import {districts,districtFor,gothamDistricts,gothamLandmarks} from '../city-starts.js'
+import {gotham} from '../gotham-layout.js'
 
 const point=id=>districtFor(id).spawn
 const length=(a,b)=>Math.hypot(b.x-a.x,b.z-a.z)
@@ -32,6 +33,41 @@ test('all ten districts route to each other on asphalt, including the centre of 
       assert.ok(Math.abs(metres-path.length)<.01,label)
     }
   }
+})
+
+test('the Gotham guide connects every launch to the grid, Broadway and both sides of the divided highway',()=>{
+  for(const target of [...gothamDistricts,...gothamLandmarks]){
+    const plan=planTrip(target.spawn,target.name,gotham)
+    for(const start of gothamDistricts){
+      const {points,length:metres,target:pin}=plan.route(start.spawn)
+      const label=start.name+' to '+target.name
+      assert.equal(pin.name,target.name,label)
+      assert.ok(length(points.at(-1),target.spawn)<4.3,label)
+      let total=0
+      for(let i=1;i<points.length;i++){
+        const a=points[i-1],b=points[i],d=length(a,b)
+        for(let j=0;j<d;j+=4){
+          const x=a.x+(b.x-a.x)*j/d,z=a.z+(b.z-a.z)*j/d
+          const road=gotham.locate(x,z)
+          assert.equal(road.surface,'asphalt',label)
+          if(road.name&&road.s>80&&road.s<gotham.highway.length-80){
+            // Look to the right of the direction of travel, even on bends.
+            const right=(b.z-a.z)*road.nx-(b.x-a.x)*road.nz
+            assert.ok(right*road.lateral<0&&Math.abs(road.lateral)>1.8,label)
+          }
+        }
+        total+=d
+      }
+      assert.ok(Math.abs(total-metres)<.01,label)
+    }
+  }
+  const court=gothamLandmarks.find(place=>place.name==='Courthouse clock')
+  const plan=planTrip(court.spawn,court.name,gotham)
+  const {cue}=plan.route(gotham.spawn)
+  assert.equal(cue.action,'Right')
+  assert.equal(cue.street,'52nd St')
+  assert.equal(plan.route({x:2,z:-40,yaw:0}).cue.street,'53rd St')
+  assert.equal(planTrip(point('pier')).route(city.spawn).cue.street,'Chuo-dori')
 })
 
 test('the downtown guide names the real cross street and replans after a missed turn',()=>{

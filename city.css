@@ -166,8 +166,26 @@
   position:static;display:block;padding:24px 28px 6px;background:linear-gradient(115deg,#112d3a,#0c2231)
 }
 .cityPlan .small{color:#8ceaf1;font-weight:700;letter-spacing:.13em}
-.cityPlan h2{margin:4px 0 0;font-size:clamp(26px,3.2vw,44px)}
-.cityPlan h2 span{font-size:.48em;color:#7cb7c6;letter-spacing:.1em;vertical-align:middle}
+.cityPlan #cityTitle{margin:0 0 9px;font-size:clamp(11px,1vw,14px)}
+#cityChoice{display:flex;gap:6px;max-width:465px}
+#cityChoice button{
+  padding:8px 6px;min-height:40px;flex:1;gap:8px;border-radius:5px;
+  color:#c4d1e5;background:#101b2b;border:1px solid #a3c3d445;
+  font-size:clamp(14px,1.8vw,23px);font-weight:700;white-space:nowrap
+}
+#cityChoice button[aria-pressed=true]{color:#0b2432;background:#89e8f6}
+#cityChoice [data-city=gotham][aria-pressed=true]{color:#241b23;background:#ffcc81}
+#cityChoice span{font-size:.65em;opacity:.76}
+#cityChoice svg{width:1em;height:1em}
+#cityAtlas[data-city=gotham] #hikariLand,#cityAtlas[data-city=city] #gothamLand{display:none}
+#cityAtlas[data-city=gotham] #atlasNorth{transform:translateX(400px)}
+#cityAtlas[data-city=gotham] #atlasActive{stroke:#ffcc81;filter:drop-shadow(0 0 18px #ffb851)}
+#cityTime:disabled input:not(:checked)+span{opacity:.42}
+@media(max-width:770px),(max-height:525px){
+  #cityChoice{margin-right:30px}
+  #cityChoice button{min-height:34px;padding:6px 3px;font-size:14px}
+  #cityChoice span,#cityChoice svg{display:none}
+}
 #cityAtlas{
   position:relative;width:100%;aspect-ratio:3660/2960;margin:auto;container-type:inline-size;
   isolation:isolate;flex:none
@@ -241,7 +259,6 @@
   .citySetup{padding-block:5px}
   #cityAtlas{width:min(100%,34dvh)}
   .cityPlan header{padding:8px 14px 2px}
-  .cityPlan h2{font-size:22px;margin-top:1px}
   #cityDescription{font-size:12px}
   .citySetup fieldset span{font-size:12px;padding:9px 3px}
   #cityStart{height:40px}

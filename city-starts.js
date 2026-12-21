@@ -1,3 +1,4 @@
+import {gotham} from './gotham-layout.js'
 import {city} from './city-layout.js'
 import {decks,circles} from './city-routes.js'
 
@@ -31,8 +32,44 @@ export const districts=[
   {id:'pier',name:pier.name,spawn:{x:pier.x,z:pier.z,yaw:0},
     description:'Warm the tires on the open pad. Traffic keeps to the rim.'}
 ]
+// Gotham has its own map. A district ID travels over the existing phone
+// protocol, so a map change needs no second, potentially stale city ID.
+const {highway,broadway}=gotham
+function expressStart(s){
+  const {x,z,nx,nz}=highway.sample(s)
+  return {x:x+2*nx,z:z+2*nz,yaw:Math.atan2(-nz,nx)}
+}
+const a=broadway[5],b=broadway[6]
+const leftTurn=Math.atan2(b.x-a.x,b.z-a.z)
+export const gothamDistricts=[
+  {id:'gotham',name:'Times Square',spawn:gotham.spawn,
+    description:'Keep right on Seventh Avenue. Follow EXPWY under the elevated train to the bridge.'},
+  {id:'narrows',name:'Narrows Bridge',spawn:expressStart(1115),
+    description:'Accelerate across the illuminated suspension bridge. The expressway returns via East Tunnel.'},
+  {id:'east-tunnel',name:'East Tunnel',spawn:expressStart(highway.length-355),
+    description:'Run west through the waterfront tunnel to 52nd Street and the Civic Center.'},
+  {id:'civic',name:'Civic Center',spawn:{x:463,z:highway.east.z-2,yaw:Math.PI/2},
+    description:'Pass the courthouse on your left. Turn south on Seventh to reach the theatres.'},
+  {id:'broadway',name:'Broadway',spawn:{
+    x:(a.x+b.x)/2-2*Math.cos(leftTurn),z:(a.z+b.z)/2+2*Math.sin(leftTurn),yaw:leftTurn-Math.PI},
+    description:'Follow the diagonal across the grid to the lights of Times Square.'},
+  {id:'park-south',name:'Park South',spawn:{x:147,z:highway.a.z-2,yaw:Math.PI/2},
+    description:'Drive west along the park and turn right onto the expressway.'}
+].map(d=>({...d,layout:gotham}))
+export const gothamLandmarks=[
+  {name:'Gotham Police HQ',spawn:{x:2,z:122}},
+  {name:'Gotham National Bank',spawn:{x:70,z:highway.east.z-2}},
+  {name:'Courthouse clock',spawn:{x:357,z:highway.east.z+2}},
+  {name:'Orpheum Theatre',spawn:{x:-2,z:355}},
+  {name:'54th Street railway',spawn:{x:-230,z:a.z+2}},
+  {name:highway.name,spawn:expressStart(3040)}
+]
+export const districtsFor=id=>gothamDistricts.some(d=>d.id===id)?gothamDistricts:districts
+export const layoutForDistrict=id=>districtFor(id).layout??city
+export const boundsFor=layout=>layout===gotham?[-755,-1635,2990,2418]:chartBox
+
 export const trafficChoices=[['empty','Off'],['quiet','Light'],['normal','Normal'],['rush','Rush hour']]
-export const districtFor=id=>districts.find(d=>d.id===id)??districts[0]
+export const districtFor=id=>districtsFor(id).find(d=>d.id===id)??districts[0]
 export function citySetup(saved,defaults={}){
   return {
     district:districtFor(saved?.district).id,
@@ -51,8 +88,9 @@ export function validCitySetup(value){
     Object.entries(setup).every(([key,v])=>Object.hasOwn(value,key)&&value[key]===v)
 }
 export function citySettings(prefs,display={}){
-  const {rain,night,ultra}=citySetup(prefs.cityDrive,prefs)
-  const options={...prefs,rain,night}
+  const {rain,night,ultra,district}=citySetup(prefs.cityDrive,prefs)
+  // Keep the user's Hikari time setting when returning from Gotham.
+  const options={...prefs,rain,night:layoutForDistrict(district).night||night}
   if(ultra){
     options.graphics=display.graphics??'max'
     options.rivalDetail=display.rivalDetail??'quality'
@@ -62,6 +100,6 @@ export function citySettings(prefs,display={}){
 }
 
 const point=p=>Math.round(p.x)+','+Math.round(p.z)
-export const streetPath=()=>city.roads.map(({a,b})=>'M'+point(a)+'L'+point(b)).join('')
+export const streetPath=(layout=city)=>layout.roads.map(({a,b})=>'M'+point(a)+'L'+point(b)).join('')
 export const scenicPath=(lines=city.routes)=>lines.map(line=>'M'+line.map(point).join('L')).join('')
 export const chartBox=[-1830,-1620,3660,2960]

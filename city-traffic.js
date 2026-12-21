@@ -10,7 +10,7 @@ for(const {x,z,dx,dz} of exits){
   const node=city.nodes.find(n=>n.x===x-dx*city.halfWidth&&n.z===z-dz*city.halfWidth)
   degree.set(node.id,degree.get(node.id)+1)
 }
-export const signalised=node=>degree.get(node.id)>2
+export const signalised=node=>node.signalised??degree.get(node.id)>2
 
 // Seconds on the same simulation clock for the signal heads and the drivers.
 // Offset adjacent crossings and leave both approaches red for two seconds.
@@ -44,37 +44,74 @@ function choose(fleet,sample){
   return fleet.at(-1)
 }
 
-function network(){
-  const junctions=new Map(city.nodes.map(node=>[node,{node,exits:[],active:new Set(),waiting:new Set()}]))
+function network(layout){
+  const junctions=new Map(layout.nodes.map(node=>[node,{node,exits:[],active:new Set(),waiting:new Set()}]))
+  const hand=layout.rightHand?-1:1
   const lanes=[]
-  function add(from,to,offset){
+  function add(from,to,offset,deck){
     const dx=Math.sign(to.x-from.x),dz=Math.sign(to.z-from.z)
+    const reverse=deck&&from===deck.b
+    const sx=deck?(reverse?1:0):dx,sz=deck?(reverse?0:-1):dz
+    const ex=deck?(reverse?0:-1):dx,ez=deck?(reverse?1:0):dz
     const lane={
-      x:from.x+tangent*dx+offset*dz,z:from.z+tangent*dz-offset*dx,
-      dx,dz,offset,yaw:Math.atan2(-dx,-dz),axis:dx?'x':'z',
-      end:junctions.get(to),length:Math.hypot(to.x-from.x,to.z-from.z)-2*tangent
+      x:from.x+tangent*sx+offset*sz,z:from.z+tangent*sz-offset*sx,
+      dx:ex,dz:ez,sx,sz,offset,yaw:Math.atan2(-ex,-ez),axis:ex?'x':'z',
+      end:junctions.get(to),deck,reverse,
+      length:deck?deck.length-2*(tangent-layout.halfWidth):Math.hypot(to.x-from.x,to.z-from.z)-2*tangent
     }
     junctions.get(from).exits.push(lane)
     lanes.push(lane)
   }
-  for(const {a,b} of city.roads)for(const offset of [2,6]){
+  for(const {a,b,diagonal} of layout.roads)if(!diagonal)for(const offset of [2*hand,6*hand]){
     add(a,b,offset)
     add(b,a,offset)
+  }
+  const deck=layout.highway
+  if(deck)for(const offset of [2*hand,6*hand]){
+    add(deck.a,deck.b,offset,deck)
+    add(deck.b,deck.a,offset,deck)
   }
   for(const lane of lanes){
     const {dx,dz,end,offset}=lane
     lane.adjacent=lanes.find(l=>l.end===end&&l.dx===dx&&l.dz===dz&&l!==lane)
     for(const exit of end.exits){
-      if(exit.offset!==offset||exit.dx*dx+exit.dz*dz<0)continue
-      const turn=dz*exit.dx-dx*exit.dz // +1 left, -1 right
+      if(exit.offset!==offset||exit.sx*dx+exit.sz*dz<0)continue
+      const turn=dz*exit.sx-dx*exit.sz // +1 left, -1 right
       if(turn===0)lane.straight={exit,turn,length:2*tangent}
-      else if(!signalised(end.node)||turn===(offset===6?1:-1)){
+      else if(!signalised(end.node)||turn===(Math.abs(offset)===6?hand:-hand)){
         const radius=tangent-turn*offset
         lane.bend={exit,turn,radius,length:Math.PI*radius/2}
       }
     }
   }
+  if(deck)for(const start of lanes)if(start.deck)commute(start)
   return lanes
+}
+
+// Trace legal turns from the highway exit back to its entrance. Use the
+// same signal queues as local traffic. Drivers in different lanes can
+// take different routes, since only an outside lane can turn right.
+function commute(start){
+  const back=new Map()
+  const queue=[start]
+  for(const lane of queue){
+    for(const path of [lane.straight,lane.bend]){
+      if(!path)continue
+      const next=path.exit
+      if(next===start){
+        lane.returnPath=path
+        for(let at=lane;at!==start;){
+          const {prior,turn}=back.get(at)
+          prior.returnPath=turn
+          at=prior
+        }
+        return
+      }
+      if(next.deck||back.has(next))continue
+      back.set(next,{prior:lane,turn:path})
+      queue.push(next)
+    }
+  }
 }
 
 function place(car,dt){
@@ -92,9 +129,20 @@ function place(car,dt){
     angle=Math.atan(6*t*(1-t)*width/length)
     if(t>=1)car.change=null
   }
-  car.x=lane.x+lane.dx*along+lane.dz*across
-  car.z=lane.z+lane.dz*along-lane.dx*across
-  car.yaw=lane.yaw+angle
+  if(lane.deck){
+    const dir=lane.reverse?-1:1,d=(lane.deck.length-lane.length)/2+Math.min(s,lane.length)
+    const p=lane.deck.sample(lane.reverse?lane.deck.length-d:d)
+    const side=dir*(lane.offset+across),ahead=dir*Math.max(0,along-lane.length)
+    car.x=p.x-side*p.nx+ahead*p.nz
+    car.z=p.z-side*p.nz-ahead*p.nx
+    car.yaw=Math.atan2(-dir*p.nz,dir*p.nx)+angle
+    car.groundY=car.bottomY=p.y
+    car.groundPitch=car.pitch=dir*Math.atan(p.grade)
+  }else{
+    car.x=lane.x+lane.dx*along+lane.dz*across
+    car.z=lane.z+lane.dz*along-lane.dx*across
+    car.yaw=lane.yaw+angle
+  }
   if(car.yaw-car.prevYaw>Math.PI)car.prevYaw+=2*Math.PI
   if(car.yaw-car.prevYaw< -Math.PI)car.prevYaw-=2*Math.PI
   car.yawRate=(car.yaw-car.prevYaw)/dt
@@ -119,7 +167,7 @@ function capture(car){
 }
 
 // A driver who has crossed the stop line keeps priority until clear.
-// Allow neighbours through together, yielding right turns across oncoming
+// Allow neighbours through together, yielding turns across oncoming
 // traffic, and keep the crossing clear if the destination lane is backed up.
 function canEnter(car,time,distance){
   const {lane,path,spec}=car,{end,axis}=lane
@@ -128,20 +176,20 @@ function canEnter(car,time,distance){
   const back=path.exit.last
   if(back&&back.s<(back.spec.length+spec.length)/2+3)return false
   // Give a driver who missed a gap a turn before the next uninterrupted
-  // platoon. Opposing right turns can pass each other on their inside.
+  // platoon. Opposing crossing turns can pass each other on their inside.
   for(const other of end.waiting){
     if(other.lane.axis!==axis||other.lane.dx===lane.dx&&other.lane.dz===lane.dz)continue
-    if((path.turn<0)===(other.path.turn<0))continue
+    if((path.turn*lane.offset<0)===(other.path.turn*lane.offset<0))continue
     const back=other.path.exit.last
     const turning=phaseTime(end.node,axis,time)>=5
-    if(turning===(other.path.turn<0)&&(!back||back.s>10))return false
+    if(turning===(other.path.turn*lane.offset<0)&&(!back||back.s>10))return false
   }
   for(const other of end.active){
     if(other.lane===lane&&other.path===path&&other.s-car.s>12&&(!back||back.s>17))continue
     if(other.lane===lane||other.path.exit===path.exit)return false
     if(other.lane.axis!==axis)return false
     if(other.lane.dx!==lane.dx||other.lane.dz!==lane.dz){
-      if((path.turn<0)!==(other.path.turn<0))return false
+      if((path.turn*lane.offset<0)!==(other.path.turn*lane.offset<0))return false
     }
   }
   return true
@@ -180,7 +228,7 @@ function pass(car,traffic,room,player){
   car.ahead=ahead
   if(behind)behind.ahead=car
   else target.last=car
-  car.path=target.straight??target.bend
+  car.path=car.commute&&target.returnPath?target.returnPath:target.straight??target.bend
   car.change={start:s,width:shift,length:26}
   traffic.changing.add(car)
   return true
@@ -195,6 +243,7 @@ function advance(car,traffic,dt,player){
   const remaining=lane.length-car.s
   const stop=Math.max(0,remaining-(stopLine-tangent)-spec.length/2-.35)
   let target=car.cruise,room=Infinity
+  if(lane.deck)target=Math.min(car.cruise*2.25,Math.sqrt(car.cruise**2+2*brake*Math.max(0,remaining-75)))
   if(!car.crossing&&stop<.5)lane.end.waiting.add(car)
   if(path.turn){
     // Ease down to a comfortable lateral acceleration on the arc.
@@ -316,7 +365,7 @@ function advanceCoast(car,player,loose,dt){
 }
 
 export class CityTraffic{
-  constructor(spec,coastal=false,density='normal',spawn=city.spawn){
+  constructor(spec,coastal=false,density='normal',spawn=city.spawn,layout=city){
     const fleet=Array.isArray(spec)?spec:[spec]
     this.cars=[]
     this.loose=new Set()
@@ -324,7 +373,7 @@ export class CityTraffic{
     this.coast=[]
     this.valley=[]
     this.packs=[[],[],[]]
-    this.lanes=network()
+    this.lanes=network(layout)
     this.time=0
     let seed=319
     this.random=()=>{
@@ -336,22 +385,31 @@ export class CityTraffic{
     for(const lane of this.lanes){
       // Show both directions immediately while keeping the spawn clear.
       const here=spawn===city.spawn&&!lane.end.node.x&&lane.z*(lane.z+lane.length*lane.dz)<0
-      const count=here?1:Math.floor(level.lanes*lane.length/130+this.random())
+      const spacing=lane.deck?278:layout.highway?510:130
+      const square=layout.rightHand&&spawn===layout.spawn&&lane.dz&&lane.z>spawn.z-220&&
+        lane.z<spawn.z-32&&(lane.x===-2||lane.x===6)
+      const count=here||square?1:Math.floor(level.lanes*lane.length/spacing+this.random())
       for(let i=count-1;i>=0;i--){
         const start=lane.dz>0?(lane.offset===2?-42:-20):(lane.offset===2?-35:30)
         const s=here?(start-lane.z)/lane.dz:8+(i+.27+this.random()*.46)*(lane.length-22)/count
-        if(!here&&Math.hypot(lane.x+s*lane.dx-spawn.x,lane.z+s*lane.dz-spawn.z)<15)continue
+        if(lane.deck){
+          const p=lane.deck.sample(lane.reverse?lane.deck.length-s:s)
+          if(Math.hypot(p.x-spawn.x,p.z-spawn.z)<31)continue
+        }else if(!here&&Math.hypot(lane.x+s*lane.dx-spawn.x,lane.z+s*lane.dz-spawn.z)<(layout.highway?23:15))continue
         const car={spec:choose(fleet,this.random()),cruise:9.5+this.random()*4.5,s,
           accel:1.8+this.random()*.8,braking:false}
+        car.commute=lane.deck?i%3!==0:!!lane.returnPath
         this.enter(car,lane)
-        car.speed=Math.min(car.cruise,Math.sqrt(2*brake*(lane.length-s-7)))
-        place(car,1)
+        car.speed=Math.min(car.cruise*(lane.deck?1.9:1),Math.sqrt(2*brake*(lane.length-s-7)))
         initialize(car)
+        place(car,1)
+        car.yawRate=0
+        capture(car)
         car.index=this.cars.length
         this.cars.push(car)
       }
     }
-    if(!coastal)return
+    if(!coastal||layout.highway)return
     const section=(route,direction,count,list)=>{
       for(let i=0;i<count;i++){
         const s=(i+this.random()*.45)*route.length/count
@@ -410,12 +468,13 @@ export class CityTraffic{
     }else{
       const lane=this.lanes[Math.floor(this.random()*this.lanes.length)]
       if(lane.last||Math.hypot(lane.x-player.x,lane.z-player.z)<390||
-        this.cars.some(o=>Math.hypot(lane.x+20*lane.dx-o.x,lane.z+20*lane.dz-o.z)<14))return
+        this.cars.some(o=>Math.hypot(lane.x+20*lane.sx-o.x,lane.z+20*lane.sz-o.z)<14))return
       this.enter(car,lane)
       car.s=20
       car.speed=5
-      place(car,1)
       initialize(car)
+      place(car,1)
+      car.yawRate=0
     }
     car.loose=car.braking=false
     capture(car)
@@ -426,7 +485,8 @@ export class CityTraffic{
     car.ahead=lane.last
     lane.last=car
     car.crossing=false
-    car.path=lane.bend&&(!lane.straight||this.random()<.35)?lane.bend:lane.straight
+    const local=lane.bend&&(!lane.straight||this.random()<.35)?lane.bend:lane.straight
+    car.path=car.commute&&lane.returnPath?lane.returnPath:local
   }
   step(dt,player){
     this.time+=dt

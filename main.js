@@ -23,8 +23,8 @@ import {createWorld,Driving} from './driving.js'
 import {crashHud} from './crash-hud.js'
 import {setupTracks,displayTrack,focusTrack,previewTrack} from './track-menu.js'
 import {setupCityMenu} from './city-menu.js'
-import {citySetup,citySettings,districtFor} from './city-starts.js'
-import {trackInfo,driftCourse,cityCourse} from './tracks.js'
+import {citySetup,citySettings,districtFor,layoutForDistrict} from './city-starts.js'
+import {trackInfo,driftCourse,tourCourse} from './tracks.js'
 import {Race} from './race.js'
 import {defaultLaps,validLaps,lapTime,bestRecording} from './session.js'
 import {replayControls} from './replay-controls.js'
@@ -665,6 +665,7 @@ function showCar(){
 async function startCity(choice=prefs.cityDrive){
   if(mode!=='garage'&&!(mode==='drive'&&game.trial.touring&&panel==='city'))return
   const setup=citySetup(choice,prefs),district=districtFor(setup.district)
+  const layout=layoutForDistrict(district.id),cityCourse=tourCourse(layout.id)
   const full=setup.ultra||prefs.mapDetail==='max'
   closeAll()
   setMode('loading')
@@ -675,7 +676,7 @@ async function startCity(choice=prefs.cityDrive){
   loadingStatus('Preparing '+district.name)
   try{
     const {loadCity}=await import('./city-world.js')
-    const build=await loadCity({spawn:district.spawn,traffic:setup.traffic,ultra:setup.ultra})
+    const build=await loadCity({layout,spawn:district.spawn,traffic:setup.traffic,ultra:setup.ultra,full})
     loadingStatus('Building '+cityCourse.name)
     await paintLoading()
     changeTrack(cityCourse.id,full,build)
@@ -898,6 +899,7 @@ function openPanel(id,condition){
     const settings=driveSettings()
     for(const key of ['graphics','rivalDetail'])el(key).value=settings[key]
     el('night').checked=settings.night
+    el('night').disabled=!!world.track.night
     el('settingsContent').scrollTop=0
     el('mapDetail').disabled=mode!=='garage'||(race.net.visible&&!race.net.lobby.canEditCar)
     syncDamageSettings()

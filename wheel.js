@@ -230,6 +230,7 @@ function receive(packet) {
   if (target.limiterCut) limiterUntil = performance.now() + 130
   showRocket(spec.rocket && packet.rocket, spec.rocket && packet.spool)
   car.spec = spec
+  car.trackId = track.id
   car.run = packet.run
 }
 

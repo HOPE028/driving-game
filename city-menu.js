@@ -1,5 +1,5 @@
 import {city} from './city-layout.js'
-import {districts,districtFor,trafficChoices,citySetup,chartBox,scenicPath,streetPath} from './city-starts.js'
+import {districtsFor,districtFor,layoutForDistrict,trafficChoices,citySetup,boundsFor,scenicPath,streetPath} from './city-starts.js'
 
 const el=id=>document.getElementById(id)
 
@@ -35,46 +35,83 @@ export function setupCityMenu(start){
   const weather=choices(el('cityWeather'),'weather',[[false,'Clear'],[true,'Rain']])
   const traffic=choices(el('cityDensity'),'traffic',trafficChoices)
   const graphics=choices(el('cityVisuals'),'visuals',[[false,'Use garage'],[true,'Max Max Max +']])
-  el('atlasGrid').setAttribute('d',streetPath())
-  el('atlasRoads').setAttribute('d',scenicPath())
-  const [left,top,width,height]=chartBox
-  const markers=districts.map(({id,name,spawn},i)=>{
-    const number=String(i+1).padStart(2,'0')
-    origin.add(new Option(number+'   '+name,id))
-    const pin=document.createElement('button'),caption=document.createElement('span')
-    pin.type='button'
-    pin.title=name
-    pin.setAttribute('aria-label',name)
-    pin.dataset.district=id
-    pin.textContent=number
-    caption.textContent=name
-    pin.append(caption)
-    pin.style.left=100*(spawn.x-left)/width+'%'
-    pin.style.top=100*(spawn.z-top)/height+'%'
-    pin.onclick=()=>select(id)
-    atlas.append(pin)
-    return pin
-  })
+  const switcher=el('cityChoice')
+  const buttons=[...switcher.querySelectorAll('button')]
+  const chart=atlas.querySelector('svg')
+  const help=el('cityVisualsHelp'),dayHelp=help.textContent
+  let markers=[],list,layout,hikariTime
+  function draw(id){
+    if(layout===layoutForDistrict(id))return
+    layout=layoutForDistrict(id)
+    list=districtsFor(id)
+    origin.replaceChildren()
+    for(const pin of markers)pin.remove()
+    for(const choice of buttons)choice.setAttribute('aria-pressed',choice.dataset.city===layout.id)
+    atlas.dataset.city=layout.id
+    chart.setAttribute('viewBox',boundsFor(layout).join(' '))
+    el('atlasGrid').setAttribute('d',streetPath(layout))
+    el('atlasRoads').setAttribute('d',scenicPath(layout.routes))
+    const [left,top,width,height]=boundsFor(layout)
+    markers=list.map(({id,name,spawn},i)=>{
+      const number=String(i+1).padStart(2,'0')
+      origin.add(new Option(number+'   '+name,id))
+      const pin=document.createElement('button'),caption=document.createElement('span')
+      pin.type='button'
+      pin.title=name
+      pin.setAttribute('aria-label',name)
+      pin.dataset.district=id
+      pin.textContent=number
+      caption.textContent=name
+      pin.append(caption)
+      pin.style.left=100*(spawn.x-left)/width+'%'
+      pin.style.top=100*(spawn.z-top)/height+'%'
+      pin.onclick=()=>select(id)
+      atlas.append(pin)
+      return pin
+    })
+  }
   function select(id){
     const district=districtFor(id)
+    draw(district.id)
+    const locked=!!layout.night
+    if(locked&&!el('cityTime').disabled)hikariTime=time.value
+    if(locked!==el('cityTime').disabled)time.value=locked?true:hikariTime
+    el('cityTime').disabled=locked
+    el('cityTime').querySelector('legend').textContent=locked?'Night drive':'Time of day'
+    help.textContent=locked?'Max Max Max + adds traffic reflections in rain. Max includes passing trains and illuminated signs.':dayHelp
     origin.value=district.id
     for(const pin of markers)pin.setAttribute('aria-pressed',pin.dataset.district===district.id)
     el('cityDescription').textContent=district.description
-    active.setAttribute('d',district.id==='central'?'M0 -697V628':
-      scenicPath(city.routes.filter(route=>route.name===district.name)))
+    let lines=layout.routes
+    if(layout===city)lines=city.routes.filter(route=>route.name===district.name)
+    else if(id==='broadway')lines=[layout.broadway]
+    else if(id==='gotham')lines=[layout.nodes.filter(n=>n.i===layout.highway.a.i)]
+    else if(id==='civic'||id==='park-south'){
+      const row=id==='civic'?layout.highway.b.j:layout.highway.a.j
+      lines=[layout.nodes.filter(n=>n.j===row)]
+    }
+    active.setAttribute('d',district.id==='central'?'M0 -697V628':scenicPath(lines))
   }
+  function switchCity(button){
+    if(button.dataset.city!==layout.id)select(button.dataset.city==='city'?'central':'gotham')
+  }
+  buttons.forEach(button=>button.onclick=()=>switchCity(button))
   origin.onchange=()=>select(origin.value)
-  el('cityStart').onclick=()=>start({district:origin.value,traffic:traffic.value,rain:weather.value,night:time.value,ultra:graphics.value})
+  el('cityStart').onclick=()=>start({district:origin.value,traffic:traffic.value,rain:weather.value,night:layout.night?hikariTime:time.value,ultra:graphics.value})
   let row,direction
   const rows=[{focus:()=>origin.focus(),cycle(step){
-    select(districts[(origin.selectedIndex+step+districts.length)%districts.length].id)
+    select(list[(origin.selectedIndex+step+list.length)%list.length].id)
+  }},{focus:()=>switcher.querySelector('[aria-pressed=true]').focus(),cycle(){
+    switchCity(switcher.querySelector('[aria-pressed=false]'))
   }},time,weather,traffic,graphics]
   function poll(buttons){
     const key=buttons.findIndex((button,i)=>i>=12&&i<=15&&button.pressed)
     if(direction===key)return
     direction=key
     if(key<0)return
-    if(key<14)row=(row+(key===12?-1:1)+rows.length)%rows.length
+    if(key<14){
+      do{row=(row+(key===12?-1:1)+rows.length)%rows.length}while(rows[row]===time&&layout.night)
+    }
     else rows[row].cycle(key===14?-1:1)
     rows[row].focus()
   }
@@ -82,8 +119,9 @@ export function setupCityMenu(start){
     row=0
     direction=-1
     const setup=citySetup(prefs.cityDrive,prefs)
-    select(setup.district)
+    el('cityTime').disabled=false
     time.value=setup.night
+    select(setup.district)
     weather.value=setup.rain
     traffic.value=setup.traffic
     graphics.value=setup.ultra
