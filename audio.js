@@ -26,11 +26,10 @@ function noiseBuffer(ctx) {
 // cycle give the full exhaust note plus the slower beat of each bank.
 // Store the outside and inside notes on one playback clock so changing
 // cameras can crossfade mid-rev without restarting the firing sequence.
-function exhaustBuffer(ctx) {
+function exhaustBuffer(ctx, cylinders) {
   const n = ctx.sampleRate * 2
   const buffer = ctx.createBuffer(2, n, ctx.sampleRate)
   const outside = buffer.getChannelData(0), inside = buffer.getChannelData(1)
-  const cylinders = [1.09, .59, .62, .48, 1.03, .37]
   const period = n / 360
   function fire(out, start, level, frequency, ring, turbulent) {
     let air = 0
@@ -61,9 +60,12 @@ function exhaustBuffer(ctx) {
 // Each row spans two crank revolutions. Pulse strengths, bank imbalance,
 // resonances and timing scatter are listening-based estimates (VEHICLES.md).
 const voices = {
+  r35: {
+    cylinders: [1.09, .59, .62, .48, 1.03, .37], turbo: true, intake: 700, whine: .234,
+  },
   batmobile: {
     cylinders: [1, .72, .64, .96, .69, 1, .91, .67],
-    turbo: true, intake: 405, whine: .13,
+    blowerRatio: 2.4, intake: 405, whine: .13,
   },
   f1: {
     cylinders: [1, .85, .78, .92, .87, .81], turbo: true, delay: .035,
@@ -407,8 +409,8 @@ export class MotorAudio {
       return { source, tone, gain: level.gain }
     }
 
-    this.profile = undefined
-    this.v6 = exhaustBuffer(ctx)
+    this.profile = voices.r35
+    this.v6 = exhaustBuffer(ctx, voices.r35.cylinders)
     this.engineIn = filter(ctx, 'highpass', 39, 0)
     this.v6In = ctx.createChannelSplitter(2)
     this.v6Outside = ctx.createGain()
@@ -423,6 +425,14 @@ export class MotorAudio {
     this.gears = voice(null, 'lowpass', 3200)
     this.spool = voice(this.noise, 'bandpass', 2200, 5)
     this.vent = voice(this.noise, 'bandpass', 1600, 1.1)
+    this.createBlower = () => {
+      const blower = voice(null, 'lowpass', 3400)
+      // Four lobes pass per rotor turn. A weaker octave and the adjacent
+      // shaft orders give the belt-driven whine a little mechanical texture.
+      const harmonics = new Float32Array([0, 0, 0, .09, 1, .12, 0, .05, .77, .05, 0, 0, .17])
+      blower.source.setPeriodicWave(ctx.createPeriodicWave(new Float32Array(harmonics.length), harmonics))
+      return blower
+    }
     this.rush = voice(this.noise, 'lowpass', 680, 0, weather)
     // Only build the turbine when a jet-equipped car first drives. The
     // shared engine channel handles muting, gain, cabin EQ and limiting.
@@ -449,6 +459,9 @@ export class MotorAudio {
 
   changeEngine(profile) {
     const ctx = this.ctx
+    const gtr = profile === voices.r35
+    if (profile.blowerRatio) this.blower ??= this.createBlower()
+    else if (this.blower) track(this.blower.gain, 0, ctx.currentTime, .006)
     // Prepare the burn loop with the V8, never on the first Rocket tap.
     this.score.stop(ctx.currentTime)
     if (profile === voices.batmobile) {
@@ -456,10 +469,10 @@ export class MotorAudio {
       if (this.dramaticMode && this.levels.stereo) this.score.prepare()
     }
     const src = ctx.createBufferSource()
-    src.buffer = profile ? bankBuffer(ctx, profile) : this.v6
+    src.buffer = gtr ? this.v6 : bankBuffer(ctx, profile)
     src.loop = true
     const tap = ctx.createGain()
-    src.connect(tap).connect(profile ? this.engineIn : this.v6In)
+    src.connect(tap).connect(gtr ? this.v6In : this.engineIn)
     const old = this.engine.source, oldTap = this.engineTap
     const t = ctx.currentTime
     oldTap.gain.setTargetAtTime(0, t, .003)
@@ -471,9 +484,17 @@ export class MotorAudio {
     this.engine.source = src
     this.engineTap = tap
     this.profile = profile
+    this.resetDrivetrain()
+  }
+
+  resetDrivetrain() {
     this.gear = undefined
     this.wasCut = false
     this.boost = 0
+    if (this.spool) {
+      track(this.spool.gain, 0, this.ctx.currentTime, .006)
+      track(this.vent.gain, 0, this.ctx.currentTime, .006)
+    }
   }
 
   get driving() {
@@ -485,9 +506,7 @@ export class MotorAudio {
     this.enabled = enabled
     this.scene = scene
     if (!this.driving) {
-      this.gear = undefined
-      this.boost = 0
-      this.wasCut = false
+      this.resetDrivetrain()
       this.ignition = undefined
     }
     this.stereo?.allow(this.driving)
@@ -645,21 +664,25 @@ export class MotorAudio {
     track(air.gain, presence * (.58 + .9*surge + .5*flutter) * thrust, t, .014)
   }
 
-  startEngine(car, cockpit) {
+  startEngine(car, cockpit, ignition = true) {
     if (!this.ctx || !this.driving) return
+    // A restart can jump directly from full boost to a rolling start.
+    // Forget the previous gear and pressure without playing a shift or vent.
+    this.resetDrivetrain()
     this.score.stop(this.ctx.currentTime)
-    if (car.spec.id === 'batmobile') {
+    if (ignition && car.spec.id === 'batmobile') {
       // The relay and pump start immediately. Never hold up the driver.
       this.burst(.46, 2200, 520, .08, 3)
       this.burst(.075, 410, 1320, .85, 1, true)
     }
-    this.ignition = this.ctx.currentTime
+    this.ignition = ignition ? this.ctx.currentTime : undefined
     this.update(car, car.surfaceGrip, cockpit)
   }
 
   update(car, grip = 1, cockpit = false) {
     if (!this.ctx || !this.driving) return
     const profile = voices[car.spec.id]
+    const gtr = profile === voices.r35
     const muscle = profile === voices.batmobile
     if (profile !== this.profile) this.changeEngine(profile)
     const t = this.ctx.currentTime
@@ -690,23 +713,15 @@ export class MotorAudio {
     }
     const rev = clamp(rpm / car.spec.redline)
     const isr = car.spec.transmission === 'ISR'
-    const load = shifting ? throttle * (isr ? .03 : profile ? .29 : .14) : throttle
+    const load = shifting ? throttle * (isr ? .03 : gtr ? .14 : .29) : throttle
     const change = this.gear !== undefined && this.gear !== gear
     if (change && speed > .5) {
-      const duration = profile ? car.spec.shiftSeconds * (isr ? 1.4 : .92) : .15
+      const duration = gtr ? .15 : car.spec.shiftSeconds * (isr ? 1.4 : .92)
       if (muscle && gear > this.gear && throttle > .65) this.afterfire(.49, cockpit)
       this.burst(muscle ? .74 : isr ? .32 : .23, muscle ? 720 : isr ? 460 : 520, 180, duration)
       this.burst((.085 + .11 * throttle) * (muscle ? 2.25 : isr ? 1.26 : 1), 116, 66, duration + .02, 1, true)
     }
     this.gear = gear
-
-    // The other turbo profiles spool under load and vent on clutch cuts.
-    // The GT-R retains pressure through its short DCT shifts.
-    const demand = !profile ? throttle * clamp((rev - .23) * 2.7)
-      : profile.turbo ? load * clamp((rpm - 2300) / 2200) : 0
-    const response = muscle ? 2.3 / car.spec.turboLag : demand > this.boost ? 5 : 6.5
-    this.boost += (demand - this.boost) * (1 - Math.exp(-dt * response))
-    const relief = clamp(this.boost - demand)
 
     // Follow the drivetrain's cut and refire, including forced downshifts
     // with no accelerator. Keep airflow audible between combustion bursts.
@@ -715,7 +730,7 @@ export class MotorAudio {
     if (limiting && this.wasCut && !cut) this.afterfire(.45 + .12*throttle + .12*random(), cockpit)
     this.wasCut = cut
     const limit = cut ? .19 : limiting ? 1.24 + .3*(1 - load) : 1
-    const responseTime = limiting ? .005 : profile ? (shifting ? .009 : .023) : .033
+    const responseTime = limiting ? .005 : gtr ? .033 : shifting ? .009 : .023
     const idle = (1 - rev) ** 6
     const jitter = idle * (.013 * Math.sin(t * 12) + .009 * random())
     // The F1 driver's helmet softens the top end slightly. Keep the open
@@ -754,10 +769,10 @@ export class MotorAudio {
     const level = openCockpit ? .95 * trim : trim
     track(this.output.gain, level * (1 + (enclosed ? .32 : .47)*roar*(jet ? .35 : 1)), t, .023)
     // Four-stroke engines fire each cylinder once per two revolutions.
-    const firingHz = rpm * (profile?.cylinders.length ?? 6) / 120
-    const presence = muscle ? Math.max(65, firingHz * .32) : profile ? firingHz * (enclosed ? 1 : 1.27) : enclosed ? firingHz : 1270
+    const firingHz = rpm * profile.cylinders.length / 120
+    const presence = muscle ? Math.max(65, firingHz * .32) : enclosed ? firingHz : gtr ? 1270 : firingHz * 1.27
     track(this.presence.frequency, presence, t, .055)
-    track(this.presence.gain, muscle ? 4 + 3*idle : (enclosed ? 2 : profile ? 4 : 6) * top, t, .03)
+    track(this.presence.gain, muscle ? 4 + 3*idle : (enclosed ? 2 : gtr ? 6 : 4) * top, t, .03)
     track(this.engine.source.playbackRate, stage === 3 ? 0 : rpm / 3600 + jitter, t, limiting ? .005 : .016)
     const edge = limiting ? (cut ? -230 : 490) : 0
     const exhaust = 200*rev + 1100*pull + 460*rise + 210*overrun + edge
@@ -768,19 +783,33 @@ export class MotorAudio {
 
     // The exposed V8 intake opens with the pedal, even at low RPM.
     // Carry its gulp through the firewall as the revs catch up.
-    track(this.intake.tone.frequency, 290 + rev*(profile?.intake ?? 700), t)
+    track(this.intake.tone.frequency, 290 + rev*profile.intake, t)
     const airflow = muscle ? (.4*load + .16*pull) * exterior
-      : enclosed ? 0 : .065*rev + pull*(profile ? .43 : .68)
+      : enclosed ? 0 : .065*rev + pull*(gtr ? .68 : .43)
     track(this.intake.gain, drive * airflow * (1 + .51*rise) * (cut ? .37 : 1), t, responseTime)
     track(this.resonance.tone.frequency, 88 + 47*rev, t)
     track(this.resonance.gain, enclosed ? 0 : combustion * (.33 + .6*pull + .22*rev + .14*overrun) * (cut ? .36 : 1), t, responseTime)
-    track(this.gears.source.frequency, gear < 0 ? 190 + speed*57 : rpm*(profile?.whine ?? .234), t)
-    const whine = muscle ? (.002 + .003*this.boost) * drive : .002 + .003*load
+    track(this.gears.source.frequency, gear < 0 ? 190 + speed*57 : rpm*profile.whine, t)
+    const whine = (.002 + .003*load) * (muscle ? drive : 1)
     track(this.gears.gain, roll * (gear < 0 ? .022 : whine), t)
-    track(this.spool.tone.frequency, 900 + 2220 * this.boost, t)
-    track(this.spool.gain, muscle ? .10*this.boost*exterior*drive : enclosed ? 0 : this.boost * (profile?.turbo ? .16 : .095), t)
-    track(this.vent.tone.frequency, 870 + 2150 * this.boost, t, .058)
-    track(this.vent.gain, relief * (muscle ? .6 : profile?.turbo ? .42 : .22) * exterior, t, .055)
+
+    if (profile.turbo) {
+      // Only the GT-R holds pressure through its short DCT shifts.
+      const demand = gtr ? throttle * clamp((rev - .23) * 2.7) : load * clamp((rpm - 2300) / 2200)
+      const response = demand > this.boost ? 5 : 6.5
+      this.boost += (demand - this.boost) * (1 - Math.exp(-dt * response))
+      const relief = clamp(this.boost - demand)
+      track(this.spool.tone.frequency, 900 + 2220 * this.boost, t)
+      track(this.spool.gain, enclosed ? 0 : this.boost * (gtr ? .095 : .16), t)
+      track(this.vent.tone.frequency, 870 + 2150 * this.boost, t, .058)
+      track(this.vent.gain, relief * (gtr ? .22 : .42) * exterior, t, .055)
+    }
+    if (profile.blowerRatio) {
+      // The belt sets pitch even on a lift. Opening the bypass quiets
+      // the whine immediately, with no stored pressure to vent.
+      track(this.blower.source.frequency, rpm / 60 * profile.blowerRatio, t, .016)
+      track(this.blower.gain, drive * exterior * (.004*rev + load*(.023 + .172*rev)), t, .016)
+    }
 
     const loose = this.surfaces.update(car, t)
     this.rain.update(car.wetness, speed, enclosed, t)

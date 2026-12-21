@@ -750,7 +750,7 @@ function start(duelRain,raceLaps,difficulty,roomCrash=false){
   }else if(phone.owned&&game.car.spec.rocket)notify('Tap Rocket · 2 s spin-up + '+game.car.spec.rocket.seconds+' s boost',4)
   else notify('')
   syncDrivingLine()
-  if(fromGarage)sound.startEngine(game.car,game.cockpit)
+  sound.startEngine(game.car,game.cockpit,fromGarage)
   hud(performance.now())
   last=0
   if(fromGarage)window.dispatchEvent(new Event('velocity:play-start'))

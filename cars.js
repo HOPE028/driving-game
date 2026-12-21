@@ -219,7 +219,7 @@ export const CARS = [
     id: 'batmobile', model: './models/batmobile-gt.glb', rig: 'batmobile', maxRenderPixels: 2560 * 1440,
     cabin: './models/batarang.glb',
     name: 'The Batmobile', displayName: 'Batmobile', chassis: 'Year Two', year: 2022,
-    drivetrain: 'AWD', engine: '6.2L twin-turbo V8', transmission: 'AT',
+    drivetrain: 'AWD', engine: '6.2L supercharged V8', transmission: 'AT',
     eye: [-.325, 1.059, .278], cockpitPitch: -.177, exhausts: [[.004, .787, -2.55]],
     // Retain the supplied model's physical footprint and axle positions.
     length: 4.92, width: 2.19, height: 1.25, wheelbase: 2.817, trackWidth: 1.78,
@@ -227,7 +227,7 @@ export const CARS = [
     horsepower: 900, powerRpm: 5800, torqueNm: 1250, torqueRpm: [3500, 3500],
     torqueCurve: [[900,350],[1500,650],[2000,860],[2500,1060],[3000,1190],[3500,1250],
       [4000,1240],[4500,1220],[5000,1185],[5500,1140],[5800,1105],[6000,1060],[6500,945],[6800,830]],
-    redline: 6500, overrunRpm: 6800, idleRpm: 900, launchRpm: 3400, turboLag: .18,
+    redline: 6500, overrunRpm: 6800, idleRpm: 900, launchRpm: 3400,
     gearRatios: [2.48, 1.48, 1, .75], reverseRatio: 2.07, reverseLimitKph: 56,
     finalDrive: 4.56, frontDriveRange: [.25, .40], launchAWD: true, kickdownDelay: .15,
     wheelRadius: .4064, frontWheelRadius: .3315, shiftSeconds: .17,

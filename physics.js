@@ -145,7 +145,7 @@ export class Vehicle {
     this.tireContacts = this.suspension.contacts
     this.surfaceGrip = 1
     this.speed = this.forwardSpeed = this.steering = this.rearSteering = this.throttle = 0
-    this.boostPressure = this.motorForce = this.aeroOpen = this.downforce = 0
+    this.motorForce = this.aeroOpen = this.downforce = 0
     this.frontSpin = this.rearSpin = this.slip = this.driftAngle = 0
     this.frontTread = this.rearTread = null
     this.frontExcess = this.rearExcess = 0 // m/s of tread speed above rolling
@@ -339,14 +339,7 @@ export class Vehicle {
     const cut = this.limiterCut ? 0 : clamp((s.redline - driven) / pickup) * clamp((limit - this.speed * 3.6) / .5)
     const gearing = rpmRate / RPM
     const drive = this.braking ? 0 : this.throttle * clutch * cut * (1 - this.handbrake) * (this.parts ? power : 1 - this.damage * .22)
-    let powered = engineTorque(s, this.rpm) * drive * s.drivetrainEfficiency
-    if (s.turboLag) {
-      // Reach 90% pressure in the configured spool time. Residual pressure
-      // carries through a shift but bleeds off on a closed throttle.
-      const demand = this.throttle * clamp((this.rpm - 1400) / 1600)
-      this.boostPressure = follow(this.boostPressure, demand, 2.3 / s.turboLag, dt)
-      powered *= 1 - .38 * Math.max(0, demand - this.boostPressure)
-    }
+    const powered = engineTorque(s, this.rpm) * drive * s.drivetrainEfficiency
     if (s.motor?.rearReduction) {
       const { torqueNm, powerKw, assistKph, rearReduction } = s.motor
       const boost = Math.min(torqueNm * rearReduction / s.wheelRadius, powerKw * 1000 / Math.max(1, this.speed))

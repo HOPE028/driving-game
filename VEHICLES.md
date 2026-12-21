@@ -15,7 +15,7 @@ The garage shows mechanical horsepower (1 hp ≈ 745.7 W), including electric as
 | [Formula 1, 2022](https://www.fia.com/sites/default/files/formula_1_-_technical_regulations_-_2022_-_iss_8_-_2021-12-15.pdf), game estimates | Rear, 8 sequential | 975 | 659 combined | 11,000 / 12,500 | 342 |
 | Batmobile, Year Two | AWD, 4 automatic | 900 | 1,250 | 5,800 / 6,500 | 266 / 290 with jet |
 
-The film used a [454 big-block](https://www.roadandtrack.com/car-culture/a40773532/the-batman-batmobile/) and [GQ reported 650 bhp](https://www.gq-magazine.co.uk/lifestyle/article/batmobile-2022-robert-pattinson-the-batman). Year Two is a fictional driving setup with a 6.2 L twin-turbo V8, 2,100 kg mass and 42% front weight. It retains the supplied model’s footprint. The game tune raises power to 900 hp, shortens turbo response to 0.18 seconds and shifts in 0.17 seconds. The synthesized V8 uses the low bank rhythm and higher exhaust harmonics of a Dodge Challenger pull-away as a reference. The four ratios are 2.48, 1.48, 1.00 and 0.75 with a 4.56 final drive. Reverse uses 2.07 and a 56 km/h governor. Front torque starts at 40% on launch, settles to 25% and drops during deliberate slides.
+The film used a [454 big-block](https://www.roadandtrack.com/car-culture/a40773532/the-batman-batmobile/) and [GQ reported 650 bhp](https://www.gq-magazine.co.uk/lifestyle/article/batmobile-2022-robert-pattinson-the-batman). Year Two is a fictional driving setup with a 6.2 L supercharged V8, 2,100 kg mass and 42% front weight. It retains the supplied model’s footprint. The game tune delivers 900 hp and shifts in 0.17 seconds. The synthesized V8 uses the low bank rhythm and higher exhaust harmonics of a Dodge Challenger pull-away as a reference. The four ratios are 2.48, 1.48, 1.00 and 0.75 with a 4.56 final drive. Reverse uses 2.07 and a 56 km/h governor. Front torque starts at 40% on launch, settles to 25% and drops during deliberate slides.
 
 The independent 36 kN jet ramps up over 0.4 seconds and tapers over the last 0.6 seconds. After 15 seconds of thrust the jet recharges fully in ten seconds. Short bursts cool proportionally with a one-second minimum. A restart within ten seconds of early cutoff takes 0.4 seconds to spool instead of two. Braking or tapping Stop cuts thrust immediately.
 
@@ -59,6 +59,8 @@ The game synthesizes its own pressure pulses, intake, transmission and shift tra
 | [Aventador SVJ at 4:54](https://www.youtube.com/watch?v=rLK_Yey4atk&t=294s) | Strong low pulse and a rougher edge under load |
 | [GT3 RS at 0:08](https://www.youtube.com/watch?v=fIPjrLCjQwE&t=8s) | Raspy flat-six building to a bright howl with quick PDK drops |
 
+The Batmobile’s simulated supercharger turns 2.4 times per crank revolution. Four lobes give a 560 Hz whine at 3,500 rpm and 928 Hz at 5,800 rpm. Opening the throttle brings the whine forward over the V8. Lifting quiets it without a turbo hiss. The separate jet has its own spin-up and burn sounds.
+
 The F1 cockpit retains the turbo, intake, tires and wind in stereo. A 7.2 kHz low-pass filter and 5% output gain reduction simulate a small amount of helmet attenuation. The chase camera uses an 8.5 kHz filter.
 
 The STI and Raptor use original synthesized profiles. A delay between the STI's two banks groups the flat-four pulses into pairs. The truck's V6 has a lower intake resonance and less transmission whine. Both profiles respond to boost and throttle lift.
@@ -82,4 +84,4 @@ MotorTrend measured 4.5 s to 60 mph and 12.1 s to 100 mph for the STI. The simul
 
 Car and Driver measured 5.0 s to 60 mph and a 206 ft stop from 70 mph in the Raptor SuperCab. The simulation takes 4.96 s and 206 ft (62.9 m) on dry asphalt. The same stop takes 79.1 m on gravel.
 
-The optional `fleetAudioTest(page)` in [tests/fleet-audio.mjs](tests/fleet-audio.mjs) renders both views offline on a Playwright page at the game URL. It switches cars in one audio graph and checks firing pitch, peak level and rising volume through the rev range.
+The optional `fleetAudioTest(page)` in [tests/fleet-audio.mjs](tests/fleet-audio.mjs) renders both views offline on a Playwright page at the game URL. It switches cars in one audio graph and checks firing pitch, peak level and rising volume through the rev range. It also checks turbo spool and release on the GT-R, Silvia, STI, Raptor and F1, and measures the Batmobile’s supercharger tone in both views.

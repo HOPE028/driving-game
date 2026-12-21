@@ -87,6 +87,19 @@ test('the four-speed V8 reaches 266 km/h and the jet takes it to 290', () => {
   assert.ok(Math.abs(car.speed * 3.6 - 266) < 1)
 })
 
+test('the supercharged V8 delivers its torque as soon as the throttle opens', () => {
+  assert.equal(bat.engine, '6.2L supercharged V8')
+  const car = new Vehicle(bat)
+  car.manual = true
+  car.gear = 3
+  car.rpm = 3500
+  car.speed = car.forwardSpeed = car.rpm / car.rpmPerMps(car.gear)
+  car.throttle = 1
+  const gearing = bat.gearRatios[car.gear - 1] * bat.finalDrive / bat.wheelRadius
+  const force = engineTorque(bat, car.rpm) * bat.drivetrainEfficiency * gearing
+  assert.ok(Math.abs(car.drivetrain(stepSize, 1, 0, 0) - force) < .01)
+})
+
 test('Year Two launches with a rear bias and settles to 25 percent front', () => {
   assert.equal(bat.massKg, 2100)
   assert.equal(engineTorque(bat, 3500), 1250)
