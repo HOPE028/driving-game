@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {county} from '../gotham-county.js'
 import {offset,distance} from '../gotham-network.js'
 import {laneCentres,shoulders} from '../gotham-lanes.js'
+import {planTrip} from '../city-guide.js'
 import {CountyTraffic} from '../gotham-traffic.js'
 
 const {highways,ramps}=county.network
@@ -73,4 +74,41 @@ test('traffic merges left before a quiet stretch and three lanes reopen before t
     total++
   }
   assert.equal(total,6)
+})
+
+test('every expressway approach follows the parallel lanes around the bend',()=>{
+  const sim=new CountyTraffic([spec],'empty',county.spawn,county)
+  sim.random=()=>0
+  let moves=0
+  for(const ramp of ramps)for(const end of [ramp.from,ramp.to]){
+    const {road,exit,heading:dir,p}=end
+    if(!road.level)continue
+    for(const lane of ramp.laneOffsets){
+      const at=p.s-dir*Math.min(273,end.run*.79)
+      const path=sim.plan(exit?{road,s:at,direction:dir,side:dir*(lane<0?6.4:10.6)}:
+        {road:ramp,s:0,direction:1,side:lane})
+      const label=road.key+' '+ramp.level
+      assert.ok(path?.road===(exit?ramp:road),label)
+      assert.ok(path.length>45,label)
+      for(const q of path.points)clear(q,Math.atan2(-q.nz,q.nx),q.level,label)
+      moves++
+    }
+  }
+  assert.equal(moves,408)
+})
+
+test('guidance bypasses the earlier branch instead of swerving out at each exit',()=>{
+  for(const [earlier,number] of [[97,64],[62,99]]){
+    const before=ramps.find(r=>r.number===earlier)
+    const ramp=ramps.find(r=>r.number===number)
+    const {road,p}=before.from,start=road.sample(p.s-326)
+    const from=offset(start,6.4)
+    const car={...from,yaw:Math.atan2(-start.nz,start.nx),groundY:start.y,
+      suspension:{road:county.locate(from.x,from.z,road.level)}}
+    const route=planTrip(ramp.sample(ramp.length/2),ramp.destination,county).route(car)
+    assert.equal(route.cue.action,'Exit '+number)
+    assert.ok(route.points.some(q=>distance(q,offset(p,6.4-before.from.centre))<.02))
+    assert.ok(route.points.every(q=>distance(q,p)>4))
+    assert.ok(route.points.some(q=>distance(q,ramp.from.p)<.01))
+  }
 })

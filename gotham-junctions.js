@@ -221,14 +221,16 @@ export function countyJunctions(network){
         // Guide each highway section through the junction. Only move
         // to a parallel lane on the exposed side of a merge or exit.
         const line=path.map(p=>{
-          let shift=6.4
+          const q=offset(p,side*6.4)
           for(const port of [start,end]){
             const e=port.connection
             if(!e||e.exit!==(side>0?port===end:port===start))continue
-            const t=Math.max(0,1-Math.abs(p.s-port.s)/Math.min(245,e.run*.82,(b-a)*.5))
-            shift+=(e.centre-6.4)*t*t*(3-2*t)
+            const t=1-Math.abs(p.s-port.s)/Math.min(245,e.run*.82,(b-a)*.5)
+            if(t<=0)continue
+            const shift=6.4+(e.centre-6.4)*t*t*(3-2*t)
+            q[e.exit?'depart':'join']=offset(p,side*shift)
           }
-          return offset(p,side*shift)
+          return q
         })
         for(const [pt,port] of [[line[0],start],[line.at(-1),end]]){
           if(port.node.id!=null||port.node.turn)Object.assign(pt,port.node)

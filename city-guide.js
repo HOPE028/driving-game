@@ -283,7 +283,7 @@ export function planTrip(point,name,layout=city){
     if(nearby)search(nearby)
     if(!nearby||best>=64*64)search(edges)
     const points=[{x:origin.x,z:origin.z}],legs=[]
-    let length=0,edge=origin.edge,start=origin.along
+    let length=0,edge=origin.edge,start=origin.along,previous
     while(edge&&legs.length<=edges.length){
       const end=goal.get(edge)
       const finish=end&&end.along+.001>=start
@@ -293,8 +293,13 @@ export function planTrip(point,name,layout=city){
       const bend=next&&junctions.has(edge.to)&&
         (turn!=='Straight'||distance(edge.points.at(-1),next.points[0])>.001)
       const trim=bend?Math.min(7.5,stop-start,goal.get(next)?.along??(layout.county?next.length/2:Infinity)):0
+      // The through line stays in its lane at untaken exits. Use
+      // the ramp approach only when the route actually changes deck.
+      const depart=next?.road?.kind==='ramp',join=previous?.road?.kind==='ramp'
       for(let i=1;i<edge.points.length;i++){
-        if(edge.s[i]>start&&edge.s[i]<=stop-trim)points.push(edge.points[i])
+        if(edge.s[i]<=start||edge.s[i]>stop-trim)continue
+        const p=edge.points[i]
+        points.push(depart&&p.depart||join&&p.join||p)
       }
       length+=stop-start
       legs.push({name:edge.name,exit:edge.exit,metres:length,turn})
@@ -303,6 +308,7 @@ export function planTrip(point,name,layout=city){
         break
       }
       if(bend)length+=corner(points,edge,next,trim)-trim
+      previous=edge
       edge=next
       start=trim
     }
