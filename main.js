@@ -750,14 +750,22 @@ function start(duelRain,raceLaps,difficulty,roomCrash=false){
     el('startCue').hidden=true
     driftTip()
   }
-  const warmCity=mode==='loading'&&world.track.id==='gotham'
+  // Prepare each traffic material before handing over the controls.
+  // Cars outside the starting camera can enter view a few metres later.
+  const warmCity=mode==='loading'&&game.trial.touring
   setMode('drive');audioGesture()
   if(warmCity){
     resize()
     game.step(0,{})
     world.tires.prepare()
     if(!game.cockpit)view.exhaust?.prepare()
-    world.track.warmTraffic(()=>game.renderScene())
+    world.track.warmTraffic(()=>{
+      // The paint and rear-view feed renders to a linear target. Its
+      // shaders can differ from the sRGB programs used in front.
+      world.rear.invalidate()
+      world.rear.update(renderer,world,view,game.car,0,game.cockpit)
+      game.renderScene()
+    })
     world.tires.reset()
     world.rear.invalidate()
     game.renderScene()

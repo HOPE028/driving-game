@@ -217,6 +217,18 @@ for(const id of trafficModels){
     flipped.x=flipped.prevX=1000
     prepare(camera,traffic,.5,'quality',false,true)
     assert.ok(!glow.visible&&!farGlow.visible&&farGlow.geometry.instanceCount===0)
+    // The loading pass needs one of every exterior, even for a make
+    // completely outside the starting view. Never move a simulation car.
+    const before=traffic.cars.map(c=>[c.x,c.z,c.yaw,c.wheelAngle])
+    prepare.warming=true
+    prepare(camera,traffic,.5,'quality',false,true,true,true)
+    assert.ok(root.children.every(m=>m.visible&&m.count===1))
+    assert.equal(reflection.count,1)
+    prepare.warming=false
+    prepare(camera,traffic,.5,'quality',false,true,true,true)
+    assert.ok(root.children.every(m=>!m.visible&&!m.count))
+    assert.equal(reflection.count,0)
+    assert.deepEqual(traffic.cars.map(c=>[c.x,c.z,c.yaw,c.wheelAngle]),before)
     prepare.dispose()
     assert.equal(mirror.children.length,0)
   })
