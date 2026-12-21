@@ -6,6 +6,7 @@ import {MeshoptDecoder} from './vendor/utils/meshopt_decoder.module.js'
 import {CARS} from './cars.js'
 import {contactShadow} from './vehicle-shadow.js'
 import {replacePrefix} from './buffer-updates.js'
+import {trafficPanels} from './city-panels.js'
 import {trafficWheels} from './city-wheels.js'
 import {headlampPosition,lampGlow,projector} from './headlights.js'
 import {brakeLens,distantFleet,trafficShell,instanceValues,lightState} from './city-fleet-detail.js'
@@ -39,7 +40,7 @@ export async function loadTrafficModels(){
 // same car. A rear mirror and an orbit view have their own visible sets.
 function fleet(root,{scene,spec},capacity,reflected){
   const parts=[],rig=trafficWheels(spec,capacity)
-  const states=instanceValues(capacity,4)
+  const states=instanceValues(capacity,4),panels=trafficPanels(spec,capacity)
   const running={value:0}
   let lamp,daytime,insert
   function add(source,paint=false,lights=false,body=true){
@@ -75,6 +76,7 @@ function fleet(root,{scene,spec},capacity,reflected){
       m.dispose()
       node.material=brakeLens(node,states,running)
     }
+    panels.bind(node)
     add(node,paint,lights)
   })
   const glow=lampGlow(spec,{...parts[0],states})
@@ -120,6 +122,7 @@ function fleet(root,{scene,spec},capacity,reflected){
       lightState(states,count,car,flash,level)
       lit||=level>0
       rig.write(count,spin,car.steering)
+      panels.write(count,car)
       for(const {mesh,local,paint} of parts){
         mesh.setMatrixAt(count,world.multiplyMatrices(transform,local))
         if(paint)mesh.setColorAt(count,color)

@@ -119,7 +119,9 @@ Hold **B**, press the left stick, or hold **Horn** beside the trip meter or on t
 
 Each wheel can climb the raised sidewalks. Watch for streetlights, railings and the solid buildings beyond them. A light bump can shake a lamp. A harder hit can bend the post, cut its power and tear the arm loose. You can feel the parts under your tires after they land. Hikari’s trees can flex, pull up by the roots or split and leave a stump.
 
-A hard impact can send cars sliding into traffic or roll them onto their side or roof. With Crash simulator off, **R** resets the car, trip, traffic and street furniture. With it on, **R** repairs your car at a nearby clear spot and keeps the trip and city running.
+A hard impact can send cars sliding into traffic or roll them onto their side or roof. With **Vehicle damage** on, traffic cars keep dents and paint scrapes from their two strongest impacts. Switching damage off clears those marks and keeps the collision physics active.
+
+With Crash simulator off, **R** resets the car, trip, traffic and street furniture. With it on, **R** repairs your car at a nearby clear spot and keeps the trip and city running.
 
 From the pause menu, choose **District and conditions** to start a new trip. The game remembers your city choices separately from the weather and circuit you selected for racing. Press **Esc** to close the overview or pause. **Back to garage** restores your racing circuit.
 

@@ -4,6 +4,7 @@
 import * as T from './vendor/three.core.min.js'
 import {replacePrefix} from './buffer-updates.js'
 import {shell} from './vehicle-shell.js'
+import {trafficPanels} from './city-panels.js'
 import {turnWheels} from './city-wheels.js'
 import {lampGlow} from './headlights.js'
 
@@ -105,6 +106,8 @@ export function distantFleet(root,shell,spec,capacity,running,reflected=false){
         `:''}
       `)
   }
+  const panels=trafficPanels(spec,capacity)
+  panels.bind({geometry,material})
   const mesh=new T.InstancedMesh(geometry,material,capacity)
   mesh.name=spec.id+(reflected?' · wet reflection':' · distant traffic')
   mesh.instanceColor=instanceValues(capacity,3)
@@ -128,6 +131,7 @@ export function distantFleet(root,shell,spec,capacity,running,reflected=false){
       mesh.setMatrixAt(count,transform)
       mesh.setColorAt(count,color)
       lightState(states,count,car,flash,level)
+      panels.write(count,car)
       lit||=level>0
       poses.setXYZW(count,Math.cos(spin),Math.sin(spin),Math.cos(car.steering),Math.sin(car.steering))
       count++

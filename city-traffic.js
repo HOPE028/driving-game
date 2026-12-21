@@ -609,6 +609,7 @@ export class CityTraffic{
     car.s=20
     car.speed=5
     initialize(car)
+    car.dents=car.nextBurst=undefined
     place(car,1)
     car.yawRate=0
     car.loose=car.braking=false

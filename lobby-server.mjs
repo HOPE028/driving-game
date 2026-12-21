@@ -44,7 +44,7 @@ export const allowed = new Set([
     'layout','camera-controls','main','motion','multiplayer','optics','physics','race-link','race-relay','race-menu','race','rival-motion','standings','routes','tracks','track-menu','landmarks',
     'scenery','scenery-culling','session','showroom','supplied-car','supplied-s13','supplied-sti','supplied-raptor','supplied-f1','formula-physics','formula-wheel','raptor-wheels','raptor-mesh','raptor-cabin','driver-cabin','supplied-wheels','surface-audio','surface-detail','suspension','tire-plume',
     'ai-drivers','ai-race','ai-view','rival-detail','cameras','eifel-scenery','eifel','garage-stats',
-    'city-layout','city-traffic','city-tour','city-world','city-vehicles','city-fleet-detail','vehicle-shell','city-scenery','city-art','city-roads','city-hud',
+    'city-layout','city-traffic','city-tour','city-world','city-vehicles','city-fleet-detail','city-panels','paint-wear','vehicle-shell','city-scenery','city-art','city-roads','city-hud',
     'gotham-layout','gotham-buildings','gotham-expressway','gotham-art','gotham-scenery','gotham-streets',
     'gotham-architecture','gotham-bay','gotham-bay-art','gotham-river','gotham-river-art','gotham-signs','gotham-chart','gotham-parks','gotham-harbor','gotham-lamps','gotham-pylons','gotham-highway','gotham-light','gotham-rail','city-deck',
     'city-starts','city-menu','city-optics','city-daylight','city-routes','city-route-art','city-country','city-port','city-wheels','impact-physics','city-props','fixture-motion','pole-physics','city-debris',

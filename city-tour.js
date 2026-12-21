@@ -4,6 +4,31 @@ import {noteImpact} from './city-rejoin.js'
 import {applyContactDamage} from './vehicle-contact.js'
 import {collide,hull,settle,speedAfterImpact,syncGround,vehicleHit} from './impact-physics.js'
 
+// Traffic exteriors face -Z. Convert the actual contact and the change
+// in velocity into that car's frame, including friction from a sideswipe.
+// Store two separate dents per vehicle. A graze along the same panel
+// neither stacks dozens of points nor makes a deeper fold spring back.
+function dentTraffic(car,hit,vx,vz){
+  const u=car.vx-vx,v=car.vz-vz,speed=Math.hypot(u,v)
+  if(!(speed>1.75))return
+  const energy=Math.min(1,(speed-1.75)/21)
+  const c=Math.cos(car.yaw),s=Math.sin(car.yaw)
+  const dx=hit.x-car.x,dz=hit.z-car.z
+  const limit=(n,size)=>Math.min(.5*size,Math.max(-.5*size,n))
+  const x=limit(dx*c-dz*s,car.spec.width),z=limit(dx*s+dz*c,car.spec.length)
+  const nx=(u*c-v*s)/speed,nz=(v*c+u*s)/speed
+  if(!Number.isFinite(x+z)||x*nx+z*nz>=0)return
+  const blows=car.dents??[]
+  const near=blows.find(p=>(p.x-x)**2+(p.z-z)**2<.69)
+  if(near?near.energy>=energy:blows.length===2&&blows[1].energy>=energy)return
+  const next=near?blows.filter(p=>p!==near):blows.slice(0,1)
+  const point={x,z,nx:nx*energy,nz:nz*energy,energy}
+  if(next.length&&next[0].energy>energy)next.push(point)
+  else next.unshift(point)
+  car.dents=next
+  return speed
+}
+
 // Once dislodged, a traffic car travels independently of its lane. Keep
 // its braking and lateral tire drag on the ground until it comes to rest.
 function coast(car,dt,wet){
@@ -39,6 +64,19 @@ export class CityTour {
     this.guide?.reset()
     this.cruise.release()
   }
+  clearDents(){
+    for(const car of this.traffic.cars)car.dents=car.nextBurst=undefined
+  }
+  trafficImpact(trial,car,hit,vx,vz){
+    const {time}=this.traffic
+    noteImpact(car,hit,time)
+    if(!trial.damageEnabled)return
+    const speed=dentTraffic(car,hit,vx,vz)
+    if(!(speed>5)||time<(car.nextBurst??0))return
+    car.nextBurst=time+.22
+    this.props?.debris?.burst?.('car',hit.x,car.bottomY+.49,hit.z,(car.vx-vx)/speed,
+      (car.vz-vz)/speed,speed,false,null,trial.track.trafficLevel?.(car)??0)
+  }
   obstacles(car,trial){
     for(let i=0;i<4;i++){
       const shape=hull(car)
@@ -46,7 +84,7 @@ export class CityTour {
       if(!hit)break
       const {vx,vz}=car
       const result=collide(car,null,hit,this.props)
-      if(car!==trial.car)noteImpact(car,result,this.traffic.time)
+      if(car!==trial.car)this.trafficImpact(trial,car,result,vx,vz)
       if(car!==trial.car)continue
       if(result.closing>1)this.cruise.cancel()
       const s=Math.sin(car.yaw),c=Math.cos(car.yaw)
@@ -76,9 +114,10 @@ export class CityTour {
       if(!hit)continue
       traffic.dislodge(other)
       const {vx,vz}=car
+      const ox=other.vx,oz=other.vz
       const impact=collide(car,other,hit)
       if(impact.closing>1)this.cruise.cancel()
-      noteImpact(other,impact,traffic.time)
+      this.trafficImpact(trial,other,impact,ox,oz)
       if(traffic.time<(this.cooldown.get(other)??0))continue
       if(applyContactDamage(trial,impact,vx,vz))this.cooldown.set(other,traffic.time+.35)
     }
@@ -90,9 +129,10 @@ export class CityTour {
         const hit=vehicleHit(a,b)
         if(!hit)continue
         traffic.dislodge(b)
+        const ax=a.vx,az=a.vz,bx=b.vx,bz=b.vz
         const impact=collide(a,b,hit)
-        noteImpact(a,impact,traffic.time)
-        noteImpact(b,impact,traffic.time)
+        this.trafficImpact(trial,a,impact,ax,az)
+        this.trafficImpact(trial,b,impact,bx,bz)
       }
       this.obstacles(a,trial)
       settle(a,track.locate(a.x,a.z,track.trafficLevel?.(a)),dt)

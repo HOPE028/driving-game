@@ -29,7 +29,7 @@ export function cityDebris(root,max,ground){
   const contacts=fallenShadows(root,ground)
   const color=new Color()
   let cursor=0,seq=0
-  function burst(kind,x,y,z,dx,dz,speed,landed=false,wood){
+  function burst(kind,x,y,z,dx,dz,speed,landed=false,wood,level){
     if(speed<.55)return
     if(landed)emitter.onLand?.(kind,x,y,z,speed)
     const random=randomSequence((x*779+z*113+speed*17+seq++*911)|0)
@@ -41,7 +41,7 @@ export function cityDebris(root,max,ground){
       const f=fragments[cursor]??={}
       cursor=(cursor+1)%capacity
       const leaf=tree||pot&&random()<.38
-      const spark=!leaf&&!pot&&speed>5&&(electric||kind==='rail')&&random()<.5
+      const spark=!leaf&&!pot&&speed>5&&(electric||kind==='rail'||kind==='car')&&random()<.5
       const size=leaf?.029+.041*random():spark?.012+.014*random():.024+.075*random()
       const r=random()-.5,a=random()*Math.PI*2
       const e=Math.min(9,speed*.52)*(.18+random()*.66)
@@ -51,7 +51,7 @@ export function cityDebris(root,max,ground){
       color.setHex(tint).multiplyScalar(spark?2.4:.74+random()*.57)
       const crown=wood&&!landed?wood.crowns[i%wood.crowns.length]:null
       const origin=crown?crown.y+r*crown.r:y+(tree&&!landed?1.6+random()*2:0)
-      Object.assign(f,{x:x-dz*r*.44+(crown?.x??0),y:origin,z:z+dx*r*.44+(crown?.z??0),
+      Object.assign(f,{level,x:x-dz*r*.44+(crown?.x??0),y:origin,z:z+dx*r*.44+(crown?.z??0),
         vx:dx*push+Math.cos(a)*spray,vy:.8+random()*(landed?1.9:4.3),vz:dz*push+Math.sin(a)*spray,
         life:(spark?.17:leaf?3.4:2.8)*(1+random()*.75),spark,leaf,size,vein:!!wood,shard:kind==='wood',
         pitch:random()*6,yaw:a,spin:r*26,r:color.r,g:color.g,b:color.b})
@@ -71,8 +71,10 @@ export function cityDebris(root,max,ground){
       f.y+=f.vy*dt
       f.yaw+=f.spin*dt*.36
       f.pitch+=f.spin*dt
-      if(f.y<.3){
-        const floor=ground(f.x,f.z)+.012
+      // A car can shed fragments on an upper deck. Disambiguate the
+      // road beneath, including on a grade, at the point of impact.
+      if(f.level!=null||f.y<.3){
+        const floor=ground(f.x,f.z,f.level)+.012
         if(f.y<floor){
           f.y=floor
           f.vy=f.vy<-.72?-f.vy*(f.leaf?.13:.32):0

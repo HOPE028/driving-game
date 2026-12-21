@@ -68,6 +68,15 @@ for(const id of trafficModels){
       near(mat.elements[13],3.003+2*spec.cgHeight)
       const shader={...ShaderLib.physical,uniforms:{}}
       material.onBeforeCompile(shader)
+      if(geometry.attributes.dentA){
+        const {x,y,z,w}=shader.uniforms.shellSpace.value
+        const matrix=new Matrix4().makeScale(w,w,w).setPosition(x,y,z)
+        source.matrixWorld.elements.forEach((v,i)=>near(matrix.elements[i],v))
+        near(shader.uniforms.shellSize.value.z,spec.height)
+        assert.ok(shader.vertexShader.includes('foldImpact'))
+        assert.equal(shader.fragmentShader.includes('float wearNoise('),material.name==='Paint')
+        if(wheelHub)assert.ok(shader.vertexShader.includes('wheelHub.w==0.'))
+      }else assert.ok(wheelHub,'Only separate wheels can omit bodywork')
       if(material.name==='Headlight'||id==='countach'&&material.name==='Source5')front=()=>material.emissiveIntensity
       if(shader.uniforms.lampLevel)front=()=>shader.uniforms.lampLevel.value
       if(shader.uniforms.runningLights)running=shader.uniforms.runningLights
@@ -104,8 +113,17 @@ for(const id of trafficModels){
     assert.equal(rolling.size,4)
     assert.deepEqual(calipers,rolling)
     const low=front(),glow=root.getObjectByName('Lamp glow')
+    const paint=root.children.find(m=>m.material.name==='Paint').geometry.attributes
+    assert.equal(paint.dentA.version,0)
+    flipped.dents=[{x:.2,z:2,nx:0,nz:-.85},{x:.83,z:-.1,nx:-.23,nz:0}]
     prepare(camera,traffic,.5,'quality',false,false,true)
     const reflected=mirror.children[0]
+    for(const a of [paint,reflected.geometry.attributes]){
+      near(a.dentA.getW(1),-.85)
+      near(a.dentA.getW(0),0)
+      near(a.dentB.getZ(1),-.23)
+    }
+    const version=paint.dentA.version
     assert.equal(reflected.count,2)
     assert.ok(reflected.material.isMeshBasicMaterial)
     const unlit={...ShaderLib.basic,uniforms:{}}
@@ -137,11 +155,17 @@ for(const id of trafficModels){
     assert.equal(running.value,0)
     near(pose.getX(0),0);near(pose.getY(0),-1)
     near(pose.getZ(0),Math.cos(.2));near(pose.getW(0),Math.sin(.2))
+    assert.equal(paint.dentA.version,version)
     // A different camera pass can cull the first car. Slot 0 must now
     // match the second car's stopped wheels, including its steering.
     moving.x=moving.prevX=1000
     prepare(camera,traffic,.5,'quality',false)
     assert.equal(root.children[0].count,1)
+    near(paint.dentA.getW(0),-.85)
+    // A shorter render pass must not drop the original pending row
+    // before the GPU has uploaded it.
+    assert.deepEqual(paint.dentA.updateRanges,[{start:0,count:8}])
+    assert.deepEqual(paint.dentB.updateRanges,[{start:0,count:8}])
     assert.deepEqual([...pose.array.slice(0,4)],[1,0,1,0])
     // Turning indicators and brake lights belong to the supplied lenses.
     // A distant car should use one combined exterior plus its shadow.
@@ -155,6 +179,7 @@ for(const id of trafficModels){
     flipped.z=flipped.prevZ=-135
     prepare(camera,traffic,.5,'quality',false)
     const distant=root.children.find(m=>m.name.includes('distant'))
+    near(distant.geometry.attributes.dentA.getW(0),-.85)
     assert.equal(distant.count,1)
     assert.equal(root.children.filter(m=>m.visible).length,2)
     const {wheelPose,wheelHub,lightState,finish}=distant.geometry.attributes
@@ -180,7 +205,10 @@ for(const id of trafficModels){
     assert.match(shader.vertexShader,/lensColor\(position.x\)/)
     traffic.time=.32
     flipped.loose=true
+    flipped.dents=undefined
     prepare(camera,traffic,.5,'quality',false)
+    near(distant.geometry.attributes.dentA.getW(0),0)
+    near(distant.geometry.attributes.dentB.getZ(0),0)
     assert.deepEqual([...lightState.array.slice(0,3)],[0,0,1])
     traffic.time=.76
     prepare(camera,traffic,.5,'quality',false,true)

@@ -228,6 +228,7 @@ export class TimeTrial {
     if(!enabled){
       this.car.damage=0
       this.car.parts=null
+      this.track.tour?.clearDents?.()
     }
   }
   setCrashSimulator(enabled){
