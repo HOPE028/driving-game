@@ -85,6 +85,9 @@ function network(layout,coastal){
   for(const lane of [...lanes,...districts]){
     if(lane.pack)continue
     const {dx,dz,end,offset}=lane
+    // Straight sections use the same yaw as place(), including signed zero.
+    lane.forwardX=-Math.sin(lane.yaw+0)
+    lane.forwardZ=-Math.cos(lane.yaw+0)
     lane.adjacent=lanes.find(l=>l.end===end&&l.dx===dx&&l.dz===dz&&l!==lane)
     for(const exit of end.exits){
       if(exit.offset!==offset||exit.sx*dx+exit.sz*dz<0)continue
@@ -163,8 +166,13 @@ function place(car,dt){
   if(Math.abs(car.yaw-car.prevYaw)>Math.PI)
     car.prevYaw+=Math.round((car.yaw-car.prevYaw)/(2*Math.PI))*2*Math.PI
   car.yawRate=(car.yaw-car.prevYaw)/dt
-  car.vx=-Math.sin(car.yaw)*speed
-  car.vz=-Math.cos(car.yaw)*speed
+  if(Object.is(angle,0)&&!lane.deck){
+    car.vx=lane.forwardX*speed
+    car.vz=lane.forwardZ*speed
+  }else{
+    car.vx=-Math.sin(car.yaw)*speed
+    car.vz=-Math.cos(car.yaw)*speed
+  }
   const target=car.change?Math.atan(car.spec.wheelbase*car.yawRate/Math.max(1,speed)):
     angle?Math.min(car.spec.steeringLock,Math.atan(car.spec.wheelbase/path.radius))*path.turn:0
   const steer=car.steering??0

@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {CARS} from '../cars.js'
 import {city} from '../city-layout.js'
+import {gotham} from '../gotham-layout.js'
 import {CityTraffic,green,signalised} from '../city-traffic.js'
 import {contactOverlap} from '../vehicle-contact.js'
 import {stepSize} from '../session.js'
@@ -20,6 +21,28 @@ test('T and four-way junctions alternate with clearance time, corners flow freel
       phases.add(x?'x':z?'z':'clear')
     }
     if(exits>=3)assert.deepEqual(phases,new Set(['x','z','clear']))
+  }
+})
+
+test('street traffic follows the displayed heading through turns and changes of grade',()=>{
+  for(const layout of [city,gotham]){
+    const traffic=new CityTraffic(fleet,true,'normal',layout.spawn,layout)
+    let straight=false,turn=false,bridge=false
+    for(let i=0;i<480;i++){
+      traffic.step(i%2?stepSize:1/30)
+      for(const car of traffic.cars){
+        // The roundabout routes track angular velocity across whole turns.
+        if(car.lane.pack)continue
+        assert.equal(car.vx,-Math.sin(car.yaw)*car.speed)
+        assert.equal(car.vz,-Math.cos(car.yaw)*car.speed)
+        if(car.lane.deck)bridge=true
+        else if(car.yawRate)turn=true
+        else straight=true
+      }
+      if(straight&&turn&&(!layout.highway||bridge))break
+    }
+    assert.ok(straight&&turn,layout.id)
+    assert.equal(bridge,!!layout.highway)
   }
 })
 

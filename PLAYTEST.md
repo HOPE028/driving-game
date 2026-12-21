@@ -100,6 +100,21 @@ I replayed the large tiled batches on each Max layout below in Node 24, rotating
 | Monza | 31.7 ms | 18.9 ms |
 | Hikari City | 26.0 ms | 17.9 ms |
 
+### Traffic in Hikari City and Gotham
+
+Straight city lanes keep their direction. At 120 Hz the game can reuse the sine and cosine of the lane heading for every car on a straight. Turning, sideways movement during a lane change and travel on the curved expressways still use the car's current heading. [Traffic tests](tests/city-traffic.test.js) check both velocity components against that heading.
+
+I compared this change with two copies of the traffic code from `c29483a` in three isolated Chrome pages. Each page simulated the same fleet and player path for 1,200 warm-up ticks and then 28 blocks of 144 ticks, rotating the execution order. I compared positions, velocities, steering, signals, wheel angles, pitch, roll and traffic links after every block. All 105,000 vehicle snapshots matched.
+
+| Layout | Traffic | Cars | Original copies, µs/tick | Reused heading, µs/tick | Tick time saved |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Hikari | Normal | 982 | 465 / 462 | 415 | 9.7% |
+| Hikari | Rush hour | 1,683 | 804 / 810 | 719 | 10.1% |
+| Gotham | Normal | 413 | 198 / 197 | 186 | 6.1% |
+| Gotham | Rush hour | 672 | 324 / 323 | 306 | 5.3% |
+
+Times are medians after the first rotation. Percentages are median savings against the mean of the two original timings in each block. The measurement covers the traffic simulation alone. Use the [city drives](README.md) for frame times with rendering and collisions enabled.
+
 ### Loading the original garage and multiplayer models
 
 I compared the existing loader at `643e662` with the same files served in sections. Installed Chrome used a fresh cache, a loopback server and simulated 40 Mbit/s downloads with 40 ms latency. Times run from the first model request through assembly, before the first draw. The garage numbers are medians of two runs per version in opposite orders. The opponent rows cover one load per version, with both cars requested together.

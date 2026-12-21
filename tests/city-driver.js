@@ -92,19 +92,21 @@ export function cityDriver(track,nextLight,route={}){
     for(const c of traffic.cars){
       const along=dx*(c.x-x)+dz*(c.z-z)
       const side=dx*(c.z-z)-dz*(c.x-x)
-      if(along<=0||along>56)continue
-      // Give an oncoming car already turning across us the whole junction.
-      // Stopping nose to nose can leave both drivers waiting on green.
-      if(c.crossing&&c.path?.turn*c.lane?.offset<0&&
-         c.lane.dx*dx+c.lane.dz*dz<-.9&&Math.abs(side)<5){
+      if(along<=0||along>84)continue
+      // Allow space to brake before an oncoming car enters its turn.
+      // Waiting until it crosses can leave us nose to nose on green.
+      if(Math.abs(side)<5&&c.path?.turn*c.lane?.offset<0&&
+         c.lane.dx*dx+c.lane.dz*dz<-.9&&
+         (c.crossing||c.speed>1&&c.lane.length-c.s<2*c.speed)){
         const node=c.lane.end.node
         const junction=dx*(node.x-x)+dz*(node.z-z)
-        if(junction>2){
+        if(junction>stopLine){
           const room=junction-stopLine-1-car.spec.length/2
           limit=Math.min(limit,Math.sqrt(Math.max(0,room)*6))
           continue
         }
       }
+      if(along>56)continue
       const roll=dx*c.vx+dz*c.vz
       if(Math.abs(side)>2.48||roll<-3.5){
         // Oncoming traffic turning across this lane can still have green.
