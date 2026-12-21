@@ -92,7 +92,20 @@ export const gothamLandmarks=[
 ]
 export const districtsFor=id=>gothamDistricts.some(d=>d.id===id)?gothamDistricts:districts
 export const layoutForDistrict=id=>districtFor(id).layout??city
-export const boundsFor=layout=>layout===gotham?[-2230,-1825,4980,4027]:chartBox
+// A live drive can wrap a layout with its own spawn and tour. Fit every
+// road, including detached bridge ends, in the same frame as the picker.
+export function boundsFor(layout){
+  if(layout.id!=='gotham')return chartBox
+  let l=-2230,t=-1825,r=2750,b=2202
+  function include({x,z}){
+    l=Math.min(l,x-180);r=Math.max(r,x+180)
+    t=Math.min(t,z-205);b=Math.max(b,z+205)
+  }
+  for(const route of layout.routes)for(const p of route)include(p)
+  for(const road of layout.roads){include(road.a);include(road.b)}
+  const aspect=4980/4027,w=Math.max(r-l,(b-t)*aspect),h=w/aspect
+  return [(l+r-w)/2,(t+b-h)/2,w,h]
+}
 
 export const trafficChoices=[['empty','Off'],['quiet','Light'],['normal','Normal'],['rush','Rush hour']]
 export const districtFor=id=>districtsFor(id).find(d=>d.id===id)??districts[0]

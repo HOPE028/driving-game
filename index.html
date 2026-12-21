@@ -60,7 +60,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
 <link rel="stylesheet" href="drift.css?v=wheel1">
 <link rel="stylesheet" href="carplay.css?v=wheel1">
 <link rel="stylesheet" href="records.css?v=accounts2">
-<link rel="stylesheet" href="city.css?v=clearview1">
+<link rel="stylesheet" href="city.css?v=atlas2">
 <link rel="stylesheet" href="crash.css?v=raceparts1">
 <script type="importmap">
 {"imports":{
@@ -68,8 +68,8 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./gotham-bay-art.js":"./gotham-bay-art.js?v=river1",
   "./gotham-river.js":"./gotham-river.js?v=river1",
   "./gotham-river-art.js":"./gotham-river-art.js?v=river1",
-  "./gotham-bay.js":"./gotham-bay.js?v=abutment1",
-  "./gotham-chart.js":"./gotham-chart.js?v=river1",
+  "./gotham-bay.js":"./gotham-bay.js?v=atlas2",
+  "./gotham-chart.js":"./gotham-chart.js?v=atlas2",
   "./gotham-harbor.js":"./gotham-harbor.js?v=river1",
   "./gotham-lamps.js":"./gotham-lamps.js?v=mast2",
   "./gotham-parks.js":"./gotham-parks.js?v=river1",
@@ -107,8 +107,8 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./city-routes.js":"./city-routes.js?v=abutment1",
   "./city-port.js":"./city-port.js?v=baylight1",
   "./city-country.js":"./city-country.js?v=baylight1",
-  "./city-menu.js":"./city-menu.js?v=river1",
-  "./city-starts.js":"./city-starts.js?v=river1",
+  "./city-menu.js":"./city-menu.js?v=atlas2",
+  "./city-starts.js":"./city-starts.js?v=atlas2",
   "./city-optics.js":"./city-optics.js?v=storm1",
   "./city-daylight.js":"./city-daylight.js?v=lantern1",
   "./city-guide.js":"./city-guide.js?v=river1",
@@ -142,9 +142,9 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./city-scenery.js":"./city-scenery.js?v=summit1",
   "./city-art.js":"./city-art.js?v=summit1",
   "./city-roads.js":"./city-roads.js?v=mast2",
-  "./city-signals.js":"./city-signals.js?v=pace1",
+  "./city-signals.js":"./city-signals.js?v=atlas2",
   "./city-cruise.js":"./city-cruise.js?v=pace1",
-  "./city-hud.js":"./city-hud.js?v=pace1",
+  "./city-hud.js":"./city-hud.js?v=atlas2",
   "./reflections.js":"./reflections.js?v=driver1",
   "./phone-menu.js":"./phone-menu.js?v=crashrace1",
   "./finishes.js":"./finishes.js?v=pits1",
@@ -594,9 +594,9 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   <div id="notice" role="status"></div>
   <div id="status"></div>
   <div id="mapbox">
-    <button id="cityMapButton" type="button" aria-label="City map" title="City map" aria-expanded="false" aria-controls="cityOverview">
+    <button id="cityMapButton" type="button" aria-label="City map" title="Open full city map" aria-expanded="false" aria-controls="cityOverview">
       <canvas id="cityMap" width="420" height="300" aria-label="Hikari City streets and nearby traffic"></canvas>
-      <svg aria-hidden="true"><use href="#full"/></svg>
+      <span><svg aria-hidden="true"><use href="#full"/></svg>Full map</span>
     </button>
     <svg class="map" role="img" aria-label="Circuit map">
       <path class="mapEdge" vector-effect="non-scaling-stroke" stroke="#091220" stroke-width="8"/>
@@ -613,12 +613,17 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   <section id="cityOverview" aria-label="City map" hidden>
     <div class="cityMapHeading">
       <strong>Hikari City</strong><span>North up</span>
+      <div class="cityZoom" role="group" aria-label="Map view">
+        <button id="cityZoomOut" type="button" aria-label="Zoom out">−</button>
+        <button id="cityFit" type="button" title="Show the entire road network">Full map</button>
+        <button id="cityZoomIn" type="button" aria-label="Zoom in">+</button>
+      </div>
       <button id="cityMapClose" type="button" aria-label="Close city map" title="Close city map (Esc)"><svg aria-hidden="true"><use href="#close"/></svg></button>
     </div>
     <svg id="cityChart" viewBox="-1830 -1620 3660 2960" role="img" aria-label="Hikari City, mountains and coastal roads. The red arrow shows your position and heading.">
       <g id="cityCoast" aria-hidden="true"></g>
       <path id="cityGrid" stroke="#91abc6" stroke-width="13"/>
-      <g id="cityRoutes" stroke-width="24"></g>
+      <g id="cityRoutes" fill="none" stroke-width="24"></g>
       <g stroke="#102a38" stroke-width="40">
         <path id="cityFuture" fill="none" stroke-linejoin="round"/>
       </g>
@@ -628,12 +633,13 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
         <path id="cityTrail" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
       </g>
       <use href="#cityTrail" stroke="#c0ff65" stroke-width="24"/>
+      <g id="cityExits" text-anchor="middle" pointer-events="none"></g>
       <g id="cityLabels" text-anchor="middle" stroke="#0b192b" stroke-width="24" paint-order="stroke"></g>
       <g id="cityPin" visibility="hidden">
         <circle r="50" fill="#c0ff65" stroke="#0b192b" stroke-width="16"/>
         <circle r="18" fill="#0b192b"/>
       </g>
-      <path id="cityCursor" d="M0 -69L50 50L0 32L-50 50Z" fill="#ff3344" stroke="white" stroke-width="14"/>
+      <g id="cityCursor"><path d="M0 -69L50 50L0 32L-50 50Z" fill="#ff3344" stroke="white" stroke-width="14"/></g>
     </svg>
     <div class="cityWaypoint">
       <select id="cityDestination" aria-label="Choose a destination or scenic drive"></select>
@@ -873,7 +879,8 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
           </g>
           <g id="gothamLand"></g>
           <path id="atlasGrid" stroke="#7190a7" stroke-width="12"/>
-          <path id="atlasRoads" stroke="#86bab8" stroke-width="21"/>
+          <path id="atlasRoads" fill="none" stroke="#86bab8" stroke-width="21"/>
+          <g id="atlasHighways" fill="none"></g>
           <path id="atlasActive" stroke="#78fbff" stroke-width="31"/>
           <g id="atlasNorth">
           <path d="M1620 -1510l-47 146 47-30 47 30z" fill="#fcfdff" stroke="none"/>

@@ -325,18 +325,22 @@ export function harbour(rows,highway,quays){
   artery.opening=(p,q,side)=>side>0&&artery.quay((p.s+q.s)/2)
   const divided=(line,p)=>line===artery.line?p.s>80&&p.s<artery.length-80:
     line===sprang.line&&p.s>65&&p.s<sprang.length-130
-  for(const deck of [highway,...roads])deck.describe=r=>{
-    if(deck===artery){
-      r.name=artery.nameAt(r.s)
-    }
-    if(deck.access?.exit)r.yieldAt=deck.length-1.6
-    if(deck===sprang&&r.s<505)r.name='Kane Street'
-    r.divided=deck===highway?r.s>80&&r.s<deck.length-80:divided(deck.line,r)
-    if(deck===artery&&r.lateral>13.54&&artery.quay(r.s)){
-      r.height=.115
-      r.surface='kerb'
-      r.grip=.84
-      r.water=r.lateral>14.32
+  for(const deck of [highway,...roads]){
+    if(deck.access?.exit)deck.yieldNode=deck.sample(deck.length-1.6)
+    deck.describe=r=>{
+      if(deck===artery)r.name=artery.nameAt(r.s)
+      if(deck.yieldNode){
+        r.yieldAt=deck.length-1.6
+        r.yieldNode=deck.yieldNode
+      }
+      if(deck===sprang&&r.s<505)r.name='Kane Street'
+      r.divided=deck===highway?r.s>80&&r.s<deck.length-80:divided(deck.line,r)
+      if(deck===artery&&r.lateral>13.54&&artery.quay(r.s)){
+        r.height=.115
+        r.surface='kerb'
+        r.grip=.84
+        r.water=r.lateral>14.32
+      }
     }
   }
   let barriers

@@ -43,10 +43,14 @@
 }
 #cityMap{display:block;width:100%;height:auto;border-radius:inherit}
 #cityMapButton:hover,#cityMapButton[aria-expanded=true]{border-color:#69f2ff}
-#cityMapButton svg{
-  position:absolute;top:5px;left:5px;width:22px;height:22px;background:#0a1324de;
-  border-radius:5px;padding:4px;pointer-events:none
+#cityMapButton span{
+  display:flex;align-items:center;gap:4px;position:absolute;top:4px;left:4px;
+  padding:4px 6px;border-radius:5px;background:#0a1429de;pointer-events:none;
+  font:600 10px system-ui;color:#fff
 }
+#cityMapButton svg{width:12px;height:12px}
+#cityChart:not([data-exits]) #cityExits{display:none}
+#cityExits{font:bold 28px system-ui}
 #cityOverview{
   position:absolute;inset:0;margin:auto;z-index:2;pointer-events:auto;
   width:min(94vw,calc(119dvh - 150px),710px);height:fit-content;background:#0b192bf5;
@@ -57,13 +61,23 @@
 }
 .cityMapHeading strong{font-size:17px;font-style:italic}
 .cityMapHeading span{font-size:11px;font-weight:650;letter-spacing:.12em;text-transform:uppercase;color:#aabcce}
-#cityMapClose{width:42px;height:42px;margin-left:auto;border-radius:8px;outline-offset:-3px}
+.cityZoom{margin-left:auto;display:flex;gap:2px}
+.cityZoom button,#cityMapClose{height:40px;min-width:40px;border-radius:7px;outline-offset:-3px}
+.cityZoom button{background:#213448;font-size:19px;font-weight:600}
+.cityZoom button:disabled{opacity:.42;cursor:default}
+.cityZoom button:enabled:hover{background:#36536d}
+#cityFit{font-size:13px;white-space:nowrap}
+#cityChart[data-zoomed]{cursor:grab}
+#cityChart[data-zoomed]:active{cursor:grabbing}
 #cityChart:not([data-city=gotham]) #cityCoast{display:none}
 #cityChart[data-city=gotham]{background:radial-gradient(ellipse at 42% 43%,#173448,#091d30)}
-#cityChart[data-city=gotham] #cityLabels{font-size:87px;font-weight:650}
-#cityOverview:has([data-city=gotham]){width:min(94vw,calc(119dvh - 148px),860px);overflow:hidden}
-#cityChart{display:block;width:100%;height:auto;cursor:crosshair;touch-action:manipulation}
-#cityLabels{font-size:76px;font-weight:650}
+#cityChart[data-city=gotham] #cityLabels{font-size:calc(78px / var(--map-scale,1))}
+#cityOverview:has([data-city=gotham]){width:min(96vw,calc(123dvh - 151px),1120px)}
+#cityChart{display:block;width:100%;height:auto;cursor:crosshair;touch-action:none;overflow:hidden}
+#cityLabels{font-size:calc(76px / var(--map-scale,1));stroke-width:calc(19px / var(--map-scale,1));font-weight:650}
+#cityChart[data-zoomed] :is(#cityCursor path,#cityPin circle,#cityStops circle){
+  transform-box:fill-box;transform-origin:center;scale:calc(1 / var(--map-scale,1))
+}
 #cityLabels text{cursor:pointer}
 #cityLabels text:hover{fill:#c0ff65}
 #cityPin,#cityCursor,#cityStops{pointer-events:none}
@@ -86,10 +100,15 @@
 #cityCue strong{font-size:15px;display:block}
 #cityStreet{display:block;font-size:12px;color:#d6e3ed;margin-top:2px;font-weight:550}
 #cityStage{display:block;color:#a6f5e8;font-size:11px;margin-top:3px;font-weight:650}
-@media(max-height:510px),(max-width:500px){
+@media(max-height:520px),(max-width:500px){
+  .cityMapHeading{gap:4px;padding-left:8px}
+  .cityMapHeading strong{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .cityMapHeading span,#cityRemaining{display:none}
+  .cityZoom button,#cityMapClose{min-width:32px;height:35px;min-height:35px;padding:4px 6px}
+  #cityFit{font-size:12px}
   .cityWaypoint{gap:6px;padding:4px 7px;font-size:11px}
   #cityDestination{font-size:12px;padding:3px 5px}
-  #cityOverview{width:min(96vw,calc(119dvh - 120px))}
+  #cityOverview,#cityOverview:has([data-city=gotham]){width:min(96vw,calc(123dvh - 120px))}
   #cityClear{padding:0 5px}
   #cityCue{padding:5px;gap:4px}
   #cityDirection{font-size:18px}
@@ -97,8 +116,8 @@
   #cityStreet{font-size:11px}
   #cityStage{font-size:10px}
 }
-@media(max-height:360px){
-  .cityMapHeading span,#cityRemaining{display:none}
+@media(max-height:310px),(max-width:315px){
+  .cityMapHeading strong{display:none}
 }
 @media(max-width:2400px){
   #city{gap:7px;padding-inline:12px}
@@ -240,7 +259,7 @@
 }
 #cityPanel:has([data-city=gotham][aria-pressed=true]) .cityPlan{background:#0d2233}
 #cityPanel:has([data-city=gotham][aria-pressed=true]) .cityPlan header{background:linear-gradient(#182b3a,#0d2233)}
-#cityAtlas[data-city=gotham] #atlasRoads{stroke:#9ad0db;stroke-width:19}
+#cityAtlas[data-city=gotham] #atlasHighways{opacity:.93}
 #cityAtlas[data-city=gotham] #atlasGrid{stroke:#8ca8bc}
 .cityKey{display:none}
 #cityAtlas[data-city=gotham]+.cityKey{
@@ -256,7 +275,7 @@
 @media(max-width:850px),(max-height:669px){
   #cityAtlas[data-city=gotham]+.cityKey{display:none}
 }
-#cityAtlas[data-city=gotham] #atlasActive{stroke:#ffcc81;filter:drop-shadow(0 0 18px #ffb851)}
+#cityAtlas[data-city=gotham] #atlasActive{stroke:#fff4cd;filter:drop-shadow(0 0 18px #ffb851)}
 #cityTime:disabled input:not(:checked)+span{opacity:.42}
 @media(max-width:770px),(max-height:525px){
   #cityChoice{margin-right:30px}

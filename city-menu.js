@@ -1,5 +1,5 @@
 import {city,oldTown} from './city-layout.js'
-import {baseMap} from './gotham-chart.js'
+import {baseMap,highways} from './gotham-chart.js'
 import {districtsFor,districtFor,layoutForDistrict,trafficChoices,citySetup,boundsFor,scenicPath,streetPath} from './city-starts.js'
 
 const el=id=>document.getElementById(id)
@@ -52,7 +52,8 @@ export function setupCityMenu(start){
     if(layout.bay)baseMap(el('gothamLand'),layout)
     chart.setAttribute('viewBox',boundsFor(layout).join(' '))
     el('atlasGrid').setAttribute('d',streetPath(layout))
-    el('atlasRoads').setAttribute('d',scenicPath(layout.routes))
+    el('atlasRoads').setAttribute('d',layout.bay?'':scenicPath(layout.routes))
+    highways(el('atlasHighways'),layout)
     const [left,top,width,height]=boundsFor(layout)
     markers=list.map(({id,name,spawn},i)=>{
       const number=String(i+1).padStart(2,'0')

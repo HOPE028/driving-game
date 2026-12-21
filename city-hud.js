@@ -1,6 +1,5 @@
 import {city,oldTown} from './city-layout.js'
-import {baseMap,roadMap} from './gotham-chart.js'
-import {inEastTunnel} from './gotham-expressway.js'
+import {baseMap,highways,roadMap} from './gotham-chart.js'
 import {routeSurface} from './city-routes.js'
 import {scenicPath,streetPath,boundsFor} from './city-starts.js'
 import {navigationPath,tourCourse} from './tracks.js'
@@ -13,7 +12,6 @@ export {nextLight,yieldAhead}
 function drawOverview(city){
   const routes=document.getElementById('cityRoutes'),labels=document.getElementById('cityLabels')
   if(routes.dataset.city===city.id)return
-  routes.dataset.city=city.id
   routes.replaceChildren()
   labels.replaceChildren()
   const chart=document.getElementById('cityChart')
@@ -24,24 +22,36 @@ function drawOverview(city){
   chart.dataset.city=city.id
   if(city.bay){
     baseMap(document.getElementById('cityCoast'),city)
-    // Draw the whole network, including ramps with no separate label.
-    for(const [lines,width,ink] of [[city.routes,38,'#081e2e'],[city.routes,19,'#88c3cd']]){
-      const path=document.createElementNS(routes.namespaceURI,'path')
-      path.setAttribute('d',scenicPath(lines))
-      path.setAttribute('stroke-width',width)
-      path.setAttribute('stroke',ink)
-      routes.append(path)
+    highways(routes,city)
+    const exits=document.getElementById('cityExits')
+    exits.replaceChildren()
+    for(const ramp of city.bay.ramps){
+      const {number,end}=ramp.from
+      if(!number)continue
+      const group=document.createElementNS(routes.namespaceURI,'g')
+      group.setAttribute('transform','translate('+(end.x+end.nx*48)+' '+(end.z+end.nz*48)+')')
+      const plate=document.createElementNS(routes.namespaceURI,'rect')
+      for(const [key,value] of Object.entries({x:-31,y:-21,width:62,height:42,rx:8,fill:'#17655a',stroke:'#b8fff0','stroke-width':3})){
+        plate.setAttribute(key,value)
+      }
+      const text=document.createElementNS(routes.namespaceURI,'text')
+      text.setAttribute('fill','white')
+      text.setAttribute('stroke','none')
+      text.setAttribute('y',10)
+      text.textContent=number
+      group.append(plate,text)
+      exits.append(group)
     }
   }
   const anchors=city.night?{
-    'Gotham Expressway':[2036,-1130,'#ffcf72'],'Narrows Bridge':[985,-1551,'#9eeaff'],
-    'River Drive':[780,474,'#80ede0'],'East End':[1300,-843],'Crosstown Expressway':[510,-419,'#ffcf72'],
-    'Park South':[323,-696],'Times Square':[218,688,'#ffabbc'],
-    'Broadway':[-352,-198,'#7df6df'],'Civic Center':[449,97],'East Tunnel':[1010,-105,'#c7d6ff'],
-    'Aparo Expressway':[-1237,-486,'#ffcf72'],'Robinson Bridge':[-1665,103,'#9eeaff'],
-    'Dixon Docks':[-818,1266,'#ffebb5'],'Kane Street':[-212,813,'#c7d6ff'],
-    'Sprang Bridge':[58,2042,'#9eeaff'],'The Knot':[1540,559,'#ffb69a'],
-    'Essen-Gordon Expressway':[1330,1501,'#ffcf72']
+    'Gotham Expressway':[2060,-1502,'#ffcf72'],'Narrows Bridge':[927,-1535,'#9eeaff'],
+    'River Drive':[751,513,'#80ede0'],'East End':[1327,-855],'Crosstown Expressway':[363,-467,'#ffcf72'],
+    'Park South':[264,-704],'Times Square':[193,669,'#ffabbc'],
+    'Broadway':[-357,-154,'#7df6df'],'Civic Center':[387,105],'East Tunnel':[1010,-96,'#c7d6ff'],
+    'Aparo Expressway':[-1237,-486,'#ffcf72'],'Robinson Bridge':[-1710,103,'#9eeaff'],
+    'Dixon Docks':[-936,1163,'#ffebb5'],'Kane Street':[-223,864,'#c7d6ff'],
+    'Sprang Bridge':[123,2042,'#9eeaff'],'The Knot':[1512,530,'#89f8dc'],
+    'Essen-Gordon Expressway':[1328,1470,'#ffcf72']
   }:{
     'North Ramp':[265,-748],'East Ramp':[588,-156],
     [oldTown.name]:[0,-445,'#ffc38c'],
@@ -58,24 +68,19 @@ function drawOverview(city){
   const highlights=city.night?{
     'River Drive':city.nodes.filter(p=>p.name==='River Drive'),
     'East End':city.river.north.grid.map(row=>row[0]),
-    'Crosstown Expressway':city.bay.artery.line.filter(p=>p.s<=city.bay.artery.crossLength),
-    'Narrows Bridge':city.highway.line.filter(p=>p.z<-1429&&p.x>=425&&p.x<=1560),
-    'East Tunnel':city.highway.line.filter(p=>inEastTunnel(p.x,p.z)),
     'Times Square':city.nodes.filter(p=>p.name==='Seventh'&&p.z>=145),
-    'Broadway':city.broadway,
-    'Aparo Expressway':city.bay.artery.line.filter(p=>city.bay.artery.nameAt(p.s)===city.bay.artery.name),
-    'Essen-Gordon Expressway':city.bay.artery.line.filter(p=>city.bay.artery.nameAt(p.s)==='Essen-Gordon Expressway'),
-    'Dixon Docks':city.bay.artery.line.filter(p=>p.s>city.bay.artery.crossLength+1860&&p.s<city.bay.artery.crossLength+2900),
-    'Kane Street':city.bay.bridges[1].line.filter(p=>p.s<500)
+    'Broadway':city.broadway
   }:{}
   document.getElementById('cityGrid').setAttribute('d',streetPath(city))
   for(const [name,[x,z,color='#eff5fd']] of Object.entries(anchors)){
-    const path=document.createElementNS(routes.namespaceURI,'path')
-    const lines=name===oldTown.name?oldTown.lines:
-      highlights[name]?[highlights[name]]:city.routes.filter(line=>line.name===name)
-    path.setAttribute('d',scenicPath(lines))
-    path.setAttribute('stroke',color)
-    routes.append(path)
+    const lines=city.bay?(highlights[name]?[highlights[name]]:[]):
+      name===oldTown.name?oldTown.lines:city.routes.filter(line=>line.name===name)
+    if(lines.length){
+      const path=document.createElementNS(routes.namespaceURI,'path')
+      path.setAttribute('d',scenicPath(lines))
+      path.setAttribute('stroke',color)
+      routes.append(path)
+    }
     const text=document.createElementNS(labels.namespaceURI,'text')
     text.setAttribute('x',x)
     text.setAttribute('y',z)
@@ -84,12 +89,83 @@ function drawOverview(city){
     text.textContent=name
     labels.append(text)
   }
+  routes.dataset.city=city.id
+}
+
+// Scale the SVG viewBox itself so pin placement keeps using world metres.
+// The controls and the wheel use the same limits, including at a bridge end.
+export function mapWindow([x,z,width,height],zoom,cx,cz){
+  const w=width/zoom,h=height/zoom
+  return [Math.max(x,Math.min(x+width-w,cx-w/2)),
+    Math.max(z,Math.min(z+height-h,cz-h/2)),w,h]
+}
+
+function mapControls(panel,city,driver,signal){
+  const chart=panel.querySelector('#cityChart'),fit=panel.querySelector('#cityFit')
+  const plus=panel.querySelector('#cityZoomIn'),minus=panel.querySelector('#cityZoomOut')
+  const bounds=boundsFor(city)
+  let box=bounds,zoom=1,drag,moved=false
+  function frame(x,z){
+    box=mapWindow(bounds,zoom,x,z)
+    chart.setAttribute('viewBox',box.join(' '))
+    chart.style.setProperty('--map-scale',zoom)
+    chart.toggleAttribute('data-zoomed',zoom>1)
+    chart.toggleAttribute('data-exits',city.bay&&zoom>=2.5)
+    minus.disabled=zoom===1
+    plus.disabled=zoom===5
+  }
+  function scale(next,anchor){
+    const factor=zoom/next
+    let x=box[0]+box[2]/2,z=box[1]+box[3]/2
+    if(anchor){
+      x=anchor.x+(x-anchor.x)*factor
+      z=anchor.y+(z-anchor.y)*factor
+    }else if(zoom===1&&driver()){
+      x=driver().x;z=driver().z
+    }
+    zoom=next
+    frame(x,z)
+  }
+  const change=steps=>Math.max(1,Math.min(5,zoom*1.6**steps))
+  plus.addEventListener('click',()=>scale(change(1)),{signal})
+  minus.addEventListener('click',()=>scale(change(-1)),{signal})
+  fit.addEventListener('click',()=>scale(1),{signal})
+  for(const button of [plus,minus,fit])button.addEventListener('keydown',e=>{
+    if(e.code==='Enter'||e.code==='Space')e.stopPropagation()
+  },{signal})
+  chart.addEventListener('wheel',e=>{
+    e.preventDefault()
+    const at=new DOMPoint(e.clientX,e.clientY).matrixTransform(chart.getScreenCTM().inverse())
+    scale(change(-Math.sign(e.deltaY)),at)
+  },{signal,passive:false})
+  chart.addEventListener('pointerdown',e=>{
+    if(e.button!==0||!e.isPrimary)return
+    moved=false
+    if(zoom===1)return
+    drag={id:e.pointerId,x:e.clientX,y:e.clientY,box,unit:1/chart.getScreenCTM().a}
+    e.target.setPointerCapture(e.pointerId)
+  },{signal})
+  chart.addEventListener('pointermove',e=>{
+    if(drag?.id!==e.pointerId)return
+    const dx=e.clientX-drag.x,dy=e.clientY-drag.y
+    if(!moved&&Math.hypot(dx,dy)<5)return
+    moved=true
+    const [x,z,w,h]=drag.box
+    frame(x+w/2-dx*drag.unit,z+h/2-dy*drag.unit)
+  },{signal})
+  chart.addEventListener('lostpointercapture',()=>{drag=null},{signal})
+  // A completed drag must never replace an active trip with a stray pin.
+  chart.addEventListener('click',e=>{
+    if(moved)e.stopImmediatePropagation()
+    moved=false
+  },{signal,capture:true})
+  scale(1)
 }
 
 function cityOverview(guide,city){
   const button=document.getElementById('cityMapButton'),panel=document.getElementById('cityOverview')
   const close=document.getElementById('cityMapClose'),cursor=document.getElementById('cityCursor')
-  let controls
+  let controls,driver
   function dismiss(e){
     if(e.type==='keydown'){
       if(e.code!=='Escape')return
@@ -106,6 +182,7 @@ function cityOverview(guide,city){
       // Listen only while open. Escape closes the map before it can
       // trigger pause, and opening another HUD panel dismisses the map.
       controls=new AbortController()
+      mapControls(panel,city,()=>driver,controls.signal)
       for(const event of ['keydown','pointerdown','focusin']){
         document.addEventListener(event,dismiss,{signal:controls.signal})
       }
@@ -125,6 +202,7 @@ function cityOverview(guide,city){
   }
   show(false)
   const update=car=>{
+    driver=car
     if(!panel.hidden)cursor.setAttribute('transform',`translate(${car.x} ${car.z}) rotate(${-car.yaw*180/Math.PI})`)
   }
   update.dispose=()=>{
@@ -169,6 +247,10 @@ export function cityHud(guide,layout=city){
     c.save()
     c.translate(w/2,h*.67)
     c.save()
+    if(mini){
+      const zoom=1/(1+Math.min(.65,Math.max(0,(car.speed??0)-14)*.014))
+      c.scale(zoom,zoom)
+    }
     c.rotate(car.yaw)
     c.translate(-car.x,-car.z)
     if(mini)mini(c,car)
@@ -182,7 +264,7 @@ export function cityHud(guide,layout=city){
       c.stroke(streets)
     }
     guide.draw(c)
-    if(light?.yield){
+    if(light?.yield&&light.node){
       c.save()
       c.translate(light.node.x,light.node.z)
       c.rotate(-car.yaw)
@@ -191,7 +273,7 @@ export function cityHud(guide,layout=city){
       c.fillStyle='#fff';c.fill()
       c.strokeStyle='#e33344';c.lineWidth=3;c.stroke()
       c.restore()
-    }else if(light){
+    }else if(light?.node){
       c.beginPath()
       c.arc(light.node.x,light.node.z,9,0,Math.PI*2)
       c.strokeStyle='#132036';c.lineWidth=4;c.stroke()

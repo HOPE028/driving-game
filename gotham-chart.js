@@ -45,15 +45,45 @@ export function baseMap(group,layout){
   }
 }
 
+// A ramp's own centreline stops on the shoulder. Include the two tapers
+// the navigator follows so the map connects all the way into the lanes.
+export function mapLine(road){
+  if(!road.from)return road.route
+  return [...road.from.path.slice(0,-1),...road.route,...road.to.path.slice(1)]
+}
+
+// Draw ramps separately from the through lanes. A route's name can change
+// halfway along its length, and multiple ramps can share a destination.
+export function highways(group,layout){
+  group.replaceChildren()
+  if(!layout.bay)return
+  const {artery,bridges,ramps}=layout.bay
+  function draw(lines,width,color){
+    const d=scenicPath(lines)
+    for(const [w,ink] of [[width+11,'#0a1e2e'],[width,color]]){
+      const path=document.createElementNS(group.namespaceURI,'path')
+      path.setAttribute('d',d)
+      path.setAttribute('stroke-width',w)
+      path.setAttribute('stroke',ink)
+      group.append(path)
+    }
+  }
+  draw(bridges.map(d=>d.route),20,'#a7e7ff')
+  draw([layout.highway.route,artery.route],24,'#ffca74')
+  draw(ramps.map(mapLine),12,'#8cede0')
+}
+
 // Keep only the visible part of the network in the minimap path. A
 // full-route canvas stroke otherwise tessellates every turn every frame.
 export function roadMap(layout){
   const land=areas.map(([d,tint])=>[new Path2D(d),tint])
   const grid=new Path2D(streetPath(layout))
+  const xs=layout.nodes.map(p=>p.x),zs=layout.nodes.map(p=>p.z)
+  const l=Math.min(...xs)-490,r=Math.max(...xs)+490,a=Math.min(...zs)-490,b=Math.max(...zs)+490
   const bridges=new Path2D(scenicPath(layout.river.bridges.map(({a,b})=>[a,b])))
   const sections=[]
   for(const road of [layout.highway,...layout.bay.roads]){
-    const line=road.route
+    const line=mapLine(road)
     for(let i=0;i<line.length-1;i+=32){
       const points=line.slice(i,i+33),x=points.map(p=>p.x),z=points.map(p=>p.z)
       sections.push({x0:Math.min(...x),x1:Math.max(...x),z0:Math.min(...z),z1:Math.max(...z),
@@ -69,9 +99,10 @@ export function roadMap(layout){
     if(cell!==oldCell){
       layers.clear()
       for(const layer of sections){
-        if(layer.x0>car.x+470||layer.x1<car.x-470||layer.z0>car.z+470||layer.z1<car.z-470)continue
+        // Allow for the view diagonal at speed and one cell of travel.
+        if(layer.x0>car.x+640||layer.x1<car.x-640||layer.z0>car.z+640||layer.z1<car.z-640)continue
         const id=layer.level*32+layer.width
-        if(!layers.has(id))layers.set(id,{width:layer.width,cross:layer.level===4,path:new Path2D()})
+        if(!layers.has(id))layers.set(id,{width:layer.width,path:new Path2D()})
         layers.get(id).path.addPath(layer.path)
       }
       oldCell=cell
@@ -89,12 +120,12 @@ export function roadMap(layout){
       ctx.lineWidth=w
       ctx.stroke(path)
     }
-    if(car.x> -1040&&car.x<2240&&car.z> -1500&&car.z<1010){
+    if(car.x>l&&car.x<r&&car.z>a&&car.z<b){
       roads(grid,16,'#546983','#9fb5ce')
       roads(bridges,16,'#67839a','#b1ebff')
     }
-    for(const {path,width,cross} of layers.values()){
-      if(cross)roads(path,Math.max(10,width*2),'#976b39','#ffda8f')
+    for(const {path,width} of layers.values()){
+      if(width>=10)roads(path,Math.max(10,width*2),'#976b39','#ffda8f')
       else roads(path,Math.max(10,width*2),width>4?'#55748b':'#688994',width>4?'#ace2e7':'#b6e4d9')
     }
   }

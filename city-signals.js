@@ -15,7 +15,7 @@ export function yieldAhead(car,layout=city,road=layout===city?routeSurface(car.x
   }
   const ramp=car.suspension?.road
   if(layout.river&&ramp?.yieldAt&&sx*ramp.nz-sz*ramp.nx>.75){
-    return marker(null,ramp.yieldAt-ramp.s)
+    return marker(ramp.yieldNode,ramp.yieldAt-ramp.s)
   }
   if(road&&layout===city){
     const deck=decks.find(d=>d.name===road.name&&d.width===road.halfWidth)
