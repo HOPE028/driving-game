@@ -156,8 +156,9 @@ export const routeName=(x,z)=>routeSurface(x,z)?.name
 
 // A tangent into and out of the clockwise ring, in the local frame
 // of each mouth. A driver may go right around to the same road.
-export function turn(from,to,sign=1){
-  const h=from.h,radius=h===dock?42:h.radius,points=[]
+const ringRadius=h=>h===dock?42:h.radius
+function turn(from,to,sign=1){
+  const h=from.h,radius=ringRadius(h),points=[]
   function bend(mouth,exit){
     const R=mouth.length
     const a=(R*R-radius*radius)/(2*radius),angle=Math.atan(a/R)
@@ -226,6 +227,56 @@ function interpolate(route,d,offset){
   return {x:mix(a.x,b.x,t)-offset*nx,z:mix(a.z,b.z,t)-offset*nz,y:mix(a.y,b.y,t),
     entry:offset<0?merge:entry,merge:offset<0?entry:merge,
     yaw:Math.atan2(-nz,nx),pitch:Math.atan(grade),grade,speed:mix(a.speed,b.speed,t)}
+}
+
+// Traffic uses the same tangents and grade samples as the road mesh.
+// Measure the actual centre of the left lane, including through a turn,
+// so the wheels travel at the indicated speed even on the tightest arc.
+function leftLane(points){
+  let length=0
+  const path=points.map((p,i)=>{
+    const a=points[Math.max(0,i-1)],b=points[Math.min(points.length-1,i+1)]
+    const d=dist(a,b)
+    const nx=p.nx??(a.z-b.z)/d,nz=p.nz??(b.x-a.x)/d
+    return {...p,x:p.x-2*nx,z:p.z-2*nz,nx,nz,entry:-1}
+  })
+  for(const [i,p] of path.entries()){
+    if(i)length+=dist(path[i-1],p)
+    p.s=length
+  }
+  const line={path,length}
+  return {length,points:path,sample:(s,side=0)=>interpolate(line,s,side*4)}
+}
+
+export function trafficRoad(deck,sign,limit,trim){
+  const {line,start,end}=deck
+  const points=line.map(({x,y,z,nx,nz,grade})=>({x,y,z,nx:sign*nx,nz:sign*nz,grade:sign*grade,speed:limit}))
+  // Grid crossings start just beyond the zebra. A ramp has a straight
+  // and level apron, so shorten the first section to that same tangent.
+  if(!start.h){
+    points[0].x+=trim*start.dx
+    points[0].z+=trim*start.dz
+  }
+  if(sign<0)points.reverse()
+  return {...leftLane(points),name:deck.name,sign,limit,from:sign<0?end:start,to:sign<0?start:end}
+}
+
+const arcs=new Map()
+export function trafficTurn(from,to){
+  if(!arcs.has(from))arcs.set(from,new Map())
+  const paths=arcs.get(from)
+  if(paths.has(to))return paths.get(to)
+  const first={x:from.x,y:from.y,z:from.z,nx:from.dz,nz:-from.dx,grade:0,speed:7}
+  const last={x:to.x,y:to.y,z:to.z,nx:-to.dz,nz:to.dx,grade:0,speed:7}
+  const radius=ringRadius(from.h),r=radius+2
+  // Project each entry onto a shared distance round the circle. Once
+  // the bend meets the ring, all approaches now agree on metres and gaps.
+  const a=(from.length**2-radius**2)/(2*radius)
+  const angle=Math.atan(a/from.length)
+  const station=(Math.atan2(from.dz,from.dx)+angle)*r-(Math.PI/2-angle)*(a-2)
+  const arc={...leftLane([first,...turn(from,to),last]),station,perimeter:2*Math.PI*r}
+  paths.set(to,arc)
+  return arc
 }
 
 const bayLegs=[[bay,26],[coast,14,true]]

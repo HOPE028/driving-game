@@ -5,7 +5,7 @@ import {planTrip} from './city-guide.js'
 
 const byId=id=>document.getElementById(id)
 const distance=m=>m>=1000?(m/1000).toFixed(1)+' km':Math.round(m)+' m'
-const symbols={Left:'↰',Right:'↱','U-turn':'↶',Exit:'↗',Ahead:'↑',Enter:'↻'}
+const symbols={Left:'↰',Right:'↱','U-turn':'↶',Exit:'↖',Ahead:'↑',Enter:'↻'}
 
 // Bind a route to the current trip. The dashboard, rotating map and
 // overview use the same line. No navigation state is saved to the garage.

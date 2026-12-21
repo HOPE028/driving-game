@@ -1,5 +1,5 @@
 import {city,roadName} from './city-layout.js'
-import {decks,circles,turn} from './city-routes.js'
+import {decks,circles,trafficTurn} from './city-routes.js'
 
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 const clamp=t=>Math.max(0,Math.min(1,t))
@@ -28,9 +28,15 @@ function graph(layout){
     add(name,a,b,[a,b])
     add(name,b,a,[b,a])
   }
+  function leftStreet(name,a,b){
+    const dx=Math.sign(b.x-a.x),dz=Math.sign(b.z-a.z)
+    const at=(p,side)=>({x:p.x+side*2*dz,z:p.z-side*2*dx})
+    add(name,a,b,[at(a,1),at(b,1)])
+    add(name,b,a,[at(b,-1),at(a,-1)])
+  }
   // Keep the route in the correct carriageway across a physical median.
   // The centreline connects the two lanes to the grid at each end.
-  function lane({line,length},side){
+  function highwayLane({line,length},side){
     return line.map(({x,z,s,nx,nz})=>{
       const d=2*side*clamp(Math.min(s,length-s)/18)
       return {x:x+d*nx,z:z+d*nz}
@@ -39,26 +45,34 @@ function graph(layout){
   if(layout.highway){
     layout.guideRoads(street)
     const {a,b,name}=layout.highway
-    add(name,a,b,[a,...lane(layout.highway,1),b])
-    add(name,b,a,[b,...lane(layout.highway,-1).reverse(),a])
+    add(name,a,b,[a,...highwayLane(layout.highway,1),b])
+    add(name,b,a,[b,...highwayLane(layout.highway,-1).reverse(),a])
     return {edges,incoming,outgoing}
   }
-  for(const road of layout.roads)street(roadName(road),road.a,road.b)
+  for(const road of layout.roads)leftStreet(roadName(road),road.a,road.b)
   for(const hub of circles)for(const mouth of hub.mouths)ports.set(mouth,{enter:{},leave:{}})
-  for(const {name,start,end,line,length} of decks){
+  for(const {name,start,end,line} of decks){
     const ramp=!start.h&&city.nodes.find(n=>n.x===start.x-start.dx*city.halfWidth&&n.z===start.z-start.dz*city.halfWidth)
     const a=ports.get(start),b=ports.get(end)
-    const approach=ramp?[ramp]:[]
-    add(name,ramp||a.leave,b.enter,[...approach,...lane({line,length},-1)])
-    add(name,b.leave,ramp||a.enter,[...approach,...lane({line,length},1)].reverse())
+    // Guide on the left, clear of the actual centre barrier on the bay
+    // bridge. Stay left all the way through the roundabout mouths, where
+    // oncoming traffic now leaves the circle while the driver enters.
+    function lane(side){
+      const path=line.map(({x,z,nx,nz})=>({x:x+2*side*nx,z:z+2*side*nz}))
+      if(ramp)path.unshift({x:ramp.x-2*side*start.dz,z:ramp.z+2*side*start.dx})
+      return path
+    }
+    add(name,ramp||a.leave,b.enter,lane(-1))
+    add(name,b.leave,ramp||a.enter,lane(1).reverse())
   }
   for(const hub of circles){
     if(!hub.inner){
       // The drift pier is an open apron, including its launch point.
       // Drivers can cut through its centre, traffic stays on the rim.
       for(const m of hub.mouths){
-        add(hub.name,ports.get(m).enter,hub,[m,hub])
-        add(hub.name,hub,ports.get(m).leave,[hub,m])
+        const at=side=>({x:m.x+side*2*m.dz,z:m.z-side*2*m.dx})
+        add(hub.name,ports.get(m).enter,hub,[at(-1),hub])
+        add(hub.name,hub,ports.get(m).leave,[hub,at(1)])
       }
       continue
     }
@@ -66,7 +80,7 @@ function graph(layout){
     const mouths=[...hub.mouths].sort((a,b)=>angle(a)-angle(b))
     for(const [i,a] of mouths.entries())for(const [j,b] of mouths.entries()){
       const exit=(j-i+mouths.length)%mouths.length||mouths.length
-      add(hub.name,ports.get(a).enter,ports.get(b).leave,[a,...turn(a,b),b],exit)
+      add(hub.name,ports.get(a).enter,ports.get(b).leave,trafficTurn(a,b).points,exit)
     }
   }
   return {edges,incoming,outgoing}
@@ -98,6 +112,28 @@ function penalty(a,b){
   if(a.exit||b.exit)return 0
   const turn=direction(a,b)
   return turn==='Straight'?0:turn==='U-turn'?200:18
+}
+
+// The two left-hand lanes meet at a corner, away from the centre of
+// the intersection. Round that corner so the route never cuts back over
+// the centre stripe. The cue still counts down to the crossing itself.
+function corner(points,edge,next,trim){
+  const a=edge.points.at(-1),b=next.points[0]
+  const dx=Math.cos(edge.end),dz=Math.sin(edge.end)
+  const x=a.x-trim*dx,z=a.z-trim*dz
+  const u=b.x+trim*Math.cos(next.start),v=b.z+trim*Math.sin(next.start)
+  const back=Math.cos(next.start-edge.end)<-.8
+  const cx=back?(a.x+b.x)/2+dx*4:a.x+b.x-edge.to.x
+  const cz=back?(a.z+b.z)/2+dz*4:a.z+b.z-edge.to.z
+  let length=0
+  for(let i=0;i<=10;i++){
+    const q=i/10,r=1-q
+    const p={x:r*r*x+2*q*r*cx+q*q*u,z:r*r*z+2*q*r*cz+q*q*v}
+    const d=distance(points.at(-1),p)
+    if(d>.0001)points.push(p)
+    if(i)length+=d
+  }
+  return length
 }
 
 // Search backwards once per chosen pin. The cost of a turn includes
@@ -164,17 +200,21 @@ export function planTrip(point,name,layout=city){
       const finish=end&&end.along+.001>=start
       const stop=finish?Math.max(start,end.along):edge.length
       const next=finish?null:onward.get(edge)
+      const turn=next?direction(edge,next):'Arrive'
+      const bend=next&&layout===city&&edge.to.id!=null&&turn!=='Straight'
+      const trim=bend?Math.min(7.5,stop-start,goal.get(next)?.along??Infinity):0
       for(let i=1;i<edge.points.length;i++){
-        if(edge.s[i]>start&&edge.s[i]<=stop)points.push(edge.points[i])
+        if(edge.s[i]>start&&edge.s[i]<=stop-trim)points.push(edge.points[i])
       }
       length+=stop-start
-      legs.push({name:edge.name,exit:edge.exit,metres:length,turn:next?direction(edge,next):'Arrive'})
+      legs.push({name:edge.name,exit:edge.exit,metres:length,turn})
       if(finish){
         if(distance(points.at(-1),end)>.001)points.push({x:end.x,z:end.z})
         break
       }
+      if(bend)length+=corner(points,edge,next,trim)-trim
       edge=next
-      start=0
+      start=trim
     }
     const arrived=distance(car,target)<20
     return {points,legs,length,target,arrived,cue:cue(legs,length,target)}

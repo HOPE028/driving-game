@@ -111,6 +111,14 @@ test('the bridge median never gets a U-turn or a diagonal instruction across the
   assert.ok(back.points[1].x>car.x)
 })
 
+test('the Inari Mill guide stays on the left of oncoming traffic all the way through the yield line',()=>{
+  const route=planTrip(point('hoshino')).route(point('nishi'))
+  const mouth=route.points.filter(p=>p.x< -1197&&p.x> -1244&&Math.abs(p.z-805)<7)
+  assert.ok(mouth.length>4)
+  for(const p of mouth)assert.ok(p.z<803.1)
+  assert.ok(route.legs.some(l=>l.name==='Inari Mill'&&l.exit===2))
+})
+
 test('free map pins snap to a road and neither plan nor progress changes the driver or road graph',()=>{
   const pin={x:-64,z:-49}
   const car={...city.spawn}

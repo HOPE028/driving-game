@@ -1,5 +1,6 @@
 import {city} from './city-layout.js'
-import {coastLoop,valleyLoop,exits} from './city-routes.js'
+import {exits} from './city-routes.js'
+import {circleRoom,connectDistricts,orderDistrictTraffic} from './city-junctions.js'
 
 const degree=new Map(city.nodes.map(node=>[node.id,0]))
 for(const {a,b} of city.roads){
@@ -44,7 +45,7 @@ function choose(fleet,sample){
   return fleet.at(-1)
 }
 
-function network(layout){
+function network(layout,coastal){
   const junctions=new Map(layout.nodes.map(node=>[node,{node,exits:[],active:new Set(),waiting:new Set()}]))
   const hand=layout.rightHand?-1:1
   const lanes=[]
@@ -71,7 +72,9 @@ function network(layout){
     add(deck.a,deck.b,offset,deck)
     add(deck.b,deck.a,offset,deck)
   }
-  for(const lane of lanes){
+  const districts=coastal?connectDistricts(junctions,tangent):[]
+  for(const lane of [...lanes,...districts]){
+    if(lane.pack)continue
     const {dx,dz,end,offset}=lane
     lane.adjacent=lanes.find(l=>l.end===end&&l.dx===dx&&l.dz===dz&&l!==lane)
     for(const exit of end.exits){
@@ -85,7 +88,7 @@ function network(layout){
     }
   }
   if(deck)for(const start of lanes)if(start.deck)commute(start)
-  return lanes
+  return {lanes,districts}
 }
 
 // Trace legal turns from the highway exit back to its entrance. Use the
@@ -141,10 +144,15 @@ function place(car,dt){
   }else{
     car.x=lane.x+lane.dx*along+lane.dz*across
     car.z=lane.z+lane.dz*along-lane.dx*across
+    const ramp=lane.road&&s<=lane.length?lane.road.sample(s):null
+    car.groundY=car.bottomY=ramp?.y??0
+    car.groundPitch=car.pitch=ramp?.pitch??0
     car.yaw=lane.yaw+angle
   }
-  if(car.yaw-car.prevYaw>Math.PI)car.prevYaw+=2*Math.PI
-  if(car.yaw-car.prevYaw< -Math.PI)car.prevYaw-=2*Math.PI
+  // A car coming back from a roundabout can have completed several
+  // full revolutions since it last used the grid's canonical headings.
+  if(Math.abs(car.yaw-car.prevYaw)>Math.PI)
+    car.prevYaw+=Math.round((car.yaw-car.prevYaw)/(2*Math.PI))*2*Math.PI
   car.yawRate=(car.yaw-car.prevYaw)/dt
   car.vx=-Math.sin(car.yaw)*speed
   car.vz=-Math.cos(car.yaw)*speed
@@ -290,34 +298,41 @@ function initialize(car){
   capture(car)
 }
 
-function placeCoast(car,dt){
+function placeDistrict(car,dt){
+  const {lane,path,s}=car
+  const remaining=lane.length-s
   const t=car.change?.phase??1
   const side=car.change?car.side-car.change.sign*(1-t*t*(3-2*t)):car.side
-  const point=car.route.sample(car.s,(2+4*side)*car.direction)
+  const point=remaining<0?path.sample(-remaining):lane.road.sample(s,side)
   const angle=car.change?Math.atan(24*t*(1-t)*car.change.sign/car.change.length):0
-  const yaw=point.yaw+(car.direction<0?Math.PI:0)+angle
+  const yaw=point.yaw+angle
   const delta=Math.atan2(Math.sin(yaw-car.prevYaw),Math.cos(yaw-car.prevYaw))
   car.yaw=dt?car.prevYaw+delta:yaw
   car.yawRate=dt?delta/dt:0
   car.x=point.x
   car.z=point.z
   car.groundY=car.bottomY=point.y
-  car.groundPitch=car.pitch=car.direction*point.pitch
-  car.entry=point.entry
-  car.merge=point.merge
-  car.limit=point.speed>17?point.speed*car.pace:point.speed
-  car.signal=car.change?.sign??(car.side&&point.merge<300?-1:0)
+  car.groundPitch=car.pitch=point.pitch
+  car.entry=point.speed>20?s:-1
+  car.merge=point.speed>20?remaining:-1
+  const approach=lane.road.from.h?s:s+26
+  car.limit=Math.min(point.speed>17?point.speed*car.pace:point.speed,
+    Math.sqrt(49+4*Math.max(0,Math.min(approach,remaining))))
+  const turn=remaining+path.length<35?1:remaining<32?path.turn:0
+  car.signal=car.change?.sign??(car.side&&car.merge<300?-1:turn)
   car.vx=-Math.sin(yaw)*car.speed
   car.vz=-Math.cos(yaw)*car.speed
   car.steering=Math.atan(car.spec.wheelbase*car.yawRate/Math.max(.1,car.speed))
 }
 
-function advanceCoast(car,player,loose,dt){
-  const {length}=car.route
+function advanceDistrict(car,player,loose,dt){
+  const remaining=car.lane.length-car.s
   let room=player?clearance(car,player):Infinity
   for(const other of loose)room=Math.min(room,clearance(car,other))
+  room=Math.min(room,circleRoom(car,remaining))
   let obstacle=Math.sqrt(10*room)
   const divided=car.entry>55&&car.merge>310
+  const joining=car.merge>0&&car.merge<=310
   const pass=divided&&room>36&&room<64
   let desired=divided&&car.slow?1:0
   if(divided&&car.detour>0)desired=car.side
@@ -329,24 +344,30 @@ function advanceCoast(car,player,loose,dt){
     for(const other of loose)if(clearance(car,other,shift)<65)change=false
   }
   let following=Infinity
-  // Neighbours in travel order are rebuilt once per tick for the two
-  // directions. Search only as far as a full braking distance.
+  // Search only as far as a full braking distance on this road.
   if(change&&car.behind&&car.behind!==car){
-    const back=car.behind,d=((car.s-back.s)*car.direction+length)%length
-    if(d<Math.max(22,back.speed*1.5))change=false
+    const back=car.behind,d=car.s-back.s
+    if(d<(joining?8:Math.max(22,back.speed*1.5)))change=false
   }
-  for(let other=car.next;other&&other!==car;other=other.next){
-    const d=((other.s-car.s)*car.direction+length)%length
+  for(let other=car.next;other&&other.lane===car.lane;other=other.next){
+    const d=other.s-car.s
     if(d>135)break
-    if(d<Math.max(25,car.speed*1.8))change=false
-    if(car.side!==other.side&&!other.change&&!car.change)continue
+    if(d<(joining?8:Math.max(25,car.speed*1.8)))change=false
+    // In the taper, cars in both lanes start following one another
+    // before steering across. Waiting for a full passing gap while the
+    // inside lane queues can otherwise strand the entire outside lane.
+    if(car.side!==other.side&&!other.change&&!car.change){
+      if(!joining)continue
+      following=Math.min(following,Math.max(0,other.speed+(d-12)*.55))
+      continue
+    }
     const gap=Math.max(0,d-9)
     room=Math.min(room,gap)
     following=Math.min(following,Math.sqrt(other.speed**2+9*gap),gap)
     break
   }
   if(change){
-    car.change={phase:0,length:49,sign:desired-car.side}
+    car.change={phase:0,length:joining?Math.min(49,21+1.3*car.speed):49,sign:desired-car.side}
     car.side=desired
     if(pass)car.detour=124
   }
@@ -360,8 +381,12 @@ function advanceCoast(car,player,loose,dt){
   if(car.detour>0)car.detour-=car.speed*dt
   car.braking=car.speed<speed-.2*dt||car.speed<.1
   if(car.change&&(car.change.phase+=dt*car.speed/car.change.length)>=1)car.change=null
-  car.s=(car.s+dt*car.speed*car.direction+length)%length
-  placeCoast(car,dt)
+  const travel=dt*car.speed
+  if(!car.crossing&&travel>Math.max(0,remaining-car.spec.length/2-1.4)){
+    car.crossing=true
+    car.lane.end.active.add(car)
+  }
+  car.s+=travel
 }
 
 export class CityTraffic{
@@ -372,8 +397,9 @@ export class CityTraffic{
     this.changing=new Set()
     this.coast=[]
     this.valley=[]
-    this.packs=[[],[],[]]
-    this.lanes=network(layout)
+    const {lanes,districts}=network(layout,coastal&&layout===city&&density!=='empty')
+    this.lanes=lanes
+    this.districts=districts
     this.time=0
     let seed=319
     this.random=()=>{
@@ -409,27 +435,34 @@ export class CityTraffic{
         this.cars.push(car)
       }
     }
-    if(!coastal||layout.highway)return
-    const section=(route,direction,count,list)=>{
-      for(let i=0;i<count;i++){
-        const s=(i+this.random()*.45)*route.length/count
-        const pos=route.sample(s,2*direction)
+    for(const lane of districts){
+      const {road,length}=lane
+      const count=Math.max(1,Math.round(length*level.coast/5000))
+      const list=road.name==='Bay Expressway'||road.name==='Shrine Coast'?this.coast:this.valley
+      for(let i=count-1;i>=0;i--){
+        const s=12+(i+.14+this.random()*.72)*(length-24)/count
+        const pos=road.sample(s)
         if(Math.hypot(pos.x-spawn.x,pos.z-spawn.z)<24)continue
         const spec=choose(fleet,this.random())
-        const slow=spec.id==='raptor'||this.random()<.57
-        const pace=(slow?.74:.99)+this.random()*.14
-        const car={spec,route,direction,s,slow,pace,side:slow&&pos.entry>75&&pos.merge>310?1:0,
-          speed:pos.speed*(pos.speed>17?pace:1)}
+        const car={spec,s,speed:0,cruise:9.5+this.random()*4.5,accel:1.8+this.random()*.8,braking:false}
         initialize(car)
-        placeCoast(car,0)
+        this.enter(car,lane)
+        if(lane.pack){
+          car.side=car.slow&&road.limit>20&&s>75&&length-s>310?1:0
+          car.speed=Math.min(road.limit>17?road.limit*car.pace:road.limit,
+            Math.sqrt(49+4*Math.min(s,length-s)))
+          placeDistrict(car,0)
+        }else{
+          car.speed=Math.min(car.cruise,Math.sqrt(2*brake*(length-s-7)))
+          place(car,1)
+          car.yawRate=0
+        }
         capture(car)
         car.index=this.cars.length
         this.cars.push(car)
         list.push(car)
       }
     }
-    for(const direction of [-1,1])section(coastLoop,direction,level.coast,this.coast)
-    section(valleyLoop,1,Math.round(1.82*level.coast),this.valley)
   }
   unlink(car){
     const lane=car.lane
@@ -455,27 +488,15 @@ export class CityTraffic{
   // Replenish a stopped wreck only when both ends are out of sight.
   recycle(car,player){
     if(this.time-car.struckAt<12||car.speed>.5||Math.hypot(car.x-player.x,car.z-player.z)<360)return
-    if(car.direction){
-      const s=this.random()*car.route.length
-      const pos=car.route.sample(s,2*car.direction)
-      if(Math.hypot(pos.x-player.x,pos.z-player.z)<360||
-        this.cars.some(o=>Math.hypot(pos.x-o.x,pos.z-o.z)<40))return
-      car.s=s
-      car.speed=7
-      car.side=0
-      initialize(car)
-      placeCoast(car,0)
-    }else{
-      const lane=this.lanes[Math.floor(this.random()*this.lanes.length)]
-      if(lane.last||Math.hypot(lane.x-player.x,lane.z-player.z)<390||
-        this.cars.some(o=>Math.hypot(lane.x+20*lane.sx-o.x,lane.z+20*lane.sz-o.z)<14))return
-      this.enter(car,lane)
-      car.s=20
-      car.speed=5
-      initialize(car)
-      place(car,1)
-      car.yawRate=0
-    }
+    const lane=this.lanes[Math.floor(this.random()*this.lanes.length)]
+    if(lane.last||Math.hypot(lane.x-player.x,lane.z-player.z)<390||
+      this.cars.some(o=>Math.hypot(lane.x+20*lane.sx-o.x,lane.z+20*lane.sz-o.z)<14))return
+    this.enter(car,lane)
+    car.s=20
+    car.speed=5
+    initialize(car)
+    place(car,1)
+    car.yawRate=0
     car.loose=car.braking=false
     capture(car)
     this.loose.delete(car)
@@ -485,33 +506,30 @@ export class CityTraffic{
     car.ahead=lane.last
     lane.last=car
     car.crossing=false
-    const local=lane.bend&&(!lane.straight||this.random()<.35)?lane.bend:lane.straight
-    car.path=car.commute&&lane.returnPath?lane.returnPath:local
+    car.direction=lane.road?.sign
+    car.side=car.detour=0
+    car.entry=car.merge=-1
+    if(lane.pack){
+      if(car.pace==null){
+        car.slow=car.spec.id==='raptor'||this.random()<.57
+        car.pace=(car.slow?.74:.99)+this.random()*.14
+      }
+      const roll=this.random()
+      car.path=lane.choices.find(t=>roll<t.threshold)
+    }else{
+      const turn=lane.bend?.exit.road?.sign===1 ? .55 : lane.straight?.exit.road?.sign===1 ? .19 : .35
+      const local=lane.bend&&(!lane.straight||this.random()<turn)?lane.bend:lane.straight
+      car.path=car.commute&&lane.returnPath?lane.returnPath:local
+    }
   }
   step(dt,player){
     this.time+=dt
-    if(this.coast.length){
-      const packs=this.packs
-      for(const pack of packs)pack.length=0
-      for(const c of this.coast)if(!c.loose)packs[c.direction>0?1:0].push(c)
-      for(const c of this.valley)if(!c.loose)packs[2].push(c)
-      for(const pack of packs){
-        pack.sort((a,b)=>(a.s-b.s)*a.direction)
-        for(let i=0;i<pack.length;i++){
-          pack[i].next=pack[i+1]??pack[0]
-          pack[i].behind=pack[i-1]??pack.at(-1)
-        }
-      }
-    }
+    if(this.districts.length)orderDistrictTraffic(this.districts,this.cars)
     for(const car of this.cars){
       capture(car)
       if(car.loose)continue
-      if(car.direction){
-        advanceCoast(car,player,this.loose,dt)
-        car.wheelAngle-=car.speed*dt/car.spec.wheelRadius
-        continue
-      }
-      advance(car,this,dt,player)
+      if(car.lane.pack)advanceDistrict(car,player,this.loose,dt)
+      else advance(car,this,dt,player)
       car.wheelAngle-=car.speed*dt/car.spec.wheelRadius
       const {lane,path}=car
       if(car.s>=lane.length+path.length){
@@ -520,7 +538,8 @@ export class CityTraffic{
         car.s-=lane.length+path.length
         this.enter(car,path.exit)
       }
-      place(car,dt)
+      if(car.lane.pack)placeDistrict(car,dt)
+      else place(car,dt)
       if(!car.change&&this.changing.size)this.changing.delete(car)
     }
   }
