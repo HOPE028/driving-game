@@ -16,9 +16,11 @@ export class FramePacing {
   }
   pause(){
     this.slow=this.healthy=this.interruptions=this.age=0
+    this.steady=this.retry=0
+    this.evenCadence=false
     this.count=this.span=0
   }
-  record(ms,automatic,gpuMs,canBoost){
+  record(ms,automatic,gpuMs,canBoost,cpuMs=0){
     if(!(ms>0))return false
     this.span+=ms
     if(this.count<this.samples.length)this.samples[this.count++]=ms
@@ -31,17 +33,43 @@ export class FramePacing {
     const span=this.span
     this.count=this.span=0
     this.changed=false
-    if(!automatic)return true
+    if(!automatic){
+      this.steady=0
+      this.evenCadence=false
+      return true
+    }
     if(n<3&&++this.interruptions===1){
       // A suspended tab or one long interruption can fill a whole window.
       // Don't assume the next frame will take just as long.
-      this.slow=this.healthy=0
+      this.slow=this.healthy=this.steady=0
+      this.evenCadence=false
       return true
     }
 
     if(n>=3)this.interruptions=0
     const rate=n>=3?1000*(n-1)/(span-this.worst):this.fps
     const tail=n>=3?times[Math.ceil(.95*(n-1))-1]:this.p95
+    // A power-saving browser can deliver one callback every 33 ms even
+    // when the GPU is idle. Try cheaper effects and fewer pixels first.
+    // If neither helps across four seconds, restore the base resolution.
+    // Don't treat jitter, a busy GPU or a slow simulation as that signal.
+    const even=rate>=28.5&&rate<=31.5&&times[Math.floor(n*.1)]>=31&&
+      tail<=35.5&&cpuMs<13&&(!gpuMs||gpuMs<13)
+    if(this.retry)this.retry--
+    this.steady=even?this.steady+1:0
+    if(this.evenCadence){
+      if(even)return true
+      this.evenCadence=false
+      if(rate<43)this.retry=30
+    }
+    if(!this.retry&&this.level>=3&&this.steady>=4){
+      this.evenCadence=true
+      this.level=1
+      this.boost=this.upgraded=false
+      this.slow=this.healthy=this.age=0
+      this.changed=true
+      return true
+    }
     const severe=rate<43
     const busy=rate<57||tail>21
     this.slow=busy?this.slow+1:0

@@ -19,7 +19,11 @@ const dial=process.argv.includes('dial')
 const arrival=process.argv.includes('arrival')
 // A short sweep preserves camera positions, resolution and all memory guards.
 const parcel=process.argv.includes('parcel')
-const brief=parcel||process.argv.includes('brief')
+// Compare automatic display tiers with the actual city post-processing
+// passes. Run just this short scene and never start the full driving game.
+const display=process.argv.includes('display')&&!parcel&&!dial
+const level=process.argv.includes('recovery')?4:0
+const brief=display||parcel||process.argv.includes('brief')
 const dock=process.argv.includes('dock')
 const skyline=process.argv.includes('skyline')
 const custom=/^(street|ramp|node|court|highway)=/.test(name)
@@ -60,7 +64,8 @@ try{
   })
   async function inspect(){
     const browser=await chromium.connect(server.wsEndpoint())
-    const page=await browser.newPage({viewport:{width:1280,height:720},deviceScaleFactor:1})
+    const viewport=display?{width:1920,height:992}:{width:1280,height:720}
+    const page=await browser.newPage({viewport,deviceScaleFactor:1})
     const errors=[]
     page.on('pageerror',e=>errors.push(e.message))
     page.on('crash',()=>errors.push('Renderer crashed'))
@@ -74,7 +79,7 @@ try{
       return path.startsWith(root)?route.fulfill({path}):route.abort()
     })
     await page.goto(url)
-    const meta=await page.evaluate(async({name,wet,ultra,skyline,dial,corner,arrival,dock,parcel})=>{
+    const meta=await page.evaluate(async({name,wet,ultra,skyline,dial,corner,arrival,dock,parcel,display,level})=>{
       const T=await import('three')
       const {county}=await import('/gotham-county.js')
       const {landmarks,piers}=await import('/gotham-geography.js')
@@ -102,10 +107,16 @@ try{
       scene.fog=new T.FogExp2(0x202d43,.00238)
       scene.userData.night=true
       const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true})
-      renderer.setSize(1280,720)
+      renderer.setSize(innerWidth,innerHeight)
+      if(display){
+        const {automaticSize}=await import('/pacing.js')
+        const size=automaticSize(innerWidth,innerHeight,1,renderer.capabilities.maxTextureSize,false,level,false)
+        scene.userData.quality={...size,level,frame:0}
+        renderer.info.autoReset=false
+      }
       document.body.appendChild(renderer.domElement)
       renderer.domElement.addEventListener('webglcontextlost',()=>console.error('Context lost'))
-      const camera=new T.PerspectiveCamera(64,16/9,.18,3400)
+      const camera=new T.PerspectiveCamera(64,innerWidth/innerHeight,.18,3400)
       // A clear view of a single clock tower at the production cockpit
       // near plane. Count lit pixels inside the dial as distance changes.
       if(dial){
@@ -179,8 +190,9 @@ try{
       city.lighting.set(true,true,[.85,.65,-2])
       const chassis=new T.Group(),view={root:chassis}
       const heading=highway?Math.sign(Number(lane)||10.6):junction?.dir??road.oneWay??(manual||Math.cos(car.yaw)*p.nx-Math.sin(car.yaw)*p.nz>0?1:-1)
-      const stats=[]
       window.sweep=async(seconds,begin,end,inspect)=>{
+        const stats=[],cost=[],submitted=[]
+        const quality=scene.userData.quality
         const start=await new Promise(requestAnimationFrame)
         let last=start
         for(;;){
@@ -239,9 +251,18 @@ try{
             camera.lookAt(site.x,site.height*.5,site.z)
           }else if(site&&inspect)camera.lookAt(site.x,Math.min(17,site.height*.27),site.z)
           else camera.lookAt(car.x+heading*at.nz*34,at.y+3.5+heading*at.grade*34,car.z-heading*at.nx*34)
-          city.update(now/1000,car.x,car.z,null,0,ultra,car)
+          const before=performance.now()
+          if(display){
+            renderer.info.reset()
+            quality.frame++
+            quality.secondary=false
+          }
+          city.update(now/1000,car.x,car.z,null,0,ultra&&level<3,car)
           if(ultra)city.finish.update(.016,camera.position,'max',0,wet,null,0,renderer,view)
-          renderer.render(scene,camera)
+          if(display)city.finish.camera.render(renderer,camera,()=>{},true)
+          else renderer.render(scene,camera)
+          cost.push(performance.now()-before)
+          submitted.push(renderer.info.render.triangles)
           if(now>last)stats.push(now-last)
           last=now
           if(t>=1)break
@@ -250,13 +271,18 @@ try{
           if(obj.isMesh&&obj.geometry.attributes.position&&obj.material.vertexColors&&!obj.geometry.attributes.color)
             throw Error('Missing colour data on '+obj.name)
         })
-        const samples=stats.slice(12).sort((a,b)=>a-b)
-        return {frames:stats.length,p95:samples[Math.floor(samples.length*.95)],
+        const samples=stats.slice(3).sort((a,b)=>a-b)
+        const cpu=cost.slice(3).sort((a,b)=>a-b)
+        return {frames:stats.length,median:samples[Math.floor(samples.length*.5)],
+          submit95:cpu[Math.floor(cpu.length*.95)],meanTriangles:Math.round(submitted.reduce((a,b)=>a+b,0)/submitted.length),
+          p95:samples[Math.floor(samples.length*.95)],
           p99:samples[Math.floor(samples.length*.99)],long:samples.filter(t=>t>50).length,
           calls:renderer.info.render.calls,triangles:renderer.info.render.triangles}
       }
-      return {name,street:road.name,county:county.county,wet,ultra}
-    },{name,wet,ultra,skyline,dial,corner,arrival,dock,parcel})
+      const quality=scene.userData.quality
+      return {name,street:road.name,county:county.county,wet,ultra,
+        ...(display?{width:quality.width,height:quality.height,level}:{})}
+    },{name,wet,ultra,skyline,dial,corner,arrival,dock,parcel,display,level})
     console.log(meta)
     if(dial){
       const results=[]

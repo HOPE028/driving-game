@@ -142,3 +142,50 @@ test('GPU timer skips active profilers and discards disjoint or paused samples',
   timer.clear()
   assert.equal(live,0)
 })
+
+test('steady 30 Hz delivery cannot pin a 1920 by 992 drive to 1280 by 661',()=>{
+  for(const gpu of [0,8]){
+    const p=new FramePacing()
+    // A single dropped frame may put the displayed rate below 30.
+    for(let i=0;i<22;i++){
+      p.record(66.67,true,gpu,false)
+      windowAt(p,1000/30,{gpu})
+      if(i>=3){
+        assert.ok(p.evenCadence)
+        assert.equal(p.changed,i===3)
+        const size=automaticSize(1920,992,1,8192,false,p.level,p.boost)
+        assert.deepEqual([size.width,size.height],[1920,992])
+        assert.equal(p.fps,29)
+      }
+    }
+    for(let i=0;i<8;i++)windowAt(p,1000/120)
+    assert.equal(p.level,0)
+    assert.equal(p.fps,120)
+    assert.equal(p.evenCadence,false)
+  }
+})
+
+test('real pressure still reduces resolution and a failed 30 Hz recovery backs off',()=>{
+  const p=new FramePacing()
+  for(let i=0;i<6;i++)while(!p.record(1000/30,true,0,false,25)){}
+  assert.equal(p.level,4)
+  assert.equal(p.evenCadence,false)
+  p.reset()
+  for(let i=0;i<6;i++)windowAt(p,1000/30,{gpu:29})
+  assert.equal(p.level,4)
+  assert.equal(p.evenCadence,false)
+  p.reset()
+  for(let i=0;i<6;i++){
+    while(!p.record(p.count%2?1000/60:50,true,0,false)){}
+  }
+  assert.equal(p.level,4)
+  assert.equal(p.evenCadence,false)
+  for(let i=0;i<4;i++)windowAt(p,1000/30)
+  assert.equal(p.level,1)
+  windowAt(p,46)
+  for(let i=0;i<15;i++)windowAt(p,1000/30)
+  assert.equal(p.level,4)
+  assert.equal(p.evenCadence,false)
+  p.pause()
+  assert.equal(p.steady,0)
+})

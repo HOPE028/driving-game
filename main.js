@@ -1854,7 +1854,7 @@ function monitor(now){
   measured++
   if(pacing.span+interval>=1000)gpuMs=gpu.read()
   const quality=world.scene.userData.quality
-  if(!pacing.record(interval,prefs.automaticPerformance,gpuMs,quality?.canBoost))return
+  if(!pacing.record(interval,prefs.automaticPerformance,gpuMs,quality?.canBoost,work/measured))return
   if(pacing.changed)requestSize()
   if(prefs.frameRate||prefs.diagnostics){
     let message=pacing.fps+' FPS  ·  '+(quality?.width??canvas.width)+' × '+(quality?.height??canvas.height)
@@ -1867,6 +1867,7 @@ function monitor(now){
         '\nP95 '+pacing.p95.toFixed(1)+' · Worst '+pacing.worst.toFixed(1)+' ms'+
         '\nCPU '+(work/measured).toFixed(1)+' · GPU '+(gpuMs?gpuMs.toFixed(1):'—')+' ms'+
         '\n'+calls+' draws · '+Math.round(triangles/1000)+'k triangles'
+      if(pacing.evenCadence)message+='\nSteady 30 Hz · Check power settings'
       if(race.active)message+='\nMotion '+motionHz.toFixed(1)+' Hz'
     }
     label('fps',message)
