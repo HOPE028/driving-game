@@ -66,6 +66,22 @@ export function courtyardPlants(trees){
   for(const site of landmarks){
     const {x,z,rx,rz,depth}=site
     const plant=(u,v,y,h,k,s)=>trees.plant(x+rx*u+rz*(v-depth/2),y,z+rz*u-rx*(v-depth/2),h,k,s)
+    if(site.kind==='glass')for(const k of [-1,1]){
+      for(const u of [12,30,45]){
+        const v=u===12?7.35:13.87
+        plant(k*u,v,1.07,u===12?18.7:9.3,u===30?2:3,.51)
+        for(let j=-2;j<=2;j++)plant(k*u+1.93*j,v-3.4,1.03,2.28+(j&1),4,.88)
+      }
+      for(const v of [23,38,54])plant(k*52,v,.82,10.2,2,.5)
+      for(const u of [18,34]){
+        plant(u*k,-11,.85,8.52,u===18?0:1,.54)
+        for(let i=-3;i<=3;i++)plant(u*k+i*1.24,-12.25,.87,1.51+(i&1)*.35,4,.9)
+      }
+    }
+    if(site.kind==='museum')for(const k of [-1,1]){
+      plant(k*20,-12.71,.89,8.64,1,.35)
+      for(let j=-1;j<=1;j++)plant(k*20+1.17*j,-13.89,.9,1.23,4,.82)
+    }
     if(site.kind==='cathedral')for(const k of [-1,1]){
       plant(k*16.15,-10.1,1,7.16,3,.31)
       for(let j=-1;j<=1;j++)plant(k*16.15+1.17*j,-11.4,1,1.01,4,.75)

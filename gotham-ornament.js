@@ -15,6 +15,12 @@ function pane(b,sample,x,y,z,w,h,tint,level){
     }
   }
 }
+export function lunette(s,id,u,y,v,r,h,n=24){
+  const draw=pane(s.b.posters,id,u,y+h*.5,v,2*r,h,0xffffff,1)
+  const edge=i=>[u+r*Math.cos(i*Math.PI/n),y+h*Math.sin(i*Math.PI/n)]
+  for(let i=0;i<n;i+=2)draw(s,[u,y],edge(i),edge(i+1),edge(i+2))
+}
+
 export function roundel(s,id,u,y,v,r,glow=1){
   const draw=pane(s.b.posters,id,u,y,v,2*r,2*r,0xffffff,glow)
   const edge=i=>[u+r*Math.cos(i*tau/48),y+r*Math.sin(i*tau/48)]

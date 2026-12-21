@@ -173,6 +173,7 @@ export function pavedCourt(x,z){
     if(!site.kind)continue
     const dx=x-site.x,dz=z-site.z
     const u=dx*site.rx+dz*site.rz,v=dx*site.rz-dz*site.rx
+    if(site.kind==='glass'&&Math.abs(u)<=12&&Math.abs(v+site.depth/2+47)<=4.5)return true
     if(site.kind==='circus'){
       if(u>=-66.3&&u<0&&Math.abs(v)<7.5)return true
       if(Math.abs(Math.abs(u)-40)<=13&&Math.abs(Math.abs(v)-40)<=13)continue

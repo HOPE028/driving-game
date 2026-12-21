@@ -460,6 +460,89 @@ const prints={
         line([x,y-11,x+17,y,x,y+11,x-17,y],'#c93048',1,true)
       }
     }
+  },
+  depths({c,fill,label,line,random}){
+    const sea=c.createLinearGradient(0,0,0,256)
+    sea.addColorStop(0,'#1986a2')
+    sea.addColorStop(1,'#10203e')
+    fill(sea)
+    for(let i=0;i<28;i++){
+      const x=520*random(),w=30*random()
+      line([x,0,x+w,0,x-85,230,x-136,256],'#c8fff610',1,true)
+    }
+    for(let i=0;i<320;i++){
+      c.fillStyle='#bdf3ef83'
+      c.fillRect(512*random(),256*random(),2,2)
+    }
+    label('DEEP TIME',256,92,73,'#d9f5ec',447,'bold Georgia')
+    line([51,148,466,148],'#ffe7ac',2)
+    label('THE  OCEAN  GALLERIES',256,175,25,'#d6f8ff',439)
+    label('GOTHAM MUSEUM    /    LEVEL 2',256,218,18,'#ffe9bc',441)
+  },
+  canopy({c,fill,line,random}){
+    const g=c.createLinearGradient(0,0,0,256)
+    g.addColorStop(0,'#11394b')
+    g.addColorStop(.39,'#538d8b')
+    g.addColorStop(.88,'#dbcd84')
+    g.addColorStop(1,'#133c32')
+    fill(g)
+    for(let i=0;i<50;i++){
+      const x=random()*520,y=230-random()*180,k=i<23?'#21403970':'#132c2bba'
+      line([x,256,x+7,y],k,3)
+      for(let j=0;j<7;j++){
+        c.save()
+        c.translate(x+7,y)
+        c.rotate((j-3)*.57)
+        line([0,0,-8,-24,1,-50-random()*15,6,-20],k,1,true)
+        c.restore()
+      }
+    }
+  },
+  orchid({c,fill,line,label}){
+    fill('#112e2b')
+    for(const [x,y,t] of [[69,117,-.7],[451,52,.4],[30,6,.6],[483,218,.1],[105,244,1]]){
+      c.save()
+      c.translate(x,y)
+      c.rotate(t)
+      for(let i=0;i<5;i++){
+        c.rotate(Math.PI*.4)
+        c.beginPath()
+        c.ellipse(0,-36,28,48,.12,0,Math.PI*2)
+        c.fillStyle=i%2?'#ff8da7':'#fecebb'
+        c.fill()
+        for(let k=-2;k<=2;k++)line([0,0,k*8,-49],t<.3?'#da5d7b':'#f9ede3',1)
+      }
+      c.fillStyle='#ffcb53'
+      c.fillRect(-7,-6,14,12)
+      c.restore()
+    }
+    label('NIGHT BLOOM',256,110,39,'#fff4c9',319,'bold Georgia')
+    label('O R C H I D   S H O W',256,157,17,'#ffd6e0',238)
+    line([164,184,348,184],'#d3b175')
+    label('CONSERVATORY  /  EAST WING',256,209,12,'#e3f3cc',244)
+  },
+  palmGlass({c,fill,line,random}){
+    const g=c.createRadialGradient(256,273,7,256,248,270)
+    for(const [k,a] of [[0,'#ffefac'],[.24,'#9fd6a1'],[.62,'#1f7776'],[.91,'#225467'],[1,'#163f4f']])g.addColorStop(k,a)
+    fill(g)
+    for(let i=0;i<500;i++){
+      const x=random()*512,y=random()*246
+      line([x,y,x+random()*7,y+1],'#d3fded24',.4+random()*2)
+    }
+    c.translate(256,256)
+    c.rotate(-Math.PI*.5)
+    for(let j=0;j<24;j++){
+      line([0,0,0,-268],'#0e223990',1.7)
+      line([0,-106,9,-184,0,-221,-9,-184,0,-106],'#ffe19960',1)
+      c.rotate(Math.PI/24)
+    }
+    for(const r of [44,101,160,203,211,236]){
+      c.strokeStyle='#12353af0'
+      c.lineWidth=2
+      c.beginPath()
+      c.arc(0,0,r,0,Math.PI*2)
+      c.stroke()
+    }
   }
 }
 

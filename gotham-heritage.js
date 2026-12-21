@@ -1,5 +1,5 @@
-import {both,tau,iron,limestone,bronze,brass,gold,ice} from './gotham-masonry.js'
-import {roundel,lancet,pinnacle,bed,bench} from './gotham-ornament.js'
+import {both,tau,iron,slate,glass,limestone,bronze,brass,gold,ice} from './gotham-masonry.js'
+import {lunette,roundel,lancet,pinnacle,bed,bench,fanlight} from './gotham-ornament.js'
 
 const stone=0xa9a397,ivory=0xede0c1,copper=0x38796f,roof=0x284554
 const blue=0x9acbff,scarlet=0xffa5b9,granite=0x655d60
@@ -175,4 +175,324 @@ function cathedral(s){
   rose(rear,0,27.45,-.6,8.62)
 }
 
-export const heritage={cathedral}
+// Suspended baleen whale skeleton. The vertebrae sit on a continuous
+// spine. Paired ribs shorten into the tail, behind the atrium glazing.
+function skeleton(s){
+  const bone=0xffdfad
+  const {lit,body}=s
+  const beam=(p,q,width,tint)=>s.beam(p,q,width,tint,lit)
+  const box=(x,y,z,w,h,d,c)=>s.box(x,y,z,w,h,d,c,c===bone?lit:body)
+  const z=4.63
+  const spine=t=>[-6.92+t*19.41,17.53+1.47*Math.sin(t*5.2),z-1.4*t*t]
+  for(let j=0;j<34;j++){
+    const p=spine(j/34),r=.33-j*.0054
+    beam(p,spine((j+1)/34),r,bone)
+    box(p[0],p[1],p[2],r*.94,r*1.84,r*2.3,bone)
+    if(j%7===0)box(p[0],(p[1]+23)*.5,p[2],.033,23-p[1],.033,iron)
+    if(j>=16)continue
+    const h=3.7*(1.09-j*.042),width=2.41-.076*j
+    for(const k of both){
+      const rib=i=>{
+        const t=i/6
+        return [p[0]+t*(.34+j*.078),p[1]-h*(.48-.48*Math.cos(t*3.14)),
+          p[2]+k*width*Math.sin(t*2.44)]
+      }
+      for(let i=0;i<6;i++)beam(rib(i),rib(i+1),.096,bone)
+    }
+  }
+  for(const k of both){
+    const tip=[-13.74,15.15,z],a=[-7.26,17.16,z+k*1.19]
+    const jaw=[-8.08,14.78,z+k*1.83],snout=[-12.16,16,z+k*.69]
+    beam(spine(0),a,.96,bone)
+    beam(a,snout,.66,bone)
+    beam(snout,tip,.37,bone)
+    beam(a,jaw,.27,bone)
+    beam(jaw,tip,.21,bone)
+    const fin=[-2.52,14.48,z+k*3.18]
+    beam([-5.38,16.19,z+k*1.93],fin,.44,bone)
+    for(let j=0;j<4;j++)beam(fin,[.57-j*.33,12.66+j*.58,z+k*3.44],.13,bone)
+    beam(spine(1),[14.06,16.7,z+k*2.13],.17,bone)
+  }
+}
+
+function museum(s){
+  const {b,body,lit,near,far,box,w,d,solid,beam,wall,drum}=s
+  const patina=0x426961,marble=0xe1d4ba
+  if(!near){
+    // An actual ten-metre recess separates the exhibit from the street.
+    box(0,12,29,w-.44,24,37.6,granite)
+    for(const k of both)box(k*26.33,14,5,16.8,28,11.7,marble)
+    box(0,25.36,24,44,4.69,48.66,stone)
+    box(0,28.17,24,41.11,1.36,43.21,bronze)
+    drum(0,28.71,25,15.28,6.33,patina,15.28,24)
+    drum(0,34.51,25,16.01,1.02,marble,16.01,24)
+    s.dome(0,35.51,25,15.93,11.74,roof)
+    drum(0,46.79,25,4.17,1.73,brass)
+    if(far)return
+    solid(0,24,w,d,49,23)
+    solid(0,-4,37,8,2.56)
+    solid(0,-12,34.1,8.61,2.48)
+    for(let i=0;i<24;i++){
+      const a=tau*i/24
+      const pt=j=>[16.07*Math.sin(a)*Math.cos(j),35.54+11.86*Math.sin(j),25+16.07*Math.cos(a)*Math.cos(j)]
+      for(let j=0;j<5;j++)beam(pt(j*.313),pt((j+1)*.313),.18,patina)
+      drum(15.18*Math.sin(a),29.29,25+15.18*Math.cos(a),.73,4.66,ice,.73,6,lit)
+    }
+    s.art('twilight',0,13.12,10,36,19.8,.53)
+    for(const side of both){
+      box(side*17.73,14.86,5.16,.57,16.44,10.11,patina)
+      box(side*17.73,21.31,5.16,.69,.26,9.94,brass)
+      box(side*17.73,9.5,5.16,.69,.26,9.94,brass)
+    }
+    s.box(0,4.47,2,37,8.92,8.62,patina)
+    s.box(0,7.92,-3.82,38.08,1.81,8.89,bronze)
+    s.box(0,7.21,-3.94,37,.22,8.95,iron)
+    s.box(0,23.88,-2.57,39.62,2.98,5.61,patina)
+    s.sign(0,23.92,-5.48,29.02)
+    s.box(0,1.21,-3.94,37,2.52,7.96,marble)
+    s.stairs(0,-7.89,34.16,14,.177,.595,stone)
+    for(const k of both){
+      s.box(k*17.71,15.3,-1.69,1.48,26.94,5,limestone)
+      s.solid(k*17.71,-2,1.52,4.51,26.94)
+      s.glow(k*14.2,6,-7,25,ice,.83)
+      s.glow(k*25.9,4,-4,18,gold,.74)
+      s.stone(k*26.43,14.03,-1.04,17.33,28.12)
+      for(const y of [1.14,7.12,22.31,27.75])box(k*26.43,y,-1.14,17.6,.67,1.44,marble)
+      s.art('depths',k*26.42,10.59,-1.31,14,6.79,1.13)
+    }
+    for(const y of [1,6.32,18.74,23.99])box(0,y,29,w+.72,.47,38.51,marble)
+    for(let i=-4;i<=4;i++)box(i*3.74,15.43,.1,.17,14.86,.31,copper)
+    for(const y of [10.85,17.54,21.91])box(0,y,.12,35,.15,.17,brass)
+  }else{
+    skeleton(s)
+    for(let j=-3;j<=3;j++){
+      box(j*4.84,22.31,-2.59,.27,.21,4.94,bronze)
+      box(j*4.84,22.3,-2.79,.12,.27,2.66,ice,lit)
+    }
+    if(b.panes)s.f.wall(b.panes,0,15.58,.35,35,14.22,undefined,0x8ecaea)
+    for(let i=-3;i<=3;i++){
+      const x=i*4.58
+      s.art('concourse',x,4.74,-2.46,4.54,4.54,1.28)
+      if(i%2===0)s.doors(x,2.49,-2.61,3.4,bronze)
+      box(x,6.99,-5.14,3.86,.08,.33,ice,lit)
+      s.halo(x,6.92,-5.14,4.6,ice,.42)
+      box(x,21.98,4,.43,.44,2.11,ice,lit)
+    }
+    for(const k of both){
+      for(let j=0;j<4;j++)s.column(k*(14.05+j*1.25),-6.75,2.47,4.81,.32,stone)
+      for(let j=0;j<3;j++){
+        const x=k*(26.43+(j-1)*4.68)
+        s.window(x,15.02,-1.35,3.12,6.54,0,bronze,true)
+        s.art('hearth',x,17.57,-1.46,2.79,4.67)
+        s.window(x,2.08,-1.36,3.6,3.71,0,granite)
+        s.art(j===1?'concourse':'twilight',x,3.91,-1.52,3.4,3.14,.85)
+        wall(x,3.91,-1.61,.12,3.14,bronze)
+      }
+      beam([k*14,3.47,-7.93],[k*14,1.16,-16.08],.16,brass)
+      for(let j=0;j<7;j++)box(k*14,2.86-j*.35,-8.41-j*1.17,.097,1.14,.097,bronze)
+      for(let j=0;j<8;j++)box(k*(19.6+j*1.92),24.76,-1.28,.78,2.86,.57,bronze)
+    }
+  }
+  for(const k of [-1,0,1]){
+    const face=s.flank(k)
+    if(!near){
+      face.stone(0,11.94,.013,face.w,23.96)
+      face.glow(0,4,-2,19,gold,.76)
+      if(k){
+        face.box(k*-19.18,13.98,-.12,10.19,28.15,.42,marble)
+        face.stone(k*-19.57,14.02,-.45,10.57,27.81)
+        face.art('seal',k*-19,15.09,-.69,8,4)
+        for(const y of [1.12,7.12,22.31,27.75])face.box(k*-19.2,y,-.62,11.31,.63,1.26,marble)
+        for(const a of both)face.box(k*(-19.38+a*4.63),14.02,-.58,.77,27.77,.91,marble)
+        for(let i=-2;i<=2;i++)face.box(k*(-19.25+i*1.68),24.76,-.75,.66,2.86,.76,bronze)
+      }else{
+        face.art('depths',0,12.38,-.29,16.2,8.22)
+        face.box(0,5.33,-.48,17,.65,1.69,patina)
+        face.sign(0,6.76,-.31,17)
+      }
+    }
+    if(k)for(const x of [-21.22,-17.5]){
+      fanlight(face,k*x,1.72,-.72,2.58,4.66,'twilight',bronze)
+      fanlight(face,k*x,8.57,-.72,2.58,3.75,'hearth',bronze)
+    }
+    const n=k?6:11
+    for(let j=0;j<n;j++){
+      const x=(j-(n-1)*.5)*6.03+(k?5.22*k:0)
+      if(!k&&Math.abs(x)<9){
+        if(near)face.doors(x*.76,.06,-.49,3.37,patina)
+        continue
+      }
+      if(near){
+        face.window(x,1.7,-.23,4.72,3.69,0,slate)
+        face.art('twilight',x,3.59,-.3,4.38,3.29,.79)
+        for(let i=-1;i<=1;i++)face.wall(x+i*1.23,3.55,-.38,.091,3.62,bronze)
+      }
+      fanlight(face,x,7.16,-.26,4.61,10.79,j%3?'hearth':'twilight',marble)
+      if(!near)face.box(x,21.46,-.12,3.18,1.77,.61,stone)
+    }
+  }
+  for(const k of both){
+    bed(s,20*k,-12.71,4.55,4.61,.8,granite)
+    bench(s,26*k,-8.3,4.13)
+  }
+}
+
+const verdigris=0x508f84,green=0x1a4946,mint=0x9dffcd
+
+// The central gallery is taller and projects eight metres past both orchid
+// halls. Real foliage sits between the outer shell and the lit inner screen.
+function palmHouse(s,x,r,y,rise,setback){
+  const {at,b,box,body,lit,near,d}=s
+  const end=d-setback,L=end-setback,mid=d*.5
+  const steps=s.max?24:16
+  const p=(i,v,k=0)=>at(x+(r+k)*Math.cos(i*Math.PI/steps),y+(rise+k)*Math.sin(i*Math.PI/steps),v)
+  if(!near){
+    s.solid(x,mid,2*r,L,y+rise,y*.57)
+    box(x,.51,mid,r*2,1.02,L,stone)
+    box(x,y*.5,mid,r*2-18,y,Math.max(2,L-26),green)
+    for(let i=0;i<steps;i++){
+      body.quad(p(i,setback),p(i+1,setback),p(i+1,end),p(i,end),i%2?0x406475:0x36596c)
+      if(i%2===0)body.quad(p(i,setback,.18),p(i+.125,setback,.18),p(i+.125,end,.18),p(i,end,.18),verdigris)
+    }
+    box(x,y+rise+.29,mid,1.66,.72,L+.95,green)
+    box(x,y+rise+.74,mid,.85,.18,L+.34,bronze)
+    for(let j=0;j<=10;j++){
+      const v=setback+L*j/10
+      s.drum(x,y+rise+.77,v,.24,j%5?.87:2.78,brass,.04,7)
+      if(!j||j===10)continue
+      for(let i=0;i<steps;i++)body.quad(p(i,v-.17,.28),p(i+1,v-.17,.28),p(i+1,v+.17,.28),p(i,v+.17,.28),green)
+    }
+  }
+  for(const back of [false,true]){
+    const a=back?s.flank(0):s,X=back?-x:x,V=setback
+    if(!near){
+      lunette(a,'palmGlass',X,y,V+.14,r,rise,steps)
+      a.arch(X,y,V-.21,r+.3,rise+.3,.6,green)
+      a.arch(X,y,V-.39,r*.63,rise*.63,.31,verdigris)
+      for(let j=0;j<=12;j++){
+        const t=j*Math.PI/12
+        a.beam([X,y,V-.24],[X+r*Math.cos(t),y+rise*Math.sin(t),V-.24],.25,green)
+      }
+      a.arch(X,y,V-.54,r*.17,rise*.17,.71,bronze)
+      a.box(X,y,V-.13,2*r+.67,.68,1.32,green)
+      for(let j=-4;j<=4;j++){
+        const u=X+j*r/4
+        a.box(u,y*.5,V,.32,y,.52,verdigris)
+        a.box(u,1.78,V-.09,.75,2,.8,green)
+      }
+      for(let j=1;j<4;j++)a.box(X,1+(y-1)*j/4,V-.11,r*2,.2,.26,green)
+      for(const k of both){
+        const u=X+k*r*.5
+        a.art('canopy',u,(y+1)/2,V+12.75,r+.38,y-1)
+        a.glow(u,3,V+4,14,mint,1.11)
+      }
+    }else{
+      for(let j=0;j<8;j++){
+        const u=X+(j-3.5)*r/4
+        if(b.panes)a.f.wall(b.panes,u,(1+y)/2,V+.12,r/4,y-1,undefined,0x86d7cb)
+        for(const k of both)a.wall(u+k*r/24,(1+y)/2,V,r*.0042,y-1,green)
+        a.arch(u,y-2.78,V-.32,r/8,2.18,.15,green)
+        a.box(u,y-.56,V-.23,.25,.25,.19,brass)
+      }
+      a.arch(X,y,V-.61,r*.9,rise*.9,.14,brass)
+      for(let j=-4;j<=4;j++){
+        const u=X+j*r/4
+        a.box(u,y-.68,V-.26,.73,.33,.78,brass)
+        a.box(u,2.76,V-.26,.93,.24,.82,bronze)
+      }
+      a.wall(X,y,V-.83,r*2,.087,gold,lit)
+    }
+  }
+}
+
+function conservatory(s){
+  const {b,near,box,lit,d}=s
+  if(s.far)return
+  palmHouse(s,0,20,18,14.1,0)
+  for(const k of both){
+    palmHouse(s,k*38.75,18.75,11.8,8.65,8)
+    const a=s.flank(k)
+    if(!near){
+      box(20*k,9,d/2,.24,18,d,0x255555)
+      box(k*38.75,7,d/2,1,14,d-21,green)
+      box(k*20,13,d/2,.55,.44,d,verdigris)
+      for(const x of [18,34])s.glow(x*k,1,-11,10,mint,.9)
+      for(const x of [28,49]){
+        s.halo(x*k,4.67,5,2.47,gold)
+        s.glow(x*k,4.61,5,12,gold)
+      }
+      for(const i of [-1,0,1]){
+        a.art('canopy',i*19.63,6.37,8.91,19.73,10.8)
+        a.glow(i*19.63,4.81,3.87,14,mint)
+      }
+      for(const j of [1,4,7,10])a.box(0,j+.06,0,d-16.26,.19,.26,verdigris)
+      for(let i=-5;i<=5;i++)a.box(i*5.86,5.83,0,.41,11.81,.42,green)
+      a.box(0,11.7,0,d-15,.39,.87,green)
+      a.box(0,11.5,-.17,d-15,.085,.63,bronze)
+    }else{
+      for(let i=-5;i<5;i++){
+        const u=(i+.5)*5.86
+        a.arch(u,8.73,-.23,2.93,2.73,.22,verdigris)
+        if(b.panes)a.f.wall(b.panes,u,6.34,.08,5.84,10.55,undefined,0x78c1cf)
+        for(const j of [-1,0,1])a.wall(u+j*1.35,6.42,-.11,.073,10.63,green)
+        a.box(u,9.85,-.14,1.35,.28,.31,brass)
+      }
+      for(let j=-4;j<=4;j++)a.box(j*6.39,2.14,-.22,1.32,2.3,.69,green)
+      for(const a of [s,s.flank(0)]){
+        a.doors(k*38.75,.08,6.98,4.69,green)
+        a.box(k*38.75,4.33,6.18,12.91,.39,4,green)
+        a.box(k*38.75,4.13,4.37,12.92,.13,.18,brass)
+        a.art('orchid',k*38.75,7.26,7.45,10.74,4.99)
+        for(const j of both)a.column(k*38.75+j*5.8,4.82,0,4.1,.19,verdigris)
+      }
+    }
+    for(const x of [18,34])bed(s,k*x,-11,10.21,4.58,.77,green)
+    bench(s,k*24,-9.6,4.87)
+    for(let i=0;i<3;i++){
+      const x=k*(17.3-3.04*i),v=-18-11*i
+      if(near){
+        s.drum(x,0,v,.62,1.07,green,.47)
+        s.drum(x,1.67,v,.57,.53,bronze,.09)
+      }else{
+        box(x,.87,v,.72,1.64,.72,green)
+        box(x,1.41,v,.79,.58,.79,gold,lit)
+        s.glow(x,1.5,v,10.9,gold)
+        s.halo(x,1.46,v,3.47,gold)
+        s.solid(x,v,.9,.9,2)
+      }
+    }
+  }
+  if(!near){
+    // Meet the square end of Conservatory Drive under the asphalt. The
+    // tyre contact patch already extends around the end as a semicircle.
+    s.ground(0,-47,24,9,stone,-.016)
+    box(0,6.25,-1.04,22,1.86,2.57,green)
+    s.sign(0,6.25,-2.42,19.2)
+    box(0,5.01,-2.65,23,.75,6.19,green)
+    box(0,4.81,-5.8,22.76,.14,.18,brass)
+    box(0,2.41,-.91,21,4.83,2,stone)
+    s.solid(0,-.97,21,1.94,4.8)
+    for(const x of [-10,-4,4,10]){
+      s.glow(x,4.35,-5,9,gold,.88)
+      s.halo(x,4.22,-5,2,gold)
+      s.solid(x,-5.02,.51,.51,4.82)
+    }
+    return
+  }
+  for(let i=-1;i<=1;i++)s.doors(i*6.9,.08,-2.04,5.71,green)
+  for(const x of [-10,-4,4,10]){
+    s.column(x,-5.02,0,4.7,.21,green)
+    box(x,4.38,-4.56,1,.08,.67,gold,lit)
+  }
+  for(const v of [0,1])for(const k of both){
+    const a=v?s.flank(0):s
+    if(v)a.doors(k*3.5,.08,-.39,5.46,green)
+    a.column(k*15,-.58,.1,17.9,.38,green)
+    for(const y of [4.24,8.15,15.29]){
+      a.box(k*15,y,-.56,1.25,.19,1.28,bronze)
+      a.box(k*15,y+.23,-.56,1.22,.25,1.24,gold,lit)
+    }
+  }
+}
+
+export const heritage={cathedral,museum,glass:conservatory}
