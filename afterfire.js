@@ -1,3 +1,8 @@
+// The turbine roar and blue plume pulse together, including in mirrors.
+export function jetFlutter(age) {
+  return .11*Math.sin(age*89) + .16*Math.sin(age*47) + .1*Math.sin(age*13)
+}
+
 // One envelope drives the exhaust light and sound. Delays are in seconds of
 // driving time, so a paused lap cannot leave a wall-clock timer running.
 export class Afterfire {

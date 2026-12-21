@@ -35,9 +35,9 @@ function panel(model,indicators){
   }
   function dial(x,divisions,name){
     const shade=ink.createRadialGradient(x,128,1,x,150,137)
-    shade.addColorStop(0,'#25323a')
-    shade.addColorStop(.83,'#0e1419')
-    shade.addColorStop(1,'#020407')
+    shade.addColorStop(0,'#141619')
+    shade.addColorStop(.83,'#08090c')
+    shade.addColorStop(1,'#010204')
     ink.fillStyle=shade
     ink.beginPath()
     ink.arc(x,150,137,0,2*pi)
@@ -73,13 +73,13 @@ function panel(model,indicators){
   model.userData.instruments=car=>{
     const now=performance.now(),burn=car.rocketBurn,wait=car.rocketCooldown
     const spool=car.rocketSpool
-    const state=spool?'SPIN UP':burn?'FIRING':wait?'COOLING':car.rocketReserve?'ARMED':'EMPTY'
+    const state=spool?'SPIN UP':burn?'FIRING':wait?'COOLING':'ARMED'
     if(now<next&&state===last)return
     if(state!==last)indicators.color.setHex(burn?0x42caff:spool?0xc6f4ff:0xff942a)
     last=state
     next=now+33
     c.drawImage(print,0,0)
-    const color=burn||spool?blue:amber,remaining=spool||burn||wait||car.rocketReserve
+    const color=burn||spool?blue:amber,remaining=spool||burn||wait||car.spec.rocket.seconds
     needle(157,car.rpm/7000,'#ff5927')
     needle(803,spool?1-spool/car.rocketDelay:burn?1:0,color)
     for(let i=0;i<16;i++){
@@ -93,17 +93,49 @@ function panel(model,indicators){
   }
 }
 
-export function fitCockpit(model){
+// Fr3akShow's Batarang lies in the source mesh's XZ plane. Fit the wings
+// to the black hub and crown the face so highlights move as the driver turns.
+function hubBadge(g){
+  g.rotateX(-pi/2).center()
+  const scale=.092/(g.boundingBox.max.x-g.boundingBox.min.x)
+  g.scale(scale,scale,scale*8)
+  const {position,normal}=g.attributes
+  for(let i=0;i<position.count;i++){
+    const x=position.getX(i),y=position.getY(i),nz=normal.getZ(i)
+    position.setZ(i,position.getZ(i)+x*x*1.8+y*y*4)
+    normal.setXY(i,normal.getX(i)-3.6*x*nz,normal.getY(i)-8*y*nz)
+  }
+  g.normalizeNormals()
+  return g.translate(0,-.002,-.037)
+}
+
+// A small, view-dependent reflection keeps the polished gold readable
+// under the dash brow without a new light or a reflection pass.
+function polishedGold(){
+  const canvas=document.createElement('canvas')
+  canvas.width=canvas.height=128
+  const c=canvas.getContext('2d'),shine=c.createLinearGradient(41,79,87,103)
+  for(const [at,color] of [[0,'#955119'],[.19,'#efad33'],[.32,'#fff4bb'],
+    [.4,'#ffe180'],[.57,'#d6911e'],[.65,'#ae6716'],[.83,'#ffdc69'],[1,'#fff0be']])
+    shine.addColorStop(at,color)
+  c.fillStyle=shine
+  c.fillRect(0,0,128,128)
+  const matcap=new T.CanvasTexture(canvas)
+  matcap.colorSpace=T.SRGBColorSpace
+  return new T.MeshMatcapMaterial({name:'Batarang',matcap,toneMapped:false})
+}
+
+export function fitCockpit(model,emblem){
   const batches=new Map()
   function finish(color,metalness=.32,roughness=.58){
     return new T.MeshStandardMaterial({color,metalness,roughness})
   }
-  const hide=finish(0x23262b,.04,.8),alloy=finish(0xadadb1,.83,.3)
-  const trim=finish(0x424750,.62,.41),black=finish(0x090b10,.18,.63)
-  const carbon=finish(0x44464d,.27,.41)
+  const hide=finish(0x121317,.03,.91),alloy=finish(0x67686d,.8,.36)
+  const trim=finish(0x292b31,.58,.46),black=finish(0x050508,.12,.75)
+  const carbon=finish(0x2a2b30,.31,.43)
   carbon.map=upholstery(true)
   hide.map=upholstery(false)
-  const leather=new T.MeshStandardMaterial({map:steeringLeather(),roughness:.78})
+  const leather=new T.MeshStandardMaterial({color:0xbebec4,map:steeringLeather(),roughness:.84})
   const hot=new T.MeshBasicMaterial({color:0xff942a,toneMapped:false})
   function add(material,geometry,wheel=false){
     if(material===carbon||material===hide){
@@ -266,20 +298,24 @@ export function fitCockpit(model){
   }
   wheel(trim,padded(.053,.137,.029,.012).translate(0,-.103,0))
   wheel(carbon,padded(.033,.087,.015,.007).translate(0,-.103,-.014))
-  for(const [r,z,m] of [[.067,0,black],[.061,-.009,trim],[.044,-.016,black]])
+  for(const [r,z,m] of [[.068,0,black],[.065,-.009,trim],[.054,-.016,black]])
     wheel(m,disc(r,.036,48).translate(0,0,z))
-  wheel(alloy,lip(.059,.0017).translate(0,0,-.027))
-  wheel(trim,lip(.041,.0025).translate(0,0,-.034))
+  wheel(alloy,lip(.064,.0012).translate(0,0,-.027))
+  wheel(trim,lip(.052,.002).translate(0,0,-.034))
   for(let i=0;i<6;i++){
-    const angle=pi*i/3,x=.051*Math.sin(angle),y=.051*Math.cos(angle)
+    const angle=pi*i/3,x=.059*Math.sin(angle),y=.059*Math.cos(angle)
     wheel(alloy,disc(.004,.007,6).translate(x,y,-.029))
     wheel(black,disc(.002,.004,6).translate(x,y,-.031))
   }
-  for(const x of [-.009,.009])wheel(hot,padded(.01,.034,.003,.001).rotateZ(-.36).translate(x,0,-.035))
+  if(emblem){
+    wheel(polishedGold(),hubBadge(emblem))
+  }else{
+    for(const x of [-.009,.009])wheel(hot,padded(.01,.034,.003,.001).rotateZ(-.36).translate(x,0,-.035))
+  }
   for(const [material,groups] of batches)groups.forEach((parts,i)=>{
     if(!parts.length)return
     const mesh=new T.Mesh(mergeGeometries(parts),material)
-    mesh.name=(i?'Steer_':'Interior_')+material.color.getHexString()
+    mesh.name=(i?'Steer_':'Interior_')+(material.name||material.color.getHexString())
     model.add(mesh)
   })
   panel(model,hot)

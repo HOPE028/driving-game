@@ -11,7 +11,7 @@ const advance = (car, seconds, input = {}) => {
   for (let i = 0; i < Math.round(seconds / stepSize); i++) car.step(stepSize, input)
 }
 
-test('one tap from rest spins for two seconds, fires for eight and cools for 25', () => {
+test('one tap from rest spins for two seconds, fires for eight and cools for ten', () => {
   const car = new Vehicle(bat)
   const run = new TimeTrial(car, circuit)
   assert.ok(car.fireRocket())
@@ -27,8 +27,8 @@ test('one tap from rest spins for two seconds, fires for eight and cools for 25'
   assert.equal(car.fireRocket(), false)
   advance(car, 8 - stepSize)
   assert.equal(car.rocketBurn, 0)
-  assert.equal(car.rocketCooldown, 25)
-  advance(car, 25 - stepSize)
+  assert.equal(car.rocketCooldown, 10)
+  advance(car, 10 - stepSize)
   assert.equal(car.fireRocket(), false)
   advance(car, stepSize)
   assert.ok(car.fireRocket())
@@ -86,20 +86,38 @@ test('the four-speed V8 reaches 266 km/h and the jet takes it to 290', () => {
 
 test('Year Two launches with a rear bias and settles to 25 percent front', () => {
   assert.equal(bat.massKg, 2100)
-  assert.equal(engineTorque(bat, 3500), 900)
-  assert.ok(Math.abs(engineTorque(bat, 5800) * 5800 * Math.PI / 30 / 745.7 - 650) < 1)
+  assert.equal(engineTorque(bat, 3500), 1250)
+  assert.ok(Math.abs(engineTorque(bat, 5800) * 5800 * Math.PI / 30 / 745.7 - 900) < 1)
   for (const wet of [0, 1]) {
     const car = new Vehicle(bat)
     car.wetness = wet
     car.reset()
     advance(car, .35, { throttle: 1 })
     assert.equal(car.frontShare, .4)
-    advance(car, 3.75, { throttle: 1 })
-    if (!wet) assert.ok(Math.abs(car.speed * 3.6 - 100) < 2)
+    advance(car, wet ? 3.15 : 2.35, { throttle: 1 })
+    assert.ok(Math.abs(car.speed * 3.6 - 100) < 3)
     assert.equal(car.gear, 2)
+    if (wet) assert.ok(car.frontShare > .25 && car.frontShare <= .4)
+    advance(car, 2.5, { throttle: 1 })
     assert.equal(car.frontShare, .25)
-    assert.ok(car.speed > 22)
   }
+})
+
+test('a single cold jet launch reaches 290 on a straight even with no gas', () => {
+  const v8 = new Vehicle(bat), gas = { throttle: 1 }
+  advance(v8, 2, gas)
+  for (const throttle of [0, 1]) {
+    const car = new Vehicle(bat)
+    assert.ok(car.fireRocket())
+    advance(car, 2, { throttle })
+    assert.equal(car.speed, throttle ? v8.speed : 0)
+    advance(car, throttle ? 3 : 6, { throttle })
+    assert.ok(car.rocketBurn > 0)
+    assert.equal(Math.round(car.speed * 3.6), 290)
+    assert.ok(car.speed * 3.6 <= 290)
+  }
+  advance(v8, 6, gas)
+  assert.ok(v8.speed * 3.6 > 200)
 })
 
 test('kickdown waits for sustained demand and reverse stays below 56 km/h', () => {
@@ -116,26 +134,25 @@ test('kickdown waits for sustained demand and reverse stays below 56 km/h', () =
   assert.ok(car.speed * 3.6 > 55 && car.speed * 3.6 <= 56)
 })
 
-test('short burns use less charge, warm restart spools faster and reset refills the tank', () => {
+test('short burns cool faster and a fresh burst is always available after recharge', () => {
   const car = new Vehicle(bat)
   car.fireRocket()
   car.advanceRocket(2)
   car.advanceRocket(1)
   car.cancelRocket()
-  assert.equal(car.rocketReserve, 39)
+  assert.equal(car.rocketCooldown, 1.25)
   car.advanceRocket(car.rocketCooldown)
   assert.ok(car.fireRocket())
   assert.equal(car.rocketSpool, .4)
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < 6; i++) {
     car.advanceRocket(car.rocketSpool)
-    assert.equal(car.rocketBurn, i === 4 ? 7 : 8)
+    assert.equal(car.rocketBurn, 8)
     car.advanceRocket(car.rocketBurn)
+    assert.equal(car.rocketCooldown, 10)
     car.advanceRocket(car.rocketCooldown)
-    assert.equal(car.fireRocket(), i < 4)
+    assert.ok(car.fireRocket())
+    assert.equal(car.rocketSpool, 2)
   }
-  assert.equal(car.rocketReserve, 0)
-  car.reset()
-  assert.equal(car.rocketReserve, 40)
 })
 
 test('turbine pitch rises before ignition, roar follows thrust and fades on cutoff', () => {

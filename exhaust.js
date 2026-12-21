@@ -1,17 +1,17 @@
 import * as T from 'three'
+import { jetFlutter } from './afterfire.js'
 
 // Integrate light through a small volume at each pipe. Work in metres in
 // the chassis frame, with positive travel pointing out of the exhaust.
 const jetVertex = `
   varying vec3 start, ray;
   varying float seed, reach;
-  uniform float energy, shot, age, velocity;
+  uniform float energy, shot, age, velocity, flare;
   void main() {
     vec3 tip = instanceMatrix[3].xyz;
     seed = float(gl_InstanceID) * 13.61 + shot * 5.37;
     #ifdef TURBINE
-    // The first pressure front travels down the plume on ignition.
-    float lengthScale = 1.29 + .39*velocity + .044*sin(39.*age) + .027*sin(87.*age);
+    float lengthScale = 1.36 + .58*velocity + .56*flare;
     reach = lengthScale*max(.025,energy);
     #else
     float flicker = .81 + .16*sin(seed*2.58 + age*76.) + .09*cos(seed + age*133.);
@@ -28,13 +28,13 @@ const jetVertex = `
 const jetFragment = `
   varying vec3 start, ray;
   varying float seed, reach;
-  uniform float age, energy, drift, velocity;
+  uniform float age, energy, drift, velocity, flare, extent;
   uniform sampler2D noiseMap;
   float noiseAt(vec2 uv) { return texture2D(noiseMap,uv/128.).r - .5; }
   void main() {
     // The front faces of the instanced boxes give the ray entry point.
     vec3 dir = normalize(ray);
-    vec3 farEdge = mix(vec3(-.22,-.22,0.),vec3(.22,.22,reach),step(vec3(0.),dir));
+    vec3 farEdge = mix(vec3(-extent,-extent,0.),vec3(extent,extent,reach),step(vec3(0.),dir));
     vec3 d = abs(farEdge-start)/max(abs(dir),vec3(.00001));
     float stride = min(d.x,min(d.y,d.z))/14.;
     vec3 color = vec3(0.);
@@ -42,32 +42,28 @@ const jetFragment = `
       vec3 p = start + (float(i)+.5)*stride*dir;
       float u = p.z/reach;
       #ifdef TURBINE
-      // Advect long, fine streaks through a slower, rolling shear layer.
-      float travel = p.z - age*(4.5+velocity);
-      float roll = noiseAt(vec2(p.z*3.2-age*10.,age*2.));
-      vec2 axis = p.xy - vec2(drift,.027+.036*roll)*u*u;
-      vec2 flow = vec2(dot(axis,vec2(28.,-23.)),travel*5.);
-      float grain = noiseAt(flow) + .45*noiseAt(flow*vec2(2.4,1.6)+axis*15.);
+      // Roll the outside of the burn into the wake while the hot centre
+      // stays pinned to the nozzle. Two cross flows tear off separate tongues.
+      float travel = p.z - age*(3.6+1.8*velocity);
+      float open = smoothstep(0.,.35,p.z);
+      vec2 eddy = texture2D(noiseMap,vec2(travel*2.7,age*3.)/128.).rg - .5;
+      vec2 axis = p.xy - vec2(drift,.095)*u*u - eddy*(.055*open+.19*u*u);
+      vec2 flow = axis*mat2(21.,-14.,13.,24.) + eddy*1.5;
+      float gust = noiseAt(vec2(flow.x,travel*3.6+flow.y*.19));
+      float curl = noiseAt(vec2(flow.y+gust*2.,travel*4.8-flow.x*.14));
+      float grain = noiseAt(vec2(flow.x*2.7+curl*3.,travel*9.+flow.y));
+      float tear = gust + .8*curl + .45*grain;
+      float radius = .096 + open*(.074+.055*flare+.06*eddy.x) - .089*u*u;
       float r = length(axis);
-      // Alternate compression and expansion along the jet. Keep the
-      // pressure nodes anchored to the nozzle while turbulence passes.
-      float wave = 16.*p.z + .22*sin(age*21.) + .72*u*roll;
-      float cell = .5+.5*cos(wave);
-      float radius = (.092 + .032*cell + .02*u)*(1.-.62*u*u);
-      float radial = r/radius;
-      float field = radial - (.08+.56*u)*grain - .17*u*roll;
-      float fade = 1.-smoothstep(.33,1.,u-.24*grain);
-      float sheet = 1.-smoothstep(.62,1.06,field);
-      float shock = 1.-smoothstep(.08,.63,field+1.45*cell);
-      float core = (1.-smoothstep(.08,.93,field))*(1.-smoothstep(.02,.51,p.z));
-      float rim = exp(-68.*(field-.86)*(field-.86));
-      float ripple = noiseAt(vec2(90.*axis.x+24.*axis.y,travel*3.6));
-      float streak = smoothstep(.06,.49,ripple)*sheet;
-      vec3 light = vec3(.014,.073,.46)*sheet + vec3(.065,.14,.85)*rim;
-      light += vec3(.009,.32,.79)*streak;
-      light += vec3(.54,1.67,2.13)*shock + vec3(1.98,2.9,3.38)*core;
-      light += vec3(.003,.016,.09)*exp(-64.*r*r);
-      color += light*fade*(.94 + .7*grain);
+      float field = r/radius - (.08+open*.63+u*.62)*tear;
+      float fade = (1.-smoothstep(.32,1.02,u-.34*tear))*(1.-smoothstep(.86,1.,u));
+      fade *= 1.-smoothstep(.25,.35,max(abs(p.x),abs(p.y)));
+      float flame = 1.-smoothstep(.49,1.04,field);
+      float core = (1.-smoothstep(.09,.94,field))*(1.-smoothstep(.07,.57,p.z));
+      float lick = smoothstep(.13,.62,tear)*flame*open;
+      vec3 light = vec3(.007,.081,.89)*flame + vec3(.003,.013,.07)*exp(-43.*r*r);
+      light += vec3(.11,.74,1.38)*lick + vec3(2.38,3.01,3.43)*core;
+      color += light*fade*(.96 + .83*tear);
       #else
       vec2 flow = vec2(seed + p.x*10. + p.y*6., p.z*10.-age*73.);
       float curl = noiseAt(flow);
@@ -85,8 +81,7 @@ const jetFragment = `
       #endif
     }
     #ifdef TURBINE
-    // Soft saturation preserves the blue rim from the chase view, where
-    // the line of sight can pass through several pressure cells at once.
+    // Keep a blue rim even when looking straight through the core.
     gl_FragColor = vec4(1.-exp(-color*stride*6.5*energy),1.);
     #else
     gl_FragColor = vec4(color*stride*(5.+6.7*energy)*smoothstep(0.,.24,energy), 1.);
@@ -104,15 +99,15 @@ const spillVertex = `
 `
 const spillFragment = `
   varying vec2 offset;
-  uniform float energy, wet, age;
+  uniform float energy, wet, flare;
   void main(){
     vec2 p = offset*vec2(3.4,2.55);
     float spill = exp(-dot(p,p))*.12;
     vec2 reflection = vec2(p.x*1.9, (p.y-1.05)*.84);
     spill += wet*.22*exp(-dot(reflection,reflection));
     #ifdef TURBINE
-    vec2 footprint = (offset-vec2(0.,.44))*vec2(2.75,1.45);
-    float pool = exp(-dot(footprint,footprint))*(.32+.027*sin(45.*age));
+    vec2 footprint = (offset-vec2(0.,.44+.22*flare))*vec2(2.25,1.45);
+    float pool = exp(-dot(footprint,footprint))*(.37+.32*flare);
     gl_FragColor = vec4(vec3(.06,.39,1.)*energy*(pool+2.5*spill),1.);
     #else
     gl_FragColor = vec4(vec3(1.,.36,.085)*energy*spill,1.);
@@ -122,15 +117,16 @@ const spillFragment = `
 
 export function exhaustEffects(chassis, root, outlets, turbine = false) {
   const tips = new T.Float32BufferAttribute(outlets.flat(), 3)
-  const pixels = new Uint8Array(128*128)
+  const pixels = new Uint8Array(128*128*(turbine?2:1))
   for(let i=0; i<pixels.length; i++) pixels[i] = Math.random()*256
-  const noise = new T.DataTexture(pixels,128,128,T.RedFormat)
+  const noise = new T.DataTexture(pixels,128,128,turbine?T.RGFormat:T.RedFormat)
   noise.wrapS = noise.wrapT = T.RepeatWrapping
   noise.minFilter = noise.magFilter = T.LinearFilter
   noise.needsUpdate = true
   const uniforms = {
     noiseMap:{value:noise}, shot:{value:0}, energy:{value:0},
-    age:{value:0}, velocity:{value:0}, drift:{value:0}, wet:{value:0}
+    age:{value:0}, velocity:{value:0}, drift:{value:0}, wet:{value:0},
+    flare:{value:0}, extent:{value:turbine ? .36 : .22}
   }
   function batch(parent, geometry, vertexShader, fragmentShader) {
     const material = new T.ShaderMaterial({
@@ -144,7 +140,8 @@ export function exhaustEffects(chassis, root, outlets, turbine = false) {
     parent.add(mesh)
     return mesh
   }
-  const jets = batch(chassis,new T.BoxGeometry(.44,.44,1),jetVertex,jetFragment)
+  const width = 2 * uniforms.extent.value
+  const jets = batch(chassis,new T.BoxGeometry(width,width,1),jetVertex,jetFragment)
   const spill = batch(root,new T.PlaneGeometry(1.6,2.6).rotateX(-Math.PI/2),spillVertex,spillFragment)
   const matrix = new T.Matrix4()
   function align() {
@@ -182,10 +179,11 @@ export function exhaustEffects(chassis, root, outlets, turbine = false) {
       if(turbine){
         if(!car.rocketBurn)return visible(false)
         visible(!cockpit)
-        uniforms.age.value=car.rocketDuration-car.rocketBurn
-        const rise=T.MathUtils.smoothstep(uniforms.age.value,0,.115)
+        const age=uniforms.age.value=car.spec.rocket.seconds-car.rocketBurn
+        uniforms.flare.value=jetFlutter(age)+.55*Math.exp(-age*10)
+        const rise=T.MathUtils.smoothstep(age,0,.115)
         uniforms.energy.value=rise*T.MathUtils.smoothstep(car.rocketBurn,0,car.spec.rocket.fade)
-        uniforms.velocity.value=T.MathUtils.clamp(car.speed/112,0,1)
+        uniforms.velocity.value=T.MathUtils.clamp(car.speed*3.6/car.spec.rocket.limitKph,0,1)
         uniforms.drift.value=T.MathUtils.clamp(car.driftAngle*.16,-.07,.07)
         uniforms.wet.value=car.wetness
         return

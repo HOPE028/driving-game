@@ -91,6 +91,10 @@ export async function loadingTest(page,url){
       if(percent)await page.evaluate(value=>window.sendModel(value),percent)
       if(car.cabin&&percent===100){
         // The cockpit has its own download progress after the exterior.
+        if(car.id==='batmobile'){
+          await page.waitForFunction(()=>window.sendModel!==undefined)
+          await page.evaluate(()=>window.sendModel(100))
+        }
         await page.waitForFunction(()=>document.querySelector('#loadText').textContent==='Model downloaded')
       }
       // The garage can appear before the test gets control after the last chunk.

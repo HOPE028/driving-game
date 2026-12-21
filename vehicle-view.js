@@ -104,7 +104,7 @@ export function placeCrash(root,spec,ride){
   root.translateY(-spec.cgHeight)
 }
 
-async function loadModel(loader,spec,data,layers,remote) {
+async function loadModel(loader,spec,data,layers,remote,cabinData) {
   skipUnusedChannels(loader,spec)
   // The garage already has the bytes. Rival cars share Three's normal loader.
   const {scene}=await (data
@@ -112,7 +112,16 @@ async function loadModel(loader,spec,data,layers,remote) {
     : loader.loadAsync(spec.model))
   if(spec.rig==='batmobile'){
     const {prepareBatmobile}=await import('./batmobile.js')
-    return prepareBatmobile(scene,remote)
+    let emblem
+    if(cabinData){
+      try{
+        const badge=await loader.parseAsync(cabinData,T.LoaderUtils.extractUrlBase(spec.cabin))
+        emblem=badge.scene.getObjectByProperty('isMesh',true)?.geometry
+      }catch(error){
+        console.warn('Using the standard steering hub',error)
+      }
+    }
+    return prepareBatmobile(scene,remote,emblem)
   }
   if(spec.rig==='sketchfab-raptor')return prepareRaptor(scene,spec)
   if(spec.rig==='sketchfab-f1')return prepareFormula(scene,spec,layers)
@@ -148,7 +157,7 @@ async function assemble(spec,mirrorMap,remote,data,cabinData){
       if(spec.rig==='fleet')skipRivalCabin(loader)
       if(spec.rig==='sketchfab-r35')skipRivalCabin(loader,name=>r35Part(Number(name.split('_')[1])))
     }
-    const model=await loadModel(loader,spec,data,images.layers,remote)
+    const model=await loadModel(loader,spec,data,images.layers,remote,cabinData)
     return await rigVehicle(model,spec,mirrorMap,cabinData,images,remote)
   }catch(error){
     images.dispose()
@@ -158,7 +167,7 @@ async function assemble(spec,mirrorMap,remote,data,cabinData){
 
 async function rigVehicle(model,spec,mirrorMap,cabinData,images,remote){
   let detail
-  if(cabinData){
+  if(cabinData&&spec.id==='s13'){
     try{
       detail=await silviaCabin(cabinData,spec,mirrorMap,images.cabin)
     }catch(error){

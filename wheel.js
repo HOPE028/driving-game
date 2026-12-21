@@ -140,8 +140,8 @@ const drivingSettings = new DrivingSettings(el('driveSettings'), pick, () => fee
 const menu = new WheelMenu(el('pits'), { send: pick, tick: () => feel.tick(), turned: () => turned, view: new CarView(), pose: (view, final) => link.send({ type: final ? 'view' : 'state', view }) })
 // The game decides when a burst starts and when it is ready again.
 let rocketStatus
-function showRocket(seconds, spool, reserve) {
-  const status = spool ? 'Spin ' + spool : !seconds && reserve === 0 ? 'Empty' : seconds
+function showRocket(seconds, spool) {
+  const status = spool ? 'Spin ' + spool : seconds
   if (rocketStatus === status) return
   const active = !!spool || seconds > 0
   rocketStatus = status
@@ -149,10 +149,10 @@ function showRocket(seconds, spool, reserve) {
   cap.dataset.tap = rocket ? 'rocket' : 'center'
   cap.querySelector('use').setAttribute('href', rocket ? '#wc-rocket' : '#wc-level')
   cap.querySelector('span').textContent = !rocket ? 'Recenter' : active ? 'Stop ' + (spool || seconds) + 's' :
-    seconds < 0 ? -seconds + ' s' : status === 'Empty' ? status : 'Rocket'
+    seconds < 0 ? -seconds + ' s' : 'Rocket'
   cap.classList.toggle('firing', seconds > 0)
-  cap.classList.toggle('cooling', seconds < 0 || status === 'Empty')
-  cap.setAttribute('aria-label', active ? 'Stop rocket' : status === 'Empty' ? 'Rocket empty' : rocket ? 'Rocket' : 'Recenter')
+  cap.classList.toggle('cooling', seconds < 0)
+  cap.setAttribute('aria-label', active ? 'Stop rocket' : rocket ? 'Rocket' : 'Recenter')
 }
 function receive(packet) {
   if (packet.type === 'control') {
@@ -216,7 +216,7 @@ function receive(packet) {
   }
   if (Math.hypot(target.x - car.x, target.z - car.z) > 40 || car.spec !== spec) Object.assign(car, target)
   if (target.limiterCut) limiterUntil = performance.now() + 130
-  showRocket(spec.rocket && packet.rocket, spec.rocket && packet.spool, packet.reserve)
+  showRocket(spec.rocket && packet.rocket, spec.rocket && packet.spool)
   car.spec = spec
   car.run = packet.run
 }
@@ -570,7 +570,7 @@ function press(touch, node) {
 let tip = '', tipUntil = 0
 function hint(text) { tip = text; tipUntil = performance.now() + 1600 }
 function tap(name) {
-  if (name === 'rocket' && (rocketStatus < 0 || rocketStatus === 'Empty')) return
+  if (name === 'rocket' && rocketStatus < 0) return
   feel.tick()
   if (name === 'rear' || (name === 'camera' && rear)) {
     setRear(!rear)

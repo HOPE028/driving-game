@@ -455,9 +455,10 @@ async function downloadCar(spec){
   loadingStatus('Downloading cockpit',spec.name)
   progress(0)
   try{
-    return {data,cabinData:await downloadSilviaCabin(spec.cabin,progress)}
+    const download=spec.id==='s13'?downloadSilviaCabin:downloadModel
+    return {data,cabinData:await download(spec.cabin,progress)}
   }catch(error){
-    console.warn('Using the original Silvia interior',error)
+    console.warn('Using the standard cockpit for '+spec.name,error)
     progress(100)
     return {data}
   }
@@ -913,7 +914,6 @@ function action(name,event){
       return notify('Rocket off')
     }
     if(game.trial.countdown>0)return notify('Rocket ready at GO')
-    if(!c.rocketReserve)return notify('Rocket tank empty')
     if(c.fireRocket())notify('Thrust in '+c.rocketDelay+' s · '+(phone.owned?'Tap Stop':'Press Left Shift again')+' to cancel',c.rocketDelay)
     else if(!c.rocketCooldown)notify('Release the brakes and face forward')
     return
@@ -1416,7 +1416,6 @@ function phoneState(){
   packet.car=game.car.spec.id
   if(game.car.spec.rocket){
     const c=game.car
-    packet.reserve=Math.ceil(c.rocketReserve)
     packet.rocket=Math.ceil(c.rocketBurn)-Math.ceil(c.rocketCooldown)
     if(c.rocketSpool)packet.spool=Math.ceil(c.rocketSpool)
   }

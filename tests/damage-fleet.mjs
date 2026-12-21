@@ -647,7 +647,7 @@ test('Batmobile phone preview loads only the geometry prefix of the source', asy
 
 test('Batmobile cockpit keeps the road and center readout clear and lights the wheel on ignition',async t=>{
   const spec=CARS.find(c=>c.id==='batmobile')
-  const view=await loadVehicle(spec,null,await modelData(spec.model))
+  const view=await loadVehicle(spec,null,await modelData(spec.model),await modelData(spec.cabin))
   t.after(()=>view.dispose())
   const car=new Vehicle(spec,view.wheelCenters),track=layoutFor()
   view.driving(true)
@@ -662,6 +662,15 @@ test('Batmobile cockpit keeps the road and center readout clear and lights the w
   const panel=view.model.getObjectByName('Interior_Cluster')
   const wheel=visible.find(m=>m.name.startsWith('Steer_')&&m.material.isMeshBasicMaterial)
   assert.ok(visible.includes(panel)&&wheel)
+  const badge=visible.find(m=>m.name==='Steer_Batarang')
+  assert.ok(badge&&badge.parent===wheel.parent)
+  const hub=new Box3().setFromObject(badge,true)
+  assert.ok(Math.abs(hub.getSize(new Vector3()).x-.092)<.0001)
+  assert.equal(hit(hub.getCenter(new Vector3()).sub(eye))?.name,badge.name)
+  const reflection=badge.material.matcap
+  assert.ok(reflection?.isTexture)
+  t.mock.method(reflection,'dispose')
+  t.after(()=>assert.equal(reflection.dispose.mock.callCount(),1))
   assert.equal(hit(new Vector3(0,0,-1)),undefined)
   const center=new Box3().setFromObject(panel,true).getCenter(new Vector3())
   assert.equal(hit(center.sub(eye))?.name,panel.name)
@@ -676,9 +685,11 @@ test('Batmobile cockpit keeps the road and center readout clear and lights the w
   view.pose(car,null,track)
   view.root.updateMatrixWorld(true)
   assert.ok(!wheel.matrixWorld.equals(pose))
+  assert.ok(badge.matrixWorld.equals(wheel.matrixWorld))
+  assert.equal(badge.material.matcap,reflection)
   assert.equal(wheel.material.color.getHex(),0x42caff)
   view.cockpit(false)
-  assert.ok(!wheel.visible&&!panel.visible)
+  assert.ok(!wheel.visible&&!panel.visible&&!badge.visible)
 })
 
 test('Batmobile plume and road light follow ignition, camera and cutoff',async t=>{
@@ -700,10 +711,15 @@ test('Batmobile plume and road light follow ignition, camera and cutoff',async t
   car.speed=70
   car.wetness=1
   draw(false,true)
-  const {energy,wet,velocity}=effects[0].material.uniforms
+  const {energy,wet,velocity,flare}=effects[0].material.uniforms
   assert.equal(energy.value,1)
   assert.equal(wet.value,1)
   assert.ok(velocity.value>0)
+  const pulse=flare.value
+  car.advanceRocket(.1)
+  draw(false,true)
+  assert.notEqual(flare.value,pulse)
+  assert.equal(effects[1].material.uniforms.flare,flare)
   draw(true,false)
   const {rearView}=await import('../optics.js')
   const mirror=rearView(),scene=new Scene()

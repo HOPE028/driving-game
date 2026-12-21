@@ -70,7 +70,9 @@ for (const [id, [author, license, sources]] of Object.entries(notices)) {
 
 // Runtime conversions depend on the artist's original node layout. Check
 // both the exact downloads and the public notices that travel with them.
-for (const [id, author, title, hash] of [
+for (const [id, author, title, hash, asset = 'model'] of [
+  ['batmobile', 'Fr3akShow', 'Batman Begins Batarang',
+    'de1ccf4ed4bae88414c981bb504215a78a0d7ea7e829629fd253b3764780ab2d', 'cabin'],
   ['batmobile', 'Ander Artola', 'The Batmobile from The Batman movie',
     'ece747489a870df8c5b20c423873fc53a62bba12089bc1f295a15e214a256aef'],
   ['sti', 'iammoney45', '2006 Subaru Impreza WRX STI',
@@ -80,9 +82,9 @@ for (const [id, author, title, hash] of [
   ['f1', 'luis.adrian.villagrana', 'Formula 1 2022 Car',
     '3bc57199b9aeb0befb979de610167aec28069816011822eaa0d14b009762bba7'],
 ]) {
-  test(id + ' retains its CC BY source and acknowledges the adaptation', () => {
+  test(id + ' ' + asset + ' retains its CC BY source and acknowledges the adaptation', () => {
     const spec = CARS.find(car => car.id === id)
-    const file = readFileSync(new URL('../' + spec.model, import.meta.url))
+    const file = readFileSync(new URL('../' + spec[asset], import.meta.url))
     assert.equal(createHash('sha256').update(file).digest('hex'), hash)
     const gltf = JSON.parse(file.toString('utf8', 20, 20 + file.readUInt32LE(12)))
     const credit = gltf.asset.extras

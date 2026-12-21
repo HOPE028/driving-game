@@ -20,6 +20,8 @@ Hikari City traffic reuses the existing exterior copies of the GT-R NISMO, Silvi
 
 Velocity scales and rigs the car at runtime and adds finishes, mirrors, lights, damage, a driver’s cockpit and a fictional jet system. The phone reads the geometry from the beginning of that same GLB and applies simplified materials. The desktop and phone pictures show the optimized model rendered with the game’s studio lighting. The V8 and turbine sounds are synthesized in the browser. No film audio ships with the game.
 
+[Batman Begins Batarang](https://sketchfab.com/3d-models/batman-begins-batarang-1dbe15338f774d8d8682dc07ce8ac688) by [Fr3akShow](https://sketchfab.com/Fr3akShow) on Sketchfab. The supplied GLB identifies [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) and is preserved unchanged in `models/batarang.glb`. Velocity scales, rotates and curves the mesh at runtime, gives it a gold finish and mounts it on the steering wheel. The model credit does not confer rights to the underlying emblem or imply endorsement.
+
 ## Supplied GT-R
 
 [2023 Nissan GT-R R35 Nismo](https://sketchfab.com/3d-models/2023-nissan-gt-r-r35-nismo-5d0613a865884231b538eecd1d262abe) by [Galaxy Car Showroom](https://sketchfab.com/adrianaflak09) on Sketchfab. The listing identifies Assoluto Racing as the model source and displays [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/). The supplied file’s embedded title, author, source and license match the listing. Checked December 15, 2026.

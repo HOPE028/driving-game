@@ -124,8 +124,6 @@ export class Vehicle {
   reset(x = 0, z = 0, yaw = 0) {
     this.parts?.repair()
     this.rocketSpool = this.rocketBurn = this.rocketCooldown = this.rocketWarm = 0
-    this.rocketReserve = this.spec.rocket?.capacity ?? 0
-    this.rocketDuration = this.spec.rocket?.seconds ?? 0
     this.rocketDelay = this.spec.rocket?.spool ?? 0
     this.kickdownTime = 0
     this.x = x
@@ -490,19 +488,18 @@ export class Vehicle {
   // cannot fire a delayed launch after braking or pausing.
   fireRocket() {
     const jet = this.spec.rocket
-    if (!jet || !this.rocketReserve || this.rocketSpool || this.rocketBurn || this.rocketCooldown ||
+    if (!jet || this.rocketSpool || this.rocketBurn || this.rocketCooldown ||
         this.gear < 1 || this.forwardSpeed < -.5 || this.braking ||
         this.parts?.disabled || this.overturned || this.suspension.airborne) return false
     this.rocketDelay = this.rocketWarm ? jet.warmSpool : jet.spool
     this.rocketSpool = this.rocketDelay
-    this.rocketDuration = Math.min(this.rocketReserve, jet.seconds)
     return true
   }
 
   cancelRocket() {
     if (this.rocketBurn) {
       const jet = this.spec.rocket
-      const used = this.rocketDuration - this.rocketBurn
+      const used = jet.seconds - this.rocketBurn
       this.rocketCooldown = Math.max(1, jet.recharge * used / jet.seconds)
       this.rocketWarm = 10
     }
@@ -516,15 +513,13 @@ export class Vehicle {
       this.rocketSpool -= dt
       if (this.rocketSpool <= 1e-9) {
         this.rocketSpool = 0
-        this.rocketBurn = this.rocketDuration
+        this.rocketBurn = this.spec.rocket.seconds
       }
     } else if (this.rocketBurn) {
-      this.rocketReserve -= Math.min(this.rocketBurn, dt)
-      if (this.rocketReserve < 1e-9) this.rocketReserve = 0
       this.rocketBurn -= dt
       if (this.rocketBurn <= 1e-9) {
         this.rocketBurn = 0
-        this.rocketCooldown = this.rocketReserve ? this.spec.rocket.recharge : 0
+        this.rocketCooldown = this.spec.rocket.recharge
       }
     } else if (this.rocketCooldown) {
       this.rocketCooldown -= dt
@@ -871,7 +866,7 @@ export class Vehicle {
       // the car back to its normal top speed when the burst ends.
       const jet = s.rocket
       const taper = clamp((jet.limitKph - this.speed * 3.6) / 1.5)
-      const thrust = Math.min(1, (this.rocketDuration - this.rocketBurn + dt) / jet.rise, this.rocketBurn / jet.fade)
+      const thrust = Math.min(1, (jet.seconds - this.rocketBurn + dt) / jet.rise, this.rocketBurn / jet.fade)
       if (!this.suspension.airborne && !this.overturned && !this.parts?.disabled)
         ax += jet.thrust / s.massKg * taper * thrust
     }

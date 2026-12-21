@@ -57,7 +57,7 @@ function armor(model){
   add(model,'Body_Mirror',mergeGeometries(glass),new T.MeshStandardMaterial({name:'Mirror',color:0x8c9fb8,metalness:.94,roughness:.09}))
 }
 
-export function prepareBatmobile(scene,remote){
+export function prepareBatmobile(scene,remote,emblem){
   const model=new T.Group(),tinted=[]
   model.userData.shell=[]
   scene.updateMatrixWorld(true)
@@ -88,6 +88,6 @@ export function prepareBatmobile(scene,remote){
     for(const material of tinted)material.color.copy(finish).multiplyScalar(3).addScalar(.88)
   }
   armor(model)
-  if(!remote)fitCockpit(model)
+  if(!remote)fitCockpit(model,emblem)
   return model
 }

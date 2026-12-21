@@ -1,6 +1,7 @@
 // All continuous sounds run on the audio thread. The animation loop supplies
 // RPM, load and contact-patch data, with smoothing between updates.
 import { damageStage } from './crash-damage.js'
+import { jetFlutter } from './afterfire.js'
 import { SurfaceAudio } from './surface-audio.js'
 import { ImpactAudio } from './impact-audio.js'
 import { RainAudio } from './rain-audio.js'
@@ -60,10 +61,8 @@ function exhaustBuffer(ctx) {
 // resonances and timing scatter are listening-based estimates (VEHICLES.md).
 const voices = {
   batmobile: {
-    // Cross-plane V8. Each bank fires at uneven intervals (270°, 180°,
-    // 90°, 180°). Keep the two headers distinct through the collector.
-    cylinders: [1, .72, .64, .96, .69, 1, .91, .67], bankOrder: [0, 1, 1, 0, 1, 0, 0, 1],
-    turbo: true, delay: .27, scatter: .032, body: 1.06, ring: 1.85, bite: .19, intake: 470, whine: .265, level: .36,
+    cylinders: [1, .72, .64, .96, .69, 1, .91, .67],
+    turbo: true, intake: 405, whine: .13,
   },
   f1: {
     cylinders: [1, .85, .78, .92, .87, .81], turbo: true, delay: .035,
@@ -100,10 +99,46 @@ const voices = {
   },
 }
 
+// The Challenger pull-away has a low bank beat underneath a much rougher
+// exhaust. Harmonics here are multiples of one 720° cycle, so they follow
+// the tach through every shift. Keep the tire squeal out of the engine.
+function muscleBuffer(ctx, cylinders) {
+  const n = ctx.sampleRate * 2, cycle = n / 60
+  const buffer = ctx.createBuffer(1, n, ctx.sampleRate)
+  const out = buffer.getChannelData(0)
+  const wave = new Float32Array(Math.ceil(cycle))
+  // Orders 3–5 give the cross-plane lope, 8 is the full firing rate,
+  // 11 and 21 carry the two strong upper bands of the pass-by.
+  const orders = [[3,.7],[4,.91],[5,.54],[7,.38],[8,.74],[9,.46],
+    [11,1.06],[13,.53],[16,.29],[19,.41],[21,1.05],[23,.33],[27,.21],[31,.14]]
+  for (let i = 0; i < wave.length; i++) {
+    const angle = 2*Math.PI*i/cycle
+    for (const [order, strength] of orders) wave[i] += strength * Math.sin(order*angle + order*order*.19)
+  }
+  // Vary each exhaust stroke, keeping the eight pulses locked to the crank.
+  let air = 0, timing = 0, last = -1, gain = 1
+  for (let i = 0; i < n; i++) {
+    const beat = i * 480 / n, stroke = Math.floor(beat)
+    if (stroke !== last) {
+      gain = cylinders[stroke % 8] * (1 + .43*random())
+      last = stroke
+    }
+    const pop = Math.exp(-3*(beat-stroke))
+    air += .11 * (random() - air)
+    timing += .006 * (random() - timing)
+    const edge = Math.min(1, i/220, (n-i)/220)
+    const index = Math.floor((i + cycle + timing*cycle*.19*edge) % cycle)
+    const note = wave[index] * (.58 + .83*gain*pop)
+    out[i] = .36 * Math.tanh(.26 * note + 4.6 * gain * pop * air * edge)
+  }
+  return buffer
+}
+
 // Synthesize the exhaust once per car change, then reuse the
 // same Web Audio graph. No per-frame oscillators or decoded sample packs.
 function bankBuffer(ctx, voice) {
-  const { cylinders, bankOrder, banks = 2, scatter, body, ring, bite } = voice
+  const { cylinders, banks = 2, scatter, body, ring, bite } = voice
+  if (voice === voices.batmobile) return muscleBuffer(ctx, cylinders)
   const n = ctx.sampleRate * 2
   const buffer = ctx.createBuffer(1, n, ctx.sampleRate)
   const out = buffer.getChannelData(0)
@@ -111,19 +146,17 @@ function bankBuffer(ctx, voice) {
   const period = n / fires
   let wander = 0
   for (let bank = 0; bank < banks; bank++) {
-    const pulse = new Float32Array(Math.ceil(period * (bankOrder ? 10 : 5)))
+    const pulse = new Float32Array(Math.ceil(period * 5))
     for (let j = 0; j < pulse.length; j++) {
       const t = j / period
       const phase = 2 * Math.PI * t
-      const thump = bankOrder
-        ? body * Math.sin(phase * (.27 + .023*bank)) * Math.exp(-.52*t)
-        : body * Math.sin(phase * .38) * Math.exp(-.87*t)
-      const note = (bankOrder ? .36 : .54) * Math.sin(phase * (.88 + .055*bank)) * Math.exp(-2.08*t)
+      const thump = body * Math.sin(phase * .38) * Math.exp(-.87*t)
+      const note = .54 * Math.sin(phase * (.88 + .055*bank)) * Math.exp(-2.08*t)
       const rasp = bite * Math.sin(phase * (ring + .11*bank)) * Math.exp(-2.72*t)
       pulse[j] = voice.level * (thump + note + rasp)
     }
     for (let i = 0; i < fires; i++) {
-      if ((bankOrder ? bankOrder[i % bankOrder.length] : i % banks) !== bank) continue
+      if (i % banks !== bank) continue
       wander = wander * .68 + scatter * random()
       const start = Math.round((i + (voice.delay ?? .08)*bank + wander) * period)
       const level = cylinders[i % cylinders.length] * (1 + random() * (.11 + 2*scatter))
@@ -511,7 +544,7 @@ export class MotorAudio {
     const spinning = car.rocketSpool > 0, burning = car.rocketBurn > 0
     if (!spinning && !burning && !this.jetActive) return
     const { bass, turbine, blades, rumble, roar, air } = this.jet ??= this.createJet()
-    if (burning && !this.jetFiring && car.rocketDuration - car.rocketBurn < .15) {
+    if (burning && !this.jetFiring && car.spec.rocket.seconds - car.rocketBurn < .15) {
       // Short metal snap followed by the much heavier light-off pulse.
       this.burst(2.1 * exterior, 2900, 720, .23, 3.7)
       this.burst(1.05, 155, 43, .37, 1, true)
@@ -545,9 +578,9 @@ export class MotorAudio {
       return
     }
     // Ignition punch, then a broad, uneven rumble under the moving jet.
-    const age = car.rocketDuration - car.rocketBurn
+    const age = car.spec.rocket.seconds - car.rocketBurn
     const surge = Math.exp(-age * 10)
-    const flutter = Math.sin(age * 89) * .11 + Math.sin(age * 47) * .16 + Math.sin(age * 13) * .1
+    const flutter = jetFlutter(age)
     track(bass.source.frequency, 54 + 70 * surge + car.speed * .12 + 9 * flutter, t, .014)
     track(bass.gain, (.42 + .88 * surge) * (.93 + flutter), t, .009)
     track(rumble.gain, 4.4 + 3.2 * surge + 3 * flutter, t, .012)
@@ -666,32 +699,32 @@ export class MotorAudio {
     track(this.output.gain, level * (1 + (enclosed ? .32 : .47)*roar), t, .023)
     // Four-stroke engines fire each cylinder once per two revolutions.
     const firingHz = rpm * (profile?.cylinders.length ?? 6) / 120
-    const presence = muscle ? firingHz * .375 : profile ? firingHz * (enclosed ? 1 : 1.27) : enclosed ? firingHz : 1270
+    const presence = muscle ? Math.max(65, firingHz * .5) : profile ? firingHz * (enclosed ? 1 : 1.27) : enclosed ? firingHz : 1270
     track(this.presence.frequency, presence, t, .055)
-    track(this.presence.gain, (enclosed ? 2 : profile ? 4 : 6) * top, t, .03)
+    track(this.presence.gain, muscle ? 1.5 + 4*idle : (enclosed ? 2 : profile ? 4 : 6) * top, t, .03)
     track(this.engine.source.playbackRate, stage === 3 ? 0 : rpm / 3600 + jitter, t, limiting ? .005 : .016)
     const edge = limiting ? (cut ? -230 : 490) : 0
     const exhaust = 200*rev + 1100*pull + 460*rise + 210*overrun + edge
-    const cutoff = muscle ? 240 + .6*exterior*exhaust : 320 + exterior*exhaust + (enclosed ? 0 : 820)*roar
+    const cutoff = muscle ? 520 + 1.42*exterior*exhaust : 320 + exterior*exhaust + (enclosed ? 0 : 820)*roar
     track(this.engine.tone.frequency, cutoff, t, responseTime)
-    const pressure = .23 + rev*.23 + load*.67 + .10*overrun
+    const pressure = muscle ? .29 + .21*rev + .64*load + .75*idle + .16*overrun : .23 + rev*.23 + load*.67 + .10*overrun
     track(this.engine.gain, drive * limit * pressure * (1 + .77*rise), t, responseTime)
 
     // The exposed V8 intake opens with the pedal, even at low RPM.
     // Carry its gulp through the firewall as the revs catch up.
     track(this.intake.tone.frequency, 290 + rev*(profile?.intake ?? 700), t)
-    const airflow = muscle ? (.57*load + .22*pull) * exterior
+    const airflow = muscle ? (.58*load + .16*pull) * exterior
       : enclosed ? 0 : .065*rev + pull*(profile ? .43 : .68)
     track(this.intake.gain, drive * airflow * (1 + .51*rise) * (cut ? .37 : 1), t, responseTime)
     track(this.resonance.tone.frequency, 88 + 47*rev, t)
     track(this.resonance.gain, enclosed ? 0 : combustion * (.33 + .6*pull + .22*rev + .14*overrun) * (cut ? .36 : 1), t, responseTime)
     track(this.gears.source.frequency, gear < 0 ? 190 + speed*57 : rpm*(profile?.whine ?? .234), t)
-    const whine = muscle ? (.007 + .046*this.boost) * drive : .002 + .003*load
+    const whine = muscle ? (.002 + .003*this.boost) * drive : .002 + .003*load
     track(this.gears.gain, roll * (gear < 0 ? .022 : whine), t)
     track(this.spool.tone.frequency, 900 + 2220 * this.boost, t)
-    track(this.spool.gain, muscle ? .35*this.boost*exterior*drive : enclosed ? 0 : this.boost * (profile?.turbo ? .16 : .095), t)
+    track(this.spool.gain, muscle ? .10*this.boost*exterior*drive : enclosed ? 0 : this.boost * (profile?.turbo ? .16 : .095), t)
     track(this.vent.tone.frequency, 870 + 2150 * this.boost, t, .058)
-    track(this.vent.gain, relief * (muscle ? 1.35 : profile?.turbo ? .42 : .22) * exterior, t, .055)
+    track(this.vent.gain, relief * (muscle ? .6 : profile?.turbo ? .42 : .22) * exterior, t, .055)
 
     const loose = this.surfaces.update(car, t)
     this.rain.update(car.wetness, speed, enclosed, t)
