@@ -9,7 +9,7 @@ const gold=0xffcc78,frost=0x9beaff,pink=0xff437b,cherry=0xb31d43,cream=0xffdfbf
 const midnight=0x1c2750,indigo=0x434584,turquoise=0x44ecd5
 const hub=37,radius=32
 
-// The rim and all twenty cars use one draw. Cabins carry their axle in
+// The rim and all 42 cars use one draw. Cabins carry their axle in
 // UV space, so only the suspension point moves and the floor stays level.
 export function observationWheel(clock){
   const {x,z,rx,rz}=landmarks.find(site=>site.kind==='wheel')
@@ -26,7 +26,7 @@ export function observationWheel(clock){
         #include <begin_vertex>
         vec3 spoke=position-fairHub;
         vec2 pivot=dot(uv,uv)>1. ? uv : vec2(dot(spoke.xz,fairAxis),spoke.y);
-        float a=fairTime*.083;
+        float a=fairTime*.100531;
         float c=cos(a), s=sin(a);
         vec2 delta=mat2(c,s,-s,c)*pivot-pivot;
         transformed.xz+=fairAxis*delta.x;
@@ -38,57 +38,70 @@ export function observationWheel(clock){
   return batch
 }
 
+// Four rim tracks and 42 suspension pins follow the measured Brisbane
+// wheel. Scale them to the pier and leave the fixed head and stays still.
 function wheel(b,f,far){
   const ring=(a,r,d)=>f.at(r*Math.cos(a),hub+r*Math.sin(a),d)
   const rim=far?b.lights:b.wheel,free=[0,0,0,0]
+  const seats=42,segments=seats*(far?1:3),width=2.62
   for(const side of sides){
-    const d=side*2.35
+    const d=side*width
     for(const x of [-13,13]){
       const foot=x<0?-1:1
       const ends=[[-.65,-.65],[.65,-.65],[.65,.65],[-.65,.65]]
       const bottom=ends.map(([u,v])=>f.at(x+u,0,side*7+v))
-      const top=ends.map(([u,v])=>f.at(u,hub,d+v))
+      const top=ends.map(([u,v])=>f.at(u,hub,side*3.18+v*.79))
       for(let i=0;i<4;i++){
         const j=(i+1)%4
-        b.metal.quad(bottom[i],bottom[j],top[j],top[i],0xaac3cc,undefined,.56+.13*i)
+        b.metal.quad(bottom[i],bottom[j],top[j],top[i],0xc9d9ea,undefined,.56+.13*i)
       }
-      b.lights.quad(f.at(x,0,side*7+side*.66),f.at(x+.18*foot,0,side*7+side*.66),
-        f.at(.18*foot,hub,d+side*.66),f.at(0,hub,d+side*.66),frost)
+      b.lights.quad(f.at(x,0,side*7.7),f.at(x+.16*foot,0,side*7.7),
+        f.at(.16*foot,hub,side*3.77),f.at(0,hub,side*3.77),frost)
     }
-    for(let i=0;i<80;i++){
-      const a=tau*i/80,c=tau*(i+1)/80
-      for(const [r,t,color] of [[radius,.44,i%8<4?0xff487f:gold],[radius-2,.25,frost]]){
-        rim.quad(ring(a,r,d),ring(c,r,d),ring(c,r-t,d),ring(a,r-t,d),color,free,1.54)
+    for(let i=0;i<segments;i++){
+      const a=tau*i/segments,c=tau*(i+1)/segments
+      for(const [r,t,color] of [[radius,.32,i%segments<segments/2?pink:frost],[24.21,.18,cream],[16.44,.18,frost],[8.54,.22,gold]]){
+        if(far&&r<20)continue
+        rim.quad(ring(a,r,d),ring(c,r,d),ring(c,r-t,d),ring(a,r-t,d),color,free,1.18)
       }
-      if(!far&&i%4===0){
-        if(side>0)rim.quad(ring(a,radius,2.35),ring(a+.01,radius,2.35),ring(a+.01,radius,-2.35),ring(a,radius,-2.35),slate,free)
-        const p=(j,r)=>ring(a+j,r,d+side*.1)
-        for(let j=0;j<4;j++)rim.quad(p(.076*j,32.14),p(.076*j+.009,32.14),
-          p(.076*j+.009,31.89),p(.076*j,31.89),0xffecd6,free,1.7)
+    }
+    for(let i=0;i<seats;i++){
+      const a=tau*i/seats
+      if(i%2===0){
+        const p=(x,r)=>ring(a+x,r,d*.92+side*r*.008)
+        rim.quad(p(-.044,2.2),p(.044,2.2),p(.003,radius),p(-.003,radius),0xa8d4e4,free,.89)
       }
-      rim.quad(ring(a,radius,d),ring(a+.006,radius,d),ring(c+.006,radius-2,d),ring(c,radius-2,d),0x94aec6,free)
-      if(i%4===0)for(const step of [-.04,.04]){
-        rim.quad(ring(a+step,3,d),ring(a+step+.08,3,d),
-          ring(a+.004,radius-2,d),ring(a,radius-2,d),i%8?0xffad61:0x599cd5,free)
-      }
+      if(far)continue
+      if(side===1)rim.quad(ring(a,radius,d),ring(a+.007,radius,d),ring(a+.007,radius,-d),ring(a,radius,-d),cream,free)
+      rim.quad(ring(a-.009,32.17,d),ring(a+.009,32.17,d),ring(a+.009,31.69,d),ring(a-.009,31.69,d),cream,free,1.75)
     }
   }
   if(far)return
-  for(let i=0;i<20;i++){
-    const angle=tau*i/20,u=Math.cos(angle)*radius,v=Math.sin(angle)*radius
-    const cabin={quad(a,c,d,e,color,uv,gain){rim.quad(a,c,d,e,color,[u,v,u,v],gain)}}
-    f.box(u,hub+v,0,.36,.36,5.1,0x8191b4,cabin)
-    f.box(u,hub+v-1.12,0,2.4,1.8,2.83,0x203a5b,cabin)
-    f.box(u,hub+v-.95,0,2.45,.91,2.87,i%2?0xffda88:0x87eeff,cabin)
-    const paint=i%4<2?cherry:indigo
-    f.box(u,hub+v-2.02,0,2.58,.49,3.06,paint,cabin)
-    f.box(u,hub+v-.28,0,2.71,.33,3.12,paint,cabin)
+  for(let i=0;i<seats;i++){
+    const angle=tau*i/seats,u=Math.cos(angle)*radius,v=Math.sin(angle)*radius
+    // Rounded gondola ends, splayed sill, twin sliding doors and a
+    // ventilated crown. Only the pivot orbits. All glazing stays vertical.
+    const p=(x,y,d)=>f.at(u+x,hub+v+y,d)
+    const axle=[u,v,u,v]
+    const paint=i%3===2?0x256884:midnight,lit=i%7===3?0x39627e:i%3?0xffd195:frost
+    const shell=[[.32,0],[.59,-.44],[.95,-.66],[1.04,-1.99],[.81,-2.49],[.69,-2.6]]
     for(const side of sides){
-      for(const k of [-1,0,1])f.box(u+k*1.17,hub+v-1,side*1.45,.082,1.32,.115,iron,cabin)
-      f.box(u,hub+v-1.68,side*1.48,2.51,.16,.15,paint,cabin)
-      f.box(u,hub+v-.49,side*1.49,2.62,.095,.17,cream,cabin)
-      f.box(u+1.23*side,hub+v-1,0,.11,1.29,.11,iron,cabin)
+      const d=side*1.87
+      for(let j=1;j<shell.length;j++){
+        const [a,A]=shell[j-1],[c,C]=shell[j]
+        rim.quad(p(-a,A,d),p(a,A,d),p(c,C,d),p(-c,C,d),j===3?lit:j===4?paint:cream,axle,j===3?.81:.88)
+        rim.quad(p(a*side,A,d),p(a*side,A,-d),p(c*side,C,-d),p(c*side,C,d),j===3?lit:j===4?paint:cream,axle,.56)
+      }
+      for(const k of [-1,0,1]){
+        const x=.89*k,z=side*1.9
+        rim.quad(p(x-.05,-.65,z),p(x+.05,-.65,z),p(x+.05,-2.03,z),p(x-.05,-2.03,z),iron,axle)
+        rim.quad(p(.97*side,-.65,k*1.4-.074),p(.97*side,-.65,k*1.4+.074),
+          p(1.06*side,-2.02,k*1.4+.074),p(1.06*side,-2.02,k*1.4-.074),iron,axle)
+      }
+      rim.quad(p(-.96,-1.94,d*1.022),p(.96,-1.94,d*1.022),p(.96,-2.06,d*1.022),p(-.96,-2.06,d*1.022),iron,axle)
     }
+    rim.quad(p(-.69,-2.6,-1.87),p(.69,-2.6,-1.87),p(.69,-2.6,1.87),p(-.69,-2.6,1.87),slate,axle)
+    rim.quad(p(-.32,0,-1.87),p(.32,0,-1.87),p(.32,0,1.87),p(-.32,0,1.87),iron,axle)
   }
   f.box(0,hub,0,3.3,3.3,6.6,slate,b.metal)
   for(const side of sides)b.halo(f.at(0,hub,side*3.48),9,0xff5897,1.12)

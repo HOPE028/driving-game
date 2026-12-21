@@ -22,6 +22,8 @@ Traffic in Hikari City and Gotham City reuses the existing exterior copies of th
 
 [Empire State Building, New York City, NY, USA](https://sketchfab.com/3d-models/empire-state-building-new-york-city-ny-usa-941cad02f4db4883b40bddf4c5d20c94) by Brian Trepanier (CMBC) on Sketchfab, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The [harbor skyline](gotham-harbor.js) uses measurements from the supplied model for the tower setbacks. The game creates its own geometry, materials, windows and lights at runtime.
 
+[Wheel Of Brisbane Ferris Wheel (Low-Poly)](https://sketchfab.com/3d-models/wheel-of-brisbane-ferris-wheel-low-poly-free-6e6178b07a594385a60452f7c1319493) by [Jotrain Models](https://sketchfab.com/Jotrain). The supplied model lists [Sketchfab Standard](https://sketchfab.com/licenses). The Amusement Mile wheel adapts the measured ring spacing, 42 gondolas and rotation period to a new steel frame, pier and illuminated cabins. Its geometry and motion are built in the game. The original asset and marks are not distributed.
+
 Road names draw on the [Daily Planet Guide to Gotham City](https://www.scribd.com/document/556239002/Daily-Planet-Guide-to-Gotham-City) and [DC’s notes on the film’s street signs](https://www.dc.com/blog/2022/03/04/rounding-up-the-easter-eggs-in-matt-reeves-the-batman). The interchanges and routes are original to Velocity.
 
 ## Batmobile

@@ -349,7 +349,7 @@ test('a wide car can enter Arkham and the foundry, with solid gateposts and furn
   }
 })
 
-test('all twenty wheel cabins carry a single axle and clear the platform and ticket house roofs',()=>{
+test('all 42 wheel cabins carry a single axle and clear the platform and ticket house roofs',()=>{
   const site=landmarks.find(s=>s.kind==='wheel')
   const b={wheel:observationWheel({value:0}),solid(){},caption(){},spill(){},halo(){}}
   for(const name of ['metal','props','lights','city','walk','signs','posters'])b[name]=new Batch(name)
@@ -376,7 +376,7 @@ test('all twenty wheel cabins carry a single axle and clear the platform and tic
       }
     }
   }
-  assert.equal(pivots.size,20)
+  assert.equal(pivots.size,42)
 })
 
 test('the yacht clubhouse has a passable lane from the entrance arch to the landing',()=>{
