@@ -112,10 +112,42 @@ footer{bottom:calc(var(--gutter)*1.15);border-top:1px solid #ffffff36;padding-to
 .course>span{display:flex;align-items:center;gap:11px;font-size:clamp(18px,1.61vw,32px);font-weight:600;letter-spacing:-.03em}
 .flag{width:1.04em;height:.7em;background:radial-gradient(circle,#d6002a 0 32%,#f8f8f8 33%);border-radius:1px}
 .course small{font-size:clamp(12px,1.01vw,17px);color:#b5beca;display:block;margin-top:.48em;letter-spacing:.02em}
-#weather{border:1px solid #ffffff30;padding:7px 13px;border-radius:5px;margin-left:1vw;font-size:14px}
-#weather b{position:relative;top:-3px;color:#b1bac7;margin-left:.4em}
-#weather svg{color:#ffca57;width:20px}
-#weather.wet svg{color:#acdcff}
+#weather{
+  anchor-name:--conditions;border:1px solid #ffffff30;border-radius:5px;white-space:nowrap;
+  padding:8px 10px;margin-left:1vw;font-size:14px;font-weight:600;gap:7px;flex:none
+}
+#weather span{min-width:6em}
+#weather .selectArrow{width:11px}
+#weatherPicker{
+  position:fixed;inset:auto 0 calc(16vh + 32px);margin:0 auto;width:min(276px,94vw);
+  padding:16px;border-radius:10px;background:linear-gradient(145deg,#202b3b,#0b121d);
+  box-shadow:0 12px 36px #0007;border:1px solid #ffffff38
+}
+#weatherPicker::backdrop{background:none;backdrop-filter:none}
+@supports(bottom:anchor(top)){
+  #weatherPicker{
+    position-anchor:--conditions;inset:auto auto calc(anchor(top) + 12px) clamp(3vw,anchor(center) - 138px,97vw - 276px);
+    margin:0
+  }
+}
+#weatherPicker fieldset{margin:0;padding:0;border:0;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#weatherPicker fieldset+fieldset{margin-top:15px}
+#weatherPicker legend{
+  padding:0;margin-bottom:7px;color:#b9c6d3;font-size:11px;font-weight:700;
+  text-transform:uppercase;letter-spacing:.12em
+}
+#weatherPicker button{
+  background:#ffffff08;border:1px solid #ffffff30;border-radius:5px;
+  min-height:44px;font-size:15px;font-weight:600;gap:8px
+}
+#weatherPicker button:hover{background:#ffffff15}
+#weatherPicker button:focus-visible{outline-offset:1px}
+#weatherPicker [aria-pressed=true]{background:#384960;border-color:#c3daff;box-shadow:inset 0 0 0 1px #c3daff}
+#weather svg:first-child,#weatherPicker svg{color:#ffca57;width:20px;height:20px}
+:is(#weather,#weatherPicker) use[href="#rain"]{color:#92ccff}
+:is(#weather,#weatherPicker) use[href="#moon"]{color:#bdcaff}
+body:has(#weatherPicker:popover-open) #weather{border-color:#c3daff;background:#263244}
+body:has(#weatherPicker:popover-open) #weather .selectArrow{transform:rotate(-90deg)}
 .flex{flex:1}
 .primary{height:clamp(56px,7.8vh,94px);min-width:clamp(198px,18vw,356px);gap:1.25em;font-size:clamp(19px,1.53vw,34px)}
 .primary:hover{background:#ff3d45;box-shadow:0 5px 35px #ff172938}
@@ -511,7 +543,7 @@ body.racing .time .record,body.racing #hud [data-action="reset"],body.racing #hu
   .picker button{min-height:32px}
 }
 @media(max-width:845px) and (min-aspect-ratio:11/10){
-  footer .map,#weather b{display:none}
+  footer .map{display:none}
   #weather{padding:6px}
   #multiplayer{padding:6px 9px;gap:6px;font-size:13px}
   #drive{min-width:116px;gap:8px;font-size:16px}
@@ -617,8 +649,7 @@ body.racing .time .record,body.racing #hud [data-action="reset"],body.racing #hu
   #garage.returning footer{animation:uiRise .22s var(--ui-ease) .045s backwards}
   #orbitHint{transition:opacity .15s}
   #swatches button::after{transition:opacity .14s,scale .2s var(--ui-ease)}
-  #weather svg{transition:rotate .25s var(--ui-ease),color .2s}
-  #weather:not(.wet) svg{rotate:-45deg}
+  #weather .selectArrow{transition:transform .18s var(--ui-ease)}
   .primary svg,.picker svg,.selectArrow{transition:translate .18s var(--ui-ease)}
   @media(hover:hover){
     #swatches button:hover{transform:scale(1.1)}

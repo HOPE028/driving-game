@@ -47,21 +47,21 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
 </script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23ff313b' d='M1 21L8 3h6L7 21zm9 0 7-18h6l-7 18z'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="velocity.css?v=1">
-<link rel="stylesheet" href="style.css?v=wheel1">
+<link rel="stylesheet" href="style.css?v=conditions1">
 <link rel="stylesheet" href="car-menu.css?v=gallery1">
 <link rel="stylesheet" href="controls.css?v=formula2">
 <link rel="stylesheet" href="race-menu.css?v=grid2">
-<link rel="stylesheet" href="tracks.css?v=grandtour1">
+<link rel="stylesheet" href="tracks.css?v=conditions1">
 <link rel="stylesheet" href="replay.css?v=combined1">
 <link rel="stylesheet" href="pace.css?v=wheel1">
-<link rel="stylesheet" href="ai-race.css?v=wheel1">
+<link rel="stylesheet" href="ai-race.css?v=conditions1">
 <link rel="stylesheet" href="wheel-face.css?v=rocket1">
 <link rel="stylesheet" href="wheel-card.css?v=guide3">
 <link rel="stylesheet" href="drift.css?v=wheel1">
 <link rel="stylesheet" href="carplay.css?v=wheel1">
 <link rel="stylesheet" href="records.css?v=accounts1">
-<link rel="stylesheet" href="city.css?v=district1">
-<link rel="stylesheet" href="crash.css?v=night1">
+<link rel="stylesheet" href="city.css?v=conditions1">
+<link rel="stylesheet" href="crash.css?v=conditions1">
 <script type="importmap">
 {"imports":{
   "./batmobile.js":"./batmobile.js?v=gold",
@@ -273,6 +273,8 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   <symbol id="full" viewBox="0 0 24 24"><path d="M3 9V4h5m8 0h5v5m0 6v5h-5m-8 0H3v-5"/></symbol>
   <symbol id="exitFull" viewBox="0 0 24 24"><path d="M8 4v5H3m18 0h-5V4m0 16v-5h5M3 15h5v5"/></symbol>
   <symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2.3M12 20v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol>
+  <symbol id="daylight" viewBox="0 0 24 24"><path d="M2 17h20M5 21h14M7 14a5 5 0 0 1 10 0M12 3v2M4 6l1.5 1.5M20 6l-1.5 1.5M2 13h1.5m17 0H22"/></symbol>
+  <symbol id="moon" viewBox="0 0 24 24"><path d="M20.8 14.1A9 9 0 0 1 9.9 3.2 9 9 0 1 0 20.8 14.1Z"/><path d="M17 3v6m-3-3h6"/></symbol>
   <symbol id="rain" viewBox="0 0 24 24"><path d="M6 15a4.5 4.5 0 0 1-.5-9A6 6 0 0 1 17 8a4 4 0 0 1 1 7M9 14l-2 5m6-5-3 8m7-8-2 5"/></symbol>
   <symbol id="turn" viewBox="0 0 24 24"><path d="M6 8a10 4 0 1 0 12 0M9 12l4 3.3L9 19"/><path d="M12 5v5"/></symbol>
   <symbol id="go" viewBox="0 0 24 24"><path d="m4 4 8 8-8 8m8-16 8 8-8 8" stroke-width="3" stroke-linejoin="miter" stroke-linecap="butt"/></symbol>
@@ -403,9 +405,6 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
     </section>
   </section>
   <div class="driveOptions">
-    <button id="nightSwitch" role="switch" aria-checked="false" title="Drive at night on any map">
-      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20.8 14.1A9 9 0 0 1 9.9 3.2 9 9 0 1 0 20.8 14.1Z"/><path d="M17 3v6m-3-3h6"/></svg>Night mode<i aria-hidden="true"></i>
-    </button>
     <button id="crashSwitch" role="switch" aria-checked="false" aria-label="Crash simulator" title="Progressive damage in solo drives, Drift and City Driving">
       <svg aria-hidden="true"><use href="#engineIcon"/></svg>Crash simulator<i aria-hidden="true"></i>
     </button>
@@ -422,7 +421,10 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
       <span>Map detail<strong id="detailName"></strong></span>
       <svg class="selectArrow" aria-hidden="true"><use href="#go"/></svg>
     </button>
-    <button id="weather" title="Change weather"><svg><use href="#sun"/></svg><span>Clear</span><b>⌄</b></button>
+    <button id="weather" popovertarget="weatherPicker" aria-haspopup="dialog" title="Choose weather and time of day">
+      <svg aria-hidden="true"><use href="#sun"/></svg><span>Clear / Day</span>
+      <svg class="selectArrow" aria-hidden="true"><use href="#go"/></svg>
+    </button>
     <div class="flex"></div>
     <button id="multiplayer" data-action="lobby" aria-label="Multiplayer" title="Multiplayer"><svg><use href="#race"/></svg><span id="lobbyText">Multiplayer</span></button>
     <button id="aiRace" data-open="ai" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#checkered"/></svg>AI race</button>
@@ -653,6 +655,18 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
     </div>
   </div>
 </main>
+<dialog id="weatherPicker" popover aria-label="Weather and time of day">
+  <fieldset>
+    <legend>Weather</legend>
+    <button data-sky="clear"><svg aria-hidden="true"><use href="#sun"/></svg>Clear</button>
+    <button data-sky="rain"><svg aria-hidden="true"><use href="#rain"/></svg>Rain</button>
+  </fieldset>
+  <fieldset>
+    <legend>Time of day</legend>
+    <button data-time="day"><svg aria-hidden="true"><use href="#daylight"/></svg>Day</button>
+    <button data-time="night"><svg aria-hidden="true"><use href="#moon"/></svg>Night</button>
+  </fieldset>
+</dialog>
 <section id="soundMixer" popover aria-labelledby="mixerTitle">
   <div class="mixerHeader">
     <h2 id="mixerTitle">Sound mixer</h2>
@@ -1149,7 +1163,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
     <a href="CREDITS.md" target="_blank">Full credits and technical references</a>
   </section>
 </dialog>
-<script type="module" src="main.js?v=district1" id="gameModule"></script>
+<script type="module" src="main.js?v=conditions1" id="gameModule"></script>
 <script>
 // A failed static import prevents main.js from running its own startup handler.
 document.getElementById('gameModule').addEventListener('error',()=>{

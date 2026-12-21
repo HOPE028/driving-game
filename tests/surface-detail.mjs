@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import {chooseTrack} from './track-menu.mjs'
+import {chooseWeather} from './weather.mjs'
 
 // Optional Playwright check on a fresh page. Drive every car on the same
 // runoff, then change tracks in the garage and check the new surface maps.
@@ -72,9 +73,8 @@ export async function surfaceDetailTest(page, {output}={}) {
     assert.equal(new Set(fleet).size,count)
     for(const id of ['monza','bahrain']){
       await chooseTrack(page,id,'performance')
-      if(id==='monza')await page.click('#weather')
+      await chooseWeather(page,id==='monza'?'rain':'clear')
       await drive(id,id==='monza' ? [['wet',365,-10,'grass']] : [['desert',340,-11,'gravel']])
-      if(id==='monza')await page.click('#weather')
     }
     assert.deepEqual(errors,[])
     return fleet

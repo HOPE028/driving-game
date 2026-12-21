@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { minimapTest } from './minimap.mjs'
+import { chooseWeather } from './weather.mjs'
 
 // Start in the garage with a fresh profile. Exercise the same setting from
 // both menus and check the live car after a reload and a mid-run change.
@@ -53,7 +54,7 @@ export async function driftTest(page, { rain = false } = {}) {
   page.on('pageerror', report)
   await page.waitForSelector('#drift', {timeout: 60000})
   const circuit = await page.innerText('#chooseTrack')
-  if (rain) await page.click('#weather')
+  if (rain) await chooseWeather(page, 'rain')
   await page.click('#drift')
   await page.waitForSelector('#driftHud')
   await minimapTest(page)

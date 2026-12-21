@@ -7,7 +7,6 @@
   background:#1019299c;border:1px solid #ffffff45;border-radius:5px;
   padding:8px 12px;font-size:14px;font-weight:600;white-space:nowrap
 }
-#nightSwitch{--accent:#adcaff;--active:#142850e6}
 .driveOptions svg{color:var(--accent)}
 .driveOptions button:hover{background:#111927df}
 .driveOptions i{background:#ffffff3b;width:30px;border-radius:14px;padding:3px}

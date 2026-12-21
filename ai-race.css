@@ -32,14 +32,13 @@
 @media(max-width:1280px){
   footer{gap:1vw}
   #multiplayer,:is(#aiRace,#drift){padding-inline:1.25vw;gap:7px}
-  #weather b{display:none}
 }
 @media(max-width:1090px){
   #chooseTrack .map{display:none}
   :is(#aiRace,#drift),#multiplayer{font-size:14px}
 }
 @media(max-width:920px){
-  #weather span,#lobbyText{display:none}
+  #lobbyText{display:none}
   #weather,#multiplayer{min-width:42px;padding:6px}
 }
 @media(max-aspect-ratio:11/10){
@@ -54,7 +53,6 @@
   #chooseTrack .selectArrow{display:none}
 }
 @media(max-width:780px) and (max-aspect-ratio:11/10){
-  #weather span{display:inline}
   #multiplayer{font-size:13px}
   #multiplayer svg{display:block}
 }

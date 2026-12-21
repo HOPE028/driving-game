@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import {weatherPickerTest} from './weather.mjs'
 
 // Fresh desktop Playwright page at the game URL. Inspect the declared effects
 // so slow machines can finish an animation before the next assertion.
@@ -9,10 +10,7 @@ export async function uiMotionTest(page) {
   const held = () => page.locator('#tips .held').allTextContents()
   for (const reduced of [false,true]) {
     await page.emulateMedia({reducedMotion:reduced ? 'reduce' : 'no-preference'})
-    await page.click('#weather')
-    assert.equal(await page.innerText('#weather span'),'Rain')
-    await page.click('#weather')
-    assert.equal(await page.innerText('#weather span'),'Clear')
+    await weatherPickerTest(page)
     await page.click('#chooseTrack')
     assert.equal(await animated('#tracksPanel'),!reduced)
     assert.equal(await animated('[aria-pressed=true] .lapTrace'),!reduced)

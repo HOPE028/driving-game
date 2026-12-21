@@ -48,6 +48,7 @@ function label(id,v){
 }
 const canvas=el('view'),menu=el('menu'),sound=new MotorAudio(new Stereo(carplay))
 const mixer=el('soundMixer')
+const weatherButton=el('weather'),weatherPicker=el('weatherPicker')
 const driftAdvice=el('driftAdvice'),adviceLimit=2
 let adviceTimer
 const hudPanel=el('hud'),tipKeys=all('#tips kbd')
@@ -217,7 +218,7 @@ const phoneMenu=new PhoneMenu({
   setTrack:selectTrack,
   setRain(on){
     closeAll()
-    if(prefs.rain!==on)el('weather').click()
+    if(prefs.rain!==on)setConditions(on,prefs.night)
   },
   async go(kind,code,city){
     closeAll()
@@ -305,6 +306,7 @@ function setMode(next){
   carplayPanel.show(false)
   canvas.style.cursor=''
   mixer.hidePopover?.()
+  weatherPicker.hidePopover?.()
   if(next!==mode&&next==='loading')startLoadingTips()
   if(next!=='loading'&&mode==='loading')clearInterval(loadTipTimer)
   if(next==='drive'||next==='replay'){
@@ -380,11 +382,19 @@ function syncDamageSettings(){
   el('crashSimulator').disabled=online||mode==='drive'&&game.duel
   el('crashSimulator').checked=!el('crashSimulator').disabled&&prefs.crashSimulator
 }
+function setConditions(rain,night){
+  prefs.rain=rain
+  prefs.night=night
+  applySettings()
+  view.cockpit(false)
+}
+function conditionsLabel(){
+  return (prefs.rain?'Rain':'Clear')+' / '+(prefs.night?'Night':'Day')
+}
 function applySettings(){
   hudPanel.classList.toggle('cockpit',prefs.camera==='cockpit')
   hudPanel.classList.toggle('formula-cockpit',prefs.camera==='cockpit'&&!!game?.car.spec.openWheel)
   for(const key of ['camera','cameraFeel','lookAroundMode','transmission','graphics','rivalDetail','headlights'])el(key).value=prefs[key]
-  el('nightSwitch').setAttribute('aria-checked',prefs.night)
   el('night').checked=driveSettings().night
   el('mapDetail').value=world.track.mapDetail
   for(const id of Object.keys(keyDefaults)){
@@ -408,12 +418,13 @@ function applySettings(){
     carplayPanel.show(false)
     canvas.style.cursor=''
   }
-  const weather=el('weather'),condition=prefs.rain?'Rain':'Clear'
-  weather.classList.toggle('wet',prefs.rain)
-  weather.title=prefs.rain?'Switch to clear weather':'Switch to rain'
-  weather.ariaLabel=condition+'. '+weather.title
-  weather.querySelector('use').setAttribute('href',prefs.rain?'#rain':'#sun')
-  weather.querySelector('span').textContent=condition
+  weatherButton.classList.toggle('wet',prefs.rain)
+  weatherButton.querySelector('use').setAttribute('href',prefs.rain?'#rain':prefs.night?'#moon':'#sun')
+  weatherButton.querySelector('span').textContent=conditionsLabel()
+  for(const button of weatherPicker.querySelectorAll('button')){
+    const {sky,time}=button.dataset
+    button.setAttribute('aria-pressed',sky?sky===(prefs.rain?'rain':'clear'):time===(prefs.night?'night':'day'))
+  }
   if(mode==='drive'){
     game.configure({...driveSettings(),ghost:prefs.ghost&&!game.duel})
     crash.configure(game.car)
@@ -829,7 +840,7 @@ function openPanel(id,condition){
   if(id==='detail')showDetail(condition??prefs.track)
   if(id==='ai'){
     label('aiCar',game.car.spec.displayName)
-    label('aiWeather',(prefs.rain?'Rain':'Clear')+(prefs.night?' · Night':''))
+    label('aiWeather',conditionsLabel())
     el('aiLaps').value=validLaps(prefs.aiLaps)?prefs.aiLaps:defaultLaps
     const difficulty=el('aiDifficulty')
     difficulty.value=prefs.aiDifficulty
@@ -1302,8 +1313,14 @@ function inputs(){
     if(e.key==='Enter'){e.preventDefault();el('aiStart').click()}
   }
   el('drive').onclick=()=>action('start')
-  el('weather').onclick=()=>{prefs.rain=!prefs.rain;applySettings();view.cockpit(false)}
-  el('nightSwitch').onclick=()=>{prefs.night=!prefs.night;applySettings()}
+  for(const button of weatherPicker.querySelectorAll('button')){
+    const {sky,time}=button.dataset
+    button.onclick=()=>setConditions(sky?sky==='rain':prefs.rain,time?time==='night':prefs.night)
+  }
+  if(!weatherPicker.showPopover){
+    weatherButton.onclick=()=>weatherPicker.showModal()
+    weatherPicker.onclick=e=>{if(e.target===weatherPicker)weatherPicker.close()}
+  }
   menu.oncancel=e=>{e.preventDefault();back()}
   menu.onclick=e=>{
     const b=menu.getBoundingClientRect()
@@ -1326,7 +1343,8 @@ function inputs(){
       if(!menu.open||!['Enter','Space','Escape'].includes(e.code))e.preventDefault()
       return
     }
-    if(e.code==='Escape'&&mixer.hidePopover&&mixer.matches(':popover-open'))return
+    if(weatherPicker.open)return
+    if(e.code==='Escape'&&mixer.hidePopover&&(mixer.matches(':popover-open')||weatherPicker.matches(':popover-open')))return
     if(mode==='replay')return viewer.keydown(e)
     if(carplayPanel.visible){
       if(e.code==='Escape'){
@@ -1343,7 +1361,7 @@ function inputs(){
       if(panel==='settings'&&/^Key[AD]$/.test(e.code)&&!e.target.closest?.('select'))held.add(e.code)
       return
     }
-    if(e.target.matches?.('[data-full],#driftAdvice button,#crashHud button,.driveOptions button')){
+    if(e.target.matches?.('[data-full],#driftAdvice button,#crashHud button,.driveOptions button,#weather,#weatherPicker button')){
       if(e.code==='Enter'||e.code==='Space'){
         if(e.repeat)e.preventDefault()
         return

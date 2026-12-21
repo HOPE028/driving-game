@@ -1,5 +1,6 @@
 import {minimapTest} from './minimap.mjs'
 import {chooseTrack} from './track-menu.mjs'
+import {chooseWeather} from './weather.mjs'
 
 // Optional integration check. Requires a local server and an existing Playwright.
 // Run in a fresh browser context. Inputs are digital keyboard events. No
@@ -83,7 +84,7 @@ export async function lapTest(p,{rain=false,output='screenshots',excursion=false
   await chooseTrack(p,'tsukuba','performance')
   await p.waitForTimeout(420)
   if(!rain)await shot('garage')
-  if(rain)await p.click('#weather')
+  if(rain)await chooseWeather(p,'rain')
   await installLapDriver(p,{excursion})
   await p.click('#drive');await p.mouse.move(500,420);await p.waitForTimeout(1200);await shot('rolling-start')
   await minimapTest(p)

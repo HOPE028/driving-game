@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict'
 import {monitorEventLoopDelay} from 'node:perf_hooks'
 import {CARS} from '../cars.js'
+import {chooseWeather} from './weather.mjs'
 
 function median(values){
   values.sort((a,b)=>a-b)
@@ -185,7 +186,7 @@ export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',ra
     await ready()
   }
   assert.equal(await page.getAttribute('#cars','value'),String(car))
-  if(rain)await page.click('#weather')
+  if(rain)await chooseWeather(page,'rain')
   if(ai){
     await page.click('#aiRace')
     await page.fill('#aiLaps','99')

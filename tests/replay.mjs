@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import {fileURLToPath} from 'node:url'
+import {chooseWeather} from './weather.mjs'
 
 // Pass a fresh Playwright page at the local game URL. Drive a lap at
 // 120 Hz with the same inputs as lap.test.js, skipping intermediate draws.
@@ -14,7 +15,7 @@ export async function replayTest(page,{car=0,rain=false,output}={}){
     await page.locator('#carOptions [data-car]').nth(car).click()
     await page.waitForSelector('#drive',{timeout:90000})
   }
-  if(rain)await page.click('#weather')
+  if(rain)await chooseWeather(page,'rain')
   // The LAN server only permits game assets. Supply this test-only
   // driving helper directly, without opening access to the tests folder.
   await page.route('**/tests/lap-driver.js',route=>route.fulfill({

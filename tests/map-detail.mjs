@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict'
 import {images} from '../monaco-textures.js'
 import {reloadPerformance} from './track-menu.mjs'
+import {chooseWeather} from './weather.mjs'
 
 export async function mapDetailTest(page,shot=async()=>{}){
   const garage=()=>page.waitForSelector('#drive',{timeout:60000})
@@ -103,7 +104,7 @@ export async function mapDetailTest(page,shot=async()=>{}){
   assert.equal(await page.inputValue('#graphics'),'max')
   assert.equal(await page.inputValue('#rivalDetail'),'quality')
   // Starting wet must work before the street shadow map has ever rendered.
-  if(!await page.isVisible('#weather.wet'))await page.click('#weather')
+  await chooseWeather(page,'rain')
   await page.reload()
   await page.click('#skipWheel', {timeout:90000})
   await garage()
@@ -112,7 +113,7 @@ export async function mapDetailTest(page,shot=async()=>{}){
   assert.equal(await page.isVisible('#weather.wet'),true)
   await observe()
   for(const rain of [true,false]){
-    if(!rain)await page.click('#weather')
+    if(!rain)await chooseWeather(page,'clear')
     await page.click('#drive')
     await page.waitForSelector('#hud')
     const error=await page.locator('#view').evaluate(async canvas=>{

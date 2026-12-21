@@ -141,28 +141,28 @@ footer:has(#chooseDetail:not([hidden])){gap:clamp(7px,1vw,20px)}
 @media(prefers-reduced-motion:no-preference){
   #mapLoading .lapTrace{display:inline;stroke:#ff344b;stroke-width:calc(13px * var(--metre));stroke-dasharray:9 91;animation:traceLap 2.65s linear infinite}
 }
-@media(max-width:1800px){
+@media(max-width:2400px){
   footer:has(#chooseDetail:not([hidden])) :is(#aiRace,#drift,#multiplayer){padding-inline:12px;gap:7px}
-  footer:has(#chooseDetail:not([hidden])) :is(#weather b,#chooseTrack .selectArrow){display:none}
-  footer:has(#chooseDetail:not([hidden])) #drive{min-width:15vw}
+  footer:has(#chooseDetail:not([hidden])) #chooseTrack .selectArrow{display:none}
+  footer:has(#chooseDetail:not([hidden])) #drive{min-width:13vw}
 }
 @media(max-width:1250px){
   footer:has(#chooseDetail:not([hidden])) #chooseTrack .map{display:none}
 }
-@media(max-width:1100px){
-  footer:has(#chooseDetail:not([hidden])) :is(#lobbyText,#weather span,#weather b,#chooseTrack .map){display:none}
+@media(max-width:1220px){
+  footer:has(#chooseDetail:not([hidden])) :is(#lobbyText,#chooseTrack .map){display:none}
   #chooseDetail{gap:5px;padding:5px}
   #chooseDetail strong{font-size:12px}
-  #chooseDetail:not([hidden])+#weather{min-width:36px;padding:5px}
+  #chooseDetail:not([hidden])+#weather{font-size:12px;gap:5px;padding:5px}
 }
 @media(max-aspect-ratio:11/10){
-  footer:has(#chooseDetail:not([hidden])) #chooseTrack{grid-column:span 2}
+  footer:has(#chooseDetail:not([hidden])) #chooseTrack{grid-column:span 4}
   #chooseDetail{justify-self:end}
 }
-@media(max-width:860px) and (min-aspect-ratio:11/10){
+@media(max-width:910px) and (min-aspect-ratio:11/10){
   footer:has(#chooseDetail:not([hidden])) :is(#drift svg,#aiRace svg,#trackDetail){display:none}
 }
-@media(max-width:780px){
+@media(max-width:880px){
   footer:has(#chooseDetail:not([hidden])) #chooseTrack{flex:0 1 auto}
   footer:has(#chooseDetail:not([hidden])) :is(#chooseTrack .selectArrow,#chooseDetail .selectArrow,#drift svg,#aiRace svg){display:none}
   footer:has(#chooseDetail:not([hidden])) :is(#drift,#aiRace,#multiplayer){min-width:0;padding-inline:6px}
@@ -184,4 +184,9 @@ footer:has(#chooseDetail:not([hidden])){gap:clamp(7px,1vw,20px)}
 }
 @media(max-width:360px){
   footer:has(#chooseDetail:not([hidden])) #trackDetail{display:none}
+  #chooseTrack .course>span{font-size:13px}
+  #chooseTrack .flag{display:none}
+  #chooseDetail strong{font-size:11px}
+  #chooseDetail:not([hidden])+#weather{font-size:11px;padding:3px;gap:2px}
+  #garage #addWheel{font-size:13px;padding-inline:10px}
 }

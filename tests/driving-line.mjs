@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import {chooseWeather} from './weather.mjs'
 
 // Optional single-page browser check. Start with fresh storage at the local
 // game URL. Observe the main render pass before the aid is hidden again.
@@ -103,7 +104,7 @@ export async function drivingLineTest(page, shot = async () => {}) {
   await wait({mode:'drive',visible:true,count:1})
   await pause()
   await garage()
-  await click('#weather')
+  await chooseWeather(page,'rain')
   await click('#aiRace')
   await click('#aiStart')
   await wait({ai:true,visible:true,count:1})

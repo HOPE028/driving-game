@@ -1,6 +1,6 @@
 # Velocity
 
-[Play in a WebGL 2 browser](https://hope028.github.io/driving-game/?v=night1). Choose a Nissan GT-R NISMO, Ferrari LaFerrari, Lamborghini Countach LPI 800-4, Lamborghini Aventador SVJ, Porsche 911 GT3 RS, Nissan Silvia S13 Drift, Subaru Impreza WRX STI, Ford F-150 Raptor SuperCab, 2022 Formula 1 car or Batmobile. Race your ghost, six AI drivers or up to two friends on five paved circuits and two loose-surface stages, or practice drifting at Kirisame Hills.
+[Play in a WebGL 2 browser](https://hope028.github.io/driving-game/?v=conditions1). Choose a Nissan GT-R NISMO, Ferrari LaFerrari, Lamborghini Countach LPI 800-4, Lamborghini Aventador SVJ, Porsche 911 GT3 RS, Nissan Silvia S13 Drift, Subaru Impreza WRX STI, Ford F-150 Raptor SuperCab, 2022 Formula 1 car or Batmobile. Race your ghost, six AI drivers or up to two friends on five paved circuits and two loose-surface stages, or practice drifting at Kirisame Hills.
 
 [Sign in and play online](https://velocity-records.yaypasha.workers.dev/#profile) · [World leaderboard](https://velocity-records.yaypasha.workers.dev/#world). The online game opens on a separate site. Your existing guest times and settings stay in this browser on the original site.
 
@@ -20,7 +20,7 @@ For a local session, run `python3 -m http.server 8085 --bind 127.0.0.1` from the
 
 Open **Change car** or either adjacent arrow to browse pictures of the fleet. Hover over a thumbnail or use the left and right arrows to compare cars. Click a thumbnail, click the large picture or press **Enter** to load that model. **Esc** keeps your current car. The pictures show the default colors. The garage remembers your last selection and the paint for each car.
 
-Drag the car in the garage to orbit it, scroll to zoom, choose a paint finish and click the weather control to switch between clear skies and rain. The sliders button opens **Driving settings**, with tabs for Controls, Assists, Timing, Display and Audio. The full-screen button in the garage and driving toolbar enters or exits full screen when your browser supports it.
+Drag the car in the garage to orbit it, scroll to zoom, choose a paint finish and click **Clear / Day** to choose the weather and time of day. The sliders button opens **Driving settings**, with tabs for Controls, Assists, Timing, Display and Audio. The full-screen button in the garage and driving toolbar enters or exits full screen when your browser supports it.
 
 **[Multiplayer](MULTIPLAYER.md).** Join by code or invite link. In the lobby, use **Change car**, pick a paint color, or open **Settings**. The host chooses the track, weather, laps and contact. During a race, press **Esc** for live settings. Your car coasts and the race keeps running. **Back to lobby** keeps your seat and code. Once everyone returns, you can change the setup and race again. If the host leaves the lobby, it closes for everyone.
 
@@ -52,7 +52,7 @@ For a quick experiment, choose **Drift** and open **Test hit**. Each button appl
 
 ### Night mode and headlights
 
-Turn on **Night mode** in the garage or under **Driving settings → Display**. It works with clear skies and rain on every circuit and stage, in Drift and in City Driving. You can change it during a run. Replays use your current lighting and the recording’s weather. In multiplayer, each driver chooses their own lighting.
+Click the conditions button next to **Map detail** in the garage. Choose **Clear** or **Rain** and **Day** or **Night**. The button shows both choices, such as **Rain / Night**. All four combinations work on every map. City Driving starts with these defaults and remembers its own choices after your first trip. During a run, switch **Night mode** under **Driving settings → Display**. Replays use your current lighting and the recording’s weather. In multiplayer, each driver chooses their own lighting.
 
 Headlights come on automatically at night. Press **L** to toggle them while driving, or choose **Automatic**, **On** or **Off** under **Display**. You can reassign **L** under **Controls**. The game remembers these settings. The Formula 1 car projects light from the front wing.
 
