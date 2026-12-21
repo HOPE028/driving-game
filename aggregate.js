@@ -28,6 +28,8 @@ function noise(field, n, across, along, gain, random) {
   }
 }
 
+export {noise as layerNoise}
+
 // A translucent print over the actual road grain. Leave the crest in
 // broken clumps and let the tread fade in and out as the surface packs down.
 // A repeat spans about two metres. Both axles can cross the same grains.

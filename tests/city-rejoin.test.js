@@ -147,3 +147,39 @@ test('a red light holds a recovering driver without rotating or dragging the car
   for(let i=0;i<18/dt;i++)traffic.step(dt)
   assert.ok(!car.realign&&!lane.end.waiting.has(car))
 })
+
+test('a glancing blow in Kōyō releases the reservation, then rejoins the same arc when clear',()=>{
+  const {car,traffic,lane}=gap(city,c=>c.lane.road?.name==='Bay Expressway'&&c.lane.end.node.name==='Kōyō Circle')
+  const path=car.path=lane.choices.find(p=>p.exit.road.name==='North Ramp')
+  car.s=lane.length+57
+  car.yaw=path.sample(57).yaw
+  car.crossing=true
+  lane.end.active.add(car)
+  traffic.step(dt)
+  const start=car.s
+  bumped(traffic,car)
+  assert.ok(!lane.end.active.has(car))
+  const ahead={...path.sample(65),spec,speed:0}
+  traffic.step(dt,ahead)
+  assert.ok(car.loose)
+  assert.ok(!lane.end.active.has(car))
+  // A different road level is clear. Recover without sliding sideways
+  // while stopped, swapping paths, or losing the shared reservation.
+  ahead.groundY=14
+  let resumed=false
+  for(let i=0;i<21/dt;i++){
+    const {x,z,yaw}=car
+    traffic.step(dt,ahead)
+    assert.ok(Math.hypot(car.x-x,car.z-z)<car.speed*dt*1.15+.003)
+    assert.ok(Math.abs(Math.sin(car.yaw-yaw))<.012)
+    if(car.lane===path.exit)break
+    if(car.loose)continue
+    assert.ok(car.crossing&&lane.end.active.has(car))
+    assert.equal(car.path,path)
+    assert.ok(car.s>=start-.01)
+    if(!car.realign&&car.speed>5)resumed=true
+  }
+  assert.ok(resumed)
+  assert.equal(car.lane,path.exit)
+  assert.ok(!car.crossing&&!lane.end.active.has(car))
+})

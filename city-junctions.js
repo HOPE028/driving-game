@@ -55,16 +55,38 @@ export function connectDistricts(junctions,tangent){
   return lanes
 }
 
+// A circulating human driver isn't in the AI reservation set. Project
+// them onto the same clockwise arc so a driver entering on the tangent
+// can see them coming around a bend, even when they are off to the side.
+function playerRoom(car,player,remaining,station,stop){
+  const h=car.lane.end.node,x=player.x-h.x,z=player.z-h.z
+  if(Math.abs(x)>h.outer||Math.abs(z)>h.outer||Math.abs(player.groundY-h.y)>3.5)return Infinity
+  const radius=Math.hypot(x,z),r=car.path.perimeter/(2*Math.PI)
+  if(Math.abs(radius-r)>6)return Infinity
+  const speed=((player.vz??0)*x-(player.vx??0)*z)/radius
+  if(speed<.62*player.speed||player.speed<.4&&Math.abs(radius-r)>3)return Infinity
+  const {perimeter}=car.path
+  const gap=(Math.atan2(z,x)*r-station+2*perimeter)%perimeter
+  if(car.crossing){
+    if(gap>40||remaining+car.path.length<gap+10)return Infinity
+    return Math.max(0,gap-8)
+  }
+  // A fast car closes a much larger gap while we accelerate to ring
+  // speed. Keep the warning local to the approaching side of the circle.
+  const closing=Math.min(perimeter*.3,14+1.35*speed+2*Math.max(0,speed-7))
+  return gap<10||perimeter-gap<closing?stop:Infinity
+}
+
 // Between mouths, cars from different roads occupy the very same
 // clockwise lane. Reserve a gap before entering and then follow the
 // circulating traffic, even if it came from another arm of the circle.
-export function circleRoom(car,remaining){
+export function circleRoom(car,remaining,player){
   if(remaining>34)return Infinity
   const {lane,path,spec,crossing}=car
   const stop=Math.max(0,remaining-spec.length/2-1.4)
   const station=path.station-(crossing?remaining:spec.length/2+1.4)
   const {perimeter}=path
-  let room=Infinity
+  let room=player?playerRoom(car,player,remaining,station,stop):Infinity
   for(const other of lane.end.active){
     if(other===car)continue
     const left=other.lane.length-other.s

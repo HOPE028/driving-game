@@ -11,9 +11,29 @@ function tile(id,x=0,y=0,w=1,h=1){
 export const floors=(type,width,count)=>tile(type,0,0,Math.round(width/3.4)/4,Math.min(31,count/4))
 export const store=(i,repeats)=>tile(8+(i>>1),0,(i&1)?.004:.504,repeats,.492)
 export const blade=i=>tile(12+(i>>3),(i%8)/8+.003,0,.119,1)
-export const poster=i=>tile(14,0,(i&1)?.004:.504,1,.492)
+export const poster=i=>tile(14,(i>>2)*.5+.004,.754-(i&3)*.25,.492,.242)
 export const vending=tile(15,.005,.004,.245,.49)
 export const paving=(u,v)=>tile(7,0,0,Math.min(31,u/5),Math.min(31,v/5))
+
+// Even across streets, neighbouring rooftops share a skyline. Prefer
+// the artwork furthest from its last appearance within a couple blocks.
+export function posterDirectory(){
+  const boards=[]
+  return function choose(x,z,preferred){
+    const distance=Array(8).fill(220**2)
+    for(const board of boards){
+      const d=(board.x-x)**2+(board.z-z)**2
+      if(d<distance[board.id])distance[board.id]=d
+    }
+    let id=preferred
+    for(let i=1;i<8;i++){
+      const next=(preferred+3*i)%8
+      if(distance[next]>distance[id])id=next
+    }
+    boards.push({x,z,id})
+    return id
+  }
+}
 
 // Reserve storefronts on the street centreline, so shops on opposite
 // pavements see one another even when their blocks have different lengths.
@@ -312,6 +332,7 @@ export function cityAtlas(max){
     text('3F',x+32,486,20,40,fg)
   }))
   patch(14,()=>{
+    c.scale(.5,.5)
     gradient(0,0,512,256,'#12205b','#8a4895','#ff9562')
     disc(395,119,105,'#fc5048')
     for(let i=0;i<8;i++)rect(284,120+16*i,228,3+i,'#7b3366')
@@ -326,6 +347,81 @@ export function cityAtlas(max){
     for(let x=0;x<4;x++)rect(49+x*38,350-x*13,12,85,'#fff9e9')
     text('都市放送',353,351,55,232,'#2d2340')
     text('CITY RADIO',354,419,36,250,'#2d2340')
+    // Six more 2:1 panels fit in the same facade texture. Give each a
+    // distinct pictogram so it reads well before the letters resolve.
+    function panel(i,bg,draw){
+      c.save()
+      c.translate((i>>2)*512,(i&3)*256)
+      c.beginPath();c.rect(0,0,512,256);c.clip()
+      rect(0,0,512,256,bg)
+      draw()
+      c.restore()
+    }
+    function shape(fill,...points){
+      c.fillStyle=fill
+      c.beginPath()
+      for(const [x,y] of points)c.lineTo(x,y)
+      c.closePath();c.fill()
+    }
+    panel(2,'#234885',()=>{
+      gradient(0,0,512,256,'#123568','#4077a4','#e5856b')
+      disc(391,98,78,'#ffe6a9')
+      shape('#2b425c',[150,250],[356,64],[565,232],[557,256],[125,256])
+      shape('#edf6ff',[278,134],[356,64],[449,139],[387,113],[376,133],[339,105],[318,132],[314,117])
+      for(let i=0;i<8;i++)rect(0,208+6*i,512,4-i*.3,'#8ad1da')
+      text('山の湯',142,93,74,245,'#fff9dd')
+      text('HINOKI ONSEN',145,157,32,234,'#ffde89')
+    })
+    panel(3,'#472635',()=>{
+      disc(118,124,96,'#ffb686')
+      disc(165,136,32,'#482a31');disc(165,136,19,'#ffb686')
+      rect(56,102,100,50,'#482a31')
+      disc(106,133,50,'#482a31')
+      rect(53,181,119,9,'#482a31')
+      for(const x of [80,108,136])shape('#fff8de',[x,48],[x+8,48],[x+3,69],[x+9,90],[x-2,90],[x-7,69])
+      text('港珈琲',355,103,77,231,'#fff2d2')
+      text('MINATO COFFEE',355,173,31,236,'#ffb686')
+    })
+    panel(4,'#034f4c',()=>{
+      for(let i=0;i<22;i++)rect(i*24,0,3,256,'#2b7062')
+      disc(371,126,99,'#eff473')
+      shape('#0b6850',[367,188],[340,131],[348,82],[415,46],[408,127])
+      shape('#0b6850',[351,185],[318,178],[287,119],[325,132])
+      shape('#0b6850',[374,193],[399,155],[451,127],[443,169],[402,193])
+      text('新茶',140,97,98,209,'#fbf8ce')
+      text('若 葉 茶 園',141,186,31,204,'#e9f866')
+    })
+    panel(5,'#131d38',()=>{
+      for(const x of [60,168,344,452]){
+        rect(x-3,0,6,115,'#ffa64f')
+        const y=x===60||x===452?56:122
+        rect(x-25,y-23,50,134,'#633239')
+        for(let i=0;i<8;i++)rect(x-39+Math.abs(3.5-i)*2,y+i*12,78-4*Math.abs(3.5-i),10,'#ff623e')
+      }
+      rect(131,23,250,204,'#ca262e')
+      text('夜市',255,109,99,217,'#fff2ca')
+      text('毎週土曜',255,191,31,184,'#ffce60')
+    })
+    panel(6,'#f3efe1',()=>{
+      disc(127,113,85,'#ff5d32')
+      rect(62,101,118,63,'#023f6f')
+      rect(94,77,58,32,'#023f6f')
+      for(let i=0;i<5;i++)rect(68+22*i,110,16,14,'#dcecee')
+      shape('#023f6f',[21,140],[225,140],[195,191],[62,191])
+      for(let i=0;i<3;i++)rect(0,174+i*22,250-i*29,11,'#2098be')
+      text('海風',363,97,83,191,'#013e64')
+      text('フェリー',359,178,46,207,'#007691')
+    })
+    panel(7,'#382058',()=>{
+      for(let i=0;i<7;i++)rect(0,12+i*38,512,2,'#852a73')
+      rect(100,89,18,92,'#ffdc65')
+      disc(109,85,47,'#ff308d');disc(96,69,14,'#ffc1e9')
+      rect(153,144,43,28,'#ffd055')
+      rect(42,159,169,45,'#72f3fc')
+      rect(42,191,169,13,'#119abe')
+      text('光ゲーム',353,99,58,253,'#fff7ed')
+      text('ARCADE',353,165,44,214,'#79f5fb')
+    })
   })
   patch(15,()=>{
     // An approaching driver sees the name of the cross street. The same

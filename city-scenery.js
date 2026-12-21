@@ -14,8 +14,9 @@ import {foliage,plant,rustle} from './city-trees.js'
 import {streetLights} from './street-lights.js'
 import {exits} from './city-routes.js'
 import {buildRoutes} from './city-route-art.js'
+import {summitHaze} from './city-summits.js'
 import {timberAtlas,lanternGlow,townHouse,festival} from './city-old-town.js'
-import {blade,cityAtlas,floors,paving,poster,shopDirectory,store,vending} from './city-art.js'
+import {blade,cityAtlas,floors,paving,poster,posterDirectory,shopDirectory,store,vending} from './city-art.js'
 
 const sides=[-1,1]
 const dark=0x283544,steel=0x81858a,ivory=0xf9eedb,vermilion=0xf04225
@@ -141,7 +142,7 @@ function building(b,p,u,d,w,depth,count,kind,shops,max,random,shadow,address){
   const shop=shops?(address?.shop??(random()*8|0)):null
   const bladeSide=shops&&(address||random()<.62)?(address||random()<.5?1:-1):0
   const bladeId=bladeSide?(address?.sign??(random()*16|0)):null
-  const billboard=shops&&random()<.13?(random()*2|0):null
+  const billboard=shops&&random()<.13?(random()*8|0):null
   const rooftop=shops&&billboard===null&&random()<.53
   const old=city.district(cx,cz)
   const h=old?townHouse(b,p,u,d,w,depth,shops,max):4+count*3.3
@@ -187,7 +188,7 @@ function building(b,p,u,d,w,depth,count,kind,shops,max,random,shadow,address){
   if(billboard!==null){
     const height=Math.min(w*.47,6.5)
     box(u,h+height*.5,d+1,height*2+.3,height+.3,.4,dark)
-    wall(b.city,u,h+height*.5,d+.78,height*2,height,poster(billboard))
+    wall(b.city,u,h+height*.5,d+.78,height*2,height,poster(b.boards(cx,cz,billboard)))
   }else if(rooftop){
     box(u,h+1.2,d+depth*.47,w*.57,2.4,depth*.68,steel)
     if(max)box(u,h+3.8,d+depth*.47,.085,3.6,.085,dark)
@@ -446,7 +447,7 @@ export function cityScenery(root,max,scene,ultra=false){
     props:new Batch('City · architecture and streetlights'),
     relief:new Batch('City · street furniture'),
     city:cityAtlas(max),timber:timberAtlas(max),bloom:lanternGlow(),
-    business:shopDirectory(),craft:shopDirectory(),
+    business:shopDirectory(),craft:shopDirectory(),boards:posterDirectory(),
     trees:new Batch('City · woodland',treesTexture(),{alphaTest:.34}),
     crowns:new Batch('City · street trees',foliage(),{alphaTest:.34}),detailed:max,
     occluders:[],solids:new CityProps(city.heightNear),sidewalks:sidewalks(),lamps:[],tenants:ultra?tenantLight():null
@@ -464,6 +465,8 @@ export function cityScenery(root,max,scene,ultra=false){
     if(batch instanceof Batch)meshes[key]=batch.finish(root,true,key==='relief'?120:175)
   }
   const weather=bindWeather(scene,meshes,null,max)
+  const horizon=ultra?1450:1080
+  summitHaze(meshes.hills.material,horizon)
   if(max)meshes.road.material.defines={DETAILED_PUDDLES:1,HINOKI_TUNNEL:1}
   const sun=ultra?localSun(meshes,b.solids):null
   const shade=shadeStreets(meshes,shadow,max,sun)
@@ -487,7 +490,7 @@ export function cityScenery(root,max,scene,ultra=false){
     // Tall islands cross several tiles. Keep their silhouettes intact
     // until the farthest faces have faded all the way into the haze.
     const land=key==='hills'||key==='terrain'
-    const reach=near?(ultra?330:max?280:195):land?(ultra?1450:1080):ultra?860:535
+    const reach=near?(ultra?330:max?280:195):land?horizon:ultra?860:535
     mesh.traverse(tile=>add(tile,reach))
     const image=weather.reflected.children.find(m=>m.geometry===mesh.geometry)
     image?.traverse(tile=>add(tile,near?90:200))

@@ -2,6 +2,7 @@ import {Batch,randomSequence,texture} from './scenery.js'
 import {decks,circles,ringRadius,routeRails,routeHeight} from './city-routes.js'
 import {country} from './city-country.js'
 import {southPort} from './city-port.js'
+import {summits} from './city-summits.js'
 
 const sides=[-1,1],tau=2*Math.PI
 const silver=0xacb8c2,white=0xfffaea,amber=0xffae32,red=0xde3d28,steel=0x3f546a
@@ -202,11 +203,12 @@ export function buildRoutes(b,frame,max){
   circlesAndPier(b,frame)
   parapets(b,frame)
   signs(b,frame)
-  shore(b,frame,max)
+  const tree=shore(b,frame,max)
   bridge(b,frame,max)
   harbour(b,frame)
   country(b,frame,max,{torii,pagoda,cable})
   southPort(b,frame,max,cable)
+  summits(b.hills,max,tree,randomSequence(75242))
 }
 
 // A ribbon pair keeps long, narrow cables visible from the side and from
@@ -342,16 +344,18 @@ function pagoda(b,frame,x,y,z,scale){
 }
 
 function shore(b,frame,max){
-  const random=randomSequence(10071)
-  const forest=randomSequence(75242)
+  // Keep the existing islands and maple trees independent of the
+  // number of glints on the bay and faces on the high peaks.
+  const glint=randomSequence(10071)
+  const random=randomSequence(3115718695),forest=randomSequence(2453494026)
   const water=document.createElement('canvas')
   water.width=water.height=512
   const c=water.getContext('2d')
   c.fillStyle='#377996'
   c.fillRect(0,0,512,512)
   for(let i=0;i<8800;i++){
-    c.fillStyle=random()<.5?'#07245025':'#edfbff17'
-    const x=random()*512,z=random()*512,w=2+random()*22
+    c.fillStyle=glint()<.5?'#07245025':'#edfbff17'
+    const x=glint()*512,z=glint()*512,w=2+glint()*22
     c.fillRect(x,z,w,1)
     if(x+w>512)c.fillRect(x-512,z,w,1)
   }
@@ -366,25 +370,24 @@ function shore(b,frame,max){
     for(const [a,d] of [[r,.22*r],[-.22*r,r]])
       b.trees.quad([x-a,y,z-d],[x+a,y,z+d],[x+a,y+h,z+d],[x-a,y+h,z-d],tint,[u+.005,.005,u+.245,.995])
   }
-  function island(x,z,r,h,snow=false){
-    const n=snow?42:16,points=[]
+  function island(x,z,r,h){
+    const n=16,points=[]
     for(let j=0;j<n;j++){
-      const a=tau*j/n,xz=.9+.19*random(),snowline=.57+random()*.25
+      const a=tau*j/n,xz=.9+.19*random(),shoulder=.57+random()*.25
       function v(radius,t){
         return [x+Math.cos(a)*radius*r*xz,-4+h*t,z+Math.sin(a)*radius*r*xz]
       }
       points.push([v(1,-.03),v(.82,.12),v(.6,.24+random()*.12),
-        v(.73*(1-snowline)+.033,snowline),v(.089,.97+random()*.04),v(0,.97)])
-      if(!snow)tree(...v(.74,.105),8+random()*6,2+(j%2))
+        v(.73*(1-shoulder)+.033,shoulder),v(.089,.97+random()*.04),v(0,.97)])
+      tree(...v(.74,.105),8+random()*6,2+(j%2))
     }
-    const colors=snow?[0x354752,0x567464,0x455e7c,0xe0eef4,white]:[0x777571,0x5b7344,0x73864f,0x58773c,0x6b8b48]
+    const colors=[0x777571,0x5b7344,0x73864f,0x58773c,0x6b8b48]
     for(let j=0;j<n;j++){
       const a=points[j],d=points[(j+1)%n],light=.74+.48*Math.max(0,-Math.cos(tau*j/n-.7))
       for(let k=0;k<5;k++){
         b.hills.quad(a[k],d[k],d[k+1],a[k+1],colors[k],undefined,light)
-        if(!max||k===0||k>=(snow?3:4))continue
-        // Plant on the actual triangular faces, including the lower
-        // flanks of the peak. Break up the straight polygon silhouettes.
+        if(!max||k===0||k>=4)continue
+        // Plant on the actual triangular faces of the island.
         const count=Math.ceil(r/26)
         for(let i=0;i<count;i++){
           const u=forest(),v=forest()
@@ -396,8 +399,6 @@ function shore(b,frame,max){
       }
     }
   }
-  island(-335,-1368,239,184,true)
-  island(1873,-802,196,139,true)
   for(const [x,z,r,h] of [[265,-1200,99,37],[444,-1150,67,19],[670,-1064,72,22],
     [1132,-818,117,45],[1150,-653,50,16],[1312,-254,53,21],[1466,-152,68,24],
     [745,71,55,22],[902,557,47,23],[732,-521,50,18],[-534,-1177,87,26]])island(x,z,r,h)
@@ -427,6 +428,7 @@ function shore(b,frame,max){
       if(i%(max?2:3)===0)tree(...edge(a,(w+5+random()*2)*k,-.2),5+random()*9,i%4,random()<.5?0xff8352:0xffd386)
     }
   }
+  return tree
 }
 
 function harbour(b,frame){

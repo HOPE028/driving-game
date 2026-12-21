@@ -1,4 +1,5 @@
 import {contactOverlap} from './impact-physics.js'
+import {circleRoom} from './city-junctions.js'
 
 // The traffic controller can only take the wheel back when the car is
 // upright, near its own lane and out of contact. Until then the impact
@@ -6,8 +7,11 @@ import {contactOverlap} from './impact-physics.js'
 export function leaveLane(car){
   const {lane,path,s,side}=car
   car.realign=null
-  car.recovery=lane&&!car.change&&!car.crossing&&s<lane.length?
-    {lane,path,s,side,energy:0,ready:Infinity}:null
+  // Roundabouts have a continuous, one-way path past the yield line.
+  // A signalled intersection needs a fresh right of way after an impact.
+  const crossing=car.crossing&&!!lane?.pack
+  car.recovery=lane&&!car.change&&(crossing||!car.crossing&&s<lane.length)?
+    {lane,path,s,side,crossing,energy:0,ready:Infinity}:null
 }
 
 export function noteImpact(car,impact,now){
@@ -36,6 +40,8 @@ export function noteImpact(car,impact,now){
 // curved ramps, a right-hand expressway and straight downtown streets.
 function project(car,plan,place){
   const sample={...car,...plan,change:null,prevYaw:car.yaw}
+  const start=plan.crossing?plan.lane.length-car.spec.length/2-1.4:0
+  const end=plan.lane.length+(plan.crossing?plan.path.length:0)
   let offset,forward
   for(let i=0;i<3;i++){
     place(sample,1)
@@ -45,13 +51,13 @@ function project(car,plan,place){
     offset=z*s-x*c
     if(Math.abs(forward)<.001)break
     sample.s+=forward
-    if(sample.s<0||sample.s>plan.lane.length)return null
+    if(sample.s<start||sample.s>end)return null
   }
   const delta=car.yaw-sample.yaw
   const heading=Math.atan2(Math.sin(delta),Math.cos(delta))
   if(Math.abs(forward)>.01||Math.abs(offset)>1.28||Math.abs(heading)>.29||
       Math.abs(car.groundY-sample.groundY)>.21)return null
-  const length=Math.min(plan.lane.length-sample.s,11+8*Math.abs(offset))
+  const length=Math.min(end-sample.s,11+8*Math.abs(offset))
   if(length<2.5+Math.abs(offset)*6+Math.abs(heading)*9)return null
   return {x:sample.x,z:sample.z,yaw:sample.yaw,start:sample.s,offset,length,slope:Math.tan(heading)}
 }
@@ -61,7 +67,7 @@ function project(car,plan,place){
 function blocked(car,p,other){
   if(!other||car===other)return false
   const x=other.x-p.x,z=other.z-p.z
-  if(Math.abs(x)>17||Math.abs(z)>17)return false
+  if(Math.abs(x)>17||Math.abs(z)>17||Math.abs(car.groundY-other.groundY)>3.5)return false
   const s=Math.sin(p.yaw),c=Math.cos(p.yaw)
   const ahead=-x*s-z*c,side=z*s-x*c
   const a=Math.abs(Math.sin(other.yaw-p.yaw)),b=Math.abs(Math.cos(other.yaw-p.yaw))
@@ -89,7 +95,8 @@ export function rejoin(traffic,car,player,place){
   if(!p||blocked(car,p,player))return
   // Reinsert by progress, not at the tail. Restore both links in the
   // queue before any follower computes this tick's stopping distance.
-  const {lane,path}=plan
+  const {lane,path,crossing}=plan
+  if(crossing&&circleRoom({...car,lane,path,crossing},lane.length-p.start,player)<.1)return
   let behind=null,ahead=null
   for(const other of traffic.cars){
     if(blocked(car,p,other))return
@@ -103,8 +110,9 @@ export function rejoin(traffic,car,player,place){
     if(behind)behind.ahead=car
     else lane.last=car
   }
-  Object.assign(car,{lane,path,ahead,s:p.start,side:plan.side,crossing:false,loose:false,
+  Object.assign(car,{lane,path,ahead,s:p.start,side:plan.side,crossing,loose:false,
     body:null,lift:0,roll:0,groundRoll:0,realign:p,recovery:null})
+  if(crossing)lane.end.active.add(car)
   traffic.loose.delete(car)
   if(Math.abs(p.offset)>.25)traffic.changing.add(car)
 }

@@ -10,6 +10,31 @@ import {contactOverlap} from '../vehicle-contact.js'
 const fleet=['sti','s13','r35','raptor','gt3rs','countach','aventador','laferrari'].map(id=>CARS.find(c=>c.id===id))
 const distance=(a,b)=>Math.hypot(b.x-a.x,b.z-a.z)
 
+test('Bay Expressway yields to a player coming round Kōyō even before they reach the sight line',()=>{
+  const {districts}=new CityTraffic(fleet,true,'quiet')
+  const lane=districts.find(l=>l.road.name==='Bay Expressway'&&l.end.node.name==='Kōyō Circle')
+  const path=lane.choices.find(p=>p.exit.road.name==='North Ramp')
+  path.exit.last=null
+  const car={lane,path,spec:fleet[0]}
+  const stop=car.spec.length/2+1.4
+  const player={x:-21,z:-935.2,vx:6.05,vz:-3.59,speed:7,groundY:3}
+  const room=p=>circleRoom(car,stop,p)
+  assert.equal(room(),Infinity)
+  assert.equal(room(player),0)
+  assert.equal(room({...player,groundY:14}),Infinity)
+  assert.equal(room({...player,x:0,z:-900}),Infinity)
+  assert.equal(room({...player,vx:-6.05,vz:3.59}),Infinity)
+  const upstream={x:-36,z:-919,vx:3.3,vz:-6.15,speed:7}
+  assert.equal(room(upstream),Infinity)
+  assert.equal(room({...upstream,vx:6.6,vz:-12.3,speed:14}),0)
+  // Now follow the player rather than crossing the same stretch twice.
+  car.crossing=true
+  const lead=path.sample(55)
+  const follow={...lead,speed:6,vx:-6*Math.sin(lead.yaw),vz:-6*Math.cos(lead.yaw)}
+  assert.ok(Math.abs(circleRoom(car,-40,follow)-7)<.08)
+  assert.equal(circleRoom(car,-61,follow),Infinity)
+})
+
 test('a player waiting at Minato gets one gap without stopping the ring or weakening the yield rule',()=>{
   const {districts}=new CityTraffic(fleet,true,'quiet')
   const arm=districts.find(l=>l.pack&&l.road.name==='East Ramp')

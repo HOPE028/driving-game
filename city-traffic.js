@@ -397,7 +397,7 @@ function advanceDistrict(car,player,loose,dt){
   const remaining=car.lane.length-car.s
   let room=player?clearance(car,player):Infinity
   for(const other of loose)room=Math.min(room,clearance(car,other))
-  room=Math.min(room,circleRoom(car,remaining))
+  room=Math.min(room,circleRoom(car,remaining,player))
   let obstacle=Math.sqrt(10*room)
   const divided=car.entry>55&&car.merge>310
   const joining=car.merge>0&&car.merge<=310
