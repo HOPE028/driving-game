@@ -1,4 +1,5 @@
 import {nearest} from '../gotham-network.js'
+import {outerLane} from '../gotham-lanes.js'
 import {stopLine} from '../city-traffic.js'
 
 // Closed routes for repeatable City Driving runs. Only the steering and
@@ -86,25 +87,36 @@ function countyLoop(layout){
   const ramps=[54,57,53,46].map(number=>layout.network.ramps.find(r=>r.number===number))
   const legs=[]
   let loop=0
-  function add(road,start,sign,length){
-    legs.push({road,start,sign,at:loop,length})
+  function add(road,start,sign,length,entry,exit){
+    legs.push({road,start,sign,at:loop,length,entry,exit})
     loop+=length
   }
   for(const [i,ramp] of ramps.entries()){
-    const {road,p,heading}=ramps.at(i-1).to
+    const entry=ramps.at(i-1)
+    const {road,p,heading}=entry.to
     if(road!==ramp.from.road||heading!==ramp.from.heading)throw Error('Disconnected county route')
-    add(road,p.s,heading,heading*(ramp.from.p.s-p.s))
+    add(road,p.s,heading,heading*(ramp.from.p.s-p.s),entry,ramp)
     add(ramp,0,1,ramp.length)
   }
   const start=nearest(legs[0].road,layout.spawn).s-legs[0].start
   function sample(s){
     if(s<0)s+=loop
     if(s>=loop)s-=loop
-    const {road,start,sign,at,length}=legs.findLast(leg=>leg.at<=s)
+    const {road,start,sign,at,length,entry,exit}=legs.findLast(leg=>leg.at<=s)
     const u=s-at,left=length-u,p=road.sample(start+sign*u)
     const ramp=road.kind==='ramp'
-    // Both ends of each ramp meet the outside lane on the highway.
-    const lane=ramp?Math.min(road.laneOffsets.at(-1),u*.08,left*.08):10.6
+    // Stay in the outside through lane where Somerset narrows. Move
+    // into the parallel lane only at the two ramps used by this leg.
+    let lane
+    if(ramp)lane=road.laneOffsets.at(-1)
+    else{
+      const link=u<left?entry:exit
+      const end=u<left?entry.to:exit.from
+      const parallel=end.centre+link.laneOffsets.at(-1)
+      const run=Math.min(245,end.run*.78,length/2)
+      const t=Math.min(1,Math.min(u,left)/run)
+      lane=parallel+(outerLane(road,p.s,sign)-parallel)*t*t*(3-2*t)
+    }
     const speed=ramp?15:Math.min(25,15+Math.min(u,left)*.12)
     return {x:p.x+sign*lane*p.nx,z:p.z+sign*lane*p.nz,
       dx:sign*p.nz,dz:-sign*p.nx,speed}
