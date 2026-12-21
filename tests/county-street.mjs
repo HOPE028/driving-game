@@ -1,0 +1,142 @@
+// Usage: NODE_PATH=<existing node_modules> node tests/county-street.mjs "Gotham Museum" [rain]
+// One county street, the production WebGL environment and a moving camera.
+// This is a close-up art check. It does not measure a full race or endurance.
+import {createRequire} from 'node:module'
+import {fileURLToPath} from 'node:url'
+import {tmpdir} from 'node:os'
+import {resolve} from 'node:path'
+import {mkdirSync,readFileSync,rmSync,writeFileSync,mkdtempSync} from 'node:fs'
+import {execFileSync} from 'node:child_process'
+import assert from 'node:assert/strict'
+import {county} from '../gotham-county.js'
+
+const name=process.argv[2],wet=process.argv[3]==='rain'
+assert.ok(county.places.some(p=>p.name===name),'Expected a county destination')
+const {chromium}=createRequire(import.meta.url)('playwright')
+const mac=process.platform==='darwin',temp=mac?'/private/tmp':tmpdir()
+const lock=resolve(temp,'velocity-chrome.lock'),owner='county-street '+process.pid+' '+crypto.randomUUID()
+const root=fileURLToPath(new URL('../',import.meta.url))
+const url='http://127.0.0.1/'
+const system=(program,...args)=>execFileSync(program,args,{encoding:'utf8',timeout:1200})
+function pressure(){
+  if(mac&&system('sysctl','-n','kern.memorystatus_vm_pressure_level').trim()!=='1')throw Error('Memory pressure')
+}
+function family(pid){
+  const rows=system('ps','-axo','pid=,ppid=,rss=').trim().split('\n').map(l=>l.trim().split(/\s+/).map(Number))
+  const ids=new Set([pid])
+  for(const next of ids)for(const [child,parent] of rows)if(parent===next)ids.add(child)
+  return rows.filter(([id])=>ids.has(id)).reduce((sum,[,,rss])=>sum+rss,0)
+}
+let server,watch,limit,peak=0
+pressure()
+mkdirSync(lock)
+writeFileSync(lock+'/owner',owner,{flag:'wx'})
+try{
+  const out=mkdtempSync(resolve(temp,'county-view-'))
+  server=await chromium.launchServer({channel:'chrome',headless:true,timeout:7000,
+    args:['--disable-sync','--disable-background-networking','--disable-component-update',
+      '--no-first-run','--renderer-process-limit=1','--js-flags=--max-old-space-size=384']})
+  const pid=server.process().pid
+  const check=()=>{
+    pressure()
+    peak=Math.max(peak,family(pid))
+    if(peak>=2*1024*1024)throw Error('2 GiB browser family limit')
+  }
+  const guard=new Promise((_,reject)=>{
+    limit=setTimeout(()=>reject(Error('Street check timed out')),25000)
+    watch=setInterval(()=>{try{check()}catch(error){reject(error)}},250)
+  })
+  async function inspect(){
+    const browser=await chromium.connect(server.wsEndpoint())
+    const page=await browser.newPage({viewport:{width:1280,height:720},deviceScaleFactor:1})
+    const errors=[]
+    page.on('pageerror',e=>errors.push(e.message))
+    page.on('crash',()=>errors.push('Renderer crashed'))
+    page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
+    await page.route('**/*',route=>{
+      const href=route.request().url()
+      if(!href.startsWith(url))return route.abort()
+      if(href===url)return route.fulfill({contentType:'text/html',body:
+        '<style>body{margin:0;background:#111}</style><script type="importmap">{"imports":{"three":"/vendor/three.module.min.js"}}</script>'})
+      const path=resolve(root,decodeURIComponent(new URL(href).pathname.slice(1)))
+      return path.startsWith(root)?route.fulfill({path}):route.abort()
+    })
+    await page.goto(url)
+    const meta=await page.evaluate(async({name,wet})=>{
+      const T=await import('three')
+      const {county}=await import('/gotham-county.js')
+      const {landmarks}=await import('/gotham-geography.js')
+      const {loadCounty}=await import('/gotham-world.js')
+      const {closestStreet}=await import('/gotham-network.js')
+      const site=landmarks.find(l=>l.name===name)
+      const origin=county.places.find(p=>p.name===name).spawn
+      const {road,p}=closestStreet(county.network.streets,origin)
+      if(!county.county||county.locate(origin.x,origin.z,0).water||p.error>road.width+1)throw Error('Wrong map or street')
+      const scene=new T.Scene(),root=new T.Group()
+      scene.add(root)
+      scene.background=new T.Color(0x10182c)
+      scene.fog=new T.FogExp2(0x202d43,.00238)
+      scene.userData.night=true
+      const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true})
+      renderer.setSize(1280,720)
+      document.body.appendChild(renderer.domElement)
+      renderer.domElement.addEventListener('webglcontextlost',()=>console.error('Context lost'))
+      const camera=new T.PerspectiveCamera(64,16/9,.18,3400)
+      const car={...origin,groundY:0,wetness:wet?1:0,spec:{width:2,wheelbase:3},vx:0,vz:0,speed:0}
+      const build=await loadCounty(county,origin,true)
+      const city=build(root,true,scene)
+      city.setWet(wet,true)
+      city.lighting.set(true,true,[.85,.65,-2])
+      const chassis=new T.Group()
+      const heading=Math.cos(car.yaw)*p.nx-Math.sin(car.yaw)*p.nz>0?1:-1
+      const stats=[]
+      window.sweep=async(seconds,begin,end,inspect)=>{
+        const start=await new Promise(requestAnimationFrame)
+        let last=start
+        for(;;){
+          const now=await new Promise(requestAnimationFrame)
+          const t=Math.min(1,(now-start)/(seconds*1000))
+          const at=road.sample(Math.max(0,Math.min(road.length,p.s+heading*(begin+(end-begin)*t))))
+          const shift=heading*Math.min(2.5,road.width*.4)
+          car.x=at.x+shift*at.nx;car.z=at.z+shift*at.nz
+          car.yaw=Math.atan2(-heading*at.nz,heading*at.nx)
+          chassis.rotation.y=car.yaw
+          chassis.position.set(car.x,0,car.z)
+          city.lighting.aim(chassis)
+          camera.position.set(car.x,inspect?2.1:1.52,car.z)
+          if(site&&inspect)camera.lookAt(site.x,Math.min(17,site.height*.27),site.z)
+          else camera.lookAt(car.x+heading*at.nz*34,3.5,car.z-heading*at.nx*34)
+          city.update(now/1000,car.x,car.z,null,0,true,car)
+          renderer.render(scene,camera)
+          if(now>last)stats.push(now-last)
+          last=now
+          if(t>=1)break
+        }
+        const samples=stats.slice(12).sort((a,b)=>a-b)
+        return {frames:stats.length,p95:samples[Math.floor(samples.length*.95)],
+          calls:renderer.info.render.calls,triangles:renderer.info.render.triangles}
+      }
+      return {name,street:road.name,county:county.county,wet}
+    },{name,wet})
+    console.log(meta)
+    await page.evaluate(()=>window.sweep(.6,-67,-66,false))
+    for(const [i,args] of [[1,[2,-66,-36,false]],[2,[2,-36,-10,true]],[3,[1,-10,9,true]]]){
+      const result=await page.evaluate(args=>window.sweep(...args),args)
+      assert.ok(result.triangles>300)
+      assert.deepEqual(errors,[])
+      await page.screenshot({path:out+'/'+i+'.jpg',type:'jpeg',quality:92,timeout:2500})
+      console.log(i,result)
+    }
+    console.log(out)
+    await page.close()
+    await browser.close()
+  }
+  await Promise.race([guard,inspect()])
+}finally{
+  clearTimeout(limit)
+  clearInterval(watch)
+  if(server)await server.kill().catch(()=>{})
+  console.log('Peak browser RSS',Math.round(peak/1024),'MiB')
+  if(readFileSync(lock+'/owner','utf8')===owner)rmSync(lock,{recursive:true})
+  pressure()
+}

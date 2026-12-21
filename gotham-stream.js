@@ -5,6 +5,7 @@ import {landmark,distantLandmark,entrance} from './gotham-landmarks.js'
 import {distanceToWater,landmarks} from './gotham-geography.js'
 import {Batch} from './scenery.js'
 import {createShadowGround} from './shadow-ground.js'
+import {doorstep} from './gotham-fronts.js'
 import {parcels} from './gotham-lots.js'
 import {skyline,frontage,silhouette} from './gotham-skyline.js'
 import {paving,furnishings,distantDeck} from './gotham-pavement.js'
@@ -75,9 +76,9 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
   const pools=[]
   b.spill=([x,,z],r,rgb,gain)=>pools.push({x,z,r,rgb,gain})
   let hereX=Infinity,hereZ=Infinity,shore=0,bankDistance=0
-  function pack(tile,detail){
+  function pack(tile,detail,target=detail?tile.trim:tile.meshes){
     for(const [key,batch] of batches){
-      if(batch.pos.length)submit(detail?tile.trim:tile.meshes,batch.finish(root),key)
+      if(batch.pos.length)submit(target,batch.finish(root),key)
     }
     if(!detail)reflections(tile,weather,finish)
   }
@@ -105,14 +106,20 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
       release(far.get(id).meshes)
       far.delete(id)
     }
-    const tile={x,z,id,distance,meshes:[],trim:[],poles:[],boxes:[],roads:[],pools:[]}
+    const tile={x,z,id,distance,shops:new Map(),meshes:[],trim:[],poles:[],boxes:[],roads:[],pools:[]}
     for(const seg of layout.network.segments.around(x,z,size/2)){
       if(owner(seg.mid)===id)tile.roads.push(seg)
     }
     b.solid=(...args)=>tile.boxes.push(b.solids.addBox(...args))
     b.poles=tile.poles
     tile.lots=parcels(layout.network,x,z,size)
-    for(const lot of tile.lots)skyline(b,lot)
+    for(const lot of tile.lots){
+      skyline(b,lot)
+      if(!max||lot.inner)continue
+      const i=Math.floor(lot.x/80),j=Math.floor(lot.z/80),k=index(i,j)
+      if(!tile.shops.has(k))tile.shops.set(k,{x:i*80+40,z:j*80+40,lots:[],meshes:[]})
+      tile.shops.get(k).lots.push(lot)
+    }
     for(const seg of tile.roads)paving(b,layout,seg,false)
     for(const site of features.get(id)??[]){
       if(site.kind)landmark(b,site)
@@ -151,11 +158,15 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
     }
     for(const tile of tiles.values()){
       tile.distance=distance(x,z,tile.x,tile.z)
+      for(const row of tile.shops.values()){
+        if(row.meshes.length&&Math.hypot(x-row.x,z-row.z)>191)release(row.meshes)
+      }
       if(tile.distance>detail+79&&tile.detailed){
         release(tile.trim)
         tile.detailed=false
       }
       if(tile.distance>radius+100){
+        for(const row of tile.shops.values())if(row.meshes.length)release(row.meshes)
         release(tile.meshes)
         for(const box of tile.boxes)b.solids.removeBox(box)
         tiles.delete(tile.id)
@@ -183,6 +194,20 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
   function stream(x,z,yaw,height=0){
     const shift=(hereX-x)**2+(hereZ-z)**2
     if(shift>16**2)schedule(x,z,yaw,height,shift>300**2)
+    // Group entrances in 80 m squares and warm the closest first.
+    let focus,best=156**2
+    if(max)for(const tile of tiles.values()){
+      if(tile.distance>172)continue
+      for(const row of tile.shops.values()){
+        if(row.meshes.length)continue
+        const d=(x-row.x)**2+(z-row.z)**2
+        if(d<best){focus=row;best=d}
+      }
+    }
+    if(focus){
+      for(const lot of focus.lots)doorstep(b,lot)
+      pack(null,true,focus.meshes)
+    }
     const next=queue.at(-1)
     if(next){
       const tile=tiles.get(next.id)
@@ -218,6 +243,7 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
     for(const tile of tiles.values()){
       visible(tile.meshes)
       visible(tile.trim)
+      for(const row of tile.shops.values())visible(row.meshes)
     }
     for(const tile of far.values())visible(tile.meshes)
     trees?.(frustum,camera,hiddenCrown)

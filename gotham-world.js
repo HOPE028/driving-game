@@ -17,6 +17,7 @@ import {banks,bridgeTowers,waterfront} from './gotham-coast.js'
 import {countySigns,vacant} from './gotham-pavement.js'
 import {harborWater} from './gotham-water.js'
 import {windowGlass} from './gotham-skyline.js'
+import {marquees} from './gotham-retail.js'
 import {countyStream} from './gotham-stream.js'
 
 export async function loadCounty(city,spawn,detailed=true){
@@ -120,7 +121,7 @@ function countyWorld(root,max,scene,city,spawn,scans,photos){
   facades.mat.side=T.FrontSide
   windowGlass(facades.mat)
   const b={
-    city:facades,signs:screenAtlas(max,clock),wheel:observationWheel(clock),
+    city:facades,fascia:marquees(max),signs:screenAtlas(max,clock),wheel:observationWheel(clock),
     road:new Batch('Gotham · asphalt',groundTexture('road','drift')),
     paint:new Batch('Gotham · markings',null,{
       polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2,...paintDetail()

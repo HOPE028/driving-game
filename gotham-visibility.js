@@ -13,7 +13,7 @@ export function streetView(){
     depth.fill(Infinity)
   }
   function block(lot){
-    const roof=(lot.crown?lot.height*.72:lot.height)-.2
+    const roof=(lot.baseHeight??(lot.crown?lot.height*.72:lot.height))-.2
     if(y<.2||roof<=y)return
     const u=lot.x-x,v=lot.z-z,r2=u*u+v*v
     if(r2>300*300)return
@@ -95,8 +95,8 @@ export function gardenCells(items,range){
   return {capacity,at}
 }
 
-const reflectedKeys=new Set(['city','props','signs','metal','lights','signals','trees','hardware','bloom','wheel'])
-const paintKeys=new Set(['road','city','props','signs','metal','lights','walk','wheel'])
+const reflectedKeys=new Set(['city','props','signs','metal','lights','signals','trees','hardware','bloom','wheel','fascia'])
+const paintKeys=new Set(['road','city','props','signs','metal','lights','walk','wheel','fascia'])
 
 export function detachReflections(item){
   item.mirror?.removeFromParent()
