@@ -86,7 +86,7 @@ export function serve(path, res, range, html) {
     if (realpathSync(file) !== file) return finish(res, 404)
   } catch { return finish(res, 404) }
   res.setHeader('Content-Type', types[extname(file)] ?? 'text/plain; charset=utf-8')
-  // The Silvia requests only the parts of its second GLB used in the cockpit.
+  // The Raptor, F1 and Silvia cockpit can request just the GLB sections they need.
   // Safari needs ranges to play a song, and every browser needs them to seek.
   let slice
   const song = path.endsWith('.mp3')

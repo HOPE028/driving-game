@@ -16,7 +16,7 @@ import {lockRange} from './wheel-tilt.js'
 import {FramePacing,automaticSize,gpuMeter,levels} from './pacing.js'
 import {maxResolution,setMapDetail} from './graphics.js'
 import {loadVehicle,finishes,contactShadow} from './vehicle-view.js'
-import {downloadModel} from './model-loading.js'
+import {downloadVehicle,downloadModel} from './model-loading.js'
 import {downloadSilviaCabin} from './silvia-loading.js'
 import {showroom} from './showroom.js'
 import {createWorld,Driving} from './driving.js'
@@ -487,7 +487,7 @@ async function downloadCar(spec){
     label('loadPercent',percent+'%')
   }
   progress(0)
-  const data=await downloadModel(spec.model,progress)
+  const data=await downloadVehicle(spec,progress)
   if(!spec.cabin)return {data}
   loadingStatus('Downloading cockpit',spec.name)
   progress(0)

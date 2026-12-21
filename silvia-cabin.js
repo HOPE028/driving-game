@@ -1,6 +1,7 @@
 // Cockpit from autoNgraphic's 180SX. Mesh IDs refer to the original export
 // in CREDITS.md. Load the interior without decoding the body and running gear.
 import * as T from 'three'
+import {parseModel} from './model-loading.js'
 import {GLTFLoader} from './vendor/loaders/GLTFLoader.js'
 import {silviaCluster,slipMeter} from './silvia-cluster.js'
 import {cabinNodes,retrimmed} from './silvia-loading.js'
@@ -128,7 +129,7 @@ function shade(mesh){
 
 export async function silviaCabin(data,spec,mirrorMap,bitmaps){
   const loader=new GLTFLoader().register(selectCabin)
-  const {scene,parser}=await loader.parseAsync(data,'')
+  const {scene,parser}=await parseModel(loader,data,'')
   const dash=new T.Group(),wheel=new T.Group()
   dash.name='Silvia_Cabin'
   wheel.name='Silvia_Steering'

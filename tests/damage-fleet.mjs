@@ -800,3 +800,38 @@ test('Batmobile plume and road light follow ignition, camera and cutoff',async t
   reflect(.001) // Clear the image immediately on cutoff.
   assert.equal(frames,3)
 })
+
+// Load the two ranges through the actual GLTFLoader and the same rig
+// adapters as the normal garage. Compare each assembled part in order.
+for(const id of ['raptor','f1'])test(id+' keeps its full rig and wheels when loading only the used ranges',async t=>{
+  const spec=CARS.find(s=>s.id===id)
+  const full=await modelData(spec.model)
+  const request=t.mock.method(globalThis,'fetch',async(url,{headers})=>{
+    assert.equal(url,spec.model)
+    const [,a,b]=/^bytes=(\d+)-(\d+)$/.exec(headers.Range)
+    return new Response(full.slice(+a,+b+1),{status:206,headers:{
+      'Content-Range':`bytes ${a}-${b}/${full.byteLength}`
+    }})
+  })
+  const original=await loadVehicle({...spec},null,full)
+  t.after(()=>original.dispose())
+  const [driver,guest]=await Promise.all([loadVehicle(spec,null),loadRivalVehicle(spec,null)])
+  t.after(()=>{driver.dispose();guest.dispose()})
+  assert.equal(request.mock.callCount(),2)
+  function parts(view){
+    const list=[]
+    view.root.updateMatrixWorld(true)
+    view.model.traverse(m=>{
+      if(!m.isMesh)return
+      const {attributes,index}=m.geometry
+      const fields={}
+      for(const [k,v] of Object.entries({...attributes,index}))if(v)fields[k]=v.array
+      list.push({name:m.name,world:m.matrixWorld.elements,material:m.material.name,fields})
+    })
+    return list
+  }
+  const expected=parts(original)
+  assert.ok(expected.length>10)
+  assert.deepEqual(parts(driver),expected)
+  assert.deepEqual(parts(guest),expected)
+})

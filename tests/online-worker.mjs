@@ -5,6 +5,7 @@ import { randomBytes } from 'node:crypto'
 import { readFileSync, readdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import test from 'node:test'
+import { geometryRanges } from '../model-loading.js'
 import { garageSetup, rules } from '../lap-conditions.js'
 
 const { Miniflare, convertV4MiniflareOptions } = createRequire(import.meta.url)('miniflare')
@@ -12,10 +13,12 @@ const origin = 'https://velocity.test'
 
 test('Worker and D1 register, edit, authenticate, separate personal and ranked laps and revoke', async t => {
   const model = readFileSync('models/raptor.glb')
-  const split = 20 * 1024 * 1024
+  const {size,indexEnd,start,end} = geometryRanges['sketchfab-raptor']
+  assert.equal(model.length,size)
+  const offsets = [0,indexEnd,start,end,size], requested = []
   const options = {
     modules: [
-      'online/production', 'online/worker', 'online/auth', 'online/errors', 'driver-profile', 'lap-conditions',
+      'online/production', 'model-loading', 'online/worker', 'online/auth', 'online/errors', 'driver-profile', 'lap-conditions',
       'cars', 'tracks', 'layout', 'routes', 'stages', 'monaco', 'eifel', 'stage-surfaces', 'drift-layout',
       'city-layout', 'city-routes', 'city-deck', 'gotham-layout', 'gotham-expressway',
       'vehicle-contact', 'impact-physics'
@@ -25,8 +28,12 @@ test('Worker and D1 register, edit, authenticate, separate personal and ranked l
     serviceBindings:{ASSETS:request => {
       assert.equal(request.headers.get('cookie'), null)
       const path = new URL(request.url).pathname
-      assert.ok(['/models/raptor.part1','/models/raptor.part2'].includes(path))
-      const bytes = path.endsWith('1') ? model.subarray(0,split) : model.subarray(split)
+      assert.equal(request.headers.get('Range'),null)
+      assert.equal(new URL(request.url).search,'')
+      assert.match(path,/^\/models\/raptor\.part[1-4]$/)
+      const n = Number(path.at(-1))
+      requested.push(n)
+      const bytes = model.subarray(offsets[n-1],offsets[n])
       return new Response(bytes, {headers:{'Content-Length':String(bytes.length)}})
     }},
     d1Databases:['DB'], d1Persist:false, bindings:{ORIGIN:origin},
@@ -37,6 +44,26 @@ test('Worker and D1 register, edit, authenticate, separate personal and ranked l
   const response = await mf.dispatchFetch(origin + '/models/raptor.glb?v=1', {headers:{cookie:'private=test'}})
   assert.equal(response.status, 200)
   assert.ok(model.equals(Buffer.from(await response.arrayBuffer())), 'Raptor bytes must match the original')
+  const spans = [[0,indexEnd,1],[start,end,3]]
+  for (const [from,to,n] of spans) {
+    requested.length = 0
+    const response = await mf.dispatchFetch(origin + '/models/raptor.glb?version=1', {
+      headers:{Range:`bytes=${from}-${to-1}`,cookie:'private=test'}
+    })
+    assert.equal(response.status,206)
+    assert.equal(response.headers.get('content-range'),`bytes ${from}-${to-1}/${model.length}`)
+    assert.ok(model.subarray(from,to).equals(Buffer.from(await response.arrayBuffer())))
+    assert.deepEqual(requested,[n])
+  }
+  const stale = await mf.dispatchFetch(origin + '/models/raptor.glb', {
+    headers:{Range:`bytes=0-${indexEnd-1}`, 'If-Range':'"old"'}
+  })
+  assert.equal(stale.status,200)
+  assert.equal(stale.headers.get('content-range'),null)
+  assert.ok(model.equals(Buffer.from(await stale.arrayBuffer())))
+  const head = await mf.dispatchFetch(origin + '/models/raptor.glb', {method:'HEAD'})
+  assert.equal(head.status,200)
+  assert.equal((await head.arrayBuffer()).byteLength,0)
   assert.equal((await mf.dispatchFetch(origin + '/api/missing')).status, 404)
   const db = await mf.getD1Database('DB')
   // The current migrations use simple statements and full-line comments.

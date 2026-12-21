@@ -5,6 +5,7 @@ import { constants, copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync,
   readFileSync, realpathSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { geometryRanges } from '../model-loading.js'
 import { allowed, gamePage } from '../lobby-server.mjs'
 
 const root = realpathSync(fileURLToPath(new URL('../', import.meta.url)))
@@ -86,12 +87,16 @@ for (const name of allowed) {
   const input = source(name), target = join(output, name)
   mkdirSync(dirname(target), {recursive:true})
   if (name === 'models/raptor.glb') {
-    // Reassembled by the Worker at the original GLB URL.
-    const bytes = readFileSync(input), split = 20 * MiB
-    if (bytes.length <= split || bytes.length > split + 25 * MiB)
-      throw Error('Check the Raptor asset split')
-    writeFileSync(join(output, 'models/raptor.part1'), bytes.subarray(0, split), {flag:'wx'})
-    writeFileSync(join(output, 'models/raptor.part2'), bytes.subarray(split), {flag:'wx'})
+    // Keep both ranges used by the garage in their own original pieces.
+    const bytes = readFileSync(input)
+    const {size,indexEnd,start,end} = geometryRanges['sketchfab-raptor']
+    const offsets = [0,indexEnd,start,end,size]
+    if (bytes.length !== size) throw Error('Check the Raptor asset layout')
+    for (let n=1; n<offsets.length; n++) {
+      const part = bytes.subarray(offsets[n-1],offsets[n])
+      if (!part.length || part.length > 25 * MiB) throw Error('Check the Raptor asset split')
+      writeFileSync(join(output, 'models/raptor.part'+n), part, {flag:'wx'})
+    }
   } else {
     if (statSync(input).size > 25 * MiB) throw Error('Oversized static asset: ' + name)
     copyFileSync(input, target, constants.COPYFILE_EXCL)

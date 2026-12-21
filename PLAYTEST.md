@@ -100,6 +100,21 @@ I replayed the large tiled batches on each Max layout below in Node 24, rotating
 | Monza | 31.7 ms | 18.9 ms |
 | Hikari City | 26.0 ms | 17.9 ms |
 
+### Loading the original garage and multiplayer models
+
+I compared the existing loader at `643e662` with the same files served in sections. Installed Chrome used a fresh cache, a loopback server and simulated 40 Mbit/s downloads with 40 ms latency. Times run from the first model request through assembly, before the first draw. The garage numbers are medians of two runs per version in opposite orders. The opponent rows cover one load per version, with both cars requested together.
+
+| Model and role | Response bytes before → after | Load and assembly before → after | ArrayBuffer slices before → after |
+| --- | ---: | ---: | ---: |
+| Raptor driver | 35,269,724 → 9,838,268 | 7.25 → 2.21 s | 44.84 → 9.70 MB |
+| Two Raptor opponents | 35,269,724 → 9,838,268 | 7.32 → 2.24 s | 89.68 → 19.41 MB |
+| F1 driver | 6,883,776 → 5,406,240 | 1.53 → 1.28 s | 12.26 → 5.39 MB |
+| Two F1 opponents | 6,883,776 → 5,406,240 | 1.57 → 1.31 s | 24.52 → 10.78 MB |
+
+Both versions shared the transfer between opponents. The new loader reads the header, indices, positions and normals from the two untextured exports. It falls back to the whole GLB on servers without range support. Each driver gets private writable buffer views. Bytes copied count calls to `ArrayBuffer.slice` during loading, in decimal MB. These measurements describe loading work only. They do not measure peak memory or sustained frame rate.
+
+Three 1920 × 1080 views per model and role matched byte for byte. [Loader tests](tests/model-loading.test.js) compare every original buffer view, simulate partial responses and exercise retries. [Rig tests](tests/damage-fleet.mjs) compare the wheel and body transforms, geometry and material names on assembled cars. The [Worker test](tests/online-worker.mjs) checks each partial response and the full Raptor against the source file.
+
 ### Loading opponents' interiors
 
 The GT-R and the four cars using the fleet loader used to decode cockpit meshes that the exterior multiplayer camera always hides. Opponents now skip those meshes while loading. Seats and trim visible through glass, the glass itself, the wheels and the surfaces used by the ghost remain. The player's own car still loads the original cockpit. The GLBs and network transfer sizes are unchanged.

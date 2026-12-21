@@ -19,6 +19,7 @@ import {silviaCabin} from './silvia-cabin.js'
 import {exhaustEffects} from './exhaust.js'
 import {CarScreen,fitScreen} from './carplay-screen.js'
 import {carplay} from './carplay.js'
+import {downloadVehicle,parseModel} from './model-loading.js'
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js'
 import {skipUnusedChannels,skipRivalCabin,compactIndices,cabinPart,fixedTrim,rigGeometry,rivalPanels} from './vehicle-geometry.js'
 import {vehicleImages,compactSurface} from './vehicle-images.js'
@@ -107,16 +108,15 @@ export function placeCrash(root,spec,ride){
 
 async function loadModel(loader,spec,data,layers,remote,cabinData) {
   skipUnusedChannels(loader,spec)
-  // The garage already has the bytes. Rival cars share Three's normal loader.
-  const {scene}=await (data
-    ? loader.parseAsync(data,T.LoaderUtils.extractUrlBase(spec.model))
-    : loader.loadAsync(spec.model))
+  // The garage already has the bytes. Rivals can share a download.
+  data??=await downloadVehicle(spec)
+  const {scene}=await parseModel(loader,data,T.LoaderUtils.extractUrlBase(spec.model))
   if(spec.rig==='batmobile'){
     const {prepareBatmobile}=await import('./batmobile.js')
     let emblem
     if(cabinData){
       try{
-        const badge=await loader.parseAsync(cabinData,T.LoaderUtils.extractUrlBase(spec.cabin))
+        const badge=await parseModel(loader,cabinData,T.LoaderUtils.extractUrlBase(spec.cabin))
         emblem=badge.scene.getObjectByProperty('isMesh',true)?.geometry
       }catch(error){
         console.warn('Using the standard steering hub',error)
