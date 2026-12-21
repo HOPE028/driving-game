@@ -26,6 +26,39 @@ function chassis(ctx) {
   return buffer
 }
 
+// Rubber striking the bumper, the downward resonance of a hollow shell
+// and a short second slap from the weighted foot.
+function pylon(ctx) {
+  const rate = ctx.sampleRate
+  const buffer = ctx.createBuffer(1, Math.ceil(.18*rate), rate)
+  const out = buffer.getChannelData(0)
+  let air = 0
+  for (let i = 0; i < out.length; i++) {
+    const t = i/rate, tail = Math.max(0, t-.064)
+    const phase = tau*(98*t + 2.53*(1-Math.exp(-52*t)))
+    air += .16*(noise() - air)
+    out[i] = clamp(1200*t)*Math.tanh(
+      (1.48*Math.sin(phase)+.57*Math.sin(phase*2.03))*Math.exp(-28*t) +
+      (air*3.1+.26*Math.sin(phase*4.9))*Math.exp(-85*t) +
+      .41*Math.sin(tau*142*tail)*Math.exp(-55*tail))
+  }
+  return buffer
+}
+
+function splash(ctx) {
+  const rate = ctx.sampleRate, buffer = ctx.createBuffer(1, Math.ceil(.94*rate), rate)
+  const out = buffer.getChannelData(0)
+  let foam = 0, pressure = 0
+  for (let i = 0; i < out.length; i++) {
+    const t = i/rate
+    foam += (.44-.3*t)*(noise()-foam)
+    pressure += .028*(foam-pressure)
+    out[i] = Math.tanh(clamp(64*t)*(7*pressure*Math.exp(-4*t) +
+      foam*(.9+1.7*Math.sin(11*t)**2)*Math.exp(-3.4*t) + .64*Math.sin(tau*57*t)*Math.exp(-13*t)))
+  }
+  return buffer
+}
+
 // Irregular clusters of small strikes excite damped panel resonances.
 // A rail rings longer, concrete breaks up into grit, padding absorbs the snap.
 const materials = {
@@ -101,6 +134,8 @@ export class ImpactAudio {
     this.bus = bus
     this.background = background
     this.body = chassis(ctx)
+    this.pylon = pylon(ctx)
+    this.water = splash(ctx)
     this.grind = scrape(ctx)
     this.panels = {}
     for (const [name, spec] of Object.entries(materials)) this.panels[name] = crush(ctx, spec)
@@ -128,6 +163,17 @@ export class ImpactAudio {
     const t = this.ctx.currentTime
     const pan = .76*Math.max(-1, Math.min(1, x))
     const front = clamp(-z), rear = clamp(z)
+    // Individual posts are removed from collision on the first hit.
+    // Preserve the rhythm of the row even at 80 metres per second.
+    if (material === 'water') {
+      this.play(this.water, 1.85, 1, 0, .93)
+      return
+    }
+    if (material === 'pylon') {
+      const force = Math.sqrt(clamp(speed/30))
+      this.play(this.pylon, .62+1.36*force, 1.05-.12*force+.063*noise(), pan, .164)
+      return
+    }
     const panel = this.panels[material]
     const volume = materials[material].volume
     // Tangential motion makes a rasp, independent of the force of the

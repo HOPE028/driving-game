@@ -20,6 +20,10 @@ Traffic in Hikari City and Gotham City reuses the existing exterior copies of th
 
 [The packer](model/pack-gotham.mjs) rotates the survey, isolates a Midtown district and nearby skyline, traces roof outlines, trims them to the street grid and rounds the coordinates to decimetres. The resulting [building data](models/gotham.bin) contains 1,474 outlines and heights. Velocity adjusts some heights and builds its own facades, signs, lighting, streets, elevated railway, bridge and tunnel. The road surfaces and masonry reuse the [Poly Haven scans](#monaco-textures). The district is fictional and implies no franchise endorsement.
 
+[Empire State Building, New York City, NY, USA](https://sketchfab.com/3d-models/empire-state-building-new-york-city-ny-usa-941cad02f4db4883b40bddf4c5d20c94) by Brian Trepanier (CMBC) on Sketchfab, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The [harbor skyline](gotham-harbor.js) uses measurements from the supplied model for the tower setbacks. The game creates its own geometry, materials, windows and lights at runtime.
+
+Road names draw on the [Daily Planet Guide to Gotham City](https://www.scribd.com/document/556239002/Daily-Planet-Guide-to-Gotham-City) and [DC’s notes on the film’s street signs](https://www.dc.com/blog/2022/03/04/rounding-up-the-easter-eggs-in-matt-reeves-the-batman). The interchanges and routes are original to Velocity.
+
 ## Batmobile
 
 [The Batmobile from The Batman movie](https://sketchfab.com/3d-models/the-batmobile-from-the-batman-movie-3a34bc5a098742de981a732d7f310c42) by [Ander Artola](https://sketchfab.com/artola3d) on Sketchfab. The supplied GLB identifies [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) in its embedded credit. The original GLB is preserved in commit `524643e` as `models/batmobile.glb`. [The packer](model/pack-batmobile.mjs) verifies its SHA-256, keeps the geometry unchanged and resizes its textures to 128–512 pixels for `models/batmobile-gt.glb`. This credit covers the model. No rights to underlying franchise designs or trademarks are claimed and no endorsement is implied.

@@ -287,6 +287,7 @@ export class TimeTrial {
     this.duel=duel
     this.multiplayer=duel&&multiplayer
     this.vehicleContacts=null
+    this.water=null
     this.raceLaps=duel?raceLaps:Infinity
     this.completedTicks=0
     this.hadInvalidLap=false
@@ -388,14 +389,17 @@ export class TimeTrial {
     this.onContact?.(localX,localZ,speed,material,slide)
     if(speed<=impactThreshold)return false
     const energy=Math.min(1,(speed-impactThreshold)/21)
+    // Free roaming in Gotham gives scrapes a grace range. Preserve the
+    // full impact for bodywork and camera shake, scale only mechanical wear.
+    const wear=this.track.bay?Math.min(.52,Math.max(0,(speed-4)/48)):energy
     if(this.car.parts){
-      this.car.parts.hit(this.car.spec,localX,localZ,energy,contact)
+      if(wear)this.car.parts.hit(this.car.spec,localX,localZ,wear,contact)
       this.car.damage=this.car.parts.worst
     }else if(this.damageEnabled){
       // Keep dents bounded while wall damage climbs from 84% to 100%
       // between 25 and 45 m/s of closing speed.
-      const extra=contact?.wall ? .008*Math.max(0,speed-25) : 0
-      this.car.damage=Math.min(1,this.car.damage+.84*energy**1.35+extra)
+      const extra=contact?.wall&&!this.track.bay ? .008*Math.max(0,speed-25) : 0
+      this.car.damage=Math.min(1,this.car.damage+.84*wear**1.35+extra)
     }
     // Keep the same camera impulse and pair cooldown with damage off.
     this.hit?.(localX,localZ,speed,energy,contact)
@@ -411,6 +415,10 @@ export class TimeTrial {
   // pairs. Only a car that moved on this tick should run finishStep.
   beginStep(input){
     if(this.raceFinished)return false
+    if(this.water){
+      this.water.step(stepSize)
+      return false
+    }
     this.tickContact=null
     const c=this.car,prev=this.road
     // Reuse the contact sample from the end of the previous fixed tick.
@@ -446,6 +454,7 @@ export class TimeTrial {
       this.sampleTires(stepSize)
       c.suspension.step(stepSize,c)
       this.distance+=c.speed*stepSize
+      if(r.water)this.water=this.track.bay.plunge(this)
       return
     }
     syncGround(c,r)

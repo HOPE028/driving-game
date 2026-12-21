@@ -1,6 +1,7 @@
 import {ShapeUtils,Vector2} from 'three'
 import {randomSequence} from './scenery.js'
 import {panel,shop,blade} from './gotham-art.js'
+import {gotham} from './gotham-layout.js'
 import {buildingFaces} from './gotham-buildings.js'
 
 const sides=[-1,1]
@@ -281,6 +282,10 @@ export function architecture(b,buildings,max){
     const enclosing=lot<0
     const xs=ring.map(p=>p[0]),zs=ring.map(p=>p[1])
     const l=Math.min(...xs),r=Math.max(...xs),a=Math.min(...zs),d=Math.max(...zs)
+    // Clear only the background parcels crossed by the new approaches.
+    if(enclosing&&gotham.bay.entrances.some(({mouth,dx})=>dx?
+      a<mouth.z+22&&d>mouth.z-22&&(dx>0?r>mouth.x:l<mouth.x):
+      d>mouth.z&&l<mouth.x+21&&r>mouth.x-21))continue
     const x=(l+r)/2,z=(a+d)/2
     const times=!enclosing&&x> -99&&x<105&&z>143
     const courthouse=lot===46&&r-l>120

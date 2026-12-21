@@ -14,7 +14,7 @@ const exterior = {
     'Headlight','headlight_pl','headlight_chrome','blinker_glass','Tail','logo_panel.005',
     'logo_chrome','number_pl','number_tex'],
   sti: ['Paint','Plastic','LampCover','Tail','BrushedMetal','Headlight','Reflectors','TurnSignal'],
-  batmobile: ['Paint','Chasis','Capo','Parachoques','Rejilla','Backside','PlacasLateralesFrontales','JaulaMotor','TuboDeEscape','LuzDelantera','LuzTrasera'],
+  batmobile: ['Paint','Chasis','Capo','Parachoques','Rejilla','Backside','PlacasLateralesFrontales','JaulaMotor','TuboDeEscape','LuzDelantera','LuzTrasera','Ducts'],
   f1: ['Paint','Composite','Brake','Wing','Metal'],
   raptor: ['Paint','Trim','Graphite','Steel','Amber','Headlight','LampCover','Brake','Tail','Steps','Plate']
 }

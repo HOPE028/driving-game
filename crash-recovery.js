@@ -7,9 +7,9 @@ const rewind=10 // metres
 function clearSpot({car,track,touring},pose){
   const {width,length}=car.spec
   if(touring){
-    const test={...pose,spec:{width:width+1.2,length:length+2}}
+    const test={...pose,spec:{width:width+1.2,length:length+2,height:car.spec.height},bottomY:pose.groundY??0}
     return !track.wallContact(test)&&!track.tour?.props?.contact(test)&&
-      !track.tour?.traffic.cars.some(other=>contactOverlap(test,other))
+      !track.tour?.traffic.cars.some(other=>Math.abs(test.bottomY-(other.groundY??0))<4&&contactOverlap(test,other))
   }
   const road=track.locate(pose.x,pose.z)
   return road.halfWidth-Math.abs(road.lateral)>Math.hypot(width,length)/2+1
@@ -20,6 +20,7 @@ function clearSpot({car,track,touring},pose){
 function cityLane(trial){
   const {car,track}=trial
   const x=car.x+rewind*Math.sin(car.yaw),z=car.z+rewind*Math.cos(car.yaw)
+  const height=track.bay?track.locate(car.x,car.z,trial.road.index).baseY:0
   let best,score=Infinity
   for(const {a,b} of track.roads){
     const length=Math.hypot(b.x-a.x,b.z-a.z)
@@ -41,13 +42,16 @@ function cityLane(trial){
   for(const line of track.routes??[])for(let i=1;i<line.length;i++){
     const a=line[i-1],b=line[i]
     if(Math.abs(a.x-x)>40||Math.abs(a.z-z)>40)continue
+    if(track.bay&&Math.abs((a.y??0)-height)>5)continue
     const dx=b.x-a.x,dz=b.z-a.z,length=Math.hypot(dx,dz)
     if(length<.01)continue
     const nx=-dz/length,nz=dx/length
     for(const lane of track.rightHand?[2,-2,6,-6]:[-2,2]){
       const dir=Math.sign(lane)*(track.rightHand?1:-1)
       const yaw=Math.atan2(-nz*dir,nx*dir)
-      const pose={x:a.x+lane*nx,z:a.z+lane*nz,yaw}
+      if(line.halfWidth===4&&lane!==2)continue
+      const u=line.halfWidth===4?0:lane
+      const pose={x:a.x+u*nx,z:a.z+u*nz,yaw,level:line.level,groundY:a.y}
       const cost=Math.hypot(pose.x-x,pose.z-z)+6*(1-Math.cos(yaw-car.yaw))
       if(cost<score&&clearSpot(trial,pose)){best=pose;score=cost}
     }
@@ -113,16 +117,17 @@ export class CrashRecovery {
     this.trail=[]
     this.capture(trial)
   }
-  capture({car,drift,touring}){
+  capture({car,road,drift,touring}){
     // Streets and the practice pad have no prescribed driving direction.
     // Save by distance so waiting after a crash never erases the approach.
     if(!drift&&!touring)return
     const {x,z,yaw}=car,last=this.trail.at(-1)
     if(last&&(x-last.x)**2+(z-last.z)**2<1)return
-    this.trail.push({x,z,yaw})
+    this.trail.push({x,z,yaw,level:road?.index,groundY:road?.baseY})
     if(this.trail.length>18)this.trail.shift()
   }
   recover(trial,rivals=[]){
+    if(trial.water)return false
     if(trial.duel)return repairRace(trial,rivals)
     if(trial.countdown>0)return false
     const {car,track,road,drift,touring}=trial
@@ -134,8 +139,9 @@ export class CrashRecovery {
     pose??=touring?cityLane(trial):roadPose(trial)
     if(!pose)return false
     car.reset(pose.x,pose.z,pose.yaw)
-    trial.road=track.locate(car.x,car.z)
+    trial.road=track.locate(car.x,car.z,pose.level)
     trial.sampleTires()
+    if(touring)syncGround(car,trial.road)
     if(drift)drift.step(car,trial.road,true)
     else if(!touring){
       // Keep unwrapped distance in sync even when backing up before the

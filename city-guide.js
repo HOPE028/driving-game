@@ -15,10 +15,10 @@ function graph(layout){
     if(!map.has(node))map.set(node,[])
     map.get(node).push(edge)
   }
-  function add(name,from,to,points,exit=0){
+  function add(name,from,to,points,exit=0,ramp){
     const s=[0]
     for(let j=1;j<points.length;j++)s.push(s[j-1]+distance(points[j-1],points[j]))
-    const edge={name,from,to,points,s,length:s.at(-1),exit,
+    const edge={name,from,to,points,s,length:s.at(-1),exit,ramp,
       start:heading(points[0],points[1]),end:heading(points.at(-2),points.at(-1))}
     link(incoming,to,edge)
     link(outgoing,from,edge)
@@ -34,19 +34,9 @@ function graph(layout){
     add(name,a,b,[at(a,1),at(b,1)])
     add(name,b,a,[at(b,-1),at(a,-1)])
   }
-  // Keep the route in the correct carriageway across a physical median.
-  // The centreline connects the two lanes to the grid at each end.
-  function highwayLane({line,length},side){
-    return line.map(({x,z,s,nx,nz})=>{
-      const d=2*side*clamp(Math.min(s,length-s)/18)
-      return {x:x+d*nx,z:z+d*nz}
-    })
-  }
-  if(layout.highway){
+  if(layout.bay){
     layout.guideRoads(street)
-    const {a,b,name}=layout.highway
-    add(name,a,b,[a,...highwayLane(layout.highway,1),b])
-    add(name,b,a,[b,...highwayLane(layout.highway,-1).reverse(),a])
+    layout.bay.guide(add)
     return {edges,incoming,outgoing}
   }
   for(const road of layout.roads)leftStreet(roadName(road),road.a,road.b)
@@ -200,7 +190,7 @@ export function planTrip(point,name,layout=city){
       const finish=end&&end.along+.001>=start
       const stop=finish?Math.max(start,end.along):edge.length
       const next=finish?null:onward.get(edge)
-      const turn=next?direction(edge,next):'Arrive'
+      const turn=next?.ramp?'Exit '+next.ramp:next?direction(edge,next):'Arrive'
       const bend=next&&layout===city&&edge.to.id!=null&&turn!=='Straight'
       const trim=bend?Math.min(7.5,stop-start,goal.get(next)?.along??Infinity):0
       for(let i=1;i<edge.points.length;i++){

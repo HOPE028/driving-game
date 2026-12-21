@@ -35,10 +35,11 @@ export const districts=[
 ]
 // Gotham has its own map. A district ID travels over the existing phone
 // protocol, so a map change needs no second, potentially stale city ID.
-const {highway,broadway}=gotham
-function expressStart(s){
-  const {x,z,nx,nz}=highway.sample(s)
-  return {x:x+2*nx,z:z+2*nz,yaw:Math.atan2(-nz,nx)}
+const {highway,broadway,bay}=gotham
+const [robinson,sprang]=bay.bridges
+function expressStart(s,road=highway,u=2){
+  const {x,z,nx,nz}=road.sample(s)
+  return {x:x+u*nx,z:z+u*nz,yaw:Math.atan2(-nz,nx)}
 }
 const a=broadway[5],b=broadway[6]
 const leftTurn=Math.atan2(b.x-a.x,b.z-a.z)
@@ -55,7 +56,15 @@ export const gothamDistricts=[
     x:a.x+(b.x-a.x)/4-2*Math.cos(leftTurn),z:a.z+(b.z-a.z)/4+2*Math.sin(leftTurn),yaw:leftTurn-Math.PI},
     description:'Follow the diagonal to Times Square. Yield to traffic on the cross streets.'},
   {id:'park-south',name:'Park South',spawn:{x:147,z:highway.a.z-2,yaw:Math.PI/2},
-    description:'Drive west along the park and turn right onto the expressway.'}
+    description:'Drive west along the park and turn right onto the expressway.'},
+  {id:'aparo',name:'Aparo Expressway',spawn:expressStart(590,bay.artery),
+    description:'Follow the west river. Take Exit 1 for Robinson Bridge or continue to the docks.'},
+  {id:'dixon',name:'Dixon Docks',spawn:expressStart(2190,bay.artery),
+    description:'Follow the quay past the cranes. Watch the low curb. A plunge into the harbor ends your drive.'},
+  {id:'sprang',name:'Sprang Bridge',spawn:expressStart(710,sprang),
+    description:'Climb out over the harbor. Knock down the cones and turn before the barricade.'},
+  {id:'knot',name:'The Knot',spawn:expressStart(365,bay.ramps.find(d=>d.name==='The Knot'),0),
+    description:'Take the high flyover above the East End, then merge west toward Kane Street.'}
 ].map(d=>({...d,layout:gotham}))
 export const gothamLandmarks=[
   {name:'Gotham Police HQ',spawn:{x:2,z:122}},
@@ -63,11 +72,14 @@ export const gothamLandmarks=[
   {name:'Courthouse clock',spawn:{x:357,z:highway.east.z+2}},
   {name:'Orpheum Theatre',spawn:{x:-2,z:355}},
   {name:'54th Street railway',spawn:{x:-230,z:a.z+2}},
-  {name:highway.name,spawn:expressStart(3040)}
+  {name:highway.name,spawn:expressStart(3040)},
+  {name:robinson.name,spawn:robinson.stop},
+  {name:'Kane Street',spawn:expressStart(156,sprang)},
+  {name:'Essen-Gordon Expressway',spawn:expressStart(4480,bay.artery)}
 ]
 export const districtsFor=id=>gothamDistricts.some(d=>d.id===id)?gothamDistricts:districts
 export const layoutForDistrict=id=>districtFor(id).layout??city
-export const boundsFor=layout=>layout===gotham?[-755,-1635,2990,2418]:chartBox
+export const boundsFor=layout=>layout===gotham?[-2230,-1825,4980,4027]:chartBox
 
 export const trafficChoices=[['empty','Off'],['quiet','Light'],['normal','Normal'],['rush','Rush hour']]
 export const districtFor=id=>districtsFor(id).find(d=>d.id===id)??districts[0]

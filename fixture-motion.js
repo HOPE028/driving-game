@@ -5,6 +5,7 @@ import {branchClearance,releaseTree} from './tree-contact.js'
 // Values are in kg, metres and seconds. Yield speed is for a normal hit
 // from a 1.5 tonne car. Spring constants below are mass-normalized.
 const fixtures={
+  pylon:  {mass:1.85,bounce:.22,drag:.32},
   lamp:   {mass:115,yield:1.5, bounce:.19,hz:3.8,drag:.17},
   signal: {mass:245,yield:2.75,bounce:.11,hz:2.7,drag:.23},
   tree:   {mass:190,yield:3.5, bounce:.07,hz:1.9,drag:.18},
@@ -143,8 +144,24 @@ function crushPanel(props,obj,hit,car,speed){
   props.debris?.burst('vending',x-.43*nx-along*nz,1.29,z-.43*nz+along*nx,-nx,-nz,force,true)
 }
 
+// A weighted rubber foot skids while the hollow post tips over it. Even
+// a glancing pass clears the contact, with no second strike on the way out.
+function strikePylon(props,obj,car,hit,closing){
+  const speed=Math.hypot(car.vx,car.vz)
+  const v=Math.min(6,.38*speed),drag=7
+  const dx=speed?car.vx/speed:hit.nx,dz=speed?car.vz/speed:hit.nz
+  save(obj)
+  Object.assign(obj,{dx,dz,foot:.225,split:0,angle:0,age:0,rate:clamp(2+closing*.7,3,14),
+    limit:1.74,omega:0,twist:0,twistRate:0,flex:0,flexRate:0,fallen:true,landed:false,resting:false,
+    slide:{x:0,y:0,z:0,vy:Math.min(2,speed*.047),v,travel:0,length:v*v/(2*drag),u:dx,w:dz,drag}})
+  props.moving.add(obj)
+  props.broken.push(obj)
+  return fixtures.pylon.mass
+}
+
 export function strikeFixture(props,hit,car,closing){
   const obj=hit.object,{x,z,kind,height:h,spec}=obj
+  if(kind==='pylon'&&!obj.fallen)return strikePylon(props,obj,car,hit,closing)
   const body=fixtures[kind]
   if(!body||obj.fallen||closing<.25)return Infinity
   const post=kind==='lamp'||kind==='signal',cabinet=kind==='planter'||kind==='vending'
@@ -223,7 +240,7 @@ export function strikeFixture(props,hit,car,closing){
 function tip(obj,dt,debris){
   const {angle:a,height:h,foot,kind}=obj,body=fixtures[kind]
   const cabinet=kind==='planter'||kind==='vending'
-  const L=h-footHeight-obj.split
+  const L=h-(obj.baseY??footHeight)-obj.split
   const arm=cabinet?L*.5:kind==='signal'?L*.67:obj.wood?L*.61:L*.5
   const heel=cabinet?foot:0
   const inertia=(L*L+4*heel*heel)/3
@@ -242,7 +259,7 @@ function tip(obj,dt,debris){
       const reach=obj.landing?.along??L*Math.sin(obj.limit),across=obj.landing?.across??0
       const x=obj.x+(obj.slide?.x??0)+obj.dx*reach-obj.dz*across
       const z=obj.z+(obj.slide?.z??0)+obj.dz*reach+obj.dx*across
-      debris?.burst(kind,x,obj.landing?.height??.27,z,obj.dx,obj.dz,impact,true,obj.wood)
+      if(kind!=='pylon')debris?.burst(kind,x,obj.landing?.height??.27,z,obj.dx,obj.dz,impact,true,obj.wood)
       obj.landed=true
     }
     obj.rate*=-body.bounce
@@ -293,7 +310,7 @@ export function advanceFixture(obj,dt,debris){
 
 // Use the packed rest pose on every tick. The lower pole can bend below
 // its rigid arm. A rail wrinkles locally instead of pivoting as one unit.
-function pose({x,z,dx,dz,height,foot,angle,flex,twist,pieces,slide,span,impact,anchor,panel,dent,split,wood,limit}){
+function pose({x,z,dx,dz,kind,height,baseY=footHeight,foot,angle,flex,twist,pieces,slide,span,impact,anchor,panel,dent,split,wood,limit}){
   const ox=slide?.x??0,oy=slide?.y??0,oz=slide?.z??0
   const ax=anchor?.x??x,az=anchor?.z??z
   const cr=Math.cos(twist),sr=Math.sin(twist)
@@ -305,7 +322,7 @@ function pose({x,z,dx,dz,height,foot,angle,flex,twist,pieces,slide,span,impact,a
     }
     for(let i=0;i<count;i++){
       let u=rest[3*i]-ax,v=rest[3*i+2]-az
-      const h=rest[3*i+1]-footHeight-split
+      const h=rest[3*i+1]-baseY-split
       if(dent&&display){
         const lateral=v*panel.nx-u*panel.nz
         const k=Math.max(0,1-4*lateral*lateral)
@@ -323,7 +340,7 @@ function pose({x,z,dx,dz,height,foot,angle,flex,twist,pieces,slide,span,impact,a
       if(travel)forward=Math.min(forward,front+travel[i]-slide.travel)
       const y=h*Math.cos(a)-along*Math.sin(a)
       position.setXYZ(first+i,x+ox+dx*forward-dz*across,
-        footHeight+Math.max(-.04,oy+y),z+oz+dz*forward+dx*across)
+        baseY+(kind==='pylon'?oy+Math.max(-.04,y):Math.max(-.04,oy+y)),z+oz+dz*forward+dx*across)
     }
     changed(position,first,count)
   }

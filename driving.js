@@ -256,7 +256,14 @@ export class Driving {
   liveCamera(){
     const {camera}=this.world
     camera.aspect=innerWidth/innerHeight
-    drivingCamera(camera,this.angle,this.pose.car,this.pose.ride,this.view.root,null,this.world.track)
+    const fall=this.trial.water
+    if(fall){
+      const {x,z}=this.pose.car,{nx,nz}=fall
+      const drop=Math.min(1,fall.elapsed)
+      camera.fov=57
+      camera.position.set(x+nx*4-nz*7,6.8-drop*2,z+nz*4+nx*7)
+      camera.lookAt(x,-5.6*drop*drop,z)
+    }else drivingCamera(camera,this.angle,this.pose.car,this.pose.ride,this.view.root,null,this.world.track)
     camera.updateProjectionMatrix()
   }
   render(camera=this.world.camera){
@@ -310,6 +317,7 @@ export class Driving {
     // decisions. Draw all seven cars at the same point between those ticks.
     world.rival?.update(car,fraction,dt)
     track.updateCity?.(car,fraction,this.rivalDetail,world.economy,this.graphics,dt)
+    if(trial.water&&this.cockpit)view.cockpit(false)
     if(this.car.parts)view.showDamage(this.car.parts)
     this.sound.update(this.car,this.car.surfaceGrip,this.cockpit)
     track.updateCityAudio?.(this.sound,this.car,this.cockpit,!!input.horn)

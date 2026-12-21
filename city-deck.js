@@ -51,20 +51,24 @@ export function roadLine(start,curves,profile){
   return line
 }
 
-export function deckRails(decks,circles,divided,guardrail=()=>false){
+export function deckRails(decks,circles,divided,guardrail=()=>false,caps=[]){
   const rails=[],wallGrid=new Map()
   function rail(a,b,median=false,open=false){
     const yaw=Math.atan2(b.x-a.x,b.z-a.z)
-    const wall={x:(a.x+b.x)/2,z:(a.z+b.z)/2,yaw,spec:{width:median?.56:.46,length:dist(a,b)+.04}}
+    const wall={x:(a.x+b.x)/2,z:(a.z+b.z)/2,y:(a.y+b.y)/2,yaw,spec:{width:median?.56:.46,length:dist(a,b)+.04}}
     rails.push({a,b,median,open})
     index(wallGrid,wall,a,b,5)
   }
-  for(const {line,width} of decks)for(let i=1;i<line.length;i++){
+  for(const {line,width,halfAt,opening} of decks)for(let i=1;i<line.length;i++){
     const a=line[i-1],b=line[i]
-    for(const side of [-width,width])rail(right(a,side),right(b,side),false,guardrail(line))
+    for(const side of [-1,1]){
+      if(opening?.(a,b,side))continue
+      rail(right(a,side*(halfAt?.(a.s,side,b.s)??width)),right(b,side*(halfAt?.(b.s,side,a.s)??width)),false,guardrail(line))
+    }
     // Only the divided sections of a deck receive a physical median.
     if(divided(line,b))rail(a,b,true)
   }
+  for(const {a,b} of caps)rail(a,b)
   for(const {inner,edges} of circles)for(let i=1;i<edges.length;i++){
     const a=edges[i-1],b=edges[i]
     if(inner)rail(a.inner,b.inner)
@@ -74,6 +78,8 @@ export function deckRails(decks,circles,divided,guardrail=()=>false){
     const walls=wallGrid.get(cell(car.x,car.z))
     let best=null
     if(walls)for(const wall of walls){
+      // Flyover rails cannot catch a driver on the road underneath.
+      if(Math.abs((car.groundY??car.bottomY??car.y)-wall.y)>5)continue
       const hit=contactOverlap(car,wall)
       if(hit&&(!best||hit.depth>best.depth))best=hit
     }
@@ -83,29 +89,42 @@ export function deckRails(decks,circles,divided,guardrail=()=>false){
 
 export function deckSurface(decks){
   let roadGrid
-  return (x,z)=>{
+  return (x,z,level=0)=>{
     if(!roadGrid){
       roadGrid=new Map()
-      for(const {line,width,name} of decks)for(let i=1;i<line.length;i++){
-        const a=line[i-1],b=line[i]
-        index(roadGrid,{a,b,ds:b.s-a.s,dx:b.x-a.x,dz:b.z-a.z,name,width},a,b,width+15)
+      for(const deck of decks)for(let i=1;i<deck.line.length;i++){
+        const a=deck.line[i-1],b=deck.line[i]
+        index(roadGrid,{a,b,ds:b.s-a.s,dx:b.x-a.x,dz:b.z-a.z,deck},a,b,deck.width+15)
       }
     }
     const entries=roadGrid.get(cell(x,z))
     let best=null,gap=Infinity,t
     if(entries)for(const segment of entries){
-      const {a,dx,dz,ds,width}=segment
+      const {a,dx,dz,ds,deck}=segment
       const f=clamp(((x-a.x)*dx+(z-a.z)*dz)/(ds*ds))
       const rx=x-a.x-f*dx,rz=z-a.z-f*dz,d=rx*rx+rz*rz
-      if(d>=gap||d>(width+15)**2)continue
-      best=segment;gap=d;t=f
+      if(d>(deck.width+15)**2)continue
+      // Compare distance as a fraction of pavement width where a narrow
+      // slip road meets a wider carriageway. Hold the current level only
+      // while over that road, so the player can enter an elevated ramp.
+      let score=d
+      if(deck.level!=null){
+        score=d/(deck.width*deck.width)
+        if(deck.level===level&&score<1.25)score-=2
+      }
+      if(score>=gap)continue
+      best=segment;gap=score;t=f
     }
     if(!best)return null
-    const {a,b,dx,dz,ds,width,name}=best
+    const {a,b,dx,dz,ds,deck}=best
+    const s=a.s+t*ds
     const nx=mix(a.nx,b.nx,t),nz=mix(a.nz,b.nz,t),len=Math.hypot(nx,nz)
     const lateral=((x-a.x-t*dx)*nx+(z-a.z-t*dz)*nz)/len
-    return {s:a.s+t*ds,index:0,name,nx:nx/len,nz:nz/len,baseY:mix(a.y,b.y,t),height:0,
+    const width=deck.halfAt?.(s,Math.sign(lateral))??deck.width
+    const road={s,index:deck.level??0,name:deck.name,nx:nx/len,nz:nz/len,baseY:mix(a.y,b.y,t),height:0,
       grade:mix(a.grade,b.grade,t),curvatureY:mix(a.curvatureY,b.curvatureY,t),
       surface:'asphalt',grip:1,halfWidth:width,barrier:width,lateral}
+    deck.describe?.(road)
+    return road
   }
 }

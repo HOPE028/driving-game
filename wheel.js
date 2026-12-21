@@ -111,7 +111,7 @@ function showMode() {
       ...(online ? [] : [['restart', 'Restart']]), ['settings', 'Driving settings'],
       ...(keys ? [['rotation', 'Enable rotation']] : []), exit],
     finish: [race?.result?.[0] || 'Finished',
-      ...(race?.result?.[1] ? [['again', online ? 'Rematch' : 'Race again']] : []),
+      ...(race?.result?.[1] ? [['again', online ? 'Rematch' : race.result[0]?.startsWith('Drive over') ? 'Drive again' : 'Race again']] : []),
       ...(typeof rematch === 'boolean' ? [['rematchCrash', 'Crash simulator · ' + (rematch ? 'On' : 'Off'), !rematch]] : []), exit],
     replay: ['Replay on your computer', ['garage', 'Exit replay']],
   }[mode] ?? ['']

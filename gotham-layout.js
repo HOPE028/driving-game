@@ -1,6 +1,7 @@
 // Midtown, 59th to 45th. Rotate the supplied survey to grid north (-Z)
 // and rescale the projected map units to metres. See model/pack-gotham.mjs.
 import {expressway,inEastTunnel,tunnelStart,tunnelEnd} from './gotham-expressway.js'
+import {harbour} from './gotham-bay.js'
 import {contactOverlap} from './vehicle-contact.js'
 
 export const east=x=>Math.round((x+177)*.77*10)/10
@@ -96,6 +97,8 @@ const highway=expressway(rows[0][2],rows[7][5])
 const {north,east:exit,width}=highway
 highway.a.links++
 highway.b.links++
+const bay=harbour(rows,highway)
+for(const {node} of bay.entrances)node.links++
 for(const node of nodes)node.signalised=node.links>2
 // Broadway is an open through route for the player. AI traffic remains
 // on the signal-controlled avenues and cross streets.
@@ -115,11 +118,11 @@ for(const block of blocks){
       nearby.get(id).push(block)
     }
 }
-function locate(x,z){
+function locate(x,z,level=0){
   const {minX,maxX,minZ,maxZ}=bounds
   let d=Math.min(x-minX,maxX-x,z-minZ,maxZ-z)
-  if(d<=0&&(z<=minZ||x>=maxX)){
-    const deck=highway.surface(x,z)
+  if(d<=0){
+    const deck=bay.surface(x,z,level)
     if(deck&&(d< -6||Math.abs(deck.lateral)<=deck.halfWidth)){
       deck.covered=inEastTunnel(x,z)
       return deck
@@ -128,6 +131,11 @@ function locate(x,z){
   if(d<halfWidth){
     if(d===z-minZ)d=Math.max(d,width-Math.abs(x-north.x))
     if(d===maxX-x)d=Math.max(d,width-Math.abs(z-exit.z))
+    for(const {mouth,dx,dz} of bay.entrances){
+      if((mouth.x-x)*dx+(mouth.z-z)*dz>halfWidth)continue
+      const across=dx?z-mouth.z:x-mouth.x
+      d=Math.max(d,halfWidth-Math.abs(across))
+    }
   }
   let nx=d===x-minX?-1:d===maxX-x?1:0,nz=nx?0:d===z-minZ?-1:1
   for(const block of nearby.get(key(x,z))??[]){
@@ -147,19 +155,23 @@ function locate(x,z){
     surface:edge>0&&edge<1?'kerb':d<0?'paving':'asphalt',grip:edge?.83:1,height:edge*.15}
 }
 
-// Leave both highway mouths open all the way through the outer sidewalk.
+// Leave all highway mouths open all the way through the outer sidewalk.
 const perimeter=[]
 function rail(x,z,u,v){
   perimeter.push({x:(x+u)/2,z:(z+v)/2,yaw:0,
     spec:{width:Math.abs(u-x)||.5,length:Math.abs(v-z)||.5}})
 }
 const l=bounds.minX-6,r=bounds.maxX+6,a=bounds.minZ-6,b=bounds.maxZ+6
-rail(l,a,l,b)
-rail(l,b,r,b)
+const [{mouth:west},{mouth:eastEnd},{mouth:kane}]=bay.entrances
+rail(l,a,l,west.z-halfWidth)
+rail(l,west.z+halfWidth,l,b)
+rail(l,b,kane.x-halfWidth,b)
+rail(kane.x+halfWidth,b,r,b)
 rail(l,a,north.x-width,a)
 rail(north.x+width,a,r,a)
 rail(r,a,r,exit.z-width)
-rail(r,exit.z+width,r,b)
+rail(r,exit.z+width,r,eastEnd.z-halfWidth)
+rail(r,eastEnd.z+halfWidth,r,b)
 function wallContact(car){
   const {x,z}=car
   if(x>bounds.minX&&x<bounds.maxX&&z>bounds.minZ&&z<bounds.maxZ)return null
@@ -168,10 +180,12 @@ function wallContact(car){
     const hit=contactOverlap(car,wall)
     if(hit)return hit
   }
-  return highway.contact(car)
+  return highway.contact(car)??bay.contact(car)
 }
-function district(x,z){
-  if(z<bounds.minZ||x>bounds.maxX){
+function district(x,z,level=0){
+  if(z<bounds.minZ||x>bounds.maxX||x<bounds.minX||z>bounds.maxZ){
+    const deck=bay.surface(x,z,level)
+    if(deck&&deck.name!==highway.name)return deck.name
     if(z< -1230&&x>420&&x<1580)return 'Narrows Bridge'
     if(inEastTunnel(x,z))return 'East Tunnel'
     return highway.name
@@ -184,8 +198,9 @@ function district(x,z){
 }
 const start={...spawn,s:0,nx:1,nz:0,halfWidth,left:halfWidth,right:halfWidth}
 export const gotham={
-  id:'gotham',surface:'asphalt',night:true,spawn,nodes,roads,blocks,bounds,halfWidth,broadway,highway,perimeter,district,guideRoads,rightHand:true,routes:[highway.route],ramps:highway.ramps,
+  id:'gotham',surface:'asphalt',night:true,spawn,nodes,roads,blocks,bounds,halfWidth,broadway,highway,bay,perimeter,district,guideRoads,rightHand:true,
+  routes:[highway.route,...bay.routes],ramps:[...highway.ramps,...bay.approaches],
   tunnelShade({x,z}){return inEastTunnel(x,z)?Math.min(1,(x-tunnelStart)/10,(tunnelEnd-x)/10):0},
   locate,wallContact,barrierMaterial:()=>'concrete',length:0,centerline:[start],
-  sample:()=>start,heightNear(x,z){const road=locate(x,z);return road.baseY+road.height}
+  sample:()=>start,heightNear(x,z,level){const road=locate(x,z,level);return road.baseY+road.height}
 }

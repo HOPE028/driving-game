@@ -65,19 +65,28 @@ export function brakeLens(node,states,running){
   return material
 }
 
-export function distantFleet(root,scene,spec,capacity,running,reflected=false){
+export function trafficShell(scene){
   const parts=[]
   scene.traverse(node=>{
     if(node.isMesh&&node.material.name!=='LampCover')parts.push(exterior(node))
   })
-  const geometry=shell(parts,10,false,true)
+  const geometry=shell(parts,8,false,true)
   const surface=new T.BufferAttribute(new Uint8Array(geometry.attributes.position.count),1)
   for(const group of geometry.groups){
     for(let j=group.start;j<group.start+group.count;j++)surface.setX(geometry.index.getX(j),group.materialIndex)
   }
   geometry.clearGroups()
-  const states=instanceValues(capacity,4),poses=instanceValues(capacity,4)
   geometry.setAttribute('finish',surface)
+  return geometry
+}
+
+export function distantFleet(root,shell,spec,capacity,running,reflected=false){
+  // Main view and puddles need different visible sets but the exact same
+  // exterior. Share the index, wheel pivots and all per-vertex buffers.
+  const geometry=new T.BufferGeometry()
+  geometry.setIndex(shell.index)
+  for(const [name,buffer] of Object.entries(shell.attributes))geometry.setAttribute(name,buffer)
+  const states=instanceValues(capacity,4),poses=instanceValues(capacity,4)
   geometry.setAttribute('wheelPose',poses)
   geometry.setAttribute('lightState',states)
   // The puddle pass has a baked sky but no lights. Keep the brake lenses

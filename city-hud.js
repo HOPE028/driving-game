@@ -1,4 +1,5 @@
 import {city} from './city-layout.js'
+import {baseMap,roadMap} from './gotham-chart.js'
 import {inEastTunnel} from './gotham-expressway.js'
 import {decks,routeSurface} from './city-routes.js'
 import {scenicPath,streetPath,boundsFor} from './city-starts.js'
@@ -70,10 +71,26 @@ function drawOverview(city){
   document.querySelector('.cityMapHeading strong').textContent=title
   chart.setAttribute('aria-label',title+(city.night?' and expressway':' mountains and coastal roads')+'. The red arrow shows your position and heading.')
   chart.setAttribute('viewBox',boundsFor(city).join(' '))
+  chart.dataset.city=city.id
+  if(city.bay){
+    baseMap(document.getElementById('cityCoast'),city)
+    // Draw the whole network, including ramps with no separate label.
+    for(const [lines,width,ink] of [[city.routes,38,'#081e2e'],[city.routes,19,'#88c3cd']]){
+      const path=document.createElementNS(routes.namespaceURI,'path')
+      path.setAttribute('d',scenicPath(lines))
+      path.setAttribute('stroke-width',width)
+      path.setAttribute('stroke',ink)
+      routes.append(path)
+    }
+  }
   const anchors=city.night?{
-    'Gotham Expressway':[1520,-824,'#ffcf72'],'Narrows Bridge':[980,-1292,'#9eeaff'],
-    'Park South':[355,-665],'Times Square':[0,680,'#ffabbc'],
-    'Broadway':[-371,-206,'#7df6df'],'Civic Center':[375,99],'East Tunnel':[1085,122,'#c7d6ff']
+    'Gotham Expressway':[1275,-806,'#ffcf72'],'Narrows Bridge':[985,-1551,'#9eeaff'],
+    'Park South':[323,-696],'Times Square':[218,688,'#ffabbc'],
+    'Broadway':[-352,-198,'#7df6df'],'Civic Center':[449,97],'East Tunnel':[1010,-105,'#c7d6ff'],
+    'Aparo Expressway':[-1237,-486,'#ffcf72'],'Robinson Bridge':[-1665,103,'#9eeaff'],
+    'Dixon Docks':[-818,1266,'#ffebb5'],'Kane Street':[-212,813,'#c7d6ff'],
+    'Sprang Bridge':[58,2042,'#9eeaff'],'The Knot':[1540,559,'#ffb69a'],
+    'Essen-Gordon Expressway':[1330,1501,'#ffcf72']
   }:{
     'North Ramp':[265,-748],'East Ramp':[588,-156],
     'Kōyō Circle':[-252,-997],'Minato Circle':[1230,42],
@@ -90,7 +107,11 @@ function drawOverview(city){
     'Narrows Bridge':city.highway.line.filter(p=>p.z<-1429&&p.x>=425&&p.x<=1560),
     'East Tunnel':city.highway.line.filter(p=>inEastTunnel(p.x,p.z)),
     'Times Square':city.nodes.filter(p=>p.name==='Seventh'&&p.z>=145),
-    'Broadway':city.broadway
+    'Broadway':city.broadway,
+    'Aparo Expressway':city.bay.artery.line.filter(p=>city.bay.artery.nameAt(p.s)===city.bay.artery.name),
+    'Essen-Gordon Expressway':city.bay.artery.line.filter(p=>city.bay.artery.nameAt(p.s)!==city.bay.artery.name),
+    'Dixon Docks':city.bay.artery.line.filter(p=>p.s>1860&&p.s<2900),
+    'Kane Street':city.bay.bridges[1].line.filter(p=>p.s<500)
   }:{}
   document.getElementById('cityGrid').setAttribute('d',streetPath(city))
   for(const [name,[x,z,color='#eff5fd']] of Object.entries(anchors)){
@@ -163,13 +184,13 @@ export function cityHud(guide,layout=city){
   canvas.setAttribute('aria-label',tourCourse(layout.id).name+' streets and nearby traffic')
   const trip=document.getElementById('trip'),signal=document.getElementById('nextSignal')
   const district=document.getElementById('cityDistrict'),overview=cityOverview(guide,layout)
-  const streets=navigationPath(layout)
+  const mini=layout.bay?roadMap(layout):null,streets=mini?null:navigationPath(layout)
   const pointer=new Path2D('M0 -18 L13 13 L0 8 L-13 13 Z')
   const north=new Path2D('M0 -7 L5 5 L0 2 L-5 5 Z')
   const w=canvas.width,h=canvas.height
   const update=(car,traffic,metres)=>{
     const section=layout===city?routeSurface(car.x,car.z):null
-    const road=section?.name??layout.district?.(car.x,car.z),place=road??tourCourse(layout.id).name
+    const road=section?.name??layout.district?.(car.x,car.z,car.suspension?.road?.index),place=road??tourCourse(layout.id).name
     if(district.textContent!==place){
       district.textContent=place
       district.classList.toggle('scenic',!!road)
@@ -194,13 +215,16 @@ export function cityHud(guide,layout=city){
     c.save()
     c.rotate(car.yaw)
     c.translate(-car.x,-car.z)
-    c.lineCap='square'
-    c.strokeStyle='#b7c4d6'
-    c.lineWidth=20
-    c.stroke(streets)
-    c.strokeStyle='#596c86'
-    c.lineWidth=16
-    c.stroke(streets)
+    if(mini)mini(c,car)
+    else{
+      c.lineCap='square'
+      c.strokeStyle='#b7c4d6'
+      c.lineWidth=20
+      c.stroke(streets)
+      c.strokeStyle='#596c86'
+      c.lineWidth=16
+      c.stroke(streets)
+    }
     guide.draw(c)
     if(light?.yield){
       c.save()

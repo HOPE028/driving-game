@@ -377,7 +377,7 @@ async function rigVehicle(model,spec,mirrorMap,cabinData,images,remote){
     },
     driving(active){
       onTrack=active;feed.drive.value=+active;updateLOD()
-      if(!active)lights.switchLights(false)
+      if(!active){lights.switchLights(false);model.userData.intake?.({})}
     },
     cockpit(active){
       if(active&&lambo&&!detail){
@@ -441,6 +441,7 @@ async function rigVehicle(model,spec,mirrorMap,cabinData,images,remote){
         chassis.position.y=ride.heave
         chassis.rotation.set(ride.pitch,0,ride.roll)
       }
+      model.userData.intake?.(car)
       lights.brake(car.braking)
     },
     dent:damage.dent,

@@ -1,4 +1,5 @@
 import {gotham} from './gotham-layout.js'
+import {signalMast,streetlamp} from './gotham-lamps.js'
 import {signals,arrow} from './city-roads.js'
 import {panel,shop,streetSign} from './gotham-art.js'
 import {randomSequence} from './scenery.js'
@@ -25,20 +26,8 @@ function crossing(b,node,dx,dz,w,end){
   const [x,,v]=p.at(u,0,d)
   if(gotham.locate(x,v).height<.14)return
   const id=node.id*2+(dx?0:1)
-  p.fixture('signal',u,d,.31,.31,6.55,[b.props,b.city,b.signals],()=>{
-    box(u,3.34,d,.18,6.43,.18,steel)
-    box(u,.68,d,.32,1.26,.32,iron)
-    box(u,1.56,d,.31,.1,.31,amber)
-    box((u+1.1)/2,6.32,d,u-.78,.15,.16,steel)
-    for(const lane of [2,6]){
-      box(lane,5.49,d,.57,1.61,.31,0xf29334)
-      box(lane,5.5,d-.17,.49,1.48,.063,0x0e1823)
-      for(let k=0;k<3;k++){
-        const y=5.04+k*.46
-        wall(b.signals,lane,y,d-.21,.4,.4,[k+.01,id+.01,k+.99,id+.99])
-        box(lane,y+.21,d-.3,.45,.035,.23,0x1b2330)
-      }
-    }
+  p.fixture('signal',u,d,.31,.31,6.69,[b.props,b.city,b.hardware,b.signals],()=>{
+    signalMast(b,p,u,d,id)
     const sign=dx?node.i:node.j+8
     box(4,5.86,d,3.14,.79,.12,steel)
     wall(b.city,4,5.86,d-.074,3.09,.74,streetSign(sign),0xffffff,1.22)
@@ -100,6 +89,7 @@ function markings(b){
       }
     }
   }
+  for(const {node,dx,dz} of gotham.bay.entrances)links[node.id].push([dx,dz,8])
   for(const node of gotham.nodes){
     const list=links[node.id]
     if(node===gotham.highway.a)list.push([0,-1,10])
@@ -107,23 +97,6 @@ function markings(b){
     for(const [dx,dz,w] of list)crossing(b,node,dx,dz,w,list)
   }
 }
-
-function streetlamp(b,p,u,cool){
-  const tint=cool?0xc3e8ff:0xffbf76
-  const {at,box}=p
-  p.fixture('lamp',u,.87,.3,.3,7.94,[b.props,b.lights,b.bloom],()=>{
-    box(u,.4,.87,.46,.5,.46,iron)
-    box(u,1.25,.87,.27,1.35,.27,steel)
-    box(u,4.8,.87,.136,5.9,.136,steel)
-    box(u,7.64,-.57,.125,.12,3.09,steel)
-    box(u,7.73,.87,.33,.3,.33,bronzeCap)
-    box(u,7.58,-2.1,.62,.23,1.29,iron)
-    box(u,7.44,-2.1,.57,.094,1.17,tint,b.lights)
-    b.halo(at(u,7.31,-2.1),6,tint,1.3)
-  })
-  b.spill(at(u,0,-2.1),17,tint,.91)
-}
-const bronzeCap=0xbc9967
 
 function subway(b,p,u){
   const {at,box}=p
@@ -169,8 +142,8 @@ function pavement(b,random,max){
   }
 }
 
-function edgeBlocks(b,max,random){
-  // One outside pavement per edge, with real openings at both ramps.
+function edgeBlocks(b,random){
+  // One outside pavement per edge, with real openings at the highway approaches.
   // The park has a stone balustrade and a tree line. Beyond the other
   // three boundaries the source model supplies the next skyline.
   for(const barrier of gotham.perimeter){
@@ -192,15 +165,6 @@ function edgeBlocks(b,max,random){
         p.box(u,1.49,0,w,.13,.94,0x838899)
         p.box(u,2,0,w,.13,.14,iron)
         for(let j=0;j<9;j++)p.box(u-w/2+j*w/9,1.78,0,.12,.57,.12,iron)
-        for(let j=0;j<(max?6:3);j++){
-          const [tx,,tz]=p.at(u+(random()-.5)*w,0,6+random()*41)
-          const h=12+random()*16,r=h*.4
-          const q=.25*(j%4)
-          for(const [dx,dz] of [[r,1],[-1,r]]){
-            b.trees.quad([tx-dx,0,tz-dz],[tx+dx,0,tz+dz],[tx+dx,h,tz+dz],[tx-dx,h,tz-dz],
-              0x455b77,[q+.004,.004,q+.246,.996])
-          }
-        }
       }else{
         const h=6+Math.floor(random()*7)*3.6
         p.wall(b.city,u,2.7,0,w,5.4,shop((i+2)%8))
@@ -222,7 +186,7 @@ export function buildStreets(b,max){
   const light=signals(b,gotham)
   markings(b)
   pavement(b,random,max)
-  edgeBlocks(b,max,random)
+  edgeBlocks(b,random)
   light(0)
   return light
 }

@@ -1,4 +1,4 @@
-import {Batch,groundTexture,paintDetail,rubberTexture,treesTexture,localIndices,shareColors} from './scenery.js'
+import {Batch,groundTexture,paintDetail,rubberTexture,localIndices,shareColors} from './scenery.js'
 import {createShadowGround} from './shadow-ground.js'
 import {bindWeather} from './wet-weather.js'
 import {cullScenery} from './scenery-culling.js'
@@ -10,20 +10,25 @@ import {gotham} from './gotham-layout.js'
 import {loadBuildings} from './gotham-buildings.js'
 import {nightAtlas,screenAtlas} from './gotham-art.js'
 import {architecture} from './gotham-architecture.js'
+import {roadworks} from './gotham-pylons.js'
 import {buildStreets} from './gotham-streets.js'
 import {elevatedLine} from './gotham-rail.js'
+import {harbor} from './gotham-harbor.js'
+import {landscape} from './gotham-parks.js'
+import {buildExpressways,roadClearance} from './gotham-bay-art.js'
 import {buildHighway} from './gotham-highway.js'
 import {lamps,illumination,nightPaint,river} from './gotham-light.js'
 
 export async function loadGotham(detailed=true){
-  const {asphalt,aggregate,concrete}=images
-  const [buildings,scans]=await Promise.all([
-    loadBuildings(),detailed?loadImages(null,{asphalt,aggregate,concrete}):null
+  const {asphalt,aggregate,concrete,wood,leaves,cutout}=images
+  const [buildings,scans,photos]=await Promise.all([
+    loadBuildings(),detailed?loadImages(null,{asphalt,aggregate,concrete}):null,
+    detailed?loadImages(null,{wood,leaves,cutout}):null
   ])
-  return (root,max,scene)=>gothamScenery(root,max,scene,buildings,scans)
+  return (root,max,scene)=>gothamScenery(root,max,scene,buildings,scans,photos)
 }
 
-function gothamScenery(root,max,scene,buildings,scans){
+function gothamScenery(root,max,scene,buildings,scans,photos){
   const overlay={polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2}
   const city=nightAtlas(max),clock={value:0}
   const b={
@@ -40,12 +45,13 @@ function gothamScenery(root,max,scene,buildings,scans){
     }),
     city,signs:screenAtlas(max,clock),
     props:new Batch('Gotham · cornices and streetlights'),
+    hardware:new Batch('Gotham · lamp standards and traffic signals'),
+    pylons:new Batch('Gotham · delineators'),
     relief:new Batch('Gotham · street furniture'),
     metal:new Batch('Gotham · expressway and bridge'),
     // Keep the underside of the bridge out of the wet road mirror.
     foundation:new Batch('Gotham · piers and shoreline'),
     lights:new Batch('Gotham · lamps'),
-    trees:new Batch('Gotham · park',treesTexture(),{alphaTest:.34}),
     solids:new CityProps()
   }
   b.frame=streets(b)
@@ -54,6 +60,11 @@ function gothamScenery(root,max,scene,buildings,scans){
   const signals=buildStreets(b,max)
   architecture(b,buildings,max)
   buildHighway(b,max)
+  const clear=roadClearance()
+  buildExpressways(b,max,clear)
+  harbor(b,max,clear)
+  const trees=landscape(root,b,max&&photos,clear,lightMap)
+  roadworks(b,gotham.bay)
   const trains=elevatedLine(root,b,max)
   b.solids.tag()
   const shadowGround=createShadowGround({road:b.road,paint:b.paint,grass:b.walk})
@@ -71,23 +82,25 @@ function gothamScenery(root,max,scene,buildings,scans){
   }
   b.solids.bind(meshes)
   b.solids.debris=cityDebris(root,max,gotham.heightNear)
-  const removeCulling=cullScenery(scene,Object.values(meshes))
-  const finish=max?nightPaint(scene,meshes):null
+  const removeCulling=cullScenery(scene,Object.values(meshes),trees.selectTrees)
+  const finish=max?nightPaint(scene,meshes,lightMap):null
   const ranges=[]
   for(const [key,mesh] of Object.entries(meshes)){
-    const near=['relief','signals','walk','paint','rubber','bloom'].includes(key)
+    const near=['hardware','pylons','relief','signals','walk','paint','rubber','bloom'].includes(key)
     function add(tile,distance){
       const {center,radius}=tile.geometry.boundingSphere
       ranges.push({tile,x:center.x,z:center.z,range:(distance+radius)**2})
     }
-    mesh.traverse(tile=>add(tile,near?(max?249:173):max?737:525))
+    const far=['city','foundation','props','metal','lights','water'].includes(key)
+    mesh.traverse(tile=>add(tile,near?(max?249:173):far?(max?1210:801):max?671:479))
     const mirror=weather.reflected.children.find(m=>m.geometry===mesh.geometry)
     mirror?.traverse(tile=>add(tile,near?83:198))
   }
   let lastX=Infinity,lastZ=Infinity
   return {...weather,finish,lighting:light.lighting,shadowGround,occluders:[],props:b.solids,
-    update(time,x,z){
+    update(time,x,z,traffic,fraction,enhanced,car){
       clock.value=time
+      trees.update?.(time,x,z,!!car.wetness)
       signals(time)
       trains?.(time)
       b.solids.debris.draw(b.solids,x,z)
@@ -101,6 +114,7 @@ function gothamScenery(root,max,scene,buildings,scans){
     dispose(){
       finish?.dispose()
       removeCulling()
+      trees.dispose?.()
       weather.dispose()
       light.dispose()
       lightMap.dispose()

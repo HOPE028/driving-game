@@ -685,9 +685,45 @@ test('Batmobile phone preview loads only the geometry prefix of the source', asy
     return new Response(data.slice(0,geometryBytes),{status:206})
   })
   const scene=await phoneBatmobile(spec.model)
-  assert.ok(scene.getObjectByProperty('isMesh',true))
+  assert.ok(scene.getObjectByName('Body_Ducts'))
+  const front=scene.getObjectByProperty('name','LuzDelantera_LuzDelantera_0')
+  assert.equal(new Set(front.geometry.attributes.drivingLight.array).size,2)
   const size=new Box3().setFromObject(scene).getSize(new Vector3())
   assert.ok(size.z>4 && size.z<6 && size.x>2 && size.y>1)
+})
+
+test('four white front lamps share a draw with a throttle-sensitive intake, with closed side ducts',async t=>{
+  const spec=CARS.find(c=>c.id==='batmobile')
+  const view=await loadVehicle(spec,null,await modelData(spec.model))
+  t.after(()=>view.dispose())
+  const mesh=view.model.getObjectByName('Body_LuzDelantera')
+  const {drivingLight,position}=mesh.geometry.attributes
+  const banks=new Set()
+  for(let i=0;i<position.count;i++){
+    const x=position.getX(i)
+    if(drivingLight.getX(i))banks.add(Math.sign(x)*(Math.abs(x)>.66?2:1))
+    else assert.ok(Math.abs(x)<.46)
+  }
+  assert.equal(banks.size,4)
+  const shader={vertexShader:'',fragmentShader:'',uniforms:{}}
+  mesh.material.onBeforeCompile(shader)
+  const heat=shader.uniforms.intakeHeat,car=new Vehicle(spec,view.wheelCenters)
+  view.driving(true)
+  view.setHeadlights(true)
+  view.pose(car)
+  assert.equal(heat.value,0)
+  car.throttle=1;car.rpm=4200
+  view.pose(car)
+  assert.ok(heat.value>3)
+  view.driving(false)
+  assert.equal(heat.value,0)
+  view.root.updateMatrixWorld(true)
+  const ducts=view.model.getObjectByName('Body_Ducts')
+  for(const side of [-1,1])for(const y of [.36,.565,.7]){
+    const eye=new Vector3(side*(.83+.205*(y-.3)),y,0)
+    const ray=new Raycaster(eye,new Vector3(0,0,1),0,.65)
+    assert.ok(ray.intersectObject(ducts).length)
+  }
 })
 
 test('Batmobile cockpit keeps the road and center readout clear and lights the wheel on ignition',async t=>{

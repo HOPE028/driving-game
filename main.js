@@ -140,7 +140,7 @@ let lookAtCar
 let pauseId=0
 const phoneMenu=new PhoneMenu({
   get paused(){
-    return mode==='drive'&&menu.open&&phone.owned&&!phone.guide&&!ai?.finish
+    return mode==='drive'&&menu.open&&phone.owned&&!phone.guide&&!ai?.finish&&!game.trial.water?.ended
   },
   get pauseId(){return pauseId},
   setting(name,value){
@@ -188,7 +188,7 @@ const phoneMenu=new PhoneMenu({
       settings:this.paused?drivingSettings(pauseId,driveSettings(),phone,game):undefined,
       repair:mode==='drive'&&!finished&&!el('repairCar').hidden&&!!game.car.parts,
       rematchCrash:this.canSetRematch?el('rematchCrashSimulator').value==='on':undefined,
-      result:finished?[el('resultTitle').textContent,+!!(ai||!el('rematch').hidden)]:null
+      result:game?.trial.water?.ended?['Drive over · Gotham Harbor',1]:finished?[el('resultTitle').textContent,+!!(ai||!el('rematch').hidden)]:null
     }
   },
   paint(id,i){
@@ -243,7 +243,7 @@ const phoneMenu=new PhoneMenu({
     else if(name==='race'&&!net.submit.hidden)net.submit.click()
     else if(name==='leave'){net.close();closeAll()}
   },
-  resume(){if(mode==='drive'&&menu.open){closeAll();syncAudio();audioGesture()}},
+  resume(){if(mode==='drive'&&menu.open&&!game.trial.water?.ended){closeAll();syncAudio();audioGesture()}},
   restart(){if(mode==='drive'&&!race.active)restart()},
   repair(){if(mode==='drive'&&game.recovery&&!el('repairCar').hidden)action('reset')},
   exit(){if(mode==='drive')garage();else if(mode==='replay')exitReplay()},
@@ -257,7 +257,7 @@ const phoneMenu=new PhoneMenu({
     select.dispatchEvent(new Event('change'))
   },
   again(){
-    if(ai?.finish)restart()
+    if(ai?.finish||game?.trial.water?.ended)restart()
     else if(race.active&&!el('rematch').hidden)el('rematch').click()
   }
 },packet=>phone.send(packet))
@@ -748,7 +748,18 @@ function start(duelRain,raceLaps,difficulty,roomCrash=false){
     el('startCue').hidden=true
     driftTip()
   }
+  const warmCity=mode==='loading'&&world.track.id==='gotham'
   setMode('drive');audioGesture()
+  if(warmCity){
+    resize()
+    game.step(0,{})
+    world.tires.prepare()
+    if(!game.cockpit)view.exhaust?.prepare()
+    world.track.warmTraffic(()=>game.renderScene())
+    world.tires.reset()
+    world.rear.invalidate()
+    game.renderScene()
+  }
   if(prefs.mapDetail==='max'&&world.track.mapDetail!=='max'){
     notify('Max scenery unavailable · Using Performance for this run',5)
   }else if(phone.owned&&game.car.spec.rocket)notify('Tap Rocket · 2 s spin-up + '+game.car.spec.rocket.seconds+' s boost',4)
@@ -860,6 +871,10 @@ function openPanel(id,condition){
   clearInputs()
   if(panel==='phone'&&id!=='phone')wheelCard.close()
   panel=id
+  if(id==='water'){
+    label('waterDistance',(game.trial.distance/1000).toFixed(2)+' km driven')
+    phone.nextState=0
+  }
   if(id==='phone')wheelCard.open()
   if(id==='city'){
     cityMenu??=setupCityMenu(startCity)
@@ -911,7 +926,8 @@ function openPanel(id,condition){
     syncDamageSettings()
     for(const setting of ['drivingLine','ghost','showPace'])el(setting).disabled=game.trial.touring
   }
-  if(id==='tracks')focusTrack()
+  if(id==='water')el('driveAgain').focus()
+  else if(id==='tracks')focusTrack()
   else if(id==='city')el('cityOrigin').focus({preventScroll:true})
   else if(id==='detail')menu.querySelector('[data-detail][aria-pressed=true]').focus()
   else if(id==='lobby'&&race.net.lobby.link)race.net.status.focus({preventScroll:true})
@@ -930,6 +946,7 @@ function closeAll(){
   panel='';last=0
 }
 function back(){
+  if(mode==='drive'&&game.trial.water?.ended)return openPanel('water')
   if(race&&!race.net.confirm.hidden)return race.net.cancel()
   if(panel==='lobby'&&race.net.lobby.link)return race.net.status.focus()
   if(panel==='credits')openPanel('settings')
@@ -945,6 +962,11 @@ function action(name,event){
     return
   }
   if(menu.open){
+    if(panel==='water'){
+      if(name==='garage')garage()
+      if(name==='start'||name==='restart'||name==='reset')restart()
+      return
+    }
     if(panel==='city'){
       if(name==='start')el('cityStart').click()
       if(name==='pause')back()
@@ -980,7 +1002,7 @@ function action(name,event){
   }
   const c=game.car
   if(name==='rocket'){
-    if(!c.spec.rocket)return
+    if(!c.spec.rocket||game.trial.water)return
     if(c.rocketSpool||c.rocketBurn){
       c.cancelRocket()
       return notify('Rocket off')
@@ -1520,7 +1542,7 @@ function ticks(pad,now){
 // A kerb can come and go between two updates, so keep the most of it.
 let phoneKerb=0
 function phoneState(){
-  const finished=ai?.finish||race.active&&(race.finish||race.leaveReason)
+  const finished=game?.trial.water?.ended||ai?.finish||race.active&&(race.finish||race.leaveReason)
   const packet={feel:+prefs.phoneFeel,preview:+(panel==='phone'||panel==='settings'),mode:mode==='drive'?finished?'finish':menu.open?'pause':'drive':mode}
   if(!game||mode==='loading')return packet
   packet.car=game.car.spec.id
@@ -1758,7 +1780,7 @@ function frame(now){
     else game.step(dt,input)
     const finished=ai?.finish||race.active&&(race.finish||race.leaveReason)
     if(finished&&menu.open)closeAll()
-    if(finished||menu.open)cameraControls.clear()
+    if(finished||menu.open||game.trial.water)cameraControls.clear()
     else cameraControls.update(dt,held,phone.owned?phoneRear:pad.lookBehind)
     if(cameraControls.behind||cameraControls.look)cameraControls.render(game)
     else if(drivingLine&&!finished){
@@ -1768,7 +1790,8 @@ function frame(now){
         game.render()
       }finally{drivingLine.mesh.visible=false}
     }else game.render()
-    if(finished)carplayPanel.show(false)
+    if(game.trial.water?.ended)openPanel('water')
+    if(finished||game.trial.water)carplayPanel.show(false)
     else if(carplayPanel.visible)carplayPanel.update(game.car,world.track,now,'#'+view.mats.Paint.color.getHexString())
     if(now>=nextHud||game.car.limiterPhase>=0){
       if(!finished)hud(now)

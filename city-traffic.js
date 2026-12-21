@@ -57,8 +57,10 @@ function network(layout,coastal){
   function add(from,to,offset,deck){
     const dx=Math.sign(to.x-from.x),dz=Math.sign(to.z-from.z)
     const reverse=deck&&from===deck.b
-    const sx=deck?(reverse?1:0):dx,sz=deck?(reverse?0:-1):dz
-    const ex=deck?(reverse?0:-1):dx,ez=deck?(reverse?1:0):dz
+    const begin=deck?.line.at(reverse?-1:0),end=deck?.line.at(reverse?0:-1)
+    const sign=reverse?-1:1
+    const sx=deck?sign*begin.nz:dx,sz=deck?-sign*begin.nx:dz
+    const ex=deck?sign*end.nz:dx,ez=deck?-sign*end.nx:dz
     const lane={
       x:from.x+tangent*sx+offset*sz,z:from.z+tangent*sz-offset*sx,
       dx:ex,dz:ez,sx,sz,offset,yaw:Math.atan2(-ex,-ez),axis:ex?'x':'z',
@@ -72,10 +74,12 @@ function network(layout,coastal){
     add(a,b,offset)
     add(b,a,offset)
   }
-  const deck=layout.highway
-  if(deck)for(const offset of [2*hand,6*hand]){
-    add(deck.a,deck.b,offset,deck)
-    add(deck.b,deck.a,offset,deck)
+  // Keep the third lane clear for merging at the waterfront exits.
+  if(layout.highway)for(const deck of [layout.highway,layout.bay.artery]){
+    for(const offset of [2*hand,6*hand]){
+      add(deck.a,deck.b,offset,deck)
+      add(deck.b,deck.a,offset,deck)
+    }
   }
   const districts=coastal?connectDistricts(junctions,tangent):[]
   for(const lane of [...lanes,...districts]){
@@ -92,7 +96,7 @@ function network(layout,coastal){
       }
     }
   }
-  if(deck)for(const start of lanes)if(start.deck)commute(start)
+  if(layout.highway)for(const start of lanes)if(start.deck)commute(start)
   return {lanes,districts}
 }
 

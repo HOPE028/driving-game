@@ -68,7 +68,7 @@ export async function cityMapTest(page){
 
   await click('#city')
   await click('#cityChoice [data-city=gotham]')
-  assert.equal(await page.locator('#cityAtlas button').count(),6)
+  assert.equal(await page.locator('#cityAtlas button').count(),10)
   assert.ok(await page.isChecked('#cityTime input[value=true]'))
   assert.ok(await page.isDisabled('#cityTime input[value=false]'))
   await click('#cityStart')

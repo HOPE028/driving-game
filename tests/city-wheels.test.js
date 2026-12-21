@@ -158,6 +158,11 @@ for(const id of trafficModels){
     assert.equal(distant.count,1)
     assert.equal(root.children.filter(m=>m.visible).length,2)
     const {wheelPose,wheelHub,lightState,finish}=distant.geometry.attributes
+    const reflection=mirror.children.find(m=>m.name.includes('wet reflection'))
+    assert.equal(reflection.geometry.index,distant.geometry.index)
+    assert.equal(reflection.geometry.attributes.position,distant.geometry.attributes.position)
+    assert.notEqual(reflection.geometry.attributes.wheelPose,wheelPose)
+    assert.notEqual(reflection.geometry.attributes.lightState,lightState)
     assert.deepEqual([...lightState.array.slice(0,3)],[1,0,1])
     assert.deepEqual([...wheelPose.array.slice(0,4)],[1,0,1,0])
     assert.ok(wheelHub.array.every(Number.isFinite))

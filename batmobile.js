@@ -3,6 +3,7 @@
 // to 663 mm and center the axles at the origin.
 import * as T from 'three'
 import {mergeGeometries} from './vendor/utils/BufferGeometryUtils.js'
+import {frontLighting,sideDucts} from './batmobile-intakes.js'
 import {padded} from './driver-cabin.js'
 import {fitCockpit} from './batmobile-cabin.js'
 
@@ -80,7 +81,7 @@ export function prepareBatmobile(scene,remote,emblem){
     }
     if(['Chasis','Capo','Backside','PlacasLateralesFrontales'].includes(role))tinted.push(material)
     if(role==='LuzTrasera')material.name='Tail'
-    if(role==='LuzDelantera')material.emissiveIntensity=3
+    if(role==='LuzDelantera')model.userData.intake=frontLighting(mesh)
     model.add(mesh)
   }
   model.userData.tint=color=>{
@@ -88,6 +89,7 @@ export function prepareBatmobile(scene,remote,emblem){
     for(const material of tinted)material.color.copy(finish).multiplyScalar(3).addScalar(.88)
   }
   armor(model)
+  model.add(sideDucts())
   if(!remote)fitCockpit(model,emblem)
   return model
 }

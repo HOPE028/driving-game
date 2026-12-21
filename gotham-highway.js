@@ -1,78 +1,11 @@
 import {gotham} from './gotham-layout.js'
 import {tunnelStart,tunnelEnd} from './gotham-expressway.js'
 import {panel,streetSign} from './gotham-art.js'
-import {cable,parapets} from './city-route-art.js'
+import {cable} from './city-route-art.js'
 import {randomSequence} from './scenery.js'
 
 const deck=gotham.highway,sides=[-1,1],stone=0x424f64,iron=0x273143
 const gold=0xffb545,white=0xe3e0d1,blue=0x78baff
-const edge=(p,w,h=0)=>[p.x+w*p.nx,p.y+h,p.z+w*p.nz]
-
-function gantry(b,q,dir,left,right){
-  const p=b.frame(q.x,q.z,dir*q.nx,dir*q.nz)
-  for(const k of sides){
-    p.box(k*9.9,q.y+4,0,.32,8,.46,stone,b.metal)
-    p.box(4.4*k,q.y+7.23,0,8.48,2.76,.25,iron,b.metal)
-    p.wall(b.city,4.4*k,q.y+7.23,-.14,8.35,2.61,streetSign(k<0?left:right),0xffffff,1.35)
-    p.box(4.4*k,q.y+8.79,-.41,8.25,.08,.62,white,b.lights)
-    b.halo(p.at(4.4*k,q.y+8.68,-.41),5.2,blue,.18)
-  }
-  for(const y of [6.42,8.12])p.box(0,q.y+y,.36,20,.21,.26,stone,b.metal)
-}
-
-function highway(b,max){
-  const {line,width:w,length}=deck
-  for(let i=1;i<line.length;i++){
-    const a=line[i-1],c=line[i]
-    function strip(batch,l,r,y,color,uv){
-      batch.quad(edge(a,l,y),edge(a,r,y),edge(c,r,y),edge(c,l,y),color,uv)
-    }
-    strip(b.road,-w,w,0,0xffffff,[0,a.s/15,1,c.s/15])
-    strip(b.foundation,-w,w,-1,iron)
-    for(const k of sides){
-      b.metal.quad(edge(a,k*w),edge(c,k*w),edge(c,k*w,-1),edge(a,k*w,-1),stone)
-      if(a.s<6||length-a.s<6)continue
-      strip(b.paint,k*8.37,k*8.53,.008,white)
-      strip(b.paint,k*.42,k*.55,.008,gold)
-      if(i%2)strip(b.paint,k*3.96,k*4.13,.008,white)
-      strip(b.rubber,k*.6,k*8,.004,0xffffff,[0,a.s/44,1,c.s/44])
-      if(i%3===1){
-        const p=b.frame(a.x,a.z,a.nx,a.nz)
-        p.box(k*9.71,a.y+.82,0,.14,.15,.24,0xffb347,b.lights)
-        if(max&&i%6===1)b.halo(p.at(k*9.58,a.y+.85,0),1.45,gold,.28)
-      }
-    }
-    const p=b.frame(a.x,a.z,a.nx,a.nz)
-    if(i%9===2){
-      p.box(0,a.y-1.41,0,20,.96,2.3,stone,b.foundation)
-      if(!(a.z< -1429&&a.x>480&&a.x<1510))p.box(0,(a.y-8)/2,0,8.54,a.y+4.7,2.3,iron,b.foundation)
-      if(max)p.box(0,a.y-.029,0,2*w,.079,.097,iron,b.metal)
-    }
-    if(i%6||a.s<30||length-a.s<280)continue
-    for(const k of sides){
-      const x=k*9.94,y=a.y,cool=a.z< -1410||a.x>1870
-      const tint=cool?0xc4e4ff:0xffba5c
-      p.box(x,y+5.6,0,.16,10.12,.16,stone,b.metal)
-      p.box(x*.84,y+10.65,0,3.47,.13,.22,stone,b.metal)
-      p.box(x*.69,y+10.49,0,1.62,.18,.58,tint,b.lights)
-      b.halo(p.at(x*.69,y+10.26,0),7.1,tint,1.72)
-      b.spill(p.at(x*.69,0,0),22,tint,1)
-    }
-  }
-  const rails=deck.rails()
-  parapets(b,b.frame,rails)
-  const median=rails.filter(r=>r.median)
-  for(const end of [median[0].a,median.at(-1).b]){
-    const p=b.frame(end.x,end.z,1,0)
-    p.box(0,end.y+.4,0,.57,.87,.53,iron,b.metal)
-    p.box(0,end.y+.71,0,.58,.16,.54,gold,b.lights)
-    p.box(0,end.y+.42,0,.58,.16,.54,gold,b.lights)
-  }
-  for(const [s,dir,l,r] of [[53,1,24,24],[195,-1,27,28],[886,1,24,24],
-    [2520,-1,24,24],[3480,1,26,25],[4320,1,26,30],[length-48,-1,24,24]]){
-    gantry(b,deck.sample(s),dir,l,r)
-  }
-}
 
 // Masonry pylons, stepped lanterns and a pointed rib over each carriageway.
 function narrows(b,max){
@@ -274,14 +207,14 @@ function tunnel(b,max){
 function waterfront(b,max){
   const random=randomSequence(4193)
   const ground=b.frame(0,0,1,0)
-  ground.strip(b.water,700,500,4400,3950,-5.8,0x101d31)
+  ground.strip(b.water,350,-80,9600,7300,-5.8,0x101d31)
   // Seat the source buildings on land. Keep the foundation just below
   // the asphalt so the expressway can rise cleanly out of the park.
   ground.box(110,-3.04,28,1920,5.92,1710,0x172338,b.foundation)
   const banks=[
-    [0,-1015,1,0,1390],[2220,-1600,0,1,1890],
+    [0,-1015,1,0,1390],[2630,-1600,0,1,2380],
     [2000,-1700,-1,0,2210],[-291,-1350,0,1,641],
-    [1670,235,-1,0,740],[1120,-260,1,0,580]
+    [1120,-260,1,0,580]
   ]
   for(const [x,z,dx,dz,length] of banks){
     const p=b.frame(x,z,dx,dz)
@@ -315,7 +248,6 @@ function waterfront(b,max){
 }
 const iColor=i=>i%3===0?0xffcc74:i%3===1?0x88add9:0xe46247
 export function buildHighway(b,max){
-  highway(b,max)
   narrows(b,max)
   tunnel(b,max)
   waterfront(b,max)

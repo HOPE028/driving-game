@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {Batch} from './scenery.js'
 import {mapLighting} from './night-lighting.js'
+import {cityCamera} from './monaco-post.js'
 import {streetProbe} from './monaco-reflections.js'
 import {createTunnelEcho} from './monaco-audio.js'
 import {inEastTunnel} from './gotham-expressway.js'
@@ -36,8 +37,8 @@ export function lamps(b,max){
   canvas.height=max?2560:1280
   const ctx=canvas.getContext('2d')
   ctx.fillStyle='#000';ctx.fillRect(0,0,canvas.width,canvas.height)
-  ctx.scale(canvas.width/3072,canvas.height/2560)
-  ctx.translate(800,1720)
+  ctx.scale(canvas.width/5120,canvas.height/4096)
+  ctx.translate(2330,1840)
   ctx.globalCompositeOperation='lighter'
   b.spill=([x,,z],r,rgb,gain)=>{
     const g=ctx.createRadialGradient(x,z,0,x,z,r)
@@ -70,7 +71,7 @@ export function river(lights,clock){
         uniform float riverTime;
         uniform sampler2D lightPlan;
         vec3 bank(vec2 p,float level){
-          vec2 uv=(p+vec2(800.,1720.))*vec2(1./3072.,-1./2560.)+vec2(0.,1.);
+          vec2 uv=(p+vec2(2330.,1840.))*vec2(1./5120.,-1./4096.)+vec2(0.,1.);
           return textureLod(lightPlan,clamp(uv,.005,.995),level).rgb;
         }
       `+shader.fragmentShader.replace('#include <opaque_fragment>',`
@@ -128,10 +129,10 @@ export function illumination(meshes,map,scans){
     tex.needsUpdate=true
     detail[name+'Map']={value:tex}
   }
-  const surfaces=['road','paint','walk','props','city','relief','metal']
+  const surfaces=['road','paint','walk','props','city','relief','metal','lawn','hardware']
   for(const key of surfaces){
     const mat=meshes[key].material,base=mat.onBeforeCompile
-    const floor=['road','paint','walk'].includes(key)
+    const floor=['road','paint','walk','lawn'].includes(key)
     mat.userData.nightEmission='outgoingLight=daylightColor;'
     mat.customProgramCacheKey=()=>key+'-gotham-light'
     mat.onBeforeCompile=(shader,renderer)=>{
@@ -144,16 +145,21 @@ export function illumination(meshes,map,scans){
         uniform sampler2D lightPlan;
         uniform sampler2D asphaltMap,aggregateMap,concreteMap;
         vec3 cityLight(vec2 p){
-          return texture2D(lightPlan,(p+vec2(800.,1720.))*vec2(1./3072.,-1./2560.)+vec2(0.,1.)).rgb;
+          return texture2D(lightPlan,(p+vec2(2330.,1840.))*vec2(1./5120.,-1./4096.)+vec2(0.,1.)).rgb;
         }
       `+shader.fragmentShader.replace('#include <opaque_fragment>',`
         vec3 lit=cityLight(street.xz);
         ${floor?`
-          outgoingLight*=vec3(.088,.115,.186)+lit*vec3(.83,.77,.73);
+          outgoingLight*=vec3(.092,.121,.185)+lit*vec3(.83,.77,.73);
           ${scans&&key==='road'?tar:''}
           vec2 glint=normalize(street.xz-cameraPosition.xz+vec2(.0001))*9.;
           vec3 spill=cityLight(street.xz+glint);
-          outgoingLight+=spill*spill*vec3(.014,.012,.011);
+          outgoingLight+=spill*spill*vec3(.028,.024,.022);
+          ${key==='road'?`
+            float streetGrazing=1.-clamp((cameraPosition.y-street.y)/max(1.,distance(cameraPosition,street)),0.,1.);
+            vec3 ahead=cityLight(street.xz+glint*2.7);
+            outgoingLight+=.031*pow(streetGrazing,3.)*ahead*ahead*lit;
+          `:''}
         `:`
           float deckHeight=street.y;
           ${key==='metal'?`
@@ -163,7 +169,11 @@ export function illumination(meshes,map,scans){
           float level=1.-smoothstep(3.,16.,deckHeight);
           float notLamp=1.-smoothstep(.18,.73,max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b)));
           ${scans&&['props','metal','relief'].includes(key)?masonry:''}
-          vec3 pool=vec3(.27,.35,.55)+lit*1.16;
+          vec3 pool=vec3(.24,.32,.49)+lit*1.28;
+          ${key==='city'?`
+            float lamps=smoothstep(.12,.78,max(outgoingLight.r,max(outgoingLight.b,outgoingLight.g)));
+            outgoingLight*=mix(vec3(.74,.85,1.),vec3(1.79,1.64,1.57),lamps);
+          `:''}
           ${key==='metal'?`
             float enclosed=step(789.,street.x)*step(street.x,1026.)*step(abs(street.z),12.);
             float stripe=pow(max(0.,cos((street.x-790.)*.53474)),12.);
@@ -187,7 +197,8 @@ export function illumination(meshes,map,scans){
 // Use Monaco's rolling street probe on reflective bodywork. Leave wheel,
 // cabin and instrument shaders alone. Restore the original paint before
 // the same model is used again in the showroom.
-export function nightPaint(scene,meshes){
+export function nightPaint(scene,meshes,plan){
+  const camera=cityCamera(scene)
   const probe=streetProbe(scene,meshes,[])
   const active=new Map()
   let owner,echo
@@ -214,20 +225,26 @@ export function nightPaint(scene,meshes){
     m.onBeforeCompile=(shader,renderer)=>{
       compile.call(m,shader,renderer)
       shader.uniforms.streetCube={value:probe.texture}
+      shader.uniforms.streetAtlas={value:plan}
       if(renderer.toneMapping===T.ACESFilmicToneMapping)return
       const varying='varying vec3 streetBody;\n'
       shader.vertexShader=varying+shader.vertexShader.replace('#include <project_vertex>',`
         #include <project_vertex>
         streetBody=(modelMatrix*vec4(transformed,1.)).xyz;
       `)
-      shader.fragmentShader=varying+'uniform samplerCube streetCube;\n'+shader.fragmentShader
+      shader.fragmentShader=varying+'uniform samplerCube streetCube;uniform sampler2D streetAtlas;\n'+shader.fragmentShader
         .replace('#include <opaque_fragment>',`
           vec3 normalWorld=inverseTransformDirection(normal,viewMatrix);
           vec3 sight=normalize(cameraPosition-streetBody);
           float facing=1.-clamp(dot(normalWorld,sight),0.,1.);
           vec3 ray=reflect(-sight,normalWorld);
           vec3 night=textureLod(streetCube,ray,1.05+roughnessFactor*2.24).rgb;
-          outgoingLight+=night*(.12+.74*pow(facing,3.))*(1.-.61*roughnessFactor);
+          vec2 mapPos=(streetBody.xz+vec2(2330.,1840.))*vec2(1./5120.,-1./4096.)+vec2(0.,1.);
+          vec3 overhead=texture2D(streetAtlas,mapPos+ray.xz*.0022).rgb;
+          float polish=1.-.64*roughnessFactor;
+          outgoingLight*=vec3(.61,.67,.79)+.48*overhead;
+          outgoingLight+=night*(.16+.92*pow(facing,3.))*polish;
+          outgoingLight+=overhead*(.014+.22*pow(max(0.,ray.y),4.))*polish;
           #include <opaque_fragment>
         `)
     }
@@ -246,7 +263,7 @@ export function nightPaint(scene,meshes){
       echo?.update(covered)
       probe.update(renderer,pos,wet,graphics==='max')
     },
-    park,
-    dispose(){park();probe.dispose()}
+    park,camera,
+    dispose(){park();probe.dispose();camera.dispose()}
   }
 }

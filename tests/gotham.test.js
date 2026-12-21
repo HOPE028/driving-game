@@ -149,7 +149,9 @@ test('both ends of the divided highway meet the grid and the entire deck support
 test('traffic drives on the right, follows grade, respects lights and transitions at each ramp',()=>{
   const sim=new CityTraffic(spec,false,'normal',g.spawn,g)
   const deck=sim.cars.filter(c=>c.lane.deck)
-  assert.equal(new Set(deck.map(c=>c.lane)).size,4)
+  for(const road of [g.highway,g.bay.artery]){
+    assert.equal(new Set(deck.filter(c=>c.lane.deck===road).map(c=>c.lane)).size,4)
+  }
   const from=new Map(deck.map(c=>[c,c.lane.reverse]))
   const seen=new Set()
   for(let i=0;i<60/stepSize;i++){

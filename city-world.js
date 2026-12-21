@@ -72,12 +72,24 @@ export async function loadCity(options={}){
         if(wet&&limit&&models.length)spray??=trafficSpray(root,city)
         spray?.update(car,tour.traffic,fraction,dt,scene.userData.night,limit)
         streets.people?.update(tour.traffic.time,car,tour.traffic,scene.userData.night,enhanced,low)
-        streets.update(tour.traffic.time,car.x,car.z,tour.traffic,fraction,enhanced)
-        if(scene.fog&&!city.night){
+        streets.update(tour.traffic.time,car.x,car.z,tour.traffic,fraction,enhanced,car)
+        if(scene.fog&&city.night){
+          const edge=Math.max(-car.x-522,car.x-735,-car.z-557,car.z-553)
+          const open=Math.min(1,Math.max(0,edge/229))
+          scene.fog.density=wet?.00338-open*.00125:.00251-open*.00104
+        }else if(scene.fog){
           const coast=Math.max(0,Math.min(1,Math.max(-car.z-595,Math.abs(car.x)-510,car.z-536)/250))
           const clear=enhanced?.00345-.00178*coast:.0039-.00175*coast
           scene.fog.density=(wet?.0057-.0021*coast:clear)*(scene.userData.night?1.2:1)
         }
+      },
+      warmTraffic(draw){
+        // Draw one instance of each make under the loading screen, using
+        // the actual lights, render target, wheel rig and rain shaders.
+        // No synthetic positions are written to the simulation.
+        if(!prepare||!models.length)return
+        prepare.warming=true
+        try{draw()}finally{prepare.warming=false}
       },
       quietHorns(){ambience?.quiet()},
       updateCityAudio(sound,car,cockpit,horn){

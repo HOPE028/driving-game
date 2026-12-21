@@ -5,6 +5,18 @@ export const inEastTunnel=(x,z)=>x>tunnelStart&&x<tunnelEnd&&Math.abs(z)<13
 
 // A continuous two-way highway. Its ends meet Seventh Avenue at the park
 // and 52nd at the east side. The long centre span sits level over the bay.
+export function roadSample(line,s){
+  let i=0,j=line.length-1
+  while(j-i>1){
+    const m=(i+j)>>1
+    if(line[m].s<=s)i=m
+    else j=m
+  }
+  const u=line[i],v=line[j],t=Math.min(1,Math.max(0,(s-u.s)/(v.s-u.s)))
+  const mix=k=>u[k]+(v[k]-u[k])*t
+  return {x:mix('x'),z:mix('z'),y:mix('y'),nx:mix('nx'),nz:mix('nz'),grade:mix('grade')}
+}
+
 export function expressway(a,b){
   const p=(x,z)=>({x,z})
   const north=p(a.x,a.z-8),east=p(b.x+8,b.z)
@@ -18,24 +30,16 @@ export function expressway(a,b){
     [p(1330,b.z),p(990,b.z),east]
   ],[[0,0],[.008,0],[.17,27],[.49,27],[.69,11],[.78,17],[.94,0],[1,0]])
   const length=line.at(-1).s,width=10,name='Gotham Expressway'
-  const decks=[{name,line,width,length}]
+  const ports=[]
+  const deck={name,line,width,length,ports,level:0}
+  const decks=[deck]
   let walls
   const barriers=()=>walls??=deckRails(decks,[],(_,q)=>q.s>80&&q.s<length-80)
   const route=Object.assign([a,...line,b],{name,halfWidth:width})
   const ramps=[{a:line[20],b:a},{a:b,b:line.at(-21)}]
   // Cars in the highway lanes share the same FIFO queues and traffic
   // signals as the grid. Use distance along the curve between junctions.
-  function sample(s){
-    let i=0,j=line.length-1
-    while(j-i>1){
-      const m=(i+j)>>1
-      if(line[m].s<=s)i=m
-      else j=m
-    }
-    const u=line[i],v=line[j],t=(s-u.s)/(v.s-u.s)
-    const mix=k=>u[k]+(v[k]-u[k])*t
-    return {x:mix('x'),z:mix('z'),y:mix('y'),nx:mix('nx'),nz:mix('nz'),grade:mix('grade')}
-  }
-  return {a,b,north,east,name,line,width,length,route,ramps,sample,
-    surface:deckSurface(decks),contact:car=>barriers().contact(car),rails:()=>barriers().rails}
+  const sample=s=>roadSample(line,s)
+  return Object.assign(deck,{a,b,north,east,route,ramps,sample,
+    surface:deckSurface(decks),contact:car=>barriers().contact(car),rails:()=>barriers().rails})
 }

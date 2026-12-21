@@ -111,7 +111,7 @@ export class CityProps{
     const w=(width*c+length*s)/2,d=(length*c+width*s)/2
     let best=null
     this.query(x-w,z-d,x+w,z+d,box=>{
-      if(car.bottomY>box.height)return
+      if(car.bottomY>box.height||car.bottomY+car.spec.height<box.baseY)return
       const hit=contactOverlap(car,box)
       if(hit&&(!best||hit.depth>best.depth)){
         hit.object=box
@@ -222,7 +222,7 @@ export class CityProps{
     for(const obj of this.moving){
       if(!advanceFixture(obj,dt,this.debris))continue
       this.moving.delete(obj)
-      if(obj.fallen)this.settle(obj)
+      if(obj.fallen&&obj.kind!=='pylon')this.settle(obj)
     }
   }
   reset(){

@@ -13,7 +13,7 @@ const clusters={
   sti:       [[.568,.649,2.049],[.643,.879,-2.06]],
   raptor:    [[.780,1.085,2.326],[.896,1.05,-2.85]],
   f1:        [[.480,.225,2.326],[.609,.780,-2.65]],
-  batmobile: [[.724,.632,2.127],[.875,1.01,-2.40]]
+  batmobile: [[.562,.602,2.150],[.777,.602,2.087],[.875,1.01,-2.40]]
 }
 
 export const headlampPosition=spec=>clusters[spec.id][0]
@@ -40,7 +40,7 @@ export function lampGlow(spec,traffic){
   }
   const material=new T.ShaderMaterial({
     transparent:true,depthWrite:false,blending:T.AdditiveBlending,
-    uniforms,defines:traffic?{TRAFFIC:1}:{},
+    uniforms,defines:traffic?{TRAFFIC:1}:spec.id==='batmobile'?{BAR_LIGHTS:1}:{},
     vertexShader:`
       #ifdef TRAFFIC
         attribute mat4 trafficPose;
@@ -91,6 +91,13 @@ export function lampGlow(spec,traffic){
         float r=length(p);
         float halo=.36*exp(-3.4*r)+1.48*exp(-143.*r*r);
         float streak=.18*exp(-abs(p.y)*50.-r*3.8);
+        #ifdef BAR_LIGHTS
+          // Only a soft spill. The four actual lenses provide the cores.
+          if(tint.b>.5){
+            halo=.21*exp(-dot(p*vec2(3.,5.),p*vec2(3.,5.)));
+            streak=0.;
+          }
+        #endif
         gl_FragColor=vec4(tint,strength*(halo+streak)*(1.-smoothstep(.72,1.,r)));
         #include <colorspace_fragment>
       }`

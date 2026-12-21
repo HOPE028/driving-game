@@ -18,11 +18,22 @@ export function signals(b,layout=city){
     onBeforeCompile(shader){
       shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
         vec2 led=fract(vMapUv)*2.-1.;
-        float r=dot(led,led);
+        float r=length(led);
+        float footprint=max(fwidth(led.x),fwidth(led.y));
+        float blur=clamp(footprint,.015,.15);
+        vec2 dotPos=fract(led*8.)-.5;
+        float diode=1.-smoothstep(.24,.41,length(dotPos));
+        float grid=mix(.42+1.23*diode,1.,smoothstep(.023,.108,footprint));
         if(r>1.)discard;
         vec2 address=(floor(vMapUv)+.5)/vec2(textureSize(map,0));
-        vec3 lamp=vMapUv.x<0.?vec3(.018):texture2D(map,address).rgb;
-        diffuseColor.rgb=lamp*(1.55-.84*r)+vec3(.028)*smoothstep(.7,.93,r);
+        vec3 lamp=vMapUv.x<0.?vec3(.014):texture2D(map,address).rgb;
+        float hot=smoothstep(.1,.6,max(max(lamp.r,lamp.g),lamp.b));
+        float rim=1.-smoothstep(.89-blur,.89+blur,r);
+        vec3 lens=lamp*grid*(1.78-.84*r*r);
+        lens+=vec3(.047)*pow(max(0.,led.y),2.)*(1.-hot);
+        lens+=.48*hot*lamp*exp(-4.7*r*r);
+        vec3 bezel=vec3(.02,.026,.037)*(.95+.6*led.y)+.08*lamp;
+        diffuseColor.rgb=mix(bezel,lens,rim);
       `)
     }
   })

@@ -9,6 +9,7 @@ import {TimeTrial,stepSize} from '../session.js'
 import {CityTour} from '../city-tour.js'
 import {city} from '../city-layout.js'
 import {gotham} from '../gotham-layout.js'
+import {roadSample} from '../gotham-expressway.js'
 import {coastLoop,valleyLoop} from '../city-routes.js'
 
 const clamp=(n,lo,hi)=>Math.max(lo,Math.min(n,hi))
@@ -30,9 +31,9 @@ function drive(route,id,rain,layout=city){
     const angle=turn.yaw-point.yaw
     const bend=Math.abs(Math.atan2(Math.sin(angle),Math.cos(angle)))
     const target=Math.min(point.speed,turn.speed+1,Math.sqrt(6*reach*1.7/Math.max(.015,bend)))
-    const speed=clamp(car.speed,2,30)
+    const speed=Math.max(2,car.speed)
     trial.step({
-      steer:clamp((3.6+speed*.07)*Math.sin(diff)-.057*car.yawRate,-1,1),
+      steer:clamp((3.6+Math.min(30,speed)*.07)*Math.sin(diff)-.057*car.yawRate,-1,1),
       throttle:clamp(.12+(target-speed)*.43,0,1),
       brake:clamp((speed-target-.26)*.19,0,1)
     })
@@ -47,7 +48,7 @@ function drive(route,id,rain,layout=city){
   assert.equal(car.damage,0)
   assert.equal(contact,0)
   assert.ok(worst<2)
-  if(layout===gotham){
+  if(layout===gotham&&!route.bay){
     assert.ok(highest>26)
     assert.ok(covered>6)
   }
@@ -71,6 +72,36 @@ for(const direction of [1,-1]){
       const p=sample(direction===1?s:length-s)
       return {x:p.x+direction*2*p.nx,z:p.z+direction*2*p.nz,
         yaw:Math.atan2(-direction*p.nz,direction*p.nx),speed:30}
+    }},'batmobile',true,gotham)
+  })
+}
+
+for(const direction of [1,-1]){
+  test('Batmobile drives the whole harbor road '+(direction>0?'eastbound':'westbound')+' in rain',()=>{
+    const {length,sample}=gotham.bay.artery
+    drive({bay:true,length,sample(s){
+      const p=sample(direction===1?s:length-s)
+      return {x:p.x+direction*6*p.nx,z:p.z+direction*6*p.nz,
+        yaw:Math.atan2(-direction*p.nz,direction*p.nx),speed:37}
+    }},'batmobile',true,gotham)
+  })
+}
+
+// Include both merging lanes. A clear centreline alone would miss
+// barriers or steps across a fork, especially on a bank or a flyover.
+for(const d of gotham.bay.ramps){
+  test('Batmobile clears '+d.name+' connector '+(d.from.number??'return')+' in rain',()=>{
+    const path=[...d.from.path.slice(0,-1),...d.line,...d.to.path.slice(1)]
+    let length=0
+    const line=path.map(({x,z,y},i)=>{
+      const a=path[Math.max(0,i-1)],b=path[Math.min(i+1,path.length-1)]
+      const ds=Math.hypot(b.x-a.x,b.z-a.z)
+      length+=Math.hypot(x-a.x,z-a.z)
+      return {x,y,z,s:length,nx:(a.z-b.z)/ds,nz:(b.x-a.x)/ds}
+    })
+    drive({bay:true,length,sample(s){
+      const p=roadSample(line,s)
+      return {x:p.x,z:p.z,yaw:Math.atan2(-p.nz,p.nx),speed:18}
     }},'batmobile',true,gotham)
   })
 }

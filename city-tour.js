@@ -43,9 +43,14 @@ export class CityTour {
       const {vx,vz}=car
       const result=collide(car,null,hit,this.props)
       if(car!==trial.car)noteImpact(car,result,this.traffic.time)
-      if(car!==trial.car||result.closing<.2)continue
+      if(car!==trial.car)continue
       const s=Math.sin(car.yaw),c=Math.cos(car.yaw)
       const dx=result.x-car.x,dz=result.z-car.z
+      if(hit.object?.kind==='pylon'){
+        if(result.breaks)trial.onContact?.(dx*c-dz*s,dx*s+dz*c,Math.hypot(vx,vz),'pylon',0)
+        continue
+      }
+      if(result.closing<.2)continue
       const speed=Math.hypot(vx-car.vx,vz-car.vz)
       const material=hit.object?.kind==='tree'?'padding':result.breaks?'rail':'concrete'
       trial.impact(dx*c-dz*s,dx*s+dz*c,speed,material,result.slide,{
@@ -60,7 +65,7 @@ export class CityTour {
       coast(other,dt,car.wetness)
       traffic.recycle(other,car)
     }
-    syncGround(car,track.locate(car.x,car.z))
+    syncGround(car,track.locate(car.x,car.z,trial.road.index))
     for(const other of traffic.cars){
       const hit=vehicleHit(car,other)
       if(!hit)continue
@@ -87,6 +92,6 @@ export class CityTour {
       settle(a,track.locate(a.x,a.z),dt)
     }
     this.obstacles(car,trial)
-    settle(car,track.locate(car.x,car.z),dt)
+    settle(car,track.locate(car.x,car.z,trial.road.index),dt)
   }
 }

@@ -1,4 +1,5 @@
 import {city} from './city-layout.js'
+import {baseMap} from './gotham-chart.js'
 import {districtsFor,districtFor,layoutForDistrict,trafficChoices,citySetup,boundsFor,scenicPath,streetPath} from './city-starts.js'
 
 const el=id=>document.getElementById(id)
@@ -48,6 +49,7 @@ export function setupCityMenu(start){
     for(const pin of markers)pin.remove()
     for(const choice of buttons)choice.setAttribute('aria-pressed',choice.dataset.city===layout.id)
     atlas.dataset.city=layout.id
+    if(layout.bay)baseMap(el('gothamLand'),layout)
     chart.setAttribute('viewBox',boundsFor(layout).join(' '))
     el('atlasGrid').setAttribute('d',streetPath(layout))
     el('atlasRoads').setAttribute('d',scenicPath(layout.routes))
@@ -78,7 +80,7 @@ export function setupCityMenu(start){
     if(locked!==el('cityTime').disabled)time.value=locked?true:hikariTime
     el('cityTime').disabled=locked
     el('cityTime').querySelector('legend').textContent=locked?'Night drive':'Time of day'
-    help.textContent=locked?'Max Max Max + adds traffic reflections in rain. Max includes passing trains and illuminated signs.':dayHelp
+    help.textContent=locked?'Max Max Max + reflects traffic on wet roads. Orange shorelines mark open water. Entering it ends the drive.':dayHelp
     origin.value=district.id
     for(const pin of markers)pin.setAttribute('aria-pressed',pin.dataset.district===district.id)
     el('cityDescription').textContent=district.description
@@ -90,6 +92,11 @@ export function setupCityMenu(start){
       const row=id==='civic'?layout.highway.b.j:layout.highway.a.j
       lines=[layout.nodes.filter(n=>n.j===row)]
     }
+    else if(id==='east-tunnel')lines=[layout.highway.line.filter(p=>p.s>4050)]
+    else if(id==='narrows')lines=[layout.highway.line.filter(p=>p.s<2870)]
+    else if(id==='aparo')lines=[layout.bay.artery.line.filter(p=>p.s<2185)]
+    else if(id==='dixon')lines=[layout.bay.artery.line.filter(p=>p.s>1860&&p.s<3650)]
+    else lines=layout.routes.filter(route=>route.name===district.name)
     active.setAttribute('d',district.id==='central'?'M0 -697V628':scenicPath(lines))
   }
   function switchCity(button){

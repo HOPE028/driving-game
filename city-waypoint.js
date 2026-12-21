@@ -112,7 +112,7 @@ export function waypoints(layout=city){
     for(let i=1;i<route.points.length;i++)path.lineTo(route.points[i].x,route.points[i].z)
     if(!byId('cityOverview').hidden)trail.setAttribute('d',scenicPath([route.points]))
     const step=route.cue
-    label(icon,symbols[step.action]??'↻')
+    label(icon,layout.bay&&step.action.startsWith('Exit ')?'↗':symbols[step.action]??'↻')
     label(action,step.action+' · '+distance(step.metres))
     label(street,step.street)
     label(remaining,distance(route.length))

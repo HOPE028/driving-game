@@ -56,6 +56,10 @@
 .cityMapHeading strong{font-size:17px;font-style:italic}
 .cityMapHeading span{font-size:11px;font-weight:650;letter-spacing:.12em;text-transform:uppercase;color:#aabcce}
 #cityMapClose{width:42px;height:42px;margin-left:auto;border-radius:8px;outline-offset:-3px}
+#cityChart:not([data-city=gotham]) #cityCoast{display:none}
+#cityChart[data-city=gotham]{background:radial-gradient(ellipse at 42% 43%,#173448,#091d30)}
+#cityChart[data-city=gotham] #cityLabels{font-size:87px;font-weight:650}
+#cityOverview:has([data-city=gotham]){width:min(94vw,calc(119dvh - 148px),860px);overflow:hidden}
 #cityChart{display:block;width:100%;height:auto;cursor:crosshair;touch-action:manipulation}
 #cityLabels{font-size:76px;font-weight:650}
 #cityLabels text{cursor:pointer}
@@ -196,7 +200,29 @@
 #cityChoice span{font-size:.65em;opacity:.76}
 #cityChoice svg{width:1em;height:1em}
 #cityAtlas[data-city=gotham] #hikariLand,#cityAtlas[data-city=city] #gothamLand{display:none}
-#cityAtlas[data-city=gotham] #atlasNorth{transform:translateX(400px)}
+#cityAtlas[data-city=gotham] #atlasNorth{transform:translate(906px,-104px)}
+#cityAtlas[data-city=gotham]{
+  background:radial-gradient(ellipse at 53% 53%,#143b48,#0d2233 79%);
+  aspect-ratio:4980/4027
+}
+#cityPanel:has([data-city=gotham][aria-pressed=true]) .cityPlan{background:#0d2233}
+#cityPanel:has([data-city=gotham][aria-pressed=true]) .cityPlan header{background:linear-gradient(#182b3a,#0d2233)}
+#cityAtlas[data-city=gotham] #atlasRoads{stroke:#9ad0db;stroke-width:19}
+#cityAtlas[data-city=gotham] #atlasGrid{stroke:#8ca8bc}
+.cityKey{display:none}
+#cityAtlas[data-city=gotham]+.cityKey{
+  display:flex;align-items:center;justify-content:center;gap:24px;padding:8px 10px 19px;
+  color:#c2d4e2;font-size:12px;font-weight:550
+}
+.cityKey span{display:inline-flex;align-items:center;gap:6px}
+.cityKey span::before{content:"";display:inline-block;width:17px;height:3px;border-radius:2px;background:#ffcf82}
+.cityKey span:nth-child(2)::before{height:0;border-bottom:2px dashed #ffad54;background:none}
+.cityKey span:last-child::before{width:4px;height:12px;background:#ff786a}
+#cityTime:disabled input:checked+span{background:#303c52;color:#ffe0a8}
+#cityTime:disabled label{cursor:default}
+@media(max-width:850px),(max-height:669px){
+  #cityAtlas[data-city=gotham]+.cityKey{display:none}
+}
 #cityAtlas[data-city=gotham] #atlasActive{stroke:#ffcc81;filter:drop-shadow(0 0 18px #ffb851)}
 #cityTime:disabled input:not(:checked)+span{opacity:.42}
 @media(max-width:770px),(max-height:525px){
@@ -223,6 +249,17 @@
   font-size:clamp(11px,2.15cqw,13px);border-radius:3px;padding:2px 5px;background:#091726e8
 }
 #cityAtlas [aria-pressed=true] span{background:#7df4fe;color:#041324}
+#cityAtlas[data-city=gotham] button{border-color:#90c9de;background:#102336}
+#cityAtlas[data-city=gotham] button:is(:hover,[aria-pressed=true]){
+  color:#170f06;background:#ffce86;border-color:#fff9eb;
+  box-shadow:0 0 0 5px #ffca7040,0 4px 14px #061423
+}
+#cityAtlas[data-city=gotham] [aria-pressed=true] span{background:#ffce86;color:#100d08}
+#cityAtlas :is([data-district=park-south],[data-district=east-tunnel]) span{bottom:calc(100% + 5px);top:auto}
+#cityAtlas [data-district=broadway] span{top:20%;right:calc(100% + 4px)}
+#cityAtlas [data-district=civic] span{left:10%}
+#cityAtlas [data-district=knot] span{left:3%}
+#cityAtlas [data-district=dixon] span{right:0}
 #cityAtlas [data-district=maple] span{right:80%}
 #cityAtlas [data-district=coast] span{left:80%}
 #cityAtlas [data-district=nishi] span{left:-8px}
@@ -258,6 +295,16 @@
 #cityVisualsHelp{font-size:12px;line-height:1.4;margin:7px 0 0;color:#afc8d9}
 #cityCar{display:block;text-align:center;margin:20px 0 10px;font-size:15px}
 #cityStart{width:100%;min-width:0;height:52px;font-size:17px}
+@media(min-height:526px) and (max-height:680px) and (orientation:landscape){
+  #cityAtlas{max-width:calc(112dvh - 118px)}
+  .cityPlan header{padding:12px 18px 4px}
+  .citySetup{padding:24px 20px 15px}
+  .citySetup fieldset{margin-top:9px}
+  .citySetup fieldset span{padding:10px 4px}
+  #cityCar{margin:11px 0 6px}
+  #cityOrigin{min-height:40px}
+  #cityDescription{font-size:13px}
+}
 @media(max-width:770px) and (orientation:portrait){
   #menu:has(#cityPanel:not([hidden])){width:min(96vw,510px)}
   #cityPanel{display:block}
@@ -304,3 +351,10 @@
   .citySetup fieldset span{padding:8px 3px}
   #cityCar{margin:6px 0 3px}
 }
+
+#menu:has(#waterPanel:not([hidden])) #dismiss{display:none}
+#waterPanel .small{color:#8be4f4}
+#waterPanel h2{margin:6px 0 8px}
+#waterPanel p{color:var(--muted);line-height:1.5;margin-bottom:22px}
+#waterPanel button{width:100%;display:flex;align-items:center;justify-content:space-between;padding:13px 16px;min-height:48px;border-top:1px solid #ffffff24}
+#waterPanel .primary{margin-bottom:10px}
