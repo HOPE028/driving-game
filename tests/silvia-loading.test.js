@@ -2,8 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {readFileSync} from 'node:fs'
+import {parseBuffers} from './model-buffers.js'
 import {CARS} from '../cars.js'
-import {downloadSilviaCabin,cabinNodes,retrimmed} from '../silvia-loading.js'
+import {downloadSilviaCabin,cabinNodes,retrimmed,selectCabin} from '../silvia-loading.js'
 
 const url=CARS.find(c=>c.id==='s13').cabin
 const file=readFileSync(new URL('../'+url,import.meta.url))
@@ -39,28 +40,59 @@ test('range requests preserve the original cabin geometry, textures and metadata
     return new Response(data,{status:206,headers:{'Content-Range':`bytes ${a}-${b}/${file.length}`}})
   })
   const progress=[]
-  const bytes=Buffer.from(await downloadSilviaCabin(url,p=>progress.push(p)))
+  const source=await downloadSilviaCabin(url,p=>progress.push(p))
   checkProgress(progress)
   assert.ok(request.mock.callCount()<=8)
   assert.ok(transferred<file.length/3)
-  assert.equal(bytes.length,file.length)
-  function check(start,length){
-    assert.ok(bytes.subarray(start,start+length).equals(file.subarray(start,start+length)),`Mismatch at ${start}`)
-  }
-  check(0,bin)
+  const size=source.ranges.reduce((sum,r)=>sum+r.bytes.byteLength,source.prefix.byteLength)
+  assert.equal(size,transferred)
+  assert.ok(file.subarray(0,bin).equals(new Uint8Array(source.prefix)))
+  const {json,view}=await parseBuffers(source)
+  assert.deepEqual(json,gltf)
+  selectCabin(json)
+  assert.deepEqual(json.scenes[0].nodes,cabinNodes)
+  const used=new Set()
+  let bytes=0
   for(const i of cabinNodes){
     for(const p of gltf.meshes[gltf.nodes[i].mesh].primitives){
-      for(const id of [p.indices,...Object.values(p.attributes)]){
-        const a=gltf.accessors[id],v=gltf.bufferViews[a.bufferView]
-        check(bin+(v.byteOffset??0)+(a.byteOffset??0),a.count*(v.byteStride??4))
-      }
+      for(const id of [p.indices,...Object.values(p.attributes)])used.add(id)
       const texture=gltf.materials[p.material].pbrMetallicRoughness.baseColorTexture
       if(texture&&!retrimmed.includes(p.material)){
         const image=gltf.images[gltf.textures[texture.index].source]
-        const v=gltf.bufferViews[image.bufferView]
-        check(bin+v.byteOffset,v.byteLength)
+        const v=gltf.bufferViews[image.bufferView],start=bin+v.byteOffset
+        assert.ok(file.subarray(start,start+v.byteLength).equals(new Uint8Array(await view(image.bufferView))))
       }
     }
+  }
+  for(const i of used){
+    const a=gltf.accessors[i],src=gltf.bufferViews[a.bufferView]
+    const b=json.accessors[i],stride={SCALAR:4,VEC2:8,VEC3:12}[a.type]
+    assert.equal(a.componentType,a.type==='SCALAR'?5125:5126)
+    assert.equal(src.byteStride??4,stride)
+    assert.deepEqual(b,{...a,bufferView:b.bufferView,byteOffset:0})
+    const start=bin+(src.byteOffset??0)+(a.byteOffset??0)
+    const data=new Uint8Array(await view(b.bufferView))
+    assert.ok(file.subarray(start,start+stride*a.count).equals(data))
+    bytes+=data.length
+  }
+  assert.equal(used.size,128)
+  assert.ok(bytes<3200000)
+  assert.throws(()=>view(0),/Incomplete vehicle/)
+})
+
+test('a changed or incomplete cabin section never reports completion',async t=>{
+  let issue
+  t.mock.method(globalThis,'fetch',async (path,{headers})=>{
+    const [,a,b]=/^bytes=(\d+)-(\d+)$/.exec(headers.Range)
+    const extra=+a?issue==='short'?-1:issue==='long'?1:0:0
+    return new Response(file.subarray(+a,+b+1+extra),{status:206,headers:{
+      'Content-Range':`bytes ${a}-${b}/${file.length}`,ETag:+a&&issue==='changed'?'other':'original'
+    }})
+  })
+  for(issue of ['changed','short','long']){
+    const progress=[]
+    await assert.rejects(downloadSilviaCabin(url,p=>progress.push(p)),/180SX/)
+    assert.ok(!progress.includes(100))
   }
 })
 

@@ -111,7 +111,7 @@ async function readGeometry(url,{size,indexEnd,start,end},progress){
     const vertices=await part(second,start,end)
     if(first.headers.get('ETag')!==second.headers.get('ETag'))throw new Error('Vehicle changed during download')
     report(100)
-    return {prefix,start,vertices}
+    return {prefix,ranges:[{start,bytes:vertices}]}
   }catch{
     // Retry normally if a server cannot return consistent ranges or the
     // export changes. The full loader still validates the complete file.
@@ -149,9 +149,9 @@ export async function parseModel(loader,data,path){
     const view=json.bufferViews[i]
     if(view.buffer!==0)return null
     const offset=base+(view.byteOffset??0)
-    const second=data.vertices&&offset>=data.start
-    const bytes=second?data.vertices:prefix
-    const from=second?offset-data.start:offset
+    const part=data.ranges?.find(r=>offset>=r.start&&offset<r.start+r.bytes.byteLength)
+    const bytes=part?.bytes??prefix
+    const from=offset-(part?.start??0)
     if(from+view.byteLength>bytes.byteLength)throw new Error('Incomplete vehicle buffer view '+i)
     return Promise.resolve(bytes.slice(from,from+view.byteLength))
   }})

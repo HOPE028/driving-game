@@ -130,6 +130,12 @@ Both versions shared the transfer between opponents. The new loader reads the he
 
 Three 1920 × 1080 views per model and role matched byte for byte. [Loader tests](tests/model-loading.test.js) compare every original buffer view, simulate partial responses and exercise retries. [Rig tests](tests/damage-fleet.mjs) compare the wheel and body transforms, geometry and material names on assembled cars. The [Worker test](tests/online-worker.mjs) checks each partial response and the full Raptor against the source file.
 
+### Silvia cockpit memory
+
+The supplied 180SX groups the body and cabin data in large buffers. On a server with range support, the loader now keeps the eight original sections separately. This needs 6,334,770 bytes of temporary storage for the cabin file instead of 24,279,308. The download itself is unchanged. A server that ignores the first range request can still send the whole file.
+
+I loaded the Silvia five times in Chrome with the original loader, the new loader, a full response, the new loader again and the original loader again. I compared the geometry of all 32 cabin parts and eight views from the driver's seat at 1920 × 1080. All bytes and pixels matched. The backing buffers kept by those parts fell from 14,651,044 to 3,814,480 bytes. The temporary and retained figures measure different stages of loading. The [cabin tests](tests/silvia-loading.test.js) check every selected attribute and index against the credited source.
+
 ### Loading opponents' interiors
 
 The GT-R and the four cars using the fleet loader used to decode cockpit meshes that the exterior multiplayer camera always hides. Opponents now skip those meshes while loading. Seats and trim visible through glass, the glass itself, the wheels and the surfaces used by the ghost remain. The player's own car still loads the original cockpit. The GLBs and network transfer sizes are unchanged.

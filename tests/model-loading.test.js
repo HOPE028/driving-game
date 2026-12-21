@@ -2,7 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {CARS} from '../cars.js'
-import {downloadModel,downloadVehicle,parseModel} from '../model-loading.js'
+import {parseBuffers} from './model-buffers.js'
+import {downloadModel,downloadVehicle} from '../model-loading.js'
 
 function response(chunks, headers) {
   return new Response(new ReadableStream({
@@ -87,7 +88,8 @@ for(const [id,transferred] of [['raptor',9838268],['f1',5406240]]){
     const [first,second]=await Promise.all([downloadVehicle(spec,n=>a.push(n)),downloadVehicle(spec,n=>b.push(n))])
     assert.equal(first,second)
     assert.equal(request.mock.callCount(),2)
-    assert.equal(first.prefix.byteLength+first.vertices.byteLength,transferred)
+    assert.equal(first.ranges.length,1)
+    assert.equal(first.prefix.byteLength+first.ranges[0].bytes.byteLength,transferred)
     assert.deepEqual(a,b)
     assert.deepEqual(a,[...new Set(a)].sort((x,y)=>x-y))
     assert.equal(a.at(-1),100)
@@ -112,21 +114,6 @@ for(const [id,transferred] of [['raptor',9838268],['f1',5406240]]){
     await downloadVehicle(spec)
     assert.equal(request.mock.callCount(),4,'Completed transfers are released')
   })
-}
-
-async function parseBuffers(source){
-  let plugin
-  const loader={
-    register(fn){plugin=fn},
-    async parseAsync(text){
-      const json=JSON.parse(text)
-      return {json,view:plugin({json}).loadBufferView}
-    },
-    unregister(fn){assert.equal(fn,plugin);plugin=null}
-  }
-  const data=await parseModel(loader,source,'')
-  assert.equal(plugin,null)
-  return data
 }
 
 test('complete garage and cockpit downloads expose the same bytes in every original view',async()=>{

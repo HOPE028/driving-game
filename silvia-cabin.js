@@ -4,15 +4,7 @@ import * as T from 'three'
 import {parseModel} from './model-loading.js'
 import {GLTFLoader} from './vendor/loaders/GLTFLoader.js'
 import {silviaCluster,slipMeter} from './silvia-cluster.js'
-import {cabinNodes,retrimmed} from './silvia-loading.js'
-
-function selectCabin(parser){
-  return {name:'SilviaCabin',beforeRoot(){
-    const {scenes,materials}=parser.json
-    scenes[0].nodes=cabinNodes
-    for(const i of retrimmed)delete materials[i].pbrMetallicRoughness.baseColorTexture
-  }}
-}
+import {selectCabin} from './silvia-loading.js'
 
 // Project a new suede finish and alignment band around the imported rim.
 // The spokes, boss, fasteners and grip retain their original geometry.
@@ -128,7 +120,9 @@ function shade(mesh){
 }
 
 export async function silviaCabin(data,spec,mirrorMap,bitmaps){
-  const loader=new GLTFLoader().register(selectCabin)
+  const loader=new GLTFLoader().register(({json})=>({
+    name:'SilviaCabin',beforeRoot(){selectCabin(json)}
+  }))
   const {scene,parser}=await parseModel(loader,data,'')
   const dash=new T.Group(),wheel=new T.Group()
   dash.name='Silvia_Cabin'
