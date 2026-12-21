@@ -80,6 +80,11 @@ test('infill respects tile edges, buildings, road clearance, parks and reserved 
   const {network}=county
   function build(x,z,size){
     const vicinity=[],lots=parcels(network,x,z,size,vicinity)
+    // The wider court grid can reach the origin from either side
+    // (Math.ceil rounds a small negative value to -0).
+    const building=lot=>({...lot,x:lot.x+0,z:lot.z+0})
+    assert.deepEqual(parcels(network,x,z,size).map(building),lots.map(building),
+      'Distant and detailed blocks must agree on every building and storefront')
     return {lots,sites:courts(network,x,z,size,vicinity)}
   }
   const kinds=new Map()

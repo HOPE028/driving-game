@@ -88,8 +88,25 @@ export function design(lot,district){
   const crown=floors>5&&(tower||shape>1)
   const neon=!inner&&district==='central'&&/^(Times Square|Theatre Row|Design Way)$/.test(lot.street)
   const billboard=!inner&&district==='central'&&(neon||(seed>>>4)%5===0)&&w>15
-  Object.assign(lot,{district,family,style,variant,shape,roof,use,kind,tone,columns,floors,height,
-    crown,neon,billboard,docks:type===8,baseHeight:crown?height*[.84,.75,.64,.79,.7][shape]:height})
+  // Keep the same property order for the many neighbouring facades.
+  // Direct writes avoid a temporary object for each address.
+  lot.district=district
+  lot.family=family
+  lot.style=style
+  lot.variant=variant
+  lot.shape=shape
+  lot.roof=roof
+  lot.use=use
+  lot.kind=kind
+  lot.tone=tone
+  lot.columns=columns
+  lot.floors=floors
+  lot.height=height
+  lot.crown=crown
+  lot.neon=neon
+  lot.billboard=billboard
+  lot.docks=type===8
+  lot.baseHeight=crown?height*[.84,.75,.64,.79,.7][shape]:height
   return lot
 }
 

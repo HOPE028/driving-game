@@ -3,16 +3,18 @@ import {project,offset} from './gotham-network.js'
 
 import {hash,neighborhood,design,businessAt} from './gotham-design.js'
 
-function vacantLot(lot,near){
+function vacantLot(network,lot,near){
   const {x,z,width,depth,rx,rz}=lot
-  if(!landAt(x,z)||parkAt(x,z)||beachAt(x,z)||reserved(x,z,Math.hypot(width,depth)/2))return false
+  const half=Math.hypot(width,depth)/2
+  if(!landAt(x,z)||parkAt(x,z)||beachAt(x,z)||reserved(x,z,half))return false
   for(const u of [-width/2,width/2])for(const d of [-depth/2,depth/2]){
     const X=x+u*rx+d*rz,Z=z+u*rz-d*rx
     if(!landAt(X,Z)||parkAt(X,Z)||beachAt(X,Z))return false
   }
   // Inflate the actual rotated footprint by each road width and the
   // sidewalk. Check both ends of the projection on a bend.
-  const radius=Math.hypot(width,depth)/2+19
+  const radius=half+19
+  near??=network.segments.around(x,z,half+18)
   for(const seg of near){
     const {road,a,b,dx,dz}=seg
     if(Math.abs(x-seg.mid.x)>radius+seg.ds/2||Math.abs(z-seg.mid.z)>radius+seg.ds/2)continue
@@ -36,31 +38,30 @@ export function overlaps(a,b){
 
 // Break a block into asymmetric bays. The same boundaries are used
 // whether the query covers one tile or several neighbouring tiles.
-function address(network,road,s,sign,k,spacing,x,z,range,district,token){
-  const p=road.sample(s),seed=hash(token,sign*(k+1))
+const maxDepth=37,shopSize=10
+function address(road,s,sign,k,spacing,district,token){
+  const seed=hash(token,sign*(k+1))
+  if((district==='estate'||district==='suburb')&&seed%4!==0)return
+  const p=road.sample(s)
   const width=Math.min(spacing,74)-.44-(seed%9)*.093
-  const depth=Math.min(37,11+width*.34+(seed>>>8)%8)
+  const depth=Math.min(maxDepth,11+width*.34+(seed>>>8)%8)
   const setback=road.service?1.65:district==='estate'?8.6:5.3
   const q=offset(p,sign*(road.width+setback+depth/2))
-  if(Math.abs(q.x-x)>range||Math.abs(q.z-z)>range)return
-  const lot={x:q.x,z:q.z,rx:-p.nz*sign,rz:p.nx*sign,width,depth,seed,street:road.name,
-    address:token+':'+sign+':'+k,service:!!road.service}
-  if((district==='estate'||district==='suburb')&&seed%4!==0)return
-  const near=network.segments.around(q.x,q.z,Math.hypot(width,depth)/2+18)
-  if(!vacantLot(lot,near))return
-  design(lot,district)
-  if(road.service){lot.use='yard';lot.billboard=false}
-  if(lot.use==='store'||lot.use==='cafe'){
-    const X=q.x-lot.rz*depth/2,Z=q.z+lot.rx*depth/2
-    lot.brand=businessAt(X,Z)
-    lot.shopCell=Math.floor(X/10)+65536*Math.floor(Z/10)
-  }
-  return lot
+  return {x:q.x,z:q.z,rx:-p.nz*sign,rz:p.nx*sign,width,depth,seed,street:road.name,
+    address:token+':'+sign+':'+k,service:!!road.service,district}
 }
 
-function row(network,candidates,road,i,step,sign,x,z,range){
-  const start=i*step,mid=road.sample(start+step*.5)
-  const district=road.service?road.zone:neighborhood(mid.x,mid.z,road.name)
+function decorate(lot){
+  design(lot,lot.district)
+  if(lot.service){lot.use='yard';lot.billboard=false}
+  if(lot.use==='store'||lot.use==='cafe'){
+    const X=lot.x-lot.rz*lot.depth/2,Z=lot.z+lot.rx*lot.depth/2
+    lot.brand=businessAt(X,Z)
+    lot.shopCell=Math.floor(X/shopSize)+65536*Math.floor(Z/shopSize)
+  }
+}
+
+function row(candidates,road,i,step,sign,district,x,z,range){
   const n=hash(road.id+17,sign*(i+1))%10
   const broad=district==='industrial'||district==='harbor'||district==='central'||district==='civic'
   const fine=district==='village'||district==='night'||district==='garden'
@@ -68,8 +69,8 @@ function row(network,candidates,road,i,step,sign,x,z,range){
   let u=0
   for(let j=0;j<parts;j++){
     const stop=j+1===parts?step:step*(j+.82+(hash(i+road.id,j)%36)/100)/parts
-    const lot=address(network,road,start+(u+stop)*.5,sign,i*8+j,stop-u,x,z,range,district,road.id+1)
-    if(lot)candidates.push(lot)
+    const lot=address(road,i*step+(u+stop)*.5,sign,i*8+j,stop-u,district,road.id+1)
+    if(lot&&Math.abs(lot.x-x)<=range&&Math.abs(lot.z-z)<=range)candidates.push(lot)
     u=stop
   }
 }
@@ -86,11 +87,26 @@ export function parcels(network,x,z,size,vicinity){
       const key=road.id*65536+i
       if(seen.has(key))continue
       seen.add(key)
-      for(const dir of [-1,1]){
-        if(road.quay&&dir>0)continue
-        row(network,candidates,road,i,step,dir,x,z,range)
-      }
+      const mid=road.sample(i*step+step*.5)
+      // Include half a row, the road half-width, the largest setback
+      // (8.6 m) and half the largest building depth (18.5 m).
+      const reach=range+step*.5+road.width+9+maxDepth/2
+      if(Math.abs(mid.x-x)>reach||Math.abs(mid.z-z)>reach)continue
+      const district=road.service?road.zone:neighborhood(mid.x,mid.z,road.name)
+      row(candidates,road,i,step,-1,district,x,z,range)
+      if(!road.quay)row(candidates,road,i,step,1,district,x,z,range)
     }
+  }
+  // Distant blocks need just the lots that can affect this tile.
+  // Cache each footprint check in case several addresses overlap it.
+  const checked=new Array(candidates.length)
+  function viable(i){
+    if(checked[i]!==undefined)return checked[i]
+    const lot=candidates[i]
+    const valid=vacantLot(network,lot)
+    if(valid)decorate(lot)
+    checked[i]=valid
+    return valid
   }
   const result=[]
   // Secondary lots face the nearest avenue across a service court.
@@ -109,7 +125,7 @@ export function parcels(network,x,z,size,vicinity){
         const t=project(a,b,X,Z),q=(X-a.x-t*dx)**2+(Z-a.z-t*dz)**2
         if(q<d){street=road.name;lot.rx=dx/ds;lot.rz=dz/ds;d=q}
       }
-      if(d<38**2||!vacantLot(lot,near)||candidates.some(other=>overlaps(lot,other)))continue
+      if(d<38**2||!vacantLot(network,lot,near)||candidates.some((other,i)=>overlaps(lot,other)&&viable(i)))continue
       lot.address='court:'+i+':'+j
       lot.inner=true
       vicinity?.push(lot)
@@ -120,11 +136,18 @@ export function parcels(network,x,z,size,vicinity){
   }
   // Include even the rejected frontages in the safety margin. Otherwise
   // a higher priority lot in an adjacent tile can change a courtyard.
-  if(vicinity)for(const lot of candidates)vicinity.push(lot)
-  for(const lot of candidates){
+  if(vicinity)for(let i=0;i<candidates.length;i++){
+    if(viable(i))vicinity.push(candidates[i])
+  }
+  for(let i=0;i<candidates.length;i++){
+    const lot=candidates[i]
     if(lot.x<x-size/2||lot.x>=x+size/2||lot.z<z-size/2||lot.z>=z+size/2)continue
-    if(candidates.some(other=>other.seed>lot.seed&&overlaps(lot,other)))continue
-    if(lot.brand!=null&&candidates.some(other=>other.shopCell===lot.shopCell&&other.seed>lot.seed)){
+    if(!viable(i)||candidates.some((other,j)=>other.seed>lot.seed&&overlaps(lot,other)&&viable(j)))continue
+    // Two storefronts sharing a 10 m cell can be at most two half
+    // depths (18.5 m each) plus one cell apart on either axis.
+    if(lot.brand!=null&&candidates.some((other,j)=>other.seed>lot.seed&&
+      Math.abs(lot.x-other.x)<=maxDepth+shopSize&&Math.abs(lot.z-other.z)<=maxDepth+shopSize&&
+      viable(j)&&other.shopCell===lot.shopCell)){
       delete lot.brand
       lot.use='porch'
     }

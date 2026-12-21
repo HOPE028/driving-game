@@ -28,6 +28,12 @@ I compared three wet Monaco cockpit views in installed Chrome on Apple silicon. 
 
 For a fixed-size comparison I used 2880 × 1620, three locations and eight alternating pairs of 16 draws per location. Dry Tsukuba chase views took 11.33 ms on `fca9a1f` and 11.38 ms on `61475c9`. In the latter build, going from Max to Max + took Hikari’s dry daytime chase views from 5.31 to 5.42 ms and the original Gotham’s wet cockpit views from 9.62 to 9.63 ms with Normal traffic. These measurements isolate drawing at stationary viewpoints. Use a timed drive to capture moving traffic, newly streamed blocks, network activity and stutters.
 
+### Gotham County block generation
+
+I compared building and courtyard placement with `2fc4451` at 2,778 street tiles plus 500 offset positions. The two versions returned the same ordered data for 47,771 lots, including 11,718 storefronts, and 28,170 courtyards. All 165,063 entries used to protect adjacent footprints matched. The lighter skyline pass and the detailed pass retained the same visible addresses.
+
+I also ran the Max + block loader without GPU drawing in installed Chrome. Each pass covered the Theatre District, Bowery, Trigate and Civic Centre in 3 m steps, with 1,482 block requests. I averaged two runs of each version in opposite order. Building placement took 584 ms before and 464 ms after across the four routes. Courtyard placement took 88 ms and 71 ms. For moving updates that requested buildings, p95 stayed at 2.3 ms. In the Civic Centre, retained JS heap after collection fell from 55.4 to 53.8 MiB. The improvement reduces CPU work during streaming. These timings exclude rendering and traffic.
+
 ## Max maps and multiplayer
 
 I tested the Max maps and camera-specific roadside trees from `7ecb211` with the additional woodland, lighting and vehicle changes. I used installed Chrome 159, ANGLE Metal on an Apple M3 and a 1920 × 1080 viewport. With Max maps, maximum graphics and Quality rivals the drawing buffer stayed at 2880 × 1620. Dynamic resolution was off.
