@@ -120,6 +120,22 @@ The longer Gotham route turns onto Seventh Avenue before rejoining the Crosstown
 
 I repeated the loop with all ten cars using the 120 Hz driving simulation on the road layout from `36af4ce`. Across 9,941 seconds of simulated driving and 175.6 km in normal and rush traffic, no car took damage and the longest continuous stop was 17 seconds. The F1 alone covered 33.25 km in 30 minutes 50 seconds. With the updated fleet from `2b1a5df`, the F1, GT-R and Batmobile covered 84.65 km in 4,860 seconds without damage. The longest stop was 21 seconds. These are route checks, separate from the Chrome frame measurements.
 
+### Traffic simulation cost on Max
+
+I repeated the traffic test in Hikari and the original Gotham districts with a shared set of fields for street and district traffic. Gotham County uses a separate traffic loop. I used the traffic rules from `61475c9` with the same fleet, seeds and 120 Hz steps. For each scenario I rotated the order of three Chrome pages over 28 blocks, discarding the first rotation for timing. Original A and B used the same code. Times are median microseconds for one traffic step.
+
+| City | Traffic | Cars | Original A | Shared layout | Original B | Time saved |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Hikari | Normal | 982 | 448 | 234 | 442 | 47.3% |
+| Hikari | Rush hour | 1,682 | 855 | 447 | 863 | 47.8% |
+| Gotham | Normal | 403 | 181 | 94 | 181 | 48.4% |
+| Gotham | Rush hour | 702 | 342 | 174 | 336 | 48.8% |
+| Hikari | Rush hour with three displaced cars | 1,682 | 918 | 489 | 909 | 46.9% |
+
+Time saved is the median reduction relative to each block’s two-control average. The new code used less time in all 125 timed blocks. At two simulation steps per frame the Hikari rush-hour result saves about 0.82 ms of CPU time. The change does not affect the number of cars, their models or drawing distance. A separate Node heap test after garbage collection estimated an extra 0.24 MiB per Hikari rush-hour fleet and 0.02 MiB in Gotham.
+
+The sampled state agreed for 152,628 cars across the Chrome blocks and 167,334 across longer Node runs. I also checked the GT-R at 2880 × 1620 with City Max + in dry daylight and rainy night conditions in Hikari and at night in the rain in the original Gotham districts. All 70 forward and mirror images matched across 166,199,040 pixels.
+
 ### Traffic in Hikari City and Gotham
 
 Straight city lanes keep their direction. At 120 Hz the game can reuse the sine and cosine of the lane heading for every car on a straight. Turning, sideways movement during a lane change and travel on the curved expressways still use the car's current heading. [Traffic tests](tests/city-traffic.test.js) check both velocity components against that heading.

@@ -24,6 +24,25 @@ test('T and four-way junctions alternate with clearance time, corners flow freel
   }
 })
 
+test('street and district drivers share their motion fields before the first tick',()=>{
+  const traffic=new CityTraffic(fleet,true,'normal')
+  const grid=traffic.cars.find(c=>!c.lane.pack)
+  const district=traffic.cars.find(c=>c.lane.pack)
+  assert.ok(grid&&district)
+  const fields=Object.keys(grid)
+  // Keep one field order even before the district queues first assign
+  // their neighbours. A change of road should not reshape every driver.
+  const drivers=[grid,district]
+  const start=drivers.map(c=>[c.x,c.z,c.yaw,c.wheelAngle])
+  for(const car of drivers)assert.deepEqual(Object.keys(car),fields)
+  traffic.step(stepSize)
+  for(const [i,car] of drivers.entries()){
+    assert.deepEqual(Object.keys(car),fields)
+    assert.deepEqual([car.prevX,car.prevZ,car.prevYaw,car.prevWheelAngle],start[i])
+    assert.ok(Number.isFinite(car.speed)&&Number.isFinite(car.steering))
+  }
+})
+
 test('street traffic follows the displayed heading through turns and changes of grade',()=>{
   for(const layout of [city,gotham]){
     const traffic=new CityTraffic(fleet,true,'normal',layout.spawn,layout)

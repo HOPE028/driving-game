@@ -504,6 +504,21 @@ function advanceDistrict(car,player,loose,dt){
   car.s+=travel
 }
 
+// The roads share one traffic loop. Keep the commonly read values in
+// the same order when a driver moves between a grid lane and a district.
+function trafficState(spec,s,random){
+  return {
+    spec,s,cruise:9.5+random()*4.5,accel:1.8+random()*.8,speed:0,braking:false,
+    x:0,z:0,yaw:0,vx:0,vz:0,steering:0,signal:0,
+    prevX:0,prevZ:0,prevYaw:0,prevGroundY:0,prevWheelAngle:0,prevLift:0,prevRoll:0,prevPitch:0,
+    wheelAngle:0,groundRoll:0,groundPitch:0,groundY:0,lift:0,pitch:0,roll:0,bottomY:0,yawRate:0,
+    lane:null,path:null,side:0,entry:-1,merge:-1,detour:0,
+    realign:null,recovery:null,body:null,change:null,overturned:false,decided:false,crossing:false,
+    commute:undefined,ahead:undefined,direction:undefined,limit:undefined,
+    slow:undefined,pace:undefined,next:undefined,behind:undefined
+  }
+}
+
 export class CityTraffic{
   constructor(spec,coastal=false,density='normal',spawn=city.spawn,layout=city){
     const fleet=Array.isArray(spec)?spec:[spec]
@@ -541,8 +556,7 @@ export class CityTraffic{
           const p=lane.deck.sample(lane.reverse?lane.deck.length-s:s)
           if(Math.hypot(p.x-spawn.x,p.z-spawn.z)<31)continue
         }else if(!here&&Math.hypot(lane.x+s*lane.dx-spawn.x,lane.z+s*lane.dz-spawn.z)<(layout.highway?23:15))continue
-        const car={spec:choose(fleet,this.random(),lane,s),cruise:9.5+this.random()*4.5,s,
-          accel:1.8+this.random()*.8,braking:false}
+        const car=trafficState(choose(fleet,this.random(),lane,s),s,this.random)
         car.commute=lane.deck?i%3!==0:!!lane.returnPath
         this.enter(car,lane)
         car.speed=Math.min(car.cruise*(lane.deck?1.9:1),Math.sqrt(2*brake*(lane.length-s-7)))
@@ -563,7 +577,7 @@ export class CityTraffic{
         const pos=road.sample(s)
         if(Math.hypot(pos.x-spawn.x,pos.z-spawn.z)<24)continue
         const spec=choose(fleet,this.random(),lane,s)
-        const car={spec,s,speed:0,cruise:9.5+this.random()*4.5,accel:1.8+this.random()*.8,braking:false}
+        const car=trafficState(spec,s,this.random)
         initialize(car)
         this.enter(car,lane)
         if(lane.pack){
