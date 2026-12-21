@@ -1,4 +1,4 @@
-import {awning,fascia,signTint} from './gotham-retail.js'
+import {awning,fascia,signTint,recess,interior} from './gotham-retail.js'
 import {panel,shop,blade} from './gotham-art.js'
 
 const iron=0x3a4355,mortar=0x827e77
@@ -12,8 +12,8 @@ export function tier(b,f,y,width,depth,height,kind,seed,cap,tone=0xffffff,column
   const a=f.at(-x,y,-z),c=f.at(x,y,-z),d=f.at(x,y,z),e=f.at(-x,y,z)
   const A=f.at(-x,y+height,-z),C=f.at(x,y+height,-z)
   const D=f.at(x,y+height,z),E=f.at(-x,y+height,z)
-  const front=panel(kind,columns?columns/(kind===6?4:8):width/25.6,height/26.88,(seed%4)/4,(seed>>>4)%8/8)
-  const side=panel(kind,depth/25.6,height/26.88,(seed>>>7)%8/8,(seed>>>2)%8/8)
+  const front=panel(kind,columns?columns/(kind===6?4:8):width/25.6,height/26.88,(seed%4)/4+((seed>>>9)&15),(seed>>>4)%8/8+((seed>>>16)&7))
+  const side=panel(kind,depth/25.6,height/26.88,(seed>>>7)%8/8+((seed>>>5)&15),(seed>>>2)%8/8+((seed>>>10)&7))
   const light=.88+((seed>>>6)%39)/100
   b.city.quad(a,c,C,A,tone,front,light)
   b.city.quad(c,d,D,C,0xced4e2,side,light)
@@ -67,12 +67,14 @@ export function skyline(b,lot){
   if(brand!=null||use==='lobby'||use==='freight'||use==='yard'){
     const loading=use==='freight'||use==='yard'
     const sample=loading?7:brand==null?([0,4,6,4][variant]):[1,2,3,5][brand%4]
-    const uv=shop(sample)
+    const type=interior(lot)
+    const atlas={lobby:4,diner:1,theatre:6,florist:5,studio:3,vinyl:5,market:2,books:2}
+    const uv=shop(loading||!b.ultra?sample:atlas[type])
     uv[3]-=.129
     for(let i=0;i<n;i++){
       const u=-w/2+bay*(i+.5)
       // Recess the display, down to the back of the physical window bay.
-      f.wall(b.city,u,1.74,edge+.76,bay+.01,3.64,uv,lot.tone,loading?.76:1.2)
+      f.wall(b.city,u,1.74,edge+recess(b,lot),bay+.01,3.64,uv,lot.tone,loading?.76:b.ultra?.86:1.2)
     }
     f.wall(b.relief,0,4.19,edge,w,1.39,undefined,trim[k])
     if(brand!=null)f.wall(b.fascia,0,4.13,edge-.04,Math.min(w-.3,10.8),1.26,fascia(brand),0xffffff,1.33)
@@ -110,8 +112,10 @@ export function frontage(b,lot,max){
   trimBox(0,high-.32,edge-.12,w+.16,.52,.47,accent)
   const loading=use==='freight'||use==='yard'
   if(brand!=null||use==='lobby'||loading){
-    f.strip(b.relief,0,edge+.24,w,1.29,.11,0x695f58)
-    f.strip(b.relief,0,edge+.24,w,1.29,3.52,0x393442)
+    const depth=recess(b,lot)
+    f.strip(b.relief,0,edge+depth/2-.14,w,depth+.38,.11,0x695f58)
+    f.strip(b.relief,0,edge+depth/2-.14,w,depth+.38,3.52,0x393442)
+    if(depth>1)for(const dir of [-1,1])trimBox(dir*(w/2-.12),1.81,edge+depth/2,.23,3.63,depth,accent)
     for(let i=0;i<=n;i++){
       const v=bay*i-w/2
       trimBox(v,1.83,edge+.26,.33,3.63,1.08,accent)
@@ -208,13 +212,22 @@ export function windowGlass(material){
         vec3 V=normalize(toEye),N=normalize(surfaceNormal);
         float detail=1.-smoothstep(62500.,250000.,range2);
         bool glass=panelId>=3.&&panelId<=5.;
-        vec2 bay=fract(vMapUv*vec2(panelId==6.?4.:8.,8.));
+        vec2 glassCoord=vMapUv*vec2(panelId==6.?4.:8.,8.);
+        vec2 bay=fract(glassCoord);
+        // A stable integer key for the apartment, including virtual atlas
+        // repeats. Each floor can now contain both occupied and dark rooms.
+        vec3 code=fract(floor(glassCoord).xyx*vec3(.1031,.11369,.13787));
+        code+=dot(code,code.zyx+19.19);
+        float roomKey=fract((code.x+code.y)*code.z);
         float frame=min(bay.x,1.-bay.x);
         float room=glass?.052:panelId==6.?.248:.18;
         vec2 edge=vec2(room,glass?.07:.22);
         vec2 extent=vec2(1.-room,glass?.95:.84);
         vec2 opening=smoothstep(edge-.018,edge+.018,bay)*(1.-smoothstep(extent-.018,extent+.018,bay));
         float inset=opening.x*opening.y;
+        float dim=mix(.22,1.16,smoothstep(.06,.48,roomKey));
+        vec3 glazingTint=mix(vec3(1.3,1.,.7),vec3(.69,.87,1.19),fract(roomKey*31.));
+        diffuseColor.rgb*=mix(vec3(1.),dim*glazingTint,inset*detail);
         // Only nearby panes need depth. Follow the eye ray to the
         // first wall, ceiling or floor in a recessed room. The atlas
         // still decides which windows are occupied and their colour.
@@ -231,7 +244,14 @@ export function windowGlass(material){
             (1.-smoothstep(.04,.085,abs(reach-.46)));
           float reveal=mix(.53,.98,smoothstep(.01,.35,reach));
           reveal+=.17*ceiling+.44*light-.21*(1.-smoothstep(.01,.055,hit.y));
-          diffuseColor.rgb*=mix(1.,reveal,strength);
+          float blind=mix(.59,1.18,fract(roomKey*17.));
+          float shade=smoothstep(blind-.014,blind+.014,windowUV.y);
+          float drapes=1.-smoothstep(.021,.045,abs(hit.x-.5)-.42);
+          float screenBand=smoothstep(.36,.41,hit.y)*(1.-smoothstep(.75,.8,hit.y));
+          float interior=step(.714,roomKey)*screenBand*step(.12,hit.x)*step(hit.x,.45);
+          reveal*=mix(.63,1.,drapes);
+          diffuseColor.rgb*=mix(1.,reveal*(1.-.44*shade),strength);
+          diffuseColor.rgb+=strength*vec3(.088,.066,.039)*(interior+shade*.48);
         }
         vec3 R=reflect(-V,N);
         float facing=clamp(1.-abs(dot(N,V)),0.,1.);

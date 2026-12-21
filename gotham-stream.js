@@ -1,4 +1,5 @@
 import {Box3,Vector3} from 'three'
+import {treeBed} from './gotham-avenues.js'
 import {wharfDetail} from './gotham-coast.js'
 import {streetView,reflections,detachReflections} from './gotham-visibility.js'
 import {landmark,distantLandmark,entrance} from './gotham-landmarks.js'
@@ -59,7 +60,7 @@ function release(meshes){
   meshes.culled=false
 }
 
-export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn,docks=[]){
+export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn,extras=[]){
   const tiles=new Map(),queue=[],far=new Map(),signals=new Map()
   const batches=Object.entries(b).filter(([,v])=>v instanceof Batch)
   const radius=max?945:685,detail=max?257:172
@@ -69,7 +70,7 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
     signals.get(k).push(node)
   }
   const features=new Map()
-  for(const site of [...docks,...landmarks]){
+  for(const site of [...extras,...landmarks]){
     const id=owner(site)
     if(!features.has(id))features.set(id,[])
     features.get(id).push(site)
@@ -124,7 +125,7 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
     for(const seg of tile.roads)paving(b,layout,seg,false)
     for(const site of features.get(id)??[]){
       if(site.kind)landmark(b,site)
-      else b.spill(site.lamp,22,0xffd7a5,.88)
+      else if(site.lamp)b.spill(site.lamp,22,0xffd7a5,.88)
     }
     if(b.road.pos.length||b.walk.pos.length)tile.ground=createShadowGround({road:b.road,grass:b.walk})
     tile.pools=pools.splice(0)
@@ -136,6 +137,7 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
   function decorate(tile){
     for(const seg of tile.roads)paving(b,layout,seg,true)
     for(const site of features.get(tile.id)??[]){
+      if(site.plant)treeBed(b,site)
       if(site.pier)wharfDetail(b,site.pier,max)
       if(site.kind)entrance(b,site,max)
     }

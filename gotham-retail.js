@@ -6,6 +6,15 @@ const neon=[0xffbfa1,0xffdf94,0x9ae5ff,0xff8477,0xb4ffe1,0xf8d3ff,0xffe8cc,0xffe
 const hex=n=>'#'+n.toString(16).padStart(6,'0')
 export const signTint=id=>neon[(id*5+(id>>4))%8]
 export const awning=id=>cloth[(id+(id>>3))%8]
+export function interior(lot){
+  if(lot.brand==null)return 'lobby'
+  return ['diner','lobby','studio','market','florist','vinyl','diner','studio',
+    'market','theatre','books','diner','market','diner','market','lobby'][lot.brand%16]
+}
+export function recess(b,lot){
+  if(!b.ultra||lot.use==='freight'||lot.use==='yard')return .76
+  return Math.min(3.82,lot.depth*.33)
+}
 export function fascia(id){
   const u=(id%8)/8,v=1-((id>>3)+1)/32
   return [u+.001,v+.001,u+.124,v+.03025]

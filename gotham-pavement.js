@@ -162,6 +162,26 @@ function forkPaving(b,{road,i},near){
   }
 }
 
+// Plate girders follow both edge normals on a curve. Keep the flanges
+// above six metres on a rising deck and clear of the lower traffic.
+function soffit(b,a,end,w){
+  if(Math.min(a.y,end.y)<8.22)return
+  const n=Math.max(2,Math.ceil(w*.47))
+  for(let i=0;i<n;i++){
+    const x=w*(2*i/(n-1)-1)*.88
+    b.metal.quad(xyz(a,x,-1.095),xyz(end,x,-1.095),xyz(end,x,-1.87),xyz(a,x,-1.87),0x3f4b59)
+    band(b.metal,a,end,x-.195,x+.195,-1.88,0x646e76)
+  }
+  if(Math.floor(a.s/9)!==Math.floor(end.s/9)){
+    const f=b.frame(a.x,a.z,a.nx,a.nz)
+    f.box(0,a.y-1.44,0,1.94*w,.48,.26,0x687384,b.metal)
+    if(Math.floor(a.s/9)%3===0)for(const sign of sides){
+      f.box(w*.66*sign,a.y-1.89,.05,.38,.09,1.68,0x344151,b.metal)
+      f.strip(b.lights,w*.66*sign,.05,.22,1.47,a.y-1.96,0xc2e3ff)
+    }
+  }
+}
+
 export function paving(b,layout,seg,near){
   const {road,a,b:end,water,ds}=seg,{width:w,kind}=road
   const deck=kind==='highway',slip=kind==='ramp'
@@ -181,6 +201,15 @@ export function paving(b,layout,seg,near){
         if(vacant(layout.network,mid.x,mid.z,3,foot,mid.y-2,road)){
           p.box(0,(foot+mid.y-1.65)/2,0,3.35,mid.y-1.65-foot,3.8,0x656875,b.metal)
           p.box(0,mid.y-1.54,0,w*1.55,1.22,4.22,0x596574,b.metal)
+          if(b.ultra){
+            p.box(0,foot+.33,0,3.52,.62,3.89,0x3e4145,b.metal)
+            p.box(0,mid.y-2.58,0,5.77,.91,4.14,0x3b4553,b.metal)
+            for(const s of sides){
+              p.box(0,foot+.94,2.01*s,3.37,.33,.12,0xdea243,b.metal)
+              p.box(1.72*s,foot+.94,0,.11,.33,3.95,0xdea243,b.metal)
+              b.spill(p.at(.64*w*s,mid.y-2,0),13,s<0?0x82c5ff:0xffce96,.62)
+            }
+          }
           if(!water)b.solid(mid.x,mid.z,3.35,3.8,mid.y-1.6,Math.atan2(-mid.nz,mid.nx))
         }
       }
@@ -209,6 +238,7 @@ export function paving(b,layout,seg,near){
     }
     return
   }
+  if(b.ultra&&(deck||slip))soffit(b,a,end,w)
   if(deck||slip)laneGuidance(b,seg)
   if(road.service||road.oneWay||kind==='street'&&w<5.15){
     if(road.oneWay)for(let s=Math.ceil((a.s-32)/83)*83+32;s<end.s&&s<road.length-12;s+=83){

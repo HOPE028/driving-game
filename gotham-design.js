@@ -102,5 +102,8 @@ const trades=['Coffee','Hotel','Optical','Deli','Florist','Records','Bistro','Ta
 export const businesses=names.flatMap(name=>trades.map(trade=>name+' '+trade))
 export function businessAt(x,z){
   const i=Math.floor(x/10),j=Math.floor(z/10)
-  return (Math.imul((i&15)+16*(j&15),107)+53)&255
+  // Mix both axes into the trade as well as the name, so a run of
+  // adjacent addresses cannot all become bistros or hotels.
+  const code=(Math.imul((i&15)+16*(j&15),107)+53)&255
+  return code^(code>>>4)
 }

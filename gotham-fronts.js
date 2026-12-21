@@ -1,3 +1,5 @@
+import {shadeEdge} from './gotham-finish.js'
+import {fitShop,balconies} from './gotham-bays.js'
 import {signTint} from './gotham-retail.js'
 
 const gold=0xd8b471,iron=0x1c2330,steel=0x606879,paint=0xc6bba9,red=0x7c3936
@@ -8,6 +10,7 @@ const sides=[-1,1]
 export function doorstep(b,lot){
   const {width:w,depth:d,rx,rz,seed,kind,style,variant,brand,use}=lot
   const f=b.frame(lot.x,lot.z,rx,rz),edge=-d/2
+  shadeEdge(b,f,0,edge,w+1.27,Math.min(2.87,d/4),.114)
   const box=(x,y,z,w,h,d,c)=>f.box(x,y,edge+z,w,h,d,c,b.relief)
   const line=(x,y,z,w,h,c,light=false)=>f.wall(light?b.lights:b.relief,x,y,edge+z,w,h,undefined,c)
   if(brand!=null||use==='lobby'){
@@ -15,12 +18,16 @@ export function doorstep(b,lot){
     const tint=brand==null?0xffda98:signTint(brand)
     for(let i=0;i<n;i++){
       const u=(i+.5)*bay-w/2
+      if(b.ultra)fitShop(b,lot,f,u,bay,edge,i)
+      if(b.panes)f.wall(b.panes,u,1.86,edge-.024,bay-.343,3.12,undefined,0xb1def7)
       line(u,3.41,.14,bay-.48,.07,tint,true)
       for(const sign of sides){
         const centre=u+sign*bay*.329
         // Model the shop interior in the gap between glass and back wall.
         box(centre,.48,.46,bay*.26,.14,.54,iron)
-        if(use==='cafe'){
+        if(b.ultra){
+          line(centre,.34,-.012,bay*.277,.33,iron)
+        }else if(use==='cafe'){
           box(centre,1,.46,bay*.18,.1,.47,0x925137)
           for(const dir of sides)box(centre+dir*.32,1.19,.38,.14,.29,.14,paint)
           box(centre,2.86,.44,.025,1,.025,iron)
@@ -58,6 +65,7 @@ export function doorstep(b,lot){
     for(const sign of sides){
       box(u+sign*span*.225,1.89,-.31,span*.395,2.09,.11,0x503530)
       line(u+sign*span*.225,2.18,-.37,span*.28,1,0x172a36)
+      if(b.panes)f.wall(b.panes,u+sign*span*.225,2.18,edge-.39,span*.28,1,undefined,0xaed5f3)
       line(u+sign*span*.225,1.11,-.37,span*.28,.38,0x281f22)
       box(u+sign*.13,1.63,-.43,.048,.37,.08,gold)
       const a=u+sign*(span*.5+.42)
@@ -75,6 +83,7 @@ export function doorstep(b,lot){
     for(let j=0;j<4;j++)line(u+span*.5+.45,1.29+j*.082,-.34,.16,.035,gold)
   }
   if(lot.billboard)return
+  if(b.ultra)balconies(b,lot,f)
   const stone=style==='stone'||style==='deco'
   const metal=style==='glass'||style==='works'
   const step=w/lot.columns,span=step*(kind===6?.51:metal?.91:.68)

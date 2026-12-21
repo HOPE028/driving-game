@@ -98,7 +98,7 @@ export class CityTour {
       }
       if(result.closing<.2)continue
       const speed=Math.hypot(vx-car.vx,vz-car.vz)
-      const material=hit.object?.kind==='tree'?'padding':result.breaks?'rail':'concrete'
+      const material=hit.object?.kind==='tree'||hit.object?.kind==='trunk'?'padding':result.breaks?'rail':'concrete'
       trial.impact(dx*c-dz*s,dx*s+dz*c,speed,material,result.slide,{
         nx:hit.nx*c-hit.nz*s,nz:hit.nx*s+hit.nz*c,slide:result.signedSlide,wall:true})
     }

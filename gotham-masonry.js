@@ -1,3 +1,4 @@
+import {shadeEdge} from './gotham-finish.js'
 import {tier} from './gotham-skyline.js'
 import {poster} from './gotham-posters.js'
 
@@ -28,6 +29,8 @@ export function workshop(b,site,pass,max){
   function solid(u,v,W,D,H,opaque=H){
     const [a,,c]=at(u,0,v)
     b.solid(a,c,W,D,H,Math.atan2(-rz,rx),opaque)
+    const spread=Math.min(3,.25+H*.185)
+    if(W>.6)shadeEdge(b,f,u,v-D/2,W+spread,spread,.082,.73)
   }
   function sign(u,y,v,width){
     const [a,,c]=at(u,0,0)
@@ -35,6 +38,9 @@ export function workshop(b,site,pass,max){
   }
   function art(id,u,y,v,W,H,light=1){
     f.wall(b.posters,u,y,v,W,H,poster(id),0xffffff,light)
+    if(b.panes&&['furnace','hearth','twilight'].includes(id)){
+      f.wall(b.panes,u,y,v-.039,W,H,undefined,0xb2daf8)
+    }
   }
   // A continuous band of rusticated blocks, including fractional end bays.
   function stone(u,y,v,W,H,color=0xffffff){
@@ -42,7 +48,7 @@ export function workshop(b,site,pass,max){
     const nx=Math.ceil(W/10),ny=Math.ceil(H/6)
     for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){
       const a=W/nx,t=H/ny
-      f.wall(b.posters,u-W/2+(i+.5)*a,y-H/2+(j+.5)*t,v,a,t,[x0,y0,x1,y1],color)
+      f.wall(b.ashlar??b.posters,u-W/2+(i+.5)*a,y-H/2+(j+.5)*t,v,a,t,[x0,y0,x1,y1],color)
     }
   }
   function halo(u,y,v,r,color,brightness=.78){
@@ -121,6 +127,7 @@ export function workshop(b,site,pass,max){
       wall(a,y+1.9,v-.13,W-.13,3.53,glass)
       wall(a,y+3.27,v-.16,W-.22,.51,light,lit,.67)
       wall(a,y+1.65,v-.16,W-.37,2.24,0x304359)
+      if(b.panes)f.wall(b.panes,a,y+1.65,v-.178,W-.37,2.24,undefined,0xa4d0e9)
       box(a,y+1.4,v-.23,W-.23,.084,.16,casing)
       box(u+side*.22,y+1.46,v-.31,.056,.81,.07,brass)
       wall(a,y+.26,v-.2,W-.21,.17,casing)

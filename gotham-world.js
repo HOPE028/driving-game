@@ -9,6 +9,8 @@ import {signals} from './city-roads.js'
 import {images,loadImages} from './monaco-textures.js'
 import {nightAtlas,screenAtlas} from './gotham-art.js'
 import {halos,illumination,nightPaint} from './gotham-light.js'
+import {contactShade,shopGlass} from './gotham-finish.js'
+import {streetTrees,courtyardPlants,treeTrunk} from './gotham-avenues.js'
 import {nursery} from './gotham-parks.js'
 import {observationWheel} from './gotham-landmarks.js'
 import {offset} from './gotham-network.js'
@@ -22,11 +24,11 @@ import {marquees} from './gotham-retail.js'
 import {countyStream} from './gotham-stream.js'
 
 export async function loadCounty(city,spawn,detailed=true){
-  const {asphalt,aggregate,concrete,wood,leaves,cutout}=images
+  const {asphalt,aggregate,concrete,stucco,wood,leaves,cutout}=images
   const [scans,photos]=detailed?await Promise.all([
-    loadImages(null,{asphalt,aggregate,concrete}),loadImages(null,{wood,leaves,cutout})
+    loadImages(null,{asphalt,aggregate,concrete,stucco}),loadImages(null,{wood,leaves,cutout})
   ]):[]
-  return (root,max,scene)=>countyWorld(root,max,scene,city,spawn,scans,photos)
+  return (root,max,scene,ultra=false)=>countyWorld(root,max,scene,city,spawn,scans,photos,max&&ultra)
 }
 
 // One stable, local pool of light for roads, water, trees and paint.
@@ -79,6 +81,10 @@ function lightPlan(max){
 
 function plantGardens(root,b,city,photos,map){
   const trees=nursery(root,b,photos,map)
+  function trunk(x,y,z,h,k,ratio){
+    trees.plant(x,y,z,h,k,ratio)
+    treeTrunk(b.solids,x,z,h)
+  }
   const random=randomSequence(79219)
   for(const park of parks){
     const px=park.points.map(p=>p.x),pz=park.points.map(p=>p.z)
@@ -89,7 +95,7 @@ function plantGardens(root,b,city,photos,map){
       const x=x0+w*random(),z=z0+d*random(),h=8+random()*16
       if(parkAt(x,z)!==park||!landAt(x,z)||beachAt(x,z)||reserved(x,z,6))continue
       if(!vacant(city.network,x,z,5.8,0,h))continue
-      trees.plant(x,-.06,z,h,1+i%3,.43)
+      trunk(x,-.06,z,h,1+i%3,.43)
       if(i%5===0)trees.plant(x+2,-.06,z,3.4,4,.69)
     }
   }
@@ -97,7 +103,7 @@ function plantGardens(root,b,city,photos,map){
     for(let s=26;s<length-10;s+=17+random()*15){
       const {x,z}=point(s,-16-random()*9)
       if(!landAt(x,z)||reserved(x,z,5)||!vacant(city.network,x,z,4.3,0,11))continue
-      trees.plant(x,-.075,z,6+random()*6,2,.39)
+      trunk(x,-.075,z,6+random()*6,2,.39)
     }
   }
   // An intermittent row along the landward pavement leaves the water
@@ -108,14 +114,17 @@ function plantGardens(root,b,city,photos,map){
       const {x,z}=offset(p,-road.width-2.77)
       if(!landAt(x,z)||reserved(x,z,5)||beachAt(x,z)||random()<.27)continue
       if(!vacant(city.network,x,z,4.34,0,h,road))continue
-      trees.plant(x,-.06,z,h,1+Math.floor(random()*3),.36)
+      trunk(x,-.06,z,h,1+Math.floor(random()*3),.36)
     }
   }
+  trees.sites=streetTrees(city)
+  for(const {x,z,h,k} of trees.sites)trunk(x,0,z,h,k,.35)
+  courtyardPlants(trees)
   trees.finish?.()
   return trees
 }
 
-function countyWorld(root,max,scene,city,spawn,scans,photos){
+function countyWorld(root,max,scene,city,spawn,scans,photos,ultra){
   const clock={value:0},lights=lightPlan(max)
   const facades=nightAtlas(max)
   // All shop fronts, podiums and tower walls face outward. Reject
@@ -123,7 +132,8 @@ function countyWorld(root,max,scene,city,spawn,scans,photos){
   facades.mat.side=T.FrontSide
   windowGlass(facades.mat)
   const b={
-    max,city:facades,fascia:marquees(max),posters:posterSheet(max),signs:screenAtlas(max,clock),wheel:observationWheel(clock),
+    max,ultra,panes:ultra?shopGlass():null,contact:max?contactShade():null,
+    city:facades,fascia:marquees(max),posters:posterSheet(max),signs:screenAtlas(max,clock),wheel:observationWheel(clock),
     road:new Batch('Gotham · asphalt',groundTexture('road','drift')),
     paint:new Batch('Gotham · markings',null,{
       polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2,...paintDetail()
@@ -153,6 +163,7 @@ function countyWorld(root,max,scene,city,spawn,scans,photos){
     lights:new Batch('Gotham · lamps'),
     solids:new CityProps(city.heightNear)
   }
+  if(max)b.ashlar=new Batch('Gotham · carved masonry',b.posters.mat.map)
   b.frame=streets(b)
   halos(b)
   // Only allocate lamp texels for controlled intersections. Preserve
@@ -193,10 +204,10 @@ function countyWorld(root,max,scene,city,spawn,scans,photos){
     shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',
       'diffuseColor*=texture2D(map,street.xz/12.);')
   }
-  const lighting=illumination(meshes,lights.map,scans)
+  const lighting=illumination(meshes,lights.map,scans,ultra)
   const finish=max?nightPaint(scene,meshes,lights.map):null
   const water=harborWater(root,lights.map,clock,max)
-  const blocks=countyStream(root,b,city,max,weather,finish,lights,nodes,spawn,docks)
+  const blocks=countyStream(root,b,city,max,weather,finish,lights,nodes,spawn,[...docks,...trees.sites])
   const removeCulling=cullScenery(scene,Object.values(meshes),(frustum,camera)=>{
     blocks.select(frustum,camera,water.select,trees.selectTrees)
   })
@@ -204,6 +215,7 @@ function countyWorld(root,max,scene,city,spawn,scans,photos){
     update(time,x,z,traffic,fraction,enhanced,car){
       const tideTime=time+(car.suspension?.road?.plungeTime??0)
       clock.value=tideTime
+      if(ultra)b.panes.mat.userData.strength.value=enhanced?1:.63
       const shore=blocks.stream(x,z,car.yaw,car.groundY)
       if(scene.fog){
         const open=Math.max(shore,Math.min(1,Math.max(0,(car.groundY??0)/16)))

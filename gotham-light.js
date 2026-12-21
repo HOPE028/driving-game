@@ -4,6 +4,7 @@ import {mapLighting} from './night-lighting.js'
 import {cityCamera} from './monaco-post.js'
 import {streetProbe} from './monaco-reflections.js'
 import {createTunnelEcho} from './monaco-audio.js'
+import {pavingLight,reliefLight} from './gotham-finish.js'
 import {inEastTunnel} from './gotham-expressway.js'
 
 // Camera-facing halos share their fixture's position buffer and blackout.
@@ -160,7 +161,7 @@ const masonry=`
 // then adds switchable headlights in car space before wet reflections.
 const area=texture=>texture.userData.lightArea??new T.Vector4(2330,1840,1/5120,-1/4096)
 
-export function illumination(meshes,map,scans){
+export function illumination(meshes,map,scans,ultra=false){
   const detail={}
   for(const [name,image] of Object.entries(scans??{})){
     const tex=new T.Texture(image)
@@ -172,22 +173,25 @@ export function illumination(meshes,map,scans){
   }
   const surfaces=['road','paint','walk','props','city','relief','metal','lawn','hardware','loose']
   if(meshes.sand)surfaces.push('sand')
+  if(meshes.ashlar)surfaces.push('ashlar')
   for(const key of surfaces){
     const mat=meshes[key].material,base=mat.onBeforeCompile
+    const county=!!(map.userData.lightArea&&scans?.stucco)
+    const stone=county&&['props','relief','metal','hardware','loose','ashlar'].includes(key)
     const floor=['road','paint','walk','lawn','sand'].includes(key)
     mat.userData.nightEmission='outgoingLight=daylightColor;'
-    mat.customProgramCacheKey=()=>key+'-gotham-light'+(map.userData.lightArea?'-county':'')+(scans?'-scans':'')
+    mat.customProgramCacheKey=()=>key+'-gotham-light'+(map.userData.lightArea?'-county':'')+(scans?'-scans':'')+(county?'-depth':'')+(ultra?'-ultra':'')
     mat.onBeforeCompile=(shader,renderer)=>{
-      const pos='varying vec3 street;\n'
+      const pos='varying vec3 street,localSurface;\n'
       Object.assign(shader.uniforms,detail)
       shader.uniforms.lightPlan={value:map}
       shader.uniforms.lightArea={value:area(map)}
       shader.vertexShader=pos+shader.vertexShader.replace('#include <begin_vertex>',
-        '#include <begin_vertex>\nstreet=position;')
+        '#include <begin_vertex>\nstreet=position;localSurface=cameraPosition-position;')
       shader.fragmentShader=pos+`
         uniform sampler2D lightPlan;
         uniform vec4 lightArea;
-        uniform sampler2D asphaltMap,aggregateMap,concreteMap;
+        uniform sampler2D asphaltMap,aggregateMap,concreteMap,stuccoMap;
         vec3 cityLight(vec2 p){
           vec2 uv=(p+lightArea.xy)*lightArea.zw+vec2(0.,1.);
           return texture2D(lightPlan,uv).rgb;
@@ -197,6 +201,7 @@ export function illumination(meshes,map,scans){
         ${floor?`
           outgoingLight*=vec3(.092,.121,.185)+lit*vec3(.83,.77,.73);
           ${scans&&key==='road'?tar:''}
+          ${county&&key==='walk'?pavingLight:''}
           vec2 glint=normalize(street.xz-cameraPosition.xz+vec2(.0001))*9.;
           vec3 spill=cityLight(street.xz+glint);
           outgoingLight+=spill*spill*vec3(.028,.024,.022);
@@ -213,7 +218,7 @@ export function illumination(meshes,map,scans){
           `:''}
           float level=1.-smoothstep(3.,16.,deckHeight);
           float notLamp=1.-smoothstep(.18,.73,max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b)));
-          ${scans&&['props','metal','relief'].includes(key)?masonry:''}
+          ${stone?reliefLight:scans&&['props','metal','relief'].includes(key)?masonry:''}
           vec3 pool=vec3(.24,.32,.49)+lit*1.28;
           ${key==='city'?`
             float lamps=smoothstep(.12,.78,max(outgoingLight.r,max(outgoingLight.b,outgoingLight.g)));
@@ -226,7 +231,7 @@ export function illumination(meshes,map,scans){
             outgoingLight*=mix(vec3(.34,.39,.49),vec3(.62,.53,.43)*(.76+.38*stripe+.7*lamp),enclosed);
             outgoingLight+=enclosed*vec3(.038,.022,.012)*stripe*lamp;
           `:''}
-          outgoingLight*=mix(vec3(.85,.9,1.),pool,level*notLamp);
+          ${stone?'':'outgoingLight*=mix(vec3(.85,.9,1.),pool,level*notLamp);'}
         `}
         #include <opaque_fragment>
       `)
@@ -245,6 +250,7 @@ export function illumination(meshes,map,scans){
 export function nightPaint(scene,meshes,plan){
   const camera=cityCamera(scene)
   const probe=streetProbe(scene,meshes,[])
+  if(meshes.panes)meshes.panes.material.userData.streetGlass.value=probe.texture
   const active=new Map()
   let owner,echo
   function park(){

@@ -105,7 +105,8 @@ export function dressStreet(b,tile,network,sites){
       for(let j=0;j<4;j++)spot(10+j,14+1.42*j,8.5,'pylon')
       spot(21,21,8.5,'hurdle')
     }else{
-      for(const sign of [-1,1])spot(sign,sign*7,approach-2,'bin')
+      const lateral=kind==='hall'?19:Math.min(17,site.width*.34)
+      for(const sign of [-1,1])spot(sign,sign*lateral,approach-2,'bin')
     }
   }
   return objects

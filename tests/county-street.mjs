@@ -1,4 +1,4 @@
-// Usage: NODE_PATH=<existing node_modules> node tests/county-street.mjs "Gotham Museum" [rain]
+// Usage: NODE_PATH=<existing node_modules> node tests/county-street.mjs "Gotham Museum" [rain] [standard]
 // One county street, the production WebGL environment and a moving camera.
 // This is a close-up art check. It does not measure a full race or endurance.
 import {createRequire} from 'node:module'
@@ -10,7 +10,7 @@ import {execFileSync} from 'node:child_process'
 import assert from 'node:assert/strict'
 import {county} from '../gotham-county.js'
 
-const name=process.argv[2],wet=process.argv[3]==='rain'
+const name=process.argv[2],wet=process.argv.includes('rain'),ultra=!process.argv.includes('standard')
 const custom=name?.startsWith('street=')
 assert.ok(custom||county.places.some(p=>p.name===name),'Expected a county destination or street=...')
 const {chromium}=createRequire(import.meta.url)('playwright')
@@ -63,7 +63,7 @@ try{
       return path.startsWith(root)?route.fulfill({path}):route.abort()
     })
     await page.goto(url)
-    const meta=await page.evaluate(async({name,wet})=>{
+    const meta=await page.evaluate(async({name,wet,ultra})=>{
       const T=await import('three')
       const {county}=await import('/gotham-county.js')
       const {landmarks}=await import('/gotham-geography.js')
@@ -87,10 +87,13 @@ try{
       const car={...origin,groundY:0,wetness:wet?1:0,spec:{width:2,wheelbase:3},vx:0,vz:0,speed:0}
       if(manual)origin.yaw=car.yaw=Math.atan2(-p.nz,p.nx)
       const build=await loadCounty(county,origin,true)
-      const city=build(root,true,scene)
+      const sky=new T.Group()
+      sky.name='Sky'
+      scene.add(sky)
+      const city=build(root,true,scene,ultra)
       city.setWet(wet,true)
       city.lighting.set(true,true,[.85,.65,-2])
-      const chassis=new T.Group()
+      const chassis=new T.Group(),view={root:chassis}
       const heading=road.oneWay??(manual||Math.cos(car.yaw)*p.nx-Math.sin(car.yaw)*p.nz>0?1:-1)
       const stats=[]
       window.sweep=async(seconds,begin,end,inspect)=>{
@@ -109,7 +112,8 @@ try{
           camera.position.set(car.x,inspect?2.1:1.52,car.z)
           if(site&&inspect)camera.lookAt(site.x,Math.min(17,site.height*.27),site.z)
           else camera.lookAt(car.x+heading*at.nz*34,3.5,car.z-heading*at.nx*34)
-          city.update(now/1000,car.x,car.z,null,0,true,car)
+          city.update(now/1000,car.x,car.z,null,0,ultra,car)
+          if(ultra)city.finish.update(.016,camera.position,'max',0,wet,null,0,renderer,view)
           renderer.render(scene,camera)
           if(now>last)stats.push(now-last)
           last=now
@@ -120,8 +124,8 @@ try{
           p99:samples[Math.floor(samples.length*.99)],long:samples.filter(t=>t>50).length,
           calls:renderer.info.render.calls,triangles:renderer.info.render.triangles}
       }
-      return {name,street:road.name,county:county.county,wet}
-    },{name,wet})
+      return {name,street:road.name,county:county.county,wet,ultra}
+    },{name,wet,ultra})
     console.log(meta)
     await page.evaluate(()=>window.sweep(.6,-67,-66,false))
     for(const [i,args] of [[1,[2,-66,-36,false]],[2,[2,-36,-10,true]],[3,[1,-10,9,true]]]){

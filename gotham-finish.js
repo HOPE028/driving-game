@@ -1,0 +1,115 @@
+import {FrontSide} from './vendor/three.core.min.js'
+import {Batch} from './scenery.js'
+
+// Keep the cube off the materials that draw into it. This pass is only on
+// nearby panes in the main view and uses the existing paint probe.
+export function shopGlass(){
+  const cube={value:null},strength={value:1}
+  const batch=new Batch('Gotham · plate glass',null,{
+    transparent:true,depthWrite:false,side:FrontSide,
+    onBeforeCompile(shader){
+      shader.uniforms.streetGlass=cube
+      shader.uniforms.glassGain=strength
+      const varying='varying vec3 eyeRay;varying vec2 pane;\n'
+      shader.vertexShader=varying+shader.vertexShader.replace('#include <begin_vertex>',`
+        #include <begin_vertex>
+        eyeRay=position-cameraPosition;pane=uv;
+      `)
+      shader.fragmentShader=varying+`
+        uniform samplerCube streetGlass;
+        uniform float glassGain;
+      `+shader.fragmentShader.replace('#include <opaque_fragment>',`
+        vec3 viewRay=normalize(eyeRay);
+        vec3 frameNormal=normalize(cross(dFdx(eyeRay),dFdy(eyeRay)));
+        float grazing=1.-abs(dot(viewRay,frameNormal));
+        vec3 ray=reflect(viewRay,frameNormal);
+        float edge=max(abs(pane.x-.5),abs(pane.y-.5));
+        float fresnel=pow(grazing,3.);
+        float bevel=smoothstep(.477,.495,edge);
+        vec3 windowSky=textureLod(streetGlass,ray,.9+bevel*2.).rgb;
+        outgoingLight=diffuseColor.rgb*(windowSky*1.24+vec3(.009,.021,.039))+bevel*.048;
+        diffuseColor.a=(.21+fresnel*.61+bevel*.11)*glassGain;
+        #include <opaque_fragment>
+      `)
+    }
+  })
+  batch.mat.userData.streetGlass=cube
+  batch.mat.userData.strength=strength
+  return batch
+}
+
+// Use the annulus around each footprint instead of a screen-space AO
+// buffer. Cost follows visible street detail, independent of resolution.
+// Width/depth are encoded as centred UVs measured in penumbra widths.
+// The fragment only runs on a thin strip alongside the contact edge.
+export function contactShade(){
+  return new Batch('Gotham · contact shadows',null,{
+    transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2,
+    onBeforeCompile(shader){
+      const varying='varying vec2 taper;\n'
+      shader.vertexShader=varying+shader.vertexShader.replace('#include <begin_vertex>',`
+        #include <begin_vertex>
+        taper=uv;
+      `)
+      shader.fragmentShader=varying+shader.fragmentShader.replace('#include <opaque_fragment>',`
+        float weight=1.-smoothstep(.78,1.,abs(taper.x));
+        float contact=1.-clamp(abs(taper.y),0.,1.);
+        diffuseColor.a=weight*contact*contact*diffuseColor.r;
+        outgoingLight=vec3(.002,.003,.008);
+        #include <opaque_fragment>
+      `)
+    }
+  })
+}
+
+export function shadeEdge(b,f,u,v,w,spread,y=.087,power=.66){
+  if(!b.contact)return
+  const a=w*.5
+  const p=(x,z)=>f.at(u+x,y,v-z)
+  b.contact.quad(p(-a,0),p(a,0),p(a,spread),p(-a,spread),0xffffff,[-1,0,1,1],power)
+}
+
+// Diffuse bounce, rough metallic highlights, and fine concrete grain.
+// Derive the normal in camera-relative space even at the airport and
+// far end of the peninsula, where absolute float derivatives are noisy.
+export const reliefLight=`
+  vec3 faceNormal=normalize(cross(dFdx(localSurface),dFdy(localSurface)));
+  vec3 outward=abs(faceNormal);
+  vec2 st=outward.y>.71?street.xz:vec2(outward.z>outward.x?street.x:street.z,street.y);
+  float proximity=1.-smoothstep(35.,155.,length(localSurface));
+  vec3 grain=texture2D(concreteMap,st*.17).rgb;
+  vec3 coat=texture2D(stuccoMap,st*.44).rgb;
+  float aggregate=clamp(dot(grain,vec3(.96,2.04,.74)),.28,1.77);
+  float patina=clamp(dot(coat,vec3(.39,.84,.17)),.37,1.72);
+  float bronze=smoothstep(.06,.44,outgoingLight.r-outgoingLight.b);
+  float wallAO=.65+.35*smoothstep(0.,2.05,street.y);
+  float key=.39+.61*max(0.,dot(faceNormal,vec3(-.51,.78,.37)));
+  float bounce=.9*level+.17*(1.-level);
+  vec3 ambience=vec3(.22,.31,.51)*key+vec3(.13,.118,.12);
+  vec3 direct=lit*(.37+.61*key)*bounce;
+  vec3 viewDirection=normalize(localSurface);
+  vec3 gleam=reflect(-viewDirection,faceNormal);
+  float skyBand=pow(max(0.,1.-abs(gleam.y-.26)),9.);
+  float polish=pow(1.-abs(dot(viewDirection,faceNormal)),3.);
+  vec3 shine=(vec3(.21,.34,.48)*skyBand+lit*bounce)*(.023+.067*bronze+.095*polish);
+  vec3 textureColor=outgoingLight*mix(.97,.78*aggregate+.22*patina,.59*proximity);
+  outgoingLight=wallAO*(textureColor*(ambience+direct)+shine*proximity);
+`
+
+// Worn edge blocks, hairline joints and alternating wet patches on
+// plaza paving. Use continuous world coordinates across parcel borders.
+export const pavingLight=`
+  vec2 tile=street.xz*1.25;
+  vec2 joint=min(fract(tile),1.-fract(tile));
+  vec2 size=max(fwidth(tile),vec2(.001));
+  float fade=1.-smoothstep(.07,.46,max(size.x,size.y));
+  float rim=1.-smoothstep(.001,.006+max(size.x,size.y),min(joint.x,joint.y));
+  vec3 grit=texture2D(concreteMap,street.xz*.29).rgb;
+  float stone=clamp(dot(grit,vec3(1.04,2.11,.79)),.37,1.63);
+  float wear=texture2D(stuccoMap,street.xz*.055).g;
+  outgoingLight*=mix(1.,(.61+.39*stone)*(1.-.41*rim),fade);
+  vec3 V=normalize(localSurface);
+  float grazing=pow(1.-abs(V.y),4.);
+  vec3 strip=cityLight(street.xz-V.xz*(7.+1.2*stone));
+  outgoingLight+=strip*strip*grazing*(.011+.049*wear)*fade;
+`

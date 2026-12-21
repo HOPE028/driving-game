@@ -1,0 +1,77 @@
+import {beachAt,landAt,landmarks,reserved} from './gotham-geography.js'
+import {hash,neighborhood} from './gotham-design.js'
+import {vacant,offset} from './gotham-network.js'
+
+// Plant the verges before loading any neighbourhood. A collision and its
+// tree must always be in the same place, independent of tile and graphics.
+export function streetTrees(city){
+  // The junction survey populates road.cuts lazily.
+  void city.junctions
+  const sites=[],{network}=city
+  for(const road of network.streets){
+    if(road.quay||road.service||road.kind==='bridge')continue
+    const mid=road.sample(road.length/2)
+    const area=neighborhood(mid.x,mid.z,road.name)
+    const leafy=['village','coast','estate','heights','garden'].includes(area)
+    const sparse=['industrial','harbor'].includes(area)
+    const step=leafy?31:sparse?89:49
+    for(let j=0;j*step+30<road.length;j++){
+      const seed=hash(j+12,road.id)
+      if(seed%7===1||sparse&&seed%3)continue
+      const station=(j+.47)*step+((seed>>>4)%9)
+      if(station<15||station>road.length-16)continue
+      if(road.cuts.some(c=>Math.abs(c.s-station)<18))continue
+      const p=road.sample(station)
+      for(const side of [-1,1]){
+        if((!leafy||seed%4!==0)&&side!==((seed>>>12)%2?1:-1))continue
+        const {x,z}=offset(p,side*(road.width+1.86))
+        const h=5.67+((seed>>>5)%36)*.1+(leafy?1.81:0)
+        if(!landAt(x,z)||beachAt(x,z)||reserved(x,z,4.42))continue
+        // Check the host street again at trunk radius. It may curve
+        // back under the normal used to offset this particular station.
+        if(!vacant(network,x,z,5,0,h+1,road)||!vacant(network,x,z,1.19,0,h))continue
+        sites.push({plant:true,x,z,rx:p.nx,rz:p.nz,h,k:1+((seed>>>20)%3)})
+      }
+    }
+  }
+  return sites
+}
+
+// Static county trees use a trunk collider. The 'tree' fixture type
+// belongs to other maps and expects a complete breakable branch rig.
+export function treeTrunk(solids,x,z,h){
+  const diameter=Math.min(.72,h*.048)
+  const box=solids.addBox(x,z,diameter,diameter,h,0,0)
+  box.kind='trunk'
+  return box
+}
+
+export function treeBed(b,site){
+  const {x,z,rx,rz}=site
+  const f=b.frame(x,z,rx,rz)
+  f.strip(b.relief,0,0,1.39,1.93,.093,0x4d473a)
+  f.strip(b.relief,0,0,1.26,1.8,.1,0x211d19)
+  if(!b.max)return
+  for(let i=0;i<8;i++){
+    const z=(i-3.5)*.21
+    f.strip(b.relief,0,z,1.24,.079,.111,0x485360)
+  }
+  for(const sign of [-1,1]){
+    f.box(sign*.46,.53,0,.048,.048,1.4,0x344158,b.relief)
+    for(const j of [-1,1])f.box(sign*.46,.31,j*.68,.079,.58,.07,0x485461,b.relief)
+  }
+}
+
+export function courtyardPlants(trees){
+  for(const site of landmarks){
+    const {x,z,rx,rz,depth}=site
+    const plant=(u,v,y,h,k,s)=>trees.plant(x+rx*u+rz*(v-depth/2),y,z+rz*u-rx*(v-depth/2),h,k,s)
+    if(site.kind==='hall')for(const a of [-37,-25,25,37]){
+      plant(a,-24,1.09,9.13,1,.39)
+      for(let i=0;i<12;i++){
+        const t=i*Math.PI/6
+        plant(a+3.29*Math.sin(t),-24+4.45*Math.cos(t),1.01,1.31+i%3*.29,4,.9)
+      }
+    }
+  }
+}

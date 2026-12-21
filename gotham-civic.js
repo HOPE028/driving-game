@@ -107,8 +107,9 @@ function hall(s){
       const a=u*side
       box(a,.46,-24,9.7,.76,11.87,granite)
       box(a,.92,-24,10,.16,12.22,limestone)
-      box(a,1.42,-24,9.34,.98,11.56,0x203d28)
-      solid(a,-24,9.73,11.98,1.89)
+      box(a,1,-24,9.34,.07,11.56,0x3f3529)
+      solid(a,-24,9.73,11.98,1.12)
+      solid(a,-24,.55,.55,8)
     }
   }else{
     // A flight split by a broad landing under the portico.
