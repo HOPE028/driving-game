@@ -9,6 +9,7 @@ import {CARS} from '../cars.js'
 import {trackInfo,tracks} from '../tracks.js'
 import {endurance,fixedScene} from './endurance.mjs'
 import {localRace,renderedDrivers} from './multiplayer-performance.mjs'
+import {shadowTest} from './shadows.mjs'
 import {sceneryTest} from './scenery.mjs'
 import {resolutionTest} from './settings.mjs'
 import {sunGlintsTest} from './sun-glints.mjs'
@@ -111,6 +112,8 @@ try{
     }
     for(const max of [false,true])checks.push(...await run(page=>sceneryTest(page,{city:true,max})))
     console.table(checks)
+    await run(shadowTest)
+    console.log('Shadow samples matched with and without a colour attachment.')
     await run(lampTest,{track:'tsukuba',mapDetail:'performance',car:6,camera:'cockpit',rain:false})
     console.log('STI cockpit and hood views matched with physical lens refraction.')
     await run(sunGlintsTest,{car:0,camera:'chase',rain:false})

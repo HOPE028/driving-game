@@ -59,6 +59,7 @@ for(const [id,missing] of Object.entries({r35:3,laferrari:0,countach:0,aventador
     const opponent=await loadRivalVehicle(spec,null)
     t.after(()=>opponent.dispose())
     const before=decode.mock.callCount()
+    if(id==='r35')assert.equal(before,8)
     const driver=await loadVehicle(spec,null,data)
     t.after(()=>driver.dispose())
     assert.equal(decode.mock.callCount()-before,missing)

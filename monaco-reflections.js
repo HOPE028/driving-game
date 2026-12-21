@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {shadowMap} from './shadow-target.js'
 import {cullScenery} from './scenery-culling.js'
 
 // Capture the environment from the height of the car. The six faces look
@@ -89,11 +90,7 @@ export const carShadowShader=`
 // Use the actual imported geometry for both self-shadowing and the
 // silhouette on the tarmac. Matrices and damage buffers stay shared.
 function vehicleShadow(axis){
-  const size=768
-  const depth=new T.DepthTexture(size,size)
-  depth.compareFunction=T.LessEqualCompare
-  depth.minFilter=depth.magFilter=T.LinearFilter
-  const target=new T.WebGLRenderTarget(size,size,{format:T.RedFormat,depthTexture:depth})
+  const target=shadowMap(768)
   const projection=new T.Matrix4()
   const light=new T.OrthographicCamera(-4,4,4,-4,.1,16)
   const casters=new T.Scene(),matte=new T.MeshBasicMaterial({colorWrite:false,side:T.DoubleSide})
@@ -102,7 +99,7 @@ function vehicleShadow(axis){
   const orientation=new T.Quaternion(),position=new T.Vector3()
   let captured=-Infinity
   return {
-    uniforms:{carProjection:{value:projection},carDepth:{value:depth}},
+    uniforms:{carProjection:{value:projection},carDepth:{value:target.depthTexture}},
     add(mesh){
       if(/Glass|LampCover|Mirror/.test(mesh.material.name))return
       const object=new T.Mesh(mesh.geometry,matte)
@@ -133,11 +130,7 @@ function vehicleShadow(axis){
       light.updateMatrixWorld()
       projection.multiplyMatrices(light.projectionMatrix,light.matrixWorldInverse)
       localProjection.multiplyMatrices(projection,root.matrixWorld)
-      const saved=renderer.getRenderTarget()
-      try{
-        renderer.setRenderTarget(target)
-        renderer.render(casters,light)
-      }finally{renderer.setRenderTarget(saved)}
+      target.render(renderer,casters,light)
     },
     clear(){casters.clear();captured=-Infinity},
     dispose(){target.dispose();matte.dispose()}

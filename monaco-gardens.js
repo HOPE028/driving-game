@@ -8,19 +8,54 @@ function offset([x,y,z],a,r,h=0,s=0){
   return [x+r*c-s*d,y+h,z+r*d+s*c]
 }
 
+// Branches, petals and leaves repeat the same UV, part and wind values.
+// Index their original float32 records across species and detail levels.
+// Use the bits as keys so that signed zero also survives the round trip.
+function leafTable(){
+  const values=[],slots=new Map()
+  const record=new Float32Array(4),bits=new Uint16Array(record.buffer)
+  function add(u,v,part,flex){
+    record[0]=u;record[1]=v;record[2]=part;record[3]=flex
+    const key=String.fromCharCode(bits[0],bits[1],bits[2],bits[3],bits[4],bits[5],bits[6],bits[7])
+    let index=slots.get(key)
+    if(index===undefined){
+      index=slots.size
+      slots.set(key,index)
+      values.push(...record)
+    }
+    return index
+  }
+  function texture(){
+    const height=Math.max(1,Math.ceil(slots.size/256)),data=new Float32Array(256*height*4)
+    data.set(values)
+    const texture=new T.DataTexture(data,256,height,T.RGBAFormat,T.FloatType)
+    texture.needsUpdate=true
+    return texture
+  }
+  return {add,texture}
+}
+
+export const leafLookup=`
+  uniform highp sampler2D leafTable;
+  attribute float botany;
+  vec4 leafRecord(){
+    int index=int(botany);
+    return texelFetch(leafTable,ivec2(index&255,index>>8),0);
+  }
+`
+
 // The same skeleton is used at all viewing distances. Only the number of
 // rings, the leaf margins and the small secondary branches change.
-function plant(kind,level,randomSequence,flora){
+function plant(kind,level,randomSequence,flora,table){
   const near=level===0,far=level===2
   const random=randomSequence(8671+kind*13)
-  const positions=[],colors=[],flex=[],botany=[],indices=[],shade=new T.Color()
+  const positions=[],colors=[],botany=[],indices=[],shade=new T.Color()
   function vertex(p,color,light=1,sway=0,part=3,u=0,v=0){
-    botany.push(u,v,part)
+    botany.push(table.add(u,v,part,sway))
     positions.push(...p)
     shade.setHex(color).multiplyScalar(light)
     colors.push(shade.r,shade.g,shade.b)
-    flex.push(sway)
-    return flex.length-1
+    return botany.length-1
   }
   function join(lower,upper){
     for(let i=0;i<lower.length;i++){
@@ -260,8 +295,8 @@ function plant(kind,level,randomSequence,flora){
   const geometry=new T.BufferGeometry()
   geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3))
   geometry.setAttribute('color',new T.Uint8BufferAttribute(colors.map(x=>Math.min(255,Math.round(x*255))),3,true))
-  geometry.setAttribute('botany',new T.Float32BufferAttribute(botany,3))
-  geometry.setAttribute('flex',new T.Float32BufferAttribute(flex,1))
+  const Type=botany.every(i=>i<256)?Uint8Array:botany.every(i=>i<65536)?Uint16Array:Float32Array
+  geometry.setAttribute('botany',new T.BufferAttribute(new Type(botany),1))
   geometry.setIndex(indices)
   geometry.computeVertexNormals()
   geometry.computeBoundingSphere()
@@ -270,26 +305,27 @@ function plant(kind,level,randomSequence,flora){
 }
 
 export function createGardens(scene,b,{point,block,randomSequence},flora){
-  const random=randomSequence(7911),clock={value:0},sunTrees=[]
+  const random=randomSequence(7911),clock={value:0},sunTrees=[],records={value:null}
   const names=flora?.names??['Date palms','Feather palms','Holm oaks','Italian cypresses','Geraniums']
   const beds=names.map(name=>({name,items:[],layers:[]}))
   const material=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})
   if(flora)material.defines={LEAF_TWIG:1}
   material.onBeforeCompile=shader=>{
     if(flora)shader.uniforms.shootMap={value:b.textures.shoot}
+    shader.uniforms.leafTable=records
     shader.uniforms.gardenTime=clock
     shader.uniforms.gardenSun={value:b.sun}
     for(const key of ['wood','leaves','cutout'])shader.uniforms[key+'Map']={value:b.textures[key]}
     const varying='varying vec3 leafData,plantLocal,plantWorld;\n'
-    shader.vertexShader=varying+`
+    shader.vertexShader=varying+leafLookup+`
       uniform float gardenTime;
       uniform vec3 gardenSun;
-      attribute vec3 botany;
-      attribute float flex;
     `+shader.vertexShader.replace('#include <begin_vertex>',`
+      vec4 leaf=leafRecord();
+      float flex=leaf.w;
       vec3 n=normalize(mat3(instanceMatrix)*normal);
       float light=dot(n,gardenSun);
-      float translucency=botany.z>.5 ? .87*max(0.,-light):0.;
+      float translucency=leaf.z>.5 ? .87*max(0.,-light):0.;
       vColor.rgb*=vec3(.53,.61,.74)+vec3(1.08,.93,.66)*(max(0.,light)+translucency);
       vec3 transformed=position;
       if(flex>0.){
@@ -300,7 +336,7 @@ export function createGardens(scene,b,{point,block,randomSequence},flora){
         transformed.xz+=flex*gust*vec2(dot(instanceMatrix[0].xz,wind),dot(instanceMatrix[2].xz,wind));
         transformed.y+=flex*.039*sin(phase*1.7);
       }
-      leafData=botany;
+      leafData=leaf.xyz;
       plantLocal=position;
       plantWorld=(instanceMatrix*vec4(transformed,1.)).xyz;
     `)
@@ -407,11 +443,11 @@ export function createGardens(scene,b,{point,block,randomSequence},flora){
   // Batch by species and level. Keep a stable sorting centre spanning
   // every planting site, even when a mirror sees a different subset.
   function finish(){
-    const sphere=new T.Sphere()
+    const sphere=new T.Sphere(),table=leafTable()
     for(const [kind,{name,items,layers}] of beds.entries()){
       if(!items.length)continue
       for(let level=0;level<(!flora&&kind===4?2:3);level++){
-        const geometry=plant(kind,level,randomSequence,flora)
+        const geometry=plant(kind,level,randomSequence,flora,table)
         const mesh=new T.InstancedMesh(geometry,material,items.length)
         mesh.name=(flora?.prefix??'Monaco')+' · '+name
         mesh.matrixAutoUpdate=mesh.matrixWorldAutoUpdate=mesh.frustumCulled=false
@@ -427,6 +463,7 @@ export function createGardens(scene,b,{point,block,randomSequence},flora){
         if(level===2)shadowCells(items,geometry)
       }
     }
+    records.value=table.texture()
   }
 
   // Each camera sees a different part of the active grove. Compact only
@@ -486,7 +523,8 @@ export function createGardens(scene,b,{point,block,randomSequence},flora){
       mesh.geometry.dispose()
     }
     for(const mesh of sunTrees)mesh.dispose()
+    records.value?.dispose()
     material.dispose()
   }
-  return {place,tree,flowers,potted,finish,update,selectTrees,dispose,sunTrees,material}
+  return {place,tree,flowers,potted,finish,update,selectTrees,dispose,sunTrees,material,records}
 }

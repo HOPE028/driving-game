@@ -71,3 +71,38 @@ test('distant groves leave the active set and reappear after a long jump or a ch
   gardens.dispose()
   assert.equal(scene.children.length,0)
 })
+
+test('plant and shadow vertices read the same exact wind and texture values at every distance',()=>{
+  const scene=new Scene(),rows=[]
+  const flora={names:['Canopy'],small:new Set(),build(kind,level,{vertex,indices}){
+    const source=rows[level]=[]
+    for(let i=0;i<300;i++){
+      const j=level===1?i:i%3
+      const u=j===0?-0:j===1?0:j/7,v=j>1?-j/11:0
+      const part=j>1?j%5:4,sway=j>1?j/31:.35
+      source.push([u,v,part,sway].map(Math.fround))
+      indices.push(vertex([i%3,i%3===2?1:0,Math.floor(i/3)],0xffffff,1,sway,part,u,v))
+    }
+  }}
+  const plants=createGardens(scene,{},{randomSequence},flora)
+  plants.place(0,[0,0,0],1,1)
+  plants.finish()
+  const table=plants.records.value
+  const {data,width}=table.image
+  assert.equal(width,256)
+  assert.equal(plants.sunTrees[0].geometry,scene.children[2].geometry)
+  for(const [level,mesh] of scene.children.entries()){
+    const key=mesh.geometry.attributes.botany
+    assert.equal(key.normalized,false)
+    assert.equal(key.array.constructor,level===1?Uint16Array:Uint8Array)
+    assert.equal(key.count,rows[level].length)
+    for(const [i,row] of rows[level].entries()){
+      const slot=key.getX(i)*4
+      assert.deepEqual([...data.subarray(slot,slot+4)],row)
+    }
+  }
+  let disposed=0
+  table.addEventListener('dispose',()=>disposed++)
+  plants.dispose()
+  assert.equal(disposed,1)
+})

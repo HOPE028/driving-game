@@ -1,4 +1,39 @@
-import {Cache} from './vendor/three.core.min.js'
+import {Cache,RedFormat,RGFormat} from './vendor/three.core.min.js'
+
+// In the supplied GT-R these two 1-bit PNGs are solid white. Sampling
+// them only multiplies the existing factors by one. Match the original
+// embedded views and leave the GLB, normal maps and other rigs alone.
+function skipWhiteMaps({materials,textures,images,bufferViews}){
+  function matches(texture,file){
+    const image=images?.[textures?.[texture?.index]?.source]
+    const view=bufferViews?.[image?.bufferView]
+    return image?.mimeType==='image/png'&&view?.byteLength===596&&view.name===file
+  }
+  for(const {name,pbrMetallicRoughness:pbr} of materials??[]){
+    if(name==='Texture'&&matches(pbr?.metallicRoughnessTexture,'Texture_metallicRoughness.png'))
+      delete pbr.metallicRoughnessTexture
+    if(name==='GTR_35_2024_INT_LEATHER'&&matches(pbr?.baseColorTexture,'GTR_35_2024_INT_LEATHER_baseColor.png'))
+      delete pbr.baseColorTexture
+  }
+}
+
+// Three uses green for roughness, blue for metalness and red for AO.
+// These supplied palettes contain 255 in each channel omitted here.
+// The asset tests check every palette entry before any model update.
+// Keep the original samples and mipmaps, with no extra canvas conversion.
+export function compactSurface({id},material){
+  const {name,roughnessMap,metalnessMap,aoMap}=material
+  if(!roughnessMap||!metalnessMap||roughnessMap.source!==metalnessMap.source)return
+  if(id==='countach'&&name==='Source2'||id==='aventador'&&(name==='Source1'||name==='Source17')){
+    material.metalnessMap=null
+    roughnessMap.format=RGFormat
+  }else if(id==='aventador'&&name==='Source21'||id==='gt3rs'&&name==='Source15'){
+    material.roughnessMap=null
+  }else if(id==='s13'&&name==='number_tex'&&aoMap?.source===roughnessMap.source){
+    material.roughnessMap=material.metalnessMap=null
+    aoMap.format=RedFormat
+  }
+}
 
 // The garage and both opponents can load the same supplied GLB. Keep the
 // decoded images only while a car using this exact specification is alive.
@@ -21,6 +56,7 @@ export function vehicleImages(loader,spec){
   const cabin=new Set()
   loader.register(parser=>{
     const hook={name:'VehicleImages'}
+    if(spec.rig==='sketchfab-r35')hook.beforeRoot=()=>skipWhiteMaps(parser.json)
     if(Cache.enabled||!parser.json.images?.length||
       !parser.json.images.every(image=>image.bufferView!=null))return hook
     const pool=acquire()

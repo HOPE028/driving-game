@@ -21,7 +21,7 @@ import {CarScreen,fitScreen} from './carplay-screen.js'
 import {carplay} from './carplay.js'
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js'
 import {skipUnusedChannels,skipRivalCabin,compactIndices,cabinPart,fixedTrim,rigGeometry,rivalPanels} from './vehicle-geometry.js'
-import {vehicleImages} from './vehicle-images.js'
+import {vehicleImages,compactSurface} from './vehicle-images.js'
 import { environment } from './reflections.js'
 export { finishes } from './finishes.js'
 export { environment }
@@ -189,6 +189,7 @@ async function rigVehicle(model,spec,mirrorMap,cabinData,images,remote){
     if(!item.isMesh) return
     compactIndices(item.geometry)
     let m=item.material
+    compactSurface(spec,m)
     const name=m.name
     if(name==='Paint'){
       m=item.material=new T.MeshPhysicalMaterial({color:0x155ad6,roughness:.255,metalness:.61,clearcoat:1,clearcoatRoughness:.105,side:T.DoubleSide})

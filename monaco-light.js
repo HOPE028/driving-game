@@ -1,4 +1,6 @@
 import * as T from 'three'
+import {shadowMap} from './shadow-target.js'
+import {leafLookup} from './monaco-gardens.js'
 import {cullScenery} from './scenery-culling.js'
 import {harbourSkyline} from './monaco-water.js'
 import {fanFinish} from './monaco-spectators.js'
@@ -8,7 +10,7 @@ import {carLighting,carShadowShader} from './monaco-reflections.js'
 // A large fixed depth map holds the skyline. A second, much finer one
 // resolves the shutters, rail posts and tree shadows around the camera.
 // Refresh only after the camera has crossed a cell, never on every frame.
-function sunlight(b,meshes,trees,people){
+function sunlight(b,meshes,{sunTrees:trees,records},people){
   const uniforms={
     sunAxis:{value:b.sun},dryCity:{value:1},sunWash:{value:new T.Vector3(...(b.map.sunWash??[1,1,1]))},
     cityDepth:{value:null},cityProjection:{value:new T.Matrix4()},
@@ -24,12 +26,11 @@ function sunlight(b,meshes,trees,people){
   // Use separate instances so the colour probes retain the foliage shader.
   const canopy=b.textures.shoot?new T.ShaderMaterial({
     colorWrite:false,side:T.DoubleSide,allowOverride:false,
-    uniforms:{leaves:{value:b.textures.shoot}},
-    vertexShader:`
-      attribute vec3 botany;
+    uniforms:{leaves:{value:b.textures.shoot},leafTable:records},
+    vertexShader:leafLookup+`
       varying vec3 mask;
       void main(){
-        mask=botany;
+        mask=leafRecord().xyz;
         gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);
       }
     `,
@@ -87,25 +88,18 @@ function sunlight(b,meshes,trees,people){
     for(const mesh of people)mesh.removeFromParent()
   }
   function target(size,sampler){
-    const rt=new T.WebGLRenderTarget(size,size,{
-      format:T.RedFormat,depthTexture:new T.DepthTexture(size,size)
-    })
-    const depth=sampler.value=rt.depthTexture
-    depth.compareFunction=T.LessEqualCompare
-    depth.minFilter=depth.magFilter=T.LinearFilter
-    return rt
+    const map=shadowMap(size)
+    sampler.value=map.depthTexture
+    return map
   }
   function bake(renderer,light,map,projection){
     light.updateMatrixWorld()
     projection.value.multiplyMatrices(light.projectionMatrix,light.matrixWorldInverse)
-    const previous=renderer.getRenderTarget()
-    try{
-      renderer.setRenderTarget(map)
-      renderer.render(casters,light)
-    }finally{renderer.setRenderTarget(previous)}
+    map.render(renderer,casters,light)
   }
   return {
     uniforms,
+
     update(renderer,eye,wet,carDepth,quality){
       uniforms.dryCity.value=wet?0:1
       if(!renderer)return
@@ -192,7 +186,7 @@ export const sunShader=`
 // Preserve the asphalt, rain, façade and livery shader hooks. Materials
 // sharing the same Three.js flags still need distinct surface programs.
 export function lighting(scene,b,meshes,gardens,crowd,reflected){
-  const sun=sunlight(b,meshes,gardens.sunTrees,crowd.shadows)
+  const sun=sunlight(b,meshes,gardens,crowd.shadows)
   const car=carLighting(scene,b,meshes,gardens.sunTrees,sun,sunShader,reflected)
   const garden=gardens.material.onBeforeCompile
   gardens.material.onBeforeCompile=shader=>{

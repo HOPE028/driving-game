@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {shadowMap} from './shadow-target.js'
 import {sunDirection} from './effects.js'
 import {cullScenery} from './scenery-culling.js'
 
@@ -66,9 +67,7 @@ export function localSun(meshes,props){
     if(!changed&&(!moving||time-stamp<.09)&&last.distanceToSquared(eye)<(quality?.level>=2?26:17)**2)return
     if(!target){
       const size=Math.min(2048,renderer.capabilities.maxTextureSize)
-      target=new T.WebGLRenderTarget(size,size,{
-        format:T.RedFormat,depthTexture:new T.DepthTexture(size,size)
-      })
+      target=shadowMap(size,{compare:false})
       uniforms.streetDepth.value=target.depthTexture
       uniforms.streetTexel.value=1/size
     }
@@ -80,15 +79,12 @@ export function localSun(meshes,props){
     light.updateMatrixWorld()
     uniforms.streetProjection.value.multiplyMatrices(light.projectionMatrix,light.matrixWorldInverse)
     if(quality)quality.secondary=true
-    try{
-      renderer.setRenderTarget(target)
-      renderer.render(casters,light)
-      uniforms.streetSun.value=true
-      last.copy(eye)
-      broken=props.broken.length
-      moving=props.moving.size
-      stamp=time
-    }finally{renderer.setRenderTarget(previous)}
+    target.render(renderer,casters,light)
+    uniforms.streetSun.value=true
+    last.copy(eye)
+    broken=props.broken.length
+    moving=props.moving.size
+    stamp=time
   }
   function receive(mat,street=false){
     const base=mat.onBeforeCompile,key=mat.customProgramCacheKey()
