@@ -49,7 +49,7 @@ export const allowed = new Set([
     'gotham-atlas','gotham-boroughs','gotham-coast','gotham-county',
     'gotham-freeways','gotham-geography','gotham-junctions','gotham-lots',
     'gotham-network','gotham-pavement','gotham-skyline','gotham-stream',
-    'gotham-surface','gotham-traffic','gotham-water','gotham-world',
+    'gotham-surface','gotham-traffic','gotham-water','gotham-visibility','gotham-world',
     'gotham-layout','gotham-buildings','gotham-expressway','gotham-art','gotham-scenery','gotham-streets',
     'gotham-architecture','gotham-bay','gotham-bay-art','gotham-river','gotham-river-art','gotham-signs','gotham-chart','gotham-parks','gotham-harbor','gotham-lamps','gotham-pylons','gotham-highway','gotham-light','gotham-rail','city-deck',
     'city-starts','city-menu','city-optics','city-daylight','city-routes','city-route-art','city-landmarks','city-country','city-port','city-wheels','impact-physics','city-props','fixture-motion','pole-physics','city-debris',

@@ -23,6 +23,10 @@ function ground(x,z){
 export function countySurface(network){
   const {segments,highways}=network
   const walls=spatial()
+  // Rails already have a spatial index through their source segments.
+  // Bound their working set independently of how far the driver travels.
+  const railCache=new Array(2048),empty=[]
+  let cursor=0
   const barricades=[]
   function locate(x,z,level=0){
     const near=segments.at(x,z)
@@ -84,10 +88,14 @@ export function countySurface(network){
   function barriers(seg){
     if(seg.rails)return seg.rails
     const {road,a,b,water}=seg
-    const rails=seg.rails=[]
-    if(!road.level&&!water)return rails
+    if(!road.level&&!water)return empty
     const y=(a.y+b.y)/2,station=(a.s+b.s)/2
-    if(!water&&y<.48)return rails
+    if(!water&&y<.48)return empty
+    const old=railCache[cursor]
+    if(old)old.rails=null
+    railCache[cursor]=seg
+    cursor=(cursor+1)%railCache.length
+    const rails=seg.rails=[]
     function add(side,type){
       const u=offset(a,side*road.width),v=offset(b,side*road.width)
       // Clear the whole merge throat and any street crossing under
@@ -103,9 +111,7 @@ export function countySurface(network){
           if((x-l.x-q*other.dx)**2+(z-l.z-q*other.dz)**2<(r.width+1.1)**2)return
         }
       }
-      const obj=wall(u,v,type)
-      rails.push(obj)
-      walls.insert(obj,u,v,6)
+      rails.push(wall(u,v,type))
     }
     if(road.kind==='highway'&&y>3.8&&station>54&&station<road.length-54)add(0,'divider')
     for(const side of [-1,1]){
@@ -116,14 +122,18 @@ export function countySurface(network){
   }
   function wallContact(car){
     const {x,z}=car
-    for(const seg of segments.at(x,z))if(seg.road.level||seg.water)barriers(seg)
     let hit=null
     const y=car.bottomY??car.groundY??car.y??0
-    for(const obj of walls.at(x,z)){
-      if(Math.abs(y-obj.y)>3.4)continue
+    function check(obj){
+      if(Math.abs(y-obj.y)>3.4)return
       const next=contactOverlap(car,obj)
       if(next&&(!hit||next.depth>hit.depth))hit=next
     }
+    for(const seg of segments.at(x,z)){
+      if(!seg.road.level&&!seg.water)continue
+      for(const obj of barriers(seg))check(obj)
+    }
+    for(const obj of walls.at(x,z))check(obj)
     return hit
   }
   return {locate,barriers,barricades,wallContact}

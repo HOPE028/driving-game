@@ -1,3 +1,5 @@
+import {Box3,Vector3} from 'three'
+import {streetView} from './gotham-visibility.js'
 import {distanceToWater} from './gotham-geography.js'
 import {Batch} from './scenery.js'
 import {createShadowGround} from './shadow-ground.js'
@@ -31,6 +33,19 @@ function contactGround(tiles){
   return {visit,heights}
 }
 
+// Bound each batch once as it arrives. Test a whole group before
+// touching individual materials and keep transparent halo margins.
+function submit(list,mesh,mirror,probe){
+  const g=mesh.geometry
+  if(!g.boundingBox)g.computeBoundingBox()
+  if(mesh.material.transparent){
+    g.boundingBox.expandByScalar(8)
+    g.boundingSphere.radius+=8
+  }
+  list.bounds??=new Box3()
+  list.bounds.union(g.boundingBox)
+  list.push({mesh,mirror,probe})
+}
 function release(meshes){
   for(const {mesh,mirror,probe} of meshes){
     mirror?.removeFromParent()
@@ -39,6 +54,8 @@ function release(meshes){
     mesh.geometry.dispose()
   }
   meshes.length=0
+  meshes.bounds=null
+  meshes.culled=false
 }
 
 export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn){
@@ -65,7 +82,7 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
       if(!batch.pos.length)continue
       const mesh=batch.finish(root)
       if(detail){
-        tile.trim.push({mesh})
+        submit(tile.trim,mesh)
         continue
       }
       let mirror,probe
@@ -74,7 +91,7 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
         weather.reflected.add(mirror)
       }
       if(finish&&paintKeys.has(key))probe=finish.attach(mesh)
-      tile.meshes.push({mesh,mirror,probe})
+      submit(tile.meshes,mesh,mirror,probe)
     }
     mirrors(tile)
   }
@@ -90,7 +107,7 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
         if(lot.height>=19)silhouette(b,lot)
       }
       for(const batch of [b.city,b.metal,b.lights]){
-        if(batch.pos.length)meshes.push({mesh:batch.finish(root)})
+        if(batch.pos.length)submit(meshes,batch.finish(root))
       }
     }
     far.set(id,{x,z,meshes})
@@ -181,15 +198,24 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
     lights.update(x,z,tiles)
     return shore
   }
-  // Re-evaluate tight boxes for each real camera, including the rear
-  // mirror. The large bounding spheres of towers and viaducts otherwise
-  // submit whole blocks behind the driver or across a parallel street.
-  function select(frustum){
+  const eye=new Vector3(),view=streetView()
+  // Each real camera has its own view. The wet-road and paint passes
+  // keep independent mesh instances and never inherit this selection.
+  function select(frustum,camera){
+    eye.setFromMatrixPosition(camera.matrixWorld)
+    view.begin(eye,camera.near)
+    for(const tile of tiles.values()){
+      if(Math.abs(tile.x-eye.x)>size/2+300||Math.abs(tile.z-eye.z)>size/2+300)continue
+      for(const lot of tile.lots)view.block(lot)
+    }
     function visible(list){
+      if(!list.length)return
+      const outside=!frustum.intersectsBox(list.bounds)||view.hidden(list.bounds)
+      if(outside&&list.culled)return
+      list.culled=outside
       for(const {mesh} of list){
-        const g=mesh.geometry
-        if(!g.boundingBox)g.computeBoundingBox()
-        mesh.visible=mesh.material.transparent||frustum.intersectsBox(g.boundingBox)
+        const box=mesh.geometry.boundingBox
+        mesh.visible=!outside&&frustum.intersectsBox(box)&&!view.hidden(box)
       }
     }
     for(const tile of tiles.values()){

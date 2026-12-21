@@ -49,9 +49,9 @@ export function skyline(b,lot){
     }
     for(const s of [-1,1]){
       const p=b.frame(x,z,s*rz,-s*rx)
-      p.wall(b.city,0,2.38,w/2,d,4.95,panel(1,d/22,.18),0x9f8577)
+      p.wall(b.city,0,2.38,-w/2,d,4.95,panel(1,d/22,.18),0x9f8577)
     }
-    f.wall(b.city,0,2.38,d/2,w,4.95,panel(k,w/21,.18),0xc8bfb4)
+    b.frame(x,z,-rx,-rz).wall(b.city,0,2.38,-d/2,w,4.95,panel(k,w/21,.18),0xc8bfb4)
     b.spill(f.at(0,3,-d/2-2.8),12,lamps[seed%8],.48)
   }
   const top=crown?h*.72:h
@@ -104,7 +104,9 @@ export function frontage(b,lot,max){
       const [x,,z]=f.at(u,0,edge-1.03)
       const sign=b.frame(x,z,rz,-rx)
       sign.box(0,8.86,0,1.24,6.91,.24,iron,b.relief)
-      for(const dir of [-1,1])sign.wall(b.city,0,8.86,dir*.13,1.18,6.79,blade(seed>>>6),0xffffff,1.58)
+      for(const dir of [-1,1]){
+        b.frame(x,z,rz*dir,-rx*dir).wall(b.city,0,8.86,-.13,1.18,6.79,blade(seed>>>6),0xffffff,1.58)
+      }
     }
   }
   if(!max)return
@@ -151,27 +153,50 @@ export function windowGlass(material){
     base(shader)
     shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`
       #include <color_fragment>
-      vec3 V=normalize(cameraPosition-street);
-      vec3 N=normalize(cross(dFdx(street),dFdy(street)));
+      vec3 toEye=cameraPosition-street;
+      float range2=dot(toEye,toEye);
+      vec3 surfaceNormal=cross(dFdx(street),dFdy(street));
       float panelId=cell.x+(3.-cell.y)*4.;
-      if(panelId<7.5){
+      if(panelId<7.5&&range2<250000.){
+        vec3 V=normalize(toEye),N=normalize(surfaceNormal);
+        float detail=1.-smoothstep(62500.,250000.,range2);
         bool glass=panelId>=3.&&panelId<=5.;
         vec2 bay=fract(vMapUv*vec2(panelId==6.?4.:8.,8.));
         float frame=min(bay.x,1.-bay.x);
         float room=glass?.052:panelId==6.?.248:.18;
-        float inset=smoothstep(room-.025,room+.01,frame)*
-          smoothstep(glass?.054:.22,glass?.085:.26,bay.y)*(1.-smoothstep(glass?.93:.81,glass?.97:.87,bay.y));
+        vec2 edge=vec2(room,glass?.07:.22);
+        vec2 extent=vec2(1.-room,glass?.95:.84);
+        vec2 opening=smoothstep(edge-.018,edge+.018,bay)*(1.-smoothstep(extent-.018,extent+.018,bay));
+        float inset=opening.x*opening.y;
+        // Only nearby panes need depth. Follow the eye ray to the
+        // first wall, ceiling or floor in a recessed room. The atlas
+        // still decides which windows are occupied and their colour.
+        if(inset>.001&&range2<19600.){
+          vec2 windowUV=clamp((bay-edge)/(extent-edge),0.,1.);
+          vec2 dir=-vec2(dot(V,vec3(N.z,0.,-N.x)),V.y)/max(.12,abs(dot(N,V)));
+          dir*=vec2(glass?.89:1.2,1.05);
+          vec2 wall=mix(windowUV,1.-windowUV,step(vec2(0.),dir))/max(abs(dir),vec2(.001));
+          float reach=min(1.,min(wall.x,wall.y));
+          vec2 hit=windowUV+reach*dir;
+          float strength=inset*(1.-smoothstep(3600.,19600.,range2));
+          float ceiling=smoothstep(.97,1.,hit.y);
+          float light=ceiling*(1.-smoothstep(.2,.23,abs(hit.x-.5)))*
+            (1.-smoothstep(.04,.085,abs(reach-.46)));
+          float reveal=mix(.53,.98,smoothstep(.01,.35,reach));
+          reveal+=.17*ceiling+.44*light-.21*(1.-smoothstep(.01,.055,hit.y));
+          diffuseColor.rgb*=mix(1.,reveal,strength);
+        }
         vec3 R=reflect(-V,N);
-        float facing=1.-abs(dot(N,V));
+        float facing=clamp(1.-abs(dot(N,V)),0.,1.);
         vec2 grid=vec2(dot(R.xz,vec2(24.,-33.)),R.y*20.);
         float reveal=1.-smoothstep(0.,.11,frame);
-        diffuseColor.rgb*=1.-.34*reveal;
+        diffuseColor.rgb*=1.-.34*reveal*detail;
         float tower=.21+.38*fract(floor(grid.x*.18)*.618);
         float glow=step(.71,fract(floor(grid.x)*.378+floor(grid.y)*.431));
         glow*=smoothstep(.08,.19,fract(grid.y))*(1.-smoothstep(.63,.86,fract(grid.y)));
         vec3 reflection=mix(vec3(.019,.039,.072)+glow*vec3(.23,.19,.143),
           vec3(.112,.175,.279),smoothstep(tower-.012,tower+.017,R.y));
-        diffuseColor.rgb+=inset*reflection*(.19+.68*pow(facing,3.));
+        diffuseColor.rgb+=inset*reflection*(.19+.68*pow(facing,3.))*detail;
       }
     `)
   }

@@ -102,6 +102,9 @@ function plantGardens(root,b,city,photos,map){
 function countyWorld(root,max,scene,city,spawn,scans,photos){
   const clock={value:0},lights=lightPlan(max)
   const facades=nightAtlas(max)
+  // All shop fronts, podiums and tower walls face outward. Reject
+  // their backs before the window and masonry fragment work.
+  facades.mat.side=T.FrontSide
   windowGlass(facades.mat)
   const b={
     city:facades,signs:screenAtlas(max,clock),
@@ -139,6 +142,7 @@ function countyWorld(root,max,scene,city,spawn,scans,photos){
   // signalOffset so the renderer and drivers use the same green phase.
   const nodes=city.junctions.nodes.filter(n=>n.signalised).map((n,id)=>({...n,id}))
   const changeLights=signals(b,{nodes})
+  let signalSecond=-1
   banks(b,city)
   bridgeTowers(b,city)
   countySigns(b,city,max)
@@ -188,7 +192,12 @@ function countyWorld(root,max,scene,city,spawn,scans,photos){
         const open=Math.max(shore,Math.min(1,Math.max(0,(car.groundY??0)/16)))
         scene.fog.density=car.wetness?.0031-open*.00165:.00238-open*.00151
       }
-      changeLights(time)
+      // Signal offsets and phase boundaries are whole seconds.
+      const second=Math.floor(time)
+      if(second!==signalSecond){
+        changeLights(second)
+        signalSecond=second
+      }
       trees.update?.(time,x,z,!!car.wetness)
       water(tideTime,car,!!car.wetness,shore)
       b.solids.debris.draw(b.solids,x,z)
