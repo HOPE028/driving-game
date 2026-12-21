@@ -100,6 +100,18 @@ I replayed the large tiled batches on each Max layout below in Node 24, rotating
 | Monza | 31.7 ms | 18.9 ms |
 | Hikari City | 26.0 ms | 17.9 ms |
 
+### Daylight shadows in Hikari
+
+A nighttime start uses the street lamps. Keeping the 3,277 building footprints in drawing order lets us wait to paint the sun shadows until a daytime drive needs them. Switching back to night releases the daylight texture. This avoids one 3072 × 3072 canvas on both Max presets, or 36 MiB of RGBA pixels. On Performance it avoids a 2048 × 2048 canvas, or 16 MiB. These are backing image sizes. The browser can allocate physical memory differently.
+
+I compared the original and deferred canvases in the same Chrome scene, switching from a dry night to daylight, rain, a wet night and daylight again. The shadow pixels matched at every detail level. I also switched between the original and deferred texture on the same camera, including the rear view. The daylight images matched across all three presets. A fresh night drive allocated no daylight canvas, and changing the rain alone did not allocate one.
+
+### Keeping the Gotham test moving
+
+The longer Gotham route turns onto Seventh Avenue before rejoining the Crosstown Expressway. The [test driver](tests/city-driver.js) moves into the curb lane before its right turn. Without that lane change it cut across through traffic, and the F1 stopped about 7.1 km into a dry run. A stopped car could give an artificially high frame rate.
+
+I repeated the loop with all ten cars using the 120 Hz driving simulation on the road layout from `36af4ce`. Across 9,941 seconds of simulated driving and 175.6 km in normal and rush traffic, no car took damage and the longest continuous stop was 17 seconds. The F1 alone covered 33.25 km in 30 minutes 50 seconds. With the updated fleet from `2b1a5df`, the F1, GT-R and Batmobile covered 84.65 km in 4,860 seconds without damage. The longest stop was 21 seconds. These are route checks, separate from the Chrome frame measurements.
+
 ### Traffic in Hikari City and Gotham
 
 Straight city lanes keep their direction. At 120 Hz the game can reuse the sine and cosine of the lane heading for every car on a straight. Turning, sideways movement during a lane change and travel on the curved expressways still use the car's current heading. [Traffic tests](tests/city-traffic.test.js) check both velocity components against that heading.

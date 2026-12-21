@@ -21,9 +21,9 @@ import {blade,cityAtlas,floors,paving,poster,posterDirectory,shopDirectory,store
 const sides=[-1,1]
 const dark=0x283544,steel=0x81858a,ivory=0xf9eedb,vermilion=0xf04225
 
-// Sun shadows are baked once into a plan of the flat streets. Store one
+// Sun shadows are painted into a plan of the flat streets. Store one
 // coverage value per ground texel so overlapping towers cast a single shade.
-function cityShadows(max){
+function cityShadows(max,blocks){
   const canvas=document.createElement('canvas')
   canvas.width=canvas.height=max?3072:2048
   const c=canvas.getContext('2d')
@@ -33,7 +33,7 @@ function cityShadows(max){
   c.fillStyle='white'
   c.fillRect(-800,-800,1600,1600)
   c.fillStyle='black'
-  function cast(x,z,w,d,h){
+  for(const [x,z,w,d,h] of blocks){
     const a=x-w/2,b=x+w/2,u=z-d/2,v=z+d/2
     const dx=h*.75/.48,dz=h*.55/.48
     c.beginPath()
@@ -41,7 +41,7 @@ function cityShadows(max){
     c.lineTo(b+dx,v+dz);c.lineTo(a+dx,v+dz);c.lineTo(a,v)
     c.fill()
   }
-  return {context:c,cast}
+  return texture(c,2)
 }
 
 // Local +X points to the right, positive depth away from the viewer.
@@ -101,7 +101,7 @@ function shopfront(b,p,u,d,w,id,shadow,max){
     }
     const [x,,z]=at(u,0,d-1)
     const [a,,c]=at(l,0,d-1)
-    shadow.cast(x,z,2*Math.abs(a-x)||1.6,2*Math.abs(c-z)||1.6,2.8)
+    shadow.push([x,z,2*Math.abs(a-x)||1.6,2*Math.abs(c-z)||1.6,2.8])
   }
   if(id===3||id===6){
     for(const x of [l+1.1,r-1.1]){
@@ -147,7 +147,7 @@ function building(b,p,u,d,w,depth,count,kind,shops,max,random,shadow,address){
   const old=city.district(cx,cz)
   const h=old?townHouse(b,p,u,d,w,depth,shops,max):4+count*3.3
   b.solids.addBox(cx,cz,width,length,h)
-  shadow.cast(cx,cz,width,length,h)
+  shadow.push([cx,cz,width,length,h])
   b.occluders.push({x:cx,y:h/2,z:cz,nx:1,nz:0,w:width/2,h:h/2,d:length/2})
   if(old)return
   function side(a,s,c,t,front){
@@ -386,9 +386,8 @@ function tower(b,p){
 
 // Keep painted markings and pavement in the very same shade as the tar.
 // The puddle shader is installed first so all weather uniforms survive.
-function shadeStreets(meshes,shadow,max,sun){
-  const map=texture(shadow.context,2)
-  const wet={value:0},streetPlan={value:map}
+function shadeStreets(meshes,max,sun){
+  const wet={value:0},streetPlan={value:null}
   for(const key of ['city','road','paint','props','timber']){
     const mat=meshes[key].material
     const base=mat.onBeforeCompile
@@ -435,7 +434,7 @@ function shadeStreets(meshes,shadow,max,sun){
     }
     sun?.receive(mat,true)
   }
-  return {wet,map,streetPlan}
+  return {wet,streetPlan}
 }
 
 export function cityScenery(root,max,scene,ultra=false){
@@ -452,7 +451,9 @@ export function cityScenery(root,max,scene,ultra=false){
     crowns:new Batch('City · street trees',foliage(),{alphaTest:.34}),detailed:max,
     occluders:[],solids:new CityProps(city.heightNear),sidewalks:sidewalks(),lamps:[],tenants:ultra?tenantLight():null
   }
-  const frame=streets(b),shadow=cityShadows(max)
+  // Keep the building footprints in paint order. Night drives use
+  // the street lamps and never need the daytime shadow canvas.
+  const frame=streets(b),shadow=[]
   const lights=cityRoads(b,frame)
   const walk=boulevard(b,frame,shadow,max)
   festival(b,frame,max)
@@ -469,7 +470,7 @@ export function cityScenery(root,max,scene,ultra=false){
   summitHaze(meshes.hills.material,horizon)
   if(max)meshes.road.material.defines={DETAILED_PUDDLES:1,HINOKI_TUNNEL:1}
   const sun=ultra?localSun(meshes,b.solids):null
-  const shade=shadeStreets(meshes,shadow,max,sun)
+  const shade=shadeStreets(meshes,max,sun)
   const wind=rustle(meshes.crowns.material,shade.wet)
   const optics=ultra?cityOptics(meshes,b.tenants,shade.wet):null
   for(const mesh of Object.values(meshes)){
@@ -495,7 +496,7 @@ export function cityScenery(root,max,scene,ultra=false){
     const image=weather.reflected.children.find(m=>m.geometry===mesh.geometry)
     image?.traverse(tile=>add(tile,near?90:200))
   }
-  let lastX=Infinity,lastZ=Infinity,lamps
+  let lastX=Infinity,lastZ=Infinity,lamps,daylight
   return {...weather,meshes,shadowGround,occluders:b.occluders,props:b.solids,
     daylight:sun?.render,people,
     setWet(rain,night=false){
@@ -503,7 +504,12 @@ export function cityScenery(root,max,scene,ultra=false){
       meshes.bloom.material.visible=night
       if(night)lamps??=streetLights(root,weather.reflected,b.lamps,b.solids,false,3600)
       lamps?.setNight(night)
-      shade.streetPlan.value=night?lamps.map:shade.map
+      if(night&&daylight){
+        daylight.dispose()
+        daylight=null
+      }
+      if(!night)daylight??=cityShadows(max,shadow)
+      shade.streetPlan.value=night?lamps.map:daylight
       weather.setWet(rain,night)
       meshes.foundation.material.color.copy(meshes.metal.material.color)
     },
@@ -525,7 +531,7 @@ export function cityScenery(root,max,scene,ultra=false){
       removeCulling()
       people.dispose()
       weather.dispose()
-      shade.map.dispose()
+      daylight?.dispose()
       sun?.dispose()
       optics?.dispose()
       lamps?.dispose()

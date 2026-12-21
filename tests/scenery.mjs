@@ -37,6 +37,33 @@ async function checkVehiclePrograms(page){
 // Fresh Playwright page at the default garage. Retain the four original
 // vertices per quad only for this test. Both versions share the same
 // textures, lighting and frozen camera, including the rear and wet views.
+// Hikari shares a sampler between sunlight on the street and pools of
+// light from the lamps. Check both handoffs on the material in use.
+async function cityLightingTest(page,max){
+  const sizes=await page.evaluate(()=>{
+    const {renderer,scene,track}=window.sceneryGame.world
+    let plan
+    scene.traverse(({material})=>{
+      if(material&&!plan)plan=renderer.properties.get(material).uniforms?.blockShadow
+    })
+    if(!plan?.value)throw Error('Missing street lighting')
+    const day=plan.value
+    let released=0
+    day.addEventListener('dispose',()=>released++)
+    track.setWet(true,false)
+    if(plan.value!==day)throw Error('Rain rebuilt daylight shadows')
+    track.setWet(true,true)
+    const night=plan.value
+    track.setWet(false,true)
+    if(!night||night===day||plan.value!==night||released!==1)throw Error('Night lighting handoff')
+    track.setWet(false,false)
+    if(plan.value===day||plan.value===night)throw Error('Daylight texture not restored')
+    return [day,plan.value].map(({image})=>[image.width,image.height])
+  })
+  const size=max?3072:2048
+  assert.deepEqual(sizes,[[size,size],[size,size]])
+}
+
 export async function sceneryTest(page,{max,city=false}={}){
   await page.waitForSelector('#drive',{timeout:60000})
   await page.evaluate(async()=>{
@@ -284,5 +311,6 @@ export async function sceneryTest(page,{max,city=false}={}){
     assert.ok(result.culled<result.full,id+' must skip some work')
     results.push(result)
   }
+  if(city)await cityLightingTest(page,max)
   return results
 }
