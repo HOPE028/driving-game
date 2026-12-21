@@ -50,7 +50,8 @@ export function countySigns(b,layout,max){
     if(road.number){
       const {p,heading,road:main}=road.from
       const near=main.sample(clamp(p.s-185*heading,40,main.length-40))
-      sign(near,heading,main,road.name,'EXIT  '+road.number+'   ·   185 m',true)
+      const metres=Math.round(Math.abs(p.s-near.s))
+      sign(near,heading,main,road.name,'EXIT  '+road.number+'   ·   '+metres+' m',true)
     }else{
       const p=road.sample(34)
       sign(p,1,road,road.name,'EXPRESSWAY',false)
@@ -70,7 +71,7 @@ export function countySigns(b,layout,max){
       road.key==='trigate'&&start>road.length/2?'Robert Kane Bridge':'Trigate Bridge'
     for(const dir of sides)sign(road.sample(dir>0?start:end),dir,road,bridge,'GOTHAM RIVER',false)
   }
-  const rows=Math.ceil(cards.length/cols)
+  const rows=Math.ceil(cards.length/cols)+1
   canvas.width=w*cols;canvas.height=h*rows
   const c=canvas.getContext('2d')
   b.boards=new Batch('Gotham · overhead signs',texture(c,4))
@@ -98,8 +99,42 @@ export function countySigns(b,layout,max){
       [(x+.004)/cols,1-(y+.987)/rows,(x+.996)/cols,1-(y+.013)/rows],0xffffff,1.28)
     frame.box(mid,p.y+size*.125+7,-.77,size*.68,.065,.14,white,b.lights)
   }
+  streetLetters(b,c,rows)
   b.boards.mat.map.needsUpdate=true
 }
+
+// Reserve one strip on the existing sign sheet for all the lettering
+// in the county. Only approaches in the close detail pass need names.
+function streetLetters(b,c,rows){
+  const alphabet=' ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-.'
+  const cell=c.canvas.width/48,h=c.canvas.height/rows
+  c.fillStyle='#0e533e'
+  c.fillRect(0,c.canvas.height-h,c.canvas.width,h)
+  c.font='bold '+h*.64+'px Arial'
+  c.fillStyle='#fbfff7'
+  c.textAlign='center'
+  c.textBaseline='middle'
+  const letters=new Map()
+  for(let i=0;i<alphabet.length;i++){
+    c.fillText(alphabet[i],(i+.5)*cell,c.canvas.height-h*.47,cell*.86)
+    letters.set(alphabet[i],[(i+.026)/48,.052/rows,(i+.974)/48,.948/rows])
+  }
+  b.streetName=(f,d,mid,street)=>{
+    const name=street.toUpperCase(),width=Math.min(3.12,name.length*.224+.35)
+    const step=width/(name.length+1)
+    f.box(mid,6.04,d,width+.12,.79,.14,0x194034,b.hardware)
+    f.wall(b.hardware,mid,6.04,d-.082,width+.065,.694,undefined,0xc3d9c7)
+    // One continuous row of adjacent glyphs, with a half space at each end.
+    for(const side of sides)f.wall(b.boards,mid+side*(width/2-step/4),6.04,d-.116,
+      step/2,.62,letters.get(' '),0xffffff,1.18)
+    for(let i=0;i<name.length;i++){
+      f.wall(b.boards,mid+step*(i-(name.length-1)/2),6.04,d-.116,step,.62,
+        letters.get(name[i])??letters.get('-'),0xffffff,1.18)
+    }
+    for(const dx of [-.28,.28])f.box(mid+width*dx,6.48,d,.065,.27,.095,steel,b.hardware)
+  }
+}
+
 
 function parapet(b,{a,b:end,type}){
   const dx=end.x-a.x,dz=end.z-a.z
@@ -130,6 +165,39 @@ export function distantDeck(b,{a,b:end,road,water}){
   for(const side of sides){
     const s=side*w
     b.metal.quad(xyz(a,s,.8),xyz(end,s,.8),xyz(end,s,-1.12),xyz(a,s,-1.12),steel)
+  }
+}
+
+// Lay the arrow on the sampled grade so the nose stays on a crest.
+// u is measured to the driver's right, including on the return lanes.
+function directionArrow(paint,road,station,dir,lane,exit){
+  const at=(u,d)=>xyz(road.sample(station+dir*d),dir*(lane+u),.031)
+  const ink=0xf8f5e8
+  paint.quad(at(-.17,-3.34),at(.17,-3.34),at(.17,1.64),at(-.17,1.64),ink)
+  const tip=at(0,3.53)
+  paint.quad(at(-.79,1.47),at(.79,1.47),tip,tip,ink)
+  if(!exit)return
+  paint.quad(at(0,-1.42),at(0,-2.03),at(1.27,-.19),at(1,.07),ink)
+  const fork=at(1.62,1.42)
+  paint.quad(at(.45,.26),at(1.61,-.51),fork,fork,ink)
+}
+
+function laneGuidance(b,seg){
+  const {road,a,b:end}=seg
+  if(road.kind==='highway'){
+    for(const ramp of road.exits){
+      const {heading,p}=ramp.from
+      for(const lead of [111,46]){
+        const s=p.s-heading*lead
+        if(s>=a.s&&s<end.s&&s>6&&s<road.length-6){
+          directionArrow(b.paint,road,s,heading,10.6,true)
+        }
+      }
+    }
+  }else if(road.kind==='ramp'){
+    for(let s=Math.ceil((a.s-63)/101)*101+63;s<end.s&&s<road.length-35;s+=101){
+      directionArrow(b.paint,road,s,1,0,false)
+    }
   }
 }
 
@@ -179,6 +247,7 @@ export function paving(b,layout,seg,near){
     }
     return
   }
+  if(deck||slip)laneGuidance(b,seg)
   const marking=(a,c,l,r,color)=>band(b.paint,a,c,l,r,.014,color)
   const steps=Math.max(1,Math.ceil(ds/6.5))
   for(let j=0;j<steps;j++){
@@ -187,7 +256,18 @@ export function paving(b,layout,seg,near){
     const p=j?road.sample(start):a,q=j+1===steps?end:road.sample(stop)
     for(const side of sides){
       const edge=side*(w-.45)
-      marking(p,q,edge-.074,edge+.074,white)
+      // Short white dashes mark a traversable edge. Suppress the slip's
+      // own boundary until it has cleared the through lanes.
+      const s=(start+stop)/2
+      const opening=deck&&road.open[side<0?0:1].some(([l,r])=>s>=l&&s<=r)
+      if(opening){
+        marking(p,road.sample(start+(stop-start)*.45),edge-.12,edge+.12,white)
+      }else if(slip){
+        const check=offset(road.sample(s),edge)
+        if(vacant(layout.network,check.x,check.z,.25,check.y,check.y,road)){
+          marking(p,q,edge-.074,edge+.074,white)
+        }
+      }else marking(p,q,edge-.074,edge+.074,white)
       if(!slip)marking(p,q,side*(deck?.55:.13)-.07,side*(deck?.55:.13)+.07,amber)
     }
   }
@@ -199,6 +279,24 @@ export function paving(b,layout,seg,near){
       marking(p,q,lane*side-.078,lane*side+.078,white)
     }
   }
+}
+
+// Prefer the far right corner, then the opposite pavement. Try a
+// longer arm only after checking both sides of the whole intersection.
+const mountOptions=[]
+const reach=[10.6,12.4,14.2,8.8,16,7,17.8,19.6,5.2,3.4,1.6,0,-2,-4,-6,-8.4,-9.7,-11,-11.8]
+for(const offsets of [[1.64,.86,2.54],[3.3,4.1,5]])for(const d of reach){
+  for(const foot of [1,-1])for(const away of offsets)mountOptions.push({foot,away,d})
+}
+
+export function signalSite(network,frame,width){
+  for(const {foot,away,d} of mountOptions){
+    const u=(width+away)*foot
+    const [x,,z]=frame.at(u,0,d)
+    if(!landAt(x,z)||!vacant(network,x,z,.32,0,7.2))continue
+    return {u,d:Math.max(6.6,d),anchor:d}
+  }
+  return null
 }
 
 export function furnishings(b,layout,poles,signals,max){
@@ -220,9 +318,11 @@ export function furnishings(b,layout,poles,signals,max){
       const w=road.width
       for(let n=-Math.floor(w);n<=w;n++)frame.strip(b.paint,n,-10.5,.5,2.94,.021,white)
       frame.strip(b.paint,w*.5,-13,w-.3,.38,.022,white)
-      const foot=frame.at(10.6,0,10.6)
-      if(!landAt(foot[0],foot[2])||!vacant(layout.network,foot[0],foot[2],.19,0,6.6))continue
-      signalMast(b,frame,10.6,10.6,node.id*2+axis)
+      const mount=signalSite(layout.network,frame,w)
+      if(!mount)continue
+      const {u,d,anchor}=mount
+      signalMast(b,frame,u,d,node.id*2+axis,undefined,false,w>7?[2,6]:[2.65],anchor)
+      b.streetName(frame,d,w>7?4:4.95,node.axes[1-axis].road.name)
     }
   }
 }

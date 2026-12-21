@@ -63,6 +63,20 @@ test('three lanes each way and every slip stay on an uninterrupted, barrier-free
   }
 })
 
+test('each signed exit belongs to the departing carriageway and has a clear shoulder',()=>{
+  const exits=network.highways.flatMap(h=>h.exits)
+  assert.equal(exits.length,network.ramps.filter(r=>r.number).length)
+  const numbers=new Set()
+  for(const ramp of exits){
+    const {road,heading,p}=ramp.from
+    const channel=road.open[heading>0?1:0]
+    assert.ok(channel.some(([a,b])=>a<=p.s&&p.s<=b),ramp.name)
+    assert.ok(heading>0?p.s>=52:road.length-p.s>=52)
+    numbers.add(ramp.number)
+  }
+  assert.equal(numbers.size,exits.length)
+})
+
 test('bridge termini have a matching collision barrier and a clear turning bay',()=>{
   const ends=county.pavement.barricades
   assert.equal(ends.length,7)

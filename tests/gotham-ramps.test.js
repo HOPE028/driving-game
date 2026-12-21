@@ -18,7 +18,7 @@ const {streets}=await import('../city-scenery.js')
 const {buildExpressways,roadClearance}=await import('../gotham-bay-art.js')
 const {riverDistricts}=await import('../gotham-river-art.js')
 const {bridgeTowers}=await import('../gotham-coast.js')
-const {countySigns}=await import('../gotham-pavement.js')
+const {countySigns,signalSite,vacant}=await import('../gotham-pavement.js')
 hook.deregister()
 
 // Use the actual meshes and collision world. Only the text printed on
@@ -159,4 +159,30 @@ test('County bridge cables and sign supports clear every ramp without losing a d
   const expected=ramps.length+beaches+county.pavement.barricades.length+crossings.length*2
   assert.equal(b.boards.pos.length/12,expected)
   checkRampLanes(ramps,4.15,[b.metal,b.lights,b.boards])
+})
+
+test('County lights have a clear support and visible lenses for every approach',()=>{
+  const frame=streets({})
+  const {network,junctions}=county
+  let count=0
+  for(const node of junctions.nodes){
+    if(!node.signalised)continue
+    for(const {road,s} of node.axes)for(const dir of [-1,1]){
+      const {nx,nz}=road.sample(s)
+      const f=frame(node.x,node.z,nx*dir,nz*dir)
+      const site=signalSite(network,f,road.width)
+      assert.ok(site,road.name)
+      const {u,d,anchor}=site
+      const [x,,z]=f.at(u,0,anchor)
+      assert.ok(vacant(network,x,z,.32,0,7.2),road.name)
+      assert.ok(d>6)
+      for(let t=Math.min(u,1.33);t<=Math.max(u,7.36);t+=.47){
+        const [a,,b]=f.at(t,0,d)
+        assert.ok(vacant(network,a,b,.22,4.25,7.1),road.name)
+      }
+      count++
+    }
+  }
+  assert.equal(count,junctions.nodes.filter(n=>n.signalised).length*4)
+  assert.ok(count>1600)
 })

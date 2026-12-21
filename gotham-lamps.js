@@ -118,17 +118,24 @@ export function rampBracket(b,[x,y,z],centre){
   b.metal.quad(a,c,p.at(-.073,top-.44,reach),p.at(-.073,y+.27,0),steel)
 }
 
-export function signalMast(b,p,u,d,id,joint,suspended=false){
+// The same support can approach from the far kerb. On skew streets a
+// short longitudinal boom keeps the heads visible beyond the stop line.
+export function signalMast(b,p,u,d,id,joint,suspended=false,lanes=[2,6],anchor=d){
+  const tip=u<0?7.36:1.33
+  const steelwork=b.hardware
   if(!suspended){
-    const at=(x,y,z)=>p.at(u-x,y,d+z)
-    p.box(u,.66,d,.34,1.16,.34,iron,b.hardware)
-    p.box(u,1.12,d,.35,.094,.35,0xffbc47,b.hardware)
-    arm(b.hardware,at,6.59,u-1.33,.104,joint)
-  }else{
-    p.box((u+1.33)*.5,6.59,d,u-1.33,.21,.21,steel,b.hardware)
+    p.box(u,.66,anchor,.34,1.16,.34,iron,steelwork)
+    p.box(u,1.12,anchor,.35,.094,.35,0xffbc47,steelwork)
+    if(d===anchor){
+      const at=(x,y,z)=>p.at(u-Math.sign(u)*x,y,d+z)
+      arm(steelwork,at,6.59,Math.abs(u-tip),.104,joint)
+    }else arm(steelwork,(x,y,z)=>p.at(u+z,y,anchor+x),6.59,d-anchor,.104,joint)
   }
-  for(const lane of [2,6]){
-    p.box(lane,6.42,d,.11,.31,.11,steel,b.hardware)
+  if(suspended||anchor!==d){
+    p.box((u+tip)*.5,6.59,d,Math.abs(u-tip),.21,.21,steel,steelwork)
+  }
+  for(const lane of lanes){
+    p.box(lane,6.42,d,.11,.31,.11,steel,steelwork)
     signalHead(b,p,lane,d,id)
   }
 }

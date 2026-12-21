@@ -121,6 +121,7 @@ function lift(road,height){
 function expressway(road){
   const {closed,level}=road
   road.width=13.65
+  road.exits=[]
   measured(road,curve(road.control),36)
   const mark=(u,v)=>nearest(road,position(u,v)).s
   road.bridges=road.spans.map(([x,z,u,v])=>[mark(x,z),mark(u,v)])
@@ -195,6 +196,7 @@ function gradeLink(from,to,name,number,level){
     if(!end.road.level)continue
     const {road:main,p,heading}=end
     const away=sign*heading
+    if(sign===1)main.exits.push(road)
     const side=main.open[heading<0?0:1]
     const window=[p.s-away*10,p.s+away*run]
     for(const q of sign===1?road.line:[...road.line].reverse()){
