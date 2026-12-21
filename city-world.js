@@ -5,6 +5,7 @@ import {CityTour} from './city-tour.js'
 import {cityScenery} from './city-scenery.js'
 import {loadTrafficModels,trafficView} from './city-vehicles.js'
 import {cityHud} from './city-hud.js'
+import {waypoints} from './city-waypoint.js'
 import {mapLighting} from './night-lighting.js'
 
 function release(root){
@@ -39,7 +40,8 @@ export async function loadCity(options={}){
     const ultra=!!options.ultra&&max
     const streets=cityScenery(root,max,scene,ultra)
     const tour=new CityTour(models.map(model=>model.spec),streets.props,options)
-    const hud=cityHud()
+    tour.guide=waypoints()
+    const hud=cityHud(tour.guide)
     const prior=scene.onBeforeRender
     let prepare,blend=1,detail,economy,enhanced,wet=false
     scene.onBeforeRender=function(renderer,active,camera,...rest){
@@ -69,6 +71,7 @@ export async function loadCity(options={}){
       updateHud(car,trip){hud(car,tour.traffic,trip)},
       dispose(){
         scene.onBeforeRender=prior
+        hud.dispose()
         prepare?.dispose()
         streets.dispose()
         release(root)

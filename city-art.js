@@ -1,5 +1,5 @@
 import {Batch,randomSequence,texture} from './scenery.js'
-import {city} from './city-layout.js'
+import {city,streetNames} from './city-layout.js'
 
 // The atlas contains four-storey repeats, shop fronts, vertical signs,
 // rooftop billboards, wayfinding and street fittings. A tower side takes
@@ -308,13 +308,7 @@ export function cityAtlas(max){
   patch(15,()=>{
     // An approaching driver sees the name of the cross street. The same
     // name follows that street from one side of town to the other.
-    const streets=[
-      ['西山','Nishiyama'],['富士見','Fujimi'],['宮前','Miyamae'],['若松','Wakamatsu'],
-      ['光','Hikari'],['駅前','Ekimae'],['京橋','Kyobashi'],['東町','Higashimachi'],['港','Minato'],
-      ['北野','Kitano'],['白川','Shirakawa'],['桜','Sakura'],['塔前','Tomae'],['中央','Chuo'],
-      ['青山','Aoyama'],['銀杏','Icho'],['夕日','Yuhi'],['高松','Takamatsu'],['南','Minami']
-    ]
-    streets.forEach(([jp,en],i)=>{
+    streetNames.forEach(([jp,en],i)=>{
       const x=(i%4)*128,y=Math.floor(i/4)*48
       rect(x,y,128,48,'#1856a9')
       rect(x+3,y+3,122,42,'#f7ffff')

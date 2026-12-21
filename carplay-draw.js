@@ -92,6 +92,7 @@ export function drawMap(c,{x,y,w,h},car,track,{label=true,low=.64}={}){
       c.lineCap='square'
       c.strokeStyle='#99b2d6';c.lineWidth=21;c.stroke(route)
       c.strokeStyle='#496d9e';c.lineWidth=16;c.stroke(route)
+      track.tour?.guide?.draw(c)
     }else{
       c.strokeStyle='#0c1424';c.lineWidth=30;c.stroke(route)
       c.strokeStyle='#e6eefc';c.lineWidth=21;c.stroke(route)

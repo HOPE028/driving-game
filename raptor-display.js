@@ -153,6 +153,7 @@ export function raptorDisplay(model){
     ctx.strokeStyle='#90e0ff'
     ctx.lineWidth=17
     ctx.stroke(route)
+    track.tour?.guide?.draw(ctx)
     if(pad){
       ctx.beginPath()
       ctx.arc(pad.x,pad.z,pad.halfWidth,0,2*Math.PI)

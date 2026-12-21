@@ -1,0 +1,88 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {planTrip} from '../city-guide.js'
+import {city} from '../city-layout.js'
+import {districts,districtFor} from '../city-starts.js'
+
+const point=id=>districtFor(id).spawn
+const length=(a,b)=>Math.hypot(b.x-a.x,b.z-a.z)
+const bearing=(a,b)=>Math.atan2(a.x-b.x,a.z-b.z)
+
+test('all ten districts route to each other on asphalt, including the centre of the open drift pier',()=>{
+  for(const target of districts){
+    const plan=planTrip(target.spawn,target.name)
+    for(const start of districts){
+      const path=plan.route(start.spawn),line=path.points
+      const label=start.id+' to '+target.id
+      assert.equal(path.arrived,start===target,label)
+      assert.equal(path.target.name,target.name)
+      assert.ok(length(line.at(-1),target.spawn)<4.3,label)
+      let metres=0
+      for(let i=1;i<line.length;i++){
+        const a=line[i-1],b=line[i],d=length(a,b)
+        for(let j=0;j<d;j+=5){
+          const x=a.x+(b.x-a.x)*j/d,z=a.z+(b.z-a.z)*j/d
+          const road=city.locate(x,z)
+          assert.equal(road.surface,'asphalt',label)
+          assert.ok(Math.abs(road.lateral)<=road.halfWidth+.01,label)
+          if(z< -1419&&x>278&&x<1244)assert.ok(Math.abs(z+1420)>1.5,label)
+        }
+        metres+=d
+      }
+      assert.ok(Math.abs(metres-path.length)<.01,label)
+    }
+  }
+})
+
+test('the downtown guide names the real cross street and replans after a missed turn',()=>{
+  const plan=planTrip(point('pier'))
+  assert.deepEqual(plan.route(city.spawn).cue,{action:'Right',street:'Chuo-dori',metres:84})
+  const missed=plan.route({x:-2,z:-106,yaw:0})
+  assert.ok(missed.cue.metres>=121)
+  assert.notEqual(missed.cue.street,'Chuo-dori')
+  const onStreet=plan.route({x:32,z:-86,yaw:-Math.PI/2})
+  assert.equal(onStreet.cue.action,'Exit 3')
+  assert.equal(onStreet.cue.street,'Harbour Road')
+  assert.ok(onStreet.length<missed.length)
+})
+
+test('Kōyō exits follow clockwise circulation and remain consistent while passing the pagoda',()=>{
+  for(const [id,exit] of [['maple',1],['bay',2],['coast',3]]){
+    const plan=planTrip(point(id)),path=plan.route(city.spawn)
+    assert.equal(path.cue.action,'Exit '+exit)
+    assert.equal(path.cue.street,districtFor(id).name)
+    let driven=0
+    for(let j=1;j<path.points.length;j++){
+      const a=path.points[j-1],b=path.points[j]
+      driven+=length(a,b)
+      if(Math.hypot(b.x,b.z+900)>55)continue
+      const next=plan.route({...b,yaw:bearing(a,b)})
+      assert.ok(Math.abs(path.length-driven-next.length)<.3)
+      assert.equal(next.cue.street,districtFor(id).name)
+    }
+  }
+})
+
+test('the bridge median never gets a U-turn or a diagonal instruction across the wall',()=>{
+  const car={x:570,z:-1422,yaw:-Math.PI/2}
+  const same=planTrip({x:893,z:-1418}).route(car)
+  assert.ok(Math.abs(same.length-323)<.1)
+  assert.equal(same.cue.action,'Ahead')
+  assert.ok(same.points.every(p=>p.z< -1421))
+  const back=planTrip({x:535,z:-1422}).route(car)
+  assert.ok(back.length>1000)
+  assert.ok(back.legs.some(leg=>leg.name==='Minato Circle'))
+  assert.ok(back.points[1].x>car.x)
+})
+
+test('free map pins snap to a road and neither plan nor progress changes the driver or road graph',()=>{
+  const pin={x:-64,z:-49}
+  const car={...city.spawn}
+  const roads=JSON.stringify(city.roads)
+  const plan=planTrip(pin)
+  const path=plan.route(car)
+  assert.equal(city.locate(path.target.x,path.target.z).surface,'asphalt')
+  assert.notEqual(path.target.z,pin.z)
+  assert.deepEqual(car,city.spawn)
+  assert.equal(JSON.stringify(city.roads),roads)
+})

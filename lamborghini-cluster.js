@@ -221,6 +221,14 @@ export function navigationTexture(spec){
     else if(now<next)return
     next=now+165
     ctx.drawImage(base.canvas,0,0)
+    if(track.tour?.guide){
+      ctx.save()
+      ctx.translate(ox,oy)
+      ctx.rotate(Math.PI/2)
+      ctx.scale(scale,scale)
+      track.tour.guide.draw(ctx,2.5/scale)
+      ctx.restore()
+    }
     ctx.save()
     ctx.translate(ox-car.z*scale,oy+car.x*scale)
     ctx.rotate(-car.yaw)

@@ -25,8 +25,8 @@ export function nextLight(car,time){
   return null
 }
 
-// The overview uses world metres, with north along -Z. Only the driver's
-// arrow changes after the roads and labels have been built.
+// The overview uses world metres, with north along -Z. The base map is
+// static, so only the driver's marker and optional route need refreshing.
 function drawOverview(){
   const routes=document.getElementById('cityRoutes'),labels=document.getElementById('cityLabels')
   if(routes.childElementCount)return
@@ -53,12 +53,13 @@ function drawOverview(){
     text.setAttribute('x',x)
     text.setAttribute('y',z)
     text.setAttribute('fill',color)
+    text.dataset.place=name
     text.textContent=name
     labels.append(text)
   }
 }
 
-function cityOverview(){
+function cityOverview(guide){
   const button=document.getElementById('cityMapButton'),panel=document.getElementById('cityOverview')
   const close=document.getElementById('cityMapClose'),cursor=document.getElementById('cityCursor')
   let controls
@@ -74,6 +75,7 @@ function cityOverview(){
     controls?.abort()
     if(open){
       drawOverview()
+      guide.open()
       // Listen only while open. Escape closes the map before it can
       // trigger pause, and opening another HUD panel dismisses the map.
       controls=new AbortController()
@@ -95,26 +97,33 @@ function cityOverview(){
     }else if(e.code.startsWith('Arrow')||/^Key[WASD]$/.test(e.code))e.target.blur()
   }
   show(false)
-  return car=>{
+  const update=car=>{
     if(!panel.hidden)cursor.setAttribute('transform',`translate(${car.x} ${car.z}) rotate(${-car.yaw*180/Math.PI})`)
   }
+  update.dispose=()=>{
+    show(false)
+    button.onkeydown=button.onclick=close.onkeydown=close.onclick=null
+    guide.dispose()
+  }
+  return update
 }
 
-export function cityHud(){
+export function cityHud(guide){
   const canvas=document.getElementById('cityMap'),c=canvas.getContext('2d')
   const trip=document.getElementById('trip'),signal=document.getElementById('nextSignal')
-  const district=document.getElementById('cityDistrict'),overview=cityOverview()
+  const district=document.getElementById('cityDistrict'),overview=cityOverview(guide)
   const streets=navigationPath(city)
   const pointer=new Path2D('M0 -18 L13 13 L0 8 L-13 13 Z')
   const north=new Path2D('M0 -7 L5 5 L0 2 L-5 5 Z')
   const w=canvas.width,h=canvas.height
-  return (car,traffic,metres)=>{
+  const update=(car,traffic,metres)=>{
     const road=routeName(car.x,car.z),place=road??'Hikari City'
     if(district.textContent!==place){
       district.textContent=place
       district.classList.toggle('scenic',!!road)
     }
     overview(car)
+    guide.update(car,traffic.time)
     const light=nextLight(car,traffic.time)
     const text=(metres/1000).toFixed(2)+' km'
     if(trip.textContent!==text)trip.textContent=text
@@ -140,6 +149,7 @@ export function cityHud(){
     c.strokeStyle='#596c86'
     c.lineWidth=16
     c.stroke(streets)
+    guide.draw(c)
     if(light){
       c.beginPath()
       c.arc(light.node.x,light.node.z,9,0,Math.PI*2)
@@ -170,4 +180,6 @@ export function cityHud(){
     c.fillStyle='#ff535d';c.fill(north)
     c.restore()
   }
+  update.dispose=overview.dispose
+  return update
 }

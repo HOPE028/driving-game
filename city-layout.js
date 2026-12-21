@@ -5,6 +5,16 @@ import {contactOverlap} from './vehicle-contact.js'
 // their endpoints is only for constructing the map once per street.
 const columns = [-620,-444,-303,-155,0,121,294,462,612]
 const rows = [-697,-520,-373,-228,-84,64,192,342,512,628]
+export const streetNames=[
+  ['西山','Nishiyama'],['富士見','Fujimi'],['宮前','Miyamae'],['若松','Wakamatsu'],
+  ['光','Hikari'],['駅前','Ekimae'],['京橋','Kyobashi'],['東町','Higashimachi'],['港','Minato'],
+  ['北野','Kitano'],['白川','Shirakawa'],['桜','Sakura'],['塔前','Tomae'],['中央','Chuo'],
+  ['青山','Aoyama'],['銀杏','Icho'],['夕日','Yuhi'],['高松','Takamatsu'],['南','Minami']
+]
+export function roadName({a,b}){
+  const i=a.x===b.x?columns.indexOf(a.x):columns.length+rows.indexOf(a.z)
+  return streetNames[i][1]+'-dori'
+}
 const halfWidth = 8
 const spawn = {x:-2,z:0,yaw:0}
 const bounds = {

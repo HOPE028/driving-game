@@ -60,7 +60,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
 <link rel="stylesheet" href="drift.css?v=wheel1">
 <link rel="stylesheet" href="carplay.css?v=wheel1">
 <link rel="stylesheet" href="records.css?v=accounts2">
-<link rel="stylesheet" href="city.css?v=baylight1">
+<link rel="stylesheet" href="city.css?v=tourmap1">
 <link rel="stylesheet" href="crash.css?v=raceparts1">
 <script type="importmap">
 {"imports":{
@@ -82,30 +82,32 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./online-laps.js":"./online-laps.js?v=accounts2",
   "./driver-profile.js":"./driver-profile.js?v=drivers1",
   "three":"./vendor/three.module.min.js",
-  "./city-routes.js":"./city-routes.js?v=hinoki1",
+  "./city-routes.js":"./city-routes.js?v=tourmap1",
   "./city-port.js":"./city-port.js?v=baylight1",
   "./city-country.js":"./city-country.js?v=baylight1",
   "./city-menu.js":"./city-menu.js?v=baylight1",
   "./city-starts.js":"./city-starts.js?v=baylight1",
   "./city-optics.js":"./city-optics.js?v=baylight1",
   "./city-daylight.js":"./city-daylight.js?v=baylight1",
+  "./city-guide.js":"./city-guide.js?v=tourmap1",
+  "./city-waypoint.js":"./city-waypoint.js?v=tourmap1",
   "./city-route-art.js":"./city-route-art.js?v=baylight1",
   "./city-wheels.js":"./city-wheels.js?v=baylight1",
   "./impact-physics.js":"./impact-physics.js?v=impact1",
   "./city-props.js":"./city-props.js?v=cabinet1",
   "./fixture-motion.js":"./fixture-motion.js?v=cabinet1",
   "./city-debris.js":"./city-debris.js?v=anchor1",
-  "./city-layout.js":"./city-layout.js?v=hinoki1",
-  "./city-world.js":"./city-world.js?v=baylight1",
+  "./city-layout.js":"./city-layout.js?v=tourmap1",
+  "./city-world.js":"./city-world.js?v=tourmap1",
   "./vehicle-shell.js":"./vehicle-shell.js?v=lanes1",
   "./city-fleet-detail.js":"./city-fleet-detail.js?v=baylight1",
   "./city-tour.js":"./city-tour.js?v=lanes1",
   "./city-traffic.js":"./city-traffic.js?v=hinoki1",
   "./city-vehicles.js":"./city-vehicles.js?v=baylight1",
   "./city-scenery.js":"./city-scenery.js?v=cabinet1",
-  "./city-art.js":"./city-art.js?v=cabinet1",
+  "./city-art.js":"./city-art.js?v=tourmap1",
   "./city-roads.js":"./city-roads.js?v=lanes1",
-  "./city-hud.js":"./city-hud.js?v=district1",
+  "./city-hud.js":"./city-hud.js?v=tourmap1",
   "./reflections.js":"./reflections.js?v=driver1",
   "./phone-menu.js":"./phone-menu.js?v=crashrace1",
   "./finishes.js":"./finishes.js?v=pits1",
@@ -134,7 +136,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./car-menu.js":"./car-menu.js?v=gt2",
   "./garage-stats.js":"./garage-stats.js?v=garage1",
   "./lamborghini-cabin.js":"./lamborghini-cabin.js?v=gt2",
-  "./lamborghini-cluster.js":"./lamborghini-cluster.js?v=bay1",
+  "./lamborghini-cluster.js":"./lamborghini-cluster.js?v=tourmap1",
   "./lamborghini-wheel.js":"./lamborghini-wheel.js?v=lambo1",
   "./body-damage.js":"./body-damage.js?v=rocket1",
   "./buffer-updates.js":"./buffer-updates.js?v=frames1",
@@ -156,7 +158,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./raptor-wheels.js":"./raptor-wheels.js?v=raptor1",
   "./raptor-mesh.js":"./raptor-mesh.js?v=raptor1",
   "./raptor-cabin.js":"./raptor-cabin.js?v=cockpit1",
-  "./raptor-display.js":"./raptor-display.js?v=city1",
+  "./raptor-display.js":"./raptor-display.js?v=tourmap1",
   "./supplied-sti.js":"./supplied-sti.js?v=frames3",
   "./driver-cabin.js":"./driver-cabin.js?v=gt2",
   "./sti-instruments.js":"./sti-instruments.js?v=cockpit1",
@@ -253,7 +255,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./trackside.js":"./trackside.js?v=drone1",
   "./vegetation.js":"./vegetation.js?v=combined1",
   "./carplay.js":"./carplay.js?v=wheel1",
-  "./carplay-draw.js":"./carplay-draw.js?v=city1",
+  "./carplay-draw.js":"./carplay-draw.js?v=tourmap1",
   "./carplay-layout.js":"./carplay-layout.js?v=carplay10",
   "./carplay-panel.js":"./carplay-panel.js?v=wheel1",
   "./carplay-screen.js":"./carplay-screen.js?v=rocket1",
@@ -445,6 +447,10 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
     <div class="lap"><i></i><span id="cityDistrict">Hikari City</span></div>
     <div id="trip">0.00 km</div>
     <div id="nextSignal" hidden></div>
+    <div id="cityCue" hidden>
+      <span id="cityDirection" aria-hidden="true"></span>
+      <div><strong id="cityAction"></strong><span id="cityStreet"></span></div>
+    </div>
   </div>
   <div class="time" id="driftHud">
     <div class="lap"><i></i>Drift mode</div>
@@ -562,9 +568,22 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
     <svg id="cityChart" viewBox="-1830 -1620 3660 2960" role="img" aria-label="Hikari City, mountains and coastal roads. The red arrow shows your position and heading.">
       <path id="cityGrid" stroke="#91abc6" stroke-width="13"/>
       <g id="cityRoutes" stroke-width="24"></g>
+      <g stroke="#141324" stroke-width="48">
+        <path id="cityTrail" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+      </g>
+      <use href="#cityTrail" stroke="#c0ff65" stroke-width="24"/>
       <g id="cityLabels" text-anchor="middle" stroke="#0b192b" stroke-width="24" paint-order="stroke"></g>
+      <g id="cityPin" visibility="hidden">
+        <circle r="50" fill="#c0ff65" stroke="#0b192b" stroke-width="16"/>
+        <circle r="18" fill="#0b192b"/>
+      </g>
       <path id="cityCursor" d="M0 -69L50 50L0 32L-50 50Z" fill="#ff3344" stroke="white" stroke-width="14"/>
     </svg>
+    <div class="cityWaypoint">
+      <select id="cityDestination" aria-label="Choose a destination"></select>
+      <span id="cityRemaining">Or tap a road</span>
+      <button id="cityClear" hidden>Clear</button>
+    </div>
   </section>
   <div id="controllerWarning" role="status" hidden>Controller disconnected</div>
   <section id="meters">

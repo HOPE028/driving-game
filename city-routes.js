@@ -248,7 +248,7 @@ export const routeName=(x,z)=>routeSurface(x,z)?.name
 
 // A tangent into and out of the clockwise ring, in the local frame
 // of each mouth. A driver may go right around to the same road.
-function turn(from,to,sign=1){
+export function turn(from,to,sign=1){
   const h=from.h,radius=h===dock?42:h.radius,points=[]
   function bend(mouth,exit){
     const R=mouth.length
