@@ -1,10 +1,12 @@
-import {BufferAttribute,BufferGeometry,Color,DoubleSide,DynamicDrawUsage,Mesh,MeshBasicMaterial} from './vendor/three.core.min.js'
+import {BufferAttribute,BufferGeometry,Color,DoubleSide,DynamicDrawUsage,Mesh,MeshBasicMaterial,ShaderMaterial} from './vendor/three.core.min.js'
 import {replacePrefix} from './buffer-updates.js'
 import {randomSequence} from './scenery.js'
 
 // One dynamic draw for all loose material. Leaf litter turns in the air,
 // ceramic chips bounce and roll, and hot metal streaks follow velocity.
 const leaves=[0xadbb51,0x73803e,0x96b751,0x45552a,0xd99a38]
+const autumn=[[0xd14425,0xb83519,0xe8793a,0xfa934b],[0xffd23d,0xcca42a,0xce9322,0xfadc61]]
+const splinters=[0x876248,0xbf914d,0x76543e,0xf3c688]
 const chips=[0x8b4b2d,0xb07442,0x72402e,0x513626,0xffd65b,0xce424d]
 const metal=[0xf5f1d4,0x6d8088,0x292733,0x8398a6]
 const glass=[0x393f48,0x7ab3ca,0xd0f0ff,0xf2fff4]
@@ -13,7 +15,7 @@ export function cityDebris(root,max,ground){
   const capacity=max?480:192,fragments=[]
   const g=new BufferGeometry()
   function attribute(){
-    return new BufferAttribute(new Float32Array(3*capacity*3),3).setUsage(DynamicDrawUsage)
+    return new BufferAttribute(new Float32Array(6*capacity*3),3).setUsage(DynamicDrawUsage)
   }
   const v=attribute(),colors=attribute()
   g.setAttribute('position',v)
@@ -24,30 +26,34 @@ export function cityDebris(root,max,ground){
   mesh.frustumCulled=false
   mesh.visible=false
   root.add(mesh)
+  const contacts=fallenShadows(root,ground)
   const color=new Color()
   let cursor=0,seq=0
-  function burst(kind,x,y,z,dx,dz,speed,landed=false){
+  function burst(kind,x,y,z,dx,dz,speed,landed=false,wood){
     if(speed<.55)return
     if(landed)emitter.onLand?.(kind,x,y,z,speed)
     const random=randomSequence((x*779+z*113+speed*17+seq++*911)|0)
     const tree=kind==='tree',pot=kind==='planter',electric=kind==='signal'||kind==='lamp'
-    const paint=tree?leaves:pot?chips:kind==='vending'||landed&&electric?glass:metal
+    const leafColors=autumn[wood?.tint-2]??leaves
+    const paint=kind==='wood'?splinters:pot?chips:kind==='vending'||landed&&electric?glass:metal
     const count=Math.ceil((max?1:.56)*(tree?48:pot?30:landed?18:12)*Math.min(1,.35+speed*.05))
     for(let i=0;i<count;i++){
       const f=fragments[cursor]??={}
       cursor=(cursor+1)%capacity
       const leaf=tree||pot&&random()<.38
       const spark=!leaf&&!pot&&speed>5&&(electric||kind==='rail')&&random()<.5
-      const size=leaf?.064+.08*random():spark?.012+.014*random():.024+.075*random()
+      const size=leaf?.029+.041*random():spark?.012+.014*random():.024+.075*random()
       const r=random()-.5,a=random()*Math.PI*2
       const e=Math.min(9,speed*.52)*(.18+random()*.66)
       const spray=e*(landed?1.3:.8)
       const push=landed?.14*e:e*.77
-      const tint=spark?0xffae41:leaf?leaves[random()*leaves.length|0]:paint[random()*paint.length|0]
+      const tint=spark?0xffae41:leaf?leafColors[random()*leafColors.length|0]:paint[random()*paint.length|0]
       color.setHex(tint).multiplyScalar(spark?2.4:.74+random()*.57)
-      Object.assign(f,{x:x-dz*r*.44,y:y+(tree&&!landed?1.6+random()*2:0),z:z+dx*r*.44,
+      const crown=wood&&!landed?wood.crowns[i%wood.crowns.length]:null
+      const origin=crown?crown.y+r*crown.r:y+(tree&&!landed?1.6+random()*2:0)
+      Object.assign(f,{x:x-dz*r*.44+(crown?.x??0),y:origin,z:z+dx*r*.44+(crown?.z??0),
         vx:dx*push+Math.cos(a)*spray,vy:.8+random()*(landed?1.9:4.3),vz:dz*push+Math.sin(a)*spray,
-        life:(spark?.17:leaf?3.4:2.8)*(1+random()*.75),spark,leaf,size,
+        life:(spark?.17:leaf?3.4:2.8)*(1+random()*.75),spark,leaf,size,vein:!!wood,shard:kind==='wood',
         pitch:random()*6,yaw:a,spin:r*26,r:color.r,g:color.g,b:color.b})
     }
   }
@@ -78,14 +84,30 @@ export function cityDebris(root,max,ground){
       }
     }
   }
-  function draw(){
+  function draw(props,x,z){
+    if(props)contacts.update(props,x,z)
     if(!fragments.length)return
     let n=0
     for(const f of fragments){
       if(f.life<=0)continue
       const {x,y,z,vx,vy,vz,pitch,yaw,spark}=f
-      const w=f.size*Math.min(1,f.life*(spark?14:3))
-      const u=w*Math.cos(yaw),q=w*Math.sin(yaw),a=1.7*Math.cos(pitch)
+      const w=f.size*Math.min(1,f.life*(spark?14:3))*(f.shard?.39:1)
+      const u=w*Math.cos(yaw),q=w*Math.sin(yaw),a=(f.shard?6.4:1.7)*Math.cos(pitch)
+      if(f.vein){
+        // Curl the blade around a lighter centre vein as it tumbles.
+        const h=w*Math.sin(pitch)*1.31,k=w*.26
+        for(const side of [-1,1]){
+          v.setXYZ(n,x-q*a,y+h,z+u*a)
+          v.setXYZ(n+1,x+u*side,y+k,z+q*side)
+          v.setXYZ(n+2,x+q*a*.68,y-h*.68,z-u*a*.68)
+          const shade=side===1?.65:1.1
+          colors.setXYZ(n,f.r,f.g,f.b)
+          colors.setXYZ(n+1,f.r*shade,f.g*shade,f.b*shade)
+          colors.setXYZ(n+2,f.r*.76,f.g*.76,f.b*.76)
+          n+=3
+        }
+        continue
+      }
       v.setXYZ(n,x-u,y,z-q)
       v.setXYZ(n+1,x+u,y,z+q)
       if(spark)v.setXYZ(n+2,x-vx*.029,y-vy*.029,z-vz*.029)
@@ -103,7 +125,88 @@ export function cityDebris(root,max,ground){
     fragments.length=0
     cursor=seq=0
     mesh.visible=false
+    contacts.reset()
     g.setDrawRange(0,0)
   }}
   return emitter
+}
+
+// Grounding for loose objects also works at night and inside the shadow
+// of a tower. Project several short footprints so a pole straddling the
+// curb follows both the road and the higher pavement.
+function fallenShadows(root,ground){
+  const capacity=192
+  const geometry=new BufferGeometry()
+  const points=new BufferAttribute(new Float32Array(capacity*18),3).setUsage(DynamicDrawUsage)
+  const falloff=new BufferAttribute(new Float32Array(capacity*18),3).setUsage(DynamicDrawUsage)
+  geometry.setAttribute('position',points)
+  geometry.setAttribute('falloff',falloff)
+  const material=new ShaderMaterial({
+    transparent:true,depthWrite:false,side:DoubleSide,
+    vertexShader:`
+      attribute vec3 falloff;
+      varying vec3 shade;
+      void main(){
+        shade=falloff;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+      }`,
+    fragmentShader:`
+      varying vec3 shade;
+      void main(){
+        float alpha=max(0.,1.-dot(shade.xy,shade.xy));
+        gl_FragColor=vec4(.01,.018,.028,shade.z*alpha*alpha);
+      }`
+  })
+  const mesh=new Mesh(geometry,material)
+  mesh.name='Hikari · fallen object shadows'
+  mesh.frustumCulled=mesh.visible=false
+  root.add(mesh)
+  const corners=[-1,-1,1,-1,1,1,-1,-1,1,1,-1,1]
+  let count=0,lastX=Infinity,lastZ=Infinity,last=-1
+  function patch(x,z,w,d,dx,dz,alpha){
+    if(count>=capacity*6||alpha<.03)return
+    const y=ground(x,z)+.022
+    for(let i=0;i<corners.length;i+=2){
+      const u=corners[i],v=corners[i+1]
+      points.setXYZ(count,x+dx*w*u-dz*d*v,y,z+dz*w*u+dx*d*v)
+      falloff.setXYZ(count++,u,v,alpha)
+    }
+  }
+  return {reset(){last=-1;mesh.visible=false},update({broken,moving},cx,cz){
+    if(last===broken.length&&(cx-lastX)**2+(cz-lastZ)**2<36)return
+    lastX=cx;lastZ=cz
+    last=moving.size?-1:broken.length
+    count=0
+    for(let i=broken.length-1;i>=0&&count<capacity*6;i--){
+      const obj=broken[i],{angle,kind,dx,dz,wood,slide,foot}=obj
+      if(!obj.fallen||Math.abs(obj.x-cx)>85||Math.abs(obj.z-cz)>85)continue
+      const x=obj.x+(slide?.x??0),z=obj.z+(slide?.z??0)
+      const c=Math.cos(angle),s=Math.sin(angle)
+      if(wood){
+        if(obj.split)patch(obj.x,obj.z,.49,.49,1,0,.59)
+        for(const lobe of wood.crowns){
+          const front=lobe.x*dx+lobe.z*dz-foot,side=lobe.z*dx-lobe.x*dz
+          const up=lobe.y-.15-obj.split
+          const h=up*c-front*s+slide.y-lobe.r
+          const along=foot+front*c+up*s
+          patch(x+along*dx-side*dz,z+along*dz+side*dx,lobe.r*1.43,lobe.r*1.36,dx,dz,
+            .52/(1+Math.max(0,h)*3))
+        }
+      }
+      if(kind==='rail'){
+        patch(x+.48*dx,z+.48*dz,Math.max(obj.spec.width,obj.spec.length)*.64,.63,-dz,dx,.49)
+      }else{
+        const width=wood?.54:kind==='lamp'||kind==='signal'?.42:.91
+        const length=obj.height-.15-obj.split
+        for(let u=0;u<length;u+=.63){
+          const k=s*u+(1-c)*foot
+          patch(x+k*dx,z+k*dz,.86,width,dx,dz,.54/(1+3*(u*c+(slide?.y??0))))
+        }
+      }
+    }
+    mesh.visible=count>0
+    geometry.setDrawRange(0,count)
+    replacePrefix(points,count)
+    replacePrefix(falloff,count)
+  }}
 }

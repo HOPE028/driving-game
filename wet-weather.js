@@ -165,7 +165,7 @@ export function bindWeather(scene,meshes,surface,detailed=false) {
   const reflected=new THREE.Scene();
   reflected.background=new THREE.Color(0xb3bec8);
   const structures=[meshes.paddock,meshes.wheel,meshes.hills,meshes.city,meshes.quay,meshes.relief,meshes.pier,meshes.rampart,meshes.gallery,meshes.club,meshes.terrain,meshes.glass,meshes.timber,meshes.lights,meshes.masonry,meshes.rock,meshes.bloom].filter(Boolean);
-  for(const k of ['trees','props','metal','accent','signs','fence']) if(meshes[k])reflected.add(meshes[k].clone());
+  for(const k of ['trees','crowns','props','metal','accent','signs','fence']) if(meshes[k])reflected.add(meshes[k].clone());
   for(const mesh of structures)reflected.add(mesh.clone());
   const removeCulling=cullScenery(reflected,reflected.children);
   const mirror=new THREE.PerspectiveCamera();
@@ -254,7 +254,7 @@ export function bindWeather(scene,meshes,surface,detailed=false) {
   };
 
   const wetTints={
-    grass:0xb9c8c0, grit:0xb3bfc9, trees:0xa9bfce, props:0xc3d0de,
+    grass:0xb9c8c0, grit:0xb3bfc9, trees:0xa9bfce, crowns:0xa9bfce, props:0xc3d0de,
     signs:0xd2dbe5, metal:0xc3d0dd, fence:0xc7d5e4, paint:0xc6d3df,
   };
   function setWet(wet,night=false) {

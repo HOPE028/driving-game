@@ -41,13 +41,15 @@ export function localSun(meshes,props){
   const material=new T.MeshBasicMaterial({side:T.DoubleSide,colorWrite:false})
   const foliage=new T.MeshBasicMaterial({side:T.DoubleSide,colorWrite:false,
     map:meshes.trees.material.map,alphaTest:.34})
+  const crowns=foliage.clone()
+  crowns.map=meshes.crowns?.material.map
   // Tiles share the original position attributes, including bent poles.
   // Keep the motion allowance used by the main view's culling partitions.
-  material.userData.motionMargin=foliage.userData.motionMargin=16
-  for(const key of ['city','props','metal','foundation','hills','terrain','trees','signs','relief','pier']){
+  material.userData.motionMargin=foliage.userData.motionMargin=crowns.userData.motionMargin=16
+  for(const key of ['city','props','metal','foundation','hills','terrain','trees','crowns','signs','relief','pier']){
     if(!meshes[key])continue
     const copy=meshes[key].clone()
-    copy.traverse(node=>node.material=key==='trees'?foliage:material)
+    copy.traverse(node=>node.material=key==='trees'?foliage:key==='crowns'?crowns:material)
     casters.add(copy)
   }
   const uncull=cullScenery(casters,casters.children)
@@ -103,7 +105,7 @@ export function localSun(meshes,props){
       `)
     }
   }
-  for(const key of ['metal','foundation','terrain','hills','trees','relief','signs','pier']){
+  for(const key of ['metal','foundation','terrain','hills','trees','crowns','relief','signs','pier']){
     if(meshes[key])receive(meshes[key].material)
   }
   return {receive,render,dispose(){
@@ -111,6 +113,7 @@ export function localSun(meshes,props){
     casters.clear()
     material.dispose()
     foliage.dispose()
+    crowns.dispose()
     target?.dispose()
   }}
 }

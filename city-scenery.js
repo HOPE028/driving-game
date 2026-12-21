@@ -10,6 +10,7 @@ import {CityProps} from './city-props.js'
 import {cityDebris} from './city-debris.js'
 import {sidewalks} from './city-sidewalks.js'
 import {cityPeople} from './city-people.js'
+import {foliage,plant,rustle} from './city-trees.js'
 import {streetLights} from './street-lights.js'
 import {exits} from './city-routes.js'
 import {buildRoutes} from './city-route-art.js'
@@ -75,22 +76,6 @@ export function streets(b){
     return {at,box,wall,strip,fixture}
   }
   return frame
-}
-
-function plant(b,x,z,h,type){
-  const r=h*.42,u=.25*type
-  const trunk=h*.045
-  b.solids.fixture('tree',x,z,trunk,trunk,h,[b.trees],()=>{
-    for(const [a,c] of [[r,r*.22],[-r*.22,r]]){
-      // Separate the root, upper trunk and crown so a bending tree
-      // transfers the impulse upward before the leaves shake loose.
-      for(let j=0;j<3;j++){
-        const y=.15+j*(h-.15)/3,t=.15+(j+1)*(h-.15)/3
-        b.trees.quad([x-a,y,z-c],[x+a,y,z+c],[x+a,t,z+c],[x-a,t,z-c],
-          0xfff3dc,[u+.004,.004+.33*j,u+.246,.334+.33*j],1.1)
-      }
-    }
-  })
 }
 
 function shopfront(b,p,u,d,w,id,shadow,max){
@@ -443,7 +428,8 @@ export function cityScenery(root,max,scene,ultra=false){
     props:new Batch('City · architecture and streetlights'),
     relief:new Batch('City · street furniture'),
     city:cityAtlas(max),
-    trees:new Batch('City · street trees',treesTexture(),{alphaTest:.34}),
+    trees:new Batch('City · woodland',treesTexture(),{alphaTest:.34}),
+    crowns:new Batch('City · street trees',foliage(),{alphaTest:.34}),detailed:max,
     occluders:[],solids:new CityProps(),sidewalks:sidewalks(),lamps:[],tenants:ultra?tenantLight():null
   }
   const frame=streets(b),shadow=cityShadows(max)
@@ -461,6 +447,7 @@ export function cityScenery(root,max,scene,ultra=false){
   if(max)meshes.road.material.defines={DETAILED_PUDDLES:1,HINOKI_TUNNEL:1}
   const sun=ultra?localSun(meshes,b.solids):null
   const shade=shadeStreets(meshes,shadow,max,sun)
+  const wind=rustle(meshes.crowns.material,shade.wet)
   const optics=ultra?cityOptics(meshes,b.tenants,shade.wet):null
   for(const mesh of Object.values(meshes)){
     shareColors(mesh)
@@ -472,7 +459,7 @@ export function cityScenery(root,max,scene,ultra=false){
   const removeCulling=cullScenery(scene,Object.values(meshes))
   const ranges=[]
   for(const [key,mesh] of Object.entries(meshes)){
-    const near=key==='relief'||key==='trees'||key==='signals'
+    const near=key==='relief'||key==='trees'||key==='crowns'||key==='signals'
     function add(tile,distance){
       const {center,radius}=tile.geometry.boundingSphere
       ranges.push({tile,x:center.x,z:center.z,range:(radius+distance)**2})
@@ -497,10 +484,11 @@ export function cityScenery(root,max,scene,ultra=false){
       meshes.foundation.material.color.copy(meshes.metal.material.color)
     },
     update(time,x,z,traffic,fraction,enhanced){
+      wind.value=time
       lights(time)
       optics?.update(time,x,z,traffic,fraction,enhanced,scene.userData.night)
       lamps?.update()
-      b.solids.debris.draw()
+      b.solids.debris.draw(b.solids,x,z)
       if((lastX-x)**2+(lastZ-z)**2<64)return
       lastX=x;lastZ=z
       for(const entry of ranges){

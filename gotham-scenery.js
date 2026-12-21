@@ -90,7 +90,7 @@ function gothamScenery(root,max,scene,buildings,scans){
       clock.value=time
       signals(time)
       trains?.(time)
-      b.solids.debris.draw()
+      b.solids.debris.draw(b.solids,x,z)
       if((lastX-x)**2+(lastZ-z)**2<64)return
       lastX=x;lastZ=z
       for(const entry of ranges){

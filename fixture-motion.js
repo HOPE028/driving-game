@@ -1,4 +1,5 @@
 import {changed} from './buffer-updates.js'
+import {branchClearance,releaseTree} from './tree-contact.js'
 
 // Each prop has a different anchor, centre of mass and stopping surface.
 // Values are in kg, metres and seconds. Yield speed is for a normal hit
@@ -95,11 +96,13 @@ export function restoreFixture(obj){
       changed(display,first,count)
       piece.intact=null
     }
-    piece.rest=null
+    piece.rest=piece.travel=null
   }
   obj.fallen=false
   obj.dent=null
   obj.slide=null
+  obj.landing=null
+  obj.split=0
   obj.span=0
   obj.angle=obj.rate=obj.flex=obj.twist=0
 }
@@ -151,7 +154,9 @@ export function strikeFixture(props,hit,car,closing){
   const stiffness=1+(kind==='tree'?.18:post?.075:0)*Math.sin(5.16*x-3.19*z)
   const massFactor=clamp(Math.sqrt((car.spec.massKg??1500)/1500),.68,1.32)
   const speed=closing*massFactor
-  const threshold=body.yield*stiffness*(kind==='tree'?h/6:1)
+  const size=obj.wood?spec.width/.27:1
+  const strength=obj.wood?1.18*size**1.86*obj.wood.strength:kind==='tree'?h/6:1
+  const threshold=body.yield*stiffness*strength
   const tangent=hit.nx*car.vz-hit.nz*car.vx
   const off=hit.nx*(z-car.z)-hit.nz*(x-car.x)
   const skim=clamp(.24*tangent/closing,-1.5,1.5)
@@ -162,8 +167,11 @@ export function strikeFixture(props,hit,car,closing){
     dx=alongX?0:Math.sign(x-car.x)||1
     dz=alongX?Math.sign(z-car.z)||1:0
   }
-  let limit=Math.PI/2,slide=null
-  if((post||cabinet||kind==='tree')&&speed>=threshold){
+  let limit=Math.PI/2,slide=null,landing=null,split=0
+  if(obj.wood&&speed>=threshold){
+    const offset=clamp((off+.045*tangent)/(car.spec.width*.5)+.14*lean,-1,1)
+    ;({dx,dz,limit,slide,landing,split}=releaseTree(props,obj,speed,threshold,dx,dz,offset))
+  }else if((post||cabinet||kind==='tree')&&speed>=threshold){
     const motion=release(props,obj,car,speed,dx,dz,off+.045*tangent,.18*lean)
     ;({dx,dz,limit,slide}=motion)
   }else{
@@ -173,21 +181,23 @@ export function strikeFixture(props,hit,car,closing){
   const yields=speed>=threshold&&limit>.15
   if(!yields&&props.moving.has(obj))return Infinity
   save(obj)
+  if(yields&&obj.wood)branchClearance(props,obj,dx,dz)
   if(obj.panel)crushPanel(props,obj,hit,car,speed)
-  const foot=(Math.abs(dx)*spec.width+Math.abs(dz)*spec.length)*.5
-  // Keep the whole head and cantilever clear of the road. Tree cards
-  // include empty pixels, so use the actual crown radius for their stop.
-  if(kind==='tree')limit=Math.min(limit,Math.atan2(.77,.29))
-  else for(const {rest:v} of obj.pieces)for(let i=0;i<v.length;i+=3){
+  const foot=obj.wood?spec.width*.5:(Math.abs(dx)*spec.width+Math.abs(dz)*spec.length)*.5
+  // Keep each cantilever and signal head clear of the ground. Simple
+  // background trees without separate branches use a single envelope.
+  if(kind==='tree'&&!obj.wood)limit=Math.min(limit,Math.atan2(.77,.29))
+  if(kind!=='tree')for(const {rest:v} of obj.pieces)for(let i=0;i<v.length;i+=3){
     const reach=(v[i]-x)*dx+(v[i+2]-z)*dz-foot
     if(reach>0&&v[i+1]>h*.5)limit=Math.min(limit,Math.atan2(v[i+1]-footHeight,reach))
   }
   const lever=post?h*(kind==='lamp'?.48:.38):cabinet?Math.min(h*.5,car.spec.cgHeight*.82):h*.28
-  const rate=Math.min(8,3*speed*lever/(h*h*stiffness))
+  const rate=Math.min(8,3*speed*lever/(h*h*stiffness)*(obj.wood?(split?1.2:.77):1))
   const omega=2*Math.PI*body.hz*Math.sqrt(stiffness)
   const contactX=hit.x??x,contactZ=hit.z??z
   const impact=dx*(contactZ-z)-dz*(contactX-x)
   Object.assign(obj,{dx,dz,foot,limit,omega,twist:0,flex:0,flexRate:0,age:0,
+    split:yields?split:0,landing:yields?landing:null,
     slide:yields?slide:null,angle:0,rate:yields?rate:Math.min(omega*.065,speed*.6),
     twistRate:post?clamp((.28*tangent-off*1.6)/h+.22*lean,-2,2):0,
     impact,fallen:yields,landed:false,resting:false})
@@ -203,8 +213,9 @@ export function strikeFixture(props,hit,car,closing){
   }
   if(!obj.anchor&&!obj.dent)props.broken.push(obj)
   if(kind==='signal')knockOut(obj)
-  props.debris?.burst(kind,contactX,Math.min(h*.6,.8),contactZ,dx,dz,speed)
-  return body.mass
+  if(split)props.debris?.burst('wood',x,footHeight+split,z,dx,dz,speed)
+  props.debris?.burst(kind,contactX,Math.min(h*.6,.8),contactZ,dx,dz,speed,false,obj.wood)
+  return obj.wood?body.mass*clamp(size*size*h/6,.58,5.6)*(split?.91:1.28):body.mass
 }
 
 // A cabinet pivots around the far edge. If it has too little energy
@@ -212,14 +223,14 @@ export function strikeFixture(props,hit,car,closing){
 function tip(obj,dt,debris){
   const {angle:a,height:h,foot,kind}=obj,body=fixtures[kind]
   const cabinet=kind==='planter'||kind==='vending'
-  const L=h-footHeight
-  const arm=cabinet?L*.5:kind==='signal'?L*.67:L*.5
+  const L=h-footHeight-obj.split
+  const arm=cabinet?L*.5:kind==='signal'?L*.67:obj.wood?L*.61:L*.5
   const heel=cabinet?foot:0
   const inertia=(L*L+4*heel*heel)/3
   const torque=G*(arm*Math.sin(a)-heel*Math.cos(a))
   // Roots resist a fall until torn clear. The heavier signal head has a
   // longer lever arm, but stores more of the initial impulse in flex.
-  const resistance=kind==='tree'?1.5*Math.exp(-2.6*a):body.drag
+  const resistance=kind==='tree'?(obj.split?.37:1.5)*Math.exp(-2.6*a):body.drag
   const before=obj.rate
   obj.rate+=(torque/inertia-resistance*obj.rate)*dt
   obj.angle+=obj.rate*dt
@@ -228,10 +239,10 @@ function tip(obj,dt,debris){
     obj.angle=down?obj.limit:0
     const impact=Math.abs(obj.rate)*L
     if(!obj.landed&&down){
-      const reach=L*Math.sin(obj.limit)
-      const x=obj.x+(obj.slide?.x??0)+obj.dx*reach
-      const z=obj.z+(obj.slide?.z??0)+obj.dz*reach
-      debris?.burst(kind,x,.27,z,obj.dx,obj.dz,impact,true)
+      const reach=obj.landing?.along??L*Math.sin(obj.limit),across=obj.landing?.across??0
+      const x=obj.x+(obj.slide?.x??0)+obj.dx*reach-obj.dz*across
+      const z=obj.z+(obj.slide?.z??0)+obj.dz*reach+obj.dx*across
+      debris?.burst(kind,x,obj.landing?.height??.27,z,obj.dx,obj.dz,impact,true,obj.wood)
       obj.landed=true
     }
     obj.rate*=-body.bounce
@@ -282,14 +293,19 @@ export function advanceFixture(obj,dt,debris){
 
 // Use the packed rest pose on every tick. The lower pole can bend below
 // its rigid arm. A rail wrinkles locally instead of pivoting as one unit.
-function pose({x,z,dx,dz,kind,height,foot,angle,flex,twist,pieces,slide,span,impact,anchor,panel,dent}){
+function pose({x,z,dx,dz,height,foot,angle,flex,twist,pieces,slide,span,impact,anchor,panel,dent,split,wood,limit}){
   const ox=slide?.x??0,oy=slide?.y??0,oz=slide?.z??0
   const ax=anchor?.x??x,az=anchor?.z??z
   const cr=Math.cos(twist),sr=Math.sin(twist)
-  for(const {position,rest,first,count,display} of pieces){
+  for(const {position,rest,first,count,display,stump,travel} of pieces){
+    if(split&&stump){
+      position.array.set(rest,3*first)
+      changed(position,first,count)
+      continue
+    }
     for(let i=0;i<count;i++){
       let u=rest[3*i]-ax,v=rest[3*i+2]-az
-      const h=rest[3*i+1]-footHeight
+      const h=rest[3*i+1]-footHeight-split
       if(dent&&display){
         const lateral=v*panel.nx-u*panel.nz
         const k=Math.max(0,1-4*lateral*lateral)
@@ -301,12 +317,13 @@ function pose({x,z,dx,dz,kind,height,foot,angle,flex,twist,pieces,slide,span,imp
       const across=cr*right+sr*front
       const t=clamp(h/height,0,1)
       const fold=span?1/(1+((across-impact)/span)**2):1
-      const a=angle*fold+flex*t
+      const a=wood?Math.min(limit,angle+flex*t*t):angle*fold+flex*t
       const along=cr*front-sr*right-foot
-      const forward=foot+Math.cos(a)*along+Math.sin(a)*h
+      let forward=foot+Math.cos(a)*along+Math.sin(a)*h
+      if(travel)forward=Math.min(forward,front+travel[i]-slide.travel)
       const y=h*Math.cos(a)-along*Math.sin(a)
       position.setXYZ(first+i,x+ox+dx*forward-dz*across,
-        footHeight+oy+(kind==='tree'?y:Math.max(-.04,y)),z+oz+dz*forward+dx*across)
+        footHeight+Math.max(-.04,oy+y),z+oz+dz*forward+dx*across)
     }
     changed(position,first,count)
   }

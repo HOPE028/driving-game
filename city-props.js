@@ -85,7 +85,8 @@ export class CityProps{
         while(i<ids.length&&ids[i]===id)i++
         if(id){
           const fixture=this.parts[id]
-          fixture.pieces.push({position,first,count:i-first,lens:key==='signals'?g.attributes.uv:null,
+          fixture.pieces.push({position,first,count:i-first,stump:key==='props'&&!!fixture.wood,
+            lens:key==='signals'?g.attributes.uv:null,
             display:key==='city'&&fixture.panel?g.attributes.uv:null})
         }
       }
@@ -119,8 +120,8 @@ export class CityProps{
     })
     return best
   }
-  clipCamera({x,z},eye){
-    const dx=eye.x-x,dz=eye.z-z,pad=.38
+  clipCamera({x,z},eye,pad=.38){
+    const dx=eye.x-x,dz=eye.z-z
     let t=1
     this.query(Math.min(x,eye.x)-pad,Math.min(z,eye.z)-pad,Math.max(x,eye.x)+pad,Math.max(z,eye.z)+pad,box=>{
       if(box.kind!=='building')return
@@ -181,6 +182,16 @@ export class CityProps{
     // Rounded wheel contact along the downed trunk or folded beam.
     // A tire can cross it from either side, even over a cell boundary.
     let u=dx,v=dz,length=(obj.height-.15)*Math.sin(obj.angle)
+    if(obj.wood){
+      // Rolling across the stump is a second, shorter bump. Only the
+      // lower section of a trunk leaning against a shop touches a tire.
+      if(obj.split){
+        const r=spec.width*.5+.26
+        insert(this.rubble,{x:obj.x,z:obj.z,u,v,length:0,height:Math.min(.19,obj.split*.5),radius:r,
+          minX:obj.x-r,maxX:obj.x+r,minZ:obj.z-r,maxZ:obj.z+r})
+      }
+      length=Math.min((obj.height*.84-.15-obj.split)*Math.sin(obj.angle),.73*Math.tan(obj.angle))
+    }
     if(kind==='rail'){
       length=Math.max(spec.width,spec.length)
       u=-dz;v=dx
