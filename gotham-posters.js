@@ -404,6 +404,62 @@ const prints={
       label('AFTER DARK',x,y,72,color,403,'italic 900 Arial')
     line([-204,64,109,39,-94,65,211,38],'#ff685b',5)
     label('G C   2 7',198,75,15,'#fff6e3',81,'bold monospace')
+  },
+  rose({c,fill,line,random}){
+    fill('#211e2e')
+    c.translate(256,128)
+    c.scale(2,1)
+    c.strokeStyle='#a09280'
+    c.lineWidth=1.2
+    for(let i=1;i<=4;i++)c.strokeRect(-128+i*2,-128+i*2,256-4*i,256-4*i)
+    function jewel(x,y,r,color){
+      c.fillStyle=color
+      c.beginPath()
+      c.arc(x,y,r,0,Math.PI*2)
+      c.fill()
+      c.stroke()
+    }
+    for(const [r,color] of [[118,'#7d7266'],[111,'#201830'],[98,'#0e2337'],[78,'#39243d']])jewel(0,0,r,color)
+    for(let j=0;j<16;j++){
+      c.rotate(Math.PI/8)
+      line([0,-23,-13,-68,0,-90,13,-68,0,-23],j%2?'#bb395f':'#3068ca',1,true)
+      line([0,-23,-13,-68,0,-90,13,-68,0,-23],'#edba75',1.3)
+      line([-7,-55,0,-79,7,-55,0,-39],'#ffe8a1',1,true)
+      jewel(0,-99,6,'#ff9c5a')
+      c.rotate(Math.PI/16)
+      jewel(0,-81,8,'#4ac4e3')
+      jewel(0,-81,4,'#ccefff')
+      line([0,-67,6,-46,0,-24,-6,-46],'#638ce6',1,true)
+      c.rotate(-Math.PI/16)
+    }
+    jewel(0,0,24,'#552e61')
+    jewel(0,0,18,'#bb3847')
+    jewel(0,0,11,'#ffd975')
+    c.fillStyle='#130d243d'
+    for(let i=0;i<2500;i++)c.fillRect(random()*256-128,random()*256-128,1.6,1)
+  },
+  mosaic({c,fill,line,random}){
+    fill('#11162c')
+    const hues=['#3081cb','#6f548e','#ffdba1','#99e2d6','#a23b49','#dec393']
+    for(let i=-1;i<19;i++)for(let j=-1;j<32;j++){
+      if((i+j)%2)continue
+      const x=i*30,y=j*9
+      const key=Math.abs(i-9)%6
+      const color=hues[(key+Math.floor(random()*2)+Math.floor(j/6))%6]
+      line([x,y-8,x+26,y,x,y+8,x-26,y],color,1,true)
+      line([x-17,y,x,y-5,x+19,y],'#fff7d788',1.46)
+    }
+    for(const x of [14,34,478,498])line([x,0,x,256],'#262035',6)
+    for(let j=0;j<3;j++){
+      const y=49+76*j
+      for(let i=-1;i<=1;i++){
+        const x=256+136*i
+        line([x,y-36,x+64,y,x,y+36,x-64,y,x,y-36],'#e7be74',3)
+        line([x,y-27,x+39,y,x,y+27,x-39,y],'#172244',1,true)
+        line([x,y-21,x+29,y,x,y+21,x-29,y],'#ffd592',1,true)
+        line([x,y-11,x+17,y,x,y+11,x-17,y],'#c93048',1,true)
+      }
+    }
   }
 }
 

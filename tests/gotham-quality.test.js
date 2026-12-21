@@ -159,7 +159,7 @@ test('historic civic wings keep dressed stone or brick on both returns and the b
   for(const kind of ['hall','courthouse','library','bank']){
     const site=landmarks.find(s=>s.kind===kind)
     const {x,z,rx,rz,depth:d,width:w}=site
-    const b={max:true,solid(){},spill(){},halo(){},caption(){}}
+    const b={max:true,solid(){},spill(){},halo(){},caption(f,plot){assert.equal(plot,site)}}
     for(const k of ['walk','lights','props','city','ashlar','posters','signs'])b[k]=new Batch(k)
     b.frame=streets(b)
     landmark(b,site)

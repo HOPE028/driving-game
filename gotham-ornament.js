@@ -1,24 +1,53 @@
 import {poster} from './gotham-posters.js'
 import {both,tau,bronze,brass,slate,limestone,iron,glass,gold} from './gotham-masonry.js'
 
+// Nonrectangular glass uses the same poster atlas as the flat panes.
+// Map each corner from the local window plane before batching.
+function pane(b,sample,x,y,z,w,h,tint,level){
+  const [u,v,U,V]=poster(sample),corners=b.uv
+  return (s,A,B,C,D)=>{
+    b.quad(s.at(A[0],A[1],z),s.at(B[0],B[1],z),s.at(C[0],C[1],z),s.at(D[0],D[1],z),
+      tint,undefined,level)
+    let j=corners.length-8
+    for(const p of [A,B,C,D]){
+      corners[j++]=u+(U-u)*(.5+(p[0]-x)/w)
+      corners[j++]=v+(V-v)*(.5+(p[1]-y)/h)
+    }
+  }
+}
+export function roundel(s,id,u,y,v,r,glow=1){
+  const draw=pane(s.b.posters,id,u,y,v,2*r,2*r,0xffffff,glow)
+  const edge=i=>[u+r*Math.cos(i*tau/48),y+r*Math.sin(i*tau/48)]
+  for(let i=0;i<48;i+=2)draw(s,[u,y],edge(i),edge(i+1),edge(i+2))
+}
+
 // A two-centred pointed window. The round springers meet in a cusp.
 // Keep the light behind the stone lip and split the glass with leadwork.
 export function lancet(s,u,y,v,w,h,color,stone=limestone){
   const {body,lit,at,box,wall,beam}=s
   const r=w*.5,rise=Math.min(r*1.73,h*.48),top=y+h-rise,reveal=Math.min(.26,r*.18)
-  wall(u,(y+top)*.5,v,w,top-y,glass)
   const n=s.max?9:5
-  const pane=color?lit:body
+  const ornate=s.max&&color
+  const glassTint=color===gold?0xfff3e2:color
+  const id=s.site.kind==='cathedral'?'mosaic':'leaded'
+  const draw=ornate?pane(s.b.posters,id,u,y+h/2,v,w,h,glassTint,1.14):null
+  if(draw)draw(s,[u-r,y],[u+r,y],[u+r,top],[u-r,top])
+  else wall(u,(y+top)*.5,v,w,top-y,color||glass,color?lit:body,.67)
   for(const k of both){
     box(u+k*(r+reveal*.5),(y+top)*.5,v-.065,reveal,top-y,.3,stone)
-    if(color)wall(u+k*r*.5,(y+top)*.5,v-.017,r-.092,top-y,color,lit,.67)
     for(let i=0;i<n;i++){
       const arc=(j,d,z)=>{
         const a=j/n*Math.PI/3
         return at(u+k*(2*Math.cos(a)-1)*(r+d),top+Math.sin(a)*(rise+d)/.8660254,v-z)
       }
-      const center=at(u,top,v-.017)
-      pane.quad(center,arc(i,0,.017),arc(i+1,0,.017),center,color||glass,undefined,.67)
+      const center=at(u,top,v)
+      if(draw){
+        const point=j=>[u+k*(2*Math.cos(j/n*Math.PI/3)-1)*r,top+Math.sin(j/n*Math.PI/3)*rise/.8660254]
+        draw(s,[u,top],point(i),point(i+1),[u,top])
+      }else{
+        const surface=color?lit:body
+        surface.quad(center,arc(i,0,0),arc(i+1,0,0),center,color||glass,undefined,.67)
+      }
       body.quad(arc(i,0,.12),arc(i+1,0,.12),arc(i+1,reveal,.12),arc(i,reveal,.12),stone)
     }
     if(s.max&&w>=2.2){
@@ -27,9 +56,10 @@ export function lancet(s,u,y,v,w,h,color,stone=limestone){
     }
   }
   box(u,y,v-.14,w+reveal*3,.23,.56,stone)
-  if(color&&s.max){
-    s.f.wall(s.b.posters,u,(top+y)/2,v-.052,w-.08,top-y,poster('leaded'),color===gold?0xfff3e2:color,1.12)
-    if(s.b.panes)s.f.wall(s.b.panes,u,(top+y)/2,v-.069,w-.08,top-y,undefined,0x96cde9)
+  if(s.max&&s.b.panes)s.f.wall(s.b.panes,u,(top+y)/2,v-.045,w-.08,top-y,undefined,0x96cde9)
+  if(s.max&&w>3.5){
+    s.arch(u,top+rise*.36,v-.16,r*.33,r*.33,.095,bronze,body,14,0,tau)
+    for(const k of both)s.arch(u+k*w*.25,top,v-.133,r*.52,r*.54,.094,bronze)
   }
   wall(u,y+h*.5,v-.109,.094,h,iron)
   wall(u,top,v-.112,w,.092,iron)

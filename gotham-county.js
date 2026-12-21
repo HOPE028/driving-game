@@ -50,6 +50,8 @@ export const countyStarts=[
     'Approach the copper spires from Grand Circus, then follow the lights on Gotham Plaza.'),
   approachStart('county-neon','Theatre District','square',
     'Follow the light boards through Times Square and turn onto Theatre Row for the Orpheum.'),
+  approachStart('county-cathedral','Cathedral Quarter','cathedral',
+    'Follow Third Avenue to the rose window and twin spires. Turn at Eighth Street for the north transept.'),
   approachStart('county-central','Central Station','central',
     'Take Central Avenue to the clock over the railway concourse. Follow the blue lights to Gotham General.'),
   approachStart('county-bank','Financial District','bank',
@@ -129,7 +131,7 @@ const drives=[
   tour('West River to the beach','west-bank','ferry','mariner','West Beach'),
   tour('Aparo to the docks','trigate','asylum','aparo-south','dixon-wharf','yards'),
   tour('Harbor and islands','adams','institution','sullivan','paris','yards'),
-  tour('Gotham after dark','mile','Amusement Wheel','Gotham Museum','botanical','asylum','Gotham University'),
+  tour('Gotham after dark','mile','Amusement Wheel','Gotham Cathedral','Gotham Museum','botanical','asylum','Gotham University'),
   tour('Under the towers','Heights Tower','Uptown Exchange','Wayne Tower','Diamond Tower','Gotham Plaza','Port Adams Station'),
   tour('Robinson Park to the beach','robinson','circus','essen','robins','carmine')
 ]

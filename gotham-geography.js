@@ -88,6 +88,7 @@ function plot(kind,name,u,v,width,depth,height,angle,approach=0){
 }
 
 export const landmarks=[
+  plot('cathedral','Gotham Cathedral',411.3222,252.927,63,103,117,2.02464,23),
   plot('stadium','Gotham Stadium',389.022,489.3484,184,126,47,-1.768192,37),
   plot('gatehouse','Reservoir Gatehouse',359.3684,468.2105,39,30,38,-1.892547,21),
   plot('central','Gotham Central Station',386.9527,402.6111,106,72,54,-0.272146,33),

@@ -8,7 +8,7 @@ export const both=[-1,1],tau=2*Math.PI
 
 // A site's origin is the threshold at street level. Positive depth runs
 // into the building. Keep the same frame for every distance and map icon.
-export function workshop(b,site,pass,max){
+export function workshop(b,site,pass,max,identity=site){
   const {x,z,rx,rz,width:w,depth:d,height:h,approach}=site
   const near=pass==='detail',far=pass==='far'
   const f=b.frame(x-rz*d/2,z+rx*d/2,rx,rz)
@@ -34,7 +34,7 @@ export function workshop(b,site,pass,max){
   }
   function sign(u,y,v,width){
     const [a,,c]=at(u,0,0)
-    b.caption(b.frame(a,c,rx,rz),site,y,v,width)
+    b.caption(b.frame(a,c,rx,rz),identity,y,v,width)
   }
   function art(id,u,y,v,W,H,light=1){
     f.wall(b.posters,u,y,v,W,H,poster(id),0xffffff,light)
@@ -152,7 +152,8 @@ export function workshop(b,site,pass,max){
   // the shortest lot and the rear reads correctly from a passing flyover.
   function flank(dir){
     const face=dir?{rx:rz*dir,rz:-rx*dir,width:d,depth:w}:{rx:-rx,rz:-rz}
-    return workshop(b,{...site,...face},pass,max)
+    // The inscription atlas is keyed by the original plot, independent of orientation.
+    return workshop(b,{...site,...face},pass,max,identity)
   }
   return {b,f,at,site,w,h,d,approach,max,near,far,body,lit,box,wall,ground,level,solid,sign,flank,
     art,stone,glow,halo,beam,arch,drum,dome,window,doors,stairs,column}

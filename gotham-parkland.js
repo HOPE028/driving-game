@@ -269,10 +269,28 @@ function gatehouse(s){
 // Otisburg. The clock faces both the avenue and the west approaches.
 // The wings step back to leave an open court in front of the gateway.
 function college(s){
-  const {w,d,near,far,level,box,wall,lit,solid}=s
+  const {w,d,near,far,box,wall,lit,solid}=s
   const masonry=0xdabb9a,roof=0x3d464b
   if(!near){
-    level(-.1,w,18.8,d,6,0xc58466)
+    if(far)box(0,9.24,d/2,w,18.83,d,brick)
+    else{
+      s.ground(0,d/2,w,d,roof,18.64,s.body)
+      s.stone(0,9.33,0,w,18.67,0xf9e5d4,'kiln')
+      const rear=s.flank(0)
+      rear.stone(0,9.33,0,w,18.67,0xf9e5d4,'kiln')
+      for(const k of both){
+        const side=s.flank(k)
+        side.stone(0,9.33,0,d,18.67,0xf9e5d4,'kiln')
+        side.stone(k*(4-d/2),19.56,w/2-7.18,15.84,39.1,0xd6c3ae,'kiln')
+        for(const y of [1.47,6.23,18.46]){
+          side.box(0,y,-.28,d+.82,.35,.88,masonry)
+          rear.box(0,y,-.28,w+.82,.35,.88,masonry)
+        }
+        side.box(k*(d/2-.37),9.36,0,1.5,18.84,.94,masonry)
+        box(k*30.41,9.53,-.43,1.69,19.12,1.38,masonry)
+        for(const y of [23.1,37.16])side.box(k*(4-d/2),y,w/2-7.19,16.46,.53,.96,masonry)
+      }
+    }
     hip(s,0,18.65,24,62.5,48.5,7,39,roof)
     box(0,19.82,4,14,39.65,16,brick)
     box(0,38.94,4,15.2,1.18,17.2,masonry)
@@ -325,13 +343,17 @@ function college(s){
     for(let i=0;i<16;i++)wall(-5.12+i*.68,42.96,-2.63,.22,5.69,iron)
     for(const k of both){
       const side=s.flank(k)
-      side.stone(0,9.33,-.091,47.99,18.67,0xf9e5d4,'kiln')
+      const rear=s.flank(0)
+      for(let i=0;i<6;i++){
+        const u=k*(i+.5)*4.77
+        rear.window(u,1.13,-.31,3,4.5,i%3?null:gold,granite,true)
+        lancet(rear,u,7.14,-.36,3.34,9.75,i%3===1?null:0xd18b66,masonry)
+      }
       for(let j=0;j<10;j++){
         const u=(j-4.5)*4.56
         side.window(u,1.3,-.16,2.31,4.21,j%3?null:gold,masonry,true)
         lancet(side,u,7.14,-.21,2.92,9.89,j%4?null:0xd79548,masonry)
       }
-      s.stone(k*16,9.32,-.092,17.69,18.67,0xefdfc8,'kiln')
       s.stone(k*25.1,10.17,-1.56,8.37,20.29,0xfdefd6,'kiln')
       for(const a of [10.12,15.22,18.61])lancet(s,k*a,6.45,-.5,2.46,10.28,a===18.61?null:gold)
       for(const a of [23.53,26.55]){
