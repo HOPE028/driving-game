@@ -12,6 +12,7 @@ import {halos,illumination,nightPaint} from './gotham-light.js'
 import {contactShade,shopGlass} from './gotham-finish.js'
 import {streetTrees,courtyardPlants,treeTrunk} from './gotham-avenues.js'
 import {nursery} from './gotham-parks.js'
+import {plantingCapacity} from './gotham-courts.js'
 import {observationWheel} from './gotham-landmarks.js'
 import {offset} from './gotham-network.js'
 import {beaches,parks,landAt,parkAt,beachAt,reserved} from './gotham-geography.js'
@@ -80,7 +81,7 @@ function lightPlan(max){
 }
 
 function plantGardens(root,b,city,photos,map){
-  const trees=nursery(root,b,photos,map)
+  const trees=nursery(root,b,photos,map,plantingCapacity)
   function trunk(x,y,z,h,k,ratio){
     trees.plant(x,y,z,h,k,ratio)
     treeTrunk(b.solids,x,z,h)
@@ -176,6 +177,8 @@ function countyWorld(root,max,scene,city,spawn,scans,photos,ultra){
   bridgeTowers(b,city)
   countySigns(b,city,max)
   const trees=plantGardens(root,b,city,max&&photos,lights.map)
+  b.courtPlant=trees.plant
+  b.liveShrubs=!!trees.selectTrees
   b.solids.tag()
   const meshes={}
   for(const [key,batch] of Object.entries(b))if(batch instanceof Batch){
@@ -232,6 +235,7 @@ function countyWorld(root,max,scene,city,spawn,scans,photos,ultra){
       b.solids.debris.draw(b.solids,x,z)
     },
     dispose(){
+      blocks.dispose()
       removeCulling()
       finish?.dispose()
       trees.dispose?.()

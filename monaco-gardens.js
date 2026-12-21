@@ -383,7 +383,9 @@ export function createGardens(scene,b,{point,block,randomSequence,indexPlants,su
     matrix.scale(new T.Vector3(width,height,width*(.91+.17*rng())))
     matrix.setPosition(...position)
     const color=new T.Color(.8+rng()*.35,.85+rng()*.28,.8+rng()*.31)
-    beds[k].items.push({matrix,color,level:flora?3:2})
+    const item={matrix,color,level:flora?3:2}
+    if(beds[k].nearby?.add)return beds[k].nearby.add(item)
+    beds[k].items.push(item)
   }
   function potted(position,height,width){
     place(4,position,height,width,pots)
@@ -450,7 +452,7 @@ export function createGardens(scene,b,{point,block,randomSequence,indexPlants,su
     for(const [kind,bed] of beds.entries()){
       const {name,items,layers}=bed
       if(!items.length)continue
-      bed.nearby=indexPlants?.(items,bed.range)
+      bed.nearby=indexPlants?.(items,bed.range,bed.shrubs)
       for(let level=0;level<(!flora&&kind===4?2:3);level++){
         const geometry=plant(kind,level,randomSequence,flora,table)
         const mesh=new T.InstancedMesh(geometry,material,bed.nearby?.capacity??items.length)

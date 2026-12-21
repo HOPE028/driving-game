@@ -63,11 +63,11 @@ export function streetView(){
 // Index the places a driver can see each plant from. The lists retain
 // planting order, so changing cells doesn't reshuffle the instance rows.
 // Use the nearest point on the cell, including its corners and edges.
-export function gardenCells(items,range){
+export function gardenCells(items,range,reserve=0){
   const span=384,grid=new Map(),empty=[]
   const cell=n=>Math.floor(n/span)
   let capacity=0,last=empty,visit=0
-  for(const item of items){
+  function insert(item,keys){
     const m=item.matrix.elements,x=m[12],z=m[14]
     for(let j=cell(z-range);j<=cell(z+range);j++){
       const dz=Math.max(0,Math.abs(z-(j+.5)*span)-span/2)
@@ -76,8 +76,25 @@ export function gardenCells(items,range){
         if(dx*dx+dz*dz>range*range)continue
         const key=i+65536*j
         if(!grid.has(key))grid.set(key,[])
-        capacity=Math.max(capacity,grid.get(key).push(item))
+        const count=grid.get(key).push(item)
+        if(keys)keys.push(key)
+        else capacity=Math.max(capacity,count)
       }
+    }
+  }
+  for(const item of items)insert(item)
+  // Courtyard crowns stay in the same bins as permanent street trees.
+  // Unload them with the plot, including any cached list under the camera.
+  function add(item){
+    const keys=[]
+    insert(item,keys)
+    return ()=>{
+      for(const key of keys){
+        const row=grid.get(key),i=row.indexOf(item)
+        if(i>=0)row.splice(i,1)
+        if(!row.length)grid.delete(key)
+      }
+      keys.length=0
     }
   }
   function at(x,z){
@@ -92,7 +109,7 @@ export function gardenCells(items,range){
     }
     return next
   }
-  return {capacity,at}
+  return reserve?{capacity:capacity+reserve,at,add}:{capacity,at}
 }
 
 const reflectedKeys=new Set(['city','props','signs','metal','lights','signals','trees','hardware','bloom','wheel','fascia','posters','ashlar','relief'])

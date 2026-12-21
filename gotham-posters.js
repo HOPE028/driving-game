@@ -58,6 +58,22 @@ const prints={
   hearth:p=>workshopGlass(p,'#ffb849'),
   furnace:p=>workshopGlass(p,'#ff4625'),
   twilight:p=>workshopGlass(p,'#6c8fb4'),
+  parking({c,fill,label}){
+    fill('#114488')
+    c.lineWidth=10
+    c.strokeStyle='#f7f4e2'
+    c.strokeRect(10,10,492,236)
+    label('P',108,131,208,'#ffffff',157)
+    label('PUBLIC',336,89,66,'#e8f2fe',248)
+    label('24 HOURS',336,171,51,'#b3ddfc',247)
+  },
+  freight({fill,label,line}){
+    fill('#172e44')
+    for(let i=0;i<3;i++)line([32+i*30,95,62+i*30,48],'#e99e42',18)
+    label('ADAMS',318,82,78,'#f0eddb',294,'italic bold Arial')
+    line([48,146,466,146],'#e99e42',6)
+    label('G O T H A M   F R E I G H T',256,196,32,'#c7d3d9',417)
+  },
   iceberg({c,fill,label,line}){
     fill('#0d101a')
     c.lineJoin='round'

@@ -1,5 +1,5 @@
 import {Box3,Vector3} from 'three'
-import {treeBed} from './gotham-avenues.js'
+import {treeBed,treeTrunk} from './gotham-avenues.js'
 import {wharfDetail} from './gotham-coast.js'
 import {streetView,reflections,detachReflections} from './gotham-visibility.js'
 import {landmark,distantLandmark,entrance} from './gotham-landmarks.js'
@@ -8,9 +8,11 @@ import {Batch} from './scenery.js'
 import {createShadowGround} from './shadow-ground.js'
 import {dressStreet} from './gotham-sidewalk.js'
 import {doorstep} from './gotham-fronts.js'
+import {courts} from './gotham-courts.js'
+import {courtyard} from './gotham-courtyard-art.js'
 import {parcels} from './gotham-lots.js'
 import {skyline,frontage,silhouette} from './gotham-skyline.js'
-import {paving,furnishings,distantDeck} from './gotham-pavement.js'
+import {paving,furnishings,distantDeck,vacant} from './gotham-pavement.js'
 
 const size=240
 const cell=x=>Math.floor(x/size)
@@ -103,6 +105,27 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
     }
     far.set(id,{x,z,meshes})
   }
+  function releaseCourts(tile){
+    for(const remove of tile.crowns)remove()
+    layout.pavement.courtyards.release(tile.courts)
+  }
+  function plantCourt(tile,site){
+    const {x,z,rx,rz,width:w,depth:d,seed}=site
+    function plant(u,v,y,h,k,ratio,id){
+      const X=x+rx*u+rz*v,Z=z+rz*u-rx*v
+      if(k!==4){
+        if(!vacant(layout.network,X,Z,1.82,0,h+2))return
+        tile.boxes.push(treeTrunk(b.solids,X,Z,h))
+      }
+      const remove=b.courtPlant(X,y,Z,h,k,ratio,id)
+      if(remove)tile.crowns.push(remove)
+    }
+    if(b.liveShrubs)for(const s of [-1,1]){
+      plant(s*w*.29,s*d*.31,.33,1.06,4,1.21,seed+s)
+    }
+    const sign=seed%2?1:-1,h=w<12?4.9:6.24+(seed>>>7)%31*.1
+    plant(sign*w*.235,-sign*d*.32,0,h,1+(seed>>>14)%3,.35,seed)
+  }
   function build(entry){
     const {x,z,id,distance}=entry
     if(far.has(id)){
@@ -115,13 +138,25 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
     }
     b.solid=(...args)=>tile.boxes.push(b.solids.addBox(...args))
     b.poles=tile.poles
-    tile.lots=parcels(layout.network,x,z,size)
+    const vicinity=[]
+    tile.lots=parcels(layout.network,x,z,size,vicinity)
+    tile.crowns=[]
+    tile.courts=courts(layout.network,x,z,size,vicinity)
+    layout.pavement.courtyards.load(tile.courts)
+    function group(p){
+      const i=Math.floor(p.x/80),j=Math.floor(p.z/80),k=index(i,j)
+      if(!tile.shops.has(k))tile.shops.set(k,{x:i*80+40,z:j*80+40,lots:[],courts:[],meshes:[]})
+      return tile.shops.get(k)
+    }
+    for(const site of tile.courts){
+      courtyard(b,site,false)
+      if(site.use==='garden')plantCourt(tile,site)
+      if(max)group(site).courts.push(site)
+    }
     for(const lot of tile.lots){
       skyline(b,lot)
       if(!max||lot.inner)continue
-      const i=Math.floor(lot.x/80),j=Math.floor(lot.z/80),k=index(i,j)
-      if(!tile.shops.has(k))tile.shops.set(k,{x:i*80+40,z:j*80+40,lots:[],meshes:[]})
-      tile.shops.get(k).lots.push(lot)
+      group(lot).lots.push(lot)
     }
     for(const seg of tile.roads)paving(b,layout,seg,false)
     for(const a of signals.get(id)??[])if(!a.yield||a.road.level){
@@ -189,6 +224,7 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
         for(const row of tile.shops.values())if(row.meshes.length)release(row.meshes)
         release(tile.meshes)
         for(const box of tile.boxes)b.solids.removeBox(box)
+        releaseCourts(tile)
         tiles.delete(tile.id)
       }else reflections(tile,weather,finish)
     }
@@ -226,6 +262,7 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
     }
     if(focus){
       for(const lot of focus.lots)doorstep(b,lot)
+      for(const site of focus.courts)courtyard(b,site,true)
       pack(null,true,focus.meshes)
     }
     const next=queue.at(-1)
@@ -272,5 +309,7 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
     water?.(frustum,eye,view,bankDistance-Math.hypot(eye.x-hereX,eye.z-hereZ))
   }
   stream(spawn.x,spawn.z,spawn.yaw,spawn.y)
-  return {stream,select,shadowGround:contactGround(tiles)}
+  return {stream,select,shadowGround:contactGround(tiles),dispose(){
+    for(const tile of tiles.values())releaseCourts(tile)
+  }}
 }

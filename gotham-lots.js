@@ -74,7 +74,7 @@ function row(network,candidates,road,i,step,sign,x,z,range){
   }
 }
 
-export function parcels(network,x,z,size){
+export function parcels(network,x,z,size,vicinity){
   const pad=96,range=size/2+pad
   const nearby=network.segments.around(x,z,range+80)
   const seen=new Set(),candidates=[]
@@ -95,9 +95,9 @@ export function parcels(network,x,z,size){
   const result=[]
   // Secondary lots face the nearest avenue across a service court.
   // The southwest piers and the airport retain their low silhouettes.
-  const pitch=51
-  for(let i=Math.ceil((x-size/2)/pitch);i*pitch<x+size/2;i++){
-    for(let j=Math.ceil((z-size/2)/pitch);j*pitch<z+size/2;j++){
+  const pitch=51,extent=size/2+(vicinity?44:0)
+  for(let i=Math.ceil((x-extent)/pitch);i*pitch<x+extent;i++){
+    for(let j=Math.ceil((z-extent)/pitch);j*pitch<z+extent;j++){
       const X=i*pitch,Z=j*pitch,u=X/metre+350,v=Z/metre+470
       if(u<183||u>552||v<185||v>696)continue
       const seed=hash(i,j)
@@ -112,9 +112,15 @@ export function parcels(network,x,z,size){
       if(d<38**2||!vacantLot(lot,near)||candidates.some(other=>overlaps(lot,other)))continue
       lot.address='court:'+i+':'+j
       lot.inner=true
-      result.push(design(lot,neighborhood(X,Z,street)))
+      vicinity?.push(lot)
+      if(X>=x-size/2&&X<x+size/2&&Z>=z-size/2&&Z<z+size/2){
+        result.push(design(lot,neighborhood(X,Z,street)))
+      }
     }
   }
+  // Include even the rejected frontages in the safety margin. Otherwise
+  // a higher priority lot in an adjacent tile can change a courtyard.
+  if(vicinity)for(const lot of candidates)vicinity.push(lot)
   for(const lot of candidates){
     if(lot.x<x-size/2||lot.x>=x+size/2||lot.z<z-size/2||lot.z>=z+size/2)continue
     if(candidates.some(other=>other.seed>lot.seed&&overlaps(lot,other)))continue

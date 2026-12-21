@@ -8,7 +8,7 @@ import {gardenCells} from './gotham-visibility.js'
 
 // Use the circuit's instanced branch and leaf geometry, with local
 // illumination from the same light plan used by pavement and water.
-export function nursery(root,b,photos,light){
+export function nursery(root,b,photos,light,reserve){
   if(!photos){
     b.trees=new Batch('Gotham · park',treesTexture(),{alphaTest:.34})
     return {plant(x,y,z,h,k){
@@ -31,7 +31,8 @@ export function nursery(root,b,photos,light){
   }
   const sun=new T.Vector3(-.65,.8,-.5).normalize()
   // Night lighting uses the local lamp texture and no daytime crown pass.
-  const trees=createGardens(root,{textures,sun},{randomSequence,indexPlants:gardenCells,sunCopies:false},flora)
+  const indexPlants=(items,range,shrubs)=>gardenCells(items,range,reserve?.(range,shrubs))
+  const trees=createGardens(root,{textures,sun},{randomSequence,indexPlants,sunCopies:false},flora)
   const mat=trees.material,compile=mat.onBeforeCompile
   mat.customProgramCacheKey=()=>'gotham-gardens'
   mat.onBeforeCompile=shader=>{
@@ -47,7 +48,10 @@ export function nursery(root,b,photos,light){
     `)
   }
   return {
-    plant(x,y,z,h,k,ratio){flora.plant(trees,[x,y,z],k,h,ratio)},
+    plant(x,y,z,h,k,ratio,seed){
+      const bed=seed==null?trees:{place:(...args)=>trees.place(...args,randomSequence(seed))}
+      return flora.plant(bed,[x,y,z],k,h,ratio)
+    },
     selectTrees:trees.selectTrees,finish:trees.finish,
     update(time,x,z,wet){trees.update(time,wet,{x,y:0,z})},
     dispose(){

@@ -5,6 +5,10 @@ import {Batch} from '../scenery.js'
 import {CityProps} from '../city-props.js'
 import {streetTrees,treeTrunk} from '../gotham-avenues.js'
 import {county} from '../gotham-county.js'
+import {overlaps,parcels} from '../gotham-lots.js'
+import {courts,courtSurfaces} from '../gotham-courts.js'
+import {courtyard} from '../gotham-courtyard-art.js'
+import {beachAt,landAt,parkAt,reserved} from '../gotham-geography.js'
 import {vacant} from '../gotham-network.js'
 import {businessAt,design} from '../gotham-design.js'
 import {skyline,frontage} from '../gotham-skyline.js'
@@ -70,4 +74,56 @@ test('Plus adds local glass and relief with identical solid footprints in all ar
     if(lot.brand!=null)assert.ok(modes[1].b.panes.pos.length>0)
   }
   assert.equal(families.size,40)
+})
+
+test('infill respects tile edges, buildings, road clearance, parks and reserved approaches',()=>{
+  const {network}=county
+  function build(x,z,size){
+    const vicinity=[],lots=parcels(network,x,z,size,vicinity)
+    return {lots,sites:courts(network,x,z,size,vicinity)}
+  }
+  const kinds=new Map()
+  for(const node of [county.junctions.nodes[740],county.junctions.nodes[305],...county.starts.map(s=>s.spawn)]){
+    const x=Math.round(node.x/240)*240,z=Math.round(node.z/240)*240
+    const {lots,sites}=build(x,z,480)
+    const split=[]
+    for(const i of [-120,120])for(const j of [-120,120])split.push(...build(x+i,z+j,240).sites)
+    const ids=list=>list.map(l=>l.id+'/'+l.use+'/'+l.width).sort()
+    assert.deepEqual(ids(sites),ids(split))
+    for(const site of sites){
+      const {x,z,width:w,depth:d,rx,rz}=site
+      assert.ok(Math.hypot(w,d)<32)
+      assert.ok(!lots.some(l=>overlaps(site,l)))
+      assert.ok(!reserved(x,z,Math.hypot(w,d)*.5))
+      for(const u of [-w/2,0,w/2])for(const v of [-d/2,0,d/2]){
+        const X=x+u*rx+v*rz,Z=z+u*rz-v*rx
+        assert.ok(landAt(X,Z)&&!parkAt(X,Z)&&!beachAt(X,Z))
+        assert.ok(vacant(network,X,Z,.5,0,4.4))
+      }
+      kinds.set(site.use,site)
+    }
+  }
+  assert.equal(kinds.size,3)
+  for(const [kind,site] of kinds){
+    const surfaces=courtSurfaces()
+    const x=site.x+site.rx*2+site.rz*2,z=site.z+site.rz*2-site.rx*2
+    const surface=()=>surfaces.patch(x,z,{surface:'paving'}).surface
+    surfaces.load([site])
+    assert.equal(surface(),{garden:'grass',parking:'asphalt',yard:'gravel'}[kind])
+    assert.equal(surfaces.patch(x,z,{water:true,surface:'open'}).surface,'open')
+    surfaces.release([site])
+    assert.equal(surface(),'paving')
+    const boxes=[]
+    const b={ultra:true,solid(...args){boxes.push(args)},spill(){},halo(){}}
+    for(const key of ['walk','road','props','sand','paint','lawn','relief','lights','posters'])b[key]=new Batch(key)
+    b.frame=streets(b)
+    courtyard(b,site,false)
+    assert.ok(boxes.length)
+    const count=boxes.length
+    courtyard(b,site,true)
+    assert.equal(boxes.length,count)
+    for(const group of Object.values(b))if(group instanceof Batch){
+      assert.ok(group.pos.every(Number.isFinite)&&group.tints.every(Number.isFinite)&&group.coords.every(Number.isFinite),kind)
+    }
+  }
 })

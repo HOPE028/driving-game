@@ -241,7 +241,7 @@ export function botany(id,prefix){
     const spread=Math.min(limit,h*(ratio??(small.has(k)?.79:width)))
     if(spread<=0)return
     const height=h/(name.endsWith('palm')?10.3:10)
-    gardens.place(k,position,height,spread/(10*width))
+    return gardens.place(k,position,height,spread/(10*width))
   }
   return {names,build,plant,small,prefix}
 }

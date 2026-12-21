@@ -107,3 +107,21 @@ test('plant cells cover every in-range tree and shrub in planting order, includi
     }
   }
 })
+
+test('courtyard planting shares the verge buffers and unloads across every cell boundary',()=>{
+  const plant=(x,z)=>({matrix:{elements:{12:x,14:z}}})
+  const oak=plant(101,103),grid=gardenCells([oak],423,5)
+  assert.equal(grid.capacity,6)
+  const nearby=grid.at(0,0)
+  for(let i=0;i<64;i++){
+    const crown=plant(-2,-10)
+    const remove=grid.add(crown)
+    assert.deepEqual(nearby,[oak,crown])
+    assert.ok(grid.at(-385,-1).includes(crown))
+    assert.ok(!grid.at(1050,-19).includes(crown))
+    remove()
+    remove()
+    assert.deepEqual(grid.at(-385,-1),[])
+    assert.deepEqual(grid.at(0,0),[oak])
+  }
+})

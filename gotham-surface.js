@@ -1,3 +1,4 @@
+import {courtSurfaces} from './gotham-courts.js'
 import {contactOverlap} from './vehicle-contact.js'
 import {beachAt,landAt,nearestBank,parkAt,pierAt,runwayAt,sandStart,shallowsEnd,tide} from './gotham-geography.js'
 import {clamp,distance,offset,project,spatial} from './gotham-network.js'
@@ -24,6 +25,8 @@ function ground(x,z){
 // lower road stays selected until the player actually enters a slip.
 export function countySurface(network){
   const {segments,highways}=network
+  const courtyards=courtSurfaces()
+  const offroad=(x,z)=>courtyards.patch(x,z,ground(x,z))
   const walls=spatial()
   // Rails already have a spatial index through their source segments.
   // Bound their working set independently of how far the driver travels.
@@ -89,11 +92,11 @@ export function countySurface(network){
     if(!chosen||dist>chosen.road.width**2||level&&depth===Infinity){
       const apron=apronAt(x,z,level)
       if(apron)return apron
-      if(!chosen)return ground(x,z)
+      if(!chosen)return offroad(x,z)
     }
     const {a,b,dx,dz,ds,road}=chosen
     const lateral=-normal,w=road.width,h=a.y+(b.y-a.y)*part
-    if(dist>(w+.25)**2&&!road.level)return ground(x,z)
+    if(dist>(w+.25)**2&&!road.level)return offroad(x,z)
     const edge=road.level?0:clamp((Math.sqrt(dist)-w+.13)/.38)
     const grade=a.grade+(b.grade-a.grade)*part
     return {index:road.level,s:a.s+ds*part,baseY:h,height:edge*.105,
@@ -239,5 +242,5 @@ export function countySurface(network){
     return best
   }
 
-  return {locate,barriers,barricades,wallContact,recoveryLane}
+  return {locate,barriers,barricades,wallContact,recoveryLane,courtyards}
 }
