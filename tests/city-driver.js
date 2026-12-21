@@ -32,12 +32,16 @@ function districtLoop(spawn){
   }
 }
 
-function waterfront(highway){
-  // Start on Narrows Bridge. Follow the right-hand lane through East
-  // Tunnel, take 52nd Street west and turn north onto Seventh Avenue.
-  const {east,a,length}=highway
+function waterfront(layout,harbor){
+  // Follow the right-hand lane past the harbor or through East Tunnel.
+  // Both loops turn north onto Seventh. Leave at 56th for the harbor.
+  const highway=harbor?layout.bay.artery:layout.highway
+  const {length}=highway
+  const east=highway.sample(length),west=highway.sample(0)
   const turn=length+east.x-2
-  const loop=turn+east.z-2-a.z
+  const north=turn+east.z-2-(harbor?west.z-2:west.z)
+  const loop=north+(harbor?2-west.x:0)
+  const approach=left=>Math.min(12,Math.sqrt(19+5*Math.max(0,left-9)))
   function sample(s){
     if(s<0)s+=loop
     if(s>=loop)s-=loop
@@ -47,10 +51,13 @@ function waterfront(highway){
         speed:Math.min(24,12+(length-s)*.2,15+s*.2)}
     }
     if(s<turn)return {x:2+turn-s,z:east.z-2,dx:-1,dz:0,
-      speed:Math.min(12,Math.sqrt(19+5*Math.max(0,turn-s-9)))}
-    return {x:2,z:east.z-2+turn-s,dx:0,dz:-1,speed:s-turn<10?5:12}
+      speed:approach(turn-s)}
+    if(s<north)return {x:2,z:east.z-2+turn-s,dx:0,dz:-1,
+      speed:s-turn<10?5:harbor?approach(north-s):12}
+    return {x:2+north-s,z:west.z-2,dx:-1,dz:0,speed:s-north<10?5:12}
   }
-  const start=1115 // Narrows Bridge spawn station on the expressway.
+  // Starting stations in city-starts.js.
+  const start=harbor?590:1115
   let station=start,passes=0
   return function guide({x,z,speed,yaw,yawRate}){
     // Refine the projection of the actual car, including at the corner.
@@ -60,6 +67,7 @@ function waterfront(highway){
       if(Math.abs(offset)<.03)break
       station+=Math.min(7,Math.max(-3,offset))
       if(Math.abs(turn-station)<2.3)station=turn+3
+      if(harbor&&Math.abs(north-station)<2.3)station=north+3
       if(station>=loop){station-=loop;passes++}
     }
     const p=sample(station)
@@ -70,17 +78,18 @@ function waterfront(highway){
     let target=Math.min(p.speed,ahead.speed+1,Math.sqrt(5.7*reach*1.7/Math.max(.015,bend)))
     if(Math.abs(error)>.42)target=Math.min(target,5.2)
     return {dx:p.dx,dz:p.dz,target,steer:(3.6+.07*speed)*error-.057*yawRate,
-      travel:passes*loop+station-start,loop}
+      travel:passes*loop+station-start,loop,
+      leftTurn:harbor&&station>turn&&station<north?north-station:Infinity}
   }
 }
 
-export function cityDriver(track,nextLight,route={}){
+export function cityDriver(track,nextLight,route={},harbor=false){
   const layout=track.tour.options.layout
-  const guide=layout.highway?waterfront(layout.highway):districtLoop(track.spawn)
+  const guide=layout.highway?waterfront(layout,harbor):districtLoop(track.spawn)
   return function drive({car}){
     const {x,z,speed}=car
     const {traffic}=track.tour
-    const {dx,dz,steer,target,travel,loop}=guide(car)
+    const {dx,dz,steer,target,travel,loop,leftTurn=Infinity}=guide(car)
     // Keep the same 200 m sections across passes, even if the car cuts a
     // corner or waits at a red light. The odometer stays independent.
     route.lap=Math.max(route.lap||1,1+Math.floor(travel/loop))
@@ -93,6 +102,13 @@ export function cityDriver(track,nextLight,route={}){
       const along=dx*(c.x-x)+dz*(c.z-z)
       const side=dx*(c.z-z)-dz*(c.x-x)
       if(along<=0||along>84)continue
+      // Turning left onto 56th crosses the southbound through lane.
+      // Yield before steering across the middle of the road.
+      if(leftTurn>4&&leftTurn<38&&Math.abs(side+4)<1.5&&
+         along>leftTurn-3&&along<leftTurn+Math.max(10,c.vz*3.4)){
+        limit=Math.min(limit,Math.sqrt(Math.max(0,leftTurn-9)*6))
+        continue
+      }
       // Allow space to brake before an oncoming car enters its turn.
       // Waiting until it crosses can leave us nose to nose on green.
       if(Math.abs(side)<5&&c.path?.turn*c.lane?.offset<0&&

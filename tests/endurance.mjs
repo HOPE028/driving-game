@@ -181,6 +181,7 @@ export function stableGeometry(first,last){
 
 export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',rain=false,night=false,ai=false,room,city=null,windows=12,seconds=30,offline=false,wheel=false,gpu=false,automatic=false,output,resolution}={}){
   const drift=trackId==='drift'
+  const district=trackId==='gotham'?(city?.aparo?'aparo':'narrows'):'central'
   assert.ok(!drift||!ai,'Drift is a solo mode')
   const ready=()=>page.waitForSelector('#drive',{timeout:60000})
   await ready()
@@ -340,7 +341,7 @@ export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',ra
       const {sizes,reflections,changes:transitions,internal}=timing.sample(last)
       Object.assign(stats,{sizes,reflections})
       if(city){
-        Object.assign(stats,{trafficCount,ultra,stoppedSeconds:+waiting.toFixed(2),
+        Object.assign(stats,{district:city.district,trafficCount,ultra,stoppedSeconds:+waiting.toFixed(2),
           longestStopSeconds:+longestStop.toFixed(2)})
         waiting=0
       }
@@ -383,7 +384,7 @@ export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',ra
       // Use the more frequent steering corrections on Bahrain too. Its
       // tight switchbacks otherwise send the driver into the sand.
       const technical=(track.id==='eifel'||track.id==='bahrain')&&forestDriver(track,car.wetness)
-      const guide=city&&cityDriver(track,nextLight,route)
+      const guide=city&&cityDriver(track,nextLight,route,city.district==='aparo')
       const stage=!guide&&track.surface&&stageDriver(track,car.wetness)
       // Shorter corrections keep repeated jump landings on course.
       const interval=stage?4:12
@@ -496,7 +497,7 @@ export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',ra
       damage=c.damage
       invalid=t.hadInvalidLap||t.invalid
     }
-  },{gpu,multiplayer:!!room,automatic,night,city:city&&{rain}})
+  },{gpu,multiplayer:!!room,automatic,night,city:city&&{rain,district}})
   const samples=[]
   const report=row=>console.log(JSON.stringify(room?.seat===undefined?row:{...row,seat:room.seat}))
   // Also time a low-frequency timer outside Chrome. A large delay here
@@ -517,7 +518,7 @@ export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',ra
       await page.click('#city')
       if(trackId==='gotham'){
         await page.click('#cityChoice [data-city="gotham"]')
-        await page.click('#cityAtlas [data-district="narrows"]')
+        await page.click('#cityAtlas [data-district="'+district+'"]')
       }
       await page.click('#cityVisuals label:has(input[value="'+city.plus+'"])')
       await page.click('#cityDensity label:has(input[value="'+city.traffic+'"])')

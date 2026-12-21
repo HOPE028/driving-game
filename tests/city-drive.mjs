@@ -124,16 +124,39 @@ test('the benchmark driver makes room for an oncoming turn before entering the j
   assert.ok(!drive({car}).brake)
 })
 
+test('the Aparo benchmark yields to through traffic before turning left on 56th',()=>{
+  const road=gotham.bay.artery,traffic={cars:[]}
+  const drive=cityDriver({tour:{options:{layout:gotham},traffic}},()=>null,{},true)
+  const car={spec:CARS[8],yaw:0,yawRate:0,speed:4}
+  function follow(x,z){
+    car.x=x;car.z=z
+    return drive({car})
+  }
+  // Follow the route to the last junction without waiting for a signal.
+  for(let s=590;s<road.length;s+=5){
+    const p=road.sample(s)
+    follow(p.x+2*p.nx,p.z+2*p.nz)
+  }
+  const east=road.sample(road.length),turn=road.sample(0).z-2
+  for(let x=east.x;x>2;x-=5)follow(x,east.z-2)
+  for(let z=east.z-2;z>turn+10;z-=5)follow(2,z)
+  assert.ok(!follow(2,turn+10).brake)
+  traffic.cars.push({x:-2,z:turn-15,vx:0,vz:12})
+  assert.ok(follow(2,turn+10).brake)
+  traffic.cars[0].z=turn+5
+  assert.ok(!follow(2,turn+10).brake)
+})
+
 // Measure progress through real traffic independent of the signal phase.
-for(const [layout,start] of [[city,'central'],[gotham,'narrows']]){
-  test(layout.id+' benchmark leaves the starting district in wet traffic',()=>{
+for(const [layout,start] of [[city,'central'],[gotham,'narrows'],[gotham,'aparo']]){
+  test(layout.id+' benchmark leaves '+start+' in wet traffic',()=>{
     const fleet=['sti','s13','r35','raptor','gt3rs','countach','aventador','laferrari'].map(id=>CARS.find(c=>c.id===id))
     const {spawn}=districtFor(start)
     const track={...layout,spawn,tour:new CityTour(fleet,null,{layout,spawn,traffic:'normal'})}
     const trial=new TimeTrial(new Vehicle(CARS[0]),track)
     trial.car.wetness=1
     const route={}
-    const drive=cityDriver(track,nextLight,route)
+    const drive=cityDriver(track,nextLight,route,start==='aparo')
     let keys
     for(let tick=0;tick<60/stepSize;tick++){
       if(tick%8===0)keys=drive(trial)
