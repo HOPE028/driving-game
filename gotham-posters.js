@@ -543,6 +543,32 @@ const prints={
       c.arc(0,0,r,0,Math.PI*2)
       c.stroke()
     }
+  },
+  admittance({c,fill,line,label}){
+    fill('#1b2427')
+    line([13,244,13,12,498,12,498,244,12,244],'#cb995a',6)
+    label('ARKHAM',256,71,76,'#f2e3c1',397,'bold Georgia')
+    label('A S Y L U M',256,136,29,'#caa666',336)
+    line([45,169,467,169],'#b8935b',2)
+    label('VISITORS   •   SIGN IN',256,205,33,'#f2e3c1',409)
+  },
+  asylumSeal({c,fill,label,line}){
+    fill('#223537')
+    c.translate(256,128)
+    c.scale(2,1)
+    for(let i=0;i<36;i++){
+      line([0,-85,-11,-99,0,-108,11,-99,0,-85],'#c3af78',2)
+      c.rotate(Math.PI/18)
+    }
+    for(const r of [70,76,112,119]){
+      c.beginPath()
+      c.arc(0,0,r,0,Math.PI*2)
+      c.strokeStyle='#d6c38c'
+      c.lineWidth=r%2?2:4
+      c.stroke()
+    }
+    label('A',0,-9,111,'#dfcf9e',104,'bold Georgia')
+    label('1 8 5 2',0,45,13,'#d6c38c',82)
   }
 }
 

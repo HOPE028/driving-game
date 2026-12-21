@@ -452,3 +452,21 @@ test('both corner returns and the full width of each landmark walk stop before t
     }
   }
 })
+
+test('driveways meet their entrance walks and face inwards at the end of the road',()=>{
+  for(const site of landmarks.filter(s=>s.landing)){
+    const {x,z,rx,rz,depth,approach,landing,name}=site
+    const {spawn}=county.places.find(p=>p.name===name)
+    const heading=(spawn.x-x)*Math.sin(spawn.yaw)+(spawn.z-z)*Math.cos(spawn.yaw)
+    assert.ok(heading>0,name+' drop-off points outwards')
+    for(let v=approach;v<landing;v+=.35)for(const u of [-3,0,3]){
+      const a=x+u*rx-rz*(v+depth/2),c=z+u*rz+rx*(v+depth/2)
+      assert.ok(reserved(a,c,.01),name)
+      const {surface}=county.locate(a,c,0)
+      assert.ok(['asphalt','paving','kerb'].includes(surface),name+' gap at '+v)
+    }
+  }
+  const {spawn}=county.starts.find(stop=>stop.id==='county-narrows')
+  const site=landmarks.find(s=>s.kind==='asylum')
+  assert.ok((spawn.z-site.z)*Math.cos(spawn.yaw)>0)
+})

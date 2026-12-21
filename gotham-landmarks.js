@@ -6,6 +6,7 @@ import {towers} from './gotham-towers.js'
 import {transit} from './gotham-transit.js'
 import {parkland} from './gotham-parkland.js'
 import {heritage} from './gotham-heritage.js'
+import {narrows} from './gotham-narrows.js'
 import {bowery} from './gotham-bowery.js'
 import {Batch} from './scenery.js'
 import {landmarks,courtRadius} from './gotham-geography.js'
@@ -232,7 +233,7 @@ function terminal(b,f,site){
   }
 }
 
-const venues={...heritage,...parkland,...transit,...towers,...financial,...municipal,...theatre,...bowery}
+const venues={...narrows,...heritage,...parkland,...transit,...towers,...financial,...municipal,...theatre,...bowery}
 
 export function landmark(b,site){
   const build=venues[site.kind]
@@ -242,6 +243,12 @@ export function landmark(b,site){
     const edge=courtRadius(site,0),reach=approach+1.5,end=courtRadius(site,reach)
     model.ground(0,d/2+.75,2*edge,d+1.5,stone,.018)
     b.walk.quad(at(-edge,.018,0),at(edge,.018,0),at(end,.018,-reach),at(-end,.018,-reach),stone)
+    // On a dead end the street ribbon has a square cap but the tyre
+    // test wraps around it. Continue just underneath to close the seam.
+    if(site.landing){
+      const len=site.landing-reach+1
+      model.ground(0,len/2-site.landing,24,len,stone,-.016)
+    }
     build(model)
     return
   }

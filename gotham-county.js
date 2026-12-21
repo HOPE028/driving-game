@@ -26,6 +26,15 @@ function place(id,name,route,u,v,sign,description){
   return {id,name,description,get layout(){return county},get spawn(){return start().spawn},get road(){return start().road}}
 }
 
+// A driveway ends head-on at its gate. A tiny rounding error to the left
+// or right of its centre line must never turn the car back out of town.
+function arrive(site,road,p){
+  if(road.oneWay)return road.oneWay
+  const x=site.x-p.x,z=site.z-p.z
+  const side=site.landing?x*p.nz-z*p.nx:x*p.nx+z*p.nz
+  return side>=0?1:-1
+}
+
 // Start outside the entrance, far enough back to approach at street speed.
 function approachStart(id,title,kind,description){
   let start
@@ -33,7 +42,7 @@ function approachStart(id,title,kind,description){
     if(start)return start
     const site=landmarks.find(site=>site.kind===kind)
     const {road,p}=closestStreet(network().streets,visit(site).spawn)
-    const sign=road.oneWay??((site.x-p.x)*p.nx+(site.z-p.z)*p.nz>=0?1:-1)
+    const sign=arrive(site,road,p)
     const q=road.sample(Math.max(15,Math.min(road.length-15,p.s-80*sign)))
     const spawn={...offset(q,road.oneWay?0:sign*2.28),level:0,yaw:Math.atan2(-sign*q.nz,sign*q.nx)}
     return start={spawn,road}
@@ -50,6 +59,8 @@ export const countyStarts=[
     'Approach the copper spires from Grand Circus, then follow the lights on Gotham Plaza.'),
   approachStart('county-neon','Theatre District','square',
     'Follow the light boards through Times Square and turn onto Theatre Row for the Orpheum.'),
+  approachStart('county-narrows','The Narrows','asylum',
+    'Drive beneath the iron arch at Arkham. Turn back to Asylum Road and follow the furnace glow to the foundry.'),
   approachStart('county-cathedral','Cathedral Quarter','cathedral',
     'Follow Third Avenue to the rose window and twin spires. Turn at Eighth Street for the north transept.'),
   approachStart('county-central','Central Station','central',
@@ -93,7 +104,7 @@ function visit(site){
     if(spawn)return spawn
     const d=approach+depth*.5
     const {road,p}=closestStreet(network().streets,{x:x-rz*d,z:z+rx*d})
-    const sign=road.oneWay??((x-p.x)*p.nx+(z-p.z)*p.nz>=0?1:-1)
+    const sign=arrive(site,road,p)
     spawn={...offset(p,road.oneWay?0:sign*2.2),yaw:Math.atan2(-sign*p.nz,sign*p.nx),level:0}
     return spawn
   }}
@@ -121,6 +132,7 @@ export const countyPlaces=[
 
 const tour=(name,...ids)=>({name,stops:ids.map(id=>[...countyStarts,...countyPlaces].find(p=>p.id===id))})
 const drives=[
+  tour('Across the Narrows','Gotham University','Narrows Foundry','asylum','botanical'),
   tour('Game night','Gotham Stadium','Reservoir Gatehouse','Gotham Central Station','Gotham Plaza'),
   tour('Last train','54th Street Elevated Station','Gotham Central Station','Gotham General Hospital'),
   tour('Closing bell','Gotham Stock Exchange','Gotham National Bank','GCPD Headquarters','Gotham Courthouse'),

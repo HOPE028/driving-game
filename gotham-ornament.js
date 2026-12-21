@@ -15,6 +15,23 @@ function pane(b,sample,x,y,z,w,h,tint,level){
     }
   }
 }
+// Wrap stone courses around a tapered drum. Longitudinal segments use
+// repeating portions of the same masonry sheet as the flat walls.
+export function cladding(s,u,y,v,r,R,h,count,tint,id='ashlar'){
+  const rows=Math.ceil(h/6),[x,a,X,A]=poster(id)
+  const p=(i,j)=>{
+    const t=i*tau/count,q=r+(R-r)*j/rows
+    return s.at(u+q*Math.sin(t),y+h*j/rows,v-q*Math.cos(t))
+  }
+  const mat=s.b.ashlar??s.b.posters
+  const span=1/Math.max(1,Math.round(10*count/(tau*r)))
+  for(let i=0;i<count;i++){
+    const left=x+((i*span+.0001)%1)*(X-x)
+    for(let j=0;j<rows;j++)mat.quad(p(i,j),p(i+1,j),p(i+1,j+1),p(i,j+1),tint,
+      [left,a,Math.min(left+span*(X-x),X),A],.78+.22*Math.cos(i*tau/count+.7))
+  }
+}
+
 export function lunette(s,id,u,y,v,r,h,n=24){
   const draw=pane(s.b.posters,id,u,y+h*.5,v,2*r,h,0xffffff,1)
   const edge=i=>[u+r*Math.cos(i*Math.PI/n),y+h*Math.sin(i*Math.PI/n)]

@@ -301,3 +301,48 @@ test('the station passages stay open for full-width cars and end at physical pie
     assert.ok(hit(column,kind==='central'?-11:2.5),kind)
   }
 })
+
+// A missing dimension before a colour literal can produce a finite, but
+// kilometres long, wall. Check all three passes in each parcel's frame.
+test('landmark meshes stay near the surveyed lot, roof and entrance walk',()=>{
+  for(const max of [false,true])for(const site of landmarks){
+    const b={max,halo(){},spill(){},caption(){},solid(){},wheel:observationWheel({value:0})}
+    const keys=['walk','city','metal','props','lights','relief','posters','signs','boards','spray']
+    if(max)keys.push('panes','ashlar','contact')
+    for(const key of keys)b[key]=new Batch(key)
+    b.frame=streets(b)
+    distantLandmark(b,site)
+    landmark(b,site)
+    entrance(b,site,max)
+    const {width,depth,height,rx,rz,x,z,approach,landing}=site
+    for(const key of [...keys,'wheel']){
+      const {pos}=b[key]
+      for(let i=0;i<pos.length;i+=3){
+        const X=pos[i]-x,Z=pos[i+2]-z,y=pos[i+1]
+        const u=X*rx+Z*rz,v=X*rz-Z*rx+depth*.5
+        if(!(Math.abs(u)<=width*.5+14&&v>=-Math.max(landing,approach)-14&&v<=depth+14&&y>=-8&&y<=height+14)){
+          assert.fail(site.name+' '+key+' outside bounds at '+[u,y,v])
+        }
+      }
+    }
+  }
+})
+
+test('a wide car can enter Arkham and the foundry, with solid gateposts and furnace stops',()=>{
+  for(const [kind,start,end,post,v] of [['asylum',-65,-8,9.3,-35],['foundry',-14,11,10.82,2.24]]){
+    const site=landmarks.find(s=>s.kind===kind),store=new CityProps(county.heightNear)
+    const b={max:true,halo(){},spill(){},caption(){},solid:(...args)=>store.addBox(...args)}
+    for(const key of ['walk','city','metal','props','lights','signs','posters'])b[key]=new Batch(key)
+    b.frame=streets(b)
+    landmark(b,site)
+    const hit=(u,t)=>store.contact({
+      x:site.x+site.rx*u+site.rz*(t-site.depth/2),z:site.z+site.rz*u-site.rx*(t-site.depth/2),
+      spec:{width:2.3,length:5.2,height:1.8},bottomY:0,yaw:Math.atan2(-site.rz,site.rx)
+    })
+    for(const k of [-1,1]){
+      for(let t=start;t<=end;t+=.25)assert.ok(!hit(k*2.28,t),kind+' blocked at '+t)
+      assert.ok(hit(k*post,v),kind+' support')
+      assert.ok(hit(k*2.28,end+3),kind+' stop')
+    }
+  }
+})

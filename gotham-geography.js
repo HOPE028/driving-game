@@ -79,15 +79,16 @@ export const lakes=[
 
 // All headings are in the same frame as the street mesh. Keep the same
 // surveyed footprint for lot placement, the driver's approach and the map.
-function plot(kind,name,u,v,width,depth,height,angle,approach=0){
+function plot(kind,name,u,v,width,depth,height,angle,approach=0,landing=0){
   const {x,z}=position(u,v),rx=Math.cos(angle),rz=Math.sin(angle)
   const points=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([i,j])=>({
     x:x+(rx*i*width+rz*j*depth)/2,z:z+(rz*i*width-rx*j*depth)/2
   }))
-  return {kind,name,x,z,rx,rz,width,depth,height,points,approach}
+  return {kind,name,x,z,rx,rz,width,depth,height,points,approach,landing}
 }
 
 export const landmarks=[
+  plot('foundry','Narrows Foundry',277.38,368.2438,78,53,62,0.27982,14),
   plot('cathedral','Gotham Cathedral',411.3222,252.927,63,103,117,2.02464,23),
   plot('stadium','Gotham Stadium',389.022,489.3484,184,126,47,-1.768192,37),
   plot('gatehouse','Reservoir Gatehouse',359.3684,468.2105,39,30,38,-1.892547,21),
@@ -110,14 +111,14 @@ export const landmarks=[
   plot('club','Iceberg Lounge',261.4159,587.0799,54,40,33,-1.863799,16),
   plot('wheel','Amusement Wheel',459.5,206,70,17,72,1.435,32),
   plot('museum','Gotham Museum',372,224,70,48,49,Math.PI,27),
-  plot('glass','Botanical Gardens',366,268,115,75,36,0,42),
-  plot('asylum','Arkham Asylum',292,340,155,92,65,0,58),
+  plot('glass','Botanical Gardens',366,268,115,75,36,0,42,51.5),
+  plot('asylum','Arkham Asylum',292,340,155,92,65,0,58,68.2),
   plot('prison','Blackgate Isle',462,750,173,98,45,-1.545,113),
-  plot('estate','Wayne Manor',551,49,111,71,37,Math.PI/2,54),
+  plot('estate','Wayne Manor',551,49,111,71,37,Math.PI/2,54,66.1),
   plot('control','Goodwin Tower',107,78,22,22,62,-1.893,16),
   plot('airport','Goodwin Terminal',113,79,117,67,22,1.249,49),
   plot('circus','Grand Circus',399,574,114,114,37,0,0),
-  plot('works','Gotham Light & Power',97,375,133,81,115,-Math.PI/2,49),
+  plot('works','Gotham Light & Power',97,375,133,81,115,-Math.PI/2,49,61.1),
   plot('college','Gotham University',232.5,436,62,48,59,.777,18),
   plot('diamond','Diamond Tower',391.5,621.5,41,35,285,2.964,12),
   plot('station','Port Adams Station',508,569.5,59,40,27,-0.504,92),
@@ -173,7 +174,7 @@ export function pavedCourt(x,z){
     if(!site.kind)continue
     const dx=x-site.x,dz=z-site.z
     const u=dx*site.rx+dz*site.rz,v=dx*site.rz-dz*site.rx
-    if(site.kind==='glass'&&Math.abs(u)<=12&&Math.abs(v+site.depth/2+47)<=4.5)return true
+    if(site.landing&&Math.abs(u)<=12&&v<=-site.depth/2&&v>=-site.depth/2-site.landing)return true
     if(site.kind==='circus'){
       if(u>=-66.3&&u<0&&Math.abs(v)<7.5)return true
       if(Math.abs(Math.abs(u)-40)<=13&&Math.abs(Math.abs(v)-40)<=13)continue
@@ -189,7 +190,7 @@ export function reserved(x,z,r){
     if(within(site,x,z,r+4))return true
     if(!site.approach)continue
     const dx=x-site.x,dz=z-site.z,d=dz*site.rx-dx*site.rz-site.depth/2
-    if(d>=-r&&d<=site.approach+r+1.5&&Math.abs(dx*site.rx+dz*site.rz)<r+courtRadius(site,Math.max(0,d-r))+1)return true
+    if(d>=-r&&d<=Math.max(site.landing||0,site.approach+1.5)+r&&Math.abs(dx*site.rx+dz*site.rz)<r+courtRadius(site,Math.max(0,d-r))+1)return true
   }
   return false
 }

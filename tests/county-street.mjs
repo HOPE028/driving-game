@@ -15,6 +15,8 @@ const name=process.argv[2],wet=process.argv.includes('rain'),ultra=!process.argv
 // "right" or "left" inspects the return, then the rear of the same plot.
 const corner=process.argv.includes('right')?1:process.argv.includes('left')?-1:0
 const dial=process.argv.includes('dial')
+// "arrival" continues off the street to check gates from the driver's seat.
+const arrival=process.argv.includes('arrival')
 const skyline=process.argv.includes('skyline')
 const custom=/^(street|ramp|node|court|highway)=/.test(name)
 assert.ok(custom||county.places.some(p=>p.name===name),'Expected a county destination or street=..., ramp=..., node=..., court=x/z or highway=key/metres/signedLane')
@@ -68,7 +70,7 @@ try{
       return path.startsWith(root)?route.fulfill({path}):route.abort()
     })
     await page.goto(url)
-    const meta=await page.evaluate(async({name,wet,ultra,skyline,dial,corner})=>{
+    const meta=await page.evaluate(async({name,wet,ultra,skyline,dial,corner,arrival})=>{
       const T=await import('three')
       const {county}=await import('/gotham-county.js')
       const {landmarks}=await import('/gotham-geography.js')
@@ -178,12 +180,22 @@ try{
           const shift=highway?(Number(lane)||10.6):road.laneOffsets?.[0]??(road.oneWay||road.service?0:heading*Math.min(2.5,road.width*.4))
           car.x=at.x+shift*at.nx;car.z=at.z+shift*at.nz
           car.yaw=Math.atan2(-heading*at.nz,heading*at.nx)
+          if(arrival){
+            const {rx,rz,x,z,landing,depth}=site
+            if(!landing)throw Error('Expected an entrance at the end of a driveway')
+            const range=begin+(end-begin)*t
+            const d=depth*.5+14+(landing-14)*(9-range)/66
+            car.x=x+rx*2.2-rz*d
+            car.z=z+rz*2.2+rx*d
+            car.yaw=Math.atan2(-rz,rx)
+          }
           chassis.rotation.y=car.yaw
           car.groundY=at.y
           chassis.position.set(car.x,at.y,car.z)
           city.lighting.aim(chassis)
           camera.position.set(car.x,at.y+(inspect?2.1:1.52),car.z)
-          if(site&&corner){
+          if(arrival)camera.lookAt(site.x,site.height*.21,site.z)
+          else if(site&&corner){
             const {width:w,depth:d,rx,rz,x,z}=site
             const pt=(u,h,v)=>[x+corner*rx*u+rz*(v-d/2),h,z+corner*rz*u-rx*(v-d/2)]
             const [u,v,a,c]=begin===-10?[w/2+3,d+7+3*t,w*.13,d]:
@@ -214,7 +226,7 @@ try{
           calls:renderer.info.render.calls,triangles:renderer.info.render.triangles}
       }
       return {name,street:road.name,county:county.county,wet,ultra}
-    },{name,wet,ultra,skyline,dial,corner})
+    },{name,wet,ultra,skyline,dial,corner,arrival})
     console.log(meta)
     if(dial){
       const results=[]

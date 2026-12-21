@@ -463,9 +463,6 @@ function conservatory(s){
     }
   }
   if(!near){
-    // Meet the square end of Conservatory Drive under the asphalt. The
-    // tyre contact patch already extends around the end as a semicircle.
-    s.ground(0,-47,24,9,stone,-.016)
     box(0,6.25,-1.04,22,1.86,2.57,green)
     s.sign(0,6.25,-2.42,19.2)
     box(0,5.01,-2.65,23,.75,6.19,green)
