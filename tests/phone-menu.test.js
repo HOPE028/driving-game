@@ -47,16 +47,18 @@ test('phone settings accept only supported controls and values for the active pa
   const edits = []
   const { game, pick } = garage({ garage: false, paused: true, pauseId: 2, setting: (...args) => edits.push(args) })
   for (const value of [null, [], [2, 'lock'], [0, 'dead', 5], [2, 'dead', 6], [2, 'lock', 61],
-    [2, 'tc', 1], [2, 'mapDetail', 'max'], [2, 'shiftUp', 'KeyA'], [2, '__proto__', true],
+    [2, 'tc', 1], [2, 'dramaticMode', 'on'], [2, 'mapDetail', 'max'], [2, 'shiftUp', 'KeyA'], [2, '__proto__', true],
     [2, 'camera', 'toString'], [2, 'master', 101], [2, 'engine', NaN]]) {
     assert.equal(menuAction({ do: 'setting', value }), null)
   }
   pick('setting', [1, 'dead', 1])
   pick('setting', [2, 'dead', 5])
   pick('setting', [2, 'tc', false])
+  pick('setting', [2, 'dramaticMode', false])
   game.paused = false
   pick('setting', [2, 'lock', 90])
-  assert.deepEqual(edits, [['dead', 5], ['tc', false]])
+  pick('setting', [2, 'dramaticMode', true])
+  assert.deepEqual(edits, [['dead', 5], ['tc', false], ['dramaticMode', false]])
 })
 
 test('the menu accepts only known choices', () => {

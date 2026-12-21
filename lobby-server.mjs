@@ -30,7 +30,7 @@ export const allowed = new Set([
   'records-ui.js', 'online-laps.js', 'lap-conditions.js', 'driver-profile.js', 'records.css',
   'CREDITS.md', 'VEHICLES.md', 'MULTIPLAYER.md', 'WHEEL.md', 'velocity.css', 'style.css', 'controls.css', 'wheel-card.css', 'wheel-face.css', 'wheel-rim.svg', 'wheel.css', 'wheel-menu.css', 'wheel.webmanifest', 'wheel-icon-180.png', 'wheel-icon-512.png', 'vendor/qrcode.mjs', 'vendor/qrcode-LICENSE', 'vendor/vibration-LICENSE', 'vendor/titillium-web/700.woff2', 'vendor/titillium-web/900.woff2', 'vendor/titillium-web/LICENSE', 'race-menu.css', 'tracks.css',
   'crash.css', 'pace.css', 'replay.css', 'ai-race.css', 'drift.css', 'city.css', 'car-menu.css', 'car-menu.js',
-  'batmobile.js','batmobile-cabin.js','batmobile-phone.js',
+  'batmobile.js','batmobile-cabin.js','batmobile-phone.js','jet-score.js','music/jet-ignition.mp3',
   ...CARS.flatMap(car=>['previews/'+car.id+'.webp','previews/phone/'+car.id+'.webp']),
   ...CARS.filter(car=>car.rig!=='batmobile').map(car=>'models/phone/'+car.id+'.glb'),
   'carplay.css', 'vendor/carplay-dashboard-LICENSE', 'vendor/meshoptimizer-LICENSE',

@@ -60,6 +60,7 @@ prefs.damageEnabled=prefs.damageEnabled!==false
 prefs.crashSimulator=prefs.damageEnabled&&prefs.crashSimulator===true
 prefs.drivingLine=prefs.drivingLine===true
 prefs.phoneFeel=prefs.phoneFeel!==false
+prefs.dramaticMode=prefs.dramaticMode===true
 prefs.carplayEnabled=prefs.carplayEnabled!==false
 // Keep the selected graphics fixed unless the driver chose automatic
 // rendering here or opted into dynamic resolution in an older build.
@@ -387,7 +388,8 @@ function applySettings(){
   label('lookAroundHelp',cameraControls.toggle
     ?'Press '+prefs.lookAround+' to look around. Press again to smoothly return to your driving view.'
     :'Hold '+prefs.lookAround+' to look around. Release to smoothly return to your driving view.')
-  for(const key of ['audio','abs','tc','steeringAssist','drivingLine','ghost','showPace','frameRate','carplayEnabled','phoneFeel','automaticPerformance','diagnostics'])el(key).checked=prefs[key]
+  for(const key of ['audio','dramaticMode','abs','tc','steeringAssist','drivingLine','ghost','showPace','frameRate','carplayEnabled','phoneFeel','automaticPerformance','diagnostics'])el(key).checked=prefs[key]
+  sound.dramaticMode=prefs.dramaticMode
   syncDamageSettings()
   el('fps').hidden=!prefs.frameRate&&!prefs.diagnostics
   el('fps').classList.toggle('expanded',prefs.diagnostics)

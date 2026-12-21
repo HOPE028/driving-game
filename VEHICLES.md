@@ -17,7 +17,7 @@ The garage shows mechanical horsepower (1 hp ≈ 745.7 W), including electric as
 
 The film used a [454 big-block](https://www.roadandtrack.com/car-culture/a40773532/the-batman-batmobile/) and [GQ reported 650 bhp](https://www.gq-magazine.co.uk/lifestyle/article/batmobile-2022-robert-pattinson-the-batman). Year Two is a fictional driving setup with a 6.2 L twin-turbo V8, 2,100 kg mass and 42% front weight. It retains the supplied model’s footprint. The game tune raises power to 900 hp, shortens turbo response to 0.18 seconds and shifts in 0.17 seconds. The synthesized V8 uses the low bank rhythm and higher exhaust harmonics of a Dodge Challenger pull-away as a reference. The four ratios are 2.48, 1.48, 1.00 and 0.75 with a 4.56 final drive. Reverse uses 2.07 and a 56 km/h governor. Front torque starts at 40% on launch, settles to 25% and drops during deliberate slides.
 
-The independent 36 kN jet ramps up over 0.4 seconds and tapers over the last 0.6 seconds. After eight seconds of thrust the jet recharges fully in ten seconds. Short bursts cool proportionally with a one-second minimum. A restart within ten seconds of early cutoff takes 0.4 seconds to spool instead of two. Braking or tapping Stop cuts thrust immediately.
+The independent 36 kN jet ramps up over 0.4 seconds and tapers over the last 0.6 seconds. After 15 seconds of thrust the jet recharges fully in ten seconds. Short bursts cool proportionally with a one-second minimum. A restart within ten seconds of early cutoff takes 0.4 seconds to spool instead of two. Braking or tapping Stop cuts thrust immediately.
 
 ## Reading the garage bars
 

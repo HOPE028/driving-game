@@ -99,7 +99,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./wheel-guide.js":"./wheel-guide.js?v=guide3",
   "./wheel-card.js":"./wheel-card.js?v=driver1",
   "./wheel-face.js":"./wheel-face.js?v=rocket1",
-  "./wheel-options.js":"./wheel-options.js?v=driver1",
+  "./wheel-options.js":"./wheel-options.js?v=dramatic",
   "./wheel-protocol.js":"./wheel-protocol.js?v=rocket1",
   "./wheel-tilt.js":"./wheel-tilt.js?v=practice45",
   "./vendor/qrcode.mjs":"./vendor/qrcode.mjs?v=wheel1",
@@ -115,7 +115,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./race-link.js":"./race-link.js?v=lobby1",
   "./multiplayer.js":"./multiplayer.js?v=impact1",
   "./wet-weather.js":"./wet-weather.js?v=smooth1",
-  "./cars.js":"./cars.js?v=gold",
+  "./cars.js":"./cars.js?v=dramatic",
   "./car-menu.js":"./car-menu.js?v=gt2",
   "./garage-stats.js":"./garage-stats.js?v=garage1",
   "./lamborghini-cabin.js":"./lamborghini-cabin.js?v=gt2",
@@ -156,7 +156,8 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./impact-audio.js":"./impact-audio.js?v=mixer1",
   "./lobby-music.js":"./lobby-music.js?v=mixer1",
   "./rain-audio.js":"./rain-audio.js?v=mixer1",
-  "./audio.js":"./audio.js?v=gold",
+  "./audio.js":"./audio.js?v=dramatic",
+  "./jet-score.js":"./jet-score.js?v=dramatic",
   "./suspension.js":"./suspension.js?v=year2",
   "./motion.js":"./motion.js?v=rocket1",
   "./tire-plume.js":"./tire-plume.js?v=tires1",
@@ -933,7 +934,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
     <p>Move the mouse, drag on the screen or use the arrow keys to look around. Drive with WASD. Choose Hold or Toggle in Driving settings → Display.</p>
     <p>In time trials the car drives itself through 3–2–1. Take control at GO and build speed. Timing and recording begin when you cross the line.</p>
     <p>Pause a solo run to watch the current or last lap. Open Lap times to replay a saved best. Press C to change the replay camera.</p>
-    <p>In the Batmobile, tap Rocket on the phone or press Left Shift on the keyboard. Allow two seconds for the turbine to spin up. Brake to cancel.</p>
+    <p>In the Batmobile, tap Rocket on the phone or press Left Shift on the keyboard. Allow two seconds for the turbine to spin up. Thrust lasts up to 15 seconds. Brake to cancel.</p>
     <p>Choose City tour in the garage to explore Hikari City at your own pace. Keep left and watch the lights at each junction. The map turns with your car. With Crash simulator off, R returns you to the starting street.</p>
     <p>In Crash simulator, R repairs your car nearby. Use Test hit to try a 50 km/h impact on the front, rear, a side or an individual tire. A test hit or nearby reset skips the current timed lap. For a fresh run, choose Pause → Restart run.</p>
     <p>For a donut, hold W and either A or D from a stop in first gear. At speed, tap Space while turning. Stay on the gas to keep sliding, lift to straighten or switch sides to link drifts.</p>
@@ -1024,6 +1025,8 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
       </div>
       <div role="tabpanel" id="settingsAudio" aria-labelledby="audioTab" hidden>
         <label>Sound mixer<input type="checkbox" id="audio" aria-label="Sound"></label>
+        <label>Dramatic Mode<input type="checkbox" id="dramaticMode" aria-describedby="dramaticHelp"></label>
+        <p id="dramaticHelp">Play the score when the Batmobile jet fires. Adjust its volume with Car stereo.</p>
         <div id="volumeControls">
           <label>Master<input type="range" name="master" value="80"><span aria-hidden="true"></span></label>
           <label>Lobby music<input type="range" name="music" value="80"><span aria-hidden="true"></span></label>
@@ -1073,6 +1076,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
     <p>Silvia cockpit adapted from <a href="https://sketchfab.com/3d-models/nissan-180sx-free-b37cea6e8a864a2aa602934ddb0e6ff0" target="_blank" rel="noopener">Nissan 180sx [FREE]</a> by autoNgraphic, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Converted to right-hand drive with revised trim, working steering, instruments and rear-view mirror.</p>
     <p><a href="https://sketchfab.com/3d-models/2006-subaru-impreza-wrx-sti-d2a7a11fec074476a797fec81ac4b0e8" target="_blank" rel="noopener">2006 Subaru Impreza WRX STI</a> by iammoney45, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Rescaled with animated wheels, brakes, cockpit, paint, lamps and damage.</p>
     <p><a href="https://sketchfab.com/3d-models/the-batmobile-from-the-batman-movie-3a34bc5a098742de981a732d7f310c42" target="_blank" rel="noopener">The Batmobile from The Batman movie</a> by Ander Artola, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Velocity compresses the textures, scales and rigs the model, and adds a cockpit, lights, damage, phone preview and a fictional jet system with synthesized sound. No franchise endorsement is implied.</p>
+    <p>Dramatic Mode uses an excerpt of “Highway to the Anger Zone” by Michael Giacchino from <i>The Batman (Original Motion Picture Soundtrack)</i>. All rights remain with the respective rights holders.</p>
     <p><a href="https://sketchfab.com/3d-models/batman-begins-batarang-1dbe15338f774d8d8682dc07ce8ac688" target="_blank" rel="noopener">Batman Begins Batarang</a> by Fr3akShow, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Velocity scales, rotates and curves the model, adds a gold finish and mounts it on the Batmobile steering wheel.</p>
     <p><a href="https://sketchfab.com/3d-models/ford-raptor-2017-890b926aea88487c9c72baae844ae736" target="_blank" rel="noopener">Ford Raptor 2017</a> by Samantha Smith, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Velocity scaled the F-150 Raptor SuperCab, assigned finishes and added working wheels, lights, mirrors, instruments, plates and damage.</p>
     <p><a href="https://sketchfab.com/3d-models/formula-1-2022-car-65dcd974798f4f03be5cdf4f79e228d8" target="_blank" rel="noopener">Formula 1 2022 Car</a> by Luis Adrian V. (luis.adrian.villagrana), <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Velocity scaled and rigged the single-seater and added paint, markings, a helmeted driver, live instruments, mirrors, lights and damage.</p>
@@ -1080,7 +1084,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
     <a href="CREDITS.md" target="_blank">Full credits and technical references</a>
   </section>
 </dialog>
-<script type="module" src="main.js?v=gold" id="gameModule"></script>
+<script type="module" src="main.js?v=dramatic" id="gameModule"></script>
 <script>
 // A failed static import prevents main.js from running its own startup handler.
 document.getElementById('gameModule').addEventListener('error',()=>{

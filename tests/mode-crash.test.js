@@ -60,7 +60,8 @@ test('a wall hit can roll the Batmobile while its jet keeps running',()=>{
       assert.ok(car.rocketSpool||car.rocketBurn)
     }
     assert.ok(flipped&&car.damage>0)
-    assert.ok(Math.abs(car.rocketBurn-(burning?5:7))<1e-6)
+    const elapsed=3-(burning?0:bat.rocket.spool)
+    assert.ok(Math.abs(car.rocketBurn-(bat.rocket.seconds-elapsed))<1e-6)
     car.cancelRocket()
     assert.ok(car.rocketCooldown>0&&car.rocketCooldown<bat.rocket.recharge)
   }

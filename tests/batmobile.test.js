@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { MotorAudio } from '../audio.js'
+import { JetScore } from '../jet-score.js'
 import { CARS } from '../cars.js'
 import { Vehicle, engineTorque } from '../physics.js'
 import { TimeTrial, stepSize } from '../session.js'
@@ -11,7 +12,7 @@ const advance = (car, seconds, input = {}) => {
   for (let i = 0; i < Math.round(seconds / stepSize); i++) car.step(stepSize, input)
 }
 
-test('one tap from rest spins for two seconds, fires for eight and cools for ten', () => {
+test('one tap from rest spins for two seconds, fires for fifteen and cools for ten', () => {
   const car = new Vehicle(bat)
   const run = new TimeTrial(car, circuit)
   assert.ok(car.fireRocket())
@@ -21,11 +22,13 @@ test('one tap from rest spins for two seconds, fires for eight and cools for ten
     run.step({})
   }
   assert.equal(car.speed, 0)
-  assert.equal(car.rocketBurn, 8)
+  assert.equal(car.rocketBurn, 15)
   run.step({})
   assert.ok(car.speed > 0)
   assert.equal(car.fireRocket(), false)
-  advance(car, 8 - stepSize)
+  advance(car, 15 - 2 * stepSize)
+  assert.ok(car.rocketBurn > 0)
+  advance(car, stepSize)
   assert.equal(car.rocketBurn, 0)
   assert.equal(car.rocketCooldown, 10)
   advance(car, 10 - stepSize)
@@ -138,15 +141,15 @@ test('short burns cool faster and a fresh burst is always available after rechar
   const car = new Vehicle(bat)
   car.fireRocket()
   car.advanceRocket(2)
-  car.advanceRocket(1)
+  car.advanceRocket(3)
   car.cancelRocket()
-  assert.equal(car.rocketCooldown, 1.25)
+  assert.equal(car.rocketCooldown, 2)
   car.advanceRocket(car.rocketCooldown)
   assert.ok(car.fireRocket())
   assert.equal(car.rocketSpool, .4)
   for (let i = 0; i < 6; i++) {
     car.advanceRocket(car.rocketSpool)
-    assert.equal(car.rocketBurn, 8)
+    assert.equal(car.rocketBurn, 15)
     car.advanceRocket(car.rocketBurn)
     assert.equal(car.rocketCooldown, 10)
     car.advanceRocket(car.rocketCooldown)
@@ -155,14 +158,34 @@ test('short burns cool faster and a fresh burst is always available after rechar
   }
 })
 
+test('a missing score stays silent and retries on the next spin-up', async t => {
+  const requests = t.mock.method(globalThis, 'fetch', async () => ({ ok: false }))
+  const score = new JetScore()
+  const loading = score.prepare()
+  assert.equal(score.prepare(), loading)
+  await loading
+  score.play(2, 0)
+  assert.equal(score.cue, undefined)
+  await score.prepare()
+  assert.equal(requests.mock.callCount(), 2)
+})
+
 test('turbine pitch rises before ignition, roar follows thrust and fades on cutoff', () => {
   const audio = new MotorAudio(), car = new Vehicle(bat)
+  assert.equal(audio.dramaticMode, false)
+  audio.dramaticMode = true
+  const score = []
+  audio.score = {
+    prepare() { score.push('prepare') },
+    play(t, age) { score.push(['play', age]) },
+    stop(t, fade) { score.push(['stop', fade]) },
+  }
   const param = () => ({ value: 0, setTargetAtTime(v) { this.value = v } })
-  const voice = () => ({ gain: param(), source: { frequency: param() }, tone: { frequency: param() } })
+  const voice = () => ({ gain: param(), source: { frequency: param(), playbackRate: param() }, tone: { frequency: param() } })
   const ignition = []
   audio.burst = (...args) => ignition.push(args)
   audio.createJet = () => ({
-    turbine: voice(), blades: voice(), rumble: voice(), roar: voice(), air: voice(), bass: voice(),
+    turbine: voice(), blades: voice(), fan: voice(), rumble: voice(), roar: voice(), air: voice(), bass: voice(),
   })
   car.fireRocket()
   audio.updateJet(car, 0, 1)
@@ -174,12 +197,21 @@ test('turbine pitch rises before ignition, roar follows thrust and fades on cuto
   assert.ok(turbine.source.frequency.value > initial)
   assert.equal(roar.gain.value, 0)
   assert.equal(ignition.length, 0)
+  assert.deepEqual(score, ['prepare'])
   advance(car, .1)
   audio.updateJet(car, 2, 1)
+  assert.deepEqual(score.at(-1), ['play', 0])
   assert.ok(roar.gain.value > 0)
   audio.updateJet(car, 2.01, 1)
+  const ignitionHz = turbine.source.frequency.value
+  advance(car, 12)
+  audio.updateJet(car, 14, 1)
+  assert.ok(turbine.source.frequency.value > ignitionHz)
+  assert.ok(roar.gain.value > 0)
+  assert.ok(audio.jet.fan.gain.value > 0)
   assert.equal(ignition.length, 2)
   car.cancelRocket()
-  audio.updateJet(car, 2.1, 1)
+  audio.updateJet(car, 14.1, 1)
+  assert.deepEqual(score.at(-1), ['stop', true])
   for (const v of Object.values(audio.jet)) assert.equal(v.gain.value, 0)
 })

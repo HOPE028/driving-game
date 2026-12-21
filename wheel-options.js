@@ -32,6 +32,7 @@ export const groups = {
   ],
   Audio: [
     ['audio', 'Sound mixer'],
+    ['dramaticMode', 'Dramatic Mode', null, 'Play the score when the Batmobile jet fires. Adjust with Car stereo.'],
     ['master', 'Master', volume],
     ['engine', 'Engine', volume],
     ['tires', 'Tires & road', volume],

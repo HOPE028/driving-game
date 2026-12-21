@@ -12,7 +12,9 @@ The [MIT License](LICENSE) covers Velocity’s original source code and accompan
 
 ## Play
 
-**Batmobile** is car 2, immediately after Formula 1. The 2,100 kg Year Two setup combines a 900 hp twin-turbo V8 and four-speed automatic with rear-biased AWD. It reaches 266 km/h on engine power and about 290 km/h with the jet on a long straight. On Max tracks it keeps full scenery and limits the driving view to 3.69 million pixels with lighter antialiasing to reduce graphics memory use. Switch from Chase to Cockpit with Camera or C to see the gold steering badge and live turbine gauge. Tap the blue Rocket button in place of Recenter or press Left Shift with manual controls. The turbine spins up for two seconds before up to eight seconds of thrust. On a straight, one burst from rest can reach 290 km/h even without holding Gas. The jet recharges in ten seconds after a full burn and sooner after a short burst. There is no limit on the number of bursts. Tap Stop or press Left Shift again to cut the jet and coast. Braking also cancels it. Impacts and rolls leave the burst running, with normal crash physics and damage settings.
+**Batmobile** is car 2, immediately after Formula 1. The 2,100 kg Year Two setup combines a 900 hp twin-turbo V8 and four-speed automatic with rear-biased AWD. It reaches 266 km/h on engine power and about 290 km/h with the jet on a long straight. On Max tracks it keeps full scenery and limits the driving view to 3.69 million pixels with lighter antialiasing to reduce graphics memory use. Switch from Chase to Cockpit with Camera or C to see the gold steering badge and live turbine gauge. Tap the blue Rocket button in place of Recenter or press Left Shift with manual controls. The turbine spins up for two seconds before up to 15 seconds of thrust. On a straight, one burst from rest can reach 290 km/h even without holding Gas. The jet recharges in ten seconds after a full burn and sooner after a short burst. There is no limit on the number of bursts. Tap Stop or press Left Shift again to cut the jet and coast. Braking also cancels it. Impacts and rolls leave the burst running, with normal crash physics and damage settings.
+
+**Dramatic Mode** is off by default. Turn it on in **Driving settings → Audio** on the computer or paired phone. Each time the Batmobile jet ignites, the score starts at 2:03 and fades as the turbine winds down. Adjust the music with **Car stereo** and the V8 and jet with **Engine**.
 
 For a local session, run `python3 -m http.server 8085 --bind 127.0.0.1` from the project root and open [localhost](http://127.0.0.1:8085/). You can also use `npm start` or double-click `Play.command` on macOS. Keep the server running. The game includes the runtime libraries and models. No package installation or Blender export is needed.
 
@@ -357,7 +359,7 @@ Run `node --test tests/analytics.test.js` for lightweight provider mocks. [tests
 
 [tests/stereo.mjs](tests/stereo.mjs) exports `stereoTest(page)`, which renders the car stereo offline and compares it from the cockpit and from outside.
 
-[tests/sound-mixer.mjs](tests/sound-mixer.mjs) exports `soundMixerTest(page)` for offline stereo rendering and `soundControlsTest(page)` for keyboard controls, saved levels and mute. Pass a fresh Playwright page at the game URL.
+[tests/sound-mixer.mjs](tests/sound-mixer.mjs) exports `soundMixerTest(page)` for offline stereo rendering, `jetScoreTest(page)` for ignition and fade timing and `soundControlsTest(page)` for keyboard controls, saved levels and mute. Pass a fresh Playwright page at the game URL.
 
 [tests/replay.mjs](tests/replay.mjs) exports `replayTest(page, {car: 0, rain: false})`. Pass a fresh page on the game URL with a car index from 0 to 8. It runs the lap driver at simulation speed without drawing every frame, checks all four driving views, seeks and switches recordings, verifies the paused run, then reloads to watch the saved best.
 

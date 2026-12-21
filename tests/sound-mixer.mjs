@@ -74,6 +74,71 @@ export async function soundMixerTest(page) {
   })
 }
 
+// Isolate the score in a real audio graph, including the encoded clip,
+// gain ramps and the shared limiter. The V8 and turbine are muted here.
+export async function jetScoreTest(page) {
+  const levels = await page.evaluate(async () => {
+    const { MotorAudio } = await import('./audio.js')
+    const { Vehicle } = await import('./physics.js')
+    const { CARS } = await import('./cars.js')
+    const car = new Vehicle(CARS.find(c => c.id === 'batmobile'))
+    const audio = new MotorAudio()
+    const rate = 44100, ctx = new OfflineAudioContext(2, 31 * rate, rate)
+    audio.setVolumes({ engine:0, weather:0, tires:0, impacts:0 })
+    audio.build(ctx)
+    audio.startEngine(car)
+    car.fireRocket()
+    audio.update(car)
+    car.advanceRocket(2)
+    audio.update(car)
+    if (audio.score.loading) throw Error('Music requested before opt-in')
+    car.reset()
+    audio.update(car)
+    audio.dramaticMode = true
+    car.fireRocket()
+    audio.update(car)
+    await audio.score.loading
+    if (!audio.score.buffer) throw Error('Score failed to decode')
+    const steps = [
+      [2, () => car.advanceRocket(2)],
+      [5, () => audio.setVolumes({ stereo:0 })],
+      [6, () => { car.advanceRocket(4); audio.setVolumes({ stereo:100 }) }],
+      [17, () => car.advanceRocket(11)],
+      [20, () => { car.reset(); car.fireRocket() }],
+      [22, () => car.advanceRocket(2)],
+      [24, () => { car.advanceRocket(2); car.cancelRocket() }],
+      [27, () => { car.reset(); car.fireRocket() }],
+      [29, () => car.advanceRocket(2)],
+      [30, () => audio.setEnabled(false)],
+    ]
+    const pauses = steps.map(([t]) => ctx.suspend(t))
+    const rendering = ctx.startRendering()
+    for (const [i, pause] of pauses.entries()) {
+      await pause
+      steps[i][1]()
+      audio.update(car)
+      await ctx.resume()
+    }
+    const samples = (await rendering).getChannelData(0)
+    function rms(start) {
+      let sum = 0
+      const offset = Math.round(rate * start)
+      for (const v of samples.subarray(offset, offset + rate / 4)) sum += v*v
+      return Math.sqrt(sum * 4 / rate)
+    }
+    return {
+      spool:rms(1), ignition:rms(2.2), muted:rms(5.6), late:rms(16.5), paused:rms(30.6),
+      full:[rms(17), rms(18.5), rms(19.6)], early:[rms(24), rms(25.5), rms(26.6)],
+    }
+  })
+  for (const key of ['spool','muted','paused']) assert.ok(levels[key] < .0001, key)
+  for (const key of ['ignition','late']) assert.ok(levels[key] > .02, key)
+  for (const [start, tail, end] of [levels.full, levels.early]) {
+    assert.ok(start > .02 && tail > .001 && tail < start / 3 && end < .0001)
+  }
+  return levels
+}
+
 // Use a fresh desktop profile. The popover and the pause menu share faders.
 export async function soundControlsTest(page) {
   const slider = name => page.locator('#volumeControls input[name=' + name + ']')
@@ -101,6 +166,8 @@ export async function soundControlsTest(page) {
   await page.keyboard.press('Escape')
   await page.click('#pausePanel [data-open=settings]')
   await page.click('#audioTab')
+  assert.equal(await page.isChecked('#dramaticMode'), false)
+  await page.check('#dramaticMode')
   assert.ok(await slider('master').isVisible())
   assert.equal(await slider('master').inputValue(), adjusted)
   assert.equal(await slider('music').inputValue(), '0')
@@ -109,6 +176,7 @@ export async function soundControlsTest(page) {
   await page.reload()
   await page.click('#skipWheel', {timeout:90000})
   await page.waitForSelector('#drive', {timeout:60000})
+  assert.equal(await page.isChecked('#dramaticMode'), true)
   await page.click('#garage [popovertarget]')
   assert.equal(await slider('master').inputValue(), adjusted)
   assert.equal(await slider('music').inputValue(), '0')

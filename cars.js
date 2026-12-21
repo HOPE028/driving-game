@@ -236,7 +236,7 @@ export const CARS = [
     aeroRelief: .18, dragRelief: .12,
     tireMu: 1.18, brakeMu: 1.21, brakeForceG: 1.42, brakeBias: .61, driftLaunchThrust: -.015,
     steeringLock: .52, steeringRatio: 5.5, looseCornering: 10,
-    rocket: { spool: 2, warmSpool: .4, seconds: 8, recharge: 10, thrust: 36000, limitKph: 290, rise: .4, fade: .6 },
+    rocket: { spool: 2, warmSpool: .4, seconds: 15, recharge: 10, thrust: 36000, limitKph: 290, rise: .4, fade: .6 },
   },
 ]
 
