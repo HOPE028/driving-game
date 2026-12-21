@@ -119,6 +119,7 @@ export const countyPlaces=[
 
 const tour=(name,...ids)=>({name,stops:ids.map(id=>[...countyStarts,...countyPlaces].find(p=>p.id===id))})
 const drives=[
+  tour('Game night','Gotham Stadium','Reservoir Gatehouse','Gotham Central Station','Gotham Plaza'),
   tour('Last train','54th Street Elevated Station','Gotham Central Station','Gotham General Hospital'),
   tour('Closing bell','Gotham Stock Exchange','Gotham National Bank','GCPD Headquarters','Gotham Courthouse'),
   tour('Night shift','Tribune Press Works','Iceberg Lounge','Bowery Market','Chinatown Gate'),

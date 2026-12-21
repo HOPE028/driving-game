@@ -134,6 +134,10 @@ try{
           last=now
           if(t>=1)break
         }
+        root.traverse(obj=>{
+          if(obj.isMesh&&obj.geometry.attributes.position&&obj.material.vertexColors&&!obj.geometry.attributes.color)
+            throw Error('Missing colour data on '+obj.name)
+        })
         const samples=stats.slice(12).sort((a,b)=>a-b)
         return {frames:stats.length,p95:samples[Math.floor(samples.length*.95)],
           p99:samples[Math.floor(samples.length*.99)],long:samples.filter(t=>t>50).length,

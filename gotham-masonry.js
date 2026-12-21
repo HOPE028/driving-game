@@ -43,8 +43,8 @@ export function workshop(b,site,pass,max){
     }
   }
   // A continuous band of rusticated blocks, including fractional end bays.
-  function stone(u,y,v,W,H,color=0xffffff){
-    const [x0,y0,x1,y1]=poster('ashlar')
+  function stone(u,y,v,W,H,color=0xffffff,finish='ashlar'){
+    const [x0,y0,x1,y1]=poster(finish)
     const nx=Math.ceil(W/10),ny=Math.ceil(H/6)
     for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){
       const a=W/nx,t=H/ny

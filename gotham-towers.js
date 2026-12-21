@@ -17,6 +17,12 @@ export function fountainSpray(clock){
         shader.fragmentShader.replace('#include <opaque_fragment>',`
           float stream=arcUV.y-flowTime;
           float foam=sin(stream*25.)*.13+sin(46.*stream+arcUV.x*6.)*.16;
+          if(arcUV.y<0.){
+            float strand=arcUV.x*77.+sin(stream*6.+arcUV.x*17.)*.86;
+            float ripple=sin(strand*.39+stream*3.4)+cos(strand*1.65-stream*2.);
+            float spray=sin(stream*31.+ripple*3.5+sin(strand));
+            foam=.092*ripple+.096*spray+.042*sin(arcUV.y*64.-flowTime*28.+strand*2.);
+          }
           diffuseColor.a=(.57+foam)*(1.-smoothstep(.26,.505,abs(arcUV.x-.5)));
           outgoingLight*=1.03+foam;
           #include <opaque_fragment>

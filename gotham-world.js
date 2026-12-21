@@ -192,6 +192,10 @@ function countyWorld(root,max,scene,city,spawn,scans,photos,ultra){
   b.solids.tag()
   const meshes={}
   for(const [key,batch] of Object.entries(b))if(batch instanceof Batch){
+    // One material is shared by every streamed tile. A white-only
+    // first block needs its colour attribute even if a later tile is
+    // the first one to supply a tint, and vice versa.
+    batch.shaderInputs=batch.mat.map?true:'world'
     // A batch that first appears in a streamed block still needs its
     // material registered with the lighting, weather and disposal passes.
     const mesh=batch.finish(root,true,560)

@@ -273,6 +273,68 @@ const prints={
       c.fillStyle='rgba(14,13,32,'+(.22+.65*random())+')'
       c.fillRect(i*6,256,10,-25-random()*22)
     }
+  },
+  athletic({fill,label,line,c}){
+    fill('#112641')
+    for(let i=0;i<10;i++)line([0,i*35,512,i*35-122],'#162f4f',20)
+    for(const y of [16,240])line([9,y,502,y],'#f1b452',4)
+    line([30,52,116,30,204,52,189,164,116,223,43,164],'#ecb55c',1,true)
+    line([41,59,116,41,192,59,180,157,116,210,53,157],'#113c54',1,true)
+    for(let j=-2;j<=2;j++)line([116+j*23,61,116+j*21,160,116+j*18,178],'#1b5877',14)
+    label('G',117,125,138,'#ffe6a7',146,'bold Georgia')
+    label('GOTHAM',354,83,48,'#ecf6ff',251)
+    label('ATHLETIC',354,134,46,'#ecf6ff',251)
+    label('E S T .    1 9 1 1',354,194,24,'#ffc776')
+  },
+  scoreboard({c,fill,label,line}){
+    fill('#101218')
+    c.fillStyle='#233b50'
+    for(const x of [94,418])c.fillRect(x-78,23,156,196)
+    label('HOME',94,54,31,'#f6bf62')
+    label('AWAY',418,54,31,'#e6eff4')
+    label('02',94,146,122,'#ffffda',134,'bold monospace')
+    label('01',418,146,122,'#fffbd9',134,'bold monospace')
+    label('90:00',256,106,53,'#ff9f40',149,'bold monospace')
+    label('FINAL',256,162,28,'#f5f0cf',145)
+    for(let y=0;y<256;y+=5)line([0,y,512,y],'#10121882',1)
+  },
+  waterworks({fill,line,label}){
+    fill('#14434c')
+    for(let j=-1;j<=1;j++){
+      let a=[]
+      for(let i=0;i<65;i++)a.push(45+i*6.6,72+j*14+8*Math.sin(i*.39))
+      line(a,'#69babe',4)
+    }
+    label('GOTHAM WATER',256,147,47,'#f7d49c',456,'bold Georgia')
+    label('R E S E R V O I R    •    1 8 9 6',256,205,24,'#fff3ce')
+  },
+  recital({fill,c,line,label}){
+    fill('#103039')
+    for(let j=0;j<28;j++){
+      c.beginPath()
+      c.arc(119,144,26+2.92*j,-2.97+j*.025,1.85+.021*j)
+      c.strokeStyle=j%2?'#e7966f':'#eccc83'
+      c.lineWidth=1.7;c.stroke()
+    }
+    label('MUSIC',350,69,59,'#f7e6cc',236,'italic Georgia')
+    label('IN THE PARK',349,128,32,'#ffb789',246)
+    line([229,161,476,161],'#d2b87e',2)
+    label('F R I D A Y     /     8 P M',350,198,23,'#ffdfa9',244)
+  },
+  kiln({fill,c,random}){
+    fill('#836858')
+    for(let i=0;i<32;i++)for(let j=-1;j<20;j++){
+      const x=28*j+i%2*14,y=i*8
+      const r=Math.floor(random()*36)
+      c.fillStyle='rgb('+(121+r)+','+(56+r)+','+(43+r)+')'
+      c.fillRect(x,y,27,7.5)
+      c.fillStyle='#442626';c.fillRect(x,y+6.6,27,1)
+      c.fillStyle='#ffc39955';c.fillRect(x,y,27,.75)
+      for(let k=0;k<6;k++){
+        c.fillStyle=random()>.5?'#31150e55':'#ffd09955'
+        c.fillRect(x+random()*25,y+random()*6,2,1)
+      }
+    }
   }
 }
 

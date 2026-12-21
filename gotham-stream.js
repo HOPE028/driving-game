@@ -19,11 +19,27 @@ const cell=x=>Math.floor(x/size)
 const index=(x,z)=>x+65536*z
 const owner=p=>index(cell(p.x),cell(p.z))
 
-// A segment belongs to its midpoint. Allow for its other end and an
-// adjacent lane when the car straddles a tile boundary on two decks.
+// The station, stadium and long park walks can span more than one
+// tile. Only widen the usual road query in cells with a large site.
+const spans=new Map()
+for(const site of landmarks){
+  const {x,z,rx,rz,depth,approach}=site
+  const u=cell(x),v=cell(z),cx=(u+.5)*size,cz=(v+.5)*size
+  const d=depth/2+approach+1.5
+  const corners=site.points.concat([-12,12].map(t=>({x:x+rx*t-rz*d,z:z+rz*t+rx*d})))
+  let margin=0
+  for(const p of corners)margin=Math.max(margin,Math.abs(p.x-cx)-size/2+9,Math.abs(p.z-cz)-size/2+9)
+  if(margin<55)continue
+  const radius=Math.ceil(margin/size)
+  for(let j=v-radius;j<=v+radius;j++)for(let i=u-radius;i<=u+radius;i++){
+    const k=index(i,j)
+    spans.set(k,Math.max(spans.get(k)??0,margin))
+  }
+}
 function contactGround(tiles){
   function visit(left,top,right,bottom,cb){
-    for(let j=cell(top-55);j<=cell(bottom+55);j++)for(let i=cell(left-55);i<=cell(right+55);i++){
+    const pad=spans.get(index(cell(left),cell(top)))??55
+    for(let j=cell(top-pad);j<=cell(bottom+pad);j++)for(let i=cell(left-pad);i<=cell(right+pad);i++){
       tiles.get(index(i,j))?.ground?.visit(left,top,right,bottom,cb)
     }
   }
@@ -31,7 +47,8 @@ function contactGround(tiles){
     if(!points.length)return
     const x=points[0],z=points[2]
     // Each call projects one car's short, contiguous tyre/contact patch.
-    for(let j=cell(z-64);j<=cell(z+64);j++)for(let i=cell(x-64);i<=cell(x+64);i++){
+    const pad=Math.max(64,spans.get(index(cell(x),cell(z)))??0)
+    for(let j=cell(z-pad);j<=cell(z+pad);j++)for(let i=cell(x-pad);i<=cell(x+pad);i++){
       tiles.get(index(i,j))?.ground?.heights(points)
     }
   }

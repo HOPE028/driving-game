@@ -88,6 +88,8 @@ function plot(kind,name,u,v,width,depth,height,angle,approach=0){
 }
 
 export const landmarks=[
+  plot('stadium','Gotham Stadium',389.022,489.3484,184,126,47,-1.768192,37),
+  plot('gatehouse','Reservoir Gatehouse',359.3684,468.2105,39,30,38,-1.892547,21),
   plot('central','Gotham Central Station',386.9527,402.6111,106,72,54,-0.272146,33),
   plot('hospital','Gotham General Hospital',432.9723,395.3447,82,61,67,2.50198,32),
   plot('elevated','54th Street Elevated Station',290.2315,580.9611,74,26,19,0.657075,13),
