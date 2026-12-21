@@ -180,6 +180,43 @@ const prints={
     }
     c.fillStyle='#03081240'
     for(let y=1;y<256;y+=5)c.fillRect(0,y,512,1)
+  },
+  produce({c,label,line,fill}){
+    fill('#244741')
+    line([5,8,507,8,507,248,5,248,5,8],'#ebb95b',4)
+    for(let i=0;i<4;i++){
+      const x=i*19+217
+      line([x,55,x+7,24,x+12,55,x+19,24],'#ebb95b',6)
+    }
+    label('BOWERY',256,105,78,'#fff3cb',469,'bold Georgia')
+    label('NIGHT  MARKET',256,180,51,'#fdc157')
+    label('F R E S H    •    D A I L Y',256,222,22,'#ebdab3')
+  },
+  gate({fill,label,line}){
+    fill('#153e3d')
+    for(const s of [-1,1])for(let j=0;j<3;j++){
+      const x=256+s*(238-j*7),y=16+j*7
+      line([x,256-y,x,y,256,y],'#e6ae55',3)
+      line([256,256-y,x,256-y],'#e6ae55',3)
+    }
+    label('唐 人 街',256,104,92,'#ffe3a6',399,'bold serif')
+    label('C H I N A T O W N',256,193,35,'#ffcf73',423,'bold Georgia')
+  },
+  tribune({c,fill,line,label,random}){
+    fill('#e3d6b0')
+    label('Gotham Tribune',256,46,64,'#1e2330',468,'bold Georgia')
+    line([15,77,497,77],'#101b25',4)
+    label('MIDNIGHT EDITION',256,103,36,'#763533',463,'bold Georgia')
+    for(let k=0;k<5;k++)for(let j=0;j<17;j++){
+      c.fillStyle='#535052'
+      c.fillRect(16+k*96,134+j*6,87-random()*(j%8?6:66),3)
+    }
+    c.fillStyle='#263042'
+    c.fillRect(116,132,183,96)
+    for(let j=0;j<12;j++){
+      c.fillStyle=j%2?'#978e87':'#726e6c'
+      c.fillRect(121+j*14.5,226,14,-25-random()*58)
+    }
   }
 }
 

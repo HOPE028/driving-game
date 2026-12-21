@@ -8,7 +8,8 @@ import {county} from '../gotham-county.js'
 import {overlaps,parcels} from '../gotham-lots.js'
 import {courts,courtSurfaces} from '../gotham-courts.js'
 import {courtyard} from '../gotham-courtyard-art.js'
-import {beachAt,landAt,parkAt,reserved} from '../gotham-geography.js'
+import {beachAt,landAt,landmarks,parkAt,reserved} from '../gotham-geography.js'
+import {landmark} from '../gotham-landmarks.js'
 import {vacant} from '../gotham-network.js'
 import {businessAt,design} from '../gotham-design.js'
 import {skyline,frontage} from '../gotham-skyline.js'
@@ -129,6 +130,37 @@ test('infill respects tile edges, buildings, road clearance, parks and reserved 
     assert.equal(boxes.length,count)
     for(const group of Object.values(b))if(group instanceof Batch){
       assert.ok(group.pos.every(Number.isFinite)&&group.tints.every(Number.isFinite)&&group.coords.every(Number.isFinite),kind)
+    }
+  }
+})
+
+test('the gate admits a wide car both ways from Fourth Street to Fourth Avenue',()=>{
+  const site=landmarks.find(s=>s.kind==='gate')
+  const props=new CityProps()
+  const b={max:true,solid:(...args)=>props.addBox(...args),spill(){},halo(){}}
+  for(const k of ['walk','lights','props','posters'])b[k]=new Batch(k)
+  b.frame=streets(b)
+  landmark(b,site)
+  const {x,z,rx,rz}=site
+  const path=[[0,-24],[0,2]]
+  for(let i=1;i<=16;i++){
+    const a=i*Math.PI/32
+    path.push([11*(1-Math.cos(a)),2+11*Math.sin(a)])
+  }
+  path.push([15,13],[24,16])
+  for(const sign of [1,-1]){
+    if(sign<0)path.reverse()
+    for(let i=1;i<path.length;i++){
+      const [a,c]=path[i-1],[u,v]=path[i]
+      const dx=(u-a)*rx+(v-c)*rz,dz=(u-a)*rz-(v-c)*rx
+      const yaw=Math.atan2(-dx,-dz)
+      for(let j=0;j<=12;j++){
+        const X=x+a*rx+(c-8)*rz+j*dx/12,Z=z+a*rz-(c-8)*rx+j*dz/12
+        const car={x:X,z:Z,yaw,bottomY:0,spec:{width:2.3,length:5.2,height:1.55}}
+        assert.equal(props.contact(car),null)
+        assert.ok(!county.locate(X,Z,0).water)
+        if(i===1&&j===0)assert.equal(county.locate(X,Z,0).name,sign>0?'Chinatown 4 St':'Chinatown 4 Ave')
+      }
     }
   }
 })

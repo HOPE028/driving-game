@@ -88,6 +88,9 @@ function plot(kind,name,u,v,width,depth,height,angle,approach=0){
 }
 
 export const landmarks=[
+  plot('market','Bowery Market',242.1306,585.7892,56,37,24,0.066568,17),
+  plot('gate','Chinatown Gate',260.3243,640.916,28,16,20,-0.129703,16),
+  plot('press','Tribune Press Works',254.7128,527.0537,66,49,68,-1.335251,13),
   plot('bank','Gotham National Bank',306.0174,633.6489,56,52,92,1.215558,14),
   plot('exchange','Gotham Stock Exchange',295.4507,633.071,64,46,62,2.462179,18),
   plot('police','GCPD Headquarters',290.9891,615.1621,61,55,73,0.030665,12),

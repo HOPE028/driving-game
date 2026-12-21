@@ -116,6 +116,7 @@ export const countyPlaces=[
 const tour=(name,...ids)=>({name,stops:ids.map(id=>[...countyStarts,...countyPlaces].find(p=>p.id===id))})
 const drives=[
   tour('Closing bell','Gotham Stock Exchange','Gotham National Bank','GCPD Headquarters','Gotham Courthouse'),
+  tour('Night shift','Tribune Press Works','Iceberg Lounge','Bowery Market','Chinatown Gate'),
   tour('Civic lights','Gotham Public Library','Gotham Courthouse','Gotham City Hall','Gotham Plaza'),
   tour('Opening night','Iceberg Lounge','square','Diamond Tower','Orpheum Theatre','Gotham Opera House','Gotham Plaza'),
   tour('Three bridges at night','brown','robinson','mile','kane','bristol','merchant-span','goodwin'),

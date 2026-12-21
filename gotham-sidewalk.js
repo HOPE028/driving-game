@@ -109,7 +109,14 @@ export function dressStreet(b,tile,network,sites){
     const {name,kind,depth:d,approach}=site
     if(!kind||approach<11)continue
     const spot=(index,u,v,type)=>place(name+'/'+index,site,u,-d/2-v,type,.04,true)
-    if(kind==='police'){
+    if(kind==='market'||kind==='press'){
+      for(const side of [-1,1]){
+        const x=side*(kind==='market'?23:26)
+        for(let i=0;i<3;i++)spot('box'+side+'/'+i,x+side*i*1.23,6,'crate')
+        spot('bin'+side,x-side*1.31,7.86,'bin')
+      }
+      if(kind==='press')for(let i=0;i<4;i++)spot('dock'+i,2+5.8*i,5.84,'pylon')
+    }else if(kind==='police'){
       for(const sign of [-1,1]){
         spot(sign,sign*17,6,'hurdle')
         for(let j=0;j<3;j++)spot('c'+sign+'/'+j,sign*(14+j*3),7.3,'pylon')
