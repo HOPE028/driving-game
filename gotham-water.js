@@ -1,11 +1,15 @@
 import * as T from 'three'
+import {waveGrid} from './gotham-water-grid.js'
 import {beaches,tide,sandStart} from './gotham-geography.js'
 
 // A camera-centred, non-uniform grid gives the breakers actual height.
 // Sampling in world space keeps the wave phase fixed during camera cuts.
 export function harborWater(root,light,clock,max){
-  const resolution=max?176:100
-  const grid=new T.PlaneGeometry(2,2,resolution,resolution)
+  const patches=waveGrid(max)
+  const grid=new T.BufferGeometry()
+  grid.setAttribute('position',new T.BufferAttribute(patches.positions,3))
+  grid.setIndex(new T.BufferAttribute(patches.indices,1))
+  grid.groups=patches.groups
   const beach=new T.Vector4(),coast=new T.Vector4(),wake=new T.Vector4()
   const trail=new T.Vector4()
   const rough={value:0}
@@ -24,8 +28,7 @@ export function harborWater(root,light,clock,max){
         slope+=amplitude*k*cos(phase)*dir;
       }
       void main(){
-        vec2 a=abs(position.xy);
-        vec2 p=cameraPosition.xz+position.xy*(73.+2080.*pow(a,vec2(6.)));
+        vec2 p=cameraPosition.xz+position.xy;
         vec2 delta=p-beach.xy;
         float u=dot(delta,beach.zw);
         float d=dot(delta,coast.xy)-coast.w;
@@ -125,7 +128,7 @@ export function harborWater(root,light,clock,max){
         #include <colorspace_fragment>
       }`
   })
-  const ocean=new T.Mesh(grid,water)
+  const ocean=new T.Mesh(grid,[water])
   ocean.frustumCulled=false
   ocean.name='Gotham River · tidal swell'
   ocean.renderOrder=2
@@ -177,7 +180,7 @@ export function harborWater(root,light,clock,max){
       ages[i]=.25+Math.random()*.53
     }
   }
-  return function update(time,car,wet,shore){
+  function update(time,car,wet,shore){
     ocean.visible=shore>0||car.groundY>1
     if(time<lastTime){
       ages.fill(0)
@@ -231,4 +234,8 @@ export function harborWater(root,light,clock,max){
     drops.visible=alive
     if(alive)location.needsUpdate=life.needsUpdate=true
   }
+  update.select=(frustum,eye,view,dryRadius)=>{
+    if(ocean.visible)patches.select(frustum,eye,view,dryRadius)
+  }
+  return update
 }

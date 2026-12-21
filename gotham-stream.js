@@ -74,7 +74,7 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
   }
   const pools=[]
   b.spill=([x,,z],r,rgb,gain)=>pools.push({x,z,r,rgb,gain})
-  let hereX=Infinity,hereZ=Infinity,shore=0
+  let hereX=Infinity,hereZ=Infinity,shore=0,bankDistance=0
   function pack(tile,detail){
     for(const [key,batch] of batches){
       if(batch.pos.length)submit(detail?tile.trim:tile.meshes,batch.finish(root),key)
@@ -139,7 +139,8 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
   function schedule(x,z,yaw,height,warm){
     queue.length=0
     hereX=x;hereZ=z
-    shore=Math.max(0,1-distanceToWater(x,z)/920)
+    bankDistance=distanceToWater(x,z)
+    shore=Math.max(0,1-bankDistance/920)
     const open=Math.max(shore,Math.min(1,height/16))
     const reach=max?radius+160+open*1620:radius+212+open*235
     const sx=-Math.sin(yaw),sz=-Math.cos(yaw)
@@ -196,7 +197,7 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
   const eye=new Vector3(),view=streetView()
   // Each real camera has its own view. The wet-road and paint passes
   // keep independent mesh instances and never inherit this selection.
-  function select(frustum,camera){
+  function select(frustum,camera,water){
     eye.setFromMatrixPosition(camera.matrixWorld)
     view.begin(eye,camera.near)
     for(const tile of tiles.values()){
@@ -218,6 +219,9 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
       visible(tile.trim)
     }
     for(const tile of far.values())visible(tile.meshes)
+    // The nearest bank was sampled at the last scheduling position.
+    // Shrink its dry circle for both travel since then and camera offset.
+    water?.(frustum,eye,view,bankDistance-Math.hypot(eye.x-hereX,eye.z-hereZ))
   }
   stream(spawn.x,spawn.z,spawn.yaw,spawn.y)
   return {stream,select,shadowGround:contactGround(tiles)}
