@@ -312,7 +312,7 @@ export class Driving {
     track.updateCity?.(car,fraction,this.rivalDetail,world.economy,this.graphics,dt)
     if(this.car.parts)view.showDamage(this.car.parts)
     this.sound.update(this.car,this.car.surfaceGrip,this.cockpit)
-    track.updateCityAudio?.(this.sound,this.car,this.cockpit)
+    track.updateCityAudio?.(this.sound,this.car,this.cockpit,!!input.horn)
     if(this.car.parts?.disabled)this.fire.reset()
     const pop=this.fire.update(dt)
     if(pop)this.sound.afterfire(pop,this.cockpit)

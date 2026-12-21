@@ -28,6 +28,7 @@ export function buildFace(root) {
       <div role="button" class="pad brake" data-hold="b"><span>Brake</span></div>
     </div>
     <div class="wheelGrip right">
+      <button class="cap wheelHorn" data-hold="horn" hidden>Horn</button>
       <div role="button" class="pad gas" data-hold="g"><span>Gas</span></div>
     </div>
 

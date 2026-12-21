@@ -75,6 +75,23 @@ test('R3 looks behind while held without interrupting driving or toggling the ca
   assert.deepEqual(actions, [])
 })
 
+test('L3 holds the horn beside gas and rear view, without stealing a saved L3 assignment', t => {
+  const { pad, hw, devices, actions } = fixture(t)
+  const { horn, ...older } = hw.mapping
+  pad.buttons[10].value = pad.buttons[11].value = pad.buttons[7].value = 1
+  assert.deepEqual(hw.poll(), { steer: 0, throttle: 1, brake: 0, handbrake: 0, lookBehind: true, horn: true })
+  pad.buttons[10].value = 0
+  assert.ok(!hw.poll().horn)
+  for (const taken of [false, true]) {
+    if (taken) older.up = horn
+    localStorage.setItem('apex.controls.v1.' + hw.profile, JSON.stringify(older))
+    hw.select(pad, devices)
+    pad.buttons[10].value = 1
+    assert.equal(!!hw.poll().horn, !taken)
+  }
+  assert.deepEqual(actions, ['up'])
+})
+
 test('older standard profiles gain R3 only when it is free', t => {
   const { pad, hw, actions, devices } = fixture(t)
   const { lookBehind, ...older } = hw.mapping

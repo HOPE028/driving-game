@@ -80,6 +80,18 @@ test('old, repeated and malformed readings are ignored', () => {
   assert.equal(p.receive(packet(6, NaN), 1), false)
   assert.equal(p.sample(2, 30).throttle, 1)
 })
+test('a held horn releases on packet expiry, button lift and older phone clients', () => {
+  const p = new PhoneInput()
+  p.receive(packet(1, 0, { g: 1, o: 1 }), 0)
+  assert.equal(p.sample(1, 30).horn, true)
+  assert.ok(!p.sample(silence + 1, 30).horn)
+  p.receive(packet(2, 30, { o: 0 }), 30)
+  assert.ok(!p.sample(31, 30).horn)
+  p.receive(packet(3, 40, { o: 1 }), 40)
+  assert.equal(p.sample(41, 30).horn, true)
+  p.receive(packet(4, 50), 50)
+  assert.ok(!p.sample(51, 30).horn)
+})
 test('pedals and steering let go when the phone goes quiet', () => {
   const p = new PhoneInput()
   p.receive(packet(1, 0, { g: 1, a: 30 }), 0)

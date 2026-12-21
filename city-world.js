@@ -79,12 +79,13 @@ export async function loadCity(options={}){
           scene.fog.density=(wet?.0057-.0021*coast:clear)*(scene.userData.night?1.2:1)
         }
       },
-      updateCityAudio(sound,car,cockpit){
-        if(!sound.driving||!sound.ctx||!sound.driveMix)return
+      quietHorns(){ambience?.quiet()},
+      updateCityAudio(sound,car,cockpit,horn){
+        if(!sound.driving||!sound.ctx||!sound.driveMix)return ambience?.quiet()
         if(ambience&&ambience.ctx!==sound.ctx){ambience.dispose();ambience=null}
         ambience??=cityAudio(sound,streets.props)
         // The waterfront expressway already has its own tunnel mix.
-        ambience.update(car,tour.traffic,cockpit,city===hikari?city.tunnelShade(car):0)
+        ambience.update(car,tour.traffic,cockpit,city===hikari?city.tunnelShade(car):0,horn)
       },
       updateHud(car,trip){hud(car,tour.traffic,trip)},
       dispose(){

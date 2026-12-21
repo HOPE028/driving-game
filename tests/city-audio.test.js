@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {CARS} from '../cars.js'
 import {cityAudio,landingBuffer,relativeSound,trafficEngine} from '../city-audio.js'
 import {MotorAudio} from '../audio.js'
+import {warningTime,hornBuffer} from '../city-horn.js'
 
 const fleet=['sti','s13','r35','raptor','gt3rs','countach','aventador','laferrari'].map(id=>CARS.find(c=>c.id===id))
 
@@ -50,6 +51,35 @@ const buffers={
     return {length,sampleRate,duration:length/sampleRate,getChannelData:i=>channels[i]}
   }
 }
+
+test('the warning horn predicts a collision course, allowing for ordinary braking and separated decks',()=>{
+  const driver={x:0,z:0,groundY:0,yaw:0,vx:0,vz:-10,speed:10,spec:fleet[0]}
+  const player={...driver,z:-27,vz:15,yaw:Math.PI}
+  const time=warningTime(driver,player)
+  assert.ok(time>.8&&time<1)
+  assert.equal(warningTime(driver,{...player,x:3.9}),Infinity)
+  assert.equal(warningTime(driver,{...player,z:18}),Infinity)
+  assert.equal(warningTime(driver,{...player,groundY:4}),Infinity)
+  assert.equal(warningTime(driver,{...player,vz:0,z:-16}),Infinity)
+  assert.equal(warningTime(driver,{...driver,z:-9}),Infinity)
+  assert.equal(warningTime({...driver,loose:true},player),Infinity)
+  const crossing={...player,x:11,z:-10,yaw:Math.PI/2,vx:-12,vz:0}
+  assert.ok(warningTime(driver,crossing)<1)
+  assert.equal(warningTime(driver,{...crossing,vx:12}),Infinity)
+})
+
+test('all eight two-tone horns are distinct, bounded, periodic and mono before spatial mixing',()=>{
+  const signatures=new Set()
+  for(const {id} of fleet){
+    const buffer=hornBuffer(buffers,id),wave=buffer.getChannelData(0)
+    assert.equal(buffer.duration,1)
+    assert.ok(wave.every(v=>Number.isFinite(v)&&Math.abs(v)<1))
+    assert.ok(wave.some(v=>v>.47))
+    assert.ok(Math.abs(wave.at(-1)-wave[0])<.3)
+    signatures.add(wave[201])
+  }
+  assert.equal(signatures.size,fleet.length)
+})
 
 test('all eight traffic engines and six landing materials have bounded, distinct waveforms',()=>{
   const sound=new MotorAudio()

@@ -69,3 +69,47 @@ export async function cityAudioTest(page){
     return mix
   })
 }
+
+export async function cityHornTest(page){
+  return page.evaluate(async()=>{
+    const {MotorAudio}=await import('./audio.js')
+    const {cityAudio}=await import('./city-audio.js')
+    const {CARS}=await import('./cars.js')
+    const rate=32000,hz=25,seconds=5
+    const ctx=new OfflineAudioContext(2,rate*seconds,rate)
+    const sound=new MotorAudio()
+    sound.build(ctx)
+    // Silence the traffic engine and tires to isolate the horns. Keep the
+    // real engine channel, master volume, panner and compressor in circuit.
+    sound.trafficExhaust=()=>ctx.createBuffer(1,rate,rate)
+    sound.setVolumes({tires:0})
+    const player={x:0,z:0,yaw:0,vx:0,vz:0,groundY:0,wetness:0,spec:CARS[0]}
+    const car={...player,x:11,yaw:Math.PI/2,vx:-14,speed:14,lift:0,index:3,spec:CARS[1]}
+    const traffic={cars:[]},scene=cityAudio(sound,{hidesCar:()=>ctx.currentTime<1})
+    const pauses=Array.from({length:hz*seconds-1},(_,i)=>ctx.suspend((i+1)/hz))
+    const rendering=ctx.startRendering()
+    for(const [i,pause] of pauses.entries()){
+      await pause
+      const t=(i+1)/hz
+      if(t===.52)traffic.cars.push(car)
+      if(t===2)sound.setVolumes({engine:0})
+      if(t===3)sound.setVolumes({engine:100})
+      if(t<4)scene.update(player,traffic,false,0,t<.48||t>=2)
+      if(t===4)scene.dispose()
+      await ctx.resume()
+    }
+    const result=await rendering
+    function db(t,channel=1){
+      const s=result.getChannelData(channel)
+      let power=0
+      for(let i=0;i<rate*.15;i++)power+=s[Math.round(t*rate)+i]**2
+      return +(10*Math.log10(Math.max(1e-12,power/(rate*.15)))).toFixed(1)
+    }
+    const mix={local:db(.25),released:db(.8),right:db(1.13),left:db(1.13,0),
+      cooldown:db(1.8),muted:db(2.64),resumed:db(3.4),disposed:db(4.7)}
+    if(!(mix.local> -45&&mix.released< -90&&mix.right> -50&&mix.right-mix.left>12&&
+       mix.cooldown< -90&&mix.muted< -90&&mix.resumed> -45&&mix.disposed< -90))
+      throw Error('Unexpected horn mix '+JSON.stringify(mix))
+    return mix
+  })
+}

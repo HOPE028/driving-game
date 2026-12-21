@@ -282,6 +282,7 @@ export class PhoneWheel {
     const phone = this.sample(now, lock)
     Object.assign(input, { steer: phone.steer, throttle: phone.throttle, brake: phone.brake,
       handbrake: phone.handbrake, analogSteer: true, directWheel: false, steerResponse: phoneResponse })
+    if (phone.horn) input.horn = true
     return phone.lookBehind
   }
 

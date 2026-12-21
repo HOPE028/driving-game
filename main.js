@@ -54,7 +54,7 @@ let adviceTimer
 const hudPanel=el('hud'),tipKeys=all('#tips kbd')
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)')
 const shiftDefaults={shiftUp:'K',shiftDown:'J'}
-const keyDefaults={...shiftDefaults,lookBehind:'V',lookAround:'Z',carplay:'T',lamp:'L'}
+const keyDefaults={...shiftDefaults,lookBehind:'V',lookAround:'Z',carplay:'T',lamp:'L',horn:'B'}
 const prefs={mapDetail:'max',audio:true,abs:true,tc:true,steeringAssist:true,rain:false,ghost:true,showPace:true,camera:'chase',graphics:'adaptive',transmission:'auto',paint:0,frameRate:false,...keyDefaults}
 try{Object.assign(prefs,JSON.parse(localStorage.getItem('apex.prefs.2')))}catch{}
 if(!Number.isInteger(prefs.car)||!CARS[prefs.car])prefs.car=CARS.indexOf(garageCars[0])
@@ -90,6 +90,7 @@ const pacing=new FramePacing()
 let gpu,gpuMs=0,frameStart=0,work=0,measured=0,lastSample=0
 const frameHistory=[]
 const held=new Set()
+const honk={pointer:null,until:0}
 const cameraControls=new CameraControls(canvas,el('rearButton'),el('lookAroundButton'))
 prefs.paints={r35:prefs.paint,laferrari:4,countach:1,aventador:5,gt3rs:1,s13:1,sti:0,raptor:2,f1:4,batmobile:3,...prefs.paints}
 const hardware=new Hardware(el('hardware'),(...args)=>{if(!phone.owned)action(...args)})
@@ -417,6 +418,8 @@ function applySettings(){
     label(id+'Tip',prefs[id])
   }
   cameraControls.bind(prefs)
+  el('hornButton').title='Hold for horn ('+prefs.horn+')'
+  el('hornButton').setAttribute('aria-keyshortcuts',prefs.horn)
   label('lookAroundLabel','Look around ('+prefs.lookAroundMode+')')
   label('lookAroundHelp',cameraControls.toggle
     ?'Press '+prefs.lookAround+' to look around. Press again to smoothly return to your driving view.'
@@ -835,6 +838,9 @@ function showTimes(condition){
 }
 function clearInputs(){
   game?.car.cancelRocket()
+  game?.world?.track.quietHorns?.()
+  honk.pointer=null;honk.until=0
+  el('hornButton').classList.remove('held')
   held.clear();syncTips();cameraControls.clear()
 }
 // Only refresh the key hints when inputs or visibility change.
@@ -1237,7 +1243,7 @@ function inputs(){
   }
   // Preserve earlier shift and rear bindings, including a custom Z.
   const used=new Set([prefs.shiftUp,prefs.shiftDown])
-  for(const id of ['lookBehind','lookAround','carplay','lamp']){
+  for(const id of ['lookBehind','lookAround','carplay','lamp','horn']){
     const free=k=>available.includes(k)&&!used.has(k)
     if(!free(prefs[id]))prefs[id]=[keyDefaults[id],'B','X',...available].find(free)
     used.add(prefs[id])
@@ -1344,6 +1350,18 @@ function inputs(){
     if(e.key==='Enter'){e.preventDefault();el('aiStart').click()}
   }
   el('drive').onclick=()=>action('start')
+  const horn=el('hornButton')
+  horn.onpointerdown=e=>{
+    if(e.button!==0||honk.pointer!==null)return
+    horn.setPointerCapture(e.pointerId)
+    honk.pointer=e.pointerId
+    honk.until=performance.now()+120
+  }
+  horn.onlostpointercapture=e=>{if(honk.pointer===e.pointerId)honk.pointer=null}
+  horn.onclick=e=>{
+    if(!e.detail)honk.until=performance.now()+250
+    else horn.blur()
+  }
   for(const button of weatherPicker.querySelectorAll('button')){
     const {sky,time}=button.dataset
     button.onclick=()=>setConditions(sky?sky==='rain':prefs.rain,time?time==='night':prefs.night)
@@ -1392,7 +1410,7 @@ function inputs(){
       if(panel==='settings'&&/^Key[AD]$/.test(e.code)&&!e.target.closest?.('select'))held.add(e.code)
       return
     }
-    if(e.target.matches?.('[data-full],#driftAdvice button,#crashHud button,#weather,#weatherPicker button')){
+    if(e.target.matches?.('[data-full],#driftAdvice button,#crashHud button,#weather,#weatherPicker button,#hornButton')){
       if(e.code==='Enter'||e.code==='Space'){
         if(e.repeat)e.preventDefault()
         return
@@ -1425,7 +1443,9 @@ function inputs(){
     if(command==='controls'){if(!race.active&&!ai?.finish)openPanel('controls');return}
     if(e.code==='Space'&&(e.target===el('chooseTrack')||e.target===el('city')))return
     if(e.code==='Enter'&&document.activeElement.matches('a[href],button:focus-visible,select'))return
-    if(!driveKeys.includes(e.code)&&!command)return
+    const hornKey=mode==='drive'&&game.trial.touring&&e.code==='Key'+prefs.horn
+    if(!driveKeys.includes(e.code)&&!command&&!hornKey)return
+    if(hornKey&&!e.repeat)honk.until=performance.now()+120
     e.preventDefault()
     if(mode==='garage'&&e.code==='KeyW')action('start')
     if(!e.repeat&&command)action(command)
@@ -1487,6 +1507,10 @@ function ticks(pad,now){
     steerResponse:keyboard?prefs.steeringSensitivity/100:hardware.pad&&!hardware.standard?phoneResponse:1,
   }
   phoneRear=phone.apply(input,now,prefs.phoneAngle)
+  if(game.trial.touring){
+    input.horn=!!(input.horn||pad.horn||held.has('Key'+prefs.horn)||honk.pointer!==null||now<honk.until)
+    el('hornButton').classList.toggle('held',input.horn)
+  }
   // The phone has no shifter. Leave the saved transmission for other controls.
   if(phone.owned)game.car.manual=false
   if(records.laps.run && game.car.manual!==records.laps.run.setup.manual)records.laps.check(game.trial)

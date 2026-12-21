@@ -3,12 +3,12 @@
 const labels = {
   steer: 'Steering', throttle: 'Throttle', brake: 'Brake', handbrake: 'Handbrake',
   down: 'Shift down', up: 'Shift up', start: 'Drive / resume', pause: 'Pause',
-  camera: 'Camera', lookBehind: 'Look behind', reset: 'Reset',
+  camera: 'Camera', lookBehind: 'Look behind', horn: 'City horn', reset: 'Reset',
 }
 const analog = ['steer', 'throttle', 'brake', 'handbrake']
 const commands = ['start', 'pause', 'camera', 'up', 'down', 'reset']
 const buttonNames = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'View', 'Menu', 'L3', 'R3']
-const rightStickClick = 11
+const leftStickClick = 10, rightStickClick = 11
 const buttons = (...indices) => indices.map(button => ({ button, rest: 0, full: 1 }))
 const clamp = x => Math.min(1, Math.max(0, x))
 const idle = () => ({ steer: 0, throttle: 0, brake: 0, handbrake: 0, lookBehind: false })
@@ -21,7 +21,7 @@ function defaults(standard) {
   return {
     deadzone: .08, steer, throttle: buttons(7), brake: buttons(6), handbrake: buttons(1, 2),
     start: buttons(0), pause: buttons(9), camera: buttons(3), down: buttons(4),
-    up: buttons(5), reset: buttons(8), lookBehind: buttons(rightStickClick),
+    up: buttons(5), reset: buttons(8), lookBehind: buttons(rightStickClick), horn: buttons(leftStickClick),
   }
 }
 
@@ -124,6 +124,7 @@ export class Hardware {
     }
     if (mapping.directWheel === true) input.directWheel = true
     input.lookBehind = value(pad, mapping.lookBehind, 0) > .5
+    if (value(pad, mapping.horn, 0) > .5) input.horn = true
     for (const key of commands) {
       const pressed = value(pad, mapping[key], 0) > .5
       if (pressed && !this.held[key]) this.onAction(key)
@@ -147,11 +148,13 @@ export class Hardware {
       this.profile = 'pad.' + pad.mapping + '.' + pad.id
       const saved = read(this.profile)
       this.mapping = saved?.deadzone >= 0 && saved.deadzone <= .3 ? saved : defaults(this.standard)
-      // Older profiles may already use R3. An empty binding means it was cleared.
-      if (this.standard && !('lookBehind' in this.mapping)) {
+      // Don't steal stick clicks from custom bindings. An empty binding
+      // means it was deliberately cleared.
+      if (this.standard) for (const [key, index] of [['lookBehind', rightStickClick], ['horn', leftStickClick]]) {
+        if (key in this.mapping) continue
         const taken = Object.values(this.mapping).some(bindings =>
-          Array.isArray(bindings) && bindings.some(b => b.button === rightStickClick))
-        this.mapping.lookBehind = taken ? [] : buttons(rightStickClick)
+          Array.isArray(bindings) && bindings.some(b => b.button === index))
+        this.mapping[key] = taken ? [] : buttons(index)
       }
     }
     this.render(pads)

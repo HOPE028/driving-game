@@ -1,5 +1,6 @@
 import {track} from './audio-nodes.js'
 import {createTunnelEcho} from './monaco-audio.js'
+import {hornBuffer,warningTime} from './city-horn.js'
 
 const clamp=(x,lo=0,hi=1)=>Math.min(hi,Math.max(lo,x))
 const range=90
@@ -132,9 +133,54 @@ export function landingBuffer(ctx,kind){
   return buffer
 }
 
+function horns(sound,props){
+  const buffers=new Map(),{ctx,channels}=sound
+  let local,warning,next=0
+  const drivers=new WeakMap()
+  function start(car){
+    const id=car.spec.id
+    if(!buffers.has(id))buffers.set(id,hornBuffer(ctx,id))
+    return loop(ctx,buffers.get(id),channels.engine,'lowpass',0)
+  }
+  function clear(){
+    local?.close(ctx.currentTime)
+    warning?.voice.close(ctx.currentTime)
+    local=warning=null
+    next=0
+  }
+  function update(t,ear,cabin,held){
+    if(held&&sound.levels.engine){
+      local??=start(ear)
+      local.mix(t,1,cabin?2900:5600,0,cabin?.51:.66)
+    }else if(local){
+      local.close(t)
+      local=null
+    }
+    if(!warning)return
+    const {car,voice,since,split}=warning,age=t-since
+    if(!sound.levels.engine||age>(split?.44:.31)){
+      voice.close(t)
+      warning=null
+      return
+    }
+    const {gain,pan,doppler}=relativeSound(ear,car)
+    const pause=split&&age>.126&&age<.243
+    voice.mix(t,doppler,cabin?2130:4580,pan,pause?0:gain*(cabin?.36:.62))
+  }
+  return {clear,update,ready(t){return t>=next&&sound.levels.engine},
+    consider(t,ear,car){
+      if(t<next||t<(drivers.get(car)??0)||!Number.isFinite(warningTime(car,ear)))return
+      if(props?.hidesCar?.({x:ear.x,y:ear.groundY+1.25,z:ear.z},
+        {x:car.x,y:car.groundY+1,z:car.z},Math.hypot(car.x-ear.x,car.z-ear.z)))return
+      warning={car,voice:start(car),since:t,split:car.index%3===1}
+      next=t+5.4
+      drivers.set(car,t+19)
+    }}
+}
+
 export function cityAudio(sound,props){
   const {ctx}=sound,voices=new Map(),exhausts=new Map(),landings=new Map()
-  const near=[]
+  const near=[],signals=horns(sound,props)
   let ear,cabin,echo,lastTrip,last=-Infinity,lastHit=-Infinity
   function onLand(kind,x,y,z,speed){
     if(!ear||!sound.driving||ctx.currentTime-lastHit<.036||!sound.levels.impacts)return
@@ -146,21 +192,25 @@ export function cityAudio(sound,props){
     lastHit=ctx.currentTime
   }
   if(props?.debris)props.debris.onLand=onLand
-  function update(player,traffic,cockpit,cover){
+  function update(player,traffic,cockpit,cover,held=false){
     ear=player
     cabin=cockpit&&!player.spec.openWheel
     const t=ctx.currentTime
+    if(lastTrip!==traffic)signals.clear()
+    signals.update(t,player,cabin,held)
     if(cover>.02)echo??=createTunnelEcho(sound)
     echo?.update(cover>.22)
     if(t-last<.025&&lastTrip===traffic)return
     lastTrip=traffic
     last=t
     near.length=0
+    const canWarn=signals.ready(t)
     if(sound.levels.engine||sound.levels.tires)for(const car of traffic.cars){
       const x=car.x-player.x,z=car.z-player.z
       if(Math.abs(x)>range||Math.abs(z)>range||car.loose&&car.speed<.2)continue
       const d=x*x+z*z
       if(d>=range**2)continue
+      if(canWarn&&d<48**2)signals.consider(t,player,car)
       // Keep a slight preference for an audible engine. A pair of cars
       // creeping side by side should not keep stealing each other's voice.
       const rank=d*(voices.has(car)?.73:1)/(1+clamp(car.speed/18))
@@ -182,7 +232,8 @@ export function cityAudio(sound,props){
       voices.get(car).update(t,player,cabin,props)
     }
   }
-  return {ctx,update,dispose(){
+  return {ctx,update,quiet:signals.clear,dispose(){
+    signals.clear()
     if(props?.debris?.onLand===onLand)delete props.debris.onLand
     echo?.dispose()
     for(const voice of voices.values())voice.close(ctx.currentTime)
