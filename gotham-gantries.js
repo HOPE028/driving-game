@@ -9,7 +9,6 @@ const steel=0x687584,dark=0x263542,white=0xf5f1dc
 // A neighbouring ramp can be climbing through the height of the truss.
 function mount(network,road,yaw,station,lo,hi,paired){
   const width=road.width,wide=road.kind==='highway'
-  const posts=wide?[width+.62,0,-width-.62]:[width+.62,-width-.62]
   const first=clamp(station,lo,hi)
   for(let step=0;step<=Math.ceil(Math.max(first-lo,hi-first)/4);step++){
     for(const dir of sides){
@@ -17,6 +16,7 @@ function mount(network,road,yaw,station,lo,hi,paired){
       const s=first+step*4*dir
       if(s<lo||s>hi)continue
       const p=road.sample(s)
+      const posts=wide?[road.halfAt(s,yaw)+.62,0,-road.halfAt(s,-yaw)-.62]:[width+.62,-width-.62]
       for(const foot of posts){
         if(!foot&&(p.y<3.8||s<54||s>road.length-54))continue
         const q=offset(p,foot*yaw)
@@ -65,6 +65,7 @@ export function countySignPlan(layout){
         const end=road.sample(along(road.length))
         const name=closed?'Road closed':closestStreet(network.streets,end).road.name
         left={type:closed?'closed':'local',name,metres:Math.round(road.length-here)}
+        if(exit.from.local)left.lanes=2
       }
       signs.push({...site,faces:[left,right]})
     }
@@ -72,6 +73,12 @@ export function countySignPlan(layout){
   function single(road,s,yaw,face,lo=s,hi=s){
     const site=mount(network,road,yaw,s,lo,hi,false)
     if(site)signs.push({...site,faces:[face]})
+  }
+  for(const road of network.highways)for(const [l,r] of road.narrows){
+    for(const dir of sides){
+      const at=(dir>0?l:r)-dir*415
+      single(road,at,dir,{type:'drop',name:'Merge left',metres:250})
+    }
   }
   for(const ramp of network.ramps){
     if(ramp.number)continue
@@ -98,13 +105,13 @@ export function countySignPlan(layout){
 }
 
 const headers={
-  local:'CITY STREETS',closed:'TURN AROUND',entry:'ENTRANCE',beach:'BEACH ACCESS',
+  drop:'LANE ENDS',local:'CITY STREETS',closed:'TURN AROUND',entry:'ENTRANCE',beach:'BEACH ACCESS',
   sand:'SHALLOWS',bridge:'GOTHAM RIVER'
 }
 const range=m=>m<1000?m+' m':(m/1000).toFixed(1)+' km'
 
 function paintFace(c,{name,type,number,metres,lanes}){
-  const exit=type==='exit',closed=type==='closed',danger=type==='sand'
+  const exit=type==='exit',closed=type==='closed',danger=type==='sand'||type==='drop'
   const green=exit||type==='next'||type==='local'||type==='entry'
   c.fillStyle=closed?'#7d3025':danger?'#925011':green?'#075344':'#123562'
   c.fillRect(0,0,256,112)
@@ -132,12 +139,12 @@ function paintFace(c,{name,type,number,metres,lanes}){
       lines=[a,b]
     }
   }
-  const double=exit&&lanes===2
-  const centre=double?96:exit?111:145
+  const double=lanes===2
+  const centre=double?(exit?96:160):exit?111:145
   c.font='bold '+(lines.length>1?29:35)+'px Arial'
   for(const [i,line] of lines.entries())c.fillText(line,centre,lines.length>1?66+30*i:84,double?171:194)
-  c.translate(exit?225:31,72)
-  if(closed||danger){
+  c.translate(exit?225:double?40:31,72)
+  if(closed||type==='sand'){
     c.font='bold 39px Arial'
     c.fillText(closed?'↶':'!',0,12,36)
     return
@@ -147,6 +154,7 @@ function paintFace(c,{name,type,number,metres,lanes}){
     c.save()
     if(i)c.translate(38,0)
     if(exit)c.rotate(Math.PI/4)
+    if(type==='drop')c.rotate(-Math.PI/4)
     c.fillStyle=exit?'#ffd059':'white'
     c.beginPath()
     c.moveTo(0,-22)
@@ -183,7 +191,7 @@ export function countySigns(b,layout,max){
   let count=0
   for(const {p,road,yaw,foot,faces} of signs){
     const frame=b.frame(p.x,p.z,p.nx*yaw,p.nz*yaw)
-    const pair=faces.length===2,mid=road.kind==='highway'?6.82:0
+    const pair=faces.length===2,mid=faces[0].lanes===2?8.5:road.kind==='highway'?6.82:0
     const size=pair?6.15:6.1
     const tip=mid+(foot>mid?-1:1)*(pair?6.29:size/2)
     frame.box(foot,p.y+3.53,0,.36,7.07,.37,steel,b.metal)

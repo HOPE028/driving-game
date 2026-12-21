@@ -1,7 +1,7 @@
 import {trace} from './gotham-geography.js'
 
 // Long strokes on the county plate. Spline radii and grades are in
-// metres. Three through lanes each way remain open past every exit.
+// metres. Brown and Essen-Gordon finish with a two-by-two split.
 export function corridors(){
   const list=[]
   function road(key,name,level,control,spans,closed=0){
@@ -98,7 +98,7 @@ export const interchanges=[
 // curve control (negative for loops), taper length and lateral spread.
 export const transfers=[
   // Somerset at Goodwin, Trigate Bridge and Brown Bridge.
-  [43,'west',20474,'merchant',3671],
+  [43,'west',20474,'merchant',3671,0,.42,99,21],
   [44,'west',-21150,'merchant',-2995],
   [45,'merchant',2995,'west',-20474],
   [46,'west',16120,'trigate',2521],
@@ -120,7 +120,7 @@ export const transfers=[
   // East River, Burnley and Port Adams.
   [60,'trigate',13172,'eastern',531,0,.44,105,23],
   [61,'eastern',-531,'trigate',13903],
-  [62,'crosstown',4945,'eastern',786],
+  [62,'crosstown',4945,'eastern',786,0,.43,108,22],
   [63,'eastern',-786,'crosstown',5621],
   [64,'brown',13363,'eastern',8617],
   [65,'eastern',7941,'brown',-13363],
@@ -166,7 +166,7 @@ export const transfers=[
   [97,'brown',12993,'eastern',-7887,33,0.56,135,34],
   [98,'eastern',-9272,'brown',-12803,37,0.36,80,22],
   // Kane. Carry the eastbound lanes into Trigate and the return lanes into town.
-  [99,'crosstown',4800,'trigate',14579,44,0.6,100,23],
+  [99,'crosstown',5840,'trigate',15202,0,.44,106,21],
   [100,'trigate',-14389,'crosstown',-5450,0,0.36,80,31],
   // Tricorner. Keep the through route above the final turn to the local streets.
   [101,'aparo',10265,'eastern',-14890,0,0.52,85,21],

@@ -53,7 +53,7 @@ export function countySurface(network){
       const f=project(a.a,b.a,x,z)
       const p=main.sample(a.u+(b.u-a.u)*f)
       return {index:main.level,s:p.s,baseY:y,height:0,grade:p.grade,curvatureY:0,nx:p.nx,nz:p.nz,
-        lateral:side*main.width,halfWidth:main.width,barrier:main.width,surface:'asphalt',grip:1,
+        lateral:side*main.halfAt(p.s,side),halfWidth:main.halfAt(p.s,side),barrier:main.halfAt(p.s,side),surface:'asphalt',grip:1,
         name:main.name,roadId:main.id,bridge:!landAt(x,z),shallow:false,plungeTime:0,water:false,splash:null,wet:-1}
     }
   }
@@ -69,33 +69,37 @@ export function countySurface(network){
         depth=d
       }
     }
-    let chosen,error=Infinity,part,normal,dist
+    let chosen,error=Infinity,part,normal,dist,width
     for(const seg of near){
       const {a,b,dx,dz,ds,road}=seg
       const f=clamp(((x-a.x)*dx+(z-a.z)*dz)/(ds*ds))
       const rx=x-a.x-dx*f,rz=z-a.z-dz*f
       const d=rx*rx+rz*rz
-      if(d>(road.width+2.8)**2)continue
+      if(d>(seg.span+2.8)**2)continue
+      let w=road.width
+      if(road.halfAt){
+        w=dx*rz>dz*rx?a.right+(b.right-a.right)*f:a.left+(b.left-a.left)*f
+      }
       const h=a.y+(b.y-a.y)*f,rise=Math.abs(h-active)
       if(rise>.64&&road.level!==level)continue
       // Prefer the surface actually under the tyres at the tapered end
       // of an on-ramp. Ignore a nearby deck on the opposite carriageway.
-      const outside=d>(road.width+.16)**2
+      const outside=d>(w+.16)**2
       if(outside&&road.level!==level)continue
       // At a junction a narrow side street can end under the outside
       // lane of a wider avenue. Continuous pavement wins over its kerb.
       const kerb=!road.level&&d>(road.width-.13)**2
       const score=d+rise*rise*20+(outside?500:kerb?150:0)-(level&&road.level===level?240:0)
       if(score>=error)continue
-      error=score;chosen=seg;part=f;normal=(dz*rx-dx*rz)/ds;dist=d
+      error=score;chosen=seg;part=f;normal=(dz*rx-dx*rz)/ds;dist=d;width=w
     }
-    if(!chosen||dist>chosen.road.width**2||level&&depth===Infinity){
+    if(!chosen||dist>width**2||level&&depth===Infinity){
       const apron=apronAt(x,z,level)
       if(apron)return apron
       if(!chosen)return offroad(x,z)
     }
     const {a,b,dx,dz,ds,road}=chosen
-    const lateral=-normal,w=road.width,h=a.y+(b.y-a.y)*part
+    const lateral=-normal,w=width,h=a.y+(b.y-a.y)*part
     if(dist>(w+.25)**2&&!road.level)return offroad(x,z)
     const edge=road.level?0:clamp((Math.sqrt(dist)-w+.13)/.38)
     const grade=a.grade+(b.grade-a.grade)*part
@@ -113,7 +117,7 @@ export function countySurface(network){
     const {flare,wedge,tip}=fork
     for(const strip of [flare,wedge])for(let i=1;i<strip.length;i++){
       const a=strip[i-1],b=strip[i]
-      aprons.insert({fork,ramp,a,b},a.a,b.a,5)
+      aprons.insert({fork,ramp,a,b},a.a,b.a,10)
     }
     fork.rails=[]
     if(tip.a.y<.48&&landAt(tip.a.x,tip.a.z))continue
@@ -148,8 +152,7 @@ export function countySurface(network){
     cursor=(cursor+1)%railCache.length
     const rails=seg.rails=[]
     function add(side,type){
-      const w=side*road.width
-      const at=s=>offset(s===a.s?a:s===b.s?b:road.sample(s),w)
+      const at=s=>offset(s===a.s?a:s===b.s?b:road.sample(s),side*(road.halfAt?.(s,side)??road.width))
       function section(start,end){
         if(end-start<.03)return
         const u=at(start),v=at(end)
@@ -178,7 +181,7 @@ export function countySurface(network){
         if(r<=start)continue
         if(l>=b.s)break
         if(l>start)section(start,l)
-        start=r
+        start=Math.max(start,r)
       }
       section(start,b.s)
     }
@@ -226,6 +229,7 @@ export function countySurface(network){
           if(!same&&Math.abs(p.y-height)>2.5)continue
           const junction=road.cuts?.some(q=>Math.abs(q.s-at)<14&&q.node.arms.length>1)
           for(const lane of lanes){
+            if(road.halfAt&&road.halfAt(at,lane)<Math.abs(lane)+1.2)continue
             const direction=road.kind==='ramp'?1:road.oneWay??(lane<0?-1:1),angle=Math.atan2(-p.nz*direction,p.nx*direction)
             const q=offset(p,lane)
             const cost=Math.hypot(q.x-x,q.z-z)+11*(1-Math.cos(angle-yaw))+(same?0:39)+(junction?14:0)

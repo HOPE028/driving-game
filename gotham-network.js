@@ -1,4 +1,5 @@
 import {position,landAt,beaches} from './gotham-geography.js'
+import {planLanes} from './gotham-lanes.js'
 import {streetProfile,backStreets} from './gotham-blocks.js'
 import {streetPlans} from './gotham-boroughs.js'
 import {corridors,interchanges,transfers,returnAccess} from './gotham-freeways.js'
@@ -57,11 +58,11 @@ export function nearest(road,p){
 }
 
 export function vacant(network,x,z,pad,bottom,top,except=null){
-  for(const {road,a,b,dx,dz} of network.segments.at(x,z)){
+  for(const {road,a,b,dx,dz,span} of network.segments.at(x,z)){
     if(road===except)continue
     const f=project(a,b,x,z),h=a.y+(b.y-a.y)*f
     if(h>top+1.2||h<bottom-4)continue
-    if((x-a.x-dx*f)**2+(z-a.z-dz*f)**2<(road.width+pad)**2)return false
+    if((x-a.x-dx*f)**2+(z-a.z-dz*f)**2<((span??road.width)+pad)**2)return false
   }
   return true
 }
@@ -82,7 +83,7 @@ function curve(points){
   return line
 }
 
-function measured(road,points,step){
+function measured(road,points,step,retainHeight=false){
   const line=road.line=[]
   let before=points[0]
   line.push({...before,s:0})
@@ -92,7 +93,7 @@ function measured(road,points,step){
     const count=Math.ceil(length/step)
     for(let i=1;i<=count;i++){
       const t=i/count
-      line.push({...lerp(before,p,t),s:start+t*length})
+      line.push({...lerp(before,p,t),s:start+t*length,y:retainHeight?mix(before.y,p.y,t):0})
     }
     before=p
   }
@@ -101,7 +102,8 @@ function measured(road,points,step){
     const len=distance(a,b)||1
     p.nx=(a.z-b.z)/len
     p.nz=(b.x-a.x)/len
-    p.y=p.grade=0
+    p.y??=0
+    p.grade=retainHeight?(b.y-a.y)/(b.s-a.s):0
   }
   road.length=line.at(-1).s
   road.sample=s=>{
@@ -114,7 +116,12 @@ function measured(road,points,step){
     }
     const a=line[lo],b=line[hi],t=(s-a.s)/(b.s-a.s)
     const nx=mix(a.nx,b.nx,t),nz=mix(a.nz,b.nz,t),len=Math.hypot(nx,nz)||1
-    return {...lerp(a,b,t),nx:nx/len,nz:nz/len,y:mix(a.y,b.y,t),grade:mix(a.grade,b.grade,t),s}
+    const p={...lerp(a,b,t),nx:nx/len,nz:nz/len,y:mix(a.y,b.y,t),grade:mix(a.grade,b.grade,t),s}
+    if(road.halfAt){
+      p.left=mix(a.left,b.left,t)
+      p.right=mix(a.right,b.right,t)
+    }
+    return p
   }
   road.open=[[],[]]
   return road
@@ -223,17 +230,17 @@ function fork(ramp,end,sign){
       const q=main.sample(u)
       u+=(b.x-q.x)*q.nz-(b.z-q.z)*q.nx
     }
-    const q=main.sample(u),a=offset(q,side*main.width)
+    const q=main.sample(u),a=offset(q,side*main.halfAt(q.s,side))
     const gap=side*((b.x-a.x)*q.nx+(b.z-a.z)*q.nz)
     return {a,b,gap,d,s,u}
   }
   // Splay the outside rail gradually from the through shoulder.
-  const outer=row(0,1),start=outer.u-away*18
-  const base=offset(main.sample(start),side*main.width)
+  const outer=row(0,1),start=outer.u-away*end.flare
+  const base=offset(main.sample(start),side*main.halfAt(start,side))
   const flare=[{a:base,b:base,u:start,gap:0}]
   for(let i=1;i<6;i++){
     const t=i/6,u=mix(start,outer.u,t)
-    const a=offset(main.sample(u),side*main.width)
+    const a=offset(main.sample(u),side*main.halfAt(u,side))
     const b={...lerp(base,outer.b,t),y:mix(base.y,outer.b.y,t)}
     flare.push({a,b,u,gap:outer.gap*t})
   }
@@ -271,6 +278,36 @@ function destination(end){
   const compass=Math.abs(z)>Math.abs(x)?(z>0?'S':'N'):(x>0?'E':'W')
   const name=road.name.replace('Expressway','Expy').replace('Parkway','Pkwy')
   return name+' '+compass
+}
+
+// Move each motorway end out to its parallel lanes. Remove the
+// original departure angle at the mouth, blend back into the surveyed
+// bend, and retain the original crossing heights on the rest of the slip.
+function align(ramp){
+  const points=ramp.line
+  for(const sign of [1,-1]){
+    const end=sign>0?ramp.from:ramp.to
+    const {road,p,heading}=end
+    if(!road.level)continue
+    const start=sign>0?points[0]:points.at(-1)
+    const length=Math.min(87,ramp.length*.36)
+    const slope=sign*(start.nz*p.nx-start.nx*p.nz)
+    for(const q of points){
+      const d=sign>0?q.s:ramp.length-q.s
+      if(d>=length)continue
+      const t=d/length
+      const push=heading*(end.centre-10.6)*(1-ease(t))-slope*d*(1-t)**2
+      q.x+=push*p.nx
+      q.z+=push*p.nz
+    }
+  }
+  measured(ramp,points,12,true)
+  const line=ramp.line
+  for(const [q,e] of [[line[0],ramp.from],[line.at(-1),ramp.to]]){
+    if(!e.road.level)continue
+    q.nx=e.p.nx*e.heading
+    q.nz=e.p.nz*e.heading
+  }
 }
 
 function connect(road){
@@ -538,7 +575,8 @@ export function roadNetwork(){
       const mid=lerp(a,b,.5)
       const water=!landAt(mid.x,mid.z)
       const segment={a,b,dx,dz,ds,road,mid,water,i}
-      segments.insert(segment,a,b,road.width+8)
+      segment.span=road.halfAt?Math.max(a.left,b.left,a.right,b.right):road.width
+      segments.insert(segment,a,b,segment.span+8)
     }
   }
   streets.forEach(add)
@@ -549,8 +587,10 @@ export function roadNetwork(){
   localExits(streets,main,ramps)
   bypasses(main,ramps)
   oppositeExits(streets,ramps)
+  for(const ramp of ramps)if(!ramp.form)clearance(ramp,segments)
+  planLanes(highways,ramps)
   for(const ramp of ramps){
-    if(!ramp.form)clearance(ramp,segments)
+    align(ramp)
     connect(ramp)
   }
   for(const road of highways)for(const side of road.open)side.sort((a,b)=>a[0]-b[0])

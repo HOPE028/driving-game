@@ -4,6 +4,7 @@ import {CrashRecovery} from '../crash-recovery.js'
 import {county} from '../gotham-county.js'
 import {countyAnnotations} from '../gotham-atlas.js'
 import {beaches,courtRadius,landAt,landmarks,metre,pierAt,piers,position,reserved,runways,sandStart,shallowsEnd,tide} from '../gotham-geography.js'
+import {outerLane} from '../gotham-lanes.js'
 import {distance,offset} from '../gotham-network.js'
 import {parcels} from '../gotham-lots.js'
 import {planTrip} from '../city-guide.js'
@@ -37,7 +38,7 @@ test('the county plate keeps the three-mile scale, water channels and all map ed
   }
 })
 
-test('three lanes each way and every slip stay on an uninterrupted, barrier-free deck',()=>{
+test('all through lanes and every slip stay on an uninterrupted, barrier-free deck',()=>{
   assert.equal(network.highways.length,7)
   const exits=new Set(network.ramps.map(r=>r.number).filter(Boolean))
   assert.equal(exits.size,144)
@@ -48,7 +49,9 @@ test('three lanes each way and every slip stay on an uninterrupted, barrier-free
       let level=r.from?.road.level??r.level
       const gap=r.closed?7:0
       for(let i=gap;i<r.length-gap;i+=5){
-        const p=r.sample(w<0?r.length-i:i),q=offset(p,w),state=asphalt(q,level)
+        const p=r.sample(w<0?r.length-i:i)
+        const shift=Math.abs(w)>9?Math.sign(w)*outerLane(r,p.s,Math.sign(w)):w
+        const q=offset(p,shift),state=asphalt(q,level)
         level=state.index
         assert.equal(state.surface,'asphalt',r.name)
         assert.ok(!state.water&&Math.abs(state.baseY-p.y)<.48,r.name)

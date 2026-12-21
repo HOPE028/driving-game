@@ -2,6 +2,7 @@ export {countySigns,countySignPlan} from './gotham-gantries.js'
 export {vacant} from './gotham-network.js'
 import {agingLamp} from './gotham-lamplight.js'
 import {highwayLamp,signalMast} from './gotham-lamps.js'
+import {dividers} from './gotham-lanes.js'
 import {offset,vacant} from './gotham-network.js'
 import {landAt} from './gotham-geography.js'
 
@@ -10,6 +11,13 @@ const sides=[-1,1]
 const xyz=(p,w,y=0)=>[p.x+w*p.nx,p.y+y,p.z+w*p.nz]
 function band(batch,a,b,l,r,y,color,uv){
   batch.quad(xyz(a,l,y),xyz(a,r,y),xyz(b,r,y),xyz(b,l,y),color,uv)
+}
+
+// Road crests, paint, joints and the far silhouette follow the same
+// widths as tyre contact. Samples on a street have no variable shoulders.
+function ribbon(batch,a,b,w,y,color,uv,inset=0){
+  batch.quad(xyz(a,-(a.left??w)+inset,y),xyz(a,(a.right??w)-inset,y),
+    xyz(b,(b.right??w)-inset,y),xyz(b,-(b.left??w)+inset,y),color,uv)
 }
 
 function parapet(b,{a,b:end,type}){
@@ -41,10 +49,10 @@ function intersection(road,s){
 export function distantDeck(b,{a,b:end,road,water}){
   if(!water&&!road.level)return
   const w=road.width
-  band(b.metal,a,end,-w,w,0,0x515d69)
+  ribbon(b.metal,a,end,w,0,0x515d69)
   for(const side of sides){
-    const s=side*w
-    b.metal.quad(xyz(a,s,.8),xyz(end,s,.8),xyz(end,s,-1.12),xyz(a,s,-1.12),steel)
+    const l=side<0?-(a.left??w):a.right??w,r=side<0?-(end.left??w):end.right??w
+    b.metal.quad(xyz(a,l,.8),xyz(end,r,.8),xyz(end,r,-1.12),xyz(a,l,-1.12),steel)
   }
 }
 
@@ -62,16 +70,39 @@ function directionArrow(paint,road,station,dir,lane,exit){
   paint.quad(at(.45,.26),at(1.61,-.51),fork,fork,ink)
 }
 
+function laneArrow(paint,road,station,dir,lane,sign){
+  const at=(u,d)=>xyz(road.sample(station+dir*d),dir*(lane+sign*u),.035)
+  const ink=0xfff7de
+  paint.quad(at(-.17,-3.8),at(.17,-3.8),at(.17,-.1),at(-.17,-.1),ink)
+  paint.quad(at(-.17,-.1),at(.17,-.2),at(.86,1.2),at(.52,1.36),ink)
+  const tip=at(1.32,3.32)
+  paint.quad(at(-.14,1.64),at(1.36,.81),tip,tip,ink)
+}
+
 function laneGuidance(b,seg){
   const {road,a,b:end}=seg
   if(road.kind==='highway'){
-    for(const ramp of road.exits){
-      const {heading,p}=ramp.from
-      for(const lead of [111,46]){
-        const s=p.s-heading*lead
-        if(s>=a.s&&s<end.s&&s>6&&s<road.length-6){
-          directionArrow(b.paint,road,s,heading,10.6,true)
-          if(ramp.lanes===2)directionArrow(b.paint,road,s,heading,6.4,true)
+    for(const [l,r] of road.narrows)for(const dir of sides){
+      for(const lead of [318,229,167]){
+        const s=(dir>0?l:r)-lead*dir
+        if(s>=a.s&&s<end.s)laneArrow(b.paint,road,s,dir,10.6,-1)
+      }
+    }
+    for(const {exit,heading,p,run,centre,lanes,local,through,total} of road.connections){
+      // Shorter paired exits share a collector. Keep its arrow straight
+      // where the same lane can bypass the first branch.
+      const leads=exit?[Math.min(155,run*.62),43]:[Math.min(246,run*.73)]
+      for(const lead of leads){
+        const s=p.s-heading*(exit?lead:-lead)
+        if(s<a.s||s>=end.s||s<6||s>road.length-6)continue
+        if(!exit&&(run<300||road.halfAt(s+heading*160,heading)>=road.halfAt(s,heading)-.5))continue
+        if(local)for(const lane of [2.5,6.4])directionArrow(b.paint,road,s,heading,lane,false)
+        for(let i=0;i<lanes;i++){
+          const lane=centre+(i-(lanes-1)*.5)*3.8
+          if(lane+1.6>road.halfAt(s,heading))continue
+          if(total-lanes+i<through){
+            if(exit)directionArrow(b.paint,road,s,heading,lane,true)
+          }else laneArrow(b.paint,road,s,heading,lane,exit?1:-1)
         }
       }
     }
@@ -126,6 +157,12 @@ function forkPaving(b,{road,i},near){
       }
       continue
     }
+    const entry=flare[0]
+    const start=fork.main.sample(entry.u),end=road.sample(sign>0?0:road.length)
+    const width=fork.side*fork.main.halfAt(entry.u,fork.side)
+    const edge=road.width-(road.lanes===2?.8:.45)
+    b.paint.quad(xyz(start,width-fork.side*.83,.021),xyz(start,width-fork.side*.67,.021),
+      xyz(end,edge+.08,.021),xyz(end,edge-.08,.021),white)
     // A pair of diverging white lines begins on the shared pavement.
     // Paint chevrons in the widening gore, perpendicular to traffic.
     function row(t,u){
@@ -226,11 +263,14 @@ export function paving(b,layout,seg,near){
   const centre=(a.s+end.s)/2
   const mid=road.sample(centre)
   if(!near){
-    band(b.road,a,end,-w,w,0,0xffffff,[0,a.s/12,w/6,end.s/12])
+    ribbon(b.road,a,end,w,0,0xffffff,[0,a.s/12,((a.left??w)+(a.right??w))/12,end.s/12])
     for(const rail of layout.pavement.barriers(seg))parapet(b,rail)
     if(water||mid.y>.15){
-      for(const side of sides)b.metal.quad(xyz(a,w*side),xyz(end,w*side),xyz(end,w*side,-1.13),xyz(a,w*side,-1.13),steel)
-      band(b.metal,a,end,-w,w,-1.13,0x414852)
+      for(const side of sides){
+        const l=side<0?-(a.left??w):a.right??w,r=side<0?-(end.left??w):end.right??w
+        b.metal.quad(xyz(a,l),xyz(end,r),xyz(end,r,-1.13),xyz(a,l,-1.13),steel)
+      }
+      ribbon(b.metal,a,end,w,-1.13,0x414852)
       const spacing=water?86:54
       if(Math.floor(a.s/spacing)!==Math.floor(end.s/spacing)&&mid.y>4){
         const p=b.frame(mid.x,mid.z,mid.nx,mid.nz)
@@ -277,12 +317,12 @@ export function paving(b,layout,seg,near){
     return
   }
   if(b.ultra&&(deck||slip||water)){
-    soffit(b,a,end,w)
+    soffit(b,a,end,deck?Math.min(a.left,a.right,end.left,end.right):w)
     for(const rail of layout.pavement.barriers(seg))reflectors(b,rail)
     if(mid.y>4)for(let s=Math.ceil(a.s/132)*132;s<end.s-.4;s+=132){
       const joint=road.sample(s)
-      band(b.paint,joint,road.sample(s+.31),-w,w,.009,0x343c46)
-      band(b.paint,road.sample(s+.12),road.sample(s+.19),-w,w,.011,0x12191f)
+      ribbon(b.paint,joint,road.sample(s+.31),w,.009,0x343c46)
+      ribbon(b.paint,road.sample(s+.12),road.sample(s+.19),w,.011,0x12191f)
     }
   }
   if(deck||slip)laneGuidance(b,seg)
@@ -313,20 +353,22 @@ export function paving(b,layout,seg,near){
     if(intersection(road,(start+stop)/2))continue
     const p=j?road.sample(start):a,q=j+1===steps?end:road.sample(stop)
     for(const side of sides){
-      const edge=side*(w-(slip&&road.lanes===2?.8:.45))
-      // Short white dashes mark a traversable edge. Suppress the slip's
-      // own boundary until it has cleared the through lanes.
       const s=(start+stop)/2
-      const opening=deck&&road.open[side<0?0:1].some(([l,r])=>s>=l&&s<=r)
-      if(opening){
-        marking(p,road.sample(start+(stop-start)*.45),edge-.12,edge+.12,white)
+      if(deck){
+        const opening=road.open[side<0?0:1].some(([l,r])=>s>=l&&s<=r)
+        if(!opening){
+          const edge=p=>side*((side<0?p.left:p.right)-.75)
+          b.paint.quad(xyz(p,edge(p)-.088,.016),xyz(p,edge(p)+.088,.016),
+            xyz(q,edge(q)+.088,.016),xyz(q,edge(q)-.088,.016),white)
+        }
       }else if(slip){
+        const edge=side*(w-(road.lanes===2?.8:.45))
         if(side<0&&road.open[0].some(([l,r])=>s>=l&&s<=r))continue
         const check=offset(road.sample(s),edge)
         if(vacant(layout.network,check.x,check.z,.25,check.y,check.y,road)){
           marking(p,q,edge-.074,edge+.074,white)
         }
-      }else marking(p,q,edge-.074,edge+.074,white)
+      }else marking(p,q,side*(w-.45)-.074,side*(w-.45)+.074,white)
       if(!slip)marking(p,q,side*(deck?.55:.13)-.07,side*(deck?.55:.13)+.07,amber)
     }
   }
@@ -335,15 +377,15 @@ export function paving(b,layout,seg,near){
     if(stop-start<.001||intersection(road,(start+stop)/2))continue
     const p=road.sample(start),q=road.sample(stop)
     if(slip){
-      // The middle stripe starts on the highway lane divider and
-      // fans out over the taper with the two lanes of joining traffic.
-      const split=s=>-2.03*Math.max(0,1-Math.min(s,road.length-s)/22)**2
-      const left=split(start),right=split(stop)
-      b.paint.quad(xyz(p,left-.08,.026),xyz(p,left+.08,.026),xyz(q,right+.08,.026),xyz(q,right-.08,.026),white)
+      marking(p,q,-.08,.08,white)
       continue
     }
-    for(const side of sides)for(const lane of deck?[4.47,8.57]:[4.1]){
-      marking(p,q,lane*side-.078,lane*side+.078,white)
+    for(const side of sides)for(const lane of deck?dividers:[4.1]){
+      // Short, bold dashes delineate the new lanes. Terminate each
+      // divider independently where the tapered shoulder reaches it.
+      if(deck&&lane>road.halfAt((start+stop)*.5,side)-1.05)continue
+      const ink=lane>12?.119:.078
+      marking(p,q,lane*side-ink,lane*side+ink,white)
     }
   }
 }

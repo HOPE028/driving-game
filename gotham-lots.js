@@ -13,7 +13,7 @@ function vacantLot(network,lot,near){
   }
   // Inflate the actual rotated footprint by each road width and the
   // sidewalk. Check both ends of the projection on a bend.
-  const radius=half+19
+  const radius=half+25
   near??=network.segments.around(x,z,half+18)
   for(const seg of near){
     const {road,a,b,dx,dz}=seg
@@ -21,7 +21,7 @@ function vacantLot(network,lot,near){
     const t=project(a,b,x,z),u=x-a.x-dx*t,v=z-a.z-dz*t
     const reach=Math.abs((u*rx+v*rz)*width)+Math.abs((u*rz-v*rx)*depth)
     const d=Math.hypot(u,v)
-    if(d<.01||d<road.width+(road.service?1.29:3.2)+reach/(2*d))return false
+    if(d<.01||d<seg.span+(road.service?1.29:3.2)+reach/(2*d))return false
   }
   return true
 }

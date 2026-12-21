@@ -215,7 +215,9 @@ test('County bridge cables and sign supports clear every ramp without losing a d
   const beaches=roads.filter(r=>r.beach).reduce((n,r)=>n+(r.length>64?2:1),0)
   const crossings=highways.flatMap(r=>r.bridges).filter(([a,c])=>c-a>=850)
   const panels=ramps.reduce((n,r)=>n+(r.number?2:1),0)
-  const expected=panels+beaches+county.pavement.barricades.length+crossings.length*2
+  const drops=highways.reduce((n,h)=>n+2*h.narrows.length,0)
+  assert.equal(countySignPlan(county).filter(s=>s.faces[0].type==='drop').length,drops)
+  const expected=panels+beaches+county.pavement.barricades.length+crossings.length*2+drops
   assert.equal(b.boards.pos.length/12,expected)
   checkRampLanes(ramps,4.15,[b.metal,b.lights,b.boards])
 })

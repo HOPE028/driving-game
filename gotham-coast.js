@@ -93,13 +93,19 @@ export function bridgeTowers(b,layout){
   for(const road of layout.network.highways)for(const [start,end] of road.bridges){
     const length=end-start
     if(length<850)continue
+    // Span all the acceleration lanes, including where a slip joins
+    // near a tower. Keep the cables in the same plane as the legs.
+    let span=16.45
+    for(const p of road.line)if(p.s>=start&&p.s<=end)span=Math.max(span,p.left+3,p.right+3)
     const height=Math.min(86,length*.075)
-    const left=start+length*.3,right=end-length*.3
+    // The second Kane approach turns off next to the east anchorage.
+    const inset=road.key==='trigate'&&start>road.length/2?.343:.3
+    const left=start+length*inset,right=end-length*inset
     for(const s of [left,right]){
       const p=road.sample(s),f=b.frame(p.x,p.z,p.nx,p.nz)
       const base=p.y
       for(const side of [-1,1]){
-        const x=side*16.45
+        const x=side*span
         f.box(x,(base-4)/2,0,5.7,base+6,8.7,0x58616b,b.metal)
         f.box(x,base+height*.48,0,3.84,height*1.05,5.3,iron,b.metal)
         f.box(x,base+height,0,4.4,2.55,6,0x899690,b.metal)
@@ -107,8 +113,8 @@ export function bridgeTowers(b,layout){
         for(const u of [-1.51,1.51])f.box(x+u,base+height*.58,0,.38,height*.79,5.44,white,b.lights)
       }
       for(const h of [.29,.8,.945]){
-        f.box(0,base+height*h,0,33,2.3,3.15,iron,b.metal)
-        f.box(0,base+height*h-1.19,0,30,.18,3.17,0xffcd76,b.lights)
+        f.box(0,base+height*h,0,2*span,2.3,3.15,iron,b.metal)
+        f.box(0,base+height*h-1.19,0,2*span-3,.18,3.17,0xffcd76,b.lights)
       }
     }
     // Bring both anchorages in past any merging road. The outer
@@ -121,7 +127,7 @@ export function bridgeTowers(b,layout){
       for(let s=edge;Math.abs(s-at)<low*Math.abs(tower-at)&&dir*(tower-s)>32;s+=4*dir){
         const p=road.sample(s)
         for(const side of [-1,1]){
-          const q=offset(p,side*16.45)
+          const q=offset(p,side*span)
           if(!vacant(layout.network,q.x,q.z,1,p.y,p.y+8,road))at=s+8*dir
         }
       }
@@ -134,7 +140,7 @@ export function bridgeTowers(b,layout){
         let last
         for(let i=0;i<=count;i++){
           const t=i/count,p=road.sample(a+t*(c-a))
-          const q=offset(p,side*16.45)
+          const q=offset(p,side*span)
           const rise=a===first?t*t:c===lastAnchor?(1-t)**2:1-3.52*t*(1-t)
           const top=p.y+height*rise+1.2
           const high=[q.x,top,q.z],low=[q.x,top-.49,q.z]

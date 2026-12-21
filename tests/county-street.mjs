@@ -12,8 +12,8 @@ import {county} from '../gotham-county.js'
 
 const name=process.argv[2],wet=process.argv.includes('rain'),ultra=!process.argv.includes('standard')
 const skyline=process.argv.includes('skyline')
-const custom=/^(street|ramp|node|court)=/.test(name)
-assert.ok(custom||county.places.some(p=>p.name===name),'Expected a county destination or street=..., ramp=..., node=..., court=x/z')
+const custom=/^(street|ramp|node|court|highway)=/.test(name)
+assert.ok(custom||county.places.some(p=>p.name===name),'Expected a county destination or street=..., ramp=..., node=..., court=x/z or highway=key/metres/signedLane')
 const {chromium}=createRequire(import.meta.url)('playwright')
 const mac=process.platform==='darwin',temp=mac?'/private/tmp':tmpdir()
 const lock=resolve(temp,'velocity-chrome.lock'),owner='county-street '+process.pid+' '+crypto.randomUUID()
@@ -70,12 +70,13 @@ try{
       const {landmarks}=await import('/gotham-geography.js')
       const {loadCounty}=await import('/gotham-world.js')
       const {closestStreet}=await import('/gotham-network.js')
-      const [mode,ref,arm]=name.split(/[=/]/)
+      const [mode,ref,arm,lane]=name.split(/[=/]/)
       const site=mode==='court'?{x:Number(ref),z:Number(arm),height:7}:landmarks.find(l=>l.name===name)
       const junction=mode==='node'&&county.junctions.nodes[Number(ref)]?.approaches?.[Number(arm??0)]
-      const manual=mode==='street'?county.network.lines.find(r=>r.name===ref):
-        mode==='ramp'?county.network.ramps.find(r=>String(r.number)===ref):junction?.road
-      const at=junction?.s??(mode==='ramp'?manual?.length*Number(arm??.55):manual?.length*.6)
+      const highway=mode==='highway'?county.network.main.get(ref):null
+      const manual=highway??(mode==='street'?county.network.lines.find(r=>r.name===ref):
+        mode==='ramp'?county.network.ramps.find(r=>String(r.number)===ref):junction?.road)
+      const at=highway?Number(arm):junction?.s??(mode==='ramp'?manual?.length*Number(arm??.55):manual?.length*.6)
       const origin=manual?manual.sample(at):mode==='court'?closestStreet(county.network.streets,site).p:county.places.find(p=>p.name===name).spawn
       const {road,p}=manual?{road:manual,p:origin}:closestStreet(county.network.streets,origin)
       if(!county.county||county.locate(origin.x,origin.z,road.level).water||p.error>road.width+1)throw Error('Wrong map or street')
@@ -91,7 +92,7 @@ try{
       const camera=new T.PerspectiveCamera(64,16/9,.18,3400)
       const car={...origin,groundY:0,wetness:wet?1:0,spec:{width:2,wheelbase:3},vx:0,vz:0,speed:0}
       if(manual||mode==='court'){
-        const dir=junction?.dir??road.oneWay??1
+        const dir=highway?Math.sign(Number(lane)||10.6):junction?.dir??road.oneWay??1
         origin.yaw=car.yaw=Math.atan2(-dir*p.nz,dir*p.nx)
         origin.level=road.level
         car.groundY=origin.y
@@ -104,7 +105,7 @@ try{
       city.setWet(wet,true)
       city.lighting.set(true,true,[.85,.65,-2])
       const chassis=new T.Group(),view={root:chassis}
-      const heading=junction?.dir??road.oneWay??(manual||Math.cos(car.yaw)*p.nx-Math.sin(car.yaw)*p.nz>0?1:-1)
+      const heading=highway?Math.sign(Number(lane)||10.6):junction?.dir??road.oneWay??(manual||Math.cos(car.yaw)*p.nx-Math.sin(car.yaw)*p.nz>0?1:-1)
       const stats=[]
       window.sweep=async(seconds,begin,end,inspect)=>{
         const start=await new Promise(requestAnimationFrame)
@@ -113,7 +114,7 @@ try{
           const now=await new Promise(requestAnimationFrame)
           const t=Math.min(1,(now-start)/(seconds*1000))
           const at=road.sample(Math.max(0,Math.min(road.length,p.s+heading*(begin+(end-begin)*t))))
-          const shift=road.laneOffsets?.[0]??(road.oneWay||road.service?0:heading*Math.min(2.5,road.width*.4))
+          const shift=highway?(Number(lane)||10.6):road.laneOffsets?.[0]??(road.oneWay||road.service?0:heading*Math.min(2.5,road.width*.4))
           car.x=at.x+shift*at.nx;car.z=at.z+shift*at.nz
           car.yaw=Math.atan2(-heading*at.nz,heading*at.nx)
           chassis.rotation.y=car.yaw

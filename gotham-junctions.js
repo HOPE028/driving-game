@@ -175,7 +175,7 @@ export function countyJunctions(network){
     const ports=end.road.ports[end.heading===1?1:0]
     const port=ports.find(q=>Math.abs(q.s-end.p.s)<.05)
     end.node=port?.node??end.p
-    if(!port)ports.push({s:end.p.s,node:end.node})
+    if(!port)ports.push({s:end.p.s,node:end.node,connection:end})
   }
   for(const road of streets){
     road.cuts.sort((a,b)=>a.s-b.s)
@@ -218,11 +218,17 @@ export function countyJunctions(network){
         if(road.oneWay!==-1)add(road.name,start.node,end.node,path.map(p=>offset(p,side)),0,null,road)
         if(road.oneWay!==1)add(road.name,end.node,start.node,path.reverse().map(p=>offset(p,-side)),0,null,road)
       }else{
-        // Keep through traffic in the middle lane. Every ramp port
-        // meets the outer lane at its own elevation and travel heading.
+        // Guide each highway section through the junction. Only move
+        // to a parallel lane on the exposed side of a merge or exit.
         const line=path.map(p=>{
-          const t=Math.max(0,1-Math.min(p.s-a,b-p.s)/128)
-          return offset(p,side*(6.4+4.2*t*t*(3-2*t)))
+          let shift=6.4
+          for(const port of [start,end]){
+            const e=port.connection
+            if(!e||e.exit!==(side>0?port===end:port===start))continue
+            const t=Math.max(0,1-Math.abs(p.s-port.s)/Math.min(245,e.run*.82,(b-a)*.5))
+            shift+=(e.centre-6.4)*t*t*(3-2*t)
+          }
+          return offset(p,side*shift)
         })
         for(const [pt,port] of [[line[0],start],[line.at(-1),end]]){
           if(port.node.id!=null||port.node.turn)Object.assign(pt,port.node)
