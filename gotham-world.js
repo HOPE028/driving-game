@@ -13,6 +13,7 @@ import {contactShade,shopGlass} from './gotham-finish.js'
 import {streetTrees,courtyardPlants,treeTrunk} from './gotham-avenues.js'
 import {nursery} from './gotham-parks.js'
 import {plantingCapacity} from './gotham-courts.js'
+import {fountainSpray} from './gotham-towers.js'
 import {observationWheel} from './gotham-landmarks.js'
 import {offset} from './gotham-network.js'
 import {beaches,parks,landAt,parkAt,beachAt,reserved} from './gotham-geography.js'
@@ -133,7 +134,7 @@ function countyWorld(root,max,scene,city,spawn,scans,photos,ultra){
   facades.mat.side=T.FrontSide
   windowGlass(facades.mat)
   const b={
-    max,ultra,panes:ultra?shopGlass():null,contact:max?contactShade():null,
+    max,ultra,spray:fountainSpray(clock),panes:ultra?shopGlass():null,contact:max?contactShade():null,
     city:facades,fascia:marquees(max),posters:posterSheet(max),signs:screenAtlas(max,clock),wheel:observationWheel(clock),
     road:new Batch('Gotham · asphalt',groundTexture('road','drift')),
     paint:new Batch('Gotham · markings',null,{

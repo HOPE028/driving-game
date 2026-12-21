@@ -2,9 +2,10 @@ import {workshop} from './gotham-masonry.js'
 import {theatre} from './gotham-theatre.js'
 import {municipal} from './gotham-civic.js'
 import {financial} from './gotham-financial.js'
+import {towers} from './gotham-towers.js'
 import {bowery} from './gotham-bowery.js'
 import {Batch} from './scenery.js'
-import {landmarks} from './gotham-geography.js'
+import {landmarks,courtRadius} from './gotham-geography.js'
 import {tier} from './gotham-skyline.js'
 
 const gold=0xffcc78,frost=0xa0e8ff,slate=0x36455b,brass=0x997448,stone=0xb5aca1
@@ -83,32 +84,6 @@ function wheel(b,f){
 
 // Stepped commercial crowns stay visible across the harbour. Near the
 // car, the same tiers acquire bronze fins, cornices and a proper lobby.
-function tower(b,f,site,far){
-  const {width:w,depth:d,height:h}=site
-  const warm=h===285||h===230,ink=warm?gold:frost,kind=warm?6:4
-  const tiers=warm?[[1,.16],[.84,.52],[.62,.68],[.48,.76],[.33,.82],[.21,.87]]:
-    [[1,.18],[.77,.61],[.65,.72],[.56,.76],[.45,.8],[.35,.84],[.24,.88]]
-  let y=-.08
-  for(const [scale,t] of tiers){
-    const x=w*scale,z=d*scale,top=t*h
-    tier(b,f,y,x,z,top-y,kind,h+Math.round(top),!far)
-    if(!far){
-      f.box(0,top-.64,0,x+.45,1.22,z+.45,0x716f73,b.metal)
-      if(t>.5)for(const sign of sides){
-        for(const j of [-.42,-.26,.26,.42]){
-          f.wall(b.lights,x*j,(top+y)/2,sign*(z*.5+.1),.39,top-y-1.67,undefined,ink)
-        }
-      }
-    }
-    f.box(0,top-.28,0,x+.6,.32,z+.6,ink,b.lights)
-    y=top
-  }
-  f.box(0,y+(h-y)*.26,0,3.2,(h-y)*.52,3.2,ink,b.lights)
-  f.box(0,(y+h)*.5,0,.94,h-y,.94,0x91aabe,b.metal)
-  f.box(0,h,0,1.4,1.4,1.4,0xff3827,b.lights)
-  if(!far)b.halo(f.at(0,h,0),6,0xff5034,.95)
-}
-
 function spire(b,f,u,y,d,width,h,ink){
   for(const s of sides){
     const r=width/2
@@ -254,28 +229,16 @@ function terminal(b,f,site){
   }
 }
 
-function monument(b,f){
-  f.box(0,.083,0,41,.32,41,0x645d57,b.props)
-  const surface=(i,h,r)=>f.at(Math.cos(tau*i/24)*r,h,Math.sin(tau*i/24)*r)
-  for(const [height,top,r,R,color] of [[0,.85,19,19,stone],[.85,1.24,19,12,gold],[1.24,1.8,12,12,slate],
-    [1.8,3,12,5,stone],[3,28,5,1.9,0x7d959f],[28,29,1.9,2.2,gold],[29,37,2.2,.1,brass]]){
-    for(let i=0;i<24;i++){
-      const a=surface(i,height,r),c=surface(i+1,height,r)
-      const d=surface(i+1,top,R),e=surface(i,top,R)
-      const batch=color===gold?b.lights:b.metal
-      batch.quad(a,c,d,e,color,undefined,.8+.32*Math.cos(tau*i/24))
-    }
-  }
-}
-
-const venues={...financial,...municipal,...theatre,...bowery}
+const venues={...towers,...financial,...municipal,...theatre,...bowery}
 
 export function landmark(b,site){
   const build=venues[site.kind]
   if(build){
     const model=workshop(b,site,'shell',b.max)
-    const {w,d,approach}=model
-    model.ground(0,(d-approach)/2,w+6,d+approach+3,stone,.018)
+    const {at,d,approach}=model
+    const edge=courtRadius(site,0),reach=approach+1.5,end=courtRadius(site,reach)
+    model.ground(0,d/2+.75,2*edge,d+1.5,stone,.018)
+    b.walk.quad(at(-edge,.018,0),at(edge,.018,0),at(end,.018,-reach),at(-end,.018,-reach),stone)
     build(model)
     return
   }
@@ -285,15 +248,13 @@ export function landmark(b,site){
   const depth=kind==='control'?d*.44:d
   // Only the continuous lower storeys can fully hide passing traffic.
   // Leave views past spires, stepped towers and the wheel's cabins open.
-  const solidHeight=kind==='circus'?0:kind==='wheel'?2:kind==='needle'?h*.16:
+  const solidHeight=kind==='wheel'?2:
     kind==='works'?h*.22:h*.38
   b.solid(x,z,base,depth,kind==='wheel'?3:h,angle,solidHeight)
   if(kind==='wheel'){
     f.box(0,1,0,32,2.12,d,slate)
     wheel(b,f)
-  }else if(kind==='needle')tower(b,f,site,false)
-  else if(kind==='circus')monument(b,f)
-  else if(kind==='asylum'||kind==='prison'||kind==='estate')manor(b,f,site)
+  }else if(kind==='asylum'||kind==='prison'||kind==='estate')manor(b,f,site)
   else if(kind==='glass'||kind==='museum'||kind==='college')civic(b,f,site)
   else terminal(b,f,site)
   const color=kind==='wheel'?0xff6482:kind==='glass'?0xabf8cb:gold
@@ -318,8 +279,6 @@ export function distantLandmark(b,site){
     if(site.height>48)build(workshop(b,site,'far',false))
     return
   }
-  // Only the taller, stepped towers show through the fog from a far bank.
-  if(site.kind==='needle')tower(b,b.frame(site.x,site.z,site.rx,site.rz),site,true)
 }
 
 // The inner tile pass adds architectural relief without adding any

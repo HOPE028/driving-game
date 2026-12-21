@@ -46,6 +46,8 @@ export const countyStarts=[
     'Cross Gotham River toward Arkham. At the far bank, stay on Trigate for the lights of Uptown or take Exit 9 to the island.'),
   approachStart('county-bowery','Bowery at night','club',
     'Look for the neon iceberg on Tribune Street. Follow the service roads through the Bowery.'),
+  approachStart('county-wayne','Wayne Tower','wayne',
+    'Approach the copper spires from Grand Circus, then follow the lights on Gotham Plaza.'),
   approachStart('county-neon','Theatre District','square',
     'Follow the light boards through Times Square and turn onto Theatre Row for the Orpheum.'),
   approachStart('county-bank','Financial District','bank',
@@ -124,7 +126,7 @@ const drives=[
   tour('Aparo to the docks','trigate','asylum','aparo-south','dixon-wharf','yards'),
   tour('Harbor and islands','adams','institution','sullivan','paris','yards'),
   tour('Gotham after dark','mile','Amusement Wheel','Gotham Museum','botanical','asylum','Gotham University'),
-  tour('Under the towers','Heights Tower','Uptown Exchange','Diamond Tower','Gotham Plaza','Port Adams Station'),
+  tour('Under the towers','Heights Tower','Uptown Exchange','Wayne Tower','Diamond Tower','Gotham Plaza','Port Adams Station'),
   tour('Robinson Park to the beach','robinson','circus','essen','robins','carmine')
 ]
 

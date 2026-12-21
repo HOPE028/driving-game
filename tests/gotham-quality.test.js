@@ -164,3 +164,24 @@ test('the gate admits a wide car both ways from Fourth Street to Fourth Avenue',
     }
   }
 })
+
+test('Grand Circus keeps a paved lap around the pool and grass in its gardens',()=>{
+  const site=landmarks.find(s=>s.kind==='circus')
+  const props=new CityProps()
+  const b={max:true,solid:(...args)=>props.addBox(...args),spill(){},halo(){}}
+  for(const k of ['walk','lawn','lights','props'])b[k]=new Batch(k)
+  b.frame=streets(b)
+  landmark(b,site)
+  for(let i=0;i<180;i++){
+    const a=i*Math.PI/90
+    function hit(r){
+      const x=site.x+r*Math.sin(a),z=site.z+r*Math.cos(a)
+      assert.equal(county.locate(x,z,0).surface,'paving')
+      return props.contact({x,z,yaw:a-Math.PI/2,bottomY:0,spec:{width:2.2,length:5.2,height:1.6}})
+    }
+    assert.equal(hit(21),null)
+    assert.ok(hit(15.8))
+  }
+  assert.equal(county.locate(site.x-62,site.z,0).surface,'paving')
+  assert.equal(county.locate(site.x-33,site.z-33,0).surface,'grass')
+})

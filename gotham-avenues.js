@@ -66,6 +66,20 @@ export function courtyardPlants(trees){
   for(const site of landmarks){
     const {x,z,rx,rz,depth}=site
     const plant=(u,v,y,h,k,s)=>trees.plant(x+rx*u+rz*(v-depth/2),y,z+rz*u-rx*(v-depth/2),h,k,s)
+    if(site.kind==='heights')for(const i of [-1,1]){
+      for(const x of [12,19,25.66])plant(i*x,-9,.87,5.39+x*.017,2,.38)
+    }
+    if(site.kind==='plaza')for(const i of [-1,1]){
+      plant(i*16,-13.29,1,5.83,3,.37)
+      for(let j=-3;j<=3;j++)plant(i*16+j,-13.29,1,1.03,4,.79)
+    }
+    if(site.kind==='circus')for(const i of [-1,1])for(const j of [-1,1]){
+      plant(39*i,depth*.5+39*j,0,14,2,.43)
+      for(let a=0;a<12;a++){
+        const t=a*Math.PI/6
+        plant(39*i+9*Math.cos(t),depth*.5+39*j+9*Math.sin(t),0,2.24+a%3*.29,4,.78)
+      }
+    }
     if(site.kind==='gate')for(const sign of [-1,1]){
       plant(sign*11.43,-7,0,7.83,3,.35)
     }

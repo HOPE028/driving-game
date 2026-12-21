@@ -88,6 +88,7 @@ function plot(kind,name,u,v,width,depth,height,angle,approach=0){
 }
 
 export const landmarks=[
+  plot('wayne','Wayne Tower',397.8276,584.4272,77,66,337,1.126377,27),
   plot('market','Bowery Market',242.1306,585.7892,56,37,24,0.066568,17),
   plot('gate','Chinatown Gate',260.3243,640.916,28,16,20,-0.129703,16),
   plot('press','Tribune Press Works',254.7128,527.0537,66,49,68,-1.335251,13),
@@ -109,14 +110,14 @@ export const landmarks=[
   plot('estate','Wayne Manor',551,49,111,71,37,Math.PI/2,54),
   plot('control','Goodwin Tower',107,78,22,22,62,-1.893,16),
   plot('airport','Goodwin Terminal',113,79,117,67,22,1.249,49),
-  plot('circus','Grand Circus',399,574,41,41,37,0,0),
+  plot('circus','Grand Circus',399,574,114,114,37,0,0),
   plot('works','Gotham Light & Power',97,375,133,81,115,-Math.PI/2,49),
   plot('college','Gotham University',232.5,436,62,48,56,.777,18),
-  plot('needle','Diamond Tower',391.5,621.5,41,35,285,2.964,12),
+  plot('diamond','Diamond Tower',391.5,621.5,41,35,285,2.964,12),
   plot('station','Port Adams Station',508,569.5,59,40,27,-0.504,92),
-  plot('needle','Uptown Exchange',393.5,299.5,43,36,226,-1.144,13),
-  plot('needle','Heights Tower',310,236,57,53,246,-0.984,25),
-  plot('needle','Gotham Plaza',335,647,47,43,230,-2.565,18),
+  plot('uptown','Uptown Exchange',393.5,299.5,43,36,226,-1.144,13),
+  plot('heights','Heights Tower',310,236,57,53,246,-0.984,25),
+  plot('plaza','Gotham Plaza',335,647,47,43,230,-2.565,18),
   plot('glass','Robinson Pavilion',358,546,73,49,23,0.165,80)
 ]
 export const runways=[
@@ -149,6 +150,32 @@ for(const site of [...landmarks,...runways]){
     }
   }
 }
+// The path flares at the doors and narrows between the curb returns
+// of skew cross streets. Measure v forward from the facade.
+export function courtRadius(site,v){
+  const edge=site.width*.5+1.46
+  if(v<=0)return edge
+  const fraction=Math.min(1,v/(site.approach+1.5))
+  return edge+(Math.min(edge,12)-edge)*fraction
+}
+
+// The public squares replace lawn inside a park. Use the same dimensions
+// as the threshold walks in landmark(), keeping planted corners on grass.
+export function pavedCourt(x,z){
+  const sites=reservations.get(block(x,z))
+  if(sites)for(const site of sites){
+    if(!site.kind)continue
+    const dx=x-site.x,dz=z-site.z
+    const u=dx*site.rx+dz*site.rz,v=dx*site.rz-dz*site.rx
+    if(site.kind==='circus'){
+      if(u>=-66.3&&u<0&&Math.abs(v)<7.5)return true
+      if(Math.abs(Math.abs(u)-40)<=13&&Math.abs(Math.abs(v)-40)<=13)continue
+    }
+    if(Math.abs(u)<=courtRadius(site,-v-site.depth/2)&&v>=-site.depth/2-site.approach-1.5&&v<=site.depth/2+1.5)return true
+  }
+  return false
+}
+
 export function reserved(x,z,r){
   const sites=reservations.get(block(x,z))
   if(sites)for(const site of sites){

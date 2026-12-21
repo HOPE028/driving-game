@@ -11,6 +11,7 @@ import assert from 'node:assert/strict'
 import {county} from '../gotham-county.js'
 
 const name=process.argv[2],wet=process.argv.includes('rain'),ultra=!process.argv.includes('standard')
+const skyline=process.argv.includes('skyline')
 const custom=/^(street|ramp|node|court)=/.test(name)
 assert.ok(custom||county.places.some(p=>p.name===name),'Expected a county destination or street=..., ramp=..., node=..., court=x/z')
 const {chromium}=createRequire(import.meta.url)('playwright')
@@ -63,7 +64,7 @@ try{
       return path.startsWith(root)?route.fulfill({path}):route.abort()
     })
     await page.goto(url)
-    const meta=await page.evaluate(async({name,wet,ultra})=>{
+    const meta=await page.evaluate(async({name,wet,ultra,skyline})=>{
       const T=await import('three')
       const {county}=await import('/gotham-county.js')
       const {landmarks}=await import('/gotham-geography.js')
@@ -120,7 +121,11 @@ try{
           chassis.position.set(car.x,at.y,car.z)
           city.lighting.aim(chassis)
           camera.position.set(car.x,at.y+(inspect?2.1:1.52),car.z)
-          if(site&&inspect)camera.lookAt(site.x,Math.min(17,site.height*.27),site.z)
+          if(site&&skyline&&begin===-10){
+            const d=site.height*.88+site.depth*.5
+            camera.position.set(site.x+site.rx*(t-.45)*42-d*site.rz,site.height*.32,site.z+site.rz*(t-.45)*42+d*site.rx)
+            camera.lookAt(site.x,site.height*.5,site.z)
+          }else if(site&&inspect)camera.lookAt(site.x,Math.min(17,site.height*.27),site.z)
           else camera.lookAt(car.x+heading*at.nz*34,at.y+3.5+heading*at.grade*34,car.z-heading*at.nx*34)
           city.update(now/1000,car.x,car.z,null,0,ultra,car)
           if(ultra)city.finish.update(.016,camera.position,'max',0,wet,null,0,renderer,view)
@@ -135,7 +140,7 @@ try{
           calls:renderer.info.render.calls,triangles:renderer.info.render.triangles}
       }
       return {name,street:road.name,county:county.county,wet,ultra}
-    },{name,wet,ultra})
+    },{name,wet,ultra,skyline})
     console.log(meta)
     await page.evaluate(()=>window.sweep(.6,-67,-66,false))
     for(const [i,args] of [[1,[2,-66,-36,false]],[2,[2,-36,-10,true]],[3,[1,-10,9,true]]]){

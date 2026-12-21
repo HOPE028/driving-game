@@ -1,6 +1,6 @@
 import {courtSurfaces} from './gotham-courts.js'
 import {contactOverlap} from './vehicle-contact.js'
-import {beachAt,landAt,nearestBank,parkAt,pierAt,runwayAt,sandStart,shallowsEnd,tide} from './gotham-geography.js'
+import {beachAt,landAt,nearestBank,parkAt,pavedCourt,pierAt,runwayAt,sandStart,shallowsEnd,tide} from './gotham-geography.js'
 import {clamp,distance,offset,project,spatial} from './gotham-network.js'
 
 function ground(x,z){
@@ -8,7 +8,7 @@ function ground(x,z){
   const any=sand?.d>=-25
   const shore=any?null:landAt(x,z)??pierAt(x,z)
   const runway=shore&&runwayAt(x,z)
-  const grass=shore&&parkAt(x,z)
+  const park=shore&&parkAt(x,z),grass=park&&!pavedCourt(x,z)
   const water=any?sand.d>shallowsEnd:!shore
   const shallow=any&&sand.d>sandStart&&!water
   const height=any?sand.beach.point(sand.s,Math.max(0,sand.d)).y:0
@@ -18,7 +18,7 @@ function ground(x,z){
     baseY:height,height:0,grade:sand?.d>0?(tide+.04)/sandStart:0,
     deepIn:any&&!water?Math.max(1,Math.ceil(shallowsEnd-sand.d)):undefined,
     surface:any?'gravel':runway?'asphalt':grass?'grass':'paving',grip:shallow?.56:any?.71:runway?1:grass?.62:.84,
-    name:sand?.beach.name??runway?.name??grass?.name??shore?.name,water,tide,shallow,plungeTime:0,splash:null,wet:-1}
+    name:sand?.beach.name??runway?.name??park?.name??shore?.name,water,tide,shallow,plungeTime:0,splash:null,wet:-1}
 }
 
 // Resolve vertical ownership before lateral distance. At a flyover the

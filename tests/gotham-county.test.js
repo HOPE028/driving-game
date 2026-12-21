@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {CrashRecovery} from '../crash-recovery.js'
 import {county} from '../gotham-county.js'
 import {countyAnnotations} from '../gotham-atlas.js'
-import {beaches,landAt,landmarks,metre,pierAt,piers,position,reserved,runways,sandStart,shallowsEnd,tide} from '../gotham-geography.js'
+import {beaches,courtRadius,landAt,landmarks,metre,pierAt,piers,position,reserved,runways,sandStart,shallowsEnd,tide} from '../gotham-geography.js'
 import {distance,offset} from '../gotham-network.js'
 import {parcels} from '../gotham-lots.js'
 import {planTrip} from '../city-guide.js'
@@ -429,5 +429,22 @@ test('the overview fits its labels and reveals routable exit numbers at street s
     const missed=trip.route(driver(fork.s+heading*80))
     assert.notEqual(missed.cue.action,'Exit '+r.number)
     assert.ok(distance(missed.points.at(-1),p)<1,r.name)
+  }
+})
+
+test('both corner returns and the full width of each landmark walk stop before traffic lanes',()=>{
+  for(const site of landmarks){
+    const {x,z,rx,rz,depth,approach}=site
+    const steps=Math.ceil(approach+1.5)
+    for(let i=0;i<=steps;i++){
+      const v=(approach+1.5)*i/steps,w=courtRadius(site,v)
+      const half=Math.ceil(w)
+      for(let j=-half;j<=half;j++){
+        const u=w*j/half,a=x+rx*u-rz*(v+depth/2),c=z+rz*u+rx*(v+depth/2)
+        const surface=county.locate(a,c,0)
+        assert.ok(!surface.water&&(surface.surface!=='asphalt'||surface.baseY>1),
+          site.name+' over '+surface.name+' at '+[u,v])
+      }
+    }
   }
 })
