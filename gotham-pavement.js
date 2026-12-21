@@ -26,38 +26,55 @@ export function countySigns(b,layout,max){
   const w=max?512:320,h=w/4,cols=6
   const canvas=document.createElement('canvas')
   const cards=[]
-  function sign(p,yaw,width,name,line,exit){
-    cards.push({p,yaw,width,name,line,exit})
+  function sign(p,yaw,road,name,line,exit){
+    const {width}=road
+    // Prefer the near shoulder. If it doubles as an acceleration lane,
+    // use the raised median or reach across from the opposite verge.
+    const posts=[width+.49]
+    if(road.kind==='highway'&&p.y>3.8&&p.s>54&&p.s<road.length-54)posts.push(0)
+    posts.push(-width-.49)
+    // A ramp board can be moved a little beyond the junction. Keep
+    // distance signs on the main road at their measured stations.
+    const shift=road.kind==='ramp'?Math.min(72,road.length-p.s-6):0
+    for(let d=0;d<=shift;d+=4){
+      const point=d?road.sample(p.s+d):p
+      for(const foot of posts){
+        const q=offset(point,foot*yaw)
+        if(!vacant(layout.network,q.x,q.z,.7,q.y,q.y+7.2,road))continue
+        cards.push({p:point,yaw,width,name,line,exit,foot})
+        return
+      }
+    }
   }
   for(const road of layout.network.ramps){
     if(road.number){
       const {p,heading,road:main}=road.from
       const near=main.sample(clamp(p.s-185*heading,40,main.length-40))
-      sign(near,heading,main.width,road.name,'EXIT  '+road.number+'   ·   185 m',true)
+      sign(near,heading,main,road.name,'EXIT  '+road.number+'   ·   185 m',true)
     }else{
       const p=road.sample(34)
-      sign(p,1,road.width,road.name,'EXPRESSWAY',false)
+      sign(p,1,road,road.name,'EXPRESSWAY',false)
     }
   }
   for(const road of layout.network.streets)if(road.beach){
-    if(road.length>64)sign(road.sample(19),1,road.width,road.name,'BEACH ACCESS   ·   SLOW',false)
-    sign(road.sample(road.length-Math.min(12,road.length*.15)),1,road.width,
+    if(road.length>64)sign(road.sample(19),1,road,road.name,'BEACH ACCESS   ·   SLOW',false)
+    sign(road.sample(road.length-Math.min(12,road.length*.15)),1,road,
       road.length>64?'Deep water ahead':road.name,'SAND   /   SHALLOWS',false)
   }
   for(const {road,p,sign:dir} of layout.pavement.barricades){
-    sign(road.sample(p.s-dir*90),dir,road.width,'Road closed','TURN AROUND   ·   90 m',false)
+    sign(road.sample(p.s-dir*90),dir,road,'Road closed','TURN AROUND   ·   90 m',false)
   }
   for(const road of layout.network.highways)for(const [start,end] of road.bridges){
     if(end-start<850)continue
     const bridge=road.key==='merchant'?'Merchants Bridge':road.key==='brown'?'Brown Bridge':
       road.key==='trigate'&&start>road.length/2?'Robert Kane Bridge':'Trigate Bridge'
-    for(const dir of sides)sign(road.sample(dir>0?start:end),dir,road.width,bridge,'GOTHAM RIVER',false)
+    for(const dir of sides)sign(road.sample(dir>0?start:end),dir,road,bridge,'GOTHAM RIVER',false)
   }
   const rows=Math.ceil(cards.length/cols)
   canvas.width=w*cols;canvas.height=h*rows
   const c=canvas.getContext('2d')
   b.boards=new Batch('Gotham · overhead signs',texture(c,4))
-  for(const [i,{p,yaw,width,name,line,exit}] of cards.entries()){
+  for(const [i,{p,yaw,width,name,line,exit,foot}] of cards.entries()){
     const x=i%cols,y=Math.floor(i/cols),closed=name==='Road closed',danger=name==='Deep water ahead'
     c.save()
     c.translate(x*w,y*h)
@@ -73,9 +90,9 @@ export function countySigns(b,layout,max){
     c.restore()
     const frame=b.frame(p.x,p.z,p.nx*yaw,p.nz*yaw)
     const wide=width>9,size=wide?9.7:6.4,mid=wide?7.24:0
-    const foot=width+.49
+    const tip=mid+(foot>mid?-1:1)*size/2
     frame.box(foot,p.y+3.53,0,.36,7.07,.37,steel,b.metal)
-    frame.box((foot+mid-size/2)*.5,p.y+6.88,0,foot-mid+size/2,.39,.42,steel,b.metal)
+    frame.box((foot+tip)*.5,p.y+6.88,0,Math.abs(foot-tip),.39,.42,steel,b.metal)
     frame.box(mid,p.y+6.86,-.28,size+.12,size*.25+.12,.24,dark,b.metal)
     frame.wall(b.boards,mid,p.y+6.86,-.41,size,size*.25,
       [(x+.004)/cols,1-(y+.987)/rows,(x+.996)/cols,1-(y+.013)/rows],0xffffff,1.28)

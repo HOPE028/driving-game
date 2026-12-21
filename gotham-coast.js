@@ -2,6 +2,7 @@ import * as T from 'three'
 import {shores,parks,lakes,beaches,contains,shallowsEnd,tide,position} from './gotham-geography.js'
 import {pylon} from './gotham-pylons.js'
 import {offset} from './gotham-network.js'
+import {vacant} from './gotham-pavement.js'
 
 function slab(batch,points,holes,y,color){
   const contour=ring=>ring.map(p=>new T.Vector2(p.x,p.z))
@@ -98,18 +99,36 @@ export function bridgeTowers(b,layout){
         f.box(0,base+height*h-1.19,0,30,.18,3.17,0xffcd76,b.lights)
       }
     }
-    for(const [a,c] of [[start,left],[left,right],[right,end]]){
+    // Bring both anchorages in past any merging road. The outer
+    // cables need clearance themselves until their rise carries them
+    // over traffic. Moving just the vertical hangers leaves a low wire.
+    function anchor(edge,tower){
+      const dir=Math.sign(tower-edge)
+      let at=edge
+      const low=Math.sqrt(7/height)
+      for(let s=edge;Math.abs(s-at)<low*Math.abs(tower-at)&&dir*(tower-s)>32;s+=4*dir){
+        const p=road.sample(s)
+        for(const side of [-1,1]){
+          const q=offset(p,side*16.45)
+          if(!vacant(layout.network,q.x,q.z,1,p.y,p.y+8,road))at=s+8*dir
+        }
+      }
+      return at
+    }
+    const first=anchor(start,left),lastAnchor=anchor(end,right)
+    for(const [a,c] of [[first,left],[left,right],[right,lastAnchor]]){
       const count=Math.ceil((c-a)/17)
       for(const side of [-1,1]){
         let last
         for(let i=0;i<=count;i++){
           const t=i/count,p=road.sample(a+t*(c-a))
           const q=offset(p,side*16.45)
-          const rise=a===start?t*t:c===end?(1-t)**2:1-3.52*t*(1-t)
+          const rise=a===first?t*t:c===lastAnchor?(1-t)**2:1-3.52*t*(1-t)
           const top=p.y+height*rise+1.2
           const high=[q.x,top,q.z],low=[q.x,top-.49,q.z]
           if(last)b.metal.quad(last.high,high,low,last.low,0x8b9eaf)
           last={high,low}
+          if(!vacant(layout.network,q.x,q.z,.7,p.y,top+.4,road))continue
           const f=b.frame(q.x,q.z,p.nx,p.nz)
           f.box(0,(top+p.y)/2,0,.14,top-p.y,.14,iron,b.metal)
           f.box(0,top+.12,0,.42,.37,.42,white,b.lights)

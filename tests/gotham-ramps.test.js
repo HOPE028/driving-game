@@ -4,6 +4,7 @@ import {registerHooks} from 'node:module'
 import {Batch} from '../scenery.js'
 import {CityProps} from '../city-props.js'
 import {gotham} from '../gotham-layout.js'
+import {county} from '../gotham-county.js'
 import {CARS} from '../cars.js'
 import {buildStreets} from '../gotham-streets.js'
 import {elevatedLine} from '../gotham-rail.js'
@@ -16,6 +17,8 @@ const hook=registerHooks({resolve(id,ctx,next){
 const {streets}=await import('../city-scenery.js')
 const {buildExpressways,roadClearance}=await import('../gotham-bay-art.js')
 const {riverDistricts}=await import('../gotham-river-art.js')
+const {bridgeTowers}=await import('../gotham-coast.js')
+const {countySigns}=await import('../gotham-pavement.js')
 hook.deregister()
 
 // Use the actual meshes and collision world. Only the text printed on
@@ -44,13 +47,14 @@ function scenery(max){
 // Check the space between both lane stripes, up to bridge clearance.
 // Test faces, since an 85 m tower can cross a ramp without any of its
 // vertices (or its collision box) being at the height of a vehicle.
-function checkRampLanes(b){
+function checkRampLanes(roads,halfWidth,batches){
   const grid=new Map()
-  for(const {line,name} of gotham.bay.ramps){
+  for(const {line,name} of roads){
     for(let i=1;i<line.length;i++){
       const a=line[i-1],c=line[i],length=c.s-a.s
       const seg={a,name,length,dx:(c.x-a.x)/length,dz:(c.z-a.z)/length,grade:(c.y-a.y)/length}
-      // Each road segment is at most six metres long.
+      // Both maps sample ramps at intervals of at most twelve metres.
+      assert.ok(length>0&&Math.hypot(length,halfWidth)<16)
       const key=Math.floor(a.x/16)+4096*Math.floor(a.z/16)
       for(let v=-1;v<=1;v++)for(let u=-1;u<=1;u++){
         const id=key+u+4096*v
@@ -59,9 +63,9 @@ function checkRampLanes(b){
       }
     }
   }
-  const box=new Box3(new Vector3(0,.22,-3.2),new Vector3(0,4.5,3.2))
+  const box=new Box3(new Vector3(0,.22,-halfWidth),new Vector3(0,4.5,halfWidth))
   const tri=new Triangle(),p=Array.from({length:4},()=>new Vector3())
-  for(const {pos:f,name} of [b.metal,b.foundation,b.hardware,b.directions]){
+  for(const {pos:f,name} of batches){
     for(let i=0;i<f.length;i+=12){
       const lo=Math.min(f[i+1],f[i+4],f[i+7],f[i+10]),hi=Math.max(f[i+1],f[i+4],f[i+7],f[i+10])
       const l=Math.floor(Math.min(f[i],f[i+3],f[i+6],f[i+9])/16)
@@ -73,7 +77,8 @@ function checkRampLanes(b){
         if(!list)continue
         for(const seg of list){
           const {a,length,dx,dz,grade}=seg
-          if(lo>a.y+6||hi<a.y-1)continue
+          const endY=a.y+length*grade
+          if(lo>Math.max(a.y,endY)+box.max.y||hi<Math.min(a.y,endY)+box.min.y)continue
           box.max.x=length
           for(let j=0;j<4;j++){
             const k=i+j*3,u=f[k]-a.x,v=f[k+2]-a.z
@@ -94,7 +99,7 @@ const spec=CARS.find(c=>c.id==='raptor')
 
 for(const max of [false,true])test('Gotham turns and slip roads stay clear at '+(max?'Max':'Performance'),()=>{
   const b=scenery(max)
-  checkRampLanes(b)
+  checkRampLanes(gotham.bay.ramps,3.2,[b.metal,b.foundation,b.hardware,b.directions])
   const {solids}=b
   assert.equal(ramps.filter(r=>!r.access.exit).length,7)
   assert.equal(ramps.filter(r=>r.access.exit).length,7)
@@ -141,4 +146,17 @@ for(const max of [false,true])test('Gotham turns and slip roads stay clear at '+
   solids.query(1442,crossing.a.z-12,1458,crossing.a.z+12,box=>{
     assert.fail('Adams Avenue blocked by '+box.kind+' at '+[box.x,box.z])
   })
+})
+
+test('County bridge cables and sign supports clear every ramp without losing a direction board',()=>{
+  const b={metal:new Batch('steel'),lights:new Batch('lights')}
+  b.frame=streets(b)
+  countySigns(b,county,true)
+  bridgeTowers(b,county)
+  const {ramps,streets:roads,highways}=county.network
+  const beaches=roads.filter(r=>r.beach).reduce((n,r)=>n+(r.length>64?2:1),0)
+  const crossings=highways.flatMap(r=>r.bridges).filter(([a,c])=>c-a>=850)
+  const expected=ramps.length+beaches+county.pavement.barricades.length+crossings.length*2
+  assert.equal(b.boards.pos.length/12,expected)
+  checkRampLanes(ramps,4.15,[b.metal,b.lights,b.boards])
 })
