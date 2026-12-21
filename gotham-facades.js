@@ -1,0 +1,114 @@
+// Co-ordinates of the clear openings, from the bottom-left of each bay.
+// Share measurements between the geometry and the view into the room.
+export const openings=[
+  [.34,.14,.67,.66],[.314,.235,.694,.754],[.23,.281,.788,.9],[.086,.15,.917,.66],
+  [.17,.147,.827,.792],[.093,.256,.902,.75],[.205,.088,.807,.69],[.28,.138,.735,.78],
+  [.29,.15,.69,.7],[.239,.207,.615,.75],[.4,.121,.614,.46],[.34,.239,.814,.782],
+  [.2,.107,.795,.88],[.2,.107,.795,.88],[.33,.304,.692,.81],[.27,.302,.751,.711]
+]
+const surfaces={
+  row:[1,9,7,14],brick:[1,9,15,7],terrace:[10,2,6,8],stone:[0,8,11,6],
+  deco:[12,0,11,4],glass:[3,4,5,12],trade:[15,7,14,0],iron:[13,1,6,9],
+  works:[13,5,12,3],country:[2,11,0,14]
+}
+export const finishFor=lot=>surfaces[lot.style][lot.variant]
+export const floorHeight=lot=>lot.docks?4.8:3.36
+export const sideBays=(lot,width)=>Math.max(2,Math.round(width/(lot.docks?4.8:3.28)))
+
+// Use the next 128 UV units of the ordinary city material. The integer
+// eighths select a room without shifting a window across a building edge.
+// Phase also seeds the tenant, so it stays the same at every LOD.
+export function wallMap(id,across,up,seed){
+  const u=128+32*(id%4)+.125*(1+(seed&127))
+  const v=32*(3-(id>>2))+.125*(1+((seed>>>11)&127))
+  return [u,v,u+across*.125,v+up*.125]
+}
+
+export function addBays(shader,skin){
+  shader.uniforms.baySheet={value:skin}
+  shader.uniforms.openings={value:new Float32Array(openings.flat())}
+  shader.fragmentShader=`
+    uniform sampler2D baySheet;
+    uniform vec4 openings[16];
+
+    // Intersect the eye ray with the first wall, floor or ceiling.
+    // Keep the entire interior inside the aperture, including on corners.
+    vec3 roomLight(vec2 p,vec2 ray,float key,vec3 light,float closeUp){
+      vec2 t=mix(p,1.-p,step(vec2(0.),ray))/max(abs(ray),vec2(.001));
+      float depth=min(1.,min(t.x,t.y));
+      vec2 hit=p+depth*ray;
+      float side=step(t.x,min(1.,t.y));
+      float ceil=step(t.y,min(t.x,1.))*step(0.,ray.y);
+      float view=mix(hit.x,depth,side);
+      float ledge=smoothstep(.008,.16,depth);
+      float wash=mix(.47,.97,hit.y)*mix(1.,.69,side);
+      vec3 paint=light*(wash+.16*ceil);
+      float fixture=ceil*(1.-smoothstep(.17,.22,abs(hit.x-.5)))*
+        (1.-smoothstep(.031,.068,abs(depth-(.25+key*.29))));
+      float blind=mix(.34,1.77,fract(key*61.));
+      float screen=smoothstep(blind-.009,blind+.009,p.y);
+      float folds=.82+.18*cos(p.x*73.);
+      float cloth=1.-smoothstep(.08,.125,abs(p.x-.5)-.19-.15*fract(key*11.));
+      float linen=step(.57,fract(key*19.));
+      float shade=mix(.72,cloth+(1.-cloth)*folds*.41,linen);
+      shade*=mix(1.,.27+.06*cos(p.y*95.),screen);
+      // Door, shelves, cabinet, and lamp. Mirror some rooms on each floor.
+      float x=mix(view,1.-view,step(.5,fract(key*89.)));
+      float door=step(.69,x)*step(x,.92)*step(hit.y,.8);
+      float desk=step(.12,x)*step(x,.62)*step(hit.y,.27);
+      float shelf=step(.017,x)*step(x,.23)*step(hit.y,.66)*step(.71,fract(hit.y*6.5));
+      vec2 bulb=(vec2(x,hit.y)-vec2(.39,.47))*vec2(1.,1.53);
+      float lamp=step(.36,key)*(1.-smoothstep(.018,.118,length(bulb)));
+      paint*=1.-.64*max(max(desk,shelf),door*.64);
+      paint+=light*(fixture*1.93+lamp*1.18);
+      return mix(light*.79,paint*mix(.68,1.,ledge)*shade,closeUp);
+    }
+  `+shader.fragmentShader.replace('if(panelId<7.5&&range2<250000.){',`
+    vec2 coord=vMapUv*8.;
+    vec2 dx=dFdx(coord),dy=dFdy(coord);
+    if(vMapUv.x>=128.){
+      vec3 V=normalize(toEye),N=normalize(surfaceNormal);
+      vec2 bay=fract(coord);
+      vec2 tile=cell-vec2(4.,0.);
+      vec2 uv=(tile+.005+bay*.99)*.25;
+      vec4 sampleBay=textureGrad(baySheet,uv,dx*.2475,dy*.2475);
+      vec4 aperture=openings[clamp(int(panelId)-4,0,15)];
+      vec2 p=clamp((bay-aperture.xy)/(aperture.zw-aperture.xy),0.,1.);
+      float footprint=max(length(dx),length(dy));
+      float closeUp=(1.-smoothstep(.024,.13,footprint))*(1.-smoothstep(5625.,25600.,range2));
+      float visibility=1.-smoothstep(.17,.67,footprint);
+      float glass=smoothstep(.39,.97,sampleBay.a);
+      // A shaded north face and a shallower, weathered recess at the rim.
+      float keyLight=dot(N.xz,vec2(.78,.625));
+      float face=.106+.091*max(0.,keyLight);
+      vec3 tint=mix(vec3(.69,.82,1.),vec3(.98,.87,.79),.38+.31*keyLight);
+      vec3 wall=(sampleBay.rgb*face+.005)*tint*vColor.rgb;
+      float lip=smoothstep(.0,.09,min(bay.x,1.-bay.x));
+      wall*=mix(1.,.78+.22*lip,visibility);
+      vec3 interior=vec3(.037,.038,.041);
+      if(glass>.002&&visibility>0.){
+        vec3 hash=fract(floor(coord).xyx*vec3(.1031,.11369,.13787));
+        hash+=dot(hash,hash.zyx+19.19);
+        float key=fract((hash.x+hash.y)*hash.z);
+        float hue=fract(key*47.);
+        vec3 color=mix(vec3(1.,.53,.22),vec3(.48,.69,1.),smoothstep(.43,.73,hue));
+        vec3 light=vec3(.006,.011,.022)+color*mix(.024,.56,fract(key*23.))*smoothstep(.53,.58,key);
+        vec2 dir=-vec2(dot(V,vec3(N.z,0.,-N.x)),V.y)/max(.08,abs(dot(N,V)));
+        interior=light*.79;
+        if(closeUp>.001)interior=roomLight(p,dir*vec2(1.32,1.05),key,light,closeUp);
+        vec3 R=reflect(-V,N);
+        float angle=1.-min(1.,abs(dot(N,V)));
+        float fresnel=.22+angle*angle*angle*.78;
+        vec2 windows=vec2(dot(R.xz,vec2(31.,-49.)),R.y*28.);
+        float roof=.18+.43*fract(floor(windows.x*.127)*.618);
+        float lamps=step(.75,fract(floor(windows.x)*.376+floor(windows.y)*.567));
+        lamps*=smoothstep(.15,.3,fract(windows.y))*(1.-smoothstep(.58,.74,fract(windows.y)));
+        vec3 skyline=mix(vec3(.017,.046,.087)+lamps*vec3(.24,.17,.09)*closeUp,
+          vec3(.13,.22,.38),smoothstep(roof-.04,roof+.04,R.y));
+        interior+=skyline*fresnel+sampleBay.rgb*.026;
+        interior=mix(vec3(.037,.038,.041),interior,visibility);
+      }
+      // Coverage is a data channel. Never apply it to the wall's opacity.
+      diffuseColor=vec4(mix(wall,interior,glass),1.);
+    }else if(panelId<7.5&&range2<250000.){`)
+}

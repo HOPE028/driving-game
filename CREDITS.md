@@ -24,6 +24,18 @@ Traffic in Hikari City and Gotham City reuses the existing exterior copies of th
 
 [Wheel Of Brisbane Ferris Wheel (Low-Poly)](https://sketchfab.com/3d-models/wheel-of-brisbane-ferris-wheel-low-poly-free-6e6178b07a594385a60452f7c1319493) by [Jotrain Models](https://sketchfab.com/Jotrain). The supplied model lists [Sketchfab Standard](https://sketchfab.com/licenses). The Amusement Mile wheel adapts the measured ring spacing, 42 gondolas and rotation period to a new steel frame, pier and illuminated cabins. Its geometry and motion are built in the game. The original asset and marks are not distributed.
 
+[ny building](https://sketchfab.com/3d-models/ny-building-05986893352c424083a71c335c1e6c9c) by [John_Constantine](https://sketchfab.com/John_Constantine). The supplied model lists [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The window sashes were cropped and fitted into new brick bays.
+
+[ny building (fixed)](https://sketchfab.com/3d-models/ny-building-fixed-390b99171f3c4840bf44b18a3c66b312) by [John_Constantine](https://sketchfab.com/John_Constantine). The supplied model lists [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Weathered wall courses were tiled, tinted and combined with window masks.
+
+[FACHADA CRtr New York](https://sketchfab.com/3d-models/fachada-crtr-new-york-9740442ea41541d29d79ebe3274ce093) by [Roberto Domínguez](https://sketchfab.com/vmmaniac). The supplied model lists [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Limestone window surrounds and ironwork were projected, relit and cropped into repeating bays.
+
+[FACHADA GOHYARD](https://sketchfab.com/3d-models/fachada-gohyard-8462145d68ed4ece8b83322cee450b68) by [Roberto Domínguez](https://sketchfab.com/vmmaniac). The supplied model lists [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Two window bays were projected with baked shadows, resized and masked for lighting.
+
+[House low-poly v1.02](https://sketchfab.com/3d-models/house-low-poly-v102-6df4d68b7fad47f98a52bf643489dc38) by [Dimon Wolf](https://sketchfab.com/dimonwolf). The supplied model lists [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Apartment windows and balconies were cropped and adapted for night lighting.
+
+[Super Low-poly Background Buildings](https://sketchfab.com/3d-models/super-low-poly-background-buildings-6525f2a9d4a84ab6817e78e50b7b21e5) by [Jungle Jim](https://sketchfab.com/jungle_jim). The supplied model lists [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Cladding and glazing swatches were cropped and given new light masks.
+
 Road names draw on the [Daily Planet Guide to Gotham City](https://www.scribd.com/document/556239002/Daily-Planet-Guide-to-Gotham-City) and [DC’s notes on the film’s street signs](https://www.dc.com/blog/2022/03/04/rounding-up-the-easter-eggs-in-matt-reeves-the-batman). The interchanges and routes are original to Velocity.
 
 ## Batmobile

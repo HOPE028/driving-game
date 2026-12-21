@@ -1,4 +1,5 @@
 import {awning,fascia,signTint,recess,interior} from './gotham-retail.js'
+import {addBays,wallMap,finishFor,sideBays,floorHeight} from './gotham-facades.js'
 import {panel,shop,blade} from './gotham-art.js'
 
 const iron=0x3a4355,mortar=0x827e77
@@ -7,13 +8,15 @@ const lamps=[0xffb65a,0xe97750,0x51e2bc,0xfc5fb1,0xffc66a,0x75eaff,0xffde9e,0x99
 
 // Atlas coordinates are in complete eight-storey sections. Vary the
 // starting floor and tint per address to break repeats along a boulevard.
-export function tier(b,f,y,width,depth,height,kind,seed,cap,tone=0xffffff,columns){
+export function tier(b,f,y,width,depth,height,kind,seed,cap,tone=0xffffff,columns,lot){
   const x=width/2,z=depth/2
   const a=f.at(-x,y,-z),c=f.at(x,y,-z),d=f.at(x,y,z),e=f.at(-x,y,z)
   const A=f.at(-x,y+height,-z),C=f.at(x,y+height,-z)
   const D=f.at(x,y+height,z),E=f.at(-x,y+height,z)
-  const front=panel(kind,columns?columns/(kind===6?4:8):width/25.6,height/26.88,(seed%4)/4+((seed>>>9)&15),(seed>>>4)%8/8+((seed>>>16)&7))
-  const side=panel(kind,depth/25.6,height/26.88,(seed>>>7)%8/8+((seed>>>5)&15),(seed>>>2)%8/8+((seed>>>10)&7))
+  const id=lot?finishFor(lot):null
+  const up=lot?Math.max(1,Math.round(height/floorHeight(lot))):0
+  const front=lot?wallMap(id,columns||sideBays(lot,width),up,seed):panel(kind,columns?columns/(kind===6?4:8):width/25.6,height/26.88,(seed%4)/4+((seed>>>9)&15),(seed>>>4)%8/8+((seed>>>16)&7))
+  const side=lot?wallMap(id,sideBays(lot,depth),up,seed^0x158cd):panel(kind,depth/25.6,height/26.88,(seed>>>7)%8/8+((seed>>>5)&15),(seed>>>2)%8/8+((seed>>>10)&7))
   const light=.88+((seed>>>6)%39)/100
   b.city.quad(a,c,C,A,tone,front,light)
   b.city.quad(c,d,D,C,0xced4e2,side,light)
@@ -27,12 +30,13 @@ export function tier(b,f,y,width,depth,height,kind,seed,cap,tone=0xffffff,column
 function mass(b,f,lot,close){
   const {kind,seed,tone,baseHeight:y,width:w,height:h,depth:d,columns,shape,roof}=lot
   const base=close&&!lot.inner?4.85:-.08
-  tier(b,f,base,w,d,y-base,kind,seed,close,tone,columns)
+  const skin=b.fabric?lot:null
+  tier(b,f,base,w,d,y-base,kind,seed,close,tone,columns,skin)
   if(y===h)return
   const a=[.63,.82,.74,.9,.68][shape],v=[.84,.78,.83,.61,.7][shape]
   const top=shape===0||shape===3?h:y+(h-y)*.59
-  tier(b,f,y,w*a,d*v,top-y,kind,seed+1,close,tone)
-  if(top<h)tier(b,f,top,w*a*.72,d*v*.79,h-top,kind,seed+2,close,tone)
+  tier(b,f,y,w*a,d*v,top-y,kind,seed+1,close,tone,null,skin)
+  if(top<h)tier(b,f,top,w*a*.72,d*v*.79,h-top,kind,seed+2,close,tone,null,skin)
   if(roof===1||roof===3){
     f.box(0,h+1.16,0,w*.31,2.32,d*.36,trim[kind],b.metal)
     const length=roof===1?10:23
@@ -59,10 +63,12 @@ export function skyline(b,lot){
   b.solid(x,z,w,d,h,Math.atan2(-rz,rx),lot.baseHeight)
   mass(b,f,lot,true)
   if(inner)return
+  const ground=(width,across,lightSeed)=>b.fabric
+    ?wallMap(finishFor(lot),across,1,lightSeed^0x39b5):panel(k,width/22,.18)
   for(const s of [-1,1]){
-    b.frame(x,z,s*rz,-s*rx).wall(b.city,0,2.38,-w/2,d,4.95,panel(k,d/22,.18),lot.tone)
+    b.frame(x,z,s*rz,-s*rx).wall(b.city,0,2.38,-w/2,d,4.95,ground(d,sideBays(lot,d),seed+s),lot.tone)
   }
-  b.frame(x,z,-rx,-rz).wall(b.city,0,2.38,edge,w,4.95,panel(k,w/21,.18),lot.tone,.83)
+  b.frame(x,z,-rx,-rz).wall(b.city,0,2.38,edge,w,4.95,ground(w,lot.columns,seed),lot.tone,.83)
   const n=bays(lot),bay=w/n
   if(brand!=null||use==='lobby'||use==='freight'||use==='yard'){
     const loading=use==='freight'||use==='yard'
@@ -80,7 +86,7 @@ export function skyline(b,lot){
     if(brand!=null)f.wall(b.fascia,0,4.13,edge-.04,Math.min(w-.3,10.8),1.26,fascia(brand),0xffffff,1.33)
     if(!loading)b.spill(f.at(0,3,edge-2.8),13,brand==null?lamps[seed%8]:signTint(brand),.59)
   }else{
-    f.wall(b.city,0,2.38,edge,w,4.95,panel(use==='arcade'?15:k,Math.max(1,Math.round(w/14)),use==='arcade'?1:.142),lot.tone)
+    f.wall(b.city,0,2.38,edge,w,4.95,use==='arcade'?panel(15,Math.max(1,Math.round(w/14))):ground(w,lot.columns,seed+4),lot.tone)
     b.spill(f.at(entranceOffset(lot),2.9,edge-1),7,0xffcc89,.37)
   }
   if(lot.billboard){
@@ -194,7 +200,8 @@ export function frontage(b,lot,max){
 
 // View-dependent glass and masonry reveals, in the same local bay
 // coordinates as the authored window frames. Signs and shops stay matte.
-export function windowGlass(material){
+export function windowGlass(material,skin){
+  if(skin)material.defines={...material.defines,COUNTY_BAYS:1}
   const base=material.onBeforeCompile
   material.onBeforeCompile=shader=>{
     base(shader)
@@ -266,5 +273,6 @@ export function windowGlass(material){
         diffuseColor.rgb+=inset*reflection*(.19+.68*pow(facing,3.))*detail;
       }
     `)
+    if(skin)addBays(shader,skin)
   }
 }

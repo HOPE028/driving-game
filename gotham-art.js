@@ -36,7 +36,8 @@ function atlasShader(shader){
   shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
     vec2 cell=floor(vMapUv/32.);
     vec2 texel=(cell+.003+fract(vMapUv)*.994)*.25;
-    diffuseColor*=textureGrad(map,texel,dFdx(vMapUv)*.2485,dFdy(vMapUv)*.2485);
+    vec2 du=dFdx(vMapUv)*.2485,dv=dFdy(vMapUv)*.2485;
+    if(vMapUv.x<128.)diffuseColor*=textureGrad(map,texel,du,dv);
   `)
 }
 

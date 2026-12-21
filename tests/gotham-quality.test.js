@@ -14,6 +14,7 @@ import {landmark} from '../gotham-landmarks.js'
 import {vacant} from '../gotham-network.js'
 import {businessAt,design} from '../gotham-design.js'
 import {skyline,frontage} from '../gotham-skyline.js'
+import {finishFor,wallMap,openings,floorHeight} from '../gotham-facades.js'
 import {doorstep} from '../gotham-fronts.js'
 import {recess,interior} from '../gotham-retail.js'
 
@@ -71,21 +72,36 @@ test('a retail block varies in both directions and has physical display depth at
 
 test('Plus adds local glass and relief with identical solid footprints in all architectural families',()=>{
   function batch(ultra){
-    const solids=[],b={max:true,ultra,solid(...args){solids.push(args)},spill(){}}
+    const solids=[],b={max:true,ultra,fabric:ultra,solid(...args){solids.push(args)},spill(){}}
     for(const key of ['walk','city','metal','props','lights','relief','posters','signs','fascia','contact'])b[key]=new Batch(key)
     if(ultra)b.panes=new Batch('panes')
     b.frame=streets(b)
     return {b,solids}
   }
-  const families=new Set()
+  const families=new Set(),surfaces=new Set()
   for(const zone of ['central','night','industrial','garden','village','coast'])for(let i=0;i<480;i++){
     const lot=design({x:0,z:0,rx:.8,rz:.6,depth:17,width:20,seed:(i*0x1f123bb5)>>>0,street:'Canal'},zone)
     if(families.has(lot.family))continue
     families.add(lot.family)
+    const id=finishFor(lot)
+    surfaces.add(id)
+    const levels=(lot.baseHeight-4.85)/floorHeight(lot)
+    assert.ok(Math.abs(levels-Math.round(levels))<1e-6)
     if(['store','cafe'].includes(lot.use))lot.brand=i%256
     const modes=[batch(false),batch(true)]
     for(const {b} of modes){
       skyline(b,lot)
+      if(b.fabric){
+        const uv=wallMap(id,lot.columns,Math.round(levels),lot.seed)
+        assert.deepEqual(b.city.coords.slice(0,4),uv)
+        const [u,v,U,V]=uv
+        assert.ok(u>=128&&Number.isInteger(u*8)&&Number.isInteger(v*8))
+        assert.equal(Math.floor(u/32),Math.floor(U/32))
+        assert.equal(Math.floor(v/32),Math.floor(V/32))
+        assert.equal(Math.floor(u/32)-4+(3-Math.floor(v/32))*4,id)
+        assert.equal((U-u)*8,lot.columns)
+        assert.equal((V-v)*8,Math.round(levels))
+      }
       frontage(b,lot,true)
       doorstep(b,lot)
       for(const group of Object.values(b))if(group instanceof Batch){
@@ -96,6 +112,11 @@ test('Plus adds local glass and relief with identical solid footprints in all ar
     if(lot.brand!=null)assert.ok(modes[1].b.panes.pos.length>0)
   }
   assert.equal(families.size,40)
+  assert.equal(surfaces.size,16)
+  for(const id of surfaces){
+    const [x,y,X,Y]=openings[id]
+    assert.ok(x>0&&y>0&&X>x&&X<1&&Y>y&&Y<1)
+  }
 })
 
 test('infill respects tile edges, buildings, road clearance, parks and reserved approaches',()=>{

@@ -29,10 +29,11 @@ import {countyStream} from './gotham-stream.js'
 
 export async function loadCounty(city,spawn,detailed=true){
   const {asphalt,aggregate,concrete,stucco,wood,leaves,cutout}=images
-  const [scans,photos]=detailed?await Promise.all([
-    loadImages(null,{asphalt,aggregate,concrete,stucco}),loadImages(null,{wood,leaves,cutout})
+  const [scans,photos,buildings]=detailed?await Promise.all([
+    loadImages(null,{asphalt,aggregate,concrete,stucco}),loadImages(null,{wood,leaves,cutout}),
+    loadImages(null,{bays:'bays.webp'},'county/').catch(()=>null)
   ]):[]
-  return (root,max,scene,ultra=false)=>countyWorld(root,max,scene,city,spawn,scans,photos,max&&ultra)
+  return (root,max,scene,ultra=false)=>countyWorld(root,max,scene,city,spawn,scans,photos,max&&ultra,buildings)
 }
 
 // One stable, local pool of light for roads, water, trees and paint.
@@ -130,14 +131,21 @@ function plantGardens(root,b,city,photos,map){
   return trees
 }
 
-function countyWorld(root,max,scene,city,spawn,scans,photos,ultra){
+function countyWorld(root,max,scene,city,spawn,scans,photos,ultra,buildings){
   const clock={value:0},fault=max?lamplight():null,lights=lightPlan(max,fault,clock)
   const facades=nightAtlas(max)
   // All shop fronts, podiums and tower walls face outward. Reject
   // their backs before the window and masonry fragment work.
   facades.mat.side=T.FrontSide
-  windowGlass(facades.mat)
+  const skin=max&&buildings?.bays?new T.Texture(buildings.bays):null
+  if(skin){
+    skin.colorSpace=T.SRGBColorSpace
+    skin.anisotropy=8
+    skin.needsUpdate=true
+  }
+  windowGlass(facades.mat,skin)
   const b={
+    fabric:!!skin,
     max,ultra,spray:fountainSpray(clock),panes:ultra?shopGlass():null,contact:max?contactShade():null,
     beacon:max?lighthouseBeam(clock):null,
     city:facades,fascia:marquees(max),posters:posterSheet(max),signs:screenAtlas(max,clock),wheel:observationWheel(clock),
@@ -257,6 +265,7 @@ function countyWorld(root,max,scene,city,spawn,scans,photos,ultra){
       trees.dispose?.()
       weather.dispose()
       lighting.dispose()
+      skin?.dispose()
       lights.map.dispose()
     }}
 }

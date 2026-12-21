@@ -106,7 +106,7 @@ export function design(lot,district){
   lot.neon=neon
   lot.billboard=billboard
   lot.docks=type===8
-  lot.baseHeight=crown?height*[.84,.75,.64,.79,.7][shape]:height
+  lot.baseHeight=crown?4.85+Math.round(floors*[.84,.75,.64,.79,.7][shape])*3.36:height
   return lot
 }
 
