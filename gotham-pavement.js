@@ -1,5 +1,6 @@
 export {countySigns,countySignPlan} from './gotham-gantries.js'
 export {vacant} from './gotham-network.js'
+import {agingLamp} from './gotham-lamplight.js'
 import {highwayLamp,signalMast} from './gotham-lamps.js'
 import {offset,vacant} from './gotham-network.js'
 import {landAt} from './gotham-geography.js'
@@ -265,9 +266,10 @@ export function paving(b,layout,seg,near){
       const color=deck?0xffca83:road.service?0x93badd:kind==='street'?0xffbe81:0xbce4ff
       const f=b.frame(pole.x,pole.z,p.nx,p.nz)
       const h=deck?12.1:9.74,len=deck?5.65:3.4
+      const seed=water||!b.max?0:agingLamp(road,s,p)
       for(const dir of deck?sides:[-side]){
         const pos=f.at(dir*len,p.y+h-.23,0)
-        b.spill(pos,deck?25:road.service?14:20,color,deck?.91:road.service?.58:.9)
+        b.spill(pos,deck?25:road.service?14:20,color,deck?.91:road.service?.58:.9,seed)
         b.halo(pos,deck?7.8:5.67,color,1.36)
       }
       b.poles.push({p,pole,side,color})

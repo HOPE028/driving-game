@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {lampShader} from './gotham-lamplight.js'
 import {Batch} from './scenery.js'
 import {mapLighting} from './night-lighting.js'
 import {cityCamera} from './monaco-post.js'
@@ -9,15 +10,16 @@ import {inEastTunnel} from './gotham-expressway.js'
 
 // Camera-facing halos share their fixture's position buffer and blackout.
 // Expand in view space so the same batch works in all rear-view cameras.
-export function halos(b){
+export function halos(b,fault){
   b.bloom=new Batch('Gotham · lamp halos',null,{
     transparent:true,blending:T.AdditiveBlending,depthWrite:false,fog:false,
     onBeforeCompile(shader){
-      shader.vertexShader='varying vec2 corner;varying float haze;varying vec3 haloTint;\n'+shader.vertexShader
+      shader.vertexShader=lampShader(shader,fault)+'varying vec2 corner;varying float haze;varying vec3 haloTint;\n'+shader.vertexShader
         .replace('#include <project_vertex>',`
           vec4 mvPosition=modelViewMatrix*vec4(transformed,1.);
           corner=sign(uv);haloTint=color.rgb;
           haze=smoothstep(0.,1.5,-mvPosition.z)*(1.-smoothstep(62.,340.,-mvPosition.z));
+          ${fault?'if(abs(position.y-9.51)<.2)haze*=voltage(position.xz,true);':''}
           mvPosition.xy+=uv;
           gl_Position=projectionMatrix*mvPosition;
         `)
@@ -188,7 +190,8 @@ export function illumination(meshes,map,scans,ultra=false){
       shader.uniforms.lightArea={value:area(map)}
       shader.vertexShader=pos+shader.vertexShader.replace('#include <begin_vertex>',
         '#include <begin_vertex>\nstreet=position;localSurface=cameraPosition-position;')
-      shader.fragmentShader=pos+`
+      const fault=floor&&map.userData.fault
+      shader.fragmentShader=pos+lampShader(shader,fault)+`
         uniform sampler2D lightPlan;
         uniform vec4 lightArea;
         uniform sampler2D asphaltMap,aggregateMap,concreteMap,stuccoMap;
@@ -198,6 +201,7 @@ export function illumination(meshes,map,scans,ultra=false){
         }
       `+shader.fragmentShader.replace('#include <opaque_fragment>',`
         vec3 lit=cityLight(street.xz);
+        ${fault?'if(street.y<.5)lit*=voltage(street.xz,false);':''}
         ${floor?`
           outgoingLight*=vec3(.092,.121,.185)+lit*vec3(.83,.77,.73);
           ${scans&&key==='road'?tar:''}

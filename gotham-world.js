@@ -8,6 +8,7 @@ import {streets} from './city-scenery.js'
 import {signals} from './city-roads.js'
 import {images,loadImages} from './monaco-textures.js'
 import {nightAtlas,screenAtlas} from './gotham-art.js'
+import {lamplight,lampShader} from './gotham-lamplight.js'
 import {halos,illumination,nightPaint} from './gotham-light.js'
 import {contactShade,shopGlass} from './gotham-finish.js'
 import {streetTrees,courtyardPlants,treeTrunk} from './gotham-avenues.js'
@@ -35,11 +36,12 @@ export async function loadCounty(city,spawn,detailed=true){
 
 // One stable, local pool of light for roads, water, trees and paint.
 // Reuse tiny radial sprites and snap to 128 m so parked lamps never swim.
-function lightPlan(max){
+function lightPlan(max,fault,clock){
   const canvas=document.createElement('canvas')
   const n=canvas.width=canvas.height=max?1024:512
   const context=canvas.getContext('2d',{alpha:false})
   const map=new T.CanvasTexture(canvas)
+  map.userData.fault=fault
   map.colorSpace=T.NoColorSpace
   map.generateMipmaps=false
   map.minFilter=T.LinearFilter
@@ -64,6 +66,7 @@ function lightPlan(max){
   }
   let lastX,lastZ,delay=0
   return {map,dirty(){delay||=6},update(x,z,tiles){
+    fault?.update(x,z,tiles,clock.value)
     const u=Math.round(x/128)*128,v=Math.round(z/128)*128
     if(u===lastX&&v===lastZ&&(!delay||--delay>0))return
     delay=0
@@ -127,7 +130,7 @@ function plantGardens(root,b,city,photos,map){
 }
 
 function countyWorld(root,max,scene,city,spawn,scans,photos,ultra){
-  const clock={value:0},lights=lightPlan(max)
+  const clock={value:0},fault=max?lamplight():null,lights=lightPlan(max,fault,clock)
   const facades=nightAtlas(max)
   // All shop fronts, podiums and tower walls face outward. Reject
   // their backs before the window and masonry fragment work.
@@ -167,7 +170,13 @@ function countyWorld(root,max,scene,city,spawn,scans,photos,ultra){
   }
   if(max)b.ashlar=new Batch('Gotham · carved masonry',b.posters.mat.map)
   b.frame=streets(b)
-  halos(b)
+  if(fault)b.lights.mat.onBeforeCompile=shader=>{
+    shader.vertexShader=lampShader(shader,fault)+shader.vertexShader.replace('#include <color_vertex>',`
+      #include <color_vertex>
+      if(abs(position.y-9.6)<.15)vColor.rgb*=voltage(position.xz,true);
+    `)
+  }
+  halos(b,fault)
   // Only allocate lamp texels for controlled intersections. Preserve
   // signalOffset so the renderer and drivers use the same green phase.
   const nodes=city.junctions.nodes.filter(n=>n.signalised)

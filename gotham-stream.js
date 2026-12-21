@@ -79,7 +79,7 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
     features.get(id).push(site)
   }
   const pools=[]
-  b.spill=([x,,z],r,rgb,gain)=>pools.push({x,z,r,rgb,gain})
+  b.spill=([x,,z],r,rgb,gain,seed)=>pools.push({x,z,r,rgb,gain,seed})
   let hereX=Infinity,hereZ=Infinity,shore=0,bankDistance=0
   function pack(tile,detail,target=detail?tile.trim:tile.meshes){
     for(const [key,batch] of batches){
@@ -170,6 +170,7 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
     }
     if(b.road.pos.length||b.walk.pos.length)tile.ground=createShadowGround({road:b.road,grass:b.walk})
     tile.pools=pools.splice(0)
+    for(const pool of tile.pools)if(typeof pool.seed==='number'&&pool.seed)(tile.aging??=[]).push(pool)
     if(distance<645&&tile.pools.length)lights.dirty()
     pack(tile,false)
     tiles.set(id,tile)
