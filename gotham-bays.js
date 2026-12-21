@@ -1,3 +1,4 @@
+import {floorHeight} from './gotham-facades.js'
 import {awning,interior,recess,signTint} from './gotham-retail.js'
 import {panel} from './gotham-art.js'
 import {poster} from './gotham-posters.js'
@@ -78,11 +79,11 @@ function bronzeTone(i){return i%2?0x986543:0x75473a}
 // single faces for thin rails, box geometry for slabs and end caps.
 export function balconies(b,lot,f){
   const {width:w,depth:d,style,variant,seed,baseHeight,columns}=lot
-  const edge=-d/2,pitch=3.36
+  const edge=-d/2,pitch=floorHeight(lot)
   const box=(x,y,z,W,h,D,color)=>f.box(x,y,edge+z,W,h,D,color,b.relief)
   const face=(x,y,z,W,h,color,mat=b.relief)=>f.wall(mat,x,y,edge+z,W,h,undefined,color)
   const at=(x,y,z)=>f.at(x,y,edge+z)
-  const n=Math.min(5,Math.floor((baseHeight-4.85)/pitch))
+  const n=Math.min(5,Math.round((baseHeight-4.85)/pitch))
   const ledge=(u,y,width,z)=>{
     box(u,y,z/2,width,.16,-z,alloy)
     for(const h of [.46,1.07])face(u,y+h,z,width,.063,iron)
@@ -148,7 +149,7 @@ export function balconies(b,lot,f){
     for(let j=0;j<n;j++){
       const sign=j%2?1:-1
       for(let k=0;k<12;k++){
-        const a=x+(k-6)*.3*sign,h=5.12+j*pitch+k*.28
+        const a=x+(k-6)*.3*sign,h=5.12+j*pitch+k*pitch/12
         f.strip(b.relief,a,edge-.86,.34,.74,h,alloy)
         face(a,h-.033,-1.25,.34,.064,iron)
       }

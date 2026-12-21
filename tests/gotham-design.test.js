@@ -15,7 +15,8 @@ test('street and interior lots retain unique addresses, distinct elevations and 
     const x=Math.floor(p.x/240),z=Math.floor(p.z/240)
     for(let i=x-1;i<=x+1;i++)for(let j=z-1;j<=z+1;j++)tiles.set(key(i,j),[240*i+120,240*j+120])
   }
-  let width=0,low=0,total=0,inner=0
+  let width=0,low=0,total=0,inner=0,adapted=0
+  const profiles=new Set()
   for(const [x,z] of tiles.values())for(const lot of parcels(net,x,z,240)){
     const id=lot.address
     assert.ok(!ids.has(id),id)
@@ -29,6 +30,10 @@ test('street and interior lots retain unique addresses, distinct elevations and 
     }
     if(!near.has(key(i,j)))near.set(key(i,j),[])
     near.get(key(i,j)).push(lot)
+    if(lot.profile){
+      profiles.add(lot.profile)
+      adapted++
+    }
     total++
     if(lot.inner)inner++
     else{
@@ -40,8 +45,10 @@ test('street and interior lots retain unique addresses, distinct elevations and 
       if(lot.width>35)width++
     }
   }
-  console.log({total,inner,wide:width,narrow:low,families:types.size,elevations:shapes.size,shops:shops.size})
+  console.log({total,inner,adapted,profiles:profiles.size,wide:width,narrow:low,families:types.size,elevations:shapes.size,shops:shops.size})
   assert.equal(types.size,families.length)
+  assert.equal(profiles.size,84) // 81 NYC plans, the office and two drum towers
+  assert.ok(adapted>total*.3)
   assert.ok(zones.size>=10&&types.size>=40&&shapes.size>=1000)
   assert.ok(shops.size>=150&&!shops.has(undefined))
   assert.ok(low>900&&width>500&&total>25000)

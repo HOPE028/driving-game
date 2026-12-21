@@ -34,7 +34,11 @@ Traffic in Hikari City and Gotham City reuses the existing exterior copies of th
 
 [House low-poly v1.02](https://sketchfab.com/3d-models/house-low-poly-v102-6df4d68b7fad47f98a52bf643489dc38) by [Dimon Wolf](https://sketchfab.com/dimonwolf). The supplied model lists [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Apartment windows and balconies were cropped and adapted for night lighting.
 
-[Super Low-poly Background Buildings](https://sketchfab.com/3d-models/super-low-poly-background-buildings-6525f2a9d4a84ab6817e78e50b7b21e5) by [Jungle Jim](https://sketchfab.com/jungle_jim). The supplied model lists [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Cladding and glazing swatches were cropped and given new light masks.
+[Super Low-poly Background Buildings](https://sketchfab.com/3d-models/super-low-poly-background-buildings-6525f2a9d4a84ab6817e78e50b7b21e5) by [Jungle Jim](https://sketchfab.com/jungle_jim). The supplied model lists [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Cladding and glazing swatches were cropped and given new light masks. The two round towers were adapted as courtyard buildings.
+
+[Generated NYC City](https://sketchfab.com/3d-models/generated-nyc-city-dc7912e8004e4acd9c7b9bdb106660e9) by [abhayexe](https://sketchfab.com/abhayexe). The supplied model lists [Sketchfab Standard](https://sketchfab.com/licenses). Gotham adapts the dimensions, floor counts, spacing and setbacks of 81 blocks to local parcels.
+
+[Building](https://sketchfab.com/3d-models/building-71d0bf5dfd134c53a0d436bff0cb29b2) by [abhayexe](https://sketchfab.com/abhayexe). The supplied model lists [Sketchfab Standard](https://sketchfab.com/licenses). The five-by-three office grid, roof cap and rooftop plant were rebuilt at city scale.
 
 Road names draw on the [Daily Planet Guide to Gotham City](https://www.scribd.com/document/556239002/Daily-Planet-Guide-to-Gotham-City) and [DC’s notes on the film’s street signs](https://www.dc.com/blog/2022/03/04/rounding-up-the-easter-eggs-in-matt-reeves-the-batman). The interchanges and routes are original to Velocity.
 

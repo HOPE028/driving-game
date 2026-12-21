@@ -1,3 +1,4 @@
+import {roofExtras,roofTrim,steppedRoof} from './gotham-rooftops.js'
 import {awning,fascia,signTint,recess,interior} from './gotham-retail.js'
 import {addBays,wallMap,finishFor,sideBays,floorHeight,sconceAt} from './gotham-facades.js'
 import {panel,shop,blade} from './gotham-art.js'
@@ -32,7 +33,8 @@ function mass(b,f,lot,close){
   const base=close&&!lot.inner?4.85:-.08
   const skin=b.fabric?lot:null
   tier(b,f,base,w,d,y-base,kind,seed,close,tone,columns,skin)
-  if(y===h)return
+  if(y===h)return roofExtras(b,f,lot,close)
+  if(lot.profile)return steppedRoof(b,f,lot,close,tier)
   const a=[.63,.82,.74,.9,.68][shape],v=[.84,.78,.83,.61,.7][shape]
   const top=shape===0||shape===3?h:y+(h-y)*.59
   tier(b,f,y,w*a,d*v,top-y,kind,seed+1,close,tone,null,skin)
@@ -115,7 +117,7 @@ export function skyline(b,lot){
 export function frontage(b,lot,max){
   const {x,z,width:w,depth:d,height:h,kind:k,rx,rz,seed,use,brand,style,variant,roof}=lot
   const f=b.frame(x,z,rx,rz),edge=-d/2,high=lot.baseHeight
-  const accent=trim[k],n=bays(lot),bay=w/n
+  const accent=trim[k],n=bays(lot),bay=w/n,pitch=floorHeight(lot)
   const trimBox=(u,y,v,width,height,depth,color)=>f.box(u,y,v,width,height,depth,color,b.relief)
   if(lot.inner)return
   const kerb=lot.service?1.42:4.04
@@ -159,6 +161,7 @@ export function frontage(b,lot,max){
     if(use==='porch')trimBox(u,3.65,edge-.64,span+.66,.18,1.36,iron)
   }
   if(!max)return
+  if(b.ultra&&b.fabric)roofTrim(b,f,lot)
   if(brand!=null&&w>8&&seed%4===0){
     const [sx,,sz]=f.at(w*.4,0,edge-1.03)
     const sign=b.frame(sx,sz,rz,-rx)
@@ -169,14 +172,14 @@ export function frontage(b,lot,max){
     if(style==='brick'||style==='iron'||style==='terrace'){
       const u=w*.13
       // Narrow steel escapes stagger the landings up the brick wall.
-      for(let i=0;i<Math.min(6,Math.floor((high-5)/3.36));i++){
-        const h0=5.1+i*3.36
+      for(let i=0;i<Math.min(6,Math.round((high-4.85)/pitch));i++){
+        const h0=5.1+i*pitch
         trimBox(u,h0,edge-.67,4.62,.15,1.42,iron)
         f.wall(b.relief,u,h0+.91,edge-1.36,4.62,.08,undefined,0x66717a)
         for(let j=-2;j<=2;j++)f.wall(b.relief,u+j*1.12,h0+.47,edge-1.36,.058,.92,undefined,iron)
         const t=i%2?1:-1
-        if(style!=='terrace')b.relief.quad(f.at(u-1.8*t,h0,edge-1),f.at(u-1.8*t+.24,h0,edge-1),
-          f.at(u+1.8*t+.24,h0+3.28,edge-1),f.at(u+1.8*t,h0+3.28,edge-1),iron)
+        if(style!=='terrace'&&h0+pitch<=high+.26)b.relief.quad(f.at(u-1.8*t,h0,edge-1),f.at(u-1.8*t+.24,h0,edge-1),
+          f.at(u+1.8*t+.24,h0+pitch-.08,edge-1),f.at(u+1.8*t,h0+pitch-.08,edge-1),iron)
       }
     }else if(style==='glass'&&variant===3||style==='works'){
       for(let y=8;y<high;y+=6.72)f.wall(b.relief,0,y,edge-.07,w,.35,undefined,accent)
@@ -188,7 +191,7 @@ export function frontage(b,lot,max){
       }
     }
   }
-  if(!lot.crown){
+  if(!lot.crown&&lot.profile?.group!=='office'&&style!=='country'&&!(lot.docks&&seed%3)){
     if(roof===0||roof===2)for(const dir of [-1,1])trimBox(dir*w*.24,h+.94,1,Math.min(w*.32,5),1.87,4.83,0x59606c)
     if(roof===3)trimBox(0,h+1.7,0,w*.5,3.4,d*.58,0x565363)
     if(roof===4){

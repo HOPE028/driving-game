@@ -12,8 +12,9 @@ const surfaces={
   works:[13,5,12,3],country:[2,11,0,14]
 }
 export const finishFor=lot=>surfaces[lot.style][lot.variant]
-export const floorHeight=lot=>lot.docks?4.8:3.36
-export const sideBays=(lot,width)=>Math.max(2,Math.round(width/(lot.docks?4.8:3.28)))
+export const floorHeight=lot=>lot.profile?.pitch??(lot.docks?4.8:3.36)
+export const sideBays=(lot,width)=>lot.profile?.group==='office'
+  ?3*Math.max(1,Math.round(width/9.5)):Math.max(2,Math.round(width/(lot.docks?4.8:3.28)))
 
 // Front-to-back position on either return. The lamp itself belongs to
 // close detail, while its pool must stay in the shared street light plan.
@@ -104,9 +105,15 @@ export function addBays(shader,skin){
         vec3 hash=fract(floor(coord).xyx*vec3(.1031,.11369,.13787));
         hash+=dot(hash,hash.zyx+19.19);
         float key=fract((hash.x+hash.y)*hash.z);
-        float hue=fract(key*47.)*.93;
+        // Neighbouring windows often share a tenant. Keep the light
+        // temperature coherent along a suite and vary the blind per room.
+        vec2 suite=floor(coord*vec2(.3333333,1.));
+        vec3 cluster=fract(suite.xyx*vec3(.1099,.119,.1717));
+        cluster+=dot(cluster,cluster.zyx+21.71);
+        float groupKey=fract((cluster.x+cluster.y)*cluster.z);
+        float hue=fract(groupKey*17.+key*.158);
         vec3 color=mix(vec3(1.,.53,.22),vec3(.48,.69,1.),smoothstep(.43,.73,hue));
-        vec3 light=vec3(.006,.011,.022)+color*mix(.047,.7,fract(key*23.))*smoothstep(.49,.55,key);
+        vec3 light=vec3(.006,.011,.022)+color*mix(.055,.57,fract(key*23.))*smoothstep(.43,.61,mix(key,groupKey,.36));
         vec2 dir=-vec2(dot(V,vec3(N.z,0.,-N.x)),V.y)/max(.08,abs(dot(N,V)));
         interior=light*.79;
         if(closeUp>.001)interior=roomLight(p,dir*vec2(1.32,1.05),key,light,closeUp);
@@ -120,7 +127,7 @@ export function addBays(shader,skin){
         vec3 skyline=mix(vec3(.017,.046,.087)+lamps*vec3(.24,.17,.09)*closeUp,
           vec3(.13,.22,.38),smoothstep(roof-.04,roof+.04,R.y));
         interior+=skyline*fresnel+sampleBay.rgb*.026;
-        interior=mix(vec3(.037,.038,.041),interior,visibility);
+        interior=mix(vec3(.037,.038,.041),interior,visibility)*mix(.7,1.,smoothstep(.005,.057,min(min(p.x,p.y),min(1.-p.x,1.-p.y))));
       }
       // Coverage is a data channel. Never apply it to the wall's opacity.
       diffuseColor=vec4(mix(wall,interior,glass),1.);

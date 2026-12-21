@@ -1,3 +1,4 @@
+import {floorHeight} from './gotham-facades.js'
 import {joinery} from './gotham-joinery.js'
 import {shadeEdge} from './gotham-finish.js'
 import {fitShop,balconies} from './gotham-bays.js'
@@ -90,15 +91,16 @@ export function doorstep(b,lot){
   const stone=style==='stone'||style==='deco'
   const metal=style==='glass'||style==='works'
   const step=w/lot.columns,span=step*(kind===6?.51:metal?.91:.68)
-  const levels=Math.min(4,Math.floor((lot.baseHeight-4.85)/3.36))
+  const pitch=floorHeight(lot)
+  const levels=Math.min(4,Math.round((lot.baseHeight-4.85)/pitch))
   for(let j=0;j<levels;j++){
-    const h=4.85+j*3.36
+    const h=4.85+j*pitch
     if(stone||style==='row')box(0,h+.27,-.13,w,.21,.32,paint)
     for(let i=0;i<lot.columns;i++){
       const u=-w/2+(i+.5)*step
       const y=h+(metal?.27:.71)
       if(metal){
-        line(u-step*.5,h+1.68,-.084,.094,3.36,steel)
+        line(u-step*.5,h+pitch*.5,-.084,.094,pitch,steel)
         continue
       }
       box(u,y,-.17,span+.22,.126,.34,stone?paint:steel)

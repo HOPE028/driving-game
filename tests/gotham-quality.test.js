@@ -13,7 +13,7 @@ import {beachAt,landAt,landmarks,parkAt,reserved} from '../gotham-geography.js'
 import {landmark} from '../gotham-landmarks.js'
 import {vacant} from '../gotham-network.js'
 import {businessAt,design} from '../gotham-design.js'
-import {skyline,frontage} from '../gotham-skyline.js'
+import {skyline,frontage,silhouette} from '../gotham-skyline.js'
 import {finishFor,wallMap,openings,floorHeight} from '../gotham-facades.js'
 import {joinery} from '../gotham-joinery.js'
 import {doorstep} from '../gotham-fronts.js'
@@ -118,6 +118,37 @@ test('Plus adds local glass and relief with identical solid footprints in all ar
     const [x,y,X,Y]=openings[id]
     assert.ok(x>0&&y>0&&X>x&&X<1&&Y>y&&Y<1)
   }
+})
+
+test('setback towers leave all four upper walls exposed and keep their silhouette when streamed',()=>{
+  for(let i=0;i<300;i++){
+    const lot=design({x:0,z:0,rx:1,rz:0,width:35,depth:23,seed:i,street:'Grand'},'central')
+    if(lot.profile?.group!=='setback')continue
+    const build=far=>{
+      const b={max:true,ultra:true,fabric:true,solid(){},spill(){}}
+      for(const name of ['city','metal','lights','props','relief','fascia'])b[name]=new Batch(name)
+      b.frame=streets(b)
+      if(far)silhouette(b,lot)
+      else skyline(b,lot)
+      return b
+    }
+    const live=build(false),far=build(true)
+    assert.deepEqual(live.city.pos.slice(48,144),far.city.pos.slice(48,144))
+    assert.deepEqual(live.city.coords.slice(16,48),far.city.coords.slice(16,48))
+    const step=lot.profile.pitch
+    for(const i of [1,2]){
+      const y=lot.baseHeight+step*(i===1?1:lot.profile.middle+1)
+      const {pos}=live.metal
+      for(let j=0;j<pos.length;j+=12){
+        const Y=[pos[j+1],pos[j+4],pos[j+7],pos[j+10]]
+        if(Math.min(...Y)>=y||Math.max(...Y)<=y)continue
+        // A continuous metal wall must not cover a floor of windows.
+        assert.ok(Math.hypot(pos[j]-pos[j+6],pos[j+2]-pos[j+8])<1)
+      }
+    }
+    return
+  }
+  assert.fail('Missing setback sample')
 })
 
 test('the near pass dresses each side and rear, even when signage covers the entire front',()=>{

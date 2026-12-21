@@ -1,3 +1,4 @@
+import {blockProfile} from './gotham-profiles.js'
 import {metre} from './gotham-geography.js'
 
 // The survey address determines the entire elevation, including across a
@@ -77,17 +78,20 @@ export function design(lot,district){
   const variant=(roll>>>9)%4,family=type*4+variant
   const tower=type===4||type===5
   const [lo,hi]=floorsByType[type]
-  const floors=lo+(seed>>>13)%(hi-lo+1)
+  const neon=!inner&&district==='central'&&/^(Times Square|Theatre Row|Design Way)$/.test(lot.street)
+  const billboard=!inner&&district==='central'&&(neon||(seed>>>4)%5===0)&&w>15
+  const profile=blockProfile(lot,type,roll,billboard)
+  const pitch=profile?.pitch??(type===8?4.8:3.36)
+  const floors=profile?profile.stories-1:lo+(seed>>>13)%(hi-lo+1)
   const style=families[family].type
   const shape=(roll>>>20)%5,roof=(seed>>>7)%5
   const use=inner?'back':uses[type][(roll>>>15)%3]
-  const spacing=[2.75,3.1,3.5,4.15][variant]*(type===8?1.35:1)
-  const kind=skin[type][variant],columns=Math.max(2,Math.round(w/spacing))
+  const grid=profile?profile.width/Math.round(profile.width/(type===8?4.4:3.2)):0
+  const spacing=grid||[2.75,3.1,3.5,4.15][variant]*(type===8?1.35:1)
+  const kind=skin[type][variant],columns=profile?.group==='office'?5*Math.max(1,Math.round(w/15)):Math.max(2,Math.round(w/spacing))
   const tone=finishes[kind===1?0:kind>=3&&kind<=5?2:1][(seed>>>20)%6]
-  const height=4.85+floors*(type===8?4.8:3.36)
-  const crown=floors>5&&(tower||shape>1)
-  const neon=!inner&&district==='central'&&/^(Times Square|Theatre Row|Design Way)$/.test(lot.street)
-  const billboard=!inner&&district==='central'&&(neon||(seed>>>4)%5===0)&&w>15
+  const height=4.85+floors*pitch
+  const crown=profile?profile.podium>0:floors>5&&(tower||shape>1)
   // Keep the same property order for the many neighbouring facades.
   // Direct writes avoid a temporary object for each address.
   lot.district=district
@@ -106,7 +110,9 @@ export function design(lot,district){
   lot.neon=neon
   lot.billboard=billboard
   lot.docks=type===8
-  lot.baseHeight=crown?4.85+Math.round(floors*[.84,.75,.64,.79,.7][shape])*3.36:height
+  lot.profile=profile
+  const podium=profile?profile.podium-1:Math.round(floors*[.84,.75,.64,.79,.7][shape])
+  lot.baseHeight=crown?4.85+podium*pitch:height
   return lot
 }
 
