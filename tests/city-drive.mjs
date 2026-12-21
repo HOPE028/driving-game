@@ -124,6 +124,43 @@ test('the benchmark driver makes room for an oncoming turn before entering the j
   assert.ok(!drive({car}).brake)
 })
 
+test('the Hikari benchmark joins the curb lane and follows through traffic before turning left',()=>{
+  const traffic={cars:[]},tour={options:{layout:city},traffic}
+  const car={spec:CARS[0],speed:6,groundY:0}
+  const drive=cityDriver({spawn:city.spawn,tour},()=>({green:true}))
+  function at(x,z,yaw){
+    Object.assign(car,{x,z,yaw})
+    return drive({car})
+  }
+  const start=at(-2,0,0)
+  assert.ok(start.steer>0&&start.steer<.5)
+  assert.ok(Math.abs(at(-6,-100,0).steer)<.01)
+  // Follow the outside lane around the north and west boulevards.
+  at(-6,-691,0)
+  at(-614,-691,Math.PI/2)
+  at(-614,622,Math.PI)
+  const approach=()=>at(-25,622,-Math.PI/2)
+  assert.ok(Math.abs(approach().steer)<.01)
+  assert.ok(!approach().brake)
+  traffic.cars.push({spec:CARS.find(c=>c.id==='raptor'),x:-17,z:622,groundY:0,vx:0,vz:0})
+  assert.ok(approach().brake)
+  traffic.cars[0].z=626
+  assert.ok(!approach().brake)
+})
+
+test('the Hikari benchmark follows a queue around a left turn',()=>{
+  const car={spec:CARS[0],x:-6,z:-684,yaw:0,speed:4,groundY:0}
+  const traffic={cars:[]},tour={options:{layout:city},traffic}
+  const drive=cityDriver({spawn:city.spawn,tour},()=>null)
+  assert.ok(!drive({car}).brake)
+  // The leader has just turned west and the rest of the queue has stopped.
+  const lead={spec:CARS.find(c=>c.id==='s13'),x:-9,z:-691,groundY:0,vx:0,vz:0}
+  traffic.cars.push(lead)
+  assert.ok(drive({car}).brake)
+  lead.vx=-7
+  assert.ok(!drive({car}).brake)
+})
+
 test('the Aparo benchmark yields to through traffic before turning left onto the Crosstown ramp',()=>{
   const road=gotham.bay.artery,traffic={cars:[]}
   const drive=cityDriver({tour:{options:{layout:gotham},traffic}},()=>null,{},true)

@@ -3,14 +3,16 @@ import {stopLine} from '../city-traffic.js'
 // Closed routes for repeatable City Driving runs. Only the steering and
 // pedals feed the game. The real signals, traffic and collisions stay live.
 function districtLoop(spawn){
-  // Left-hand lanes from Central to the north, west and south boulevards.
-  const corners=[[-2,-695],[-618,-695],[-618,626],[-2,626]]
+  // Use the curb lane for the four left turns. A driver in the inner
+  // lane can otherwise cut across through traffic at Hikari Central.
+  const corners=[[-6,-691],[-614,-691],[-614,622],[-6,622]]
   const legs=corners.map(([x,z],i)=>{
     const [fromX,fromZ]=corners[(i+3)%4]
     return {x,z,dx:Math.sign(x-fromX),dz:Math.sign(z-fromZ),length:Math.hypot(x-fromX,z-fromZ)}
   })
   const loop=legs.reduce((s,leg)=>s+leg.length,0)
-  let turn=0,end=spawn.z-legs[0].z
+  const approach=spawn.z-legs[0].z
+  let turn=0,end=approach
   return function guide({x,z,speed,yaw}){
     let current=legs[turn]
     const distance=()=>(current.x-x)*current.dx+(current.z-z)*current.dz
@@ -22,13 +24,16 @@ function districtLoop(spawn){
     const next=legs[(turn+1)%4],last=legs[(turn+3)%4]
     const {dx,dz}=current
     const left=distance(),offset=4.4+.62*speed-left
-    const u=current.x+(offset>0?next.dx:dx)*offset
+    let u=current.x+(offset>0?next.dx:dx)*offset
+    // Central starts one lane to the right. Join the curb lane gradually
+    // on the opening straight while there is still room to accelerate.
+    if(end===approach)u+=(spawn.x-current.x)*Math.max(0,1-(approach+offset)/58)
     const v=current.z+(offset>0?next.dz:dz)*offset
     const error=Math.sin(Math.atan2(x-u,z-v)-yaw)
     let target=Math.min(13.5,Math.sqrt(22+6*Math.max(0,left-12)))
     if(Math.hypot(x-last.x,z-last.z)<15)target=5.1
     if(Math.abs(error)>.3)target=Math.min(target,5.5)
-    return {dx,dz,target,steer:4*error,travel:end-left,loop}
+    return {dx,dz,target,steer:4*error,travel:end-left,loop,turnIn:left}
   }
 }
 
@@ -96,13 +101,18 @@ function waterfront(layout,harbor){
   }
 }
 
+function followingSpeed(car,lead,distance,speed){
+  const gap=.5*(car.spec.length+lead.spec.length)+2.2
+  return Math.sqrt(Math.max(0,distance-gap)*6+.7*Math.max(0,speed)**2)
+}
+
 export function cityDriver(track,nextLight,route={},harbor=false){
   const layout=track.tour.options.layout
   const guide=layout.highway?waterfront(layout,harbor):districtLoop(track.spawn)
   return function drive({car}){
     const {x,z,speed}=car
     const {traffic}=track.tour
-    const {dx,dz,steer,target,travel,loop,leftTurn=Infinity}=guide(car)
+    const {dx,dz,steer,target,travel,loop,leftTurn=Infinity,turnIn=Infinity}=guide(car)
     // Keep the same 200 m sections across passes, even if the car cuts a
     // corner or waits at a red light. The odometer stays independent.
     route.lap=Math.max(route.lap||1,1+Math.floor(travel/loop))
@@ -137,6 +147,11 @@ export function cityDriver(track,nextLight,route={},harbor=false){
       }
       if(along>56)continue
       const roll=dx*c.vx+dz*c.vz
+      // At Hikari's left turns the car ahead can be on the next street
+      // while we still face the intersection. Follow it across the bend.
+      if(turnIn<22&&side<0&&side> -24&&Math.abs(along-turnIn)<2.5){
+        limit=Math.min(limit,followingSpeed(car,c,Math.hypot(along,side),dz*c.vx-dx*c.vz))
+      }
       if(Math.abs(side)>2.48||roll<-3.5){
         // Oncoming traffic turning across this lane can still have green.
         const cross=dx*c.vz-dz*c.vx
@@ -145,8 +160,7 @@ export function cityDriver(track,nextLight,route={},harbor=false){
           limit=Math.min(limit,Math.sqrt(Math.max(0,along-8)*4))
         continue
       }
-      const gap=.5*(car.spec.length+c.spec.length)+2.2
-      limit=Math.min(limit,Math.sqrt(Math.max(0,along-gap)*6+.7*Math.max(0,roll)**2))
+      limit=Math.min(limit,followingSpeed(car,c,along,roll))
     }
     return {steer:Math.max(-1,Math.min(1,steer)),throttle:limit-speed>.37,brake:limit-speed<-.25&&speed>.28}
   }
