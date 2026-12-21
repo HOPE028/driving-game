@@ -488,6 +488,8 @@ function checkLamps(spec,view){
   view.setHeadlights(true)
   const lit=rear.emissiveIntensity
   assert.ok(glow.visible&&lit>low)
+  const {drawRange,attributes:{position}}=glow.geometry
+  const running=drawRange.count
   car.braking=true
   view.pose(car)
   assert.ok(rear.emissiveIntensity>lit)
@@ -497,6 +499,33 @@ function checkLamps(spec,view){
   view.driving(false)
   assert.equal(glow.visible,false)
   assert.equal(rear.emissiveIntensity,low)
+
+  // The same pedal brakes in first, then selects reverse at a standstill.
+  view.driving(true)
+  function drive(ticks,input){
+    for(let i=0;i<ticks;i++)car.step(1/120,input)
+    view.pose(car)
+  }
+  drive(20,{brake:1})
+  assert.ok(car.braking&&!glow.visible)
+  drive(60,{brake:1})
+  assert.ok(car.gear<0&&glow.visible)
+  assert.equal(rear.emissiveIntensity,low)
+  const count=spec.openWheel?1:2
+  assert.deepEqual(drawRange,{start:running,count})
+  for(let i=running;i<running+count;i++)assert.ok(position.getZ(i)<-spec.length*.4)
+  view.setHeadlights(true)
+  assert.deepEqual(drawRange,{start:0,count:running+count})
+  assert.equal(rear.emissiveIntensity,lit)
+  drive(2,{throttle:1})
+  assert.ok(car.braking&&rear.emissiveIntensity>lit)
+  view.setHeadlights(false)
+  assert.deepEqual(drawRange,{start:running,count})
+  drive(120,{throttle:1})
+  assert.ok(car.gear>0&&!glow.visible)
+  view.pose({...car,gear:-1})
+  view.driving(false)
+  assert.equal(glow.visible,false)
 }
 
 for(const spec of CARS)test(spec.id+' localized damage, repair and race rules',async t=>{

@@ -66,6 +66,7 @@ function interpolate(a,b,t,p){
   p.wr=a.wr+(b.wr-a.wr)*u
   p.steering=a.steering+(b.steering-a.steering)*u
   p.braking=u<.5?a.braking:b.braking
+  p.reversing=u<.5?a.reversing:b.reversing
 }
 
 // Turn the velocity vector independently of body yaw. A drifting car can
@@ -96,6 +97,7 @@ export function predict(a,t,p){
   p.wr=a.wr*rate
   p.steering=a.steering
   p.braking=a.braking
+  p.reversing=a.reversing
 }
 
 // Closed-form, critically damped decay of the *error* from the new path.

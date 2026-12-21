@@ -150,8 +150,8 @@ export class AIView{
       body.position.y=ride.heave
       body.rotation.set(ride.pitch,0,ride.roll)
       rival.sun.pose(car,this.world.track,body,night||body.material===ghost?0:rivalSunStrength(distanceSq,this.world.economy))
-      glow.visible=night&&body.material===solid
-      glow.material.uniforms.stopping.value=car.braking?1:0
+      glow.setLights(night,car.braking,car.gear<0)
+      if(body.material===ghost)glow.visible=false
       lamps.color.setHex(car.braking?0xff3023:night?0xef0c19:0xad0610)
       if(reflection){
         reflection.visible=distanceSq<65**2&&body.material===solid

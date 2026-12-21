@@ -286,11 +286,13 @@ test('a saved best requires a complete path, supports the short final interval a
   close(player.pose.z,1.25)
   close(player.pose.speed,10)
   close(player.pose.rearSpin,-1.25/CARS[0].wheelRadius)
+  assert.ok(player.pose.reversing)
   assert.equal(player.pose.wetness,1)
   player.seek(.15-Number.EPSILON)
   assert.equal(player.time,.15)
   player.seek(10)
   close(player.pose.z,1.5)
+  assert.ok(player.pose.reversing)
   player.seek(-1)
   close(player.pose.z,0)
   for(const path of [[],frames.slice(0,6),[null,...frames.slice(1)]]){

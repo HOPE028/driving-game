@@ -59,6 +59,8 @@ export class Replay {
       p.gear=a.gear;p.braking=a.braking
     }else{
       const travel=mix('travel')
+      // A saved best has no gear data. Use the same direction as its wheels.
+      p.reversing=b===a?a.travel<samples[i-1].travel:b.travel<a.travel
       p.frontSpin=travel/(p.spec.frontWheelRadius??p.spec.wheelRadius)
       p.rearSpin=travel/p.spec.wheelRadius
     }

@@ -59,6 +59,8 @@ Click the conditions button next to **Map detail** in the garage. Choose **Clear
 
 Headlights come on automatically at night. Press **L** to toggle them while driving, or choose **Automatic**, **On** or **Off** under **Display**. You can reassign **L** under **Controls**. The game remembers these settings. The Formula 1 car projects light from the front wing.
 
+White reverse lights come on when the gearbox shifts into **R**, even with the headlights off. The red brake lights still work while you back up.
+
 ### Map detail
 
 New garages start with the **2022 Formula 1** car at **Monaco** with **Max Max Max** detail. The game remembers your car, track and detail settings. For faster loading, choose **Performance** under **Map detail** in the garage or **Driving settings → Display → Map detail** before driving. Your selection follows you to other tracks, including **Drift** at Kirisame Hills. The game loads the selected venue on demand. A first visit uses about 10–14 MB of [sky photographs and surface scans](CREDITS.md#max-map-textures), some of which are shared. If a pack fails to download, you can drive in Performance and retry from the garage.

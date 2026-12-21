@@ -41,6 +41,7 @@ function snapshot(data, laps, lapLength, crashSimulator) {
       !validLaps(lap) || lap > laps || distance > lap*lapLength ||
       (finished && (lap !== laps || distance !== laps*lapLength))) return null
   const state={x,z,yaw,speed,elapsed,distance,lap,steering,braking:!!braking,finished:!!finished,invalid:!!invalid}
+  if (data.reversing===true) state.reversing=true
   // The cumulative counter survives lost motion packets after a repair.
   if (crashSimulator && Number.isSafeInteger(data.repairs) && data.repairs>0) state.repairs=data.repairs
   // All three are optional together for races with the previous build.

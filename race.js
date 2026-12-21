@@ -50,8 +50,9 @@ class Rival{
   // otherwise link dozens of programs and upload the whole imported rig.
   warm(game,wet,other){
     const {scene,track,renderer,camera,rear}=game.world
-    this.glow.visible=!!scene.userData.night
-    this.view.setHeadlights(this.glow.visible)
+    this.night=!!scene.userData.night
+    this.glow.setLights(this.night,false,false)
+    this.view.setHeadlights(this.night)
     // A persistent rival can outlive a track's reflection and shadow maps.
     for(const restore of this.restoreLights)restore()
     this.restoreLights.length=0
@@ -151,6 +152,7 @@ class Rival{
     p.vx=projected.vx;p.vz=projected.vz
     p.lift=projected.lift;p.pitch=projected.pitch;p.roll=projected.roll
     p.speed=projected.speed;p.steering=projected.steering;p.braking=projected.braking
+    p.reversing=projected.reversing
     const roll=-projected.vx*Math.sin(p.yaw)-projected.vz*Math.cos(p.yaw)
     p.frontSpin+=dt*roll/(this.spec.frontWheelRadius??this.spec.wheelRadius)
     p.rearSpin+=dt*roll/this.spec.wheelRadius
@@ -166,11 +168,11 @@ class Rival{
     followRival(this.ride,track,p,dt)
     const shell=this.ghost.visible?this.ghost:this.far
     const night=!!this.scene.userData.night
-    if(night!==this.glow.visible){
-      this.glow.visible=night
+    if(night!==this.night){
+      this.night=night
       this.view.setHeadlights(night)
     }
-    this.glow.material.uniforms.stopping.value=p.braking?1:0
+    this.glow.setLights(night,p.braking,p.reversing)
     this.far.material[2].color.setHex(p.braking?0xff3023:night?0xef0c19:0xad0610)
     if(this.reflection){
       this.reflection.visible=distSq<65**2&&!this.ghost.visible
@@ -474,6 +476,7 @@ export class Race{
           speed:car.speed,steering:car.steering,braking:car.braking,
           distance:trial.raceDistance,lap:Math.min(trial.lap,trial.raceLaps),
           elapsed:trial.raceElapsed+this.lostTime,invalid:trial.raceInvalid,finished,crash:crashPose(car)}
+        if(car.gear<0)state.reversing=true
         if(this.repairs)state.repairs=this.repairs
         if(finished){
           this.finish=this.local.finish=state

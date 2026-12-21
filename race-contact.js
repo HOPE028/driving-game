@@ -118,6 +118,6 @@ export class RivalContact {
       lift:(p.lift??0)*(1-amount)+lift*amount,
       pitch:(p.pitch??0)+wrap(pitch-(p.pitch??0))*amount,
       roll:(p.roll??0)+wrap(roll-(p.roll??0))*amount,
-      vx,vz,speed:Math.hypot(vx,vz),braking:b.braking,steering:b.steering}
+      vx,vz,speed:Math.hypot(vx,vz),braking:b.braking,reversing:b.reversing,steering:b.steering}
   }
 }

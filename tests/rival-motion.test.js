@@ -65,6 +65,20 @@ test('jitter at 20 Hz does not cause sudden speed changes between rendered frame
   }
 })
 
+test('rival reverse lights follow gear changes independently of braking and motion',()=>{
+  const m=new RivalMotion(pose(0))
+  m.receive(pose(.1,{reversing:true,braking:true,vz:0,speed:0}),.15)
+  m.receive(pose(.2,{reversing:true,vz:3,speed:3}),.25)
+  const p={}
+  m.target(.08,p)
+  assert.ok(p.braking&&p.reversing)
+  m.target(.25,p)
+  assert.ok(!p.braking&&p.reversing)
+  m.receive(pose(.3),.35)
+  m.target(.4,p)
+  assert.ok(!p.reversing)
+})
+
 test('prediction in a drift uses actual direction while the car rotates',()=>{
   const slide=t=>pose(t,{yaw:.65+1.6*t,yawRate:1.6})
   const m=new RivalMotion(slide(0))

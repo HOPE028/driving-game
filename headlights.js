@@ -16,6 +16,21 @@ const clusters={
   batmobile: [[.562,.602,2.150],[.777,.602,2.087],[.875,1.01,-2.40]]
 }
 
+// Clear inserts and inner lenses, in the same chassis frame. On the
+// single-seater use the centre rain light between the two wing lamps.
+const reverseLenses={
+  r35:       [.480,.849,-2.215],
+  laferrari: [.782,.705,-1.989],
+  countach:  [.488,.797,-2.236],
+  aventador: [.505,.757,-2.157],
+  gt3rs:     [.500,.779,-2.081],
+  s13:       [.312,.708,-2.166],
+  sti:       [.502,.753,-2.089],
+  raptor:    [.888,.957,-2.837],
+  f1:        [0,.376,-2.588],
+  batmobile: [.892,1.001,-2.393]
+}
+
 export const headlampPosition=spec=>clusters[spec.id][0]
 
 // One depth-tested draw per car, including the cheaper shells in the rear
@@ -27,10 +42,17 @@ export function lampGlow(spec,traffic){
     const offset=z+(z>0?.02:-.045)
     coordinates.push(-x,y,offset,x,y,offset)
   }
+  // Keep reverse at the end so either set of lamps can draw on its own.
+  const reverseStart=coordinates.length/3
+  if(!traffic){
+    const [x,y,z]=reverseLenses[spec.id]
+    coordinates.push(x,y,z-.01)
+    if(x)coordinates.push(-x,y,z-.01)
+  }
   const geometry=traffic?new T.InstancedBufferGeometry():new T.BufferGeometry()
   geometry.setAttribute('position',new T.Float32BufferAttribute(coordinates,3))
   const viewport=new T.Vector4()
-  const uniforms={viewport:{value:viewport},stopping:{value:0}}
+  const uniforms={viewport:{value:viewport},stopping:{value:0},reverseStart:{value:reverseStart}}
   if(traffic){
     // Reuse an existing instance stream, undoing the compact export's
     // local transform and half turn to get back to the chassis frame.
@@ -49,8 +71,10 @@ export function lampGlow(spec,traffic){
       #endif
       uniform vec4 viewport;
       uniform float stopping;
+      uniform int reverseStart;
       varying vec3 tint;
       varying float strength;
+      varying float frontLamp;
       void main(){
         mat4 frame=modelViewMatrix;
         #ifdef TRAFFIC
@@ -60,20 +84,28 @@ export function lampGlow(spec,traffic){
         vec3 axis=normalize(frame[2].xyz)*sign(position.z);
         float facing=dot(axis,normalize(-p.xyz));
         bool front=position.z>0.;
+        frontLamp=front?1.:0.;
         tint=front?vec3(.76,.90,1.):vec3(1.,.006,.002);
         float rear=.31+.49*stopping;
+        float metres=front?1.82:1.16;
+        float minimum=5.;
         #ifdef TRAFFIC
           // The half turn maps +X in this frame to the negative X of
           // the left indicator on the compact traffic exports.
           bool flash=position.x>0.?lightState.x>.5:lightState.y>.5;
           if(!front&&flash)tint=vec3(1.,.38,.012);
           rear=flash?.9:.31+.49*lightState.z;
+        #else
+          if(gl_VertexID>=reverseStart){
+            tint=vec3(.9,.96,1.);
+            rear=1.2;
+            metres=.84;
+            minimum=10.;
+          }
         #endif
         strength=smoothstep(.12,.94,facing)*(front?1.:rear);
         p.xyz-=normalize(p.xyz)*.06;
         gl_Position=projectionMatrix*p;
-        float metres=front?1.82:1.16;
-        float minimum=5.;
         #ifdef TRAFFIC
           // Keep a small core visible when an oncoming lamp shrinks
           // below a pixel. Attenuate the glow into the distance.
@@ -86,6 +118,7 @@ export function lampGlow(spec,traffic){
     fragmentShader:`
       varying vec3 tint;
       varying float strength;
+      varying float frontLamp;
       void main(){
         vec2 p=2.*gl_PointCoord-1.;
         float r=length(p);
@@ -93,7 +126,7 @@ export function lampGlow(spec,traffic){
         float streak=.18*exp(-abs(p.y)*50.-r*3.8);
         #ifdef BAR_LIGHTS
           // Only a soft spill. The four actual lenses provide the cores.
-          if(tint.b>.5){
+          if(frontLamp>.5){
             halo=.21*exp(-dot(p*vec2(3.,5.),p*vec2(3.,5.)));
             streak=0.;
           }
@@ -107,6 +140,13 @@ export function lampGlow(spec,traffic){
   if(traffic)points.frustumCulled=false
   points.renderOrder=7
   points.visible=false
+  if(!traffic)points.setLights=(on,braking,reversing)=>{
+    const start=on?0:reverseStart
+    const end=reversing?geometry.attributes.position.count:reverseStart
+    geometry.setDrawRange(start,end-start)
+    points.visible=end>start
+    uniforms.stopping.value=braking?1:0
+  }
   points.onBeforeRender=renderer=>renderer.getCurrentViewport(viewport)
   return points
 }
@@ -141,21 +181,25 @@ export function vehicleLamps(spec,chassis,mats,headlights){
   const daytime=lamp?.emissiveIntensity
   const insert=spec.id==='laferrari'?projector(mats.Dark,new T.Vector3(.77,.55,1.890)):
     spec.id==='gt3rs'?projector(mats.Source15,new T.Vector3(.695,.675,1.687)):null
-  const stop=glow.material.uniforms.stopping
-  function brake(active){
-    stop.value=active?1:0
-    if(mats.Tail)mats.Tail.emissiveIntensity=active?5:glow.visible?1.12:.42
+  let braking=false,reversing=false
+  function update(){
+    const on=headlights.value
+    glow.setLights(on,braking,reversing)
+    if(mats.Tail)mats.Tail.emissiveIntensity=braking?5:on?1.12:.42
     // The GT-R rings and the formula rain lamps double as running lights.
-    if(mats.Brake)mats.Brake.emissiveIntensity=active?14:glow.visible&&!mats.Tail?1.45:.58
+    if(mats.Brake)mats.Brake.emissiveIntensity=braking?14:on&&!mats.Tail?1.45:.58
   }
   return {
-    brake,
+    rear(stop,reverse){
+      braking=stop
+      reversing=reverse
+      update()
+    },
     switchLights(on){
-      glow.visible=!!on
       headlights.value=on?1:0
       if(lamp)lamp.emissiveIntensity=on?6:daytime
       if(insert)insert.value=on?5:0
-      brake(stop.value)
+      update()
     }
   }
 }
