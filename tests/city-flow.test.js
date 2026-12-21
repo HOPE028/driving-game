@@ -206,6 +206,54 @@ test('both the HUD and physical light pass through amber with time for a safe st
   assert.deepEqual(Object.fromEntries(phases),{red:16,green:10,amber:2})
 })
 
+// Start the returning driver just ahead, at the end of a pass on the
+// straight. The two cars' centres have crossed, but the bodies haven't.
+function hoshinoPass(behind=.3,speed=22.2,height=0,s=885){
+  const spec=fleet[1],traffic=new CityTraffic(spec,true,'normal')
+  const car=traffic.cars.find(c=>c.lane.road?.name==='Hoshino Bridge'&&c.yaw<0)
+  const {lane}=car
+  const p=lane.road.sample(s,1),q=lane.road.sample(s-behind)
+  Object.assign(car,p,{s,side:1,slow:false,pace:1.032,speed:25.8,limit:25.8,groundY:p.y,
+    entry:s,merge:lane.length-s})
+  const player={...q,groundY:q.y+height,spec,speed}
+  traffic.cars=[car]
+  return {car,player,traffic}
+}
+
+test('a driver passing on Hoshino leaves a following interval before coming back across',()=>{
+  const {car,player,traffic}=hoshinoPass()
+  let gap,s=car.s-.3
+  for(let i=0;i<120*10;i++){
+    traffic.step(1/120,player)
+    s+=player.speed/120
+    const p=car.lane.road.sample(s)
+    Object.assign(player,p,{groundY:p.y,speed:22.2})
+    if(car.change&&gap==null)gap=car.s-s
+    assert.equal(contactOverlap(car,player),null)
+  }
+  assert.ok(gap>22&&gap<30,'following distance '+gap)
+  assert.equal(car.side,0)
+  assert.ok(!car.change)
+})
+
+test('a faster car closing from behind delays a merge, a lower road does not',()=>{
+  for(const [speed,height,clear] of [[34,0,false],[22,0,true],[34,-12,true]]){
+    const {car,player,traffic}=hoshinoPass(39,speed,height)
+    traffic.step(1/120,player)
+    assert.equal(!!car.change,clear)
+  }
+})
+
+test('the blind spot follows both bends on Hoshino Bridge',()=>{
+  for(const s of [180,380,480,980]){
+    const {car,player,traffic}=hoshinoPass(45,39,0,s)
+    traffic.step(1/120,player)
+    assert.ok(!car.change)
+    traffic.step(1/120)
+    assert.equal(car.change?.sign,-1)
+  }
+})
+
 test('expressway traffic goes around a stopped driver, keeping space for the merge',()=>{
   const parked={x:700,z:-1426,yaw:-Math.PI/2,speed:0,spec:fleet[2]}
   const traffic=new CityTraffic(fleet,true,'normal',parked)

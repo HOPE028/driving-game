@@ -281,15 +281,35 @@ const brake=3.6
 // lane. A struck vehicle loses its place in the lane queue immediately.
 function clearance(car,other,shift=0){
   const x=other.x-car.x,z=other.z-car.z
-  if(Math.abs(x)>70||Math.abs(z)>70)return Infinity
-  const u=Math.sin(car.yaw),v=Math.cos(car.yaw),along=-x*u-z*v
-  if(along<=0)return Infinity
+  const reach=shift?100:70
+  if(Math.abs(x)>reach||Math.abs(z)>reach)return Infinity
+  const u=Math.sin(car.yaw),v=Math.cos(car.yaw)
+  let along=-x*u-z*v,side=x*v-z*u+shift,yaw=car.yaw
+  if(shift&&car.lane.pack){
+    // On a sweeping bend a straight look over the shoulder misses the
+    // actual lane. Project onto the deck at the other driver's station.
+    const s=Math.max(0,Math.min(car.lane.length,car.s+along))
+    const p=car.lane.road.sample(s,car.side+shift/4)
+    yaw=p.yaw
+    const dx=other.x-p.x,dz=other.z-p.z
+    along=s-car.s-dx*Math.sin(yaw)-dz*Math.cos(yaw)
+    side=dx*Math.cos(yaw)-dz*Math.sin(yaw)
+  }
+  if(along<=0){
+    if(!shift)return Infinity
+    // When changing lanes the rear quarter matters too. Leave a
+    // following interval for a car we just overtook, plus the ground
+    // a faster driver can close while our car is moving sideways.
+    const pace=Math.max(0,(other.speed??0)*Math.cos(other.yaw-yaw))
+    const gap=(car.spec.length+other.spec.length)/2+2+.82*pace
+    if(-along>gap+2.4*Math.max(0,pace-car.speed))return Infinity
+  }
   // A vehicle on the viaduct mustn't brake for one directly underneath.
   // Allow for grade. Keep treating a position without a height as local.
-  if(other.groundY!=null&&Math.abs(car.groundY-other.groundY)>3.5+.08*along)return Infinity
-  const a=Math.abs(Math.sin(other.yaw-car.yaw)),b=Math.abs(Math.cos(other.yaw-car.yaw))
+  if(other.groundY!=null&&Math.abs(car.groundY-other.groundY)>3.5+.08*Math.abs(along))return Infinity
+  const a=Math.abs(Math.sin(other.yaw-yaw)),b=Math.abs(Math.cos(other.yaw-yaw))
   const {length,width}=other.spec
-  if(Math.abs(x*v-z*u+shift)>(car.spec.width+a*length+b*width)/2+.35)return Infinity
+  if(Math.abs(side)>(car.spec.width+a*length+b*width)/2+.35)return Infinity
   return Math.max(0,along-(car.spec.length+a*width+b*length)/2-2)
 }
 
