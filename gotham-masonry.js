@@ -150,9 +150,11 @@ export function workshop(b,site,pass,max,identity=site){
   }
   // Each face uses its own threshold. Side windows stay inset even on
   // the shortest lot and the rear reads correctly from a passing flyover.
-  function wing(u,v,width,depth){
-    const [x,,z]=at(u,0,v)
-    return workshop(b,{...site,x,z,width,depth},pass,max,identity)
+  // Positive angles turn the wing's horizontal axis into the site.
+  // Its own wall, lighting and collision coordinates turn together.
+  function wing(u,v,width,depth,angle=0){
+    const [x,,z]=at(u,0,v),a=Math.cos(angle),c=Math.sin(angle)
+    return workshop(b,{...site,x,z,width,depth,rx:a*rx+c*rz,rz:a*rz-c*rx},pass,max,identity)
   }
   function flank(dir){
     const face=dir?{rx:rz*dir,rz:-rx*dir,width:d,depth:w}:{rx:-rx,rz:-rz}

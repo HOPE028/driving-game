@@ -11,6 +11,7 @@ import {manors} from './gotham-manor.js'
 import {mile} from './gotham-mile.js'
 import {marina} from './gotham-marina.js'
 import {east} from './gotham-east.js'
+import {yards} from './gotham-yards.js'
 import {bowery} from './gotham-bowery.js'
 export {observationWheel} from './gotham-mile.js'
 import {courtRadius} from './gotham-geography.js'
@@ -165,7 +166,7 @@ function terminal(b,f,site){
   }
 }
 
-const venues={...east,...marina,...mile,...manors,...narrows,...heritage,...parkland,...transit,...towers,...financial,...municipal,...theatre,...bowery}
+const venues={...yards,...east,...marina,...mile,...manors,...narrows,...heritage,...parkland,...transit,...towers,...financial,...municipal,...theatre,...bowery}
 
 export function landmark(b,site){
   const build=venues[site.kind]

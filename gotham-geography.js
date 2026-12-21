@@ -89,6 +89,8 @@ function plot(kind,name,u,v,width,depth,height,angle,approach=0,landing=0){
 }
 
 export const landmarks=[
+  plot('dockWorks','Dixon Docks Crane Hall',208.3007,611.4393,88,67,56,1.681454,21),
+  plot('yard','Tricorner Roundhouse',264.0051,745.7344,114,85,36,2.872425,33),
   plot('marketEast','East Market Hall',511.3654,301.1593,69,48,36,0.96007,14),
   plot('observatory','Sheldon Park Observatory',534.9266,274.028,68,55,45,-2.498092,27),
   plot('beacon','Cape Carmine Lighthouse',547.055,394.4708,36,35,58,1.134169,30),

@@ -825,6 +825,39 @@ const prints={
     line([26,127,486,127],'#f9cb77',4)
     label('F R E S H   F I S H',256,173,34,'#ffe8ba')
     label('LOCAL   •   LANDED DAILY',256,208,22,'#73cede')
+  },
+  railWorks({c,fill,label,line}){
+    fill('#33242b')
+    c.strokeStyle='#f4ac61'
+    c.lineWidth=4
+    c.strokeRect(14,14,484,228)
+    label('T R I C O R N E R',256,67,45,'#ffdb96',438,'bold Georgia')
+    label('ENGINE WORKS',256,147,51,'#fff1d6',422,'bold Georgia')
+    line([69,203,162,203],'#c07743',3)
+    line([350,203,443,203],'#c07743',3)
+    label('EST.   1894',256,205,22,'#ffa458',142,'bold Georgia')
+  },
+  stalls({c,fill,label,line}){
+    fill('#243344')
+    for(let j=0;j<8;j++){
+      const x=(j%4)*128,y=Math.floor(j/4)*128
+      line([x+10,y+7,x+118,y+7,x+118,y+121,x+10,y+121,x+10,y+7],'#d6a759',3)
+      label('0'+(j+1),x+64,y+70,66,'#ffedb9',96,'bold Georgia')
+    }
+  },
+  crane({c,fill,label,line}){
+    fill('#3e2720')
+    label('D I X O N',256,80,87,'#ffde96',408)
+    label('STEEL   &   SHIP',256,166,36,'#ffbd79')
+    for(let i=0;i<14;i++)line([22+33*i,234,42+33*i,209],'#ffe182',14)
+  },
+  port({c,fill,label,line}){
+    fill('#123348')
+    for(let i=0;i<5;i++)line([0,23+i*22,224-i*43,23+i*22],'#75d4c5',4)
+    for(let i=0;i<5;i++)line([512,23+i*22,288+i*43,23+i*22],'#75d4c5',4)
+    label('P  A',256,106,103,'#fff4d8',238,'bold Georgia')
+    label('C O A S T   L I N E',256,195,33,'#95ead9')
+    line([49,229,463,229],'#e8b665',4)
   }
 }
 

@@ -330,8 +330,12 @@ test('landmark meshes stay near the surveyed lot, roof and entrance walk',()=>{
   }
 })
 
-test('a wide car can enter Arkham and the foundry, with solid gateposts and furnace stops',()=>{
-  for(const [kind,start,end,post,v] of [['asylum',-65,-8,9.3,-35],['foundry',-14,11,10.82,2.24]]){
+test('gatehouses, freight gantries and station canopies have driveable lanes, solid posts and stops',()=>{
+  const passages=[
+    ['asylum',-65,-8,9.3,-35],['foundry',-14,11,10.82,2.24],
+    ['dockWorks',-14,38,25,7],['station',-92,-5,7.4,-9.64]
+  ]
+  for(const [kind,start,end,post,v] of passages){
     const site=landmarks.find(s=>s.kind===kind),store=new CityProps(county.heightNear)
     const b={max:true,halo(){},spill(){},caption(){},solid:(...args)=>store.addBox(...args)}
     for(const key of ['walk','city','metal','props','lights','signs','posters'])b[key]=new Batch(key)
