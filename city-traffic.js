@@ -1,6 +1,7 @@
 import {city} from './city-layout.js'
 import {exits} from './city-routes.js'
 import {circleRoom,connectDistricts,orderDistrictTraffic} from './city-junctions.js'
+import {leaveLane,rejoin,steerBack} from './city-rejoin.js'
 
 const degree=new Map(city.nodes.map(node=>[node.id,0]))
 for(const {a,b} of city.roads){
@@ -221,7 +222,7 @@ function clearance(car,other,shift=0){
 // crossing. Reserve a gap in the target lane for the entire manoeuvre.
 function pass(car,traffic,room,player){
   const {lane,s}=car,target=lane.adjacent
-  if(!target||s<18||lane.length-s<52||car.change||room<29||room>58||car.speed<5)return false
+  if(!target||s<18||lane.length-s<52||car.change||car.realign||room<29||room>58||car.speed<5)return false
   if(car.ahead?.lane===lane&&car.ahead.s-s<33)return false
   const shift=target.offset-lane.offset
   if(player&&clearance(car,player,shift)<48)return false
@@ -337,7 +338,7 @@ function advanceDistrict(car,player,loose,dt){
   let desired=divided&&car.slow?1:0
   if(divided&&car.detour>0)desired=car.side
   if(pass)desired=1-car.side
-  let change=desired!==car.side&&!car.change
+  let change=desired!==car.side&&!car.change&&!car.realign
   if(change){
     const shift=(desired-car.side)*4
     if(player&&clearance(car,player,shift)<65)change=false
@@ -476,6 +477,7 @@ export class CityTraffic{
   }
   dislodge(car){
     if(car.loose)return
+    leaveLane(car)
     this.unlink(car)
     this.changing.delete(car)
     car.change=null
@@ -502,6 +504,7 @@ export class CityTraffic{
     this.loose.delete(car)
   }
   enter(car,lane){
+    car.recovery=car.realign=null
     car.lane=lane
     car.ahead=lane.last
     lane.last=car
@@ -524,6 +527,7 @@ export class CityTraffic{
   }
   step(dt,player){
     this.time+=dt
+    for(const car of this.loose)rejoin(this,car,player,car.recovery?.lane.pack?placeDistrict:place)
     if(this.districts.length)orderDistrictTraffic(this.districts,this.cars)
     for(const car of this.cars){
       capture(car)
@@ -540,7 +544,8 @@ export class CityTraffic{
       }
       if(car.lane.pack)placeDistrict(car,dt)
       else place(car,dt)
-      if(!car.change&&this.changing.size)this.changing.delete(car)
+      if(car.realign)steerBack(car,dt)
+      if(!car.change&&!car.realign&&this.changing.size)this.changing.delete(car)
     }
   }
 }

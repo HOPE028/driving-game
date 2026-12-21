@@ -1,4 +1,5 @@
 import {CityTraffic} from './city-traffic.js'
+import {noteImpact} from './city-rejoin.js'
 import {applyContactDamage} from './vehicle-contact.js'
 import {collide,hull,settle,speedAfterImpact,syncGround,vehicleHit} from './impact-physics.js'
 
@@ -41,6 +42,7 @@ export class CityTour {
       if(!hit)break
       const {vx,vz}=car
       const result=collide(car,null,hit,this.props)
+      if(car!==trial.car)noteImpact(car,result,this.traffic.time)
       if(car!==trial.car||result.closing<.2)continue
       const s=Math.sin(car.yaw),c=Math.cos(car.yaw)
       const dx=result.x-car.x,dz=result.z-car.z
@@ -65,6 +67,7 @@ export class CityTour {
       traffic.dislodge(other)
       const {vx,vz}=car
       const impact=collide(car,other,hit)
+      noteImpact(other,impact,traffic.time)
       if(traffic.time<(this.cooldown.get(other)??0))continue
       if(applyContactDamage(trial,impact,vx,vz))this.cooldown.set(other,traffic.time+.35)
     }
@@ -76,7 +79,9 @@ export class CityTour {
         const hit=vehicleHit(a,b)
         if(!hit)continue
         traffic.dislodge(b)
-        collide(a,b,hit)
+        const impact=collide(a,b,hit)
+        noteImpact(a,impact,traffic.time)
+        noteImpact(b,impact,traffic.time)
       }
       this.obstacles(a,trial)
       settle(a,track.locate(a.x,a.z),dt)
