@@ -93,7 +93,7 @@ function drawOverview(city){
     'Essen-Gordon Expressway':[1330,1501,'#ffcf72']
   }:{
     'North Ramp':[265,-748],'East Ramp':[588,-156],
-    [oldTown.name]:[0,-485,'#ffc38c'],
+    [oldTown.name]:[0,-445,'#ffc38c'],
     'Kōyō Circle':[-252,-997],'Minato Circle':[1230,42],
     'Bay Expressway':[760,-1480,'#ffcf72'],'Shrine Coast':[725,-1040,'#69f2ff'],
     'Maple Pass':[-535,-1109,'#ff9d86'],'Harbour Road':[1340,247,'#82efcb'],

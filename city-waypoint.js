@@ -2,10 +2,18 @@ import {districts,gothamDistricts,gothamLandmarks,scenicPath} from './city-start
 import {city} from './city-layout.js'
 import {circles,decks} from './city-routes.js'
 import {planTrip} from './city-guide.js'
+import {hikariLandmarks,scenicDrives,planDrive} from './city-drives.js'
 
 const byId=id=>document.getElementById(id)
 const distance=m=>m>=1000?(m/1000).toFixed(1)+' km':Math.round(m)+' m'
 const symbols={Left:'↰',Right:'↱','U-turn':'↶',Exit:'↖',Ahead:'↑',Enter:'↻'}
+
+function trace(points){
+  const path=new Path2D()
+  path.moveTo(points[0].x,points[0].z)
+  for(let i=1;i<points.length;i++)path.lineTo(points[i].x,points[i].z)
+  return path
+}
 
 // Bind a route to the current trip. The dashboard, rotating map and
 // overview use the same line. No navigation state is saved to the garage.
@@ -13,37 +21,61 @@ export function waypoints(layout=city){
   const chart=byId('cityChart'),menu=byId('cityDestination'),clear=byId('cityClear')
   const remaining=byId('cityRemaining'),pin=byId('cityPin'),trail=byId('cityTrail')
   const cue=byId('cityCue'),action=byId('cityAction'),street=byId('cityStreet'),icon=byId('cityDirection')
-  const locations=new Map()
-  const empty=new Option('Choose destination','')
+  const future=byId('cityFuture'),stops=byId('cityStops'),stage=byId('cityStage')
+  const locations=new Map(),drives=new Map()
+  const empty=new Option('Destination or scenic drive','')
   const custom=new Option('On map','custom')
   custom.hidden=true
   menu.replaceChildren(empty,custom)
-  function group(title,items){
+  function group(title,items,tours=false){
     const group=document.createElement('optgroup')
     group.label=title
-    for(const {name,spawn} of items){
-      locations.set(name,spawn)
-      group.append(new Option(name,name))
+    for(const item of items){
+      const key=tours?'drive-'+drives.size:item.name
+      if(tours)drives.set(key,item)
+      else locations.set(key,item.spawn)
+      group.append(new Option(item.name,key))
     }
     menu.append(group)
   }
+  group('Scenic drives',scenicDrives(layout),true)
   group('Districts',layout.highway?gothamDistricts:districts)
   group('Landmarks',layout.highway?gothamLandmarks:[
-    {name:'Hikari Tower',spawn:{x:0,z:-296}},
-    {name:'Minato Bridge',spawn:{x:750,z:-1422}},
-    {name:'Hinoki Tunnel',spawn:{x:-844,z:-146}},
+    ...hikariLandmarks,
     ...circles.filter(h=>!locations.has(h.name)).map(h=>({name:h.name,spawn:{x:h.x+h.radius,z:h.z}}))
   ])
   if(!layout.highway)group('Connections',decks.filter(d=>!locations.has(d.name)).map(d=>({
     name:d.name,spawn:d.line[Math.floor(d.line.length*.5)]
   })))
-  let plan,last,path,arrival,driver,clock
+  let plan,last,path,arrival,driver,clock,tail,onward,active
   function label(target,value){
     if(target.textContent!==value)target.textContent=value
   }
+  function preview(next){
+    if(tail===next)return
+    tail=next
+    onward=null
+    stops.replaceChildren()
+    if(!next?.lines.length){
+      future.removeAttribute('d')
+      return
+    }
+    // The overview shows the full trip. On the two driving maps a
+    // single continuation makes a nearby turn beyond the stop visible.
+    onward=trace(next.lines[0])
+    future.setAttribute('d',scenicPath(next.lines))
+    for(const {x,z} of next.stops){
+      const dot=document.createElementNS(stops.namespaceURI,'circle')
+      dot.setAttribute('cx',x)
+      dot.setAttribute('cy',z)
+      dot.setAttribute('r',30)
+      stops.append(dot)
+    }
+  }
   function cancel(){
-    plan=last=path=arrival=null
-    cue.hidden=clear.hidden=true
+    plan=last=path=arrival=active=null
+    cue.hidden=clear.hidden=stage.hidden=true
+    preview(null)
     trail.removeAttribute('d')
     pin.setAttribute('visibility','hidden')
     label(remaining,'Or tap a road')
@@ -52,17 +84,16 @@ export function waypoints(layout=city){
   }
   function select(point,name){
     cancel()
-    if(!point)return
-    plan=planTrip(point,name,layout)
-    const {target}=plan
+    if(drives.has(name))plan=planDrive(drives.get(name),layout)
+    else if(point)plan=planTrip(point,name,layout)
+    else return
     if(name)menu.value=name
     else{
-      custom.textContent='Pin · '+target.name
+      custom.textContent='Pin · '+plan.target.name
       custom.hidden=false
       menu.value='custom'
     }
     pin.setAttribute('visibility','visible')
-    pin.setAttribute('transform','translate('+target.x+' '+target.z+')')
     clear.hidden=false
     if(driver)update(driver,clock)
   }
@@ -97,6 +128,13 @@ export function waypoints(layout=city){
     last={x:car.x,z:car.z,yaw:car.yaw}
     const route=plan.route(car)
     cue.hidden=false
+    if(active!==route.target){
+      active=route.target
+      pin.setAttribute('transform','translate('+active.x+' '+active.z+')')
+    }
+    preview(route.future)
+    stage.hidden=!route.count||route.arrived
+    street.hidden=false
     if(route.arrived){
       arrival=time
       path=null
@@ -107,20 +145,25 @@ export function waypoints(layout=city){
       label(remaining,'Arrived')
       return
     }
-    path=new Path2D()
-    path.moveTo(route.points[0].x,route.points[0].z)
-    for(let i=1;i<route.points.length;i++)path.lineTo(route.points[i].x,route.points[i].z)
+    path=trace(route.points)
     if(!byId('cityOverview').hidden)trail.setAttribute('d',scenicPath([route.points]))
     const step=route.cue
     label(icon,layout.bay&&step.action.startsWith('Exit ')?'↗':symbols[step.action]??'↻')
     label(action,step.action+' · '+distance(step.metres))
     label(street,step.street)
-    label(remaining,distance(route.length))
+    if(route.count){
+      street.hidden=step.street===active.name
+      label(stage,route.number+' / '+route.count+' · '+active.name)
+    }
+    label(remaining,distance(route.total??route.length))
   }
   function draw(ctx,width=10){
     if(!path)return
     ctx.save()
     ctx.lineCap=ctx.lineJoin='round'
+    if(onward){
+      ctx.lineWidth=width*.7;ctx.strokeStyle='#95efe1';ctx.stroke(onward)
+    }
     ctx.lineWidth=width*1.55;ctx.strokeStyle='#152733';ctx.stroke(path)
     ctx.lineWidth=width;ctx.strokeStyle='#c0ff65';ctx.stroke(path)
     ctx.beginPath()
@@ -129,7 +172,14 @@ export function waypoints(layout=city){
     ctx.lineWidth=width*.32;ctx.strokeStyle='#0b192b';ctx.stroke()
     ctx.restore()
   }
-  return {update,draw,open(){last=null},dispose(){
+  // Restart Run returns to the original launch. Repair Nearby leaves
+  // the itinerary and stop count alone and reroutes from the repair.
+  function reset(){
+    driver=last=null
+    if(arrival!=null)cancel()
+    else plan?.reset?.()
+  }
+  return {update,draw,reset,open(){last=null},dispose(){
     cancel()
     menu.onchange=menu.onkeydown=chart.onclick=clear.onclick=clear.onkeydown=null
   }}

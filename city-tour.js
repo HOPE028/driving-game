@@ -34,6 +34,7 @@ export class CityTour {
     this.traffic=new CityTraffic(this.specs,true,this.options.traffic,this.options.spawn,this.options.layout)
     this.cooldown=new WeakMap()
     this.props?.reset()
+    this.guide?.reset()
   }
   obstacles(car,trial){
     for(let i=0;i<4;i++){
