@@ -1,0 +1,110 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {CARS} from '../cars.js'
+import {cityAudio,landingBuffer,relativeSound,trafficEngine} from '../city-audio.js'
+import {MotorAudio} from '../audio.js'
+
+const fleet=['sti','s13','r35','raptor','gt3rs','countach','aventador','laferrari'].map(id=>CARS.find(c=>c.id===id))
+
+test('oncoming traffic drops in pitch as it passes and follows the driver’s right ear',()=>{
+  const car={x:1,z:0,yaw:0,vz:-27}
+  const other={x:5,z:-12,vz:30}
+  const approaching=relativeSound(car,other)
+  other.z=12
+  const leaving=relativeSound(car,other)
+  assert.ok(approaching.doppler>1.15&&leaving.doppler<.86)
+  assert.ok(approaching.pan>0&&leaving.pan>0)
+  assert.ok(relativeSound({...car,yaw:Math.PI},other).pan<0)
+  other.vz=car.vz
+  assert.equal(relativeSound(car,other).doppler,1)
+  assert.equal(relativeSound(car,{...other,z:95}).gain,0)
+  assert.ok(relativeSound(car,{...other,groundY:20}).gain<leaving.gain)
+  assert.equal(relativeSound(car,car).pan,0)
+})
+
+test('each traffic car upshifts on its own gearing without hunting or exceeding redline',()=>{
+  const revs=new Set()
+  for(const spec of fleet){
+    const moving=speed=>({speed,spec})
+    assert.equal(trafficEngine(moving(0)).rpm,spec.idleRpm)
+    revs.add(trafficEngine(moving(16)).rpm)
+    let gear=0
+    for(let i=0;i<400;i++){
+      const car=moving(i/10)
+      const state=trafficEngine(car,gear)
+      assert.ok(state.gear>=gear&&state.gear<spec.gearRatios.length)
+      assert.ok(state.rpm<=spec.redline&&state.rpm>=spec.idleRpm)
+      if(state.gear>gear)assert.equal(trafficEngine(moving(car.speed-.1),state.gear).gear,state.gear)
+      gear=state.gear
+    }
+    assert.ok(gear>=2)
+    assert.equal(trafficEngine(moving(0),gear).gear,0)
+  }
+  assert.ok(revs.size>=6)
+})
+
+const buffers={
+  sampleRate:24000,
+  createBuffer(n,length,sampleRate){
+    const channels=Array.from({length:n},()=>new Float32Array(length))
+    return {length,sampleRate,duration:length/sampleRate,getChannelData:i=>channels[i]}
+  }
+}
+
+test('all eight traffic engines and six landing materials have bounded, distinct waveforms',()=>{
+  const sound=new MotorAudio()
+  sound.ctx=buffers
+  sound.v6=buffers.createBuffer(2,48000,24000)
+  sound.v6.getChannelData(0).fill(.4)
+  for(const spec of fleet){
+    const loop=sound.trafficExhaust(spec.id)
+    assert.equal(loop.duration,2)
+    assert.ok(loop.getChannelData(0).some(x=>x>.01))
+    assert.ok(loop.getChannelData(0).every(Number.isFinite))
+    assert.notEqual(loop,sound.v6)
+  }
+  const durations=new Set()
+  for(const kind of ['lamp','signal','tree','rail','vending','planter']){
+    const b=landingBuffer(buffers,kind),s=b.getChannelData(0)
+    durations.add(s.length)
+    assert.ok(s.some(x=>x>.1))
+    assert.ok(s.every(x=>Number.isFinite(x)&&Math.abs(x)<=1))
+    assert.ok(Math.abs(s.at(-1))<.001)
+  }
+  assert.equal(durations.size,6)
+})
+
+test('rush hour holds five nearby voices, reuses the exhaust, releases old loops and respects muted impacts',()=>{
+  let started=0,stopped=0,baked=0,hits=0
+  const param=()=>({setTargetAtTime(value){assert.ok(Number.isFinite(value))}})
+  const node=()=>({connect(other){return other},disconnect(){},gain:param(),frequency:param(),Q:param(),pan:param()})
+  const ctx={currentTime:0,...buffers,createGain:node,createStereoPanner:node,createBiquadFilter:node,
+    createBufferSource:()=>({...node(),playbackRate:param(),start(){started++},stop(){stopped++;this.onended()}})}
+  const sound={driving:true,ctx,noise:{duration:2},levels:{engine:1,tires:1,impacts:1},
+    channels:{engine:node(),tires:node()},trafficExhaust(){baked++;return {duration:2}},impacts:{play(){hits++}}}
+  const props={debris:{}}
+  const city=cityAudio(sound,props)
+  const player={x:0,z:0,groundY:0,vx:0,vz:0,yaw:0,wetness:0,spec:fleet[2]}
+  const traffic={cars:Array.from({length:1200},(_,i)=>({index:i,x:i+4,z:7,groundY:0,lift:0,
+    speed:17,vx:0,vz:17,spec:fleet[0]}))}
+  city.update(player,traffic,false,0)
+  assert.equal(started,10)
+  ctx.currentTime+=.04
+  city.update(player,traffic,true,0)
+  assert.equal(started,10)
+  assert.equal(baked,1)
+  props.debris.onLand('lamp',3,0,6,9)
+  assert.equal(hits,1)
+  sound.levels.impacts=0
+  ctx.currentTime+=.1
+  props.debris.onLand('lamp',3,0,6,9)
+  assert.equal(hits,1)
+  player.x=600
+  city.update(player,traffic,true,0)
+  assert.equal(started,20)
+  assert.equal(stopped,10)
+  city.update(player,{cars:[]},false,0)
+  assert.equal(started,stopped)
+  city.dispose()
+  assert.equal(props.debris.onLand,undefined)
+})

@@ -95,6 +95,8 @@ Click or tap the rotating minimap to see the whole city with north at the top. Y
 
 Traffic uses all four ramps in both directions. Watch the indicators as drivers merge before a circle, give way to cars already on the circle and take different exits. On the drift pier, traffic stays on the rim. Choose **Off** to have the whole road to yourself.
 
+Listen for nearby traffic on either side. The engine pitch changes as cars pass and the tires get louder on wet pavement. In the sound mixer, **Engine** controls passing engines and tunnel echoes, **Tires & road** controls spray and tire hiss, and **Impacts & scrapes** controls the sound of street furniture hitting the ground.
+
 Each wheel can climb the raised sidewalks. Watch for streetlights and railings that can break away, and solid buildings beyond them. A hard impact can send cars sliding into traffic or roll them onto their side or roof. With Crash simulator off, **R** resets the car, trip, traffic and street furniture. With it on, **R** repairs your car at a nearby clear spot and keeps the trip and city running.
 
 From the pause menu, choose **District and conditions** to start a new trip. The game remembers your city choices separately from the weather and circuit you selected for racing. Press **Esc** to close the overview or pause. **Back to garage** restores your racing circuit.
@@ -309,6 +311,8 @@ These optional GT-R exports stay out of Git. The Silvia uses its original GLB di
 Run `npm test` or `node --test tests/*.test.js`. The suite covers drivetrain, drifting and energy loss, assists, tires, barriers, projection, lap validity, ghost replay and simulated controllers. [tests/browser.mjs](tests/browser.mjs) exports a separate real-time Playwright lap check. Pass a fresh, already navigated page to `lapTest(page, {rain: false})` or `lapTest(page, {rain: true})`. The test driver issues digital keyboard events and captures the screen at several turns and the finish. The browser checks use an existing Playwright installation.
 
 For the city, run `node --test tests/city-drive.mjs` to drive the mountain and coastal loops and both directions of the Gotham expressway with steering and pedal inputs. [tests/city-map.mjs](tests/city-map.mjs) exports `cityMapTest(page)` for a fresh garage after the steering-wheel prompt. It covers destinations, wet night driving, changing districts and restoring racing preferences.
+
+[tests/city-audio.mjs](tests/city-audio.mjs) exports `cityAudioTest(page)`. It renders the stereo traffic mix offline, including cabin attenuation, building occlusion, wet tires, separate volume controls and fixture impacts.
 
 [tests/loading.mjs](tests/loading.mjs) exports `startupRetryTest(page, url)` for a blank page. It interrupts a required game file and verifies that Reload game returns to the garage at the same URL.
 

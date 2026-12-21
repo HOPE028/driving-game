@@ -28,6 +28,7 @@ export function cityDebris(root,max,ground){
   let cursor=0,seq=0
   function burst(kind,x,y,z,dx,dz,speed,landed=false){
     if(speed<.55)return
+    if(landed)emitter.onLand?.(kind,x,y,z,speed)
     const random=randomSequence((x*779+z*113+speed*17+seq++*911)|0)
     const tree=kind==='tree',pot=kind==='planter',electric=kind==='signal'||kind==='lamp'
     const paint=tree?leaves:pot?chips:kind==='vending'||landed&&electric?glass:metal
@@ -98,10 +99,11 @@ export function cityDebris(root,max,ground){
     replacePrefix(colors,n)
     if(!n){fragments.length=0;cursor=0}
   }
-  return {burst,step,draw,reset(){
+  const emitter={burst,step,draw,reset(){
     fragments.length=0
     cursor=seq=0
     mesh.visible=false
     g.setDrawRange(0,0)
   }}
+  return emitter
 }

@@ -457,6 +457,15 @@ export class MotorAudio {
     this.lastPop = -1
   }
 
+  // Use the same firing order as the selected car, but never take over
+  // the player's exhaust source. A city trip caches one loop per make.
+  trafficExhaust(id) {
+    if (id !== 'r35') return bankBuffer(this.ctx, voices[id])
+    const outside = this.ctx.createBuffer(1, this.v6.length, this.v6.sampleRate)
+    outside.getChannelData(0).set(this.v6.getChannelData(0))
+    return outside
+  }
+
   changeEngine(profile) {
     const ctx = this.ctx
     const gtr = profile === voices.r35

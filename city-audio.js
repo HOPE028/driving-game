@@ -1,0 +1,191 @@
+import {track} from './audio-nodes.js'
+import {createTunnelEcho} from './monaco-audio.js'
+
+const clamp=(x,lo=0,hi=1)=>Math.min(hi,Math.max(lo,x))
+const range=90
+const capacity=5
+const soundSpeed=343
+
+// Direction is from listener to source. A parked car can hear the
+// pitch change as a car passes, but a convoy at equal speed hears none.
+export function relativeSound(ear,source){
+  const x=source.x-ear.x,z=source.z-ear.z
+  const height=(source.groundY??0)+(source.lift??0)-(ear.groundY??0)-(ear.lift??0)
+  const distance=Math.hypot(x,z,height)
+  const radius=Math.max(distance,1)
+  const radial=car=>((car.vx??0)*x+(car.vz??0)*z)/radius
+  const pan=(x*Math.cos(ear.yaw)-z*Math.sin(ear.yaw))/radius
+  return {
+    distance,pan:pan*.94,
+    doppler:clamp((soundSpeed+radial(ear))/(soundSpeed+radial(source)),.6,1.52),
+    gain:clamp((range-distance)/32)/Math.sqrt(1+(distance/6)**2)
+  }
+}
+
+// Estimate a street driver's shifts with the actual final drive, tire
+// radius and ratios. Hold a gear through small changes in queue speed.
+export function trafficEngine(car,gear=0){
+  const {gearRatios:ratios,redline,idleRpm,wheelRadius,finalDrive}=car.spec
+  const rpm=car.speed*30*finalDrive/(Math.PI*wheelRadius)
+  const shift=redline*.44
+  while(gear+1<ratios.length&&rpm*ratios[gear]>shift)gear++
+  while(gear>0&&rpm*ratios[gear-1]<shift*.78)gear--
+  return {gear,rpm:clamp(rpm*ratios[gear],idleRpm,redline)}
+}
+
+function loop(ctx,buffer,bus,type,offset){
+  const source=ctx.createBufferSource(),filter=ctx.createBiquadFilter()
+  const level=ctx.createGain(),side=ctx.createStereoPanner()
+  source.loop=true
+  source.buffer=buffer
+  filter.type=type
+  filter.channelCountMode='explicit'
+  filter.channelCount=1
+  filter.Q.value=type==='bandpass'?.77:-2
+  level.gain.value=0
+  source.connect(filter).connect(level).connect(side).connect(bus)
+  source.start(ctx.currentTime,offset*buffer.duration)
+  return {
+    mix(t,rate,frequency,pan,volume){
+      track(source.playbackRate,rate,t,.024)
+      track(filter.frequency,frequency,t,.052)
+      track(side.pan,pan,t,.021)
+      track(level.gain,volume,t,.032)
+    },
+    close(t){
+      track(level.gain,0,t,.012)
+      source.onended=()=>{
+        source.disconnect()
+        filter.disconnect()
+        level.disconnect()
+        side.disconnect()
+        source.onended=null
+      }
+      source.stop(t+.072)
+    }
+  }
+}
+
+function passing(sound,car,buffer){
+  const {ctx,channels}=sound
+  const engine=loop(ctx,buffer,channels.engine,'lowpass',car.index*.783%1)
+  const tires=loop(ctx,sound.noise,channels.tires,'bandpass',car.index*.393%1)
+  let gear=0,previous=car.speed,last=ctx.currentTime
+  return {
+    update(t,ear,cabin,props){
+      const {distance,gain,pan,doppler}=relativeSound(ear,car)
+      const muffled=distance>14&&props?.hidesCar?.(
+        {x:ear.x,y:ear.groundY+1.25,z:ear.z},{x:car.x,y:car.groundY+1,z:car.z},distance)
+      const volume=gain*(cabin?.52:1)*(muffled?.22:1)
+      const cutoff=(muffled?.25:1)*(cabin?.63:1)
+      const state=trafficEngine(car,gear)
+      gear=state.gear
+      const roll=clamp(car.speed/28)
+      const load=car.braking?0:clamp((car.speed-previous)/(2.6*Math.max(.01,t-last)))
+      const firing=car.loose?0:.18+.16*roll+.32*load
+      const speed=clamp(Math.hypot(ear.vx-car.vx,ear.vz-car.vz)/50)
+      const wash=clamp(car.speed/5)*(.043+.12*roll+.074*speed)*(1+ear.wetness*.84)
+      engine.mix(t,state.rpm/3600*doppler,(740+800*load+460*roll)*cutoff,pan,volume*firing)
+      tires.mix(t,doppler*(.85+.28*roll),(520+570*roll+1400*ear.wetness)*cutoff,pan,
+        volume*wash*clamp(1-car.lift*3))
+      last=t
+      previous=car.speed
+    },
+    close(t){engine.close(t);tires.close(t)}
+  }
+}
+
+// A separate sound at the landing point, after the initial bumper hit.
+// Short overlapping resonances keep the final strikes distinguishable
+// from the chassis thud, even with several poles coming down together.
+const timbres={
+  vending:[.43,[183,337,1750,2650],20],
+  lamp:[.61,[248,491,836,2420],10],
+  signal:[.52,[157,351,724,1990],16],
+  rail:[.39,[282,536,1130],6],
+  tree:[.57,[112,166,329],26],
+  planter:[.37,[439,903,1292],17]
+}
+export function landingBuffer(ctx,kind){
+  const [duration,notes,knocks]=timbres[kind]??timbres.rail
+  const rate=ctx.sampleRate
+  const buffer=ctx.createBuffer(1,Math.ceil(duration*rate),rate),data=buffer.getChannelData(0)
+  for(let k=0;k<knocks;k++){
+    const start=k?Math.floor(data.length*(.02+.72*Math.random()**2)):0
+    const gain=k?.2*(1-start/data.length):.37
+    const hz=notes[k%notes.length]*(.97+Math.random()*.06)
+    const w=2*Math.PI*hz/rate
+    const decay=Math.exp(-(k?72:kind==='tree'?34:12)/rate)
+    let level=gain,low=0
+    for(let i=0;i+start<data.length&&level>.0001;i++){
+      low+=(Math.random()*2-1-low)*(kind==='tree'?.16:.73)
+      const edge=clamp((data.length-start-i)/(.014*rate))
+      data[start+i]+=edge*level*(Math.sin(w*i)+low*(kind==='tree'?3:.59))
+      level*=decay
+    }
+  }
+  // When several pieces land in the same few milliseconds, leave room
+  // for the other voices without flattening the quieter fragments.
+  let peak=1
+  for(let i=0;i<data.length;i++)peak=Math.max(peak,Math.abs(data[i]))
+  if(peak>1)for(let i=0;i<data.length;i++)data[i]/=peak
+  return buffer
+}
+
+export function cityAudio(sound,props){
+  const {ctx}=sound,voices=new Map(),exhausts=new Map(),landings=new Map()
+  const near=[]
+  let ear,cabin,echo,lastTrip,last=-Infinity,lastHit=-Infinity
+  function onLand(kind,x,y,z,speed){
+    if(!ear||!sound.driving||ctx.currentTime-lastHit<.036||!sound.levels.impacts)return
+    const {gain,pan}=relativeSound(ear,{x,z,groundY:y})
+    if(gain<.04)return
+    if(!landings.has(kind))landings.set(kind,landingBuffer(ctx,kind))
+    const buffer=landings.get(kind),rate=.89+.22*Math.random()
+    sound.impacts.play(buffer,gain*clamp(speed/9)*(.79-.23*Number(cabin)),rate,pan,buffer.duration/rate)
+    lastHit=ctx.currentTime
+  }
+  if(props?.debris)props.debris.onLand=onLand
+  function update(player,traffic,cockpit,cover){
+    ear=player
+    cabin=cockpit&&!player.spec.openWheel
+    const t=ctx.currentTime
+    if(cover>.02)echo??=createTunnelEcho(sound)
+    echo?.update(cover>.22)
+    if(t-last<.025&&lastTrip===traffic)return
+    lastTrip=traffic
+    last=t
+    near.length=0
+    if(sound.levels.engine||sound.levels.tires)for(const car of traffic.cars){
+      const x=car.x-player.x,z=car.z-player.z
+      if(Math.abs(x)>range||Math.abs(z)>range||car.loose&&car.speed<.2)continue
+      const d=x*x+z*z
+      if(d>=range**2)continue
+      // Keep a slight preference for an audible engine. A pair of cars
+      // creeping side by side should not keep stealing each other's voice.
+      const rank=d*(voices.has(car)?.73:1)/(1+clamp(car.speed/18))
+      if(near.length===capacity&&rank>=near.at(-1).rank)continue
+      let i=near.length
+      while(i>0&&rank<near[i-1].rank)i--
+      near.splice(i,0,{car,rank})
+      if(near.length>capacity)near.pop()
+    }
+    for(const [car,voice] of voices){
+      if(near.some(v=>v.car===car))continue
+      voice.close(t)
+      voices.delete(car)
+    }
+    for(const {car} of near){
+      const id=car.spec.id
+      if(!exhausts.has(id))exhausts.set(id,sound.trafficExhaust(id))
+      if(!voices.has(car))voices.set(car,passing(sound,car,exhausts.get(id)))
+      voices.get(car).update(t,player,cabin,props)
+    }
+  }
+  return {ctx,update,dispose(){
+    if(props?.debris?.onLand===onLand)delete props.debris.onLand
+    echo?.dispose()
+    for(const voice of voices.values())voice.close(ctx.currentTime)
+    voices.clear()
+  }}
+}

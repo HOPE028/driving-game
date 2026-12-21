@@ -7,6 +7,7 @@ import {cityScenery} from './city-scenery.js'
 import {loadTrafficModels,trafficView} from './city-vehicles.js'
 import {cityHud} from './city-hud.js'
 import {waypoints} from './city-waypoint.js'
+import {cityAudio} from './city-audio.js'
 import {mapLighting} from './night-lighting.js'
 
 function release(root){
@@ -48,7 +49,7 @@ export async function loadCity(options={}){
     tour.guide=waypoints(city)
     const hud=cityHud(tour.guide,city)
     const prior=scene.onBeforeRender
-    let prepare,blend=1,detail,economy,enhanced,wet=false
+    let prepare,ambience,blend=1,detail,economy,enhanced,wet=false
     scene.onBeforeRender=function(renderer,active,camera,...rest){
       streets.daylight?.(renderer,camera,scene.userData.quality,enhanced&&!wet&&!scene.userData.night,tour.traffic.time)
       prepare?.(camera,tour.traffic,blend,detail,economy,scene.userData.night,enhanced&&wet)
@@ -73,9 +74,17 @@ export async function loadCity(options={}){
           scene.fog.density=(wet?.0057-.0021*coast:clear)*(scene.userData.night?1.2:1)
         }
       },
+      updateCityAudio(sound,car,cockpit){
+        if(!sound.driving||!sound.ctx||!sound.driveMix)return
+        if(ambience&&ambience.ctx!==sound.ctx){ambience.dispose();ambience=null}
+        ambience??=cityAudio(sound,streets.props)
+        // The waterfront expressway already has its own tunnel mix.
+        ambience.update(car,tour.traffic,cockpit,city===hikari?city.tunnelShade(car):0)
+      },
       updateHud(car,trip){hud(car,tour.traffic,trip)},
       dispose(){
         scene.onBeforeRender=prior
+        ambience?.dispose()
         hud.dispose()
         prepare?.dispose()
         streets.dispose()

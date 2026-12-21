@@ -185,9 +185,12 @@ test('fragment count is bounded, debris lands on local surfaces and the batch go
   const root=new Group()
   let groundChecks=0
   const particles=cityDebris(root,true,()=>{groundChecks++;return .15})
+  const sounds=[]
+  particles.onLand=(...args)=>sounds.push(args)
   const mesh=root.children[0]
   assert.ok(!mesh.visible)
   for(let j=0;j<80;j++)particles.burst(j%2?'tree':'lamp',2,.6,1,1,0,20)
+  assert.equal(sounds.length,0)
   particles.draw()
   assert.equal(mesh.geometry.drawRange.count,480*3)
   const start=mesh.geometry.attributes.position.array.slice()
@@ -200,7 +203,8 @@ test('fragment count is bounded, debris lands on local surfaces and the batch go
   particles.draw()
   assert.equal(mesh.geometry.drawRange.count,0)
   assert.ok(!mesh.visible)
-  particles.burst('planter',0,.5,0,0,1,4)
+  particles.burst('planter',0,.5,0,0,1,4,true)
+  assert.deepEqual(sounds,[['planter',0,.5,0,4]])
   particles.draw()
   assert.ok(mesh.visible)
   particles.reset()
