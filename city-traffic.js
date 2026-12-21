@@ -1,6 +1,6 @@
 import {city} from './city-layout.js'
 import {exits} from './city-routes.js'
-import {circleRoom,connectDistricts,orderDistrictTraffic} from './city-junctions.js'
+import {circlePace,circleRoom,connectDistricts,orderDistrictTraffic} from './city-junctions.js'
 import {leaveLane,rejoin,steerBack} from './city-rejoin.js'
 
 const degree=new Map(city.nodes.map(node=>[node.id,0]))
@@ -220,6 +220,7 @@ function oncomingPlayer(lane,player){
   const x=player.x-end.node.x,z=player.z-end.node.z
   const d=x*dx+z*dz
   if(d< -10||d>145||Math.abs(x*dz-z*dx)>9)return false
+  if(Math.abs((player.groundY??0)-(end.node.y??0))>3.5+.08*Math.abs(d))return false
   const closing=-player.vx*dx-player.vz*dz
   if(closing<.4)return d<=11&&closing>=-.4
   return closing>.72*player.speed&&d<11+4*closing
@@ -266,6 +267,9 @@ function clearance(car,other,shift=0){
   if(Math.abs(x)>70||Math.abs(z)>70)return Infinity
   const u=Math.sin(car.yaw),v=Math.cos(car.yaw),along=-x*u-z*v
   if(along<=0)return Infinity
+  // A vehicle on the viaduct mustn't brake for one directly underneath.
+  // Allow for grade. Keep treating a position without a height as local.
+  if(other.groundY!=null&&Math.abs(car.groundY-other.groundY)>3.5+.08*along)return Infinity
   const a=Math.abs(Math.sin(other.yaw-car.yaw)),b=Math.abs(Math.cos(other.yaw-car.yaw))
   const {length,width}=other.spec
   if(Math.abs(x*v-z*u+shift)>(car.spec.width+a*length+b*width)/2+.35)return Infinity
@@ -439,7 +443,7 @@ function advanceDistrict(car,player,loose,dt){
     room=Math.min(room,Math.max(0,car.merge-65))
     obstacle=Math.min(obstacle,Math.sqrt(10*room))
   }
-  const target=Math.min(car.limit,obstacle,following,room)
+  const target=Math.min(circlePace(car,remaining),obstacle,following,room)
   const speed=car.speed
   car.speed=Math.min(room/dt,Math.max(speed-6*dt,Math.min(speed+2*dt,target)))
   if(car.detour>0)car.detour-=car.speed*dt
@@ -537,6 +541,10 @@ export class CityTraffic{
     if(lane){
       lane.end.active.delete(car)
       lane.end.waiting.delete(car)
+      if(lane.waiter===car){
+        lane.end.waiting.delete(lane)
+        lane.waiter=null
+      }
       if(lane.last===car)lane.last=car.ahead?.lane===lane?car.ahead:null
       for(const behind of this.cars)if(behind.ahead===car)behind.ahead=car.ahead
       car.lane=car.ahead=null
@@ -596,7 +604,7 @@ export class CityTraffic{
   step(dt,player){
     this.time+=dt
     for(const car of this.loose)rejoin(this,car,player,car.recovery?.lane.pack?placeDistrict:place)
-    if(this.districts.length)orderDistrictTraffic(this.districts,this.cars)
+    if(this.districts.length)orderDistrictTraffic(this.districts,this.cars,dt,player)
     for(const car of this.cars){
       capture(car)
       if(car.loose)continue

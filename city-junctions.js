@@ -87,17 +87,61 @@ export function circleRoom(car,remaining){
   return room
 }
 
+// A driver waiting at the teeth can be the player. Use the direction of
+// the mouth so a parked car on the shoulder or in the exit lane doesn't
+// hold back circulating traffic.
+function waitingAt(lane,driver,player){
+  if(player&&player.speed<.4){
+    const m=lane.road.to,x=player.x-m.x,z=player.z-m.z
+    const ahead=x*m.dx+z*m.dz-player.spec.length*.5
+    const side=z*m.dx-x*m.dz
+    if(ahead>-.5&&ahead<9&&side>=0&&side<m.w&&
+      Math.sin(player.yaw)*m.dx+Math.cos(player.yaw)*m.dz>.8)return player
+  }
+  if(!driver||driver.speed>.2||lane.length-driver.s>driver.spec.length*.5+1.6)return
+  const back=driver.path.exit.last
+  if(!back||back.s>=10||back.speed>=3)return driver
+}
+
+// In a long stream leave a gap by easing off for a few seconds upstream.
+// Only slow a driver whose path continues across the blocked entrance.
+// Usual priorities, braking distance and the full gap test still apply.
+export function circlePace(car,remaining){
+  if(!car.crossing||!car.lane.end.waiting.size)return car.limit
+  const {path}=car
+  const here=path.station-remaining
+  for(const arm of car.lane.end.waiting){
+    if(path.exit.road.from===arm.road.to)continue
+    const target=arm.choices[0].station-arm.waiter.spec.length*.5-1.4
+    const d=(target-here+2*path.perimeter)%path.perimeter
+    if(d>14&&d<57&&remaining+path.length>d+11)return Math.min(car.limit,3.7)
+  }
+  return car.limit
+}
+
 // Only cars still on a deck share its overtaking lanes. Build short
 // ordered lists, with no artificial wrap from one end to the other.
-export function orderDistrictTraffic(lanes,cars){
+export function orderDistrictTraffic(lanes,cars,dt,player){
   for(const lane of lanes)if(lane.pack)lane.pack.length=0
   for(const car of cars)if(!car.loose&&car.lane?.pack)car.lane.pack.push(car)
-  for(const {pack} of lanes){
+  for(const lane of lanes){
+    const {pack}=lane
     if(!pack)continue
     pack.sort((a,b)=>a.s-b.s)
+    let front
     for(let i=0;i<pack.length;i++){
       pack[i].next=pack[i+1]
       pack[i].behind=pack[i-1]
+      if(!pack[i].crossing)front=pack[i]
     }
+    const first=waitingAt(lane,front,player)
+    if(!first&&!lane.waiter)continue
+    lane.waitTime=first===lane.waiter?lane.waitTime+dt:0
+    lane.waiter=first
+    // One invitation per stop. A parked player mustn't repeatedly
+    // slow a whole roundabout, even if they wait here for minutes.
+    const courtesy=lane.waitTime-5.5
+    if(courtesy>=0&&courtesy<5)lane.end.waiting.add(lane)
+    else lane.end.waiting.delete(lane)
   }
 }

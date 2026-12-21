@@ -46,6 +46,24 @@ test('street traffic follows the displayed heading through turns and changes of 
   }
 })
 
+test('a car on Crosstown does not stop traffic on Seventh Avenue underneath',()=>{
+  const {centre}=gotham.river
+  function follow(level){
+    const traffic=new CityTraffic(CARS[0],true,'normal',gotham.spawn,gotham)
+    const lane=traffic.lanes.find(l=>l.x===2&&l.dz<0&&l.z>centre&&l.z-l.length<centre)
+    const car=traffic.cars[0]
+    traffic.unlink(car)
+    traffic.enter(car,lane)
+    traffic.cars=[car]
+    const player={x:2,z:centre-2,yaw:Math.PI/2,spec:CARS[0],speed:0,groundY:gotham.locate(2,centre-2,level).baseY}
+    Object.assign(car,{x:2,z:player.z+15,s:lane.z-player.z-15,yaw:0,groundY:0,speed:8,ahead:null})
+    for(let i=0;i<3/stepSize;i++)traffic.step(stepSize,player)
+    return car.z-player.z
+  }
+  assert.ok(follow(4)<-3)
+  assert.ok(follow(0)>4)
+})
+
 test('traffic passes the spawn on the left, stops for a parked player and accelerates when clear',()=>{
   const traffic=new CityTraffic(CARS[0])
   const player={...city.spawn,x:-6,spec:CARS[0]}

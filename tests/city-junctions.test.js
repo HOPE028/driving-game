@@ -4,10 +4,63 @@ import {CARS} from '../cars.js'
 import {city} from '../city-layout.js'
 import {circles,decks,routeHeight} from '../city-routes.js'
 import {CityTraffic,green} from '../city-traffic.js'
+import {circlePace,circleRoom,orderDistrictTraffic} from '../city-junctions.js'
 import {contactOverlap} from '../vehicle-contact.js'
 
 const fleet=['sti','s13','r35','raptor','gt3rs','countach','aventador','laferrari'].map(id=>CARS.find(c=>c.id===id))
 const distance=(a,b)=>Math.hypot(b.x-a.x,b.z-a.z)
+
+test('a player waiting at Minato gets one gap without stopping the ring or weakening the yield rule',()=>{
+  const {districts}=new CityTraffic(fleet,true,'quiet')
+  const arm=districts.find(l=>l.pack&&l.road.name==='East Ramp')
+  const lane=districts.find(l=>l.end===arm.end&&l.road.name==='Harbour Road')
+  const player={...arm.road.sample(arm.length-5),speed:0,spec:fleet[0]}
+  const through=lane.choices.find(p=>p.exit.road.name==='Bay Expressway')
+  const other={lane,path:through,limit:7,crossing:true,spec:fleet[1]}
+  const line=arm.choices[0].station-player.spec.length/2-1.4
+  const remaining=through.station-line+30
+  const wait=seconds=>{
+    for(let i=0;i<seconds*30;i++)orderDistrictTraffic(districts,[],1/30,player)
+    return circlePace(other,remaining)
+  }
+  const yaw=player.yaw
+  player.yaw+=Math.PI
+  assert.equal(wait(7),7)
+  player.yaw=yaw
+  assert.equal(wait(5),7)
+  const slower=wait(1)
+  assert.ok(slower<7&&slower>3)
+  const exiting=lane.choices.find(p=>p.exit.road.name==='East Ramp')
+  assert.equal(circlePace({...other,path:exiting},remaining),7)
+  // A car already at the merge still has full priority.
+  other.s=lane.length-through.station+line
+  arm.end.active.add(other)
+  const incoming={lane:arm,path:arm.choices[1],spec:player.spec}
+  assert.equal(circleRoom(incoming,player.spec.length/2+1.4),0)
+  assert.equal(wait(5),7)
+  assert.equal(wait(6),7)
+  player.speed=2
+  assert.equal(wait(.1),7)
+  assert.ok(!arm.waiter)
+})
+
+test('a blocked exit or dislodged lead car never holds a roundabout open',()=>{
+  const traffic=new CityTraffic(fleet,true,'quiet')
+  const lane=traffic.districts.find(l=>l.pack&&l.road.name==='West Ramp')
+  const first=lane.last
+  first.s=lane.length-first.spec.length/2-1.4
+  first.speed=0
+  const wait=()=>{
+    for(let i=0;i<180;i++)orderDistrictTraffic(traffic.districts,[first],1/30)
+    return lane.end.waiting.has(lane)
+  }
+  first.path.exit.last={s:2,speed:0}
+  assert.equal(wait(),false)
+  first.path.exit.last=null
+  assert.equal(wait(),true)
+  traffic.dislodge(first)
+  assert.ok(!lane.end.waiting.has(lane)&&!lane.waiter)
+})
 
 test('all ramps, bypasses and mountain roads connect in both directions on the left',()=>{
   const {districts}=new CityTraffic(fleet,true,'quiet')
