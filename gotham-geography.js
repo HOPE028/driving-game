@@ -69,6 +69,7 @@ export const parks=[
   feature('Arkham Grounds',[257,319,285,318,313,334,326,350,295,361,276,366,265,350]),
   feature('Cape Carmine',[537,398,547,399,555,417,544,421]),
   feature('North Common',[450,200,475,203,484,213,451,214]),
+  feature('Bristol Woods',[539,39,547,35,560,37,566,49,562,59,549,63,538,54]),
   feature('Grand Circus',[387,570,395,563,402,564,408,571,402,582,393,583,387,577])
 ]
 export const lakes=[

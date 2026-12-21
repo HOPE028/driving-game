@@ -107,7 +107,7 @@ export function dressStreet(b,tile,network,sites){
   }
   for(const site of sites){
     const {name,kind,depth:d,approach}=site
-    if(!kind||approach<11)continue
+    if(!kind||approach<11||kind==='estate')continue
     const spot=(index,u,v,type)=>place(name+'/'+index,site,u,-d/2-v,type,.04,true)
     if(kind==='market'||kind==='press'){
       for(const side of [-1,1]){

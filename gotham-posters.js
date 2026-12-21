@@ -569,6 +569,67 @@ const prints={
     }
     label('A',0,-9,111,'#dfcf9e',104,'bold Georgia')
     label('1 8 5 2',0,45,13,'#d6c38c',82)
+  },
+  heraldry({c,fill,line,label}){
+    fill('#1d262f')
+    for(const a of [8,15]){
+      c.strokeStyle=a>8?'#8b6b42':'#dbbb7e'
+      c.lineWidth=2
+      c.strokeRect(a,a,512-a*2,256-a*2)
+    }
+    for(const k of [-1,1]){
+      c.save()
+      c.translate(256,128)
+      c.scale(k,1)
+      for(let i=0;i<8;i++){
+        const x=128+i*6,y=i*21-72
+        line([x,y,x+15,y-16,x+36,y-19,x+20,y-4,x,y],'#a47d4a',1,true)
+        line([x,y,x-11,y-14,x-23,y-16,x-18,y-5,x,y],'#dab97c',1,true)
+      }
+      c.restore()
+    }
+    line([156,40,356,40,338,149,298,193,256,219,214,193,174,149,156,40],'#c9a169',5)
+    label('W',256,117,122,'#ebd5a2',166,'bold Georgia')
+    label('✦',256,178,26,'#ebd5a2',48)
+  },
+  parlour({c,line,fill,random}){
+    const bg=c.createRadialGradient(257,61,8,257,115,300)
+    bg.addColorStop(0,'#ffde8f')
+    bg.addColorStop(.42,'#cf8a45')
+    bg.addColorStop(1,'#241522')
+    fill(bg)
+    for(const i of [0,1,2,3]){
+      c.fillStyle='#532b2070'
+      c.fillRect(0,22+i*48,512,4)
+    }
+    c.fillStyle='#3a201e'
+    c.fillRect(188,161,142,76)
+    c.fillRect(180,150,158,11)
+    line([210,232,217,184,261,172,298,185,304,232],'#d67741',1,true)
+    for(let i=0;i<14;i++){
+      const x=225+random()*62
+      line([x-6,232,x+1,201+random()*22,x+5,232],'#ffc55c',1,true)
+    }
+    for(const j of [0,1]){
+      c.save()
+      if(j){c.translate(512,0);c.scale(-1,1)}
+      c.fillStyle='#4e2a24'
+      c.fillRect(32,56,104,177)
+      for(let i=0;i<4;i++)for(let k=0;k<10;k++){
+        c.fillStyle=['#905e31','#82513d','#45232a','#6a4432'][Math.floor(random()*4)]
+        c.fillRect(37+9.5*k,64+i*41,9,36)
+      }
+      line([0,0,149,0,126,61,44,128,89,256,0,256],'#541e1f',1,true)
+      for(let i=1;i<5;i++)line([i*31,0,9*i,126,21*i,256],'#873e37',3)
+      line([0,129,44,129],'#dba366',4)
+      c.restore()
+    }
+    line([256,0,256,63,194,80,318,80,256,63],'#59301f',4)
+    for(let j=-3;j<=3;j++){
+      const x=256+j*19
+      line([x,78,x,63],'#ffeab3',6)
+      line([x,62,x,54],'#fffced',4)
+    }
   }
 }
 

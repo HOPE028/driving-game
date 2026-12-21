@@ -150,11 +150,15 @@ export function workshop(b,site,pass,max,identity=site){
   }
   // Each face uses its own threshold. Side windows stay inset even on
   // the shortest lot and the rear reads correctly from a passing flyover.
+  function wing(u,v,width,depth){
+    const [x,,z]=at(u,0,v)
+    return workshop(b,{...site,x,z,width,depth},pass,max,identity)
+  }
   function flank(dir){
     const face=dir?{rx:rz*dir,rz:-rx*dir,width:d,depth:w}:{rx:-rx,rz:-rz}
     // The inscription atlas is keyed by the original plot, independent of orientation.
     return workshop(b,{...site,...face},pass,max,identity)
   }
-  return {b,f,at,site,w,h,d,approach,max,near,far,body,lit,box,wall,ground,level,solid,sign,flank,
+  return {b,f,at,site,w,h,d,approach,max,near,far,body,lit,box,wall,ground,level,solid,sign,wing,flank,
     art,stone,glow,halo,beam,arch,drum,dome,window,doors,stairs,column}
 }
