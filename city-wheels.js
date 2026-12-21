@@ -16,6 +16,14 @@ const hubs={
   laferrari: [[.858,.333,1.321],[.852,.351,1.321]]
 }
 
+// Same FR, FL, RR, RL ordering as the player's tire contacts.
+export function trafficFootprint(spec){
+  return hubs[spec.id].flatMap(([half,,offset],axle)=>{
+    const along=axle?-offset:offset
+    return [{across:half,along},{across:-half,along}]
+  })
+}
+
 // The exterior exporter batches some wheels and stationary trim into
 // the same material. For these meshes keep a complete connected island
 // stationary if even one of its vertices reaches outside the tire.

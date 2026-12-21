@@ -1,11 +1,40 @@
 import {city} from './city-layout.js'
 import {inEastTunnel} from './gotham-expressway.js'
-import {routeName} from './city-routes.js'
+import {decks,routeSurface} from './city-routes.js'
 import {scenicPath,streetPath,boundsFor} from './city-starts.js'
 import {navigationPath,tourCourse} from './tracks.js'
 import {signalised,signalPhase,stopLine} from './city-traffic.js'
 
 const approaches=new WeakMap()
+
+// The triangles painted on roundabout approaches and Broadway give
+// priority to crossing traffic. Measure to the teeth from the bumper.
+export function yieldAhead(car,layout=city,road=layout===city?routeSurface(car.x,car.z):null){
+  const sx=-Math.sin(car.yaw),sz=-Math.cos(car.yaw)
+  function marker(node,remaining){
+    const distance=remaining-car.spec.length/2
+    if(distance< -1||distance>110)return null
+    return {node,distance:Math.max(0,Math.round(distance)),yield:true}
+  }
+  if(road){
+    const deck=decks.find(d=>d.name===road.name&&d.width===road.halfWidth)
+    if(!deck||Math.abs(road.lateral)>deck.width)return null
+    const heading=sx*road.nz-sz*road.nx
+    if(heading>.75&&deck.end.h)return marker(deck.end,deck.length-road.s-1.45)
+    if(heading<-.75&&deck.start.h)return marker(deck.start,road.s-1.45)
+  }
+  const line=layout.broadway
+  if(line)for(let i=1;i<line.length;i++){
+    const a=line[i-1],b=line[i]
+    if(car.z<a.z||car.z>b.z)continue
+    const len=Math.hypot(b.x-a.x,b.z-a.z),dx=(b.x-a.x)/len,dz=(b.z-a.z)/len
+    const x=car.x-a.x,z=car.z-a.z,along=x*dx+z*dz
+    if(Math.abs(x*dz-z*dx)>layout.halfWidth||Math.abs(sx*dx+sz*dz)<.85)return null
+    const forward=sx*dx+sz*dz>0
+    return marker(forward?b:a,(forward?len-along:along)-13.61)
+  }
+  return null
+}
 
 // Only show the light for our actual approach. Looking along the axis at
 // a T must never pick a light on the other side of a solid block.
@@ -138,19 +167,20 @@ export function cityHud(guide,layout=city){
   const north=new Path2D('M0 -7 L5 5 L0 2 L-5 5 Z')
   const w=canvas.width,h=canvas.height
   const update=(car,traffic,metres)=>{
-    const road=(layout.district??routeName)(car.x,car.z),place=road??tourCourse(layout.id).name
+    const section=layout===city?routeSurface(car.x,car.z):null
+    const road=section?.name??layout.district?.(car.x,car.z),place=road??tourCourse(layout.id).name
     if(district.textContent!==place){
       district.textContent=place
       district.classList.toggle('scenic',!!road)
     }
     overview(car)
     guide.update(car,traffic.time)
-    const light=nextLight(car,traffic.time,layout)
+    const light=yieldAhead(car,layout,section)??nextLight(car,traffic.time,layout)
     const text=(metres/1000).toFixed(2)+' km'
     if(trip.textContent!==text)trip.textContent=text
     signal.hidden=!light
     if(light){
-      const state=light.amber?'Amber':light.green?'Green':'Red'
+      const state=light.yield?'Yield':light.amber?'Amber':light.green?'Green':'Red'
       const info=state+' · '+light.distance+' m'
       if(signal.textContent!==info){
         signal.dataset.light=state
@@ -171,7 +201,16 @@ export function cityHud(guide,layout=city){
     c.lineWidth=16
     c.stroke(streets)
     guide.draw(c)
-    if(light){
+    if(light?.yield){
+      c.save()
+      c.translate(light.node.x,light.node.z)
+      c.rotate(-car.yaw)
+      c.beginPath()
+      c.moveTo(-9,-7);c.lineTo(9,-7);c.lineTo(0,9);c.closePath()
+      c.fillStyle='#fff';c.fill()
+      c.strokeStyle='#e33344';c.lineWidth=3;c.stroke()
+      c.restore()
+    }else if(light){
       c.beginPath()
       c.arc(light.node.x,light.node.z,9,0,Math.PI*2)
       c.strokeStyle='#132036';c.lineWidth=4;c.stroke()

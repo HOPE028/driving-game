@@ -17,6 +17,10 @@
 #nextSignal::before{content:"";width:10px;height:10px;border-radius:50%;background:currentColor;color:#ff4e57;box-shadow:0 0 9px currentColor}
 #nextSignal[data-light=Green]::before{color:#41ffbe}
 #nextSignal[data-light=Amber]::before{color:#ffc454}
+#nextSignal[data-light=Yield]::before{
+  width:15px;height:14px;border-radius:0;box-shadow:none;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 15'%3E%3Cpath d='M1 1.5H15L8 14Z' stroke='%23ff4357' stroke-width='2' stroke-linejoin='round' fill='white'/%3E%3C/svg%3E") center/contain no-repeat
+}
 #cityMapButton{
   display:block;position:relative;width:clamp(132px,min(17vw,27vh),275px);padding:0;
   border-radius:9px;border:1px solid #ffffff52;background:#101e32da;box-shadow:0 4px 20px #0003;margin-bottom:8px

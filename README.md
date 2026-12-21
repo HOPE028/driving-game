@@ -93,7 +93,9 @@ Click or tap the rotating minimap to see the whole city with north at the top. Y
 - **West Ramp** leads to Cedar Circle. Try the long curves of Nishi Expressway or the tighter bends through Inari Valley. The mountain tunnel runs north to Hinoki Pass.
 - **South Ramp** leads to the lighthouse at Lantern Circle. Follow the fish market to the pier or take Hoshino Bridge west to the mill.
 
-Traffic uses all four ramps in both directions. Watch the indicators as drivers merge before a circle, give way to cars already on the circle and take different exits. On the drift pier, traffic stays on the rim. Choose **Off** to have the whole road to yourself.
+Traffic uses all four ramps in both directions. Watch the indicators as drivers merge before a circle, give way to cars already on the circle and take different exits. A **Yield** triangle shows the distance to the road markings at a circle or a Broadway crossing. On the drift pier, traffic stays on the rim. Choose **Off** to have the whole road to yourself.
+
+Traffic switches its lights on in rain and tunnels. On a wet road, moving cars throw spray from the tires. The mist lights up briefly when they brake.
 
 Listen for nearby traffic on either side. The engine pitch changes as cars pass and the tires get louder on wet pavement. In the sound mixer, **Engine** controls passing engines and tunnel echoes, **Tires & road** controls spray and tire hiss, and **Impacts & scrapes** controls the sound of street furniture hitting the ground.
 

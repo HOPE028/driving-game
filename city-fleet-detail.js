@@ -33,17 +33,17 @@ export function instanceValues(count,width){
 
 // Blinker is positive for a left turn. The two channels are independent
 // so a stranded vehicle can warn approaching drivers from either side.
-export function lightState(buffer,i,car,flash){
-  buffer.setXYZ(i,flash&&(car.signal>0||car.loose)?1:0,flash&&(car.signal<0||car.loose)?1:0,car.braking?1:0)
+export function lightState(buffer,i,car,flash,level){
+  buffer.setXYZW(i,flash&&(car.signal>0||car.loose)?1:0,flash&&(car.signal<0||car.loose)?1:0,car.braking?1:0,level)
 }
 
 const lights=`
-  attribute vec3 lightState;
+  attribute vec4 lightState;
   uniform float runningLights;
   vec3 lensColor(float x){
     bool indicator=x<0.?lightState.x>.5:lightState.y>.5;
     if(indicator&&abs(x)>.44)return vec3(3.,.84,.015);
-    return mix(vec3(.30+.56*runningLights,.006,.009),vec3(2.,.056,.03),lightState.z);
+    return mix(vec3(.30+.56*lightState.w,.006,.009),vec3(2.,.056,.03),lightState.z);
   }
 `
 
@@ -76,7 +76,7 @@ export function distantFleet(root,scene,spec,capacity,running,reflected=false){
     for(let j=group.start;j<group.start+group.count;j++)surface.setX(geometry.index.getX(j),group.materialIndex)
   }
   geometry.clearGroups()
-  const states=instanceValues(capacity,3),poses=instanceValues(capacity,4)
+  const states=instanceValues(capacity,4),poses=instanceValues(capacity,4)
   geometry.setAttribute('finish',surface)
   geometry.setAttribute('wheelPose',poses)
   geometry.setAttribute('lightState',states)
@@ -105,7 +105,7 @@ export function distantFleet(root,scene,spec,capacity,running,reflected=false){
   const glow=lampGlow(spec,{mesh,states,local:new T.Matrix4()})
   mesh.add(glow)
   root.add(mesh)
-  let count=0
+  let count=0,lit=false
   return {
     dispose(){
       mesh.removeFromParent()
@@ -115,17 +115,19 @@ export function distantFleet(root,scene,spec,capacity,running,reflected=false){
       material.dispose()
       geometry.dispose()
     },
-    write(transform,color,car,spin,flash){
+    write(transform,color,car,spin,flash,level){
       mesh.setMatrixAt(count,transform)
       mesh.setColorAt(count,color)
-      lightState(states,count,car,flash)
+      lightState(states,count,car,flash,level)
+      lit||=level>0
       poses.setXYZW(count,Math.cos(spin),Math.sin(spin),Math.cos(car.steering),Math.sin(car.steering))
       count++
     },
-    finish(night){
+    finish(){
       mesh.count=count
       mesh.visible=count>0
-      glow.visible=!!night&&count>0
+      glow.visible=lit
+      lit=false
       glow.geometry.instanceCount=count
       if(count){
         replacePrefix(states,count)

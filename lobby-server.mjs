@@ -48,7 +48,7 @@ export const allowed = new Set([
     'gotham-layout','gotham-buildings','gotham-expressway','gotham-art','gotham-scenery','gotham-streets',
     'gotham-architecture','gotham-highway','gotham-light','gotham-rail','city-deck',
     'city-starts','city-menu','city-optics','city-daylight','city-routes','city-route-art','city-country','city-port','city-wheels','impact-physics','city-props','fixture-motion','city-debris',
-    'city-guide','city-waypoint','city-junctions','city-audio',
+    'city-guide','city-waypoint','city-junctions','city-audio','city-rain',
     'night-lighting','headlights','street-lights',
     'monaco','monaco-scenery','monaco-city','monaco-crowd','monaco-harbour','monaco-audio',
     'max-common','max-textures','max-maps','max-plants','max-leaves','max-surfaces','max-structures','max-landscape',

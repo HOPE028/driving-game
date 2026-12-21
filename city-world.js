@@ -8,6 +8,7 @@ import {loadTrafficModels,trafficView} from './city-vehicles.js'
 import {cityHud} from './city-hud.js'
 import {waypoints} from './city-waypoint.js'
 import {cityAudio} from './city-audio.js'
+import {trafficSpray} from './city-rain.js'
 import {mapLighting} from './night-lighting.js'
 
 function release(root){
@@ -49,10 +50,10 @@ export async function loadCity(options={}){
     tour.guide=waypoints(city)
     const hud=cityHud(tour.guide,city)
     const prior=scene.onBeforeRender
-    let prepare,ambience,blend=1,detail,economy,enhanced,wet=false
+    let prepare,ambience,spray,blend=1,detail,economy,enhanced,wet=false
     scene.onBeforeRender=function(renderer,active,camera,...rest){
       streets.daylight?.(renderer,camera,scene.userData.quality,enhanced&&!wet&&!scene.userData.night,tour.traffic.time)
-      prepare?.(camera,tour.traffic,blend,detail,economy,scene.userData.night,enhanced&&wet)
+      prepare?.(camera,tour.traffic,blend,detail,economy,scene.userData.night,enhanced&&wet,wet)
       prior.call(this,renderer,active,camera,...rest)
     }
     return {...city,spawn:options.spawn??city.spawn,tour,ultra,mapDetail:max?'max':'performance',sunDirection:sunDirection(id),
@@ -60,13 +61,16 @@ export async function loadCity(options={}){
       shadowGround:streets.shadowGround,occluders:streets.occluders,reflected:streets.reflected,
       clipCamera:(car,eye)=>streets.props.clipCamera(car,eye),
       setWet:streets.setWet,economy:streets.economy,setRearLights:streets.setRearLights,
-      updateCity(car,fraction,tier,low,graphics){
-        prepare??=trafficView(root,models,tour.traffic,streets.props,ultra?streets.reflected:null)
+      updateCity(car,fraction,tier,low,graphics,dt=0){
+        prepare??=trafficView(root,models,tour.traffic,streets.props,ultra?streets.reflected:null,city)
         enhanced=ultra&&graphics==='max'&&!low&&(scene.userData.quality?.level??0)<3
         wet=!!car.wetness
         blend=fraction
         detail=tier
         economy=low
+        const limit=low?0:enhanced?16:graphics==='max'?10:5
+        if(wet&&limit&&models.length)spray??=trafficSpray(root,city)
+        spray?.update(car,tour.traffic,fraction,dt,scene.userData.night,limit)
         streets.update(tour.traffic.time,car.x,car.z,tour.traffic,fraction,enhanced)
         if(scene.fog&&!city.night){
           const coast=Math.max(0,Math.min(1,Math.max(-car.z-595,Math.abs(car.x)-510,car.z-536)/250))
@@ -85,6 +89,7 @@ export async function loadCity(options={}){
       dispose(){
         scene.onBeforeRender=prior
         ambience?.dispose()
+        spray?.dispose()
         hud.dispose()
         prepare?.dispose()
         streets.dispose()

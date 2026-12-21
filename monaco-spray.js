@@ -7,6 +7,9 @@ const capacity=4096,stride=16
 const vertexShader=`
   attribute vec4 start,flow,slope,jet;
   uniform float clock;
+  #ifdef CITY_SPRAY
+    uniform bool night;
+  #endif
   varying vec2 coord;
   varying vec4 tint;
   varying vec3 pattern;
@@ -39,7 +42,7 @@ const vertexShader=`
         position.y*vec2(-dir.y,dir.x)*(.007+.008*pace);
       weight*=.86*(1.-smoothstep(.15,1.,age))*(1.-smoothstep(7.,24.,d));
     }else{
-      float width=(.32+.35*pace+drift*(2.46+3.1*pace)+.33*t)*jet.z;
+      float width=(.32+.35*pace+drift*(2.46+3.1*pace)+.33*t)*abs(jet.z);
       float spin=seed+t*jet.w;
       float c=cos(spin),s=sin(spin);
       corner=mat2(c,s,-s,c)*position.xy*width;
@@ -50,6 +53,11 @@ const vertexShader=`
     centre.xy+=corner;
     pattern=vec3(seed,t,jet.x);
     tint=vec4(mix(vec3(.28,.35,.396),vec3(.47,.54,.62),smoothstep(.13,1.04,lift)),weight);
+    #ifdef CITY_SPRAY
+      // Mist behind a slowing car catches its rear lamps briefly.
+      if(night)tint.rgb*=vec3(.24,.29,.35);
+      if(jet.z<0.)tint.rgb+=vec3(.42,.011,.004)*(1.-smoothstep(.02,.23,t));
+    #endif
     gl_Position=projectionMatrix*centre;
   }
 `
@@ -77,7 +85,7 @@ const fragmentShader=`
   }
 `
 
-export function tireSpray(scene,grit,tunnel=true,title='Monaco'){
+export function tireSpray(scene,grit,tunnel=true,title='Monaco',city=null){
   const clock={value:0}
   const sources=new Map()
   let mesh,buffer,player,prevX,prevZ,frame=0,cursor=0,count=0,last=0,step=0,seed=731
@@ -96,7 +104,8 @@ export function tireSpray(scene,grit,tunnel=true,title='Monaco'){
       geo.setAttribute(key,new T.InterleavedBufferAttribute(buffer,4,4*i))
     }
     const material=new T.ShaderMaterial({vertexShader,fragmentShader,depthWrite:false,
-      transparent:true,uniforms:{clock,grit:{value:grit}}})
+      transparent:true,defines:city?{CITY_SPRAY:1}:{},
+      uniforms:{clock,grit:{value:grit},night:city?.night??{value:false}}})
     mesh=new T.Mesh(geo,material)
     mesh.name=title+' · tire spray'
     mesh.frustumCulled=false
@@ -119,7 +128,7 @@ export function tireSpray(scene,grit,tunnel=true,title='Monaco'){
     if(distance>100**2||speed<2.5||!ride.road)return
     // Water carried on the tread runs off after crossing the portal.
     const station=ride.road.s??0
-    const cover=!tunnel?1:1-T.MathUtils.smoothstep(station,1510,1545)*(1-T.MathUtils.smoothstep(station,1787,1800))
+    const cover=city?1-city.shelter(car):!tunnel?1:1-T.MathUtils.smoothstep(station,1510,1545)*(1-T.MathUtils.smoothstep(station,1787,1800))
     if(cover<=0)return
     let source=sources.get(car)
     if(!source){
@@ -156,7 +165,8 @@ export function tireSpray(scene,grit,tunnel=true,title='Monaco'){
         a[j+7]=drop?.21+.15*random():.79+.38*random()
         a[j+8]=gx;a[j+9]=gz;a[j+10]=pace;a[j+11]=random()*6.28
         a[j+12]=+drop;a[j+13]=pressure*(front?.49:1)*(near?1:1.17)
-        a[j+14]=.78+.48*random();a[j+15]=side*(.8+1.9*random())
+        a[j+14]=(.78+.48*random())*(city&&car.braking&&!front?-1:1)
+        a[j+15]=side*(.8+1.9*random())
         cursor=(cursor+1)%capacity
         if(count<capacity)count++
       }
@@ -182,7 +192,8 @@ export function tireSpray(scene,grit,tunnel=true,title='Monaco'){
       clock.value+=dt
       frame++
       const first=cursor
-      emit(player)
+      // City driving already renders the local driver's tire plume.
+      if(!city)emit(player)
       rivals?.spray?.(emit)
       for(const [key,source] of sources)if(source.frame!==frame)sources.delete(key)
       if(cursor!==first){

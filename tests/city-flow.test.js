@@ -6,9 +6,45 @@ import {CityTraffic,signalPhase} from '../city-traffic.js'
 import {CityTour} from '../city-tour.js'
 import {CityProps} from '../city-props.js'
 import {contactOverlap} from '../vehicle-contact.js'
-import {nextLight} from '../city-hud.js'
+import {nextLight,yieldAhead} from '../city-hud.js'
+import {districtFor} from '../city-starts.js'
+import {decks} from '../city-routes.js'
 
 const fleet=['sti','s13','r35','raptor','gt3rs','countach','aventador','laferrari'].map(id=>CARS.find(c=>c.id===id))
+
+test('only inbound approaches to a circle announce the yield teeth, from both sides of a deck',()=>{
+  const spec=fleet[0]
+  for(const deck of decks)for(const start of [true,false]){
+    const node=start?deck.start:deck.end
+    const point=start?deck.line[6]:deck.line.at(-7)
+    const sign=start?-1:1
+    const x=point.x-sign*2*point.nx,z=point.z-sign*2*point.nz
+    const yaw=Math.atan2(-sign*point.nz,sign*point.nx)
+    const next=yieldAhead({x,z,yaw,spec})
+    assert.equal(!!next,!!node.h,deck.name)
+    if(next){
+      assert.equal(next.node,node)
+      assert.ok(next.yield)
+      const metres=(start?point.s:deck.length-point.s)-1.45-spec.length/2
+      assert.ok(Math.abs(next.distance-metres)<.6)
+    }
+    const away=yieldAhead({x,z,yaw:yaw+Math.PI,spec})
+    assert.notEqual(away?.node,node)
+  }
+  assert.equal(yieldAhead({...city.spawn,spec}),null)
+})
+
+test('Broadway gives the driver room before cross traffic and marks the actual inbound line',()=>{
+  const spec=fleet[3]
+  const {layout,spawn}=districtFor('broadway')
+  const ahead=yieldAhead({...spawn,spec},layout)
+  assert.ok(ahead.yield&&ahead.distance>=44)
+  assert.equal(ahead.node,layout.broadway[6])
+  const back=yieldAhead({...spawn,spec,yaw:spawn.yaw+Math.PI},layout)
+  assert.ok(back.distance>0&&back.distance<6)
+  assert.equal(back.node,layout.broadway[5])
+  assert.equal(yieldAhead({...spawn,spec,yaw:Math.PI/2},layout),null)
+})
 
 test('traffic levels scale the population, keep a clear start and reset deterministically',()=>{
   let previous=-1

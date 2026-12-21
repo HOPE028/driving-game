@@ -45,6 +45,11 @@ for(const {name,spawn,id} of districts)test(name+' starts clear of walls and rus
     if(id!=='central'&&id!=='pier'){
       assert.ok(Math.abs(road.lateral+2)<.02)
       assert.ok(road.nx*Math.cos(car.yaw)-road.nz*Math.sin(car.yaw)>.99)
+      for(let d=1;d<=44;d++){
+        const ahead=city.locate(car.x-d*Math.sin(car.yaw),car.z-d*Math.cos(car.yaw))
+        assert.equal(ahead.name,name)
+        assert.ok(Math.abs(ahead.lateral+2)<.5,`${name} leaves its starting lane after ${d} m`)
+      }
     }
     assert.equal(car.groundY,road.baseY)
     assert.equal(car.x,spawn.x)

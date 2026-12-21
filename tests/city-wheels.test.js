@@ -43,7 +43,9 @@ for(const id of trafficModels){
     const flipped={...moving,prevRoll:Math.PI,roll:Math.PI,lift:2,prevLift:2,steering:0,wheelAngle:0}
     const traffic={cars:[moving,flipped]},root=new Group(),camera=new PerspectiveCamera()
     const mirror=new Group()
-    const prepare=trafficView(root,[{spec,scene}],traffic,null,mirror)
+    let portal=false
+    const layout={tunnelShade:car=>portal&&car===moving?1:0}
+    const prepare=trafficView(root,[{spec,scene}],traffic,null,mirror,layout)
     prepare(camera,traffic,.5,'quality',false)
     const rolling=new Set(),calipers=new Set(),v=new Vector3(),mat=new Matrix4()
     let count=0,pose,front,running
@@ -120,6 +122,18 @@ for(const id of trafficModels){
     prepare(camera,traffic,.5,'quality',false,false)
     assert.equal(glow.visible,false)
     assert.equal(front(),low)
+    assert.equal(running.value,0)
+    portal=true
+    prepare(camera,traffic,.5,'quality',false,false)
+    const states=glow.geometry.attributes.lightState
+    assert.ok(glow.visible)
+    assert.equal(states.getW(0),1)
+    assert.equal(states.getW(1),0)
+    portal=false
+    prepare(camera,traffic,.5,'quality',false,false,false,true)
+    assert.ok(glow.visible&&front()>low)
+    near(states.getW(0),.8)
+    near(states.getW(1),.8)
     assert.equal(running.value,0)
     near(pose.getX(0),0);near(pose.getY(0),-1)
     near(pose.getZ(0),Math.cos(.2));near(pose.getW(0),Math.sin(.2))

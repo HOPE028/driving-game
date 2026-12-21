@@ -145,8 +145,8 @@ const windows=`
 
 // Advect independent slope fields with the wind. Their mip levels smooth
 // the grazing horizon without a repeating grid of analytic wave crests.
-function waveField(){
-  const size=256,data=new Uint8Array(size*size*4)
+export function waveField(size=256){
+  const data=new Uint8Array(size*size*4)
   let seed=31896
   for(let i=0;i<data.length;i++){
     seed=(Math.imul(seed,1664525)+1013904223)>>>0

@@ -4,6 +4,7 @@ import {decks,circles} from './city-routes.js'
 
 // Keep the same lane and heading as the local traffic. Pick from the
 // actual road samples so the launch points follow any future road edits.
+// Favour a stretch with room to accelerate before the first steering input.
 function lane(name,fraction){
   const {length,line}=decks.find(road=>road.name===name)
   const {x,z,nx,nz}=line.find(point=>point.s>=length*fraction)
@@ -15,19 +16,19 @@ export const districts=[
     description:'Follow the shopfronts north to the pagoda at Kōyō Circle.'},
   {id:'bay',name:'Bay Expressway',spawn:lane('Bay Expressway',.205),
     description:'Cross Minato Bridge on the high road over the bay.'},
-  {id:'coast',name:'Shrine Coast',spawn:lane('Shrine Coast',.115),
+  {id:'coast',name:'Shrine Coast',spawn:lane('Shrine Coast',.082),
     description:'Wind along the water past vermilion torii gates.'},
-  {id:'maple',name:'Maple Pass',spawn:lane('Maple Pass',.29),
+  {id:'maple',name:'Maple Pass',spawn:lane('Maple Pass',.153),
     description:'Climb from the city to the temple turnaround.'},
-  {id:'hinoki',name:'Hinoki Pass',spawn:lane('Hinoki Pass',.22),
-    description:'Descend the forest switchbacks through a mountain tunnel.'},
-  {id:'inari',name:'Inari Valley',spawn:lane('Inari Valley',.09),
+  {id:'hinoki',name:'Hinoki Pass',spawn:lane('Hinoki Pass',.08),
+    description:'Climb through the forest, then descend to the mountain tunnel.'},
+  {id:'inari',name:'Inari Valley',spawn:lane('Inari Valley',.135),
     description:'Thread the farm roads and follow the bends to the mill.'},
-  {id:'nishi',name:'Nishi Expressway',spawn:lane('Nishi Expressway',.45),
+  {id:'nishi',name:'Nishi Expressway',spawn:lane('Nishi Expressway',.534),
     description:'Take the elevated bypass around the western hills.'},
-  {id:'hoshino',name:'Hoshino Bridge',spawn:lane('Hoshino Bridge',.34),
+  {id:'hoshino',name:'Hoshino Bridge',spawn:lane('Hoshino Bridge',.381),
     description:'Drive under the red arches towards Lantern Circle.'},
-  {id:'market',name:'Fish Market',spawn:lane('Fish Market',.19),
+  {id:'market',name:'Fish Market',spawn:lane('Fish Market',.144),
     description:'Cruise past the morning stalls and fishing boats to the pier.'},
   {id:'pier',name:pier.name,spawn:{x:pier.x,z:pier.z,yaw:0},
     description:'Warm the tires on the open pad. Traffic keeps to the rim.'}
@@ -51,8 +52,8 @@ export const gothamDistricts=[
   {id:'civic',name:'Civic Center',spawn:{x:463,z:highway.east.z-2,yaw:Math.PI/2},
     description:'Pass the courthouse on your left. Turn south on Seventh to reach the theatres.'},
   {id:'broadway',name:'Broadway',spawn:{
-    x:(a.x+b.x)/2-2*Math.cos(leftTurn),z:(a.z+b.z)/2+2*Math.sin(leftTurn),yaw:leftTurn-Math.PI},
-    description:'Follow the diagonal across the grid to the lights of Times Square.'},
+    x:a.x+(b.x-a.x)/4-2*Math.cos(leftTurn),z:a.z+(b.z-a.z)/4+2*Math.sin(leftTurn),yaw:leftTurn-Math.PI},
+    description:'Follow the diagonal to Times Square. Yield to traffic on the cross streets.'},
   {id:'park-south',name:'Park South',spawn:{x:147,z:highway.a.z-2,yaw:Math.PI/2},
     description:'Drive west along the park and turn right onto the expressway.'}
 ].map(d=>({...d,layout:gotham}))

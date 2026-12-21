@@ -9,8 +9,68 @@ const hook=registerHooks({resolve(id,ctx,next){
   return {url:new URL('../vendor/three.module.min.js',import.meta.url).href,shortCircuit:true}
 }})
 const {tenantLight,trafficLamps,cityOptics}=await import('../city-optics.js')
+const {trafficSpray}=await import('../city-rain.js')
 const {localSun}=await import('../city-daylight.js')
 hook.deregister()
+
+test('spray starts at the imported wheel tracks and follows a sloped road as a car brakes',()=>{
+  const root=new Group()
+  const rain=trafficSpray(root,{id:'city',tunnelShade:()=>0})
+  const player={x:0,z:0,wetness:1}
+  const car={spec:{id:'raptor'},x:11,z:-11,prevX:9,prevZ:-9,prevYaw:0,yaw:0,prevGroundY:9,groundY:11,
+    groundPitch:Math.atan(.1),roll:0,speed:22,vz:-22,vx:0,lift:0,braking:true}
+  const traffic={cars:[car]}
+  rain.update(player,traffic,.5,.1,true,10)
+  const [mesh]=root.children
+  const {start,jet}=mesh.geometry.attributes
+  assert.equal(mesh.material.uniforms.night.value,true)
+  assert.ok(mesh.geometry.instanceCount>10)
+  const tracks=new Set()
+  for(let i=0;i<mesh.geometry.instanceCount;i++){
+    const offset=start.getX(i)-10
+    const along=-10-start.getZ(i)+22*(.1-start.getW(i))
+    assert.ok(Math.abs(Math.abs(offset)-.936)<.121)
+    assert.ok(Math.abs(start.getY(i)-(10-.1*(start.getZ(i)+10)))<1e-5)
+    tracks.add(Math.sign(offset)+','+Math.sign(jet.getZ(i)))
+    // Rear spray gets the brake glow, front spray stays neutral.
+    assert.ok(Math.abs(along-Math.sign(jet.getZ(i))*1.7045)<1e-5)
+  }
+  assert.equal(tracks.size,4)
+  let released=false
+  mesh.material.uniforms.grit.value.addEventListener('dispose',()=>released=true)
+  rain.dispose()
+  assert.equal(root.children.length,0)
+  assert.ok(released)
+})
+
+test('city spray respects tunnels, wheel contact, paused frames, traffic resets and quality changes',()=>{
+  const root=new Group()
+  let shade=1
+  const rain=trafficSpray(root,{id:'city',tunnelShade:()=>shade})
+  const driver={x:0,z:0,wetness:1}
+  const cars=Array.from({length:60},(_,i)=>({spec:{id:'gt3rs'},x:i+6,z:0,prevX:i+6,prevZ:0,prevYaw:0,
+    yaw:0,groundY:0,prevGroundY:0,groundPitch:0,roll:0,lift:i%2===0?.5:0,overturned:i===1,speed:26}))
+  const traffic={cars:cars.reverse()}
+  rain.update(driver,traffic,1,.1,false,1)
+  const [mesh]=root.children
+  assert.ok(!mesh.visible)
+  shade=0
+  rain.update(driver,traffic,1,.1,false,1)
+  const n=mesh.geometry.instanceCount
+  assert.ok(n>10)
+  for(let i=0;i<n;i++)assert.ok(Math.abs(mesh.geometry.attributes.start.getX(i)-9)<1)
+  rain.update(driver,traffic,1,0,false,1)
+  assert.equal(mesh.geometry.instanceCount,n)
+  for(let i=0;i<30;i++)rain.update(driver,traffic,1,.1,false,16)
+  assert.equal(mesh.geometry.instanceCount,4096)
+  rain.update(driver,{cars:[]},1,.1,false,16)
+  assert.ok(!mesh.visible)
+  rain.update(driver,traffic,1,.1,false,5)
+  assert.ok(mesh.visible)
+  rain.update(driver,traffic,1,.1,false,0)
+  assert.ok(!mesh.visible)
+  rain.dispose()
+})
 
 test('shop spill lines up in world metres, varies by tenant and stays local',()=>{
   const plan=tenantLight()

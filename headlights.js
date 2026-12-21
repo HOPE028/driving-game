@@ -44,7 +44,7 @@ export function lampGlow(spec,traffic){
     vertexShader:`
       #ifdef TRAFFIC
         attribute mat4 trafficPose;
-        attribute vec3 lightState;
+        attribute vec4 lightState;
         uniform mat4 lensBasis;
       #endif
       uniform vec4 viewport;
@@ -73,7 +73,15 @@ export function lampGlow(spec,traffic){
         p.xyz-=normalize(p.xyz)*.06;
         gl_Position=projectionMatrix*p;
         float metres=front?1.82:1.16;
-        gl_PointSize=clamp(.5*viewport.w*projectionMatrix[1][1]*metres/max(.1,-p.z),5.,220.);
+        float minimum=5.;
+        #ifdef TRAFFIC
+          // Keep a small core visible when an oncoming lamp shrinks
+          // below a pixel. Attenuate the glow into the distance.
+          float farLamp=smoothstep(22.,94.,-p.z);
+          minimum=max(6.,(front?15.:11.)*min(1.85,viewport.w/720.));
+          strength*=lightState.w*(1.+.36*farLamp)*(1.-smoothstep(142.,310.,-p.z));
+        #endif
+        gl_PointSize=clamp(.5*viewport.w*projectionMatrix[1][1]*metres/max(.1,-p.z),minimum,220.);
       }`,
     fragmentShader:`
       varying vec3 tint;
