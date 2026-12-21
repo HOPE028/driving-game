@@ -309,7 +309,12 @@ function clearance(car,other,shift=0){
   if(other.groundY!=null&&Math.abs(car.groundY-other.groundY)>3.5+.08*Math.abs(along))return Infinity
   const a=Math.abs(Math.sin(other.yaw-yaw)),b=Math.abs(Math.cos(other.yaw-yaw))
   const {length,width}=other.spec
-  if(Math.abs(side)>(car.spec.width+a*length+b*width)/2+.35)return Infinity
+  const margin=Math.abs(side)-(car.spec.width+a*length+b*width)/2
+  if(margin>.35)return Infinity
+  // At a turn across traffic a stopped truck's nose may come very close
+  // to the through lane. Ease past only when its entire footprint is clear.
+  if(!shift&&car.crossing&&!car.path.turn&&other.speed<.5&&margin>.13&&Math.cos(other.yaw-yaw)<-.8)
+    return Math.max(1.4,along-8)
   return Math.max(0,along-(car.spec.length+a*width+b*length)/2-2)
 }
 

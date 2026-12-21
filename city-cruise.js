@@ -1,3 +1,4 @@
+import {contactOverlap} from './impact-physics.js'
 import {city} from './city-layout.js'
 import {decks} from './city-routes.js'
 import {nextLight,yieldAhead} from './city-signals.js'
@@ -12,9 +13,12 @@ function approach(space,speed,rate){
   return Math.min(speed+space*.72,Math.sqrt((speed+ease)**2+2*rate*Math.max(0,space))-ease)
 }
 
-function openRoad(car,road,layout){
+function openRoad(car,road,layout,wheel){
   if(road.surface!=='asphalt')return 3.3
-  if(!road.name)return 38/3.6
+  if(!road.name){
+    const bend=Math.max(Math.abs(wheel),Math.abs(car.yawRate)/Math.max(car.speed,3))
+    return Math.min(38/3.6,Math.sqrt((car.wetness?2.8:3.5)/Math.max(.001,bend)))
+  }
   // Maple Pass and its summit circle share a name. The slow limit
   // belongs to the circle itself, even when entering from the far end.
   if(road.roundabout)return 7.5
@@ -32,27 +36,66 @@ function openRoad(car,road,layout){
   return speed
 }
 
+// Very close to a stationary obstacle, a centre line cannot describe
+// the sweep of a front corner. Check the next few metres of the driver's
+// chosen arc with the same rectangular footprints as the crash solver.
+function cornerRoom(car,other,curve,slip,sin,cos){
+  const probe={spec:{width:car.spec.width+.10,length:car.spec.length+.10}}
+  for(let s=.125;s<=6;s+=.125){
+    const turn=curve*s,c=Math.cos(turn),u=Math.sin(turn)
+    const ahead=(u+slip*(c-1))/curve,side=(c-1-slip*u)/curve
+    probe.x=car.x+sin*ahead-cos*side
+    probe.z=car.z+cos*ahead+sin*side
+    probe.yaw=car.yaw+turn
+    if(contactOverlap(probe,other))return s-.125
+  }
+  return Infinity
+}
+
 // Only follow cars in front of our own bumper, at our own road level.
 // On curves measure sideways separation from the projected arc. Ignore
 // oncoming traffic in the next lane and vehicles already clearing our path.
-function trafficPace(car,road,cars,pace,rate){
+function trafficPace(car,road,cars,pace,rate,wheel,rear){
   const sin=-Math.sin(car.yaw),cos=-Math.cos(car.yaw)
-  const curve=clamp(car.yawRate/Math.max(car.speed,5),-.15,.15)
+  // Yaw rate goes to zero while waiting, even with the wheels at full
+  // lock. Blend a bicycle model at walking pace into measured rotation.
+  const low=clamp((6-car.speed)/3,0,1)
+  const curve=clamp(low*wheel+(1-low)*car.yawRate/Math.max(car.speed,1),-.31,.31)
+  const slip=low*(rear+wheel*car.spec.wheelbase*car.spec.frontWeight)
   const reach=Math.max(28,car.speed*4+18)
   for(const other of cars){
     const x=other.x-car.x,z=other.z-car.z
     if(Math.abs(x)>reach||Math.abs(z)>reach)continue
     const d=x*sin+z*cos
     if(d<=0||d>reach||Math.abs(road.baseY-other.groundY)>4+Math.abs(road.grade)*d)continue
-    const angle=other.yaw-car.yaw
+    if(car.speed<6&&other.speed<.35&&Math.abs(curve)>.025&&x*x+z*z<169){
+      const room=cornerRoom(car,other,curve,slip,sin,cos)
+      if(room<Infinity){
+        pace=Math.min(pace,Math.max(0,approach(room-1.5,0,rate)))
+        continue
+      }
+      // Re-evaluate as the steering unwinds. A clear arc means a
+      // neighbouring queue needn't hold us stopped in the junction.
+      if(d<9)continue
+    }
+    let lateral=z*sin-x*cos,turn=0
+    if(Math.abs(curve)>.003){
+      // The difference of the two radii is the sideways miss distance.
+      // The centre follows the rear axle around the inside of the bend.
+      const radial=1+curve*lateral,tangent=curve*d+slip
+      turn=Math.atan2(tangent,radial)-Math.atan(slip)
+      lateral=(Math.hypot(radial,tangent)-Math.hypot(1,slip))/curve
+    }
+    const angle=other.yaw-car.yaw-turn
     const along=Math.abs(Math.cos(angle)),across=Math.abs(Math.sin(angle))
     const width=(car.spec.width+other.spec.width*along+other.spec.length*across)*.5
-    const lateral=z*sin-x*cos
-    const offset=d*clamp(curve*d/2,-.45,.45)
     const margin=other.speed<.2||along<.95?.09:.38
-    if(Math.abs(lateral+offset)>width+margin)continue
-    const gap=d-(car.spec.length+other.spec.length*along+other.spec.width*across)*.5
-    const lead=Math.max(0,other.vx*sin+other.vz*cos)
+    if(Math.abs(lateral)>width+margin)continue
+    // A car across the junction can be beside our nose but a whole
+    // bend away. Cap the arc estimate at the straight-line distance.
+    const ahead=turn?Math.min(Math.hypot(x,z),Math.max(d,turn/curve)):d
+    const gap=ahead-(car.spec.length+other.spec.length*along+other.spec.width*across)*.5
+    const lead=Math.max(0,-other.vx*Math.sin(car.yaw+turn)-other.vz*Math.cos(car.yaw+turn))
     const safe=approach(gap-3-.91*lead,lead,rate)
     pace=Math.min(pace,Math.max(0,safe))
   }
@@ -81,7 +124,9 @@ export class CityCruise {
   }
   pace(car,road,traffic){
     const rate=car.wetness?2.25:2.65
-    let goal=openRoad(car,road,this.layout)
+    const rear=Math.tan(car.rearSteering??0)
+    const wheel=(Math.tan(car.steering??0)-rear)/car.spec.wheelbase
+    let goal=openRoad(car,road,this.layout,wheel)
     this.reason='Cruise'
     const light=nextLight(car,traffic.time,this.layout)
     const mark=yieldAhead(car,this.layout,road)
@@ -90,7 +135,7 @@ export class CityCruise {
       const stop=approach(light.metres-2.3,0,rate)
       if(stop<goal){this.reason='Signal';goal=Math.max(0,stop)}
     }
-    const safe=trafficPace(car,road,traffic.cars,goal,rate)
+    const safe=trafficPace(car,road,traffic.cars,goal,rate,wheel,rear)
     if(safe<goal)this.reason='Traffic'
     return safe
   }

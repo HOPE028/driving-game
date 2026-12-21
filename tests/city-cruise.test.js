@@ -141,6 +141,70 @@ test('slowing down for a stationary truck leaves an air gap, then the queue move
   assert.ok(car.speed>2)
 })
 
+test('Cruise can finish a turn past a waiting queue, with the wheels still turned at rest',()=>{
+  const {car,cruise,traffic}=drive(CARS.find(c=>c.id==='raptor'))
+  const spec=CARS.find(c=>c.id==='sti')
+  car.reset(-7.77,-82.88,54*Math.PI/180)
+  const road=city.locate(car.x,car.z)
+  traffic.cars.push({spec,x:-15.58,z:-86,yaw:-Math.PI/2,groundY:0,vx:0,vz:0,speed:0})
+  assert.ok(cruise.pace(car,road,traffic)<.15)
+  car.steering=.53
+  assert.ok(cruise.pace(car,road,traffic)>2)
+  // A stopped car across the far side is still several metres away.
+  // Its distance down the original straight can be very small.
+  car.reset(-306.38,63.26,132*Math.PI/180)
+  car.steering=-.34
+  traffic.cars[0].x=-318.58
+  traffic.cars[0].z=58
+  assert.ok(cruise.pace(car,city.locate(car.x,car.z),traffic)>1.5)
+})
+
+test('the front corner needs room to swing out even when the centre would miss',()=>{
+  for(const sign of [-1,1])for(const [id,x,z,yaw] of [
+    ['r35',1,5,0],['laferrari',3,3.5,Math.PI/2]
+  ]){
+    const {car,cruise,trial,traffic}=drive(CARS.find(c=>c.id===id),'pier')
+    car.steering=sign*car.spec.steeringLock
+    const other={spec:CARS.find(c=>c.id==='s13'),x:car.x+sign*x,z:car.z-z,
+      yaw,groundY:car.groundY,vx:0,vz:0,speed:0}
+    traffic.cars.push(other)
+    assert.equal(cruise.pace(car,trial.road,traffic),0)
+    other.x+=sign*25
+    assert.ok(cruise.pace(car,trial.road,traffic)>3)
+  }
+})
+
+test('a tight city turn eases off the accelerator without changing the steering',()=>{
+  const {car,cruise,trial,traffic}=drive(CARS.find(c=>c.id==='raptor'))
+  car.speed=9
+  assert.equal(cruise.pace(car,trial.road,traffic),38/3.6)
+  car.steering=.32
+  const dry=cruise.pace(car,trial.road,traffic)
+  car.wetness=1
+  const wet=cruise.pace(car,trial.road,traffic)
+  assert.ok(wet<dry&&wet>4&&dry<7)
+  assert.equal(car.steering,.32)
+})
+
+test('a straight through car can inch past a stationary nose only with lateral clearance',()=>{
+  const spec=CARS.find(c=>c.id==='s13'),truck=CARS.find(c=>c.id==='raptor')
+  for(const layout of [city,gotham])for(const gap of [-.25,.24]){
+    const traffic=new CityTraffic(spec,false,'normal',layout.spawn,layout)
+    const car=traffic.cars.find(c=>!c.lane.deck&&!c.lane.road&&c.lane.straight)
+    const {lane}=car,{sx,sz}=lane
+    const s=lane.length+2
+    Object.assign(car,{s,path:lane.straight,x:lane.x+sx*s,z:lane.z+sz*s,yaw:lane.yaw,
+      ahead:null,crossing:true,speed:0})
+    traffic.cars=[car]
+    const side=(spec.width+truck.width)/2+gap
+    const player={spec:truck,x:car.x+sx*7+sz*side,z:car.z+sz*7-sx*side,
+      yaw:lane.yaw+Math.PI,speed:0,groundY:0}
+    for(let i=0;i<120*4;i++)traffic.step(stepSize,player)
+    if(gap<0)assert.ok(car.s<s+1)
+    else assert.ok(car.s>s+7)
+  }
+})
+
 test('a turn across the player yields before blocking the straight lane in both traffic systems',()=>{
   for(const layout of [city,gotham]){
     const traffic=new CityTraffic(CARS[0],false,'normal',layout.spawn,layout)
