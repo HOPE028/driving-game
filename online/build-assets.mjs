@@ -62,7 +62,7 @@ const account = `<!doctype html>
 <meta charset="utf-8">
 <title>Driver account</title>
 ${styles.join('\n')}
-<script type="module" src="/account-frame.js?v=accounts2"></script>
+<script type="module" src="/account-frame.js?v=accounts3"></script>
 </head>
 <body id="profilePanel">${form}</body>
 </html>`

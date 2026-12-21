@@ -1,4 +1,4 @@
-import { driverName, loginName, nameHelp } from './driver-profile.js'
+import { driverName, loginName, nameHelp, passwordHelp, validPassword } from './driver-profile.js?v=drivers2'
 
 // The password form and all API calls run on the account service origin.
 export async function request(action, body = {}, headers = {}) {
@@ -37,8 +37,7 @@ export function accountForm(send, {busy, notice, signedIn}) {
     const name = (mode === 'register' ? driverName : loginName)(username.value)
     const secret = password.value
     if (!name) return notice(nameHelp)
-    if ([...secret].length < 15 || [...secret].length > 128)
-      return notice('Use a password with 15–128 characters.')
+    if (!validPassword(secret)) return notice(passwordHelp)
     password.value = ''
     submit.disabled = true
     busy(true)

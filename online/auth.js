@@ -1,7 +1,7 @@
 import { Buffer } from 'node:buffer'
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
 import { ApiError } from './errors.js'
-import { driverName, loginName, nameHelp } from '../driver-profile.js'
+import { driverName, loginName, nameHelp, passwordHelp, validPassword } from '../driver-profile.js'
 
 const cookieLifetime = 7 * 24 * 60 * 60
 const digest = text => createHash('sha256').update(text).digest('hex')
@@ -79,10 +79,7 @@ export async function authenticate(action, body, request, db) {
   if (!['login', 'register'].includes(action) || Object.keys(body).length !== 2 || !name)
     throw new ApiError(400, nameHelp)
   const { password } = body
-  const length = typeof password === 'string' ? [...password].length : 0
-  if (length < 15 || length > 128 ||
-      /[\ud800-\udfff]/u.test(password))
-    throw new ApiError(400, 'Use a password with 15–128 characters.')
+  if (!validPassword(password)) throw new ApiError(400, passwordHelp)
 
   // Only trust the edge-supplied IP. The local adapter uses one shared bucket.
   const ip = request.headers.get('cf-connecting-ip') || 'local'

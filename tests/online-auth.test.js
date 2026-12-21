@@ -75,12 +75,23 @@ test('loopback-only development cookies are distinct and the server enforces exp
   assert.equal(await currentPlayer(session, db), null)
 })
 
+test('registration and login accept 8–128 Unicode code points', async t => {
+  const db = setup(t)
+  for (const length of [8, 128]) {
+    const user = {name:'Driver_' + length, password:'🔥'.repeat(length)}
+    for (const action of ['register', 'login'])
+      assert.equal((await authenticate(action, user, request(), db)).name, user.name)
+  }
+})
+
 test('rejects malformed usernames, passwords and extra fields before touching the database', async () => {
   const user = driver()
   for (const name of [null, [], '<x>', 'xx', 'x'.repeat(21), 'a b', 'ok!\n', 'Føø', 'F4GG_0T', '---'])
     await assert.rejects(authenticate('register', {...user, name}, request()), {status:400})
-  for (const password of [null, 1, [], 'x'.repeat(14), 'x'.repeat(129), '🔥'.repeat(8), 'x'.repeat(15)+'\udfff'])
-    await assert.rejects(authenticate('register', {...user, password}, request()), {status:400})
+  for (const password of [null, 1, [], 'x'.repeat(7), 'x'.repeat(129), '🔥'.repeat(7), 'x'.repeat(8)+'\udfff'])
+    for (const action of ['register', 'login'])
+      await assert.rejects(authenticate(action, {...user, password}, request()),
+        {status:400, message:'Use a password with 8–128 characters.'})
   for (const body of [null, [], {...user, id: 1}, {...user, extra: true}])
     await assert.rejects(authenticate('login', body, request()), {status:400})
   await assert.rejects(authenticate('logout', {id: 1}, request()), {status:400})

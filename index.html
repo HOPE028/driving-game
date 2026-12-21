@@ -87,11 +87,11 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./crash-hud.js":"./crash-hud.js?v=raceparts1",
   "./part-visuals.js":"./part-visuals.js?v=rocket1",
   "./records-ui.js":"./records-ui.js?v=accounts2",
-  "./account.js":"./account.js?v=accounts2",
+  "./account.js":"./account.js?v=accounts3",
   "./pages-account.js":"./pages-account.js?v=accounts2",
   "./lap-conditions.js":"./lap-conditions.js?v=drivers1",
   "./online-laps.js":"./online-laps.js?v=accounts2",
-  "./driver-profile.js":"./driver-profile.js?v=drivers1",
+  "./driver-profile.js":"./driver-profile.js?v=drivers2",
   "three":"./vendor/three.module.min.js",
   "./city-deck.js":"./city-deck.js?v=river1",
   "./gotham-architecture.js":"./gotham-architecture.js?v=river1",
@@ -1023,7 +1023,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
     <form method="post" id="accountForm" hidden>
       <label>Username<input id="loginName" required autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="40"></label>
       <label>Password<input id="loginPassword" type="password" required autocomplete="current-password"></label>
-      <p id="registerHelp" hidden>Use 3–20 letters, numbers, _ or - for your username and 15–128 characters for your password. Save it somewhere safe. There’s no password reset.</p>
+      <p id="registerHelp" hidden>Use 3–20 letters, numbers, _ or - for your username and 8–128 characters for your password. Save it somewhere safe. There’s no password reset.</p>
       <p>Signed-in solo laps sync automatically. Your username and picture appear in multiplayer and on public leaderboards with your best clean times and setup.</p>
       <button id="accountSubmit" class="primary">Sign in</button>
     </form>

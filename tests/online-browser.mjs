@@ -16,7 +16,7 @@ import { controls } from './lap-driver.js'
 const {chromium} = createRequire(import.meta.url)('playwright')
 let db, site, browser, server
 const errors = []
-const password = crypto.randomUUID()
+const password = crypto.randomUUID().slice(0, 8)
 const api = page => page.waitForResponse(r => r.url() === site + 'api/velocity/finish')
 const legacy = JSON.stringify({time:50, frames:[1,2,3]})
 
@@ -77,7 +77,11 @@ async function check() {
   await page.click('#saveDriver')
   await until('#driverLabel','Spitfire')
   await page.click('[data-access=register]')
+  assert.match(await text('#registerHelp'), /8–128 characters/)
   await page.fill('#loginName','Local_01')
+  await page.fill('#loginPassword',password.slice(0, 7))
+  await page.click('#accountSubmit')
+  await until('#profileNotice','Use a password with 8–128 characters.')
   await page.fill('#loginPassword',password)
   await page.click('#accountSubmit')
   await page.waitForSelector('#accountStats')

@@ -1,4 +1,4 @@
-import { accountForm, request } from './account.js?v=accounts2'
+import { accountForm, request } from './account.js?v=accounts3'
 
 const game = 'https://hope028.github.io'
 const post = (type, value) => parent.postMessage({type, value}, game)

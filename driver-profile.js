@@ -3,6 +3,13 @@
 export const avatars = Object.freeze(['🏁', '🚥', '🦊', '🐼', '🦈', '🦅', '🌲', '⚡'])
 export const validAvatar = id => Number.isInteger(id) && id >= 0 && id < avatars.length
 export const nameHelp = 'Choose a respectful name with 3–20 characters. Use A–Z, 0–9, _ or - and include at least 3 letters or numbers. No slurs.'
+export const passwordHelp = 'Use a password with 8–128 characters.'
+
+export function validPassword(value) {
+  if (typeof value !== 'string' || /[\ud800-\udfff]/u.test(value)) return false
+  const length = [...value].length
+  return length >= 8 && length <= 128
+}
 
 // Sign-in checks syntax only. Changing the public display policy later
 // must not lock someone out of their existing account.
