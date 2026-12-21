@@ -50,7 +50,7 @@ export const allowed = new Set([
     'city-starts','city-menu','city-optics','city-daylight','city-routes','city-route-art','city-country','city-port','city-wheels','impact-physics','city-props','fixture-motion','pole-physics','city-debris',
     'city-guide','city-drives','city-waypoint','city-junctions','city-rejoin','city-audio','city-horn','city-rain',
     'city-signals','city-cruise',
-    'city-sidewalks','city-people','city-trees','tree-contact','city-old-town','city-summits',
+    'city-sidewalks','city-people','city-trees','tree-contact','city-old-town','city-summits','city-barriers',
     'night-lighting','headlights','street-lights',
     'monaco','monaco-scenery','monaco-city','monaco-crowd','monaco-harbour','monaco-audio',
     'max-common','max-textures','max-maps','max-plants','max-leaves','max-surfaces','max-structures','max-landscape',

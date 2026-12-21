@@ -3,6 +3,7 @@ import {decks,circles,ringRadius,routeRails,routeHeight} from './city-routes.js'
 import {country} from './city-country.js'
 import {southPort} from './city-port.js'
 import {summits} from './city-summits.js'
+import {roadBarriers} from './city-barriers.js'
 
 const sides=[-1,1],tau=2*Math.PI
 const silver=0xacb8c2,white=0xfffaea,amber=0xffae32,red=0xde3d28,steel=0x3f546a
@@ -53,14 +54,17 @@ function viaducts(b,frame,max){
   }
 }
 
-export function parapets(b,frame,rails=routeRails()){
-  for(const [i,{a,b:c,median,open}] of rails.entries()){
+export function parapets(b,frame,rails=routeRails(),panels){
+  for(const [i,rail] of rails.entries()){
+    const {a,b:c,median,open}=rail
+    if(!open&&panels){panels(rail,i);continue}
     const dx=c.x-a.x,dz=c.z-a.z,w=(median?.28:.23)/Math.hypot(dx,dz)
     const corner=(p,k,h)=>[p.x-k*dz*w,p.y+h,p.z+k*dx*w]
     if(open){
       const {box}=frame(a.x,a.z,-dz*w/.23,dx*w/.23)
       box(0,a.y+.38,0,.14,.86,.14,0x6e7a7d,b.metal)
-      if(i%2===0)box(0,a.y+.83,0,.18,.085,.092,i%4?amber:white,b.metal)
+      // These rails come in pairs. Both verges need a visible marker.
+      if(i%6<2)box(0,a.y+.83,0,.18,.085,.092,i%2?amber:white,b.metal)
       for(const [l,r,y,h,tint] of [[-.38,-.12,.45,.57,0x7b878e],[-.12,-.38,.57,.71,silver],
         [-.38,.38,.71,.71,white],[.38,.12,.71,.57,silver],[.12,.38,.57,.45,0x7b878e]]){
         b.metal.quad(corner(a,l,y),corner(c,l,y),corner(c,r,h),corner(a,r,h),tint)
@@ -201,7 +205,8 @@ export function buildRoutes(b,frame,max){
   b.hills=new Batch('Bay · islands and volcanic skyline')
   viaducts(b,frame,max)
   circlesAndPier(b,frame)
-  parapets(b,frame)
+  const rails=routeRails()
+  parapets(b,frame,rails,roadBarriers(b,rails,max))
   signs(b,frame)
   const tree=shore(b,frame,max)
   bridge(b,frame,max)

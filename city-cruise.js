@@ -1,9 +1,8 @@
 import {city} from './city-layout.js'
-import {circles,decks} from './city-routes.js'
+import {decks} from './city-routes.js'
 import {nextLight,yieldAhead} from './city-signals.js'
 
 const clamp=(x,l,h)=>Math.max(l,Math.min(h,x))
-const ring=new Set(circles.map(h=>h.name))
 const routes=new Map(decks.map(d=>[d.name,d]))
 
 // Approach a stop on a constant deceleration curve, then ease down to
@@ -16,7 +15,9 @@ function approach(space,speed,rate){
 function openRoad(car,road,layout){
   if(road.surface!=='asphalt')return 3.3
   if(!road.name)return 38/3.6
-  if(ring.has(road.name))return 7.5
+  // Maple Pass and its summit circle share a name. The slow limit
+  // belongs to the circle itself, even when entering from the far end.
+  if(road.roundabout)return 7.5
   let speed=road.halfWidth>=9?80/3.6:54/3.6
   const deck=routes.get(road.name)
   if(deck&&layout===city){

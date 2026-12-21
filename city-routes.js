@@ -115,7 +115,7 @@ const market=road('Fish Market',mouth(south,1,0,7),7,[
 
 for(const h of circles){
   const path=[]
-  const steps=96
+  const steps=h.steps=96
   const angles=new Set(Array.from({length:steps+1},(_,i)=>i*2*pi/steps))
   for(const m of h.mouths){
     const center=Math.atan2(m.dz,m.dx),half=Math.asin(m.w/h.outer)
@@ -152,7 +152,7 @@ export function routeSurface(x,z){
   for(const h of circles){
     const dx=x-h.x,dz=z-h.z,r=Math.sqrt(dx*dx+dz*dz)
     if(r>h.outer+10||h.mouths.some(m=>dx*m.dx+dz*m.dz>m.length))continue
-    return {s:0,index:0,name:h.name,nx:r?-dx/r:1,nz:r?-dz/r:0,baseY:h.y,height:0,
+    return {s:0,index:0,name:h.name,roundabout:true,nx:r?-dx/r:1,nz:r?-dz/r:0,baseY:h.y,height:0,
       grade:0,curvatureY:0,surface:'asphalt',grip:1,halfWidth:h.outer-h.radius,
       barrier:h.outer-h.radius,lateral:h.radius-r}
   }

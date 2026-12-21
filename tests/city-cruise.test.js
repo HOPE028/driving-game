@@ -10,6 +10,7 @@ import {city} from '../city-layout.js'
 import {gotham} from '../gotham-layout.js'
 import {districtFor} from '../city-starts.js'
 import {nextLight} from '../city-signals.js'
+import {circles} from '../city-routes.js'
 
 function drive(spec,id='central'){
   const {layout=city,spawn}=districtFor(id)
@@ -73,6 +74,18 @@ test('lifting coasts, steering stays manual and braking or a slide needs a fresh
   assert.ok(cruise.blocked)
   press({})
   assert.ok(!cruise.blocked)
+})
+
+test('the climb on Maple Pass can accelerate past the lower limit of its namesake roundabout',()=>{
+  const {car,cruise,traffic}=drive(CARS[0],'maple')
+  const road=city.locate(car.x,car.z)
+  const hub=circles.find(h=>h.name===road.name)
+  assert.equal(road.name,'Maple Pass')
+  assert.ok(cruise.pace(car,road,traffic)>12)
+  car.reset(hub.x+hub.radius,hub.z,Math.PI)
+  const circle=city.locate(car.x,car.z)
+  assert.equal(circle.name,road.name)
+  assert.equal(cruise.pace(car,circle,traffic),7.5)
 })
 
 test('city cruise accounts for vehicle widths, oncoming traffic and stacked roads',()=>{
