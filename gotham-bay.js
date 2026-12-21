@@ -110,15 +110,15 @@ export const tideHeight=-5.8
 // After the chassis clears a low curb the tire solver has no surface.
 // Carry the car through a short ballistic arc, then let the water absorb
 // the remaining momentum. Keep the camera above the tide throughout.
-function plunge(trial){
+export function plunge(trial){
   const {car,road}=trial
-  const {nx,nz}=road
+  const nx=road.offshoreX??road.nx,nz=road.offshoreZ??road.nz
   car.cancelRocket()
   car.throttle=car.brake=car.steering=0
   car.braking=false
   car.suspension.clearance=0
   const tide=road.tide??tideHeight
-  const y=road.baseY+road.height,entry=Math.sqrt(2*(y-tide)/9.81)
+  const y=road.baseY+road.height,entry=Math.sqrt(2*Math.max(0,y-tide)/9.81)
   const push=Math.max(0,3-car.vx*nx-car.vz*nz)
   car.vx+=nx*push
   car.vz+=nz*push
@@ -141,9 +141,9 @@ function plunge(trial){
       car.forwardSpeed*=fade
       car.rpm*=Math.exp(-dt*(wet>0?6:1))
       car.suspension.crashPitch=-Math.min(.52,.29*t*t)
-      const baseY=wet<0?y-4.905*t*t:tide-2.3*(1-Math.exp(-4.6*wet))
+      const baseY=wet<0?y-4.905*t*t:Math.min(y,tide)-2.3*(1-Math.exp(-4.6*wet))
       car.groundY=baseY
-      car.suspension.road=trial.road={...road,baseY,height:0,grade:0,splash:this.splash,wet}
+      car.suspension.road=trial.road={...road,baseY,height:0,grade:0,splash:this.splash,plungeTime:t,wet}
       if(wet>.92){
         this.ended=true
         car.vx=car.vz=car.speed=car.forwardSpeed=car.rpm=0

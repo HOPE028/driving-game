@@ -1,0 +1,169 @@
+// Survey coordinates from the supplied Gotham County plate. Its three-mile
+// scale runs from x=369 to 561. Keep the drawing's north and aspect intact.
+export const metre=1609.344/64
+export const position=(u,v)=>({x:(u-350)*metre,z:(v-470)*metre})
+export function trace(numbers){
+  const points=[]
+  for(let i=0;i<numbers.length;i+=2)points.push(position(numbers[i],numbers[i+1]))
+  return points
+}
+
+function feature(name,outline){
+  return {name,points:trace(outline)}
+}
+
+// Follow both banks through the Narrows. Each pier, bridge and abutment
+// shares these polygons with the road surface queries and the two maps.
+export const shores=[
+  feature('Somerset',[
+    -460,-220,179,-220,167,16,174,40,195,74,212,110,215,143,211,161,201,182,195,204,
+    176,226,161,249,152,273,150,298,161,319,159,340,164,355,154,367,149,400,
+    138,418,134,448,119,477,103,514,97,540,100,570,104,597,118,642,127,687,
+    123,709,145,722,151,739,128,755,121,782,117,837,124,865,145,886,165,892,
+    208,873,239,866,269,877,286,900,271,931,280,1060,-460,1060]),
+  feature('Gotham County',[
+    197,-220,1140,-220,1140,93,831,128,762,113,705,133,666,121,627,136,610,144,600,154,583,150,567,140,
+    544,129,533,114,513,109,502,117,482,114,469,120,445,118,426,112,
+    407,109,394,102,356,97,346,82,318,78,303,68,284,61,263,62,241,44]),
+  feature('Uptown',[
+    298,177,306,171,329,179,336,190,353,194,366,186,390,176,407,181,418,187,
+    443,189,463,187,482,198,504,199,522,204,510,226,498,229,495,220,481,216,
+    477,218,459,216,442,220,449,235,469,235,472,242,487,241,499,239,511,237,
+    501,251,476,255,474,264,484,270,500,266,514,258,529,245,543,236,546,248,
+    537,260,552,273,547,284,528,285,520,294,523,316,515,335,512,349,526,355,
+    549,367,552,381,548,394,559,412,554,427,540,424,529,400,519,394,504,388,
+    493,394,486,389,471,395,457,382,445,380,433,383,422,361,397,353,379,351,
+    358,346,344,335,316,321,302,317,284,306,273,299,282,281,268,276,256,272,
+    251,255,260,246,270,224,279,214,290,196,297,193]),
+  feature('Arkham',[
+    247,290,265,298,284,311,302,321,325,329,341,339,355,352,348,361,332,357,
+    315,358,298,365,276,379,260,376,254,365,259,350,250,339,240,327,240,314]),
+  feature('Downtown',[
+    198,466,205,448,222,430,238,414,251,401,268,387,285,380,305,369,322,367,
+    343,370,354,362,361,354,376,357,399,361,420,370,435,392,444,386,460,391,
+    472,397,481,397,480,416,471,428,456,428,441,421,444,434,470,434,480,437,
+    492,451,496,474,486,480,478,478,480,492,488,505,471,499,453,502,431,513,
+    424,524,434,529,456,535,480,539,497,537,506,534,514,539,531,535,539,544,
+    538,554,548,565,550,583,544,611,534,633,516,652,503,675,489,687,470,692,
+    456,686,443,684,426,673,400,677,383,697,361,700,345,706,320,707,304,698,
+    296,688,282,683,264,672,246,677,232,668,217,658,197,636,192,618,198,607,
+    204,573,201,559,192,554,184,536,181,521,189,503,198,494,191,491,206,484,
+    219,481,223,473,210,471]),
+  feature('Tricorner',[
+    226,685,254,679,266,677,288,688,312,704,331,709,342,720,331,730,309,737,
+    321,749,308,750,298,758,277,760,275,767,254,771,238,781,214,778,212,760,
+    220,739,225,723]),
+  feature('Paris Island',[348,707,359,702,373,702,380,715,370,723,354,721]),
+  feature('Sullivan Island',[380,699,398,682,417,677,425,686,418,697,399,704,387,705]),
+  feature('Landridge',[436,697,456,699,470,700,500,683,513,686,505,702,488,717,453,714,440,708]),
+  feature('Blackgate Isle',[440,748,462,737,480,735,500,720,510,720,503,741,492,756,477,765,456,766,442,759]),
+  feature('West Shoal',[134,807,136,789,145,782,152,788,158,810,158,834,150,845,139,842,132,826])
+]
+export const parks=[
+  feature('Robinson Park',[
+    299,423,312,421,344,419,355,447,363,483,371,504,387,531,388,554,
+    396,578,372,582,338,582,332,566,330,549,315,546,316,517,312,501,300,475]),
+  feature('Gotham Botanical Gardens',[338,289,347,275,355,246,393,249,384,276,378,294,357,291]),
+  feature('Aparo Park',[256,253,265,243,279,247,272,272,261,269]),
+  feature('Sheldon Park',[524,267,535,265,545,276,541,281,526,280]),
+  feature('Arkham Grounds',[257,319,285,318,313,334,326,350,295,361,276,366,265,350]),
+  feature('Cape Carmine',[537,398,547,399,555,417,544,421]),
+  feature('North Common',[450,200,475,203,484,213,451,214]),
+  feature('Grand Circus',[387,570,395,563,402,564,408,571,402,582,393,583,387,577])
+]
+export const lakes=[
+  feature('The Reservoir',[310,467,315,457,330,452,343,454,353,464,356,477,353,493,345,501,326,501,316,494]),
+  feature('South Pond',[343,563,346,557,356,561,363,567,370,562,379,565,380,572,371,577,354,574,350,568]),
+  feature('Mirror Lake',[316,440,318,432,325,429,330,433,331,441,326,448,321,447])
+]
+
+export function contains(points,x,z){
+  let inside=false
+  for(let i=0,j=points.length-1;i<points.length;j=i++){
+    const a=points[i],b=points[j]
+    if((a.z>z)!==(b.z>z)&&x<(b.x-a.x)*(z-a.z)/(b.z-a.z)+a.x)inside=!inside
+  }
+  return inside
+}
+
+// Bucket scan lines by latitude once. Most wheel samples are inside a
+// road, so the bank lookup is only needed for off-road and shore queries.
+function rows(polygons){
+  const buckets=new Map()
+  for(const region of polygons){
+    const {points}=region
+    for(let i=0;i<points.length;i++){
+      const a=points[i],b=points[(i+1)%points.length]
+      const start=Math.floor(Math.min(a.z,b.z)/128),end=Math.floor(Math.max(a.z,b.z)/128)
+      for(let j=start;j<=end;j++){
+        if(!buckets.has(j))buckets.set(j,new Map())
+        const list=buckets.get(j)
+        if(!list.has(region))list.set(region,[])
+        list.get(region).push({a,b})
+      }
+    }
+  }
+  return (x,z)=>{
+    const row=buckets.get(Math.floor(z/128))
+    if(row)for(const [region,edges] of row){
+      let inside=false
+      for(const {a,b} of edges){
+        if((a.z>z)!==(b.z>z)&&x<(b.x-a.x)*(z-a.z)/(b.z-a.z)+a.x)inside=!inside
+      }
+      if(inside)return region
+    }
+    return null
+  }
+}
+const mainland=rows(shores),lake=rows(lakes)
+export const parkAt=rows(parks)
+export const landAt=(x,z)=>lake(x,z)?null:mainland(x,z)
+
+// Sandy fringes follow a surveyed bank. The first part of each shelf is
+// dry, then a shallow wet collar, then a drop to the harbour floor.
+export const tide=-1.35
+export const sandStart=24
+export const shallowsEnd=34
+export const beaches=[
+  ['Cape Carmine Beach',554,427],
+  ['Amusement Beach',390,176],
+  ['Tricorner Sands',254,771],
+  ['Bristol Beach',482,114],
+  ['Sheldon Cove',547,284],
+  ['West Beach',197,636]
+].map(([name,u,v])=>{
+  const a=position(u,v)
+  const shore=shores.find(region=>region.points.some(p=>p.x===a.x&&p.z===a.z))
+  const b=shore.points[(shore.points.findIndex(p=>p.x===a.x&&p.z===a.z)+1)%shore.points.length]
+  const length=Math.hypot(b.x-a.x,b.z-a.z)
+  const dx=(b.x-a.x)/length,dz=(b.z-a.z)/length
+  const side=landAt((a.x+b.x)*.5-dz,(a.z+b.z)*.5+dx)?-1:1
+  const nx=-dz*side,nz=dx*side
+  const point=(s,d)=>({x:a.x+dx*s+nx*d,z:a.z+dz*s+nz*d,y:-.04+(tide+.04)*d/sandStart})
+  return {name,a,b,length,dx,dz,nx,nz,point}
+})
+// Used only when the driver changes neighbourhood. Keep this out of
+// tyre queries and the camera passes.
+export function distanceToWater(x,z){
+  if(!landAt(x,z))return 0
+  let d=Infinity
+  for(const {points} of [...shores,...lakes])for(let i=0;i<points.length;i++){
+    const a=points[i],b=points[(i+1)%points.length]
+    const dx=b.x-a.x,dz=b.z-a.z
+    const t=Math.max(0,Math.min(1,((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz)))
+    d=Math.min(d,(x-a.x-t*dx)**2+(z-a.z-t*dz)**2)
+  }
+  return Math.sqrt(d)
+}
+
+export function beachAt(x,z){
+  for(const beach of beaches){
+    const {a,dx,dz,nx,nz,length}=beach
+    const d=(x-a.x)*nx+(z-a.z)*nz
+    if(d< -40||d>shallowsEnd+5)continue
+    const s=(x-a.x)*dx+(z-a.z)*dz
+    if(s<0||s>length)continue
+    return {beach,s,d}
+  }
+  return null
+}

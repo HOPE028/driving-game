@@ -22,6 +22,12 @@ export function streetProbe(scene,meshes,trees){
   const order=[0,4,2,1,5,3]
   return {
     texture:target.texture,
+    // City tiles can enter and leave after the initial probe was built.
+    attach(mesh){
+      const copy=mesh.clone(false)
+      streets.add(copy)
+      return copy
+    },
     invalidate(){previous.set(Infinity,Infinity,Infinity)},
     update(renderer,position,rain,full){
       if(!sky){

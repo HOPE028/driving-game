@@ -39,11 +39,11 @@ export function waypoints(layout=city){
     menu.append(group)
   }
   group('Scenic drives',scenicDrives(layout),true)
-  group('Districts',layout.highway?gothamDistricts:districts)
-  group('Landmarks',layout.highway?gothamLandmarks:[
+  group('Districts',layout.starts??(layout.highway?gothamDistricts:districts))
+  group('Landmarks',layout.places??(layout.highway?gothamLandmarks:[
     ...hikariLandmarks,
     ...circles.filter(h=>!locations.has(h.name)).map(h=>({name:h.name,spawn:{x:h.x+h.radius,z:h.z}}))
-  ])
+  ]))
   if(!layout.highway)group('Connections',decks.filter(d=>!locations.has(d.name)).map(d=>({
     name:d.name,spawn:d.line[Math.floor(d.line.length*.5)]
   })))

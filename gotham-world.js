@@ -1,0 +1,204 @@
+import * as T from 'three'
+import {Batch,groundTexture,paintDetail,randomSequence} from './scenery.js'
+import {cullScenery} from './scenery-culling.js'
+import {bindWeather} from './wet-weather.js'
+import {CityProps} from './city-props.js'
+import {cityDebris} from './city-debris.js'
+import {streets} from './city-scenery.js'
+import {signals} from './city-roads.js'
+import {images,loadImages} from './monaco-textures.js'
+import {nightAtlas,screenAtlas} from './gotham-art.js'
+import {halos,illumination,nightPaint} from './gotham-light.js'
+import {nursery} from './gotham-parks.js'
+import {beaches,parks,landAt,parkAt,beachAt} from './gotham-geography.js'
+import {banks,bridgeTowers} from './gotham-coast.js'
+import {countySigns,vacant} from './gotham-pavement.js'
+import {harborWater} from './gotham-water.js'
+import {windowGlass} from './gotham-skyline.js'
+import {countyStream} from './gotham-stream.js'
+
+export async function loadCounty(city,spawn,detailed=true){
+  const {asphalt,aggregate,concrete,wood,leaves,cutout}=images
+  const [scans,photos]=detailed?await Promise.all([
+    loadImages(null,{asphalt,aggregate,concrete}),loadImages(null,{wood,leaves,cutout})
+  ]):[]
+  return (root,max,scene)=>countyWorld(root,max,scene,city,spawn,scans,photos)
+}
+
+// One stable, local pool of light for roads, water, trees and paint.
+// Reuse tiny radial sprites and snap to 128 m so parked lamps never swim.
+function lightPlan(max){
+  const canvas=document.createElement('canvas')
+  const n=canvas.width=canvas.height=max?1024:512
+  const context=canvas.getContext('2d',{alpha:false})
+  const map=new T.CanvasTexture(canvas)
+  map.colorSpace=T.NoColorSpace
+  map.generateMipmaps=false
+  map.minFilter=T.LinearFilter
+  const radius=512,scale=n/(2*radius)
+  const area=map.userData.lightArea=new T.Vector4(0,0,1/(radius*2),-1/(radius*2))
+  const colors=new Map()
+  function sprite(rgb){
+    if(colors.has(rgb))return colors.get(rgb)
+    const tile=document.createElement('canvas')
+    tile.width=tile.height=48
+    const ctx=tile.getContext('2d')
+    const g=ctx.createRadialGradient(24,24,0,24,24,24)
+    const color='#'+rgb.toString(16).padStart(6,'0')
+    g.addColorStop(0,color)
+    g.addColorStop(.36,color+'96')
+    g.addColorStop(.72,color+'2d')
+    g.addColorStop(1,color+'00')
+    ctx.fillStyle=g
+    ctx.fillRect(0,0,48,48)
+    colors.set(rgb,tile)
+    return tile
+  }
+  let lastX,lastZ
+  return {map,update(x,z,tiles){
+    const u=Math.round(x/128)*128,v=Math.round(z/128)*128
+    if(u===lastX&&v===lastZ)return
+    lastX=u;lastZ=v
+    area.x=radius-u;area.y=radius-v
+    context.clearRect(0,0,n,n)
+    context.globalCompositeOperation='lighter'
+    for(const tile of tiles.values())for(const pool of tile.pools){
+      const {x,z,r,rgb,gain}=pool
+      if(Math.abs(x-u)+r>=radius||Math.abs(z-v)+r>=radius)continue
+      context.globalAlpha=gain
+      context.drawImage(sprite(rgb),(x+area.x-r)*scale,(z+area.y-r)*scale,r*2*scale,r*2*scale)
+    }
+    map.needsUpdate=true
+  }}
+}
+
+function plantGardens(root,b,city,photos,map){
+  const trees=nursery(root,b,photos,map)
+  const random=randomSequence(79219)
+  for(const park of parks){
+    const px=park.points.map(p=>p.x),pz=park.points.map(p=>p.z)
+    const x0=Math.min(...px),z0=Math.min(...pz)
+    const w=Math.max(...px)-x0,d=Math.max(...pz)-z0
+    const count=Math.min(1640,Math.ceil(w*d/1900))
+    for(let i=0;i<count;i++){
+      const x=x0+w*random(),z=z0+d*random(),h=8+random()*16
+      if(parkAt(x,z)!==park||!landAt(x,z)||beachAt(x,z))continue
+      if(!vacant(city.network,x,z,5.8,0,h))continue
+      trees.plant(x,-.06,z,h,1+i%3,.43)
+      if(i%5===0)trees.plant(x+2,-.06,z,3.4,4,.69)
+    }
+  }
+  for(const {point,length} of beaches){
+    for(let s=26;s<length-10;s+=17+random()*15){
+      const {x,z}=point(s,-16-random()*9)
+      if(!landAt(x,z)||!vacant(city.network,x,z,4.3,0,11))continue
+      trees.plant(x,-.075,z,6+random()*6,2,.39)
+    }
+  }
+  trees.finish?.()
+  return trees
+}
+
+function countyWorld(root,max,scene,city,spawn,scans,photos){
+  const clock={value:0},lights=lightPlan(max)
+  const facades=nightAtlas(max)
+  windowGlass(facades.mat)
+  const b={
+    city:facades,signs:screenAtlas(max,clock),
+    road:new Batch('Gotham · asphalt',groundTexture('road','drift')),
+    paint:new Batch('Gotham · markings',null,{
+      polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2,...paintDetail()
+    }),
+    rubber:new Batch('Gotham · tyre wear',null,{transparent:true,depthWrite:false}),
+    walk:new Batch('Gotham · sidewalks',facades.mat.map,{
+      onBeforeCompile(shader){
+        shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
+          vec2 paving=street.xz/6.4;
+          diffuseColor*=textureGrad(map,(fract(paving)*.994+.003)*.25,dFdx(paving)*.2485,dFdy(paving)*.2485);
+        `)
+      }
+    }),
+    lawn:new Batch('Gotham · greenways',groundTexture('grass','monza'),{
+      onBeforeCompile(shader){
+        shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',
+          'diffuseColor*=texture2D(map,street.xz/13.);')
+      }
+    }),
+    sand:new Batch('Gotham · tidal flats',groundTexture('grass','bahrain')),
+    props:new Batch('Gotham · piers and roof terraces'),
+    hardware:new Batch('Gotham · curved standards and signal heads'),
+    pylons:new Batch('Gotham · delineators'),
+    relief:new Batch('Gotham · storefronts'),
+    metal:new Batch('Gotham · bridges and viaducts'),
+    lights:new Batch('Gotham · lamps'),
+    solids:new CityProps(city.heightNear)
+  }
+  b.frame=streets(b)
+  halos(b)
+  // Only allocate lamp texels for controlled intersections. Preserve
+  // signalOffset so the renderer and drivers use the same green phase.
+  const nodes=city.junctions.nodes.filter(n=>n.signalised).map((n,id)=>({...n,id}))
+  const changeLights=signals(b,{nodes})
+  banks(b,city)
+  bridgeTowers(b,city)
+  countySigns(b,city,max)
+  const trees=plantGardens(root,b,city,max&&photos,lights.map)
+  b.solids.tag()
+  const meshes={}
+  for(const [key,batch] of Object.entries(b))if(batch instanceof Batch){
+    // A batch that first appears in a streamed block still needs its
+    // material registered with the lighting, weather and disposal passes.
+    const mesh=batch.finish(root,true,560)
+    if(mesh)meshes[key]=mesh
+    else{
+      const holder=new T.Mesh(new T.BufferGeometry(),batch.mat)
+      holder.visible=false
+      holder.name=batch.name
+      root.add(holder)
+      meshes[key]=holder
+    }
+  }
+  b.solids.bind(meshes)
+  b.solids.debris=cityDebris(root,max,city.heightNear)
+  const weather=bindWeather(scene,meshes,null,max)
+  weather.reflected.background.setHex(0x202d43)
+  // One continuous asphalt texture through the overlapping faces at
+  // junctions. A ramp keeps the same grain all the way to street level.
+  const wetRoad=b.road.mat.onBeforeCompile
+  b.road.mat.defines=max?{DETAILED_PUDDLES:1}:{}
+  b.road.mat.onBeforeCompile=shader=>{
+    wetRoad(shader)
+    shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',
+      'diffuseColor*=texture2D(map,street.xz/12.);')
+  }
+  const lighting=illumination(meshes,lights.map,scans)
+  const finish=max?nightPaint(scene,meshes,lights.map):null
+  const water=harborWater(root,lights.map,clock,max)
+  const blocks=countyStream(root,b,city,max,weather,finish,lights,nodes,spawn)
+  const removeCulling=cullScenery(scene,Object.values(meshes),(frustum,camera)=>{
+    blocks.select(frustum,camera)
+    trees.selectTrees?.(frustum,camera)
+  })
+  return {...weather,finish,lighting:lighting.lighting,props:b.solids,occluders:[],shadowGround:blocks.shadowGround,
+    update(time,x,z,traffic,fraction,enhanced,car){
+      const tideTime=time+(car.suspension?.road?.plungeTime??0)
+      clock.value=tideTime
+      const shore=blocks.stream(x,z,car.yaw,car.groundY)
+      if(scene.fog){
+        const open=Math.max(shore,Math.min(1,Math.max(0,(car.groundY??0)/16)))
+        scene.fog.density=car.wetness?.0031-open*.00165:.00238-open*.00151
+      }
+      changeLights(time)
+      trees.update?.(time,x,z,!!car.wetness)
+      water(tideTime,car,!!car.wetness,shore)
+      b.solids.debris.draw(b.solids,x,z)
+    },
+    dispose(){
+      removeCulling()
+      finish?.dispose()
+      trees.dispose?.()
+      weather.dispose()
+      lighting.dispose()
+      lights.map.dispose()
+    }}
+}

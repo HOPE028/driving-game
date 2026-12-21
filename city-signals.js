@@ -40,6 +40,22 @@ export function yieldAhead(car,layout=city,road=layout===city?routeSurface(car.x
 // Only show the light for our actual approach. Looking along the axis at
 // a T must never pick a light on the other side of a solid block.
 export function nextLight(car,time,layout=city){
+  if(layout.county){
+    if(car.groundY>1.2)return null
+    const sx=-Math.sin(car.yaw),sz=-Math.cos(car.yaw)
+    let first=null
+    for(const node of layout.junctions.signals.at(car.x,car.z)){
+      const x=node.x-car.x,z=node.z-car.z
+      const d=x*sx+z*sz-stopLine-car.spec.length/2
+      if(d< -1||d>121||first&&first.metres<d||Math.abs(x*sz-z*sx)>8.7)continue
+      const p=node.axis
+      const axis=Math.abs(sx*p.nz-sz*p.nx)>.71?'x':'z'
+      const phase=signalPhase(node,axis,time)
+      const wait=phase==='red'&&d<42&&car.speed<1.5?secondsToGreen(node,axis,time):0
+      first={node,metres:d,distance:Math.max(0,Math.round(d)),green:phase!=='red',amber:phase==='amber',wait}
+    }
+    return first
+  }
   if(layout.river&&car.groundY>4)return null
   if(!approaches.has(layout))approaches.set(layout,[...layout.roads.filter(r=>!r.diagonal),...layout.ramps])
   const sx=-Math.sin(car.yaw),sz=-Math.cos(car.yaw)

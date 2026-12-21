@@ -7,7 +7,7 @@ import {gotham} from './gotham-layout.js'
 
 // Use the circuit's instanced branch and leaf geometry, with local
 // illumination from the same light plan used by pavement and water.
-function nursery(root,b,photos,light){
+export function nursery(root,b,photos,light){
   if(!photos){
     b.trees=new Batch('Gotham · park',treesTexture(),{alphaTest:.34})
     return {plant(x,y,z,h,k){
@@ -35,8 +35,9 @@ function nursery(root,b,photos,light){
   mat.onBeforeCompile=shader=>{
     compile(shader)
     shader.uniforms.lightPlan={value:light}
-    shader.fragmentShader='uniform sampler2D lightPlan;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
-      vec2 uvLight=(plantWorld.xz+vec2(2330.,1840.))*vec2(1./5120.,-1./4096.)+vec2(0.,1.);
+    shader.uniforms.plantArea={value:light.userData.lightArea??new T.Vector4(2330,1840,1/5120,-1/4096)}
+    shader.fragmentShader='uniform sampler2D lightPlan;uniform vec4 plantArea;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+      vec2 uvLight=(plantWorld.xz+plantArea.xy)*plantArea.zw+vec2(0.,1.);
       vec3 lamp=texture2D(lightPlan,uvLight).rgb;
       float crown=smoothstep(0.,14.,plantWorld.y);
       outgoingLight*=vec3(.11,.23,.32)+.18*crown+lamp*(1.85-crown);

@@ -165,6 +165,13 @@ export class ImpactAudio {
     const front = clamp(-z), rear = clamp(z)
     // Individual posts are removed from collision on the first hit.
     // Preserve the rhythm of the row even at 80 metres per second.
+    if (material === 'surf') {
+      if (t >= (this.nextSurf ?? 0)) {
+        this.nextSurf = t + .48
+        this.play(this.water, .32 + .59*clamp(speed/22), 1.24, pan, .43)
+      }
+      return
+    }
     if (material === 'water') {
       this.play(this.water, 1.85, 1, 0, .93)
       return

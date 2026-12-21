@@ -528,7 +528,7 @@ export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',ra
       await page.click('#city')
       if(trackId==='gotham'){
         await page.click('#cityChoice [data-city="gotham"]')
-        await page.click('#cityAtlas [data-district="'+district+'"]')
+        await page.selectOption('#cityOrigin',district)
       }
       await page.click('#cityVisuals label:has(input[value="'+city.plus+'"])')
       await page.click('#cityDensity label:has(input[value="'+city.traffic+'"])')

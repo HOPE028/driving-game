@@ -20,6 +20,14 @@ function graph(layout){
     for(let j=1;j<points.length;j++)s.push(s[j-1]+distance(points[j-1],points[j]))
     const edge={name,from,to,points,s,length:s.at(-1),exit,ramp,
       start:heading(points[0],points[1]),end:heading(points.at(-2),points.at(-1))}
+    if(layout.county){
+      let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity
+      for(const p of points){
+        left=Math.min(left,p.x);right=Math.max(right,p.x)
+        top=Math.min(top,p.z);bottom=Math.max(bottom,p.z)
+      }
+      edge.bounds={left,top,right,bottom}
+    }
     link(incoming,to,edge)
     link(outgoing,from,edge)
     edges.push(edge)
@@ -134,30 +142,70 @@ function corner(points,edge,next,trim){
   return length
 }
 
+// A county trip can span thousands of junctions. A priority queue keeps
+// the cost of a new pin independent of the size of the search frontier.
+function frontier(cost){
+  const heap=[]
+  return {
+    get size(){return heap.length},
+    add(edge){
+      const score=cost.get(edge)
+      let i=heap.length
+      while(i){
+        const parent=(i-1)>>1
+        if(heap[parent].score<=score)break
+        heap[i]=heap[parent];i=parent
+      }
+      heap[i]={score,edge}
+    },
+    take(){
+      const next=heap[0],tail=heap.pop()
+      if(heap.length){
+        let i=0
+        while(2*i+1<heap.length){
+          let child=i*2+1
+          if(child+1<heap.length&&heap[child+1].score<heap[child].score)child++
+          if(heap[child].score>=tail.score)break
+          heap[i]=heap[child];i=child
+        }
+        heap[i]=tail
+      }
+      return next.score===cost.get(next.edge)?next.edge:null
+    }
+  }
+}
+
 // Search backwards once per chosen pin. The cost of a turn includes
 // the manoeuvre, while the distance the player sees is always in metres.
 // Saving the best continuation from each edge also handles missed exits.
 export function planTrip(point,name,layout=city){
   if(!networks.has(layout))networks.set(layout,graph(layout))
   const {edges,incoming,outgoing,junctions}=networks.get(layout)
-  const cost=new Map(),goal=new Map(),pending=new Set()
+  const cost=new Map(),goal=new Map(),pending=layout.county?frontier(cost):new Set()
   const hits=edges.map(e=>project(e,point))
   let nearest=hits[0]
-  for(const hit of hits)if(hit.error<nearest.error)nearest=hit
+  const score=hit=>hit.error+(layout.county&&point.y!=null?6*(point.y-hit.height)**2:0)
+  for(const hit of hits)if(score(hit)<score(nearest))nearest=hit
   const target={x:nearest.x,z:nearest.z,name:name||nearest.edge.name}
   for(const hit of hits){
     // A pin on a two-way road is reachable from either lane. Stop in
     // the current lane, never draw a line across a physical median.
     if(distance(hit,nearest)>.03&&
       (hit.edge.exit||hit.edge.name!==nearest.edge.name||distance(hit,nearest)>4.1))continue
+    if(layout.county&&Math.abs(nearest.height-hit.height)>2)continue
     cost.set(hit.edge,hit.along)
     goal.set(hit.edge,hit)
     pending.add(hit.edge)
   }
   while(pending.size){
     let next
-    for(const edge of pending)if(!next||cost.get(edge)<cost.get(next))next=edge
-    pending.delete(next)
+    if(layout.county){
+      next=pending.take()
+      if(!next)continue
+    }else{
+      for(const edge of pending)if(!next||cost.get(edge)<cost.get(next))next=edge
+      pending.delete(next)
+    }
     for(const edge of incoming.get(next.from)){
       const value=edge.length+penalty(edge,next)+cost.get(next)
       if(value>=(cost.get(edge)??Infinity))continue
@@ -180,6 +228,10 @@ export function planTrip(point,name,layout=city){
     const yaw=car.yaw??0
     let best=Infinity,origin
     for(const e of edges){
+      if(e.bounds){
+        const b=e.bounds,dx=Math.max(b.left-car.x,0,car.x-b.right),dz=Math.max(b.top-car.z,0,car.z-b.bottom)
+        if(dx*dx+dz*dz>best)continue
+      }
       const hit=project(e,car)
       if(hit.error>best)continue
       const align=Math.cos(hit.angle+yaw+Math.PI/2)
@@ -190,7 +242,8 @@ export function planTrip(point,name,layout=city){
       // On a shared circular arc prefer the exit leading to the pin.
       // A street beneath a viaduct can be closer in plan than the lane
       // in front. Only compare heights in cities with stacked roads.
-      const rise=layout.bay&&car.groundY!=null?car.groundY-hit.height:0
+      const height=car.groundY??(layout.county?car.y:null)
+      const rise=layout.bay&&height!=null?height-hit.height:0
       const score=hit.error+5*rise*rise+95*(1-align)+Math.min(12,left*.003)
       if(score<best){best=score;origin=hit}
     }

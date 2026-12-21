@@ -1,3 +1,4 @@
+import {countyStarts} from './gotham-county.js'
 import {gotham} from './gotham-layout.js'
 import {city,oldTown} from './city-layout.js'
 import {decks,circles} from './city-routes.js'
@@ -90,11 +91,13 @@ export const gothamLandmarks=[
   {name:'Kane Street',spawn:expressStart(156,sprang)},
   {name:'Essen-Gordon Expressway',spawn:expressStart(crossLength+4480,bay.artery)}
 ]
-export const districtsFor=id=>gothamDistricts.some(d=>d.id===id)?gothamDistricts:districts
+const gothamChoices=[...countyStarts,...gothamDistricts]
+export const districtsFor=id=>gothamChoices.some(d=>d.id===id)?gothamChoices:districts
 export const layoutForDistrict=id=>districtFor(id).layout??city
 // A live drive can wrap a layout with its own spawn and tour. Fit every
 // road, including detached bridge ends, in the same frame as the picker.
 export function boundsFor(layout){
+  if(layout.county)return layout.chart
   if(layout.id!=='gotham')return chartBox
   let l=-2230,t=-1825,r=2750,b=2202
   function include({x,z}){

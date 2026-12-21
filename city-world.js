@@ -38,6 +38,7 @@ export async function loadCity(options={}){
   const city=options.layout??hikari
   const [models,scenery]=await Promise.all([
     options.traffic==='empty'?[]:loadTrafficModels(),
+    city.county?import('./gotham-world.js').then(m=>m.loadCounty(city,options.spawn??city.spawn,options.full)):
     city.id==='gotham'?import('./gotham-scenery.js').then(m=>m.loadGotham(options.full)):cityScenery
   ])
   return (scene,id,max)=>{
@@ -73,6 +74,7 @@ export async function loadCity(options={}){
         spray?.update(car,tour.traffic,fraction,dt,scene.userData.night,limit)
         streets.people?.update(tour.traffic.time,car,tour.traffic,scene.userData.night,enhanced,low)
         streets.update(tour.traffic.time,car.x,car.z,tour.traffic,fraction,enhanced,car)
+        if(city.county)return
         if(scene.fog&&city.night){
           const edge=Math.max(-car.x-522,car.x-735,-car.z-557,car.z-553)
           const open=Math.min(1,Math.max(0,edge/229))

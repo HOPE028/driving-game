@@ -198,7 +198,7 @@ function place(car,dt){
   car.signal=car.change?Math.sign(car.change.width):lane.length-s<32?path.turn:0
 }
 
-function capture(car){
+export function capture(car){
   car.prevX=car.x
   car.prevZ=car.z
   car.prevYaw=car.yaw
@@ -402,7 +402,7 @@ function advance(car,traffic,dt,player){
   car.s+=travel
 }
 
-function initialize(car){
+export function initialize(car){
   car.roll=car.pitch=car.lift=car.groundY=car.groundPitch=car.groundRoll=car.wheelAngle=0
   car.body=null
   car.bottomY=0

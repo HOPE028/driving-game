@@ -1,0 +1,130 @@
+import {contactOverlap} from './vehicle-contact.js'
+import {beachAt,landAt,parkAt,sandStart,shallowsEnd,tide} from './gotham-geography.js'
+import {clamp,distance,offset,project,spatial} from './gotham-network.js'
+
+function ground(x,z){
+  const sand=beachAt(x,z)
+  const any=sand?.d>=-25
+  const shore=any?null:landAt(x,z)
+  const grass=shore&&parkAt(x,z)
+  const water=any?sand.d>shallowsEnd:!shore
+  const shallow=any&&sand.d>sandStart&&!water
+  const height=any?sand.beach.point(sand.s,Math.max(0,sand.d)).y:0
+  const nx=sand?.beach.nx??1,nz=sand?.beach.nz??0
+  return {index:0,s:0,nx:any?-nz:nx,nz:any?nx:nz,offshoreX:nx,offshoreZ:nz,lateral:0,halfWidth:6,barrier:6,
+    baseY:height,height:0,grade:sand?.d>0?(tide+.04)/sandStart:0,
+    deepIn:any&&!water?Math.max(1,Math.ceil(shallowsEnd-sand.d)):undefined,
+    surface:any?'gravel':grass?'grass':'paving',grip:shallow?.56:any?.71:grass?.62:.84,
+    name:sand?.beach.name??grass?.name??shore?.name,water,tide,shallow}
+}
+
+// Resolve vertical ownership before lateral distance. At a flyover the
+// lower road stays selected until the player actually enters a slip.
+export function countySurface(network){
+  const {segments,highways}=network
+  const walls=spatial()
+  const barricades=[]
+  function locate(x,z,level=0){
+    const near=segments.at(x,z)
+    let active=0,depth=Infinity
+    if(level)for(const {a,b,road} of near){
+      if(road.level!==level)continue
+      const t=project(a,b,x,z)
+      const d=(x-a.x-(b.x-a.x)*t)**2+(z-a.z-(b.z-a.z)*t)**2
+      if(d<depth){
+        active=a.y+(b.y-a.y)*t
+        depth=d
+      }
+    }
+    let chosen,error=Infinity,part,normal,dist
+    for(const seg of near){
+      const {a,b,dx,dz,ds,road}=seg
+      const f=clamp(((x-a.x)*dx+(z-a.z)*dz)/(ds*ds))
+      const rx=x-a.x-dx*f,rz=z-a.z-dz*f
+      const d=rx*rx+rz*rz
+      if(d>(road.width+2.8)**2)continue
+      const h=a.y+(b.y-a.y)*f,rise=Math.abs(h-active)
+      if(rise>.64&&road.level!==level)continue
+      // Prefer the surface actually under the tyres at the tapered end
+      // of an on-ramp. Ignore a nearby deck on the opposite carriageway.
+      const outside=d>(road.width+.16)**2
+      if(outside&&road.level!==level)continue
+      const score=d+rise*rise*20+(outside?500:0)-(level&&road.level===level?240:0)
+      if(score>=error)continue
+      error=score;chosen=seg;part=f;normal=(dz*rx-dx*rz)/ds;dist=d
+    }
+    if(!chosen)return ground(x,z)
+    const {a,b,dx,dz,ds,road}=chosen
+    const lateral=-normal,w=road.width,h=a.y+(b.y-a.y)*part
+    if(dist>(w+.25)**2&&!road.level)return ground(x,z)
+    const edge=road.level?0:clamp((Math.sqrt(dist)-w+.13)/.38)
+    const grade=a.grade+(b.grade-a.grade)*part
+    return {index:road.level,s:a.s+ds*part,baseY:h,height:edge*.105,
+      grade,curvatureY:(b.grade-a.grade)/ds,nx:-dz/ds,nz:dx/ds,
+      lateral,halfWidth:w,barrier:w,surface:edge?'kerb':'asphalt',grip:edge?.9:1,
+      name:road.name,bridge:chosen.water,roadId:road.id}
+  }
+
+  function wall(a,b,type){
+    return {a,b,type,x:(a.x+b.x)/2,z:(a.z+b.z)/2,y:(a.y+b.y)/2,
+      yaw:Math.atan2(b.x-a.x,b.z-a.z),spec:{width:type==='divider'?.62:.43,length:distance(a,b)+.06}}
+  }
+  for(const road of highways){
+    for(const [end,flag] of [[0,1],[-1,2]]){
+      if(!(road.closed&flag))continue
+      const p=road.sample(flag===1?2:road.length-2)
+      const barrier=wall(offset(p,-road.width),offset(p,road.width),'closed')
+      walls.insert(barrier,barrier.a,barrier.b,6)
+      barricades.push({road,p,barrier,sign:flag===1?-1:1})
+    }
+  }
+
+  // Build just the barriers in the current neighbourhood. The same
+  // objects are used for drawing and collision, including gore openings.
+  function barriers(seg){
+    if(seg.rails)return seg.rails
+    const {road,a,b,water}=seg
+    const rails=seg.rails=[]
+    if(!road.level&&!water)return rails
+    const y=(a.y+b.y)/2,station=(a.s+b.s)/2
+    if(!water&&y<.48)return rails
+    function add(side,type){
+      const u=offset(a,side*road.width),v=offset(b,side*road.width)
+      // Clear the whole merge throat and any street crossing under
+      // the flat part of a ramp. Leave the inner divider continuous.
+      const n=Math.ceil(distance(u,v)/4)
+      for(let i=0;i<=n;i++){
+        const t=i/n,x=u.x+(v.x-u.x)*t,z=u.z+(v.z-u.z)*t,h=u.y+(v.y-u.y)*t
+        for(const other of segments.at(x,z)){
+          const {road:r,a:l,b:m}=other
+          if(r===road)continue
+          const q=project(l,m,x,z)
+          if(Math.abs(l.y+q*(m.y-l.y)-h)>3.4)continue
+          if((x-l.x-q*other.dx)**2+(z-l.z-q*other.dz)**2<(r.width+1.1)**2)return
+        }
+      }
+      const obj=wall(u,v,type)
+      rails.push(obj)
+      walls.insert(obj,u,v,6)
+    }
+    if(road.kind==='highway'&&y>3.8&&station>54&&station<road.length-54)add(0,'divider')
+    for(const side of [-1,1]){
+      if(road.open[side<0?0:1].some(([start,end])=>a.s<end&&b.s>start))continue
+      add(side,water?'bridge':'rail')
+    }
+    return rails
+  }
+  function wallContact(car){
+    const {x,z}=car
+    for(const seg of segments.at(x,z))if(seg.road.level||seg.water)barriers(seg)
+    let hit=null
+    const y=car.bottomY??car.groundY??car.y??0
+    for(const obj of walls.at(x,z)){
+      if(Math.abs(y-obj.y)>3.4)continue
+      const next=contactOverlap(car,obj)
+      if(next&&(!hit||next.depth>hit.depth))hit=next
+    }
+    return hit
+  }
+  return {locate,barriers,barricades,wallContact}
+}

@@ -35,11 +35,16 @@ export class CityProps{
     insert(this.grid,box)
     return box
   }
-  relocate(box,x,z){
+  removeBox(box){
     for(let i=cell(box.minX);i<=cell(box.maxX);i++)for(let j=cell(box.minZ);j<=cell(box.maxZ);j++){
       const list=this.grid.get(key(i,j))
-      list.splice(list.indexOf(box),1)
+      const at=list.indexOf(box)
+      if(at!==-1)list.splice(at,1)
+      if(!list.length)this.grid.delete(key(i,j))
     }
+  }
+  relocate(box,x,z){
+    this.removeBox(box)
     const {width,length}=box.spec
     Object.assign(box,{x,z,minX:x-width/2,maxX:x+width/2,minZ:z-length/2,maxZ:z+length/2})
     insert(this.grid,box)

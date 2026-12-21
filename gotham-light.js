@@ -8,7 +8,7 @@ import {inEastTunnel} from './gotham-expressway.js'
 
 // Camera-facing halos share their fixture's position buffer and blackout.
 // Expand in view space so the same batch works in all rear-view cameras.
-export function lamps(b,max){
+export function halos(b){
   b.bloom=new Batch('Gotham · lamp halos',null,{
     transparent:true,blending:T.AdditiveBlending,depthWrite:false,fog:false,
     onBeforeCompile(shader){
@@ -32,6 +32,10 @@ export function lamps(b,max){
     }
   })
   b.halo=(p,r,color,intensity)=>b.bloom.quad(p,p,p,p,color,[-r,-r,r,r],intensity)
+}
+
+export function lamps(b,max){
+  halos(b)
   const canvas=document.createElement('canvas')
   canvas.width=max?3072:1536
   canvas.height=max?2560:1280
@@ -154,6 +158,8 @@ const masonry=`
 
 // Bake the streetlamp pools between impacts. The standard vehicle lighting pass
 // then adds switchable headlights in car space before wet reflections.
+const area=texture=>texture.userData.lightArea??new T.Vector4(2330,1840,1/5120,-1/4096)
+
 export function illumination(meshes,map,scans){
   const detail={}
   for(const [name,image] of Object.entries(scans??{})){
@@ -165,22 +171,26 @@ export function illumination(meshes,map,scans){
     detail[name+'Map']={value:tex}
   }
   const surfaces=['road','paint','walk','props','city','relief','metal','lawn','hardware']
+  if(meshes.sand)surfaces.push('sand')
   for(const key of surfaces){
     const mat=meshes[key].material,base=mat.onBeforeCompile
-    const floor=['road','paint','walk','lawn'].includes(key)
+    const floor=['road','paint','walk','lawn','sand'].includes(key)
     mat.userData.nightEmission='outgoingLight=daylightColor;'
-    mat.customProgramCacheKey=()=>key+'-gotham-light'
+    mat.customProgramCacheKey=()=>key+'-gotham-light'+(map.userData.lightArea?'-county':'')+(scans?'-scans':'')
     mat.onBeforeCompile=(shader,renderer)=>{
       const pos='varying vec3 street;\n'
       Object.assign(shader.uniforms,detail)
       shader.uniforms.lightPlan={value:map}
+      shader.uniforms.lightArea={value:area(map)}
       shader.vertexShader=pos+shader.vertexShader.replace('#include <begin_vertex>',
         '#include <begin_vertex>\nstreet=position;')
       shader.fragmentShader=pos+`
         uniform sampler2D lightPlan;
+        uniform vec4 lightArea;
         uniform sampler2D asphaltMap,aggregateMap,concreteMap;
         vec3 cityLight(vec2 p){
-          return texture2D(lightPlan,(p+vec2(2330.,1840.))*vec2(1./5120.,-1./4096.)+vec2(0.,1.)).rgb;
+          vec2 uv=(p+lightArea.xy)*lightArea.zw+vec2(0.,1.);
+          return texture2D(lightPlan,uv).rgb;
         }
       `+shader.fragmentShader.replace('#include <opaque_fragment>',`
         vec3 lit=cityLight(street.xz);
@@ -197,7 +207,7 @@ export function illumination(meshes,map,scans){
           `:''}
         `:`
           float deckHeight=street.y;
-          ${key==='metal'?`
+          ${key==='metal'&&!map.userData.lightArea?`
             float bridge=1.-smoothstep(-1429.,-1350.,street.z);
             deckHeight=max(0.,street.y-27.*bridge);
           `:''}
@@ -209,7 +219,7 @@ export function illumination(meshes,map,scans){
             float lamps=smoothstep(.12,.78,max(outgoingLight.r,max(outgoingLight.b,outgoingLight.g)));
             outgoingLight*=mix(vec3(.74,.85,1.),vec3(1.79,1.64,1.57),lamps);
           `:''}
-          ${key==='metal'?`
+          ${key==='metal'&&!map.userData.lightArea?`
             float enclosed=step(789.,street.x)*step(street.x,1026.)*step(abs(street.z),12.);
             float stripe=pow(max(0.,cos((street.x-790.)*.53474)),12.);
             float lamp=.25+smoothstep(1.,8.,street.y);
@@ -261,20 +271,21 @@ export function nightPaint(scene,meshes,plan){
       compile.call(m,shader,renderer)
       shader.uniforms.streetCube={value:probe.texture}
       shader.uniforms.streetAtlas={value:plan}
+      shader.uniforms.lightArea={value:area(plan)}
       if(renderer.toneMapping===T.ACESFilmicToneMapping)return
       const varying='varying vec3 streetBody;\n'
       shader.vertexShader=varying+shader.vertexShader.replace('#include <project_vertex>',`
         #include <project_vertex>
         streetBody=(modelMatrix*vec4(transformed,1.)).xyz;
       `)
-      shader.fragmentShader=varying+'uniform samplerCube streetCube;uniform sampler2D streetAtlas;\n'+shader.fragmentShader
+      shader.fragmentShader=varying+'uniform samplerCube streetCube;uniform sampler2D streetAtlas;uniform vec4 lightArea;\n'+shader.fragmentShader
         .replace('#include <opaque_fragment>',`
           vec3 normalWorld=inverseTransformDirection(normal,viewMatrix);
           vec3 sight=normalize(cameraPosition-streetBody);
           float facing=1.-clamp(dot(normalWorld,sight),0.,1.);
           vec3 ray=reflect(-sight,normalWorld);
           vec3 night=textureLod(streetCube,ray,1.05+roughnessFactor*2.24).rgb;
-          vec2 mapPos=(streetBody.xz+vec2(2330.,1840.))*vec2(1./5120.,-1./4096.)+vec2(0.,1.);
+          vec2 mapPos=(streetBody.xz+lightArea.xy)*lightArea.zw+vec2(0.,1.);
           vec3 overhead=texture2D(streetAtlas,mapPos+ray.xz*.0022).rgb;
           float polish=1.-.64*roughnessFactor;
           outgoingLight*=vec3(.61,.67,.79)+.48*overhead;
@@ -293,12 +304,12 @@ export function nightPaint(scene,meshes,plan){
         view.root.traverse(include)
       }
       const pos=view.root.position
-      const covered=inEastTunnel(pos.x,pos.z)
+      const covered=!plan.userData.lightArea&&inEastTunnel(pos.x,pos.z)
       if(covered&&sound?.driving&&sound.driveMix)echo??=createTunnelEcho(sound)
       echo?.update(covered)
       probe.update(renderer,pos,wet,graphics==='max')
     },
-    park,camera,
+    attach:probe.attach,park,camera,
     dispose(){park();probe.dispose();camera.dispose()}
   }
 }

@@ -1,0 +1,129 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {county} from '../gotham-county.js'
+import {beaches,landAt,metre,position,sandStart,shallowsEnd,tide} from '../gotham-geography.js'
+import {distance,offset} from '../gotham-network.js'
+import {parcels} from '../gotham-lots.js'
+import {planTrip} from '../city-guide.js'
+
+const car={width:2.25,length:5}
+const network=county.network
+const asphalt=(p,level)=>county.locate(p.x,p.z,level)
+
+test('the county plate keeps the three-mile scale, water channels and all map edges',()=>{
+  assert.ok(Math.abs(distance(position(369,844),position(561,844))-3*1609.344)<1e-6)
+  const land=(u,v)=>{
+    const p=position(u,v)
+    return landAt(p.x,p.z)?.name
+  }
+  assert.equal(land(98,231),'Somerset')
+  assert.equal(land(190,305),undefined)
+  assert.equal(land(319,229),'Uptown')
+  assert.equal(land(283,343),'Arkham')
+  assert.equal(land(332,470),undefined)
+  assert.equal(land(373,598),'Downtown')
+  assert.equal(land(261,730),'Tricorner')
+  assert.equal(land(470,750),'Blackgate Isle')
+  const [l,t,w,h]=county.chart
+  assert.ok(w>600*metre&&h>925*metre)
+  assert.ok(network.streets.length>=640)
+  for(const r of network.lines){
+    for(const p of r.line){
+      assert.ok(p.x>l&&p.x<l+w&&p.z>t&&p.z<t+h,r.name)
+      assert.ok(Number.isFinite(p.y+p.nx+p.nz+p.grade),r.name)
+    }
+  }
+})
+
+test('three lanes each way and every slip stay on an uninterrupted, barrier-free deck',()=>{
+  assert.equal(network.highways.length,7)
+  const exits=new Set(network.ramps.map(r=>r.number).filter(Boolean))
+  assert.equal(exits.size,65)
+  const crossings=network.streets.filter(r=>r.kind==='bridge')
+  for(const r of [...network.highways,...network.ramps,...crossings]){
+    const widths=r.kind==='highway'?[10.6,6.4,2.4,-10.6,-6.4,-2.4]:r.level?[0]:[-2,2]
+    for(const w of widths){
+      let level=r.from?.road.level??r.level
+      const gap=r.closed?7:0
+      for(let i=gap;i<r.length-gap;i+=5){
+        const p=r.sample(w<0?r.length-i:i),q=offset(p,w),state=asphalt(q,level)
+        level=state.index
+        assert.equal(state.surface,'asphalt',r.name)
+        assert.ok(!state.water&&Math.abs(state.baseY-p.y)<.48,r.name)
+        assert.ok(!county.wallContact({...q,spec:car,yaw:Math.atan2(-p.nz,p.nx)}),r.name)
+      }
+    }
+  }
+  for(const ramp of network.ramps){
+    const end=ramp.to
+    assert.ok(distance(ramp.sample(ramp.length),end.p)<.01)
+    const s=end.p.s+Math.sign(end.heading)*12
+    const p=offset(end.road.sample(s),end.road.level?end.heading*10.6:0)
+    assert.ok(Math.abs(asphalt(p,ramp.level).baseY-p.y)<.5,ramp.name)
+  }
+})
+
+test('bridge termini have a matching collision barrier and a clear turning bay',()=>{
+  const ends=county.pavement.barricades
+  assert.equal(ends.length,7)
+  for(const {p,sign,road} of ends){
+    const angle=Math.atan2(-p.nz,p.nx)
+    assert.ok(county.wallContact({...p,yaw:angle,spec:car}),road.name)
+    const bay=road.sample(p.s-sign*34)
+    assert.ok(!county.wallContact({...bay,yaw:angle+Math.PI/2,spec:car}),road.name)
+    assert.ok(!county.wallContact({...p,y:p.y-6,yaw:angle,spec:car}),road.name)
+  }
+})
+
+test('each beach has a drivable access road, a reversible splash zone and a deep edge',()=>{
+  assert.equal(beaches.length,6)
+  for(const beach of beaches){
+    const slip=network.streets.find(r=>r.beach===beach)
+    const toSand=slip.sample(slip.length)
+    assert.ok(distance(toSand,beach.point(beach.length/2,-17))<.01)
+    for(let s=1;s<slip.length;s+=2){
+      const p=slip.sample(s)
+      assert.equal(asphalt(p,0).surface,'asphalt',slip.name)
+      assert.ok(landAt(p.x,p.z),slip.name)
+    }
+    for(const along of [.08,.5,.92]){
+      const edge=d=>asphalt(beach.point(beach.length*along,d),0)
+      const sand=edge(sandStart-1),splash=edge(sandStart+2)
+      assert.equal(sand.surface,'gravel',beach.name)
+      assert.ok(!sand.water&&!sand.shallow&&sand.baseY>tide)
+      assert.ok(splash.shallow&&!splash.water&&splash.baseY<tide)
+      assert.ok(splash.grip<sand.grip)
+      assert.ok(splash.deepIn>=7&&splash.deepIn<=9)
+      assert.ok(!edge(shallowsEnd-.1).water)
+      assert.ok(!edge(sandStart-5).shallow)
+      assert.ok(edge(shallowsEnd+.1).water)
+    }
+  }
+})
+
+test('every start connects to the county destinations on the correct deck',()=>{
+  for(const spot of [...county.starts,...county.places]){
+    const plan=planTrip(spot.spawn,spot.name,county)
+    for(const start of county.starts){
+      if(spot===start)continue
+      const route=plan.route({...start.spawn,groundY:start.spawn.y})
+      assert.ok(route.length>0&&route.legs.length<1000,spot.name)
+      assert.ok(distance(route.points.at(-1),route.target)<5,spot.name)
+    }
+  }
+})
+
+test('parcel ownership is stable when crossing a streaming boundary in the city core',()=>{
+  const {x,z}=position(372,608)
+  const id=lot=>[lot.seed,lot.x,lot.z,lot.height].join(',')
+  const whole=parcels(network,x,z,480).map(id).sort()
+  assert.ok(whole.length>40)
+  const parts=[]
+  for(const u of [-120,120])for(const v of [-120,120]){
+    for(const lot of parcels(network,x+u,z+v,240)){
+      assert.ok(landAt(lot.x,lot.z)&&asphalt(lot,0).surface!=='asphalt')
+      parts.push(id(lot))
+    }
+  }
+  assert.deepEqual(parts.sort(),whole)
+})

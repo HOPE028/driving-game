@@ -1,4 +1,5 @@
 import {city,oldTown} from './city-layout.js'
+import {countyLand,countyRoads,countyLabels,countyMini} from './gotham-atlas.js'
 import {baseMap,highways,roadMap} from './gotham-chart.js'
 import {routeSurface} from './city-routes.js'
 import {scenicPath,streetPath,boundsFor} from './city-starts.js'
@@ -11,7 +12,8 @@ export {nextLight,yieldAhead}
 // static, so only the driver's marker and optional route need refreshing.
 function drawOverview(city){
   const routes=document.getElementById('cityRoutes'),labels=document.getElementById('cityLabels')
-  if(routes.dataset.city===city.id)return
+  const key=city.county?'county':city.id
+  if(routes.dataset.city===key)return
   routes.replaceChildren()
   labels.replaceChildren()
   const chart=document.getElementById('cityChart')
@@ -20,6 +22,15 @@ function drawOverview(city){
   chart.setAttribute('aria-label',title+(city.night?' and expressway':' mountains and coastal roads')+'. The red arrow shows your position and heading.')
   chart.setAttribute('viewBox',boundsFor(city).join(' '))
   chart.dataset.city=city.id
+  chart.toggleAttribute('data-county',!!city.county)
+  if(city.county){
+    countyLand(document.getElementById('cityCoast'))
+    countyRoads(routes,city)
+    countyLabels(labels,document.getElementById('cityExits'),city)
+    document.getElementById('cityGrid').setAttribute('d','')
+    routes.dataset.city=key
+    return
+  }
   if(city.bay){
     baseMap(document.getElementById('cityCoast'),city)
     highways(routes,city)
@@ -103,7 +114,7 @@ export function mapWindow([x,z,width,height],zoom,cx,cz){
 function mapControls(panel,city,driver,signal){
   const chart=panel.querySelector('#cityChart'),fit=panel.querySelector('#cityFit')
   const plus=panel.querySelector('#cityZoomIn'),minus=panel.querySelector('#cityZoomOut')
-  const bounds=boundsFor(city)
+  const bounds=boundsFor(city),maximum=city.county?26:5
   let box=bounds,zoom=1,drag,moved=false
   function frame(x,z){
     box=mapWindow(bounds,zoom,x,z)
@@ -111,8 +122,9 @@ function mapControls(panel,city,driver,signal){
     chart.style.setProperty('--map-scale',zoom)
     chart.toggleAttribute('data-zoomed',zoom>1)
     chart.toggleAttribute('data-exits',city.bay&&zoom>=2.5)
+    chart.toggleAttribute('data-beaches',city.county&&zoom>=4)
     minus.disabled=zoom===1
-    plus.disabled=zoom===5
+    plus.disabled=zoom===maximum
   }
   function scale(next,anchor){
     const factor=zoom/next
@@ -126,7 +138,7 @@ function mapControls(panel,city,driver,signal){
     zoom=next
     frame(x,z)
   }
-  const change=steps=>Math.max(1,Math.min(5,zoom*1.6**steps))
+  const change=steps=>Math.max(1,Math.min(maximum,zoom*1.6**steps))
   plus.addEventListener('click',()=>scale(change(1)),{signal})
   minus.addEventListener('click',()=>scale(change(-1)),{signal})
   fit.addEventListener('click',()=>scale(1),{signal})
@@ -218,7 +230,7 @@ export function cityHud(guide,layout=city){
   canvas.setAttribute('aria-label',tourCourse(layout.id).name+' streets and nearby traffic')
   const trip=document.getElementById('trip'),signal=document.getElementById('nextSignal')
   const district=document.getElementById('cityDistrict'),overview=cityOverview(guide,layout)
-  const mini=layout.bay?roadMap(layout):null,streets=mini?null:navigationPath(layout)
+  const mini=layout.county?countyMini(layout):layout.bay?roadMap(layout):null,streets=mini?null:navigationPath(layout)
   const pointer=new Path2D('M0 -18 L13 13 L0 8 L-13 13 Z')
   const north=new Path2D('M0 -7 L5 5 L0 2 L-5 5 Z')
   const w=canvas.width,h=canvas.height
@@ -234,8 +246,16 @@ export function cityHud(guide,layout=city){
     const light=yieldAhead(car,layout,section)??nextLight(car,traffic.time,layout)
     const text=(metres/1000).toFixed(2)+' km'
     if(trip.textContent!==text)trip.textContent=text
-    signal.hidden=!light
-    if(light){
+    const patch=layout.county?car.suspension?.road:null
+    const coast=patch?.deepIn
+    signal.hidden=!coast&&!light
+    if(coast){
+      const info=(patch.shallow?'Shallows':'Sand')+' · Deep water in '+coast+' m'
+      if(signal.textContent!==info){
+        signal.dataset.light=coast<=5?'Red':patch.shallow?'Amber':'Beach'
+        signal.textContent=info
+      }
+    }else if(light){
       const state=light.yield?'Yield':light.amber?'Amber':light.green?'Green':'Red'
       const info=state+' · '+(light.wait?light.wait+' s left':light.distance+' m')
       if(signal.textContent!==info){

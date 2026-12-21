@@ -1,3 +1,4 @@
+import {CountyTraffic} from './gotham-traffic.js'
 import {CityTraffic} from './city-traffic.js'
 import {CityCruise} from './city-cruise.js'
 import {noteImpact} from './city-rejoin.js'
@@ -58,7 +59,9 @@ export class CityTour {
     this.cruise=new CityCruise(options.layout)
   }
   reset(){
-    this.traffic=new CityTraffic(this.specs,true,this.options.traffic,this.options.spawn,this.options.layout)
+    const {traffic,spawn,layout}=this.options
+    this.traffic=layout?.county?new CountyTraffic(this.specs,traffic,spawn,layout):
+      new CityTraffic(this.specs,true,traffic,spawn,layout)
     this.cooldown=new WeakMap()
     this.props?.reset()
     this.guide?.reset()

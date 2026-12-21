@@ -17,7 +17,7 @@ const park='M-549 -844H573V-597H-549Z'+
 const areas=[[waterfront,'#1e3145'],[island,'#253749'],[eastEnd,'#314054'],[park,'#1b4c47'],[channel,'#105678']]
 
 export function baseMap(group,layout){
-  if(group.childElementCount)return
+  group.replaceChildren()
   function path(d,fill,stroke,width){
     const item=document.createElementNS(group.namespaceURI,'path')
     item.setAttribute('d',d)

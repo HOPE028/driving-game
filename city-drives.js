@@ -35,7 +35,7 @@ const gotham=[
     {name:'51st Street Bridge',spawn:{x:(river.west+river.east)/2,z:crossing.a.z}},
     'gotham')
 ]
-export const scenicDrives=(layout=city)=>layout===city?hikari:gotham
+export const scenicDrives=(layout=city)=>layout.drives??(layout===city?hikari:gotham)
 
 // Plan the following leg from the approach lane and heading we expect
 // to arrive on. This matters at divided roads where a stop can be reached

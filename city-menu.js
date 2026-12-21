@@ -1,4 +1,5 @@
 import {city,oldTown} from './city-layout.js'
+import {countyLand,countyRoads} from './gotham-atlas.js'
 import {baseMap,highways} from './gotham-chart.js'
 import {districtsFor,districtFor,layoutForDistrict,trafficChoices,citySetup,boundsFor,scenicPath,streetPath} from './city-starts.js'
 
@@ -49,15 +50,29 @@ export function setupCityMenu(start){
     for(const pin of markers)pin.remove()
     for(const choice of buttons)choice.setAttribute('aria-pressed',choice.dataset.city===layout.id)
     atlas.dataset.city=layout.id
-    if(layout.bay)baseMap(el('gothamLand'),layout)
+    atlas.toggleAttribute('data-county',!!layout.county)
+    if(layout.county)countyLand(el('gothamLand'))
+    else if(layout.bay)baseMap(el('gothamLand'),layout)
     chart.setAttribute('viewBox',boundsFor(layout).join(' '))
     el('atlasGrid').setAttribute('d',streetPath(layout))
     el('atlasRoads').setAttribute('d',layout.bay?'':scenicPath(layout.routes))
-    highways(el('atlasHighways'),layout)
+    if(layout.county)countyRoads(el('atlasHighways'),layout)
+    else highways(el('atlasHighways'),layout)
     const [left,top,width,height]=boundsFor(layout)
-    markers=list.map(({id,name,spawn},i)=>{
+    let group
+    list.forEach((district,i)=>{
+      if(layout.bay&&(!group||group.county!==!!district.layout.county)){
+        group=document.createElement('optgroup')
+        group.county=!!district.layout.county
+        group.label=group.county?'Gotham City · County map':'Midtown · Original map'
+        origin.append(group)
+      }
       const number=String(i+1).padStart(2,'0')
-      origin.add(new Option(number+'   '+name,id))
+      const bucket=group??origin
+      bucket.append(new Option(number+'   '+district.name,district.id))
+    })
+    markers=list.filter(d=>layoutForDistrict(d.id)===layout).map(({id,name,spawn})=>{
+      const number=String(list.findIndex(d=>d.id===id)+1).padStart(2,'0')
       const pin=document.createElement('button'),caption=document.createElement('span')
       pin.type='button'
       pin.title=name
@@ -81,12 +96,13 @@ export function setupCityMenu(start){
     if(locked!==el('cityTime').disabled)time.value=locked?true:hikariTime
     el('cityTime').disabled=locked
     el('cityTime').querySelector('legend').textContent=locked?'Night drive':'Time of day'
-    help.textContent=locked?'Max Max Max + reflects traffic on wet roads. Orange shorelines mark open water. Entering it ends the drive.':dayHelp
+    help.textContent=layout.county?'Gold roads are expressways. Green ramps lead to the streets. You can drive on sand and in the shallows. Deep water ends the drive.':locked?'Max Max Max + reflects traffic on wet roads. Orange shorelines mark open water. Entering it ends the drive.':dayHelp
     origin.value=district.id
     for(const pin of markers)pin.setAttribute('aria-pressed',pin.dataset.district===district.id)
     el('cityDescription').textContent=district.description
-    let lines=layout.routes
-    if(id==='oldtown')lines=oldTown.lines
+    let lines=layout.county?[]:layout.routes
+    if(layout.county)lines=[district.road.line]
+    else if(id==='oldtown')lines=oldTown.lines
     else if(layout===city)lines=city.routes.filter(route=>route.name===district.name)
     else if(id==='broadway')lines=[layout.broadway]
     else if(id==='river')lines=[layout.nodes.filter(n=>n.name==='River Drive')]
@@ -105,7 +121,7 @@ export function setupCityMenu(start){
     active.setAttribute('d',district.id==='central'?'M0 -697V628':scenicPath(lines))
   }
   function switchCity(button){
-    if(button.dataset.city!==layout.id)select(button.dataset.city==='city'?'central':'river')
+    if(button.dataset.city!==layout.id||layout.bay&&!layout.county)select(button.dataset.city==='city'?'central':'trigate')
   }
   buttons.forEach(button=>button.onclick=()=>switchCity(button))
   origin.onchange=()=>select(origin.value)

@@ -457,6 +457,7 @@ export class TimeTrial {
       this.sampleTires(stepSize)
       c.suspension.step(stepSize,c)
       this.distance+=c.speed*stepSize
+      if(r.shallow&&!prev.shallow&&c.speed>1.5)this.onContact?.(0,0,c.speed,'surf',0)
       if(r.water)this.water=this.track.bay.plunge(this)
       return
     }

@@ -4,6 +4,7 @@ import { CARS } from './cars.js'
 import { CarPlay } from './carplay.js'
 import { CarplayPanel } from './carplay-panel.js'
 import { layoutFor } from './layout.js'
+import { county } from './gotham-county.js'
 import { drawDash, revLights } from './wheel-dash.js'
 import { appBridge, Feel } from './wheel-feel.js'
 import { Taptic } from './wheel-taptic.js'
@@ -222,8 +223,9 @@ function receive(packet) {
   if (mode === 'drive' && started && car.spec === spec && target.gear !== gear && Math.abs(target.gear - gear) < 3 && Math.abs(target.speed) > 2)
     feel.shift(performance.now())
   paint = packet.paint
-  if (packet.track !== track.id) {
-    track = layoutFor(packet.track)
+  const onCounty = packet.track === 'gotham' && packet.county === 1
+  if (packet.track !== track.id || onCounty !== (track === county)) {
+    track = onCounty ? county : layoutFor(packet.track)
     el('face').querySelector('.cityPedals').hidden = track.id !== 'city' && track.id !== 'gotham'
     Object.assign(car, target)
   }

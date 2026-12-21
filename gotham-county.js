@@ -1,0 +1,106 @@
+import {position,metre,beaches} from './gotham-geography.js'
+import {nearest,offset,roadNetwork} from './gotham-network.js'
+import {countyJunctions} from './gotham-junctions.js'
+import {countySurface} from './gotham-surface.js'
+import {plunge} from './gotham-bay.js'
+
+// The phone lists the starts but never needs to build a street graph.
+// Even on desktop, defer the network until the driver chooses Gotham.
+let survey,intersections,surface
+function network(){return survey??=roadNetwork()}
+function crossings(){return intersections??=countyJunctions(network())}
+function physics(){return surface??=countySurface(network())}
+function locate(x,z,level){return physics().locate(x,z,level)}
+
+function place(id,name,route,u,v,sign,description){
+  let entry
+  function start(){
+    if(entry)return entry
+    const {main,streets}=network()
+    const road=main.get(route)??streets.find(r=>r.name===route)
+    const p=nearest(road,position(u,v))
+    const lane=road.level?6.4:road.width>7?2.15:2.45
+    const spawn={...offset(p,sign*lane),level:road.level,yaw:Math.atan2(-sign*p.nz,sign*p.nx)}
+    return entry={spawn,road}
+  }
+  return {id,name,description,get layout(){return county},get spawn(){return start().spawn},get road(){return start().road}}
+}
+
+export const countyStarts=[
+  place('trigate','Trigate Bridge','trigate',159,301,1,
+    'Cross Gotham River toward Arkham. At the far bank, stay on Trigate for the lights of Uptown or take Exit 9 to the island.'),
+  place('mile','Amusement Mile','Amusement Mile',377,187,1,
+    'Follow the promenade east past the beach and the marina. The ramps by the gardens lead to Trigate.'),
+  place('carmine','Cape Carmine','Beach Road',539,405,1,
+    'Drive past the last bend onto the sand. The shallow edge throws spray. Turn back before the deep water.'),
+  place('robinson','Robinson Park','Reservoir Drive',360,464,1,
+    'Follow the lake south to Grand Circus and the Diamond District. Turn west to cross the park.'),
+  place('brown','Brown Bridge','brown',138,618,1,
+    'Head east across the river. Stay right for the Dixon Docks ramps or take the through lanes to Port Adams.'),
+  place('aparo-south','Aparo South','aparo',224,476,1,
+    'Sweep south above the west side. The Brown interchange splits toward the mainland and Downtown.'),
+  place('adams','Port Adams','eastern',520,624,1,
+    'Follow the elevated waterfront toward Blackgate and Sullivan. Exit 37 leads down to the causeway.'),
+  place('yards','Tricorner Yards','Tricorner Yards',244,748,1,
+    'Drive between the piers, pick up Waterloo Bridge or follow the sand down to Gotham Harbor.'),
+  place('goodwin','Goodwin Airport','merchant',125,133,1,
+    'Pass the Somerset interchange and climb Merchants Bridge to Bristol. Watch for the terminal barriers.'),
+  place('somerset','Somerset','west',91,641,1,
+    'Run north along the mainland. Take Brown or Trigate across the river, or stay on the motorway to Goodwin.'),
+  place('kane','Robert Kane Bridge','trigate',550,227,-1,
+    'Cross from Bristol to the city. Follow the expressway into Uptown or head south on Gotham Parkway.')
+]
+
+export const countyPlaces=[
+  place('botanical','Botanical Gardens','Botanical Drive',363,295,1),
+  place('asylum','Arkham Asylum','Asylum Road',289,365,1),
+  place('dixon-wharf','Dixon Docks','Dixon Docks',209,579,1),
+  place('circus','Grand Circus','Grand Circus',392,568,1),
+  place('square','Times Square','Times Square',364,619,1),
+  place('diamond','Diamond District','Diamond Avenue',389,470,1),
+  place('institution','Blackgate Isle','Blackgate Bridge',469,749,1),
+  place('marina','Rogers Yacht Basin','Rogers Yacht Basin',458,242,1),
+  place('robins','Robbinsville','Carmine Drive',527,393,1),
+  place('civic-park','Sheldon Park','Sheldon Drive',537,272,1),
+  place('bristol','Bristol','Bristol Pike',430,94,1),
+  place('manor','Wayne Manor Road','Wayne Manor Road',510,42,1),
+  place('merchant-span','Merchants Bridge','merchant',240,78,1),
+  place('essen','Essen-Gordon Expressway','crosstown',388,296,1),
+  place('port-slip','Gotham Parkway','eastern',482,405,1),
+  place('sullivan','Sullivan Island','Sullivan Bridge',405,690,1),
+  place('paris','Paris Island','Paris Bridge',366,708,1),
+  ...beaches.map(({name,point,length})=>({name,spawn:point(length/2,-5)}))
+]
+
+const tour=(name,...ids)=>({name,stops:ids.map(id=>[...countyStarts,...countyPlaces].find(p=>p.id===id))})
+const drives=[
+  tour('Three bridges at night','brown','robinson','mile','kane','bristol','merchant-span','goodwin'),
+  tour('Aparo to the docks','trigate','asylum','aparo-south','dixon-wharf','yards'),
+  tour('Harbor and islands','adams','institution','sullivan','paris','yards'),
+  tour('Robinson Park to the beach','robinson','circus','essen','robins','carmine')
+]
+
+const centre=position(327,470)
+const h=metre*966,w=h*4980/4027
+export const county={
+  id:'gotham',county:true,surface:'asphalt',night:true,rightHand:true,
+  chart:[centre.x-w/2,centre.z-h/2,w,h],starts:countyStarts,places:countyPlaces,drives,
+  get network(){return network()},
+  get junctions(){return crossings()},
+  get pavement(){return physics()},
+  get spawn(){return countyStarts[0].spawn},
+  get highway(){return network().main.get('trigate')},
+  get routes(){return network().lines.map(r=>r.line)},
+  get centerline(){return [this.sample()]},
+  bay:{plunge,guide(add){crossings().guide(add)}},
+  guideRoads(){},
+  ramps:[],roads:[],nodes:[],length:0,halfWidth:8.55,
+  locate,wallContact:car=>physics().wallContact(car),
+  heightNear(x,z,level){const r=locate(x,z,level);return r.baseY+r.height},
+  district(x,z,level){return locate(x,z,level).name},
+  trafficLevel:car=>car.level??0,barrierMaterial:()=>'concrete',tunnelShade:()=>0,
+  sample(){
+    const p=countyStarts[0].spawn
+    return {...p,s:0,nx:Math.cos(p.yaw),nz:-Math.sin(p.yaw),halfWidth:13.65,left:13.65,right:13.65}
+  }
+}

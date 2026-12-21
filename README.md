@@ -88,7 +88,11 @@ Click or tap the rotating minimap to see the whole city with north at the top. Y
 
 For a longer outing, open the map and pick a **Scenic drive** in the destination list. Follow the green line to your next stop. The dashed line shows the rest of the trip. Pass each stop at your own speed and the directions advance automatically. Try **Old Town to the pier** for the lanterns, mountain tunnel and fish market, or **Bridge and Broadway** for a night loop through Gotham. After the last stop you can keep driving.
 
-**Gotham City** has thirteen starts and right-hand traffic. Choose **River Drive** on the garage screen or phone to drive north with Midtown on the left and water on the right. Turn onto the bridges at Park South, 54th, 51st or 49th to reach the **East End**. Adams Avenue passes beneath the east flyovers. The striped curb marks an open drop to the water.
+**Gotham City** opens on the county map at night. It has eleven starts and right-hand traffic. Start at **Trigate Bridge** to cross the river into Uptown. Take Exit 9 for Arkham. Select **Cape Carmine** for a short drive to the beach. Slow down at the beach access sign. Tyres throw spray in the shallows for about ten metres before deep water ends your drive.
+
+Open the map and zoom in to see exit numbers. Gold lines mark expressways, green lines mark ramps, and red bars mark road closures. You can turn around in front of the barricades. Choose **Scenic drives → Three bridges at night** for a river crossing, a run through the central park and a return trip past the airport.
+
+**Midtown · Original map** keeps the thirteen previous Gotham starts in the same district list. Choose **River Drive** on the garage screen or phone to drive north with Midtown on the left and water on the right. Turn onto the bridges at Park South, 54th, 51st or 49th to reach the **East End**. Adams Avenue passes beneath the east flyovers. The striped curb marks an open drop to the water.
 
 For a guided tour, start on **River Drive**, open the map and select **Scenic drives → River and Crosstown**. The six stops take you along the waterfront, through two interchanges and across the 51st and 49th Street bridges on the way to Times Square.
 
@@ -127,7 +131,7 @@ With Crash simulator off, **R** resets the car, trip, traffic and street furnitu
 
 From the pause menu, choose **District and conditions** to start a new trip. The game remembers your city choices separately from the weather and circuit you selected for racing. Press **Esc** to close the overview or pause. **Back to garage** restores your racing circuit.
 
-**Use garage** keeps the same graphics and map detail as your races. **Max Max Max** adds finer storefronts, building trim, bridge lights and overhead wires. In Gotham, Max also includes moving trains, illuminated signs and reflections on the river. **Max Max Max +** adds reflections of passing cars on wet roads. In Hikari it also adds local sun shadows, moving waves, reflective office windows and light from nearby shops and traffic. It starts the trip at maximum graphics and rival detail. You can turn either down while driving without changing your racing settings. **Rival car detail** sets how far away you can see traffic.
+**Use garage** keeps the same graphics and map detail as your races. **Max Max Max** adds finer storefronts, building trim, bridge lights and overhead wires. On the original Gotham map, Max also includes moving trains, illuminated signs and reflections on the river. **Max Max Max +** adds reflections of passing cars on wet roads. In Hikari it also adds local sun shadows, moving waves, reflective office windows and light from nearby shops and traffic. It starts the trip at maximum graphics and rival detail. You can turn either down while driving without changing your racing settings. **Rival car detail** sets how far away you can see traffic.
 
 **Drift mode.** Choose **Drift** in the garage to start on the 168 m donut pad at Kirisame Hills. The fictional 3.333 km loop has 19 bends and four climbs and descents. Follow the yellow arrows through either gate and use the striped inside boxes to aim for each apex. You can turn around freely. Returning to the garage restores your selected racing circuit.
 

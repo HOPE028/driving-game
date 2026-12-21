@@ -335,8 +335,8 @@ export class WheelMenu {
         this.city.district = districts[(i + Number(route) + districts.length) % districts.length].id
       } else {
         const { choice } = button.parentNode.dataset
-        if (choice === 'cityMap' && layoutForDistrict(this.city.district).id !== set) {
-          this.city.district = set === gothamCourse.id ? 'river' : 'central'
+        if (choice === 'cityMap' && (layoutForDistrict(this.city.district).id !== set || set === gothamCourse.id && !layoutForDistrict(this.city.district).county)) {
+          this.city.district = set === gothamCourse.id ? 'trigate' : 'central'
         }
         if (choice === 'cityTraffic') this.city.traffic = set
         if (choice === 'cityWeather') this.city.rain = set === 'true'

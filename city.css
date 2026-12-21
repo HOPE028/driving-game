@@ -31,6 +31,7 @@
   font-size:13px;font-weight:650;width:fit-content;white-space:nowrap
 }
 #nextSignal::before{content:"";width:10px;height:10px;border-radius:50%;background:currentColor;color:#ff4e57;box-shadow:0 0 9px currentColor}
+#nextSignal[data-light=Beach]::before{color:#69e2ff}
 #nextSignal[data-light=Green]::before{color:#41ffbe}
 #nextSignal[data-light=Amber]::before{color:#ffc454}
 #nextSignal[data-light=Yield]::before{
@@ -430,3 +431,28 @@
 #waterPanel p{color:var(--muted);line-height:1.5;margin-bottom:22px}
 #waterPanel button{width:100%;display:flex;align-items:center;justify-content:space-between;padding:13px 16px;min-height:48px;border-top:1px solid #ffffff24}
 #waterPanel .primary{margin-bottom:10px}
+
+/* County view. Map units are metres. Keep pins and type legible across
+   the whole river and down to an individual slip road. */
+#cityChart[data-county] #cityLabels{
+  font-size:calc(340px / var(--map-scale,1));stroke-width:calc(78px / var(--map-scale,1))
+}
+#cityChart[data-county] :is(.local,.beachName),#cityChart[data-county][data-zoomed] .countyLegend{display:none}
+#cityChart[data-county][data-beaches] .beachName{display:inline}
+#cityChart[data-county][data-exits] .local{display:inline}
+#cityChart[data-county] #cityLabels .countyLegend{pointer-events:none}
+#cityChart[data-county] :is(#cityCursor path,#cityPin circle,#cityStops circle){
+  transform-box:fill-box;transform-origin:center;scale:calc(5 / var(--map-scale,1))
+}
+#cityChart[data-county] :is(#cityFuture,#cityTrail){stroke-width:max(36px,calc(139px / var(--map-scale,1)))}
+#cityChart[data-county] use{stroke-width:max(19px,calc(77px / var(--map-scale,1)))}
+#cityAtlas[data-county] #atlasNorth{display:none}
+#cityAtlas[data-county] #atlasActive{stroke-width:95px;fill:none}
+#cityAtlas[data-county] button{
+  width:clamp(17px,5cqw,29px);height:auto;min-height:0;aspect-ratio:1;
+  font-size:clamp(9px,2.3cqw,12px)
+}
+#cityAtlas[data-county] button:not(:is(:hover,:focus-visible,[aria-pressed=true])) span{display:none}
+#cityAtlas[data-county] button:is(:hover,:focus-visible,[aria-pressed=true]){z-index:2}
+#cityAtlas[data-county] button span{left:50%;translate:-50% 0}
+#cityAtlas[data-county]+.cityKey span:nth-child(2){display:none}

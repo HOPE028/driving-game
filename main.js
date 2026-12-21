@@ -1586,6 +1586,7 @@ function phoneState(){
   }
   packet.paint='#'+view.mats.Paint.color.getHexString()
   packet.track=world.track.id
+  if(world.track.county)packet.county=1
   packet.c=packCar(game.car,phoneKerb)
   phoneKerb=0
   if(mode!=='drive')return packet
