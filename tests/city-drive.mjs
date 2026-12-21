@@ -140,8 +140,15 @@ test('the Aparo benchmark yields to through traffic before turning left onto the
   const ramp=gotham.bay.ramps.find(r=>r.access?.name==='Seventh Avenue'&&
     !r.access.exit&&r.access.side===1)
   const east=road.sample(road.length),turn=ramp.access.at.z
-  for(let x=east.x;x>2;x-=5)follow(x,east.z-2)
-  for(let z=east.z-2;z>turn+10;z-=5)follow(2,z)
+  // A right turn from the median lane would cut across a car
+  // travelling straight in the curb lane when both get green.
+  car.yaw=Math.PI/2
+  for(let x=east.x;x>2;x-=5){
+    const keys=follow(x,east.z-6)
+    if(x>20)assert.ok(Math.abs(keys.steer)<.01)
+  }
+  car.yaw=0
+  for(let z=east.z-6;z>turn+10;z-=5)follow(2,z)
   assert.ok(!follow(2,turn+10).brake)
   traffic.cars.push({x:-2,z:turn-15,vx:0,vz:12})
   assert.ok(follow(2,turn+10).brake)

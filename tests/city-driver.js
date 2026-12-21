@@ -41,8 +41,12 @@ function waterfront(layout,harbor){
     !r.access.exit&&r.access.side===1)
   const entry=harbor?ramp.to.s:0,length=highway.length-entry
   const east=highway.sample(highway.length)
+  // The exit feeds two westbound lanes. Move to the curb lane
+  // before entering the grid so the right turn never cuts across
+  // a driver going straight through the light on Seventh.
+  const westZ=east.z-(harbor?6:2)
   const turn=length+east.x-2
-  const north=turn+east.z-2-(harbor?ramp.access.at.z:highway.north.z)
+  const north=turn+westZ-(harbor?ramp.access.at.z:highway.north.z)
   const incline=north+(harbor?2-ramp.access.end.x:0)
   const loop=incline+(harbor?ramp.length:0)
   const approach=left=>Math.min(12,Math.sqrt(19+5*Math.max(0,left-9)))
@@ -52,13 +56,14 @@ function waterfront(layout,harbor){
     if(s<length){
       const p=highway.sample(entry+s)
       const f=harbor?Math.min(1,s/(ramp.to.station-entry)):1
-      const lane=2+16*(1-f*f*(3-2*f))
+      const exit=harbor?Math.max(0,Math.min(1,(s-length+200)/125)):0
+      const lane=2+16*(1-f*f*(3-2*f))+4*exit*exit*(3-2*exit)
       return {x:p.x+lane*p.nx,z:p.z+lane*p.nz,dx:p.nz,dz:-p.nx,
         speed:Math.min(24,12+(length-s)*.2,15+s*.2)}
     }
-    if(s<turn)return {x:2+turn-s,z:east.z-2,dx:-1,dz:0,
+    if(s<turn)return {x:2+turn-s,z:westZ,dx:-1,dz:0,
       speed:approach(turn-s)}
-    if(s<north)return {x:2,z:east.z-2+turn-s,dx:0,dz:-1,
+    if(s<north)return {x:2,z:westZ+turn-s,dx:0,dz:-1,
       speed:s-turn<10?5:harbor?approach(north-s):12}
     if(s<incline)return {x:2+north-s,z:ramp.access.at.z,dx:-1,dz:0,speed:5}
     const q=ramp.sample(s-incline)
