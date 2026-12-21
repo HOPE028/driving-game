@@ -17,7 +17,12 @@ export const signalised=node=>node.signalised??degree.get(node.id)>2
 // Seconds on the same simulation clock for the signal heads and the drivers.
 // Each map can coordinate its own signals. Leave two seconds all red.
 const cycle=28
-const phaseTime=(node,axis,time)=>(time+(node.signalOffset??7*node.id)+(axis==='x'?14:0))%cycle
+const period=node=>node.phaseCount?14*node.phaseCount:cycle
+function phaseTime(node,axis,time){
+  const length=period(node)
+  const shift=typeof axis==='number'?length-14*axis:axis==='x'?14:0
+  return (time+(node.signalOffset??7*node.id)+shift)%length
+}
 export function green(node,axis,time){
   return !signalised(node)||phaseTime(node,axis,time)<12
 }
@@ -25,7 +30,7 @@ export function signalPhase(node,axis,time){
   return !green(node,axis,time)?'red':green(node,axis,time+2)?'green':'amber'
 }
 export function secondsToGreen(node,axis,time){
-  return green(node,axis,time)?0:Math.ceil(cycle-phaseTime(node,axis,time))
+  return green(node,axis,time)?0:Math.ceil(period(node)-phaseTime(node,axis,time))
 }
 
 // At each corner concentric arcs meet the four lanes at the same tangent.

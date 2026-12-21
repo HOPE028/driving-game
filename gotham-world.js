@@ -168,7 +168,7 @@ function countyWorld(root,max,scene,city,spawn,scans,photos,ultra){
   halos(b)
   // Only allocate lamp texels for controlled intersections. Preserve
   // signalOffset so the renderer and drivers use the same green phase.
-  const nodes=city.junctions.nodes.filter(n=>n.signalised).map((n,id)=>({...n,id}))
+  const nodes=city.junctions.nodes.filter(n=>n.signalised)
   const changeLights=signals(b,{nodes})
   let signalSecond=-1
   banks(b,city)
@@ -207,7 +207,7 @@ function countyWorld(root,max,scene,city,spawn,scans,photos,ultra){
   const lighting=illumination(meshes,lights.map,scans,ultra)
   const finish=max?nightPaint(scene,meshes,lights.map):null
   const water=harborWater(root,lights.map,clock,max)
-  const blocks=countyStream(root,b,city,max,weather,finish,lights,nodes,spawn,[...docks,...trees.sites])
+  const blocks=countyStream(root,b,city,max,weather,finish,lights,city.junctions.nodes,spawn,[...docks,...trees.sites])
   const removeCulling=cullScenery(scene,Object.values(meshes),(frustum,camera)=>{
     blocks.select(frustum,camera,water.select,trees.selectTrees)
   })

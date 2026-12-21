@@ -28,8 +28,12 @@ function parapet(b,{a,b:end,type}){
 }
 
 function intersection(road,s){
+  if(road.kind==='ramp')return road.controls?.some(a=>s>a.bar-.4)
   if(!road.cuts)return false
-  for(const cut of road.cuts)if(Math.abs(cut.s-s)<11.4&&cut.node.arms.length>1)return true
+  for(const {node,s:at} of road.cuts){
+    if(Math.abs(at-s)>(node.legs>=5?18.4:node.signalised?13.6:11.4))continue
+    if(node.arms.length>1||node.slips)return true
+  }
   return false
 }
 
@@ -72,6 +76,7 @@ function laneGuidance(b,seg){
     }
   }else if(road.kind==='ramp'){
     for(let s=Math.ceil((a.s-63)/101)*101+63;s<end.s&&s<road.length-35;s+=101){
+      if(road.controls&&s>=road.controls[0].bar-23)continue
       for(const lane of road.laneOffsets)directionArrow(b.paint,road,s,1,lane,false)
     }
   }
@@ -344,19 +349,79 @@ export function paving(b,layout,seg,near){
 // Prefer the far right corner, then the opposite pavement. Try a
 // longer arm only after checking both sides of the whole intersection.
 const mountOptions=[]
-const reach=[10.6,12.4,14.2,8.8,16,7,17.8,19.6,5.2,3.4,1.6,0,-2,-4,-6,-8.4,-9.7,-11,-11.8]
+const reach=[24.6,26.4,28.2,22.8,20,18,16,14,12,10,8,6.6,4,2,0,-2,-4,-6,-9]
 for(const offsets of [[1.64,.86,2.54],[3.3,4.1,5]])for(const d of reach){
   for(const foot of [1,-1])for(const away of offsets)mountOptions.push({foot,away,d})
 }
 
-export function signalSite(network,frame,width){
-  for(const {foot,away,d} of mountOptions){
+const compactOptions=[...mountOptions].sort((a,b)=>Math.abs(a.d-11)-Math.abs(b.d-11))
+// Allocate all the masts at a junction together. A skew ramp may
+// otherwise drive its nameplate through the neighbouring signal head.
+function occupied(frame,depth,u,spans){
+  const foot=frame.at(u,0,depth),end=frame.at(u<0?7.4:-.68,0,depth)
+  const dx=end[0]-foot[0],dz=end[2]-foot[2]
+  for(const span of spans){
+    const x=foot[0]-span.x,z=foot[2]-span.z
+    const t=x*span.nx+z*span.nz,d=x*span.nz-z*span.nx
+    const a=dx*span.nx+dz*span.nz,b=dx*span.nz-dz*span.nx
+    if(Math.min(t,t+a)>span.length+.7||Math.max(t,t+a)<-.7)continue
+    if(Math.min(d,d+b)>.86||Math.max(d,d+b)<-.86)continue
+    if(Math.abs(a)<1e-6)return true
+    const lo=Math.max(0,Math.min((-.7-t)/a,(span.length+.7-t)/a))
+    const hi=Math.min(1,Math.max((-.7-t)/a,(span.length+.7-t)/a))
+    if(Math.min(d+b*hi,d+b*lo)<=.86&&Math.max(d+b*hi,d+b*lo)>=-.86)return true
+  }
+  return false
+}
+
+const arrangements=new WeakMap()
+export function signalMount(network,frame,approach){
+  const {node}=approach
+  if(!arrangements.has(node)){
+    const result=new Map(),spans=[]
+    for(const a of node.heads){
+      const {point:p,dir,road}=a
+      const f=frame(p.x,p.z,dir*p.nx,dir*p.nz)
+      const mount=signalSite(network,f,road.width,node.legs>=5||road.level,spans)
+      result.set(a,mount)
+      if(!mount)continue
+      const {u,d}=mount
+      const [x,,z]=f.at(u,0,d),sign=Math.sign(-u)
+      spans.push({x,z,nx:sign*dir*p.nx,nz:sign*dir*p.nz,length:Math.abs(u-(u<0?7.4:-.68))})
+    }
+    arrangements.set(node,result)
+  }
+  return arrangements.get(node).get(approach)
+}
+
+function signalSite(network,frame,width,compact,spans){
+  let pier,fallback
+  for(const {foot,away,d} of compact?compactOptions:mountOptions){
     const u=(width+away)*foot
     const [x,,z]=frame.at(u,0,d)
-    if(!landAt(x,z)||!vacant(network,x,z,.32,0,7.2))continue
-    return {u,d:Math.max(6.6,d),anchor:d}
+    if(!vacant(network,x,z,.32,0,7.2))continue
+    const shore=landAt(x,z)
+    if(!shore&&(pier||away>1))continue
+    const depth=Math.max(6.6,d)
+    let clear=true
+    for(let t=Math.min(u,-.68);t<Math.max(u,7.4);t+=.46){
+      const [x,,z]=frame.at(t,0,depth)
+      if(!vacant(network,x,z,.3,4.12,7.15)){
+        clear=false
+        break
+      }
+    }
+    if(!clear)continue
+    if(occupied(frame,depth,u,spans)){
+      fallback??={u,d:depth,anchor:d,pier:!shore}
+      continue
+    }
+    if(shore)return {u,d:depth,anchor:d}
+    // A waterfront T can stand entirely on bridge decking. Extend
+    // the concrete support plinth over the rail on that approach.
+    pier={u,d:depth,anchor:d,pier:true}
   }
-  return null
+  return pier??fallback
 }
 
 export function furnishings(b,layout,poles,signals,max){
@@ -371,20 +436,80 @@ export function furnishings(b,layout,poles,signals,max){
       f.box(0,p.y+9.8,0,side?4:11.5,.18,.25,steel,b.hardware)
     }
   }
-  for(const node of signals)for(const [axis,{road,s}] of node.axes.entries()){
-    const p=road.sample(s)
-    for(const dir of sides){
-      if(road.oneWay&&road.oneWay!==dir)continue
-      const frame=b.frame(node.x,node.z,dir*p.nx,dir*p.nz)
-      const w=road.width
-      const stop=Math.max(10.5,node.axes[1-axis].road.width+2.1)
-      for(let n=-Math.floor(w);n<=w;n++)frame.strip(b.paint,n,-stop,.5,2.94,.021,white)
-      frame.strip(b.paint,road.oneWay?0:w*.5,-stop-2.5,road.oneWay?2*w-.4:w-.3,.38,.022,white)
-      const mount=signalSite(layout.network,frame,w)
-      if(!mount)continue
-      const {u,d,anchor}=mount
-      signalMast(b,frame,u,d,node.id*2+axis,undefined,false,road.oneWay?[0]:w>7?[2,6]:[2.65],anchor)
-      b.streetName(frame,d,w>7?4:4.95,node.axes[1-axis].road.name)
+  for(const a of signals){
+    const {point:p,road,node,dir,axis}=a
+    const frame=b.frame(p.x,p.z,p.nx*dir,p.nz*dir)
+    const w=road.width,slip=road.kind==='ramp',single=slip||road.oneWay
+    if(a.yield){
+      yieldMarkings(b,layout.network,a,frame)
+      continue
     }
+    const lanes=single?[0]:w>7?[2,6]:[w*.5]
+    const mount=signalMount(layout.network,b.frame,a)
+    if(!mount)continue
+    const {u,d,anchor}=mount
+    if(mount.pier)frame.box(u-Math.sign(u)*.49,-.44,anchor,1.71,.97,1.53,steel,b.metal)
+    signalMast(b,frame,u,d,node.firstRow+axis,undefined,false,lanes,anchor)
+    const centre=single?2.59:w>7?4:4.95
+    b.streetName(frame,d,centre,a.street)
+    frame.box(centre,6.72,d-.15,1.04,.13,.66,steel,b.hardware)
+    frame.strip(b.lights,centre,d-.34,.88,.26,6.65,0xfff1cb)
+    // Zebra stripes run across the street, but never the opposing
+    // traffic on a through avenue crossing a ramp.
+    if(!slip){
+      const count=Math.floor(w-.3)
+      for(let i=-count;i<=count;i++)frame.strip(b.paint,i,2.39,.48,2.61,.026,white)
+    }
+    frame.strip(b.paint,single?0:w*.5,0,single?2*w-.58:w-.39,.44,.029,white)
+    if(node.legs>=5&&a.room>a.stop+22&&w>7){
+      // Carry the avenue's outer-lane guide through the broad, skewed
+      // intersection. Leave the zebra crossings and stop bars unbroken.
+      const far=a.s+dir*(a.stop-5)
+      if(far>0&&far<road.length)for(let j=5;j<a.stop*2-6;j+=3.46){
+        const q=road.sample(a.bar+dir*j),r=road.sample(a.bar+dir*(j+1.48))
+        band(b.paint,q,r,dir*4.02,dir*4.18,.024,white)
+      }
+      for(const lane of lanes)directionArrow(b.paint,road,a.bar-dir*13,dir,lane,lane>5)
+    }
+  }
+}
+
+function yieldMarkings(b,network,a,f){
+  const {road,dir,bar,point:p}=a
+  const ramp=road.kind==='ramp',single=ramp||road.oneWay,w=road.width
+  const width=single?Math.min(5.6,2*w-.5):w-.44
+  const mid=single?0:w/2,steps=Math.floor(width/.83)
+  const at=(u,d)=>xyz(road.sample(bar+dir*d),dir*(mid+u),.037)
+  for(let i=0;i<steps;i++){
+    const u=width*((i+.5)/steps-.5),tip=at(u,-.74)
+    b.paint.quad(at(u-.29,0),at(u+.29,0),tip,tip,white)
+  }
+  // Hollow give-way triangle and merging lane edge. Follow the ramp
+  // profile so paint cannot float off the climbing section.
+  const triangle=(batch,at,x,y,size,ink)=>{
+    const tip=at(x,y-size)
+    batch.quad(at(x-size,y+size*.72),at(x+size,y+size*.72),tip,tip,ink)
+  }
+  if(ramp){
+    for(const sign of sides){
+      const d=sign*1.25
+      b.paint.quad(at(d,-5),at(d*.8,-5.15),at(0,-8.2),at(0,-8.72),white)
+    }
+    b.paint.quad(at(-1.25,-5),at(1.25,-5),at(1.01,-5.24),at(-1.01,-5.24),white)
+    for(let d=1.8;d<a.stop-6;d+=4){
+      const q=road.sample(bar+d),s=road.sample(bar+d+1.62)
+      const target=road.to.p
+      const side=(target.x-q.x)*q.nx+(target.z-q.z)*q.nz>0?1:-1
+      band(b.paint,q,s,side*3.46-.084,side*3.46+.084,.024,white)
+    }
+  }
+  for(const d of [-1.1,-3.8,-6.4,-9.2,-12.3,-15.4])for(const u of [w+.88,-w-.88,w+1.88,-w-1.88]){
+    const [x,,z]=f.at(u,0,d)
+    if(!vacant(network,x,z,.3,p.y,p.y+3.4))continue
+    f.box(u,p.y+1.56,d,.089,3.12,.089,steel,b.hardware)
+    triangle(b.hardware,(x,y)=>f.at(x,y,d-.05),u,p.y+2.82,.64,0xf8f2e0)
+    triangle(b.hardware,(x,y)=>f.at(x,y,d-.07),u,p.y+2.82,.59,0xe32228)
+    triangle(b.lights,(x,y)=>f.at(x,y,d-.09),u,p.y+2.82,.41,white)
+    return
   }
 }

@@ -64,10 +64,11 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
   const tiles=new Map(),queue=[],far=new Map(),signals=new Map()
   const batches=Object.entries(b).filter(([,v])=>v instanceof Batch)
   const radius=max?945:685,detail=max?257:172
-  for(const node of nodes){
-    const k=owner(node)
+  for(const node of nodes)for(const a of node.approaches??[]){
+    if(a.lead&&!a.yield)continue
+    const k=owner(a.point)
     if(!signals.has(k))signals.set(k,[])
-    signals.get(k).push(node)
+    signals.get(k).push(a)
   }
   const features=new Map()
   for(const site of [...extras,...landmarks]){
@@ -123,6 +124,11 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
       tile.shops.get(k).lots.push(lot)
     }
     for(const seg of tile.roads)paving(b,layout,seg,false)
+    for(const a of signals.get(id)??[])if(!a.yield||a.road.level){
+      const {point:p,dir}=a
+      const [x,,z]=b.frame(p.x,p.z,p.nx*dir,p.nz*dir).at(2.1,0,5)
+      b.spill([x,6.6,z],18,0xffe5ba,a.yield?.47:.81)
+    }
     for(const site of features.get(id)??[]){
       if(site.kind)landmark(b,site)
       else if(site.lamp)b.spill(site.lamp,22,0xffd7a5,.88)

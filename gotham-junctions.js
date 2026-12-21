@@ -1,4 +1,110 @@
-import {closestStreet,distance,offset,project,spatial} from './gotham-network.js'
+import {closestStreet,distance,nearest,offset,project,spatial} from './gotham-network.js'
+
+const dot=(a,b)=>a.nx*b.nx+a.nz*b.nz
+const legs=n=>n.arms.reduce((k,{s,road:r})=>k+Number(s>4)+Number(s<r.length-4),0)
+
+// Count actual approaches, including the incoming slip but never the
+// outgoing one. On a bend use the tangent at the stop bar. The averaged
+// tangent at the common vertex can point between two different streets.
+function streetControls(nodes,ramps,signals){
+  for(const ramp of ramps)if(!ramp.to.road.level){
+    const n=ramp.to.node
+    n.slips??=[]
+    n.slips.push(ramp)
+  }
+  const candidates=[]
+  for(const n of nodes){
+    n.legs=legs(n)
+    const slips=n.slips??[]
+    if(n.legs<3&&!slips.length)continue
+    const arms=n.arms.filter(a=>!a.road.beach)
+    const avenues=arms.filter(a=>a.road.width>=8).length
+    const complex=n.legs>=5
+    const sideStreet=n.legs===3&&arms.some(a=>Math.min(a.s,a.road.length-a.s)<4)
+    const incoming=[]
+    function add(road,s,dir){
+      const room=dir>0?s:road.length-s
+      if(room<12||road.oneWay&&road.oneWay!==dir)return
+      const p=road.sample(s-dir*18)
+      incoming.push({road,s,dir,nx:p.nx*dir,nz:p.nz*dir,room})
+    }
+    for(const {road,s} of arms)for(const dir of [1,-1])add(road,s,dir)
+    for(const r of slips)add(r,r.length,1)
+    const crossing=incoming.some(a=>a.road.kind==='ramp'&&
+      incoming.some(c=>c.road!==a.road&&Math.abs(dot(a,c))<.73))
+    const priority=complex?5:slips.length&&(n.legs>=3||crossing)?4:
+      avenues>=2&&n.legs>=3?3:avenues&&n.legs===4?2:0
+    if(priority||sideStreet||slips.length)candidates.push({n,incoming,priority})
+  }
+  // A junction with five or more legs takes precedence over an ordinary
+  // crossing a few metres away. Do not stack two sets of stop bars.
+  candidates.sort((a,b)=>b.priority-a.priority||a.n.id-b.n.id)
+  let row=0
+  for(const {n,incoming,priority} of candidates){
+    const close=priority<5&&[...signals.around(n.x,n.z,41)].some(p=>distance(n,p)<41)
+    const heads=[]
+    incoming.sort((a,b)=>Number(!!a.road.level)-Number(!!b.road.level)||b.road.width-a.road.width)
+    for(const a of incoming){
+      // Co-linear streets from adjacent districts sometimes share their
+      // final metres. Hang a single set of heads over the combined mouth.
+      const lead=heads.find(h=>dot(a,h)>.94)
+      if(lead)a.lead=lead
+      else heads.push(a)
+    }
+    if(priority&&!close&&heads.length>=2){
+      let phases=0
+      for(const a of heads){
+        if(a.axis!=null)continue
+        a.axis=phases++
+        let opposite,match=-.945
+        for(const b of heads)if(b.axis==null&&dot(a,b)<match){
+          match=dot(a,b)
+          opposite=b
+        }
+        if(opposite)opposite.axis=a.axis
+      }
+      if(phases>=2){
+        n.signalised=true
+        n.phaseCount=phases
+        n.firstRow=row
+        row+=phases
+        n.signalOffset=n.id*7%(14*phases)
+        n.heads=heads
+        signals.insert(n,n,n,150)
+      }
+    }
+    n.approaches=[]
+    for(const a of incoming){
+      const {road,s,dir}=a
+      const ramp=road.kind==='ramp'
+      const minor=Math.min(s,road.length-s)<4
+      if(!n.signalised&&!ramp&&(!minor||n.slips||n.legs!==3||a.lead))continue
+      if(!n.signalised&&!ramp&&incoming.filter(b=>b.road!==road).length<2)continue
+      a.axis=(a.lead??a).axis
+      a.yield=!n.signalised
+      const crossing=incoming.find(b=>b.road!==road&&Math.abs(dot(a,b))<.91)
+      a.street=(crossing?.road??road.to?.road??n.arms[0].road).name
+      const wide=Math.max(0,...n.arms.map(b=>b.road===road?0:b.road.width))
+      let stop=Math.max(14,wide+5.3)+(n.legs>=5?5:0)
+      if(a.yield&&ramp){
+        // Put the teeth before the asphalt overlaps, even on a shallow
+        // merge where the two roads are parallel for a long distance.
+        while(stop<Math.min(190,s*.45)){
+          const p=road.sample(s-stop)
+          if(p.y>1||nearest(road.to.road,p).error>road.to.road.width+3)break
+          stop+=2
+        }
+      }
+      a.stop=Math.min(a.room-2,stop)
+      a.bar=s-dir*a.stop
+      a.point=road.sample(a.bar)
+      a.node=n
+      n.approaches.push(a)
+      road.controls??=[]
+      road.controls.push(a)
+    }
+  }
+}
 
 // Roads cross many times in projection. Only the street network splits
 // at geometric intersections. Motorway ports are explicit and directional.
@@ -75,23 +181,6 @@ export function countyJunctions(network){
     road.cuts.sort((a,b)=>a.s-b.s)
     road.cuts=road.cuts.filter((p,i,list)=>!i||p.s-list[i-1].s>.001)
   }
-  for(const n of nodes){
-    if(n.arms.length<2)continue
-    const choice=n.arms.find(({road,s})=>road.width>=8&&s>19&&s<road.length-19)
-    if(!choice)continue
-    const first=choice.road.sample(choice.s)
-    const second=n.arms.find(({road,s})=>{
-      const p=road.sample(s)
-      return s>19&&s<road.length-19&&Math.abs(first.nx*p.nx+first.nz*p.nz)<.43
-    })
-    if(!second)continue
-    if([...signals.around(n.x,n.z,44)].some(p=>distance(n,p)<44))continue
-    n.signalised=true
-    n.axes=[choice,second]
-    n.axis=first
-    n.signalOffset=(n.id*7)%28
-    signals.insert(n,n,n,140)
-  }
   const connectors=[]
   // A few survey lines end inside a road's outer lane. Join across
   // asphalt only, with no automatic links across water or decks.
@@ -114,6 +203,8 @@ export function countyJunctions(network){
     connectors.push({a:n,b:crossing,name:road.name})
     road.cuts.sort((a,b)=>a.s-b.s)
   }
+  streetControls(nodes,ramps,signals)
+  for(const road of [...streets,...ramps])road.controls?.sort((a,b)=>a.bar-b.bar)
   return {nodes,signals,guide(add){
     function section(road,start,end,side){
       const a=start.s,b=end.s

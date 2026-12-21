@@ -11,12 +11,19 @@ const sides=[-1,1]
 // One texel per lamp. Even the opposing approaches at a junction read
 // the same three texels. Repaint only on a change of phase.
 export function signals(b,layout=city){
-  const data=new Uint8Array(3*2*layout.nodes.length*4)
-  const map=new DataTexture(data,3,2*layout.nodes.length)
+  const rows=layout.nodes.reduce((count,n)=>count+(n.phaseCount??2),0)
+  const data=new Uint8Array(3*rows*4)
+  const map=new DataTexture(data,3,rows)
   map.colorSpace=SRGBColorSpace
   b.signals=new Batch('City · traffic lights',map,{
     onBeforeCompile(shader){
-      shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
+      // Louvered lenses face their own incoming traffic. At diagonal
+      // intersections an adjacent green must not look like permission
+      // to drive straight through a red.
+      const varying='varying vec3 lensView;\n'
+      shader.vertexShader=varying+shader.vertexShader.replace('#include <begin_vertex>',
+        '#include <begin_vertex>\nlensView=cameraPosition-position;')
+      shader.fragmentShader=varying+shader.fragmentShader.replace('#include <map_fragment>',`
         vec2 led=fract(vMapUv)*2.-1.;
         float r=length(led);
         float footprint=max(fwidth(led.x),fwidth(led.y));
@@ -27,6 +34,9 @@ export function signals(b,layout=city){
         if(r>1.)discard;
         vec2 address=(floor(vMapUv)+.5)/vec2(textureSize(map,0));
         vec3 lamp=vMapUv.x<0.?vec3(.014):texture2D(map,address).rgb;
+        vec3 facing=cross(dFdx(lensView),dFdy(lensView));
+        float angle=abs(dot(normalize(facing.xz),normalize(lensView.xz)));
+        lamp=mix(vec3(.022),lamp,smoothstep(.91,.974,angle));
         float hot=smoothstep(.1,.6,max(max(lamp.r,lamp.g),lamp.b));
         float rim=1.-smoothstep(.89-blur,.89+blur,r);
         vec3 lens=lamp*grid*(1.78-.84*r*r);
@@ -45,8 +55,9 @@ export function signals(b,layout=city){
   }
   return time=>{
     let changed=false
-    for(const node of layout.nodes)for(const axis of ['x','z']){
-      const i=node.id*2+(axis==='z'?1:0)
+    for(const node of layout.nodes)for(let k=0;k<(node.phaseCount??2);k++){
+      const axis=node.phaseCount?k:k===0?'x':'z'
+      const i=(node.firstRow??node.id*2)+k
       const phase=signalPhase(node,axis,time)
       if(states[i]===phase)continue
       states[i]=phase

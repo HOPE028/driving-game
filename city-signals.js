@@ -4,9 +4,32 @@ import {signalised,signalPhase,secondsToGreen,stopLine} from './city-traffic.js'
 
 const approaches=new WeakMap()
 
+// Match the numbered incoming carriageway, including curved approaches
+// under an expressway. Measuring along the road keeps the HUD and cruise
+// control on the same stop bar as the painted line and the traffic.
+function countyApproach(layout,car){
+  const patch=car.suspension?.road??layout.locate(car.x,car.z,car.level)
+  const road=layout.network.lines[patch?.roadId]
+  if(!road||road.level!==patch.index)return null
+  const heading=-Math.sin(car.yaw)*patch.nz+Math.cos(car.yaw)*patch.nx
+  if(Math.abs(heading)<.6)return null
+  let target=null
+  for(const a of road.controls??[]){
+    if(a.dir*heading<0)continue
+    const d=a.dir*(a.bar-patch.s)-car.spec.length/2
+    if(d< -1||d>121||target&&target.metres<d)continue
+    target={node:a.node,metres:d,distance:Math.max(0,Math.round(d)),axis:a.axis,yield:a.yield}
+  }
+  return target
+}
+
 // The triangles painted on roundabout approaches and Broadway give
 // priority to crossing traffic. Measure to the teeth from the bumper.
 export function yieldAhead(car,layout=city,road=layout===city?routeSurface(car.x,car.z):null){
+  if(layout.county){
+    const target=countyApproach(layout,car)
+    return target?.yield?target:null
+  }
   const sx=-Math.sin(car.yaw),sz=-Math.cos(car.yaw)
   function marker(node,remaining){
     const distance=remaining-car.spec.length/2
@@ -41,20 +64,12 @@ export function yieldAhead(car,layout=city,road=layout===city?routeSurface(car.x
 // a T must never pick a light on the other side of a solid block.
 export function nextLight(car,time,layout=city){
   if(layout.county){
-    if(car.groundY>1.2)return null
-    const sx=-Math.sin(car.yaw),sz=-Math.cos(car.yaw)
-    let first=null
-    for(const node of layout.junctions.signals.at(car.x,car.z)){
-      const x=node.x-car.x,z=node.z-car.z
-      const d=x*sx+z*sz-stopLine-car.spec.length/2
-      if(d< -1||d>121||first&&first.metres<d||Math.abs(x*sz-z*sx)>8.7)continue
-      const p=node.axis
-      const axis=Math.abs(sx*p.nz-sz*p.nx)>.71?'x':'z'
-      const phase=signalPhase(node,axis,time)
-      const wait=phase==='red'&&d<42&&car.speed<1.5?secondsToGreen(node,axis,time):0
-      first={node,metres:d,distance:Math.max(0,Math.round(d)),green:phase!=='red',amber:phase==='amber',wait}
-    }
-    return first
+    const target=countyApproach(layout,car)
+    if(!target||target.yield)return null
+    const {node,axis,metres}=target
+    const phase=signalPhase(node,axis,time)
+    const wait=phase==='red'&&metres<42&&car.speed<1.5?secondsToGreen(node,axis,time):0
+    return {...target,green:phase!=='red',amber:phase==='amber',wait}
   }
   if(layout.river&&car.groundY>4)return null
   if(!approaches.has(layout))approaches.set(layout,[...layout.roads.filter(r=>!r.diagonal),...layout.ramps])

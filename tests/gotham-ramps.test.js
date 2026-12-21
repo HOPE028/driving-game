@@ -21,7 +21,7 @@ const {streets}=await import('../city-scenery.js')
 const {buildExpressways,roadClearance}=await import('../gotham-bay-art.js')
 const {riverDistricts}=await import('../gotham-river-art.js')
 const {bridgeTowers}=await import('../gotham-coast.js')
-const {countySigns,countySignPlan,paving,signalSite,vacant}=await import('../gotham-pavement.js')
+const {countySigns,countySignPlan,paving,signalMount,vacant}=await import('../gotham-pavement.js')
 hook.deregister()
 
 // Use the actual meshes and collision world. Only the text printed on
@@ -226,23 +226,23 @@ test('County lights have a clear support and visible lenses for every approach',
   let count=0
   for(const node of junctions.nodes){
     if(!node.signalised)continue
-    for(const {road,s} of node.axes)for(const dir of [-1,1]){
-      const {nx,nz}=road.sample(s)
-      const f=frame(node.x,node.z,nx*dir,nz*dir)
-      const site=signalSite(network,f,road.width)
-      assert.ok(site,road.name)
+    for(const a of node.heads){
+      const {road,dir,point:{x:px,z:pz,nx,nz}}=a
+      const f=frame(px,pz,nx*dir,nz*dir)
+      const site=signalMount(network,frame,a)
+      assert.ok(site,road.name+' '+dir+' at node '+node.id)
       const {u,d,anchor}=site
       const [x,,z]=f.at(u,0,anchor)
       assert.ok(vacant(network,x,z,.32,0,7.2),road.name)
       assert.ok(d>6)
-      for(let t=Math.min(u,1.33);t<=Math.max(u,7.36);t+=.47){
+      for(let t=Math.min(u,-.68);t<=Math.max(u,7.36);t+=.47){
         const [a,,b]=f.at(t,0,d)
         assert.ok(vacant(network,a,b,.22,4.25,7.1),road.name)
       }
       count++
     }
   }
-  assert.equal(count,junctions.nodes.filter(n=>n.signalised).length*4)
+  assert.equal(count,junctions.nodes.reduce((sum,n)=>sum+(n.heads?.length??0),0))
   assert.ok(count>1600)
 })
 

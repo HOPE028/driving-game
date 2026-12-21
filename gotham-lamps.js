@@ -121,7 +121,7 @@ export function rampBracket(b,[x,y,z],centre){
 // The same support can approach from the far kerb. On skew streets a
 // short longitudinal boom keeps the heads visible beyond the stop line.
 export function signalMast(b,p,u,d,id,joint,suspended=false,lanes=[2,6],anchor=d){
-  const tip=u<0?7.36:1.33
+  const tip=u<0?Math.max(6.6,Math.max(...lanes)+.86):Math.min(...lanes)-.67
   const steelwork=b.hardware
   if(!suspended){
     p.box(u,.66,anchor,.34,1.16,.34,iron,steelwork)

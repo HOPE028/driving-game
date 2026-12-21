@@ -254,24 +254,17 @@ function yieldSpeed(car,other,time,x,z){
 }
 
 function ahead(car,road,s,sign){
-  const cuts=road.cuts
-  if(!cuts)return null
-  let lo=0,hi=cuts.length
-  while(lo<hi){
-    const mid=(lo+hi)>>1
-    if(cuts[mid].s<s)lo=mid+1
-    else hi=mid
+  const controls=road.controls
+  if(!controls)return null
+  const bumper=s+sign*car.spec.length/2
+  let best=null
+  for(const a of controls){
+    if(a.dir!==sign)continue
+    const distance=sign*(a.bar-bumper)
+    if(distance<-.5||distance>115||best&&distance>=best.distance)continue
+    best={distance,node:a.node,axis:a.axis,yield:a.yield}
   }
-  for(let i=sign>0?lo:lo-1;i>=0&&i<cuts.length;i+=sign){
-    const cut=cuts[i]
-    const distance=sign*(cut.s-s)
-    if(distance>115)return null
-    if(!cut.node.signalised||distance<stopLine+car.spec.length/2-.5)continue
-    const p=road.sample(cut.s),n=cut.node.axis
-    const axis=Math.abs(p.nx*n.nx+p.nz*n.nz)>.71?'x':'z'
-    return {distance:distance-stopLine-car.spec.length/2,node:cut.node,axis}
-  }
-  return null
+  return best
 }
 
 // A bounded pool follows the active district. Reuse vehicle instances
@@ -445,7 +438,10 @@ export class CountyTraffic{
     }
     car.signal=path&&distance<Math.max(34,3.4*car.speed)?path.signal:0
     const signal=path?.progress>0?null:ahead(car,road,s,direction)
-    if(signal&&signal.distance<=distance+1&&!green(signal.node,signal.axis,this.time)){
+    const yielding=signal?.yield&&signal.distance<=distance+1
+    if(yielding){
+      goal=Math.min(goal,Math.sqrt(5.5**2+6*Math.max(0,signal.distance-1)))
+    }else if(signal&&signal.distance<=distance+1&&!green(signal.node,signal.axis,this.time)){
       goal=Math.min(goal,Math.sqrt(6*Math.max(0,signal.distance-1)))
     }
     const sx=-Math.sin(car.yaw),sz=-Math.cos(car.yaw)
@@ -460,6 +456,13 @@ export class CountyTraffic{
       const sideways=Math.abs(sx*z-sz*x)
       if(sideways>136)return
       if(other!==player&&x*x+z*z<21**2)car.nearby.push(other)
+      if(yielding&&other.road!==road&&signal.distance<32&&other.speed>1){
+        const ox=signal.node.x-other.x,oz=signal.node.z-other.z
+        const eta=(ox*(other.vx??0)+oz*(other.vz??0))/(other.speed**2)
+        if(eta>-.35&&eta<3.8&&Math.hypot(ox-eta*other.vx,oz-eta*other.vz)<10){
+          goal=Math.min(goal,Math.sqrt(6*Math.max(0,signal.distance-1)))
+        }
+      }
       // A car joining the outer lane must first let through traffic
       // pass. Account for closing speed even with a car still behind.
       if(path&&other.path&&path.road===other.path.road&&path.side===other.path.side&&
