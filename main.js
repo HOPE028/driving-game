@@ -408,6 +408,7 @@ function conditionsLabel(){
 }
 function applySettings(){
   const settings=driveSettings()
+  hudPanel.dataset.vehicle=game?.car.spec.id??CARS[prefs.car].id
   hudPanel.classList.toggle('cockpit',prefs.camera==='cockpit')
   hudPanel.classList.toggle('formula-cockpit',prefs.camera==='cockpit'&&!!game?.car.spec.openWheel)
   for(const key of ['camera','cameraFeel','lookAroundMode','transmission','graphics','rivalDetail','headlights'])el(key).value=settings[key]

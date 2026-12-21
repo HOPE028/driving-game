@@ -20,7 +20,7 @@
 #hornButton:hover,#cruiseButton:hover{border-color:#69f2ff}
 #hornButton.held,#cruiseButton.held{background:#69f2ff;color:#071528}
 #cruiseButton{min-width:90px}
-@media(max-width:620px),(max-height:490px){
+@media(max-width:780px),(max-height:490px){
   .cityReadout{gap:6px;margin:2px 0 5px}
   #hornButton,#cruiseButton{min-height:27px;padding:3px 7px}
   #cruiseButton{min-width:62px}
@@ -157,13 +157,28 @@
 }
 /* Keep the cockpit's console and side mirror clear. Group the street map
    with the trip and signal while the grip meter stays by the tire readings. */
+#hud.touring.cockpit{
+  --map-gap:clamp(295px,20vw,367px);--map-width:clamp(120px,min(13vw,19vh),210px)
+}
 #hud.touring.cockpit #mapbox{
   top:var(--base);display:flex;flex-direction:column;justify-content:space-between
 }
 #hud.touring.cockpit #cityMapButton{
-  margin-left:clamp(283px,20vw,349px);width:clamp(120px,min(13vw,19vh),210px)
+  margin-left:var(--map-gap);width:var(--map-width)
 }
-@media(max-width:899px){
+/* Both right-hand-drive cabins have a mirror on the left. The S13's is
+   high in the glass. The GT-R's is below the map, behind a long cue. */
+@media(min-width:1000px) and (min-height:550px){
+  #hud.touring.cockpit[data-vehicle=s13] #cityMapButton{margin:109px 0 0}
+  #hud.touring.cockpit[data-vehicle=s13]:has(#cityCue:not([hidden])) #cityMapButton{margin-top:183px}
+}
+@media(min-width:1240px) and (min-height:580px){
+  #hud.touring.cockpit[data-vehicle=r35] #cityCue{
+    position:absolute;left:calc(var(--map-gap) + var(--map-width) + 12px);top:0;margin:0;white-space:nowrap
+  }
+  #hud.touring.cockpit[data-vehicle=r35]:has(#cityCue:not([hidden])) #notice{top:calc(var(--base) + 80px)}
+}
+@media(max-width:999px){
   #hud.touring.cockpit #cityMapButton{margin:109px 0 0;width:min(27vw,25vh,132px)}
   #hud.touring.cockpit:has(#cityCue:not([hidden])) #cityMapButton{margin-top:183px}
 }
@@ -175,12 +190,16 @@
   #hud.touring.cockpit #cityMapButton{margin-top:163px}
   #hud.touring.cockpit:has(#cityCue:not([hidden])) #cityMapButton{margin-top:230px}
 }
-@media(max-width:899px) and (max-height:510px) and (orientation:landscape){
+@media(max-width:999px) and (max-height:510px) and (orientation:landscape){
   #hud.touring.cockpit:has(#cityCue:not([hidden])) #cityMapButton{margin-top:158px}
 }
 @media(max-height:390px) and (orientation:landscape){
   #hud.touring:has(#cityCue:not([hidden])) #cityMapButton{width:22vh}
   #hud.touring.cockpit #cityMapButton{width:22vh}
+}
+@media(max-width:700px){
+  #hud.touring nav{gap:4px}
+  #hud.touring nav :is(#rearButton,#lookAroundButton) svg{display:none}
 }
 @media(max-width:370px){
   #hud.touring .grip{width:120px}
