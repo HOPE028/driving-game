@@ -123,8 +123,8 @@ export function countyJunctions(network){
       path.push(road.sample(b))
       if(side===0){
         // Navigation follows right-hand traffic in both directions.
-        add(road.name,start.node,end.node,path.map(p=>offset(p,2)))
-        add(road.name,end.node,start.node,path.reverse().map(p=>offset(p,-2)))
+        add(road.name,start.node,end.node,path.map(p=>offset(p,2)),0,null,road)
+        add(road.name,end.node,start.node,path.reverse().map(p=>offset(p,-2)),0,null,road)
       }else{
         // Keep through traffic in the middle lane. Every ramp port
         // meets the outer lane at its own elevation and travel heading.
@@ -135,8 +135,8 @@ export function countyJunctions(network){
         for(const [pt,port] of [[line[0],start],[line.at(-1),end]]){
           if(port.node.id!=null||port.node.turn)Object.assign(pt,port.node)
         }
-        if(side>0)add(road.name,start.node,end.node,line)
-        else add(road.name,end.node,start.node,line.reverse())
+        if(side>0)add(road.name,start.node,end.node,line,0,null,road)
+        else add(road.name,end.node,start.node,line.reverse(),0,null,road)
       }
     }
     for(const road of streets){
@@ -152,7 +152,7 @@ export function countyJunctions(network){
     })
     for(const r of ramps){
       const name=r.entry?'Entrance '+r.entry+' · '+r.destination:r.destination
-      add(name,r.from.node,r.to.node,r.line,0,r.number)
+      add(name,r.from.node,r.to.node,r.line,0,r.number,r)
     }
   }}
 }

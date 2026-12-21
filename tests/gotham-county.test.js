@@ -414,5 +414,20 @@ test('the overview fits its labels and reveals routable exit numbers at street s
     assert.ok(distance(trip.target,p)<1,r.name)
     const route=trip.route(county.spawn)
     assert.ok(distance(route.points.at(-1),trip.target)<1,r.name)
+    // A slightly shorter surface street must not send the player off
+    // one interchange early and back onto the same highway.
+    const {road,heading,p:fork}=r.from
+    function driver(s){
+      const q=road.sample(s),lane=offset(q,heading*6.4)
+      return {...lane,yaw:Math.atan2(-q.nz*heading,q.nx*heading),
+        groundY:q.y,suspension:{road:asphalt(lane,road.level)}}
+    }
+    const start=heading>0?90:road.length-90
+    const direct=trip.route(driver(start))
+    assert.equal(direct.cue.action,'Exit '+r.number)
+    assert.ok(Math.abs(direct.cue.metres-Math.abs(fork.s-start))<140)
+    const missed=trip.route(driver(fork.s+heading*80))
+    assert.notEqual(missed.cue.action,'Exit '+r.number)
+    assert.ok(distance(missed.points.at(-1),p)<1,r.name)
   }
 })

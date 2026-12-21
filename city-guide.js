@@ -16,10 +16,14 @@ function graph(layout){
     if(!map.has(node))map.set(node,[])
     map.get(node).push(edge)
   }
-  function add(name,from,to,points,exit=0,ramp){
+  function add(name,from,to,points,exit=0,ramp,road){
     const s=[0]
     for(let j=1;j<points.length;j++)s.push(s[j-1]+distance(points[j-1],points[j]))
-    const edge={name,from,to,points,s,length:s.at(-1),exit,ramp,
+    // County expressways carry faster through traffic. Use relative
+    // travel time for path selection and metres for the driver's cues.
+    const motorway=road?.kind==='highway'||(road?.kind==='ramp'&&road.from.road.level&&road.to.road.level)
+    const weight=motorway?.5:road?.kind==='ramp'?.8:1
+    const edge={name,from,to,points,s,length:s.at(-1),exit,ramp,weight,road,
       start:heading(points[0],points[1]),end:heading(points.at(-2),points.at(-1))}
     if(layout.county){
       let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity
@@ -202,7 +206,7 @@ export function planTrip(point,name,layout=city){
     if(distance(hit,nearest)>.03&&
       (hit.edge.exit||hit.edge.name!==nearest.edge.name||distance(hit,nearest)>4.1))continue
     if(layout.county&&Math.abs(nearest.height-hit.height)>2)continue
-    cost.set(hit.edge,hit.along)
+    cost.set(hit.edge,hit.along*hit.edge.weight)
     goal.set(hit.edge,hit)
     pending.add(hit.edge)
   }
@@ -216,7 +220,7 @@ export function planTrip(point,name,layout=city){
       pending.delete(next)
     }
     for(const edge of incoming.get(next.from)){
-      const value=edge.length+penalty(edge,next)+cost.get(next)
+      const value=edge.length*edge.weight+penalty(edge,next)+cost.get(next)
       if(value>=(cost.get(edge)??Infinity))continue
       cost.set(edge,value)
       pending.add(edge)
@@ -233,8 +237,23 @@ export function planTrip(point,name,layout=city){
     }
   }
 
+  // If the driver has pinned a specific exit, stay on its approach
+  // all the way to the fork. Never trace through a turnaround or
+  // across a surface junction at the end of the motorway.
+  if(layout.county&&nearest.edge.ramp){
+    const main=nearest.edge.road.from.road
+    let next=nearest.edge
+    while(next.from.id==null&&!next.from.turn){
+      const prev=incoming.get(next.from).find(edge=>edge.road===main)
+      if(!prev)break
+      onward.set(prev,next)
+      next=prev
+    }
+  }
+
   function route(car){
     const yaw=car.yaw??0
+    const current=layout.county?car.suspension?.road?.roadId:null
     let best=Infinity,origin
     const nearby=blocks?.get(Math.floor(car.x/192)+65536*Math.floor(car.z/192))
     function search(list){
@@ -247,15 +266,17 @@ export function planTrip(point,name,layout=city){
         if(hit.error>best)continue
         const align=Math.cos(hit.angle+yaw+Math.PI/2)
         const finish=goal.get(e)
-        const left=finish&&finish.along>=hit.along?finish.along-hit.along:
-          e.length-hit.along+cost.get(onward.get(e))
+        const left=finish&&finish.along>=hit.along?(finish.along-hit.along)*e.weight:
+          (e.length-hit.along)*e.weight+cost.get(onward.get(e))
         // Heading wins over lateral offset when the driver is overtaking.
         // On a shared circular arc prefer the exit leading to the pin.
         // A street beneath a viaduct can be closer in plan than the lane
         // in front. Only compare heights in cities with stacked roads.
         const height=car.groundY??(layout.county?car.y:null)
         const rise=layout.bay&&height!=null?height-hit.height:0
-        const score=hit.error+5*rise*rise+95*(1-align)+Math.min(12,left*.003)
+        // A highway can run flush with a local lane at its ends.
+        const mismatch=current!=null&&e.road?.id!==current?25:0
+        const score=hit.error+mismatch+5*rise*rise+95*(1-align)+Math.min(12,left*.003)
         if(score<best){best=score;origin=hit}
       }
     }
