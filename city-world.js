@@ -71,6 +71,7 @@ export async function loadCity(options={}){
         const limit=low?0:enhanced?16:graphics==='max'?10:5
         if(wet&&limit&&models.length)spray??=trafficSpray(root,city)
         spray?.update(car,tour.traffic,fraction,dt,scene.userData.night,limit)
+        streets.people?.update(tour.traffic.time,car,tour.traffic,scene.userData.night,enhanced,low)
         streets.update(tour.traffic.time,car.x,car.z,tour.traffic,fraction,enhanced)
         if(scene.fog&&!city.night){
           const coast=Math.max(0,Math.min(1,Math.max(-car.z-595,Math.abs(car.x)-510,car.z-536)/250))

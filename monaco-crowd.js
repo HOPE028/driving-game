@@ -99,6 +99,7 @@ function figure(level) {
 function fanMaterial(clock,maximum,map) {
   const material=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})
   if(map)material.defines={MONACO_VOLUME:1}
+  if(map?.street)material.defines.CITY_WALK=1
   material.onBeforeCompile=shader=>{
     shader.uniforms.crowdTime=clock
     shader.uniforms.raceDay=maximum
@@ -140,6 +141,10 @@ function fanMaterial(clock,maximum,map) {
         bool filming=pose>.11 && pose<=.23;
         fanLocal=position;
         float variant=fract(phase*17.32+seat.z*.171);
+        #ifdef CITY_WALK
+          // Keep the face and clothing constant as the person moves.
+          variant=motion.z;
+        #endif
         fanStyle=vec4(fabric,phase,cap.w,variant);
         fanNormal=normal;
         // Separate face and body proportions so a stand reads as a mix of
@@ -147,7 +152,7 @@ function fanMaterial(clock,maximum,map) {
         float fit=fract(phase*3.13);
         float cut=fract(phase*6.33);
         float slim=step(.59,cut);
-        bool head=arm==0.&&fabric!=20.&&(position.y>1.51||fabric==17.);
+        bool head=arm==0.&&fabric!=20.&&fabric<23.&&(position.y>1.51||fabric==17.);
         if(head){
           // Jaw width and hairlines vary independently of shoulder breadth.
           float jaw=1.-smoothstep(1.518,1.631,position.y);
@@ -218,6 +223,15 @@ function fanMaterial(clock,maximum,map) {
         }
         tint*=mix(.6,1.04,smoothstep(0.,1.3,position.y));
         if(fabric==11.&&!marshal&&phase>3.1)tint=shirt.rgb*1.2;
+        #ifdef CITY_WALK
+          if(fabric==3.&&phase>4.2)tint=mix(vec3(.023,.029,.048),vec3(.14,.11,.096),variant);
+          if(fabric==7.&&variant<.71)tint=shirt.rgb*.92;
+          if(fabric>=26.){
+            tint=fabric==26.?vec3(.047,.028,.022):mix(vec3(.17,.096,.057),vec3(.04,.07,.088),variant);
+          }else if(fabric>=23.){
+            tint=fabric==23.?canopy.rgb:fabric==24.?canopy.rgb*.71:vec3(.037,.044,.058);
+          }
+        #endif
       #endif
       vColor.rgb=tint*abs(color.z)*shirt.w;
 
@@ -287,6 +301,13 @@ function fanMaterial(clock,maximum,map) {
             swing=-.1-.37*arm*pace*cos(6.283185*stride);
             elbow=.29;
             spread=-.067*arm;
+            #ifdef CITY_WALK
+              if(arm>0.&&canopy.w>.5){
+                swing=.25;
+                elbow=1.76;
+                spread=.07;
+              }
+            #endif
           }
         #endif
         // Bend at the elbow before rotating the entire arm at the shoulder.
@@ -315,13 +336,20 @@ function fanMaterial(clock,maximum,map) {
       #ifdef MONACO_VOLUME
         // Shift each person's weight around the hips. Both feet stay still.
         float lean=sin(phase*13.)*.102+.026*sin(beat*.23);
+        #ifdef CITY_WALK
+          lean*=.28;
+        #endif
         if(!head)transformed.x*=.87+.18*fit-.11*slim;
         else{
           float tilt=.076*sin(phase*7.6)+.039*cos(beat*.31);
           transformed.yz=vec2(1.576,.0)+bend(tilt)*(transformed.yz-vec2(1.576,.0));
           fanNormal.yz=bend(tilt)*fanNormal.yz;
         }
-        transformed.z+=weight*(.074+lean+.049*nearby);
+        #ifdef CITY_WALK
+          transformed.z+=weight*((walking?.04:.018)+lean);
+        #else
+          transformed.z+=weight*(.074+lean+.049*nearby);
+        #endif
         transformed.x+=weight*lean*.63;
         transformed.y-=weight*.018*abs(sin(phase));
         bool legPart=arm==0.&&(fabric==3.||fabric==5.||fabric==18.||(fabric==11.&&position.y<.4));
@@ -385,6 +413,10 @@ function fanMaterial(clock,maximum,map) {
       #ifdef MONACO_VOLUME
         fanWorld=transformed;
         fanNormal.xz=mat2(front.y,-front.x,front.x,front.y)*fanNormal.xz;
+        #ifdef CITY_WALK
+          if((fabric>=23.&&fabric<26.&&canopy.w==0.)||(fabric>=26.&&motion.w==0.))
+            transformed=seat.xyz;
+        #endif
       #endif
     `)
   }
@@ -500,11 +532,13 @@ function geometryFor(shape,instances,bounds) {
   geometry.setAttribute('color',shape.color)
   for(const [i,key] of ['seat','stance','shirt','skin','cap'].entries())
     geometry.setAttribute(key,new T.InterleavedBufferAttribute(instances,4,i*4))
-  if(instances.stride>20)geometry.setAttribute('craft',new T.InterleavedBufferAttribute(instances,1,20))
+  if(instances.stride===21)geometry.setAttribute('craft',new T.InterleavedBufferAttribute(instances,1,20))
   geometry.boundingSphere=bounds
   geometry.instanceCount=instances.count
   return geometry
 }
+
+export {fanMaterial as peopleMaterial,geometryFor as peopleGeometry}
 
 export function createCrowd(scene,b,{point,block,randomSequence},ultra=false) {
   const clock={value:0}, maximum={value:+ultra}, flags=pennants(clock,maximum,ultra,b)

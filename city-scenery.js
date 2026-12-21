@@ -8,6 +8,8 @@ import {localSun} from './city-daylight.js'
 import {cityRoads} from './city-roads.js'
 import {CityProps} from './city-props.js'
 import {cityDebris} from './city-debris.js'
+import {sidewalks} from './city-sidewalks.js'
+import {cityPeople} from './city-people.js'
 import {streetLights} from './street-lights.js'
 import {exits} from './city-routes.js'
 import {buildRoutes} from './city-route-art.js'
@@ -93,6 +95,7 @@ function plant(b,x,z,h,type){
 
 function shopfront(b,p,u,d,w,id,shadow,max){
   const {at,box,wall}=p
+  b.sidewalks.shop(p,u,d,w,id)
   b.tenants?.add(at(u,0,d-1.15),id)
   const color=[0x148261,0xc33024,0x253249,0x764436,0xfdbf35,0x11858a,0xd15179,0x184bad][id]
   const l=u-w/2,r=u+w/2
@@ -211,6 +214,7 @@ function boulevard(b,frame,shadow,max){
     walk.idx.push(...b.city.idx.slice(-6))
   }
   function street(x,z,rx,rz,length,inset,downtown,park){
+    b.sidewalks.street(x,z,rx,rz,length,inset,downtown,park)
     const p=frame(x,z,rx,rz)
     const {at,box,strip,wall}=p
     wall(b.props,0,.065,0,length,.17,undefined,0x928983)
@@ -440,13 +444,14 @@ export function cityScenery(root,max,scene,ultra=false){
     relief:new Batch('City · street furniture'),
     city:cityAtlas(max),
     trees:new Batch('City · street trees',treesTexture(),{alphaTest:.34}),
-    occluders:[],solids:new CityProps(),lamps:[],tenants:ultra?tenantLight():null
+    occluders:[],solids:new CityProps(),sidewalks:sidewalks(),lamps:[],tenants:ultra?tenantLight():null
   }
   const frame=streets(b),shadow=cityShadows(max)
   const lights=cityRoads(b,frame)
   const walk=boulevard(b,frame,shadow,max)
   if(b.tenants)for(const tower of b.occluders)b.tenants.roof(tower)
   buildRoutes(b,frame,max)
+  b.sidewalks.clearPaths(b.solids)
   b.solids.tag()
   const shadowGround=createShadowGround({...b,grass:walk}),meshes={}
   for(const [key,batch] of Object.entries(b)){
@@ -463,6 +468,7 @@ export function cityScenery(root,max,scene,ultra=false){
   }
   b.solids.bind(meshes)
   b.solids.debris=cityDebris(root,max,city.heightNear)
+  const people=cityPeople(root,b,shade,ultra?weather.reflected:null,max)
   const removeCulling=cullScenery(scene,Object.values(meshes))
   const ranges=[]
   for(const [key,mesh] of Object.entries(meshes)){
@@ -481,7 +487,7 @@ export function cityScenery(root,max,scene,ultra=false){
   }
   let lastX=Infinity,lastZ=Infinity,lamps
   return {...weather,meshes,shadowGround,occluders:b.occluders,props:b.solids,
-    daylight:sun?.render,
+    daylight:sun?.render,people,
     setWet(rain,night=false){
       shade.wet.value=rain?1:0
       if(night)lamps??=streetLights(root,weather.reflected,b.lamps,b.solids,false,3600)
@@ -504,6 +510,7 @@ export function cityScenery(root,max,scene,ultra=false){
     },
     dispose(){
       removeCulling()
+      people.dispose()
       weather.dispose()
       shade.map.dispose()
       sun?.dispose()

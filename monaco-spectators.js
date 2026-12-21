@@ -3,7 +3,7 @@ import * as T from './vendor/three.core.min.js'
 // One set of articulated meshes for the whole city. Coordinates in metres,
 // standing with arms down facing +Z. Every level retains the same shoulder,
 // elbow, neck and hip locations. Material numbers are used in fanMaterial.
-export function spectator(level){
+export function spectator(level,streetWear){
   const positions=[],parts=[],indices=[]
   const close=level===0,near=level<=1,remote=level===3
   const shirt=0,skin=1,hair=2,trousers=3,white=4,black=5,peak=6,arm=7
@@ -142,8 +142,10 @@ export function spectator(level){
         strap([.08*s,1.642,.107],[.081*s,1.633,.108],[.106*s,1.632,-.002],[.106*s,1.641,-.002],lens)
         band(radio,s*.109,0,1.57,.031,.046,.108,0,7,.9)
       }
-      strap([.011*s,1.19,.17],[.021*s,1.19,.17],[.061*s,1.36,.165],[.051*s,1.36,.165],cord)
-      strap([.051*s,1.36,.165],[.061*s,1.36,.165],[.091*s,1.48,.104],[.081*s,1.48,.104],cord)
+      if(!streetWear){
+        strap([.011*s,1.19,.17],[.021*s,1.19,.17],[.061*s,1.36,.165],[.051*s,1.36,.165],cord)
+        strap([.051*s,1.36,.165],[.061*s,1.36,.165],[.091*s,1.48,.104],[.081*s,1.48,.104],cord)
+      }
     }
     if(close){
       loft(skin,0,.114,[[1.58,.013,.016,.003],[1.59,.022,.022,.01],
@@ -158,12 +160,15 @@ export function spectator(level){
     }else{
       loft(skin,0,.115,[[1.585,.021,.024,.01],[1.648,.011,.012]],0,5,.89)
     }
-    band(white,0,.156,1.098,.042,.008,.112,0,4)
-    band(pass,0,.165,1.175,.042,.004,.023,0,4)
+    if(!streetWear){
+      band(white,0,.156,1.098,.042,.008,.112,0,4)
+      band(pass,0,.165,1.175,.042,.004,.023,0,4)
+    }
     band(phone,.226,.067,.722,.043,.014,.177,1,4)
     band(screen,.226,.081,.731,.038,.005,.157,1,4)
   }
-  if(!remote){
+  if(streetWear)streetWear(level,{loft,band,strap})
+  else if(!remote){
     band(8,.226,.022,.31,.01,.01,.54,1,near?4:3)
     const folds=close?6:2
     for(const [id,h] of [[9,.32],[10,.437]])for(let j=0;j<folds;j++){
@@ -289,9 +294,18 @@ export const fanFinish=`
   }
 `
 
+export const ankleMotion=`
+  vec2 ankle(float stride,float left,float pace){
+    float cycle=fract(stride+left*.5);
+    float swing=max(0.,cycle*2.-1.);
+    float arc=sin(3.141593*swing);
+    return vec2(.123*arc*arc,1.26*(.25-cycle+smoothstep(0.,1.,swing)))*pace;
+  }
+`
+
 // Ease through seven metres of pavement and turn at either end. The
 // contact shadows use the same distance, heading, speed and gait cycle.
-export const walkingMotion=`
+export const walkingMotion=ankleMotion+`
   vec4 walkAt(float time,float phase,float height){
     float t=mod(time*(.97+.33*fract(phase*7.7))+phase*2.8,17.6);
     float leg=mod(t,8.8),back=step(8.8,t);
@@ -300,12 +314,6 @@ export const walkingMotion=`
     d=d-.25+start*start-stop*stop;
     return vec4((d-3.5)*(1.-2.*back),3.141593*(back+smoothstep(7.62,8.68,leg)),
       smoothstep(0.,.39,min(d,7.-d)),d/(1.26*height));
-  }
-  vec2 ankle(float stride,float left,float pace){
-    float cycle=fract(stride+left*.5);
-    float swing=max(0.,cycle*2.-1.);
-    float arc=sin(3.141593*swing);
-    return vec2(.123*arc*arc,1.26*(.25-cycle+smoothstep(0.,1.,swing)))*pace;
   }
 `
 

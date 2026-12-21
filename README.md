@@ -86,7 +86,7 @@ Click or tap the rotating minimap to see the whole city with north at the top. Y
 
 **Gotham City** has six starts and right-hand traffic. From **Times Square**, follow Seventh Avenue north under the elevated railway. The EXPWY signs lead to a 5 km run across **Narrows Bridge**, along the waterfront and back through **East Tunnel**. Continue west on 52nd past the **Civic Center** and turn left on Seventh to return to the square. For a different approach, start on **Broadway** or **Park South**. The destination list also includes Gotham Police HQ, the bank, the courthouse clock, the Orpheum and the elevated railway. Gotham stays at night and preserves your time of day for Hikari.
 
-**Hikari City** has ten starts and left-hand traffic. Choose day or night. Hikari Central has four exits to the surrounding districts.
+**Hikari City** has ten starts and left-hand traffic. Choose day or night. People walk between the shops, wait under awnings in the rain and step back from cars on the pavement. Hikari Central has four exits to the surrounding districts.
 
 - **Straight ahead** leads to Kōyō Circle. Go clockwise around the pagoda and take the uphill road to Maple Pass and Hinoki Pass, cross Minato Bridge on the Bay Expressway or wind past the torii gates on Shrine Coast.
 - **Right at the first lights** leads to Minato Circle. Take Harbour Road south to the open drift pier and use the handbrake to start a slide. The expressway and Shrine Coast both connect the two circles.
