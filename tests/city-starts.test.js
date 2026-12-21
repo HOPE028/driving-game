@@ -26,8 +26,22 @@ test('city weather starts from the garage, then stays independent of race and di
   assert.equal(saved.mapDetail,'performance')
   assert.equal(prefs.rain,true)
   assert.equal(prefs.night,true)
-  assert.equal(new Set(districts.map(d=>d.id)).size,10)
+  assert.equal(new Set(districts.map(d=>d.id)).size,11)
   assert.deepEqual(trafficChoices.map(([id])=>id),['empty','quiet','normal','rush'])
+})
+
+test('the Old Town launch lane has room to accelerate under the lanterns at every density',()=>{
+  const {spawn}=districtFor('oldtown')
+  const fleet=['sti','s13','r35','raptor','gt3rs','countach','aventador','laferrari']
+    .map(id=>CARS.find(spec=>spec.id===id))
+  for(const [traffic] of trafficChoices){
+    const tour=new CityTour(fleet,null,{spawn,traffic})
+    const trial=new TimeTrial(new Vehicle(fleet.at(-1)),{...city,spawn,tour})
+    for(let i=0;i<600&&trial.distance<44;i++)trial.step({throttle:.96})
+    assert.ok(trial.distance>=44,traffic)
+    assert.equal(trial.car.damage,0,traffic)
+    assert.equal(trial.elapsed,0)
+  }
 })
 
 for(const {name,spawn,id} of districts)test(name+' starts clear of walls and rush hour traffic, including on reset',()=>{
@@ -41,8 +55,14 @@ for(const {name,spawn,id} of districts)test(name+' starts clear of walls and rus
     if(rep)trial.reset()
     const {car,road}=trial
     assert.equal(road.surface,'asphalt')
-    if(id!=='central')assert.equal(road.name,name)
-    if(id!=='central'&&id!=='pier'){
+    if(id==='oldtown'){
+      assert.equal(city.district(car.x,car.z),name)
+      for(let d=0;d<=44;d++){
+        assert.equal(city.locate(car.x,car.z-d).surface,'asphalt')
+        assert.equal(city.district(car.x,car.z-d),name)
+      }
+    }else if(id!=='central')assert.equal(road.name,name)
+    if(id!=='central'&&id!=='oldtown'&&id!=='pier'){
       assert.ok(Math.abs(road.lateral+2)<.02)
       assert.ok(road.nx*Math.cos(car.yaw)-road.nz*Math.sin(car.yaw)>.99)
       for(let d=1;d<=44;d++){

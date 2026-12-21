@@ -9,7 +9,7 @@ const point=id=>districtFor(id).spawn
 const length=(a,b)=>Math.hypot(b.x-a.x,b.z-a.z)
 const bearing=(a,b)=>Math.atan2(a.x-b.x,a.z-b.z)
 
-test('all ten districts route to each other on asphalt, including the centre of the open drift pier',()=>{
+test('all Hikari districts route to each other on asphalt, including the centre of the open drift pier',()=>{
   for(const target of districts){
     const plan=planTrip(target.spawn,target.name)
     for(const start of districts){

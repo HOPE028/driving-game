@@ -25,9 +25,9 @@ export function sidewalks(){
       add(x+rx*u+rz*d,z+rz*u-rx*d,rx,rz,span/n-2,'walk')
     }
   }
-  function shop(p,u,d,w,id){
+  function shop(p,u,d,w,id,busy=false){
     const [x,,z]=p.at(u,0,d)
-    const close=Math.abs(x)<255&&Math.abs(z)<275
+    const close=busy||Math.abs(x)<255&&Math.abs(z)<275
     if(random()>(close?.58:.13))return
     const awning=id===1||id===3||id===6
     const pair=awning&&w>7&&random()<.6

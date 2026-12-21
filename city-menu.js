@@ -1,4 +1,4 @@
-import {city} from './city-layout.js'
+import {city,oldTown} from './city-layout.js'
 import {baseMap} from './gotham-chart.js'
 import {districtsFor,districtFor,layoutForDistrict,trafficChoices,citySetup,boundsFor,scenicPath,streetPath} from './city-starts.js'
 
@@ -85,7 +85,8 @@ export function setupCityMenu(start){
     for(const pin of markers)pin.setAttribute('aria-pressed',pin.dataset.district===district.id)
     el('cityDescription').textContent=district.description
     let lines=layout.routes
-    if(layout===city)lines=city.routes.filter(route=>route.name===district.name)
+    if(id==='oldtown')lines=oldTown.lines
+    else if(layout===city)lines=city.routes.filter(route=>route.name===district.name)
     else if(id==='broadway')lines=[layout.broadway]
     else if(id==='gotham')lines=[layout.nodes.filter(n=>n.i===layout.highway.a.i)]
     else if(id==='civic'||id==='park-south'){

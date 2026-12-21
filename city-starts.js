@@ -1,5 +1,5 @@
 import {gotham} from './gotham-layout.js'
-import {city} from './city-layout.js'
+import {city,oldTown} from './city-layout.js'
 import {decks,circles} from './city-routes.js'
 
 // Keep the same lane and heading as the local traffic. Pick from the
@@ -31,7 +31,9 @@ export const districts=[
   {id:'market',name:'Fish Market',spawn:lane('Fish Market',.144),
     description:'Cruise past the morning stalls and fishing boats to the pier.'},
   {id:'pier',name:pier.name,spawn:{x:pier.x,z:pier.z,yaw:0},
-    description:'Warm the tires on the open pad. Traffic keeps to the rim.'}
+    description:'Warm the tires on the open pad. Traffic keeps to the rim.'},
+  {id:'oldtown',name:oldTown.name,spawn:{x:-2,z:-571,yaw:0},
+    description:'Drive beneath paper lanterns to the temple hill. Try this street at night.'}
 ]
 // Gotham has its own map. A district ID travels over the existing phone
 // protocol, so a map change needs no second, potentially stale city ID.

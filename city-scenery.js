@@ -14,7 +14,8 @@ import {foliage,plant,rustle} from './city-trees.js'
 import {streetLights} from './street-lights.js'
 import {exits} from './city-routes.js'
 import {buildRoutes} from './city-route-art.js'
-import {blade,cityAtlas,floors,paving,poster,store,vending} from './city-art.js'
+import {timberAtlas,lanternGlow,townHouse,festival} from './city-old-town.js'
+import {blade,cityAtlas,floors,paving,poster,shopDirectory,store,vending} from './city-art.js'
 
 const sides=[-1,1]
 const dark=0x283544,steel=0x81858a,ivory=0xf9eedb,vermilion=0xf04225
@@ -131,15 +132,23 @@ function shopfront(b,p,u,d,w,id,shadow,max){
 
 function building(b,p,u,d,w,depth,count,kind,shops,max,random,shadow,address){
   const {at,wall,box,strip}=p
-  const h=4+count*3.3
   const l=u-w/2,r=u+w/2,end=d+depth
   const [cx,,cz]=at(u,0,d+depth/2),[x,,z]=at(l,0,d)
   const width=2*Math.abs(cx-x),length=2*Math.abs(cz-z)
+  // Draw all lot choices in the original order. Changing a storefront in
+  // Shirakawa must not move a tree, signal or building elsewhere in town.
+  const tone=.87+random()*.17
+  const shop=shops?(address?.shop??(random()*8|0)):null
+  const bladeSide=shops&&(address||random()<.62)?(address||random()<.5?1:-1):0
+  const bladeId=bladeSide?(address?.sign??(random()*16|0)):null
+  const billboard=shops&&random()<.13?(random()*2|0):null
+  const rooftop=shops&&billboard===null&&random()<.53
+  const old=city.district(cx,cz)
+  const h=old?townHouse(b,p,u,d,w,depth,shops,max):4+count*3.3
   b.solids.addBox(cx,cz,width,length,h)
   shadow.cast(cx,cz,width,length,h)
   b.occluders.push({x:cx,y:h/2,z:cz,nx:1,nz:0,w:width/2,h:h/2,d:length/2})
-  const tone=.87+random()*.17
-  const shop=shops?(address?.shop??(random()*8|0)):null
+  if(old)return
   function side(a,s,c,t,front){
     const A=at(a,.15,s),B=at(c,.15,t),C=at(c,h,t),D=at(a,h,s)
     const span=Math.hypot(c-a,t-s)
@@ -147,20 +156,27 @@ function building(b,p,u,d,w,depth,count,kind,shops,max,random,shadow,address){
     const light=tone*(.59+.77*Math.max(0,sun))
     const E=at(a,4,s),F=at(c,4,t)
     b.city.quad(E,F,C,D,0xffffff,floors(kind,span,count),light)
-    const windows=front&&shops?store(shop,Math.max(1,Math.round(w/10))):floors(kind,span,1)
-    b.city.quad(A,B,F,E,0xffffff,windows,front&&shops?light*.5+.65:light*.76)
+    if(!front||!shops){
+      b.city.quad(A,B,F,E,0xffffff,floors(kind,span,1),light*.76)
+      return
+    }
+    const n=address?1:Math.max(1,Math.round(w/10)),unit=w/n
+    for(let j=0;j<n;j++){
+      const centre=l+unit*(j+.5)
+      const id=b.business(p,centre,(shop+j*5)%8,!!address)
+      wall(b.city,centre,2.075,d,unit,3.85,store(id,1),0xffffff,light*.5+.65)
+      shopfront(b,p,centre,d,unit,id,shadow,max)
+    }
   }
   side(l,d,r,d,true);side(r,d,r,end,false)
   side(r,end,l,end,false);side(l,end,l,d,false)
   strip(b.props,u,d+depth/2,w,depth,h,0x948e87)
   if(!shops)return
   box(u,4.06,d-.26,w+.04,.2,.63,kind===4?steel:ivory)
-  shopfront(b,p,u,d,w,shop,shadow,max)
-  if(address||random()<.62){
-    const s=address?1:random()<.5?1:-1
-    const off=u+s*(w/2-.65)
+  if(bladeSide){
+    const off=u+bladeSide*(w/2-.65)
     const size=Math.min(9,h-4)
-    const sign=blade(address?.sign??(random()*16|0))
+    const sign=blade(bladeId)
     box(off,4.1+size/2,d-.81,.28,size+.14,1.28,0x383e49)
     for(const side of sides){
       const a=d-.81-side*.6,c=d-.81+side*.6
@@ -168,11 +184,11 @@ function building(b,p,u,d,w,depth,count,kind,shops,max,random,shadow,address){
       b.city.quad(atSign(a,4.1),atSign(c,4.1),atSign(c,4.1+size),atSign(a,4.1+size),0xffffff,sign,1.2)
     }
   }
-  if(random()<.13){
+  if(billboard!==null){
     const height=Math.min(w*.47,6.5)
     box(u,h+height*.5,d+1,height*2+.3,height+.3,.4,dark)
-    wall(b.city,u,h+height*.5,d+.78,height*2,height,poster(random()*2|0))
-  }else if(random()<.53){
+    wall(b.city,u,h+height*.5,d+.78,height*2,height,poster(billboard))
+  }else if(rooftop){
     box(u,h+1.2,d+depth*.47,w*.57,2.4,depth*.68,steel)
     if(max)box(u,h+3.8,d+depth*.47,.085,3.6,.085,dark)
   }
@@ -199,7 +215,7 @@ function boulevard(b,frame,shadow,max){
     walk.idx.push(...b.city.idx.slice(-6))
   }
   function street(x,z,rx,rz,length,inset,downtown,park){
-    b.sidewalks.street(x,z,rx,rz,length,inset,downtown,park)
+    b.sidewalks.street(x,z,rx,rz,length,inset,downtown||!!city.district(x,z),park)
     const p=frame(x,z,rx,rz)
     const {at,box,strip,wall}=p
     wall(b.props,0,.065,0,length,.17,undefined,0x928983)
@@ -242,7 +258,7 @@ function boulevard(b,frame,shadow,max){
       }
       // Suspend the utility cables on brackets attached to the shops.
       // Knocking down a freestanding lamp never leaves a cable floating.
-      if(!downtown&&!park&&max){
+      if(!downtown&&!park&&max&&!city.district(x,z)){
         const gap=length/n
         box(u,8.18,4.89,.12,.14,3.26,steel,b.relief)
         box(u,8.55,3.36,.085,.88,.085,dark,b.relief)
@@ -372,7 +388,7 @@ function tower(b,p){
 function shadeStreets(meshes,shadow,max,sun){
   const map=texture(shadow.context,2)
   const wet={value:0},streetPlan={value:map}
-  for(const key of ['city','road','paint','props']){
+  for(const key of ['city','road','paint','props','timber']){
     const mat=meshes[key].material
     const base=mat.onBeforeCompile
     mat.userData.nightEmission=(mat.userData.nightEmission??'')+`
@@ -429,7 +445,8 @@ export function cityScenery(root,max,scene,ultra=false){
     rubber:new Batch('City · tyre wear',rubberTexture(),{...overlay,transparent:true,depthWrite:false}),
     props:new Batch('City · architecture and streetlights'),
     relief:new Batch('City · street furniture'),
-    city:cityAtlas(max),
+    city:cityAtlas(max),timber:timberAtlas(max),bloom:lanternGlow(),
+    business:shopDirectory(),craft:shopDirectory(),
     trees:new Batch('City · woodland',treesTexture(),{alphaTest:.34}),
     crowns:new Batch('City · street trees',foliage(),{alphaTest:.34}),detailed:max,
     occluders:[],solids:new CityProps(city.heightNear),sidewalks:sidewalks(),lamps:[],tenants:ultra?tenantLight():null
@@ -437,6 +454,7 @@ export function cityScenery(root,max,scene,ultra=false){
   const frame=streets(b),shadow=cityShadows(max)
   const lights=cityRoads(b,frame)
   const walk=boulevard(b,frame,shadow,max)
+  festival(b,frame,max)
   if(b.tenants)for(const tower of b.occluders)b.tenants.roof(tower)
   buildRoutes(b,frame,max)
   b.sidewalks.clearPaths(b.solids)
@@ -461,7 +479,7 @@ export function cityScenery(root,max,scene,ultra=false){
   const removeCulling=cullScenery(scene,Object.values(meshes))
   const ranges=[]
   for(const [key,mesh] of Object.entries(meshes)){
-    const near=key==='relief'||key==='trees'||key==='crowns'||key==='signals'
+    const near=key==='relief'||key==='trees'||key==='crowns'||key==='signals'||key==='bloom'
     function add(tile,distance){
       const {center,radius}=tile.geometry.boundingSphere
       ranges.push({tile,x:center.x,z:center.z,range:(radius+distance)**2})
@@ -479,6 +497,7 @@ export function cityScenery(root,max,scene,ultra=false){
     daylight:sun?.render,people,
     setWet(rain,night=false){
       shade.wet.value=rain?1:0
+      meshes.bloom.material.visible=night
       if(night)lamps??=streetLights(root,weather.reflected,b.lamps,b.solids,false,3600)
       lamps?.setNight(night)
       shade.streetPlan.value=night?lamps.map:shade.map
@@ -487,6 +506,7 @@ export function cityScenery(root,max,scene,ultra=false){
     },
     update(time,x,z,traffic,fraction,enhanced){
       wind.value=time
+      meshes.timber.material.userData.breeze.value=time
       lights(time)
       optics?.update(time,x,z,traffic,fraction,enhanced,scene.userData.night)
       lamps?.update()

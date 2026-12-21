@@ -17,6 +17,15 @@ export function roadName({a,b}){
 }
 const halfWidth = 8
 const spawn = {x:-2,z:0,yaw:0}
+// A district on the original street graph. Use the same two stretches
+// on the launch chart and the in-car map, without adding any road edges.
+export const oldTown={
+  name:'Shirakawa Old Town',
+  lines:[[{x:0,z:-697},{x:0,z:-373}],[{x:-155,z:-520},{x:121,z:-520}]]
+}
+function district(x,z){
+  if(x>=-158&&x<=124&&z>=-705&&z<=-373)return oldTown.name
+}
 const bounds = {
   minX:columns[0]-halfWidth, maxX:columns.at(-1)+halfWidth,
   minZ:rows[0]-halfWidth, maxZ:rows.at(-1)+halfWidth
@@ -144,6 +153,6 @@ function tunnelShade({x,z}){
 const start={...spawn,s:0,nx:1,nz:0,halfWidth,left:halfWidth,right:halfWidth}
 export const city = {
   id:'city',surface:'asphalt',spawn,nodes,roads,blocks,bounds,halfWidth,routes,ramps,
-  locate,wallContact,tunnelShade,barrierMaterial:()=>'concrete',
+  locate,wallContact,tunnelShade,district,barrierMaterial:()=>'concrete',
   length:0,centerline:[start],sample:()=>start,heightNear
 }

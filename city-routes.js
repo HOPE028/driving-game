@@ -22,7 +22,9 @@ function hub(name,x,z,y,outer,inner){
 const north=hub('Kōyō Circle',0,-900,3,58,20)
 const east=hub('Minato Circle',850,-84,3,58,20)
 const temple=hub('Maple Pass',-595,-970,26,40,11)
-const dock=hub('Harbour Drift Pier',965,432,1,55,0)
+// Leave space for a wide wet slide and the car's overhang before the
+// circulating lane. Keep the same entry radius as the other approaches.
+const dock=hub('Harbour Drift Pier',965,432,1,62,0)
 const west=hub('Cedar Circle',-844,64,3,55,20)
 const mill=hub('Inari Mill',-1140,805,5,57,23)
 const south=hub('Lantern Circle',121,852,3,56,19)
@@ -156,7 +158,7 @@ export const routeName=(x,z)=>routeSurface(x,z)?.name
 
 // A tangent into and out of the clockwise ring, in the local frame
 // of each mouth. A driver may go right around to the same road.
-const ringRadius=h=>h===dock?42:h.radius
+export const ringRadius=h=>h===dock?h.outer-13:h.radius
 function turn(from,to,sign=1){
   const h=from.h,radius=ringRadius(h),points=[]
   function bend(mouth,exit){

@@ -88,7 +88,9 @@ Click or tap the rotating minimap to see the whole city with north at the top. Y
 
 Start at **Aparo Expressway** for the west river or **The Knot** for the stacked flyovers. Follow the numbered exits and use the city map to set a destination. At **Dixon Docks**, the striped curb marks an open edge. Entering the water ends the drive even with damage off. On **Sprang Bridge** and **Robinson Bridge**, the cones can tip over. Turn around before the solid barricade.
 
-**Hikari City** has ten starts and left-hand traffic. Choose day or night. People walk between the shops, wait under awnings in the rain and step back from cars on the pavement. Hikari Central has four exits to the surrounding districts.
+**Hikari City** has eleven starts and left-hand traffic. Choose day or night. People walk between the shops, wait under awnings in the rain and step back from cars on the pavement. Hikari Central has four exits to the surrounding districts.
+
+Follow Hikari-dori north past the observation tower to **Shirakawa Old Town**. Turn onto Shirakawa-dori for the timber shops or stay under the paper lanterns and climb Maple Pass to the pagoda. At night, the shop windows and lanterns light up.
 
 - **Straight ahead** leads to Kōyō Circle. Go clockwise around the pagoda and take the uphill road to Maple Pass and Hinoki Pass, cross Minato Bridge on the Bay Expressway or wind past the torii gates on Shrine Coast.
 - **Right at the first lights** leads to Minato Circle. Take Harbour Road south to the open drift pier and use the handbrake to start a slide. The expressway and Shrine Coast both connect the two circles.

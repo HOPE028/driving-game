@@ -15,6 +15,28 @@ export const poster=i=>tile(14,0,(i&1)?.004:.504,1,.492)
 export const vending=tile(15,.005,.004,.245,.49)
 export const paving=(u,v)=>tile(7,0,0,Math.min(31,u/5),Math.min(31,v/5))
 
+// Reserve storefronts on the street centreline, so shops on opposite
+// pavements see one another even when their blocks have different lengths.
+// The artwork for Hikari Central is hand placed and keeps its exact order.
+export function shopDirectory(){
+  const rows=new Map()
+  return function choose({at},u,preferred,fixed=false){
+    const a=at(u,0,-city.halfWidth),b=at(u+1,0,-city.halfWidth)
+    const axis=a[0]===b[0]?2:0,street=axis+':'+a[2-axis]
+    const side=Math.sign(b[axis]-a[axis]),distance=a[axis]
+    if(!rows.has(street))rows.set(street,[])
+    const row=rows.get(street)
+    let occupied=0
+    for(const t of row){
+      if(Math.abs(t.distance-distance)<(side===t.side?21:11))occupied|=1<<t.id
+    }
+    let id=preferred
+    if(!fixed)for(let i=0;i<8&&(occupied&(1<<id));i++)id=(id+3)%8
+    row.push({side,distance,id})
+    return id
+  }
+}
+
 const streets=axis=>[...new Set(city.nodes.map(p=>p[axis]))].sort((a,b)=>a-b)
 const avenues=streets('x'),roads=streets('z')
 export function routeSign(node,axis){

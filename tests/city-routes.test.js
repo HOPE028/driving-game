@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {CARS} from '../cars.js'
 import {city} from '../city-layout.js'
-import {circles,coastLoop,decks,exits,routeContact,routeHeight,routeName,routeSurface,routes,valleyLoop} from '../city-routes.js'
+import {circles,coastLoop,decks,exits,routeContact,routeHeight,routeName,routeSurface,routes,trafficTurn,valleyLoop} from '../city-routes.js'
 
 const spec=CARS.find(c=>c.id==='raptor')
 const near=(a,b,epsilon=1e-6)=>assert.ok(Math.abs(a-b)<epsilon, a+' differs from '+b)
@@ -44,6 +44,18 @@ test('the western circuit links the summit to the port and keeps the pier centre
   assert.deepEqual(visited,new Set(['Maple Pass','Hinoki Pass','Cedar Circle','Inari Valley','Inari Mill',
     'Hoshino Bridge','Lantern Circle','Fish Market','Harbour Drift Pier']))
   assert.ok(decks.find(d=>d.name==='Nishi Expressway').length>1500)
+})
+
+test('both drift pier entrances carry traffic around the widest wet slide with room for the truck',()=>{
+  const pier=circles.find(h=>!h.inner)
+  for(const from of pier.mouths)for(const to of pier.mouths){
+    const turn=trafficTurn(from,to)
+    for(let d=0;d<turn.length;d+=.4){
+      const q=turn.sample(d)
+      assert.ok(Math.hypot(q.x-pier.x,q.z-pier.z)-spec.width*.5>48)
+      assert.equal(routeContact({...q,spec}),null)
+    }
+  }
 })
 
 test('the Hinoki portals transition gradually, only on the tunnel road',()=>{

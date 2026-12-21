@@ -1,5 +1,5 @@
 import {Batch,randomSequence,texture} from './scenery.js'
-import {decks,circles,routeRails,routeHeight} from './city-routes.js'
+import {decks,circles,ringRadius,routeRails,routeHeight} from './city-routes.js'
 import {country} from './city-country.js'
 import {southPort} from './city-port.js'
 
@@ -82,7 +82,7 @@ function circlesAndPier(b,frame){
   for(const h of circles){
     const {edges,inner,outer,x,z,y}=h
     const ring=(p,r,dy=0)=>[x+p.x*r,y+dy,z+p.z*r]
-    const middle=inner?(outer+inner)/2:36
+    const middle=ringRadius(h)
     for(let i=1;i<edges.length;i++){
       const a=edges[i-1],c=edges[i]
       const arc=(batch,r1,r2,dy,tint,uv)=>batch.quad(ring(a,r1,dy),ring(a,r2,dy),
@@ -93,11 +93,15 @@ function circlesAndPier(b,frame){
         [0,i*.14,textureScale,(i+1)*.14])
       b.metal.quad(rim(a,0),rim(c,0),rim(c,6+y),rim(a,6+y),0x5c6575)
       if(!a.mouth&&!c.mouth)arc(b.paint,outer-1.2,outer-1,.007,white)
-      if(i%3&&!a.mouth)arc(b.paint,middle-.1,middle+.1,.007,white)
+      if(inner&&i%3&&!a.mouth)arc(b.paint,middle-.1,middle+.1,.007,white)
       if(inner){
         arc(b.paint,inner,inner+1.2,.009,i%4<2?white:red)
         arc(b.hills,0,inner,.28,0x90a35c)
       }else{
+        // Separate through traffic from the open pad. Leave a gap even
+        // at the crest of a slide and use arrows on the outside lane.
+        arc(b.paint,middle-3.15,middle-2.9,.009,amber)
+        if(i%3&&!a.mouth)arc(b.paint,middle-2.5,middle-2.31,.008,white)
         for(const r of [14,26]){
           arc(b.paint,r-.1,r+.1,.009,i%8<2?amber:white)
           arc(b.rubber,r+1.1,r+3.1,.005,0x777777,[0,i*.04,1,(i+1)*.04])
@@ -107,7 +111,8 @@ function circlesAndPier(b,frame){
     // Clockwise lane arrows, including the summit U-turn.
     for(let i=0;i<4;i++){
       const t=tau*(i+.5)/4,u=Math.cos(t),v=Math.sin(t)
-      const {at,strip}=frame(x+middle*u,z+middle*v,-u,-v)
+      const lane=inner?middle:middle+2
+      const {at,strip}=frame(x+lane*u,z+lane*v,-u,-v)
       strip(b.paint,0,-.7,.5,3.7,y+.01,white)
       const tip=at(0,y+.01,3)
       b.paint.quad(at(-1.35,y+.01,.84),at(1.35,y+.01,.84),tip,tip,white)
@@ -173,7 +178,7 @@ function signs(b,frame){
     }
   }
   gantry(0,-44,1,0,[0,1])
-  gantry(0,-578,1,0,[0])
+  gantry(0,-661,1,0,[0])
   gantry(397,-84,0,1,[6])
   gantry(0,-781,1,0,[3,0,2],10.35)
   gantry(702,-84,0,1,[0,1],10.35)
