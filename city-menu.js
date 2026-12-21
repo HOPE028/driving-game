@@ -101,7 +101,7 @@ export function setupCityMenu(confirm){
     updateSky()
     el('cityTime').disabled=locked
     el('cityTime').querySelector('legend').textContent=locked?'Night drive':'Time of day'
-    help.textContent=layout.county?'Gold roads are expressways. Green ramps lead to the streets. You can drive on sand and in the shallows. Deep water ends the drive.':locked?'Max Max Max + reflects traffic on wet roads. Orange shorelines mark open water. Entering it ends the drive.':dayHelp
+    help.textContent=layout.county?'Gold roads are expressways. Green ramps connect them and the streets. Signs show this exit on the right and the next on the left. Drive on sand and in shallows. Deep water ends the drive.':locked?'Max Max Max + reflects traffic on wet roads. Orange shorelines mark open water. Entering it ends the drive.':dayHelp
     origin.value=district.id
     for(const pin of markers)pin.setAttribute('aria-pressed',pin.dataset.district===district.id)
     el('cityDescription').textContent=district.description

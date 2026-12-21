@@ -40,7 +40,7 @@ test('the county plate keeps the three-mile scale, water channels and all map ed
 test('three lanes each way and every slip stay on an uninterrupted, barrier-free deck',()=>{
   assert.equal(network.highways.length,7)
   const exits=new Set(network.ramps.map(r=>r.number).filter(Boolean))
-  assert.equal(exits.size,65)
+  assert.equal(exits.size,144)
   const crossings=network.streets.filter(r=>r.kind==='bridge')
   for(const r of [...network.highways,...network.ramps,...crossings]){
     const widths=r.kind==='highway'?[10.6,6.4,2.4,-10.6,-6.4,-2.4]:r.level?[0]:[-2,2]
@@ -93,6 +93,92 @@ test('each signed exit belongs to the departing carriageway and has a clear shou
     numbers.add(ramp.number)
   }
   assert.equal(numbers.size,exits.length)
+})
+
+test('every district has an exit and an entrance on each carriageway',()=>{
+  const exits=new Map(),entries=new Map()
+  for(const r of network.ramps){
+    if(!r.to.road.level)exits.set(r.number,r)
+    if(!r.from.road.level)entries.set(r.entry,r)
+  }
+  assert.equal(exits.size,84)
+  assert.equal(entries.size,84)
+  for(let id=1;id<=42;id++){
+    const first=exits.get(id),other=exits.get(id+'B')
+    assert.equal(first.name,other.name)
+    assert.equal(first.from.road,other.from.road)
+    assert.equal(first.from.heading,-other.from.heading)
+    for(const off of [first,other]){
+      const on=entries.get(off.number)
+      assert.equal(on.to.road,off.from.road)
+      assert.equal(on.to.heading,off.from.heading)
+      assert.equal(on.from.road,off.to.road)
+      assert.ok(distance(off.sample(0),off.from.p)<.01)
+      assert.ok(distance(on.sample(on.length),on.to.p)<.01)
+    }
+  }
+})
+
+test('motorway junctions support both directions and Sullivan transfers stay above the streets',()=>{
+  const links=network.ramps.filter(r=>r.from.road.level&&r.to.road.level)
+  assert.equal(links.length,60)
+  const move=r=>[r.from.road.key,r.from.heading,r.to.road.key,r.to.heading]
+  const directions=new Set(links.map(r=>move(r).join('/')))
+  for(const [a,b] of [['west','merchant'],['west','trigate'],['west','brown'],['aparo','brown']]){
+    for(const s of [-1,1])for(const t of [-1,1]){
+      assert.ok(directions.has([a,s,b,t].join('/')))
+      assert.ok(directions.has([b,s,a,t].join('/')))
+    }
+  }
+  const sullivan=links.filter(r=>r.number>=66&&r.number<=69)
+  assert.deepEqual(sullivan.map(move),[
+    ['brown',1,'eastern',-1],['eastern',1,'brown',-1],
+    ['eastern',-1,'brown',1],['brown',-1,'eastern',1]
+  ])
+  for(const r of sullivan){
+    assert.ok(r.line.every(q=>q.y>=8))
+    const {from,to}=r
+    const p=from.road.sample(from.p.s-68*from.heading)
+    const driver={...offset(p,10.6*from.heading),yaw:Math.atan2(-p.nz*from.heading,p.nx*from.heading),groundY:p.y}
+    const finish=offset(to.road.sample(to.p.s+88*to.heading),10.6*to.heading)
+    const trip=planTrip(finish,to.road.name,county)
+    assert.equal(trip.route(driver).cue.action,'Exit '+r.number)
+  }
+})
+
+test('fork aprons carry both approaches continuously up to the matching parapets',()=>{
+  let count=0
+  for(const ramp of network.ramps)for(const fork of ramp.forks){
+    count++
+    const {main,flare,wedge,tip,rails}=fork
+    const label='Ramp '+ramp.level+' at '+main.name
+    for(const strip of [flare,wedge]){
+      assert.ok(strip.length>1,label)
+      for(let i=1;i<strip.length;i++){
+        const l=strip[i-1],r=strip[i]
+        for(const t of [.04,.5,.96]){
+          const mid=k=>((l.a[k]+r.a[k])*(1-t)+(l.b[k]+r.b[k])*t)/2
+          const p={x:mid('x'),z:mid('z')}
+          for(const level of [main.level,ramp.level]){
+            const hit=asphalt(p,level)
+            assert.ok(hit.surface==='asphalt'&&!hit.water&&Math.abs(hit.baseY-mid('y'))<.32,label)
+          }
+        }
+      }
+    }
+    if(!rails.length){
+      assert.ok(tip.a.y<.48&&landAt(tip.a.x,tip.a.z),label)
+      continue
+    }
+    const nose=rails.find(w=>w.type==='nose')
+    assert.ok(county.wallContact({...nose,spec:car}),label)
+    for(const [p,road] of [[flare[0].a,main],[flare.at(-1).b,ramp],[tip.a,main],[tip.b,ramp]]){
+      const near=network.segments.at(p.x,p.z).filter(s=>s.road===road)
+      assert.ok(near.some(seg=>county.pavement.barriers(seg).some(w=>
+        Math.min(distance(w.a,p),distance(w.b,p))<.22)),label)
+    }
+  }
+  assert.equal(count,288)
 })
 
 test('a repair with no usable trail returns to the same deck, facing the same way',()=>{

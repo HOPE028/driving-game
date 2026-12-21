@@ -42,6 +42,20 @@ test('every slip has a clear onward traffic path in the correct direction',()=>{
   }
 })
 
+test('approaching traffic can take each tight loop from the right lane at a controlled speed',()=>{
+  const sim=traffic(county.spawn,'quiet')
+  sim.random=()=>0
+  const loops=county.network.ramps.filter(r=>r.form==='loop')
+  assert.ok(loops.length>0)
+  for(const ramp of loops){
+    const {road,heading,p}=ramp.from
+    const path=sim.plan({road,s:p.s-heading*72,direction:heading,side:10.6*heading})
+    assert.ok(path?.road===ramp,ramp.name)
+    assert.equal(path.signal,-1)
+    assert.ok(path.limit>5&&path.limit<15,ramp.name)
+  }
+})
+
 test('moving traffic steers through a turn and a merge without a position jump',()=>{
   const {spawn}=county.starts.find(s=>s.id==='aparo-south')
   const sim=traffic(spawn,'rush')

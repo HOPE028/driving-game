@@ -1,6 +1,6 @@
 import {position,landAt,beaches} from './gotham-geography.js'
 import {streetPlans} from './gotham-boroughs.js'
-import {corridors,interchanges,transfers} from './gotham-freeways.js'
+import {corridors,interchanges,transfers,returnAccess} from './gotham-freeways.js'
 
 export const distance=(a,b)=>Math.hypot(b.x-a.x,b.z-a.z)
 export const clamp=(n,lo=0,hi=1)=>Math.max(lo,Math.min(n,hi))
@@ -53,6 +53,16 @@ export function nearest(road,p){
     if(error<best){best=error;at=mix(a.s,b.s,t)}
   }
   return {...road.sample(at),error:Math.sqrt(best)}
+}
+
+export function vacant(network,x,z,pad,bottom,top,except=null){
+  for(const {road,a,b,dx,dz} of network.segments.at(x,z)){
+    if(road===except)continue
+    const f=project(a,b,x,z),h=a.y+(b.y-a.y)*f
+    if(h>top+1.2||h<bottom-4)continue
+    if((x-a.x-dx*f)**2+(z-a.z-dz*f)**2<(road.width+pad)**2)return false
+  }
+  return true
 }
 
 function curve(points){
@@ -157,11 +167,11 @@ function cubic(a,b,c,d){
 // the toes clear of parallel streets and the urban flyovers clear of
 // each other. Levels 100 onward enumerate off/on pairs then transfers.
 const setbacks={
-  105:[0,-55],107:[-55,0],110:[0,55],111:[0,55],113:[55,0],
-  114:[110,0],115:[55,0],117:[-55,-110],118:[0,-15],120:[0,110],
-  121:[85,0],122:[165,35],125:[85,0],139:[-85,0],144:[-110,0],
-  145:[0,55],159:[55,-55],160:[55,0],166:[55,0],170:[0,-140],
-  177:[0,385],183:[0,115],196:[0,55],197:[0,140],201:[-55,0]
+  104:[145,0],105:[0,-170],107:[-55,0],110:[0,55],111:[0,55],113:[55,0],
+  114:[110,0],115:[55,0],118:[95,-15],120:[145,135],
+  121:[110,0],122:[165,35],125:[85,0],128:[145,0],139:[-85,0],144:[-165,0],
+  145:[0,55],149:[0,115],159:[55,-55],160:[55,0],166:[55,0],169:[0,-185],170:[0,-140],
+  177:[0,385]
 }
 
 function shift(end,metres){
@@ -194,27 +204,197 @@ function gradeLink(from,to,name,number,level){
     const at=!from.road.level?(s-run)/grade:!to.road.level?1-(road.length-s-run)/grade:(s-run)/length
     return mix(first,last,ease(clamp(at)))
   })
-  for(const [end,sign] of [[from,1],[to,-1]]){
-    if(!end.road.level)continue
-    const {road:main,p,heading}=end
-    const away=sign*heading
-    if(sign===1)main.exits.push(road)
-    const side=main.open[heading<0?0:1]
-    const window=[p.s-away*10,p.s+away*run]
-    for(const q of sign===1?road.line:[...road.line].reverse()){
-      if(Math.abs((sign===1?0:road.length)-q.s)>road.length*.52)break
-      const near=nearest(main,q)
-      if(near.error>main.width+road.width+2)break
-      window[1]=near.s+away*12
-    }
-    side.push(window.sort((a,b)=>a-b))
-  }
   return road
+}
+
+// Resolve both edges of a fork once. The guardrails, hatched gore and
+// tyre surface all use these same coordinates, including on banked spans.
+function fork(ramp,end,sign){
+  const {road:main,heading:side,p}=end
+  const away=sign*side
+  const along=d=>sign>0?d:ramp.length-d
+  // The projected shoulder station is very close to the slip station.
+  // Two tangent corrections avoid a full-road search at every sample.
+  function row(d,edge){
+    const s=along(d),b=offset(ramp.sample(s),edge*ramp.width)
+    let u=p.s+d*away
+    for(let i=0;i<2;i++){
+      const q=main.sample(u)
+      u+=(b.x-q.x)*q.nz-(b.z-q.z)*q.nx
+    }
+    const q=main.sample(u),a=offset(q,side*main.width)
+    const gap=side*((b.x-a.x)*q.nx+(b.z-a.z)*q.nz)
+    return {a,b,gap,d,s,u}
+  }
+  // Splay the outside rail gradually from the through shoulder.
+  const outer=row(0,1),start=outer.u-away*18
+  const base=offset(main.sample(start),side*main.width)
+  const flare=[{a:base,b:base,u:start,gap:0}]
+  for(let i=1;i<6;i++){
+    const t=i/6,u=mix(start,outer.u,t)
+    const a=offset(main.sample(u),side*main.width)
+    const b={...lerp(base,outer.b,t),y:mix(base.y,outer.b.y,t)}
+    flare.push({a,b,u,gap:outer.gap*t})
+  }
+  flare.push(outer)
+  // Trace the inside wedge from the first painted stripe to the crash
+  // cushion. Stop at the first split, even if the ramp later loops back.
+  const stripes=[]
+  let last=row(0,-1)
+  for(let d=4;d<ramp.length/2;d+=4){
+    const next=row(d,-1)
+    for(const gap of [-1.35,0,3]){
+      if(last.gap<gap&&next.gap>=gap){
+        const t=(gap-last.gap)/(next.gap-last.gap)
+        stripes.push(row(mix(last.d,d,t),-1))
+      }
+    }
+    if(next.gap>=3)break
+    if(next.gap> -1.35)stripes.push(next)
+    last=next
+  }
+  const tip=stripes.at(-1)
+  const interval=(a,b)=>a<b?[a,b]:[b,a]
+  main.open[side<0?0:1].push(interval(start,tip.u))
+  ramp.open[0].push(interval(along(0),tip.s))
+  const wedge=stripes.slice(stripes.findIndex(t=>t.gap>=-.05))
+  return {main,sign,side,flare,stripes,wedge,tip}
+}
+
+// Use the outgoing carriageway beyond the merge, so a turn across a
+// bend is labelled for the road the driver will actually follow.
+function destination(end){
+  const {road,p,heading}=end
+  const q=road.sample(p.s+heading*320)
+  const x=q.nz*heading,z=-q.nx*heading
+  const compass=Math.abs(z)>Math.abs(x)?(z>0?'S':'N'):(x>0?'E':'W')
+  const name=road.name.replace('Expressway','Expy').replace('Parkway','Pkwy')
+  return name+' '+compass
+}
+
+function connect(road){
+  const {from,to}=road
+  road.destination=to.road.level?destination(to):road.name
+  road.forks=[]
+  if(from.road.level){
+    from.road.exits.push(road)
+    road.forks.push(fork(road,from,1))
+  }
+  if(to.road.level)road.forks.push(fork(road,to,-1))
 }
 
 function endAt(road,s,heading){
   const p=road.sample(s)
   return {road,heading,p:{...p,...offset(p,heading*10.6)}}
+}
+
+// A signed station measures distance along the surveyed centreline.
+// Positive follows the survey, negative uses the opposite carriageway.
+function port(main,key,station){
+  return endAt(main.get(key),Math.abs(station),Math.sign(station))
+}
+
+// Follow the outside lane through the taper before crossing another
+// road. Both climbing and descending slips start to the driver's right.
+function taper(end,sign,run,spread){
+  const {road,heading:h,p}=end
+  const points=[]
+  const count=Math.ceil(run/9)
+  for(let i=0;i<=count;i++){
+    const t=i/count
+    const q=road.sample(p.s+sign*h*run*t)
+    points.push(offset(q,h*(10.6+spread*t*(1.14-.14*t))))
+  }
+  return points
+}
+
+function extend(a,b,len){
+  return lerp(a,b,1+len/distance(a,b))
+}
+
+function sweep(a,b,pull){
+  const first=a.at(-1),last=b.at(-1)
+  const lead=Math.min(distance(first,last)*pull,410)
+  return cubic(first,extend(a.at(-2),first,lead),extend(b.at(-2),last,lead),last)
+}
+
+// Split a cloverleaf at the back of the turn so the two halves meet
+// tangentially even at an oblique crossing.
+function loop(a,b,radius){
+  const first=a.at(-1),last=b.at(-1),len=distance(first,last)
+  const mid=lerp(first,last,.5)
+  const x=first.x-last.x,z=first.z-last.z
+  mid.x-=z*radius
+  mid.z+=x*radius
+  const arm=len*(.16+.42*radius)
+  const c=extend(a.at(-2),first,arm),d=extend(b.at(-2),last,arm)
+  const u={x:mid.x+x*.55,z:mid.z+z*.55},v={x:mid.x-x*.55,z:mid.z-z*.55}
+  return [...cubic(first,c,u,mid),...cubic(mid,v,d,last).slice(1)]
+}
+
+// Ease into and out of a steady gradient. This keeps the apex broad
+// enough to carry all six lanes of a lower deck beneath a flyover.
+function climb(d,run){
+  const t=clamp(d/run),bend=.18
+  if(t<bend)return t*t/(2*bend*(1-bend))
+  if(t>1-bend)return 1-(1-t)**2/(2*bend*(1-bend))
+  return (t-bend*.5)/(1-bend)
+}
+
+function transfer(main,level,[number,one,enter,two,leave,top=0,pull=.42,run=108,spread=24]){
+  const from=port(main,one,enter),to=port(main,two,leave)
+  const a=taper(from,1,run,spread),b=taper(to,-1,run,spread)
+  const turn=pull<0
+  const arc=turn?loop(a,b,-pull):sweep(a,b,pull)
+  const form=turn?'loop':top>Math.max(from.p.y,to.p.y)?'flyover':'link'
+  const points=[...a,...arc.slice(1,-1),...b.reverse()]
+  const road=measured({from,to,kind:'ramp',name:to.road.name,number,level,form,width:4.6},points,12)
+  const start=road.line[a.length-1].s,end=road.line[road.line.length-b.length].s
+  const up=a.at(-1).y,down=b[0].y
+  const length=end-start
+  const rise=Math.abs(top-up),fall=Math.abs(top-down)
+  const scale=Math.min(17,length/Math.max(.01,rise+fall))
+  lift(road,s=>{
+    if(s<start)return from.road.sample(from.p.s+from.heading*run*s/start).y
+    if(s>end)return to.road.sample(to.p.s-to.heading*run*(road.length-s)/(road.length-end)).y
+    if(!top)return mix(up,down,ease((s-start)/length))
+    if(s-start<rise*scale)return mix(up,top,climb(s-start,rise*scale))
+    if(end-s<fall*scale)return mix(down,top,climb(end-s,fall*scale))
+    return top
+  })
+  return road
+}
+
+// Measure each slip from the outer lane towards its own street junction.
+// The bend is a fraction of the chord. The flat section at the street
+// end can pass under a viaduct before the grade begins.
+function accessRamp(main,heading,street,at,name,number,level,spec){
+  const [station,flat,bend=0,peak=0,run=92,spread=21]=spec
+  const sign=number?1:-1
+  const port=endAt(main,station,heading),goal=street.sample(at)
+  const arm=taper(port,sign,run,spread),tip=arm.at(-1)
+  const c=lerp(goal,tip,.34)
+  c.x-=(goal.z-tip.z)*bend
+  c.z+=(goal.x-tip.x)*bend
+  const b=extend(arm.at(-2),tip,Math.min(242,distance(tip,goal)*.39))
+  const line=[...arm,...cubic(tip,b,c,goal).slice(1)]
+  const along=(goal.x-c.x)*goal.nz-(goal.z-c.z)*goal.nx
+  const way=at<16?1:at>street.length-16?-1:Math.sign(along)||1
+  const local={road:street,p:goal,heading:way*sign}
+  const from=number?port:local,to=number?local:port
+  const form=peak>tip.y?'flyover':'slip'
+  const road=measured({from,to,kind:'ramp',name,number,level,width:4.6,form},number?line:line.reverse(),12)
+  const join=road.line[number?arm.length-1:road.line.length-arm.length].s
+  const shoulder=number?join:road.length-join
+  const top=peak||tip.y,rise=top-tip.y
+  const scale=Math.min(14,(road.length-shoulder-flat)/(top+rise))
+  lift(road,s=>{
+    const d=number?s:road.length-s
+    if(d<shoulder)return main.sample(station+heading*sign*run*d/shoulder).y
+    if(d-shoulder<rise*scale)return mix(tip.y,top,climb(d-shoulder,rise*scale))
+    return top*climb(road.length-d-flat,top*scale)
+  })
+  return road
 }
 
 export function closestStreet(streets,p){
@@ -231,7 +411,7 @@ export function closestStreet(streets,p){
 }
 
 function localExits(streets,main,ramps){
-  for(const [i,[key,x,z,u,v,name]] of interchanges.entries()){
+  for(const [i,[key,x,z,u,v,name,off,on]] of interchanges.entries()){
     const road=main.get(key)
     const exit=closestStreet(streets,position(u,v))
     const p=exit.p
@@ -248,24 +428,36 @@ function localExits(streets,main,ramps){
     const leave=make(),join=make()
     if(across)join.heading=-sign
     const number=i+1
-    ramps.push(gradeLink(start,leave,name,number,100+ramps.length))
-    ramps.push(gradeLink(join,end,road.name,null,100+ramps.length))
+    const level=100+ramps.length
+    ramps.push(off?accessRamp(road,direction,exit.road,p.s,name,number,level,off)
+      :gradeLink(start,leave,name,number,level))
+    ramps.push(on?accessRamp(road,direction,exit.road,p.s,road.name,null,level+1,on)
+      :gradeLink(join,end,road.name,null,level+1))
+  }
+}
+
+function oppositeExits(streets,ramps){
+  const byName=new Map(streets.map(r=>[r.name,r]))
+  for(const [id,street,at,off,on] of returnAccess){
+    const original=ramps[(id-1)*2]
+    const {road,heading}=original.from
+    const landing=byName.get(street)
+    const level=100+ramps.length
+    const exit=accessRamp(road,-heading,landing,at,original.name,id+'B',level,off)
+    const entry=accessRamp(road,-heading,landing,at,road.name,null,level+1,on)
+    ramps.push(exit,entry)
+    ramps[(id-1)*2+1].entry=original.number
+    entry.entry=exit.number
   }
 }
 
 function bypasses(main,ramps){
-  for(const [one,two,x,z] of transfers){
-    for(const [a,b] of [[main.get(one),main.get(two)],[main.get(two),main.get(one)]]){
-      const p=nearest(a,position(x,z)),q=nearest(b,position(x,z))
-      for(const direction of [1,-1]){
-        const turn=direction*Math.sign(p.nx*q.nz-p.nz*q.nx)
-        const approach=p.s-direction*338,merge=q.s+turn*338
-        if(approach<140||merge<140||approach>a.length-140||merge>b.length-140)continue
-        const from=endAt(a,approach,direction),to=endAt(b,merge,turn)
-        if(distance(from.p,to.p)<240)continue
-        ramps.push(gradeLink(from,to,b.name,interchanges.length+1+ramps.filter(r=>r.from.road.level&&r.to.road.level).length,100+ramps.length))
-      }
-    }
+  for(const spec of transfers){
+    const [number,a,s,b,t]=spec,level=100+ramps.length
+    const road=spec.length===5
+      ?gradeLink(port(main,a,s),port(main,b,t),main.get(b).name,number,level)
+      :transfer(main,level,spec)
+    ramps.push(road)
   }
 }
 
@@ -351,7 +543,12 @@ export function roadNetwork(){
   const ramps=[]
   localExits(streets,main,ramps)
   bypasses(main,ramps)
-  for(const ramp of ramps)clearance(ramp,segments)
+  oppositeExits(streets,ramps)
+  for(const ramp of ramps){
+    if(!ramp.form)clearance(ramp,segments)
+    connect(ramp)
+  }
+  for(const road of highways)for(const side of road.open)side.sort((a,b)=>a[0]-b[0])
   const lines=[...streets,...highways,...ramps]
   for(let i=streets.length;i<lines.length;i++)add(lines[i],i)
   return {lines,streets,highways,ramps,segments,main}

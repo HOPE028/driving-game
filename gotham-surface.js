@@ -30,6 +30,30 @@ export function countySurface(network){
   const railCache=new Array(2048),empty=[]
   let cursor=0
   const barricades=[]
+  // The centreline ribbons stop at their own edges. Fill the remaining
+  // triangles against the same diagonals as the streamed asphalt mesh.
+  const aprons=spatial()
+  function triangle(x,z,a,b,c){
+    const u=b.x-a.x,v=b.z-a.z,w=c.x-a.x,t=c.z-a.z,det=u*t-v*w
+    if(Math.abs(det)<1e-7)return
+    const X=x-a.x,Z=z-a.z
+    const i=(X*t-Z*w)/det,j=(u*Z-v*X)/det
+    if(i<-.001||j<-.001||i+j>1.001)return
+    return a.y+(b.y-a.y)*i+(c.y-a.y)*j
+  }
+  function apronAt(x,z,level){
+    for(const {fork,ramp,a,b} of aprons.at(x,z)){
+      const {main,side}=fork
+      if(level&&level!==main.level&&level!==ramp.level)continue
+      const y=triangle(x,z,a.a,a.b,b.b)??triangle(x,z,a.a,b.b,b.a)
+      if(y===undefined||!level&&y>.5)continue
+      const f=project(a.a,b.a,x,z)
+      const p=main.sample(a.u+(b.u-a.u)*f)
+      return {index:main.level,s:p.s,baseY:y,height:0,grade:p.grade,curvatureY:0,nx:p.nx,nz:p.nz,
+        lateral:side*main.width,halfWidth:main.width,barrier:main.width,surface:'asphalt',grip:1,
+        name:main.name,roadId:main.id,bridge:!landAt(x,z),shallow:false,plungeTime:0,water:false,splash:null,wet:-1}
+    }
+  }
   function locate(x,z,level=0){
     const near=segments.at(x,z)
     let active=0,depth=Infinity
@@ -62,7 +86,11 @@ export function countySurface(network){
       if(score>=error)continue
       error=score;chosen=seg;part=f;normal=(dz*rx-dx*rz)/ds;dist=d
     }
-    if(!chosen)return ground(x,z)
+    if(!chosen||dist>chosen.road.width**2||level&&depth===Infinity){
+      const apron=apronAt(x,z,level)
+      if(apron)return apron
+      if(!chosen)return ground(x,z)
+    }
     const {a,b,dx,dz,ds,road}=chosen
     const lateral=-normal,w=road.width,h=a.y+(b.y-a.y)*part
     if(dist>(w+.25)**2&&!road.level)return ground(x,z)
@@ -77,6 +105,21 @@ export function countySurface(network){
   function wall(a,b,type){
     return {a,b,type,x:(a.x+b.x)/2,z:(a.z+b.z)/2,y:(a.y+b.y)/2,
       yaw:Math.atan2(b.x-a.x,b.z-a.z),spec:{width:type==='divider'?.62:.43,length:distance(a,b)+.06}}
+  }
+  for(const ramp of network.ramps)for(const fork of ramp.forks){
+    const {flare,wedge,tip}=fork
+    for(const strip of [flare,wedge])for(let i=1;i<strip.length;i++){
+      const a=strip[i-1],b=strip[i]
+      aprons.insert({fork,ramp,a,b},a.a,b.a,5)
+    }
+    fork.rails=[]
+    if(tip.a.y<.48&&landAt(tip.a.x,tip.a.z))continue
+    const outer=wall(flare[0].a,flare.at(-1).b,'rail')
+    const nose=wall(tip.a,tip.b,'nose')
+    for(const barrier of [outer,nose]){
+      fork.rails.push(barrier)
+      walls.insert(barrier,barrier.a,barrier.b,6)
+    }
   }
   for(const road of highways){
     for(const [end,flag] of [[0,1],[-1,2]]){
@@ -102,27 +145,42 @@ export function countySurface(network){
     cursor=(cursor+1)%railCache.length
     const rails=seg.rails=[]
     function add(side,type){
-      const u=offset(a,side*road.width),v=offset(b,side*road.width)
-      // Clear the whole merge throat and any street crossing under
-      // the flat part of a ramp. Leave the inner divider continuous.
-      const n=Math.ceil(distance(u,v)/4)
-      for(let i=0;i<=n;i++){
-        const t=i/n,x=u.x+(v.x-u.x)*t,z=u.z+(v.z-u.z)*t,h=u.y+(v.y-u.y)*t
-        for(const other of segments.at(x,z)){
-          const {road:r,a:l,b:m}=other
-          if(r===road)continue
-          const q=project(l,m,x,z)
-          if(Math.abs(l.y+q*(m.y-l.y)-h)>3.4)continue
-          if((x-l.x-q*other.dx)**2+(z-l.z-q*other.dz)**2<(r.width+1.1)**2)return
+      const w=side*road.width
+      const at=s=>offset(s===a.s?a:s===b.s?b:road.sample(s),w)
+      function section(start,end){
+        if(end-start<.03)return
+        const u=at(start),v=at(end)
+        // Only flat junctions can share a carriageway. An unrelated
+        // road passing underneath a viaduct never opens its parapet.
+        if(Math.min(u.y,v.y)<3.65){
+          const n=Math.ceil(distance(u,v)/3)
+          for(let i=0;i<=n;i++){
+            const t=i/n,x=u.x+(v.x-u.x)*t,z=u.z+(v.z-u.z)*t,h=u.y+(v.y-u.y)*t
+            for(const other of segments.at(x,z)){
+              const {road:r,a:l,b:m}=other
+              if(r===road||r.level&&road.level&&
+                (r.from?.road===road||r.to?.road===road||road.from?.road===r||road.to?.road===r))continue
+              const q=project(l,m,x,z)
+              if(Math.abs(l.y+q*(m.y-l.y)-h)>3.4)continue
+              if((x-l.x-q*other.dx)**2+(z-l.z-q*other.dz)**2<(r.width+1.1)**2)return
+            }
+          }
         }
+        rails.push(wall(u,v,type))
       }
-      rails.push(wall(u,v,type))
+      // Clip to the measured opening. Dropping a whole intersecting
+      // segment could leave up to 36 metres of unprotected drop.
+      let start=a.s
+      if(side)for(const [l,r] of road.open[side<0?0:1]){
+        if(r<=start)continue
+        if(l>=b.s)break
+        if(l>start)section(start,l)
+        start=r
+      }
+      section(start,b.s)
     }
     if(road.kind==='highway'&&y>3.8&&station>54&&station<road.length-54)add(0,'divider')
-    for(const side of [-1,1]){
-      if(road.open[side<0?0:1].some(([start,end])=>a.s<end&&b.s>start))continue
-      add(side,water?'bridge':'rail')
-    }
+    for(const side of [-1,1])add(side,water?'bridge':'rail')
     return rails
   }
   function wallContact(car){

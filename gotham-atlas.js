@@ -43,21 +43,41 @@ export function countyRoads(group,layout){
   const {streets,highways,ramps}=layout.network
   // Preserve the road widths in world units up close. At county and
   // thumbnail scales, keep a minimum stroke in screen pixels.
-  function line(d,stroke,width,pixels){
-    element(group,'path',{d,fill:'none',stroke,'stroke-width':width,'stroke-linecap':'round','stroke-linejoin':'round',
+  function line(d,stroke,width,pixels,cap='round'){
+    element(group,'path',{d,fill:'none',stroke,'stroke-width':width,'stroke-linecap':cap,'stroke-linejoin':'round',
       style:'--metres:'+width+'px;--line:'+pixels})
   }
   function layer(lines,stroke,width,pixels,border=false){
     const d=lines.map(r=>path(r.line)).join('')
-    if(border)line(d,'#0a1c30',width+12,pixels+1)
+    if(border)line(d,'#0a1c30',width+12,pixels+1,'butt')
     line(d,stroke,width,pixels)
   }
   layer(streets.filter(r=>r.kind==='street'),'#647e92',13,.5)
   layer(streets.filter(r=>r.kind==='avenue'),'#a6becc',19,.75)
   layer(streets.filter(r=>r.quay),'#bce1e5',22,.95)
   layer(streets.filter(r=>r.kind==='bridge'),'#96e6ff',24,1.2,true)
-  layer(highways,'#ffc76e',34,1.8,true)
-  layer(ramps,'#70e3c6',13,1.05)
+  // Draw successive decks from the bottom up. Keep each continuous
+  // run together so an overpass obscures the road beneath it only at
+  // the crossing. Group paths by elevation instead of by ramp.
+  const tiers=[]
+  for(const r of [...ramps,...highways]){
+    let run,previous
+    for(let i=1;i<r.line.length;i++){
+      const a=r.line[i-1],b=r.line[i],tier=Math.round((a.y+b.y)/10)
+      if(tier!==previous){
+        const bucket=tiers[tier]??=[[],[]]
+        run={line:[a]}
+        bucket[r.kind==='ramp'?0:1].push(run)
+        previous=tier
+      }
+      run.line.push(b)
+    }
+  }
+  for(const tier of tiers)if(tier){
+    const [slips,decks]=tier
+    if(slips.length)layer(slips,'#70e3c6',13,1.05,true)
+    if(decks.length)layer(decks,'#ffc76e',34,1.8,true)
+  }
   for(const {p} of layout.pavement.barricades){
     line('M'+pair(offset(p,-76))+'L'+pair(offset(p,76)),'#ff655e',51,2.5)
   }
@@ -74,6 +94,7 @@ const districts=[
   ['Blackgate Isle',480,789],['Diamond District',394,572],
   ['GOTHAM RIVER',174,434,blue],['GOTHAM HARBOR',375,862,blue]
 ]
+const badgeWidth=name=>name.length>2?2.88:2.22
 const local=[
   ['Gotham Parkway',491,414,gold],['Essen-Gordon Expressway',365,310,gold],
   ['Botanical Gardens',367,259],['Rogers Yacht Basin',471,234,blue],
@@ -92,7 +113,7 @@ export function countyAnnotations(layout,box,width){
   function add(type,name,x,z,size,fill,angle=0,link){
     if(used.has(name))return false
     const dx=Math.abs(Math.cos(angle)),dz=Math.abs(Math.sin(angle))
-    const badge=type==='exit',height=size*(badge?1.68:1.29),length=badge?size*2.22:size*(name.length*.599+.5)
+    const badge=type==='exit',height=size*(badge?1.68:1.29),length=badge?size*badgeWidth(name):size*(name.length*.599+.5)
     const a=unit*(dx*length+dz*height+3)/2,b=unit*(dx*height+dz*length+3)/2
     if(x-a<left||x+a>left+w||z-b<top||z+b>top+h)return false
     if(zoom===1&&x-a<left+w*.04+unit*96&&z-b<top+h*.055+unit*158)return false
@@ -102,13 +123,16 @@ export function countyAnnotations(layout,box,width){
     return true
   }
   if(zoom>=2.5){
-    for(const r of layout.network.ramps){
-      if(!r.number)continue
+    // Give priority to the exit the driver centred the view on.
+    const cx=left+w/2,cz=top+h/2
+    const radius=r=>(r.from.p.x-cx)**2+(r.from.p.z-cz)**2
+    const ramps=layout.network.ramps.filter(r=>r.number).sort((a,b)=>radius(a)-radius(b))
+    for(const r of ramps){
       const p=r.sample(Math.min(90,r.length*.24))
       if(p.x<left||p.x>left+w||p.z<top||p.z>top+h)continue
       const side=r.from.heading
       const dx=p.nx*side,dz=p.nz*side
-      for(const [away,along] of [[19,0],[-19,0],[16,21],[-16,-21],[16,-21],[-16,21],[0,0]]){
+      for(const [away,along] of [[19,0],[-19,0],[16,21],[-16,-21],[16,-21],[-16,21],[0,0],[37,0],[-37,0],[0,37],[0,-37]]){
         const x=p.x+unit*(dx*away+dz*along),z=p.z+unit*(dz*away-dx*along)
         if(add('exit',String(r.number),x,z,11,'#effff7',0,p))break
       }
@@ -171,7 +195,8 @@ export function countyLabels(group,exits,layout,box=layout.chart,width=990){
       const sign=element(g,'g',{class:'countyExit'})
       sign.dataset.exit=name
       element(sign,'title',{},'Route to Exit '+name)
-      element(sign,'rect',{x:-1.11,y:-.84,width:2.22,height:1.68,rx:.31,fill:'#104d46',stroke:'#91f9d6','stroke-width':.1})
+      const width=badgeWidth(name)
+      element(sign,'rect',{x:-width/2,y:-.84,width,height:1.68,rx:.31,fill:'#104d46',stroke:'#91f9d6','stroke-width':.1})
       element(sign,'text',{y:.34,fill,'font-size':1},name)
       continue
     }
@@ -224,28 +249,73 @@ export function countyMini(layout){
     ['#69809a','#49617a',12],['#aec4d7','#586f8b',17],
     ['#9be4ff','#467489',19],['#ffcd76','#906a3e',27],['#81efce','#436e6b',10]
   ]
-  let cell,layers
+  // Cache only local geometry. At a stack, ghost the higher decks and
+  // draw the road under the tyres last, even under a parallel motorway.
+  const layers=()=>palette.map(()=>new Path2D())
+  function layer({road,water}){
+    return road.kind==='highway'?3:road.kind==='ramp'?4:water?2:road.kind==='avenue'?1:0
+  }
+  function add(path,{a,b},arrows){
+    path.moveTo(a.x,a.z)
+    path.lineTo(b.x,b.z)
+    if(!arrows||Math.floor(a.s/95)===Math.floor(b.s/95))return
+    const tip=offset(a,0,6),l=offset(a,-3.6,-4),r=offset(a,3.6,-4)
+    arrows.moveTo(tip.x,tip.z)
+    arrows.lineTo(l.x,l.z)
+    arrows.lineTo(r.x,r.z)
+    arrows.closePath()
+  }
+  function stroke(ctx,route,i){
+    const [line,fill,w]=palette[i]
+    ctx.strokeStyle=line
+    ctx.lineWidth=w+4
+    ctx.stroke(route)
+    ctx.strokeStyle=fill
+    ctx.lineWidth=w
+    ctx.stroke(route)
+  }
+  let cell,level,active,nearby,below,above,arrows,focus
   return (ctx,car)=>{
     const id=Math.floor(car.x/116)+Math.floor(car.z/116)*65536
+    const patch=car.suspension?.road
+    const deck=Math.round((patch?.baseY??car.groundY??0)/5)
     if(id!==cell){
       cell=id
-      layers=palette.map(()=>new Path2D())
-      for(const {a,b,road,water} of segments.around(car.x,car.z,681)){
-        const index=road.kind==='highway'?3:road.kind==='ramp'?4:water?2:road.kind==='avenue'?1:0
-        const route=layers[index]
-        route.moveTo(a.x,a.z)
-        route.lineTo(b.x,b.z)
+      nearby=segments.around(car.x,car.z,681)
+      level=active=undefined
+      focus=null
+    }
+    if(deck!==level){
+      level=deck
+      below=layers()
+      above=layers()
+      arrows=new Path2D()
+      for(const seg of nearby){
+        const index=layer(seg)
+        const over=Math.round((seg.a.y+seg.b.y)/10)>deck
+        add((over?above:below)[index],seg,index===4&&!over?arrows:null)
+      }
+    }
+    if(active!==patch?.roadId){
+      active=patch?.roadId
+      focus=null
+      if(active!=null)for(const seg of nearby)if(seg.road.id===active){
+        focus??={path:new Path2D(),index:layer(seg),arrows:seg.road.kind==='ramp'?new Path2D():null}
+        add(focus.path,seg,focus.arrows)
       }
     }
     ctx.lineJoin=ctx.lineCap='round'
     for(const [p,color] of areas){ctx.fillStyle=color;ctx.fill(p)}
-    for(const [i,[line,fill,w]] of palette.entries()){
-      ctx.strokeStyle=line
-      ctx.lineWidth=w+4
-      ctx.stroke(layers[i])
-      ctx.strokeStyle=fill
-      ctx.lineWidth=w
-      ctx.stroke(layers[i])
+    for(let i=0;i<below.length;i++)stroke(ctx,below[i],i)
+    ctx.save()
+    ctx.globalAlpha=.34
+    for(const i of [3,4])stroke(ctx,above[i],i)
+    ctx.restore()
+    ctx.fillStyle='#cefff0'
+    ctx.fill(arrows)
+    if(focus){
+      stroke(ctx,focus.path,focus.index)
+      if(focus.arrows)ctx.fill(focus.arrows)
     }
   }
 }

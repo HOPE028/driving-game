@@ -20,7 +20,7 @@ const {streets}=await import('../city-scenery.js')
 const {buildExpressways,roadClearance}=await import('../gotham-bay-art.js')
 const {riverDistricts}=await import('../gotham-river-art.js')
 const {bridgeTowers}=await import('../gotham-coast.js')
-const {countySigns,signalSite,vacant}=await import('../gotham-pavement.js')
+const {countySigns,countySignPlan,paving,signalSite,vacant}=await import('../gotham-pavement.js')
 hook.deregister()
 
 // Use the actual meshes and collision world. Only the text printed on
@@ -150,6 +150,61 @@ for(const max of [false,true])test('Gotham turns and slip roads stay clear at '+
   })
 })
 
+test('each gantry points right to this exit and left to the next one in travel order',()=>{
+  const signs=countySignPlan(county)
+  const paired=signs.filter(s=>s.faces.length===2)
+  const {ramps}=county.network
+  const exits=ramps.filter(r=>r.number)
+  assert.equal(paired.length,exits.length)
+  for(const ramp of exits){
+    const {road,heading}=ramp.from
+    const sign=paired.find(s=>s.faces[1].number===ramp.number)
+    assert.ok(sign&&sign.road===road&&sign.yaw===heading,ramp.name)
+    const [left,right]=sign.faces
+    const d=r=>heading*(r.from.p.s-sign.p.s)
+    const upcoming=exits.filter(r=>r.from.road===road&&r.from.heading===heading&&d(r)>0).sort((a,b)=>d(a)-d(b))
+    assert.ok(upcoming[0]===ramp&&d(ramp)>=90,ramp.name)
+    assert.deepEqual(right,{name:ramp.destination,number:ramp.number,metres:Math.round(d(ramp)),type:'exit'})
+    const next=upcoming[1]
+    if(next)assert.deepEqual(left,{name:next.destination,number:next.number,metres:Math.round(d(next)),type:'next'})
+    else assert.equal(left.type,road.closed&(heading>0?2:1)?'closed':'local')
+  }
+  for(const r of ramps.filter(r=>r.entry)){
+    assert.ok(signs.some(s=>s.road===r&&s.faces[0].type==='entry'&&s.faces[0].name===r.destination))
+  }
+})
+
+test('the actual asphalt triangles cover the flared shoulder and the striped fork on bends',()=>{
+  const {network}=county
+  const skip={quad(){}}
+  const faces=[]
+  const b={metal:skip,walk:skip,lights:skip,poles:[],spill(){},halo(){},solid(){},
+    road:{quad(a,b,c,d){faces.push([a,b,c],[a,c,d])}}}
+  b.frame=streets(b)
+  function covers(x,y,z,[a,b,c]){
+    const u=b[0]-a[0],v=b[2]-a[2],w=c[0]-a[0],t=c[2]-a[2]
+    const det=u*t-v*w
+    if(Math.abs(det)<1e-8)return false
+    const i=((x-a[0])*t-(z-a[2])*w)/det,j=((z-a[2])*u-(x-a[0])*v)/det
+    return i>=-.0001&&j>=-.0001&&i+j<=1.0001&&Math.abs(a[1]+i*(b[1]-a[1])+j*(c[1]-a[1])-y)<.25
+  }
+  for(const ramp of network.ramps)for(const {main,flare,wedge} of ramp.forks){
+    const {x,z}=flare.at(-1).a
+    faces.length=0
+    for(const seg of network.segments.around(x,z,128)){
+      if(seg.road===ramp||seg.road===main)paving(b,county,seg,false)
+    }
+    for(const strip of [flare,wedge])for(let i=1;i<strip.length;i++){
+      const l=strip[i-1],r=strip[i]
+      for(const t of [.05,.5,.95])for(const side of [0,.5,1]){
+        const q=k=>(l.a[k]*(1-t)+r.a[k]*t)*(1-side)+(l.b[k]*(1-t)+r.b[k]*t)*side
+        const x=q('x'),y=q('y'),z=q('z')
+        assert.ok(faces.some(f=>covers(x,y,z,f)),'Gap on ramp '+ramp.level+' at '+main.name)
+      }
+    }
+  }
+})
+
 test('County bridge cables and sign supports clear every ramp without losing a direction board',()=>{
   const b={metal:new Batch('steel'),lights:new Batch('lights')}
   b.frame=streets(b)
@@ -158,7 +213,8 @@ test('County bridge cables and sign supports clear every ramp without losing a d
   const {ramps,streets:roads,highways}=county.network
   const beaches=roads.filter(r=>r.beach).reduce((n,r)=>n+(r.length>64?2:1),0)
   const crossings=highways.flatMap(r=>r.bridges).filter(([a,c])=>c-a>=850)
-  const expected=ramps.length+beaches+county.pavement.barricades.length+crossings.length*2
+  const panels=ramps.reduce((n,r)=>n+(r.number?2:1),0)
+  const expected=panels+beaches+county.pavement.barricades.length+crossings.length*2
   assert.equal(b.boards.pos.length/12,expected)
   checkRampLanes(ramps,4.15,[b.metal,b.lights,b.boards])
 })

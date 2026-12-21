@@ -150,6 +150,9 @@ export function countyJunctions(network){
       ports.sort((a,b)=>a.s-b.s)
       for(let j=1;j<ports.length;j++)section(road,ports[j-1],ports[j],i===0?-1:1)
     })
-    for(const r of ramps)add(r.name,r.from.node,r.to.node,r.line,0,r.number)
+    for(const r of ramps){
+      const name=r.entry?'Entrance '+r.entry+' · '+r.destination:r.destination
+      add(name,r.from.node,r.to.node,r.line,0,r.number)
+    }
   }}
 }

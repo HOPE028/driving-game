@@ -51,14 +51,23 @@ export function waypoints(layout=city){
   // its elevation, even when another road runs under the badge.
   const exits=new Map()
   if(layout.county){
-    const choices=[]
-    for(const r of layout.network.ramps){
-      if(!r.number)continue
-      const name='Exit '+r.number+' · '+r.name
-      exits.set(String(r.number),name)
-      choices.push({name,spawn:r.sample(r.length*.5)})
+    const choices=[],entries=[]
+    const ramps=[...layout.network.ramps]
+    // Keep each B approach beside its original number in both lists.
+    ramps.sort((a,b)=>parseInt(a.number??a.entry,10)-parseInt(b.number??b.entry,10))
+    for(const r of ramps){
+      const spawn=r.sample(r.length*.5)
+      if(r.entry){
+        const name='Entrance '+r.entry+' · '+r.from.road.name+' → '+r.destination
+        entries.push({name,spawn})
+      }else{
+        const name='Exit '+r.number+' · '+r.destination
+        exits.set(String(r.number),name)
+        choices.push({name,spawn})
+      }
     }
     group('Expressway exits',choices)
+    group('Expressway entrances',entries)
   }
   let plan,last,path,arrival,driver,clock,tail,onward,active
   function label(target,value){

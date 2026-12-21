@@ -63,6 +63,22 @@ function laneEnd(road,s,direction,side){
     y:0,nx:direction*nx,nz:direction*nz,grade:0}
 }
 
+// The first few metres of a loop can be nearly straight. Brake for
+// the tightest part before leaving the motorway, not at the apex.
+const rampLimits=new WeakMap()
+function rampLimit(road){
+  if(road.kind!=='ramp')return road.level?29:12
+  if(rampLimits.has(road))return rampLimits.get(road)
+  let bend=0
+  for(let i=1;i<road.line.length;i++){
+    const a=road.line[i-1],b=road.line[i]
+    bend=Math.max(bend,Math.hypot(b.nx-a.nx,b.nz-a.nz)/(b.s-a.s))
+  }
+  const limit=Math.min(29,Math.sqrt(3.8/Math.max(.001,bend)))
+  rampLimits.set(road,limit)
+  return limit
+}
+
 // Trim both lanes and connect their tyre paths with a tangent curve.
 function link(layout,car,at,road,station,direction,side){
   const from=car.road,dir=car.direction
@@ -100,7 +116,7 @@ function link(layout,car,at,road,station,direction,side){
   const turn=a.nz*b.nx-a.nx*b.nz
   const signal=from.kind==='highway'&&road.kind==='ramp'?-1:
     from.kind==='ramp'&&road.kind==='highway'?1:Math.abs(turn)>.13?Math.sign(turn):0
-  const limit=Math.min(Math.sqrt(3.8/Math.max(bend,.001)),road.level?29:12)
+  const limit=Math.min(Math.sqrt(3.8/Math.max(bend,.001)),rampLimit(road))
   return {start,road,end,direction,side,length,points,limit,signal,progress:0,index:1}
 }
 
@@ -116,7 +132,7 @@ function pathPoint(path,progress=path.progress){
 }
 
 function cruising(road,pace){
-  return road.kind==='highway'?23+pace*11:road.kind==='ramp'?15+pace*5:
+  return road.kind==='highway'?23+pace*11:road.kind==='ramp'?Math.min(rampLimit(road),15+pace*5):
     road.kind==='street'?8+pace*3:11+pace*5
 }
 
