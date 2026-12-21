@@ -95,6 +95,91 @@ const prints={
     label('MIDNIGHT',256,122,79,'#ffd9b6',444,'italic bold Georgia')
     line([74,168,438,168],'#f76b44',3)
     label('LIVE  •  DOWNSTAIRS',256,204,29,'#ff8776')
+  },
+  mural({c,fill,random,line,label}){
+    fill('#3c4146')
+    for(let i=0;i<11;i++)for(let j=-1;j<10;j++){
+      const v=58+Math.floor(26*random())
+      c.fillStyle='rgb('+v+','+(v+2)+','+(v+8)+')'
+      c.fillRect(j*56+i%2*28,i*24,55,22)
+    }
+    // Original spray layers, roller shadows, runs and a worn mortar grid.
+    c.lineJoin='round'
+    for(let j=0;j<1100;j++){
+      const x=random()*502,y=127+Math.cos(x/89)*22+random()*180-90
+      c.fillStyle=j%4?'#df403647':'#64f7f3aa'
+      c.fillRect(x,y,random()*5,random()*4)
+    }
+    for(let j=0;j<47;j++){
+      const x=16+random()*470
+      c.fillStyle=j%2?'#ff885ab0':'#90ffeca9'
+      c.fillRect(x,137+random()*35,1+random()*3,24+random()*56)
+    }
+    c.translate(11,19)
+    c.transform(1,-.094,-.11,1,0,0)
+    line([46,197,254,168,147,210,497,170],'#fa5b4e',14)
+    line([48,109,112,60,195,104,296,40,465,86],'#40234b',65)
+    for(const [word,x,y,h,angle] of [['NO',99,114,94,-.15],['KINGS',316,136,121,.048]]){
+      c.save()
+      c.translate(x,y)
+      c.rotate(angle)
+      c.font='italic 950 '+h+'px Arial'
+      c.textBaseline='middle';c.textAlign='center'
+      for(const [color,width] of [['#ee5a4e',25],['#1c1127',16],['#3ce2cd',7]]){
+        c.strokeStyle=color;c.lineWidth=width
+        c.strokeText(word,0,0,h*2.53)
+      }
+      c.fillStyle='#ffedc3'
+      c.fillText(word,0,-3,h*2.53)
+      c.restore()
+    }
+    line([116,58,97,12,130,36,157,5,165,42,207,19,184,62,116,58],'#f7cb67',6)
+    line([112,22,186,68,207,53,151,24],'#ff4343',4)
+    label('G  •  27',413,213,21,'#decbe2',109,'italic bold Georgia')
+    for(let i=0;i<300;i++){
+      c.fillStyle='#14112074'
+      c.fillRect(random()*510,random()*224,random()*8,random()*1.58)
+    }
+  },
+  vault({c,fill,label,line}){
+    fill('#16222c')
+    c.translate(128,128)
+    for(const [r,tint] of [[120,'#86909a'],[116,'#242936'],[104,'#ce9c58'],[102,'#334155'],[77,'#77624b'],[66,'#171f29']]){
+      c.beginPath();c.arc(0,0,r,0,Math.PI*2)
+      c.fillStyle=tint;c.fill()
+    }
+    for(let j=0;j<24;j++){
+      c.rotate(Math.PI/12)
+      line([82,0,98,0],'#ffdd94',5)
+      if(j%4===0)line([16,0,70,0],'#bca684',11)
+    }
+    c.translate(-128,-128)
+    label('G N B',378,96,54,'#ffdf9a',192,'bold Georgia')
+    line([282,146,478,146],'#a58c60',4)
+    label('EST.  1872',380,184,26,'#abceb9',200)
+  },
+  precinct({c,fill,line,label}){
+    fill('#102d4d')
+    const outline=[39,32,86,42,131,14,176,42,221,32,215,123,181,191,131,239,81,191,44,123,39,32]
+    line(outline,'#daba6c',7)
+    for(let i=0;i<9;i++)line([69+i*14,157,69+i*14,112-13*(4-Math.abs(i-4))],'#f1d483',9)
+    line([69,168,194,168],'#f1d483',4)
+    label('G C P D',372,88,54,'#fff8df',232,'bold Georgia')
+    label('CENTRAL',369,148,31,'#aecff3')
+    label('PRECINCT',369,189,31,'#aecff3')
+  },
+  quotes({c,line,label,fill}){
+    fill('#0c1725')
+    for(let i=0;i<4;i++){
+      const y=32+64*i,gain=i===0||i===3
+      const color=gain?'#6effbf':'#ff7267'
+      label(['GNB','ADMS','ARCH','GLP'][i],85,y,42,'#ffc770',135)
+      label(['143.24','57.08','92.50','68.71'][i],245,y,43,'#faf1dc',138)
+      line([358,y+(gain?-14:14),340,y+(gain?13:-13),376,y+(gain?13:-13)],color,1,true)
+      label(['1.34','0.56','3.27','2.05'][i],438,y,41,color,94)
+    }
+    c.fillStyle='#03081240'
+    for(let y=1;y<256;y+=5)c.fillRect(0,y,512,1)
   }
 }
 

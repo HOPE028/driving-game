@@ -148,6 +148,12 @@ export function workshop(b,site,pass,max){
     }
     box(u,y+H-.09,v,r*2.72,.25,r*2.72,tint)
   }
-  return {b,f,at,site,w,h,d,approach,max,near,far,body,lit,box,wall,ground,level,solid,sign,
+  // Each face uses its own threshold. Side windows stay inset even on
+  // the shortest lot and the rear reads correctly from a passing flyover.
+  function flank(dir){
+    const face=dir?{rx:rz*dir,rz:-rx*dir,width:d,depth:w}:{rx:-rx,rz:-rz}
+    return workshop(b,{...site,...face},pass,max)
+  }
+  return {b,f,at,site,w,h,d,approach,max,near,far,body,lit,box,wall,ground,level,solid,sign,flank,
     art,stone,glow,halo,beam,arch,drum,dome,window,doors,stairs,column}
 }
