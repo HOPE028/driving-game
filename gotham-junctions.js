@@ -77,7 +77,7 @@ export function countyJunctions(network){
   }
   for(const n of nodes){
     if(n.arms.length<2)continue
-    const choice=n.arms.find(({road,s})=>road.kind==='avenue'&&s>19&&s<road.length-19)
+    const choice=n.arms.find(({road,s})=>road.width>=8&&s>19&&s<road.length-19)
     if(!choice)continue
     const first=choice.road.sample(choice.s)
     const second=n.arms.find(({road,s})=>{

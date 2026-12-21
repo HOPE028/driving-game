@@ -223,3 +223,22 @@ test('dock decks stay connected to their bank and end in open water',()=>{
     assert.ok(offshore.offshoreX*nx+offshore.offshoreZ*nz>.7,pier.name)
   }
 })
+
+test('shared grid boundaries have one road owner and only crossings run offshore',()=>{
+  for(const road of network.streets){
+    for(let i=1;i<road.line.length;i++){
+      const a=road.line[i-1],b=road.line[i],dx=b.x-a.x,dz=b.z-a.z,ds=b.s-a.s
+      const x=(a.x+b.x)/2,z=(a.z+b.z)/2
+      if(road.kind!=='bridge')assert.ok(landAt(x,z),road.name)
+      for(const other of network.segments.at(x,z)){
+        if(other.road.level||other.road.id>=road.id)continue
+        if(Math.abs(dx*other.dz-dz*other.dx)>.00001)continue
+        const u=other.a.x-a.x,v=other.a.z-a.z
+        if(Math.abs(u*dz-v*dx)>.01*ds)continue
+        const lo=(u*dx+v*dz)/ds,hi=lo+(other.dx*dx+other.dz*dz)/ds
+        const overlap=Math.min(ds,Math.max(lo,hi))-Math.max(0,Math.min(lo,hi))
+        assert.ok(overlap<.01,road.name+' duplicates '+other.road.name)
+      }
+    }
+  }
+})
