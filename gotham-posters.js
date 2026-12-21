@@ -217,6 +217,62 @@ const prints={
       c.fillStyle=j%2?'#978e87':'#726e6c'
       c.fillRect(121+j*14.5,226,14,-25-random()*58)
     }
+  },
+  departures({c,fill,line,label}){
+    fill('#101625')
+    label('DEPARTURES     /     EAST HALL',256,29,29,'#ffcb69',450,'bold monospace')
+    for(const [i,text] of ['22:41  PORT ADAMS    9','22:53  WEST RIVER   12','23:07  TRICORNER     4','23:16  GOODWIN       7','23:33  BRISTOL       3'].entries()){
+      const y=67+38*i
+      line([12,y-19,500,y-19],'#43505c')
+      for(let j=0;j<text.length;j++){
+        c.fillStyle=i%2?'#222c38':'#2e333b'
+        c.fillRect(23+21.25*j,y-16,20,32)
+        label(text[j],33+21.25*j,y,27,j<5?'#fcd996':'#d2ecec',20,'bold monospace')
+      }
+      line([22,y+2,490,y+2],'#05091977',1.5)
+    }
+  },
+  metro({c,fill,label,line}){
+    fill('#101620')
+    c.fillStyle='#fdbd36';c.fillRect(8,8,496,11)
+    label('54 St',168,102,137,'#fcfaff',283)
+    label('Downtown  &  Dixon Docks',254,205,37,'#d1d8d9')
+    for(const [x,color,code] of [[355,'#117e63','5'],[445,'#e94344','R']]){
+      c.fillStyle=color;c.beginPath();c.arc(x,99,41,0,2*Math.PI);c.fill()
+      label(code,x,102,59,'white')
+    }
+  },
+  medical({c,fill,label,line}){
+    fill('#043956')
+    c.fillStyle='#096e94';c.fillRect(0,0,154,256)
+    for(let i=0;i<3;i++){
+      const a=i*Math.PI/3,x=Math.sin(a)*60,y=Math.cos(a)*60
+      line([78-x,128-y,78+x,128+y],'#d7f9ff',25)
+    }
+    line([78,89,78,169],'#135672',5)
+    label('EMERGENCY',332,90,57,'#ffede2',319)
+    label('Ambulance  only',332,153,36,'#b5e3ea',304)
+    line([191,211,460,211,439,191,460,211,439,231],'#f5f4da',7)
+  },
+  concourse({c,line,random}){
+    const g=c.createRadialGradient(253,82,12,257,135,286)
+    for(const [at,col] of [[0,'#ffe8a4'],[.19,'#ffb85b'],[.51,'#9a6343'],[.87,'#504441'],[1,'#141f32']])g.addColorStop(at,col)
+    c.fillStyle=g;c.fillRect(0,0,512,256)
+    for(let i=0;i<7;i++){
+      const x=39+72*i,y=104+24*Math.cos(i*3.1)
+      line([x,0,x,y],'#3b2525',3)
+      const light=c.createRadialGradient(x,y,3,x,y,61)
+      light.addColorStop(0,'#fffde3');light.addColorStop(.25,'#fff1b299');light.addColorStop(1,'#ffd88600')
+      c.fillStyle=light;c.fillRect(x-61,y-61,122,122)
+      c.fillStyle='#fffee0';c.beginPath();c.arc(x,y,9,0,2*Math.PI);c.fill()
+      line([x-13,y-3,x-3,y-15,x+3,y-15,x+13,y-3],'#563a2b',1,true)
+    }
+    line([0,186,512,186],'#281920',5)
+    for(let x=0;x<512;x+=11)line([x,186,x,234],'#37212a',3)
+    for(let i=0;i<88;i++){
+      c.fillStyle='rgba(14,13,32,'+(.22+.65*random())+')'
+      c.fillRect(i*6,256,10,-25-random()*22)
+    }
   }
 }
 

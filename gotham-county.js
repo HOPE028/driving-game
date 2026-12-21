@@ -50,6 +50,8 @@ export const countyStarts=[
     'Approach the copper spires from Grand Circus, then follow the lights on Gotham Plaza.'),
   approachStart('county-neon','Theatre District','square',
     'Follow the light boards through Times Square and turn onto Theatre Row for the Orpheum.'),
+  approachStart('county-central','Central Station','central',
+    'Take Central Avenue to the clock over the railway concourse. Follow the blue lights to Gotham General.'),
   approachStart('county-bank','Financial District','bank',
     'Find the painted shutters at Gotham National Bank. Follow Old Slip to the exchange.'),
   approachStart('county-civic','Civic Centre','hall',
@@ -117,6 +119,7 @@ export const countyPlaces=[
 
 const tour=(name,...ids)=>({name,stops:ids.map(id=>[...countyStarts,...countyPlaces].find(p=>p.id===id))})
 const drives=[
+  tour('Last train','54th Street Elevated Station','Gotham Central Station','Gotham General Hospital'),
   tour('Closing bell','Gotham Stock Exchange','Gotham National Bank','GCPD Headquarters','Gotham Courthouse'),
   tour('Night shift','Tribune Press Works','Iceberg Lounge','Bowery Market','Chinatown Gate'),
   tour('Civic lights','Gotham Public Library','Gotham Courthouse','Gotham City Hall','Gotham Plaza'),

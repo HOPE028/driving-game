@@ -3,6 +3,7 @@ import {theatre} from './gotham-theatre.js'
 import {municipal} from './gotham-civic.js'
 import {financial} from './gotham-financial.js'
 import {towers} from './gotham-towers.js'
+import {transit} from './gotham-transit.js'
 import {bowery} from './gotham-bowery.js'
 import {Batch} from './scenery.js'
 import {landmarks,courtRadius} from './gotham-geography.js'
@@ -229,7 +230,7 @@ function terminal(b,f,site){
   }
 }
 
-const venues={...towers,...financial,...municipal,...theatre,...bowery}
+const venues={...transit,...towers,...financial,...municipal,...theatre,...bowery}
 
 export function landmark(b,site){
   const build=venues[site.kind]

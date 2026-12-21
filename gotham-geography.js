@@ -88,6 +88,9 @@ function plot(kind,name,u,v,width,depth,height,angle,approach=0){
 }
 
 export const landmarks=[
+  plot('central','Gotham Central Station',386.9527,402.6111,106,72,54,-0.272146,33),
+  plot('hospital','Gotham General Hospital',432.9723,395.3447,82,61,67,2.50198,32),
+  plot('elevated','54th Street Elevated Station',290.2315,580.9611,74,26,19,0.657075,13),
   plot('wayne','Wayne Tower',397.8276,584.4272,77,66,337,1.126377,27),
   plot('market','Bowery Market',242.1306,585.7892,56,37,24,0.066568,17),
   plot('gate','Chinatown Gate',260.3243,640.916,28,16,20,-0.129703,16),
@@ -182,7 +185,7 @@ export function reserved(x,z,r){
     if(within(site,x,z,r+4))return true
     if(!site.approach)continue
     const dx=x-site.x,dz=z-site.z,d=dz*site.rx-dx*site.rz-site.depth/2
-    if(d>=-r&&d<=site.approach+r+1&&Math.abs(dx*site.rx+dz*site.rz)<r+13)return true
+    if(d>=-r&&d<=site.approach+r+1.5&&Math.abs(dx*site.rx+dz*site.rz)<r+courtRadius(site,Math.max(0,d-r))+1)return true
   }
   return false
 }

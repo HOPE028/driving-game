@@ -441,6 +441,7 @@ test('both corner returns and the full width of each landmark walk stop before t
       const half=Math.ceil(w)
       for(let j=-half;j<=half;j++){
         const u=w*j/half,a=x+rx*u-rz*(v+depth/2),c=z+rz*u+rx*(v+depth/2)
+        assert.ok(reserved(a,c,.05),site.name+' unreserved approach at '+[u,v])
         const surface=county.locate(a,c,0)
         assert.ok(!surface.water&&(surface.surface!=='asphalt'||surface.baseY>1),
           site.name+' over '+surface.name+' at '+[u,v])

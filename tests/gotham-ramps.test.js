@@ -280,3 +280,22 @@ test('landmark detail is local, keeps the same collision body and uses finite co
   }
   assert.ok(bodies.flat().every(Number.isFinite))
 })
+
+test('the station passages stay open for full-width cars and end at physical piers',()=>{
+  for(const [kind,v,lane,column] of [['central',-8.1,.95,10],['elevated',9.68,2.1,14]]){
+    const site=landmarks.find(s=>s.kind===kind)
+    const store=new CityProps(county.heightNear)
+    const b={max:true,halo(){},spill(){},caption(){},solid:(...args)=>store.addBox(...args)}
+    for(const key of ['walk','city','metal','props','lights','signs'])b[key]=new Batch(key)
+    b.frame=streets(b)
+    landmark(b,site)
+    // Vehicle forward is -Z. Test the full crossing parallel to the facade.
+    const yaw=Math.atan2(-site.rx,-site.rz)
+    const hit=(u,t)=>store.contact({
+      x:site.x+site.rx*u+site.rz*(t-site.depth/2),z:site.z+site.rz*u-site.rx*(t-site.depth/2),
+      spec:{width:2.3,length:5.2,height:1.8},bottomY:0,yaw
+    })
+    for(const side of [-1,1])for(let x=-site.width/2;x<=site.width/2;x+=.5)assert.ok(!hit(x,v+side*lane),kind)
+    assert.ok(hit(column,kind==='central'?-11:2.5),kind)
+  }
+})
