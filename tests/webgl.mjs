@@ -6,7 +6,8 @@ import {resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {parseArgs} from 'node:util'
 import {CARS} from '../cars.js'
-import {trackInfo,tracks} from '../tracks.js'
+import {trafficChoices} from '../city-starts.js'
+import {tourCourse,trackInfo,tracks} from '../tracks.js'
 import {endurance,fixedScene} from './endurance.mjs'
 import {localRace,renderedDrivers} from './multiplayer-performance.mjs'
 import {shadowTest} from './shadows.mjs'
@@ -23,6 +24,7 @@ const {values}=parseArgs({options:{
   car:{type:'string',default:'0'},cockpit:{type:'boolean'},line:{type:'boolean'},
   rain:{type:'boolean'},night:{type:'boolean'},ai:{type:'boolean'},gpu:{type:'boolean'},'map-detail':{type:'string'},
   opponents:{type:'string'},gaps:{type:'string'},guest:{type:'boolean'},contact:{type:'boolean'},
+  'city-plus':{type:'boolean'},traffic:{type:'string'},
   'render-peers':{type:'boolean'},
   transport:{type:'string'},'min-fps':{type:'string'},
   viewport:{type:'string',default:'1920x1080'},dpr:{type:'string',default:'1'},
@@ -37,7 +39,13 @@ const car=Number(values.car),windows=Number(values.minutes)*2
 const minFps=Number(values['min-fps']??0)
 assert.ok(values['min-fps']===undefined||!values.check&&Number.isFinite(minFps)&&minFps>0,
   'Use a positive --min-fps threshold on a timed drive')
-assert.ok(trackInfo(trackId)||trackId==='drift','Use a layout ID from tracks.js')
+const tour=!!tourCourse(trackId),plus=!!values['city-plus']
+const traffic=values.traffic??'normal'
+assert.ok(trackInfo(trackId)||trackId==='drift'||tour,'Use a layout ID from tracks.js')
+assert.ok(tour||!plus&&!values.traffic,'Use --city-plus and --traffic with --track city or --track gotham')
+assert.ok(!tour||!ai&&!values.check&&!values.opponents,'City Driving is a solo mode')
+assert.ok(!plus||mapDetail==='max','Max Max Max + requires Max maps')
+assert.ok(trafficChoices.some(([key])=>key===traffic),'Use --traffic empty, quiet, normal or rush')
 assert.ok(['max','performance'].includes(mapDetail),
   'Use --map-detail max or --map-detail performance')
 assert.ok(CARS[car] && Number.isInteger(car),'Use a car index from cars.js')
@@ -154,9 +162,10 @@ try{
         return {dpr:devicePixelRatio,limit:gl.getParameter(gl.MAX_TEXTURE_SIZE),maxSamples:gl.getParameter(gl.MAX_SAMPLES)}
       })
       assert.ok(Math.abs(display.dpr-deviceScaleFactor)<.001,'Unexpected device pixel ratio')
-      const resolution=values.auto?undefined:fixedScene(viewport,mapDetail,CARS[car],display)
+      const resolution=values.auto?undefined:fixedScene(viewport,mapDetail,CARS[car],display,tour)
       console.log(resolution?'Fixed '+resolution.width+' × '+resolution.height:'Automatic performance',CARS[car].id,values)
-      return endurance(page,{trackId,mapDetail,night:values.night,car,rain,ai,windows,room:driver,
+      return endurance(page,{trackId,mapDetail,night:trackId==='gotham'||values.night,car,rain,ai,windows,room:driver,
+        city:tour?{traffic,plus}:null,
         offline:!driver&&!values.wheel,wheel:values.wheel,gpu:values.gpu,automatic:values.auto,resolution})
     }
     const results=await Promise.all(drivers.map((driver,i)=>run(page=>drive(page,driver,cars[i]),{},driver)))

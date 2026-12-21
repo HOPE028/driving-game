@@ -360,9 +360,13 @@ node tests/webgl.mjs --track monaco --minutes 8 --car 8 --opponents 0,2 --gaps=1
 node tests/webgl.mjs --track tsukuba --minutes 6 --opponents 6,2 --guest --contact --viewport 1280x720 --dpr 1.5
 node tests/webgl.mjs --track tsukuba --minutes 6 --opponents 6,2 --guest --contact --viewport 1280x720 --dpr 1.5 --map-detail performance
 node tests/webgl.mjs --track drift --minutes 33
+node tests/webgl.mjs --track city --minutes 15 --rain --night --cockpit --city-plus --traffic rush --gpu
+node tests/webgl.mjs --track gotham --minutes 12 --car 9 --rain --cockpit --city-plus --gpu
 ```
 
 `--check` compares [the original scenery and the optimized render](tests/scenery.mjs) pixel for pixel on both detail settings for every course. It also compares [sun reflections](tests/sun-glints.mjs) with a full-screen scan and exercises [both resolution settings](tests/settings.mjs) at a simulated 20 FPS. Two three-car races on the local lobby server check that shaders are ready when the cars separate. One covers STI lens refraction at Tsukuba on Performance. The other covers mirrors and puddles at wet Monza on Max.
+
+City Driving has two solo benchmarks. Hikari follows the outer streets west of Central. Gotham starts on Narrows Bridge at night and returns to the expressway by way of East Tunnel and Seventh Avenue. Add `--city-plus` for Max Max Max + or omit it to test the garage setting. Set `--traffic` to `empty`, `quiet`, `normal` (default) or `rush`. The driver follows the signals and other cars with steering and pedals. Each window reports trip distance, time stopped and the number of traffic cars in the simulation. The test flags a continuous stop of a minute or more. Completed loops use the same 200 m section report as racing. Checks for shader, texture and geometry growth begin after the first loop. Start a second drive with only one option changed for comparison.
 
 Use `--opponents` with one or two comma-separated indices from [cars.js](cars.js) for a [networked race](MULTIPLAYER.md#measuring-frame-rate). The measured driver hosts unless you add `--guest`. Use `--contact` for collisions. AI and Drift use separate modes.
 

@@ -10,6 +10,9 @@ import {CityTour} from '../city-tour.js'
 import {city} from '../city-layout.js'
 import {gotham} from '../gotham-layout.js'
 import {roadSample} from '../gotham-expressway.js'
+import {nextLight} from '../city-hud.js'
+import {districtFor} from '../city-starts.js'
+import {cityDriver} from './city-driver.js'
 import {coastLoop,valleyLoop} from '../city-routes.js'
 
 const clamp=(n,lo,hi)=>Math.max(lo,Math.min(n,hi))
@@ -103,5 +106,33 @@ for(const d of gotham.bay.ramps){
       const p=roadSample(line,s)
       return {x:p.x,z:p.z,yaw:Math.atan2(-p.nz,p.nx),speed:18}
     }},'batmobile',true,gotham)
+  })
+}
+
+// Exercise the live WebGL benchmark's starts with real signals and traffic.
+// The driver must clear the first crossing even if a car turns across it.
+for(const [layout,start] of [[city,'central'],[gotham,'narrows']]){
+  test(layout.id+' benchmark leaves the starting district in wet traffic',()=>{
+    const fleet=['sti','s13','r35','raptor','gt3rs','countach','aventador','laferrari'].map(id=>CARS.find(c=>c.id===id))
+    const {spawn}=districtFor(start)
+    const track={...layout,spawn,tour:new CityTour(fleet,null,{layout,spawn,traffic:'normal'})}
+    const trial=new TimeTrial(new Vehicle(CARS[0]),track)
+    trial.car.wetness=1
+    const route={}
+    const drive=cityDriver(track,nextLight,route)
+    let keys
+    // At 30 seconds the Hikari route is waiting just before a crossing.
+    // Keep driving for another complete light cycle to check it clears.
+    for(let tick=0;tick<60/stepSize;tick++){
+      if(tick%8===0)keys=drive(trial)
+      trial.step(keys)
+      if(layout===city&&tick===30/stepSize){
+        assert.ok(trial.car.speed<.5&&trial.distance>200&&trial.distance<220)
+      }
+    }
+    assert.ok(trial.distance>400)
+    assert.equal(route.lap,1)
+    assert.ok(Math.abs(route.metres-trial.distance)<12)
+    assert.equal(trial.car.damage,0)
   })
 }

@@ -7,15 +7,15 @@ import {chooseWeather} from './weather.mjs'
 
 // Compute expectations per rendering driver, independently of the game's
 // resize code. A rival's pixel budget must never resize the local view.
-export function fixedScene({width:w,height:h},detail,car,{dpr,limit,maxSamples}){
+export function fixedScene({width:w,height:h},detail,car,{dpr,limit,maxSamples},tour=false){
   const max=detail==='max',cap=car.maxRenderPixels
   const pixels=max?(cap??3840*2160):2170000
   const density=max?Math.max(1.5,Math.min(dpr,2.5)):Math.min(dpr,1.8)
   const ratio=Math.min(density,Math.sqrt(pixels/(w*h)),limit/Math.max(w,h))
   const width=Math.round(w*ratio),height=Math.round(h*ratio)
-  // Performance draws straight to the canvas. Only offscreen targets
-  // have an application-requested sample count.
-  const samples=max?Math.min(maxSamples,(cap||width*height>4800000)?2:4):null
+  // City Driving and Performance draw straight to the canvas. Only an
+  // offscreen target has an application-requested sample count.
+  const samples=max&&!tour?Math.min(maxSamples,(cap||width*height>4800000)?2:4):null
   return {width,height,samples}
 }
 
@@ -179,12 +179,12 @@ export function stableGeometry(first,last){
   return last.geometries-first.geometries<=prints+2||last.created-first.created===prints
 }
 
-export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',rain=false,night=false,ai=false,room,windows=12,seconds=30,offline=false,wheel=false,gpu=false,automatic=false,output,resolution}={}){
+export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',rain=false,night=false,ai=false,room,city=null,windows=12,seconds=30,offline=false,wheel=false,gpu=false,automatic=false,output,resolution}={}){
   const drift=trackId==='drift'
   assert.ok(!drift||!ai,'Drift is a solo mode')
   const ready=()=>page.waitForSelector('#drive',{timeout:60000})
   await ready()
-  if(!drift){
+  if(!drift&&!city){
     await page.click('#chooseTrack')
     await page.click('[data-circuit="'+trackId+'"]')
   }else{
@@ -206,8 +206,12 @@ export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',ra
     await page.fill('#aiLaps','99')
   }
   const client=await page.context().newCDPSession(page)
-  await page.evaluate(async({gpu,multiplayer,automatic,night})=>{
+  await page.evaluate(async({gpu,multiplayer,automatic,night,city})=>{
     const {Driving}=await import('./driving.js')
+    const {cityDriver}=city?await import('./tests/city-driver.js'):{}
+    const {nextLight}=city?await import('./city-hud.js'):{}
+    const route={lap:1,metres:0}
+    let trafficCount,ultra,waiting=0,continuousStop=0,longestStop=0
     const {BufferGeometry}=await import('three')
     const {controls,stageDriver}=await import('./tests/lap-driver.js')
     const {forestDriver}=await import('./tests/eifel-drive.mjs')
@@ -335,6 +339,11 @@ export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',ra
       }
       const {sizes,reflections,changes:transitions,internal}=timing.sample(last)
       Object.assign(stats,{sizes,reflections})
+      if(city){
+        Object.assign(stats,{trafficCount,ultra,stoppedSeconds:+waiting.toFixed(2),
+          longestStopSeconds:+longestStop.toFixed(2)})
+        waiting=0
+      }
       if(last)timing=null
       if(automatic){
         const tiers=[0,0,0,0,0]
@@ -374,12 +383,15 @@ export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',ra
       // Use the more frequent steering corrections on Bahrain too. Its
       // tight switchbacks otherwise send the driver into the sand.
       const technical=(track.id==='eifel'||track.id==='bahrain')&&forestDriver(track,car.wetness)
-      const stage=track.surface&&stageDriver(track,car.wetness)
+      const guide=city&&cityDriver(track,nextLight,route)
+      const stage=!guide&&track.surface&&stageDriver(track,car.wetness)
       // Shorter corrections keep repeated jump landings on course.
       const interval=stage?4:12
       let tick=0,keys={steer:1,throttle:1}
       trial.beginStep=function(){
-        if(technical)keys=technical(trial)
+        if(guide){
+          if(tick%8===0)keys=guide(trial)
+        }else if(technical)keys=technical(trial)
         else if(!trial.drift&&tick%interval===0)keys=stage?stage(trial):
           controls(track,car.x,car.z,car.yaw,car.speed,trial.road.s,car.wetness,car.spec)
         tick++
@@ -431,9 +443,16 @@ export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',ra
         timing?.interval(interval)
         frameTimes.push(interval)
         workTimes.push(work)
-        if(!t.drift&&t.approachTicks===null){
+        if(city){
+          if(c.speed<.5){
+            waiting+=interval/1000
+            continuousStop+=interval/1000
+            longestStop=Math.max(longestStop,continuousStop)
+          }else continuousStop=0
+        }
+        if(city||!t.drift&&t.approachTicks===null){
           const sections=laps[lap]??={}
-          const start=200*Math.floor(t.road.s/200)
+          const start=200*Math.floor((city?route.metres:t.road.s)/200)
           const row=sections[start]??={lap,start,frames:0,ms:0,stalls:0,work:0}
           row.frames++
           row.ms+=interval
@@ -442,7 +461,7 @@ export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',ra
         }
         if(interval>worst){
           worst=interval
-          worstAt={s:+((now-first)/1000).toFixed(2),lap,metres:Math.round(t.road.s),
+          worstAt={s:+((now-first)/1000).toFixed(2),lap,metres:Math.round(city?route.metres:t.road.s),
             calls:info.render.calls,workMs:+work.toFixed(2)}
         }
         calls+=info.render.calls
@@ -467,12 +486,17 @@ export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',ra
         if(t.ticks<ticks)replayClips++
         recorded=t.frames.length/3
       }
-      lap=t.lap
-      distance=Math.round(t.raceDistance)
+      lap=city?route.lap:t.lap
+      distance=Math.round(city?t.distance:t.raceDistance)
+      if(city){
+        trafficCount=world.track.tour.traffic.cars.length
+        ultra=world.track.ultra
+        if(!!c.wetness!==!!city.rain)changed++
+      }
       damage=c.damage
       invalid=t.hadInvalidLap||t.invalid
     }
-  },{gpu,multiplayer:!!room,automatic,night})
+  },{gpu,multiplayer:!!room,automatic,night,city:city&&{rain}})
   const samples=[]
   const report=row=>console.log(JSON.stringify(room?.seat===undefined?row:{...row,seat:room.seat}))
   // Also time a low-frequency timer outside Chrome. A large delay here
@@ -487,8 +511,21 @@ export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',ra
       await room.start(page)
       await page.waitForFunction(()=>window.racing)
     }
+    if(city){
+      // City art and traffic load on demand. Count any requests *during*
+      // driving from the point the game hands control to the driver.
+      await page.click('#city')
+      if(trackId==='gotham'){
+        await page.click('#cityChoice [data-city="gotham"]')
+        await page.click('#cityAtlas [data-district="narrows"]')
+      }
+      await page.click('#cityVisuals label:has(input[value="'+city.plus+'"])')
+      await page.click('#cityDensity label:has(input[value="'+city.traffic+'"])')
+      await page.click('#cityStart')
+      await page.waitForSelector('body[data-mode="drive"]',{timeout:60000})
+    }
     page.on('request',request)
-    if(!room)await page.click(drift?'#drift':ai?'#aiStart':'#drive')
+    if(!room&&!city)await page.click(drift?'#drift':ai?'#aiStart':'#drive')
     delay.enable()
     for(let i=0;i<windows;i++){
       await page.waitForTimeout(seconds*1000)
@@ -560,6 +597,13 @@ export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',ra
       assert.ok(samples.at(-1).donuts>samples[0].donuts,'Continued drifting')
       assert.ok(samples.every(r=>r.recorded<=9001),'Replay recording is bounded')
       assert.ok(samples.at(-1).replayClips>=Math.floor((windows*seconds-30)/900),'Rotated the replay')
+    }else if(city){
+      assert.ok(samples.every(r=>r.ultra===city.plus&&
+        (city.traffic==='empty'?r.trafficCount===0:r.trafficCount>0)),'City graphics or traffic mismatch')
+      assert.ok(samples.at(-1).distance>windows*seconds*3,'City driver stopped')
+      // Two 28-second signal cycles can straddle several sample windows.
+      // A parked driver can hide rendering stalls later in the run.
+      assert.ok(samples.at(-1).longestStopSeconds<60,'City driver stopped for a minute')
     }else{
       const lapLimit=trackId==='tsukuba'?120:trackId==='eifel'?540:270
       assert.ok(samples.at(-1).lap>=1+Math.floor(windows*seconds/lapLimit),'Completed timed laps')
@@ -567,11 +611,14 @@ export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',ra
     // The first ghost can add depth and color programs. Long layouts
     // upload tiles on demand. Tire prints can also start late on a trip
     // into the sandy runoff at Bahrain, so check their pool separately.
-    for(const field of ['programs','textures'])
-      assert.ok(samples.at(-1)[field]<=samples[0][field]+2,'Stable '+field)
+    // The cities stream new surfaces until the route has been covered.
+    // A short city run still reports counts, but cannot prove stability.
+    const firstVisit=city?samples.find(row=>row.lap>1):samples[0]
+    if(firstVisit)for(const field of ['programs','textures'])
+      assert.ok(samples.at(-1)[field]<=firstVisit[field]+2,'Stable '+field)
     assert.ok(samples.every(row=>row.prints<=64),'Bounded tire print buffers')
     const warm=['mesa','kelo','eifel','monaco'].includes(trackId)?2:1
-    const loaded=samples.find(row=>row.lap>=warm)
+    const loaded=city?firstVisit:samples.find(row=>row.lap>=warm)
     if(loaded)assert.ok(stableGeometry(loaded,samples.at(-1)),
       'Geometry allocations and GPU count both grew after warmup')
     assert.ok(!trend?.degraded,'Late frame pacing degraded: '+JSON.stringify(trend))

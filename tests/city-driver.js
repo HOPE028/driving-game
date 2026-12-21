@@ -1,0 +1,122 @@
+import {stopLine} from '../city-traffic.js'
+
+// Closed routes for repeatable City Driving runs. Only the steering and
+// pedals feed the game. The real signals, traffic and collisions stay live.
+function districtLoop(spawn){
+  // Left-hand lanes from Central to the north, west and south boulevards.
+  const corners=[[-2,-695],[-618,-695],[-618,626],[-2,626]]
+  const legs=corners.map(([x,z],i)=>{
+    const [fromX,fromZ]=corners[(i+3)%4]
+    return {x,z,dx:Math.sign(x-fromX),dz:Math.sign(z-fromZ),length:Math.hypot(x-fromX,z-fromZ)}
+  })
+  const loop=legs.reduce((s,leg)=>s+leg.length,0)
+  let turn=0,end=spawn.z-legs[0].z
+  return function guide({x,z,speed,yaw}){
+    let current=legs[turn]
+    const distance=()=>(current.x-x)*current.dx+(current.z-z)*current.dz
+    if(distance()<1.85){
+      turn=(turn+1)%4
+      current=legs[turn]
+      end+=current.length
+    }
+    const next=legs[(turn+1)%4],last=legs[(turn+3)%4]
+    const {dx,dz}=current
+    const left=distance(),offset=4.4+.62*speed-left
+    const u=current.x+(offset>0?next.dx:dx)*offset
+    const v=current.z+(offset>0?next.dz:dz)*offset
+    const error=Math.sin(Math.atan2(x-u,z-v)-yaw)
+    let target=Math.min(13.5,Math.sqrt(22+6*Math.max(0,left-12)))
+    if(Math.hypot(x-last.x,z-last.z)<15)target=5.1
+    if(Math.abs(error)>.3)target=Math.min(target,5.5)
+    return {dx,dz,target,steer:4*error,travel:end-left,loop}
+  }
+}
+
+function waterfront(highway){
+  // Start on Narrows Bridge. Follow the right-hand lane through East
+  // Tunnel, take 52nd Street west and turn north onto Seventh Avenue.
+  const {east,a,length}=highway
+  const turn=length+east.x-2
+  const loop=turn+east.z-2-a.z
+  function sample(s){
+    if(s<0)s+=loop
+    if(s>=loop)s-=loop
+    if(s<length){
+      const p=highway.sample(s)
+      return {x:p.x+2*p.nx,z:p.z+2*p.nz,dx:p.nz,dz:-p.nx,
+        speed:Math.min(24,12+(length-s)*.2,15+s*.2)}
+    }
+    if(s<turn)return {x:2+turn-s,z:east.z-2,dx:-1,dz:0,
+      speed:Math.min(12,Math.sqrt(19+5*Math.max(0,turn-s-9)))}
+    return {x:2,z:east.z-2+turn-s,dx:0,dz:-1,speed:s-turn<10?5:12}
+  }
+  const start=1115 // Narrows Bridge spawn station on the expressway.
+  let station=start,passes=0
+  return function guide({x,z,speed,yaw,yawRate}){
+    // Refine the projection of the actual car, including at the corner.
+    for(let i=0;i<4;i++){
+      const p=sample(station)
+      const offset=(x-p.x)*p.dx+(z-p.z)*p.dz
+      if(Math.abs(offset)<.03)break
+      station+=Math.min(7,Math.max(-3,offset))
+      if(Math.abs(turn-station)<2.3)station=turn+3
+      if(station>=loop){station-=loop;passes++}
+    }
+    const p=sample(station)
+    const reach=Math.min(14,4.2+.53*speed)
+    const aim=sample(station+reach),ahead=sample(station+reach*1.7)
+    const error=Math.sin(Math.atan2(x-aim.x,z-aim.z)-yaw)
+    const bend=Math.acos(Math.max(-1,Math.min(1,p.dx*ahead.dx+p.dz*ahead.dz)))
+    let target=Math.min(p.speed,ahead.speed+1,Math.sqrt(5.7*reach*1.7/Math.max(.015,bend)))
+    if(Math.abs(error)>.42)target=Math.min(target,5.2)
+    return {dx:p.dx,dz:p.dz,target,steer:(3.6+.07*speed)*error-.057*yawRate,
+      travel:passes*loop+station-start,loop}
+  }
+}
+
+export function cityDriver(track,nextLight,route={}){
+  const layout=track.tour.options.layout
+  const guide=layout.highway?waterfront(layout.highway):districtLoop(track.spawn)
+  return function drive({car}){
+    const {x,z,speed}=car
+    const {traffic}=track.tour
+    const {dx,dz,steer,target,travel,loop}=guide(car)
+    // Keep the same 200 m sections across passes, even if the car cuts a
+    // corner or waits at a red light. The odometer stays independent.
+    route.lap=Math.max(route.lap||1,1+Math.floor(travel/loop))
+    route.metres=Math.max(0,travel-(route.lap-1)*loop)
+    const light=nextLight(car,traffic.time,layout)
+    let limit=target
+    if(light?.green===false&&light.distance>speed*speed*.078-1)
+      limit=Math.min(limit,Math.sqrt(Math.max(0,light.distance-2)*6))
+    for(const c of traffic.cars){
+      const along=dx*(c.x-x)+dz*(c.z-z)
+      const side=dx*(c.z-z)-dz*(c.x-x)
+      if(along<=0||along>56)continue
+      // Give an oncoming car already turning across us the whole junction.
+      // Stopping nose to nose can leave both drivers waiting on green.
+      if(c.crossing&&c.path?.turn*c.lane?.offset<0&&
+         c.lane.dx*dx+c.lane.dz*dz<-.9&&Math.abs(side)<5){
+        const node=c.lane.end.node
+        const junction=dx*(node.x-x)+dz*(node.z-z)
+        if(junction>2){
+          const room=junction-stopLine-1-car.spec.length/2
+          limit=Math.min(limit,Math.sqrt(Math.max(0,room)*6))
+          continue
+        }
+      }
+      const roll=dx*c.vx+dz*c.vz
+      if(Math.abs(side)>2.48||roll<-3.5){
+        // Oncoming traffic turning across this lane can still have green.
+        const cross=dx*c.vz-dz*c.vx
+        if(along<34&&Math.abs(side)<12&&Math.abs(cross)>1&&
+           Math.abs(side+cross*along/Math.max(2,speed-roll))<3.8)
+          limit=Math.min(limit,Math.sqrt(Math.max(0,along-8)*4))
+        continue
+      }
+      const gap=.5*(car.spec.length+c.spec.length)+2.2
+      limit=Math.min(limit,Math.sqrt(Math.max(0,along-gap)*6+.7*Math.max(0,roll)**2))
+    }
+    return {steer:Math.max(-1,Math.min(1,steer)),throttle:limit-speed>.37,brake:limit-speed<-.25&&speed>.28}
+  }
+}
