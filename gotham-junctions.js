@@ -117,14 +117,21 @@ export function countyJunctions(network){
   return {nodes,signals,guide(add){
     function section(road,start,end,side){
       const a=start.s,b=end.s
-      const at=s=>offset(road.sample(s),side)
-      const line=[at(a)]
-      for(const p of road.line)if(p.s>a+.001&&p.s<b-.001)line.push(offset(p,side))
-      line.push(at(b))
+      if(b-a<.001)return
+      const path=[road.sample(a)]
+      for(const p of road.line)if(p.s>a+.001&&p.s<b-.001)path.push(p)
+      path.push(road.sample(b))
       if(side===0){
-        add(road.name,start.node,end.node,line)
-        add(road.name,end.node,start.node,[...line].reverse())
+        // Navigation follows right-hand traffic in both directions.
+        add(road.name,start.node,end.node,path.map(p=>offset(p,2)))
+        add(road.name,end.node,start.node,path.reverse().map(p=>offset(p,-2)))
       }else{
+        // Keep through traffic in the middle lane. Every ramp port
+        // meets the outer lane at its own elevation and travel heading.
+        const line=path.map(p=>{
+          const t=Math.max(0,1-Math.min(p.s-a,b-p.s)/128)
+          return offset(p,side*(6.4+4.2*t*t*(3-2*t)))
+        })
         for(const [pt,port] of [[line[0],start],[line.at(-1),end]]){
           if(port.node.id!=null||port.node.turn)Object.assign(pt,port.node)
         }
@@ -141,7 +148,7 @@ export function countyJunctions(network){
     }
     for(const road of highways)road.ports.forEach((ports,i)=>{
       ports.sort((a,b)=>a.s-b.s)
-      for(let j=1;j<ports.length;j++)section(road,ports[j-1],ports[j],i===0?-10.6:10.6)
+      for(let j=1;j<ports.length;j++)section(road,ports[j-1],ports[j],i===0?-1:1)
     })
     for(const r of ramps)add(r.name,r.from.node,r.to.node,r.line,0,r.number)
   }}

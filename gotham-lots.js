@@ -78,6 +78,7 @@ export function parcels(network,x,z,size){
       if(seen.has(key))continue
       seen.add(key)
       for(const dir of [-1,1]){
+        if(road.quay&&dir>0)continue
         const lot=address(network,road,(i+.5)*step,dir,i,step,x,z,range)
         if(lot)candidates.push(lot)
       }

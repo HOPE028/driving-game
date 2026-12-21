@@ -1,4 +1,4 @@
-import {trace,position} from './gotham-geography.js'
+import {trace,position,shores,beaches} from './gotham-geography.js'
 
 // Each survey row records the two kerb lines and how many cross streets
 // fit before the next row. This lets adjoining grids fan out, follow a
@@ -49,7 +49,7 @@ export function streetPlans(){
   // The north island. The long western avenues lean toward the gardens,
   // while the eastern grid turns to follow the yacht basin and the inlet.
   grid('Aparo',5,[
-    [305,180,328,190,4],[290,204,315,219,5],[270,237,292,251,3],[263,260,282,271]
+    [306,180,328,190,4],[291,204,315,219,5],[270,237,292,251,3],[263,260,282,271]
   ])
   grid('Bristol',5,[
     [329,195,355,200,4],[309,221,334,236,5],[290,253,310,267,4],[284,282,303,286]
@@ -240,5 +240,79 @@ export function streetPlans(){
   street('Airport Drive',[100,129,82,94,83,82,91,43,95,21])
   street('Airport North',[126,133,150,125,157,102,150,77,132,57,110,20])
   street('Airport East',[154,133,165,101,155,62,147,31,140,20])
+  promenade(plans,'West River Drive','Downtown',[268,387],[246,677],[
+    ['Upland Street',276,388],['Quay Slip',251,405],['Landing Street',228,430],
+    ['Ferry Lane',204,461],['Basin Street',221,465],['Canal Slip',224,491],
+    ['Rail Pier',199,504],['Water Slip',189,521],['Mariner Street',195,537],
+    ['Warehouse Street',206,554],['Dixon Slip',211,564],['Brown Wharf',207,599],
+    ['Anchor Street',205,617],['Drydock Lane',218,641],['Gantry Street',240,657],
+    ['Tricorner Slip',254,664]
+  ])
+  promenade(plans,'Harbor Esplanade','Downtown',[470,692],[538,554],[
+    ['Blackgate Landing',468,675],['Customs Street',479,679],['Adams Slip',508,650],
+    ['East Pier',528,620],['Wharf Lane',540,593],['Port Approach',530,563]
+  ])
+  promenade(plans,'Ocean Avenue','Uptown',[510,226],[306,171],[
+    ['Breakwater Lane',505,222],['East Beach Road',516,209],['North Pier',484,202],
+    ['Pavilion Street',465,192],['Wheel Street',431,194],['Arcade Slip',417,191],
+    ['Beach Walk',382,185],['Cliff Road',351,198],['Ocean Slip',328,189],['Beach Hill',312,181]
+  ])
   return plans
+}
+
+// Follow a surveyed bank with the water to the driver's right. Place
+// each kerb by intersecting adjacent insets, then fillet the corner.
+// Inner bends must stay clear of the water. At a beach, leave a strip
+// of dry sand between the road and the slope down to the shallows.
+function promenade(plans,name,island,first,last,links){
+  const coast=shores.find(area=>area.name===island).points
+  const index=([u,v])=>{
+    const p=position(u,v)
+    const i=coast.findIndex(q=>q.x===p.x&&q.z===p.z)
+    if(i<0)throw Error('Missing bank at '+name)
+    return i
+  }
+  const start=index(first),end=index(last)
+  const corners=[]
+  for(let i=start;;i=(i+coast.length-1)%coast.length){
+    const a=coast[(i+1)%coast.length],b=coast[i],c=coast[(i+coast.length-1)%coast.length]
+    const u=Math.hypot(a.x-b.x,a.z-b.z),v=Math.hypot(c.x-b.x,c.z-b.z)
+    const x=(b.x-a.x)/u,z=(b.z-a.z)/u,dx=(c.x-b.x)/v,dz=(c.z-b.z)/v
+    const sand=beaches.some(q=>q.b===b||q.a.x===b.x&&q.a.z===b.z)
+    const turn=x*dz-z*dx,cosine=x*dx+z*dz
+    const trim=Math.min(137,.41*u,.41*v,44+76*Math.sqrt((1-cosine)/2)/(1+cosine))
+    const scale=((sand?29:16)+Math.max(0,turn)*trim/(2+2*Math.sqrt((1+cosine)/2)))/(1+cosine)
+    corners.push({x:b.x+(z+dz)*scale,z:b.z-(x+dx)*scale,trim})
+    if(i===end)break
+  }
+  const line=[corners[0]]
+  for(let i=1;i<corners.length-1;i++){
+    const a=corners[i-1],b=corners[i],c=corners[i+1]
+    const u=Math.hypot(a.x-b.x,a.z-b.z),v=Math.hypot(c.x-b.x,c.z-b.z)
+    const trim=Math.min(b.trim,u*.46,v*.46)
+    const x=(b.x-a.x)/u,z=(b.z-a.z)/u,dx=(c.x-b.x)/v,dz=(c.z-b.z)/v
+    const angle=Math.atan2(x*dz-z*dx,x*dx+z*dz)
+    if(Math.abs(angle)<.002){line.push(b);continue}
+    const radius=trim/Math.tan(angle/2)
+    const tx=b.x-x*trim,tz=b.z-z*trim
+    const n=Math.max(4,Math.ceil(Math.abs(angle)*14))
+    for(let j=0;j<=n;j++){
+      const t=angle*j/n,along=radius*Math.sin(t),side=radius*(1-Math.cos(t))
+      line.push({x:tx+x*along-z*side,z:tz+z*along+x*side})
+    }
+  }
+  line.push(corners.at(-1))
+  plans.push({kind:'street',name,line,quay:true})
+  // End each cross street at a true shared point, including both ends.
+  for(const [i,[street,u,v]] of links.entries()){
+    const p=position(u,v)
+    let best=Infinity,q=i===0?line[0]:i===links.length-1?line.at(-1):null
+    if(!q)for(let j=1;j<line.length;j++){
+      const a=line[j-1],b=line[j],x=b.x-a.x,z=b.z-a.z
+      const t=Math.max(0,Math.min(1,((p.x-a.x)*x+(p.z-a.z)*z)/(x*x+z*z)))
+      const d=(p.x-a.x-t*x)**2+(p.z-a.z-t*z)**2
+      if(d<best){best=d;q={x:a.x+t*x,z:a.z+t*z}}
+    }
+    plans.push({kind:'street',name:street,line:[p,q]})
+  }
 }

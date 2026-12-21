@@ -29,6 +29,8 @@ function place(id,name,route,u,v,sign,description){
 export const countyStarts=[
   place('trigate','Trigate Bridge','trigate',159,301,1,
     'Cross Gotham River toward Arkham. At the far bank, stay on Trigate for the lights of Uptown or take Exit 9 to the island.'),
+  place('west-bank','West River Drive','West River Drive',239,413,1,
+    'Southbound beside Gotham River. Keep the city on your left and the water on your right, then pass under Brown Bridge for West Beach.'),
   place('mile','Amusement Mile','Amusement Mile',377,187,1,
     'Follow the promenade east past the beach and the marina. The ramps by the gardens lead to Trigate.'),
   place('carmine','Cape Carmine','Beach Road',539,405,1,
@@ -62,6 +64,10 @@ export const countyPlaces=[
   place('marina','Rogers Yacht Basin','Rogers Yacht Basin',458,242,1),
   place('robins','Robbinsville','Carmine Drive',527,393,1),
   place('civic-park','Sheldon Park','Sheldon Drive',537,272,1),
+  place('ocean','Ocean Avenue','Ocean Avenue',414,184,1),
+  place('esplanade','Harbor Esplanade','Harbor Esplanade',545,610,1),
+  place('ferry','Ferry Landing','West River Drive',201,463,1),
+  place('mariner','Mariner Point','West River Drive',184,536,1),
   place('bristol','Bristol','Bristol Pike',430,94,1),
   place('manor','Wayne Manor Road','Wayne Manor Road',510,42,1),
   place('merchant-span','Merchants Bridge','merchant',240,78,1),
@@ -69,12 +75,13 @@ export const countyPlaces=[
   place('port-slip','Gotham Parkway','eastern',482,405,1),
   place('sullivan','Sullivan Island','Sullivan Bridge',405,690,1),
   place('paris','Paris Island','Paris Bridge',366,708,1),
-  ...beaches.map(({name,point,length})=>({name,spawn:point(length/2,-5)}))
+  ...beaches.map(({name,point,length})=>({id:name,name,spawn:point(length/2,-5)}))
 ]
 
 const tour=(name,...ids)=>({name,stops:ids.map(id=>[...countyStarts,...countyPlaces].find(p=>p.id===id))})
 const drives=[
   tour('Three bridges at night','brown','robinson','mile','kane','bristol','merchant-span','goodwin'),
+  tour('West River to the beach','west-bank','ferry','mariner','West Beach'),
   tour('Aparo to the docks','trigate','asylum','aparo-south','dixon-wharf','yards'),
   tour('Harbor and islands','adams','institution','sullivan','paris','yards'),
   tour('Robinson Park to the beach','robinson','circus','essen','robins','carmine')

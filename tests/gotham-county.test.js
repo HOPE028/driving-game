@@ -127,3 +127,43 @@ test('parcel ownership is stable when crossing a streaming boundary in the city 
   }
   assert.deepEqual(parts.sort(),whole)
 })
+
+test('quays keep both sidewalks ashore with water on the right and frequent city connections',()=>{
+  const drives=network.streets.filter(road=>road.quay)
+  assert.equal(drives.length,3)
+  const junctions=county.junctions
+  for(const road of drives){
+    assert.ok(junctions.nodes.some(n=>n.arms.length>1&&n.arms.some(a=>a.road===road)))
+    for(let s=0;s<road.length;s+=3){
+      const p=road.sample(s)
+      for(const d of [-road.width-4.1,road.width+4.1]){
+        const q=offset(p,d)
+        assert.ok(landAt(q.x,q.z),road.name)
+      }
+      const next=road.sample(s+2)
+      assert.ok(Math.abs(p.nx*next.nz-p.nz*next.nx)<.08,road.name)
+      let wet=false
+      for(let d=12;d<130;d+=4){
+        const q=offset(p,d)
+        if(!landAt(q.x,q.z)){wet=true;break}
+      }
+      assert.ok(wet,road.name+' at '+s)
+    }
+    for(let i=1;i<road.cuts.length;i++){
+      assert.ok(road.cuts[i].s-road.cuts[i-1].s<1300,road.name)
+    }
+  }
+})
+
+test('West River guidance keeps the right lane and passes under Brown Bridge to reach the beach',()=>{
+  const trip=county.drives.find(d=>d.name==='West River to the beach')
+  let total=0
+  for(let i=1;i<trip.stops.length;i++){
+    const a=trip.stops[i-1],b=trip.stops[i]
+    const route=planTrip(b.spawn,b.name,county).route(a.spawn)
+    assert.ok(route.legs.every(l=>l.name==='West River Drive'||l.name==='West Beach'))
+    assert.ok(distance(route.points[0],a.spawn)<.8)
+    total+=route.length
+  }
+  assert.ok(total>7000&&total<7300)
+})

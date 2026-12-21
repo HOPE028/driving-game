@@ -46,6 +46,7 @@ export function countyRoads(group,layout){
   }
   layer(streets.filter(r=>r.kind==='street'),'#647e92',13)
   layer(streets.filter(r=>r.kind==='avenue'),'#a6becc',19)
+  layer(streets.filter(r=>r.quay),'#bce1e5',22)
   layer(streets.filter(r=>r.kind==='bridge'),'#96e6ff',24,true)
   layer(highways,'#ffc76e',43,true)
   layer(ramps,'#70e3c6',21)
@@ -65,7 +66,7 @@ export function countyLabels(group,exits,layout){
   }
   for(const {name,length,point} of beaches){
     const {x,z}=point(length/2,176)
-    const label=element(group,'text',{x,z,fill:sand,class:'beachName'},name)
+    const label=element(group,'text',{x,y:z,fill:sand,class:'beachName'},name)
     label.dataset.place=name
   }
   function print(name,x,z,ink,detail=false){
@@ -86,7 +87,8 @@ export function countyLabels(group,exits,layout){
     ['Gotham Parkway',491,414,road,true],['Essen-Gordon Expressway',365,310,road,true],
     ['Botanical Gardens',367,259,land,true],['Rogers Yacht Basin',471,234,blue,true],
     ['Sheldon Park',542,273,land,true],['Robbinsville',532,367,land,true],
-    ['Aparo South',233,493,road,true],['Times Square',359,616,land,true],
+    ['West River Drive',202,424,land,true],['Ocean Avenue',435,180,land,true],
+    ['Harbor Esplanade',549,645,land,true],['Aparo South',233,493,road,true],['Times Square',359,616,land,true],
     ['Grand Circus',400,560,land,true],['Sullivan Island',409,701,land,true],
     ['Paris Island',355,716,land,true],['Wayne Manor Road',526,48,land,true]
   ])print(name,x,z,color,detail)

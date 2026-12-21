@@ -11,6 +11,7 @@ const heading=(a,b)=>Math.atan2(b.z-a.z,b.x-a.x)
 const networks=new WeakMap()
 function graph(layout){
   const edges=[],incoming=new Map(),outgoing=new Map(),ports=new Map()
+  const blocks=layout.county?new Map():null
   function link(map,node,edge){
     if(!map.has(node))map.set(node,[])
     map.get(node).push(edge)
@@ -27,6 +28,13 @@ function graph(layout){
         top=Math.min(top,p.z);bottom=Math.max(bottom,p.z)
       }
       edge.bounds={left,top,right,bottom}
+      // Include a 64 m margin so the nearest legal lane survives a
+      // block boundary even on viaducts, bridges and divided roads.
+      for(let i=Math.floor((left-64)/192);i<=Math.floor((right+64)/192);i++){
+        for(let j=Math.floor((top-64)/192);j<=Math.floor((bottom+64)/192);j++){
+          link(blocks,i+65536*j,edge)
+        }
+      }
     }
     link(incoming,to,edge)
     link(outgoing,from,edge)
@@ -47,7 +55,8 @@ function graph(layout){
   if(layout.bay){
     layout.guideRoads(street)
     layout.bay.guide(add)
-    return {edges,incoming,outgoing,junctions}
+    if(layout.county)for(const node of layout.junctions.nodes)junctions.add(node)
+    return {edges,incoming,outgoing,junctions,blocks}
   }
   for(const road of layout.roads)street(roadName(road),road.a,road.b)
   for(const hub of circles)for(const mouth of hub.mouths)ports.set(mouth,{enter:{},leave:{}})
@@ -180,7 +189,7 @@ function frontier(cost){
 // Saving the best continuation from each edge also handles missed exits.
 export function planTrip(point,name,layout=city){
   if(!networks.has(layout))networks.set(layout,graph(layout))
-  const {edges,incoming,outgoing,junctions}=networks.get(layout)
+  const {edges,incoming,outgoing,junctions,blocks}=networks.get(layout)
   const cost=new Map(),goal=new Map(),pending=layout.county?frontier(cost):new Set()
   const hits=edges.map(e=>project(e,point))
   let nearest=hits[0]
@@ -227,26 +236,31 @@ export function planTrip(point,name,layout=city){
   function route(car){
     const yaw=car.yaw??0
     let best=Infinity,origin
-    for(const e of edges){
-      if(e.bounds){
-        const b=e.bounds,dx=Math.max(b.left-car.x,0,car.x-b.right),dz=Math.max(b.top-car.z,0,car.z-b.bottom)
-        if(dx*dx+dz*dz>best)continue
+    const nearby=blocks?.get(Math.floor(car.x/192)+65536*Math.floor(car.z/192))
+    function search(list){
+      for(const e of list){
+        if(e.bounds){
+          const b=e.bounds,dx=Math.max(b.left-car.x,0,car.x-b.right),dz=Math.max(b.top-car.z,0,car.z-b.bottom)
+          if(dx*dx+dz*dz>best)continue
+        }
+        const hit=project(e,car)
+        if(hit.error>best)continue
+        const align=Math.cos(hit.angle+yaw+Math.PI/2)
+        const finish=goal.get(e)
+        const left=finish&&finish.along>=hit.along?finish.along-hit.along:
+          e.length-hit.along+cost.get(onward.get(e))
+        // Heading wins over lateral offset when the driver is overtaking.
+        // On a shared circular arc prefer the exit leading to the pin.
+        // A street beneath a viaduct can be closer in plan than the lane
+        // in front. Only compare heights in cities with stacked roads.
+        const height=car.groundY??(layout.county?car.y:null)
+        const rise=layout.bay&&height!=null?height-hit.height:0
+        const score=hit.error+5*rise*rise+95*(1-align)+Math.min(12,left*.003)
+        if(score<best){best=score;origin=hit}
       }
-      const hit=project(e,car)
-      if(hit.error>best)continue
-      const align=Math.cos(hit.angle+yaw+Math.PI/2)
-      const finish=goal.get(e)
-      const left=finish&&finish.along>=hit.along?finish.along-hit.along:
-        e.length-hit.along+cost.get(onward.get(e))
-      // Heading wins over lateral offset when the driver is overtaking.
-      // On a shared circular arc prefer the exit leading to the pin.
-      // A street beneath a viaduct can be closer in plan than the lane
-      // in front. Only compare heights in cities with stacked roads.
-      const height=car.groundY??(layout.county?car.y:null)
-      const rise=layout.bay&&height!=null?height-hit.height:0
-      const score=hit.error+5*rise*rise+95*(1-align)+Math.min(12,left*.003)
-      if(score<best){best=score;origin=hit}
     }
+    if(nearby)search(nearby)
+    if(!nearby||best>=64*64)search(edges)
     const points=[{x:origin.x,z:origin.z}],legs=[]
     let length=0,edge=origin.edge,start=origin.along
     while(edge&&legs.length<=edges.length){
@@ -257,7 +271,7 @@ export function planTrip(point,name,layout=city){
       const turn=next?.ramp?'Exit '+next.ramp:next?direction(edge,next):'Arrive'
       const bend=next&&junctions.has(edge.to)&&
         (turn!=='Straight'||distance(edge.points.at(-1),next.points[0])>.001)
-      const trim=bend?Math.min(7.5,stop-start,goal.get(next)?.along??Infinity):0
+      const trim=bend?Math.min(7.5,stop-start,goal.get(next)?.along??(layout.county?next.length/2:Infinity)):0
       for(let i=1;i<edge.points.length;i++){
         if(edge.s[i]>start&&edge.s[i]<=stop-trim)points.push(edge.points[i])
       }

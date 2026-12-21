@@ -40,8 +40,9 @@ export function countySigns(b,layout,max){
     }
   }
   for(const road of layout.network.streets)if(road.beach){
-    sign(road.sample(19),1,road.width,road.name,'BEACH ACCESS   ·   SLOW',false)
-    sign(road.sample(road.length-12),1,road.width,'Deep water ahead','SAND   /   SHALLOWS',false)
+    if(road.length>64)sign(road.sample(19),1,road.width,road.name,'BEACH ACCESS   ·   SLOW',false)
+    sign(road.sample(road.length-Math.min(12,road.length*.15)),1,road.width,
+      road.length>64?'Deep water ahead':road.name,'SAND   /   SHALLOWS',false)
   }
   for(const {road,p,sign:dir} of layout.pavement.barricades){
     sign(road.sample(p.s-dir*90),dir,road.width,'Road closed','TURN AROUND   ·   90 m',false)
