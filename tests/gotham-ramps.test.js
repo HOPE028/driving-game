@@ -332,7 +332,7 @@ test('landmark meshes stay near the surveyed lot, roof and entrance walk',()=>{
 
 test('gatehouses, freight gantries and station canopies have driveable lanes, solid posts and stops',()=>{
   const passages=[
-    ['asylum',-65,-8,9.3,-35],['foundry',-14,11,10.82,2.24],
+    ['prison',-110,46,8,5],['asylum',-65,-8,9.3,-35],['foundry',-14,11,10.82,2.24],
     ['dockWorks',-14,38,25,7],['station',-92,-5,7.4,-9.64]
   ]
   for(const [kind,start,end,post,v] of passages){

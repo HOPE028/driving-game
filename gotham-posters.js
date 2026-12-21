@@ -858,6 +858,55 @@ const prints={
     label('P  A',256,106,103,'#fff4d8',238,'bold Georgia')
     label('C O A S T   L I N E',256,195,33,'#95ead9')
     line([49,229,463,229],'#e8b665',4)
+  },
+  portSeal({c,fill,line}){
+    fill('#1c3040')
+    c.save()
+    c.scale(2,1)
+    c.strokeStyle='#f9de9f'
+    for(const r of [111,103,17]){
+      c.lineWidth=r===17?9:4
+      c.beginPath()
+      c.arc(128,r===17?57:128,r,0,2*Math.PI)
+      c.stroke()
+    }
+    line([128,74,128,208],'#ffc667',11)
+    line([84,95,171,95],'#ffc667',9)
+    c.beginPath()
+    c.arc(128,129,72,.25,Math.PI-.25)
+    c.lineWidth=11
+    c.stroke()
+    for(const k of [-1,1])line([128+k*72,131,128+k*81,167,128+k*49,154],'#f8d789',1,true)
+    c.restore()
+  },
+  customs({fill,label,line}){
+    fill('#1d3e3b')
+    label('BONDED STORE',256,90,56,'#f2e0ad')
+    line([55,146,458,146],'#c7894d',6)
+    label('PORT OF SOMERSET',256,192,31,'#e7deb9')
+  },
+  utility({c,fill,label,line}){
+    fill('#132332')
+    c.strokeStyle='#ffb356'
+    c.lineWidth=5
+    c.beginPath()
+    c.arc(120,128,91,0,Math.PI*2)
+    c.stroke()
+    line([112,49,68,144,124,132,92,206,179,104,115,113,156,49],'#ffcd65',1,true)
+    label('G L & P',351,99,57,'#fff7da',228)
+    label('TURBINE  HALL',352,158,26,'#ffd79b',218)
+    line([248,192,455,192],'#ad7351',5)
+  },
+  restricted({c,label,fill,line}){
+    fill('#171d24')
+    c.fillStyle='#e6bb6b'
+    c.fillRect(13,12,486,88)
+    label('B L A C K G A T E',256,59,49,'#211f1e')
+    label('STOP FOR INSPECTION',256,149,41,'#ffdfbf')
+    for(let i=0;i<15;i++){
+      const x=18+31*i
+      line([x,228,x+21,192],'#e6bb6b',12)
+    }
   }
 }
 
