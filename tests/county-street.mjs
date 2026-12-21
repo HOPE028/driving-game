@@ -186,6 +186,12 @@ try{
       sky.name='Sky'
       scene.add(sky)
       const city=build(root,true,scene,ultra)
+      const {exteriors}=await import('/gotham-addresses.js')
+      if(exteriors.includes(site?.kind)){
+        const model='Gotham · '+site.name
+        for(let i=0;i<120&&!root.getObjectByName(model);i++)await new Promise(requestAnimationFrame)
+        if(!root.getObjectByName(model))throw Error('Missing exterior '+site.name)
+      }
       city.setWet(wet,true)
       city.lighting.set(true,true,[.85,.65,-2])
       const chassis=new T.Group(),view={root:chassis}
@@ -216,9 +222,10 @@ try{
             // A road which passes the gates has no driveway landing. Approach
             // it from the curb, then pass through Blackgate into its yard.
             const hangar=site.kind==='hangar'
-            const stop=site.kind==='prison'?-28:hangar?-39:Math.min(14,length)
+            const station=site.kind==='gasoline'
+            const stop=site.kind==='prison'?-28:station?-13:hangar?-39:Math.min(14,length)
             const d=depth*.5+stop+(length-stop)*(9-range)/75
-            const lateral=hangar?-38.5:2.2
+            const lateral=hangar?-38.5:station?-2.18:2.2
             car.x=x+rx*lateral-rz*d
             car.z=z+rz*lateral+rx*d
             car.yaw=Math.atan2(-rz,rx)

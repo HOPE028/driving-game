@@ -5,6 +5,7 @@ import {streetView,reflections,detachReflections} from './gotham-visibility.js'
 import {landmark,distantLandmark,entrance} from './gotham-landmarks.js'
 import {distanceToWater,landmarks} from './gotham-geography.js'
 import {Batch} from './scenery.js'
+import {exteriors} from './gotham-addresses.js'
 import {scenerySections} from './scenery-culling.js'
 import {createShadowGround} from './shadow-ground.js'
 import {dressStreet} from './gotham-sidewalk.js'
@@ -58,7 +59,7 @@ function contactGround(tiles){
 
 // Street furniture and the moving wheel can leave their original bounds.
 // Split only the fixed streetscape, never loose objects or animated meshes.
-const fixed=new Set(['relief','metal','props','hardware','city','lights'])
+const fixed=new Set(['relief','metal','props','hardware','city','lights','exterior'])
 // Bound each batch once as it arrives. Test a whole group before
 // touching individual materials and keep transparent halo margins.
 function submit(list,mesh,key){
@@ -197,12 +198,26 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
     tiles.set(id,tile)
     return tile
   }
+  function retireModels(tile){
+    for(const close of tile.models??[])close()
+    tile.models=null
+    tile.exteriors=null
+  }
   function decorate(tile){
     for(const seg of tile.roads)paving(b,layout,seg,true)
     for(const site of features.get(tile.id)??[]){
       if(site.plant)treeBed(b,site)
       if(site.pier)wharfDetail(b,site.pier,max)
       if(site.kind)entrance(b,site,max)
+      if(b.exterior&&exteriors.includes(site.kind)){
+        tile.exteriors??=[]
+        tile.models??=[]
+        tile.models.push(b.exterior(site,mesh=>{
+          root.add(mesh)
+          tile.exteriors.culled=false
+          submit(tile.exteriors,mesh,'exterior')
+        }))
+      }
     }
     furnishings(b,layout,tile.poles,signals.get(tile.id)??[],max)
     for(const lot of tile.lots)frontage(b,lot,max)
@@ -239,6 +254,7 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
       if(tile.distance>detail+79&&tile.detailed){
         b.solids.unloadLoose(tile.loose)
         tile.loose=null
+        retireModels(tile)
         release(tile.trim)
         tile.detailed=false
       }
@@ -323,6 +339,7 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
     for(const tile of tiles.values()){
       visible(tile.meshes)
       visible(tile.trim)
+      if(tile.exteriors)visible(tile.exteriors)
       for(const row of tile.shops.values())visible(row.meshes)
     }
     for(const tile of far.values())visible(tile.meshes)
@@ -333,6 +350,9 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
   }
   stream(spawn.x,spawn.z,spawn.yaw,spawn.y)
   return {stream,select,shadowGround:contactGround(tiles),dispose(){
-    for(const tile of tiles.values())releaseCourts(tile)
+    for(const tile of tiles.values()){
+      retireModels(tile)
+      releaseCourts(tile)
+    }
   }}
 }

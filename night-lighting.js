@@ -77,7 +77,8 @@ export function mapLighting(meshes,roots,lamps=null){
     night:{value:false},headlights:{value:false},
     worldToCar:{value:new Matrix4()},lampMount:{value:new Vector3()}
   }
-  const seen=new Set(),lit=new Set()
+  // Streamed material bindings should leave with their city block.
+  const seen=new WeakSet(),lit=new Set()
   if(lamps){
     uniforms.lampPlan={value:lamps.map}
     for(const key of ['road','paint','metal','grass','paddock','props','signs'])

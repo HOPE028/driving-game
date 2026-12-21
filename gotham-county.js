@@ -133,6 +133,7 @@ export const countyPlaces=[
 const tour=(name,...ids)=>({name,stops:ids.map(id=>[...countyStarts,...countyPlaces].find(p=>p.id===id))})
 const drives=[
   tour('River trade','Gotham Light & Power','Somerset Customs Hall','brown','Port Adams Station','institution'),
+  tour('After hours','Fifth Avenue Printworks','Iceberg Lounge','Gotham National Bank','Port Adams Service Station'),
   tour('Freight by night','Port Adams Station','brown','Dixon Docks Crane Hall','dixon-wharf','Tricorner Roundhouse'),
   tour('East End lights','East Market Hall','Sheldon Park Observatory','Rogers Yacht Club','robins','Cape Carmine Lighthouse','carmine'),
   tour('From sail to steam','Rogers Yacht Club','Amusement Mile Arcade','Amusement Wheel','West River Ferry Terminal','dixon-wharf'),

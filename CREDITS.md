@@ -40,6 +40,10 @@ Traffic in Hikari City and Gotham City reuses the existing exterior copies of th
 
 [Building](https://sketchfab.com/3d-models/building-71d0bf5dfd134c53a0d436bff0cb29b2) by [abhayexe](https://sketchfab.com/abhayexe). The supplied model lists [Sketchfab Standard](https://sketchfab.com/licenses). The five-by-three office grid, roof cap and rooftop plant were rebuilt at city scale.
 
+[Abadoned Building · Lowpoly](https://sketchfab.com/3d-models/abadoned-building-lowpoly-3b2e12886d00454e8d93e9a4d9419194) by [Frid.blend](https://sketchfab.com/Fridqeir). The supplied model lists [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The Fifth Avenue Printworks adapts the textured shell and mural with quantised positions, steel sills, wall lights, and a new rooftop rail.
+
+[Old Gas Station](https://sketchfab.com/3d-models/old-gas-station-e1d067211c8a4226b2393de0db8dad36) by [CGMeller](https://sketchfab.com/CGMeller). The supplied model lists [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The Port Adams forecourt reuses the station, pumps and workshop. It replaces the windows, lighting and off-site wiring, reduces texture size and adds parking and collision geometry.
+
 Road names draw on the [Daily Planet Guide to Gotham City](https://www.scribd.com/document/556239002/Daily-Planet-Guide-to-Gotham-City) and [DC’s notes on the film’s street signs](https://www.dc.com/blog/2022/03/04/rounding-up-the-easter-eggs-in-matt-reeves-the-batman). The interchanges and routes are original to Velocity.
 
 ## Batmobile

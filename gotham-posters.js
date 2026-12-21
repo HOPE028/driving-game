@@ -924,6 +924,76 @@ const prints={
       line([x-104,24,x+104,24],'#638eb3',6)
     }
   },
+  // Two vending faces share a cell and a material with the other signs.
+  // Price rails and the catches are legible from the pump lane.
+  vending({c,fill,line,label}){
+    fill('#0e1522')
+    const colors=['#c63934','#f0bc4a','#2b9995','#d85d39','#4e72be','#a9cf36','#8f466c','#b9d2dd']
+    for(let i=0;i<2;i++){
+      const x=256*i
+      label(i?'I C E   C O L D':'SNACKS',x+108,19,17,i?'#8cdbff':'#ffc46b',180)
+      line([x+12,30,x+201,30],'#fff5c4',3)
+      for(let j=0;j<5;j++){
+        const y=66+42*j
+        for(let k=0;k<7;k++){
+          const u=x+15+26*k
+          const ink=colors[(i?j+Math.floor(k/2):k*3+j*5)%8]
+          const g=c.createLinearGradient(u,0,u+22,0)
+          g.addColorStop(0,'#322232')
+          g.addColorStop(.23,ink)
+          g.addColorStop(.55,ink)
+          g.addColorStop(.96,'#292334')
+          c.fillStyle=g
+          c.fillRect(u,y-31,22,30)
+          c.fillStyle='#f6ebd2'
+          c.fillRect(u+2,y-32,17,2)
+          c.fillRect(u+5,y-25,2,12)
+          if(i)line([u+3,y-11,u+11,y-16,u+19,y-12],'#e2f3eb',3)
+          else label('G',u+12,y-17,13,'#fee8d1')
+          c.fillStyle='#a9b1b6'
+          c.fillRect(u+3,y+2,13,4)
+        }
+        line([x+12,y,x+200,y],'#8596ab',2)
+      }
+      c.fillStyle='#394354'
+      c.fillRect(x+203,34,41,202)
+      label('1.50',x+223,74,12,'#b1ffc7')
+      for(let d=0;d<12;d++){
+        c.fillStyle=d===11?'#7fde8f':'#cacfd2'
+        c.fillRect(x+209+d%3*11,88+12*Math.floor(d/3),7,8)
+      }
+      line([x+210,153,x+237,153],'#0a0b12',7)
+      line([x+211,184,x+235,184],'#ffcb72',4)
+    }
+  },
+  fuel({c,fill,label,line}){
+    fill('#252b32')
+    c.fillStyle='#14151a'
+    c.fillRect(5,8,502,237)
+    for(const [i,sale] of ['068.42','042.60'].entries()){
+      const y=26+i*109
+      c.fillStyle='#9dd8d0'
+      c.fillRect(21,y,317,90)
+      c.fillStyle='#d6fff2'
+      c.fillRect(23,y+2,313,4)
+      label(sale,181,y+48,80,'#102628',286,'bold monospace')
+      label(i?'LITRES':'SALE',420,y+36,35,'#e2f4ed',120)
+      line([363,y+65,475,y+65],i?'#ffc451':'#e84b35',6)
+    }
+  },
+  service({c,fill,label,line}){
+    fill('#121f26')
+    c.strokeStyle='#f29554'
+    c.lineWidth=4
+    c.strokeRect(8,7,496,151)
+    c.strokeRect(8,181,496,68)
+    label('P O R T   A D A M S',219,53,48,'#ffd98f',365)
+    label('GASOLINE    •    24 HR',219,114,33,'#ffffff',354)
+    label('24   HOUR   SERVICE',256,216,42,'#ffdc9c',418)
+    for(const y of [18,64]){
+      line([414,y,441,y,477,y+40,441,y+80,414,y+80,449,y+40],'#fd6549',1,true)
+    }
+  },
   gates({c,fill,label,line}){
     fill('#0a213a')
     for(const [i,text] of ['Departures   A · B','Arrivals   /   Taxis','Departures   C · D'].entries()){

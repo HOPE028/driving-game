@@ -26,6 +26,7 @@ import {windowGlass} from './gotham-skyline.js'
 import {posterSheet} from './gotham-posters.js'
 import {marquees} from './gotham-retail.js'
 import {countyStream} from './gotham-stream.js'
+import {streamExterior} from './gotham-addresses.js'
 
 export async function loadCounty(city,spawn,detailed=true){
   const {asphalt,aggregate,concrete,stucco,wood,leaves,cutout}=images
@@ -232,6 +233,7 @@ function countyWorld(root,max,scene,city,spawn,scans,photos,ultra,buildings){
       'diffuseColor*=texture2D(map,street.xz/12.);')
   }
   const lighting=illumination(meshes,lights.map,scans,ultra)
+  if(max)b.exterior=(site,add)=>streamExterior(site,lighting.lighting,lights.map,add)
   const finish=max?nightPaint(scene,meshes,lights.map):null
   const water=harborWater(root,lights.map,clock,max)
   const blocks=countyStream(root,b,city,max,weather,finish,lights,city.junctions.nodes,spawn,[...docks,...trees.sites])

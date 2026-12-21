@@ -480,3 +480,21 @@ test('Cape Carmine keeps one bounded fog beam near the tower and a steady distan
   assert.ok(mesh.geometry.attributes.uv)
   assert.equal(mesh.material.depthWrite,false)
 })
+
+test('Port Adams has two open forecourt lanes on either side of solid pumps and columns',()=>{
+  const site=landmarks.find(s=>s.kind==='gasoline')
+  const store=new CityProps(county.heightNear)
+  const b={max:true,halo(){},spill(){},caption(){},solid:(...args)=>store.addBox(...args)}
+  for(const key of ['walk','road','props','lights'])b[key]=new Batch(key)
+  b.frame=streets(b)
+  landmark(b,site)
+  const hit=(u,v,into=false)=>store.contact({
+    x:site.x+site.rx*u+site.rz*(v-site.depth/2),z:site.z+site.rz*u-site.rx*(v-site.depth/2),
+    spec:{width:2.3,length:5.2,height:1.8},bottomY:0,
+    yaw:into?Math.atan2(-site.rz,site.rx):Math.atan2(-site.rx,-site.rz)
+  })
+  for(const v of [5.9,13.22])for(let u=-16;u<=10;u+=.25)assert.ok(!hit(u,v),'pump lane '+u+' '+v)
+  for(const u of [-13.66,-2.18])for(let v=-6;v<=13.5;v+=.25)assert.ok(!hit(u,v,true),'entrance '+u+' '+v)
+  for(const u of [-9.65,-6.46,-11.25,-4.89])assert.ok(hit(u,8.75,true),'solid '+u)
+  assert.ok(hit(-2.18,16,true))
+})
