@@ -36,6 +36,15 @@ export function workshop(b,site,pass,max){
   function art(id,u,y,v,W,H,light=1){
     f.wall(b.posters,u,y,v,W,H,poster(id),0xffffff,light)
   }
+  // A continuous band of rusticated blocks, including fractional end bays.
+  function stone(u,y,v,W,H,color=0xffffff){
+    const [x0,y0,x1,y1]=poster('ashlar')
+    const nx=Math.ceil(W/10),ny=Math.ceil(H/6)
+    for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){
+      const a=W/nx,t=H/ny
+      f.wall(b.posters,u-W/2+(i+.5)*a,y-H/2+(j+.5)*t,v,a,t,[x0,y0,x1,y1],color)
+    }
+  }
   function halo(u,y,v,r,color,brightness=.78){
     b.halo(at(u,y,v),r,color,brightness)
   }
@@ -133,5 +142,5 @@ export function workshop(b,site,pass,max){
     box(u,y+H-.09,v,r*2.72,.25,r*2.72,tint)
   }
   return {b,f,at,site,w,h,d,approach,max,near,far,body,lit,box,wall,ground,level,solid,sign,
-    art,glow,halo,beam,arch,drum,dome,window,doors,stairs,column}
+    art,stone,glow,halo,beam,arch,drum,dome,window,doors,stairs,column}
 }

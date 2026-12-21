@@ -5,6 +5,7 @@ import {Batch} from '../scenery.js'
 import {CityProps} from '../city-props.js'
 import {gotham} from '../gotham-layout.js'
 import {county} from '../gotham-county.js'
+import {vacant as streetClear} from '../gotham-network.js'
 import {landmarks} from '../gotham-geography.js'
 import {distantLandmark,landmark,entrance,observationWheel} from '../gotham-landmarks.js'
 import {CARS} from '../cars.js'
@@ -258,6 +259,16 @@ test('landmark detail is local, keeps the same collision body and uses finite co
     const start=bodies.length
     landmark(b,site)
     assert.ok(bodies.length>start,site.name)
+    // Include detached plinths, benches and stairs outside the main plot.
+    for(const [x,z,w,d,h,yaw] of bodies.slice(start)){
+      const r=Math.cos(yaw),s=-Math.sin(yaw)
+      const nx=Math.ceil(w/1.5),nz=Math.ceil(d/1.5)
+      for(let i=0;i<=nx;i++)for(let j=0;j<=nz;j++){
+        const u=w*(i/nx-.5),v=d*(j/nz-.5)
+        const clear=streetClear(county.network,x+r*u+s*v,z+s*u-r*v,0,0,h)
+        assert.ok(clear,site.name+' overlaps the road at '+[x+r*u+s*v,z+s*u-r*v])
+      }
+    }
     const count=bodies.length
     entrance(b,site,true)
     assert.equal(bodies.length,count,site.name)

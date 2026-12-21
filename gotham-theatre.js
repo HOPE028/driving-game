@@ -18,6 +18,8 @@ function ribbon(s,u,y,v,r,h,arc,id,row=0){
   }
 }
 
+const seatRow=i=>-5.2-i*3.94
+
 function square(s){
   const {w,d,far,near,body,lit,at,level,box,wall,ground,drum,glow,halo,f,b}=s
   if(!near){
@@ -34,7 +36,7 @@ function square(s){
     s.solid(0,d*.5,w,d,39)
     s.solid(0,-4.14,16.56,8.29,2.82)
     for(const side of both){
-      for(let i=0;i<4;i++)s.solid(side*26,-6-i*4.47,1.44,3.5,.68)
+      for(let i=0;i<4;i++)s.solid(side*26,seatRow(i),1.44,3.5,.68)
       for(let i=0;i<6;i++)s.solid(side*(11.96+i*2.86),-20,.28,.28,1.1)
     }
     // Curved ticker and wraparound screens continue around both corners.
@@ -74,7 +76,7 @@ function square(s){
   for(const side of both){
     for(let i=0;i<4;i++)s.doors(side*(13.89+i*4.25),.07,-1,3.61,slate,ice)
     for(let i=0;i<4;i++){
-      const v=-6-i*4.47
+      const v=seatRow(i)
       box(side*26,.31,v,1.42,.54,3.47,slate)
       box(side*26,.62,v,1.47,.13,3.5,bronze)
       wall(side*26,.36,v-1.74,.79,.041,ice,lit)

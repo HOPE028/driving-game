@@ -1,5 +1,6 @@
 import {workshop} from './gotham-masonry.js'
 import {theatre} from './gotham-theatre.js'
+import {municipal} from './gotham-civic.js'
 import {bowery} from './gotham-bowery.js'
 import {Batch} from './scenery.js'
 import {landmarks} from './gotham-geography.js'
@@ -266,7 +267,7 @@ function monument(b,f){
   }
 }
 
-const venues={...theatre,...bowery}
+const venues={...municipal,...theatre,...bowery}
 
 export function landmark(b,site){
   const build=venues[site.kind]

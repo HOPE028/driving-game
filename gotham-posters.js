@@ -22,6 +22,40 @@ function workshopGlass({c,random},colour){
 }
 
 const prints={
+  ashlar({c,fill,random}){
+    fill('#564a45')
+    for(let i=0;i<8;i++)for(let j=-1;j<5;j++){
+      const x=j*128+i%2*64,y=i*32
+      const v=Math.floor(random()*28+198)
+      c.fillStyle='rgb('+v+','+(v-8)+','+(v-27)+')'
+      c.fillRect(x,y,127,31.34)
+      c.fillStyle='#f1dac2'
+      c.fillRect(x,y,126,1.6)
+      c.fillStyle='#9e8e83'
+      c.fillRect(x,y+29,127,2)
+      for(let k=0;k<80;k++){
+        c.fillStyle='rgba(61,53,45,'+random()*.22+')'
+        c.fillRect(x+random()*123,y+random()*31,1+random()*3,1)
+      }
+    }
+  },
+  seal({c,fill,line,label}){
+    fill('#132336')
+    c.strokeStyle='#c7a35e'
+    c.lineWidth=4
+    c.strokeRect(12,12,488,232)
+    for(let i=0;i<3;i++){
+      c.beginPath()
+      c.arc(256,105,80-i*6,0,2*Math.PI)
+      c.stroke()
+    }
+    for(let i=-2;i<=2;i++){
+      const x=248+i*20
+      line([x,149,x,65+Math.abs(i)*20,x+8,53+Math.abs(i)*20,x+16,65+Math.abs(i)*20,x+16,149],'#eec57d',1,true)
+    }
+    label('G O T H A M   •   M D C X X X V',256,211,24,'#ffe7b4',410,'bold Georgia')
+  },
+  hearth:p=>workshopGlass(p,'#ffb849'),
   furnace:p=>workshopGlass(p,'#ff4625'),
   twilight:p=>workshopGlass(p,'#6c8fb4'),
   iceberg({c,fill,label,line}){

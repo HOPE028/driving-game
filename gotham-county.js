@@ -48,6 +48,8 @@ export const countyStarts=[
     'Look for the neon iceberg on Tribune Street. Follow the service roads through the Bowery.'),
   approachStart('county-neon','Theatre District','square',
     'Follow the light boards through Times Square and turn onto Theatre Row for the Orpheum.'),
+  approachStart('county-civic','Civic Centre','hall',
+    'Cruise along the colonnades of City Hall. Look for the clock tower on the way to the library.'),
   place('west-bank','West River Drive','West River Drive',239,413,1,
     'Southbound beside Gotham River. Keep the city on your left and the water on your right, then pass under Brown Bridge for West Beach.'),
   place('mile','Amusement Mile','Amusement Mile',377,187,1,
@@ -111,6 +113,7 @@ export const countyPlaces=[
 
 const tour=(name,...ids)=>({name,stops:ids.map(id=>[...countyStarts,...countyPlaces].find(p=>p.id===id))})
 const drives=[
+  tour('Civic lights','Gotham Public Library','Gotham Courthouse','Gotham City Hall','Gotham Plaza'),
   tour('Opening night','Iceberg Lounge','square','Diamond Tower','Orpheum Theatre','Gotham Opera House','Gotham Plaza'),
   tour('Three bridges at night','brown','robinson','mile','kane','bristol','merchant-span','goodwin'),
   tour('West River to the beach','west-bank','ferry','mariner','West Beach'),
