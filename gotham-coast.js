@@ -1,5 +1,6 @@
 import * as T from 'three'
-import {shores,parks,lakes,beaches,contains,shallowsEnd,tide,position} from './gotham-geography.js'
+import {Batch} from './scenery.js'
+import {shores,parks,lakes,beaches,piers,contains,landAt,shallowsEnd,tide,position} from './gotham-geography.js'
 import {pylon} from './gotham-pylons.js'
 import {offset} from './gotham-network.js'
 import {vacant} from './gotham-pavement.js'
@@ -134,6 +135,116 @@ export function bridgeTowers(b,layout){
           f.box(0,top+.12,0,.42,.37,.42,white,b.lights)
         }
       }
+    }
+  }
+}
+
+// Distant cranes, markers and dock lights need a silhouette. Bolts,
+// fenders, piles and decking are added only within the detail radius.
+export function waterfront(b,layout,clock,vacant){
+  const sites=[]
+  const seaGlass=b.floats=new Batch('Gotham · navigation buoys',null,{
+    onBeforeCompile(shader){
+      shader.uniforms.surfTime=clock
+      shader.vertexShader='uniform float surfTime;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+        #include <begin_vertex>
+        vec2 p=position.xz;
+        transformed.y+=.12*sin(dot(p,vec2(.248,.186))-surfTime*1.744)
+          +.051*sin(dot(p,vec2(-.7104,.2072))-surfTime*2.694);
+      `)
+    }
+  })
+  seaGlass.mat.userData.vertexMotion=true
+  for(const {nx,nz,point,length} of beaches){
+    const count=Math.ceil(length/32)
+    for(let j=0;j<=count;j++){
+      const p=point(3+(length-6)*j/count,shallowsEnd+.45)
+      const f=b.frame(p.x,p.z,-nz,nx)
+      // Orange and white float cans mark the drop. They are not walls.
+      for(let k=0;k<8;k++){
+        const a=k*Math.PI/4,c=a+Math.PI/4
+        const ring=(t,y,r)=>f.at(Math.cos(t)*r,tide+y,Math.sin(t)*r)
+        for(const [h,v,r,u,ink] of [[-.36,.21,.39,.42,0xff6928],[.21,.39,.42,.29,0xffebcd],[.39,.59,.29,.12,0xfb6222]]){
+          seaGlass.quad(ring(a,h,r),ring(c,h,r),ring(c,v,u),ring(a,v,u),ink,undefined,.73+.29*Math.cos(a))
+        }
+      }
+      f.box(0,tide+.7,0,.19,.27,.19,0xffca60,seaGlass)
+    }
+    const p=point(length*.21,-7.8)
+    if(!landAt(p.x,p.z)||!vacant(layout.network,p.x,p.z,5.8,0,6))continue
+    const f=b.frame(p.x,p.z,-nz,nx)
+    b.solids.addBox(p.x,p.z,4.9,5.4,5.2,Math.atan2(-nx,-nz))
+    for(const x of [-1.84,1.84])for(const z of [-1.52,1.52]){
+      f.box(x,1.09,z,.24,2.3,.24,0x715039,b.props)
+    }
+    f.box(0,2.12,0,5.1,.24,5.45,0xb5a183,b.props)
+    f.box(0,2.91,-.56,4.25,1.39,3.46,0xffefd7,b.props)
+    f.box(0,3.96,-.56,4.15,.99,3.42,0x274357,b.hardware)
+    for(const x of [-2,-.67,.67,2])f.box(x,4,1.16,.088,1.13,.095,0xd4d3c7,b.hardware)
+    f.box(0,4.59,-.56,4.83,.31,4.07,0xc03c36,b.props)
+    f.box(0,2.83,1.19,4.2,.24,.085,0xca3834,b.props)
+    for(const u of [-2.45,2.45])f.box(u,2.79,0,.082,.89,5.32,0x85909e,b.hardware)
+    for(let i=0;i<9;i++)f.box(-1.24,.13+i*.24,5.21-i*.3,1.35,.14,.34,0x866846,b.props)
+    f.box(0,4.4,1.44,2.35,.08,.08,0xffe1af,b.lights)
+    const lamp=f.at(0,4.4,1.44)
+    b.halo(lamp,4.6,0xffe6b2,.85)
+    sites.push({x:p.x,z:p.z,lamp})
+  }
+  for(const [i,pier] of piers.entries()){
+    const {x,z,nx,nz,length:d,width:w}=pier
+    const f=b.frame(x,z,-nz,nx),mid=(d-1)/2
+    f.box(0,-.53,mid,w,1.03,d+1,0x6a5c53,b.props)
+    const lamp=f.at(w/2-.74,4.78,d-2)
+    f.box(w/2-.74,2.36,d-2,.15,4.72,.15,0x696f78,b.metal)
+    f.box(w/2-.74,4.78,d-2,.44,.23,.42,0xffce8d,b.lights)
+    b.halo(lamp,4.9,0xffc88a,1.05)
+    const beacon=i%2?0xff5533:0x45ffbf
+    for(const side of [-1,1]){
+      f.strip(b.paint,side*(w/2-.32),mid,.17,d+1,.004,0xffc257)
+      f.box(side*(w/2-.43),.36,d-.64,.39,.76,.38,0x303841,b.metal)
+      f.box(side*(w/2-.43),.8,d-.64,.41,.14,.4,beacon,b.lights)
+    }
+    // Leave the centre of every quay open to cars. The jib points
+    // along the outside edge and never crosses the approach road.
+    if(w>=23&&d>96&&i%3===1)harborCrane(b,f,w,d)
+    sites.push({x:x+nx*mid,z:z+nz*mid,lamp,pier})
+  }
+  return sites
+}
+
+function harborCrane(b,f,w,d){
+  const u=-w/2+2.56,v=d*.73
+  const ink=0xb2522c
+  for(const a of [-1.46,1.46])for(const c of [-1.92,1.92]){
+    f.box(u+a,7.3,v+c,.42,14.6,.42,ink,b.metal)
+  }
+  const [x,,z]=f.at(u,0,v),q=f.at(u,0,v+1)
+  b.solids.addBox(x,z,3.55,4.4,14.6,Math.atan2(x-q[0],z-q[2]))
+  f.box(u,14.66,v,4.5,1.1,5.29,0x64636a,b.metal)
+  f.box(u,16.23,v,3.67,2.18,3.74,ink,b.metal)
+  f.box(u,16.48,v,3.76,.89,3.83,0x324756,b.metal)
+  for(const h of [17.5,19.15])f.box(u,h,v+8,1.1,.31,33,ink,b.metal)
+  for(let j=0;j<20;j++){
+    const t=v-8.5+j*1.65,h=j%2?17.6:19.15
+    const a=f.at(u+.55,h,t),c=f.at(u+.55,36.75-h,t+1.65)
+    b.metal.quad(a,c,[c[0],c[1]+.21,c[2]],[a[0],a[1]+.21,a[2]],0xd3773b)
+  }
+  f.box(u,11.7,v+21,.059,11.6,.059,0x232939,b.metal)
+  f.box(u,5.78,v+21,.58,.85,.42,0xd79435,b.metal)
+  f.box(u,19.51,v+24,.46,.46,.46,0xff4528,b.lights)
+}
+
+export function wharfDetail(b,{x,z,nx,nz,length:d,width:w},max){
+  const f=b.frame(x,z,-nz,nx)
+  for(let v=1;v<d-1;v+=7.5){
+    f.strip(b.relief,0,v,w,.082,-.008,0x372f31)
+    for(const dir of [-1,1]){
+      const u=w*.5*dir
+      f.box(u,-1.08,v,.48,2.61,.49,0x564739,b.relief)
+      if(!max)continue
+      f.box(u,-.68,v,.61,.76,.75,0x1c2833,b.relief)
+      f.box(u-dir*.73,.18,v,.38,.4,.44,0x373e4b,b.relief)
+      f.box(u-dir*.73,.41,v,.44,.09,.74,0xc2a573,b.relief)
     }
   }
 }

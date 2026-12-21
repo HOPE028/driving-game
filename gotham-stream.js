@@ -1,4 +1,5 @@
 import {Box3,Vector3} from 'three'
+import {wharfDetail} from './gotham-coast.js'
 import {streetView} from './gotham-visibility.js'
 import {distanceToWater} from './gotham-geography.js'
 import {Batch} from './scenery.js'
@@ -58,7 +59,7 @@ function release(meshes){
   meshes.culled=false
 }
 
-export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn){
+export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn,docks=[]){
   const tiles=new Map(),queue=[],far=new Map(),signals=new Map()
   const batches=Object.entries(b).filter(([,v])=>v instanceof Batch)
   const radius=max?945:685,detail=max?257:172
@@ -66,6 +67,12 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
     const k=owner(node)
     if(!signals.has(k))signals.set(k,[])
     signals.get(k).push(node)
+  }
+  const waterfront=new Map()
+  for(const site of docks){
+    const id=owner(site)
+    if(!waterfront.has(id))waterfront.set(id,[])
+    waterfront.get(id).push(site)
   }
   const pools=[]
   b.spill=([x,,z],r,rgb,gain)=>pools.push({x,z,r,rgb,gain})
@@ -128,6 +135,7 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
     for(const lot of tile.lots)skyline(b,lot)
     for(const seg of tile.roads)paving(b,layout,seg,false)
     if(b.road.pos.length)tile.ground=createShadowGround({road:b.road,grass:b.walk})
+    for(const site of waterfront.get(id)??[])b.spill(site.lamp,22,0xffd7a5,.88)
     tile.pools=pools.splice(0)
     pack(tile,false)
     tiles.set(id,tile)
@@ -135,6 +143,7 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
   }
   function decorate(tile){
     for(const seg of tile.roads)paving(b,layout,seg,true)
+    for(const site of waterfront.get(tile.id)??[])if(site.pier)wharfDetail(b,site.pier,max)
     furnishings(b,layout,tile.poles,signals.get(tile.id)??[],max)
     for(const lot of tile.lots)frontage(b,lot,max)
     pack(tile,true)

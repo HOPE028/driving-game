@@ -7,10 +7,11 @@ export function harborWater(root,light,clock,max){
   const resolution=max?176:100
   const grid=new T.PlaneGeometry(2,2,resolution,resolution)
   const beach=new T.Vector4(),coast=new T.Vector4(),wake=new T.Vector4()
+  const trail=new T.Vector4()
   const rough={value:0}
   const water=new T.ShaderMaterial({
-    uniforms:{clock,lightPlan:{value:light},lightArea:{value:light.userData.lightArea},
-      beach:{value:beach},coast:{value:coast},wake:{value:wake},rough,tide:{value:tide}},
+    uniforms:{clock,beachSlope:{value:-(tide+.04)/sandStart},lightPlan:{value:light},lightArea:{value:light.userData.lightArea},
+      beach:{value:beach},coast:{value:coast},wake:{value:wake},trail:{value:trail},rough,tide:{value:tide}},
     side:T.DoubleSide,
     vertexShader:`
       uniform float clock,tide,rough;
@@ -24,7 +25,7 @@ export function harborWater(root,light,clock,max){
       }
       void main(){
         vec2 a=abs(position.xy);
-        vec2 p=floor(cameraPosition.xz)+position.xy*(73.+2080.*pow(a,vec2(6.)));
+        vec2 p=cameraPosition.xz+position.xy*(73.+2080.*pow(a,vec2(6.)));
         vec2 delta=p-beach.xy;
         float u=dot(delta,beach.zw);
         float d=dot(delta,coast.xy)-coast.w;
@@ -32,21 +33,28 @@ export function harborWater(root,light,clock,max){
         shore=vec2(d,shoal);
         float height=0.;
         vec2 slope=vec2(0.);
-        float strength=mix(1.,.45,shoal)*(1.+rough*.28);
-        float near=1.-smoothstep(90.,510.,length(p-cameraPosition.xz));
-        swell(p,vec2(.8,.6),.31,.22*strength,height,slope);
-        swell(p,vec2(-.96,.28),.74,.088*strength,height,slope);
-        swell(p,vec2(.28,-.96),1.57,.037*near,height,slope);
-        swell(p,vec2(.6,.8),2.65,.019*near,height,slope);
-        height+=shoal*.095*sin(d*.58+clock*2.28+sin(u*.25));
+        float dist=length(p-cameraPosition.xz);
+        float strength=mix(1.,.42,shoal)*(1.+rough*.28);
+        float small=1.-smoothstep(32.,86.,dist);
+        float medium=1.-smoothstep(65.,190.,dist);
+        swell(p,vec2(.8,.6),.31,.22*strength*(.24+.76*medium),height,slope);
+        swell(p,vec2(-.96,.28),.74,.088*strength*medium,height,slope);
+        swell(p,vec2(.28,-.96),1.57,.037*small,height,slope);
+        swell(p,vec2(.6,.8),2.65,.019*small,height,slope);
+        // Incoming sets follow the bank, including beaches on the
+        // opposite side of an island. Steepen the advancing lip.
+        float breaker=d*.58+clock*2.28+sin(u*.25);
+        float energy=shoal*medium*(.078+.023*sin(.36*clock+.016*u));
+        height+=energy*(sin(breaker)+.22*sin(2.*breaker));
+        slope+=coast.xy*(energy*.58*(cos(breaker)+.44*cos(2.*breaker)));
         sea=vec3(p.x,tide+height,p.y);
         normalWave=vec3(-slope.x,1.,-slope.y);
         gl_Position=projectionMatrix*viewMatrix*vec4(sea,1.);
       }`,
     fragmentShader:`
       uniform sampler2D lightPlan;
-      uniform float clock,tide,rough;
-      uniform vec4 lightArea,wake;
+      uniform float clock,tide,rough,beachSlope;
+      uniform vec4 lightArea,wake,trail;
       varying vec3 sea,normalWave;
       varying vec2 shore;
       vec3 reflection(vec2 p){
@@ -58,15 +66,31 @@ export function harborWater(root,light,clock,max){
         float dist=length(view);
         view/=max(.001,dist);
         vec2 p=sea.xz;
-        float near=1.-smoothstep(46.,264.,dist);
-        vec2 ripples=sin(p.xy*vec2(3.7,5.2)+clock*vec2(-3.8,4.2)+sin(p.yx*1.4));
-        ripples+=.42*cos(p.yx*vec2(8.2,9.6)+clock*vec2(6.9,-6.1)+sin(p*3.6));
+        float closeUp=1.-smoothstep(46.,245.,dist);
+        vec2 ripples=vec2(0.);
         vec3 n=normalWave;
-        n.xz+=ripples*(.025+.024*rough)*near;
-        vec2 wakeDir=p-wake.xy;
-        float r=length(wakeDir);
-        float chop=wake.z*(1.-smoothstep(1.,7.,r));
-        n.xz+=wakeDir/max(r,.001)*cos(4.*r-clock*12.)*chop*.23;
+        float chop=0.;
+        if(closeUp>0.){
+          ripples=sin(p*vec2(3.7,5.2)+clock*vec2(-3.8,4.2)+sin(p.yx*1.4));
+          ripples+=.42*cos(p.yx*vec2(8.2,9.6)+clock*vec2(6.9,-6.1)+sin(p*3.6));
+          n.xz+=ripples*(.025+.024*rough)*closeUp;
+          if(wake.z>0.){
+            vec2 wakeDir=p-wake.xy;
+            float r=length(wakeDir);
+            float body=1.-smoothstep(1.,3.5,r);
+            if(wake.w>=0.){
+              float ring=r-1.1-7.1*wake.w;
+              chop=(body+1.-smoothstep(.22,1.51,abs(ring)))*(1.-smoothstep(.2,1.,wake.w));
+            }else{
+              float behind=-dot(wakeDir,trail.xy);
+              float across=abs(dot(wakeDir,vec2(-trail.y,trail.x)));
+              float rim=across-trail.z-behind*.26-.11*ripples.y;
+              float fan=smoothstep(-2.,1.2,behind)*(1.-smoothstep(2.,trail.w,behind));
+              chop=wake.z*(body*.56+fan*(1.-smoothstep(.1,1.4,abs(rim))));
+            }
+            n.xz+=wakeDir/max(r,.001)*cos(4.*r-clock*12.)*chop*.23;
+          }
+        }
         n=normalize(n);
         vec3 ray=reflect(-view,n);
         float grazing=1.-clamp(dot(n,view),0.,1.);
@@ -77,17 +101,24 @@ export function harborWater(root,light,clock,max){
         vec3 color=mix(deep+crest*vec3(.009,.034,.038),sky,fresnel);
         vec2 heading=normalize(ray.xz+vec2(.0001));
         vec2 scatter=n.xz*22.+ripples*.51;
-        vec3 lamps=reflection(p+heading*13.+scatter*.33)*.76+
-          reflection(p+heading*39.+scatter)*.56+reflection(p+heading*82.+scatter*1.5)*.38;
-        float streak=clamp(.6+2.*n.y*dot(n.xz,heading)+.21*ripples.x,0.,1.);
-        color+=lamps*(.09+.53*fresnel)*streak;
+        if(dist<380.){
+          vec3 lamps=reflection(p+heading*13.+scatter*.33)*.76+
+            reflection(p+heading*39.+scatter)*.56+reflection(p+heading*82.+scatter*1.5)*.38;
+          float streak=clamp(.6+2.*n.y*dot(n.xz,heading)+.21*ripples.x,0.,1.);
+          color+=lamps*(.09+.53*fresnel)*streak*(1.-smoothstep(255.,380.,dist));
+        }
         vec3 moon=normalize(vec3(-.48,.34,-.89));
         float highlight=max(0.,dot(ray,moon));
         color+=vec3(.52,.73,.95)*(pow(highlight,196.)+.19*pow(highlight,23.));
-        float roll=shore.x+sin(clock*2.1+p.x*.25)*1.3+1.2*ripples.y;
-        float foam=shore.y*(1.-smoothstep(.5,3.9,abs(roll)));
-        float lace=.55+.45*sin(p.x*5.+sin(p.y*8.)+clock);
-        color=mix(color,vec3(.55,.79,.86),clamp((foam+chop*.85)*lace,0.,.88));
+        if(shore.y>0.||chop>0.){
+          // Follow the displaced surface where it meets the actual
+          // slope of the sand, including during the receding phase.
+          float depth=(sea.y-tide)+shore.x*beachSlope;
+          float wash=shore.y*closeUp*(1.-smoothstep(.02,.25,depth+.043*ripples.x));
+          float lace=.56+.35*sin(p.x*5.+sin(p.y*8.)+clock)+.19*ripples.y;
+          color+=vec3(.023,.064,.042)*shore.y*(1.-smoothstep(0.,.47,depth));
+          color=mix(color,vec3(.55,.79,.86),clamp((wash+chop*.85)*lace,0.,.88));
+        }
         color=mix(color,vec3(.051,.073,.112),smoothstep(120.,1240.,dist));
         gl_FragColor=vec4(color,1.);
         #include <tonemapping_fragment>
@@ -107,18 +138,33 @@ export function harborWater(root,light,clock,max){
   const spray=new T.BufferGeometry()
   const location=new T.BufferAttribute(vertices,3).setUsage(T.DynamicDrawUsage)
   spray.setAttribute('position',location)
-  const drops=new T.Points(spray,new T.PointsMaterial({size:.127,color:0xaccfe3,
-    opacity:.64,transparent:true,depthWrite:false,blending:T.AdditiveBlending}))
+  const life=new T.BufferAttribute(ages,1).setUsage(T.DynamicDrawUsage)
+  spray.setAttribute('dropLife',life)
+  const mist=new T.PointsMaterial({size:.188,color:0xbbe3fa,
+    opacity:.78,transparent:true,depthWrite:false,blending:T.AdditiveBlending})
+  mist.onBeforeCompile=shader=>{
+    const varying='varying float droplet;\n'
+    shader.vertexShader=varying+'attribute float dropLife;\n'+shader.vertexShader.replace(
+      '#include <begin_vertex>','#include <begin_vertex>\ndroplet=smoothstep(0.,.19,dropLife);')
+    shader.fragmentShader=varying+shader.fragmentShader.replace('#include <map_particle_fragment>',`
+      vec2 drop=gl_PointCoord*2.-1.;
+      float radius2=dot(drop,drop);
+      diffuseColor.a*=droplet*(1.-smoothstep(.01,1.,radius2));
+    `)
+  }
+  const drops=new T.Points(spray,mist)
   drops.name='Gotham · wheel spray'
   drops.frustumCulled=false
   drops.visible=false
   root.add(drops)
-  let lastTime=0,lastSplash,cursor=0,emitted=0
+  let lastTime=0,lastSplash,cursor=0,emitted=0,expire=0
   function burst(x,z,car,count,impact){
     const c=Math.cos(car.yaw),s=Math.sin(car.yaw)
+    if(!count)return
+    expire=lastTime+.8
     const spread=impact?8:Math.min(6,1+car.speed*.13)
     for(let j=0;j<count;j++){
-      const i=cursor,k=3*i,side=i%2?1:-1,along=i%4<2?1.33:-1.2
+      const i=cursor,k=3*i,side=i%2?1:-1,along=(i%4<2?.5:-.5)*car.spec.wheelbase
       cursor=(cursor+1)%capacity
       const across=side*(car.spec.width*.42+.18*Math.random())
       vertices[k]=x+c*across+s*along
@@ -135,7 +181,7 @@ export function harborWater(root,light,clock,max){
     ocean.visible=shore>0||car.groundY>1
     if(time<lastTime){
       ages.fill(0)
-      emitted=cursor=0
+      emitted=cursor=expire=0
       lastSplash=null
     }
     const dt=Math.min(.09,Math.max(0,time-lastTime))
@@ -164,7 +210,14 @@ export function harborWater(root,light,clock,max){
       burst(car.x,car.z,car,count,false)
       emitted-=count
     }
-    wake.set(car.x,car.z,splash?1:shallow?Math.min(1,car.speed*.16):0,0)
+    const speed=Math.max(.01,car.speed)
+    trail.set(car.vx/speed,car.vz/speed,car.spec.width*.45,Math.min(16,5+speed*.5))
+    wake.set(splash?.x??car.x,splash?.z??car.z,splash?1:shallow?Math.min(1,car.speed*.16):0,road?.wet??-1)
+    if(time>=expire){
+      if(drops.visible)ages.fill(0)
+      drops.visible=false
+      return
+    }
     let alive=false
     for(let i=0;i<capacity;i++){
       const k=i*3
@@ -176,6 +229,6 @@ export function harborWater(root,light,clock,max){
       if(vertices[k+1]<tide-.25)ages[i]=0
     }
     drops.visible=alive
-    if(alive)location.needsUpdate=true
+    if(alive)location.needsUpdate=life.needsUpdate=true
   }
 }

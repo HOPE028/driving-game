@@ -142,18 +142,22 @@ export const beaches=[
   const point=(s,d)=>({x:a.x+dx*s+nx*d,z:a.z+dz*s+nz*d,y:-.04+(tide+.04)*d/sandStart})
   return {name,a,b,length,dx,dz,nx,nz,point}
 })
-// Used only when the driver changes neighbourhood. Keep this out of
-// tyre queries and the camera passes.
-export function distanceToWater(x,z){
-  if(!landAt(x,z))return 0
-  let d=Infinity
-  for(const {points} of [...shores,...lakes])for(let i=0;i<points.length;i++){
+// Offshore direction at a quay or lake follows the nearest bank.
+export function nearestBank(x,z){
+  let d=Infinity,u=0,v=0
+  for(const {points} of banks)for(let i=0;i<points.length;i++){
     const a=points[i],b=points[(i+1)%points.length]
     const dx=b.x-a.x,dz=b.z-a.z
     const t=Math.max(0,Math.min(1,((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz)))
-    d=Math.min(d,(x-a.x-t*dx)**2+(z-a.z-t*dz)**2)
+    const aX=x-a.x-t*dx,aZ=z-a.z-t*dz,q=aX*aX+aZ*aZ
+    if(q<d){d=q;u=aX;v=aZ}
   }
-  return Math.sqrt(d)
+  const length=Math.sqrt(d)
+  return {distance:length,nx:length?u/length:1,nz:length?v/length:0}
+}
+
+export function distanceToWater(x,z){
+  return landAt(x,z)?nearestBank(x,z).distance:0
 }
 
 export function beachAt(x,z){
@@ -167,3 +171,40 @@ export function beachAt(x,z){
   }
   return null
 }
+
+// Fingers of the old freight and ferry terminals. Each entry identifies
+// a bank on the survey, the number of piers and the longest berth.
+// The deck, shoreline test and chart use the same four corners.
+export const piers=[]
+for(const [name,u,v,count,length] of [
+  ['Aparo Pier',270,224,4,78],['Aparo Pier',279,214,3,64],
+  ['Rogers Basin',442,220,2,66],['Rogers Basin',459,216,2,56],
+  ['West Quay',205,448,6,80],['West Quay',238,414,4,69],
+  ['Dixon Docks',184,536,4,101],['Dixon Docks',192,554,5,75],
+  ['Dixon Docks',198,607,9,118],['Dixon Docks',217,658,7,132],
+  ['Port Adams',538,554,4,104],['Port Adams',550,583,6,135],
+  ['Port Adams',544,611,6,107],['Port Adams',534,633,5,89],
+  ['Port Adams',516,652,5,93],['Port Adams',489,687,5,54],
+  ['Tricorner Yards',298,758,4,129],['Tricorner Yards',275,767,5,142],
+  ['Tricorner Yards',214,778,5,74],
+  ['Tricorner Yards',212,760,6,68],['Tricorner Yards',220,739,4,76]
+]){
+  const a=position(u,v)
+  const bank=shores.find(area=>area.points.some(p=>p.x===a.x&&p.z===a.z))
+  const b=bank.points[(bank.points.findIndex(p=>p.x===a.x&&p.z===a.z)+1)%bank.points.length]
+  const run=Math.hypot(b.x-a.x,b.z-a.z),rx=(b.x-a.x)/run,rz=(b.z-a.z)/run
+  const sign=landAt((a.x+b.x)/2+rz,(a.z+b.z)/2-rx)?-1:1
+  const nx=rz*sign,nz=-rx*sign
+  for(let i=0;i<count;i++){
+    const s=run*(i+.5)/count,h=length-(i%3)*8
+    const width=Math.min(run/count*.47,18+6*(i%2))
+    const x=a.x+s*rx,z=a.z+s*rz
+    const point=(w,d)=>({x:x+w*rx+d*nx,z:z+w*rz+d*nz})
+    const points=[point(-width/2,-1),point(width/2,-1),point(width/2,h),point(-width/2,h)]
+    const bay=[...points.slice(2),point(-width/2,h+41),point(width/2,h+41)]
+    if(bay.some(p=>landAt(p.x,p.z)||beachAt(p.x,p.z)))continue
+    piers.push({name,points,x,z,nx,nz,width,length:h})
+  }
+}
+export const pierAt=rows(piers)
+const banks=[...shores,...lakes,...piers]

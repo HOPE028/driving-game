@@ -11,7 +11,7 @@ import {nightAtlas,screenAtlas} from './gotham-art.js'
 import {halos,illumination,nightPaint} from './gotham-light.js'
 import {nursery} from './gotham-parks.js'
 import {beaches,parks,landAt,parkAt,beachAt} from './gotham-geography.js'
-import {banks,bridgeTowers} from './gotham-coast.js'
+import {banks,bridgeTowers,waterfront} from './gotham-coast.js'
 import {countySigns,vacant} from './gotham-pavement.js'
 import {harborWater} from './gotham-water.js'
 import {windowGlass} from './gotham-skyline.js'
@@ -144,6 +144,7 @@ function countyWorld(root,max,scene,city,spawn,scans,photos){
   const changeLights=signals(b,{nodes})
   let signalSecond=-1
   banks(b,city)
+  const docks=waterfront(b,city,clock,vacant)
   bridgeTowers(b,city)
   countySigns(b,city,max)
   const trees=plantGardens(root,b,city,max&&photos,lights.map)
@@ -178,7 +179,7 @@ function countyWorld(root,max,scene,city,spawn,scans,photos){
   const lighting=illumination(meshes,lights.map,scans)
   const finish=max?nightPaint(scene,meshes,lights.map):null
   const water=harborWater(root,lights.map,clock,max)
-  const blocks=countyStream(root,b,city,max,weather,finish,lights,nodes,spawn)
+  const blocks=countyStream(root,b,city,max,weather,finish,lights,nodes,spawn,docks)
   const removeCulling=cullScenery(scene,Object.values(meshes),(frustum,camera)=>{
     blocks.select(frustum,camera)
     trees.selectTrees?.(frustum,camera)

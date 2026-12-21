@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {county} from '../gotham-county.js'
-import {beaches,landAt,metre,position,sandStart,shallowsEnd,tide} from '../gotham-geography.js'
+import {beaches,landAt,metre,pierAt,piers,position,sandStart,shallowsEnd,tide} from '../gotham-geography.js'
 import {distance,offset} from '../gotham-network.js'
 import {parcels} from '../gotham-lots.js'
 import {planTrip} from '../city-guide.js'
@@ -166,4 +166,23 @@ test('West River guidance keeps the right lane and passes under Brown Bridge to 
     total+=route.length
   }
   assert.ok(total>7000&&total<7300)
+})
+
+test('dock decks stay connected to their bank and end in open water',()=>{
+  assert.ok(piers.length>=90)
+  for(const pier of piers){
+    const {x,z,nx,nz,length,width}=pier
+    const station=(d,w=0)=>({x:x+nx*d-nz*w,z:z+nz*d+nx*w})
+    assert.ok(!asphalt(station(-2),0).water,pier.name)
+    for(const w of [-width*.45,0,width*.45]){
+      for(let d=1;d<length;d+=2){
+        const p=station(d,w)
+        assert.equal(pierAt(p.x,p.z),pier)
+        assert.ok(!asphalt(p,0).water,pier.name)
+      }
+    }
+    const offshore=asphalt(station(length+2),0)
+    assert.ok(offshore.water&&offshore.tide===tide,pier.name)
+    assert.ok(offshore.offshoreX*nx+offshore.offshoreZ*nz>.7,pier.name)
+  }
 })

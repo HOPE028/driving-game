@@ -90,7 +90,7 @@ Click or tap the rotating minimap to see the whole city with north at the top. Y
 
 For a longer outing, open the map and pick a **Scenic drive** in the destination list. Follow the green line to your next stop. The dashed line shows the rest of the trip. Pass each stop at your own speed and the directions advance automatically. Try **Old Town to the pier** for the lanterns, mountain tunnel and fish market, or **Bridge and Broadway** for a night loop through Gotham. After the last stop you can keep driving.
 
-**Gotham City** opens on the county map at night. It has twelve starts and right-hand traffic. Start at **Trigate Bridge** to cross the river into Uptown. Take Exit 9 for Arkham. Select **Cape Carmine** for a short drive to the beach. Slow down at the beach access sign. Tyres throw spray in the shallows for about ten metres before deep water ends your drive.
+**Gotham City** opens on the county map at night. It has twelve starts and right-hand traffic. Start at **Trigate Bridge** to cross the river into Uptown. Take Exit 9 for Arkham. Select **Cape Carmine** for a short drive to the beach. Slow down at the beach access sign. Tyres throw spray in the shallows for about ten metres. Turn back before the orange and white buoys. You can also drive onto the piers at Dixon Docks, Port Adams and Tricorner Yards. Deep water beyond the buoys or a pier ends your drive.
 
 For a drive along the water, choose **West River Drive**. Take **Scenic drives → West River to the beach** past Ferry Landing and Mariner Point to the sand beyond Brown Bridge. You can also set a waypoint on **Ocean Avenue** by Amusement Mile or **Harbor Esplanade** by Port Adams.
 
