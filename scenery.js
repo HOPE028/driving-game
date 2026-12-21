@@ -288,7 +288,7 @@ export class Batch {
     };
     const source=this.indices,length=source?.length??remap.length/4*6,faces=length/6;
     const vertex=(q,j)=>remap[source?source[6*q+j]:4*q+corners[j]];
-    if (tiled && faces>2000 && Number.isInteger(faces)) {
+    if (tiled && (faces>2000 || this.forceTiles) && Number.isInteger(faces)) {
       // Tiles share their vertex attributes. Link each tile's faces in
       // order with one offset per quad, then fill the index buffers directly.
       const cells=new Map(),next=new Uint32Array(faces),points=pos.array;

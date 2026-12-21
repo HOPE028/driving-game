@@ -52,7 +52,7 @@ export const allowed = new Set([
     'gotham-surface','gotham-traffic','gotham-water','gotham-world',
     'gotham-layout','gotham-buildings','gotham-expressway','gotham-art','gotham-scenery','gotham-streets',
     'gotham-architecture','gotham-bay','gotham-bay-art','gotham-river','gotham-river-art','gotham-signs','gotham-chart','gotham-parks','gotham-harbor','gotham-lamps','gotham-pylons','gotham-highway','gotham-light','gotham-rail','city-deck',
-    'city-starts','city-menu','city-optics','city-daylight','city-routes','city-route-art','city-country','city-port','city-wheels','impact-physics','city-props','fixture-motion','pole-physics','city-debris',
+    'city-starts','city-menu','city-optics','city-daylight','city-routes','city-route-art','city-landmarks','city-country','city-port','city-wheels','impact-physics','city-props','fixture-motion','pole-physics','city-debris',
     'city-guide','city-drives','city-waypoint','city-junctions','city-rejoin','city-audio','city-horn','city-rain',
     'city-signals','city-cruise',
     'city-sidewalks','city-people','city-trees','tree-contact','city-old-town','city-summits','city-barriers',

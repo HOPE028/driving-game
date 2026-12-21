@@ -4,6 +4,7 @@ import {country} from './city-country.js'
 import {southPort} from './city-port.js'
 import {summits} from './city-summits.js'
 import {roadBarriers} from './city-barriers.js'
+import {landmarkFinish,pagoda,shrineGarden,torii} from './city-landmarks.js'
 
 const sides=[-1,1],tau=2*Math.PI
 const silver=0xacb8c2,white=0xfffaea,amber=0xffae32,red=0xde3d28,steel=0x3f546a
@@ -203,6 +204,7 @@ export function buildRoutes(b,frame,max){
   b.accent=new Batch('Hikari · landmark lighting')
   b.accent.mat.userData.nightEmission='outgoingLight+=diffuseColor.rgb*.74;'
   b.hills=new Batch('Bay · islands and volcanic skyline')
+  landmarkFinish(b,max)
   viaducts(b,frame,max)
   circlesAndPier(b,frame)
   const rails=routeRails()
@@ -286,68 +288,6 @@ function bridge(b,frame,max){
   }
 }
 
-function torii(b,frame,x,y,z,size,angle){
-  const {box,at}=frame(x,z,Math.cos(angle),Math.sin(angle))
-  const beam=(u,h,w,d,l,col)=>box(u*size,y+h*size,0,w*size,d*size,l*size,col,b.metal)
-  for(const side of sides){
-    beam(side*4,5,.91,10,.91,red)
-    beam(side*4,.65,1.14,1.3,1.14,0x25262d)
-    beam(side*4,9.44,1.42,.58,1.5,0x862f21)
-    for(const s of sides){
-      box(side*4*size,5.2*size+y,.49*s*size,.39*size,7.67*size,.06*size,0xdd482e,b.accent)
-    }
-    box(side*5.1*size,6.1*size+y,0,.58*size,.92*size,.6*size,0xff9c44,b.accent)
-    beam(side*5.1,6.64,.73,.19,.73,0x29353a)
-    beam(side*5.1,5.61,.61,.14,.61,0x29353a)
-    b.lamps.push({position:at(side*5.1*size,y+6.1*size,0)})
-  }
-  beam(0,7,12,.64,.66,red)
-  beam(0,8.45,1.64,2.7,.8,0x493126)
-  beam(0,9.94,14.8,.84,1.14,red)
-  beam(0,10.58,15.8,.54,1.72,0x29353a)
-  for(const k of sides)beam(k*7.2,10.96,1.54,.27,1.72,0x29353a)
-}
-
-function pagoda(b,frame,x,y,z,scale){
-  const {at,box}=frame(x,z,1,0)
-  function wall(cx,h,cz,w,d,l,col){box(cx*scale,y+h*scale,cz*scale,w*scale,d*scale,l*scale,col,b.metal)}
-  wall(0,.78,0,14,1.55,14,0x66645d)
-  for(let i=0;i<5;i++){
-    const w=5.15-.57*i,h=1.5+6*i
-    wall(0,h+1.93,0,w*2,4,w*2,white)
-    wall(0,h+3.56,0,w*2+2,.58,w*2+2,red)
-    wall(0,h+3.93,0,w*2+2.65,.38,w*2+2.65,0xa02214)
-    for(const k of sides){
-      for(let j=-1.5;j<2;j++){
-        const t=j*w*.5*scale
-        const glow=j===-.5||j===.5?0xffbf69:0xc96c37
-        box(k*(w+.05)*scale,y+(h+1.81)*scale,t,.13*scale,2.41*scale,(w*.5-.39)*scale,glow,b.accent)
-        box(t,y+(h+1.81)*scale,k*(w+.05)*scale,(w*.5-.39)*scale,2.41*scale,.13*scale,glow,b.accent)
-      }
-    }
-    for(const k of sides)for(let j=-2;j<=2;j++){
-      wall(k*w,h+1.8,j*w/2,.41,3.6,.43,red)
-      if(Math.abs(j)!==2)wall(j*w/2,h+1.8,k*w,.43,3.6,.41,red)
-    }
-    for(const k of sides)for(const t of [.66,1.71,2.87]){
-      wall(k*(w+.14),h+t,0,.09,.14,w*2,0x542b1b)
-      wall(0,h+t,k*(w+.14),w*2,.14,.09,0x542b1b)
-    }
-    // Each eave rises at the two ends. Continue the roof inward until it
-    // disappears into the next storey, or under the bronze finial.
-    for(const k of sides)for(const swap of [true,false]){
-      const corner=(t,r,dy)=>at((swap?t:k)*r*scale,y+(h+dy)*scale,(swap?k:t)*r*scale)
-      for(let j=-3;j<3;j++){
-        const edge=n=>corner(n/3,w+2.54,4.12+.96*(n/3)**4)
-        const top=n=>corner(n/3,i===4?.5:w-1,6.63)
-        b.metal.quad(edge(j),edge(j+1),top(j+1),top(j),0x314446,undefined,k>0?.97:1.26)
-      }
-    }
-  }
-  wall(0,35,0,.38,9,.38,0xdba73e)
-  for(let i=0;i<7;i++)wall(0,31+i*.85,0,2-.18*i,.27,2-.18*i,0xd3993a)
-}
-
 function shore(b,frame,max){
   // Keep the existing islands and maple trees independent of the
   // number of glints on the bay and faces on the high peaks.
@@ -408,14 +348,11 @@ function shore(b,frame,max){
     [1132,-818,117,45],[1150,-653,50,16],[1312,-254,53,21],[1466,-152,68,24],
     [745,71,55,22],[902,557,47,23],[732,-521,50,18],[-534,-1177,87,26]])island(x,z,r,h)
   for(const i of [0,1,2]){
-    const {x,y,z,inner}=circles[i]
-    if(i===0)pagoda(b,frame,x,y+.23,z,1.18)
-    if(i===1)torii(b,frame,x,y+.23,z,1.61,1.2)
-    if(i===2)pagoda(b,frame,x,y+.23,z,.84)
-    for(let k=0;k<12;k++){
-      const a=tau*k/12,r=inner-2
-      tree(x+r*Math.cos(a),y+.25,z+r*Math.sin(a),4+random()*5,2,i===2?0xff8141:0xffd8ab)
-    }
+    const h=circles[i],{x,y,z}=h
+    const angle=i===1?1.2:0,scale=i===0?1.18:i===1?1.61:.84
+    if(angle)torii(b,frame,x,y+.23,z,scale,angle)
+    else pagoda(b,frame,x,y+.23,z,scale)
+    shrineGarden(b,frame,h,scale,angle,tree,random)
   }
   // Water shrine east of the S bends.
   torii(b,frame,855,-4,-755,2.85,-1.48)

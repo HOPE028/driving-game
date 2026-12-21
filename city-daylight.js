@@ -47,7 +47,7 @@ export function localSun(meshes,props){
   // Keep the motion allowance used by the main view's culling partitions.
   material.userData.motionMargin=0
   foliage.userData.motionMargin=crowns.userData.motionMargin=16
-  for(const key of ['city','props','metal','fence','foundation','hills','terrain','trees','crowns','signs','relief','pier','timber']){
+  for(const key of ['city','props','metal','fence','shrines','foundation','hills','terrain','trees','crowns','signs','relief','pier','timber']){
     if(!meshes[key])continue
     material.userData.motionMargin=Math.max(material.userData.motionMargin,meshes[key].material.userData.motionMargin??0)
     const copy=meshes[key].clone()
@@ -107,7 +107,7 @@ export function localSun(meshes,props){
       `)
     }
   }
-  for(const key of ['metal','fence','foundation','terrain','hills','trees','crowns','relief','signs','pier']){
+  for(const key of ['metal','fence','shrines','foundation','terrain','hills','trees','crowns','relief','signs','pier']){
     if(meshes[key])receive(meshes[key].material)
   }
   return {receive,render,dispose(){
