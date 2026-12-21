@@ -1,6 +1,6 @@
 import {ShapeUtils,Vector2} from 'three'
 import {randomSequence} from './scenery.js'
-import {panel,shop,blade} from './gotham-art.js'
+import {clockFace,panel,shop,blade} from './gotham-art.js'
 import {gotham} from './gotham-layout.js'
 import {buildingFaces} from './gotham-buildings.js'
 
@@ -205,7 +205,7 @@ function civic(b,p,h){
   for(let i=0;i<4;i++){
     const dx=[1,0,-1,0][i],dz=[0,1,0,-1][i]
     const face=b.frame(x-11.1*dz,z+11.1*dx,dx,dz)
-    face.wall(b.signs,0,h+16,0,15,15,panel(10))
+    clockFace(face,b.signs,b.props,0,h+16,0,15)
     face.wall(b.city,0,h+3,0,19,6,panel(15))
     for(const k of sides){
       face.box(k*9.6,h+14,-.1,1,31,1.5,bronze)

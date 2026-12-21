@@ -1,6 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {registerHooks} from 'node:module'
+import {clockFace} from '../gotham-art.js'
 import {Batch} from '../scenery.js'
 import {CityProps} from '../city-props.js'
 import {streetTrees,treeTrunk} from '../gotham-avenues.js'
@@ -22,6 +23,26 @@ const hooks=registerHooks({resolve(id,ctx,next){
 }})
 const {streets}=await import('../city-scenery.js')
 hooks.deregister()
+
+test('the dial and bezel share their rim and stay separated from the clock tower at cockpit depth',()=>{
+  const signs=new Batch('clock'),body=new Batch('case'),f=streets({})(0,0,1,0)
+  // Adjacent square signs may already use the same compact batch.
+  f.wall(signs,0,0,0,2,1,[1,2,3,4])
+  clockFace(f,signs,body,0,0,0,12.86)
+  assert.deepEqual(signs.uv.slice(0,8),[1,2,3,2,3,4,1,4])
+  assert.equal(signs.uv.length*3,signs.pos.length*2)
+  const rim=new Set()
+  for(let i=12;i<signs.pos.length;i+=3){
+    const [x,y,z]=signs.pos.slice(i,i+3)
+    // Four quantisation steps of a 24-bit depth buffer at 316 m.
+    assert.ok(z>4*316**2/(.035*2**24))
+    const u=signs.uv[i*2/3]-64.5,v=signs.uv[i*2/3+1]-32.5
+    assert.ok(Math.abs(u-x/12.86)<1e-7&&Math.abs(v-y/12.86)<1e-7)
+    if(x||y)rim.add([x,y,z].join())
+  }
+  for(let j=0;j<body.pos.length;j+=3)rim.delete(body.pos.slice(j,j+3).join())
+  assert.equal(rim.size,0)
+})
 
 test('county tree trunks stay on the verge and remain solid when hit at speed',()=>{
   const trees=streetTrees(county)

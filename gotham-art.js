@@ -6,6 +6,29 @@ export function panel(id,w=1,h=1,x=0,y=0){
   const u=32*(id%4)+x,v=32*(3-(id>>2))+y
   return [u,v,u+w,v+h]
 }
+// A solid case with a single emitting disc. The cockpit's 35 mm near
+// plane can quantize several centimetres of depth into one step. Keep
+// the dial well clear of the tower and share edges with the brass lip.
+export function clockFace(f,signs,body,u,y,v,w,gain=1){
+  const n=48,step=2*Math.PI/n,front=v-Math.max(.84,w*.08)
+  const [x,z]=panel(10)
+  const point=(i,r,d=front)=>f.at(u+w*r*Math.cos(step*i),y+w*r*Math.sin(step*i),d)
+  const uv=i=>[x+.5+.442*Math.cos(step*i),z+.5+.442*Math.sin(step*i)]
+  const center=f.at(u,y,front),corners=signs.uv
+  for(let i=0;i<n;i+=2){
+    signs.quad(center,point(i,.442),point(i+1,.442),point(i+2,.442),0xffffff,undefined,gain)
+    corners.splice(corners.length-8,8,x+.5,z+.5,...uv(i),...uv(i+1),...uv(i+2))
+  }
+  for(let i=0;i<n;i++){
+    const ring=(r,d,R,D,c,k=1)=>body.quad(point(i,r,d),point(i+1,r,d),
+      point(i+1,R,D),point(i,R,D),c,undefined,k)
+    ring(.442,front,.466,front-.16,0x785238)
+    ring(.466,front-.16,.487,front-.16,0xe2b566)
+    ring(.487,front-.16,.495,front-.075,0x8a7043)
+    ring(.495,front-.075,.495,v+.04,0x37404c,.74+.24*Math.sin(step*i))
+  }
+}
+
 export const shop=i=>panel(8+(i>>1),1,.493,0,i%2?.004:.503)
 export const blade=i=>panel(13,.119,1,(i%8)/8+.003)
 export const streetSign=id=>panel(14,.244,.117,(id%4)*.25+.003,.879-(id>>2)*.125)

@@ -117,13 +117,13 @@ export const landmarks=[
   plot('airport','Goodwin Terminal',113,79,117,67,22,1.249,49),
   plot('circus','Grand Circus',399,574,114,114,37,0,0),
   plot('works','Gotham Light & Power',97,375,133,81,115,-Math.PI/2,49),
-  plot('college','Gotham University',232.5,436,62,48,56,.777,18),
+  plot('college','Gotham University',232.5,436,62,48,59,.777,18),
   plot('diamond','Diamond Tower',391.5,621.5,41,35,285,2.964,12),
   plot('station','Port Adams Station',508,569.5,59,40,27,-0.504,92),
   plot('uptown','Uptown Exchange',393.5,299.5,43,36,226,-1.144,13),
   plot('heights','Heights Tower',310,236,57,53,246,-0.984,25),
   plot('plaza','Gotham Plaza',335,647,47,43,230,-2.565,18),
-  plot('glass','Robinson Pavilion',358,546,73,49,23,0.165,80)
+  plot('pavilion','Robinson Pavilion',358,546,73,49,23,0.165,80)
 ]
 export const runways=[
   plot('runway','Goodwin 34',71,59,46,2040,0,-.28),

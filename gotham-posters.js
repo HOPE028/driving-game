@@ -335,6 +335,54 @@ const prints={
         c.fillRect(x+random()*25,y+random()*6,2,1)
       }
     }
+  },
+  scholars({c,fill,label,line}){
+    fill('#121f39')
+    c.strokeStyle='#ad8042';c.lineWidth=3
+    c.strokeRect(7,7,498,242);c.strokeRect(15,15,482,226)
+    for(const dir of [-1,1]){
+      const x=109
+      line([x,45,x+dir*72,55,x+dir*68,134,x+dir*53,171,x,209],'#b49157',4)
+      line([x,94,x+dir*18,84,x+dir*47,89,x+dir*47,139,x+dir*25,135,x,142],'#ffe9b6',1,true)
+      for(let j=0;j<4;j++)line([x+dir*6,99+j*9,x+dir*21,94+j*9,x+dir*40,96+j*9],'#5c4a38',2)
+    }
+    label('G U',109,167,23,'#f4c889',77,'bold Georgia')
+    label('SCHOOL OF',334,74,25,'#a4cdff',280)
+    label('Architecture',334,126,45,'#fff2ce',298,'italic Georgia')
+    line([219,163,459,163],'#b49157',2)
+    label('N I G H T   L E C T U R E S',334,189,17,'#e1bf8d',273)
+  },
+  leaded({c,fill,random,line}){
+    fill('#442e2c')
+    for(let i=-1;i<27;i++)for(let j=-1;j<20;j++){
+      if((i+j)%2)continue
+      const x=21*i,y=14*j
+      const q=.72+.22*Math.sin(.19*i)+random()*.32
+      const tint=(a,b,d)=>'rgb('+[a,b,d].map(v=>Math.floor(v*q)).join(',')+')'
+      line([x,y-13.5,x+20,y,x,y+13.5,x-20,y],
+        j<2||j>16?tint(157,77,38):i%6===0&&j%6===0?tint(149,148,114):tint(255,206,119),1,true)
+      line([x-18,y-.2,x,y-12,x+17,y-.3],'#fffac766',1.7)
+    }
+    for(let i=0;i<3;i++)line([i*5,15,512-i*5,15,512-i*5,239,i*5,239,i*5,15],'#503b2b',2)
+  },
+  recital({c,fill,line,label}){
+    fill('#142e37')
+    for(let j=0;j<40;j++){
+      const a=j*Math.PI/39
+      line([125+50*Math.cos(a),158-50*Math.sin(a),125+96*Math.cos(a),158-129*Math.sin(a)],j%2?'#ddb45f':'#a47544',2.6)
+    }
+    for(let i=0;i<3;i++){
+      c.beginPath()
+      c.ellipse(128+i*24,154-i*13,15,10,-.4,0,Math.PI*2)
+      c.fillStyle='#fff3cb'
+      c.fill()
+      line([142+i*24,150-i*13,142+i*24,86-i*13],'#fff3cb',3)
+    }
+    label('P A R K   S E R I E S',365,52,19,'#fabc74',232)
+    label('Moonlight',365,107,51,'#fff4db',245,'bold Georgia')
+    label('Recitals',365,155,45,'#ffe9bf',221,'bold Georgia')
+    line([19,186,493,186],'#e1be76',3)
+    label('FRIDAYS   /   8 PM    •    FREE  ADMISSION',256,217,21,'#ffdd99',454)
   }
 }
 

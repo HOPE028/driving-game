@@ -1,4 +1,5 @@
 // Usage: NODE_PATH=<existing node_modules> node tests/county-street.mjs "Gotham Museum" [rain] [standard]
+// Pass "dial" for the isolated cockpit-depth test, e.g. "Gotham Courthouse" dial.
 // One county street, the production WebGL environment and a moving camera.
 // This is a close-up art check. It does not measure a full race or endurance.
 import {createRequire} from 'node:module'
@@ -11,6 +12,7 @@ import assert from 'node:assert/strict'
 import {county} from '../gotham-county.js'
 
 const name=process.argv[2],wet=process.argv.includes('rain'),ultra=!process.argv.includes('standard')
+const dial=process.argv.includes('dial')
 const skyline=process.argv.includes('skyline')
 const custom=/^(street|ramp|node|court|highway)=/.test(name)
 assert.ok(custom||county.places.some(p=>p.name===name),'Expected a county destination or street=..., ramp=..., node=..., court=x/z or highway=key/metres/signedLane')
@@ -64,7 +66,7 @@ try{
       return path.startsWith(root)?route.fulfill({path}):route.abort()
     })
     await page.goto(url)
-    const meta=await page.evaluate(async({name,wet,ultra,skyline})=>{
+    const meta=await page.evaluate(async({name,wet,ultra,skyline,dial})=>{
       const T=await import('three')
       const {county}=await import('/gotham-county.js')
       const {landmarks}=await import('/gotham-geography.js')
@@ -90,6 +92,63 @@ try{
       document.body.appendChild(renderer.domElement)
       renderer.domElement.addEventListener('webglcontextlost',()=>console.error('Context lost'))
       const camera=new T.PerspectiveCamera(64,16/9,.18,3400)
+      // A clear view of a single clock tower at the production cockpit
+      // near plane. Count lit pixels inside the dial as distance changes.
+      if(dial){
+        const {Batch}=await import('/scenery.js')
+        const {streets}=await import('/city-scenery.js')
+        const {screenAtlas}=await import('/gotham-art.js')
+        const {landmark,entrance}=await import('/gotham-landmarks.js')
+        const b={max:true,signs:screenAtlas(true,{value:0}),halo(){},spill(){},caption(){},solid(){}}
+        for(const key of ['walk','city','metal','props','lights','relief','posters'])b[key]=new Batch(key)
+        b.frame=streets(b)
+        landmark(b,site)
+        entrance(b,site,true)
+        for(const batch of Object.values(b))if(batch instanceof Batch)batch.finish(root)
+        const {x,z,rx,rz,kind,depth}=site
+        const [height,v,w,side,face]={
+          courthouse:[39.6,4.1,12.86,8.71,-3.315],college:[31.42,4,8.67,7,-4.1],
+          central:[32.56,-.81,9.4,0],plaza:[12.19,-1.59,6.77,0]
+        }[kind]
+        const f=b.frame(x-rz*depth/2,z+rx*depth/2,rx,rz)
+        camera.near=.035
+        camera.fov=57
+        camera.updateProjectionMatrix()
+        const gl=renderer.getContext()
+        const pixel=new Uint8Array(128*128*4)
+        window.dial=async dir=>{
+          const front=face??v
+          const projection=Math.max(.84,w*.08)
+          const look=f.at(dir*(side+projection),height,dir?v:front-projection)
+          // The university roofs naturally hide the bottom of the side
+          // dials at street level. Keep that line of sight above the ridge.
+          const eye=dir&&kind==='college'?height:1.33
+          let low=1,high=0,bad=0
+          for(let i=0;i<66;i++){
+            await new Promise(requestAnimationFrame)
+            const distance=316-i*4
+            const offset=(i-32)*1.24
+            const u=dir?dir*(side+distance):offset
+            const d=dir?v+offset:front-distance
+            camera.position.set(...f.at(u,eye,d))
+            camera.lookAt(...look)
+            renderer.render(scene,camera)
+            const radius=Math.floor(360*w*.29/camera.position.distanceTo(new T.Vector3(...look))/Math.tan(camera.fov*Math.PI/360))
+            gl.readPixels(640-radius,360-radius,radius*2,radius*2,gl.RGBA,gl.UNSIGNED_BYTE,pixel)
+            let count=0,lit=0
+            for(let y=-radius;y<radius;y++)for(let x=-radius;x<radius;x++){
+              if((x+.5)**2+(y+.5)**2>radius**2)continue
+              count++
+              if(pixel[((y+radius)*radius*2+x+radius)*4]>145)lit++
+            }
+            low=Math.min(low,lit/count)
+            high=Math.max(high,lit/count)
+            if(lit/count<.8)bad++
+          }
+          return {dir,low,high,bad}
+        }
+        return {name,side}
+      }
       const car={...origin,groundY:0,wetness:wet?1:0,spec:{width:2,wheelbase:3},vx:0,vz:0,speed:0}
       if(manual||mode==='court'){
         const dir=highway?Math.sign(Number(lane)||10.6):junction?.dir??road.oneWay??1
@@ -145,8 +204,21 @@ try{
           calls:renderer.info.render.calls,triangles:renderer.info.render.triangles}
       }
       return {name,street:road.name,county:county.county,wet,ultra}
-    },{name,wet,ultra,skyline})
+    },{name,wet,ultra,skyline,dial})
     console.log(meta)
+    if(dial){
+      const results=[]
+      for(const dir of meta.side?[0,1,-1]:[0]){
+        const result=await page.evaluate(dir=>window.dial(dir),dir)
+        console.log(result)
+        results.push(result)
+      }
+      assert.deepEqual(errors,[])
+      await page.close()
+      await browser.close()
+      assert.ok(results.every(r=>r.bad===0),'Clock face lost illumination')
+      return
+    }
     await page.evaluate(()=>window.sweep(.6,-67,-66,false))
     for(const [i,args] of [[1,[2,-66,-36,false]],[2,[2,-36,-10,true]],[3,[1,-10,9,true]]]){
       const result=await page.evaluate(args=>window.sweep(...args),args)

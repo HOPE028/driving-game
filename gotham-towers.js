@@ -1,4 +1,4 @@
-import {panel} from './gotham-art.js'
+import {clockFace} from './gotham-art.js'
 import {Batch} from './scenery.js'
 import {both,tau,iron,slate,coal,brass,bronze,gold,ice,limestone,glass} from './gotham-masonry.js'
 
@@ -377,8 +377,7 @@ function plaza(s){
     }
   }
   box(0,12.19,-1.39,7.39,7.63,.39,bronze)
-  s.arch(0,12.19,-1.71,3.38,3.38,.29,brass,s.body,32,0,tau)
-  s.f.wall(b.signs,0,12.19,-1.65,6.77,6.77,panel(10),0xffffff,1.22)
+  clockFace(s.f,b.signs,s.body,0,12.19,-1.585,6.77,1.22)
 }
 
 

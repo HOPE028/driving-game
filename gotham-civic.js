@@ -1,4 +1,4 @@
-import {panel} from './gotham-art.js'
+import {clockFace} from './gotham-art.js'
 import {iron,slate,coal,brass,bronze,limestone,ice,gold,both,tau} from './gotham-masonry.js'
 
 const granite=0x83828b,copper=0x477875,carved=0xf3dbbc
@@ -167,11 +167,11 @@ function courthouse(s){
       box(23.96*j,21,-.67,25,1.6,2.14,limestone)
       for(const y of [3.6,15.61,19.86])box(23.96*j,y,-.94,24.83,.42,1.08,limestone)
       const frame=s.b.frame(s.site.x,s.site.z,j*s.site.rz,-j*s.site.rx)
-      frame.wall(s.b.signs,j*(4.1-d/2),39.6,-8.73,12.86,12.86,panel(10),0xffffff,1.15)
+      clockFace(frame,s.b.signs,s.body,j*(4.1-d/2),39.6,-8.71,12.86,1.15)
       glow(16*j,3,-9,26,0xffb98c,.76)
       glow(4*j,5,-12,17,warm,.83)
     }
-    s.f.wall(s.b.signs,0,39.6,-3.36,12.86,12.86,panel(10),0xffffff,1.26)
+    clockFace(s.f,s.b.signs,s.body,0,39.6,-3.315,12.86,1.26)
     box(0,13,-4.63,22.98,2.23,1.32,coal)
     sign(0,13,-5.32,22.74)
     ground(0,-12,w,24,0xaf9491)

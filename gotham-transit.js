@@ -1,4 +1,4 @@
-import {panel} from './gotham-art.js'
+import {clockFace} from './gotham-art.js'
 import {iron,slate,coal,brass,bronze,limestone,glass,ice,gold,both} from './gotham-masonry.js'
 
 const steel=0x7c909b,green=0x336260,patina=0x628e87,ivory=0xe8dccc,stone=0x9f948e
@@ -53,8 +53,7 @@ function central(s){
       beam([0,39.63,0],[dir*5.73,37.11,0],.49,brass,body,2)
       body.quad(at(0,39.56,-.52),at(5.33*dir,37.23,-.52),at(0,37.23,-.52),at(0,37.23,-.52),green)
     }
-    f.wall(b.signs,0,32.56,-.86,9.4,9.4,panel(10),0xffffff,1.44)
-    arch(0,32.56,-.95,4.92,4.92,.38,brass,body,28,0,Math.PI*2)
+    clockFace(f,b.signs,body,0,32.56,-.81,9.4,1.44)
     for(const a of [-20,0,20]){
       wall(a,12.1,-.13,15,9,glass)
       arch(a,16.6,-.13,7.5,7.3,7.5,glass)

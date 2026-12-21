@@ -1,3 +1,5 @@
+import {clockFace} from './gotham-art.js'
+import {lancet,hip,pinnacle,bed,bench} from './gotham-ornament.js'
 import {both,tau,bronze,brass,iron,slate,glass,gold,ice,limestone,coal} from './gotham-masonry.js'
 
 const granite=0x928d8b,ivory=0xf1e0bd,copper=0x316463,brick=0x9d5748
@@ -263,4 +265,199 @@ function gatehouse(s){
   for(const k of both)s.column(2.46*k,-3.43,.94,3.99,.31)
 }
 
-export const parkland={stadium,gatehouse}
+
+// Otisburg. The clock faces both the avenue and the west approaches.
+// The wings step back to leave an open court in front of the gateway.
+function college(s){
+  const {w,d,near,far,level,box,wall,lit,solid}=s
+  const masonry=0xdabb9a,roof=0x3d464b
+  if(!near){
+    level(-.1,w,18.8,d,6,0xc58466)
+    hip(s,0,18.65,24,62.5,48.5,7,39,roof)
+    box(0,19.82,4,14,39.65,16,brick)
+    box(0,38.94,4,15.2,1.18,17.2,masonry)
+    box(0,43.06,4,11.74,7.14,12.87,granite)
+    hip(s,0,46.61,4,12.32,13.5,10.16,0,copper)
+    s.drum(0,56.6,4,.16,2.4,brass,.032,6)
+    for(const k of both){
+      for(const v of [-3.6,11.6])pinnacle(s,k*6.51,36.92,v,1.12,13,masonry,copper)
+      for(const u of [k*29.31,k*20.91]){
+        box(u,11.43,.1,1.33,22.94,3.91,masonry)
+        pinnacle(s,u,22.72,.08,.79,6.17,granite,roof)
+      }
+      box(k*25.1,10.16,1.12,8.33,20.39,5.26,brick)
+      hip(s,k*25.1,20.31,3.34,9.12,10.4,6.75,0,roof)
+      wall(k*2.3,42.95,-2.47,2.04,5.1,gold,lit,.79)
+    }
+    if(far)return
+    solid(0,d/2,w,d,25,18)
+    solid(0,-2.48,14.67,5.23,40)
+    solid(0,-6.67,12.8,3.6,1.6)
+    for(const k of both){
+      solid(k*25,.05,9.8,4,22)
+      for(const u of [8.26,12.54,17.02]){
+        box(k*u,9.34,-.27,.63,18.8,1.08,masonry)
+      }
+      for(const v of [-3.91,11.99])box(k*6.51,19.14,v,1.46,38.46,1.56,masonry)
+      const side=s.flank(k)
+      clockFace(side.f,s.b.signs,s.body,k*(4-d/2),31.42,w/2-7,8.67,1.18)
+      box(k*13,3.5,-.67,6.26,3.59,.35,bronze)
+      s.art('scholars',k*13,3.5,-.89,6.06,3.36,1.15)
+      s.glow(k*5,6,-6,14,gold,.77)
+      s.glow(k*25,3,-2.3,18,0xffc275,.58)
+    }
+    clockFace(s.f,s.b.signs,s.body,0,31.42,-4.14,8.67,1.23)
+    for(const y of [1.5,11.26,18.56,22.97,36.71]){
+      box(0,y,-4.56,15.95,.47,1.39,masonry)
+      box(0,y-.38,-4.42,15.48,.21,.96,bronze)
+    }
+    box(0,12.29,-4.32,16.74,1.77,2.17,navy)
+    s.sign(0,12.29,-5.44,16.55)
+    s.stairs(0,-4.76,12.74,9,.163,.405,granite)
+  }else{
+    s.stone(0,18.92,-4.12,13.94,37.85,0xe4d5c0,'kiln')
+    s.stone(0,19.58,-4.19,12,8,0xdec5aa)
+    for(const u of [-3.25,0,3.25]){
+      lancet(s,u,13.54,-4.21,2.41,8.77,u===0?gold:0xc28248)
+      lancet(s,u,1.48,-4.13,2.95,8.95,amber)
+      s.doors(u,1.46,-4.49,2.49,bronze)
+    }
+    for(let i=0;i<16;i++)wall(-5.12+i*.68,42.96,-2.63,.22,5.69,iron)
+    for(const k of both){
+      const side=s.flank(k)
+      side.stone(0,9.33,-.091,47.99,18.67,0xf9e5d4,'kiln')
+      for(let j=0;j<10;j++){
+        const u=(j-4.5)*4.56
+        side.window(u,1.3,-.16,2.31,4.21,j%3?null:gold,masonry,true)
+        lancet(side,u,7.14,-.21,2.92,9.89,j%4?null:0xd79548,masonry)
+      }
+      s.stone(k*16,9.32,-.092,17.69,18.67,0xefdfc8,'kiln')
+      s.stone(k*25.1,10.17,-1.56,8.37,20.29,0xfdefd6,'kiln')
+      for(const a of [10.12,15.22,18.61])lancet(s,k*a,6.45,-.5,2.46,10.28,a===18.61?null:gold)
+      for(const a of [23.53,26.55]){
+        s.window(k*a,1,-1.78,2.46,4.18,null,limestone,true)
+        lancet(s,k*a,6.12,-1.82,2.59,12.42,0xdc8948)
+      }
+      box(k*14,18.66,-.42,13.41,.54,1.35,masonry)
+      for(const u of [6.48,21.16,29.38]){
+        const v=u<10?-4.8:-1.98,h=u<10?37.87:22.45
+        for(let y=2.81;y<h;y+=4.69)box(k*u,y,v,1.73,.34,.59,limestone)
+      }
+      s.halo(k*3.6,4.69,-5.04,6.03,gold,.86)
+    }
+  }
+  for(const k of both){
+    lamp(s,k*7.6,-9.4)
+    bed(s,k*14,-9.15,7.14,3.38,.71,granite)
+    bench(s,k*12.9,-11.85,4)
+  }
+}
+
+// Copper concert shell. The front lip leans over the apron while each
+// rear rib gets narrower and lower, folding into the stage walls.
+function bandshell(s){
+  const {at,near,body,lit,max}=s
+  const bands=7,n=max?44:24
+  const point=(i,j,t=0,z=0)=>{
+    const a=i*Math.PI/n,e=j/bands
+    return at((30-e*14-t)*Math.cos(a),2.63+(20.4-e*11-t)*Math.sin(a),
+      6+e*32-(1-e)*Math.sin(a)*10+z)
+  }
+  for(let i=0;i<n;i++){
+    const rib=(j,h,y,z,c,b=body)=>b.quad(point(i,j,y,z),point(i+1,j,y,z),
+      point(i+1,j,y+h,z),point(i,j,y+h,z),c)
+    if(!near){
+      for(let j=0;j<bands;j++){
+        const skin=(t,c,gain)=>body.quad(point(i,j,t),point(i+1,j,t),
+          point(i+1,j+1,t),point(i,j+1,t),c,undefined,gain)
+        skin(0,i%3?copper:0x447878,.77+.21*Math.sin(i*Math.PI/n))
+        skin(.58,j%2?0xbc7244:0xd59855,.95-j*.073)
+      }
+      rib(0,.62,0,-.04,bronze)
+      for(let j=0;j<=bands;j+=2)rib(j,.21,.58,0,gold,lit)
+      const focus=at(0,2.62,38)
+      body.quad(point(i,bands),point(i+1,bands),focus,focus,0x552115)
+    }else{
+      for(let j=0;j<=bands;j++)rib(j,.15,.72,-.11,brass)
+      if(max)for(let j=0;j<bands;j++)body.quad(point(i,j,.599),point(i,j+1,.599),
+        point(i+.042,j+1,.599),point(i+.042,j,.599),0x7d4430)
+      if(i%3===0)rib(.23,.31,.76,.01,0xfff4d9,lit)
+    }
+  }
+}
+
+function piano(s){
+  const {at,body,box,drum}=s
+  const shape=[[-1.4,0],[1.4,0],[1.4,.57],[1.22,.91],[.38,1.41],[.04,2.08],
+    [-.18,2.45],[-.59,2.62],[-1.15,2.63],[-1.4,2.5]]
+  for(let i=0;i<shape.length;i++){
+    const p=(j,h,k=0)=>{
+      const [x,z]=shape[j%shape.length]
+      return at(x,h+(x+1.4)*k,z+5.97)
+    }
+    body.quad(p(i,3.52),p(i+1,3.52),p(i+1,3.99),p(i,3.99),coal)
+    body.quad(p(i,4.03,.51),p(i+1,4.03,.51),at(-.9,4.285,6.42),at(-.9,4.285,6.42),iron)
+  }
+  for(const [u,v] of [[-1.21,6.04],[1.21,6.04],[-.8,8.35]])drum(u,2.64,v,.062,.96,coal,.12,7)
+  box(0,3.63,5.78,2.81,.12,.44,coal)
+  box(0,3.72,5.77,2.57,.08,.24,ivory)
+  box(0,3.13,4.82,1.09,.17,.55,coal)
+  for(const k of both)box(.41*k,2.88,4.82,.09,.54,.41,bronze)
+  s.beam([.79,3.86,6.42],[1.13,5.32,6.42],.053,brass)
+}
+
+// Approach on The Mall. The programme boards stand at the near end
+// of the walk, visible even when the stage is a full block away.
+function pavilion(s){
+  const {near,box,wall,lit,solid}=s
+  bandshell(s)
+  if(!near){
+    box(0,1.29,23.97,62.54,2.66,47.99,granite)
+    box(0,2.5,23.92,62.99,.25,48.5,0x734531)
+    box(0,5.28,43,36,10.63,10.2,copper)
+    box(0,2.12,-.26,42,.086,.19,amber,lit)
+    solid(0,24,63.12,48.37,3.31,2.6)
+    solid(0,42.88,36.12,10.29,12.3)
+    s.stairs(0,-.32,22,15,.174,.48,granite)
+    solid(0,-3.86,22,7.4,2.64,1)
+    box(0,7.14,32.92,20,2.56,.47,navy)
+    s.sign(0,7.14,32.64,19.6)
+    for(let i=-15;i<=15;i++){
+      const H=7.14-3.81*Math.abs(Math.sin(i*.23))
+      s.drum(i,2.62,35.6,.41,H,bronze,.41,8)
+      s.drum(i,2.62+H,35.6,.45,.11,gold,.45,8,lit)
+    }
+  }else{
+    piano(s)
+    for(let i=0;i<43;i++)s.ground(0,.32+i*.81,Math.min(52,60-i*.71),.78,i%2?0xad6745:0xb97b52,2.64,s.body)
+    for(let j=0;j<15;j++)wall(0,(15-j)*.174-.045,-.34-(j+1)*.48,21.94,.039,gold,lit,.51)
+  }
+  for(const k of both){
+    if(!near){
+      box(k*32,5.18,24,8,10.39,43.7,copper)
+      hip(s,k*32,10.33,24,8.3,44.5,3.26,0,teal)
+      solid(k*32,24,8.09,43.7,10.4)
+      s.glow(k*11,5,1,33,gold,.86)
+      s.glow(k*10,3,-68.75,15,ice,.43)
+      box(k*9.36,2.31,-68.12,6.4,4.55,.63,iron)
+      s.art('recital',k*9.36,2.72,-68.48,6,3.26,1.35)
+      solid(k*9.36,-68.12,6.4,.67,4.55)
+    }else{
+      s.stone(k*32,5.16,2.091,8,10.32)
+      s.window(k*32,2.12,1.89,4.5,6.5,gold,limestone,true)
+      s.art('seal',k*22.7,4.92,3.3,8.91,4.45,1)
+      box(k*22.7,4.92,3.53,9.19,4.69,.42,bronze)
+      box(k*9.36,4.63,-68.13,6.61,.2,.98,bronze)
+      box(k*9.36,4.46,-68.53,5.85,.058,.11,gold,lit)
+      s.halo(k*10,4.47,-68.67,3.42,amber,.45)
+    }
+    for(let j=0;j<4;j++){
+      lamp(s,k*(23-j*5),-12-j*14)
+      bed(s,k*(27-j*4.5),-12-j*14,4.75,4.55,.63,granite)
+    }
+    lamp(s,k*6.25,-75)
+    for(let j=0;j<6;j++)bench(s,k*(14-j*.98),-12-j*4.21,7-j*.3)
+  }
+}
+
+export const parkland={stadium,gatehouse,college,pavilion}
