@@ -93,6 +93,8 @@ Click or tap the rotating minimap to see the whole city with north at the top. Y
 - **West Ramp** leads to Cedar Circle. Try the long curves of Nishi Expressway or the tighter bends through Inari Valley. The mountain tunnel runs north to Hinoki Pass.
 - **South Ramp** leads to the lighthouse at Lantern Circle. Follow the fish market to the pier or take Hoshino Bridge west to the mill.
 
+Try cruising at about 40 km/h along Hikari-dori to catch a series of green lights. When you stop near a red light, the indicator shows how many seconds remain. Other drivers can change their route if the next block is full.
+
 Traffic uses all four ramps in both directions. Watch the indicators as drivers merge before a circle, give way to cars already on the circle and take different exits. A **Yield** triangle shows the distance to the road markings at a circle or a Broadway crossing. On the drift pier, traffic stays on the rim. Choose **Off** to have the whole road to yourself.
 
 Traffic switches its lights on in rain and tunnels. On a wet road, moving cars throw spray from the tires. The mist lights up briefly when they brake.

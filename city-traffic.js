@@ -15,13 +15,17 @@ for(const {x,z,dx,dz} of exits){
 export const signalised=node=>node.signalised??degree.get(node.id)>2
 
 // Seconds on the same simulation clock for the signal heads and the drivers.
-// Offset adjacent crossings and leave both approaches red for two seconds.
-const phaseTime=(node,axis,time)=>(time+7*node.id+(axis==='x'?14:0))%28
+// Each map can coordinate its own signals. Leave two seconds all red.
+const cycle=28
+const phaseTime=(node,axis,time)=>(time+(node.signalOffset??7*node.id)+(axis==='x'?14:0))%cycle
 export function green(node,axis,time){
   return !signalised(node)||phaseTime(node,axis,time)<12
 }
 export function signalPhase(node,axis,time){
   return !green(node,axis,time)?'red':green(node,axis,time+2)?'green':'amber'
+}
+export function secondsToGreen(node,axis,time){
+  return green(node,axis,time)?0:Math.ceil(cycle-phaseTime(node,axis,time))
 }
 
 // At each corner concentric arcs meet the four lanes at the same tangent.
@@ -175,6 +179,26 @@ function capture(car){
   car.prevPitch=car.pitch
 }
 
+// Facing drivers only cut across one another when one goes straight
+// and the other takes the long turn. The short turn and the oncoming
+// long turn exit in separate lanes four metres apart.
+function conflict(a,b){
+  return !a.path.turn&&b.path.turn*b.lane.offset<0||!b.path.turn&&a.path.turn*a.lane.offset<0
+}
+
+// A queue reaching the previous intersection blocks both approaches.
+// Choose the other legal exit before signalling. Only switch again if
+// the queue has backed up right to the stop line while waiting at red.
+function avoidQueue(car){
+  const {lane,path}=car
+  const back=path.exit.last
+  if(!back||back.s>47||back.speed>5||car.commute&&lane.returnPath)return
+  const other=path===lane.straight?lane.bend:lane.straight
+  if(!other)return
+  const tail=other.exit.last
+  if(!tail||tail.s>back.s+26)car.path=other
+}
+
 // A driver who has crossed the stop line keeps priority until clear.
 // Allow neighbours through together, yielding turns across oncoming
 // traffic, and keep the crossing clear if the destination lane is backed up.
@@ -188,17 +212,20 @@ function canEnter(car,time,distance){
   // platoon. Opposing crossing turns can pass each other on their inside.
   for(const other of end.waiting){
     if(other.lane.axis!==axis||other.lane.dx===lane.dx&&other.lane.dz===lane.dz)continue
-    if((path.turn*lane.offset<0)===(other.path.turn*lane.offset<0))continue
+    if(!conflict(car,other))continue
     const back=other.path.exit.last
     const turning=phaseTime(end.node,axis,time)>=5
     if(turning===(other.path.turn*lane.offset<0)&&(!back||back.s>10))return false
   }
   for(const other of end.active){
-    if(other.lane===lane&&other.path===path&&other.s-car.s>12&&(!back||back.s>17))continue
+    // A queue following one path already tracks its leader through the
+    // junction. Let it roll as soon as the leader opens a normal gap.
+    if(other.lane===lane&&other.s-car.s>(other.spec.length+spec.length)/2+
+      (other.path===path?2:3.5)&&(!back||back.s>12))continue
     if(other.lane===lane||other.path.exit===path.exit)return false
     if(other.lane.axis!==axis)return false
     if(other.lane.dx!==lane.dx||other.lane.dz!==lane.dz){
-      if((path.turn*lane.offset<0)!==(other.path.turn*lane.offset<0))return false
+      if(conflict(car,other))return false
     }
   }
   return true
@@ -248,9 +275,18 @@ function advance(car,traffic,dt,player){
   let obstruction=player?clearance(car,player):Infinity
   for(const other of loose)obstruction=Math.min(obstruction,clearance(car,other))
   if(obstruction<59&&(loose.size||!player?.speed||player.speed<3))pass(car,traffic,obstruction,player)
-  const {lane,path,spec,speed}=car
+  const {lane,spec,speed}=car
   const remaining=lane.length-car.s
   const stop=Math.max(0,remaining-(stopLine-tangent)-spec.length/2-.35)
+  if(!car.crossing&&remaining<43){
+    if(!car.decided){
+      car.decided=true
+      avoidQueue(car)
+    }else if(stop<.5&&car.path.exit.last?.s<9&&secondsToGreen(lane.end.node,lane.axis,time)>2){
+      avoidQueue(car)
+    }
+  }
+  const {path}=car
   let target=car.cruise,room=Infinity
   if(lane.deck)target=Math.min(car.cruise*2.25,Math.sqrt(car.cruise**2+2*brake*Math.max(0,remaining-75)))
   if(!car.crossing&&stop<.5)lane.end.waiting.add(car)
@@ -505,6 +541,7 @@ export class CityTraffic{
   }
   enter(car,lane){
     car.recovery=car.realign=null
+    car.decided=false
     car.lane=lane
     car.ahead=lane.last
     lane.last=car

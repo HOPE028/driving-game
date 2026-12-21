@@ -3,7 +3,7 @@ import {inEastTunnel} from './gotham-expressway.js'
 import {decks,routeSurface} from './city-routes.js'
 import {scenicPath,streetPath,boundsFor} from './city-starts.js'
 import {navigationPath,tourCourse} from './tracks.js'
-import {signalised,signalPhase,stopLine} from './city-traffic.js'
+import {signalised,signalPhase,secondsToGreen,stopLine} from './city-traffic.js'
 
 const approaches=new WeakMap()
 
@@ -51,7 +51,8 @@ export function nextLight(car,time,layout=city){
     const distance=Math.abs(car[axis]-node[axis])-stopLine-car.spec.length/2
     if(!signalised(node)||distance< -1||distance>125)return null
     const phase=signalPhase(node,axis,time)
-    return {node,distance:Math.max(0,Math.round(distance)),green:phase!=='red',amber:phase==='amber'}
+    const wait=phase==='red'&&distance<42&&car.speed<1.5?secondsToGreen(node,axis,time):0
+    return {node,distance:Math.max(0,Math.round(distance)),green:phase!=='red',amber:phase==='amber',wait}
   }
   return null
 }
@@ -181,7 +182,7 @@ export function cityHud(guide,layout=city){
     signal.hidden=!light
     if(light){
       const state=light.yield?'Yield':light.amber?'Amber':light.green?'Green':'Red'
-      const info=state+' · '+light.distance+' m'
+      const info=state+' · '+(light.wait?light.wait+' s left':light.distance+' m')
       if(signal.textContent!==info){
         signal.dataset.light=state
         signal.textContent=info

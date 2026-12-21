@@ -12,6 +12,52 @@ import {decks} from '../city-routes.js'
 
 const fleet=['sti','s13','r35','raptor','gt3rs','countach','aventador','laferrari'].map(id=>CARS.find(c=>c.id===id))
 
+test('a steady 38 km/h keeps a wave of greens along Hikari-dori in either direction',()=>{
+  const road=city.nodes.filter(n=>n.x===0)
+  for(const stops of [road,road.slice().reverse()]){
+    const start=stops[0],t=signalPhase(start,'z',6)==='green'?6:20
+    for(const node of stops){
+      const time=t+Math.abs(node.z-start.z)*3.6/38
+      assert.equal(signalPhase(node,'z',time),'green')
+      assert.equal(signalPhase(node,'x',time),'red')
+    }
+  }
+})
+
+test('a stopped player sees seconds until green and moving drivers see the stop line',()=>{
+  const car={...city.spawn,z:-61,speed:0,spec:fleet[0]}
+  for(const t of [12,15.7,23.6,27.98,40]){
+    const light=nextLight(car,t)
+    assert.equal(light.wait,Math.ceil(28-t%28))
+    assert.ok(!light.green&&light.distance>4)
+    assert.equal(nextLight({...car,speed:5},t).wait,0)
+    assert.equal(nextLight({...car,z:0},t).wait,0)
+    assert.ok(nextLight(car,t+light.wait).green)
+    assert.ok(!nextLight(car,t+light.wait-1).green)
+  }
+})
+
+test('a driver can avoid a backed-up road before indicating and stays put when both exits are full',()=>{
+  for(const blocked of [false,true]){
+    const traffic=new CityTraffic(fleet)
+    const car=traffic.cars.find(c=>c.lane.bend&&c.lane.straight&&c.lane.offset===2)
+    const {lane}=car
+    traffic.cars=[car]
+    car.s=lane.length-37
+    car.path=lane.straight
+    car.ahead=null
+    lane.straight.exit.last={s:14,speed:0,spec:fleet[0]}
+    lane.bend.exit.last=blocked?{s:12,speed:0,spec:fleet[1]}:null
+    traffic.step(1/120)
+    assert.equal(car.path,blocked?lane.straight:lane.bend)
+    assert.equal(car.signal,0)
+    car.s=lane.length-29
+    lane.straight.exit.last=null
+    traffic.step(1/120)
+    assert.equal(car.signal,blocked?0:lane.bend.turn)
+  }
+})
+
 test('only inbound approaches to a circle announce the yield teeth, from both sides of a deck',()=>{
   const spec=fleet[0]
   for(const deck of decks)for(const start of [true,false]){

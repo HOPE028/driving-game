@@ -45,7 +45,9 @@ for(let j=0;j<rows.length-1;j++)for(let i=0;i<columns.length-1;i++){
 
 const nodes = [], roads = []
 for(const [j,z] of rows.entries())for(const [i,x] of columns.entries()){
-  const id=nodes.length,b={id,x,z}
+  // Adjacent blocks take about half a signal cycle at 40 km/h. Offset
+  // both axes by that interval so a platoon can continue either way.
+  const id=nodes.length,b={id,x,z,signalOffset:14*((i+j)%2)}
   if(i && cells[j-1]?.[i-1]!==cells[j]?.[i-1])roads.push({a:nodes[id-1],b})
   if(j && cells[j-1][i-1]!==cells[j-1][i])roads.push({a:nodes[id-columns.length],b})
   nodes.push(b)
