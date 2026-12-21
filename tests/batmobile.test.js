@@ -172,8 +172,7 @@ test('a missing score stays silent and retries on the next spin-up', async t => 
 
 test('turbine pitch rises before ignition, roar follows thrust and fades on cutoff', () => {
   const audio = new MotorAudio(), car = new Vehicle(bat)
-  assert.equal(audio.dramaticMode, false)
-  audio.dramaticMode = true
+  assert.equal(audio.dramaticMode, true)
   const score = []
   audio.score = {
     prepare() { score.push('prepare') },

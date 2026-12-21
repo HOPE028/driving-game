@@ -303,7 +303,7 @@ function outputStage(ctx) {
 export class MotorAudio {
   constructor(stereo) {
     this.stereo = stereo
-    this.dramaticMode = false
+    this.dramaticMode = true
     this.enabled = true
     this.scene = 'drive'
     this.levels = { master:1, music:1, engine:1, weather:1, tires:1, impacts:1, stereo:1 }

@@ -62,7 +62,7 @@ prefs.drivingLine=prefs.drivingLine===true
 prefs.night=prefs.night===true
 if(!['on','off'].includes(prefs.headlights))prefs.headlights='auto'
 prefs.phoneFeel=prefs.phoneFeel!==false
-prefs.dramaticMode=prefs.dramaticMode===true
+prefs.dramaticMode=prefs.dramaticMode!==false
 prefs.carplayEnabled=prefs.carplayEnabled!==false
 // Keep the selected graphics fixed unless the driver chose automatic
 // rendering here or opted into dynamic resolution in an older build.

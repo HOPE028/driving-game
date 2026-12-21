@@ -165,7 +165,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./impact-audio.js":"./impact-audio.js?v=mixer1",
   "./lobby-music.js":"./lobby-music.js?v=mixer1",
   "./rain-audio.js":"./rain-audio.js?v=mixer1",
-  "./audio.js":"./audio.js?v=dramatic",
+  "./audio.js":"./audio.js?v=dramatic2",
   "./jet-score.js":"./jet-score.js?v=dramatic",
   "./suspension.js":"./suspension.js?v=anchor1",
   "./motion.js":"./motion.js?v=rocket1",
@@ -1044,7 +1044,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
       </div>
       <div role="tabpanel" id="settingsAudio" aria-labelledby="audioTab" hidden>
         <label>Sound mixer<input type="checkbox" id="audio" aria-label="Sound"></label>
-        <label>Dramatic Mode<input type="checkbox" id="dramaticMode" aria-describedby="dramaticHelp"></label>
+        <label>Dramatic Mode<input type="checkbox" id="dramaticMode" aria-describedby="dramaticHelp" checked></label>
         <p id="dramaticHelp">Play the score when the Batmobile jet fires. Adjust its volume with Car stereo.</p>
         <div id="volumeControls">
           <label>Master<input type="range" name="master" value="80"><span aria-hidden="true"></span></label>
@@ -1103,7 +1103,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
     <a href="CREDITS.md" target="_blank">Full credits and technical references</a>
   </section>
 </dialog>
-<script type="module" src="main.js?v=night1" id="gameModule"></script>
+<script type="module" src="main.js?v=dramatic2" id="gameModule"></script>
 <script>
 // A failed static import prevents main.js from running its own startup handler.
 document.getElementById('gameModule').addEventListener('error',()=>{
