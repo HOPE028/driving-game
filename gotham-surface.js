@@ -137,5 +137,45 @@ export function countySurface(network){
     for(const obj of walls.at(x,z))check(obj)
     return hit
   }
-  return {locate,barriers,barricades,wallContact}
+  // An empty or blocked rewind trail must not drop a car through a
+  // bridge. Work on the measured roads here, not the 2D chart polylines.
+  function recoveryLane(x,z,yaw,level,height,clear){
+    let best,score=Infinity
+    const nearest=new Map()
+    for(const radius of [62,420]){
+      for(const {a,b,dx,dz,ds,road} of segments.around(x,z,radius)){
+        const t=project(a,b,x,z)
+        const d=(x-a.x-dx*t)**2+(z-a.z-dz*t)**2
+        if(d>radius*radius||d>=(nearest.get(road)?.d??Infinity))continue
+        nearest.set(road,{s:a.s+t*ds,d})
+      }
+      for(const [road,{s,d}] of nearest){
+        if(d>(score+road.width)**2||road.length<18)continue
+        const lanes=road.kind==='ramp'?[0]:road.kind==='highway'?
+          [2.5,6.4,10.6,-2.5,-6.4,-10.6]:road.width>7?[2.3,6.1,-2.3,-6.1]:[2.4,-2.4]
+        const same=road.level===level
+        const low=road.closed&1?36:9,high=road.length-(road.closed&2?36:9)
+        for(const delta of [0,-8,8,-16,16,-25,25]){
+          const at=clamp(s+delta,low,high)
+          const p=road.sample(at)
+          if(!same&&Math.abs(p.y-height)>2.5)continue
+          const junction=road.cuts?.some(q=>Math.abs(q.s-at)<14&&q.node.arms.length>1)
+          for(const lane of lanes){
+            const direction=lane<0?-1:1,angle=Math.atan2(-p.nz*direction,p.nx*direction)
+            const q=offset(p,lane)
+            const cost=Math.hypot(q.x-x,q.z-z)+11*(1-Math.cos(angle-yaw))+(same?0:39)+(junction?14:0)
+            if(cost>=score)continue
+            const hit=locate(q.x,q.z,road.level)
+            if(hit.surface!=='asphalt'||hit.index!==road.level||Math.abs(hit.baseY-p.y)>.5)continue
+            const pose={x:q.x,z:q.z,yaw:angle,level:road.level,groundY:hit.baseY}
+            if(clear(pose)){best=pose;score=cost}
+          }
+        }
+      }
+      if(best)break
+    }
+    return best
+  }
+
+  return {locate,barriers,barricades,wallContact,recoveryLane}
 }

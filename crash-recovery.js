@@ -20,6 +20,10 @@ function clearSpot({car,track,touring},pose){
 function cityLane(trial){
   const {car,track}=trial
   const x=car.x+rewind*Math.sin(car.yaw),z=car.z+rewind*Math.cos(car.yaw)
+  if(track.county){
+    const {index,baseY}=trial.road
+    return track.pavement.recoveryLane(x,z,car.yaw,index,baseY,pose=>clearSpot(trial,pose))
+  }
   const height=track.bay?track.locate(car.x,car.z,trial.road.index).baseY:0
   let best,score=Infinity
   if(height<4)for(const {a,b} of track.roads){

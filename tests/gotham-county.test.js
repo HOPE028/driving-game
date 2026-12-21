@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {CrashRecovery} from '../crash-recovery.js'
 import {county} from '../gotham-county.js'
 import {beaches,landAt,metre,pierAt,piers,position,sandStart,shallowsEnd,tide} from '../gotham-geography.js'
 import {distance,offset} from '../gotham-network.js'
@@ -75,6 +76,28 @@ test('each signed exit belongs to the departing carriageway and has a clear shou
     numbers.add(ramp.number)
   }
   assert.equal(numbers.size,exits.length)
+})
+
+test('a repair with no usable trail returns to the same deck, facing the same way',()=>{
+  for(const road of [...network.highways,...network.ramps]){
+    const p=road.sample(road.length*.5)
+    for(const side of road.kind==='ramp'?[0]:[-6.4,6.4]){
+      const dir=side<0?-1:1
+      const yaw=Math.atan2(-p.nz*dir,p.nx*dir)
+      const spec={width:2.16,length:5.65,height:2}
+      const vehicle={...offset(p,side),yaw,spec,reset(x,z,yaw){Object.assign(this,{x,z,yaw})}}
+      const trial={track:county,car:vehicle,touring:true,sampleTires(){},road:asphalt(vehicle,road.level)}
+      const result=new CrashRecovery(trial)
+      // The only trail sample is the current position, too close to rewind to.
+      assert.ok(result.recover(trial),road.name)
+      assert.equal(trial.road.index,road.level,road.name)
+      assert.equal(trial.road.surface,'asphalt',road.name)
+      assert.ok(Math.abs(vehicle.groundY-p.y)<4.5,road.name)
+      assert.ok(Math.cos(vehicle.yaw-yaw)>.88,road.name)
+      assert.ok(distance(vehicle,p)<32,road.name)
+      assert.ok(!county.wallContact(vehicle),road.name)
+    }
+  }
 })
 
 test('bridge termini have a matching collision barrier and a clear turning bay',()=>{
