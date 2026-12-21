@@ -6,6 +6,9 @@ import {directions} from './gotham-signs.js'
 
 const {bay,highway}=gotham
 const {artery,bridges}=bay
+// Both towers and their outermost cable anchors must sit beyond the
+// point where The Knot's westbound connector pulls away from the deck.
+const channelTowers=[4082,4350]
 const sides=[-1,1],gold=0xffbc43,white=0xeeeada,ice=0xa4d7ff
 const steel=0x596880,iron=0x263247,stone=0x647181
 const edge=(p,w,h=0)=>[p.x+w*p.nx,p.y+h,p.z+w*p.nz]
@@ -55,11 +58,12 @@ function pavement(b,deck){
       b.metal.quad(edge(a,x),edge(c,y),edge(c,y,-1),edge(a,x,-1),stone)
       b.metal.quad(edge(a,x,-.82),edge(c,y,-.82),edge(c,y,-1.25),edge(a,x,-1.25),iron)
       if(deck.opening?.(a,c,k)){
-        // The water beyond the chevrons really is open. Keep a low
-        // bevelled lip here instead of the normal concrete wall.
-        strip(b.metal,x-.47,x+.24,y-.47,y+.24,.115,i%2?0x444c57:0xebbd59)
-        b.metal.quad(edge(a,x-.47,.115),edge(c,y-.47,.115),edge(c,y-.53),edge(a,x-.53),stone)
-        b.foundation.quad(edge(a,x+.24,.115),edge(c,y+.24,.115),edge(c,y+.24,-6),edge(a,x+.24,-6),iron)
+        // The open quays and street-level ramp turns use a low curb.
+        // Mirror its driving face on the left side of the ramp.
+        const u=x-.47*k,v=y-.47*k,l=x+.24*k,r=y+.24*k
+        strip(b.metal,u,l,v,r,.115,slip?stone:i%2?0x444c57:0xebbd59)
+        b.metal.quad(edge(a,u,.115),edge(c,v,.115),edge(c,y-.53*k),edge(a,x-.53*k),stone)
+        b.foundation.quad(edge(a,l,.115),edge(c,r,.115),edge(c,r,-6),edge(a,l,-6),iron)
       }
       if(!slip&&a.s<4||deck===artery&&length-a.s<4)continue
       const outer=slip?.8:1.28
@@ -94,7 +98,8 @@ function underpass(b,deck,clear,max){
     const {x,z,s,y}=q
     const p=b.frame(x,z,q.nx,q.nz)
     const suspended=deck===highway&&z< -1415&&x>460&&x<1520||
-      deck===artery&&s>artery.crossLength+3890&&s<artery.crossLength+4290||deck===bridges[0]&&s>105&&s<474||
+      deck===artery&&s>artery.crossLength+channelTowers[0]-60&&s<artery.crossLength+channelTowers[1]+60||
+      deck===bridges[0]&&s>105&&s<474||
       deck===bridges[1]&&s>901&&s<1216
     if(s>=nextPost){
       nextPost+=54
@@ -114,6 +119,18 @@ function underpass(b,deck,clear,max){
       }
     }
     if(s<nextLight)continue
+    if(width===4){
+      // Low inset lighting along slip roads. There is no shoulder
+      // to carry a lamp standard on either side of these lanes.
+      nextLight+=24
+      if(s<18||s>length-18)continue
+      const k=(Math.floor(s/24)%2)?1:-1
+      const u=k*((deck.halfAt?.(s,k)??width)-.24)
+      p.box(u,y+.69,0,.055,.16,1.35,ice,b.lights)
+      b.halo(p.at(u,y+.69,0),2.65,ice,.58)
+      b.spill(p.at(u*.69,y+.69,0),15,ice,.79)
+      continue
+    }
     nextLight+=divided?41:48
     if(inEastTunnel(x,z)||s<46||s>length-43)continue
     const tint=deck===highway?z< -1410||x>1870?0xc4e7ff:0xffbf79:
@@ -173,7 +190,7 @@ function arch(b,road,start,end,h,max){
 // The ship channel is crossed by two independent fans of stays. The
 // west pylon comes after the collector merges, clear of the slip road.
 function channel(b){
-  for(const distance of [3939,4230]){
+  for(const distance of channelTowers){
     const s=artery.crossLength+distance
     const q=artery.sample(s),p=b.frame(q.x,q.z,q.nx,q.nz)
     for(const k of sides){

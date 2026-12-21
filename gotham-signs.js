@@ -1,6 +1,7 @@
 import {Batch,texture} from './scenery.js'
 import {gotham} from './gotham-layout.js'
 import {cable} from './city-route-art.js'
+import {rampBracket} from './gotham-lamps.js'
 
 const {highway,bay}=gotham
 const {artery,bridges}=bay
@@ -136,13 +137,11 @@ export function directions(b,max){
     if(exit){
       const at=station-28*side
       gantry(road,at,side,blade(road,side,s),['KEEP RIGHT',name,number])
-      // Place the nose sign on top of the concrete divide. A tiny
-      // flashing-looking row of amber studs picks out the split at night.
-      p.box(road.width,q.y+1.72,0,.13,1.92,.14,steel,b.metal)
-      p.box(road.width,q.y+2.56,0,2.92,1.17,.17,shadow,b.metal)
-      p.wall(b.directions,road.width,q.y+2.56,-.1,2.86,1.1,tile('KEEP RIGHT',name,number))
-      for(let i=0;i<3;i++)p.box(road.width,q.y+1.72-i*.29,-.16,.42,.15,.15,amber,b.lights)
-      b.halo(p.at(road.width,q.y+1.11,-.22),2,amber,.59)
+      // The gantry carries the directions. At the split, keep the
+      // marker within the divider so a tall vehicle clears either side.
+      p.box(road.width,q.y+.54,0,.46,1.08,.58,shadow,b.metal)
+      for(const h of [.32,.61,.90])p.box(road.width,q.y+h,-.31,.42,.15,.08,amber,b.lights)
+      b.halo(p.at(road.width,q.y+.9,-.4),2,amber,.59)
     }
   }
   for(const [s,dir,title,sub] of [
@@ -166,24 +165,28 @@ export function directions(b,max){
     const {at,end,side,exit}=access
     if(exit){
       const p=b.frame(end.x,end.z,0,-side)
-      const post=ramp.halfAt(ramp.length-4)-.2
-      p.strip(b.paint,0,-1.6,2*post,.36,.012,0xffffff)
-      p.box(post,1.61,-4,.14,3.3,.14,steel,b.metal)
-      p.wall(b.directions,post,3.12,-4.1,3.2,1.22,tile('CROSS TRAFFIC','Yield'),0xffffff,1.4)
+      const width=ramp.halfAt(ramp.length-4)-.2
+      p.strip(b.paint,0,-1.6,2*width,.36,.012,0xffffff)
+      rampBracket(b,p.at(0,6.5,-4),gotham.river.centre)
+      p.box(0,5.79,-4,3.86,1.5,.16,shadow,b.metal)
+      p.wall(b.directions,0,5.79,-4.1,3.78,1.4,tile('CROSS TRAFFIC','Yield'),0xffffff,1.4)
       const back=b.frame(end.x,end.z,0,side)
-      back.wall(b.directions,-post,3.12,3.9,3.2,1.22,tile('ONE WAY','No entry',null,'wrong-way'),0xffffff,1.35)
+      back.wall(b.directions,0,5.79,3.9,3.78,1.4,tile('ONE WAY','No entry',null,'wrong-way'),0xffffff,1.35)
       continue
     }
     // Drivers heading south turn right for the westbound ramp. The
     // northbound side sees the eastbound sign along the opposite curb.
     const p=b.frame(end.x,at.z,-side,0)
-    for(const d of [-55,-gotham.river.mouth-1.2]){
-      const heading=d< -10?'RIGHT IN 50 m':'CROSSTOWN'
-      p.box(.74,1.94,d,.16,4.1,.16,steel,b.metal)
-      p.wall(b.directions,.74,3.64,d-.11,4.5,1.73,
-        tile(heading,side>0?'West Side':'East End',null,false,1),0xffffff,1.39)
-      b.spill(p.at(.74,0,d),11,ice,.55)
-    }
+    const board=heading=>tile(heading,side>0?'West Side':'East End',null,false,1)
+    p.box(.74,1.94,-55,.16,4.1,.16,steel,b.metal)
+    p.wall(b.directions,.74,3.64,-55.11,4.5,1.73,board('RIGHT IN 50 m'),0xffffff,1.39)
+    b.spill(p.at(.74,0,-55),11,ice,.55)
+    // Keep the last direction panel above the turn. The driver can
+    // use the full width of the corner, even with the rear swinging out.
+    rampBracket(b,p.at(.25,6.81,-2),gotham.river.centre)
+    p.box(.25,5.94,-2,4.59,1.82,.16,shadow,b.metal)
+    p.wall(b.directions,.25,5.94,-2.11,4.5,1.73,board('CROSSTOWN'),0xffffff,1.39)
+    b.spill(p.at(.25,0,-2),11,ice,.55)
   }
   for(const deck of bridges){
     gantry(deck,deck.length-248,1,['BRIDGE CLOSED','Turn around',null,true])

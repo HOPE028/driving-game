@@ -103,11 +103,30 @@ function signalHead(b,p,u,d,id){
   }
 }
 
-export function signalMast(b,p,u,d,id,joint){
-  const at=(x,y,z)=>p.at(u-x,y,d+z)
-  p.box(u,.66,d,.34,1.16,.34,iron,b.hardware)
-  p.box(u,1.12,d,.35,.094,.35,0xffbc47,b.hardware)
-  arm(b.hardware,at,6.59,u-1.33,.104,joint)
+// The Crosstown ramps run beside the elevated carriageway. Suspend
+// the corner signals and route boards from its underside, leaving the
+// whole flared turn clear of standards and their collision boxes.
+export function rampBracket(b,[x,y,z],centre){
+  const p=b.frame(x,z,1,0)
+  const reach=z-centre-12*Math.sign(z-centre)
+  const top=11.55
+  p.box(0,y,reach/2,.26,.31,Math.abs(reach)+.34,steel,b.metal)
+  p.box(0,(y+top)/2,reach,.37,top-y,.52,iron,b.metal)
+  p.box(0,top-.14,reach,.85,.36,2.31,steel,b.metal)
+  const a=p.at(-.073,y+.13,0),c=p.at(-.073,top-.58,reach)
+  b.metal.quad(a,c,p.at(.073,top-.58,reach),p.at(.073,y+.13,0),iron)
+  b.metal.quad(a,c,p.at(-.073,top-.44,reach),p.at(-.073,y+.27,0),steel)
+}
+
+export function signalMast(b,p,u,d,id,joint,suspended=false){
+  if(!suspended){
+    const at=(x,y,z)=>p.at(u-x,y,d+z)
+    p.box(u,.66,d,.34,1.16,.34,iron,b.hardware)
+    p.box(u,1.12,d,.35,.094,.35,0xffbc47,b.hardware)
+    arm(b.hardware,at,6.59,u-1.33,.104,joint)
+  }else{
+    p.box((u+1.33)*.5,6.59,d,u-1.33,.21,.21,steel,b.hardware)
+  }
   for(const lane of [2,6]){
     p.box(lane,6.42,d,.11,.31,.11,steel,b.hardware)
     signalHead(b,p,lane,d,id)

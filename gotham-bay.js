@@ -175,7 +175,13 @@ function crosstownRamps(artery,ramps,rows,quays){
       ramp.access={at,end,exit,side,name,number:exit?number:null}
       // Flare the kerb returns for a long car turning from the outside
       // lane. The rails and asphalt follow the same radius at the mouth.
-      ramp.halfAt=s=>4+(quays.mouth-4)*smooth(clamp(1-(exit?ramp.length-s:s)/18))
+      const distance=s=>exit?ramp.length-s:s
+      ramp.halfAt=s=>4+(quays.mouth-4)*smooth(clamp(1-distance(s)/18))
+      // Carry the low curb around the turn. The first full-height
+      // parapet starts one segment in, past the front bumper sweep.
+      const setback=distance(exit?ramp.line.at(-2).s:ramp.line[1].s)
+      ramp.apron=s=>distance(s)<setback
+      ramp.opening=(a,b)=>ramp.apron((a.s+b.s)/2)
       ramp.accept=(x,z,level)=>dir*(x-end.x)>=0&&
         (level===4||Math.abs(x-end.x)<56||!quays.streetBelow(x,z,3))
       ramps.push(ramp)
@@ -342,6 +348,11 @@ export function harbour(rows,highway,quays){
       }
       if(deck===sprang&&r.s<505)r.name='Kane Street'
       r.divided=deck===highway?r.s>80&&r.s<deck.length-80:divided(deck.line,r)
+      if(deck.apron?.(r.s)&&Math.abs(r.lateral)>r.halfWidth-.46){
+        r.height=.115
+        r.surface='kerb'
+        r.grip=.84
+      }
       if(deck===artery&&r.lateral>13.54&&artery.quay(r.s)){
         r.height=.115
         r.surface='kerb'

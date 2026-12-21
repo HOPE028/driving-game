@@ -18,7 +18,7 @@ export function riverfront(rows,nodes,roads){
   const north=bank([1080,1336,1578],[-1080,-930,-757,z(0),z(2),z(3),z(5),z(6)])
   const south=bank([1080,1216,1450],[z(8),z(9),z(10)])
   const banks=[north,south],lots=[],aprons=[],bridges=[],walls=[],gates=[]
-  const centre=(z(2)+z(3))/2,mouth=6.5
+  const centre=(z(2)+z(3))/2,mouth=7.5
   const names={1080:'Quay Street',1216:'Dock Street',1336:'Market Street',1450:'Adams Avenue',1578:'Crown Street',1810:'Foundry Road'}
   function connect(a,b,bridge=false){
     const link={a,b,half:streets,bridge}
@@ -93,7 +93,10 @@ export function riverfront(rows,nodes,roads){
     function span(b){
       if(b-a<1)return
       const landing=landings.find(p=>p.x===x&&p.z>a&&p.z<b)
-      const l=landing?landing.z-27:a,r=landing?landing.z+27:a+13
+      // Leave a clear shoulder after the Crosstown flare. The rail and
+      // its solid wall share this setback from the River Drive turn.
+      const l=landing?landing.z-27:a+(Math.abs(a-centre)<36?7:0)
+      const r=landing?landing.z+27:l+13
       const solid=b-a>54
       if(solid)wall(x,l,x,r)
       shore.push({x,side,a,b,solid:solid?{l,r}:null})

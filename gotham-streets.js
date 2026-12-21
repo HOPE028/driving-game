@@ -1,5 +1,5 @@
 import {gotham} from './gotham-layout.js'
-import {signalMast,streetlamp} from './gotham-lamps.js'
+import {rampBracket,signalMast,streetlamp} from './gotham-lamps.js'
 import {signals,arrow} from './city-roads.js'
 import {panel,shop,streetSign} from './gotham-art.js'
 import {randomSequence} from './scenery.js'
@@ -29,8 +29,9 @@ function crossing(b,node,dx,dz,w,end){
   const [x,,v]=p.at(u,0,d)
   if(gotham.locate(x,v).height<.14)return
   const id=node.id*2+(dx?0:1)
-  p.fixture('signal',u,d,.31,.31,6.69,[b.props,b.city,b.hardware,b.signals],joint=>{
-    signalMast(b,p,u,d,id,joint)
+  const suspended=access.some(({end})=>Math.abs(x-end.x)<4&&Math.abs(v-end.z)<13)
+  function display(joint){
+    signalMast(b,p,u,d,id,joint,suspended)
     const sign=dx?(node.avenueSign??node.i):(node.streetSign??node.j+8)
     box(4,5.86,d,3.14,.79,.12,steel)
     wall(b.city,4,5.86,d-.074,3.09,.74,streetSign(sign),0xffffff,1.22)
@@ -38,7 +39,11 @@ function crossing(b,node,dx,dz,w,end){
       box(9.05,5.74,d,3.84,.95,.13,iron)
       wall(b.city,9.05,5.74,d-.083,3.75,.88,streetSign(dz>0?7:27),0xffffff,1.52)
     }
-  })
+  }
+  if(suspended){
+    rampBracket(b,p.at(4,6.59,d),gotham.river.centre)
+    display()
+  }else p.fixture('signal',u,d,.31,.31,6.69,[b.props,b.city,b.hardware,b.signals],display)
 }
 
 // Broadway crosses the signal grid between junctions. Cross traffic has

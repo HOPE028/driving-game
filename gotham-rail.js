@@ -86,7 +86,10 @@ export function elevatedLine(root,b,max){
     let free=true
     for(const k of sides){
       const v=z+k*9.53
-      if(gotham.heightNear(x,v)<.14)free=false
+      // A centre on paving is not enough. The entire flared footing
+      // must clear the avenue, including the turn at the bridge end.
+      for(const du of [-.75,.75])for(const dv of [-.75,.75])
+        if(gotham.heightNear(x+du,v+dv)<.14)free=false
       b.solids.query(x-1.4,v-1.23,x+1.4,v+1.23,()=>{free=false})
     }
     if(!free)continue

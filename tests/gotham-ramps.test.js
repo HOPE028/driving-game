@@ -1,0 +1,144 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {registerHooks} from 'node:module'
+import {Batch} from '../scenery.js'
+import {CityProps} from '../city-props.js'
+import {gotham} from '../gotham-layout.js'
+import {CARS} from '../cars.js'
+import {buildStreets} from '../gotham-streets.js'
+import {elevatedLine} from '../gotham-rail.js'
+import {Box3,Group,Triangle,Vector3} from '../vendor/three.module.min.js'
+
+const hook=registerHooks({resolve(id,ctx,next){
+  if(id!=='three')return next(id,ctx)
+  return {url:new URL('../vendor/three.module.min.js',import.meta.url).href,shortCircuit:true}
+}})
+const {streets}=await import('../city-scenery.js')
+const {buildExpressways,roadClearance}=await import('../gotham-bay-art.js')
+const {riverDistricts}=await import('../gotham-river-art.js')
+hook.deregister()
+
+// Use the actual meshes and collision world. Only the text printed on
+// signs and the light spill textures are irrelevant to a clearance test.
+globalThis.document={createElement(){
+  const canvas={getContext:()=>ctx}
+  const ctx=new Proxy({canvas},{get:(obj,key)=>obj[key]??(()=>{})})
+  return canvas
+}}
+
+function scenery(max){
+  const b={solids:new CityProps(gotham.heightNear),halo(){},spill(){}}
+  for(const key of ['road','paint','rubber','walk','metal','foundation','city','hardware',
+    'lights','bloom','water','signs','props','relief'])b[key]=new Batch(key)
+  b.frame=streets(b)
+  const update=buildStreets(b,max)
+  const before=b.signals.mat.map.image.data.slice()
+  update(14)
+  assert.notDeepEqual(before,b.signals.mat.map.image.data)
+  riverDistricts(b,max)
+  buildExpressways(b,max,roadClearance())
+  elevatedLine(new Group(),b,max)
+  return b
+}
+
+// Check the space between both lane stripes, up to bridge clearance.
+// Test faces, since an 85 m tower can cross a ramp without any of its
+// vertices (or its collision box) being at the height of a vehicle.
+function checkRampLanes(b){
+  const grid=new Map()
+  for(const {line,name} of gotham.bay.ramps){
+    for(let i=1;i<line.length;i++){
+      const a=line[i-1],c=line[i],length=c.s-a.s
+      const seg={a,name,length,dx:(c.x-a.x)/length,dz:(c.z-a.z)/length,grade:(c.y-a.y)/length}
+      // Each road segment is at most six metres long.
+      const key=Math.floor(a.x/16)+4096*Math.floor(a.z/16)
+      for(let v=-1;v<=1;v++)for(let u=-1;u<=1;u++){
+        const id=key+u+4096*v
+        if(!grid.has(id))grid.set(id,[])
+        grid.get(id).push(seg)
+      }
+    }
+  }
+  const box=new Box3(new Vector3(0,.22,-3.2),new Vector3(0,4.5,3.2))
+  const tri=new Triangle(),p=Array.from({length:4},()=>new Vector3())
+  for(const {pos:f,name} of [b.metal,b.foundation,b.hardware,b.directions]){
+    for(let i=0;i<f.length;i+=12){
+      const lo=Math.min(f[i+1],f[i+4],f[i+7],f[i+10]),hi=Math.max(f[i+1],f[i+4],f[i+7],f[i+10])
+      const l=Math.floor(Math.min(f[i],f[i+3],f[i+6],f[i+9])/16)
+      const r=Math.floor(Math.max(f[i],f[i+3],f[i+6],f[i+9])/16)
+      const s=Math.floor(Math.min(f[i+2],f[i+5],f[i+8],f[i+11])/16)
+      const t=Math.floor(Math.max(f[i+2],f[i+5],f[i+8],f[i+11])/16)
+      for(let x=l;x<=r;x++)for(let z=s;z<=t;z++){
+        const list=grid.get(x+z*4096)
+        if(!list)continue
+        for(const seg of list){
+          const {a,length,dx,dz,grade}=seg
+          if(lo>a.y+6||hi<a.y-1)continue
+          box.max.x=length
+          for(let j=0;j<4;j++){
+            const k=i+j*3,u=f[k]-a.x,v=f[k+2]-a.z
+            const along=u*dx+v*dz
+            p[j].set(along,f[k+1]-a.y-along*grade,v*dx-u*dz)
+          }
+          if(box.intersectsTriangle(tri.set(p[0],p[1],p[2]))||
+            box.intersectsTriangle(tri.set(p[0],p[2],p[3])))
+            assert.fail(name+' crosses '+seg.name+' at '+[a.x,a.z])
+        }
+      }
+    }
+  }
+}
+
+const ramps=gotham.bay.ramps.filter(r=>r.access)
+const spec=CARS.find(c=>c.id==='raptor')
+
+for(const max of [false,true])test('Gotham turns and slip roads stay clear at '+(max?'Max':'Performance'),()=>{
+  const b=scenery(max)
+  checkRampLanes(b)
+  const {solids}=b
+  assert.equal(ramps.filter(r=>!r.access.exit).length,7)
+  assert.equal(ramps.filter(r=>r.access.exit).length,7)
+
+  // The signs and supports can appear on screen even without a collider.
+  // Include the verge on both sides of each mouth and check the whole
+  // height of the mast, not just the foot of a lamp.
+  for(const ramp of ramps){
+    const {at,end,side,exit,name}=ramp.access
+    const dir=exit?1:-1
+    const label=name+(exit?' exit':' entrance')+' '+side
+    const near=(x,z)=>Math.abs(x-end.x)<6&&Math.abs(z-at.z)<12
+    let board=false
+    for(const batch of [b.metal,b.hardware,b.directions]){
+      const {pos}=batch
+      for(let i=0;i<pos.length;i+=3){
+        if(!near(pos[i],pos[i+2]))continue
+        if(batch===b.directions)board=true
+        assert.ok(pos[i+1]<1.15||pos[i+1]>4.5,label+' '+batch.name+' '+pos.slice(i,i+3))
+      }
+    }
+    assert.ok(board,label)
+    assert.ok(!solids.parts.some(obj=>obj&&near(obj.x,obj.z)),label)
+    assert.ok(!gotham.river.walls.some(w=>
+      Math.abs(w.x-end.x)<6+w.spec.width/2&&Math.abs(w.z-at.z)<12+w.spec.length/2),label)
+    for(let i=0;i<=64;i++){
+      const a=i*Math.PI/128
+      const x=at.x+side*dir*(6+9*(1-Math.cos(a))),z=at.z-side*9*(1-Math.sin(a))
+      const yaw=Math.atan2(side*Math.sin(a),dir*side*Math.cos(a))
+      assert.ok(!solids.contact({x,z,yaw,spec,bottomY:0}),label)
+    }
+
+    // A pickup beginning the turn early used to clip the square end
+    // of the concrete rail, even after all the posts were removed.
+    const x=at.x+side*dir*6.85,z=at.z-side*9.25
+    const yaw=Math.atan2(side*Math.sin(.22),dir*side*Math.cos(.22))
+    assert.ok(!gotham.wallContact({x,z,yaw,spec,groundY:0}),label+' bumper')
+    const station=exit?ramp.length-12:12,q=ramp.sample(station)
+    const edge=ramp.halfAt(station)
+    assert.ok(gotham.wallContact({x:q.x+edge*q.nx,z:q.z+edge*q.nz,
+      yaw:Math.PI/2,spec,groundY:q.y}),label+' parapet')
+  }
+  const crossing=gotham.river.bridges.find(({a})=>a.cross==='54th St')
+  solids.query(1442,crossing.a.z-12,1458,crossing.a.z+12,box=>{
+    assert.fail('Adams Avenue blocked by '+box.kind+' at '+[box.x,box.z])
+  })
+})
