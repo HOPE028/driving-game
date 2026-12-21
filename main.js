@@ -13,7 +13,7 @@ import {PhoneMenu} from './phone-menu.js'
 import {packCar} from './wheel-protocol.js'
 import {drivingSettings,isVolume} from './wheel-options.js'
 import {lockRange} from './wheel-tilt.js'
-import {FramePacing,automaticSize,gpuMeter,levels} from './pacing.js'
+import {FramePacing,PauseRate,pauseReport,automaticSize,gpuMeter,levels} from './pacing.js'
 import {maxResolution,setMapDetail} from './graphics.js'
 import {loadVehicle,finishes,contactShadow} from './vehicle-view.js'
 import {downloadVehicle,downloadModel} from './model-loading.js'
@@ -89,7 +89,7 @@ function save(){try{localStorage.setItem('apex.prefs.2',JSON.stringify(prefs))}c
 let renderer,studio,world,game,view,studioShadow,race,ai,drivingLine
 let dirty=true,mode='loading',panel='',last=0,showUntil=0,driver
 let nextHud=0,nextTelemetry=0,resizePending=false
-const pacing=new FramePacing()
+const pacing=new FramePacing(),pausedRate=new PauseRate()
 let gpu,gpuMs=0,frameStart=0,work=0,measured=0,lastSample=0
 const frameHistory=[]
 const held=new Set()
@@ -988,6 +988,8 @@ function openPanel(id,condition){
   if(id==='pause'){
     const online=!!race.active
     const pause=el('pausePanel')
+    el('pausePace').hidden=true
+    pausedRate.reset()
     pause.querySelector('h2').textContent=online?'Race menu':'Paused'
     const reset=pause.querySelector('[data-action="reset"]')
     reset.hidden=online||!!game.recovery
@@ -1628,6 +1630,7 @@ function inputs(){
   window.addEventListener('blur',loseFocus)
   document.addEventListener('visibilitychange',()=>{
     resetMeter()
+    pausedRate.reset()
     if(document.hidden)loseFocus()
     syncAudio()
   })
@@ -1951,7 +1954,18 @@ function frame(now){
       nextHud=now+30
     }
     monitor(now)
-  }else if(lastSample)resetMeter()
+  }else{
+    if(lastSample)resetMeter()
+    if(mode==='drive'&&menu.open&&panel==='pause'&&!race.active&&!document.hidden&&
+        (prefs.diagnostics||prefs.frameRate&&pacing.fps<36)){
+      const rate=pausedRate.sample(now)
+      if(rate){
+        const report=pauseReport(pacing.fps,rate,prefs.diagnostics)
+        label('pausePace',report)
+        el('pausePace').hidden=!report
+      }
+    }
+  }
   last=now
 }
 let contextLost=false

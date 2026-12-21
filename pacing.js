@@ -10,6 +10,7 @@ export class FramePacing {
   }
   reset(){
     this.level=0
+    this.fps=0
     this.cooldown=this.backoff=0
     this.boost=this.upgraded=false
     this.pause()
@@ -95,6 +96,42 @@ export class FramePacing {
     }
     return true
   }
+}
+
+// The existing animation loop keeps running in a solo pause. Compare its
+// pace with the last drive using the same page and display but no 3D work.
+// Discard the menu transition, and never draw or request extra frames.
+export class PauseRate {
+  reset(){
+    this.prev=this.count=this.span=this.worst=0
+  }
+  constructor(){
+    this.reset()
+  }
+  sample(now){
+    const ms=now-this.prev
+    const first=!this.prev
+    this.prev=now
+    if(first||ms<=0)return
+    if(ms>200){
+      this.reset()
+      return
+    }
+    this.count++
+    this.span+=ms
+    this.worst=Math.max(this.worst,ms)
+    if(this.span<1000)return
+    const rate=Math.round(1000*(this.count-1)/(this.span-this.worst))
+    this.span=this.count=this.worst=0
+    return rate
+  }
+}
+
+export function pauseReport(fps,rate,diagnostics){
+  if(!fps||!rate)return ''
+  const label='Driving '+fps+' FPS · Paused browser '+rate+' Hz'
+  if(fps<36&&rate<36)return label+'. Check browser and device power saving.'
+  return diagnostics||fps<36?label:''
 }
 
 // The canvas stays put as quality changes. Scale only the scene texture.

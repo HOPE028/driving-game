@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {FramePacing,automaticSize,gpuMeter} from '../pacing.js'
+import {FramePacing,PauseRate,pauseReport,automaticSize,gpuMeter} from '../pacing.js'
 
 function windowAt(p,ms,{gpu=10,boost=false,auto=true}={}){
   while(!p.record(ms,auto,gpu,boost)){}
@@ -188,4 +188,27 @@ test('real pressure still reduces resolution and a failed 30 Hz recovery backs o
   assert.equal(p.evenCadence,false)
   p.pause()
   assert.equal(p.steady,0)
+})
+
+test('a pause compares actual idle callbacks with driving without blaming a loaded renderer',()=>{
+  const p=new PauseRate()
+  let now=277
+  function read(hz){
+    for(let i=0;i<hz*2;i++){
+      const rate=p.sample(now+=1000/hz)
+      if(rate)return rate
+    }
+  }
+  assert.equal(read(30),30)
+  assert.match(pauseReport(29,30,false),/power saving/)
+  assert.doesNotMatch(pauseReport(29,120,false),/power saving/)
+  assert.equal(pauseReport(120,120,false),'')
+  assert.equal(pauseReport(0,30,true),'')
+  assert.match(pauseReport(60,120,true),/60 FPS.*120 Hz/)
+  p.reset()
+  assert.equal(read(120),120)
+  p.sample(now+=600)
+  p.sample(now+=1000/60)
+  p.sample(now+=111)
+  assert.equal(read(60),60)
 })
