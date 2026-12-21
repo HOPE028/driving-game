@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {Batch} from './scenery.js'
 import {shores,parks,lakes,beaches,piers,contains,landAt,shallowsEnd,tide,runways} from './gotham-geography.js'
+import {mooring} from './gotham-marina.js'
 import {pylon} from './gotham-pylons.js'
 import {offset} from './gotham-network.js'
 import {vacant} from './gotham-pavement.js'
@@ -251,7 +252,9 @@ function harborCrane(b,f,w,d){
   f.box(u,19.51,v+24,.46,.46,.46,0xff4528,b.lights)
 }
 
-export function wharfDetail(b,{x,z,nx,nz,length:d,width:w},max){
+export function wharfDetail(b,pier,max){
+  const {x,z,nx,nz,length:d,width:w}=pier
+  if(pier.berth)mooring(b,pier,max)
   const f=b.frame(x,z,-nz,nx)
   for(let v=1;v<d-1;v+=7.5){
     f.strip(b.relief,0,v,w,.082,-.008,0x372f31)

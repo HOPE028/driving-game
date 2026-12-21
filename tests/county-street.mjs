@@ -17,6 +17,9 @@ const corner=process.argv.includes('right')?1:process.argv.includes('left')?-1:0
 const dial=process.argv.includes('dial')
 // "arrival" continues off the street to check gates from the driver's seat.
 const arrival=process.argv.includes('arrival')
+// A short sweep preserves camera positions, resolution and all memory guards.
+const brief=process.argv.includes('brief')
+const dock=process.argv.includes('dock')
 const skyline=process.argv.includes('skyline')
 const custom=/^(street|ramp|node|court|highway)=/.test(name)
 assert.ok(custom||county.places.some(p=>p.name===name),'Expected a county destination or street=..., ramp=..., node=..., court=x/z or highway=key/metres/signedLane')
@@ -70,14 +73,16 @@ try{
       return path.startsWith(root)?route.fulfill({path}):route.abort()
     })
     await page.goto(url)
-    const meta=await page.evaluate(async({name,wet,ultra,skyline,dial,corner,arrival})=>{
+    const meta=await page.evaluate(async({name,wet,ultra,skyline,dial,corner,arrival,dock})=>{
       const T=await import('three')
       const {county}=await import('/gotham-county.js')
-      const {landmarks}=await import('/gotham-geography.js')
+      const {landmarks,piers}=await import('/gotham-geography.js')
       const {loadCounty}=await import('/gotham-world.js')
       const {closestStreet}=await import('/gotham-network.js')
       const [mode,ref,arm,lane]=name.split(/[=/]/)
       const site=mode==='court'?{x:Number(ref),z:Number(arm),height:7}:landmarks.find(l=>l.name===name)
+      const pier=dock&&piers.find(p=>p.berth&&p.berth===({yacht:'sail',ferryHall:'ferry'})[site?.kind])
+      if(dock&&!pier)throw Error('Expected a waterfront destination')
       const junction=mode==='node'&&county.junctions.nodes[Number(ref)]?.approaches?.[Number(arm??0)]
       const highway=mode==='highway'?county.network.main.get(ref):null
       const manual=highway??(mode==='street'?county.network.lines.find(r=>r.name===ref):
@@ -180,7 +185,13 @@ try{
           const shift=highway?(Number(lane)||10.6):road.laneOffsets?.[0]??(road.oneWay||road.service?0:heading*Math.min(2.5,road.width*.4))
           car.x=at.x+shift*at.nx;car.z=at.z+shift*at.nz
           car.yaw=Math.atan2(-heading*at.nz,heading*at.nx)
-          if(arrival){
+          if(pier){
+            const d=2+(66+begin+(end-begin)*t)/75*(pier.length-5)
+            car.x=pier.x+pier.nx*d
+            car.z=pier.z+pier.nz*d
+            car.yaw=Math.atan2(-pier.nx,-pier.nz)
+            if(county.locate(car.x,car.z,0).water)throw Error('Gap in pier')
+          }else if(arrival){
             const {rx,rz,x,z,landing,depth}=site
             if(!landing)throw Error('Expected an entrance at the end of a driveway')
             const range=begin+(end-begin)*t
@@ -194,7 +205,12 @@ try{
           chassis.position.set(car.x,at.y,car.z)
           city.lighting.aim(chassis)
           camera.position.set(car.x,at.y+(inspect?2.1:1.52),car.z)
-          if(arrival)camera.lookAt(site.x,site.height*.21,site.z)
+          if(pier){
+            const {x,z,nx,nz}=pier
+            const dist=pier.berth==='sail'?36:45
+            if(begin===-10)camera.lookAt(site.x,site.height*.32,site.z)
+            else camera.lookAt(x+nx*dist+nz*13,2.63,z+nz*dist-nx*13)
+          }else if(arrival)camera.lookAt(site.x,site.height*.21,site.z)
           else if(site&&corner){
             const {width:w,depth:d,rx,rz,x,z}=site
             const pt=(u,h,v)=>[x+corner*rx*u+rz*(v-d/2),h,z+corner*rz*u-rx*(v-d/2)]
@@ -226,7 +242,7 @@ try{
           calls:renderer.info.render.calls,triangles:renderer.info.render.triangles}
       }
       return {name,street:road.name,county:county.county,wet,ultra}
-    },{name,wet,ultra,skyline,dial,corner,arrival})
+    },{name,wet,ultra,skyline,dial,corner,arrival,dock})
     console.log(meta)
     if(dial){
       const results=[]
@@ -243,6 +259,7 @@ try{
     }
     await page.evaluate(()=>window.sweep(.6,-67,-66,false))
     for(const [i,args] of [[1,[2,-66,-36,false]],[2,[2,-36,-10,true]],[3,[1,-10,9,true]]]){
+      if(brief)args[0]=Math.min(args[0],.85)
       const result=await page.evaluate(args=>window.sweep(...args),args)
       assert.ok(result.frames>15&&result.triangles>300,'Insufficient samples or empty street')
       assert.deepEqual(errors,[])

@@ -6,7 +6,8 @@ import {CityProps} from '../city-props.js'
 import {gotham} from '../gotham-layout.js'
 import {county} from '../gotham-county.js'
 import {vacant as streetClear} from '../gotham-network.js'
-import {landmarks} from '../gotham-geography.js'
+import {mooring} from '../gotham-marina.js'
+import {landmarks,piers} from '../gotham-geography.js'
 import {distantLandmark,landmark,entrance,observationWheel} from '../gotham-landmarks.js'
 import {CARS} from '../cars.js'
 import {buildStreets} from '../gotham-streets.js'
@@ -375,4 +376,39 @@ test('all twenty wheel cabins carry a single axle and clear the platform and tic
     }
   }
   assert.equal(pivots.size,20)
+})
+
+test('the yacht clubhouse has a passable lane from the entrance arch to the landing',()=>{
+  const site=landmarks.find(s=>s.kind==='yacht'),store=new CityProps(county.heightNear)
+  const b={max:true,halo(){},spill(){},caption(){},solid:(...args)=>store.addBox(...args)}
+  for(const key of ['walk','city','metal','props','lights','signs','posters'])b[key]=new Batch(key)
+  b.frame=streets(b)
+  landmark(b,site)
+  for(let v=-22;v<100;v+=.5)for(const u of [-2,2]){
+    const x=site.x+site.rx*u+site.rz*(v-site.depth/2),z=site.z+site.rz*u-site.rx*(v-site.depth/2)
+    assert.ok(!county.locate(x,z,0).water)
+    assert.ok(!store.contact({x,z,spec:{width:2.4,length:5.3,height:2.2},bottomY:0,yaw:Math.atan2(-site.rz,site.rx)}))
+  }
+})
+
+test('boats at both landings stay alongside the usable part of the pier',()=>{
+  const docks=piers.filter(p=>p.berth)
+  assert.equal(docks.length,2)
+  for(const p of docks){
+    const b={relief:new Batch('hulls'),lights:new Batch('lamps'),posters:new Batch('cabins')}
+    b.frame=streets(b)
+    mooring(b,p,true)
+    const materials=[b.relief,b.lights]
+    if(p.berth==='ferry')materials.push(b.posters)
+    for(const {pos} of materials){
+      assert.ok(pos.length>0)
+      for(let i=0;i<pos.length;i+=3){
+        const x=pos[i]-p.x,z=pos[i+2]-p.z
+        const off=Math.abs(z*p.nx-x*p.nz),along=x*p.nx+z*p.nz
+        assert.ok(off>=p.width*.5-.5&&off<23,p.name)
+        assert.ok(along>0&&along<p.length,p.name)
+        assert.ok(pos[i+1]>-5&&pos[i+1]<20,p.name)
+      }
+    }
+  }
 })

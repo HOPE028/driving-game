@@ -132,6 +132,7 @@ export const countyPlaces=[
 
 const tour=(name,...ids)=>({name,stops:ids.map(id=>[...countyStarts,...countyPlaces].find(p=>p.id===id))})
 const drives=[
+  tour('From sail to steam','Rogers Yacht Club','Amusement Mile Arcade','Amusement Wheel','West River Ferry Terminal','dixon-wharf'),
   tour('Bristol at midnight','Goodwin Terminal','merchant-span','bristol','Wayne Manor'),
   tour('Across the Narrows','Gotham University','Narrows Foundry','asylum','botanical'),
   tour('Game night','Gotham Stadium','Reservoir Gatehouse','Gotham Central Station','Gotham Plaza'),

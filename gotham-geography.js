@@ -89,6 +89,8 @@ function plot(kind,name,u,v,width,depth,height,angle,approach=0,landing=0){
 }
 
 export const landmarks=[
+  plot('yacht','Rogers Yacht Club',482.1698,243.1546,72,74,32,0,22),
+  plot('ferryHall','West River Ferry Terminal',203.8343,457.9964,67,42,35,-0.963128,17),
   plot('arcade','Amusement Mile Arcade',476.8541,200.4657,62,42,30,-2.657115,16),
   plot('foundry','Narrows Foundry',277.38,368.2438,78,53,62,0.27982,14),
   plot('cathedral','Gotham Cathedral',411.3222,252.927,63,103,117,2.02464,23),
@@ -325,6 +327,18 @@ for(const [name,u,v,count,length] of [
     if(bay.some(p=>landAt(p.x,p.z)||beachAt(p.x,p.z)))continue
     piers.push({name,points,x,z,nx,nz,width,length:h})
   }
+}
+// Separate yacht and ferry landings. Align them with the two banks, so
+// cars can drive out on the same decks that appear on both maps.
+for(const [name,berth,u,v,dx,dz,width,length] of [
+  ['Rogers Landing','sail',482.14583,241.32361,-1,-15,12,53],
+  ['West River Landing','ferry',201.54107,456.8944,-18,-7,16,67]
+]){
+  const {x,z}=position(u,v),run=Math.hypot(dx,dz),nx=dx/run,nz=dz/run
+  const points=[[-1,-1],[1,-1],[1,length],[-1,length]].map(([i,s])=>({
+    x:x-nz*i*width/2+nx*s,z:z+nx*i*width/2+nz*s
+  }))
+  piers.push({name,berth,points,x,z,nx,nz,width,length})
 }
 export const pierAt=rows(piers)
 const banks=[...shores,...lakes,...piers]

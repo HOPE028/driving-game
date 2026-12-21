@@ -690,6 +690,34 @@ const prints={
     line([18,17,494,17],'#f35b81',3)
     line([18,112,494,112],'#f35b81',3)
     label('T O K E N S',256,191,48,'#ff85ab',461)
+  },
+  regatta({c,line,fill,label}){
+    fill('#17273f')
+    for(const r of [94,104,113]){
+      c.strokeStyle=r===104?'#be5b42':'#ecce98'
+      c.lineWidth=r===104?7:3
+      c.beginPath()
+      c.ellipse(256,128,r*2,r,0,0,Math.PI*2)
+      c.stroke()
+    }
+    line([252,50,252,151,161,151],'#fff2cd',1,true)
+    line([261,77,332,151,261,151],'#ea5446',1,true)
+    line([146,158,361,158,320,179,182,179],'#f4d9a0',1,true)
+    label('R',127,117,35,'#ffcd76',52,'bold Georgia')
+    label('Y C',382,117,27,'#ffcd76',82,'bold Georgia')
+    for(const i of [-1,0,1])line([214+i*55,191,254+i*55,191],'#85dad4',5)
+  },
+  sailings({c,line,fill,label}){
+    fill('#171f2b')
+    label('N E X T   D E P A R T U R E S',256,27,26,'#b3e8ff',445)
+    for(let j=0;j<4;j++){
+      const y=79+46*j
+      line([18,y-24,494,y-24],'#9bb8b5',1)
+      label(['21:45','22:12','22:25','23:00'][j],81,y,29,'#ffb151',107)
+      label(['SOMERSET','TRICORNER','PORT ADAMS','BRISTOL'][j],279,y,28,'#ffe0a6',219)
+      label('0'+[2,3,1,2][j],446,y,25,'#96e9fe',64)
+    }
+    for(let j=0;j<128;j++)line([0,2*j,512,2*j],'#00000021',1)
   }
 }
 
