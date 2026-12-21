@@ -304,10 +304,13 @@ function plant(kind,level,randomSequence,flora,table){
   return geometry
 }
 
-export function createGardens(scene,b,{point,block,randomSequence},flora){
+export function createGardens(scene,b,{point,block,randomSequence,indexPlants,sunCopies=true},flora){
   const random=randomSequence(7911),clock={value:0},sunTrees=[],records={value:null}
   const names=flora?.names??['Date palms','Feather palms','Holm oaks','Italian cypresses','Geraniums']
-  const beds=names.map(name=>({name,items:[],layers:[]}))
+  const beds=names.map((name,kind)=>{
+    const shrubs=flora?flora.small.has(kind):kind===4
+    return {name,items:[],layers:[],shrubs,range:flora?(shrubs?132:423):640}
+  })
   const material=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})
   if(flora)material.defines={LEAF_TWIG:1}
   material.onBeforeCompile=shader=>{
@@ -444,11 +447,13 @@ export function createGardens(scene,b,{point,block,randomSequence},flora){
   // every planting site, even when a mirror sees a different subset.
   function finish(){
     const sphere=new T.Sphere(),table=leafTable()
-    for(const [kind,{name,items,layers}] of beds.entries()){
+    for(const [kind,bed] of beds.entries()){
+      const {name,items,layers}=bed
       if(!items.length)continue
+      bed.nearby=indexPlants?.(items,bed.range)
       for(let level=0;level<(!flora&&kind===4?2:3);level++){
         const geometry=plant(kind,level,randomSequence,flora,table)
-        const mesh=new T.InstancedMesh(geometry,material,items.length)
+        const mesh=new T.InstancedMesh(geometry,material,bed.nearby?.capacity??items.length)
         mesh.name=(flora?.prefix??'Monaco')+' · '+name
         mesh.matrixAutoUpdate=mesh.matrixWorldAutoUpdate=mesh.frustumCulled=false
         mesh.boundingSphere=new T.Sphere()
@@ -460,7 +465,7 @@ export function createGardens(scene,b,{point,block,randomSequence},flora){
         mesh.visible=false
         layers.push({mesh,active:[],size:0,rows:[]})
         scene.add(mesh)
-        if(level===2)shadowCells(items,geometry)
+        if(sunCopies&&level===2)shadowCells(items,geometry)
       }
     }
     records.value=table.texture()
@@ -468,12 +473,12 @@ export function createGardens(scene,b,{point,block,randomSequence},flora){
 
   // Each camera sees a different part of the active grove. Compact only
   // visible crowns, reusing both instance buffers until their rows change.
-  function selectTrees(frustum){
+  function selectTrees(frustum,camera,hiddenCrown){
     for(const {layers} of beds)for(const {mesh,active,size,rows} of layers){
       let count=0,changed=false
       for(let i=0;i<size;i++){
         const item=active[i]
-        if(!frustum.intersectsSphere(item.bounds))continue
+        if(!frustum.intersectsSphere(item.bounds)||hiddenCrown?.(item.bounds))continue
         if(count>=mesh.count||rows[count]!==item){
           rows[count]=item
           mesh.setMatrixAt(count,item.matrix)
@@ -495,15 +500,15 @@ export function createGardens(scene,b,{point,block,randomSequence},flora){
     clock.value=seconds
     material.color.setHex(wet?0xacbed2:0xffffff)
     if(!eye)return
-    for(const [kind,bed] of beds.entries()){
-      const shrubs=flora?flora.small.has(kind):kind===4
+    for(const bed of beds){
+      const {shrubs,range}=bed
       for(const layer of bed.layers)layer.size=0
-      for(const item of bed.items){
+      for(const item of bed.nearby?.at(eye.x,eye.z)??bed.items){
         const m=item.matrix.elements
         const d=(eye.x-m[12])**2+(eye.z-m[14])**2+(shrubs?(eye.y-m[13])**2:0)
         const close=(shrubs?flora?15:24:flora?31:56)+(item.level===0?5:0)
         const middle=(shrubs?flora?46:109:flora?83:164)+(item.level<=1?9:0)
-        const level=d<close*close?0:d<middle*middle?1:d<(flora?(shrubs?132:423):640)**2?2:3
+        const level=d<close*close?0:d<middle*middle?1:d<range*range?2:3
         const layer=bed.layers[level]
         if(layer){
           if(level!==item.level||!item.bounds){

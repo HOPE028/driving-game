@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {CityProps} from '../city-props.js'
-import {streetView,reflections,detachReflections} from '../gotham-visibility.js'
+import {streetView,reflections,detachReflections,gardenCells} from '../gotham-visibility.js'
 
 const tower={x:0,z:-32,width:24,depth:22,rx:1,rz:0,height:45}
 const bounds=(x,z,low,high,w=5)=>({
@@ -87,4 +87,23 @@ test('the reflection scenes keep only nearby blocks and ignore the main camera v
   assert.ok(first!==meshes[0].probe)
   for(const item of meshes)detachReflections(item)
   assert.equal(wet.size+paint.size,0)
+})
+
+test('plant cells cover every in-range tree and shrub in planting order, including negative coordinates',()=>{
+  const items=[]
+  for(let x=-1024;x<=1024;x+=128)for(let z=-900;z<=900;z+=75){
+    items.push({x,z,matrix:{elements:{12:x,14:z}}})
+  }
+  for(const range of [132,423]){
+    const grid=gardenCells(items,range)
+    assert.ok(grid.capacity<items.length)
+    for(const x of [-770,-384,-.01,0,.01,384,791,5000]){
+      for(const z of [0,-384.01,-384,383.99,768,1145]){
+        const inside=p=>(p.x-x)**2+(p.z-z)**2<range*range
+        const local=grid.at(x,z)
+        assert.ok(local.length<=grid.capacity)
+        assert.deepEqual(local.filter(inside),items.filter(inside))
+      }
+    }
+  }
 })

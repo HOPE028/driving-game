@@ -4,6 +4,7 @@ import {createGardens} from './monaco-gardens.js'
 import {botany} from './max-plants.js'
 import {shoots} from './max-leaves.js'
 import {gotham} from './gotham-layout.js'
+import {gardenCells} from './gotham-visibility.js'
 
 // Use the circuit's instanced branch and leaf geometry, with local
 // illumination from the same light plan used by pavement and water.
@@ -29,7 +30,8 @@ export function nursery(root,b,photos,light){
     textures[key]=t
   }
   const sun=new T.Vector3(-.65,.8,-.5).normalize()
-  const trees=createGardens(root,{textures,sun},{randomSequence},flora)
+  // Night lighting uses the local lamp texture and no daytime crown pass.
+  const trees=createGardens(root,{textures,sun},{randomSequence,indexPlants:gardenCells,sunCopies:false},flora)
   const mat=trees.material,compile=mat.onBeforeCompile
   mat.customProgramCacheKey=()=>'gotham-gardens'
   mat.onBeforeCompile=shader=>{

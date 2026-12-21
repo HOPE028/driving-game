@@ -60,6 +60,41 @@ export function streetView(){
   return {begin,block,hidden}
 }
 
+// Index the places a driver can see each plant from. The lists retain
+// planting order, so changing cells doesn't reshuffle the instance rows.
+// Use the nearest point on the cell, including its corners and edges.
+export function gardenCells(items,range){
+  const span=384,grid=new Map(),empty=[]
+  const cell=n=>Math.floor(n/span)
+  let capacity=0,last=empty,visit=0
+  for(const item of items){
+    const m=item.matrix.elements,x=m[12],z=m[14]
+    for(let j=cell(z-range);j<=cell(z+range);j++){
+      const dz=Math.max(0,Math.abs(z-(j+.5)*span)-span/2)
+      for(let i=cell(x-range);i<=cell(x+range);i++){
+        const dx=Math.max(0,Math.abs(x-(i+.5)*span)-span/2)
+        if(dx*dx+dz*dz>range*range)continue
+        const key=i+65536*j
+        if(!grid.has(key))grid.set(key,[])
+        capacity=Math.max(capacity,grid.get(key).push(item))
+      }
+    }
+  }
+  function at(x,z){
+    const next=grid.get(cell(x)+65536*cell(z))??empty
+    if(next!==last){
+      // Keep the detail thresholds for crowns shared across a boundary.
+      // A long jump must forget the close-up level at the old location.
+      visit++
+      for(const item of next)item.visit=visit
+      for(const item of last)if(item.visit!==visit)item.level=3
+      last=next
+    }
+    return next
+  }
+  return {capacity,at}
+}
+
 const reflectedKeys=new Set(['city','props','signs','metal','lights','signals','trees','hardware','bloom','wheel'])
 const paintKeys=new Set(['road','city','props','signs','metal','lights','walk','wheel'])
 

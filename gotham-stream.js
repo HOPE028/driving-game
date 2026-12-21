@@ -194,10 +194,11 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
     lights.update(x,z,tiles)
     return shore
   }
-  const eye=new Vector3(),view=streetView()
+  const eye=new Vector3(),view=streetView(),crownBox=new Box3()
+  const hiddenCrown=sphere=>view.hidden(sphere.getBoundingBox(crownBox))
   // Each real camera has its own view. The wet-road and paint passes
   // keep independent mesh instances and never inherit this selection.
-  function select(frustum,camera,water){
+  function select(frustum,camera,water,trees){
     eye.setFromMatrixPosition(camera.matrixWorld)
     view.begin(eye,camera.near)
     for(const tile of tiles.values()){
@@ -219,6 +220,7 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
       visible(tile.trim)
     }
     for(const tile of far.values())visible(tile.meshes)
+    trees?.(frustum,camera,hiddenCrown)
     // The nearest bank was sampled at the last scheduling position.
     // Shrink its dry circle for both travel since then and camera offset.
     water?.(frustum,eye,view,bankDistance-Math.hypot(eye.x-hereX,eye.z-hereZ))

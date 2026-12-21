@@ -5,6 +5,7 @@ import {randomSequence} from '../scenery.js'
 import {cullScenery} from '../scenery-culling.js'
 import {botany,woodland} from '../max-plants.js'
 import {createGardens} from '../monaco-gardens.js'
+import {gardenCells} from '../gotham-visibility.js'
 
 test('each camera can recover the original woodland transforms and tints, including partial crowns',()=>{
   const scene=new Scene(),camera=new OrthographicCamera(-30,30,40,-40,1,500)
@@ -68,6 +69,31 @@ test('distant groves leave the active set and reappear after a long jump or a ch
   check(603,[])
   check(602,[180])
   check(0,[0,180])
+  gardens.dispose()
+  assert.equal(scene.children.length,0)
+})
+
+test('night gardens preserve detail across blocks and select crowns independently per camera',()=>{
+  const scene=new Scene(),eye=new Vector3()
+  const helpers={randomSequence,indexPlants:gardenCells,sunCopies:false}
+  const gardens=createGardens(scene,{},helpers,botany('monza','Gotham'))
+  for(const x of [-4800,-32,220,6000])gardens.place(1,[x,0,0],1,1)
+  gardens.finish()
+  assert.equal(gardens.sunTrees.length,0)
+  for(const mesh of scene.children)assert.ok(mesh.instanceMatrix.count<4)
+  function draw(x,hidden){
+    gardens.update(0,false,eye.set(x,0,0))
+    gardens.selectTrees({intersectsSphere:()=>true},null,hidden)
+    return scene.children.map(mesh=>Array.from({length:mesh.count},(_,i)=>mesh.instanceMatrix.array[16*i+12]))
+  }
+  assert.deepEqual(draw(-3),[[-32],[],[220]])
+  assert.deepEqual(draw(1),[[-32],[],[220]])
+  assert.deepEqual(draw(1,s=>s.center.x>0),[[-32],[],[]])
+  assert.deepEqual(draw(1,s=>s.center.x<0),[[],[],[220]])
+  assert.deepEqual(draw(-4800),[[-4800],[],[]])
+  assert.deepEqual(draw(1),[[],[-32],[220]])
+  assert.deepEqual(draw(643),[[],[],[]])
+  assert.deepEqual(draw(642),[[],[],[220]])
   gardens.dispose()
   assert.equal(scene.children.length,0)
 })
