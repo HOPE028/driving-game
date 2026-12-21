@@ -20,6 +20,14 @@ For a same-build comparison, the first three minutes at wet Monaco averaged 59.9
 
 An earlier 15-minute automatic Monaco run averaged 54.30 FPS and failed the late slowdown check under heavy system load. The final run included short reuse of car shadows on straights. Background load also varied. These measurements cannot isolate the effect of that change or guarantee 60 FPS on other machines.
 
+### Fixed Max and the default setting
+
+The Display switch is saved separately. An unset preference used Automatic in `fca9a1f` and uses fixed rendering since `58c576b`. At a 1920 × 1080 window and 1× density, the GT-R starts at 1920 × 1080 on Automatic and draws 2880 × 1620 on fixed Max. The latter has 2.25 times as many pixels. A previously saved choice still applies.
+
+I compared three wet Monaco cockpit views in installed Chrome on Apple silicon. At each position I alternated six pairs of 12 draws with the GT-R and no opponents, waiting for the GPU with a one-pixel read at each batch boundary. With the preference unset, median time per draw rose from 6.25 ms on `fca9a1f` to 11.48 ms on `c0b11ae`. Both submitted about 1.49 million triangles. The camera also requested four multisamples instead of two and the secondary passes used different schedules.
+
+For a fixed-size comparison I used 2880 × 1620, three locations and eight alternating pairs of 16 draws per location. Dry Tsukuba chase views took 11.33 ms on `fca9a1f` and 11.38 ms on `61475c9`. In the latter build, going from Max to Max + took Hikari’s dry daytime chase views from 5.31 to 5.42 ms and the original Gotham’s wet cockpit views from 9.62 to 9.63 ms with Normal traffic. These measurements isolate drawing at stationary viewpoints. Use a timed drive to capture moving traffic, newly streamed blocks, network activity and stutters.
+
 ## Max maps and multiplayer
 
 I tested the Max maps and camera-specific roadside trees from `7ecb211` with the additional woodland, lighting and vehicle changes. I used installed Chrome 159, ANGLE Metal on an Apple M3 and a 1920 × 1080 viewport. With Max maps, maximum graphics and Quality rivals the drawing buffer stayed at 2880 × 1620. Dynamic resolution was off.

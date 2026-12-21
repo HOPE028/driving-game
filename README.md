@@ -1,6 +1,6 @@
 # Velocity
 
-[Play in a WebGL 2 browser](https://hope028.github.io/driving-game/?v=frames23). Choose a Nissan GT-R NISMO, Ferrari LaFerrari, Lamborghini Countach LPI 800-4, Lamborghini Aventador SVJ, Porsche 911 GT3 RS, Nissan Silvia S13 Drift, Subaru Impreza WRX STI, Ford F-150 Raptor SuperCab, 2022 Formula 1 car or Batmobile. Race your ghost, six AI drivers or up to two friends on five paved circuits and two loose-surface stages, or practice drifting at Kirisame Hills.
+[Play in a WebGL 2 browser](https://hope028.github.io/driving-game/?v=frames26). Choose a Nissan GT-R NISMO, Ferrari LaFerrari, Lamborghini Countach LPI 800-4, Lamborghini Aventador SVJ, Porsche 911 GT3 RS, Nissan Silvia S13 Drift, Subaru Impreza WRX STI, Ford F-150 Raptor SuperCab, 2022 Formula 1 car or Batmobile. Race your ghost, six AI drivers or up to two friends on five paved circuits and two loose-surface stages, or practice drifting at Kirisame Hills.
 
 [Create an account or sign in](https://hope028.github.io/driving-game/#profile) · [World leaderboard](https://hope028.github.io/driving-game/#world). Both open in the game. Your guest times and settings stay in this browser.
 
@@ -80,7 +80,9 @@ Max Max Max also sets **Graphics** to **Max Max Max** and **Rival car detail** t
 | Kelo Forest | Snow-covered firs, chimney smoke, lookout towers and a jetty on a frozen lake. |
 | Kirisame Hills | Lanterns, market stalls, pagodas and falling maple leaves around the drift loop. |
 
-Every Max venue uses Monaco’s lighting, vehicle reflections and camera effects. New profiles keep resolution and effects fixed. In **Driving settings → Display**, leave **Automatic performance** off to keep the full rendering resolution. The game remembers this setting, including an earlier choice to enable Dynamic resolution.
+The Max circuits, stages, drift course and Gotham maps use Monaco’s camera effects. With fixed settings, Hikari renders directly to the canvas. Open **Driving settings → Display** to see the driving resolution for your current window and car. For example, a GT-R on fixed Max at 1920 × 1080 and 1× display density renders at 2880 × 1620.
+
+Leave **Automatic performance** off to keep resolution and effects fixed. This is the default for new profiles. The game remembers saved choices, including an earlier choice to enable Dynamic resolution.
 
 For a wet-weather comparison, start an AI race on [Monaco](CREDITS.md#monaco-textures). Watch each car's spray clear in the tunnel and the field's reflections return in the puddles at the exit. Listen for the [crowd](CREDITS.md#trackside-crowds) on your right as you pass the pits. The cheers fade to chatter when you stop and give way to the engine echo under the hotel. Adjust the crowd with **Rain & wind** and the tunnel echo with **Engine**.
 

@@ -15,7 +15,15 @@ export async function resolutionTest(page,automatic=false) {
   await press(garageSettings)
   await press('#displayTab')
   assert.equal(await page.isChecked('#automaticPerformance'),automatic)
+  const preview=async()=>{
+    const help=await page.textContent('#resolutionHelp')
+    const match=help.match(/(\d+) × (\d+)/)
+    assert.ok(match,help)
+    return [Number(match[1]),Number(match[2])]
+  }
+  const fixedSize=await preview()
   if(!automatic)await press('#automaticPerformance')
+  const firstAuto=await preview()
   assert.equal((await saved(page)).automaticPerformance,true)
   await page.check('#diagnostics')
   await press('#dismiss')
@@ -25,7 +33,7 @@ export async function resolutionTest(page,automatic=false) {
     const request=window.requestAnimationFrame.bind(window)
     const canvas=document.getElementById('view'),gl=canvas.getContext('webgl2')
     let time=performance.now()
-    const state=window.resolutionTest={frames:0,outputs:[],widths:[],clears:0,blank:0}
+    const state=window.resolutionTest={frames:0,outputs:[],widths:[],heights:[],clears:0,blank:0}
     new MutationObserver(changes=>state.clears+=changes.length)
       .observe(canvas,{attributes:true,attributeFilter:['width','height']})
     window.requestAnimationFrame=fn=>request(fn.name==='frame'?()=>fn(time+=50):fn)
@@ -33,6 +41,7 @@ export async function resolutionTest(page,automatic=false) {
       const q=this.world.scene.userData.quality
       state.level=q?.level??-1
       state.widths.push(q?.width??canvas.width)
+      state.heights.push(q?.height??canvas.height)
       state.outputs.push(canvas.width)
       step.apply(this,args)
     }
@@ -59,6 +68,7 @@ export async function resolutionTest(page,automatic=false) {
   assert.deepEqual(await hud(),positions)
   const state=await page.evaluate(()=>resolutionTest)
   assert.equal(new Set(state.outputs).size,1,'Presentation buffer resized during play')
+  assert.deepEqual([state.widths[0],state.heights[0]],firstAuto)
   assert.ok(state.widths.at(-1)<state.widths[0])
   assert.equal(state.blank,0)
   assert.match(await page.textContent('#fps'),/^20 FPS[\s\S]*P95/)
@@ -69,7 +79,10 @@ export async function resolutionTest(page,automatic=false) {
   const graphics=await page.inputValue('#graphics')
   await press('#automaticPerformance')
   await page.selectOption('#graphics','performance')
+  assert.match(await page.textContent('#resolutionHelp'),/^Driving resolution/)
   await page.selectOption('#graphics',graphics)
+  const expected=await preview()
+  if(!automatic)assert.deepEqual(expected,fixedSize)
   assert.equal(await page.evaluate(()=>resolutionTest.clears),clears,'Cleared the paused backdrop')
   await press('#dismiss')
   await press('#pausePanel [data-action=start]')
@@ -79,6 +92,7 @@ export async function resolutionTest(page,automatic=false) {
   await page.waitForFunction(n=>resolutionTest.frames>n+70,state.frames)
   const fixed=await page.evaluate(()=>resolutionTest)
   assert.equal(new Set(fixed.widths.slice(-60)).size,1)
+  assert.deepEqual([fixed.widths.at(-1),fixed.heights.at(-1)],expected)
   assert.equal(fixed.blank,0)
   assert.equal((await saved(page)).automaticPerformance,false)
   await page.reload()

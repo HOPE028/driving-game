@@ -289,19 +289,38 @@ function notify(message,seconds=1.6){
 function requestSize(){
   resizePending=dirty=true
 }
+// Display should preview the next drive, even while the smaller garage
+// canvas or a paused frame is still on screen.
+function fixedSize(full,economy,garage=false){
+  const limit=renderer.capabilities.maxTextureSize
+  const budget=garage?3500000:economy?1440000:2170000
+  const ratio=full?maxResolution(innerWidth,innerHeight,devicePixelRatio,limit,game.car.spec.maxRenderPixels).ratio:
+    Math.min(devicePixelRatio,1.8,Math.sqrt(budget/(innerWidth*innerHeight)),limit/Math.max(innerWidth,innerHeight))
+  return {outputWidth:Math.max(1,Math.round(innerWidth*ratio)),outputHeight:Math.max(1,Math.round(innerHeight*ratio))}
+}
+function showResolution(settings,garage){
+  const detail=garage?prefs.mapDetail:world.track.mapDetail
+  const plus=garage&&cityForMap(prefs).ultra
+  const graphics=plus?'max':settings.graphics
+  const economy=graphics==='performance'
+  const fixed=fixedSize(detail==='max'&&graphics==='max',economy)
+  const auto=automaticSize(innerWidth,innerHeight,devicePixelRatio,renderer.capabilities.maxTextureSize,economy,0,false)
+  const manual=fixed.outputWidth+' × '+fixed.outputHeight
+  const start=auto.width+' × '+auto.height
+  const note=plus?'Max Max Max + starts with maximum graphics. ':''
+  label('resolutionHelp',note+(settings.automaticPerformance
+    ?'Automatic starts at '+start+' and adjusts resolution and effects to target 60 FPS. Turn off for fixed '+manual+'.'
+    :'Driving resolution stays at '+manual+'. Turn on to start at '+start+' and adjust resolution and effects to target 60 FPS.'))
+}
 function resize(){
   resizePending=false
   const active=mode==='drive'||mode==='replay'
   const economy=active&&game.graphics==='performance'
   const full=active&&world.track.mapDetail==='max'&&game.graphics==='max'
   const limit=renderer.capabilities.maxTextureSize
-  const budget=mode==='garage'?3500000:economy?1440000:2170000
-  const ratio=full?maxResolution(innerWidth,innerHeight,devicePixelRatio,limit,game.car.spec.maxRenderPixels).ratio:
-    Math.min(devicePixelRatio,1.8,Math.sqrt(budget/(innerWidth*innerHeight)),limit/Math.max(innerWidth,innerHeight))
   const auto=active&&prefs.automaticPerformance
   const quality=auto?automaticSize(innerWidth,innerHeight,devicePixelRatio,limit,economy,pacing.level,pacing.boost):null
-  const w=quality?.outputWidth??Math.max(1,Math.round(innerWidth*ratio))
-  const h=quality?.outputHeight??Math.max(1,Math.round(innerHeight*ratio))
+  const {outputWidth:w,outputHeight:h}=quality??fixedSize(full,economy,mode==='garage')
   if(w!==canvas.width||h!==canvas.height)renderer.setSize(w,h,false)
   if(quality)quality.level=pacing.level
   world.scene.userData.quality=quality
@@ -434,6 +453,7 @@ function conditionsLabel(night=prefs.night){
 }
 function syncDisplay(settings){
   const garage=mode==='garage'&&!race.net.visible
+  if(panel==='settings')showResolution(settings,garage)
   const nightOnly=garage?garageMapId()==='gotham':!!world.track.night
   el('night').checked=nightOnly||settings.night
   el('night').disabled=nightOnly
@@ -1629,7 +1649,10 @@ function inputs(){
     if(mode!=='garage')return
     studio.zoom(e.deltaY*.0006);dirty=true
   }
-  window.addEventListener('resize',requestSize)
+  window.addEventListener('resize',()=>{
+    requestSize()
+    if(panel==='settings')showResolution(driveSettings(),mode==='garage'&&!race.net.visible)
+  })
   window.addEventListener('keydown',audioGesture)
   window.addEventListener('pointerdown',audioGesture)
   window.addEventListener('pointerup',audioGesture)
