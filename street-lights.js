@@ -4,8 +4,8 @@ import {AdditiveBlending,DataTexture,InstancedBufferAttribute,InstancedBufferGeo
 // One billboard draw and a soft footprint atlas for every streetlamp.
 // Pool coordinates match the daytime shadow plan, so switching time of
 // day reuses the same sampler on asphalt, markings and pavement.
-export function streetLights(root,reflected,lamps,props=null,flood=false){
-  const size=512,scale=size/1600,radius=(flood?47:14)*scale
+export function streetLights(root,reflected,lamps,props=null,flood=false,span=1600){
+  const size=Math.ceil(span*.32),scale=size/span,radius=(flood?47:14)*scale
   const field=new Uint8Array(size*size)
   const map=new DataTexture(field,size,size,RedFormat)
   map.magFilter=map.minFilter=LinearFilter
@@ -69,8 +69,8 @@ export function streetLights(root,reflected,lamps,props=null,flood=false){
     for(const {position:[x,y,z],fixture} of lamps){
       if(fixture?.fallen)continue
       centers.setXYZ(count++,x,y,z)
-      if(props&&!fixture)continue // Elevated bridge lights use the deck's own shader.
-      const u=(800+x)*scale-.5,v=(800-z)*scale-.5
+      if(props&&!fixture&&span===1600)continue
+      const u=(span*.5+x)*scale-.5,v=(span*.5-z)*scale-.5
       for(let j=Math.max(0,Math.ceil(v-radius));j<=v+radius&&j<size;j++)
         for(let i=Math.max(0,Math.ceil(u-radius));i<=u+radius&&i<size;i++){
           const t=1-((i-u)**2+(j-v)**2)/(radius*radius)

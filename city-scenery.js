@@ -372,8 +372,9 @@ function shadeStreets(meshes,shadow,max){
     const mat=meshes[key].material
     const base=mat.onBeforeCompile
     mat.userData.nightEmission=(mat.userData.nightEmission??'')+`
-      vec2 planUv=vec2(.5)+cityPoint.xz*vec2(1.,-1.)/1600.;
-      float poolLight=texture2D(blockShadow,planUv).r*(1.-smoothstep(.25,7.,cityPoint.y));
+      vec2 planUv=vec2(.5)+cityPoint.xz*vec2(1.,-1.)/3600.;
+      float poolLight=texture2D(blockShadow,planUv).r;
+      ${key==='road'||key==='paint'?'':'poolLight*=1.-smoothstep(.25,7.,cityPoint.y);'}
       ${max&&(key==='road'||key==='paint')?`
         // The high span has its own lamps at 17.4 metre intervals.
         if(cityPoint.z< -1408.&&abs(cityPoint.x-750.)<438.&&cityPoint.y>20.){
@@ -401,6 +402,11 @@ function shadeStreets(meshes,shadow,max){
           cover*=1.-step(800.,max(abs(cityPoint.x),abs(cityPoint.z)));
           float strength=(1.-wetSky*.97)*(1.-smoothstep(.2,7.,cityPoint.y));
           outgoingLight*=mix(vec3(1.22,1.12,1.),vec3(.53,.66,.89),cover*strength);
+        }
+        if(abs(cityPoint.x+844.)<8.){
+          float tunnel=smoothstep(0.,12.,min(cityPoint.z+211.,-72.-cityPoint.z));
+          float amber=.87+.13*cos(.54*cityPoint.z);
+          outgoingLight*=mix(vec3(1.),vec3(.48,.34,.20)*amber,tunnel);
         }
         #include <opaque_fragment>
       `)
@@ -455,7 +461,7 @@ export function cityScenery(root,max,scene){
   return {...weather,meshes,shadowGround,occluders:b.occluders,props:b.solids,
     setWet(rain,night=false){
       shade.wet.value=rain?1:0
-      if(night)lamps??=streetLights(root,weather.reflected,b.lamps,b.solids)
+      if(night)lamps??=streetLights(root,weather.reflected,b.lamps,b.solids,false,3600)
       lamps?.setNight(night)
       shade.streetPlan.value=night?lamps.map:shade.map
       weather.setWet(rain,night)

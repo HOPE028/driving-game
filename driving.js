@@ -170,6 +170,7 @@ export class Driving {
   }
   setLighting(wet,{night=false,headlights='auto'},force=false){
     const {scene,weather,track,rear}=this.world
+    this.automaticLights=headlights==='auto'
     const enabled=headlights==='on'||headlights==='auto'&&night
     if(force||scene.userData.night!==night||this.wet!==wet){
       this.wet=wet
@@ -221,6 +222,13 @@ export class Driving {
     if(track.id==='drift')car.suspension.road=driftRoadFrame(track,car)
     liveTires?.update(car,track)
     view.pose(car,ride,track)
+    const cover=track.tunnelShade?.(car)??0
+    if(this.automaticLights&&track.tunnelShade&&!world.scene.userData.night&&this.headlights!==(cover>.24)){
+      this.headlights=cover>.24
+      view.setHeadlights(this.headlights)
+      track.lighting.set(false,this.headlights,headlampPosition(car.spec))
+      world.rear.invalidate()
+    }
     if(this.headlights)track.lighting.aim(view.chassis)
     if(car.wetness)track.setRearLights(car.x,car.z,car.yaw,car.braking,car.suspension.road,car.spec.openWheel)
     this.shadow.pose(car,car.suspension,track)
@@ -233,9 +241,9 @@ export class Driving {
     track.gravelBed?.update(car,dt,this.graphics,world.economy,car===this.pose.car)
     const station=car.suspension.road?.s??0
     track.streets?.spray?.update(car,dt,liveTires?world.rival:null)
-    weather.step(dt,station)
+    weather.step(dt,station,cover)
     track.streets?.update(dt,world.camera.position,this.graphics,station,car.wetness,this.sound,car.speed,world.renderer,view)
-    if(world.scene.userData.night||track.mapDetail==='max'&&!track.tour)this.sun.mesh.visible=false
+    if(cover>.5||world.scene.userData.night||track.mapDetail==='max'&&!track.tour)this.sun.mesh.visible=false
     else this.sun.pose(car,track)
     world.rear.update(world.renderer,world,view,car,dt,cockpit)
   }

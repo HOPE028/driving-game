@@ -366,8 +366,9 @@ export function atmosphere(scene,trackId='tsukuba',photograph=null) {
       reflection=night?(wet?.074:.092):wet?.33:.48
       illuminate(0,true)
     },
-    step(dt,s){
+    step(dt,s,cover=0){
       uniforms.skyTime.value+=dt
+      if(trackId==='city')illuminate(cover)
       if(trackId==='monaco'){
         // Allow an instant for the eye to adapt at the two tunnel portals.
         const shade=T.MathUtils.smoothstep(Math.min(s-1505,1795-s),0,13)

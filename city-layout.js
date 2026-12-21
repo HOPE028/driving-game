@@ -47,7 +47,7 @@ for(const [i,block] of blocks.entries()){
 const ramps=exits.map(exit=>{
   const node=nodes.find(n=>n.x===exit.x-exit.dx*halfWidth&&n.z===exit.z-exit.dz*halfWidth)
   const end={x:exit.x+exit.dx*140,z:exit.z+exit.dz*140}
-  return exit.dx>0?{a:node,b:end}:{a:end,b:node}
+  return exit.dx+exit.dz>0?{a:node,b:end}:{a:end,b:node}
 })
 
 // Signed distance is to a change in driving surface, not a solid wall.
@@ -63,8 +63,9 @@ function locate(x,z){
   let nx=d===x-minX?-1:d===maxX-x?1:0,nz=nx?0:d===z-minZ?-1:1
   // The curb follows the sides of the ramp instead of crossing its mouth.
   if(d>=0&&d<halfWidth){
-    if(nz===-1)d=Math.max(d,north.halfWidth-Math.abs(x-north.x))
-    if(nx===1)d=Math.max(d,east.halfWidth-Math.abs(z-east.z))
+    for(const exit of exits)if(nx===exit.dx&&nz===exit.dz){
+      d=Math.max(d,exit.halfWidth-Math.abs(nx?z-exit.z:x-exit.x))
+    }
   }
   let lawn=false
   for(const b of blocks){
@@ -96,22 +97,19 @@ function locate(x,z){
 }
 
 // Close only the back of the outer shop rows. Split the perimeter at
-// the two actual exits. Separate wall segments allow driving back in.
+// the actual exits. Separate wall segments allow driving back in.
 const perimeter=[]
 function fence(x,z,width,length){
   perimeter.push({x,z,yaw:0,spec:{width,length}})
 }
 const l=bounds.minX-16,r=bounds.maxX+16,a=bounds.minZ-16,t=bounds.maxZ+16
-const [north,east]=exits
-fence(l,(a+t)/2,1,t-a+1)
-fence((l+r)/2,t,r-l+1,1)
-for(const [lo,hi] of [[l,north.x-north.halfWidth],[north.x+north.halfWidth,r]])
-  fence((lo+hi)/2,a,hi-lo,1)
-for(const [lo,hi] of [[a,east.z-east.halfWidth],[east.z+east.halfWidth,t]])
-  fence(r,(lo+hi)/2,1,hi-lo)
+for(const {x,z,dx,dz,halfWidth:w} of exits){
+  if(dx)for(const [lo,hi] of [[a-.5,z-w],[z+w,t+.5]])fence(x+16*dx,(lo+hi)/2,1,hi-lo)
+  if(dz)for(const [lo,hi] of [[l-.5,x-w],[x+w,r+.5]])fence((lo+hi)/2,z+16*dz,hi-lo,1)
+}
 function wallContact(car){
   const {x,z}=car
-  if(x>l+5&&x<r-5&&z>a+5&&z<t-5&&z>bounds.minZ+5&&x<bounds.maxX-5)return null
+  if(x>bounds.minX+5&&x<bounds.maxX-5&&z>bounds.minZ+5&&z<bounds.maxZ-5)return null
   for(const box of perimeter){
     if(Math.abs(x-box.x)>box.spec.width/2+5||Math.abs(z-box.z)>box.spec.length/2+5)continue
     const hit=contactOverlap(car,box)
@@ -123,12 +121,17 @@ function heightNear(x,z){
   const road=locate(x,z)
   return road.baseY+road.height
 }
+function tunnelShade({x,z}){
+  if(Math.abs(x+844)>9)return 0
+  const t=Math.max(0,Math.min(1,Math.min(z+211,-72-z)/12))
+  return t*t*(3-2*t)
+}
 
 // There is no lap station in touring. The one sample is a spawn frame
 // for shared setup code. Maps and traffic use the entire graph above.
 const start={...spawn,s:0,nx:1,nz:0,halfWidth,left:halfWidth,right:halfWidth}
 export const city = {
   id:'city',surface:'asphalt',spawn,nodes,roads,blocks,bounds,halfWidth,routes,ramps,
-  locate,wallContact,barrierMaterial:()=>'concrete',
+  locate,wallContact,tunnelShade,barrierMaterial:()=>'concrete',
   length:0,centerline:[start],sample:()=>start,heightNear
 }

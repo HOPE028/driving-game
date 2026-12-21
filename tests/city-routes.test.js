@@ -2,12 +2,13 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {CARS} from '../cars.js'
 import {city} from '../city-layout.js'
-import {circles,coastLoop,decks,exits,routeContact,routeHeight,routeName,routeSurface,routes} from '../city-routes.js'
+import {circles,coastLoop,decks,exits,routeContact,routeHeight,routeName,routeSurface,routes,valleyLoop} from '../city-routes.js'
 
 const spec=CARS.find(c=>c.id==='raptor')
 const near=(a,b,epsilon=1e-6)=>assert.ok(Math.abs(a-b)<epsilon, a+' differs from '+b)
 
-test('both exits connect to open roundabout mouths and stay flat at the zebra crossings',()=>{
+test('all four exits connect to open roundabout mouths and stay flat at the zebra crossings',()=>{
+  assert.equal(exits.length,4)
   for(const {x,z,dx,dz} of exits){
     const yaw=Math.atan2(-dx,-dz)
     const node=city.nodes.find(n=>n.x+dx*city.halfWidth===x&&n.z+dz*city.halfWidth===z)
@@ -23,6 +24,35 @@ test('both exits connect to open roundabout mouths and stay flat at the zebra cr
       if(i===end)assert.ok(surface.name.endsWith('Circle'))
     }
   }
+})
+
+test('the western circuit links the summit to the port and keeps the pier centre clear',()=>{
+  assert.ok(valleyLoop.length>14000)
+  const visited=new Set()
+  let previous=valleyLoop.sample(-1)
+  for(let i=0;i<valleyLoop.length;i++){
+    const q=valleyLoop.sample(i),surface=routeSurface(q.x,q.z)
+    visited.add(surface.name)
+    const speed=Math.hypot(q.x-previous.x,q.z-previous.z)
+    assert.ok(speed>.8&&speed<1.2)
+    assert.ok(Math.abs(Math.sin(q.yaw-previous.yaw))<.08)
+    near(q.y,surface.baseY,.01)
+    assert.equal(routeContact({...q,spec}),null)
+    if(surface.name==='Harbour Drift Pier')assert.ok(Math.hypot(q.x-965,q.z-432)>39)
+    previous=q
+  }
+  assert.deepEqual(visited,new Set(['Maple Pass','Hinoki Pass','Cedar Circle','Inari Valley','Inari Mill',
+    'Hoshino Bridge','Lantern Circle','Fish Market','Harbour Drift Pier']))
+  assert.ok(decks.find(d=>d.name==='Nishi Expressway').length>1500)
+})
+
+test('the Hinoki portals transition gradually, only on the tunnel road',()=>{
+  assert.equal(city.tunnelShade({x:-844,z:-140}),1)
+  assert.equal(city.tunnelShade({x:-844,z:-50}),0)
+  assert.equal(city.tunnelShade({x:-844,z:-241}),0)
+  assert.equal(city.tunnelShade({x:-820,z:-140}),0)
+  near(city.tunnelShade({x:-844,z:-78}),.5)
+  near(city.tunnelShade({x:-844,z:-205}),.5)
 })
 
 test('all scenic roads join the circles, stay within grade limits and have matching barriers',()=>{

@@ -57,8 +57,8 @@ export async function loadCity(options={}){
         economy=low
         streets.update(tour.traffic.time,car.x,car.z)
         if(scene.fog){
-          const coast=Math.max(0,Math.min(1,Math.max(-car.z-595,car.x-510)/250))
-          scene.fog.density=car.wetness?.0057-.0021*coast:.0039-.00175*coast
+          const coast=Math.max(0,Math.min(1,Math.max(-car.z-595,Math.abs(car.x)-510,car.z-536)/250))
+          scene.fog.density=(car.wetness?.0057-.0021*coast:.0039-.00175*coast)*(scene.userData.night?1.2:1)
         }
       },
       updateHud(car,trip){hud(car,tour.traffic,trip)},

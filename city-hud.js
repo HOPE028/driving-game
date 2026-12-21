@@ -33,8 +33,13 @@ function drawOverview(){
     'North Ramp':[265,-748],'East Ramp':[588,-156],
     'Kōyō Circle':[-252,-997],'Minato Circle':[1230,42],
     'Bay Expressway':[760,-1480,'#ffcf72'],'Shrine Coast':[725,-1040,'#69f2ff'],
-    'Maple Pass':[-542,-1110,'#ff9d86'],'Harbour Road':[1340,247,'#82efcb'],
-    'Harbour Drift Pier':[1150,590,'#82efcb']
+    'Maple Pass':[-535,-1109,'#ff9d86'],'Harbour Road':[1340,247,'#82efcb'],
+    'Harbour Drift Pier':[1150,590,'#82efcb'],
+    'West Ramp':[-635,170],'South Ramp':[254,710],
+    'Hinoki Pass':[-1194,-1270,'#ff9d86'],'Cedar Circle':[-998,-48,'#b8e69c'],
+    'Inari Valley':[-1117,408,'#b8e69c'],'Inari Mill':[-1180,956,'#b8e69c'],
+    'Nishi Expressway':[-1380,177,'#ffcf72'],'Hoshino Bridge':[-490,1209,'#ffc07a'],
+    'Lantern Circle':[166,1008,'#82efcb'],'Fish Market':[702,1128,'#82efcb']
   }
   const point=p=>Math.round(p.x)+','+Math.round(p.z)
   document.getElementById('cityGrid').setAttribute('d',city.roads.map(({a,b})=>'M'+point(a)+'L'+point(b)).join(''))

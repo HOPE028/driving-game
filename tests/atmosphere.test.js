@@ -10,6 +10,25 @@ const hook=registerHooks({resolve(id,ctx,next){
 const {atmosphere}=await import('../effects.js')
 hook.deregister()
 
+test('the mountain tunnel shelters the city car from rain and restores the outside lighting',()=>{
+  const scene=new Scene(),weather=atmosphere(scene,'city',new Texture())
+  const sun=scene.children.find(c=>c.isDirectionalLight)
+  const rain=scene.children.find(c=>c.isLineSegments)
+  for(const night of [false,true]){
+    weather.set(true,night)
+    const outside=sun.intensity
+    weather.step(.05,0,1)
+    assert.equal(sun.intensity,0)
+    assert.equal(rain.visible,false)
+    weather.step(.05,0,.5)
+    assert.equal(sun.intensity,outside*.5)
+    weather.step(.05,0,0)
+    assert.equal(sun.intensity,outside)
+    assert.equal(rain.visible,true)
+  }
+  weather.dispose()
+})
+
 // The only canvas upload is a tile of random pixels.
 globalThis.document={createElement:()=>({getContext:()=>({
   createImageData:(w,h)=>({data:new Uint8ClampedArray(4*w*h)}),putImageData(){}

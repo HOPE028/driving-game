@@ -1,5 +1,5 @@
 import {city} from './city-layout.js'
-import {coastLoop,exits} from './city-routes.js'
+import {coastLoop,valleyLoop,exits} from './city-routes.js'
 
 const degree=new Map(city.nodes.map(node=>[node.id,0]))
 for(const {a,b} of city.roads){
@@ -244,7 +244,7 @@ function initialize(car){
 function placeCoast(car,dt){
   const t=car.change?.phase??1
   const side=car.change?car.side-car.change.sign*(1-t*t*(3-2*t)):car.side
-  const point=coastLoop.sample(car.s,(2+4*side)*car.direction)
+  const point=car.route.sample(car.s,(2+4*side)*car.direction)
   const angle=car.change?Math.atan(24*t*(1-t)*car.change.sign/car.change.length):0
   const yaw=point.yaw+(car.direction<0?Math.PI:0)+angle
   const delta=Math.atan2(Math.sin(yaw-car.prevYaw),Math.cos(yaw-car.prevYaw))
@@ -264,7 +264,7 @@ function placeCoast(car,dt){
 }
 
 function advanceCoast(car,player,loose,dt){
-  const {length}=coastLoop
+  const {length}=car.route
   let room=player?clearance(car,player):Infinity
   for(const other of loose)room=Math.min(room,clearance(car,other))
   let obstacle=Math.sqrt(10*room)
@@ -322,7 +322,8 @@ export class CityTraffic{
     this.loose=new Set()
     this.changing=new Set()
     this.coast=[]
-    this.packs=[[],[]]
+    this.valley=[]
+    this.packs=[[],[],[]]
     this.lanes=network()
     this.time=0
     let seed=319
@@ -350,22 +351,27 @@ export class CityTraffic{
         this.cars.push(car)
       }
     }
-    if(coastal)for(const direction of [-1,1])for(let i=0;i<level.coast;i++){
-      const s=(i+this.random()*.45)*coastLoop.length/level.coast
-      const pos=coastLoop.sample(s,2*direction)
-      if(Math.hypot(pos.x-spawn.x,pos.z-spawn.z)<24)continue
-      const spec=choose(fleet,this.random())
-      const slow=spec.id==='raptor'||this.random()<.57
-      const pace=(slow?.74:.99)+this.random()*.14
-      const car={spec,direction,s,speed:pos.speed,slow,pace,side:slow&&pos.entry>75&&pos.merge>310?1:0}
-      initialize(car)
-      placeCoast(car,0)
-      car.speed=car.limit
-      capture(car)
-      car.index=this.cars.length
-      this.cars.push(car)
-      this.coast.push(car)
+    if(!coastal)return
+    const section=(route,direction,count,list)=>{
+      for(let i=0;i<count;i++){
+        const s=(i+this.random()*.45)*route.length/count
+        const pos=route.sample(s,2*direction)
+        if(Math.hypot(pos.x-spawn.x,pos.z-spawn.z)<24)continue
+        const spec=choose(fleet,this.random())
+        const slow=spec.id==='raptor'||this.random()<.57
+        const pace=(slow?.74:.99)+this.random()*.14
+        const car={spec,route,direction,s,slow,pace,side:slow&&pos.entry>75&&pos.merge>310?1:0,
+          speed:pos.speed*(pos.speed>17?pace:1)}
+        initialize(car)
+        placeCoast(car,0)
+        capture(car)
+        car.index=this.cars.length
+        this.cars.push(car)
+        list.push(car)
+      }
     }
+    for(const direction of [-1,1])section(coastLoop,direction,level.coast,this.coast)
+    section(valleyLoop,1,Math.round(1.82*level.coast),this.valley)
   }
   unlink(car){
     const lane=car.lane
@@ -392,8 +398,8 @@ export class CityTraffic{
   recycle(car,player){
     if(this.time-car.struckAt<12||car.speed>.5||Math.hypot(car.x-player.x,car.z-player.z)<360)return
     if(car.direction){
-      const s=this.random()*coastLoop.length
-      const pos=coastLoop.sample(s,2*car.direction)
+      const s=this.random()*car.route.length
+      const pos=car.route.sample(s,2*car.direction)
       if(Math.hypot(pos.x-player.x,pos.z-player.z)<360||
         this.cars.some(o=>Math.hypot(pos.x-o.x,pos.z-o.z)<40))return
       car.s=s
@@ -426,8 +432,9 @@ export class CityTraffic{
     this.time+=dt
     if(this.coast.length){
       const packs=this.packs
-      packs[0].length=packs[1].length=0
+      for(const pack of packs)pack.length=0
       for(const c of this.coast)if(!c.loose)packs[c.direction>0?1:0].push(c)
+      for(const c of this.valley)if(!c.loose)packs[2].push(c)
       for(const pack of packs){
         pack.sort((a,b)=>(a.s-b.s)*a.direction)
         for(let i=0;i<pack.length;i++){

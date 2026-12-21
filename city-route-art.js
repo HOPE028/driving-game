@@ -1,5 +1,7 @@
 import {Batch,randomSequence,texture} from './scenery.js'
 import {decks,circles,routeRails,routeHeight} from './city-routes.js'
+import {country} from './city-country.js'
+import {southPort} from './city-port.js'
 
 const sides=[-1,1],tau=2*Math.PI
 const silver=0xacb8c2,white=0xfffaea,amber=0xffae32,red=0xde3d28,steel=0x3f546a
@@ -50,10 +52,20 @@ function viaducts(b,frame,max){
   }
 }
 
-function parapets(b){
-  for(const [i,{a,b:c,median}] of routeRails().entries()){
+function parapets(b,frame){
+  for(const [i,{a,b:c,median,open}] of routeRails().entries()){
     const dx=c.x-a.x,dz=c.z-a.z,w=(median?.28:.23)/Math.hypot(dx,dz)
     const corner=(p,k,h)=>[p.x-k*dz*w,p.y+h,p.z+k*dx*w]
+    if(open){
+      const {box}=frame(a.x,a.z,-dz*w/.23,dx*w/.23)
+      box(0,a.y+.38,0,.14,.86,.14,0x6e7a7d,b.metal)
+      if(i%2===0)box(0,a.y+.83,0,.18,.085,.092,i%4?amber:white,b.metal)
+      for(const [l,r,y,h,tint] of [[-.38,-.12,.45,.57,0x7b878e],[-.12,-.38,.57,.71,silver],
+        [-.38,.38,.71,.71,white],[.38,.12,.71,.57,silver],[.12,.38,.57,.45,0x7b878e]]){
+        b.metal.quad(corner(a,l,y),corner(c,l,y),corner(c,r,h),corner(a,r,h),tint)
+      }
+      continue
+    }
     const top=median?.81:.94
     for(const k of sides){
       const face=(lo,hi,color)=>b.metal.quad(corner(a,k,lo),corner(c,k,lo),
@@ -108,7 +120,10 @@ function signs(b,frame){
     ['E1','湾岸高速','Bay Expressway'],['P','ドリフト広場','Drift Pier'],
     ['R3','神社海岸','Shrine Coast'],['R8','紅葉峠','Maple Pass'],
     ['C1','光市街','Hikari City'],['E1','港大橋','Minato Bridge'],
-    ['P','ドリフト広場','Drift Pier']
+    ['P','ドリフト広場','Drift Pier'],['R6','檜峠','Hinoki Pass'],
+    ['E2','西高速','Nishi Expressway'],['R9','稲荷の里','Inari Valley'],
+    ['R4','魚市場','Fish Market'],['E2','星野大橋','Hoshino Bridge'],
+    ['C1','光市街','Hikari City'],['R6','檜隧道','Hinoki Tunnel']
   ]
   const canvas=document.createElement('canvas')
   canvas.width=512;canvas.height=160*entries.length
@@ -132,13 +147,14 @@ function signs(b,frame){
     ctx.font='bold 36px Arial'
     ctx.fillText(en,275,129,295)
     ctx.translate(462,80)
-    if(i===1||i===2)ctx.rotate(Math.PI/2)
-    if(i===3)ctx.rotate(-Math.PI/2)
+    if([1,2,7,11].includes(i))ctx.rotate(Math.PI/2)
+    if([3,9,10,12].includes(i))ctx.rotate(-Math.PI/2)
     ctx.fillRect(-8,-8,16,49)
     ctx.beginPath();ctx.moveTo(-29,-6);ctx.lineTo(0,-43);ctx.lineTo(29,-6);ctx.fill()
     ctx.restore()
   }
   b.signs=new Batch('Bay · direction signs',texture(ctx))
+  b.signUV=id=>[.002,1-(160*id+158)/canvas.height,.998,1-(160*id+2)/canvas.height]
   b.signs.mat.userData.nightEmission='outgoingLight+=diffuseColor.rgb*.32;'
   function gantry(x,z,nx,nz,ids,w=9.3){
     const y=routeHeight(x,z)
@@ -153,7 +169,7 @@ function signs(b,frame){
     for(const [i,id] of ids.entries()){
       const width=ids.length===3?6.43:7.8,u=(i-(ids.length-1)/2)*(width+.06)
       box(u,y+7,-.22,width,2.46,.21,steel,b.metal)
-      wall(b.signs,u,y+7,-.34,width-.06,2.4,[.002,1-(160*id+158)/canvas.height,.998,1-(160*id+2)/canvas.height])
+      wall(b.signs,u,y+7,-.34,width-.06,2.4,b.signUV(id))
     }
   }
   gantry(0,-44,1,0,[0,1])
@@ -164,6 +180,9 @@ function signs(b,frame){
   gantry(0,-1070,-1,0,[4],10.35)
   gantry(330,-1420,0,1,[5],10.35)
   gantry(1167,-1420,0,-1,[5],10.35)
+  gantry(-713,64,0,-1,[9,8,7],10.35)
+  gantry(121,717,-1,0,[10,11],10.35)
+  gantry(-844,-45,-1,0,[12],7.45)
 }
 
 export function buildRoutes(b,frame,max){
@@ -174,11 +193,13 @@ export function buildRoutes(b,frame,max){
   b.hills=new Batch('Bay · islands and volcanic skyline')
   viaducts(b,frame,max)
   circlesAndPier(b,frame)
-  parapets(b)
+  parapets(b,frame)
   signs(b,frame)
   shore(b,frame,max)
   bridge(b,frame,max)
   harbour(b,frame)
+  country(b,frame,max,{torii,pagoda,cable})
+  southPort(b,frame,max,cable)
 }
 
 // A ribbon pair keeps long, narrow cables visible from the side and from
@@ -299,8 +320,8 @@ function shore(b,frame,max){
     if(x+w>512)c.fillRect(x-512,z,w,1)
   }
   b.bay=new Batch('Bay · water',texture(c))
-  b.bay.quad([-1850,-4,-2600],[2780,-4,-2600],[2780,-4,1650],[-1850,-4,1650],
-    0xffffff,[0,0,57,44])
+  b.bay.quad([-2750,-4,-2650],[2780,-4,-2650],[2780,-4,2260],[-2750,-4,2260],
+    0xffffff,[0,0,68,51])
   const {box}=frame(0,0,1,0)
   // Continue the city's outer pavement down to the seawall.
   box(-4,-3.12,34,1316,6,1409,0x59636d,b.foundation)
