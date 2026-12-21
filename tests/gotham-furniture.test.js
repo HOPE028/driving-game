@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {registerHooks} from 'node:module'
-import {Group} from '../vendor/three.core.min.js'
+import {Group,Mesh,Texture} from '../vendor/three.core.min.js'
 import {Batch} from '../scenery.js'
 import {CityProps} from '../city-props.js'
 import {looseItem} from '../gotham-sidewalk.js'
@@ -17,7 +17,26 @@ const hook=registerHooks({resolve(id,ctx,next){
   return {url:new URL('../vendor/three.module.min.js',import.meta.url).href,shortCircuit:true}
 }})
 const {streets}=await import('../city-scenery.js')
+const {illumination}=await import('../gotham-light.js')
 hook.deregister()
+
+test('Gotham lighting works with and without the County furniture batch',()=>{
+  const names=['road','paint','walk','props','city','relief','metal','lawn','hardware']
+  for(const county of [false,true]){
+    const meshes=Object.fromEntries(names.map(name=>[name,new Mesh()]))
+    if(county)meshes.loose=new Mesh()
+    const map=new Texture()
+    const lights=illumination(meshes,map)
+    lights.lighting.set(true,true,[0,0,0])
+    for(const {material} of Object.values(meshes)){
+      const shader={uniforms:{},vertexShader:'',fragmentShader:''}
+      material.onBeforeCompile(shader)
+      assert.equal(shader.uniforms.lightPlan.value,map)
+      assert.equal(shader.uniforms.headlights.value,true)
+    }
+    lights.dispose()
+  }
+})
 
 const kinds=['pylon','bin','sack','crate','hurdle']
 const spec=CARS.find(c=>c.id==='sti')

@@ -173,7 +173,9 @@ export function illumination(meshes,map,scans,ultra=false){
     tex.needsUpdate=true
     detail[name+'Map']={value:tex}
   }
-  const surfaces=['road','paint','walk','props','city','relief','metal','lawn','hardware','loose']
+  const surfaces=['road','paint','walk','props','city','relief','metal','lawn','hardware']
+  // Only County streams loose street furniture as a separate batch.
+  if(meshes.loose)surfaces.push('loose')
   if(meshes.sand)surfaces.push('sand')
   if(meshes.ashlar)surfaces.push('ashlar')
   for(const key of surfaces){
