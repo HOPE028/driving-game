@@ -13,7 +13,7 @@ import {PhoneMenu} from './phone-menu.js'
 import {packCar} from './wheel-protocol.js'
 import {drivingSettings,isVolume} from './wheel-options.js'
 import {lockRange} from './wheel-tilt.js'
-import {FramePacing,PauseRate,pauseReport,automaticSize,gpuMeter,levels} from './pacing.js'
+import {FramePacing,EnergySaverTip,PauseRate,pauseReport,automaticSize,gpuMeter,levels} from './pacing.js'
 import {maxResolution,setMapDetail} from './graphics.js'
 import {loadVehicle,finishes,contactShadow} from './vehicle-view.js'
 import {downloadVehicle,downloadModel} from './model-loading.js'
@@ -76,6 +76,7 @@ prefs.carplayEnabled=prefs.carplayEnabled!==false
 prefs.automaticPerformance=(prefs.automaticPerformance??prefs.dynamicResolution)===true
 delete prefs.dynamicResolution
 prefs.diagnostics=prefs.diagnostics===true
+prefs.energySaverTips=prefs.energySaverTips!==false
 const cameras=Array.from(el('camera').options,option=>option.value)
 if(!cameras.includes(prefs.camera))prefs.camera='chase'
 if(prefs.cameraFeel!=='fun')prefs.cameraFeel='simulation'
@@ -90,6 +91,10 @@ let renderer,studio,world,game,view,studioShadow,race,ai,drivingLine
 let dirty=true,mode='loading',panel='',last=0,showUntil=0,driver
 let nextHud=0,nextTelemetry=0,resizePending=false
 const pacing=new FramePacing(),pausedRate=new PauseRate()
+const energyTip=new EnergySaverTip(navigator,el('energyTip'))
+function watchPower(){
+  return mode==='drive'&&prefs.energySaverTips&&energyTip.enabled
+}
 let gpu,gpuMs=0,frameStart=0,work=0,measured=0,lastSample=0
 const frameHistory=[]
 const held=new Set()
@@ -330,6 +335,7 @@ function resize(){
   dirty=true
 }
 function resetMeter(restart=false){
+  energyTip.hide()
   if(restart){
     pacing.reset()
     frameHistory.length=0
@@ -480,7 +486,7 @@ function applySettings(){
   label('lookAroundHelp',cameraControls.toggle
     ?'Press '+prefs.lookAround+' to look around. Press again to smoothly return to your driving view.'
     :'Hold '+prefs.lookAround+' to look around. Release to smoothly return to your driving view.')
-  for(const key of ['audio','dramaticMode','abs','tc','steeringAssist','drivingLine','ghost','showPace','frameRate','carplayEnabled','phoneFeel','automaticPerformance','diagnostics'])el(key).checked=prefs[key]
+  for(const key of ['audio','dramaticMode','abs','tc','steeringAssist','drivingLine','ghost','showPace','frameRate','energySaverTips','carplayEnabled','phoneFeel','automaticPerformance','diagnostics'])el(key).checked=prefs[key]
   sound.dramaticMode=prefs.dramaticMode
   syncDamageSettings()
   el('fps').hidden=!prefs.frameRate&&!prefs.diagnostics
@@ -1469,6 +1475,7 @@ function inputs(){
       syncDrivingLine()
       return
     }
+    if(b.id==='energySaverTips')energyTip.reset()
     if(b.id==='graphics'||b.id==='automaticPerformance'){
       resetMeter(true)
       requestSize()
@@ -1840,7 +1847,7 @@ function hud(now){
 }
 function beginFrame(){
   frameStart=performance.now()
-  if(!document.hidden&&(prefs.automaticPerformance||prefs.diagnostics))gpu.begin()
+  if(!document.hidden&&(prefs.automaticPerformance||prefs.diagnostics||pacing.limited>0&&watchPower()))gpu.begin()
   if(prefs.diagnostics){
     renderer.info.autoReset=false
     renderer.info.reset()
@@ -1849,7 +1856,7 @@ function beginFrame(){
 function monitor(now){
   gpu.end()
   if(prefs.diagnostics)renderer.info.autoReset=true
-  if(document.hidden||(!prefs.frameRate&&!prefs.diagnostics&&!prefs.automaticPerformance))return
+  if(document.hidden||(!prefs.frameRate&&!prefs.diagnostics&&!prefs.automaticPerformance&&!watchPower()))return
   const interval=now-lastSample
   if(!lastSample){lastSample=now;return}
   lastSample=now
@@ -1859,6 +1866,7 @@ function monitor(now){
   const quality=world.scene.userData.quality
   if(!pacing.record(interval,prefs.automaticPerformance,gpuMs,quality?.canBoost,work/measured))return
   if(pacing.changed)requestSize()
+  if(watchPower()&&!menu.open)energyTip.update(now,pacing)
   if(prefs.frameRate||prefs.diagnostics){
     let message=pacing.fps+' FPS  ·  '+(quality?.width??canvas.width)+' × '+(quality?.height??canvas.height)
     if(prefs.diagnostics){

@@ -27,6 +27,7 @@ export const groups = {
     ['graphics', 'Graphics', { adaptive: 'Standard', performance: 'Performance', max: 'Max Max Max' }],
     ['automaticPerformance', 'Automatic performance'],
     ['frameRate', 'Show frame rate'],
+    ['energySaverTips', 'Chrome Energy Saver tips', null, 'Warn on the main screen about a possible 30 FPS limit.'],
     ['rivalDetail', 'Rival car detail', { performance: 'Performance', balanced: 'Balanced', quality: 'Quality' }],
     ['carplayEnabled', 'In-car apps and music'],
     ['diagnostics', 'Performance diagnostics'],

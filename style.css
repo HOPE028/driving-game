@@ -189,6 +189,28 @@ body:has(#weatherPicker:popover-open) #weather .selectArrow{transform:rotate(-90
 #status{bottom:12%;color:#fff}
 #status:not(:empty),#notice>span{display:block;padding:9px 16px;background:#10141cc4;border-left:4px solid var(--red);border-radius:2px}
 #notice{top:var(--base)}
+#energyTip{
+  position:absolute;z-index:2;top:max(8px,var(--base) - 10px);left:50%;transform:translateX(-50%);
+  display:flex;align-items:center;gap:12px;width:max-content;max-width:94%;padding:8px 5px 8px 14px;
+  border:1px solid #ffcc613d;border-left:3px solid #ffcc61;border-radius:6px;
+  background:#0b1322f5;box-shadow:0 6px 22px #01061452;font-size:13px;line-height:1.45
+}
+#energyTip>svg{width:26px;color:#ffcc61}
+#energyTip strong{display:block;font-size:14px}
+#energyTip span{color:#cbd7e7}
+#energyTip button{width:36px;border-radius:4px;color:#d6e1ef}
+#energyTip button svg{width:17px}
+#notice:not(:empty)~#energyTip,#driftAdvice:not([hidden])~#energyTip,body:has(#menu[open]) #energyTip,
+#duel:has(#result:not([hidden]))~#energyTip,#startCue:not([hidden])~#energyTip{display:none}
+@media(max-width:1450px){
+  #energyTip{top:calc(var(--base) + 50px)}
+}
+@media(max-width:1150px){
+  #energyTip{top:4px;padding:3px 4px 3px 10px;gap:6px;font-size:12px}
+  #energyTip strong{font-size:13px}
+  #hud:has(#energyTip:not([hidden])){--base:max(54px,5vh)}
+  #energyTip>svg{display:none}
+}
 #mapbox{left:var(--edge);bottom:calc(var(--base) + 30px)}
 #mapbox .map{display:block;width:clamp(122px,12.75vw,270px);height:clamp(91px,18vh,240px);margin-bottom:4px}
 /* Keep a white route and dark edge legible across bright kerbs and asphalt. */

@@ -17,6 +17,7 @@ export class FramePacing {
   }
   pause(){
     this.slow=this.healthy=this.interruptions=this.age=0
+    this.limited=0
     this.steady=this.retry=0
     this.evenCadence=false
     this.count=this.span=0
@@ -34,6 +35,13 @@ export class FramePacing {
     const span=this.span
     this.count=this.span=0
     this.changed=false
+    const rate=n>=3?1000*(n-1)/(span-this.worst):this.fps
+    const tail=n>=3?times[Math.ceil(.95*(n-1))-1]:this.p95
+    const even=rate>=28.5&&rate<=31.5&&times[Math.floor(n*.1)]>=31&&
+      tail<=35.5&&cpuMs<13&&(!gpuMs||gpuMs<13)
+    // Fixed resolution and hidden FPS counters should get the same heads-up.
+    // Ignore startup stalls and background tabs, even with a regular tail.
+    this.limited=even&&this.fps>=28&&this.fps<=31&&this.worst<90?this.limited+1:0
     if(!automatic){
       this.steady=0
       this.evenCadence=false
@@ -48,14 +56,10 @@ export class FramePacing {
     }
 
     if(n>=3)this.interruptions=0
-    const rate=n>=3?1000*(n-1)/(span-this.worst):this.fps
-    const tail=n>=3?times[Math.ceil(.95*(n-1))-1]:this.p95
     // A power-saving browser can deliver one callback every 33 ms even
     // when the GPU is idle. Try cheaper effects and fewer pixels first.
     // If neither helps across four seconds, restore the base resolution.
     // Don't treat jitter, a busy GPU or a slow simulation as that signal.
-    const even=rate>=28.5&&rate<=31.5&&times[Math.floor(n*.1)]>=31&&
-      tail<=35.5&&cpuMs<13&&(!gpuMs||gpuMs<13)
     if(this.retry)this.retry--
     this.steady=even?this.steady+1:0
     if(this.evenCadence){
@@ -95,6 +99,61 @@ export class FramePacing {
       this.slow=this.healthy=this.age=0
     }
     return true
+  }
+}
+
+// Chrome exposes no Energy Saver switch to pages. Look for the effect,
+// check for external power if supported, and phrase this as a suggestion.
+// No battery level, telemetry, polling timer or extra animation loop.
+export class EnergySaverTip {
+  constructor(nav,tip){
+    const agent=nav.userAgentData
+    this.supported=agent?.brands
+      ?!agent.mobile&&agent.brands.some(b=>b.brand==='Google Chrome')
+      :/Chrome\//.test(nav.userAgent)&&!/(Android|Mobile|Edg\/|OPR\/)/.test(nav.userAgent)
+    this.nav=nav
+    this.tip=tip
+    this.reset()
+    tip.querySelector('button').onclick=()=>{
+      this.dismissed=true
+      this.hide()
+    }
+  }
+  reset(){
+    this.dismissed=this.shown=false
+    this.hide()
+  }
+  hide(){
+    this.tip.hidden=true
+    this.until=this.recovered=0
+  }
+  get enabled(){
+    return this.supported&&!this.dismissed
+  }
+  async checkPower(){
+    this.checked=true
+    try{
+      this.battery=await this.nav.getBattery?.()
+      if(this.battery?.charging)this.hide()
+    }catch{} // Battery access can be restricted, including inside an iframe.
+  }
+  update(now,{limited,fps}){
+    if(!this.enabled)return
+    if(limited>=2&&!this.checked)this.checkPower()
+    if(fps>=50){
+      if(++this.recovered>=6)this.shown=false
+      if(!this.tip.hidden)this.hide()
+      return
+    }
+    this.recovered=0
+    if(this.battery?.charging||!limited||this.until&&now>=this.until){
+      if(!this.tip.hidden)this.hide()
+      return
+    }
+    if(this.shown||limited<(this.battery?4:6))return
+    this.shown=true
+    this.until=now+12000
+    this.tip.hidden=false
   }
 }
 

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {FramePacing,PauseRate,pauseReport,automaticSize,gpuMeter} from '../pacing.js'
+import {FramePacing,EnergySaverTip,PauseRate,pauseReport,automaticSize,gpuMeter} from '../pacing.js'
 
 function windowAt(p,ms,{gpu=10,boost=false,auto=true}={}){
   while(!p.record(ms,auto,gpu,boost)){}
@@ -211,4 +211,79 @@ test('a pause compares actual idle callbacks with driving without blaming a load
   p.sample(now+=1000/60)
   p.sample(now+=111)
   assert.equal(read(60),60)
+})
+
+function chromeTip(extras={}){
+  const close={}
+  const popup={querySelector:()=>close}
+  const tip=new EnergySaverTip({userAgentData:{brands:[{brand:'Google Chrome'}]},...extras},popup)
+  return {tip,popup,close}
+}
+
+test('a stable 30 FPS on battery warns once with or without automatic resolution and stops on recovery',async()=>{
+  for(const auto of [false,true]){
+    const p=new FramePacing(),battery={charging:false}
+    let reads=0,now=0
+    const {tip,popup,close}=chromeTip({getBattery:async()=>{reads++;return battery}})
+    async function drive(hz,seconds){
+      for(let i=0;i<seconds;i++){
+        if(hz===30)p.record(66.67,auto,6,false)
+        windowAt(p,1000/hz,{auto,gpu:6})
+        tip.update(now+=1000,p)
+        await Promise.resolve()
+      }
+    }
+    await drive(120,3)
+    assert.equal(reads,0)
+    await drive(30,3)
+    assert.equal(popup.hidden,true)
+    await drive(30,1)
+    assert.equal(popup.hidden,false)
+    await drive(120,1)
+    assert.equal(popup.hidden,true)
+    await drive(120,7)
+    battery.charging=true
+    await drive(30,8)
+    assert.equal(popup.hidden,true)
+    battery.charging=false
+    await drive(30,1)
+    assert.equal(popup.hidden,false)
+    close.onclick()
+    await drive(120,10)
+    await drive(30,8)
+    assert.equal(popup.hidden,true)
+    assert.equal(reads,1)
+    assert.equal(tip.enabled,false)
+    if(!auto)assert.equal(p.level,0)
+  }
+})
+
+test('power tips ignore regular slow loads, jitter, tab switches and non-Chrome browsers',()=>{
+  for(const userAgent of ['Version/18.1 Safari/605.1','Firefox/139','Chrome/128 Edg/128','Android Chrome/125 Mobile']){
+    assert.equal(chromeTip({userAgentData:null,userAgent}).tip.enabled,false)
+  }
+  assert.equal(chromeTip({userAgentData:null,userAgent:'Mac Chrome/150 Safari/537.36'}).tip.enabled,true)
+  assert.equal(chromeTip({userAgentData:{mobile:true,brands:[{brand:'Google Chrome'}]}}).tip.enabled,false)
+  for(const [ms,gpu,cpu] of [[1000/30,25,7],[1000/30,0,19],[50,5,5],[33.33,0,4]]){
+    const p=new FramePacing()
+    for(let i=0;i<8;i++){
+      while(!p.record(ms===33.33&&p.count%2?22:ms,false,gpu,false,cpu)){}
+      assert.equal(p.limited,0)
+    }
+    windowAt(p,1000/30)
+    assert.equal(p.limited,1)
+    p.pause()
+    assert.equal(p.limited,0)
+  }
+})
+
+test('unavailable battery status delays the hint, which clears even if the limit stays',async()=>{
+  for(const getBattery of [undefined,async()=>{throw Error('Restricted')}]){
+    const {tip,popup}=chromeTip({getBattery})
+    for(let limited=1;limited<=30;limited++){
+      tip.update(1000*limited,{limited,fps:30})
+      await Promise.resolve()
+      assert.equal(!popup.hidden,limited>=6&&limited<18)
+    }
+  }
 })
