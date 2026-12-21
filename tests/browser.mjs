@@ -216,6 +216,32 @@ async function checkShifts(p, up, down, unusedUp, unusedDown) {
   }
 }
 
+export async function rocketHintTest(p) {
+  await p.waitForSelector('#drive', {timeout:60000})
+  if(await p.isVisible('#skipWheel'))await p.click('#skipWheel')
+  const hint = p.locator('#rocketHint')
+  for (const car of ['batmobile','r35']) {
+    await p.click('#cars')
+    await p.click(`#carOptions [data-car="${car}"]`)
+    await p.click('#drive')
+    await p.waitForSelector('#hud[data-hints=ready]')
+    if (await hint.isVisible()) throw Error('Rocket hint appeared before GO')
+    await p.waitForSelector('#hud[data-hints=driving]')
+    if (car === 'r35') {
+      if (await hint.isVisible()) throw Error('Rocket hint carried over to the GT-R')
+      return
+    }
+    await hint.waitFor({state:'visible'})
+    if (await hint.locator('kbd').innerText() !== 'Left Shift') throw Error('Wrong rocket key')
+    await p.keyboard.press('ShiftLeft')
+    await hint.waitFor({state:'hidden'})
+    await p.keyboard.press('ShiftLeft')
+    await hint.waitFor({state:'visible'})
+    await p.keyboard.press('Escape')
+    await p.click('#pauseGarage')
+  }
+}
+
 export async function shiftTest(p) {
   async function checkBindings(up, down) {
     for (const [id, key] of [['shiftUp', up], ['shiftDown', down]]) {

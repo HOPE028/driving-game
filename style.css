@@ -199,6 +199,15 @@ body:has(#weatherPicker:popover-open) #weather .selectArrow{transform:rotate(-90
 .distance b{color:white;font-size:16px;font-style:italic}
 @media(max-height:550px){.distance{display:none}}
 #meters{right:var(--edge);bottom:var(--base);width:clamp(190px,18vw,390px);transform:skew(-8deg)}
+#rocketHint{
+  position:absolute;right:0;bottom:calc(100% + 12px);white-space:nowrap;
+  padding:5px 9px;border-radius:5px;background:#0a1423ce;font-size:clamp(12px,.9vw,16px)
+}
+#rocketHint kbd{margin:0 2px;color:#a6e7ff;border-color:#43bcff;background:#12345c;font-size:inherit}
+/* Keep the cockpit screen clear and the gauges still as boost availability changes. */
+#hud.cockpit.rocket #meters{bottom:max(var(--base),40px)}
+#hud.cockpit #rocketHint{bottom:auto;top:calc(100% + 5px);padding-block:3px}
+body:has(#menu[open]) #rocketHint,#duel:not([hidden]):has(#result:not([hidden]))~#meters #rocketHint{display:none}
 .digital{display:flex;align-items:center;gap:8px;font-weight:600;margin:9px 0 6px;line-height:1}
 #gearbox{display:flex;flex-direction:column;align-items:center}
 #gearNum{font-size:clamp(26px,2.8vw,64px);background:#ef2232;padding:2px .23em;min-width:1.17em;text-align:center}

@@ -721,6 +721,7 @@ function start(duelRain,raceLaps,difficulty){
   crash.configure(game.car)
   hudPanel.classList.toggle('practice',!!game.trial.drift)
   hudPanel.classList.toggle('touring',game.trial.touring)
+  hudPanel.classList.toggle('rocket',!!game.car.spec.rocket)
   if(game.trial.touring)el('startCue').hidden=true
   if(game.trial.drift){
     el('startCue').hidden=true
@@ -729,7 +730,7 @@ function start(duelRain,raceLaps,difficulty){
   setMode('drive');audioGesture()
   if(prefs.mapDetail==='max'&&world.track.mapDetail!=='max'){
     notify('Max scenery unavailable · Using Performance for this run',5)
-  }else if(game.car.spec.rocket)notify((phone.owned?'Tap Rocket':'Left Shift')+' · 2 s spin-up + '+game.car.spec.rocket.seconds+' s boost',4)
+  }else if(phone.owned&&game.car.spec.rocket)notify('Tap Rocket · 2 s spin-up + '+game.car.spec.rocket.seconds+' s boost',4)
   else notify('')
   syncDrivingLine()
   if(fromGarage)sound.startEngine(game.car,game.cockpit)
@@ -1553,6 +1554,10 @@ function hud(now){
   if(t.touring)world.track.updateHud(c,t.distance)
   else if(t.drift)driftHud(c,t)
   else lapHud(t,now)
+  const rocketHint=el('rocketHint')
+  const waitingForGo=t.duel?!t.running:t.countdown>0
+  const showRocket=!phone.owned&&!waitingForGo&&c.canFireRocket
+  if(rocketHint.hidden===showRocket)rocketHint.hidden=!showRocket
   label('speed',Math.round(c.speed*3.6))
   const gear=el('gearNum'),number=c.gear<0?'R':String(c.gear)
   if(gear.textContent!==number){

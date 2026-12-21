@@ -484,13 +484,17 @@ export class Vehicle {
     return clamp(target, -s.steeringLock, s.steeringLock)
   }
 
+  get canFireRocket() {
+    return !!this.spec.rocket && !this.rocketSpool && !this.rocketBurn && !this.rocketCooldown &&
+      this.gear >= 1 && this.forwardSpeed >= -.5 && !this.braking &&
+      !this.parts?.disabled && !this.overturned && !this.suspension.airborne
+  }
+
   // Only one phase runs at a time. Count simulation time so a slow frame
   // cannot fire a delayed launch after braking or pausing.
   fireRocket() {
+    if (!this.canFireRocket) return false
     const jet = this.spec.rocket
-    if (!jet || this.rocketSpool || this.rocketBurn || this.rocketCooldown ||
-        this.gear < 1 || this.forwardSpeed < -.5 || this.braking ||
-        this.parts?.disabled || this.overturned || this.suspension.airborne) return false
     this.rocketDelay = this.rocketWarm ? jet.warmSpool : jet.spool
     this.rocketSpool = this.rocketDelay
     return true

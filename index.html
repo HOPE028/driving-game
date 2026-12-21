@@ -47,7 +47,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
 </script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23ff313b' d='M1 21L8 3h6L7 21zm9 0 7-18h6l-7 18z'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="velocity.css?v=1">
-<link rel="stylesheet" href="style.css?v=conditions1">
+<link rel="stylesheet" href="style.css?v=rocketHint1">
 <link rel="stylesheet" href="car-menu.css?v=gallery1">
 <link rel="stylesheet" href="controls.css?v=formula2">
 <link rel="stylesheet" href="race-menu.css?v=grid2">
@@ -172,7 +172,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./suspension.js":"./suspension.js?v=anchor1",
   "./motion.js":"./motion.js?v=rocket1",
   "./tire-plume.js":"./tire-plume.js?v=tires1",
-  "./physics.js":"./physics.js?v=gold",
+  "./physics.js":"./physics.js?v=rocketHint1",
   "./session.js":"./session.js?v=district1",
   "./drift-layout.js":"./drift-layout.js?v=drift3",
   "./drift-scenery.js":"./drift-scenery.js?v=grandtour1",
@@ -599,6 +599,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   </section>
   <div id="controllerWarning" role="status" hidden>Controller disconnected</div>
   <section id="meters">
+    <div id="rocketHint" hidden>Press <kbd>Left Shift</kbd> for rocket boost</div>
     <img id="liveWheel" src="wheel-rim.svg" alt="Phone wheel" hidden>
     <div class="meter-row pressure">Brake<i><span id="brakePressure"></span></i><i><span id="gasPressure"></span></i>Gas</div>
     <div class="tach"><div id="revs"></div></div>
@@ -1163,7 +1164,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
     <a href="CREDITS.md" target="_blank">Full credits and technical references</a>
   </section>
 </dialog>
-<script type="module" src="main.js?v=conditions1" id="gameModule"></script>
+<script type="module" src="main.js?v=rocketHint1" id="gameModule"></script>
 <script>
 // A failed static import prevents main.js from running its own startup handler.
 document.getElementById('gameModule').addEventListener('error',()=>{
