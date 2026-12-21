@@ -5,6 +5,8 @@ import {Batch} from '../scenery.js'
 import {CityProps} from '../city-props.js'
 import {gotham} from '../gotham-layout.js'
 import {county} from '../gotham-county.js'
+import {landmarks} from '../gotham-geography.js'
+import {distantLandmark,landmark,entrance,observationWheel} from '../gotham-landmarks.js'
 import {CARS} from '../cars.js'
 import {buildStreets} from '../gotham-streets.js'
 import {elevatedLine} from '../gotham-rail.js'
@@ -185,4 +187,29 @@ test('County lights have a clear support and visible lenses for every approach',
   }
   assert.equal(count,junctions.nodes.filter(n=>n.signalised).length*4)
   assert.ok(count>1600)
+})
+
+test('landmark detail is local, keeps the same collision body and uses finite coordinates',()=>{
+  const b={wheel:observationWheel({value:0}),halo(){},spill(){},caption(){}}
+  for(const key of ['walk','city','metal','props','lights','relief'])b[key]=new Batch(key)
+  b.frame=streets(b)
+  const bodies=[]
+  b.solid=(...args)=>bodies.push(args)
+  for(const site of landmarks)distantLandmark(b,site)
+  assert.equal(bodies.length,0)
+  for(const key of ['walk','props','wheel','relief'])assert.equal(b[key].pos.length,0)
+  for(const site of landmarks){
+    const start=bodies.length
+    landmark(b,site)
+    assert.ok(bodies.length>start,site.name)
+    const count=bodies.length
+    entrance(b,site,true)
+    assert.equal(bodies.length,count,site.name)
+  }
+  assert.ok(b.wheel.pos.length>0&&b.relief.pos.length>0)
+  for(const batch of Object.values(b))if(batch instanceof Batch){
+    assert.ok(batch.pos.every(Number.isFinite),batch.name)
+    assert.ok(batch.coords.every(Number.isFinite),batch.name)
+  }
+  assert.ok(bodies.flat().every(Number.isFinite))
 })

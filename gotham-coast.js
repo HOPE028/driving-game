@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {Batch} from './scenery.js'
-import {shores,parks,lakes,beaches,piers,contains,landAt,shallowsEnd,tide,position} from './gotham-geography.js'
+import {shores,parks,lakes,beaches,piers,contains,landAt,shallowsEnd,tide,runways} from './gotham-geography.js'
 import {pylon} from './gotham-pylons.js'
 import {offset} from './gotham-network.js'
 import {vacant} from './gotham-pavement.js'
@@ -49,14 +49,25 @@ export function banks(b,layout){
       }else b.sand.quad(p(0,a),p(length,a),p(length,c),p(0,c),color,[0,0,length/4,(c-a)/4])
     }
   }
-  // Runway centre lines and taxi lights are on the west side of the river.
-  for(const [u,v,angle,len] of [[71,59,-.28,2040],[86,64,.177,2190]]){
-    const p=position(u,v)
-    const q=b.frame(p.x,p.z,Math.cos(angle),Math.sin(angle))
-    q.strip(b.walk,0,0,46,len,-.027,0x383d4b)
+  // Inset threshold bars and edge lights leave both runways clear.
+  for(const {x,z,rx,rz,width,depth:len} of runways){
+    const q=b.frame(x,z,rx,rz)
+    q.strip(b.road,0,0,width,len,-.027,0x686e84)
+    for(const sign of [-1,1]){
+      q.strip(b.paint,sign*21.2,0,.28,len,-.019,0xcbd6da)
+      for(let i=-8;i<=8;i++)if(i){
+        q.strip(b.paint,i*2.27,sign*(len/2-17),1.45,24,-.02,0xe9eae2)
+        q.strip(b.lights,i*2.45,sign*(len/2-2),.55,.72,-.015,0x54ffae)
+      }
+      for(const t of [-1,1]){
+        q.strip(b.paint,t*9.4,sign*(len/2-168),4.3,32,-.02,0xe0e7ee)
+        for(let i=0;i<4;i++)q.strip(b.paint,t*9.4,sign*(len/2-242-62*i),1.36,17,-.02,0xe0e7ee)
+      }
+    }
     for(let d=-len/2+16;d<len/2;d+=40){
       q.strip(b.paint,0,d,.48,15,-.02,0xe0e7ee)
-      for(const side of [-22,22])q.strip(b.lights,side,d,.35,.56,-.017,0x82caff)
+      for(const side of [-22,22])q.strip(b.lights,side,d,.49,.65,-.017,
+        Math.abs(d)>len/2-320?0xffad55:0x98deff)
     }
   }
   for(const {road,p,sign} of layout.pavement.barricades){

@@ -1,5 +1,5 @@
-import {position,metre,beaches} from './gotham-geography.js'
-import {nearest,offset,roadNetwork} from './gotham-network.js'
+import {position,metre,beaches,landmarks} from './gotham-geography.js'
+import {nearest,offset,roadNetwork,closestStreet} from './gotham-network.js'
 import {countyJunctions} from './gotham-junctions.js'
 import {countySurface} from './gotham-surface.js'
 import {plunge} from './gotham-bay.js'
@@ -53,14 +53,27 @@ export const countyStarts=[
     'Cross from Bristol to the city. Follow the expressway into Uptown or head south on Gotham Parkway.')
 ]
 
+// Snap a destination to the road facing its entrance. A motorway
+// running over the forecourt is never a passenger drop-off point.
+function visit(site){
+  let spawn
+  const {kind,name,x,z,rx,rz,approach,depth}=site
+  const ids={prison:'institution',asylum:'asylum',circus:'circus'}
+  const id=ids[kind]??(name==='Botanical Gardens'?'botanical':name)
+  return {id,name,get spawn(){
+    if(spawn)return spawn
+    const d=approach+depth*.5
+    const {p}=closestStreet(network().streets,{x:x-rz*d,z:z+rx*d})
+    const sign=(x-p.x)*p.nx+(z-p.z)*p.nz>=0?1:-1
+    spawn={...offset(p,sign*2.2),yaw:Math.atan2(-sign*p.nz,sign*p.nx),level:0}
+    return spawn
+  }}
+}
 export const countyPlaces=[
-  place('botanical','Botanical Gardens','Botanical Drive',363,295,1),
-  place('asylum','Arkham Asylum','Asylum Road',289,365,1),
+  ...landmarks.map(visit),
   place('dixon-wharf','Dixon Docks','Dixon Docks',209,579,1),
-  place('circus','Grand Circus','Grand Circus',392,568,1),
   place('square','Times Square','Times Square',364,619,1),
   place('diamond','Diamond District','Diamond Avenue',389,470,1),
-  place('institution','Blackgate Isle','Blackgate Bridge',469,749,1),
   place('marina','Rogers Yacht Basin','Rogers Yacht Basin',458,242,1),
   place('robins','Robbinsville','Carmine Drive',527,393,1),
   place('civic-park','Sheldon Park','Sheldon Drive',537,272,1),
@@ -84,6 +97,8 @@ const drives=[
   tour('West River to the beach','west-bank','ferry','mariner','West Beach'),
   tour('Aparo to the docks','trigate','asylum','aparo-south','dixon-wharf','yards'),
   tour('Harbor and islands','adams','institution','sullivan','paris','yards'),
+  tour('Gotham after dark','mile','Amusement Wheel','Gotham Museum','botanical','asylum','Gotham University'),
+  tour('Under the towers','Heights Tower','Uptown Exchange','Diamond Tower','Gotham Plaza','Port Adams Station'),
   tour('Robinson Park to the beach','robinson','circus','essen','robins','carmine')
 ]
 

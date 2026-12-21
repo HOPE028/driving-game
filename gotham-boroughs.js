@@ -247,6 +247,10 @@ export function streetPlans(){
   street('Townsend Street',[241,506,252,521,267,532,285,540,313,549])
   street('Railroad Avenue',[217,534,230,543,258,545,266,564,301,591,318,610])
 
+  // Drives through the two large green spaces end at the front courts.
+  street('Conservatory Drive',[354,295,359,290,365,282,366,274,366,271.5])
+  street('Arkham Gate',[291,364,288,358,290,352,292,347,292,344.5])
+
   // Crossings off the southern shore. Outside the built-up grid a closed
   // end is a physical striped barricade and a turning apron.
   bridge('Waterloo Bridge',[319,693,311,699,292,706,271,718,245,728])

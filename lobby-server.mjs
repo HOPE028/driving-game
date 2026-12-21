@@ -47,7 +47,7 @@ export const allowed = new Set([
     'ai-drivers','ai-race','ai-view','rival-detail','cameras','eifel-scenery','eifel','garage-stats',
     'city-layout','city-traffic','city-tour','city-world','city-vehicles','city-fleet-detail','city-panels','paint-wear','vehicle-shell','city-scenery','city-art','city-roads','city-hud',
     'gotham-atlas','gotham-boroughs','gotham-coast','gotham-county',
-    'gotham-freeways','gotham-geography','gotham-junctions','gotham-lots',
+    'gotham-freeways','gotham-geography','gotham-junctions','gotham-landmarks','gotham-lots',
     'gotham-network','gotham-pavement','gotham-skyline','gotham-stream',
     'gotham-surface','gotham-traffic','gotham-water','gotham-visibility','gotham-world',
     'gotham-layout','gotham-buildings','gotham-expressway','gotham-art','gotham-scenery','gotham-streets',

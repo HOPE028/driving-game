@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {CrashRecovery} from '../crash-recovery.js'
 import {county} from '../gotham-county.js'
-import {beaches,landAt,metre,pierAt,piers,position,sandStart,shallowsEnd,tide} from '../gotham-geography.js'
+import {beaches,landAt,landmarks,metre,pierAt,piers,position,reserved,runways,sandStart,shallowsEnd,tide} from '../gotham-geography.js'
 import {distance,offset} from '../gotham-network.js'
 import {parcels} from '../gotham-lots.js'
 import {planTrip} from '../city-guide.js'
@@ -239,6 +239,42 @@ test('shared grid boundaries have one road owner and only crossings run offshore
         const overlap=Math.min(ds,Math.max(lo,hi))-Math.max(0,Math.min(lo,hi))
         assert.ok(overlap<.01,road.name+' duplicates '+other.road.name)
       }
+    }
+  }
+})
+
+test('landmark approaches stay clear and directions finish on the street below any flyover',()=>{
+  const names=new Set()
+  for(const site of landmarks){
+    const {x,z,name,width,depth,rx,rz,approach}=site
+    assert.ok(!names.has(name),name)
+    names.add(name)
+    const destination=county.places.find(place=>place.name===name)
+    const road=asphalt(destination.spawn,0)
+    assert.equal(road.baseY,0,name)
+    assert.equal(road.surface,'asphalt',name)
+    assert.ok(distance(site,destination.spawn)<185,name)
+    if(name==='Port Adams Station')assert.equal(road.name,'East Broadway')
+    for(const p of site.points)assert.ok(landAt(p.x,p.z)&&reserved(p.x,p.z,0),name)
+    for(let v=-depth/2-approach;v<=depth/2;v+=2){
+      const w=v< -depth/2?8:width/2
+      for(let u=-w;u<=w;u+=2){
+        const X=x+rx*u+rz*v,Z=z+rz*u-rx*v
+        assert.ok(reserved(X,Z,0)&&landAt(X,Z),name)
+        assert.ok(asphalt({x:X,z:Z},0).surface!=='asphalt',name)
+      }
+    }
+  }
+  for(const drive of county.drives)assert.ok(drive.stops.every(Boolean),drive.name)
+})
+
+test('the marked runways are open asphalt with no building lots',()=>{
+  for(const strip of runways){
+    for(let d=-strip.depth/2+1;d<strip.depth/2;d+=4)for(const u of [-15,0,15]){
+      const x=strip.x+strip.rx*u+strip.rz*d,z=strip.z+strip.rz*u-strip.rx*d
+      assert.ok(reserved(x,z,0),strip.name)
+      const road=county.locate(x,z,0)
+      assert.ok(!road.water&&road.grip>=.9,strip.name)
     }
   }
 })

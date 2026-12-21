@@ -1,7 +1,8 @@
 import {Box3,Vector3} from 'three'
 import {wharfDetail} from './gotham-coast.js'
 import {streetView} from './gotham-visibility.js'
-import {distanceToWater} from './gotham-geography.js'
+import {landmark,distantLandmark,entrance} from './gotham-landmarks.js'
+import {distanceToWater,landmarks} from './gotham-geography.js'
 import {Batch} from './scenery.js'
 import {createShadowGround} from './shadow-ground.js'
 import {parcels} from './gotham-lots.js'
@@ -12,8 +13,8 @@ const size=240
 const cell=x=>Math.floor(x/size)
 const index=(x,z)=>x+65536*z
 const owner=p=>index(cell(p.x),cell(p.z))
-const reflectedKeys=new Set(['city','props','signs','metal','lights','signals','trees','hardware','bloom'])
-const paintKeys=new Set(['road','city','props','signs','metal','lights','walk'])
+const reflectedKeys=new Set(['city','props','signs','metal','lights','signals','trees','hardware','bloom','wheel'])
+const paintKeys=new Set(['road','city','props','signs','metal','lights','walk','wheel'])
 
 // A segment belongs to its midpoint. Allow for its other end and an
 // adjacent lane when the car straddles a tile boundary on two decks.
@@ -68,11 +69,11 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
     if(!signals.has(k))signals.set(k,[])
     signals.get(k).push(node)
   }
-  const waterfront=new Map()
-  for(const site of docks){
+  const features=new Map()
+  for(const site of [...docks,...landmarks]){
     const id=owner(site)
-    if(!waterfront.has(id))waterfront.set(id,[])
-    waterfront.get(id).push(site)
+    if(!features.has(id))features.set(id,[])
+    features.get(id).push(site)
   }
   const pools=[]
   b.spill=([x,,z],r,rgb,gain)=>pools.push({x,z,r,rgb,gain})
@@ -108,7 +109,8 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
     const {x,z,id}=entry
     const meshes=[]
     const nearby=layout.network.segments.around(x,z,size/2+45)
-    if(nearby.size){
+    if(nearby.size||features.has(id)){
+      for(const site of features.get(id)??[])if(site.kind)distantLandmark(b,site)
       for(const seg of nearby)if(owner(seg.mid)===id)distantDeck(b,seg)
       for(const lot of parcels(layout.network,x,z,size)){
         if(lot.height>=19)silhouette(b,lot)
@@ -134,8 +136,11 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
     tile.lots=parcels(layout.network,x,z,size)
     for(const lot of tile.lots)skyline(b,lot)
     for(const seg of tile.roads)paving(b,layout,seg,false)
-    if(b.road.pos.length)tile.ground=createShadowGround({road:b.road,grass:b.walk})
-    for(const site of waterfront.get(id)??[])b.spill(site.lamp,22,0xffd7a5,.88)
+    for(const site of features.get(id)??[]){
+      if(site.kind)landmark(b,site)
+      else b.spill(site.lamp,22,0xffd7a5,.88)
+    }
+    if(b.road.pos.length||b.walk.pos.length)tile.ground=createShadowGround({road:b.road,grass:b.walk})
     tile.pools=pools.splice(0)
     pack(tile,false)
     tiles.set(id,tile)
@@ -143,7 +148,10 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
   }
   function decorate(tile){
     for(const seg of tile.roads)paving(b,layout,seg,true)
-    for(const site of waterfront.get(tile.id)??[])if(site.pier)wharfDetail(b,site.pier,max)
+    for(const site of features.get(tile.id)??[]){
+      if(site.pier)wharfDetail(b,site.pier,max)
+      if(site.kind)entrance(b,site,max)
+    }
     furnishings(b,layout,tile.poles,signals.get(tile.id)??[],max)
     for(const lot of tile.lots)frontage(b,lot,max)
     pack(tile,true)

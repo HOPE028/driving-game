@@ -10,7 +10,9 @@ import {images,loadImages} from './monaco-textures.js'
 import {nightAtlas,screenAtlas} from './gotham-art.js'
 import {halos,illumination,nightPaint} from './gotham-light.js'
 import {nursery} from './gotham-parks.js'
-import {beaches,parks,landAt,parkAt,beachAt} from './gotham-geography.js'
+import {observationWheel} from './gotham-landmarks.js'
+import {offset} from './gotham-network.js'
+import {beaches,parks,landAt,parkAt,beachAt,reserved} from './gotham-geography.js'
 import {banks,bridgeTowers,waterfront} from './gotham-coast.js'
 import {countySigns,vacant} from './gotham-pavement.js'
 import {harborWater} from './gotham-water.js'
@@ -82,7 +84,7 @@ function plantGardens(root,b,city,photos,map){
     const count=Math.min(1640,Math.ceil(w*d/1900))
     for(let i=0;i<count;i++){
       const x=x0+w*random(),z=z0+d*random(),h=8+random()*16
-      if(parkAt(x,z)!==park||!landAt(x,z)||beachAt(x,z))continue
+      if(parkAt(x,z)!==park||!landAt(x,z)||beachAt(x,z)||reserved(x,z,6))continue
       if(!vacant(city.network,x,z,5.8,0,h))continue
       trees.plant(x,-.06,z,h,1+i%3,.43)
       if(i%5===0)trees.plant(x+2,-.06,z,3.4,4,.69)
@@ -91,8 +93,19 @@ function plantGardens(root,b,city,photos,map){
   for(const {point,length} of beaches){
     for(let s=26;s<length-10;s+=17+random()*15){
       const {x,z}=point(s,-16-random()*9)
-      if(!landAt(x,z)||!vacant(city.network,x,z,4.3,0,11))continue
+      if(!landAt(x,z)||reserved(x,z,5)||!vacant(city.network,x,z,4.3,0,11))continue
       trees.plant(x,-.075,z,6+random()*6,2,.39)
+    }
+  }
+  // An intermittent row along the landward pavement leaves the water
+  // open on the right. Skip driveways, intersections and beach slips.
+  for(const road of city.network.streets)if(road.quay){
+    for(let s=25;s<road.length-24;s+=19+random()*13){
+      const p=road.sample(s),h=7+random()*5
+      const {x,z}=offset(p,-road.width-2.77)
+      if(!landAt(x,z)||reserved(x,z,5)||beachAt(x,z)||random()<.27)continue
+      if(!vacant(city.network,x,z,4.34,0,h,road))continue
+      trees.plant(x,-.06,z,h,1+Math.floor(random()*3),.36)
     }
   }
   trees.finish?.()
@@ -107,7 +120,7 @@ function countyWorld(root,max,scene,city,spawn,scans,photos){
   facades.mat.side=T.FrontSide
   windowGlass(facades.mat)
   const b={
-    city:facades,signs:screenAtlas(max,clock),
+    city:facades,signs:screenAtlas(max,clock),wheel:observationWheel(clock),
     road:new Batch('Gotham · asphalt',groundTexture('road','drift')),
     paint:new Batch('Gotham · markings',null,{
       polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2,...paintDetail()

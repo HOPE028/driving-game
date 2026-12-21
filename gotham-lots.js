@@ -1,4 +1,4 @@
-import {landAt,parkAt,beachAt,metre} from './gotham-geography.js'
+import {landAt,parkAt,beachAt,metre,reserved} from './gotham-geography.js'
 import {project,offset} from './gotham-network.js'
 
 // Stable street addresses keep plots identical across tile boundaries
@@ -11,7 +11,7 @@ function hash(x,z){
 
 function vacantLot(lot,near){
   const {x,z,width,depth,rx,rz}=lot
-  if(!landAt(x,z)||parkAt(x,z)||beachAt(x,z))return false
+  if(!landAt(x,z)||parkAt(x,z)||beachAt(x,z)||reserved(x,z,Math.hypot(width,depth)/2))return false
   for(const u of [-width/2,width/2])for(const d of [-depth/2,depth/2]){
     const X=x+u*rx+d*rz,Z=z+u*rz-d*rx
     if(!landAt(X,Z)||parkAt(X,Z)||beachAt(X,Z))return false

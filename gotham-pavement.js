@@ -1,7 +1,7 @@
 import {Batch,texture} from './scenery.js'
 import {highwayLamp,signalMast} from './gotham-lamps.js'
 import {clamp,offset,project} from './gotham-network.js'
-import {landAt} from './gotham-geography.js'
+import {landAt,landmarks} from './gotham-geography.js'
 
 const white=0xf5f1dc,amber=0xffbd45,steel=0x687584,dark=0x303c4a
 const sides=[-1,1]
@@ -71,7 +71,7 @@ export function countySigns(b,layout,max){
       road.key==='trigate'&&start>road.length/2?'Robert Kane Bridge':'Trigate Bridge'
     for(const dir of sides)sign(road.sample(dir>0?start:end),dir,road,bridge,'GOTHAM RIVER',false)
   }
-  const rows=Math.ceil(cards.length/cols)+1
+  const rows=Math.ceil(cards.length/cols)+2
   canvas.width=w*cols;canvas.height=h*rows
   const c=canvas.getContext('2d')
   b.boards=new Batch('Gotham · overhead signs',texture(c,4))
@@ -99,6 +99,22 @@ export function countySigns(b,layout,max){
       [(x+.004)/cols,1-(y+.987)/rows,(x+.996)/cols,1-(y+.013)/rows],0xffffff,1.28)
     frame.box(mid,p.y+size*.125+7,-.77,size*.68,.065,.14,white,b.lights)
   }
+  // Fit all entrance inscriptions in one extra strip of the same sheet.
+  // Only the nearby detail mesh references these texels.
+  const height=h/3,inscriptions=new Map()
+  c.fillStyle='#122030'
+  c.fillRect(0,canvas.height-2*h,canvas.width,h)
+  c.textBaseline='middle'
+  c.textAlign='center'
+  c.font='bold '+height*.76+'px Georgia,serif'
+  c.fillStyle='#ffdda4'
+  for(const [i,site] of landmarks.entries()){
+    const x=i%cols,y=Math.floor(i/cols)
+    c.fillText(site.name.toUpperCase(),(x+.5)*w,canvas.height-2*h+(y+.55)*height,w*.92)
+    inscriptions.set(site,[(x+.008)/cols,(2-(y+.97)/3)/rows,(x+.992)/cols,(2-(y+.03)/3)/rows])
+  }
+  b.caption=(f,site,y,d,width)=>f.wall(b.boards,0,y,d,width,width/12,
+    inscriptions.get(site),0xffffff,1.43)
   streetLetters(b,c,rows)
   b.boards.mat.map.needsUpdate=true
 }

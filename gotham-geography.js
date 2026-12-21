@@ -77,6 +77,76 @@ export const lakes=[
   feature('Mirror Lake',[316,440,318,432,325,429,330,433,331,441,326,448,321,447])
 ]
 
+// All headings are in the same frame as the street mesh. Keep the same
+// surveyed footprint for lot placement, the driver's approach and the map.
+function plot(kind,name,u,v,width,depth,height,angle,approach=0){
+  const {x,z}=position(u,v),rx=Math.cos(angle),rz=Math.sin(angle)
+  const points=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([i,j])=>({
+    x:x+(rx*i*width+rz*j*depth)/2,z:z+(rz*i*width-rx*j*depth)/2
+  }))
+  return {kind,name,x,z,rx,rz,width,depth,height,points,approach}
+}
+
+export const landmarks=[
+  plot('wheel','Amusement Wheel',459.5,206,70,17,72,1.435,32),
+  plot('museum','Gotham Museum',372,224,70,48,49,Math.PI,27),
+  plot('glass','Botanical Gardens',366,268,115,75,36,0,42),
+  plot('asylum','Arkham Asylum',292,340,155,92,65,0,58),
+  plot('prison','Blackgate Isle',462,750,173,98,45,-1.545,113),
+  plot('estate','Wayne Manor',551,49,111,71,37,Math.PI/2,54),
+  plot('control','Goodwin Tower',107,78,22,22,62,-1.893,16),
+  plot('airport','Goodwin Terminal',113,79,117,67,22,1.249,49),
+  plot('circus','Grand Circus',399,574,41,41,37,0,0),
+  plot('works','Gotham Light & Power',97,375,133,81,115,-Math.PI/2,49),
+  plot('college','Gotham University',232.5,436,62,48,56,.777,18),
+  plot('needle','Diamond Tower',391.5,621.5,41,35,285,2.964,12),
+  plot('station','Port Adams Station',508,569.5,59,40,27,-0.504,92),
+  plot('needle','Uptown Exchange',393.5,299.5,43,36,226,-1.144,13),
+  plot('needle','Heights Tower',310,236,57,53,246,-0.984,25),
+  plot('needle','Gotham Plaza',335,647,47,43,230,-2.565,18),
+  plot('glass','Robinson Pavilion',358,546,73,49,23,0.165,80)
+]
+export const runways=[
+  plot('runway','Goodwin 34',71,59,46,2040,0,-.28),
+  plot('runway','Goodwin 01',86,64,46,2190,0,.177)
+]
+
+function within(site,x,z,r){
+  const dx=x-site.x,dz=z-site.z
+  return Math.abs(dx*site.rx+dz*site.rz)<=site.width/2+r&&
+    Math.abs(dx*site.rz-dz*site.rx)<=site.depth/2+r
+}
+export function runwayAt(x,z){
+  for(const strip of runways)if(within(strip,x,z,0))return strip
+}
+
+// Only a few blocks have a special use. Index the reservations so most
+// parcel and tree candidates can skip all oriented footprint checks.
+const reservations=new Map()
+const block=(x,z)=>Math.floor(x/256)+Math.floor(z/256)*65536
+for(const site of [...landmarks,...runways]){
+  const xs=site.points.map(p=>p.x),zs=site.points.map(p=>p.z)
+  const margin=42+site.approach
+  const right=Math.max(...xs)+margin,end=Math.max(...zs)+margin
+  for(let x=Math.min(...xs)-margin;x<right+256;x+=256){
+    for(let z=Math.min(...zs)-margin;z<end+256;z+=256){
+      const id=block(x,z)
+      if(!reservations.has(id))reservations.set(id,[])
+      reservations.get(id).push(site)
+    }
+  }
+}
+export function reserved(x,z,r){
+  const sites=reservations.get(block(x,z))
+  if(sites)for(const site of sites){
+    if(within(site,x,z,r+4))return true
+    if(!site.approach)continue
+    const dx=x-site.x,dz=z-site.z,d=dz*site.rx-dx*site.rz-site.depth/2
+    if(d>=-r&&d<=site.approach+r+1&&Math.abs(dx*site.rx+dz*site.rz)<r+13)return true
+  }
+  return false
+}
+
 export function contains(points,x,z){
   let inside=false
   for(let i=0,j=points.length-1;i<points.length;j=i++){

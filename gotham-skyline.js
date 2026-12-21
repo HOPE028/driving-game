@@ -6,7 +6,7 @@ const lamps=[0xffb65a,0xe97750,0x51e2bc,0xfc5fb1,0xffc66a,0x75eaff,0xffde9e,0x99
 
 // Atlas coordinates are in complete eight-storey sections. Vary the
 // starting floor and tint per address to break repeats along a boulevard.
-function tier(b,f,y,width,depth,height,kind,seed,cap){
+export function tier(b,f,y,width,depth,height,kind,seed,cap){
   const x=width/2,z=depth/2
   const a=f.at(-x,y,-z),c=f.at(x,y,-z),d=f.at(x,y,z),e=f.at(-x,y,z)
   const A=f.at(-x,y+height,-z),C=f.at(x,y+height,-z)
