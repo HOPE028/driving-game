@@ -42,11 +42,28 @@ const levels={
   normal:{lanes:1.12,coast:49},
   rush:{lanes:1.94,coast:84}
 }
-const weights={sti:40,s13:32,r35:14,raptor:7,gt3rs:3,countach:1,aventador:2,laferrari:1}
-function choose(fleet,sample){
-  const total=fleet.reduce((n,c)=>n+(weights[c.id]??1),0)
+const street={sti:32,s13:25,r35:17,raptor:14,gt3rs:6,countach:2,aventador:2,laferrari:2}
+const highway={sti:19,s13:21,r35:23,raptor:10,gt3rs:11,countach:5,aventador:7,laferrari:4}
+
+// A launch can place several cars in the same field of view. Favour a
+// different body style to the leader and the nearby cars in the next
+// lane. Keep a small chance of repeats and work with any loaded subset.
+function choose(fleet,sample,lane,s){
+  if(fleet.length===1)return fleet[0]
+  const weights=lane.road?.limit>20||lane.deck?highway:street
+  const lead=lane.last
+  let beside=lane.adjacent?.last
+  while(beside&&beside.s<s-62)beside=beside.ahead
+  function weight(spec){
+    const n=weights[spec.id]??1
+    if(lead&&lead.spec===spec&&lead.s-s<104)return n*.1
+    for(let other=beside;other&&other.s<s+62;other=other.ahead)
+      if(other.spec===spec)return n*(.1+.005*Math.abs(s-other.s))
+    return n
+  }
+  const total=fleet.reduce((n,c)=>n+weight(c),0)
   let pick=total*sample
-  for(const spec of fleet)if((pick-=weights[spec.id]??1)<0)return spec
+  for(const spec of fleet)if((pick-=weight(spec))<0)return spec
   return fleet.at(-1)
 }
 
@@ -494,7 +511,7 @@ export class CityTraffic{
           const p=lane.deck.sample(lane.reverse?lane.deck.length-s:s)
           if(Math.hypot(p.x-spawn.x,p.z-spawn.z)<31)continue
         }else if(!here&&Math.hypot(lane.x+s*lane.dx-spawn.x,lane.z+s*lane.dz-spawn.z)<(layout.highway?23:15))continue
-        const car={spec:choose(fleet,this.random()),cruise:9.5+this.random()*4.5,s,
+        const car={spec:choose(fleet,this.random(),lane,s),cruise:9.5+this.random()*4.5,s,
           accel:1.8+this.random()*.8,braking:false}
         car.commute=lane.deck?i%3!==0:!!lane.returnPath
         this.enter(car,lane)
@@ -515,7 +532,7 @@ export class CityTraffic{
         const s=12+(i+.14+this.random()*.72)*(length-24)/count
         const pos=road.sample(s)
         if(Math.hypot(pos.x-spawn.x,pos.z-spawn.z)<24)continue
-        const spec=choose(fleet,this.random())
+        const spec=choose(fleet,this.random(),lane,s)
         const car={spec,s,speed:0,cruise:9.5+this.random()*4.5,accel:1.8+this.random()*.8,braking:false}
         initialize(car)
         this.enter(car,lane)
@@ -590,7 +607,8 @@ export class CityTraffic{
     car.entry=car.merge=-1
     if(lane.pack){
       if(car.pace==null){
-        car.slow=car.spec.id==='raptor'||this.random()<.57
+        // Always consume one pace sample, even for a slower pickup.
+        car.slow=this.random()<.57||car.spec.id==='raptor'
         car.pace=(car.slow?.74:.99)+this.random()*.14
       }
       const roll=this.random()

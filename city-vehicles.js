@@ -10,7 +10,13 @@ import {trafficWheels} from './city-wheels.js'
 import {headlampPosition,lampGlow,projector} from './headlights.js'
 import {brakeLens,distantFleet,trafficShell,instanceValues,lightState} from './city-fleet-detail.js'
 
-const colors=[0xf7f6ef,0x223249,0xbfc9d0,0x1f252c,0xdd2830,0xeeeae3,0x336cba,0x555e6c,0xf1bc50,0x98a9b2,0x165952].map(hex=>new T.Color(hex))
+// Only tint the source Paint material. Keep pearls, silvers and dark
+// metallics common and mix in more distinctive colours for passing cars.
+const colors=[
+  0xf7f6ef,0x223249,0xbfc9d0,0x1f252c,0xdd2830,0xeeeae3,0x336cba,0x555e6c,
+  0xf1bc50,0x98a9b2,0x165952,0x323039,0xd7d4ca,0x7f2941,0x8fb3c8,0x657079,
+  0xf5f8fd,0xdf5828,0x40536f,0x16181b,0xb39b81,0xd3d9e0,0x618172,0x463869
+].map(hex=>new T.Color(hex))
 const {lerp}=T.MathUtils
 export const trafficModels=['sti','s13','r35','raptor','gt3rs','countach','aventador','laferrari']
 // The source atlas on these three cars also includes bodywork. Pick
@@ -178,7 +184,8 @@ export function trafficView(root,models,simulation,props,reflected,layout){
       // A single make can straddle a tunnel portal. Keep lens glow
       // individual, even when all those cars use the same draw.
       const level=night?1:Math.max(wet?.8:0,layout?.tunnelShade(car)??0)
-      fleets.get(car.spec).write(car,x,z,y,lift,fraction,colors[i%colors.length],d>full*full,flash,mirror&&(warm||d<105**2),level,!!warm)
+      const paint=colors[(car.index??i)%colors.length]
+      fleets.get(car.spec).write(car,x,z,y,lift,fraction,paint,d>full*full,flash,mirror&&(warm||d<105**2),level,!!warm)
     }
     for(const group of fleets.values())group.finish(night,wet)
   }

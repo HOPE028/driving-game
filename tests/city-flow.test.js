@@ -2,6 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {CARS} from '../cars.js'
 import {city} from '../city-layout.js'
+import {gotham} from '../gotham-layout.js'
 import {CityTraffic,signalPhase} from '../city-traffic.js'
 import {CityTour} from '../city-tour.js'
 import {CityProps} from '../city-props.js'
@@ -113,6 +114,34 @@ test('traffic levels scale the population, keep a clear start and reset determin
     tour.traffic.step(1/30)
     tour.reset()
     assert.deepEqual(tour.traffic.cars.map(frame),start)
+  }
+})
+
+test('both cities mix models at launch and still favour ordinary cars on local streets',()=>{
+  for(const layout of [city,gotham]){
+    const {cars}=new CityTraffic(fleet,true,'rush',layout.spawn,layout)
+    assert.deepEqual(new Set(cars.map(c=>c.spec)),new Set(fleet))
+    let close=0,repeated=0
+    const streets=[],expressways=[]
+    for(const car of cars){
+      const {lane,s,spec}=car
+      const road=lane.road?.limit>20||lane.deck?expressways:streets
+      road.push(spec)
+      for(let n=lane.adjacent?.last;n;n=n.ahead){
+        if(Math.abs(s-n.s)>62)continue
+        close++
+        if(n.spec===spec)repeated++
+      }
+    }
+    assert.ok(close>100&&repeated/close<.13)
+    const share=road=>road.filter(c=>fleet.indexOf(c)<4).length/road.length
+    assert.ok(share(streets)>.73)
+    assert.ok(share(streets)>share(expressways))
+    // A slower pickup uses the outer lane, but the spawn station and
+    // route of each car stay fixed when only one model loads.
+    const spawn=spec=>new CityTraffic(spec,true,'normal',layout.spawn,layout).cars
+      .map(c=>[c.lane.x,c.lane.z,c.s,c.path.turn,c.cruise])
+    assert.deepEqual(spawn(fleet[0]),spawn(fleet[3]))
   }
 })
 
