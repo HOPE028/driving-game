@@ -718,6 +718,113 @@ const prints={
       label('0'+[2,3,1,2][j],446,y,25,'#96e9fe',64)
     }
     for(let j=0;j<128;j++)line([0,2*j,512,2*j],'#00000021',1)
+  },
+  meridian({c,fill,label,line,random}){
+    fill('#071830')
+    for(let i=0;i<640;i++){
+      c.fillStyle=i%7?'#7c99b7':'#ffcd8e'
+      const r=random()**4*2.6+.67
+      c.fillRect(random()*512,random()*256,r,r)
+    }
+    c.lineWidth=2
+    c.strokeStyle='#b6894b'
+    for(const r of [56,83,111,117])for(const u of [0,.4]){
+      c.beginPath()
+      c.ellipse(256,128,r*(2-u),r,0,0,Math.PI*2)
+      c.stroke()
+    }
+    line([55,105,111,122,139,94,189,112,234,162,261,134,189,112],'#c7eafa',2)
+    for(const [x,y] of [[55,105],[111,122],[139,94],[189,112],[234,162],[261,134]]){
+      c.fillStyle='#ecfbff'
+      c.beginPath()
+      c.arc(x,y,5,0,Math.PI*2)
+      c.fill()
+    }
+    const cove=c.createRadialGradient(292,102,1,366,148,91)
+    cove.addColorStop(0,'#fff4a3')
+    cove.addColorStop(.36,'#ffa451')
+    cove.addColorStop(.86,'#b73855')
+    cove.addColorStop(1,'#5d3062')
+    c.fillStyle=cove
+    c.beginPath()
+    c.arc(342,129,47,0,Math.PI*2)
+    c.fill()
+    c.strokeStyle='#ffedba'
+    c.lineWidth=5
+    c.beginPath()
+    c.ellipse(342,129,91,11,-.36,0,Math.PI)
+    c.stroke()
+    label('S H E L D O N',222,202,17,'#ffecc5',172,'bold Georgia')
+  },
+  zodiac({c,fill,line,label,random}){
+    fill('#102037')
+    for(let i=0;i<600;i++){
+      c.fillStyle=i%3?'#567285':'#8ab1cb'
+      c.fillRect(random()*512,random()*256,2,1)
+    }
+    for(const [j,shape] of [
+      [46,51,108,121,169,133,205,93,180,175,116,205,142,145,108,121],
+      [51,129,77,72,136,89,199,56,153,146,171,186],
+      [54,70,165,62,151,120,121,125,97,132,73,198,192,176,151,120],
+      [58,135,91,76,119,145,157,104,204,170]
+    ].entries()){
+      c.save()
+      c.translate(j*128,0)
+      c.scale(.5,1)
+      c.strokeStyle='#ab8349'
+      c.lineWidth=3
+      c.strokeRect(9,7,238,241)
+      line(shape,'#82b9ff',1.9)
+      for(let n=0;n<shape.length;n+=2){
+        const x=shape[n],y=shape[n+1]
+        line([x-6,y,x+6,y],'#c8e4ff',2)
+        line([x,y-9,x,y+9],'#c8e4ff',1.9)
+        c.fillStyle='#ffdf99'
+        c.beginPath()
+        c.arc(x,y,4,0,Math.PI*2)
+        c.fill()
+      }
+      label(['URSA','DRACO','ORION','CYGNUS'][j],128,222,17,'#ffdc93',201,'bold Georgia')
+      c.restore()
+    }
+  },
+  catchOfTheDay({c,fill,label,line}){
+    fill('#0c3042')
+    for(let i=0;i<5;i++)for(let j=0;j<14;j++){
+      c.strokeStyle=i%2?'#55999c':'#30667a'
+      c.lineWidth=3
+      c.beginPath()
+      c.arc(j*40,174+16*i,21,.32,Math.PI-.32)
+      c.stroke()
+    }
+    c.fillStyle='#f96746'
+    c.beginPath()
+    c.arc(256,153,106,0,Math.PI*2)
+    c.fill()
+    c.fillStyle='#fff1c2'
+    c.beginPath()
+    c.moveTo(96,151)
+    c.quadraticCurveTo(214,57,352,141)
+    c.lineTo(429,95)
+    c.lineTo(416,143)
+    c.lineTo(436,195)
+    c.lineTo(349,160)
+    c.quadraticCurveTo(224,242,96,151)
+    c.fill()
+    line([201,120,210,147,204,182],'#245168',7)
+    c.fillStyle='#245168'
+    c.beginPath()
+    c.arc(151,146,8,0,Math.PI*2)
+    c.fill()
+    label('W H A R F    N° 8',262,147,15,'#182934',90)
+  },
+  catches({fill,label,line}){
+    fill('#072431')
+    label('S H E L L F I S H',256,49,34,'#96efcc',355)
+    label('DAY BOATS   /   GOTHAM BAY',256,93,21,'#ffcf81')
+    line([26,127,486,127],'#f9cb77',4)
+    label('F R E S H   F I S H',256,173,34,'#ffe8ba')
+    label('LOCAL   •   LANDED DAILY',256,208,22,'#73cede')
   }
 }
 

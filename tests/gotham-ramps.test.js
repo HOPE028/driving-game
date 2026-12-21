@@ -6,6 +6,7 @@ import {CityProps} from '../city-props.js'
 import {gotham} from '../gotham-layout.js'
 import {county} from '../gotham-county.js'
 import {vacant as streetClear} from '../gotham-network.js'
+import {lighthouseBeam} from '../gotham-east.js'
 import {mooring} from '../gotham-marina.js'
 import {landmarks,piers} from '../gotham-geography.js'
 import {distantLandmark,landmark,entrance,observationWheel} from '../gotham-landmarks.js'
@@ -411,4 +412,31 @@ test('boats at both landings stay alongside the usable part of the pier',()=>{
       }
     }
   }
+})
+
+test('Cape Carmine keeps one bounded fog beam near the tower and a steady distant lantern',()=>{
+  const site=landmarks.find(site=>site.kind==='beacon')
+  const clock={value:0}
+  assert.equal(lighthouseBeam(clock,{matches:true}),null)
+  const beacon=lighthouseBeam(clock,{matches:false})
+  const b={max:true,beacon,solid(){},caption(){},spill(){},halo(){}}
+  for(const name of ['metal','props','lights','city','walk','posters'])b[name]=new Batch(name)
+  b.frame=streets(b)
+  distantLandmark(b,site)
+  assert.equal(beacon.pos.length,0)
+  assert.ok(b.lights.pos.length>0)
+  landmark(b,site)
+  assert.equal(beacon.pos.length,12)
+  const shader={uniforms:{},vertexShader:'#include <begin_vertex>',fragmentShader:'#include <opaque_fragment>'}
+  beacon.mat.onBeforeCompile(shader)
+  assert.equal(shader.uniforms.towerTime,clock)
+  const [x,y,z]=shader.uniforms.lensOrigin.value
+  const mesh=beacon.finish(new Group())
+  const bounds=new Box3().setFromObject(mesh)
+  for(let i=0;i<120;i++){
+    const a=i*Math.PI/60
+    for(const k of [-1,1])assert.ok(bounds.containsPoint(new Vector3(x+147*Math.cos(a),y+k*10,z+147*Math.sin(a))))
+  }
+  assert.ok(mesh.geometry.attributes.uv)
+  assert.equal(mesh.material.depthWrite,false)
 })

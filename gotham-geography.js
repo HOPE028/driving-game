@@ -89,6 +89,9 @@ function plot(kind,name,u,v,width,depth,height,angle,approach=0,landing=0){
 }
 
 export const landmarks=[
+  plot('marketEast','East Market Hall',511.3654,301.1593,69,48,36,0.96007,14),
+  plot('observatory','Sheldon Park Observatory',534.9266,274.028,68,55,45,-2.498092,27),
+  plot('beacon','Cape Carmine Lighthouse',547.055,394.4708,36,35,58,1.134169,30),
   plot('yacht','Rogers Yacht Club',482.1698,243.1546,72,74,32,0,22),
   plot('ferryHall','West River Ferry Terminal',203.8343,457.9964,67,42,35,-0.963128,17),
   plot('arcade','Amusement Mile Arcade',476.8541,200.4657,62,42,30,-2.657115,16),

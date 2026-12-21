@@ -18,7 +18,8 @@ const dial=process.argv.includes('dial')
 // "arrival" continues off the street to check gates from the driver's seat.
 const arrival=process.argv.includes('arrival')
 // A short sweep preserves camera positions, resolution and all memory guards.
-const brief=process.argv.includes('brief')
+const parcel=process.argv.includes('parcel')
+const brief=parcel||process.argv.includes('brief')
 const dock=process.argv.includes('dock')
 const skyline=process.argv.includes('skyline')
 const custom=/^(street|ramp|node|court|highway)=/.test(name)
@@ -51,7 +52,7 @@ try{
   const check=()=>{
     pressure()
     peak=Math.max(peak,family(pid))
-    if(peak>=2*1024*1024)throw Error('2 GiB browser family limit')
+    if(peak>=(parcel?1024:2048)*1024)throw Error('Browser family memory limit')
   }
   const guard=new Promise((_,reject)=>{
     limit=setTimeout(()=>reject(Error('Street check timed out')),25000)
@@ -73,7 +74,7 @@ try{
       return path.startsWith(root)?route.fulfill({path}):route.abort()
     })
     await page.goto(url)
-    const meta=await page.evaluate(async({name,wet,ultra,skyline,dial,corner,arrival,dock})=>{
+    const meta=await page.evaluate(async({name,wet,ultra,skyline,dial,corner,arrival,dock,parcel})=>{
       const T=await import('three')
       const {county}=await import('/gotham-county.js')
       const {landmarks,piers}=await import('/gotham-geography.js')
@@ -81,6 +82,10 @@ try{
       const {closestStreet}=await import('/gotham-network.js')
       const [mode,ref,arm,lane]=name.split(/[=/]/)
       const site=mode==='court'?{x:Number(ref),z:Number(arm),height:7}:landmarks.find(l=>l.name===name)
+      if(parcel){
+        const {inspectParcel}=await import('/tests/county-parcel.mjs')
+        return inspectParcel(site,{corner,skyline})
+      }
       const pier=dock&&piers.find(p=>p.berth&&p.berth===({yacht:'sail',ferryHall:'ferry'})[site?.kind])
       if(dock&&!pier)throw Error('Expected a waterfront destination')
       const junction=mode==='node'&&county.junctions.nodes[Number(ref)]?.approaches?.[Number(arm??0)]
@@ -242,7 +247,7 @@ try{
           calls:renderer.info.render.calls,triangles:renderer.info.render.triangles}
       }
       return {name,street:road.name,county:county.county,wet,ultra}
-    },{name,wet,ultra,skyline,dial,corner,arrival,dock})
+    },{name,wet,ultra,skyline,dial,corner,arrival,dock,parcel})
     console.log(meta)
     if(dial){
       const results=[]

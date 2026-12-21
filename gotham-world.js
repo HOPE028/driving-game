@@ -14,6 +14,7 @@ import {contactShade,shopGlass} from './gotham-finish.js'
 import {streetTrees,courtyardPlants,treeTrunk} from './gotham-avenues.js'
 import {nursery} from './gotham-parks.js'
 import {plantingCapacity} from './gotham-courts.js'
+import {lighthouseBeam} from './gotham-east.js'
 import {fountainSpray} from './gotham-towers.js'
 import {observationWheel} from './gotham-landmarks.js'
 import {offset} from './gotham-network.js'
@@ -36,7 +37,7 @@ export async function loadCounty(city,spawn,detailed=true){
 
 // One stable, local pool of light for roads, water, trees and paint.
 // Reuse tiny radial sprites and snap to 128 m so parked lamps never swim.
-function lightPlan(max,fault,clock){
+export function lightPlan(max,fault,clock){
   const canvas=document.createElement('canvas')
   const n=canvas.width=canvas.height=max?1024:512
   const context=canvas.getContext('2d',{alpha:false})
@@ -138,6 +139,7 @@ function countyWorld(root,max,scene,city,spawn,scans,photos,ultra){
   windowGlass(facades.mat)
   const b={
     max,ultra,spray:fountainSpray(clock),panes:ultra?shopGlass():null,contact:max?contactShade():null,
+    beacon:max?lighthouseBeam(clock):null,
     city:facades,fascia:marquees(max),posters:posterSheet(max),signs:screenAtlas(max,clock),wheel:observationWheel(clock),
     road:new Batch('Gotham · asphalt',groundTexture('road','drift')),
     paint:new Batch('Gotham · markings',null,{
