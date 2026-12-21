@@ -81,7 +81,11 @@ export class CityProps{
       for(let i=0;i<ids.length;){
         const first=i,id=ids[i++]
         while(i<ids.length&&ids[i]===id)i++
-        if(id)this.parts[id].pieces.push({position,first,count:i-first,lens:key==='signals'?g.attributes.uv:null})
+        if(id){
+          const fixture=this.parts[id]
+          fixture.pieces.push({position,first,count:i-first,lens:key==='signals'?g.attributes.uv:null,
+            display:key==='city'&&fixture.panel?g.attributes.uv:null})
+        }
       }
     })
     this.parts.length=1

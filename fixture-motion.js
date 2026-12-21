@@ -81,7 +81,7 @@ function save(obj){
 
 export function restoreFixture(obj){
   for(const piece of obj.pieces){
-    const {position,first,count,rest,lens}=piece
+    const {position,first,count,rest,lens,display}=piece
     if(!rest)continue
     position.array.set(rest,3*first)
     changed(position,first,count)
@@ -90,9 +90,15 @@ export function restoreFixture(obj){
       changed(lens,first,count)
       piece.lit=null
     }
+    if(piece.intact){
+      display.array.set(piece.intact,2*first)
+      changed(display,first,count)
+      piece.intact=null
+    }
     piece.rest=null
   }
   obj.fallen=false
+  obj.dent=null
   obj.slide=null
   obj.span=0
   obj.angle=obj.rate=obj.flex=obj.twist=0
@@ -108,6 +114,30 @@ function knockOut(obj){
     for(let i=first;i<first+count;i++)lens.setX(i,-1-lens.getX(i))
     changed(lens,first,count)
   }
+}
+
+// A cabinet backed against masonry can absorb a hard blow without
+// tipping through the wall. Crush the door at bumper height and break
+// its glass. The case still blocks the car, even after the rocking stops.
+function crushPanel(props,obj,hit,car,speed){
+  const {panel:{nx,nz},x,z}=obj
+  const force=speed*Math.max(0,hit.nx*nx+hit.nz*nz)
+  if(force<4.6)return
+  const along=clamp(nx*((hit.z??z)-z)-nz*((hit.x??x)-x),-.31,.31)
+  const depth=Math.min(.145,(force-2.6)*.013)
+  if(depth<=(obj.dent?.depth??0))return
+  const column=along<-.13?1:along>.13?3:2
+  obj.dent={along,depth,height:clamp(car.spec.cgHeight,.43,.84)}
+  if(!obj.anchor&&!props.broken.includes(obj))props.broken.push(obj)
+  for(const piece of obj.pieces){
+    const {display,first,count}=piece
+    if(!display)continue
+    piece.intact??=display.array.slice(2*first,2*(first+count))
+    display.array.set(piece.intact,2*first)
+    for(let i=first;i<first+count;i++)display.setX(i,display.getX(i)+.25*column)
+    changed(display,first,count)
+  }
+  props.debris?.burst('vending',x-.43*nx-along*nz,1.29,z-.43*nz+along*nx,-nx,-nz,force,true)
 }
 
 export function strikeFixture(props,hit,car,closing){
@@ -143,6 +173,7 @@ export function strikeFixture(props,hit,car,closing){
   const yields=speed>=threshold&&limit>.15
   if(!yields&&props.moving.has(obj))return Infinity
   save(obj)
+  if(obj.panel)crushPanel(props,obj,hit,car,speed)
   const foot=(Math.abs(dx)*spec.width+Math.abs(dz)*spec.length)*.5
   // Keep the whole head and cantilever clear of the road. Tree cards
   // include empty pixels, so use the actual crown radius for their stop.
@@ -170,7 +201,7 @@ export function strikeFixture(props,hit,car,closing){
     obj.fold=Math.min(limit,clamp(.21+speed*.113,.35,1.53))
     obj.span=clamp(1.45+speed*.23,1.8,5)
   }
-  if(!obj.anchor)props.broken.push(obj)
+  if(!obj.anchor&&!obj.dent)props.broken.push(obj)
   if(kind==='signal')knockOut(obj)
   props.debris?.burst(kind,contactX,Math.min(h*.6,.8),contactZ,dx,dz,speed)
   return body.mass
@@ -243,7 +274,7 @@ export function advanceFixture(obj,dt,debris){
   const done=obj.resting&&!sliding&&Math.abs(obj.twistRate)+Math.abs(obj.flexRate)+w*Math.abs(obj.flex)<.01
   if(done){
     obj.flex=obj.flexRate=obj.twistRate=0
-    if(!obj.fallen&&!obj.anchor){restoreFixture(obj);return true}
+    if(!obj.fallen&&!obj.anchor&&!obj.dent){restoreFixture(obj);return true}
   }
   pose(obj)
   return done
@@ -251,13 +282,21 @@ export function advanceFixture(obj,dt,debris){
 
 // Use the packed rest pose on every tick. The lower pole can bend below
 // its rigid arm. A rail wrinkles locally instead of pivoting as one unit.
-function pose({x,z,dx,dz,kind,height,foot,angle,flex,twist,pieces,slide,span,impact,anchor}){
+function pose({x,z,dx,dz,kind,height,foot,angle,flex,twist,pieces,slide,span,impact,anchor,panel,dent}){
   const ox=slide?.x??0,oy=slide?.y??0,oz=slide?.z??0
   const ax=anchor?.x??x,az=anchor?.z??z
   const cr=Math.cos(twist),sr=Math.sin(twist)
-  for(const {position,rest,first,count} of pieces){
+  for(const {position,rest,first,count,display} of pieces){
     for(let i=0;i<count;i++){
-      const u=rest[3*i]-ax,h=rest[3*i+1]-footHeight,v=rest[3*i+2]-az
+      let u=rest[3*i]-ax,v=rest[3*i+2]-az
+      const h=rest[3*i+1]-footHeight
+      if(dent&&display){
+        const lateral=v*panel.nx-u*panel.nz
+        const k=Math.max(0,1-4*lateral*lateral)
+        const compression=dent.depth*k*Math.exp(-5*(lateral-dent.along)**2-3.5*(h-dent.height)**2)
+        u+=compression*panel.nx
+        v+=compression*panel.nz
+      }
       const right=dx*v-dz*u,front=dx*u+dz*v
       const across=cr*right+sr*front
       const t=clamp(h/height,0,1)

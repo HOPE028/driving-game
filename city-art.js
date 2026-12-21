@@ -36,7 +36,7 @@ function facadeShader(shader){
         // Tenants, blade signs, rooftop posters and street names.
         if(id<12.)return tint*vec3(.82,.68,.56);
         if(id<15.)return tint*1.13;
-        return tint*(fract(uv.y)<.5?.89:.42);
+        return tint*(fract(uv.y)<.5?(fract(uv.x)<.25?.89:0.):.42);
       }
       if(id==7.)return vec3(0.); // paving
       bool glass=id>=3.&&id<=5.;
@@ -336,6 +336,33 @@ export function cityAtlas(max){
     rect(88,395,23,8,'#7ce0ca')
     rect(21,463,86,25,'#3c2b34')
     rect(21,464,86,7,'#a79996')
+    // Spare columns in the vending atlas hold unpowered, cracked glass.
+    // Keep the fracture centred over the actual bumper contact.
+    const scale=max?1.5:1
+    for(let i=1;i<=3;i++){
+      const x=i*128,cx=x+32*i,cy=359+random()*12
+      c.drawImage(canvas,1536*scale,1792*scale,128*scale,256*scale,x,256,128,256)
+      rect(x,256,128,256,'#210f1144')
+      rect(x+5,267,118,115,'#08111f84')
+      rect(x+88,395,23,8,'#14191c')
+      c.save()
+      c.beginPath();c.rect(x+5,267,118,115);c.clip()
+      for(let j=0;j<17;j++){
+        const a=(j+random())*Math.PI*2/17
+        c.beginPath();c.moveTo(cx,cy)
+        for(let r=6;r<=135;r+=13){
+          const t=a+random()*.14-.07
+          c.lineTo(cx+Math.cos(t)*r,cy+Math.sin(t)*r)
+        }
+        c.strokeStyle=j%3?'#b6dfe6ad':'#142229';c.lineWidth=j%4?1:2.6;c.stroke()
+      }
+      c.restore()
+      disc(cx,cy,6,'#152538')
+      for(let j=0;j<26;j++){
+        const y=410+random()*70
+        rect(cx+(random()-.5)*46,y,random()*8+2,1+random()*2,j%2?'#3a211e':'#ba9e88')
+      }
+    }
   })
   const batch=new Batch('City · facades and shop fronts',texture(c,max?8:4),{onBeforeCompile:facadeShader})
   batch.mat.userData.nightEmission='outgoingLight+=facadeLight(vMapUv,diffuseColor.rgb,vColor.r);'

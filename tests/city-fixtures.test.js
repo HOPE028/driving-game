@@ -95,6 +95,55 @@ test('a shop wall prevents a pinned cabinet being pushed through the wall',()=>{
   assert.equal(props.contact(car(0,2)).object,pinned)
 })
 
+test('glass and a local dent persist after a wall-backed vending machine stops rocking and reset cleanly',()=>{
+  const props=new CityProps(),batch=new Batch('door',new DataTexture())
+  const obj=props.fixture('vending',0,0,1,.8,2.16,[batch],()=>{
+    for(const x of [-.5,0])batch.quad([x,.15,.41],[x+.5,.15,.41],[x+.5,.79,.41],[x,.79,.41],
+      0xffffff,[.01,0,.12,.2])
+  })
+  obj.panel={nx:0,nz:-1}
+  props.addBox(0,-1.42,8,2)
+  props.tag()
+  const city=batch.finish(new Group())
+  props.bind({city})
+  const {position,uv}=city.geometry.attributes
+  const rest=position.array.slice(),intact=uv.array.slice()
+  function strike(speed,x){
+    const driver=car(x,2,speed),hit=props.contact(driver)
+    assert.equal(hit.object,obj)
+    assert.equal(props.strike({...hit,x},driver,speed),Infinity)
+    for(let i=0;i<720&&props.moving.size;i++)props.step(dt)
+    assert.equal(props.moving.size,0)
+    assert.ok(!obj.fallen)
+  }
+  strike(1,0)
+  assert.equal(props.broken.length,0)
+  assert.deepEqual(uv.array,intact)
+  strike(9,-.25)
+  assert.equal(obj.dent.along,-.25)
+  assert.ok(obj.dent.depth>.05)
+  assert.ok(uv.getX(0)>.25&&uv.getX(0)<.5)
+  let inset=0
+  for(let i=0;i<position.count;i++){
+    const depth=rest[i*3+2]-position.getZ(i)
+    if(Math.abs(position.getX(i))===.5)assert.equal(depth,0)
+    inset=Math.max(inset,depth)
+  }
+  assert.ok(inset>.04&&inset<.15)
+  const damaged=position.array.slice()
+  strike(2,0)
+  assert.deepEqual(position.array,damaged)
+  strike(24,.27)
+  assert.equal(props.broken.length,1)
+  assert.ok(uv.getX(0)>.75&&uv.getX(0)<1)
+  assert.ok(obj.dent.depth<=.145)
+  props.reset()
+  assert.deepEqual(position.array,rest)
+  assert.deepEqual(uv.array,intact)
+  assert.equal(props.broken.length,0)
+  assert.equal(obj.dent,null)
+})
+
 test('a rail folds around the contact point and the tree crown trails the falling pole',()=>{
   const rail=fixture('rail')
   const a=rail.hit(6,2.5)

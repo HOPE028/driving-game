@@ -124,10 +124,20 @@ function shopfront(b,p,u,d,w,id,shadow,max){
       })
     }
   }else if(id===7||id===0){
-    p.fixture('vending',l+.92,d-.42,1,.8,2.16,[b.props,b.city],()=>{
-      box(l+.92,1.16,d-.42,1,2,.8,0xb92026)
-      wall(b.city,l+.92,1.16,d-.83,1,2,vending)
+    const machine=p.fixture('vending',l+.92,d-.42,1,.8,2.16,[b.props,b.city],()=>{
+      // Leave room for the sheet metal to deform in front of the case.
+      box(l+.92,1.16,d-.34,1,2,.64,0xb92026)
+      for(const k of sides)box(l+.92+.485*k,1.16,d-.74,.03,2,.16,0x8a201d)
+      for(const y of [.18,2.14])box(l+.92,y,d-.74,.96,.04,.16,0xa9201e)
+      const n=max?6:4
+      const [x,y,r,t]=vending
+      for(let j=0;j<n;j++)for(let i=0;i<4;i++){
+        const u=x+(r-x)*i/4,v=y+(t-y)*j/n
+        wall(b.city,l+.545+i*.25,.16+(j+.5)*2/n,d-.83,.25,2/n,[u,v,u+(r-x)/4,v+(t-y)/n])
+      }
     })
+    const [a,,c]=at(0,0,0),[x,,z]=at(0,0,1)
+    machine.panel={nx:x-a,nz:z-c}
   }
 }
 
