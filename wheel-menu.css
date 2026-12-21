@@ -121,6 +121,22 @@
 #pits[data-step=race] .pGo{height:calc(52*var(--u));min-width:calc(165*var(--u));padding:0 calc(9*var(--u))}
 #pits[data-step=race] .pNote{bottom:calc(60*var(--u));left:0;right:0;text-align:center}
 .pRace .pSlot{position:absolute;inset:0 0 calc(56*var(--u))}
+.pCity:not([hidden])~:is(.pSlot,.pRaceBar){display:none}
+.pCity:not([hidden]){
+  display:flex;position:absolute;inset:0 0 calc(78*var(--u));flex-direction:column;
+  justify-content:space-evenly;gap:calc(4*var(--u));font-weight:700;color:var(--quiet)
+}
+.pDistrict,.pCityRow{display:flex;align-items:center;gap:calc(12*var(--u));justify-content:space-between}
+.pDistrict div{text-align:center}
+.pDistrict b{display:block;color:#92f1fa;font-size:calc(23*var(--u))}
+.pDistrict button{
+  width:calc(52*var(--u));height:calc(52*var(--u));font-size:calc(34*var(--u));line-height:1;
+  background:var(--plate);border:1px solid var(--edge);border-radius:calc(9*var(--u))
+}
+.pCity p{text-align:center;font-size:calc(13*var(--u))}
+.pCityRow>.pChoice{flex:auto}
+.pCityRow .pChoice button{flex:auto;justify-content:center}
+#pits .pCityRow button{padding:0 calc(5*var(--u))}
 .pRaceBar,.pRivals{display:flex;align-items:center;justify-content:space-between;gap:calc(10*var(--u))}
 .pRaceBar{position:absolute;left:0;right:calc(177*var(--u));bottom:0;height:calc(52*var(--u))}
 .pCourse{display:flex;flex:1;align-items:center;justify-content:center;gap:calc(10*var(--u));height:100%;min-width:0;border-radius:5px;background:var(--plate);border:1px solid var(--edge)}

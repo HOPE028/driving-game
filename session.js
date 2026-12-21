@@ -259,6 +259,9 @@ export class TimeTrial {
       this.running=true
       this.track.tour?.reset()
       this.sampleTires()
+      // The first pose may be high on a mountain or bridge, before the
+      // first physics tick has a chance to put the body on that deck.
+      syncGround(this.car,this.road)
       return
     }
     this.record()

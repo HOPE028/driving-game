@@ -60,7 +60,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
 <link rel="stylesheet" href="drift.css?v=wheel1">
 <link rel="stylesheet" href="carplay.css?v=wheel1">
 <link rel="stylesheet" href="records.css?v=accounts1">
-<link rel="stylesheet" href="city.css?v=lanes1">
+<link rel="stylesheet" href="city.css?v=district1">
 <link rel="stylesheet" href="crash.css?v=night1">
 <script type="importmap">
 {"imports":{
@@ -83,6 +83,8 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./city-routes.js":"./city-routes.js?v=hinoki1",
   "./city-port.js":"./city-port.js?v=hinoki1",
   "./city-country.js":"./city-country.js?v=hinoki1",
+  "./city-menu.js":"./city-menu.js?v=district1",
+  "./city-starts.js":"./city-starts.js?v=district1",
   "./city-route-art.js":"./city-route-art.js?v=hinoki1",
   "./city-wheels.js":"./city-wheels.js?v=lanes1",
   "./impact-physics.js":"./impact-physics.js?v=impact1",
@@ -99,9 +101,9 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./city-scenery.js":"./city-scenery.js?v=hinoki1",
   "./city-art.js":"./city-art.js?v=night1",
   "./city-roads.js":"./city-roads.js?v=lanes1",
-  "./city-hud.js":"./city-hud.js?v=hinoki1",
+  "./city-hud.js":"./city-hud.js?v=district1",
   "./reflections.js":"./reflections.js?v=driver1",
-  "./phone-menu.js":"./phone-menu.js?v=grid2",
+  "./phone-menu.js":"./phone-menu.js?v=district1",
   "./finishes.js":"./finishes.js?v=pits1",
   "./track-art.js":"./track-art.js?v=pits1",
   "./phone-wheel.js":"./phone-wheel.js?v=driver1",
@@ -109,7 +111,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./wheel-card.js":"./wheel-card.js?v=driver1",
   "./wheel-face.js":"./wheel-face.js?v=rocket1",
   "./wheel-options.js":"./wheel-options.js?v=dramatic",
-  "./wheel-protocol.js":"./wheel-protocol.js?v=rocket1",
+  "./wheel-protocol.js":"./wheel-protocol.js?v=district1",
   "./wheel-tilt.js":"./wheel-tilt.js?v=practice45",
   "./vendor/qrcode.mjs":"./vendor/qrcode.mjs?v=wheel1",
   "./scene-scale.js":"./scene-scale.js?v=smooth1",
@@ -171,10 +173,10 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./motion.js":"./motion.js?v=rocket1",
   "./tire-plume.js":"./tire-plume.js?v=tires1",
   "./physics.js":"./physics.js?v=gold",
-  "./session.js":"./session.js?v=gt2",
+  "./session.js":"./session.js?v=district1",
   "./drift-layout.js":"./drift-layout.js?v=drift3",
   "./drift-scenery.js":"./drift-scenery.js?v=grandtour1",
-  "./driving.js":"./driving.js?v=hinoki1",
+  "./driving.js":"./driving.js?v=district1",
   "./landmarks.js":"./landmarks.js?v=night1",
   "./stages.js":"./stages.js?v=mesa1",
   "./stage-surfaces.js":"./stage-surfaces.js?v=stages3",
@@ -183,8 +185,8 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./stage-gravel.js":"./stage-gravel.js?v=night1",
   "./aggregate.js":"./aggregate.js?v=stages3",
   "./routes.js":"./routes.js?v=monaco1",
-  "./tracks.js":"./tracks.js?v=bay1",
-  "./track-menu.js":"./track-menu.js?v=city1",
+  "./tracks.js":"./tracks.js?v=district1",
+  "./track-menu.js":"./track-menu.js?v=district1",
   "./lap-records.js":"./lap-records.js?v=impact1",
   "./layout.js":"./layout.js?v=city1",
   "./controls.js":"./controls.js?v=formula2",
@@ -404,7 +406,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
     <button id="nightSwitch" role="switch" aria-checked="false" title="Drive at night on any map">
       <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20.8 14.1A9 9 0 0 1 9.9 3.2 9 9 0 1 0 20.8 14.1Z"/><path d="M17 3v6m-3-3h6"/></svg>Night mode<i aria-hidden="true"></i>
     </button>
-    <button id="crashSwitch" role="switch" aria-checked="false" aria-label="Crash simulator" title="Progressive damage in solo drives, Drift and City tour">
+    <button id="crashSwitch" role="switch" aria-checked="false" aria-label="Crash simulator" title="Progressive damage in solo drives, Drift and City Driving">
       <svg aria-hidden="true"><use href="#engineIcon"/></svg>Crash simulator<i aria-hidden="true"></i>
     </button>
   </div>
@@ -427,8 +429,8 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
     <button id="drift" data-action="drift" title="Drift mode · Kirisame Hills" aria-label="Drift mode">
       <svg aria-hidden="true"><use href="#slide"/></svg>Drift
     </button>
-    <button id="city" data-action="city" title="Free drive through Hikari City with two-way traffic" aria-label="City tour">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 21h20M4 21V10h5m0 11V5l7-2v18m0-10h4v10M12 8h1m-1 4h1m-1 4h1"/></svg><span>City<span> tour</span></span>
+    <button id="city" data-action="city" title="Choose a district and conditions for a free drive" aria-label="City Driving" aria-haspopup="dialog">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 21h20M4 21V10h5m0 11V5l7-2v18m0-10h4v10M12 8h1m-1 4h1m-1 4h1"/></svg><span>City<span> Driving</span></span>
     </button>
     <button id="addWheel" data-open="phone" aria-haspopup="dialog">
       <svg aria-hidden="true"><use href="#yoke"/></svg><span data-phone-label>Add steering wheel</span>
@@ -783,6 +785,49 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
     </div>
     <p>Your choice also applies to Drift mode. Lap records stay the same. Max uses more memory and may lower frame rate.</p>
   </section>
+  <section id="cityPanel" aria-labelledby="cityTitle" hidden>
+    <div class="cityPlan">
+      <header>
+        <div class="small">City Driving · Free roam</div>
+        <h2 id="cityTitle">Hikari City <span lang="ja">光市</span></h2>
+      </header>
+      <div id="cityAtlas" role="group" aria-label="Choose a starting district on the map">
+        <svg viewBox="-1830 -1620 3660 2960" aria-hidden="true">
+          <defs>
+            <pattern id="bayLines" width="82" height="82" patternUnits="userSpaceOnUse" patternTransform="rotate(32)">
+              <path d="M0 0V82" stroke="#51e5ff" stroke-width="7" opacity=".11"/>
+            </pattern>
+          </defs>
+          <path d="M-1830 -1620H1830V1340H-1830Z" fill="url(#bayLines)" stroke="none"/>
+          <path fill="#183734" stroke="#24524b" stroke-width="16" d="M-1860 -1650H-648Q-389 -1200 -118 -1042L127 -996 457 -818 673 -704 702 657 351 778 -497 731 -798 958 -1247 892 -1850 1042Z"/>
+          <g stroke="#4a8971" fill="none" opacity=".34" stroke-width="6">
+            <path d="M-1830 -1268Q-736 -1680 -587 -1182T-772 -542T-1662 -95L-1830 206"/>
+            <path d="M-1830 -1174Q-892 -1589 -774 -1170T-848 -607T-1691 -174L-1830 80"/>
+            <path d="M-1830 -1043Q-987 -1480 -889 -1154T-958 -652T-1718 -253L-1830 -93"/>
+            <path d="M-1830 -824Q-1060 -1442 -1008 -1113T-1061 -729T-1771 -339L-1830 -218"/>
+          </g>
+          <path fill="#192c3d" stroke="none" d="M-677 -754H668V680H-677Z"/>
+          <path id="atlasGrid" stroke="#7190a7" stroke-width="12"/>
+          <path id="atlasRoads" stroke="#86bab8" stroke-width="21"/>
+          <path id="atlasActive" stroke="#78fbff" stroke-width="31"/>
+          <path d="M1620 -1510l-47 146 47-30 47 30z" fill="#fcfdff" stroke="none"/>
+          <text x="1620" y="-1260" fill="#fcfdff" stroke="none" text-anchor="middle" font-size="90">N</text>
+        </svg>
+      </div>
+    </div>
+    <div class="citySetup">
+      <label for="cityOrigin">Starting district</label>
+      <select id="cityOrigin" aria-describedby="cityDescription"></select>
+      <p id="cityDescription" aria-live="polite"></p>
+      <div class="cityConditions">
+        <fieldset id="cityTime"><legend>Time of day</legend></fieldset>
+        <fieldset id="cityWeather"><legend>Weather</legend></fieldset>
+      </div>
+      <fieldset id="cityDensity"><legend>Traffic</legend></fieldset>
+      <strong id="cityCar"></strong>
+      <button id="cityStart" class="primary"><span>Start drive</span> <svg aria-hidden="true"><use href="#go"/></svg></button>
+    </div>
+  </section>
   <section id="aiPanel" hidden>
     <div class="small"><span data-track-name></span> · <span id="aiWeather"></span></div>
     <h2>AI race</h2>
@@ -823,6 +868,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
     <button class="primary" data-action="start">Resume <svg><use href="#go"/></svg></button>
     <button data-open="phone"><span data-phone-label>Add steering wheel</span> <svg><use href="#wheel"/></svg></button>
     <button id="watchReplay">Watch replay <svg><use href="#play"/></svg></button>
+    <button id="changeDistrict" data-open="city" hidden>District and conditions <svg><use href="#go"/></svg></button>
     <button data-action="reset"><span id="resetLabel">Restart run</span> <kbd>R</kbd></button>
     <button data-action="restart" hidden>Restart run <svg><use href="#reset"/></svg></button>
     <button data-open="times">Lap times <svg><use href="#trophy"/></svg></button>
@@ -950,7 +996,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
     <p>In time trials the car drives itself through 3–2–1. Take control at GO and build speed. Timing and recording begin when you cross the line.</p>
     <p>Pause a solo run to watch the current or last lap. Open Lap times to replay a saved best. Press C to change the replay camera.</p>
     <p>In the Batmobile, tap Rocket on the phone or press Left Shift on the keyboard. Allow two seconds for the turbine to spin up. Thrust lasts up to 15 seconds. Brake to cancel.</p>
-    <p>Choose City tour in the garage to explore Hikari City at your own pace. Keep left and watch the lights at each junction. The map turns with your car. With Crash simulator off, R returns you to the starting street.</p>
+    <p>Open City Driving and pick a starting district, time, weather and traffic level. Drive between districts at your own pace. Pause to start a new drive with different conditions. Keep left and watch the lights at each junction. The map turns with your car. With Crash simulator off, R returns you to the starting street.</p>
     <p>In Crash simulator, R repairs your car nearby. Use Test hit to try a 50 km/h impact on the front, rear, a side or an individual tire. A test hit or nearby reset skips the current timed lap. For a fresh run, choose Pause → Restart run.</p>
     <p>For a donut, hold W and either A or D from a stop in first gear. At speed, tap Space while turning. Stay on the gas to keep sliding, lift to straighten or switch sides to link drifts.</p>
     <p>Each full circle you drift on the Kirisame Hills pad counts as a donut. Follow the arrows into the hills. Switch sides while the rear tires slip to keep your chain. Only metres spent drifting count. The chain ends when you regain grip, stop, leave the road or hit a barrier.</p>
@@ -1012,7 +1058,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
         <label>Vehicle damage<input type="checkbox" id="damageEnabled" aria-describedby="damageHelp"></label>
         <p id="damageHelp">Turn off to repair dents and restore power and grip for you and AI drivers. Collision rules stay the same. Multiplayer always has damage on.</p>
         <label>Crash simulator<input type="checkbox" id="crashSimulator" aria-describedby="crashHelp"></label>
-        <p id="crashHelp">In solo drives, Drift and City tour, only another hit worsens damage. Amber warns of trouble. Red marks severe damage. You can still drive on flat tires. Use Test hit for a simulated impact or R to repair nearby. Either skips the current timed lap.</p>
+        <p id="crashHelp">In solo drives, Drift and City Driving, only another hit worsens damage. Amber warns of trouble. Red marks severe damage. You can still drive on flat tires. Use Test hit for a simulated impact or R to repair nearby. Either skips the current timed lap.</p>
       </div>
       <div role="tabpanel" id="settingsTiming" aria-labelledby="timingTab" hidden>
         <label>Personal best ghost<input type="checkbox" id="ghost" aria-describedby="ghostHelp"></label>
@@ -1034,9 +1080,9 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
         <label>Automatic performance<input type="checkbox" id="automaticPerformance" aria-describedby="resolutionHelp"></label>
         <p id="resolutionHelp">Leave off to keep your resolution and effects fixed. Turn on to let the game lower them when targeting 60 FPS.</p>
         <label>Map detail<select id="mapDetail" aria-describedby="mapDetailHelp"><option value="performance">Performance</option><option value="max" selected>Max Max Max</option></select></label>
-        <p id="mapDetailHelp">Max Max Max loads detailed scenery for every track, including Kirisame Hills in Drift mode and Hikari City in City tour. It also maximizes graphics and rival detail. You can adjust both while driving.</p>
+        <p id="mapDetailHelp">Max Max Max loads detailed scenery for every track, including Kirisame Hills in Drift mode and Hikari City in City Driving. It also maximizes graphics and rival detail. You can adjust both while driving.</p>
         <label>Rival car detail<select id="rivalDetail" aria-describedby="rivalDetailHelp"><option value="performance">Performance</option><option value="balanced">Balanced</option><option value="quality" selected>Quality</option></select></label>
-        <p id="rivalDetailHelp">In AI Race and Multiplayer, Quality keeps visible cars at full detail. Balanced simplifies distant cars. Performance does so sooner. In City tour this controls how far away you can see traffic.</p>
+        <p id="rivalDetailHelp">In AI Race and Multiplayer, Quality keeps visible cars at full detail. Balanced simplifies distant cars. Performance does so sooner. In City Driving this controls how far away you can see traffic.</p>
         <label>In-car apps and music<input type="checkbox" id="carplayEnabled" aria-describedby="carplayHelp"></label>
         <p id="carplayHelp">Velocity Play puts Spootify, Maps and Car on the dash. Turn it off to stop the music and bring back each car’s original display.</p>
         <label>Performance diagnostics<input type="checkbox" id="diagnostics"></label>
@@ -1085,7 +1131,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
     <p>The in-car screen adapts styles from <a href="https://github.com/kadirgecit/enhanced-carplay-dashboard" target="_blank" rel="noopener">enhanced-carplay-dashboard</a>. <a href="vendor/carplay-dashboard-LICENSE" target="_blank">MIT, © 2022 Rhys Morgan</a>. Velocity Play and Spootify are fictional and have no connection to Apple or Spotify.</p>
     <p><a href="https://sketchfab.com/3d-models/2023-nissan-gt-r-r35-nismo-5d0613a865884231b538eecd1d262abe" target="_blank" rel="noopener">2023 Nissan GT-R R35 Nismo</a> by Galaxy Car Showroom. The GLB lists <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Adapted with animated wheels, lights, paint, instruments and damage.</p>
     <p>Reported source game <i>Assoluto Racing</i> by Infinity Vector. Upstream redistribution rights remain unverified.</p>
-    <p>City traffic uses the simplified exteriors of the GT-R NISMO, Silvia S13 and Impreza WRX STI with different paint and brake lights. The same credits, terms and rights notices apply.</p>
+    <p>City traffic uses the simplified exteriors of the GT-R NISMO, Silvia S13, Impreza WRX STI, F-150 Raptor, 911 GT3 RS, Countach LPI 800-4, Aventador SVJ and LaFerrari with different paint, moving wheels and working lights. The same credits, terms and rights notices apply.</p>
     <p><a href="https://sketchfab.com/3d-models/ferrari-laferrari-wwwvecarzcom-979f7085012e4d6399f38de3f9c39012" target="_blank" rel="noopener">LaFerrari</a> by vecarz, based on a model credited to SC (now XENVOR creations). <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noopener">CC BY-NC-SA 4.0</a>.</p>
     <p><a href="https://sketchfab.com/3d-models/2021-lamborghini-countach-lpi-800-4-d76b94884432422b966d1a7f8815afb5" target="_blank" rel="noopener">Countach LPI 800-4</a> by Lexyc16. <a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="noopener">CC BY-NC 4.0</a>.</p>
     <p><a href="https://sketchfab.com/3d-models/lamborghini-aventador-with-interior-36eb1fa54a0d4be695d4cd90c30f4ff1" target="_blank" rel="noopener">Aventador with Interior</a> by BlackCube, listed CC BY 4.0. Exterior by 3Duae (now SDC PERFORMANCE), CC BY-NC 4.0. Interior credited to ultramirage10, source unavailable and permissions unverified.</p>
@@ -1103,7 +1149,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
     <a href="CREDITS.md" target="_blank">Full credits and technical references</a>
   </section>
 </dialog>
-<script type="module" src="main.js?v=dramatic2" id="gameModule"></script>
+<script type="module" src="main.js?v=district1" id="gameModule"></script>
 <script>
 // A failed static import prevents main.js from running its own startup handler.
 document.getElementById('gameModule').addEventListener('error',()=>{

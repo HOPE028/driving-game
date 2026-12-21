@@ -34,13 +34,13 @@ On pavement, squeeze the brakes hard at high speed and ease off as downforce fal
 
 ### Impacts and rollovers
 
-A hard side hit can lift the wheels or roll a car in Drive, Drift, City tour, AI races and multiplayer. This works even with damage off. With **No contact**, rivals can pass through each other and barriers still affect every car. Solo replays and best-lap ghosts show the roll.
+A hard side hit can lift the wheels or roll a car in Drive, Drift, City Driving, AI races and multiplayer. This works even with damage off. With **No contact**, rivals can pass through each other and barriers still affect every car. Solo replays and best-lap ghosts show the roll.
 
 Press **R** to recover in solo modes. During AI and multiplayer races an overturned car rights itself in place after about three seconds at rest. The race clock keeps running and the car keeps its damage and lap progress.
 
 ### Crash simulator
 
-Turn on **Crash simulator** in the garage, then choose **Drive**, **Drift** or **City tour**. You can also change it from **Driving settings → Assists**. The browser remembers the switch. Turning off Vehicle damage also turns off the simulator. AI races and multiplayer keep their usual damage rules.
+Turn on **Crash simulator** in the garage, then choose **Drive**, **Drift** or **City Driving**. You can also change it from **Driving settings → Assists**. The browser remembers the switch. Turning off Vehicle damage also turns off the simulator. AI races and multiplayer keep their usual damage rules.
 
 For a quick experiment, choose **Drift** and open **Test hit**. Each button applies the damage from a 50 km/h impact without moving the car. Only another impact worsens damage. On a fresh car, press **Front** once for an engine warning, again for limp mode, and a third time to seize the engine. Try **Left** for a broken mirror or press **RL** three times to blow the rear left tire.
 
@@ -52,7 +52,7 @@ For a quick experiment, choose **Drift** and open **Test hit**. Each button appl
 
 ### Night mode and headlights
 
-Turn on **Night mode** in the garage or under **Driving settings → Display**. It works with clear skies and rain on every circuit and stage, in Drift and in City tour. You can change it during a run. Replays use your current lighting and the recording’s weather. In multiplayer, each driver chooses their own lighting.
+Turn on **Night mode** in the garage or under **Driving settings → Display**. It works with clear skies and rain on every circuit and stage, in Drift and in City Driving. You can change it during a run. Replays use your current lighting and the recording’s weather. In multiplayer, each driver chooses their own lighting.
 
 Headlights come on automatically at night. Press **L** to toggle them while driving, or choose **Automatic**, **On** or **Off** under **Display**. You can reassign **L** under **Controls**. The game remembers these settings. The Formula 1 car projects light from the front wing.
 
@@ -77,16 +77,18 @@ Every Max venue uses Monaco’s lighting, vehicle reflections and camera effects
 
 For a wet-weather comparison, start an AI race on [Monaco](CREDITS.md#monaco-textures). Watch each car's spray clear in the tunnel and the field's reflections return in the puddles at the exit. Listen for the stands as you pass the pits and the engine echo under the hotel. Adjust the crowd with the rain and wind slider and the tunnel echo with the engine slider.
 
-**City tour.** Choose **City tour** in the garage or on the phone wheel for an untimed drive through Hikari City. Keep left and watch for oncoming cars. Traffic queues on red and turns or continues on green. The colored indicator shows the light ahead and the distance from your front bumper to the stop line. The trip meter counts distance in either direction. There are no laps, ghosts, leaderboards or replays in this mode.
+**City Driving.** Choose **City Driving** in the garage or on the phone wheel. Select a starting district on the map or from the list, day or night, clear weather or rain, and traffic from Off to Rush hour. All ten starting points share one untimed map. On a gamepad use the D-pad to move between settings and change them, then press Drive. On the phone, use the arrows to pick a district after choosing your car. Keep left and watch for oncoming cars. Traffic queues on red and turns or continues on green. The colored indicator shows the light ahead and the distance from your front bumper to the stop line. The trip meter counts distance in either direction. There are no laps, ghosts, leaderboards or replays in this mode.
 
-Click or tap the rotating minimap to see the whole route with north at the top. Your red arrow keeps moving while the map is open. From the starting avenue you can take either of two routes out of town.
+Click or tap the rotating minimap to see the whole route with north at the top. Your red arrow keeps moving while the map is open. Hikari Central has four exits to the surrounding districts.
 
-- **Straight ahead** leads to Kōyō Circle. Go clockwise around the pagoda and take the uphill road to the Maple Pass turnaround, cross Minato Bridge on the Bay Expressway or wind past the torii gates on Shrine Coast.
+- **Straight ahead** leads to Kōyō Circle. Go clockwise around the pagoda and take the uphill road to Maple Pass and Hinoki Pass, cross Minato Bridge on the Bay Expressway or wind past the torii gates on Shrine Coast.
 - **Right at the first lights** leads to Minato Circle. Take Harbour Road south to the open drift pier and use the handbrake to start a slide. The expressway and Shrine Coast both connect the two circles.
+- **West Ramp** leads to Cedar Circle. Try the long curves of Nishi Expressway or the tighter bends through Inari Valley. The mountain tunnel runs north to Hinoki Pass.
+- **South Ramp** leads to the lighthouse at Lantern Circle. Follow the fish market to the pier or take Hoshino Bridge west to the mill.
 
 Each wheel can climb the raised sidewalks. Watch for streetlights and railings that can break away, and solid buildings beyond them. A hard impact can send cars sliding into traffic or roll them onto their side or roof. With Crash simulator off, **R** resets the car, trip, traffic and street furniture. With it on, **R** repairs your car at a nearby clear spot and keeps the trip and city running.
 
-Choose weather and map detail before setting off. **Max Max Max** adds finer storefronts, building trim, bridge lights and overhead wires. **Rival car detail** adjusts how far away traffic is visible. Press **Esc** to close the overview or pause. **Back to garage** restores your racing circuit.
+From the pause menu, choose **District and conditions** to start a new trip. The game remembers your city choices separately from the weather and circuit you selected for racing. **Max Max Max** adds finer storefronts, building trim, bridge lights and overhead wires. **Rival car detail** adjusts how far away traffic is visible. Press **Esc** to close the overview or pause. **Back to garage** restores your racing circuit.
 
 **Drift mode.** Choose **Drift** in the garage to start on the 168 m donut pad at Kirisame Hills. The fictional 3.333 km loop has 19 bends and four climbs and descents. Follow the yellow arrows through either gate and use the striped inside boxes to aim for each apex. You can turn around freely. Returning to the garage restores your selected racing circuit.
 

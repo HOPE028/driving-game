@@ -105,7 +105,9 @@ export class Driving {
   }
   changeTrack(id,map=null,build=createCircuit){
     const world=this.world
-    if(world.track.id===id&&world.track.mapDetail===(map?'max':'performance'))return false
+    // A new city drive may have a different start and fleet capacity even
+    // when the current scene has the same map ID and detail level.
+    if(build===createCircuit&&world.track.id===id&&world.track.mapDetail===(map?'max':'performance'))return false
     // Retain the current car, mirrors, camera, tire effects and renderer.
     // Only the active circuit owns scenery and reflection resources.
     world.track.dispose()

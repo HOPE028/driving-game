@@ -12,7 +12,7 @@ The garage WebP pictures show the corresponding in-game models in their default 
 
 For cars other than the Batmobile, the phone menu uses smaller copies in `models/phone/` and `previews/phone/`. [model/phone-cars.mjs](model/phone-cars.mjs) makes each model from the finished in-game car. It keeps the exterior only, simplifies it, resizes the textures to WebP and compresses the mesh. Each copy is an adaptation under the same terms as its source below and keeps the embedded author, source, license and changes. The GT-R’s unresolved rights apply to its copy too.
 
-Hikari City traffic reuses the existing exterior copies of the GT-R NISMO, Silvia S13 and Impreza WRX STI from `models/phone/`. The game animates their original wheels, varies the paint and controls their brake lights at runtime. Their original credits, license terms and rights notices below apply to the traffic cars as well.
+Hikari City traffic reuses the existing exterior copies of the GT-R NISMO, Silvia S13, Impreza WRX STI, F-150 Raptor, 911 GT3 RS, Countach LPI 800-4, Aventador SVJ and LaFerrari from `models/phone/`. The game animates their original wheels, varies the paint and controls their headlights, brake lights and indicators at runtime. Their original credits, license terms and rights notices below apply to the traffic cars as well.
 
 ## Batmobile
 

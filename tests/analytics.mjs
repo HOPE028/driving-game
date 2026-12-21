@@ -136,6 +136,7 @@ export async function analyticsTest(page) {
   await page.click('#dismiss')
   assert.deepEqual(await page.evaluate(() => posthog.hits.map(hit => hit.event)), ['$pageview'])
   await page.click('#city')
+  await page.click('#cityStart')
   await page.waitForSelector('#hud.touring #cityHud', {timeout:90000})
   assert.equal(await page.isVisible('#lapHud'), false)
   assert.equal(await page.isVisible('#worldStatus'), false)

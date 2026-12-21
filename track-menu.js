@@ -1,4 +1,5 @@
 import {layoutFor} from './layout.js'
+import {streetPath,scenicPath,chartBox} from './city-starts.js'
 import {tracks,trackInfo,formatLength,driftCourse,cityCourse} from './tracks.js'
 import {outline,skyline} from './track-art.js'
 import {padRadius} from './drift-layout.js'
@@ -80,10 +81,9 @@ export function previewTrack(id){
   const svg=el('mapLoading').querySelector('svg')
   if(id===cityCourse.id){
     el('mapLoadingName').textContent=cityCourse.name
-    const {roads,bounds:{minX,maxX,minZ,maxZ}}=layoutFor(id)
-    svg.style.setProperty('--metre',1.3)
-    svg.setAttribute('viewBox',[minX,minZ,maxX-minX,maxZ-minZ].join(' '))
-    svg.querySelector('path').setAttribute('d',roads.map(({a,b})=>'M'+a.x+','+a.z+'L'+b.x+','+b.z).join(''))
+    svg.style.setProperty('--metre',1.85)
+    svg.setAttribute('viewBox',chartBox.join(' '))
+    svg.querySelector('path').setAttribute('d',streetPath()+scenicPath())
     return
   }
   const info=id===driftCourse.id?driftCourse:trackInfo(id)

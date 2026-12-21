@@ -91,6 +91,7 @@ export async function sceneryTest(page,{max,city=false}={}){
     }
   })
   await page.click(city?'#city':max==='drift'?'#drift':'#drive')
+  if(city)await page.click('#cityStart')
   await page.waitForFunction(()=>window.sceneryGame)
   if(max==='tsukuba')await checkVehiclePrograms(page)
   if(max==='drift')await page.waitForSelector('#driftHint',{timeout:60000})

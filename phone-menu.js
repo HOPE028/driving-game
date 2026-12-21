@@ -39,7 +39,7 @@ export class PhoneMenu {
     else if (name === 'contact') game.rules({ aiContact: value })
     else if (name === 'lookCar' || name === 'lookTrack') {
       if (garage && !this.busy) game.look(name === 'lookCar' ? 'car' : 'track', value)
-    } else if (name === 'go') want.go = { kind: value[0], car: value[1] }
+    } else if (name === 'go') want.go = { kind: value[0], car: value[1], city: value[2] }
     else if (name === 'join') want.go = { kind: 'join', code: value[0], car: value[1] }
     else if (name === 'create') want.go = { kind: 'create', car: value }
     else if (name === 'car' || name === 'track' || name === 'mapDetail' || name === 'rain') want[name] = value
@@ -73,11 +73,11 @@ export class PhoneMenu {
           delete want.rain
           game.setRain(on)
         } else if (want.go) {
-          const { kind, code, car } = want.go
+          const { kind, code, car, city } = want.go
           delete want.go
           // The one they chose may have failed to load.
           if (car !== game.describe().car) continue
-          await game.go(kind, code)
+          await game.go(kind, code, city)
           break
         } else break
       }

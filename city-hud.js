@@ -1,5 +1,6 @@
 import {city} from './city-layout.js'
 import {routeName} from './city-routes.js'
+import {scenicPath,streetPath} from './city-starts.js'
 import {navigationPath} from './tracks.js'
 import {signalised,signalPhase,stopLine} from './city-traffic.js'
 
@@ -41,12 +42,11 @@ function drawOverview(){
     'Nishi Expressway':[-1380,177,'#ffcf72'],'Hoshino Bridge':[-490,1209,'#ffc07a'],
     'Lantern Circle':[166,1008,'#82efcb'],'Fish Market':[702,1128,'#82efcb']
   }
-  const point=p=>Math.round(p.x)+','+Math.round(p.z)
-  document.getElementById('cityGrid').setAttribute('d',city.roads.map(({a,b})=>'M'+point(a)+'L'+point(b)).join(''))
+  document.getElementById('cityGrid').setAttribute('d',streetPath())
   for(const [name,[x,z,color='#eff5fd']] of Object.entries(anchors)){
     const path=document.createElementNS(routes.namespaceURI,'path')
     const lines=city.routes.filter(line=>line.name===name)
-    path.setAttribute('d',lines.map(line=>'M'+line.map(point).join('L')).join(''))
+    path.setAttribute('d',scenicPath(lines))
     path.setAttribute('stroke',color)
     routes.append(path)
     const text=document.createElementNS(labels.namespaceURI,'text')

@@ -6,6 +6,7 @@ import { layoutFor } from './layout.js'
 import { outline, skyline } from './track-art.js'
 import { cityCourse, driftCourse, formatLength, trackInfo, tracks } from './tracks.js'
 import { difficulties } from './wheel-protocol.js'
+import { citySetup, districts, districtFor, trafficChoices } from './city-starts.js'
 
 // Touring and drift have dedicated venues. The host picks the track
 // for anyone joining a multiplayer race.
@@ -72,6 +73,19 @@ export class WheelMenu {
           <footer>${weather}</footer>
         </section>
         <section data-page="race" class="pRace" aria-label="Summary">
+          <div class="pCity" hidden>
+            <div class="pDistrict">
+              <button data-route="-1" aria-label="Previous district">‹</button>
+              <div><small>Hikari City · Starting district</small><b data-p="district" aria-live="polite"></b></div>
+              <button data-route="1" aria-label="Next district">›</button>
+            </div>
+            <p data-p="districtInfo"></p>
+            <div class="pCityRow">
+              ${choices('cityTime', [['false','Day'], ['true','Night']])}
+              ${choices('cityWeather', [['false',art.sun+'Clear'], ['true',art.rain+'Rain']])}
+            </div>
+            <div class="pCityRow"><span>Traffic</span>${choices('cityTraffic', trafficChoices)}</div>
+          </div>
           <div class="pSlot" data-slot="race"></div>
           <div class="pRaceBar">
             <button class="pCourse" data-step="track"><span class="pMap"></span><b data-p="trackShort"></b></button>
@@ -109,6 +123,7 @@ export class WheelMenu {
     this.groups = all('[data-choice]')
     const one = selector => root.querySelector(selector)
     this.confirm = one('.pConfirm')
+    this.cityPanel = one('.pCity')
     this.parts = { detail: one('.pDetail'), rail: one('.pRail'), card: one('.pCard'), note: one('.pNote'), go: one('.pGo'), leave: one('.pLeave'), map: one('.pMap'), course: one('.pCourse'), drivers: one('.pDrivers'), enter: one('.pEnter'), room: one('.pRoom'), code: one('.pCode') }
     root.addEventListener('click', event => this.click(event))
     root.addEventListener('contextmenu', event => event.preventDefault())
@@ -121,6 +136,7 @@ export class WheelMenu {
     if (!CARS.some(car => car.id === menu.car) || !trackInfo(menu.track) || !Array.isArray(menu.paints) || !Array.isArray(menu.ai)) return
     const before = this.menu
     this.menu = menu
+    if (!this.city || this.step !== 'race' || this.kind !== 'city' || this.sent) this.city = citySetup(menu.city, menu)
     // Follow a change made on the computer, unless the driver is in the
     // middle of looking at something else here.
     for (const name of ['car', 'track']) {
@@ -206,6 +222,7 @@ export class WheelMenu {
   returned() {
     const path = paths[this.kind]
     this.draft = null
+    this.city = citySetup(this.menu?.city, this.menu)
     // The reliable menu and the wheel's live state can arrive in either order.
     this.step = this.room ? 'lobby' : path.at(-1) === 'lobby' ? 'mode' : 'race'
     this.code = this.sent = ''
@@ -231,6 +248,7 @@ export class WheelMenu {
   }
   choose(kind) {
     this.kind = kind
+    if (kind === 'city') this.city = citySetup(this.menu?.city, this.menu)
     try { localStorage.setItem(store, JSON.stringify({ kind })) } catch { /* This visit only. */ }
     this.open('car')
   }
@@ -260,8 +278,12 @@ export class WheelMenu {
     if (next) {
       this.open(next)
       if (this.kind === 'create' && next === 'lobby') this.launch('create', this.look.car)
-    } else if (this.step === 'race') this.launch('go', [this.kind, this.look.car])
-    else if (this.kind === 'create') this.launch('create', this.look.car)
+    } else if (this.step === 'race') {
+      // Older computers only accept the original two fields.
+      const go = [this.kind, this.look.car]
+      if (this.kind === 'city' && this.menu?.city) go.push(this.city)
+      this.launch('go', go)
+    } else if (this.kind === 'create') this.launch('create', this.look.car)
     else if (this.code.length === 6) this.launch('join', [this.code, this.look.car])
   }
   launch(name, value) {
@@ -291,6 +313,19 @@ export class WheelMenu {
       return this.render()
     }
     if (button.hasAttribute('data-cancel')) return this.confirmClose(false)
+    if (this.kind === 'city' && this.step === 'race' && button.closest('.pCity')) {
+      const { route } = button.dataset
+      if (route) {
+        const i = districts.findIndex(d => d.id === this.city.district)
+        this.city.district = districts[(i + Number(route) + districts.length) % districts.length].id
+      } else {
+        const { choice } = button.parentNode.dataset
+        if (choice === 'cityTraffic') this.city.traffic = set
+        if (choice === 'cityWeather') this.city.rain = set === 'true'
+        if (choice === 'cityTime') this.city.night = set === 'true'
+      }
+      return this.render()
+    }
     if (button === this.parts.leave || button.hasAttribute('data-close')) {
       if (!this.room) return
       if (this.room.host && this.room.drivers.length > 1 && this.confirm.hidden) return this.confirmClose(true)
@@ -422,11 +457,18 @@ export class WheelMenu {
     const spec = CARS.find(car => car.id === look.car), info = trackInfo(look.track)
     const paint = (draft ?? menu)?.paints[CARS.indexOf(spec)] ?? 0, [paintName, color] = finishes[paint] ?? finishes[0]
     const course = kind === 'city' ? cityCourse : kind === 'drift' ? driftCourse : info
+    const setup = kind === 'city' && !!menu?.city
+    this.cityPanel.hidden = !setup
+    if (setup) {
+      const district = districtFor(this.city.district)
+      this.say('district', district.name)
+      this.say('districtInfo', district.description)
+    }
     const fixed = !path.includes('track')
     root.dataset.step = step
     for (const page of this.pages) page.hidden = page.dataset.page !== step
 
-    const said = { mode: kindNames[kind], car: spec.displayName, track: info.short, race: 'Summary',
+    const said = { mode: kindNames[kind], car: spec.displayName, track: info.short, race: setup ? 'District' : 'Summary',
       lobby: kind === 'join' ? 'Join' : 'Create' }
     const rail = room ? this.roomRail() : path.map((name, i) => `<button data-step="${name}"${name === step ? ' aria-current="step"' : ''}><i>${i + 1}</i><span><small>${fixed && name === 'race' ? 'Drive' : stepNames[name]}</small><b>${i <= path.indexOf(step) || this.seen ? said[name] : '–'}</b></span></button>`).join('')
     if (step === path.at(-1)) this.seen = true
@@ -458,12 +500,13 @@ export class WheelMenu {
     const [difficulty, aiLaps, aiContact] = menu?.ai ?? ['normal', 3, false]
     parts.detail.hidden = step !== 'mode' || !menu?.mapDetail
     const now = { rain: draft?.rain ?? menu?.rain, mapDetail: menu?.mapDetail, difficulty, contact: room ? room.contact : aiContact }
+    if (setup) Object.assign(now, { cityTime: this.city.night, cityWeather: this.city.rain, cityTraffic: this.city.traffic })
     for (const group of this.groups) for (const b of group.children) b.setAttribute('aria-pressed', b.dataset.set === String(now[group.dataset.choice]))
     this.say('laps', String((room ? room.laps : aiLaps) ?? '–'))
     for (const node of root.querySelectorAll('[data-ai]')) node.hidden = kind !== 'ai'
 
     if (step === 'lobby') this.drawLobby(room)
-    const slot = root.querySelector(`[data-slot="${step}"]`)
+    const slot = setup && step === 'race' ? null : root.querySelector(`[data-slot="${step}"]`)
     this.view.show(slot && menu ? { slot, car: spec, color, paint, slide: this.slide } : null)
     this.slide = 0
     this.drawActions()

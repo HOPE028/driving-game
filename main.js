@@ -22,6 +22,8 @@ import {showroom} from './showroom.js'
 import {createWorld,Driving} from './driving.js'
 import {crashHud} from './crash-hud.js'
 import {setupTracks,displayTrack,focusTrack,previewTrack} from './track-menu.js'
+import {setupCityMenu} from './city-menu.js'
+import {citySetup,citySettings,districtFor} from './city-starts.js'
 import {trackInfo,driftCourse,cityCourse} from './tracks.js'
 import {Race} from './race.js'
 import {defaultLaps,validLaps,lapTime,bestRecording} from './session.js'
@@ -90,6 +92,8 @@ const cameraControls=new CameraControls(canvas,el('rearButton'),el('lookAroundBu
 prefs.paints={r35:prefs.paint,laferrari:4,countach:1,aventador:5,gt3rs:1,s13:1,sti:0,raptor:2,f1:4,batmobile:3,...prefs.paints}
 const hardware=new Hardware(el('hardware'),(...args)=>{if(!phone.owned)action(...args)})
 const viewer=replayControls(exitReplay)
+let cityMenu
+const driveSettings=()=>world.track.tour?citySettings(prefs):prefs
 const crash=crashHud((x,z)=>{
   if(mode==='drive'&&!menu.open&&game.trial.testImpact(x,z)){
     notify('')
@@ -174,6 +178,7 @@ const phoneMenu=new PhoneMenu({
     const finished=ai?.finish||race?.active&&(race.finish||race.leaveReason)
     return {
       car:game?.car.spec.id??CARS[prefs.car].id,track:prefs.track,mapDetail:prefs.mapDetail,
+      city:citySetup(prefs.cityDrive,prefs),
       rain:prefs.rain,paints:CARS.map(spec=>prefs.paints[spec.id]??0),
       ai:[el('aiDifficulty').querySelector(`[value="${prefs.aiDifficulty}"]`)?prefs.aiDifficulty:'normal',
         validLaps(prefs.aiLaps)?prefs.aiLaps:defaultLaps,prefs.aiContact===true],
@@ -214,9 +219,9 @@ const phoneMenu=new PhoneMenu({
     closeAll()
     if(prefs.rain!==on)el('weather').click()
   },
-  async go(kind,code){
+  async go(kind,code,city){
     closeAll()
-    if(kind==='city')return startCity()
+    if(kind==='city')return startCity(city)
     if(kind==='drift')return startDrift()
     if(kind==='ai'){
       ;[prefs.aiDifficulty,prefs.aiLaps,prefs.aiContact]=this.describe().ai
@@ -380,7 +385,7 @@ function applySettings(){
   hudPanel.classList.toggle('formula-cockpit',prefs.camera==='cockpit'&&!!game?.car.spec.openWheel)
   for(const key of ['camera','cameraFeel','lookAroundMode','transmission','graphics','rivalDetail','headlights'])el(key).value=prefs[key]
   el('nightSwitch').setAttribute('aria-checked',prefs.night)
-  el('night').checked=prefs.night
+  el('night').checked=driveSettings().night
   el('mapDetail').value=world.track.mapDetail
   for(const id of Object.keys(keyDefaults)){
     el(id).value=prefs[id]
@@ -410,7 +415,7 @@ function applySettings(){
   weather.querySelector('use').setAttribute('href',prefs.rain?'#rain':'#sun')
   weather.querySelector('span').textContent=condition
   if(mode==='drive'){
-    game.configure({...prefs,ghost:prefs.ghost&&!game.duel})
+    game.configure({...driveSettings(),ghost:prefs.ghost&&!game.duel})
     crash.configure(game.car)
     records.laps.check(game.trial)
     if(game.trial.drift)driftTip()
@@ -631,22 +636,27 @@ function showCar(){
   studio.scene.add(view.root,studioShadow)
   renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=studioExposure
 }
-async function startCity(){
+async function startCity(choice=prefs.cityDrive){
+  if(mode!=='garage'&&!(mode==='drive'&&game.trial.touring&&panel==='city'))return
+  const setup=citySetup(choice,prefs),district=districtFor(setup.district)
+  closeAll()
   setMode('loading')
   el('loadError').hidden=true
   previewTrack(cityCourse.id)
   label('mapLoadingDetail',prefs.mapDetail==='max'?'Max Max Max':'Performance')
   el('mapLoading').hidden=false
-  loadingStatus('Preparing city traffic')
+  loadingStatus('Preparing '+district.name)
   try{
     const {loadCity}=await import('./city-world.js')
-    const build=await loadCity()
+    const build=await loadCity({spawn:district.spawn,traffic:setup.traffic})
     loadingStatus('Building '+cityCourse.name)
     await paintLoading()
     changeTrack(cityCourse.id,prefs.mapDetail==='max',build)
+    prefs.cityDrive=setup
+    save()
     start()
   }catch(error){
-    console.error('City tour unavailable',error)
+    console.error('City Driving unavailable',error)
     el('loadError').dataset.source='map'
     label('loadError','Could not load the city. Check your connection and try again.')
     el('loadError').hidden=false
@@ -694,7 +704,7 @@ function start(duelRain,raceLaps,difficulty){
   closeAll()
   renderer.toneMapping=T.NoToneMapping
   records.laps.reset()
-  game.start(typeof duelRain==='boolean'?{...prefs,duel:true,aiRace:!!difficulty,raceLaps,rain:duelRain,ghost:false}:prefs)
+  game.start(typeof duelRain==='boolean'?{...prefs,duel:true,aiRace:!!difficulty,raceLaps,rain:duelRain,ghost:false}:driveSettings())
   if(difficulty)ai=new AIRace(game,difficulty,prefs.aiContact===true)
   crash.close()
   crash.configure(game.car)
@@ -812,6 +822,10 @@ function openPanel(id,condition){
   if(panel==='phone'&&id!=='phone')wheelCard.close()
   panel=id
   if(id==='phone')wheelCard.open()
+  if(id==='city'){
+    cityMenu??=setupCityMenu(startCity)
+    cityMenu.show(prefs,game.car.spec,mode==='drive')
+  }
   if(id==='detail')showDetail(condition??prefs.track)
   if(id==='ai'){
     label('aiCar',game.car.spec.displayName)
@@ -832,6 +846,7 @@ function openPanel(id,condition){
     reset.hidden=online
     reset.disabled=!!game.recovery&&game.trial.countdown>0
     el('pauseGarage').hidden=online
+    el('changeDistrict').hidden=!game.trial.touring
     el('liveRace').hidden=el('leaveRace').hidden=!online
     el('endRace').hidden=!online||!race.net.lobby.host
     const ready=!!(game.trial.lastRecording||game.trial.canReplay)
@@ -846,12 +861,14 @@ function openPanel(id,condition){
     menu.showModal()
   }
   if(id==='settings'){
+    el('night').checked=driveSettings().night
     el('settingsContent').scrollTop=0
     el('mapDetail').disabled=mode!=='garage'||(race.net.visible&&!race.net.lobby.canEditCar)
     syncDamageSettings()
     for(const setting of ['drivingLine','ghost','showPace'])el(setting).disabled=game.trial.touring
   }
   if(id==='tracks')focusTrack()
+  else if(id==='city')el('cityOrigin').focus({preventScroll:true})
   else if(id==='detail')menu.querySelector('[data-detail][aria-pressed=true]').focus()
   else if(id==='lobby'&&race.net.lobby.link)race.net.status.focus({preventScroll:true})
   else el('dismiss').focus()
@@ -884,6 +901,11 @@ function action(name,event){
     return
   }
   if(menu.open){
+    if(panel==='city'){
+      if(name==='start')el('cityStart').click()
+      if(name==='pause')back()
+      return
+    }
     // Start on the phone drives straight off from its pairing card.
     if(panel==='phone'&&name==='start'){
       back()
@@ -899,7 +921,7 @@ function action(name,event){
     return
   }
   if(mode==='garage'){
-    if(name==='city')return startCity()
+    if(name==='city')return openPanel('city')
     if(name==='drift')return startDrift()
     if(name==='ai')start(prefs.rain,prefs.aiLaps,prefs.aiDifficulty)
     if(name==='lobby')openLobby()
@@ -927,7 +949,7 @@ function action(name,event){
   if(name==='carplay'&&prefs.carplayEnabled)carplayPanel.show(!carplayPanel.visible)
   if(name==='lights'){
     const on=!game.headlights
-    prefs.headlights=on===prefs.night?'auto':on?'on':'off'
+    prefs.headlights=on===driveSettings().night?'auto':on?'on':'off'
     applySettings()
     notify('Headlights '+(on?'on':'off')+(prefs.headlights==='auto'?' · Automatic':''))
   }
@@ -1242,7 +1264,8 @@ function inputs(){
       if(other)prefs[other]=prefs[b.id]
       if(b.id in shiftDefaults||other in shiftDefaults)prefs.customShifts=true
     }
-    prefs[b.id]=b.type==='checkbox'?b.checked:b.value
+    if(b.id==='night'&&world.track.tour)prefs.cityDrive.night=b.checked
+    else prefs[b.id]=b.type==='checkbox'?b.checked:b.value
     if(b.id==='crashSimulator'&&b.checked)prefs.damageEnabled=true
     if(b.id==='damageEnabled'&&!b.checked)prefs.crashSimulator=false
     if(b.id==='drivingLine'){
@@ -1351,7 +1374,7 @@ function inputs(){
     const command=e.code==='Key'+prefs.shiftUp?'up':e.code==='Key'+prefs.shiftDown?'down':
       e.code==='Key'+prefs.carplay?'carplay':e.code==='Key'+prefs.lamp?'lights':keys[e.code]
     if(command==='controls'){if(!race.active&&!ai?.finish)openPanel('controls');return}
-    if(e.code==='Space'&&e.target===el('chooseTrack'))return
+    if(e.code==='Space'&&(e.target===el('chooseTrack')||e.target===el('city')))return
     if(e.code==='Enter'&&document.activeElement.matches('a[href],button:focus-visible,select'))return
     if(!driveKeys.includes(e.code)&&!command)return
     e.preventDefault()
@@ -1613,6 +1636,7 @@ function frame(now){
   requestAnimationFrame(frame)
   if(contextLost)return
   const pad=hardware.poll()
+  if(panel==='city'&&!phone.owned&&hardware.pad&&hardware.standard)cityMenu.poll(hardware.pad.buttons)
   steeringBars(now,pad)
   wheelCard.update(now)
   // Only the drawing uses this. The tires follow the steering input.

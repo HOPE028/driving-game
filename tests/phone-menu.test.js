@@ -290,6 +290,39 @@ test('city touring waits for the selected car and keeps the garage circuit', asy
   assert.equal(game.now.track, 'tsukuba')
 })
 
+test('city choices stay on the wheel until Drive, even if the chosen car is still loading', async () => {
+  const args = []
+  const { game, menu, pick, loaded } = garage({ go(...values) { args.push(values) } })
+  const city = { district:'central', traffic:'normal', rain:false, night:false }
+  const wheel = wheelMenu(pick)
+  wheel.receive({ ...game.describe(), city })
+  wheel.choose('city')
+  wheel.look.car = 's13'
+  wheel.forward()
+  assert.equal(wheel.step,'race')
+  const change = { district:'hinoki', traffic:'rush', rain:true, night:true }
+  Object.assign(wheel.city, change)
+  wheel.receive({ ...menu.describe(), city })
+  assert.deepEqual(wheel.city, change)
+  assert.equal(city.traffic,'normal')
+  wheel.forward()
+  assert.equal(args.length,0)
+  await loaded()
+  assert.deepEqual(args,[['city',undefined,change]])
+  assert.equal(game.now.rain,false)
+  assert.equal(game.now.track,'tsukuba')
+})
+
+test('only a complete, valid city choice can follow a city start request', () => {
+  const setup = { district:'inari', traffic:'empty', night:true, rain:true }
+  const go = (options,kind='city') => menuAction({ do:'go', value:[kind,'f1',options] })
+  assert.ok(go(setup))
+  for (const bad of [null, [], {}, { ...setup, district:'bahrain' }, { ...setup, rain:0 },
+    { ...setup, night:'false' }, { ...setup, traffic:'unknown' }, { ...setup, track:'city' },
+    { ...setup, spawn:{x:0,z:0} }]) assert.equal(go(bad),null)
+  for (const other of ['drift','ai','solo']) assert.equal(go(setup,other),null)
+})
+
 test('the phone dash shows the trip from rest and restores lap fields on return to racing', () => {
   const labels = []
   const context = {

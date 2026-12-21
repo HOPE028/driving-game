@@ -4,6 +4,7 @@ import { validSetting } from './wheel-options.js'
 import { CARS } from './cars.js'
 import { finishes } from './finishes.js'
 import { trackInfo } from './tracks.js'
+import { validCitySetup } from './city-starts.js'
 import { defaultDead, practiceTurns, wheelSteer } from './wheel-tilt.js'
 
 // Raise this when the messages change. Mismatched pages ask for a refresh.
@@ -73,7 +74,9 @@ const picks = {
   laps: n => Number.isInteger(n) && n >= 1 && n <= 99,
   difficulty: name => difficulties.includes(name),
   // Starting names the car on the phone, so it can never be another one.
-  go: pair => Array.isArray(pair) && pair.length === 2 && ['solo', 'ai', 'drift', 'city'].includes(pair[0]) && isCar(pair[1]),
+  go: pair => Array.isArray(pair) && isCar(pair[1]) && (
+    pair.length === 2 && ['solo', 'ai', 'drift', 'city'].includes(pair[0]) ||
+    pair.length === 3 && pair[0] === 'city' && validCitySetup(pair[2])),
   join: pair => Array.isArray(pair) && pair.length === 2 && typeof pair[0] === 'string' && /^\d{6}$/.test(pair[0]) && isCar(pair[1]),
   create: isCar, race: always, leave: always, again: always, resume: always, restart: always, garage: always,
 }

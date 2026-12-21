@@ -56,7 +56,7 @@
   footer:has(#city) :is(#city,#multiplayer,#drift,#aiRace){padding-inline:8px}
   footer:has(#city) :is(#drift svg,#aiRace svg,#city svg){display:none}
 }
-@media(max-width:840px){
+@media(max-width:1150px){
   #city span span{display:none}
 }
 @media(max-aspect-ratio:11/10){
@@ -89,4 +89,96 @@
 }
 @media(max-width:550px) and (orientation:portrait){
   #hud.touring.cockpit #cityMapButton{margin-top:150px}
+}
+
+/* City setup. Plot the buttons on the same chart as the in-car map. */
+#menu:has(#cityPanel:not([hidden])){
+  padding:0;width:min(96vw,1050px);max-height:95dvh;background:#111c2a
+}
+#menu:has(#cityPanel:not([hidden])) #dismiss{z-index:3;top:8px;right:10px}
+#cityPanel{display:grid;grid-template-columns:minmax(0,1.48fr) minmax(356px,1fr)}
+.cityPlan{
+  display:flex;flex-direction:column;justify-content:center;overflow:hidden;background:#0c2231;
+  border-right:1px solid #a9d5e229
+}
+.cityPlan header{
+  position:static;display:block;padding:24px 28px 6px;background:linear-gradient(115deg,#112d3a,#0c2231)
+}
+.cityPlan .small{color:#8ceaf1;font-weight:700;letter-spacing:.13em}
+.cityPlan h2{margin:4px 0 0;font-size:clamp(26px,3.2vw,44px)}
+.cityPlan h2 span{font-size:.48em;color:#7cb7c6;letter-spacing:.1em;vertical-align:middle}
+#cityAtlas{
+  position:relative;width:100%;aspect-ratio:3660/2960;margin:auto;container-type:inline-size;
+  isolation:isolate;flex:none
+}
+#cityAtlas svg{display:block;width:100%;height:100%}
+#atlasActive{filter:drop-shadow(0 0 18px #59d9ff)}
+#cityAtlas button{
+  position:absolute;translate:-50% -50%;width:34px;min-height:34px;height:34px;padding:0;
+  border-radius:50%;border:2px solid #b2ebf8;background:#112b3c;color:white;
+  font:bold 13px system-ui;box-shadow:0 2px 7px #000a
+}
+#cityAtlas button:hover,#cityAtlas button[aria-pressed=true]{
+  z-index:1;background:#7df4fe;color:#041324;border-color:white;box-shadow:0 0 0 5px #78fbff33,0 3px 10px #0006
+}
+#cityAtlas button span{
+  position:absolute;top:calc(100% + 5px);white-space:nowrap;color:#f9fdff;pointer-events:none;
+  font-size:clamp(11px,2.15cqw,13px);border-radius:3px;padding:2px 5px;background:#091726e8
+}
+#cityAtlas [aria-pressed=true] span{background:#7df4fe;color:#041324}
+#cityAtlas [data-district=maple] span{right:80%}
+#cityAtlas [data-district=coast] span{left:80%}
+#cityAtlas [data-district=nishi] span{left:-8px}
+#cityAtlas :is([data-district=inari],[data-district=market],[data-district=hoshino]) span{top:auto;bottom:calc(100% + 5px)}
+@container (max-width:460px){
+  #cityAtlas button span{display:none}
+  #cityAtlas button{width:clamp(24px,8cqw,28px);height:auto;aspect-ratio:1;min-height:0;font-size:11px}
+}
+.citySetup{
+  padding:42px clamp(18px,2.4vw,34px) 26px;display:flex;flex-direction:column;
+  background:linear-gradient(152deg,#1b293c,#0f1723);justify-content:center
+}
+.citySetup :is(legend,label[for]){
+  color:#b8c9d9;font-weight:650;font-size:12px;letter-spacing:.07em;text-transform:uppercase;
+  margin:0 0 8px;padding:0
+}
+#cityOrigin{
+  display:block;width:100%;min-height:48px;background:#0a1523;border:1px solid #7acdda80;
+  font-size:17px;border-radius:6px;padding:4px 12px;font-weight:650;color-scheme:dark
+}
+#cityDescription{min-height:3.04em;margin:8px 0 2px;color:#c5d6e6;text-wrap:pretty}
+.cityConditions{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.citySetup fieldset{border:none;padding:0;margin:18px 0 0;min-width:0}
+.citySetup fieldset div{display:flex;gap:3px;border-radius:6px;padding:3px;background:#091322a8}
+.citySetup fieldset label{position:relative;flex:auto;text-align:center;cursor:pointer}
+.citySetup input{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0}
+.citySetup fieldset span{
+  display:block;padding:13px 4px;border-radius:4px;font-size:13px;font-weight:650;color:#ccdbe9;white-space:nowrap
+}
+.citySetup input:hover+span{background:#fff2}
+.citySetup input:focus-visible+span{outline:2px solid white;outline-offset:2px}
+.citySetup input:checked+span{background:#89e8f6;color:#0a1621}
+#cityCar{display:block;text-align:center;margin:28px 0 10px;font-size:15px}
+#cityStart{width:100%;min-width:0;height:52px;font-size:17px}
+@media(max-width:770px) and (orientation:portrait){
+  #menu:has(#cityPanel:not([hidden])){width:min(96vw,510px)}
+  #cityPanel{display:block}
+  .cityPlan header{padding:12px 18px 4px}
+  #cityAtlas{width:min(100%,47dvh);min-width:min(100%,310px)}
+  .citySetup{padding:14px 16px 16px}
+  .citySetup fieldset{margin-top:10px}
+  #cityCar{margin:14px 0 8px}
+}
+@media(max-height:525px) and (orientation:landscape){
+  #cityPanel{grid-template-columns:minmax(0,1fr) minmax(304px,.98fr)}
+  .cityPlan header{padding:10px 14px 4px}
+  #cityAtlas{max-width:calc(112dvh - 80px)}
+  .citySetup{padding:14px}
+  #cityOrigin{min-height:36px;font-size:15px;width:calc(100% - 34px)}
+  .citySetup :is(legend,label[for]){margin:0 0 4px;font-size:11px}
+  .citySetup fieldset{margin-top:6px}
+  #cityDescription{font-size:12px;margin:3px 0 0}
+  .citySetup fieldset span{padding:10px 3px;font-size:12px}
+  #cityCar{font-size:13px;margin:10px 0 5px}
+  #cityStart{height:40px;font-size:15px}
 }

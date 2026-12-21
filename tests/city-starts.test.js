@@ -1,0 +1,51 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {CARS} from '../cars.js'
+import {city} from '../city-layout.js'
+import {Vehicle} from '../physics.js'
+import {TimeTrial} from '../session.js'
+import {CityTour} from '../city-tour.js'
+import {citySetup,citySettings,chartBox,districts,districtFor,trafficChoices} from '../city-starts.js'
+
+test('city weather starts from the garage, then stays independent of race and display settings',()=>{
+  const prefs={track:'monaco',night:true,rain:true,graphics:'performance',headlights:'auto'}
+  const first={district:'central',traffic:'normal',night:true,rain:true}
+  assert.deepEqual(citySetup(null,prefs),first)
+  assert.deepEqual(citySetup({district:'not-a-place',traffic:2,rain:'no'},prefs),first)
+  assert.equal(districtFor('central').spawn,city.spawn)
+  const cityDrive={district:'market',traffic:'quiet',night:false,rain:false}
+  const launch=citySettings({...prefs,cityDrive})
+  assert.deepEqual(launch,{...prefs,night:false,rain:false,cityDrive})
+  assert.equal(prefs.rain,true)
+  assert.equal(prefs.night,true)
+  assert.equal(new Set(districts.map(d=>d.id)).size,10)
+  assert.deepEqual(trafficChoices.map(([id])=>id),['empty','quiet','normal','rush'])
+})
+
+for(const {name,spawn,id} of districts)test(name+' starts clear of walls and rush hour traffic, including on reset',()=>{
+  const [left,top,w,h]=chartBox
+  assert.ok(spawn.x>left&&spawn.x<left+w&&spawn.z>top&&spawn.z<top+h)
+  const spec=CARS.find(spec=>spec.id==='raptor')
+  for(const car of CARS)assert.equal(city.wallContact({...spawn,spec:car}),null)
+  const tour=new CityTour([spec],null,{spawn,traffic:'rush'})
+  const trial=new TimeTrial(new Vehicle(spec),{...city,spawn,tour})
+  for(let rep=0;rep<2;rep++){
+    if(rep)trial.reset()
+    const {car,road}=trial
+    assert.equal(road.surface,'asphalt')
+    if(id!=='central')assert.equal(road.name,name)
+    if(id!=='central'&&id!=='pier'){
+      assert.ok(Math.abs(road.lateral+2)<.02)
+      assert.ok(road.nx*Math.cos(car.yaw)-road.nz*Math.sin(car.yaw)>.99)
+    }
+    assert.equal(car.groundY,road.baseY)
+    assert.equal(car.x,spawn.x)
+    assert.equal(car.z,spawn.z)
+    assert.ok(tour.traffic.cars.length>1400)
+    for(const other of tour.traffic.cars)assert.ok(Math.hypot(other.x-car.x,other.z-car.z)>12)
+    for(let t=0;t<32;t++)trial.step({throttle:.7})
+    assert.equal(car.damage,0)
+    assert.equal(trial.elapsed,0)
+    assert.ok(trial.distance>0)
+  }
+})
