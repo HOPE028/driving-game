@@ -47,20 +47,20 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
 </script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23ff313b' d='M1 21L8 3h6L7 21zm9 0 7-18h6l-7 18z'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="velocity.css?v=1">
-<link rel="stylesheet" href="style.css?v=rocketHint1">
+<link rel="stylesheet" href="style.css?v=maps1">
 <link rel="stylesheet" href="car-menu.css?v=gallery1">
 <link rel="stylesheet" href="controls.css?v=formula2">
 <link rel="stylesheet" href="race-menu.css?v=raceparts1">
-<link rel="stylesheet" href="tracks.css?v=conditions1">
+<link rel="stylesheet" href="tracks.css?v=maps1">
 <link rel="stylesheet" href="replay.css?v=combined1">
 <link rel="stylesheet" href="pace.css?v=wheel1">
-<link rel="stylesheet" href="ai-race.css?v=raceparts1">
+<link rel="stylesheet" href="ai-race.css?v=maps1">
 <link rel="stylesheet" href="wheel-face.css?v=pace1">
 <link rel="stylesheet" href="wheel-card.css?v=guide3">
-<link rel="stylesheet" href="drift.css?v=wheel1">
+<link rel="stylesheet" href="drift.css?v=maps1">
 <link rel="stylesheet" href="carplay.css?v=wheel1">
 <link rel="stylesheet" href="records.css?v=accounts2">
-<link rel="stylesheet" href="city.css?v=county1">
+<link rel="stylesheet" href="city.css?v=maps1">
 <link rel="stylesheet" href="crash.css?v=raceparts1">
 <script type="importmap">
 {"imports":{
@@ -123,8 +123,8 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./city-routes.js":"./city-routes.js?v=maple1",
   "./city-port.js":"./city-port.js?v=baylight1",
   "./city-country.js":"./city-country.js?v=baylight1",
-  "./city-menu.js":"./city-menu.js?v=county1",
-  "./city-starts.js":"./city-starts.js?v=county1",
+  "./city-menu.js":"./city-menu.js?v=maps1",
+  "./city-starts.js":"./city-starts.js?v=maps1",
   "./city-optics.js":"./city-optics.js?v=storm1",
   "./city-daylight.js":"./city-daylight.js?v=rafters1",
   "./city-guide.js":"./city-guide.js?v=county2",
@@ -167,7 +167,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./reflections.js":"./reflections.js?v=driver1",
   "./phone-menu.js":"./phone-menu.js?v=crashrace1",
   "./finishes.js":"./finishes.js?v=pits1",
-  "./track-art.js":"./track-art.js?v=pits1",
+  "./track-art.js":"./track-art.js?v=maps1",
   "./phone-wheel.js":"./phone-wheel.js?v=pace1",
   "./wheel-guide.js":"./wheel-guide.js?v=guide3",
   "./wheel-card.js":"./wheel-card.js?v=driver1",
@@ -249,8 +249,8 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./stage-gravel.js":"./stage-gravel.js?v=night1",
   "./aggregate.js":"./aggregate.js?v=summit2",
   "./routes.js":"./routes.js?v=monaco1",
-  "./tracks.js":"./tracks.js?v=gotham1",
-  "./track-menu.js":"./track-menu.js?v=gotham1",
+  "./tracks.js":"./tracks.js?v=maps1",
+  "./track-menu.js":"./track-menu.js?v=maps1",
   "./lap-records.js":"./lap-records.js?v=impact1",
   "./layout.js":"./layout.js?v=gotham1",
   "./controls.js":"./controls.js?v=pace1",
@@ -465,32 +465,26 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   <p id="loadError" role="alert" hidden></p>
   <div id="orbitHint"><svg><use href="#turn"/></svg>Drag to rotate<span>Scroll to zoom</span></div>
   <footer>
-    <button id="chooseTrack" data-open="tracks" aria-haspopup="dialog" title="Change track">
+    <button id="chooseTrack" data-open="tracks" aria-haspopup="dialog" title="Choose a map" aria-controls="tracksPanel">
       <svg class="map" aria-hidden="true"><path/><g class="startLine"><polyline/><polyline/></g></svg>
       <span class="course"><span><i class="flag"></i><span data-track-name></span></span><small id="trackDetail"></small></span>
-      <svg class="selectArrow" aria-hidden="true"><use href="#go"/></svg>
+      <span class="mapsToggle">Maps<svg class="selectArrow" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg></span>
     </button>
     <button id="chooseDetail" data-open="detail" aria-haspopup="dialog">
-      <span>Map detail<strong id="detailName"></strong></span>
+      <span><b id="detailHeading">Map detail</b><strong id="detailName"></strong></span>
       <svg class="selectArrow" aria-hidden="true"><use href="#go"/></svg>
     </button>
     <button id="weather" popovertarget="weatherPicker" aria-haspopup="dialog" title="Choose weather and time of day">
-      <svg aria-hidden="true"><use href="#sun"/></svg><span>Clear / Day</span>
+      <svg aria-hidden="true"><use href="#sun"/></svg><span>Sunny / Day</span>
       <svg class="selectArrow" aria-hidden="true"><use href="#go"/></svg>
     </button>
     <div class="flex"></div>
     <button id="multiplayer" data-action="lobby" aria-label="Multiplayer" title="Multiplayer"><svg><use href="#race"/></svg><span id="lobbyText">Multiplayer</span></button>
     <button id="aiRace" data-open="ai" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#checkered"/></svg>AI race</button>
-    <button id="drift" data-action="drift" title="Drift mode · Kirisame Hills" aria-label="Drift mode">
-      <svg aria-hidden="true"><use href="#slide"/></svg>Drift
-    </button>
-    <button id="city" data-action="city" title="Choose a district and conditions for a free drive" aria-label="City Driving" aria-haspopup="dialog">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 21h20M4 21V10h5m0 11V5l7-2v18m0-10h4v10M12 8h1m-1 4h1m-1 4h1"/></svg><span>City<span> Driving</span></span>
-    </button>
     <button id="addWheel" data-open="phone" aria-haspopup="dialog">
       <svg aria-hidden="true"><use href="#yoke"/></svg><span data-phone-label>Add steering wheel</span>
     </button>
-    <button id="drive" class="primary"><span id="driveLabel">Drive</span> <svg><use href="#go"/></svg></button>
+    <button id="drive" class="primary"><span id="driveLabel">Drive</span><span id="modeLabel" hidden></span> <svg aria-hidden="true"><use href="#go"/></svg></button>
   </footer>
 </main>
 <main id="hud">
@@ -726,10 +720,10 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
     </div>
   </div>
 </main>
-<dialog id="weatherPicker" popover aria-label="Weather and time of day">
+<dialog id="weatherPicker" class="conditions" popover aria-label="Weather and time of day">
   <fieldset>
     <legend>Weather</legend>
-    <button data-sky="clear"><svg aria-hidden="true"><use href="#sun"/></svg>Clear</button>
+    <button data-sky="clear"><svg aria-hidden="true"><use href="#sun"/></svg><span>Sunny</span></button>
     <button data-sky="rain"><svg aria-hidden="true"><use href="#rain"/></svg>Rain</button>
   </fieldset>
   <fieldset>
@@ -846,16 +840,18 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
     </div>
     <div id="carOptions" role="group" aria-label="Select a car to load"></div>
   </section>
-  <section id="tracksPanel" hidden>
+  <section id="tracksPanel" aria-labelledby="mapsTitle" hidden>
     <div class="trackHeader">
-      <h2>Choose a track</h2>
-      <div id="trackJumps" role="group" aria-label="Jump to surface"></div>
+      <h2 id="mapsTitle">Choose a map</h2>
+      <div id="trackJumps" role="group" aria-label="Jump to map category"></div>
     </div>
     <div id="trackOptions"></div>
   </section>
   <section id="detailPanel" hidden>
     <div class="small"><i id="detailFlag" class="flag"></i><span id="detailTrack"></span></div>
-    <h2>Choose map detail</h2>
+    <h2>Map settings</h2>
+    <div id="detailConditions" class="conditions"></div>
+    <h3>Select a graphics preset to confirm</h3>
     <div class="detailOptions">
       <button data-detail="performance" aria-pressed="false">
         <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M4 30a17 17 0 1 1 32 0M9 27a12 12 0 0 1 14-16M20 24l10-10"/><circle cx="20" cy="24" r="2.5"/></svg>
@@ -868,7 +864,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
         <span id="detailPreview"></span>
       </button>
     </div>
-    <p>Your choice also applies to Drift mode. Lap records stay the same. Max uses more memory and may lower frame rate.</p>
+    <p>These settings carry over to other maps. Max uses more memory and may lower frame rate.</p>
   </section>
   <section id="cityPanel" aria-labelledby="cityTitle" hidden>
     <div class="cityPlan">
@@ -919,10 +915,10 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
         <fieldset id="cityWeather"><legend>Weather</legend></fieldset>
       </div>
       <fieldset id="cityDensity"><legend>Traffic</legend></fieldset>
-      <fieldset id="cityVisuals" aria-describedby="cityVisualsHelp"><legend>City graphics</legend></fieldset>
+      <fieldset id="cityVisuals" aria-describedby="cityVisualsHelp"><legend>Map detail</legend></fieldset>
       <p id="cityVisualsHelp">Max Max Max + adds sun shadows, moving water, shop lighting and traffic reflections. It uses more GPU power.</p>
       <strong id="cityCar"></strong>
-      <button id="cityStart" class="primary"><span>Start drive</span> <svg aria-hidden="true"><use href="#go"/></svg></button>
+      <button id="cityStart" class="primary"><span>Select map</span> <svg aria-hidden="true"><use href="#go"/></svg></button>
     </div>
   </section>
   <section id="aiPanel" hidden>
@@ -1101,10 +1097,10 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
     <p>In time trials the car drives itself through 3–2–1. Take control at GO and build speed. Timing and recording begin when you cross the line.</p>
     <p>Pause a solo run to watch the current or last lap. Open Lap times to replay a saved best. Press C to change the replay camera.</p>
     <p>In the Batmobile, tap Rocket on the phone or press Left Shift on the keyboard. Allow two seconds for the turbine to spin up. Thrust lasts up to 15 seconds. Brake to cancel.</p>
-    <p>Open City Driving, choose a city and pick a starting district, weather and traffic level. Keep left in Hikari City. In Gotham City, keep right. Start on River Drive for the waterfront. Take the right-hand ramp after 56th Street to join Crosstown East, or stay on the road to pass underneath. From Times Square, follow EXPWY north to Narrows Bridge. Start at The Knot for the flyovers or Dixon Docks for the waterfront. Watch for the low striped curb. Entering the water ends your drive. Gotham is always at night. Pause to change districts or conditions. The map turns with your car. With Crash simulator off, R returns you to the starting street.</p>
+    <p>Open Maps, choose a city and pick a starting district, weather, traffic and map detail. Press Select map, then Drive City. Keep left in Hikari City. In Gotham City, keep right and drive at night. Start at Trigate Bridge to cross the river or Cape Carmine to drive on the beach. Deep water ends your drive. For the original map, pick a district under Midtown, such as River Drive or Times Square. Pause to change districts or conditions. The map turns with your car. With Crash simulator off, R returns you to the starting street.</p>
     <p>With Crash simulator on, press R to repair nearby. In AI and multiplayer races, R appears at critical damage and the race continues. A solo repair skips the current timed lap.</p>
     <p>For a donut, hold W and either A or D from a stop in first gear. At speed, tap Space while turning. Stay on the gas to keep sliding, lift to straighten or switch sides to link drifts.</p>
-    <p>Each full circle you drift on the Kirisame Hills pad counts as a donut. Follow the arrows into the hills. Switch sides while the rear tires slip to keep your chain. Only metres spent drifting count. The chain ends when you regain grip, stop, leave the road or hit a barrier.</p>
+    <p>Choose Kirisame Hills in Maps, then press Drift. Each full circle you drift on the pad counts as a donut. Follow the arrows into the hills. Switch sides while the rear tires slip to keep your chain. Only metres spent drifting count. The chain ends when you regain grip, stop, leave the road or hit a barrier.</p>
     <div id="hardware"></div>
   </section>
   <section id="settingsPanel">
@@ -1258,7 +1254,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
     <a href="CREDITS.md" target="_blank">Full credits and technical references</a>
   </section>
 </dialog>
-<script type="module" src="main.js?v=county1" id="gameModule"></script>
+<script type="module" src="main.js?v=maps1" id="gameModule"></script>
 <script>
 // A failed static import prevents main.js from running its own startup handler.
 document.getElementById('gameModule').addEventListener('error',()=>{

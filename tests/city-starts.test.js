@@ -5,9 +5,25 @@ import {city} from '../city-layout.js'
 import {Vehicle} from '../physics.js'
 import {TimeTrial} from '../session.js'
 import {CityTour} from '../city-tour.js'
-import {citySetup,citySettings,chartBox,districts,districtFor,trafficChoices} from '../city-starts.js'
+import {citySetup,citySettings,chartBox,districts,districtFor,trafficChoices,cityForMap} from '../city-starts.js'
 
-test('city weather starts from the garage, then stays independent of race and display settings',()=>{
+test('map selections use shared conditions and only retain a district in the chosen city',()=>{
+  const cityDrive={district:'oldtown',traffic:'quiet',night:true,rain:true,ultra:true}
+  const prefs={cityDrive,rain:false,night:false,mapDetail:'performance'}
+  const hikari={district:'oldtown',traffic:'quiet',rain:false,night:false,ultra:false}
+  assert.deepEqual(cityForMap(prefs,'city'),hikari)
+  assert.deepEqual(cityForMap(prefs,'gotham'),{...hikari,district:'trigate'})
+  const updated={...prefs,soloMap:'city',mapDetail:'max',rain:true}
+  assert.deepEqual(cityForMap(updated),{...hikari,rain:true,ultra:true})
+  const gotham=cityForMap(updated,'gotham')
+  assert.equal(citySettings({...updated,cityDrive:gotham}).night,true)
+  assert.equal(gotham.night,false)
+  assert.equal(cityForMap({...updated,cityDrive:gotham},'city').district,'central')
+  assert.equal(cityForMap({...updated,mapDetail:'performance'}).ultra,false)
+  assert.equal(cityForMap({...updated,soloMap:'drift'}).ultra,false)
+})
+
+test('explicit city session choices can override defaults and display settings',()=>{
   const prefs={track:'monaco',night:true,rain:true,graphics:'performance',headlights:'auto'}
   const first={district:'central',traffic:'normal',night:true,rain:true,ultra:false}
   assert.deepEqual(citySetup(null,prefs),first)

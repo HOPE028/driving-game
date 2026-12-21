@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict'
+import { chooseDrift } from './track-menu.mjs'
 
 // Optional Playwright regression. Use a fresh page at the garage. Brake on
 // the steep inside line where the Aventador's front trim cut into the road.
 export async function driftClearanceTest(page) {
   await page.click('#cars')
   await page.click('#carOptions [data-car="aventador"]')
-  await page.waitForSelector('#drift')
+  await chooseDrift(page)
   await page.evaluate(async () => {
     const {Driving} = await import('./driving.js')
     const step = Driving.prototype.step
@@ -17,7 +18,7 @@ export async function driftClearanceTest(page) {
       step.call(this, dt, input)
     }
   })
-  await page.click('#drift')
+  await page.click('#drive')
   await page.waitForFunction(() => window.driftGame)
   const result = await page.evaluate(async () => {
     const {Vector3, Raycaster} = await import('three')

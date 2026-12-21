@@ -1,7 +1,7 @@
 import {city,oldTown} from './city-layout.js'
 import {countyLand,countyRoads} from './gotham-atlas.js'
 import {baseMap,highways} from './gotham-chart.js'
-import {districtsFor,districtFor,layoutForDistrict,trafficChoices,citySetup,boundsFor,scenicPath,streetPath} from './city-starts.js'
+import {districtsFor,districtFor,layoutForDistrict,trafficChoices,cityForMap,boundsFor,scenicPath,streetPath} from './city-starts.js'
 
 const el=id=>document.getElementById(id)
 
@@ -31,12 +31,16 @@ function choices(parent,name,options){
   }
 }
 
-export function setupCityMenu(start){
+export function setupCityMenu(confirm){
   const origin=el('cityOrigin'),atlas=el('cityAtlas'),active=el('atlasActive')
   const time=choices(el('cityTime'),'time',[[false,'Day'],[true,'Night']])
   const weather=choices(el('cityWeather'),'weather',[[false,'Clear'],[true,'Rain']])
+  function updateSky(){
+    el('cityWeather').querySelector('span').textContent=time.value?'Clear':'Sunny'
+  }
+  el('cityTime').onchange=updateSky
   const traffic=choices(el('cityDensity'),'traffic',trafficChoices)
-  const graphics=choices(el('cityVisuals'),'visuals',[[false,'Use garage'],[true,'Max Max Max +']])
+  const graphics=choices(el('cityVisuals'),'visuals',[['performance','Performance'],['max','Max Max Max'],['ultra','Max Max Max +']])
   const switcher=el('cityChoice')
   const buttons=[...switcher.querySelectorAll('button')]
   const chart=atlas.querySelector('svg')
@@ -94,6 +98,7 @@ export function setupCityMenu(start){
     const locked=!!layout.night
     if(locked&&!el('cityTime').disabled)hikariTime=time.value
     if(locked!==el('cityTime').disabled)time.value=locked?true:hikariTime
+    updateSky()
     el('cityTime').disabled=locked
     el('cityTime').querySelector('legend').textContent=locked?'Night drive':'Time of day'
     help.textContent=layout.county?'Gold roads are expressways. Green ramps lead to the streets. You can drive on sand and in the shallows. Deep water ends the drive.':locked?'Max Max Max + reflects traffic on wet roads. Orange shorelines mark open water. Entering it ends the drive.':dayHelp
@@ -125,7 +130,10 @@ export function setupCityMenu(start){
   }
   buttons.forEach(button=>button.onclick=()=>switchCity(button))
   origin.onchange=()=>select(origin.value)
-  el('cityStart').onclick=()=>start({district:origin.value,traffic:traffic.value,rain:weather.value,night:layout.night?hikariTime:time.value,ultra:graphics.value})
+  el('cityStart').onclick=()=>confirm({
+    district:origin.value,traffic:traffic.value,rain:weather.value,
+    night:layout.night?hikariTime:time.value,ultra:graphics.value==='ultra'
+  },graphics.value==='performance'?'performance':'max')
   let row,direction
   const rows=[{focus:()=>origin.focus(),cycle(step){
     select(list[(origin.selectedIndex+step+list.length)%list.length].id)
@@ -141,20 +149,21 @@ export function setupCityMenu(start){
       do{row=(row+(key===12?-1:1)+rows.length)%rows.length}while(rows[row]===time&&layout.night)
     }
     else rows[row].cycle(key===14?-1:1)
+    if(rows[row]===time)updateSky()
     rows[row].focus()
   }
-  function show(prefs,spec,paused){
+  function show(prefs,spec,paused,id){
     row=0
     direction=-1
-    const setup=citySetup(prefs.cityDrive,prefs)
+    const setup=cityForMap(prefs,id)
     el('cityTime').disabled=false
     time.value=setup.night
     select(setup.district)
     weather.value=setup.rain
     traffic.value=setup.traffic
-    graphics.value=setup.ultra
+    graphics.value=setup.ultra?'ultra':prefs.mapDetail
     el('cityCar').textContent=spec.displayName
-    el('cityStart').querySelector('span').textContent=paused?'Start new drive':'Start drive'
+    el('cityStart').querySelector('span').textContent=paused?'Start new drive':'Select map'
   }
   return {show,poll}
 }

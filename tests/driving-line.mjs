@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import {chooseWeather} from './weather.mjs'
+import {chooseDrift} from './track-menu.mjs'
 
 // Optional single-page browser check. Start with fresh storage at the local
 // game URL. Observe the main render pass before the aid is hidden again.
@@ -116,7 +117,8 @@ export async function drivingLineTest(page, shot = async () => {}) {
   await shot('wet-ai')
   await pause()
   await garage()
-  await click('#drift')
+  await chooseDrift(page)
+  await click('#drive')
   await wait({drift:true,visible:false,count:0})
   assert.equal(await page.evaluate(() => lineTest.leak),false)
 }

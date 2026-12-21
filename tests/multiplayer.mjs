@@ -5,7 +5,7 @@ import {CARS} from '../cars.js'
 import {minimapTest} from './minimap.mjs'
 import {chooseTrack} from './track-menu.mjs'
 import {layoutFor} from '../layout.js'
-import {trackInfo,formatLength} from '../tracks.js'
+import {tracks,trackInfo,formatLength} from '../tracks.js'
 
 export async function networkTest(host, guest, third) {
   const pages = third ? [host, guest, third] : [host, guest]
@@ -320,6 +320,10 @@ export async function lobbyEditTest(host,guest) {
     const name=trackInfo(track).name
     if(await host.textContent('#lobbyTrack')!==name){
       await host.click('#lobbyChangeTrack')
+      assert.equal(await host.locator('#trackOptions [data-circuit]:visible').count(),tracks.length)
+      assert.equal(await host.locator('#trackJumps [data-solo]:visible').count(),0)
+      await host.keyboard.press('End')
+      assert.equal(await host.getAttribute(':focus','data-circuit'),tracks.at(-1).id)
       await host.click('#trackOptions [data-circuit="'+track+'"]')
       await guest.waitForFunction(name=>document.querySelector('#lobbyTrack').textContent===name,name,{timeout})
       await ready()

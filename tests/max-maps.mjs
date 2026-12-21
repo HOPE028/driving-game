@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {tracks,driftCourse} from '../tracks.js'
 import {layoutFor} from '../layout.js'
 import {sources} from '../max-textures.js'
-import {reloadPerformance} from './track-menu.mjs'
+import {chooseDrift,reloadPerformance} from './track-menu.mjs'
 
 const garage=page=>page.waitForSelector('#drive',{timeout:60000})
 const light='[data-detail="performance"]',full='[data-detail="max"]'
@@ -117,7 +117,8 @@ export async function maxMapsTest(page,shot=async()=>{}){
     await shot(info.id)
     await back(page)
   }
-  await page.click('#drift')
+  await chooseDrift(page)
+  await page.click('#drive')
   await page.waitForSelector('#driftHint')
   await inspect(page,driftCourse)
   await shot('drift')

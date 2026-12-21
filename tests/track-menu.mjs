@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {tracks,trackInfo} from '../tracks.js'
+import {maps,trackInfo} from '../tracks.js'
 import {layoutFor} from '../layout.js'
 import {checkStartLines} from './minimap.mjs'
 
@@ -8,6 +8,13 @@ export async function chooseTrack(page,id,detail){
   await page.click('#chooseTrack')
   await page.click('[data-circuit="'+id+'"]')
   await page.click('[data-detail="'+detail+'"]')
+  await page.waitForSelector('#drive',{timeout:60000})
+}
+
+export async function chooseDrift(page,press=selector=>page.click(selector)){
+  await press('#chooseTrack')
+  await press('[data-circuit="drift"]')
+  await press('[data-detail][aria-pressed=true]')
   await page.waitForSelector('#drive',{timeout:60000})
 }
 
@@ -48,11 +55,11 @@ export async function trackMenuTest(page,{touch=false}={}){
     await page.keyboard.press('Space')
   }
   await focused('monaco')
-  assert.deepEqual(await page.locator('.trackGroup h3').allTextContents(),[...new Set(tracks.map(t=>t.group))])
+  assert.deepEqual(await page.locator('.trackGroup h3').allTextContents(),[...new Set(maps.map(t=>t.group))])
   const options=page.locator('#trackOptions')
-  await checkStartLines(options.locator('.trackPreview'))
-  assert.ok(await options.evaluate(node=>node.scrollHeight>node.clientHeight&&node.scrollWidth===node.clientWidth))
-  assert.deepEqual(await options.locator('[data-circuit]').evaluateAll(cards=>cards.map(b=>b.dataset.circuit)),tracks.map(t=>t.id))
+  await checkStartLines(options.locator('.trackGroup:not([data-solo]) .trackPreview'))
+  assert.ok(await options.evaluate(node=>node.scrollWidth===node.clientWidth))
+  assert.deepEqual(await options.locator('[data-circuit]').evaluateAll(cards=>cards.map(b=>b.dataset.circuit)),maps.map(t=>t.id))
   if(touch){
     const cdp=await page.context().newCDPSession(page)
     const box=await options.boundingBox()
@@ -71,8 +78,10 @@ export async function trackMenuTest(page,{touch=false}={}){
     await page.keyboard.press('Enter')
     await focused('monaco')
     await page.keyboard.press('End')
-    await focused('kelo')
+    await focused('gotham')
     await page.keyboard.press('ArrowUp')
+    await focused('monaco')
+    await page.keyboard.press('ArrowRight')
     await focused('mesa')
     await page.keyboard.press('Enter')
   }
@@ -98,4 +107,89 @@ export async function trackMenuTest(page,{touch=false}={}){
   await page.keyboard.press('Enter')
   await press('[data-detail="performance"]')
   await garage('tsukuba')
+}
+
+// Keep the race circuit separate and inspect the actual conditions after
+// launch. A saved district must not override a later garage weather edit.
+export async function mapLaunchTest(page){
+  const click=selector=>page.click(selector)
+  const pick=async id=>{
+    await click('#chooseTrack')
+    await click('[data-circuit="'+id+'"]')
+  }
+  const selected=async (name,action)=>{
+    assert.equal(await page.textContent('#chooseTrack [data-track-name]'),name)
+    assert.equal(await page.textContent('#drive span:visible'),action)
+    assert.ok(await page.isVisible('#chooseTrack .selectArrow'))
+  }
+  const garage=async()=>{
+    await page.keyboard.press('Escape')
+    await click('#pauseGarage')
+    await page.waitForSelector('#drive')
+  }
+  await page.evaluate(async()=>{
+    const {Driving}=await import('./driving.js')
+    const start=Driving.prototype.start
+    Driving.prototype.start=function(...args){
+      start.apply(this,args)
+      window.mapRun=this
+    }
+  })
+  async function check(id,wet,night,detail){
+    await page.waitForSelector('#hud',{timeout:90000})
+    assert.deepEqual(await page.evaluate(()=>{
+      const {world,car}=window.mapRun
+      return [world.track.id,!!car.wetness,world.scene.userData.night,world.track.mapDetail]
+    }),[id,wet,night,detail])
+  }
+
+  await pick('drift')
+  await click('#detailConditions [data-sky=rain]')
+  await click('#detailConditions [data-time=night]')
+  await click('[data-detail=performance]')
+  await selected('Kirisame Hills','Drift')
+  assert.equal(await page.textContent('#weather span'),'Rain / Night')
+  await click('#drive')
+  await check('drift',true,true,'performance')
+  await garage()
+  await selected('Kirisame Hills','Drift')
+
+  await pick('city')
+  for(const selector of ['#cityTime input[value=true]','#cityWeather input[value=true]','#cityVisuals input[value=performance]']){
+    assert.ok(await page.isChecked(selector))
+  }
+  await page.check('#cityDensity input[value=empty]')
+  await click('#cityStart')
+  await selected('Hikari City','Drive City')
+  await click('#weather')
+  await click('#weatherPicker [data-sky=clear]')
+  await click('#weatherPicker [data-time=day]')
+  await click('#weather')
+  await page.keyboard.press('w')
+  await check('city',false,false,'performance')
+  await garage()
+
+  await pick('gotham')
+  await click('#cityStart')
+  await selected('Gotham City','Drive City')
+  assert.equal(await page.textContent('#weather span'),'Clear / Night')
+  assert.ok(await page.isDisabled('#weatherPicker [data-time=day]'))
+  await click('#weather')
+  await click('#weatherPicker [data-sky=rain]')
+  await click('#weather')
+  await click('#drive')
+  await check('gotham',true,true,'performance')
+  await garage()
+
+  await click('#multiplayer')
+  await page.waitForSelector('#lobbyTrack')
+  assert.equal(await page.textContent('#lobbyTrack'),'Monaco')
+  await page.keyboard.press('Escape')
+  await selected('Gotham City','Drive City')
+
+  await chooseTrack(page,'monaco','performance')
+  await selected('Monaco','Drive')
+  assert.equal(await page.textContent('#weather span'),'Rain / Day')
+  await click('#drive')
+  await check('monaco',true,false,'performance')
 }

@@ -1,10 +1,10 @@
-:is(#aiRace,#drift){
+#aiRace{
   flex:none;white-space:nowrap;height:clamp(56px,7.8vh,94px);padding-inline:1.8vw;
   background:#111e2c91;border:1px solid #ffffff52;border-radius:3px;
   font-size:clamp(15px,1.16vw,24px);font-weight:650;
 }
-:is(#aiRace,#drift) svg{width:1.3em;height:1.3em}
-:is(#aiRace,#drift):hover{background:#ffffff24}
+#aiRace svg{width:1.3em;height:1.3em}
+#aiRace:hover{background:#ffffff24}
 #aiPanel .small{color:var(--muted);padding-right:36px}
 #aiPanel h2{margin:10px 0 4px}
 #aiPanel .race-format{flex-wrap:wrap;gap:6px 10px}
@@ -28,37 +28,6 @@
 #aiPanel:has([value=pro]:checked) #aiHint span:last-child{display:inline}
 #aiStart{width:100%;min-width:0;height:48px;font-size:16px}
 
-/* Keep all four driving modes on the same row. */
-@media(max-width:1280px){
-  footer{gap:1vw}
-  #multiplayer,:is(#aiRace,#drift){padding-inline:1.25vw;gap:7px}
-}
-@media(max-width:1090px){
-  #chooseTrack .map{display:none}
-  :is(#aiRace,#drift),#multiplayer{font-size:14px}
-}
-@media(max-width:920px){
-  #lobbyText{display:none}
-  #weather,#multiplayer{min-width:42px;padding:6px}
-}
-@media(max-aspect-ratio:11/10){
-  footer{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
-  #chooseTrack{grid-column:span 3;justify-content:flex-start}
-  #weather{justify-self:end}
-  :is(#aiRace,#drift),#multiplayer,#drive{width:auto;min-width:0;height:48px}
-}
-@media(max-width:560px){
-  :is(#aiRace,#drift),#drive{font-size:14px;gap:5px}
-  :is(#aiRace,#drift) svg,#drive svg{display:none}
-  #chooseTrack .selectArrow{display:none}
-}
-@media(max-width:780px) and (max-aspect-ratio:11/10){
-  #multiplayer{font-size:13px}
-  #multiplayer svg{display:block}
-}
-@media(max-height:550px) and (orientation:landscape){
-  :is(#aiRace,#drift),#drive{height:40px;min-height:40px}
-}
 @media(max-height:450px){
   #menu:has(#aiPanel:not([hidden])){padding:16px 22px;max-height:96dvh}
   #aiPanel h2{margin-top:6px;font-size:24px}

@@ -21,10 +21,10 @@ import {downloadSilviaCabin} from './silvia-loading.js'
 import {showroom} from './showroom.js'
 import {createWorld,Driving} from './driving.js'
 import {crashHud} from './crash-hud.js'
-import {setupTracks,displayTrack,focusTrack,previewTrack} from './track-menu.js'
+import {setupTracks,showTracks,displayTrack,displayGarageMap,showMapTitle,focusTrack,previewTrack} from './track-menu.js'
 import {setupCityMenu} from './city-menu.js'
-import {citySetup,citySettings,districtFor,layoutForDistrict} from './city-starts.js'
-import {trackInfo,driftCourse,tourCourse} from './tracks.js'
+import {citySetup,cityForMap,citySettings,districtFor,layoutForDistrict} from './city-starts.js'
+import {trackInfo,mapInfo,driftCourse,tourCourse} from './tracks.js'
 import {Race} from './race.js'
 import {defaultLaps,validLaps,lapTime,bestRecording} from './session.js'
 import {replayControls} from './replay-controls.js'
@@ -59,11 +59,14 @@ const prefs={mapDetail:'max',audio:true,abs:true,tc:true,steeringAssist:true,rai
 try{Object.assign(prefs,JSON.parse(localStorage.getItem('apex.prefs.2')))}catch{}
 if(!Number.isInteger(prefs.car)||!CARS[prefs.car])prefs.car=CARS.indexOf(garageCars[0])
 if(!trackInfo(prefs.track))prefs.track='monaco'
+if(!['city','drift'].includes(prefs.soloMap))delete prefs.soloMap
 prefs.damageEnabled=prefs.damageEnabled!==false
 prefs.crashSimulator=prefs.damageEnabled&&prefs.crashSimulator===true
 prefs.aiCrashSimulator=prefs.aiCrashSimulator===true
 prefs.drivingLine=prefs.drivingLine===true
 prefs.night=prefs.night===true
+prefs.rain=prefs.rain===true
+if(prefs.soloMap==='city')prefs.cityDrive=cityForMap(prefs)
 if(!['on','off'].includes(prefs.headlights))prefs.headlights='auto'
 prefs.phoneFeel=prefs.phoneFeel!==false
 prefs.dramaticMode=prefs.dramaticMode!==false
@@ -178,7 +181,7 @@ const phoneMenu=new PhoneMenu({
     const finished=ai?.finish||race?.active&&(race.finish||race.leaveReason)
     return {
       car:game?.car.spec.id??CARS[prefs.car].id,track:prefs.track,mapDetail:prefs.mapDetail,
-      city:citySetup(prefs.cityDrive,prefs),
+      city:cityForMap(prefs),
       rain:prefs.rain,paints:CARS.map(spec=>prefs.paints[spec.id]??0),
       ai:[el('aiDifficulty').querySelector(`[value="${prefs.aiDifficulty}"]`)?prefs.aiDifficulty:'normal',
         validLaps(prefs.aiLaps)?prefs.aiLaps:defaultLaps,prefs.aiContact===true,prefs.aiCrashSimulator],
@@ -230,7 +233,11 @@ const phoneMenu=new PhoneMenu({
       save()
       return action('ai')
     }
-    if(kind==='solo')return action('start')
+    if(kind==='solo'){
+      delete prefs.soloMap
+      save()
+      return startCircuit()
+    }
     await openLobby()
     race.net.enter(kind==='create',code)
   },
@@ -322,6 +329,7 @@ function setMode(next){
   if(next!==mode&&next==='loading')startLoadingTips()
   if(next!=='loading'&&mode==='loading')clearInterval(loadTipTimer)
   if(next==='drive'||next==='replay'){
+    showMapTitle(world.track.id)
     pendingView=null
     studio.release()
     view.releaseLenses(studio.scene)
@@ -403,17 +411,43 @@ function setConditions(rain,night){
   applySettings()
   view.cockpit(false)
 }
-function conditionsLabel(){
-  return (prefs.rain?'Rain':'Clear')+' / '+(prefs.night?'Night':'Day')
+function syncConditions(container,{rain,night},locked=false){
+  const dry=container.querySelector('[data-sky=clear]')
+  dry.querySelector('span').textContent=night?'Clear':'Sunny'
+  dry.querySelector('use').setAttribute('href',night?'#moon':'#sun')
+  for(const button of container.querySelectorAll('button')){
+    const {sky,time}=button.dataset
+    button.disabled=locked&&!!time
+    button.setAttribute('aria-pressed',sky?sky===(rain?'rain':'clear'):time===(night?'night':'day'))
+  }
+}
+function syncWeather(){
+  const locked=garageMapId()==='gotham'
+  const night=locked||prefs.night
+  weatherButton.classList.toggle('wet',prefs.rain)
+  weatherButton.querySelector('use').setAttribute('href',prefs.rain?'#rain':night?'#moon':'#sun')
+  weatherButton.querySelector('span').textContent=conditionsLabel(night)
+  syncConditions(weatherPicker,{rain:prefs.rain,night},locked)
+}
+function conditionsLabel(night=prefs.night){
+  return (prefs.rain?'Rain':night?'Clear':'Sunny')+' / '+(night?'Night':'Day')
+}
+function syncDisplay(settings){
+  const garage=mode==='garage'&&!race.net.visible
+  const nightOnly=garage?garageMapId()==='gotham':!!world.track.night
+  el('night').checked=nightOnly||settings.night
+  el('night').disabled=nightOnly
+  el('mapDetail').value=garage?prefs.mapDetail:world.track.mapDetail
+  el('graphics').value=settings.graphics
+  el('rivalDetail').value=settings.rivalDetail
 }
 function applySettings(){
   const settings=driveSettings()
   hudPanel.dataset.vehicle=game?.car.spec.id??CARS[prefs.car].id
   hudPanel.classList.toggle('cockpit',prefs.camera==='cockpit')
   hudPanel.classList.toggle('formula-cockpit',prefs.camera==='cockpit'&&!!game?.car.spec.openWheel)
-  for(const key of ['camera','cameraFeel','lookAroundMode','transmission','graphics','rivalDetail','headlights'])el(key).value=settings[key]
-  el('night').checked=settings.night
-  el('mapDetail').value=world.track.mapDetail
+  for(const key of ['camera','cameraFeel','lookAroundMode','transmission','headlights'])el(key).value=settings[key]
+  syncDisplay(settings)
   for(const id of Object.keys(keyDefaults)){
     el(id).value=prefs[id]
     label(id+'Key',prefs[id])
@@ -437,13 +471,7 @@ function applySettings(){
     carplayPanel.show(false)
     canvas.style.cursor=''
   }
-  weatherButton.classList.toggle('wet',prefs.rain)
-  weatherButton.querySelector('use').setAttribute('href',prefs.rain?'#rain':prefs.night?'#moon':'#sun')
-  weatherButton.querySelector('span').textContent=conditionsLabel()
-  for(const button of weatherPicker.querySelectorAll('button')){
-    const {sky,time}=button.dataset
-    button.setAttribute('aria-pressed',sky?sky===(prefs.rain?'rain':'clear'):time===(prefs.night?'night':'day'))
-  }
+  syncWeather()
   if(mode==='drive'){
     game.configure({...settings,ghost:prefs.ghost&&!game.duel})
     crash.configure(game.car)
@@ -653,6 +681,7 @@ function showGarage(){
   showCar()
   el('garage').classList.toggle('returning',mode==='drive')
   setMode('garage')
+  syncGarageMap()
 }
 function showCar(){
   // The showroom draws straight to the canvas. Release full-size multisample
@@ -667,7 +696,29 @@ function showCar(){
   studio.scene.add(view.root,studioShadow)
   renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=studioExposure
 }
-async function startCity(choice=prefs.cityDrive){
+function garageMapId(){
+  if(prefs.soloMap==='city')return layoutForDistrict(prefs.cityDrive?.district).id
+  return prefs.soloMap??prefs.track
+}
+function syncGarageMap(){
+  displayGarageMap(garageMapId(),prefs.cityDrive?.district)
+  syncWeather()
+  syncMapDetail()
+}
+function startSelected(){
+  if(prefs.soloMap==='city')return startCity()
+  if(prefs.soloMap==='drift')return startDrift()
+  return startCircuit()
+}
+function confirmCity(setup,detail){
+  if(mode==='drive'){
+    if(prefs.mapDetail!==detail)setMapDetail(prefs,detail)
+    return startCity(setup)
+  }
+  prefs.cityDrive=setup
+  selectMap(layoutForDistrict(setup.district).id,detail,setup)
+}
+async function startCity(choice=cityForMap(prefs)){
   if(mode!=='garage'&&!(mode==='drive'&&game.trial.touring&&panel==='city'))return
   const setup=citySetup(choice,prefs),district=districtFor(setup.district)
   const layout=layoutForDistrict(district.id),cityCourse=tourCourse(layout.id)
@@ -675,7 +726,7 @@ async function startCity(choice=prefs.cityDrive){
   closeAll()
   setMode('loading')
   el('loadError').hidden=true
-  previewTrack(cityCourse.id)
+  previewTrack(cityCourse.id,layout)
   label('mapLoadingDetail',setup.ultra?'Max Max Max +':full?'Max Max Max':'Performance')
   el('mapLoading').hidden=false
   loadingStatus('Preparing '+district.name)
@@ -686,7 +737,11 @@ async function startCity(choice=prefs.cityDrive){
     await paintLoading()
     changeTrack(cityCourse.id,full,build)
     cityDisplay={}
+    if(setup.ultra&&prefs.mapDetail!=='max')setMapDetail(prefs,'max')
+    prefs.soloMap='city'
     prefs.cityDrive=setup
+    prefs.rain=setup.rain
+    prefs.night=setup.night
     save()
     start()
   }catch(error){
@@ -702,6 +757,8 @@ async function startCity(choice=prefs.cityDrive){
 async function startDrift(){
   setMode('loading')
   const map=await loadMap(driftCourse.id,prefs.mapDetail)
+  prefs.soloMap='drift'
+  save()
   changeTrack(driftCourse.id,map)
   el('mapLoading').hidden=true
   start()
@@ -884,6 +941,7 @@ function openPanel(id,condition){
   carplayPanel.show(false)
   clearInputs()
   if(panel==='phone'&&id!=='phone')wheelCard.close()
+  if(id==='detail'&&!condition&&prefs.soloMap==='city')id='city'
   panel=id
   if(id==='water'){
     label('waterDistance',(game.trial.distance/1000).toFixed(2)+' km driven')
@@ -891,10 +949,10 @@ function openPanel(id,condition){
   }
   if(id==='phone')wheelCard.open()
   if(id==='city'){
-    cityMenu??=setupCityMenu(startCity)
-    cityMenu.show(prefs,game.car.spec,mode==='drive')
+    cityMenu??=setupCityMenu(confirmCity)
+    cityMenu.show(prefs,game.car.spec,mode==='drive',condition)
   }
-  if(id==='detail')showDetail(condition??prefs.track)
+  if(id==='detail')showDetail(condition??garageMapId())
   if(id==='ai'){
     label('aiCar',game.car.spec.displayName)
     label('aiWeather',conditionsLabel())
@@ -931,17 +989,14 @@ function openPanel(id,condition){
     menu.showModal()
   }
   if(id==='settings'){
-    const settings=driveSettings()
-    for(const key of ['graphics','rivalDetail'])el(key).value=settings[key]
-    el('night').checked=settings.night
-    el('night').disabled=!!world.track.night
+    syncDisplay(driveSettings())
     el('settingsContent').scrollTop=0
     el('mapDetail').disabled=mode!=='garage'||(race.net.visible&&!race.net.lobby.canEditCar)
     syncDamageSettings()
     for(const setting of ['drivingLine','ghost','showPace'])el(setting).disabled=game.trial.touring
   }
   if(id==='water')el('driveAgain').focus()
-  else if(id==='tracks')focusTrack()
+  else if(id==='tracks')showTracks(race.net.visible?world.track.id:garageMapId(),race.net.visible)
   else if(id==='city')el('cityOrigin').focus({preventScroll:true})
   else if(id==='detail')menu.querySelector('[data-detail][aria-pressed=true]').focus()
   else if(id==='lobby'&&race.net.lobby.link)race.net.status.focus({preventScroll:true})
@@ -989,7 +1044,7 @@ function action(name,event){
     // Start on the phone drives straight off from its pairing card.
     if(panel==='phone'&&name==='start'){
       back()
-      if(!race.net.visible)return mode==='garage'?start():back()
+      if(!race.net.visible)return mode==='garage'?startSelected():back()
       return
     }
     if(panel==='pause'){
@@ -1001,11 +1056,9 @@ function action(name,event){
     return
   }
   if(mode==='garage'){
-    if(name==='city')return openPanel('city')
-    if(name==='drift')return startDrift()
-    if(name==='ai')start(prefs.rain,prefs.aiLaps,prefs.aiDifficulty)
-    if(name==='lobby')openLobby()
-    if(name==='start')start()
+    if(name==='ai')return startCircuit(true)
+    if(name==='lobby')return openLobby()
+    if(name==='start')return startSelected()
     return
   }
   if(ai&&(name==='garage'||ai.finish&&name==='pause'))return garage()
@@ -1071,17 +1124,17 @@ function tapScreen(e){
 
 // Keep decoded images for the garage circuit while a drift session or a
 // guest race temporarily owns the world. GPU resources belong to the track.
-let garageMap,detailTrack,lobbyDetail,visit=0
+let garageMap,detailTrack,detailConditions,lobbyDetail,visit=0
 function syncMapDetail(){
-  el('mapDetail').value=world.track.mapDetail
-  el('graphics').value=prefs.graphics
-  el('rivalDetail').value=prefs.rivalDetail
-  label('detailName',el('mapDetail').selectedOptions[0].text)
+  syncDisplay(prefs)
+  label('detailName',cityForMap(prefs).ultra?'Max Max Max +':el('mapDetail').selectedOptions[0].text)
   for(const button of all('[data-detail]'))button.setAttribute('aria-pressed',button.dataset.detail===prefs.mapDetail)
 }
 function showDetail(id){
-  const info=trackInfo(id)
+  const info=mapInfo(id)
   detailTrack=id
+  detailConditions={rain:prefs.rain,night:prefs.night}
+  syncConditions(el('detailConditions'),detailConditions)
   el('detailFlag').dataset.track=id
   label('detailTrack',info.name+' · '+info.layout)
   label('detailPreview',info.preview+' Sets graphics and rival detail to maximum.')
@@ -1101,7 +1154,7 @@ async function loadMap(id,detail,show=true){
       ? await (await import('./monaco-max.js')).loadMaxMap(progress)
       : await (await import('./max-maps.js')).loadMaxMap(id,progress)
     if(show){
-      loadingStatus('Building '+(id==='drift'?driftCourse:trackInfo(id)).name)
+      loadingStatus('Building '+mapInfo(id).name)
       await paintLoading()
     }
     return map
@@ -1114,7 +1167,15 @@ async function loadMap(id,detail,show=true){
     return null
   }
 }
-function openLobby(){
+// An untimed selection changes the shared preset without downloading
+// the previous circuit. Prepare that circuit only if it is needed again.
+async function startCircuit(aiRace=false){
+  if(world.track.mapDetail!==prefs.mapDetail)await loadCircuit(prefs.track,prefs.mapDetail,false)
+  if(aiRace)return start(prefs.rain,prefs.aiLaps,prefs.aiDifficulty)
+  return start()
+}
+async function openLobby(){
+  if(world.track.mapDetail!==prefs.mapDetail)await loadCircuit(prefs.track,prefs.mapDetail,false)
   race.net.open({track:prefs.track,car:game.car.spec.id,paint:prefs.paint,rain:prefs.rain,...records.multiplayer()})
 }
 function changeTrack(id,map,build){
@@ -1146,23 +1207,42 @@ function restoreTrack(){
   lobbyDetail=null
   visit++
   changeTrack(prefs.track,garageMap)
+  if(mode==='garage')syncGarageMap()
 }
-async function selectTrack(id,detail=prefs.mapDetail){
+function selectMap(id,detail,conditions){
+  if(conditions){
+    prefs.rain=conditions.rain
+    prefs.night=conditions.night
+  }
+  if(trackInfo(id)){
+    delete prefs.soloMap
+    return selectTrack(id,detail)
+  }
   closeAll()
-  if(prefs.track===id&&prefs.mapDetail===detail){
+  prefs.soloMap=tourCourse(id)?'city':'drift'
+  setMapDetail(prefs,detail)
+  syncGarageMap()
+  save()
+  syncAudio()
+}
+function selectTrack(id,detail=prefs.mapDetail){
+  closeAll()
+  if(prefs.track===id&&world.track.mapDetail===detail){
     // Re-selecting Max after a manual downgrade must reapply the preset.
-    if(detail==='max'){
-      setMapDetail(prefs,detail)
-      syncMapDetail()
-      save()
-    }
+    setMapDetail(prefs,detail)
+    syncGarageMap()
+    save()
     syncAudio()
     return
   }
+  return loadCircuit(id,detail,true)
+}
+async function loadCircuit(id,detail,applyPreset){
   setMode('loading')
   el('loadError').hidden=true
   garageMap=await loadMap(id,detail)
-  setMapDetail(prefs,garageMap?'max':'performance')
+  // Loading a deferred race circuit must preserve manual Display overrides.
+  if(applyPreset||!garageMap)setMapDetail(prefs,garageMap?'max':'performance')
   prefs.track=id
   restoreTrack()
   save()
@@ -1266,7 +1346,7 @@ function inputs(){
     if(race.net.visible)return back()
     const inGarage=mode==='garage'
     closeAll()
-    if(inGarage)start()
+    if(inGarage)startSelected()
     else{syncAudio();audioGesture()}
   }
   const keys={ShiftLeft:'rocket',KeyC:'camera',KeyM:'transmission',KeyR:'reset',KeyH:'controls',Escape:'pause',KeyP:'pause',Enter:'start'}
@@ -1304,7 +1384,14 @@ function inputs(){
     chooseCar(index)
   })
   for(const b of all('[data-open]'))b.onclick=()=>openPanel(b.dataset.open)
-  for(const b of all('[data-detail]'))b.onclick=()=>selectTrack(detailTrack,b.dataset.detail)
+  for(const group of weatherPicker.children)el('detailConditions').append(group.cloneNode(true))
+  for(const b of all('#detailConditions button'))b.onclick=()=>{
+    const {sky,time}=b.dataset
+    if(sky)detailConditions.rain=sky==='rain'
+    if(time)detailConditions.night=time==='night'
+    syncConditions(el('detailConditions'),detailConditions)
+  }
+  for(const b of all('[data-detail]'))b.onclick=()=>selectMap(detailTrack,b.dataset.detail,detailConditions)
   el('openAssists').onclick=()=>{
     openPanel('settings')
     el('assistsTab').click()
@@ -1339,14 +1426,17 @@ function inputs(){
       if(!race.net.lobby.reloadTrack())lobbyDetail=null
       return openPanel('lobby')
     }
-    if(b.id==='mapDetail')return selectTrack(prefs.track,b.value)
+    if(b.id==='mapDetail'){
+      if(prefs.soloMap==='city')prefs.cityDrive.ultra=false
+      return selectMap(garageMapId(),b.value)
+    }
     // Selecting an assigned key swaps the two actions.
     if(bindings.includes(b.id)){
       const other=bindings.find(id=>id!==b.id&&prefs[id]===b.value)
       if(other)prefs[other]=prefs[b.id]
       if(b.id in shiftDefaults||other in shiftDefaults)prefs.customShifts=true
     }
-    if(b.id==='night'&&world.track.tour)prefs.cityDrive.night=b.checked
+    if(b.id==='night'&&world.track.tour)prefs.night=prefs.cityDrive.night=b.checked
     else if(world.track.tour&&prefs.cityDrive.ultra&&['graphics','rivalDetail'].includes(b.id))cityDisplay[b.id]=b.value
     else prefs[b.id]=b.type==='checkbox'?b.checked:b.value
     if(b.id==='crashSimulator'&&b.checked)prefs.damageEnabled=true
@@ -1492,7 +1582,7 @@ function inputs(){
     const command=e.code==='Key'+prefs.shiftUp?'up':e.code==='Key'+prefs.shiftDown?'down':
       e.code==='Key'+prefs.carplay?'carplay':e.code==='Key'+prefs.lamp?'lights':keys[e.code]
     if(command==='controls'){if(!race.active&&!ai?.finish)openPanel('controls');return}
-    if(e.code==='Space'&&(e.target===el('chooseTrack')||e.target===el('city')))return
+    if(e.code==='Space'&&e.target.closest?.('#garage footer button'))return
     if(e.code==='Enter'&&document.activeElement.matches('a[href],button:focus-visible,select'))return
     const hornKey=mode==='drive'&&game.trial.touring&&e.code==='Key'+prefs.horn
     const cruiseKey=mode==='drive'&&game.trial.touring&&!phone.owned&&(e.code==='Digit1'||e.code==='Numpad1')
@@ -1859,11 +1949,12 @@ async function init(){
   renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
   gpu=gpuMeter(renderer.getContext())
   setupTracks(id=>{
-    if(!race.net.visible)return openPanel('detail',id)
+    if(!race.net.visible)return openPanel(tourCourse(id)?'city':'detail',id)
+    if(!trackInfo(id))return
     race.net.lobby.setTrack(id)
     openPanel('lobby')
   })
-  const download=prefs.mapDetail==='max'?null:downloadCar(CARS[prefs.car])
+  const download=prefs.mapDetail==='max'&&!prefs.soloMap?null:downloadCar(CARS[prefs.car])
   if(!download){
     garageMap=await loadMap(prefs.track,prefs.mapDetail)
     if(!garageMap)setMapDetail(prefs,'performance')

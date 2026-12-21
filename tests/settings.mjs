@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { chooseDrift } from './track-menu.mjs'
 
 // Each export takes a fresh Playwright page at the garage.
 const garageSettings = '#garage [data-open=settings]'
@@ -47,7 +48,7 @@ export async function resolutionTest(page,automatic=false) {
       if(!visible)state.blank++
     }
   })
-  await enterMode(page,press,'#drive')
+  await enterMode(page,press,'drive')
   await page.waitForFunction(()=>resolutionTest.frames>5)
   const hud=()=>page.evaluate(()=>['time','meters','mapbox'].map(id=>{
     const {x,y}=document.getElementById(id).getBoundingClientRect()
@@ -92,8 +93,9 @@ async function pointer(page) {
 }
 
 async function enterMode(page, press, entry) {
-  await press(entry)
-  if (entry === '#aiRace') await press('#aiStart')
+  if (entry === 'drift') await chooseDrift(page, press)
+  if (entry === 'aiRace') await press('#aiRace')
+  await press(entry === 'aiRace' ? '#aiStart' : '#drive')
   await page.waitForSelector('#hud')
 }
 
@@ -145,7 +147,7 @@ export async function settingsTest(page) {
       return step.call(this,dt,input)
     }
   })
-  for (const entry of ['#drive','#drift','#aiRace']) {
+  for (const entry of ['drive','drift','aiRace']) {
     await enterMode(page, press, entry)
     for (const [key, sign] of [['a',1], ['d',-1]]) {
       await page.keyboard.down(key)
@@ -160,7 +162,7 @@ export async function settingsTest(page) {
 
 export async function driftAdviceTest(page) {
   const press = await pointer(page)
-  await enterMode(page, press, '#drift')
+  await enterMode(page, press, 'drift')
   await page.waitForSelector('#driftAdvice')
   assert.match(await page.innerText('#openAssists'), /Countersteer assist/)
   await page.locator('#openAssists').press('Enter')
@@ -172,13 +174,14 @@ export async function driftAdviceTest(page) {
   await page.waitForSelector('#driftHud')
   assert.equal(await page.isVisible('#driftAdvice'), false)
   await garage(page, press)
-  await enterMode(page, press, '#drift')
+  await press('#drive')
   await press('#dismissAdvice')
   assert.equal(await page.isVisible('#driftAdvice'), false)
   assert.equal((await saved(page)).steeringAssist, true)
   await page.reload()
   await page.click('#skipWheel', {timeout:90000})
-  await enterMode(page, press, '#drift')
+  await press('#drive')
+  await page.waitForSelector('#driftHud')
   assert.equal(await page.isVisible('#driftAdvice'), false)
 }
 
@@ -188,7 +191,7 @@ export async function disabledAdviceTest(page) {
   await press('#assistsTab')
   await press('#steeringAssist')
   await press('#dismiss')
-  await enterMode(page, press, '#drift')
+  await enterMode(page, press, 'drift')
   assert.equal(await page.isVisible('#driftAdvice'), false)
   assert.equal((await saved(page)).steeringAssist, false)
 }
@@ -201,7 +204,7 @@ export async function driftLayoutTest(page, snapshot = async () => {}) {
   await press('#displayTab')
   await press('#frameRate')
   await press('#dismiss')
-  await enterMode(page, press, '#drift')
+  await enterMode(page, press, 'drift')
   await page.focus('#openAssists') // Keep the recommendation visible during measurements.
   const sizes = touch ? [[844,390],[568,320]] : [[390,844],[320,568],[1280,720]]
   for (const [width,height] of sizes) {
@@ -234,18 +237,18 @@ export async function driftLayoutTest(page, snapshot = async () => {}) {
 
 export async function fullscreenTest(page) {
   const press = await pointer(page)
-  for (const entry of [null,'#drive','#drift','#aiRace']) {
+  for (const entry of [null,'drive','drift','aiRace']) {
     if (entry) await enterMode(page, press, entry)
     const selector = (entry ? '#hud' : '#garage') + ' [data-full]'
     for (const full of [true,false]) {
-      if (entry === '#drift') await page.locator(selector).press(full ? 'Enter' : 'Space')
+      if (entry === 'drift') await page.locator(selector).press(full ? 'Enter' : 'Space')
       else await press(selector)
       await page.waitForFunction(full => Boolean(document.fullscreenElement) === full &&
         Array.from(document.querySelectorAll('[data-full]')).every(b =>
           b.title === (full ? 'Exit full screen' : 'Full screen')), full)
       assert.equal(await page.isVisible('#menu'), false)
     }
-    if (entry !== '#drift') assert.equal(await page.isVisible('#driftAdvice'), false)
+    if (entry !== 'drift') assert.equal(await page.isVisible('#driftAdvice'), false)
     if (entry) await garage(page, press)
   }
 }

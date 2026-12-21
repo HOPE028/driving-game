@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { chooseDrift } from './track-menu.mjs'
 
 // Fresh garage page. Advance the car on the
 // start straight only when requested, independent of browser frame times.
@@ -117,6 +118,7 @@ export async function cameraFeelTest(page) {
 // Drift and its replay use separate ride state. Seeking or watching a lap
 // must leave the live chase camera and the driver's settings intact.
 export async function driftCameraTest(page) {
+  await chooseDrift(page)
   await page.click('#garage [data-open=settings]')
   if (await page.isVisible('#displayTab')) await page.click('#displayTab')
   await page.selectOption('#cameraFeel','fun')
@@ -129,7 +131,7 @@ export async function driftCameraTest(page) {
       step.call(this, this.trial.ticks < 480 ? .125 : 0, {throttle:1})
     }
   })
-  await page.click('#drift')
+  await page.click('#drive')
   await page.waitForFunction(() => window.driftGame?.trial.ticks >= 480)
   const read = () => page.evaluate(() => [driftGame.world.camera.fov,driftGame.car.z])
   const live = await read()

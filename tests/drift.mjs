@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { minimapTest } from './minimap.mjs'
+import { chooseDrift, chooseTrack } from './track-menu.mjs'
 import { chooseWeather } from './weather.mjs'
+import { driftCourse, trackInfo } from '../tracks.js'
 
 // Start in the garage with a fresh profile. Exercise the same setting from
 // both menus and check the live car after a reload and a mid-run change.
@@ -17,7 +19,8 @@ export async function countersteerTest(page) {
   assert.equal(await page.isChecked('#steeringAssist'), false)
   assert.ok(await page.isChecked('#abs') && await page.isChecked('#tc'))
   await page.click('#dismiss')
-  await page.click('#drift')
+  await chooseDrift(page)
+  await page.click('#drive')
   await page.waitForSelector('#driftHint')
   assert.match(await page.innerText('#driftTip'), /catch the slide/)
   const key = page.keyboard
@@ -52,10 +55,15 @@ export async function driftTest(page, { rain = false } = {}) {
   const errors = []
   const report = error => errors.push(error.message)
   page.on('pageerror', report)
-  await page.waitForSelector('#drift', {timeout: 60000})
-  const circuit = await page.innerText('#chooseTrack')
+  await page.waitForSelector('#drive', {timeout: 60000})
+  const {track, mapDetail} = await page.evaluate(() => {
+    const {track, mapDetail} = JSON.parse(localStorage.getItem('apex.prefs.2'))
+    return {track, mapDetail}
+  })
   if (rain) await chooseWeather(page, 'rain')
-  await page.click('#drift')
+  await chooseDrift(page)
+  assert.equal(await page.textContent('#drive span:visible'), 'Drift')
+  await page.click('#drive')
   await page.waitForSelector('#driftHud')
   await minimapTest(page)
   assert.equal(await page.isVisible('#startCue'), false)
@@ -92,7 +100,10 @@ export async function driftTest(page, { rain = false } = {}) {
   await key.press('Escape')
   await page.click('#pausePanel [data-action="garage"]')
   await page.waitForSelector('#drive')
-  assert.equal(await page.innerText('#chooseTrack'), circuit)
+  assert.equal(await page.textContent('#chooseTrack [data-track-name]'), driftCourse.name)
+  assert.equal(await page.textContent('#drive span:visible'), 'Drift')
+  await chooseTrack(page, track, mapDetail)
+  assert.equal(await page.textContent('#chooseTrack [data-track-name]'), trackInfo(track).name)
   await page.click('#drive')
   await page.waitForSelector('#startCue')
   assert.equal(await page.isVisible('#driftHud'), false)

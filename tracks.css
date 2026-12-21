@@ -1,4 +1,15 @@
-#chooseTrack{padding:5px 10px;margin-left:-10px;border-radius:6px;text-align:left;gap:clamp(9px,1.25vw,30px);white-space:nowrap}
+#chooseTrack{
+  padding:6px 10px;border-radius:6px;text-align:left;gap:clamp(10px,1.2vw,24px);white-space:nowrap;
+  border:1px solid #abc9e68c;background:#26394d9e;box-shadow:inset 0 1px #ffffff0d
+}
+#chooseTrack:is(:hover,:focus-visible){background:#30445b;border-color:#fff}
+#chooseTrack:active,[data-circuit]:active{transform:scale(.98)}
+.mapsToggle{
+  display:flex;gap:6px;align-items:center;padding:8px 10px;border-radius:4px;
+  font-size:13px;font-weight:700;background:#e0efff;color:#142538
+}
+#chooseTrack .selectArrow{color:inherit;transform:none;stroke-width:2.2}
+#chooseTrack .map{height:clamp(38px,5.8vh,65px)}
 .selectArrow{width:14px;height:14px;transform:rotate(90deg);color:#b5beca}
 #trackDetail{white-space:pre}
 .flag{display:inline-block;flex:none}
@@ -7,8 +18,8 @@
 .flag[data-track="eifel"]{background:linear-gradient(#111 33.33%,#dd0011 33.33% 66.66%,#ffce00 66.66%)}
 .flag[data-track="bahrain"]{position:relative;background:#ce1126}
 .flag[data-track="bahrain"]::before{content:"";position:absolute;inset:0;background:white;clip-path:polygon(0 0,25% 0,42% 10%,25% 20%,42% 30%,25% 40%,42% 50%,25% 60%,42% 70%,25% 80%,42% 90%,25% 100%,0 100%)}
-.flag[data-track="mesa"]{position:relative;background:repeating-linear-gradient(#bd2938 0 7.7%,white 7.7% 15.4%)}
-.flag[data-track="mesa"]::before{content:"";position:absolute;inset:0 56% 46% 0;background:radial-gradient(white 15%,transparent 25%) 0 0/25% 33% #263978}
+.flag:is([data-track="mesa"],[data-track="gotham"]){position:relative;background:repeating-linear-gradient(#bd2938 0 7.7%,white 7.7% 15.4%)}
+.flag:is([data-track="mesa"],[data-track="gotham"])::before{content:"";position:absolute;inset:0 56% 46% 0;background:radial-gradient(white 15%,transparent 25%) 0 0/25% 33% #263978}
 .flag[data-track="kelo"]{background:linear-gradient(90deg,transparent 28%,#164285 28% 45%,transparent 45%),linear-gradient(white 36%,#164285 36% 64%,white 64%)}
 
 .map{stroke-width:calc(14px * var(--metre))}
@@ -31,9 +42,9 @@
 .trackGroup h3::after{content:"";height:1px;flex:1;background:#ffffff29}
 [data-circuit]{
   overflow:hidden;background:#19222f;display:flex;flex-direction:column;color:#fff;text-align:left;min-width:0;
-  padding:0 0 19px;border-radius:8px;border:1px solid #ffffff21;scroll-margin-block:38px 8px
+  padding:0 0 14px;gap:0;border-radius:8px;border:1px solid #ffffff38;scroll-margin-block:38px 8px
 }
-[data-circuit]:hover{background:#2b3747;border-color:#bfcde0}
+[data-circuit]:is(:hover,:focus-visible){background:#2b3747;border-color:#bfcde0}
 [data-circuit][aria-pressed="true"]{border-color:var(--red);box-shadow:0 0 0 1px var(--red)}
 .landscape{position:relative;width:100%;display:grid;place-items:center;height:clamp(145px,23vh,211px);isolation:isolate;
   background:linear-gradient(#112945,#6894b7 55%,#cda888)}
@@ -43,6 +54,9 @@
 [data-circuit="eifel"] .landscape{background:linear-gradient(#183651,#88a9ab 46%,#ffc280 73%)}
 [data-circuit="mesa"] .landscape{background:linear-gradient(#623550,#ed835a 52%,#ffe4a6 75%)}
 [data-circuit="kelo"] .landscape{background:linear-gradient(#214064,#70a9bd 38%,#f8e0ca 64%)}
+[data-circuit="city"] .landscape{background:linear-gradient(#164169,#6388a7 28%,#f5a384 54%,#ffdb96 69%)}
+[data-circuit="gotham"] .landscape{background:linear-gradient(#071127,#17336b 38%,#367caa 69%)}
+[data-circuit="drift"] .landscape{background:radial-gradient(circle at 81% 46%,#ffda97 0 7%,transparent 7.4%),linear-gradient(#392f56,#9d5f7b 33%,#ed8d65 57%,#ffcf8a 72%)}
 .landscape::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,#091526a8,transparent 57%);z-index:-1}
 .skyline{position:absolute;inset:0;z-index:-2;fill:#172635;stroke:none;width:100%;height:100%}
 .trackPreview{margin-top:23px;width:81%;height:70%;stroke-width:calc(10px * var(--metre));filter:drop-shadow(0 2px 3px #0013278c)}
@@ -59,28 +73,28 @@
 }
 .nation{position:absolute;display:flex;align-items:center;gap:9px;left:17px;top:16px;font-size:11px;font-weight:650;letter-spacing:.13em;text-transform:uppercase}
 .nation .flag{font-size:16px}
-.checked{position:absolute;right:13px;top:11px;background:var(--red);border-radius:50%;padding:3px;stroke-width:3}
-[aria-pressed="false"] .checked{display:none}
+.cardAction{
+  position:absolute;right:10px;top:9px;background:#0d1929ba;border:1px solid #ffffff87;
+  border-radius:50%;width:25px;height:25px;padding:5px;stroke-width:3
+}
+[data-circuit]:is(:hover,:focus-visible) .cardAction{color:#142538;background:white}
+[data-circuit][aria-pressed=true] .cardAction{background:var(--red);color:white;border-color:var(--red);padding:3px}
+[aria-pressed=false] .checked,[aria-pressed=true] .pick{display:none}
 .trackTitle,.trackSpecs,.trackStyle{display:block;margin:0 18px}
 .trackTitle{font-size:clamp(20px,2.2vw,26px);font-weight:bold;letter-spacing:-.035em;margin-top:18px}
 .trackSpecs{font-size:14px;color:#d1d9e3;margin-top:7px}
 .trackStyle{align-self:stretch;padding-top:13px;border-top:1px solid #ffffff1f;font-size:13px;color:var(--muted);margin-top:16px}
-[data-circuit]:only-of-type{grid-column:1/-1;display:grid;grid-template-columns:40% 1fr;align-items:center;gap:0;padding:0}
-[data-circuit]:only-of-type .landscape{height:clamp(128px,19dvh,170px);grid-row:1/4}
-[data-circuit]:only-of-type .trackTitle{margin-top:0;align-self:end}
-[data-circuit]:only-of-type .trackSpecs{margin-top:0}
-[data-circuit]:only-of-type .trackStyle{padding:0;border:0;margin-top:0;align-self:start}
 @media(min-width:981px){
-  [data-circuit]:not(:only-of-type) :is(.trackTitle,.trackSpecs,.trackStyle){margin-inline:12px}
-  .trackTitle{font-size:clamp(19px,1.84vw,22px)}
+  #trackOptions{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:20px 14px}
+  .trackGroup{grid-template-columns:1fr;gap:10px}
+  .trackGroup:first-child{grid-column:1/-1;grid-template-columns:repeat(5,minmax(0,1fr));column-gap:14px}
+  .trackGroup.cityGroup{grid-column:span 2;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:14px}
+  .trackGroup+.trackGroup{margin-top:0}
+  .landscape{height:clamp(107px,calc(44dvh - 204px),190px)}
+  .trackTitle,.trackSpecs,.trackStyle{margin-inline:12px;align-self:stretch}
+  .trackTitle{font-size:clamp(19px,1.84vw,22px);margin-top:12px}
   .trackSpecs,.trackStyle{font-size:clamp(11px,1.1vw,13px)}
-}
-@media(max-aspect-ratio:11/10){
-  #chooseTrack{flex:1 0 48%}
-}
-@media(max-width:845px){
-  #chooseTrack{padding:0;margin:0;gap:7px}
-  #chooseTrack .map{display:none}
+  .trackStyle{margin-top:10px;padding-top:10px}
 }
 @media(max-width:980px){
   #tracksPanel{padding:16px 18px 10px}
@@ -90,10 +104,10 @@
   .trackGroup+.trackGroup{margin-top:18px}
   .trackGroup h3{font-size:12px}
   [data-circuit]{display:grid;grid-template-columns:42% 1fr;align-items:center;padding:0;gap:0}
-  [data-circuit] .landscape,[data-circuit]:only-of-type .landscape{grid-row:1/4;height:clamp(88px,27dvh,125px)}
+  [data-circuit] .landscape{grid-row:1/4;height:clamp(88px,27dvh,125px)}
   .nation{top:9px;left:9px;font-size:9px;gap:5px}
   .nation .flag{font-size:12px}
-  .checked{top:6px;right:6px;width:17px;height:17px}
+  .cardAction{top:6px;right:6px;width:19px;height:19px;padding:3px}
   .trackTitle,.trackSpecs,.trackStyle{margin:0 8px 0 13px}
   .trackTitle{font-size:clamp(16px,2.6vw,20px);align-self:end}
   .trackSpecs,.trackStyle{font-size:clamp(11px,1.65vw,13px);padding:0;border:none}
@@ -101,8 +115,10 @@
 }
 @media(max-width:620px){
   .trackGroup{grid-template-columns:1fr}
-  .trackHeader{gap:6px}
-  #trackJumps button{min-width:0;font-size:12px;gap:7px}
+  .trackHeader{gap:6px;padding-right:0}
+  #trackJumps{gap:4px}
+  #trackJumps button::after{display:none}
+  #trackJumps button{min-width:0;font-size:12px;gap:5px;padding:5px 7px}
   .trackTitle{font-size:clamp(15px,4.6vw,20px)}
   .trackSpecs,.trackStyle{font-size:clamp(10px,3vw,13px)}
 }
@@ -115,13 +131,23 @@
   [data-circuit]{padding-bottom:13px}
 }
 
-/* A map choice rebuilds Monaco before a drive, separate from render quality. */
+/* Shared map setup and graphics presets. */
 #chooseDetail{gap:12px;white-space:nowrap;border-radius:5px;text-align:left;padding:6px 10px;border:1px solid #ffffff30}
-#chooseDetail span{display:grid;gap:3px;color:#b9c6d3;font-size:10px;letter-spacing:.09em;text-transform:uppercase;font-weight:600}
+#chooseDetail>span{display:grid;gap:3px;color:#b9c6d3;font-size:10px;letter-spacing:.09em;text-transform:uppercase;font-weight:600}
 #chooseDetail strong{color:white;font-size:14px;letter-spacing:0;text-transform:none}
 #chooseDetail .selectArrow{width:11px}
-footer:has(#chooseDetail:not([hidden])){gap:clamp(7px,1vw,20px)}
-#chooseDetail:not([hidden])+#weather{margin:0}
+#detailHeading{font-weight:inherit}
+#detailConditions{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+#detailConditions fieldset{margin:0;min-width:0}
+#detailPanel h3{font-size:14px;margin:22px 0 10px}
+.conditions button:disabled{opacity:.4;cursor:default}
+#detailConditions button{padding-inline:4px}
+@media(max-width:580px){
+  #detailConditions{gap:10px}
+  #detailConditions fieldset{gap:4px}
+  #detailConditions button{font-size:13px;gap:5px}
+  #detailConditions svg{display:none}
+}
 #menu:has(#detailPanel:not([hidden])){width:min(92vw,646px);background:linear-gradient(140deg,#1d2b3e,#090f19)}
 #detailPanel .small{display:flex;align-items:center;gap:9px;margin:0 32px 10px 0}
 .detailOptions{display:grid;grid-template-columns:1fr 1fr;gap:12px}
@@ -141,32 +167,6 @@ footer:has(#chooseDetail:not([hidden])){gap:clamp(7px,1vw,20px)}
 @media(prefers-reduced-motion:no-preference){
   #mapLoading .lapTrace{display:inline;stroke:#ff344b;stroke-width:calc(13px * var(--metre));stroke-dasharray:9 91;animation:traceLap 2.65s linear infinite}
 }
-@media(max-width:2400px){
-  footer:has(#chooseDetail:not([hidden])) :is(#aiRace,#drift,#multiplayer){padding-inline:12px;gap:7px}
-  footer:has(#chooseDetail:not([hidden])) #chooseTrack .selectArrow{display:none}
-  footer:has(#chooseDetail:not([hidden])) #drive{min-width:13vw}
-}
-@media(max-width:1250px){
-  footer:has(#chooseDetail:not([hidden])) #chooseTrack .map{display:none}
-}
-@media(max-width:1220px){
-  footer:has(#chooseDetail:not([hidden])) :is(#lobbyText,#chooseTrack .map){display:none}
-  #chooseDetail{gap:5px;padding:5px}
-  #chooseDetail strong{font-size:12px}
-  #chooseDetail:not([hidden])+#weather{font-size:12px;gap:5px;padding:5px}
-}
-@media(max-aspect-ratio:11/10){
-  footer:has(#chooseDetail:not([hidden])) #chooseTrack{grid-column:span 4}
-  #chooseDetail{justify-self:end}
-}
-@media(max-width:910px) and (min-aspect-ratio:11/10){
-  footer:has(#chooseDetail:not([hidden])) :is(#drift svg,#aiRace svg,#trackDetail){display:none}
-}
-@media(max-width:880px){
-  footer:has(#chooseDetail:not([hidden])) #chooseTrack{flex:0 1 auto}
-  footer:has(#chooseDetail:not([hidden])) :is(#chooseTrack .selectArrow,#chooseDetail .selectArrow,#drift svg,#aiRace svg){display:none}
-  footer:has(#chooseDetail:not([hidden])) :is(#drift,#aiRace,#multiplayer){min-width:0;padding-inline:6px}
-}
 @media(max-width:520px),(max-height:500px){
   #menu:has(#detailPanel:not([hidden])){padding:19px}
   .detailOptions button{padding:12px;gap:6px}
@@ -176,17 +176,80 @@ footer:has(#chooseDetail:not([hidden])){gap:clamp(7px,1vw,20px)}
   #detailPanel p{margin-top:10px}
   .detailOptions svg{width:26px;height:26px}
 }
-@media(max-width:520px) and (max-aspect-ratio:11/10){
-  footer:has(#chooseDetail:not([hidden])) #chooseTrack{padding-right:0}
-  footer:has(#chooseDetail:not([hidden])) #trackDetail{font-size:10px}
-  #details .eyebrow :is(#chassis,i:first-of-type){display:none}
-  #chooseDetail{justify-self:start}
+
+/* Keep the Maps button and its chevron visible at every size. */
+#garage footer{gap:clamp(8px,1vw,20px)}
+#garage #weather{margin:0}
+#garage :is(#weather,#chooseDetail){min-height:48px}
+#garage #drive{min-width:clamp(170px,15vw,330px);white-space:nowrap;gap:1em}
+@media(max-width:1350px){
+  #garage :is(#aiRace,#multiplayer){padding-inline:1.15vw;gap:7px}
+  #chooseTrack .map{display:none}
 }
-@media(max-width:360px){
-  footer:has(#chooseDetail:not([hidden])) #trackDetail{display:none}
-  #chooseTrack .course>span{font-size:13px}
-  #chooseTrack .flag{display:none}
+@media(max-width:1190px){
+  #lobbyText{display:none}
+  #chooseTrack .course>span{font-size:16px}
+  #garage :is(#chooseDetail,#weather){gap:6px;padding:6px;font-size:13px}
+  #chooseDetail strong{font-size:13px}
+  #garage #drive{min-width:150px;font-size:16px}
+}
+@media(max-width:980px){
+  #garage footer{left:2.5vw;right:2.5vw;gap:6px}
+  #garage :is(#aiRace,#multiplayer){padding-inline:8px;font-size:14px}
+  #garage #aiRace svg,#chooseDetail .selectArrow{display:none}
+  #chooseTrack{padding:5px 7px;gap:8px}
+  .mapsToggle{font-size:12px;padding:7px;gap:3px}
+  #trackDetail{font-size:11px}
+  #garage #drive{min-width:128px;font-size:14px;gap:6px;padding-inline:6px}
+}
+@media(max-width:810px){
+  #garage #weather svg:first-child,#chooseTrack .flag{display:none}
+  #garage :is(#weather,#chooseDetail),#chooseDetail strong{font-size:12px}
+  #chooseTrack .course>span{font-size:14px}
+  #garage #drive svg{display:none}
+  #garage #drive{min-width:105px}
+}
+@media(max-height:550px) and (orientation:landscape){
+  #garage :is(#aiRace,#multiplayer,#drive,#weather,#chooseDetail,#chooseTrack){min-height:40px;height:44px}
+  #garage #addWheel{height:34px;min-height:34px;padding-inline:8px;font-size:12px;bottom:calc(100% + 5px)}
+  #detailPanel h3{margin-top:12px}
+  #detailConditions button{min-height:36px}
+}
+@media(max-width:690px) and (min-aspect-ratio:11/10){
+  #garage footer{left:1.5vw;right:1.5vw;gap:4px}
+  #garage :is(#weather,#chooseDetail,#aiRace,#multiplayer){padding:4px;font-size:11px;gap:3px}
   #chooseDetail strong{font-size:11px}
-  #chooseDetail:not([hidden])+#weather{font-size:11px;padding:3px;gap:2px}
+  #garage #drive{min-width:86px;font-size:12px}
+  #garage #weather .selectArrow,#trackDetail{display:none}
+  #chooseTrack{gap:4px;padding:4px}
+  #chooseTrack .course>span{font-size:13px}
+  .mapsToggle{font-size:11px;padding:6px 4px}
+}
+@media(max-aspect-ratio:11/10){
+  #garage footer{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr) minmax(0,1.14fr)}
+  #garage footer button:not(#addWheel){width:auto;min-width:0;padding-inline:4px}
+  #garage :is(#drive,#aiRace,#multiplayer){height:48px}
+  #garage #drive{grid-column:3}
+  #garage #chooseTrack{justify-content:space-between;padding-inline:10px}
+  #lobbyText{display:inline}
+}
+@media(max-width:520px) and (max-aspect-ratio:11/10){
+  #garage footer{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr) minmax(0,1.05fr)}
+  #garage #chooseTrack{padding-inline:5px;gap:3px;min-height:48px}
+  #chooseTrack .course>span{font-size:13px}
+  #chooseTrack .course{min-width:0}
+  #chooseTrack [data-track-name]{text-overflow:ellipsis;overflow:hidden}
+  #garage #weather .selectArrow,#trackDetail{display:none}
+  #garage :is(#weather,#chooseDetail strong){font-size:11px}
+  .mapsToggle{font-size:11px;padding:6px 4px;gap:0}
+  #garage #drive{font-size:12px;letter-spacing:.035em}
   #garage #addWheel{font-size:13px;padding-inline:10px}
+  #details .eyebrow :is(#chassis,i:first-of-type){display:none}
+}
+@media(max-width:375px){
+  #garage #chooseTrack{flex-direction:column;justify-content:center}
+  .mapsToggle{padding:1px 6px}
+  #garage :is(#aiRace,#multiplayer){font-size:12px}
+  #garage #drive,#garage #chooseDetail strong{font-size:10px}
+  #trackJumps button{padding-inline:5px;font-size:11px}
 }

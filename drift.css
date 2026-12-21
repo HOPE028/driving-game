@@ -1,17 +1,3 @@
-#drift svg{width:1.6em;color:#ffbe62}
-#drift:hover{background:#ffb23924;border-color:#ffbe62}
-@media(max-width:680px) and (min-aspect-ratio:11/10){
-  #aiRace svg,#drift svg,#drive svg{display:none}
-  #drive{min-width:72px;width:auto}
-  #trackDetail,#chooseTrack .selectArrow{display:none}
-  #chooseTrack .course>span{font-size:14px}
-}
-@media(max-width:560px) and (max-aspect-ratio:11/10){
-  #lobbyText{display:none}
-  #multiplayer svg{display:block}
-  #aiRace,#drift,#drive{padding-inline:4px}
-}
-
 #hud:not(.practice) :is(#driftHud,#driftZone,#driftHint,#driftAdvice,#padOutline),
 #hud.practice :is(#lapHud,.distance,#tips){display:none}
 #mapbox #padOutline{

@@ -185,7 +185,7 @@ export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',ra
   assert.ok(!drift||!ai,'Drift is a solo mode')
   const ready=()=>page.waitForSelector('#drive',{timeout:60000})
   await ready()
-  if(!drift&&!city){
+  if(!city){
     await page.click('#chooseTrack')
     await page.click('[data-circuit="'+trackId+'"]')
   }else{
@@ -213,7 +213,7 @@ export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',ra
     const {nextLight}=city?await import('./city-hud.js'):{}
     const route={lap:1,metres:0}
     let cityClick,firstCityWork
-    if(city)document.querySelector('#cityStart').addEventListener('click',()=>{
+    if(city)document.querySelector('#drive').addEventListener('click',()=>{
       cityClick=performance.now()
     },{capture:true,once:true})
     let trafficCount,ultra,waiting=0,continuousStop=0,longestStop=0
@@ -525,18 +525,17 @@ export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',ra
     if(city){
       // City art and traffic load on demand. Count any requests *during*
       // driving from the point the game hands control to the driver.
-      await page.click('#city')
-      if(trackId==='gotham'){
-        await page.click('#cityChoice [data-city="gotham"]')
-        await page.selectOption('#cityOrigin',district)
-      }
-      await page.click('#cityVisuals label:has(input[value="'+city.plus+'"])')
+      await page.click('#chooseTrack')
+      await page.click('[data-circuit="'+trackId+'"]')
+      await page.selectOption('#cityOrigin',district)
+      await page.click('#cityVisuals label:has(input[value="'+(city.plus?'ultra':mapDetail)+'"])')
       await page.click('#cityDensity label:has(input[value="'+city.traffic+'"])')
       await page.click('#cityStart')
+      await page.click('#drive')
       await page.waitForSelector('body[data-mode="drive"]',{timeout:60000})
     }
     page.on('request',request)
-    if(!room&&!city)await page.click(drift?'#drift':ai?'#aiStart':'#drive')
+    if(!room&&!city)await page.click(ai?'#aiStart':'#drive')
     delay.enable()
     for(let i=0;i<windows;i++){
       await page.waitForTimeout(seconds*1000)

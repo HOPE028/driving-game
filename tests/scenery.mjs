@@ -97,13 +97,13 @@ export async function sceneryTest(page,{max,city=false}={}){
       return root
     }
   })
-  if(max){
-    if(city||max==='drift')await page.click('#chooseDetail')
-    else{
-      await page.click('#chooseTrack')
-      await page.click('[data-circuit="'+max+'"]')
-    }
-    await page.click('[data-detail="max"]')
+  if(city||max){
+    await page.click('#chooseTrack')
+    await page.click('[data-circuit="'+(city?'city':max)+'"]')
+    if(city){
+      await page.check('#cityVisuals input[value="'+(max?'max':'performance')+'"]')
+      await page.click('#cityStart')
+    }else await page.click('[data-detail="max"]')
     await page.waitForSelector('#drive',{timeout:60000})
   }
   await page.evaluate(async()=>{
@@ -117,8 +117,7 @@ export async function sceneryTest(page,{max,city=false}={}){
       return step.apply(this,args)
     }
   })
-  await page.click(city?'#city':max==='drift'?'#drift':'#drive')
-  if(city)await page.click('#cityStart')
+  await page.click('#drive')
   await page.waitForFunction(()=>window.sceneryGame)
   if(max==='tsukuba')await checkVehiclePrograms(page)
   if(max==='drift')await page.waitForSelector('#driftHint',{timeout:60000})

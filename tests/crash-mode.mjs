@@ -1,6 +1,7 @@
 // Use fresh game pages after dismissing the wheel prompt. Keep simulated
 // impacts inside this browser check, away from playable controls and laps.
 import assert from 'node:assert/strict'
+import {chooseDrift} from './track-menu.mjs'
 
 async function watchDrive(page){
   await page.evaluate(async()=>{
@@ -28,7 +29,8 @@ export async function checkCrashes(page,capture=async()=>{}){
   assert.ok(await page.isChecked('#damageEnabled'))
   await capture('assists')
   await click('#dismiss')
-  await click('#drift')
+  await chooseDrift(page)
+  await click('#drive')
   await wait('#crashHud')
   assert.equal((await page.innerText('#crashHud')).trim(),'')
   assert.equal(await page.isVisible('#hud nav [data-action=reset]'),false)

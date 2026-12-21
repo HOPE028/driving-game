@@ -121,6 +121,16 @@ export function citySetup(saved,defaults={}){
     ultra:saved?.ultra===true
   }
 }
+// Old saves and phone launches include their own weather. The map picker
+// keeps the district and traffic but always starts from the garage controls.
+export function cityForMap(prefs,id){
+  const setup=citySetup(prefs.cityDrive)
+  if(id&&layoutForDistrict(setup.district).id!==id)setup.district=id==='gotham'?countyStarts[0].id:'central'
+  setup.rain=prefs.rain
+  setup.night=prefs.night
+  setup.ultra=setup.ultra&&prefs.soloMap==='city'&&prefs.mapDetail==='max'
+  return setup
+}
 export function validCitySetup(value){
   if(!value||typeof value!=='object'||Array.isArray(value))return false
   const setup=citySetup(value)

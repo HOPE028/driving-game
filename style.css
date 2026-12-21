@@ -130,22 +130,22 @@ footer{bottom:calc(var(--gutter)*1.15);border-top:1px solid #ffffff36;padding-to
     margin:0
   }
 }
-#weatherPicker fieldset{margin:0;padding:0;border:0;display:grid;grid-template-columns:1fr 1fr;gap:8px}
-#weatherPicker fieldset+fieldset{margin-top:15px}
-#weatherPicker legend{
+.conditions fieldset{margin:0;padding:0;border:0;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.conditions fieldset+fieldset{margin-top:15px}
+.conditions legend{
   padding:0;margin-bottom:7px;color:#b9c6d3;font-size:11px;font-weight:700;
   text-transform:uppercase;letter-spacing:.12em
 }
-#weatherPicker button{
+.conditions button{
   background:#ffffff08;border:1px solid #ffffff30;border-radius:5px;
   min-height:44px;font-size:15px;font-weight:600;gap:8px
 }
-#weatherPicker button:hover{background:#ffffff15}
-#weatherPicker button:focus-visible{outline-offset:1px}
-#weatherPicker [aria-pressed=true]{background:#384960;border-color:#c3daff;box-shadow:inset 0 0 0 1px #c3daff}
-#weather svg:first-child,#weatherPicker svg{color:#ffca57;width:20px;height:20px}
-:is(#weather,#weatherPicker) use[href="#rain"]{color:#92ccff}
-:is(#weather,#weatherPicker) use[href="#moon"]{color:#bdcaff}
+.conditions button:hover{background:#ffffff15}
+.conditions button:focus-visible{outline-offset:1px}
+.conditions [aria-pressed=true]{background:#384960;border-color:#c3daff;box-shadow:inset 0 0 0 1px #c3daff}
+#weather svg:first-child,.conditions svg{color:#ffca57;width:20px;height:20px}
+:is(#weather,.conditions) use[href="#rain"]{color:#92ccff}
+:is(#weather,.conditions) use[href="#moon"]{color:#bdcaff}
 body:has(#weatherPicker:popover-open) #weather{border-color:#c3daff;background:#263244}
 body:has(#weatherPicker:popover-open) #weather .selectArrow{transform:rotate(-90deg)}
 .flex{flex:1}

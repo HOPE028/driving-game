@@ -1,8 +1,10 @@
 // Run with a fresh Playwright page at the game URL. All instrumentation lives on the test page.
 import assert from 'node:assert/strict'
+import {chooseDrift} from './track-menu.mjs'
 
 export async function damageSettingsTest(page){
   await page.waitForSelector('#drive',{timeout:60000})
+  await chooseDrift(page)
   const press=selector=>page.click(selector)
   const open=async from=>{
     await press(from+' [data-open=settings]')
@@ -30,7 +32,7 @@ export async function damageSettingsTest(page){
       window.testDrive=this
     }
   })
-  await press('#drift')
+  await press('#drive')
   await page.waitForSelector('#driftHud')
   const strike=()=>page.evaluate(()=>{
     const {trial,car,view}=window.testDrive
