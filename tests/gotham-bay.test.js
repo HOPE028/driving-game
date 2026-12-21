@@ -24,7 +24,7 @@ test('waterfront lanes, ramp seams and both decks at flyovers have independent s
     const offsets=deck.width===4?[0]:[-6,-2,2,6]
     if(deck===bay.artery)offsets.push(-10,10)
     for(const d of offsets){
-      let level=0,y=deck.line[0].y
+      let level=deck.level,y=Math.abs(d)>6?deck.sample(158).y:deck.line[0].y
       for(let s=0;s<deck.length-4;s+=2){
         if(Math.abs(d)>6&&Math.min(s,deck.length-s)<160)continue
         const q=deck.sample(s),car={...pos(q,d),spec,groundY:q.y}
@@ -47,7 +47,7 @@ test('waterfront lanes, ramp seams and both decks at flyovers have independent s
 test('recovery stays on the original flyover even when another road passes directly underneath',()=>{
   const ramp=bay.ramps.find(r=>r.name==='The Knot')
   const center=ramp.line.reduce((a,b)=>Math.abs(a.z-325)<Math.abs(b.z-325)?a:b)
-  for(const [deck,s,u] of [[ramp,center.s,0],[bay.artery,6017,-2]]){
+  for(const [deck,s,u] of [[ramp,center.s,0],[bay.artery,bay.artery.crossLength+6017,-2]]){
     const trial=drive(pos(deck.sample(s-11),u))
     const {car}=trial
     const saved=new CrashRecovery(trial)

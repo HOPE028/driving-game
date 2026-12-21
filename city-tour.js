@@ -90,7 +90,7 @@ export class CityTour {
         noteImpact(b,impact,traffic.time)
       }
       this.obstacles(a,trial)
-      settle(a,track.locate(a.x,a.z),dt)
+      settle(a,track.locate(a.x,a.z,track.trafficLevel?.(a)),dt)
     }
     this.obstacles(car,trial)
     settle(car,track.locate(car.x,car.z,trial.road.index),dt)

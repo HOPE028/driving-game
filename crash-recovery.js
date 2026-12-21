@@ -22,7 +22,7 @@ function cityLane(trial){
   const x=car.x+rewind*Math.sin(car.yaw),z=car.z+rewind*Math.cos(car.yaw)
   const height=track.bay?track.locate(car.x,car.z,trial.road.index).baseY:0
   let best,score=Infinity
-  for(const {a,b} of track.roads){
+  if(height<4)for(const {a,b} of track.roads){
     const length=Math.hypot(b.x-a.x,b.z-a.z)
     const dx=(b.x-a.x)/length,dz=(b.z-a.z)/length
     const along=(x-a.x)*dx+(z-a.z)*dz
@@ -51,7 +51,7 @@ function cityLane(trial){
       const yaw=Math.atan2(-nz*dir,nx*dir)
       if(line.halfWidth===4&&lane!==2)continue
       const u=line.halfWidth===4?0:lane
-      const pose={x:a.x+u*nx,z:a.z+u*nz,yaw,level:line.level,groundY:a.y}
+      const pose={x:a.x+u*nx,z:a.z+u*nz,yaw,level:line.levelAt?.(a.s)??line.level,groundY:a.y}
       const cost=Math.hypot(pose.x-x,pose.z-z)+6*(1-Math.cos(yaw-car.yaw))
       if(cost<score&&clearSpot(trial,pose)){best=pose;score=cost}
     }

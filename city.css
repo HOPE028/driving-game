@@ -271,6 +271,13 @@
 #cityAtlas [data-district=broadway] span{top:20%;right:calc(100% + 4px)}
 #cityAtlas [data-district=civic] span{left:10%}
 #cityAtlas [data-district=knot] span{left:3%}
+#cityAtlas [data-district=river] span{left:40%}
+#cityAtlas [data-district=cross] span{top:16%;left:calc(100% + 5px)}
+#cityAtlas [data-district=eastend] span{top:0;left:calc(100% + 5px)}
+@container (max-width:610px){
+  #cityAtlas[data-city=gotham] button:not(:is(:hover,:focus-visible,[aria-pressed=true])) span{display:none}
+  #cityAtlas[data-city=gotham] button{width:clamp(19px,6.35cqw,31px);min-height:0;height:auto;aspect-ratio:1;font-size:11px}
+}
 #cityAtlas [data-district=dixon] span{right:0}
 #cityAtlas [data-district=maple] span{right:80%}
 #cityAtlas [data-district=oldtown] span{top:18%;left:calc(100% + 5px)}
@@ -278,7 +285,7 @@
 #cityAtlas [data-district=nishi] span{left:-8px}
 #cityAtlas :is([data-district=inari],[data-district=market],[data-district=hoshino]) span{top:auto;bottom:calc(100% + 5px)}
 @container (max-width:460px){
-  #cityAtlas button span{display:none}
+  #cityAtlas[data-city=city] button span{display:none}
   #cityAtlas button{width:clamp(24px,8cqw,28px);height:auto;aspect-ratio:1;min-height:0;font-size:11px}
 }
 /* The three northern starts converge at the temple roundabout. Keep the

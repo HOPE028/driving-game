@@ -41,11 +41,19 @@ const {highway,broadway,bay}=gotham
 const [robinson,sprang]=bay.bridges
 function expressStart(s,road=highway,u=2){
   const {x,z,nx,nz}=road.sample(s)
-  return {x:x+u*nx,z:z+u*nz,yaw:Math.atan2(-nz,nx)}
+  return {x:x+u*nx,z:z+u*nz,yaw:Math.atan2(-nz,nx),level:road.levelAt?.(s)??road.level}
 }
 const a=broadway[5],b=broadway[6]
 const leftTurn=Math.atan2(b.x-a.x,b.z-a.z)
+const {crossLength}=bay.artery
+const riverDrive=gotham.river.west-8.4
 export const gothamDistricts=[
+  {id:'river',name:'River Drive',spawn:{x:riverDrive,z:463,yaw:0},
+    description:'Keep the river on your right. Turn left into Midtown, or take the right-hand ramp after 56th St for Crosstown East.'},
+  {id:'cross',name:'Crosstown Expressway',spawn:expressStart(crossLength-1550,bay.artery),
+    description:'Head west over the river. Stay right for Exit 14 to Seventh Avenue or continue above Midtown to Aparo.'},
+  {id:'eastend',name:'East End',spawn:{x:1078,z:-871,yaw:Math.PI},
+    description:'Follow Quay Street south past the waterfront apartments. Turn right at Park South to cross the river.'},
   {id:'gotham',name:'Times Square',spawn:gotham.spawn,
     description:'Keep right on Seventh Avenue. Follow EXPWY under the elevated train to the bridge.'},
   {id:'narrows',name:'Narrows Bridge',spawn:expressStart(1115),
@@ -59,9 +67,9 @@ export const gothamDistricts=[
     description:'Follow the diagonal to Times Square. Yield to traffic on the cross streets.'},
   {id:'park-south',name:'Park South',spawn:{x:147,z:highway.a.z-2,yaw:Math.PI/2},
     description:'Drive west along the park and turn right onto the expressway.'},
-  {id:'aparo',name:'Aparo Expressway',spawn:expressStart(590,bay.artery),
+  {id:'aparo',name:'Aparo Expressway',spawn:expressStart(crossLength+590,bay.artery),
     description:'Follow the west river. Take Exit 1 for Robinson Bridge or continue to the docks.'},
-  {id:'dixon',name:'Dixon Docks',spawn:expressStart(2190,bay.artery),
+  {id:'dixon',name:'Dixon Docks',spawn:expressStart(crossLength+2190,bay.artery),
     description:'Follow the quay past the cranes. Watch the low curb. A plunge into the harbor ends your drive.'},
   {id:'sprang',name:'Sprang Bridge',spawn:expressStart(710,sprang),
     description:'Climb out over the harbor. Knock down the cones and turn before the barricade.'},
@@ -69,6 +77,9 @@ export const gothamDistricts=[
     description:'Take the high flyover above the East End, then merge west toward Kane Street.'}
 ].map(d=>({...d,layout:gotham}))
 export const gothamLandmarks=[
+  {name:'Crosstown East ramp',spawn:{x:riverDrive,z:gotham.river.centre+32}},
+  {name:'Market Street',spawn:{x:1338,z:-521}},
+  {name:'Adams underpass',spawn:{x:1448,z:-37}},
   {name:'Gotham Police HQ',spawn:{x:2,z:122}},
   {name:'Gotham National Bank',spawn:{x:70,z:highway.east.z-2}},
   {name:'Courthouse clock',spawn:{x:357,z:highway.east.z+2}},
@@ -77,7 +88,7 @@ export const gothamLandmarks=[
   {name:highway.name,spawn:expressStart(3040)},
   {name:robinson.name,spawn:robinson.stop},
   {name:'Kane Street',spawn:expressStart(156,sprang)},
-  {name:'Essen-Gordon Expressway',spawn:expressStart(4480,bay.artery)}
+  {name:'Essen-Gordon Expressway',spawn:expressStart(crossLength+4480,bay.artery)}
 ]
 export const districtsFor=id=>gothamDistricts.some(d=>d.id===id)?gothamDistricts:districts
 export const layoutForDistrict=id=>districtFor(id).layout??city

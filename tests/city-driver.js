@@ -34,30 +34,38 @@ function districtLoop(spawn){
 
 function waterfront(layout,harbor){
   // Follow the right-hand lane past the harbor or through East Tunnel.
-  // Both loops turn north onto Seventh. Leave at 56th for the harbor.
+  // Both loops turn north onto Seventh. The harbor loop rejoins
+  // Crosstown via the westbound incline, clear of the through lanes.
   const highway=harbor?layout.bay.artery:layout.highway
-  const {length}=highway
-  const east=highway.sample(length),west=highway.sample(0)
+  const ramp=harbor&&layout.bay.ramps.find(r=>r.access?.name==='Seventh Avenue'&&
+    !r.access.exit&&r.access.side===1)
+  const entry=harbor?ramp.to.s:0,length=highway.length-entry
+  const east=highway.sample(highway.length)
   const turn=length+east.x-2
-  const north=turn+east.z-2-(harbor?west.z-2:west.z)
-  const loop=north+(harbor?2-west.x:0)
+  const north=turn+east.z-2-(harbor?ramp.access.at.z:highway.north.z)
+  const incline=north+(harbor?2-ramp.access.end.x:0)
+  const loop=incline+(harbor?ramp.length:0)
   const approach=left=>Math.min(12,Math.sqrt(19+5*Math.max(0,left-9)))
   function sample(s){
     if(s<0)s+=loop
     if(s>=loop)s-=loop
     if(s<length){
-      const p=highway.sample(s)
-      return {x:p.x+2*p.nx,z:p.z+2*p.nz,dx:p.nz,dz:-p.nx,
+      const p=highway.sample(entry+s)
+      const f=harbor?Math.min(1,s/(ramp.to.station-entry)):1
+      const lane=2+16*(1-f*f*(3-2*f))
+      return {x:p.x+lane*p.nx,z:p.z+lane*p.nz,dx:p.nz,dz:-p.nx,
         speed:Math.min(24,12+(length-s)*.2,15+s*.2)}
     }
     if(s<turn)return {x:2+turn-s,z:east.z-2,dx:-1,dz:0,
       speed:approach(turn-s)}
     if(s<north)return {x:2,z:east.z-2+turn-s,dx:0,dz:-1,
       speed:s-turn<10?5:harbor?approach(north-s):12}
-    return {x:2+north-s,z:west.z-2,dx:-1,dz:0,speed:s-north<10?5:12}
+    if(s<incline)return {x:2+north-s,z:ramp.access.at.z,dx:-1,dz:0,speed:5}
+    const q=ramp.sample(s-incline)
+    return {x:q.x,z:q.z,dx:q.nz,dz:-q.nx,speed:Math.min(17,6+(s-incline)*.36)}
   }
   // Starting stations in city-starts.js.
-  const start=harbor?590:1115
+  const start=harbor?highway.crossLength+590-entry:1115
   let station=start,passes=0
   return function guide({x,z,speed,yaw,yawRate}){
     // Refine the projection of the actual car, including at the corner.
@@ -101,10 +109,10 @@ export function cityDriver(track,nextLight,route={},harbor=false){
     for(const c of traffic.cars){
       const along=dx*(c.x-x)+dz*(c.z-z)
       const side=dx*(c.z-z)-dz*(c.x-x)
-      if(along<=0||along>84)continue
-      // Turning left onto 56th crosses the southbound through lane.
+      if(along<=0||along>84||Math.abs(c.groundY-car.groundY)>4)continue
+      // The left turn onto the ramp crosses both southbound lanes.
       // Yield before steering across the middle of the road.
-      if(leftTurn>4&&leftTurn<38&&Math.abs(side+4)<1.5&&
+      if(leftTurn>4&&leftTurn<38&&Math.abs(side+6)<3.5&&
          along>leftTurn-3&&along<leftTurn+Math.max(10,c.vz*3.4)){
         limit=Math.min(limit,Math.sqrt(Math.max(0,leftTurn-9)*6))
         continue

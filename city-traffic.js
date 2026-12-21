@@ -69,18 +69,20 @@ function network(layout,coastal){
     }
     junctions.get(from).exits.push(lane)
     lanes.push(lane)
+    return lane
   }
-  for(const {a,b,diagonal} of layout.roads)if(!diagonal)for(const offset of [2*hand,6*hand]){
-    add(a,b,offset)
-    add(b,a,offset)
+  // Each direction has two traffic lanes. Link the pairs as they are
+  // built instead of searching the entire street graph once per lane.
+  function connect(a,b,deck){
+    const out=add(a,b,2*hand,deck),back=add(b,a,2*hand,deck)
+    out.adjacent=add(a,b,6*hand,deck)
+    back.adjacent=add(b,a,6*hand,deck)
+    out.adjacent.adjacent=out
+    back.adjacent.adjacent=back
   }
+  for(const {a,b,diagonal} of layout.roads)if(!diagonal)connect(a,b)
   // Keep the third lane clear for merging at the waterfront exits.
-  if(layout.highway)for(const deck of [layout.highway,layout.bay.artery]){
-    for(const offset of [2*hand,6*hand]){
-      add(deck.a,deck.b,offset,deck)
-      add(deck.b,deck.a,offset,deck)
-    }
-  }
+  if(layout.highway)for(const deck of [layout.highway,layout.bay.artery])connect(deck.a,deck.b,deck)
   const districts=coastal?connectDistricts(junctions,tangent):[]
   for(const lane of [...lanes,...districts]){
     if(lane.pack)continue
@@ -88,7 +90,6 @@ function network(layout,coastal){
     // Straight sections use the same yaw as place(), including signed zero.
     lane.forwardX=-Math.sin(lane.yaw+0)
     lane.forwardZ=-Math.cos(lane.yaw+0)
-    lane.adjacent=lanes.find(l=>l.end===end&&l.dx===dx&&l.dz===dz&&l!==lane)
     for(const exit of end.exits){
       if(exit.offset!==offset||exit.sx*dx+exit.sz*dz<0)continue
       const turn=dz*exit.sx-dx*exit.sz // +1 left, -1 right
@@ -457,13 +458,17 @@ export class CityTraffic{
     }
     const level=levels[density]??levels.normal
     if(!level.lanes)return
+    // Density is a city-wide budget. Keep roughly 400 moving cars on
+    // normal in Gotham as the map expands, with closer highway spacing.
+    const spacing=lane=>lane.deck?278:layout.highway?510:130
+    const slots=layout.river?lanes.reduce((total,lane)=>total+lane.length/spacing(lane),0):0
+    const densityScale=slots>360?360/slots:1
     for(const lane of this.lanes){
       // Show both directions immediately while keeping the spawn clear.
       const here=spawn===city.spawn&&!lane.end.node.x&&lane.z*(lane.z+lane.length*lane.dz)<0
-      const spacing=lane.deck?278:layout.highway?510:130
       const square=layout.rightHand&&spawn===layout.spawn&&lane.dz&&lane.z>spawn.z-220&&
         lane.z<spawn.z-32&&(lane.x===-2||lane.x===6)
-      const count=here||square?1:Math.floor(level.lanes*lane.length/spacing+this.random())
+      const count=here||square?1:Math.floor(densityScale*level.lanes*lane.length/spacing(lane)+this.random())
       for(let i=count-1;i>=0;i--){
         const start=lane.dz>0?(lane.offset===2?-42:-20):(lane.offset===2?-35:30)
         const s=here?(start-lane.z)/lane.dz:8+(i+.27+this.random()*.46)*(lane.length-22)/count

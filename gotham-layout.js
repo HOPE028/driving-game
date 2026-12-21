@@ -1,6 +1,7 @@
 // Midtown, 59th to 45th. Rotate the supplied survey to grid north (-Z)
 // and rescale the projected map units to metres. See model/pack-gotham.mjs.
 import {expressway,inEastTunnel,tunnelStart,tunnelEnd} from './gotham-expressway.js'
+import {riverfront} from './gotham-river.js'
 import {harbour} from './gotham-bay.js'
 import {contactOverlap} from './vehicle-contact.js'
 
@@ -11,7 +12,7 @@ const streets=[3058,3162,3276,3390,3494,3599,3705,3809,3914,4018,4124,4230,4337,
 const halfWidth=8, boulevard=10
 const rows=streets.map((z,j)=>avenues.map((x,i)=>({
   id:j*avenues.length+i,i,j,x,z,links:0,
-  name:['Ninth','Eighth','Seventh','Sixth','Fifth','Madison'][i],
+  name:['Ninth','Eighth','Seventh','Sixth','Fifth','River Drive'][i],
   cross:j===0?'Park South':(59-j)+(['rd','nd','st'][j-6]||'th')+' St'
 })))
 const nodes=rows.flat(),roads=[],blocks=[]
@@ -32,7 +33,15 @@ broadway[broadway.length-1]=rows.at(-1)[2]
 function guideRoads(link){
   for(const {a,b,diagonal} of roads){
     if(diagonal)link('Broadway',a,b)
-    else if(a.i===b.i)link(a.name+' Avenue',a,b)
+    else if(a.i===b.i){
+      const name=a.east||a.i===5?a.name:a.name+' Avenue'
+      let last=a
+      for(const at of river.gates)if(at.x===a.x&&at.z>a.z&&at.z<b.z){
+        link(name,last,at)
+        last=at
+      }
+      link(name,last,b)
+    }
     else if(a.i===1&&a.j>0&&a.j<rows.length-1){
       link(a.cross,a,broadway[a.j])
       link(a.cross,broadway[a.j],b)
@@ -97,7 +106,10 @@ const highway=expressway(rows[0][2],rows[7][5])
 const {north,east:exit,width}=highway
 highway.a.links++
 highway.b.links++
-const bay=harbour(rows,highway)
+const river=riverfront(rows,nodes,roads)
+const bay=harbour(rows,highway,river)
+river.gates.sort((a,b)=>a.z-b.z)
+const rampFeet=bay.ramps.filter(d=>d.access).map(d=>d.access.end)
 for(const {node} of bay.entrances)node.links++
 for(const node of nodes)node.signalised=node.links>2
 // Broadway is an open through route for the player. AI traffic remains
@@ -118,14 +130,36 @@ for(const block of blocks){
       nearby.get(id).push(block)
     }
 }
-function locate(x,z,level=0){
+function paving(d,nx,nz){
+  const barrier=Math.max(halfWidth,d)
+  const edge=Math.max(0,Math.min(1,(.12-d)/.32))
+  return {s:0,index:0,nx,nz,halfWidth,barrier,lateral:barrier-d,baseY:0,grade:0,
+    surface:edge>0&&edge<1?'kerb':d<0?'paving':'asphalt',grip:edge?.83:1,height:edge*.15}
+}
+function locate(x,z,level){
   const {minX,maxX,minZ,maxZ}=bounds
   let d=Math.min(x-minX,maxX-x,z-minZ,maxZ-z)
-  if(d<=0){
+  const cross=Math.abs(z-river.centre)<37
+  if(d<=0||cross){
     const deck=bay.surface(x,z,level)
-    if(deck&&(d< -6||Math.abs(deck.lateral)<=deck.halfWidth)){
+    const shore=x>=maxX&&river.surface(x,z)
+    const adams=x>=1441&&x<=1459&&z>river.north.b&&z<river.south.a
+    // A driver at street level can only mount a ramp at its low end.
+    // Going over a curb under the bridge must never lift the car onto it.
+    const below=(level??0)===0&&(adams||level===0&&cross&&x>minX-8&&x<1592&&
+      deck?.index===4&&deck.baseY>.35)
+    if(deck&&!below&&(!(shore||cross)&&d< -6||Math.abs(deck.lateral)<=deck.halfWidth+.29)){
       deck.covered=inEastTunnel(x,z)
       return deck
+    }
+    // Cut the last few centimetres of curb out of each ramp mouth.
+    if(cross)for(const end of rampFeet){
+      if(Math.abs(end.x-x)<1&&Math.abs(end.z-z)<river.mouth)return paving(river.mouth-Math.abs(end.z-z),0,z<end.z?-1:1)
+    }
+    if(shore){
+      const street=paving(shore.d,shore.nx,shore.nz)
+      if(shore.water){street.water=true;street.tide=shore.tide}
+      return street
     }
   }
   if(d<halfWidth){
@@ -149,10 +183,7 @@ function locate(x,z,level=0){
     d=gap;nx=-normal.dz;nz=normal.dx
     if(d<0)break
   }
-  const barrier=Math.max(halfWidth,d)
-  const edge=Math.max(0,Math.min(1,(.12-d)/.32))
-  return {s:0,index:0,nx,nz,halfWidth,barrier,lateral:barrier-d,baseY:0,grade:0,
-    surface:edge>0&&edge<1?'kerb':d<0?'paving':'asphalt',grip:edge?.83:1,height:edge*.15}
+  return paving(d,nx,nz)
 }
 
 // Leave all highway mouths open all the way through the outer sidewalk.
@@ -161,21 +192,26 @@ function rail(x,z,u,v){
   perimeter.push({x:(x+u)/2,z:(z+v)/2,yaw:0,
     spec:{width:Math.abs(u-x)||.5,length:Math.abs(v-z)||.5}})
 }
-const l=bounds.minX-6,r=bounds.maxX+6,a=bounds.minZ-6,b=bounds.maxZ+6
-const [{mouth:west},{mouth:eastEnd},{mouth:kane}]=bay.entrances
-rail(l,a,l,west.z-halfWidth)
-rail(l,west.z+halfWidth,l,b)
+const l=bounds.minX-6,r=river.west,a=bounds.minZ-6,b=bounds.maxZ+6
+const {mouth:kane}=bay.entrances[2]
+rail(l,a,l,b)
 rail(l,b,kane.x-halfWidth,b)
 rail(kane.x+halfWidth,b,r,b)
 rail(l,a,north.x-width,a)
 rail(north.x+width,a,r,a)
-rail(r,a,r,exit.z-width)
-rail(r,exit.z+width,r,eastEnd.z-halfWidth)
-rail(r,eastEnd.z+halfWidth,r,b)
 function wallContact(car){
   const {x,z}=car
-  if(x>bounds.minX&&x<bounds.maxX&&z>bounds.minZ&&z<bounds.maxZ)return null
-  for(const wall of perimeter){
+  const y=car.groundY??car.bottomY??car.y??0
+  if(x>bounds.minX&&x<bounds.maxX&&z>bounds.minZ&&z<bounds.maxZ){
+    if(Math.abs(z-river.centre)<35)return bay.contact(car)
+    return null
+  }
+  if(y<4)for(const wall of perimeter){
+    if(Math.abs(x-wall.x)>wall.spec.width/2+5||Math.abs(z-wall.z)>wall.spec.length/2+5)continue
+    const hit=contactOverlap(car,wall)
+    if(hit)return hit
+  }
+  if(y<4&&x>river.west-5)for(const wall of river.walls){
     if(Math.abs(x-wall.x)>wall.spec.width/2+5||Math.abs(z-wall.z)>wall.spec.length/2+5)continue
     const hit=contactOverlap(car,wall)
     if(hit)return hit
@@ -183,13 +219,24 @@ function wallContact(car){
   return highway.contact(car)??bay.contact(car)
 }
 function district(x,z,level=0){
+  if(level===0&&Math.abs(x-1450)<9&&Math.abs(z)<80)return 'Adams Avenue'
+  if(level===4||Math.abs(z-river.centre)<32){
+    const road=locate(x,z,level)
+    if(road.index===4)return road.name
+  }
   if(z<bounds.minZ||x>bounds.maxX||x<bounds.minX||z>bounds.maxZ){
     const deck=bay.surface(x,z,level)
+    if(!deck||Math.abs(deck.lateral)>deck.halfWidth){
+      const shore=river.surface(x,z)
+      if(shore?.bridge)return 'Gotham River'
+      if(shore&&!shore.water)return x<river.east?'River Drive':x<1093?'Quay Street':z<0?'East End':'Port Adams'
+    }
     if(deck&&deck.name!==highway.name)return deck.name
     if(z< -1230&&x>420&&x<1580)return 'Narrows Bridge'
     if(inEastTunnel(x,z))return 'East Tunnel'
     return highway.name
   }
+  if(x>738)return 'River Drive'
   if(z< -465)return 'Park South'
   if(x>165&&x<520&&Math.abs(z)<185)return 'Civic Center'
   if(x> -150&&x<135&&z>145)return 'Times Square'
@@ -198,9 +245,16 @@ function district(x,z,level=0){
 }
 const start={...spawn,s:0,nx:1,nz:0,halfWidth,left:halfWidth,right:halfWidth}
 export const gotham={
-  id:'gotham',surface:'asphalt',night:true,spawn,nodes,roads,blocks,bounds,halfWidth,broadway,highway,bay,perimeter,district,guideRoads,rightHand:true,
+  id:'gotham',surface:'asphalt',night:true,spawn,nodes,roads,blocks,bounds,halfWidth,broadway,highway,bay,river,perimeter,district,guideRoads,rightHand:true,
   routes:[highway.route,...bay.routes],ramps:[...highway.ramps,...bay.approaches],
   tunnelShade({x,z}){return inEastTunnel(x,z)?Math.min(1,(x-tunnelStart)/10,(tunnelEnd-x)/10):0},
+  trafficLevel(car){
+    if(car.groundY>4){
+      if(Math.abs(car.x-1450)<48&&Math.abs(car.z)<16)return 5
+      if(car.z<river.centre+60&&car.x>bounds.minX-80&&car.z> -930)return 4
+    }
+    return 0
+  },
   locate,wallContact,barrierMaterial:()=>'concrete',length:0,centerline:[start],
   sample:()=>start,heightNear(x,z,level){const road=locate(x,z,level);return road.baseY+road.height}
 }

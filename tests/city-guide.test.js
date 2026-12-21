@@ -43,7 +43,7 @@ test('the Gotham guide connects every launch to the grid, Broadway and both side
       const label=start.name+' to '+target.name
       assert.equal(pin.name,target.name,label)
       assert.ok(length(points.at(-1),target.spawn)<4.3,label)
-      let total=0,level=0
+      let total=0,level=start.spawn.level
       for(let i=1;i<points.length;i++){
         const a=points[i-1],b=points[i],d=length(a,b)
         for(let j=0;j<d;j+=4){

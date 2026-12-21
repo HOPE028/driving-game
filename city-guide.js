@@ -83,13 +83,16 @@ function project(edge,p){
   let error=Infinity,x,z,index,f
   for(let i=1;i<points.length;i++){
     const a=points[i-1],b=points[i],u=b.x-a.x,v=b.z-a.z
-    const t=clamp(((p.x-a.x)*u+(p.z-a.z)*v)/(u*u+v*v))
+    const n=u*u+v*v
+    const t=n?clamp(((p.x-a.x)*u+(p.z-a.z)*v)/n):0
     const px=a.x+t*u,pz=a.z+t*v,d=(p.x-px)**2+(p.z-pz)**2
     if(d>=error)continue
     error=d;x=px;z=pz;index=i;f=t
   }
   const along=s[index-1]+(s[index]-s[index-1])*f
-  return {edge,x,z,along,error,angle:heading(points[index-1],points[index])}
+  const a=points[index-1],b=points[index]
+  const height=(a.y??0)*(1-f)+(b.y??0)*f
+  return {edge,x,z,along,error,height,angle:heading(a,b)}
 }
 
 function direction(a,b){
@@ -180,7 +183,10 @@ export function planTrip(point,name,layout=city){
         e.length-hit.along+cost.get(onward.get(e))
       // Heading wins over lateral offset when the driver is overtaking.
       // On a shared circular arc prefer the exit leading to the pin.
-      const score=hit.error+95*(1-align)+Math.min(12,left*.003)
+      // A street beneath a viaduct can be closer in plan than the lane
+      // in front. Only compare heights in cities with stacked roads.
+      const rise=layout.bay&&car.groundY!=null?car.groundY-hit.height:0
+      const score=hit.error+5*rise*rise+95*(1-align)+Math.min(12,left*.003)
       if(score<best){best=score;origin=hit}
     }
     const points=[{x:origin.x,z:origin.z}],legs=[]
@@ -206,7 +212,8 @@ export function planTrip(point,name,layout=city){
       edge=next
       start=trim
     }
-    const arrived=distance(car,target)<20
+    const sameDeck=!layout.bay||car.groundY==null||Math.abs(car.groundY-nearest.height)<4
+    const arrived=sameDeck&&distance(car,target)<20
     return {points,legs,length,target,arrived,cue:cue(legs,length,target)}
   }
   return {target,route}

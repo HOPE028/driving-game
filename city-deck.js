@@ -79,7 +79,7 @@ export function deckRails(decks,circles,divided,guardrail=()=>false,caps=[]){
     let best=null
     if(walls)for(const wall of walls){
       // Flyover rails cannot catch a driver on the road underneath.
-      if(Math.abs((car.groundY??car.bottomY??car.y)-wall.y)>5)continue
+      if(Math.abs((car.groundY??car.bottomY??car.y??0)-wall.y)>5)continue
       const hit=contactOverlap(car,wall)
       if(hit&&(!best||hit.depth>best.depth))best=hit
     }
@@ -98,9 +98,16 @@ export function deckSurface(decks){
       }
     }
     const entries=roadGrid.get(cell(x,z))
-    let best=null,gap=Infinity,t
+    let best=null,gap=Infinity,t,checked,allowed
     if(entries)for(const segment of entries){
       const {a,dx,dz,ds,deck}=segment
+      // The grid groups adjacent segments from the same deck. Check
+      // whether this street runs underneath it just once per query.
+      if(deck!==checked){
+        checked=deck
+        allowed=!deck.accept||deck.accept(x,z,level)
+      }
+      if(!allowed)continue
       const f=clamp(((x-a.x)*dx+(z-a.z)*dz)/(ds*ds))
       const rx=x-a.x-f*dx,rz=z-a.z-f*dz,d=rx*rx+rz*rz
       if(d>(deck.width+15)**2)continue
@@ -110,7 +117,10 @@ export function deckSurface(decks){
       let score=d
       if(deck.level!=null){
         score=d/(deck.width*deck.width)
-        if(deck.level===level&&score<1.25)score-=2
+        // Prefer the whole deck, never a particular sample on it. A
+        // level change mid-span must not drag the wheels back to the
+        // last point carrying the previous level on the same slope.
+        if((deck.level===level||deck.upperLevel===level)&&score<1.25)score-=2
       }
       if(score>=gap)continue
       best=segment;gap=score;t=f
@@ -121,7 +131,7 @@ export function deckSurface(decks){
     const nx=mix(a.nx,b.nx,t),nz=mix(a.nz,b.nz,t),len=Math.hypot(nx,nz)
     const lateral=((x-a.x-t*dx)*nx+(z-a.z-t*dz)*nz)/len
     const width=deck.halfAt?.(s,Math.sign(lateral))??deck.width
-    const road={s,index:deck.level??0,name:deck.name,nx:nx/len,nz:nz/len,baseY:mix(a.y,b.y,t),height:0,
+    const road={s,index:deck.levelAt?.(s)??deck.level??0,name:deck.name,nx:nx/len,nz:nz/len,baseY:mix(a.y,b.y,t),height:0,
       grade:mix(a.grade,b.grade,t),curvatureY:mix(a.curvatureY,b.curvatureY,t),
       surface:'asphalt',grip:1,halfWidth:width,barrier:width,lateral}
     deck.describe?.(road)

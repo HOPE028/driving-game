@@ -33,15 +33,18 @@ function shoulders(deck){
 // A port connects one direction of the main road to a one-way ramp.
 // Use real samples for each end of a taper so stripes, rails and tires
 // all agree to the centimetre, including on the curved approaches.
-function port(deck,x,z,side,exit,number){
+function port(deck,x,z,side,exit,number,taper=18){
   const p=near(deck,x,z),i=deck.line.indexOf(p)
-  const other=deck.line[i+side*(exit?-18:18)]
+  const other=deck.line[i+side*(exit?-taper:taper)]
   const q=offset(p,side*(deck.width+4))
   const end={...q,nx:p.nx*side,nz:p.nz*side,grade:p.grade*side}
   const gate={side,exit,number,s:p.s,end,station:other.s,
     lo:Math.min(p.s,other.s),hi:Math.max(p.s,other.s)}
   deck.ports.push(gate)
-  const laneOffset=deck.width===4?0:2
+  // The third lane handles local exits. Travel along it before peeling
+  // off, and blend in from the shoulder when the incline ends.
+  const laneOffset=deck.width===4?0:deck.crossLength&&p.s<deck.crossLength?10:2
+  gate.laneOffset=laneOffset
   gate.at=offset(other,laneOffset*side)
   const lane=deck.line.filter(q=>q.s>=gate.lo&&q.s<=gate.hi)
   gate.path=lane.map(q=>{
@@ -84,9 +87,13 @@ function lanes(add,deck,a,b,end=deck.length){
     for(let i=1;i<markers.length;i++){
       const u=markers[i-1],v=markers[i]
       const mid=line.filter(p=>(p.s-u.station)*side>0&&(p.s-v.station)*side<0)
-        .map(p=>offset(p,side*2*clamp(Math.min(p.s,end-p.s)/18)))
+        .map(p=>{
+          const approach=g=>g.laneOffset===10?smooth(clamp(1-Math.abs(p.s-g.station)/112)):0
+          const lane=2+8*Math.max(approach(u),approach(v))
+          return offset(p,side*lane*clamp(Math.min(p.s,end-p.s)/18))
+        })
       if(side<0)mid.reverse()
-      add(name,u.at,v.at,[u.at,...mid,v.at])
+      add(deck.nameAt?.((u.station+v.station)/2)??name,u.at,v.at,[u.at,...mid,v.at])
     }
   }
 }
@@ -103,12 +110,13 @@ function plunge(trial){
   car.throttle=car.brake=car.steering=0
   car.braking=false
   car.suspension.clearance=0
-  const y=road.baseY+road.height,entry=Math.sqrt(2*(y-tideHeight)/9.81)
+  const tide=road.tide??tideHeight
+  const y=road.baseY+road.height,entry=Math.sqrt(2*(y-tide)/9.81)
   const push=Math.max(0,3-car.vx*nx-car.vz*nz)
   car.vx+=nx*push
   car.vz+=nz*push
   return {
-    elapsed:0,ended:false,nx,nz,
+    elapsed:0,ended:false,nx,nz,tide,
     step(dt){
       if(this.ended)return
       this.elapsed+=dt
@@ -126,7 +134,7 @@ function plunge(trial){
       car.forwardSpeed*=fade
       car.rpm*=Math.exp(-dt*(wet>0?6:1))
       car.suspension.crashPitch=-Math.min(.52,.29*t*t)
-      const baseY=wet<0?y-4.905*t*t:tideHeight-2.3*(1-Math.exp(-4.6*wet))
+      const baseY=wet<0?y-4.905*t*t:tide-2.3*(1-Math.exp(-4.6*wet))
       car.groundY=baseY
       car.suspension.road=trial.road={...road,baseY,height:0,grade:0,splash:this.splash,wet}
       if(wet>.92){
@@ -137,19 +145,61 @@ function plunge(trial){
   }
 }
 
-export function harbour(rows,highway){
-  const a=rows[3][0],b=rows[11][5],kane=rows.at(-1)[2]
-  const west=pt(a.x-8,a.z),east=pt(b.x+8,b.z),south=pt(kane.x,kane.z+8)
+// Diamond ramps leave the deck parallel to the through lanes. Each lands
+// on a side street between two intersections. A shared node at each pair
+// of ramp feet lets navigation turn off the avenue in the correct direction.
+function crosstownRamps(artery,ramps,rows,quays){
+  function access(x,half,name,offset,taper,westExit,eastExit){
+    for(const side of [1,-1])for(const exit of [true,false]){
+      const number=side>0?westExit:eastExit
+      if(exit&&!number)continue
+      // Ninth is the western edge. There is no feeder beyond it.
+      if(!exit&&x===rows[0][0].x&&side===1)continue
+      const dir=side*(exit?1:-1)
+      const fork=port(artery,x+dir*offset,quays.centre,side,exit,exit?number:null,taper)
+      const at=quays.junction(x,side)
+      const end={x:x+dir*half,z:at.z,y:0,nx:0,nz:-side,grade:0}
+      const gate={at,end,path:exit?[end,at]:[at,end]}
+      const from=exit?fork:gate,to=exit?gate:fork
+      const reach=(offset-half)/3
+      const ramp=slip(exit?name:'Crosstown Expressway',from,to,[
+        [along(from.end,reach),along(to.end,-reach),to.end]
+      ],[],4)
+      ramp.access={at,end,exit,side,name,number:exit?number:null}
+      // Flare the kerb returns for a long car turning from the outside
+      // lane. The rails and asphalt follow the same radius at the mouth.
+      ramp.halfAt=s=>4+(quays.mouth-4)*smooth(clamp(1-(exit?ramp.length-s:s)/18))
+      ramp.accept=(x,z,level)=>dir*(x-end.x)>=0&&
+        (level===4||Math.abs(x-end.x)<56||!quays.streetBelow(x,z,3))
+      ramps.push(ramp)
+    }
+  }
+  access(rows[0][0].x,8,'Ninth Avenue',196,11,'13',null)
+  access(rows[0][2].x,10,'Seventh Avenue',206,11,'14','15')
+  access(rows[0][5].x,8,'River Drive',231,11,'16','16')
+  access(1336,8,'Market Street',207,11,'17','18')
+}
+
+export function harbour(rows,highway,quays){
+  const a=quays.terminal,b=rows[11][5],kane=rows.at(-1)[2]
+  const begin=pt(a.x,a.z+8),west=pt(rows[0][0].x-8,quays.centre)
+  const east=pt(b.x+8,b.z),south=pt(kane.x,kane.z+8)
   const entrances=[
-    {node:a,mouth:west,dx:-1,dz:0},{node:b,mouth:east,dx:1,dz:0},
+    {node:a,mouth:begin,dx:0,dz:1},{node:b,mouth:east,dx:1,dz:0},
     {node:kane,mouth:south,dx:0,dz:1}
   ]
   // Follow the west river wall, swing past Dixon Docks and climb across
   // the shipping channel. The east approach drops between the two stacks
   // of the Knot and returns to the grid through the warehouse district.
-  const artery=street('Aparo Expressway',14,roadLine(west,[
-    [pt(-672,a.z),pt(-752,a.z),pt(-815,a.z)],
-    [pt(-1035,a.z),pt(-1210,-178),pt(-1210,36)],
+  const cross=roadLine(begin,[
+    [pt(1810,-830),pt(1810,-745),pt(1810,-650)],
+    [pt(1810,-493),pt(1682,west.z),pt(1525,west.z)],
+    [pt(846,west.z),pt(112,west.z),west]
+  ],[[0,0],[.009,0],[.125,12.5],[1,12.5]])
+  const crossLength=cross.at(-1).s
+  const shore=roadLine(west,[
+    [pt(-672,west.z),pt(-752,-321.9),pt(-815,-321.9)],
+    [pt(-1035,-321.9),pt(-1210,-178),pt(-1210,36)],
     [pt(-1210,198),pt(-1210,325),pt(-1210,508)],
     [pt(-1210,756),pt(-1045,899),pt(-839,1004)],
     [pt(-700,1075),pt(-598,1100),pt(-462,1100)],
@@ -160,14 +210,25 @@ export function harbour(rows,highway){
     [pt(2030,861),pt(2214,789),pt(2214,590)],
     [pt(2214,406),pt(2064,b.z),pt(1860,b.z)],
     [pt(1480,b.z),pt(1150,b.z),east]
-  ],[[0,0],[.035,0],[.11,8],[.18,4],[.28,0],[.46,0],[.54,17],
-    [.62,17],[.71,6],[.79,11],[.91,11],[.99,0],[1,0]]))
-  Object.assign(artery,{a,b})
+  ],[[0,12.5],[.11,8],[.18,4],[.28,0],[.46,0],[.54,17],
+    [.62,17],[.71,6],[.79,11],[.91,11],[.99,0],[1,0]])
+  for(const p of shore)p.s+=crossLength
+  const artery=street('Aparo Expressway',14,[...cross.slice(0,-1),...shore])
+  Object.assign(artery,{a,b,crossLength})
+  // Keep the height identifier on the route too. Crash recovery and
+  // the minimap both work with route samples rather than deck objects.
+  const adams=near(highway,1450,.8).s
+  highway.upperLevel=5
+  artery.upperLevel=4
+  highway.levelAt=highway.route.levelAt=s=>Math.abs(s-adams)<48?highway.upperLevel:0
+  artery.levelAt=artery.route.levelAt=s=>s<crossLength+60?artery.upperLevel:0
+  artery.accept=(x,z,level)=>z>=begin.z&&(level===4||
+    z>quays.centre+50||x<west.x||x>1592||!quays.streetBelow(x,z,3))
   artery.route.unshift(a)
   artery.route.push(b)
   artery.baseWidth=s=>8+6*clamp(Math.min(s,artery.length-s)/155)
   const change=near(artery,940,1290).s
-  artery.nameAt=s=>s>change?'Essen-Gordon Expressway':artery.name
+  artery.nameAt=s=>s<crossLength?'Crosstown Expressway':s>change?'Essen-Gordon Expressway':artery.name
 
   // The old bascule spans have been closed for repairs. A level apron
   // before each barricade leaves room for a long-wheelbase car to turn.
@@ -251,6 +312,7 @@ export function harbour(rows,highway){
     slip('West Side',eastEnd,transfer,[[along(eastEnd.end,252),along(transfer.end,-221),transfer.end]],[],2),
     slip('East End',bypass,storage,[[along(bypass.end,180),along(storage.end,-117),storage.end]],[],3),
     slip('Gotham Heights',uptown,river,[[along(uptown.end,160),along(river.end,-157),river.end]],[],3))
+  crosstownRamps(artery,ramps,rows,quays)
   const roads=[artery,...bridges,...ramps]
   for(const deck of [highway,...roads])if(deck.ports.length)shoulders(deck)
   // Only the two low quay sections have unprotected edges. A raised lip
@@ -262,7 +324,10 @@ export function harbour(rows,highway){
   const divided=(line,p)=>line===artery.line?p.s>80&&p.s<artery.length-80:
     line===sprang.line&&p.s>65&&p.s<sprang.length-130
   for(const deck of [highway,...roads])deck.describe=r=>{
-    if(deck===artery)r.name=artery.nameAt(r.s)
+    if(deck===artery){
+      r.name=artery.nameAt(r.s)
+    }
+    if(deck.access?.exit)r.yieldAt=deck.length-1.6
     if(deck===sprang&&r.s<505)r.name='Kane Street'
     r.divided=deck===highway?r.s>80&&r.s<deck.length-80:divided(deck.line,r)
     if(deck===artery&&r.lateral>13.54&&artery.quay(r.s)){
@@ -274,7 +339,7 @@ export function harbour(rows,highway){
   }
   let barriers
   const rails=()=>barriers??=deckRails(roads,[],divided,()=>false,caps)
-  const approaches=[{a:artery.line[20],b:a},{a:b,b:artery.line.at(-21)},{a:sprang.line[20],b:kane}]
+  const approaches=[{a,b:artery.line[20]},{a:b,b:artery.line.at(-21)},{a:sprang.line[20],b:kane}]
   function guide(add){
     lanes(add,highway,highway.a,highway.b)
     lanes(add,artery,a,b)

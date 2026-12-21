@@ -149,11 +149,11 @@ export function landscape(root,b,photos,clear,light){
   // The visual centre of the Knot is a park beneath the two high decks.
   // Stage long rows of high crowns along the road with lighted footpaths
   // wrapping around lower clusters of chestnut, lime and hazel.
-  lawn(b,[[1060,251],[1240,123],[1808,101],[2020,208],[2181,422],
+  lawn(b,[[1070,277],[1468,267],[1808,101],[2020,208],[2181,422],
     [2181,622],[2017,805],[1666,1051],[1318,1106],[1070,827]])
-  promenade(b,clear,[[1073,280],[1310,243],[1660,260],[1905,257],[2102,381],
+  promenade(b,clear,[[1073,280],[1310,276],[1660,260],[1905,257],[2102,381],
     [2113,650],[1991,757],[1765,840],[1550,957],[1239,922]],haze)
-  promenade(b,clear,[[1335,210],[1398,493],[1554,616],[1825,632],[2039,490],[2079,384]])
+  promenade(b,clear,[[1335,277],[1398,493],[1554,616],[1825,632],[2039,490],[2079,384]])
   for(const [x,z,w,d,n] of [[1378,425,212,128,102],[1498,805,220,116,97],
     [1850,490,180,108,73],[1927,724,107,58,37],[1716,895,112,95,41],
     [1631,201,102,57,44],[1139,493,56,182,41],[2139,550,28,91,24]]){
@@ -165,7 +165,7 @@ export function landscape(root,b,photos,clear,light){
   }
   // Street planters follow the original curb, away from signal heads,
   // store entrances and the mouths of diagonals. Keep them on sidewalks.
-  if(photos)for(const {edges} of gotham.blocks)for(const {x,z,dx,dz,len} of edges){
+  if(photos)for(const {edges,j:row} of gotham.blocks)if(row!==2)for(const {x,z,dx,dz,len} of edges){
     if(len<86||dx*dz!==0||Math.abs(x)<135&&z>125)continue
     const p=b.frame(x,z,-dx,-dz),count=Math.round(len/33)
     for(let j=1;j<count;j+=2){
@@ -176,6 +176,19 @@ export function landscape(root,b,photos,clear,light){
       p.strip(b.relief,u,1.4,1.91,1.42,.329,0x201c16)
       trees.plant(a,.31,c,5+random()*2.9,3,.34)
       b.spill([a,0,c],6.5,amber,.63)
+    }
+  }
+  // Shade the residential walks without obstructing the view across
+  // the channel. Place a tree between each pair of street lamps.
+  for(const {l,r,a,b:end} of gotham.river.lots){
+    for(const x of [l+1.74,r-1.74]){
+      const count=Math.max(1,Math.floor((end-a)/35))
+      for(let i=1;i<count;i++){
+        const z=a+i*(end-a)/count
+        b.frame(x,z,1,0).box(0,.22,0,1.72,.17,2.41,stone,b.relief)
+        trees.plant(x,.29,z,5.5+random()*2.7,2,.31)
+        b.spill([x,0,z],7,amber,.44)
+      }
     }
   }
   trees.finish?.()

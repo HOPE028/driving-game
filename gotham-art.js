@@ -58,10 +58,10 @@ const storefronts=[
   ['G R A N D    L O B B Y','#242939','#deedf8'],['P A R K I N G    ↓','#182434','#9be6ff']
 ]
 const blades=['HOTEL','PALACE','DINER','PARK','JAZZ','GOTHAM','METRO','PLAZA']
-const signs=['9 AV','8 AV','7 AV','6 AV','5 AV','MADISON','BROADWAY','EXPWY ↑',
-  'PARK S','W 58 ST','W 57 ST','W 56 ST','W 55 ST','W 54 ST','W 53 ST','W 52 ST',
-  'W 51 ST','W 50 ST','W 49 ST','W 48 ST','W 47 ST','W 46 ST','W 45 ST','CIVIC CTR',
-  'NARROWS  ↗','MIDTOWN  ↑','EAST TUNNEL','TIMES SQ  ↑','PARK SOUTH','GOTHAM','EXIT   7','↓        ↓']
+const signs=['9 AV','8 AV','7 AV','6 AV','5 AV','RIVER DR','QUAY ST','EXPWY ↑',
+  'PARK S','58 ST','57 ST','56 ST','55 ST','54 ST','53 ST','52 ST',
+  '51 ST','50 ST','49 ST','48 ST','47 ST','46 ST','45 ST','MARKET ST',
+  'DOCK ST','ADAMS AV','EAST TUNNEL','TIMES SQ  ↑','CROWN ST','FOUNDRY','SHIPWRIGHT','WESTPORT ST']
 
 export function nightAtlas(max){
   const {c,random,rect,gradient,disc,text,patch,batch}=atlas('Gotham · masonry and glass',max?3072:2048,2109)

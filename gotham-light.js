@@ -113,12 +113,15 @@ export function river(lights,clock){
         vec2 ripple=sin(p*vec2(.61,.82)+riverTime*vec2(.8,-1.2));
         vec2 chop=sin(p.xy*vec2(2.13,4.3)+p.yx*vec2(3.51,.84)+ripple+riverTime*2.5);
         float noise=(ripple.x*ripple.y+.52*chop.x+.27*chop.y)*(1.-smoothstep(55.,255.,d));
+        float fine=sin(p.x*6.2+p.y*8.6+2.*chop.x+riverTime*3.4);
+        noise+=.21*fine*(1.-smoothstep(9.,55.,d));
         float h=max(.04,-ray.y+noise*.14);
         vec2 span=ray.xz*clamp(7./h,7.,143.);
         p+=vec2(chop.x,ripple.y)*2.;
         vec3 shore=bank(p+span,2.)+.54*bank(p+.6*span,3.)+.32*bank(p+span*1.4,4.);
         vec3 sky=vec3(.013,.026,.055)*(.47+pow(1.-min(1.,h),4.));
-        outgoingLight=sky+vec3(.011,.015,.02)*noise+.18*shore*pow(max(0.,.58+.65*noise),3.);
+        vec3 deep=mix(vec3(.004,.031,.046),sky,pow(1.-min(1.,h),2.));
+        outgoingLight=deep+vec3(.005,.012,.017)*noise+.24*shore*pow(max(0.,.64+.63*noise),3.);
         #include <opaque_fragment>
       `)
     }

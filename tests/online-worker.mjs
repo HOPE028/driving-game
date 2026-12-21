@@ -20,7 +20,7 @@ test('Worker and D1 register, edit, authenticate, separate personal and ranked l
     modules: [
       'online/production', 'model-loading', 'online/worker', 'online/auth', 'online/errors', 'driver-profile', 'lap-conditions',
       'cars', 'tracks', 'layout', 'routes', 'stages', 'monaco', 'eifel', 'stage-surfaces', 'drift-layout',
-      'city-layout', 'city-routes', 'city-deck', 'gotham-layout', 'gotham-expressway', 'gotham-bay',
+      'city-layout', 'city-routes', 'city-deck', 'gotham-layout', 'gotham-expressway', 'gotham-bay', 'gotham-river',
       'vehicle-contact', 'impact-physics'
     ].map(file => ({type:'ESModule', path:file + '.js'})),
     compatibilityDate:'2026-07-01', compatibilityFlags:['nodejs_compat'],

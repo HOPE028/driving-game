@@ -94,13 +94,15 @@ function underpass(b,deck,clear,max){
     const {x,z,s,y}=q
     const p=b.frame(x,z,q.nx,q.nz)
     const suspended=deck===highway&&z< -1415&&x>460&&x<1520||
-      deck===artery&&s>3890&&s<4290||deck===bridges[0]&&s>105&&s<474||
+      deck===artery&&s>artery.crossLength+3890&&s<artery.crossLength+4290||deck===bridges[0]&&s>105&&s<474||
       deck===bridges[1]&&s>901&&s<1216
     if(s>=nextPost){
       nextPost+=54
       if(y>.1){
         p.box(0,y-1.38,0,width*1.91,.91,1.86,stone,b.foundation)
-        if(!suspended&&clear(x,z,width*.45+1,y,deck)){
+        const overStreet=z< -285&&z> -430&&gotham.river.streetBelow(x,z,6)||
+          Math.abs(x-1450)<16&&Math.abs(z)<85
+        if(!suspended&&!overStreet&&clear(x,z,width*.45+1,y,deck)){
           const w=width*.72
           p.box(0,(y-7.94)*.5,0,w,y+4.54,2.15,iron,b.foundation)
           p.box(0,y-2.25,0,w+1.64,1.1,2.27,stone,b.foundation)
@@ -115,7 +117,7 @@ function underpass(b,deck,clear,max){
     nextLight+=divided?41:48
     if(inEastTunnel(x,z)||s<46||s>length-43)continue
     const tint=deck===highway?z< -1410||x>1870?0xc4e7ff:0xffbf79:
-      deck===artery?s<2000||s>3680&&s<5100?0xb8e1ff:0xffc381:
+      deck===artery?s<artery.crossLength+2000||s>artery.crossLength+3680&&s<artery.crossLength+5100?0xb8e1ff:0xffc381:
       deck.level===2?0x96cfff:deck.level===3?0xffae66:0xffdfaa
     if(divided&&s>85&&length-s>85){
       if(clear(x,z,.4,y+12.5,deck,y))highwayLamp(b,p,0,y,0,tint)
@@ -171,7 +173,8 @@ function arch(b,road,start,end,h,max){
 // The ship channel is crossed by two independent fans of stays. The
 // west pylon comes after the collector merges, clear of the slip road.
 function channel(b){
-  for(const s of [3939,4230]){
+  for(const distance of [3939,4230]){
+    const s=artery.crossLength+distance
     const q=artery.sample(s),p=b.frame(q.x,q.z,q.nx,q.nz)
     for(const k of sides){
       const x=k*17.7

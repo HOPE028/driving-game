@@ -11,6 +11,7 @@ import {loadBuildings} from './gotham-buildings.js'
 import {nightAtlas,screenAtlas} from './gotham-art.js'
 import {architecture} from './gotham-architecture.js'
 import {roadworks} from './gotham-pylons.js'
+import {riverDistricts} from './gotham-river-art.js'
 import {buildStreets} from './gotham-streets.js'
 import {elevatedLine} from './gotham-rail.js'
 import {harbor} from './gotham-harbor.js'
@@ -61,6 +62,7 @@ function gothamScenery(root,max,scene,buildings,scans,photos){
   architecture(b,buildings,max)
   buildHighway(b,max)
   const clear=roadClearance()
+  riverDistricts(b,max)
   buildExpressways(b,max,clear)
   harbor(b,max,clear)
   const trees=landscape(root,b,max&&photos,clear,lightMap)

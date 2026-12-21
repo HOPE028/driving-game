@@ -17,6 +17,10 @@ export function yieldAhead(car,layout=city,road=layout===city?routeSurface(car.x
     if(distance< -1||distance>110)return null
     return {node,distance:Math.max(0,Math.round(distance)),yield:true}
   }
+  const ramp=car.suspension?.road
+  if(layout.river&&ramp?.yieldAt&&sx*ramp.nz-sz*ramp.nx>.75){
+    return marker(null,ramp.yieldAt-ramp.s)
+  }
   if(road){
     const deck=decks.find(d=>d.name===road.name&&d.width===road.halfWidth)
     if(!deck||Math.abs(road.lateral)>deck.width)return null
@@ -40,6 +44,7 @@ export function yieldAhead(car,layout=city,road=layout===city?routeSurface(car.x
 // Only show the light for our actual approach. Looking along the axis at
 // a T must never pick a light on the other side of a solid block.
 export function nextLight(car,time,layout=city){
+  if(layout.river&&car.groundY>4)return null
   if(!approaches.has(layout))approaches.set(layout,[...layout.roads.filter(r=>!r.diagonal),...layout.ramps])
   const sx=-Math.sin(car.yaw),sz=-Math.cos(car.yaw)
   if(Math.max(Math.abs(sx),Math.abs(sz))<.85)return null
@@ -84,7 +89,8 @@ function drawOverview(city){
     }
   }
   const anchors=city.night?{
-    'Gotham Expressway':[1275,-806,'#ffcf72'],'Narrows Bridge':[985,-1551,'#9eeaff'],
+    'Gotham Expressway':[2036,-1130,'#ffcf72'],'Narrows Bridge':[985,-1551,'#9eeaff'],
+    'River Drive':[780,474,'#80ede0'],'East End':[1300,-843],'Crosstown Expressway':[510,-419,'#ffcf72'],
     'Park South':[323,-696],'Times Square':[218,688,'#ffabbc'],
     'Broadway':[-352,-198,'#7df6df'],'Civic Center':[449,97],'East Tunnel':[1010,-105,'#c7d6ff'],
     'Aparo Expressway':[-1237,-486,'#ffcf72'],'Robinson Bridge':[-1665,103,'#9eeaff'],
@@ -105,13 +111,16 @@ function drawOverview(city){
     'Lantern Circle':[166,1008,'#82efcb'],'Fish Market':[702,1128,'#82efcb']
   }
   const highlights=city.night?{
+    'River Drive':city.nodes.filter(p=>p.name==='River Drive'),
+    'East End':city.river.north.grid.map(row=>row[0]),
+    'Crosstown Expressway':city.bay.artery.line.filter(p=>p.s<=city.bay.artery.crossLength),
     'Narrows Bridge':city.highway.line.filter(p=>p.z<-1429&&p.x>=425&&p.x<=1560),
     'East Tunnel':city.highway.line.filter(p=>inEastTunnel(p.x,p.z)),
     'Times Square':city.nodes.filter(p=>p.name==='Seventh'&&p.z>=145),
     'Broadway':city.broadway,
     'Aparo Expressway':city.bay.artery.line.filter(p=>city.bay.artery.nameAt(p.s)===city.bay.artery.name),
-    'Essen-Gordon Expressway':city.bay.artery.line.filter(p=>city.bay.artery.nameAt(p.s)!==city.bay.artery.name),
-    'Dixon Docks':city.bay.artery.line.filter(p=>p.s>1860&&p.s<2900),
+    'Essen-Gordon Expressway':city.bay.artery.line.filter(p=>city.bay.artery.nameAt(p.s)==='Essen-Gordon Expressway'),
+    'Dixon Docks':city.bay.artery.line.filter(p=>p.s>city.bay.artery.crossLength+1860&&p.s<city.bay.artery.crossLength+2900),
     'Kane Street':city.bay.bridges[1].line.filter(p=>p.s<500)
   }:{}
   document.getElementById('cityGrid').setAttribute('d',streetPath(city))

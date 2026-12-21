@@ -104,7 +104,7 @@ for(const d of gotham.bay.ramps){
     })
     drive({bay:true,length,sample(s){
       const p=roadSample(line,s)
-      return {x:p.x,z:p.z,yaw:Math.atan2(-p.nz,p.nx),speed:18}
+      return {x:p.x,z:p.z,yaw:Math.atan2(-p.nz,p.nx),level:d.access?.exit?4:undefined,speed:18}
     }},'batmobile',true,gotham)
   })
 }
@@ -124,7 +124,7 @@ test('the benchmark driver makes room for an oncoming turn before entering the j
   assert.ok(!drive({car}).brake)
 })
 
-test('the Aparo benchmark yields to through traffic before turning left on 56th',()=>{
+test('the Aparo benchmark yields to through traffic before turning left onto the Crosstown ramp',()=>{
   const road=gotham.bay.artery,traffic={cars:[]}
   const drive=cityDriver({tour:{options:{layout:gotham},traffic}},()=>null,{},true)
   const car={spec:CARS[8],yaw:0,yawRate:0,speed:4}
@@ -133,11 +133,13 @@ test('the Aparo benchmark yields to through traffic before turning left on 56th'
     return drive({car})
   }
   // Follow the route to the last junction without waiting for a signal.
-  for(let s=590;s<road.length;s+=5){
+  for(let s=road.crossLength+590;s<road.length;s+=5){
     const p=road.sample(s)
     follow(p.x+2*p.nx,p.z+2*p.nz)
   }
-  const east=road.sample(road.length),turn=road.sample(0).z-2
+  const ramp=gotham.bay.ramps.find(r=>r.access?.name==='Seventh Avenue'&&
+    !r.access.exit&&r.access.side===1)
+  const east=road.sample(road.length),turn=ramp.access.at.z
   for(let x=east.x;x>2;x-=5)follow(x,east.z-2)
   for(let z=east.z-2;z>turn+10;z-=5)follow(2,z)
   assert.ok(!follow(2,turn+10).brake)

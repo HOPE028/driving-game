@@ -254,7 +254,7 @@ export class TimeTrial {
     this.resetTiming(duel,raceLaps,multiplayer)
     const spawn=this.track.spawn
     this.car.reset(spawn?.x,spawn?.z,spawn?.yaw)
-    this.road=this.track.locate(this.car.x,this.car.z)
+    this.road=this.track.locate(this.car.x,this.car.z,spawn?.level)
     if(this.touring){
       this.running=true
       this.track.tour?.reset()

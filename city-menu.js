@@ -88,6 +88,9 @@ export function setupCityMenu(start){
     if(id==='oldtown')lines=oldTown.lines
     else if(layout===city)lines=city.routes.filter(route=>route.name===district.name)
     else if(id==='broadway')lines=[layout.broadway]
+    else if(id==='river')lines=[layout.nodes.filter(n=>n.name==='River Drive')]
+    else if(id==='cross')lines=[layout.bay.artery.line.filter(p=>p.s<=layout.bay.artery.crossLength)]
+    else if(id==='eastend')lines=[layout.river.north.grid.map(row=>row[0])]
     else if(id==='gotham')lines=[layout.nodes.filter(n=>n.i===layout.highway.a.i)]
     else if(id==='civic'||id==='park-south'){
       const row=id==='civic'?layout.highway.b.j:layout.highway.a.j
@@ -95,13 +98,13 @@ export function setupCityMenu(start){
     }
     else if(id==='east-tunnel')lines=[layout.highway.line.filter(p=>p.s>4050)]
     else if(id==='narrows')lines=[layout.highway.line.filter(p=>p.s<2870)]
-    else if(id==='aparo')lines=[layout.bay.artery.line.filter(p=>p.s<2185)]
-    else if(id==='dixon')lines=[layout.bay.artery.line.filter(p=>p.s>1860&&p.s<3650)]
+    else if(id==='aparo')lines=[layout.bay.artery.line.filter(p=>p.s>=layout.bay.artery.crossLength&&p.s<layout.bay.artery.crossLength+2185)]
+    else if(id==='dixon')lines=[layout.bay.artery.line.filter(p=>p.s>layout.bay.artery.crossLength+1860&&p.s<layout.bay.artery.crossLength+3650)]
     else lines=layout.routes.filter(route=>route.name===district.name)
     active.setAttribute('d',district.id==='central'?'M0 -697V628':scenicPath(lines))
   }
   function switchCity(button){
-    if(button.dataset.city!==layout.id)select(button.dataset.city==='city'?'central':'gotham')
+    if(button.dataset.city!==layout.id)select(button.dataset.city==='city'?'central':'river')
   }
   buttons.forEach(button=>button.onclick=()=>switchCity(button))
   origin.onchange=()=>select(origin.value)

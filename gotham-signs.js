@@ -17,8 +17,8 @@ function sheet(b,max){
   c.scale(scale,scale)
   b.directions=new Batch('Gotham · exit signs',texture(c,8))
   const cells=new Map()
-  return (top,title,number,closed=false)=>{
-    const key=[top,title,number,closed].join('/')
+  return (top,title,number,closed=false,direction=0)=>{
+    const key=[top,title,number,closed,direction].join('/')
     if(cells.has(key))return cells.get(key)
     const x=cells.size%4*512,y=Math.floor(cells.size/4)*192
     c.save()
@@ -47,7 +47,10 @@ function sheet(b,max){
     c.fillText(title,26,121,369)
     c.translate(448,119)
     if(number)c.rotate(Math.PI/4)
-    if(closed){
+    if(direction)c.rotate(Math.PI/2*direction)
+    if(closed==='wrong-way'){
+      c.fillRect(-28,-6,56,12)
+    }else if(closed){
       c.lineWidth=11
       c.beginPath()
       c.moveTo(21,35)
@@ -68,7 +71,7 @@ function sheet(b,max){
     c.lineTo(-8,34)
     c.lineTo(-8,-10)
     c.lineTo(-29,-1)
-    c.fill()
+    if(title!=='Yield'&&closed!=='wrong-way')c.fill()
     c.restore()
     const uv=[(x+5)/2048,1-(y+187)/3072,(x+507)/2048,1-(y+5)/3072]
     cells.set(key,uv)
@@ -120,9 +123,10 @@ export function directions(b,max){
     if(road===highway)return ['GOTHAM  •  '+(dir>0?'EAST':'NORTH'),dir>0?'East End':'Narrows Br']
     if(road===bridges[1])return ['KANE ST','Sprang Br']
     if(road===artery){
+      if(s<artery.crossLength)return ['CROSSTOWN',dir>0?'West Side':'East End']
       const east=artery.nameAt(s)!==artery.name
       return [east?'ESSEN-GORDON':'APARO EXPWY',
-        dir>0?(east?'East End':'Port Adams'):(s<2400?'West Side':'Dixon Docks')]
+        dir>0?(east?'East End':'Port Adams'):(s<artery.crossLength+2400?'West Side':'Dixon Docks')]
     }
     return ['NORTH','Gotham Heights']
   }
@@ -136,7 +140,7 @@ export function directions(b,max){
       // flashing-looking row of amber studs picks out the split at night.
       p.box(road.width,q.y+1.72,0,.13,1.92,.14,steel,b.metal)
       p.box(road.width,q.y+2.56,0,2.92,1.17,.17,shadow,b.metal)
-      p.wall(b.directions,road.width,q.y+2.56,-.1,2.86,1.1,tile('EXIT '+number,name,number))
+      p.wall(b.directions,road.width,q.y+2.56,-.1,2.86,1.1,tile('KEEP RIGHT',name,number))
       for(let i=0;i<3;i++)p.box(road.width,q.y+1.72-i*.29,-.16,.42,.15,.15,amber,b.lights)
       b.halo(p.at(road.width,q.y+1.11,-.22),2,amber,.59)
     }
@@ -148,12 +152,39 @@ export function directions(b,max){
     [4947,-1,'GOTHAM EXPWY','The Knot']
   ])gantry(highway,s,dir,[title,sub])
   for(const [s,dir,title,sub] of [
-    [63,1,'APARO EXPWY','Dixon Docks'],[332,-1,'56TH ST','Midtown'],
+    [63,1,'APARO EXPWY','Dixon Docks'],[332,-1,'CROSSTOWN','Midtown'],
     [1560,1,'APARO SOUTH','Dixon Docks'],[1410,-1,'APARO NORTH','West Side'],
     [2370,1,'WATERFRONT','Port Adams'],[2650,-1,'QUAY • SLOW','Dixon Docks'],
     [4340,1,'ESSEN-GORDON','The Knot'],[5130,-1,'ESSEN-GORDON','Port Adams'],
     [6290,1,'48TH ST','Midtown'],[6890,-1,'ESSEN-GORDON','East End']
-  ])gantry(artery,s,dir,[title,sub])
+  ])gantry(artery,artery.crossLength+s,dir,[title,sub])
+  gantry(artery,88,1,['CROSSTOWN','West Side'])
+  gantry(artery,236,-1,['NEXT SIGNAL','Foundry Sq'])
+  for(const ramp of bay.ramps){
+    const {access}=ramp
+    if(!access)continue
+    const {at,end,side,exit}=access
+    if(exit){
+      const p=b.frame(end.x,end.z,0,-side)
+      const post=ramp.halfAt(ramp.length-4)-.2
+      p.strip(b.paint,0,-1.6,2*post,.36,.012,0xffffff)
+      p.box(post,1.61,-4,.14,3.3,.14,steel,b.metal)
+      p.wall(b.directions,post,3.12,-4.1,3.2,1.22,tile('CROSS TRAFFIC','Yield'),0xffffff,1.4)
+      const back=b.frame(end.x,end.z,0,side)
+      back.wall(b.directions,-post,3.12,3.9,3.2,1.22,tile('ONE WAY','No entry',null,'wrong-way'),0xffffff,1.35)
+      continue
+    }
+    // Drivers heading south turn right for the westbound ramp. The
+    // northbound side sees the eastbound sign along the opposite curb.
+    const p=b.frame(end.x,at.z,-side,0)
+    for(const d of [-55,-gotham.river.mouth-1.2]){
+      const heading=d< -10?'RIGHT IN 50 m':'CROSSTOWN'
+      p.box(.74,1.94,d,.16,4.1,.16,steel,b.metal)
+      p.wall(b.directions,.74,3.64,d-.11,4.5,1.73,
+        tile(heading,side>0?'West Side':'East End',null,false,1),0xffffff,1.39)
+      b.spill(p.at(.74,0,d),11,ice,.55)
+    }
+  }
   for(const deck of bridges){
     gantry(deck,deck.length-248,1,['BRIDGE CLOSED','Turn around',null,true])
     const q=deck.line.at(-1),p=b.frame(q.x,q.z,q.nx,q.nz)

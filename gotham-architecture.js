@@ -282,7 +282,9 @@ export function architecture(b,buildings,max){
     const enclosing=lot<0
     const xs=ring.map(p=>p[0]),zs=ring.map(p=>p[1])
     const l=Math.min(...xs),r=Math.max(...xs),a=Math.min(...zs),d=Math.max(...zs)
-    // Clear only the background parcels crossed by the new approaches.
+    // Keep the survey's lot indices intact. The viaduct replaces the
+    // parcels between 56th and 57th, and River Drive ends at open water.
+    if(enclosing?r>gotham.bounds.maxX||l< -550&&a< -298&&d> -406:gotham.blocks[lot].j===2)continue
     if(enclosing&&gotham.bay.entrances.some(({mouth,dx})=>dx?
       a<mouth.z+22&&d>mouth.z-22&&(dx>0?r>mouth.x:l<mouth.x):
       d>mouth.z&&l<mouth.x+21&&r>mouth.x-21))continue

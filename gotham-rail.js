@@ -45,7 +45,8 @@ function localTrain(root,b){
 // of each trestle on unobstructed pavement, including at diagonal corners.
 export function elevatedLine(root,b,max){
   const z=gotham.nodes.find(n=>n.cross==='54th St').z
-  const l=gotham.bounds.minX-6,r=gotham.bounds.maxX+6,w=r-l
+  const {river}=gotham
+  const l=gotham.bounds.minX-6,r=river.north.r,w=r-l
   const p=b.frame((l+r)/2,z,1,0)
   const {at,box}=p
   const ironwork=(...args)=>box(...args,b.metal)
@@ -95,6 +96,7 @@ export function elevatedLine(root,b,max){
     for(const k of sides){
       const v=k*9.53
       b.solids.addBox(x,z-v,1.25,1.24,9.7)
+      if(x>river.west&&x<river.east)ironwork(u,-1.49,v,2.22,3.64,2.64,iron)
       ironwork(u,4.66,v,1.04,9,1.02,steel)
       ironwork(u,1.1,v,1.32,1.92,1.29,iron)
       ironwork(u,1.74,v,1.36,.14,1.32,brass)

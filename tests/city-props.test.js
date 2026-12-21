@@ -26,6 +26,8 @@ test('sidewalk clearance ends at the building face, including for the chase came
   // Pass through a corner even though both ends of the camera arm are clear.
   const clip=props.clipCamera(car(-11,15),{x:-17,z:19})
   assert.equal(clip.x,-12.62)
+  const bridge=props.clipCamera({...driver,x:-11,groundY:12.5},{x:-17,y:15,z:2})
+  assert.equal(bridge.x,-17)
 })
 
 test('the signal column and lens topple together, stay down in reflections and restore on reset',()=>{

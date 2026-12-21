@@ -89,11 +89,13 @@ function wharf(b,max){
   const p=b.frame(tunnelEnd,deck.east.z,0,-1)
   const {box,wall,at}=p
   box(0,11,109,37,2.7,209,stone,b.metal)
+  // Keep the tunnel wings clear of the new 51st Street crossing.
+  const bays=2,outer=33+bays*12,center=(outer+14.5)/2,width=outer-14.5
   for(const k of sides){
     const u=k*21.5
-    box(k*78,3.8,64,127,8,128,stone,b.metal)
-    box(k*78,7.93,64,127,.37,129,iron,b.metal)
-    box(k*78,8.13,64,127,.16,129,ivory,b.metal)
+    box(k*center,3.8,64,width,8,128,stone,b.metal)
+    box(k*center,7.93,64,width,.37,129,iron,b.metal)
+    box(k*center,8.13,64,width,.16,129,ivory,b.metal)
     box(u,10.95,9,12,22,22,0x3d4b65,b.metal)
     box(u,16.08,-2.11,9,9,.24,iron,b.metal)
     for(let j=-3;j<=3;j++){
@@ -104,7 +106,7 @@ function wharf(b,max){
       box(u,22+i*1.9,9,13-i*3,2,23-i*4,stone,b.metal)
       box(u,22.78+i*1.9,9,13.3-i*3,.17,23.3-i*4,ivory,b.lights)
     }
-    for(let j=0;j<9;j++){
+    for(let j=0;j<bays;j++){
       const x=k*(33+j*12)
       box(x,3.8,-.62,2,8.49,1.51,0x586277,b.metal)
       wall(b.city,x+6*k,4,-.03,9.6,5.57,panel(15,.5),0xafa894)
@@ -116,7 +118,7 @@ function wharf(b,max){
       b.halo(at(x,5.82,-1.93),6,0xffad67,.95)
     }
     // Recessed stone wings carry the approach out above the water.
-    for(let j=0;j<6;j++){
+    for(let j=0;j<bays;j++){
       const x=(33+j*12)*k
       b.spill(at(x,0,-43),19,ivory,.74)
     }
@@ -210,11 +212,11 @@ function waterfront(b,max){
   ground.strip(b.water,350,-80,9600,7300,-5.8,0x101d31)
   // Seat the source buildings on land. Keep the foundation just below
   // the asphalt so the expressway can rise cleanly out of the park.
-  ground.box(110,-3.04,28,1920,5.92,1710,0x172338,b.foundation)
+  const bank=gotham.river.west
+  ground.box((bank-850)/2,-3.04,28,bank+850,5.92,1710,0x172338,b.foundation)
   const banks=[
-    [0,-1015,1,0,1390],[2630,-1600,0,1,2380],
-    [2000,-1700,-1,0,2210],[-291,-1350,0,1,641],
-    [1120,-260,1,0,580]
+    [0,-1015,1,0,725],[2630,-1600,0,1,2380],
+    [2000,-1700,-1,0,2210],[-291,-1350,0,1,641]
   ]
   for(const [x,z,dx,dz,length] of banks){
     const p=b.frame(x,z,dx,dz)

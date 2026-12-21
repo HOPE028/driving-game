@@ -138,11 +138,13 @@ export class CityProps{
     })
     return best
   }
-  clipCamera({x,z},eye,pad=.38){
+  clipCamera({x,z,groundY,suspension},eye,pad=.38){
     const dx=eye.x-x,dz=eye.z-z
+    // A shop beneath a viaduct cannot obstruct a chase camera above it.
+    const low=Math.min(suspension?.frame?.baseY??groundY??0,eye.y??0)-pad
     let t=1
     this.query(Math.min(x,eye.x)-pad,Math.min(z,eye.z)-pad,Math.max(x,eye.x)+pad,Math.max(z,eye.z)+pad,box=>{
-      if(box.kind!=='building')return
+      if(box.kind!=='building'||box.height<low)return
       // Test the camera segment in the wall's local axes. Using the
       // broad-phase bounds here shortens the boom along angled shops.
       let u=dx,v=dz

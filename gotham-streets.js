@@ -6,6 +6,7 @@ import {randomSequence} from './scenery.js'
 
 const steel=0x687383,iron=0x303c50,white=0xdfdcca,amber=0xffb535
 const sides=[-1,1]
+const access=gotham.bay.ramps.map(r=>r.access).filter(Boolean)
 
 function crossing(b,node,dx,dz,w,end){
   // Each mast addresses the *inbound* driver. On a right-hand street
@@ -19,7 +20,9 @@ function crossing(b,node,dx,dz,w,end){
     strip(b.paint,4,-13,7.52,.39,.007,white)
     const has=(x,z)=>end.some(a=>a[0]===x&&a[1]===z)
     arrow(p,b,2,has(-dx,-dz),has(-dz,dx)?-1:0)
-    arrow(p,b,6,has(-dx,-dz),has(dz,-dx)?1:0)
+    const ramp=!dx&&access.some(({at,end})=>at.x===node.x&&
+      (end.x-at.x)*dz>0&&Math.abs(at.z-node.z-22*dz)<5)
+    if(!ramp)arrow(p,b,6,has(-dx,-dz),has(dz,-dx)?1:0)
   }
   if(!node.signalised)return
   const u=w+2.1,d=z+2.1
@@ -28,7 +31,7 @@ function crossing(b,node,dx,dz,w,end){
   const id=node.id*2+(dx?0:1)
   p.fixture('signal',u,d,.31,.31,6.69,[b.props,b.city,b.hardware,b.signals],joint=>{
     signalMast(b,p,u,d,id,joint)
-    const sign=dx?node.i:node.j+8
+    const sign=dx?(node.avenueSign??node.i):(node.streetSign??node.j+8)
     box(4,5.86,d,3.14,.79,.12,steel)
     wall(b.city,4,5.86,d-.074,3.09,.74,streetSign(sign),0xffffff,1.22)
     if(!dx&&node.i===2&&[0,2,5,7,11].includes(node.j)){
@@ -80,7 +83,19 @@ function markings(b){
         }
       }
       line(k*.17,.123,amber)
-      line(k*(half-.44),.13,white)
+      // Stop the edge stripe where the curb actually opens into a ramp.
+      let last=start
+      const edge=k*(half-.44)
+      if(!dx)for(const at of gotham.river.gates){
+        const d=at.z-a.z
+        if(at.x!==a.x||d<=start||d>=len-start)continue
+        if(!access.some(r=>r.at===at&&(at.x-r.end.x)*k>0))continue
+        const gap=gotham.river.mouth+.5
+        paint(edge,(last+d-gap)/2,d-gap-last,.13,white)
+        last=d+gap
+      }
+      if(last===start)line(edge,.13,white)
+      else paint(edge,(last+len-start)/2,len-start-last,.13,white)
       strip(b.rubber,k*4,len/2,7.7,span,.003,0xeaeaff,[0,0,1,span/54])
       for(let d=16;d<len-16;d+=8)if(!skip(d))paint(k*4,d,3.3,.14,white)
       if(!skip(30)&&!diagonal){
@@ -115,7 +130,8 @@ function subway(b,p,u){
 }
 
 function pavement(b,random,max){
-  for(const {curb,edges} of gotham.blocks){
+  for(const {curb,edges,j} of gotham.blocks){
+    if(j===2)continue
     const first=[curb[0][0],.15,curb[0][1]]
     for(const {x,z,dx,dz,len} of edges){
       const p=b.frame(x,z,-dx,-dz)
@@ -159,6 +175,7 @@ function edgeBlocks(b,random){
     for(let i=0;i<count;i++){
       const u=(i+.5)*w-length/2
       const [lx,,lz]=p.at(u,0,-6)
+      if(lx< -550&&Math.abs(lz-gotham.river.centre)<51)continue
       streetlamp(b,b.frame(lx,lz,rx,rz),0,park)
       if(park){
         p.box(u,.77,0,w,1.38,.66,0x49546a)

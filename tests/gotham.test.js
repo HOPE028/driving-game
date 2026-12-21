@@ -124,9 +124,10 @@ test('both ends of the divided highway meet the grid and the entire deck support
     lastHeight=p.y
     for(const offset of offsets){
       const x=p.x+offset*p.nx,z=p.z+offset*p.nz
-      assert.equal(g.locate(x,z).surface,'asphalt')
-      assert.ok(Math.abs(g.heightNear(x,z)-p.y)<.02)
-      assert.equal(g.wallContact({x,z,yaw,spec:large}),null)
+      const level=highway.levelAt(i)
+      assert.equal(g.locate(x,z,level).surface,'asphalt')
+      assert.ok(Math.abs(g.heightNear(x,z,level)-p.y)<.02)
+      assert.equal(g.wallContact({x,z,yaw,spec:large,groundY:p.y}),null)
     }
   }
   assert.equal(lastHeight,0)
@@ -159,7 +160,7 @@ test('traffic drives on the right, follows grade, respects lights and transition
     if(i%60)continue
     for(const car of sim.cars){
       assert.ok(Number.isFinite(car.yaw)&&car.lane.offset<0)
-      assert.ok(Math.abs(g.heightNear(car.x,car.z)-car.groundY)<.05)
+      assert.ok(Math.abs(g.heightNear(car.x,car.z,g.trafficLevel(car))-car.groundY)<.05)
       assert.equal(g.wallContact(car),null)
     }
     for(const car of deck)if(!car.lane.deck)seen.add(from.get(car))

@@ -19,9 +19,21 @@ const hikari=[
   drive('Bay loop','oldtown','bay',bridge,'coast',tower,'central'),
   drive('Western express','nishi','hoshino','market','pier')
 ]
+// Aim at a point on the ramp itself so navigation cannot send a driver
+// through the intersection underneath the westbound carriageway.
+const waterfront=districtFor('river')
+const {bay,river}=waterfront.layout
+const eastRamp=bay.ramps.find(r=>r.access?.name==='River Drive'&&!r.access.exit&&r.access.side<0)
+const crossing=river.bridges.find(r=>r.a.cross==='51st St')
 const gotham=[
   drive('Bridge and Broadway','narrows','east-tunnel','civic','broadway','gotham'),
-  drive('Dockside lights','aparo','dixon','civic','gotham')
+  drive('Dockside lights','aparo','dixon','civic','gotham'),
+  drive('River and Crosstown',
+    {name:'River Drive north',spawn:{x:waterfront.spawn.x,z:279}},
+    {name:'Crosstown East',spawn:eastRamp.sample(86)},
+    'eastend','cross',
+    {name:'51st Street Bridge',spawn:{x:(river.west+river.east)/2,z:crossing.a.z}},
+    'gotham')
 ]
 export const scenicDrives=(layout=city)=>layout===city?hikari:gotham
 
