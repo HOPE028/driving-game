@@ -21,10 +21,10 @@ const hooks=registerHooks({resolve(id,ctx,next){
   return {url:new URL('../vendor/three.module.min.js',import.meta.url).href,shortCircuit:true}
 }})
 const {streets}=await import('../city-scenery.js')
-const {buildingGroups,buildingRanges,buildingFinishes,groupDistance,keepOnGPU}=await import('../gotham-detail.js')
+const {buildingGroups,buildingRanges,buildingFinishes,groupDistance,keepOnGPU,staticSheet}=await import('../gotham-detail.js')
 const {trimBatch}=await import('../gotham-trim.js')
 const {scenerySections}=await import('../scenery-culling.js')
-const {Group,DynamicDrawUsage}=await import('three')
+const {Group,DynamicDrawUsage,CanvasTexture,DataTexture,Texture}=await import('three')
 hooks.deregister()
 
 function batch(ultra=true){
@@ -465,4 +465,37 @@ test('quays retain their street doors, gate order and room depth through all det
       }
     }
   }
+})
+
+test('Gotham releases private sheet pixels once, after upload, for every LOD using that texture',()=>{
+  const canvas={width:2048,height:1024}
+  const map=new CanvasTexture(canvas),buffer=new DataTexture(new Uint8Array(256),8,8)
+  for(const texture of [map,buffer]){
+    const {width,height}=texture.image,version=texture.version,source=texture.source.version
+    const original=texture.image
+    staticSheet(texture)
+    staticSheet(texture)
+    assert.equal(texture.image,original)
+    assert.equal(texture.image.width,width)
+    assert.equal(texture.image.height,height)
+    texture.onUpdate(texture)
+    assert.equal(texture.onUpdate,null)
+    assert.deepEqual(texture.image,{width,height})
+    assert.equal(texture.version,version)
+    assert.equal(texture.source.version,source)
+  }
+  assert.equal(canvas.width*canvas.height,1)
+})
+
+test('shared photos, render targets and other upload hooks retain their backing',()=>{
+  const photo=new Texture({width:300,height:125})
+  const target=new DataTexture(new Uint8Array(4),1,1)
+  target.isRenderTargetTexture=true
+  const custom=new CanvasTexture({width:40,height:40})
+  const handler=()=>{}
+  custom.onUpdate=handler
+  for(const texture of [null,photo,target,custom])staticSheet(texture)
+  assert.equal(photo.onUpdate,null)
+  assert.equal(target.onUpdate,null)
+  assert.equal(custom.onUpdate,handler)
 })

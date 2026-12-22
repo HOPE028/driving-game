@@ -9,6 +9,7 @@ import {landmark,distantLandmark,entrance} from './gotham-landmarks.js'
 import {distanceToWater,landmarks} from './gotham-geography.js'
 import {buildingRanges,buildingGroups,groupDistance,buildingFinishes,fadeBuilding,keepOnGPU} from './gotham-detail.js'
 import {trimBatch} from './gotham-trim.js'
+import {parkedFleet} from './gotham-fleet.js'
 import {Batch} from './scenery.js'
 import {exteriors} from './gotham-addresses.js'
 import {scenerySections} from './scenery-culling.js'
@@ -112,8 +113,9 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
   const batches=Object.entries(b).filter(([,v])=>v instanceof Batch)
   const ranges=buildingRanges(max),radius=ranges.shell,detail=max?257:172
   const additions=[],finishes=buildingFinishes()
-  const fineBatches=b.ultra?{...b,relief:trimBatch(b.relief,true)}:b
-  const cars=b.coachwork?{...b,props:trimBatch(b.coachwork,true)}:b
+  const fleet=b.coachwork?parkedFleet(root,b,ranges,finishes):null
+  const cars=fleet?{...b,sharedCars:true}:b
+  const fineBatches=b.ultra?{...cars,relief:trimBatch(b.relief,true)}:b
   for(const node of nodes)for(const a of node.approaches??[]){
     if(a.lead&&!a.yield)continue
     const k=owner(a.point)
@@ -304,7 +306,6 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
       for(const lot of row.lots)frontage(b,lot,max)
       for(const site of row.sites)entrance(b,site,max)
       for(const site of row.courts)parkedRow(cars,site)
-      if(b.coachwork)finishTrim(row,cars.props,'coachwork')
     }else{
       const fine=layer===ranges.fine
       for(const lot of row.lots)doorstep(fine?fineBatches:b,lot,fine?'fine':'street')
@@ -459,12 +460,17 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
         if(mesh.visible&&sections)clip?.(sections,view.hidden)
       }
     }
+    fleet?.begin()
     for(const tile of tiles.values()){
       visible(tile.meshes)
       visible(tile.trim)
       if(tile.exteriors)visible(tile.exteriors,ranges.form)
-      if(tile.groups)for(const row of tile.groups)if(row.ready)visible(row.meshes,row.layer)
+      if(tile.groups)for(const row of tile.groups)if(row.ready){
+        visible(row.meshes,row.layer)
+        fleet?.collect(row,eye,frustum,view)
+      }
     }
+    fleet?.end()
     for(const tile of far.values())visible(tile.meshes)
     trees?.(frustum,camera,treeView)
     // The nearest bank was sampled at the last scheduling position.

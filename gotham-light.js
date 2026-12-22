@@ -230,8 +230,25 @@ export function illumination(meshes,map,scans,ultra=false){
       // These small parked cars never draw into that same cube.
       if(car)shader.uniforms.parkReflections=meshes.panes.material.userData.streetGlass
       if(elevated)shader.uniforms.elevatedPlan={value:map.userData.elevated}
-      shader.vertexShader=pos+shader.vertexShader.replace('#include <begin_vertex>',
-        '#include <begin_vertex>\nstreet=position;localSurface=cameraPosition-position;'+(tracks?trafficCoordinates:''))
+      if(car){
+        shader.vertexShader='#ifdef USE_INSTANCING_COLOR\nattribute float bodyPaint;\n#endif\n'+shader.vertexShader
+          .replace('#include <color_vertex>',`
+            #include <color_vertex>
+            #ifdef USE_INSTANCING_COLOR
+              if(bodyPaint<.5)vColor.rgb=color.rgb;
+            #endif
+          `)
+      }
+      shader.vertexShader=pos+shader.vertexShader.replace('#include <begin_vertex>',`
+        #include <begin_vertex>
+        #ifdef USE_INSTANCING
+          street=(instanceMatrix*vec4(position,1.)).xyz;
+        #else
+          street=position;
+        #endif
+        localSurface=cameraPosition-street;
+        ${tracks?trafficCoordinates:''}
+      `)
       const fault=floor&&map.userData.fault
       shader.fragmentShader=pos+lampShader(shader,fault)+`
         uniform sampler2D lightPlan;

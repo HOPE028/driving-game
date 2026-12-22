@@ -250,6 +250,15 @@ test('County bridge cables and sign supports clear every ramp without losing a d
   assert.equal(countySignPlan(county).filter(s=>s.faces[0].type==='drop').length,drops)
   const expected=panels+beaches+county.pavement.barricades.length+crossings.length*2+drops
   assert.equal(b.boards.pos.length/12,expected)
+  const atlas=new Map(),faces=countySignPlan(county).flatMap(s=>s.faces)
+  for(const [i,face] of faces.entries()){
+    const label=JSON.stringify(face),cell=b.boards.coords.slice(4*i,4*i+4)
+    if(atlas.has(label))assert.deepEqual(cell,atlas.get(label))
+    else atlas.set(label,cell)
+  }
+  assert.equal(new Set([...atlas.values()].map(v=>v.join())).size,atlas.size)
+  assert.ok(atlas.size<faces.length*.85)
+  assert.ok(b.boards.mat.map.image.height<=2800)
   checkRampLanes(ramps,4.15,[b.metal,b.lights,b.ashlar,b.boards])
 })
 

@@ -28,7 +28,6 @@ function axle(b,f,side,w,z,r,tint,near){
     return f.at(side*(w+x),y,z+c*d)
   }
   if(!near){
-    if(b.contact)for(const direction of sides)shadeEdge(b,f,side*(w-.107),z,.73,direction*.49,.046,.98)
     for(let i=0;i<10;i+=2){
       const a=wheel(i,r+.037,0),c=wheel(i+2,r+.037,0)
       const top=p=>[p[0],r*2+.097,p[2]]
@@ -58,18 +57,31 @@ function axle(b,f,side,w,z,r,tint,near){
   }
 }
 
+export const parkedStyles=styles.length
+export const parkedType=seed=>(seed>>>17)%parkedStyles
+export const parkedColor=seed=>colors[(seed>>>9)%colors.length]
+
 export function parkedSize(seed){
-  const [length,width,height]=styles[(seed>>>17)%styles.length]
+  const [length,width,height]=styles[parkedType(seed)]
   return [width*2,length*2,height]
 }
 
-export function parked(b,f,seed,near){
-  const type=(seed>>>17)%styles.length
+export function parked(b,f,seed,near,template=false){
+  const type=parkedType(seed)
   const [l,w,h,nose,topFront,topBack,tail]=styles[type]
-  const van=type===1,suv=type===2,wagon=type===5,tint=colors[(seed>>>9)%colors.length]
+  const van=type===1,suv=type===2,wagon=type===5,tint=template?0xffffff:parkedColor(seed)
   const r=suv?.372:van?.366:type===4?.304:type===3?.326:.331,belt=2*r+.097
   const hood=belt+(van?.245:suv?.152:type===3?.068:.108)
   const front=-l+(van?.741:.846),rear=l-(wagon?.99:.79)
+  // The road owns the shadow, even when many cars share one body.
+  if(!near&&!template&&b.contact)for(const s of sides){
+    shadeEdge(b,f,0,0,2*w+.94,s*(l+.65),.057,.95)
+    shadeEdge(b,f,0,s*(l-.61),2*w+.59,s*1.24,.058,.74)
+    for(const z of [front,rear])for(const direction of sides){
+      shadeEdge(b,f,s*(w-.107),z,.73,direction*.49,.046,.98)
+    }
+  }
+  if(!near&&b.sharedCars)return
   const width=w-.074,head=w-(van?.157:suv?.236:.258)
   const mat=near?b.relief:b.props
   // Build the glasshouse separately so that its pillars, boot and
@@ -120,15 +132,13 @@ export function parked(b,f,seed,near){
       mat.quad(f.at(k,.218,-l+.112),f.at(k,.218,l-.112),f.at(k,hood,l-.242),f.at(k,hood,-l+.242),trim)
       f.wall(mat,s*w*.576,hood-.212,-l+.019,w*.485,.164,undefined,0x4b5966)
       f.wall(mat,s*w*.544,hood-.218,l-.024,w*.523,.185,undefined,0x991d20)
-      shadeEdge(b,f,0,0,2*w+.94,s*(l+.65),.057,.95)
-      shadeEdge(b,f,0,s*(l-.61),2*w+.59,s*1.24,.058,.74)
     }
-    if(!b.contact)f.strip(mat,0,0,w*1.72,l*1.82,.039,0x10131a)
+    if(!template&&!b.contact)f.strip(mat,0,0,w*1.72,l*1.82,.039,0x10131a)
     f.wall(mat,0,hood-.273,-l+.017,w*.819,.268,undefined,rubber)
     f.strip(mat,0,0,w*1.69,l*1.85,.213,rubber)
   }
-  for(const side of sides)for(const z of [front,rear])axle(b,f,side,w,z,r,tint,near)
-  if(!near)return
+  if(!b.sharedCars)for(const side of sides)for(const z of [front,rear])axle(b,f,side,w,z,r,tint,near)
+  if(!near||template)return
   fittings(b,f,{seed,type,tint,w,l,h,hood,head,width,topFront,topBack,nose,tail,base,roof,van,suv,wagon})
 }
 

@@ -177,7 +177,16 @@ export function countySigns(b,layout,max){
   const signs=countySignPlan(layout)
   const cols=16,w=max?256:160,h=w*7/16
   const labels=Math.ceil(landmarks.length/(cols*1.5))
-  const rows=Math.ceil(signs.reduce((n,s)=>n+s.faces.length,0)/cols)+labels+1
+  // A bridge read in the other direction, and several ramps feeding
+  // the same road, can use the same pixels. Include every field so
+  // different distances, arrow counts or exit tabs never get merged.
+  const panels=new Map()
+  for(const {faces} of signs)for(const face of faces){
+    const key=JSON.stringify(face)
+    if(!panels.has(key))panels.set(key,panels.size)
+    face.panel=panels.get(key)
+  }
+  const rows=Math.ceil(panels.size/cols)+labels+1
   const canvas=document.createElement('canvas')
   canvas.width=w*cols;canvas.height=h*rows
   const c=canvas.getContext('2d')
@@ -198,15 +207,17 @@ export function countySigns(b,layout,max){
     frame.box(foot,p.y+3.53,0,.36,7.07,.37,steel,b.metal)
     frame.box((foot+tip)*.5,p.y+6.88,0,Math.abs(foot-tip),.39,.42,steel,b.metal)
     for(const [i,face] of faces.entries()){
-      const x=count%cols,y=Math.floor(count/cols)
-      count++
-      c.save()
-      c.translate(x*w,y*h)
-      c.scale(w/256,h/112)
-      paintFace(c,face)
-      if(face.type==='exit')tabs.set(face.number,
-        [(x+11/256)/cols,1-(y+35/112)/rows,(x+157/256)/cols,1-(y+11/112)/rows])
-      c.restore()
+      const x=face.panel%cols,y=Math.floor(face.panel/cols)
+      if(face.panel===count){
+        count++
+        c.save()
+        c.translate(x*w,y*h)
+        c.scale(w/256,h/112)
+        paintFace(c,face)
+        if(face.type==='exit')tabs.set(face.number,
+          [(x+11/256)/cols,1-(y+35/112)/rows,(x+157/256)/cols,1-(y+11/112)/rows])
+        c.restore()
+      }
       const u=mid+(pair?(i-.5)*6.42:0)
       frame.box(u,p.y+6.86,-.28,size+.09,2.78,.24,dark,b.metal)
       frame.wall(b.boards,u,p.y+6.86,-.41,size,2.69,

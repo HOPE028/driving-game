@@ -7,14 +7,16 @@ import {parcels,overlaps} from '../gotham-lots.js'
 import {insideCourt,onWalk,courts,courtSurfaces} from '../gotham-courts.js'
 import {gardenTrees} from '../gotham-greens.js'
 import {courtyard,parkedRow} from '../gotham-courtyard-art.js'
-import {parkedSize} from '../gotham-parked.js'
+import {parked,parkedColor,parkedSize,parkedStyles} from '../gotham-parked.js'
 
 const hooks=registerHooks({resolve(id,ctx,next){
   if(id!=='three')return next(id,ctx)
   return {url:new URL('../vendor/three.module.min.js',import.meta.url).href,shortCircuit:true}
 }})
 const {streets}=await import('../city-scenery.js')
-const {buildingGroups,buildingRanges}=await import('../gotham-detail.js')
+const {buildingGroups,buildingRanges,buildingFinishes}=await import('../gotham-detail.js')
+const {parkedFleet}=await import('../gotham-fleet.js')
+const {Color,Group,Matrix4,Vector3}=await import('three')
 hooks.deregister()
 
 function sites(x,z,size=240){
@@ -133,4 +135,72 @@ test('parking geometry streams separately from its contacts and leaves the drive
   }
   assert.ok(rows>=12)
   assert.equal(styles.size,6)
+})
+
+const all={intersectsBox:()=>true,hidden:()=>false}
+
+test('shared parking preserves all six shapes, body paints, glass, plates and contact patches',()=>{
+  const root=new Group(),b=scene(),ranges=buildingRanges(true),finishes=buildingFinishes()
+  b.coachwork=new Batch('parked')
+  const fleet=parkedFleet(root,b,ranges,finishes)
+  const eye={x:-7378,z:5231}
+  const site={rx:.6,rz:.8,fleet:[]}
+  for(let i=0;i<parkedStyles;i++){
+    const car={...eye,dir:i%2?-1:1,k:(i<<17)+(i<<9)}
+    const {x,z,dir,k}=car
+    site.fleet=[car]
+    fleet.begin()
+    for(const layer of [ranges.form,ranges.fine])fleet.collect({layer,courts:[site]},eye,all,all)
+    fleet.end()
+    const visible=root.children.filter(m=>m.visible)
+    assert.equal(visible.length,2)
+    const mesh=visible.find(m=>m.material.userData.buildingBand===ranges.form)
+    assert.ok(mesh.isInstancedMesh)
+    const {position,color,bodyPaint}=mesh.geometry.attributes
+    const world=new Matrix4(),rgb=new Color(),p=new Vector3()
+    mesh.getMatrixAt(0,world)
+    mesh.getColorAt(0,rgb)
+    assert.equal(rgb.getHex(),parkedColor(k))
+    const check=scene(),frame=check.frame(x,z,site.rx*dir,site.rz*dir)
+    parked(check,frame,k,false)
+    const original=check.props.pos,tints=check.props.col
+    assert.equal(position.count,original.length/3)
+    assert.ok(bodyPaint.array.includes(0)&&bodyPaint.array.includes(1))
+    for(let j=0;j<position.count;j++){
+      p.fromBufferAttribute(position,j).applyMatrix4(world)
+      assert.ok(Math.hypot(p.x-original[j*3],p.y-original[j*3+1],p.z-original[j*3+2])<.00001)
+      for(let c=0;c<3;c++){
+        const paint=bodyPaint.getX(j)?rgb[['r','g','b'][c]]:1
+        assert.ok(Math.abs(paint*color.array[j*3+c]-tints[j*3+c])<.000001)
+      }
+    }
+    const shared=scene()
+    shared.sharedCars=true
+    parkedRow(shared,site)
+    assert.deepEqual(shared.contact.pos,check.contact.pos)
+    assert.equal(shared.props.pos.length,0)
+    parkedRow(shared,site,true)
+    assert.ok(shared.panes.pos.length&&shared.posters.pos.length)
+  }
+  finishes.dispose()
+})
+
+test('a parking row can span multiple instance buffers and leave the mirror completely on the next pass',()=>{
+  const root=new Group(),b=scene(),ranges=buildingRanges(true),finishes=buildingFinishes()
+  b.coachwork=new Batch('fleet')
+  const fleet=parkedFleet(root,b,ranges,finishes)
+  const site={rx:1,rz:0,fleet:Array.from({length:267},(_,i)=>({x:i,z:0,k:12345,dir:1}))}
+  const draw=(d,view)=>{
+    fleet.begin()
+    fleet.collect({layer:ranges.form,courts:[site]},{x:d,z:0},all,view)
+    fleet.end()
+    return root.children.filter(m=>m.visible)
+  }
+  const shown=draw(0,all)
+  assert.equal(shown.reduce((n,m)=>n+m.count,0),267)
+  assert.equal(new Set(shown.map(m=>m.geometry)).size,1)
+  assert.equal(draw(0,{hidden:()=>true}).length,0)
+  assert.equal(draw(1200,all).length,0)
+  assert.deepEqual(draw(0,all),shown)
+  finishes.dispose()
 })

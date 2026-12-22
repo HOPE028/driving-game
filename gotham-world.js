@@ -33,6 +33,7 @@ import {windowGlass} from './gotham-skyline.js'
 import {posterSheet} from './gotham-posters.js'
 import {marquees} from './gotham-retail.js'
 import {countyStream} from './gotham-stream.js'
+import {staticSheet} from './gotham-detail.js'
 import {beamTile} from './gotham-optics.js'
 import {freightBatch,loadFreight} from './gotham-freight.js'
 import {firstAddresses,streamExterior} from './gotham-addresses.js'
@@ -267,6 +268,11 @@ function countyWorld(root,max,scene,city,spawn,scans,photos,ultra,buildings,frei
     solids:new CityProps(city.heightNear)
   }
   if(max)b.ashlar=new Batch('Gotham · carved masonry',b.posters.mat.map)
+  // The walk and ashlar batches reuse the city and poster textures.
+  // Exclude live signs, signal phases, light plans and reusable photos.
+  for(const batch of [b.city,b.posters,b.signs,b.fascia,b.road,b.paint,b.lawn,b.sand,b.metal]){
+    staticSheet(batch.mat.map)
+  }
   b.frame=streets(b)
   if(fault)b.lights.mat.onBeforeCompile=shader=>{
     shader.vertexShader=lampShader(shader,fault)+shader.vertexShader.replace('#include <color_vertex>',`
@@ -285,6 +291,7 @@ function countyWorld(root,max,scene,city,spawn,scans,photos,ultra,buildings,frei
   const marina=ultra?yachtBasin(b):null
   const spans=bridgeTowers(b,city)
   countySigns(b,city,max)
+  staticSheet(b.boards.mat.map)
   const trees=plantGardens(root,b,city,max&&photos,lights.map)
   b.courtPlant=trees.plant
   b.liveShrubs=!!trees.selectTrees
