@@ -132,3 +132,26 @@ test('only nearby addresses warm at spawn and transfer their bitmap to exactly o
   leave()
   assert.equal(closed,1)
 })
+
+test('the bank scan wraps all five elevations, follows the cut corner and stays under its tile budget',()=>{
+  const site=exterior('parkBank')
+  const file=archive(site.kind)
+  const {pos,indices}=readExterior(Uint8Array.from(gunzipSync(file)).buffer,site)
+  assert.ok(file.byteLength<1.4*1024*1024&&indices.length<30000*3)
+  const {x,z,rx,rz,depth}=site
+  let front=0,rear=0,left=0,right=0,diagonal=0,strongroom=0
+  for(let i=0;i<pos.length;i+=3){
+    const X=pos[i]-x,Z=pos[i+2]-z
+    const u=X*rx+Z*rz,v=X*rz-Z*rx+depth/2
+    if(v<3.75)front++
+    if(v>17.22&&v<17.54)rear++
+    if(u<-14.4)left++
+    if(u>14.4)right++
+    if(v>19.87)strongroom++
+    if(u<-11.5&&v<6.65){
+      assert.ok(Math.abs(v+u+7.8)<.16)
+      diagonal++
+    }
+  }
+  for(const n of [front,rear,left,right,diagonal,strongroom])assert.ok(n>225)
+})

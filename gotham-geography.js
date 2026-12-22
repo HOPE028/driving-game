@@ -90,6 +90,7 @@ function plot(kind,name,u,v,width,depth,height,angle,approach=0,landing=0){
 }
 
 export const landmarks=[
+  plot('parkBank','West Park Bank',300.82057,507.43847,34,21,21,1.049779,8),
   plot('harborMill','Old Harbor Foundry',239.42952,759.30719,66,66,41,-1.817022,9),
   plot('tubeWorks','Tricorner Tube Works',261.67002,735.24259,64,44,32,.540420,9),
   plot('marlowe','The Marlowe',354.53343,621.29332,22,26,27,-0.426627,7),

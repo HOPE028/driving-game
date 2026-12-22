@@ -5,6 +5,7 @@ import {join} from 'node:path'
 import {mkdirSync,writeFileSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
 import {gzipSync} from 'node:zlib'
+import {bankWalls} from './bank-walls.mjs'
 import {foundry} from './foundry.mjs'
 import {readBuilding,rgba,webp} from './building-source.mjs'
 
@@ -13,6 +14,10 @@ const output=fileURLToPath(new URL('../models/county/',import.meta.url))
 // Each fit maps source metres to the landmark's local U, height and depth.
 // The compact binary uses signed 1/256 m steps and unsigned 16-bit UVs.
 const addresses={
+  parkBank:{
+    file:'park_bank',
+    bake:bankWalls
+  },
   harborMill:{
     file:'abandoned_factory',
     bake:foundry

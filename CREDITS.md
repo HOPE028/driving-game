@@ -72,6 +72,8 @@ Tricorner’s [freight terminal](model/pack-freight.mjs) and [factory district](
 
 [Vaccume Tube Factory](https://sketchfab.com/3d-models/vaccume-tube-factory-087912062d654bfdae1a4757ad94eeb7) by [novusod](https://sketchfab.com/novusod). The supplied model lists [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Adapted the industrial complex for Tricorner Tube Works, with new stair, tank and window details.
 
+[Park Bank](https://sketchfab.com/3d-models/park-bank-711c166176d6415ea29cb89eca587738) by [Katie Wolfe](https://sketchfab.com/katiewolfe). The supplied model lists [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). West Park Bank uses the levelled and compressed street, corner, side and rear elevations. The window grilles, entrances, clock, roof sign, fixtures and lighting are rebuilt in game.
+
 Road names draw on the [Daily Planet Guide to Gotham City](https://www.scribd.com/document/556239002/Daily-Planet-Guide-to-Gotham-City) and [DC’s notes on the film’s street signs](https://www.dc.com/blog/2022/03/04/rounding-up-the-easter-eggs-in-matt-reeves-the-batman). The interchanges and routes are original to Velocity.
 
 ## Batmobile

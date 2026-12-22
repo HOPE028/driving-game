@@ -2,7 +2,7 @@ import {BufferAttribute,BufferGeometry,DoubleSide,Mesh,MeshBasicMaterial,RepeatW
 
 // Only the near pass uses the original geometry. The permanent, low-cost
 // buildings hold the lights, collision shapes and reflection silhouettes.
-export const exteriors=['tubeWorks','harborMill','marlowe','atelier','borough','gasoline','printshop']
+export const exteriors=['parkBank','tubeWorks','harborMill','marlowe','atelier','borough','gasoline','printshop']
 
 export function readExterior(buffer,site){
   if(buffer.byteLength<24)throw Error('Incomplete address')
