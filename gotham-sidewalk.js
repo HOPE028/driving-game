@@ -1,9 +1,10 @@
 import {hash} from './gotham-design.js'
 import {landAt,beachAt,reserved} from './gotham-geography.js'
 import {vacant} from './gotham-network.js'
+import {axis} from './gotham-terminal.js'
 import {pylon} from './gotham-pylons.js'
 
-const sizes={bin:[.7,.74,1.11],sack:[.64,.54,.68],crate:[.86,.76,.72],hurdle:[1.85,.6,1.04]}
+const sizes={barrel:[.57,.57,.94],bin:[.7,.74,1.11],sack:[.64,.54,.68],crate:[.86,.76,.72],hurdle:[1.85,.6,1.04]}
 const gray=0x394450,black=0x171d28,orange=0xf36927,white=0xefe8d6
 
 // Each object in this tile shares one material. Only the few actually
@@ -20,7 +21,24 @@ export function looseItem(b,id,kind,x,z,rx,rz,base=.08){
   const box=(u,y,v,W,H,D,color)=>f.box(u,y+base,v,W,H,D,color,mat)
   const wall=(u,y,v,W,H,color)=>f.wall(mat,u,y+base,v,W,H,undefined,color)
   const obj=b.solids.fixture(kind,x,z,w,d,base+h,[mat],()=>{
-    if(kind==='bin'){
+    if(kind==='barrel'){
+      const n=b.ultra?16:10
+      const enamel=[0x953f33,0x355e74,0x766433][tint%3]
+      const section=[[0,.283],[.043,.283],[.058,.268],[.272,.268],[.283,.285],[.315,.285],
+        [.328,.268],[.6,.268],[.615,.285],[.65,.285],[.662,.268],[.896,.268],[.915,.285],[.94,.285],[.927,.263],[.927,0]]
+      const rim=(i,[y,r])=>f.at(Math.cos(2*Math.PI*i/n)*r,y+base,Math.sin(2*Math.PI*i/n)*r)
+      for(let i=0;i<n;i++){
+        const gain=.72+.29*Math.sin((i+.5)*2*Math.PI/n)
+        for(let j=0;j<section.length-1;j++){
+          const a=section[j],c=section[j+1]
+          mat.quad(rim(i,a),rim(i+1,a),rim(i+1,c),rim(i,c),j===6?0xddd1ab:j===2||j===10||j===14?enamel:gray,
+            undefined,j===14?1.05:gain)
+        }
+      }
+      box(.156,.935,0,.058,.018,.056,black)
+      wall(0,.465,-.271,.117,.13,orange)
+      wall(0,.455,-.274,.049,.054,black)
+    }else if(kind==='bin'){
       const body=[0x23574c,0x2c475c,0x565e63][tint%3]
       box(0,.51,0,.61,.91,.64,body)
       box(0,.99,0,.69,.1,.72,black)
@@ -78,6 +96,27 @@ export function dressStreet(b,tile,network,sites){
     if(!landAt(x,z)||beachAt(x,z)||!venue&&reserved(x,z,1))return
     if(!vacant(network,x,z,kind==='hurdle'?1.2:.61,0,1.35))return
     objects.push(looseItem(b,id,kind,x,z,rx,rz,base))
+  }
+  for(const site of tile.terminal??[]){
+    const {type,u,v,s,tag}=site
+    const prefix='terminal/'+type+'/'+u+'/'+v+'/'
+    const frame={...site,rx:axis.rx,rz:axis.rz}
+    const put=(i,x,z,kind)=>place(prefix+i,frame,x,z,kind,.027,true)
+    if(type==='gate'){
+      for(const k of [-1,1]){
+        put(k,6.1*k,s*3,'pylon')
+        put(k*2,6.1*k,s*6.8,'pylon')
+      }
+      put(3,10.4*s,3*s,'barrel')
+      put(4,11.32*s,3*s,'barrel')
+    }else if(type==='stacks'&&tag%3){
+      const edge=(tag%2?1:-1)*(site.count*6.205+1.06)
+      put(0,edge,0,tag%5?'barrel':'crate')
+      put(1,edge,1.12,tag%4?'crate':'barrel')
+      if(tag%2)put(2,edge,-1.05,'pylon')
+    }else if(type==='salvage'){
+      for(let i=0;i<6;i++)put(i,5+i*1.25,-6.7,i%2?'barrel':'crate')
+    }
   }
   for(const lot of tile.courts??[]){
     if(lot.use==='garden')continue

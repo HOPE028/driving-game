@@ -8,6 +8,7 @@ import {advancePole,releasePole} from './pole-physics.js'
 const fixtures={
   pylon:  {mass:1.85,bounce:.22,drag:.32,loose:true},
   bin:    {mass:9.5,bounce:.24,drag:.38,loose:true},
+  barrel: {mass:17,bounce:.28,drag:.26,loose:true},
   crate:  {mass:6.3,bounce:.18,drag:.53,loose:true},
   hurdle: {mass:13,bounce:.14,drag:.45,loose:true},
   sack:   {mass:3.8,bounce:.09,drag:.82,loose:true},

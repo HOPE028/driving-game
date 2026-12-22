@@ -18,13 +18,14 @@ import {state} from './gotham-state.js'
 import {mews} from './gotham-mews.js'
 import {corners} from './gotham-corners.js'
 import {yards} from './gotham-yards.js'
+import {tubeWorks,foundry} from './gotham-factories.js'
 import {bowery} from './gotham-bowery.js'
 export {observationWheel} from './gotham-mile.js'
 import {courtRadius} from './gotham-geography.js'
 
 const stone=0xb5aca1
 export const venues=Object.freeze({
-  marlowe,state,...mews,...corners,...airfield,...river,...yards,...east,...marina,...mile,...manors,...narrows,...heritage,
+  tubeWorks,harborMill:foundry,marlowe,state,...mews,...corners,...airfield,...river,...yards,...east,...marina,...mile,...manors,...narrows,...heritage,
   ...parkland,...transit,...towers,...financial,...municipal,...theatre,...bowery
 })
 

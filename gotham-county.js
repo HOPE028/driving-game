@@ -84,7 +84,7 @@ export const countyStarts=[
   place('adams','Port Adams','eastern',520,624,1,
     'Follow the elevated waterfront toward Blackgate and Sullivan. Exit 37 leads down to the causeway.'),
   place('yards','Tricorner Yards','Tricorner Yards',244,748,1,
-    'Drive between the piers, pick up Waterloo Bridge or follow the sand down to Gotham Harbor.'),
+    'Enter the freight terminal between the orange cranes, pass the rail siding or follow the beach to Gotham Harbor.'),
   place('goodwin','Goodwin Airport','merchant',125,133,1,
     'Pass the Somerset interchange and climb Merchants Bridge to Bristol. Watch for the terminal barriers.'),
   place('somerset','Somerset','west',91,641,1,

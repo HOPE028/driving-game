@@ -489,7 +489,7 @@ test('streamed shop detail uses the camera and intervening walls without trimmin
   const section=scenerySections(mesh)
   assert.ok(section)
   let end=-8
-  const release=cullScenery(scene,[],(frustum,eye,clip)=>{
+  const release=cullScenery(scene,[],(frustum,eye,{clip})=>{
     assert.equal(eye,camera)
     clip(section,box=>box.max.z<end)
   })

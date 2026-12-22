@@ -50,6 +50,28 @@ The [Gotham County wall materials](model/pack-facades.mjs) combine the following
 
 [Apartmen Building](https://sketchfab.com/3d-models/apartmen-building-9712304fd5174fec90c788b1a82a4071) by [drcrazzie](https://sketchfab.com/drcrazzie). The supplied model lists [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). For The Marlowe, the game keeps the brick walls, trim and roof. It replaces the stairs, lighting, shopfronts, signage and windows. The supplied advertisement is removed.
 
+Tricorner’s [freight terminal](model/pack-freight.mjs) and [factory district](model/pack-addresses.mjs) use the following sources. The two wrecks carry noncommercial terms. The code license does not relicense any third-party assets.
+
+[Old Rusty Car](https://sketchfab.com/3d-models/old-rusty-car-95baa20ebc5d4d2e869f0b549be838fe) by [Renafox](https://sketchfab.com/kryik1023). The supplied model lists [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). Removed the display ground and scaled the wreck for the salvage yard.
+
+[Old Rusty Car 2](https://sketchfab.com/3d-models/old-rusty-car-2-544aa41de67b48cf89f8fcc2bb06e8f4) by [Renafox](https://sketchfab.com/kryik1023). The supplied model lists [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). Rescaled the wreck and shared the salvage material sheet.
+
+[Shipping containers](https://sketchfab.com/3d-models/shipping-containers-cc3f7136710f4905905eae1d10ac50b7) by [Mateusz Woliński](https://sketchfab.com/jeandiz). The supplied model lists [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Baked the corrugated side panels and end doors onto new container geometry.
+
+[Simple Low Poly Ship Container](https://sketchfab.com/3d-models/simple-low-poly-ship-container-918d6131a49542148dcc45e1fcb5cd2a) by [trashbinkr](https://sketchfab.com/ChristopherKR). The supplied model lists [Sketchfab Standard](https://sketchfab.com/licenses). Used as a spacing reference only. The game supplies its own container geometry.
+
+[Container Pack](https://sketchfab.com/3d-models/container-pack-0d416a9bcfc14978aa50e80281dfe9a5) by [drcrazzie](https://sketchfab.com/drcrazzie). The supplied model lists [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Baked container door and wall finishes onto the shared freight sheet.
+
+[Train Pack Lowpoly](https://sketchfab.com/3d-models/train-pack-lowpoly-ae58f480bf1a49379f8117479135d1d5) by [00amza](https://sketchfab.com/00amza). The supplied model lists [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Separated the rolling stock into fourteen vehicles, rescaled them and packed the mesh and surface data.
+
+[Grabbable Barel Scary Baboon](https://sketchfab.com/3d-models/grabbable-barel-scary-baboon-066ab6b47d504436810fc63c90b642d0) by [ScaryBaboonRipper](https://sketchfab.com/sbarchiver). The supplied model lists [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). A size reference only. The steel drum, motion and impact sound are original to Velocity.
+
+[Container](https://sketchfab.com/3d-models/container-afdb107f3ed7466789d7a69ce0f0ec90) by [Francesco Coldesina](https://sketchfab.com/topfrank2013). The supplied model lists [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Adapted the door and side finishes for the freight sheet.
+
+[Abandoned factory](https://sketchfab.com/3d-models/abandoned-factory-c08537c06acd46bba24ad8251bcdf941) by [Pasha](https://sketchfab.com/Pasha.). The supplied model lists [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Fitted and compressed the surviving structure for Old Harbor Foundry, with new masonry, glass and lighting.
+
+[Vaccume Tube Factory](https://sketchfab.com/3d-models/vaccume-tube-factory-087912062d654bfdae1a4757ad94eeb7) by [novusod](https://sketchfab.com/novusod). The supplied model lists [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Adapted the industrial complex for Tricorner Tube Works, with new stair, tank and window details.
+
 Road names draw on the [Daily Planet Guide to Gotham City](https://www.scribd.com/document/556239002/Daily-Planet-Guide-to-Gotham-City) and [DC’s notes on the film’s street signs](https://www.dc.com/blog/2022/03/04/rounding-up-the-easter-eggs-in-matt-reeves-the-batman). The interchanges and routes are original to Velocity.
 
 ## Batmobile

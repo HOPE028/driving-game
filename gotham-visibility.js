@@ -112,7 +112,7 @@ export function gardenCells(items,range,reserve=0){
   return reserve?{capacity:capacity+reserve,at,add}:{capacity,at}
 }
 
-const reflectedKeys=new Set(['city','props','signs','metal','lights','signals','trees','hardware','bloom','wheel','spray','fascia','posters','ashlar','relief'])
+const reflectedKeys=new Set(['city','props','cargo','signs','metal','lights','signals','trees','hardware','bloom','wheel','spray','fascia','posters','ashlar','relief'])
 const paintKeys=new Set(['road','city','props','signs','metal','lights','walk','wheel','fascia','posters','ashlar','relief'])
 
 export function detachReflections(item){

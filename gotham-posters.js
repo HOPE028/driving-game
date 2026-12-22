@@ -1004,6 +1004,50 @@ const prints={
       label(text,267,y+1,38,'#f4f7ff',332)
       line([438,y,493,y,474,y-19,493,y,474,y+19],'#ffdf96',6)
     }
+  },
+  terminal({fill,label,line,c}){
+    fill('#111f2b')
+    c.fillStyle='#dc8234'
+    c.fillRect(0,0,512,126)
+    label('TRICORNER',256,51,83,'#1f2023',467,'900 Arial')
+    label('F R E I G H T    T E R M I N A L',256,105,21,'#282328',445)
+    label('PORT OF GOTHAM',256,165,45,'#f6e6bd')
+    line([28,196,484,196],'#698699',3)
+    label('↓   ENTRY    /    15 MPH   ↓',256,224,29,'#d0ecda')
+  },
+  gateNumbers({fill,label,c}){
+    fill('#df893a')
+    for(let i=0;i<6;i++){
+      const x=i%3*170,y=i<3?0:128
+      c.fillStyle='#102332'
+      c.fillRect(x+6,y+6,158,116)
+      label('0'+(i+1),x+85,y+68,101,'#f6f3e8',146)
+    }
+  },
+  terminalGlass({fill,c,random}){
+    fill('#1f2934')
+    for(let i=0;i<12;i++)for(let j=0;j<5;j++){
+      const x=i*42.67,y=j*51.2
+      const glaze=c.createLinearGradient(x,y,x+9,y+50)
+      const lit=random()>.42
+      glaze.addColorStop(0,lit?'#ffdb9b':'#48617a')
+      glaze.addColorStop(1,lit?'#996841':'#273241')
+      c.fillStyle=glaze
+      c.fillRect(x+2,y+2,38,46)
+      c.fillStyle='rgba(30,27,24,.36)'
+      for(let a=0;a<6;a++)c.fillRect(x+3+35*random(),y+48,1,-random()*23)
+    }
+  },
+  loading({fill,label,line,c}){
+    fill('#38495a')
+    for(let i=0;i<24;i++)line([0,i*11,512,i*11],i%2?'#1a2631':'#596375',3)
+    c.fillStyle='#1b2630'
+    c.fillRect(0,86,512,78)
+    for(let i=0;i<5;i++){
+      c.fillStyle=i%2?'#4c5c69':'#c68d52'
+      c.fillRect(11+i*102,98,81,53)
+    }
+    label('KEEP  CLEAR',256,212,30,'#e4cfaa')
   }
 }
 

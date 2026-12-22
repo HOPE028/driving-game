@@ -5,6 +5,7 @@ import {join} from 'node:path'
 import {mkdirSync,writeFileSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
 import {gzipSync} from 'node:zlib'
+import {foundry} from './foundry.mjs'
 import {readBuilding,rgba,webp} from './building-source.mjs'
 
 const output=fileURLToPath(new URL('../models/county/',import.meta.url))
@@ -12,6 +13,18 @@ const output=fileURLToPath(new URL('../models/county/',import.meta.url))
 // Each fit maps source metres to the landmark's local U, height and depth.
 // The compact binary uses signed 1/256 m steps and unsigned 16-bit UVs.
 const addresses={
+  harborMill:{
+    file:'abandoned_factory',
+    bake:foundry
+  },
+  tubeWorks:{
+    file:'vaccume_tube_factory',
+    // The painted edge bleeds nine thousandths of a tile beyond the top.
+    clampTop:true,
+    fit:(x,y,z)=>[x+15.92,y+1.71,22-(z+.805)],
+    wrap:true,
+    sheets:[[0,2048,2048]]
+  },
   marlowe:{
     file:'apartmen_building',
     fit:(x,y,z)=>[z*1.35,(y-.3)*1.35+.071,13+x*1.35],
@@ -71,7 +84,7 @@ function atlas(src,sheets){
 }
 
 function pack(spec,src){
-  const {areas,photo}=atlas(src,spec.sheets)
+  const {areas,photo,emit}=spec.bake?spec.bake(src):atlas(src,spec.sheets)
   const points=[],ids=new Map(),indices=[]
   function vertex(x,y,z,u,v){
     const q=[x,y,z].map(n=>Math.round(n*256))
@@ -90,7 +103,8 @@ function pack(spec,src){
   function triangle(a,b,c){
     if(a!==b&&b!==c&&c!==a)indices.push(a,b,c)
   }
-  for(const part of src.parts){
+  if(emit)emit(vertex,triangle)
+  else for(const part of src.parts){
     if(spec.keep&&!spec.keep(part))continue
     const [u,v,w,h]=areas.get(part.texture)
     const {P,U,I}=part.load()
@@ -101,7 +115,7 @@ function pack(spec,src){
         // GC02 uses the same vertex stride as GC01. Horizontal UVs
         // occupy sixteen repeats. The seven-tile bias is an integer
         // so that wrapping preserves the location of every joint.
-        const a=U[i*2],b=U[i*2+1]
+        const a=U[i*2],b=spec.clampTop?Math.max(0,U[i*2+1]):U[i*2+1]
         cache[i]=vertex(...p,u+w*(spec.wrap?(a+7)/16:a),v+h*b)
       }
       return cache[i]
@@ -111,10 +125,16 @@ function pack(spec,src){
       triangle(idx(I[i]),idx(I[i+1]),idx(I[i+2]))
     }
   }
-  if(ids.size>65535||!indices.length)throw Error('Address needs a smaller exterior')
-  const header=Buffer.from(new Uint32Array([spec.wrap?0x32304347:0x31304347,ids.size,indices.length]).buffer)
-  const body=Buffer.from(Uint16Array.from(points.concat(indices)).buffer)
-  const bytes=gzipSync(Buffer.concat([header,body,photo]),{level:9})
+  const wide=ids.size>65535
+  if(!indices.length||wide&&spec.wrap)throw Error('Invalid address layout')
+  const format=wide?0x33304347:spec.wrap?0x32304347:0x31304347
+  const header=Buffer.from(new Uint32Array([format,ids.size,indices.length]).buffer)
+  // A single atlas can exceed 64K vertices at a large industrial site.
+  // GC03 aligns its 32-bit indices, but preserves the compact vertex data.
+  if(wide&&points.length%2)points.push(0)
+  const body=Buffer.from(Uint16Array.from(points).buffer)
+  const faces=Buffer.from((wide?Uint32Array:Uint16Array).from(indices).buffer)
+  const bytes=gzipSync(Buffer.concat([header,body,faces,photo]),{level:9})
   return {vertices:ids.size,triangles:indices.length/3,bytes}
 }
 

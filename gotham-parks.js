@@ -53,6 +53,10 @@ export function nursery(root,b,photos,light,reserve){
       return flora.plant(bed,[x,y,z],k,h,ratio)
     },
     selectTrees:trees.selectTrees,finish:trees.finish,
+    prepare(renderer){
+      for(const t of Object.values(textures))renderer.initTexture(t)
+      if(trees.records.value)renderer.initTexture(trees.records.value)
+    },
     update(time,x,z,wet){trees.update(time,wet,{x,y:0,z})},
     dispose(){
       trees.dispose()

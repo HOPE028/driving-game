@@ -12,6 +12,8 @@ import {scenerySections} from './scenery-culling.js'
 import {createShadowGround} from './shadow-ground.js'
 import {dressStreet} from './gotham-sidewalk.js'
 import {doorstep} from './gotham-fronts.js'
+import {terminal} from './gotham-terminal.js'
+import {terminalArt} from './gotham-terminal-art.js'
 import {courts} from './gotham-courts.js'
 import {courtyard} from './gotham-courtyard-art.js'
 import {parcels} from './gotham-lots.js'
@@ -22,6 +24,13 @@ const size=240
 const cell=x=>Math.floor(x/size)
 const index=(x,z)=>x+65536*z
 const owner=p=>index(cell(p.x),cell(p.z))
+
+const terminalBlocks=new Map()
+for(const site of terminal){
+  const id=owner(site)
+  if(!terminalBlocks.has(id))terminalBlocks.set(id,[])
+  terminalBlocks.get(id).push(site)
+}
 
 // The station, stadium and long park walks can span more than one
 // tile. Only widen the usual road query in cells with a large site.
@@ -61,7 +70,7 @@ function contactGround(tiles){
 
 // Street furniture and the moving wheel can leave their original bounds.
 // Split only the fixed streetscape, never loose objects or animated meshes.
-const fixed=new Set(['relief','metal','props','hardware','city','lights','exterior'])
+const fixed=new Set(['relief','metal','props','hardware','city','lights','cargo','exterior'])
 // Bound each batch once as it arrives. Test a whole group before
 // touching individual materials and keep transparent halo margins.
 function submit(list,mesh,key){
@@ -169,6 +178,8 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
     b.poles=tile.poles
     const vicinity=[]
     tile.lots=parcels(layout.network,x,z,size,vicinity)
+    tile.terminal=terminalBlocks.get(id)
+    if(tile.terminal)for(const site of tile.terminal)terminalArt(b,site,false)
     tile.crowns=[]
     tile.courts=courts(layout.network,x,z,size,vicinity)
     layout.pavement.courtyards.load(tile.courts)
@@ -248,6 +259,7 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
           submit(row.meshes,mesh,'relief')
         }
       }
+      if(row.terminal)for(const site of row.terminal)terminalArt(b,site,true)
       if(max)for(const site of row.courts)courtyard(b,site,true)
     }
     pack(null,true,row.meshes,layer)
@@ -364,7 +376,7 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
     return shore
   }
   const eye=new Vector3(),view=streetView(),crownBox=new Box3()
-  const hiddenCrown=sphere=>view.hidden(sphere.getBoundingBox(crownBox))
+  const treeView={hiddenCrown:sphere=>view.hidden(sphere.getBoundingBox(crownBox))}
   // Each real camera has its own view. The wet-road and paint passes
   // keep independent mesh instances and never inherit this selection.
   function select(frustum,camera,water,trees,clip){
@@ -400,7 +412,7 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
       if(tile.groups)for(const row of tile.groups)if(row.ready)visible(row.meshes,row.layer)
     }
     for(const tile of far.values())visible(tile.meshes)
-    trees?.(frustum,camera,hiddenCrown)
+    trees?.(frustum,camera,treeView)
     // The nearest bank was sampled at the last scheduling position.
     // Shrink its dry circle for both travel since then and camera offset.
     water?.(frustum,eye,view,bankDistance-Math.hypot(eye.x-hereX,eye.z-hereZ))

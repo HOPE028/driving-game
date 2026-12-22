@@ -26,11 +26,12 @@ const level=process.argv.includes('recovery')?4:0
 const brief=display||parcel||process.argv.includes('brief')
 const dock=process.argv.includes('dock')
 // Sweep forwards while crossing multiple tile and detail boundaries.
+const profile=process.argv.includes('profile')
 const approach=process.argv.includes('approach')
-if(approach&&!name.startsWith('highway='))throw Error('Choose a highway for the approach sweep')
+if(approach&&!/^(highway|terminal)=/.test(name))throw Error('Choose a highway or the terminal for the approach sweep')
 const skyline=process.argv.includes('skyline')
-const custom=/^(street|ramp|node|court|highway)=/.test(name)
-assert.ok(custom||county.places.some(p=>p.name===name),'Expected a county destination or street=..., ramp=..., node=..., court=x/z or highway=key/metres/signedLane')
+const custom=/^(street|ramp|node|court|highway|terminal)=/.test(name)
+assert.ok(custom||county.places.some(p=>p.name===name),'Expected a county destination or street=..., ramp=..., node=..., court=x/z terminal=u/v/heading/look or highway=key/metres/signedLane')
 const {chromium}=createRequire(import.meta.url)('playwright')
 const mac=process.platform==='darwin',temp=mac?'/private/tmp':tmpdir()
 const lock=resolve(temp,'velocity-chrome.lock'),owner='county-street '+process.pid+' '+crypto.randomUUID()
@@ -84,13 +85,15 @@ try{
       return path.startsWith(root)?route.fulfill({path}):route.abort()
     })
     await page.goto(url)
-    const meta=await page.evaluate(async({name,wet,ultra,skyline,dial,corner,arrival,dock,parcel,display,level,approach})=>{
+    const meta=await page.evaluate(async({name,wet,ultra,skyline,dial,corner,arrival,dock,parcel,display,level,approach,profile})=>{
       const T=await import('three')
       const {county}=await import('/gotham-county.js')
       const {landmarks,piers}=await import('/gotham-geography.js')
       const {loadCounty}=await import('/gotham-world.js')
       const {closestStreet}=await import('/gotham-network.js')
-      const [mode,ref,arm,lane]=name.split(/[=/]/)
+      const [mode,ref,arm,lane,look]=name.split(/[=/]/)
+      const yard=mode==='terminal'?await import('/gotham-terminal.js'):null
+      const bearing=Number(lane??0)*Math.PI/180
       const site=mode==='court'?{x:Number(ref),z:Number(arm),height:7}:landmarks.find(l=>l.name===name)
       if(parcel){
         const {inspectParcel}=await import('/tests/county-parcel.mjs')
@@ -100,9 +103,10 @@ try{
       if(dock&&!pier)throw Error('Expected a waterfront destination')
       const junction=mode==='node'&&county.junctions.nodes[Number(ref)]?.approaches?.[Number(arm??0)]
       const highway=mode==='highway'?county.network.main.get(ref):null
-      const manual=highway??(mode==='street'?county.network.lines.find(r=>r.name===ref):
+      const manual=yard?county.network.streets.find(r=>r.name==='Tricorner Yards'):
+        highway??(mode==='street'?county.network.lines.find(r=>r.name===ref):
         mode==='ramp'?county.network.ramps.find(r=>String(r.number)===ref):junction?.road)
-      const at=highway?Number(arm):junction?.s??(mode==='ramp'?manual?.length*Number(arm??.55):manual?.length*.6)
+      const at=yard?450+Number(ref):highway?Number(arm):junction?.s??(mode==='ramp'?manual?.length*Number(arm??.55):manual?.length*.6)
       const origin=manual?manual.sample(at):mode==='court'?closestStreet(county.network.streets,site).p:county.places.find(p=>p.name===name).spawn
       const {road,p}=manual?{road:manual,p:origin}:closestStreet(county.network.streets,origin)
       if(!county.county||county.locate(origin.x,origin.z,road.level).water||p.error>road.width+1)throw Error('Wrong map or street')
@@ -186,6 +190,7 @@ try{
         origin.level=road.level
         car.groundY=origin.y
       }
+      if(yard)Object.assign(car,origin,yard.terminalPoint(Number(ref),Number(arm)))
       const build=await loadCounty(county,origin,true,ultra)
       const sky=new T.Group()
       sky.name='Sky'
@@ -207,7 +212,7 @@ try{
       })
       const heading=highway?Math.sign(Number(lane)||10.6):junction?.dir??road.oneWay??(manual||Math.cos(car.yaw)*p.nx-Math.sin(car.yaw)*p.nz>0?1:-1)
       window.sweep=async(seconds,begin,end,inspect)=>{
-        const stats=[],cost=[],submitted=[]
+        const stats=[],cost=[],submitted=[],slow=[],programs=[]
         const quality=scene.userData.quality
         const layers={}
         const start=await new Promise(requestAnimationFrame)
@@ -219,7 +224,12 @@ try{
           const shift=highway?(Number(lane)||10.6):road.laneOffsets?.[0]??(road.oneWay||road.service?0:heading*Math.min(2.5,road.width*.4))
           car.x=at.x+shift*at.nx;car.z=at.z+shift*at.nz
           car.yaw=Math.atan2(-heading*at.nz,heading*at.nx)
-          if(pier){
+          if(yard){
+            const d=begin+(end-begin)*t
+            Object.assign(car,yard.terminalPoint(Number(ref)+Math.cos(bearing)*d,Number(arm)+Math.sin(bearing)*d))
+            car.yaw+=bearing
+            if(county.locate(car.x,car.z,0).water)throw Error('Water inside terminal')
+          }else if(pier){
             const d=2+(66+begin+(end-begin)*t)/75*(pier.length-5)
             car.x=pier.x+pier.nx*d
             car.z=pier.z+pier.nz*d
@@ -247,7 +257,11 @@ try{
           chassis.position.set(car.x,at.y,car.z)
           city.lighting.aim(chassis)
           camera.position.set(car.x,at.y+(inspect?2.1:1.52),car.z)
-          if(pier){
+          if(yard){
+            const angle=car.yaw+(Number(look)||0)*Math.PI/180
+            if(skyline&&begin===-10)camera.position.y=44
+            camera.lookAt(car.x-Math.sin(angle)*34,inspect?5.4:3.7,car.z-Math.cos(angle)*34)
+          }else if(pier){
             const {x,z,nx,nz}=pier
             const dist=pier.berth==='sail'?36:45
             if(begin===-10)camera.lookAt(site.x,site.height*.32,site.z)
@@ -277,6 +291,7 @@ try{
             quality.frame++
             quality.secondary=false
           }
+          const startPrograms=renderer.info.programs?.length
           city.update(now/1000,car.x,car.z,null,0,ultra&&level<3,car)
           if(approach){
             for(const mesh of loaded){
@@ -290,10 +305,22 @@ try{
             }
             loaded.clear()
           }
+          const sceneReady=performance.now()
           if(ultra)city.finish.update(.016,camera.position,'max',0,wet,null,0,renderer,view)
           if(display)city.finish.camera.render(renderer,camera,()=>{},true)
           else renderer.render(scene,camera)
-          cost.push(performance.now()-before)
+          const elapsed=performance.now()-before
+          if(profile&&(elapsed>24||now-last>49))slow.push([Math.round(begin+(end-begin)*t),
+            Math.round(now-last),Math.round(sceneReady-before),Math.round(elapsed),renderer.info.programs?.length-startPrograms])
+          if(profile&&elapsed>24&&renderer.info.programs?.length>startPrograms){
+            const ids=new Set(renderer.info.programs.slice(startPrograms).map(p=>p.id))
+            const names=new Set()
+            root.traverseVisible(mesh=>{
+              if(mesh.material&&ids.has(renderer.properties.get(mesh.material).currentProgram?.id))names.add(mesh.name)
+            })
+            programs.push([...names].slice(0,3))
+          }
+          cost.push(elapsed)
           submitted.push(renderer.info.render.triangles)
           if(now>last)stats.push(now-last)
           last=now
@@ -305,7 +332,7 @@ try{
         })
         const samples=stats.slice(3).sort((a,b)=>a-b)
         const cpu=cost.slice(3).sort((a,b)=>a-b)
-        return {...(approach?{layers}:{}),frames:stats.length,median:samples[Math.floor(samples.length*.5)],
+        return {...(profile?{slow,programs}:{}),...(approach?{layers}:{}),frames:stats.length,median:samples[Math.floor(samples.length*.5)],
           submit95:cpu[Math.floor(cpu.length*.95)],meanTriangles:Math.round(submitted.reduce((a,b)=>a+b,0)/submitted.length),
           p95:samples[Math.floor(samples.length*.95)],
           p99:samples[Math.floor(samples.length*.99)],long:samples.filter(t=>t>50).length,
@@ -314,7 +341,7 @@ try{
       const quality=scene.userData.quality
       return {name,street:road.name,county:county.county,wet,ultra,
         ...(display?{width:quality.width,height:quality.height,level}:{})}
-    },{name,wet,ultra,skyline,dial,corner,arrival,dock,parcel,display,level,approach})
+    },{name,wet,ultra,skyline,dial,corner,arrival,dock,parcel,display,level,approach,profile})
     console.log(meta)
     if(dial){
       const results=[]

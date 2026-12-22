@@ -1,3 +1,4 @@
+import {aprons,storage} from './gotham-terminal.js'
 import {position,shores,lakes,parks,beaches,piers,sandStart,landmarks,runways} from './gotham-geography.js'
 import {offset} from './gotham-network.js'
 
@@ -35,6 +36,8 @@ export function countyLand(group){
   for(const {points} of lakes)polygon(group,points,sea,'#6da8c0',14)
   for(const beach of beaches)polygon(group,seal(beach),sand,sand,32)
   for(const {points} of runways)polygon(group,points,'#47677f','#88a0b4',9)
+  for(const {points} of aprons)polygon(group,points,'#47596a','#8195a9',3)
+  element(group,'path',{d:storage.map(({points})=>path(points)+'Z').join(''),fill:'#c99766'})
   for(const {points} of landmarks)polygon(group,points,'#7c7796','#eabffe',8)
 }
 
@@ -244,7 +247,7 @@ export function countyMini(layout){
   const {segments}=layout.network
   const areas=[]
   for(const [regions,color] of [[shores,'#1d3445'],[parks,'#155343'],[lakes,sea],
-    [beaches,sand],[runways,'#597189'],[landmarks,'#927eab'],[piers,'#648496']]){
+    [beaches,sand],[runways,'#597189'],[landmarks,'#927eab'],[piers,'#648496'],[aprons,'#394f60'],[storage,'#bc8b61']]){
     const outline=regions.map(region=>path(region.points??seal(region))+'Z').join('')
     areas.push([new Path2D(outline),color])
   }

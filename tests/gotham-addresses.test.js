@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
-import {exteriors,readExterior,streamExterior} from '../gotham-addresses.js'
+import {exteriors,readExterior,streamExterior,firstAddresses} from '../gotham-addresses.js'
 import {landmarks} from '../gotham-geography.js'
 
 const archive=kind=>readFileSync(new URL('../models/county/'+kind+'.bin',import.meta.url))
@@ -105,4 +105,30 @@ test('The Marlowe wraps its brick courses horizontally without repeating the two
     hi=Math.max(hi,uv.getX(i)*map.repeat.x-7)
   }
   assert.ok(lo<0&&hi>1)
+})
+
+test('only nearby addresses warm at spawn and transfer their bitmap to exactly one tile',async t=>{
+  const site=exterior('harborMill'),far=exterior('borough')
+  const previous=globalThis.createImageBitmap
+  t.after(()=>{
+    if(previous)globalThis.createImageBitmap=previous
+    else delete globalThis.createImageBitmap
+  })
+  let requests=0,closed=0
+  t.mock.method(globalThis,'fetch',async url=>{
+    requests++
+    assert.ok(url.pathname.endsWith('/harborMill.bin'))
+    return new Response(archive(site.kind))
+  })
+  globalThis.createImageBitmap=async()=>({close(){closed++}})
+  const ready=await firstAddresses([site,far],site)
+  assert.equal(ready.size,1)
+  let mesh
+  const leave=streamExterior(site,{bind(){}},{},m=>{mesh=m},ready)
+  assert.ok(mesh?.geometry)
+  assert.equal(requests,1)
+  assert.equal(ready.size,0)
+  leave()
+  leave()
+  assert.equal(closed,1)
 })

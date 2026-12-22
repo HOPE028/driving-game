@@ -18,7 +18,7 @@ import {lighthouseBeam} from './gotham-east.js'
 import {fountainSpray} from './gotham-towers.js'
 import {observationWheel} from './gotham-landmarks.js'
 import {offset} from './gotham-network.js'
-import {beaches,parks,landAt,parkAt,beachAt,reserved} from './gotham-geography.js'
+import {beaches,parks,landmarks,landAt,parkAt,beachAt,reserved} from './gotham-geography.js'
 import {banks,bridgeTowers,waterfront} from './gotham-coast.js'
 import {countySigns,vacant} from './gotham-pavement.js'
 import {harborWater} from './gotham-water.js'
@@ -27,7 +27,8 @@ import {posterSheet} from './gotham-posters.js'
 import {marquees} from './gotham-retail.js'
 import {countyStream} from './gotham-stream.js'
 import {beamTile} from './gotham-optics.js'
-import {streamExterior} from './gotham-addresses.js'
+import {freightBatch,loadFreight} from './gotham-freight.js'
+import {firstAddresses,streamExterior} from './gotham-addresses.js'
 
 // Load exactly one facade sheet. A cached client can keep its old
 // material if a deploy or a network interruption delays the new file.
@@ -41,11 +42,11 @@ async function wallSheet(plus){
 
 export async function loadCounty(city,spawn,detailed=true,plus=false){
   const {asphalt,aggregate,concrete,stucco,wood,leaves,cutout}=images
-  const [scans,photos,buildings]=detailed?await Promise.all([
+  const [scans,photos,buildings,freight,ready]=detailed?await Promise.all([
     loadImages(null,{asphalt,aggregate,concrete,stucco}),loadImages(null,{wood,leaves,cutout}),
-    wallSheet(plus)
+    wallSheet(plus),loadFreight(),firstAddresses(landmarks,spawn)
   ]):[]
-  return (root,max,scene,ultra=false)=>countyWorld(root,max,scene,city,spawn,scans,photos,max&&ultra,buildings)
+  return (root,max,scene,ultra=false)=>countyWorld(root,max,scene,city,spawn,scans,photos,max&&ultra,buildings,freight,ready)
 }
 
 // One stable, local pool of light for roads, water, trees and paint.
@@ -183,7 +184,7 @@ function plantGardens(root,b,city,photos,map){
   return trees
 }
 
-function countyWorld(root,max,scene,city,spawn,scans,photos,ultra,buildings){
+function countyWorld(root,max,scene,city,spawn,scans,photos,ultra,buildings,freight,ready){
   const clock={value:0},fault=max?lamplight():null,lights=lightPlan(max,fault,clock)
   const facades=nightAtlas(max)
   // All shop fronts, podiums and tower walls face outward. Reject
@@ -197,6 +198,7 @@ function countyWorld(root,max,scene,city,spawn,scans,photos,ultra,buildings){
   }
   windowGlass(facades.mat,skin,ultra&&!!scans?.stucco)
   const b={
+    cargo:freight?freightBatch(freight):null,
     fabric:!!skin,
     max,ultra,spray:fountainSpray(clock),panes:ultra?shopGlass():null,contact:max?contactShade():null,
     beacon:max?lighthouseBeam(clock):null,
@@ -284,11 +286,38 @@ function countyWorld(root,max,scene,city,spawn,scans,photos,ultra,buildings){
       'diffuseColor*=texture2D(map,street.xz/12.);')
   }
   const lighting=illumination(meshes,lights.map,scans,ultra)
-  if(max)b.exterior=(site,add)=>streamExterior(site,lighting.lighting,lights.map,add)
+  if(max)b.exterior=(site,add)=>streamExterior(site,lighting.lighting,lights.map,add,ready)
   const finish=max?nightPaint(scene,meshes,lights.map):null
   const water=harborWater(root,lights.map,clock,max)
   const blocks=countyStream(root,b,city,max,weather,finish,lights,city.junctions.nodes,spawn,[...docks,...trees.sites])
-  const removeCulling=cullScenery(scene,Object.values(meshes),(frustum,camera,clip)=>{
+  // A tree behind the car and a factory around the corner may be
+  // invisible at spawn. Compile one example per material in the same
+  // colour space as the first driving frame, before the view is culled.
+  const before=scene.onBeforeRender
+  let pending=max
+  function prepare(renderer,active,camera,target){
+    if(pending&&(!target||target.isCityView)){
+      pending=false
+      const samples=new T.Group(),seen=new Set()
+      root.traverse(mesh=>{
+        if(!mesh.isMesh||!mesh.geometry.attributes.position||seen.has(mesh.material))return
+        seen.add(mesh.material)
+        // Borrow the drawables without reparenting or cloning them.
+        samples.children.push(mesh)
+      })
+      renderer.compile(samples,camera,scene)
+      for(const program of renderer.info.programs)program.getUniforms()
+      // A linked program can still incur a long first texture upload.
+      // Only prepare the maps actually used in this neighbourhood.
+      trees.prepare?.(renderer)
+      const maps=new Set()
+      for(const mat of seen)if(mat.map)maps.add(mat.map)
+      for(const map of maps)if(map.image&&!map.isRenderTargetTexture)renderer.initTexture(map)
+    }
+    before.call(this,renderer,active,camera,target)
+  }
+  scene.onBeforeRender=prepare
+  const removeCulling=cullScenery(scene,Object.values(meshes),(frustum,camera,{clip})=>{
     blocks.select(frustum,camera,water.select,trees.selectTrees,clip)
   })
   return {...weather,finish,lighting:lighting.lighting,props:b.solids,occluders:[],shadowGround:blocks.shadowGround,
@@ -314,6 +343,11 @@ function countyWorld(root,max,scene,city,spawn,scans,photos,ultra,buildings){
     dispose(){
       blocks.dispose()
       removeCulling()
+      if(scene.onBeforeRender===prepare)scene.onBeforeRender=before
+      if(ready){
+        for(const {image} of ready.values())image.close()
+        ready.clear()
+      }
       finish?.dispose()
       trees.dispose?.()
       weather.dispose()

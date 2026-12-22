@@ -1,3 +1,4 @@
+import {terminalAt} from './gotham-terminal.js'
 // Survey coordinates from the supplied Gotham County plate. Its three-mile
 // scale runs from x=369 to 561. Keep the drawing's north and aspect intact.
 export const metre=1609.344/64
@@ -89,6 +90,8 @@ function plot(kind,name,u,v,width,depth,height,angle,approach=0,landing=0){
 }
 
 export const landmarks=[
+  plot('harborMill','Old Harbor Foundry',239.42952,759.30719,66,66,41,-1.817022,9),
+  plot('tubeWorks','Tricorner Tube Works',261.67002,735.24259,64,44,32,.540420,9),
   plot('marlowe','The Marlowe',354.53343,621.29332,22,26,27,-0.426627,7),
   plot('state','Gotham State Tower',385.34166,591.09981,84,48,393,-1.951303,20),
   plot('borough','Heights Borough Hall',338.37753,211.81450,32,78,21,-0.708626,13),
@@ -202,6 +205,7 @@ export function pavedCourt(x,z){
 }
 
 export function reserved(x,z,r){
+  if(terminalAt(x,z,r))return true
   const sites=reservations.get(block(x,z))
   if(sites)for(const site of sites){
     if(within(site,x,z,r+4))return true

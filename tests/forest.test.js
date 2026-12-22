@@ -83,7 +83,7 @@ test('night gardens preserve detail across blocks and select crowns independentl
   for(const mesh of scene.children)assert.ok(mesh.instanceMatrix.count<4)
   function draw(x,hidden){
     gardens.update(0,false,eye.set(x,0,0))
-    gardens.selectTrees({intersectsSphere:()=>true},null,hidden)
+    gardens.selectTrees({intersectsSphere:()=>true},null,{hiddenCrown:hidden})
     return scene.children.map(mesh=>Array.from({length:mesh.count},(_,i)=>mesh.instanceMatrix.array[16*i+12]))
   }
   assert.deepEqual(draw(-3),[[-32],[],[220]])

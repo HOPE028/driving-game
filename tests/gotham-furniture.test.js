@@ -38,7 +38,7 @@ test('Gotham lighting works with and without the County furniture batch',()=>{
   }
 })
 
-const kinds=['pylon','bin','sack','crate','hurdle']
+const kinds=['pylon','bin','sack','crate','hurdle','barrel']
 const spec=CARS.find(c=>c.id==='sti')
 
 function block(solids){

@@ -38,12 +38,20 @@ export function buildingGroups(tile,ranges,features,innerBlocks=false){
       row.right=Math.max(row.right,x+dx)
       row.top=Math.min(row.top,z-dz)
       row.bottom=Math.max(row.bottom,z+dz)
+      if(key==='terminal')row.terminal??=[]
       row[key].push(lot)
     }
     // Courtyard walls share the existing second and third groups only
     // on the top preset. They have no pavements or shopfronts.
     for(const lot of tile.lots)if(!lot.inner||innerBlocks&&layer!==ranges.form)add(lot,'lots')
     if(layer===ranges.form)for(const site of features??[])if(site.kind)add(site,'sites')
+    // Keep the rail sleepers, locks and crane ladders in independently
+    // fading groups. Their contacts live on the permanent shells.
+    if(layer===ranges.fine&&tile.terminal)for(const p of tile.terminal){
+      const width=p.w??(p.type==='stacks'?76:p.type==='gate'?26:p.type==='wagon'?12:75)
+      const depth=p.d??(p.type==='stacks'?12:p.type==='gate'?27:p.type==='wagon'?4:60)
+      add({...p,rx:1,rz:0,width,depth},'terminal')
+    }
     if(layer===ranges.fine)for(const court of tile.courts)add(court,'courts')
   }
   return groups

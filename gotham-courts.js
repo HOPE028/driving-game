@@ -1,3 +1,4 @@
+import {terminalAt} from './gotham-terminal.js'
 import {landAt,parkAt,beachAt,reserved} from './gotham-geography.js'
 import {project} from './gotham-network.js'
 import {hash,neighborhood} from './gotham-design.js'
@@ -89,6 +90,12 @@ export function courtSurfaces(){
     load(list){for(const site of list)current.set(site.id,site)},
     release(list){for(const site of list)if(current.get(site.id)===site)current.delete(site.id)},
     patch(x,z,ground){
+      if(terminalAt(x,z)&&!ground.water&&!ground.shallow){
+        ground.name='Tricorner Freight Terminal'
+        ground.surface='asphalt'
+        ground.grip=.98
+        return ground
+      }
       const lot=current.get(cell(Math.round(x/pitch),Math.round(z/pitch)))
       if(!lot||ground.water||ground.shallow)return ground
       const {rx,rz,width,depth,use}=lot,dx=x-lot.x,dz=z-lot.z

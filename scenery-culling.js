@@ -128,11 +128,14 @@ export function cullScenery(scene,roots,selectInstances){
     mesh.geometry.groups=groups
     mesh.material=materials
   }
+  // The selector can also be a garden's camera callback. Pass named
+  // helpers so mesh clipping can never be mistaken for crown occlusion.
+  const helpers={clip}
   const before=scene.onBeforeRender,after=scene.onAfterRender
   function select(renderer,active,camera,target){
     before.call(this,renderer,active,camera,target)
     frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
-    selectInstances?.(frustum,camera,clip)
+    selectInstances?.(frustum,camera,helpers)
     for(const batch of batches){
       const {mesh}=batch
       if(mesh.layers.test(camera.layers)&&crossesBoundary(frustum.planes,mesh.geometry.boundingSphere))clip(batch)

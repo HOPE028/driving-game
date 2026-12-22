@@ -203,6 +203,7 @@ export function illumination(meshes,map,scans,ultra=false){
   }
   const surfaces=['road','paint','walk','props','city','relief','metal','lawn','hardware']
   // Only County streams loose street furniture as a separate batch.
+  if(meshes.cargo)surfaces.push('cargo')
   if(meshes.loose)surfaces.push('loose')
   if(meshes.sand)surfaces.push('sand')
   if(meshes.ashlar)surfaces.push('ashlar')
@@ -281,7 +282,16 @@ export function illumination(meshes,map,scans,ultra=false){
             outgoingLight*=mix(vec3(.34,.39,.49),vec3(.62,.53,.43)*(.76+.38*stripe+.7*lamp),enclosed);
             outgoingLight+=enclosed*vec3(.038,.022,.012)*stripe*lamp;
           `:''}
-          ${stone?'':'outgoingLight*=mix(vec3(.85,.9,1.),pool,level*notLamp);'}
+          ${key==='cargo'?`
+            vec3 normal=normalize(cross(dFdx(localSurface),dFdy(localSurface)));
+            vec3 V=normalize(localSurface);
+            float side=.5+.5*dot(normal,vec3(.57,.75,.33));
+            float ao=.52+.48*smoothstep(.01,1.24,street.y);
+            float sheen=pow(max(0.,1.-abs(dot(V,normal))),3.);
+            float fade=1.-smoothstep(7.,22.,street.y);
+            vec3 keyLight=vec3(.22,.3,.44)*(.61+.75*side)+lit*(.48+.49*side)*fade;
+            outgoingLight=ao*(outgoingLight*keyLight+sheen*.033*keyLight);
+          `:stone?'':'outgoingLight*=mix(vec3(.85,.9,1.),pool,level*notLamp);'}
         `}
         #include <opaque_fragment>
       `)

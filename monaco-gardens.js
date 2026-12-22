@@ -475,7 +475,7 @@ export function createGardens(scene,b,{point,block,randomSequence,indexPlants,su
 
   // Each camera sees a different part of the active grove. Compact only
   // visible crowns, reusing both instance buffers until their rows change.
-  function selectTrees(frustum,camera,hiddenCrown){
+  function selectTrees(frustum,camera,{hiddenCrown}={}){
     for(const {layers} of beds)for(const {mesh,active,size,rows} of layers){
       let count=0,changed=false
       for(let i=0;i<size;i++){
