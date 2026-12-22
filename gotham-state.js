@@ -93,16 +93,16 @@ function lantern(s){
         s.box(k*10.27,301.89,24,.41,.514,.412,0xff4935,lit)
       }
     }
-    return
   }
-  // Glazed observation drum, radial ribs and tension legs of the mast.
+  // The lit observation deck belongs to the skyline. Only the metal
+  // ribs and tension legs should come and go with the street detail.
   for(let i=0;i<24;i++){
     const a=tau*i/24,p=(j,y,r)=>at(Math.sin(a+j)*r,y,24+Math.cos(a+j)*r)
     for(const [y,H,r,R] of [[303.89,309.23,7.02,6.85],[310.1,323.94,6.82,5.59],[324.78,332.55,5.63,5.28]]){
-      lit.quad(p(.04,y,r),p(.216,y,r),p(.216,H,R),p(.04,H,R),i%4?pearl:opal,undefined,i%5?.67:.33)
-      body.quad(p(-.03,y,r+.18),p(.03,y,r+.18),p(.03,H,R+.18),p(-.03,H,R+.18),pier)
+      if(!near)lit.quad(p(.04,y,r),p(.216,y,r),p(.216,H,R),p(.04,H,R),i%4?pearl:opal,undefined,i%5?.67:.33)
+      else body.quad(p(-.03,y,r+.18),p(.03,y,r+.18),p(.03,H,R+.18),p(-.03,H,R+.18),pier)
     }
-    if(i%3===0)body.quad(p(-.031,334,5.26),p(.031,334,5.26),p(.054,347,1.62),p(-.054,347,1.62),pier)
+    if(near&&i%3===0)body.quad(p(-.031,334,5.26),p(.031,334,5.26),p(.054,347,1.62),p(-.054,347,1.62),pier)
   }
 }
 

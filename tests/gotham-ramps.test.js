@@ -698,6 +698,28 @@ test('Gotham State Tower keeps its mast and illuminated collars across the skyli
   assert.deepEqual(rings(landmark),rings(distantLandmark))
 })
 
+test('State Tower keeps the same illuminated observation windows as the camera pulls away',()=>{
+  const site=landmarks.find(s=>s.kind==='state')
+  function windows(draw){
+    const b={max:true,halo(){},spill(){},caption(){},solid(){}}
+    for(const key of ['walk','city','metal','props','lights','relief','posters','signs','panes','ashlar','contact'])b[key]=new Batch(key)
+    b.frame=streets(b)
+    draw(b,site,true)
+    // Tall vertical panes, excluding the thin rings above and below them.
+    const {pos,tints}=b.lights,panels=[]
+    for(let i=0;i<pos.length;i+=12){
+      if(pos[i+1]>303&&pos[i+7]<333&&pos[i+7]-pos[i+1]>4){
+        panels.push([pos.slice(i,i+12),tints.slice(i/4,i/4+3)])
+      }
+    }
+    return panels
+  }
+  const deck=windows(landmark)
+  assert.equal(deck.length,24*3)
+  assert.deepEqual(windows(distantLandmark),deck)
+  assert.equal(windows(entrance).length,0)
+})
+
 test('Museum Row plates face both approaches and the lenses share their own visor phase',()=>{
   const b={ultra:true,fabric:true}
   for(const key of ['hardware','lights','metal'])b[key]=new Batch(key)
