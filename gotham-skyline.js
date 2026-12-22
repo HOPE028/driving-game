@@ -308,10 +308,11 @@ export function frontage(b,lot,max){
 
 // View-dependent glass and masonry reveals, in the same local bay
 // coordinates as the authored window frames. Signs and shops stay matte.
-export function windowGlass(material,skin,tenants,horizon,suites){
+export function windowGlass(material,skin,tenants,horizon,suites,opposite){
   if(skin)material.defines={...material.defines,COUNTY_BAYS:1}
   if(skin&&tenants)material.defines.COUNTY_INTERIORS=1
   if(skin&&tenants&&suites)material.defines.COUNTY_SUITES=1
+  if(opposite)material.defines.COUNTY_OPPOSITE=1
   const base=material.onBeforeCompile
   material.onBeforeCompile=shader=>{
     base(shader)
@@ -383,7 +384,7 @@ export function windowGlass(material,skin,tenants,horizon,suites){
         diffuseColor.rgb+=inset*reflection*(.19+.68*pow(facing,3.))*detail;
       }
     `)
-    if(skin)addBays(shader,skin,tenants,suites)
+    if(skin)addBays(shader,skin,tenants,suites,opposite)
     if(tenants){
       shader.uniforms.horizon=horizon
       shader.fragmentShader='uniform float horizon;\n'+shader.fragmentShader.replace('#include <fog_fragment>',`

@@ -32,6 +32,7 @@ import {riverMirror} from './gotham-reflections.js'
 import {harborWater} from './gotham-water.js'
 import {tenantLights} from './gotham-facades.js'
 import {furnishRooms} from './gotham-interiors.js'
+import {oppositeBuildings} from './gotham-glass.js'
 import {windowGlass} from './gotham-skyline.js'
 import {posterSheet} from './gotham-posters.js'
 import {marquees} from './gotham-retail.js'
@@ -52,7 +53,7 @@ export async function loadCounty(city,spawn,detailed=true,plus=false){
 
 // One stable, local pool of light for roads, water, trees and paint.
 // Reuse tiny radial sprites and snap to 128 m so parked lamps never swim.
-export function lightPlan(max,fault,clock){
+export function lightPlan(max,fault,clock,opposite){
   const canvas=document.createElement('canvas')
   const n=canvas.width=canvas.height=max?1024:512
   const context=canvas.getContext('2d',{alpha:false})
@@ -118,6 +119,7 @@ export function lightPlan(max,fault,clock){
     delay=0
     lastX=u;lastZ=v
     area.x=radius-u;area.y=radius-v
+    opposite?.update(area,tiles)
     context.clearRect(0,0,n,n)
     context.globalCompositeOperation='lighter'
     if(deck){
@@ -205,7 +207,8 @@ function plantGardens(root,b,city,photos,map){
 
 function countyWorld(root,max,scene,city,spawn,scans,photos,ultra,buildings,freight,ready){
   const signalClock={value:0}
-  const clock={value:0},fault=max?lamplight():null,lights=lightPlan(max,fault,clock)
+  const opposite=ultra&&buildings&&scans?.stucco?oppositeBuildings(landmarks):null
+  const clock={value:0},fault=max?lamplight():null,lights=lightPlan(max,fault,clock,opposite)
   const facades=nightAtlas(max)
   // All shop fronts, podiums and tower walls face outward. Reject
   // their backs before the window and masonry fragment work.
@@ -226,7 +229,7 @@ function countyWorld(root,max,scene,city,spawn,scans,photos,ultra,buildings,frei
     staticSheet(suites)
   }
   const horizon={value:0}
-  windowGlass(facades.mat,skin,tenants,horizon,suites)
+  windowGlass(facades.mat,skin,tenants,horizon,suites,opposite)
   const b={
     horizon,
     cargo:freight?freightBatch(freight):null,
@@ -399,6 +402,7 @@ function countyWorld(root,max,scene,city,spawn,scans,photos,ultra,buildings,frei
       lighting.dispose()
       tenants?.dispose()
       suites?.dispose()
+      opposite?.dispose()
       buildings?.dispose()
       lights.map.userData.elevated?.dispose()
       lights.map.dispose()

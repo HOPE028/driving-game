@@ -86,7 +86,8 @@ export function tenantLights(){
   return {bytes,size}
 }
 
-export function addBays(shader,skin,tenants,suites){
+export function addBays(shader,skin,tenants,suites,opposite){
+  if(opposite)Object.assign(shader.uniforms,opposite.uniforms)
   if(suites)shader.uniforms.suiteSheet={value:suites}
   if(tenants){
     shader.uniforms.tenantMap={value:tenants}
@@ -102,6 +103,7 @@ export function addBays(shader,skin,tenants,suites){
     #endif
     uniform vec4 openings[16];
     ${occupiedSuite}
+    ${opposite?.source??''}
 
     // Intersect the eye ray with the first wall, floor or ceiling.
     // Keep the entire interior inside the aperture, including on corners.
@@ -306,6 +308,22 @@ export function addBays(shader,skin,tenants,suites){
           // reflections soften with distance to avoid glitter in motion.
           float border=min(min(p.x,p.y),min(1.-p.x,1.-p.y));
           float edgeGlint=(1.-smoothstep(.003,.032+footprint,border))*visibility;
+          #ifdef COUNTY_OPPOSITE
+            // Only resolve the address across the street when a pane
+            // is large enough to read it. Beyond this range the soft
+            // skyline suffices, including in mirrored and distant views.
+            float focus=(1.-smoothstep(.06,.21,footprint))*(1.-smoothstep(15625.,48400.,range2));
+            if(focus>.001){
+              vec3 sky=mix(vec3(.062,.11,.187),vec3(.116,.196,.304),smoothstep(.02,.59,R.y));
+              if(R.y<-.01){
+                float t=-street.y/R.y;
+                vec3 road=cityLight(street.xz+R.xz*t);
+                sky=mix(sky,vec3(.018,.025,.038)+road*vec3(.27,.29,.31),1.-smoothstep(22.,97.,t));
+              }
+              vec3 local=glassStreet(street,lightArea.xy,R,sky,footprint);
+              skyline=mix(skyline,local*mix(.97,1.19,office),focus);
+            }
+          #endif
           skyline*=mix(.58,.97,office);
           skyline+=wash*rise*vec3(.111,.107,.098);
           float grille=1.-smoothstep(.022,.106,footprint);

@@ -5,8 +5,9 @@ import * as T from '../vendor/three.module.min.js'
 import {Batch} from '../scenery.js'
 import {piers,tide,landAt} from '../gotham-geography.js'
 import {furnishRooms,roomCount,roomSize} from '../gotham-interiors.js'
+import {oppositeBuildings} from '../gotham-glass.js'
 import {windowGlass} from '../gotham-skyline.js'
-import {tenantLights,wallMap,addBays} from '../gotham-facades.js'
+import {tenantLights,wallMap,addBays,finishFor,sideBays} from '../gotham-facades.js'
 
 const hook=registerHooks({resolve(id,context,next){
   if(id!=='three')return next(id,context)
@@ -242,4 +243,47 @@ test('only the top finish uses the furnished room shader and its shared texture'
     assert.equal(shader.uniforms.suiteSheet?.value,sheet)
     wall.dispose()
   }
+})
+
+test('a reflection uses the opposite building’s rotated footprint and both sets of lit windows',()=>{
+  const lot={x:-1493,z:2831,width:42,depth:18,rx:.8,rz:.6,style:'glass',variant:1,
+    height:119,baseHeight:88.85,profile:{pitch:4,group:'office'},columns:15,seed:2361671359}
+  const view=oppositeBuildings([])
+  const cells=view.uniforms.blockIndex.value,sites=view.uniforms.blockFaces.value
+  const tiles=[{x:-1560,z:2760,lots:[lot]}]
+  let released=0
+  for(const map of [cells,sites])map.addEventListener('dispose',()=>released++)
+  assert.ok(cells.image.data.byteLength+sites.image.data.byteLength<710000)
+  const area={x:512+1536,y:512-2816}
+  view.update(area,tiles)
+  const data=sites.image.data
+  assert.ok(data.every(Number.isFinite))
+  assert.ok(Math.abs(data[22]-lot.baseHeight)<1e-4)
+  assert.equal(data[23],.25)
+  for(let side=0;side<2;side++){
+    const span=side?lot.depth:lot.width,n=side?sideBays(lot,span):lot.columns
+    const [u,v]=wallMap(finishFor(lot),n,21,side?lot.seed^0x158cd:lot.seed)
+    const i=24+4*side
+    assert.ok(Math.abs(data[i]*span-n)<.0001)
+    assert.deepEqual(Array.from(data.slice(i+1,i+3)),[u*8,v*8])
+  }
+  // Integer fifths avoid rounding away points exactly on an edge.
+  for(const [a,b] of [[4,3],[0,5],[5,0],[-5,0],[0,-5],[-3,4]]){
+    Object.assign(lot,{rx:a/5,rz:b/5})
+    area.x+=128
+    if(area.x>2176)area.x=1920
+    view.update(area,tiles)
+    const version=cells.version
+    view.update(area,tiles)
+    assert.equal(cells.version,version)
+    for(let x=-32;x<=32;x+=2)for(let z=-32;z<=32;z+=2){
+      const i=(area.x+lot.x+x-1)/2,j=(area.y+lot.z+z-1)/2
+      const expected=Math.abs(x*a+z*b)<=22*5&&Math.abs(x*b-z*a)<=10*5
+      assert.equal(cells.image.data[j*512+i],expected?1:0)
+    }
+  }
+  view.update({x:0,y:0},[])
+  assert.equal(cells.image.data.some(Boolean),false)
+  view.dispose()
+  assert.equal(released,2)
 })
