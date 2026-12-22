@@ -35,6 +35,14 @@ export function buildingGroups(tile,ranges,features,innerBlocks=false){
         groups.push(row)
       }
       const pad=key==='sites'&&!lot.busStop?lot.approach+14:6
+      // Bays and their medians can reach the clipped edge beyond the
+      // inscribed rectangle. Include the whole outline in streaming.
+      if(lot.parking&&lot.outline)for(const [u,v] of lot.outline){
+        row.left=Math.min(row.left,x+u-pad)
+        row.right=Math.max(row.right,x+u+pad)
+        row.top=Math.min(row.top,z+v-pad)
+        row.bottom=Math.max(row.bottom,z+v+pad)
+      }
       const dx=(Math.abs(rx)*width+Math.abs(rz)*depth)*.5+pad
       const dz=(Math.abs(rz)*width+Math.abs(rx)*depth)*.5+pad
       row.left=Math.min(row.left,x-dx)

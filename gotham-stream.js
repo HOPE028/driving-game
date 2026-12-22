@@ -25,6 +25,7 @@ import {courtyard,parkedRow} from './gotham-courtyard-art.js'
 import {shadeEdge} from './gotham-finish.js'
 import {walkSites} from './gotham-walk.js'
 import {parkFeature} from './gotham-gardens.js'
+import {parkingTrees} from './gotham-parking.js'
 import {gardenTrees} from './gotham-greens.js'
 import {parcels} from './gotham-lots.js'
 import {skyline,frontage,silhouette} from './gotham-skyline.js'
@@ -165,7 +166,7 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
     layout.pavement.courtyards.release(tile.courts)
   }
   function plantCourt(tile,site){
-    const {x,z,rx,rz,width:w,depth:d,seed}=site
+    const {x,z}=site,{rx,rz}=site.parking??site
     function plant(u,v,y,h,k,ratio,id){
       const X=x+rx*u+rz*v,Z=z+rz*u-rx*v
       if(k===4&&!b.liveShrubs)return
@@ -184,14 +185,7 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
       if(remove)tile.crowns.push(remove)
     }
     if(site.use==='garden')gardenTrees(site,plant)
-    else if(site.use==='parking'&&site.width>=17&&!site.deck){
-      for(const side of [-1,1]){
-        const u=-w/2+1.46,v=side*(d/2-2.69)
-        if(side<0&&!site.block)continue
-        plant(u,v,.176,5.46+(seed>>>10)%24*.1,1+(seed>>>7)%3,.33,seed+side)
-        if(b.liveShrubs)plant(u,v+.94,.175,1.2,4,.89,seed+70+side)
-      }
-    }
+    else if(site.use==='parking')parkingTrees(site,plant)
   }
   function build(entry){
     const {x,z,id,distance}=entry

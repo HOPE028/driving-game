@@ -10,6 +10,7 @@ import {shelter} from '../gotham-shelters.js'
 import {streetTrees} from '../gotham-avenues.js'
 import {drivewayAt,vacant} from '../gotham-network.js'
 import {dressStreet} from '../gotham-sidewalk.js'
+import {parkingPlan,parkingTrees,stallWidth} from '../gotham-parking.js'
 import {gardenTrees} from '../gotham-greens.js'
 import {courtyard,parkedRow} from '../gotham-courtyard-art.js'
 import {parked,parkedColor,parkedSize,parkedStyles} from '../gotham-parked.js'
@@ -99,6 +100,75 @@ test('walks, seats and tree trunks stay separate within the streamed planting bu
     assert.ok(count[4]<=8&&Math.max(...count.slice(1,4))<=3)
   }
   assert.ok(seats>5&&trees>gardens.length&&shrubs>gardens.length)
+})
+
+test('clipped parking keeps whole stalls, planted medians and space to reverse',()=>{
+  let lots=0,broad=0,paired=0,machines=0,access=0
+  const {starts,junctions}=county
+  for(const pt of [junctions.nodes[740],junctions.nodes[305],...starts.map(s=>s.spawn)]){
+    for(const site of sites(Math.round(pt.x/240)*240,Math.round(pt.z/240)*240,480)){
+      if(site.use!=='parking')continue
+      const plan=site.parking=parkingPlan(site)
+      const {rows,rx,rz}=plan
+      lots++
+      if(site.area>700){
+        broad++
+        if(rows.length===2)paired++
+      }
+      assert.ok(rows.length&&rows.length<=2)
+      const inside=(u,v)=>assert.ok(insideCourt(site,rx*u+rz*v,rz*u-rx*v),[site.id,u,v])
+      const counts=[0,0,0,0,0]
+      for(const {bed,start,count,side,back,v,reserved} of rows){
+        assert.ok(count>=2)
+        if(reserved){
+          if(reserved.access){
+            assert.equal(Math.abs(reserved.i-reserved.hatch),1)
+            assert.ok(reserved.hatch>=0&&reserved.hatch<count)
+            access++
+          }else machines++
+        }
+        for(const s of [-1,1]){
+          const u=start+(s<0?-.5:count-.5)*stallWidth
+          inside(u,back)
+          inside(u,back-side*(5.48+5.6))
+          if(plan.grid){
+            assert.ok(Math.abs(site.z-v-Math.round(site.z/32)*32+8.03*side)<.001)
+            assert.ok(Math.abs(site.x+u-Math.round(site.x/32)*32)<=12.43)
+          }
+          for(const t of [-1,1])inside(bed.x+bed.w*s/2,bed.v+bed.d*t/2)
+        }
+      }
+      parkingTrees(site,(u,v,y,h,k)=>{
+        assert.ok(!site.deck)
+        assert.ok(rows.some(({bed:b})=>Math.abs(u-b.x)<b.w/2&&Math.abs(v-b.v)<b.d/2))
+        assert.ok(++counts[k]<=(k===4?8:3))
+      })
+    }
+  }
+  assert.ok(lots>550&&broad>300&&paired/broad>.93)
+  assert.ok(access>50&&machines>100)
+})
+
+test('Theatre Row has two aligned pairs of bays and a clear crossing between blocks',()=>{
+  const lots=sites(960,3424).filter(s=>s.use==='parking')
+  const a=lots.find(s=>s.id===30+107*65536)
+  const b=lots.find(s=>s.id===31+107*65536)
+  for(const site of [a,b]){
+    const batch=scene()
+    courtyard(batch,site,false)
+    assert.ok(site.parking.grid)
+    assert.ok(site.fleet.length>=3)
+    for(const o of batch.objects)assert.ok(Math.abs(o.x-976)-o.width/2>3.5)
+    for(const {x,z} of site.fleet){
+      const row=site.parking.rows.find(r=>Math.abs(site.z-z-r.v)<.3)
+      const slot=Math.round((x-site.x-row.start)/stallWidth)
+      assert.notEqual(slot,row.reserved?.i)
+      assert.notEqual(slot,row.reserved?.hatch)
+    }
+  }
+  assert.equal(a.parking.rows.length,2)
+  assert.equal(a.parking.rows[0].count+a.parking.rows[1].count,18)
+  assert.equal(a.z-a.parking.aisle,b.z-b.parking.aisle)
 })
 
 test('parking geometry streams separately from its contacts and leaves the drive aisle open',()=>{

@@ -114,6 +114,7 @@ export function parkedFleet(root,b,ranges,finishes){
       }
       for(const site of row.courts){
         if(!site.fleet?.length)continue
+        const {rx,rz}=site.parking??site
         for(const {x,z,k,dir} of site.fleet){
           const d=(eye.x-x)**2+(eye.z-z)**2
           if(d>limit)continue
@@ -121,7 +122,7 @@ export function parkedFleet(root,b,ranges,finishes){
           box.max.set(x+2.7,2.25,z+2.7)
           if(!frustum.intersectsBox(box)||view.hidden(box))continue
           const group=layer===ranges.form?(d>full?far:base):(d>65**2?middle:rims)
-          group[parkedType(k)](x,z,site.rx*dir,site.rz*dir,k)
+          group[parkedType(k)](x,z,rx*dir,rz*dir,k)
         }
       }
     },

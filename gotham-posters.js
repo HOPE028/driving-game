@@ -82,14 +82,46 @@ const prints={
   hearth:p=>workshopGlass(p,'#ffb849'),
   furnace:p=>workshopGlass(p,'#ff4625'),
   twilight:p=>workshopGlass(p,'#6c8fb4'),
-  parking({c,fill,label}){
-    fill('#114488')
-    c.lineWidth=10
-    c.strokeStyle='#f7f4e2'
-    c.strokeRect(10,10,492,236)
-    label('P',108,131,208,'#ffffff',157)
-    label('PUBLIC',336,89,66,'#e8f2fe',248)
-    label('24 HOURS',336,171,51,'#b3ddfc',247)
+  parking({c,fill,line,label}){
+    const white='#f5f4df',blue='#144381',aqua='#17645f'
+    fill(blue)
+    c.lineWidth=5
+    c.strokeStyle=white
+    c.strokeRect(7,8,242,240)
+    label('P',128,89,139,white,170)
+    label('PUBLIC',128,170,44,white,200)
+    label('24 HOURS',128,211,32,'#c4e3f9',194)
+    // Two stencils, a meter face and a charging terminal share the
+    // remaining half-cell. Keep the white paint inside the mip gutter.
+    c.strokeRect(264,8,112,112)
+    c.beginPath()
+    c.arc(307,78,24,.29,Math.PI*1.46)
+    c.lineWidth=8
+    c.stroke()
+    line([305,40,310,68,335,68,346,91,356,88],white,9)
+    line([306,52,329,52],white,7)
+    c.beginPath()
+    c.arc(303,29,9,0,Math.PI*2)
+    c.fillStyle=white
+    c.fill()
+    c.fillStyle=aqua
+    c.fillRect(384,0,128,128)
+    c.strokeRect(395,11,106,106)
+    line([461,22,417,68,443,68,435,107,480,55,453,55],white,1,true)
+    c.fillStyle='#1f2e38'
+    c.fillRect(256,128,256,128)
+    for(const x of [320,448]){
+      const ev=x===448
+      c.fillStyle=ev?'#5abbbb':'#336ba1'
+      c.fillRect(x-56,135,112,30)
+      label(ev?'CHARGE':'PAY HERE',x,151,19,white,99)
+      label(ev?'STANDBY':'$ 3.50 / HR',x,184,17,'#9bdfcc',99)
+      c.fillStyle='#11151d'
+      c.fillRect(x-51,202,102,15)
+      c.fillStyle='#b1b0a4'
+      c.fillRect(x-33,207,66,4)
+      label(ev?'GOTHAM GRID':'CITY PARKING',x,235,12,white,98)
+    }
   },
   freight({fill,label,line}){
     fill('#172e44')
@@ -1180,6 +1212,12 @@ export function poster(key){
   if(i<0)throw Error('Unknown county mural '+key)
   const x=i%columns,y=Math.floor(i/columns)
   return [(x+.007)/columns,1-(y+.984)/rows,(x+.993)/columns,1-(y+.016)/rows]
+}
+export function parkingPrint(i){
+  const [x,y,u,v]=poster('parking'),m=(x+u)/2
+  if(i===0)return [x,y,m-.0016,v]
+  const l=m+.0016+((i-1)%2)*.25*(u-x),t=i<=2?v:(v+y)/2-.001
+  return [l,t-(v-y)*.483,l+.239*(u-x),t]
 }
 export function shopPrint(id,art){
   const [x,,u,v]=poster(art??(id<8?'tradeOne':'tradeTwo'))
