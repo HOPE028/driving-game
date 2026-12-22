@@ -3,6 +3,7 @@
 // repeating surface. Alpha stores where room lighting can shine through.
 import {mkdirSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
+import {masonryAlpha} from '../gotham-facades.js'
 import {carve} from './carve-facades.mjs'
 import {readBuilding,elevation,rgba,webp} from './building-source.mjs'
 
@@ -45,8 +46,7 @@ function draw(id,img,crop,mask,{extent=[0,0,1,1],tone=[1,1,1],repeat=false}={}){
       wall[i+z]=clamp((A*(1-m)+B*m)*tone[z],255)
     }
     const value=mask?.(p,q,wall[i],wall[i+1],wall[i+2])||0
-    // Leave 96 alpha levels for the darkest stone after browser premultiplication.
-    wall[i+3]=96+159*clamp(value)
+    wall[i+3]=masonryAlpha+(255-masonryAlpha)*clamp(value)
   }
 }
 const cut=(x,y,w,h,W,H=W)=>[x/W,y/H,(x+w)/W,(y+h)/H]

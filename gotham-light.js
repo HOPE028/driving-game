@@ -278,6 +278,11 @@ export function illumination(meshes,map,scans,ultra=false){
           ${stone?reliefLight:scans&&['props','metal','relief'].includes(key)?masonry:''}
           vec3 pool=vec3(.24,.32,.49)+lit*1.28;
           ${key==='city'?`
+            #ifdef COUNTY_INTERIORS
+              // Self-lit rooms already include glass reflections and the
+              // local light plan. Ambient road light belongs on the wall.
+              notLamp*=1.-cityGlass;
+            #endif
             float lamps=smoothstep(.12,.78,max(outgoingLight.r,max(outgoingLight.b,outgoingLight.g)));
             outgoingLight*=mix(vec3(.74,.85,1.),vec3(1.79,1.64,1.57),lamps);
           `:''}

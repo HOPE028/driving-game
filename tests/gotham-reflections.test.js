@@ -4,7 +4,7 @@ import {registerHooks} from 'node:module'
 import * as T from '../vendor/three.module.min.js'
 import {Batch} from '../scenery.js'
 import {piers,tide,landAt} from '../gotham-geography.js'
-import {tenantLights} from '../gotham-facades.js'
+import {tenantLights,wallMap,addBays} from '../gotham-facades.js'
 
 const hook=registerHooks({resolve(id,context,next){
   if(id!=='three')return next(id,context)
@@ -181,4 +181,26 @@ test('the 14 moored craft move on the water without cutting into the landing or 
   poses.addEventListener('dispose',()=>{released=true})
   marina.dispose()
   assert.ok(released)
+})
+
+test('cornice pools stay fixed to the top storey and the atlas cell through changes in distance',()=>{
+  const shader={uniforms:{},fragmentShader:'if(panelId<7.5&&range2<250000.){'}
+  addBays(shader,{},{})
+  const mix=shader.uniforms.officeMix.value
+  assert.equal(mix.length,16)
+  assert.ok(mix[3]>.9&&mix[6]<.2)
+  const results=new Set()
+  for(let id=0;id<16;id++)for(const rows of [1,3,4,12,56,57])for(let i=0;i<8;i++){
+    const seed=(i<<18)+31
+    const [u,v,U,V]=wallMap(id,8,rows,seed)
+    assert.ok([u,v,U,V].every(n=>Number.isInteger(n*8)))
+    assert.equal(V-v,rows/8)
+    assert.equal(Math.floor(v/32),Math.floor(V/32))
+    assert.equal(Math.floor(u/32)-4+(3-Math.floor(v/32))*4,id)
+    assert.equal(wallMap(id,13,rows,seed^0x158cd)[3]%32===30,V%32===30)
+    if(rows>=4&&rows<=56)results.add(V%32===30)
+    else assert.ok(V%32<26)
+    assert.ok(wallMap(id,2,rows,seed)[3]%32<26)
+  }
+  assert.equal(results.size,2)
 })

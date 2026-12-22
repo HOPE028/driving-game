@@ -6,6 +6,12 @@ export const openings=[
   [.29,.15,.69,.7],[.239,.207,.615,.75],[.4,.121,.614,.46],[.34,.239,.814,.782],
   [.2,.107,.795,.88],[.2,.107,.795,.88],[.33,.304,.692,.81],[.27,.302,.751,.711]
 ]
+// The packer keeps this much alpha for stone after premultiplication.
+export const masonryAlpha=96
+
+// A wide sash in a tenement should still read as a home. Weight
+// tungsten and office lighting by the actual material in the atlas.
+const officeMix=new Float32Array([.07,.03,.04,.97,.83,.94,.19,.1,.06,.08,0,.27,.88,.61,.19,.11])
 const surfaces={
   row:[1,9,7,14],brick:[1,9,15,7],terrace:[10,2,6,8],stone:[0,8,11,6],
   deco:[12,0,11,4],glass:[3,4,5,12],trade:[15,7,14,0],iron:[13,1,6,9],
@@ -27,7 +33,14 @@ export function sconceAt(width,seed,i=0){
 // Phase also seeds the tenant, so it stays the same at every LOD.
 export function wallMap(id,across,up,seed){
   const u=128+32*(id%4)+.125*(1+(seed&127))
-  const v=32*(3-(id>>2))+.125*(1+((seed>>>11)&127))
+  // Reserve the upper end of this material's UV range for a cove
+  // under the parapet. One eighth is still exactly one storey. Nothing
+  // camera-relative is used for the light positions or the room grid.
+  const stone=id===0||id===6||id===8||id===11
+  const chance=stone?5:(id===3||id===4||id===12)?3:1
+  const crown=across>=3&&up>=4&&up<=56&&(seed>>>18)%8<chance
+  const start=crown?30-.125*up:.125*(1+((seed>>>11)&127))
+  const v=32*(3-(id>>2))+start
   return [u,v,u+across*.125,v+up*.125]
 }
 
@@ -55,12 +68,12 @@ export function tenantLights(){
         home=roll()+.19*shift
         work=roll()+.42*shift
       }
-      const dim=roll(),watt=.105+.6*roll()**1.67
+      const dim=roll(),watt=.164+.631*roll()**1.53
       const i=(x+y*size)*4
       const tungsten=Math.min(1,Math.max(0,(warm-.25)*3.3+.21*dim))
       const open=home*.55+dim*.45
       const evening=work*.78+dim*.22
-      const lamp=watt*(open<.465?.015:open<.55?.22:1)
+      const lamp=watt*(open<.439?.009:open<.537?.28:1)
       const strip=(.17+.61*watt)*(evening<.39?.03:evening<.5?.26:1)
       bytes[i]=Math.round(255*lamp*tungsten)
       bytes[i+1]=Math.round(255*lamp*(1-tungsten))
@@ -72,13 +85,17 @@ export function tenantLights(){
 }
 
 export function addBays(shader,skin,tenants){
-  if(tenants)shader.uniforms.tenantMap={value:tenants}
+  if(tenants){
+    shader.uniforms.tenantMap={value:tenants}
+    shader.uniforms.officeMix={value:officeMix}
+  }
   shader.uniforms.baySheet={value:skin}
   shader.uniforms.openings={value:new Float32Array(openings.flat())}
   shader.fragmentShader=`
     uniform sampler2D baySheet;
     #ifdef COUNTY_INTERIORS
       uniform sampler2D tenantMap;
+      uniform float officeMix[16];
     #endif
     uniform vec4 openings[16];
 
@@ -140,6 +157,7 @@ export function addBays(shader,skin,tenants){
       return mix(light*.79,paint*mix(.68,1.,ledge)*shade,closeUp);
     }
   `+shader.fragmentShader.replace('if(panelId<7.5&&range2<250000.){',`
+    float cityGlass=0.;
     vec2 coord=vMapUv*8.;
     vec2 dx=dFdx(coord),dy=dFdy(coord);
     if(vMapUv.x>=128.){
@@ -149,15 +167,18 @@ export function addBays(shader,skin,tenants){
       vec2 tile=cell-vec2(4.,0.);
       vec2 uv=(tile+.005+bay*.99)*.25;
       vec4 sampleBay=customGlass?vec4(.04,.05,.075,1.):textureGrad(baySheet,uv,dx*.2475,dy*.2475);
-      vec4 aperture=customGlass?vec4(0.,0.,1.,1.):openings[clamp(int(panelId)-4,0,15)];
+      int materialId=clamp(int(panelId)-4,0,15);
+      vec4 aperture=customGlass?vec4(0.,0.,1.,1.):openings[materialId];
       vec2 p=clamp((bay-aperture.xy)/(aperture.zw-aperture.xy),0.,1.);
       float footprint=max(length(dx),length(dy));
       float closeUp=(1.-smoothstep(.024,.13,footprint))*(1.-smoothstep(5625.,25600.,range2));
       float visibility=1.-smoothstep(.17,.67,footprint);
       float glass=smoothstep(.39,.97,sampleBay.a);
       #ifdef COUNTY_INTERIORS
-        // Preserve fractional light coverage when a far sash is subpixel.
-        glass=mix(glass,sampleBay.a,smoothstep(.061,.37,footprint));
+        // Recover the fraction of glass in the mip before blending subpixel rooms.
+        float coverage=clamp((sampleBay.a*255.-${masonryAlpha}.)/${255-masonryAlpha}.,0.,1.);
+        glass=mix(glass,coverage,smoothstep(.061,.37,footprint));
+        cityGlass=glass;
       #endif
       // A shaded north face and a shallower, weathered recess at the rim.
       float keyLight=dot(N.xz,vec2(.78,.625));
@@ -192,6 +213,26 @@ export function addBays(shader,skin,tenants){
         wall*=mix(1.,weather*(1.-.27*sillShade-.154*recess-.2*join-.29*cap),visibility);
         wall+=wash*(sampleBay.rgb+.068)*rise*(.26+.38*max(0.,keyLight));
         wall*=.72+.28*smoothstep(.09,2.17,street.y);
+        // Recessed downlights graze the wall below selected cornices.
+        // The beam stays on the masonry, stopping at the glazing mask.
+        float below=(30.-mod(vMapUv.y,32.))*8.;
+        if(below<3.9&&below>=0.&&range2<810000.){
+          float metal=step(.7,officeMix[materialId]);
+          float gap=2.+metal;
+          float u=gap*(fract(coord.x/gap+.5)-.5);
+          float edge=max(.06,below-.14);
+          float penumbra=1./(.035+.145*edge*edge);
+          float beam=exp2(-u*u*penumbra-1.44*edge);
+          float line=1.-smoothstep(.16,.41,below);
+          float fadeIn=smoothstep(.11,.22,below);
+          float farFade=1.-smoothstep(81000.,810000.,range2);
+          vec3 color=mix(vec3(1.,.558,.227),vec3(.42,.74,1.),metal);
+          wall+=color*farFade*(sampleBay.rgb*.78+.061)*fadeIn*(beam+.47*line);
+        }
+        // Light from the display cases catches the first sill above
+        // street level, in the colour of the adjoining store.
+        float bounce=1.-smoothstep(4.97,10.87,street.y);
+        wall+=wash*(sampleBay.rgb+.038)*.43*bounce*smoothstep(4.15,5.39,street.y);
       #endif
       vec3 interior=vec3(.037,.038,.041);
       #ifdef COUNTY_INTERIORS
@@ -203,15 +244,17 @@ export function addBays(shader,skin,tenants){
         hash+=dot(hash,hash.zyx+19.19);
         float key=fract((hash.x+hash.y)*hash.z);
         #ifdef COUNTY_INTERIORS
-          float office=step(.54,aperture.z-aperture.x);
+          float office=customGlass?.61:officeMix[materialId];
           vec2 point=(floor(coord)+.5)/256.;
           vec2 uvLights=mix(point,coord/256.,smoothstep(.12,.60,footprint));
           vec4 lampsAt=textureGrad(tenantMap,uvLights,dx/256.,dy/256.);
           vec2 energy=mix(lampsAt.rg,lampsAt.ba,office);
-          vec3 lamp=mix(vec3(1.,.48,.179),vec3(1.,.73,.46),office);
-          vec3 tube=mix(vec3(.46,.696,1.),vec3(.76,.89,1.),office);
+          vec3 lamp=mix(vec3(1.43,.696,.263),vec3(1.13,.805,.527),office);
+          vec3 tube=mix(vec3(.483,.75,1.09),vec3(.692,.86,1.04),office);
           vec3 light=vec3(.003,.005,.01)+lamp*energy.r+tube*energy.g;
-          wall+=light*.041*recess*visibility;
+          // Light within the stone return and on the outside sill.
+          float lowerLip=step(sd.x,.032)*(1.-smoothstep(.004,.063,abs(bay.y-aperture.y)));
+          wall+=light*(.084*recess+.112*lowerLip)*visibility;
         #else
         // Neighbouring windows often share a tenant. Keep the light
         // temperature coherent along a suite and vary the blind per room.
