@@ -1,3 +1,5 @@
+import {occupiedSuite} from './gotham-interiors.js'
+
 // Co-ordinates of the clear openings, from the bottom-left of each bay.
 // Share measurements between the geometry and the view into the room.
 export const openings=[
@@ -84,7 +86,8 @@ export function tenantLights(){
   return {bytes,size}
 }
 
-export function addBays(shader,skin,tenants){
+export function addBays(shader,skin,tenants,suites){
+  if(suites)shader.uniforms.suiteSheet={value:suites}
   if(tenants){
     shader.uniforms.tenantMap={value:tenants}
     shader.uniforms.officeMix={value:officeMix}
@@ -98,6 +101,7 @@ export function addBays(shader,skin,tenants){
       uniform float officeMix[16];
     #endif
     uniform vec4 openings[16];
+    ${occupiedSuite}
 
     // Intersect the eye ray with the first wall, floor or ceiling.
     // Keep the entire interior inside the aperture, including on corners.
@@ -246,6 +250,14 @@ export function addBays(shader,skin,tenants){
         #ifdef COUNTY_INTERIORS
           float office=customGlass?.61:officeMix[materialId];
           vec2 point=(floor(coord)+.5)/256.;
+          #ifdef COUNTY_SUITES
+            // The light belongs to the suite behind both panes. Its
+            // blinds and the reflected street still vary across them.
+            if(!customGlass&&office>=.67){
+              float pane=mod(floor(coord.x)+mod(floor(coord.y),2.),2.);
+              point.x-=pane/256.;
+            }
+          #endif
           vec2 uvLights=mix(point,coord/256.,smoothstep(.12,.60,footprint));
           vec4 lampsAt=textureGrad(tenantMap,uvLights,dx/256.,dy/256.);
           vec2 energy=mix(lampsAt.rg,lampsAt.ba,office);
@@ -269,6 +281,16 @@ export function addBays(shader,skin,tenants){
         if(customGlass)light=vec3(.006,.011,.022)+vColor.rgb*(.73+.34*key);
         vec2 dir=-vec2(dot(V,vec3(N.z,0.,-N.x)),V.y)/max(.08,abs(dot(N,V)));
         interior=light*.79;
+        #ifdef COUNTY_SUITES
+          if(!customGlass){
+            float clearView=(1.-smoothstep(.11,.35,footprint))*
+              (1.-smoothstep(44100.,202500.,range2));
+            if(clearView>.001){
+              vec3 suite=throughGlass(p,dir,floor(coord),key,light,office,footprint);
+              interior=mix(light*.55,suite,clearView);
+            }else interior=light*.55;
+          }else
+        #endif
         if(closeUp>.001)interior=roomLight(p,dir*vec2(1.32,1.05),key,light,closeUp);
         vec3 R=reflect(-V,N);
         float angle=1.-min(1.,abs(dot(N,V)));

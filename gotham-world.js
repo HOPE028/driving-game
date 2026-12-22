@@ -31,6 +31,7 @@ import {yachtBasin} from './gotham-basin.js'
 import {riverMirror} from './gotham-reflections.js'
 import {harborWater} from './gotham-water.js'
 import {tenantLights} from './gotham-facades.js'
+import {furnishRooms} from './gotham-interiors.js'
 import {windowGlass} from './gotham-skyline.js'
 import {posterSheet} from './gotham-posters.js'
 import {marquees} from './gotham-retail.js'
@@ -210,7 +211,7 @@ function countyWorld(root,max,scene,city,spawn,scans,photos,ultra,buildings,frei
   // their backs before the window and masonry fragment work.
   facades.mat.side=T.FrontSide
   const skin=max?buildings:null
-  let tenants
+  let tenants,suites
   if(ultra&&skin&&scans?.stucco){
     const {bytes,size}=tenantLights()
     tenants=new T.DataTexture(bytes,size,size)
@@ -220,9 +221,12 @@ function countyWorld(root,max,scene,city,spawn,scans,photos,ultra,buildings,frei
     tenants.generateMipmaps=true
     tenants.anisotropy=4
     tenants.needsUpdate=true
+    suites=new T.CanvasTexture(furnishRooms())
+    suites.flipY=false
+    staticSheet(suites)
   }
   const horizon={value:0}
-  windowGlass(facades.mat,skin,tenants,horizon)
+  windowGlass(facades.mat,skin,tenants,horizon,suites)
   const b={
     horizon,
     cargo:freight?freightBatch(freight):null,
@@ -394,6 +398,7 @@ function countyWorld(root,max,scene,city,spawn,scans,photos,ultra,buildings,frei
       weather.dispose()
       lighting.dispose()
       tenants?.dispose()
+      suites?.dispose()
       buildings?.dispose()
       lights.map.userData.elevated?.dispose()
       lights.map.dispose()

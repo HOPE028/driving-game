@@ -4,6 +4,8 @@ import {registerHooks} from 'node:module'
 import * as T from '../vendor/three.module.min.js'
 import {Batch} from '../scenery.js'
 import {piers,tide,landAt} from '../gotham-geography.js'
+import {furnishRooms,roomCount,roomSize} from '../gotham-interiors.js'
+import {windowGlass} from '../gotham-skyline.js'
 import {tenantLights,wallMap,addBays} from '../gotham-facades.js'
 
 const hook=registerHooks({resolve(id,context,next){
@@ -203,4 +205,41 @@ test('cornice pools stay fixed to the top storey and the atlas cell through chan
     assert.ok(wallMap(id,2,rows,seed)[3]%32<26)
   }
   assert.equal(results.size,2)
+})
+
+test('Plus suites allocate one clipped foreground and rear cell per layout on a single sheet',()=>{
+  const layers=[],gradient={addColorStop(){}}
+  let depth=0,active,origin
+  const ctx=new Proxy({
+    save(){depth++},
+    restore(){if(--depth===0)active=null},
+    translate(x,y){if(!active)origin={x,y}},
+    clip(){active=[];layers.push({...origin,active})},
+    createRadialGradient(){return gradient},
+    createLinearGradient(){return gradient}
+  },{get:(target,method)=>target[method]??((...args)=>{
+    if(method==='fillRect'||method==='ellipse')active.push(args.join(','))
+  })})
+  const sheet=furnishRooms({getContext:()=>ctx})
+  assert.equal(depth,0)
+  assert.deepEqual([sheet.width,sheet.height],[roomSize,roomSize])
+  assert.equal(layers.length,roomCount*2)
+  assert.deepEqual(layers.map(v=>[v.x,v.y]),Array.from({length:32},(_,i)=>[(i%4)*512,(i>>2)*256]))
+  const walls=layers.slice(0,roomCount),furniture=layers.slice(roomCount)
+  for(const set of [walls,furniture]){
+    assert.equal(new Set(set.map(w=>w.active.join('|'))).size,roomCount)
+  }
+  assert.ok(furniture.every(f=>f.active.length>7&&!f.active.includes('0,0,512,256')))
+})
+
+test('only the top finish uses the furnished room shader and its shared texture',()=>{
+  for(const top of [false,true]){
+    const wall=new T.MeshBasicMaterial(),sheet=top?{}:undefined
+    const shader={uniforms:{},vertexShader:T.ShaderLib.basic.vertexShader,fragmentShader:T.ShaderLib.basic.fragmentShader}
+    windowGlass(wall,{},top?{}:undefined,{value:1200},sheet)
+    wall.onBeforeCompile(shader)
+    assert.equal(wall.defines.COUNTY_SUITES,top?1:undefined)
+    assert.equal(shader.uniforms.suiteSheet?.value,sheet)
+    wall.dispose()
+  }
 })
