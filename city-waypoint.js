@@ -40,10 +40,12 @@ export function waypoints(layout=city){
   }
   group('Scenic drives',scenicDrives(layout),true)
   group('Districts',layout.starts??(layout.highway?gothamDistricts:districts))
-  group('Landmarks',layout.places??(layout.highway?gothamLandmarks:[
+  const places=layout.county?layout.places.filter(p=>!p.freight):layout.places
+  group('Landmarks',places??(layout.highway?gothamLandmarks:[
     ...hikariLandmarks,
     ...circles.filter(h=>!locations.has(h.name)).map(h=>({name:h.name,spawn:{x:h.x+h.radius,z:h.z}}))
   ]))
+  if(layout.county)group('Freight piers and gates',layout.places.filter(p=>p.freight))
   if(!layout.highway)group('Connections',decks.filter(d=>!locations.has(d.name)).map(d=>({
     name:d.name,spawn:d.line[Math.floor(d.line.length*.5)]
   })))

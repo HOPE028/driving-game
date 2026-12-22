@@ -12,7 +12,8 @@ import {Batch} from '../scenery.js'
 import {seawall,railBounds} from '../gotham-seawall.js'
 import {quayPlants} from '../gotham-esplanade.js'
 import {pierAccess} from '../gotham-wharves.js'
-import {feeder,freighter} from '../gotham-freighters.js'
+import {feeder} from '../gotham-shipping.js'
+import {freighter} from '../gotham-freighters.js'
 
 const hook=registerHooks({resolve(id,ctx,next){
   if(id!=='three')return next(id,ctx)

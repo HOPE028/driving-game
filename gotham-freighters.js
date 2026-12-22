@@ -1,3 +1,4 @@
+import {beam,pitch} from './gotham-shipping.js'
 import {tide} from './gotham-geography.js'
 import {roomMap} from './gotham-facades.js'
 import {castPanels} from './gotham-viaduct.js'
@@ -5,27 +6,7 @@ import {container,containerHeight,hardware} from './gotham-freight.js'
 
 const sides=[-1,1],iron=0x454853,steel=0x728192,tar=0x192332,white=0xd8d7cc
 const blue=0xb4e1fd,gold=0xffd183,vermilion=0xd45825,warn=0xf2a648
-const deck=tide+4.8,beam=17.84,pitch=12.5
-const names=new Map([
-  [31,'Eastgate'],[37,'Northwind'],[40,'Adams Star'],[49,'Bristol Bay'],
-  [55,'Resolve'],[76,'Mariner'],[82,'Meridian']
-])
-
-export const cranePier=(pier,i)=>pier.width>=23&&pier.length>96&&i%3===1
-
-// Shallow-draft feeders lie on the crane side, bows towards the channel.
-// Reserve room for the aft house, a full number of 40 ft bays, the
-// tapered bow and the mooring dolphins beyond both ends.
-export function feeder(pier,i){
-  if(!cranePier(pier,i))return
-  const {x,z,nx,nz,width}=pier
-  const bays=Math.floor((pier.length-51)/pitch)
-  const length=36+pitch*bays
-  const start=(pier.length-length)*.5
-  const side=width*.5+beam*.5+1.19
-  return {x:x+nx*start+nz*side,z:z+nz*start-nx*side,nx,nz,length,beam,bays,start,
-    name:names.get(i)??'Gotham '+(i+1),paint:[0x264663,0x953c29,0x22635d,0x3e4b66][i%4],seed:i}
-}
+const deck=tide+4.8
 
 // Lifted forecastle, raked waterline, narrow stem and squared transom.
 // Each row is station, fraction of beam, deck rise and underwater rake.

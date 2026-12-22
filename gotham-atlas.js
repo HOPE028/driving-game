@@ -1,4 +1,5 @@
-import {aprons,storage} from './gotham-terminal.js'
+import {aprons,storage,terminal,terminalPoint,gates,front,back,loadingGate} from './gotham-terminal.js'
+import {berths} from './gotham-shipping.js'
 import {position,shores,lakes,parks,beaches,piers,sandStart,landmarks,runways} from './gotham-geography.js'
 import {offset} from './gotham-network.js'
 
@@ -27,7 +28,34 @@ function seal({point,length}){
 }
 
 const sand='#f3c98b',green='#236552',sea='#0d2b42'
-export function countyLand(group){
+// These lanes are open to the player but outside AI traffic routing.
+// Draw the same curb cuts on the rotating map and the full chart. Keep
+// real gaps in the fence line at the seven numbered terminal entrances.
+export function portPlan(layout){
+  const drives=[],rails=[],hulls=[],decks=[]
+  for(const [pier,{road,s,mouth,half}] of layout.network.docks.byPier){
+    drives.push([offset(road.sample(s-mouth)),offset(road.sample(s+mouth)),
+      offset(pier,1,half),offset(pier,1,-half)])
+  }
+  const slab=(u,v,w,h)=>[[u-w,v-h],[u+w,v-h],[u+w,v+h],[u-w,v+h]].map(t=>terminalPoint(...t))
+  for(const u of gates){
+    drives.push(slab(u,0,7.5,front+1))
+    for(const side of [-1,1])drives.push(slab(u,side*91,7,77))
+  }
+  const a=loadingGate
+  drives.push(slab(a.u,-(back+a.depth+168)/2,7,(back+a.depth-168)/2))
+  for(const t of terminal)if(t.type==='rail')rails.push(slab(t.u,t.v,t.w/2,1.5))
+  for(const {ship} of berths){
+    const {length:l,beam}=ship
+    const h=beam/2,p=(s,d)=>offset(ship,s,d)
+    hulls.push([p(0,-6),p(5,-h),p(l-15,-h),p(l-6,-5),p(l,0),p(l-6,5),p(l-15,h),p(5,h),p(0,6)])
+    decks.push([p(6,-6),p(17,-6),p(17,6),p(6,6)])
+  }
+  return [[drives,'#85adbb'],[rails,'#243342'],[hulls,'#479289'],[decks,'#b8dbdc']]
+}
+
+const shapes=polygons=>polygons.map(points=>path(points)+'Z').join('')
+export function countyLand(group,layout){
   group.replaceChildren()
   for(const {points} of shores)polygon(group,points,'#253f53','#307295',145)
   for(const {points} of shores)polygon(group,points,'#25394c','#608ba4',26)
@@ -37,6 +65,7 @@ export function countyLand(group){
   for(const beach of beaches)polygon(group,seal(beach),sand,sand,32)
   for(const {points} of runways)polygon(group,points,'#47677f','#88a0b4',9)
   for(const {points} of aprons)polygon(group,points,'#47596a','#8195a9',3)
+  if(layout)for(const [polygons,fill] of portPlan(layout))element(group,'path',{d:shapes(polygons),fill,stroke:'none'})
   element(group,'path',{d:storage.map(({points})=>path(points)+'Z').join(''),fill:'#c99766'})
   for(const {points} of landmarks)polygon(group,points,'#7c7796','#eabffe',8)
 }
@@ -161,7 +190,11 @@ export function countyAnnotations(layout,box,width){
   }
   for(const beach of beaches)mark(beach.name,beach.point(beach.length/2,12),sand)
   for(const site of landmarks)mark(site.name,site,lilac)
-  for(const place of [...layout.starts,...layout.places])if(!used.has(place.name))mark(place.name,place.spawn,ink)
+  for(const place of [...layout.starts,...layout.places]){
+    if(used.has(place.name))continue
+    if(!place.freight)mark(place.name,place.spawn,ink)
+    else if(unit<=(place.mark.number?2.8:5))mark(place.name,place.mark,'#b6fbe4')
+  }
   // Pick the straightest visible stretch near the middle of each road.
   // Keep the lettering upright even on southbound and westbound streets.
   const cx=left+w/2,cz=top+h/2,nearby=new Map()
@@ -241,16 +274,77 @@ export function countyLabels(group,exits,layout,box=layout.chart,width=990){
   polygon(key,[position(782,69),position(771,98),position(782,91),position(793,98)],'#b9deef','none')
 }
 
+// Reuse the live survey. No parcel planning or scene references in the
+// HUD, and no need to run the city's surface simulation on the phone.
+function neighbourhood(blocks){
+  const paths=new WeakMap(),active=new Set()
+  const colors={garden:'#1b5149',parking:'#314959',yard:'#3b4449',building:'#344e66'}
+  function plot({lots,courts}){
+    const layers={}
+    function layer(name){return layers[name]??=new Path2D()}
+    for(const {x,z,outline,use,width,depth} of courts){
+      const p=layer(use)
+      if(!outline)p.rect(x-width/2,z-depth/2,width,depth)
+      else{
+        p.moveTo(x+outline[0][0],z+outline[0][1])
+        for(let i=1;i<outline.length;i++)p.lineTo(x+outline[i][0],z+outline[i][1])
+        p.closePath()
+      }
+    }
+    for(const {x,z,rx,rz,width,depth} of lots){
+      const a=width/2,b=depth/2,p=layer('building')
+      p.moveTo(x+rx*a+rz*b,z+rz*a-rx*b)
+      p.lineTo(x-rx*a+rz*b,z-rz*a-rx*b)
+      p.lineTo(x-rx*a-rz*b,z-rz*a+rx*b)
+      p.lineTo(x+rx*a-rz*b,z+rz*a+rx*b)
+      p.closePath()
+    }
+    return layers
+  }
+  let layers=[]
+  return (ctx,car)=>{
+    // Look far enough beyond the corners for the widest speed zoom.
+    // Reassemble the four fills only when a relevant block changes.
+    let changed=false
+    for(const block of active)if(!blocks.has(block.courts)||
+      Math.abs(car.x-block.x)>673||Math.abs(car.z-block.z)>673){
+      active.delete(block)
+      changed=true
+    }
+    for(const block of blocks.values()){
+      if(Math.abs(car.x-block.x)>617||Math.abs(car.z-block.z)>617||active.has(block))continue
+      if(!paths.has(block))paths.set(block,plot(block))
+      active.add(block)
+      changed=true
+    }
+    if(changed){
+      layers=[]
+      for(const [name,fill] of Object.entries(colors)){
+        const p=new Path2D()
+        for(const block of active){
+          const layer=paths.get(block)[name]
+          if(layer)p.addPath(layer)
+        }
+        layers.push([p,fill])
+      }
+    }
+    for(const [path,fill] of layers){ctx.fillStyle=fill;ctx.fill(path)}
+  }
+}
+
 // Cache a local section of each layer. No full-county path is tessellated
 // per frame, even with multiple levels beneath the player's location.
-export function countyMini(layout){
+export function countyMini(layout,blocks){
+  const district=blocks&&neighbourhood(blocks)
   const {segments}=layout.network
   const areas=[]
   for(const [regions,color] of [[shores,'#1d3445'],[parks,'#155343'],[lakes,sea],
-    [beaches,sand],[runways,'#597189'],[landmarks,'#927eab'],[piers,'#648496'],[aprons,'#394f60'],[storage,'#bc8b61']]){
+    [beaches,sand],[runways,'#597189'],[landmarks,'#927eab'],[piers,'#648496'],[aprons,'#394f60']]){
     const outline=regions.map(region=>path(region.points??seal(region))+'Z').join('')
     areas.push([new Path2D(outline),color])
   }
+  for(const [polygons,color] of portPlan(layout))areas.push([new Path2D(shapes(polygons)),color])
+  areas.push([new Path2D(shapes(storage.map(t=>t.points))),'#bc8b61'])
   const palette=[
     ['#69809a','#49617a',12],['#aec4d7','#586f8b',17],
     ['#9be4ff','#467489',19],['#ffcd76','#906a3e',27],['#81efce','#436e6b',10],
@@ -316,6 +410,7 @@ export function countyMini(layout){
     }
     ctx.lineJoin=ctx.lineCap='round'
     for(const [p,color] of areas){ctx.fillStyle=color;ctx.fill(p)}
+    district?.(ctx,car)
     for(const i of [5,6,0,1,2,3,4,7])stroke(ctx,below[i],i)
     ctx.save()
     ctx.globalAlpha=.34

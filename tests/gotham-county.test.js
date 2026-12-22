@@ -2,7 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {CrashRecovery} from '../crash-recovery.js'
 import {county} from '../gotham-county.js'
-import {countyAnnotations} from '../gotham-atlas.js'
+import {districtPins} from '../city-menu.js'
+import {portPlan,countyAnnotations} from '../gotham-atlas.js'
 import {beaches,courtRadius,landAt,landmarks,metre,pierAt,piers,position,reserved,runways,sandStart,shallowsEnd,tide} from '../gotham-geography.js'
 import {outerLane} from '../gotham-lanes.js'
 import {distance,offset,nearest} from '../gotham-network.js'
@@ -493,4 +494,45 @@ test('driveways meet their entrance walks and face inwards at the end of the roa
   const {spawn}=county.starts.find(stop=>stop.id==='county-narrows')
   const site=landmarks.find(s=>s.kind==='asylum')
   assert.ok((spawn.z-site.z)*Math.cos(spawn.yaw)>0)
+})
+
+test('the county picker keeps every start selectable on the same map',()=>{
+  const [x,z,w,h]=county.chart,space=w*.082
+  const places=districtPins(county.starts,space)
+  for(const [i,p] of places.entries()){
+    const spot=county.starts[i]
+    assert.ok(distance(p,spot.spawn)<space,spot.name)
+    assert.ok(p.x>x+space/2&&p.x<x+w-space/2&&p.z>z+space/2&&p.z<z+h-space/2,spot.name)
+    for(const other of places.slice(0,i))assert.ok(distance(p,other)>=space,spot.name)
+  }
+})
+
+test('the two dock charts and route picker agree at each numbered freight entrance',()=>{
+  const [[drives],[rails],[hulls],[decks]]=portPlan(county)
+  assert.equal(hulls.length,7)
+  assert.equal(hulls.length,decks.length)
+  assert.ok(rails.length>=3)
+  const open=network.docks.byPier
+  for(const [i,[pier,{road,s}]] of [...open].entries()){
+    const pts=drives[i]
+    const mid=(a,b)=>({x:(a.x+b.x)/2,z:(a.z+b.z)/2})
+    assert.ok(distance(mid(pts[0],pts[1]),road.sample(s))<1.5)
+    assert.ok(distance(mid(pts[2],pts[3]),pier)<1.1)
+  }
+  const stops=county.places.filter(p=>p.freight)
+  assert.equal(stops.length,14)
+  for(const {id,name,spawn,mark} of stops){
+    const [key,n]=id.split('-')
+    const pier=key==='pier'
+    const dock=pier?open.get(piers[n-1]):null
+    const road=pier?dock.road.name:n==='7'?'Gate 7 Rd':'Tricorner Yards'
+    const target=network.streets.find(r=>r.name===road)
+    const p=nearest(target,spawn)
+    assert.ok(p.error<2.25,name)
+    if(pier)assert.ok(Math.abs(p.s-dock.s)<1,name)
+    else assert.ok(distance(p,mark)<15,name)
+    const w=county.chart[2]/26,h=county.chart[3]/26
+    const labels=countyAnnotations(county,[mark.x-w/2,mark.z-h/2,w,h],860)
+    assert.ok(labels.some(l=>l.name===name&&l.link===mark),name)
+  }
 })

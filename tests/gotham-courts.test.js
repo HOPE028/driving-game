@@ -57,10 +57,13 @@ test('Diamond promenade continues across lot lines with a continuous tyre surfac
   const grass=()=>surface.patch(436,4020,{surface:'paving'}).surface
   assert.equal(grass(),'grass')
   const replacement={...north}
-  surface.load([replacement])
+  const plots=[replacement],lots=[]
+  surface.load(plots,lots,448,4000)
+  assert.equal(surface.blocks.get(plots).lots,lots)
   surface.release([south,north])
   assert.equal(grass(),'grass')
-  surface.release([replacement])
+  surface.release(plots)
+  assert.equal(surface.blocks.size,0)
   assert.equal(grass(),'paving')
 })
 

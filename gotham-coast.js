@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {Batch} from './scenery.js'
 import {shores,parks,lakes,beaches,piers,contains,landAt,shallowsEnd,tide,runways} from './gotham-geography.js'
-import {cranePier,feeder} from './gotham-freighters.js'
+import {cranePier,feeder} from './gotham-shipping.js'
 import {mooring} from './gotham-marina.js'
 import {pylon} from './gotham-pylons.js'
 

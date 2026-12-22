@@ -31,6 +31,25 @@ function choices(parent,name,options){
   }
 }
 
+// Downtown has five starts inside a few blocks. Space the buttons in
+// map units, keeping the actual spawn at the other end of each leader.
+export function districtPins(starts,gap){
+  const pins=starts.map(({spawn:{x,z}})=>({x,z}))
+  for(let pass=0;pass<24;pass++){
+    let moved=false
+    for(const [i,p] of pins.entries())for(let j=0;j<i;j++){
+      const q=pins[j],x=p.x-q.x,z=p.z-q.z,d=Math.hypot(x,z)
+      if(d>=gap)continue
+      const shift=(gap*1.01-d)/2
+      const dx=d?shift*x/d:shift,dz=d?shift*z/d:0
+      p.x+=dx;p.z+=dz;q.x-=dx;q.z-=dz
+      moved=true
+    }
+    if(!moved)break
+  }
+  return pins
+}
+
 export function setupCityMenu(confirm){
   const origin=el('cityOrigin'),atlas=el('cityAtlas'),active=el('atlasActive')
   const time=choices(el('cityTime'),'time',[[false,'Day'],[true,'Night']])
@@ -75,7 +94,11 @@ export function setupCityMenu(confirm){
       const bucket=group??origin
       bucket.append(new Option(number+'   '+district.name,district.id))
     })
-    markers=list.filter(d=>layoutForDistrict(d.id)===layout).map(({id,name,spawn})=>{
+    const starts=list.filter(d=>layoutForDistrict(d.id)===layout)
+    const pins=layout.county?districtPins(starts,width*.082):null
+    const leaders=el('atlasLeaders')
+    leaders.replaceChildren()
+    markers=starts.map(({id,name,spawn},i)=>{
       const number=String(list.findIndex(d=>d.id===id)+1).padStart(2,'0')
       const pin=document.createElement('button'),caption=document.createElement('span')
       pin.type='button'
@@ -85,8 +108,16 @@ export function setupCityMenu(confirm){
       pin.textContent=number
       caption.textContent=name
       pin.append(caption)
-      pin.style.left=100*(spawn.x-left)/width+'%'
-      pin.style.top=100*(spawn.z-top)/height+'%'
+      const p=pins?.[i]??spawn
+      pin.style.left=100*(p.x-left)/width+'%'
+      pin.style.top=100*(p.z-top)/height+'%'
+      if(pins){
+        const line=document.createElementNS(chart.namespaceURI,'path')
+        line.setAttribute('d','M'+p.x+' '+p.z+'L'+spawn.x+' '+spawn.z)
+        leaders.append(line)
+        pin.onpointerenter=pin.onfocus=()=>{atlas.dataset.preview=name}
+        pin.onpointerleave=pin.onblur=()=>{delete atlas.dataset.preview}
+      }
       pin.onclick=()=>select(id)
       atlas.append(pin)
       return pin
@@ -101,9 +132,15 @@ export function setupCityMenu(confirm){
     updateSky()
     el('cityTime').disabled=locked
     el('cityTime').querySelector('legend').textContent=locked?'Night drive':'Time of day'
-    help.textContent=layout.county?'Gold roads are expressways. Green ramps connect them and the streets. Signs show this exit on the right and the next on the left. Drive on sand and in shallows. Deep water ends the drive.':locked?'Max Max Max + reflects traffic on wet roads. Orange shorelines mark open water. Entering it ends the drive.':dayHelp
+    help.textContent=layout.county?'Follow gold expressways and green ramps. Zoom the full map for exits, piers and freight gates. You can drive on sand and in the shallows. Deep water ends the drive.':locked?'Max Max Max + reflects traffic on wet roads. Orange shorelines mark open water. Entering it ends the drive.':dayHelp
     origin.value=district.id
-    for(const pin of markers)pin.setAttribute('aria-pressed',pin.dataset.district===district.id)
+    atlas.dataset.selection=district.name
+    delete atlas.dataset.preview
+    for(const [i,pin] of markers.entries()){
+      const on=pin.dataset.district===district.id
+      pin.setAttribute('aria-pressed',on)
+      if(layout.county)el('atlasLeaders').children[i].classList.toggle('chosen',on)
+    }
     el('cityDescription').textContent=district.description
     let lines=layout.county?[]:layout.routes
     if(layout.county)lines=[district.road.line]

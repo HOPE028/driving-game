@@ -208,7 +208,7 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
     if(tile.terminal)for(const site of tile.terminal)terminalArt(b,site,false)
     tile.crowns=[]
     tile.courts=courts(layout.network,x,z,size,vicinity)
-    layout.pavement.courtyards.load(tile.courts)
+    layout.pavement.courtyards.load(tile.courts,tile.lots,x,z)
     for(const site of tile.courts){
       courtyard(b,site,false)
       if(site.use!=='yard')plantCourt(tile,site)

@@ -1,6 +1,8 @@
 import {position,metre,beaches,landmarks} from './gotham-geography.js'
 import {nearest,offset,roadNetwork,closestStreet} from './gotham-network.js'
 import {countyJunctions} from './gotham-junctions.js'
+import {berths} from './gotham-shipping.js'
+import {terminal} from './gotham-terminal.js'
 import {countySurface} from './gotham-surface.js'
 import {plunge} from './gotham-bay.js'
 
@@ -111,7 +113,30 @@ function visit(site){
     return spawn
   }}
 }
+// Route to the public road at the entrance. The ship and gate labels
+// sit beyond the curb, where the trip planner has no driveable edges.
+function freight(id,name,mark,approach){
+  let spawn
+  return {id,name,mark,freight:true,get spawn(){
+    if(spawn)return spawn
+    const {road,s,side}=approach(network())
+    const p=road.sample(s)
+    return spawn={...offset(p,side*2.15),yaw:Math.atan2(-side*p.nz,side*p.nx),level:0}
+  }}
+}
+const quays=berths.map(({pier,ship,number})=>{
+  const mark={x:pier.x+pier.nx*pier.length,z:pier.z+pier.nz*pier.length}
+  return freight('pier-'+number,'Pier '+number+' · '+ship.name,mark,n=>n.docks.byPier.get(pier))
+})
+const gates=terminal.filter(t=>t.type==='gate').sort((a,b)=>a.number-b.number).map(gate=>
+  freight('gate-'+gate.number,'Gate '+gate.number,gate,n=>{
+    const access=gate.number===7
+    const road=n.streets.find(r=>r.name===(access?'Gate 7 Rd':'Tricorner Yards'))
+    return {road,s:nearest(road,gate).s,side:access?-1:-gate.s}
+  }))
+
 export const countyPlaces=[
+  ...quays,...gates,
   ...landmarks.map(visit),
   place('dixon-wharf','Dixon Docks','Dixon Docks',209,579,1),
   place('diamond','Diamond District','Diamond Avenue',389,470,1),

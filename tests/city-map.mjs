@@ -97,13 +97,14 @@ export async function cityMapTest(page){
 
   await click('#chooseTrack')
   await click('[data-circuit=gotham]')
-  assert.equal(await page.locator('#cityAtlas button').count(),12)
+  assert.equal(await page.locator('#cityAtlas button').count(),21)
   assert.equal(await page.inputValue('#cityOrigin'),'trigate')
   await click('#cityAtlas [data-district=carmine]')
   assert.match(await page.textContent('#cityDescription'),/sand/)
   await launch('Gotham City')
   await click('#cityMapButton')
-  assert.equal(await drives().count(),7)
+  assert.equal(await drives().count(),20)
+  assert.equal(await page.locator('#cityDestination optgroup[label="Freight piers and gates"] option').count(),14)
   assert.equal(await page.locator('#cityChart[data-county]').count(),1)
   assert.equal(await page.locator('#cityDestination optgroup[label="Expressway exits"] option').count(),144)
   assert.equal(await page.locator('#cityDestination optgroup[label="Expressway entrances"] option').count(),84)
@@ -117,6 +118,12 @@ export async function cityMapTest(page){
   assert.ok((await page.getAttribute('#cityTrail','d')).startsWith('M'))
   await click('#cityZoomIn')
   assert.ok(await page.locator('#cityLabels .street').count()>0)
+  for(let i=0;i<5&&await page.isEnabled('#cityZoomIn');i++)await click('#cityZoomIn')
+  assert.ok(await page.evaluate(()=>{
+    const box=document.getElementById('cityChart').viewBox.baseVal
+    const {e:x,f:z}=document.getElementById('cityCursor').transform.baseVal.getItem(0).matrix
+    return x>=box.x&&x<=box.x+box.width&&z>=box.y&&z<=box.y+box.height
+  }))
   await click('#cityFit')
   assert.equal(await page.locator('#cityExits text').count(),0)
   const entrance=await page.locator('#cityDestination option[value^="Entrance 29B ·"]').getAttribute('value')

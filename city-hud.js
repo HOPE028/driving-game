@@ -24,7 +24,7 @@ function drawOverview(city){
   chart.dataset.city=city.id
   chart.toggleAttribute('data-county',!!city.county)
   if(city.county){
-    countyLand(document.getElementById('cityCoast'))
+    countyLand(document.getElementById('cityCoast'),city)
     countyRoads(routes,city)
     document.getElementById('cityGrid').setAttribute('d','')
     routes.dataset.city=key
@@ -114,7 +114,7 @@ function mapControls(panel,city,driver,signal){
   const chart=panel.querySelector('#cityChart'),fit=panel.querySelector('#cityFit')
   const plus=panel.querySelector('#cityZoomIn'),minus=panel.querySelector('#cityZoomOut')
   const bounds=boundsFor(city),maximum=city.county?26:5
-  let box=bounds,zoom=1,drag,moved=false
+  let box=bounds,zoom=1,drag,moved=false,follow=true
   function annotate(){
     if(!city.county)return
     const width=chart.clientWidth||920
@@ -136,13 +136,17 @@ function mapControls(panel,city,driver,signal){
   function scale(next,anchor){
     const factor=zoom/next
     let x=box[0]+box[2]/2,z=box[1]+box[3]/2
+    // Near the county edge the first window clamps far inland. Keep
+    // the car as the button anchor until the player picks a new focus.
     if(anchor){
+      follow=false
       x=anchor.x+(x-anchor.x)*factor
       z=anchor.y+(z-anchor.y)*factor
-    }else if(zoom===1&&driver()){
+    }else if(follow&&driver()){
       x=driver().x;z=driver().z
     }
     zoom=next
+    if(zoom===1)follow=true
     frame(x,z)
   }
   const change=steps=>Math.max(1,Math.min(maximum,zoom*1.6**steps))
@@ -169,6 +173,7 @@ function mapControls(panel,city,driver,signal){
     const dx=e.clientX-drag.x,dy=e.clientY-drag.y
     if(!moved&&Math.hypot(dx,dy)<5)return
     moved=true
+    follow=false
     const [x,z,w,h]=drag.box
     frame(x+w/2-dx*drag.unit,z+h/2-dy*drag.unit)
   },{signal})
@@ -241,7 +246,7 @@ export function cityHud(guide,layout=city){
   canvas.setAttribute('aria-label',tourCourse(layout.id).name+' streets and nearby traffic')
   const trip=document.getElementById('trip'),signal=document.getElementById('nextSignal')
   const district=document.getElementById('cityDistrict'),overview=cityOverview(guide,layout)
-  const mini=layout.county?countyMini(layout):layout.bay?roadMap(layout):null,streets=mini?null:navigationPath(layout)
+  const mini=layout.county?countyMini(layout,layout.pavement.courtyards.blocks):layout.bay?roadMap(layout):null,streets=mini?null:navigationPath(layout)
   const pointer=new Path2D('M0 -18 L13 13 L0 8 L-13 13 Z')
   const north=new Path2D('M0 -7 L5 5 L0 2 L-5 5 Z')
   const w=canvas.width,h=canvas.height

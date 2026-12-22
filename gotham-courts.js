@@ -228,10 +228,17 @@ function walkways(lot,X,Z,i,j){
 }
 
 export function courtSurfaces(){
-  const current=new Map()
+  const current=new Map(),blocks=new Map()
   return {
-    load(list){for(const site of list)current.set(site.id,site)},
-    release(list){for(const site of list)if(current.get(site.id)===site)current.delete(site.id)},
+    blocks,
+    load(list,lots,x,z){
+      if(lots)blocks.set(list,{x,z,lots,courts:list})
+      for(const site of list)current.set(site.id,site)
+    },
+    release(list){
+      blocks.delete(list)
+      for(const site of list)if(current.get(site.id)===site)current.delete(site.id)
+    },
     patch(x,z,ground){
       if(terminalAt(x,z)&&!ground.water&&!ground.shallow){
         ground.name='Tricorner Freight Terminal'
