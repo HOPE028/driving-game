@@ -5,6 +5,7 @@ import {mapLighting} from './night-lighting.js'
 import {cityCamera} from './monaco-post.js'
 import {streetProbe} from './monaco-reflections.js'
 import {createTunnelEcho} from './monaco-audio.js'
+import {trafficFilm,trafficCoordinates,asphaltFilm,markingFilm} from './gotham-asphalt.js'
 import {pavingLight,reliefLight} from './gotham-finish.js'
 import {inEastTunnel} from './gotham-expressway.js'
 
@@ -201,6 +202,8 @@ export function illumination(meshes,map,scans,ultra=false){
     tex.needsUpdate=true
     detail[name+'Map']={value:tex}
   }
+  const wear=ultra&&scans?.stucco&&map.userData.lightArea
+  if(wear)detail.trafficMap={value:trafficFilm()}
   const surfaces=['road','paint','walk','props','city','relief','metal','lawn','hardware']
   // Only County streams loose street furniture as a separate batch.
   if(meshes.coachwork)surfaces.push('coachwork')
@@ -212,13 +215,14 @@ export function illumination(meshes,map,scans,ultra=false){
     const mat=meshes[key].material,base=mat.onBeforeCompile
     const county=!!(map.userData.lightArea&&scans?.stucco)
     const stone=county&&['props','relief','metal','hardware','loose','ashlar'].includes(key)
+    const tracks=wear&&key==='road'
     const car=key==='coachwork'
     const floor=['road','paint','walk','lawn','sand'].includes(key)
     const elevated=map.userData.elevated&&['road','paint','metal','hardware'].includes(key)
     mat.userData.nightEmission='outgoingLight=daylightColor;'
     mat.customProgramCacheKey=()=>key+'-gotham-light'+(map.userData.lightArea?'-county':'')+(scans?'-scans':'')+(county?'-depth':'')+(ultra?'-ultra':'')+(elevated?'-deck':'')
     mat.onBeforeCompile=(shader,renderer)=>{
-      const pos='varying vec3 street,localSurface;\n'
+      const pos='varying vec3 street,localSurface;\n'+(tracks?'varying vec4 wheelPath;\n':'')
       Object.assign(shader.uniforms,detail)
       shader.uniforms.lightPlan={value:map}
       shader.uniforms.lightArea={value:area(map)}
@@ -227,10 +231,11 @@ export function illumination(meshes,map,scans,ultra=false){
       if(car)shader.uniforms.parkReflections=meshes.panes.material.userData.streetGlass
       if(elevated)shader.uniforms.elevatedPlan={value:map.userData.elevated}
       shader.vertexShader=pos+shader.vertexShader.replace('#include <begin_vertex>',
-        '#include <begin_vertex>\nstreet=position;localSurface=cameraPosition-position;')
+        '#include <begin_vertex>\nstreet=position;localSurface=cameraPosition-position;'+(tracks?trafficCoordinates:''))
       const fault=floor&&map.userData.fault
       shader.fragmentShader=pos+lampShader(shader,fault)+`
         uniform sampler2D lightPlan;
+        ${tracks?'uniform sampler2D trafficMap;':''}
         ${car?'uniform samplerCube parkReflections;':''}
         ${elevated?'uniform sampler2D elevatedPlan;':''}
         uniform vec4 lightArea;
@@ -248,6 +253,7 @@ export function illumination(meshes,map,scans,ultra=false){
         ${floor?`
           outgoingLight*=vec3(.092,.121,.185)+lit*vec3(.83,.77,.73);
           ${scans&&key==='road'?tar:''}
+          ${tracks?asphaltFilm:wear&&key==='paint'?markingFilm:''}
           ${county&&key==='walk'?pavingLight(ultra):''}
           vec2 glint=normalize(street.xz-cameraPosition.xz+vec2(.0001))*9.;
           vec3 spill=cityLight(street.xz+glint);

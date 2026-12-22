@@ -1,3 +1,4 @@
+import {wearingCourse} from './gotham-asphalt.js'
 import {kerbSlabs} from './gotham-stone.js'
 export {countySigns,countySignPlan} from './gotham-gantries.js'
 export {vacant} from './gotham-network.js'
@@ -7,7 +8,7 @@ import {streetEdges,streetPaint,curbstones,junctionGuides} from './gotham-crossi
 import {roadLamp} from './gotham-optics.js'
 import {agingLamp} from './gotham-lamplight.js'
 import {highwayLamp,signalMast} from './gotham-lamps.js'
-import {dividers} from './gotham-lanes.js'
+import {dividerCount,dividers} from './gotham-lanes.js'
 import {offset,vacant,bridgeSupport,drivewayAt} from './gotham-network.js'
 import {landAt} from './gotham-geography.js'
 
@@ -251,6 +252,24 @@ function reflectors(b,{a,b:end,type}){
   }
 }
 
+// A recessed stud sits in the gap between dashes. Follow the local
+// grade and expose the small sloped reflector to approaching traffic.
+function roadStud(b,p,lateral,dir){
+  const at=(x,z,h)=>{
+    const u=lateral+x,d=z*dir
+    return [p.x+u*p.nx+d*p.nz,p.y+h+p.grade*d,p.z+u*p.nz-d*p.nx]
+  }
+  const A=at(-.104,-.099,.008),B=at(.104,-.099,.008)
+  const C=at(.078,-.023,.044),D=at(-.078,-.023,.044)
+  const E=at(-.092,.087,.009),F=at(.092,.087,.009)
+  b.metal.quad(A,B,C,D,0x808480)
+  b.metal.quad(D,C,F,E,0x626566)
+  b.metal.quad(A,D,E,E,0x343940)
+  b.metal.quad(F,C,B,B,0x343940)
+  b.lights.quad(at(-.065,-.092,.021),at(.065,-.092,.021),
+    at(.062,-.035,.048),at(-.062,-.035,.048),0xfff0cc,undefined,.87)
+}
+
 // Plate girders follow both edge normals on a curve. Keep the flanges
 // above six metres on a rising deck and clear of the lower traffic.
 function soffit(b,a,end,w){
@@ -293,7 +312,8 @@ export function paving(b,layout,seg,near){
   const centre=(a.s+end.s)/2
   const mid=road.sample(centre)
   if(!near){
-    ribbon(b.road,a,end,w,0,0xffffff,[0,a.s/12,((a.left??w)+(a.right??w))/12,end.s/12])
+    if(b.ultra)wearingCourse(b.road,seg,deck||slip?null:streetEdges(layout.network,seg,8))
+    else ribbon(b.road,a,end,w,0,0xffffff,[0,a.s/12,((a.left??w)+(a.right??w))/12,end.s/12])
     const rails=layout.pavement.barriers(seg)
     for(const rail of rails)parapet(b,rail)
     if(water||mid.y>.15){
@@ -366,6 +386,17 @@ export function paving(b,layout,seg,near){
     }
   }
   if(deck||slip)laneGuidance(b,seg)
+  if(b.ultra&&(deck||slip&&road.lanes===2)){
+    for(let s=Math.ceil((a.s-7.5)/11)*11+7.5;s<end.s;s+=11){
+      if(intersection(road,s))continue
+      const p=road.sample(s)
+      if(slip)roadStud(b,p,0,1)
+      else for(const side of sides){
+        const n=dividerCount(side<0?p.left:p.right)
+        for(let i=0;i<n;i++)roadStud(b,p,dividers[i]*side,side)
+      }
+    }
+  }
   let edges
   if(!deck&&!slip){
     edges=streetEdges(layout.network,seg)
@@ -447,12 +478,14 @@ export function paving(b,layout,seg,near){
       marking(p,q,-.08,.08,white)
       continue
     }
-    for(const side of sides)for(const lane of dividers){
-      // Short, bold dashes delineate the new lanes. Terminate each
-      // divider independently where the tapered shoulder reaches it.
-      if(deck&&lane>road.halfAt((start+stop)*.5,side)-1.05)continue
-      const ink=lane>12?.119:.078
-      marking(p,q,lane*side-ink,lane*side+ink,white)
+    for(const side of sides){
+      // Check both ends. Each surveyed segment has only one taper.
+      const half=side<0?Math.min(p.left,q.left):Math.min(p.right,q.right)
+      const n=dividerCount(half)
+      for(let i=0;i<n;i++){
+        const lane=dividers[i],ink=lane>12?.119:.078
+        marking(p,q,lane*side-ink,lane*side+ink,white)
+      }
     }
   }
 }

@@ -438,7 +438,7 @@ export function groundTexture(kind,trackId='tsukuba') {
   ctx.putImageData(pixels,0,0);
   // The skid pad tiles in world metres. A kerbside drain would repeat
   // across the middle of the practice circles.
-  if(trackId!=='drift')roadDetails(ctx,random);
+  if(trackId!=='drift'&&trackId!=='county')roadDetails(ctx,random);
   for(let i=0;i<4200;i++) {
     const x=random()*N, y=random()*N, w=.4+random()*1.6;
     ctx.fillStyle=random()<.6?'#10111637':'#f8f7ed25';
@@ -450,7 +450,9 @@ export function groundTexture(kind,trackId='tsukuba') {
     ctx.fillStyle=i%3?'#1d192409':'#e9ddd407';
     for(const oy of [0,-N]) ctx.fillRect(x,y+oy,.7+random()*2,d);
   }
-  for(const seam of [N*.067,N*.704]) {
+  // Gotham Plus follows the lane survey. A straight join baked into a
+  // world-projected tile would run diagonally across all the curved roads.
+  if(trackId!=='county')for(const seam of [N*.067,N*.704]) {
     ctx.beginPath();
     ctx.moveTo(seam,0);
     for(let y=4;y<=N;y+=4) ctx.lineTo(seam+random()*2,y);

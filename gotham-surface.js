@@ -1,3 +1,4 @@
+import {laneFits} from './gotham-lanes.js'
 import {parkPlan} from './gotham-trails.js'
 import {courtSurfaces} from './gotham-courts.js'
 import {contactOverlap} from './vehicle-contact.js'
@@ -261,7 +262,7 @@ export function countySurface(network){
           if(!same&&Math.abs(p.y-height)>2.5)continue
           const junction=road.cuts?.some(q=>Math.abs(q.s-at)<14&&q.node.arms.length>1)
           for(const lane of lanes){
-            if(road.halfAt&&road.halfAt(at,lane)<Math.abs(lane)+1.2)continue
+            if(road.halfAt&&!laneFits(road.halfAt(at,lane),lane))continue
             const direction=road.kind==='ramp'?1:road.oneWay??(lane<0?-1:1),angle=Math.atan2(-p.nz*direction,p.nx*direction)
             const q=offset(p,lane)
             const cost=Math.hypot(q.x-x,q.z-z)+11*(1-Math.cos(angle-yaw))+(same?0:39)+(junction?14:0)

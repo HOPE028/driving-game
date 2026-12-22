@@ -71,9 +71,9 @@ export function stopPosition(index,approach,stop){
 
 // Build one short candidate list per road segment, not per dash. The
 // polygons are cached weakly and never retain a retired map.
-export function streetEdges(network,seg){
+export function streetEdges(network,seg,margin=0){
   const {mid,road,ds}=seg
-  const near=[],range=ds*.5+seg.span+4.4,height=(seg.a.y+seg.b.y)*.5
+  const near=[],range=ds*.5+seg.span+4.4+margin,height=(seg.a.y+seg.b.y)*.5
   for(const other of network.segments.around(mid.x,mid.z,range)){
     if(other.road===road||Math.abs((other.a.y+other.b.y)*.5-height)>1.47)continue
     const r=range+other.ds*.5+other.span

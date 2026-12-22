@@ -4,6 +4,15 @@
 export const laneCentres=[2.5,6.4,10.6,14.5,18.3]
 export const shoulders=[0,0,9.45,13.65,17.2,21]
 export const dividers=[4.47,8.57,12.55,16.4]
+// A stripe announces a usable lane. It needs the same clearance to
+// the rail as a car following the centre of that lane.
+export const laneFits=(half,lane)=>half>=Math.abs(lane)+1.2
+export function dividerCount(half){
+  let i=0
+  while(i<dividers.length&&laneFits(half,laneCentres[i+1]))i++
+  return i
+}
+
 const parallel=300
 const taper=94
 const compact=parallel+taper

@@ -242,7 +242,7 @@ function countyWorld(root,max,scene,city,spawn,scans,photos,ultra,buildings,frei
     max,ultra,spray:fountainSpray(clock),panes:ultra?shopGlass():null,contact:max?contactShade():null,
     beacon:max?lighthouseBeam(clock):null,
     city:facades,fascia:marquees(max,ultra),posters:posterSheet(max),signs:screenAtlas(max,clock,ultra),wheel:observationWheel(clock),
-    road:new Batch('Gotham · asphalt',groundTexture('road','drift')),
+    road:new Batch('Gotham · asphalt',groundTexture('road',ultra?'county':'drift')),
     paint:new Batch('Gotham · markings',null,{
       polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2,...paintDetail()
     }),
