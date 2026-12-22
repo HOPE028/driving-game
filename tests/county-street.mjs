@@ -27,6 +27,9 @@ const display=process.argv.includes('display')&&!parcel&&!dial
 const uhd=display&&ultra&&process.argv.includes('uhd')
 const level=process.argv.includes('recovery')?4:0
 const brief=display||parcel||process.argv.includes('brief')
+// Use the real moving clouds and moon for water and skyline comparisons.
+// A final bearing (degrees) on highway=trigate/3190/12/-75 looks sideways.
+const air=process.argv.includes('air')
 const dock=process.argv.includes('dock')
 // Sweep forwards while crossing multiple tile and detail boundaries.
 const audit=process.argv.includes('audit')
@@ -93,7 +96,7 @@ try{
       return path.startsWith(root)?route.fulfill({path}):route.abort()
     })
     await page.goto(url)
-    const meta=await page.evaluate(async({name,wet,ultra,skyline,dial,corner,arrival,dock,parcel,display,level,approach,profile,uhd,audit,crossing})=>{
+    const meta=await page.evaluate(async({name,wet,ultra,skyline,dial,corner,arrival,dock,parcel,display,level,approach,profile,uhd,audit,crossing,air})=>{
       const T=await import('three')
       const {county}=await import('/gotham-county.js')
       const {landmarks,piers}=await import('/gotham-geography.js')
@@ -224,9 +227,13 @@ try{
       if(inside)Object.assign(car,origin,site,{yaw:bearing-Math.PI/2})
       if(yard)Object.assign(car,origin,yard.terminalPoint(Number(ref),Number(arm)))
       const build=await loadCounty(county,origin,true,ultra)
-      const sky=new T.Group()
-      sky.name='Sky'
-      scene.add(sky)
+      const weather=air?(await import('/effects.js')).atmosphere(scene,'gotham'):null
+      if(weather)weather.set(wet,true)
+      else{
+        const sky=new T.Group()
+        sky.name='Sky'
+        scene.add(sky)
+      }
       const city=build(root,true,scene,ultra)
       const {exteriors}=await import('/gotham-addresses.js')
       if(exteriors.includes(site?.kind)){
@@ -338,6 +345,9 @@ try{
             const tall=site.height>=250,d=site.height*(tall?1.02:.88)+site.depth*.5
             camera.position.set(site.x+site.rx*(t-.45)*42-d*site.rz,site.height*(tall?.7:.32),site.z+site.rz*(t-.45)*42+d*site.rx)
             camera.lookAt(site.x,site.height*.5,site.z)
+          }else if(highway&&look){
+            const a=car.yaw+Number(look)*Math.PI/180
+            camera.lookAt(car.x-Math.sin(a)*60,at.y-.62,car.z-Math.cos(a)*60)
           }else if(site&&inspect)camera.lookAt(site.x,Math.min(17,site.height*.27),site.z)
           else camera.lookAt(car.x+heading*at.nz*34,at.y+3.5+heading*at.grade*34,car.z-heading*at.nx*34)
           const before=performance.now()
@@ -349,6 +359,7 @@ try{
             }
           }
           const startPrograms=renderer.info.programs?.length
+          weather?.step((now-last)/1000,at.s)
           city.update(now/1000,car.x,car.z,null,0,ultra&&level<3,car)
           if(approach){
             for(const mesh of loaded){
@@ -399,7 +410,7 @@ try{
       return {name,street:road.name,county:county.county,wet,ultra,
         ...(uhd?{width:renderer.domElement.width,height:renderer.domElement.height,uhd}:
           display?{width:quality.width,height:quality.height,level}:{})}
-    },{name,wet,ultra,skyline,dial,corner,arrival,dock,parcel,display,level,approach,profile,uhd,audit,crossing})
+    },{name,wet,ultra,skyline,dial,corner,arrival,dock,parcel,display,level,approach,profile,uhd,audit,crossing,air})
     console.log(meta)
     if(uhd)assert.equal(meta.width*meta.height,3840*2160)
     if(dial){
@@ -425,7 +436,14 @@ try{
       const result=await page.evaluate(args=>window.sweep(...args),args)
       assert.ok(result.frames>15&&result.triangles>300,'Insufficient samples or empty street')
       assert.deepEqual(errors,[])
-      await page.screenshot({path:out+'/'+i+'.jpg',type:'jpeg',quality:92,timeout:2500})
+      const file=out+'/'+i+'.jpg'
+      if(uhd){
+        // Capture the 3840 × 2160 render, without the browser's CSS resize.
+        // Encode only after timing the sweep, one image at a time.
+        const image=await page.evaluate(()=>document.querySelector('canvas').toDataURL('image/jpeg',.95))
+        assert.ok(image.startsWith('data:image/jpeg;base64,'))
+        writeFileSync(file,Buffer.from(image.split(',')[1],'base64'))
+      }else await page.screenshot({path:file,type:'jpeg',quality:92,timeout:2500})
       console.log(i,result)
       if(crossing&&i===3)assert.ok(result.crossed,'Missed bridge portal')
       if(approach)for(const [outer,layer] of Object.entries(result.layers)){

@@ -229,9 +229,9 @@ export function frontage(b,lot,max){
 
 // View-dependent glass and masonry reveals, in the same local bay
 // coordinates as the authored window frames. Signs and shops stay matte.
-export function windowGlass(material,skin,ultra=false){
+export function windowGlass(material,skin,tenants,horizon){
   if(skin)material.defines={...material.defines,COUNTY_BAYS:1}
-  if(skin&&ultra)material.defines.COUNTY_INTERIORS=1
+  if(skin&&tenants)material.defines.COUNTY_INTERIORS=1
   const base=material.onBeforeCompile
   material.onBeforeCompile=shader=>{
     base(shader)
@@ -303,6 +303,24 @@ export function windowGlass(material,skin,ultra=false){
         diffuseColor.rgb+=inset*reflection*(.19+.68*pow(facing,3.))*detail;
       }
     `)
-    if(skin)addBays(shader,skin)
+    if(skin)addBays(shader,skin,tenants)
+    if(tenants){
+      shader.uniforms.horizon=horizon
+      shader.fragmentShader='uniform float horizon;\n'+shader.fragmentShader.replace('#include <fog_fragment>',`
+        #if defined(USE_FOG) && defined(FOG_EXP2)
+          // Towers clear the denser mist near water level. Lights read
+          // further through the haze, right up to the streamed skyline.
+          float d=sqrt(range2);
+          float head=smoothstep(8.,145.,street.y);
+          float source=smoothstep(.058,.29,max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b)));
+          float air=fogDensity*d*(1.-.24*head-.31*source);
+          float mist=exp(-air*air);
+          float edge=1.-smoothstep(.74,.977,d/horizon);
+          gl_FragColor.rgb=mix(fogColor,gl_FragColor.rgb,mist*edge);
+        #else
+          #include <fog_fragment>
+        #endif
+      `)
+    }
   }
 }

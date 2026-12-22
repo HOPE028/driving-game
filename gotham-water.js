@@ -1,10 +1,11 @@
 import * as T from 'three'
+import {moonDirection} from './effects.js'
 import {waveGrid} from './gotham-water-grid.js'
 import {beaches,tide,sandStart} from './gotham-geography.js'
 
 // A camera-centred, non-uniform grid gives the breakers actual height.
 // Sampling in world space keeps the wave phase fixed during camera cuts.
-export function harborWater(root,light,clock,max){
+export function harborWater(root,light,clock,max,scene,ultra){
   const patches=waveGrid(max)
   const grid=new T.BufferGeometry()
   grid.setAttribute('position',new T.BufferAttribute(patches.positions,3))
@@ -14,7 +15,9 @@ export function harborWater(root,light,clock,max){
   const trail=new T.Vector4()
   const rough={value:0}
   const water=new T.ShaderMaterial({
-    uniforms:{clock,beachSlope:{value:-(tide+.04)/sandStart},lightPlan:{value:light},lightArea:{value:light.userData.lightArea},
+    defines:ultra?{BANK_MIRROR:1}:{},
+    uniforms:{bankProjection:{value:new T.Matrix4()},bankImage:{value:null},capture:{value:0},
+      moon:{value:moonDirection},mist:{value:scene.fog?.color??new T.Color(0x293957)},clock,beachSlope:{value:-(tide+.04)/sandStart},lightPlan:{value:light},lightArea:{value:light.userData.lightArea},
       beach:{value:beach},coast:{value:coast},wake:{value:wake},trail:{value:trail},rough,tide:{value:tide}},
     side:T.DoubleSide,
     vertexShader:`
@@ -56,6 +59,12 @@ export function harborWater(root,light,clock,max){
       }`,
     fragmentShader:`
       uniform sampler2D lightPlan;
+      uniform vec3 moon,mist;
+      #ifdef BANK_MIRROR
+        uniform sampler2D bankImage;
+        uniform mat4 bankProjection;
+        uniform float capture;
+      #endif
       uniform float clock,tide,rough,beachSlope;
       uniform vec4 lightArea,wake,trail;
       varying vec3 sea,normalWave;
@@ -69,14 +78,20 @@ export function harborWater(root,light,clock,max){
         float dist=length(view);
         view/=max(.001,dist);
         vec2 p=sea.xz;
-        float closeUp=1.-smoothstep(46.,245.,dist);
+        float footprint=length(fwidth(p));
+        float closeUp=(1.-smoothstep(56.,245.,dist))*(1.-smoothstep(.12,.72,footprint));
         vec2 ripples=vec2(0.);
-        vec3 n=normalWave;
+        // A wave may run through many pixels at the shore but only a
+        // fraction of one at grazing angles. Fade slope, not geometry.
+        vec3 n=mix(normalWave,vec3(0.,1.,0.),smoothstep(.67,5.1,footprint));
         float chop=0.;
         if(closeUp>0.){
           ripples=sin(p*vec2(3.7,5.2)+clock*vec2(-3.8,4.2)+sin(p.yx*1.4));
           ripples+=.42*cos(p.yx*vec2(8.2,9.6)+clock*vec2(6.9,-6.1)+sin(p*3.6));
-          n.xz+=ripples*(.025+.024*rough)*closeUp;
+          vec2 wind=vec2(.89,.46);
+          vec2 streaks=vec2(dot(p,wind),dot(p,vec2(-wind.y,wind.x)));
+          vec2 chopWave=sin(streaks*vec2(6.2,15.3)+vec2(5.6,-8.1)*clock+2.1*ripples);
+          n.xz+=(ripples*(.023+.022*rough)+chopWave*(.011+.014*rough))*closeUp;
           if(wake.z>0.){
             vec2 wakeDir=p-wake.xy;
             float r=length(wakeDir);
@@ -98,11 +113,27 @@ export function harborWater(root,light,clock,max){
         vec3 ray=reflect(-view,n);
         float grazing=1.-clamp(dot(n,view),0.,1.);
         float fresnel=.038+.962*pow(grazing,4.);
-        vec3 deep=vec3(.004,.026,.043);
-        vec3 sky=mix(vec3(.025,.069,.13),vec3(.115,.169,.238),smoothstep(-.1,.55,ray.y));
-        float crest=smoothstep(.04,.27,sea.y-tide);
-        vec3 color=mix(deep+crest*vec3(.009,.034,.038),sky,fresnel);
+        vec3 deep=vec3(.002,.0105,.017);
+        vec3 sky=mix(mist,vec3(.003,.007,.021),smoothstep(.018,.5,ray.y));
         vec2 heading=normalize(ray.xz+vec2(.0001));
+        #ifdef BANK_MIRROR
+          if(capture>0.){
+            // Stretch windows along reflected wave crests and break
+            // them up horizontally with the shorter wind ripples.
+            vec4 q=bankProjection*vec4(sea,1.);
+            vec2 uv=q.xy/(2.*max(.01,q.w))+.5;
+            vec2 lateral=vec2(-heading.y,heading.x);
+            float pitch=dot(n.xz,heading);
+            float span=mix(1.,.35,smoothstep(19.,125.,dist));
+            uv+=vec2(.142*dot(n.xz,lateral),pitch*.64+.008*ripples.x)*span;
+            float edge=max(abs(uv.x-.5),abs(uv.y-.5));
+            float blur=.26+smoothstep(.04,.18,abs(pitch))+.84*rough+.49*smoothstep(58.,185.,dist);
+            vec3 bank=textureLod(bankImage,clamp(uv,.001,.999),blur).rgb;
+            sky=mix(sky,bank,step(.01,q.w)*(1.-smoothstep(.448,.499,edge)));
+          }
+        #endif
+        float crest=smoothstep(.04,.28,sea.y-tide);
+        vec3 color=mix(deep+crest*vec3(.004,.016,.018),sky,.22+.73*fresnel);
         vec2 scatter=n.xz*22.+ripples*.51;
         if(dist<380.){
           vec3 lamps=reflection(p+heading*13.+scatter*.33)*.76+
@@ -110,9 +141,8 @@ export function harborWater(root,light,clock,max){
           float streak=clamp(.6+2.*n.y*dot(n.xz,heading)+.21*ripples.x,0.,1.);
           color+=lamps*(.09+.53*fresnel)*streak*(1.-smoothstep(255.,380.,dist));
         }
-        vec3 moon=normalize(vec3(-.48,.34,-.89));
         float highlight=max(0.,dot(ray,moon));
-        color+=vec3(.52,.73,.95)*(pow(highlight,196.)+.19*pow(highlight,23.));
+        color+=vec3(.36,.59,.87)*(pow(highlight,1510.)+.22*pow(highlight,177.))*(1.-rough);
         if(shore.y>0.||chop>0.){
           // Follow the displaced surface where it meets the actual
           // slope of the sand, including during the receding phase.
@@ -122,7 +152,7 @@ export function harborWater(root,light,clock,max){
           color+=vec3(.023,.064,.042)*shore.y*(1.-smoothstep(0.,.47,depth));
           color=mix(color,vec3(.55,.79,.86),clamp((wash+chop*.85)*lace,0.,.88));
         }
-        color=mix(color,vec3(.051,.073,.112),smoothstep(120.,1240.,dist));
+        color=mix(color,mist,smoothstep(150.,mix(1340.,870.,rough),dist));
         gl_FragColor=vec4(color,1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -182,6 +212,7 @@ export function harborWater(root,light,clock,max){
   }
   function update(time,car,wet,shore){
     ocean.visible=shore>0||car.groundY>1
+    if(scene.fog)water.uniforms.mist.value=scene.fog.color
     if(time<lastTime){
       ages.fill(0)
       emitted=cursor=expire=0
@@ -234,6 +265,7 @@ export function harborWater(root,light,clock,max){
     drops.visible=alive
     if(alive)location.needsUpdate=life.needsUpdate=true
   }
+  update.surface=ocean
   update.select=(frustum,eye,view,dryRadius)=>{
     if(ocean.visible)patches.select(frustum,eye,view,dryRadius)
   }

@@ -24,7 +24,9 @@ import {offset} from './gotham-network.js'
 import {beaches,parks,landmarks,landAt,parkAt,beachAt,reserved} from './gotham-geography.js'
 import {banks,bridgeTowers,waterfront} from './gotham-coast.js'
 import {countySigns,vacant} from './gotham-pavement.js'
+import {riverMirror} from './gotham-reflections.js'
 import {harborWater} from './gotham-water.js'
+import {tenantLights} from './gotham-facades.js'
 import {windowGlass} from './gotham-skyline.js'
 import {posterSheet} from './gotham-posters.js'
 import {marquees} from './gotham-retail.js'
@@ -210,8 +212,21 @@ function countyWorld(root,max,scene,city,spawn,scans,photos,ultra,buildings,frei
     skin.anisotropy=8
     skin.needsUpdate=true
   }
-  windowGlass(facades.mat,skin,ultra&&!!scans?.stucco)
+  let tenants
+  if(ultra&&skin&&scans?.stucco){
+    const {bytes,size}=tenantLights()
+    tenants=new T.DataTexture(bytes,size,size)
+    tenants.wrapS=tenants.wrapT=T.RepeatWrapping
+    tenants.magFilter=T.LinearFilter
+    tenants.minFilter=T.LinearMipmapLinearFilter
+    tenants.generateMipmaps=true
+    tenants.anisotropy=4
+    tenants.needsUpdate=true
+  }
+  const horizon={value:0}
+  windowGlass(facades.mat,skin,tenants,horizon)
   const b={
+    horizon,
     cargo:freight?freightBatch(freight):null,
     fabric:!!skin,
     max,ultra,spray:fountainSpray(clock),panes:ultra?shopGlass():null,contact:max?contactShade():null,
@@ -304,11 +319,12 @@ function countyWorld(root,max,scene,city,spawn,scans,photos,ultra,buildings,frei
   const lighting=illumination(meshes,lights.map,scans,ultra)
   if(max)b.exterior=(site,add)=>streamExterior(site,lighting.lighting,lights.map,add,ready)
   const finish=max?nightPaint(scene,meshes,lights.map):null
-  const water=harborWater(root,lights.map,clock,max)
+  const water=harborWater(root,lights.map,clock,max,scene,ultra)
   const blocks=countyStream(root,b,city,max,weather,finish,lights,city.junctions.nodes,spawn,[...docks,...trees.sites,...spans])
   // A tree behind the car and a factory around the corner may be
   // invisible at spawn. Compile one example per material in the same
   // colour space as the first driving frame, before the view is culled.
+  const mirror=ultra?riverMirror(scene,meshes,water.surface,blocks.reflectShore):null
   const before=scene.onBeforeRender
   let pending=max
   function prepare(renderer,active,camera,target){
@@ -316,7 +332,10 @@ function countyWorld(root,max,scene,city,spawn,scans,photos,ultra,buildings,frei
       pending=false
       const samples=new T.Group(),seen=new Set()
       root.traverse(mesh=>{
-        if(!mesh.isMesh||!mesh.geometry.attributes.position||seen.has(mesh.material))return
+        // The initially empty holders also carry a real, shared material.
+        // Compile them now so the first cargo block across a river does
+        // not have to link its program during a high-speed crossing.
+        if(!mesh.isMesh||seen.has(mesh.material))return
         seen.add(mesh.material)
         // Borrow the drawables without reparenting or cloning them.
         samples.children.push(mesh)
@@ -324,13 +343,14 @@ function countyWorld(root,max,scene,city,spawn,scans,photos,ultra,buildings,frei
       renderer.compile(samples,camera,scene)
       for(const program of renderer.info.programs)program.getUniforms()
       // A linked program can still incur a long first texture upload.
-      // Only prepare the maps actually used in this neighbourhood.
+      // Include maps carried by the empty batches as well.
       trees.prepare?.(renderer)
       const maps=new Set()
       for(const mat of seen)if(mat.map)maps.add(mat.map)
       for(const map of maps)if(map.image&&!map.isRenderTargetTexture)renderer.initTexture(map)
     }
     before.call(this,renderer,active,camera,target)
+    mirror?.reflect(renderer,camera)
   }
   scene.onBeforeRender=prepare
   const removeCulling=cullScenery(scene,Object.values(meshes),(frustum,camera,{clip})=>{
@@ -358,6 +378,7 @@ function countyWorld(root,max,scene,city,spawn,scans,photos,ultra,buildings,frei
       b.solids.debris.draw(b.solids,x,z)
     },
     dispose(){
+      mirror?.dispose()
       blocks.dispose()
       removeCulling()
       if(scene.onBeforeRender===prepare)scene.onBeforeRender=before
@@ -369,6 +390,7 @@ function countyWorld(root,max,scene,city,spawn,scans,photos,ultra,buildings,frei
       trees.dispose?.()
       weather.dispose()
       lighting.dispose()
+      tenants?.dispose()
       skin?.dispose()
       lights.map.userData.elevated?.dispose()
       lights.map.dispose()

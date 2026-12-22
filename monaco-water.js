@@ -84,7 +84,7 @@ const waves=`
 // Sample visibility on the water draw itself, after opaque buildings,
 // Armco and the car have written depth. Never wait for a query to finish.
 // A major camera change always gets a fresh reflection immediately.
-function waterVisibility(surface){
+export function waterVisibility(surface){
   let gl,query,pending=false,writing=false,visible=true,next=0,sample=false
   surface.onBeforeRender=renderer=>{
     if(!sample)return
@@ -118,6 +118,18 @@ function waterVisibility(surface){
     },
     dispose(){if(query)gl.deleteQuery(query)}
   }
+}
+
+export function reflectEye(mirror,camera,level,projection){
+  const e=mirror.matrix.copy(camera.matrixWorld).elements
+  // Mirror the eye through sea level and invert the vertical camera axis
+  // to restore handedness. Projecting world positions undoes that flip.
+  e[1]*=-1;e[9]*=-1;e[13]=2*level-e[13]
+  e[4]*=-1;e[6]*=-1
+  mirror.projectionMatrix.copy(camera.projectionMatrix)
+  mirror.projectionMatrixInverse.copy(camera.projectionMatrixInverse)
+  mirror.updateMatrixWorld(true)
+  projection.multiplyMatrices(mirror.projectionMatrix,mirror.matrixWorldInverse)
 }
 
 export function harbourWater(scene,b,meshes,level){
@@ -185,15 +197,7 @@ export function harbourWater(scene,b,meshes,level){
     lastEye.copy(camera.position)
     lastTurn.copy(camera.quaternion)
     lastWet=uniforms.rain.value
-    const e=mirror.matrix.copy(camera.matrixWorld).elements
-    // Mirror the eye through sea level and invert the vertical camera axis
-    // to restore handedness. Projecting world positions undoes that flip.
-    e[1]*=-1;e[9]*=-1;e[13]=2*level-e[13]
-    e[4]*=-1;e[6]*=-1
-    mirror.projectionMatrix.copy(camera.projectionMatrix)
-    mirror.projectionMatrixInverse.copy(camera.projectionMatrixInverse)
-    mirror.updateMatrixWorld(true)
-    uniforms.projection.value.multiplyMatrices(mirror.projectionMatrix,mirror.matrixWorldInverse)
+    reflectEye(mirror,camera,level,uniforms.projection.value)
     islands.fog=scene.fog
     try{
       renderer.setRenderTarget(target)

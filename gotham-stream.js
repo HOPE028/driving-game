@@ -1,4 +1,4 @@
-import {Box3,Vector3} from 'three'
+import {Box3,Mesh,Vector3} from 'three'
 import {spanDetail} from './gotham-spans.js'
 import {treeBed,treeTrunk} from './gotham-avenues.js'
 import {wharfDetail} from './gotham-coast.js'
@@ -143,8 +143,9 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
       for(const lot of parcels(layout.network,x,z,size)){
         if(lot.height>=19)silhouette(b,lot)
       }
-      for(const batch of [b.city,b.metal,b.lights]){
-        if(batch.pos.length)submit(meshes,batch.finish(root))
+      for(const key of ['city','metal','lights']){
+        const batch=b[key]
+        if(batch.pos.length)submit(meshes,batch.finish(root),key)
       }
     }
     far.set(id,{x,z,meshes})
@@ -328,6 +329,7 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
     shore=Math.max(0,1-bankDistance/920)
     const open=Math.max(shore,Math.min(1,height/16))
     const reach=buildingRanges(max,open).horizon
+    b.horizon.value=reach
     const sx=-Math.sin(yaw),sz=-Math.cos(yaw)
     for(const [id,tile] of far){
       if(distance(x,z,tile.x,tile.z)<=reach+120)continue
@@ -443,8 +445,24 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
     // Shrink its dry circle for both travel since then and camera offset.
     water?.(frustum,eye,view,bankDistance-Math.hypot(eye.x-hereX,eye.z-hereZ))
   }
+  // The river sees the same roofs and lit windows as the driver.
+  // Leave masonry relief, street furniture and shop interiors out of
+  // the low, rippled view. The mirror owns no GPU geometry.
+  function reflectShore(frustum,add){
+    for(const blocks of [tiles,far])for(const tile of blocks.values()){
+      const list=tile.meshes
+      if(!list.length||!frustum.intersectsBox(list.bounds))continue
+      for(const item of list){
+        const {key,mesh}=item
+        if(key!=='city'&&key!=='signs'&&key!=='wheel'&&key!=='lights'&&
+          !(key==='metal'&&tile.distance<420))continue
+        if(!frustum.intersectsBox(mesh.geometry.boundingBox))continue
+        add(item.bank??=new Mesh(mesh.geometry,mesh.material))
+      }
+    }
+  }
   stream(spawn.x,spawn.z,spawn.yaw,spawn.y)
-  return {stream,select,shadowGround:contactGround(tiles),dispose(){
+  return {stream,select,reflectShore,shadowGround:contactGround(tiles),dispose(){
     finishes.dispose()
     for(const tile of tiles.values()){
       retireModels(tile)

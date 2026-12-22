@@ -1,0 +1,120 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {registerHooks} from 'node:module'
+import * as T from '../vendor/three.module.min.js'
+import {tide} from '../gotham-geography.js'
+import {tenantLights} from '../gotham-facades.js'
+
+const hook=registerHooks({resolve(id,context,next){
+  if(id!=='three')return next(id,context)
+  return {url:new URL('../vendor/three.module.min.js',import.meta.url).href,shortCircuit:true}
+}})
+const {reflectEye}=await import('../monaco-water.js')
+const {riverMirror}=await import('../gotham-reflections.js')
+const {harborWater}=await import('../gotham-water.js')
+hook.deregister()
+
+test('the harbour reflects a rolled camera across the exact tide without mirroring street signs horizontally',()=>{
+  const real=new T.PerspectiveCamera(58,16/9,.12,3400)
+  const eye=new T.PerspectiveCamera(),projection=new T.Matrix4()
+  eye.matrixAutoUpdate=false
+  const point=new T.Vector3(-2750,tide,-4000)
+  for(const y of [1.03,17,118]){
+    real.position.set(-2870,y,-4090)
+    real.lookAt(point)
+    real.rotateZ(.19)
+    real.updateMatrixWorld()
+    reflectEye(eye,real,tide,projection)
+    assert.ok(Math.abs(eye.matrixWorld.determinant()-1)<1e-8)
+    const image=eye.getWorldPosition(new T.Vector3())
+    assert.ok(image.distanceTo(new T.Vector3(-2870,2*tide-y,-4090))<1e-8)
+    for(const dx of [-9,0,15]){
+      const water=point.clone()
+      water.x+=dx
+      const a=water.clone().project(real)
+      const b=water.applyMatrix4(projection)
+      assert.ok(Math.abs(a.x-b.x)+Math.abs(a.y+b.y)+Math.abs(a.z-b.z)<1e-8)
+    }
+  }
+})
+
+test('apartment and office windows keep separate warm and cool energy when filtered into the distance',()=>{
+  const {size,bytes}=tenantLights()
+  assert.deepEqual(bytes,tenantLights().bytes)
+  assert.equal(bytes.length,size*size*4)
+  const total=[0,0,0,0]
+  let dark=0,bright=0,adjacent=0,remote=0
+  const level=i=>bytes[i]+bytes[i+1]
+  for(let i=0;i<bytes.length;i+=4){
+    if(level(i)<7)dark++
+    if(level(i)>93)bright++
+    adjacent+=Math.abs(level(i)-level((i+4)%bytes.length))
+    remote+=Math.abs(level(i)-level((i+23*4)%bytes.length))
+    for(let c=0;c<4;c++)total[c]+=bytes[i+c]
+  }
+  assert.ok(dark>size*size*.28&&bright>size*size*.08)
+  assert.ok(total[0]>total[1]&&total[2]<total[3])
+  assert.ok(adjacent<remote*.9)
+})
+
+test('the water skips hidden streets and secondary views and returns its camera buffer on exit',()=>{
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera()
+  scene.fog=new T.FogExp2(0x293957,.00238)
+  const light=new T.Texture(),clock={value:1}
+  const {surface}=harborWater(scene,light,clock,true,scene,true)
+  const {uniforms}=surface.material[0]
+  const draw=new T.Mesh()
+  const mirror=riverMirror(scene,{},surface,(frustum,add)=>add(draw))
+  let visible=true,deleted=false,current=null,frames=0,released=false,bank
+  const gl={
+    QUERY_RESULT_AVAILABLE:11,createQuery:()=>({}),beginQuery(){},endQuery(){},
+    getQueryParameter:(q,key)=>key===11||visible,
+    deleteQuery(){deleted=true}
+  }
+  const renderer={
+    getContext:()=>gl,getRenderTarget:()=>current,setRenderTarget(t){current=t},
+    render(scene){
+      frames++
+      bank=scene
+      assert.ok(current.isWebGLRenderTarget&&bank.children.includes(draw))
+      current.addEventListener('dispose',()=>{released=true})
+    }
+  }
+  camera.position.y=4
+  function frame(t){
+    clock.value=t
+    camera.updateMatrixWorld()
+    mirror.reflect(renderer,camera)
+    surface.onBeforeRender(renderer)
+    surface.onAfterRender(renderer)
+  }
+  frame(1)
+  assert.equal(current,null)
+  assert.equal(frames,1)
+  assert.ok(!bank.children.includes(draw))
+  assert.equal(uniforms.capture.value,1)
+  frame(1.015)
+  assert.equal(frames,1)
+  current={}
+  frame(1.5)
+  assert.equal(frames,1)
+  current=null
+  frame(1.6)
+  assert.equal(frames,2)
+  visible=false
+  for(let n=0;n<20;n++){
+    camera.position.x+=1.8
+    frame(2+n*.05)
+  }
+  assert.equal(frames,2)
+  camera.position.x+=70
+  frame(3.5)
+  assert.equal(frames,3)
+  surface.visible=false
+  frame(4.1)
+  assert.equal(frames,3)
+  assert.equal(uniforms.capture.value,0)
+  mirror.dispose()
+  assert.ok(released&&deleted)
+  assert.equal(uniforms.bankImage.value,null)
+})

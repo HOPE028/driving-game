@@ -38,11 +38,48 @@ export function roomMap(seed){
   return [u+128+.001,v+.001,u+128+.124,v+.124]
 }
 
-export function addBays(shader,skin){
+// Two light channels per use. Mips average emitted energy across many
+// windows at once, instead of flickering between a dark and a lit room.
+// Keep coherent runs of tenants with their own blinds and colour balance.
+export function tenantLights(){
+  const size=256,bytes=new Uint8Array(size*size*4)
+  let seed=0x14a67eb5
+  const roll=()=>((seed=Math.imul(seed,1664525)+1013904223|0)>>>0)/4294967296
+  for(let y=0;y<size;y++){
+    const shift=roll()-.5
+    let end=0,warm,home,work
+    for(let x=0;x<size;x++){
+      if(x===end){
+        end=x+2+Math.floor(roll()*5)
+        warm=roll()
+        home=roll()+.19*shift
+        work=roll()+.42*shift
+      }
+      const dim=roll(),watt=.105+.6*roll()**1.67
+      const i=(x+y*size)*4
+      const tungsten=Math.min(1,Math.max(0,(warm-.25)*3.3+.21*dim))
+      const open=home*.55+dim*.45
+      const evening=work*.78+dim*.22
+      const lamp=watt*(open<.465?.015:open<.55?.22:1)
+      const strip=(.17+.61*watt)*(evening<.39?.03:evening<.5?.26:1)
+      bytes[i]=Math.round(255*lamp*tungsten)
+      bytes[i+1]=Math.round(255*lamp*(1-tungsten))
+      bytes[i+2]=Math.round(255*strip*tungsten*.47)
+      bytes[i+3]=Math.round(255*strip*(1-tungsten*.47))
+    }
+  }
+  return {bytes,size}
+}
+
+export function addBays(shader,skin,tenants){
+  if(tenants)shader.uniforms.tenantMap={value:tenants}
   shader.uniforms.baySheet={value:skin}
   shader.uniforms.openings={value:new Float32Array(openings.flat())}
   shader.fragmentShader=`
     uniform sampler2D baySheet;
+    #ifdef COUNTY_INTERIORS
+      uniform sampler2D tenantMap;
+    #endif
     uniform vec4 openings[16];
 
     // Intersect the eye ray with the first wall, floor or ceiling.
@@ -157,10 +194,25 @@ export function addBays(shader,skin){
         wall*=.72+.28*smoothstep(.09,2.17,street.y);
       #endif
       vec3 interior=vec3(.037,.038,.041);
+      #ifdef COUNTY_INTERIORS
+      if(glass>.002){
+      #else
       if(glass>.002&&visibility>0.){
+      #endif
         vec3 hash=fract(floor(coord).xyx*vec3(.1031,.11369,.13787));
         hash+=dot(hash,hash.zyx+19.19);
         float key=fract((hash.x+hash.y)*hash.z);
+        #ifdef COUNTY_INTERIORS
+          float office=step(.54,aperture.z-aperture.x);
+          vec2 point=(floor(coord)+.5)/256.;
+          vec2 uvLights=mix(point,coord/256.,smoothstep(.12,.60,footprint));
+          vec4 lampsAt=textureGrad(tenantMap,uvLights,dx/256.,dy/256.);
+          vec2 energy=mix(lampsAt.rg,lampsAt.ba,office);
+          vec3 lamp=mix(vec3(1.,.48,.179),vec3(1.,.73,.46),office);
+          vec3 tube=mix(vec3(.46,.696,1.),vec3(.76,.89,1.),office);
+          vec3 light=vec3(.003,.005,.01)+lamp*energy.r+tube*energy.g;
+          wall+=light*.041*recess*visibility;
+        #else
         // Neighbouring windows often share a tenant. Keep the light
         // temperature coherent along a suite and vary the blind per room.
         vec2 suite=floor(coord*vec2(.3333333,1.));
@@ -170,19 +222,6 @@ export function addBays(shader,skin){
         float hue=fract(groupKey*17.+key*.158);
         vec3 color=mix(vec3(1.,.53,.22),vec3(.48,.69,1.),smoothstep(.43,.73,hue));
         vec3 light=vec3(.006,.011,.022)+color*mix(.055,.57,fract(key*23.))*smoothstep(.43,.61,mix(key,groupKey,.36));
-        #ifdef COUNTY_INTERIORS
-          float floorKey=fract(dot(floor(coord.yx*vec2(1.,.104)),vec2(.3913,.61817)));
-          float office=step(.54,aperture.z-aperture.x);
-          float suiteLight=mix(key,groupKey,.37+.26*office);
-          float litRoom=smoothstep(.424,.59,suiteLight+.21*(floorKey-.46));
-          float temp=fract(13.*groupKey+key*.097);
-          vec3 tungsten=mix(vec3(1.,.349,.112),vec3(1.,.733,.464),smoothstep(.07,.6,temp));
-          vec3 overcast=mix(vec3(.49,.697,1.),vec3(.88,.911,1.),office*.55);
-          color=mix(tungsten,overcast,smoothstep(.55-.19*office,.71-.19*office,temp));
-          float emission=mix(.064,.563,fract(key*43.9));
-          emission*=.8+.21*smoothstep(.118,.39,abs(floorKey-.4));
-          light=vec3(.003,.005,.01)+litRoom*color*emission;
-          wall+=color*litRoom*emission*.037*recess*visibility;
         #endif
         if(customGlass)light=vec3(.006,.011,.022)+vColor.rgb*(.73+.34*key);
         vec2 dir=-vec2(dot(V,vec3(N.z,0.,-N.x)),V.y)/max(.08,abs(dot(N,V)));
@@ -211,7 +250,12 @@ export function addBays(shader,skin){
           if(!customGlass)interior/=1.+.45*max(interior.r,max(interior.g,interior.b));
         #endif
         interior+=skyline*fresnel+sampleBay.rgb*.026;
+        #ifdef COUNTY_INTERIORS
+          float inset=min(min(p.x,p.y),min(1.-p.x,1.-p.y));
+          interior*=1.-.30*visibility*(1.-smoothstep(.005,.057,inset));
+        #else
         interior=mix(vec3(.037,.038,.041),interior,visibility)*mix(.7,1.,smoothstep(.005,.057,min(min(p.x,p.y),min(1.-p.x,1.-p.y))));
+        #endif
       }
       // Coverage is a data channel. Never apply it to the wall's opacity.
       diffuseColor=vec4(mix(wall,interior,glass),1.);
