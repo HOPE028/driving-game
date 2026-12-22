@@ -36,6 +36,7 @@ globalThis.document={createElement(){
 const {loadVehicle,loadRivalVehicle}=await import('../vehicle-view.js')
 const {carplay}=await import('../carplay.js')
 const {Driving}=await import('../driving.js')
+const {sceneScaler}=await import('../scene-scale.js')
 const {rearView}=await import('../optics.js')
 const {AIView,remoteExterior}=await import('../ai-view.js')
 const {headlampPosition}=await import('../headlights.js')
@@ -628,11 +629,22 @@ for(const spec of CARS)test(spec.id+' localized damage, repair and race rules',a
   world.camera=new PerspectiveCamera(60,16/9,.1,1000)
   world.camera.position.set(car.x,1,car.z)
   world.rival=ai
-  world.renderer={render:noop}
+  // Exercise the main scene pass without a WebGL context.
+  let target=null,sceneDraws=0
+  world.scaler=sceneScaler()
+  t.after(()=>world.scaler.release())
+  world.weather.scatter=noop
+  world.renderer={
+    domElement:{width:1280,height:720},capabilities:{maxSamples:4},
+    getRenderTarget:()=>target,setRenderTarget:value=>{target=value},
+    render(scene){if(scene===world.scene)sceneDraws++}
+  }
   firstRival.bot.car.x=car.x
   firstRival.bot.car.z=car.z-27
   ai.update(car,1)
   game.render()
+  assert.equal(sceneDraws,1)
+  assert.equal(target,null)
   assert.equal(firstRival.body.geometry,ai.full)
   assert.equal(firstRival.sun.mesh.parent,firstRival.shadow)
   assert.ok(firstRival.shadow.visible && firstRival.sun.mesh.visible && firstRival.sun.mesh.geometry.drawRange.count>0)
