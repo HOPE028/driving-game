@@ -13,6 +13,7 @@ import {lamplight,lampShader} from './gotham-lamplight.js'
 import {halos,illumination,nightPaint} from './gotham-light.js'
 import {bridgeMetal} from './gotham-viaduct.js'
 import {contactShade,shopGlass,pavementFinish} from './gotham-finish.js'
+import {busStops} from './gotham-stops.js'
 import {streetTrees,courtyardPlants,treeTrunk} from './gotham-avenues.js'
 import {parkPlanting,parkPlan} from './gotham-trails.js'
 import {nursery} from './gotham-parks.js'
@@ -332,7 +333,9 @@ function countyWorld(root,max,scene,city,spawn,scans,photos,ultra,buildings,frei
   if(max)b.exterior=(site,add)=>streamExterior(site,lighting.lighting,lights.map,add,ready)
   const finish=max?nightPaint(scene,meshes,lights.map):null
   const water=harborWater(root,lights.map,clock,max,scene,ultra)
-  const blocks=countyStream(root,b,city,max,weather,finish,lights,city.junctions.nodes,spawn,[...docks,...trees.sites,...spans])
+  const {stops,occupied}=busStops(city,trees.sites)
+  b.atStop=occupied
+  const blocks=countyStream(root,b,city,max,weather,finish,lights,city.junctions.nodes,spawn,[...docks,...trees.sites,...spans,...stops])
   // A tree behind the car and a factory around the corner may be
   // invisible at spawn. Compile one example per material in the same
   // colour space as the first driving frame, before the view is culled.

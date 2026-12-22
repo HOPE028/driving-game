@@ -14,6 +14,7 @@ import {Batch} from './scenery.js'
 import {exteriors} from './gotham-addresses.js'
 import {scenerySections} from './scenery-culling.js'
 import {createShadowGround} from './shadow-ground.js'
+import {shelter} from './gotham-shelters.js'
 import {dressStreet} from './gotham-sidewalk.js'
 import {seawall} from './gotham-seawall.js'
 import {doorstep} from './gotham-fronts.js'
@@ -225,6 +226,7 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
     }
     for(const site of features.get(id)??[]){
       if(site.kind)landmark(b,site)
+      if(site.busStop)shelter(b,site,false)
       if(site.bridgeSection)spanDetail(b,site)
       if(site.esplanade)seawall(b,site,false)
       if(site.dock)pierAccess(b,site,false)
@@ -304,7 +306,10 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
     const {layer}=row
     if(layer===ranges.form){
       for(const lot of row.lots)frontage(b,lot,max)
-      for(const site of row.sites)entrance(b,site,max)
+      for(const site of row.sites){
+        if(site.busStop)shelter(b,site,true)
+        else entrance(b,site,max)
+      }
       for(const site of row.courts)parkedRow(cars,site)
     }else{
       const fine=layer===ranges.fine

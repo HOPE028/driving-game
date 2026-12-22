@@ -615,6 +615,10 @@ test('Museum Row plates face both approaches and the lenses share their own viso
     assert.ok(!used.has(cell(uv))&&cell(uv)<16*21)
     used.add(cell(uv))
   }
+  const {bus,map,name,numbers,card}=b.stopArt
+  const transit=[bus,map,name,card,...Object.values(numbers)]
+  assert.ok(transit.every(uv=>uv.every(n=>n>0&&n<1)&&!used.has(cell(uv))&&cell(uv)<16*21))
+  assert.equal(new Set(transit.map(cell)).size,3)
   const f=b.frame(11,-84,.6,.8),s='Old Gotham Road'
   const start=b.boards.pos.length
   b.streetName(f,12,4,s)

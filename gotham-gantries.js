@@ -1,3 +1,4 @@
+import {stopArt,transitCells} from './gotham-bus-art.js'
 import {decalCount,fleetMarks} from './gotham-liveries.js'
 import {Batch,texture} from './scenery.js'
 import {clamp,closestStreet,offset,vacant} from './gotham-network.js'
@@ -187,7 +188,8 @@ export function countySigns(b,layout,max){
     if(!panels.has(key))panels.set(key,panels.size)
     face.panel=panels.get(key)
   }
-  const rows=Math.ceil((panels.size+(b.ultra?decalCount:0))/cols)+labels+1
+  const transit=panels.size+(b.ultra?decalCount:0)
+  const rows=Math.ceil((transit+transitCells)/cols)+labels+1
   const canvas=document.createElement('canvas')
   canvas.width=w*cols;canvas.height=h*rows
   const c=canvas.getContext('2d')
@@ -245,7 +247,9 @@ export function countySigns(b,layout,max){
   if(b.ultra){
     b.fleetMarks=fleetMarks(c,panels.size,cols,rows,w,h)
     avenueLetters(b,c,rows)
+    b.stopName=b.harborName
   }else streetLetters(b,c,rows)
+  b.stopArt=stopArt(c,layout.network,transit,cols,rows,w,h)
   b.boards.mat.map.needsUpdate=true
 }
 
@@ -264,6 +268,12 @@ function streetLetters(b,c,rows){
   for(let i=0;i<alphabet.length;i++){
     c.fillText(alphabet[i],(i+.5)*cell,c.canvas.height-h*.47,cell*.86)
     letters.set(alphabet[i],[(i+.026)/48,.052/rows,(i+.974)/48,.948/rows])
+  }
+  b.stopName=(f,u,y,v,w,h,name,gain)=>{
+    const step=w/name.length
+    for(const [i,ch] of [...name.toUpperCase()].entries()){
+      f.wall(b.boards,u-w/2+step*(i+.5),y,v,step,h,letters.get(ch)??letters.get('-'),white,gain)
+    }
   }
   b.streetName=(f,d,mid,street)=>{
     const name=street.toUpperCase(),width=Math.min(3.12,name.length*.224+.35)

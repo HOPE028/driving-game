@@ -94,6 +94,7 @@ export function dressStreet(b,tile,network,sites){
     const {rx,rz}=owner
     const x=owner.x+u*rx+v*rz,z=owner.z+u*rz-v*rx
     if(!landAt(x,z)||beachAt(x,z)||!venue&&reserved(x,z,1))return
+    if(b.atStop?.(x,z,kind==='hurdle'?1:.58))return
     if(!vacant(network,x,z,kind==='hurdle'?1.2:.61,0,1.35))return
     objects.push(looseItem(b,id,kind,x,z,rx,rz,base))
   }

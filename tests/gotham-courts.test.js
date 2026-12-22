@@ -5,6 +5,11 @@ import {Batch} from '../scenery.js'
 import {county} from '../gotham-county.js'
 import {parcels,overlaps} from '../gotham-lots.js'
 import {insideCourt,onWalk,courts,courtSurfaces} from '../gotham-courts.js'
+import {busStops,routes} from '../gotham-stops.js'
+import {shelter} from '../gotham-shelters.js'
+import {streetTrees} from '../gotham-avenues.js'
+import {drivewayAt,vacant} from '../gotham-network.js'
+import {dressStreet} from '../gotham-sidewalk.js'
 import {gardenTrees} from '../gotham-greens.js'
 import {courtyard,parkedRow} from '../gotham-courtyard-art.js'
 import {parked,parkedColor,parkedSize,parkedStyles} from '../gotham-parked.js'
@@ -246,4 +251,74 @@ test('a parking row can span multiple instance buffers and leave the mirror comp
   assert.equal(draw(1200,all).length,0)
   assert.deepEqual(draw(0,all),shown)
   finishes.dispose()
+})
+
+test('night routes use their surveyed cross streets and keep straight boarding space on each side',()=>{
+  const trees=streetTrees(county)
+  const {stops,occupied}=busStops(county,trees)
+  assert.deepEqual(stops,busStops(county,trees.slice().reverse()).stops)
+  assert.equal(new Set(stops.map(s=>s.route)).size,routes.length)
+  assert.ok(stops.length>=520)
+  const roads=new Map(county.network.streets.map(s=>[s.name,s])),gaps=new Map()
+  for(const stop of stops){
+    const {x,z,rx,rz,s,street,cross,route,dir}=stop
+    const road=roads.get(street)
+    const key=route+'/'+dir
+    assert.equal(routes[Number(route.slice(1))-1],street)
+    assert.ok(road.cuts.some(c=>Math.abs(c.s-s)<92&&c.node.arms.some(a=>a.road.name===cross)))
+    assert.ok(road.cuts.every(c=>Math.abs(c.s-s)>=26))
+    assert.ok((road.controls??[]).every(c=>!c.zebra||Math.abs(c.bar+2.39*c.dir-s)>=10))
+    assert.ok(!drivewayAt(road,s,dir,10))
+    assert.ok(!gaps.has(key)||s-gaps.get(key)>=318)
+    gaps.set(key,s)
+    assert.ok(occupied(x,z,.6))
+    const p=road.sample(s)
+    assert.ok(!occupied(p.x,p.z,1))
+    for(let u=-4;u<=4;u+=.4)for(const v of [-1.04,1.04]){
+      assert.ok(vacant(county.network,x+u*rx+v*rz,z+u*rz-v*rx,.26,0,3.7))
+    }
+    const lots=[]
+    parcels(county.network,x,z,52,lots)
+    for(const lot of lots)assert.ok(!overlaps(stop,lot))
+  }
+  const ranges=buildingRanges(true)
+  const rows=buildingGroups({lots:[],courts:[]},ranges,stops)
+  assert.equal(rows.reduce((n,r)=>n+r.sites.length,0),stops.length)
+  assert.ok(rows.every(r=>r.layer===ranges.form&&Number.isFinite(r.left+r.right+r.top+r.bottom)))
+})
+
+test('a stop keeps its support collisions at all detail levels and excludes loose props from adjacent tiles',()=>{
+  const {stops,occupied}=busStops(county,streetTrees(county))
+  const chosen=[stops.find(s=>s.local),stops.find(s=>s.long),stops.find(s=>!s.long&&!s.local)]
+  const uv=[.2,.3,.6,.7]
+  for(const site of chosen){
+    let base
+    for(const ultra of [false,true]){
+      const b=scene()
+      b.hardware=new Batch('metal')
+      b.boards=new Batch('boards')
+      b.stopArt={bus:uv,map:uv,name:uv,card:uv,numbers:Object.fromEntries([...site.route].map(c=>[c,uv]))}
+      b.stopName=(f,u,y,v,w,h,text)=>assert.equal(text,site.cross)
+      b.ultra=ultra
+      if(!ultra)b.panes=null
+      shelter(b,site,false)
+      const boxes=b.objects.slice()
+      assert.equal(boxes.length,site.local?2:5)
+      if(base)assert.deepEqual(boxes,base)
+      base=boxes
+      shelter(b,site,true)
+      assert.deepEqual(b.objects,base)
+      assert.ok(b.boards.coords.length>=48&&b.boards.coords.every(Number.isFinite))
+      for(const batch of [b.props,b.hardware,b.boards,b.panes,b.posters].filter(Boolean)){
+        assert.ok(batch.pos.every(Number.isFinite))
+      }
+      for(const box of boxes)assert.ok(occupied(box.x,box.z,.01))
+      // Address corner at the centre of a shelter, but owned by
+      // another street tile. The hit box must never spawn inside it.
+      b.atStop=occupied
+      const lot={x:site.x+5.62*site.rz,z:site.z-5.62*site.rx,rx:site.rx,rz:site.rz,
+        width:2,depth:6,address:'Shop',seed:1}
+      assert.deepEqual(dressStreet(b,{lots:[lot],roads:[],courts:[]},county.network,[]),[])
+    }
+  }
 })
