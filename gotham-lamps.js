@@ -169,6 +169,7 @@ export function highwayLamp(b,p,u,y,side,color,spec){
 function signalHead(b,p,u,d,id){
   const {wall,at}=p
   const body=b.hardware
+  const cast=b.ultra&&b.fabric
   const rim=(x,y,z)=>at(u+x,5.5+y,d+z)
   // Chamfer the top and bottom of the amber backplate. A dark bezel and
   // three separate visors shield the inactive lenses from overhead light.
@@ -193,10 +194,40 @@ function signalHead(b,p,u,d,id){
     }
     p.box(u,6.38,d+.115,.131,.097,.348,iron,body)
   }
-  wall(body,u,5.5,d-.151,.479,1.47,undefined,0x111925)
+  if(cast){
+    for(const band of [-.232,.232])p.box(u,5.5+band,d,.596,.031,.298,iron,body)
+    for(const side of [-1,1]){
+      for(const band of [-.232,.232]){
+        p.box(u+side*.25,5.5+band,d-.094,.049,.106,.166,steel,body)
+      }
+      for(const s of [-1,1])p.box(u+side*.194,5.5+s*.753,d-.153,.029,.029,.033,steel,body)
+    }
+    p.box(u,5.5,d-.17,.489,1.456,.058,0x151d24,body)
+    p.box(u,6.412,d,.223,.092,.223,0x42444d,body)
+    for(const k of [-1,0,1]){
+      p.box(u+.305,5.5+k*.46,d-.031,.039,.22,.103,bronze,body)
+      p.box(u-.295,5.5+k*.46,d-.083,.064,.153,.101,iron,body)
+    }
+  }else wall(body,u,5.5,d-.151,.479,1.47,undefined,0x111925)
   for(let k=0;k<3;k++){
     const y=5.04+k*.46
-    wall(b.signals,u,y,d-.164,.428,.428,[k+.01,id+.01,k+.99,id+.99])
+    wall(b.signals,u,y,d-(cast ? .227 : .164),.428,.428,[k+.01,id+.01,k+.99,id+.99])
+    if(cast){
+      const lip=(i,w,r)=>{
+        const t=(i/14-.5)*3.77
+        return at(u+r*Math.sin(t),y+r*Math.cos(t),d-.215-w*(.173+.143*Math.cos(t)))
+      }
+      let back=lip(0,0,.215),front=lip(0,1,.21),edge=lip(0,1,.225)
+      for(let j=1;j<=14;j++){
+        const a=lip(j,0,.215),c=lip(j,1,.21),e=lip(j,1,.225)
+        b.signals.quad(back,a,c,front,0xffffff,[3+k+.01,id+.01,3+k+.99,id+.99])
+        body.quad(front,c,e,edge,0x536071,undefined,.95-.33*Math.abs(7-j)/7)
+        back=a
+        front=c
+        edge=e
+      }
+      continue
+    }
     const lip=(i,v)=>{
       const t=(i/6-.5)*3.52
       return at(u+.212*Math.sin(t),y+.211*Math.cos(t),d-.16-v*(.135+.147*Math.cos(t)))

@@ -28,25 +28,60 @@ export function signals(b,layout=city){
         float r=length(led);
         float footprint=max(fwidth(led.x),fwidth(led.y));
         float blur=clamp(footprint,.015,.15);
-        vec2 dotPos=fract(led*8.)-.5;
-        float diode=1.-smoothstep(.24,.41,length(dotPos));
-        float grid=mix(.42+1.23*diode,1.,smoothstep(.023,.108,footprint));
-        if(r>1.)discard;
-        vec2 address=(floor(vMapUv)+.5)/vec2(textureSize(map,0));
-        vec3 lamp=vMapUv.x<0.?vec3(.014):texture2D(map,address).rgb;
         vec3 facing=cross(dFdx(lensView),dFdy(lensView));
+        vec2 index=floor(vMapUv);
+        #ifdef COUNTY_SIGNAL
+          // The rolled visor shares the texel and phase of its own lamp.
+          // Its underside picks up a little spill, the outside stays dark.
+          bool visor=index.x>=3.;
+          if(visor)index.x-=3.;
+        #endif
+        vec2 address=(index+.5)/vec2(textureSize(map,0));
+        vec3 lamp=vMapUv.x<0.?vec3(.014):texture2D(map,address).rgb;
+        #ifdef COUNTY_SIGNAL
+          if(visor){
+            float inside=gl_FrontFacing?1.:0.;
+            float spill=inside*pow(1.-fract(vMapUv.y),1.6);
+            diffuseColor.rgb=vec3(.016,.024,.037)+lamp*spill*.37;
+          }else{
+        #endif
+        if(r>1.)discard;
         float angle=abs(dot(normalize(facing.xz),normalize(lensView.xz)));
         lamp=mix(vec3(.022),lamp,smoothstep(.91,.974,angle));
         float hot=smoothstep(.1,.6,max(max(lamp.r,lamp.g),lamp.b));
+        #ifdef COUNTY_SIGNAL
+          // Small, staggered diode cups below curved glass. Average the
+          // lattice away once a diode drops below two screen pixels.
+          vec2 cups=led*7.2;
+          cups.x+=.5*mod(floor(cups.y),2.);
+          float dotRadius=length(fract(cups)-.5);
+          float diode=1.-smoothstep(.21,.41,dotRadius);
+          float grid=mix(.36+1.95*diode,1.,smoothstep(.024,.076,footprint));
+          float rim=1.-smoothstep(.88-blur,.88+blur,r);
+          float ridge=exp(-175.*pow(abs(r-.91),2.));
+          float glint=exp(-31.*abs(r-.75))*smoothstep(.1,.85,led.y);
+          float sky=smoothstep(.15,.69,led.y-.14*led.x);
+          vec3 lens=lamp*grid*mix(.45,2.34,hot)*(1.22-.76*r*r);
+          lens+=vec3(.036,.05,.061)*(sky*(1.-.73*hot)+glint);
+          lens+=hot*vec3(.19,.164,.14)*exp(-5.*r*r);
+          vec3 bezel=vec3(.011,.017,.024)+ridge*(vec3(.062,.077,.10)*(.74+.52*led.y)+.24*lamp);
+          diffuseColor.rgb=mix(bezel,lens,rim);
+          }
+        #else
+        vec2 dotPos=fract(led*8.)-.5;
+        float diode=1.-smoothstep(.24,.41,length(dotPos));
+        float grid=mix(.42+1.23*diode,1.,smoothstep(.023,.108,footprint));
         float rim=1.-smoothstep(.89-blur,.89+blur,r);
         vec3 lens=lamp*grid*(1.78-.84*r*r);
         lens+=vec3(.047)*pow(max(0.,led.y),2.)*(1.-hot);
         lens+=.48*hot*lamp*exp(-4.7*r*r);
         vec3 bezel=vec3(.02,.026,.037)*(.95+.6*led.y)+.08*lamp;
         diffuseColor.rgb=mix(bezel,lens,rim);
+        #endif
       `)
     }
   })
+  if(b.ultra&&b.fabric)b.signals.mat.defines={COUNTY_SIGNAL:1}
   const states=[]
   const colors={
     green:[20,255,186,255,52,45,37,255,57,36,38,255],

@@ -230,7 +230,8 @@ export function countySigns(b,layout,max){
   }
   b.caption=(f,site,y,d,width)=>f.wall(b.boards,0,y,d,width,width/12,
     inscriptions.get(site),0xffffff,1.43)
-  streetLetters(b,c,rows)
+  if(b.ultra)avenueLetters(b,c,rows)
+  else streetLetters(b,c,rows)
   b.boards.mat.map.needsUpdate=true
 }
 
@@ -263,5 +264,65 @@ function streetLetters(b,c,rows){
         letters.get(name[i])??letters.get('-'),0xffffff,1.18)
     }
     for(const dx of [-.28,.28])f.box(mid+width*dx,6.48,d,.065,.27,.095,steel,b.hardware)
+  }
+}
+
+// Share one measured alphabet across both sides of every mast. A full
+// image per street would require hundreds of panels. Keep the same
+// single strip on the existing sheet as the basic capital letters.
+function avenueLetters(b,c,rows){
+  const alphabet=' ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-.'
+  const cell=c.canvas.width/alphabet.length,h=c.canvas.height/rows
+  const floor=c.canvas.height-h
+  c.fillStyle='#07533f'
+  c.fillRect(0,floor,c.canvas.width,h)
+  c.font='bold '+h*.62+'px "Helvetica Neue",Arial,sans-serif'
+  c.textAlign='center'
+  c.textBaseline='alphabetic'
+  c.fillStyle='#f5fff6'
+  const letters=new Map()
+  for(let i=0;i<alphabet.length;i++){
+    const ch=alphabet[i],mid=(i+.5)*cell
+    const size=c.measureText(ch)?.width??h*.35
+    const step=Math.min(cell*.975,size+h*.044)
+    c.fillText(ch,mid,floor+.707*h,step-h*.038)
+    letters.set(ch,{step,uv:[(mid-step/2)/c.canvas.width,.053/rows,(mid+step/2)/c.canvas.width,.947/rows]})
+  }
+  const plans=new Map()
+  b.streetName=(f,d,mid,street)=>{
+    if(!plans.has(street)){
+      const glyphs=[...street].map(ch=>letters.get(ch)??letters.get('-'))
+      const length=glyphs.reduce((sum,g)=>sum+g.step,0)
+      const w=Math.min(2.82,length*.0058)
+      plans.set(street,{glyphs,w,scale:w/length})
+    }
+    const {glyphs,w,scale}=plans.get(street)
+    const plate=w+.29,y=6.037
+    f.box(mid,y,d,plate+.096,.751,.148,0x274340,b.hardware)
+    // Build the reverse face in its reader's local coordinates. Reversing
+    // the sequence alone mirrors every character.
+    for(const sign of sides){
+      const [x,,z]=f.at(mid,0,d)
+      const [X,,Z]=f.at(mid+sign,0,d)
+      const face=b.frame(x,z,X-x,Z-z)
+      face.wall(b.hardware,0,y,-.104,plate+.049,.718,undefined,0xe3e8cc)
+      const gain=sign>0?1.36:.89
+      for(const side of sides){
+        face.wall(b.boards,side*(w+.145)/2,y,-.134,.145,.662,letters.get(' ').uv,white,gain)
+        face.wall(b.hardware,side*(w+.141)/2,y,-.157,.035,.035,undefined,steel)
+      }
+      let t=-w/2
+      for(const g of glyphs){
+        const advance=g.step*scale
+        face.wall(b.boards,t+advance/2,y,-.134,advance,.662,g.uv,white,gain)
+        t+=advance
+      }
+    }
+    for(const side of sides){
+      const u=mid+plate*.297*side
+      f.box(u,6.476,d,.079,.29,.127,steel,b.hardware)
+      f.box(u,6.59,d,.128,.198,.192,0x929999,b.hardware)
+      f.box(u,6.59,d-.105,.051,.06,.028,dark,b.hardware)
+    }
   }
 }

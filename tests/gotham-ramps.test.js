@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {registerHooks} from 'node:module'
 import {Batch} from '../scenery.js'
+import {signals} from '../city-roads.js'
+import {signalMast} from '../gotham-lamps.js'
 import {CityProps} from '../city-props.js'
 import {gotham} from '../gotham-layout.js'
 import {county} from '../gotham-county.js'
@@ -584,4 +586,53 @@ test('Gotham State Tower keeps its mast and illuminated collars across the skyli
     return elevations
   }
   assert.deepEqual(rings(landmark),rings(distantLandmark))
+})
+
+test('Museum Row plates face both approaches and the lenses share their own visor phase',()=>{
+  const b={ultra:true,fabric:true}
+  for(const key of ['hardware','lights','metal'])b[key]=new Batch(key)
+  b.frame=streets(b)
+  countySigns(b,county,true)
+  const f=b.frame(11,-84,.6,.8),s='Old Gotham Road'
+  const start=b.boards.pos.length
+  b.streetName(f,12,4,s)
+  const letters=b.boards.pos.slice(start)
+  assert.equal(letters.length,2*(s.length+2)*12)
+  const coords=b.boards.coords.slice(start/3)
+  assert.deepEqual(coords.slice(0,coords.length/2),coords.slice(coords.length/2))
+  for(let i=24;i<letters.length/2;i+=12){
+    const j=i+letters.length/2
+    const along=k=>.6*(letters[k+3]-letters[k])+.8*(letters[k+5]-letters[k+2])
+    assert.ok(along(i)<0&&along(j)>0)
+    assert.ok(Math.abs(along(i)+along(j))<1e-6)
+  }
+
+  const node=county.junctions.nodes.find(n=>n.id===144)
+  const nodes=county.junctions.nodes.filter(n=>n.signalised)
+  const change=signals(b,{nodes}),id=node.firstRow
+  assert.equal(b.signals.mat.defines.COUNTY_SIGNAL,1)
+  const data=b.signals.mat.map.image.data
+  signalMast(b,f,9,12,id)
+  const count=[0,0,0,0,0,0]
+  for(let i=0;i<b.signals.coords.length;i+=4){
+    const [u,v,U,V]=b.signals.coords.slice(i,i+4)
+    assert.equal(Math.floor(u),Math.floor(U))
+    assert.equal(Math.floor(v),id)
+    assert.equal(Math.floor(V),id)
+    count[Math.floor(u)]++
+  }
+  assert.deepEqual(count.slice(0,3),[2,2,2])
+  assert.ok(count.slice(3).every(n=>n>=20))
+  for(const [t,k] of [[1,0],[10,1],[12,2]]){
+    change(node.phaseCount*14-node.signalOffset+t)
+    for(let i=0;i<3;i++){
+      const p=id*12+4*i
+      assert.equal(Math.max(...data.slice(p,p+3))===255,k===i)
+    }
+  }
+  const simple={ultra:false,hardware:new Batch('steel')}
+  signals(simple,{nodes})
+  signalMast(simple,f,9,12,id)
+  assert.equal(simple.signals.coords.length,24)
+  assert.equal(simple.signals.mat.defines?.COUNTY_SIGNAL,undefined)
 })
