@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import {county} from '../gotham-county.js'
 import {offset,spatial,vacant} from '../gotham-network.js'
 import {overlaps} from '../gotham-lots.js'
-import {movements,streetEdges,streetPaint} from '../gotham-crossings.js'
+import {Batch} from '../scenery.js'
+import {movements,streetEdges,streetPaint,sidewalk} from '../gotham-crossings.js'
 import {walkSites} from '../gotham-walk.js'
 import {nextLight} from '../city-signals.js'
 
@@ -57,6 +58,37 @@ test('paint stops at a crossing on the ground and continues underneath an overpa
   streetPaint({quad:(...p)=>faces.push(p.slice(0,4))},seg,edges)
   assert.ok(faces.length>8)
   for(const corners of faces)assert.ok(corners.every(([x])=>x<=15)||corners.every(([x])=>x>=25))
+})
+
+test('sidewalks stop at oblique cross streets and keep slab spacing through an overpass',()=>{
+  const a={x:0,y:0,z:0,nx:0,nz:1,s:135},b={...a,x:70,s:205}
+  const seg={road:{width:5},a,b,ds:70,mid:{x:35,z:0},span:5}
+  const segments=spatial()
+  function road(x,y,nx,nz){
+    const p={x:x-30*nz,y,z:nx*30,nx,nz},q={x:x+30*nz,y,z:-nx*30,nx,nz}
+    segments.insert({a:p,b:q,span:4,ds:60,mid:{x,z:0},road:{level:y?1:0,width:4}},p,q,4)
+  }
+  road(17,0,-.8,.6)
+  road(35,7,-1,0)
+  road(51,0,-1,0)
+  const edges=streetEdges({segments},seg,8)
+  assert.equal(edges.crossings.length,2)
+  for(const side of [-1,1]){
+    const mesh=new Batch('test')
+    sidewalk(mesh,seg,side,edges.crossings,[16,a.s,20.1,b.s])
+    const uv=mesh.uv
+    let area=0
+    for(let i=0;i<mesh.pos.length;i+=3){
+      const x=mesh.pos[i],z=mesh.pos[i+2]
+      assert.ok(Math.abs(uv[2*i/3]-11-side*z)<1e-6)
+      assert.ok(Math.abs(uv[2*i/3+1]-x-a.s)<1e-6)
+      assert.ok(Math.abs(-.8*(x-17)+.6*z)>=4-1e-6&&Math.abs(x-51)>=4-1e-6)
+      const next=i%12===9?i-9:i+3
+      area+=(x*mesh.pos[next+2]-z*mesh.pos[next])/2
+    }
+    assert.ok(Math.abs(Math.abs(area)-(70-10-8)*4.1)<1e-6)
+    mesh.mat.dispose()
+  }
 })
 
 test('county zebra crossings never overlap a second crossing or a surface stop bar',()=>{

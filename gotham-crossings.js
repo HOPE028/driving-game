@@ -83,7 +83,9 @@ export function streetEdges(network,seg,margin=0){
   const gates=road.driveways?.filter(d=>d.s+d.mouth+2>seg.a.s&&d.s-d.mouth-2<seg.b.s)
   if(!near.length&&!gates?.length)return
   const hit=[0,1],ranges=[]
-  return function visible(p,q,u,pad){
+  visible.crossings=near
+  return visible
+  function visible(p,q,u,pad){
     const x=p.x+p.nx*u,z=p.z+p.nz*u,dx=q.x+q.nx*u-x,dz=q.z+q.nz*u-z
     ranges.length=2
     ranges[0]=0;ranges[1]=1
@@ -100,6 +102,73 @@ export function streetEdges(network,seg,margin=0){
       if(!ranges.length)break
     }
     return ranges
+  }
+}
+
+// A walk can continue under several crossing streets. Even with an 8 mm
+// drop it can shine through the asphalt in a high camera or distant view.
+// Split just the covered faces, keeping both slab coordinates in metres.
+function outsideRoad(polygon,planes,output){
+  const original=polygon,start=output.length
+  for(const {x,z,l} of planes){
+    let hit=false
+    for(const p of polygon)if(x*p[0]+z*p[2]>l){hit=true;break}
+    if(!hit){output.push(polygon);return}
+  }
+  for(const {x,z,l} of planes){
+    let a=polygon.at(-1),d=x*a[0]+z*a[2]-l
+    const inside=[],outside=[]
+    for(const b of polygon){
+      const e=x*b[0]+z*b[2]-l
+      if(d*e<0){
+        const t=d/(d-e),p=a.map((v,i)=>v+(b[i]-v)*t)
+        inside.push(p)
+        outside.push(p)
+      }
+      if(e>=0)inside.push(b)
+      if(e<=0)outside.push(b)
+      a=b;d=e
+    }
+    if(outside.length>=3)output.push(outside)
+    if(inside.length<3){
+      // The corner misses the strip. Undo intermediate cuts so a
+      // cluster of junctions cannot subdivide empty pavement.
+      output.length=start
+      output.push(original)
+      return
+    }
+    polygon=inside
+  }
+}
+
+export function sidewalk(batch,seg,side,neighbors,uv){
+  const {a,b,road:{width:w}}=seg
+  const [u,v,U,V]=uv
+  const at=(p,d,s,t)=>[p.x+p.nx*side*d,p.y-.008,p.z+p.nz*side*d,s,t]
+  const strip=[at(a,w,u,v),at(a,w+4.1,U,v),at(b,w+4.1,U,V),at(b,w,u,V)]
+  let pieces=[strip]
+  for(const other of neighbors){
+    if(other.road.level)continue
+    const next=[]
+    for(const face of pieces)outsideRoad(face,asphalt(other),next)
+    if(!next.length)return
+    pieces=next
+  }
+  for(const face of pieces){
+    if(face===strip){
+      batch.quad(...strip,0xd6d7d9,uv)
+      continue
+    }
+    for(let i=1;i<face.length-1;i+=2){
+      const corners=[face[0],face[i],face[i+1],face[i+2]??face[i+1]]
+      batch.quad(...corners,0xd6d7d9)
+      const coords=batch.uv
+      let j=coords.length-8
+      for(const p of corners){
+        coords[j++]=p[3]
+        coords[j++]=p[4]
+      }
+    }
   }
 }
 

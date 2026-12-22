@@ -391,6 +391,19 @@ test('Times Square fits each LED cabinet at its setback and keeps the clock and 
   assert.equal(new Set(east.flatMap(l=>screens(l).map(p=>p.id))).size,5)
 })
 
+test('Grand Circus keeps different ads in adjoining windows and across the street',()=>{
+  const blocks=parcels(county.network,1418,2760,600).filter(l=>l.billboard)
+  const cabinets=blocks.map(l=>screens(l).map(s=>s.id))
+  assert.ok(cabinets.flat().length>60)
+  for(const [i,a] of blocks.entries()){
+    for(let j=0;j<i;j++){
+      const b=blocks[j]
+      if(Math.hypot(a.x-b.x,a.z-b.z)>=80)continue
+      assert.ok(!cabinets[i].some(id=>cabinets[j].includes(id)),a.address+' and '+b.address)
+    }
+  }
+})
+
 test('river block roof plant stays on its own building and leaves the other presets alone',()=>{
   for(let roof=0;roof<5;roof++)for(const width of [7.5,13,21.34])for(const depth of [7.5,14.28,24]){
     const lot={x:-4307,z:3104,rx:.8,rz:.6,width,depth,height:21.4,seed:2092368168,roof}

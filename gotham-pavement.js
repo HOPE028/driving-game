@@ -5,7 +5,7 @@ export {countySigns,countySignPlan} from './gotham-gantries.js'
 export {vacant} from './gotham-network.js'
 import {dividerFace,barrierDrain,girderSkin,viaductPier,accessCover,utilityVault} from './gotham-viaduct.js'
 import {walkCorners,walkSites} from './gotham-walk.js'
-import {streetEdges,streetPaint,curbstones,junctionGuides} from './gotham-crossings.js'
+import {streetEdges,streetPaint,sidewalk,curbstones,junctionGuides} from './gotham-crossings.js'
 import {roadLamp} from './gotham-optics.js'
 import {agingLamp} from './gotham-lamplight.js'
 import {highwayLamp,signalMast} from './gotham-lamps.js'
@@ -288,7 +288,8 @@ export function paving(b,layout,seg,near){
   const centre=(a.s+end.s)/2
   const mid=road.sample(centre)
   if(!near){
-    if(b.ultra)wearingCourse(b.road,seg,deck||slip?null:streetEdges(layout.network,seg,8))
+    const edges=b.ultra&&!deck&&!slip?streetEdges(layout.network,seg,8):null
+    if(b.ultra)wearingCourse(b.road,seg,edges)
     else ribbon(b.road,a,end,w,0,0xffffff,[0,a.s/12,((a.left??w)+(a.right??w))/12,end.s/12])
     const rails=layout.pavement.barriers(seg)
     for(const rail of rails)parapet(b,rail)
@@ -314,7 +315,11 @@ export function paving(b,layout,seg,near){
       }
     }
     if(!road.level&&!water){
-      for(const side of sides)band(b.walk,a,end,side*w,side*(w+4.1),-.008,0xd6d7d9,b.ultra?kerbSlabs(a,end):undefined)
+      const uv=b.ultra?kerbSlabs(a,end):undefined
+      for(const side of sides){
+        if(edges?.crossings.length)sidewalk(b.walk,seg,side,edges.crossings,uv)
+        else band(b.walk,a,end,side*w,side*(w+4.1),-.008,0xd6d7d9,uv)
+      }
       // The bank and the road turn on different radii. Continue the
       // sett course under the promenade so the city base never peeks
       // through at a bend. Ramps, beach slips and driveways sit above.
