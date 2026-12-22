@@ -185,7 +185,14 @@ function cathedral(s){
     solid(0,-7.54,26.83,9.32,2.33,1.8)
     box(0,1.11,-2.39,27,2.31,4.84,granite)
     s.stairs(0,-4.65,26.62,13,.174,.56,stone)
-    box(0,17,-.89,28.13,2.51,2.12,granite)
+    box(0,17,-.89,28.13,2.51,2.12,s.b.ultra?limestone:granite)
+    if(s.b.ultra){
+      for(const dir of both){
+        box(dir*13.422,17,-2.008,1.06,2.323,.269,stone)
+        s.arch(dir*13.422,17,-2.175,.43,.43,.089,brass,body,18,0,tau)
+        box(0,17+dir*1.193,-1.984,28.621,.192,.542,limestone)
+      }
+    }
     s.sign(0,17,-2.03,25.74)
     s.glow(0,6,-6,24,0xffcf83,1)
     s.stone(0,19.35,-.24,26.31,38.7,0xbeb7aa)

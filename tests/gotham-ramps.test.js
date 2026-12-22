@@ -690,3 +690,38 @@ test('Museum Row plates face both approaches and the lenses share their own viso
   assert.equal(simple.signals.coords.length,24)
   assert.equal(simple.signals.mat.defines?.COUNTY_SIGNAL,undefined)
 })
+
+test('every landmark name fits its own stone, brass or transit panel without sampling the adjoining sign rows',()=>{
+  const b={metal:new Batch('steel'),lights:new Batch('lights'),ultra:true}
+  b.frame=streets(b)
+  countySigns(b,county,true)
+  const {width,height}=b.boards.mat.map.image,rows=new Set()
+  assert.deepEqual([width,height],[4096,2800])
+  const f=b.frame(0,0,1,0),sign=b.boards
+  for(const site of landmarks){
+    sign.pos.length=sign.coords.length=0
+    b.caption(f,site,5,2,24)
+    assert.equal(sign.pos.length,12*(site.name.length+2),site.name)
+    const space=sign.coords.slice(0,4)
+    const type=new Set()
+    let edge=-12
+    for(let i=0;i<sign.pos.length;i+=12){
+      const [l,v,r,t]=sign.coords.slice(i/3,i/3+4)
+      assert.ok(l>0&&r>l&&r<1&&t>v&&t<1,site.name)
+      const row=Math.floor(25*v)
+      type.add(row)
+      rows.add(row)
+      assert.equal(Math.floor(25*t),row)
+      assert.equal(Math.round((t-v)*height),104)
+      const char=site.name[i/12-1]
+      if(char&&char!==' ')assert.notDeepEqual([l,v,r,t],space,site.name+' '+char)
+      const x=sign.pos[i],u=sign.pos[i+3]
+      assert.ok(Math.abs(x-edge)<1e-6&&u>x)
+      assert.deepEqual(sign.pos.slice(i,i+12),[x,4,-2,u,4,-2,u,6,-2,x,6,-2])
+      edge=u
+    }
+    assert.ok(Math.abs(edge-12)<1e-6,site.name)
+    assert.equal(type.size,1,site.name)
+  }
+  assert.deepEqual([...rows].sort(),[1,2,3])
+})

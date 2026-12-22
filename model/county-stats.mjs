@@ -22,7 +22,10 @@ hook.deregister()
 
 const b={max:true,ultra:true,fabric:true,wheel:observationWheel({value:0}),spill(){},solid(){},
   halo:(p,r,c,n)=>b.bloom.quad(p,p,p,p,c,[-r,-r,r,r],n),
-  caption(f,site,y,d,w){f.wall(b.boards,0,y,d,w,w/12)}}
+  // Max+ emits one quad per character and a margin at either end.
+  caption(f,site,y,d,w){
+    for(let i=0;i<site.name.length+2;i++)f.wall(b.boards,0,y,d,w,w/12)
+  }}
 const keys=('walk city metal props lights relief posters signs boards spray panes ashlar contact road '+
   'paint rubber sand fascia lawn hardware pylons loose bloom beacon').split(' ')
 for(const key of keys)b[key]=new Batch(key)

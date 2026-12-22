@@ -177,7 +177,7 @@ function hall(s){
     }
     box(0,12,-.28,57,24,.69,0x66584d)
     box(0,22.96,-3.76,57,3.35,7.68,limestone)
-    box(0,22.89,-7.63,28,2.49,.26,iron)
+    box(0,22.89,-7.63,28,2.49,.26,s.b.ultra?limestone:iron)
     s.sign(0,22.89,-7.78,27.82)
     pediment(s,0,24.74,-7.61,57.1,7.35)
     if(!s.b.ultra)art('seal',0,27.55,-7.96,7.12,3.65,1.18)
@@ -330,7 +330,7 @@ function courthouse(s){
       glow(4*j,5,-12,17,warm,.83)
     }
     clockFace(s.f,s.b.signs,s.body,0,courthouseDial,-3.315,12.86,1.26)
-    box(0,13,-4.63,22.98,2.23,1.32,coal)
+    box(0,13,-4.63,22.98,2.23,1.32,s.b.ultra?limestone:coal)
     sign(0,13,-5.32,22.74)
     ground(0,-12,w,24,0xaf9491)
   }else{
@@ -455,7 +455,7 @@ function library(s){
     box(0,8.85,-.37,w,17.67,.87,granite)
     box(0,18.28,-.61,w+.9,.71,2.42,limestone)
     box(0,19.46,-2.88,34,2.68,6.77,limestone)
-    box(0,19.47,-6.31,26.3,2.28,.17,iron)
+    box(0,19.47,-6.31,26.3,2.28,.17,s.b.ultra?limestone:iron)
     s.sign(0,19.47,-6.43,26.18)
     for(const a of both){
       box(a*26.44,10,-1,18.12,20,2.6,limestone)

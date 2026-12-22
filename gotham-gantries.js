@@ -3,6 +3,7 @@ import {decalCount,fleetMarks} from './gotham-liveries.js'
 import {Batch,texture} from './scenery.js'
 import {clamp,closestStreet,offset,vacant} from './gotham-network.js'
 import {bridgeDesign} from './gotham-bridges.js'
+import {nameplates,typeRows} from './gotham-lettering.js'
 import {landmarks} from './gotham-geography.js'
 
 const sides=[-1,1]
@@ -178,7 +179,7 @@ function paintFace(c,{name,type,number,metres,lanes,crossing}){
 export function countySigns(b,layout,max){
   const signs=countySignPlan(layout)
   const cols=16,w=max?256:160,h=w*7/16
-  const labels=Math.ceil(landmarks.length/(cols*1.5))
+  const labels=b.ultra?typeRows:Math.ceil(landmarks.length/(cols*1.5))
   // A bridge read in the other direction, and several ramps feeding
   // the same road, can use the same pixels. Include every field so
   // different distances, arrow counts or exit tabs never get merged.
@@ -228,22 +229,25 @@ export function countySigns(b,layout,max){
       frame.box(u,p.y+8.3,-.77,size*.68,.065,.14,white,b.lights)
     }
   }
-  // Fit entrance inscriptions above the street letters of the same sheet.
-  // Only the nearby detail mesh references these texels.
-  const height=h/3,base=labels+1,inscriptions=new Map()
-  c.fillStyle='#122030'
-  c.fillRect(0,canvas.height-base*h,canvas.width,labels*h)
-  c.textBaseline='middle'
-  c.textAlign='center'
-  c.font='bold '+height*.76+'px Georgia,serif'
-  c.fillStyle='#ffdda4'
-  for(const [i,site] of landmarks.entries()){
-    const x=i%(cols/2)*2,y=Math.floor(2*i/cols)
-    c.fillText(site.name.toUpperCase(),(x+1)*w,canvas.height-base*h+(y+.55)*height,w*1.84)
-    inscriptions.set(site,[(x+.008)/cols,(base-(y+.97)/3)/rows,(x+1.992)/cols,(base-(y+.03)/3)/rows])
+  if(b.ultra)nameplates(b,c,canvas.height-(labels+1)*h,h)
+  else{
+    // Fit entrance inscriptions above the street letters of the same sheet.
+    // Only the nearby detail mesh references these texels.
+    const height=h/3,base=labels+1,inscriptions=new Map()
+    c.fillStyle='#122030'
+    c.fillRect(0,canvas.height-base*h,canvas.width,labels*h)
+    c.textBaseline='middle'
+    c.textAlign='center'
+    c.font='bold '+height*.76+'px Georgia,serif'
+    c.fillStyle='#ffdda4'
+    for(const [i,site] of landmarks.entries()){
+      const x=i%(cols/2)*2,y=Math.floor(2*i/cols)
+      c.fillText(site.name.toUpperCase(),(x+1)*w,canvas.height-base*h+(y+.55)*height,w*1.84)
+      inscriptions.set(site,[(x+.008)/cols,(base-(y+.97)/3)/rows,(x+1.992)/cols,(base-(y+.03)/3)/rows])
+    }
+    b.caption=(f,site,y,d,width)=>f.wall(b.boards,0,y,d,width,width/12,
+      inscriptions.get(site),0xffffff,1.43)
   }
-  b.caption=(f,site,y,d,width)=>f.wall(b.boards,0,y,d,width,width/12,
-    inscriptions.get(site),0xffffff,1.43)
   if(b.ultra){
     b.fleetMarks=fleetMarks(c,panels.size,cols,rows,w,h)
     avenueLetters(b,c,rows)
