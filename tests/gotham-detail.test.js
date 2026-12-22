@@ -6,7 +6,9 @@ import {Batch} from '../scenery.js'
 import {worksFront,workBays} from '../gotham-loading.js'
 import {doorPlate,companyMark,placard,steelRoll,tenants,printRows} from '../gotham-yard-signs.js'
 import {bays,tenant,interior,fascia,signTint} from '../gotham-retail.js'
-import {shopPrint} from '../gotham-posters.js'
+import {entrance,landmark} from '../gotham-landmarks.js'
+import {marques} from '../gotham-lobby-art.js'
+import {printWindow,poster,shopPrint} from '../gotham-posters.js'
 import {county} from '../gotham-county.js'
 import {landmarks} from '../gotham-geography.js'
 import {screens,spillColor} from '../gotham-broadcast.js'
@@ -529,4 +531,50 @@ test('fine window bars blend into solid walls while retaining depth and section 
   finishes.dispose()
   trim.dispose()
   glass.dispose()
+})
+
+test('the ticker, directories and three halls use disjoint cells in the landmark print sheet',()=>{
+  const rects=['atrium','lobby','vestibule','mural','parking','samples'].map(poster)
+  const board=printWindow('directory',0,0,512,256)
+  for(const [x,y,w,h] of Object.values(marques)){
+    const rect=printWindow('directory',x+3,y+3,w-6,h-6)
+    assert.ok(rect.slice(0,2).every((v,i)=>v>board[i]))
+    assert.ok(rect.slice(2).every((v,i)=>v<board[i+2]))
+    rects.push(rect)
+  }
+  for(const [i,[x,y,u,v]] of rects.entries()){
+    assert.ok(x>0&&y>0&&x<u&&y<v&&u<1&&v<1)
+    for(const [l,b,r,t] of rects.slice(0,i))assert.ok(r<x||t<y||u<l||v<b)
+  }
+})
+
+test('tower doors add illuminated interiors on Plus without changing contacts or loading separate meshes',()=>{
+  const halls={wayne:'vestibule',heights:'lobby',plaza:'vestibule',uptown:'atrium',diamond:'vestibule'}
+  for(const [kind,panel] of Object.entries(halls)){
+    const site=landmarks.find(s=>s.kind===kind)
+    const sizes=[]
+    const [x,y,u,v]=printWindow(panel,0,0,512,256)
+    const bounds=[]
+    for(const plus of [false,true]){
+      const b=batch(plus),solids=[]
+      b.solid=(...args)=>solids.push(args)
+      b.halo=b.caption=()=>{}
+      landmark(b,site)
+      const count=solids.length
+      entrance(b,site,true)
+      assert.ok(count>0&&solids.length===count)
+      bounds.push(solids)
+      const {uv}=b.posters
+      assert.equal(uv.some((t,i)=>i%2===0&&t>x&&t<u&&uv[i+1]>y&&uv[i+1]<v),plus,kind)
+      let n=0
+      for(const target of Object.values(b))if(target instanceof Batch){
+        assert.ok(target.pos.every(Number.isFinite),kind)
+        assert.ok(target.uv.every(Number.isFinite),kind)
+        n+=target.pos.length/6
+      }
+      sizes.push(n)
+    }
+    assert.deepEqual(bounds[0],bounds[1],kind)
+    assert.ok(sizes[1]>sizes[0]&&sizes[1]-sizes[0]<6000,kind+' '+sizes)
+  }
 })

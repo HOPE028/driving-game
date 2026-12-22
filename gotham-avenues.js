@@ -173,8 +173,15 @@ export function courtyardPlants(trees){
     if(site.kind==='central')for(const sign of [-1,1]){
       for(let j=-2;j<=2;j++)plant(sign*16+j*1.2,-22.62,.68,1.05,4,.86)
     }
+    if(site.kind==='wayne')for(const i of [-1,1]){
+      plant(12.14*i,-13.4,.91,8.11,3,.34)
+      for(let j=-3;j<=3;j++)plant(12.14*i,-13.4+j*1.26,.91,1.26+(j&1)*.32,4,1.1)
+    }
     if(site.kind==='heights')for(const i of [-1,1]){
-      for(const x of [12,19,25.66])plant(i*x,-9,.87,5.39+x*.017,2,.38)
+      for(const x of [12,19,25.66]){
+        plant(i*x,-9,.87,5.39+x*.017,2,.38)
+        for(const j of [-1,0,1])plant(i*x+j,-9.68,.96,.93-.12*j,4,.72)
+      }
     }
     if(site.kind==='plaza')for(const i of [-1,1]){
       plant(i*16,-13.29,1,5.83,3,.37)

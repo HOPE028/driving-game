@@ -1,11 +1,12 @@
 import {Batch,texture,randomSequence} from './scenery.js'
 import {shopMarks,jackets,samples} from './gotham-shop-art.js'
+import {vestibule,directory} from './gotham-lobby-art.js'
 import {parks} from './gotham-geography.js'
 
 // Neighbourhood murals, enamel signs and programme art. Each occupies a
 // padded 512 x 256 cell at Max. One shared material, no network requests.
-// Five columns keep all 80 prints within a 4096 px texture limit.
-const columns=5
+// Six columns keep all 84 prints within a 4096 px texture limit.
+const columns=6
 function workshopGlass({c,random},colour){
   const glow=c.createRadialGradient(224,38,6,247,120,294)
   glow.addColorStop(0,colour)
@@ -1202,16 +1203,27 @@ const prints={
   tradeTwo:ctx=>shopMarks(ctx,8),
   film:ctx=>jackets(ctx,true),
   album:ctx=>jackets(ctx,false),
-  samples
+  samples,
+  vestibule:p=>vestibule(p,'hotel'),
+  atrium:p=>vestibule(p,'bank'),
+  lobby:p=>vestibule(p,'home'),
+  directory
 }
 
 const ids=Object.keys(prints)
 const rows=Math.ceil(ids.length/columns)
-export function poster(key){
+// Coordinates on a printed panel start in its upper left corner.
+function panel(key,left,top,right,bottom){
   const i=ids.indexOf(key)
   if(i<0)throw Error('Unknown county mural '+key)
   const x=i%columns,y=Math.floor(i/columns)
-  return [(x+.007)/columns,1-(y+.984)/rows,(x+.993)/columns,1-(y+.016)/rows]
+  return [(x+left)/columns,1-(y+bottom)/rows,(x+right)/columns,1-(y+top)/rows]
+}
+
+export const poster=key=>panel(key,.007,.016,.993,.984)
+
+export function printWindow(key,x,y,w,h){
+  return panel(key,x/512,y/256,(x+w)/512,(y+h)/256)
 }
 export function parkingPrint(i){
   const [x,y,u,v]=poster('parking'),m=(x+u)/2
