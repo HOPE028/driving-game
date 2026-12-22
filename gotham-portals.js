@@ -71,8 +71,7 @@ export function lantern(s,x,y,z,w=1,color=gold){
   s.halo(x,y,z-w*.202,w*2.7,color,.41)
 }
 
-// Draw a runner between two local depths. The same border can extend
-// up the steps on a second strip for each individual tread.
+// Border a flat runner with narrow metal strips on the threshold.
 export function runner(s,u,start,end,w,hue,edging=brass,y=.058){
   const length=start-end,z=(start+end)*.5
   s.ground(u,z,w,length,hue,y,s.body)
@@ -99,4 +98,26 @@ export function balustrade(s,x,v,rise,run,tint=bronze){
     body.quad(at(x-r/2,h+r,v-run),at(x+r/2,h+r,v-run),
       at(x+r/2,a+r,v),at(x-r/2,a+r,v),brass)
   }
+}
+
+// Cut the carpet into the stair, sharing every tread and riser edge.
+// Two overlapping sheets would leave hairlines at oblique view angles.
+export function carpetStair(s,v,width,count,rise,run,w,hue,end,base=.058){
+  const side=(width-w)*.5,r=w*.5
+  for(const dir of both)s.stairs(dir*(r+side*.5),v,side,count,rise,run)
+  const cuts=[-r,.107-r,.19-r,.266-r,.304-r,r-.304,r-.266,r-.19,r-.107,r]
+  const strip=(z,h,Z,H,front)=>{
+    for(let i=1;i<cuts.length;i++){
+      const l=cuts[i-1],r=cuts[i]
+      // Baked fabric colour keeps the polished stone highlight off the pile.
+      s.lit.quad(s.at(l,h,z),s.at(r,h,z),s.at(r,H,Z),s.at(l,H,Z),
+        i%2?hue:brass,undefined,front?.74:1.05)
+    }
+  }
+  for(let j=0;j<count;j++){
+    const y=(count-j)*rise+.021,z=v-run*j,next=z-run
+    strip(z,y,next,y,false)
+    strip(next,y,next,j===count-1?base:y-rise,true)
+  }
+  strip(v-count*run,base,end,base,false)
 }

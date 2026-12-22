@@ -1,10 +1,12 @@
+import {banner,inscription,pilaster} from './gotham-regalia.js'
+import {doorBank,balustrade,lantern} from './gotham-portals.js'
 import {poster} from './gotham-posters.js'
 import {both,iron,bronze,limestone,ice,gold,glass,slate,brass,coal} from './gotham-masonry.js'
 
 const pearl=0xede1c5,blue=0x497cff,granite=0x96877f,verdigris=0x377470
 
 // Street level is a high banking hall under a stepped, backlit lantern.
-// The night deposit entrance around the corner has a second painted panel.
+// The night deposit around the corner shares the bank’s illuminated vault mark.
 function bank(s){
   const {box,level,solid,w,d,near,far,lit,wall,glow,sign,flank}=s
   if(!near){
@@ -21,6 +23,7 @@ function bank(s){
     if(far)return
     solid(0,26,56,52,92,18)
     solid(0,-3.14,22,6.38,1.13)
+    flank(1).solid(12,-.743,9.34,1.486,6.616)
     for(const [y,width,depth] of [[1,56,52],[17,56,52],[42.7,56,51],[61,44,42],[74,32,33]]){
       box(0,y,26,width+.86,.57,depth+.97,limestone)
       box(0,y-.46,26,width+.42,.19,depth+.48,bronze)
@@ -80,9 +83,12 @@ function bank(s){
   }
   shutter(s,18.9,-.76,14.92,6.12)
   shutter(flank(1),-5.4,-.78,19.6,6.19)
-  const deposit=flank(1)
-  deposit.box(12,4,-.96,9.31,4.8,.38,brass)
-  deposit.art('vault',12,4,-1.19,9,4.5)
+  if(s.b.ultra)vaultSteps(s)
+  else{
+    const deposit=flank(1)
+    deposit.box(12,4,-.96,9.31,4.8,.38,brass)
+    deposit.art('vault',12,4,-1.19,9,4.5)
+  }
   s.stairs(0,-3.45,21,7,.16,.42)
   for(const dir of both){
     for(const x of [7,9.7]){
@@ -98,13 +104,104 @@ function bank(s){
       s.halo(x*dir,4.96,-1.44,5.15,gold,.53)
     }
   }
-  for(let i=-1;i<=1;i++)s.doors(i*2.98,1.14,-.44,2.69)
+  if(!s.b.ultra)for(let i=-1;i<=1;i++)s.doors(i*2.98,1.14,-.44,2.69)
   s.window(0,5.26,-.21,8.8,7.57,0,brass,true)
   s.art('vault',0,7.03,-.39,7.22,3.28,1.38)
   for(const k of [0,2])box(0,13.35+k*1.48,-3.86,22.24,.113,.25,brass)
   sign(0,14.85,-3.87,20.85)
   for(let i=-9;i<=9;i++)box(i*1.1,13.07,-2.27,.31,.31,3.74,bronze)
   for(let j=-2;j<=2;j++)box(j*4.24,12.84,-2.25,2.92,.09,.29,gold,lit)
+}
+
+// Service bay on the return, clear of the painted roller shutter.
+// The cash machines and steel deposit hatch share a recessed surround.
+function nightDeposit(s){
+  const {box,wall,lit}=s
+  const x=12
+  box(x,3.324,-.718,9.37,6.642,.691,iron)
+  box(x,5.31,-3.087,9.8,1.119,.371,verdigris)
+  inscription(s,x,5.338,-3.369,7.631,.928)
+  for(const h of [5.132,5.39,5.647])for(const dir of both){
+    wall(x+dir*4.314,h,-3.291,.817,.068,brass)
+  }
+  box(x,4.683,-1.78,9.682,.386,2.79,bronze)
+  box(x,4.729,-3.104,9.8,.373,.384,verdigris)
+  wall(x,4.612,-3.31,9.728,.082,gold,lit,.91)
+  for(let i=-4;i<=4;i++)s.ground(x+1.04*i,-2.511,.362,.314,gold,4.458,lit)
+  for(const dir of both){
+    pilaster(s,x+4.469*dir,.17,-1.134,.487,4.37)
+    lantern(s,x+dir*3.817,2.699,-1.394,.83)
+  }
+  for(let j=-1;j<=1;j++){
+    const X=x+2.29*j
+    box(X,1.884,-1.151,1.98,3.61,.271,slate)
+    wall(X,1.947,-1.312,1.798,3.344,0x3f464e)
+    box(X,2.718,-1.337,1.664,1.336,.151,bronze)
+    if(!j)s.art('vault',X,2.718,-1.456,1.611,1.279,.92)
+    else{
+      wall(X,2.718,-1.456,1.611,1.242,iron)
+      for(const y of [2.237,2.339,3.076,3.178])wall(X,y,-1.494,1.511,.038,brass)
+      s.art('vault',X,2.702,-1.496,1.378,.675,.84)
+      box(X,3.512,-1.431,.36,.064,.063,0x8debbe,lit)
+    }
+    box(X,.976,-1.267,1.694,1.732,.316,0x7e848a)
+    box(X,.531,-1.428,1.396,.753,.046,iron)
+    if(j===0){
+      box(X,1.464,-1.476,1.138,.614,.152,iron)
+      box(X,1.433,-1.589,.914,.303,.143,slate)
+      box(X,1.622,-1.711,.893,.072,.184,brass)
+      wall(X+.474,1.685,-1.574,.063,.063,0x81f3bc,lit)
+      continue
+    }
+    box(X,1.528,-1.438,1.016,.643,.074,iron)
+    wall(X-.09,1.524,-1.496,.621,.463,0x3f90af,lit)
+    wall(X-.09,1.633,-1.515,.468,.032,ice,lit)
+    for(let i=0;i<3;i++){
+      wall(X+.337,1.649-i*.113,-1.504,.107,.038,0xe7e6ca,lit,.86)
+      for(let k=0;k<4;k++)wall(X+.245+k*.063,1.023+i*.058,-1.479,.051,.033,0xd4d4d4)
+    }
+    wall(X-.093,1.104,-1.469,.413,.079,iron)
+    wall(X+.204,1.104,-1.49,.049,.074,0x88f674,lit)
+    for(const h of [1.241,1.892])box(X,h,-1.571,1.47,.075,.367,iron)
+  }
+}
+
+function vaultSteps(s){
+  const {box,beam,lit,wall}=s
+  doorBank(s,0,1.155,-.604,3,2.858)
+  for(const dir of both){
+    const u=dir*8.35
+    banner(s,u,8.625,-4.271,2.511,6.942)
+    balustrade(s,dir*5.036,-3.454,1.119,2.893)
+    for(const j of [7,9.7]){
+      for(let i=-3;i<=3;i++){
+        const a=i*.463,x=(j+.828*Math.sin(a))*dir
+        beam([x,2.23,-2.58-.831*Math.cos(a)],
+          [(j+.743*Math.sin(a))*dir,12.12,-2.58-.759*Math.cos(a)],.067,granite,s.body,.022)
+      }
+      for(const y of [2.088,12.144])s.drum(j*dir,y,-2.58,.922,.118,bronze,.922,16)
+    }
+    for(let i=0;i<6;i++){
+      const x=dir*(5.026+i*.193)
+      box(x,6.918,-.288,.119,11.79,.487,limestone)
+    }
+    for(const x of [4.69,11.69,26.6]){
+      for(const h of [3.418,6.326])box(x*dir,h,-1.397,.683,.16,.225,iron)
+      for(const a of both)box(x*dir+a*.176,4.87,-1.44,.044,2.905,.111,brass)
+    }
+  }
+  // Stepped bronze arch over the banking hall. Match the front of
+  // the vault print, well clear of the reflections in the arched glass.
+  s.arch(0,9.802,-.41,4.729,3.362,.236,bronze)
+  s.arch(0,9.802,-.512,4.338,2.983,.063,brass)
+  wall(0,8.884,-.482,7.54,.147,bronze)
+  wall(0,5.263,-.478,7.5,.102,bronze)
+  for(const dir of both)box(3.72*dir,7.081,-.371,.167,3.76,.253,bronze)
+  for(const j of [-1,0,1]){
+    box(j*2.86,12.74,-2.812,.487,.192,.487,bronze)
+    s.ground(j*2.86,-2.812,.413,.39,gold,12.624,lit)
+  }
+  nightDeposit(s.flank(1))
 }
 
 // A luminous trading floor behind sawtooth glazing, copper ribs and

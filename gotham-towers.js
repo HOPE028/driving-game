@@ -1,4 +1,4 @@
-import {doorBank,lantern,plaque,soffit,runner,balustrade} from './gotham-portals.js'
+import {carpetStair,doorBank,lantern,plaque,soffit,runner,balustrade} from './gotham-portals.js'
 import {bed} from './gotham-ornament.js'
 import {clockFace} from './gotham-art.js'
 import {Batch} from './scenery.js'
@@ -211,7 +211,8 @@ function wayne(s){
       for(let j=0;j<3;j++)face.wall(x,7+j*4,-1.56,5.28,.168,iron)
     }
   }
-  s.stairs(0,-2.87,46.5,8,.182,.443)
+  if(s.b.ultra)carpetStair(s,-2.87,46.5,8,.182,.443,8.58,0x293d3c,-10.96)
+  else s.stairs(0,-2.87,46.5,8,.182,.443)
   s.window(0,2,-1.24,16.5,22.85,0,bronze,true)
   if(s.b.ultra)wayneCourt(s)
   else for(let j=-2;j<=2;j++){
@@ -249,7 +250,6 @@ function wayne(s){
 // and the handrails. The stairs leave a broad central path.
 function wayneCourt(s){
   const {box,wall,beam,lit}=s
-  const axis=0x293d3c
   doorBank(s,0,1.48,-1.68,5,3.29)
   soffit(s,20.67,5.998,-6.35,-1.46,bronze,0xffdfa3,19)
   for(let j=-2;j<=2;j++){
@@ -294,12 +294,6 @@ function wayneCourt(s){
     box(0,h,-6.74,21.76,.16,.327,bronze)
     wall(0,h,-6.916,21.66,.071,gold,lit,.85)
   }
-  for(let j=0;j<8;j++){
-    const v=-2.88-j*.443,y=(8-j)*.182
-    runner(s,0,v,v-.43,8.58,axis,brass,y+.018)
-    wall(0,y-.088,v-.468,8.58,.164,axis)
-  }
-  runner(s,0,-6.47,-10.96,8.58,axis)
   for(const dir of both){
     s.ground(dir*6.44,-13.09,.21,12.1,bronze,.048,s.body)
     s.ground(dir*6.88,-13.09,.47,12.1,iron,.048,s.body)

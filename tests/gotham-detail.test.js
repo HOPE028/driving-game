@@ -548,33 +548,54 @@ test('the ticker, directories and three halls use disjoint cells in the landmark
   }
 })
 
+function checkEntrance(kind,limit,checkPrint){
+  const site=landmarks.find(s=>s.kind===kind)
+  const sizes=[],bounds=[]
+  for(const plus of [false,true]){
+    const b=batch(plus),solids=[]
+    b.solid=(...args)=>solids.push(args)
+    b.halo=b.caption=()=>{}
+    landmark(b,site)
+    const count=solids.length
+    entrance(b,site,true)
+    assert.ok(count>0&&solids.length===count)
+    bounds.push(solids)
+    checkPrint(b.posters.uv,plus)
+    let n=0
+    for(const target of Object.values(b))if(target instanceof Batch){
+      assert.ok(target.pos.every(Number.isFinite),kind)
+      assert.ok(target.uv.every(Number.isFinite),kind)
+      n+=target.pos.length/6
+    }
+    sizes.push(n)
+  }
+  assert.deepEqual(bounds[0],bounds[1],kind)
+  assert.ok(sizes[1]>sizes[0]&&sizes[1]-sizes[0]<limit,kind+' '+sizes)
+}
+
 test('tower doors add illuminated interiors on Plus without changing contacts or loading separate meshes',()=>{
   const halls={wayne:'vestibule',heights:'lobby',plaza:'vestibule',uptown:'atrium',diamond:'vestibule'}
   for(const [kind,panel] of Object.entries(halls)){
-    const site=landmarks.find(s=>s.kind===kind)
-    const sizes=[]
     const [x,y,u,v]=printWindow(panel,0,0,512,256)
-    const bounds=[]
-    for(const plus of [false,true]){
-      const b=batch(plus),solids=[]
-      b.solid=(...args)=>solids.push(args)
-      b.halo=b.caption=()=>{}
-      landmark(b,site)
-      const count=solids.length
-      entrance(b,site,true)
-      assert.ok(count>0&&solids.length===count)
-      bounds.push(solids)
-      const {uv}=b.posters
+    checkEntrance(kind,6000,(uv,plus)=>{
       assert.equal(uv.some((t,i)=>i%2===0&&t>x&&t<u&&uv[i+1]>y&&uv[i+1]<v),plus,kind)
-      let n=0
-      for(const target of Object.values(b))if(target instanceof Batch){
-        assert.ok(target.pos.every(Number.isFinite),kind)
-        assert.ok(target.uv.every(Number.isFinite),kind)
-        n+=target.pos.length/6
+    })
+  }
+})
+
+test('civic entrances keep the same contacts and every banner fold stays inside its own crest',()=>{
+  const [l,b,r,t]=printWindow('standards',0,0,512,256)
+  for(const [cell,kind] of ['hall','courthouse','library','bank'].entries()){
+    const [x,y,u,v]=printWindow('standards',cell*128,0,128,256)
+    checkEntrance(kind,12000,(uv,plus)=>{
+      let count=0
+      for(let i=0;i<uv.length;i+=2){
+        const s=uv[i],h=uv[i+1]
+        if(s<l||s>r||h<b||h>t)continue
+        assert.ok(s>x&&s<u&&h>y&&h<v,kind)
+        count++
       }
-      sizes.push(n)
-    }
-    assert.deepEqual(bounds[0],bounds[1],kind)
-    assert.ok(sizes[1]>sizes[0]&&sizes[1]-sizes[0]<6000,kind+' '+sizes)
+      assert.equal(count>0,plus,kind)
+    })
   }
 })

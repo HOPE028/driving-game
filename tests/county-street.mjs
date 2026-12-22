@@ -163,11 +163,12 @@ try{
       // A clear view of a single clock tower at the production cockpit
       // near plane. Count lit pixels inside the dial as distance changes.
       if(dial){
+        const {courthouseDial}=await import('/gotham-civic.js')
         const {Batch}=await import('/scenery.js')
         const {streets}=await import('/city-scenery.js')
         const {screenAtlas}=await import('/gotham-art.js')
         const {landmark,entrance}=await import('/gotham-landmarks.js')
-        const b={max:true,signs:screenAtlas(true,{value:0}),halo(){},spill(){},caption(){},solid(){}}
+        const b={max:true,ultra,fabric:ultra,signs:screenAtlas(true,{value:0}),halo(){},spill(){},caption(){},solid(){}}
         for(const key of ['walk','city','metal','props','lights','relief','posters'])b[key]=new Batch(key)
         b.frame=streets(b)
         landmark(b,site)
@@ -175,7 +176,7 @@ try{
         for(const batch of Object.values(b))if(batch instanceof Batch)batch.finish(root)
         const {x,z,rx,rz,kind,depth}=site
         const [height,v,w,side,face]={
-          courthouse:[39.6,4.1,12.86,8.71,-3.315],college:[31.42,4,8.67,7,-4.1],
+          courthouse:[courthouseDial,4.1,12.86,8.71,-3.315],college:[31.42,4,8.67,7,-4.1],
           central:[32.56,-.81,9.4,0],plaza:[12.19,-1.59,6.77,0]
         }[kind]
         const f=b.frame(x-rz*depth/2,z+rx*depth/2,rx,rz)

@@ -124,7 +124,7 @@ export const landmarks=[
   plot('exchange','Gotham Stock Exchange',295.4507,633.071,64,46,62,2.462179,18),
   plot('police','GCPD Headquarters',290.9891,615.1621,61,55,73,0.030665,12),
   plot('hall','Gotham City Hall',328.9584,634.4116,96,64,78,1.107149,36),
-  plot('courthouse','Gotham Courthouse',324.1156,621.9348,73,58,69,1.304544,24),
+  plot('courthouse','Gotham Courthouse',324.1156,621.9348,73,58,76,1.304544,24),
   plot('library','Gotham Public Library',313.0514,612.1444,71,56,37,-0.851966,22),
   plot('square','Times Square',364.6642,620.862,60,48,164,2.691614,22),
   plot('orpheum','Orpheum Theatre',402.5569,605.791,45,48,38,2.907849,14),

@@ -1,4 +1,7 @@
 import {fanlight} from './gotham-ornament.js'
+import {banner,inscription,serviceDoor,lampMetal,pilaster,cityRelief} from './gotham-regalia.js'
+import {carpetStair,doorBank,lantern,runner,balustrade as stairRail} from './gotham-portals.js'
+import {poster} from './gotham-posters.js'
 import {clockFace} from './gotham-art.js'
 import {iron,slate,coal,brass,bronze,limestone,ice,gold,both,tau} from './gotham-masonry.js'
 
@@ -52,6 +55,7 @@ function stairLight(s,u,v,y=0){
     s.glow(u,4,v,12,warm,.78)
     return
   }
+  if(s.b.ultra)lampMetal(s,u,y,v)
   s.drum(u,1.97+y,v,.46,1.21,bronze,.18)
   s.drum(u,3.11+y,v,.25,1.03,gold,.49,12,s.lit)
   s.drum(u,4.1+y,v,.61,.35,bronze,.05)
@@ -176,7 +180,8 @@ function hall(s){
     box(0,22.89,-7.63,28,2.49,.26,iron)
     s.sign(0,22.89,-7.78,27.82)
     pediment(s,0,24.74,-7.61,57.1,7.35)
-    art('seal',0,27.55,-7.96,7.12,3.65,1.18)
+    if(!s.b.ultra)art('seal',0,27.55,-7.96,7.12,3.65,1.18)
+    else glow(0,5,-13,23,0xffd590,.78)
     for(const side of both){
       glow(side*13,8,-12,29,0xffcb85,.88)
       glow(side*34,4,-11,22,0xffe792,.72)
@@ -192,12 +197,14 @@ function hall(s){
     }
   }else{
     // A flight split by a broad landing under the portico.
-    s.stairs(0,-5.97,55.6,22,.17,.375)
+    if(s.b.ultra)carpetStair(s,-5.97,55.6,22,.17,.375,9.17,0x162e4b,-21.324,.107)
+    else s.stairs(0,-5.97,55.6,22,.17,.375)
     box(0,1.88,-3,55.8,3.76,6.05,limestone)
+    if(s.b.ultra)hallCourt(s)
     colonnade(s,10,49.95,3.72,-5.27,17.71,.944)
     for(let j=-4;j<=4;j++){
       const u=j*5.55
-      s.doors(u,3.75,-.94,3.3,bronze)
+      if(!s.b.ultra)s.doors(u,3.75,-.94,3.3,bronze)
       s.window(u,8.19,-.94,3.61,10.84,0,limestone,true)
       art('hearth',u,12.61,-1,3.23,8.59,1.37)
     }
@@ -224,19 +231,87 @@ function hall(s){
 }
 
 
+function hallCourt(s){
+  const {box,beam,wall,lit}=s
+  cityRelief(s)
+  s.stone(0,12.61,-.703,55.4,17.22,0x998879)
+  doorBank(s,0,3.78,-1.065,3,5.29)
+  // Bronze screens stand within the outer bays. Leave the center
+  // clear so the reception desk is visible from across the street.
+  for(let i=-4;i<=4;i++){
+    const x=i*5.55
+    if(Math.abs(i)>1)serviceDoor(s,x,3.77,-1.056,3.466)
+    if(i<4){
+      pilaster(s,x+2.775,3.77,-.874,.762,17.38)
+      lantern(s,x+2.775,7.19,-1.59,1.389)
+    }
+    for(const X of [-.818,0,.818])wall(x+X,12.628,-1.139,.081,8.522,bronze)
+    for(const y of [10.36,14.408,16.89])wall(x,y,-1.162,3.334,.097,bronze)
+    box(x,21.02,-3.154,3.021,.346,2.099,bronze)
+    s.ground(x,-3.154,2.758,1.825,0xffd28b,20.835,lit)
+  }
+  for(const sign of both){
+    banner(s,sign*25.137,14.98,-6.917,3.43,10.644)
+    for(const x of [31.54,44.596])pilaster(s,sign*x,6.63,-3.887,.483,14.91)
+    for(const x of [28.866,47.291]){
+      lantern(s,sign*x,4.21,-4.42,1.54)
+      for(const h of [7.14,20.58])box(x*sign,h,-3.937,.939,.543,.633,granite)
+    }
+    for(const x of [16.611,22.353]){
+      const X=x*sign
+      for(const y of [22.138,23.613])wall(X,y,-7.683,4.89,.103,bronze)
+      for(let i=-2;i<=2;i++){
+        const a=X+i*.957
+        for(const k of both)beam([a,22.36,-7.706],[a+.392*k,23.348,-7.706],.086,limestone)
+      }
+    }
+    for(const u of [25,37])for(const d of [-1,1]){
+      const x=u*sign+4.698*d
+      box(x,1.043,-24,.524,.181,12.34,limestone)
+      for(const Z of [-18.4,-29.623]){
+        box(x,.961,Z,.816,1.641,.816,granite)
+        box(x,1.794,Z,.904,.156,.88,limestone)
+        box(x,2.073,Z,.441,.441,.441,warm,lit)
+        box(x,2.343,Z,.533,.152,.533,bronze)
+      }
+    }
+  }
+  inscription(s,0,8.301,-1.562,4.51,.678)
+  // The city seal in the approach paving points toward the dome.
+  const point=(j,r)=>s.at(Math.sin(j*tau/48)*r,.113,-26.31+r*Math.cos(j*tau/48))
+  for(let j=0;j<48;j++){
+    const ring=(r,R,color)=>s.body.quad(point(j,r),point(j+1,r),point(j+1,R),point(j,R),color)
+    ring(3.978,4.473,0x5b534f)
+    ring(3.827,3.978,brass)
+    ring(4.496,4.672,0x463e36)
+    if(j%6===0){
+      const r=j%12===0?3.642:2.831
+      const tip=point(j,r),centre=point(j,0)
+      s.body.quad(centre,point(j-3,1.18),tip,tip,0xc7ac72)
+      s.body.quad(centre,tip,tip,point(j+3,1.18),0x645248)
+    }
+  }
+}
+
+// A cockpit eye 56 m to either side must see the dial above the
+// cornice of the long brick wing. A louvred belfry raises all three
+// clocks together. Keep the rim projection independent of this height.
+export const courthouseDial=46.6
 function courthouse(s){
   const {w,d,near,far,box,art,lit,solid,glow,wall,drum,sign,ground}=s
   const brick=0x875140
   civicWings(s,21,.75)
   if(!near){
     box(0,16.1,4.1,23.1,32.22,16.22,brick)
-    box(0,39.66,4.1,17.42,16.34,14.83,0x655557)
-    for(const [y,W,h,color] of [[23,24,.67,bronze],[31,23,1.5,limestone],[47.8,19.4,1.31,limestone]]){
+    box(0,34.944,4.1,18.32,7.39,15.37,0x54463f)
+    box(0,courthouseDial+.06,4.1,17.42,16.34,14.83,0x655557)
+    box(0,courthouseDial-8.17,4.1,19.361,.807,16.942,limestone)
+    for(const [y,W,h,color] of [[23,24,.67,bronze],[31,23,1.5,limestone],[courthouseDial+8.2,19.4,1.31,limestone]]){
       box(0,y,4.12,W,h,17,color)
     }
-    drum(0,48,4,10,13.3,copper,1.34,8)
-    drum(0,60,4,1.32,7.8,brass,.19,8)
-    drum(0,67.81,4,.51,.46,gold,.48,6,lit)
+    drum(0,courthouseDial+8.4,4,10,13.3,copper,1.34,8)
+    drum(0,courthouseDial+20.4,4,1.32,7.8,brass,.19,8)
+    drum(0,courthouseDial+28.21,4,.51,.46,gold,.48,6,lit)
     if(far)return
     s.stone(0,15.67,-4.089,23.08,31.32,0xfff7e9,'kiln')
     for(const j of both){
@@ -250,16 +325,17 @@ function courthouse(s){
       box(23.96*j,21,-.67,25,1.6,2.14,limestone)
       for(const y of [3.6,15.61,19.86])box(23.96*j,y,-.94,24.83,.42,1.08,limestone)
       const frame=s.b.frame(s.site.x,s.site.z,j*s.site.rz,-j*s.site.rx)
-      clockFace(frame,s.b.signs,s.body,j*(4.1-d/2),39.6,-8.71,12.86,1.15)
+      clockFace(frame,s.b.signs,s.body,j*(4.1-d/2),courthouseDial,-8.71,12.86,1.15)
       glow(16*j,3,-9,26,0xffb98c,.76)
       glow(4*j,5,-12,17,warm,.83)
     }
-    clockFace(s.f,s.b.signs,s.body,0,39.6,-3.315,12.86,1.26)
+    clockFace(s.f,s.b.signs,s.body,0,courthouseDial,-3.315,12.86,1.26)
     box(0,13,-4.63,22.98,2.23,1.32,coal)
     sign(0,13,-5.32,22.74)
     ground(0,-12,w,24,0xaf9491)
   }else{
     s.stairs(0,-4.11,22,12,.177,.56)
+    if(s.b.ultra)courtClock(s)
     for(const j of both){
       for(let k=0;k<5;k++){
         const a=j*(14.6+k*4.77)
@@ -281,7 +357,9 @@ function courthouse(s){
       const u=i*4.81
       s.window(u,2.2,-4.11,4.23,9.35,0,limestone,true)
       art('hearth',u,6.03,-4.18,3.93,6.41,1.18)
-      s.doors(u,2.13,-4.41,3.72)
+      if(!s.b.ultra)s.doors(u,2.13,-4.41,3.72)
+      else if(i===0)doorBank(s,0,2.13,-4.427,1,3.792)
+      else serviceDoor(s,u,2.13,-4.427,3.715)
       s.window(u,14.92,-4.12,3.92,7.55,0,limestone)
       art('hearth',u,18.6,-4.18,3.62,6.99,.86)
     }
@@ -290,7 +368,71 @@ function courthouse(s){
       wall(i*2.62,26.41,-4.27,1.66,4.45,gold,lit)
     }
   }
+  const stage=s.wing(0,4.1,18.32,15.37)
+  for(const end of [stage,stage.flank(-1),stage.flank(1),stage.flank(0)]){
+    const span=end.w/5.22
+    for(let j=-2;j<=2;j++){
+      const x=span*j
+      if(!near){
+        end.wall(x,34.792,-.297,span*.616,4.151,gold,lit,.64)
+      }else{
+        end.box(x,34.921,-.119,span*.781,4.83,.288,iron)
+        for(let k=-4;k<=4;k++)end.box(x,34.823+k*.477,-.424,span*.791,.244,.295,bronze)
+        end.box(x+.464*span,34.924,-.163,.36,6.224,.509,limestone)
+      }
+    }
+  }
   for(const a of both)stairLight(s,11*a,-11.21)
+}
+
+function courtClock(s){
+  const {box,wall,lit}=s
+  runner(s,0,-10.85,-15.73,5.12,0x711629,brass,.113)
+  inscription(s,0,6.441,-4.912,5.251,.776)
+  for(const y of [11.816,14.197]){
+    box(0,y,-5.234,23.192,.212,.372,bronze)
+    wall(0,y,-5.469,23.112,.086,brass)
+  }
+  for(let j=-2;j<=2;j++){
+    const x=2.62*j
+    wall(x,26.483,-4.331,.094,4.55,bronze)
+    for(const y of [25.557,27.693])wall(x,y,-4.348,1.68,.112,bronze)
+  }
+  for(const side of both){
+    banner(s,side*9.529,7.586,-5.638,2.414,7.551)
+    lantern(s,side*7.376,5.659,-4.816,1.139)
+    stairRail(s,side*2.415,-4.715,1.953,6.077)
+    const x=side*23.96
+    // A brick architrave with inlaid pale stone and a raised eave.
+    for(const h of [15.967,19.412,21.766]){
+      box(x,h,-1.126,25.019,.146,.85,granite)
+      wall(x,h,-1.579,24.926,.047,brass)
+    }
+    for(let i=0;i<5;i++){
+      const u=side*(14.6+i*4.77)
+      box(u,4.026,-1.131,3.697,.36,.919,limestone)
+      for(const a of [-1,0,1]){
+        wall(u+a*.778,8.566,-1.241,.08,8.577,iron)
+        box(u+a*1.03,17.678,-1.096,.863,2.552,.251,granite)
+        wall(u+a*1.03,17.657,-1.251,.573,2.313,0x492c27)
+      }
+      for(const y of [7.417,10.911])wall(u,y,-1.302,3.024,.145,bronze)
+      box(u,14.71,-1.294,.526,.689,.568,limestone)
+      if(i<4){
+        const X=u+side*2.421
+        pilaster(s,X,3.858,-1.129,.392,11.452)
+        lantern(s,X,4.727,-1.66,.919)
+      }
+    }
+    for(const u of [8.09,10.74]){
+      for(const y of [14.42,22.521,30.006])box(side*u,y,-4.349,1.445,.418,1.42,granite)
+      box(side*u,29.571,-4.974,.706,.089,.217,gold,lit)
+    }
+    // Keep new masonry outside the swept dial and the three clock rims.
+    if(side>0)for(const y of [courthouseDial-7.153,courthouseDial+7.272])box(0,y,-3.644,18.162,.491,.741,limestone)
+    box(side*7.967,courthouseDial+.031,-3.649,.882,13.921,.781,limestone)
+    wall(side*7.967,courthouseDial+.035,-4.058,.281,13.223,bronze)
+  }
 }
 
 function library(s){
@@ -324,6 +466,7 @@ function library(s){
     ground(0,-11,w,22,0xb09b81)
     return
   }
+  if(s.b.ultra)libraryCourt(s)
   s.stone(0,9.51,-.84,37,18.67)
   colonnade(s,6,28.9,2.29,-4.61,15.98,.86,marble)
   s.stairs(0,-4.88,30,14,.165,.37)
@@ -332,18 +475,95 @@ function library(s){
     const u=i*5.78
     s.window(u,3.14,-1.14,4.61,13.68,0,carved,true)
     art('hearth',u,8.62,-1.21,4.3,10.77,1.22)
-    if(Math.abs(i)<2)s.doors(u,2.31,-1.43,3.6,bronze)
+    if(!s.b.ultra&&Math.abs(i)<2)s.doors(u,2.31,-1.43,3.6,bronze)
   }
   for(const dir of both){
     const u=dir*26.44
     s.stone(u,9.87,-2.45,18,19.64)
     s.window(u,4.74,-2.54,11.93,13.11,0,limestone,true)
-    art('hearth',u,8.27,-2.62,11.56,6.73,1.19)
-    for(let j=-2;j<=2;j++)box(u+j*2.05,8.24,-2.79,.19,7.16,.36,bronze)
+    if(s.b.ultra)readingRoom(s,u)
+    else art('hearth',u,8.27,-2.62,11.56,6.73,1.19)
+    for(let j=-2;j<=2;j++)box(u+j*2.05,8.42,s.b.ultra?-3.546:-2.79,.19,7.16,.36,bronze)
     for(const y of [1.34,4.56,18.18,19.98])box(u,y,-2.54,18.6,.51,1.1,marble)
     balustrade(s,u-8.73,u+8.73,-2.7,20.17)
-    art('seal',u,2.99,-2.42,5,2.48)
-    wall(dir*16.26,11.48,-1.33,1.73,10.91,gold,lit,.93)
+    if(!s.b.ultra){
+      art('seal',u,2.99,-2.54,5,2.48)
+      wall(dir*16.26,11.48,-1.33,1.73,10.91,gold,lit,.93)
+    }
+  }
+}
+
+// Shelves sit behind a continuous glass screen. Warm shaded lamps along
+// the desks break up the books without hiding them from the pavement.
+function readingRoom(s,x){
+  const {box,wall,lit}=s
+  const [u,v,U,V]=poster('bookcases')
+  for(const k of both)for(const a of both){
+    const uv=k*a>0?[u,v,U,V]:[U,v,u,V]
+    s.f.wall(s.b.posters,x+k*2.88,8.474+a*1.714,-2.643,5.758,3.426,uv,0xffffff,a<0?1.154:.897)
+  }
+  if(s.b.panes)s.f.wall(s.b.panes,x,8.474,-3.46,11.48,6.854,undefined,0x9fb3be)
+  for(const y of [5.042,8.474,11.924]){
+    box(x,y,-2.824,11.595,.219,.386,bronze)
+    wall(x,y+.056,-3.041,11.555,.064,brass)
+  }
+  for(const j of [-2,-1,1,2]){
+    const X=x+j*2.24-Math.sign(j)*1.054
+    for(const y of [5.13,8.582]){
+      box(X,y+.36,-2.952,.094,.72,.106,brass)
+      s.drum(X,y+.72,-2.95,.444,.236,0x42715c,.292,10)
+      s.drum(X,y+.659,-2.95,.452,.063,0xffd991,.452,10,lit)
+      s.halo(X,y+.599,-3.092,1.52,warm,.46)
+    }
+  }
+  for(const y of [4.984,8.459,11.994])box(x,y,-3.281,11.794,.189,.759,bronze)
+  s.arch(x,12.604,-2.742,2.646,2.201,.162,bronze)
+  s.arch(x,12.604,-2.762,2.38,1.96,.078,brass)
+  for(const y of [12.26,12.561])box(x,y,-2.732,11.82,.126,.22,bronze)
+  for(const sign of both){
+    box(x+sign*5.813,8.459,-3.052,.245,7.184,1.183,bronze)
+    pilaster(s,x+sign*7.297,4.847,-2.765,.873,13.02)
+    for(let i=0;i<=6;i++){
+      const a=i*Math.PI/14
+      box(x+sign*5.93*Math.cos(a),12.61+5.202*Math.sin(a),-2.774,.399,.429,.378,limestone)
+    }
+    lantern(s,x+sign*6.24,2.916,-3.023,.972)
+  }
+  box(x,17.691,-2.902,.747,1.331,.619,carved)
+  inscription(s,x,2.957,-2.728,9.69,1.254)
+  for(const h of [1.833,4.017])wall(x,h,-2.556,13.01,.074,bronze)
+}
+
+function libraryCourt(s){
+  const {box,wall,lit}=s
+  for(const y of [18.259,20.681])box(0,y,-6.251,34.211,.183,.476,bronze)
+  for(const side of both){
+    const u=side*16.23
+    banner(s,u,11.984,-3.496,2.38,8.139)
+    box(u,12.281,-2.396,.699,11.346,1.92,limestone)
+    lantern(s,side*16.251,4.671,-1.856,1.41)
+    stairRail(s,side*8.691,-4.966,2.326,5.084)
+    stairRail(s,side*14.56,-4.966,2.326,5.084)
+    for(let j=0;j<4;j++){
+      const a=side*(13.63+.911*j)
+      box(a,19.473,-6.294,.44,1.686,.419,limestone)
+    }
+    // A pair of old-fashioned return slots at the foot of each wing.
+    for(const x of [18.7,34.423]){
+      const X=side*x
+      box(X,1.491,-2.713,1.273,2.326,.481,bronze)
+      wall(X,1.629,-2.971,1.002,.541,iron)
+      box(X,1.993,-3.052,1.114,.178,.26,brass)
+    }
+  }
+  for(let j=-2;j<=2;j++){
+    const x=j*5.78
+    if(Math.abs(j)<2)doorBank(s,x,2.307,-1.45,1,3.823)
+    else s.art('bookcases',x,4.713,-1.311,4.11,3.131,1.27)
+    for(const y of [6.544,9.949,13.728])box(x,y,-1.445,4.484,.107,.173,bronze)
+    for(const i of [-1,0,1])wall(x+i*1.084,10.13,-1.356,.111,7.656,bronze)
+    box(x,17.996,-3.901,3.874,.163,1.737,bronze)
+    s.ground(x,-3.901,3.665,1.542,0xffebc7,17.895,lit)
   }
 }
 
