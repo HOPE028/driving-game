@@ -1032,20 +1032,27 @@ const prints={
   terminal({fill,label,line,c}){
     fill('#111f2b')
     c.fillStyle='#dc8234'
-    c.fillRect(0,0,512,126)
-    label('TRICORNER',256,51,83,'#1f2023',467,'900 Arial')
-    label('F R E I G H T    T E R M I N A L',256,105,21,'#282328',445)
-    label('PORT OF GOTHAM',256,165,45,'#f6e6bd')
-    line([28,196,484,196],'#698699',3)
-    label('↓   ENTRY    /    15 MPH   ↓',256,224,29,'#d0ecda')
+    c.fillRect(0,0,512,64)
+    label('TRICORNER   /   FREIGHT',256,34,46,'#1f2023',478,'900 Arial')
+    label('PORT OF GOTHAM',256,98,46,'#ffdf9c',460)
+    for(const [i,road] of ['Tricorner Yards','Cargo Avenue'].entries()){
+      const y=128+64*i
+      c.fillStyle='#074f44'
+      c.fillRect(0,y,512,64)
+      c.strokeStyle='#bce2c5'
+      c.lineWidth=1.5
+      c.strokeRect(6,y+5,500,54)
+      label(road,236,y+34,42,'#fffef0',333)
+      line([461,y+13,461,y+49,447,y+31,461,y+49,475,y+31],'#fffef0',6)
+    }
   },
   gateNumbers({fill,label,c}){
     fill('#df893a')
-    for(let i=0;i<6;i++){
-      const x=i%3*170,y=i<3?0:128
+    for(let i=0;i<8;i++){
+      const x=i%4*128,y=i<4?0:128
       c.fillStyle='#102332'
-      c.fillRect(x+6,y+6,158,116)
-      label('0'+(i+1),x+85,y+68,101,'#f6f3e8',146)
+      c.fillRect(x+6,y+6,116,116)
+      label(i===7?'EXIT':'0'+(i+1),x+64,y+68,94,'#f6f3e8',105)
     }
   },
   terminalGlass({fill,c,random}){

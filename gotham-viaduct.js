@@ -9,7 +9,7 @@ const boards=[0,1,2].map(i=>sheet(8,8+i*204,1360,188))
 const reverse=boards.map(([a,b,c,d])=>[c,b,a,d])
 const web=sheet(8,620,1360,188)
 const flange=sheet(8,824,1360,192)
-const pillars=[0,1].map(i=>sheet(1384+i*332,8,316,648))
+export const castPanels=[0,1].map(i=>sheet(1384+i*332,8,316,648))
 const caution=sheet(1384,672,648,86)
 const drain=sheet(1384,774,344,68)
 export const accessCover=sheet(1744,773,72,72)
@@ -245,7 +245,7 @@ export function viaductPier(b,p,mid,w,foot){
     for(let j=0;j<n;j++){
       const lo=at(j),hi=n===1?top:at(j+1)
       metal.quad(p.at(u,lo,v),p.at(x,lo,z),p.at(x,hi,z),p.at(u,hi,v),
-        i%2?0x797875:i%4?0xada999:0xaaa89f,i%2?plain:pillars[(j+zone+(i>>1))%2])
+        i%2?0x797875:i%4?0xada999:0xaaa89f,i%2?plain:castPanels[(j+zone+(i>>1))%2])
     }
   }
   p.box(0,foot+.33,0,3.52,.62,3.89,0x525354,metal)

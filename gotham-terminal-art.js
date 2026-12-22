@@ -1,7 +1,8 @@
 import {both,workshop,iron,slate,glass,coal} from './gotham-masonry.js'
 import {hash} from './gotham-design.js'
 import {chassis,container,containerHeight,hardware} from './gotham-freight.js'
-import {axis} from './gotham-terminal.js'
+import {axis,loadingGate} from './gotham-terminal.js'
+import {castPanels} from './gotham-viaduct.js'
 import {poster} from './gotham-posters.js'
 import {shadeEdge} from './gotham-finish.js'
 
@@ -84,10 +85,10 @@ function stacks({b,f,near,solid,site:{count,rows,tag}}){
 
 // Truck lanes are wide enough for both directions. Stop the longitudinal
 // paint before each cross-aisle and protect the lines at the railway.
-function lane({b,f,near,site:{s,v}}){
+function lane({b,f,near,site:{s,v,exit}}){
   for(let j=-25;j<26;j+=2){
     const d=Math.abs(v)+j
-    if(d>=168||d>41&&d%30>=14&&d%30<26)continue
+    if(exit?d>=213:d>=168||d>41&&d%30>=14&&d%30<26)continue
     if(!near){
       for(const sign of both)f.strip(b.paint,sign*6.8,s*j,.134,2,lineY,white)
       if(j%4===-1||j%4===3)f.strip(b.paint,0,s*j,.18,1.98,lineY,yellow)
@@ -122,14 +123,21 @@ function fence({b,near,site:{w},box,solid,beam}){
   }
 }
 
+function gateNumber(i){
+  const [a,c,A,C]=poster('gateNumbers'),x=(i-1)%4,t=1-Math.floor((i-1)/4)
+  return [a+x*(A-a)/4,c+t*(C-c)/2,a+(x+1)*(A-a)/4,c+(t+1)*(C-c)/2]
+}
 function marker(s,u,y,v,size,i){
-  const [a,c,A,C]=poster('gateNumbers'),x=(i-1)%3,t=1-Math.floor((i-1)/3)
-  const uv=[a+x*(A-a)/3,c+t*(C-c)/2,a+(x+1)*(A-a)/3,c+(t+1)*(C-c)/2]
-  s.f.wall(s.b.posters,u,y,v,size,.8*size,uv,white,1.52)
+  s.f.wall(s.b.posters,u,y,v,size,.8*size,gateNumber(i),white,1.52)
+}
+
+function terminalPlate(s,u,y,v,w,h,line){
+  const [a,c,A,C]=poster('terminal'),step=(C-c)/4
+  s.f.wall(s.b.posters,u,y,v,w,h,[a,C-step*(line+.956),A,C-step*(line+.044)],white,1.4)
 }
 
 function gate(s){
-  const {b,box,f,near,solid,art,glow,halo,lit,site:{number},room}=s
+  const {b,box,f,near,solid,glow,halo,lit,site:{number}}=s
   // The two weigh lanes use a low steel canopy and a raised scale
   // plate. Exit gates carry a taller, illuminated clearance frame.
   const weigh=number===2||number===5
@@ -146,7 +154,11 @@ function gate(s){
     }
     box(0,6.82,.89,20.5,1.67,3.9,iron)
     box(0,7.68,.89,20.69,.19,4.08,coral)
-    art('terminal',0,6.86,-1.087,8.88,1.48,1.41)
+    terminalPlate(s,0,6.86,-1.087,9.87,1.38,0)
+    const back=s.wing(0,0,20,0,Math.PI)
+    marker(back,6.13,6.82,-2.894,1.85,8)
+    marker(back,-6.13,6.82,-2.894,1.85,number)
+    terminalPlate(back,0,6.86,-2.894,9.87,1.38,number===7?3:2)
     for(const k of both){
       solid(k*8.28,.92,1.06,3.85,6.4)
       box(k*8.28,.9,.92,1.06,1.78,3.85,concrete)
@@ -163,11 +175,26 @@ function gate(s){
     box(-12.02,1.66,4,5.42,3.32,6.81,0x667584)
     solid(-12.02,4,5.42,6.81,3.45)
     box(-12.02,3.36,4,5.95,.24,7.4,slate)
-    art('terminalGlass',-12,2.11,.562,4.65,1.42,1.44)
-    for(const k of both)box(-12+k*2.71,2.08,4,.08,1.38,5.36,glass)
-    room(-13.13,2.1,.53,1.42,1.34,5)
-    glow(-10,3.7,1,10,0xffc789,.72)
-    f.strip(b.road,0,-2.04,19.9,4.09,.018,0xb4b2b3)
+    box(-12.02,.19,4,5.51,.37,6.94,iron)
+    for(const dir of both){
+      const end=dir===1?s:back
+      end.room(-11.3*dir,2.08,-3.45+4*dir,3.29,1.32,3,0xffd090,1.43)
+      end.box(-13.71*dir,1.38,-3.46+4*dir,1.07,2.67,.09,iron)
+      end.room(-13.71*dir,1.98,-3.53+4*dir,.85,1.22,5)
+      marker(end,-13.71*dir,1.02,-3.54+4*dir,.52,number)
+      end.box(-11.31*dir,3.19,-3.53+4*dir,2.11,.066,.19,0xffd68a,lit)
+      end.glow(-11.2*dir,3.15,-3.73+4*dir,8.2,0xffc789,.63)
+    }
+    const side=s.wing(-12.02,4,7,0,Math.PI/2)
+    for(let j=-1;j<=1;j++)side.room(j*1.81,2.09,-2.776,1.72,1.33,3+j,0xffde9c,1.46)
+    box(-14.75,2.08,4,.08,1.38,5.36,glass)
+    if(number===7){
+      // Continue the marked apron all the way to the road surface.
+      const {depth,half}=loadingGate
+      f.strip(b.road,0,-depth/2,2*half,depth+.1,.017,0xaba9a2)
+      for(const dir of both)f.strip(b.paint,dir*6.65,-depth/2,.15,depth+.1,lineY,white)
+      f.strip(b.paint,0,-depth/2,.19,depth-.21,lineY,yellow)
+    }else f.strip(b.road,0,-2.04,19.9,4.09,.018,0xb4b2b3)
   }else{
     for(const k of both){
       for(const side of both)box(k*8.28+.311*side,3.85,.94,.053,4.32,2.3,slate)
@@ -179,6 +206,11 @@ function gate(s){
       box(k*3.41,5.87,-.62,.056,.55,.057,slate)
     }
     for(let i=-9;i<=9;i++)box(i,5.94,-1.056,.58,.116,.11,i%2?yellow:coal)
+    for(const z of [.47,7.53]){
+      box(-11.31,1.39,z,3.48,.1,.26,iron)
+      for(const x of [-11.91,-10.73])box(x,2.08,z,.058,1.44,.11,slate)
+      box(-13.33,1.06,z,.08,.31,.16,steel)
+    }
     for(const z of [1.34,3.2,5.1,6.74])box(-9.26,2.08,z,.14,1.34,.072,steel)
     box(-11.33,3.93,3,1.83,.91,1.22,0xa5aaae)
     for(let i=0;i<8;i++)box(-11.33,3.55+i*.098,2.36,1.68,.043,.07,iron)
@@ -207,7 +239,7 @@ function crane(s){
       box(x,17.73,0,1.92,.26,27.54,0xaa3919)
       cross.box(0,18.86,-x-dir*.83,8.37,1.82,.1,0x232e3d)
       const sign=dir>0?cross:wing(0,0,24,0,-Math.PI/2)
-      sign.art('terminal',0,18.88,-7.56,8.26,1.72,1.6)
+      terminalPlate(sign,0,18.88,-7.56,8.26,1.46,1)
       box(0,16.9,v,1.73,.22,.94,blue,lit)
       glow(0,16.8,v,27,blue,1.03)
       halo(0,16.7,v,3.2,blue,.75)
@@ -434,16 +466,76 @@ function salvage({b,f,solid,near,box,lit,glow,art,site:{i}}){
 }
 
 // The south apron terminates in two different industrial silhouettes.
+// Reuse the viaduct's salt-streaked concrete and station numbering.
+// Wrap each panel around the actual shell and leave the hidden caps out.
+function jacket({at,b},x,z,r,y,h,tint,n,id){
+  const point=(a,k,t)=>at(x+(r+k)*Math.sin(a),t,z-(r+k)*Math.cos(a))
+  function wrap(mat,start,end,offset,base,height,uv,colour){
+    const [u,v,U,V]=uv,du=(U-u)/(end-start)
+    for(let j=start;j<end;j++){
+      const a=j*2*Math.PI/n,c=(j+1)*2*Math.PI/n,l=u+du*(j-start)
+      mat.quad(point(a,offset,base),point(c,offset,base),point(c,offset,base+height),
+        point(a,offset,base+height),colour,[l,v,l+du,V],.7+.27*Math.cos(a+.7))
+    }
+  }
+  const count=n/4
+  for(let k=0;k<4;k++){
+    wrap(b.metal,k*count,(k+1)*count,0,y,h,castPanels[(id+k)%2],tint)
+  }
+  if(id){
+    const m=r>6?1:2,size=4*Math.PI*r*m/n
+    wrap(b.posters,-m,m,.046,y+h*(r>6?.43:.67),.8*size,gateNumber(id),0xf4e3c6)
+  }
+}
+
+// Manifold pipes, a grated access gallery and safety rails follow the
+// seaward row. No supports in the clearance envelope of the through lane.
+function gallery({box,beam,near,glow,lit,halo},grain){
+  const v=grain?-18.22:-21.51
+  const y=grain?8.91:5.48
+  if(!near){
+    box(0,y,v,60.3,.32,1.63,iron)
+    for(const x of [-25,-15,-5,5,15,25]){
+      box(x,y-1.14,v,.14,1.62,.16,slate)
+      box(x,y-1.96,v-.29,.83,.24,.86,iron)
+      box(x,y-2.1,v-.32,.73,.07,.77,grain?blue:0xffcf76,lit)
+      glow(x,y-2.09,v-.74,12.32,grain?blue:0xffb558,.76)
+      halo(x,y-2.13,v-.71,1.16,grain?blue:0xffcf76,.55)
+    }
+    for(const dir of both){
+      box(0,y+dir*.52-.16,v+.02,60.42,.24,.46,dir<0?steel:0x90462c)
+    }
+    return
+  }
+  for(let j=0;j<=30;j++){
+    const x=2*j-30
+    box(x,y+.56,v-.76,.067,1.35,.066,coral)
+    if(!(j%2)){
+      box(x,y-.34,v+.76,.12,.19,3.06,steel)
+      beam([x-.96,y-1.47,v-.31],[x,y-.39,v-.31],.093,slate)
+      beam([x,y-.39,v-.31],[x+.96,y-1.47,v-.31],.093,slate)
+    }
+  }
+  for(const h of [.61,1.19])box(0,y+h,v-.76,60.17,.08,.07,yellow)
+  for(const x of [-28,28]){
+    for(const side of both)box(x+side*.39,y/2+.52,v-.92,.081,y+1.1,.08,iron)
+    for(let j=.37;j<y+.5;j+=.38)box(x,j,v-.95,.81,.067,.09,steel)
+    box(x+1.62,y/2,v+.13,.26,y,.26,0x91391b)
+    for(let j=.72;j<y;j+=1.94)box(x+1.62,j,v+.13,.39,.2,.39,slate)
+  }
+}
+
 // Tall silos behind the gantries double as wayfinding from the bridge.
 function works(s){
   const {site:{i},near,solid,box,drum,glow,halo,lit,wing}=s
   const cross=wing(0,0,32,0,Math.PI/2)
+  gallery(s,i===2)
   if(i===1){
     for(const x of [-22,0,22])for(const z of [-12,12]){
       const h=14+(22-x)/11+(z<0?2:0)
       if(!near){
         drum(x,0,z,9.63,.95,concrete)
-        drum(x,.94,z,9.15,h,0x94908a,9.15,32)
+        jacket(s,x,z,9.15,.94,h,0xbababe,32,z<0?2+x/22:0)
         drum(x,h+.94,z,9.3,1.24,slate,1.04,32)
         drum(x,h+2.18,z,1.13,.38,iron)
         solid(x,z,17.31,17.31,h+2)
@@ -463,7 +555,7 @@ function works(s){
       const x=(j-2.5)*10.13
       if(!near){
         for(const z of [-13,0]){
-          drum(x,.03,z,4.83,24.2,0xa3a49e,4.83,24)
+          jacket(s,x,z,4.83,.03,24.2,0xbabcbf,24,z<0?j+1:0)
           drum(x,24.22,z,4.88,1.33,slate,1.82,24)
           drum(x,23.67,z,4.86,.41,safety,4.86,24)
         }
@@ -491,6 +583,12 @@ function works(s){
       box(-22.54,37.14,-6.5,9.08,.34,15.28,slate)
       box(-20.71,37.51,-5,.29,.37,.24,0xf44525,lit)
       halo(-20.71,37.61,-5,2,0xf46132,.89)
+      s.art('terminalGlass',-22.54,34.41,-14.033,7.91,2.38,1.48)
+      s.art('freight',-22.54,30.15,-14.033,6.33,3.2,1.12)
+      cross.art('terminalGlass',-6.5,34.41,18.17,13.99,2.38,1.5)
+      wing(0,0,32,0,-Math.PI/2).art('terminalGlass',6.5,34.41,-26.9,13.99,2.38,1.5)
+      for(const y of [32.92,35.97])box(-22.54,y,-6.5,9.03,.26,15.48,iron)
+      for(const j of [-1,1])box(-22.54+3.98*j,32,-14.04,.13,9.87,.12,steel)
       const face=wing(0,0,32,0,Math.PI)
       face.art('terminalGlass',22.54,34.47,-1.02,8.26,1.56,1.17)
       face.art('freight',22.54,30.14,-1.02,6.29,3.26)

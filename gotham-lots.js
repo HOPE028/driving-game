@@ -62,14 +62,15 @@ function decorate(lot){
 }
 
 function row(candidates,road,i,step,sign,district,x,z,range){
-  const n=hash(road.id+17,sign*(i+1))%10
+  const id=road.parcelId??road.id
+  const n=hash(id+17,sign*(i+1))%10
   const broad=district==='industrial'||district==='harbor'||district==='central'||district==='civic'
   const fine=district==='village'||district==='night'||district==='garden'
   const parts=Math.min(Math.max(1,Math.floor(step/9)),broad?(n<5?1:n<9?2:3):fine?2+n%4:1+n%3)
   let u=0
   for(let j=0;j<parts;j++){
-    const stop=j+1===parts?step:step*(j+.82+(hash(i+road.id,j)%36)/100)/parts
-    const lot=address(road,i*step+(u+stop)*.5,sign,i*8+j,stop-u,district,road.id+1)
+    const stop=j+1===parts?step:step*(j+.82+(hash(i+id,j)%36)/100)/parts
+    const lot=address(road,i*step+(u+stop)*.5,sign,i*8+j,stop-u,district,id+1)
     if(lot&&Math.abs(lot.x-x)<=range&&Math.abs(lot.z-z)<=range)candidates.push(lot)
     u=stop
   }

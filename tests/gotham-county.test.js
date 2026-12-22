@@ -5,7 +5,7 @@ import {county} from '../gotham-county.js'
 import {countyAnnotations} from '../gotham-atlas.js'
 import {beaches,courtRadius,landAt,landmarks,metre,pierAt,piers,position,reserved,runways,sandStart,shallowsEnd,tide} from '../gotham-geography.js'
 import {outerLane} from '../gotham-lanes.js'
-import {distance,offset} from '../gotham-network.js'
+import {distance,offset,nearest} from '../gotham-network.js'
 import {parcels} from '../gotham-lots.js'
 import {planTrip} from '../city-guide.js'
 
@@ -273,7 +273,7 @@ test('parcel ownership is stable when crossing a streaming boundary in the city 
 
 test('quays keep both sidewalks ashore with water on the right and frequent city connections',()=>{
   const drives=network.streets.filter(road=>road.quay)
-  assert.equal(drives.length,3)
+  assert.deepEqual(drives.map(r=>r.name),['West River Drive','Harbor Esplanade','Ocean Avenue','Tricorner Quay'])
   const junctions=county.junctions
   for(const road of drives){
     assert.ok(junctions.nodes.some(n=>n.arms.length>1&&n.arms.some(a=>a.road===road)))
@@ -296,6 +296,30 @@ test('quays keep both sidewalks ashore with water on the right and frequent city
       assert.ok(road.cuts[i].s-road.cuts[i-1].s<1300,road.name)
     }
   }
+})
+
+test('Tricorner freight roads reach every pier, the beach and the bridge on the street network',()=>{
+  const {road,spawn}=county.starts.find(s=>s.id==='quay')
+  const wharves=piers.filter(p=>p.name==='Tricorner Yards')
+  assert.equal(wharves.length,24)
+  for(const p of wharves)assert.ok(nearest(road,p).error<33)
+  const cargo=network.streets.find(s=>s.name==='Cargo Avenue').sample(883)
+  const bridge=network.streets.find(s=>s.name==='Tricorner Bridge')
+  const end=bridge.sample(bridge.length*.57)
+  const nodes=county.junctions.nodes
+  const slip=nodes.filter(n=>n.arms.some(a=>a.road===road)&&n.arms.some(a=>a.road.beach))
+  assert.equal(slip.length,1)
+  assert.equal(slip[0].legs,4)
+  assert.ok(slip[0].arms.some(a=>a.road.name==='Foundry Way'))
+  assert.ok(road.cuts.every((c,i)=>!i||c.s>road.cuts[i-1].s+1))
+  for(const [from,to] of [[cargo,spawn],[spawn,cargo],[end,spawn],[spawn,end],[cargo,end],[end,cargo]]){
+    const path=planTrip(to,'Freight',county).route(from)
+    assert.ok(path.length>350&&path.length<5100)
+    assert.ok(path.legs.some(l=>l.name==='Cargo Avenue'||l.name==='Foundry Way'))
+    assert.ok(distance(path.points.at(-1),to)<7)
+  }
+  const drive=county.drives.find(d=>d.name==='Freight by night')
+  assert.equal(drive.stops.at(-1).spawn,spawn)
 })
 
 test('West River guidance keeps the right lane and passes under Brown Bridge to reach the beach',()=>{

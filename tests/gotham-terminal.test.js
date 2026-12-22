@@ -8,7 +8,7 @@ import {CityProps} from '../city-props.js'
 import {county} from '../gotham-county.js'
 import {parkAt,landAt,beachAt,reserved} from '../gotham-geography.js'
 import {vacant} from '../gotham-network.js'
-import {axis,terminal,terminalPoint,terminalAt,gates,aprons,storage} from '../gotham-terminal.js'
+import {axis,terminal,terminalPoint,terminalAt,gates,loadingGate,aprons,storage} from '../gotham-terminal.js'
 import {readFreight,freightBatch} from '../gotham-freight.js'
 import {dressStreet} from '../gotham-sidewalk.js'
 import {Group} from '../vendor/three.core.min.js'
@@ -111,6 +111,27 @@ test('six gate throats, full length lanes and cross aisles admit a wide car, wit
   assert.ok(mesh.geometry.index.array.every(i=>i<mesh.geometry.attributes.position.count))
   for(const a of Object.values(mesh.geometry.attributes))assert.ok(a.array.every(Number.isFinite))
   for(const batch of Object.values(b))if(batch instanceof Batch)assert.ok(batch.pos.every(Number.isFinite))
+})
+
+test('Gate 7 joins the centre aisle to Cargo Avenue in both directions without a lip or fence',()=>{
+  const {solids}=build(true)
+  const {u,v}=loadingGate
+  for(const sign of [-1,1]){
+    const yaw=Math.atan2(-axis.rz,axis.rx)+(sign<0?Math.PI:0)
+    const hit=(x,z)=>solids.contact({...terminalPoint(x,z),bottomY:0,
+      yaw,spec:{width:2.3,length:5.3,height:1.75}})
+    assert.ok(hit(u+sign*8.28,v+.92))
+    for(let i=0;i<=700;i++){
+      const z=sign>0?-350+i/2:-i/2,x=u+sign*3.43
+      const pt=terminalPoint(x,z)
+      assert.ok(!hit(x,z),'obstacle at '+[x,z])
+      if(z>=-14)continue
+      const ground=county.locate(pt.x,pt.z,0)
+      assert.equal(ground.surface,'asphalt','gap at '+[x,z])
+      assert.equal(ground.height,0)
+      assert.equal(ground.baseY,0)
+    }
+  }
 })
 
 test('a failed freight download still leaves both trains and stacks solid',()=>{

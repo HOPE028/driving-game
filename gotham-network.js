@@ -613,7 +613,11 @@ export function roadNetwork(){
   for(const road of highways)for(const side of road.open)side.sort((a,b)=>a[0]-b[0])
   const lines=[...streets,...highways,...ramps]
   for(let i=streets.length;i<lines.length;i++)add(lines[i],i)
+  // Keep the pre-existing alley addresses independent of the extra
+  // freight streets. Their property numbers also seed walls and shops.
+  const extension=streets.filter(road=>road.freight).length
   const service=backStreets(blocks,segments,road=>{
+    road.parcelId=lines.length-extension
     measured(road,road.line,34)
     add(road,lines.length)
     lines.push(road)

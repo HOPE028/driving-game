@@ -5,6 +5,7 @@ export const axis={x:-2667.83993556,z:6981.70198222,rx:.9639926182,rz:-.26592899
 export const gates=[53,159,265]
 const blocks=[0,106,212,318],sides=[-1,1]
 export const left=-62,right=380,front=14,back=216
+export const loadingGate={u:gates[1],v:-back,depth:10,half:10}
 
 export function terminalPoint(u,v){
   const {x,z,rx,rz}=axis
@@ -14,8 +15,10 @@ export function terminalPoint(u,v){
 export function terminalAt(x,z,pad=0){
   const dx=x-axis.x,dz=z-axis.z
   if(Math.abs(dx)>432+pad||Math.abs(dz)>319+pad)return false
-  const u=dx*axis.rx+dz*axis.rz,v=Math.abs(dx*axis.rz-dz*axis.rx)
-  return u>=left-pad&&u<=right+pad&&v>=front-pad&&v<=back+pad
+  const u=dx*axis.rx+dz*axis.rz,d=dx*axis.rz-dz*axis.rx
+  if(d<=loadingGate.v+pad&&d>=loadingGate.v-loadingGate.depth-pad&&
+    Math.abs(u-loadingGate.u)<=loadingGate.half+pad)return true
+  return u>=left-pad&&u<=right+pad&&Math.abs(d)>=front-pad&&Math.abs(d)<=back+pad
 }
 
 function rectangle(u,v,w,d){
@@ -37,7 +40,14 @@ for(const s of sides){
   const rear=s*back
   aprons.push(rectangle(159,s*115,442,202))
   for(const v of [39,89,139,190])strip('pad',left,right,s*v,{d:v===190?52:50})
-  strip('fence',left,right,rear)
+  if(s>0)strip('fence',left,right,rear)
+  else{
+    const {u,half}=loadingGate
+    strip('fence',left,u-half,rear)
+    strip('fence',u+half,right,rear)
+    add('gate',u,rear,{s:1,number:7})
+    add('lane',u,-195,{s:-1,exit:true})
+  }
   for(const u of [left,right]){
     for(let j=0;j<4;j++)add('fence',u,s*(front+(j+.5)*50.5),{w:50.5,across:true})
   }

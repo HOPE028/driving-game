@@ -33,6 +33,7 @@ const profiles={
   estate:[9,9,0,9,2],suburb:[9,8,6,0,8]
 }
 const zones=[
+  ['industrial','Foundry Way|Mooring Rd|Cargo Avenue|North Basin Rd|East Basin Rd|Slipway Rd|Keel St|Lock St|Shipwright St|Gate 7 Rd|Rivet St|Shipyard Rd'],
   ['night','Bowery|Chinatown|Chambers|Otisburg|Lincoln|Foundry|Tribune|Old Slip|Railroad'],
   ['central','Times Square|Theatre Row|Gotham Plaza|Fashion|Grand|Diamond|Design|Exchange|Garment|Plaza'],
   ['civic','Financial|Union|South Street|Town Hall|Civic|King|Waterloo|Customs|South Broadway'],

@@ -23,6 +23,7 @@ export function streetProfile(road){
   }
   if(kind==='bridge')return 9.4
   if(road.quay)return 5.7
+  if(road.freight&&kind==='street')return road.gate?6.65:4.75
   if(name==='Town Hall'||name==='Civic Avenue')return 12.4
   if(name==='Times Square'||name==='Diamond Avenue')return 10.6
   if(kind==='avenue')return /^(Foundry|Tribune|Water) Street$/.test(name)?9.22:8.55

@@ -102,6 +102,9 @@ export function countySurface(network){
     }
     const {a,b,dx,dz,ds,road}=chosen
     const lateral=-normal,w=width,h=a.y+(b.y-a.y)*part
+    // The loading apron runs up to the first cross section. There is
+    // no kerb across the yard entrance at the radial end of the road.
+    if(road.gate&&part===0&&a.s===0)return offroad(x,z)
     if(dist>(w+.25)**2&&!road.level)return offroad(x,z)
     const edge=road.level?0:clamp((Math.sqrt(dist)-w+.13)/.38)
     const grade=a.grade+(b.grade-a.grade)*part

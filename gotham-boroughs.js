@@ -1,3 +1,4 @@
+import {terminalPoint,loadingGate} from './gotham-terminal.js'
 import {trace,position,shores,beaches} from './gotham-geography.js'
 
 // Each survey row records the two kerb lines and how many cross streets
@@ -306,6 +307,26 @@ export function streetPlans(blocks=[]){
     ['Pavilion Street',465,192],['Wheel Street',431,194],['Arcade Slip',417,191],
     ['Beach Walk',382,185],['Cliff Road',351,198],['Ocean Slip',328,189],['Beach Hill',312,181]
   ])
+  // The old finger piers wrap around three banks. Connect the inner
+  // freight road to each bend and keep the coastal side free of lots.
+  const first=plans.length
+  const cove=beaches.find(b=>b.name==='Tricorner Sands')
+  promenade(plans,'Tricorner Quay','Tricorner',[225,723],[298,758],[
+    ['Mooring Rd',235,711+28/3],['North Basin Rd',231,739],
+    ['Slipway Rd',228,754],['Keel St',227,765],
+    // Use the same projection as the beach slip for a shared junction.
+    ['Foundry Way',239,749,[243,765],cove.point(cove.length/2,-5)],
+    ['Lock St',263,757],['Shipwright St',284,748],
+    ['East Basin Rd',294,731-36/22,[295.7,744]]
+  ])
+  const {u,v,depth}=loadingGate
+  const gate=terminalPoint(u,v-depth),fork=terminalPoint(u,-350)
+  plans.push({kind:'avenue',name:'Cargo Avenue',
+    line:[...trace([227,765,235,766,243,765]),fork,...trace([263,757,284,748,295.7,744])]})
+  plans.push({kind:'street',name:'Gate 7 Rd',gate:true,line:[gate,fork]})
+  street('Rivet St',[235,744,228,754,227,765])
+  street('Shipyard Rd',[272.4,739,275,746,278,748+54/21])
+  for(const road of plans.slice(first))road.freight=true
   return plans
 }
 
@@ -353,8 +374,9 @@ function promenade(plans,name,island,first,last,links){
   line.push(corners.at(-1))
   plans.push({kind:'street',name,line,quay:true})
   // End each cross street at a true shared point, including both ends.
-  for(const [i,[street,u,v]] of links.entries()){
-    const p=position(u,v)
+  for(const [i,[street,u,v,via=[],target]] of links.entries()){
+    const start=position(u,v)
+    const p=target??start
     let best=Infinity,q=i===0?line[0]:i===links.length-1?line.at(-1):null
     if(!q)for(let j=1;j<line.length;j++){
       const a=line[j-1],b=line[j],x=b.x-a.x,z=b.z-a.z
@@ -362,6 +384,6 @@ function promenade(plans,name,island,first,last,links){
       const d=(p.x-a.x-t*x)**2+(p.z-a.z-t*z)**2
       if(d<best){best=d;q={x:a.x+t*x,z:a.z+t*z}}
     }
-    plans.push({kind:'street',name:street,line:[p,q]})
+    plans.push({kind:'street',name:street,line:[start,...trace(via),q]})
   }
 }

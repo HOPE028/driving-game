@@ -85,6 +85,8 @@ export const countyStarts=[
     'Follow the elevated waterfront toward Blackgate and Sullivan. Exit 37 leads down to the causeway.'),
   place('yards','Tricorner Yards','Tricorner Yards',244,748,1,
     'Enter the freight terminal between the orange cranes, pass the rail siding or follow the beach to Gotham Harbor.'),
+  place('quay','Tricorner Quay','Tricorner Quay',257,770,1,
+    'Keep the finger piers on your right or turn up Lock Street to Cargo Avenue and the freight terminal.'),
   place('goodwin','Goodwin Airport','merchant',125,133,1,
     'Pass the Somerset interchange and climb Merchants Bridge to Bristol. Watch for the terminal barriers.'),
   place('somerset','Somerset','west',91,641,1,
@@ -134,7 +136,7 @@ const tour=(name,...ids)=>({name,stops:ids.map(id=>[...countyStarts,...countyPla
 const drives=[
   tour('River trade','Gotham Light & Power','Somerset Customs Hall','brown','Port Adams Station','institution'),
   tour('After hours','Fifth Avenue Printworks','Iceberg Lounge','Gotham National Bank','Port Adams Service Station'),
-  tour('Freight by night','Port Adams Station','brown','Dixon Docks Crane Hall','dixon-wharf','Tricorner Roundhouse'),
+  tour('Freight by night','Port Adams Station','brown','Dixon Docks Crane Hall','dixon-wharf','Tricorner Roundhouse','quay'),
   tour('East End lights','East Market Hall','Sheldon Park Observatory','Rogers Yacht Club','robins','Cape Carmine Lighthouse','carmine'),
   tour('From sail to steam','Rogers Yacht Club','Amusement Mile Arcade','Amusement Wheel','West River Ferry Terminal','dixon-wharf'),
   tour('Bristol at midnight','Goodwin Aircraft Hangars','Goodwin Tower','Goodwin Terminal','merchant-span','bristol','Wayne Manor'),
