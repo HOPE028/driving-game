@@ -53,17 +53,20 @@ test('every five, six and seven leg crossing has controlled incoming lanes and s
       assert.equal(secondsToGreen(n,phase,start+12),n.phaseCount*14-12)
     }
   }
-  assert.equal(total,61)
+  assert.equal(total,66)
   assert.equal(Math.max(...rows)+1,rows.size)
 })
 
-test('Theatre Row, Grand Circus and the yacht basin stop every approach on the correct phase',()=>{
+test('bending avenues and diagonal junctions stop every approach on the correct phase',()=>{
   const sim=new CountyTraffic([vehicle],'quiet',county.spawn,county)
   sim.cars=[]
   const player={x:0,z:0,groundY:40}
   for(const [street,cross,legs,phases] of [
     ['Theatre Row','Diamond 6 Ave',5,3],['Times Square','Grand Circus',4,2],
-    ['Rogers Yacht Basin','East River Road',4,3]
+    ['Rogers Yacht Basin','East River Road',4,3],
+    ['Garden Avenue','Bristol 2 St',6,3],['Garden Avenue','Bristol 6 St',6,3],
+    ['Garden Avenue','Bristol 12 St',6,3],['Garden Avenue','Bristol 14 St',5,3],
+    ['Gotham Heights','Bristol 10 St',6,3],['Gotham Heights','Bristol 5 Ave',4,2]
   ]){
     const matches=nodes.filter(n=>[street,cross].every(name=>n.arms.some(r=>r.road.name===name)))
     assert.equal(matches.length,1,street)

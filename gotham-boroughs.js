@@ -42,11 +42,80 @@ function stopTangents(line,centre){
   return result
 }
 
+// Ease the final block into a crossing. The middle 90 m are straight
+// on both sides of the lights, wide enough to fit the zebras between
+// the two streams. Rejoin the grid with zero lateral velocity.
+function openCorner(line,crossing,from,to,angle){
+  const i=line.indexOf(crossing)
+  const x=to.x-from.x,z=to.z-from.z
+  const c=Math.cos(angle)/Math.hypot(x,z),s=Math.sin(angle)/Math.hypot(x,z)
+  const ux=c*x-s*z,uz=s*x+c*z
+  function arm(q,sign){
+    const dx=q.x-crossing.x,dz=q.z-crossing.z
+    const length=Math.hypot(dx,dz),curve=[]
+    for(let d=45;d<length-6;d+=12){
+      const t=(d-45)/(length-45)
+      const k=(1-t)*(1-t)*(1+2*t)
+      curve.push({x:crossing.x+d*(k*sign*ux+(1-k)*dx/length),
+        z:crossing.z+d*(k*sign*uz+(1-k)*dz/length)})
+    }
+    return curve
+  }
+  line.splice(i,1,...arm(line[i-1],-1).reverse(),crossing,...arm(line[i+1],1))
+}
+
+function crossingPoint(p,q,a,b){
+  const u=b.x-a.x,v=b.z-a.z
+  const t=((a.x-p.x)*v-(a.z-p.z)*u)/((q.x-p.x)*v-(q.z-p.z)*u)
+  return {x:p.x+(q.x-p.x)*t,z:p.z+(q.z-p.z)*t}
+}
+
+// Survey the avenue crossings before laying out service alleys. Keep
+// Garden Avenue on its original alignment through the freeway ramps.
+function bristolStreets(across,avenues){
+  function at(street,fraction){
+    const row=across[street-1]
+    const a=row[0],b=row.at(-1),t=fraction/5
+    return {x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t}
+  }
+  // The diagonal meets Third at Second and Twelfth. At the south end
+  // Second Avenue terminates on Garden, instead of a metre short.
+  function meet(street,column,a,b){
+    const p=at(street,0),q=at(street,5)
+    const joint=crossingPoint(p,q,a,b)
+    if(column!==null)Object.assign(across[street-1][column],joint)
+    return joint
+  }
+  const [north,gate,turn,quay]=trace([338,196,328,222,301,262,286,284])
+  meet(2,2,north,gate)
+  meet(12,2,turn,quay)
+  meet(14,1,turn,quay)
+  // Leave a distinct row of lots east of Garden from Fourth to Tenth.
+  // Return to the original grid before reaching the Narrows.
+  const columns=[3.56,3.56,3.53,3.48,3.46,3.45,3.4,3.16]
+  columns.forEach((k,i)=>Object.assign(across[3+i][3],at(i+4,k)))
+  const junction=meet(6,null,gate,turn)
+  const heights=[at(10,1),at(9,1.64),at(8,2.29),at(7,2.39),junction,at(5,3.19),at(4,3.18)]
+  openCorner(heights,junction,turn,gate,.49)
+  const third=avenues[2]
+  openCorner(third,across[1][2],north,gate,.46)
+  openCorner(third,across[11][2],turn,quay,-.46)
+  // Fourth and Fifth are a block apart behind the borough hall.
+  // Fan Fifth out before it crosses the diagonal so it has its own light.
+  const fifth=avenues[4]
+  const [a,b]=trace([355,201,334,219])
+  const joint=crossingPoint(fifth[1],fifth[2],a,b)
+  fifth.splice(2,0,joint)
+  openCorner(fifth,joint,a,b,-.49)
+  return heights
+}
+
 // Each survey row records the two kerb lines and how many cross streets
 // fit before the next row. This lets adjoining grids fan out, follow a
 // headland, or turn a corner together without stretching the waterfront.
 export function streetPlans(blocks=[]){
   const plans=[]
+  let heights
   function path(kind,name,numbers){
     plans.push({kind,name,line:trace(numbers)})
   }
@@ -76,6 +145,7 @@ export function streetPlans(blocks=[]){
       }
     }
     row(...rows.at(-1))
+    if(name==='Bristol')heights=bristolStreets(across,along)
     for(let i=0;i<across.length-1;i++)for(let j=0;j<columns;j++){
       const a=across[i],b=across[i+1]
       blocks.push({name,i,j,points:[a[j],a[j+1],b[j+1],b[j]]})
@@ -141,7 +211,9 @@ export function streetPlans(blocks=[]){
   avenue('Cape Road',[540,385,533,392])
   avenue('Amusement Mile',[285,211,301,195,312,181,328,189,338,196,351,198,368,191,382,185,396,182,417,191,431,194,449,193,465,192,484,202,501,202,516,209,509,221,505,222])
   avenue('Aparo Quay',[285,211,270,231,263,249,257,256,260,268,277,275,286,284,289,289,303,291,330,291,354,295,380,297,420,289,475,282,477,282,500,274,517,265,534,249,538,249])
-  avenue('Gotham Heights',[270-7*12/23,249,289,260,311,246,334,219,355,201,377,196,416,194,431,194])
+  const skyline=[...trace([270-7*12/23,249,289,260]),...heights,
+    ...trace([334,219,355,201,377,196,416,194,431,194])]
+  plans.push({kind:'avenue',name:'Gotham Heights',line:skyline})
   avenue('Garden Avenue',[338,196,328,222,301,262,286,284,298,306,325,319,350,333,359,339,392,346,455,371])
   avenue('Cathedral Way',[303,286,304,286,325,257,341,229,355,201,351,198])
   avenue('Museum Row',[330,291,342,273,355,244,354,239,392,251])
