@@ -70,6 +70,12 @@ function shaderFor(uniforms) {
         vec3 waterSample = texture2D(water,uv).rgb;
         vec2 drops = texture2D(water,uv*4.2+vec2(.031,-.017)*rippleTime).gb;
         float pool = smoothstep(.51,.72,waterSample.r+.08*(waterSample.g-.5));
+        #ifdef RAIN_ROOF
+          // Water tracked in on tyres still reflects lamps under a deck.
+          // Only fresh impacts and the short wind-driven ripples stop.
+          float exposure=rainExposure(roadPosition);
+          drops=mix(vec2(.5),drops,exposure);
+        #endif
         vec4 clip = mirrorProjection * vec4(roadPosition,1.0);
         vec2 reflectedUV = clip.xy/clip.w*.5+.5;
         vec2 offset = (waterSample.gb-.5)*.028+(drops-.5)*.018;
@@ -85,10 +91,15 @@ function shaderFor(uniforms) {
           #else
             float station=0.;
           #endif
+          #ifdef RAIN_ROOF
+            bool impacts=exposure>.01;
+          #else
+            bool impacts=station<1510.||station>1790.;
+          #endif
           vec2 cell=roadPosition.xz*2.86;
           float pixel=length(fwidth(cell));
           float swell=0.;
-          if((station<1510.||station>1790.)&&pixel<.23&&pool>.04){
+          if(impacts&&pixel<.23&&pool>.04){
             vec2 seed=textureLod(water,(floor(cell)+.5)/256.,0.).gb;
             vec2 delta=fract(cell)-.29-.42*seed;
             float age=fract(rippleTime*(1.74+seed.x)+seed.y);
@@ -96,6 +107,9 @@ function shaderFor(uniforms) {
             float rim=abs(radius-.263*age);
             float crest=1.-smoothstep(.003,.022+pixel*.51,rim);
             swell=crest*pool*(1.-age)*(1.-smoothstep(.029,.23,pixel));
+            #ifdef RAIN_ROOF
+              swell*=exposure;
+            #endif
             reflectedUV+=delta*(.064*swell);
           }
         #endif

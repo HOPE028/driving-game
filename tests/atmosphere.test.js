@@ -1,13 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {registerHooks} from 'node:module'
-import {Scene,Texture} from '../vendor/three.module.min.js'
+import {Scene,Texture,Vector3} from '../vendor/three.module.min.js'
 
 const hook=registerHooks({resolve(id,ctx,next){
   if(id!=='three')return next(id,ctx)
   return {url:new URL('../vendor/three.module.min.js',import.meta.url).href,shortCircuit:true}
 }})
 const {atmosphere}=await import('../effects.js')
+const {rainRoof}=await import('../gotham-rain.js')
 hook.deregister()
 
 test('the mountain tunnel shelters the city car from rain and restores the outside lighting',()=>{
@@ -71,3 +72,34 @@ for(const photo of [null,new Texture()]){
     assert.equal(scene.children.length,0)
   })
 }
+
+test('county rain follows the moving lens, ignores the mirror and shares the local lamp maps',()=>{
+  const scene=new Scene(),map=new Texture()
+  map.userData.elevated=new Texture()
+  const roof=rainRoof({segments:{around:()=>[]}},map)
+  const weather=atmosphere(scene,'gotham',null,roof)
+  const rain=scene.children.find(child=>child.isLineSegments)
+  const {uniforms,defines}=rain.material
+  assert.equal(defines.RAIN_TRAILS,1)
+  assert.equal(uniforms.pools.value,map)
+  assert.equal(uniforms.upperPools.value,map.userData.elevated)
+  assert.equal(uniforms.rainCeiling,roof.uniforms.rainCeiling)
+  const velocity=uniforms.velocity.value
+  const lens=(x,target=null)=>{
+    weather.step(.1,0)
+    rain.onBeforeRender({getRenderTarget:()=>target},scene,{position:new Vector3(x,1,0)})
+  }
+  weather.set(true,true)
+  lens(4)
+  lens(8,{isCityView:true})
+  assert.ok(Math.abs(velocity.x-40)<.01)
+  lens(600,{})
+  assert.ok(Math.abs(velocity.x-40)<.01)
+  lens(450)
+  assert.equal(velocity.length(),0)
+  weather.set(false,true)
+  assert.ok(!rain.visible)
+  weather.dispose()
+  roof.dispose()
+  assert.equal(scene.children.length,0)
+})

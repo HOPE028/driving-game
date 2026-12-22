@@ -12,6 +12,7 @@ import {images,loadImages} from './monaco-textures.js'
 import {nightAtlas,screenAtlas} from './gotham-art.js'
 import {lamplight,lampShader} from './gotham-lamplight.js'
 import {halos,illumination,nightPaint} from './gotham-light.js'
+import {rainRoof} from './gotham-rain.js'
 import {coverSize,buildCover} from './gotham-underpass.js'
 import {bridgeMetal} from './gotham-viaduct.js'
 import {contactShade,shopGlass,pavementFinish} from './gotham-finish.js'
@@ -322,6 +323,7 @@ function countyWorld(root,max,scene,city,spawn,scans,photos,ultra,buildings,frei
   }
   b.solids.bind(meshes)
   b.solids.debris=cityDebris(root,max,city.heightNear)
+  const shelter=ultra?rainRoof(city.network,lights.map):null
   const weather=bindWeather(scene,meshes,null,max)
   weather.reflected.background.setHex(0x202d43)
   // One continuous asphalt texture through the overlapping faces at
@@ -330,6 +332,10 @@ function countyWorld(root,max,scene,city,spawn,scans,photos,ultra,buildings,frei
   b.road.mat.defines=max?{DETAILED_PUDDLES:1,COUNTY_ROAD:1}:{}
   b.road.mat.onBeforeCompile=shader=>{
     wetRoad(shader)
+    if(shelter){
+      Object.assign(shader.uniforms,shelter.uniforms)
+      shader.fragmentShader=shelter.shader+shader.fragmentShader
+    }
     shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',
       'diffuseColor*=texture2D(map,street.xz/12.);')
   }
@@ -338,6 +344,7 @@ function countyWorld(root,max,scene,city,spawn,scans,photos,ultra,buildings,frei
   marina?.prepare(meshes,lighting.lighting)
   if(max)b.exterior=(site,add)=>streamExterior(site,lighting.lighting,lights.map,add,ready)
   const finish=max?nightPaint(scene,meshes,lights.map):null
+  if(finish)finish.shelter=shelter
   const water=harborWater(root,lights.map,clock,max,scene,ultra)
   const {stops,occupied}=busStops(city,trees.sites)
   b.atStop=occupied
@@ -379,6 +386,7 @@ function countyWorld(root,max,scene,city,spawn,scans,photos,ultra,buildings,frei
   })
   return {...weather,finish,lighting:lighting.lighting,props:b.solids,occluders:[],shadowGround:blocks.shadowGround,
     update(time,x,z,traffic,fraction,enhanced,car){
+      if(car.wetness)shelter?.update(x,z)
       const tideTime=time+(car.suspension?.road?.plungeTime??0)
       clock.value=tideTime
       if(ultra)b.panes.mat.userData.strength.value=enhanced?1:.63
@@ -417,6 +425,7 @@ function countyWorld(root,max,scene,city,spawn,scans,photos,ultra,buildings,frei
       suites?.dispose()
       opposite?.dispose()
       buildings?.dispose()
+      shelter?.dispose()
       lights.map.userData.cover?.dispose()
       lights.map.userData.elevated?.dispose()
       lights.map.dispose()

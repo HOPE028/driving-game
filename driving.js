@@ -23,7 +23,7 @@ export function createWorld(renderer,trackId='tsukuba',map=null){
   const scene=new T.Scene()
   scene.environment=environment(renderer,false)
   const camera=new T.PerspectiveCamera(57,innerWidth/innerHeight,.12,sightline(map))
-  const track=createCircuit(scene,trackId,map),weather=atmosphere(scene,trackId,track.streets?.sky),tires=tireEffects(scene)
+  const track=createCircuit(scene,trackId,map),weather=atmosphere(scene,trackId,track.streets?.sky,track.streets?.shelter),tires=tireEffects(scene)
   const rear=rearView()
   return {renderer,scene,camera,track,weather,tires,rear,scaler:sceneScaler()}
 }
@@ -116,7 +116,7 @@ export class Driving {
     world.track=build(world.scene,id,map)
     world.camera.far=sightline(map)
     world.camera.updateProjectionMatrix()
-    world.weather=atmosphere(world.scene,id,world.track.streets?.sky)
+    world.weather=atmosphere(world.scene,id,world.track.streets?.sky,world.track.streets?.shelter)
     this.trial.setTrack(world.track)
     return true
   }

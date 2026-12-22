@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {county} from '../gotham-county.js'
-import {bridgeSupport,vacant} from '../gotham-network.js'
+import {bridgeSupport,offset,vacant} from '../gotham-network.js'
 import {courts,insideCourt} from '../gotham-courts.js'
 import {overlaps,parcels} from '../gotham-lots.js'
 import {buildCover,beamStations,coverSize} from '../gotham-underpass.js'
@@ -14,6 +14,7 @@ const hook=registerHooks({resolve(id,ctx,next){
   return {url:new URL('../vendor/three.module.min.js',import.meta.url).href,shortCircuit:true}
 }})
 const {streets}=await import('../city-scenery.js')
+const {rainRoof}=await import('../gotham-rain.js')
 hook.deregister()
 const network=county.network
 
@@ -167,5 +168,52 @@ test('a low flyover cannot hide a higher, fainter downlight at the same junction
       assert.ok(Math.abs(48*bytes[i+1]/bytes[i]-h)<.26)
       assert.ok(Math.abs(48*bytes[i+3]/bytes[i+2]-h+2.01)<.26)
     }
+  }
+})
+
+test('rain stops below the crossing on the Parkway and lands on the upper span',()=>{
+  const roof=rainRoof(network)
+  const {rainCeiling,rainCenter}=roof.uniforms
+  const map=rainCeiling.value,{data,width}=map.image,center=rainCenter.value
+  const lane=s=>offset(network.main.get('eastern').sample(s),-6.4)
+  const read=({x,z})=>data[Math.floor((z-center.y)*2+width/2)*width+Math.floor((x-center.x)*2+width/2)]/5
+  const p=lane(369)
+  roof.update(p.x,p.z)
+  const version=map.version
+  assert.equal(data.byteLength,36*1024)
+  assert.equal(p.y,9)
+  assert.equal(read(p),27)
+  for(const s of [394,352,330]){
+    const q=lane(s)
+    roof.update(q.x,q.z)
+    assert.equal(read(q),s===352?27:q.y)
+  }
+  assert.ok(map.version>version)
+  const end=map.version
+  roof.update(center.x+7,center.y-2)
+  assert.equal(map.version,end)
+  roof.update(1e5,1e5)
+  assert.ok(!data.some(Boolean))
+  let released=false
+  map.addEventListener('dispose',()=>{released=true})
+  roof.dispose()
+  assert.ok(released)
+})
+
+test('a ramp shelters only its footprint through a taper, in either drawing order',()=>{
+  const point=(z,y,left,right)=>({x:-4,z,y,nx:-1,nz:0,left,right})
+  const upper={road:{level:1},a:point(-30,20,6,4),b:point(30,26,18,4)}
+  const lower={road:{level:1,width:14},a:point(-30,9),b:point(30,9)}
+  for(const order of [[upper,lower],[lower,upper]]){
+    const roof=rainRoof({segments:{around:()=>order}})
+    roof.update(0,0)
+    const {data,width}=roof.uniforms.rainCeiling.value.image
+    const at=(x,z)=>data[(width/2+z*2)*width+width/2+x*2]/5
+    assert.equal(at(-9,0),9)
+    assert.equal(at(-4,0),23)
+    assert.equal(at(8,-20),9)
+    assert.equal(at(8,20),25)
+    assert.equal(at(19,20),0)
+    roof.dispose()
   }
 })

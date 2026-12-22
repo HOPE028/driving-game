@@ -125,7 +125,7 @@ export function sunDirection(trackId) {
 // The harbour uses the same direction for the moon's reflection.
 export const moonDirection=new T.Vector3(-.24,.275,-1).normalize()
 
-export function atmosphere(scene,trackId='tsukuba',photograph=null) {
+export function atmosphere(scene,trackId='tsukuba',photograph=null,shelter=null) {
   const light=conditions[trackId]??conditions.tsukuba
   const skyPhoto=photograph?.userData??{}
   const {panorama,maxY}=photograph||trackId==='gotham'?{panorama:null,maxY:-1}:horizonTexture(trackId)
@@ -293,7 +293,8 @@ export function atmosphere(scene,trackId='tsukuba',photograph=null) {
   const sun=new T.DirectionalLight(light.sun,2.15)
   sun.position.copy(uniforms.sunDir.value);scene.add(hemi,sun)
   const glints=sunGlints(scene,sun)
-  const count=photograph?4850:1850, pos=new Float32Array(count*6),geo=new T.BufferGeometry()
+  const trails=photograph||shelter
+  const count=trails?4850:1850, pos=new Float32Array(count*6),geo=new T.BufferGeometry()
   for(let i=0;i<pos.length;i+=6){
     const x=(Math.random()-.5)*44,z=(Math.random()-.5)*44,y=Math.random()*16
     // Both endpoints must wrap together or a drop can stretch across
@@ -302,9 +303,15 @@ export function atmosphere(scene,trackId='tsukuba',photograph=null) {
   }
   geo.setAttribute('position',new T.BufferAttribute(pos,3))
   const rain=new T.LineSegments(geo,new T.ShaderMaterial({
-    uniforms:{time:uniforms.skyTime,velocity:{value:new T.Vector2()},night:uniforms.night},
-    defines:photograph?{RAIN_TRAILS:1}:{},transparent:true,depthWrite:false,
-    vertexShader:`uniform float time;uniform vec2 velocity;varying float fade;void main(){
+    uniforms:{time:uniforms.skyTime,velocity:{value:new T.Vector2()},night:uniforms.night,...shelter?.uniforms,...shelter?.lamps},
+    defines:trails?{RAIN_TRAILS:1}:{},transparent:true,depthWrite:false,
+    vertexShader:(shelter?shelter.shader+shelter.litDrops:'')+`
+      uniform float time;
+      uniform vec2 velocity;
+      uniform bool night;
+      varying float fade;
+      varying vec3 tint;
+    void main(){
       vec3 p=position;
       p.xz=mod(p.xz-cameraPosition.xz+22.+time*vec2(2.,1.1),44.)-22.+cameraPosition.xz;
       float floorY=cameraPosition.y-7.;
@@ -322,12 +329,16 @@ export function atmosphere(scene,trackId='tsukuba',photograph=null) {
         p+=mod(float(gl_VertexID),2.)*vec3(.035,-.29,.02);
         fade=.32*smoothstep(1.5,5.,distance(p,cameraPosition));
       #endif
+      tint=night?vec3(.42,.55,.72):vec3(.78,.86,.93);
+      #ifdef RAIN_ROOF
+        lightRain(p,tint,fade);
+      #endif
       gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
-    }`,fragmentShader:`varying float fade;uniform bool night;void main(){
-      gl_FragColor=vec4(night?vec3(.42,.55,.72):vec3(.78,.86,.93),fade);
+    }`,fragmentShader:`varying float fade;varying vec3 tint;void main(){
+      gl_FragColor=vec4(tint,fade);
     }`
   }))
-  if(photograph){
+  if(trails){
     // Measure the lens itself, so the rain falls straight past a stationary
     // replay camera. Ignore mirror renders and jumps between cameras.
     const last=new T.Vector3(),velocity=rain.material.uniforms.velocity.value

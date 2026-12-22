@@ -231,14 +231,14 @@ try{
       // can face across a park or yard, away from the nearest street.
       const spawn=inside||yard?{...car,yaw:car.yaw+(Number(look)||0)*Math.PI/180}:origin
       const build=await loadCounty(county,spawn,true,ultra)
-      const weather=air?(await import('/effects.js')).atmosphere(scene,'gotham'):null
+      const city=build(root,true,scene,ultra)
+      const weather=air?(await import('/effects.js')).atmosphere(scene,'gotham',null,city.finish?.shelter):null
       if(weather)weather.set(wet,true)
       else{
         const sky=new T.Group()
         sky.name='Sky'
         scene.add(sky)
       }
-      const city=build(root,true,scene,ultra)
       const {exteriors}=await import('/gotham-addresses.js')
       if(exteriors.includes(site?.kind)){
         const model='Gotham · '+site.name
