@@ -53,7 +53,7 @@ test('every five, six and seven leg crossing has controlled incoming lanes and s
       assert.equal(secondsToGreen(n,phase,start+12),n.phaseCount*14-12)
     }
   }
-  assert.equal(total,67)
+  assert.equal(total,68)
   assert.equal(Math.max(...rows)+1,rows.size)
 })
 
@@ -67,7 +67,9 @@ test('bending avenues and diagonal junctions stop every approach on the correct 
     ['Garden Avenue','Bristol 2 St',6,3],['Garden Avenue','Bristol 6 St',6,3],
     ['Garden Avenue','Bristol 12 St',6,3],['Garden Avenue','Bristol 14 St',5,3],
     ['Gotham Heights','Bristol 10 St',6,3],['Gotham Heights','Bristol 5 Ave',4,2],
-    ['Gotham Heights','Bristol 11 St',5,3],['Gotham Heights','Cathedral Way',4,2]
+    ['Gotham Heights','Bristol 11 St',5,3],['Gotham Heights','Cathedral Way',4,2],
+    ['Aparo Quay','Madison Bridge',5,3],['Gotham University','Narrows 1 St',5,3],
+    ['Gotham University','Narrows 2 St',6,3],['Gotham University','Narrows 3 St',5,4]
   ]){
     const matches=nodes.filter(n=>[street,cross].every(name=>n.arms.some(r=>r.road.name===name)))
     assert.equal(matches.length,1,street)
@@ -140,6 +142,34 @@ test('northern avenues meet Amusement Mile separately from inland signals and be
     const [n]=meet(spine,st)
     assert.ok(n.signalised&&n.heads.length===4&&n.heads.every(a=>a.zebra))
     assert.ok(meet(spine,mile).every(m=>Math.hypot(m.x-n.x,m.z-n.z)>60))
+  }
+})
+
+test('the garden boundary keeps its cross streets and the Narrows use the near side of the quay',()=>{
+  const street=name=>county.network.streets.find(r=>r.name===name)
+  const links=(road,other)=>street(road).cuts.filter(c=>c.node.arms.some(a=>a.road.name===other))
+  const west='Gardens West 5 Ave',museum='Museum Row',quay='Aparo Quay'
+  const gates=links(west,museum)
+  assert.equal(gates.length,1)
+  assert.equal(gates[0].node.legs,5)
+  // One arm leads out only. Every other approach gets its own signal.
+  assert.equal(gates[0].node.heads.length,4)
+  for(const [north,south] of [[2,3],[4,6]]){
+    const [c]=links('Gardens West '+north+' St','Uptown '+south+' St')
+    assert.ok(c.node.signalised&&c.node.heads.length===4)
+  }
+  for(const i of [7,9,11,13]){
+    const name='Gardens West '+i+' St'
+    const [a]=links(name,west),[b]=links(name,museum)
+    assert.ok(b.s-a.s>60&&b.s-a.s<180)
+  }
+  for(const [name,cols] of [['Aparo',[1,3,4,6]],['Narrows',[2,3,5]],['Gardens West',[5]]]){
+    for(const i of cols){
+      const road=name+' '+i+' Ave'
+      const [c]=links(road,quay)
+      assert.ok(c&&Math.abs(c.s-(name==='Narrows'?0:street(road).length))<.01)
+      if(name==='Narrows')assert.ok(street(road).length<700)
+    }
   }
 })
 

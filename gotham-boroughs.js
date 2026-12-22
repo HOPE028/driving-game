@@ -153,26 +153,38 @@ function aparoStreets(across){
 // avenue. Keep each landing on the exact centreline of the far block.
 function joinBoroughs(plans){
   const road=name=>plans.find(p=>p.name===name).line
-  function extend(name,numbers,target,east){
+  function extend(name,numbers,target,atEnd,label='St'){
     const avenue=road(target)
     for(const n of numbers){
-      const line=road(name+' '+n+' St')
-      const p=line.at(east?-1:0),q=line.at(east?-2:1)
+      const line=road(name+' '+n+' '+label)
+      const p=line.at(atEnd?-1:0),q=line.at(atEnd?-2:1)
+      // The same ray can hit the quayside twice around a headland.
+      // Stop at the nearest usable segment in front of this block.
+      let nearest=Infinity,landing
       for(let j=1;j<avenue.length;j++){
         const a=avenue[j-1],b=avenue[j]
         const {x,z}=crossingPoint(p,q,a,b)
         if(!Number.isFinite(x)||(x-p.x)*(p.x-q.x)+(z-p.z)*(p.z-q.z)<=0)continue
         if((x-a.x)*(x-b.x)+(z-a.z)*(z-b.z)>0)continue
-        if(east)line.push({x,z})
-        else line.unshift({x,z})
-        break
+        const length=(x-p.x)**2+(z-p.z)**2
+        if(length<nearest){
+          landing={x,z}
+          nearest=length
+        }
       }
+      if(!landing)throw new Error('Missing connection from '+name+' '+n+' to '+target)
+      if(atEnd)line.push(landing)
+      else line.unshift(landing)
     }
   }
   extend('Aparo',[2,3,5,6,9],'Bristol 1 Ave',true)
   extend('Bristol',[3,4,6,7,8,10],'Aparo 6 Ave',false)
   extend('Aparo',[2,3,4,5,6],'Amusement Mile',false)
-  extend('Aparo',[7,9,11,12],'Aparo Quay',false)
+  extend('Aparo',[7,9,11,12,13],'Aparo Quay',false)
+  extend('Gardens West',[7,9,11,13],'Museum Row',true)
+  extend('Aparo',[1,3,4,6],'Aparo Quay',true,'Ave')
+  extend('Gardens West',[5],'Aparo Quay',true,'Ave')
+  extend('Narrows',[2,3,5],'Aparo Quay',false,'Ave')
   const shore=road('Amusement Mile')
   road('Aparo 1 Ave').unshift(shore[2])
   road('Aparo 4 Ave').unshift(crossingPoint(...road('Aparo 4 Ave').slice(0,2),shore[2],shore[3]))
@@ -184,6 +196,9 @@ function joinBoroughs(plans){
   }
   shape('Amusement Mile',2,3,4,5)
   shape('Aparo 1 Ave',1)
+  shape('Museum Row',3)
+  const gate=road('Gardens West 5 St').at(-1)
+  shape('Gardens West 5 Ave',road('Gardens West 5 Ave').indexOf(gate))
   // Turn the two diagonals into a two-phase crossing, with the same
   // junction at the centre and every neighbouring side street pinned.
   const corner=position(355,201)
@@ -234,6 +249,23 @@ export function streetPlans(blocks=[]){
     }
     row(...rows.at(-1))
     if(name==='Aparo')aparoStreets(across)
+    if(name==='Gardens West'){
+      // Step the block edge back from the garden gates. Thirteenth
+      // stays one short block inland of the busier quayside.
+      // Match the two pairs of facing streets on the Uptown grid.
+      Object.assign(across[1][4],position(377-23*11/43,207))
+      Object.assign(across[3][4],position(377-23*33/43,229))
+      const last=across.at(-1)
+      Object.assign(last[0],position(306.5,286-2.5*29/21))
+      Object.assign(last[4],position(329.4,287.35))
+      for(const [i,t] of [0,.24,.38,.4,.39,.46,.52,.59,0].entries()){
+        const row=across[4+i],a=row[0],b=row[4]
+        for(let j=1;j<=4;j++){
+          row[j].x=a.x+(b.x-a.x)*(1-t/4)*j/4
+          row[j].z=a.z+(b.z-a.z)*(1-t/4)*j/4
+        }
+      }
+    }
     if(name==='Bristol'){
       heights=bristolStreets(across,along)
       insetBoundary(across,0,[0,.1,.31,.46,.55,.59,.58,.52,.45,.36,.23,.09,0,0])
@@ -307,17 +339,16 @@ export function streetPlans(blocks=[]){
   const skyline=[position(270-7*12/23,249),bristolCorner,...heights,
     ...trace([334,219,355,201,377,196,416,194,431,194])]
   plans.push({kind:'avenue',name:'Gotham Heights',line:stopTangents(skyline,bristolCorner)})
-  avenue('Garden Avenue',[338,196,328,222,301,262,286,284,298,306,325,319,350,333,359,339,392,346,455,371])
+  avenue('Garden Avenue',[338,196,328,222,301,262,286,284,286.12,289.4,288,294,292.7,300,298,306,325,319,350,333,359,339,392,346,455,371])
   avenue('Cathedral Way',[303,286,304,286,325,257,341,229,355,201,353.8,196.85])
-  joinBoroughs(plans)
-  avenue('Museum Row',[330,291,342,273,355,244,354,239,392,251])
+  avenue('Museum Row',[330,291,345.1,274,355.8,244.2,354,239,392,251])
   avenue('Botanical Drive',[354,295,377,294])
   avenue('Hill Street',[416,194,410,211])
   avenue('Rogers Yacht Basin',[431,194,435,205,438,212,439.31,217.5,439.26,220.8,439,224,442.29,227,449,238,465,246,493,246,505,242])
   street('Boardwalk',[438,212,506,216])
   bridge('East River Road',[416,194,430,207,439,224,448,251,459,261,474,270,477,282,480,304,474,327,470,351,455,371,433,384])
   bridge('Old Gotham Road',[396.5,195,410,211,404,226,392,251,377,294,377,300,365,313,350,333,342,358])
-  avenue('Gotham University',[286,284,309,293,335,310,365,313,420,313,460,319,508,340])
+  avenue('Gotham University',[308.5,291,315.6,295.8,326.14,302.8,335,310,365,313,420,313,460,319,508,340])
   avenue('Sheldon Drive',[517,265,534,270,542,276,521,283,514,295,513,307,508,340,500,354,491,387])
   avenue('Carmine Drive',[455,371,475,383,493,386,512,385,525,391,537,400,543,419,550,420,547,400,540,385,544,373])
   avenue('Founders Avenue',[422,346+25*30/63,433,376])
@@ -450,7 +481,15 @@ export function streetPlans(blocks=[]){
   grid('Waterloo',3,[[302,666,328,640,3],[316,679,335,664,2],[319,693,329,694]],{Ave:[4],St:[1,6]})
   // The blocks behind the port and the wedge beside the Narrows.
   grid('Seaport',6,[[437,575,501,566,3],[442,602,501,579]],{Ave:[1],St:[1,4]})
-  grid('Narrows',5,[[286,284,334,297,2],[298,306,335,310]],{Ave:[1,6]})
+  grid('Narrows',5,[
+    [288,294,334,297,1],[292.7,300,334.5,303.5,1],[298,306,335,310]
+  ],{Ave:[1,6]})
+  joinBoroughs(plans)
+  for(const [name,point] of [['Garden Avenue',position(286,284)],['Aparo Quay',position(286,284)],
+    ['Gotham University',position(335,310)],['Canal 1 Ave',position(335,310)]]){
+    const r=plans.find(p=>p.name===name)
+    r.line=stopTangents(r.line,point)
+  }
   // Continue the dock and market districts south of Brown Bridge.
   grid('Customs',4,[[411,658,428,665,2],[409,667,422,673]],{Ave:[5],St:[1]})
   grid('Waterloo East',4,[[379,656,398,653,3],[371,668,391,668,3],[366,690,380,684]],{Ave:[1,5]})
