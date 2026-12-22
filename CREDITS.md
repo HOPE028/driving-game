@@ -48,6 +48,8 @@ The [Gotham County wall materials](model/pack-facades.mjs) combine the following
 
 [Aizuwakamatsu City Hall Ver_2024](https://sketchfab.com/3d-models/aizuwakamatsu-city-hall-ver-2024-a71a86b3161941569cee5b0e7cfb8af8) by [awcblnd](https://sketchfab.com/awcblnd). The supplied model lists [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Heights Borough Hall uses the filtered and compressed administration block and records wing. The game adds a new clock, entrances, stonework, windows and courtyard.
 
+[Apartmen Building](https://sketchfab.com/3d-models/apartmen-building-9712304fd5174fec90c788b1a82a4071) by [drcrazzie](https://sketchfab.com/drcrazzie). The supplied model lists [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). For The Marlowe, the game keeps the brick walls, trim and roof. It replaces the stairs, lighting, shopfronts, signage and windows. The supplied advertisement is removed.
+
 Road names draw on the [Daily Planet Guide to Gotham City](https://www.scribd.com/document/556239002/Daily-Planet-Guide-to-Gotham-City) and [DC’s notes on the film’s street signs](https://www.dc.com/blog/2022/03/04/rounding-up-the-easter-eggs-in-matt-reeves-the-batman). The interchanges and routes are original to Velocity.
 
 ## Batmobile

@@ -3,6 +3,7 @@
 // traffic, dynamic paint probe or wet reflections. Always run through
 // county-street, which owns the browser family and pressure watchdog.
 import * as T from 'three'
+import {exteriors,streamExterior} from '../gotham-addresses.js'
 import {Batch} from '../scenery.js'
 import {lightPlan} from '../gotham-world.js'
 import {streets} from '../city-scenery.js'
@@ -28,7 +29,7 @@ export async function inspectParcel(site,{corner,skyline}){
   scene.background=new T.Color(0x10182c)
   scene.fog=new T.FogExp2(0x202d43,.00238)
   const clock={value:0},lamps=lightPlan(true,null,clock),pools=[]
-  const b={max:true,ultra:true,solid(){},spill([x,,z],r,rgb,gain){pools.push({x,z,r,rgb,gain})},
+  const b={max:true,ultra:true,fabric:true,solid(){},spill([x,,z],r,rgb,gain){pools.push({x,z,r,rgb,gain})},
     contact:contactShade(),panes:shopGlass(),posters:posterSheet(true),wheel:observationWheel(clock),
     spray:fountainSpray(clock),beacon:lighthouseBeam(clock)}
   b.panes.mat.userData.strength.value=.45
@@ -55,9 +56,20 @@ export async function inspectParcel(site,{corner,skyline}){
   entrance(b,site,true)
   lamps.update(x,z,[{pools}])
   if(b.city.pos.length){
-    b.city.mat=nightAtlas(true).mat
+    // A parcel built entirely of individual panes (roomMap) never
+    // samples the 4K masonry. Keep its shader and skip that upload.
+    const panels=b.city.uv.some((n,i)=>!(i%2)&&n>=128&&n<256)
+    b.city.mat=nightAtlas(panels).mat
     b.city.mat.side=T.FrontSide
-    windowGlass(b.city.mat)
+    let skin=b.city.mat.map
+    if(panels){
+      const {bays}=await loadImages(null,{bays:'bays-4k.webp'},'county/')
+      skin=new T.Texture(bays)
+      skin.colorSpace=T.SRGBColorSpace
+      skin.anisotropy=8
+      skin.needsUpdate=true
+    }
+    windowGlass(b.city.mat,skin)
   }
   if(b.signs.pos.length)b.signs.mat=screenAtlas(true,clock).mat
   const meshes={}
@@ -67,7 +79,19 @@ export async function inspectParcel(site,{corner,skyline}){
   }
   const {stucco,concrete}=images
   const scans=await loadImages(null,{stucco,concrete})
-  illumination(meshes,lamps.map,scans,true).lighting.set(true,false,[0,0,0])
+  const {lighting}=illumination(meshes,lamps.map,scans,true)
+  lighting.set(true,false,[0,0,0])
+  if(exteriors.includes(site.kind)){
+    await new Promise((resolve,reject)=>{
+      const limit=setTimeout(()=>reject(Error('Street model failed to attach')),5000)
+      const retire=streamExterior(site,lighting,lamps.map,mesh=>{
+        clearTimeout(limit)
+        root.add(mesh)
+        resolve()
+      })
+      window.addEventListener('pagehide',retire,{once:true})
+    })
+  }
   const base=new T.Mesh(new T.PlaneGeometry(2500,2500),new T.MeshBasicMaterial({color:0x141923}))
   base.position.set(x,-.05,z)
   base.rotation.x=-Math.PI/2

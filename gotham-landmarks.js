@@ -13,6 +13,7 @@ import {marina} from './gotham-marina.js'
 import {east} from './gotham-east.js'
 import {airfield} from './gotham-goodwin.js'
 import {river} from './gotham-shoreline.js'
+import {marlowe} from './gotham-brick.js'
 import {state} from './gotham-state.js'
 import {mews} from './gotham-mews.js'
 import {corners} from './gotham-corners.js'
@@ -23,7 +24,7 @@ import {courtRadius} from './gotham-geography.js'
 
 const stone=0xb5aca1
 export const venues=Object.freeze({
-  state,...mews,...corners,...airfield,...river,...yards,...east,...marina,...mile,...manors,...narrows,...heritage,
+  marlowe,state,...mews,...corners,...airfield,...river,...yards,...east,...marina,...mile,...manors,...narrows,...heritage,
   ...parkland,...transit,...towers,...financial,...municipal,...theatre,...bowery
 })
 

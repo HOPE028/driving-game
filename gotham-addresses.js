@@ -1,14 +1,15 @@
-import {BufferAttribute,BufferGeometry,DoubleSide,Mesh,MeshBasicMaterial,SRGBColorSpace,Texture} from './vendor/three.core.min.js'
+import {BufferAttribute,BufferGeometry,DoubleSide,Mesh,MeshBasicMaterial,RepeatWrapping,SRGBColorSpace,Texture} from './vendor/three.core.min.js'
 
 // Only the near pass uses the original geometry. The permanent, low-cost
 // buildings hold the lights, collision shapes and reflection silhouettes.
-export const exteriors=['atelier','borough','gasoline','printshop']
+export const exteriors=['marlowe','atelier','borough','gasoline','printshop']
 
 export function readExterior(buffer,site){
   if(buffer.byteLength<24)throw Error('Incomplete address')
   const [format,n,count]=new Uint32Array(buffer,0,3)
   const offset=12+10*n,end=offset+2*count
-  if(format!==0x31304347||!n||n>65535||!count||count%3||end+16>buffer.byteLength)
+  const wrap=format===0x32304347
+  if((!wrap&&format!==0x31304347)||!n||n>65535||!count||count%3||end+16>buffer.byteLength)
     throw Error('Invalid address')
   const source=new Int16Array(buffer,12,n*5),indices=new Uint16Array(buffer,offset,count)
   if(indices.some(i=>i>=n))throw Error('Invalid corner')
@@ -22,7 +23,7 @@ export function readExterior(buffer,site){
     uv[2*i]=source[j+3]
     uv[2*i+1]=source[j+4]
   }
-  return {pos,uv,indices:indices.slice(),photo:new Blob([new Uint8Array(buffer,end)],{type:'image/webp'})}
+  return {pos,uv,wrap,indices:indices.slice(),photo:new Blob([new Uint8Array(buffer,end)],{type:'image/webp'})}
 }
 
 function finish(texture,plan){
@@ -58,11 +59,15 @@ export function streamExterior(site,lighting,plan,attach){
     const stream=file.body.pipeThrough(new DecompressionStream('gzip'))
     const data=await new Response(stream).arrayBuffer()
     if(request.signal.aborted)return
-    const {pos,uv,indices,photo}=readExterior(data,site)
+    const {pos,uv,indices,photo,wrap}=readExterior(data,site)
     const image=await createImageBitmap(photo)
     if(request.signal.aborted){image.close();return}
     const texture=new Texture(image)
     texture.colorSpace=SRGBColorSpace
+    if(wrap){
+      texture.wrapS=RepeatWrapping
+      texture.repeat.x=16
+    }
     texture.flipY=false
     texture.anisotropy=8
     texture.needsUpdate=true

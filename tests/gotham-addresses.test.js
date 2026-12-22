@@ -79,3 +79,30 @@ test('leaving a tile releases meshes and bitmaps, even when decode finishes late
   assert.equal(closed,2)
   assert.equal(stale,false)
 })
+
+test('The Marlowe wraps its brick courses horizontally without repeating the two stacked materials',async t=>{
+  const site=exterior('marlowe')
+  const data=readExterior(Uint8Array.from(gunzipSync(archive(site.kind))).buffer,site)
+  assert.equal(data.wrap,true)
+  assert.equal(readExterior(Uint8Array.from(gunzipSync(archive('atelier'))).buffer,exterior('atelier')).wrap,false)
+  const saved=globalThis.createImageBitmap
+  t.after(()=>{
+    if(saved)globalThis.createImageBitmap=saved
+    else delete globalThis.createImageBitmap
+  })
+  t.mock.method(globalThis,'fetch',async()=>new Response(archive(site.kind)))
+  globalThis.createImageBitmap=async()=>({close(){}})
+  const linked=Promise.withResolvers()
+  const retire=streamExterior(site,{bind(){}},{},linked.resolve)
+  t.after(retire)
+  const {geometry,material:{map}}=await linked.promise
+  assert.deepEqual(map.repeat.toArray(),[16,1])
+  assert.notEqual(map.wrapS,map.wrapT)
+  const {uv}=geometry.attributes
+  let lo=1,hi=0
+  for(let i=0;i<uv.count;i++){
+    lo=Math.min(lo,uv.getX(i)*map.repeat.x-7)
+    hi=Math.max(hi,uv.getX(i)*map.repeat.x-7)
+  }
+  assert.ok(lo<0&&hi>1)
+})

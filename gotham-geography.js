@@ -89,6 +89,7 @@ function plot(kind,name,u,v,width,depth,height,angle,approach=0,landing=0){
 }
 
 export const landmarks=[
+  plot('marlowe','The Marlowe',354.53343,621.29332,22,26,27,-0.426627,7),
   plot('state','Gotham State Tower',385.34166,591.09981,84,48,393,-1.951303,20),
   plot('borough','Heights Borough Hall',338.37753,211.81450,32,78,21,-0.708626,13),
   plot('atelier','Diamond House',373.01008,620.69362,20,20,28,-1.722390,7),

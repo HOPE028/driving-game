@@ -12,6 +12,16 @@ const output=fileURLToPath(new URL('../models/county/',import.meta.url))
 // Each fit maps source metres to the landmark's local U, height and depth.
 // The compact binary uses signed 1/256 m steps and unsigned 16-bit UVs.
 const addresses={
+  marlowe:{
+    file:'apartmen_building',
+    fit:(x,y,z)=>[z*1.35,(y-.3)*1.35+.071,13+x*1.35],
+    // Brick, cornices, and joinery. The game supplies its
+    // own stairs, panes, entrance and lettering in place of the adverts.
+    keep:p=>p.index<2&&![4,209,211,219,221,223,225,227,229,231,233,235,237].includes(p.id),
+    wrap:true,
+    // Remove the unused advert from the trim sheet before packing.
+    sheets:[[0,2048,2048],[4,2048,1024,436]]
+  },
   borough:{
     file:'aizuwakamatsu_city_hall_ver_2024',
     fit:(x,y,z)=>[-(x+10.335)*1.92,(y-1.15)*1.92+.04,39+(z+5.615)*1.92],
@@ -49,9 +59,10 @@ function atlas(src,sheets){
   const pixels=Buffer.alloc(width*height*4)
   const areas=new Map()
   let y=0
-  for(const [t,w,h] of sheets){
+  for(const [t,w,h,blank=0] of sheets){
     if(w!==width)throw Error('Different sheet width')
     const color=rgba(src.image(t),w,h)
+    if(blank)color.fill(Buffer.from([66,62,57,255]),0,blank*w*4)
     color.copy(pixels,y*w*4)
     areas.set(t,[0,y/height,1,h/height])
     y+=h
@@ -87,7 +98,11 @@ function pack(spec,src){
     function idx(i){
       if(cache[i]<0){
         const p=spec.fit(P[i*3],P[i*3+1],P[i*3+2])
-        cache[i]=vertex(...p,u+w*U[i*2],v+h*U[i*2+1])
+        // GC02 uses the same vertex stride as GC01. Horizontal UVs
+        // occupy sixteen repeats. The seven-tile bias is an integer
+        // so that wrapping preserves the location of every joint.
+        const a=U[i*2],b=U[i*2+1]
+        cache[i]=vertex(...p,u+w*(spec.wrap?(a+7)/16:a),v+h*b)
       }
       return cache[i]
     }
@@ -97,7 +112,7 @@ function pack(spec,src){
     }
   }
   if(ids.size>65535||!indices.length)throw Error('Address needs a smaller exterior')
-  const header=Buffer.from(new Uint32Array([0x31304347,ids.size,indices.length]).buffer)
+  const header=Buffer.from(new Uint32Array([spec.wrap?0x32304347:0x31304347,ids.size,indices.length]).buffer)
   const body=Buffer.from(Uint16Array.from(points.concat(indices)).buffer)
   const bytes=gzipSync(Buffer.concat([header,body,photo]),{level:9})
   return {vertices:ids.size,triangles:indices.length/3,bytes}
