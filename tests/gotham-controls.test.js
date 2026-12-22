@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {county} from '../gotham-county.js'
 import {offset} from '../gotham-network.js'
+import {landAt} from '../gotham-geography.js'
 import {signalPhase,secondsToGreen} from '../city-traffic.js'
 import {nextLight,yieldAhead} from '../city-signals.js'
 import {movements} from '../gotham-crossings.js'
@@ -53,7 +54,7 @@ test('every five, six and seven leg crossing has controlled incoming lanes and s
       assert.equal(secondsToGreen(n,phase,start+12),n.phaseCount*14-12)
     }
   }
-  assert.equal(total,68)
+  assert.equal(total,67)
   assert.equal(Math.max(...rows)+1,rows.size)
 })
 
@@ -169,6 +170,56 @@ test('the garden boundary keeps its cross streets and the Narrows use the near s
       const [c]=links(road,quay)
       assert.ok(c&&Math.abs(c.s-(name==='Narrows'?0:street(road).length))<.01)
       if(name==='Narrows')assert.ok(street(road).length<700)
+    }
+  }
+})
+
+test('the East End carries through to Robbinsville and every coastal approach has room for its own signal',()=>{
+  const street=name=>county.network.streets.find(r=>r.name===name)
+  const find=(name,other)=>street(name).cuts.filter(c=>c.node.arms.some(a=>a.road.name===other))
+  const drive='Carmine Drive'
+  assert.equal(find(drive,'Robbinsville 5 St').length,0)
+  for(const i of [2,3,4,5]){
+    const name='East End '+i+' Ave'
+    const [a]=find(name,'Gotham University'),[b]=find(name,'East End 8 St')
+    assert.ok(b.s-a.s>65,name)
+  }
+  for(const [a,b,...counts] of [[drive,'Robbinsville Bridge',4],[drive,'Cape Road',3,4],
+    ['Cape Road','Robbinsville 5 St',3],['East End 10 St','Robbinsville 2 St',4],
+    ['East End 11 St','Robbinsville 3 St',3],['Sheldon Lane','Robbinsville 1 St',4]]){
+    const cuts=find(a,b)
+    assert.equal(cuts.length,counts.length,a)
+    for(const [i,{node:n}] of cuts.entries()){
+      assert.ok(n.signalised&&n.heads.length===counts[i],a)
+      for(const h of n.heads){
+        assert.ok(h.zebra,h.road.name)
+        for(const m of [3,6,9,11,15,21]){
+          const cue=nextLight(driver(h,m),0,county)
+          assert.ok(cue?.node===n&&cue.distance===m,h.road.name+' at '+m+' m')
+        }
+      }
+    }
+  }
+})
+
+test('Beach Road makes a continuous turn around Cape Carmine with a slip to the sand and two signed yields',()=>{
+  const beach=county.network.streets.find(r=>r.name==='Beach Road')
+  assert.ok(beach.length>1200&&beach.length<1400)
+  assert.equal(beach.cuts.length,3)
+  const [start,slip,end]=beach.cuts
+  assert.ok(slip.node.arms.some(a=>a.road.name==='Cape Carmine Beach'))
+  for(const {node} of [start,end]){
+    assert.ok(node.arms.some(a=>a.road.name==='Carmine Drive'))
+    const giveWay=node.approaches.find(a=>a.road===beach)
+    assert.ok(giveWay.yield)
+    assert.equal(yieldAhead(driver(giveWay,12),county).distance,12)
+  }
+  for(let s=0;s<=beach.length;s+=3){
+    const p=beach.sample(s)
+    for(const side of [-1,1]){
+      const {x,z}=offset(p,side*beach.width*.82)
+      const patch=county.locate(x,z,0)
+      assert.ok(landAt(x,z)&&!patch.water&&patch.surface==='asphalt',s+' m')
     }
   }
 })

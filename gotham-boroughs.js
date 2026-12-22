@@ -185,6 +185,10 @@ function joinBoroughs(plans){
   extend('Aparo',[1,3,4,6],'Aparo Quay',true,'Ave')
   extend('Gardens West',[5],'Aparo Quay',true,'Ave')
   extend('Narrows',[2,3,5],'Aparo Quay',false,'Ave')
+  extend('Robbinsville',[1,4,5],'Sheldon Drive',false)
+  extend('Robbinsville',[1,2,4,5],'Carmine Drive',true,'Ave')
+  // East End flows straight across Sheldon without a second stop.
+  for(const i of [2,3])road('Robbinsville '+i+' St').unshift(road('East End '+(8+i)+' St').at(-1))
   const shore=road('Amusement Mile')
   road('Aparo 1 Ave').unshift(shore[2])
   road('Aparo 4 Ave').unshift(crossingPoint(...road('Aparo 4 Ave').slice(0,2),shore[2],shore[3]))
@@ -197,6 +201,7 @@ function joinBoroughs(plans){
   shape('Amusement Mile',2,3,4,5)
   shape('Aparo 1 Ave',1)
   shape('Museum Row',3)
+  shape('Carmine Drive',5,7,8)
   const gate=road('Gardens West 5 St').at(-1)
   shape('Gardens West 5 Ave',road('Gardens West 5 Ave').indexOf(gate))
   // Turn the two diagonals into a two-phase crossing, with the same
@@ -249,6 +254,12 @@ export function streetPlans(blocks=[]){
     }
     row(...rows.at(-1))
     if(name==='Aparo')aparoStreets(across)
+    if(name==='Robbinsville'){
+      // Bow the last three blocks around the inlet. Leave the highway
+      // ramps on Carmine Drive and a full row of buildings inland.
+      const bends=[[370.4,373,376.6,380.9],[375.65,377.6,380.8,384.6],[381,381,384,387.9]]
+      bends.forEach((row,i)=>row.forEach((v,j)=>{across[i+2][j+1].z=position(0,v).z}))
+    }
     if(name==='Gardens West'){
       // Step the block edge back from the garden gates. Thirteenth
       // stays one short block inland of the busier quayside.
@@ -328,12 +339,16 @@ export function streetPlans(blocks=[]){
     [477,282,499,287,3],[480,304,513,307,4],[474,327,508,340,3],[470,351,497,369]
   ],{Ave:[1,6]})
   grid('Robbinsville',5,[
-    [500,354,544,373,2],[497,368,540,385,2],[493,384,533,392]
+    [506.6,355.8,544,373,1],[504.7,361.25,542,379,1],[500.8,369.6,540,385,1],
+    [498.7,375.28,536.5,388.5,1],[496.4,382,533,392]
   ],{Ave:[6]})
   avenue('Canal Avenue',[380,297,370,318,359,339])
   avenue('East Market',[499,287,513,307])
-  avenue('Sheldon Lane',[508,340,497,369])
-  avenue('Cape Road',[540,385,533,392])
+  avenue('Sheldon Lane',[508,340,510.25,347.6,514.08,359.24])
+  // Finish the short descent at the coast between the freeway
+  // exit and Beach Road. The diagonal here has x + z = 925.
+  const cape=525+(925-525-391)/(1+9/12)
+  avenue('Cape Road',[540,385,cape,925-cape])
   avenue('Amusement Mile',[285,211,301,195,312,181,328,189,338,196,353.8,196.85,368,191,382,185,396,182,417,191,431,194,449,193,465,192,484,202,501,202,516,209,509,221,505,222])
   avenue('Aparo Quay',[285,211,270,231,263,249,257,256,260,268,277,275,286,284,289,289,303,291,330,291,354,295,380,297,420,289,475,282,477,282,500,274,517,265,534,249,538,249])
   const skyline=[position(270-7*12/23,249),bristolCorner,...heights,
@@ -348,9 +363,14 @@ export function streetPlans(blocks=[]){
   street('Boardwalk',[438,212,506,216])
   bridge('East River Road',[416,194,430,207,439,224,448,251,459,261,474,270,477,282,480,304,474,327,470,351,455,371,433,384])
   bridge('Old Gotham Road',[396.5,195,410,211,404,226,392,251,377,294,377,300,365,313,350,333,342,358])
-  avenue('Gotham University',[308.5,291,315.6,295.8,326.14,302.8,335,310,365,313,420,313,460,319,508,340])
-  avenue('Sheldon Drive',[517,265,534,270,542,276,521,283,514,295,513,307,508,340,500,354,491,387])
-  avenue('Carmine Drive',[455,371,475,383,493,386,512,385,525,391,537,400,543,419,550,420,547,400,540,385,544,373])
+  avenue('Gotham University',[308.5,291,315.6,295.8,326.14,302.8,335,310,365,313,420,313,460,319,474+2.8*6/23,324.2,508+4.1*5/33,335.9])
+  // The bridge approach meets Carmine Drive where both streets end.
+  const landing=386-2/6
+  avenue('Sheldon Drive',[517,265,534,270,542,276,521,283,514,295,513,307,508,340,497,369,491,landing])
+  // Let the arterial cross the neck of the cape. Beach Road takes
+  // the scenic route and returns by the lighthouse.
+  const eastGate=400-1.5*15/7
+  avenue('Carmine Drive',[455,371,475,383,493,386,512,385,525,391,537,400,541,398.12,545.5,eastGate,540,385,544,373])
   avenue('Founders Avenue',[422,346+25*30/63,433,376])
   bridge('Sprang Street',[431,287.6,429,312,426,341,424,369,422,373])
 
@@ -360,7 +380,7 @@ export function streetPlans(blocks=[]){
   street('Asylum Road',[259,316,267,337,271,368,279,371,291,364,304,360,320,354,342,358])
   bridge('Narrows Bridge',[342,358,352,369,359,378])
   bridge('Channel Bridge',[422,373,422,385])
-  bridge('Robbinsville Bridge',[491,387,476,418,467,439])
+  bridge('Robbinsville Bridge',[491,landing,476,418,467,439])
   bridge('Founders Bridge',[433,376,433,390,430,394])
 
   // Lower Gotham's reservoir, park drives and the avenues down to
@@ -496,7 +516,10 @@ export function streetPlans(blocks=[]){
   avenue('East Landing',[391,668,380,684])
   grid('Chambers',7,[[215,614,276,609,2],[225,626,278.4,617]],{Ave:[1,8],St:[1,3]})
   street('Grant Pier',[467,439,479,444,487,459,487,472,474,472,471,491])
-  street('Beach Road',[537,400,541,409,547,421,550,420])
+  street('Beach Road',[
+    537,400,539,405,542.3,415.45,543,417.5,544.3,419.55,546,420.72,547,421,
+    548.8,420.9,550.45,420,551.35,418.4,551.5,416.7,550,407.2,547,400,545.5,eastGate
+  ])
   street('North Promenade',[396,182,398,189,396.5,195])
   street('Port Exchange',[379,656,391,668,398,653,407,646,428,665])
   street('Beacon Lane',[324,632,328,619,341,611,340,607])
