@@ -10,7 +10,7 @@ export function buildingRanges(max,open=0){
   const layer=(size,outer,inner,lead)=>({size,outer,inner,load:outer+lead,drop:outer+lead+52})
   const form=max?layer(120,460,345,86):layer(120,310,231,65)
   const street=max?layer(80,275,203,67):layer(80,188,131,55)
-  const fine=max?layer(60,168,101,53):layer(60,107,66,45)
+  const fine=max?layer(40,168,101,53):layer(60,107,66,45)
   return {horizon,shell,form,street,fine}
 }
 
@@ -25,7 +25,10 @@ export function buildingGroups(tile,ranges,features,innerBlocks=false){
       const i=Math.floor(x/layer.size),j=Math.floor(z/layer.size)
       const k=i+65536*j
       let row=cells.get(k)
-      if(!row){
+      // A single Plus apartment can contribute tens of thousands of
+      // small faces. Keep even a packed shop row to two builds at a
+      // time. Its neighbours still fade at the same distance.
+      if(!row||innerBlocks&&layer===ranges.fine&&key==='lots'&&row.lots.length>=2){
         row={layer,lots:[],sites:[],courts:[],meshes:[],ready:false,
           left:Infinity,right:-Infinity,top:Infinity,bottom:-Infinity}
         cells.set(k,row)
@@ -100,7 +103,7 @@ export function fadeBuilding(material,layer,streamed=false){
   }
 }
 
-// Only the immutable, additive walls and furnishings take this path.
+// Only static streamed geometry takes this path.
 // By now the CPU has computed all clip boxes. Different cameras share
 // the same WebGL buffers and context recovery reloads the whole scene.
 // Keep count and type for indexed draws, release the large CPU copy.

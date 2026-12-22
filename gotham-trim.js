@@ -26,6 +26,29 @@ function colors(rgb,count,pack){
   return new BufferAttribute(rgb.slice(0,count),3)
 }
 
+// Every trim quad uses the same immutable two triangles. Share the
+// index pattern on the CPU, including for rows not yet seen. Each draw
+// has its own attribute so an upload or disposal affects only that row.
+let small,large
+function corners(count){
+  const wide=count*4>=65536
+  let indices=wide?large:small
+  if(!indices||indices.length<count*6){
+    const Index=wide?Uint32Array:Uint16Array
+    const n=2**Math.ceil(Math.log2(count))
+    indices=new Index(n*6)
+    for(let i=0,v=0;i<indices.length;i+=6,v+=4){
+      indices[i]=indices[i+3]=v
+      indices[i+1]=v+1
+      indices[i+2]=indices[i+4]=v+2
+      indices[i+5]=v+3
+    }
+    if(wide)large=indices
+    else small=indices
+  }
+  return new BufferAttribute(indices.subarray(0,count*6),1)
+}
+
 export function trimBatch({name,mat},pack=false){
   let xyz=new Float32Array(12*2048),rgb=new Float32Array(xyz.length),offset=0
   function grow(){
@@ -62,15 +85,7 @@ export function trimBatch({name,mat},pack=false){
     // a row on the opposite shore cannot invalidate this row's attributes.
     g.setAttribute('position',new BufferAttribute(xyz.slice(0,offset),3))
     g.setAttribute('color',colors(rgb,offset,pack))
-    const Index=offset/3>=65536?Uint32Array:Uint16Array
-    const indices=new Index(offset/2)
-    for(let i=0,v=0;i<indices.length;i+=6,v+=4){
-      indices[i]=indices[i+3]=v
-      indices[i+1]=v+1
-      indices[i+2]=indices[i+4]=v+2
-      indices[i+5]=v+3
-    }
-    g.setIndex(new BufferAttribute(indices,1))
+    g.setIndex(corners(offset/12))
     offset=0
     boundQuadSections(g)
     const mesh=new Mesh(g,mat)

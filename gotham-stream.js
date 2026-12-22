@@ -85,9 +85,13 @@ function submit(list,mesh,key){
     g.boundingBox.expandByScalar(8)
     g.boundingSphere.radius+=8
   }
+  list.culled=false
   list.bounds??=new Box3()
   list.bounds.union(g.boundingBox)
   list.push({mesh,key,sections:fixed.has(key)?scenerySections(mesh):null})
+  // Shared by the main camera, water, paint and wet road. Their CPU
+  // side needs only these bounds. Moving parts keep their rest positions.
+  if(!g.attributes.fixture&&key!=='loose'&&key!=='exterior')keepOnGPU(g)
 }
 function release(meshes){
   for(const item of meshes){
@@ -245,8 +249,19 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
     tile.models=null
     tile.exteriors=null
   }
-  function decorate(tile){
-    for(const seg of tile.roads)paving(b,layout,seg,true)
+  function decorate(tile,stagger=false){
+    if(!tile.paved){
+      for(const seg of tile.roads)paving(b,layout,seg,true)
+      // A viaduct over a large junction can need both thousands of
+      // reflectors and many signal heads. Finish the lanes in one
+      // frame, then dress the curbs in the next. Keep arrivals and
+      // teleports synchronous, including every loose prop and hit box.
+      if(stagger&&tile.roads.length>=40){
+        pack(tile,true)
+        tile.paved=true
+        return
+      }
+    }
     for(const site of features.get(tile.id)??[]){
       if(site.plant)treeBed(b,site)
       if(site.trail||site.pathEdge||site.rest)parkFeature(b,site,true)
@@ -289,7 +304,6 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
       if(row.terminal)for(const site of row.terminal)terminalArt(b,site,true)
     }
     pack(null,true,row.meshes,layer)
-    for(const {mesh} of row.meshes)keepOnGPU(mesh.geometry)
     row.ready=true
   }
   function planRows(tile,x,z,sx,sz,warm){
@@ -338,11 +352,11 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
     }
     for(const tile of tiles.values()){
       tile.distance=distance(x,z,tile.x,tile.z)
-      if(tile.distance>detail+79&&tile.detailed){
-        b.solids.unloadLoose(tile.loose)
+      if(tile.distance>detail+79&&(tile.detailed||tile.paved)){
+        if(tile.loose)b.solids.unloadLoose(tile.loose)
         tile.loose=null
         release(tile.trim)
-        tile.detailed=false
+        tile.paved=tile.detailed=false
       }
       if(tile.distance>radius+100){
         for(const row of tile.groups??[])release(row.meshes)
@@ -379,6 +393,7 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
     additions.sort((a,b)=>b.rank-a.rank)
   }
   function stream(x,z,yaw,height=0){
+    const started=performance.now()
     const shift=(hereX-x)**2+(hereZ-z)**2
     if(shift>16**2)schedule(x,z,yaw,height,shift>300**2)
     // Catch up in small groups, even while stationary after a jump.
@@ -389,7 +404,9 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
       while(additions.length&&performance.now()<until)
     }
     const next=queue.at(-1)
-    if(next){
+    // Avoid stacking a whole intersection on a costly row of windows.
+    // A surface close to the car still takes precedence at any speed.
+    if(next&&(!additions.length||next.distance<116||performance.now()-started<2.75)){
       const tile=tiles.get(next.id)
       if(next.distance>radius)backdrop(next)
       else if(!tile){
@@ -397,8 +414,8 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
         const count=additions.length
         planRows(ready,x,z,-Math.sin(yaw),-Math.cos(yaw),false)
         if(count!==additions.length)additions.sort((a,b)=>b.rank-a.rank)
-      }else if(next.distance<=detail)decorate(tile)
-      if(tile||next.distance>detail)queue.pop()
+      }else if(next.distance<=detail)decorate(tile,true)
+      if(tile?.detailed||next.distance>detail)queue.pop()
     }
     lights.update(x,z,tiles)
     return shore

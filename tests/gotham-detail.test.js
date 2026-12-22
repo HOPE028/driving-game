@@ -309,3 +309,39 @@ test('shop signs and jackets occupy separate, inset cells of the poster sheet',(
     cards.push([x,y,X,Y])
   }
 })
+
+test('dense blocks spread the last pass across frames without dropping or repeating a building',()=>{
+  const ranges=buildingRanges(true)
+  const lots=Array.from({length:8},(_,i)=>({
+    x:-238+i%4*10,z:205+Math.floor(i/4)*14,rx:1,rz:0,width:9,depth:13,inner:i%4===0
+  }))
+  const groups=buildingGroups({lots,courts:[]},ranges,[],true)
+  const rows=groups.filter(g=>g.layer===ranges.fine)
+  assert.equal(rows.length,4)
+  for(const row of rows){
+    assert.equal(row.lots.length,2)
+    for(const q of row.lots)assert.equal(groupDistance(row,q.x,q.z),0)
+  }
+  assert.deepEqual(rows.flatMap(r=>r.lots),lots)
+  assert.equal(groups.filter(r=>r.layer===ranges.form).length,1)
+})
+
+test('per-row trim uploads reuse only the immutable triangle pattern',()=>{
+  const root=new Group(),trim=trimBatch(batch().relief,true)
+  function build(count){
+    for(let i=0;i<count;i++)trim.quad([i,0,0],[i+1,0,0],[i+1,1,0],[i,1,0])
+    return trim.finish(root).geometry
+  }
+  for(const count of [1555,17000]){
+    const a=build(count),b=build(count-1)
+    assert.notEqual(a.index,b.index)
+    assert.equal(a.index.array.buffer,b.index.array.buffer)
+    assert.notEqual(a.attributes.position.array.buffer,b.attributes.position.array.buffer)
+    keepOnGPU(a)
+    a.index.onUploadCallback()
+    a.dispose()
+    assert.equal(a.index.array.length,0)
+    assert.equal(b.index.array.length,6*(count-1))
+    assert.equal(b.index.getX(b.index.count-1),4*(count-1)-1)
+  }
+})
