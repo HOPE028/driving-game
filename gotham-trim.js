@@ -8,9 +8,8 @@ const linear=new Float64Array(256)
 const swatch=new Color()
 for(let i=0;i<256;i++)linear[i]=swatch.setHex(i).b
 
-// Retain 32-bit world positions for sub-centimetre details even at the
-// far end of the county. Linear colour can use 16 bits per channel. An
-// emissive or overbright group keeps its original floating-point range.
+// Linear colour can use 16 bits per channel. An emissive or overbright
+// group keeps its original floating-point range.
 function colors(rgb,count,pack){
   if(pack){
     const data=new Uint16Array(count)
@@ -49,7 +48,41 @@ function corners(count){
   return new BufferAttribute(indices.subarray(0,count*6),1)
 }
 
-export function trimBatch({name,mat},pack=false){
+// These meshes have no moving parts. Store the closest trim in a local
+// grid, translated and scaled by the mesh's ordinary world transform.
+// A power-of-two step keeps shared vertices on the same grid and avoids
+// adding any rounding from the scale itself. Cap the error at 1 mm per
+// axis. Very wide groups retain their original world floats.
+function localTrim(mesh,points){
+  const g=mesh.geometry,box=g.boundingBox
+  const {min,max}=box
+  const origin=mesh.position.copy(min).floor()
+  const step=n=>2**Math.ceil(Math.log2(Math.max(1,n)/65535))
+  const sx=step(max.x-origin.x),sy=step(max.y-origin.y),sz=step(max.z-origin.z)
+  if(Math.max(sx,sy,sz)>1/512){
+    origin.set(0,0,0)
+    return false
+  }
+  const xyz=new Uint16Array(points.length)
+  for(let i=0;i<points.length;i+=3){
+    xyz[i]=Math.round((points[i]-origin.x)/sx)
+    xyz[i+1]=Math.round((points[i+1]-origin.y)/sy)
+    xyz[i+2]=Math.round((points[i+2]-origin.z)/sz)
+  }
+  mesh.scale.set(sx,sy,sz)
+  mesh.updateMatrix()
+  mesh.matrixWorld.copy(mesh.matrix)
+  g.setAttribute('position',new BufferAttribute(xyz,3))
+  // Block culling and streaming use world metres. Three's own volume
+  // has to be in object coordinates for projection and draw sorting.
+  mesh.userData.streetBounds=box.clone().expandByScalar(.001)
+  min.sub(origin).divide(mesh.scale).round()
+  max.sub(origin).divide(mesh.scale).round()
+  box.getBoundingSphere(g.boundingSphere)
+  return true
+}
+
+export function trimBatch({name,mat},pack=false,{local=false}={}){
   let xyz=new Float32Array(12*2048),rgb=new Float32Array(xyz.length),offset=0
   function grow(){
     const a=new Float32Array(xyz.length*2),b=new Float32Array(a.length)
@@ -83,12 +116,14 @@ export function trimBatch({name,mat},pack=false){
     const g=new BufferGeometry()
     // Each row owns its upload. Recycling the scratch buffers or dropping
     // a row on the opposite shore cannot invalidate this row's attributes.
-    g.setAttribute('position',new BufferAttribute(xyz.slice(0,offset),3))
+    const points=xyz.subarray(0,offset)
+    g.setAttribute('position',new BufferAttribute(points,3))
     g.setAttribute('color',colors(rgb,offset,pack))
     g.setIndex(corners(offset/12))
     offset=0
     boundQuadSections(g)
     const mesh=new Mesh(g,mat)
+    if(!local||!localTrim(mesh,points))g.attributes.position.array=points.slice()
     mesh.name=name
     mesh.matrixAutoUpdate=mesh.matrixWorldAutoUpdate=false
     root.add(mesh)

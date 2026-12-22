@@ -247,7 +247,7 @@ export function illumination(meshes,map,scans,ultra=false){
         #ifdef USE_INSTANCING
           street=(instanceMatrix*vec4(position,1.)).xyz;
         #else
-          street=position;
+          street=${key==='relief'?'(modelMatrix*vec4(position,1.)).xyz':'position'};
         #endif
         localSurface=cameraPosition-street;
         ${tracks?trafficCoordinates:''}

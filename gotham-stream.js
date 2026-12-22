@@ -94,8 +94,9 @@ function submit(list,mesh,key){
   }
   list.culled=false
   list.bounds??=new Box3()
-  list.bounds.union(g.boundingBox)
-  list.push({mesh,key,sections:fixed.has(key)?scenerySections(mesh):null})
+  const box=mesh.userData.streetBounds??g.boundingBox
+  list.bounds.union(box)
+  list.push({mesh,key,box,sections:fixed.has(key)?scenerySections(mesh):null})
   // Shared by the main camera, water, paint and wet road. Their CPU
   // side needs only these bounds. Moving parts keep their rest positions.
   if(!g.attributes.fixture&&key!=='loose')keepOnGPU(g)
@@ -118,7 +119,7 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
   const additions=[],finishes=buildingFinishes(b.ultra?b.relief.mat:null)
   const fleet=b.coachwork?parkedFleet(root,b,ranges,finishes):null
   const cars=fleet?{...b,sharedCars:true}:b
-  const fineBatches=b.ultra?{...cars,relief:trimBatch(b.relief,true)}:b
+  const fineBatches=b.ultra?{...cars,relief:trimBatch(b.relief,true,{local:true})}:b
   for(const node of nodes)for(const a of node.approaches??[]){
     if(a.lead&&!a.yield)continue
     const k=owner(a.point)
@@ -468,8 +469,7 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
       const outside=layer&&beyond(list.bounds,limit)||!frustum.intersectsBox(list.bounds)||view.hidden(list.bounds)
       if(outside&&list.culled)return
       list.culled=outside
-      for(const {mesh,sections} of list){
-        const box=mesh.geometry.boundingBox
+      for(const {mesh,box,sections} of list){
         mesh.visible=!outside&&(!layer||!beyond(box,limit))&&frustum.intersectsBox(box)&&!view.hidden(box)
         if(mesh.visible&&sections)clip?.(sections,view.hidden)
       }

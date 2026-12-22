@@ -367,7 +367,7 @@ try{
               const band=mesh.material.userData.buildingBand
               if(!band)continue
               const stats=layers[band.outer]??={count:0,late:0}
-              const {min,max}=mesh.geometry.boundingBox
+              const {min,max}=mesh.userData.streetBounds??mesh.geometry.boundingBox
               const d=Math.hypot(Math.max(0,min.x-car.x,car.x-max.x),Math.max(0,min.z-car.z,car.z-max.z))
               stats.count++
               if(d<band.outer-1)stats.late++

@@ -100,7 +100,7 @@ export function fadeBuilding(material,layer,streamed=false,trim=false){
       #ifdef USE_INSTANCING
         float metres=distance(cameraPosition.xz,(instanceMatrix*vec4(position,1.)).xz);
       #else
-        float metres=distance(cameraPosition.xz,position.xz);
+        float metres=distance(cameraPosition.xz,${trim?'(modelMatrix*vec4(position,1.)).xz':'position.xz'});
       #endif
       streetCoverage=streetArrival*(1.-smoothstep(buildingBand.x,buildingBand.y,metres));
     `)

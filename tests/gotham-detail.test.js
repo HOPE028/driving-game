@@ -26,7 +26,7 @@ const {streets}=await import('../city-scenery.js')
 const {buildingGroups,buildingRanges,buildingFinishes,groupDistance,keepOnGPU,staticSheet}=await import('../gotham-detail.js')
 const {trimBatch}=await import('../gotham-trim.js')
 const {scenerySections}=await import('../scenery-culling.js')
-const {Group,DynamicDrawUsage,CanvasTexture,DataTexture,Texture}=await import('three')
+const {Group,Vector3,Box3,DynamicDrawUsage,CanvasTexture,DataTexture,Texture}=await import('three')
 hooks.deregister()
 
 function batch(ultra=true){
@@ -614,4 +614,53 @@ test('the Bowery opens behind glass at close range with the same solid counter a
       }
     })
   }
+})
+
+test('local window trim halves position storage and keeps the corner, camera and world bounds aligned',()=>{
+  const b=batch(),root=new Group()
+  const exact=trimBatch(b.relief,true),compact=trimBatch(b.relief,true,{local:true})
+  const lot=design({x:-7216.422,z:6043.267,rx:.6,rz:.8,width:23,depth:21,seed:134,street:'Aparo'},'central')
+  for(const relief of [exact,compact])doorstep({...b,relief},lot,'fine')
+  const normal=exact.finish(root),mesh=compact.finish(root)
+  const source=normal.geometry,p=source.attributes.position
+  const g=mesh.geometry,compressed=g.attributes.position
+  assert.ok(compressed.array instanceof Uint16Array)
+  assert.equal(compressed.array.byteLength,p.array.byteLength/2)
+  assert.deepEqual(g.index.array,source.index.array)
+  assert.deepEqual(g.attributes.color.array,source.attributes.color.array)
+  const blocks=scenerySections(mesh).blocks
+  assert.deepEqual(blocks,scenerySections(normal).blocks)
+  assert.ok(mesh.userData.streetBounds.containsBox(source.boundingBox))
+  assert.ok(mesh.userData.streetBounds.containsBox(g.boundingBox.clone().applyMatrix4(mesh.matrixWorld)))
+  const point=new Vector3(),block=new Box3()
+  for(let i=0;i<p.count;i++){
+    point.fromBufferAttribute(compressed,i)
+    assert.ok(g.boundingBox.containsPoint(point))
+    point.applyMatrix4(mesh.matrixWorld)
+    assert.ok(Math.abs(point.x-p.getX(i))<=.001&&Math.abs(point.y-p.getY(i))<=.001&&Math.abs(point.z-p.getZ(i))<=.001)
+    if(i%512===0){
+      const j=i/512*6
+      block.min.fromArray(blocks.data,j)
+      block.max.fromArray(blocks.data,j+3)
+    }
+    assert.ok(block.containsPoint(point))
+  }
+  keepOnGPU(g)
+  compressed.onUploadCallback()
+  assert.equal(compressed.array.length,0)
+  assert.equal(compressed.count,p.count)
+  assert.equal(scenerySections(mesh).blocks,blocks)
+})
+
+test('wide batches fall back to unscaled world positions and own their storage',()=>{
+  const b=trimBatch(batch().relief,true,{local:true}),root=new Group()
+  for(const w of [130,9])b.quad([0,2,1],[w,2,1],[w,4,1],[0,4,1])
+  const m=b.finish(root)
+  b.quad([3,2,1],[7,2,1],[7,4,1],[3,4,1])
+  const next=b.finish(root)
+  assert.ok(next.geometry.attributes.position.array instanceof Uint16Array)
+  assert.ok(m.geometry.attributes.position.array instanceof Float32Array)
+  assert.equal(m.geometry.attributes.position.getX(1),130)
+  assert.equal(m.userData.streetBounds,undefined)
+  assert.deepEqual(m.matrixWorld.elements,new Group().matrixWorld.elements)
 })
