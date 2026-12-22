@@ -24,12 +24,25 @@ export function shopGlass(){
         vec3 frameNormal=normalize(cross(dFdx(eyeRay),dFdy(eyeRay)));
         float grazing=1.-abs(dot(viewRay,frameNormal));
         vec3 ray=reflect(viewRay,frameNormal);
-        float edge=max(abs(pane.x-.5),abs(pane.y-.5));
+        // The parking models pack curved screens as one range per end.
+        vec2 uvPane=pane;
+        if(pane.x>1.5)uvPane.x=pane.x<5.?pane.x-2.:(pane.x-(pane.x<120.?8.:128.))*.01;
+        float edge=max(abs(uvPane.x-.5),abs(uvPane.y-.5));
         float fresnel=pow(grazing,3.);
         float bevel=smoothstep(.477,.495,edge);
         vec3 windowSky=textureLod(streetGlass,ray,.9+bevel*2.).rgb;
         outgoingLight=diffuseColor.rgb*(windowSky*1.24+vec3(.009,.021,.039))+bevel*.048;
         diffuseColor.a=(.21+fresnel*.61+bevel*.11)*glassGain;
+        if(pane.x>1.5){
+          float clearView=1.-smoothstep(16.,36.,length(eyeRay));
+          float rear=step(120.,pane.x);
+          float t=uvPane.y*11.;
+          float pix=max(.003,fwidth(t));
+          float wire=(1.-smoothstep(0.,pix*.84+.008,abs(fract(t)-.5)))*min(1.,.027/pix);
+          wire*=rear*(1.-smoothstep(.18,.42,pix))*smoothstep(.01,.064,min(uvPane.x,1.-uvPane.x));
+          outgoingLight+=vec3(.007,.013,.018)+vec3(.168,.079,.031)*wire;
+          diffuseColor.a=mix(diffuseColor.a,(.42+.42*fresnel+bevel*.11+.22*wire)*glassGain,clearView);
+        }
         #include <opaque_fragment>
       `)
     }

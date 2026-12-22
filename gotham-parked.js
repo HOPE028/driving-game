@@ -1,4 +1,4 @@
-import {poster} from './gotham-posters.js'
+import {poster,headlamp,rearLens} from './gotham-posters.js'
 import {cab,lettering} from './gotham-liveries.js'
 import {coachProfile,coachwork} from './gotham-bodywork.js'
 import {shadeEdge} from './gotham-finish.js'
@@ -156,7 +156,7 @@ function fittings(b,f,{seed,type,tint,w,l,h,hood,head,width,topFront,topBack,nos
   const mat=b.relief
   const part=(u,y,v,W,H,D,c)=>f.box(u,y,v,W,H,D,c,mat)
   const decal=(key,u,y,v,W,H,sign=1)=>{
-    let [a,c,d,e]=poster(key)
+    let [a,c,d,e]=key==='tailglass'?rearLens(type):poster(key)
     if(key==='license'){
       const id=(seed>>>5)%9,u=(d-a)/3,v=(e-c)/3
       a+=id%3*u;c+=Math.floor(id/3)*v
@@ -174,7 +174,7 @@ function fittings(b,f,{seed,type,tint,w,l,h,hood,head,width,topFront,topBack,nos
   if(suv||wagon||type===4)part(0,h-.038,topBack+.092,head*1.94,.053,.256,tint)
   for(const side of sides){
     const u=side*w
-    decal(suv||type===3||wagon?'running':'projector',u*.587,hood-.206,front,w*.475,.187,side)
+    decal(headlamp(type),u*.587,hood-.206,front,w*.475,.187,side)
     decal('tailglass',u*.553,hood-.218,rear,w*.525,.201,side)
     part(u*.605,.393,front,w*.313,.153,.047,rubber)
     part(u*.617,.408,front-.032,.189,.035,.025,alloy)

@@ -14,6 +14,7 @@ import {dressStreet} from '../gotham-sidewalk.js'
 import {parkingPlan,parkingTrees,stallWidth} from '../gotham-parking.js'
 import {beds,inBed} from '../gotham-borders.js'
 import {gardenTrees} from '../gotham-greens.js'
+import {poster,headlamp,rearLens} from '../gotham-posters.js'
 import {courtyard,parkedRow} from '../gotham-courtyard-art.js'
 import {parked,parkedColor,parkedSize,parkedStyles} from '../gotham-parked.js'
 
@@ -273,6 +274,55 @@ test('all parking distances keep four tyre patches, bumpers and mirrors within s
       }
       if(!near)assert.equal(corners.size,4)
     }
+  }
+})
+
+test('parking optics run from the grille to each outer indicator and keep separate rear patterns',()=>{
+  const rear=[]
+  for(let i=0;i<parkedStyles;i++){
+    const b=scene()
+    b.sharedCars=true
+    parked(b,b.frame(0,0,1,0),i<<17,true)
+    const lamp=rearLens(i)
+    for(const [u,v,U,V] of rear)assert.ok(lamp[0]>U||lamp[2]<u||lamp[1]>V||lamp[3]<v)
+    rear.push(lamp)
+    for(const rect of [poster(headlamp(i)),lamp]){
+      let sections=0
+      const {coords,pos}=b.posters
+      for(let j=0;j<coords.length;j+=4){
+        if(coords[j+1]!==rect[1]||coords[j+3]!==rect[3])continue
+        if(coords[j]<rect[0]||coords[j+2]>rect[2])continue
+        assert.ok(coords[j]<coords[j+2]&&Math.abs(pos[j*3])<Math.abs(pos[j*3+3]))
+        sections++
+      }
+      assert.equal(sections,8)
+    }
+  }
+})
+
+test('each curved windscreen spans six sealed panels with a continuous byte-sized UV range',()=>{
+  for(let i=0;i<parkedStyles;i++){
+    const b=scene()
+    b.sharedCars=true
+    parked(b,b.frame(0,0,1,0),i<<17,true)
+    const {coords,pos}=b.panes
+    assert.ok(coords.every(v=>Number.isInteger(v)&&v>=0&&v<=255))
+    const panels=[0,0]
+    for(let j=0;j<coords.length;j+=4){
+      const u=coords[j],U=coords[j+2]
+      if(u===2){
+        assert.equal(U,3)
+        continue
+      }
+      const rear=Number(u>=128),start=rear?128:8
+      if(panels[rear]++){
+        assert.equal(u,coords[j-2])
+        assert.deepEqual(pos.slice(j*3,j*3+3),pos.slice(j*3-9,j*3-6))
+        assert.deepEqual(pos.slice(j*3+9,j*3+12),pos.slice(j*3-6,j*3-3))
+      }else assert.equal(u,start)
+      if(panels[rear]===6)assert.equal(U,start+100)
+    }
+    assert.deepEqual(panels,[6,i===1?0:6])
   }
 })
 

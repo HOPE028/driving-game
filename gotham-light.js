@@ -338,6 +338,13 @@ export function illumination(meshes,map,scans,ultra=false){
             vec3 ray=reflect(-V,N);
             float enamel=step(.5,vehicleFinish.w);
             float window=1.-step(.4,abs(vehicleFinish.w-2.));
+            // The interior rides on the near wheel instance (65 m).
+            // Reveal it well inside that range under the reflective pane.
+            if(window>.5&&dot(localSurface,localSurface)<36.*36.){
+              float veil=smoothstep(16.,36.,length(localSurface));
+              float grain=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+              if(grain>=veil)discard;
+            }
             float shine=pow(clamp(1.-dot(V,N),0.,1.),3.);
             float ao=.24+.76*smoothstep(.045,.87,street.y);
             float up=N.y*.5+.5;

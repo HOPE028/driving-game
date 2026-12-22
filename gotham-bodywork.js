@@ -1,4 +1,4 @@
-import {poster} from './gotham-posters.js'
+import {poster,headlamp,rearLens} from './gotham-posters.js'
 
 // Local coordinates in metres. U goes across the axle, V runs from
 // the front bumper to the tail. The wheel openings, sill and shoulders
@@ -8,7 +8,6 @@ const satin=0x9fabb2,chrome=0xd1d6d7,trim=0x242b30,paint=0xffffff
 const sides=[-1,1],tau=2*Math.PI
 const lerp=(a,b,t)=>a+t*(b-a)
 const arc=Array.from({length:33},(_,i)=>[Math.cos(i*tau/32),Math.sin(i*tau/32)])
-const typeArt=['projector','running','running','running','projector','projector']
 
 export function finishType(tint){
   if(tint===paint)return 1
@@ -243,6 +242,7 @@ function panels(mat,f,p,distant){
 function greenhouse(b,f,p,detail,distant){
   const {bottom,top,nose,tail,roofA,roofB,crown,van,type}=p
   const mat=b.props
+  const spans=[-1,-.95,-.86,-.57,0,.57,.86,.95,1]
   for(const s of sides){
     const v=s<0?nose:tail,edge=s<0?roofA:roofB
     const point=(u,t,lift=0)=>{
@@ -254,12 +254,20 @@ function greenhouse(b,f,p,detail,distant){
     }
     if(distant)seal(-1,1,0,1,van&&s>0?paint:glass)
     else if(detail){
-      const x=.93*s
-      if(s!==1||!van)b.panes?.quad(point(x,.073,.006),point(-x,.073,.006),
-        point(-x,.927,.006),point(x,.927,.006),0xaabed0,[0,0,1,1])
+      // Share the six curved sections with the seal below. Use byte-sized
+      // U coordinates so the rest of the city's panes stay compact. Side
+      // windows use 2–3, windscreens 8–108 and backlights 128–228.
+      if((s<0||!van)&&b.panes){
+        const offset=s<0?8:128
+        for(let i=1;i<spans.length-2;i++){
+          const a=spans[i],c=spans[i+1]
+          const u=x=>offset+Math.round((x+.95)*100/1.9)
+          b.panes.quad(point(-s*a,.071,.008),point(-s*c,.071,.008),
+            point(-s*c,.93,.008),point(-s*a,.93,.008),0xaabed0,[u(a),0,u(c),1])
+        }
+      }
     }else if(van&&s>0)seal(-1,1,0,1,paint)
     else{
-      const spans=[-1,-.95,-.86,-.57,0,.57,.86,.95,1]
       for(let i=0;i<spans.length-1;i++){
         const a=spans[i],c=spans[i+1]
         seal(a,c,0,.071,rubber)
@@ -283,7 +291,7 @@ function greenhouse(b,f,p,detail,distant){
       const a=posts[i],c=posts[i+1],pillar=i%2===0||van&&i>1
       if(detail){
         const lo=s<0?c:a,hi=s<0?a:c
-        if(!pillar)b.panes?.quad(side(lo,.074,.007),side(hi,.074,.007),side(hi,.939,.007),side(lo,.939,.007),0xbdcfe0,[0,0,1,1])
+        if(!pillar)b.panes?.quad(side(lo,.072,.007),side(hi,.072,.007),side(hi,.94,.007),side(lo,.94,.007),0xbdcfe0,[2,0,3,1])
         continue
       }
       const seal=(lo,hi,tint,gain=1)=>mat.quad(side(a,lo),side(c,lo),side(c,hi),side(a,hi),tint,undefined,gain)
@@ -300,18 +308,18 @@ function greenhouse(b,f,p,detail,distant){
 function lamps(b,f,p,s,end,detail){
   const {w,corner,type,shoulder,l}=p
   const head=end<0
-  const uv=poster(head?typeArt[type]:'tailglass')
-  const sign=s*end
-  const centers=[w*(head?.363:.31),w-corner]
+  const uv=head?poster(headlamp(type)):rearLens(type)
+  const centers=[w*(head?.363:[.32,.455,.253,.24,.354,.29][type]),w-corner]
   const points=centers.map(x=>[x,l,0])
   for(let i=3;i>=1;i--){
     const [a,d]=slices[i]
     points.push([w-corner-a*corner,p.flank+d*corner,-a])
   }
-  const h=p.van?.205:head?.147:.141
+  const h=head?(p.van?.205:.147):[.142,.224,.198,.161,.178,.129][type]
   function at(i,t,lift){
     const [x,z,edge]=points[i]
-    const y=shoulder(z*end)-(head?.177:.191)+t*h+edge*.034
+    const rise=head?.034:[.054,.009,.022,0,.094,.051][type]
+    const y=shoulder(z*end)-(head?.177:.191)+t*h+edge*rise
     return f.at(s*(x+edge*lift),y,end*(z+lift))
   }
   const length=[0]
@@ -320,7 +328,7 @@ function lamps(b,f,p,s,end,detail){
     length.push(length[i-1]+Math.hypot(c[0]-a[0],c[1]-a[1]))
   }
   const widths=length.map(t=>t/length.at(-1))
-  const u=i=>lerp(uv[0],uv[2],sign<0?widths[i]:1-widths[i])
+  const u=i=>lerp(uv[0],uv[2],widths[i])
   for(let i=0;i<4;i++){
     if(detail){
       b.posters.quad(at(i,-.5,.009),at(i+1,-.5,.009),at(i+1,.5,.009),at(i,.5,.009),
@@ -331,6 +339,25 @@ function lamps(b,f,p,s,end,detail){
       strip(-.45,.44,.004,head?0x455568:0x952023)
       strip(.48,.544,.007,head?satin:0xc04e42)
     }
+  }
+}
+
+// Small pressed badges pick up the same light as the surrounding trim.
+// Both ends share one design. Keep the nose just proud of the grille art.
+function badge(mat,f,type,end,l,y){
+  const w=[.057,.073,.046,.066,.04,.06][type],h=type===1?.028:.039
+  const facets=[12,8,6,4,12,8][type]
+  const at=(a,t,lift)=>f.at(w*Math.cos(a)*t,y+h*Math.sin(a)*t,end*(l+lift))
+  for(let i=0;i<facets;i++){
+    const a=i*tau/facets,b=(i+1)*tau/facets
+    const center=at(0,0,.018)
+    mat.quad(center,at(a,.76,.02),at(b,.76,.02),center,type===3?0x7e1815:0x132134)
+    mat.quad(at(a,.76,.02),at(a,1,.016),at(b,1,.016),at(b,.76,.02),i<facets/2?chrome:steel)
+  }
+  for(const s of sides){
+    const path=(x,t)=>f.at(s*x*w,y+h*t,end*(l+.021))
+    const bend=type%2?.29:-.27
+    mat.quad(path(0,bend-.16),path(.63,-bend*.83-.11),path(.59,-bend*.83+.12),path(0,bend+.14),satin)
   }
 }
 
@@ -376,12 +403,80 @@ function trunk(b,f,p,seed,detail,distant){
   box(0,y,-l+.014,gw+.026,gh+.027,.043,rubber)
   box(0,.331,-l+.006,w*1.02,.094,.033,well)
   for(let i=0;i<3;i++)box(0,.302+i*.029,-l-.011,w*.946,.01,.012,steel)
-  box(0,y+.004,-l-.015,.103,.049,.011,satin)
-  box(0,.631,l-.003,w*.758,.018,.026,steel)
-  box(0,.698,l-.007,.128,.047,.022,satin)
+  badge(mat,f,type,-1,l,y+.004)
+  box(0,.612,l-.003,w*(type===3?.43:.682),.018,.026,steel)
+  badge(mat,f,type,1,l,shoulder(l)-.182)
   for(const s of sides){
     box(s*w*.55,.243,l-.043,.146,.075,.127,steel)
     box(s*w*.55,.242,l+.022,.12,.056,.012,well)
+  }
+}
+
+// The closest wheel and trim mesh also carries the cabin. The roof and
+// pillars belong to the shell, so their silhouette never changes. Keep
+// the seat backs just inside the raked screens, including the fastback.
+function cabin(mat,f,p){
+  const {nose,tail,top,h,waist,van,type,roofA,roofB,bottom}=p
+  const span=h-waist
+  const base=waist-.184
+  const leather=type===5?0x745441:type===0?0x535363:0x41444b
+  f.strip(mat,0,(nose+tail)/2,bottom*2,tail-nose,base,rubber)
+  for(const s of sides){
+    const a=s<0?nose:tail,r=s<0?nose+.45:tail-.34
+    f.strip(mat,0,(a+r)*.5,bottom*2,Math.abs(r-a),p.crown(0,a)-.02,trim)
+    const u=s*bottom
+    mat.quad(f.at(u,base,nose),f.at(u,base,tail),f.at(u,p.crown(u,tail),tail),
+      f.at(u,p.crown(u,nose),nose),trim)
+  }
+  function seat(u,v,rear){
+    // Roll the shoulders into a narrower padded head restraint.
+    const scale=rear?.89:1
+    const rest=waist+span*(rear?.489:van?.602:.692)
+    const shoulder=rest-Math.min(.229,span*(rear?.296:.346))
+    const ring=(d,y,z,thick)=>[f.at(u-d,y,v+z),f.at(u+d,y,v+z),
+      f.at(u+d,y,v+z+thick),f.at(u-d,y,v+z+thick)]
+    const cushion=(a,b,cap=true)=>{
+      for(let i=0;i<4;i++){
+        const j=(i+1)%4
+        mat.quad(a[i],a[j],b[j],b[i],leather,undefined,i%2?.51:.81)
+      }
+      if(cap)mat.quad(...b,leather,undefined,1.6)
+    }
+    const lobes=ring(.221*scale,shoulder-.062,-.081,.172)
+    cushion(ring(.238*scale,base,-.155,.13),lobes,false)
+    cushion(lobes,ring(.159*scale,shoulder,-.036,.151))
+    for(const s of sides)f.wall(mat,u+s*.064,shoulder+.018,v+.072,.013,.042,undefined,steel)
+    cushion(ring(.126*scale,shoulder+.036,.009,.109),ring(.122*scale,rest-.032,.026,.106),false)
+    cushion(ring(.122*scale,rest-.032,.026,.106),ring(.093*scale,rest,.054,.064))
+  }
+  const front=lerp(roofA,roofB,van?.22:type===3?.43:.345)
+  for(const s of sides){
+    seat(s*.413,front,false)
+    if(!van)seat(s*.4,lerp(roofA,roofB,.804),true)
+  }
+  const wheel=(i,r)=>{
+    const angle=tau*i/14
+    return f.at(.415+Math.cos(angle)*r,waist+.049+Math.sin(angle)*r*.91,front-.548-Math.sin(angle)*r*.46)
+  }
+  for(let i=0;i<14;i++)mat.quad(wheel(i,.178),wheel(i+1,.178),wheel(i+1,.144),wheel(i,.144),rubber)
+  f.wall(mat,.415,waist+.049,front-.548,.304,.069,undefined,trim)
+  f.wall(mat,0,h-.151,roofA+.082,.214,.067,undefined,trim)
+  f.wall(mat,0,h-.099,roofA+.082,.03,.069,undefined,rubber)
+  if(van){
+    f.wall(mat,0,waist+span*.472,front+.213,top*2.053,span*.94,undefined,trim)
+    for(let i=-3;i<=3;i++)f.wall(mat,i*.206,waist+.4,front+.21,.026,.628,undefined,well)
+    return
+  }
+  // High-mounted brake lens, hinge lip and rear wiper.
+  const high=h-.047
+  if(type===2||type===4||type===5){
+    f.box(0,high,roofB+.067,top*1.85,.059,.162,paint,mat)
+    f.box(0,high,roofB+.149,.394,.024,.012,0xb52321,mat)
+    const at=(u,t)=>f.at(u,lerp(p.crown(u,tail),roofLine(p,u,roofB),t)+.015,lerp(tail,roofB,t)+.024)
+    mat.quad(at(-.044,.103),at(.46,.158),at(.46,.201),at(-.044,.144),rubber)
+    mat.quad(at(-.162,.114),at(.214,.136),at(.213,.176),at(-.162,.151),trim)
+  }else{
+    f.box(0,p.crown(0,tail)+.037,tail-.162,.407,.034,.037,0x912321,mat)
   }
 }
 
@@ -446,10 +541,11 @@ export function coachwork(b,f,profile,seed,near,template){
   if(template){
     const mat=near?b.relief:b.props
     for(const s of sides)for(const z of [profile.front,profile.rear])wheels(mat,f,profile,s,z,near,distant,mid)
+    if(near&&!mid)cabin(mat,f,profile)
     if(near)brightwork(mat,f,profile)
     else panels(mat,f,profile,distant)
   }
-  // The base model owns the opaque cabin and bumper. The nearby
+  // The base model owns the glasshouse and bumper. The nearby
   // street owns the plate, lens and glass quads on their shared sheets.
   if((template&&!near)||(!template&&near)){
     greenhouse(b,f,profile,near,distant)

@@ -9,6 +9,54 @@ import {parks} from './gotham-geography.js'
 // padded 512 x 256 cell at Max. One shared material, no network requests.
 // Eight columns keep all the prints within a 4096 px texture limit.
 const columns=8
+
+// X always runs outwards along the bumper. Compensate for the long,
+// shallow housing so the optics stay round after wrapping both corners.
+function headlamps({c,fill,line},matrix){
+  const shade=c.createLinearGradient(0,0,0,256)
+  for(const [t,col] of [[0,'#0a0f18'],[.25,'#293240'],[.49,'#080e16'],[.81,'#435466'],[1,'#0a1019']])shade.addColorStop(t,col)
+  fill(shade)
+  const n=matrix?4:2
+  for(let i=0;i<n;i++){
+    const x=matrix?72+i*84:114+i*168
+    c.save()
+    c.translate(x,116)
+    c.scale(matrix?.562:.427,matrix?.736:1)
+    const lens=c.createRadialGradient(-19,-17,4,0,0,89)
+    for(const [t,col] of [[0,'#e4f5ff'],[.14,'#617fa2'],[.3,'#1d2b41'],[.49,'#090f1a'],[.59,'#88a4b4'],
+      [.64,'#263646'],[.72,'#141e29'],[.79,'#dae8ec'],[.86,'#718eaa'],[.9,'#3a4654'],[1,'#0a131d']])lens.addColorStop(t,col)
+    c.fillStyle=lens
+    c.beginPath()
+    c.arc(0,0,90,0,Math.PI*2)
+    c.fill()
+    for(let j=0;j<18;j++){
+      const t=j*Math.PI/9
+      line([61*Math.cos(t),61*Math.sin(t),86*Math.cos(t+.063),86*Math.sin(t+.063)],
+        j%2?'#01050d8a':'#effaff93',3)
+    }
+    line([-41,-25,-24,-40,3,-43,29,-31,7,-28,-32,-19],'#f4feff80',0,true)
+    line([-38,21,-16,28,19,28,40,17],'#9ebad3',3)
+    c.restore()
+  }
+  const track=matrix?[13,201,362,201,415,50,489,44]:[16,69,47,217,396,217,446,59]
+  line(track,'#121824',30)
+  line(track,'#849bad',22)
+  line(track,'#eefaff',8)
+  for(let x=0;x<14;x++){
+    const y=matrix?23:170
+    line([28+x*24,y,46+x*24,y-3],matrix?'#bedafa':'#91b3d433',matrix?5:3)
+  }
+  for(let i=0;i<9;i++){
+    const x=426+8*i
+    line([x,171-i*10,x+6,163-i*10,x+6,189,x,191],i%2?'#ca6c1c':'#f5af4b',0,true)
+    line([x,196,x+7,193],'#ffe2a4',3)
+  }
+  line([17,17,393,22,476,29,404,33,260,45,31,32],'#b4d3f051',0,true)
+  c.strokeStyle='#101823'
+  c.lineWidth=25
+  c.strokeRect(6,6,500,244)
+}
+
 function workshopGlass({c,random},colour){
   const glow=c.createRadialGradient(224,38,6,247,120,294)
   glow.addColorStop(0,colour)
@@ -1121,51 +1169,79 @@ const prints={
     c.lineWidth=19
     c.strokeRect(6,6,500,244)
   },
-  projector({c,fill,line}){
-    const g=c.createLinearGradient(0,0,0,256)
-    for(const [t,color] of [[0,'#121923'],[.38,'#536576'],[.52,'#27333e'],[.81,'#a2b7c7'],[1,'#1c2535']])g.addColorStop(t,color)
-    fill(g)
-    for(const x of [136,318]){
-      const lens=c.createRadialGradient(x-16,112,1,x,121,96)
-      for(const [t,col] of [[0,'#d7edf8'],[.13,'#344864'],[.53,'#101827'],[.69,'#7a8a94'],[.75,'#def0f3'],[.79,'#355674'],[.92,'#96a5b4'],[1,'#151d2e']])lens.addColorStop(t,col)
-      c.fillStyle=lens
-      c.beginPath()
-      c.arc(x,121,96,0,Math.PI*2)
-      c.fill()
-    }
-    line([458,23,496,61,472,199,416,210],'#de8328',1,true)
-    line([25,131,53,213,419,213,470,113],'#bed4de',16)
-    line([18,43,102,13,427,18],'#f5f9f9',8)
-    c.strokeStyle='#101823'
-    c.lineWidth=24
-    c.strokeRect(8,8,496,240)
-  },
-  running({c,fill,line}){
-    const g=c.createLinearGradient(0,0,0,256)
-    for(const [t,col] of [[0,'#070b0e'],[.4,'#526880'],[.46,'#0f1b24'],[.96,'#768c9a']])g.addColorStop(t,col)
-    fill(g)
-    for(let i=0;i<5;i++){
-      const x=57+i*73
-      line([x,95,x+40,90,x+45,111,x+37,164,x+5,159],'#cdd8df',0,true)
-      line([x+12,113,x+37,108,x+28,148,x+7,149],'#5f7689',0,true)
-    }
-    line([17,190,379,190,435,64,493,54],'#b7c8cf',32)
-    line([17,198,381,198,440,72,481,69],'#f7fbff',7)
-    line([476,97,489,173,409,195],'#e99338',0,true)
-    c.strokeStyle='#151719'
-    c.lineWidth=19
-    c.strokeRect(6,6,500,244)
-  },
+  projector:art=>headlamps(art,false),
+  running:art=>headlamps(art,true),
+  // One 512 x 256 cell, six separate lenses. X runs from the boot
+  // seam to the outside of the bumper, mirrored on the opposite wing.
   tailglass({c,fill,line}){
-    fill('#491116')
-    for(let i=0;i<11;i++)for(let j=0;j<7;j++){
-      c.fillStyle=j>3?'#a92623':'#e85239'
-      c.fillRect(i*47+6,j*29+18,41,24)
+    fill('#15181e')
+    for(let type=0;type<6;type++){
+      c.save()
+      c.translate(type%2*256+5,Math.floor(type/2)*85+5)
+      c.beginPath()
+      c.rect(0,0,246,75)
+      c.clip()
+      const lens=c.createLinearGradient(0,0,0,75)
+      for(const [t,col] of [[0,'#35101b'],[.32,'#851622'],[.54,'#480818'],[1,'#270911']])lens.addColorStop(t,col)
+      c.fillStyle=type===3?'#0d121b':lens
+      c.fillRect(0,0,246,75)
+      function rail(points,width=8){
+        line(points,'#340b12',width+5)
+        line(points,'#bd2122',width)
+        line(points,'#ff6247',width*.43)
+        line(points,'#ffb196',1)
+      }
+      function cells(x,y,w,h,n,tint){
+        c.fillStyle='#20141c'
+        c.fillRect(x-2,y-2,w+4,h+4)
+        for(let i=0;i<n;i++){
+          const a=x+w*i/n
+          c.fillStyle=tint
+          c.fillRect(a,y,w/n-1,h)
+          c.fillStyle='#ffede88a'
+          c.fillRect(a+1,y+h*.23,w/n-3,2)
+          c.fillStyle='#22081965'
+          c.fillRect(a,y+h*.78,w/n-1,h*.22)
+        }
+      }
+      if(type===0){
+        for(const y of [10,29])rail([8,y,142,y,166,y+6,248,y+6])
+        cells(7,48,118,16,17,'#a39e9a')
+        cells(139,53,109,12,14,'#c8362e')
+      }else if(type===1){
+        for(let i=0;i<3;i++){
+          const x=6+i*79
+          cells(x,8,72,58,9,['#ab2626','#b5bec1','#eb892b'][i])
+          for(let j=1;j<=5;j++)line([x,8+j*9,x+72,8+j*9],'#2209127c',2)
+        }
+      }else if(type===2){
+        cells(27,27,103,20,11,'#d4bcb1')
+        cells(137,27,92,20,10,'#aa2424')
+        rail([214,62,30,62,10,39,30,13,253,13],13)
+      }else if(type===3){
+        for(const x of [36,100]){
+          for(const [r,color] of [[35,'#5f151d'],[31,'#b12320'],[26,'#fc593c'],[21,'#521523'],[14,'#220c14'],[8,'#a89d98']]){
+            c.fillStyle=color
+            c.beginPath()
+            c.ellipse(x,37,r*.85,r,0,0,Math.PI*2)
+            c.fill()
+          }
+        }
+        for(let i=0;i<6;i++)rail([144+i*16,60,155+i*16,14],6)
+      }else if(type===4){
+        cells(118,27,127,20,16,'#af2924')
+        cells(11,25,62,25,10,'#bdb4af')
+        rail([246,62,114,62,84,38,114,12,246,12],12)
+        rail([73,61,22,61,6,69],6)
+      }else{
+        cells(16,44,104,16,13,'#c5bdb2')
+        for(let j=0;j<3;j++)rail([9,10+j*11,153-j*6,10+j*11,184-j*6,66],7)
+        cells(193,9,54,57,9,'#c32228')
+      }
+      line([2,5,128,4,224,7],'#ffe5e388',2)
+      line([0,72,246,72],'#160f18',4)
+      c.restore()
     }
-    line([18,44,412,44,482,127,430,211,35,211],'#601019',33)
-    line([18,44,412,44,482,127,430,211,35,211],'#ec5642',14)
-    line([21,122,271,122],'#b99a91',42)
-    line([21,122,271,122],'#ead9bc',8)
   },
   license({c,fill,line,label}){
     fill('#101317')
@@ -1228,6 +1304,9 @@ export const poster=key=>panel(key,.007,.016,.993,.984)
 export function printWindow(key,x,y,w,h){
   return panel(key,x/512,y/256,(x+w)/512,(y+h)/256)
 }
+export const headlamp=type=>type>=1&&type<=3?'running':'projector'
+export const rearLens=type=>printWindow('tailglass',type%2*256+6,Math.floor(type/2)*85+6,244,73)
+
 export function parkingPrint(i){
   const [x,y,u,v]=poster('parking'),m=(x+u)/2
   if(i===0)return [x,y,m-.0016,v]
