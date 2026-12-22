@@ -1,4 +1,5 @@
 import {beachAt,landAt,landmarks,reserved} from './gotham-geography.js'
+import {parkPlan} from './gotham-trails.js'
 import {hash,neighborhood} from './gotham-design.js'
 import {vacant,offset} from './gotham-network.js'
 
@@ -8,6 +9,7 @@ export function streetTrees(city){
   // The junction survey populates road.cuts lazily.
   void city.junctions
   const sites=[],{network}=city
+  const {walkAt}=parkPlan(network)
   for(const road of network.streets){
     if(road.quay||road.service||road.kind==='bridge')continue
     const mid=road.sample(road.length/2)
@@ -26,7 +28,7 @@ export function streetTrees(city){
         if((!leafy||seed%4!==0)&&side!==((seed>>>12)%2?1:-1))continue
         const {x,z}=offset(p,side*(road.width+1.86))
         const h=5.67+((seed>>>5)%36)*.1+(leafy?1.81:0)
-        if(!landAt(x,z)||beachAt(x,z)||reserved(x,z,4.42))continue
+        if(!landAt(x,z)||beachAt(x,z)||reserved(x,z,4.42)||walkAt(x,z,.99))continue
         // Check the host street again at trunk radius. It may curve
         // back under the normal used to offset this particular station.
         if(!vacant(network,x,z,5,0,h+1,road)||!vacant(network,x,z,1.19,0,h))continue

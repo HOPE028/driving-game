@@ -14,6 +14,7 @@ import {halos,illumination,nightPaint} from './gotham-light.js'
 import {bridgeMetal} from './gotham-viaduct.js'
 import {contactShade,shopGlass} from './gotham-finish.js'
 import {streetTrees,courtyardPlants,treeTrunk} from './gotham-avenues.js'
+import {parkPlanting,parkPlan} from './gotham-trails.js'
 import {nursery} from './gotham-parks.js'
 import {plantingCapacity} from './gotham-courts.js'
 import {lighthouseBeam} from './gotham-east.js'
@@ -147,6 +148,9 @@ function plantGardens(root,b,city,photos,map){
     trees.plant(x,y,z,h,k,ratio)
     treeTrunk(b.solids,x,z,h)
   }
+  const walks=parkPlan(city.network)
+  b.pathBorder=walks.border
+  const planting=parkPlanting(city.network,walks)
   const random=randomSequence(79219)
   for(const park of parks){
     const px=park.points.map(p=>p.x),pz=park.points.map(p=>p.z)
@@ -156,15 +160,16 @@ function plantGardens(root,b,city,photos,map){
     for(let i=0;i<count;i++){
       const x=x0+w*random(),z=z0+d*random(),h=8+random()*16
       if(parkAt(x,z)!==park||!landAt(x,z)||beachAt(x,z)||reserved(x,z,6))continue
-      if(!vacant(city.network,x,z,5.8,0,h))continue
+      if(!planting.space({x,z},2.5,h))continue
       trunk(x,-.06,z,h,1+i%3,.43)
-      if(i%5===0)trees.plant(x+2,-.06,z,3.4,4,.69)
+      planting.grove(x,z,i+Math.floor(x0*128))
+      if(i%5===0&&!walks.walkAt(x+2,z,1.28))trees.plant(x+2,-.06,z,3.4,4,.69)
     }
   }
   for(const {point,length} of beaches){
     for(let s=26;s<length-10;s+=17+random()*15){
       const {x,z}=point(s,-16-random()*9)
-      if(!landAt(x,z)||reserved(x,z,5)||!vacant(city.network,x,z,4.3,0,11))continue
+      if(!landAt(x,z)||reserved(x,z,5)||walks.walkAt(x,z,.87)||!vacant(city.network,x,z,4.3,0,11))continue
       trunk(x,-.075,z,6+random()*6,2,.39)
     }
   }
@@ -175,12 +180,18 @@ function plantGardens(root,b,city,photos,map){
       const p=road.sample(s),h=7+random()*5
       const {x,z}=offset(p,-road.width-2.77)
       if(!landAt(x,z)||reserved(x,z,5)||beachAt(x,z)||random()<.27)continue
-      if(!vacant(city.network,x,z,4.34,0,h,road))continue
+      if(walks.walkAt(x,z,.87)||!vacant(city.network,x,z,4.34,0,h,road))continue
       trunk(x,-.06,z,h,1+Math.floor(random()*3),.36)
     }
   }
   trees.sites=streetTrees(city)
   for(const {x,z,h,k} of trees.sites)trunk(x,0,z,h,k,.35)
+  for(const {x,z,h,k,rise} of planting.trees){
+    if(k===4){
+      if(photos)trees.plant(x,rise??-.057,z,h,4,.74)
+    }else trunk(x,-.057,z,h,k,.43)
+  }
+  trees.sites.push(...walks.paths,...walks.fronts,...planting.fixtures)
   courtyardPlants(trees)
   trees.finish?.()
   return trees

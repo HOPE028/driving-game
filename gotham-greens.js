@@ -137,7 +137,7 @@ function furniture(site){
   return items
 }
 
-function seat(b,f,x,v,side,wood,near,solid){
+export function seat(b,f,x,v,side,wood,near,solid){
   if(!near){
     f.box(x,.49,v,2.14,.118,.56,wood)
     f.wall(b.props,x,.765,v+side*.27,2.12,.334,undefined,wood)
@@ -162,15 +162,19 @@ function seat(b,f,x,v,side,wood,near,solid){
   }
 }
 
-function lantern(b,f,x,v,near,solid,tall){
+export function lantern(b,f,x,v,near,solid,tall){
   const h=tall?3.32:1.14
   if(!near){
     f.box(x,h*.48,v,.113,h*.95,.113,iron)
     f.box(x,.21,v,.244,.419,.244,pewter)
-    f.box(x,h,v,.274,.34,.274,amber,b.lights)
+    for(const s of sides){
+      f.wall(b.lights,x,h,v+s*.136,.272,.34,undefined,amber,1.24)
+      const at=(y,t)=>f.at(x+s*.136,h+y,v+t)
+      b.lights.quad(at(-.17,-.136),at(-.17,.136),at(.17,.136),at(.17,-.136),amber,undefined,1.24)
+    }
     f.box(x,h+.2,v,.404,.08,.404,iron)
     b.spill(f.at(x,h,v),tall?13.4:8.3,amber,tall?.81:.56)
-    b.halo(f.at(x,h,v),tall?1.89:1.17,amber,.57)
+    for(const s of sides)b.halo(f.at(x,h,v+.169*s),tall?2.08:1.17,amber,.62)
     solid(x,v,.244,.244,h+.25)
   }else{
     for(const a of sides)for(const c of sides)

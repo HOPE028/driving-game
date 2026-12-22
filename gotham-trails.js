@@ -1,0 +1,380 @@
+import {trace,landAt,parkAt,beachAt,reserved,pavedCourt} from './gotham-geography.js'
+import {project,spatial,vacant,offset} from './gotham-network.js'
+import {hash} from './gotham-design.js'
+
+// County survey coordinates. Trace the shore walks separately from
+// the lake polygons so that the paths can break away for a lookout.
+const walks=[
+  // Robinson Park, north entrance and the Mirror Lake bridle path
+  [302,422,304,434,313,437,317,448,328,451,334,442,332,431,324,425,313,430,313,437,300,449],
+  [322,420,324,425,340,427,350,436],
+  [333,442,344,444,354,447],
+  [301,467,305,475,310,490,318,498,330,505,344,504,353,497,359,483,
+    357,465,348,452,331,449,313,454,305,463,305,475],
+  [300,456,311,458,318,447,313,437],
+  [345,444,340,450,344,455],
+  [357,469,360,478,358,487],
+  [330,505,336,513,345,522,361,521,381,522],
+  [356,490,365,496,357,506,353,520,343,530,337,547,341,559,333,568],
+  [318,517,328,511,336,513,357,506,366,509,370,506],
+  [345,502,343,508,347,515,343,530,361,543,383,540,389,554],
+  [332,533,353,539,356,547,351,554,345,555,329,550],
+  [365,520,377,533,364,543,370,554,388,551],
+  [379,521,378,539,368,545,361,557,362,563],
+  // South Pond, the Pavilion lawns and the walk to Grand Circus
+  [335,575,344,578,360,578,374,580,383,572,377,560,370,559,363,564,
+    355,558,345,554,340,563,347,572,359,581,360,582],
+  [383,573,393,567,401,570,406,574],
+  [386,553,383,565,391,565,398,573,393,581],
+  // Botanical Gardens. Offset ring around the glasshouse and a
+  // centreline through the paired beds on each side of the approach.
+  [342,283,352,272,354,254,363,249,381,252,387,260,375,269,380,281,376,292],
+  [353,255,365,261,380,253,387,248],
+  [348,265,355,270,363,266,366,261,369,267,375,269,386,271],
+  [345,276,360,281,364,272,371,268,380,281,368,285,361,281,353,290],
+  [355,246,360,256,366,261,366,267],
+  [342,283,352,284,359,290,369,285,369,291],
+  // West-side ball lawns, riverside arcade and Sheldon lookout
+  [256,253,263,254,271,258,273,267,265,268,260,262,263,254,266,244],
+  [261,268,267,261,278,250],
+  [524,269,531,271,536,270,543,275,540,280,533,277,528,273,531,267],
+  [528,279,534,275,540,271],
+  // Arkham Avenue, the east bluff and hospital gardens
+  [268,326,282,329,294,337,308,338,321,349],
+  [268,350,276,342,282,329,302,325],
+  [277,362,285,349,289,341,277,340,269,331],
+  [290,358,299,352,311,352,315,340],
+  [288,348,298,341,308,337,310,353],
+  // Cape Carmine coast, North Common and Bristol Woods
+  [542,399,541,407,545,416,552,416,550,409,543,406,545,399],
+  [545,420,546,412,555,417],
+  [452,202,459,204,466,203,476,206,472,212,461,211,452,208,452,202],
+  [450,210,457,208,466,209,479,207],
+  [541,43,546,39,557,38,560,45,563,50,553,57,543,55,539,49,546,45,553,44,560,45],
+  [547,37,550,43,558,52,554,61],
+  [548,49,546,53,545,58],
+  [389,574,394,568,400,565,405,571,400,580,393,578,389,574]
+]
+
+// Round the corners twice. Shared edge vertices leave no wedges of
+// exposed turf between the curved links.
+function round(points){
+  const path=[points[0]]
+  for(let i=1;i<points.length;i++){
+    const p=points[i-1],q=points[i]
+    for(const k of [.25,.75])path.push({x:p.x+(q.x-p.x)*k,z:p.z+(q.z-p.z)*k})
+  }
+  path.push(points.at(-1))
+  return path
+}
+
+function ribbon(path){
+  const samples=[]
+  for(let i=1;i<path.length;i++){
+    const a=path[i-1],b=path[i]
+    const n=Math.ceil(Math.hypot(b.x-a.x,b.z-a.z)/14)
+    for(let j=0;j<n;j++)samples.push({x:a.x+(b.x-a.x)*j/n,z:a.z+(b.z-a.z)*j/n})
+  }
+  samples.push(path.at(-1))
+  for(let i=0;i<samples.length;i++){
+    const a=samples[i-1]??samples[i],c=samples[i+1]??samples[i]
+    const d=Math.hypot(c.x-a.x,c.z-a.z)
+    samples[i].nx=(a.z-c.z)/d
+    samples[i].nz=(c.x-a.x)/d
+  }
+  return samples
+}
+
+const plans=new WeakMap()
+const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
+const clear=(x,z)=>parkAt(x,z)&&landAt(x,z)&&!beachAt(x,z)&&!pavedCourt(x,z)
+
+function inside(p,w){
+  if(!clear(p.x,p.z))return false
+  for(const side of [-w,w])if(!clear(p.x+p.nx*side,p.z+p.nz*side))return false
+  return true
+}
+
+function streetSide(network,road,side,start,stop,fronts,walkAt,add){
+  // A clear pedestrian way and a narrow planting bed behind the rail.
+  // Reserve a break for driveways, intersecting paths and crossings.
+  const frame=s=>{
+    const p=road.sample(s)
+    return {...offset(p,(road.width+8.44)*side),nx:p.nx*side,nz:p.nz*side}
+  }
+  const count=Math.ceil((stop-start)/15)
+  let a=frame(start)
+  let span=0
+  for(let i=1;i<=count;i++){
+    const station=start+(stop-start)*i/count
+    const b=frame(station),len=distance(a,b)
+    const p=frame(station-(stop-start)/count*.5)
+    const park=parkAt(p.x,p.z)
+    const out=-3.37
+    if(!park||len<6||len>19||![a,p,b].every(q=>inside(q,3.74)&&!reserved(q.x,q.z,5)&&vacant(network,q.x,q.z,7.9,0,6.2))){
+      span=0;a=b;continue
+    }
+    const f=offset(p,out)
+    const crossing=[a,p,b].some(q=>walkAt(q.x+q.nx*out,q.z+q.nz*out,4.14,true))
+    const entry=!crossing&&span%11===3&&len>=11
+    const access=entry||crossing
+    const seed=hash(i+side*1783,road.id+115)
+    const site={x:f.x,z:f.z,a,b,p,len,park,access,entry,seed,span,pathEdge:true}
+    site.post=span%2===0&&!access
+    fronts.push(site)
+    add(a,b,1.76,'front')
+    if(entry){
+      // Cross the sidewalk to the tree line. The curbside planting
+      // pass reads the very same footprint to keep the opening clear.
+      const q={...offset(p,-7.19),nx:-p.nz,nz:p.nx}
+      add(q,{x:p.x,z:p.z,nx:q.nx,nz:q.nz},3.06,'gate')
+    }
+    span++
+    a=b
+  }
+}
+
+// A boundary gate faces a garden axis. Join the first suitable path
+// inside the grounds. Where the bank or a road cuts it off, end the
+// avenue in a small paved court with seats on the sides.
+function avenue(network,site,index,walkAt,add){
+  const {p,park}=site
+  const point=(u,d)=>({x:p.x+p.nx*d-p.nz*u,z:p.z+p.nz*d+p.nx*u})
+  const suitable=(p,r)=>parkAt(p.x,p.z)===park&&clear(p.x,p.z)&&
+    !reserved(p.x,p.z,r)&&vacant(network,p.x,p.z,r+2,0,5.5)
+  const candidates=[]
+  for(const link of index.around(p.x,p.z,158)){
+    if(link.style!=='trail'&&link.style!=='front')continue
+    const dx=link.x-p.x,dz=link.z-p.z
+    const u=dz*p.nx-dx*p.nz,d=dx*p.nx+dz*p.nz
+    if(d<11||d>154||Math.abs(u)>d*.73)continue
+    const cost=d+Math.abs(u)*1.28+(link.style==='front'?18:0)
+    candidates.push({u,d,cost})
+  }
+  candidates.sort((a,b)=>a.cost-b.cost)
+  for(const {u,d} of candidates.slice(0,6)){
+    const curve=ribbon(round([point(0,0),point(0,Math.min(d*.48,26)),point(u,d)]))
+    if(!curve.every(q=>inside(q,2.5)&&suitable(q,2.7)))continue
+    for(let i=1;i<curve.length;i++)add(curve[i-1],curve[i],2.34,'avenue')
+    site.axis=Math.min(d*.45,26)
+    return
+  }
+  for(const d of [24,16,11]){
+    const q=point(0,d)
+    if(![point(0,d*.5),q,point(0,d+5.8),point(5.72,d),point(-5.72,d)].every(m=>suitable(m,5.75)))continue
+    if(walkAt(q.x,q.z,5.91))continue
+    const at=t=>({...point(0,t),nx:-p.nz,nz:p.nx})
+    add(at(0),at(d),2.34,'avenue')
+    add(at(d),at(d),5.7,'circle')
+    site.court=d
+    site.axis=d-4.7
+    return
+  }
+  // A narrow strip between streets still gets a flush crossing. The
+  // paired lanterns and park name belong on true garden entrances.
+  site.entry=false
+}
+
+// Clip an edge against the exact tapered walk quads used by the
+// renderer. The same half planes can classify a wheel contact.
+function clip(plane,x,z,dx,dz){
+  let start=0,end=1
+  for(let i=0;i<plane.length;i+=3){
+    const nx=plane[i],nz=plane[i+1]
+    const v=nx*x+nz*z-plane[i+2],k=nx*dx+nz*dz
+    if(Math.abs(k)<1e-9){
+      if(v<0)return
+      continue
+    }
+    if(k>0)start=Math.max(start,-v/k)
+    else end=Math.min(end,-v/k)
+    if(end<=start)return
+  }
+  return [start,end]
+}
+
+function sides({a,b,w}){
+  const corner=(p,t)=>({x:p.x+p.nx*t,z:p.z+p.nz*t})
+  const points=[corner(a,-w),corner(a,w),corner(b,w),corner(b,-w)]
+  const planes=[]
+  for(let i=0;i<4;i++){
+    const p=points[i],q=points[(i+1)%4]
+    const nx=q.z-p.z,nz=p.x-q.x
+    const sign=(a.x+b.x-2*p.x)*nx+(a.z+b.z-2*p.z)*nz<0?-1:1
+    planes.push(sign*nx,sign*nz,sign*(p.x*nx+p.z*nz))
+  }
+  return planes
+}
+
+function border(index,link,side){
+  const {a,b,w}=link
+  const u=(w-.052)*side
+  const x=a.x+a.nx*u,z=a.z+a.nz*u
+  const dx=b.x+b.nx*u-x,dz=b.z+b.nz*u-z
+  const len=Math.hypot(dx,dz)
+  let spans=[[0,1]]
+  for(const path of index.around(link.x,link.z,len*.5)){
+    if(path===link||path.a===b||path.b===a)continue
+    let hit
+    if(path.style==='circle'){
+      const X=x-path.x,Z=z-path.z
+      const t=-(X*dx+Z*dz)/(len*len)
+      const s=path.w**2-(X+t*dx)**2-(Z+t*dz)**2
+      if(s>0)hit=[t-Math.sqrt(s)/len,t+Math.sqrt(s)/len]
+    }else hit=clip(path.planes,x,z,dx,dz)
+    if(!hit)continue
+    const left=hit[0]-.025/len,right=hit[1]+.025/len
+    const next=[]
+    for(const [l,r] of spans){
+      if(l<left)next.push([l,Math.min(left,r)])
+      if(r>right)next.push([Math.max(right,l),r])
+    }
+    spans=next
+    if(!spans.length)break
+  }
+  return spans
+}
+
+export function parkPlan(network){
+  if(plans.has(network))return plans.get(network)
+  const index=spatial(),paths=[],fronts=[]
+  function add(a,b,w,style){
+    const x=(a.x+b.x)*.5,z=(a.z+b.z)*.5
+    const edge={a,b,x,z,w,style,trail:true}
+    if(style!=='circle')edge.planes=sides(edge)
+    index.insert(edge,a,b,w+12)
+    paths.push(edge)
+  }
+  function walkAt(x,z,pad=0,inside=false){
+    for(const {a,b,w,style,planes} of index.at(x,z)){
+      if(inside&&style!=='trail')continue
+      const t=project(a,b,x,z)
+      const X=x-a.x-(b.x-a.x)*t,Z=z-a.z-(b.z-a.z)*t
+      if(X*X+Z*Z>(w+pad)**2)continue
+      if(pad||!planes||clip(planes,x,z,0,0))return true
+    }
+    return false
+  }
+  for(const points of walks){
+    const path=ribbon(round(round(trace(points))))
+    let a=path[0],good=inside(a,2.1)
+    for(let i=1;i<path.length;i++){
+      const b=path[i],legal=inside(b,2.1)
+      if(good&&legal&&clear((a.x+b.x)*.5,(a.z+b.z)*.5))add(a,b,1.82,'trail')
+      a=b
+      good=legal
+    }
+  }
+  for(const road of network.streets){
+    if(road.quay||road.service||road.length<46)continue
+    for(const side of [-1,1])streetSide(network,road,side,15,road.length-15,fronts,walkAt,add)
+  }
+  for(const site of fronts)if(site.entry)avenue(network,site,index,walkAt,add)
+  const plan={paths,fronts,walkAt,border:(link,side)=>border(index,link,side)}
+  plans.set(network,plan)
+  return plan
+}
+
+// Space each tree and seat in world coordinates, so opposite borders
+// of a narrow green cannot claim the same patch of ground.
+export function parkPlanting(network,plan=parkPlan(network)){
+  const {fronts,paths,walkAt}=plan
+  const places=spatial(),trees=[],fixtures=[]
+  function free(q,r,h){
+    const {x,z}=q
+    if(!clear(x,z)||reserved(x,z,r)||walkAt(x,z,r*.5))return false
+    if(!vacant(network,x,z,Math.max(5,r),0,h+.5))return false
+    for(const other of places.at(x,z))if(distance(other,q)<other.r+r)return false
+    return true
+  }
+  function hold(q,r){
+    q.r=r
+    places.insert(q,q,q,r+5)
+  }
+  function tree(q,seed,h){
+    if(!free(q,2.75,h))return
+    hold(q,2.75)
+    trees.push({...q,seed,h,k:1+(seed>>>6)%3})
+    if(seed%3===0)return
+    for(let j=0;j<2;j++){
+      const a=seed*.001+j
+      const pt={x:q.x+Math.cos(a)*1.74,z:q.z+Math.sin(a)*1.74}
+      if(clear(pt.x,pt.z)&&!walkAt(pt.x,pt.z,.5))trees.push({...pt,seed:seed+j+1,h:.96+(seed>>>9)%8*.107,k:4})
+    }
+  }
+  function fixture(q,nx,nz,seed,seat){
+    const r=seat?1.21:.35
+    if(!free(q,r,3.8))return
+    hold(q,r)
+    fixtures.push({x:q.x,z:q.z,rx:-nz,rz:nx,seat,seed,rest:true})
+  }
+  function bed(q,rx,rz,seed){
+    const r=2.62
+    if(!free(q,r,2.1))return
+    for(const u of [-2.38,2.38])for(const d of [-.88,.88]){
+      const x=q.x+u*rx+d*rz,z=q.z+u*rz-d*rx
+      if(!clear(x,z)||walkAt(x,z,.22))return
+    }
+    hold(q,r)
+    fixtures.push({x:q.x,z:q.z,rx,rz,seed,rest:true,bed:true})
+    for(let j=-2;j<=2;j++)trees.push({x:q.x+rx*j*.89,z:q.z+rz*j*.89,k:4,h:1.1+seed%5*.077,rise:.4})
+  }
+  for(const site of fronts){
+    const {p,len,seed,span,access,entry}=site
+    if(!access||entry)hold({x:site.x,z:site.z},.86)
+    if(site.axis>9){
+      for(const s of [-1,1]){
+        if(site.axis>=15)bed(offset(p,11.73,s*4.37),p.nx,p.nz,seed+751)
+        const q=offset(p,6.87,s*3.48)
+        fixture(q,s*p.nz,-s*p.nx,seed,false)
+        if(site.court){
+          const q=offset(p,site.court,s*6.32)
+          fixture(q,s*p.nz,-s*p.nx,seed,true)
+        }
+      }
+    }
+    if(span%4===1)fixture(offset(p,2.71),p.nx,p.nz,seed,true)
+    if(entry&&site.axis>14){
+      for(const s of [-1,1]){
+        for(let j=0;j<3;j++){
+          const k=hash(seed+s*71,j+1)
+          tree(offset(p,8+j*9,s*(9.34+(k%17)*.23)),k,8+(k%82)*.1)
+        }
+      }
+    }
+    const u=entry?5.69:len*.23
+    tree(offset(p,4.63,span%2?u:-u),seed,8.5+seed%68*.1)
+    if(!entry&&!(seed%5))tree(offset(p,11+seed%9,-u),seed+257,11+(seed>>>9)%10)
+  }
+  let station=0,next=8
+  for(const link of paths){
+    if(link.style!=='trail'&&link.style!=='avenue')continue
+    const {x,z,a,b,w}=link
+    station+=distance(a,b)
+    if(station<next)continue
+    const k=hash(Math.floor(x*2),Math.floor(z*3)),dir=k%2?1:-1
+    const q={x,z,nx:a.nx*dir,nz:a.nz*dir}
+    if(!vacant(network,x,z,13,0,4))continue
+    if(k%4!==1)fixture(offset(q,w+.96),q.nx,q.nz,k,false)
+    if(k%3===1)fixture(offset(q,-w-.98),-q.nx,-q.nz,k+73,true)
+    const h=7.8+k%51*.13
+    tree(offset(q,5.85,-3.9),k+11,h)
+    if(k%5<3)tree(offset(q,-8.1,4.6),k+503,h+2)
+    next=station+21+k%16
+  }
+  // A grove repeats the same species in a loose crescent. Leave a
+  // long sightline through the centre of the lawns and over the water.
+  function grove(x,z,seed){
+    seed>>>=0
+    if(seed%5>1)return
+    for(let i=0;i<3;i++){
+      const a=seed+i*1.556,r=8+(seed>>>i)%11
+      const q={x:x+Math.cos(a)*r,z:z+Math.sin(a)*r}
+      const h=7.6+(seed>>>i)%9
+      if(!free(q,3.08,h))continue
+      hold(q,3.08)
+      trees.push({...q,seed,h,k:1+seed%3})
+    }
+  }
+  return {trees,fixtures,space:free,grove}
+}

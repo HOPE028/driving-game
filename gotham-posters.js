@@ -1,4 +1,5 @@
 import {Batch,texture,randomSequence} from './scenery.js'
+import {parks} from './gotham-geography.js'
 
 // Neighbourhood murals, enamel signs and programme art. Each occupies a
 // padded 512 x 256 cell at Max. One shared material, no network requests.
@@ -19,6 +20,27 @@ function workshopGlass({c,random},colour){
   c.fillStyle='#12151e'
   for(let i=1;i<8;i++)c.fillRect(64*i,0,3,256)
   for(let i=1;i<6;i++)c.fillRect(0,i*43,512,2)
+}
+
+// Nine names share three cells. Match the colour and type to the park
+// without spending a texture fetch or a draw call on each entrance.
+function parkPanels({c,label},base){
+  const colors=['#0e312c','#16382d','#12454b','#132947','#302b29','#183d57','#55232a','#182f22','#443052']
+  for(let j=0;j<3;j++){
+    const y=(j+.5)*256/3,i=base+j
+    c.fillStyle=colors[i]
+    c.fillRect(0,y-43,512,86)
+    c.strokeStyle='#c7a472'
+    c.lineWidth=1.7
+    c.strokeRect(7,y-35,498,70)
+    c.fillStyle='#f1c985'
+    c.beginPath()
+    c.ellipse(45,y-6,12,21,.76,0,Math.PI*2)
+    c.ellipse(35,y,8,17,-.73,0,Math.PI*2)
+    c.fill()
+    c.fillRect(42,y,2,23)
+    label(parks[i].name.toUpperCase(),275,y+2,36,'#fae3b6',426,'bold Georgia')
+  }
 }
 
 const prints={
@@ -1131,7 +1153,10 @@ const prints={
       c.fillRect(11+i*102,98,81,53)
     }
     label('KEEP  CLEAR',256,212,30,'#e4cfaa')
-  }
+  },
+  parkWest:ctx=>parkPanels(ctx,0),
+  parkEast:ctx=>parkPanels(ctx,3),
+  parkNorth:ctx=>parkPanels(ctx,6)
 }
 
 const ids=Object.keys(prints)
@@ -1142,6 +1167,14 @@ export function poster(key){
   const x=i%columns,y=Math.floor(i/columns)
   return [(x+.007)/columns,1-(y+.984)/rows,(x+.993)/columns,1-(y+.016)/rows]
 }
+export function parkPoster(park){
+  const i=parks.indexOf(park)
+  const [x,,u,v]=poster(['parkWest','parkEast','parkNorth'][Math.floor(i/3)])
+  const d=1/rows
+  const top=Math.round(v*rows)/rows-i%3*d/3
+  return [x,top-d*.32,u,top-d*.014]
+}
+
 export function posterSheet(max){
   const canvas=document.createElement('canvas')
   const scale=max?1:.5

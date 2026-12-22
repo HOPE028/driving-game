@@ -1,14 +1,15 @@
+import {parkPlan} from './gotham-trails.js'
 import {courtSurfaces} from './gotham-courts.js'
 import {contactOverlap} from './vehicle-contact.js'
 import {beachAt,landAt,nearestBank,parkAt,pavedCourt,pierAt,runwayAt,sandStart,shallowsEnd,tide} from './gotham-geography.js'
 import {clamp,distance,offset,project,spatial} from './gotham-network.js'
 
-function ground(x,z){
+function ground(x,z,walkAt){
   const sand=beachAt(x,z)
   const any=sand?.d>=-25
   const shore=any?null:landAt(x,z)??pierAt(x,z)
   const runway=shore&&runwayAt(x,z)
-  const park=shore&&parkAt(x,z),grass=park&&!pavedCourt(x,z)
+  const park=shore&&parkAt(x,z),grass=park&&!pavedCourt(x,z)&&!walkAt(x,z)
   const water=any?sand.d>shallowsEnd:!shore
   const shallow=any&&sand.d>sandStart&&!water
   const height=any?sand.beach.point(sand.s,Math.max(0,sand.d)).y:0
@@ -26,7 +27,8 @@ function ground(x,z){
 export function countySurface(network){
   const {segments,highways}=network
   const courtyards=courtSurfaces()
-  const offroad=(x,z)=>courtyards.patch(x,z,ground(x,z))
+  const {walkAt}=parkPlan(network)
+  const offroad=(x,z)=>courtyards.patch(x,z,ground(x,z,walkAt))
   const walls=spatial()
   // Rails already have a spatial index through their source segments.
   // Bound their working set independently of how far the driver travels.

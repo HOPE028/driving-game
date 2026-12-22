@@ -18,6 +18,7 @@ import {courts} from './gotham-courts.js'
 import {courtyard,parkedRow} from './gotham-courtyard-art.js'
 import {shadeEdge} from './gotham-finish.js'
 import {walkSites} from './gotham-walk.js'
+import {parkFeature} from './gotham-gardens.js'
 import {gardenTrees} from './gotham-greens.js'
 import {parcels} from './gotham-lots.js'
 import {skyline,frontage,silhouette} from './gotham-skyline.js'
@@ -213,6 +214,7 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
     }
     for(const site of features.get(id)??[]){
       if(site.kind)landmark(b,site)
+      if(site.trail||site.pathEdge||site.rest)parkFeature(b,site,false)
       // Start the request with the lit shell. Even at highway speed
       // the decoder has several seconds before the street comes into view.
       if(b.exterior&&exteriors.includes(site.kind)){
@@ -244,6 +246,7 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
     for(const seg of tile.roads)paving(b,layout,seg,true)
     for(const site of features.get(tile.id)??[]){
       if(site.plant)treeBed(b,site)
+      if(site.trail||site.pathEdge||site.rest)parkFeature(b,site,true)
       if(site.pier)wharfDetail(b,site.pier,max)
     }
     furnishings(b,layout,tile.poles,signals.get(tile.id)??[],max)
