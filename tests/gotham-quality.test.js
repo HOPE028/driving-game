@@ -7,7 +7,7 @@ import {CityProps} from '../city-props.js'
 import {streetTrees,treeTrunk} from '../gotham-avenues.js'
 import {county} from '../gotham-county.js'
 import {overlaps,parcels} from '../gotham-lots.js'
-import {courts,courtSurfaces} from '../gotham-courts.js'
+import {courts,courtSurfaces,insideCourt,onWalk} from '../gotham-courts.js'
 import {courtyard} from '../gotham-courtyard-art.js'
 import {beachAt,landAt,landmarks,parkAt,reserved} from '../gotham-geography.js'
 import {landmark} from '../gotham-landmarks.js'
@@ -187,16 +187,32 @@ test('infill respects tile edges, buildings, road clearance, parks and reserved 
     const {lots,sites}=build(x,z,480)
     const split=[]
     for(const i of [-120,120])for(const j of [-120,120])split.push(...build(x+i,z+j,240).sites)
-    const ids=list=>list.map(l=>l.id+'/'+l.use+'/'+l.width).sort()
+    const ids=list=>list.map(l=>[l.id,l.use,l.width,l.depth,l.x,l.z,l.area].map(v=>typeof v==='number'?v.toFixed(6):v).join('/')).sort()
     assert.deepEqual(ids(sites),ids(split))
     for(const site of sites){
       const {x,z,width:w,depth:d,rx,rz}=site
-      assert.ok(Math.hypot(w,d)<32)
+      // The paved and planted boundaries can now touch the edge of
+      // their cell. Check the actual polygon and the furnishing rectangle.
+      const X0=Math.round(x/32)*32,Z0=Math.round(z/32)*32
+      assert.equal(site.id,X0/32+65536*(Z0/32))
+      assert.ok(site.area>=w*d-.001&&site.area<=1024.001)
+      for(const [dx,dz] of site.outline??[[-16,-16],[-16,16],[16,-16],[16,16]]){
+        const X=x+dx,Z=z+dz
+        assert.ok(Math.abs(X-X0)<=16.00001&&Math.abs(Z-Z0)<=16.00001)
+        assert.ok(landAt(X,Z)&&!parkAt(X,Z)&&!beachAt(X,Z)&&!reserved(X,Z,0))
+        assert.ok(vacant(network,X,Z,.5,0,4.4),[X,Z,site.id])
+        assert.ok(!lots.some(l=>overlaps({x:X,z:Z,rx:1,rz:0,width:.1,depth:.1},l)))
+      }
       assert.ok(!lots.some(l=>overlaps(site,l)))
-      assert.ok(!reserved(x,z,Math.hypot(w,d)*.5))
+      // A disc around an oblique plot can reach the street even
+      // when every part of the actual plot is clear of the entrance.
+      for(const [dx,dz] of site.outline??[]){
+        for(const t of [.25,.5,.75])assert.ok(!reserved(x+dx*t,z+dz*t,0))
+      }
       for(const u of [-w/2,0,w/2])for(const v of [-d/2,0,d/2]){
         const X=x+u*rx+v*rz,Z=z+u*rz-v*rx
-        assert.ok(landAt(X,Z)&&!parkAt(X,Z)&&!beachAt(X,Z))
+        assert.ok(insideCourt(site,X-x,Z-z))
+        assert.ok(landAt(X,Z)&&!parkAt(X,Z)&&!beachAt(X,Z)&&!reserved(X,Z,0))
         assert.ok(vacant(network,X,Z,.5,0,4.4))
       }
       kinds.set(site.use,site)
@@ -205,7 +221,9 @@ test('infill respects tile edges, buildings, road clearance, parks and reserved 
   assert.equal(kinds.size,3)
   for(const [kind,site] of kinds){
     const surfaces=courtSurfaces()
-    const x=site.x+site.rx*2+site.rz*2,z=site.z+site.rz*2-site.rx*2
+    const [dx,dz]=[-2,0,2].flatMap(u=>[-2,0,2].map(v=>[u*site.rx+v*site.rz,u*site.rz-v*site.rx]))
+      .find(([x,z])=>!onWalk(site,x,z))
+    const x=site.x+dx,z=site.z+dz
     const surface=()=>surfaces.patch(x,z,{surface:'paving'}).surface
     surfaces.load([site])
     assert.equal(surface(),{garden:'grass',parking:'asphalt',yard:'gravel'}[kind])

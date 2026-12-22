@@ -1038,6 +1038,89 @@ const prints={
       for(let a=0;a<6;a++)c.fillRect(x+3+35*random(),y+48,1,-random()*23)
     }
   },
+  radiator({fill,line,c}){
+    fill('#070e19')
+    for(let y=0;y<260;y+=23){
+      for(let x=y%2?0:15;x<530;x+=30){
+        line([x-14,y+5,x-8,y-5,x+8,y-5,x+14,y+5],'#515965',3)
+        line([x-14,y+5,x-8,y+16,x+8,y+16,x+14,y+5],'#25313e',4)
+      }
+    }
+    const g=c.createLinearGradient(0,0,0,256)
+    g.addColorStop(0,'#030609d9')
+    g.addColorStop(.48,'#17192511')
+    g.addColorStop(1,'#020205d9')
+    fill(g)
+    c.strokeStyle='#949fa9'
+    c.lineWidth=19
+    c.strokeRect(6,6,500,244)
+  },
+  projector({c,fill,line}){
+    const g=c.createLinearGradient(0,0,0,256)
+    for(const [t,color] of [[0,'#121923'],[.38,'#536576'],[.52,'#27333e'],[.81,'#a2b7c7'],[1,'#1c2535']])g.addColorStop(t,color)
+    fill(g)
+    for(const x of [136,318]){
+      const lens=c.createRadialGradient(x-16,112,1,x,121,96)
+      for(const [t,col] of [[0,'#d7edf8'],[.13,'#344864'],[.53,'#101827'],[.69,'#7a8a94'],[.75,'#def0f3'],[.79,'#355674'],[.92,'#96a5b4'],[1,'#151d2e']])lens.addColorStop(t,col)
+      c.fillStyle=lens
+      c.beginPath()
+      c.arc(x,121,96,0,Math.PI*2)
+      c.fill()
+    }
+    line([458,23,496,61,472,199,416,210],'#de8328',1,true)
+    line([25,131,53,213,419,213,470,113],'#bed4de',16)
+    line([18,43,102,13,427,18],'#f5f9f9',8)
+    c.strokeStyle='#101823'
+    c.lineWidth=24
+    c.strokeRect(8,8,496,240)
+  },
+  running({c,fill,line}){
+    const g=c.createLinearGradient(0,0,0,256)
+    for(const [t,col] of [[0,'#070b0e'],[.4,'#526880'],[.46,'#0f1b24'],[.96,'#768c9a']])g.addColorStop(t,col)
+    fill(g)
+    for(let i=0;i<5;i++){
+      const x=57+i*73
+      line([x,95,x+40,90,x+45,111,x+37,164,x+5,159],'#cdd8df',0,true)
+      line([x+12,113,x+37,108,x+28,148,x+7,149],'#5f7689',0,true)
+    }
+    line([17,190,379,190,435,64,493,54],'#b7c8cf',32)
+    line([17,198,381,198,440,72,481,69],'#f7fbff',7)
+    line([476,97,489,173,409,195],'#e99338',0,true)
+    c.strokeStyle='#151719'
+    c.lineWidth=19
+    c.strokeRect(6,6,500,244)
+  },
+  tailglass({c,fill,line}){
+    fill('#491116')
+    for(let i=0;i<11;i++)for(let j=0;j<7;j++){
+      c.fillStyle=j>3?'#a92623':'#e85239'
+      c.fillRect(i*47+6,j*29+18,41,24)
+    }
+    line([18,44,412,44,482,127,430,211,35,211],'#601019',33)
+    line([18,44,412,44,482,127,430,211,35,211],'#ec5642',14)
+    line([21,122,271,122],'#b99a91',42)
+    line([21,122,271,122],'#ead9bc',8)
+  },
+  license({c,fill,line,label}){
+    fill('#101317')
+    const codes=['KF4 653','7EB 472','3WZ 265','D5W 425','VA8 617','J97 341','PH7 645','53M 448','B32 907']
+    for(let i=0;i<codes.length;i++){
+      c.save()
+      c.translate(i%3*512/3,Math.floor(i/3)*256/3)
+      c.scale(1/3,1/3)
+      c.fillStyle=i%4?'#c9cecb':'#dfb257'
+      c.fillRect(11,9,490,238)
+      line([11,45,501,45],i%3?'#264067':'#1f4248',68)
+      line([12,229,500,229],i%4?'#cf9e47':'#14213d',22)
+      label('G O T H A M',256,45,46,'#efebdf')
+      label(codes[i],256,149,122,'#172437',444,'bold monospace')
+      for(const x of [52,460]){
+        c.fillStyle='#9daabe'
+        c.fillRect(x,37,17,17)
+      }
+      c.restore()
+    }
+  },
   loading({fill,label,line,c}){
     fill('#38495a')
     for(let i=0;i<24;i++)line([0,i*11,512,i*11],i%2?'#1a2631':'#596375',3)

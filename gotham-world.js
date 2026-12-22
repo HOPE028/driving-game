@@ -223,6 +223,7 @@ function countyWorld(root,max,scene,city,spawn,scans,photos,ultra,buildings,frei
       }
     }),
     sand:new Batch('Gotham · tidal flats',groundTexture('grass','bahrain')),
+    coachwork:ultra?new Batch('Gotham · parked bodywork'):null,
     props:new Batch('Gotham · piers and roof terraces'),
     hardware:new Batch('Gotham · curved standards and signal heads'),
     pylons:new Batch('Gotham · delineators'),

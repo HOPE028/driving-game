@@ -52,7 +52,9 @@ export function buildingGroups(tile,ranges,features,innerBlocks=false){
       const depth=p.d??(p.type==='stacks'?12:p.type==='gate'?27:p.type==='wagon'?4:60)
       add({...p,rx:1,rz:0,width,depth},'terminal')
     }
-    if(layer===ranges.fine)for(const court of tile.courts)add(court,'courts')
+    for(const court of tile.courts){
+      if(layer===ranges.fine||layer===ranges.form&&court.fleet?.length)add(court,'courts')
+    }
   }
   return groups
 }

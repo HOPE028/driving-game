@@ -31,7 +31,7 @@ const approach=process.argv.includes('approach')
 if(approach&&!/^(highway|terminal)=/.test(name))throw Error('Choose a highway or the terminal for the approach sweep')
 const skyline=process.argv.includes('skyline')
 const custom=/^(street|ramp|node|court|highway|terminal)=/.test(name)
-assert.ok(custom||county.places.some(p=>p.name===name),'Expected a county destination or street=..., ramp=..., node=..., court=x/z terminal=u/v/heading/look or highway=key/metres/signedLane')
+assert.ok(custom||county.places.some(p=>p.name===name),'Expected a county destination or street=..., ramp=..., node=..., court=x/z[/heading/look], terminal=u/v/heading/look or highway=key/metres/signedLane')
 const {chromium}=createRequire(import.meta.url)('playwright')
 const mac=process.platform==='darwin',temp=mac?'/private/tmp':tmpdir()
 const lock=resolve(temp,'velocity-chrome.lock'),owner='county-street '+process.pid+' '+crypto.randomUUID()
@@ -92,6 +92,7 @@ try{
       const {loadCounty}=await import('/gotham-world.js')
       const {closestStreet}=await import('/gotham-network.js')
       const [mode,ref,arm,lane,look]=name.split(/[=/]/)
+      const inside=mode==='court'&&lane!==undefined
       const yard=mode==='terminal'?await import('/gotham-terminal.js'):null
       const bearing=Number(lane??0)*Math.PI/180
       const site=mode==='court'?{x:Number(ref),z:Number(arm),height:7}:landmarks.find(l=>l.name===name)
@@ -190,6 +191,7 @@ try{
         origin.level=road.level
         car.groundY=origin.y
       }
+      if(inside)Object.assign(car,origin,site,{yaw:bearing-Math.PI/2})
       if(yard)Object.assign(car,origin,yard.terminalPoint(Number(ref),Number(arm)))
       const build=await loadCounty(county,origin,true,ultra)
       const sky=new T.Group()
@@ -224,7 +226,12 @@ try{
           const shift=highway?(Number(lane)||10.6):road.laneOffsets?.[0]??(road.oneWay||road.service?0:heading*Math.min(2.5,road.width*.4))
           car.x=at.x+shift*at.nx;car.z=at.z+shift*at.nz
           car.yaw=Math.atan2(-heading*at.nz,heading*at.nx)
-          if(yard){
+          if(inside){
+            const d=(begin+(end-begin)*t)*.25
+            car.x=site.x+Math.cos(bearing)*d
+            car.z=site.z-Math.sin(bearing)*d
+            car.yaw=bearing-Math.PI/2
+          }else if(yard){
             const d=begin+(end-begin)*t
             Object.assign(car,yard.terminalPoint(Number(ref)+Math.cos(bearing)*d,Number(arm)+Math.sin(bearing)*d))
             car.yaw+=bearing
@@ -257,7 +264,13 @@ try{
           chassis.position.set(car.x,at.y,car.z)
           city.lighting.aim(chassis)
           camera.position.set(car.x,at.y+(inspect?2.1:1.52),car.z)
-          if(yard){
+          if(inside){
+            const angle=bearing+(Number(look)||0)*Math.PI/180
+            if(skyline&&begin===-10){
+              camera.position.y=74
+              camera.lookAt(site.x+.02,0,site.z-1)
+            }else camera.lookAt(car.x+Math.cos(angle)*24,inspect?3.3:2.6,car.z-Math.sin(angle)*24)
+          }else if(yard){
             const angle=car.yaw+(Number(look)||0)*Math.PI/180
             if(skyline&&begin===-10)camera.position.y=44
             camera.lookAt(car.x-Math.sin(angle)*34,inspect?5.4:3.7,car.z-Math.cos(angle)*34)

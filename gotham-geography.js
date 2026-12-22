@@ -204,6 +204,11 @@ export function pavedCourt(x,z){
   return false
 }
 
+const emptyBlock=[]
+export function reservationsAt(x,z){
+  return reservations.get(block(x,z))??emptyBlock
+}
+
 export function reserved(x,z,r){
   if(terminalAt(x,z,r))return true
   const sites=reservations.get(block(x,z))

@@ -1,89 +1,218 @@
 import {terminalAt} from './gotham-terminal.js'
-import {landAt,parkAt,beachAt,reserved} from './gotham-geography.js'
+import {landAt,parkAt,beachAt,reservationsAt} from './gotham-geography.js'
 import {project} from './gotham-network.js'
 import {hash,neighborhood} from './gotham-design.js'
-import {overlaps} from './gotham-lots.js'
 
-// Keep each rotated footprint inside its own survey cell. A tile only
-// needs the adjacent buildings, never the other tile's rendering state.
-const pitch=32
-// Only visible instances need buffer rows. Allow one tree and two
-// shrub beds per plot, including the outermost partial row of plots.
-export const plantingCapacity=(range,shrubs)=>(Math.ceil(2*range/pitch)+2)**2*(shrubs?2:1)
-const plots=[[24.6,17.8],[19.6,13.7],[14.1,11.6],[9.2,7.4]]
+// Each cell owns the ground up to the lot line. Clipping the edge plots
+// lets a grove or parking aisle run across several streamed tiles without
+// having to generate a neighbour first. Coordinates in the outline are
+// local to the centre of the cell until the final survey.
+const pitch=32,edge=pitch/2
 const cell=(i,j)=>i+65536*j
+const square=[[-edge,-edge],[edge,-edge],[edge,edge],[-edge,edge]]
 const dry=(x,z)=>landAt(x,z)&&!parkAt(x,z)&&!beachAt(x,z)
+const plots=[[29.2,23.4],[26,18.3],[22,16],[18,13.5],[14.1,11.6],[11.2,9.5],[9.2,7.4],[7.2,6.3]]
+// Crown rows are per species. Each garden has at most three of any
+// tree species and eight shrubs, including the two partial edge cells.
+export const plantingCapacity=(range,shrubs)=>(Math.ceil(2*range/pitch)+2)**2*(shrubs?8:3)
 
-function fits(lot,edges,lots){
-  const {x,z,rx,rz,width:w,depth:d}=lot
-  const radius=Math.hypot(w,d)*.5
-  // Distance to the supporting line of the footprint in the direction
-  // of the closest point on this road. Protect bridge piers separately.
-  for(const {dx,dz,len,pad} of edges){
-    if(len>radius+pad)continue
-    if(len<=pad||2*(len-pad)*len<w*Math.abs(dx*rx+dz*rz)+d*Math.abs(dx*rz-dz*rx))return false
+function trim(points,nx,nz,limit){
+  const reach=edge*(Math.abs(nx)+Math.abs(nz))
+  if(limit>=reach)return points
+  if(limit<=-reach||points.length<3)return []
+  const out=[]
+  let a=points.at(-1),u=a[0]*nx+a[1]*nz-limit
+  for(const b of points){
+    const v=b[0]*nx+b[1]*nz-limit
+    if(u*v<0){
+      const t=u/(u-v)
+      out.push([a[0]+t*(b[0]-a[0]),a[1]+t*(b[1]-a[1])])
+    }
+    if(v<=0)out.push(b)
+    a=b;u=v
   }
-  // Reject a road or another building before checking all four corners.
-  if(lots.some(other=>overlaps(lot,other)))return false
-  if(reserved(x,z,radius+3))return false
-  for(const side of [-.5,.5])for(const end of [-.5,.5]){
-    if(!dry(x+rx*side*w+rz*end*d,z+rz*side*w-rx*end*d))return false
+  return out
+}
+
+// Leave a service joint round adjacent walls. Only clip against walls
+// that can reach this square, so the result is independent of tile size.
+function wall(points,lot,x,z,joint=.45){
+  const dx=lot.x-x,dz=lot.z-z
+  if(Math.abs(dx)+Math.abs(dz)>lot.width+lot.depth+2*joint+34)return points
+  const {rx,rz,width,depth}=lot
+  const u=dx*rx+dz*rz,v=dx*rz-dz*rx
+  const a=Math.abs(u)-width/2-joint,b=Math.abs(v)-depth/2-joint
+  const reach=edge*(Math.abs(rx)+Math.abs(rz))
+  if(a>=reach||b>=reach)return points
+  const s=u<0?-1:1,t=v<0?-1:1
+  if(a>0&&b>0){
+    const d=Math.hypot(a,b)
+    return trim(points,(s*rx*a+t*rz*b)/d,(s*rz*a-t*rx*b)/d,d)
   }
-  return true
+  return a>b?trim(points,s*rx,s*rz,a):trim(points,t*rz,-t*rx,b)
+}
+
+function survey(points,X,Z,rx,rz){
+  if(points===square)return {x:X,z:Z,rx:1,rz:0,width:pitch,depth:pitch,block:true,area:pitch*pitch}
+  let area=0,cx=0,cz=0,a=points.at(-1)
+  for(const b of points){
+    const weight=a[0]*b[1]-a[1]*b[0]
+    area+=weight;cx+=weight*(a[0]+b[0]);cz+=weight*(a[1]+b[1])
+    a=b
+  }
+  if(area<154)return
+  cx/=3*area;cz/=3*area
+  // The central furnishing rectangle can follow the frontage, the
+  // street grid or a perpendicular bay on a long, narrow piece of land.
+  const faces=[]
+  for(const b of points){
+    const x=b[1]-a[1],z=a[0]-b[0]
+    faces.push([x,z,2*((a[0]-cx)*x+(a[1]-cz)*z)])
+    a=b
+  }
+  for(const [w,d] of plots){
+    for(const [r,s] of [[rx,rz],[1,0],[rz,-rx],[0,-1]]){
+      if(faces.some(([x,z,h])=>Math.abs(x*r+z*s)*w+Math.abs(x*s-z*r)*d>h+.00001))continue
+      return {x:X+cx,z:Z+cz,rx:r,rz:s,width:w,depth:d,area:area/2,
+        outline:points.map(([x,z])=>[x-cx,z-cz])}
+    }
+  }
+}
+
+// A radius test at the centre of a clipped lawn left up to 30 m of
+// unused paving beside large public buildings. Use their surveyed
+// walls and hold a separate corridor for the entrance and landing.
+const aprons=new WeakMap()
+function publicSpace(points,site,x,z){
+  points=wall(points,site,x,z,4.16)
+  if(!site.approach||points.length<3)return points
+  let entry=aprons.get(site)
+  if(!entry){
+    const {rx,rz}=site,depth=Math.max(site.landing,site.approach+1.5)
+    const d=(site.depth+depth)*.5
+    entry={rx,rz,x:site.x-rz*d,z:site.z+rx*d,width:site.width+4.92,depth}
+    aprons.set(site,entry)
+  }
+  return wall(points,entry,x,z,.16)
+}
+
+function allowed(lot){
+  const {x,z}=lot
+  if(!dry(x,z))return false
+  let r=0
+  for(const [u,v] of lot.outline??square){
+    if(!dry(x+u,z+v)||!dry(x+u*.5,z+v*.5))return false
+    r=Math.max(r,u*u+v*v)
+  }
+  return !terminalAt(x,z,Math.sqrt(r)+1)
 }
 
 export function courts(network,x,z,size,lots){
   const result=[],left=x-size/2,top=z-size/2
-  const nearby=network.segments.around(x,z,size/2+98)
+  const nearby=network.segments.around(x,z,size/2+146)
   if(!nearby.size)return result
-  // Each column shares a single shortlist in the original road order.
   const column=[]
   for(let i=Math.ceil(left/pitch);i*pitch<left+size;i++){
     const X=i*pitch
     column.length=0
-    for(const side of nearby)if(Math.abs(X-side.mid.x)<=96+side.ds/2)column.push(side)
+    for(const side of nearby)if(Math.abs(X-side.mid.x)<=142+side.ds/2)column.push(side)
     if(!column.length)continue
     for(let j=Math.ceil(top/pitch);j*pitch<top+size;j++){
       const Z=j*pitch
-      if(!dry(X,Z))continue
-      let nearest=Infinity,rx,rz,street,deck=false,blocked=false
-      const edges=[]
-      for(const {a,b,dx,dz,ds,road,mid} of column){
-        if(Math.abs(Z-mid.z)>96+ds/2)continue
+      if(!dry(X,Z)||terminalAt(X,Z))continue
+      let nearest=Infinity,rx,rz,street,deck=false,outline=square
+      for(const {a,b,dx,dz,ds,road,mid,span} of column){
+        if(Math.abs(Z-mid.z)>142+ds/2)continue
         const t=project(a,b,X,Z),u=X-a.x-t*dx,v=Z-a.z-t*dz,len=Math.sqrt(u*u+v*v)
         const high=road.level&&Math.min(a.y,b.y)>8
-        const pad=high?4.4:road.width+(road.service?1.6:4.42)
-        if(len<pad+3.6){blocked=true;break}
-        if(len<pad+16)edges.push({dx:u,dz:v,len,pad})
-        if(high&&len<road.width+14)deck=true
+        const pad=high?4.4:(span??road.width)+(road.service?1.85:4.42)
+        if(len<.001||len<pad-10){outline=[];break}
+        if(len<pad+23){
+          outline=trim(outline,-u/len,-v/len,len-pad)
+          if(outline.length<3)break
+        }
+        if(high&&len<road.width+19)deck=true
         if(!road.level&&len<nearest){
           nearest=len;street=road.name
           const sign=u*dz-v*dx>0?1:-1
           rx=sign*dx/ds;rz=sign*dz/ds
         }
       }
-      if(blocked||nearest>89)continue
-      const seed=hash(i-264,j+703)
+      if(outline.length<3||nearest>136)continue
+      for(const other of lots){
+        outline=wall(outline,other,X,Z)
+        if(outline.length<3)break
+      }
+      if(outline.length<3)continue
+      for(const site of reservationsAt(X,Z)){
+        outline=publicSpace(outline,site,X,Z)
+        if(outline.length<3)break
+      }
+      if(outline.length<3)continue
+      const lot=survey(outline,X,Z,rx,rz)
+      if(!lot||!allowed(lot))continue
       const district=neighborhood(X,Z,street)
       const wild=district==='estate'||district==='suburb'
-      if(wild&&(nearest>52||seed%3))continue
-      const service=deck||district==='industrial'||district==='harbor'
-      for(const [width,depth] of plots){
-        const lot={x:X,z:Z,rx,rz,width,depth,seed,id:cell(i,j)}
-        if(!fits(lot,edges,lots))continue
-        // A fenced yard belongs at a loading bay. Pocket gardens suit
-        // residential gaps. Only use a parking layout with a turning aisle.
-        lot.use=service&&seed%4!==1?'yard':wild||width<14||seed%5<2?'garden':'parking'
-        result.push(lot)
-        break
-      }
+      const service=district==='industrial'||district==='harbor'
+      // A single use serves several adjacent frontages. An expressway
+      // provides shelter for a motor court. Small verges stay planted.
+      const zone=hash(Math.floor(i/5),Math.floor(j/5))
+      const green=wild||district==='garden'||district==='coast'||nearest>93
+      const yard=service&&zone%6!==1&&lot.width>=9
+      const parking=lot.width>=14&&lot.depth>=11&&(deck||(!wild&&zone%10>=(green?8:5)))
+      lot.use=yard?'yard':parking?'parking':'garden'
+      lot.deck=deck
+      lot.zone=zone
+      lot.seed=hash(i-264,j+703)
+      lot.id=cell(i,j)
+      if(lot.use==='garden')lot.walks=walkways(lot,X,Z,i,j)
+      result.push(lot)
     }
   }
   return result
 }
 
-// Tyre lookups only need the one cell under the wheel. Registration is
-// paired with tile unload, including an immediate restart in another area.
+function contains(points,x,z,pad=0){
+  let a=points.at(-1)
+  for(const b of points){
+    const dx=b[0]-a[0],dz=b[1]-a[1],side=dx*(z-a[1])-dz*(x-a[0])
+    if(side<-.00001&&(!pad||side*side>pad*pad*(dx*dx+dz*dz)))return false
+    a=b
+  }
+  return true
+}
+
+export const insideCourt=(lot,x,z)=>contains(lot.outline??square,x,z)
+export const onWalk=(lot,x,z,pad=0)=>lot.walks?.some(p=>contains(p,x,z,pad))
+
+// Survey paths in county coordinates, then cut the pavement to the
+// exact lawn edge. This keeps entrances and tyre grip continuous even
+// when the neighbouring gardens face streets with different bearings.
+function walkways(lot,X,Z,i,j){
+  const u=lot.x-X,v=lot.z-Z
+  const turf=lot.outline?lot.outline.map(([x,z])=>[u+x,v+z]):square
+  const result=[]
+  function run(cross){
+    const point=x=>cross?1.84*Math.sin((Z+x)*.073+X*.13):
+      1.48*Math.sin((X+x)*.081+Z*.047)+.93*Math.cos((X+x)*.033-Z*.031)
+    const cut=(outline,x,z,d)=>cross?trim(outline,z,x,d):trim(outline,x,z,d)
+    for(let x=-16;x<16;x+=4){
+      const a=point(x),b=point(x+4),m=(b-a)/4,k=a-x*m
+      let p=cut(turf,-1,0,-x)
+      p=cut(p,1,0,x+4)
+      p=cut(p,-m,1,k+1.165)
+      p=cut(p,m,-1,1.165-k)
+      if(p.length<3)continue
+      const path=p.map(([x,z])=>[x-u,z-v])
+      path.cross=cross
+      result.push(path)
+    }
+  }
+  if(j%3!==1&&j%3!==-2)run(false)
+  if(i%2===0)run(true)
+  return result
+}
+
 export function courtSurfaces(){
   const current=new Map()
   return {
@@ -98,14 +227,13 @@ export function courtSurfaces(){
       }
       const lot=current.get(cell(Math.round(x/pitch),Math.round(z/pitch)))
       if(!lot||ground.water||ground.shallow)return ground
-      const {rx,rz,width,depth,use}=lot,dx=x-lot.x,dz=z-lot.z
-      const u=Math.abs(dx*rx+dz*rz),v=Math.abs(dx*rz-dz*rx)
-      if(u>=width/2||v>=depth/2)return ground
+      const {use}=lot,dx=x-lot.x,dz=z-lot.z
+      if(!insideCourt(lot,dx,dz))return ground
       if(use==='parking'){
         ground.surface='asphalt';ground.grip=1
       }else if(use==='yard'){
         ground.surface='gravel';ground.grip=.72
-      }else if(u>1.12&&v>1.02){
+      }else if(!onWalk(lot,dx,dz)){
         ground.surface='grass';ground.grip=.62
       }
       return ground

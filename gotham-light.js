@@ -203,6 +203,7 @@ export function illumination(meshes,map,scans,ultra=false){
   }
   const surfaces=['road','paint','walk','props','city','relief','metal','lawn','hardware']
   // Only County streams loose street furniture as a separate batch.
+  if(meshes.coachwork)surfaces.push('coachwork')
   if(meshes.cargo)surfaces.push('cargo')
   if(meshes.loose)surfaces.push('loose')
   if(meshes.sand)surfaces.push('sand')
@@ -211,6 +212,7 @@ export function illumination(meshes,map,scans,ultra=false){
     const mat=meshes[key].material,base=mat.onBeforeCompile
     const county=!!(map.userData.lightArea&&scans?.stucco)
     const stone=county&&['props','relief','metal','hardware','loose','ashlar'].includes(key)
+    const car=key==='coachwork'
     const floor=['road','paint','walk','lawn','sand'].includes(key)
     const elevated=map.userData.elevated&&['road','paint','metal','hardware'].includes(key)
     mat.userData.nightEmission='outgoingLight=daylightColor;'
@@ -220,12 +222,16 @@ export function illumination(meshes,map,scans,ultra=false){
       Object.assign(shader.uniforms,detail)
       shader.uniforms.lightPlan={value:map}
       shader.uniforms.lightArea={value:area(map)}
+      // Use the glass probe already updated by the driver's paint.
+      // These small parked cars never draw into that same cube.
+      if(car)shader.uniforms.parkReflections=meshes.panes.material.userData.streetGlass
       if(elevated)shader.uniforms.elevatedPlan={value:map.userData.elevated}
       shader.vertexShader=pos+shader.vertexShader.replace('#include <begin_vertex>',
         '#include <begin_vertex>\nstreet=position;localSurface=cameraPosition-position;')
       const fault=floor&&map.userData.fault
       shader.fragmentShader=pos+lampShader(shader,fault)+`
         uniform sampler2D lightPlan;
+        ${car?'uniform samplerCube parkReflections;':''}
         ${elevated?'uniform sampler2D elevatedPlan;':''}
         uniform vec4 lightArea;
         uniform sampler2D asphaltMap,aggregateMap,concreteMap,stuccoMap;
@@ -282,7 +288,18 @@ export function illumination(meshes,map,scans,ultra=false){
             outgoingLight*=mix(vec3(.34,.39,.49),vec3(.62,.53,.43)*(.76+.38*stripe+.7*lamp),enclosed);
             outgoingLight+=enclosed*vec3(.038,.022,.012)*stripe*lamp;
           `:''}
-          ${key==='cargo'?`
+          ${car?`
+            vec3 normal=normalize(cross(dFdx(localSurface),dFdy(localSurface)));
+            vec3 V=normalize(localSurface);
+            vec3 ray=reflect(-V,normal);
+            float shine=pow(1.-abs(dot(V,normal)),3.);
+            float ao=.28+.72*smoothstep(.05,.86,street.y);
+            float up=normal.y*.5+.5;
+            vec3 gloss=textureLod(parkReflections,ray,1.75).rgb;
+            vec3 keyLight=vec3(.17,.23,.32)*(.67+.74*up)+lit*(.31+.82*up);
+            vec3 coat=(gloss*1.9+vec3(.03,.052,.1)*up)*(.094+.48*shine);
+            outgoingLight=ao*(outgoingLight*keyLight+coat);
+          `:key==='cargo'?`
             vec3 normal=normalize(cross(dFdx(localSurface),dFdy(localSurface)));
             vec3 V=normalize(localSurface);
             float side=.5+.5*dot(normal,vec3(.57,.75,.33));

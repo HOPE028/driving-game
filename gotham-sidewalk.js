@@ -125,7 +125,7 @@ export function dressStreet(b,tile,network,sites){
       place(key,lot,u,v,'crate',.02)
       place(key+'/2',lot,u-1.11,v,lot.seed%2?'crate':'pylon',.02)
       if(lot.width>13)place(key+'/3',lot,-u,v,'hurdle',.02)
-    }else if(lot.seed%3===1)place(key,lot,-u,v,'bin',.02)
+    }else if(lot.seed%3===1)place(key,lot,-u,lot.block?v+5.98:v,'bin',.02)
   }
   for(const lot of tile.lots){
     if(lot.inner)continue

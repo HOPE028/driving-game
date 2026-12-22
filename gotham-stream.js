@@ -15,7 +15,9 @@ import {doorstep} from './gotham-fronts.js'
 import {terminal} from './gotham-terminal.js'
 import {terminalArt} from './gotham-terminal-art.js'
 import {courts} from './gotham-courts.js'
-import {courtyard} from './gotham-courtyard-art.js'
+import {courtyard,parkedRow} from './gotham-courtyard-art.js'
+import {shadeEdge} from './gotham-finish.js'
+import {gardenTrees} from './gotham-greens.js'
 import {parcels} from './gotham-lots.js'
 import {skyline,frontage,silhouette} from './gotham-skyline.js'
 import {paving,furnishings,distantDeck,vacant} from './gotham-pavement.js'
@@ -70,7 +72,7 @@ function contactGround(tiles){
 
 // Street furniture and the moving wheel can leave their original bounds.
 // Split only the fixed streetscape, never loose objects or animated meshes.
-const fixed=new Set(['relief','metal','props','hardware','city','lights','cargo','exterior'])
+const fixed=new Set(['relief','metal','props','hardware','coachwork','city','lights','cargo','exterior'])
 // Bound each batch once as it arrives. Test a whole group before
 // touching individual materials and keep transparent halo margins.
 function submit(list,mesh,key){
@@ -101,6 +103,7 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
   const ranges=buildingRanges(max),radius=ranges.shell,detail=max?257:172
   const additions=[],finishes=buildingFinishes()
   const fineBatches=b.ultra?{...b,relief:trimBatch(b.relief,true)}:b
+  const cars=b.coachwork?{...b,props:trimBatch(b.coachwork,true)}:b
   for(const node of nodes)for(const a of node.approaches??[]){
     if(a.lead&&!a.yield)continue
     const k=owner(a.point)
@@ -151,18 +154,30 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
     const {x,z,rx,rz,width:w,depth:d,seed}=site
     function plant(u,v,y,h,k,ratio,id){
       const X=x+rx*u+rz*v,Z=z+rz*u-rx*v
+      if(k===4&&!b.liveShrubs)return
       if(k!==4){
         if(!vacant(layout.network,X,Z,1.82,0,h+2))return
         tile.boxes.push(treeTrunk(b.solids,X,Z,h))
+        if(b.contact){
+          const f=b.frame(X,Z,1,0)
+          for(const s of [-1,1]){
+            shadeEdge(b,f,0,0,h*.85,s*h*.44,.078,.34)
+            shadeEdge(b,f,0,0,h*.19,s*h*.12,.08,.76)
+          }
+        }
       }
       const remove=b.courtPlant(X,y,Z,h,k,ratio,id)
       if(remove)tile.crowns.push(remove)
     }
-    if(b.liveShrubs)for(const s of [-1,1]){
-      plant(s*w*.29,s*d*.31,.33,1.06,4,1.21,seed+s)
+    if(site.use==='garden')gardenTrees(site,plant)
+    else if(site.use==='parking'&&site.width>=17&&!site.deck){
+      for(const side of [-1,1]){
+        const u=-w/2+1.46,v=side*(d/2-2.69)
+        if(side<0&&!site.block)continue
+        plant(u,v,.176,5.46+(seed>>>10)%24*.1,1+(seed>>>7)%3,.33,seed+side)
+        if(b.liveShrubs)plant(u,v+.94,.175,1.2,4,.89,seed+70+side)
+      }
     }
-    const sign=seed%2?1:-1,h=w<12?4.9:6.24+(seed>>>7)%31*.1
-    plant(sign*w*.235,-sign*d*.32,0,h,1+(seed>>>14)%3,.35,seed)
   }
   function build(entry){
     const {x,z,id,distance}=entry
@@ -185,7 +200,7 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
     layout.pavement.courtyards.load(tile.courts)
     for(const site of tile.courts){
       courtyard(b,site,false)
-      if(site.use==='garden')plantCourt(tile,site)
+      if(site.use!=='yard')plantCourt(tile,site)
     }
     for(const lot of tile.lots)skyline(b,lot)
     for(const seg of tile.roads)paving(b,layout,seg,false)
@@ -244,23 +259,26 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
   }
   // Keep road collisions and loose objects on their original schedule.
   // Building geometry is independent of the 240 m pavement tiles.
+  function finishTrim(row,batch,key){
+    const mesh=batch.finish(root)
+    if(mesh){
+      finishes.apply(mesh,row.layer)
+      submit(row.meshes,mesh,key)
+    }
+  }
   function finishRow(row){
     const {layer}=row
     if(layer===ranges.form){
       for(const lot of row.lots)frontage(b,lot,max)
       for(const site of row.sites)entrance(b,site,max)
+      for(const site of row.courts)parkedRow(cars,site)
+      if(b.coachwork)finishTrim(row,cars.props,'coachwork')
     }else{
       const fine=layer===ranges.fine
       for(const lot of row.lots)doorstep(fine?fineBatches:b,lot,fine?'fine':'street')
-      if(fine&&b.ultra){
-        const mesh=fineBatches.relief.finish(root)
-        if(mesh){
-          finishes.apply(mesh,layer)
-          submit(row.meshes,mesh,'relief')
-        }
-      }
+      if(max)for(const site of row.courts)courtyard(fineBatches,site,true)
+      if(fine&&b.ultra)finishTrim(row,fineBatches.relief,'relief')
       if(row.terminal)for(const site of row.terminal)terminalArt(b,site,true)
-      if(max)for(const site of row.courts)courtyard(b,site,true)
     }
     pack(null,true,row.meshes,layer)
     row.ready=true
