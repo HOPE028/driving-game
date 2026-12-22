@@ -67,7 +67,7 @@ test('bending avenues and diagonal junctions stop every approach on the correct 
     ['Garden Avenue','Bristol 2 St',6,3],['Garden Avenue','Bristol 6 St',6,3],
     ['Garden Avenue','Bristol 12 St',6,3],['Garden Avenue','Bristol 14 St',5,3],
     ['Gotham Heights','Bristol 10 St',6,3],['Gotham Heights','Bristol 5 Ave',4,2],
-    ['Gotham Heights','Bristol 11 St',5,3]
+    ['Gotham Heights','Bristol 11 St',5,3],['Gotham Heights','Cathedral Way',4,2]
   ]){
     const matches=nodes.filter(n=>[street,cross].every(name=>n.arms.some(r=>r.road.name===name)))
     assert.equal(matches.length,1,street)
@@ -122,6 +122,24 @@ test('Aparo and Bristol keep distinct frontage and connect both directions acros
       assert.ok(a&&b&&b.s-a.s>55&&b.s-a.s<110,link.name)
       if(i===6)assert.ok(a.node.signalised&&b.node.signalised)
     }
+  }
+})
+
+test('northern avenues meet Amusement Mile separately from inland signals and beach access remains open',()=>{
+  const meet=(a,b)=>nodes.filter(n=>[a,b].every(k=>n.arms.some(t=>t.road.name===k)))
+  const mile='Amusement Mile'
+  for(const [ave,slip] of [['Aparo 1 Ave','Beach Hill'],['Aparo 6 Ave','Ocean Slip'],['Cathedral Way','Cliff Road']]){
+    const hits=meet(ave,mile)
+    assert.equal(hits.length,1,ave)
+    const [n]=hits
+    assert.ok(n.signalised&&n.heads.length===4&&n.heads.every(a=>a.zebra))
+    assert.ok(n.arms.some(a=>a.road.name===slip))
+  }
+  assert.equal(meet('Bristol 1 St',mile).length,0)
+  for(const [spine,st] of [['Garden Avenue','Bristol 1 St'],['Gotham Heights','Bristol 6 Ave']]){
+    const [n]=meet(spine,st)
+    assert.ok(n.signalised&&n.heads.length===4&&n.heads.every(a=>a.zebra))
+    assert.ok(meet(spine,mile).every(m=>Math.hypot(m.x-n.x,m.z-n.z)>60))
   }
 })
 

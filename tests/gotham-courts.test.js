@@ -1,3 +1,4 @@
+import {courtSites} from './gotham-nodes.js'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {registerHooks} from 'node:module'
@@ -148,8 +149,8 @@ test('walks, seats and tree trunks stay separate within the streamed planting bu
 
 test('clipped parking keeps whole stalls, planted medians and space to reverse',()=>{
   let lots=0,broad=0,paired=0,machines=0,access=0
-  const {starts,junctions}=county
-  for(const pt of [junctions.nodes[740],junctions.nodes[305],...starts.map(s=>s.spawn)]){
+  const {starts}=county
+  for(const pt of [...courtSites,...starts.map(s=>s.spawn)]){
     for(const site of sites(Math.round(pt.x/240)*240,Math.round(pt.z/240)*240,480)){
       if(site.use!=='parking')continue
       const plan=site.parking=parkingPlan(site)

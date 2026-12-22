@@ -1,3 +1,4 @@
+import {museum} from './gotham-nodes.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {registerHooks} from 'node:module'
@@ -733,7 +734,7 @@ test('Museum Row plates face both approaches and the lenses share their own viso
     assert.ok(Math.abs(along(i)+along(j))<1e-6)
   }
 
-  const node=county.junctions.nodes.find(n=>n.id===144)
+  const node=museum
   const nodes=county.junctions.nodes.filter(n=>n.signalised)
   const change=signals(b,{nodes}),id=node.firstRow
   assert.equal(b.signals.mat.defines.COUNTY_SIGNAL,1)

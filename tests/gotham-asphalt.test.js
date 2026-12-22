@@ -1,3 +1,4 @@
+import {museum,adamsFork} from './gotham-nodes.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Batch} from '../scenery.js'
@@ -71,7 +72,7 @@ test('a crossover fades the wheel paths on either side of the tile boundary with
 
 test('skewed city crossings share edge corners and preserve the centreline and street width',()=>{
   const sample=new Set()
-  for(const id of [144,607])for(const a of county.junctions.nodes[id].approaches){
+  for(const node of [museum,adamsFork])for(const a of node.approaches){
     for(const s of network.segments.around(a.point.x,a.point.z,88))if(!s.road.level)sample.add(s)
   }
   let joints=0

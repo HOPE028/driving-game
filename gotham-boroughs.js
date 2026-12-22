@@ -42,19 +42,16 @@ function stopTangents(line,centre){
   return result
 }
 
-// Ease the final block into a crossing. The middle 90 m are straight
-// on both sides of the lights, wide enough to fit the zebras between
-// the two streams. Rejoin the grid with zero lateral velocity.
-function openCorner(line,crossing,from,to,angle){
+// Leave a straight stretch through the lights long enough for both
+// zebra crossings. Rejoin the grid with zero lateral velocity.
+function easeThrough(line,crossing,heading,straight){
   const i=line.indexOf(crossing)
-  const x=to.x-from.x,z=to.z-from.z
-  const c=Math.cos(angle)/Math.hypot(x,z),s=Math.sin(angle)/Math.hypot(x,z)
-  const ux=c*x-s*z,uz=s*x+c*z
+  const ux=Math.cos(heading),uz=Math.sin(heading)
   function arm(q,sign){
     const dx=q.x-crossing.x,dz=q.z-crossing.z
     const length=Math.hypot(dx,dz),curve=[]
-    for(let d=45;d<length-6;d+=12){
-      const t=(d-45)/(length-45)
+    for(let d=straight;d<length-6;d+=12){
+      const t=(d-straight)/(length-straight)
       const k=(1-t)*(1-t)*(1+2*t)
       curve.push({x:crossing.x+d*(k*sign*ux+(1-k)*dx/length),
         z:crossing.z+d*(k*sign*uz+(1-k)*dz/length)})
@@ -62,6 +59,10 @@ function openCorner(line,crossing,from,to,angle){
     return curve
   }
   line.splice(i,1,...arm(line[i-1],-1).reverse(),crossing,...arm(line[i+1],1))
+}
+
+function openCorner(line,crossing,from,to,angle){
+  easeThrough(line,crossing,Math.atan2(to.z-from.z,to.x-from.x)+angle,45)
 }
 
 function crossingPoint(p,q,a,b){
@@ -97,6 +98,13 @@ function bristolStreets(across,avenues){
   const junction=meet(6,null,gate,turn)
   const heights=[at(10,1),at(9,1.64),at(8,2.29),at(7,2.39),junction,at(5,3.19),at(4,3.18)]
   openCorner(heights,junction,turn,gate,.49)
+  // First Street runs one short block south of Amusement Mile, then
+  // meets the diagonal before the Cathedral Way interchange.
+  const top=across[0],east=position(350.9,201+4.1*18/21)
+  for(const [j,t] of [0,.18,.506,.682,.857,1].entries()){
+    top[j].x=top[0].x+t*(east.x-top[0].x)
+    top[j].z=top[0].z+t*(east.z-top[0].z)
+  }
   const third=avenues[2]
   openCorner(third,across[1][2],north,gate,.46)
   openCorner(third,across[11][2],turn,quay,-.46)
@@ -118,6 +126,26 @@ function insetBoundary(across,column,steps){
     const p=across[i].at(column),q=across[i].at(column===0?1:-2)
     p.x+=t*(q.x-p.x)
     p.z+=t*(q.z-p.z)
+  }
+}
+
+// Keep the waterfront boulevard outside the Aparo grid. The short
+// northern blocks widen back to their normal pitch by Ninth Street.
+function aparoStreets(across){
+  insetBoundary(across,-1,[0,.08,.23,.39,.55,.59,.57,.53,.45,.39,.3,.18,0])
+  const north=across[0]
+  Object.assign(north[0],position(312.4,184.5))
+  Object.assign(north[5],position(326.8,191.7))
+  const offsets=[0,.31,.27,.21,.14,.08,.05,.02,0,.02,0]
+  for(const [i,t] of offsets.entries()){
+    const row=across[i],a=row[0],b=row.at(-1)
+    const x=b.x-a.x,z=b.z-a.z
+    a.x+=t*x
+    a.z+=t*z
+    for(let j=1;j<5;j++){
+      row[j].x=a.x+x*(1-t)*j/5
+      row[j].z=a.z+z*(1-t)*j/5
+    }
   }
 }
 
@@ -143,6 +171,31 @@ function joinBoroughs(plans){
   }
   extend('Aparo',[2,3,5,6,9],'Bristol 1 Ave',true)
   extend('Bristol',[3,4,6,7,8,10],'Aparo 6 Ave',false)
+  extend('Aparo',[2,3,4,5,6],'Amusement Mile',false)
+  extend('Aparo',[7,9,11,12],'Aparo Quay',false)
+  const shore=road('Amusement Mile')
+  road('Aparo 1 Ave').unshift(shore[2])
+  road('Aparo 4 Ave').unshift(crossingPoint(...road('Aparo 4 Ave').slice(0,2),shore[2],shore[3]))
+  road('Aparo 6 Ave').unshift(shore[3])
+  function shape(name,...indices){
+    const street=plans.find(p=>p.name===name)
+    const corners=indices.map(i=>street.line[i])
+    for(const centre of corners)street.line=stopTangents(street.line,centre)
+  }
+  shape('Amusement Mile',2,3,4,5)
+  shape('Aparo 1 Ave',1)
+  // Turn the two diagonals into a two-phase crossing, with the same
+  // junction at the centre and every neighbouring side street pinned.
+  const corner=position(355,201)
+  function bend(name,prev,next,heading){
+    const line=road(name)
+    const i=line.findIndex(p=>p.x===corner.x&&p.z===corner.z)
+    const centre=line[i]
+    line.splice(i,1,prev,centre,...(next?[next]:[]))
+    easeThrough(line,centre,heading*Math.PI/180,28)
+  }
+  bend('Gotham Heights',road('Bristol 1 St').at(-1),road('Gardens West 2 Ave')[0],-22)
+  bend('Cathedral Way',road('Gardens West 2 St')[0],null,-97)
 }
 
 // Each survey row records the two kerb lines and how many cross streets
@@ -180,7 +233,7 @@ export function streetPlans(blocks=[]){
       }
     }
     row(...rows.at(-1))
-    if(name==='Aparo')insetBoundary(across,-1,[0,.08,.23,.39,.55,.59,.57,.53,.45,.39,.3,.18,0])
+    if(name==='Aparo')aparoStreets(across)
     if(name==='Bristol'){
       heights=bristolStreets(across,along)
       insetBoundary(across,0,[0,.1,.31,.46,.55,.59,.58,.52,.45,.36,.23,.09,0,0])
@@ -217,7 +270,6 @@ export function streetPlans(blocks=[]){
   grid('Bristol',5,[
     [329,195,355,200,4],[309,221,334,236,5],[290,253,310,267,4],[284,280.1,303,286]
   ])
-  joinBoroughs(plans)
   grid('Gardens West',4,[
     [355,201,377,196,4],[341,229,354,239,4],[325,257,345,267,4],[304,286,333,291]
   ],{Ave:[1],St:[1]})
@@ -250,13 +302,14 @@ export function streetPlans(blocks=[]){
   avenue('East Market',[499,287,513,307])
   avenue('Sheldon Lane',[508,340,497,369])
   avenue('Cape Road',[540,385,533,392])
-  avenue('Amusement Mile',[285,211,301,195,312,181,328,189,338,196,351,198,368,191,382,185,396,182,417,191,431,194,449,193,465,192,484,202,501,202,516,209,509,221,505,222])
+  avenue('Amusement Mile',[285,211,301,195,312,181,328,189,338,196,353.8,196.85,368,191,382,185,396,182,417,191,431,194,449,193,465,192,484,202,501,202,516,209,509,221,505,222])
   avenue('Aparo Quay',[285,211,270,231,263,249,257,256,260,268,277,275,286,284,289,289,303,291,330,291,354,295,380,297,420,289,475,282,477,282,500,274,517,265,534,249,538,249])
   const skyline=[position(270-7*12/23,249),bristolCorner,...heights,
     ...trace([334,219,355,201,377,196,416,194,431,194])]
   plans.push({kind:'avenue',name:'Gotham Heights',line:stopTangents(skyline,bristolCorner)})
   avenue('Garden Avenue',[338,196,328,222,301,262,286,284,298,306,325,319,350,333,359,339,392,346,455,371])
-  avenue('Cathedral Way',[303,286,304,286,325,257,341,229,355,201,351,198])
+  avenue('Cathedral Way',[303,286,304,286,325,257,341,229,355,201,353.8,196.85])
+  joinBoroughs(plans)
   avenue('Museum Row',[330,291,342,273,355,244,354,239,392,251])
   avenue('Botanical Drive',[354,295,377,294])
   avenue('Hill Street',[416,194,410,211])
@@ -463,7 +516,7 @@ export function streetPlans(blocks=[]){
   promenade(plans,'Ocean Avenue','Uptown',[510,226],[306,171],[
     ['Breakwater Lane',505,222],['East Beach Road',516,209],['North Pier',484,202],
     ['Pavilion Street',465,192],['Wheel Street',431,194],['Arcade Slip',417,191],
-    ['Beach Walk',382,185],['Cliff Road',351,198],['Ocean Slip',328,189],['Beach Hill',312,181]
+    ['Beach Walk',382,185],['Cliff Road',353.8,196.85],['Ocean Slip',328,189],['Beach Hill',312,181]
   ])
   // The old finger piers wrap around three banks. Connect the inner
   // freight road to each bend and keep the coastal side free of lots.

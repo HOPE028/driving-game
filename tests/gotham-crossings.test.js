@@ -1,3 +1,4 @@
+import {museum,adamsFork} from './gotham-nodes.js'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {county} from '../gotham-county.js'
@@ -12,7 +13,7 @@ const {network,junctions:{nodes}}=county
 const heads=nodes.flatMap(n=>n.heads??[])
 
 test('the Port Adams fork clears both long approaches and keeps the far crossing close',()=>{
-  const n=nodes[607]
+  const n=adamsFork
   assert.equal(n.legs,3)
   assert.equal(n.heads.length,3)
   for(const a of n.heads){
@@ -33,7 +34,7 @@ test('the Port Adams fork clears both long approaches and keeps the far crossing
 })
 
 test('turn arrows follow a renamed street across Museum Row and obey outgoing one-ways',()=>{
-  const a=nodes[144].approaches.find(h=>h.road.name==='Museum Row')
+  const a=museum.approaches.find(h=>h.road.name==='Museum Row')
   assert.ok(Math.abs(a.s-a.road.length)<.01)
   assert.deepEqual(movements(a),{ahead:true,left:true,right:true})
   const head={road:{length:88},s:88,dir:1,point:{nx:0,nz:1}}

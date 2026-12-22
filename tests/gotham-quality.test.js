@@ -1,3 +1,4 @@
+import {courtSites} from './gotham-nodes.js'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {registerHooks} from 'node:module'
@@ -232,7 +233,7 @@ test('infill respects tile edges, buildings, road clearance, parks and reserved 
     return {lots,sites:courts(network,x,z,size,vicinity)}
   }
   const kinds=new Map()
-  for(const node of [county.junctions.nodes[740],county.junctions.nodes[305],...county.starts.map(s=>s.spawn)]){
+  for(const node of [...courtSites,...county.starts.map(s=>s.spawn)]){
     const x=Math.round(node.x/240)*240,z=Math.round(node.z/240)*240
     const {lots,sites}=build(x,z,480)
     const split=[]
