@@ -6,6 +6,8 @@ import {Batch} from '../scenery.js'
 import {bays,tenant,interior,fascia,signTint} from '../gotham-retail.js'
 import {shopPrint} from '../gotham-posters.js'
 import {county} from '../gotham-county.js'
+import {landmarks} from '../gotham-geography.js'
+import {screens,spillColor} from '../gotham-broadcast.js'
 import {parcels} from '../gotham-lots.js'
 import {design} from '../gotham-design.js'
 import {silhouette,skyline,frontage} from '../gotham-skyline.js'
@@ -344,4 +346,27 @@ test('per-row trim uploads reuse only the immutable triangle pattern',()=>{
     assert.equal(b.index.array.length,6*(count-1))
     assert.equal(b.index.getX(b.index.count-1),4*(count-1)-1)
   }
+})
+
+test('Times Square fits each LED cabinet at its setback and keeps the clock and theatre slots free',()=>{
+  const square=landmarks.find(s=>s.kind==='square')
+  const sites=parcels(county.network,square.x,square.z,780).filter(l=>l.billboard)
+  const seen=new Set()
+  for(const lot of sites){
+    const row=screens(lot)
+    assert.deepEqual(screens({...lot}),row)
+    assert.equal(new Set(row.map(p=>p.id)).size,row.length)
+    assert.ok(row.length)
+    for(const p of row){
+      assert.ok(Math.abs(p.u)+p.w/2<lot.width/2)
+      assert.ok(p.y-p.h/2>=5.89&&p.y+p.h/2<lot.baseHeight)
+      assert.ok(p.w/p.h<1.61&&p.w/p.h>.68)
+      assert.ok(spillColor(p.id)>0)
+      seen.add(p.id)
+    }
+  }
+  assert.equal(seen.size,12)
+  const cab=screens(sites.find(l=>l.address==='313:-1:128'))
+  assert.equal(cab.length,2)
+  assert.ok(cab.every(p=>![0,1,2,3,4,7].includes(p.id)))
 })

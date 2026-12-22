@@ -1,3 +1,4 @@
+import {cityScreens} from './gotham-broadcast.js'
 import {Batch,randomSequence,texture} from './scenery.js'
 
 // Sixteen independently repeating swatches. Integer bands select a swatch
@@ -294,7 +295,7 @@ export function nightAtlas(max){
 
 // Times Square screens. Original graphics share a single texture, including
 // the theatre bulbs, station clock, LED headlines and subway roundels.
-export function screenAtlas(max,clock){
+export function screenAtlas(max,clock,county=false){
   const {c,random,rect,gradient,disc,text,patch,batch}=atlas('Gotham · theatre district',max?2048:1536,45123)
   const posters=[
     ['VELOCITY','MIDNIGHT SERIES','#f63628','#39091e','#fff1c2'],
@@ -306,7 +307,7 @@ export function screenAtlas(max,clock){
     ['AFTER HOURS','JAZZ   •   SEVENTH AVE','#3149a2','#131934','#ffb760'],
     ['TIDAL','SOUND OF THE BAY','#02b89d','#152843','#f1ffcf']
   ]
-  posters.forEach(([brand,line,hi,lo,ink],i)=>patch(i,()=>{
+  if(!county)posters.forEach(([brand,line,hi,lo,ink],i)=>patch(i,()=>{
     gradient(0,0,512,512,hi,lo)
     if(i===0){
       for(let j=0;j<11;j++){
@@ -386,7 +387,7 @@ export function screenAtlas(max,clock){
     }
     disc(256,256,15,'#1a1924')
   })
-  patch(11,()=>{
+  if(!county)patch(11,()=>{
     rect(0,0,512,512,'#0e1623')
     for(const [row,title,crest,ink] of [
       [0,'GOTHAM CITY POLICE','GCPD','#a5deff'],
@@ -416,7 +417,7 @@ export function screenAtlas(max,clock){
       text(['GCN   /   GOTHAM CITY NEWS','EAST TUNNEL   •   OPEN','GOTHAM   •   AFTER HOURS','LIVE   /   TIMES SQUARE'][i],256,y+65,76,480,i%2?'#7ee6ff':'#fcbe66')
     }
   })
-  patch(13,()=>{
+  if(!county)patch(13,()=>{
     gradient(0,0,512,512,'#000814','#1e2631')
     for(let j=0;j<10;j++){
       const x=11+j*50
@@ -426,7 +427,7 @@ export function screenAtlas(max,clock){
     }
     for(const v of [18,159,351,491])rect(6,v,500,8,'#545760')
   })
-  patch(14,()=>{
+  if(!county)patch(14,()=>{
     rect(0,0,512,512,'#313949')
     for(let j=0;j<5;j++)disc(256,256,249-j*13,j%2?'#596173':'#202737')
     for(let j=0;j<25;j++)for(let k=0;k<25;k++){
@@ -436,7 +437,7 @@ export function screenAtlas(max,clock){
     rect(128,218,256,76,'#1e2833')
     text('G C W',256,259,58,205,'#687179')
   })
-  patch(15,()=>{
+  if(!county)patch(15,()=>{
     rect(0,0,512,512,'#172030')
     for(let j=0;j<5;j++)for(let k=0;k<5;k++){
       const x=52+102*j,y=52+102*k
@@ -444,6 +445,7 @@ export function screenAtlas(max,clock){
       disc(x,y,18,'#fff6c9')
     }
   })
+  if(county)cityScreens({c,rect,gradient,disc,text,patch,random})
   // Scroll the news strips on the simulation clock. The atlas stays on
   // the GPU and the same time drives the wet road and the rear mirrors.
   return batch(shader=>{
@@ -451,5 +453,30 @@ export function screenAtlas(max,clock){
     atlasShader(shader)
     shader.fragmentShader='uniform float broadcast;\n'+shader.fragmentShader.replace('fract(vMapUv)',
       'fract(vMapUv+vec2(cell.x==0.&&cell.y==0.?broadcast*.17:0.,0.))')
+    // One pass for all the video walls. Filter out the LED mesh as it
+    // approaches a pixel, including in oblique views and reflections.
+    if(county)shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`
+      #include <color_fragment>
+      float channel=(3.-cell.y)*4.+cell.x;
+      vec2 pitch=fwidth(vMapUv);
+      if(channel<8.||channel==11.||channel>12.){
+        vec2 p=fract(vMapUv);
+        vec2 m=abs(fract(p*vec2(18.,14.))-.5);
+        vec2 grid=(1.-smoothstep(vec2(.456),vec2(.482),m));
+        vec2 sharpness=1.-smoothstep(vec2(.0005),vec2(.0041),pitch);
+        diffuseColor.rgb*=1.-dot(1.-grid,sharpness)*.145;
+        float closeup=1.-smoothstep(.0012,.0026,pitch.y);
+        diffuseColor.rgb*=1.+closeup*.095*sin(1256.637*p.y);
+        float gleam=fract(broadcast*.124+channel*.197)*4.6-1.2;
+        float light=max(0.,1.-abs(gleam-p.x-.35*p.y)*5.);
+        if(channel==2.){
+          vec2 q=p-vec2(.4395,.67);
+          vec2 dir=vec2(sin(broadcast*1.65),cos(broadcast*1.65));
+          light=(1.-smoothstep(.005,.048,abs(dot(q,dir))))*
+            (1.-smoothstep(.11,.13,abs(length(q)-.195)));
+        }
+        diffuseColor.rgb+=light*light*.118*vec3(1.,.86,.76);
+      }
+    `)
   })
 }

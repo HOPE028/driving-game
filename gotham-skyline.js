@@ -1,6 +1,7 @@
 import {roofExtras,roofTrim,steppedRoof} from './gotham-rooftops.js'
 import {awning,fascia,signTint,recess,interior,bays,tenant,canopy} from './gotham-retail.js'
 import {addBays,wallMap,finishFor,sideBays,floorHeight,sconceAt} from './gotham-facades.js'
+import {screens,spillColor} from './gotham-broadcast.js'
 import {shopPrint} from './gotham-posters.js'
 import {panel,shop,blade} from './gotham-art.js'
 
@@ -120,7 +121,24 @@ export function skyline(b,lot){
     f.wall(b.city,0,2.38,edge,w,4.95,use==='arcade'?panel(15,Math.max(1,Math.round(w/14))):ground(w,lot.columns,seed+4),lot.tone)
     b.spill(f.at(entranceOffset(lot),2.9,edge-1),7,0xffcc89,.37)
   }
-  if(lot.billboard){
+  if(lot.billboard&&b.ultra){
+    const panels=screens(lot)
+    if(!panels.length)return
+    for(const {u,y,w:span,h,id} of panels){
+      const tint=spillColor(id)
+      f.box(u,y,edge-.32,span+.46,h+.44,.76,0x172031,b.props)
+      f.wall(b.signs,u,y,edge-.79,span,h,panel(id),0xffffff,y>28?1.19:1.39)
+      for(const side of [-1,1]){
+        f.wall(b.lights,u+side*(span/2+.142),y,edge-.792,.085,h,undefined,tint,lot.neon?1.19:.42)
+        f.wall(b.props,u,y+side*(h/2+.097),edge-.77,span,.132,undefined,0x627382)
+      }
+      if(y<25)b.spill(f.at(u,7,edge-5),Math.min(25,span+8),tint,.69)
+    }
+    if(lot.neon){
+      f.box(0,5.27,edge-.43,w*.92+.34,1.19,.92,iron,b.props)
+      f.wall(b.signs,0,5.27,edge-.98,w*.92,1.01,panel(12,w/16,.227,0,.011+.25*(seed%4)),0xffffff,1.49)
+    }
+  }else if(lot.billboard){
     const panelHeight=Math.min(22,h-7)
     if(lot.neon){
       const u=w*.35,top=5.9+panelHeight

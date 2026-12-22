@@ -20,6 +20,61 @@ function ribbon(s,u,y,v,r,h,arc,id,row=0){
 
 const seatRow=i=>-5.2-i*3.94
 
+// These details sit on the existing kiosk, stepped seating and the two
+// door banks. Never put a new solid in the sight line down Third Avenue.
+function marquee(s){
+  const {b,lit,box,wall,at,body,f}=s
+  // The curved cabinets have an actual soffit under the news ribbon.
+  for(let j=0;j<40;j++){
+    const a=(j/40-.5)*2.35,t=((j+1)/40-.5)*2.35
+    const point=(a,r,h)=>at(r*Math.sin(a),h,6-r*Math.cos(a))
+    body.quad(point(a,12.31,4.93),point(t,12.31,4.93),point(t,12.31,5.01),point(a,12.31,5.01),slate)
+    body.quad(point(a,12.31,4.93),point(a,7.31,4.93),point(t,7.31,4.93),point(t,12.31,4.93),coal)
+    for(const r of [11.68,10.38,9.1]){
+      if(r*Math.cos(a)<6.22)continue
+      const p=(x,y)=>point(.5*(a+t)+x,r+y,4.894)
+      lit.quad(p(-.009,-.09),p(.009,-.09),p(.009,.09),p(-.009,.09),0xffda97,undefined,2.12)
+    }
+  }
+  // Backlit red glass risers, joint covers and stainless steel nosings.
+  for(let i=0;i<15;i++){
+    const y=2.82-i*.18,v=-.87-i*.5
+    box(0,y+.006,v-.21,16.56,.023,.059,slate)
+    for(let j=-4;j<=4;j++){
+      wall(j*1.91,y-.111,v-.29,.023,.146,coal)
+    }
+  }
+  for(const side of both){
+    const x=20.65*side,color=side<0?pink:cyan
+    box(x,4.31,-1.82,17.8,.68,3.31,iron)
+    box(x,4.64,-1.82,17.94,.089,3.43,slate)
+    wall(x,4.54,-3.5,17.68,.102,color,lit,1.48)
+    for(let j=0;j<47;j++){
+      const u=x+(j-23)*.367
+      wall(u,4.18,-3.51,.134,.13,0xffd694,lit,2.24)
+      if(j%6===2)box(u,3.96,-2.36,.20,.065,1.68,ice,lit)
+    }
+    for(const k of [-1,1]){
+      const u=x+k*8.52
+      for(let j=0;j<5;j++){
+        const y=7.52+j*6.54
+        box(u,y,-.92,.22,6.47,.49,bronze)
+        wall(u,y,-1.19,.11,6.22,color,lit,1.67)
+      }
+    }
+    // Narrow blades in the gaps beside the ticket hall.
+    const u=side*10.08
+    box(u,2.43,-.49,3.37,4.8,.99,iron)
+    f.wall(b.signs,u,2.46,-1.07,2.96,4.29,panel(side>0?6:5),0xffffff,1.06)
+    for(let j=0;j<4;j++)for(const dir of both){
+      const u=side*(13.89+j*4.25)+1.81*dir
+      wall(u,2,-1.326,.069,3.65,color,lit,.75)
+    }
+    box(x,22.2,-1,17,.38,.34,iron)
+    wall(x,22.2,-1.23,16.86,.047,color,lit,1.37)
+  }
+}
+
 function square(s){
   const {w,d,far,near,body,lit,at,level,box,wall,ground,drum,glow,halo,f,b}=s
   if(!near){
@@ -52,12 +107,16 @@ function square(s){
         f.wall(b.signs,u,y,-.85,17.31,h,panel(id),0xffffff,1.34)
       }
       const sign=b.frame(...sideFrame(s,side))
-      sign.wall(b.signs,0,18,-w/2-.22,36,26,panel(side>0?0:1),0xffffff,1.4)
+      sign.wall(b.signs,0,18,-w/2-.22,36,26,panel(b.ultra?(side>0?5:6):(side>0?0:1)),0xffffff,1.4)
       sign.wall(b.signs,0,3.91,-w/2-.24,37,2.02,panel(12,1.8,.235,0,.507),0xffffff,1.4)
       for(let i=-1;i<=1;i++)halo(u+i*5,4,-1.2,6,color,.41)
       glow(u,4,-7,32,color,.87)
       glow(u,8,-19,24,side>0?0xff8584:0x6cbaff,.71)
-      for(const n of [12.32,29.42])wall(side*n,20.4,-.99,.23,35,color,lit,1.6)
+      if(!b.ultra)for(const n of [12.32,29.42])wall(side*n,20.4,-.99,.23,35,color,lit,1.6)
+    }
+    if(b.ultra){
+      for(const side of both)glow(side*19,3,-4,18,0xffbc72,.69)
+      for(const x of [-4,4])glow(x,2,-8.9,13,0xff2948,.72)
     }
     glow(0,5,-13,28,0xaf74ff,.91)
     ground(0,-11,60,22,0x8a888b)
@@ -68,6 +127,7 @@ function square(s){
     box(0,y/2,v,16.56,y,.52,0x812341)
     wall(0,y-.11,v-.27,16.55,.088,0xff395c,lit,1.22)
   }
+  if(b.ultra)marquee(s)
   s.sign(0,4.02,-.42,16.31)
   for(const u of [-8.22,0,8.22]){
     s.beam([u,3.92,-.8],[u,1.22,-8.21],.096,brass)

@@ -55,7 +55,7 @@ export const allowed = new Set([
     'gotham-freeways','gotham-gantries','gotham-geography','gotham-crossings','gotham-walk','gotham-junctions','gotham-landmarks','gotham-lots',
     'gotham-network','gotham-addresses','gotham-corners','gotham-mews','gotham-state','gotham-vault','gotham-brick','gotham-pavement','gotham-viaduct','gotham-bridges','gotham-spans','gotham-trails','gotham-gardens','gotham-skyline','gotham-stream','gotham-detail','gotham-ironwork','gotham-cornice','gotham-trim',
     'gotham-surface','gotham-traffic','gotham-reflections','gotham-basin','gotham-water','gotham-water-grid','gotham-visibility','gotham-world',
-    'gotham-layout','gotham-buildings','gotham-expressway','gotham-art','gotham-scenery','gotham-streets',
+    'gotham-layout','gotham-buildings','gotham-expressway','gotham-art','gotham-broadcast','gotham-scenery','gotham-streets',
     'gotham-architecture','gotham-bay','gotham-bay-art','gotham-river','gotham-river-art','gotham-signs','gotham-chart','gotham-parks','gotham-harbor','gotham-lamplight','gotham-optics','gotham-lamps','gotham-pylons','gotham-highway','gotham-light','gotham-rail','city-deck',
     'city-starts','city-menu','city-optics','city-daylight','city-routes','city-route-art','city-landmarks','city-country','city-port','city-wheels','impact-physics','city-props','fixture-motion','pole-physics','city-debris',
     'city-guide','city-drives','city-waypoint','city-junctions','city-rejoin','city-audio','city-horn','city-rain',
