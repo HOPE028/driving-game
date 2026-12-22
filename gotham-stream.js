@@ -4,7 +4,7 @@ import {wharfDetail} from './gotham-coast.js'
 import {streetView,reflections,detachReflections} from './gotham-visibility.js'
 import {landmark,distantLandmark,entrance} from './gotham-landmarks.js'
 import {distanceToWater,landmarks} from './gotham-geography.js'
-import {buildingRanges,buildingGroups,groupDistance,buildingFinishes,fadeBuilding} from './gotham-detail.js'
+import {buildingRanges,buildingGroups,groupDistance,buildingFinishes,fadeBuilding,keepOnGPU} from './gotham-detail.js'
 import {trimBatch} from './gotham-trim.js'
 import {Batch} from './scenery.js'
 import {exteriors} from './gotham-addresses.js'
@@ -286,6 +286,7 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
       if(row.terminal)for(const site of row.terminal)terminalArt(b,site,true)
     }
     pack(null,true,row.meshes,layer)
+    for(const {mesh} of row.meshes)keepOnGPU(mesh.geometry)
     row.ready=true
   }
   function planRows(tile,x,z,sx,sz,warm){

@@ -282,7 +282,7 @@ export class Driving {
     if(skip)lenses.cover.visible=lenses.tail.visible=false
     try{
       if(city&&this.graphics==='max'&&!renderer.getRenderTarget())city.render(renderer,camera,this.world.weather.scatter,!!this.car.spec.maxRenderPixels)
-      else if(scene.userData.quality&&!renderer.getRenderTarget())
+      else if(!renderer.getRenderTarget())
         this.world.scaler.draw(renderer,scene,camera,this.world.weather.scatter,scene.userData.quality)
       else renderer.render(scene,camera)
     }finally{

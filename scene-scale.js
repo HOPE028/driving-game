@@ -1,7 +1,8 @@
 import * as T from 'three'
 
 // Detailed maps already have a resolve pass. For ordinary scenes this
-// lightweight blit keeps cockpit UI and the canvas at a stable size.
+// target owns the only multisampled surface, even in fixed mode. Resolve
+// into the output canvas so its attachments never duplicate the samples.
 export function sceneScaler(){
   const quad=new T.Mesh(new T.PlaneGeometry(2,2),new T.MeshBasicMaterial({
     depthTest:false,depthWrite:false,toneMapped:false
@@ -16,7 +17,7 @@ export function sceneScaler(){
       quad.material.map=null
     },
     draw(renderer,scene,camera,scatter,quality){
-      const {width,height}=quality
+      const {width,height}=quality??renderer.domElement
       if(!target){
         target=new T.WebGLRenderTarget(width,height,{
           colorSpace:T.SRGBColorSpace,samples:Math.min(4,renderer.capabilities.maxSamples)

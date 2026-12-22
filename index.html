@@ -105,7 +105,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./gotham-goodwin.js":"./gotham-goodwin.js?v=countyAirfield48",
   "./gotham-addresses.js":"./gotham-addresses.js?v=countyFreight3",
   "./gotham-corners.js":"./gotham-corners.js?v=boweryAdams1",
-  "./gotham-detail.js":"./gotham-detail.js?v=countyGreenways1",
+  "./gotham-detail.js":"./gotham-detail.js?v=countyOutput1",
   "./gotham-ironwork.js":"./gotham-ironwork.js?v=countyFacade2",
   "./gotham-trim.js":"./gotham-trim.js?v=countyFacade2",
   "./gotham-mews.js":"./gotham-mews.js?v=countyMews1",
@@ -136,7 +136,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./gotham-network.js":"./gotham-network.js?v=countySpans1",
   "./gotham-pavement.js":"./gotham-pavement.js?v=countySpans1",
   "./gotham-skyline.js":"./gotham-skyline.js?v=countyFacade2",
-  "./gotham-stream.js":"./gotham-stream.js?v=countyGardens1",
+  "./gotham-stream.js":"./gotham-stream.js?v=countyOutput1",
   "./gotham-surface.js":"./gotham-surface.js?v=countyGardens1",
   "./gotham-traffic.js":"./gotham-traffic.js?v=frames36",
   "./gotham-water.js":"./gotham-water.js?v=county12",
@@ -236,9 +236,9 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./wheel-protocol.js":"./wheel-protocol.js?v=pace1",
   "./wheel-tilt.js":"./wheel-tilt.js?v=practice45",
   "./vendor/qrcode.mjs":"./vendor/qrcode.mjs?v=wheel1",
-  "./scene-scale.js":"./scene-scale.js?v=smooth1",
+  "./scene-scale.js":"./scene-scale.js?v=countyOutput1",
   "./pacing.js":"./pacing.js?v=energy1",
-  "./graphics.js":"./graphics.js?v=gt2",
+  "./graphics.js":"./graphics.js?v=countyOutput1",
   "./standings.js":"./standings.js?v=circuits1",
   "./rival-motion.js":"./rival-motion.js?v=impact1",
   "./race.js":"./race.js?v=raceparts1",
@@ -300,7 +300,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./session.js":"./session.js?v=cityLight1",
   "./drift-layout.js":"./drift-layout.js?v=drift3",
   "./drift-scenery.js":"./drift-scenery.js?v=grandtour1",
-  "./driving.js":"./driving.js?v=river1",
+  "./driving.js":"./driving.js?v=countyOutput1",
   "./landmarks.js":"./landmarks.js?v=night1",
   "./stages.js":"./stages.js?v=mesa1",
   "./stage-surfaces.js":"./stage-surfaces.js?v=stages3",
@@ -317,7 +317,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./camera-controls.js":"./camera-controls.js?v=gt2",
   "./surface-detail.js":"./surface-detail.js?v=combined1",
   "./model-loading.js":"./model-loading.js?v=frames14",
-  "./showroom.js":"./showroom.js?v=driver1",
+  "./showroom.js":"./showroom.js?v=countyOutput1",
   "./pace.js":"./pace.js?v=combined1",
   "./pace-reference.js":"./pace-reference.js?v=combined1",
   "./pace-hud.js":"./pace-hud.js?v=combined1",
@@ -346,7 +346,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
   "./monaco-spectators.js":"./monaco-spectators.js?v=walk1",
   "./monaco-yachts.js":"./monaco-yachts.js?v=frames1",
   "./monaco-water.js":"./monaco-water.js?v=night1",
-  "./monaco-post.js":"./monaco-post.js?v=gt2",
+  "./monaco-post.js":"./monaco-post.js?v=countyOutput1",
   "./monaco-hills.js":"./monaco-hills.js?v=riviera1",
   "./monaco-portier.js":"./monaco-portier.js?v=riviera2",
   "./monaco-surfaces.js":"./monaco-surfaces.js?v=frames3",
@@ -1252,6 +1252,8 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
         <p id="graphicsHelp">Performance lowers resolution and refreshes reflections less often. Max Max Max can render above the size of your window. It adds camera effects on detailed tracks and in Gotham, and loose stones on Red Mesa.</p>
         <label>Automatic performance<input type="checkbox" id="automaticPerformance" aria-describedby="resolutionHelp"></label>
         <p id="resolutionHelp">Leave off to keep your resolution and effects fixed. Turn on to let the game lower them when targeting 60 FPS.</p>
+        <label hidden>Gotham 4K<input type="checkbox" id="gotham4K" aria-describedby="gotham4KHelp"></label>
+        <p id="gotham4KHelp" hidden></p>
         <label>Map detail<select id="mapDetail" aria-describedby="mapDetailHelp"><option value="performance">Performance</option><option value="max" selected>Max Max Max</option></select></label>
         <p id="mapDetailHelp">Max Max Max loads detailed scenery for every track, including Kirisame Hills in Drift mode and both Hikari and Gotham in City Driving. It also maximizes graphics and rival detail. You can adjust both while driving.</p>
         <label>Rival car detail<select id="rivalDetail" aria-describedby="rivalDetailHelp"><option value="performance">Performance</option><option value="balanced">Balanced</option><option value="quality" selected>Quality</option></select></label>
@@ -1338,7 +1340,7 @@ if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macinto
     <a href="CREDITS.md" target="_blank">Full credits and technical references</a>
   </section>
 </dialog>
-<script type="module" src="main.js?v=energy1" id="gameModule"></script>
+<script type="module" src="main.js?v=countyOutput1" id="gameModule"></script>
 <script>
 // A failed static import prevents main.js from running its own startup handler.
 document.getElementById('gameModule').addEventListener('error',()=>{

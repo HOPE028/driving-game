@@ -17,11 +17,11 @@ test('each fixed Max driver keeps their own scene and sample budget in a mixed r
   const compact={width:2560,height:1440,samples:2}
   assert.deepEqual(cars.map(car=>fixedScene(screen,'max',car,display)),[large,compact,large])
   for(const car of CARS){
-    assert.deepEqual(fixedScene(screen,'performance',car,display),{...screen,samples:null})
+    assert.deepEqual(fixedScene(screen,'performance',car,display),{...screen,samples:4})
     const max=car.id==='batmobile'?compact:large
-    assert.deepEqual(fixedScene(screen,'max',car,display,'city'),{...max,samples:null})
+    assert.deepEqual(fixedScene(screen,'max',car,display,'city'),{...max,samples:4})
     assert.deepEqual(fixedScene(screen,'max',car,display,'gotham'),max)
-    assert.deepEqual(fixedScene(screen,'performance',car,display,'gotham'),{...screen,samples:null})
+    assert.deepEqual(fixedScene(screen,'performance',car,display,'gotham'),{...screen,samples:4})
     assert.deepEqual(fixedScene(screen,'max',car,{...display,dpr:2}),
       car.id==='batmobile'?compact:{width:3840,height:2160,samples:2})
   }

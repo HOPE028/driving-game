@@ -23,3 +23,11 @@ export function maxResolution(width,height,dpr,limit,pixelLimit=3840*2160){
   const floor=Math.min(1,Math.max(1.25/ratio,.84))
   return {ratio,floor}
 }
+
+// The optional Gotham setting is scoped to one browser tab. Match the
+// window aspect ratio, never stretch the view or exceed UHD's pixel count.
+// Limit supersampling on a small window and respect the GPU texture limit.
+export function gotham4KSize(width,height,limit){
+  const ratio=Math.min(3,limit/Math.max(width,height),Math.sqrt((3840*2160)/(width*height)))
+  return {outputWidth:Math.max(1,Math.floor(width*ratio)),outputHeight:Math.max(1,Math.floor(height*ratio))}
+}

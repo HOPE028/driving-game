@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {CARS} from '../cars.js'
-import {maxResolution,setMapDetail} from '../graphics.js'
+import {maxResolution,setMapDetail,gotham4KSize} from '../graphics.js'
 
 test('Max includes graphics and rivals, even after an override and re-selection',()=>{
   const prefs={graphics:'adaptive',rivalDetail:'balanced',mapDetail:'performance'}
@@ -43,5 +43,19 @@ test('Max bounds the Batmobile driving buffers without changing small screens or
     const {ratio}=maxResolution(w,h,2,8192,limit)
     assert.ok(Math.abs(w*h*ratio**2-2560*1440)<1)
     assert.ok(maxResolution(w,h,2,8192).ratio>ratio)
+  }
+})
+
+test('Gotham 4K keeps the window aspect, caps tiny windows and stays within hardware limits',()=>{
+  for(const scale of [1,1.5,2,3]){
+    const size=gotham4KSize(3840/scale,2160/scale,8192)
+    assert.deepEqual(size,{outputWidth:3840,outputHeight:2160})
+  }
+  for(const [w,h,limit] of [[1920,992,4096],[812,375,4096],[3440,1440,4096],[1600,4000,2048],[6080,1080,8192]]){
+    const {outputWidth:x,outputHeight:y}=gotham4KSize(w,h,limit)
+    assert.ok(x>0&&y>0&&x<=limit&&y<=limit)
+    assert.ok(x<=w*3&&y<=h*3)
+    assert.ok(x*y<=3840*2160)
+    assert.ok(Math.abs(x*h-y*w)<=Math.max(w,h))
   }
 })

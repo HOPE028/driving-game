@@ -1,11 +1,63 @@
 import * as T from 'three'
 import {lightShowroom} from './reflections.js'
 
+// Keep MSAA for the parked car without retaining a second full-size
+// buffer on the road. Resolve straight into the canvas so the showroom's
+// original exposure, colour transform and reflection are used unchanged.
+function showroomSamples(renderer){
+  const gl=renderer.getContext()
+  const available=format=>gl.getInternalformatParameter(gl.RENDERBUFFER,format,gl.SAMPLES)??[]
+  const depthSamples=available(gl.DEPTH_COMPONENT24)
+  const samples=Math.max(0,...Array.from(available(gl.RGBA8)).filter(n=>n<=4&&depthSamples.includes(n)))
+  let frame,color,depth,w,h
+  function release(){
+    if(!frame)return
+    gl.deleteRenderbuffer(color)
+    gl.deleteRenderbuffer(depth)
+    gl.deleteFramebuffer(frame)
+    frame=color=depth=null
+  }
+  function surface(format,attachment){
+    const buffer=gl.createRenderbuffer()
+    gl.bindRenderbuffer(gl.RENDERBUFFER,buffer)
+    gl.renderbufferStorageMultisample(gl.RENDERBUFFER,samples,format,w,h)
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER,attachment,gl.RENDERBUFFER,buffer)
+    return buffer
+  }
+  function draw(scene,camera){
+    if(!samples||gl.isContextLost())return renderer.render(scene,camera)
+    if(w!==gl.drawingBufferWidth||h!==gl.drawingBufferHeight)release()
+    if(!frame){
+      w=gl.drawingBufferWidth
+      h=gl.drawingBufferHeight
+      frame=gl.createFramebuffer()
+      gl.bindFramebuffer(gl.FRAMEBUFFER,frame)
+      color=surface(gl.RGBA8,gl.COLOR_ATTACHMENT0)
+      depth=surface(gl.DEPTH_COMPONENT24,gl.DEPTH_ATTACHMENT)
+      gl.bindRenderbuffer(gl.RENDERBUFFER,null)
+      if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE){
+        gl.bindFramebuffer(gl.FRAMEBUFFER,null)
+        release()
+        return renderer.render(scene,camera)
+      }
+    }else gl.bindFramebuffer(gl.FRAMEBUFFER,frame)
+    // This is the final showroom view. The mirror has already rendered
+    // and the renderer's current target remains the canvas throughout.
+    try{
+      renderer.render(scene,camera)
+      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,null)
+      gl.blitFramebuffer(0,0,w,h,0,0,w,h,gl.COLOR_BUFFER_BIT,gl.NEAREST)
+    }finally{gl.bindFramebuffer(gl.FRAMEBUFFER,null)}
+  }
+  return {draw,release}
+}
+
 // Camera-relative cyclorama and rough polished floor. The reflection is
 // drawn at half size and sampled at increasing mip levels toward the viewer.
 export function showroom(renderer) {
   const scene=new T.Scene(), camera=new T.PerspectiveCamera(28,1,.08,60)
   const mirror=camera.clone()
+  const samples=showroomSamples(renderer)
   lightShowroom(scene,renderer)
   const reflected=new T.WebGLRenderTarget(960,540,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
   const backdrop=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
@@ -46,7 +98,7 @@ export function showroom(renderer) {
   let theta=-2.36, elev=.146, zoom=1, targetZoom=1
   return {scene,camera,
     // The next garage draw repopulates the mirror before the floor uses it.
-    release(){reflected.dispose()},
+    release(){reflected.dispose();samples.release()},
     pose(view){theta=view.yaw;elev=view.elevation;zoom=targetZoom=view.zoom},
     orbit(dx,dy){theta+=dx;elev=T.MathUtils.clamp(elev+dy,.051,.77)},
     zoom(d){targetZoom=T.MathUtils.clamp(targetZoom+d,.8,1.26)},
@@ -73,7 +125,7 @@ export function showroom(renderer) {
       renderer.render(scene,mirror)
       backdrop.visible=true
       renderer.setRenderTarget(null);renderer.setClearColor(0x070c13,1)
-      renderer.render(scene,camera)
+      samples.draw(scene,camera)
       return zoom!==targetZoom
     }
   }

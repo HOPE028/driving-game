@@ -13,9 +13,10 @@ export function fixedScene({width:w,height:h},detail,car,{dpr,limit,maxSamples},
   const density=max?Math.max(1.5,Math.min(dpr,2.5)):Math.min(dpr,1.8)
   const ratio=Math.min(density,Math.sqrt(pixels/(w*h)),limit/Math.max(w,h))
   const width=Math.round(w*ratio),height=Math.round(h*ratio)
-  // Hikari and Performance draw directly to the canvas. Max Gotham uses
-  // the same offscreen camera and multisampling as the Max circuits.
-  const samples=max&&trackId!=='city'?Math.min(maxSamples,(cap||width*height>4800000)?2:4):null
+  // Hikari and Performance use a single explicit 4x resolve. The Max
+  // camera backs off at the large or per-car memory limit.
+  const compact=max&&trackId!=='city'&&(cap||width*height>4800000)
+  const samples=Math.min(maxSamples,compact?2:4)
   return {width,height,samples}
 }
 

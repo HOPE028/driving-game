@@ -12,10 +12,10 @@ const hooks=registerHooks({resolve(id,ctx,next){
   return {url:new URL('../vendor/three.module.min.js',import.meta.url).href,shortCircuit:true}
 }})
 const {streets}=await import('../city-scenery.js')
-const {buildingGroups,buildingRanges,buildingFinishes,groupDistance}=await import('../gotham-detail.js')
+const {buildingGroups,buildingRanges,buildingFinishes,groupDistance,keepOnGPU}=await import('../gotham-detail.js')
 const {trimBatch}=await import('../gotham-trim.js')
 const {scenerySections}=await import('../scenery-culling.js')
-const {Group}=await import('three')
+const {Group,DynamicDrawUsage}=await import('three')
 hooks.deregister()
 
 function batch(ultra=true){
@@ -223,4 +223,36 @@ test('compact trim halves colour storage, preserves world positions and keeps hi
   }
   fast.quad([0,0,0],[1,0,0],[1,1,0],[0,1,0],0xffffff,undefined,1.5)
   assert.equal(fast.finish(root).geometry.attributes.color.getX(0),1.5)
+})
+
+test('streamed trim retains draw counts and culling bounds after its one-time upload',()=>{
+  const b=batch(),root=new Group(),trim=trimBatch(b.relief,true)
+  for(let j=0;j<1800;j++){
+    const i=j%60,h=Math.floor(j/60)
+    trim.quad([i,h,0],[i+1,h,0],[i+1,h+1,0],[i,h+1,0],0x683a25)
+  }
+  const mesh=trim.finish(root),g=mesh.geometry
+  const sections=scenerySections(mesh),box=g.boundingBox.clone()
+  const dynamic=g.attributes.position.clone().setUsage(DynamicDrawUsage)
+  g.setAttribute('live',dynamic)
+  let calls=0
+  const special=g.attributes.color.clone().onUpload(()=>calls++)
+  g.setAttribute('special',special)
+  keepOnGPU(g)
+  for(const attr of [g.attributes.position,g.attributes.color,g.index]){
+    const Type=attr.array.constructor,count=attr.count
+    assert.ok(attr.array.byteLength>=1024)
+    attr.onUploadCallback()
+    assert.ok(attr.array instanceof Type)
+    assert.equal(attr.array.byteLength,0)
+    assert.ok(count>0&&attr.count===count)
+  }
+  assert.equal(g.index.count,1800*6)
+  assert.ok(box.equals(g.boundingBox))
+  assert.equal(scenerySections(mesh).blocks,sections.blocks)
+  dynamic.onUploadCallback()
+  assert.equal(dynamic.array.length,1800*4*3)
+  special.onUploadCallback()
+  assert.equal(calls,1)
+  g.dispose()
 })

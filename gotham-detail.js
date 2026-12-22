@@ -1,4 +1,4 @@
-import {MeshBasicMaterial,Vector2} from 'three'
+import {MeshBasicMaterial,Vector2,StaticDrawUsage} from 'three'
 
 // The skyline and the lit shells are the first two ranges. Add to these
 // walls rather than swapping complete buildings as the camera moves in.
@@ -97,6 +97,23 @@ export function fadeBuilding(material,layer,streamed=false){
         }`}
       #include <opaque_fragment>
     `)
+  }
+}
+
+// Only the immutable, additive walls and furnishings take this path.
+// By now the CPU has computed all clip boxes. Different cameras share
+// the same WebGL buffers and context recovery reloads the whole scene.
+// Keep count and type for indexed draws, release the large CPU copy.
+const empty=new Map()
+function uploaded(){
+  const Type=this.array.constructor
+  if(!empty.has(Type))empty.set(Type,new Type(0))
+  this.array=empty.get(Type)
+}
+export function keepOnGPU(geometry){
+  if(!geometry.boundingBox||!geometry.boundingSphere)return
+  for(const a of [geometry.index,...Object.values(geometry.attributes)]){
+    if(a?.usage===StaticDrawUsage&&a.array?.byteLength>=1024&&!Object.hasOwn(a,'onUploadCallback'))a.onUpload(uploaded)
   }
 }
 

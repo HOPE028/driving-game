@@ -22,6 +22,9 @@ const parcel=process.argv.includes('parcel')
 // Compare automatic display tiers with the actual city post-processing
 // passes. Run just this short scene and never start the full driving game.
 const display=process.argv.includes('display')&&!parcel&&!dial
+// Exercise the optional fixed output on a 16:9 view. Use the same
+// camera, time and browser-family ceiling as the smaller checks.
+const uhd=display&&ultra&&process.argv.includes('uhd')
 const level=process.argv.includes('recovery')?4:0
 const brief=display||parcel||process.argv.includes('brief')
 const dock=process.argv.includes('dock')
@@ -68,7 +71,7 @@ try{
   })
   async function inspect(){
     const browser=await chromium.connect(server.wsEndpoint())
-    const viewport=display?{width:1920,height:992}:{width:1280,height:720}
+    const viewport=uhd?{width:1920,height:1080}:display?{width:1920,height:992}:{width:1280,height:720}
     const page=await browser.newPage({viewport,deviceScaleFactor:1})
     const errors=[],wallSheets=[]
     page.on('pageerror',e=>errors.push(e.message))
@@ -85,7 +88,7 @@ try{
       return path.startsWith(root)?route.fulfill({path}):route.abort()
     })
     await page.goto(url)
-    const meta=await page.evaluate(async({name,wet,ultra,skyline,dial,corner,arrival,dock,parcel,display,level,approach,profile})=>{
+    const meta=await page.evaluate(async({name,wet,ultra,skyline,dial,corner,arrival,dock,parcel,display,level,approach,profile,uhd})=>{
       const T=await import('three')
       const {county}=await import('/gotham-county.js')
       const {landmarks,piers}=await import('/gotham-geography.js')
@@ -116,9 +119,17 @@ try{
       scene.background=new T.Color(0x10182c)
       scene.fog=new T.FogExp2(0x202d43,.00238)
       scene.userData.night=true
-      const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true})
-      renderer.setSize(innerWidth,innerHeight)
-      if(display){
+      const renderer=new T.WebGLRenderer({antialias:!display,preserveDrawingBuffer:true,powerPreference:'high-performance'})
+      if(uhd){
+        const {gotham4KSize}=await import('/graphics.js')
+        const size=gotham4KSize(innerWidth,innerHeight,renderer.capabilities.maxTextureSize)
+        renderer.setSize(size.outputWidth,size.outputHeight,false)
+        renderer.domElement.style.width='100vw'
+        renderer.domElement.style.height='100vh'
+        scene.userData.gotham4K=true
+        renderer.info.autoReset=false
+      }else renderer.setSize(innerWidth,innerHeight)
+      if(display&&!uhd){
         const {automaticSize}=await import('/pacing.js')
         const size=automaticSize(innerWidth,innerHeight,1,renderer.capabilities.maxTextureSize,false,level,false)
         scene.userData.quality={...size,level,frame:0}
@@ -301,8 +312,10 @@ try{
           const before=performance.now()
           if(display){
             renderer.info.reset()
-            quality.frame++
-            quality.secondary=false
+            if(quality){
+              quality.frame++
+              quality.secondary=false
+            }
           }
           const startPrograms=renderer.info.programs?.length
           city.update(now/1000,car.x,car.z,null,0,ultra&&level<3,car)
@@ -353,9 +366,11 @@ try{
       }
       const quality=scene.userData.quality
       return {name,street:road.name,county:county.county,wet,ultra,
-        ...(display?{width:quality.width,height:quality.height,level}:{})}
-    },{name,wet,ultra,skyline,dial,corner,arrival,dock,parcel,display,level,approach,profile})
+        ...(uhd?{width:renderer.domElement.width,height:renderer.domElement.height,uhd}:
+          display?{width:quality.width,height:quality.height,level}:{})}
+    },{name,wet,ultra,skyline,dial,corner,arrival,dock,parcel,display,level,approach,profile,uhd})
     console.log(meta)
+    if(uhd)assert.equal(meta.width*meta.height,3840*2160)
     if(dial){
       const results=[]
       for(const dir of meta.side?[0,1,-1]:[0]){

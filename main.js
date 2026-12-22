@@ -14,7 +14,7 @@ import {packCar} from './wheel-protocol.js'
 import {drivingSettings,isVolume} from './wheel-options.js'
 import {lockRange} from './wheel-tilt.js'
 import {FramePacing,EnergySaverTip,PauseRate,pauseReport,automaticSize,gpuMeter,levels} from './pacing.js'
-import {maxResolution,setMapDetail} from './graphics.js'
+import {maxResolution,setMapDetail,gotham4KSize} from './graphics.js'
 import {loadVehicle,finishes,contactShadow} from './vehicle-view.js'
 import {downloadVehicle,downloadModel} from './model-loading.js'
 import {downloadSilviaCabin} from './silvia-loading.js'
@@ -104,6 +104,9 @@ const cameraControls=new CameraControls(canvas,el('rearButton'),el('lookAroundBu
 prefs.paints={r35:prefs.paint,laferrari:4,countach:1,aventador:5,gt3rs:1,s13:1,sti:0,raptor:2,f1:4,batmobile:3,...prefs.paints}
 const hardware=new Hardware(el('hardware'),(...args)=>{if(!phone.owned)action(...args)})
 const viewer=replayControls(exitReplay)
+// New tabs, reloading after context loss or a fresh game must
+// never inherit a high-memory output mode from a previous visit.
+let gotham4K=false
 let cityMenu,cityDisplay
 const driveSettings=()=>world.track.tour?citySettings(prefs,cityDisplay):prefs
 const crash=crashHud()
@@ -296,8 +299,9 @@ function requestSize(){
 }
 // Display should preview the next drive, even while the smaller garage
 // canvas or a paused frame is still on screen.
-function fixedSize(full,economy,garage=false){
+function fixedSize(full,economy,garage=false,uhd=false){
   const limit=renderer.capabilities.maxTextureSize
+  if(uhd)return gotham4KSize(innerWidth,innerHeight,limit)
   const budget=garage?3500000:economy?1440000:2170000
   const ratio=full?maxResolution(innerWidth,innerHeight,devicePixelRatio,limit,game.car.spec.maxRenderPixels).ratio:
     Math.min(devicePixelRatio,1.8,Math.sqrt(budget/(innerWidth*innerHeight)),limit/Math.max(innerWidth,innerHeight))
@@ -308,7 +312,20 @@ function showResolution(settings,garage){
   const plus=garage&&cityForMap(prefs).ultra
   const graphics=plus?'max':settings.graphics
   const economy=graphics==='performance'
-  const fixed=fixedSize(detail==='max'&&graphics==='max',economy)
+  const full=detail==='max'&&graphics==='max'
+  const available=garage?plus&&garageMapId()==='gotham':world.track.county&&world.track.ultra
+  const autoOn=settings.automaticPerformance
+  const choice=el('gotham4K')
+  choice.parentElement.hidden=el('gotham4KHelp').hidden=!available
+  choice.disabled=!full||autoOn
+  choice.checked=!choice.disabled&&gotham4K
+  if(available){
+    const {outputWidth:w,outputHeight:h}=gotham4KSize(innerWidth,innerHeight,renderer.capabilities.maxTextureSize)
+    label('gotham4KHelp',!full?'Choose Max Max Max graphics to enable 4K in Gotham.':
+      autoOn?'Turn off Automatic performance to enable 4K in Gotham.':
+      'Render at '+w+' × '+h+' in this window. Uses more GPU memory and may lower FPS. Resets on reload.')
+  }
+  const fixed=fixedSize(full,economy,false,available&&choice.checked)
   const auto=automaticSize(innerWidth,innerHeight,devicePixelRatio,renderer.capabilities.maxTextureSize,economy,0,false)
   const manual=fixed.outputWidth+' × '+fixed.outputHeight
   const start=auto.width+' × '+auto.height
@@ -325,12 +342,14 @@ function resize(){
   const limit=renderer.capabilities.maxTextureSize
   const auto=active&&prefs.automaticPerformance
   const quality=auto?automaticSize(innerWidth,innerHeight,devicePixelRatio,limit,economy,pacing.level,pacing.boost):null
-  const {outputWidth:w,outputHeight:h}=quality??fixedSize(full,economy,mode==='garage')
+  const uhd=!!(gotham4K&&full&&!auto&&world.track.county&&world.track.ultra)
+  world.scene.userData.gotham4K=uhd
+  const {outputWidth:w,outputHeight:h}=quality??fixedSize(full,economy,mode==='garage',uhd)
   if(w!==canvas.width||h!==canvas.height)renderer.setSize(w,h,false)
   if(quality)quality.level=pacing.level
   world.scene.userData.quality=quality
   world.economy=economy||auto&&pacing.level>=3
-  if(!quality||full)world.scaler.release()
+  if(!active||full&&world.track.streets?.camera)world.scaler.release()
   if(!full)world.track.streets?.camera?.release()
   dirty=true
 }
@@ -353,10 +372,10 @@ function setMode(next){
   weatherPicker.hidePopover?.()
   if(next!==mode&&next==='loading')startLoadingTips()
   if(next!=='loading'&&mode==='loading')clearInterval(loadTipTimer)
+  if(next!=='garage')studio?.release()
   if(next==='drive'||next==='replay'){
     showMapTitle(world.track.id)
     pendingView=null
-    studio.release()
     view.releaseLenses(studio.scene)
   }
   mode=next;document.body.dataset.mode=mode
@@ -710,11 +729,12 @@ function showGarage(){
   syncGarageMap()
 }
 function showCar(){
-  // The showroom draws straight to the canvas. Release full-size multisample
-  // buffers while keeping the track's shaders and lighting warm.
+  // The showroom owns its samples. Keep driving shaders and lighting
+  // warm without retaining the full-size driving targets.
   world.track.streets?.camera?.release()
   world.scaler.release()
   world.scene.userData.quality=null
+  world.scene.userData.gotham4K=false
   // Max uses the street probe for lamps. A car carried over from a
   // Performance circuit may still own lens buffers for both scenes.
   if(world.track.mapDetail==='max')view.releaseLenses()
@@ -1449,6 +1469,12 @@ function inputs(){
     prefs.audio=!prefs.audio;applySettings();audioGesture()
   }
   for(const b of all('#settingsPanel [role=tabpanel] :is(input[type=checkbox],select)'))b.onchange=()=>{
+    if(b.id==='gotham4K'){
+      gotham4K=b.checked&&!b.disabled
+      resetMeter(true)
+      requestSize()
+      return syncDisplay(driveSettings())
+    }
     if(b.id==='mapDetail'&&race.net.visible){
       lobbyDetail=b.value
       if(!race.net.lobby.reloadTrack())lobbyDetail=null
@@ -1992,7 +2018,9 @@ canvas.addEventListener('webglcontextlost',event=>{
 canvas.addEventListener('webglcontextrestored',()=>location.reload())
 async function init(){
   startLoadingTips()
-  renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
+  // Max already antialiases its own camera. A multisampled canvas here
+  // retains another full-size colour and depth buffer behind every frame.
+  renderer=new T.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance'})
   gpu=gpuMeter(renderer.getContext())
   setupTracks(id=>{
     if(!race.net.visible)return openPanel(tourCourse(id)?'city':'detail',id)

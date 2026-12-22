@@ -77,6 +77,7 @@ const bright=common+`
 
 const print=common+`
   uniform sampler2D contactMap,glowMap;
+  uniform bool singleSample;
   vec2 obscurance(vec2 delta,float origin){
     vec2 s=texture2D(contactMap,screenUV+delta*pixel).rg;
     float slope=abs(s.y-origin);
@@ -97,13 +98,27 @@ const print=common+`
       c*=1.-shadow*vec3(.91,.93,.96);
     }
     // Restore subpixel contrast without outlining bright edges.
-    vec3 blur=texture2D(still,screenUV+vec2(pixel.x,0.)).rgb+
-      texture2D(still,screenUV-vec2(pixel.x,0.)).rgb+
-      texture2D(still,screenUV+vec2(0.,pixel.y)).rgb+
-      texture2D(still,screenUV-vec2(0.,pixel.y)).rgb;
-    vec3 detail=texture2D(still,screenUV).rgb-blur*.25;
+    vec3 e=texture2D(still,screenUV+vec2(pixel.x,0.)).rgb;
+    vec3 w=texture2D(still,screenUV-vec2(pixel.x,0.)).rgb;
+    vec3 n=texture2D(still,screenUV+vec2(0.,pixel.y)).rgb;
+    vec3 s=texture2D(still,screenUV-vec2(0.,pixel.y)).rgb;
+    vec3 base=texture2D(still,screenUV).rgb;
+    vec3 detail=base-(e+w+n+s)*.25;
     vec3 limit=.008+c*.14;
-    c=max(vec3(0.),c+clamp(detail*.51,-limit,limit));
+    vec3 sharpen=clamp(detail*.51,-limit,limit);
+    if(singleSample){
+      // UHD keeps one full-size colour and depth attachment.
+      // Reuse the sharpener's gradient to filter along sloping edges only.
+      vec2 tangent=vec2(luma(n-s),luma(w-e));
+      float contrast=max(abs(tangent.x),abs(tangent.y));
+      float edge=smoothstep(.022,.083,contrast);
+      if(edge>0.){
+        vec2 delta=tangent*(.72/contrast)*pixel;
+        vec3 along=(texture2D(still,screenUV+delta).rgb+texture2D(still,screenUV-delta).rgb)*.5;
+        sharpen=mix(sharpen,(along-base)*.65,edge);
+      }
+    }
+    c=max(vec3(0.),c+sharpen);
     vec3 bloom=textureLod(glowMap,screenUV,1.67).rgb*.039+
       textureLod(glowMap,screenUV,3.5).rgb*.061+
       textureLod(glowMap,screenUV,5.6).rgb*.032;
@@ -126,7 +141,7 @@ const print=common+`
 // GPUs without half-float buffers, use hardware sRGB colour storage.
 export function cityCamera(scene){
   const uniforms={
-    taps:{value:16},pixel:{value:new T.Vector2()},lens:{value:new T.Vector4()},
+    singleSample:{value:false},taps:{value:16},pixel:{value:new T.Vector2()},lens:{value:new T.Vector4()},
     still:{value:null},depthMap:{value:null},contactMap:{value:null},glowMap:{value:null}
   }
   const geometry=new T.BufferGeometry()
@@ -154,8 +169,10 @@ export function cityCamera(scene){
     uniforms.taps.value=taps[level]
     // Bound the peak when the showroom hands off to a Max drive. A
     // texture-heavy car uses the compact buffers even at fixed resolution.
-    const lowMemory=limited||!!quality
-    if(frame&&frame.width===w&&frame.height===h&&compact===lowMemory)return
+    const single=scene.userData.gotham4K===true&&w*h>4608000
+    const lowMemory=limited||!!quality||single
+    if(frame&&frame.width===w&&frame.height===h&&compact===lowMemory&&uniforms.singleSample.value===single)return
+    uniforms.singleSample.value=single
     release()
     compact=lowMemory
     const gl=renderer.getContext()
@@ -165,11 +182,11 @@ export function cityCamera(scene){
     // multisample HDR for the manual preset.
     const hdr=!compact&&w*h<=4608000&&halfFloat
     const depthTexture=new T.DepthTexture(w,h)
-    const samples=Math.min(compact?(level>=3?0:2):w*h>4800000?2:4,renderer.capabilities.maxSamples)
+    const samples=single?0:Math.min(compact?(level>=3?0:2):w*h>4800000?2:4,renderer.capabilities.maxSamples)
     frame=new T.WebGLRenderTarget(w,h,{depthTexture,samples,
       ...(hdr?{type:T.HalfFloatType}:{colorSpace:T.SRGBColorSpace})})
     frame.isCityView=true
-    const divisor=level>=3?3:2
+    const divisor=level>=3||single?3:2
     ao=new T.WebGLRenderTarget(Math.ceil(w/divisor),Math.ceil(h/divisor),{depthBuffer:false,format:T.RGFormat})
     flare=new T.WebGLRenderTarget(Math.ceil(w/(2*divisor)),Math.ceil(h/(2*divisor)),{
       depthBuffer:false,minFilter:T.LinearMipmapLinearFilter,generateMipmaps:true
