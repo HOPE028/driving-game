@@ -1,3 +1,4 @@
+import {highMist} from './gotham-haze.js'
 import {worksFront} from './gotham-loading.js'
 import {roofWorks} from './gotham-roofworks.js'
 import {thresholdSlabs} from './gotham-stone.js'
@@ -385,23 +386,6 @@ export function windowGlass(material,skin,tenants,horizon,suites,opposite){
       }
     `)
     if(skin)addBays(shader,skin,tenants,suites,opposite)
-    if(tenants){
-      shader.uniforms.horizon=horizon
-      shader.fragmentShader='uniform float horizon;\n'+shader.fragmentShader.replace('#include <fog_fragment>',`
-        #if defined(USE_FOG) && defined(FOG_EXP2)
-          // Towers clear the denser mist near water level. Lights read
-          // further through the haze, right up to the streamed skyline.
-          float d=sqrt(range2);
-          float head=smoothstep(8.,145.,street.y);
-          float source=smoothstep(.058,.29,max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b)));
-          float air=fogDensity*d*(1.-.24*head-.31*source);
-          float mist=exp(-air*air);
-          float edge=1.-smoothstep(.74,.977,d/horizon);
-          gl_FragColor.rgb=mix(fogColor,gl_FragColor.rgb,mist*edge);
-        #else
-          #include <fog_fragment>
-        #endif
-      `)
-    }
+    if(tenants)highMist(shader,horizon,'city')
   }
 }

@@ -5,6 +5,7 @@ import {freighter} from './gotham-freighters.js'
 import {pierAccess} from './gotham-wharves.js'
 import {wharfDetail} from './gotham-coast.js'
 import {streetView,reflections,detachReflections} from './gotham-visibility.js'
+import {skylineReach,tallLandmark} from './gotham-haze.js'
 import {landmark,distantLandmark,entrance} from './gotham-landmarks.js'
 import {distanceToWater,landmarks} from './gotham-geography.js'
 import {buildingRanges,buildingGroups,groupDistance,buildingFinishes,fadeBuilding,keepOnGPU} from './gotham-detail.js'
@@ -142,6 +143,21 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
     }
     if(!detail)reflections(tile,weather,finish)
   }
+  function finishSkyline(meshes){
+    for(const key of ['city','metal','lights']){
+      const batch=b[key]
+      if(batch.pos.length)submit(meshes,batch.finish(root),key)
+    }
+  }
+  // Keep a tiny shell for tall landmarks independently of nearby city
+  // tiles. At each camera pass the detailed tile replaces it as a unit.
+  const crowns=[]
+  if(b.ultra)for(const site of landmarks)if(tallLandmark(site)){
+    const meshes=[]
+    distantLandmark(b,site)
+    finishSkyline(meshes)
+    crowns.push({id:owner(site),meshes})
+  }
   // Build a reduced version only for distant plots likely to clear
   // the fog. No collision data, lamp atlas or mirror copies this far out.
   function backdrop(entry){
@@ -149,15 +165,14 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
     const meshes=[]
     const nearby=layout.network.segments.around(x,z,size/2+45)
     if(nearby.size||features.has(id)){
-      for(const site of features.get(id)??[])if(site.kind)distantLandmark(b,site)
+      for(const site of features.get(id)??[]){
+        if(site.kind&&!(b.ultra&&tallLandmark(site)))distantLandmark(b,site)
+      }
       for(const seg of nearby)if(owner(seg.mid)===id)distantDeck(b,seg)
       for(const lot of parcels(layout.network,x,z,size)){
         if(lot.height>=19)silhouette(b,lot)
       }
-      for(const key of ['city','metal','lights']){
-        const batch=b[key]
-        if(batch.pos.length)submit(meshes,batch.finish(root),key)
-      }
+      finishSkyline(meshes)
     }
     far.set(id,{x,z,meshes})
   }
@@ -471,6 +486,13 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
     }
     fleet?.end()
     for(const tile of far.values())visible(tile.meshes)
+    for(const {id,meshes} of crowns){
+      if(!tiles.has(id)&&!beyond(meshes.bounds,skylineReach**2))visible(meshes)
+      else if(!meshes.culled){
+        for(const {mesh} of meshes)mesh.visible=false
+        meshes.culled=true
+      }
+    }
     trees?.(frustum,camera,treeView)
     // The nearest bank was sampled at the last scheduling position.
     // Shrink its dry circle for both travel since then and camera offset.
@@ -480,13 +502,14 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
   // Leave masonry relief, street furniture and shop interiors out of
   // the low, rippled view. The mirror owns no GPU geometry.
   function reflectShore(frustum,add){
-    for(const blocks of [tiles,far])for(const tile of blocks.values()){
+    for(const blocks of [tiles,far,crowns])for(const tile of blocks.values()){
+      if(blocks===crowns&&tiles.has(tile.id))continue
       const list=tile.meshes
       if(!list.length||!frustum.intersectsBox(list.bounds))continue
       for(const item of list){
         const {key,mesh}=item
         if(key!=='city'&&key!=='signs'&&key!=='wheel'&&key!=='lights'&&
-          !((key==='metal'||key==='cargo')&&tile.distance<420))continue
+          !(key==='metal'&&blocks===crowns)&&!((key==='metal'||key==='cargo')&&tile.distance<420))continue
         if(!frustum.intersectsBox(mesh.geometry.boundingBox))continue
         add(item.bank??=new Mesh(mesh.geometry,mesh.material))
       }
@@ -495,6 +518,7 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
   stream(spawn.x,spawn.z,spawn.yaw,spawn.y)
   return {stream,select,reflectShore,shadowGround:contactGround(tiles),dispose(){
     finishes.dispose()
+    for(const {meshes} of crowns)release(meshes)
     for(const tile of tiles.values()){
       retireModels(tile)
       releaseCourts(tile)

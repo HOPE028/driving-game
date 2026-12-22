@@ -8,6 +8,17 @@ export const iron=0x222a38,slate=0x465268,bronze=0x9e7844,limestone=0xd9c8ad,
   glass=0x17283b,gold=0xffc575,ice=0xa5e3ff,brass=0xe2b566,coal=0x13151e
 export const both=[-1,1],tau=2*Math.PI
 
+// The shaft's glazing and its floor pitch are shared by the distant
+// silhouette and the road model. Insets such as skybridges have their
+// own seed so their lights never copy an adjacent shaft.
+const elevations={
+  uptown:{style:'glass',variant:0,profile:{pitch:3.65,group:'office'}},
+  wayne:{style:'deco',variant:0,profile:{pitch:3.84}},
+  diamond:{style:'deco',variant:3,profile:{pitch:3.81}},
+  heights:{style:'terrace',variant:0,profile:{pitch:3.58}},
+  plaza:{style:'stone',variant:2,profile:{pitch:3.4}}
+}
+
 // A site's origin is the threshold at street level. Positive depth runs
 // into the building. Keep the same frame for every distance and map icon.
 export function workshop(b,site,pass,max,identity=site){
@@ -26,7 +37,9 @@ export function workshop(b,site,pass,max,identity=site){
   }
   function level(y,W,H,D,k,color=0xffffff,u=0,v=d/2){
     const [a,,c]=at(u,0,v)
-    tier(b,b.frame(a,c,rx,rz),y,W,D,H,k,Math.round(y*8+W),!far,color)
+    const lot=b.fabric?elevations[identity.kind]:null
+    const seed=lot?Math.round((y+v)*8+W+u*71+k*7381):Math.round(y*8+W)
+    tier(b,b.frame(a,c,rx,rz),y,W,D,H,k,seed,!far,color,undefined,lot)
   }
   function solid(u,v,W,D,H,opaque=H){
     const [a,,c]=at(u,0,v)

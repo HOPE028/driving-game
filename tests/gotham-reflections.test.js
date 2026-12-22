@@ -6,6 +6,7 @@ import {Batch} from '../scenery.js'
 import {piers,tide,landAt} from '../gotham-geography.js'
 import {furnishRooms,roomCount,roomSize} from '../gotham-interiors.js'
 import {oppositeBuildings} from '../gotham-glass.js'
+import {crownMist} from '../gotham-haze.js'
 import {windowGlass} from '../gotham-skyline.js'
 import {tenantLights,wallMap,addBays,finishFor,sideBays} from '../gotham-facades.js'
 
@@ -233,6 +234,31 @@ test('Plus suites allocate one clipped foreground and rear cell per layout on a 
   assert.ok(furniture.every(f=>f.active.length>7&&!f.active.includes('0,0,512,256')))
 })
 
+test('crown lighting keeps the street shader and uses the live skyline distance in every view',()=>{
+  const horizon={value:960}
+  for(const key of ['metal','props','lights']){
+    const mat=new T.MeshBasicMaterial()
+    mat.defines={PREVIOUS:1}
+    let called=0
+    mat.onBeforeCompile=function(){
+      assert.equal(this,mat)
+      called++
+    }
+    crownMist(mat,horizon,key)
+    const {vertexShader,fragmentShader}=T.ShaderLib.basic
+    const shader={uniforms:{},vertexShader,fragmentShader}
+    mat.onBeforeCompile(shader)
+    assert.equal(called,1)
+    assert.equal(mat.defines.PREVIOUS,1)
+    assert.equal(shader.uniforms.horizon,horizon)
+    assert.equal(shader.vertexShader.includes('towerRay=cameraPosition-position'),key==='lights')
+    assert.equal(shader.fragmentShader.includes('localSurface'),key!=='lights')
+    assert.match(shader.fragmentShader,/ordinary=exp/)
+    assert.match(shader.fragmentShader,/mix\(horizon,/)
+    mat.dispose()
+  }
+})
+
 test('only the top finish uses the furnished room shader and its shared texture',()=>{
   for(const top of [false,true]){
     const wall=new T.MeshBasicMaterial(),sheet=top?{}:undefined
@@ -241,6 +267,7 @@ test('only the top finish uses the furnished room shader and its shared texture'
     wall.onBeforeCompile(shader)
     assert.equal(wall.defines.COUNTY_SUITES,top?1:undefined)
     assert.equal(shader.uniforms.suiteSheet?.value,sheet)
+    assert.equal(shader.uniforms.horizon?.value,top?1200:undefined)
     wall.dispose()
   }
 })

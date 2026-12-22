@@ -121,10 +121,8 @@ function stack(s,tiers,tint,band,kind){
   for(const [W,D,top,k=kind,u=0,v=s.d/2] of tiers){
     s.level(y,W,top-y,D,k,tint,u,v)
     s.box(u,top-.63,v,W+.56,1.24,D+.56,band)
-    if(!s.far){
-      s.box(u,top-1.58,v,W+.21,.28,D+.21,iron)
-      s.box(u,top-.26,v,W+.67,.185,D+.67,tint,s.lit)
-    }
+    if(!s.far)s.box(u,top-1.58,v,W+.21,.28,D+.21,iron)
+    if(!s.far||top>=85)s.box(u,top-.26,v,W+.67,.185,D+.67,tint,s.lit)
     y=top
   }
 }
@@ -392,16 +390,41 @@ function uptown(s){
       level(18,17.47,h-35,33,5,0xc9e5f6,x)
       level(h-17,13.4,16.6,26,4,0x95b4c6,x-1.7*side)
       box(x-1.7*side,h,18,13.87,.55,26.43,blue,lit)
-      box(x+side*8.64,(h-17)*.5,18,1.34,h-17,32.97,slate)
-      box(x+side*8.69,(h-17)*.5,1.39,.47,h-17,.61,blue,lit)
+      // Preserve the outer 33 m curtain wall behind a pair of corner
+      // columns. Their illuminated edges continue onto the rear face.
+      const end=s.flank(side),base=h-17,crown=x-1.7*side
+      for(const sign of both){
+        const z=18+sign*16.37
+        box(x+side*8.54,(base+18)*.5,z,.79,base-18,.76,slate)
+        box(x+side*8.83,(base+18)*.5,z+sign*.34,.37,base-18,.32,blue,lit)
+        for(const k of both)box(crown+sign*6.55,h-8.49,18+k*12.92,.42,16.88,.373,iron)
+      }
+      box(x,base,18,17.86,.74,33.58,slate)
+      box(crown,h+.53,18,11.41,1,23.43,iron)
+      box(crown,h+1.59,18,8.55,1.37,16.37,slate)
+      box(crown,h+2.33,18,8.83,.24,16.65,stone)
+      for(const sign of both)box(crown+sign*3.95,h+2.76,18+sign*7.69,.32,.61,.32,0xff4931,lit)
       if(far)continue
-      for(let y=19;y<h-18;y+=18){
-        const H=Math.min(18,h-17-y)
-        const direction=y%36===19?1:-1
-        for(const z of [1.31,34.69]){
-          beam([x-8*direction,y,z],[x+8*direction,y+H,z],.67,stone)
+      // Repeat the front bracing in two bays along the returns. Spanning
+      // the exact available height avoids a short flattened last truss.
+      const n=Math.round((base-18)/18),rise=(base-18)/n
+      for(let j=0;j<n;j++){
+        const y=18+j*rise,top=y+rise,dir=j%2?1:-1
+        for(const sign of both){
+          const z=18+sign*16.78
+          beam([x-8*dir,y,z],[x+8*dir,top,z],.67,stone)
           box(x,y,z,17,.39,.37,iron)
+          const u=sign*8.09
+          end.beam([u-sign*dir*8,y,-.147],[u+sign*dir*8,top,-.147],.53,stone)
         }
+        end.box(0,y,-.116,32.53,.384,.45,slate)
+        end.box(0,y,-.366,.921,1.17,.18,iron)
+        if(j%3===1)end.wall(0,y+.23,-.373,31.91,.123,ice,lit,.72)
+      }
+      end.box(0,(base+18)*.5,-.115,.488,base-18,.33,slate)
+      for(let j=-4;j<=4;j++){
+        box(crown,h+2.51,18+j*1.71,8.26,.14,.13,iron)
+        for(const sign of both)box(crown+sign*6.69,h-8.55,18+j*2.9,.27,16.87,.22,stone)
       }
     }
     for(const y of [69,145]){

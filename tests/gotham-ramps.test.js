@@ -10,6 +10,7 @@ import {county} from '../gotham-county.js'
 import {vacant as streetClear} from '../gotham-network.js'
 import {lighthouseBeam} from '../gotham-east.js'
 import {mooring} from '../gotham-marina.js'
+import {tallLandmark,skylineReach} from '../gotham-haze.js'
 import {landmarks,piers} from '../gotham-geography.js'
 import {distantLandmark,landmark,entrance,observationWheel,venues} from '../gotham-landmarks.js'
 import {CARS} from '../cars.js'
@@ -574,6 +575,33 @@ test('Port Adams has two open forecourt lanes on either side of solid pumps and 
   for(const u of [-13.66,-2.18])for(let v=-6;v<=13.5;v+=.25)assert.ok(!hit(u,v,true),'entrance '+u+' '+v)
   for(const u of [-9.65,-6.46,-11.25,-4.89])assert.ok(hit(u,8.75,true),'solid '+u)
   assert.ok(hit(-2.18,16,true))
+})
+
+test('tall landmarks keep their windows through the transition from the skyline to the street',()=>{
+  const towers=landmarks.filter(tallLandmark)
+  assert.equal(towers.length,6)
+  assert.ok(skylineReach>2800&&skylineReach<3400)
+  const model=(site,draw)=>{
+    const b={fabric:true,halo(){},spill(){},caption(){},contacts:0,solid(){this.contacts++}}
+    for(const key of ['walk','city','metal','lights','props','signs','posters'])b[key]=new Batch(key)
+    b.frame=streets(b)
+    draw(b,site)
+    return b
+  }
+  let triangles=0
+  for(const site of towers){
+    const low=model(site,distantLandmark),high=model(site,landmark)
+    assert.equal(low.contacts,0)
+    assert.ok(high.contacts>0)
+    for(const key of ['city','metal','lights']){
+      assert.ok(low[key].pos.length&&low[key].pos.every(Number.isFinite),site.name)
+      triangles+=low[key].pos.length/6
+    }
+    for(const key of ['walk','props','signs','posters'])assert.equal(low[key].pos.length,0)
+    assert.ok(low.city.coords[0]>=128,site.name)
+    assert.deepEqual(high.city.coords.slice(0,low.city.coords.length),low.city.coords,site.name)
+  }
+  assert.ok(triangles<5000,triangles)
 })
 
 test('Gotham State Tower keeps its mast and illuminated collars across the skyline transition',()=>{

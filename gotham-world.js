@@ -33,6 +33,7 @@ import {harborWater} from './gotham-water.js'
 import {tenantLights} from './gotham-facades.js'
 import {furnishRooms} from './gotham-interiors.js'
 import {oppositeBuildings} from './gotham-glass.js'
+import {crownMist} from './gotham-haze.js'
 import {windowGlass} from './gotham-skyline.js'
 import {posterSheet} from './gotham-posters.js'
 import {marquees} from './gotham-retail.js'
@@ -322,6 +323,7 @@ function countyWorld(root,max,scene,city,spawn,scans,photos,ultra,buildings,frei
       'diffuseColor*=texture2D(map,street.xz/12.);')
   }
   const lighting=illumination(meshes,lights.map,scans,ultra)
+  if(ultra)for(const key of ['props','metal','lights'])crownMist(b[key].mat,horizon,key)
   marina?.prepare(meshes,lighting.lighting)
   if(max)b.exterior=(site,add)=>streamExterior(site,lighting.lighting,lights.map,add,ready)
   const finish=max?nightPaint(scene,meshes,lights.map):null
