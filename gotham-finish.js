@@ -1,3 +1,4 @@
+import {stoneLight} from './gotham-stone.js'
 import {FrontSide} from './vendor/three.core.min.js'
 import {Batch} from './scenery.js'
 
@@ -96,9 +97,38 @@ export const reliefLight=`
   outgoingLight=wallAO*(textureColor*(ambience+direct)+shine*proximity);
 `
 
+export function pavementFinish(map,stone){
+  return new Batch('Gotham · sidewalks',map,{
+    onBeforeCompile(shader){
+      // Keep the UV attribute, but skip the old texture on surveyed
+      // paving. The fallback is still shared with the city facades.
+      shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',stone?'':`
+        vec2 paving=street.xz/6.4;
+        if(vMapUv.y>=0.)diffuseColor*=textureGrad(map,(fract(paving)*.994+.003)*.25,dFdx(paving)*.2485,dFdy(paving)*.2485);
+      `)
+    }
+  })
+}
+
+const flagstones=`
+    vec2 tile=street.xz*1.25;
+    vec2 joint=min(fract(tile),1.-fract(tile));
+    vec2 size=max(fwidth(tile),vec2(.001));
+    float fade=1.-smoothstep(.07,.46,max(size.x,size.y));
+    float rim=1.-smoothstep(.001,.006+max(size.x,size.y),min(joint.x,joint.y));
+    vec3 grit=texture2D(concreteMap,street.xz*.29).rgb;
+    float stone=clamp(dot(grit,vec3(1.04,2.11,.79)),.37,1.63);
+    float wear=texture2D(stuccoMap,street.xz*.055).g;
+    outgoingLight*=mix(1.,(.61+.39*stone)*(1.-.41*rim),fade);
+    vec3 V=normalize(localSurface);
+    float grazing=pow(1.-abs(V.y),4.);
+    vec3 strip=cityLight(street.xz-V.xz*(7.+1.2*stone));
+    outgoingLight+=strip*strip*grazing*(.011+.049*wear)*fade;
+`
+
 // Worn edge blocks, hairline joints and alternating wet patches on
 // plaza paving. Use continuous world coordinates across parcel borders.
-export const pavingLight=`
+export const pavingLight=ultra=>`
   if(vMapUv.y<0.){
     bool timber=vMapUv.y> -300.;
     vec2 p=vMapUv+vec2(0.,timber?256.:512.);
@@ -122,18 +152,6 @@ export const pavingLight=`
     outgoingLight*=mix(1.,plate,wear)*(.84+.42*damp);
     outgoingLight+=sheen*lit*lit*(.025+.042*damp)*grain;
   }else{
-    vec2 tile=street.xz*1.25;
-    vec2 joint=min(fract(tile),1.-fract(tile));
-    vec2 size=max(fwidth(tile),vec2(.001));
-    float fade=1.-smoothstep(.07,.46,max(size.x,size.y));
-    float rim=1.-smoothstep(.001,.006+max(size.x,size.y),min(joint.x,joint.y));
-    vec3 grit=texture2D(concreteMap,street.xz*.29).rgb;
-    float stone=clamp(dot(grit,vec3(1.04,2.11,.79)),.37,1.63);
-    float wear=texture2D(stuccoMap,street.xz*.055).g;
-    outgoingLight*=mix(1.,(.61+.39*stone)*(1.-.41*rim),fade);
-    vec3 V=normalize(localSurface);
-    float grazing=pow(1.-abs(V.y),4.);
-    vec3 strip=cityLight(street.xz-V.xz*(7.+1.2*stone));
-    outgoingLight+=strip*strip*grazing*(.011+.049*wear)*fade;
+    ${ultra?stoneLight:flagstones}
   }
 `

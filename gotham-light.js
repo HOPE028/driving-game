@@ -248,7 +248,7 @@ export function illumination(meshes,map,scans,ultra=false){
         ${floor?`
           outgoingLight*=vec3(.092,.121,.185)+lit*vec3(.83,.77,.73);
           ${scans&&key==='road'?tar:''}
-          ${county&&key==='walk'?pavingLight:''}
+          ${county&&key==='walk'?pavingLight(ultra):''}
           vec2 glint=normalize(street.xz-cameraPosition.xz+vec2(.0001))*9.;
           vec3 spill=cityLight(street.xz+glint);
           outgoingLight+=spill*spill*vec3(.028,.024,.022);

@@ -12,6 +12,9 @@ const flange=sheet(8,824,1360,192)
 const pillars=[0,1].map(i=>sheet(1384+i*332,8,316,648))
 const caution=sheet(1384,672,648,86)
 const drain=sheet(1384,774,344,68)
+export const accessCover=sheet(1744,773,72,72)
+export const utilityVault=sheet(1824,773,120,72)
+export const tactileTile=sheet(1952,773,86,72)
 const flyers=['parkMusic','recital','midway','tickets','mural','mosaic'].map(poster)
 const plaques=[0,1,2,3].map(i=>sheet(1384+146*i,858,130,132))
 
@@ -147,6 +150,46 @@ export function bridgeMetal(plus){
     c.font='bold 14px monospace'
     c.fillText('VIADUCT',x+65,969)
     for(const m of [13,117])bolt(x+m,873,3)
+  }
+  // At street level the spare strip beside the deck drains carries
+  // cast iron, a double telecom vault and truncated warning domes.
+  rect(1740,769,84,82,'#404045')
+  for(const [r,ink] of [[33,'#29262b'],[31,'#8a8072'],[29,'#26282b'],[27,'#4e4e51']]){
+    c.beginPath()
+    c.arc(1780,809,r,0,Math.PI*2)
+    c.fillStyle=ink
+    c.fill()
+  }
+  for(let j=-4;j<=4;j++)for(let k=-4;k<=4;k++){
+    if(k*k+j*j>20||Math.abs(j)<2)continue
+    rect(1778+k*5.3,807+j*5.5,3,4,'#222326')
+    rect(1777.5+k*5.3,806+j*5.5,3,3,'#79726b')
+  }
+  for(const x of [1756,1801])rect(x,805,4,8,'#15161a')
+  c.font='900 12px Arial'
+  c.fillStyle='#a59784'
+  c.fillText('G W S',1780,813)
+  strip(1821,769,126,81,'#343639','#787771','#303037')
+  for(const x of [1828,1884]){
+    rect(x,777,55,64,'#1d2027')
+    rect(x+2,779,51,59,'#535459')
+    for(let i=0;i<8;i++)for(let j=0;j<7;j++){
+      rect(x+6+i*5.7,785+j*7.4,3,4,'#292a2c')
+      rect(x+6+i*5.7,785+j*7.4,3,1,'#aaa99b')
+    }
+    for(const h of [781,835])for(const dx of [5,50])bolt(x+dx,h,1.72)
+    rect(x+17,803,21,9,'#141919')
+    rect(x+18,809,19,2,'#818485')
+  }
+  strip(1949,769,95,80,'#b37529','#e9b348','#c18b2d')
+  for(let i=0;i<10;i++)for(let j=0;j<8;j++){
+    const x=1959+i*8,y=780+j*8.24
+    for(const [off,r,ink] of [[1,2.76,'#814922'],[-.49,2.5,'#ffeaaa'],[.4,2.15,'#e8aa3f']]){
+      c.fillStyle=ink
+      c.beginPath()
+      c.arc(x,y+off,r,0,Math.PI*2)
+      c.fill()
+    }
   }
   return new BridgeBatch(name,texture(c,8))
 }

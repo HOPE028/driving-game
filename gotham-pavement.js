@@ -1,6 +1,7 @@
+import {kerbSlabs} from './gotham-stone.js'
 export {countySigns,countySignPlan} from './gotham-gantries.js'
 export {vacant} from './gotham-network.js'
-import {dividerFace,barrierDrain,girderSkin,viaductPier} from './gotham-viaduct.js'
+import {dividerFace,barrierDrain,girderSkin,viaductPier,accessCover,utilityVault} from './gotham-viaduct.js'
 import {walkCorners,walkSites} from './gotham-walk.js'
 import {streetEdges,streetPaint,curbstones,junctionGuides} from './gotham-crossings.js'
 import {roadLamp} from './gotham-optics.js'
@@ -317,7 +318,7 @@ export function paving(b,layout,seg,near){
       }
     }
     if(!road.level&&!water){
-      for(const side of sides)band(b.walk,a,end,side*w,side*(w+4.1),-.008,0xd6d7d9)
+      for(const side of sides)band(b.walk,a,end,side*w,side*(w+4.1),-.008,0xd6d7d9,b.ultra?kerbSlabs(a,end):undefined)
     }
     // A light on a given station belongs to exactly one tile.
     const every=deck?43:slip?47:road.service?53:kind==='street'?74:53
@@ -362,7 +363,24 @@ export function paving(b,layout,seg,near){
   let edges
   if(!deck&&!slip){
     edges=streetEdges(layout.network,seg)
-    if(b.ultra&&!water&&!road.beach&&!road.service)curbstones(b,seg,edges)
+    if(b.ultra&&!water&&!road.beach&&!road.service){
+      curbstones(b,seg,edges)
+      if(ds>2.5&&seg.i%4===1&&!intersection(road,centre)&&!road.oneWay&&w>5.15){
+        const side=seg.i%8===1?-1:1
+        const f=b.frame(mid.x,mid.z,mid.nx,mid.nz)
+        const clear=(u,r)=>{
+          if(!edges)return true
+          const span=edges(a,end,side*u,r)
+          return span.length===2&&span[0]===0&&span[1]===1
+        }
+        if(clear(1.39,.56)){
+          f.strip(b.metal,side*1.39,0,.873,.873,.012,0xd5d3d2,accessCover)
+        }
+        if(clear(w+1.12,.6)){
+          f.strip(b.metal,side*(w+1.12),0,.98,.596,.014,0xdededa,utilityVault)
+        }
+      }
+    }
   }
   if(road.service||road.oneWay||kind==='street'&&w<5.15){
     if(road.oneWay)for(let s=Math.ceil((a.s-32)/83)*83+32;s<end.s&&s<road.length-12;s+=83){
@@ -376,7 +394,9 @@ export function paving(b,layout,seg,near){
       const side=(seg.i%2?1:-1)*(w-.4)
       f.strip(b.paint,side,0,.48,1.12,.016,0x242731)
       for(let i=-3;i<=3;i++)f.strip(b.paint,side,i*.14,.5,.041,.019,steel)
-      if(seg.i%3===1){
+      if(seg.i%3===1&&b.ultra){
+        f.strip(b.metal,.71,0,.87,.87,.018,0xd5d3d2,accessCover)
+      }else if(seg.i%3===1){
         for(let i=0;i<12;i++){
           const pt=(k,r)=>f.at(.71+r*Math.cos(k*Math.PI/6),.018,r*Math.sin(k*Math.PI/6))
           b.paint.quad(pt(i,.41),pt(i+1,.41),pt(i+1,.34),pt(i,.34),steel)

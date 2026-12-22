@@ -1,3 +1,4 @@
+import {courtSlabs} from './gotham-stone.js'
 import {shadeEdge} from './gotham-finish.js'
 import {roomMap} from './gotham-facades.js'
 import {tier} from './gotham-skyline.js'
@@ -21,7 +22,7 @@ export function workshop(b,site,pass,max,identity=site){
     f.wall(mat,u,y,v,W,H,undefined,color,power)
   }
   function ground(u,v,W,D,color,y=.06,mat=b.walk){
-    f.strip(mat,u,v,W,D,y,color)
+    f.strip(mat,u,v,W,D,y,color,b.ultra&&mat===b.walk?courtSlabs(u,v,W,D):undefined)
   }
   function level(y,W,H,D,k,color=0xffffff,u=0,v=d/2){
     const [a,,c]=at(u,0,v)

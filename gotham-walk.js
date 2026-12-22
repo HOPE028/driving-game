@@ -1,3 +1,4 @@
+import {tactileTile} from './gotham-viaduct.js'
 import {Batch,texture} from './scenery.js'
 import {offset,vacant} from './gotham-network.js'
 import {landAt,beachAt} from './gotham-geography.js'
@@ -95,8 +96,7 @@ export function walkCorners(b,network,a,p){
     const [x,,z]=p.at(u,0,2.39)
     if(!landAt(x,z)||!vacant(network,x,z,.34,0,.08))continue
     p.strip(b.metal,u,2.39,1.61,2.59,.021,0xada799)
-    p.strip(b.metal,u-.218*side,2.39,.601,2.35,.033,0xc49c4a)
-    for(let j=0;j<8;j++)p.strip(b.metal,u-.218*side,1.4+j*.284,.476,.041,.039,0xe8b557)
+    for(let j=0;j<5;j++)p.strip(b.metal,u-.218*side,1.45+j*.47,.601,.467,.033,0xffefdb,tactileTile)
   }
   for(const {x,z,u,d,side} of walkSites(network,a)){
     const {point:q,dir}=a

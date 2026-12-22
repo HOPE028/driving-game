@@ -1,3 +1,4 @@
+import {parkGravel} from './gotham-stone.js'
 import {parkPoster} from './gotham-posters.js'
 import {seat,lantern} from './gotham-greens.js'
 import {shadeEdge} from './gotham-finish.js'
@@ -11,7 +12,7 @@ function pathway(b,site,near){
   if(style==='circle'){
     const p=(i,r,h)=>[a.x+Math.sin(Math.PI*i/16)*r,h,a.z+Math.cos(Math.PI*i/16)*r]
     for(let j=0;j<32;j++){
-      if(!near)b.walk.quad(p(0,0,-.027),p(j,w,-.027),p(j+1,w,-.027),p(0,0,-.027),0xd5c4a5)
+      if(!near)b.walk.quad(p(0,0,-.027),p(j,w,-.027),p(j+1,w,-.027),p(0,0,-.027),0xd5c4a5,b.ultra?parkGravel:undefined)
       else{
         for(const r of [2.2,4.89,5.47])b.props.quad(p(j,r,-.013),p(j+1,r,-.013),
           p(j+1,r+.175,-.013),p(j,r+.175,-.013),r===4.89?bronze:0x584f4c)
@@ -21,7 +22,7 @@ function pathway(b,site,near){
   }
   const at=(p,d,h)=>[p.x+d*p.nx,h,p.z+d*p.nz]
   if(!near){
-    b.walk.quad(at(a,-w,-.027),at(a,w,-.027),at(c,w,-.027),at(c,-w,-.027),0xd5c4a5)
+    b.walk.quad(at(a,-w,-.027),at(a,w,-.027),at(c,w,-.027),at(c,-w,-.027),0xd5c4a5,b.ultra?parkGravel:undefined)
   }else if(style!=='gate'){
     for(const s of sides){
       const h=style==='trail'?-.019:-.014

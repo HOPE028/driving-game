@@ -6,7 +6,8 @@ import {parks,landAt,parkAt,beachAt,pavedCourt} from '../gotham-geography.js'
 import {vacant} from '../gotham-network.js'
 import {parkPlan,parkPlanting} from '../gotham-trails.js'
 import {parkPoster} from '../gotham-posters.js'
-import {streetTrees} from '../gotham-avenues.js'
+import {kerbSlabs,thresholdSlabs,courtSlabs,courtApron,parkGravel} from '../gotham-stone.js'
+import {streetTrees,treeBed} from '../gotham-avenues.js'
 import {parkFeature} from '../gotham-gardens.js'
 import {Batch} from '../scenery.js'
 
@@ -105,4 +106,31 @@ test('a gate has an open centre, luminous posts and a separate enamel name for e
     assert.ok(b.relief.pos.length>0&&b.relief.pos.every(Number.isFinite))
     assert.equal(b.solids.length,1)
   }
+})
+
+test('walks meet at shared stations and the dressed forecourt follows a rotated tapered plot',()=>{
+  const b=scene()
+  const f=b.frame(727.5,-4880,.6,.8)
+  const a=kerbSlabs({s:104.5},{s:122.6}),c=kerbSlabs({s:122.6},{s:145})
+  assert.equal(a[3],c[1])
+  assert.ok(parkGravel[2]<a[0]&&a[2]<thresholdSlabs(43,4.09)[0])
+  const street=paths.find(q=>q.trail&&q.style!=='circle')
+  parkFeature(b,street,false)
+  const path=b.walk.uv.slice(0,8)
+  assert.deepEqual(path,[8,0,9,0,9,1,8,1])
+  f.strip(b.walk,0,8,28,16,.018,0xffffff,courtSlabs(0,8,28,16))
+  courtApron(b.walk,f.at,14,9.75,13.75,0xffffff,true)
+  assert.deepEqual(b.walk.uv.slice(-16,-12),b.walk.uv.slice(-8,-4))
+  assert.deepEqual(b.walk.uv.slice(-4),[1033.75,1010.25,1014.25,1010.25])
+  assert.deepEqual(b.walk.uv.slice(0,8),path)
+  assert.equal(b.walk.pos.length/3,b.walk.uv.length/2)
+})
+
+test('close iron tree guards stay on the pavement and reuse the solid trunk',()=>{
+  const b=scene()
+  b.max=true
+  treeBed(b,{x:0,z:0,h:9.1,rx:1,rz:0})
+  assert.ok(b.relief.pos.length>1200)
+  assert.ok(b.relief.pos.every((v,i)=>Number.isFinite(v)&&Math.abs(v)<[.71,.86,.99][i%3]))
+  assert.equal(b.solids.length,0)
 })

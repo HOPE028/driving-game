@@ -9,7 +9,7 @@ import {lightPlan} from '../gotham-world.js'
 import {streets} from '../city-scenery.js'
 import {halos,illumination} from '../gotham-light.js'
 import {images,loadImages} from '../monaco-textures.js'
-import {contactShade,shopGlass} from '../gotham-finish.js'
+import {contactShade,shopGlass,pavementFinish} from '../gotham-finish.js'
 import {nightAtlas,screenAtlas} from '../gotham-art.js'
 import {windowGlass} from '../gotham-skyline.js'
 import {posterSheet} from '../gotham-posters.js'
@@ -71,14 +71,15 @@ export async function inspectParcel(site,{corner,skyline}){
     }
     windowGlass(b.city.mat,skin)
   }
-  if(b.signs.pos.length)b.signs.mat=screenAtlas(true,clock).mat
+  if(b.signs.pos.length)b.signs.mat=screenAtlas(true,clock,true).mat
+  if(b.walk.pos.length)b.walk.mat=pavementFinish(b.city.mat.map??b.posters.mat.map,true).mat
   const meshes={}
   for(const [key,batch] of Object.entries(b))if(batch instanceof Batch){
     batch.shaderInputs=batch.mat.map?true:'world'
     meshes[key]=batch.finish(root)??new T.Mesh(new T.BufferGeometry(),batch.mat)
   }
-  const {stucco,concrete}=images
-  const scans=await loadImages(null,{stucco,concrete})
+  const {stucco,concrete,asphalt,aggregate}=images
+  const scans=await loadImages(null,b.walk.pos.length?{stucco,concrete,asphalt,aggregate}:{stucco,concrete})
   const {lighting}=illumination(meshes,lamps.map,scans,true)
   lighting.set(true,false,[0,0,0])
   if(exteriors.includes(site.kind)){

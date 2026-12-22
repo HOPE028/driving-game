@@ -1,4 +1,5 @@
 import {beachAt,landAt,landmarks,reserved} from './gotham-geography.js'
+import {shadeEdge} from './gotham-finish.js'
 import {parkPlan} from './gotham-trails.js'
 import {hash,neighborhood} from './gotham-design.js'
 import {vacant,offset} from './gotham-network.js'
@@ -54,6 +55,36 @@ export function treeBed(b,site){
   f.strip(b.relief,0,0,1.39,1.93,.093,0x4d473a)
   f.strip(b.relief,0,0,1.26,1.8,.1,0x211d19)
   if(!b.max)return
+  if(b.ultra){
+    const coal=0x272b30,iron=0x4b5154
+    const r=Math.min(.347,site.h*.035+.069)
+    for(const t of [-1,1]){
+      // The grate has an opening around the trunk, with recessed iron
+      // rings and bolts at the corners. Leave the approach to each door.
+      f.box(t*.66,.122,0,.054,.045,1.89,iron,b.relief)
+      f.box(0,.122,t*.92,1.33,.045,.047,iron,b.relief)
+      shadeEdge(b,f,0,0,1.62,t*.98,.129,.34)
+      shadeEdge(b,f,0,0,site.h*.61,t*site.h*.283,.044,.26)
+      for(const s of [-1,1]){
+        f.box(t*.53,.205,s*.74,.114,.18,.122,coal,b.relief)
+        f.box(t*.53,.52,s*.74,.058,.64,.058,iron,b.relief)
+        f.strip(b.relief,t*.605,s*.849,.047,.05,.142,0x969084)
+      }
+      for(const y of [.39,.8])f.box(t*.53,y,0,.053,.044,1.53,iron,b.relief)
+    }
+    for(let i=0;i<20;i++){
+      const a=(i+.5)*Math.PI/10
+      const p=(a,r,y)=>f.at(r*Math.cos(a),y,r*Math.sin(a))
+      const bar=(u,v,l,e,y,c)=>b.relief.quad(p(u,l,y),p(u,e,y),p(v,e,y),p(v,l,y),c)
+      for(const k of [r,r+.112,r+.207])bar(a-.158,a+.158,k,k+.027,.143,iron)
+      bar(a-.027,a+.027,r,r+.231,.137,iron)
+    }
+    for(const t of [-1,1])for(let j=0;j<14;j++){
+      const u=(j-6.5)*.087,d=Math.sqrt(Math.max(0,(r+.215)**2-u*u))
+      f.strip(b.relief,u,t*(d+.9)*.5,.047,.9-d,.134,coal)
+    }
+    return
+  }
   for(let i=0;i<8;i++){
     const z=(i-3.5)*.21
     f.strip(b.relief,0,z,1.24,.079,.111,0x485360)

@@ -6,6 +6,47 @@ import {shoots} from './max-leaves.js'
 import {gotham} from './gotham-layout.js'
 import {gardenCells} from './gotham-visibility.js'
 
+// Keep large street trees planted in their tree pits, including the
+// root flare of the closest mesh. Use the same stable colour on every
+// level of a tree and darken inner branches behind the outer leaves.
+function nightCanopy(shader){
+  shader.vertexShader=shader.vertexShader.replace('leafData=leaf.xyz;',`
+    if(leaf.z<.5){
+      float root=1.-smoothstep(.04,1.31,position.y);
+      transformed.xz*=1.-root*.344*smoothstep(.43,.91,length(position.xz));
+      vColor.rgb*=.54+.43*smoothstep(.0,.86,position.y);
+    }else{
+      vec2 site=instanceMatrix[3].xz;
+      float stand=fract(dot(floor(site*.031),vec2(.3617,.744)));
+      float tree=fract(dot(floor(site),vec2(.291,.6129)));
+      float copper=smoothstep(.74,.96,stand*.62+tree*.38);
+      float sky=smoothstep(2.65,10.3,position.y);
+      float fringe=smoothstep(1.5,5.5,length(position.xz));
+      float shade=.54+.33*fringe+.25*sky;
+      vec3 cool=vec3(.68,.78,1.13)+vec3(.39,.16,-.12)*tree;
+      vec3 warm=vec3(1.87,.57,.7);
+      vColor.rgb*=shade*mix(cool,warm,copper);
+    }
+    leafData=leaf.xyz;
+  `)
+}
+const leafLight=`
+  vec3 light=lamp/(1.+.49*lamp);
+  if(leafData.z<.5){
+    // Deep bark furrows and indirect light toward the roots.
+    vec2 woodUV=vec2(plantLocal.x*.91+plantLocal.z,plantLocal.y*.159);
+    float ridges=texture2D(woodMap,woodUV*3.87).g;
+    outgoingLight*=(.58+clamp(ridges*1.95,.04,.83))*
+      (vec3(.17,.193,.265)+light*vec3(.92,.85,.84));
+  }else{
+    float green=outgoingLight.g;
+    outgoingLight+=green*vec3(.073,0.,.174);
+    vec3 sky=mix(vec3(.099,.142,.236),vec3(.255,.334,.496),crown);
+    float lower=1.-smoothstep(3.,12.3,plantWorld.y);
+    outgoingLight*=sky+light*(.48+.94*lower)*vec3(1.09,.94,.88);
+  }
+`
+
 // Use the circuit's instanced branch and leaf geometry, with local
 // illumination from the same light plan used by pavement and water.
 export function nursery(root,b,photos,light,reserve){
@@ -34,16 +75,17 @@ export function nursery(root,b,photos,light,reserve){
   const indexPlants=(items,range,shrubs)=>gardenCells(items,range,reserve?.(range,shrubs))
   const trees=createGardens(root,{textures,sun},{randomSequence,indexPlants,sunCopies:false},flora)
   const mat=trees.material,compile=mat.onBeforeCompile
-  mat.customProgramCacheKey=()=>'gotham-gardens'
+  mat.customProgramCacheKey=()=>b.ultra?'gotham-night-canopy':'gotham-gardens'
   mat.onBeforeCompile=shader=>{
     compile(shader)
+    if(b.ultra)nightCanopy(shader)
     shader.uniforms.lightPlan={value:light}
     shader.uniforms.plantArea={value:light.userData.lightArea??new T.Vector4(2330,1840,1/5120,-1/4096)}
     shader.fragmentShader='uniform sampler2D lightPlan;uniform vec4 plantArea;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
       vec2 uvLight=(plantWorld.xz+plantArea.xy)*plantArea.zw+vec2(0.,1.);
       vec3 lamp=texture2D(lightPlan,uvLight).rgb;
       float crown=smoothstep(0.,14.,plantWorld.y);
-      outgoingLight*=vec3(.11,.23,.32)+.18*crown+lamp*(1.85-crown);
+      ${b.ultra?leafLight:'outgoingLight*=vec3(.11,.23,.32)+.18*crown+lamp*(1.85-crown);'}
       #include <opaque_fragment>
     `)
   }

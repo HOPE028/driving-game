@@ -1,3 +1,4 @@
+import {courtApron} from './gotham-stone.js'
 import {workshop} from './gotham-masonry.js'
 import {theatre} from './gotham-theatre.js'
 import {municipal} from './gotham-civic.js'
@@ -35,7 +36,7 @@ export function landmark(b,site){
   const {at,d,approach}=model
   const edge=courtRadius(site,0),reach=approach+1.5,end=courtRadius(site,reach)
   model.ground(0,d/2+.75,2*edge,d+1.5,stone,.018)
-  b.walk.quad(at(-edge,.018,0),at(edge,.018,0),at(end,.018,-reach),at(-end,.018,-reach),stone)
+  courtApron(b.walk,at,edge,end,reach,stone,b.ultra)
   // On a dead end the street ribbon has a square cap but the tyre
   // test wraps around it. Continue just underneath to close the seam.
   if(site.landing){

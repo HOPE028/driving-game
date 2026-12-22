@@ -12,7 +12,7 @@ import {nightAtlas,screenAtlas} from './gotham-art.js'
 import {lamplight,lampShader} from './gotham-lamplight.js'
 import {halos,illumination,nightPaint} from './gotham-light.js'
 import {bridgeMetal} from './gotham-viaduct.js'
-import {contactShade,shopGlass} from './gotham-finish.js'
+import {contactShade,shopGlass,pavementFinish} from './gotham-finish.js'
 import {streetTrees,courtyardPlants,treeTrunk} from './gotham-avenues.js'
 import {parkPlanting,parkPlan} from './gotham-trails.js'
 import {nursery} from './gotham-parks.js'
@@ -238,14 +238,7 @@ function countyWorld(root,max,scene,city,spawn,scans,photos,ultra,buildings,frei
       polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2,...paintDetail()
     }),
     rubber:new Batch('Gotham · tyre wear',null,{transparent:true,depthWrite:false}),
-    walk:new Batch('Gotham · sidewalks',facades.mat.map,{
-      onBeforeCompile(shader){
-        shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
-          vec2 paving=street.xz/6.4;
-          if(vMapUv.y>=0.)diffuseColor*=textureGrad(map,(fract(paving)*.994+.003)*.25,dFdx(paving)*.2485,dFdy(paving)*.2485);
-        `)
-      }
-    }),
+    walk:pavementFinish(facades.mat.map,ultra&&scans?.stucco),
     lawn:new Batch('Gotham · greenways',groundTexture('grass','monza'),{
       onBeforeCompile(shader){
         shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',

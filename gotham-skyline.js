@@ -1,3 +1,4 @@
+import {thresholdSlabs} from './gotham-stone.js'
 import {roofExtras,roofTrim,steppedRoof} from './gotham-rooftops.js'
 import {awning,fascia,signTint,recess,interior,bays,tenant,canopy} from './gotham-retail.js'
 import {addBays,wallMap,finishFor,sideBays,floorHeight,sconceAt} from './gotham-facades.js'
@@ -161,7 +162,7 @@ export function frontage(b,lot,max){
   const trimBox=(u,y,v,width,height,depth,color)=>f.box(u,y,v,width,height,depth,color,b.relief)
   if(lot.inner)return
   const kerb=lot.service?1.42:4.04
-  f.strip(b.walk,0,edge-kerb/2+.12,w+.22,kerb+.24,.075,0xc6c4be)
+  f.strip(b.walk,0,edge-kerb/2+.12,w+.22,kerb+.24,.075,0xc6c4be,b.ultra?thresholdSlabs(w+.22,kerb+.24):undefined)
   f.wall(b.relief,0,.025,edge-kerb,w+.22,.15,undefined,0x868788)
   trimBox(0,4.95,edge-.22,w+.14,.29,.58,accent)
   trimBox(0,high-.32,edge-.12,w+.16,.52,.47,accent)
