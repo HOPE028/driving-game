@@ -264,8 +264,9 @@ try{
             camera.position.set(...pt(u,2.46,v))
             camera.lookAt(...pt(a,inspect?6:10,c))
           }else if(site&&skyline&&begin===-10){
-            const d=site.height*.88+site.depth*.5
-            camera.position.set(site.x+site.rx*(t-.45)*42-d*site.rz,site.height*.32,site.z+site.rz*(t-.45)*42+d*site.rx)
+            // Clear neighbouring towers when checking the tall skyline.
+            const tall=site.height>=250,d=site.height*(tall?1.02:.88)+site.depth*.5
+            camera.position.set(site.x+site.rx*(t-.45)*42-d*site.rz,site.height*(tall?.7:.32),site.z+site.rz*(t-.45)*42+d*site.rx)
             camera.lookAt(site.x,site.height*.5,site.z)
           }else if(site&&inspect)camera.lookAt(site.x,Math.min(17,site.height*.27),site.z)
           else camera.lookAt(car.x+heading*at.nz*34,at.y+3.5+heading*at.grade*34,car.z-heading*at.nx*34)

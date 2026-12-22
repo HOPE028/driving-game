@@ -81,8 +81,8 @@ export async function inspectParcel(site,{corner,skyline}){
       clock.value=now/1000
       const k=corner||1
       if(begin===-10&&skyline){
-        camera.position.set(...pt(k*w*(.67+t*.24),h*.52,-h*.78-w*.31))
-        camera.lookAt(...pt(0,h*.44,d*.41))
+        camera.position.set(...pt(k*w*(.67+t*.24),h*.52,-h*.89-w*.31))
+        camera.lookAt(...pt(0,h*.5,d*.41))
       }else if(begin===-10){
         camera.position.set(...pt(k*w*(.91-t*.19),5,d+Math.max(25,.42*w)))
         camera.lookAt(...pt(k*w*.1,Math.min(17,h*.27),d-1))

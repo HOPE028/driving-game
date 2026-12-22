@@ -511,3 +511,24 @@ test('Port Adams has two open forecourt lanes on either side of solid pumps and 
   for(const u of [-9.65,-6.46,-11.25,-4.89])assert.ok(hit(u,8.75,true),'solid '+u)
   assert.ok(hit(-2.18,16,true))
 })
+
+test('Gotham State Tower keeps its mast and illuminated collars across the skyline transition',()=>{
+  const site=landmarks.find(s=>s.kind==='state')
+  const rings=draw=>{
+    const b={halo(){},spill(){},caption(){},solid(){}}
+    for(const key of ['walk','city','metal','props','lights'])b[key]=new Batch(key)
+    b.frame=streets(b)
+    draw(b,site)
+    const elevations=new Set(),{pos}=b.lights
+    for(let i=0;i<pos.length;i+=3){
+      const y=pos[i+1]
+      if(y<340)continue
+      assert.ok(Math.hypot(pos[i]-site.x,pos[i+2]-site.z)<3)
+      elevations.add(y)
+    }
+    assert.ok(elevations.size>10)
+    assert.ok(Math.abs(Math.max(...elevations)-site.height)<.2)
+    return elevations
+  }
+  assert.deepEqual(rings(landmark),rings(distantLandmark))
+})
