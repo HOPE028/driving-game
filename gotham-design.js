@@ -1,4 +1,4 @@
-import {blockProfile} from './gotham-profiles.js'
+import {blockProfile,towerPlans} from './gotham-profiles.js'
 import {metre} from './gotham-geography.js'
 
 // The survey address determines the entire elevation, including across a
@@ -80,9 +80,16 @@ export function design(lot,district){
   const [lo,hi]=floorsByType[type]
   const neon=!inner&&district==='central'&&/^(Times Square|Theatre Row|Design Way)$/.test(lot.street)
   const billboard=!inner&&district==='central'&&(neon||(seed>>>4)%5===0)&&w>15
-  const profile=blockProfile(lot,type,roll,billboard)
+  const plan=inner?hash(seed,167):0
+  const form=towerPlans[plan%towerPlans.length]
+  const profile=blockProfile(lot,type,roll,billboard,plan,form)
+  const towerPlan=profile?.group==='round'&&form!=='round'?form:null
   const pitch=profile?.pitch??(type===8?4.8:3.36)
-  const floors=profile?profile.stories-1:lo+(seed>>>13)%(hi-lo+1)
+  // Re-use the two marina podium dimensions and measured floor pitch.
+  // The original round towers stay full height. The adjoining hotels
+  // and offices give back whole storeys for their terraces and machinery.
+  const floors=towerPlan?profile.podium-1+Math.round((profile.stories-profile.podium)*(.62+((plan>>>8)%44)*.01)):
+    profile?profile.stories-1:lo+(seed>>>13)%(hi-lo+1)
   const style=families[family].type
   const shape=(roll>>>20)%5,roof=(seed>>>7)%5
   const use=inner?'back':uses[type][(roll>>>15)%3]
@@ -111,6 +118,7 @@ export function design(lot,district){
   lot.billboard=billboard
   lot.docks=type===8
   lot.profile=profile
+  lot.towerPlan=towerPlan
   const podium=profile?profile.podium-1:Math.round(floors*[.84,.75,.64,.79,.7][shape])
   lot.baseHeight=crown?4.85+podium*pitch:height
   return lot

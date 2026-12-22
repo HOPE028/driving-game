@@ -49,10 +49,21 @@ const commercial=survey('merchant',[
 // three on the end, recessed lobbies, a deep fascia and rooftop machinery.
 const [office]=survey('office',[[30.78,19.98,20,3.14,0,0,3.12]])
 const cylinders=survey('round',[[35.59,35.59,28,3.36,2],[58.39,59.36,49,3.51,3,0,7.2]])
+// Extra options for an interior lot large enough for the two waterfront
+// podiums. A conventional block or offices can occupy the same lot.
+export const towerPlans=['round','exchange','flat','wedge','office','loggias',
+  'setback','hotel','setback','flat','lantern','wing']
 const classes=[low,low,mid,mid,high,high,commercial,commercial,industrial,low]
-export function blockProfile(lot,type,roll,billboard){
+export function blockProfile(lot,type,roll,billboard,plan,form){
   if(billboard||lot.width<9)return null
-  if(lot.inner&&type>=2&&type<=5&&roll%5===0)return cylinders[(roll>>>3)%2]
+  if(lot.inner&&type>=2&&type<=5&&roll%5===0){
+    // District use already depends on roll % 5. An independent draw
+    // keeps the entire coastal residential strip from matching one plan.
+    if(form==='flat')return mid[(plan>>>8)%mid.length]
+    if(form==='office')return office
+    if(form==='setback')return high[(plan>>>8)%high.length]
+    return cylinders[(roll>>>3)%2]
+  }
   if(type===5&&roll%6===1&&lot.width>18)return office
   if((roll>>>17)%10>=6)return null
   // Prefer a compatible plan, with a second candidate so neighbours

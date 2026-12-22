@@ -1,0 +1,152 @@
+import {wallMap} from './gotham-facades.js'
+import {panel} from './gotham-art.js'
+
+const steel=0x3b485a,pearl=0xb5b5ac,iron=0x263043,limestone=0xcfb992
+const patina=0x44716d,copper=0xb3794a,bronze=0x876345,gold=0xffbd56,ice=0xb7ecff
+const both=[-1,1]
+
+// Above the surveyed podium. The same floor boundaries and lights
+// belong to the skyline and the live block. Only thin hardware drops
+// away in the distance. Each floor plate is a clipped rectangle, with
+// optional offset and different cuts at each end of a long facade.
+export function watersideTower(b,f,lot,close){
+  const {profile,width,depth,towerPlan:plan,seed,baseHeight:base,height:top}=lot
+  const stories=lot.floors-profile.podium+1,pitch=profile.pitch
+  const w=width*.427,d=depth*.424
+  const fine=close&&b.fabric&&b.ultra
+  const {metal,city,lights}=b
+  const {at}=f
+  const plate=(x,z,cut=.15,u=0,v=0,end=cut)=>{
+    const a=Math.min(x,z)*cut,c=Math.min(x,z)*end
+    return [[u-x+a,v-z],[u+x-c,v-z],[u+x,v-z+c],[u+x,v+z-c],
+      [u+x-c,v+z],[u-x+a,v+z],[u-x,v+z-a],[u-x,v-z+a]]
+  }
+  function ring(p,y,Y,tint,layer=metal,scale=1,high=p,slope=0,strength=1){
+    const point=(q,i,h,rise)=>at(q[i][0]*scale,h+rise*q[i][0],q[i][1]*scale)
+    let a=point(p,7,y,high===p?slope:0),A=point(high,7,Y,slope)
+    for(let i=0;i<8;i++){
+      const c=point(p,i,y,high===p?slope:0),C=point(high,i,Y,slope)
+      layer.quad(a,c,C,A,tint,undefined,strength*(layer===metal?.63+.39*(i%4)/3:1))
+      a=c
+      A=C
+    }
+  }
+  function lid(p,y,tint,slope=0){
+    const points=p.map(([x,z])=>at(x,y+slope*x,z))
+    for(let i=1;i<7;i+=2)metal.quad(points[0],points[i],points[i+1],points[i+2],tint)
+  }
+  // All corners have their own bank of glazing. Use one continuous
+  // suite key on each long elevation, with whole bays around the bends.
+  function block(p,start,end,id,tint,ledge,rails=0){
+    const y=base+start*pitch,Y=base+end*pitch
+    const lo=p.map(([x,z])=>at(x,y,z)),hi=p.map(([x,z])=>at(x,Y,z))
+    for(let i=0;i<8;i++){
+      const j=(i+1)%8
+      const [x,z]=p[i],dx=p[j][0]-x,dz=p[j][1]-z
+      const len=Math.hypot(dx,dz),bays=Math.max(1,Math.round(len/(id===3?2.37:3.16)))
+      const uv=b.fabric?wallMap(id,bays,end-start,seed+i*2351+start*341):
+        panel(id===0?2:5,bays/8,(end-start)/8,i*.125)
+      city.quad(lo[i],lo[j],hi[j],hi[i],tint,uv,i===0||i===2?.99:.82)
+      if(!fine||!rails)continue
+      const out=rails/len,u=x*1.012,v=z*1.012
+      metal.quad(at(u,y,v),at(u+dx*out,y,v+dz*out),at(u+dx*out,Y,v+dz*out),at(u,Y,v),ledge)
+    }
+    if(close){
+      lid(p,Y,steel)
+      ring(p,Y-.53,Y+.08,ledge,metal,1.018)
+    }
+    return Y
+  }
+  const box=(x,y,z,dx,h,dz,tint,batch=metal)=>f.box(x,y+h/2,z,dx,h,dz,tint,batch)
+  function mast(h,tall){
+    box(0,h,0,.38,tall,.38,pearl)
+    box(0,h+tall-.26,0,.42,.48,.42,0xff4737,lights)
+    if(fine)for(let j=0;j<3;j++)box(0,h+1+j*.53,0,.9,.14,.9,iron)
+  }
+  if(plan==='exchange'||plan==='hotel'){
+    // Copper mansard hotel and the narrower stepped Deco exchange.
+    const hotel=plan==='hotel'
+    const m=Math.round(stories*(hotel?.74:.63)),n=stories-(hotel?2:4)
+    const p=plate(w,d,hotel?.31:.13),q=plate(w*.79,d*.79,.18),r=plate(w*.58,d*.58,.29)
+    const mid=block(p,0,m,hotel?6:0,hotel?0xd0aea1:0xf8dfb7,limestone,.39)
+    block(q,m,n,hotel?0:11,0xf1dcbe,bronze,.35)
+    block(r,n,stories,11,0xf7d0ac,copper,.28)
+    ring(q,mid-.08,mid+.54,bronze,metal,1.07)
+    if(b.ultra)ring(p,mid-.66,mid-.46,gold,lights,1.023)
+    const ridge=plate(w*(hotel?.39:.21),d*(hotel?.32:.23),.19)
+    const h=top+(hotel?8.1:12.8)
+    ring(r,top,h,patina,metal,1,ridge)
+    lid(ridge,h,bronze)
+    ring(ridge,h-.08,h+.55,copper,metal,1.03)
+    if(hotel){
+      for(const sign of both)box(w*sign*.28,top+6,0,1.13,4.31,2.27,limestone)
+    }else{
+      box(0,h,0,3.7,3.18,3.5,bronze)
+      box(0,h+1.5,0,3.78,1.04,3.58,gold,lights)
+      mast(h+3,10.2)
+    }
+    if(fine)for(let i=0;i<8;i++){
+      const [u,v]=p[i],[x,z]=ridge[i]
+      box(u,base,v,.62,mid-base+1.36,.65,limestone)
+      box(u,mid+.72,v,.42,1.38,.45,copper)
+      const [a,c]=r[i]
+      metal.quad(at(a-.09,top,c*1.02),at(a+.09,top,c*1.02),at(x+.09,h+.17,z*1.02),at(x-.09,h+.17,z*1.02),copper)
+    }
+  }else if(plan==='wedge'){
+    // Sloped roof lights conceal the mechanical floor under a zinc hood.
+    const p=plate(w*.96,d,.13,0,0,.6)
+    block(p,0,stories,3,0x87c9dd,pearl,.21)
+    const incline=(seed%2?1:-1)*.46,h=top+w*.46+2.24
+    const upper=p.map(([x,z])=>[x*.93,z*.93])
+    ring(p,top,h,steel,metal,1,upper,incline)
+    lid(upper,h,iron,incline)
+    ring(upper,h-.89,h-.33,ice,lights,1.012,upper,incline,.67)
+    if(fine){
+      for(let j=3;j<stories;j+=5)ring(p,base+j*pitch-.3,base+j*pitch+.17,steel,metal,1.017)
+      for(const [x,z] of p){
+        box(x,base,z,.29,top-base,.32,pearl)
+      }
+    }
+  }else if(plan==='loggias'){
+    // Broad, shaded apartment loggias along the harbour.
+    const p=plate(w*.95,d*.93,.48),q=plate(w*.8,d*.76,.44)
+    const m=stories-3
+    block(p,0,m,2,0xd6d1c9,limestone,.4)
+    block(q,m,stories,4,0xc5e7fa,pearl)
+    box(0,top,0,w*.91,3.21,d*.73,steel)
+    box(0,top+3.19,0,w*.98,.39,d*.8,pearl)
+    if(close)for(let i=0;i<m;i+=fine?1:3){
+      const y=base+i*pitch
+      ring(p,y,y+.23,pearl,metal,1.082)
+      if(!fine)continue
+      ring(p,y+.23,y+1.16,steel,metal,1.073)
+      for(let j=0;j<8;j++){
+        const [x,z]=p[j],[u,v]=p[(j+1)%8]
+        metal.quad(at(x,y,z),at(u,y,v),at(u*1.082,y,v*1.082),at(x*1.082,y,z*1.082),iron)
+      }
+    }
+  }else if(plan==='lantern'){
+    // Faceted lantern above a dark office column.
+    const p=plate(w,d,.61),r=plate(w*.72,d*.72,.61),q=plate(w*.67,d*.67,.61)
+    block(p,0,stories,seed%2?12:5,0xaeccff,steel,.25)
+    ring(p,top,top+2,steel,metal,1,r)
+    ring(r,top+2,top+6.4,iron)
+    ring(r,top+2.37,top+5.5,seed%3?0xffce92:0x83d7ee,lights,1.012,r,0,.42)
+    ring(r,top+6.4,top+9.35,steel,metal,1,q)
+    lid(q,top+9.35,iron)
+    if(seed%2)mast(top+9.31,7.62)
+    if(close)for(const [x,z] of r)box(x,top+1.99,z,.62,4.57,.64,iron)
+    if(fine)for(let i=1;i<stories;i+=6)ring(p,base+i*pitch-.22,base+i*pitch+.22,pearl,metal,1.02)
+  }else{
+    // A long apartment wing steps back towards its off-centre lift core.
+    const sign=seed%2?1:-1,m=Math.round(stories*.57),n=stories-4
+    const p=plate(w,d,.19),q=plate(w*.72,d*.83,.12,sign*w*.208)
+    const r=plate(w*.49,d*.71,.13,sign*w*.36)
+    block(p,0,m,8,0xffe2ca,pearl,.3)
+    block(q,m,n,0,0xe2dbb4,pearl,.24)
+    block(r,n,stories,4,0xb3ccea,steel)
+    box(sign*w*.36,top,0,w*.64,4.56,d*.97,steel)
+    box(sign*w*.36,top+4.53,0,w*.68,.37,d*1.03,pearl)
+    if(fine)for(let i=0;i<m;i+=3)ring(p,base+i*pitch-.16,base+i*pitch+.2,limestone,metal,1.019)
+  }
+}

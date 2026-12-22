@@ -1,3 +1,4 @@
+import {watersideTower} from './gotham-crowns.js'
 import {wallMap} from './gotham-facades.js'
 import {panel} from './gotham-art.js'
 
@@ -46,6 +47,7 @@ function penthouse(b,f,x,y,z,w,d,h,close){
 // recesses are 3.2 m and 2.8 m on the original towers, 1.8 m on flats.
 export function steppedRoof(b,f,lot,close,tier){
   const {profile:p,width,depth,height,baseHeight:y,seed,tone,kind}=lot
+  if(lot.towerPlan)return watersideTower(b,f,lot,close)
   if(p.group==='round')return drum(b,f,lot,close)
   const middle=p.middle?y+p.pitch*p.middle:height
   const inset=p.middle?3.2:1.8

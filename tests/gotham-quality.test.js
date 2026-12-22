@@ -120,6 +120,56 @@ test('Plus adds local glass and relief with identical solid footprints in all ar
   }
 })
 
+test('high rises behind Rogers have distinct roofs with stable walls and lit windows across the stream boundary',()=>{
+  const club=landmarks.find(site=>site.kind==='yacht')
+  const rows=parcels(county.network,club.x,club.z,800)
+    .filter(q=>q.inner&&q.z>club.z&&q.z<club.z+340&&Math.abs(q.x-club.x)<300&&q.height>90)
+  assert.ok(rows.length>=5)
+  assert.ok(new Set(rows.map(q=>q.towerPlan)).size>=5)
+  assert.ok(new Set(rows.map(q=>Math.round(q.height))).size>=5)
+  const examples=new Map()
+  for(let seed=0;seed<2500;seed++){
+    const lot=design({seed,x:0,z:0,rx:1,rz:0,width:29,depth:25,inner:true},'coast')
+    if(lot.profile?.group==='round')examples.set(lot.towerPlan+':'+lot.profile.stories,lot)
+  }
+  assert.equal(examples.size,14)
+  for(const lot of examples.values()){
+    const build=(far,plus)=>{
+      const b={max:plus,ultra:plus,fabric:plus,solid(){},spill(){}}
+      for(const name of ['city','metal','lights','props'])b[name]=new Batch(name)
+      b.frame=streets(b)
+      if(far)silhouette(b,lot)
+      else skyline(b,lot)
+      if(far)assert.equal(b.props.pos.length,0)
+      for(const group of [b.city,b.metal,b.lights,b.props]){
+        assert.ok(group.coords.every(Number.isFinite)&&group.tints.every(Number.isFinite))
+        const p=group.pos
+        for(let i=0;i<p.length;i+=3){
+          assert.ok(Math.abs(p[i])<=lot.width*.5+.001&&Math.abs(p[i+2])<=lot.depth*.5+.001)
+          assert.ok(p[i+1]>=-.1&&p[i+1]<=lot.height+28)
+        }
+      }
+      return b
+    }
+    for(const plus of [true,false]){
+      const live=build(false,plus),far=build(true,plus)
+      assert.deepEqual(live.city.pos,far.city.pos)
+      assert.deepEqual(live.city.coords,far.city.coords)
+      assert.deepEqual(live.city.tints,far.city.tints)
+      assert.ok(far.metal.pos.length+far.city.pos.length+far.lights.pos.length<240*6)
+      if(!lot.towerPlan||!plus)continue
+      const {pos,coords}=live.city
+      for(let j=48;j<pos.length;j+=12){
+        // The signed normal faces outwards and the UVs span whole floors.
+        const dx=pos[j+3]-pos[j],dz=pos[j+5]-pos[j+2]
+        assert.ok(dx*pos[j+2]-dz*pos[j]>0)
+        const levels=(pos[j+7]-pos[j+1])/lot.profile.pitch
+        assert.ok(Math.abs(levels-(coords[j/3+3]-coords[j/3+1])*8)<1e-6)
+      }
+    }
+  }
+})
+
 test('setback towers leave all four upper walls exposed and keep their silhouette when streamed',()=>{
   for(let i=0;i<300;i++){
     const lot=design({x:0,z:0,rx:1,rz:0,width:35,depth:23,seed:i,street:'Grand'},'central')
