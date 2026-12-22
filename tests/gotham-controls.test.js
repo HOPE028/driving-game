@@ -53,7 +53,7 @@ test('every five, six and seven leg crossing has controlled incoming lanes and s
       assert.equal(secondsToGreen(n,phase,start+12),n.phaseCount*14-12)
     }
   }
-  assert.equal(total,66)
+  assert.equal(total,67)
   assert.equal(Math.max(...rows)+1,rows.size)
 })
 
@@ -66,7 +66,8 @@ test('bending avenues and diagonal junctions stop every approach on the correct 
     ['Rogers Yacht Basin','East River Road',4,3],
     ['Garden Avenue','Bristol 2 St',6,3],['Garden Avenue','Bristol 6 St',6,3],
     ['Garden Avenue','Bristol 12 St',6,3],['Garden Avenue','Bristol 14 St',5,3],
-    ['Gotham Heights','Bristol 10 St',6,3],['Gotham Heights','Bristol 5 Ave',4,2]
+    ['Gotham Heights','Bristol 10 St',6,3],['Gotham Heights','Bristol 5 Ave',4,2],
+    ['Gotham Heights','Bristol 11 St',5,3]
   ]){
     const matches=nodes.filter(n=>[street,cross].every(name=>n.arms.some(r=>r.road.name===name)))
     assert.equal(matches.length,1,street)
@@ -97,6 +98,29 @@ test('bending avenues and diagonal junctions stop every approach on the correct 
       const head=n.heads.find(a=>a.road.name===street&&a.dir===1)
       assert.ok(n.heads.some(h=>h.axis===head.axis&&h.road.name===cross))
       assert.deepEqual(movements(head),{ahead:true,left:false,right:true})
+    }
+  }
+})
+
+test('Aparo and Bristol keep distinct frontage and connect both directions across their shared blocks',()=>{
+  const street=name=>county.network.streets.find(r=>r.name===name)
+  const west=street('Aparo 6 Ave'),east=street('Bristol 1 Ave')
+  for(const a of [west,east]){
+    const b=a===west?east:west
+    let last=-100
+    for(const {s,node} of a.cuts){
+      assert.ok(s-last>50,a.name)
+      last=s
+      for(const cut of b.cuts)assert.ok(Math.hypot(node.x-cut.node.x,node.z-cut.node.z)>55)
+    }
+  }
+  for(const [district,rows] of [['Aparo',[2,3,5,6,9]],['Bristol',[3,4,6,7,8,10]]]){
+    for(const i of rows){
+      const link=street(district+' '+i+' St')
+      const cut=ave=>link.cuts.find(c=>c.node.arms.some(a=>a.road===ave))
+      const a=cut(west),b=cut(east)
+      assert.ok(a&&b&&b.s-a.s>55&&b.s-a.s<110,link.name)
+      if(i===6)assert.ok(a.node.signalised&&b.node.signalised)
     }
   }
 })

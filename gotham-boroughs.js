@@ -110,12 +110,47 @@ function bristolStreets(across,avenues){
   return heights
 }
 
+// The west and east district grids turn at different latitudes. Take
+// a fraction of a block from each side to form a continuous row of
+// buildable plots between Sixth and First, keeping the four ends fixed.
+function insetBoundary(across,column,steps){
+  for(const [i,t] of steps.entries()){
+    const p=across[i].at(column),q=across[i].at(column===0?1:-2)
+    p.x+=t*(q.x-p.x)
+    p.z+=t*(q.z-p.z)
+  }
+}
+
+// Carry the one-way pairs and selected cross streets to the opposite
+// avenue. Keep each landing on the exact centreline of the far block.
+function joinBoroughs(plans){
+  const road=name=>plans.find(p=>p.name===name).line
+  function extend(name,numbers,target,east){
+    const avenue=road(target)
+    for(const n of numbers){
+      const line=road(name+' '+n+' St')
+      const p=line.at(east?-1:0),q=line.at(east?-2:1)
+      for(let j=1;j<avenue.length;j++){
+        const a=avenue[j-1],b=avenue[j]
+        const {x,z}=crossingPoint(p,q,a,b)
+        if(!Number.isFinite(x)||(x-p.x)*(p.x-q.x)+(z-p.z)*(p.z-q.z)<=0)continue
+        if((x-a.x)*(x-b.x)+(z-a.z)*(z-b.z)>0)continue
+        if(east)line.push({x,z})
+        else line.unshift({x,z})
+        break
+      }
+    }
+  }
+  extend('Aparo',[2,3,5,6,9],'Bristol 1 Ave',true)
+  extend('Bristol',[3,4,6,7,8,10],'Aparo 6 Ave',false)
+}
+
 // Each survey row records the two kerb lines and how many cross streets
 // fit before the next row. This lets adjoining grids fan out, follow a
 // headland, or turn a corner together without stretching the waterfront.
 export function streetPlans(blocks=[]){
   const plans=[]
-  let heights
+  let heights,bristolCorner
   function path(kind,name,numbers){
     plans.push({kind,name,line:trace(numbers)})
   }
@@ -145,7 +180,12 @@ export function streetPlans(blocks=[]){
       }
     }
     row(...rows.at(-1))
-    if(name==='Bristol')heights=bristolStreets(across,along)
+    if(name==='Aparo')insetBoundary(across,-1,[0,.08,.23,.39,.55,.59,.57,.53,.45,.39,.3,.18,0])
+    if(name==='Bristol'){
+      heights=bristolStreets(across,along)
+      insetBoundary(across,0,[0,.1,.31,.46,.55,.59,.58,.52,.45,.36,.23,.09,0,0])
+      bristolCorner=across[10][0]
+    }
     for(let i=0;i<across.length-1;i++)for(let j=0;j<columns;j++){
       const a=across[i],b=across[i+1]
       blocks.push({name,i,j,points:[a[j],a[j+1],b[j+1],b[j]]})
@@ -177,6 +217,7 @@ export function streetPlans(blocks=[]){
   grid('Bristol',5,[
     [329,195,355,200,4],[309,221,334,236,5],[290,253,310,267,4],[284,280.1,303,286]
   ])
+  joinBoroughs(plans)
   grid('Gardens West',4,[
     [355,201,377,196,4],[341,229,354,239,4],[325,257,345,267,4],[304,286,333,291]
   ],{Ave:[1],St:[1]})
@@ -211,9 +252,9 @@ export function streetPlans(blocks=[]){
   avenue('Cape Road',[540,385,533,392])
   avenue('Amusement Mile',[285,211,301,195,312,181,328,189,338,196,351,198,368,191,382,185,396,182,417,191,431,194,449,193,465,192,484,202,501,202,516,209,509,221,505,222])
   avenue('Aparo Quay',[285,211,270,231,263,249,257,256,260,268,277,275,286,284,289,289,303,291,330,291,354,295,380,297,420,289,475,282,477,282,500,274,517,265,534,249,538,249])
-  const skyline=[...trace([270-7*12/23,249,289,260]),...heights,
+  const skyline=[position(270-7*12/23,249),bristolCorner,...heights,
     ...trace([334,219,355,201,377,196,416,194,431,194])]
-  plans.push({kind:'avenue',name:'Gotham Heights',line:skyline})
+  plans.push({kind:'avenue',name:'Gotham Heights',line:stopTangents(skyline,bristolCorner)})
   avenue('Garden Avenue',[338,196,328,222,301,262,286,284,298,306,325,319,350,333,359,339,392,346,455,371])
   avenue('Cathedral Way',[303,286,304,286,325,257,341,229,355,201,351,198])
   avenue('Museum Row',[330,291,342,273,355,244,354,239,392,251])
