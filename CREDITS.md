@@ -30,7 +30,7 @@ The [Gotham County wall materials](model/pack-facades.mjs) combine the following
 
 [ny building (fixed)](https://sketchfab.com/3d-models/ny-building-fixed-390b99171f3c4840bf44b18a3c66b312) by [John_Constantine](https://sketchfab.com/John_Constantine). The supplied model lists [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Weathered wall courses were tiled, tinted and combined with window masks.
 
-[FACHADA CRtr New York](https://sketchfab.com/3d-models/fachada-crtr-new-york-9740442ea41541d29d79ebe3274ce093) by [Roberto Domínguez](https://sketchfab.com/vmmaniac). The supplied model lists [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Limestone window surrounds and ironwork were projected, relit and cropped into repeating bays.
+[FACHADA CRtr New York](https://sketchfab.com/3d-models/fachada-crtr-new-york-9740442ea41541d29d79ebe3274ce093) by [Roberto Domínguez](https://sketchfab.com/vmmaniac). The supplied model lists [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Limestone window surrounds and ironwork were projected, relit and cropped into repeating bays. Diamond House also uses the two compressed street fronts with new display cases, side walls, balconies and lighting.
 
 [FACHADA GOHYARD](https://sketchfab.com/3d-models/fachada-gohyard-8462145d68ed4ece8b83322cee450b68) by [Roberto Domínguez](https://sketchfab.com/vmmaniac). The supplied model lists [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Two window bays were projected with baked shadows, resized and masked for lighting.
 
@@ -45,6 +45,8 @@ The [Gotham County wall materials](model/pack-facades.mjs) combine the following
 [Abadoned Building · Lowpoly](https://sketchfab.com/3d-models/abadoned-building-lowpoly-3b2e12886d00454e8d93e9a4d9419194) by [Frid.blend](https://sketchfab.com/Fridqeir). The supplied model lists [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The Fifth Avenue Printworks adapts the textured shell and mural with quantised positions, steel sills, wall lights, and a new rooftop rail.
 
 [Old Gas Station](https://sketchfab.com/3d-models/old-gas-station-e1d067211c8a4226b2393de0db8dad36) by [CGMeller](https://sketchfab.com/CGMeller). The supplied model lists [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The Port Adams forecourt reuses the station, pumps and workshop. It replaces the windows, lighting and off-site wiring, reduces texture size and adds parking and collision geometry.
+
+[Aizuwakamatsu City Hall Ver_2024](https://sketchfab.com/3d-models/aizuwakamatsu-city-hall-ver-2024-a71a86b3161941569cee5b0e7cfb8af8) by [awcblnd](https://sketchfab.com/awcblnd). The supplied model lists [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Heights Borough Hall uses the filtered and compressed administration block and records wing. The game adds a new clock, entrances, stonework, windows and courtyard.
 
 Road names draw on the [Daily Planet Guide to Gotham City](https://www.scribd.com/document/556239002/Daily-Planet-Guide-to-Gotham-City) and [DC’s notes on the film’s street signs](https://www.dc.com/blog/2022/03/04/rounding-up-the-easter-eggs-in-matt-reeves-the-batman). The interchanges and routes are original to Velocity.
 

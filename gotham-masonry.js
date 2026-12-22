@@ -1,4 +1,5 @@
 import {shadeEdge} from './gotham-finish.js'
+import {roomMap} from './gotham-facades.js'
 import {tier} from './gotham-skyline.js'
 import {poster} from './gotham-posters.js'
 
@@ -42,6 +43,16 @@ export function workshop(b,site,pass,max,identity=site){
       f.wall(b.panes,u,y,v-.039,W,H,undefined,0xb2daf8)
     }
   }
+  // Keep a room's light and furnishings still as its recess comes into view.
+  function room(u,y,v,W,H,seed=0,color=seed%3===1?null:seed%3?ice:gold,gain=1){
+    if(!b.fabric){
+      wall(u,y,v,W,H,color||glass,color?lit:body,color?.53:1)
+      return
+    }
+    f.wall(b.city,u,y,v,W,H,roomMap(seed),color||glass,(color?.63:.27)*gain)
+  }
+  const decorated=b.ultra&&b.fabric&&near
+  const tenant=(u,y)=>Math.floor(u*803+y*269+x*61+z*353)
   // A continuous band of rusticated blocks, including fractional end bays.
   function stone(u,y,v,W,H,color=0xffffff,finish='ashlar'){
     const [x0,y0,x1,y1]=poster(finish)
@@ -99,7 +110,8 @@ export function workshop(b,site,pass,max,identity=site){
   function window(u,y,v,W,H,light,trim=limestone,rounded=false){
     const t=Math.min(.27,W*.089),r=W*.5,rise=rounded?Math.min(r,H*.4):0
     const top=y+H-rise
-    wall(u,(y+top)/2,v,W-.1,top-y,glass)
+    if(decorated)room(u,(y+top)/2,v,W-.1,top-y,tenant(u,y),light)
+    else wall(u,(y+top)/2,v,W-.1,top-y,glass)
     if(rounded){
       for(let i=0;i<12;i++){
         const p=k=>at(u+Math.cos(k*Math.PI/12)*r,top+rise*Math.sin(k*Math.PI/12),v)
@@ -113,7 +125,7 @@ export function workshop(b,site,pass,max,identity=site){
     }else box(u,top,v-.1,W+.19,t,.37,trim)
     for(const s of both){
       box(u+s*r,(y+top)*.5,v-.1,t,top-y,.38,trim)
-      if(light)wall(u+s*W*.222,(y+top)/2,v-.04,W*.39,top-y-.25,light,lit,.67)
+      if(light&&!decorated)wall(u+s*W*.222,(y+top)/2,v-.04,W*.39,top-y-.25,light,lit,.67)
     }
     wall(u,(y+top)/2,v-.112,.075,top-y,iron)
     for(const j of [.64,.96])wall(u,y+(top-y)*j,v-.13,W,.1,iron)
@@ -126,7 +138,8 @@ export function workshop(b,site,pass,max,identity=site){
       const a=u+W*.5*side
       wall(a,y+1.9,v-.13,W-.13,3.53,glass)
       wall(a,y+3.27,v-.16,W-.22,.51,light,lit,.67)
-      wall(a,y+1.65,v-.16,W-.37,2.24,0x304359)
+      if(decorated&&W>.49)room(a,y+1.65,v-.16,W-.37,2.24,tenant(a,y),light,.39)
+      else wall(a,y+1.65,v-.16,W-.37,2.24,0x304359)
       if(b.panes)f.wall(b.panes,a,y+1.65,v-.178,W-.37,2.24,undefined,0xa4d0e9)
       box(a,y+1.4,v-.23,W-.23,.084,.16,casing)
       box(u+side*.22,y+1.46,v-.31,.056,.81,.07,brass)
@@ -162,5 +175,5 @@ export function workshop(b,site,pass,max,identity=site){
     return workshop(b,{...site,...face},pass,max,identity)
   }
   return {b,f,at,site,w,h,d,approach,max,near,far,body,lit,box,wall,ground,level,solid,sign,wing,flank,
-    art,stone,glow,halo,beam,arch,drum,dome,window,doors,stairs,column}
+    art,room,stone,glow,halo,beam,arch,drum,dome,window,doors,stairs,column}
 }

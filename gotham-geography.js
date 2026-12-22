@@ -89,6 +89,8 @@ function plot(kind,name,u,v,width,depth,height,angle,approach=0,landing=0){
 }
 
 export const landmarks=[
+  plot('borough','Heights Borough Hall',338.37753,211.81450,32,78,21,-0.708626,13),
+  plot('atelier','Diamond House',373.01008,620.69362,20,20,28,-1.722390,7),
   plot('printshop','Fifth Avenue Printworks',252.41978,583.07336,20,20,13,-1.836180,8),
   plot('gasoline','Port Adams Service Station',485.67338,569.86407,34,36,10,3.001884,11),
   plot('hangar','Goodwin Aircraft Hangars',79.5529,66.7896,111,74,36,1.156289,28),

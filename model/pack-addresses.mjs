@@ -12,6 +12,24 @@ const output=fileURLToPath(new URL('../models/county/',import.meta.url))
 // Each fit maps source metres to the landmark's local U, height and depth.
 // The compact binary uses signed 1/256 m steps and unsigned 16-bit UVs.
 const addresses={
+  borough:{
+    file:'aizuwakamatsu_city_hall_ver_2024',
+    fit:(x,y,z)=>[-(x+10.335)*1.92,(y-1.15)*1.92+.04,39+(z+5.615)*1.92],
+    // The original aerial alone uses over 20,000 triangles.
+    keep:p=>p.texture===0&&p.id<404&&p.id!==10&&p.id!==165,
+    sheets:[[0,1024,1024]]
+  },
+  atelier:{
+    file:'fachada_crtr_new_york',
+    fit:(x,y,z)=>[(x-.305)*1.98,y*1.98+.06,10-(z+.095)*1.98],
+    keep:p=>p.texture===0,
+    // The return used opaque white cards in place of the shop windows.
+    // Remove only those coplanar panes to open the matching display cases.
+    discard:points=>[[8.17,6.83,8.97],[8.17,11.57,13.79],[7.84,3.52,5.93],[7.84,15.37,17.76]]
+      .some(([wall,left,right])=>points.every(([u,h,v])=>
+        Math.abs(u-wall)<.014&&v>=left-.011&&v<=right+.011&&h>=1.2&&h<4.722)),
+    sheets:[[0,1536,1536]]
+  },
   printshop:{
     file:'abadoned_building__lowpoly',
     fit:(x,y,z)=>[x*1.94,.046+y*1.94,10-z*1.94],
@@ -73,7 +91,10 @@ function pack(spec,src){
       }
       return cache[i]
     }
-    for(let i=0;i<I.length;i+=3)triangle(idx(I[i]),idx(I[i+1]),idx(I[i+2]))
+    for(let i=0;i<I.length;i+=3){
+      if(spec.discard&&spec.discard([I[i],I[i+1],I[i+2]].map(j=>spec.fit(P[j*3],P[j*3+1],P[j*3+2]))))continue
+      triangle(idx(I[i]),idx(I[i+1]),idx(I[i+2]))
+    }
   }
   if(ids.size>65535||!indices.length)throw Error('Address needs a smaller exterior')
   const header=Buffer.from(new Uint32Array([0x31304347,ids.size,indices.length]).buffer)

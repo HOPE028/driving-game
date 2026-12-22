@@ -14,7 +14,7 @@ import {landmark} from '../gotham-landmarks.js'
 import {vacant} from '../gotham-network.js'
 import {businessAt,design} from '../gotham-design.js'
 import {skyline,frontage,silhouette} from '../gotham-skyline.js'
-import {finishFor,wallMap,openings,floorHeight} from '../gotham-facades.js'
+import {finishFor,wallMap,roomMap,openings,floorHeight} from '../gotham-facades.js'
 import {joinery} from '../gotham-joinery.js'
 import {doorstep} from '../gotham-fronts.js'
 import {recess,interior} from '../gotham-retail.js'
@@ -296,4 +296,18 @@ test('Grand Circus keeps a paved lap around the pool and grass in its gardens',(
   }
   assert.equal(county.locate(site.x-62,site.z,0).surface,'paving')
   assert.equal(county.locate(site.x-33,site.z-33,0).surface,'grass')
+})
+
+test('hand-built windows keep one stable room each without sampling a second wall frame',()=>{
+  const keys=new Set()
+  for(let seed=-2100;seed<=2100;seed+=5){
+    const uv=roomMap(seed).map(Math.fround)
+    const [x,y,X,Y]=uv
+    assert.ok(x>=256&&X<288&&x<X&&y<Y)
+    assert.equal(Math.floor(x*8),Math.floor(X*8))
+    assert.equal(Math.floor(y*8),Math.floor(Y*8))
+    assert.deepEqual(uv,roomMap(seed).map(Math.fround))
+    keys.add(x+' '+y)
+  }
+  assert.ok(keys.size>550)
 })

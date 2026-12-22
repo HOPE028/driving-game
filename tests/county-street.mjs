@@ -327,7 +327,7 @@ try{
       assert.ok(results.every(r=>r.bad===0),'Clock face lost illumination')
       return
     }
-    assert.deepEqual(wallSheets,[ultra?'bays-4k.webp':'bays.webp'],'Expected one wall atlas at the chosen quality')
+    if(!parcel)assert.deepEqual(wallSheets,[ultra?'bays-4k.webp':'bays.webp'],'Expected one wall atlas at the chosen quality')
     await page.evaluate(approach?()=>window.sweep(1,0,0,false):()=>window.sweep(.6,-67,-66,false))
     const totals=new Map()
     const runs=approach?[[1,[1.6,0,144,false]],[2,[1.6,144,288,false]],[3,[1.6,288,432,false]]]:

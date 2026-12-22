@@ -31,6 +31,13 @@ export function wallMap(id,across,up,seed){
   return [u,v,u+across*.125,v+up*.125]
 }
 
+// A hand-built window has its own mouldings. Reserve the next UV band
+// for clear glass and use the vertex tint as the architect's light colour.
+export function roomMap(seed){
+  const [u,v]=wallMap(0,1,1,Math.imul(seed,0x9e3779b1))
+  return [u+128+.001,v+.001,u+128+.124,v+.124]
+}
+
 export function addBays(shader,skin){
   shader.uniforms.baySheet={value:skin}
   shader.uniforms.openings={value:new Float32Array(openings.flat())}
@@ -76,10 +83,11 @@ export function addBays(shader,skin){
     if(vMapUv.x>=128.){
       vec3 V=normalize(toEye),N=normalize(surfaceNormal);
       vec2 bay=fract(coord);
+      bool customGlass=vMapUv.x>=256.;
       vec2 tile=cell-vec2(4.,0.);
       vec2 uv=(tile+.005+bay*.99)*.25;
-      vec4 sampleBay=textureGrad(baySheet,uv,dx*.2475,dy*.2475);
-      vec4 aperture=openings[clamp(int(panelId)-4,0,15)];
+      vec4 sampleBay=customGlass?vec4(.04,.05,.075,1.):textureGrad(baySheet,uv,dx*.2475,dy*.2475);
+      vec4 aperture=customGlass?vec4(0.,0.,1.,1.):openings[clamp(int(panelId)-4,0,15)];
       vec2 p=clamp((bay-aperture.xy)/(aperture.zw-aperture.xy),0.,1.);
       float footprint=max(length(dx),length(dy));
       float closeUp=(1.-smoothstep(.024,.13,footprint))*(1.-smoothstep(5625.,25600.,range2));
@@ -114,6 +122,7 @@ export function addBays(shader,skin){
         float hue=fract(groupKey*17.+key*.158);
         vec3 color=mix(vec3(1.,.53,.22),vec3(.48,.69,1.),smoothstep(.43,.73,hue));
         vec3 light=vec3(.006,.011,.022)+color*mix(.055,.57,fract(key*23.))*smoothstep(.43,.61,mix(key,groupKey,.36));
+        if(customGlass)light=vec3(.006,.011,.022)+vColor.rgb*(.73+.34*key);
         vec2 dir=-vec2(dot(V,vec3(N.z,0.,-N.x)),V.y)/max(.08,abs(dot(N,V)));
         interior=light*.79;
         if(closeUp>.001)interior=roomLight(p,dir*vec2(1.32,1.05),key,light,closeUp);

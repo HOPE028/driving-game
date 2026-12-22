@@ -481,8 +481,8 @@ test('Cape Carmine keeps one bounded fog beam near the tower and a steady distan
   assert.equal(mesh.material.depthWrite,false)
 })
 
-test('Port Adams has two open forecourt lanes on either side of solid pumps and columns',()=>{
-  const site=landmarks.find(s=>s.kind==='gasoline')
+function checkYard(kind){
+  const site=landmarks.find(s=>s.kind===kind)
   const store=new CityProps(county.heightNear)
   const b={max:true,halo(){},spill(){},caption(){},solid:(...args)=>store.addBox(...args)}
   for(const key of ['walk','road','props','lights'])b[key]=new Batch(key)
@@ -493,6 +493,19 @@ test('Port Adams has two open forecourt lanes on either side of solid pumps and 
     spec:{width:2.3,length:5.2,height:1.8},bottomY:0,
     yaw:into?Math.atan2(-site.rz,site.rx):Math.atan2(-site.rx,-site.rz)
   })
+  return hit
+}
+
+test('Heights Borough Hall leaves a full-size vehicle a clear rear route past the guardhouse and planters',()=>{
+  const hit=checkYard('borough')
+  for(const u of [6.48,7,7.52])for(let v=17.5;v<79;v+=.25)assert.ok(!hit(u,v,true),'yard lane '+u+' '+v)
+  for(const [u,v] of [[4.48,34],[.15,65],[-7.32,71],[7,12],[13.5,24],[13.5,60]]){
+    assert.ok(hit(u,v,true),'wall or planter '+u+' '+v)
+  }
+})
+
+test('Port Adams has two open forecourt lanes on either side of solid pumps and columns',()=>{
+  const hit=checkYard('gasoline')
   for(const v of [5.9,13.22])for(let u=-16;u<=10;u+=.25)assert.ok(!hit(u,v),'pump lane '+u+' '+v)
   for(const u of [-13.66,-2.18])for(let v=-6;v<=13.5;v+=.25)assert.ok(!hit(u,v,true),'entrance '+u+' '+v)
   for(const u of [-9.65,-6.46,-11.25,-4.89])assert.ok(hit(u,8.75,true),'solid '+u)

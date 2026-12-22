@@ -151,7 +151,11 @@ export function fanlight(s,u,y,v,w,h,picture,trim=limestone,power=1){
   const r=w*.5,R=Math.min(r,h*.39),H=h-R,top=y+H
   const lip=v-.31
   if(!near){
-    if(picture)s.f.wall(s.b.posters,u,y+H*.5,v,w,H,poster(picture),0xffffff,power)
+    if(s.b.ultra&&s.b.fabric&&['hearth','twilight',null].includes(picture)){
+      const seed=Math.floor(u*609+y*347+s.site.x*83+s.site.z*41)
+      const light=picture==='hearth'?gold:picture?0x91c6ff:null
+      s.room(u,y+H*.5,v,w,H,seed,light,power)
+    }else if(picture)s.f.wall(s.b.posters,u,y+H*.5,v,w,H,poster(picture),0xffffff,power)
     else wall(u,y+H*.5,v,w,H,glass)
     for(let i=0;i<12;i++){
       const p=j=>at(u+r*Math.cos(j*Math.PI/12),top+R*Math.sin(j*Math.PI/12),v)
