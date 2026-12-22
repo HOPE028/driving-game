@@ -1,3 +1,4 @@
+import {beds,inBed,verge} from './gotham-borders.js'
 import {hash} from './gotham-design.js'
 import {insideCourt,onWalk} from './gotham-courts.js'
 import {shadeEdge} from './gotham-finish.js'
@@ -12,7 +13,7 @@ export function gardenTrees(site,plant){
   const n=block?3+seed%2:w>=18?2:w>=11?1:0
   const free=(u,v,pad)=>{
     const x=site.rx*u+site.rz*v,z=site.rz*u-site.rx*v
-    if(!insideCourt(site,x,z)||onWalk(site,x,z,pad))return false
+    if(!insideCourt(site,x,z)||onWalk(site,x,z,pad)||inBed(site.beds,x,z,pad))return false
     return !site.furniture?.some(o=>(x-o.x)**2+(z-o.z)**2<(pad+(o.lamp?.24:1.13))**2)
   }
   const sign=seed%2?1:-1
@@ -90,7 +91,7 @@ function border(b,site){
       const at=(u,h,v)=>[x+a[0]+rx*u-rz*v,h,z+a[1]+rz*u+rx*v]
       for(let i=0;i<n;i++){
         const t=(i+.5)*step,u=a[0]+rx*t-rz*.06,v=a[1]+rz*t+rx*.06
-        if(onWalk(site,u,v,step*.5+.19))continue
+        if(onWalk(site,u,v,step*.5+.19)||inBed(site.beds,u,v,.13))continue
         const l=t-.5*step+.014,r=t+.5*step-.014
         const A=at(l,.107,.014),B=at(r,.107,.014),C=at(r,.107,.174),D=at(l,.107,.174)
         b.relief.quad(A,B,C,D,(seed+i)%3?0x9f9e95:0x8d908d)
@@ -116,6 +117,7 @@ function furniture(site){
       for(const sign of sides){
         const side=sign*(seed&1?-1:1),u=x+rz*1.89*side,v=z-rx*1.89*side
         if(!insideCourt(site,u,v)||onWalk(site,u,v,.43))continue
+        if(inBed(site.beds,u,v,lamp?.54:1.62))continue
         if(items.some(a=>(a.x-u)**2+(a.z-v)**2<5.48))continue
         if(!lamp&&sides.some(s=>!insideCourt(site,u+rx*s*1.43,v+rz*s*1.43)||
           onWalk(site,u+rx*s*1.32,v+rz*s*1.32,.46)))continue
@@ -130,7 +132,7 @@ function furniture(site){
     for(const s of sides)for(const k of sides){
       const u=site.width*.414*s,v=site.depth*.414*k
       const x=site.rx*u+site.rz*v,z=site.rz*u-site.rx*v
-      if(!onWalk(site,x,z,.27))return [{x,z,rx:1,rz:0,lamp:true}]
+      if(!onWalk(site,x,z,.27)&&!inBed(site.beds,x,z,.54))return [{x,z,rx:1,rz:0,lamp:true}]
     }
   }
   if(site.area>250&&seed%5<3)place(false)
@@ -192,7 +194,9 @@ export function lantern(b,f,x,v,near,solid,tall){
 export function garden(b,site,f,near){
   const {width:w,depth:d,seed,block}=site
   const side=seed%2?1:-1
+  site.beds??=beds(site)
   site.furniture??=furniture(site)
+  if(!near||b.ultra)for(const bed of site.beds)verge(b,site,bed,near)
   promenade(b,site,near)
   for(const {x,z,rx,rz,lamp,side} of site.furniture){
     const type=b.frame(site.x+x,site.z+z,rx,rz)

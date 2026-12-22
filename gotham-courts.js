@@ -134,7 +134,7 @@ export function courts(network,x,z,size,lots){
   const result=[],left=x-size/2,top=z-size/2
   const nearby=network.segments.around(x,z,size/2+146)
   if(!nearby.size)return result
-  const column=[]
+  const column=[],fronts=[]
   for(let i=Math.ceil(left/pitch);i*pitch<left+size;i++){
     const X=i*pitch
     column.length=0
@@ -142,6 +142,7 @@ export function courts(network,x,z,size,lots){
     if(!column.length)continue
     for(let j=Math.ceil(top/pitch);j*pitch<top+size;j++){
       const Z=j*pitch
+      fronts.length=0
       if(!dry(X,Z)||terminalAt(X,Z))continue
       let nearest=Infinity,rx,rz,street,deck=false,outline=square
       for(const seg of column){
@@ -162,7 +163,10 @@ export function courts(network,x,z,size,lots){
         const pad=(span??road.width)+(road.service?1.85:4.42)
         if(len<.001||len<pad-10){outline=[];break}
         if(len<pad+23){
-          outline=trim(outline,-u/len,-v/len,len-pad)
+          const nx=-u/len,nz=-v/len,limit=len-pad
+          const before=outline
+          outline=trim(outline,nx,nz,limit)
+          if(outline!==before&&!road.level&&!road.service)fronts.push({nx,nz,limit})
           if(outline.length<3)break
         }
         if(!road.level&&len<nearest){
@@ -206,11 +210,30 @@ export function courts(network,x,z,size,lots){
         lot.operation=industry(lot)
         lot.hardstand=lot.operation!=='steel'&&lot.operation!=='salvage'
       }
-      if(lot.use==='garden')lot.walks=walkways(lot,X,Z,i,j)
+      if(lot.use==='garden'){
+        lot.walks=walkways(lot,X,Z,i,j)
+        // Preserve the surviving sidewalk edges. Never fence a survey
+        // seam, building return, garage apron or viaduct support.
+        if(!deck&&lot.outline&&fronts.length)lot.fronts=sidewalks(lot,X,Z,fronts)
+      }
       result.push(lot)
     }
   }
   return result
+}
+
+function sidewalks(lot,X,Z,fronts){
+  const u=lot.x-X,v=lot.z-Z,edges=[]
+  let a=lot.outline.at(-1)
+  for(const b of lot.outline){
+    const dx=a[0]-b[0],dz=a[1]-b[1],len=Math.hypot(dx,dz)
+    if(len>3.7&&fronts.some(({nx,nz,limit})=>
+      Math.abs(nx*(a[0]+u)+nz*(a[1]+v)-limit)<.001&&Math.abs(nx*dx+nz*dz)<.001)){
+      edges.push({x:b[0],z:b[1],rx:dx/len,rz:dz/len,len})
+    }
+    a=b
+  }
+  return edges
 }
 
 function contains(points,x,z,pad=0){

@@ -11,6 +11,7 @@ import {streetTrees} from '../gotham-avenues.js'
 import {drivewayAt,vacant} from '../gotham-network.js'
 import {dressStreet} from '../gotham-sidewalk.js'
 import {parkingPlan,parkingTrees,stallWidth} from '../gotham-parking.js'
+import {beds,inBed} from '../gotham-borders.js'
 import {gardenTrees} from '../gotham-greens.js'
 import {courtyard,parkedRow} from '../gotham-courtyard-art.js'
 import {parked,parkedColor,parkedSize,parkedStyles} from '../gotham-parked.js'
@@ -73,6 +74,49 @@ test('Diamond promenade continues across lot lines with a continuous tyre surfac
   surface.release(plots)
   assert.equal(surface.blocks.size,0)
   assert.equal(grass(),'paving')
+})
+
+test('Diamond Street gets lit garden entrances with an open path through the stone piers',()=>{
+  const s=sites(448,4055).find(s=>s.id===14+127*65536)
+  const b=scene()
+  courtyard(b,s,false)
+  const gates=s.beds.filter(p=>p.gate)
+  assert.equal(gates.length,2)
+  assert.equal(gates[0].gate,-gates[1].gate)
+  assert.ok(b.lights.pos.length&&b.contact.pos.length)
+  const piers=b.objects.filter(o=>o.height===2.14)
+  assert.equal(piers.length,2)
+  assert.ok(Math.hypot(piers[1].x-piers[0].x,piers[1].z-piers[0].z)>3.6)
+  const count=b.objects.length
+  courtyard(b,s,true)
+  assert.equal(b.objects.length,count)
+  assert.ok(b.relief.pos.length>5000&&b.relief.pos.every(Number.isFinite))
+})
+
+test('planting strips follow sidewalk cuts and leave the whole path clear',()=>{
+  let gardens=0,piers=0
+  for(const pt of county.starts.map(s=>s.spawn)){
+    for(const s of sites(Math.round(pt.x/240)*240,Math.round(pt.z/240)*240,480)){
+      if(!s.fronts?.length)continue
+      assert.equal(s.use,'garden')
+      assert.ok(!s.deck&&s.outline)
+      s.beds=beds(s)
+      for(const bed of s.beds){
+        gardens++
+        if(bed.gate)piers++
+        const {x,z,rx,rz,w}=bed
+        for(let i=0;i<=16;i++)for(const v of [.19,.8,1.69]){
+          const u=w*(i/16-.5)
+          const a=x+u*rx+v*rz,b=z+u*rz-v*rx
+          assert.ok(insideCourt(s,a,b)&&!onWalk(s,a,b,.31),[s.id,u,v])
+        }
+      }
+      gardenTrees(s,(u,v,y,h,k)=>{
+        assert.ok(!inBed(s.beds,u*s.rx+v*s.rz,u*s.rz-v*s.rx,k===4?.54:.83))
+      })
+    }
+  }
+  assert.ok(gardens>300&&piers>130)
 })
 
 test('walks, seats and tree trunks stay separate within the streamed planting budget',()=>{
