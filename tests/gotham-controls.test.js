@@ -103,3 +103,47 @@ test('the Chinatown exit, its six-way junction, AI and the driver HUD use the sa
     assert.ok(slow<car.goal&&slow<3,a.road.name)
   }
 })
+
+test('the Times Square pedestrian block has three separate crossings with visible stops on every approach',()=>{
+  const streets=['Times Square','Diamond 3 Ave','Diamond 6 St']
+  const block=nodes.filter(n=>n.arms.length===2&&n.arms.every(a=>streets.includes(a.road.name)))
+  assert.equal(block.length,3)
+  const sim=new CountyTraffic([vehicle],'quiet',county.spawn,county)
+  sim.cars=[]
+  for(const n of block){
+    assert.equal(n.heads.length,4)
+    assert.equal(n.phaseCount,2)
+    for(const m of block)if(m!==n)assert.ok(Math.hypot(m.x-n.x,m.z-n.z)>65)
+    for(const a of n.heads){
+      assert.ok(a.zebra&&a.stop<34&&!a.yield)
+      const car=driver(a,2)
+      const t=28+14*a.axis-n.signalOffset
+      assert.equal(nextLight(car,t,county)?.node,n)
+      assert.equal(nextLight(car,t+14,county)?.wait,14)
+      car.path=sim.plan(car)
+      const player={x:0,z:0,groundY:40}
+      sim.time=t+14
+      sim.pace(car,player)
+      const waiting=car.goal
+      sim.time=t
+      sim.pace(car,player)
+      assert.ok(waiting<3&&waiting<car.goal,a.road.name)
+    }
+  }
+})
+
+test('drivers can catch consecutive greens in either direction through the Theatre District',()=>{
+  for(const name of ['Times Square','Diamond 6 St'])for(const dir of [-1,1]){
+    const road=county.network.streets.find(r=>r.name===name)
+    const bars=road.controls.filter(a=>a.dir===dir&&
+      (/^Diamond [2-5] Ave$/.test(a.street)||a.street==='Times Square'||a.street==='Diamond 6 St'))
+    assert.equal(bars.length,5)
+    if(dir<0)bars.reverse()
+    const start=bars[0]
+    const green=28+14*start.axis-start.node.signalOffset+4
+    for(const a of bars){
+      const t=green+Math.abs(a.bar-start.bar)/(38/3.6)
+      assert.equal(signalPhase(a.node,a.axis,t),'green',name+' at '+a.street+' '+dir)
+    }
+  }
+})

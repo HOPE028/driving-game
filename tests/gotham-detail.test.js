@@ -372,9 +372,12 @@ test('Times Square fits each LED cabinet at its setback and keeps the clock and 
     }
   }
   assert.equal(seen.size,12)
-  const cab=screens(sites.find(l=>l.address==='313:-1:128'))
-  assert.equal(cab.length,2)
-  assert.ok(cab.every(p=>![0,1,2,3,4,7].includes(p.id)))
+  const corner=sites.find(l=>l.address==='384:-1:80')
+  assert.equal(corner.street,'Times Square')
+  assert.ok(Math.hypot(corner.x-square.x,corner.z-square.z)<110)
+  assert.deepEqual(screens(corner).map(p=>p.id),[11,14])
+  const east=sites.filter(l=>['384:-1:112','384:-1:113','384:-1:120'].includes(l.address))
+  assert.equal(new Set(east.flatMap(l=>screens(l).map(p=>p.id))).size,5)
 })
 
 test('river block roof plant stays on its own building and leaves the other presets alone',()=>{

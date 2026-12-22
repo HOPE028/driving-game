@@ -1,6 +1,28 @@
 import {terminalPoint,loadingGate} from './gotham-terminal.js'
 import {trace,position,shores,beaches} from './gotham-geography.js'
 
+// Leave a triangular pedestrian block opposite the Times Square steps.
+// Sixth used to run through both sides of the boulevard for 140 m.
+// Ease out of the grid west of Third and return before Fourth, keeping
+// the two north-south crosswalks on straight, level pavement.
+function theatreBlock([a,b]){
+  const length=Math.hypot(b.x-a.x,b.z-a.z)
+  const dx=(b.x-a.x)/length,dz=(b.z-a.z)/length
+  const line=[a]
+  function sweep(from,to,start,end){
+    const count=Math.ceil((to-from)/10)
+    for(let i=0;i<=count;i++){
+      const t=i/count,s=from+(to-from)*t
+      const u=start+(end-start)*t*t*(3-2*t)
+      line.push({x:a.x+s*dx+u*dz,z:a.z+s*dz-u*dx})
+    }
+  }
+  sweep(320,511,0,53)
+  sweep(612,789,53,0)
+  line.push(b)
+  return line
+}
+
 // Each survey row records the two kerb lines and how many cross streets
 // fit before the next row. This lets adjoining grids fan out, follow a
 // headland, or turn a corner together without stretching the waterfront.
@@ -327,6 +349,8 @@ export function streetPlans(blocks=[]){
   street('Rivet St',[235,744,228,754,227,765])
   street('Shipyard Rd',[272.4,739,275,746,278,748+54/21])
   for(const road of plans.slice(first))road.freight=true
+  const sixth=plans.find(p=>p.name==='Diamond 6 St')
+  sixth.line=theatreBlock(sixth.line)
   return plans
 }
 

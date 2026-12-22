@@ -4,6 +4,18 @@ import {closestStreet,distance,nearest,offset,project,spatial} from './gotham-ne
 const dot=(a,b)=>a.nx*b.nx+a.nz*b.nz
 const legs=n=>n.arms.reduce((k,{s,road:r})=>k+Number(s>4)+Number(s<r.length-4),0)
 
+// A typical Diamond block is 290 m. At 38 km/h a driver takes one
+// cycle between avenues and half a cycle to reach the diagonal. Opposite
+// directions can share the same green, even at the crossing on Sixth.
+function theatreOffset(heads){
+  const square=heads.find(a=>a.road.name==='Times Square')
+  const sixth=heads.find(a=>a.road.name==='Diamond 6 St')
+  if(square&&sixth)return 14*(1-square.axis)
+  if(!heads.some(a=>/^Diamond [2-5] Ave$/.test(a.road.name)))return
+  if(square)return 14*square.axis
+  if(sixth)return 14*(1-sixth.axis)
+}
+
 // Count actual approaches, including the incoming slip but never the
 // outgoing one. On a bend use the tangent at the stop bar. The averaged
 // tangent at the common vertex can point between two different streets.
@@ -69,7 +81,8 @@ function streetControls(nodes,ramps,signals,segments){
         n.phaseCount=phases
         n.firstRow=row
         row+=phases
-        n.signalOffset=n.id*7%(14*phases)
+        const offset=phases===2?theatreOffset(heads):undefined
+        n.signalOffset=offset??n.id*7%(14*phases)
         n.heads=heads
         signals.insert(n,n,n,150)
       }
