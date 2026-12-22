@@ -1,4 +1,4 @@
-import {Box3,Frustum,Matrix4,Vector3} from './vendor/three.core.min.js'
+import {Box3,Frustum,Matrix4,Sphere,Vector3} from './vendor/three.core.min.js'
 
 // Keep the authored order, shared vertices and original indices. Blocks
 // follow the road or building order, with 256 triangles per bounding box.
@@ -22,6 +22,36 @@ function bounds(geometry,motion=0){
     box.max.toArray(data,i+3)
   }
   return {data,count:index.count}
+}
+
+// Packed furniture has four consecutive vertices per pair of triangles.
+// Compute both levels of bounds in one pass over the uploaded floats.
+export function boundQuadSections(g){
+  const p=g.attributes.position.array,count=g.index.count
+  const box=g.boundingBox=new Box3()
+  const data=new Float64Array(6*Math.ceil(count/blockSize))
+  for(let j=0,i=0;j<p.length;i+=6){
+    let x=Infinity,y=Infinity,z=Infinity,X=-Infinity,Y=-Infinity,Z=-Infinity
+    const end=Math.min(j+2*blockSize,p.length)
+    for(;j<end;j+=3){
+      x=Math.min(x,p[j])
+      y=Math.min(y,p[j+1])
+      z=Math.min(z,p[j+2])
+      X=Math.max(X,p[j])
+      Y=Math.max(Y,p[j+1])
+      Z=Math.max(Z,p[j+2])
+    }
+    box.min.set(Math.min(x,box.min.x),Math.min(y,box.min.y),Math.min(z,box.min.z))
+    box.max.set(Math.max(X,box.max.x),Math.max(Y,box.max.y),Math.max(Z,box.max.z))
+    data[i]=x-.02
+    data[i+1]=y-.02
+    data[i+2]=z-.02
+    data[i+3]=X+.02
+    data[i+4]=Y+.02
+    data[i+5]=Z+.02
+  }
+  g.boundingSphere=box.getBoundingSphere(new Sphere())
+  if(count>=9*blockSize)sections.set(g,{data,count})
 }
 
 // Only tiles crossing a clip plane can benefit from a finer test.

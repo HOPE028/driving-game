@@ -1,5 +1,5 @@
 import {floorHeight} from './gotham-facades.js'
-import {awning,interior,recess,signTint} from './gotham-retail.js'
+import {awning,fascia,interior,recess,signTint} from './gotham-retail.js'
 import {panel} from './gotham-art.js'
 import {poster} from './gotham-posters.js'
 
@@ -14,7 +14,35 @@ export function fitShop(b,lot,f,u,bay,edge,index){
   const gold=brand==null?0xffd988:signTint(brand),color=brand==null?iron:awning(brand)
   const box=(x,y,z,w,h,d,c,mat=b.relief)=>f.box(u+x,y,edge+z,w,h,d,c,mat)
   const face=(x,y,z,w,h,c,mat=b.relief,power=1)=>f.wall(mat,u+x,y,edge+z,w,h,undefined,c,power)
+  // Standing on the pavement, the far wall should be visible between
+  // real merchandise, lights and furniture at three different depths.
+  const point=(x,y,z)=>f.at(u+x,y,edge+z)
   const shelf=bay*.236
+  const room=depth-.13
+  const round=(x,y,z,r,h,top,tint,mat=b.relief)=>{
+    const p=(i,t)=>point(x+(t?top:r)*Math.sin(i*Math.PI/4),y+t*h,z+(t?top:r)*Math.cos(i*Math.PI/4))
+    for(let i=0;i<8;i++){
+      mat.quad(p(i,0),p(i+1,0),p(i+1,1),p(i,1),tint,undefined,.78+.22*Math.sin(i*Math.PI/4))
+      if(top>0)mat.quad(p(i,1),p(i+1,1),point(x,y+h,z),point(x,y+h,z),tint)
+    }
+  }
+  if(brand!=null){
+    const span=Math.min(bay*.62,5.3)
+    box(0,2.53,room,span+.19,.93,.105,walnut)
+    f.wall(b.fascia,u,2.53,edge+room-.073,span,.785,fascia(brand),0xffffff,1.1)
+    for(const k of sides)face(0,2.53+k*.441,room-.077,span+.16,.023,brass)
+  }
+  // Recessed ceiling rails and threshold hardware seen at grazing angles.
+  for(const k of sides){
+    box(0,3.385,1.69+k*.91,bay-.51,.09,.108,iron)
+    box(k*bay*.203,3.308,1.69+k*.91,.58,.082,.122,0xffe8c2,b.lights)
+    box(0,.142,.41+k*.16,bay*.179,.03,.036,brass)
+    box(k*(bay*.5-.26),1.78,-.047,.076,3.25,.136,alloy)
+  }
+  for(let j=0;j<7;j++)face((j-3)*bay*.057,.61,depth-.938,.027,.87,brass)
+  face(0,1.036,depth-.943,bay*.483,.031,gold,b.lights)
+  box(bay*.122,1.36,depth-.697,.37,.37,.126,iron)
+  face(bay*.122,1.37,depth-.77,.308,.186,0x8abbcb,b.lights,.62)
   box(0,3.13,2.32,bay*.51,.073,.31,gold,b.lights)
   box(0,1.13,depth-.63,bay*.55,.1,.64,walnut)
   box(0,.55,depth-.63,bay*.49,1.07,.59,color)
@@ -35,8 +63,21 @@ export function fitShop(b,lot,f,u,bay,edge,index){
       box(a,.5,1.99,shelf,.73,.53,color)
       box(a,1.09,2.16,shelf,.72,.22,0x884331)
       box(a,2.92,1.16,.034,1.19,.034,iron)
-      box(a,2.33,1.16,.55,.21,.46,color)
-      box(a,2.2,1.16,.38,.06,.34,0xffcf8f,b.lights)
+      round(a,2.217,1.16,.324,.32,.093,color)
+      round(a,2.188,1.16,.307,.032,.28,0xffcf8f,b.lights)
+      // Parallel stools leave the central doorway and aisle clear.
+      round(a,.11,.645,.225,.086,.149,alloy)
+      round(a,.195,.645,.047,.417,.051,alloy)
+      round(a,.61,.645,.242,.138,.223,0x8e392f)
+      for(const k of sides){
+        const x=a+k*.103
+        round(x,.999,1.43,.055,.26,.052,k<0?0xce4321:0xe8b643)
+        round(x,1.26,1.43,.049,.081,.011,pearl)
+      }
+      for(let j=0;j<8;j++){
+        const x=a+shelf*(j-3.5)*.116
+        face(x,1.12,2.037,.017,.643,0xb76151)
+      }
     }else if(type==='lobby'){
       box(a,1.84,1.79,.41,3.57,.41,bronzeTone(index))
       for(const j of sides)face(a+.131*j,1.98,1.58,.034,2.83,gold,b.lights)
@@ -44,15 +85,51 @@ export function fitShop(b,lot,f,u,bay,edge,index){
       box(a,.96,1.01,shelf,.11,.52,brass)
       face(a,1.28,1,.59,.45,iron)
       face(a,1.3,.984,.49,.31,0x6cb3dc,b.lights)
+      for(let j=0;j<5;j++){
+        const h=1.406-j*.052
+        face(a-.012,h,.957,.357,.014,iron)
+      }
+      round(a+side*.51,1.016,1.06,.084,.52,.027,brass)
+      round(a+side*.51,1.53,1.06,.216,.247,.14,0xffdc91,b.lights)
+      for(let j=-2;j<=2;j++)box(a+j*.153,2.71,1.63,.036,1.41,.085,brass)
     }else if(type==='studio'||type==='theatre'||type==='vinyl'){
       box(a,.74,1.06,shelf,.78,.6,color)
       box(a,1.17,1.06,shelf+.07,.08,.64,pearl)
       box(a,1.97,1.36,shelf*.81,1.53,.074,iron)
+      for(const k of sides){
+        box(a+k*shelf*.392,1.955,1.299,.041,1.506,.053,brass)
+        box(a,1.955+k*.729,1.299,shelf*.82,.04,.053,brass)
+      }
+      if(type==='vinyl'){
+        for(let j=-2;j<=2;j++){
+          const x=a+shelf*j*.158
+          box(x,1.381,.793,.28,.311,.079,spines[(seed+j+2)%8])
+          face(x,1.381,.747,.154,.112,pearl)
+        }
+        box(a,1.24,.714,shelf*.826,.139,.08,walnut)
+      }else{
+        // Display plinth and a suspended pair of gallery spots.
+        for(const k of sides){
+          const x=a+shelf*k*.204
+          round(x,2.68,.78,.104,.192,.088,iron)
+          round(x,2.659,.78,.078,.021,.082,pearl,b.lights)
+        }
+        face(a,.763,.752,shelf*.61,.457,brass)
+        face(a,.763,.739,shelf*.57,.404,color)
+      }
       f.wall(b.signs,u+a,1.97,edge+1.31,shelf*.76,1.4,panel((index+seed+(side>0?2:5))%8),0xffffff,.83)
     }else if(type==='florist'){
       for(let j=-1;j<=1;j++){
         const x=a+j*shelf*.29,h=1.05+.38*(j===0)
-        box(x,.73,1,.32,.44,.36,0xa65335)
+        round(x,.53,1,.12,.394,.192,0xa65335)
+        round(x,.917,1,.217,.055,.216,0xc06040)
+        for(let k=0;k<12;k++){
+          const a=k*2.4,r=.091+.114*(k%4)
+          const tip=point(x+r*Math.cos(a),h+(.09*k)%.34,1+r*Math.sin(a))
+          const stem=point(x,.936,1)
+          const p=t=>point(x+.72*r*Math.cos(a)+t*.076,h-.019,1+.67*r*Math.sin(a))
+          b.relief.quad(stem,p(1),tip,p(-1),k%2?0x3a6123:0x55833b)
+        }
         for(const k of sides){
           face(x+.089*k,h,1+.078*k,.16,h-.56,0x658635)
           box(x+.091*k,h+.18,1+.078*k,.21,.2,.21,spines[seed%4+j+2])
@@ -66,7 +143,12 @@ export function fitShop(b,lot,f,u,bay,edge,index){
         for(let k=0;k<n;k++){
           const code=seed+j*13+index*29+k*7+side+8
           const height=.18+.029*(code%10)
-          face(a+((k+.5)/n-.5)*shelf,h+height*.5+.028,.84,shelf*.91/n,height,spines[code%8])
+          const x=a+((k+.5)/n-.5)*shelf,z=.795+(code%4)*.02
+          const w=shelf*.91/n
+          face(x,h+height*.5+.028,z,w,height,spines[code%8])
+          face(x,h+height*.64,z-.012,w*.79,.037,pearl)
+          if(type==='books')face(x,h+.062,z-.013,w,.016,brass)
+          else box(x,h+height+.071,z+.08,w*.69,.057,.145,alloy)
         }
       }
     }

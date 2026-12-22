@@ -1,4 +1,5 @@
 import {openings,finishFor,floorHeight,sideBays,sconceAt} from './gotham-facades.js'
+import {casement} from './gotham-ironwork.js'
 import {shadeEdge} from './gotham-finish.js'
 
 const iron=0x202630,steel=0x515d69,bronze=0x987141,lead=0x383947
@@ -118,9 +119,13 @@ function windows(b,lot,side,pass){
     for(let i=0;i<count;i++){
       const u=(i+(left+right)*.5)*step-width/2
       if(j<0&&(rear&&i===backDoor||main&&Math.abs(u-width*[0,-.21,.23,0][lot.variant])<span/2+1.54))continue
+      const code=seed+7*i+11*j+side+13
+      const refined=b.ultra&&b.fabric
+      const prominent=main||j<(rear?1:2)
+      if(refined)casement(b,details,id,u,bottom,span,top,tint,style,code,prominent)
       if(metal){
         if(main)rib((i+.5)*step-width/2,top-.035,step-.05,.082,.131,steel)
-        face(u,middle,.065,top-bottom,.105,iron)
+        if(!refined)face(u,middle,.065,top-bottom,.105,iron)
       }else{
         rib(u,bottom-.12,span+.29,.13,main?.35:.25,tint,false,true)
         if(!arch&&(!rear||j<1))rib(u,top,span+.28,.14,dressed?.26:.155,tint)
@@ -128,18 +133,17 @@ function windows(b,lot,side,pass){
         if(!rear&&j<(main?4:2)){
           for(const k of sides)rib(u+k*(span/2+.037),bottom,.089,top-bottom,.135,tint,true)
         }
-        if(arch&&j<3){
+        if(arch&&j<3&&!(refined&&prominent)){
           const arc=rise*(id===6?.153:.081)
           const p=(j,a)=>at(u+(span/2+a)*Math.cos(j*Math.PI/10),top+(arc+a)*Math.sin(j*Math.PI/10),.119)
           for(let k=0;k<10;k++)b.relief.quad(p(k,0),p(k+1,0),p(k+1,.106),p(k,.106),tint)
         }
-        if(id!==10&&id!==14&&id!==15&&(main||j<1)){
+        if(!refined&&id!==10&&id!==14&&id!==15&&(main||j<1)){
           face(u,middle,.056,top-bottom,.076,iron)
           face(u,middle,span,.052,.085,iron)
         }
       }
       if(j<3&&id!==10&&id!==15)pane(u,middle,span,top-bottom,.06)
-      const code=seed+7*i+11*j+side+13
       if(!dressed&&!metal&&code%13===2&&span>.85){
         const a=u-span*.18
         rib(a,bottom,.67,.396,.558,0xa39789,false,true)

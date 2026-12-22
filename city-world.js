@@ -38,7 +38,7 @@ export async function loadCity(options={}){
   const city=options.layout??hikari
   const [models,scenery]=await Promise.all([
     options.traffic==='empty'?[]:loadTrafficModels(),
-    city.county?import('./gotham-world.js').then(m=>m.loadCounty(city,options.spawn??city.spawn,options.full)):
+    city.county?import('./gotham-world.js').then(m=>m.loadCounty(city,options.spawn??city.spawn,options.full,options.ultra)):
     city.id==='gotham'?import('./gotham-scenery.js').then(m=>m.loadGotham(options.full)):cityScenery
   ])
   return (scene,id,max)=>{

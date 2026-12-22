@@ -24,6 +24,8 @@ Traffic in Hikari City and Gotham City reuses the existing exterior copies of th
 
 [Wheel Of Brisbane Ferris Wheel (Low-Poly)](https://sketchfab.com/3d-models/wheel-of-brisbane-ferris-wheel-low-poly-free-6e6178b07a594385a60452f7c1319493) by [Jotrain Models](https://sketchfab.com/Jotrain). The supplied model lists [Sketchfab Standard](https://sketchfab.com/licenses). The Amusement Mile wheel adapts the measured ring spacing, 42 gondolas and rotation period to a new steel frame, pier and illuminated cabins. Its geometry and motion are built in the game. The original asset and marks are not distributed.
 
+The [Gotham County wall materials](model/pack-facades.mjs) combine the following architectural sources with concrete and plaster from the [Monaco textures](#monaco-textures). The [high-resolution finish](model/carve-facades.mjs) reconstructs the window masks, mortar, weathering and metalwork for the 4,096 × 4,096 sheet. The game adds its own three-dimensional frames, sills, awnings, display cases and room lighting.
+
 [ny building](https://sketchfab.com/3d-models/ny-building-05986893352c424083a71c335c1e6c9c) by [John_Constantine](https://sketchfab.com/John_Constantine). The supplied model lists [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The window sashes were cropped and fitted into new brick bays.
 
 [ny building (fixed)](https://sketchfab.com/3d-models/ny-building-fixed-390b99171f3c4840bf44b18a3c66b312) by [John_Constantine](https://sketchfab.com/John_Constantine). The supplied model lists [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Weathered wall courses were tiled, tinted and combined with window masks.

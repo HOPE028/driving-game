@@ -69,13 +69,15 @@ try{
     const browser=await chromium.connect(server.wsEndpoint())
     const viewport=display?{width:1920,height:992}:{width:1280,height:720}
     const page=await browser.newPage({viewport,deviceScaleFactor:1})
-    const errors=[]
+    const errors=[],wallSheets=[]
     page.on('pageerror',e=>errors.push(e.message))
     page.on('crash',()=>errors.push('Renderer crashed'))
     page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
     await page.route('**/*',route=>{
       const href=route.request().url()
       if(!href.startsWith(url))return route.abort()
+      const file=new URL(href).pathname.split('/').at(-1)
+      if(file.startsWith('bays')&&file.endsWith('.webp'))wallSheets.push(file)
       if(href===url)return route.fulfill({contentType:'text/html',body:
         '<style>body{margin:0;background:#111}</style><script type="importmap">{"imports":{"three":"/vendor/three.module.min.js"}}</script>'})
       const path=resolve(root,decodeURIComponent(new URL(href).pathname.slice(1)))
@@ -184,7 +186,7 @@ try{
         origin.level=road.level
         car.groundY=origin.y
       }
-      const build=await loadCounty(county,origin,true)
+      const build=await loadCounty(county,origin,true,ultra)
       const sky=new T.Group()
       sky.name='Sky'
       scene.add(sky)
@@ -325,6 +327,7 @@ try{
       assert.ok(results.every(r=>r.bad===0),'Clock face lost illumination')
       return
     }
+    assert.deepEqual(wallSheets,[ultra?'bays-4k.webp':'bays.webp'],'Expected one wall atlas at the chosen quality')
     await page.evaluate(approach?()=>window.sweep(1,0,0,false):()=>window.sweep(.6,-67,-66,false))
     const totals=new Map()
     const runs=approach?[[1,[1.6,0,144,false]],[2,[1.6,144,288,false]],[3,[1.6,288,432,false]]]:

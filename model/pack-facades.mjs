@@ -1,13 +1,15 @@
-// node model/pack-facades.mjs <local directory containing the source GLBs>
+// node model/pack-facades.mjs <local directory containing the source GLBs> [--plus]
 // Compose materials, not whole building images. Each bay is a separate
 // repeating surface. Alpha stores where room lighting can shine through.
 import {mkdirSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
+import {carve} from './carve-facades.mjs'
 import {readBuilding,elevation,rgba,webp} from './building-source.mjs'
 
 const dir=process.argv[2]
 if(!dir)throw Error('Supply the local model directory')
-const tile=512,size=tile*4
+const plus=process.argv.includes('--plus'),scale=plus?2:1
+const tile=512*scale,size=tile*4
 const wall=Buffer.alloc(size*size*4)
 const source=name=>readBuilding(join(dir,name+'.glb'))
 function sheet(name,tex,width=1024,height=width){
@@ -18,7 +20,7 @@ function sheet(name,tex,width=1024,height=width){
 function projection(name,x,y,w,h){
   const src=source(name)
   try{
-    return elevation(src,{x,y,w,h,width:1536,height:2272,resolution:1536})
+    return elevation(src,{x,y,w,h,width:1536*scale,height:2272*scale,resolution:1536*scale})
   }finally{src.close()}
 }
 
@@ -48,7 +50,7 @@ function draw(id,img,crop,mask,{extent=[0,0,1,1],tone=[1,1,1],repeat=false}={}){
   }
 }
 const cut=(x,y,w,h,W,H=W)=>[x/W,y/H,(x+w)/W,(y+h)/H]
-const photo=(name,i,w=1024,h=w)=>sheet(name,i,w,h)
+const photo=(name,i,w=1024,h=w)=>sheet(name,i,w*scale,h*scale)
 const glow=(mask,threshold=34)=>(u,v,r,g,b)=>mask(u,v)*clamp((g+b-2*threshold)*.027)
 
 // Two limestone sections, one with a full-height lintel and the other
@@ -103,4 +105,5 @@ const glow=(mask,threshold=34)=>(u,v,r,g,b)=>mask(u,v)*clamp((g+b-2*threshold)*.
 }
 
 mkdirSync('textures/county',{recursive:true})
-writeFileSync('textures/county/bays.webp',webp(wall,size,size,93))
+if(plus)carve(wall,tile)
+writeFileSync('textures/county/'+(plus?'bays-4k':'bays')+'.webp',webp(wall,size,size,plus?91:93))

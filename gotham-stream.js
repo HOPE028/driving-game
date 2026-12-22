@@ -5,6 +5,7 @@ import {streetView,reflections,detachReflections} from './gotham-visibility.js'
 import {landmark,distantLandmark,entrance} from './gotham-landmarks.js'
 import {distanceToWater,landmarks} from './gotham-geography.js'
 import {buildingRanges,buildingGroups,groupDistance,buildingFinishes,fadeBuilding} from './gotham-detail.js'
+import {trimBatch} from './gotham-trim.js'
 import {Batch} from './scenery.js'
 import {exteriors} from './gotham-addresses.js'
 import {scenerySections} from './scenery-culling.js'
@@ -90,6 +91,7 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
   const batches=Object.entries(b).filter(([,v])=>v instanceof Batch)
   const ranges=buildingRanges(max),radius=ranges.shell,detail=max?257:172
   const additions=[],finishes=buildingFinishes()
+  const fineBatches=b.ultra?{...b,relief:trimBatch(b.relief)}:b
   for(const node of nodes)for(const a of node.approaches??[]){
     if(a.lead&&!a.yield)continue
     const k=owner(a.point)
@@ -237,7 +239,14 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
       for(const site of row.sites)entrance(b,site,max)
     }else{
       const fine=layer===ranges.fine
-      for(const lot of row.lots)doorstep(b,lot,fine?'fine':'street')
+      for(const lot of row.lots)doorstep(fine?fineBatches:b,lot,fine?'fine':'street')
+      if(fine&&b.ultra){
+        const mesh=fineBatches.relief.finish(root)
+        if(mesh){
+          finishes.apply(mesh,layer)
+          submit(row.meshes,mesh,'relief')
+        }
+      }
       if(max)for(const site of row.courts)courtyard(b,site,true)
     }
     pack(null,true,row.meshes,layer)

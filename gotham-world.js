@@ -28,11 +28,21 @@ import {marquees} from './gotham-retail.js'
 import {countyStream} from './gotham-stream.js'
 import {streamExterior} from './gotham-addresses.js'
 
-export async function loadCounty(city,spawn,detailed=true){
+// Load exactly one facade sheet. A cached client can keep its old
+// material if a deploy or a network interruption delays the new file.
+async function wallSheet(plus){
+  const load=bays=>loadImages(null,{bays},'county/')
+  if(plus){
+    try{return await load('bays-4k.webp')}catch{}
+  }
+  return load('bays.webp').catch(()=>null)
+}
+
+export async function loadCounty(city,spawn,detailed=true,plus=false){
   const {asphalt,aggregate,concrete,stucco,wood,leaves,cutout}=images
   const [scans,photos,buildings]=detailed?await Promise.all([
     loadImages(null,{asphalt,aggregate,concrete,stucco}),loadImages(null,{wood,leaves,cutout}),
-    loadImages(null,{bays:'bays.webp'},'county/').catch(()=>null)
+    wallSheet(plus)
   ]):[]
   return (root,max,scene,ultra=false)=>countyWorld(root,max,scene,city,spawn,scans,photos,max&&ultra,buildings)
 }
