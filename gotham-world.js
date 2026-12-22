@@ -5,6 +5,7 @@ import {bindWeather} from './wet-weather.js'
 import {CityProps} from './city-props.js'
 import {cityDebris} from './city-debris.js'
 import {streets} from './city-scenery.js'
+import {pedestrianSignals} from './gotham-walk.js'
 import {signals} from './city-roads.js'
 import {images,loadImages} from './monaco-textures.js'
 import {nightAtlas,screenAtlas} from './gotham-art.js'
@@ -185,6 +186,7 @@ function plantGardens(root,b,city,photos,map){
 }
 
 function countyWorld(root,max,scene,city,spawn,scans,photos,ultra,buildings,freight,ready){
+  const signalClock={value:0}
   const clock={value:0},fault=max?lamplight():null,lights=lightPlan(max,fault,clock)
   const facades=nightAtlas(max)
   // All shop fronts, podiums and tower walls face outward. Reject
@@ -223,6 +225,7 @@ function countyWorld(root,max,scene,city,spawn,scans,photos,ultra,buildings,frei
       }
     }),
     sand:new Batch('Gotham · tidal flats',groundTexture('grass','bahrain')),
+    walkLights:pedestrianSignals(signalClock),
     coachwork:ultra?new Batch('Gotham · parked bodywork'):null,
     props:new Batch('Gotham · piers and roof terraces'),
     hardware:new Batch('Gotham · curved standards and signal heads'),
@@ -332,6 +335,7 @@ function countyWorld(root,max,scene,city,spawn,scans,photos,ultra,buildings,frei
         scene.fog.density=car.wetness?.0031-open*.00165:.00238-open*.00151
       }
       // Signal offsets and phase boundaries are whole seconds.
+      signalClock.value=time
       const second=Math.floor(time)
       if(second!==signalSecond){
         changeLights(second)

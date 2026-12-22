@@ -1,5 +1,7 @@
 export {countySigns,countySignPlan} from './gotham-gantries.js'
 export {vacant} from './gotham-network.js'
+import {walkCorners,walkSites} from './gotham-walk.js'
+import {streetEdges,streetPaint,curbstones,junctionGuides} from './gotham-crossings.js'
 import {roadLamp} from './gotham-optics.js'
 import {agingLamp} from './gotham-lamplight.js'
 import {highwayLamp,signalMast} from './gotham-lamps.js'
@@ -351,9 +353,16 @@ export function paving(b,layout,seg,near){
     }
   }
   if(deck||slip)laneGuidance(b,seg)
+  let edges
+  if(!deck&&!slip){
+    edges=streetEdges(layout.network,seg)
+    if(b.ultra&&!water&&!road.beach&&!road.service)curbstones(b,seg,edges)
+  }
   if(road.service||road.oneWay||kind==='street'&&w<5.15){
     if(road.oneWay)for(let s=Math.ceil((a.s-32)/83)*83+32;s<end.s&&s<road.length-12;s+=83){
-      if(!intersection(road,s))directionArrow(b.paint,road,s,road.oneWay,0,false)
+      if(intersection(road,s))continue
+      const clear=edges?.(road.sample(s-3.5),road.sample(s+3.6),0,.95)
+      if(!clear||clear[0]===0&&clear[1]===1)directionArrow(b.paint,road,s,road.oneWay,0,false)
     }
     if(!intersection(road,centre)){
       const f=b.frame(mid.x,mid.z,mid.nx,mid.nz)
@@ -371,6 +380,7 @@ export function paving(b,layout,seg,near){
     }
     return
   }
+  if(!deck&&!slip)return streetPaint(b.paint,seg,edges)
   const marking=(a,c,l,r,color)=>band(b.paint,a,c,l,r,.014,color)
   const steps=Math.max(1,Math.ceil(ds/6.5))
   for(let j=0;j<steps;j++){
@@ -386,15 +396,15 @@ export function paving(b,layout,seg,near){
           b.paint.quad(xyz(p,edge(p)-.088,.016),xyz(p,edge(p)+.088,.016),
             xyz(q,edge(q)+.088,.016),xyz(q,edge(q)-.088,.016),white)
         }
-      }else if(slip){
+      }else{
         const edge=side*(w-(road.lanes===2?.8:.45))
         if(side<0&&road.open[0].some(([l,r])=>s>=l&&s<=r))continue
         const check=offset(road.sample(s),edge)
         if(vacant(layout.network,check.x,check.z,.25,check.y,check.y,road)){
           marking(p,q,edge-.074,edge+.074,white)
         }
-      }else marking(p,q,side*(w-.45)-.074,side*(w-.45)+.074,white)
-      if(!slip)marking(p,q,side*(deck?.55:.13)-.07,side*(deck?.55:.13)+.07,amber)
+      }
+      if(deck)marking(p,q,side*.55-.07,side*.55+.07,amber)
     }
   }
   if(w>7||slip&&road.lanes===2)for(let s=Math.floor(a.s/11)*11;s<end.s;s+=11){
@@ -405,7 +415,7 @@ export function paving(b,layout,seg,near){
       marking(p,q,-.08,.08,white)
       continue
     }
-    for(const side of sides)for(const lane of deck?dividers:[4.1]){
+    for(const side of sides)for(const lane of dividers){
       // Short, bold dashes delineate the new lanes. Terminate each
       // divider independently where the tapered shoulder reaches it.
       if(deck&&lane>road.halfAt((start+stop)*.5,side)-1.05)continue
@@ -448,10 +458,11 @@ export function signalMount(network,frame,approach){
   const {node}=approach
   if(!arrangements.has(node)){
     const result=new Map(),spans=[]
+    const corners=node.heads.flatMap(a=>walkSites(network,a))
     for(const a of node.heads){
       const {point:p,dir,road}=a
       const f=frame(p.x,p.z,dir*p.nx,dir*p.nz)
-      const mount=signalSite(network,f,road.width,node.legs>=5||road.level,spans)
+      const mount=signalSite(network,f,road.width,node.legs>=5||road.level,spans,corners)
       result.set(a,mount)
       if(!mount)continue
       const {u,d}=mount
@@ -463,12 +474,12 @@ export function signalMount(network,frame,approach){
   return arrangements.get(node).get(approach)
 }
 
-function signalSite(network,frame,width,compact,spans){
+function signalSite(network,frame,width,compact,spans,corners){
   let pier,fallback
   for(const {foot,away,d} of compact?compactOptions:mountOptions){
     const u=(width+away)*foot
     const [x,,z]=frame.at(u,0,d)
-    if(!vacant(network,x,z,.32,0,7.2))continue
+    if(corners.some(p=>(p.x-x)**2+(p.z-z)**2<1)||!vacant(network,x,z,.32,0,7.2))continue
     const shore=landAt(x,z)
     if(!shore&&(pier||away>1))continue
     const depth=Math.max(6.6,d)
@@ -529,21 +540,13 @@ export function furnishings(b,layout,poles,signals,max){
     frame.strip(b.lights,centre,d-.34,.88,.26,6.65,0xfff1cb)
     // Zebra stripes run across the street, but never the opposing
     // traffic on a through avenue crossing a ramp.
-    if(!slip){
+    if(!slip&&a.zebra){
+      if(b.walkLights)walkCorners(b,layout.network,a,frame)
       const count=Math.floor(w-.3)
       for(let i=-count;i<=count;i++)frame.strip(b.paint,i,2.39,.48,2.61,.026,white)
     }
     frame.strip(b.paint,single?0:w*.5,0,single?2*w-.58:w-.39,.44,.029,white)
-    if(node.legs>=5&&a.room>a.stop+22&&w>7){
-      // Carry the avenue's outer-lane guide through the broad, skewed
-      // intersection. Leave the zebra crossings and stop bars unbroken.
-      const far=a.s+dir*(a.stop-5)
-      if(far>0&&far<road.length)for(let j=5;j<a.stop*2-6;j+=3.46){
-        const q=road.sample(a.bar+dir*j),r=road.sample(a.bar+dir*(j+1.48))
-        band(b.paint,q,r,dir*4.02,dir*4.18,.024,white)
-      }
-      for(const lane of lanes)directionArrow(b.paint,road,a.bar-dir*13,dir,lane,lane>5)
-    }
+    if(!slip)junctionGuides(b,layout.network,a)
   }
 }
 

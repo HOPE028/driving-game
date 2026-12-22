@@ -1,3 +1,4 @@
+import {stopPosition} from './gotham-crossings.js'
 import {closestStreet,distance,nearest,offset,project,spatial} from './gotham-network.js'
 
 const dot=(a,b)=>a.nx*b.nx+a.nz*b.nz
@@ -6,7 +7,7 @@ const legs=n=>n.arms.reduce((k,{s,road:r})=>k+Number(s>4)+Number(s<r.length-4),0
 // Count actual approaches, including the incoming slip but never the
 // outgoing one. On a bend use the tangent at the stop bar. The averaged
 // tangent at the common vertex can point between two different streets.
-function streetControls(nodes,ramps,signals){
+function streetControls(nodes,ramps,signals,segments){
   for(const ramp of ramps)if(!ramp.to.road.level){
     const n=ramp.to.node
     n.slips??=[]
@@ -82,8 +83,15 @@ function streetControls(nodes,ramps,signals){
       if(!n.signalised&&!ramp&&incoming.filter(b=>b.road!==road).length<2)continue
       a.axis=(a.lead??a).axis
       a.yield=!n.signalised
-      const crossing=incoming.find(b=>b.road!==road&&Math.abs(dot(a,b))<.91)
-      a.street=(crossing?.road??road.to?.road??n.arms[0].road).name
+      // Name the cross street even at shallow forks. An outgoing
+      // one-way can be the cross street without an incoming head.
+      let cross,best=-Infinity
+      for(const other of n.arms)if(other.road!==road){
+        const p=other.road.sample(other.s)
+        const score=1-Math.abs(dot(p,a))+other.road.width*.027
+        if(score>best){cross=other.road;best=score}
+      }
+      a.street=(cross??road.to?.road??n.arms[0].road).name
       const wide=Math.max(0,...n.arms.map(b=>b.road===road?0:b.road.width))
       let stop=Math.max(14,wide+5.3)+(n.legs>=5?5:0)
       if(a.yield&&ramp){
@@ -96,6 +104,11 @@ function streetControls(nodes,ramps,signals){
         }
       }
       a.stop=Math.min(a.room-2,stop)
+      if(!ramp&&!a.lead){
+        const position=stopPosition(segments,a,a.stop)
+        a.stop=position.stop
+        a.zebra=position.zebra&&!a.yield
+      }
       a.bar=s-dir*a.stop
       a.point=road.sample(a.bar)
       a.node=n
@@ -203,7 +216,7 @@ export function countyJunctions(network){
     connectors.push({a:n,b:crossing,name:road.name})
     road.cuts.sort((a,b)=>a.s-b.s)
   }
-  streetControls(nodes,ramps,signals)
+  streetControls(nodes,ramps,signals,segments)
   for(const road of [...streets,...ramps])road.controls?.sort((a,b)=>a.bar-b.bar)
   return {nodes,signals,guide(add){
     function section(road,start,end,side){

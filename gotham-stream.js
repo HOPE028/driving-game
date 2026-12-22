@@ -17,6 +17,7 @@ import {terminalArt} from './gotham-terminal-art.js'
 import {courts} from './gotham-courts.js'
 import {courtyard,parkedRow} from './gotham-courtyard-art.js'
 import {shadeEdge} from './gotham-finish.js'
+import {walkSites} from './gotham-walk.js'
 import {gardenTrees} from './gotham-greens.js'
 import {parcels} from './gotham-lots.js'
 import {skyline,frontage,silhouette} from './gotham-skyline.js'
@@ -206,6 +207,7 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
     for(const seg of tile.roads)paving(b,layout,seg,false)
     for(const a of signals.get(id)??[])if(!a.yield||a.road.level){
       const {point:p,dir}=a
+      if(b.walkLights)for(const corner of walkSites(layout.network,a))b.solid(corner.x,corner.z,.28,.28,2.86)
       const [x,,z]=b.frame(p.x,p.z,p.nx*dir,p.nz*dir).at(2.1,0,5)
       b.spill([x,6.6,z],18,0xffe5ba,a.yield?.47:.81)
     }

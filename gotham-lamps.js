@@ -180,6 +180,19 @@ function signalHead(b,p,u,d,id){
     body.quad(rim(x,y,.14),rim(a,h,.14),rim(0,0,.14),rim(0,0,.14),0x995e27)
     body.quad(rim(x,y,-.143),rim(a,h,-.143),rim(0,0,-.143),rim(0,0,-.143),0xf2a039)
   }
+  if(b.ultra){
+    // Cast backs, access doors, bracket clamps and the cable conduit
+    // are often the first things visible when joining the avenue.
+    p.box(u,5.5,d+.18,.401,1.359,.097,0x5e5646,body)
+    p.box(u-.094,5.643,d+.258,.049,1.37,.055,iron,body)
+    for(let i=-1;i<=1;i++){
+      const y=5.5+i*.459
+      p.box(u,y,d+.242,.396,.39,.04,0x996d38,body)
+      p.box(u+.16,y,d+.278,.046,.182,.057,steel,body)
+      p.box(u-.098,y+.17,d+.288,.135,.067,.067,iron,body)
+    }
+    p.box(u,6.38,d+.115,.131,.097,.348,iron,body)
+  }
   wall(body,u,5.5,d-.151,.479,1.47,undefined,0x111925)
   for(let k=0;k<3;k++){
     const y=5.04+k*.46
