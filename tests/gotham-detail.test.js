@@ -499,3 +499,34 @@ test('shared photos, render targets and other upload hooks retain their backing'
   assert.equal(target.onUpdate,null)
   assert.equal(custom.onUpdate,handler)
 })
+
+test('fine window bars blend into solid walls while retaining depth and section clipping',()=>{
+  const trim=new Batch('trim').mat,glass=new Batch('pane',null,{transparent:true,depthWrite:false}).mat
+  const finishes=buildingFinishes(trim)
+  const {fine,street}=buildingRanges(true)
+  const a={material:trim},b={material:trim},pane={material:glass}
+  finishes.apply(a,street)
+  finishes.apply(b,fine)
+  finishes.apply(pane,fine)
+  const fragment=mesh=>{
+    const shader={uniforms:{},vertexShader:'#include <begin_vertex>',fragmentShader:'#include <opaque_fragment>'}
+    mesh.material.onBeforeCompile(shader)
+    return shader.fragmentShader
+  }
+  for(const mesh of [a,b]){
+    assert.equal(mesh.material.transparent,false)
+    assert.equal(mesh.material.depthWrite,true)
+    assert.notEqual(mesh.material.blending,trim.blending)
+    assert.ok(mesh.renderOrder>0)
+    const shader=fragment(mesh)
+    assert.doesNotMatch(shader,/gl_FragCoord/)
+    assert.match(shader,/discard;[\s\S]*opaque_fragment>[\s\S]*gl_FragColor.a\*=streetCoverage/)
+  }
+  assert.equal(a.material.customProgramCacheKey(),b.material.customProgramCacheKey())
+  assert.notEqual(a.material.customProgramCacheKey(),pane.material.customProgramCacheKey())
+  assert.equal(pane.material.depthWrite,false)
+  assert.match(fragment(pane),/diffuseColor.a\*=streetCoverage/)
+  finishes.dispose()
+  trim.dispose()
+  glass.dispose()
+})

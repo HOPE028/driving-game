@@ -1,4 +1,4 @@
-import {MeshBasicMaterial,Vector2,StaticDrawUsage} from 'three'
+import {MeshBasicMaterial,Vector2,StaticDrawUsage,CustomBlending,OneFactor} from 'three'
 
 // The skyline and the lit shells are the first two ranges. Add to these
 // walls rather than swapping complete buildings as the camera moves in.
@@ -70,7 +70,7 @@ export function groupDistance(row,x,z){
 // test. Glass and contact shadows already blend, so fade their alpha.
 // Use the true camera distance per vertex, independently of the group
 // used to schedule work. No frame counter noise on signs or thin rails.
-export function fadeBuilding(material,layer,streamed=false){
+export function fadeBuilding(material,layer,streamed=false,trim=false){
   const before=material.onBeforeCompile,key=material.customProgramCacheKey()
   // An unusually slow download can finish after the car has arrived.
   // Give that exterior a short dissolve over its permanent foundation.
@@ -81,7 +81,7 @@ export function fadeBuilding(material,layer,streamed=false){
   }
   material.userData.buildingBand=layer
   const uniform={value:new Vector2(layer.inner,layer.outer)}
-  material.customProgramCacheKey=()=>key+'-county-layer-'+material.transparent
+  material.customProgramCacheKey=()=>key+'-county-layer-'+(trim?'trim':material.transparent)
   material.onBeforeCompile=(shader,renderer)=>{
     before.call(material,shader,renderer)
     shader.uniforms.buildingBand=uniform
@@ -97,12 +97,14 @@ export function fadeBuilding(material,layer,streamed=false){
       streetCoverage=streetArrival*(1.-smoothstep(buildingBand.x,buildingBand.y,metres));
     `)
     shader.fragmentShader=varying+shader.fragmentShader.replace('#include <opaque_fragment>',`
-      ${material.transparent?'diffuseColor.a*=streetCoverage;':`
+      ${trim?'if(streetCoverage<=.003)discard;':
+        material.transparent?'diffuseColor.a*=streetCoverage;':`
         if(streetCoverage<1.){
           float threshold=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
           if(streetCoverage<=threshold)discard;
         }`}
       #include <opaque_fragment>
+      ${trim?'gl_FragColor.a*=streetCoverage;':''}
     `)
   }
 }
@@ -146,7 +148,7 @@ export function staticSheet(texture){
 
 // A material per finish and range, never per building or tile. Reuse
 // the light map, clock, paint probe and weather bindings of the original.
-export function buildingFinishes(){
+export function buildingFinishes(joinery){
   const variants=new Map()
   function apply(mesh,layer){
     const source=mesh.material
@@ -162,9 +164,18 @@ export function buildingFinishes(){
       const key=source.customProgramCacheKey()
       mat.customProgramCacheKey=()=>key
       mat.onBeforeCompile=(shader,renderer)=>source.onBeforeCompile(shader,renderer)
-      fadeBuilding(mat,layer)
+      // A stipple turns slender railings and mullions into sparkling
+      // dots. Blend their finish over the permanent masonry. Keep the
+      // solid depth pass and section culling. A closed surface still
+      // needs to mask the glass and rain that follow it.
+      if(source===joinery){
+        mat.blending=CustomBlending
+        mat.blendSrcAlpha=OneFactor
+      }
+      fadeBuilding(mat,layer,false,source===joinery)
       mats.set(source,mat)
     }
+    if(source===joinery)mesh.renderOrder=1
     mesh.material=mat
   }
   return {apply,dispose(){

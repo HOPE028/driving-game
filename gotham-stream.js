@@ -113,7 +113,7 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
   const tiles=new Map(),queue=[],far=new Map(),signals=new Map()
   const batches=Object.entries(b).filter(([,v])=>v instanceof Batch)
   const ranges=buildingRanges(max),radius=ranges.shell,detail=max?257:172
-  const additions=[],finishes=buildingFinishes()
+  const additions=[],finishes=buildingFinishes(b.ultra?b.relief.mat:null)
   const fleet=b.coachwork?parkedFleet(root,b,ranges,finishes):null
   const cars=fleet?{...b,sharedCars:true}:b
   const fineBatches=b.ultra?{...cars,relief:trimBatch(b.relief,true)}:b
