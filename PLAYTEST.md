@@ -28,6 +28,14 @@ I compared three wet Monaco cockpit views in installed Chrome on Apple silicon. 
 
 For a fixed-size comparison I used 2880 × 1620, three locations and eight alternating pairs of 16 draws per location. Dry Tsukuba chase views took 11.33 ms on `fca9a1f` and 11.38 ms on `61475c9`. In the latter build, going from Max to Max + took Hikari’s dry daytime chase views from 5.31 to 5.42 ms and the original Gotham’s wet cockpit views from 9.62 to 9.63 ms with Normal traffic. These measurements isolate drawing at stationary viewpoints. Use a timed drive to capture moving traffic, newly streamed blocks, network activity and stutters.
 
+### Driving into Times Square at 4K
+
+I used a fresh Chrome profile and one scene at a time, with a 384 MiB JavaScript heap limit and a 2 GiB ceiling for the browser process family. The Theatre District check used the Batmobile, normal traffic, rain, Max Max Max +, fixed maximum graphics and a 3840 × 2160 drawing buffer. Before splitting block construction across frames, the HUD read 49 FPS with a 33.4 ms p95 frame interval. A 3.9 second drive with the change recorded 236 frames and 16.7 ms at p95. Peak sampled browser RSS was 1,847 MiB. These are short local checks.
+
+For a fast approach I ran `node tests/county-street.mjs 'highway=brown/7800/-10.6' display uhd air rain profile approach`. The 432 m camera pass sampled 290 frames across three sections. The p95 frame intervals were 16.7, 16.7 and 16.8 ms. None of the 794 new building meshes observed by the probe appeared more than a metre inside its outer visibility radius. This test isolates the scenery.
+
+The CPU comparison at rest used the same Theatre District location, an empty signals list, placeholder materials and 380 streaming updates. Both versions finished with 66 blocks, 272 detail groups, 55 mirror meshes and 5,810,977 vertices. The p95 time spent loading fell from 9.5 ms to 3.3 ms. `tests/gotham-stream.test.js` checks visibility during loading and cleanup when jumping or leaving the scene.
+
 ### Gotham County block generation
 
 I compared building and courtyard placement with `2fc4451` at 2,778 street tiles plus 500 offset positions. The two versions returned the same ordered data for 47,771 lots, including 11,718 storefronts, and 28,170 courtyards. All 165,063 entries used to protect adjacent footprints matched. The lighter skyline pass and the detailed pass retained the same visible addresses.
