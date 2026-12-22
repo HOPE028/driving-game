@@ -79,6 +79,11 @@ export function workshop(b,site,pass,max,identity=site){
   function halo(u,y,v,r,color,brightness=.78){
     b.halo(at(u,y,v),r,color,brightness)
   }
+  function wash(u,y,v,r,color,brightness=.78){
+    if(!b.bloom)return halo(u,y,v,r,color,brightness)
+    // The halo shader uses this aspect ratio for flat wall fixtures.
+    f.wall(b.bloom,u,y,v,r*2,r*2,[-1,-2,1,2],color,brightness)
+  }
   function glow(u,y,v,r,color,gain=.76){
     if(!near&&!far)b.spill(at(u,y,v),r,color,gain)
   }
@@ -189,5 +194,5 @@ export function workshop(b,site,pass,max,identity=site){
     return workshop(b,{...site,...face},pass,max,identity)
   }
   return {b,f,at,site,w,h,d,approach,max,near,far,body,lit,box,wall,ground,level,solid,sign,wing,flank,
-    art,room,stone,glow,halo,beam,arch,drum,dome,window,doors,stairs,column}
+    art,room,stone,glow,halo,wash,beam,arch,drum,dome,window,doors,stairs,column}
 }

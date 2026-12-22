@@ -1,6 +1,6 @@
 import {Batch,texture,randomSequence} from './scenery.js'
 import {shopMarks,jackets,samples} from './gotham-shop-art.js'
-import {vestibule,directory} from './gotham-lobby-art.js'
+import {vestibule,directory,foyer,wayfinding} from './gotham-lobby-art.js'
 import {standards,bookcases,lintels,carvedDoors} from './gotham-public-art.js'
 import {iceHouse,backbar,velvet,pantry,greenGrocer,marketHall} from './gotham-bowery-art.js'
 import {parks} from './gotham-geography.js'
@@ -1210,7 +1210,7 @@ const prints={
   atrium:p=>vestibule(p,'bank'),
   lobby:p=>vestibule(p,'home'),
   directory,standards,bookcases,lintels,carvedDoors,
-  iceHouse,backbar,velvet,pantry,greenGrocer,marketHall
+  iceHouse,backbar,velvet,pantry,greenGrocer,marketHall,foyer,wayfinding
 }
 
 const ids=Object.keys(prints)

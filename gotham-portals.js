@@ -1,5 +1,5 @@
 import {printWindow} from './gotham-posters.js'
-import {marques} from './gotham-lobby-art.js'
+import {marques,hallSigns} from './gotham-lobby-art.js'
 import {both,bronze,brass,iron,slate,ice,gold} from './gotham-masonry.js'
 
 export function plaque(s,id,u,y,z,w,h){
@@ -10,15 +10,23 @@ export function plaque(s,id,u,y,z,w,h){
   s.f.wall(s.b.posters,u,y,z-.062,w,h,uv,0xffffff,quotes?1.32:1)
 }
 
+export function hallSign(s,name,u,y,z,w,h){
+  const i=hallSigns.indexOf(name)
+  if(i<0)throw Error('Unknown entrance sign '+name)
+  const rect=printWindow('wayfinding',i%2*256+3,(i>>1)*64+3,250,58)
+  s.box(u,y,z+.065,w+.136,h+.133,.18,bronze)
+  s.f.wall(s.b.posters,u,y,z-.063,w,h,rect,0xffffff,1.27)
+}
+
 // Put continuous hall artwork behind the bronze framework. Street
 // glass uses the same reflection as shops facing the opposite pavement.
-export function doorBank(s,x,y,z,n,pitch,id='vestibule'){
+export function doorBank(s,x,y,z,n,pitch,id='vestibule',left=6,span=500){
   const {box,wall,b,lit}=s
   const cool=id==='atrium',trim=cool?slate:bronze,rim=cool?ice:brass
   const w=pitch*n
   box(x,y+1.96,z+.09,w+.17,3.92,.36,iron)
-  s.f.wall(b.posters,x,y+1.92,z-.126,w-.16,3.63,printWindow(id,6,5,500,246),
-    0xffffff,cool?.9:1.11)
+  s.f.wall(b.posters,x,y+1.92,z-.126,w-.16,3.63,printWindow(id,left,5,span,246),
+    0xffffff,cool?.9:id==='foyer'?.82:1.11)
   if(b.panes)s.f.wall(b.panes,x,y+1.91,z-.161,w-.14,3.62,undefined,cool?0x92bdd9:0x95989f)
   for(const [h,H] of [[.188,.243],[2.94,.117],[3.78,.146]]){
     box(x,y+h,z-.21,w+.13,H,.15,trim)
@@ -68,7 +76,7 @@ export function lantern(s,x,y,z,w=1,color=gold){
     box(x+sign*.193*w,y,z-w*.13,w*.051,1.19*w,.061,bronze)
   }
   wall(x,y,z-w*.149,w*.045,w*1.14,bronze)
-  s.halo(x,y,z-w*.202,w*2.7,color,.41)
+  s.wash(x,y,z-w*.254,w*2.7,color,.41)
 }
 
 // Border a flat runner with narrow metal strips on the threshold.

@@ -137,7 +137,7 @@ function buttress(scene,x,h,w,depth,color,material){
 }
 
 function wayne(s){
-  const {w,d,near,far,box,solid,glow,wall,beam,lit,drum,halo,at}=s
+  const {w,d,near,far,box,solid,glow,wall,beam,lit,drum,at}=s
   if(!far)for(const sign of both)bed(s,sign*12.14,-13.4,3.55,9.78,.83,slate)
   if(!near){
     stack(s,[[w,d,34,7],[69,57,79],[57,49,164],[47,41,222],[39,34,247],[28,27,264],[19,21,281]],0xb9b6b2,0x45404a,6)
@@ -229,7 +229,7 @@ function wayne(s){
     }
     box(sign*8.93,9.14,-1.82,.81,15.27,1.67,bronze)
     wall(sign*8.93,10.72,-2.713,.32,9.8,gold,lit)
-    halo(sign*8.93,9.2,-2.89,6.7,gold,.61)
+    s.wash(sign*8.93,9.2,-2.89,6.7,gold,.61)
     for(const x of [17.43,21.32]){
       box(sign*x,2.56,-2.77,.98,3,1.07,stone)
       drum(sign*x,4.04,-2.77,.57,1.67,gold,.34,10,lit)

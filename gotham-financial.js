@@ -101,7 +101,7 @@ function bank(s){
     for(const x of [4.69,11.69,26.6]){
       box(x*dir,4.8,-1,.72,3.36,.75,bronze)
       wall(x*dir,4.91,-1.388,.36,2.75,gold,lit)
-      s.halo(x*dir,4.96,-1.44,5.15,gold,.53)
+      s.wash(x*dir,4.96,-1.44,5.15,gold,.53)
     }
   }
   if(!s.b.ultra)for(let i=-1;i<=1;i++)s.doors(i*2.98,1.14,-.44,2.69)

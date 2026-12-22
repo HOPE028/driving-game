@@ -6,7 +6,7 @@ const red=0xff2639,clay=0x874837,steel=0x697483
 
 // Reused cold store. Keep the red crown visible from the overpass.
 export function club(s){
-  const {w,d,far,near,max,box,level,wall,lit,beam,drum,art,halo,glow,ground,window,doors,solid}=s
+  const {w,d,far,near,max,box,level,wall,lit,beam,drum,art,glow,ground,window,doors,solid}=s
   if(!near){
     level(0,w,18,d,1,0xe1ad97)
     box(-4,19.1,d*.59,w*.64,2.24,d*.6,iron)
@@ -23,7 +23,7 @@ export function club(s){
     for(let i=-3;i<=3;i++){
       const u=i*3.35
       beam([u,18,2],[u,26,2],.35,iron)
-      halo(u,20.6,1.28,6.1,red,.52)
+      s.wash(u,20.6,1.21,5.57,red,.41)
     }
     // Deep brick piers and iron-framed canopy facing Tribune Street.
     for(let i=-4;i<=4;i++){
@@ -39,7 +39,7 @@ export function club(s){
       box(side*10.42,3,-5.6,.41,6,.41,iron)
       solid(side*10.42,-5.6,.44,.44,6)
       box(side*10.42,3,-5.85,.15,5.72,.09,red,lit)
-      halo(side*10.42,3,-5.96,3.9,red)
+      s.wash(side*10.42,3,-5.96,3.9,red)
       glow(side*10.42,3,-5.9,14,red,1)
       glow(side*20,4,-3,13,ice,.51)
       if(!s.b.ultra)art('admission',side*7.48,2.44,-1.21,4.45,2.27,1.14)

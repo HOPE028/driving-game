@@ -32,7 +32,7 @@ export function clubSigns(s){
       box(u+.214*dir,11.642,-3.84,.085,9.489,.072,neon,lit)
       box(u,11.642+dir*4.93,-2.874,.812,.14,2.026,bronze)
     }
-    s.halo(u,11.49,-3.925,8.2,neon,.32)
+    s.wash(u,11.49,-3.925,8.2,neon,.32)
     const face=s.flank(side)
     face.box(-side*2,10.953,-.296,12.87,8.203,.513,iron)
     panel(face,'frost',-side*2,10.953,-.584,12.606,7.838,1.14)

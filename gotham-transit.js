@@ -1,7 +1,101 @@
+import {doorBank,balustrade,hallSign,lantern} from './gotham-portals.js'
 import {clockFace} from './gotham-art.js'
 import {iron,slate,coal,brass,bronze,limestone,glass,ice,gold,both} from './gotham-masonry.js'
 
 const steel=0x7c909b,green=0x336260,patina=0x628e87,ivory=0xe8dccc,stone=0x9f948e
+
+// Keep the space between the steps and the columns clear for through
+// travel. Each entrance lines up with a crossing in the pickup lane.
+function pickup(s){
+  const {box,wall,ground,lit,body}=s
+  ground(0,-8.093,63.21,5.515,0x534e4b,.073)
+  for(const dir of both){
+    const x=dir*19.154
+    for(const end of both){
+      const z=-8.084+2.418*end
+      ground(x,z,9.803,.109,0xc89852,.111,body)
+      for(let i=0;i<4;i++){
+        const p=x+(i-1.5)*2.95
+        ground(p,z-end*.369,.078,.646,0xd89a51,.111,body)
+      }
+    }
+    for(let i=0;i<12;i++){
+      const p=x+(i-5.5)*.78
+      box(p,5.871,-12.031,.192,.27,.378,patina)
+    }
+    const taxi=dir*15.839
+    for(const k of both){
+      const u=taxi+k*2.34
+      box(u,7.142,-12.149,.114,.912,.174,iron)
+      box(dir*29.91,5.855,-8.21+k*2.34,.105,.779,.105,iron)
+    }
+    const taxiLabel='TAXI   •   PICK UP'
+    hallSign(s,taxiLabel,taxi,7.644,-12.153,5.824,.916)
+    hallSign(s.flank(dir),taxiLabel,-dir*(s.d/2+8.21),5.156,s.w/2-29.94,5.664,.83)
+  }
+  for(const x of [-29,0,29]){
+    const n=x?5:7
+    for(let i=-n;i<=n;i++){
+      const v=-8.073+.33*i
+      ground(x,v,x?3.82:5.383,.177,0xdec99a,.117,body)
+    }
+  }
+  for(let i=-14;i<=14;i++){
+    const x=i*2
+    box(x,6.742,-12.31,.154,.317,.523,patina)
+    box(x,6.45,-12.524,.116,.471,.114,brass)
+    if(i%2)continue
+    for(const z of [-9.207,-3.044]){
+      box(x,5.937,z,.262,.16,1.53,iron)
+      ground(x,z,.224,1.322,0xffd895,5.829,lit)
+    }
+  }
+  box(0,6.891,-12.41,60.08,.115,.438,green)
+  wall(0,6.818,-12.674,60.083,.058,brass)
+  // Fluted cast-iron collars, rivets and short canopy braces.
+  for(const u of [-28,-10,10,28]){
+    for(const h of [1.002,1.34,4.279,4.54,5.75]){
+      box(u,h,-11,.618,.132,.624,patina)
+      wall(u,h,-11.342,.53,.047,brass)
+    }
+    for(let j=-1;j<=1;j++)wall(u+j*.128,2.808,-11.265,.054,2.757,patina)
+    for(const dir of both){
+      s.beam([u+dir*.26,5.444,-11],[u+dir*1.12,5.444,-11],.122,patina)
+      s.arch(u+dir*.652,5.333,-11.129,.307,.287,.074,brass,body,16,0,Math.PI*2)
+    }
+  }
+  for(const dir of both)for(const x of [7.083,12.562,26.995]){
+    balustrade(s,x*dir,-.613,1.169,4.527,green)
+  }
+  for(const [x,name] of [[-20,'TICKETS'],[0,'MAIN HALL'],[20,'PLATFORMS']]){
+    if(x)doorBank(s,x,1.32,-.412,4,3.215,'atrium',x<0?6:296,210)
+    else doorBank(s,x,1.32,-.412,4,3.215)
+    hallSign(s,name,x,5.373,-1.126,5.462,.759)
+    box(x,5.733,-.776,13.53,.179,1.286,green)
+    for(const dir of both){
+      const u=x+7.45*dir
+      box(u,3.675,-.366,1.332,4.693,.789,ivory)
+      box(u,1.692,-.53,1.438,.731,.829,stone)
+      lantern(s,u,3.635,-1.113,1.41)
+    }
+  }
+  for(const dir of both){
+    const x=dir*41.7
+    for(const k of both){
+      box(x+k*4.205,6.268,-.795,.185,4.511,.246,green)
+      box(x,6.268+k*2.157,-.795,8.32,.193,.245,patina)
+      lantern(s,x+k*2.24,2.34,-.51,1.191)
+    }
+    box(x,1.26,-.466,2.706,2.532,.916,green)
+    box(x,2.583,-.758,3.024,.166,1.791,bronze)
+    hallSign(s,'TICKETS',x,3.478,-.516,3.331,.71)
+    for(const k of both){
+      wall(x+k*.581,1.531,-.955,.849,1.312,iron)
+      wall(x+k*.581,1.769,-.984,.571,.413,ice,lit,.791)
+      for(const y of [1.124,1.384])wall(x+k*.581,y,-.999,.627,.087,brass)
+    }
+  }
+}
 
 // The glass shed belongs to the silhouette. The iron lattice, finials,
 // ticket boards and the individual panes only load at the station.
@@ -82,6 +176,7 @@ function central(s){
   }
   s.stone(0,13,-.05,64.3,26)
   s.stairs(0,0,61,10,.132,.523,stone)
+  if(b.ultra)pickup(s)
   for(const y of [7.24,24.3,28.89]){
     if(y>28){
       for(const dir of both)box(dir*18.8,y,-.49,27.6,.39,1.06,ivory)
@@ -96,7 +191,7 @@ function central(s){
     for(let i=0;i<9;i++)box(u+.68*Math.sign(u),8.15+i*1.89,-.18,.29,.22,.35,brass)
   }
   for(const a of [-20,0,20]){
-    for(const k of [-1,0,1])s.doors(a+k*4.41,1.32,-.24,3.64,bronze)
+    if(!b.ultra)for(const k of [-1,0,1])s.doors(a+k*4.41,1.32,-.24,3.64,bronze)
     for(const dir of both)box(a+dir*7.88,12.1,-.23,.86,9.15,.46,bronze)
     s.art('concourse',a,12.12,-.275,14.84,9.02,1.12)
     if(b.panes)f.wall(b.panes,a,12.11,-.29,14.84,8.99,undefined,0xa1d0e3)

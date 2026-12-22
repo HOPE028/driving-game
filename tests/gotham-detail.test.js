@@ -7,7 +7,8 @@ import {worksFront,workBays} from '../gotham-loading.js'
 import {doorPlate,companyMark,placard,steelRoll,tenants,printRows} from '../gotham-yard-signs.js'
 import {bays,tenant,interior,fascia,signTint} from '../gotham-retail.js'
 import {entrance,landmark} from '../gotham-landmarks.js'
-import {marques} from '../gotham-lobby-art.js'
+import {workshop} from '../gotham-masonry.js'
+import {hallSigns,marques} from '../gotham-lobby-art.js'
 import {printWindow,poster,shopPrint} from '../gotham-posters.js'
 import {county} from '../gotham-county.js'
 import {landmarks} from '../gotham-geography.js'
@@ -663,4 +664,39 @@ test('wide batches fall back to unscaled world positions and own their storage',
   assert.equal(m.geometry.attributes.position.getX(1),130)
   assert.equal(m.userData.streetBounds,undefined)
   assert.deepEqual(m.matrixWorld.elements,new Group().matrixWorld.elements)
+})
+
+test('night venues share the existing atlas and keep their forecourts clear at every setting',()=>{
+  const venues=[
+    ['orpheum',3000,'foyer',[0]],
+    ['opera',6000,'foyer',[1,2,3,4]],
+    ['central',6000,'vestibule',[4,5,6,7]],
+    ['cathedral',8000,'carvedDoors',[]]
+  ]
+  assert.equal(hallSigns.length,8)
+  const [x,y,u,v]=printWindow('wayfinding',0,0,512,256)
+  assert.equal(Math.round(512/(u-x)),4096)
+  assert.equal(Math.round(256/(v-y)),3072)
+  for(const [kind,limit,id,signs] of venues){
+    checkEntrance(kind,limit,(uv,plus)=>{
+      const inPanel=([l,b,r,t])=>uv.some((x,i)=>i%2===0&&x>l&&x<r&&uv[i+1]>b&&uv[i+1]<t)
+      assert.equal(inPanel(printWindow(id,0,0,512,256)),plus,kind+' '+id)
+      for(let j=0;j<hallSigns.length;j++){
+        const hit=inPanel(printWindow('wayfinding',j%2*256,(j>>1)*64,256,64))
+        assert.equal(hit,plus&&signs.includes(j),kind+' '+hallSigns[j])
+      }
+    })
+  }
+})
+
+test('a lantern wash stays parallel to the wall on each face of a rotated building',()=>{
+  const b=batch(),site=landmarks.find(s=>s.kind==='orpheum')
+  const s=workshop(b,site,'detail',true)
+  for(const face of [s,s.flank(-1),s.flank(1),s.flank(0)]){
+    b.bloom=new Batch('bloom')
+    face.wash(2,6,-5,3,0xffdf93,.4)
+    const corners=[[-1,3],[5,3],[5,9],[-1,9]]
+    assert.deepEqual(b.bloom.pos,corners.flatMap(([x,y])=>face.at(x,y,-5)))
+    assert.deepEqual(b.bloom.coords,[-1,-2,1,2])
+  }
 })

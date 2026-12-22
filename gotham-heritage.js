@@ -1,3 +1,4 @@
+import {balustrade} from './gotham-portals.js'
 import {both,tau,iron,slate,glass,limestone,bronze,brass,gold,ice} from './gotham-masonry.js'
 import {lunette,roundel,lancet,pinnacle,bed,bench,fanlight} from './gotham-ornament.js'
 
@@ -22,7 +23,7 @@ function rose(s,u,y,v,r){
     for(const k of both)s.beam(point(i,.69,.26),point(i+k*.5,.87,.36),r*.015,granite)
     s.beam(point(i+.5,.21,.22),point(i+.5,.56,.22),r*.014,iron)
   }
-  s.halo(u,y,v-.76,2.9*r,blue,.26)
+  s.wash(u,y,v-.76,1.98*r,blue,.21)
 }
 
 // The two tall belfries frame the rose. The stone gallery and
@@ -67,6 +68,96 @@ function belfry(s,k){
     }
     for(const i of both)lancet(side,u+3.41*i,2.51,Q-.23,4.73,13.34,i*k>0?blue:scarlet)
     roundel(side,'rose',u,44.01,Q-.73,3.45,1.14)
+  }
+}
+
+// Carry the three reveals over the springing of each portal. Consecutive
+// mouldings meet at the point, in line with the stone shafts below.
+function portals(s,u){
+  const {body,box,wall,beam,arch,at}=s
+  for(let j=0;j<3;j++){
+    const radius=3.16+j*.32,z=-1.21-j*.26
+    for(const side of both){
+      const p=(i,d,v)=>{
+        const a=i*Math.PI/42
+        return at(u+side*(2*Math.cos(a)-1)*(radius+d),9.3+2*(radius+d)*Math.sin(a),z-v)
+      }
+      for(let i=0;i<14;i++){
+        body.quad(p(i,-.127,.164),p(i+1,-.127,.164),p(i+1,.165,.164),p(i,.165,.164),i%3?limestone:stone)
+        body.quad(p(i,-.127,-.153),p(i+1,-.127,-.153),p(i+1,-.127,.164),p(i,-.127,.164),granite)
+        body.quad(p(i,.165,-.163),p(i+1,.165,-.163),p(i+1,.165,.164),p(i,.165,.164),stone)
+        body.quad(p(i,-.041,.181),p(i+1,-.041,.181),p(i+1,.02,.181),p(i,.02,.181),ivory)
+      }
+    }
+  }
+  // Smaller tracery in front of the lancet, lit by the glass behind it.
+  const circle=(x,y,r,tone)=>arch(x,y,-1.184,r,r,.105,tone,body,28,0,tau)
+  circle(u,11.755,1.204,limestone)
+  circle(u,11.755,1.022,granite)
+  for(const dir of both){
+    circle(u+dir*.421,11.755,.507,granite)
+    circle(u,11.755+dir*.421,.507,granite)
+    const x=u+dir*1.427
+    arch(x,9.23,-1.143,1.451,1.679,.127,limestone,body,20)
+    for(const a of [-1,0,1])box(x+a*1.376,8.11,-1.135,.105,2.332,.167,stone)
+    for(const a of both)beam([x+a*1.271,9.359,-1.171],[x,10.45,-1.171],.067,brass,body,0)
+  }
+  // Carved oak leaves, iron straps, hinges and ring pulls.
+  s.art('carvedDoors',u,4.503,-1.365,5.499,4.315,.88)
+  box(u,4.503,-1.422,.104,4.308,.151,iron)
+  for(const dir of both){
+    box(u+dir*2.819,4.515,-1.382,.157,4.528,.207,bronze)
+    for(const y of [2.641,4.307,6.32]){
+      const p=u+dir*1.992
+      box(p,y,-1.431,1.592,.111,.067,iron)
+      box(u+dir*2.634,y,-1.473,.107,.36,.121,brass)
+      for(const k of both)beam([p-dir*.348,y,-1.486],[p-dir*.795,y+k*.213,-1.486],.065,iron)
+      for(const j of [-1,0,1])wall(p+j*.406,y,-1.51,.048,.051,brass)
+    }
+    const x=u+dir*.39
+    box(x,4.149,-1.462,.389,.632,.12,iron)
+    box(x,4.298,-1.57,.116,.16,.144,brass)
+    arch(x,4.081,-1.673,.216,.263,.061,brass,body,20,0,tau)
+  }
+  for(const [h,w,H,z,tint] of [[6.765,5.93,.179,-1.294,bronze],[6.955,6.22,.215,-1.361,limestone],
+    [7.161,6.26,.218,-1.484,granite]]){
+    box(u,h,z,w,H,.514,tint)
+  }
+  for(let j=-8;j<=8;j++)box(u+.338*j,7.164,-1.695,.16,.184,.219,ivory)
+}
+
+function cathedralSteps(s){
+  const {box,wall,lit,ground}=s
+  for(const dir of both)for(const t of [4.256,12.942]){
+    const x=t*dir
+    balustrade(s,x,-4.787,2.262,7.082,iron)
+    for(const z of [-2.71,-4.884]){
+      box(x,2.791,z,.679,1.064,.679,granite)
+      box(x,3.304,z,.782,.164,.789,limestone)
+      s.drum(x,3.364,z,.201,1.84,bronze,.131,10)
+      s.drum(x,5.17,z,.28,.209,iron,.477,8)
+      s.drum(x,5.371,z,.446,1.049,gold,.393,8,lit)
+      for(let j=0;j<8;j++){
+        const a=j*tau/8
+        box(x+.437*Math.sin(a),5.883,z+.437*Math.cos(a),.048,1.112,.049,iron)
+      }
+      s.drum(x,6.409,z,.514,.474,iron,.077,8)
+      s.drum(x,6.877,z,.081,.233,brass,.013,8)
+      s.halo(x,5.879,z-.498,3.991,gold,.51)
+    }
+    for(const j of [1,4,7,10]){
+      const y=(13-j)*.174,z=-4.65-(j+1)*.56
+      for(const k of both)wall(x+k*.241,y-.093,z-.046,.247,.074,gold,lit,.79)
+    }
+    for(const k of both)ground(x+k*.257,-14.143,.116,4.082,granite,.074,s.body)
+  }
+  for(const x of [-8.52,0,8.52]){
+    const y=.08,z=-14.244
+    for(let i=0;i<24;i++){
+      const p=(a,r)=>s.at(x+r*Math.sin(a*tau/24),y,z+r*Math.cos(a*tau/24))
+      s.body.quad(p(i,1.874),p(i+1,1.874),p(i+1,1.712),p(i,1.712),granite)
+      s.body.quad(p(i,.696),p(i+.5,1.608),p(i+1,.696),p(i+.5,.039),i%2?brass:stone)
+    }
   }
 }
 
@@ -145,6 +236,7 @@ function cathedral(s){
     const apex=rear.at(0,52.52,0),a=rear.at(-13.8,38.69,0),b=rear.at(13.8,38.69,0)
     body.quad(a,b,apex,apex,stone)
   }else{
+    if(s.b.ultra)cathedralSteps(s)
     for(let i=-2;i<=2;i++)lancet(rear,i*4.96,2,-.45,3.9,14.17,i%2?gold:scarlet)
     for(const k of both)for(let i=0;i<2;i++)lancet(rear,k*(16.24+4.67*i),2,-.11,2.67,14.31,blue)
     for(let i=-1;i<=1;i++){
@@ -152,6 +244,10 @@ function cathedral(s){
       lancet(s,u,2.26,-.82,6.32,12.47,i?blue:scarlet,stone)
       for(let j=0;j<3;j++)for(const k of both)s.column(u+k*(3.16+j*.32),-1.21-j*.26,2.26,7.04,.186,stone)
       s.box(u,4.49,-1.02,5.81,4.49,.59,0x39221d)
+      if(s.b.ultra){
+        portals(s,u)
+        continue
+      }
       for(const k of both){
         const X=u+k*1.39
         for(let j=0;j<4;j++){

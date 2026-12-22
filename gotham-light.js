@@ -35,7 +35,10 @@ export function halos(b,fault){
             // its angular radius stable without swelling the near glow.
             size*=1.+smoothstep(67.,265.,-mvPosition.z)*1.12;
           }
-          mvPosition.xy+=size;
+          // Tall UVs mark wall lighting. Those quads already follow
+          // the masonry in world space. Expanding them toward the camera
+          // would slice the glow in half on an oblique approach.
+          if(abs(uv.y)<1.5*abs(uv.x))mvPosition.xy+=size;
           gl_Position=projectionMatrix*mvPosition;
         `)
       shader.fragmentShader=`
