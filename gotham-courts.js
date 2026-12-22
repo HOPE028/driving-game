@@ -154,6 +154,10 @@ export function courts(network,x,z,size,lots){
         if(outline.length<3)break
       }
       if(outline.length<3)continue
+      if(network.docks)for(const apron of network.docks.plots.at(X,Z)){
+        outline=wall(outline,apron,X,Z,.93)
+        if(outline.length<3)break
+      }
       for(const site of reservationsAt(X,Z)){
         outline=publicSpace(outline,site,X,Z)
         if(outline.length<3)break

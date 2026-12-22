@@ -1,6 +1,8 @@
 import {Box3,Mesh,Vector3} from 'three'
 import {spanDetail} from './gotham-spans.js'
 import {treeBed,treeTrunk} from './gotham-avenues.js'
+import {freighter} from './gotham-freighters.js'
+import {pierAccess} from './gotham-wharves.js'
 import {wharfDetail} from './gotham-coast.js'
 import {streetView,reflections,detachReflections} from './gotham-visibility.js'
 import {landmark,distantLandmark,entrance} from './gotham-landmarks.js'
@@ -221,6 +223,8 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
     for(const site of features.get(id)??[]){
       if(site.kind)landmark(b,site)
       if(site.bridgeSection)spanDetail(b,site)
+      if(site.dock)pierAccess(b,site,false)
+      if(site.ship)freighter(b,site.pier,site.ship,false)
       if(site.trail||site.pathEdge||site.rest)parkFeature(b,site,false)
       // Start the request with the lit shell. Even at highway speed
       // the decoder has several seconds before the street comes into view.
@@ -266,6 +270,8 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
       if(site.plant)treeBed(b,site)
       if(site.trail||site.pathEdge||site.rest)parkFeature(b,site,true)
       if(site.pier)wharfDetail(b,site.pier,max)
+      if(site.dock)pierAccess(b,site,true)
+      if(site.ship&&b.ultra)freighter(b,site.pier,site.ship,true)
     }
     furnishings(b,layout,tile.poles,signals.get(tile.id)??[],max)
     tile.loose=dressStreet(b,tile,layout.network,features.get(tile.id)??[])
@@ -472,7 +478,7 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
       for(const item of list){
         const {key,mesh}=item
         if(key!=='city'&&key!=='signs'&&key!=='wheel'&&key!=='lights'&&
-          !(key==='metal'&&tile.distance<420))continue
+          !((key==='metal'||key==='cargo')&&tile.distance<420))continue
         if(!frustum.intersectsBox(mesh.geometry.boundingBox))continue
         add(item.bank??=new Mesh(mesh.geometry,mesh.material))
       }

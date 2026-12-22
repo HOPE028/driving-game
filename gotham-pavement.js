@@ -8,7 +8,7 @@ import {roadLamp} from './gotham-optics.js'
 import {agingLamp} from './gotham-lamplight.js'
 import {highwayLamp,signalMast} from './gotham-lamps.js'
 import {dividers} from './gotham-lanes.js'
-import {offset,vacant,bridgeSupport} from './gotham-network.js'
+import {offset,vacant,bridgeSupport,drivewayAt} from './gotham-network.js'
 import {landAt} from './gotham-geography.js'
 
 const white=0xf5f1dc,amber=0xffbd45,steel=0x687584
@@ -333,6 +333,7 @@ export function paving(b,layout,seg,near){
       for(const side of mounts){
         // As the median ends, switch to inward-facing shoulder lights.
         // Use the actual guardrail on raised decks, never a fork opening.
+        if(drivewayAt(road,s,side,1.55))continue
         const mounted=water||p.y>.48
         const edge=side<0?p.left??w:p.right??w
         const pole=offset(p,side*(edge+(mounted?0:.8)))

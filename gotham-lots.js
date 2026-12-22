@@ -7,6 +7,7 @@ function vacantLot(network,lot,near){
   const {x,z,width,depth,rx,rz}=lot
   const half=Math.hypot(width,depth)/2
   if(!landAt(x,z)||parkAt(x,z)||beachAt(x,z)||reserved(x,z,half))return false
+  if(network.docks)for(const pad of network.docks.plots.at(x,z))if(overlaps(lot,pad))return false
   for(const u of [-width/2,width/2])for(const d of [-depth/2,depth/2]){
     const X=x+u*rx+d*rz,Z=z+u*rz-d*rx
     if(!landAt(X,Z)||parkAt(X,Z)||beachAt(X,Z))return false

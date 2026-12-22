@@ -2,7 +2,7 @@
 // from station 450, V points inland. The railway and southern depot are
 // independent of the scenery grid, including at streaming boundaries.
 export const axis={x:-2667.83993556,z:6981.70198222,rx:.9639926182,rz:-.2659289981}
-export const gates=[53,159,265]
+export const gates=[53,159,265],yardHalfWidth=8.55
 const blocks=[0,106,212,318],sides=[-1,1]
 export const left=-62,right=380,front=14,back=216
 export const loadingGate={u:gates[1],v:-back,depth:10,half:10}
@@ -16,6 +16,8 @@ export function terminalAt(x,z,pad=0){
   const dx=x-axis.x,dz=z-axis.z
   if(Math.abs(dx)>432+pad||Math.abs(dz)>319+pad)return false
   const u=dx*axis.rx+dz*axis.rz,d=dx*axis.rz-dz*axis.rx
+  if(Math.abs(d)<=front+pad&&Math.abs(d)>=yardHalfWidth-pad&&
+    gates.some(gate=>Math.abs(gate-u)<=10+pad))return true
   if(d<=loadingGate.v+pad&&d>=loadingGate.v-loadingGate.depth-pad&&
     Math.abs(u-loadingGate.u)<=loadingGate.half+pad)return true
   return u>=left-pad&&u<=right+pad&&Math.abs(d)>=front-pad&&Math.abs(d)<=back+pad

@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {Batch} from './scenery.js'
 import {shores,parks,lakes,beaches,piers,contains,landAt,shallowsEnd,tide,runways} from './gotham-geography.js'
+import {cranePier,feeder} from './gotham-freighters.js'
 import {mooring} from './gotham-marina.js'
 import {pylon} from './gotham-pylons.js'
 
@@ -159,9 +160,10 @@ export function waterfront(b,layout,clock,vacant){
       f.box(side*(w/2-.43),.36,d-.64,.39,.76,.38,0x303841,b.metal)
       f.box(side*(w/2-.43),.8,d-.64,.41,.14,.4,beacon,b.lights)
     }
-    // Leave the centre of every quay open to cars. The jib points
-    // along the outside edge and never crosses the approach road.
-    if(w>=23&&d>96&&i%3===1)harborCrane(b,f,w,d)
+    // Keep the portal feet permanently solid. The working jib and
+    // rigging facing the ship stream with the matching berth.
+    const ship=b.max?feeder(pier,i):null
+    if(cranePier(pier,i))harborCrane(b,f,w,d,ship)
     if(b.ultra&&pier.berth){
       for(const side of [-1,1])for(let j=0;j<d-3;j+=15){
         const x=side*(w/2-.45)
@@ -174,12 +176,13 @@ export function waterfront(b,layout,clock,vacant){
         b.halo(f.at(x,1.17,j+3),2.42,0xffdfa3,.63)
       }
     }
-    sites.push({x:x+nx*mid,z:z+nz*mid,lamp,pier})
+    const dock=layout.network.docks.byPier.get(pier)
+    sites.push({x:x+nx*mid,z:z+nz*mid,lamp,pier,dock,number:i+1,ship})
   }
   return sites
 }
 
-function harborCrane(b,f,w,d){
+function harborCrane(b,f,w,d,ship){
   const u=-w/2+2.56,v=d*.73
   const ink=0xb2522c
   for(const a of [-1.46,1.46])for(const c of [-1.92,1.92]){
@@ -190,6 +193,7 @@ function harborCrane(b,f,w,d){
   f.box(u,14.66,v,4.5,1.1,5.29,0x64636a,b.metal)
   f.box(u,16.23,v,3.67,2.18,3.74,ink,b.metal)
   f.box(u,16.48,v,3.76,.89,3.83,0x324756,b.metal)
+  if(ship)return
   for(const h of [17.5,19.15])f.box(u,h,v+8,1.1,.31,33,ink,b.metal)
   for(let j=0;j<20;j++){
     const t=v-8.5+j*1.65,h=j%2?17.6:19.15

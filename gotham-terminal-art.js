@@ -1,7 +1,7 @@
 import {both,workshop,iron,slate,glass,coal} from './gotham-masonry.js'
 import {hash} from './gotham-design.js'
 import {chassis,container,containerHeight,hardware} from './gotham-freight.js'
-import {axis,loadingGate} from './gotham-terminal.js'
+import {axis,loadingGate,front,yardHalfWidth} from './gotham-terminal.js'
 import {castPanels} from './gotham-viaduct.js'
 import {poster} from './gotham-posters.js'
 import {shadeEdge} from './gotham-finish.js'
@@ -194,7 +194,11 @@ function gate(s){
       f.strip(b.road,0,-depth/2,2*half,depth+.1,.017,0xaba9a2)
       for(const dir of both)f.strip(b.paint,dir*6.65,-depth/2,.15,depth+.1,lineY,white)
       f.strip(b.paint,0,-depth/2,.19,depth-.21,lineY,yellow)
-    }else f.strip(b.road,0,-2.04,19.9,4.09,.018,0xb4b2b3)
+    }else{
+      const span=front-yardHalfWidth
+      f.strip(b.road,0,-span/2,19.9,span+.17,.018,0xb4b2b3)
+      for(const dir of both)f.strip(b.paint,dir*6.8,-span/2,.15,span,lineY,white)
+    }
   }else{
     for(const k of both){
       for(const side of both)box(k*8.28+.311*side,3.85,.94,.053,4.32,2.3,slate)

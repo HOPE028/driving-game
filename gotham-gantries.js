@@ -288,6 +288,18 @@ function avenueLetters(b,c,rows){
     c.fillText(ch,mid,floor+.707*h,step-h*.038)
     letters.set(ch,{step,uv:[(mid-step/2)/c.canvas.width,.053/rows,(mid+step/2)/c.canvas.width,.947/rows]})
   }
+  // Compact berth plates and ship nameboards reuse the measured
+  // letters, including their bearings, on the same sign texture.
+  b.harborName=(f,u,y,v,w,h,text,gain=1.21)=>{
+    const glyphs=[...' '+text+' '].map(ch=>letters.get(ch)??letters.get('-'))
+    const scale=w/glyphs.reduce((n,g)=>n+g.step,0)
+    let t=u-w/2
+    for(const g of glyphs){
+      const advance=g.step*scale
+      f.wall(b.boards,t+advance/2,y,v,advance,h,g.uv,white,gain)
+      t+=advance
+    }
+  }
   const plans=new Map()
   b.streetName=(f,d,mid,street)=>{
     if(!plans.has(street)){

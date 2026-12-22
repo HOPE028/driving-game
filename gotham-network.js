@@ -1,4 +1,5 @@
-import {position,landAt,beaches} from './gotham-geography.js'
+import {terminal} from './gotham-terminal.js'
+import {position,landAt,beaches,piers as wharves} from './gotham-geography.js'
 import {mainSpan} from './gotham-bridges.js'
 import {planLanes} from './gotham-lanes.js'
 import {streetProfile,backStreets} from './gotham-blocks.js'
@@ -563,6 +564,44 @@ function clearance(r,streets){
   }
 }
 
+// Commercial driveways cross the sidewalk but are outside the traffic
+// graph. Give each one a real mouth on its road and reserve the complete
+// approach so a tree, parking bay or lamp cannot grow across it.
+function dockAccess(streets){
+  const quays=streets.filter(r=>r.quay)
+  const yard=streets.find(r=>r.name==='Tricorner Yards')
+  const plots=spatial(),byPier=new Map()
+  function opening(road,p,target,side,half){
+    const mouth=half+2.18
+    const a=offset(p,side*road.width)
+    const dx=target.x-a.x,dz=target.z-a.z,length=Math.hypot(dx,dz)
+    const plot={x:(a.x+target.x)/2,z:(a.z+target.z)/2,rx:-dz/length,rz:dx/length,
+      width:2*mouth+1.5,depth:length+2.4}
+    const dock={s:p.s,side,half,mouth,length,plot}
+    road.driveways??=[]
+    road.driveways.push(dock)
+    plots.insert(plot,a,target,54)
+    return dock
+  }
+  for(const pier of wharves){
+    const {road,p}=closestStreet(quays,pier)
+    if(p.error>36||p.nx*pier.nx+p.nz*pier.nz<.9)continue
+    const dock=opening(road,p,pier,1,Math.min(6.55,pier.width*.35))
+    byPier.set(pier,{...dock,road})
+  }
+  for(const gate of terminal){
+    if(gate.type==='gate'&&gate.number!==7)opening(yard,nearest(yard,gate),gate,-gate.s,7.8)
+  }
+  return {plots,byPier}
+}
+
+export function drivewayAt(road,s,side,pad=0){
+  if(road.driveways)for(const d of road.driveways){
+    if(d.side===side&&Math.abs(s-d.s)<d.mouth+pad)return true
+  }
+  return false
+}
+
 export function roadNetwork(){
   const blocks=[],streets=streetPlans(blocks)
   for(const road of streets){
@@ -622,5 +661,5 @@ export function roadNetwork(){
     add(road,lines.length)
     lines.push(road)
   })
-  return {lines,streets,highways,ramps,segments,main,service}
+  return {lines,streets,highways,ramps,segments,main,service,docks:dockAccess(streets)}
 }

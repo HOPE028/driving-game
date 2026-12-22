@@ -2,7 +2,7 @@ import {parkPlan} from './gotham-trails.js'
 import {courtSurfaces} from './gotham-courts.js'
 import {contactOverlap} from './vehicle-contact.js'
 import {beachAt,landAt,nearestBank,parkAt,pavedCourt,pierAt,runwayAt,sandStart,shallowsEnd,tide} from './gotham-geography.js'
-import {clamp,distance,offset,project,spatial} from './gotham-network.js'
+import {clamp,distance,offset,project,spatial,drivewayAt} from './gotham-network.js'
 
 function ground(x,z,walkAt){
   const sand=beachAt(x,z)
@@ -106,7 +106,17 @@ export function countySurface(network){
     // no kerb across the yard entrance at the radial end of the road.
     if(road.gate&&part===0&&a.s===0)return offroad(x,z)
     if(dist>(w+.25)**2&&!road.level)return offroad(x,z)
-    const edge=road.level?0:clamp((Math.sqrt(dist)-w+.13)/.38)
+    let edge=road.level?0:clamp((Math.sqrt(dist)-w+.13)/.38)
+    if(edge&&network.docks){
+      if(drivewayAt(road,a.s+ds*part,Math.sign(lateral),.97))edge=0
+      // At an aligned T the radial end of the cross street can be
+      // closer than the quay. Keep the same opening across both.
+      else for(const plot of network.docks.plots.at(x,z)){
+        const u=x-plot.x,v=z-plot.z
+        if(2*Math.abs(u*plot.rx+v*plot.rz)<plot.width&&
+          2*Math.abs(u*plot.rz-v*plot.rx)<plot.depth){edge=0;break}
+      }
+    }
     const grade=a.grade+(b.grade-a.grade)*part
     return {index:road.level,s:a.s+ds*part,baseY:h,height:edge*.105,
       grade,curvatureY:(b.grade-a.grade)/ds,nx:-dz/ds,nz:dx/ds,

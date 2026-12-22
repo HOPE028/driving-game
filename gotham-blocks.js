@@ -1,4 +1,5 @@
 import {landAt,parkAt,reserved,beachAt} from './gotham-geography.js'
+import {yardHalfWidth} from './gotham-terminal.js'
 import {hash,neighborhood} from './gotham-design.js'
 
 // Pairs of cross streets with a through avenue at both ends. These have
@@ -21,6 +22,7 @@ export function streetProfile(road){
     road.oneWay=+match[2]===start?1:-1
     return 3.48
   }
+  if(name==='Tricorner Yards')return yardHalfWidth
   if(kind==='bridge')return 9.4
   if(road.quay)return 5.7
   if(road.freight&&kind==='street')return road.gate?6.65:4.75

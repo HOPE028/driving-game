@@ -80,12 +80,20 @@ export function streetEdges(network,seg){
     const x=other.mid.x-mid.x,z=other.mid.z-mid.z
     if(x*x+z*z<=r*r)near.push(other)
   }
-  if(!near.length)return
+  const gates=road.driveways?.filter(d=>d.s+d.mouth+2>seg.a.s&&d.s-d.mouth-2<seg.b.s)
+  if(!near.length&&!gates?.length)return
   const hit=[0,1],ranges=[]
   return function visible(p,q,u,pad){
     const x=p.x+p.nx*u,z=p.z+p.nz*u,dx=q.x+q.nx*u-x,dz=q.z+q.nz*u-z
     ranges.length=2
     ranges[0]=0;ranges[1]=1
+    // A dropped curb interrupts only its own edge. Keep the lane
+    // divider, centre paint and the sidewalk opposite the pier intact.
+    if(gates&&Math.abs(u)>=road.width-.6&&q.s>p.s)for(const d of gates){
+      if(d.side*u<0)continue
+      const r=d.mouth+pad,t=d.s-p.s
+      subtract(ranges,(t-r)/(q.s-p.s),(t+r)/(q.s-p.s))
+    }
     for(const other of near){
       if(!crossing(other,x,z,dx,dz,pad,hit))continue
       subtract(ranges,hit[0],hit[1])
