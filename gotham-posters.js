@@ -2,11 +2,12 @@ import {Batch,texture,randomSequence} from './scenery.js'
 import {shopMarks,jackets,samples} from './gotham-shop-art.js'
 import {vestibule,directory} from './gotham-lobby-art.js'
 import {standards,bookcases,lintels,carvedDoors} from './gotham-public-art.js'
+import {iceHouse,backbar,velvet,pantry,greenGrocer,marketHall} from './gotham-bowery-art.js'
 import {parks} from './gotham-geography.js'
 
 // Neighbourhood murals, enamel signs and programme art. Each occupies a
 // padded 512 x 256 cell at Max. One shared material, no network requests.
-// Eight columns keep all 88 prints within a 4096 px texture limit.
+// Eight columns keep all the prints within a 4096 px texture limit.
 const columns=8
 function workshopGlass({c,random},colour){
   const glow=c.createRadialGradient(224,38,6,247,120,294)
@@ -1208,7 +1209,8 @@ const prints={
   vestibule:p=>vestibule(p,'hotel'),
   atrium:p=>vestibule(p,'bank'),
   lobby:p=>vestibule(p,'home'),
-  directory,standards,bookcases,lintels,carvedDoors
+  directory,standards,bookcases,lintels,carvedDoors,
+  iceHouse,backbar,velvet,pantry,greenGrocer,marketHall
 }
 
 const ids=Object.keys(prints)

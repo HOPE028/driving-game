@@ -1,4 +1,6 @@
 import {iron,slate,coal,brass,ice,both,gold,limestone,bronze,tau} from './gotham-masonry.js'
+import {counter,marketWindow,marketTruss,valance} from './gotham-produce.js'
+import {clubSigns,openClub} from './gotham-nightclub.js'
 
 const red=0xff2639,clay=0x874837,steel=0x697483
 
@@ -40,16 +42,18 @@ export function club(s){
       halo(side*10.42,3,-5.96,3.9,red)
       glow(side*10.42,3,-5.9,14,red,1)
       glow(side*20,4,-3,13,ice,.51)
-      art('admission',side*7.48,2.44,-1.21,4.45,2.27,1.14)
+      if(!s.b.ultra)art('admission',side*7.48,2.44,-1.21,4.45,2.27,1.14)
       box(side*16,10,-.32,5.67,7.65,.71,iron)
       for(let j=0;j<6;j++)wall(side*16,7.2+j*1.07,-.73,5.18,.33,j%2?red:0x84112e,lit)
     }
+    if(s.b.ultra)clubSigns(s)
     glow(0,3,-3,14,0xff6146,.93)
     ground(0,-8,w+2,16,0x595564)
     return
   }
+  if(s.b.ultra)openClub(s)
   for(const side of both){
-    doors(side*2.16,.14,-1.34,3.51,steel,red)
+    if(!s.b.ultra)doors(side*2.16,.14,-1.34,3.51,steel,red)
     for(const y of [7,12.37])for(const u of [3.18,9.58,22.4]){
       window(side*u,y,-.46,4.13,4.26,0,iron,y>8)
       s.art(u===9.58?'furnace':'twilight',side*u,y+(y>8?1.34:2.09),-.52,3.82,y>8?2.45:3.97)
@@ -58,7 +62,7 @@ export function club(s){
         for(let k=0;k<3;k++)wall(side*u+dx,y+.18+k*.87,-.74,.13,.09,steel)
       }
     }
-    for(let i=0;i<2;i++){
+    for(let i=s.b.ultra?1:0;i<2;i++){
       const u=side*(14.2+7.88*i)
       box(u,2.59,-1.08,7.2,5.12,.17,iron)
       for(let k=1;k<=(max?24:9);k++)wall(u,.26+4.53*k/(max?24:9),-1.19,7.1,.054,steel)
@@ -113,6 +117,7 @@ function market(s){
     if(far)return
     solid(0,18.5,w,d,22,11)
     for(const sign of both){
+      if(s.b.ultra)glow(sign*13.84,3.37,-6.276,14,0xffc580,1.07)
       glow(sign*15,3.96,-4,19,0xffa65e)
       solid(sign*14,-3.38,17.37,2.2,1.24)
     }
@@ -126,9 +131,11 @@ function market(s){
     glow(0,7,-4,16,gold)
     return
   }
+  if(s.b.ultra)marketTruss(s)
   for(let i=-3;i<=3;i++){
     const x=i*7.82
-    if(i===0)s.doors(0,.14,-.35,6,bronze)
+    if(s.b.ultra)marketWindow(s,x,i)
+    else if(i===0)s.doors(0,.14,-.35,6,bronze)
     else s.art(i%3?'hearth':'furnace',x,2.16,-.13,7.61,3.89,1.5)
     s.window(x,5.22,-.31,6.29,5.38,0,limestone,true)
     s.art('hearth',x,6.49,-.49,5.92,2.26)
@@ -136,6 +143,7 @@ function market(s){
       const u=x-3.91+1.564*j,c=(j+i+3)%2?linen:i%2?green:0xa33431
       body.quad(at(u,5.25,-.66),at(u+1.56,5.25,-.66),at(u+1.56,4.27,-5.72),at(u,4.27,-5.72),c)
       wall(u+.78,4.05,-5.72,1.56,.47,c)
+      if(s.b.ultra)valance(s,u,c)
       box(u+.78,3.77,-5.57,.106,.21,.106,gold,lit)
     }
     box(x,3.97,-3.61,4.87,.06,.31,0xffd789,lit)
@@ -151,6 +159,10 @@ function market(s){
     }
     for(let i=0;i<3;i++){
       const x=sign*(8.41+i*5.65)
+      if(s.b.ultra){
+        counter(s,x,sign<0?2-i:i+3)
+        continue
+      }
       box(x,.52,-3.43,5.54,.98,2.12,0x715339)
       for(let j=0;j<5;j++)box(x,.161+j*.17,-4.51,5.49,.126,.076,0x99704b)
       for(let j=0;j<4;j++){

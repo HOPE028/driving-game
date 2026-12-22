@@ -599,3 +599,19 @@ test('civic entrances keep the same contacts and every banner fold stays inside 
     })
   }
 })
+
+test('the Bowery opens behind glass at close range with the same solid counter and door clearances',()=>{
+  const panels={
+    club:['velvet','backbar','iceHouse'],
+    market:['marketHall','pantry','greenGrocer']
+  }
+  for(const [kind,art] of Object.entries(panels)){
+    checkEntrance(kind,kind==='club'?9000:16000,(uv,plus)=>{
+      for(const id of art){
+        const [x,y,u,v]=printWindow(id,0,0,512,256)
+        const inside=uv.some((t,i)=>i%2===0&&t>x&&t<u&&uv[i+1]>y&&uv[i+1]<v)
+        assert.equal(inside,plus,kind+' '+id)
+      }
+    })
+  }
+})

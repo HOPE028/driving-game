@@ -24,9 +24,9 @@ function casement(s,u,y,v,w,h,seed){
 
 // Each fire escape follows the landings along the brick side wall.
 // The three flights and the drop ladder share one relief batch.
-function stairs(s){
+export function fireEscape(s,c=5.749){
   const {box,beam,max}=s
-  const width=6.98,c=5.749
+  const width=6.98
   for(let i=0;i<3;i++){
     const y=6.534+i*4.05
     box(c,y,2.682,width,.113,1.936,iron)
@@ -161,7 +161,7 @@ export function marlowe(s){
       for(const u of [-2.474,2.474])a.glow(u,3.31,2.866,7,cream,.32)
       continue
     }
-    stairs(a)
+    fireEscape(a)
     // The short corner piers project 90 cm past the side wall.
     // Stop the ashlar inside them and turn the downpipes back to the cornice.
     a.stone(0,2.342,3.526,17.349,4.269,0xbda991)
