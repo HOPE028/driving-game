@@ -91,7 +91,7 @@ export {bridgeTowers} from './gotham-spans.js'
 // Distant cranes, markers and dock lights need a silhouette. Bolts,
 // fenders, piles and decking are added only within the detail radius.
 export function waterfront(b,layout,clock,vacant){
-  const sites=[]
+  const sites=layout.network.docks.walks.slice()
   const seaGlass=b.floats=new Batch('Gotham · navigation buoys',null,{
     onBeforeCompile(shader){
       shader.uniforms.surfTime=clock

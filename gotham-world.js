@@ -16,6 +16,7 @@ import {contactShade,shopGlass,pavementFinish} from './gotham-finish.js'
 import {streetTrees,courtyardPlants,treeTrunk} from './gotham-avenues.js'
 import {parkPlanting,parkPlan} from './gotham-trails.js'
 import {nursery} from './gotham-parks.js'
+import {quayPlants} from './gotham-esplanade.js'
 import {plantingCapacity} from './gotham-courts.js'
 import {lighthouseBeam} from './gotham-east.js'
 import {fountainSpray} from './gotham-towers.js'
@@ -196,6 +197,14 @@ function plantGardens(root,b,city,photos,map){
   }
   trees.sites.push(...walks.paths,...walks.fronts,...planting.fixtures)
   courtyardPlants(trees)
+  for(const site of city.network.docks.walks){
+    const {x,z,rx,rz,nx,nz}=site
+    quayPlants(site,(a,d,h,k,w)=>{
+      const X=x+a*rx+d*nx,Z=z+a*rz+d*nz
+      if(k!==4)trunk(X,.044,Z,h,k,w)
+      else if(photos)trees.plant(X,.051,Z,h,k,w)
+    })
+  }
   trees.finish?.()
   return trees
 }

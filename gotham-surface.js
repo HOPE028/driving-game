@@ -28,7 +28,23 @@ export function countySurface(network){
   const {segments,highways}=network
   const courtyards=courtSurfaces()
   const {walkAt}=parkPlan(network)
-  const offroad=(x,z)=>courtyards.patch(x,z,ground(x,z,walkAt))
+  function offroad(x,z){
+    const site=ground(x,z,walkAt)
+    if(site.water||site.shallow)return site
+    for(const plot of network.docks?.plots.at(x,z)??[]){
+      if(!plot.walk)continue
+      const dx=x-plot.x,dz=z-plot.z
+      const u=dx*plot.rx+dz*plot.rz,v=dx*plot.rz-dz*plot.rx
+      if(Math.abs(u)>plot.width*.5||Math.abs(v)>plot.depth*.5)continue
+      const grass=plot.walk.beds.some(bed=>Math.abs(u-bed.u)<bed.width*.5&&
+        Math.abs(v-plot.depth*.5-bed.v)<bed.depth*.5)
+      site.surface=grass?'grass':'paving'
+      site.grip=grass?.62:.84
+      site.name=plot.walk.name
+      return site
+    }
+    return courtyards.patch(x,z,site)
+  }
   const walls=spatial()
   // Rails already have a spatial index through their source segments.
   // Bound their working set independently of how far the driver travels.
@@ -112,6 +128,7 @@ export function countySurface(network){
       // At an aligned T the radial end of the cross street can be
       // closer than the quay. Keep the same opening across both.
       else for(const plot of network.docks.plots.at(x,z)){
+        if(plot.walk)continue
         const u=x-plot.x,v=z-plot.z
         if(2*Math.abs(u*plot.rx+v*plot.rz)<plot.width&&
           2*Math.abs(u*plot.rz-v*plot.rx)<plot.depth){edge=0;break}

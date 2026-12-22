@@ -9,6 +9,8 @@ import {parcels,overlaps} from '../gotham-lots.js'
 import {streetEdges} from '../gotham-crossings.js'
 import {CityProps} from '../city-props.js'
 import {Batch} from '../scenery.js'
+import {seawall,railBounds} from '../gotham-seawall.js'
+import {quayPlants} from '../gotham-esplanade.js'
 import {pierAccess} from '../gotham-wharves.js'
 import {feeder,freighter} from '../gotham-freighters.js'
 
@@ -26,7 +28,7 @@ function scene(){
   const solids=new CityProps()
   const b={max:true,ultra:true,solids,halo(){},spill(){},poles:[],
     solid(...args){solids.addBox(...args)}}
-  for(const key of ['props','road','walk','paint','hardware','metal','relief','lights','contact','posters','city'])
+  for(const key of ['props','road','walk','lawn','paint','hardware','metal','relief','lights','contact','posters','city'])
     b[key]=new Batch(key)
   b.frame=streets(b)
   return b
@@ -59,6 +61,13 @@ test('the dock and terminal driveways interrupt both the physical curb and just 
 
 test('a driver can enter and return from every connected pier with full street furniture',()=>{
   const b=scene()
+  for(const site of network.docks.walks){
+    seawall(b,site,false)
+    quayPlants(site,(u,v,h,k)=>{
+      if(k===4)return
+      b.solid(site.x+u*site.rx+v*site.nx,site.z+u*site.rz+v*site.nz,.53,.53,h)
+    })
+  }
   const signs=junctions.nodes.flatMap(n=>n.heads??[]).filter(a=>!a.yield)
   for(const a of signs){
     const mount=signalMount(network,b.frame,a)
@@ -131,4 +140,68 @@ test('seven working crane berths keep the hull in deep water and the lane free w
   }
   assert.equal(ships.length,7)
   assert.equal(new Set(ships.map(s=>s.name)).size,7)
+})
+
+test('lit waterfront walks stay on land and leave the sandy slips and all pier entrances open',()=>{
+  const {walks}=network.docks
+  assert.equal(new Set(walks.map(p=>p.name)).size,4)
+  assert.ok(walks.reduce((a,w)=>a+w.width,0)>19000)
+  const plots=[]
+  let trees=0,beds=0,area=0
+  for(const site of walks){
+    const {x,z,rx,rz,nx,nz,width,reach,seed}=site
+    const tagged=network.docks.plots.at(x,z).find(p=>p.walk===site)
+    assert.ok(tagged)
+    for(const {plot} of byPier.values())assert.ok(!overlaps(tagged,plot),site.name+' at '+seed)
+    for(const p of plots)assert.ok(!overlaps(tagged,p))
+    plots.push({...tagged,width:width-.002})
+    const rail=railBounds(site)
+    assert.ok(rail.length<width*.61)
+    for(let a=0;a<=Math.ceil(width);a++){
+      const u=width*(a/Math.ceil(width)-.5)
+      for(const v of [-.52,-reach]){
+        const X=x+rx*u+nx*v,Z=z+rz*u+nz*v
+        assert.ok(landAt(X,Z)&&!beachAt(X,Z)&&vacant(network,X,Z,3.1,-1,4.4),site.name+' '+seed)
+      }
+    }
+    for(const p of site.beds){
+      const g=county.locate(p.x,p.z,0)
+      assert.ok(!g.water&&g.surface==='grass'&&g.name===site.name)
+      assert.ok(Math.abs(p.u)+p.width*.5<width*.5)
+      assert.ok(p.v+p.depth*.5< -3.08&&p.v-p.depth*.5> -reach)
+      beds++
+      area+=p.width*p.depth
+    }
+    quayPlants(site,(u,v,h,k)=>{
+      const X=x+rx*u+nx*v,Z=z+rz*u+nz*v
+      assert.equal(county.locate(X,Z,0).surface,'grass')
+      if(k!==4){
+        trees++
+        assert.ok(vacant(network,X,Z,2.6,0,h+1))
+      }
+    })
+    assert.equal(county.locate(x-nx*2,z-nz*2,0).surface,'paving')
+  }
+  assert.ok(trees>1200&&beds>900&&area>50000)
+})
+
+test('seawall lights, benches and rails keep identical collision boxes at every detail',()=>{
+  for(const site of network.docks.walks.filter((_,i)=>i%19===0)){
+    const build=ultra=>{
+      const b=scene(),boxes=[]
+      b.ultra=ultra
+      b.solid=(...args)=>boxes.push(args)
+      seawall(b,site,false)
+      const shell=boxes.length
+      seawall(b,site,true)
+      assert.equal(boxes.length,shell)
+      assert.ok(boxes.every(box=>box.every(Number.isFinite)))
+      assert.ok(b.lights.pos.length&&b.walk.pos.length)
+      for(const batch of Object.values(b))if(batch instanceof Batch){
+        assert.ok(batch.pos.every(Number.isFinite)&&batch.coords.every(Number.isFinite))
+      }
+      return boxes
+    }
+    assert.deepEqual(build(true),build(false))
+  }
 })

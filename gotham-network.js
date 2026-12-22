@@ -1,3 +1,4 @@
+import {esplanades} from './gotham-esplanade.js'
 import {terminal} from './gotham-terminal.js'
 import {position,landAt,beaches,piers as wharves} from './gotham-geography.js'
 import {mainSpan} from './gotham-bridges.js'
@@ -661,5 +662,7 @@ export function roadNetwork(){
     add(road,lines.length)
     lines.push(road)
   })
-  return {lines,streets,highways,ramps,segments,main,service,docks:dockAccess(streets)}
+  const network={lines,streets,highways,ramps,segments,main,service,docks:dockAccess(streets)}
+  network.docks.walks=esplanades(network)
+  return network
 }

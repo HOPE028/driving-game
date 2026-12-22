@@ -319,6 +319,11 @@ export function paving(b,layout,seg,near){
     }
     if(!road.level&&!water){
       for(const side of sides)band(b.walk,a,end,side*w,side*(w+4.1),-.008,0xd6d7d9,b.ultra?kerbSlabs(a,end):undefined)
+      // The bank and the road turn on different radii. Continue the
+      // sett course under the promenade so the city base never peeks
+      // through at a bend. Ramps, beach slips and driveways sit above.
+      if(road.quay)band(b.walk,a,end,w+4,w+8.1,-.036,0xb8b4ad,
+        b.ultra?[1024,1024+a.s,1028.1,1024+end.s]:undefined)
     }
     // A light on a given station belongs to exactly one tile.
     const every=deck?43:slip?47:road.service?53:kind==='street'?74:53

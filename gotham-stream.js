@@ -14,6 +14,7 @@ import {exteriors} from './gotham-addresses.js'
 import {scenerySections} from './scenery-culling.js'
 import {createShadowGround} from './shadow-ground.js'
 import {dressStreet} from './gotham-sidewalk.js'
+import {seawall} from './gotham-seawall.js'
 import {doorstep} from './gotham-fronts.js'
 import {terminal} from './gotham-terminal.js'
 import {terminalArt} from './gotham-terminal-art.js'
@@ -223,6 +224,7 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
     for(const site of features.get(id)??[]){
       if(site.kind)landmark(b,site)
       if(site.bridgeSection)spanDetail(b,site)
+      if(site.esplanade)seawall(b,site,false)
       if(site.dock)pierAccess(b,site,false)
       if(site.ship)freighter(b,site.pier,site.ship,false)
       if(site.trail||site.pathEdge||site.rest)parkFeature(b,site,false)
@@ -270,6 +272,7 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
       if(site.plant)treeBed(b,site)
       if(site.trail||site.pathEdge||site.rest)parkFeature(b,site,true)
       if(site.pier)wharfDetail(b,site.pier,max)
+      if(site.esplanade)seawall(b,site,true)
       if(site.dock)pierAccess(b,site,true)
       if(site.ship&&b.ultra)freighter(b,site.pier,site.ship,true)
     }
