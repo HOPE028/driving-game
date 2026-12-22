@@ -1,9 +1,11 @@
 import {Batch,texture,randomSequence} from './scenery.js'
+import {shopMarks,jackets,samples} from './gotham-shop-art.js'
 import {parks} from './gotham-geography.js'
 
 // Neighbourhood murals, enamel signs and programme art. Each occupies a
 // padded 512 x 256 cell at Max. One shared material, no network requests.
-const columns=4
+// Five columns keep all 80 prints within a 4096 px texture limit.
+const columns=5
 function workshopGlass({c,random},colour){
   const glow=c.createRadialGradient(224,38,6,247,120,294)
   glow.addColorStop(0,colour)
@@ -1156,7 +1158,12 @@ const prints={
   },
   parkWest:ctx=>parkPanels(ctx,0),
   parkEast:ctx=>parkPanels(ctx,3),
-  parkNorth:ctx=>parkPanels(ctx,6)
+  parkNorth:ctx=>parkPanels(ctx,6),
+  tradeOne:ctx=>shopMarks(ctx,0),
+  tradeTwo:ctx=>shopMarks(ctx,8),
+  film:ctx=>jackets(ctx,true),
+  album:ctx=>jackets(ctx,false),
+  samples
 }
 
 const ids=Object.keys(prints)
@@ -1166,6 +1173,12 @@ export function poster(key){
   if(i<0)throw Error('Unknown county mural '+key)
   const x=i%columns,y=Math.floor(i/columns)
   return [(x+.007)/columns,1-(y+.984)/rows,(x+.993)/columns,1-(y+.016)/rows]
+}
+export function shopPrint(id,art){
+  const [x,,u,v]=poster(art??(id<8?'tradeOne':'tradeTwo'))
+  const w=1/(columns*4),h=1/(rows*(art?1:2))
+  const l=(x+u)*.5+w*((id%4)-2),t=Math.round(v*rows)/rows-(art?0:h*((id>>2)%2))
+  return [l+.024*w,t-.976*h,l+.976*w,t-.024*h]
 }
 export function parkPoster(park){
   const i=parks.indexOf(park)

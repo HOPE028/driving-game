@@ -2,7 +2,7 @@ import {floorHeight} from './gotham-facades.js'
 import {joinery} from './gotham-joinery.js'
 import {shadeEdge} from './gotham-finish.js'
 import {fitShop,balconies} from './gotham-bays.js'
-import {signTint} from './gotham-retail.js'
+import {bays,tenant,interior,signTint} from './gotham-retail.js'
 
 const gold=0xd8b471,iron=0x1c2330,steel=0x606879,paint=0xc6bba9,red=0x7c3936
 const sides=[-1,1]
@@ -16,10 +16,10 @@ function door(b,lot){
   const box=(x,y,z,w,h,d,c)=>f.box(x,y,edge+z,w,h,d,c,b.relief)
   const line=(x,y,z,w,h,c,light=false)=>f.wall(light?b.lights:b.relief,x,y,edge+z,w,h,undefined,c)
   if(brand!=null||use==='lobby'){
-    const n=Math.max(1,Math.round(w/9)),bay=w/n
-    const tint=brand==null?0xffda98:signTint(brand)
+    const n=bays(lot),bay=w/n
     for(let i=0;i<n;i++){
-      const u=(i+.5)*bay-w/2
+      const u=(i+.5)*bay-w/2,id=tenant(lot,i,n)
+      const tint=id==null?0xffda98:signTint(id)
       if(b.panes)f.wall(b.panes,u,1.86,edge-.024,bay-.343,3.12,undefined,0xb1def7)
       line(u,3.41,.14,bay-.48,.07,tint,true)
       for(const sign of sides){
@@ -28,13 +28,13 @@ function door(b,lot){
         box(centre,.48,.46,bay*.26,.14,.54,iron)
         if(b.ultra){
           line(centre,.34,-.012,bay*.277,.33,iron)
-        }else if(use==='cafe'){
+        }else if(interior(lot,id)==='diner'){
           box(centre,1,.46,bay*.18,.1,.47,0x925137)
           for(const dir of sides)box(centre+dir*.32,1.19,.38,.14,.29,.14,paint)
           box(centre,2.86,.44,.025,1,.025,iron)
           box(centre,2.35,.44,.54,.17,.42,tint)
           line(centre,2.25,.24,.4,.07,0xffeac8,true)
-        }else if(brand!=null){
+        }else if(id!=null){
           for(let j=0;j<3;j++){
             const v=.82+j*.64
             box(centre,v,.46,bay*.25,.055,.49,steel)
@@ -91,8 +91,8 @@ function fittings(b,lot){
   const {width:w,depth:d,rx,rz,seed,kind,style,brand,use}=lot
   const f=b.frame(lot.x,lot.z,rx,rz),edge=-d/2
   if(b.ultra&&(brand!=null||use==='lobby')){
-    const n=Math.max(1,Math.round(w/9)),bay=w/n
-    for(let i=0;i<n;i++)fitShop(b,lot,f,(i+.5)*bay-w/2,bay,edge,i)
+    const n=bays(lot),bay=w/n
+    for(let i=0;i<n;i++)fitShop(b,lot,f,(i+.5)*bay-w/2,bay,edge,i,tenant(lot,i,n))
   }
   if(b.ultra&&b.fabric)return joinery(b,lot,'fine')
   if(lot.billboard)return

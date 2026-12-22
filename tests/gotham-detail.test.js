@@ -3,6 +3,10 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {registerHooks} from 'node:module'
 import {Batch} from '../scenery.js'
+import {bays,tenant,interior,fascia,signTint} from '../gotham-retail.js'
+import {shopPrint} from '../gotham-posters.js'
+import {county} from '../gotham-county.js'
+import {parcels} from '../gotham-lots.js'
 import {design} from '../gotham-design.js'
 import {silhouette,skyline,frontage} from '../gotham-skyline.js'
 import {doorstep} from '../gotham-fronts.js'
@@ -255,4 +259,53 @@ test('streamed trim retains draw counts and culling bounds after its one-time up
   special.onUploadCallback()
   assert.equal(calls,1)
   g.dispose()
+})
+
+test('wide street frontages retain the address but give each shop its own trade, room and light',()=>{
+  for(let brand=0;brand<256;brand++){
+    const lot={x:32,z:31,seed:brand*123,width:73,depth:35,brand,use:'store'}
+    const n=bays(lot)
+    const tenants=Array.from({length:n},(_,i)=>tenant(lot,i,n))
+    assert.equal(tenants[Math.floor(n/2)],brand)
+    assert.equal(new Set(tenants).size,n)
+    assert.equal(new Set(tenants.map(x=>x%16)).size,n)
+    for(const [i,id] of tenants.entries()){
+      assert.ok(Number.isInteger(id)&&id>=0&&id<=255)
+      assert.equal(tenant({...lot},i,n),id)
+      if(i>0)assert.notEqual(interior(lot,id),interior(lot,tenants[i-1]))
+    }
+    for(const use of ['freight','yard'])assert.equal(tenant({use},0,7),undefined)
+    assert.equal(tenant({use:'lobby'},2,4),undefined)
+  }
+  const lot=parcels(county.network,3213,-5601,100).find(q=>q.address==='172:1:280')
+  const n=bays(lot)
+  assert.equal(n,6)
+  const b=batch(),pools=[]
+  b.spill=(p,r,tint)=>{if(r===8.6)pools.push(tint)}
+  skyline(b,lot)
+  assert.equal(b.fascia.coords.length,4*n)
+  assert.ok(pools.length===n)
+  for(let i=0;i<n;i++){
+    const id=tenant(lot,i,n)
+    assert.equal(pools[i],signTint(id))
+    assert.deepEqual(b.fascia.coords.slice(i*4,i*4+4),fascia(id))
+  }
+  const business=tenant(lot,n/2,n)
+  assert.equal(interior(lot,business),'florist')
+  doorstep(b,lot)
+  assert.ok(b.posters.pos.length>0)
+  for(const name of ['city','posters','fascia','relief','lights','panes']){
+    const group=b[name]
+    assert.ok(group.coords.every(Number.isFinite)&&group.tints.every(Number.isFinite)&&group.pos.every(Number.isFinite))
+  }
+})
+
+test('shop signs and jackets occupy separate, inset cells of the poster sheet',()=>{
+  const cards=[]
+  for(const style of [undefined,'film','album','samples'])for(let i=0;i<(style?4:16);i++){
+    const [x,y,X,Y]=shopPrint(i,style)
+    assert.ok(0<x&&x<X&&X<1&&0<y&&y<Y&&Y<1)
+    for(const [a,c,A,C] of cards)assert.ok(A<x||a>X||C<y||c>Y)
+    cards.push([x,y,X,Y])
+  }
 })

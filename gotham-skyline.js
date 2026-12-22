@@ -1,6 +1,7 @@
 import {roofExtras,roofTrim,steppedRoof} from './gotham-rooftops.js'
-import {awning,fascia,signTint,recess,interior} from './gotham-retail.js'
+import {awning,fascia,signTint,recess,interior,bays,tenant,canopy} from './gotham-retail.js'
 import {addBays,wallMap,finishFor,sideBays,floorHeight,sconceAt} from './gotham-facades.js'
+import {shopPrint} from './gotham-posters.js'
 import {panel,shop,blade} from './gotham-art.js'
 
 const iron=0x3a4355,mortar=0x827e77
@@ -61,7 +62,6 @@ export function silhouette(b,lot){
   }
 }
 
-const bays=lot=>Math.max(1,Math.round(lot.width/(lot.use==='freight'?6:9)))
 function entranceOffset(lot){
   return lot.width*[0,-.21,.23,0][lot.variant]
 }
@@ -100,19 +100,22 @@ export function skyline(b,lot){
   const n=bays(lot),bay=w/n
   if(brand!=null||use==='lobby'||use==='freight'||use==='yard'){
     const loading=use==='freight'||use==='yard'
-    const sample=loading?7:brand==null?([0,4,6,4][variant]):[1,2,3,5][brand%4]
-    const type=interior(lot)
     const atlas={lobby:4,diner:1,theatre:6,florist:5,studio:3,vinyl:5,market:2,books:2}
-    const uv=shop(loading||!b.ultra?sample:atlas[type])
-    uv[3]-=.129
+    const single=n===1
     for(let i=0;i<n;i++){
-      const u=-w/2+bay*(i+.5)
-      // Recess the display, down to the back of the physical window bay.
+      const u=-w/2+bay*(i+.5),id=tenant(lot,i,n)
+      const sample=loading?7:id==null?[0,4,6,4][variant]:[1,2,3,5][id%4]
+      const uv=shop(loading||!b.ultra?sample:atlas[interior(lot,id)])
+      uv[3]-=.129
       f.wall(b.city,u,1.74,edge+recess(b,lot),bay+.01,3.64,uv,lot.tone,loading?.76:b.ultra?.86:1.2)
+      const light=id==null?lamps[seed%8]:signTint(id)
+      f.wall(b.relief,u,4.19,edge,bay,1.39,undefined,id==null?trim[k]:awning(id))
+      if(id!=null){
+        const width=Math.min(bay-.43,8.86)
+        f.wall(b.fascia,u,4.18,edge-.175,width,Math.min(1.23,width*.156),fascia(id),0xffffff,1.33)
+      }
+      if(!loading)b.spill(f.at(u,3,edge-2.37),single?13:8.6,light,single?.59:id==null?.47:.41)
     }
-    f.wall(b.relief,0,4.19,edge,w,1.39,undefined,trim[k])
-    if(brand!=null)f.wall(b.fascia,0,4.13,edge-.04,Math.min(w-.3,10.8),1.26,fascia(brand),0xffffff,1.33)
-    if(!loading)b.spill(f.at(0,3,edge-2.8),13,brand==null?lamps[seed%8]:signTint(brand),.59)
   }else{
     f.wall(b.city,0,2.38,edge,w,4.95,use==='arcade'?panel(15,Math.max(1,Math.round(w/14))):ground(w,lot.columns,seed+4),lot.tone)
     b.spill(f.at(entranceOffset(lot),2.9,edge-1),7,0xffcc89,.37)
@@ -162,12 +165,59 @@ export function frontage(b,lot,max){
       }
       for(const j of [-1,1])trimBox(u+j*bay*.173,1.8,edge+.15,.084,3.45,.24,iron)
       f.wall(b.relief,u,.21,edge,bay-.18,.28,undefined,0x39373c)
-      if(variant!==0){
-        const color=brand==null?0x343f4a:awning(brand)
-        const span=variant===2?2.28:1.42
-        b.relief.quad(f.at(v,3.64,edge),f.at(v+bay,3.64,edge),f.at(v+bay,3.32,edge-span),f.at(v,3.32,edge-span),color)
-        f.wall(b.relief,u,3.21,edge-span,bay,.23,undefined,color)
-        f.wall(b.lights,u,3.12,edge-span-.01,bay-.06,.027,undefined,brand==null?0xffe8c9:signTint(brand))
+      const id=tenant(lot,i,n)
+      if(id!=null){
+        trimBox(u,4.18,edge-.051,bay-.13,1.28,.197,awning(id))
+        if(b.ultra&&(id%16===1||((id>>>2)+i)%3!==0)){
+          // Projecting double-sided enamel signs face drivers approaching
+          // from either direction. Keep the underside above the awning.
+          const hotel=id%16===1&&!lot.billboard&&!lot.service
+          const X=v+.24,Y=hotel?5.94:4.28,D=edge-(hotel?2.54:1.01)
+          const length=hotel?2.17:.42,width=hotel?.93:.42
+          const uv=hotel?shopPrint(2,'samples'):shopPrint(id%16)
+          if(hotel){
+            for(const s of [-1,1])trimBox(X,Y+1.62*s,edge-1.08,.099,.137,2.37,iron)
+          }else trimBox(X,4.79,edge-.84,.078,.097,1.62,iron)
+          trimBox(X,Y,D,.136,length*2+.08,width*2+.08,iron)
+          for(const dir of [-1,1]){
+            const point=(k,y)=>f.at(X+dir*.084,y,D+dir*k)
+            b.posters.quad(point(-width,Y-length),point(width,Y-length),point(width,Y+length),point(-width,Y+length),
+              0xffffff,uv,1.42)
+          }
+        }
+      }
+      // Full-depth partitions separate the displays. The lobby and the
+      // surrounding shops sit beneath the same load-bearing upper floors.
+      if(b.ultra&&i)trimBox(v,1.82,edge+depth/2,.18,3.43,depth,accent)
+      const shade=canopy(lot,id)
+      if(!shade)continue
+      const color=id==null?0x343f4a:awning(id)
+      const span=shade===2?2.19:shade===3?1.08:1.57
+      const slope=shade===3?.092:.36
+      const y=3.64-slope,back=edge-.14,tip=edge-span
+      const out=(x,t)=>f.at(x,t?y:3.64,t?tip:back)
+      const x=v+.09,r=v+bay-.09
+      b.relief.quad(out(x,0),out(r,0),out(r,1),out(x,1),color)
+      f.wall(b.relief,u,y-.095,tip,bay-.18,.208,undefined,color)
+      f.wall(b.lights,u,y-.18,tip-.02,bay-.24,.028,undefined,id==null?0xffe8c9:signTint(id))
+      if(!b.ultra)continue
+      if(shade===3){
+        const lamp=id==null?0xffea9e:signTint(id)
+        for(let j=0;j<15;j++)f.wall(b.lights,x+(j+.5)*(r-x)/15,y-.093,tip-.028,.073,.062,undefined,lamp,1.56)
+      }
+      if(shade===2){
+        const bands=Math.ceil((bay-.18)/.64),step=(r-x)/bands
+        for(let j=0;j<bands;j++){
+          const a=x+(j+.24)*step,c=a+step*.5
+          const p=(u,t)=>f.at(u,(t?y:3.64)+.018,t?tip:back)
+          b.relief.quad(p(a,0),p(c,0),p(c,1),p(a,1),0xd6c9ac)
+          f.wall(b.relief,(a+c)/2,y-.071,tip-.019,c-a,.163,undefined,0xd6c9ac)
+        }
+      }
+      for(const side of [-1,1]){
+        const X=side===1?r:x
+        trimBox(X,y-.136,edge-(span+.14)/2,.06,.078,span-.14,iron)
+        if(shade!==3)b.relief.quad(out(X,0),out(X,1),f.at(X,y-.19,tip),f.at(X,y-.19,back),color)
       }
     }
   }else{
@@ -181,7 +231,7 @@ export function frontage(b,lot,max){
   }
   if(!max)return
   if(b.ultra&&b.fabric)roofTrim(b,f,lot)
-  if(brand!=null&&w>8&&seed%4===0){
+  if(brand!=null&&w>8&&seed%4===0&&!b.ultra){
     const [sx,,sz]=f.at(w*.4,0,edge-1.03)
     const sign=b.frame(sx,sz,rz,-rx)
     sign.box(0,7.48,0,1.24,4.51,.24,iron,b.relief)
