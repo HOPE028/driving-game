@@ -28,7 +28,33 @@ const {buildingGroups,buildingRanges,buildingFinishes,groupDistance,keepOnGPU,st
 const {trimBatch}=await import('../gotham-trim.js')
 const {scenerySections}=await import('../scenery-culling.js')
 const {Group,Vector3,Box3,DynamicDrawUsage,CanvasTexture,DataTexture,Texture}=await import('three')
+const {CubeCamera,Scene,Mesh,MeshStandardMaterial,BoxGeometry}=await import('three')
+const {nightPaint}=await import('../gotham-light.js')
+const {frontLighting}=await import('../batmobile-intakes.js')
 hooks.deregister()
+
+test('Gotham paint keeps the Batmobile headlights distinct from the emissive engine in either draw order',t=>{
+  t.mock.method(CubeCamera.prototype,'update',()=>{})
+  const scene=new Scene(),sky=new Group()
+  sky.name='Sky'
+  scene.add(sky)
+  const lights=new Mesh(new BoxGeometry(),new MeshStandardMaterial())
+  const motor=new Mesh(lights.geometry,new MeshStandardMaterial())
+  lights.name='Body_LuzDelantera'
+  motor.name='Body_Motor'
+  frontLighting(lights)
+  const original=lights.material.customProgramCacheKey()
+  const finish=nightPaint(scene,{},{userData:{lightArea:true}})
+  for(const pair of [[lights,motor],[motor,lights]]){
+    const root=new Group()
+    root.add(...pair)
+    finish.update(0,root.position,'max',0,true,null,0,null,{root})
+    assert.notEqual(lights.material.customProgramCacheKey(),motor.material.customProgramCacheKey())
+    finish.park()
+    assert.equal(lights.material.customProgramCacheKey(),original)
+  }
+  finish.dispose()
+})
 
 function batch(ultra=true){
   const b={max:true,ultra,fabric:ultra,solid(){},spill(){}}

@@ -406,8 +406,12 @@ export function nightPaint(scene,meshes,plan){
     if(!mesh.isMesh||!m.isMeshStandardMaterial||active.has(m)||!mesh.name.startsWith('Body_'))return
     if(m.transparent||m.name==='Tail'||m.name==='Brake')return
     const compile=m.onBeforeCompile,key=m.customProgramCacheKey
+    // Three's default key reads onBeforeCompile. Capture it before
+    // wrapping, or the engine can reuse the headlamp program (or vice
+    // versa) depending on which emissive mesh the camera draws first.
+    const base=key.call(m)
     active.set(m,{compile,key})
-    m.customProgramCacheKey=()=>key.call(m)+'-night-body'+(plan.userData.cover?'-covered':'')+(plan.userData.elevated?'-deck':'')
+    m.customProgramCacheKey=()=>base+'-night-body'+(plan.userData.cover?'-covered':'')+(plan.userData.elevated?'-deck':'')
     m.onBeforeCompile=(shader,renderer)=>{
       compile.call(m,shader,renderer)
       shader.uniforms.streetCube={value:probe.texture}
