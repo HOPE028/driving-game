@@ -125,7 +125,11 @@ test('fast close trim preserves corner order, exact linear tints, culling and in
   const b=batch(),packed=trimBatch(b.relief),root=new Group()
   const fine={...b,relief:packed}
   const add=i=>{
-    const lot=design({x:1000*i,z:30,rx:.8,rz:.6,depth:22,width:27,seed:(i*0x1f123bb5)>>>0,street:'Canal'},'central')
+    // The larger parcels now require 32-bit indices even in isolation.
+    // Start with a narrow building to exercise both buffer formats.
+    const small=i===1
+    const lot=design({x:1000*i,z:30,rx:.8,rz:.6,depth:small?12:22,width:small?9:27,
+      seed:(i*0x1f123bb5)>>>0,street:'Canal'},'central')
     doorstep(b,lot,'fine')
     doorstep(fine,lot,'fine')
   }
@@ -154,4 +158,69 @@ test('fast close trim preserves corner order, exact linear tints, culling and in
   const next=compare()
   assert.ok(next.index.array instanceof Uint32Array)
   assert.deepEqual(first.attributes.position.array,copy)
+})
+
+test('courtyard walls get two close layers on Ultra with no new roads, signs or collision solids',()=>{
+  const lot=design({x:0,z:0,rx:.6,rz:.8,width:31,depth:26,seed:15372,inner:true},'central')
+  const ranges=buildingRanges(true),tile={lots:[lot],courts:[]}
+  assert.equal(buildingGroups(tile,ranges,[]).length,0)
+  const rows=buildingGroups(tile,ranges,[],true)
+  assert.deepEqual(rows.map(g=>g.layer),[ranges.street,ranges.fine])
+  const b=batch(),low=batch(false)
+  let solids=0
+  b.solid=()=>solids++
+  skyline(b,lot)
+  const glass=b.city.pos.slice()
+  for(const layer of ['street','fine']){
+    doorstep(b,lot,layer)
+    doorstep(low,lot,layer)
+  }
+  assert.equal(solids,1)
+  assert.deepEqual(b.city.pos,glass)
+  assert.equal(low.relief.pos.length,0)
+  assert.equal(b.walk.pos.length+b.fascia.pos.length+b.signs.pos.length,0)
+  const faces=new Set()
+  for(let i=0;i<b.relief.pos.length;i+=3){
+    const p=b.relief.pos,x=p[i],y=p[i+1],z=p[i+2]
+    const u=lot.rx*x+lot.rz*z,v=lot.rz*x-lot.rx*z
+    assert.ok(y>=0&&y<=lot.height+.13)
+    assert.ok(Math.abs(u)<lot.width/2+.72&&Math.abs(v)<lot.depth/2+.72)
+    if(y>8){
+      if(Math.abs(u)>lot.width/2+.35)faces.add('side'+Math.sign(u))
+      if(Math.abs(v)>lot.depth/2+.35)faces.add('end'+Math.sign(v))
+    }
+  }
+  assert.equal(faces.size,4)
+})
+
+test('the fifth layer dresses all four sides at expressway height while keeping the footprint',()=>{
+  const lot=design({x:0,z:0,rx:1,rz:0,width:24,depth:21,seed:327653,street:'Bowery'},'central')
+  Object.assign(lot,{style:'stone',variant:3,baseHeight:4.85+13*3.36,profile:null,docks:false,billboard:false})
+  const b=batch()
+  doorstep(b,lot,'fine')
+  const runs=[0,0,0,0]
+  const v=b.panes.pos
+  for(let i=0;i<v.length;i+=12){
+    const y=v[i+1]
+    if(y<18||y>24)continue
+    const x=v[i],z=v[i+2]
+    if(Math.abs(x)>12)runs[Number(x>0)]++
+    if(Math.abs(z)>10.5)runs[2+Number(z>0)]++
+  }
+  assert.ok(runs.every(n=>n>=4))
+})
+
+test('compact trim halves colour storage, preserves world positions and keeps highlights above one',()=>{
+  const b=batch(),root=new Group(),fast=trimBatch(b.relief,true),exact=trimBatch(b.relief)
+  const lot=design({x:7331,z:-5940,rx:.6,rz:.8,width:22,depth:16,seed:1324,street:'Aparo'},'central')
+  for(const relief of [fast,exact])doorstep({...b,relief},lot,'fine')
+  const a=fast.finish(root).geometry.attributes,c=exact.finish(root).geometry.attributes
+  assert.deepEqual(a.position.array,c.position.array)
+  assert.ok(a.color.normalized)
+  assert.equal(a.color.array.byteLength,c.color.array.byteLength/2)
+  for(let i=0;i<a.color.array.length;i++){
+    assert.ok(Math.abs(a.color.array[i]/65535-c.color.array[i])<=.5001/65535)
+  }
+  fast.quad([0,0,0],[1,0,0],[1,1,0],[0,1,0],0xffffff,undefined,1.5)
+  assert.equal(fast.finish(root).geometry.attributes.color.getX(0),1.5)
 })

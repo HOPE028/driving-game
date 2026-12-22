@@ -130,6 +130,10 @@ function fittings(b,lot){
 }
 
 export function doorstep(b,lot,pass='all'){
+  if(lot.inner){
+    if(b.ultra&&b.fabric)joinery(b,lot,pass)
+    return
+  }
   if(pass!=='fine')door(b,lot)
   if(pass!=='street')fittings(b,lot)
 }

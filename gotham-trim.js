@@ -8,7 +8,25 @@ const linear=new Float64Array(256)
 const swatch=new Color()
 for(let i=0;i<256;i++)linear[i]=swatch.setHex(i).b
 
-export function trimBatch({name,mat}){
+// Retain 32-bit world positions for sub-centimetre details even at the
+// far end of the county. Linear colour can use 16 bits per channel. An
+// emissive or overbright group keeps its original floating-point range.
+function colors(rgb,count,pack){
+  if(pack){
+    const data=new Uint16Array(count)
+    for(let i=0;i<count;i+=12){
+      const r=rgb[i],g=rgb[i+1],b=rgb[i+2]
+      if(Math.max(r,g,b)>1||Math.min(r,g,b)<0)break
+      data[i]=data[i+3]=data[i+6]=data[i+9]=Math.round(r*65535)
+      data[i+1]=data[i+4]=data[i+7]=data[i+10]=Math.round(g*65535)
+      data[i+2]=data[i+5]=data[i+8]=data[i+11]=Math.round(b*65535)
+      if(i+12===count)return new BufferAttribute(data,3,true)
+    }
+  }
+  return new BufferAttribute(rgb.slice(0,count),3)
+}
+
+export function trimBatch({name,mat},pack=false){
   let xyz=new Float32Array(12*2048),rgb=new Float32Array(xyz.length),offset=0
   function grow(){
     const a=new Float32Array(xyz.length*2),b=new Float32Array(a.length)
@@ -43,7 +61,7 @@ export function trimBatch({name,mat}){
     // Each row owns its upload. Recycling the scratch buffers or dropping
     // a row on the opposite shore cannot invalidate this row's attributes.
     g.setAttribute('position',new BufferAttribute(xyz.slice(0,offset),3))
-    g.setAttribute('color',new BufferAttribute(rgb.slice(0,offset),3))
+    g.setAttribute('color',colors(rgb,offset,pack))
     const Index=offset/3>=65536?Uint32Array:Uint16Array
     const indices=new Index(offset/2)
     for(let i=0,v=0;i<indices.length;i+=6,v+=4){

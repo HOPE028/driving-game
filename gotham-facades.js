@@ -75,6 +75,31 @@ export function addBays(shader,skin){
       float lamp=step(.36,key)*(1.-smoothstep(.018,.118,length(bulb)));
       paint*=1.-.64*max(max(desk,shelf),door*.64);
       paint+=light*(fixture*1.93+lamp*1.18);
+      #ifdef COUNTY_INTERIORS
+        // The back wall, suspended light and desk are at different
+        // depths. They move against one another as the driver passes.
+        vec2 plane=p+.48*ray;
+        float clear=step(.48,depth);
+        float lampX=.29+.43*fract(key*51.);
+        float dist=abs(plane.x-lampX);
+        float level=plane.y-.64-.128*fract(key*39.);
+        float drop=step(0.,level)*(1.-smoothstep(.003,.008,dist));
+        float rim=1.-smoothstep(.085,.094,dist+.36*level);
+        float cone=rim*(1.-smoothstep(.062,.073,abs(level)));
+        float pendant=step(.52,fract(67.*key))*clear;
+        paint*=1.-.83*drop*pendant;
+        paint+=light*pendant*cone*(1.17-level*10.);
+        // A lit screen or a framed picture, kept away from the side walls.
+        vec2 panel=abs(vec2(x,hit.y)-vec2(.414,.511));
+        float picture=step(panel.x,.16)*step(panel.y,.118)*step(.99,depth);
+        float inside=step(panel.x,.14)*step(panel.y,.094);
+        vec3 glow=mix(light*.39,vec3(.067,.167,.249),step(.73,fract(key*9.)));
+        paint=mix(paint,glow*inside,picture*step(.52,fract(key*11.))*.79);
+        float deskEdge=step(.08,plane.x)*step(plane.x,.81)*step(plane.y,.24);
+        paint*=1.-.73*clear*deskEdge;
+        float head=1.-smoothstep(.01,.23,distance(hit,vec2(.5,.97)));
+        paint+=head*light*.44;
+      #endif
       return mix(light*.79,paint*mix(.68,1.,ledge)*shade,closeUp);
     }
   `+shader.fragmentShader.replace('if(panelId<7.5&&range2<250000.){',`
@@ -93,6 +118,10 @@ export function addBays(shader,skin){
       float closeUp=(1.-smoothstep(.024,.13,footprint))*(1.-smoothstep(5625.,25600.,range2));
       float visibility=1.-smoothstep(.17,.67,footprint);
       float glass=smoothstep(.39,.97,sampleBay.a);
+      #ifdef COUNTY_INTERIORS
+        // Preserve fractional light coverage when a far sash is subpixel.
+        glass=mix(glass,sampleBay.a,smoothstep(.061,.37,footprint));
+      #endif
       // A shaded north face and a shallower, weathered recess at the rim.
       float keyLight=dot(N.xz,vec2(.78,.625));
       float face=.141+.118*max(0.,keyLight);
@@ -108,6 +137,25 @@ export function addBays(shader,skin){
       wall*=mix(1.,shade,visibility);
       float lip=smoothstep(.0,.09,min(bay.x,1.-bay.x));
       wall*=mix(1.,.78+.22*lip,visibility);
+      #ifdef COUNTY_INTERIORS
+        // The wall has one continuous finish across bay boundaries.
+        // Volume and depth come from the measured sill and the actual
+        // adjacent street lights, including the warm lamps in side roads.
+        vec2 across=vec2(N.z,-N.x);
+        vec2 surface=vec2(dot(street.xz,across),street.y);
+        vec3 wash=cityLight(street.xz+N.xz*3.5);
+        float rise=1.-smoothstep(3.,22.,street.y);
+        float grain=texture2D(stuccoMap,surface*vec2(.086,.104)).g;
+        float weather=mix(.81,1.16,smoothstep(.11,.75,grain));
+        float recess=1.-smoothstep(.0,.096,max(0.,margin));
+        float sillShade=step(sd.x,.059)*step(bay.y,aperture.y)*
+          (1.-smoothstep(.0,.146,aperture.y-bay.y))*(.53+.47*weather);
+        float join=1.-smoothstep(.008,.059,min(bay.x,1.-bay.x));
+        float cap=1.-smoothstep(.012,.034+footprint,min(bay.y,1.-bay.y));
+        wall*=mix(1.,weather*(1.-.27*sillShade-.154*recess-.2*join-.29*cap),visibility);
+        wall+=wash*(sampleBay.rgb+.068)*rise*(.26+.38*max(0.,keyLight));
+        wall*=.72+.28*smoothstep(.09,2.17,street.y);
+      #endif
       vec3 interior=vec3(.037,.038,.041);
       if(glass>.002&&visibility>0.){
         vec3 hash=fract(floor(coord).xyx*vec3(.1031,.11369,.13787));
@@ -122,6 +170,20 @@ export function addBays(shader,skin){
         float hue=fract(groupKey*17.+key*.158);
         vec3 color=mix(vec3(1.,.53,.22),vec3(.48,.69,1.),smoothstep(.43,.73,hue));
         vec3 light=vec3(.006,.011,.022)+color*mix(.055,.57,fract(key*23.))*smoothstep(.43,.61,mix(key,groupKey,.36));
+        #ifdef COUNTY_INTERIORS
+          float floorKey=fract(dot(floor(coord.yx*vec2(1.,.104)),vec2(.3913,.61817)));
+          float office=step(.54,aperture.z-aperture.x);
+          float suiteLight=mix(key,groupKey,.37+.26*office);
+          float litRoom=smoothstep(.424,.59,suiteLight+.21*(floorKey-.46));
+          float temp=fract(13.*groupKey+key*.097);
+          vec3 tungsten=mix(vec3(1.,.349,.112),vec3(1.,.733,.464),smoothstep(.07,.6,temp));
+          vec3 overcast=mix(vec3(.49,.697,1.),vec3(.88,.911,1.),office*.55);
+          color=mix(tungsten,overcast,smoothstep(.55-.19*office,.71-.19*office,temp));
+          float emission=mix(.064,.563,fract(key*43.9));
+          emission*=.8+.21*smoothstep(.118,.39,abs(floorKey-.4));
+          light=vec3(.003,.005,.01)+litRoom*color*emission;
+          wall+=color*litRoom*emission*.037*recess*visibility;
+        #endif
         if(customGlass)light=vec3(.006,.011,.022)+vColor.rgb*(.73+.34*key);
         vec2 dir=-vec2(dot(V,vec3(N.z,0.,-N.x)),V.y)/max(.08,abs(dot(N,V)));
         interior=light*.79;
@@ -135,6 +197,19 @@ export function addBays(shader,skin){
         lamps*=smoothstep(.15,.3,fract(windows.y))*(1.-smoothstep(.58,.74,fract(windows.y)));
         vec3 skyline=mix(vec3(.017,.046,.087)+lamps*vec3(.24,.17,.09)*closeUp,
           vec3(.13,.22,.38),smoothstep(roof-.04,roof+.04,R.y));
+        #ifdef COUNTY_INTERIORS
+          // Floor-to-ceiling glazing reflects a cool, dark sky. Window
+          // reflections soften with distance to avoid glitter in motion.
+          float border=min(min(p.x,p.y),min(1.-p.x,1.-p.y));
+          float edgeGlint=(1.-smoothstep(.003,.032+footprint,border))*visibility;
+          skyline*=mix(.58,.97,office);
+          skyline+=wash*rise*vec3(.111,.107,.098);
+          float grille=1.-smoothstep(.022,.106,footprint);
+          float slats=(.5+.5*cos(p.y*139.))*grille*step(.72,fract(key*19.));
+          interior*=1.-.27*slats-.22*edgeGlint;
+          interior+=vec3(.061,.082,.119)*edgeGlint*angle;
+          if(!customGlass)interior/=1.+.45*max(interior.r,max(interior.g,interior.b));
+        #endif
         interior+=skyline*fresnel+sampleBay.rgb*.026;
         interior=mix(vec3(.037,.038,.041),interior,visibility)*mix(.7,1.,smoothstep(.005,.057,min(min(p.x,p.y),min(1.-p.x,1.-p.y))));
       }

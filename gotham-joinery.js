@@ -1,4 +1,5 @@
 import {openings,finishFor,floorHeight,sideBays,sconceAt} from './gotham-facades.js'
+import {balconyRail,facadeCraft} from './gotham-cornice.js'
 import {casement} from './gotham-ironwork.js'
 import {shadeEdge} from './gotham-finish.js'
 
@@ -73,17 +74,22 @@ function windows(b,lot,side,pass){
   const id=finishFor(lot),[left,sill,right,head]=openings[id],tint=casings[id]
   const metal=style==='glass'||style==='works',arch=id===6||id===7
   const dressed=style==='stone'||style==='deco'||arch
-  const span=step*(right-left),pitch=floorHeight(lot)
-  const rows=Math.round((height-4.85)/pitch)
-  const low=main&&(lot.brand!=null||['lobby','freight','yard','arcade'].includes(lot.use))?0:-1
-  const stop=Math.min(main?6:rear?2:3,rows)
+  // A street block has a separate 4.95 m shop/entrance below the bays.
+  // A courtyard block uses one continuous sheet down to the pavement.
+  const start=lot.inner?-.08:4.85
+  const rows=Math.max(1,Math.round((height-start)/floorHeight(lot)))
+  const span=step*(right-left),pitch=(height-start)/rows
+  const low=lot.inner||main&&(lot.brand!=null||['lobby','freight','yard','arcade'].includes(lot.use))?0:-1
+  const refined=b.ultra&&b.fabric
+  // A flyover puts the eye in line with floors 4–7 on a side or rear wall.
+  const stop=Math.min(refined?(main?9:rear?6:7):(main?6:rear?2:3),rows)
   const backDoor=Math.floor(count*(.26+(seed%47)/100))
   const pipe=width*(seed%2?.5:-.5)
   const pipeX=pipe-Math.sign(pipe)*.25
-  if(!main&&pass!=='fine'){
+  if((!main||lot.inner)&&pass!=='fine'){
     shadeEdge(b,f,0,edge,width+.43,1.14,.093)
     rib(0,.01,width,.33,.15,steel)
-    rib(0,4.67,width+.08,.27,.29,tint)
+    rib(0,(lot.inner?start+pitch:4.85)-.18,width+.08,.27,.29,tint)
     // Cornices wrap the block. Continue the structural rhythm far above
     // the individually modelled rooms where it reads from a flyover.
     rib(0,height-.31,width+.15,.32,.33,tint)
@@ -92,9 +98,9 @@ function windows(b,lot,side,pass){
       rib(u,.07,metal?.11:.237,height-.16,metal?.18:.102,metal?steel:tint,true)
     }
     if(metal||dressed)for(let j=metal?1:3;j<rows;j+=metal?2:4){
-      rib(0,4.78+j*pitch,width,.156,metal?.23:.295,tint)
+      rib(0,start-.07+j*pitch,width,.156,metal?.23:.295,tint)
     }
-    if(rear)service(b,lot,details,(backDoor+.5)*step-width/2,step)
+    if(rear||lot.inner&&main)service(b,lot,details,(backDoor+.5)*step-width/2,step)
     const lamps=width>28?2:1
     for(let i=0;i<lamps;i++){
       const x=sconceAt(width,seed,i)
@@ -106,23 +112,28 @@ function windows(b,lot,side,pass){
     }
   }
   if(pass==='street')return
+  const wall={side,width,main,metal,count,step,start,rows,pitch,tint,dressed}
+  if(refined)facadeCraft(b,lot,details,wall)
   if(!metal){
-    const h=Math.min(height,21.4)
+    const h=refined?height:Math.min(height,21.4)
     rib(pipeX,.15,.14,h-.18,.249,lead,true)
     for(let j=.65;j<h-.06;j+=2.57)face(pipeX,j,.218,.083,.28,steel)
     face(pipeX-.042,h*.5,.029,h-.23,.264,steel)
   }
   for(let j=low;j<stop;j++){
-    const y=j<0?-.095:4.85+j*pitch,rise=j<0?4.95:pitch
+    const y=j<0?-.095:start+j*pitch,rise=j<0?4.95:pitch
     const bottom=y+rise*sill,top=y+rise*head,middle=(bottom+top)*.5
     if(main&&dressed&&j>0)rib(0,y-.06,width,.14,.27,tint)
     for(let i=0;i<count;i++){
       const u=(i+(left+right)*.5)*step-width/2
       if(j<0&&(rear&&i===backDoor||main&&Math.abs(u-width*[0,-.21,.23,0][lot.variant])<span/2+1.54))continue
+      if(lot.inner&&j===0&&i===backDoor&&(rear||main))continue
       const code=seed+7*i+11*j+side+13
-      const refined=b.ultra&&b.fabric
-      const prominent=main||j<(rear?1:2)
-      if(refined)casement(b,details,id,u,bottom,span,top,tint,style,code,prominent)
+      const prominent=main||j<(rear?3:5)
+      if(refined){
+        casement(b,details,id,u,bottom,span,top,tint,style,code,prominent)
+        balconyRail(b,lot,details,wall,i,j,u,bottom,span)
+      }
       if(metal){
         if(main)rib((i+.5)*step-width/2,top-.035,step-.05,.082,.131,steel)
         if(!refined)face(u,middle,.065,top-bottom,.105,iron)
@@ -143,7 +154,7 @@ function windows(b,lot,side,pass){
           face(u,middle,span,.052,.085,iron)
         }
       }
-      if(j<3&&id!==10&&id!==15)pane(u,middle,span,top-bottom,.06)
+      if(j<(refined?6:3)&&id!==10&&id!==15)pane(u,middle,span,top-bottom,.06)
       if(!dressed&&!metal&&code%13===2&&span>.85){
         const a=u-span*.18
         rib(a,bottom,.67,.396,.558,0xa39789,false,true)
@@ -169,7 +180,7 @@ function windows(b,lot,side,pass){
 }
 
 export function joinery(b,lot,pass='all'){
-  if(!lot.billboard&&pass!=='street')windows(b,lot,0,pass)
+  if(!lot.billboard&&(lot.inner||pass!=='street'))windows(b,lot,0,pass)
   windows(b,lot,-1,pass)
   windows(b,lot,1,pass)
   windows(b,lot,2,pass)

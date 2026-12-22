@@ -71,7 +71,19 @@ export function skyline(b,lot){
   const f=b.frame(x,z,rx,rz),edge=-d/2
   b.solid(x,z,w,d,h,Math.atan2(-rz,rx),lot.baseHeight)
   mass(b,f,lot,true)
-  if(inner)return
+  if(inner){
+    if(b.fabric&&b.ultra){
+      const color=seed%3?0xffce88:0xb2ddff
+      for(const axis of [false,true])for(const dir of [-1,1]){
+        const face=b.frame(x,z,dir*(axis?rz:rx),dir*(axis?-rx:rz))
+        const span=axis?d:w
+        for(let i=0;i<(span>28?2:1);i++){
+          b.spill(face.at(sconceAt(span,seed,i),3.6,-(axis?w:d)/2-.9),8.72,color,.37)
+        }
+      }
+    }
+    return
+  }
   const ground=(width,across,lightSeed)=>b.fabric
     ?wallMap(finishFor(lot),across,1,lightSeed^0x39b5):panel(k,width/22,.18)
   for(const s of [-1,1]){
@@ -217,8 +229,9 @@ export function frontage(b,lot,max){
 
 // View-dependent glass and masonry reveals, in the same local bay
 // coordinates as the authored window frames. Signs and shops stay matte.
-export function windowGlass(material,skin){
+export function windowGlass(material,skin,ultra=false){
   if(skin)material.defines={...material.defines,COUNTY_BAYS:1}
+  if(skin&&ultra)material.defines.COUNTY_INTERIORS=1
   const base=material.onBeforeCompile
   material.onBeforeCompile=shader=>{
     base(shader)

@@ -86,9 +86,9 @@ for(const [x,z] of tiles.values())for(const lot of parcels(net,x,z,240)){
   const shell=triangles
   if(!lot.inner)frontage(b,lot,true)
   const form=triangles
-  if(!lot.inner)doorstep(b,lot,'street')
+  doorstep(b,lot,'street')
   const shop=triangles
-  if(!lot.inner)doorstep(b,lot,'fine')
+  doorstep(b,lot,'fine')
   records.push({skyline:far,shell,form,shop,full:triangles,inner:!!lot.inner,brand:lot.brand!=null})
 }
 console.log('Cumulative triangles per building. The skyline replaces the shell. Low buildings may have no skyline.')

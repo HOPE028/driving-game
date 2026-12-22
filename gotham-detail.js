@@ -16,7 +16,7 @@ export function buildingRanges(max,open=0){
 
 // A group owns just one additive layer. Measure the distance to its
 // actual walls, including rotated corners and projecting entrances.
-export function buildingGroups(tile,ranges,features){
+export function buildingGroups(tile,ranges,features,innerBlocks=false){
   const groups=[]
   for(const layer of [ranges.form,ranges.street,ranges.fine]){
     const cells=new Map()
@@ -40,7 +40,9 @@ export function buildingGroups(tile,ranges,features){
       row.bottom=Math.max(row.bottom,z+dz)
       row[key].push(lot)
     }
-    for(const lot of tile.lots)if(!lot.inner)add(lot,'lots')
+    // Courtyard walls share the existing second and third groups only
+    // on the top preset. They have no pavements or shopfronts.
+    for(const lot of tile.lots)if(!lot.inner||innerBlocks&&layer!==ranges.form)add(lot,'lots')
     if(layer===ranges.form)for(const site of features??[])if(site.kind)add(site,'sites')
     if(layer===ranges.fine)for(const court of tile.courts)add(court,'courts')
   }

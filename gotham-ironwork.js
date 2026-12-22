@@ -40,6 +40,28 @@ export function casement(b,details,id,u,base,span,head,trim,style,code,prominent
   }
   rib(u,base,span,.046,.121,frame)
   face(u,base+.038,span,.018,.153,bead)
+  if(prominent){
+    // The inside of the opening is visible obliquely along the wall.
+    // Two bevels catch the sky and room light on opposite edges.
+    for(const k of both){
+      const jamb=(edge,y)=>at(u+k*(half-.053-edge*.044),y,.087-edge*.069)
+      quad(jamb(0,base),jamb(0,head),jamb(1,head),jamb(1,base),bead,k<0?.61:.28)
+      const x=u+k*(half+.05)
+      const cut=(tip,y)=>at(x+k*(tip?.055:-.031),y,tip?.136:.179)
+      quad(cut(0,base),cut(1,base),cut(1,head),cut(0,head),highRise?zinc:trim,k<0?.57:.96)
+      if(!highRise&&!bright){
+        // Two-part cast hinge straps on either edge of a sash.
+        for(const y of [base+h*.21,head-h*.21]){
+          face(x,y,.086,.123,.188,lead)
+          face(x+.011*k,y,.026,.166,.195,bead)
+        }
+      }
+    }
+    if(!highRise&&id!==6&&id!==7){
+      rib(u,head-.058,span-.06,.058,.161,frame)
+      face(u,head-.026,span-.041,.018,.173,bead)
+    }
+  }
   if(highRise){
     rib(u,head-.066,span,.071,.164,zinc)
     face(u,head-.082,span,.031,.167,iron)
@@ -49,6 +71,14 @@ export function casement(b,details,id,u,base,span,head,trim,style,code,prominent
         const a=y=>at(x,y,.31),c=y=>at(x-k*.083,y,.067)
         quad(a(base),c(base),c(head),a(head),bead,k>0?.99:.44)
         face(x,base+h/2,.028,h,.323,zinc)
+      }
+      // Spandrel below the vision panel, with contrasting cap and
+      // individual weep slots. Keep all three below the window line.
+      rib(u,base-.18,span,.118,.171,lead)
+      face(u,base-.166,span-.034,.026,.194,zinc)
+      for(const s of both){
+        face(u+s*half*.68,base-.093,span*.19,.037,.188,iron)
+        face(u+s*half*.68,base-.081,span*.131,.012,.199,bead)
       }
       if(code%5===0)for(let j=0;j<4;j++)rib(u,base+.079+j*.061,span-.15,.035,.178,lead)
     }
@@ -77,12 +107,21 @@ export function casement(b,details,id,u,base,span,head,trim,style,code,prominent
     const rise=id===6?.49:.23
     const y=head-rise
     const p=(a,r,d)=>at(u+(half+r)*Math.cos(a),y+(rise+r)*Math.sin(a),d)
+    // Fanlight and beaded transom fitted below the extrados.
+    rib(u,y-.043,span,.063,.152,frame)
+    face(u,y+.01,span,.026,.156,bead)
+    for(let i=1;i<=5;i++){
+      const t=i*Math.PI/6
+      quad(p(t-.019,-.04,.116),p(t+.019,-.04,.116),
+        at(u-.019,y,.116),at(u+.019,y,.116),frame)
+    }
     for(let i=0;i<11;i++){
       const a=Math.PI*i/11,c=Math.PI*(i+.97)/11
       const depth=i===5?.292:.195
       const e=i===5?.251:.156
       quad(p(a,.02,depth),p(c,.02,depth),p(c,e,depth),p(a,e,depth),i===5?sandstone:trim)
       quad(p(a,.02,depth),p(c,.02,depth),p(c,.02,.033),p(a,.02,.033),trim,.42)
+      quad(p(a,.021,depth+.002),p(c,.021,depth+.002),p(c,-.023,depth-.051),p(a,-.023,depth-.051),cap,.88)
     }
   }else if(bright||shop){
     rib(u,head+.164,span+.31,.058,.341,cap)

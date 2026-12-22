@@ -195,7 +195,7 @@ function countyWorld(root,max,scene,city,spawn,scans,photos,ultra,buildings){
     skin.anisotropy=8
     skin.needsUpdate=true
   }
-  windowGlass(facades.mat,skin)
+  windowGlass(facades.mat,skin,ultra&&!!scans?.stucco)
   const b={
     fabric:!!skin,
     max,ultra,spray:fountainSpray(clock),panes:ultra?shopGlass():null,contact:max?contactShade():null,

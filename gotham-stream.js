@@ -91,7 +91,7 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
   const batches=Object.entries(b).filter(([,v])=>v instanceof Batch)
   const ranges=buildingRanges(max),radius=ranges.shell,detail=max?257:172
   const additions=[],finishes=buildingFinishes()
-  const fineBatches=b.ultra?{...b,relief:trimBatch(b.relief)}:b
+  const fineBatches=b.ultra?{...b,relief:trimBatch(b.relief,true)}:b
   for(const node of nodes)for(const a of node.approaches??[]){
     if(a.lead&&!a.yield)continue
     const k=owner(a.point)
@@ -256,7 +256,7 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
   function planRows(tile,x,z,sx,sz,warm){
     if(!tile.groups){
       if(tile.distance>ranges.form.load+(spans.get(tile.id)??55))return
-      tile.groups=buildingGroups(tile,ranges,features.get(tile.id))
+      tile.groups=buildingGroups(tile,ranges,features.get(tile.id),b.ultra&&b.fabric)
     }
     for(const row of tile.groups){
       const d=groupDistance(row,x,z),layer=row.layer

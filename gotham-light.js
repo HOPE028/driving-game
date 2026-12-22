@@ -49,11 +49,11 @@ export function halos(b,fault){
             float core=exp(-d*179.);
             float glass=.36*exp(-d*38.);
             float streak=.126*exp(-corner.x*corner.x*9.-corner.y*corner.y*367.);
-            float air=.081*exp(-r*5.7);
+            float air=.058*exp(-d*4.9);
             float down=max(0.,-corner.y);
-            float mist=.036*(1.-smoothstep(.1,1.,down))*smoothstep(.0,.37,down)*
-              exp(-corner.x*corner.x*14./(.3+down));
-            vec3 tint=mix(haloTint,vec3(1.04),.53*core);
+            float mist=.015*(1.-smoothstep(.06,.97,down))*smoothstep(.0,.26,down)*
+              exp(-corner.x*corner.x*9./(.4+down));
+            vec3 tint=mix(haloTint,vec3(1.04),.22+.42*core);
             gl_FragColor=vec4(tint,haze*(.69*core+glass+streak+air+mist));
           }else gl_FragColor=vec4(sqrt(haloTint),glow*haze);
         }`
