@@ -54,7 +54,7 @@ test('every five, six and seven leg crossing has controlled incoming lanes and s
       assert.equal(secondsToGreen(n,phase,start+12),n.phaseCount*14-12)
     }
   }
-  assert.equal(total,67)
+  assert.equal(total,71)
   assert.equal(Math.max(...rows)+1,rows.size)
 })
 
@@ -70,7 +70,9 @@ test('bending avenues and diagonal junctions stop every approach on the correct 
     ['Gotham Heights','Bristol 10 St',6,3],['Gotham Heights','Bristol 5 Ave',4,2],
     ['Gotham Heights','Bristol 11 St',5,3],['Gotham Heights','Cathedral Way',4,2],
     ['Aparo Quay','Madison Bridge',5,3],['Gotham University','Narrows 1 St',5,3],
-    ['Gotham University','Narrows 2 St',6,3],['Gotham University','Narrows 3 St',5,4]
+    ['Gotham University','Narrows 2 St',6,3],['Gotham University','Narrows 3 St',5,4],
+    ['The Mall','Park Lane',5,3],['Lake Terrace','Broadway',6,4],
+    ['Gotham West 1 Ave','Otisburg 7 St',5,4],['Upper Quay 6 St','Gotham West 1 St',5,4]
   ]){
     const matches=nodes.filter(n=>[street,cross].every(name=>n.arms.some(r=>r.road.name===name)))
     assert.equal(matches.length,1,street)
@@ -102,6 +104,45 @@ test('bending avenues and diagonal junctions stop every approach on the correct 
       assert.ok(n.heads.some(h=>h.axis===head.axis&&h.road.name===cross))
       assert.deepEqual(movements(head),{ahead:true,left:false,right:true})
     }
+  }
+})
+
+test('every major crossing with four or more legs has a signal and an approach for each incoming street',()=>{
+  for(const n of nodes){
+    if(n.legs<4||n.arms.filter(a=>a.road.width>=8).length<2)continue
+    assert.ok(n.signalised,n.arms.map(a=>a.road.name).join(' / '))
+    for(const {road,s} of n.arms)for(const dir of [-1,1]){
+      if((dir>0?s:road.length-s)<12||road.oneWay&&road.oneWay!==dir)continue
+      assert.ok(n.approaches.some(a=>a.road===road&&a.dir===dir),road.name)
+    }
+  }
+})
+
+test('west side blocks meet on the same corners and leave room to clear each signal',()=>{
+  function lights(names,count){
+    const matches=nodes.filter(n=>names.every(name=>n.arms.some(a=>a.road.name===name)))
+    assert.equal(matches.length,1,names.join(' / '))
+    const [n]=matches
+    assert.ok(n.signalised)
+    assert.equal(n.heads.length,count)
+    for(const h of n.heads){
+      assert.ok(h.zebra,h.road.name)
+      const cue=nextLight(driver(h,11),0,county)
+      assert.ok(cue?.node===n&&cue.distance===11,h.road.name)
+    }
+  }
+  for(let i=1;i<=4;i++)lights(['Lincoln '+i+' St','Gotham Quay','West Park '+(i+2)+' St'],i%2?3:4)
+  lights(['West Park 1 Ave','West Park 7 St'],3)
+  lights(['Gotham Quay','West Park 7 St'],3)
+  lights(['Reservoir Drive','Park Lane'],3)
+  lights(['The Mall','Terrace Drive','Park Lane'],5)
+  lights(['Otisburg 4 Ave','Otisburg 6 St'],4)
+  lights(['Otisburg 7 St','Upper Quay 6 St','Gotham West 4 St'],4)
+  lights(['King Street','West Park 5 Ave','West Park 1 St'],4)
+  for(const road of county.network.streets.filter(r=>r.name.startsWith('Gotham West '))){
+    const cuts=road.cuts
+    assert.ok(cuts[0].node.legs>=2&&cuts.at(-1).node.legs>=2,road.name)
+    for(let i=1;i<cuts.length;i++)assert.ok(cuts[i].s-cuts[i-1].s>80,road.name)
   }
 })
 

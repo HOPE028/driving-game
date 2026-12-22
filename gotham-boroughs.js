@@ -149,6 +149,29 @@ function aparoStreets(across){
   }
 }
 
+// Keep a block of shops between West Park and the angled waterfront.
+// Leave the avenues nearest the bank on their original centre lines.
+function parkEdge(across){
+  for(const [i,inset] of [0,.1,.65,1.26,1.15,1.1,1.22].entries()){
+    const row=across[i],a=row[0],b=row[4]
+    const x=(b.x-a.x)/4,z=(b.z-a.z)/4
+    for(let j=0;j<4;j++){
+      const shift=inset*(1-j/4)
+      row[j].x+=x*shift
+      row[j].z+=z*shift
+    }
+  }
+  // End at the bend in Reservoir Drive, including the eastbound
+  // one-way on Third. Leaving even a short tail strands route searches.
+  Object.assign(across[1].at(-1),position(300+3/8,483))
+  Object.assign(across[2].at(-1),position(303+12/11,492))
+  const south=across[6]
+  for(const p of south){
+    p.z=position(0,518).z+(p.x-position(315,518).x)*.2
+  }
+  Object.assign(south[0],position(283,511.6))
+}
+
 // Carry the one-way pairs and selected cross streets to the opposite
 // avenue. Keep each landing on the exact centreline of the far block.
 function joinBoroughs(plans){
@@ -185,6 +208,19 @@ function joinBoroughs(plans){
   extend('Aparo',[1,3,4,6],'Aparo Quay',true,'Ave')
   extend('Gardens West',[5],'Aparo Quay',true,'Ave')
   extend('Narrows',[2,3,5],'Aparo Quay',false,'Ave')
+  road('Otisburg 1 Ave').push(road('West Park 1 St')[0])
+  extend('Gotham West',[6],'Gotham West 3 Ave',true)
+  extend('Gotham West',[7],'Gotham West 2 Ave',true)
+  extend('West Park',[2],'Gotham Quay',false)
+  // Turn the opposing blocks into one set of lights each.
+  for(const [east,west] of [[3,1],[4,2],[5,3],[6,4]]){
+    road('West Park '+east+' St').unshift(road('Lincoln '+west+' St').at(-1))
+  }
+  // Ease away from the quay before First joins Seventh. Keep First
+  // square to the crossing, leaving two full widths for stop bars.
+  const first=road('West Park 1 Ave'),seventh=road('West Park 7 St')
+  first.splice(-1,0,...trace([280.25,509.05,281.77,510.02]))
+  seventh.unshift(...trace([278,512,279.5,511.42,280.45,511.22,281.6,511.32]))
   extend('Robbinsville',[1,4,5],'Sheldon Drive',false)
   extend('Robbinsville',[1,2,4,5],'Carmine Drive',true,'Ave')
   // East End flows straight across Sheldon without a second stop.
@@ -225,7 +261,9 @@ export function streetPlans(blocks=[]){
   const plans=[]
   let heights,bristolCorner
   function path(kind,name,numbers){
-    plans.push({kind,name,line:trace(numbers)})
+    const line=trace(numbers)
+    plans.push({kind,name,line})
+    return line
   }
   const street=(name,points)=>path('street',name,points)
   const avenue=(name,points)=>path('avenue',name,points)
@@ -254,6 +292,15 @@ export function streetPlans(blocks=[]){
     }
     row(...rows.at(-1))
     if(name==='Aparo')aparoStreets(across)
+    if(name==='West Park')parkEdge(across)
+    if(name==='Park South'){
+      // Fifth is the one-way street one block south of the reservoir.
+      across[4].forEach((p,j)=>{
+        const q=across[5][j]
+        p.x=(p.x+q.x)/2
+        p.z=(p.z+q.z)/2
+      })
+    }
     if(name==='Robbinsville'){
       // Bow the last three blocks around the inlet. Leave the highway
       // ramps on Carmine Drive and a full row of buildings inland.
@@ -397,9 +444,30 @@ export function streetPlans(blocks=[]){
   grid('East Village',4,[
     [438+13/6,438,467,439,4],[444.5,456,472,456,5],[451,483,471,491]
   ],{Ave:[1,5]})
-  grid('Gotham West',6,[
-    [266,429,298,421,3],[251,451,298,451,4],[248,475,299,474]
-  ],{Ave:[7],St:[8]})
+  // The west side narrows between Otisburg and the reservoir.
+  // Stagger the rows along the diagonal avenues as far as Broadway.
+  const westernEnds=[[250,468],[262,453],[266,448],[278,437.875],[282,434.5],[290,427.75]]
+  const westAvenues=westernEnds.map(([x,z],i)=>{
+    const add=i===0||i===5?avenue:street
+    // King occupies the last block of Fourth into West Park.
+    const end=i===3?[278,457+5*17/26]:[248+51*(i+1)/7,475-(i+1)/7]
+    return add('Gotham West '+(i+1)+' Ave',[x,z,...end])
+  })
+  // Each longer cross street adds a block. Only cut service alleys
+  // between complete blocks, leaving the triangular plots intact.
+  let previous
+  for(const [i,[x,z]] of [[290,427.75],[282,434.5],[274,441.25],[266,448],[262,453]].entries()){
+    const add=i===0?avenue:street
+    const [a,b]=add('Gotham West '+(i+1)+' St',[x,z,298+Math.max(0,z-451)/23,z])
+    const row=westAvenues.slice(5-i).map(([p,q])=>crossingPoint(p,q,a,b))
+    row.push(b)
+    for(let j=1;j<=i;j++){
+      blocks.push({name:'Gotham West',i:i-1,j:j+5-i,points:[previous[j-1],previous[j],row[j+1],row[j]]})
+    }
+    previous=row
+  }
+  avenue('Gotham West 6 St',[254,463,263,465])
+  street('Gotham West 7 St',[250,468,259,469])
   grid('West Park',7,[
     [248,475,299,474,3],[260,497,309,501,3],[278,512,315,518]
   ],{Ave:[8]})
@@ -425,11 +493,12 @@ export function streetPlans(blocks=[]){
   avenue('East Park Drive',[451,483,420,519])
   avenue('Park Lane',[329,520,333,556])
   avenue('Garment Street',[396,556,408,578])
-  avenue('Reservoir Drive',[344,418,355,449,371,497,382,524,390,535,396,556,396,574,393,581,338,582,333,556,329,550,313,549,315,518,309,501,299,474,298,451,298,421])
-  street('Lake Terrace',[299,474,304,457,312,451,338,447,355,449])
+  avenue('Reservoir Drive',[344,418,355,449,371,497,382,524,390,535,396,556,396,574,393,581,338,582,333,556,313,549,315,518,309,501,303,490,300,482,299,474,298,451,298,421])
+  street('Lake Terrace',[299,474,308,461,313,456,320,452,338,447,355,449])
   street('South Green',[315,518,327,512,343,507,353,505,371,497])
-  street('The Mall',[331.45,542,348,549,360,551,368,541,371,523,371,497])
-  street('Terrace Drive',[382,524,391,530,392,542,381,546,368,541,358,541,351,536,341,535,331.45,542,313+22/31,538])
+  const terrace=329+22/9
+  street('The Mall',[terrace,542,348,549,360,551,368,541,371,523,371,497])
+  street('Terrace Drive',[382,524,391,530,392,542,381,546,368,541,358,541,351,536,341,535,terrace,542,313+22/31,538])
   avenue('Grand Circus',[393,581,389,577,389,571,393,566,399,565,405,568,407,574,405,579,399,582,393,581])
   avenue('Diamond Avenue',[359,378,368,406,380,442,392,481,399,516,396,556,399,565])
   avenue('Sprang Avenue',[422,385,430,394,438,429,451,483,460,496,471,491,472,456,467,439])
@@ -447,7 +516,7 @@ export function streetPlans(blocks=[]){
   avenue('Design Way',[414,601,408,617])
   avenue('Gotham Plaza',[393,581,403,602,408,617,397,645,398,653,411,658,428,665,422,673])
   bridge('Central Avenue',[267,439,283,424,298,421,344,418,430,394,455,371])
-  avenue('King Street',[251,451,260,460,299,474])
+  avenue('King Street',[258,458,263,460.4,269.5,463.6,273,466.3,275,469,248+51*4/7,475-4/7])
   avenue('South Broadway',[328,640,348,653,372,664,391,668])
   avenue('Plaza Drive',[397,645,408,639,442,602])
 
@@ -491,7 +560,10 @@ export function streetPlans(blocks=[]){
 
   // Fine blocks between the radial routes on the western headlands.
   grid('Canal',5,[[334,297,377,300,2],[335,310,365,313,2],[325,319,350,333]],{Ave:[6],St:[3,5]})
-  grid('Lincoln',3,[[241,489,254,488,3],[250,502,278,512,2],[258,522,298,521]],{Ave:[4]})
+  grid('Lincoln',3,[
+    [241,489,254,488,1],[244,493+1/3,262,496,1],[247,497+2/3,268,502,1],
+    [250,502,273.25,507.25,1],[254,512,288,516.5,1],[258,522,298,521]
+  ],{Ave:[4]})
   grid('Upper Quay',4,[[240,425,276,388,3],[252,438,287,407,2],[266,448,298,421]],{Ave:[1]})
   grid('West Slip',3,[[195,537,216,551,2],[208,525,230,543]],{St:[1]})
   grid('Lower Park',3,[[309,501,327,512,2],[315,518,329,520]],{Ave:[1],St:[3]})
@@ -505,7 +577,10 @@ export function streetPlans(blocks=[]){
     [288,294,334,297,1],[292.7,300,334.5,303.5,1],[298,306,335,310]
   ],{Ave:[1,6]})
   joinBoroughs(plans)
-  for(const [name,point] of [['Garden Avenue',position(286,284)],['Aparo Quay',position(286,284)],
+  for(const [name,point] of [['Terrace Drive',position(terrace,542)],['Reservoir Drive',position(333,556)],
+    ['Terrace Drive',position(392,542)],['Reservoir Drive',position(338,582)],
+    ['Reservoir Drive',position(393,581)],['Reservoir Drive',position(313,549)],['Gotham Quay',position(278,512)],
+    ['Garden Avenue',position(286,284)],['Aparo Quay',position(286,284)],
     ['Gotham University',position(335,310)],['Canal 1 Ave',position(335,310)]]){
     const r=plans.find(p=>p.name===name)
     r.line=stopTangents(r.line,point)
