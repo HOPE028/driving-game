@@ -1,4 +1,5 @@
 import {city,oldTown} from './city-layout.js'
+import {blockMap} from './gotham-block-map.js'
 import {countyLand,countyRoads,countyLabels,countyMini} from './gotham-atlas.js'
 import {baseMap,highways,roadMap} from './gotham-chart.js'
 import {routeSurface} from './city-routes.js'
@@ -114,12 +115,14 @@ function mapControls(panel,city,driver,signal){
   const chart=panel.querySelector('#cityChart'),fit=panel.querySelector('#cityFit')
   const plus=panel.querySelector('#cityZoomIn'),minus=panel.querySelector('#cityZoomOut')
   const bounds=boundsFor(city),maximum=city.county?26:5
+  const blocks=city.county?blockMap(panel.querySelector('.countyBlocks'),city,signal):null
   let box=bounds,zoom=1,drag,moved=false,follow=true
   function annotate(){
     if(!city.county)return
     const width=chart.clientWidth||920
     chart.style.setProperty('--county-symbol',box[2]/width*.17)
     chart.style.setProperty('--county-unit',box[2]/width+'px')
+    blocks(box,width)
     countyLabels(panel.querySelector('#cityLabels'),panel.querySelector('#cityExits'),city,box,width)
   }
   if(city.county)window.addEventListener('resize',annotate,{signal})

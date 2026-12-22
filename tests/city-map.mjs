@@ -129,7 +129,10 @@ export async function cityMapTest(page){
     const {e:x,f:z}=document.getElementById('cityCursor').transform.baseVal.getItem(0).matrix
     return x>=box.x&&x<=box.x+box.width&&z>=box.y&&z<=box.y+box.height
   }))
+  await page.waitForSelector('.countyBlocks:not([data-loading]) path',{state:'attached'})
+  assert.equal(await page.locator('.countyBlocks').evaluate(g=>getComputedStyle(g).pointerEvents),'none')
   await click('#cityFit')
+  assert.equal(await page.locator('.countyBlocks path').count(),0)
   assert.equal(await page.locator('#cityExits text').count(),0)
   const entrance=await page.locator('#cityDestination option[value^="Entrance 29B ·"]').getAttribute('value')
   await page.selectOption('#cityDestination',entrance)

@@ -80,6 +80,7 @@ export function countyLand(group,layout){
   for(const {points} of shores)polygon(group,points,'#253f53','#307295',145)
   for(const {points} of shores)polygon(group,points,'#25394c','#608ba4',26)
   element(group,'path',{d:piers.map(({points})=>path(points)+'Z').join(''),fill:'#547184',stroke:'#77a1b7','stroke-width':8})
+  if(layout)element(group,'g',{class:'countyBlocks',stroke:'none','pointer-events':'none'})
   for(const {points} of parks)polygon(group,points,green,'#48967c',12)
   for(const {points} of lakes)polygon(group,points,sea,'#6da8c0',14)
   if(layout)parkLines(group,layout.network)
@@ -296,31 +297,37 @@ export function countyLabels(group,exits,layout,box=layout.chart,width=990){
   polygon(key,[position(782,69),position(771,98),position(782,91),position(793,98)],'#b9deef','none')
 }
 
+// The rotating canvas and the zoomable chart trace the same angled
+// frontages and clipped garden, parking and industrial plots.
+export function traceBlock({lots,courts},layer){
+  for(const {x,z,outline,use,width,depth} of courts){
+    const p=layer(use)
+    if(!outline)p.rect(x-width/2,z-depth/2,width,depth)
+    else{
+      p.moveTo(x+outline[0][0],z+outline[0][1])
+      for(let i=1;i<outline.length;i++)p.lineTo(x+outline[i][0],z+outline[i][1])
+      p.closePath()
+    }
+  }
+  for(const {x,z,rx,rz,width,depth,height} of lots){
+    const a=width/2,b=depth/2,p=layer('building',height)
+    p.moveTo(x+rx*a+rz*b,z+rz*a-rx*b)
+    p.lineTo(x-rx*a+rz*b,z-rz*a-rx*b)
+    p.lineTo(x-rx*a-rz*b,z-rz*a+rx*b)
+    p.lineTo(x+rx*a-rz*b,z+rz*a+rx*b)
+    p.closePath()
+  }
+}
+
 // Reuse the live survey. No parcel planning or scene references in the
 // HUD, and no need to run the city's surface simulation on the phone.
 function neighbourhood(blocks){
   const paths=new WeakMap(),active=new Set()
   const colors={garden:'#1b5149',parking:'#314959',yard:'#3b4449',building:'#344e66'}
-  function plot({lots,courts}){
+  function plot(block){
     const layers={}
     function layer(name){return layers[name]??=new Path2D()}
-    for(const {x,z,outline,use,width,depth} of courts){
-      const p=layer(use)
-      if(!outline)p.rect(x-width/2,z-depth/2,width,depth)
-      else{
-        p.moveTo(x+outline[0][0],z+outline[0][1])
-        for(let i=1;i<outline.length;i++)p.lineTo(x+outline[i][0],z+outline[i][1])
-        p.closePath()
-      }
-    }
-    for(const {x,z,rx,rz,width,depth} of lots){
-      const a=width/2,b=depth/2,p=layer('building')
-      p.moveTo(x+rx*a+rz*b,z+rz*a-rx*b)
-      p.lineTo(x-rx*a+rz*b,z-rz*a-rx*b)
-      p.lineTo(x-rx*a-rz*b,z-rz*a+rx*b)
-      p.lineTo(x+rx*a-rz*b,z+rz*a+rx*b)
-      p.closePath()
-    }
+    traceBlock(block,layer)
     return layers
   }
   let layers=[]

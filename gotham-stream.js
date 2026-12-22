@@ -21,7 +21,7 @@ import {seawall} from './gotham-seawall.js'
 import {doorstep} from './gotham-fronts.js'
 import {terminal} from './gotham-terminal.js'
 import {terminalArt} from './gotham-terminal-art.js'
-import {courts} from './gotham-courts.js'
+import {surveyBlock,blockSize as size} from './gotham-courts.js'
 import {courtyard,parkedRow} from './gotham-courtyard-art.js'
 import {shadeEdge} from './gotham-finish.js'
 import {walkSites} from './gotham-walk.js'
@@ -33,7 +33,6 @@ import {parkResidences} from './gotham-profiles.js'
 import {skyline,frontage,silhouette} from './gotham-skyline.js'
 import {paving,furnishings,distantDeck,vacant} from './gotham-pavement.js'
 
-const size=240
 const cell=x=>Math.floor(x/size)
 const index=(x,z)=>x+65536*z
 const owner=p=>index(cell(p.x),cell(p.z))
@@ -237,12 +236,10 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
     }
     b.solid=(...args)=>tile.boxes.push(b.solids.addBox(...args))
     b.poles=tile.poles
-    const vicinity=[]
-    tile.lots=parcels(layout.network,x,z,size,vicinity)
+    Object.assign(tile,surveyBlock(layout.network,x,z))
     tile.terminal=terminalBlocks.get(id)
     if(tile.terminal)for(const site of tile.terminal)terminalArt(b,site,false)
     tile.crowns=[]
-    tile.courts=courts(layout.network,x,z,size,vicinity)
     layout.pavement.courtyards.load(tile.courts,tile.lots,x,z)
     for(const site of tile.courts){
       courtyard(b,site,false)

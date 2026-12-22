@@ -1,3 +1,4 @@
+import {parcels} from './gotham-lots.js'
 import {terminalAt} from './gotham-terminal.js'
 import {landAt,parkAt,beachAt,reservationsAt} from './gotham-geography.js'
 import {project,bridgeSupport} from './gotham-network.js'
@@ -128,6 +129,14 @@ function industry({block,deck,width,depth,zone,seed}){
     case 4:return k<2?'salvage':k<4?'depot':k<7?'trailer':'steel'
     default:return k<2?'stack':k<4?'silo':k<7?'steel':k<9?'trailer':'depot'
   }
+}
+
+// Shared by the street renderer and the close-up chart. The wider lot
+// survey keeps the same setbacks at a boundary even with no neighbour.
+export const blockSize=240
+export function surveyBlock(network,x,z){
+  const vicinity=[],lots=parcels(network,x,z,blockSize,vicinity)
+  return {x,z,lots,courts:courts(network,x,z,blockSize,vicinity)}
 }
 
 export function courts(network,x,z,size,lots){
