@@ -132,7 +132,9 @@ export function setupCityMenu(confirm){
     updateSky()
     el('cityTime').disabled=locked
     el('cityTime').querySelector('legend').textContent=locked?'Night drive':'Time of day'
-    help.textContent=layout.county?'Follow gold expressways and green ramps. Zoom the full map for exits, piers and freight gates. You can drive on sand and in the shallows. Deep water ends the drive.':locked?'Max Max Max + reflects traffic on wet roads. Orange shorelines mark open water. Entering it ends the drive.':dayHelp
+    help.textContent=layout.county
+      ?'Max Max Max + unlocks Gotham 4K in Driving settings → Display. Zoom the map for exits, piers and freight gates. Stay in the shallows. Deep water ends your drive.'
+      :locked?'Max Max Max + reflects traffic on wet roads. Orange shorelines mark open water. Entering it ends the drive.':dayHelp
     origin.value=district.id
     atlas.dataset.selection=district.name
     delete atlas.dataset.preview
