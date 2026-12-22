@@ -14,6 +14,7 @@ export const both=[-1,1],tau=2*Math.PI
 const elevations={
   uptown:{style:'glass',variant:0,profile:{pitch:3.65,group:'office'}},
   wayne:{style:'deco',variant:0,profile:{pitch:3.84}},
+  news:{style:'deco',variant:1,profile:{pitch:3.75}},
   diamond:{style:'deco',variant:3,profile:{pitch:3.81}},
   heights:{style:'terrace',variant:0,profile:{pitch:3.58}},
   plaza:{style:'stone',variant:2,profile:{pitch:3.4}}

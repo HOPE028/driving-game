@@ -703,3 +703,40 @@ test('a lantern wash stays parallel to the wall on each face of a rotated buildi
     assert.deepEqual(b.bloom.coords,[-1,-2,1,2])
   }
 })
+
+test('Gotham City News keeps the studio behind the window and the curbside seats out of both doorways',()=>{
+  checkEntrance('news',7600,(uv,plus)=>{
+    for(const print of ['vestibule','atrium']){
+      const [l,b,r,t]=printWindow(print,0,0,512,256)
+      assert.equal(uv.some((u,i)=>i%2===0&&u>l&&u<r&&uv[i+1]>b&&uv[i+1]<t),plus)
+    }
+  })
+  const site=landmarks.find(s=>s.kind==='news')
+  const b=batch(),contacts=[]
+  b.solid=(x,z,w,d,h)=>contacts.push({...local(x,z),w,d,h})
+  b.halo=b.caption=()=>{}
+  function local(x,z){
+    const u=x-site.x,v=z-site.z
+    return {x:u*site.rx+v*site.rz,z:u*site.rz-v*site.rx+site.depth/2}
+  }
+  landmark(b,site)
+  const count=b.signs.pos.length
+  entrance(b,site,true)
+  const surfaces=new Set(),monitors=b.signs.pos
+  for(let i=0;i<count;i+=12){
+    if(monitors[i+1]<6)continue
+    const {x,z}=local((monitors[i]+monitors[i+3])/2,(monitors[i+2]+monitors[i+5])/2)
+    surfaces.add(Math.abs(x)>site.width/2?Math.sign(x):2*Math.sign(z-site.depth/2))
+  }
+  assert.equal(surfaces.size,4)
+  assert.equal((monitors.length-count)/12,12)
+  for(let i=count;i<monitors.length;i+=3){
+    const {x,z}=local(monitors[i],monitors[i+2])
+    assert.ok(Math.abs(x)<9.7&&z>4&&z<6.8)
+  }
+  for(const {x,z,w,d} of contacts){
+    if(z>=0)continue
+    assert.ok(Math.abs(x)-w/2>1.5&&Math.abs(x)+w/2<10)
+    assert.ok(z-d/2> -site.approach-1.5)
+  }
+})

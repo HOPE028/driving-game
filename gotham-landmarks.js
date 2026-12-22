@@ -1,5 +1,6 @@
 import {courtApron} from './gotham-stone.js'
 import {workshop} from './gotham-masonry.js'
+import {news} from './gotham-news.js'
 import {theatre} from './gotham-theatre.js'
 import {municipal} from './gotham-civic.js'
 import {financial} from './gotham-financial.js'
@@ -27,7 +28,7 @@ import {courtRadius} from './gotham-geography.js'
 
 const stone=0xb5aca1
 export const venues=Object.freeze({
-  parkBank,tubeWorks,harborMill:foundry,marlowe,state,...mews,...corners,...airfield,...river,...yards,...east,...marina,...mile,...manors,...narrows,...heritage,
+  news,parkBank,tubeWorks,harborMill:foundry,marlowe,state,...mews,...corners,...airfield,...river,...yards,...east,...marina,...mile,...manors,...narrows,...heritage,
   ...parkland,...transit,...towers,...financial,...municipal,...theatre,...bowery
 })
 

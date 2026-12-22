@@ -5,7 +5,7 @@ export const typeRows=3
 const alphabet=' ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789&-.'
 const carved=new Set(['hall','cathedral','library','courthouse','museum','college',
   'observatory','gatehouse','customs','borough','estate','asylum','pavilion'])
-const gilt=new Set(['wayne','uptown','plaza','heights','bank','exchange','state','diamond',
+const gilt=new Set(['wayne','uptown','plaza','heights','bank','exchange','state','diamond','news',
   'opera','orpheum','parkBank','yacht','glass','marlowe','atelier','club'])
 const transit=new Set(['central','ferryHall','station','elevated','airport','control'])
 const stage=new Set(['opera','orpheum','club','square','arcade','wheel'])
