@@ -24,6 +24,7 @@ import {offset} from './gotham-network.js'
 import {beaches,parks,landmarks,landAt,parkAt,beachAt,reserved} from './gotham-geography.js'
 import {banks,bridgeTowers,waterfront} from './gotham-coast.js'
 import {countySigns,vacant} from './gotham-pavement.js'
+import {yachtBasin} from './gotham-basin.js'
 import {riverMirror} from './gotham-reflections.js'
 import {harborWater} from './gotham-water.js'
 import {tenantLights} from './gotham-facades.js'
@@ -241,7 +242,7 @@ function countyWorld(root,max,scene,city,spawn,scans,photos,ultra,buildings,frei
       onBeforeCompile(shader){
         shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
           vec2 paving=street.xz/6.4;
-          diffuseColor*=textureGrad(map,(fract(paving)*.994+.003)*.25,dFdx(paving)*.2485,dFdy(paving)*.2485);
+          if(vMapUv.y>=0.)diffuseColor*=textureGrad(map,(fract(paving)*.994+.003)*.25,dFdx(paving)*.2485,dFdy(paving)*.2485);
         `)
       }
     }),
@@ -279,6 +280,7 @@ function countyWorld(root,max,scene,city,spawn,scans,photos,ultra,buildings,frei
   let signalSecond=-1
   banks(b,city)
   const docks=waterfront(b,city,clock,vacant)
+  const marina=ultra?yachtBasin(b):null
   const spans=bridgeTowers(b,city)
   countySigns(b,city,max)
   const trees=plantGardens(root,b,city,max&&photos,lights.map)
@@ -317,6 +319,7 @@ function countyWorld(root,max,scene,city,spawn,scans,photos,ultra,buildings,frei
       'diffuseColor*=texture2D(map,street.xz/12.);')
   }
   const lighting=illumination(meshes,lights.map,scans,ultra)
+  marina?.prepare(meshes,lighting.lighting)
   if(max)b.exterior=(site,add)=>streamExterior(site,lighting.lighting,lights.map,add,ready)
   const finish=max?nightPaint(scene,meshes,lights.map):null
   const water=harborWater(root,lights.map,clock,max,scene,ultra)
@@ -374,10 +377,12 @@ function countyWorld(root,max,scene,city,spawn,scans,photos,ultra,buildings,frei
         signalSecond=second
       }
       trees.update?.(time,x,z,!!car.wetness)
+      marina?.update(tideTime,x,z,!!car.wetness,meshes)
       water(tideTime,car,!!car.wetness,shore)
       b.solids.debris.draw(b.solids,x,z)
     },
     dispose(){
+      marina?.dispose()
       mirror?.dispose()
       blocks.dispose()
       removeCulling()

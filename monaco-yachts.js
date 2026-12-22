@@ -94,8 +94,8 @@ export function moorings(){
       })
       animate(mesh.material)
     }
-    animate(crowd.material,true)
-    if(crowd.cloth)animate(crowd.cloth.material)
+    if(crowd)animate(crowd.material,true)
+    if(crowd?.cloth)animate(crowd.cloth.material)
   }
   function update(seconds,wet){
     clock.value=seconds
@@ -126,7 +126,7 @@ const TAU=2*Math.PI
 export function yacht(b,p,scale,options){
   b.berths.place(b,p,scale,anchor=>vessel(b,anchor,scale,options))
 }
-function vessel(b,p,scale,{point,crowd,sail,guests,paint,style}){
+export function vessel(b,p,scale,{point,crowd,sail,guests,paint,style,lines=true}){
   const hull=b.quay,detail=b.pier??=new Batch('Port Hercule · teak and polished steel')
   const at=([x,y,z])=>point(p,x*scale,y*scale,z*scale)
   const sport=style===1&&!sail,classic=style===2&&!sail
@@ -429,7 +429,7 @@ function vessel(b,p,scale,{point,crowd,sail,guests,paint,style}){
       const x=beam*.858*s
       for(const dz of [-.26,.26])turned(x,deckY,z+dz,[[0,.139],[.26,.139],[.28,0]],chrome)
       shaft([x,deckY+.28,z-.51],[x,deckY+.28,z+.51],.068,chrome)
-      cable([x,deckY+.27,z],[s*beam*1.54,.02,z*1.57],.47,.046,ivory)
+      if(lines)cable([x,deckY+.27,z],[s*beam*1.54,.02,z*1.57],.47,.046,ivory)
     }
     pad(s*1.24,deckY+.06,10.47,2.21,.36,1.93,teak)
     pad(s*1.24,deckY+.42,10.47,2.16,.26,1.91,ivory)
@@ -438,7 +438,7 @@ function vessel(b,p,scale,{point,crowd,sail,guests,paint,style}){
   }
   pad(0,.39,12.76,6.42,.19,3.41,teak)
   pad(0,.62,12.31,3.61,deckY-.71,1.49,color)
-  if(!sail){
+  if(!sail&&crowd){
     // Facing the circuit (+local X). The guests stand inside the guardrails.
     crowd.row(p,-1,-(beam-.52)*scale,deckY*scale,8.76*scale)
     crowd.row(p,-1,-(w-.081)*scale,(deckY+step)*scale,4.81*scale)

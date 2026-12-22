@@ -230,7 +230,7 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
           submit(tile.exteriors,mesh,'exterior')
         }))
       }
-      if(site.lamp)b.spill(site.lamp,22,0xffd7a5,.88)
+      if(site.lamp)b.spill(site.lamp,site.lowLamp?9:22,0xffd7a5,site.lowLamp?.52:.88)
     }
     if(b.road.pos.length||b.walk.pos.length)tile.ground=createShadowGround({road:b.road,grass:b.walk})
     tile.pools=pools.splice(0)

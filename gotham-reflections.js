@@ -12,7 +12,7 @@ export function riverMirror(scene,meshes,surface,reflectShore){
   const frustum=new T.Frustum(),projection=uniforms.bankProjection.value
   eye.matrixAutoUpdate=false
   const visibility=waterVisibility(surface)
-  for(const name of ['props','metal','lights','city','hardware']){
+  for(const name of ['props','metal','lights','city','hardware','quay']){
     const mesh=meshes[name]
     // Large static batches keep the remaining map tiles as children of
     // the first mesh. Include those tiles while sharing their buffers.

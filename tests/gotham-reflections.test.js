@@ -2,7 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {registerHooks} from 'node:module'
 import * as T from '../vendor/three.module.min.js'
-import {tide} from '../gotham-geography.js'
+import {Batch} from '../scenery.js'
+import {piers,tide,landAt} from '../gotham-geography.js'
 import {tenantLights} from '../gotham-facades.js'
 
 const hook=registerHooks({resolve(id,context,next){
@@ -12,6 +13,8 @@ const hook=registerHooks({resolve(id,context,next){
 const {reflectEye}=await import('../monaco-water.js')
 const {riverMirror}=await import('../gotham-reflections.js')
 const {harborWater}=await import('../gotham-water.js')
+const {streets}=await import('../city-scenery.js')
+const {yachtBasin}=await import('../gotham-basin.js')
 hook.deregister()
 
 test('the harbour reflects a rolled camera across the exact tide without mirroring street signs horizontally',()=>{
@@ -117,4 +120,65 @@ test('the water skips hidden streets and secondary views and returns its camera 
   mirror.dispose()
   assert.ok(released&&deleted)
   assert.equal(uniforms.bankImage.value,null)
+})
+
+test('the 14 moored craft move on the water without cutting into the landing or other boats',()=>{
+  const p=piers.find(p=>p.berth==='sail')
+  const b={halo(){}}
+  for(const key of ['props','hardware','metal','lights'])b[key]=new Batch(key)
+  b.frame=streets(b)
+  const marina=yachtBasin(b)
+  const scene=new T.Scene(),meshes={}
+  for(const key of ['quay','pier'])meshes[key]=b[key].finish(scene)
+  const shaders=[]
+  marina.prepare(meshes,{bind(material){
+    const shader={uniforms:{},vertexShader:T.ShaderLib.basic.vertexShader,fragmentShader:''}
+    material.onBeforeCompile(shader)
+    shaders.push(shader)
+  }})
+  const poses=shaders[0].uniforms.vesselPoses.value
+  assert.equal(shaders[1].uniforms.vesselPoses.value,poses)
+  const world=new T.Vector3(),transform=new T.Matrix4()
+  const seen=new Set()
+  const moored=new Map()
+  for(const t of [0,2.6,6.5,12]){
+    marina.update(t,p.x,p.z,t>4,meshes)
+    assert.equal(meshes.pier.visible,true)
+    for(const mesh of Object.values(meshes)){
+      const {position,craft,uv}=mesh.geometry.attributes
+      let last=-1
+      for(let i=0;i<position.count;i++){
+        const id=craft.getX(i)
+        if(id!==last){
+          transform.fromArray(poses.image.data,id*16)
+          last=id
+        }
+        world.fromBufferAttribute(position,i).applyMatrix4(transform)
+        const x=world.x-p.x,z=world.z-p.z
+        const u=-p.nz*x+p.nx*z,v=p.nx*x+p.nz*z
+        if(uv.getY(i)< -4){
+          assert.ok(Math.abs(u)>=p.width/2-.77&&v>1&&v<p.length-1)
+          if(id===0)assert.ok(Math.abs(world.y-.36)<.026)
+          continue
+        }
+        assert.ok(id>0)
+        assert.ok(Math.abs(u)>p.width/2+.05&&v>1&&world.y>tide-1&&world.y<20,[id,u,v,world.y].join(', '))
+        if(!seen.has(id))assert.ok(!landAt(world.x,world.z))
+        seen.add(id)
+        let box=moored.get(id)
+        if(!box)moored.set(id,box=new T.Box2())
+        box.expandByPoint({x:u,y:v})
+      }
+    }
+  }
+  assert.equal(seen.size,14)
+  for(const [i,a] of moored)for(const [j,b] of moored)if(i<j){
+    assert.ok(!a.intersectsBox(b),'shared berth '+i+' / '+j)
+  }
+  marina.update(17,p.x+501,p.z,false,meshes)
+  assert.equal(meshes.pier.visible,false)
+  let released=false
+  poses.addEventListener('dispose',()=>{released=true})
+  marina.dispose()
+  assert.ok(released)
 })

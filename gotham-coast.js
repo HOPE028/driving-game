@@ -141,7 +141,14 @@ export function waterfront(b,layout,clock,vacant){
   for(const [i,pier] of piers.entries()){
     const {x,z,nx,nz,length:d,width:w}=pier
     const f=b.frame(x,z,-nz,nx),mid=(d-1)/2
-    f.box(0,-.53,mid,w,1.03,d+1,0x6a5c53,b.props)
+    if(b.ultra){
+      f.box(0,-.57,mid,w,1,d+1,0x5d5753,b.props)
+      // Negative texture coordinates keep the planks or freight slabs
+      // square to this quay, independent of the compass orientation.
+      const wood=pier.berth||pier.name==='Rogers Basin'||pier.name==='Aparo Pier'
+      const start=wood?-256:-512
+      f.strip(b.walk,0,mid,w,d+1,-.014,wood?0x9c8066:0x999895,[0,start,w,start+d+1])
+    }else f.box(0,-.53,mid,w,1.03,d+1,0x6a5c53,b.props)
     const lamp=f.at(w/2-.74,4.78,d-2)
     f.box(w/2-.74,2.36,d-2,.15,4.72,.15,0x696f78,b.metal)
     f.box(w/2-.74,4.78,d-2,.44,.23,.42,0xffce8d,b.lights)
@@ -155,6 +162,18 @@ export function waterfront(b,layout,clock,vacant){
     // Leave the centre of every quay open to cars. The jib points
     // along the outside edge and never crosses the approach road.
     if(w>=23&&d>96&&i%3===1)harborCrane(b,f,w,d)
+    if(b.ultra&&pier.berth){
+      for(const side of [-1,1])for(let j=0;j<d-3;j+=15){
+        const x=side*(w/2-.45)
+        const lamp=f.at(x,1.2,j+3)
+        sites.push({x:lamp[0],z:lamp[2],lamp,lowLamp:true})
+        b.solids.addBox(lamp[0],lamp[2],.34,.32,1.34,Math.atan2(-nx,-nz),0)
+        f.box(x,.49,j+3,.34,1.01,.32,0x334353,b.hardware)
+        f.box(x,1.14,j+3,.31,.32,.289,0xffcf82,b.lights)
+        f.box(x,1.33,j+3,.41,.075,.4,0x424856,b.hardware)
+        b.halo(f.at(x,1.17,j+3),2.42,0xffdfa3,.63)
+      }
+    }
     sites.push({x:x+nx*mid,z:z+nz*mid,lamp,pier})
   }
   return sites
@@ -184,10 +203,29 @@ function harborCrane(b,f,w,d){
 
 export function wharfDetail(b,pier,max){
   const {x,z,nx,nz,length:d,width:w}=pier
-  if(pier.berth)mooring(b,pier,max)
+  if(pier.berth&&!(b.quay&&pier.berth==='sail'))mooring(b,pier,max)
   const f=b.frame(x,z,-nz,nx)
   for(let v=1;v<d-1;v+=7.5){
-    f.strip(b.relief,0,v,w,.082,-.008,0x372f31)
+    if(!b.ultra)f.strip(b.relief,0,v,w,.082,-.008,0x372f31)
+    else{
+      f.strip(b.relief,0,v,w,.132,-.003,0x343b41)
+      for(const dir of [-1,1]){
+        f.strip(b.relief,0,v+.052*dir,w,.024,.001,0x91887b)
+        for(let i=0;i<3;i++){
+          const x=dir*(w/2-.075)
+          f.box(x,.076,v+.92+i*2.48,.174,.19,2.433,i%2?0x363943:0xd49643,b.relief)
+        }
+        if(!pier.berth)continue
+        const x=dir*(w/2-.73)
+        f.box(x,.048,v,.86,.11,.87,0x604031,b.relief)
+        for(const a of [-.33,.33])for(const c of [-.31,.31])
+          f.box(x+a,.112,v+c,.075,.061,.078,0xbfae93,b.relief)
+        f.box(x,.278,v,.11,.122,.9,0xc0b69e,b.relief)
+        f.box(x,.23,v+2,.39,.46,.71,0x304353,b.relief)
+        f.box(x,.481,v+2,.51,.082,.75,0x7e8c8a,b.relief)
+        f.box(x,.343,v+2-.37,.272,.081,.077,0xcee1e3,b.lights)
+      }
+    }
     for(const dir of [-1,1]){
       const u=w*.5*dir
       f.box(u,-1.08,v,.48,2.61,.49,0x564739,b.relief)
