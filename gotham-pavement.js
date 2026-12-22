@@ -1,5 +1,6 @@
 export {countySigns,countySignPlan} from './gotham-gantries.js'
 export {vacant} from './gotham-network.js'
+import {roadLamp} from './gotham-optics.js'
 import {agingLamp} from './gotham-lamplight.js'
 import {highwayLamp,signalMast} from './gotham-lamps.js'
 import {dividers} from './gotham-lanes.js'
@@ -256,6 +257,21 @@ function soffit(b,a,end,w){
   }
 }
 
+function onRail(pole,rails){
+  for(const {a,b,type} of rails){
+    if(type==='divider')continue
+    const dx=b.x-a.x,dz=b.z-a.z
+    const t=((pole.x-a.x)*dx+(pole.z-a.z)*dz)/(dx*dx+dz*dz)
+    if(t<0||t>1)continue
+    const x=a.x+dx*t,z=a.z+dz*t
+    if((x-pole.x)**2+(z-pole.z)**2>.42**2)continue
+    pole.x=x
+    pole.z=z
+    return true
+  }
+  return false
+}
+
 export function paving(b,layout,seg,near){
   const {road,a,b:end,water,ds}=seg,{width:w,kind}=road
   const deck=kind==='highway',slip=kind==='ramp'
@@ -264,7 +280,8 @@ export function paving(b,layout,seg,near){
   const mid=road.sample(centre)
   if(!near){
     ribbon(b.road,a,end,w,0,0xffffff,[0,a.s/12,((a.left??w)+(a.right??w))/12,end.s/12])
-    for(const rail of layout.pavement.barriers(seg))parapet(b,rail)
+    const rails=layout.pavement.barriers(seg)
+    for(const rail of rails)parapet(b,rail)
     if(water||mid.y>.15){
       for(const side of sides){
         const l=side<0?-(a.left??w):a.right??w,r=side<0?-(end.left??w):end.right??w
@@ -299,20 +316,28 @@ export function paving(b,layout,seg,near){
     for(let s=Math.ceil((a.s+.001)/every)*every;s<=end.s;s+=every){
       if(intersection(road,s))continue
       const p=road.sample(s)
-      const side=deck?0:(s/every%2?1:-1)
-      if(deck&&(p.y<4||s<60||s>road.length-60))continue
-      const pole=offset(p,side*(w+.8))
-      if(!vacant(layout.network,pole.x,pole.z,.8,p.y,p.y+11.4,road))continue
-      const color=deck?0xffca83:road.service?0x93badd:kind==='street'?0xffbe81:0xbce4ff
-      const f=b.frame(pole.x,pole.z,p.nx,p.nz)
-      const h=deck?12.1:9.74,len=deck?5.65:3.4
+      const divided=deck&&rails.some(rail=>rail.type==='divider')
+      const mounts=deck?(divided?[0]:sides):[s/every%2?1:-1]
+      const spec=roadLamp(road,s,p)
+      const {color,length,height,gain,reach,half,radius,intensity}=spec
       const seed=water||!b.max?0:agingLamp(road,s,p)
-      for(const dir of deck?sides:[-side]){
-        const pos=f.at(dir*len,p.y+h-.23,0)
-        b.spill(pos,deck?25:road.service?14:20,color,deck?.91:road.service?.58:.9,seed)
-        b.halo(pos,deck?7.8:5.67,color,1.36)
+      for(const side of mounts){
+        // As the median ends, switch to inward-facing shoulder lights.
+        // Use the actual guardrail on raised decks, never a fork opening.
+        const mounted=water||p.y>.48
+        const edge=side<0?p.left??w:p.right??w
+        const pole=offset(p,side*(edge+(mounted?0:.8)))
+        if(mounted&&side&&!onRail(pole,rails))continue
+        if(!vacant(layout.network,pole.x,pole.z,.8,p.y,p.y+height,road))continue
+        const f=b.frame(pole.x,pole.z,p.nx,p.nz)
+        for(const dir of side?[-side]:sides){
+          const pos=f.at(dir*length,p.y+height-.23,0)
+          const beam={nx:p.nx*dir,nz:p.nz*dir,half,y:p.y}
+          b.spill(pos,reach,color,gain,seed,beam)
+          b.halo(pos,radius,color,intensity,true)
+        }
+        b.poles.push({p,pole,side,color,spec})
       }
-      b.poles.push({p,pole,side,color})
     }
     return
   }
@@ -472,12 +497,16 @@ export function furnishings(b,layout,poles,signals,max){
   // Reuse the curved steel masts and individually hooded signal lenses.
   // Halos and light pools were already allocated with the pavement.
   const metal={...b,halo(){},spill(){}}
-  for(const {p,pole,side,color} of poles){
+  for(const {p,pole,side,color,spec} of poles){
     const f=b.frame(pole.x,pole.z,p.nx,p.nz)
-    if(max)highwayLamp(metal,f,0,p.y,-side,color)
+    if(max)highwayLamp(metal,f,0,p.y,-side,color,spec)
     else{
-      f.box(0,p.y+4.92,0,.15,9.84,.15,steel,b.hardware)
-      f.box(0,p.y+9.8,0,side?4:11.5,.18,.25,steel,b.hardware)
+      const {height,length}=spec
+      f.box(0,p.y+height/2,0,.15,height,.15,steel,b.hardware)
+      f.box(-side*length*.5,p.y+height,0,side?length:2*length,.18,.19,steel,b.hardware)
+      for(const dir of side?[-side]:sides){
+        f.box(dir*length,p.y+height-.19,0,1.08,.1,.39,color,b.lights)
+      }
     }
   }
   for(const a of signals){

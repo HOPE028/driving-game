@@ -177,6 +177,25 @@ test('each gantry points right to this exit and left to the next one in travel o
   }
 })
 
+test('Aparo continues lighting from the median to the two shoulders on the Dixon Docks approach',()=>{
+  const road=county.network.main.get('aparo')
+  const at=road.sample(10550),skip={quad(){}}
+  const b={road:skip,metal:skip,walk:skip,lights:skip,poles:[],spill(){},halo(){},solid(){}}
+  b.frame=streets(b)
+  for(const seg of county.network.segments.around(at.x,at.z,220)){
+    if(seg.road===road)paving(b,county,seg,false)
+  }
+  assert.ok(b.poles.some(a=>!a.side&&a.p.y>4))
+  for(const side of [-1,1]){
+    assert.ok(b.poles.some(a=>a.side===side&&a.p.y<.4))
+  }
+  for(const {p,pole,side,spec} of b.poles){
+    if(!side)assert.ok(p.y>3)
+    else assert.ok(side*((pole.x-p.x)*p.nx+(pole.z-p.z)*p.nz)>=(side<0?p.left:p.right)-.43)
+    assert.ok(streetClear(county.network,pole.x,pole.z,.8,p.y,p.y+spec.height,road))
+  }
+})
+
 test('the actual asphalt triangles cover the flared shoulder and the striped fork on bends',()=>{
   const {network}=county
   const skip={quad(){}}

@@ -105,7 +105,7 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
     features.get(id).push(site)
   }
   const pools=[]
-  b.spill=([x,,z],r,rgb,gain,seed)=>pools.push({x,z,r,rgb,gain,seed})
+  b.spill=([x,,z],r,rgb,gain,seed,beam)=>pools.push({x,z,r,rgb,gain,seed,beam})
   let hereX=Infinity,hereZ=Infinity,shore=0,bankDistance=0
   function pack(tile,detail,target=detail?tile.trim:tile.meshes,layer){
     for(const [key,batch] of batches){
@@ -222,6 +222,7 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
     tile.loose=dressStreet(b,tile,layout.network,features.get(tile.id)??[])
     if(tile.loose.length)b.solids.tag()
     pack(tile,true)
+    reflections(tile,weather,finish,true)
     if(tile.loose.length){
       const batch=tile.trim.find(item=>item.key==='loose')
       b.solids.bind({loose:batch.mesh})

@@ -106,6 +106,17 @@ function shaderFor(uniforms) {
         reflected = mix(reflected, night?vec3(.019,.038,.077):vec3(.45,.51,.58), smoothstep(.3,3.,offsetY));
         float fresnel = .025+.975*pow(grazing,5.0);
         float strength = (.04+fresnel*.55) * (.52+.47*pool) + .16*pool;
+        #ifdef COUNTY_ROAD
+          // Fit the puddle to the elevated deck without the Midtown tunnel
+          // mask. Stretch the lens along the road on the rougher mix.
+          float run = (.003+.007*pool)*(1.-smoothstep(.3,3.,offsetY));
+          vec2 drift = vec2((waterSample.g-.5)*.002,run);
+          vec3 smear = textureLod(reflection,reflectedUV+drift,1.21).rgb
+                     + textureLod(reflection,reflectedUV-drift,1.21).rgb;
+          reflected = mix(reflected,max(reflected,smear*.41),.31+.54*pool);
+          strength = min(.88,strength*1.4+.054);
+          outgoingLight*=vec3(.58,.63,.71);
+        #endif
         #ifdef NIGHT_CITY
           strength = min(.86,strength*1.29);
           outgoingLight*=vec3(.49,.55,.61);
@@ -138,6 +149,24 @@ function shaderFor(uniforms) {
   };
 }
 
+// The virtual camera sits below the bridge. Move just its near plane
+// up to the asphalt, otherwise the opaque underside of the deck blocks
+// the reflected street. The X and Y rows still project into the same UVs.
+export function clipDeck(camera,road,cut) {
+  const {x,y,z}=road.normal,m=camera.matrixWorld.elements;
+  // Multiply the plane by the transpose of the camera's world matrix.
+  cut.set(x*m[0]+y*m[1]+z*m[2],x*m[4]+y*m[5]+z*m[6],
+    x*m[8]+y*m[9]+z*m[10],x*m[12]+y*m[13]+z*m[14]+road.constant-.03);
+  const a=camera.projectionMatrix.elements;
+  const qx=(Math.sign(cut.x)+a[8])/a[0], qy=(Math.sign(cut.y)+a[9])/a[5];
+  const qw=(1+a[10])/a[14];
+  const d=cut.x*qx+cut.y*qy-cut.z+cut.w*qw;
+  if(d<=.001) return;
+  cut.multiplyScalar(2/d);
+  a[2]=cut.x; a[6]=cut.y; a[10]=cut.z+1; a[14]=cut.w;
+  camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+}
+
 export function bindWeather(scene,meshes,surface,detailed=false) {
   if(surface) {
     // Damp hardpack and wet snow darken diffusely. Skip the asphalt
@@ -168,7 +197,7 @@ export function bindWeather(scene,meshes,surface,detailed=false) {
   for(const k of ['trees','crowns','props','metal','accent','signs','fence','hardware','signals']) if(meshes[k])reflected.add(meshes[k].clone());
   for(const mesh of structures)reflected.add(mesh.clone());
   const removeCulling=cullScenery(reflected,reflected.children);
-  const mirror=new THREE.PerspectiveCamera();
+  const mirror=new THREE.PerspectiveCamera(),cut=new THREE.Vector4();
   const plane=new THREE.Plane(new THREE.Vector3(0,1,0)), point=new THREE.Vector3();
   mirror.matrixAutoUpdate=false;
   const prior=scene.onBeforeRender;
@@ -244,6 +273,7 @@ export function bindWeather(scene,meshes,surface,detailed=false) {
     mirror.projectionMatrix.copy(camera.projectionMatrix);
     mirror.projectionMatrixInverse.copy(camera.projectionMatrixInverse);
     mirror.updateMatrixWorld(true);
+    if(meshes.road.material.defines?.COUNTY_ROAD) clipDeck(mirror,plane,cut);
     uniforms.mirrorProjection.value.multiplyMatrices(mirror.projectionMatrix,mirror.matrixWorldInverse);
 
     reflected.fog=scene.fog;

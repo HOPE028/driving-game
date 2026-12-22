@@ -124,17 +124,18 @@ export function detachReflections(item){
 // Reflection scenes have much shorter reach than the street camera.
 // Only register tiles that can contribute. Keep a small buffer on the
 // way out so reversing at the boundary doesn't keep cloning the scene.
-export function reflections(tile,weather,finish){
+export function reflections(tile,weather,finish,decorated=false){
   const near=tile.distance<196
   if(!near&&!tile.linked)return
   if(!near&&tile.distance>248){
     for(const item of tile.meshes)detachReflections(item)
+    for(const item of tile.trim??[])if(item.mirror||item.probe)detachReflections(item)
     tile.linked=false
     return
   }
-  if(tile.linked&&tile.reflecting===near)return
-  for(const item of tile.meshes){
-    if(!tile.linked){
+  if(tile.linked&&tile.reflecting===near&&!decorated)return
+  function link(item){
+    if(!item.mirror&&!item.probe){
       const {mesh,key}=item
       if(reflectedKeys.has(key)){
         item.mirror=mesh.clone(false)
@@ -146,6 +147,11 @@ export function reflections(tile,weather,finish){
     if(item.mirror)item.mirror.visible=near
     if(item.probe)item.probe.visible=near
   }
+  for(const item of tile.meshes)link(item)
+  // The road tile arrives before the lamp lenses. Share only that small
+  // emissive batch with the puddle and bodywork passes. No extra copy of
+  // the dense steel, street furniture, signal poles or building detail.
+  for(const item of tile.trim??[])if(item.key==='lights')link(item)
   tile.reflecting=near
   tile.linked=true
 }

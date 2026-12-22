@@ -26,6 +26,7 @@ import {windowGlass} from './gotham-skyline.js'
 import {posterSheet} from './gotham-posters.js'
 import {marquees} from './gotham-retail.js'
 import {countyStream} from './gotham-stream.js'
+import {beamTile} from './gotham-optics.js'
 import {streamExterior} from './gotham-addresses.js'
 
 // Load exactly one facade sheet. A cached client can keep its old
@@ -58,14 +59,32 @@ export function lightPlan(max,fault,clock){
   map.colorSpace=T.NoColorSpace
   map.generateMipmaps=false
   map.minFilter=T.LinearFilter
+  // A second, half-resolution plan for elevated roadways. It uses the
+  // same origin so a ramp blends between surfaces without sliding.
+  const upper=max?document.createElement('canvas'):null
+  const deck=upper?.getContext('2d',{alpha:false})
+  if(upper){
+    upper.width=upper.height=n/2
+    const elevated=new T.CanvasTexture(upper)
+    elevated.colorSpace=T.NoColorSpace
+    elevated.generateMipmaps=false
+    elevated.minFilter=T.LinearFilter
+    map.userData.elevated=elevated
+  }
   const radius=512,scale=n/(2*radius)
   const area=map.userData.lightArea=new T.Vector4(0,0,1/(radius*2),-1/(radius*2))
   const colors=new Map()
-  function sprite(rgb){
-    if(colors.has(rgb))return colors.get(rgb)
+  function sprite(rgb,beam){
+    const id=beam?rgb+0x1000000:rgb
+    if(colors.has(id))return colors.get(id)
     const tile=document.createElement('canvas')
     tile.width=tile.height=48
     const ctx=tile.getContext('2d')
+    colors.set(id,tile)
+    if(beam){
+      beamTile(ctx,rgb,48)
+      return tile
+    }
     const g=ctx.createRadialGradient(24,24,0,24,24,24)
     const color='#'+rgb.toString(16).padStart(6,'0')
     g.addColorStop(0,color)
@@ -74,8 +93,20 @@ export function lightPlan(max,fault,clock){
     g.addColorStop(1,color+'00')
     ctx.fillStyle=g
     ctx.fillRect(0,0,48,48)
-    colors.set(rgb,tile)
     return tile
+  }
+  function stamp(ctx,pool,s,weight){
+    if(weight<=0)return
+    const {x,z,r,gain,rgb,beam}=pool
+    ctx.globalAlpha=Math.min(1,gain*weight)
+    if(!beam){
+      ctx.drawImage(sprite(rgb,false),(x+area.x-r)*s,(z+area.y-r)*s,r*2*s,r*2*s)
+      return
+    }
+    const {nx,nz,half}=beam
+    ctx.setTransform(nx*s,nz*s,-nz*s,nx*s,(x+area.x)*s,(z+area.y)*s)
+    ctx.drawImage(sprite(rgb,true),-half,-r,2*half,2*r)
+    ctx.resetTransform()
   }
   let lastX,lastZ,delay=0
   return {map,dirty(){delay||=6},update(x,z,tiles){
@@ -87,12 +118,22 @@ export function lightPlan(max,fault,clock){
     area.x=radius-u;area.y=radius-v
     context.clearRect(0,0,n,n)
     context.globalCompositeOperation='lighter'
-    for(const tile of tiles.values())for(const pool of tile.pools){
-      const {x,z,r,rgb,gain}=pool
-      if(Math.abs(x-u)+r>=radius||Math.abs(z-v)+r>=radius)continue
-      context.globalAlpha=gain
-      context.drawImage(sprite(rgb),(x+area.x-r)*scale,(z+area.y-r)*scale,r*2*scale,r*2*scale)
+    if(deck){
+      deck.clearRect(0,0,n/2,n/2)
+      deck.globalCompositeOperation='lighter'
     }
+    for(const tile of tiles.values())for(const pool of tile.pools){
+      const {x,z,r,beam}=pool
+      if(Math.abs(x-u)+r>=radius||Math.abs(z-v)+r>=radius)continue
+      if(!deck||!beam){
+        stamp(context,pool,scale,1)
+        continue
+      }
+      // Give both plans full coverage on the shared ramp apron.
+      stamp(context,pool,scale,Math.min(1,(7-beam.y)/3))
+      stamp(deck,pool,scale*.5,Math.min(1,beam.y/1.6))
+    }
+    if(deck)map.userData.elevated.needsUpdate=true
     map.needsUpdate=true
   }}
 }
@@ -236,7 +277,7 @@ function countyWorld(root,max,scene,city,spawn,scans,photos,ultra,buildings){
   // One continuous asphalt texture through the overlapping faces at
   // junctions. A ramp keeps the same grain all the way to street level.
   const wetRoad=b.road.mat.onBeforeCompile
-  b.road.mat.defines=max?{DETAILED_PUDDLES:1}:{}
+  b.road.mat.defines=max?{DETAILED_PUDDLES:1,COUNTY_ROAD:1}:{}
   b.road.mat.onBeforeCompile=shader=>{
     wetRoad(shader)
     shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',
@@ -278,6 +319,7 @@ function countyWorld(root,max,scene,city,spawn,scans,photos,ultra,buildings){
       weather.dispose()
       lighting.dispose()
       skin?.dispose()
+      lights.map.userData.elevated?.dispose()
       lights.map.dispose()
     }}
 }

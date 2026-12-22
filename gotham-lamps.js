@@ -57,12 +57,102 @@ export function streetlamp(b,p,u,cool){
   })
 }
 
-export function highwayLamp(b,p,u,y,side,color){
+// A cutoff luminaire. The dark lip sits below the casting, with a
+// recessed luminous glass edge and two banks of individual optics.
+function cutoff(b,at,h,len,spec){
+  const {color,classic}=spec
+  const metal=b.hardware
+  const aluminium=classic?0x6a6661:0x96a2ae
+  const l=classic?.495:.716,r=classic?.284:.312
+  const outline=[[-1,-.49],[-.94,-.78],[-.69,-1],[.74,-1],[.95,-.82],[1,-.49],
+    [1,.49],[.95,.82],[.74,1],[-.69,1],[-.94,.78],[-1,.49]]
+  const point=(x,y,z)=>at(len+l*x,h+y,r*z)
+  const ring=(ratio,y)=>outline.map(([x,z])=>point(x*ratio,y,z*ratio))
+  const band=(A,B,tint,shine)=>{
+    for(let i=0;i<A.length;i++){
+      const j=(i+1)%A.length
+      metal.quad(A[i],A[j],B[j],B[i],tint,undefined,shine*(.79+.26*outline[i][1]))
+    }
+  }
+  const peak=ring(.6,.135),top=ring(1,.032)
+  const brim=ring(1,-.076),gasket=ring(.898,-.129)
+  const face=ring(.809,-.151)
+  band(peak,top,aluminium,1.23)
+  band(top,brim,classic?0x424547:iron,.81)
+  band(brim,gasket,aluminium,.83)
+  band(gasket,face,0xced8dd,1.21)
+  for(let i=0;i<outline.length;i++){
+    const j=(i+1)%outline.length
+    const centre=point(0,.169,0)
+    metal.quad(peak[i],peak[j],centre,centre,steel)
+    const lens=point(0,-.189,0)
+    b.lights.quad(face[i],face[j],lens,lens,color,undefined,.98)
+  }
+  if(!b.ultra)return
+  // The slight downturned lens edge is visible from the driver's seat.
+  for(const k of [-1,1]){
+    for(let j=0;j<5;j++){
+      const u=-.7+j*.288,v=u+.261
+      b.lights.quad(point(u,-.141,.808*k),point(v,-.141,.808*k),
+        point(v,-.203,.72*k),point(u,-.203,.72*k),color,undefined,2.43)
+      b.lights.quad(point(u,-.204,.72*k),point(v,-.204,.72*k),
+        point(v,-.206,.061*k),point(u,-.206,.061*k),color,undefined,1.83)
+    }
+    metal.quad(point(-1.39,.09,k*.225),point(-.71,.099,k*.225),
+      point(-.73,-.07,k*.225),point(-1.37,-.072,k*.225),steel)
+  }
+  for(let j=-2;j<=2;j++){
+    const x=j*.196
+    metal.quad(point(x,.131,-.59),point(x,.198,-.59),point(x,.198,.59),point(x,.131,.59),iron)
+  }
+}
+
+function standard(b,at,spec,main){
+  const {length,height}=spec
+  const metal=b.hardware
+  const bend=spec.classic?1.65:length>4?1.83:1.37
+  const radius=main?.108:.091
+  const bottom=height-bend-.28
+  const path=[]
+  if(main){
+    // A bolted double sleeve over the base, hand hole and anchor rings.
+    pipe(metal,at,[[0,.86,.192],[0,1.284,.192],[0,1.377,.151],[0,2.31,.143],[0,2.389,.119]])
+    for(const y of [1.35,2.255,bottom-.17]){
+      pipe(metal,at,[[0,y-.05,.151],[0,y+.05,.151]])
+    }
+    path.push([0,2.29,.127])
+  }
+  for(let i=0;i<=8;i++){
+    const t=i*Math.PI/16
+    path.push([bend*(1-Math.cos(t)),bottom+bend*Math.sin(t),radius*(1-.188*i/8)])
+  }
+  path.push([length-.235,height,.055])
+  pipe(metal,at,path)
+  cutoff(b,at,height,length,spec)
+}
+
+
+export function highwayLamp(b,p,u,y,side,color,spec){
   // The central mast has two outward-facing heads. Single-arm fixtures
   // face inwards from the guardrail along narrower ramps.
   const at=k=>(x,h,d)=>p.at(u+k*x,y+h,d)
   const len=side?3.4:5.65,h=side?9.74:12.1
   p.box(u,y+1.18,0,.31,1.46,.31,iron,b.hardware)
+  if(spec){
+    if(side){
+      p.box(u,y+.17,0,.44,.38,.45,steel,b.hardware)
+      p.box(u,y+.412,0,.38,.17,.39,iron,b.hardware)
+    }
+    standard(b,at(side||1),spec,true)
+    if(!side)standard(b,at(-1),spec,false)
+    for(const k of [-1,1]){
+      p.wall(b.lights,0,y+1.772,k*.161,.205,.068,undefined,0xffcb65,.74)
+      if(!b.ultra)continue
+      p.wall(b.hardware,0,y+1.34,k*.162,.18,.372,undefined,0x202a35)
+      for(const j of [-1,1])p.wall(b.hardware,.064*j,y+1.49,k*.171,.029,.031,undefined,steel)
+    }
+    return
+  }
   arm(b.hardware,at(side||1),h,len,.092)
   head(b,at(side||1),h,len,color)
   if(!side){

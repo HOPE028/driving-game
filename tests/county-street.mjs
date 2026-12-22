@@ -242,6 +242,7 @@ try{
             car.yaw=Math.atan2(-rz,rx)
           }
           chassis.rotation.y=car.yaw
+          if(wet&&manual)city.setRearLights(car.x,car.z,car.yaw,false,{...at,baseY:at.y})
           car.groundY=at.y
           chassis.position.set(car.x,at.y,car.z)
           city.lighting.aim(chassis)

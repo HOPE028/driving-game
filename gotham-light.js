@@ -14,27 +14,55 @@ export function halos(b,fault){
   b.bloom=new Batch('Gotham · lamp halos',null,{
     transparent:true,blending:T.AdditiveBlending,depthWrite:false,fog:false,
     onBeforeCompile(shader){
-      shader.vertexShader=lampShader(shader,fault)+'varying vec2 corner;varying float haze;varying vec3 haloTint;\n'+shader.vertexShader
+      shader.vertexShader=lampShader(shader,fault)+'varying vec2 corner;varying float haze,optic;varying vec3 haloTint;\n'+shader.vertexShader
         .replace('#include <project_vertex>',`
           vec4 mvPosition=modelViewMatrix*vec4(transformed,1.);
           corner=sign(uv);haloTint=color.rgb;
-          haze=smoothstep(0.,1.5,-mvPosition.z)*(1.-smoothstep(62.,340.,-mvPosition.z));
+          optic=step(1.5*abs(uv.y),abs(uv.x));
+          vec2 cutoff=mix(vec2(62.,340.),vec2(151.,434.),optic);
+          haze=smoothstep(0.,1.5,-mvPosition.z)*(1.-smoothstep(cutoff.x,cutoff.y,-mvPosition.z));
           ${fault?'if(abs(position.y-9.51)<.2)haze*=voltage(position.xz,true);':''}
-          mvPosition.xy+=uv;
+          // Road fixtures encode the shield in their UV aspect ratio.
+          // Shrink to a thin edge at grazing angles, with the lens cut
+          // off above the housing. Keep shop and signal glows unchanged.
+          vec2 size=uv;
+          if(optic>.5){
+            float below=normalize(position-cameraPosition).y;
+            haze*=smoothstep(-.095,.057,below)*(.79+.21*smoothstep(.02,.47,below));
+            size.y*=1.59;
+            // A distant lens may project to less than a pixel. Keep
+            // its angular radius stable without swelling the near glow.
+            size*=1.+smoothstep(67.,265.,-mvPosition.z)*1.12;
+          }
+          mvPosition.xy+=size;
           gl_Position=projectionMatrix*mvPosition;
         `)
       shader.fragmentShader=`
         varying vec2 corner;
-        varying float haze;
+        varying float haze,optic;
         varying vec3 haloTint;
         void main(){
           float r=dot(corner,corner);
           float glow=.68*exp(-r*236.)+.24*exp(-r*28.)+.068*exp(-r*5.);
-          gl_FragColor=vec4(sqrt(haloTint),glow*haze);
+          if(optic>.5){
+            float d=corner.x*corner.x+corner.y*corner.y*3.;
+            float core=exp(-d*179.);
+            float glass=.36*exp(-d*38.);
+            float streak=.126*exp(-corner.x*corner.x*9.-corner.y*corner.y*367.);
+            float air=.081*exp(-r*5.7);
+            float down=max(0.,-corner.y);
+            float mist=.036*(1.-smoothstep(.1,1.,down))*smoothstep(.0,.37,down)*
+              exp(-corner.x*corner.x*14./(.3+down));
+            vec3 tint=mix(haloTint,vec3(1.04),.53*core);
+            gl_FragColor=vec4(tint,haze*(.69*core+glass+streak+air+mist));
+          }else gl_FragColor=vec4(sqrt(haloTint),glow*haze);
         }`
     }
   })
-  b.halo=(p,r,color,intensity)=>b.bloom.quad(p,p,p,p,color,[-r,-r,r,r],intensity)
+  b.halo=(p,r,color,intensity,shield=false)=>{
+    const v=shield?r*.5:r
+    b.bloom.quad(p,p,p,p,color,[-r,-v,r,v],intensity)
+  }
 }
 
 export function lamps(b,max){
@@ -183,23 +211,29 @@ export function illumination(meshes,map,scans,ultra=false){
     const county=!!(map.userData.lightArea&&scans?.stucco)
     const stone=county&&['props','relief','metal','hardware','loose','ashlar'].includes(key)
     const floor=['road','paint','walk','lawn','sand'].includes(key)
+    const elevated=map.userData.elevated&&['road','paint','metal','hardware'].includes(key)
     mat.userData.nightEmission='outgoingLight=daylightColor;'
-    mat.customProgramCacheKey=()=>key+'-gotham-light'+(map.userData.lightArea?'-county':'')+(scans?'-scans':'')+(county?'-depth':'')+(ultra?'-ultra':'')
+    mat.customProgramCacheKey=()=>key+'-gotham-light'+(map.userData.lightArea?'-county':'')+(scans?'-scans':'')+(county?'-depth':'')+(ultra?'-ultra':'')+(elevated?'-deck':'')
     mat.onBeforeCompile=(shader,renderer)=>{
       const pos='varying vec3 street,localSurface;\n'
       Object.assign(shader.uniforms,detail)
       shader.uniforms.lightPlan={value:map}
       shader.uniforms.lightArea={value:area(map)}
+      if(elevated)shader.uniforms.elevatedPlan={value:map.userData.elevated}
       shader.vertexShader=pos+shader.vertexShader.replace('#include <begin_vertex>',
         '#include <begin_vertex>\nstreet=position;localSurface=cameraPosition-position;')
       const fault=floor&&map.userData.fault
       shader.fragmentShader=pos+lampShader(shader,fault)+`
         uniform sampler2D lightPlan;
+        ${elevated?'uniform sampler2D elevatedPlan;':''}
         uniform vec4 lightArea;
         uniform sampler2D asphaltMap,aggregateMap,concreteMap,stuccoMap;
         vec3 cityLight(vec2 p){
           vec2 uv=(p+lightArea.xy)*lightArea.zw+vec2(0.,1.);
-          return texture2D(lightPlan,uv).rgb;
+          ${elevated?`
+            float ramp=smoothstep(1.,5.,street.y);
+            return mix(texture2D(lightPlan,uv).rgb,texture2D(elevatedPlan,uv).rgb,ramp);
+          `:'return texture2D(lightPlan,uv).rgb;'}
         }
       `+shader.fragmentShader.replace('#include <opaque_fragment>',`
         vec3 lit=cityLight(street.xz);
@@ -215,6 +249,15 @@ export function illumination(meshes,map,scans,ultra=false){
             float streetGrazing=1.-clamp((cameraPosition.y-street.y)/max(1.,distance(cameraPosition,street)),0.,1.);
             vec3 ahead=cityLight(street.xz+glint*2.7);
             outgoingLight+=.031*pow(streetGrazing,3.)*ahead*ahead*lit;
+            ${ultra&&county?`
+              // Break up the grazing reflection on polished aggregate.
+              vec2 lightAxis=normalize(-localSurface.xz+vec2(.00001));
+              vec2 toLamp=lightAxis*(12.+2.7*facet.x)+vec2(lightAxis.y,-lightAxis.x)*facet.y;
+              vec3 shine=cityLight(street.xz+toLamp);
+              float textureBreak=clamp(.6+sparkle*.51+.38*facet.x,.09,1.05);
+              float polished=pow(streetGrazing,5.)*textureBreak;
+              outgoingLight+=shine*shine*shine*polished*.119;
+            `:''}
           `:''}
         `:`
           float deckHeight=street.y;
@@ -224,6 +267,7 @@ export function illumination(meshes,map,scans,ultra=false){
           `:''}
           float level=1.-smoothstep(3.,16.,deckHeight);
           float notLamp=1.-smoothstep(.18,.73,max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b)));
+          ${elevated?"level=max(level,.69*smoothstep(3.,7.,street.y));":''}
           ${stone?reliefLight:scans&&['props','metal','relief'].includes(key)?masonry:''}
           vec3 pool=vec3(.24,.32,.49)+lit*1.28;
           ${key==='city'?`
@@ -278,19 +322,20 @@ export function nightPaint(scene,meshes,plan){
     if(m.transparent||m.name==='Tail'||m.name==='Brake')return
     const compile=m.onBeforeCompile,key=m.customProgramCacheKey
     active.set(m,{compile,key})
-    m.customProgramCacheKey=()=>key.call(m)+'-night-body'
+    m.customProgramCacheKey=()=>key.call(m)+'-night-body'+(plan.userData.elevated?'-deck':'')
     m.onBeforeCompile=(shader,renderer)=>{
       compile.call(m,shader,renderer)
       shader.uniforms.streetCube={value:probe.texture}
       shader.uniforms.streetAtlas={value:plan}
       shader.uniforms.lightArea={value:area(plan)}
+      if(plan.userData.elevated)shader.uniforms.streetUpper={value:plan.userData.elevated}
       if(renderer.toneMapping===T.ACESFilmicToneMapping)return
       const varying='varying vec3 streetBody;\n'
       shader.vertexShader=varying+shader.vertexShader.replace('#include <project_vertex>',`
         #include <project_vertex>
         streetBody=(modelMatrix*vec4(transformed,1.)).xyz;
       `)
-      shader.fragmentShader=varying+'uniform samplerCube streetCube;uniform sampler2D streetAtlas;uniform vec4 lightArea;\n'+shader.fragmentShader
+      shader.fragmentShader=varying+'uniform samplerCube streetCube;uniform sampler2D streetAtlas,streetUpper;uniform vec4 lightArea;\n'+shader.fragmentShader
         .replace('#include <opaque_fragment>',`
           vec3 normalWorld=inverseTransformDirection(normal,viewMatrix);
           vec3 sight=normalize(cameraPosition-streetBody);
@@ -299,6 +344,10 @@ export function nightPaint(scene,meshes,plan){
           vec3 night=textureLod(streetCube,ray,1.05+roughnessFactor*2.24).rgb;
           vec2 mapPos=(streetBody.xz+lightArea.xy)*lightArea.zw+vec2(0.,1.);
           vec3 overhead=texture2D(streetAtlas,mapPos+ray.xz*.0022).rgb;
+          ${plan.userData.elevated?`
+            vec3 deck=texture2D(streetUpper,mapPos+ray.xz*.0022).rgb;
+            overhead=mix(overhead,deck,smoothstep(2.,6.,streetBody.y));
+          `:''}
           float polish=1.-.64*roughnessFactor;
           outgoingLight*=vec3(.61,.67,.79)+.48*overhead;
           outgoingLight+=night*(.16+.92*pow(facing,3.))*polish;

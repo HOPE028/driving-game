@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {registerHooks} from 'node:module'
-import {Mesh,PerspectiveCamera,Scene,ShaderLib} from '../vendor/three.module.min.js'
+import {Mesh,PerspectiveCamera,Plane,Scene,ShaderLib,Vector3,Vector4} from '../vendor/three.module.min.js'
 import {mapLighting} from '../night-lighting.js'
 import {Batch,randomSequence} from '../scenery.js'
 import {circles} from '../city-routes.js'
@@ -12,9 +12,36 @@ const hook=registerHooks({resolve(id,ctx,next){
   return {url:new URL('../vendor/three.module.min.js',import.meta.url).href,shortCircuit:true}
 }})
 const {streets}=await import('../city-scenery.js')
-const {bindWeather}=await import('../wet-weather.js')
+const {bindWeather,clipDeck}=await import('../wet-weather.js')
 const {localSun}=await import('../city-daylight.js')
 hook.deregister()
+
+test('wet bridge reflections clip the underside while preserving projection on sloping decks',()=>{
+  for(const yaw of [0,.8,2.3,-2.8])for(const grade of [-.118,0,.118]){
+    const origin=new Vector3(2500,14,-4050)
+    const normal=new Vector3(-grade*Math.sin(yaw),1,grade*Math.cos(yaw)).normalize()
+    const tangent=new Vector3(Math.sin(yaw),grade,-Math.cos(yaw)).normalize()
+    const deck=new Plane().setFromNormalAndCoplanarPoint(normal,origin)
+    const camera=new PerspectiveCamera(64,16/9,.18,3400)
+    camera.position.copy(origin).addScaledVector(normal,-2)
+    camera.up.copy(normal).negate()
+    camera.lookAt(camera.position.clone().add(tangent))
+    camera.updateMatrixWorld(true)
+    const point=origin.clone().addScaledVector(tangent,80)
+    const lens=point.clone().addScaledVector(normal,10)
+    const before=lens.clone().project(camera)
+    const stored=deck.clone()
+    clipDeck(camera,deck,new Vector4())
+    const after=lens.clone().project(camera)
+    assert.ok(deck.equals(stored))
+    assert.equal(after.x,before.x)
+    assert.equal(after.y,before.y)
+    assert.ok(after.z>-1&&after.z<1)
+    assert.ok(point.clone().addScaledVector(normal,-1.12).project(camera).z < -1)
+    assert.ok(point.clone().addScaledVector(normal,.1).project(camera).z > -1)
+    assert.ok(after.unproject(camera).distanceTo(lens)<1e-6)
+  }
+})
 
 // Exercise real positions, texture coordinates and culling batches.
 globalThis.document={createElement(){
