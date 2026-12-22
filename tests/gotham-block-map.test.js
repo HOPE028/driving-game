@@ -1,5 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
+import {laneMap,deckPlan} from '../gotham-lane-map.js'
 import {blockMap} from '../gotham-block-map.js'
 import {county} from '../gotham-county.js'
 import {surveyBlock} from '../gotham-courts.js'
@@ -92,4 +93,62 @@ test('panning to the freight yards discards old paths and cancels queued work on
   c.ac.abort()
   c.step()
   assert.equal(c.paths.size,0)
+})
+
+test('the street chart follows the widening side, the median and the one-way street below it',()=>{
+  const point=s=>({x:s,z:30,y:9,nx:0,nz:1,left:9.45,right:s===0?13.65:21,s})
+  const a=point(0),b=point(60),c=point(120)
+  const road={id:43,level:1,length:120,sample:point}
+  const lower={...road,level:0,sample:s=>({...point(s),z:0}),oneWay:-1}
+  const network={segments:{around:()=>[{i:2,a:b,b:c,road},{i:1,a,b:c,road:lower},{i:1,a,b,road}]}}
+  const {levels,oneWay}=deckPlan(network,0,0,200,true)
+  assert.equal(levels.length,1)
+  assert.match(oneWay,/^M54 0L/)
+  const top=levels[0]
+  assert.equal(top.middle,'M0 30L60 30L120 30')
+  assert.equal(top.decks,'M0 20.6L60 20.6L120 20.6L120 51L60 51L0 43.7Z')
+  assert.equal(top.directions.match(/M/g).length,2)
+  assert.equal(top.lanes.match(/M/g).length,5)
+  assert.equal(deckPlan(network,0,0,200,false).levels[0].lanes,'')
+})
+
+test('every ramp has directional arrows, both merge surfaces and a stripe only for two lanes',()=>{
+  for(const road of county.network.ramps){
+    const segs=road.line.slice(1).map((b,i)=>({road,i:i+1,a:road.line[i],b}))
+    const plan=deckPlan({segments:{around:()=>segs.reverse()}},0,0,0,true)
+    const count=key=>plan.levels.map(layer=>layer[key]).join('').match(/M/g)?.length??0
+    assert.equal(count('flow'),Math.max(1,Math.round(road.length/115)),road.name)
+    assert.equal(count('shoulder'),road.forks.length*2,road.name)
+    assert.ok(plan.levels.every(t=>!!t.double===(road.lanes===2)))
+    assert.doesNotMatch(JSON.stringify(plan),/NaN|undefined/)
+  }
+})
+
+test('the lane overlay reuses a local window then releases its geometry on fit and close',()=>{
+  const ac=new AbortController()
+  const doc={
+    createDocumentFragment:()=>({paths:[],append(p){this.paths.push(p)}}),
+    createElementNS:()=>({style:{},setAttribute(k,v){this[k]=v}})
+  }
+  const detail={ownerDocument:doc,replaceChildren(group){this.paths=group?.paths??[]}}
+  const wide={setAttribute(){this.hidden=true},removeAttribute(){this.hidden=false}}
+  const chart={querySelector:s=>s==='.countyFreeways'?wide:detail}
+  const {x,z}=county.network.main.get('eastern').sample(382)
+  const zoom=laneMap(chart,county.network,ac.signal)
+  const box=[x-580,z-480,1160,960]
+  zoom(box,910)
+  const paths=detail.paths
+  assert.ok(wide.hidden&&paths.length>10&&paths.length<100)
+  assert.ok(paths.some(p=>p.fill==='#074d49'&&p.stroke==='none'))
+  zoom([box[0]+250,...box.slice(1)],910)
+  assert.equal(detail.paths,paths)
+  zoom([box[0]+420,...box.slice(1)],910)
+  assert.notEqual(detail.paths,paths)
+  zoom(county.chart,910)
+  assert.ok(!wide.hidden&&!detail.paths.length)
+  zoom(box,910)
+  assert.ok(wide.hidden)
+  ac.abort()
+  zoom(box,910)
+  assert.ok(!wide.hidden&&!detail.paths.length)
 })

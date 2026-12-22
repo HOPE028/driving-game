@@ -92,13 +92,14 @@ export function countyLand(group,layout){
   for(const {points} of landmarks)polygon(group,points,'#7c7796','#eabffe',8)
 }
 
-export function countyRoads(group,layout){
+export function countyRoads(group,layout,interactive=false){
   group.replaceChildren()
+  let target=group
   const {streets,highways,ramps,service}=layout.network
   // Preserve the road widths in world units up close. At county and
   // thumbnail scales, keep a minimum stroke in screen pixels.
   function line(d,stroke,width,pixels,cap='round'){
-    element(group,'path',{d,fill:'none',stroke,'stroke-width':width,'stroke-linecap':cap,'stroke-linejoin':'round',
+    element(target,'path',{d,fill:'none',stroke,'stroke-width':width,'stroke-linecap':cap,'stroke-linejoin':'round',
       style:'--metres:'+width+'px;--line:'+pixels})
   }
   function layer(lines,stroke,width,pixels,border=false){
@@ -106,15 +107,22 @@ export function countyRoads(group,layout){
     if(border)line(d,'#0a1c30',width+12,pixels+1,'butt')
     line(d,stroke,width,pixels)
   }
-  layer(service,'#516979',5.4,.14)
-  layer(streets.filter(r=>r.oneWay),'#7c99ac',7,.39)
-  layer(streets.filter(r=>r.kind==='street'&&!r.oneWay),'#647e92',11,.5)
-  layer(streets.filter(r=>r.kind==='avenue'),'#a6becc',19,.75)
-  layer(streets.filter(r=>r.quay),'#bce1e5',22,.95)
-  layer(streets.filter(r=>r.kind==='bridge'),'#96e6ff',24,1.2,true)
+  function street(lines,stroke,width,pixels,border){
+    if(!interactive)return layer(lines,stroke,width,pixels,border)
+    for(const half of new Set(lines.map(r=>r.width))){
+      layer(lines.filter(r=>r.width===half),stroke,half*2,pixels,border)
+    }
+  }
+  street(service,'#516979',5.4,.14)
+  street(streets.filter(r=>r.oneWay),'#7c99ac',7,.39)
+  street(streets.filter(r=>r.kind==='street'&&!r.oneWay),'#647e92',11,.5)
+  street(streets.filter(r=>r.kind==='avenue'),'#a6becc',19,.75)
+  street(streets.filter(r=>r.quay),'#bce1e5',22,.95)
+  street(streets.filter(r=>r.kind==='bridge'),'#96e6ff',24,1.2,true)
   // Draw successive decks from the bottom up. Keep each continuous
   // run together so an overpass obscures the road beneath it only at
   // the crossing. Group paths by elevation instead of by ramp.
+  if(interactive)target=element(group,'g',{class:'countyFreeways'})
   const tiers=[]
   for(const r of [...ramps,...highways]){
     let run,previous
@@ -134,6 +142,10 @@ export function countyRoads(group,layout){
     if(slips.length)layer(slips,'#70e3c6',13,1.05,true)
     if(transfers.length)layer(transfers,'#70e3c6',20,1.4,true)
     if(decks.length)layer(decks,'#ffc76e',34,1.8,true)
+  }
+  if(interactive){
+    target=group
+    element(group,'g',{class:'countyLanes','pointer-events':'none','stroke-linejoin':'round'})
   }
   for(const {p} of layout.pavement.barricades){
     line('M'+pair(offset(p,-76))+'L'+pair(offset(p,76)),'#ff655e',51,2.5)
@@ -392,17 +404,48 @@ export function countyMini(layout,blocks){
   const palette=[
     ['#69809a','#49617a',12],['#aec4d7','#586f8b',17],
     ['#9be4ff','#467489',19],['#ffcd76','#906a3e',27],['#81efce','#436e6b',10],
-    ['#527689','#344d68',5.3],['#86aabc','#425774',7],['#81efce','#436e6b',16]
+    ['#527689','#344d68',5.3],['#86aabc','#425774',7],['#81efce','#436e6b',12]
   ]
   // Cache only local geometry. At a stack, ghost the higher decks and
   // draw the road under the tyres last, even under a parallel motorway.
-  const layers=()=>palette.map(()=>new Path2D())
+  // The median stays put as a joining lane grows on just one side.
+  // Fill the connected strips as one path. No SVG parsing, sorting or
+  // lane survey on the per-frame canvas pass.
+  function routePath(i){
+    if(i!==3)return new Path2D()
+    return {rim:new Path2D(),bed:new Path2D(),median:new Path2D(),flow:new Path2D()}
+  }
+  function highway(p,a,b){
+    function strip(path,extra){
+      const l=a.left+extra,r=a.right+extra,L=b.left+extra,R=b.right+extra
+      path.moveTo(a.x-a.nx*l,a.z-a.nz*l)
+      path.lineTo(a.x+a.nx*r,a.z+a.nz*r)
+      path.lineTo(b.x+b.nx*R,b.z+b.nz*R)
+      path.lineTo(b.x-b.nx*L,b.z-b.nz*L)
+      path.closePath()
+    }
+    strip(p.rim,2.05)
+    strip(p.bed,0)
+    p.median.moveTo(a.x,a.z)
+    p.median.lineTo(b.x,b.z)
+    if(Math.floor(a.s/147)===Math.floor(b.s/147))return
+    for(const dir of [-1,1]){
+      const u=dir<0?-a.left/2:a.right/2
+      const tip=offset(a,u,6*dir),l=offset(a,u-3.4,-5*dir),r=offset(a,u+3.4,-5*dir)
+      p.flow.moveTo(tip.x,tip.z)
+      p.flow.lineTo(l.x,l.z)
+      p.flow.lineTo(r.x,r.z)
+      p.flow.closePath()
+    }
+  }
+  const layers=()=>palette.map((_,i)=>routePath(i))
   function layer({road,water}){
     if(road.lanes===2)return 7
     if(road.service||road.oneWay)return road.service?5:6
     return road.kind==='highway'?3:road.kind==='ramp'?4:water?2:road.kind==='avenue'?1:0
   }
   function add(path,{a,b,road},arrows){
+    if(road.kind==='highway')return highway(path,a,b)
     path.moveTo(a.x,a.z)
     path.lineTo(b.x,b.z)
     if(!arrows||Math.floor(a.s/95)===Math.floor(b.s/95))return
@@ -413,8 +456,20 @@ export function countyMini(layout,blocks){
     arrows.lineTo(r.x,r.z)
     arrows.closePath()
   }
-  function stroke(ctx,route,i){
+  function stroke(ctx,route,i,active=false){
     const [line,fill,w]=palette[i]
+    if(i===3){
+      ctx.fillStyle=line
+      ctx.fill(route.rim)
+      ctx.fillStyle=active?'#af793a':fill
+      ctx.fill(route.bed)
+      ctx.lineWidth=1.9
+      ctx.strokeStyle='#634126'
+      ctx.stroke(route.median)
+      ctx.fillStyle='#ffe7a4'
+      ctx.fill(route.flow)
+      return
+    }
     ctx.strokeStyle=line
     ctx.lineWidth=w+4
     ctx.stroke(route)
@@ -449,7 +504,7 @@ export function countyMini(layout,blocks){
       active=patch?.roadId
       focus=null
       if(active!=null)for(const seg of nearby)if(seg.road.id===active){
-        focus??={path:new Path2D(),index:layer(seg),arrows:seg.road.kind==='ramp'||seg.road.oneWay?new Path2D():null}
+        focus??={path:routePath(layer(seg)),index:layer(seg),arrows:seg.road.kind==='ramp'||seg.road.oneWay?new Path2D():null}
         add(focus.path,seg,focus.arrows)
       }
     }
@@ -472,7 +527,7 @@ export function countyMini(layout,blocks){
     ctx.fillStyle='#cefff0'
     ctx.fill(arrows)
     if(focus){
-      stroke(ctx,focus.path,focus.index)
+      stroke(ctx,focus.path,focus.index,true)
       if(focus.arrows)ctx.fill(focus.arrows)
     }
   }

@@ -1,4 +1,5 @@
 import {city,oldTown} from './city-layout.js'
+import {laneMap} from './gotham-lane-map.js'
 import {blockMap} from './gotham-block-map.js'
 import {countyLand,countyRoads,countyLabels,countyMini} from './gotham-atlas.js'
 import {baseMap,highways,roadMap} from './gotham-chart.js'
@@ -26,7 +27,7 @@ function drawOverview(city){
   chart.toggleAttribute('data-county',!!city.county)
   if(city.county){
     countyLand(document.getElementById('cityCoast'),city)
-    countyRoads(routes,city)
+    countyRoads(routes,city,true)
     document.getElementById('cityGrid').setAttribute('d','')
     routes.dataset.city=key
     return
@@ -116,12 +117,14 @@ function mapControls(panel,city,driver,signal){
   const plus=panel.querySelector('#cityZoomIn'),minus=panel.querySelector('#cityZoomOut')
   const bounds=boundsFor(city),maximum=city.county?26:5
   const blocks=city.county?blockMap(panel.querySelector('.countyBlocks'),city,signal):null
+  const lanes=city.county?laneMap(chart,city.network,signal):null
   let box=bounds,zoom=1,drag,moved=false,follow=true
   function annotate(){
     if(!city.county)return
     const width=chart.clientWidth||920
     chart.style.setProperty('--county-symbol',box[2]/width*.17)
     chart.style.setProperty('--county-unit',box[2]/width+'px')
+    lanes(box,width)
     blocks(box,width)
     countyLabels(panel.querySelector('#cityLabels'),panel.querySelector('#cityExits'),city,box,width)
   }
@@ -133,6 +136,7 @@ function mapControls(panel,city,driver,signal){
     chart.toggleAttribute('data-zoomed',zoom>1)
     chart.toggleAttribute('data-exits',city.bay&&zoom>=2.5)
     if(!drag)annotate()
+    else lanes?.(box,chart.clientWidth||920)
     minus.disabled=zoom===1
     plus.disabled=zoom===maximum
   }
