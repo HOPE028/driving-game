@@ -602,6 +602,19 @@ test('Museum Row plates face both approaches and the lenses share their own viso
   for(const key of ['hardware','lights','metal'])b[key]=new Batch(key)
   b.frame=streets(b)
   countySigns(b,county,true)
+  // The delivery fleet borrows the spare cells just after the last
+  // highway sign. Keep them away from the three rows of landmark names.
+  const {width,height}=b.boards.mat.map.image
+  assert.deepEqual([width,height],[4096,2800])
+  const cell=([x,y])=>Math.floor(16*x)+16*Math.floor(25*(1-y))
+  const used=new Set()
+  for(let i=0;i<b.boards.coords.length;i+=4)used.add(cell(b.boards.coords.slice(i,i+2)))
+  assert.equal(b.fleetMarks.length,8)
+  for(const uv of b.fleetMarks){
+    assert.ok(uv.every(n=>n>0&&n<1))
+    assert.ok(!used.has(cell(uv))&&cell(uv)<16*21)
+    used.add(cell(uv))
+  }
   const f=b.frame(11,-84,.6,.8),s='Old Gotham Road'
   const start=b.boards.pos.length
   b.streetName(f,12,4,s)

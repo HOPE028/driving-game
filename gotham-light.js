@@ -231,11 +231,14 @@ export function illumination(meshes,map,scans,ultra=false){
       if(car)shader.uniforms.parkReflections=meshes.panes.material.userData.streetGlass
       if(elevated)shader.uniforms.elevatedPlan={value:map.userData.elevated}
       if(car){
-        shader.vertexShader='#ifdef USE_INSTANCING_COLOR\nattribute float bodyPaint;\n#endif\n'+shader.vertexShader
+        shader.vertexShader='varying vec4 vehicleFinish;\n#ifdef USE_INSTANCING_COLOR\nattribute float bodyPaint;\n#endif\n'+shader.vertexShader
           .replace('#include <color_vertex>',`
             #include <color_vertex>
             #ifdef USE_INSTANCING_COLOR
-              if(bodyPaint<.5)vColor.rgb=color.rgb;
+              if(abs(bodyPaint-1.)>.1)vColor.rgb=color.rgb;
+              vehicleFinish=vec4(mat3(instanceMatrix)*normal,bodyPaint);
+            #else
+              vehicleFinish=vec4(0.);
             #endif
           `)
       }
@@ -253,7 +256,7 @@ export function illumination(meshes,map,scans,ultra=false){
       shader.fragmentShader=pos+lampShader(shader,fault)+`
         uniform sampler2D lightPlan;
         ${tracks?'uniform sampler2D trafficMap;':''}
-        ${car?'uniform samplerCube parkReflections;':''}
+        ${car?'uniform samplerCube parkReflections; varying vec4 vehicleFinish;':''}
         ${elevated?'uniform sampler2D elevatedPlan;':''}
         uniform vec4 lightArea;
         uniform sampler2D asphaltMap,aggregateMap,concreteMap,stuccoMap;
@@ -317,15 +320,24 @@ export function illumination(meshes,map,scans,ultra=false){
             outgoingLight+=enclosed*vec3(.038,.022,.012)*stripe*lamp;
           `:''}
           ${car?`
-            vec3 normal=normalize(cross(dFdx(localSurface),dFdy(localSurface)));
             vec3 V=normalize(localSurface);
-            vec3 ray=reflect(-V,normal);
-            float shine=pow(1.-abs(dot(V,normal)),3.);
-            float ao=.28+.72*smoothstep(.05,.86,street.y);
-            float up=normal.y*.5+.5;
-            vec3 gloss=textureLod(parkReflections,ray,1.75).rgb;
-            vec3 keyLight=vec3(.17,.23,.32)*(.67+.74*up)+lit*(.31+.82*up);
-            vec3 coat=(gloss*1.9+vec3(.03,.052,.1)*up)*(.094+.48*shine);
+            vec3 raw=vehicleFinish.xyz;
+            vec3 face=cross(dFdx(localSurface),dFdy(localSurface));
+            vec3 N=normalize(dot(raw,raw)<.01?face:raw);
+            N=dot(N,V)<0.?-N:N;
+            vec3 ray=reflect(-V,N);
+            float enamel=step(.5,vehicleFinish.w);
+            float window=1.-step(.4,abs(vehicleFinish.w-2.));
+            float shine=pow(clamp(1.-dot(V,N),0.,1.),3.);
+            float ao=.24+.76*smoothstep(.045,.87,street.y);
+            float up=N.y*.5+.5;
+            vec3 gloss=textureLod(parkReflections,ray,2.4-1.3*enamel-.58*window).rgb;
+            vec3 keyLight=vec3(.15,.21,.30)*(.71+.73*up)+lit*(.32+.84*up);
+            float strip=pow(max(0.,1.-abs(ray.y-.18)),19.);
+            float lamp=pow(max(0.,dot(ray,vec3(.23,.934,-.271))),84.);
+            vec3 skyline=vec3(.11,.18,.32)*smoothstep(-.38,.84,ray.y);
+            vec3 gleam=gloss*2.1+skyline+strip*(.087+.29*lit)+lamp*lit;
+            vec3 coat=gleam*(.017+.054*enamel+.119*window+(.076+.43*enamel)*shine);
             outgoingLight=ao*(outgoingLight*keyLight+coat);
           `:key==='cargo'?`
             vec3 normal=normalize(cross(dFdx(localSurface),dFdy(localSurface)));

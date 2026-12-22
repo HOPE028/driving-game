@@ -1,4 +1,6 @@
 import {poster} from './gotham-posters.js'
+import {cab,lettering} from './gotham-liveries.js'
+import {coachProfile,coachwork} from './gotham-bodywork.js'
 import {shadeEdge} from './gotham-finish.js'
 
 const colors=[0xe3e1d6,0x879bae,0x394858,0x254462,0x0c141e,0x752c26,0x0e2526,0x43333c,
@@ -14,6 +16,7 @@ const styles=[
   [1.97,.868,1.455,-1.24,-.29,1.19,1.785], // hatchback
   [2.38,.93,1.57,-1.25,-.55,1.52,2.11] // estate
 ]
+const profiles=[]
 const circle=Array.from({length:21},(_,i)=>[Math.cos(tau*i/20),Math.sin(tau*i/20)])
 
 // Wheel openings cut into the lower body. Neither the basic silhouette
@@ -59,7 +62,7 @@ function axle(b,f,side,w,z,r,tint,near){
 
 export const parkedStyles=styles.length
 export const parkedType=seed=>(seed>>>17)%parkedStyles
-export const parkedColor=seed=>colors[(seed>>>9)%colors.length]
+export const parkedColor=seed=>cab(parkedType(seed),seed)?0xffb211:colors[(seed>>>9)%colors.length]
 
 export function parkedSize(seed){
   const [length,width,height]=styles[parkedType(seed)]
@@ -69,7 +72,7 @@ export function parkedSize(seed){
 export function parked(b,f,seed,near,template=false){
   const type=parkedType(seed)
   const [l,w,h,nose,topFront,topBack,tail]=styles[type]
-  const van=type===1,suv=type===2,wagon=type===5,tint=template?0xffffff:parkedColor(seed)
+  const van=type===1,suv=type===2,wagon=type===5,tint=parkedColor(seed)
   const r=suv?.372:van?.366:type===4?.304:type===3?.326:.331,belt=2*r+.097
   const hood=belt+(van?.245:suv?.152:type===3?.068:.108)
   const front=-l+(van?.741:.846),rear=l-(wagon?.99:.79)
@@ -81,7 +84,14 @@ export function parked(b,f,seed,near,template=false){
       shadeEdge(b,f,s*(w-.107),z,.73,direction*.49,.046,.98)
     }
   }
-  if(!near&&b.sharedCars)return
+  if(template||b.sharedCars){
+    if(template||near){
+      const profile=profiles[type]??=coachProfile(type,styles[type],front,rear,r)
+      coachwork(b,f,profile,seed,near,template)
+      if(!template)lettering(b,f,profile,seed)
+    }
+    return
+  }
   const width=w-.074,head=w-(van?.157:suv?.236:.258)
   const mat=near?b.relief:b.props
   // Build the glasshouse separately so that its pillars, boot and
@@ -133,12 +143,12 @@ export function parked(b,f,seed,near,template=false){
       f.wall(mat,s*w*.576,hood-.212,-l+.019,w*.485,.164,undefined,0x4b5966)
       f.wall(mat,s*w*.544,hood-.218,l-.024,w*.523,.185,undefined,0x991d20)
     }
-    if(!template&&!b.contact)f.strip(mat,0,0,w*1.72,l*1.82,.039,0x10131a)
+    if(!b.contact)f.strip(mat,0,0,w*1.72,l*1.82,.039,0x10131a)
     f.wall(mat,0,hood-.273,-l+.017,w*.819,.268,undefined,rubber)
     f.strip(mat,0,0,w*1.69,l*1.85,.213,rubber)
   }
-  if(!b.sharedCars)for(const side of sides)for(const z of [front,rear])axle(b,f,side,w,z,r,tint,near)
-  if(!near||template)return
+  for(const side of sides)for(const z of [front,rear])axle(b,f,side,w,z,r,tint,near)
+  if(!near)return
   fittings(b,f,{seed,type,tint,w,l,h,hood,head,width,topFront,topBack,nose,tail,base,roof,van,suv,wagon})
 }
 

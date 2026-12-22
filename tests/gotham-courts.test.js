@@ -137,6 +137,41 @@ test('parking geometry streams separately from its contacts and leaves the drive
   assert.equal(styles.size,6)
 })
 
+test('all parking distances keep four tyre patches, bumpers and mirrors within stall clearance',()=>{
+  for(let i=0;i<parkedStyles;i++){
+    const seed=i<<17,[width,length,height]=parkedSize(seed)
+    for(const [near,lod,budget] of [[false,'close',2300],[false,'distant',530],[true,'close',3000],[true,'middle',810]]){
+      const b=scene(),corners=new Set()
+      parked(b,b.frame(0,0,1,0),seed,near,lod)
+      const pos=(near?b.relief:b.props).pos
+      assert.ok(pos.length>0&&pos.length/6<=budget)
+      for(let j=0;j<pos.length;j+=3){
+        const x=pos[j],y=pos[j+1],z=pos[j+2]
+        assert.ok(Math.abs(x)<=width/2+(near?.21:.01)&&Math.abs(z)<=length/2+.03)
+        assert.ok(y>=.0139&&y<=height+(near?.22:.01))
+        if(y<.0141&&Math.abs(x)>width/4&&Math.abs(z)>length/5)corners.add(Math.sign(x)+Math.sign(z)*2)
+      }
+      if(!near)assert.equal(corners.size,4)
+    }
+  }
+})
+
+test('only metered cabs and service vans have local lettering on the shared parking models',()=>{
+  for(let i=0;i<parkedStyles;i++)for(const taxi of [false,true]){
+    const b=scene(),base=i<<17
+    const seed=base+9-base%9+(taxi?0:1)
+    b.boards=new Batch('boards')
+    b.sharedCars=true
+    b.fleetMarks=Array.from({length:8},(_,i)=>[i/8,0,(i+1)/8,1])
+    parked(b,b.frame(0,0,1,0),seed,true)
+    const cab=taxi&&[0,2,5].includes(i)
+    assert.equal(parkedColor(seed)===0xffb211,cab)
+    assert.equal(b.boards.pos.length/12,cab?4:i===1?2:0)
+    assert.ok(b.boards.pos.every(Number.isFinite))
+    assert.ok(b.boards.coords.every(t=>t>=0&&t<=1))
+  }
+})
+
 const all={intersectsBox:()=>true,hidden:()=>false}
 
 test('shared parking preserves all six shapes, body paints, glass, plates and contact patches',()=>{
@@ -163,15 +198,19 @@ test('shared parking preserves all six shapes, body paints, glass, plates and co
     assert.equal(rgb.getHex(),parkedColor(k))
     const check=scene(),frame=check.frame(x,z,site.rx*dir,site.rz*dir)
     parked(check,frame,k,false)
-    const original=check.props.pos,tints=check.props.col
+    const shell=scene()
+    parked(shell,frame,k,false,true)
+    // Highlights on a shared shell are baked in its local frame.
+    const local=scene()
+    parked(local,local.frame(0,0,1,0),k,false,true)
+    const original=shell.props.pos,tints=local.props.col
     assert.equal(position.count,original.length/3)
     assert.ok(bodyPaint.array.includes(0)&&bodyPaint.array.includes(1))
     for(let j=0;j<position.count;j++){
       p.fromBufferAttribute(position,j).applyMatrix4(world)
       assert.ok(Math.hypot(p.x-original[j*3],p.y-original[j*3+1],p.z-original[j*3+2])<.00001)
       for(let c=0;c<3;c++){
-        const paint=bodyPaint.getX(j)?rgb[['r','g','b'][c]]:1
-        assert.ok(Math.abs(paint*color.array[j*3+c]-tints[j*3+c])<.000001)
+        assert.ok(Math.abs(color.array[j*3+c]-tints[j*3+c])<.000001)
       }
     }
     const shared=scene()
@@ -198,7 +237,11 @@ test('a parking row can span multiple instance buffers and leave the mirror comp
   }
   const shown=draw(0,all)
   assert.equal(shown.reduce((n,m)=>n+m.count,0),267)
-  assert.equal(new Set(shown.map(m=>m.geometry)).size,1)
+  const templates=new Set(shown.map(m=>m.geometry))
+  assert.equal(templates.size,2)
+  assert.ok(shown.length>templates.size)
+  assert.ok([...templates].some(g=>g.index.count/3<530))
+  assert.equal(shown.filter(m=>m.geometry.index.count/3<530).reduce((n,m)=>n+m.count,0),95)
   assert.equal(draw(0,{hidden:()=>true}).length,0)
   assert.equal(draw(1200,all).length,0)
   assert.deepEqual(draw(0,all),shown)

@@ -1,3 +1,4 @@
+import {decalCount,fleetMarks} from './gotham-liveries.js'
 import {Batch,texture} from './scenery.js'
 import {clamp,closestStreet,offset,vacant} from './gotham-network.js'
 import {bridgeDesign} from './gotham-bridges.js'
@@ -186,7 +187,7 @@ export function countySigns(b,layout,max){
     if(!panels.has(key))panels.set(key,panels.size)
     face.panel=panels.get(key)
   }
-  const rows=Math.ceil(panels.size/cols)+labels+1
+  const rows=Math.ceil((panels.size+(b.ultra?decalCount:0))/cols)+labels+1
   const canvas=document.createElement('canvas')
   canvas.width=w*cols;canvas.height=h*rows
   const c=canvas.getContext('2d')
@@ -241,8 +242,10 @@ export function countySigns(b,layout,max){
   }
   b.caption=(f,site,y,d,width)=>f.wall(b.boards,0,y,d,width,width/12,
     inscriptions.get(site),0xffffff,1.43)
-  if(b.ultra)avenueLetters(b,c,rows)
-  else streetLetters(b,c,rows)
+  if(b.ultra){
+    b.fleetMarks=fleetMarks(c,panels.size,cols,rows,w,h)
+    avenueLetters(b,c,rows)
+  }else streetLetters(b,c,rows)
   b.boards.mat.map.needsUpdate=true
 }
 
