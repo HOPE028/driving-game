@@ -1,6 +1,6 @@
 import {terminalAt} from './gotham-terminal.js'
 import {landAt,parkAt,beachAt,reservationsAt} from './gotham-geography.js'
-import {project} from './gotham-network.js'
+import {project,bridgeSupport} from './gotham-network.js'
 import {hash,neighborhood} from './gotham-design.js'
 
 // Each cell owns the ground up to the lot line. Clipping the edge plots
@@ -121,17 +121,27 @@ export function courts(network,x,z,size,lots){
       const Z=j*pitch
       if(!dry(X,Z)||terminalAt(X,Z))continue
       let nearest=Infinity,rx,rz,street,deck=false,outline=square
-      for(const {a,b,dx,dz,ds,road,mid,span} of column){
+      for(const seg of column){
+        const {a,b,dx,dz,ds,road,mid,span}=seg
         if(Math.abs(Z-mid.z)>142+ds/2)continue
         const t=project(a,b,X,Z),u=X-a.x-t*dx,v=Z-a.z-t*dz,len=Math.sqrt(u*u+v*v)
-        const high=road.level&&Math.min(a.y,b.y)>8
-        const pad=high?4.4:(span??road.width)+(road.service?1.85:4.42)
+        if(road.level&&Math.min(a.y,b.y)>8){
+          // Leave room for the footing and access strip. The space
+          // between supports is usable, including under curved ramps.
+          if(len<(span??road.width)+23)deck=true
+          if(len<27+ds/2){
+            const pier=bridgeSupport(network,seg)
+            if(pier)outline=wall(outline,pier,X,Z,1.36)
+            if(outline.length<3)break
+          }
+          continue
+        }
+        const pad=(span??road.width)+(road.service?1.85:4.42)
         if(len<.001||len<pad-10){outline=[];break}
         if(len<pad+23){
           outline=trim(outline,-u/len,-v/len,len-pad)
           if(outline.length<3)break
         }
-        if(high&&len<road.width+19)deck=true
         if(!road.level&&len<nearest){
           nearest=len;street=road.name
           const sign=u*dz-v*dx>0?1:-1

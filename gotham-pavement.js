@@ -1,12 +1,13 @@
 export {countySigns,countySignPlan} from './gotham-gantries.js'
 export {vacant} from './gotham-network.js'
+import {dividerFace,barrierDrain,girderSkin,viaductPier} from './gotham-viaduct.js'
 import {walkCorners,walkSites} from './gotham-walk.js'
 import {streetEdges,streetPaint,curbstones,junctionGuides} from './gotham-crossings.js'
 import {roadLamp} from './gotham-optics.js'
 import {agingLamp} from './gotham-lamplight.js'
 import {highwayLamp,signalMast} from './gotham-lamps.js'
 import {dividers} from './gotham-lanes.js'
-import {offset,vacant} from './gotham-network.js'
+import {offset,vacant,bridgeSupport} from './gotham-network.js'
 import {landAt} from './gotham-geography.js'
 
 const white=0xf5f1dc,amber=0xffbd45,steel=0x687584
@@ -31,7 +32,13 @@ function parapet(b,{a,b:end,type}){
   const color=median?0x9c9990:0x808d9a
   for(const side of sides){
     const t=width*side
-    b.metal.quad(at(a,t,0),at(end,t,0),at(end,t*.52,height),at(a,t*.52,height),color)
+    if(b.ultra){
+      const point=(u,h)=>{
+        const d=t*(1-.48*h/height)
+        return [a.x+u*dx+rx*d,a.y+u*(end.y-a.y)+h,a.z+u*dz+rz*d]
+      }
+      dividerFace(b,point,a,len,side,median?0xb1aca3:0xa9a9a5,height)
+    }else b.metal.quad(at(a,t,0),at(end,t,0),at(end,t*.52,height),at(a,t*.52,height),color)
     if(type==='bridge'){
       b.lights.quad(at(a,t*.68,.83),at(end,t*.68,.83),at(end,t*.64,.88),at(a,t*.64,.88),0xffba62)
     }
@@ -216,25 +223,29 @@ function reflectors(b,{a,b:end,type}){
   if(len<2)return
   const nx=-dz/len,nz=dx/len,divider=type==='divider'
   const width=divider?.31:.245,height=divider?.91:1.12
-  const count=Math.max(1,Math.round(len/8))
+  const count=Math.max(1,Math.round(len/7.8))
   for(const sign of sides){
     const at=(t,y,k=0)=>{
       const d=sign*(width*(1-.48*y/height)+.007+k)
       return [a.x+t*dx+nx*d,a.y+(end.y-a.y)*t+y,a.z+t*dz+nz*d]
     }
-    b.metal.quad(at(0,.16),at(1,.16),at(1,.19),at(0,.19),0x526070)
+    b.metal.quad(at(0,.16),at(1,.16),at(1,.19),at(0,.19),0x575652)
     b.metal.quad(at(0,height-.08),at(1,height-.08),at(1,height),at(0,height),0xcbd7dc)
     for(let i=0;i<count;i++){
-      const t=i/count,u=t+.048/len
+      const t=i/count,u=t+.026/len
       b.metal.quad(at(t,.01),at(u,.01),at(u,height),at(t,height),0x34424e)
+      if(!divider&&i===0&&len>5&&(Math.abs(Math.floor(a.x+3*a.z))%4===0||count>=3)){
+        barrierDrain(b.metal,at,.25/count,len)
+      }
       if(i%2)continue
       const v=(i+.5)/count
       const plate=(batch,w,h,k,color)=>{
         const l=v-w/len,r=v+w/len,y=height-.26
         batch.quad(at(l,y-h,k),at(r,y-h,k),at(r,y+h,k),at(l,y+h,k),color)
       }
-      plate(b.metal,.32,.103,.012,0x232832)
-      plate(b.lights,.215,.058,.026,divider?amber:0xfff1c9)
+      plate(b.metal,.285,.11,.01,0x3c4348)
+      plate(b.metal,.251,.093,.022,0x16191e)
+      plate(b.lights,.168,.043,.036,divider?amber:0xffedbb)
     }
   }
 }
@@ -246,7 +257,7 @@ function soffit(b,a,end,w){
   const n=Math.max(2,Math.ceil(w*.47))
   for(let i=0;i<n;i++){
     const x=w*(2*i/(n-1)-1)*.88
-    b.metal.quad(xyz(a,x,-1.095),xyz(end,x,-1.095),xyz(end,x,-1.87),xyz(a,x,-1.87),0x3f4b59)
+    girderSkin(b.metal,xyz(a,x,-1.87),xyz(end,x,-1.87),xyz(end,x,-1.095),xyz(a,x,-1.095),0x63717c)
     band(b.metal,a,end,x-.195,x+.195,-1.88,0x646e76)
   }
   if(Math.floor(a.s/9)!==Math.floor(end.s/9)){
@@ -287,27 +298,22 @@ export function paving(b,layout,seg,near){
     if(water||mid.y>.15){
       for(const side of sides){
         const l=side<0?-(a.left??w):a.right??w,r=side<0?-(end.left??w):end.right??w
-        b.metal.quad(xyz(a,l),xyz(end,r),xyz(end,r,-1.13),xyz(a,l,-1.13),steel)
+        if(b.ultra)girderSkin(b.metal,xyz(a,l,-1.13),xyz(end,r,-1.13),xyz(end,r),xyz(a,l),0x819199)
+        else b.metal.quad(xyz(a,l),xyz(end,r),xyz(end,r,-1.13),xyz(a,l,-1.13),steel)
       }
       ribbon(b.metal,a,end,w,-1.13,0x414852)
-      const spacing=water?86:54
-      if(Math.floor(a.s/spacing)!==Math.floor(end.s/spacing)&&mid.y>4){
+      const support=bridgeSupport(layout.network,seg)
+      if(support){
         const p=b.frame(mid.x,mid.z,mid.nx,mid.nz)
-        const foot=water?-2.5:0
-        if(vacant(layout.network,mid.x,mid.z,3,foot,mid.y-2,road)){
+        const {foot}=support
+        if(b.ultra){
+          viaductPier(b,p,mid,w,foot)
+          for(const s of sides)b.spill(p.at(.64*w*s,mid.y-2,0),13,s<0?0x82c5ff:0xffce96,.62)
+        }else{
           p.box(0,(foot+mid.y-1.65)/2,0,3.35,mid.y-1.65-foot,3.8,0x656875,b.metal)
           p.box(0,mid.y-1.54,0,w*1.55,1.22,4.22,0x596574,b.metal)
-          if(b.ultra){
-            p.box(0,foot+.33,0,3.52,.62,3.89,0x3e4145,b.metal)
-            p.box(0,mid.y-2.58,0,5.77,.91,4.14,0x3b4553,b.metal)
-            for(const s of sides){
-              p.box(0,foot+.94,2.01*s,3.37,.33,.12,0xdea243,b.metal)
-              p.box(1.72*s,foot+.94,0,.11,.33,3.95,0xdea243,b.metal)
-              b.spill(p.at(.64*w*s,mid.y-2,0),13,s<0?0x82c5ff:0xffce96,.62)
-            }
-          }
-          if(!water)b.solid(mid.x,mid.z,3.35,3.8,mid.y-1.6,Math.atan2(-mid.nz,mid.nx))
         }
+        if(!water)b.solid(mid.x,mid.z,3.35,3.8,mid.y-1.6,Math.atan2(-mid.nz,mid.nx))
       }
     }
     if(!road.level&&!water){

@@ -11,6 +11,7 @@ import {images,loadImages} from './monaco-textures.js'
 import {nightAtlas,screenAtlas} from './gotham-art.js'
 import {lamplight,lampShader} from './gotham-lamplight.js'
 import {halos,illumination,nightPaint} from './gotham-light.js'
+import {bridgeMetal} from './gotham-viaduct.js'
 import {contactShade,shopGlass} from './gotham-finish.js'
 import {streetTrees,courtyardPlants,treeTrunk} from './gotham-avenues.js'
 import {nursery} from './gotham-parks.js'
@@ -232,7 +233,7 @@ function countyWorld(root,max,scene,city,spawn,scans,photos,ultra,buildings,frei
     pylons:new Batch('Gotham · delineators'),
     loose:new Batch('Gotham · loose street furniture'),
     relief:new Batch('Gotham · storefronts'),
-    metal:new Batch('Gotham · bridges and viaducts'),
+    metal:bridgeMetal(ultra),
     lights:new Batch('Gotham · lamps'),
     solids:new CityProps(city.heightNear)
   }

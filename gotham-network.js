@@ -67,6 +67,21 @@ export function vacant(network,x,z,pad,bottom,top,except=null){
   return true
 }
 
+// Ground use and bridge rendering must reserve the very same support.
+// Spacing follows the deck station, even on the outside of tight curves.
+const piers=new WeakMap()
+export function bridgeSupport(network,seg){
+  const {a,b,road,water}=seg
+  const step=water?86:54
+  if(Math.floor(a.s/step)===Math.floor(b.s/step))return
+  if(piers.has(seg))return piers.get(seg)
+  const mid=road.sample((a.s+b.s)/2),foot=water?-2.5:0
+  const pier=mid.y>4&&vacant(network,mid.x,mid.z,3,foot,mid.y-2,road)?
+    {x:mid.x,z:mid.z,rx:mid.nx,rz:mid.nz,width:3.52,depth:4.02,foot}:null
+  piers.set(seg,pier)
+  return pier
+}
+
 function curve(points){
   const line=[points[0]]
   for(let i=1;i<points.length-1;i++){
