@@ -1,4 +1,5 @@
-import {position,metre,beaches,landmarks} from './gotham-geography.js'
+import {parkPlan} from './gotham-trails.js'
+import {position,metre,beaches,landmarks,lakes} from './gotham-geography.js'
 import {nearest,offset,roadNetwork,closestStreet} from './gotham-network.js'
 import {countyJunctions} from './gotham-junctions.js'
 import {berths} from './gotham-shipping.js'
@@ -135,9 +136,28 @@ const gates=terminal.filter(t=>t.type==='gate').sort((a,b)=>a.number-b.number).m
     return {road,s:nearest(road,gate).s,side:access?-1:-gate.s}
   }))
 
+// The printed name belongs on the water. Navigation stops at the
+// public road outside the shortest connected entrance to each walk.
+function lakeVisit({name,points},pond){
+  const mark={x:0,z:0}
+  for(const p of points){
+    mark.x+=p.x/points.length
+    mark.z+=p.z/points.length
+  }
+  let spawn
+  return {id:name,name,pond,mark,get spawn(){
+    if(spawn)return spawn
+    const gate=parkPlan(network()).lakeGates[pond]
+    const {road,p}=closestStreet(network().streets,gate)
+    const side=arrive(gate,road,p)
+    return spawn={...offset(p,side*2.2),yaw:Math.atan2(-side*p.nz,side*p.nx),level:0}
+  }}
+}
+
 export const countyPlaces=[
   ...quays,...gates,
   ...landmarks.map(visit),
+  ...lakes.map(lakeVisit),
   place('dixon-wharf','Dixon Docks','Dixon Docks',209,579,1),
   place('diamond','Diamond District','Diamond Avenue',389,470,1),
   place('marina','Rogers Yacht Basin','Rogers Yacht Basin',458,242,1),

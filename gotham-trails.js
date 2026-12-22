@@ -144,18 +144,21 @@ function avenue(network,site,index,walkAt,add){
     !reserved(p.x,p.z,r)&&vacant(network,p.x,p.z,r+2,0,5.5)
   const candidates=[]
   for(const link of index.around(p.x,p.z,158)){
-    if(link.style!=='trail'&&link.style!=='front')continue
+    if(!link.bank&&link.style!=='trail'&&link.style!=='front')continue
     const dx=link.x-p.x,dz=link.z-p.z
     const u=dz*p.nx-dx*p.nz,d=dx*p.nx+dz*p.nz
     if(d<11||d>154||Math.abs(u)>d*.73)continue
     const cost=d+Math.abs(u)*1.28+(link.style==='front'?18:0)
-    candidates.push({u,d,cost})
+    candidates.push({u,d,cost,bank:link.bank})
   }
-  candidates.sort((a,b)=>a.cost-b.cost)
-  for(const {u,d} of candidates.slice(0,6)){
+  // A gate facing a lake leads to the promenade, even if an
+  // intermediate footpath crosses the avenue partway down.
+  candidates.sort((a,b)=>!!b.bank-!!a.bank||a.cost-b.cost)
+  for(const {u,d,bank} of candidates.slice(0,6)){
     const curve=ribbon(round([point(0,0),point(0,Math.min(d*.48,26)),point(u,d)]))
     if(!curve.every(q=>inside(q,2.5)&&suitable(q,2.7)))continue
     for(let i=1;i<curve.length;i++)add(curve[i-1],curve[i],2.34,'avenue')
+    if(bank)site.lake={pond:bank.pond,length:Math.hypot(u,d),curve}
     site.axis=Math.min(d*.45,26)
     return
   }
@@ -372,10 +375,26 @@ export function parkPlan(network){
     if(road.quay||road.service||road.length<46)continue
     for(const side of [-1,1])streetSide(network,road,side,15,road.length-15,fronts,walkAt,add)
   }
-  for(const site of fronts)if(site.entry)avenue(network,site,index,walkAt,add)
-  terrace(paths,fronts,add)
   lakeWalks(network,paths,index,add)
-  const plan={paths,fronts,walkAt,border:(link,side)=>border(index,link,side)}
+  const gates=[]
+  for(const site of fronts)if(site.entry){
+    avenue(network,site,index,walkAt,add)
+    const lake=site.lake
+    if(lake&&(!gates[lake.pond]||lake.length<gates[lake.pond].lake.length))gates[lake.pond]=site
+  }
+  terrace(paths,fronts,add)
+  for(const [i,gate] of gates.entries())gate.nameplate=lakes[i]
+  // Leave the line of sight to each enamel name panel open as well
+  // as the strip of paving between its two piers.
+  function byGate(x,z){
+    for(const p of index.at(x,z)){
+      if(p.style!=='gate')continue
+      const dx=x-p.a.x,dz=z-p.a.z
+      if(Math.abs(dx*p.a.nx+dz*p.a.nz)<8.4&&Math.abs(dx*p.a.nz-dz*p.a.nx)<4.56)return true
+    }
+    return false
+  }
+  const plan={paths,fronts,walkAt,byGate,lakeGates:gates,nearby:index.around,border:(link,side)=>border(index,link,side)}
   plans.set(network,plan)
   return plan
 }

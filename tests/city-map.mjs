@@ -103,7 +103,8 @@ export async function cityMapTest(page){
   assert.match(await page.textContent('#cityDescription'),/sand/)
   await launch('Gotham City')
   await click('#cityMapButton')
-  assert.equal(await drives().count(),20)
+  assert.equal(await drives().count(),21)
+  assert.equal(await page.locator('#cityChart .parkLines').isVisible(),false)
   assert.equal(await page.locator('#cityDestination optgroup[label="Freight piers and gates"] option').count(),14)
   assert.equal(await page.locator('#cityChart[data-county]').count(),1)
   assert.equal(await page.locator('#cityDestination optgroup[label="Expressway exits"] option').count(),144)
@@ -113,6 +114,10 @@ export async function cityMapTest(page){
   await click('#cityZoomIn')
   const badge=page.locator('#cityExits .countyExit').first()
   const exit=await badge.getAttribute('data-exit')
+  // Each glyph is one SVG unit tall. The global 1.8 unit icon
+  // stroke would fill in every number at every zoom.
+  assert.equal(await badge.locator('text').evaluate(t=>getComputedStyle(t).stroke),'none')
+  assert.equal(await page.locator('#cityChart .parkLines').isVisible(),true)
   await badge.click()
   assert.ok((await page.inputValue('#cityDestination')).startsWith('Exit '+exit+' · '))
   assert.ok((await page.getAttribute('#cityTrail','d')).startsWith('M'))

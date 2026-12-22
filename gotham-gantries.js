@@ -6,7 +6,7 @@ import {directionRows,directionSheet} from './gotham-directions.js'
 import {rod} from './gotham-spans.js'
 import {bridgeDesign} from './gotham-bridges.js'
 import {nameplates,typeRows} from './gotham-lettering.js'
-import {landmarks} from './gotham-geography.js'
+import {landmarks,lakes} from './gotham-geography.js'
 
 const sides=[-1,1]
 const steel=0x687584,dark=0x263542,white=0xf5f1dc
@@ -239,7 +239,8 @@ function paintFace(c,face){
 export function countySigns(b,layout,max){
   const signs=countySignPlan(layout)
   const cols=16,w=max?256:160,h=w*7/16
-  const labels=b.ultra?typeRows:Math.ceil(landmarks.length/(cols*1.5))
+  const inscriptionsCount=landmarks.length+lakes.length
+  const labels=b.ultra?typeRows:Math.ceil(inscriptionsCount/(cols*1.5))
   // A bridge read in the other direction, and several ramps feeding
   // the same road, can use the same pixels. Include every field so
   // different distances, arrow counts or exit tabs never get merged.
@@ -315,7 +316,7 @@ export function countySigns(b,layout,max){
     c.textAlign='center'
     c.font='bold '+height*.76+'px Georgia,serif'
     c.fillStyle='#ffdda4'
-    for(const [i,site] of landmarks.entries()){
+    for(const [i,site] of [...landmarks,...lakes].entries()){
       const x=i%(cols/2)*2,y=Math.floor(2*i/cols)
       c.fillText(site.name.toUpperCase(),(x+1)*w,canvas.height-base*h+(y+.55)*height,w*1.84)
       inscriptions.set(site,[(x+.008)/cols,(base-(y+.97)/3)/rows,(x+1.992)/cols,(base-(y+.03)/3)/rows])

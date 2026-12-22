@@ -1,3 +1,4 @@
+import {rod} from './gotham-spans.js'
 import {lakeBank} from './gotham-lakes.js'
 import {terraceArch} from './gotham-arch.js'
 import {parkGravel,thresholdSlabs} from './gotham-stone.js'
@@ -111,6 +112,48 @@ function standard(b,f,u,solid,near,large){
   }
 }
 
+// Keep the portal on the original pier foundations. The driver can
+// read the name above the opening from either direction.
+function lakePortal(b,f,site,near){
+  const [x,,z]=f.at(0,0,0),[u,,v]=f.at(-1,0,0)
+  const w=6.99,base=4.47
+  if(!near){
+    for(const s of sides){
+      f.box(s*3.66,3.58,.245,.166,2.96,.163,iron)
+      f.box(s*3.66,4.91,.245,.341,.105,.32,bronze)
+      f.box(s*3.66,5.12,.245,.118,.329,.12,bronze)
+    }
+    f.box(0,base,.245,7.34,.71,.197,iron)
+    for(const y of [base-.338,base+.338])f.box(0,y,.245,7.39,.043,.225,bronze)
+    b.caption(f,site,base,.128,w)
+    b.caption(b.frame(x,z,u-x,v-z),site,base,-.361,w)
+    for(const s of sides)f.strip(b.lights,0,.245+s*.108,6.94,.058,base-.367,0xffdeac)
+    return
+  }
+  // Two curved braces, a shallow arched crown and a copper sunburst.
+  const bar=(x,y,u,v,width,col=iron)=>rod(b.relief,f.at(x,y,.245),f.at(u,v,.245),width,col)
+  for(const s of sides){
+    const point=a=>[s*(2.25+1.388*Math.cos(a)),2.69+1.45*Math.sin(a)]
+    for(let i=0;i<16;i++){
+      const a=i*Math.PI/32
+      const [x,y]=point(a)
+      bar(x,y,...point(a+Math.PI/32),.095)
+      if(i>2&&i%3===0)bar(x,y,x,4.12,.04,bronze)
+    }
+    for(const y of [2.38,3.31,3.86])f.box(s*3.66,y,.245,.235,.068,.228,bronze,b.relief)
+  }
+  const rise=x=>4.88+1.2*(1-(x/3.66)**2)
+  for(let i=0;i<40;i++){
+    const x=(i-20)*.183
+    bar(x,rise(x),x+.183,rise(x+.183),.088)
+    if(Math.abs(x)>1.21)bar(x,4.8,x,rise(x),.038)
+    else if(i%2===0)bar(0,4.852,x,rise(x),.041,bronze)
+    const a=i*Math.PI/40
+    const arc=t=>[Math.cos(t),4.819+Math.sin(t)]
+    bar(...arc(a),...arc(a+Math.PI/40),.062)
+  }
+}
+
 function gateLamp(b,f,x,h,near){
   const r=.197
   if(!near){
@@ -198,6 +241,7 @@ export function parkFeature(b,site,near){
   const {d,f,solid}=edgeFrame(b,site)
   const l=-d/2,r=d/2
   if(site.entry){
+    if(site.nameplate)lakePortal(b,f,site.nameplate,near)
     const gate=3.66
     for(const s of sides){
       standard(b,f,s*gate,solid,near,true)

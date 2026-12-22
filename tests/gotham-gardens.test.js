@@ -153,6 +153,45 @@ test('only the reservoir rails block the bank and all close detail leaves the wa
   }
 })
 
+test('each lake pin leads to a signed gate and a clear approach to its walk',()=>{
+  const {lakeGates,byGate}=plan
+  assert.equal(lakeGates.length,lakes.length)
+  const trunks=streetTrees(county)
+  assert.ok(trunks.every(t=>!byGate(t.x,t.z)))
+  for(const [i,lake] of lakes.entries()){
+    const gate=lakeGates[i],b=scene(),props=new CityProps()
+    const captions=[]
+    b.caption=(f,site,y)=>captions.push([site.name,y])
+    b.solid=(...box)=>props.addBox(...box)
+    parkFeature(b,gate,false)
+    parkFeature(b,gate,true)
+    assert.deepEqual(captions.map(a=>a[0]),[lake.name,lake.name])
+    assert.ok(captions.every(([,y])=>y>4))
+    const {mark,spawn}=county.places.find(q=>q.name===lake.name)
+    assert.ok(county.locate(mark.x,mark.z,0).water)
+    assert.equal(county.locate(spawn.x,spawn.z,0).surface,'asphalt')
+    assert.ok(Math.hypot(gate.x-spawn.x,gate.z-spawn.z)<13)
+    const {curve}=gate.lake
+    assert.ok(paths.some(q=>q.bank?.pond===i&&Math.hypot(q.x-curve.at(-1).x,q.z-curve.at(-1).z)<.01))
+    for(const t of fixtures)if(Math.hypot(t.x-gate.x,t.z-gate.z)<155)parkFeature(b,t,false)
+    for(const t of [...trees,...trunks]){
+      if(t.k!==4&&Math.hypot(t.x-gate.x,t.z-gate.z)<155)treeTrunk(props,t.x,t.z,t.h)
+    }
+    const car={spec:{length:5.34,width:2.36,height:1.74},bottomY:0}
+    const line=[gate,...curve]
+    for(let j=1;j<line.length;j++){
+      const a=line[j-1],c=line[j]
+      car.yaw=Math.atan2(a.x-c.x,a.z-c.z)
+      for(let t=0;t<=10;t++){
+        car.x=a.x+(c.x-a.x)*t/10
+        car.z=a.z+(c.z-a.z)*t/10
+        assert.equal(county.locate(car.x,car.z,0).surface,'paving',lake.name)
+        assert.ok(!props.contact(car),lake.name+' segment '+j)
+      }
+    }
+  }
+})
+
 test('Park lights approaches the arch head on and follows the reservoir on public streets',()=>{
   const {stops}=county.drives.find(t=>t.name==='Park lights')
   assert.equal(stops[1].name,'Robinson Arch')

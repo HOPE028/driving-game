@@ -1,6 +1,7 @@
 import {aprons,storage,terminal,terminalPoint,gates,front,back,loadingGate} from './gotham-terminal.js'
 import {berths} from './gotham-shipping.js'
 import {position,shores,lakes,parks,beaches,piers,sandStart,landmarks,runways} from './gotham-geography.js'
+import {parkPlan} from './gotham-trails.js'
 import {offset} from './gotham-network.js'
 
 function element(group,tag,attributes,text){
@@ -55,6 +56,25 @@ export function portPlan(layout){
 }
 
 const shapes=polygons=>polygons.map(points=>path(points)+'Z').join('')
+// Work directly from the same strips used by the wheels. One path
+// per weight keeps the overview light and joins adjacent segments.
+function parkLines(group,network){
+  const {paths,lakeGates}=parkPlan(network)
+  const g=element(group,'g',{class:'parkLines',fill:'none','pointer-events':'none'})
+  const walks=['','',''],last=[]
+  for(const {a,b,style,bank} of paths){
+    if(style==='circle'||style==='gate'||style==='front')continue
+    const i=bank?2:style==='avenue'||style==='terrace'?1:0
+    if(last[i]!==a)walks[i]+='M'+pair(a)
+    walks[i]+='L'+pair(b)
+    last[i]=b
+  }
+  for(const [i,d] of walks.entries())element(g,'path',{
+    d,stroke:['#689883','#adbd91','#f0dca5'][i],'stroke-width':[3.3,4.4,5.4][i]})
+  for(const gate of lakeGates)element(g,'circle',{
+    cx:gate.x,cy:gate.z,r:8,fill:'#ffdf9e',stroke:'#0d3a32','stroke-width':3})
+}
+
 export function countyLand(group,layout){
   group.replaceChildren()
   for(const {points} of shores)polygon(group,points,'#253f53','#307295',145)
@@ -62,6 +82,7 @@ export function countyLand(group,layout){
   element(group,'path',{d:piers.map(({points})=>path(points)+'Z').join(''),fill:'#547184',stroke:'#77a1b7','stroke-width':8})
   for(const {points} of parks)polygon(group,points,green,'#48967c',12)
   for(const {points} of lakes)polygon(group,points,sea,'#6da8c0',14)
+  if(layout)parkLines(group,layout.network)
   for(const beach of beaches)polygon(group,seal(beach),sand,sand,32)
   for(const {points} of runways)polygon(group,points,'#47677f','#88a0b4',9)
   for(const {points} of aprons)polygon(group,points,'#47596a','#8195a9',3)
@@ -192,7 +213,8 @@ export function countyAnnotations(layout,box,width){
   for(const site of landmarks)mark(site.name,site,lilac)
   for(const place of [...layout.starts,...layout.places]){
     if(used.has(place.name))continue
-    if(!place.freight)mark(place.name,place.spawn,ink)
+    if(place.pond!=null)add('lake',place.name,place.mark.x,place.mark.z,large,blue)
+    else if(!place.freight)mark(place.name,place.spawn,ink)
     else if(unit<=(place.mark.number?2.8:5))mark(place.name,place.mark,'#b6fbe4')
   }
   // Pick the straightest visible stretch near the middle of each road.
@@ -236,7 +258,7 @@ export function countyLabels(group,exits,layout,box=layout.chart,width=990){
       element(sign,'title',{},'Route to Exit '+name)
       const width=badgeWidth(name)
       element(sign,'rect',{x:-width/2,y:-.84,width,height:1.68,rx:.31,fill:'#104d46',stroke:'#91f9d6','stroke-width':.1})
-      element(sign,'text',{y:.34,fill,'font-size':1},name)
+      element(sign,'text',{y:.34,fill,stroke:'none','font-size':1},name)
       continue
     }
     if(link)element(group,'circle',{cx:link.x,cy:link.z,r:size*.27,fill,stroke:'#0c1c2b','stroke-width':size*.13})
@@ -332,6 +354,21 @@ function neighbourhood(blocks){
   }
 }
 
+// Clip to the same cached neighbourhood as the street grid. Keep
+// paths out of the navigation graph and distinct from the green ramps.
+function miniWalks(network,x,z){
+  const route=new Path2D(),edge=new Path2D()
+  let any=false
+  for(const {a,b,style,bank} of parkPlan(network).nearby(x,z,681)){
+    if(style==='circle')continue
+    const path=bank?edge:route
+    path.moveTo(a.x,a.z)
+    path.lineTo(b.x,b.z)
+    any=true
+  }
+  return any?[route,edge]:null
+}
+
 // Cache a local section of each layer. No full-county path is tessellated
 // per frame, even with multiple levels beneath the player's location.
 export function countyMini(layout,blocks){
@@ -378,7 +415,7 @@ export function countyMini(layout,blocks){
     ctx.lineWidth=w
     ctx.stroke(route)
   }
-  let cell,level,active,nearby,below,above,arrows,focus
+  let cell,level,active,nearby,below,above,arrows,focus,walks
   return (ctx,car)=>{
     const id=Math.floor(car.x/116)+Math.floor(car.z/116)*65536
     const patch=car.suspension?.road
@@ -386,6 +423,7 @@ export function countyMini(layout,blocks){
     if(id!==cell){
       cell=id
       nearby=segments.around(car.x,car.z,681)
+      if(blocks)walks=miniWalks(layout.network,car.x,car.z)
       level=active=undefined
       focus=null
     }
@@ -410,6 +448,14 @@ export function countyMini(layout,blocks){
     }
     ctx.lineJoin=ctx.lineCap='round'
     for(const [p,color] of areas){ctx.fillStyle=color;ctx.fill(p)}
+    if(walks){
+      ctx.lineWidth=3.76
+      ctx.strokeStyle='#699789'
+      ctx.stroke(walks[0])
+      ctx.lineWidth=5.22
+      ctx.strokeStyle='#d9cca3'
+      ctx.stroke(walks[1])
+    }
     district?.(ctx,car)
     for(const i of [5,6,0,1,2,3,4,7])stroke(ctx,below[i],i)
     ctx.save()

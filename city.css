@@ -392,6 +392,7 @@
 /* County view. Map units are metres. Keep pins and type legible across
    the whole river and down to an individual slip road. */
 #cityChart[data-county] #cityLabels :is(text:not([data-place]),circle,.countyLegend){pointer-events:none}
+#cityChart:not([data-exits]) .parkLines{display:none}
 #cityChart[data-county] .countyExit{pointer-events:all;cursor:pointer}
 #cityChart[data-county] .countyExit:hover rect{fill:#0e7360;stroke:#d3ffb3}
 #cityChart[data-county] :is(#cityCursor path,#cityPin circle,#cityStops circle){
