@@ -1,4 +1,4 @@
-import {SRGBColorSpace,Texture} from './vendor/three.core.min.js'
+import {countyPhoto} from './gotham-photos.js'
 import {Batch} from './scenery.js'
 
 // One sheet for a whole terminal, including its siding and salvage lot.
@@ -43,11 +43,7 @@ export async function loadFreight(){
 }
 
 export function freightBatch(sheet){
-  const texture=new Texture(sheet.image)
-  texture.flipY=false
-  texture.colorSpace=SRGBColorSpace
-  texture.anisotropy=8
-  texture.needsUpdate=true
+  const texture=countyPhoto(sheet.image)
   const batch=new Batch('Gotham · intermodal freight',texture)
   batch.vehicles=sheet.vehicles
   batch.panels=sheet.panels

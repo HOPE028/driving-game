@@ -7,6 +7,7 @@ import {cityDebris} from './city-debris.js'
 import {streets} from './city-scenery.js'
 import {pedestrianSignals} from './gotham-walk.js'
 import {signals} from './city-roads.js'
+import {wallSheet} from './gotham-photos.js'
 import {images,loadImages} from './monaco-textures.js'
 import {nightAtlas,screenAtlas} from './gotham-art.js'
 import {lamplight,lampShader} from './gotham-lamplight.js'
@@ -38,16 +39,6 @@ import {staticSheet} from './gotham-detail.js'
 import {beamTile} from './gotham-optics.js'
 import {freightBatch,loadFreight} from './gotham-freight.js'
 import {firstAddresses,streamExterior} from './gotham-addresses.js'
-
-// Load exactly one facade sheet. A cached client can keep its old
-// material if a deploy or a network interruption delays the new file.
-async function wallSheet(plus){
-  const load=bays=>loadImages(null,{bays},'county/')
-  if(plus){
-    try{return await load('bays-4k.webp')}catch{}
-  }
-  return load('bays.webp').catch(()=>null)
-}
 
 export async function loadCounty(city,spawn,detailed=true,plus=false){
   const {asphalt,aggregate,concrete,stucco,wood,leaves,cutout}=images
@@ -218,12 +209,7 @@ function countyWorld(root,max,scene,city,spawn,scans,photos,ultra,buildings,frei
   // All shop fronts, podiums and tower walls face outward. Reject
   // their backs before the window and masonry fragment work.
   facades.mat.side=T.FrontSide
-  const skin=max&&buildings?.bays?new T.Texture(buildings.bays):null
-  if(skin){
-    skin.colorSpace=T.SRGBColorSpace
-    skin.anisotropy=8
-    skin.needsUpdate=true
-  }
+  const skin=max?buildings:null
   let tenants
   if(ultra&&skin&&scans?.stucco){
     const {bytes,size}=tenantLights()
@@ -408,7 +394,7 @@ function countyWorld(root,max,scene,city,spawn,scans,photos,ultra,buildings,frei
       weather.dispose()
       lighting.dispose()
       tenants?.dispose()
-      skin?.dispose()
+      buildings?.dispose()
       lights.map.userData.elevated?.dispose()
       lights.map.dispose()
     }}

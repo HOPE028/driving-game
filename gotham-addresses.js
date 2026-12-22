@@ -1,4 +1,5 @@
-import {BufferAttribute,BufferGeometry,DoubleSide,Mesh,MeshBasicMaterial,RepeatWrapping,SRGBColorSpace,Texture} from './vendor/three.core.min.js'
+import {BufferAttribute,BufferGeometry,DoubleSide,Mesh,MeshBasicMaterial,RepeatWrapping} from './vendor/three.core.min.js'
+import {countyPhoto} from './gotham-photos.js'
 
 // Only the near pass uses the original geometry. The permanent, low-cost
 // buildings hold the lights, collision shapes and reflection silhouettes.
@@ -99,8 +100,8 @@ export async function firstAddresses(sites,spawn){
   return ready
 }
 
-// The texture and its browser-side bitmap have the same lifetime as the
-// shop detail. Do not retain finished requests in a world-wide cache.
+// The ready list hands its bitmap to exactly one tile. A later visit
+// to the same address gets a fresh request, including after a teleport.
 export function streamExterior(site,lighting,plan,attach,ready){
   const request=new AbortController()
   let mesh
@@ -111,15 +112,11 @@ export function streamExterior(site,lighting,plan,attach,ready){
     if(!data)return
     const {pos,uv,indices,wrap,image}=data
     if(request.signal.aborted){image.close();return}
-    const texture=new Texture(image)
-    texture.colorSpace=SRGBColorSpace
+    const texture=countyPhoto(image)
     if(wrap){
       texture.wrapS=RepeatWrapping
       texture.repeat.x=16
     }
-    texture.flipY=false
-    texture.anisotropy=8
-    texture.needsUpdate=true
     const geometry=new BufferGeometry()
     geometry.setAttribute('position',new BufferAttribute(pos,3))
     geometry.setAttribute('uv',new BufferAttribute(uv,2,true))
@@ -139,7 +136,6 @@ export function streamExterior(site,lighting,plan,attach,ready){
     if(!mesh)return
     mesh.removeFromParent()
     mesh.geometry.dispose()
-    mesh.material.map.image.close()
     mesh.material.map.dispose()
     mesh.material.dispose()
     mesh=null

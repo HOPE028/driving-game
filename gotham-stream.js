@@ -96,7 +96,7 @@ function submit(list,mesh,key){
   list.push({mesh,key,sections:fixed.has(key)?scenerySections(mesh):null})
   // Shared by the main camera, water, paint and wet road. Their CPU
   // side needs only these bounds. Moving parts keep their rest positions.
-  if(!g.attributes.fixture&&key!=='loose'&&key!=='exterior')keepOnGPU(g)
+  if(!g.attributes.fixture&&key!=='loose')keepOnGPU(g)
 }
 function release(meshes){
   for(const item of meshes){

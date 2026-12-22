@@ -3,10 +3,31 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {exteriors,readExterior,streamExterior,firstAddresses} from '../gotham-addresses.js'
+import {countyPhoto,wallSheet} from '../gotham-photos.js'
 import {landmarks} from '../gotham-geography.js'
 
 const archive=kind=>readFileSync(new URL('../models/county/'+kind+'.bin',import.meta.url))
 const exterior=kind=>landmarks.find(l=>l.kind===kind)
+
+test('freight and facade bitmaps are released exactly once on upload or early retirement',()=>{
+  for(const seen of [true,false]){
+    const source={width:2048,height:3072,close(){this.width=this.height=0;closed++}}
+    let closed=0
+    const map=countyPhoto(source)
+    assert.equal(map.image,source)
+    assert.equal(map.flipY,false)
+    assert.equal(map.anisotropy,8)
+    const version=map.version
+    if(seen)map.onUpdate(map)
+    assert.equal(closed,seen?1:0)
+    map.dispose()
+    map.dispose()
+    assert.equal(closed,1)
+    assert.equal(map.onUpdate,null)
+    assert.equal(map.version,version)
+    assert.deepEqual(map.image,{width:2048,height:3072})
+  }
+})
 
 test('every close street exterior decodes inside its surveyed plot with a single local WebP',async()=>{
   const lobby=readFileSync(new URL('../lobby-server.mjs',import.meta.url),'utf8')
@@ -154,4 +175,40 @@ test('the bank scan wraps all five elevations, follows the cut corner and stays 
     }
   }
   for(const n of [front,rear,left,right,diagonal,strongroom])assert.ok(n>225)
+})
+
+test('the facade sheet is oriented once, with one lower-resolution retry on a missing 4K file',async t=>{
+  const visits=[]
+  const original=globalThis.createImageBitmap
+  t.after(()=>{
+    if(original)globalThis.createImageBitmap=original
+    else delete globalThis.createImageBitmap
+  })
+  globalThis.createImageBitmap=async(blob,options)=>{
+    assert.equal(options.imageOrientation,'flipY')
+    const width=Number(await blob.text())
+    return {width,height:width,close(){this.closed=true}}
+  }
+  let failure=''
+  t.mock.method(globalThis,'fetch',async url=>{
+    visits.push(url.pathname.split('/').pop())
+    if(failure&&url.pathname.includes(failure))return new Response(null,{status:404})
+    return new Response(url.pathname.includes('4k')?'4096':'2048')
+  })
+  for(const [plus,missing,width,files] of [
+    [true,'',4096,['bays-4k.webp']],[false,'',2048,['bays.webp']],
+    [true,'4k',2048,['bays-4k.webp','bays.webp']],[true,'bays',0,['bays-4k.webp','bays.webp']]
+  ]){
+    failure=missing
+    const map=await wallSheet(plus)
+    assert.deepEqual(visits.splice(0),files)
+    if(!width){assert.equal(map,null);continue}
+    const image=map.image
+    assert.equal(image.width,width)
+    assert.equal(map.flipY,false)
+    assert.equal(map.colorSpace,'srgb')
+    map.onUpdate(map)
+    assert.equal(image.closed,true)
+    map.dispose()
+  }
 })
