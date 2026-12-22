@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {overheadLight} from './gotham-underpass.js'
 import {lampShader} from './gotham-lamplight.js'
 import {Batch} from './scenery.js'
 import {mapLighting} from './night-lighting.js'
@@ -220,10 +221,11 @@ export function illumination(meshes,map,scans,ultra=false){
     const stone=county&&['props','relief','metal','hardware','loose','ashlar'].includes(key)
     const tracks=wear&&key==='road'
     const car=key==='coachwork'
+    const cover=key!=='city'&&map.userData.cover
     const floor=['road','paint','walk','lawn','sand'].includes(key)
     const elevated=map.userData.elevated&&['road','paint','metal','hardware'].includes(key)
     mat.userData.nightEmission='outgoingLight=daylightColor;'
-    mat.customProgramCacheKey=()=>key+'-gotham-light'+(map.userData.lightArea?'-county':'')+(scans?'-scans':'')+(county?'-depth':'')+(ultra?'-ultra':'')+(elevated?'-deck':'')
+    mat.customProgramCacheKey=()=>key+(cover?'-covered':'')+'-gotham-light'+(map.userData.lightArea?'-county':'')+(scans?'-scans':'')+(county?'-depth':'')+(ultra?'-ultra':'')+(elevated?'-deck':'')
     mat.onBeforeCompile=(shader,renderer)=>{
       const pos='varying vec3 street,localSurface;\n'+(tracks?'varying vec4 wheelPath;\n':'')
       Object.assign(shader.uniforms,detail)
@@ -263,6 +265,7 @@ export function illumination(meshes,map,scans,ultra=false){
         ${elevated?'uniform sampler2D elevatedPlan;':''}
         uniform vec4 lightArea;
         uniform sampler2D asphaltMap,aggregateMap,concreteMap,stuccoMap;
+        ${overheadLight(shader,cover)}
         vec3 cityLight(vec2 p){
           vec2 uv=(p+lightArea.xy)*lightArea.zw+vec2(0.,1.);
           ${elevated?`
@@ -272,6 +275,10 @@ export function illumination(meshes,map,scans,ultra=false){
         }
       `+shader.fragmentShader.replace('#include <opaque_fragment>',`
         vec3 lit=cityLight(street.xz);
+        ${cover?`
+          vec2 ceiling=shelterAt(street);
+          lit+=ceiling.y*vec3(.28,.41,.56);
+        `:''}
         ${fault?'if(street.y<.5)lit*=voltage(street.xz,false);':''}
         ${floor?`
           outgoingLight*=vec3(.092,.121,.185)+lit*vec3(.83,.77,.73);
@@ -353,6 +360,7 @@ export function illumination(meshes,map,scans,ultra=false){
             outgoingLight=ao*(outgoingLight*keyLight+sheen*.033*keyLight);
           `:stone?'':'outgoingLight*=mix(vec3(.85,.9,1.),pool,level*notLamp);'}
         `}
+        ${cover?'outgoingLight*=1.-ceiling.x*vec3(.27,.29,.37);':''}
         #include <opaque_fragment>
       `)
       base.call(mat,shader,renderer)
@@ -392,7 +400,7 @@ export function nightPaint(scene,meshes,plan){
     if(m.transparent||m.name==='Tail'||m.name==='Brake')return
     const compile=m.onBeforeCompile,key=m.customProgramCacheKey
     active.set(m,{compile,key})
-    m.customProgramCacheKey=()=>key.call(m)+'-night-body'+(plan.userData.elevated?'-deck':'')
+    m.customProgramCacheKey=()=>key.call(m)+'-night-body'+(plan.userData.cover?'-covered':'')+(plan.userData.elevated?'-deck':'')
     m.onBeforeCompile=(shader,renderer)=>{
       compile.call(m,shader,renderer)
       shader.uniforms.streetCube={value:probe.texture}
@@ -405,7 +413,7 @@ export function nightPaint(scene,meshes,plan){
         #include <project_vertex>
         streetBody=(modelMatrix*vec4(transformed,1.)).xyz;
       `)
-      shader.fragmentShader=varying+'uniform samplerCube streetCube;uniform sampler2D streetAtlas,streetUpper;uniform vec4 lightArea;\n'+shader.fragmentShader
+      shader.fragmentShader=varying+'uniform samplerCube streetCube;uniform sampler2D streetAtlas,streetUpper;uniform vec4 lightArea;\n'+overheadLight(shader,plan.userData.cover)+shader.fragmentShader
         .replace('#include <opaque_fragment>',`
           vec3 normalWorld=inverseTransformDirection(normal,viewMatrix);
           vec3 sight=normalize(cameraPosition-streetBody);
@@ -417,6 +425,12 @@ export function nightPaint(scene,meshes,plan){
           ${plan.userData.elevated?`
             vec3 deck=texture2D(streetUpper,mapPos+ray.xz*.0022).rgb;
             overhead=mix(overhead,deck,smoothstep(2.,6.,streetBody.y));
+          `:''}
+          ${plan.userData.cover?`
+            vec2 ceiling=shelterAt(streetBody);
+            overhead+=ceiling.y*vec3(.31,.48,.71);
+            outgoingLight*=1.-.23*ceiling.x;
+            night*=1.-.2*ceiling.x;
           `:''}
           float polish=1.-.64*roughnessFactor;
           outgoingLight*=vec3(.61,.67,.79)+.48*overhead;

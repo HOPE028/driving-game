@@ -4,7 +4,8 @@ import {county} from '../gotham-county.js'
 import {bridgeSupport,vacant} from '../gotham-network.js'
 import {courts,insideCourt} from '../gotham-courts.js'
 import {overlaps,parcels} from '../gotham-lots.js'
-import {barrierDrain,bridgeMetal,dividerFace,viaductPier} from '../gotham-viaduct.js'
+import {buildCover,beamStations,coverSize} from '../gotham-underpass.js'
+import {barrierDrain,bridgeMetal,dividerFace,viaductPier,plateGirders} from '../gotham-viaduct.js'
 import {Batch} from '../scenery.js'
 import {registerHooks} from 'node:module'
 
@@ -80,5 +81,91 @@ test('service furniture is on land, outside the lane, under the flared pier cap'
     }
     assert.equal(b.paint.pos.length===0,foot<0)
     assert.equal(b.lights.pos.length>0,height>8.2&&foot===0)
+  }
+})
+
+test('the same lamp stations light the pavement on both short ramps and long straight spans',()=>{
+  let fixtures=0,longChords=0
+  for(const road of [...network.highways,...network.ramps]){
+    let previous
+    for(let i=1;i<road.line.length;i++){
+      const a=road.line[i-1],b=road.line[i],seg={a,b,road}
+      if(Math.min(a.y,b.y)<8.22)previous=undefined
+      const metal=[],sources=[]
+      beamStations(seg,(p,left,right,lit)=>{
+        if(!lit)return
+        assert.ok(p.s>=a.s&&p.s<b.s&&p.y-2.026>=6)
+        assert.ok(left>3&&right>3)
+        if(previous!=null)assert.equal(p.s-previous,27)
+        previous=p.s
+        metal.push(p.s)
+      })
+      beamStations(seg,p=>sources.push(p.s),true)
+      assert.deepEqual(metal,sources)
+      if(metal.length>1)longChords++
+      fixtures+=metal.length
+    }
+  }
+  assert.ok(fixtures>7500&&longChords>50)
+})
+
+test('the flange and the service lines meet at a joint with unequal, widening shoulders',()=>{
+  const point=(z,left,right,ny=0)=>({x:-12,y:10+z*.03,z,nx:-Math.cos(ny),nz:Math.sin(ny),left,right})
+  const a=point(0,9.45,13.65),b=point(33,13.65,17.2,.14),c=point(59,13.65,21,.2)
+  const road={kind:'highway',width:13.65}
+  function ends(p,q){
+    const batch=new Batch('girders'),common=[]
+    plateGirders(batch,{road,a:p,b:q})
+    for(let i=0;i<batch.pos.length;i+=3){
+      const [x,y,z]=batch.pos.slice(i,i+3)
+      const along=(x-b.x)*b.nz-(z-b.z)*b.nx
+      if(Math.abs(along)<1e-6)common.push([x,y,z])
+    }
+    assert.ok(common.length>30)
+    assert.ok(batch.coords.every(Number.isFinite))
+    return common.sort()
+  }
+  assert.deepEqual(ends(a,b),ends(b,c))
+})
+
+test('cover follows the real shoulder, stores separate fixture heights and stays still on a map step',async()=>{
+  const point=s=>({x:2,z:s,y:18,nx:-1,nz:0,s,left:21,right:9.45})
+  const road={line:[point(0),point(31),point(65)],sample:point}
+  const copy=await buildCover({highways:[road],ramps:[]})
+  const data=new Uint8Array(coverSize*coverSize*8)
+  const read=(x,z,origin=0)=>{
+    const k=4*((coverSize/2+(z-2)/4)*coverSize+coverSize/2+(x-origin-2)/4)
+    return data.slice(k,k+4)
+  }
+  copy(data,0,0)
+  const left=read(18,30),right=read(-14,30),off=read(70,30)
+  assert.ok(left[0]>right[0]&&left[0]>160)
+  assert.ok(left[2]>100)
+  assert.ok(Math.abs(48*left[1]/left[0]-18)<.25)
+  assert.ok(Math.abs(48*left[3]/left[2]-15.99)<.25)
+  assert.deepEqual([...off],[0,0,0,0])
+  copy(data,128,0)
+  assert.deepEqual(read(18,30,128),left)
+  assert.deepEqual(read(-14,30,128),right)
+  copy(data,2048,0)
+  assert.equal(data.some(Boolean),false)
+})
+
+test('a low flyover cannot hide a higher, fainter downlight at the same junction',async()=>{
+  function bridge(y,width){
+    const point=s=>({x:2,z:s,y,nx:-1,nz:0,s})
+    return {width,line:[point(0),point(64)],sample:point}
+  }
+  const low=bridge(9,13.65),high=bridge(18,13.65)
+  const plane=coverSize*coverSize*4,bytes=new Uint8Array(plane*2)
+  const k=4*((coverSize/2+7)*coverSize+coverSize/2+2)
+  for(const highways of [[low,high],[high,low]]){
+    const copy=await buildCover({highways,ramps:[]})
+    copy(bytes,0,0)
+    for(const [i,h] of [[k,9],[k+plane,18]]){
+      assert.ok(bytes[i]>150&&bytes[i+2]>90)
+      assert.ok(Math.abs(48*bytes[i+1]/bytes[i]-h)<.26)
+      assert.ok(Math.abs(48*bytes[i+3]/bytes[i+2]-h+2.01)<.26)
+    }
   }
 })

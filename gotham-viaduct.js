@@ -214,8 +214,51 @@ export function barrierDrain(batch,at,t,len){
   batch.quad(at(t-d,.018,.016),at(t+d,.018,.016),at(t+d,.212,.016),at(t-d,.212,.016),0xdfdbd1,drain)
 }
 
-export function girderSkin(batch,p,q,u,v,color){
-  batch.quad(p,q,u,v,color,web)
+function joint(p,q,t){
+  return [p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t,p[2]+(q[2]-p[2])*t]
+}
+export function girderSkin(batch,p,q,u,v,color,uv=web){
+  // Keep rivets and splice plates at a comparable scale even on a
+  // thirty-metre straight chord between two finely sampled curves.
+  const count=Math.max(1,Math.round(Math.hypot(p[0]-q[0],p[2]-q[2])/9.5))
+  let a=p,b=v
+  for(let i=1;i<count;i++){
+    const c=joint(p,q,i/count),d=joint(v,u,i/count)
+    batch.quad(a,c,d,b,color,uv)
+    a=c
+    b=d
+  }
+  batch.quad(a,q,u,b,color,uv)
+}
+
+// Hold the same girder count through a taper. Use the independent
+// shoulders at the two stations so both spans share their end vertices.
+export function plateGirders(batch,{road,a,b}){
+  const deck=road.kind==='highway',w=road.width
+  const at=(p,x,y)=>[p.x+p.nx*x,p.y-y,p.z+p.nz*x]
+  function girder(l,r){
+    const A=(u,h)=>at(a,l+u,h),B=(u,h)=>at(b,r+u,h)
+    girderSkin(batch,A(0,1.87),B(0,1.87),B(0,1.12),A(0,1.12),0x687179)
+    girderSkin(batch,A(-.195,1.88),B(-.195,1.88),B(.195,1.88),A(.195,1.88),0x89939d,flange)
+    batch.quad(A(-.31,1.143),B(-.31,1.143),B(.31,1.143),A(.31,1.143),0x30363d)
+  }
+  if(!deck)girder(0,0)
+  for(const side of [-1,1]){
+    const l=side<0?-(a.left??w):a.right??w
+    const r=side<0?-(b.left??w):b.right??w
+    if(deck){
+      girder(.14*l,.14*r)
+      girder(.48*l,.48*r)
+    }
+    girder(.87*l,.87*r)
+    // Copper and steel services sit behind the fascia, including
+    // the shadow line and highlight on the curved underside.
+    const A=(d,h)=>at(a,l-side*d,h),B=(d,h)=>at(b,r-side*d,h)
+    batch.quad(A(.29,1.14),B(.29,1.14),B(.29,1.43),A(.29,1.43),0x292d33)
+    batch.quad(A(.29,1.43),B(.29,1.43),B(.43,1.53),A(.43,1.53),0x7c6961)
+    batch.quad(A(.43,1.53),B(.43,1.53),B(.54,1.43),A(.54,1.43),0x43464d)
+    batch.quad(A(.54,1.43),B(.54,1.43),B(.54,1.17),A(.54,1.17),0x30333b)
+  }
 }
 
 // Chamfered pier with poured sections and a pair of flared corbels.

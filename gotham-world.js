@@ -12,6 +12,7 @@ import {images,loadImages} from './monaco-textures.js'
 import {nightAtlas,screenAtlas} from './gotham-art.js'
 import {lamplight,lampShader} from './gotham-lamplight.js'
 import {halos,illumination,nightPaint} from './gotham-light.js'
+import {coverSize,buildCover} from './gotham-underpass.js'
 import {bridgeMetal} from './gotham-viaduct.js'
 import {contactShade,shopGlass,pavementFinish} from './gotham-finish.js'
 import {busStops} from './gotham-stops.js'
@@ -45,16 +46,16 @@ import {firstAddresses,streamExterior} from './gotham-addresses.js'
 
 export async function loadCounty(city,spawn,detailed=true,plus=false){
   const {asphalt,aggregate,concrete,stucco,wood,leaves,cutout}=images
-  const [scans,photos,buildings,freight,ready]=detailed?await Promise.all([
+  const [scans,photos,buildings,freight,ready,cover]=detailed?await Promise.all([
     loadImages(null,{asphalt,aggregate,concrete,stucco}),loadImages(null,{wood,leaves,cutout}),
-    wallSheet(plus),loadFreight(),firstAddresses(landmarks,spawn)
+    wallSheet(plus),loadFreight(),firstAddresses(landmarks,spawn),plus&&buildCover(city.network)
   ]):[]
-  return (root,max,scene,ultra=false)=>countyWorld(root,max,scene,city,spawn,scans,photos,max&&ultra,buildings,freight,ready)
+  return (root,max,scene,ultra=false)=>countyWorld(root,max,scene,city,spawn,scans,photos,max&&ultra,buildings,freight,ready,cover)
 }
 
 // One stable, local pool of light for roads, water, trees and paint.
 // Reuse tiny radial sprites and snap to 128 m so parked lamps never swim.
-export function lightPlan(max,fault,clock,opposite){
+export function lightPlan(max,fault,clock,opposite,lightBelow){
   const canvas=document.createElement('canvas')
   const n=canvas.width=canvas.height=max?1024:512
   const context=canvas.getContext('2d',{alpha:false})
@@ -74,6 +75,11 @@ export function lightPlan(max,fault,clock,opposite){
     elevated.generateMipmaps=false
     elevated.minFilter=T.LinearFilter
     map.userData.elevated=elevated
+  }
+  if(lightBelow){
+    const bytes=new Uint8Array(coverSize*coverSize*8)
+    const cover=map.userData.cover=new T.DataTexture(bytes,coverSize,coverSize*2)
+    cover.magFilter=cover.minFilter=T.LinearFilter
   }
   const radius=512,scale=n/(2*radius)
   const area=map.userData.lightArea=new T.Vector4(0,0,1/(radius*2),-1/(radius*2))
@@ -118,6 +124,11 @@ export function lightPlan(max,fault,clock,opposite){
     const u=Math.round(x/128)*128,v=Math.round(z/128)*128
     if(u===lastX&&v===lastZ&&(!delay||--delay>0))return
     delay=0
+    if(lightBelow&&(u!==lastX||v!==lastZ)){
+      const cover=map.userData.cover
+      lightBelow(cover.image.data,u,v)
+      cover.needsUpdate=true
+    }
     lastX=u;lastZ=v
     area.x=radius-u;area.y=radius-v
     opposite?.update(area,tiles)
@@ -209,10 +220,10 @@ function plantGardens(root,b,city,photos,map){
   return trees
 }
 
-function countyWorld(root,max,scene,city,spawn,scans,photos,ultra,buildings,freight,ready){
+function countyWorld(root,max,scene,city,spawn,scans,photos,ultra,buildings,freight,ready,cover){
   const signalClock={value:0}
   const opposite=ultra&&buildings&&scans?.stucco?oppositeBuildings(landmarks):null
-  const clock={value:0},fault=max?lamplight():null,lights=lightPlan(max,fault,clock,opposite)
+  const clock={value:0},fault=max?lamplight():null,lights=lightPlan(max,fault,clock,opposite,ultra&&cover)
   const facades=nightAtlas(max)
   // All shop fronts, podiums and tower walls face outward. Reject
   // their backs before the window and masonry fragment work.
@@ -406,6 +417,7 @@ function countyWorld(root,max,scene,city,spawn,scans,photos,ultra,buildings,frei
       suites?.dispose()
       opposite?.dispose()
       buildings?.dispose()
+      lights.map.userData.cover?.dispose()
       lights.map.userData.elevated?.dispose()
       lights.map.dispose()
     }}

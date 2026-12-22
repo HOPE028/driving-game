@@ -3,7 +3,8 @@ import {wearingCourse} from './gotham-asphalt.js'
 import {kerbSlabs} from './gotham-stone.js'
 export {countySigns,countySignPlan} from './gotham-gantries.js'
 export {vacant} from './gotham-network.js'
-import {dividerFace,barrierDrain,girderSkin,viaductPier,accessCover,utilityVault} from './gotham-viaduct.js'
+import {crossTies} from './gotham-underpass.js'
+import {dividerFace,barrierDrain,girderSkin,plateGirders,viaductPier,accessCover,utilityVault} from './gotham-viaduct.js'
 import {walkCorners,walkSites} from './gotham-walk.js'
 import {streetEdges,streetPaint,sidewalk,curbstones,junctionGuides} from './gotham-crossings.js'
 import {roadLamp} from './gotham-optics.js'
@@ -246,26 +247,6 @@ function roadStud(b,p,lateral,dir){
     at(.062,-.035,.048),at(-.062,-.035,.048),0xfff0cc,undefined,.87)
 }
 
-// Plate girders follow both edge normals on a curve. Keep the flanges
-// above six metres on a rising deck and clear of the lower traffic.
-function soffit(b,a,end,w){
-  if(Math.min(a.y,end.y)<8.22)return
-  const n=Math.max(2,Math.ceil(w*.47))
-  for(let i=0;i<n;i++){
-    const x=w*(2*i/(n-1)-1)*.88
-    girderSkin(b.metal,xyz(a,x,-1.87),xyz(end,x,-1.87),xyz(end,x,-1.095),xyz(a,x,-1.095),0x63717c)
-    band(b.metal,a,end,x-.195,x+.195,-1.88,0x646e76)
-  }
-  if(Math.floor(a.s/9)!==Math.floor(end.s/9)){
-    const f=b.frame(a.x,a.z,a.nx,a.nz)
-    f.box(0,a.y-1.44,0,1.94*w,.48,.26,0x687384,b.metal)
-    if(Math.floor(a.s/9)%3===0)for(const sign of sides){
-      f.box(w*.66*sign,a.y-1.89,.05,.38,.09,1.68,0x344151,b.metal)
-      f.strip(b.lights,w*.66*sign,.05,.22,1.47,a.y-1.96,0xc2e3ff)
-    }
-  }
-}
-
 function onRail(pole,rails){
   for(const {a,b,type} of rails){
     if(type==='divider')continue
@@ -358,7 +339,10 @@ export function paving(b,layout,seg,near){
     return
   }
   if(b.ultra&&(deck||slip||water)){
-    soffit(b,a,end,deck?Math.min(a.left,a.right,end.left,end.right):w)
+    if(Math.min(a.y,end.y)>=8.22){
+      plateGirders(b.metal,seg)
+      crossTies(b,seg)
+    }
     for(const rail of layout.pavement.barriers(seg))reflectors(b,rail)
     if(mid.y>4)for(let s=Math.ceil(a.s/132)*132;s<end.s-.4;s+=132){
       const joint=road.sample(s)
