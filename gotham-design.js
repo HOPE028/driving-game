@@ -1,5 +1,5 @@
-import {blockProfile,towerPlans} from './gotham-profiles.js'
-import {metre} from './gotham-geography.js'
+import {blockProfile,towerPlans,parkResidences} from './gotham-profiles.js'
+import {metre,parkOutlook} from './gotham-geography.js'
 
 // The survey address determines the entire elevation, including across a
 // stream boundary. Nothing here depends on camera, detail level or load order.
@@ -73,7 +73,12 @@ const uses=[
 export function design(lot,district){
   const {seed,width:w,inner}=lot
   const roll=hash(seed,79),row=profiles[district]
-  let type=row[roll%row.length]
+  const residence=inner&&parkResidences.get(lot.address)
+  let type=residence?(roll%2?4:5):row[roll%row.length]
+  // Apartments above the perimeter shops form the lower tier of
+  // the skyline. Narrow shopfronts and service lanes keep their roofs.
+  if(!residence&&!lot.service&&w>=21&&(district==='garden'||district==='village')&&
+    (roll>>>16)%10<6&&parkOutlook(lot.x,lot.z)>.21)type=(seed>>>6)%3===0?5:4
   if(w<14&&type>=3&&type<=5)type=seed%2?1:6
   if(w<11&&type===8)type=7
   const variant=(roll>>>9)%4,family=type*4+variant
@@ -83,13 +88,13 @@ export function design(lot,district){
   const billboard=!inner&&district==='central'&&(neon||(seed>>>4)%5===0)&&w>15
   const plan=inner?hash(seed,167):0
   const form=towerPlans[plan%towerPlans.length]
-  const profile=blockProfile(lot,type,roll,billboard,plan,form)
-  const towerPlan=profile?.group==='round'&&form!=='round'?form:null
+  const profile=residence?residence.profile:blockProfile(lot,type,roll,billboard,plan,form)
+  const towerPlan=residence?residence.plan:profile?.group==='round'&&form!=='round'?form:null
   const pitch=profile?.pitch??(type===8?4.8:3.36)
   // Re-use the two marina podium dimensions and measured floor pitch.
   // The original round towers stay full height. The adjoining hotels
   // and offices give back whole storeys for their terraces and machinery.
-  const floors=towerPlan?profile.podium-1+Math.round((profile.stories-profile.podium)*(.62+((plan>>>8)%44)*.01)):
+  const floors=residence?residence.floors:towerPlan?profile.podium-1+Math.round((profile.stories-profile.podium)*(.62+((plan>>>8)%44)*.01)):
     profile?profile.stories-1:lo+(seed>>>13)%(hi-lo+1)
   const style=families[family].type
   const shape=(roll>>>20)%5,roof=(seed>>>7)%5
@@ -120,6 +125,7 @@ export function design(lot,district){
   lot.docks=type===8
   lot.profile=profile
   lot.towerPlan=towerPlan
+  if(residence)lot.parkTower=true
   const podium=profile?profile.podium-1:Math.round(floors*[.84,.75,.64,.79,.7][shape])
   lot.baseHeight=crown?4.85+podium*pitch:height
   return lot

@@ -227,7 +227,10 @@ try{
       }
       if(inside)Object.assign(car,origin,site,{yaw:bearing-Math.PI/2})
       if(yard)Object.assign(car,origin,yard.terminalPoint(Number(ref),Number(arm)))
-      const build=await loadCounty(county,origin,true,ultra)
+      // The initial skyline follows the driver. An inspection camera
+      // can face across a park or yard, away from the nearest street.
+      const spawn=inside||yard?{...car,yaw:car.yaw+(Number(look)||0)*Math.PI/180}:origin
+      const build=await loadCounty(county,spawn,true,ultra)
       const weather=air?(await import('/effects.js')).atmosphere(scene,'gotham'):null
       if(weather)weather.set(wet,true)
       else{

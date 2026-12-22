@@ -77,6 +77,7 @@ function row(candidates,road,i,step,sign,district,x,z,range){
   }
 }
 
+export const courtPitch=51
 export function parcels(network,x,z,size,vicinity){
   const pad=96,range=size/2+pad
   const nearby=network.segments.around(x,z,range+80)
@@ -113,7 +114,7 @@ export function parcels(network,x,z,size,vicinity){
   const result=[]
   // Secondary lots face the nearest avenue across a service court.
   // The southwest piers and the airport retain their low silhouettes.
-  const pitch=51,extent=size/2+(vicinity?44:0)
+  const pitch=courtPitch,extent=size/2+(vicinity?44:0)
   for(let i=Math.ceil((x-extent)/pitch);i*pitch<x+extent;i++){
     for(let j=Math.ceil((z-extent)/pitch);j*pitch<z+extent;j++){
       const X=i*pitch,Z=j*pitch,u=X/metre+350,v=Z/metre+470

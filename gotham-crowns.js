@@ -63,7 +63,79 @@ export function watersideTower(b,f,lot,close){
     box(0,h+tall-.26,0,.42,.48,.42,0xff4737,lights)
     if(fine)for(let j=0;j<3;j++)box(0,h+1+j*.53,0,.9,.14,.9,iron)
   }
-  if(plan==='exchange'||plan==='hotel'){
+  if(plan==='twins'){
+    // Two fluted limestone campaniles over a common apartment court.
+    const m=Math.floor(stories*.44),n=stories-5
+    const plinth=plate(w,d,.11)
+    const terrace=block(plinth,0,m,8,0xe8cfb7,limestone,.45)
+    ring(plinth,terrace-.83,terrace-.4,bronze,metal,1.025)
+    for(const side of both){
+      const x=side*w*.525
+      const p=plate(w*.377,d*.694,.39,x),q=plate(w*.314,d*.53,.32,x)
+      const r=plate(w*.227,d*.36,.61,x),spire=plate(w*.094,d*.14,.69,x)
+      const step=block(p,m,n,6,0xe7dcd2,pearl,.26)
+      block(q,n,stories,11,0xfbdfb2,bronze,.35)
+      ring(q,top,top+3.62,patina,metal,1,r)
+      ring(r,top+3.62,top+6.39,gold,lights,1,r,0,.64)
+      ring(r,top+6.39,top+12.85,patina,metal,1,spire)
+      lid(spire,top+12.85,copper)
+      box(x,top+12.85,0,.32,4.77,.32,bronze)
+      box(x,top+17.36,0,.55,.56,.55,gold,lights)
+      if(close){
+        for(const [u,v] of p)box(u,terrace,v,.38,step-terrace+1.66,.41,limestone)
+        for(const [u,v] of r)box(u,top+3.31,v,.52,3.48,.56,bronze)
+      }
+      if(fine)for(let j=m+3;j<n;j+=5){
+        const y=base+j*pitch
+        ring(p,y-.26,y+.1,pearl,metal,1.021)
+      }
+    }
+  }else if(plan==='beacon'){
+    // Three progressively narrower setbacks support a glazed lantern.
+    const levels=[0,Math.floor(stories*.48),stories-13,stories-6,stories]
+    const light=seed%3?gold:ice
+    let roof
+    for(let i=0;i<4;i++){
+      const scale=[1,.86,.656,.458][i]
+      const p=plate(w*scale,d*scale,.23+i*.094)
+      const bottom=base+levels[i]*pitch
+      const cap=block(p,levels[i],levels[i+1],i===3?11:0,0xf1dbc0,bronze,.3)
+      ring(p,cap-1.22,cap-.8,light,lights,1.019,p,0,.53)
+      ring(p,cap-.74,cap+.31,limestone,metal,1.023)
+      if(close)for(const [x,z] of p){
+        box(x,bottom,z,.56,cap-bottom+2.45,.57,limestone)
+        box(x,cap+2.45,z,.43,.67,.46,bronze)
+        if(fine)box(x*1.033,cap-6.4,z*1.033,.12,5.85,.14,light,lights)
+      }
+      roof=p
+    }
+    const glass=plate(w*.269,d*.269,.62),tip=plate(1.1,1.1,.62)
+    ring(roof,top,top+4.63,bronze,metal,1,glass)
+    ring(glass,top+4.63,top+10.22,light,lights,1,glass,0,.75)
+    for(const [x,z] of glass)box(x,top+4.41,z,.49,6.01,.51,patina)
+    ring(glass,top+10.22,top+16.52,patina,metal,1,tip)
+    lid(tip,top+16.52,bronze)
+    mast(top+16.5,10.15)
+  }else if(plan==='terraces'){
+    // The green-glass garden apartments step back on alternating sides.
+    const sign=seed%2?1:-1
+    for(let i=0;i<5;i++){
+      const low=Math.floor(i*stories/5),high=Math.floor((i+1)*stories/5)
+      const p=plate(w*(1-i*.109),d*(1-i*.077),.18,sign*w*.065*i,0,.52)
+      const y=block(p,low,high,5,0x99d1cc,steel,.28)
+      ring(p,y-.65,y+.33,pearl,metal,1.035)
+      if(i===4)ring(p,y-.99,y-.67,ice,lights,1.036)
+      if(!close)continue
+      ring(p,y+.33,y+1.18,patina,metal,1.03)
+      for(let j=low+1;j<high;j+=fine?1:2){
+        const h=base+j*pitch
+        ring(p,h-.23,h,pearl,metal,1.031)
+      }
+      if(fine)for(const [x,z] of p)box(x,y+.35,z,.26,.98,.31,bronze)
+    }
+    box(w*.26*sign,top,0,w*.61,3.88,d*.86,steel)
+    box(w*.26*sign,top+3.86,0,w*.65,.42,d*.9,pearl)
+  }else if(plan==='exchange'||plan==='hotel'){
     // Copper mansard hotel and the narrower stepped Deco exchange.
     const hotel=plan==='hotel'
     const m=Math.round(stories*(hotel?.74:.63)),n=stories-(hotel?2:4)

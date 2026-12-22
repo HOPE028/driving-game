@@ -73,6 +73,27 @@ export const parks=[
   feature('Bristol Woods',[539,39,547,35,560,37,566,49,562,59,549,63,538,54]),
   feature('Grand Circus',[387,570,395,563,402,564,408,571,402,582,393,583,387,577])
 ]
+// Ease into the longer view across Robinson Park before reaching its
+// gates. Measure from the actual perimeter so the angled streets and
+// the corners beside the lakes get the same treatment.
+const robinson=parks[0].points
+const parkBounds=robinson.reduce((b,p)=>[Math.min(b[0],p.x),Math.max(b[1],p.x),
+  Math.min(b[2],p.z),Math.max(b[3],p.z)],[Infinity,-Infinity,Infinity,-Infinity])
+export function parkOutlook(x,z){
+  const reach=535
+  if(x<parkBounds[0]-reach||x>parkBounds[1]+reach||z<parkBounds[2]-reach||z>parkBounds[3]+reach)return 0
+  if(contains(robinson,x,z))return 1
+  let best=reach*reach
+  for(let i=0;i<robinson.length;i++){
+    const a=robinson[i],b=robinson[(i+1)%robinson.length]
+    const dx=b.x-a.x,dz=b.z-a.z,u=x-a.x,v=z-a.z
+    const t=Math.max(0,Math.min(1,(u*dx+v*dz)/(dx*dx+dz*dz)))
+    best=Math.min(best,(u-t*dx)**2+(v-t*dz)**2)
+  }
+  const k=Math.min(1,(reach-Math.sqrt(best))/(reach-62))
+  return k*k*(3-2*k)
+}
+
 export const lakes=[
   feature('The Reservoir',[310,467,315,457,330,452,343,454,353,464,356,477,353,493,345,501,326,501,316,494]),
   feature('South Pond',[343,563,346,557,356,561,363,567,370,562,379,565,380,572,371,577,354,574,350,568]),

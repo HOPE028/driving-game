@@ -7,10 +7,11 @@ import {Batch} from '../scenery.js'
 import {CityProps} from '../city-props.js'
 import {streetTrees,treeTrunk} from '../gotham-avenues.js'
 import {county} from '../gotham-county.js'
-import {overlaps,parcels} from '../gotham-lots.js'
+import {parkResidences} from '../gotham-profiles.js'
+import {overlaps,parcels,courtPitch} from '../gotham-lots.js'
 import {courts,courtSurfaces,insideCourt,onWalk} from '../gotham-courts.js'
 import {courtyard} from '../gotham-courtyard-art.js'
-import {beachAt,landAt,landmarks,parkAt,reserved} from '../gotham-geography.js'
+import {beachAt,landAt,landmarks,parkAt,reserved,parkOutlook,position} from '../gotham-geography.js'
 import {landmark} from '../gotham-landmarks.js'
 import {vacant} from '../gotham-network.js'
 import {businessAt,design} from '../gotham-design.js'
@@ -118,6 +119,60 @@ test('Plus adds local glass and relief with identical solid footprints in all ar
   for(const id of surfaces){
     const [x,y,X,Y]=openings[id]
     assert.ok(x>0&&y>0&&X>x&&X<1&&Y>y&&Y<1)
+  }
+})
+
+test('the same sixty towers face the park from a distant survey and their live city blocks',()=>{
+  const net=county.network
+  const types=new Set()
+  let glass=0
+  for(const [address,{i,j,plan}] of parkResidences){
+    const x=i*courtPitch,z=j*courtPitch
+    const tile=v=>Math.floor(v/240)*240+120
+    const [lot]=parcels(net,x,z,2)
+    assert.ok(lot?.parkTower&&lot.address===address&&lot.towerPlan===plan,address)
+    assert.ok(lot.inner&&lot.height>110&&lot.height<290&&lot.baseHeight<16)
+    assert.deepEqual(parcels(net,tile(x),tile(z),240,[]).find(p=>p.address===address),lot)
+    types.add(plan)
+    function model(draw){
+      const b={max:true,ultra:true,fabric:true,solid(){},spill(){}}
+      for(const layer of ['city','lights','metal','props'])b[layer]=new Batch(layer)
+      b.frame=streets(b)
+      draw(b,{...lot,x:0,z:0,rx:1,rz:0})
+      for(const batch of [b.city,b.lights,b.metal]){
+        assert.ok(batch.coords.every(Number.isFinite)&&batch.tints.every(Number.isFinite))
+        const p=batch.pos
+        for(let k=0;k<p.length;k+=3){
+          assert.ok(Math.abs(p[k])<=lot.width/2+.001&&Math.abs(p[k+2])<=lot.depth/2+.001,address)
+          assert.ok(p[k+1]>=-.1&&p[k+1]<=lot.height+28,address)
+        }
+      }
+      return b
+    }
+    const near=model(skyline),distant=model(silhouette)
+    assert.deepEqual(near.city.pos,distant.city.pos)
+    assert.deepEqual(near.city.coords,distant.city.coords)
+    assert.equal(distant.props.pos.length,0)
+    glass+=distant.city.pos.length/6
+  }
+  assert.equal(parkResidences.size,60)
+  assert.equal(types.size,9)
+  assert.ok(glass<5000)
+})
+
+test('the Robinson skyline extends smoothly past the gates without changing the view downtown',()=>{
+  const look=(u,v)=>{const {x,z}=position(u,v);return parkOutlook(x,z)}
+  assert.equal(look(299,474),1)
+  assert.equal(look(345,505),1)
+  // Grand Circus is still in the transition, the Times Square steps are downtown.
+  assert.ok(look(405,579)>0&&look(405,579)<1)
+  assert.equal(look(364.6642,620.862),0)
+  assert.equal(look(285,180),0)
+  let last=0
+  for(let x=271;x<=301;x+=.25){
+    const value=look(x,474)
+    assert.ok(value>=last&&value<=1&&value-last<.021)
+    last=value
   }
 })
 

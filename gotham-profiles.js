@@ -49,6 +49,34 @@ const commercial=survey('merchant',[
 // three on the end, recessed lobbies, a deep fascia and rooftop machinery.
 const [office]=survey('office',[[30.78,19.98,20,3.14,0,0,3.12]])
 const cylinders=survey('round',[[35.59,35.59,28,3.36,2],[58.39,59.36,49,3.51,3,0,7.2]])
+
+// Large interior plots on the four sides of Robinson Park. Keep taller
+// apartment buildings behind the brownstones. Pairs of shorter wings
+// frame the towers when seen across the water. Storeys exclude the lobby.
+export const parkResidences=new Map([
+  // East bank
+  [0,-21,'hotel',41],[2,-17,'twins',57],[7,-18,'wedge',66],[8,-14,'exchange',49],
+  [3,-13,'wing',34],[9,-9,'lantern',72],[4,-9,'hotel',48],[6,-5,'terraces',39],
+  [11,-5,'loggias',41],[7,-4,'lantern',56],[12,-2,'exchange',63],[8,0,'wing',45],
+  [12,2,'beacon',78],[11,6,'wedge',45],[14,7,'terraces',55],[12,12,'twins',54],
+  [16,15,'hotel',49],[17,18,'lantern',64],[15,20,'wing',38],[18,23,'beacon',68],
+  [22,23,'loggias',47],
+  // West bank
+  [-32,-21,'exchange',58],[-27,-19,'loggias',37],[-31,-16,'lantern',64],[-27,-12,'hotel',44],
+  [-32,-7,'wedge',52],[-27,-6,'twins',56],[-31,-4,'terraces',37],[-27,-1,'hotel',43],
+  [-30,1,'beacon',73],[-29,5,'wing',54],[-26,12,'lantern',61],[-23,14,'hotel',42],
+  [-23,19,'twins',46],[-21,25,'exchange',57],[-19,32,'wedge',49],[-20,35,'loggias',40],
+  [-21,40,'beacon',64],[-16,46,'wing',39],
+  // North of Central Avenue
+  [-31,-27,'hotel',45],[-27,-28,'loggias',33],[-22,-26,'beacon',67],[-18,-26,'wing',41],
+  [-16,-29,'lantern',55],[-12,-27,'exchange',43],[-8,-27,'twins',49],[-6,-31,'terraces',38],
+  [-3,-31,'hotel',41],[-1,-29,'wedge',53],[0,-25,'wing',36],
+  // South of the pavilion
+  [-15,52,'terraces',46],[-12,56,'twins',66],[-5,57,'exchange',61],[-4,62,'wedge',65],
+  [1,57,'beacon',77],[6,57,'twins',63],[11,61,'lantern',68],[14,57,'terraces',48],
+  [19,57,'hotel',52],[27,59,'wedge',66]
+].map(([i,j,plan,floors])=>['court:'+i+':'+j,{i,j,plan,floors,profile:cylinders[1]}]))
+
 // Extra options for an interior lot large enough for the two waterfront
 // podiums. A conventional block or offices can occupy the same lot.
 export const towerPlans=['round','exchange','flat','wedge','office','loggias',

@@ -25,6 +25,11 @@ export function highMist(shader,horizon,key){
         float peak=smoothstep(125.,218.,y);
         float reach=mix(horizon,${skylineReach}.,peak);
         float air=fogDensity*d*(1.-.24*head-.31*source)*(1.-.56*peak);
+        // Street haze lifts over open ground. Retain the short range
+        // in narrow streets and the extra attenuation on rainy nights.
+        float openAir=smoothstep(12.,79.,y)*smoothstep(1290.,2380.,horizon);
+        float highAir=d*(.00062+.24*fogDensity-.00051*source)*(1.-.38*peak);
+        air=mix(air,min(air,highAir),openAir);
         float mist=exp(-air*air);
         float edge=1.-smoothstep(.74,.977,d/max(1.,reach));
         // A roof seen high above the horizon disappears into the darker

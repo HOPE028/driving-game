@@ -7,7 +7,7 @@ import {wharfDetail} from './gotham-coast.js'
 import {streetView,reflections,detachReflections} from './gotham-visibility.js'
 import {skylineReach,tallLandmark} from './gotham-haze.js'
 import {landmark,distantLandmark,entrance} from './gotham-landmarks.js'
-import {distanceToWater,landmarks} from './gotham-geography.js'
+import {distanceToWater,landmarks,parkOutlook} from './gotham-geography.js'
 import {buildingRanges,buildingGroups,groupDistance,buildingFinishes,fadeBuilding,keepOnGPU} from './gotham-detail.js'
 import {trimBatch} from './gotham-trim.js'
 import {parkedFleet} from './gotham-fleet.js'
@@ -28,7 +28,8 @@ import {walkSites} from './gotham-walk.js'
 import {parkFeature} from './gotham-gardens.js'
 import {parkingTrees} from './gotham-parking.js'
 import {gardenTrees} from './gotham-greens.js'
-import {parcels} from './gotham-lots.js'
+import {parcels,courtPitch} from './gotham-lots.js'
+import {parkResidences} from './gotham-profiles.js'
 import {skyline,frontage,silhouette} from './gotham-skyline.js'
 import {paving,furnishings,distantDeck,vacant} from './gotham-pavement.js'
 
@@ -159,6 +160,27 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
     finishSkyline(meshes)
     crowns.push({id:owner(site),meshes})
   }
+  // Keep the tall silhouettes across the reservoir even when viewed
+  // from a side street with a short ground-level draw distance. Survey
+  // just the plots in the skyline, using their actual street orientation.
+  // Whole tiles take over at the same boundary as the civic landmarks.
+  if(b.ultra){
+    const groups=new Map()
+    for(const {i,j} of parkResidences.values()){
+      for(const lot of parcels(layout.network,i*courtPitch,j*courtPitch,2)){
+        if(!lot.parkTower)continue
+        const id=owner(lot)
+        if(!groups.has(id))groups.set(id,[])
+        groups.get(id).push(lot)
+      }
+    }
+    for(const [id,lots] of groups){
+      const meshes=[]
+      for(const lot of lots)silhouette(b,lot)
+      finishSkyline(meshes)
+      crowns.push({id,meshes})
+    }
+  }
   // Build a reduced version only for distant plots likely to clear
   // the fog. No collision data, lamp atlas or mirror copies this far out.
   function backdrop(entry){
@@ -171,7 +193,7 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
       }
       for(const seg of nearby)if(owner(seg.mid)===id)distantDeck(b,seg)
       for(const lot of parcels(layout.network,x,z,size)){
-        if(lot.height>=19)silhouette(b,lot)
+        if(lot.height>=19&&!(b.ultra&&lot.parkTower))silhouette(b,lot)
       }
       finishSkyline(meshes)
     }
@@ -365,7 +387,7 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
     additions.length=0
     hereX=x;hereZ=z
     bankDistance=distanceToWater(x,z)
-    shore=Math.max(0,1-bankDistance/920)
+    shore=Math.max(b.ultra?parkOutlook(x,z):0,1-bankDistance/920)
     const open=Math.max(shore,Math.min(1,height/16))
     const reach=buildingRanges(max,open).horizon
     b.horizon.value=reach
