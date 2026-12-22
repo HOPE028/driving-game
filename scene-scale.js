@@ -20,7 +20,9 @@ export function sceneScaler(){
       const {width,height}=quality??renderer.domElement
       if(!target){
         target=new T.WebGLRenderTarget(width,height,{
-          colorSpace:T.SRGBColorSpace,samples:Math.min(4,renderer.capabilities.maxSamples)
+          // The presentation quad and the sun glints only sample colour.
+          // Keep depth for the scene, skip the full-size depth copy.
+          resolveDepthBuffer:false,colorSpace:T.SRGBColorSpace,samples:Math.min(4,renderer.capabilities.maxSamples)
         })
         target.isCityView=true
         quad.material.map=target.texture

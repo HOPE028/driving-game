@@ -167,9 +167,9 @@ function jetExhaust(ctx, noise) {
 function bankBuffer(ctx, voice) {
   const { cylinders, banks = 2, scatter, body, ring, bite } = voice
   if (voice === voices.batmobile) return muscleBuffer(ctx, cylinders)
-  const n = ctx.sampleRate * 2
-  const buffer = ctx.createBuffer(1, n, ctx.sampleRate)
+  const buffer = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate)
   const out = buffer.getChannelData(0)
+  const n = out.length
   const fires = 60 * cylinders.length // two seconds at 3,600 rpm
   const period = n / fires
   let wander = 0
@@ -188,7 +188,12 @@ function bankBuffer(ctx, voice) {
       wander = wander * .68 + scatter * random()
       const start = Math.round((i + (voice.delay ?? .08)*bank + wander) * period)
       const level = cylinders[i % cylinders.length] * (1 + random() * (.11 + 2*scatter))
-      for (let j = 0; j < pulse.length; j++) out[(n + start + j) % n] += level * pulse[j]
+      // A pulse is shorter than the loop. Wrap once at the boundary
+      // instead of dividing for every sample in a passing engine.
+      const offset = (n + start) % n
+      const split = Math.min(pulse.length, n - offset)
+      for (let j = 0; j < split; j++) out[offset + j] += level * pulse[j]
+      for (let j = split; j < pulse.length; j++) out[j - split] += level * pulse[j]
     }
   }
   return buffer

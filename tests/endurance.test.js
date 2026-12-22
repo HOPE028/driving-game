@@ -30,6 +30,16 @@ test('each fixed Max driver keeps their own scene and sample budget in a mixed r
     {width:2048,height:1152,samples:1})
 })
 
+test('Gotham 4K checks the UHD camera and preserves multisampling on small windows',()=>{
+  const at=(width,height,id,limit=8192)=>fixedScene({width,height},'max',CARS.find(car=>car.id===id),
+    {dpr:1,limit,maxSamples:4},'gotham',true)
+  for(const car of ['r35','batmobile']){
+    assert.deepEqual(at(1920,1080,car),{width:3840,height:2160,samples:0})
+    assert.deepEqual(at(640,360,car),{width:1920,height:1080,samples:car==='r35'?4:2})
+  }
+  assert.deepEqual(at(1440,900,'r35',2048),{width:2048,height:1280,samples:4})
+})
+
 test('timed draws count a boost at the same level and charge stalls to the preceding scene',()=>{
   const scene={userData:{}},track={reflected:{}},rear={target:{}}
   const canvas={width:2560,height:1440}

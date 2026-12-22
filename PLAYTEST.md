@@ -28,6 +28,31 @@ I compared three wet Monaco cockpit views in installed Chrome on Apple silicon. 
 
 For a fixed-size comparison I used 2880 × 1620, three locations and eight alternating pairs of 16 draws per location. Dry Tsukuba chase views took 11.33 ms on `fca9a1f` and 11.38 ms on `61475c9`. In the latter build, going from Max to Max + took Hikari’s dry daytime chase views from 5.31 to 5.42 ms and the original Gotham’s wet cockpit views from 9.62 to 9.63 ms with Normal traffic. These measurements isolate drawing at stationary viewpoints. Use a timed drive to capture moving traffic, newly streamed blocks, network activity and stutters.
 
+### Hikari and fixed Max after the Gotham 4K update
+
+I used installed Chrome with ANGLE Metal on an Apple M3. In wet Hikari at night with Max + scenery, rush traffic and the GT-R cockpit, the move to an offscreen multisampled scene in `337616d` increased median time per draw from 6.85 to 8.22 ms. I used four starting locations, 24 alternating pairs of 16 advancing frames and a one-pixel read at each batch boundary. The scene stayed at 2880 × 1620.
+
+Hikari's final pass only samples colour. The scaler still renders with depth testing and four samples per pixel, then resolves colour alone. I compared this with `fae720a` using three or four locations per scene. The Max post-processing pass on other maps still samples resolved depth for contact shadows.
+
+| Fixed Hikari scene | Alternating pairs | Earlier median | Colour-only resolve |
+| --- | ---: | ---: | ---: |
+| GT-R, Max, dry chase, 2880 × 1620 | 32 × 20 frames | 5.75 ms | 5.08 ms |
+| GT-R, Max +, wet night cockpit, 2880 × 1620 | 32 × 20 frames | 7.44 ms | 6.85 ms |
+| F1, Max +, dry hood, 3840 × 2160 | 24 × 16 frames | 9.90 ms | 9.09 ms |
+
+The change won 87 of 88 pairs. All 504,442,368 pixels matched in 186 comparisons. These batches measure rendering throughput, excluding display pacing. A separate 21-second dry start and 20-second wet start had no new program lookups during driving after preparing the shrine and barrier materials at load time. Their longest intervals were 17.9 and 18.7 ms.
+
+A garage check also caught the STI refraction pass restoring the canvas while a multisampled showroom was active. Registering the external target with Three fixed the invalid blit. Four angles each of the STI, GT-R and F1 matched the earlier multisampled canvas in `9b422ed` at 1440 × 810.
+
+For the exhaust loops, I used a fixed random sequence and compared every sample from eight voices at five rates with nine seeds in Chrome's offline audio context. All 360 loops matched. At 48 kHz, median preparation time for all eight fell from 10.2 to 5.4 ms. The city caches each loop after its first use.
+
+### Wet City starts and late rush-hour stops
+
+In two short Chrome traces at Trigate, the first moving frame took 94.4 and 77.4 ms. I used a GT-R, rain, rush-hour traffic, Max + scenery and fixed 2880 × 1620 rendering. The first trace spent 75.2 ms in a program log query. The second identified the traffic tire spray shader. Since `e58b72a`, the loading screen draws zero instances of that effect using the actual wet material. The next five-second sample had 302 frames, a 17.7 ms worst interval and no late program links. The [spray test](tests/city-optics.test.js) compares the first live particles with a cold start. These short traces isolate startup and exclude the time spent loading.
+
+On the updated County highway route, two stopped drivers could each mistake the other for crossing traffic when their predicted movement was zero. Both the dry and wet GT-R simulations stopped near 21 km on Somerset Expressway after about 15 minutes. With `2f655f9`, the traffic simulation uses the cars' headings for very small forecast movements on the same highway. I ran each route for 2,535 simulated seconds with 82 traffic cars. The wet run covered 58.5 km and the dry run 58.4 km, with no contacts. A separate check varied starting offsets, update order and direction across all three lane drops. 84 of 84 pairs cleared within 27 seconds, up from 48, with no overlaps. The [regression test](tests/gotham-traffic.test.js) covers both directions from a standing start. These simulations verify that the driver keeps moving, without timing WebGL.
+
+
 ### Driving into Times Square at 4K
 
 I used a fresh Chrome profile and one scene at a time, with a 384 MiB JavaScript heap limit and a 2 GiB ceiling for the browser process family. The Theatre District check used the Batmobile, normal traffic, rain, Max Max Max +, fixed maximum graphics and a 3840 × 2160 drawing buffer. Before splitting block construction across frames, the HUD read 49 FPS with a 33.4 ms p95 frame interval. A 3.9 second drive with the change recorded 236 frames and 16.7 ms at p95. Peak sampled browser RSS was 1,847 MiB. These are short local checks.

@@ -50,12 +50,24 @@ export async function loadCity(options={}){
     const tour=new CityTour(models.map(model=>model.spec),streets.props,options)
     tour.guide=waypoints(city)
     const hud=cityHud(tour.guide,city)
+    let landmarks=city===hikari
     const prior=scene.onBeforeRender
     let prepare,ambience,spray,blend=1,detail,economy,enhanced,wet=false
-    scene.onBeforeRender=function(renderer,active,camera,...rest){
+    scene.onBeforeRender=function(renderer,active,camera,target,...rest){
+      // These two Hikari batches first appear after leaving the start.
+      // Link and upload under the loading screen in the driving target's
+      // colour space, even if the rear mirror renders first.
+      if(landmarks&&(!target||target.isCityView)){
+        landmarks=false
+        for(const mesh of [streets.meshes.shrines,streets.meshes.fence]){
+          renderer.compile(mesh,camera,scene)
+          renderer.properties.get(mesh.material).currentProgram.getUniforms()
+          renderer.initTexture(mesh.material.map)
+        }
+      }
       streets.daylight?.(renderer,camera,scene.userData.quality,enhanced&&!wet&&!scene.userData.night,tour.traffic.time)
       prepare?.(camera,tour.traffic,blend,detail,economy,scene.userData.night,enhanced&&wet,wet)
-      prior.call(this,renderer,active,camera,...rest)
+      prior.call(this,renderer,active,camera,target,...rest)
     }
     return {...city,spawn:options.spawn??city.spawn,tour,ultra,mapDetail:max?'max':'performance',sunDirection:sunDirection(id),
       streets:streets.finish,lighting:streets.lighting??mapLighting(streets.meshes,[root]),

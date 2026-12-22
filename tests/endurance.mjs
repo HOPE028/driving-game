@@ -7,8 +7,15 @@ import {chooseWeather} from './weather.mjs'
 
 // Compute expectations per rendering driver, independently of the game's
 // resize code. A rival's pixel budget must never resize the local view.
-export function fixedScene({width:w,height:h},detail,car,{dpr,limit,maxSamples},trackId){
+export function fixedScene({width:w,height:h},detail,car,{dpr,limit,maxSamples},trackId,gotham4K=false){
   const max=detail==='max',cap=car.maxRenderPixels
+  if(gotham4K){
+    // UHD overrides the vehicle cap. Below the single-sample threshold
+    // small windows still use the ordinary Max camera's multisampling.
+    const ratio=Math.min(3,Math.sqrt(3840*2160/(w*h)),limit/Math.max(w,h))
+    const width=Math.max(1,Math.floor(w*ratio)),height=Math.max(1,Math.floor(h*ratio))
+    return {width,height,samples:width*height>4608000?0:Math.min(maxSamples,cap?2:4)}
+  }
   const pixels=max?(cap??3840*2160):2170000
   const density=max?Math.max(1.5,Math.min(dpr,2.5)):Math.min(dpr,1.8)
   const ratio=Math.min(density,Math.sqrt(pixels/(w*h)),limit/Math.max(w,h))
@@ -504,12 +511,12 @@ export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',ra
       if(city){
         trafficCount=world.track.tour.traffic.cars.length
         ultra=world.track.ultra
-        if(!!c.wetness!==!!city.rain)changed++
+        if(!!c.wetness!==!!city.rain||!!scene.userData.gotham4K!==city.gotham4K)changed++
       }
       damage=c.damage
       invalid=t.hadInvalidLap||t.invalid
     }
-  },{gpu,multiplayer:!!room,automatic,night,city:city&&{rain,district}})
+  },{gpu,multiplayer:!!room,automatic,night,city:city&&{rain,district,gotham4K:!!city.gotham4K}})
   const samples=[]
   const report=row=>console.log(JSON.stringify(room?.seat===undefined?row:{...row,seat:room.seat}))
   // Also time a low-frequency timer outside Chrome. A large delay here
@@ -533,6 +540,12 @@ export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',ra
       await page.click('#cityVisuals label:has(input[value="'+(city.plus?'ultra':mapDetail)+'"])')
       await page.click('#cityDensity label:has(input[value="'+city.traffic+'"])')
       await page.click('#cityStart')
+      if(city.gotham4K){
+        await page.click('#garage [data-open=settings]')
+        await page.click('#displayTab')
+        await page.check('#gotham4K')
+        await page.click('#dismiss')
+      }
       await page.click('#drive')
       await page.waitForSelector('body[data-mode="drive"]',{timeout:60000})
     }

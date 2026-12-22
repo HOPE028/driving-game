@@ -64,7 +64,7 @@ async function cityLightingTest(page,max){
   assert.deepEqual(sizes,[[size,size],[size,size]])
 }
 
-export async function sceneryTest(page,{max,city=false}={}){
+export async function sceneryTest(page,{max,city=false,ultra=false}={}){
   await page.waitForSelector('#drive',{timeout:60000})
   await page.evaluate(async()=>{
     const {Batch}=await import('./scenery.js')
@@ -101,7 +101,7 @@ export async function sceneryTest(page,{max,city=false}={}){
     await page.click('#chooseTrack')
     await page.click('[data-circuit="'+(city?'city':max)+'"]')
     if(city){
-      await page.check('#cityVisuals input[value="'+(max?'max':'performance')+'"]')
+      await page.check('#cityVisuals input[value="'+(ultra?'ultra':max?'max':'performance')+'"]')
       await page.click('#cityStart')
     }else await page.click('[data-detail="max"]')
     await page.waitForSelector('#drive',{timeout:60000})
@@ -132,6 +132,13 @@ export async function sceneryTest(page,{max,city=false}={}){
       if(id==='city'&&!game.world.track.tour)throw Error('City tour did not start')
       if(game.world.track.id!==id)game.changeTrack(id)
       const {world,car,trial}=game,{renderer,track,camera,rear}=world
+      if(id==='city'){
+        for(const name of ['Hikari · shrines and gates','Bay · concrete barriers']){
+          const tile=world.scene.getObjectByName(name)
+          if(!tile||!renderer.properties.get(tile.material).currentProgram)
+            throw Error('Missing program at launch for '+name)
+        }
+      }
       const prefs=JSON.parse(localStorage.getItem('apex.prefs.2'))
       const gl=renderer.getContext(),info=renderer.info
       const {render}=renderer,autoReset=info.autoReset
@@ -154,6 +161,9 @@ export async function sceneryTest(page,{max,city=false}={}){
           if(!pair)return
           mesh.geometry=full?pair.original:pair.packed
           const mat=mesh.material
+          // The Max + sun camera shares positions but casts with a
+          // depth-only material that never reads the colour palette.
+          if(!mat.colorWrite)return
           if(pair.packed.attributes.color?.palette&&!!mat.defines.SCENERY_PALETTE===full){
             if(full)delete mat.defines.SCENERY_PALETTE
             else mat.defines.SCENERY_PALETTE=1
@@ -173,12 +183,16 @@ export async function sceneryTest(page,{max,city=false}={}){
         const before=scene.onBeforeRender
         if(scene===track.reflected)water=renderer.getRenderTarget()
         if(renderer.getRenderTarget()===rear.target)mirrored=true
-        if(scene===world.scene&&cam===camera&&atlas){
+        if(scene===world.scene&&cam===camera){
           const frame=renderer.getRenderTarget()
           const w=gl.drawingBufferWidth,h=gl.drawingBufferHeight
-          const samples=Math.min(w*h>4800000?2:4,renderer.capabilities.maxSamples)
-          if(!frame?.isCityView||!frame.depthTexture||frame.width!==w||frame.height!==h||frame.samples!==samples)
-            throw Error(id+' unexpected Max scene size, depth or MSAA')
+          const samples=Math.min(atlas&&w*h>4800000?2:4,renderer.capabilities.maxSamples)
+          if(!frame?.isCityView||frame.width!==w||frame.height!==h||frame.samples!==samples)
+            throw Error(id+' unexpected scene size or MSAA')
+          // Only the Max post pass samples depth. All driving views
+          // still need depth testing while they draw the scene.
+          if(!frame.depthBuffer||frame.resolveDepthBuffer!==atlas||!!frame.depthTexture!==atlas)
+            throw Error(id+' unexpected depth buffer or resolve')
         }
         if(full)scene.onBeforeRender=function(...args){
           before.apply(this,args)
@@ -310,6 +324,9 @@ export async function sceneryTest(page,{max,city=false}={}){
     assert.ok(result.culled<result.full,id+' must skip some work')
     results.push(result)
   }
-  if(city)await cityLightingTest(page,max)
+  if(city){
+    assert.equal(await page.evaluate(()=>!!window.sceneryGame.world.track.ultra),ultra)
+    await cityLightingTest(page,max)
+  }
   return results
 }

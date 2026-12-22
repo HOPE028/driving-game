@@ -81,6 +81,19 @@ test('all eight two-tone horns are distinct, bounded, periodic and mono before s
   assert.equal(signatures.size,fleet.length)
 })
 
+test('exhaust pulses wrap into the first two firing cycles without a gap',t=>{
+  // At 3,600 rpm, two revolutions take 1/30 s. Disable random variation
+  // so the loop boundary must sound like an ordinary pair of cycles.
+  t.mock.method(Math,'random',()=>.5)
+  const sound=new MotorAudio()
+  sound.ctx=buffers
+  const span=2*buffers.sampleRate/30
+  for(const id of ['s13','sti','raptor','gt3rs','countach','aventador','laferrari','f1']){
+    const wave=sound.trafficExhaust(id).getChannelData(0)
+    for(let i=0;i<span;i++)assert.ok(Math.abs(wave[i]-wave[i+span])<1e-6,id+' sample '+i)
+  }
+})
+
 test('all eight traffic engines and six landing materials have bounded, distinct waveforms',()=>{
   const sound=new MotorAudio()
   sound.ctx=buffers

@@ -9,13 +9,17 @@ function showroomSamples(renderer){
   const available=format=>gl.getInternalformatParameter(gl.RENDERBUFFER,format,gl.SAMPLES)??[]
   const depthSamples=available(gl.DEPTH_COMPONENT24)
   const samples=Math.max(0,...Array.from(available(gl.RGBA8)).filter(n=>n<=4&&depthSamples.includes(n)))
-  let frame,color,depth,w,h
+  let frame,color,depth,screen,w,h
   function release(){
     if(!frame)return
     gl.deleteRenderbuffer(color)
     gl.deleteRenderbuffer(depth)
     gl.deleteFramebuffer(frame)
-    frame=color=depth=null
+    if(screen){
+      renderer.properties.remove(screen)
+      screen.dispose()
+    }
+    frame=color=depth=screen=null
   }
   function surface(format,attachment){
     const buffer=gl.createRenderbuffer()
@@ -40,14 +44,20 @@ function showroomSamples(renderer){
         release()
         return renderer.render(scene,camera)
       }
-    }else gl.bindFramebuffer(gl.FRAMEBUFFER,frame)
-    // This is the final showroom view. The mirror has already rendered
-    // and the renderer's current target remains the canvas throughout.
+      gl.bindFramebuffer(gl.FRAMEBUFFER,null)
+      // Give Three the external framebuffer so a nested refraction pass
+      // returns to the multisampled scene instead of binding the canvas.
+      // Its external display path retains the canvas output transform.
+      screen=new T.WebGLRenderTarget(w,h,{colorSpace:renderer.outputColorSpace})
+      screen.isXRRenderTarget=true
+      renderer.setRenderTargetFramebuffer(screen,frame)
+    }
     try{
+      renderer.setRenderTarget(screen)
       renderer.render(scene,camera)
       gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,null)
       gl.blitFramebuffer(0,0,w,h,0,0,w,h,gl.COLOR_BUFFER_BIT,gl.NEAREST)
-    }finally{gl.bindFramebuffer(gl.FRAMEBUFFER,null)}
+    }finally{renderer.setRenderTarget(null)}
   }
   return {draw,release}
 }

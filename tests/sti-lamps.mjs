@@ -5,6 +5,8 @@ import assert from 'node:assert/strict'
 export async function lampTest(page){
   await page.waitForSelector('#drive',{timeout:90000})
   await page.evaluate(async()=>{
+    const gl=document.querySelector('#view').getContext('webgl2')
+    if(gl.getError()!==gl.NO_ERROR)throw Error('WebGL error in the STI showroom')
     const {Driving}=await import('./driving.js')
     const {WebGLRenderTarget}=await import('three')
     const released=new Set()

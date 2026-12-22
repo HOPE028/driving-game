@@ -397,7 +397,10 @@ node tests/webgl.mjs --track drift --minutes 33
 node tests/webgl.mjs --track city --minutes 15 --rain --night --cockpit --city-plus --traffic rush --gpu
 node tests/webgl.mjs --track gotham --minutes 12 --car 9 --rain --cockpit --city-plus --gpu
 node tests/webgl.mjs --track gotham --county --minutes 22 --city-plus --rain --traffic rush --gpu
+node tests/webgl.mjs --track gotham --county --minutes 22 --city-plus --gotham-4k --rain --traffic rush --gpu
 ```
+
+Use `--gotham-4k` with `--track gotham --county --city-plus` and leave Automatic off. The test enables the 4K switch through Display settings and checks the scene size and sample count in every window. At a 1920 × 1080 viewport, the scene should stay at 3840 × 2160 with the game's single-sample edge filter.
 
 `--check` compares [the original scenery and the optimized render](tests/scenery.mjs) pixel for pixel on both detail settings for every course. It also compares [sun reflections](tests/sun-glints.mjs) with a full-screen scan and exercises [both resolution settings](tests/settings.mjs) at a simulated 20 FPS. Two three-car races on the local lobby server check that shaders are ready when the cars separate. One covers STI lens refraction at Tsukuba on Performance. The other covers mirrors and puddles at wet Monza on Max.
 
