@@ -60,9 +60,9 @@ export function nearest(road,p){
   return {...road.sample(at),error:Math.sqrt(best)}
 }
 
-export function vacant(network,x,z,pad,bottom,top,except=null){
+export function vacant(network,x,z,pad,bottom,top,except=null,joining=null){
   for(const {road,a,b,dx,dz,span} of network.segments.at(x,z)){
-    if(road===except)continue
+    if(road===except||road===joining)continue
     const f=project(a,b,x,z),h=a.y+(b.y-a.y)*f
     if(h>top+1.2||h<bottom-4)continue
     if((x-a.x-dx*f)**2+(z-a.z-dz*f)**2<((span??road.width)+pad)**2)return false
@@ -125,7 +125,7 @@ function measured(road,points,step,retainHeight=false){
     p.grade=retainHeight?(b.y-a.y)/(b.s-a.s):0
   }
   road.length=line.at(-1).s
-  road.sample=s=>{
+  road.sample=(s,style)=>{
     s=clamp(s,0,road.length)
     let lo=0,hi=line.length-1
     while(hi-lo>1){
@@ -136,6 +136,17 @@ function measured(road,points,step,retainHeight=false){
     const a=line[lo],b=line[hi],t=(s-a.s)/(b.s-a.s)
     const nx=mix(a.nx,b.nx,t),nz=mix(a.nz,b.nz,t),len=Math.hypot(nx,nz)||1
     const p={...lerp(a,b,t),nx:nx/len,nz:nz/len,y:mix(a.y,b.y,t),grade:mix(a.grade,b.grade,t),s}
+    // A short Hermite arc through the surveyed endpoints takes the
+    // kinks out of ramp paint. Stay within 10 cm of the actual deck.
+    // Tyres, barriers, route lengths and grades keep the original chord.
+    if(style==='paint'&&road.kind==='ramp'&&t>0&&t<1){
+      const k=t*(1-t),d=b.s-a.s
+      const dx=k*((a.nz*(1-t)-b.nz*t)*d-(b.x-a.x)*(1-2*t))
+      const dz=k*((b.nx*t-a.nx*(1-t))*d-(b.z-a.z)*(1-2*t))
+      const w=.1/Math.max(.1,Math.hypot(dx,dz))
+      p.x+=dx*w
+      p.z+=dz*w
+    }
     if(road.halfAt){
       p.left=mix(a.left,b.left,t)
       p.right=mix(a.right,b.right,t)

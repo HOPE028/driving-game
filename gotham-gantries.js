@@ -260,7 +260,10 @@ export function countySigns(b,layout,max){
   // Use the existing amber exit tab again at the physical split.
   const tabs=new Map()
   b.exitMarker=(frame,y,number)=>{
-    frame.box(0,y+1.43,0,.1,.71,.12,steel,b.metal)
+    if(sheet)for(const side of sides){
+      frame.box(side*.654,y+1.48,0,.078,.83,.086,steel,b.metal)
+      frame.box(side*.654,y+1.147,0,.182,.083,.206,dark,b.metal)
+    }else frame.box(0,y+1.43,0,.1,.71,.12,steel,b.metal)
     frame.box(0,y+1.95,0,2.06,.49,.14,dark,b.metal)
     if(sheet)sheet.tab(frame,y+1.95,number)
     else frame.wall(b.boards,0,y+1.95,-.08,1.98,.42,tabs.get(number),white,1.2)

@@ -1,3 +1,4 @@
+import {forkLines,shoulderLine,endCaps,crashPad} from './gotham-forks.js'
 import {wearingCourse} from './gotham-asphalt.js'
 import {kerbSlabs} from './gotham-stone.js'
 export {countySigns,countySignPlan} from './gotham-gantries.js'
@@ -30,6 +31,7 @@ function parapet(b,{a,b:end,type}){
   const dx=end.x-a.x,dz=end.z-a.z
   const len=Math.hypot(dx,dz),rx=-dz/len,rz=dx/len
   const at=(p,t,y)=>[p.x+rx*t,p.y+y,p.z+rz*t]
+  if(type==='nose')endCaps(b,a,end)
   const median=type==='divider',height=median?.91:1.12,width=median?.31:.245
   const color=median?0x9c9990:0x808d9a
   for(const side of sides){
@@ -135,7 +137,7 @@ function between(a,b,t){
 // outside and right up to the striped nose between the two decks.
 function forkPaving(b,{road,i},near){
   for(const fork of road.forks){
-    const {sign,flare,stripes,wedge,rails,tip}=fork
+    const {sign,flare,wedge,rails,tip}=fork
     if(i!==(sign>0?1:road.line.length-1))continue
     if(!near){
       // Overlap the chord edges slightly on bends. Adjacent decks use
@@ -169,44 +171,18 @@ function forkPaving(b,{road,i},near){
       }
       continue
     }
-    const entry=flare[0]
-    const start=fork.main.sample(entry.u),end=road.sample(sign>0?0:road.length)
-    const width=fork.side*fork.main.halfAt(entry.u,fork.side)
-    const edge=road.width-(road.lanes===2?.8:.45)
-    b.paint.quad(xyz(start,width-fork.side*.83,.021),xyz(start,width-fork.side*.67,.021),
-      xyz(end,edge+.08,.021),xyz(end,edge-.08,.021),white)
-    // A pair of diverging white lines begins on the shared pavement.
-    // Paint chevrons in the widening gore, perpendicular to traffic.
-    function row(t,u){
-      const {a,c}=t
-      return point(between(a,c,u),.038)
-    }
-    const limits=stripes.map(({a,b:c,gap,u})=>{
-      const p=fork.main.sample(u),d=fork.side*.74
-      return {a:{x:a.x-p.nx*d,y:a.y,z:a.z-p.nz*d},c:{x:c.x+p.nx*d,y:c.y,z:c.z+p.nz*d},w:gap+1.48}
-    })
-    for(let j=1;j<limits.length;j++){
-      const l=limits[j-1],r=limits[j]
-      for(const side of [0,1]){
-        const ink=side?.18:-.18
-        b.paint.quad(row(l,side),row(r,side),row(r,side-ink/r.w),row(l,side-ink/l.w),white)
-      }
-      if(r.w<1.5||stripes[j].d-stripes[j-1].d<1.5)continue
-      const v={a:between(l.a,r.a,.3),c:between(l.c,r.c,.3)}
-      for(const side of [.09,.91]){
-        const a=row(v,side),c=row(r,.5)
-        const shift=p=>[p[0],p[1]+.002,p[2]]
-        b.paint.quad(a,c,shift(row({a:between(l.a,r.a,.84),c:between(l.c,r.c,.84)},.5)),
-          shift(row(l,side)),white)
-      }
-    }
+    forkLines(b.paint,road,fork)
     if(!rails.length)continue
-    const {a,c}=limits.at(-1)
+    const {a,b:c}=tip
     const span=Math.hypot(c.x-a.x,c.z-a.z)
-    const mid=between(tip.a,tip.b,.5)
+    const mid=between(a,c,.5)
     const frame=b.frame(mid.x,mid.z,sign*(c.x-a.x)/span,sign*(c.z-a.z)/span)
-    frame.box(0,mid.y+.67,-.06,1.94,.97,.52,0x202633,b.metal)
     if(sign>0)b.exitMarker(frame,mid.y,road.number)
+    if(b.ultra){
+      crashPad(b,frame,mid.y)
+      continue
+    }
+    frame.box(0,mid.y+.67,-.06,1.94,.97,.52,0x202633,b.metal)
     for(const side of sides){
       for(const y of [.48,.89]){
         const u=side*.84,h=mid.y+y
@@ -389,7 +365,7 @@ export function paving(b,layout,seg,near){
   if(b.ultra&&(deck||slip&&road.lanes===2)){
     for(let s=Math.ceil((a.s-7.5)/11)*11+7.5;s<end.s;s+=11){
       if(intersection(road,s))continue
-      const p=road.sample(s)
+      const p=road.sample(s,'paint')
       if(slip)roadStud(b,p,0,1)
       else for(const side of sides){
         const n=dividerCount(side<0?p.left:p.right)
@@ -445,37 +421,27 @@ export function paving(b,layout,seg,near){
   }
   if(!deck&&!slip)return streetPaint(b.paint,seg,edges)
   const marking=(a,c,l,r,color)=>band(b.paint,a,c,l,r,.014,color)
-  const steps=Math.max(1,Math.ceil(ds/6.5))
+  const angle=slip&&b.ultra?Math.abs(a.nx*end.nz-end.nx*a.nz):0
+  const steps=Math.max(1,Math.ceil(ds/6.5),Math.min(6,Math.ceil(angle*59)))
   for(let j=0;j<steps;j++){
     const start=a.s+j*ds/steps,stop=start+ds/steps
     if(intersection(road,(start+stop)/2))continue
-    const p=j?road.sample(start):a,q=j+1===steps?end:road.sample(stop)
+    const p=j?road.sample(start,'paint'):a,q=j+1===steps?end:road.sample(stop,'paint')
     for(const side of sides){
-      const s=(start+stop)/2
-      if(deck){
-        const opening=road.open[side<0?0:1].some(([l,r])=>s>=l&&s<=r)
-        if(!opening){
-          const edge=p=>side*((side<0?p.left:p.right)-.75)
-          b.paint.quad(xyz(p,edge(p)-.088,.016),xyz(p,edge(p)+.088,.016),
-            xyz(q,edge(q)+.088,.016),xyz(q,edge(q)-.088,.016),white)
-        }
-      }else{
-        const edge=side*(w-(road.lanes===2?.8:.45))
-        if(side<0&&road.open[0].some(([l,r])=>s>=l&&s<=r))continue
-        const check=offset(road.sample(s),edge)
-        if(vacant(layout.network,check.x,check.z,.25,check.y,check.y,road)){
-          marking(p,q,edge-.074,edge+.074,white)
-        }
-      }
+      shoulderLine(b.paint,layout.network,road,side,p,q)
       if(deck)marking(p,q,side*.55-.07,side*.55+.07,amber)
     }
   }
   if(w>7||slip&&road.lanes===2)for(let s=Math.floor(a.s/11)*11;s<end.s;s+=11){
     const start=Math.max(a.s,s),stop=Math.min(end.s,s+4)
     if(stop-start<.001||intersection(road,(start+stop)/2))continue
-    const p=road.sample(start),q=road.sample(stop)
+    const p=road.sample(start,'paint'),q=road.sample(stop,'paint')
     if(slip){
-      marking(p,q,-.08,.08,white)
+      if(angle>.034&&stop-start>2){
+        const mid=road.sample((start+stop)/2,'paint')
+        marking(p,mid,-.08,.08,white)
+        marking(mid,q,-.08,.08,white)
+      }else marking(p,q,-.08,.08,white)
       continue
     }
     for(const side of sides){

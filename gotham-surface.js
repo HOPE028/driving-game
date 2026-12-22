@@ -1,4 +1,4 @@
-import {laneFits} from './gotham-lanes.js'
+import {laneFits,shoulderSections} from './gotham-lanes.js'
 import {parkPlan} from './gotham-trails.js'
 import {courtSurfaces} from './gotham-courts.js'
 import {contactOverlap} from './vehicle-contact.js'
@@ -209,14 +209,7 @@ export function countySurface(network){
       }
       // Clip to the measured opening. Dropping a whole intersecting
       // segment could leave up to 36 metres of unprotected drop.
-      let start=a.s
-      if(side)for(const [l,r] of road.open[side<0?0:1]){
-        if(r<=start)continue
-        if(l>=b.s)break
-        if(l>start)section(start,l)
-        start=Math.max(start,r)
-      }
-      section(start,b.s)
+      shoulderSections(road,side,a.s,b.s,section)
     }
     if(road.kind==='highway'&&y>3.8&&station>54&&station<road.length-54)add(0,'divider')
     for(const side of [-1,1])add(side,water?'bridge':'rail')

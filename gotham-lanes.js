@@ -13,6 +13,18 @@ export function dividerCount(half){
   return i
 }
 
+// Openings are ordered by station, even on reverse-running ramps.
+// Use exactly the same cut points for the white line and the barrier.
+export function shoulderSections(road,side,start,end,section){
+  if(side)for(const [l,r] of road.open[side<0?0:1]){
+    if(r<=start)continue
+    if(l>=end)break
+    if(l>start)section(start,l)
+    start=Math.max(start,r)
+  }
+  if(end>start)section(start,end)
+}
+
 const parallel=300
 const taper=94
 const compact=parallel+taper

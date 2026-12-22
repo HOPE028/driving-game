@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {county} from '../gotham-county.js'
 import {offset,distance} from '../gotham-network.js'
+import {forkLines,shoulderLine} from '../gotham-forks.js'
 import {laneCentres,shoulders} from '../gotham-lanes.js'
 import {planTrip} from '../city-guide.js'
 import {CountyTraffic} from '../gotham-traffic.js'
@@ -111,4 +112,55 @@ test('guidance bypasses the earlier branch instead of swerving out at each exit'
     assert.ok(route.points.every(q=>distance(q,p)>4))
     assert.ok(route.points.some(q=>distance(q,ramp.from.p)<.01))
   }
+})
+
+test('paint meets all four shoulders at each fork and hatching follows metres across the bend',()=>{
+  const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2])
+  assert.ok(county.pavement) // Construct the parapets for this test in isolation.
+  const capture=rows=>({quad(...args){rows.push(args.slice(0,4))}})
+  for(const ramp of ramps)for(const fork of ramp.forks){
+    const {main,flare,tip,side,sign,rails}=fork
+    const rows=[],label=main.key+' ramp '+ramp.level
+    forkLines(capture(rows),ramp,fork)
+    const first=rows.findIndex((q,i)=>i+1<rows.length&&dist(q[2],rows[i+1][2])<1e-5)
+    assert.ok(first>2,label)
+    const hatches=rows.splice(first)
+    assert.ok(hatches.length>=4&&hatches.length%2===0,label)
+    for(let i=0;i<hatches.length;i+=2){
+      const [a,b,c,d]=hatches[i],[e,f,g,h]=hatches[i+1]
+      assert.deepEqual(c,g,label)
+      assert.deepEqual(d,h,label)
+      for(const width of [dist(a,b),dist(e,f),dist(c,d)])assert.ok(width>.45&&width<.56,label)
+      if(i>0)assert.ok(Math.abs(dist(c,hatches[i-2][2])-3.6)<.03,label)
+    }
+    // A normal road chunk straddling the opening must stop right
+    // on the last two vertices of the gore, on either carriageway.
+    function check(road,hand,s,ends){
+      const edge=[]
+      shoulderLine(capture(edge),county.network,road,hand,road.sample(s-2,'paint'),road.sample(s+2,'paint'))
+      if(!rails.length&&road===ramp&&hand>0){
+        assert.equal(edge.length,0,'Markings cross the street at '+label)
+        return
+      }
+      assert.equal(edge.length,1,label)
+      for(const p of ends)assert.ok(edge[0].some(q=>dist(p,q)<1e-6),label)
+    }
+    check(main,side,flare[0].u,rows[0].slice(0,2))
+    check(ramp,1,sign>0?0:ramp.length,rows[0].slice(2))
+    check(main,side,tip.u,rows.at(-2).slice(2))
+    check(ramp,-1,tip.s,rows.at(-1).slice(2))
+  }
+})
+
+test('paint bends stay within ten centimetres of the road without changing physical ramp heights',()=>{
+  let curves=0
+  for(const {line,sample} of ramps)for(let i=1;i<line.length;i++){
+    const a=line[i-1],b=line[i],s=(a.s+b.s)*.5
+    const p=sample(s),q=sample(s,'paint')
+    assert.ok(Math.hypot((a.x+b.x)*.5-p.x,(a.z+b.z)*.5-p.z)<1e-7)
+    assert.equal(p.y,q.y)
+    assert.ok(distance(p,q)<=.100001)
+    if(distance(p,q)>.02)curves++
+  }
+  assert.ok(curves>1000)
 })
