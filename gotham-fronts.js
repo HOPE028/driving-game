@@ -1,3 +1,4 @@
+import {worksFront} from './gotham-loading.js'
 import {roofWorks} from './gotham-roofworks.js'
 import {floorHeight} from './gotham-facades.js'
 import {joinery} from './gotham-joinery.js'
@@ -54,8 +55,10 @@ function door(b,lot){
         line(u+sign*bay*.088,2.84,.12,bay*.165,.05,steel)
       }
     }
+  }else if(b.ultra&&(use==='yard'||use==='freight')){
+    worksFront(b,f,lot,'street')
   }else if(use==='yard'||use==='freight'){
-    const n=Math.max(1,Math.round(w/6))
+    const n=bays(lot)
     for(let i=0;i<n;i++){
       const u=(i+.5)*w/n-w*.5
       for(const side of sides)box(u+side*(w/n*.5-.45),.55,-.36,.14,1.08,.15,0xefae38)
@@ -96,6 +99,7 @@ function fittings(b,lot){
     const n=bays(lot),bay=w/n
     for(let i=0;i<n;i++)fitShop(b,lot,f,(i+.5)*bay-w/2,bay,edge,i,tenant(lot,i,n))
   }
+  if(b.ultra&&(use==='freight'||use==='yard'))worksFront(b,f,lot,'fine')
   if(b.ultra&&b.fabric)return joinery(b,lot,'fine')
   if(lot.billboard)return
   const box=(x,y,z,w,h,d,c)=>f.box(x,y,edge+z,w,h,d,c,b.relief)

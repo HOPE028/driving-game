@@ -1,4 +1,5 @@
 import {Color,DataTexture,RedFormat,LinearFilter,LinearMipmapLinearFilter} from './vendor/three.core.min.js'
+import {paintYards,printRows} from './gotham-yard-signs.js'
 import {Batch} from './scenery.js'
 import {businesses,businessAt,hash} from './gotham-design.js'
 
@@ -12,7 +13,8 @@ export function interior(lot,id=lot.brand){
   return id==null?'lobby':rooms[id%16]
 }
 export function recess(b,lot){
-  if(!b.ultra||lot.use==='freight'||lot.use==='yard')return .76
+  if(!b.ultra)return .76
+  if(lot.use==='freight'||lot.use==='yard')return Math.min(4.65,lot.depth*.46)
   return Math.min(3.82,lot.depth*.33)
 }
 export const bays=lot=>Math.max(1,Math.round(lot.width/(lot.use==='freight'?6:9)))
@@ -41,9 +43,9 @@ export function canopy(lot,id){
   return hash(id,lot.seed)%4
 }
 
-export function fascia(id){
-  const u=(id%8)/8,v=1-((id>>3)+1)/32
-  return [u+.001,v+.001,u+.124,v+.03025]
+export function fascia(id,ultra=true){
+  const u=(id%8)/8,row=31-(id>>3),rows=ultra?printRows:32
+  return [u+.001,(row+.032)/rows,u+.124,(row+.968)/rows]
 }
 
 // A single 8-bit coverage channel buys four times the type area at
@@ -91,16 +93,29 @@ export function marquees(max,ultra){
   c.scale(scale,scale)
   c.textBaseline='middle'
   c.textAlign='center'
-  const bytes=new Uint8Array(width*h*32)
-  for(let row=0;row<32;row++){
-    for(let j=row*8;j<row*8+8;j++)paint(c,j,businesses[j],scale)
-    const pixels=c.getImageData(0,0,width,h).data
-    for(let y=0;y<h;y++){
-      const dest=((32-row)*h-y-1)*width
+  const rows=ultra?printRows:32
+  const bytes=new Uint8Array(width*h*rows)
+  for(let row=0;row<rows;row++){
+    const shutter=row===rows-4&&ultra
+    const height=shutter?h*4:h
+    if(row<32){
+      for(let j=row*8;j<row*8+8;j++)paint(c,j,businesses[j],scale)
+    }else{
+      if(shutter)canvas.height=height
+      c.resetTransform()
+      c.textBaseline='middle'
+      c.textAlign='center'
+      paintYards(c,row)
+    }
+    const pixels=c.getImageData(0,0,width,height).data
+    const base=row<32?(31-row)*h:row*h
+    for(let y=0;y<height;y++){
+      const dest=(base+height-y-1)*width
       for(let x=0,i=y*width*4;x<width;x++,i+=4)bytes[dest+x]=pixels[i]
     }
+    if(shutter)break
   }
-  const map=new DataTexture(bytes,width,h*32,RedFormat)
+  const map=new DataTexture(bytes,width,h*rows,RedFormat)
   map.magFilter=LinearFilter
   map.minFilter=LinearMipmapLinearFilter
   map.generateMipmaps=true
@@ -111,12 +126,12 @@ export function marquees(max,ultra){
       shader.uniforms.board={value:cloth.map(c=>new Color(c))}
       shader.uniforms.ink={value:neon.map(c=>new Color(c))}
       shader.fragmentShader='uniform vec3 board[8], ink[8];\n'+shader.fragmentShader.replace('#include <map_fragment>',`
-        ivec2 cell=ivec2(vMapUv*vec2(8.,32.));
-        int id=cell.x+8*(31-cell.y);
+        ivec2 cell=ivec2(vMapUv*vec2(8.,${rows}.));
+        int id=cell.x+8*max(0,31-cell.y);
         float letter=texture2D(map,vMapUv).r;
         vec3 metal=board[(id+(id>>3))%8];
         vec3 lit=ink[(id*5+(id>>4))%8];
-        diffuseColor.rgb*=mix(metal,lit,letter);
+        diffuseColor.rgb*=cell.y>=32?vec3(.006+letter*.99):mix(metal,lit,letter);
       `)
     }
   })

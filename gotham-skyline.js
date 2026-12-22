@@ -1,3 +1,4 @@
+import {worksFront} from './gotham-loading.js'
 import {roofWorks} from './gotham-roofworks.js'
 import {thresholdSlabs} from './gotham-stone.js'
 import {roofExtras,roofTrim,steppedRoof} from './gotham-rooftops.js'
@@ -104,8 +105,10 @@ export function skyline(b,lot){
     for(let i=0;i<(w>28?2:1);i++)b.spill(f.at(-sconceAt(w,seed,i),3.6,d/2+.9),8.72,color,.41)
   }
   const n=bays(lot),bay=w/n
-  if(brand!=null||use==='lobby'||use==='freight'||use==='yard'){
-    const loading=use==='freight'||use==='yard'
+  const loading=use==='freight'||use==='yard'
+  if(b.ultra&&loading){
+    worksFront(b,f,lot,'shell')
+  }else if(brand!=null||use==='lobby'||loading){
     const atlas={lobby:4,diner:1,theatre:6,florist:5,studio:3,vinyl:5,market:2,books:2}
     const single=n===1
     for(let i=0;i<n;i++){
@@ -118,7 +121,7 @@ export function skyline(b,lot){
       f.wall(b.relief,u,4.19,edge,bay,1.39,undefined,id==null?trim[k]:awning(id))
       if(id!=null){
         const width=Math.min(bay-.43,8.86)
-        f.wall(b.fascia,u,4.18,edge-.175,width,Math.min(1.23,width*.156),fascia(id),0xffffff,1.33)
+        f.wall(b.fascia,u,4.18,edge-.175,width,Math.min(1.23,width*.156),fascia(id,b.ultra),0xffffff,1.33)
       }
       if(!loading)b.spill(f.at(u,3,edge-2.37),single?13:8.6,light,single?.59:id==null?.47:.41)
     }
@@ -176,12 +179,14 @@ export function frontage(b,lot,max){
     f.strip(b.relief,0,edge+depth/2-.14,w,depth+.38,.11,0x695f58)
     f.strip(b.relief,0,edge+depth/2-.14,w,depth+.38,3.52,0x393442)
     if(depth>1)for(const dir of [-1,1])trimBox(dir*(w/2-.12),1.81,edge+depth/2,.23,3.63,depth,accent)
+    if(loading&&b.ultra)worksFront(b,f,lot,'form')
     for(let i=0;i<=n;i++){
       const v=bay*i-w/2
       trimBox(v,1.83,edge+.26,.33,3.63,1.08,accent)
       if(i===n)break
       const u=v+bay/2
       if(loading){
+        if(b.ultra)continue
         f.wall(b.relief,u,3.76,edge-.07,bay-.65,.27,undefined,iron)
         f.wall(b.lights,u,3.76,edge-.08,1,.12,undefined,0xffd396)
         continue

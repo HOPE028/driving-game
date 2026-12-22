@@ -3,6 +3,8 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {registerHooks} from 'node:module'
 import {Batch} from '../scenery.js'
+import {worksFront,workBays} from '../gotham-loading.js'
+import {doorPlate,companyMark,placard,steelRoll,tenants,printRows} from '../gotham-yard-signs.js'
 import {bays,tenant,interior,fascia,signTint} from '../gotham-retail.js'
 import {shopPrint} from '../gotham-posters.js'
 import {county} from '../gotham-county.js'
@@ -409,4 +411,58 @@ test('the tank on West River Drive retains its silhouette at the handoff on Brow
   assert.ok(upper(form.relief).length>500)
   assert.ok(upper(near.relief).length>1400)
   assert.ok(upper(near.lights).length>0)
+})
+
+test('industrial marks are isolated above the shop grid with no new texture on lower presets',()=>{
+  const cards=[]
+  function check([x,y,X,Y]){
+    assert.ok(0<x&&x<X&&X<1&&0<y&&y<Y&&Y<1)
+    for(const [a,b,A,B] of cards)assert.ok(x>A||X<a||y>B||Y<b)
+    cards.push([x,y,X,Y])
+  }
+  assert.equal(new Set(tenants).size,32)
+  for(let i=0;i<256;i++){
+    const uv=fascia(i,true)
+    check(uv)
+    const base=fascia(i,false)
+    for(const k of [1,3])assert.ok(Math.abs(uv[k]*printRows-base[k]*32)<1e-6)
+  }
+  for(let i=0;i<32;i++){
+    check(companyMark(i))
+    check(doorPlate(i))
+    if(i<8){
+      check(placard(i))
+      check(steelRoll(i))
+    }
+  }
+  assert.ok(80*printRows<=4096)
+})
+
+test('quays retain their street doors, gate order and room depth through all detail layers',()=>{
+  const lots=parcels(county.network,-2281,7486,750).filter(q=>q.use==='yard'||q.use==='freight')
+  const warehouse=lots.find(q=>q.address==='669:-1:368')
+  assert.ok(lots.length>20)
+  const gates=workBays(warehouse)
+  assert.equal(gates.length,9)
+  assert.equal(new Set(gates.map(q=>q.role)).size,4)
+  for(const lot of lots){
+    const row=workBays(lot)
+    assert.deepEqual(row,workBays({...lot}))
+    assert.equal(row.length,bays(lot))
+    assert.equal(row.filter(q=>q.role==='dispatch').length,row.length>1?1:0)
+    assert.equal(new Set(row.map(q=>q.company)).size,1)
+    const numbers=row.filter(q=>q.role!=='dispatch').map(q=>q.number)
+    assert.ok(numbers.every((v,i)=>v>=0&&v<32&&v===numbers[0]+i))
+    assert.ok(row.some(q=>q.role==='roll'||q.role==='sealed'))
+    const b=batch(),frame=b.frame(0,0,1,0)
+    for(const pass of ['shell','form','street','fine'])worksFront(b,frame,lot,pass)
+    for(const batch of [b.relief,b.fascia,b.panes,b.posters,b.lights]){
+      assert.ok(batch.pos.every(Number.isFinite)&&batch.tints.every(Number.isFinite))
+      for(let j=0;j<batch.pos.length;j+=3){
+        const x=batch.pos[j],y=batch.pos[j+1],depth=lot.depth/2-batch.pos[j+2]
+        assert.ok(Math.abs(x)<=lot.width/2+.01&&y<=4.87&&depth<=lot.depth*.461)
+        assert.ok(depth>=(lot.service?-1.42:-4.04))
+      }
+    }
+  }
 })
