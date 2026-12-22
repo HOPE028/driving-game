@@ -306,7 +306,7 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
     }
     for(const site of features.get(tile.id)??[]){
       if(site.plant)treeBed(b,site)
-      if(site.trail||site.pathEdge||site.rest)parkFeature(b,site,true)
+      if(site.trail||site.pathEdge||site.rest||site.canopy)parkFeature(b,site,true)
       if(site.pier)wharfDetail(b,site.pier,max)
       if(site.esplanade)seawall(b,site,true)
       if(site.dock)pierAccess(b,site,true)

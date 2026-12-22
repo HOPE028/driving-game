@@ -142,6 +142,7 @@ export const countyPlaces=[
   place('diamond','Diamond District','Diamond Avenue',389,470,1),
   place('marina','Rogers Yacht Basin','Rogers Yacht Basin',458,242,1),
   place('robins','Robbinsville','Carmine Drive',527,393,1),
+  place('arch','Robinson Arch','West Park 1 St',296.85,474,1),
   place('civic-park','Sheldon Park','Sheldon Drive',537,272,1),
   place('ocean','Ocean Avenue','Ocean Avenue',414,184,1),
   place('esplanade','Harbor Esplanade','Harbor Esplanade',545,610,1),
@@ -178,6 +179,7 @@ const drives=[
   tour('Harbor and islands','adams','institution','sullivan','paris','yards'),
   tour('Gotham after dark','mile','Amusement Wheel','Amusement Mile Arcade','Gotham Cathedral','Gotham Museum','botanical','asylum','Gotham University'),
   tour('Under the towers','Heights Tower','Uptown Exchange','Wayne Tower','Diamond Tower','Gotham Plaza','Port Adams Station'),
+  tour('Park lights','West Park Bank','arch','Reservoir Gatehouse','Robinson Pavilion','circus'),
   tour('Robinson Park to the beach','robinson','circus','essen','robins','carmine')
 ]
 

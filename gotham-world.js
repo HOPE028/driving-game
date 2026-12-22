@@ -17,7 +17,7 @@ import {contactShade,shopGlass,pavementFinish} from './gotham-finish.js'
 import {busStops} from './gotham-stops.js'
 import {streetTrees,courtyardPlants,treeTrunk} from './gotham-avenues.js'
 import {parkPlanting,parkPlan} from './gotham-trails.js'
-import {nursery} from './gotham-parks.js'
+import {nursery,lawnSurface,parkShade} from './gotham-parks.js'
 import {quayPlants} from './gotham-esplanade.js'
 import {plantingCapacity} from './gotham-courts.js'
 import {lighthouseBeam} from './gotham-east.js'
@@ -145,7 +145,9 @@ export function lightPlan(max,fault,clock,opposite){
 
 function plantGardens(root,b,city,photos,map){
   const trees=nursery(root,b,photos,map,plantingCapacity)
+  const shades=b.ultra?parkShade():null
   function trunk(x,y,z,h,k,ratio){
+    if(shades&&y<0)shades.add(x,z,h,ratio)
     trees.plant(x,y,z,h,k,ratio)
     treeTrunk(b.solids,x,z,h)
   }
@@ -161,7 +163,7 @@ function plantGardens(root,b,city,photos,map){
     for(let i=0;i<count;i++){
       const x=x0+w*random(),z=z0+d*random(),h=8+random()*16
       if(parkAt(x,z)!==park||!landAt(x,z)||beachAt(x,z)||reserved(x,z,6))continue
-      if(!planting.space({x,z},2.5,h))continue
+      if(!planting.claim({x,z},2.5,h))continue
       trunk(x,-.06,z,h,1+i%3,.43)
       planting.grove(x,z,i+Math.floor(x0*128))
       if(i%5===0&&!walks.walkAt(x+2,z,1.28))trees.plant(x+2,-.06,z,3.4,4,.69)
@@ -187,12 +189,13 @@ function plantGardens(root,b,city,photos,map){
   }
   trees.sites=streetTrees(city)
   for(const {x,z,h,k} of trees.sites)trunk(x,0,z,h,k,.35)
-  for(const {x,z,h,k,rise} of planting.trees){
+  for(const {x,z,h,k,rise,width} of planting.trees){
     if(k===4){
       if(photos)trees.plant(x,rise??-.057,z,h,4,.74)
-    }else trunk(x,-.057,z,h,k,.43)
+    }else trunk(x,-.057,z,h,k,width??.43)
   }
   trees.sites.push(...walks.paths,...walks.fronts,...planting.fixtures)
+  if(shades)trees.sites.push(...shades.groups.values())
   courtyardPlants(trees)
   for(const site of city.network.docks.walks){
     const {x,z,rx,rz,nx,nz}=site
@@ -245,10 +248,7 @@ function countyWorld(root,max,scene,city,spawn,scans,photos,ultra,buildings,frei
     rubber:new Batch('Gotham · tyre wear',null,{transparent:true,depthWrite:false}),
     walk:pavementFinish(facades.mat.map,ultra&&scans?.stucco),
     lawn:new Batch('Gotham · greenways',groundTexture('grass','monza'),{
-      onBeforeCompile(shader){
-        shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',
-          'diffuseColor*=texture2D(map,street.xz/13.);')
-      }
+      onBeforeCompile:lawnSurface(ultra)
     }),
     sand:new Batch('Gotham · tidal flats',groundTexture('grass','bahrain')),
     walkLights:pedestrianSignals(signalClock),

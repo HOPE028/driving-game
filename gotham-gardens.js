@@ -1,3 +1,4 @@
+import {terraceArch} from './gotham-arch.js'
 import {parkGravel} from './gotham-stone.js'
 import {parkPoster} from './gotham-posters.js'
 import {seat,lantern} from './gotham-greens.js'
@@ -10,12 +11,15 @@ const timber=[0x864a30,0x976340,0x90573a]
 function pathway(b,site,near){
   const {a,b:c,w,style}=site
   if(style==='circle'){
-    const p=(i,r,h)=>[a.x+Math.sin(Math.PI*i/16)*r,h,a.z+Math.cos(Math.PI*i/16)*r]
-    for(let j=0;j<32;j++){
+    const count=site.memorial?80:32
+    const rings=site.memorial?[4.55,11.88,12.17,13.32]:[2.2,4.89,5.47]
+    const p=(i,r,h)=>[a.x+Math.sin(Math.PI*i*2/count)*r,h,a.z+Math.cos(Math.PI*i*2/count)*r]
+    if(site.memorial)terraceArch(b,site,near)
+    for(let j=0;j<count;j++){
       if(!near)b.walk.quad(p(0,0,-.027),p(j,w,-.027),p(j+1,w,-.027),p(0,0,-.027),0xd5c4a5,b.ultra?parkGravel:undefined)
       else{
-        for(const r of [2.2,4.89,5.47])b.props.quad(p(j,r,-.013),p(j+1,r,-.013),
-          p(j+1,r+.175,-.013),p(j,r+.175,-.013),r===4.89?bronze:0x584f4c)
+        for(const r of rings)b.props.quad(p(j,r,-.013),p(j+1,r,-.013),
+          p(j+1,r+.175,-.013),p(j,r+.175,-.013),r===rings[1]?bronze:0x584f4c)
       }
     }
     return
@@ -154,7 +158,23 @@ function flowers(b,f,seed,near,solid){
   }
 }
 
+function canopyShade(b,canopy){
+  if(!b.contact)return
+  for(let i=0;i<canopy.length;i+=3){
+    const x=canopy[i],z=canopy[i+1],r=canopy[i+2]
+    const d=Math.max(.76,r*.156)
+    const stamp=(a,c,y,strength)=>b.contact.quad(
+      [x-a,y,z-c],[x+a,y,z-c],[x+a,y,z+c],[x-a,y,z+c],0xffffff,[-1,2,1,4],strength)
+    stamp(r,r*.91,-.033,.43)
+    stamp(d,d,-.027,.83)
+  }
+}
+
 export function parkFeature(b,site,near){
+  if(site.canopy){
+    if(near)canopyShade(b,site.canopy)
+    return
+  }
   if(site.trail){
     pathway(b,site,near)
     return

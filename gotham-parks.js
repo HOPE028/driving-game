@@ -6,6 +6,36 @@ import {shoots} from './max-leaves.js'
 import {gotham} from './gotham-layout.js'
 import {gardenCells} from './gotham-visibility.js'
 
+// Use the scan's fine blades close to a wheel and its greener and
+// drier patches at three scales. The oblique pass breaks the visible
+// 13 m grid across long lawns without another high-resolution map.
+export function lawnSurface(ultra){
+  return shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',ultra?`
+      vec2 meadow=street.xz;
+      vec3 sod=texture2D(map,meadow/10.3).rgb;
+      vec3 tuft=texture2D(map,mat2(.8,-.6,.6,.8)*meadow/3.16).rgb;
+      vec4 cover=texture2D(map,mat2(.383,.924,-.924,.383)*meadow/57.7);
+      float dry=smoothstep(.337,.637,cover.a+.38*(sod.r-sod.g));
+      vec3 straw=mix(vec3(1.03,1.04,1.39),vec3(1.79,1.23,1.22),dry);
+      vec3 blade=mix(sod,tuft,.56);
+      diffuseColor.rgb*=mix(blade,cover.rgb,.28)*straw;
+    `:'diffuseColor*=texture2D(map,street.xz/13.);')
+  }
+}
+
+// Keep the contact patches in the existing pavement batches. Grouping
+// the data into half tiles avoids keeping one scenery object per trunk.
+export function parkShade(){
+  const groups=new Map()
+  function add(x,z,h,ratio){
+    const i=Math.floor(x/120),j=Math.floor(z/120),id=i+65536*j
+    if(!groups.has(id))groups.set(id,{x:i*120+60,z:j*120+60,canopy:[]})
+    groups.get(id).canopy.push(x,z,h*ratio)
+  }
+  return {add,groups}
+}
+
 // Keep large street trees planted in their tree pits, including the
 // root flare of the closest mesh. Use the same stable colour on every
 // level of a tree and darken inner branches behind the outer leaves.

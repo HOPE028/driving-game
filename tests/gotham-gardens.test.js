@@ -1,13 +1,15 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {registerHooks} from 'node:module'
+import {planTrip} from '../city-guide.js'
 import {county} from '../gotham-county.js'
 import {parks,landAt,parkAt,beachAt,pavedCourt} from '../gotham-geography.js'
 import {vacant} from '../gotham-network.js'
 import {parkPlan,parkPlanting} from '../gotham-trails.js'
 import {parkPoster} from '../gotham-posters.js'
 import {kerbSlabs,thresholdSlabs,courtSlabs,courtApron,parkGravel} from '../gotham-stone.js'
-import {streetTrees,treeBed} from '../gotham-avenues.js'
+import {CityProps} from '../city-props.js'
+import {streetTrees,treeTrunk,treeBed} from '../gotham-avenues.js'
 import {parkFeature} from '../gotham-gardens.js'
 import {Batch} from '../scenery.js'
 
@@ -16,6 +18,7 @@ const hook=registerHooks({resolve(id,ctx,next){
   return {url:new URL('../vendor/three.module.min.js',import.meta.url).href,shortCircuit:true}
 }})
 const {streets}=await import('../city-scenery.js')
+const {parkShade}=await import('../gotham-parks.js')
 hook.deregister()
 
 const {network}=county
@@ -106,6 +109,104 @@ test('a gate has an open centre, luminous posts and a separate enamel name for e
     assert.ok(b.relief.pos.length>0&&b.relief.pos.every(Number.isFinite))
     assert.equal(b.solids.length,1)
   }
+})
+
+test('Park lights approaches the arch head on and follows the reservoir on public streets',()=>{
+  const {stops}=county.drives.find(t=>t.name==='Park lights')
+  assert.equal(stops[1].name,'Robinson Arch')
+  const arch=paths.find(p=>p.memorial)
+  let length=0
+  for(let i=1;i<stops.length;i++){
+    const a=stops[i-1],b=stops[i]
+    const leg=planTrip(b.spawn,b.name,county).route(a.spawn)
+    assert.ok(leg.legs.length)
+    for(const p of leg.points){
+      // The first point can be a flat projection of the starting car.
+      const road=county.locate(p.x,p.z,0)
+      assert.equal(road.surface,'asphalt')
+      assert.ok(!road.water&&Math.abs(road.baseY)<.1&&Math.abs(p.y??0)<.1)
+    }
+    if(i===1){
+      const [p,q]=leg.points.slice(-2)
+      const dx=arch.x-q.x
+      assert.ok(dx>69&&dx<123&&p.x<q.x)
+      assert.ok(Math.abs(q.z+dx*(q.z-p.z)/(q.x-p.x)-arch.z)<2.6)
+    }
+    if(i===2)assert.ok(leg.legs.some(l=>l.name==='Lake Terrace'))
+    length+=leg.length
+  }
+  assert.ok(length>8250&&length<9350)
+})
+
+test('the vault at Lake Terrace fits a wide car on both sides of the path and both piers stay solid',()=>{
+  const arch=paths.find(t=>t.memorial)
+  assert.ok(arch&&arch.style==='circle')
+  const b=scene(),props=new CityProps()
+  b.max=true
+  b.solid=(...box)=>props.addBox(...box)
+  parkFeature(b,arch,false)
+  const links=paths.filter(p=>p.style==='terrace')
+  assert.ok(links.length>25)
+  for(const site of fixtures)if(Math.hypot(site.x-arch.x,site.z-arch.z)<123)parkFeature(b,site,false)
+  for(const t of trees)if(t.k!==4&&Math.hypot(t.x-arch.x,t.z-arch.z)<123)treeTrunk(props,t.x,t.z,t.h)
+  for(const side of [-1,1]){
+    const car={spec:{length:5.34,width:2.36,height:1.74},bottomY:0,yaw:side*Math.PI/2}
+    for(let i=-22;i<=26;i+=.5){
+      car.x=arch.x+i
+      car.z=arch.z+side*1.83
+      assert.equal(county.locate(car.x,car.z,0).surface,'paving')
+      assert.equal(props.contact(car),null)
+    }
+    car.x=arch.x
+    car.z=arch.z+side*7.91
+    assert.ok(props.contact(car)?.object.height>=14)
+    for(const path of links){
+      const {a,b,w}=path
+      if(w<3)continue
+      car.yaw=Math.atan2(a.x-b.x,a.z-b.z)
+      for(const t of [0,.5,1]){
+        car.x=a.x+(b.x-a.x)*t+side*a.nx*1.74
+        car.z=a.z+(b.z-a.z)*t+side*a.nz*1.74
+        assert.equal(county.locate(car.x,car.z,0).surface,'paving')
+        assert.equal(props.contact(car),null)
+      }
+    }
+  }
+  b.solid=()=>assert.fail('the close pass must not add collision boxes')
+  parkFeature(b,arch,true)
+  assert.ok(b.posters.pos.length>=24&&b.relief.pos.length>2200)
+  assert.ok(b.walk.uv.some(t=>t>512))
+  for(const batch of [b.props,b.relief,b.walk,b.lights,b.posters]){
+    assert.ok(batch.pos.every(Number.isFinite)&&batch.coords.every(Number.isFinite))
+  }
+})
+
+test('each park has a second line of canopy, with clear paths and room for the roots',()=>{
+  const wood=trees.filter(t=>t.wood)
+  assert.ok(wood.length>4100&&wood.length<5400)
+  assert.equal(new Set(wood.map(t=>parkAt(t.x,t.z))).size,parks.length)
+  const plan=parkPlanting(network)
+  const shade=parkShade()
+  for(const {x,z,width,h} of wood){
+    assert.ok(width>.39&&width<.62&&h>7&&h<22)
+    assert.ok(!walkAt(x,z,1.64)&&vacant(network,x,z,5,0,h+.45))
+    assert.ok(!plan.claim({x:x+.91,z},2.5,h))
+    shade.add(x,z,h,width)
+  }
+  const b=scene()
+  let count=0
+  for(const group of shade.groups.values()){
+    assert.equal(group.canopy.length%3,0)
+    count+=group.canopy.length/3
+    for(let i=0;i<group.canopy.length;i+=3){
+      assert.ok(Math.abs(group.canopy[i]-group.x)<=60&&Math.abs(group.canopy[i+1]-group.z)<=60)
+    }
+    parkFeature(b,group,true)
+  }
+  assert.equal(count,wood.length)
+  assert.equal(b.solids.length,0)
+  assert.equal(b.contact.pos.length,count*24)
+  assert.ok(b.contact.pos.every(Number.isFinite))
 })
 
 test('walks meet at shared stations and the dressed forecourt follows a rotated tapered plot',()=>{

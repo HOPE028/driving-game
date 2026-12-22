@@ -55,7 +55,15 @@ export function contactShade(){
       shader.fragmentShader=varying+shader.fragmentShader.replace('#include <opaque_fragment>',`
         float weight=1.-smoothstep(.78,1.,abs(taper.x));
         float contact=1.-clamp(abs(taper.y),0.,1.);
-        diffuseColor.a=weight*contact*contact*diffuseColor.r;
+        // Canopy stamps occupy the second UV band. Soften all the
+        // way around each root instead of casting a straight edge.
+        float alpha=weight*contact*contact;
+        if(taper.y>1.5){
+          vec2 delta=taper-vec2(0.,3.);
+          alpha=1.-smoothstep(.0,1.,dot(delta,delta));
+          alpha*=alpha;
+        }
+        diffuseColor.a=alpha*diffuseColor.r;
         outgoingLight=vec3(.002,.003,.008);
         #include <opaque_fragment>
       `)

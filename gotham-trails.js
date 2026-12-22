@@ -1,4 +1,4 @@
-import {trace,landAt,parkAt,beachAt,reserved,pavedCourt} from './gotham-geography.js'
+import {trace,position,landAt,parkAt,beachAt,reserved,pavedCourt} from './gotham-geography.js'
 import {project,spatial,vacant,offset} from './gotham-network.js'
 import {hash} from './gotham-design.js'
 
@@ -235,6 +235,36 @@ function border(index,link,side){
   return spans
 }
 
+// At Broadway the two pavement runs diverge around Lake Terrace.
+// Follow their surveyed ends into a shared court and out to the path
+// around the reservoir. The arch spans the western approach.
+function terrace(paths,fronts,add){
+  const corner=position(299,474)
+  const at=(x,z)=>({x:corner.x+x,z:corner.z+z})
+  const centre=at(43,1.5)
+  const end=(samples,target,limit)=>{
+    let p
+    for(const q of samples){
+      const d=distance(target,q)
+      if(d<limit){p=q;limit=d}
+    }
+    return p
+  }
+  const tips=fronts.flatMap(f=>[f.a,f.b])
+  const north=end(tips,at(28,-17),6),south=end(tips,at(35,20),6)
+  const east=end(paths.filter(p=>p.style==='trail').map(p=>p.a),at(142,8),23)
+  if(!north||!south||!east)return
+  const path=(route,w)=>{
+    const line=ribbon(round(round(route)))
+    for(let i=1;i<line.length;i++)add(line[i-1],line[i],w,'terrace')
+  }
+  path([north,at(27,-13),at(31,-9.25),at(37,-7)],2.19)
+  path([south,at(31,15.7),at(33,11.1),at(38,9.78)],2.19)
+  path([at(24.4,1.5),centre,at(78,1.5),at(103,-2),east],3.77)
+  add(centre,centre,13.55,'circle')
+  paths.at(-1).memorial=true
+}
+
 export function parkPlan(network){
   if(plans.has(network))return plans.get(network)
   const index=spatial(),paths=[],fronts=[]
@@ -270,6 +300,7 @@ export function parkPlan(network){
     for(const side of [-1,1])streetSide(network,road,side,15,road.length-15,fronts,walkAt,add)
   }
   for(const site of fronts)if(site.entry)avenue(network,site,index,walkAt,add)
+  terrace(paths,fronts,add)
   const plan={paths,fronts,walkAt,border:(link,side)=>border(index,link,side)}
   plans.set(network,plan)
   return plan
@@ -346,6 +377,20 @@ export function parkPlanting(network,plan=parkPlan(network)){
     tree(offset(p,4.63,span%2?u:-u),seed,8.5+seed%68*.1)
     if(!entry&&!(seed%5))tree(offset(p,11+seed%9,-u),seed+257,11+(seed>>>9)%10)
   }
+  // A row of lanterns leads out of the vaulted entrance towards the
+  // water. Reserve the positions before the trees claim this walk.
+  let run=0,lamp=33
+  for(const {a,b,x,z,w,style} of paths){
+    if(style!=='terrace'||w<3)continue
+    run+=distance(a,b)
+    if(run<lamp)continue
+    const k=hash(Math.floor(x),Math.floor(z)),q={x,z,nx:a.nx,nz:a.nz}
+    for(const sign of [-1,1]){
+      fixture(offset(q,sign*(w+1.21)),a.nx*sign,a.nz*sign,k+47*sign,false)
+      if(k%2)fixture(offset(q,sign*(w+1.68),5.71),a.nx*sign,a.nz*sign,k+99,true)
+    }
+    lamp=run+15
+  }
   let station=0,next=8
   for(const link of paths){
     if(link.style!=='trail'&&link.style!=='avenue')continue
@@ -362,6 +407,55 @@ export function parkPlanting(network,plan=parkPlan(network)){
     if(k%5<3)tree(offset(q,-8.1,4.6),k+503,h+2)
     next=station+21+k%16
   }
+  // Deep borders behind the ironwork, and irregular groups on the
+  // inland side of walks. One side of a lake walk stays open for views.
+  // Use the same clearances on every setting, including the low mesh.
+  function wood(p,seed,count){
+    const kind=1+seed%3
+    const spread=6.8+(seed>>>9)%27*.11
+    const high=13.2+(seed>>>16)%59*.13
+    for(let i=0;i<count;i++){
+      const n=hash(seed,i+23)
+      const t=i*.94+(n%31)*.014
+      const u=(i-(count-1)*.5)*spread*.86+((n>>>6)%27-13)*.142
+      const v=Math.cos(t)*spread+((n>>>14)%27-13)*.38+(i%2)*5.8
+      const q=offset(p,v,u)
+      const h=high*(.58+((n>>>12)%47)*.01)
+      if(!free(q,3.31,h))continue
+      hold(q,3.31)
+      const k=n%5?kind:1+(n>>>6)%3
+      trees.push({x:q.x,z:q.z,seed:n,h,k,wood:true,width:.44+(n>>>9)%19*.009})
+      if(n%3===0)continue
+      for(let j=0;j<2+(n&1);j++){
+        const a=t+.59*j,r=2+(n>>>j)%8*.25
+        const x=q.x+Math.cos(a)*r,z=q.z+Math.sin(a)*r
+        if(clear(x,z)&&!walkAt(x,z,1)&&!reserved(x,z,1)&&vacant(network,x,z,1.6,0,3.4)){
+          trees.push({x,z,seed:n+j+1,h:1.24+(n>>>j)%13*.139,k:4})
+        }
+      }
+    }
+  }
+  for(const {p,seed,span} of fronts)if(span%6===2){
+    wood({...p,...offset(p,18+(seed>>>12)%23)},seed,6+seed%6)
+  }
+  let deep=0
+  for(const {a,b,x,z,style} of paths){
+    if(style!=='trail')continue
+    deep-=distance(a,b)
+    if(deep>0)continue
+    const seed=hash(Math.floor(x),Math.floor(z))
+    const q={x,z,nx:a.nx,nz:a.nz}
+    const reach=23+(seed>>>10)%33
+    const sign=seed&1?1:-1
+    const p=offset(q,reach*sign)
+    wood({...q,...(clear(p.x,p.z)?p:offset(q,-reach*sign))},seed,5+(seed>>>11)%7)
+    deep=84+seed%89
+  }
+  function claim(q,r,h){
+    if(!free(q,r,h))return false
+    hold(q,r)
+    return true
+  }
   // A grove repeats the same species in a loose crescent. Leave a
   // long sightline through the centre of the lawns and over the water.
   function grove(x,z,seed){
@@ -376,5 +470,5 @@ export function parkPlanting(network,plan=parkPlan(network)){
       trees.push({...q,seed,h,k:1+seed%3})
     }
   }
-  return {trees,fixtures,space:free,grove}
+  return {trees,fixtures,claim,grove}
 }
