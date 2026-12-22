@@ -58,7 +58,7 @@ function family(pid){
   for(const next of ids)for(const [child,parent] of rows)if(parent===next)ids.add(child)
   return rows.filter(([id])=>ids.has(id)).reduce((sum,[,,rss])=>sum+rss,0)
 }
-let server,watch,limit,peak=0
+let server,watch,limit,peak=0,success=false
 pressure()
 mkdirSync(lock)
 writeFileSync(lock+'/owner',owner,{flag:'wx'})
@@ -66,6 +66,9 @@ try{
   const out=mkdtempSync(resolve(temp,'county-view-'))
   server=await chromium.launchServer({channel:'chrome',headless:true,timeout:7000,
     args:['--disable-sync','--disable-background-networking','--disable-component-update',
+      // A short-lived test process never spans a Chrome update. Avoid
+      // leaving a macOS update clone behind if the memory guard fires.
+      ...(mac?['--disable-features=MacAppCodeSignClone']:[]),
       '--no-first-run','--renderer-process-limit=1','--js-flags=--max-old-space-size=384']})
   const pid=server.process().pid
   const check=()=>{
@@ -461,10 +464,21 @@ try{
     await browser.close()
   }
   await Promise.race([guard,inspect()])
+  success=true
 }finally{
   clearTimeout(limit)
   clearInterval(watch)
-  if(server)await server.kill().catch(()=>{})
+  if(server){
+    // Give Chrome time to release its temporary profile after a good run.
+    // A failed memory guard still ends the whole browser family immediately.
+    let timer
+    if(success)await Promise.race([
+      server.close().catch(()=>server.kill().catch(()=>{})),
+      new Promise(resolve=>{timer=setTimeout(resolve,1800)})
+    ])
+    clearTimeout(timer)
+    if(server.process().exitCode===null&&server.process().signalCode===null)await server.kill().catch(()=>{})
+  }
   console.log('Peak browser RSS',Math.round(peak/1024),'MiB')
   if(readFileSync(lock+'/owner','utf8')===owner)rmSync(lock,{recursive:true})
   pressure()
