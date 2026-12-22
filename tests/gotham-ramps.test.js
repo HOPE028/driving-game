@@ -22,6 +22,8 @@ const hook=registerHooks({resolve(id,ctx,next){
 const {streets}=await import('../city-scenery.js')
 const {buildExpressways,roadClearance}=await import('../gotham-bay-art.js')
 const {riverDistricts}=await import('../gotham-river-art.js')
+const {spanDetail}=await import('../gotham-spans.js')
+const {bridgeDesign,mainSpan}=await import('../gotham-bridges.js')
 const {bridgeTowers}=await import('../gotham-coast.js')
 const {countySigns,countySignPlan,paving,signalMount,vacant}=await import('../gotham-pavement.js')
 hook.deregister()
@@ -231,7 +233,13 @@ test('County bridge cables and sign supports clear every ramp without losing a d
   const b={metal:new Batch('steel'),lights:new Batch('lights')}
   b.frame=streets(b)
   countySigns(b,county,true)
-  bridgeTowers(b,county)
+  Object.assign(b,{halo(){},spill(){},max:true,ultra:true})
+  b.ashlar=new Batch('masonry')
+  for(const section of bridgeTowers(b,county)){
+    assert.ok(section.bridgeSection&&!section.span)
+    spanDetail(b,section)
+  }
+  for(const key of ['metal','lights','ashlar'])assert.ok(b[key].pos.every(Number.isFinite),key)
   const {ramps,streets:roads,highways}=county.network
   const beaches=roads.filter(r=>r.beach).reduce((n,r)=>n+(r.length>64?2:1),0)
   const crossings=highways.flatMap(r=>r.bridges).filter(([a,c])=>c-a>=850)
@@ -240,7 +248,33 @@ test('County bridge cables and sign supports clear every ramp without losing a d
   assert.equal(countySignPlan(county).filter(s=>s.faces[0].type==='drop').length,drops)
   const expected=panels+beaches+county.pavement.barricades.length+crossings.length*2+drops
   assert.equal(b.boards.pos.length/12,expected)
-  checkRampLanes(ramps,4.15,[b.metal,b.lights,b.boards])
+  checkRampLanes(ramps,4.15,[b.metal,b.lights,b.ashlar,b.boards])
+})
+
+test('each county crossing has its own portal and keeps hangers outside every travel lane',()=>{
+  const names=new Set(),styles=new Set()
+  const {network}=county
+  for(const road of network.highways)for(const [start,end] of road.bridges){
+    const {name,style,anchors,piers,width}=bridgeDesign(road,start)
+    names.add(name)
+    styles.add(style)
+    const station=t=>start+t*(end-start)
+    assert.ok(mainSpan(road,station((piers[0]+piers[1])/2)))
+    assert.ok(!mainSpan(road,start)&&!mainSpan(road,end))
+    for(let s=station(anchors[0]);s<=station(anchors[1]);s+=2){
+      const p=road.sample(s)
+      assert.ok(Math.max(p.left,p.right)<width-2,name+' deck edge')
+    }
+    for(const t of piers){
+      const p=road.sample(station(t))
+      assert.ok(Math.max(p.left,p.right)<width-3.47,name+' pier')
+      for(const k of [-width,width])assert.ok(vacant(network,p.x+k*p.nx,p.z+k*p.nz,5.7,-4,130,road),name)
+    }
+  }
+  assert.equal(names.size,7)
+  assert.equal(styles.size,7)
+  const east=network.highways.find(r=>r.key==='eastern')
+  assert.deepEqual(east.bridges.map(([s])=>bridgeDesign(east,s).name),['Robbinsville Crossing','Port Adams Crossing'])
 })
 
 test('County lights have a clear support and visible lenses for every approach',()=>{

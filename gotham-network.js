@@ -1,4 +1,5 @@
 import {position,landAt,beaches} from './gotham-geography.js'
+import {mainSpan} from './gotham-bridges.js'
 import {planLanes} from './gotham-lanes.js'
 import {streetProfile,backStreets} from './gotham-blocks.js'
 import {streetPlans} from './gotham-boroughs.js'
@@ -75,6 +76,7 @@ export function bridgeSupport(network,seg){
   const step=water?86:54
   if(Math.floor(a.s/step)===Math.floor(b.s/step))return
   if(piers.has(seg))return piers.get(seg)
+  if(water&&mainSpan(road,(a.s+b.s)/2))return
   const mid=road.sample((a.s+b.s)/2),foot=water?-2.5:0
   const pier=mid.y>4&&vacant(network,mid.x,mid.z,3,foot,mid.y-2,road)?
     {x:mid.x,z:mid.z,rx:mid.nx,rz:mid.nz,width:3.52,depth:4.02,foot}:null

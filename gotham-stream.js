@@ -1,4 +1,5 @@
 import {Box3,Vector3} from 'three'
+import {spanDetail} from './gotham-spans.js'
 import {treeBed,treeTrunk} from './gotham-avenues.js'
 import {wharfDetail} from './gotham-coast.js'
 import {streetView,reflections,detachReflections} from './gotham-visibility.js'
@@ -214,6 +215,7 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
     }
     for(const site of features.get(id)??[]){
       if(site.kind)landmark(b,site)
+      if(site.bridgeSection)spanDetail(b,site)
       if(site.trail||site.pathEdge||site.rest)parkFeature(b,site,false)
       // Start the request with the lit shell. Even at highway speed
       // the decoder has several seconds before the street comes into view.

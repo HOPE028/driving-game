@@ -264,7 +264,7 @@ function countyWorld(root,max,scene,city,spawn,scans,photos,ultra,buildings,frei
   let signalSecond=-1
   banks(b,city)
   const docks=waterfront(b,city,clock,vacant)
-  bridgeTowers(b,city)
+  const spans=bridgeTowers(b,city)
   countySigns(b,city,max)
   const trees=plantGardens(root,b,city,max&&photos,lights.map)
   b.courtPlant=trees.plant
@@ -305,7 +305,7 @@ function countyWorld(root,max,scene,city,spawn,scans,photos,ultra,buildings,frei
   if(max)b.exterior=(site,add)=>streamExterior(site,lighting.lighting,lights.map,add,ready)
   const finish=max?nightPaint(scene,meshes,lights.map):null
   const water=harborWater(root,lights.map,clock,max)
-  const blocks=countyStream(root,b,city,max,weather,finish,lights,city.junctions.nodes,spawn,[...docks,...trees.sites])
+  const blocks=countyStream(root,b,city,max,weather,finish,lights,city.junctions.nodes,spawn,[...docks,...trees.sites,...spans])
   // A tree behind the car and a factory around the corner may be
   // invisible at spawn. Compile one example per material in the same
   // colour space as the first driving frame, before the view is culled.

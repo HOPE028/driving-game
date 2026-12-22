@@ -3,8 +3,6 @@ import {Batch} from './scenery.js'
 import {shores,parks,lakes,beaches,piers,contains,landAt,shallowsEnd,tide,runways} from './gotham-geography.js'
 import {mooring} from './gotham-marina.js'
 import {pylon} from './gotham-pylons.js'
-import {offset} from './gotham-network.js'
-import {vacant} from './gotham-pavement.js'
 
 function slab(batch,points,holes,y,color){
   const contour=ring=>ring.map(p=>new T.Vector2(p.x,p.z))
@@ -87,75 +85,7 @@ export function banks(b,layout){
   }
 }
 
-// Deck lighting and delineation continue past the final span. A pier is
-// only built where there is clear space down to the water.
-export function bridgeTowers(b,layout){
-  const iron=0x606f80,white=0xc4e8ff
-  for(const road of layout.network.highways)for(const [start,end] of road.bridges){
-    const length=end-start
-    if(length<850)continue
-    // Span all the acceleration lanes, including where a slip joins
-    // near a tower. Keep the cables in the same plane as the legs.
-    let span=16.45
-    for(const p of road.line)if(p.s>=start&&p.s<=end)span=Math.max(span,p.left+3,p.right+3)
-    const height=Math.min(86,length*.075)
-    // The second Kane approach turns off next to the east anchorage.
-    const inset=road.key==='trigate'&&start>road.length/2?.343:.3
-    const left=start+length*inset,right=end-length*inset
-    for(const s of [left,right]){
-      const p=road.sample(s),f=b.frame(p.x,p.z,p.nx,p.nz)
-      const base=p.y
-      for(const side of [-1,1]){
-        const x=side*span
-        f.box(x,(base-4)/2,0,5.7,base+6,8.7,0x58616b,b.metal)
-        f.box(x,base+height*.48,0,3.84,height*1.05,5.3,iron,b.metal)
-        f.box(x,base+height,0,4.4,2.55,6,0x899690,b.metal)
-        f.box(x,base+height+1.8,0,.86,.81,1,0xff3b37,b.lights)
-        for(const u of [-1.51,1.51])f.box(x+u,base+height*.58,0,.38,height*.79,5.44,white,b.lights)
-      }
-      for(const h of [.29,.8,.945]){
-        f.box(0,base+height*h,0,2*span,2.3,3.15,iron,b.metal)
-        f.box(0,base+height*h-1.19,0,2*span-3,.18,3.17,0xffcd76,b.lights)
-      }
-    }
-    // Bring both anchorages in past any merging road. The outer
-    // cables need clearance themselves until their rise carries them
-    // over traffic. Moving just the vertical hangers leaves a low wire.
-    function anchor(edge,tower){
-      const dir=Math.sign(tower-edge)
-      let at=edge
-      const low=Math.sqrt(7/height)
-      for(let s=edge;Math.abs(s-at)<low*Math.abs(tower-at)&&dir*(tower-s)>32;s+=4*dir){
-        const p=road.sample(s)
-        for(const side of [-1,1]){
-          const q=offset(p,side*span)
-          if(!vacant(layout.network,q.x,q.z,1,p.y,p.y+8,road))at=s+8*dir
-        }
-      }
-      return at
-    }
-    const first=anchor(start,left),lastAnchor=anchor(end,right)
-    for(const [a,c] of [[first,left],[left,right],[right,lastAnchor]]){
-      const count=Math.ceil((c-a)/17)
-      for(const side of [-1,1]){
-        let last
-        for(let i=0;i<=count;i++){
-          const t=i/count,p=road.sample(a+t*(c-a))
-          const q=offset(p,side*span)
-          const rise=a===first?t*t:c===lastAnchor?(1-t)**2:1-3.52*t*(1-t)
-          const top=p.y+height*rise+1.2
-          const high=[q.x,top,q.z],low=[q.x,top-.49,q.z]
-          if(last)b.metal.quad(last.high,high,low,last.low,0x8b9eaf)
-          last={high,low}
-          if(!vacant(layout.network,q.x,q.z,.7,p.y,top+.4,road))continue
-          const f=b.frame(q.x,q.z,p.nx,p.nz)
-          f.box(0,(top+p.y)/2,0,.14,top-p.y,.14,iron,b.metal)
-          f.box(0,top+.12,0,.42,.37,.42,white,b.lights)
-        }
-      }
-    }
-  }
-}
+export {bridgeTowers} from './gotham-spans.js'
 
 // Distant cranes, markers and dock lights need a silhouette. Bolts,
 // fenders, piles and decking are added only within the detail radius.

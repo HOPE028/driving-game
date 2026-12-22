@@ -29,8 +29,13 @@ const level=process.argv.includes('recovery')?4:0
 const brief=display||parcel||process.argv.includes('brief')
 const dock=process.argv.includes('dock')
 // Sweep forwards while crossing multiple tile and detail boundaries.
+const audit=process.argv.includes('audit')
 const profile=process.argv.includes('profile')
-const approach=process.argv.includes('approach')
+// A main span can be hundreds of metres from the nearest building.
+// Exercise the same speed with a portal crossing instead of a block sweep.
+const crossing=process.argv.includes('crossing')
+const approach=crossing||process.argv.includes('approach')
+if(crossing&&!name.startsWith('highway='))throw Error('Select a highway bridge')
 if(approach&&!/^(highway|terminal)=/.test(name))throw Error('Choose a highway or the terminal for the approach sweep')
 const skyline=process.argv.includes('skyline')
 const custom=/^(street|ramp|node|court|highway|terminal)=/.test(name)
@@ -88,11 +93,25 @@ try{
       return path.startsWith(root)?route.fulfill({path}):route.abort()
     })
     await page.goto(url)
-    const meta=await page.evaluate(async({name,wet,ultra,skyline,dial,corner,arrival,dock,parcel,display,level,approach,profile,uhd})=>{
+    const meta=await page.evaluate(async({name,wet,ultra,skyline,dial,corner,arrival,dock,parcel,display,level,approach,profile,uhd,audit,crossing})=>{
       const T=await import('three')
       const {county}=await import('/gotham-county.js')
       const {landmarks,piers}=await import('/gotham-geography.js')
       const {loadCounty}=await import('/gotham-world.js')
+      // Opt in only for diagnosing a location, never during timing runs.
+      if(audit){
+        const {Batch}=await import('/scenery.js')
+        const draw=Batch.prototype.quad
+        Batch.prototype.quad=function(a,b,c,d,...rest){
+          for(const p of [a,b,c,d])if(!p.every(Number.isFinite))throw Error(this.name+' bad vertex '+p)
+          return draw.call(this,a,b,c,d,...rest)
+        }
+        const box=T.BufferGeometry.prototype.computeBoundingBox
+        T.BufferGeometry.prototype.computeBoundingBox=function(){
+          if(this.attributes.position?.array.some(n=>!Number.isFinite(n)))throw Error('Invalid position')
+          return box.call(this)
+        }
+      }
       const {closestStreet}=await import('/gotham-network.js')
       const [mode,ref,arm,lane,look]=name.split(/[=/]/)
       const inside=mode==='court'&&lane!==undefined
@@ -223,6 +242,14 @@ try{
         const mesh=event.child
         if(mesh.isMesh)loaded.add(mesh)
       })
+      let portal,crossed=false
+      if(crossing){
+        const {bridgeDesign}=await import('/gotham-bridges.js')
+        const along=Math.sign(Number(lane)||10.6)
+        portal=road.bridges.flatMap(([a,b])=>bridgeDesign(road,a).piers.map(t=>a+(b-a)*t))
+          .find(s=>(s-p.s)*along>5&&(s-p.s)*along<428)
+        if(portal===undefined)throw Error('Choose a start within 428 m before a bridge tower')
+      }
       const heading=highway?Math.sign(Number(lane)||10.6):junction?.dir??road.oneWay??(manual||Math.cos(car.yaw)*p.nx-Math.sin(car.yaw)*p.nz>0?1:-1)
       window.sweep=async(seconds,begin,end,inspect)=>{
         const stats=[],cost=[],submitted=[],slow=[],programs=[]
@@ -234,6 +261,10 @@ try{
           const now=await new Promise(requestAnimationFrame)
           const t=Math.min(1,(now-start)/(seconds*1000))
           const at=road.sample(Math.max(0,Math.min(road.length,p.s+heading*(begin+(end-begin)*t))))
+          if(crossing){
+            if(county.locate(at.x,at.z,road.level).water)throw Error('Deck discontinuity at '+at.s)
+            if(Math.abs(at.s-portal)<4)crossed=true
+          }
           const shift=highway?(Number(lane)||10.6):road.laneOffsets?.[0]??(road.oneWay||road.service?0:heading*Math.min(2.5,road.width*.4))
           car.x=at.x+shift*at.nx;car.z=at.z+shift*at.nz
           car.yaw=Math.atan2(-heading*at.nz,heading*at.nx)
@@ -358,7 +389,7 @@ try{
         })
         const samples=stats.slice(3).sort((a,b)=>a-b)
         const cpu=cost.slice(3).sort((a,b)=>a-b)
-        return {...(profile?{slow,programs}:{}),...(approach?{layers}:{}),frames:stats.length,median:samples[Math.floor(samples.length*.5)],
+        return {...(crossing?{crossed}:{}),...(profile?{slow,programs}:{}),...(approach?{layers}:{}),frames:stats.length,median:samples[Math.floor(samples.length*.5)],
           submit95:cpu[Math.floor(cpu.length*.95)],meanTriangles:Math.round(submitted.reduce((a,b)=>a+b,0)/submitted.length),
           p95:samples[Math.floor(samples.length*.95)],
           p99:samples[Math.floor(samples.length*.99)],long:samples.filter(t=>t>50).length,
@@ -368,7 +399,7 @@ try{
       return {name,street:road.name,county:county.county,wet,ultra,
         ...(uhd?{width:renderer.domElement.width,height:renderer.domElement.height,uhd}:
           display?{width:quality.width,height:quality.height,level}:{})}
-    },{name,wet,ultra,skyline,dial,corner,arrival,dock,parcel,display,level,approach,profile,uhd})
+    },{name,wet,ultra,skyline,dial,corner,arrival,dock,parcel,display,level,approach,profile,uhd,audit,crossing})
     console.log(meta)
     if(uhd)assert.equal(meta.width*meta.height,3840*2160)
     if(dial){
@@ -396,12 +427,13 @@ try{
       assert.deepEqual(errors,[])
       await page.screenshot({path:out+'/'+i+'.jpg',type:'jpeg',quality:92,timeout:2500})
       console.log(i,result)
+      if(crossing&&i===3)assert.ok(result.crossed,'Missed bridge portal')
       if(approach)for(const [outer,layer] of Object.entries(result.layers)){
         totals.set(outer,(totals.get(outer)??0)+layer.count)
         assert.equal(layer.late,0,'Detail reached the camera before its geometry was ready at '+outer+' m')
       }
     }
-    if(approach)assert.equal(totals.size,3,'Expected to cross all three additive ranges')
+    if(approach&&!crossing)assert.equal(totals.size,3,'Expected to cross all three additive ranges')
     console.log(out)
     await page.close()
     await browser.close()

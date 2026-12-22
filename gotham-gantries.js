@@ -1,5 +1,6 @@
 import {Batch,texture} from './scenery.js'
 import {clamp,closestStreet,offset,vacant} from './gotham-network.js'
+import {bridgeDesign} from './gotham-bridges.js'
 import {landmarks} from './gotham-geography.js'
 
 const sides=[-1,1]
@@ -94,11 +95,11 @@ export function countySignPlan(layout){
   }
   for(const road of network.highways)for(const [start,end] of road.bridges){
     if(end-start<850)continue
-    const name=road.key==='merchant'?'Merchants Bridge':road.key==='brown'?'Brown Bridge':
-      road.key==='trigate'&&start>road.length/2?'Robert Kane Bridge':'Trigate Bridge'
+    const {name,style}=bridgeDesign(road,start)
+    const crossing=road.key==='eastern'?'GOTHAM PARKWAY':style==='fan'?'GOTHAM COUNTY':null
     for(const dir of sides){
       const s=dir>0?start:end
-      single(road,s,dir,{name,type:'bridge'},s-84,s+84)
+      single(road,s,dir,{name,type:'bridge',crossing},s-84,s+84)
     }
   }
   return signs
@@ -110,7 +111,7 @@ const headers={
 }
 const range=m=>m<1000?m+' m':(m/1000).toFixed(1)+' km'
 
-function paintFace(c,{name,type,number,metres,lanes}){
+function paintFace(c,{name,type,number,metres,lanes,crossing}){
   const exit=type==='exit',closed=type==='closed',danger=type==='sand'||type==='drop'
   const green=exit||type==='next'||type==='local'||type==='entry'
   c.fillStyle=closed?'#7d3025':danger?'#925011':green?'#075344':'#123562'
@@ -118,7 +119,7 @@ function paintFace(c,{name,type,number,metres,lanes}){
   c.lineWidth=2.5
   c.strokeStyle='#e8f7ec'
   c.strokeRect(4,4,248,104)
-  const title=number?(exit?'EXIT ':'NEXT EXIT ')+number:headers[type]
+  const title=number?(exit?'EXIT ':'NEXT EXIT ')+number:(crossing??headers[type])
   c.fillStyle=exit?'#ffd059':closed?'#ffdb9b':'#d7f8ee'
   c.fillRect(10,10,metres?148:236,26)
   c.font='bold 20px Arial'
