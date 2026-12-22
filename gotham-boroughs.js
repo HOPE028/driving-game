@@ -23,6 +23,25 @@ function theatreBlock([a,b]){
   return line
 }
 
+// At a turn shared by two roads, keep the averaged tangent inside
+// the paved intersection. Each stop bar needs its own true approach,
+// including the two streets which change name on the far side.
+function stopTangents(line,centre){
+  const result=[]
+  for(const [i,p] of line.entries()){
+    if(Math.hypot(p.x-centre.x,p.z-centre.z)>.001){
+      result.push(p)
+      continue
+    }
+    const inset=q=>{
+      const u=q.x-p.x,v=q.z-p.z,k=12/Math.hypot(u,v)
+      return {x:p.x+u*k,z:p.z+v*k}
+    }
+    result.push(inset(line[i-1]),p,inset(line[i+1]))
+  }
+  return result
+}
+
 // Each survey row records the two kerb lines and how many cross streets
 // fit before the next row. This lets adjoining grids fan out, follow a
 // headland, or turn a corner together without stretching the waterfront.
@@ -128,7 +147,7 @@ export function streetPlans(blocks=[]){
   avenue('Museum Row',[330,291,342,273,355,244,354,239,392,251])
   avenue('Botanical Drive',[354,295,377,294])
   avenue('Hill Street',[416,194,410,211])
-  avenue('Rogers Yacht Basin',[431,194,435,205,438,212,439,224,449,238,465,246,493,246,505,242])
+  avenue('Rogers Yacht Basin',[431,194,435,205,438,212,439.31,217.5,439.26,220.8,439,224,442.29,227,449,238,465,246,493,246,505,242])
   street('Boardwalk',[438,212,506,216])
   bridge('East River Road',[416,194,430,207,439,224,448,251,459,261,474,270,477,282,480,304,474,327,470,351,455,371,433,384])
   bridge('Old Gotham Road',[396.5,195,410,211,404,226,392,251,377,294,377,300,365,313,350,333,342,358])
@@ -202,8 +221,12 @@ export function streetPlans(blocks=[]){
   avenue('Broadway',[240,425,267,439,273,457,299,474,315,497,315,518])
   avenue('South Park Avenue',[313,549,316,590,318,610,341,629])
   avenue('East Broadway',[414,601,442,602,501,579,530,563])
-  avenue('Times Square',[341,629,363,619,383,609,393,606,405,579,408,578,414,601])
-  avenue('Theatre Row',[393,606,414,601])
+  // Meet Sixth Avenue exactly. A separate start on the west kerb
+  // created two phantom junctions within 13 m of the Theatre Row lights.
+  const stage=[392.5+13/3*(20.5/97),606.25]
+  avenue('Times Square',[341,629,363,619,383,609,...stage,405,579,408,578,414,601])
+  // Rejoin the original kerb before the Orpheum forecourt.
+  avenue('Theatre Row',[...stage,398,606-25/21,414,601])
   avenue('Design Way',[414,601,408,617])
   avenue('Gotham Plaza',[393,581,403,602,408,617,397,645,398,653,411,658,428,665,422,673])
   bridge('Central Avenue',[267,439,283,424,298,421,344,418,430,394,455,371])
@@ -351,6 +374,14 @@ export function streetPlans(blocks=[]){
   for(const road of plans.slice(first))road.freight=true
   const sixth=plans.find(p=>p.name==='Diamond 6 St')
   sixth.line=theatreBlock(sixth.line)
+  for(const r of plans){
+    if(r.name==='Times Square'||r.name==='Grand Circus')r.line=stopTangents(r.line,position(405,579))
+    if(r.name==='Times Square'){
+      r.line=stopTangents(r.line,position(...stage))
+      r.line=stopTangents(r.line,position(408,578))
+    }
+    if(r.name==='East River Road'||r.name==='Rogers Yacht Basin')r.line=stopTangents(r.line,position(439,224))
+  }
   return plans
 }
 

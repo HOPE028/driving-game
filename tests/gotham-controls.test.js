@@ -4,6 +4,7 @@ import {county} from '../gotham-county.js'
 import {offset} from '../gotham-network.js'
 import {signalPhase,secondsToGreen} from '../city-traffic.js'
 import {nextLight,yieldAhead} from '../city-signals.js'
+import {movements} from '../gotham-crossings.js'
 import {CountyTraffic} from '../gotham-traffic.js'
 
 const {nodes}=county.junctions
@@ -52,8 +53,49 @@ test('every five, six and seven leg crossing has controlled incoming lanes and s
       assert.equal(secondsToGreen(n,phase,start+12),n.phaseCount*14-12)
     }
   }
-  assert.equal(total,60)
+  assert.equal(total,61)
   assert.equal(Math.max(...rows)+1,rows.size)
+})
+
+test('Theatre Row, Grand Circus and the yacht basin stop every approach on the correct phase',()=>{
+  const sim=new CountyTraffic([vehicle],'quiet',county.spawn,county)
+  sim.cars=[]
+  const player={x:0,z:0,groundY:40}
+  for(const [street,cross,legs,phases] of [
+    ['Theatre Row','Diamond 6 Ave',5,3],['Times Square','Grand Circus',4,2],
+    ['Rogers Yacht Basin','East River Road',4,3]
+  ]){
+    const matches=nodes.filter(n=>[street,cross].every(name=>n.arms.some(r=>r.road.name===name)))
+    assert.equal(matches.length,1,street)
+    const [n]=matches
+    assert.equal(n.legs,legs)
+    assert.equal(n.heads.length,legs)
+    assert.equal(n.phaseCount,phases)
+    for(const a of n.heads){
+      assert.ok(a.zebra&&a.stop>15)
+      const car=driver(a,9),t=14*(phases+a.axis)-n.signalOffset
+      const red=nextLight(car,t+14,county)
+      assert.ok(red?.node===n&&!red.green&&red.distance===9,a.road.name)
+      assert.ok(nextLight(car,t,county).green)
+      car.path=sim.plan(car)
+      sim.time=t+14
+      sim.pace(car,player)
+      const slow=car.goal
+      sim.time=t
+      sim.pace(car,player)
+      assert.ok(slow<car.goal,a.road.name)
+    }
+    if(street==='Theatre Row'){
+      const [fork]=n.heads.filter(a=>a.road.name==='Times Square'&&a.dir===-1)
+      assert.deepEqual(movements(fork),{ahead:false,left:true,right:true})
+      assert.ok(!nodes.some(b=>b!==n&&Math.hypot(b.x-n.x,b.z-n.z)<30))
+    }
+    if(cross==='Grand Circus'){
+      const head=n.heads.find(a=>a.road.name===street&&a.dir===1)
+      assert.ok(n.heads.some(h=>h.axis===head.axis&&h.road.name===cross))
+      assert.deepEqual(movements(head),{ahead:true,left:false,right:true})
+    }
+  }
 })
 
 test('all street exits have either a signal or a give-way point, independent of the flyovers',()=>{

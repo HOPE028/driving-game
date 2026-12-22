@@ -30,7 +30,7 @@ export function screens(lot){
   const first=Math.min(22,top-5.9,w*1.22)
   if(first<3)return []
   const rows=[[5.9,first,programme(lot)]]
-  if(lot.neon&&top>5.9+first+6.4)rows.push([6.52+first,Math.min(19,top-6.52-first),programme(lot,true)])
+  if(lot.neon&&top>5.9+first+6.4)rows.push([6.52+first,Math.min(19,w*1.22,top-6.52-first),programme(lot,true)])
   const screens=[],used=new Set(rows.map(r=>r[2]))
   for(const [base,h,main] of rows){
     const n=Math.min(3,Math.ceil(w/(1.61*h)))

@@ -204,25 +204,25 @@ export function curbstones(b,seg,edges){
 // branch gets a shorter guide which ends before it crosses the through
 // lanes. Never route an arrow into an outgoing one-way in reverse.
 export function movements(a){
-  const {node,road,point,dir,s}=a
-  let straight=(dir>0?road.length-s:s)>8?road:null
+  const {node,road,point,dir}=a
+  let straight
   let best=.84
   const choices=[]
   for(const arm of node.arms){
     const other=arm.road
-    if(other===road)continue
     for(const sign of sides){
+      if(other===road&&sign!==dir)continue
       if(other.oneWay&&other.oneWay!==sign)continue
       if((sign>0?other.length-arm.s:arm.s)<9)continue
-      const p=other.sample(arm.s+sign*8)
+      const p=other.sample(arm.s+sign*16)
       const turn=dir*sign*(point.nx*p.nz-point.nz*p.nx)
       const forward=dir*sign*(point.nx*p.nx+point.nz*p.nz)
       if(forward<-.72)continue
-      // A borough boundary can change the name of a through street.
-      // Keep the best-aligned legal continuation over a skew turn.
+      // At the theatre and the circus the named avenue turns the corner.
+      // The straight-ahead arrow belongs to the best aligned departure.
       const choice={turn}
       choices.push(choice)
-      if(straight!==road&&forward>best){best=forward;straight=choice}
+      if(forward>best){best=forward;straight=choice}
     }
   }
   let left=false,right=false
@@ -268,7 +268,8 @@ export function junctionGuides(b,network,a){
   }
   if(!a.zebra||stop<20||road.oneWay)return
   const other=node.approaches.find(c=>c.road===road&&c.dir!==dir&&!c.lead)
-  const through=moves.ahead&&other?.zebra
+  // Never carry dashed lane lines around the bend across a different phase.
+  const through=moves.ahead&&other?.zebra&&other.axis===a.axis
   const main=through&&!node.arms.some(c=>c.road!==road&&c.s>8&&c.s<c.road.length-8&&
     (c.road.width>road.width||c.road.width===road.width&&c.road.id<road.id))
   const limit=main?stop+other.stop-5.16:Math.min(stop*.64,stop-9)

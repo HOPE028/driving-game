@@ -354,6 +354,17 @@ test('per-row trim uploads reuse only the immutable triangle pattern',()=>{
   }
 })
 
+test('upper LED panels respect the width of narrow nightlife frontages',()=>{
+  for(let width=15.01;width<75;width+=.25){
+    const panels=screens({width,baseHeight:70,seed:681,neon:true})
+    assert.ok(panels.length>=2)
+    for(const p of panels){
+      assert.ok(Math.abs(p.u)+p.w/2<width/2)
+      assert.ok(p.w/p.h<1.61&&p.w/p.h>.68)
+    }
+  }
+})
+
 test('Times Square fits each LED cabinet at its setback and keeps the clock and theatre slots free',()=>{
   const square=landmarks.find(s=>s.kind==='square')
   const sites=parcels(county.network,square.x,square.z,780).filter(l=>l.billboard)
