@@ -2,12 +2,65 @@ import {stopArt,transitCells} from './gotham-bus-art.js'
 import {decalCount,fleetMarks} from './gotham-liveries.js'
 import {Batch,texture} from './scenery.js'
 import {clamp,closestStreet,offset,vacant} from './gotham-network.js'
+import {rod} from './gotham-spans.js'
 import {bridgeDesign} from './gotham-bridges.js'
 import {nameplates,typeRows} from './gotham-lettering.js'
 import {landmarks} from './gotham-geography.js'
 
 const sides=[-1,1]
 const steel=0x687584,dark=0x263542,white=0xf5f1dc
+
+// Keep the cantilever inside the same surveyed envelope as the board.
+// One tapered post, two box chords and a Warren web share the road steel.
+// The spacing is in metres so long crossings get extra bays.
+function truss(b,f,y,foot,tip){
+  const metal=b.metal,alloy=0x98a7b2
+  const at=(x,h,z)=>f.at(x,y+h,z)
+  const box=(x,h,z,w,H,d,c)=>f.box(x,y+h,z,w,H,d,c,metal)
+  const dir=Math.sign(tip-foot),reach=Math.abs(tip-foot)
+  const bays=Math.ceil(reach/1.48)
+  const side=(i,h,r)=>at(foot+r*Math.cos(i*Math.PI/4),h,.1+r*Math.sin(i*Math.PI/4))
+  // Galvanised shaft with a cast shoe, service hatch and two beam clamps.
+  for(let i=0;i<8;i++){
+    metal.quad(side(i,.3,.274),side(i+1,.3,.274),side(i+1,7.96,.191),side(i,7.96,.191),
+      alloy,undefined,.66+.31*Math.sin(i*Math.PI/4))
+  }
+  // Tie outboard shoes back into the parapet, 62 cm in from the post.
+  box(foot-Math.sign(foot)*.29,.212,.1,foot?1.29:.65,.492,.664,steel)
+  box(foot,.49,.1,.62,.09,.62,alloy)
+  box(foot,1.93,-.171,.23,.64,.064,dark)
+  box(foot,7.98,.1,.43,.1,.43,alloy)
+  for(const h of [6.08,7.63]){
+    box(foot,h,.1,.55,.48,.59,steel)
+    box((foot+tip)/2,h,.123,reach,.215,.36,alloy)
+    for(const z of [-.062,.308])f.wall(metal,(foot+tip)/2,y+h,z,reach,.113,undefined,steel)
+  }
+  const joint=i=>at(foot+(tip-foot)*i/bays,i%2?7.63:6.08,.132)
+  for(let i=0;i<bays;i++)rod(metal,joint(i),joint(i+1),.145,alloy)
+  rod(metal,at(foot,5.53,.12),at(foot+dir*1.74,6.09,.12),.19,steel)
+  box(tip,6.86,.116,.155,1.61,.24,steel)
+}
+
+// The driver sees projecting lamp housings and a lit lower rim. On
+// the reverse side each panel is channelled and clamped to both chords.
+function panelHardware(b,f,x,y,width){
+  const {metal,lights}=b,aluminium=0xaab6be
+  const bar=(u,h,z,w,H,d,c)=>f.box(x+u,y+h,z,w,H,d,c,metal)
+  for(let i=-3;i<=3;i++)
+    f.wall(metal,x,y+6.86+i*.368,-.146,width,.056,undefined,steel)
+  for(const h of [5.49,8.23])bar(0,h,-.269,width+.12,.068,.304,aluminium)
+  for(const k of sides){
+    bar(k*width*.5,6.86,-.266,.067,2.72,.318,aluminium)
+    const u=k*width*.248
+    bar(u,6.86,-.094,.163,2.76,.159,steel)
+    for(const h of [6.08,7.63])bar(u,h,.324,.238,.32,.07,steel)
+    bar(u,8.288,-.35,.129,.125,.666,aluminium)
+    bar(u,8.265,-.659,1.39,.173,.267,dark)
+    const point=(s,h,z)=>f.at(x+u+s*.614,y+h,z)
+    lights.quad(point(-1,8.17,-.551),point(1,8.17,-.551),
+      point(1,8.166,-.775),point(-1,8.166,-.775),0xfff6da,undefined,1.61)
+  }
+}
 
 // Keep the post clear of every lane and leave room above the faces.
 // A neighbouring ramp can be climbing through the height of the truss.
@@ -208,8 +261,11 @@ export function countySigns(b,layout,max){
     const pair=faces.length===2,mid=faces[0].lanes===2?8.5:road.kind==='highway'?6.82:0
     const size=pair?6.15:6.1
     const tip=mid+(foot>mid?-1:1)*(pair?6.29:size/2)
-    frame.box(foot,p.y+3.53,0,.36,7.07,.37,steel,b.metal)
-    frame.box((foot+tip)*.5,p.y+6.88,0,Math.abs(foot-tip),.39,.42,steel,b.metal)
+    if(b.ultra)truss(b,frame,p.y,foot,tip)
+    else{
+      frame.box(foot,p.y+3.53,0,.36,7.07,.37,steel,b.metal)
+      frame.box((foot+tip)*.5,p.y+6.88,0,Math.abs(foot-tip),.39,.42,steel,b.metal)
+    }
     for(const [i,face] of faces.entries()){
       const x=face.panel%cols,y=Math.floor(face.panel/cols)
       if(face.panel===count){
@@ -226,7 +282,8 @@ export function countySigns(b,layout,max){
       frame.box(u,p.y+6.86,-.28,size+.09,2.78,.24,dark,b.metal)
       frame.wall(b.boards,u,p.y+6.86,-.41,size,2.69,
         [(x+.005)/cols,1-(y+.987)/rows,(x+.995)/cols,1-(y+.013)/rows],0xffffff,1.28)
-      frame.box(u,p.y+8.3,-.77,size*.68,.065,.14,white,b.lights)
+      if(b.ultra)panelHardware(b,frame,u,p.y,size)
+      else frame.box(u,p.y+8.25,-.453,size*.68,.065,.14,white,b.lights)
     }
   }
   if(b.ultra)nameplates(b,c,canvas.height-(labels+1)*h,h)

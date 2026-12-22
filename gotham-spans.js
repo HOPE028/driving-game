@@ -9,7 +9,7 @@ const edge=(p,k)=>k<0?p.left:p.right
 
 // A pair of crossed faces keeps a rod legible from the deck, along the
 // shore, and in a mirror. No camera-dependent rotation or per-rod meshes.
-function rod(batch,a,c,w,color){
+export function rod(batch,a,c,w,color){
   const x=c[0]-a[0],y=c[1]-a[1],z=c[2]-a[2]
   const xy=Math.hypot(x,z),len=Math.hypot(xy,y)
   if(len<.001)return

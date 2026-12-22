@@ -263,6 +263,31 @@ test('County bridge cables and sign supports clear every ramp without losing a d
   checkRampLanes(ramps,4.15,[b.metal,b.lights,b.ashlar,b.boards])
 })
 
+test('Max+ pairs the overhead lamps with each direction panel and keeps the trusses clear',()=>{
+  const b={ultra:true,metal:new Batch('steel'),lights:new Batch('lamps')}
+  b.frame=streets(b)
+  countySigns(b,county,true)
+  const plan=countySignPlan(county)
+  let panel=0
+  for(const {p,yaw,faces} of plan)for(const face of faces){
+    const center=b.boards.pos.slice(panel*12,panel*12+12)
+    const x=(center[0]+center[3])*.5,z=(center[2]+center[5])*.5
+    for(const side of [-1,1]){
+      const lamp=panel*2+(side>0?1:0)
+      const lens=b.lights.pos.slice(lamp*12,lamp*12+12)
+      const dx=(lens[0]+lens[3])*.5-x,dz=(lens[2]+lens[5])*.5-z
+      assert.ok(Math.abs(yaw*(p.nx*dx+p.nz*dz)-side*1.5)<.05,face.type)
+      assert.ok(Math.abs(yaw*(p.nz*dx-p.nx*dz)+.14)<.02,face.type)
+      assert.ok(lens[1]-p.y>8.1&&lens[1]-p.y<8.25)
+    }
+    panel++
+  }
+  assert.equal(b.lights.pos.length,panel*24)
+  assert.ok(b.metal.pos.every(Number.isFinite))
+  assert.ok((b.metal.pos.length+b.lights.pos.length)/6<plan.length*520)
+  checkRampLanes(county.network.ramps,4.15,[b.metal,b.lights,b.boards])
+})
+
 test('each county crossing has its own portal and keeps hangers outside every travel lane',()=>{
   const names=new Set(),styles=new Set()
   const {network}=county
