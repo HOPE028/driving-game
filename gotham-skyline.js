@@ -1,3 +1,4 @@
+import {roofWorks} from './gotham-roofworks.js'
 import {thresholdSlabs} from './gotham-stone.js'
 import {roofExtras,roofTrim,steppedRoof} from './gotham-rooftops.js'
 import {awning,fascia,signTint,recess,interior,bays,tenant,canopy} from './gotham-retail.js'
@@ -36,7 +37,10 @@ function mass(b,f,lot,close){
   const base=lot.inner?-.08:4.85
   const skin=b.fabric?lot:null
   tier(b,f,base,w,d,y-base,kind,seed,close,tone,columns,skin)
-  if(y===h)return roofExtras(b,f,lot,close)
+  if(y===h){
+    if(roof===1)roofWorks(b,f,lot,'shell')
+    return roofExtras(b,f,lot,close)
+  }
   if(lot.profile)return steppedRoof(b,f,lot,close,tier)
   const a=[.63,.82,.74,.9,.68][shape],v=[.84,.78,.83,.61,.7][shape]
   const top=shape===0||shape===3?h:y+(h-y)*.59
@@ -280,6 +284,7 @@ export function frontage(b,lot,max){
     }
   }
   if(!lot.crown&&lot.profile?.group!=='office'&&style!=='country'&&!(lot.docks&&seed%3)){
+    if(b.ultra&&b.fabric)return roofWorks(b,f,lot,'form')
     if(roof===0||roof===2)for(const dir of [-1,1])trimBox(dir*w*.24,h+.94,1,Math.min(w*.32,5),1.87,4.83,0x59606c)
     if(roof===3)trimBox(0,h+1.7,0,w*.5,3.4,d*.58,0x565363)
     if(roof===4){

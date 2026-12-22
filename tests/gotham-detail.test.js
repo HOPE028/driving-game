@@ -11,6 +11,7 @@ import {screens,spillColor} from '../gotham-broadcast.js'
 import {parcels} from '../gotham-lots.js'
 import {design} from '../gotham-design.js'
 import {silhouette,skyline,frontage} from '../gotham-skyline.js'
+import {roofWorks} from '../gotham-roofworks.js'
 import {doorstep} from '../gotham-fronts.js'
 
 const hooks=registerHooks({resolve(id,ctx,next){
@@ -369,4 +370,43 @@ test('Times Square fits each LED cabinet at its setback and keeps the clock and 
   const cab=screens(sites.find(l=>l.address==='313:-1:128'))
   assert.equal(cab.length,2)
   assert.ok(cab.every(p=>![0,1,2,3,4,7].includes(p.id)))
+})
+
+test('river block roof plant stays on its own building and leaves the other presets alone',()=>{
+  for(let roof=0;roof<5;roof++)for(const width of [7.5,13,21.34])for(const depth of [7.5,14.28,24]){
+    const lot={x:-4307,z:3104,rx:.8,rz:.6,width,depth,height:21.4,seed:2092368168,roof}
+    const b=batch(),other=batch(false)
+    for(const pass of ['shell','form','street']){
+      for(const builder of [b,other])roofWorks(builder,builder.frame(lot.x,lot.z,lot.rx,lot.rz),lot,pass)
+    }
+    assert.equal(other.metal.pos.length+other.relief.pos.length+other.lights.pos.length,0)
+    assert.ok(b.relief.pos.length>480)
+    assert.equal(b.metal.pos.length>0,roof===1)
+    for(const mat of [b.relief,b.metal,b.lights,b.contact]){
+      for(let i=0;i<mat.pos.length;i+=3){
+        const x=mat.pos[i]-lot.x,z=mat.pos[i+2]-lot.z
+        assert.ok(Math.abs(x*lot.rx+z*lot.rz)<=width/2+1e-6,[roof,width,depth,mat.name,i,x*lot.rx+z*lot.rz].join(' '))
+        assert.ok(Math.abs(x*lot.rz-z*lot.rx)<=depth/2+1e-6,[roof,width,depth,mat.name,i,x*lot.rz-z*lot.rx].join(' '))
+        assert.ok(mat.pos[i+1]>lot.height-.2&&mat.pos[i+1]<lot.height+9.5)
+      }
+    }
+  }
+})
+
+test('the tank on West River Drive retains its silhouette at the handoff on Brown Expressway',()=>{
+  const p=county.network.main.get('brown').sample(3708)
+  const lot=parcels(county.network,p.x,p.z,250).find(l=>l.address==='634:-1:1122')
+  assert.equal(lot.roof,1)
+  const far=batch(),shell=batch(),form=batch(),near=batch()
+  silhouette(far,lot)
+  skyline(shell,lot)
+  frontage(form,lot,true)
+  doorstep(near,lot,'street')
+  const upper=mat=>mat.pos.filter((v,i,a)=>a[i-i%3+1]>lot.height+.7)
+  assert.deepEqual(upper(far.metal),upper(shell.metal))
+  assert.ok(upper(shell.metal).length>300)
+  assert.equal(far.props.pos.length+far.relief.pos.length,0)
+  assert.ok(upper(form.relief).length>500)
+  assert.ok(upper(near.relief).length>1400)
+  assert.ok(upper(near.lights).length>0)
 })

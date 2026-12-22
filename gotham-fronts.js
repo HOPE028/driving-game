@@ -1,3 +1,4 @@
+import {roofWorks} from './gotham-roofworks.js'
 import {floorHeight} from './gotham-facades.js'
 import {joinery} from './gotham-joinery.js'
 import {shadeEdge} from './gotham-finish.js'
@@ -12,6 +13,7 @@ const sides=[-1,1]
 function door(b,lot){
   const {width:w,depth:d,rx,rz,seed,variant,brand,use}=lot
   const f=b.frame(lot.x,lot.z,rx,rz),edge=-d/2
+  if(b.ultra&&b.fabric)roofWorks(b,f,lot,'street')
   shadeEdge(b,f,0,edge,w+1.27,Math.min(2.87,d/4),.114)
   const box=(x,y,z,w,h,d,c)=>f.box(x,y,edge+z,w,h,d,c,b.relief)
   const line=(x,y,z,w,h,c,light=false)=>f.wall(light?b.lights:b.relief,x,y,edge+z,w,h,undefined,c)
