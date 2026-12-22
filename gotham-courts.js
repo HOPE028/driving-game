@@ -107,6 +107,29 @@ function allowed(lot){
   return !terminalAt(x,z,Math.sqrt(r)+1)
 }
 
+// Full freight blocks share the same paved lane through gravel yards.
+export const truckLane=3.9
+
+// One business serves a 160 m group of plots. Buildings and high
+// equipment need a whole block away from a viaduct. Reclaimed strips
+// beside its columns take lower stock and still have a drive aisle.
+function industry({block,deck,width,depth,zone,seed}){
+  const k=(seed>>>12)%10
+  if(!block||deck){
+    if(width>=17&&depth>=13&&k<3&&!deck)return 'trailer'
+    if(width>=11&&k<5)return 'steel'
+    return 'stack'
+  }
+  switch((zone>>>8)%6){
+    case 0:return k<2?'depot':k<5?'trailer':'stack'
+    case 1:return k<2?'silo':k<5?'depot':'steel'
+    case 2:return k<2?'depot':k<6?'salvage':'trailer'
+    case 3:return k<3?'trailer':k<5?'silo':'stack'
+    case 4:return k<2?'salvage':k<4?'depot':k<7?'trailer':'steel'
+    default:return k<2?'stack':k<4?'silo':k<7?'steel':k<9?'trailer':'depot'
+  }
+}
+
 export function courts(network,x,z,size,lots){
   const result=[],left=x-size/2,top=z-size/2
   const nearby=network.segments.around(x,z,size/2+146)
@@ -179,6 +202,10 @@ export function courts(network,x,z,size,lots){
       lot.zone=zone
       lot.seed=hash(i-264,j+703)
       lot.id=cell(i,j)
+      if(yard){
+        lot.operation=industry(lot)
+        lot.hardstand=lot.operation!=='steel'&&lot.operation!=='salvage'
+      }
       if(lot.use==='garden')lot.walks=walkways(lot,X,Z,i,j)
       result.push(lot)
     }
@@ -250,7 +277,8 @@ export function courtSurfaces(){
       if(!lot||ground.water||ground.shallow)return ground
       const {use}=lot,dx=x-lot.x,dz=z-lot.z
       if(!insideCourt(lot,dx,dz))return ground
-      if(use==='parking'){
+      const truckRoute=use==='yard'&&lot.block&&Math.abs(dz)<=truckLane
+      if(use==='parking'||lot.hardstand||truckRoute){
         ground.surface='asphalt';ground.grip=1
       }else if(use==='yard'){
         ground.surface='gravel';ground.grip=.72

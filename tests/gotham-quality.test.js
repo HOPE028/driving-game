@@ -276,7 +276,7 @@ test('infill respects tile edges, buildings, road clearance, parks and reserved 
     const x=site.x+dx,z=site.z+dz
     const surface=()=>surfaces.patch(x,z,{surface:'paving'}).surface
     surfaces.load([site])
-    assert.equal(surface(),{garden:'grass',parking:'asphalt',yard:'gravel'}[kind])
+    assert.equal(surface(),{garden:'grass',parking:'asphalt',yard:site.hardstand||site.block?'asphalt':'gravel'}[kind])
     assert.equal(surfaces.patch(x,z,{water:true,surface:'open'}).surface,'open')
     surfaces.release([site])
     assert.equal(surface(),'paving')

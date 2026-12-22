@@ -2,7 +2,8 @@ import {parked,parkedSize} from './gotham-parked.js'
 import {hash} from './gotham-design.js'
 import {garden} from './gotham-greens.js'
 import {shadeEdge} from './gotham-finish.js'
-import {container,hardware,containerHeight} from './gotham-freight.js'
+import {truckLane} from './gotham-courts.js'
+import {freightLot} from './gotham-stockyards.js'
 import {poster} from './gotham-posters.js'
 
 const iron=0x26313a,steel=0x4d5964,black=0x151a24,brass=0xd39746,white=0xddd9c7,stone=0x928d85
@@ -13,7 +14,13 @@ const sides=[-1,1]
 function ground(b,site,f){
   const {x,z,width,depth,use,outline}=site
   const [mesh,y,color]=use==='parking'?[b.road,.013,0xc6c4be]:
-    use==='garden'?[b.lawn,.017,0xb8c0ab]:[b.sand,.014,0x90877e]
+    use==='garden'?[b.lawn,.017,0xb8c0ab]:[b.road,.014,site.hardstand?0xcecbbe:0xc6ac8f]
+  if(site.block&&use==='yard'&&!site.hardstand){
+    f.strip(mesh,0,0,width,truckLane*2,y,0xcecbbe)
+    const border=depth/2-truckLane
+    for(const side of sides)f.strip(mesh,0,side*(truckLane+border/2),width,border,y,color)
+    return
+  }
   if(!outline){
     f.strip(mesh,0,0,width,depth,y,color,[0,0,width/6,depth/6])
     return
@@ -106,48 +113,6 @@ export function parkedRow(b,site,near=false){
   }
 }
 
-function freight(b,site,f,near,solid){
-  const {width:w,depth:d,seed,block,deck}=site
-  const full=w>13.5,rows=block?2:d>16?2:1
-  const count=block?2:1
-  const len=full?12.18:6.04,z=block?9:d/2-rows*1.33-.62
-  for(let i=0;i<count;i++){
-    const u=(i+.5-count/2)*12.47,n=deck?1:1+(seed+i)%((w>18)?3:2)
-    if(!near){
-      solid(u,z,len,rows*2.58,n*containerHeight)
-      shadeEdge(b,f,u,z-rows*1.29,len+2.5,2,.052,.82)
-      f.strip(b.props,u,z,len,rows*2.65,.025,0x19181a)
-    }
-    for(let j=0;j<rows;j++)for(let k=0;k<n;k++){
-      const v=z+(j+.5-rows*.5)*2.61
-      const id=(full?0:8)+hash(seed+i,j+33*k)%(full?8:10)
-      const h=.035+k*containerHeight
-      if(!near)container(b,f,u,h,v,id,k===n-1)
-      else if(k<2){
-        hardware(b,f,u,h,v,id,1,j===0?-1:1)
-        hardware(b,f,u,h,v,id,-1,rows===1?1:0)
-      }
-    }
-  }
-  if(!near){
-    f.strip(b.paint,0,z-rows*1.34-.46,count*(len+.62),.112,.034,brass)
-    if(block){
-      // A second work face opposite the loading row, open through
-      // the middle. A low work pad belongs under a viaduct.
-      for(let i=0;i<3;i++){
-        const u=-8+i*7.41,id=8+hash(seed,i+37)%10
-        container(b,f,u,.037,-9,id)
-        solid(u,-9,6.04,2.44,containerHeight)
-      }
-    }
-    return
-  }
-  for(let i=0;i<4;i++){
-    const x=w*(.21-.46*(i%2))
-    f.strip(b.relief,x+i*.61,0,.119,d-1,.022,0x504941)
-  }
-}
-
 function lamp(b,site,f,near,solid){
   const {use,width:w,depth:d,deck,block,seed}=site
   const yard=use==='yard',color=yard?0xffc088:0xd4e5f7
@@ -179,7 +144,7 @@ export function courtyard(b,site,near){
   if(site.use==='garden')garden(b,site,f,near)
   else{
     if(site.use==='parking')parking(b,site,f,near,solid)
-    else freight(b,site,f,near,solid)
+    else freightLot(b,site,f,near,solid)
     lamp(b,site,f,near,solid)
   }
 }
