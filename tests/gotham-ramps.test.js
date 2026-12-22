@@ -268,10 +268,31 @@ test('Max+ pairs the overhead lamps with each direction panel and keeps the trus
   b.frame=streets(b)
   countySigns(b,county,true)
   const plan=countySignPlan(county)
-  let panel=0
+  const {pos,coords}=b.boards
+  let panel=0,cursor=0
   for(const {p,yaw,faces} of plan)for(const face of faces){
-    const center=b.boards.pos.slice(panel*12,panel*12+12)
-    const x=(center[0]+center[3])*.5,z=(center[2]+center[5])*.5
+    // The frame, badges, arrows and letter strips must tile one opaque
+    // plane. Check every projected rectangle for gaps and overlap.
+    const width=faces.length===2?6.15:6.1
+    const depth=i=>yaw*((pos[i]-p.x)*p.nz-(pos[i+2]-p.z)*p.nx)
+    assert.ok(depth(cursor)>-.22&&depth(cursor)<-.19) // Full painted backing.
+    cursor+=12
+    const l=pos[cursor],r=pos[cursor+2]
+    const x=l+p.nx*yaw*width/2,z=r+p.nz*yaw*width/2
+    let area=0
+    const rects=[]
+    while(area<width*2.69-1e-6){
+      assert.ok(Math.abs(depth(cursor)+.41)<1e-6)
+      const u=i=>yaw*((pos[i]-l)*p.nx+(pos[i+2]-r)*p.nz)
+      const a=u(cursor),c=u(cursor+3),lo=pos[cursor+1]-p.y,hi=pos[cursor+7]-p.y
+      assert.ok(a>=-1e-7&&c>a&&c<=width+1e-7&&lo>5.51&&hi>lo&&hi<8.21,face.name)
+      for(const [i,j,t,h] of rects)
+        assert.ok(Math.min(c,j)-Math.max(a,i)<1e-7||Math.min(hi,h)-Math.max(lo,t)<1e-7,face.name)
+      rects.push([a,c,lo,hi])
+      area+=(c-a)*(hi-lo)
+      cursor+=12
+    }
+    assert.ok(Math.abs(area-width*2.69)<1e-6)
     for(const side of [-1,1]){
       const lamp=panel*2+(side>0?1:0)
       const lens=b.lights.pos.slice(lamp*12,lamp*12+12)
@@ -282,10 +303,36 @@ test('Max+ pairs the overhead lamps with each direction panel and keeps the trus
     }
     panel++
   }
+  assert.equal(cursor,pos.length)
+  assert.ok(coords.every(n=>n>0&&n<1))
+  assert.ok(pos.length<panel*60*12)
   assert.equal(b.lights.pos.length,panel*24)
   assert.ok(b.metal.pos.every(Number.isFinite))
   assert.ok((b.metal.pos.length+b.lights.pos.length)/6<plan.length*520)
   checkRampLanes(county.network.ramps,4.15,[b.metal,b.lights,b.boards])
+})
+
+test('every amber exit marker spells its own number with the same letters as its approach panel',()=>{
+  const b={ultra:true,metal:new Batch('steel'),lights:new Batch('lamps')}
+  b.frame=streets(b)
+  countySigns(b,county,true)
+  const f=b.frame(0,0,1,0),letters=new Set(),markers=new Map()
+  const {coords,pos}=b.boards
+  for(let i=0;i<coords.length;i+=4)letters.add(coords.slice(i,i+4).join())
+  for(const {number} of county.network.ramps)if(number){
+    const lo=coords.length
+    b.exitMarker(f,0,number)
+    const label='EXIT '+number
+    assert.equal(coords.length-lo,4*(label.length+2))
+    for(const [i,ch] of [...label].entries()){
+      const j=lo+4*(i+1),glyph=coords.slice(j,j+4).join()
+      assert.ok(letters.has(glyph),label)
+      if(markers.has(ch))assert.equal(markers.get(ch),glyph)
+      markers.set(ch,glyph)
+    }
+    assert.ok(Math.abs(pos[lo*3]+.99)<1e-6&&Math.abs(pos.at(-9)-.99)<1e-6)
+  }
+  assert.equal(markers.size,new Set(markers.values()).size)
 })
 
 test('each county crossing has its own portal and keeps hangers outside every travel lane',()=>{
@@ -658,19 +705,19 @@ test('Museum Row plates face both approaches and the lenses share their own viso
   // The delivery fleet borrows the spare cells just after the last
   // highway sign. Keep them away from the three rows of landmark names.
   const {width,height}=b.boards.mat.map.image
-  assert.deepEqual([width,height],[4096,2800])
-  const cell=([x,y])=>Math.floor(16*x)+16*Math.floor(25*(1-y))
+  assert.deepEqual([width,height],[4096,1456])
+  const cell=([x,y])=>Math.floor(16*x)+16*Math.floor(height/112*(1-y))
   const used=new Set()
   for(let i=0;i<b.boards.coords.length;i+=4)used.add(cell(b.boards.coords.slice(i,i+2)))
   assert.equal(b.fleetMarks.length,8)
   for(const uv of b.fleetMarks){
     assert.ok(uv.every(n=>n>0&&n<1))
-    assert.ok(!used.has(cell(uv))&&cell(uv)<16*21)
+    assert.ok(!used.has(cell(uv))&&cell(uv)<16*9)
     used.add(cell(uv))
   }
   const {bus,map,name,numbers,card}=b.stopArt
   const transit=[bus,map,name,card,...Object.values(numbers)]
-  assert.ok(transit.every(uv=>uv.every(n=>n>0&&n<1)&&!used.has(cell(uv))&&cell(uv)<16*21))
+  assert.ok(transit.every(uv=>uv.every(n=>n>0&&n<1)&&!used.has(cell(uv))&&cell(uv)<16*9))
   assert.equal(new Set(transit.map(cell)).size,3)
   const f=b.frame(11,-84,.6,.8),s='Old Gotham Road'
   const start=b.boards.pos.length
@@ -721,7 +768,7 @@ test('every landmark name fits its own stone, brass or transit panel without sam
   b.frame=streets(b)
   countySigns(b,county,true)
   const {width,height}=b.boards.mat.map.image,rows=new Set()
-  assert.deepEqual([width,height],[4096,2800])
+  assert.deepEqual([width,height],[4096,1456])
   const f=b.frame(0,0,1,0),sign=b.boards
   for(const site of landmarks){
     sign.pos.length=sign.coords.length=0
@@ -733,10 +780,10 @@ test('every landmark name fits its own stone, brass or transit panel without sam
     for(let i=0;i<sign.pos.length;i+=12){
       const [l,v,r,t]=sign.coords.slice(i/3,i/3+4)
       assert.ok(l>0&&r>l&&r<1&&t>v&&t<1,site.name)
-      const row=Math.floor(25*v)
+      const row=Math.floor(height/112*v)
       type.add(row)
       rows.add(row)
-      assert.equal(Math.floor(25*t),row)
+      assert.equal(Math.floor(height/112*t),row)
       assert.equal(Math.round((t-v)*height),104)
       const char=site.name[i/12-1]
       if(char&&char!==' ')assert.notDeepEqual([l,v,r,t],space,site.name+' '+char)

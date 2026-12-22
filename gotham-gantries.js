@@ -2,6 +2,7 @@ import {stopArt,transitCells} from './gotham-bus-art.js'
 import {decalCount,fleetMarks} from './gotham-liveries.js'
 import {Batch,texture} from './scenery.js'
 import {clamp,closestStreet,offset,vacant} from './gotham-network.js'
+import {directionRows,directionSheet} from './gotham-directions.js'
 import {rod} from './gotham-spans.js'
 import {bridgeDesign} from './gotham-bridges.js'
 import {nameplates,typeRows} from './gotham-lettering.js'
@@ -167,23 +168,8 @@ const headers={
 }
 const range=m=>m<1000?m+' m':(m/1000).toFixed(1)+' km'
 
-function paintFace(c,{name,type,number,metres,lanes,crossing}){
-  const exit=type==='exit',closed=type==='closed',danger=type==='sand'||type==='drop'
-  const green=exit||type==='next'||type==='local'||type==='entry'
-  c.fillStyle=closed?'#7d3025':danger?'#925011':green?'#075344':'#123562'
-  c.fillRect(0,0,256,112)
-  c.lineWidth=2.5
-  c.strokeStyle='#e8f7ec'
-  c.strokeRect(4,4,248,104)
-  const title=number?(exit?'EXIT ':'NEXT EXIT ')+number:(crossing??headers[type])
-  c.fillStyle=exit?'#ffd059':closed?'#ffdb9b':'#d7f8ee'
-  c.fillRect(10,10,metres?148:236,26)
-  c.font='bold 20px Arial'
-  c.textAlign='center'
-  c.fillStyle='#102c30'
-  c.fillText(title,metres?84:128,30,140)
-  c.fillStyle='white'
-  if(metres)c.fillText(range(metres),203,30,82)
+function describe({name,type,number,metres,crossing}){
+  const title=number?(type==='exit'?'EXIT ':'NEXT EXIT ')+number:(crossing??headers[type])
   const words=name.split(' ')
   let lines=[name]
   if(name.length>11&&words.length>1){
@@ -196,6 +182,27 @@ function paintFace(c,{name,type,number,metres,lanes,crossing}){
       lines=[a,b]
     }
   }
+  return {title,lines,distance:metres?range(metres):''}
+}
+
+function paintFace(c,face){
+  const {type,metres,lanes}=face
+  const {title,lines,distance}=describe(face)
+  const exit=type==='exit',closed=type==='closed',danger=type==='sand'||type==='drop'
+  const green=exit||type==='next'||type==='local'||type==='entry'
+  c.fillStyle=closed?'#7d3025':danger?'#925011':green?'#075344':'#123562'
+  c.fillRect(0,0,256,112)
+  c.lineWidth=2.5
+  c.strokeStyle='#e8f7ec'
+  c.strokeRect(4,4,248,104)
+  c.fillStyle=exit?'#ffd059':closed?'#ffdb9b':'#d7f8ee'
+  c.fillRect(10,10,metres?148:236,26)
+  c.font='bold 20px Arial'
+  c.textAlign='center'
+  c.fillStyle='#102c30'
+  c.fillText(title,metres?84:128,30,140)
+  c.fillStyle='white'
+  if(metres)c.fillText(distance,203,30,82)
   const double=lanes===2
   const centre=double?(exit?96:160):exit?111:145
   c.font='bold '+(lines.length>1?29:35)+'px Arial'
@@ -237,23 +244,26 @@ export function countySigns(b,layout,max){
   // the same road, can use the same pixels. Include every field so
   // different distances, arrow counts or exit tabs never get merged.
   const panels=new Map()
-  for(const {faces} of signs)for(const face of faces){
+  if(!b.ultra)for(const {faces} of signs)for(const face of faces){
     const key=JSON.stringify(face)
     if(!panels.has(key))panels.set(key,panels.size)
     face.panel=panels.get(key)
   }
-  const transit=panels.size+(b.ultra?decalCount:0)
+  const fleet=b.ultra?directionRows*cols:panels.size
+  const transit=fleet+(b.ultra?decalCount:0)
   const rows=Math.ceil((transit+transitCells)/cols)+labels+1
   const canvas=document.createElement('canvas')
   canvas.width=w*cols;canvas.height=h*rows
   const c=canvas.getContext('2d')
   b.boards=new Batch('Gotham · overhead signs',texture(c,4))
+  const sheet=b.ultra?directionSheet(b,c,h,signs,describe):null
   // Use the existing amber exit tab again at the physical split.
   const tabs=new Map()
   b.exitMarker=(frame,y,number)=>{
     frame.box(0,y+1.43,0,.1,.71,.12,steel,b.metal)
     frame.box(0,y+1.95,0,2.06,.49,.14,dark,b.metal)
-    frame.wall(b.boards,0,y+1.95,-.08,1.98,.42,tabs.get(number),white,1.2)
+    if(sheet)sheet.tab(frame,y+1.95,number)
+    else frame.wall(b.boards,0,y+1.95,-.08,1.98,.42,tabs.get(number),white,1.2)
   }
   let count=0
   for(const {p,road,yaw,foot,faces} of signs){
@@ -267,6 +277,14 @@ export function countySigns(b,layout,max){
       frame.box((foot+tip)*.5,p.y+6.88,0,Math.abs(foot-tip),.39,.42,steel,b.metal)
     }
     for(const [i,face] of faces.entries()){
+      const u=mid+(pair?(i-.5)*6.42:0)
+      if(sheet){
+        frame.wall(b.metal,u,p.y+6.86,-.16,size+.05,2.75,undefined,dark)
+        sheet.panel(frame,u,p.y+6.86,size,face)
+        panelHardware(b,frame,u,p.y,size)
+        continue
+      }
+      frame.box(u,p.y+6.86,-.28,size+.09,2.78,.24,dark,b.metal)
       const x=face.panel%cols,y=Math.floor(face.panel/cols)
       if(face.panel===count){
         count++
@@ -278,12 +296,9 @@ export function countySigns(b,layout,max){
           [(x+11/256)/cols,1-(y+35/112)/rows,(x+157/256)/cols,1-(y+11/112)/rows])
         c.restore()
       }
-      const u=mid+(pair?(i-.5)*6.42:0)
-      frame.box(u,p.y+6.86,-.28,size+.09,2.78,.24,dark,b.metal)
       frame.wall(b.boards,u,p.y+6.86,-.41,size,2.69,
         [(x+.005)/cols,1-(y+.987)/rows,(x+.995)/cols,1-(y+.013)/rows],0xffffff,1.28)
-      if(b.ultra)panelHardware(b,frame,u,p.y,size)
-      else frame.box(u,p.y+8.25,-.453,size*.68,.065,.14,white,b.lights)
+      frame.box(u,p.y+8.25,-.453,size*.68,.065,.14,white,b.lights)
     }
   }
   if(b.ultra)nameplates(b,c,canvas.height-(labels+1)*h,h)
@@ -306,7 +321,7 @@ export function countySigns(b,layout,max){
       inscriptions.get(site),0xffffff,1.43)
   }
   if(b.ultra){
-    b.fleetMarks=fleetMarks(c,panels.size,cols,rows,w,h)
+    b.fleetMarks=fleetMarks(c,fleet,cols,rows,w,h)
     avenueLetters(b,c,rows)
     b.stopName=b.harborName
   }else streetLetters(b,c,rows)
