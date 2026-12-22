@@ -1,5 +1,6 @@
+import {lakeBank} from './gotham-lakes.js'
 import {terraceArch} from './gotham-arch.js'
-import {parkGravel} from './gotham-stone.js'
+import {parkGravel,thresholdSlabs} from './gotham-stone.js'
 import {parkPoster} from './gotham-posters.js'
 import {seat,lantern} from './gotham-greens.js'
 import {shadeEdge} from './gotham-finish.js'
@@ -26,7 +27,11 @@ function pathway(b,site,near){
   }
   const at=(p,d,h)=>[p.x+d*p.nx,h,p.z+d*p.nz]
   if(!near){
-    b.walk.quad(at(a,-w,-.027),at(a,w,-.027),at(c,w,-.027),at(c,-w,-.027),0xd5c4a5,b.ultra?parkGravel:undefined)
+    const paved=site.bank?.pond===0
+    // Seven setts across, an even number of rows between railing
+    // sections. Keep the bond continuous where the walk bends.
+    const uv=paved?thresholdSlabs(.773*7,.778*Math.round(site.bank.len/.778)):parkGravel
+    b.walk.quad(at(a,-w,-.027),at(a,w,-.027),at(c,w,-.027),at(c,-w,-.027),paved?0xe3ddd1:0xd5c4a5,b.ultra?uv:undefined)
   }else if(style!=='gate'){
     for(const s of sides){
       const h=style==='trail'?-.019:-.014
@@ -177,6 +182,7 @@ export function parkFeature(b,site,near){
   }
   if(site.trail){
     pathway(b,site,near)
+    if(site.bank)lakeBank(b,site.bank,near)
     return
   }
   if(site.rest){

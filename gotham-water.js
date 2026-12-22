@@ -1,7 +1,15 @@
 import * as T from 'three'
 import {moonDirection} from './effects.js'
 import {waveGrid} from './gotham-water-grid.js'
-import {beaches,tide,sandStart} from './gotham-geography.js'
+import {beaches,lakes,tide,sandStart} from './gotham-geography.js'
+
+// The reservoirs are well inland. Taper the wind shelter on the dry
+// side of each lake so drifting the wave grid across its edge is smooth.
+const shelter=lakes.map(({points})=>{
+  const x=points.map(p=>p.x),z=points.map(p=>p.z)
+  const l=Math.min(...x),r=Math.max(...x),t=Math.min(...z),b=Math.max(...z)
+  return new T.Vector4((r+l)*.5,(t+b)*.5,(r-l)*.5,(b-t)*.5)
+})
 
 // A camera-centred, non-uniform grid gives the breakers actual height.
 // Sampling in world space keeps the wave phase fixed during camera cuts.
@@ -16,15 +24,15 @@ export function harborWater(root,light,clock,max,scene,ultra){
   const rough={value:0}
   const water=new T.ShaderMaterial({
     defines:ultra?{BANK_MIRROR:1}:{},
-    uniforms:{bankProjection:{value:new T.Matrix4()},bankImage:{value:null},capture:{value:0},
+    uniforms:{shelter:{value:shelter},bankProjection:{value:new T.Matrix4()},bankImage:{value:null},capture:{value:0},
       moon:{value:moonDirection},mist:{value:scene.fog?.color??new T.Color(0x293957)},clock,beachSlope:{value:-(tide+.04)/sandStart},lightPlan:{value:light},lightArea:{value:light.userData.lightArea},
       beach:{value:beach},coast:{value:coast},wake:{value:wake},trail:{value:trail},rough,tide:{value:tide}},
     side:T.DoubleSide,
     vertexShader:`
       uniform float clock,tide,rough;
-      uniform vec4 beach,coast;
+      uniform vec4 beach,coast,shelter[${shelter.length}];
       varying vec3 sea,normalWave;
-      varying vec2 shore;
+      varying vec3 shore;
       void swell(vec2 p,vec2 dir,float k,float amplitude,inout float h,inout vec2 slope){
         float phase=dot(p,dir)*k-clock*sqrt(9.81*k);
         h+=amplitude*sin(phase);
@@ -36,7 +44,12 @@ export function harborWater(root,light,clock,max,scene,ultra){
         float u=dot(delta,beach.zw);
         float d=dot(delta,coast.xy)-coast.w;
         float shoal=step(0.,u)*step(u,coast.z)*(1.-smoothstep(26.,60.,abs(d)));
-        shore=vec2(d,shoal);
+        float lake=0.;
+        for(int i=0;i<${shelter.length};i++){
+          vec2 edge=abs(p-shelter[i].xy)-shelter[i].zw;
+          lake=max(lake,1.-smoothstep(29.,85.,max(edge.x,edge.y)));
+        }
+        shore=vec3(d,shoal,lake);
         float height=0.;
         vec2 slope=vec2(0.);
         float dist=length(p-cameraPosition.xz);
@@ -53,6 +66,9 @@ export function harborWater(root,light,clock,max,scene,ultra){
         float energy=shoal*medium*(.078+.023*sin(.36*clock+.016*u));
         height+=energy*(sin(breaker)+.22*sin(2.*breaker));
         slope+=coast.xy*(energy*.58*(cos(breaker)+.44*cos(2.*breaker)));
+        float swellScale=1.-lake*(.86-.13*rough);
+        height*=swellScale;
+        slope*=swellScale;
         sea=vec3(p.x,tide+height,p.y);
         normalWave=vec3(-slope.x,1.,-slope.y);
         gl_Position=projectionMatrix*viewMatrix*vec4(sea,1.);
@@ -68,7 +84,7 @@ export function harborWater(root,light,clock,max,scene,ultra){
       uniform float clock,tide,rough,beachSlope;
       uniform vec4 lightArea,wake,trail;
       varying vec3 sea,normalWave;
-      varying vec2 shore;
+      varying vec3 shore;
       vec3 reflection(vec2 p){
         vec2 uv=(p+lightArea.xy)*lightArea.zw+vec2(0.,1.);
         return texture2D(lightPlan,uv).rgb;
@@ -91,7 +107,7 @@ export function harborWater(root,light,clock,max,scene,ultra){
           vec2 wind=vec2(.89,.46);
           vec2 streaks=vec2(dot(p,wind),dot(p,vec2(-wind.y,wind.x)));
           vec2 chopWave=sin(streaks*vec2(6.2,15.3)+vec2(5.6,-8.1)*clock+2.1*ripples);
-          n.xz+=(ripples*(.023+.022*rough)+chopWave*(.011+.014*rough))*closeUp;
+          n.xz+=(ripples*(.023+.022*rough)+chopWave*(.011+.014*rough))*closeUp*(1.-shore.z*.44);
           if(wake.z>0.){
             vec2 wakeDir=p-wake.xy;
             float r=length(wakeDir);
@@ -125,7 +141,7 @@ export function harborWater(root,light,clock,max,scene,ultra){
             vec2 lateral=vec2(-heading.y,heading.x);
             float pitch=dot(n.xz,heading);
             float span=mix(1.,.35,smoothstep(19.,125.,dist));
-            uv+=vec2(.142*dot(n.xz,lateral),pitch*.64+.008*ripples.x)*span;
+            uv+=vec2(.142*dot(n.xz,lateral),pitch*.64+.008*ripples.x)*span*(1.-shore.z*.39);
             float edge=max(abs(uv.x-.5),abs(uv.y-.5));
             float blur=.26+smoothstep(.04,.18,abs(pitch))+.84*rough+.49*smoothstep(58.,185.,dist);
             vec3 bank=textureLod(bankImage,clamp(uv,.001,.999),blur).rgb;

@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'
 import {registerHooks} from 'node:module'
 import {planTrip} from '../city-guide.js'
 import {county} from '../gotham-county.js'
-import {parks,landAt,parkAt,beachAt,pavedCourt} from '../gotham-geography.js'
-import {vacant} from '../gotham-network.js'
+import {parks,lakes,landAt,parkAt,beachAt,pavedCourt} from '../gotham-geography.js'
+import {offset,vacant} from '../gotham-network.js'
 import {parkPlan,parkPlanting} from '../gotham-trails.js'
 import {parkPoster} from '../gotham-posters.js'
 import {kerbSlabs,thresholdSlabs,courtSlabs,courtApron,parkGravel} from '../gotham-stone.js'
@@ -79,7 +79,7 @@ function scene(){
   const solids=[]
   const b={ultra:true,liveShrubs:true,halo(){},spill(){},pathBorder:border,solids,
     solid(...box){solids.push(box)}}
-  for(const key of ['walk','props','posters','lights','relief','contact'])b[key]=new Batch(key)
+  for(const key of ['walk','props','metal','posters','lights','relief','contact'])b[key]=new Batch(key)
   b.frame=streets(b)
   return b
 }
@@ -108,6 +108,48 @@ test('a gate has an open centre, luminous posts and a separate enamel name for e
     parkFeature(b,sample,true)
     assert.ok(b.relief.pos.length>0&&b.relief.pos.every(Number.isFinite))
     assert.equal(b.solids.length,1)
+  }
+})
+
+test('the three lake walks close at both curbs and connect to dry park paths',()=>{
+  const links=paths.filter(p=>p.style==='spur')
+  for(const [i,lake] of lakes.entries()){
+    const loop=paths.filter(p=>p.bank?.pond===i)
+    assert.ok(loop.length>=100,lake.name)
+    for(const [j,p] of loop.entries()){
+      assert.deepEqual(p.b,loop[(j+1)%loop.length].a)
+      const {a,b,nx,nz}=p.bank,x=(a.x+b.x)/2,z=(a.z+b.z)/2
+      assert.ok(county.locate(x-nx*.5,z-nz*.5,0).water)
+      assert.ok(!county.locate(x+nx*.5,z+nz*.5,0).water)
+    }
+    assert.ok(links.some(p=>loop.some(q=>q.x===p.a.x&&q.z===p.a.z)))
+  }
+  for(const p of paths)if(p.bank||p.style==='spur'){
+    for(const q of [p.a,p.b])for(const s of [-1,1]){
+      const {x,z}=offset(q,s*p.w)
+      assert.ok(landAt(x,z)&&parkAt(x,z)&&vacant(network,x,z,2,0,4))
+      const pt=offset(q,s*(p.w-.01))
+      assert.ok(walkAt(pt.x,pt.z))
+    }
+  }
+})
+
+test('only the reservoir rails block the bank and all close detail leaves the walk open',()=>{
+  for(const p of paths)if(p.bank){
+    const b=scene()
+    parkFeature(b,p,false)
+    const count=b.solids.length
+    assert.equal(count,p.bank.pond===0&&p.bank.part%9<7?1:0)
+    if(count){
+      const [x,z,w,d,h]=b.solids[0]
+      assert.ok(!walkAt(x,z,d)&&w>7&&h>1)
+    }
+    parkFeature(b,p,true)
+    assert.equal(b.solids.length,count)
+    for(const batch of [b.metal,b.relief]){
+      assert.ok(batch.pos.length>0&&batch.pos.every(Number.isFinite))
+    }
+    assert.ok((b.metal.pos.length+b.relief.pos.length)/6<3550)
   }
 })
 

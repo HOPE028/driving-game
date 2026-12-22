@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {registerHooks} from 'node:module'
 import * as T from '../vendor/three.module.min.js'
 import {Batch} from '../scenery.js'
-import {piers,tide,landAt} from '../gotham-geography.js'
+import {piers,tide,landAt,lakes,shores} from '../gotham-geography.js'
 import {furnishRooms,roomCount,roomSize} from '../gotham-interiors.js'
 import {oppositeBuildings} from '../gotham-glass.js'
 import {crownMist} from '../gotham-haze.js'
@@ -62,6 +62,24 @@ test('apartment and office windows keep separate warm and cool energy when filte
   assert.ok(dark>size*size*.28&&bright>size*size*.08)
   assert.ok(total[0]>total[1]&&total[2]<total[3])
   assert.ok(adjacent<remote*.9)
+})
+
+test('the wind shelter covers each lake and stops inland of all tidal shores',()=>{
+  const scene=new T.Scene()
+  const {surface}=harborWater(scene,new T.Texture(),{value:1},true,scene,true)
+  const regions=surface.material[0].uniforms.shelter.value
+  assert.equal(regions.length,lakes.length)
+  for(const [i,{x,y,z:halfWidth,w:halfDepth}] of regions.entries()){
+    for(const p of lakes[i].points)assert.ok(Math.abs(x-p.x)<=halfWidth+.01&&Math.abs(y-p.z)<=halfDepth+.01)
+    for(const {points} of shores)for(const [j,a] of points.entries()){
+      const b=points[(j+1)%points.length]
+      const n=Math.ceil(Math.hypot(a.x-b.x,a.z-b.z)/25)
+      for(let k=0;k<n;k++){
+        const u=a.x+(b.x-a.x)*k/n,v=a.z+(b.z-a.z)*k/n
+        assert.ok(Math.abs(u-x)>halfWidth+98||Math.abs(v-y)>halfDepth+98)
+      }
+    }
+  }
 })
 
 test('the water skips hidden streets and secondary views and returns its camera buffer on exit',()=>{

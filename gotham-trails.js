@@ -1,4 +1,4 @@
-import {trace,position,landAt,parkAt,beachAt,reserved,pavedCourt} from './gotham-geography.js'
+import {trace,position,lakes,landAt,parkAt,beachAt,reserved,pavedCourt} from './gotham-geography.js'
 import {project,spatial,vacant,offset} from './gotham-network.js'
 import {hash} from './gotham-design.js'
 
@@ -183,7 +183,9 @@ function clip(plane,x,z,dx,dz){
     const nx=plane[i],nz=plane[i+1]
     const v=nx*x+nz*z-plane[i+2],k=nx*dx+nz*dz
     if(Math.abs(k)<1e-9){
-      if(v<0)return
+      // Rounding a shared edge in the two opposite directions can
+      // put a wheel on neither slab at the exact join.
+      if(v< -1e-8)return
       continue
     }
     if(k>0)start=Math.max(start,-v/k)
@@ -265,22 +267,93 @@ function terrace(paths,fronts,add){
   paths.at(-1).memorial=true
 }
 
+// Follow the actual lake polygons. Mitre both the coping and the
+// walks at each corner so the two adjoining slabs share a vertex.
+function lakeWalks(network,paths,index,add){
+  for(const [pond,{points}] of lakes.entries()){
+    const ends=points.map((a,i)=>{
+      const c=points[(i+1)%points.length],len=distance(a,c)
+      return {a,len,nx:(c.z-a.z)/len,nz:(a.x-c.x)/len}
+    })
+    const rim=ends.map(({a,nx,nz},i)=>{
+      const prev=ends[(i+ends.length-1)%ends.length]
+      const den=1+prev.nx*nx+prev.nz*nz
+      return {...a,nx:(prev.nx+nx)/den,nz:(prev.nz+nz)/den}
+    })
+    const point=(q,t)=>({...offset(q,t),nx:q.nx,nz:q.nz})
+    let run=0,link=67,part=0
+    const set=pond?8.8:4.41,w=pond?1.74:2.67
+    for(const [i,{len,nx,nz}] of ends.entries()){
+      const A=rim[i],B=rim[(i+1)%rim.length]
+      const n=Math.ceil(len/12.6)
+      let a=A,left=point(A,set)
+      for(let j=1;j<=n;j++){
+        const b=j===n?B:{x:A.x+(B.x-A.x)*j/n,z:A.z+(B.z-A.z)*j/n,nx,nz}
+        run+=len/n
+        // The footpaths on the two natural banks arc around the reed
+        // beds. The reservoir's promenade is a level engineered edge.
+        const bend=pond&&j!==n?Math.sin(Math.PI*j/n)*(1.84*Math.sin(run*.059)+2.22*Math.sin(run*.031)):0
+        const right=point(b,set+bend)
+        add(left,right,w,'lake')
+        const path=paths.at(-1)
+        const seed=hash(i+1123*pond,part+83)
+        path.bank={a,b,nx,nz,len:len/n,pond,seed,part}
+        if(run>=link){
+          const p={x:path.x,z:path.z}
+          const back=nearestWalk(index,p,nx,nz)
+          if(back){
+            const stations=ribbon([p,back])
+            for(let t=1;t<stations.length;t++)add(stations[t-1],stations[t],1.58,'spur')
+            link=run+183+seed%90
+          }
+        }
+        a=b
+        left=right
+        part++
+      }
+    }
+  }
+  function nearestWalk(index,p,nx,nz){
+    let best=182,target
+    for(const {a,b,style} of index.around(p.x,p.z,181)){
+      if(style!=='trail')continue
+      const t=project(a,b,p.x,p.z)
+      const q={x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t}
+      const dx=q.x-p.x,dz=q.z-p.z
+      const len=Math.hypot(dx,dz)
+      if(len<9||len>=best||dx*nx+dz*nz<len*.74)continue
+      let good=true
+      const steps=Math.ceil(len/4)
+      for(let j=0;j<=steps;j++){
+        const x=p.x+dx*j/steps,z=p.z+dz*j/steps
+        if(!inside({x,z,nx:-dz/len,nz:dx/len},1.58)||reserved(x,z,3.12)||!vacant(network,x,z,3.66,0,4)){
+          good=false
+          break
+        }
+      }
+      if(good){best=len;target=q}
+    }
+    return target
+  }
+}
+
 export function parkPlan(network){
   if(plans.has(network))return plans.get(network)
   const index=spatial(),paths=[],fronts=[]
   function add(a,b,w,style){
     const x=(a.x+b.x)*.5,z=(a.z+b.z)*.5
     const edge={a,b,x,z,w,style,trail:true}
+    if(style==='lake')edge.reach=w*Math.max(1,Math.hypot(a.nx,a.nz),Math.hypot(b.nx,b.nz))
     if(style!=='circle')edge.planes=sides(edge)
     index.insert(edge,a,b,w+12)
     paths.push(edge)
   }
   function walkAt(x,z,pad=0,inside=false){
-    for(const {a,b,w,style,planes} of index.at(x,z)){
+    for(const {a,b,w,style,planes,reach=w} of index.at(x,z)){
       if(inside&&style!=='trail')continue
       const t=project(a,b,x,z)
       const X=x-a.x-(b.x-a.x)*t,Z=z-a.z-(b.z-a.z)*t
-      if(X*X+Z*Z>(w+pad)**2)continue
+      if(X*X+Z*Z>(reach+pad)**2)continue
       if(pad||!planes||clip(planes,x,z,0,0))return true
     }
     return false
@@ -301,6 +374,7 @@ export function parkPlan(network){
   }
   for(const site of fronts)if(site.entry)avenue(network,site,index,walkAt,add)
   terrace(paths,fronts,add)
+  lakeWalks(network,paths,index,add)
   const plan={paths,fronts,walkAt,border:(link,side)=>border(index,link,side)}
   plans.set(network,plan)
   return plan
@@ -390,6 +464,21 @@ export function parkPlanting(network,plan=parkPlan(network)){
       if(k%2)fixture(offset(q,sign*(w+1.68),5.71),a.nx*sign,a.nz*sign,k+99,true)
     }
     lamp=run+15
+  }
+  // Keep the granite curb clear of tree trunks. Seats face out over
+  // the lake, with the lanterns and shade trees behind the walk.
+  for(const {bank,x,z,w} of paths){
+    if(!bank)continue
+    const {a,b,nx,nz,seed,part,pond}=bank
+    const q={x,z,nx,nz}
+    if(!pond){
+      for(let j=0;j<4;j++)hold({x:a.x+(b.x-a.x)*j/4+nx*.51,z:a.z+(b.z-a.z)*j/4+nz*.51},.67)
+    }
+    if(part%(pond?3:2)===0)fixture(offset(q,w+1.05),nx,nz,seed,false)
+    if(part%5===1)fixture(offset(q,w+1.25,2.82),nx,nz,seed,true)
+    if(part%6===3&&!pond)bed(offset(q,w+1.76),-nz,nx,seed)
+    if(seed%6<4)tree(offset(q,w+5.76+seed%9,-3.6),seed+17,9+(seed>>>8)%84*.103)
+    if(pond&&seed%5<=2)tree(offset(q,w+6.28,4.52),seed+3,11+(seed>>>15)%7)
   }
   let station=0,next=8
   for(const link of paths){
