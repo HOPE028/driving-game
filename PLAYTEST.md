@@ -136,6 +136,21 @@ The Max foliage mask now uses one eight-bit channel. The asphalt, sand and snow 
 
 The garage now releases its floor reflection and refraction buffers when leaving for a race or replay. For the STI at 1920 × 1080, Chrome reported 29 active textures during a Performance drive, down from 32. The two unused studio refraction targets requested 98.9 MiB of four-sample and resolved RGBA16F colour storage alone, excluding depth, mipmaps and driver overhead. Actual physical memory use depends on the GPU. Switching to Max also released the old Performance race target. Over 24 checks with the STI and GT-R, the garage images before disposal and after recreation matched exactly.
 
+### Memory retained after the first draw
+
+The static geometry upload in Gotham County (`337616d`) now applies to circuit and city tiles too. The same WebGL context draws the main view, mirrors, shadows and reflections. It keeps the uploaded buffers. The CPU keeps the bounds, draw counts, material palettes, moving parts and editable positions and UVs for collisions. Static road textures can also release their source canvases after upload.
+
+I compared with `749cd1d` in local Chrome on an Apple M3. I used fixed Max at 2880 × 1620 with the GT-R cockpit and rain. I stopped the simulation at the start and several more locations, rendered each view and collected garbage before reading Chrome's `Runtime.getHeapUsage().backingStorageSize`. The cities used Max + scenery, night and rush-hour traffic. The final readings include other live buffers on the page. They exclude GPU allocations and canvas backing stores.
+
+| Scene | Locations | Earlier | After upload |
+| --- | ---: | ---: | ---: |
+| Monaco | 7 | 96.1 MiB | 35.1 MiB |
+| Hikari | 5 | 114.0 MiB | 81.9 MiB |
+| Original Gotham | 4 | 98.6 MiB | 76.9 MiB |
+| Gotham County | 4 | 150.5 MiB | 137.6 MiB |
+
+The WebGL scenery comparison covered 19 combinations of layout and detail. All 696 images matched the reference, including mirrors and wet roads. The Max views released 61.0 MiB of geometry arrays at Monaco, 28.6 MiB at Eifelring and 38.1 MiB at Hikari Max +. The total varies with the tiles seen. This measures room for more assets. GPU drawing still costs time.
+
 ### Memory while building a map
 
 Most scenery quads send four positions, one tint and one texture rectangle to the builder. The common case now holds 19 numbers per quad, down from 38. Road lighting, terrain normals and hand-edited UVs still use individual corner values. The builder generates the same triangles in the same order when it packs the mesh.

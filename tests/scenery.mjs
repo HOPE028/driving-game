@@ -237,6 +237,7 @@ export async function sceneryTest(page,{max,city=false,ultra=false}={}){
         return {triangles:info.render.triangles,calls:info.render.calls,images:images.map(read)}
       }
       const result={id,detail:track.mapDetail,full:0,culled:0,fullCalls:0,culledCalls:0,images:0,pixels:0}
+      const packedBuffers=[]
       for(const key of ['original','packed']){
         const seen=new Set()
         let size=0
@@ -245,7 +246,11 @@ export async function sceneryTest(page,{max,city=false,ultra=false}={}){
           if(!g)return
           for(const attr of [g.index,...Object.values(g.attributes)]){
             if(seen.has(attr))continue
-            size+=attr.array.byteLength
+            // Count the original allocation even after the GPU upload
+            // has released its CPU copy. Tiles share vertex attributes.
+            const bytes=attr.count*attr.itemSize*attr.array.BYTES_PER_ELEMENT
+            size+=bytes
+            if(key==='packed')packedBuffers.push({attr,bytes})
             if(attr.palette&&!seen.has(attr.palette)){
               seen.add(attr.palette)
               size+=attr.palette.image.data.byteLength
@@ -312,6 +317,7 @@ export async function sceneryTest(page,{max,city=false,ultra=false}={}){
           }
           if(gl.isContextLost()||gl.getError()!==gl.NO_ERROR)throw Error('WebGL error')
         }
+        result.released=packedBuffers.reduce((sum,{attr,bytes})=>sum+bytes-attr.array.byteLength,0)
         return result
       }finally{
         delete performance.now
@@ -321,6 +327,7 @@ export async function sceneryTest(page,{max,city=false,ultra=false}={}){
     },id)
     assert.equal(result.detail,max?'max':'performance',id+' must load the requested detail')
     assert.ok(result.packed>0&&result.packed<result.original,id+' must use smaller buffers')
+    assert.ok(result.released>0&&result.released<=result.packed,id+' must release uploaded scenery buffers')
     assert.ok(result.culled<result.full,id+' must skip some work')
     results.push(result)
   }

@@ -2,7 +2,7 @@ import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {registerHooks} from 'node:module'
-import {Batch} from '../scenery.js'
+import {Batch,keepOnGPU,staticSheet} from '../scenery.js'
 import {worksFront,workBays} from '../gotham-loading.js'
 import {doorPlate,companyMark,placard,steelRoll,tenants,printRows} from '../gotham-yard-signs.js'
 import {bays,tenant,interior,fascia,signTint} from '../gotham-retail.js'
@@ -24,7 +24,7 @@ const hooks=registerHooks({resolve(id,ctx,next){
   return {url:new URL('../vendor/three.module.min.js',import.meta.url).href,shortCircuit:true}
 }})
 const {streets}=await import('../city-scenery.js')
-const {buildingGroups,buildingRanges,buildingFinishes,groupDistance,keepOnGPU,staticSheet}=await import('../gotham-detail.js')
+const {buildingGroups,buildingRanges,buildingFinishes,groupDistance}=await import('../gotham-detail.js')
 const {trimBatch}=await import('../gotham-trim.js')
 const {scenerySections}=await import('../scenery-culling.js')
 const {Group,Vector3,Box3,DynamicDrawUsage,CanvasTexture,DataTexture,Texture}=await import('three')

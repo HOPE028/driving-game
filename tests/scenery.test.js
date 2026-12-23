@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Box3,Frustum,Matrix4,Scene,PerspectiveCamera,Texture,Vector3,BufferAttribute,BufferGeometry} from '../vendor/three.core.min.js'
-import {Batch,shareColors,localIndices} from '../scenery.js'
+import {Batch,shareColors,localIndices,packScenery} from '../scenery.js'
 import {cullScenery,scenerySections} from '../scenery-culling.js'
 
 function panel(b,x,z,tint=0xffffff,uv=[0,0,1,1]){
@@ -508,4 +508,75 @@ test('streamed shop detail uses the camera and intervening walls without trimmin
   material.transparent=false
   material.userData.vertexMotion=true
   assert.equal(scenerySections(mesh),undefined)
+})
+
+test('static scenery keeps tile bounds and draw metadata after its first upload',()=>{
+  const batch=new Batch('Town'),scene=new Scene()
+  for(let i=0;i<3000;i++)panel(batch,i,0)
+  const mesh=batch.finish(scene,true,1500)
+  const mirror=mesh.clone()
+  packScenery(mesh)
+  const g=mesh.geometry,other=mesh.children[0].geometry
+  assert.notEqual(g.boundingBox,other.boundingBox)
+  assert.equal(g.boundingBox.max.x,1500)
+  assert.equal(other.boundingBox.min.x,1500)
+  const {blocks}=scenerySections(mesh)
+  const shared=g.attributes.position
+  assert.equal(other.attributes.position,shared)
+  for(const attr of [g.index,shared]){
+    const {count,array}=attr
+    assert.ok(array.byteLength>1024)
+    attr.onUploadCallback()
+    assert.equal(attr.array.length,0)
+    assert.equal(attr.array.constructor,array.constructor)
+    assert.equal(attr.count,count)
+  }
+  assert.equal(scenerySections(mirror).blocks,blocks)
+  assert.equal(g.index.count,9000)
+  assert.ok(other.index.array.length,'an unseen tile still needs its own index buffer')
+})
+
+test('ordinary scenery packing preserves editable and animated vertex data',()=>{
+  for(const type of ['motion','callback','margin']){
+    const batch=new Batch('Road furniture',new Texture())
+    for(let i=0;i<200;i++)panel(batch,i,0)
+    if(type==='motion')batch.mat.userData.vertexMotion=true
+    if(type==='callback')batch.mat.onBeforeRender=()=>{}
+    if(type==='margin')batch.mat.userData.motionMargin=4
+    const mesh=batch.finish(new Scene())
+    packScenery(mesh)
+    const {index,attributes}=mesh.geometry
+    for(const attr of [index,attributes.position]){
+      const data=attr.array
+      assert.ok(data.byteLength>1024)
+      attr.onUploadCallback()
+      assert.equal(attr.array,data,type)
+    }
+  }
+})
+
+test('road fixtures stay editable and boats keep their IDs after the static data uploads',()=>{
+  for(const name of ['fixture','craft']){
+    const batch=new Batch('Quayside',new Texture())
+    for(let i=0;i<256;i++)panel(batch,i,0,i%2?0xeeffaa:0x010101)
+    batch.mat.userData.motionMargin=1
+    const ids=new Uint16Array(1024).fill(1)
+    batch.parts={name,ids}
+    const mesh=batch.finish(new Scene())
+    packScenery(mesh)
+    const {index,attributes:a}=mesh.geometry
+    for(const attr of [index,...Object.values(a)])attr.onUploadCallback()
+    assert.equal(index.array.length,0)
+    assert.equal(a.color.array.length,0)
+    assert.equal(a[name].getX(1000),1)
+    if(name==='fixture'){
+      a.position.setY(0,3)
+      a.uv.setX(0,2)
+      assert.equal(a.position.getY(0),3)
+      assert.equal(a.uv.getX(0),2)
+    }else{
+      assert.equal(a.position.array.length,0)
+      assert.equal(a.uv.array.length,0)
+    }
+  }
 })

@@ -1,4 +1,4 @@
-import {Batch,groundTexture,paintDetail,rubberTexture,localIndices,shareColors} from './scenery.js'
+import {Batch,groundTexture,paintDetail,rubberTexture,packScenery} from './scenery.js'
 import {createShadowGround} from './shadow-ground.js'
 import {bindWeather} from './wet-weather.js'
 import {cullScenery} from './scenery-culling.js'
@@ -78,10 +78,7 @@ function gothamScenery(root,max,scene,buildings,scans,photos){
   weather.reflected.background.setHex(0x202d43)
   meshes.road.material.defines=max?{DETAILED_PUDDLES:1,NIGHT_CITY:1}:{NIGHT_CITY:1}
   const light=illumination(meshes,lightMap,scans)
-  for(const mesh of Object.values(meshes)){
-    shareColors(mesh)
-    localIndices(mesh)
-  }
+  for(const mesh of Object.values(meshes))packScenery(mesh)
   b.solids.bind(meshes)
   b.solids.debris=cityDebris(root,max,gotham.heightNear)
   const removeCulling=cullScenery(scene,Object.values(meshes),trees.selectTrees)

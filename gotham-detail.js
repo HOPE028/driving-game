@@ -1,4 +1,4 @@
-import {MeshBasicMaterial,Vector2,StaticDrawUsage,CustomBlending,OneFactor} from 'three'
+import {MeshBasicMaterial,Vector2,CustomBlending,OneFactor} from 'three'
 
 // The skyline and the lit shells are the first two ranges. Add to these
 // walls rather than swapping complete buildings as the camera moves in.
@@ -115,43 +115,6 @@ export function fadeBuilding(material,layer,streamed=false,trim=false){
       ${trim?'gl_FragColor.a*=streetCoverage;':''}
     `)
   }
-}
-
-// Only static streamed geometry takes this path.
-// By now the CPU has computed all clip boxes. Different cameras share
-// the same WebGL buffers and context recovery reloads the whole scene.
-// Keep count and type for indexed draws, release the large CPU copy.
-const empty=new Map()
-function uploaded(){
-  const Type=this.array.constructor
-  if(!empty.has(Type))empty.set(Type,new Type(0))
-  this.array=empty.get(Type)
-}
-export function keepOnGPU(geometry){
-  if(!geometry.boundingBox||!geometry.boundingSphere)return
-  for(const a of [geometry.index,...Object.values(geometry.attributes)]){
-    if(a?.usage===StaticDrawUsage&&a.array?.byteLength>=1024&&!Object.hasOwn(a,'onUploadCallback'))a.onUpload(uploaded)
-  }
-}
-
-// Only the county's own immutable canvases and pixel buffers go through
-// this path. Mirrors, building materials and weather share one GL
-// context. Its loss reloads the page, just as for the geometry above.
-// Keep dimensions for inspection and leave the GPU texture/version alone.
-function uploadedSheet(texture){
-  const {width,height}=texture.image
-  if(texture.isCanvasTexture){
-    // Reset the backing store now, even when the paint closure survives.
-    texture.image.width=1
-    texture.image.height=1
-  }
-  texture.image={width,height}
-  texture.onUpdate=null
-}
-
-export function staticSheet(texture){
-  if(!texture||texture.onUpdate||texture.isRenderTargetTexture)return
-  if(texture.isCanvasTexture||texture.isDataTexture)texture.onUpdate=uploadedSheet
 }
 
 // A material per finish and range, never per building or tile. Reuse

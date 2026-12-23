@@ -328,6 +328,7 @@ Distance, fog and the selected drawing resolution still affect how cars appear. 
 ## Add denser scenery
 
 * For fixed structures, group surfaces by material in a [`Batch`](scenery.js). Emit nearby faces together so the [camera checks](scenery-culling.js) can skip whole sections. Finish any work that reads the source vertices before `finish()` releases those arrays.
+* Static circuit and city tiles also release large CPU arrays on their first WebGL upload. Build bounds and other CPU lookups before drawing. Use `DynamicDrawUsage` for attributes you still edit. The `packed` column in `--check` counts buffer and palette bytes, and `released` counts the CPU buffer bytes freed in the sampled views.
 * If a shader installed after packing needs colour or UV data, set `batch.shaderInputs=true` first. For freely animated vertices such as [flags](monaco-scenery.js), set `batch.mat.userData.vertexMotion=true` to preserve the original corners and skip block culling. Include the full motion in the mesh bounds.
 * For repeated moving objects, reuse an instanced mesh as [the gravel bed](stage-gravel.js) does. [Update only the rows that changed](buffer-updates.js). Use `replacePrefix` only when rebuilding every row in the next draw.
 * Run the [WebGL checks](#webgl-performance) before and after adding detail. Compare storage, submitted triangles, draw calls and frame times at the same drawing size. A wet cockpit drive includes the cost of the mirrors and road reflections.

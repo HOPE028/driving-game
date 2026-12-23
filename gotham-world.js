@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {Batch,groundTexture,paintDetail,randomSequence} from './scenery.js'
+import {Batch,staticScenery,staticSheet,groundTexture,paintDetail,randomSequence} from './scenery.js'
 import {cullScenery} from './scenery-culling.js'
 import {bindWeather} from './wet-weather.js'
 import {CityProps} from './city-props.js'
@@ -40,7 +40,6 @@ import {windowGlass} from './gotham-skyline.js'
 import {posterSheet} from './gotham-posters.js'
 import {marquees} from './gotham-retail.js'
 import {countyStream} from './gotham-stream.js'
-import {staticSheet} from './gotham-detail.js'
 import {beamTile} from './gotham-optics.js'
 import {freightBatch,loadFreight} from './gotham-freight.js'
 import {firstAddresses,streamExterior} from './gotham-addresses.js'
@@ -368,8 +367,10 @@ function countyWorld(root,max,scene,city,spawn,scans,photos,ultra,buildings,frei
     // A batch that first appears in a streamed block still needs its
     // material registered with the lighting, weather and disposal passes.
     const mesh=batch.finish(root,true,560)
-    if(mesh)meshes[key]=mesh
-    else{
+    if(mesh){
+      staticScenery(mesh)
+      meshes[key]=mesh
+    }else{
       const holder=new T.Mesh(new T.BufferGeometry(),batch.mat)
       holder.visible=false
       holder.name=batch.name

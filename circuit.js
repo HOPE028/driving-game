@@ -10,7 +10,7 @@ import { plantCircuit } from './vegetation.js';
 import { landmarks } from './landmarks.js';
 import { sunDirection } from './effects.js';
 import {
-  Batch, shareColors, localIndices, randomSequence, groundTexture, groundRelief, paintDetail, rubberTexture,
+  Batch, packScenery, randomSequence, groundTexture, groundRelief, paintDetail, rubberTexture,
   wallTexture, fenceTexture, treesTexture, graphics, canopyShadow,
 } from './scenery.js';
 import { createShadowGround } from './shadow-ground.js';
@@ -653,8 +653,7 @@ export function createCircuit(scene,id='tsukuba',variant=null) {
   // Install after the surface shaders. The lighter harbour map reuses
   // its quay geometry with a separate mirror material that reads RGB.
   for(const [key,mesh] of Object.entries(meshes)){
-    if(map || key!=='quay')shareColors(mesh);
-    localIndices(mesh);
+    packScenery(mesh,map || key!=='quay');
   }
   const removeCulling=cullScenery(scene,Object.values(meshes),streets?.selectTrees);
   const lamps=batches.lamps?.length?streetLights(scene,weather.reflected,batches.lamps,null,id!=='monaco'):null;

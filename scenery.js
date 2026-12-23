@@ -201,6 +201,68 @@ export function localIndices(mesh) {
   }
 }
 
+// Cameras share one WebGL context. Once culling bounds are ready
+// and the first draw has uploaded a static buffer, keep its count
+// and type, but release the CPU copy. Context recovery reloads the game.
+const empty=new Map();
+function uploaded() {
+  const Type=this.array.constructor;
+  if(!empty.has(Type))empty.set(Type,new Type(0));
+  this.array=empty.get(Type);
+}
+
+function releaseAfterUpload(attr) {
+  if(attr?.usage===THREE.StaticDrawUsage&&attr.array?.byteLength>=1024&&!Object.hasOwn(attr,'onUploadCallback')){
+    attr.onUpload(uploaded);
+  }
+}
+
+export function keepOnGPU(geometry) {
+  if(!geometry.boundingBox||!geometry.boundingSphere)return;
+  releaseAfterUpload(geometry.index);
+  const attrs=geometry.attributes;
+  // Collisions change positions and signal and sign UVs. Yachts
+  // move in the shader, but keep their IDs available for inspection.
+  if(attrs.fixture)releaseAfterUpload(attrs.color);
+  else for(const attr of Object.values(attrs))if(attr!==attrs.craft)releaseAfterUpload(attr);
+}
+
+// Run before CityProps.bind consumes the fixture tags.
+export function staticScenery(mesh) {
+  const {material,geometry:{attributes}}=mesh;
+  if(material.userData.vertexMotion||Object.hasOwn(material,'onBeforeRender'))return;
+  if(material.userData.motionMargin&&!attributes.fixture&&!attributes.craft)return;
+  mesh.traverse(({geometry:g})=>{
+    if(!g.boundingBox)g.computeBoundingBox();
+    keepOnGPU(g);
+  });
+}
+
+export function packScenery(mesh,palette=true) {
+  if(palette)shareColors(mesh);
+  localIndices(mesh);
+  staticScenery(mesh);
+}
+
+// Only for immutable surfaces owned by a single map. Keep dimensions
+// after upload, and leave the GPU texture and its version untouched.
+function uploadedSheet(texture) {
+  const {width,height}=texture.image;
+  if(texture.isCanvasTexture){
+    texture.image.width=1;
+    texture.image.height=1;
+  }
+  texture.image={width,height};
+  texture.onUpdate=null;
+}
+
+export function staticSheet(texture) {
+  if(texture&&!texture.onUpdate&&!texture.isRenderTargetTexture&&(texture.isCanvasTexture||texture.isDataTexture)){
+    texture.onUpdate=uploadedSheet;
+  }
+  return texture;
+}
+
 // Static scenery with the same material is collected in a
 // single indexed mesh, with sun and ambient occlusion baked into vertex colors.
 export class Batch {
@@ -286,8 +348,10 @@ export class Batch {
       if(color)geometry.setAttribute('color',color);
       if(tex)geometry.setAttribute('uv',tex);
       geometry.setIndex(indices);
-      if (box) geometry.boundingSphere=box.getBoundingSphere(new THREE.Sphere());
-      else geometry.computeBoundingSphere();
+      if (box) {
+        geometry.boundingBox=box;
+        geometry.boundingSphere=box.getBoundingSphere(new THREE.Sphere());
+      } else geometry.computeBoundingSphere();
       const mesh = new THREE.Mesh(geometry,this.mat);
       mesh.name = this.name;
       mesh.matrixAutoUpdate = mesh.matrixWorldAutoUpdate = false;
@@ -430,7 +494,7 @@ export function groundTexture(kind,trackId='tsukuba') {
     map.magFilter=THREE.LinearFilter;
     map.anisotropy=4;
     map.needsUpdate=true;
-    return map;
+    return staticSheet(map);
   }
   const N=roadSize, ctx=canvas(N,N);
   const pixels=ctx.createImageData(N,N);
@@ -472,7 +536,7 @@ export function groundTexture(kind,trackId='tsukuba') {
     ctx.strokeStyle='#18191b46';
     ctx.stroke();
   }
-  return texture(ctx,8);
+  return staticSheet(texture(ctx,8));
 }
 
 // The trap mesh widens on bends. Project onto world XZ so stones keep their
@@ -551,7 +615,7 @@ export function rubberTexture() {
       }
     }
   }
-  return texture(ctx);
+  return staticSheet(texture(ctx));
 }
 
 export function wallTexture() {
@@ -577,7 +641,7 @@ export function wallTexture() {
     ctx.fillRect(random()*512,random()*128,1+random()*3,1);
   }
   ctx.fillStyle='#282925aa';ctx.fillRect(0,0,1,128);
-  return texture(ctx);
+  return staticSheet(texture(ctx));
 }
 
 export function fenceTexture() {
@@ -593,7 +657,7 @@ export function fenceTexture() {
   ctx.fillStyle='#5b6268';
   ctx.fillRect(0,0,256,3);
   ctx.fillRect(0,251,256,5);
-  return texture(ctx,2);
+  return staticSheet(texture(ctx,2));
 }
 
 // Date palms share the same crossed cutouts as the temperate trees.
@@ -712,7 +776,7 @@ export function treesTexture(trackId='tsukuba') {
   }
   const map=texture(ctx,1);
   if(trackId==='eifel')map.wrapT=THREE.ClampToEdgeWrapping;
-  return map;
+  return staticSheet(map);
 }
 
 export function canopyShadow() {
