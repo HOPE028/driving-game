@@ -57,26 +57,27 @@ export async function loadCounty(city,spawn,detailed=true,plus=false){
 // One stable, local pool of light for roads, water, trees and paint.
 // Reuse tiny radial sprites and snap to 128 m so parked lamps never swim.
 export function lightPlan(max,fault,clock,opposite,lightBelow){
-  const canvas=document.createElement('canvas')
-  const n=canvas.width=canvas.height=max?1024:512
-  const context=canvas.getContext('2d',{alpha:false})
-  const map=new T.CanvasTexture(canvas)
-  map.userData.fault=fault
-  map.colorSpace=T.NoColorSpace
-  map.generateMipmaps=false
-  map.minFilter=T.LinearFilter
-  // A second, half-resolution plan for elevated roadways. It uses the
-  // same origin so a ramp blends between surfaces without sliding.
-  const upper=max?document.createElement('canvas'):null
-  const deck=upper?.getContext('2d',{alpha:false})
-  if(upper){
-    upper.width=upper.height=n/2
-    const elevated=new T.CanvasTexture(upper)
-    elevated.colorSpace=T.NoColorSpace
-    elevated.generateMipmaps=false
-    elevated.minFilter=T.LinearFilter
-    map.userData.elevated=elevated
+  const n=max?1024:512
+  function layer(size){
+    const canvas=document.createElement('canvas')
+    canvas.width=canvas.height=size
+    return canvas.getContext('2d',{alpha:false})
   }
+  function sheets(){
+    return {street:layer(n),deck:max?layer(n/2):null}
+  }
+  function texture(ctx){
+    const t=new T.CanvasTexture(ctx.canvas)
+    t.colorSpace=T.NoColorSpace
+    t.generateMipmaps=false
+    t.minFilter=T.LinearFilter
+    return t
+  }
+  let front=sheets(),back
+  const map=texture(front.street)
+  map.userData.fault=fault
+  // The elevated roadways share the street origin at half resolution.
+  if(max)map.userData.elevated=texture(front.deck)
   if(lightBelow){
     const bytes=new Uint8Array(coverSize*coverSize*8)
     const cover=map.userData.cover=new T.DataTexture(bytes,coverSize,coverSize*2)
@@ -106,51 +107,106 @@ export function lightPlan(max,fault,clock,opposite,lightBelow){
     ctx.fillRect(0,0,48,48)
     return tile
   }
-  function stamp(ctx,pool,s,weight){
+  function stamp(ctx,pool,s,weight,dx,dz){
     if(weight<=0)return
     const {x,z,r,gain,rgb,beam}=pool
     ctx.globalAlpha=Math.min(1,gain*weight)
     if(!beam){
-      ctx.drawImage(sprite(rgb,false),(x+area.x-r)*s,(z+area.y-r)*s,r*2*s,r*2*s)
+      ctx.drawImage(sprite(rgb,false),(x+dx-r)*s,(z+dz-r)*s,r*2*s,r*2*s)
       return
     }
     const {nx,nz,half}=beam
-    ctx.setTransform(nx*s,nz*s,-nz*s,nx*s,(x+area.x)*s,(z+area.y)*s)
+    ctx.setTransform(nx*s,nz*s,-nz*s,nx*s,(x+dx)*s,(z+dz)*s)
     ctx.drawImage(sprite(rgb,true),-half,-r,2*half,2*r)
     ctx.resetTransform()
+  }
+  function collect(list,u,v,tiles){
+    list.length=0
+    for(const tile of tiles.values())for(const pool of tile.pools){
+      const {x,z,r}=pool
+      if(Math.abs(x-u)+r<radius&&Math.abs(z-v)+r<radius)list.push(pool)
+    }
+  }
+  function clear(ctx){
+    ctx.clearRect(0,0,ctx.canvas.width,ctx.canvas.height)
+    ctx.globalCompositeOperation='lighter'
+  }
+  function paint({street,deck},list,start,end,u,v){
+    const dx=radius-u,dz=radius-v
+    for(let i=start;i<end;i++){
+      const pool=list[i],beam=pool.beam
+      if(!deck||!beam){
+        stamp(street,pool,scale,1,dx,dz)
+        continue
+      }
+      // Give both plans full coverage on the shared ramp apron.
+      stamp(street,pool,scale,Math.min(1,(7-beam.y)/3),dx,dz)
+      stamp(deck,pool,scale*.5,Math.min(1,beam.y/1.6),dx,dz)
+    }
+  }
+  // A busy block can have thousands of static lights. Prepare the next
+  // 128 m cell off screen as the car approaches, in the same paint order.
+  const visible=[],next=[]
+  let nextX,nextZ,done=0,prevX,prevZ
+  function approach(x,z,u,v,tiles){
+    if(!max||visible.length<1536)return
+    const dx=x-u,dz=z-v
+    const a=Math.abs(dx)>=24&&dx*(x-prevX)>0
+    const b=Math.abs(dz)>=24&&dz*(z-prevZ)>0
+    if(a||b){
+      const across=a&&(!b||Math.abs(dx)>=Math.abs(dz))
+      const tx=across?u+Math.sign(dx)*128:u,tz=across?v:v+Math.sign(dz)*128
+      if(tx!==nextX||tz!==nextZ){
+        nextX=tx;nextZ=tz;done=0
+        collect(next,tx,tz,tiles)
+        back??=sheets()
+        clear(back.street)
+        clear(back.deck)
+      }
+    }
+    if(done<next.length){
+      const end=Math.min(done+224,next.length)
+      paint(back,next,done,end,nextX,nextZ)
+      done=end
+    }
   }
   let lastX,lastZ,delay=0
   return {map,dirty(){delay||=6},update(x,z,tiles){
     fault?.update(x,z,tiles,clock.value)
     const u=Math.round(x/128)*128,v=Math.round(z/128)*128
-    if(u===lastX&&v===lastZ&&(!delay||--delay>0))return
+    if(u===lastX&&v===lastZ&&(!delay||--delay>0)){
+      approach(x,z,u,v,tiles)
+      prevX=x;prevZ=z
+      return
+    }
     delay=0
     if(lightBelow&&(u!==lastX||v!==lastZ)){
       const cover=map.userData.cover
       lightBelow(cover.image.data,u,v)
       cover.needsUpdate=true
     }
-    lastX=u;lastZ=v
+    prevX=x;prevZ=z;lastX=u;lastZ=v
     area.x=radius-u;area.y=radius-v
     opposite?.update(area,tiles)
-    context.clearRect(0,0,n,n)
-    context.globalCompositeOperation='lighter'
-    if(deck){
-      deck.clearRect(0,0,n/2,n/2)
-      deck.globalCompositeOperation='lighter'
+    collect(visible,u,v,tiles)
+    // Tiles may have arrived or retired during preparation. Only reuse
+    // an unchanged prefix of the immutable pools. Finish in this update
+    // even after a teleport or a turn onto a different street.
+    let reuse=u===nextX&&v===nextZ
+    for(let i=0;reuse&&i<done;i++)reuse=next[i]===visible[i]
+    if(reuse){
+      const old=front
+      front=back;back=old
+      map.image=front.street.canvas
+      map.userData.elevated.image=front.deck.canvas
+    }else{
+      clear(front.street)
+      if(max)clear(front.deck)
     }
-    for(const tile of tiles.values())for(const pool of tile.pools){
-      const {x,z,r,beam}=pool
-      if(Math.abs(x-u)+r>=radius||Math.abs(z-v)+r>=radius)continue
-      if(!deck||!beam){
-        stamp(context,pool,scale,1)
-        continue
-      }
-      // Give both plans full coverage on the shared ramp apron.
-      stamp(context,pool,scale,Math.min(1,(7-beam.y)/3))
-      stamp(deck,pool,scale*.5,Math.min(1,beam.y/1.6))
-    }
-    if(deck)map.userData.elevated.needsUpdate=true
+    paint(front,visible,reuse?done:0,visible.length,u,v)
+    next.length=done=0
+    nextX=nextZ=undefined
+    if(max)map.userData.elevated.needsUpdate=true
     map.needsUpdate=true
   }}
 }

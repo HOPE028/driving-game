@@ -19,6 +19,7 @@ import {loadVehicle,finishes,contactShadow} from './vehicle-view.js'
 import {downloadVehicle,downloadModel} from './model-loading.js'
 import {downloadSilviaCabin} from './silvia-loading.js'
 import {showroom} from './showroom.js'
+import {prepareCrowdAudio} from './monaco-audio.js'
 import {createWorld,Driving} from './driving.js'
 import {crashHud} from './crash-hud.js'
 import {setupTracks,showTracks,displayTrack,displayGarageMap,showMapTitle,focusTrack,previewTrack} from './track-menu.js'
@@ -680,6 +681,9 @@ function warmup(rival,rain=prefs.rain,other){
   }
 }
 function prepareDrive(rain,rival,other){
+  // Monaco and the Max race maps have recorded spectators. Start their
+  // requests during warm-up, without holding the grid for a slow clip.
+  if(prefs.audio&&world.track.streets&&!world.track.tour&&(!prefs.soloMap||race.net.visible))prepareCrowdAudio()
   // Warm the road and smoke programs under the loading screen. Switching
   // from the material preview should not hitch the first use of Space.
   renderer.toneMapping=T.NoToneMapping

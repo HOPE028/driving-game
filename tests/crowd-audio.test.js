@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
-import {crowdAt} from '../monaco-audio.js'
+import {createCrowdAudio,crowdAt,prepareCrowdAudio} from '../monaco-audio.js'
 import {allowed} from '../lobby-server.mjs'
 
 test('each crowd recording ships with the local and online game and has a source credit',()=>{
@@ -16,6 +16,24 @@ test('each crowd recording ships with the local and online game and has a source
 
 const right={origin:[10,2,0],nx:1,nz:0,half:70,size:1}
 const middle={x:0,y:2,z:0}
+
+test('warm-up and the first drive share in-flight crowd requests and can retry a failed clip',async t=>{
+  const requests=[]
+  t.mock.method(globalThis,'fetch',async url=>{
+    requests.push(url.pathname.split('/').pop())
+    return {ok:false}
+  })
+  const node=()=>({Q:{},gain:{},connect(out){return out},disconnect(){}})
+  const ctx={createBiquadFilter:node,createStereoPanner:node,createGain:node}
+  prepareCrowdAudio()
+  prepareCrowdAudio()
+  createCrowdAudio({ctx,channels:{weather:node()}},[right]).dispose()
+  const names=['crowd-murmur.mp3','crowd-applause.mp3','crowd-cheer.mp3']
+  assert.deepEqual(requests,names)
+  await new Promise(resolve=>setImmediate(resolve))
+  prepareCrowdAudio()
+  assert.deepEqual(requests,[...names,...names])
+})
 
 test('a long stand stays close along the pit straight but fades across the track and past its ends',()=>{
   const at=(x,y,z)=>crowdAt([right],{x,y,z},0)

@@ -46,6 +46,22 @@ A garage check also caught the STI refraction pass restoring the canvas while a 
 
 For the exhaust loops, I used a fixed random sequence and compared every sample from eight voices at five rates with nine seeds in Chrome's offline audio context. All 360 loops matched. At 48 kHz, median preparation time for all eight fell from 10.2 to 5.4 ms. The city caches each loop after its first use.
 
+### Spreading out Gotham County streetlight updates
+
+In `50d86d1`, Ali split nearby building construction across frames. The loader works toward a 2.35 ms budget, keeps the previous skyline visible and finishes urgent blocks immediately. I compared the loader with the earlier one in Chrome over four 2.1 km routes in 1.5 m steps. Of 5,600 updates, 267 took over 5 ms before the change and 44 after it. With the order reversed, those counts were 271 and 30. These timings exclude scene drawing.
+
+I applied the same idea to lighting in dense blocks. A spare pair of canvases takes about 5 MiB at Max. The visible map stays in place until the 128 m boundary. A turn, teleport or change of tiles can still trigger a complete redraw. Across 97 updates on Bowery, Times Square, Civic Centre and Trigate, both lighting layers matched a fresh redraw byte for byte.
+
+I measured one moving update per animation frame in Chrome on an Apple M3, including Three.js texture uploads and excluding traffic and scene drawing. The 1.5 m test ran the new version first. The 2.5 m tests ran the earlier version first.
+
+| Route and step | Updates | Earlier p99 | Prepared lights p99 | Updates over 16.7 ms, before → after |
+| --- | ---: | ---: | ---: | ---: |
+| Bowery, 1.5 m | 830 | 22.8 ms | 11.0 ms | 12 → 2 |
+| Bowery, 2.5 m | 348 | 23.1 ms | 16.1 ms | 9 → 3 |
+| Times Square, 2.5 m | 348 | 21.3 ms | 14.0 ms | 9 → 2 |
+
+The mean changed by at most 0.23 ms per update. The improvement was concentrated at the cell boundaries. There were still individual stalls, including one 119 ms update in the second Bowery test.
+
 ### Wet City starts and late rush-hour stops
 
 In two short Chrome traces at Trigate, the first moving frame took 94.4 and 77.4 ms. I used a GT-R, rain, rush-hour traffic, Max + scenery and fixed 2880 × 1620 rendering. The first trace spent 75.2 ms in a program log query. The second identified the traffic tire spray shader. Since `e58b72a`, the loading screen draws zero instances of that effect using the actual wet material. The next five-second sample had 302 frames, a 17.7 ms worst interval and no late program links. The [spray test](tests/city-optics.test.js) compares the first live particles with a cold start. These short traces isolate startup and exclude the time spent loading.

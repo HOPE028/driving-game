@@ -73,6 +73,10 @@ function recording(name) {
   return clip
 }
 
+export function prepareCrowdAudio(){
+  for(const name of ['murmur','applause','cheer'])recording(name)
+}
+
 // Each row runs along (-nz,nx). Listen to its closest point, even when
 // the driver is passing the far end of a long stand or across a hairpin.
 export function crowdAt(groups,{x,y,z},yaw) {
