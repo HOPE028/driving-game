@@ -52,7 +52,7 @@
   "./reflections.js":"./reflections.js?v=driver1",
   "./wheel-stage.js":"./wheel-stage.js?v=gt2",
   "./wheel-car.js":"./wheel-car.js?v=gt2",
-  "./wheel-menu.js":"./wheel-menu.js?v=county1",
+  "./wheel-menu.js":"./wheel-menu.js?v=ipad1",
   "./carplay.js":"./carplay.js?v=wheel1",
   "./carplay-draw.js":"./carplay-draw.js?v=county1",
   "./carplay-panel.js":"./carplay-panel.js?v=wheel1",
@@ -76,8 +76,8 @@
   "./stage-surfaces.js":"./stage-surfaces.js?v=stages3",
   "./tracks.js":"./tracks.js?v=maps1",
   "./wheel-profile.js":"./wheel-profile.js?v=coach2",
-  "./wheel-setup.js":"./wheel-setup.js?v=guide2",
-  "./wheel-dash.js":"./wheel-dash.js?v=gotham1",
+  "./wheel-setup.js":"./wheel-setup.js?v=ipad1",
+  "./wheel-dash.js":"./wheel-dash.js?v=ipad1",
   "./wheel-feel.js":"./wheel-feel.js?v=wheel3",
   "./wheel-taptic.js":"./wheel-taptic.js?v=wheel3",
   "./wheel-link.js":"./wheel-link.js?v=coach1",
@@ -140,8 +140,8 @@
 <main id="setup">
   <div class="brand"><i></i>VELOCITY</div>
   <section data-step="code" hidden>
-    <h1>Connect to your computer</h1>
-    <p>Enter the six digits shown below the QR code on your computer.</p>
+    <h1>Connect to your game</h1>
+    <p>Open Velocity on your iPad or computer. Enter the six digits below the QR code.</p>
     <form id="codeForm">
       <input id="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]*" maxlength="7" placeholder="000 000" aria-label="Six-digit code" aria-describedby="codeHelp">
       <button class="main primary">Connect</button>
@@ -154,7 +154,7 @@
     <ol>
       <li><svg><use href="#share"/></svg><span>Tap <b>Share</b>. On some iPhones it is inside the <b>•••</b> button.</span></li>
       <li><svg><use href="#add"/></svg><span>Choose <b>Add to Home Screen</b>, then <b>Add</b>.</span></li>
-      <li><img src="wheel-icon-180.png" alt=""><span>Open <b>Velocity Wheel</b>. If it asks, type the code from your computer.</span></li>
+      <li><img src="wheel-icon-180.png" alt=""><span>Open <b>Velocity Wheel</b>. If it asks, type the code from the game screen.</span></li>
     </ol>
     <button id="skipInstall">Use browser for now</button>
   </section>
@@ -164,7 +164,7 @@
     <p>Brake on the left. Gas on the right. Tap Pause for settings. In multiplayer, tap Menu while the race continues.</p>
     <button id="start" class="main primary">Start with rotation</button>
     <p id="startHelp" role="status"></p>
-    <button id="newCode">Connect to a different computer</button>
+    <button id="newCode">Connect to a different device</button>
   </section>
   <section data-step="motion" hidden>
     <h1>Rotation unavailable</h1>
@@ -179,16 +179,16 @@
   </section>
   <section data-step="refresh" hidden>
     <h1>Velocity has been updated</h1>
-    <p>Refresh the game on your computer, then refresh this page.</p>
+    <p>Refresh the game on your iPad or computer, then refresh this page.</p>
     <button id="reload" class="main primary">Refresh this page</button>
   </section>
   <section data-step="invite" hidden>
-    <h1>Open this race on a computer</h1>
-    <p>Velocity runs on a computer, and your phone becomes its steering wheel. Send yourself this link.</p>
+    <h1>Open this race on an iPad or computer</h1>
+    <p>Send yourself the race link, then use your phone as the steering wheel.</p>
     <button id="copyInvite" class="main primary">Copy race link</button>
     <button id="pairInstead">Use this phone as a wheel</button>
   </section>
 </main>
-<script type="module" src="wheel.js?v=county1"></script>
+<script type="module" src="wheel.js?v=ipad1"></script>
 </body>
 </html>

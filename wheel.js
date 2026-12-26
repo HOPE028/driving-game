@@ -114,7 +114,7 @@ function showMode() {
     finish: [race?.result?.[0] || 'Finished',
       ...(race?.result?.[1] ? [['again', online ? 'Rematch' : race.result[0]?.startsWith('Drive over') ? 'Drive again' : 'Race again']] : []),
       ...(typeof rematch === 'boolean' ? [['rematchCrash', 'Crash simulator · ' + (rematch ? 'On' : 'Off'), !rematch]] : []), exit],
-    replay: ['Replay on your computer', ['garage', 'Exit replay']],
+    replay: ['Replay on the game screen', ['garage', 'Exit replay']],
   }[mode] ?? ['']
   el('stopped').hidden = !title
   const text = JSON.stringify([title, buttons, !!race?.settings])
@@ -261,15 +261,15 @@ const link = new WheelLink({
       stop()
       if (detail === 'code' && link.key) return link.connect()
       if (state === 'unpaired') {
-        el('codeHelp').textContent = detail === 'code' ? 'That code didn’t work. Check it on your computer.'
-          : detail ? 'Your computer no longer knows this phone. Type its code to connect again.' : ''
+        el('codeHelp').textContent = detail === 'code' ? 'That code didn’t work. Check it on the game screen.'
+          : detail ? 'This phone is no longer paired. Enter the code on the game screen to reconnect.' : ''
         el('code').value = ''
       }
       step(state === 'unpaired' ? 'code' : state)
     }
     el('codeForm').querySelector('button').disabled = state === 'pairing'
     if (state === 'pairing') el('codeHelp').textContent = 'Connecting'
-    el('startHelp').textContent = state === 'live' ? 'Connected to your computer' : 'Looking for your computer. Keep Velocity open on it.'
+    el('startHelp').textContent = state === 'live' ? 'Connected to your game' : 'Looking for your game. Keep Velocity open on your iPad or computer.'
     if (state !== 'live') {
       delay = null
       if (started) release()
@@ -786,8 +786,8 @@ function frame(now) {
   const lost = !link.live || suspended
   coach.hidden = !lost
   if (lost) {
-    coach.children[1].textContent = suspended ? 'Wheel inactive' : 'Looking for your computer'
-    coach.children[2].textContent = suspended ? 'Return to this screen to steer.' : 'Keep Velocity open on it.'
+    coach.children[1].textContent = suspended ? 'Wheel inactive' : 'Looking for your game'
+    coach.children[2].textContent = suspended ? 'Return to this screen to steer.' : 'Keep Velocity open on your iPad or computer.'
   }
   const ms = Math.round(delay ?? 0)
   const path = link.relayed ? ' ms · Relay' : ' ms · Direct'

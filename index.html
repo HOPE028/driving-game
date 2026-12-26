@@ -4,10 +4,16 @@
 <meta charset="utf-8">
 <meta name="referrer" content="no-referrer">
 <script>
-// Phones and tablets are the steering wheel, not the game. Go there before
-// anything large downloads. iPadOS can present as a Mac with a trackpad.
-if(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1&&/Macintosh|iPad|iPhone|Android/.test(navigator.userAgent))
-  location.replace('steering.html'+location.hash)
+// Send phones to the wheel before loading the game. iPads host the game
+// even when Safari reports a Mac or a trackpad changes the primary pointer.
+{
+  const { userAgent, platform, maxTouchPoints } = navigator
+  const phoneOrAndroid = /iPhone|iPod|Android/.test(userAgent) || /iPhone|iPod/.test(platform)
+  const iPad = /iPad/.test(userAgent) || platform === 'iPad' ||
+    (!phoneOrAndroid && maxTouchPoints > 0 && (platform === 'MacIntel' || /Macintosh/.test(userAgent)))
+  if (!iPad && (matchMedia('(pointer: coarse)').matches || (phoneOrAndroid && maxTouchPoints > 1)))
+    location.replace('steering.html' + location.hash)
+}
 </script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Velocity – Race to Win</title>

@@ -98,7 +98,7 @@ export class WheelSetup {
       if (stage === 'review') this.renderSettings(profile)
       else if (stage !== 'pedals') {
         el('tStep').textContent = 'Wheel setup'
-        el('tTitle').textContent = 'Follow the guide on your computer'
+        el('tTitle').textContent = 'Follow the guide on the game screen'
         el('tDetail').textContent = ''
       }
     }

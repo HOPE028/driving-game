@@ -584,11 +584,11 @@ export class WheelMenu {
     leave.hidden = !room || !!this.draft
     leave.disabled = !live
     leave.textContent = room?.host && room.drivers.length > 1 ? 'Close lobby' : 'Leave lobby'
-    const text = !live ? 'Looking for your computer. Keep Velocity open on it.' : !menu ? 'Connecting'
+    const text = !live ? 'Looking for your game. Keep Velocity open on your iPad or computer.' : !menu ? 'Connecting'
       : this.draft ? 'Apply changes to update the lobby.'
       : room ? room.error || (waiting ? 'Updating lobby…' : room.text) : menu.lobby?.error && step === 'lobby' && !waiting ? menu.lobby.error
       : menu.mapError ? 'Max unavailable. Using Performance.'
-      : menu.error || (menu.busy && step !== 'mode' ? 'Loading on your computer' : step === 'car' ? 'Drag to orbit · Pinch to zoom · Double-tap to reset' : '')
+      : menu.error || (menu.busy && step !== 'mode' ? 'Loading game' : step === 'car' ? 'Drag to orbit · Pinch to zoom · Double-tap to reset' : '')
     if (note.textContent !== text) note.textContent = text
     note.classList.toggle('bad', !live || !!(room ? room.error : menu?.error || step === 'lobby' && menu?.lobby?.error && !waiting))
   }

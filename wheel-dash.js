@@ -45,7 +45,7 @@ function field(c, x, y, w, h, name, value, color = lights.white) {
 export function drawDash(c, { w, h }, car) {
   c.clearRect(0, 0, w, h)
   if (!car.spec) {
-    text(c, 'Waiting for your computer', w / 2, h / 2, Math.min(18, w * .05), lights.quiet, 700)
+    text(c, 'Waiting for your game', w / 2, h / 2, Math.min(18, w * .05), lights.quiet, 700)
     return
   }
   const pad = Math.max(8, w * .03), run = car.run

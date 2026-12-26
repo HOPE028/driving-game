@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
+import { runInNewContext } from 'node:vm'
 import { Vehicle } from '../physics.js'
 import { CARS as cars } from '../cars.js'
 import { PhoneWheel } from '../phone-wheel.js'
@@ -346,6 +347,39 @@ test('a real wheel turns the car sooner, and keys and sticks keep their feel', (
   const keys = steerFor(1), phone = steerFor(4)
   assert.ok(phone[4] > 2 * keys[4])
   assert.ok(phone[23] < keys[23], 'it should also return to center sooner')
+})
+
+// Run the entry script itself, before the game or wheel modules load.
+function wheelRedirect(userAgent, platform, maxTouchPoints, coarse) {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8')
+  const script = html.match(/<script>([\s\S]*?)<\/script>/)[1]
+  let destination
+  runInNewContext(script, {
+    navigator: { userAgent, platform, maxTouchPoints },
+    matchMedia: query => ({ matches: coarse && query === '(pointer: coarse)' }),
+    location: { hash: '#race=123456', replace: url => { destination = url } },
+  })
+  return destination
+}
+
+test('iPads open the game like laptops, including desktop Safari with or without a trackpad', () => {
+  const mac = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15) AppleWebKit/605.1.15'
+  assert.equal(wheelRedirect('Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X)', 'iPad', 5, true), undefined)
+  assert.equal(wheelRedirect('iPad', '', 5, true), undefined)
+  assert.equal(wheelRedirect(mac, 'MacIntel', 5, true), undefined)
+  assert.equal(wheelRedirect(mac, 'MacIntel', 5, false), undefined)
+  assert.equal(wheelRedirect(mac, '', 5, true), undefined)
+  assert.equal(wheelRedirect('Safari', 'MacIntel', 5, true), undefined)
+  assert.equal(wheelRedirect(mac, 'MacIntel', 0, false), undefined)
+})
+
+test('phones and other touch devices still open the wheel with their race invitation', () => {
+  const wheel = 'steering.html#race=123456'
+  assert.equal(wheelRedirect('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)', 'iPhone', 5, true), wheel)
+  assert.equal(wheelRedirect('iPhone', 'MacIntel', 5, false), wheel)
+  assert.equal(wheelRedirect('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15)', 'iPhone', 5, true), wheel)
+  assert.equal(wheelRedirect('Mozilla/5.0 (Linux; Android 14)', 'Linux', 5, false), wheel)
+  assert.equal(wheelRedirect('Mobile', '', 1, true), wheel)
 })
 
 test('both pages load the same version of every shared module', () => {
