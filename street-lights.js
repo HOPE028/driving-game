@@ -64,9 +64,18 @@ export function streetLights(root,reflected,lamps,props=null,flood=false,span=16
     const damaged=props?.broken.length??0
     if(!bulbs.visible||broken===damaged)return
     broken=damaged
+    illuminate(lamps)
+  }
+  // The race fly-in switches whole banks together. Keep the bulb draw,
+  // its reflection and the pool texture in sync even on an early skip.
+  function sequence(bankAt){
+    const banks=lamps.map(({position})=>bankAt(position))
+    return (count=Infinity)=>illuminate(lamps.filter((_,i)=>banks[i]<count))
+  }
+  function illuminate(active){
     field.fill(0)
     let count=0
-    for(const {position:[x,y,z],fixture} of lamps){
+    for(const {position:[x,y,z],fixture} of active){
       if(fixture?.fallen)continue
       centers.setXYZ(count++,x,y,z)
       if(props&&!fixture&&span===1600)continue
@@ -80,7 +89,7 @@ export function streetLights(root,reflected,lamps,props=null,flood=false,span=16
     geometry.instanceCount=count
     centers.needsUpdate=map.needsUpdate=true
   }
-  return {map,update,setNight(night){
+  return {map,update,sequence,setNight(night){
     bulbs.visible=mirror.visible=night
     if(props)broken=-1
     update()

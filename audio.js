@@ -22,6 +22,29 @@ function noiseBuffer(ctx) {
   return buffer
 }
 
+// A floodlight contactor snapping shut, a second contact a few ms later,
+// then a low ballast hum. Bake once and let successive banks overlap.
+function relayBuffer(ctx) {
+  const rate = 24000, buffer = ctx.createBuffer(2, rate * .64, rate)
+  for (let ch = 0; ch < 2; ch++) {
+    const out = buffer.getChannelData(ch)
+    const echo = Math.round(rate * (ch ? .053 : .041))
+    let air = 0
+    for (let i = 0; i < out.length; i++) {
+      const t = i / rate, phase = 2 * Math.PI * t
+      const snap = Math.exp(-240*t) + .6 * Math.exp(-320*Math.abs(t - .017))
+      const metal = .12 * Math.sin(1580*phase) + .24 * random()
+      const thump = .095 * Math.sin(phase * (102 + 65*Math.exp(-45*t))) * Math.exp(-38*t)
+      air += .32 * (random() - air)
+      const charge = Math.sin(phase * (1740 - 1240*Math.exp(-21*t))) + 4.6*air
+      const coil = .041 * (Math.sin(120*phase) + charge) * Math.exp(-8*t)
+      const tail = i >= echo ? .31 * out[i - echo] : 0
+      out[i] = Math.min(1, i/20, (out.length-i)/200) * (snap*metal + thump + coil + tail)
+    }
+  }
+  return buffer
+}
+
 // A two-second loop at 3,600 rpm. Six uneven-strength pulses per 720°
 // cycle give the full exhaust note plus the slower beat of each bank.
 // Store the outside and inside notes on one playback clock so changing
@@ -316,6 +339,8 @@ export class MotorAudio {
     this.levels = { master:1, music:1, engine:1, weather:1, tires:1, impacts:1, stereo:1 }
     this.ctx = null
     this.boost = 0
+    this.dive = null
+    this.lastLamp = -1
   }
 
   // Retry directly from a press or click if the browser blocked autoplay.
@@ -352,8 +377,11 @@ export class MotorAudio {
     for (const name of Object.keys(this.levels)) {
       if (!Number.isFinite(volumes[name])) continue
       const level = this.levels[name] = clamp(volumes[name] / 100) ** 1.5
-      if (this.ctx && (name !== 'master' || this.enabled))
+      if (!this.ctx) continue
+      if (name !== 'master' || this.enabled)
         track(this.channels[name].gain, level, this.ctx.currentTime, .015)
+      if (name === 'impacts' && this.lamps && this.driving && this.dive !== null)
+        track(this.lamps.gain, trim * level, this.ctx.currentTime, .015)
     }
   }
 
@@ -382,7 +410,12 @@ export class MotorAudio {
     compressor.connect(this.cabin)
     this.output = ctx.createGain()
     this.output.gain.value = trim
-    this.cabin.connect(this.output).connect(outputStage(ctx)).connect(this.driveMix)
+    const limiter = outputStage(ctx)
+    this.cabin.connect(this.output).connect(limiter).connect(this.driveMix)
+    // The switch clicks are in the foreground even high above the car.
+    this.lamps = ctx.createGain()
+    this.lamps.gain.value = 0
+    this.lamps.connect(limiter)
     // Songs have their own cabin and exterior tone, then share the limiter.
     this.speakers = cabinSpeakers(ctx)
     this.speakers.output.connect(this.channels.stereo).connect(this.output)
@@ -517,6 +550,7 @@ export class MotorAudio {
 
   setEnabled(enabled, scene = this.scene) {
     const leavingTrack = scene !== 'drive' && this.scene === 'drive'
+    if (leavingTrack) this.intro(null)
     this.enabled = enabled
     this.scene = scene
     if (!this.driving) {
@@ -533,6 +567,7 @@ export class MotorAudio {
     if (this.driveMix) {
       track(this.driveMix.gain, this.driving ? 1 : 0, t, .025)
       if (!this.driving) {
+        track(this.lamps.gain, 0, t, .006)
         this.score.stop(t)
         for (let i = 0; i < 4; i++) this.stopFlat(i, t)
         this.blown = null // Establish a fresh baseline on unmute.
@@ -563,6 +598,28 @@ export class MotorAudio {
         }).catch(() => {})
       }, 500)
     }
+  }
+
+  // The visual timeline owns the clock, including pause, skip and restart.
+  // Never queue catch-up clicks when a slow frame spans multiple banks.
+  intro(dive, lamp = false) {
+    this.dive = dive
+    if (dive === null) {
+      this.lastLamp = -1
+      if (this.ctx && this.lamps) track(this.lamps.gain, 0, this.ctx.currentTime, .006)
+      return
+    }
+    if (!lamp || !this.driving || !this.ctx || !this.levels.impacts) return
+    const t = this.ctx.currentTime
+    if (t - this.lastLamp < .044) return
+    this.lastLamp = t
+    const source = this.ctx.createBufferSource()
+    source.buffer = this.relay ??= relayBuffer(this.ctx)
+    source.playbackRate.value = 1 + .15 * random()
+    track(this.lamps.gain, trim * this.levels.impacts, t, .001)
+    source.connect(this.lamps)
+    source.onended = disconnectSource
+    source.start(t)
   }
 
   // Short one-shot for a mechanical clunk.
@@ -680,6 +737,7 @@ export class MotorAudio {
 
   startEngine(car, cockpit, ignition = true) {
     if (!this.ctx || !this.driving) return
+    if (this.dive !== null) ignition = false
     // A restart can jump directly from full boost to a rolling start.
     // Forget the previous gear and pressure without playing a shift or vent.
     this.resetDrivetrain()
@@ -704,6 +762,15 @@ export class MotorAudio {
     this.lastTime = t
     const { speed, gear, shifting } = car
     let { rpm, throttle } = car
+    // Rise through the selected engine's rev range and lift into the
+    // real rolling start. Leave physics, gearing and the tach untouched.
+    const dive = this.dive
+    if (dive !== null) {
+      const lift = clamp((dive - .84) / .16)
+      const pull = 1 - lift*lift*(3 - 2*lift)
+      rpm += ((.29 + .63*dive) * car.spec.redline - rpm) * pull
+      throttle += (.32 + .58*dive - throttle) * pull
+    }
     // Briefly blip the selected engine at the grid without touching physics.
     // Driving off immediately takes precedence over the settling exhaust.
     if (this.ignition !== undefined) {
@@ -754,7 +821,8 @@ export class MotorAudio {
     const exterior = enclosed ? .62 : openCockpit ? .95 : 1
     this.speakers.update(cockpit)
     const jet = car.rocketSpool || car.rocketBurn
-    track(this.cabin.frequency, enclosed ? (jet ? 4200 : 2250) : openCockpit ? 7200 : 8500, t, .055)
+    const cutoffHz = enclosed ? (jet ? 4200 : 2250) : openCockpit ? 7200 : 8500
+    track(this.cabin.frequency, dive === null ? cutoffHz : Math.min(cutoffHz, 420 + 8100*dive**3), t, .055)
     track(this.v6Outside.gain, enclosed ? 0 : 1, t)
     track(this.v6Inside.gain, enclosed ? 1 : 0, t)
     const roll = clamp(speed / 14)
@@ -780,8 +848,9 @@ export class MotorAudio {
     const drive = combustion * (1 + (cut ? 0 : .5*roar)) * mix
     // Recover part of the rise after compression so the compressor
     // doesn't push the tires and gear changes under the engine.
-    const level = openCockpit ? .95 * trim : trim
-    track(this.output.gain, level * (1 + (enclosed ? .32 : .47)*roar*(jet ? .35 : 1)), t, .023)
+    const proximity = dive === null ? 1 : .16*clamp(dive*7) + .84*dive**1.45
+    const level = (openCockpit ? .95 * trim : trim) * proximity
+    track(this.output.gain, level * (1 + (enclosed ? .32 : .47)*roar*(jet ? .35 : 1)), t, dive === 0 ? .001 : .023)
     // Four-stroke engines fire each cylinder once per two revolutions.
     const firingHz = rpm * profile.cylinders.length / 120
     const presence = muscle ? Math.max(65, firingHz * .32) : enclosed ? firingHz : gtr ? 1270 : firingHz * 1.27

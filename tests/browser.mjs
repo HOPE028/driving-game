@@ -86,7 +86,8 @@ export async function lapTest(p,{rain=false,output='screenshots',excursion=false
   if(!rain)await shot('garage')
   if(rain)await chooseWeather(p,'rain')
   await installLapDriver(p,{excursion})
-  await p.click('#drive');await p.mouse.move(500,420);await p.waitForTimeout(1200);await shot('rolling-start')
+  await p.click('#drive');await p.waitForSelector('#hud')
+  await p.mouse.move(500,420);await p.waitForTimeout(1200);await shot('rolling-start')
   await minimapTest(p)
   await p.waitForFunction(()=>lapTest.started&&!document.getElementById('lineSpeed').hidden,null,{timeout:45000})
   const {cues,entrySpeed,earlyStart}=await p.evaluate(()=>lapTest)
@@ -130,6 +131,7 @@ export async function lapTimesTest(p,options={}){
   // Repeat the approach and verify the saved ghost while it still overlaps the car.
   await installLapDriver(p,{watchGhost:true})
   await p.click('#drive')
+  await p.waitForSelector('#hud')
   await p.waitForFunction(time=>document.querySelector('#best').innerText===time,last,{timeout:4000})
   await p.waitForFunction(()=>lapTest.savedGhostSeen,null,{timeout:45000})
   if(await p.evaluate(()=>lapTest.earlyStart))throw Error('Saved ghost or clock started before the line')
@@ -186,6 +188,7 @@ export async function speedTest(p) {
     }
   })
   await p.click('#drive')
+  await p.waitForSelector('#hud')
   await p.waitForFunction(() => window.speedAudit.finished, null, {timeout:20000})
   const {crossings,min,max,error} = await p.evaluate(() => window.speedAudit)
   const wallSeconds = (crossings[2].wall - crossings[0].wall) / 1000

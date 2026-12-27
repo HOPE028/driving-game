@@ -53,7 +53,7 @@
 </script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23ff313b' d='M1 21L8 3h6L7 21zm9 0 7-18h6l-7 18z'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="velocity.css?v=1">
-<link rel="stylesheet" href="style.css?v=energy1">
+<link rel="stylesheet" href="style.css?v=flyover1">
 <link rel="stylesheet" href="car-menu.css?v=gallery1">
 <link rel="stylesheet" href="controls.css?v=formula2">
 <link rel="stylesheet" href="race-menu.css?v=raceparts1">
@@ -209,8 +209,10 @@
   "./batmobile-cabin.js":"./batmobile-cabin.js?v=gold",
   "./afterfire.js":"./afterfire.js?v=gold",
   "./headlights.js":"./headlights.js?v=harbor1",
-  "./night-lighting.js":"./night-lighting.js?v=boweryAdams1",
-  "./street-lights.js":"./street-lights.js?v=hinoki1",
+  "./night-lighting.js":"./night-lighting.js?v=flyover1",
+  "./street-lights.js":"./street-lights.js?v=flyover1",
+  "./race-intro.js":"./race-intro.js?v=flyover1",
+  "./race-intro-lights.js":"./race-intro-lights.js?v=flyover1",
   "./exhaust.js":"./exhaust.js?v=gold",
   "./crash-damage.js":"./crash-damage.js?v=cityLight1",
   "./crash-recovery.js":"./crash-recovery.js?v=county6",
@@ -339,13 +341,13 @@
   "./scenery.js":"./scenery.js?v=frames59",
   "./scenery-culling.js":"./scenery-culling.js?v=countyFreight3",
   "./circuit.js":"./circuit.js?v=frames59",
-  "./effects.js":"./effects.js?v=rainRoof1",
+  "./effects.js":"./effects.js?v=flyover1",
   "./sun-glints.js":"./sun-glints.js?v=frames1",
   "./surface-audio.js":"./surface-audio.js?v=mesa1",
   "./impact-audio.js":"./impact-audio.js?v=countyFreight3",
-  "./lobby-music.js":"./lobby-music.js?v=mixer1",
+  "./lobby-music.js":"./lobby-music.js?v=flyover1",
   "./rain-audio.js":"./rain-audio.js?v=mixer1",
-  "./audio.js":"./audio.js?v=frames47",
+  "./audio.js":"./audio.js?v=flyover1",
   "./jet-score.js":"./jet-score.js?v=dramatic",
   "./suspension.js":"./suspension.js?v=anchor1",
   "./motion.js":"./motion.js?v=rocket1",
@@ -601,6 +603,13 @@
     <button id="drive" class="primary"><span id="driveLabel">Drive</span><span id="modeLabel" hidden></span> <svg aria-hidden="true"><use href="#go"/></svg></button>
   </footer>
 </main>
+<section id="raceIntro" hidden aria-label="Course flyover">
+  <div>
+    <span class="lap"><i></i><span id="introLocation"></span></span>
+    <strong id="introTrack"></strong>
+  </div>
+  <button id="skipIntro" title="Skip intro (Enter)" aria-keyshortcuts="Enter">Skip intro <svg aria-hidden="true"><use href="#go"/></svg></button>
+</section>
 <main id="hud">
   <div id="driftAdvice" hidden>
     <button id="openAssists" title="Open Assists settings" aria-haspopup="dialog">
@@ -1396,7 +1405,7 @@
     <a href="CREDITS.md" target="_blank">Full credits and technical references</a>
   </section>
 </dialog>
-<script type="module" src="main.js?v=frames57" id="gameModule"></script>
+<script type="module" src="main.js?v=flyover1" id="gameModule"></script>
 <script>
 // A failed static import prevents main.js from running its own startup handler.
 document.getElementById('gameModule').addEventListener('error',()=>{

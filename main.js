@@ -21,11 +21,12 @@ import {downloadSilviaCabin} from './silvia-loading.js'
 import {showroom} from './showroom.js'
 import {prepareCrowdAudio} from './monaco-audio.js'
 import {createWorld,Driving} from './driving.js'
+import {RaceIntro,introSeconds} from './race-intro.js'
 import {crashHud} from './crash-hud.js'
 import {setupTracks,showTracks,displayTrack,displayGarageMap,showMapTitle,focusTrack,previewTrack} from './track-menu.js'
 import {setupCityMenu} from './city-menu.js'
 import {citySetup,cityForMap,citySettings,districtFor,layoutForDistrict} from './city-starts.js'
-import {trackInfo,mapInfo,driftCourse,tourCourse} from './tracks.js'
+import {trackInfo,mapInfo,driftCourse,tourCourse,formatLength} from './tracks.js'
 import {Race} from './race.js'
 import {defaultLaps,validLaps,lapTime,bestRecording} from './session.js'
 import {replayControls} from './replay-controls.js'
@@ -53,6 +54,7 @@ const weatherButton=el('weather'),weatherPicker=el('weatherPicker')
 const driftAdvice=el('driftAdvice'),adviceLimit=2
 let adviceTimer
 const hudPanel=el('hud'),tipKeys=all('#tips kbd')
+const introPanel=el('raceIntro')
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)')
 const shiftDefaults={shiftUp:'K',shiftDown:'J'}
 const keyDefaults={...shiftDefaults,lookBehind:'V',lookAround:'Z',carplay:'T',lamp:'L',horn:'B'}
@@ -88,7 +90,7 @@ if(prefs.beforeMonaco){prefs.beforeMax=prefs.beforeMonaco;delete prefs.beforeMon
 if(prefs.mapDetail!=='max')prefs.mapDetail='performance'
 else if(!prefs.beforeMax)setMapDetail(prefs,'max')
 function save(){try{localStorage.setItem('apex.prefs.2',JSON.stringify(prefs))}catch{}}
-let renderer,studio,world,game,view,studioShadow,race,ai,drivingLine
+let renderer,studio,world,game,view,studioShadow,race,ai,drivingLine,intro
 let dirty=true,mode='loading',panel='',last=0,showUntil=0,driver
 let nextHud=0,nextTelemetry=0,resizePending=false
 const pacing=new FramePacing(),pausedRate=new PauseRate()
@@ -520,6 +522,10 @@ function applySettings(){
   syncWeather()
   if(mode==='drive'){
     game.configure({...settings,ghost:prefs.ghost&&!game.duel})
+    if(intro){
+      intro.configure()
+      introPanel.classList.toggle('day',!intro.night)
+    }
     crash.configure(game.car)
     crash.update(game.trial)
     records.laps.check(game.trial)
@@ -717,6 +723,7 @@ function prepareDrive(rain,rival,other){
   world.tires.reset()
 }
 function garage(){
+  closeIntro()
   if(race.active&&race.net.lobby.link)return race.net.lobby.returnToLobby()
   if(race.active)race.close()
   restoreTrack()
@@ -840,8 +847,50 @@ function syncDrivingLine(){
   drivingLine?.dispose()
   drivingLine=enabled ? new DrivingLine(game) : null
 }
+function openIntro(){
+  const {track}=world,info=trackInfo(track.id)
+  if(!info||game.multiplayer||reducedMotion.matches)return
+  intro=new RaceIntro(game)
+  label('introTrack',info.name)
+  label('introLocation',info.country+'  /  '+formatLength(track.length))
+  introPanel.classList.toggle('day',!intro.night)
+  introPanel.style.setProperty('--shade',1)
+  introPanel.style.setProperty('--title',0)
+  introPanel.style.setProperty('--frame',1)
+  hudPanel.inert=true
+  introPanel.hidden=false
+}
+function closeIntro(){
+  if(!intro)return
+  intro.dispose()
+  intro=null
+  hudPanel.inert=false
+  introPanel.hidden=true
+  nextTelemetry=nextHud=phone.nextState=0
+}
+function drawIntro(dt){
+  intro.draw(dt,innerWidth/innerHeight)
+  const {time,dive}=intro,{smoothstep}=T.MathUtils
+  const title=smoothstep(time,.16,.6)*(1-smoothstep(dive,.02,.22))
+  const frame=1-smoothstep(dive,.52,.93)
+  // A short dip as the lens passes through the roof conceals the
+  // switch from the exterior shell to the fitted interior.
+  const roof=game.cockpit?1-smoothstep(Math.abs(dive-.93),.014,.058):0
+  const dawn=(world.scene.userData.night?.23:.55)*(1-smoothstep(time,.2,4.5))
+  const fade=1-smoothstep(time,0,.32)*(1-dawn)
+  introPanel.style.setProperty('--shade',Math.max(fade,roof))
+  introPanel.style.setProperty('--title',title)
+  introPanel.style.setProperty('--frame',frame)
+}
+function driveNotice(){
+  if(prefs.mapDetail==='max'&&world.track.mapDetail!=='max'){
+    notify('Max scenery unavailable · Using Performance for this run',5)
+  }else if(phone.owned&&game.car.spec.rocket)notify('Tap Rocket · 2 s spin-up + '+game.car.spec.rocket.seconds+' s boost',4)
+  else notify('')
+}
 function start(duelRain,raceLaps,difficulty,roomCrash=false){
   const fromGarage=mode==='garage'||mode==='loading'
+  closeIntro()
   closeAll()
   renderer.toneMapping=T.NoToneMapping
   records.laps.reset()
@@ -877,13 +926,13 @@ function start(duelRain,raceLaps,difficulty,roomCrash=false){
     world.rear.invalidate()
     game.renderScene()
   }
-  if(prefs.mapDetail==='max'&&world.track.mapDetail!=='max'){
-    notify('Max scenery unavailable · Using Performance for this run',5)
-  }else if(phone.owned&&game.car.spec.rocket)notify('Tap Rocket · 2 s spin-up + '+game.car.spec.rocket.seconds+' s boost',4)
-  else notify('')
   syncDrivingLine()
+  openIntro()
   sound.startEngine(game.car,game.cockpit,fromGarage)
-  hud(performance.now())
+  if(!intro){
+    driveNotice()
+    hud(performance.now())
+  }
   last=0
   if(fromGarage)window.dispatchEvent(new Event('velocity:play-start'))
   return game
@@ -913,6 +962,7 @@ function restart(){
 }
 function watch(clips){
   if(ai||race.active||!clips.length)return
+  closeIntro()
   returnTo={mode,panel,condition:timesCondition}
   setMode('replay')
   closeAll()
@@ -1113,6 +1163,12 @@ function action(name,event){
     if(name==='start')return startSelected()
     return
   }
+  if(intro){
+    if(name==='start')intro.time=introSeconds
+    if(name==='pause')openPanel('pause')
+    if(name==='garage')garage()
+    return
+  }
   if(ai&&(name==='garage'||ai.finish&&name==='pause'))return garage()
   if(ai?.finish&&name!=='reset')return
   if(race.active){
@@ -1160,7 +1216,7 @@ function action(name,event){
 // captured by Look around, aim with the middle of the view instead.
 function aimScreen(e){
   const screen=view?.screen
-  if(!screen||menu.open||cameraControls.behind||ai?.finish||race.active&&(race.finish||race.leaveReason))return
+  if(!screen||intro||menu.open||cameraControls.behind||ai?.finish||race.active&&(race.finish||race.leaveReason))return
   // Dragging a finger turns the camera while Look around is on.
   if(cameraControls.looking&&e.pointerType!=='mouse')return
   if(document.pointerLockElement)pointer.set(0,0)
@@ -1463,6 +1519,7 @@ function inputs(){
     save()
   })
   el('raceMenu').onclick=()=>action('pause')
+  el('skipIntro').onclick=()=>action('start')
   el('leaveRace').onclick=()=>action('garage')
   cameraControls.lookButton.onpointerdown=e=>{
     if(e.button!==0)return
@@ -1578,6 +1635,11 @@ function inputs(){
   window.addEventListener('keydown',e=>{
     if(e.altKey||e.metaKey||e.ctrlKey||mode==='loading')return
     if(wheelCard.start.open)return
+    if(intro&&!menu.open&&e.code==='Enter'){
+      e.preventDefault()
+      if(!e.repeat)action('start')
+      return
+    }
     if(e.code==='ShiftLeft'&&(mode!=='drive'||menu.open||!game.car.spec.rocket))return
     if(e.code==='F8'&&(phone.owned||!wheelCard.warning.hidden)){e.preventDefault();manualControls();return}
     // A held key must neither activate the dialog nor reapply a cleared
@@ -1740,7 +1802,7 @@ function phoneState(){
   packet.paint='#'+view.mats.Paint.color.getHexString()
   packet.track=world.track.id
   if(world.track.county)packet.county=1
-  packet.c=packCar(game.car,phoneKerb)
+  packet.c=packCar(intro?.pose.car??game.car,phoneKerb)
   phoneKerb=0
   if(mode!=='drive')return packet
   const t=game.trial
@@ -1754,7 +1816,7 @@ function phoneState(){
       time:Math.round(1000*(race.active?Math.max(0,(performance.now()-race.deadline)*.001):ai?t.raceElapsed:t.elapsed)),
       best:Number.isFinite(t.best)?Math.round(t.best*1000):null,
       gap:Number.isFinite(gap)?Math.round(gap*1000):null,
-      wait:t.countdown>0?Math.ceil(t.countdown):0,
+      wait:intro?0:t.countdown>0?Math.ceil(t.countdown):0,
       place:driver?.place?String(driver.place):'',
       field:ai?ai.order.length:race.order?.length??0
     }
@@ -1964,7 +2026,20 @@ function frame(now){
     if(resizePending)resize()
     // Consume short frame stalls as fixed ticks so they don't slow the lap.
     // Limit catch-up after a longer interruption or a suspended browser.
-    const dt=last?Math.min(.25,(now-last)*.001):0
+    const elapsed=last?(now-last)*.001:0
+    let dt=Math.min(.25,elapsed)
+    if(intro){
+      // Neither the rolling start nor the AI grid advances under the
+      // flyover. Pausing freezes both the shot and its switch cues.
+      if(!reducedMotion.matches&&intro.time+elapsed<introSeconds){
+        drawIntro(elapsed)
+        last=now
+        return
+      }
+      closeIntro()
+      driveNotice()
+      dt=0
+    }
     // Online menus keep simulating with all controls released, in either gear.
     const input=menu.open?{}:ticks(pad,performance.now())
     beginFrame()

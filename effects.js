@@ -127,6 +127,7 @@ export const moonDirection=new T.Vector3(-.24,.275,-1).normalize()
 
 export function atmosphere(scene,trackId='tsukuba',photograph=null,shelter=null) {
   const light=conditions[trackId]??conditions.tsukuba
+  const ground={monaco:0x115571,mesa:0xae644c,bahrain:0xc4a06f,kelo:0xa3b6cb}
   const skyPhoto=photograph?.userData??{}
   const {panorama,maxY}=photograph||trackId==='gotham'?{panorama:null,maxY:-1}:horizonTexture(trackId)
   const uniforms={
@@ -136,6 +137,7 @@ export function atmosphere(scene,trackId='tsukuba',photograph=null,shelter=null)
     zenith:{value:new T.Color(light.zenith)},rays:{value:new T.Color(light.rays)},
     sunDir:{value:sunDirection(trackId)},moonDir:{value:moonDirection},
     night:{value:false},haze:{value:new T.Color()},
+    flyover:{value:0},basin:{value:new T.Color(ground[trackId]??0x445837)},
     cover:{value:light.cover}, photograph:{value:photograph},skyTime:{value:0},
     skyTone:{value:new T.Vector3(...(skyPhoto?.balance??[.93,1.11,1.24]))},
     skyFloor:{value:skyPhoto?.floor??.048},sunHeight:{value:skyPhoto?.sunHeight??0}
@@ -156,7 +158,8 @@ export function atmosphere(scene,trackId='tsukuba',photograph=null,shelter=null)
       uniform float skyFloor,sunHeight;
       uniform vec3 skyTone;
     #endif
-    uniform float wet,maxY,cover,skyTime;
+    uniform float wet,maxY,cover,skyTime,flyover;
+    uniform vec3 basin;
     uniform bool valley,night;
     uniform vec3 zenith,horizon,rays,sunDir,moonDir,haze;
     float n(vec2 uv){return texture2D(noisemap,uv/256.).r;}
@@ -283,6 +286,20 @@ export function atmosphere(scene,trackId='tsukuba',photograph=null,shelter=null)
         col=mix(haze,col,smoothstep(.003,.115,d.y));
       #endif
       #endif
+      // From above, the horizon alone leaves a void beyond the terrain
+      // strips. Extend them into a valley using the sky's noise texture.
+      // Anchor it in world space as the shot turns and descends.
+      if(flyover>0. && d.y<-.08){
+        vec2 ground=cameraPosition.xz-d.xz*cameraPosition.y/d.y;
+        vec2 cell=ground*.004;
+        cell+=vec2(fbm(cell),fbm(cell+24.))*1.7;
+        float ridge=fbm(cell)+.25*fbm(cell*5.);
+        float grain=fbm(ground*.17);
+        vec3 land=basin*(.32+1.2*ridge)*(.55+.85*grain);
+        land=mix(land,haze,.055+.12*wet);
+        if(night)land=land*vec3(.057,.094,.172)+.1*haze;
+        col=mix(col,land,flyover*smoothstep(.08,.4,-d.y));
+      }
       gl_FragColor=vec4(col,1.);
       #include <colorspace_fragment>
     }`
@@ -367,6 +384,7 @@ export function atmosphere(scene,trackId='tsukuba',photograph=null,shelter=null)
   }
   return {
     scatter:glints.scatter,
+    flyover:uniforms.flyover,
     set(wet,night=false){
       uniforms.wet.value=+wet;uniforms.night.value=night
       const fog=photograph?(wet?0x92a2b1:skyPhoto.fog??0x98b4c8):(wet?0xabbaca:light.haze??light.horizon)

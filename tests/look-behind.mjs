@@ -4,36 +4,28 @@ import assert from 'node:assert/strict'
 // Pass a fresh Playwright page at the game URL. Observe the camera actually
 // drawn to the screen, excluding the existing mirror and reflection passes.
 export async function lookBehindTest(page) {
+  await page.emulateMedia({reducedMotion:'reduce'})
   await page.waitForSelector('#drive')
   await page.evaluate(async () => {
     const {Driving} = await import('./driving.js')
-    const step = Driving.prototype.step
-    let game
-    Driving.prototype.step = function(dt,input) {
-      step.call(this,dt,input)
-      const installed = !!game
-      game = this
-      if (installed) return
-      const {world} = this
-      const after = world.scene.onAfterRender
-      world.scene.onAfterRender = function(renderer,scene,camera,...rest) {
-        after.call(this,renderer,scene,camera,...rest)
-        if (renderer.getRenderTarget()) return
-        const {pose:{car},view,cockpit} = game
-        const m = camera.matrixWorld.elements
-        const s = Math.sin(car.yaw), c = Math.cos(car.yaw)
-        const nose = view.root.position.clone().set(0,car.spec.height/2,-car.spec.length/2)
-          .applyMatrix4(view.root.matrixWorld)
-        const ahead = (nose.x-camera.position.x)*s+(nose.z-camera.position.z)*c
-        nose.project(camera)
-        window.screenView = {
-          forward:camera===world.camera, visible:view.root.visible,
-          // Compare horizontal headings independently of high chase's tilt.
-          alignment:(m[8]*s+m[10]*c)/Math.hypot(m[8],m[10]),
-          ahead, height:camera.position.y-view.root.position.y,
-          noseInFrame:Math.max(Math.abs(nose.x),Math.abs(nose.y),Math.abs(nose.z))<1,
-          aspect:camera.aspect, speed:car.speed, cockpit,
-        }
+    // The resolution scaler can present the main view via a render target.
+    const render = Driving.prototype.render
+    Driving.prototype.render = function(camera=this.world.camera) {
+      render.call(this,camera)
+      const {world,pose:{car},view,cockpit} = this
+      const m = camera.matrixWorld.elements
+      const s = Math.sin(car.yaw), c = Math.cos(car.yaw)
+      const nose = view.root.position.clone().set(0,car.spec.height/2,-car.spec.length/2)
+        .applyMatrix4(view.root.matrixWorld)
+      const ahead = (nose.x-camera.position.x)*s+(nose.z-camera.position.z)*c
+      nose.project(camera)
+      window.screenView = {
+        forward:camera===world.camera, visible:view.root.visible,
+        // Compare horizontal headings independently of high chase's tilt.
+        alignment:(m[8]*s+m[10]*c)/Math.hypot(m[8],m[10]),
+        ahead, height:camera.position.y-view.root.position.y,
+        noseInFrame:Math.max(Math.abs(nose.x),Math.abs(nose.y),Math.abs(nose.z))<1,
+        aspect:camera.aspect, speed:car.speed, cockpit,
       }
     }
   })
@@ -71,6 +63,7 @@ export async function lookBehindTest(page) {
       assert.equal(await page.getAttribute('#cars','value'),String(CARS.indexOf(garageCars[i])))
     }
     await page.click('#drive')
+    await page.waitForSelector('#hud')
     await key.down('v')
     const chase = await check(true,'chase')
     await key.down('w')
@@ -123,6 +116,7 @@ export async function lookBehindTest(page) {
   assert.equal(await page.inputValue('#shiftUp'),'V')
   for (const id of ['#lookBehindKey','#lookBehindTip']) assert.equal(await page.textContent(id),'K')
   await page.click('#drive')
+  await page.waitForSelector('#hud')
   await key.down('k')
   await page.waitForSelector('#rearButton[aria-pressed=true]')
   await key.press('r')

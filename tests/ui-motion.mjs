@@ -19,6 +19,10 @@ export async function uiMotionTest(page) {
     await page.selectOption('#shiftUp','E')
     await page.keyboard.press('Escape')
     await page.click('#drive')
+    await page.waitForSelector(reduced?'#hud':'#skipIntro')
+    assert.equal(await page.isVisible('#skipIntro'),!reduced)
+    if(!reduced)await page.click('#skipIntro')
+    await page.waitForSelector('#hud')
     assert.equal(await animated('#meters'),!reduced)
     assert.equal(await page.getAttribute('#hud','data-hints'),'ready')
 

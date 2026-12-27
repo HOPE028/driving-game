@@ -152,6 +152,32 @@ body:has(#weatherPicker:popover-open) #weather .selectArrow{transform:rotate(-90
 .primary{height:clamp(56px,7.8vh,94px);min-width:clamp(198px,18vw,356px);gap:1.25em;font-size:clamp(19px,1.53vw,34px)}
 .primary:hover{background:#ff3d45;box-shadow:0 5px 35px #ff172938}
 .primary svg{width:1.2em;height:1.2em;transform:skew(-10deg)}
+#raceIntro{
+  position:absolute;inset:0;display:flex;align-items:flex-end;justify-content:space-between;
+  padding:0 4.5vw 10vh;text-shadow:0 2px 14px #03060ac9;isolation:isolate;
+  background:rgba(3,6,10,var(--shade))
+}
+#raceIntro::before{
+  content:"";position:absolute;inset:0;z-index:-1;opacity:var(--frame);
+  background:linear-gradient(0deg,#020408d9,transparent 28%),radial-gradient(ellipse at center,transparent 43%,#030812bf);
+  border-block:calc(5vh * var(--frame)) solid #030508
+}
+#raceIntro.day::before{
+  background:linear-gradient(0deg,#090a11ee,transparent 32%),radial-gradient(ellipse at 60% 24%,#ffba6526,#281d2744 52%,#101425bc)
+}
+#raceIntro>div{opacity:var(--title);transform:translateY(calc(12px * (1 - var(--title))))}
+#raceIntro .lap{display:flex;align-items:center;gap:.6em;font-size:clamp(10px,1vw,18px);letter-spacing:.2em}
+#introTrack{
+  display:block;margin-top:.18em;font:900 clamp(22px,min(4.3vw,7.8vh),90px)/1 "Arial Black","Helvetica Neue",Arial,sans-serif;
+  text-transform:uppercase;letter-spacing:-.045em;transform:skew(-10deg);transform-origin:left
+}
+#skipIntro{
+  flex:none;opacity:var(--frame);gap:8px;color:#fff;font-size:clamp(12px,1vw,16px);font-weight:600;
+  text-shadow:inherit;border-radius:4px
+}
+#skipIntro svg{width:1em;height:1em}
+#raceIntro:not([hidden])+#hud{display:none}
+@media(max-width:600px){#introTrack{max-width:56vw}}
 #hud{container:drive/size;--edge:clamp(20px,3.5vw,90px);--base:clamp(22px,5vh,78px);text-shadow:0 1px 6px #071423a8;background:linear-gradient(#07142177,transparent 21%,transparent 72%,#060a128c)}
 .time,#hud nav,#status,#meters,#mapbox,#notice,.telemetry,#fps,#tips{position:absolute}
 .time{top:var(--base);left:var(--edge);font-variant-numeric:tabular-nums}

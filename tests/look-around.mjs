@@ -42,6 +42,7 @@ export async function lookAroundTest(page) {
     assert.deepEqual(reset.position,center.position)
   }
   await page.click('#drive')
+  await page.waitForSelector('#hud')
   for (const [angle,arrow,axis,sign] of [
     ['chase','ArrowRight','right',1], ['cockpit','ArrowUp','up',1],
     ['hood','ArrowLeft','right',-1], ['high','ArrowDown','up',-1],

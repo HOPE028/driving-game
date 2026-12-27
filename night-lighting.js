@@ -98,7 +98,7 @@ export function mapLighting(meshes,roots,lamps=null){
   }
   for(const root of roots)root.traverse(node=>bind(node.material))
   return {
-    bind,
+    bind,sequence:lamps?.sequence,
     set(night,enabled,position){
       uniforms.night.value=night
       uniforms.headlights.value=enabled
