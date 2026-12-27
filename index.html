@@ -53,7 +53,7 @@
 </script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23ff313b' d='M1 21L8 3h6L7 21zm9 0 7-18h6l-7 18z'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="velocity.css?v=1">
-<link rel="stylesheet" href="style.css?v=flyover1">
+<link rel="stylesheet" href="style.css?v=reset1">
 <link rel="stylesheet" href="car-menu.css?v=gallery1">
 <link rel="stylesheet" href="controls.css?v=formula2">
 <link rel="stylesheet" href="race-menu.css?v=raceparts1">
@@ -215,7 +215,7 @@
   "./race-intro-lights.js":"./race-intro-lights.js?v=flyover1",
   "./exhaust.js":"./exhaust.js?v=gold",
   "./crash-damage.js":"./crash-damage.js?v=cityLight1",
-  "./crash-recovery.js":"./crash-recovery.js?v=county6",
+  "./crash-recovery.js":"./crash-recovery.js?v=reset1",
   "./crash-hud.js":"./crash-hud.js?v=raceparts1",
   "./part-visuals.js":"./part-visuals.js?v=rocket1",
   "./records-ui.js":"./records-ui.js?v=accounts2",
@@ -302,7 +302,7 @@
   "./race-menu.js":"./race-menu.js?v=raceparts1",
   "./race-relay.js":"./race-relay.js?v=circuits1",
   "./race-link.js":"./race-link.js?v=lobby1",
-  "./multiplayer.js":"./multiplayer.js?v=raceparts1",
+  "./multiplayer.js":"./multiplayer.js?v=reset1",
   "./wet-weather.js":"./wet-weather.js?v=rainRoof1",
   "./cars.js":"./cars.js?v=cityLight1",
   "./car-menu.js":"./car-menu.js?v=gt2",
@@ -356,7 +356,7 @@
   "./session.js":"./session.js?v=cityLight1",
   "./drift-layout.js":"./drift-layout.js?v=drift3",
   "./drift-scenery.js":"./drift-scenery.js?v=grandtour1",
-  "./driving.js":"./driving.js?v=rainRoof1",
+  "./driving.js":"./driving.js?v=reset1",
   "./landmarks.js":"./landmarks.js?v=night1",
   "./stages.js":"./stages.js?v=mesa1",
   "./stage-surfaces.js":"./stage-surfaces.js?v=stages3",
@@ -1233,13 +1233,17 @@
     <p>Pause a solo run to watch the current or last lap. Open Lap times to replay a saved best. Press C to change the replay camera.</p>
     <p>In the Batmobile, tap Rocket on the phone or press Left Shift on the keyboard. Allow two seconds for the turbine to spin up. Thrust lasts up to 15 seconds. Brake to cancel.</p>
     <p>Open Maps, choose a city and pick a starting district, weather, traffic and map detail. Press Select map, then Drive City. Keep left in Hikari City. In Gotham City, keep right and drive at night. Start at Trigate Bridge to cross the river or Cape Carmine to drive on the beach. Deep water ends your drive. For the original map, pick a district under Midtown, such as River Drive or Times Square. Pause to change districts or conditions. The map turns with your car. With Crash simulator off, R returns you to the starting street.</p>
-    <p>With Crash simulator on, press R to repair nearby. In AI and multiplayer races, R appears at critical damage and the race continues. A solo repair skips the current timed lap.</p>
+    <p>Choose Driving settings → Reset car to repair nearby at any damage level. The current timed lap won’t count. With Crash simulator on, R also repairs nearby in solo drives and at critical damage in races.</p>
     <p>For a donut, hold W and either A or D from a stop in first gear. At speed, tap Space while turning. Stay on the gas to keep sliding, lift to straighten or switch sides to link drifts.</p>
     <p>Choose Kirisame Hills in Maps, then press Drift. Each full circle you drift on the pad counts as a donut. Follow the arrows into the hills. Switch sides while the rear tires slip to keep your chain. Only metres spent drifting count. The chain ends when you regain grip, stop, leave the road or hit a barrier.</p>
     <div id="hardware"></div>
   </section>
   <section id="settingsPanel">
     <h2 id="settingsTitle">Driving settings</h2>
+    <div id="carReset" hidden>
+      <button type="button" id="resetCar" aria-describedby="resetCarHelp"><svg aria-hidden="true"><use href="#reset"/></svg>Reset car</button>
+      <span id="resetCarHelp" role="status"></span>
+    </div>
     <div role="tablist" aria-labelledby="settingsTitle">
       <button role="tab" id="controlsTab" aria-controls="settingsControls" aria-selected="true"><svg aria-hidden="true"><use href="#keyboard"/></svg>Controls</button>
       <button role="tab" id="assistsTab" aria-controls="settingsAssists" aria-selected="false" tabindex="-1"><svg aria-hidden="true"><use href="#wheel"/></svg>Assists</button>
@@ -1405,7 +1409,7 @@
     <a href="CREDITS.md" target="_blank">Full credits and technical references</a>
   </section>
 </dialog>
-<script type="module" src="main.js?v=flyover1" id="gameModule"></script>
+<script type="module" src="main.js?v=reset1" id="gameModule"></script>
 <script>
 // A failed static import prevents main.js from running its own startup handler.
 document.getElementById('gameModule').addEventListener('error',()=>{

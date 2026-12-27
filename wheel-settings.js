@@ -12,12 +12,19 @@ export class DrivingSettings {
       <nav aria-label="Driving settings categories">
         ${Object.keys(groups).map(name => `<button data-group="${name}">${name}</button>`).join('')}
       </nav>
-      <div class="dsList"></div>
+      <div class="dsList">
+        <div data-setting="resetCar" hidden>
+          <span>Car recovery<small id="resetCarHelp" role="status"></small></span>
+          <button aria-describedby="resetCarHelp">Reset car</button>
+        </div>
+      </div>
       <div class="dsScroll">
         <button data-page="-1" aria-label="Previous settings">⌃</button>
         <button data-page="1" aria-label="More settings">⌄</button>
       </div>`
     this.list = root.querySelector('.dsList')
+    this.resetRow = this.list.querySelector('[data-setting=resetCar]')
+    this.resetHint = this.resetRow.querySelector('small')
     const [up, down] = root.querySelectorAll('[data-page]')
     this.updateScroll = () => {
       const { scrollTop, scrollHeight, clientHeight } = this.list
@@ -39,6 +46,7 @@ export class DrivingSettings {
         return
       }
       const name = button.closest('[data-setting]').dataset.setting
+      if (name === 'resetCar') return this.send('repair', this.settings.pause)
       const { spec } = this.rows.get(name)
       const before = this.settings.values[name]
       const value = !spec ? !before : spec.unit
@@ -72,6 +80,7 @@ export class DrivingSettings {
     for (const b of this.root.querySelectorAll('[data-group]')) b.setAttribute('aria-pressed', b.dataset.group === group)
     this.rows = new Map()
     this.list.replaceChildren()
+    if (group === 'Assists') this.list.append(this.resetRow)
     for (const [name, title, spec, help] of groups[group]) {
       if (name === 'crashSimulator' && this.settings.values[name] === undefined) continue
       const row = document.createElement('div')
@@ -98,11 +107,12 @@ export class DrivingSettings {
     }
     this.list.scrollTop = 0
     this.render()
-    this.updateScroll()
   }
   render() {
     if (!this.settings) return
-    const { pause, values } = this.settings
+    const { pause, values, resetCar = '' } = this.settings
+    this.resetRow.hidden = !resetCar
+    if (this.resetHint.textContent !== resetCar) this.resetHint.textContent = resetCar
     for (const [name, { spec, rotation, buttons, output }] of this.rows) {
       const forced = this.online && name === 'damageEnabled'
       const value = forced || values[name]
@@ -121,5 +131,6 @@ export class DrivingSettings {
         for (const b of buttons) b.setAttribute('aria-pressed', b.dataset.choice === value)
       }
     }
+    this.updateScroll()
   }
 }

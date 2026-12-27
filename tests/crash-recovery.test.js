@@ -133,12 +133,32 @@ function race(distance=60,online=true,model=spec){
   return trial
 }
 
-test('AI races and multiplayer restrict repair to critical damage between GO and the finish',()=>{
+test('settings can reset a race car at any damage level without changing race rules',()=>{
+  for(const online of [true,false])for(const simulator of [true,false])for(const damage of [0,.3,.65,1]){
+    const trial=race(60,online),{car}=trial
+    trial.setCrashSimulator(simulator)
+    car.damage=damage
+    if(simulator)car.parts.engine=damage
+    trial.lap=2
+    trial.ticks=480
+    const {raceElapsed,raceDistance}=trial
+    assert.equal(trial.canRepairRace,simulator&&damage>=.65)
+    assert.ok(new CrashRecovery(trial).recover(trial))
+    assert.equal(car.damage,0)
+    assert.equal(!!car.parts,simulator)
+    if(simulator)assert.equal(car.parts.worst,0)
+    assert.equal(trial.raceElapsed,raceElapsed)
+    assert.equal(trial.raceDistance,raceDistance-10)
+    assert.equal(trial.lap,2)
+  }
+})
+
+test('the race shortcut still needs critical damage and all resets stay between GO and the finish',()=>{
   for(const online of [true,false]){
     const trial=race(60,online),{car}=trial,reset=new CrashRecovery(trial)
     car.parts.engine=.649
     car.parts.mirrors[0]=1
-    assert.equal(reset.recover(trial),false)
+    assert.equal(trial.canRepairRace,false)
     car.parts.tires[1]=.65
     trial.running=false
     assert.equal(reset.recover(trial),false)

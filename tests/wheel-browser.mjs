@@ -441,6 +441,12 @@ async function aiRace(game, phone) {
   }
   await phone.tap('#driveSettings [data-resume]')
   await game.waitForFunction(() => window.aiTrial?.running)
+  await phone.tap('#face:not(.parked) #pauseCap')
+  await phone.tap('#pauseSettings:enabled')
+  assert.equal(await game.evaluate(() => aiTrial.car.parts.worst), 0)
+  const before = await game.evaluate(() => aiTrial.raceDistance)
+  await phone.tap('[data-setting=resetCar] button')
+  await game.waitForFunction(distance => !document.querySelector('#menu').open && aiTrial.raceDistance < distance, before)
   await game.evaluate(() => aiTrial.impact(0, -aiTrial.car.spec.length / 2, 24, 'concrete', 0, { wall: true, nx: 0, nz: -1 }))
   await game.waitForSelector('#repairCar')
   await phone.tap('#face:not(.parked) #pauseCap')

@@ -1,5 +1,6 @@
 // Start from the garage on a fresh Playwright page after the wheel prompt.
 import assert from 'node:assert/strict'
+import {resetInSettings} from './crash-mode.mjs'
 
 export async function aiCrashTest(page,shot=async()=>{}){
   const click=selector=>page.click(selector)
@@ -35,6 +36,10 @@ export async function aiCrashTest(page,shot=async()=>{}){
   assert.equal(await page.isVisible('#repairCar'),false)
   await page.keyboard.press('r')
   assert.ok(await page.evaluate(()=>aiRun.game.car.parts.engine>0))
+  const distance=await page.evaluate(()=>aiRun.game.trial.raceDistance)
+  await resetInSettings(page)
+  assert.ok(await page.evaluate(before=>!aiRun.game.car.parts.worst&&aiRun.game.trial.raceDistance<before,distance))
+  await hit()
   for(const key of [false,true]){
     if(key)await hit()
     await hit()

@@ -18,12 +18,20 @@ const hit=(page,speed)=>page.evaluate(speed=>{
   trial.impact(0,-car.spec.length/2,speed,'concrete',0,{wall:true,nx:0,nz:-1})
 },speed)
 
+export async function resetInSettings(page){
+  await page.keyboard.press('Escape')
+  await page.click('#pausePanel [data-open=settings]')
+  await page.click('#resetCar')
+  await page.waitForSelector('#menu',{state:'hidden'})
+}
+
 export async function checkCrashes(page,capture=async()=>{}){
   await watchDrive(page)
   const click=selector=>page.click(selector)
   const wait=selector=>page.waitForSelector(selector,{timeout:60000})
   assert.equal(await page.locator('#crashSwitch,#testHit,#impactPad,#partRows').count(),0)
   await click('#garage [data-open=settings]')
+  assert.equal(await page.isVisible('#resetCar'),false)
   await click('#assistsTab')
   await page.check('#crashSimulator')
   assert.ok(await page.isChecked('#damageEnabled'))
@@ -34,6 +42,9 @@ export async function checkCrashes(page,capture=async()=>{}){
   await wait('#crashHud')
   assert.equal((await page.innerText('#crashHud')).trim(),'')
   assert.equal(await page.isVisible('#hud nav [data-action=reset]'),false)
+  await page.evaluate(()=>{testDrive.trial.drift.best=25})
+  await resetInSettings(page)
+  assert.equal(await page.evaluate(()=>testDrive.trial.drift.best),25)
   await hit(page,14)
   await wait('[data-zone=engine][data-stage="1"]')
   assert.equal(await page.isVisible('#repairCar'),false)
@@ -48,7 +59,7 @@ export async function checkCrashes(page,capture=async()=>{}){
   await page.waitForTimeout(600)
   assert.equal(await page.textContent('#speed'),'0')
   await page.keyboard.up('w')
-  await click('#repairCar')
+  await resetInSettings(page)
   await wait('[data-zone=engine][data-stage="0"]')
   assert.equal(await page.isVisible('#repairCar'),false)
   await page.evaluate(()=>{
@@ -72,6 +83,9 @@ export async function checkCrashes(page,capture=async()=>{}){
   await click('#pausePanel [data-action=start]')
   await wait('#hud #damage')
   assert.equal(await page.isVisible('#crashHud'),false)
+  await page.evaluate(()=>{testDrive.trial.drift.best=42})
+  await resetInSettings(page)
+  assert.deepEqual(await page.evaluate(()=>[testDrive.trial.drift.best,testDrive.trial.damageEnabled]),[42,false])
 }
 
 export async function multiplayerCrashTest(host,guest,capture=async()=>{}){
@@ -131,4 +145,9 @@ export async function multiplayerCrashTest(host,guest,capture=async()=>{}){
     assert.equal(await p.isVisible('#repairCar'),false)
     assert.equal(await p.isVisible('#hud nav [data-action=reset]'),false)
   })
+  await guest.waitForFunction(()=>testDrive.trial.running)
+  const distance=await guest.evaluate(()=>testDrive.trial.raceDistance)
+  await resetInSettings(guest)
+  assert.ok(await guest.evaluate(before=>testDrive.trial.raceDistance<before,distance))
+  await host.waitForFunction(()=>[...testDrive.world.rival.rivals.values()][0].car.last.repairs===1)
 }

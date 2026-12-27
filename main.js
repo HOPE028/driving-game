@@ -23,6 +23,7 @@ import {prepareCrowdAudio} from './monaco-audio.js'
 import {createWorld,Driving} from './driving.js'
 import {RaceIntro,introSeconds} from './race-intro.js'
 import {crashHud} from './crash-hud.js'
+import {canResetCar} from './crash-recovery.js'
 import {setupTracks,showTracks,displayTrack,displayGarageMap,showMapTitle,focusTrack,previewTrack} from './track-menu.js'
 import {setupCityMenu} from './city-menu.js'
 import {citySetup,cityForMap,citySettings,districtFor,layoutForDistrict} from './city-starts.js'
@@ -200,7 +201,7 @@ const phoneMenu=new PhoneMenu({
       mapError:!el('loadError').hidden&&el('loadError').dataset.source==='map',
       lobby:mode==='garage'?race?.net.state??null:null,
       online:+!!(race?.active&&!race.leaveReason),
-      settings:this.paused?drivingSettings(pauseId,driveSettings(),phone,game):undefined,
+      settings:this.paused?{...drivingSettings(pauseId,driveSettings(),phone,game),resetCar:resetCarHint()}:undefined,
       repair:mode==='drive'&&!finished&&!el('repairCar').hidden&&!!game.car.parts,
       rematchCrash:this.canSetRematch?el('rematchCrashSimulator').value==='on':undefined,
       result:game?.trial.water?.ended?['Drive over · Gotham Harbor',1]:finished?[el('resultTitle').textContent,+!!(ai||!el('rematch').hidden)]:null
@@ -264,7 +265,7 @@ const phoneMenu=new PhoneMenu({
   },
   resume(){if(mode==='drive'&&menu.open&&!game.trial.water?.ended){closeAll();syncAudio();audioGesture()}},
   restart(){if(mode==='drive'&&!race.active)restart()},
-  repair(){if(mode==='drive'&&game.recovery&&!el('repairCar').hidden)action('reset')},
+  repair:resetFromSettings,
   exit(){if(mode==='drive')garage();else if(mode==='replay')exitReplay()},
   get canSetRematch(){
     return !el('rematchCrashRule').hidden&&!!(ai?.finish||race?.active&&race.net.lobby.canEditRematch)
@@ -937,12 +938,43 @@ function start(duelRain,raceLaps,difficulty,roomCrash=false){
   if(fromGarage)window.dispatchEvent(new Event('velocity:play-start'))
   return game
 }
-function resetCar(){
-  if(!game.recovery||ai?.finish)return restart()
+let resetError=''
+function canResetFromSettings(){
+  return mode==='drive'&&menu.open&&!intro&&!ai?.finish&&
+    !(race.active&&(race.finish||race.leaveReason))&&canResetCar(game.trial)
+}
+function resetCarHint(){
+  if(!canResetFromSettings())return
+  if(resetError)return resetError
+  const t=game.trial
+  if(t.duel)return 'Repair nearby and keep your laps.'
+  if(t.touring)return 'Repair nearby and keep your trip distance.'
+  if(t.drift)return 'Repair nearby and end your drift chain.'
+  return t.approachTicks===null?'Repair nearby. This lap won’t count.':'Repair nearby before the start line.'
+}
+function showCarReset(){
+  const hint=resetCarHint()
+  el('carReset').hidden=mode!=='drive'||!!game.trial.water
+  el('resetCar').disabled=!hint
+  label('resetCarHelp',hint||'Available after GO.')
+}
+function resetFromSettings(){
+  if(canResetFromSettings())recoverCar()
+}
+function resetShortcut(){
+  if(!game.car.parts||ai?.finish)return restart()
   if(game.duel&&!game.trial.canRepairRace)return
+  recoverCar()
+}
+function recoverCar(){
   const rivals=race.active?race.recoveryRivals():ai?.field.rivals()
   if(!game.recover(rivals)){
-    notify(game.trial.countdown>0?'Wait for GO':'No room nearby · Try again')
+    const message=game.trial.countdown>0?'Wait for GO':'No room nearby · Try again'
+    if(menu.open){
+      resetError=race.active?message:'No room nearby. Resume and try again.'
+      if(panel==='settings')showCarReset()
+    }
+    notify(message)
     return
   }
   if(race.active)race.recovered()
@@ -1072,9 +1104,9 @@ function openPanel(id,condition){
     pausedRate.reset()
     pause.querySelector('h2').textContent=online?'Race menu':'Paused'
     const reset=pause.querySelector('[data-action="reset"]')
-    reset.hidden=online||!!game.recovery
+    reset.hidden=online||!!game.car.parts
     const restart=pause.querySelector('[data-action="restart"]')
-    restart.hidden=online||!game.recovery
+    restart.hidden=online||!game.car.parts
     el('pauseGarage').hidden=online
     el('changeDistrict').hidden=!game.trial.touring
     el('liveRace').hidden=el('leaveRace').hidden=!online
@@ -1092,6 +1124,7 @@ function openPanel(id,condition){
   }
   if(id==='settings'){
     syncDisplay(driveSettings())
+    showCarReset()
     el('settingsContent').scrollTop=0
     el('mapDetail').disabled=mode!=='garage'||(race.net.visible&&!race.net.lobby.canEditCar)
     syncDamageSettings()
@@ -1106,6 +1139,7 @@ function openPanel(id,condition){
   menu.scrollTop=0;syncAudio()
 }
 function closeAll(){
+  resetError=''
   records.panel('')
   phone.nextState=0
   if(panel==='phone')wheelCard.close()
@@ -1128,7 +1162,7 @@ function back(){
 function action(name,event){
   if(wheelCard.start.open||mode==='loading')return
   if(mode==='replay')return viewer.action(name)
-  if(race.active&&name==='reset'&&(!game.recovery||race.finish||race.leaveReason)){
+  if(race.active&&name==='reset'&&(!game.car.parts||race.finish||race.leaveReason)){
     if(!menu.open&&!race.finish&&!race.leaveReason)notify('Multiplayer · Use the race menu to return to the lobby')
     return
   }
@@ -1151,7 +1185,7 @@ function action(name,event){
     }
     if(panel==='pause'){
       if(name==='garage')garage()
-      if(name==='reset')resetCar()
+      if(name==='reset')resetShortcut()
       if(name==='restart')restart()
       if(name==='start'||name==='pause')back()
     }
@@ -1194,7 +1228,7 @@ function action(name,event){
     applySettings()
     notify('Headlights '+(on?'on':'off')+(prefs.headlights==='auto'?' · Automatic':''))
   }
-  if(name==='reset')resetCar()
+  if(name==='reset')resetShortcut()
   if(name==='pause')openPanel('pause')
   if(name==='lookAround')cameraControls.press(game.angle,event,true)
   if(name==='camera'){
@@ -1513,6 +1547,7 @@ function inputs(){
   for(const b of all('[data-condition]'))b.onclick=()=>showTimes(b.dataset.condition)
   for(const b of all('[data-action]'))b.onclick=()=>action(b.dataset.action)
   el('repairCar').onclick=()=>action('reset')
+  el('resetCar').onclick=resetFromSettings
   el('rematchCrashSimulator').addEventListener('change',event=>{
     if(!ai?.finish)return
     prefs.aiCrashSimulator=event.target.value==='on'
@@ -1876,6 +1911,8 @@ function driftHud(c,t){
 }
 function hud(now){
   const {car:c,trial:t}=game
+  // A multiplayer countdown keeps running with the settings dialog open.
+  if(panel==='settings'&&race.active&&t.running&&el('resetCar').disabled)showCarReset()
   if(t.touring){
     const pace=world.track.tour.cruise
     el('cruiseButton').classList.toggle('held',pace.active)

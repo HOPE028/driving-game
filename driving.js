@@ -148,7 +148,8 @@ export class Driving {
     track.gravelBed?.reset()
     scene.add(this.view.root,this.shadow,this.sun.mesh,this.ghost.group)
     this.view.driving(true)
-    this.recovery=null
+    // Settings can reset the car nearby even with the simulator off.
+    this.recovery=new CrashRecovery(this.trial)
     this.resetPose()
     this.ghost.group.visible=false
     this.ghost.ride.reset()
@@ -162,7 +163,7 @@ export class Driving {
     this.accumulator=0
   }
   recover(rivals=[]){
-    if(!this.recovery?.recover(this.trial,rivals))return false
+    if(!this.recovery.recover(this.trial,rivals))return false
     this.view.reset()
     this.world.tires.reset()
     this.world.track.streets?.spray?.clear()
@@ -204,8 +205,6 @@ export class Driving {
       this.view.repair()
       if(previous)this.world.tires.reset()
     }
-    if(!this.car.parts)this.recovery=null
-    else this.recovery??=new CrashRecovery(this.trial)
     if(this.graphics==='max'&&options.graphics!=='max')this.world.track.streets?.camera?.release()
     this.graphics=options.graphics
     this.car.abs=options.abs;this.car.tc=options.tc
@@ -301,7 +300,7 @@ export class Driving {
       if(this.field)this.field.step(input)
       else{
         trial.step(input)
-        this.recovery?.capture(trial)
+        this.recovery.capture(trial)
       }
       this.accumulator-=stepSize
       const streetSpray=this.car.wetness&&track.streets?.spray

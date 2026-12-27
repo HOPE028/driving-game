@@ -34,7 +34,7 @@ function player(info) {
   }
   return safe
 }
-function snapshot(data, laps, lapLength, crashSimulator) {
+function snapshot(data, laps, lapLength) {
   const {x,z,yaw,speed,elapsed,distance,lap,steering=0,braking,finished,invalid} = data
   if (!valid(x,5000) || !valid(z,5000) || !valid(yaw,1e5) || !valid(speed,200) ||
       !valid(elapsed,86400) || elapsed < 0 || !valid(distance,maxLaps*lapLength) || !valid(steering,2) ||
@@ -43,7 +43,7 @@ function snapshot(data, laps, lapLength, crashSimulator) {
   const state={x,z,yaw,speed,elapsed,distance,lap,steering,braking:!!braking,finished:!!finished,invalid:!!invalid}
   if (data.reversing===true) state.reversing=true
   // The cumulative counter survives lost motion packets after a repair.
-  if (crashSimulator && Number.isSafeInteger(data.repairs) && data.repairs>0) state.repairs=data.repairs
+  if (Number.isSafeInteger(data.repairs) && data.repairs>0) state.repairs=data.repairs
   // All three are optional together for races with the previous build.
   const {vx,vz,yawRate}=data
   if (vx!==undefined || vz!==undefined || yawRate!==undefined) {
@@ -659,7 +659,7 @@ export class Lobby {
       const seat = this.host ? source : m.seat
       if (seat===this.seat || !this.players.has(seat) || this.results.has(seat) || this.returned.has(seat) ||
           !Number.isSafeInteger(m.seq) || m.seq<=(this.received.get(seat)??0)) return
-      const state = snapshot(m,this.laps,this.lapLength,this.crashSimulator)
+      const state = snapshot(m,this.laps,this.lapLength)
       if (!state) return
       this.received.set(seat,m.seq)
       if (state.finished) this.results.add(seat)
@@ -675,7 +675,7 @@ export class Lobby {
     const time = now()
     if (!this.connected || !this.inRace || this.returned.has(this.seat) || this.finished || time<this.deadline ||
         (!data.finished && (time<this.nextMotion-1 || time-this.lastSent<motionInterval/4))) return false
-    const state = snapshot(data,this.laps,this.lapLength,this.crashSimulator)
+    const state = snapshot(data,this.laps,this.lapLength)
     if (!state) return false
     // Keep the 20 Hz clock independent of the render cadence. At 30 FPS,
     // waiting 50 ms from each actual send would only produce 15 updates/s.

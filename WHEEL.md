@@ -47,7 +47,7 @@ During a pause or in the live race menu, the computer includes `settings` with a
 
 When the results screen includes a boolean `menu.rematchCrash`, send `rematchCrash` with a boolean to change the next AI race or host’s rematch rule.
 
-When `menu.repair` is true, offer **R** to repair nearby. Send a reliable `pick` with `do: "repair"` and the current `settings.pause` as its value. The game checks eligibility and spacing before moving the car. Keep **Restart** separate and available only offline.
+When `menu.settings.resetCar` is present, offer **Reset car** in Driving settings at any damage level. Display the supplied text beside the button. When `menu.repair` is true, also offer the **R** shortcut on the pause screen. Both send a reliable `pick` with `do: "repair"` and the current `settings.pause` as its value. The game checks eligibility and spacing before moving the car. Keep **Restart** separate and available only offline.
 
 For the Batmobile, replace Recenter with Rocket. Display `state.spool` when present for seconds to ignition. Otherwise `state.rocket` reports seconds of thrust as a positive value, seconds of cooldown as a negative value and zero when ready. During spin-up and firing, label the button Stop and send the same action on a second tap. Ignore taps during cooldown and restore Rocket when the timer reaches zero. A full burn lasts 15 seconds and takes ten seconds to recharge. The game owns the timers.
 

@@ -2,6 +2,12 @@ import {contactOverlap,hull,syncGround} from './impact-physics.js'
 
 const rewind=10 // metres
 
+// Settings can request a reset at any damage level. The race shortcut
+// and AI drivers still wait for critical damage before requesting one.
+export function canResetCar(trial){
+  return !trial.water&&(trial.duel?trial.running&&!trial.raceFinished:!(trial.countdown>0))
+}
+
 // City traffic can move into a previously clear spot while the player is
 // stopped. Test the whole footprint with some room to pull away.
 function clearSpot({car,track,touring},pose){
@@ -83,7 +89,6 @@ function approach(other){
 }
 
 function repairRace(trial,rivals){
-  if(!trial.canRepairRace)return false
   const {car,track,road}=trial
   const reserved=rivals.filter(other=>other!==car).map(approach)
   const spec={width:car.spec.width+1.2,length:car.spec.length+2}
@@ -131,9 +136,8 @@ export class CrashRecovery {
     if(this.trail.length>18)this.trail.shift()
   }
   recover(trial,rivals=[]){
-    if(trial.water)return false
+    if(!canResetCar(trial))return false
     if(trial.duel)return repairRace(trial,rivals)
-    if(trial.countdown>0)return false
     const {car,track,road,drift,touring}=trial
     let pose,score=rewind
     for(const p of this.trail){

@@ -304,6 +304,10 @@ dialog p{font-size:14px;line-height:1.52;color:var(--muted)}
 dialog a,.link{color:#fff;font-weight:600;font-size:14px;text-decoration:underline;text-underline-offset:.2em;padding:0}
 dl{display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px;font-size:15px}
 dd{display:flex;gap:5px;justify-content:flex-end}
+#carReset{display:flex;align-items:center;gap:12px;margin-bottom:10px;font-size:13px;line-height:1.4;color:var(--muted)}
+#resetCar{flex:none;gap:7px;padding:8px 12px;border:1px solid #ffffff40;border-radius:6px;color:white;font-size:15px;font-weight:600}
+#resetCar svg{width:18px;height:18px}
+#resetCar:disabled{opacity:.5;cursor:default}
 #settingsPanel [role=tablist]{display:flex;border-bottom:1px solid #ffffff24;margin-bottom:8px}
 #settingsPanel [role=tab]{
   flex:1;flex-direction:column;gap:6px;padding:10px 0 12px;border-radius:6px 6px 0 0;

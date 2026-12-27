@@ -485,7 +485,7 @@ test('each phase of initial launch and rematch rejects a mismatched Crash simula
   }
 })
 
-test('repair counters survive a dropped update and relay only in a crash race', async t => {
+test('repair counters relay with either simulator setting and survive a dropped update', async t => {
   const {host,first,logs,arrive,flush,start,advance,queue}=await room(t)
   arrive(1)
   arrive(2)
@@ -493,7 +493,7 @@ test('repair counters survive a dropped update and relay only in a crash race', 
   await start()
   assert.ok(first.send({...state,repairs:1}))
   await flush()
-  assert.equal(logs[2].states.at(-1).repairs,undefined)
+  assert.equal(logs[2].states.at(-1).repairs,1)
   assert.ok(host.endRace() && host.setCrashSimulator(true))
   await flush()
   await start()
