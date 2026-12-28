@@ -56,6 +56,26 @@ test('all course outlines stay inside the aerial shot and above the title on res
   }
 })
 
+test('the flyover reuses the driving camera for refraction and restores the road lens after a failed draw', () => {
+  const game = setup('tsukuba')
+  const camera = game.world.camera
+  const intro = new RaceIntro(game)
+  const far = camera.far
+  game.render = lens => {
+    assert.equal(lens, camera)
+    assert.equal(lens.near, intro.camera.near)
+    assert.ok(lens.position.equals(intro.camera.position))
+    throw Error('draw interrupted')
+  }
+  assert.throws(() => intro.draw(1, 1.6), /draw interrupted/)
+  assert.equal(camera.far, far)
+  assert.ok(camera.near < 1)
+  assert.ok(camera.position.distanceTo(intro.camera.position) > 100)
+  assert.equal(game.world.weather.flyover.value, 0)
+  assert.equal(game.world.scene.fog.density, .002)
+  intro.dispose()
+})
+
 test('the dive moves only the display car and reaches the selected camera before the countdown', () => {
   for (const spec of CARS) for (const angle of ['chase','high','cockpit','hood']) {
     const game = setup('monaco',spec,angle)

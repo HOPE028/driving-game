@@ -71,6 +71,7 @@ export class RaceIntro {
     this.pose = new RenderPose(game.car, game.ride)
     this.aim = new Vector3()
     this.camera = new PerspectiveCamera()
+    this.roadView = new PerspectiveCamera()
     this.cockpit = false
     this.configure()
     game.sound.intro(0)
@@ -160,9 +161,15 @@ export class RaceIntro {
     flyover.value = 1-smoothstep(dive, .47, .65)
     const altitude = camera.position.y-this.aim.y
     fog.density = Math.min(density, .24/Math.max(1, altitude))
+    // Three caches a full-size refraction target for every camera that
+    // renders the STI. Borrow the warmed driving camera for the draw so
+    // a fresh flyover on every restart never needs another target.
+    this.roadView.copy(world.camera, false)
     try {
-      game.render(camera)
+      world.camera.copy(camera, false)
+      game.render(world.camera)
     } finally {
+      world.camera.copy(this.roadView, false)
       flyover.value = 0
       fog.density = density
     }

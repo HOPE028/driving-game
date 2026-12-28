@@ -42,7 +42,7 @@ export class DrivingSettings {
       if (resume !== undefined) return this.send('resume')
       if (group) return this.select(group)
       if (button.dataset.page) {
-        this.list.scrollBy({ top: Number(button.dataset.page) * this.list.clientHeight * .8, behavior: 'smooth' })
+        this.list.scrollBy({ top: Number(button.dataset.page) * this.list.clientHeight, behavior: 'smooth' })
         return
       }
       const name = button.closest('[data-setting]').dataset.setting

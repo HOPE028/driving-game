@@ -31,7 +31,7 @@ export async function loadGotham(detailed=true){
 
 function gothamScenery(root,max,scene,buildings,scans,photos){
   const overlay={polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2}
-  const city=nightAtlas(max),clock={value:0}
+  const city=nightAtlas(max),clock={value:0},rain={value:0}
   const b={
     road:new Batch('Gotham · asphalt',groundTexture('road','drift')),
     paint:new Batch('Gotham · markings',null,{...overlay,...paintDetail()}),
@@ -57,7 +57,7 @@ function gothamScenery(root,max,scene,buildings,scans,photos){
   }
   b.frame=streets(b)
   const lightMap=lamps(b,max)
-  b.water=river(lightMap,clock)
+  b.water=river(lightMap,clock,rain)
   const signals=buildStreets(b,max)
   architecture(b,buildings,max)
   buildHighway(b,max)
@@ -99,6 +99,7 @@ function gothamScenery(root,max,scene,buildings,scans,photos){
   return {...weather,finish,lighting:light.lighting,shadowGround,occluders:[],props:b.solids,
     update(time,x,z,traffic,fraction,enhanced,car){
       clock.value=time
+      rain.value=+!!car.wetness
       trees.update?.(time,x,z,!!car.wetness)
       b.updateLamps()
       signals(time)

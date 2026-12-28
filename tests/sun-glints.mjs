@@ -15,6 +15,8 @@ export async function sunGlintsTest(page){
     }
     try{
       document.getElementById('drive').click()
+      // Start at the driving camera, after the optional aerial reveal.
+      if(!document.getElementById('raceIntro').hidden)document.getElementById('skipIntro').click()
       await new Promise(requestAnimationFrame)
     }finally{Driving.prototype.step=step}
     const {world,pose:{car,ride},view}=game

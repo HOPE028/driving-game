@@ -14,6 +14,7 @@ import {shadowTest} from './shadows.mjs'
 import {sceneryTest} from './scenery.mjs'
 import {resolutionTest} from './settings.mjs'
 import {sunGlintsTest} from './sun-glints.mjs'
+import {motionBlurTest} from './motion-blur.mjs'
 import {lampTest} from './sti-lamps.mjs'
 
 import {localSignaling} from './local-signaling.mjs'
@@ -120,6 +121,10 @@ async function run(test,settings={},driver=room){
 
 try{
   if(values.check){
+    for(const detail of ['performance','max']){
+      await run(motionBlurTest,{car:0,track:'tsukuba',camera:'chase',mapDetail:detail,rain:false})
+    }
+    console.log('Both camera paths kept the player sharp and respected reduced motion.')
     const checks=await run(sceneryTest)
     for(const max of [...tracks.map(track=>track.id),'drift']){
       checks.push(...await run(page=>sceneryTest(page,{max})))

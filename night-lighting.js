@@ -1,4 +1,5 @@
-import {Matrix4,Vector3} from './vendor/three.core.min.js'
+import {airFunctions,aerialFog} from './atmospheric-light.js'
+import {Matrix4,Vector3,Vector4,Color} from './vendor/three.core.min.js'
 
 // Most scenery is unlit geometry with the daylight baked into vertex
 // colours. Project both lamps in the same pass as the surface texture,
@@ -68,6 +69,9 @@ function finish(material,uniforms,floodlit=false){
     `)
     else if(fragment.includes('// road lighting'))fragment=fragment.replace('// road lighting',light)
     else fragment=fragment.replace('#include <opaque_fragment>',light+'\n#include <opaque_fragment>')
+    if(!nightPosition&&material.fog){
+      fragment=airFunctions+fragment.replace('#include <fog_fragment>',aerialFog)
+    }
     shader.fragmentShader=varying+(floodlit?'uniform sampler2D lampPlan;\n':'')+beamShader+fragment
   }
 }
@@ -75,6 +79,7 @@ function finish(material,uniforms,floodlit=false){
 export function mapLighting(meshes,roots,lamps=null){
   const uniforms={
     night:{value:false},headlights:{value:false},
+    airLight:{value:new Vector4(0,1,0,0)},airTint:{value:new Color()},
     worldToCar:{value:new Matrix4()},lampMount:{value:new Vector3()}
   }
   // Streamed material bindings should leave with their city block.
@@ -99,7 +104,12 @@ export function mapLighting(meshes,roots,lamps=null){
   for(const root of roots)root.traverse(node=>bind(node.material))
   return {
     bind,sequence:lamps?.sequence,
-    set(night,enabled,position){
+    set(night,enabled,position,light,wet=false){
+      if(light){
+        const {x,y,z}=light.position
+        uniforms.airLight.value.set(x,y,z,+!!wet)
+        uniforms.airTint.value.copy(light.color).multiplyScalar(night?.115:1)
+      }
       uniforms.night.value=night
       uniforms.headlights.value=enabled
       uniforms.lampMount.value.fromArray(position)

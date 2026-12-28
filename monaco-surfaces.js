@@ -1,3 +1,5 @@
+import {microfacet} from './surface-light.js'
+
 // Materials are evaluated in metres. The large street texture carries the
 // drains and repairs. A second, much denser scale supplies individual chips
 // of aggregate and the change in specular response across a grain of tar.
@@ -96,12 +98,16 @@ const metal=`
   float grime=texture2D(stuccoMap,vec2(streetUV.x*.78,streetPoint.y*1.32)).r;
   vec3 reflection=reflect(-toEye,streetNormal);
   float upper=smoothstep(-.32,.16,reflection.y);
-  float bright=pow(max(0.,dot(reflection,sunAxis)),36.);
   float scrape=texture2D(concreteMap,vec2(streetUV.x*.12,streetPoint.y*5.)).r;
-  vec3 tint=mix(vec3(.037,.035,.031),vec3(.22,.27,.32),upper);
-  outgoingLight*=.54+grime*.72+.31*scrape;
-  outgoingLight+=tint*(.3+.46*grime)+vec3(.51,.445,.37)*bright*sunlight*dryCity;
-  outgoingLight*=irradiance(sunlight);
+  float dirt=clamp(grime*1.64+.37*scrape,0.,1.);
+  float roughness=mix(.31,.75,dirt)*mix(.82,1.,dryCity);
+  float f0=mix(.57,.055,dirt);
+  float reflectionWeight=filmFresnel(abs(dot(streetNormal,toEye)),f0);
+  vec3 tint=mix(vec3(.062,.057,.052),vec3(.42,.53,.67),upper);
+  vec3 base=outgoingLight*(.61+grime*.64+.29*scrape);
+  outgoingLight=mix(base,tint,reflectionWeight*(1.-.43*roughness))*irradiance(sunlight);
+  float specular=directGloss(streetNormal,toEye,sunAxis,roughness,f0);
+  outgoingLight+=vec3(1.,.92,.79)*min(2.2,specular)*sunlight*dryCity;
 `
 
 const gallery=`
@@ -208,7 +214,7 @@ const marine=`
 const club=`
   vec3 ray=reflect(-toEye,streetNormal);
   float cosine=clamp(abs(dot(streetNormal,toEye)),0.,1.);
-  float fresnel=pow(1.-cosine,4.);
+  float fresnel=filmFresnel(cosine,.043);
   vec3 reflection=textureLod(bayProbe,ray,.8).rgb;
   float sky=smoothstep(.06,.38,ray.y);
   vec3 tint=mix(vec3(.093,.183,.25),vec3(.26,.47,.65),sky);
@@ -217,7 +223,7 @@ const club=`
   float border=min(min(streetUV.x,1.-streetUV.x),min(h,1.-h));
   float reveal=smoothstep(.0,.047,border);
   outgoingLight=mix(tint,reflection*vec3(.52,.77,.91),.48+.45*fresnel)*(.58+.42*reveal);
-  outgoingLight+=vec3(1.,.91,.78)*sunlight*dryCity*pow(max(0.,dot(ray,sunAxis)),224.);
+  outgoingLight+=vec3(1.,.91,.78)*sunlight*dryCity*min(2.8,directGloss(streetNormal,toEye,sunAxis,.18,.043));
   diffuseColor.a=(shop?.24:opacity)+.41*fresnel+.13*(1.-reveal);
 `
 
@@ -239,7 +245,8 @@ export function surfaceFinish(shader,key,sunShader,finish=finishes[key]){
       streetUV=uv;
     #endif
   `)
-  shader.fragmentShader=varying+sunShader+`
+  const brdf=['club','metal','glass','ice'].includes(key)?microfacet:''
+  shader.fragmentShader=varying+brdf+sunShader+`
     uniform sampler2D concreteMap,stuccoMap,asphaltMap,aggregateMap,skyMap,fieldMap,woodMap,cliffsMap;
     uniform samplerCube bayProbe;
     uniform float marineTime;

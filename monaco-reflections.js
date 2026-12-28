@@ -186,40 +186,59 @@ const leather=`
 `
 
 const coat=`
-  vec3 bright=textureLod(localProbe,reflectedStreet,.93).rgb;
-  float facing=pow(rim,3.);
-  // Darken recesses and preserve metallic flake colour underneath the
-  // dielectric reflection instead of flattening every finish to silver.
+  // Filter each layer at its own roughness. Reflections travel through
+  // the clear coat twice on their way to the pigment and back.
+  vec3 filmNormal=worldNormal;
+  float polish=.135, coverage=1.;
+  #ifdef USE_CLEARCOAT
+    filmNormal=inverseTransformDirection(clearcoatNormal,viewMatrix);
+    polish=material.clearcoatRoughness;
+    coverage=material.clearcoat;
+  #endif
+  float cosine=clamp(abs(dot(viewRay,filmNormal)),0.,1.);
+  float reflection=coverage*F_Schlick(.04,1.,cosine);
+  vec3 bounce=reflect(-viewRay,filmNormal);
+  vec3 clearImage=textureLod(localProbe,bounce,.16+6.7*polish).rgb;
   vec3 pigment=diffuseColor.rgb;
-  float peak=max(pigment.r,max(pigment.g,pigment.b));
-  vec3 dye=pigment/max(peak,.085);
-  float chrome=smoothstep(.3,.92,peak-min(pigment.r,min(pigment.g,pigment.b)));
-  vec3 tinted=pigment*.41+.016;
+  vec3 metal=F_Schlick(mix(vec3(.04),pigment,metalnessFactor),1.,1.-rim);
+  float through=(1.-reflection)*(1.-reflection);
+  float energy=1.-.64*roughnessFactor;
+  vec3 flakeLight=roadColour*metal*energy;
   float lift=smoothstep(.05,.87,localBody.y);
-  vec3 sheen=bright*(tinted+vec3(.022+.32*facing));
-  // A coloured basecoat sits below a neutral clear film. Keep very bright
-  // specular glints white while reducing the milky cast on saturated paint.
-  float clear=smoothstep(.81,1.83,max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b)));
-  outgoingLight*=mix(vec3(1.),.43+.57*dye,chrome*(1.-clear));
-  float fleck=texture2D(stuccoMap,(localBody.xz+localBody.y)*8.).g;
-  outgoingLight=outgoingLight*.94+sheen*(.38+.62*lift);
-  outgoingLight*=.984+.068*fleck;
+  // Keep the white point of direct glints. Only replace the broad studio
+  // fill with the moving local reflection.
+  float glint=smoothstep(.79,1.71,max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b)));
+  outgoingLight*=mix(.82+.18*through,1.,glint);
+  outgoingLight+=(flakeLight*through+clearImage*reflection)*(.44+.56*lift);
 `
 
 const glazing=`
-  vec3 bright=textureLod(localProbe,reflectedStreet,.32).rgb;
-  outgoingLight=outgoingLight*.39+bright*(.36+.53*rim*rim);
+  float film=F_Schlick(.043,1.,1.-rim);
+  vec3 bright=textureLod(localProbe,reflectedStreet,.14+2.4*roughnessFactor).rgb;
+  outgoingLight=mix(outgoingLight*.52,bright,.19+.79*film);
 `
 
 const wetFinish=`
   if(bodyRain){
-    vec2 rainUV=vec2(localBody.x+.44*localBody.y,localBody.z+.71*localBody.y)*123.;
+    // Resolve individual beads up close. Use the slope of the water cap
+    // to turn the reflected scene around the rim of each droplet.
+    vec2 rainUV=vec2(localBody.x+.44*localBody.y,localBody.z+.71*localBody.y)*106.;
     vec2 cell=floor(rainUV);
     vec2 seed=fract(sin(vec2(dot(cell,vec2(38.51,95.27)),dot(cell,vec2(12.07,61.17))))*4103.);
-    vec2 drop=fract(rainUV)-.3-.4*seed;
-    float bead=1.-smoothstep(.05,.16,length(drop));
-    bead*=step(.74,seed.x)*(1.-smoothstep(.45,1.34,length(fwidth(rainUV))));
-    outgoingLight+=bead*(vec3(.048,.066,.077)+.21*step(0.,drop.y));
+    vec2 drop=fract(rainUV)-.29-.42*seed;
+    float radius=.065+.157*seed.y;
+    float area=length(fwidth(rainUV));
+    float bead=1.-smoothstep(radius-.25*area,radius+.25*area+.001,length(drop));
+    bead*=step(.63,seed.x)*(1.-smoothstep(.18,.81,area));
+    if(bead>0.){
+      vec3 up=abs(worldNormal.y)>.98?vec3(0.,0.,1.):vec3(0.,1.,0.);
+      vec3 side=normalize(cross(worldNormal,up));
+      vec3 along=cross(side,worldNormal);
+      vec3 cap=normalize(worldNormal+.81*(drop.x*side+drop.y*along)/radius);
+      vec3 image=textureLod(localProbe,reflect(-viewRay,cap),1.3).rgb;
+      float rimLight=F_Schlick(.0204,1.,clamp(dot(viewRay,cap),0.,1.));
+      outgoingLight=mix(outgoingLight,outgoingLight*.68+image*(.25+.71*rimLight),bead);
+    }
   }
 `
 
@@ -260,8 +279,11 @@ function detailFor(m){
   if(/Composite|Halo|Carbon|Glossy_Black/.test(m.name))return composite
   if(/LEATHER|FABRIC|Sleeves|Suit|Gloves/i.test(m.name))return leather
   if(m.name==='Texture')return wetFinish
-  if(/Metal|Wheel|Silver|Alloy|Nut|Wing/.test(m.name))
-    return 'outgoingLight=outgoingLight*.81+roadColour*(.042+rim*.12);'
+  if(/Metal|Wheel|Silver|Alloy|Nut|Wing/.test(m.name))return `
+    vec3 f0=mix(vec3(.04),diffuseColor.rgb,metalnessFactor);
+    vec3 reflected=F_Schlick(f0,1.,1.-rim);
+    outgoingLight=outgoingLight*.82+roadColour*reflected*(.69-.51*roughnessFactor);
+  `
   return ''
 }
 

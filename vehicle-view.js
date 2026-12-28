@@ -365,7 +365,7 @@ async function rigVehicle(model,spec,mirrorMap,cabinData,images,remote){
     tablet?.group.traverse(collect)
   }
   return {
-    root,model,chassis,mats,exhaust,wheelCenters,releaseLenses,
+    root,model,chassis,mats,exhaust,wheelCenters,wheels,releaseLenses,
     setHeadlights:lights.switchLights,
     lenses:spec.rig==='sketchfab-sti'?stiLenses(chassis,damage,()=>cockpit):null,
     dispose(){

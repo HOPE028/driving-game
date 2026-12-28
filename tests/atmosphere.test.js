@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {registerHooks} from 'node:module'
-import {Scene,Texture,Vector3} from '../vendor/three.module.min.js'
+import {Mesh,Scene,ShaderLib,Texture,Vector3} from '../vendor/three.module.min.js'
+import {mapLighting} from '../night-lighting.js'
 
 const hook=registerHooks({resolve(id,ctx,next){
   if(id!=='three')return next(id,ctx)
@@ -26,6 +27,31 @@ test('the mountain tunnel shelters the city car from rain and restores the outsi
     weather.step(.05,0,0)
     assert.equal(sun.intensity,outside)
     assert.equal(rain.visible,true)
+  }
+  weather.dispose()
+})
+
+test('the sky and scenery share the active light direction, rain and night tint', () => {
+  const scene = new Scene()
+  const weather = atmosphere(scene, 'bahrain', new Texture())
+  const road = new Mesh(), rocks = new Mesh()
+  const lighting = mapLighting({road, rock: rocks}, [road, rocks])
+  function bindings(mesh) {
+    const shader = {...ShaderLib.basic, uniforms: {}}
+    mesh.material.onBeforeCompile(shader)
+    return shader.uniforms
+  }
+  const asphalt = bindings(road), cliff = bindings(rocks)
+  assert.equal(asphalt.airTint, cliff.airTint)
+  assert.equal(asphalt.airLight, cliff.airLight)
+  const sky = scene.getObjectByName('Sky').material.uniforms
+  for (const night of [false, true, false]) for (const wet of [true, false]) {
+    weather.set(wet, night)
+    lighting.set(night, false, [0, 0, 0], weather.light, wet)
+    const direction = (night ? sky.moonDir : sky.sunDir).value
+    assert.deepEqual(asphalt.airLight.value.toArray(), [...direction.toArray(), +wet])
+    const expected = weather.light.color.clone().multiplyScalar(night ? .115 : 1)
+    assert.ok(cliff.airTint.value.equals(expected))
   }
   weather.dispose()
 })

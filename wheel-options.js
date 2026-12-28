@@ -24,6 +24,7 @@ export const groups = {
   Display: [
     ['camera', 'Camera', { chase: 'Chase', cockpit: 'Cockpit', hood: 'Hood', high: 'High chase' }],
     ['cameraFeel', 'Camera feel', { simulation: 'Simulation', fun: 'Fun' }],
+    ['motionBlur', 'Motion blur', { off: 'Off', natural: 'Natural', strong: 'Strong' }, 'Off with reduced motion or Performance graphics.'],
     ['graphics', 'Graphics', { adaptive: 'Standard', performance: 'Performance', max: 'Max Max Max' }],
     ['automaticPerformance', 'Automatic performance'],
     ['frameRate', 'Show frame rate'],

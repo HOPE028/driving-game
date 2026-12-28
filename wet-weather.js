@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { erosionMap, weatherTerrain } from './erosion.js'
+import { microfacet } from './surface-light.js'
 import { randomSequence } from './scenery.js';
 import { cullScenery } from './scenery-culling.js';
 
@@ -39,12 +41,12 @@ function shaderFor(uniforms) {
     const varying = 'varying vec3 roadPosition;\n';
     shader.vertexShader = varying + shader.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\nroadPosition = position;');
-    shader.fragmentShader = varying + `
+    shader.fragmentShader = varying + microfacet + `
       uniform bool rain;
       uniform float rippleTime;
       uniform mat4 mirrorProjection;
       uniform vec4 mirrorPlane;
-      uniform sampler2D water;
+      uniform sampler2D water,reliefField;
       uniform sampler2D reflection;
       uniform vec4 lampHits;
       uniform vec3 lampStreak;
@@ -64,12 +66,26 @@ function shaderFor(uniforms) {
       // road lighting
       vec3 eye = normalize(cameraPosition-roadPosition);
       vec3 up = normalize(cross(dFdx(roadPosition),dFdy(roadPosition)));
-      float grazing = clamp(1.0-abs(dot(eye,up)),0.0,1.0);
+      // Large depressions trap rain. Sample chips separately at their
+      // actual size so distant aggregate roughens the lobe without sparkle.
+      vec2 groundUV = roadPosition.xz;
+      vec4 wearBed = texture2D(reliefField,groundUV*.049);
+      vec4 chips = texture2D(reliefField,groundUV*.83);
+      float pores = .54*chips.a + .46*wearBed.a;
+      float polish = smoothstep(.31,.78,pores - .14*wearBed.b);
+      float asphaltRoughness = mix(.84,.47,polish);
+      vec2 roadSlope = (chips.rg-.5)*.42 + (wearBed.rg-.5)*.072;
+      vec3 asphaltNormal = normalize(up + vec3(roadSlope.x,0.,roadSlope.y));
+      float grazing = clamp(1.0-abs(dot(eye,asphaltNormal)),0.0,1.0);
+      outgoingLight *= .89 + .29*pores - .13*wearBed.b;
       if(rain) {
         vec2 uv = roadPosition.xz*.0625;
         vec3 waterSample = texture2D(water,uv).rgb;
         vec2 drops = texture2D(water,uv*4.2+vec2(.031,-.017)*rippleTime).gb;
-        float pool = smoothstep(.51,.72,waterSample.r+.08*(waterSample.g-.5));
+        float depth = waterSample.r+.14*(.5-wearBed.a)+.095*(wearBed.b-.22);
+        float pool = smoothstep(.48,.715,depth+.033*(waterSample.g-.5));
+        float film = mix(asphaltRoughness*.77,.108,pool);
+        vec3 filmNormal = normalize(mix(asphaltNormal,up,pool*.94));
         #ifdef RAIN_ROOF
           // Water tracked in on tyres still reflects lamps under a deck.
           // Only fresh impacts and the short wind-driven ripples stop.
@@ -78,7 +94,8 @@ function shaderFor(uniforms) {
         #endif
         vec4 clip = mirrorProjection * vec4(roadPosition,1.0);
         vec2 reflectedUV = clip.xy/clip.w*.5+.5;
-        vec2 offset = (waterSample.gb-.5)*.028+(drops-.5)*.018;
+        vec2 offset = (waterSample.gb-.5)*.022+(drops-.5)*.018;
+        offset += (viewMatrix * vec4(filmNormal-up,0.)).xy*.075;
         #ifdef DETAILED_PUDDLES
           // Keep impacts fixed on the ground and fade each ring before
           // it can shimmer. The covered section stays wet without drops.
@@ -114,12 +131,13 @@ function shaderFor(uniforms) {
           }
         #endif
         reflectedUV += offset * (1.0-pool*.8);
-        vec3 reflected = textureLod(reflection, reflectedUV, 2.75-2.6*pool).rgb;
+        float lod = .08 + 8.4*film*film;
+        vec3 reflected = textureLod(reflection, reflectedUV, lod).rgb;
         // Fade the local mirror back to overcast sky beyond a crest.
         float offsetY = abs(dot(mirrorPlane, vec4(roadPosition,1.)));
         reflected = mix(reflected, night?vec3(.019,.038,.077):vec3(.45,.51,.58), smoothstep(.3,3.,offsetY));
-        float fresnel = .025+.975*pow(grazing,5.0);
-        float strength = (.04+fresnel*.55) * (.52+.47*pool) + .16*pool;
+        float fresnel = filmFresnel(abs(dot(eye,filmNormal)),.0204);
+        float strength = (.036 + fresnel*(.91-.72*film)) * (.57+.43*pool) + .09*pool;
         #ifdef COUNTY_ROAD
           // Fit the puddle to the elevated deck without the Midtown tunnel
           // mask. Stretch the lens along the road on the rougher mix.
@@ -152,11 +170,12 @@ function shaderFor(uniforms) {
           glow *= lampStreak.z*(.42+.58*pool)*(.38+waterSample.b);
           outgoingLight += vec3(.96,.014,.005)*glow;
         }
-      } else if(!night) {
-        // A broad glint at grazing angles on dry, rough aggregate.
-        float sky = pow(grazing,4.0);
-        float sunlight = pow(max(0.0,dot(eye,vec3(.806,0.0,.591))),6.0);
-        outgoingLight += sky*(vec3(.025,.032,.043)+sunlight*vec3(.086,.066,.043));
+      } else {
+        float environment = filmFresnel(1.-grazing,.042) * (1.-.78*asphaltRoughness);
+        float specular = directGloss(asphaltNormal,eye,airLight.xyz,asphaltRoughness,.042);
+        vec3 sky = night ? vec3(.013,.022,.047) : vec3(.19,.28,.38);
+        outgoingLight = mix(outgoingLight,sky,environment*.47);
+        outgoingLight += airTint * min(.32,1.8*specular);
       }
       #include <opaque_fragment>
     `);
@@ -182,6 +201,8 @@ export function clipDeck(camera,road,cut) {
 }
 
 export function bindWeather(scene,meshes,surface,detailed=false) {
+  const reliefField={value:erosionMap()}
+  weatherTerrain(meshes,reliefField,surface)
   if(surface) {
     // Damp hardpack and wet snow darken diffusely. Skip the asphalt
     // puddle mirror and its extra render pass on both absorbent surfaces.
@@ -192,10 +213,10 @@ export function bindWeather(scene,meshes,surface,detailed=false) {
       }
       if(meshes.shade)meshes.shade.material.opacity=wet?.09:.23;
       if(meshes.shadows)meshes.shadows.material.opacity=wet?.12:.32;
-    },setRearLights(){},economy(){},dispose(){}};
+    },setRearLights(){},economy(){},dispose(){reliefField.value.dispose()}};
   }
   const uniforms={
-    rain:{value:false}, rippleTime:{value:0}, mirrorProjection:{value:new THREE.Matrix4()},
+    reliefField, rain:{value:false}, rippleTime:{value:0}, mirrorProjection:{value:new THREE.Matrix4()},
     mirrorPlane:{value:new THREE.Vector4()},
     water:{value:null}, reflection:{value:null},
     lampHits:{value:new THREE.Vector4()}, lampStreak:{value:new THREE.Vector3()},
@@ -319,5 +340,6 @@ export function bindWeather(scene,meshes,surface,detailed=false) {
     reflected.clear();
     target?.dispose();
     uniforms.water.value?.dispose();
+    reliefField.value.dispose()
   }};
 }

@@ -415,6 +415,7 @@ function fanMaterial(clock,maximum,map) {
         fanWorld=transformed;
         fanNormal.xz=mat2(front.y,-front.x,front.x,front.y)*fanNormal.xz;
         #ifdef CITY_WALK
+          clothDetail=1.-smoothstep(32.,40.,distance(cameraPosition,seat.xyz));
           if((fabric>=23.&&fabric<26.&&canopy.w==0.)||(fabric>=26.&&motion.w==0.))
             transformed=seat.xyz;
         #endif

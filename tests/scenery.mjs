@@ -64,6 +64,42 @@ async function cityLightingTest(page,max){
   assert.deepEqual(sizes,[[size,size],[size,size]])
 }
 
+// Keep the eye, landscape and boats fixed. Only the water clock advances.
+// Sample below the hulls so the reflection alone cannot pass this check.
+async function harbourTest(page) {
+  const change = await page.evaluate(() => {
+    const game = window.sceneryGame
+    const {scene, camera, renderer, track} = game.world
+    const max = track.mapDetail === 'max'
+    const name = max ? 'Port Hercule · coastal water' : 'Mediterranean · sun glitter'
+    const {time} = scene.getObjectByName(name).material.uniforms
+    camera.position.set(102, 1.55, -41)
+    camera.lookAt(187, 1, -140)
+    track.streets.update(0, camera.position, game.graphics, 2420, false, game.sound, 0, renderer, game.view)
+    const gl = renderer.getContext()
+    const width = Math.floor(gl.drawingBufferWidth / 3), height = Math.floor(gl.drawingBufferHeight / 8)
+    function water() {
+      game.render()
+      const sample = new Uint8Array(4*width*height)
+      gl.readPixels(width, height, width, height, gl.RGBA, gl.UNSIGNED_BYTE, sample)
+      if (gl.isContextLost() || gl.getError()) throw Error('WebGL error drawing the harbour')
+      return sample
+    }
+    const start = time.value
+    try {
+      const a = water()
+      time.value += .46
+      const b = water()
+      let difference = 0
+      for (let i = 0; i < a.length; i++) difference += Math.abs(a[i] - b[i])
+      return difference / (width * height * 3)
+    } finally {
+      time.value = start
+    }
+  })
+  assert.ok(change > .25, 'The swell should change the visible water with a stationary camera')
+}
+
 export async function sceneryTest(page,{max,city=false,ultra=false}={}){
   await page.waitForSelector('#drive',{timeout:60000})
   await page.evaluate(async()=>{
@@ -189,9 +225,11 @@ export async function sceneryTest(page,{max,city=false,ultra=false}={}){
           const samples=Math.min(atlas&&w*h>4800000?2:4,renderer.capabilities.maxSamples)
           if(!frame?.isCityView||frame.width!==w||frame.height!==h||frame.samples!==samples)
             throw Error(id+' unexpected scene size or MSAA')
-          // Only the Max post pass samples depth. All driving views
-          // still need depth testing while they draw the scene.
-          if(!frame.depthBuffer||frame.resolveDepthBuffer!==atlas||!!frame.depthTexture!==atlas)
+          // The detailed post pass always uses depth for contact shadows.
+          // The simple path resolves depth only when blur is enabled.
+          const depth=atlas||prefs.motionBlur!=='off'&&prefs.graphics!=='performance'&&
+            !matchMedia('(prefers-reduced-motion: reduce)').matches
+          if(!frame.depthBuffer||frame.resolveDepthBuffer!==depth||!!frame.depthTexture!==depth)
             throw Error(id+' unexpected depth buffer or resolve')
         }
         if(full)scene.onBeforeRender=function(...args){
@@ -329,6 +367,7 @@ export async function sceneryTest(page,{max,city=false,ultra=false}={}){
     assert.ok(result.packed>0&&result.packed<result.original,id+' must use smaller buffers')
     assert.ok(result.released>0&&result.released<=result.packed,id+' must release uploaded scenery buffers')
     assert.ok(result.culled<result.full,id+' must skip some work')
+    if(id==='monaco')await harbourTest(page)
     results.push(result)
   }
   if(city){

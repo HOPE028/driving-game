@@ -232,6 +232,21 @@ function mesas(b,sites,random){
       const angle=Math.PI*2*i/n,r=.63+.37*random()
       return [width*r*Math.cos(angle),r*Math.sin(angle),random()*.06]
     })
+    // Cut each interval at the same fault lines from rim to base.
+    // Keep the original footprint and random sequence, so the extra
+    // fluting never extends toward the course or moves the next pillar.
+    const cuts=b.map?3:2
+    const ribs=[]
+    for(let i=0;i<n;i++){
+      const a=ring[i],c=ring[(i+1)%n]
+      for(let k=0;k<cuts;k++){
+        const f=k/cuts
+        const angle=(i+f)*2*Math.PI/n
+        const fissure=Math.max(0,Math.sin(11*angle+x*.5)+.56*Math.cos(19*angle+z))**2
+        ribs.push({dx:a[0]+(c[0]-a[0])*f,dz:a[1]+(c[1]-a[1])*f,
+          dh:a[2]+(c[2]-a[2])*f,angle,fissure})
+      }
+    }
     let last
     // The smaller formations taper into uneven fins. Shift the upper
     // layers sideways to break the silhouette in groups of neighbours.
@@ -244,12 +259,17 @@ function mesas(b,sites,random){
         [.73,top-.08,0xe58b57],[.91,top-.08,0xac5139],[.96,top-.06,0x964231],
         [1,top-.1,0xd98358],[1,0,0xde8759]]
     for(const [h,r,color] of beds){
-      const next=ring.map(([dx,dz,dh])=>[x+size*(r*dx+lean*Math.max(0,h)),y+height*(h+(r?dh:0)),z+size*r*dz])
-      if(last)for(let i=0;i<n;i++){
-        const j=(i+1)%n,dx=last[j][0]-last[i][0],dz=last[j][2]-last[i][2]
+      const next=ribs.map(({dx,dz,dh,angle,fissure})=>{
+        const flake=.5+.5*Math.sin(7*angle+13*h+x)
+        const loss=(.06+.054*flake)*fissure+.049*flake
+        const radius=r*(1-loss)
+        return [x+size*(radius*dx+lean*Math.max(0,h)),y+height*(h+(r?dh:0)),z+size*radius*dz]
+      })
+      if(last)for(let i=0;i<ribs.length;i++){
+        const j=(i+1)%ribs.length,dx=last[j][0]-last[i][0],dz=last[j][2]-last[i][2]
         const sun=(.55*dx-.75*dz)/Math.hypot(dx,dz)
         const shade=.52+Math.max(0,sun)*.78+(h===1||h<.56?.15:0)
-        b.rock.quad(last[i],last[j],next[j],next[i],color,[i/4,last[i][1]/38,(i+1)/4,next[i][1]/38],shade)
+        b.rock.quad(last[i],last[j],next[j],next[i],color,[i/(4*cuts),last[i][1]/38,(i+1)/(4*cuts),next[i][1]/38],shade)
       }
       last=next
     }

@@ -1,3 +1,5 @@
+import {waterLight} from './wave-light.js'
+import {moonDirection} from './effects.js'
 import * as T from 'three'
 import {overheadLight} from './gotham-underpass.js'
 import {lampShader} from './gotham-lamplight.js'
@@ -131,16 +133,19 @@ export function lamps(b,max){
 // Sample the quayside lights along the reflected view. A few increasingly
 // broad taps give distant lamps a broken streak on the river, without
 // rendering another view of the city in every frame or rear mirror.
-export function river(lights,clock){
+export function river(lights,clock,rain){
   return new Batch('Gotham · harbour',null,{
     onBeforeCompile(shader){
       shader.uniforms.riverTime=clock
+      shader.uniforms.riverRain=rain
+      shader.uniforms.riverMoon={value:moonDirection}
       shader.uniforms.lightPlan={value:lights}
       const world='varying vec3 tide;\n'
       shader.vertexShader=world+shader.vertexShader.replace('#include <begin_vertex>',
         '#include <begin_vertex>\ntide=position;')
-      shader.fragmentShader=world+`
-        uniform float riverTime;
+      shader.fragmentShader=world+waterLight+`
+        uniform float riverTime,riverRain;
+        uniform vec3 riverMoon;
         uniform sampler2D lightPlan;
         vec3 bank(vec2 p,float level){
           vec2 uv=(p+vec2(2330.,1840.))*vec2(1./5120.,-1./4096.)+vec2(0.,1.);
@@ -149,19 +154,19 @@ export function river(lights,clock){
       `+shader.fragmentShader.replace('#include <opaque_fragment>',`
         vec3 ray=normalize(tide-cameraPosition);
         vec2 p=tide.xz;
-        float d=distance(cameraPosition,tide);
-        vec2 ripple=sin(p*vec2(.61,.82)+riverTime*vec2(.8,-1.2));
-        vec2 chop=sin(p.xy*vec2(2.13,4.3)+p.yx*vec2(3.51,.84)+ripple+riverTime*2.5);
-        float noise=(ripple.x*ripple.y+.52*chop.x+.27*chop.y)*(1.-smoothstep(55.,255.,d));
-        float fine=sin(p.x*6.2+p.y*8.6+2.*chop.x+riverTime*3.4);
-        noise+=.21*fine*(1.-smoothstep(9.,55.,d));
-        float h=max(.04,-ray.y+noise*.14);
-        vec2 span=ray.xz*clamp(7./h,7.,143.);
-        p+=vec2(chop.x,ripple.y)*2.;
+        float footprint=length(fwidth(p));
+        vec2 wind=windSlope(p,riverTime,riverRain,footprint);
+        vec3 n=normalize(vec3(wind.x,1.,wind.y));
+        vec3 reflected=reflect(ray,n);
+        float f=filmFresnel(dot(n,-ray),.0204);
+        float h=max(.04,reflected.y);
+        vec2 span=reflected.xz*clamp(7./h,7.,143.);
+        p+=wind*27.;
         vec3 shore=bank(p+span,2.)+.54*bank(p+.6*span,3.)+.32*bank(p+span*1.4,4.);
-        vec3 sky=vec3(.013,.026,.055)*(.47+pow(1.-min(1.,h),4.));
-        vec3 deep=mix(vec3(.004,.031,.046),sky,pow(1.-min(1.,h),2.));
-        outgoingLight=deep+vec3(.005,.012,.017)*noise+.24*shore*pow(max(0.,.64+.63*noise),3.);
+        vec3 sky=mix(vec3(.033,.052,.098),vec3(.004,.009,.024),smoothstep(.01,.5,h));
+        vec3 deep=vec3(.003,.016,.026);
+        outgoingLight=mix(deep,sky,.17+.81*f)+shore*(.092+.27*f);
+        outgoingLight+=vec3(.18,.31,.49)*seaGloss(n,-ray,riverMoon,riverRain,footprint);
         #include <opaque_fragment>
       `)
     }

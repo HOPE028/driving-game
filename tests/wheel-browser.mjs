@@ -295,6 +295,11 @@ async function driving(game, phone, relay) {
   await tab('Display')
   await change('camera', '[data-choice=chase]')
   await game.waitForFunction(() => document.querySelector('#camera').value === 'chase')
+  for (const option of ['strong', 'off', 'natural']) {
+    await change('motionBlur', '[data-choice=' + option + ']')
+    await game.waitForFunction(value => document.querySelector('#motionBlur').value === value &&
+      JSON.parse(localStorage.getItem('apex.prefs.2')).motionBlur === value, option)
+  }
   await change('frameRate')
   await phone.tap('[data-page="1"]')
   await phone.waitForSelector('[data-page="1"]:disabled')

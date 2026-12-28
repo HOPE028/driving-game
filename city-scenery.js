@@ -3,7 +3,7 @@ import {createShadowGround} from './shadow-ground.js'
 import {bindWeather} from './wet-weather.js'
 import {cullScenery} from './scenery-culling.js'
 import {city} from './city-layout.js'
-import {cityOptics,tenantLight} from './city-optics.js'
+import {bayWater,cityOptics,tenantLight} from './city-optics.js'
 import {localSun} from './city-daylight.js'
 import {cityRoads} from './city-roads.js'
 import {CityProps} from './city-props.js'
@@ -473,6 +473,7 @@ export function cityScenery(root,max,scene,ultra=false){
   const shade=shadeStreets(meshes,max,sun)
   const wind=rustle(meshes.crowns.material,shade.wet)
   const optics=ultra?cityOptics(meshes,b.tenants,shade.wet):null
+  if(!ultra)bayWater(meshes.bay.material,wind,shade.wet)
   for(const mesh of Object.values(meshes))packScenery(mesh)
   b.solids.bind(meshes)
   b.solids.debris=cityDebris(root,max,city.heightNear)

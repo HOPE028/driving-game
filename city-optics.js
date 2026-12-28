@@ -1,3 +1,4 @@
+import {waterLight} from './wave-light.js'
 import {DataTexture,LinearFilter,LinearMipmapLinearFilter,RepeatWrapping} from './vendor/three.core.min.js'
 import {sunDirection,moonDirection} from './effects.js'
 
@@ -162,49 +163,54 @@ export function waveField(size=256){
 
 // Align highlights with the same sun and moon as the atmospheric sky.
 // Far waves lose their short wavelengths as a pixel covers more water.
-function bayWater(material,uniforms){
+export function bayWater(material,cityClock,wet,cityUltra={value:false},waves=null){
+  const uniforms={cityClock,cityUltra,seaSun:{value:sunDirection('city')},
+    seaMoon:{value:moonDirection},seaRain:wet,seaNoise:{value:waves}}
   const base=material.onBeforeCompile
   material.userData.nightEmission='outgoingLight=daylightColor;'
-  material.customProgramCacheKey=()=>'hikari-waves-v1'
+  material.customProgramCacheKey=()=>'hikari-waves-v2'
   material.onBeforeCompile=(shader,renderer)=>{
     base.call(material,shader,renderer)
     Object.assign(shader.uniforms,uniforms)
     shader.vertexShader='varying vec3 seaPosition;\n'+shader.vertexShader.replace(
       '#include <begin_vertex>','#include <begin_vertex>\nseaPosition=position;')
-    shader.fragmentShader=`
+    shader.fragmentShader=waterLight+`
       varying vec3 seaPosition;
       uniform vec3 seaSun,seaMoon;
       uniform sampler2D seaNoise;
       uniform float cityClock,seaRain;
       uniform bool cityUltra;
     `+shader.fragmentShader.replace('#include <opaque_fragment>',`
-      if(cityUltra){
+      {
         vec3 eyeRay=cameraPosition-seaPosition;
         float range=length(eyeRay);
         vec3 viewRay=normalize(eyeRay);
         vec2 p=seaPosition.xz;
         float t=cityClock;
-        vec2 wind=mat2(.81,.59,-.59,.81)*p;
-        vec2 swell=texture2D(seaNoise,wind*vec2(.0006,.0018)+vec2(.00065,-.0011)*t).rg-.5;
-        vec2 chop=texture2D(seaNoise,p*vec2(.002,.0077)+swell*.004+vec2(.0016,.0027)*t).ba-.5;
-        vec2 ripple=texture2D(seaNoise,wind.yx*vec2(.033,.013)-vec2(.009,.004)*t).gb-.5;
-        vec2 normals=.093*swell+.127*chop+.154*ripple;
-        normals*=1.-.72*smoothstep(100.,570.,range);
+        float footprint=length(fwidth(p));
+        vec2 normals=windSlope(p,t,seaRain,footprint);
+        if(cityUltra){
+          vec2 wind=mat2(.81,.59,-.59,.81)*p;
+          vec2 swell=texture2D(seaNoise,wind*vec2(.0006,.0018)+vec2(.00065,-.0011)*t).rg-.5;
+          vec2 chop=texture2D(seaNoise,p*vec2(.002,.0077)+swell*.004+vec2(.0016,.0027)*t).ba-.5;
+          vec2 ripple=texture2D(seaNoise,wind.yx*vec2(.033,.013)-vec2(.009,.004)*t).gb-.5;
+          normals+=(.082*swell+.096*chop+.122*ripple)*(1.-.72*smoothstep(100.,570.,range));
+        }
         vec3 n=normalize(vec3(normals.x,1.,normals.y));
         vec3 reflectedRay=reflect(-viewRay,n);
-        float fresnel=.065+.935*pow(clamp(1.-dot(n,viewRay),0.,1.),4.);
+        float fresnel=filmFresnel(dot(n,viewRay),.0204);
         vec3 lightDir=night?seaMoon:seaSun;
-        float sparkle=max(0.,dot(reflectedRay,lightDir));
-        vec3 glint=(night?vec3(.59,.76,1.):vec3(1.,.81,.52))*
-          (pow(sparkle,40.)*.56+pow(sparkle,470.)*2.8)*(1.-.88*seaRain);
+        vec3 glint=(night?vec3(.19,.34,.52):vec3(1.,.81,.52))*
+          seaGloss(n,viewRay,lightDir,seaRain,footprint);
         float sunward=pow(max(0.,dot(normalize(reflectedRay.xz),normalize(lightDir.xz))),4.);
         vec3 sunset=mix(vec3(.36,.54,.71),vec3(.99,.75,.49),sunward);
         vec3 horizon=night?vec3(.093,.145,.245):mix(sunset,vec3(.39,.47,.55),seaRain);
         vec3 sky=night?vec3(.015,.033,.097):mix(vec3(.13,.36,.68),vec3(.21,.29,.38),seaRain);
         vec3 deep=night?vec3(.003,.018,.032):vec3(.013,.145,.172);
         vec3 environment=mix(horizon,sky,smoothstep(-.02,.4,reflectedRay.y));
-        outgoingLight=mix(deep,environment,.12+.68*fresnel)+glint;
-      }else if(night)outgoingLight*=vec3(.057,.094,.172);
+        deep=waterBody(deep,1.+3.*fresnel,0.);
+        outgoingLight=mix(deep,environment,.13+.85*fresnel)+glint;
+      }
       #include <opaque_fragment>
     `)
   }
@@ -213,8 +219,7 @@ function bayWater(material,uniforms){
 export function cityOptics(meshes,tenants,wet){
   const lamps=trafficLamps(),waves=waveField()
   const cityClock={value:0},cityUltra={value:true},tenantPlan={value:tenants.map}
-  bayWater(meshes.bay.material,{cityClock,cityUltra,seaSun:{value:sunDirection('city')},
-    seaMoon:{value:moonDirection},seaRain:wet,seaNoise:{value:waves}})
+  bayWater(meshes.bay.material,cityClock,wet,cityUltra,waves)
   for(const key of ['road','paint','city']){
     const material=meshes[key].material,base=material.onBeforeCompile
     const cache=material.customProgramCacheKey()

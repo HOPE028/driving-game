@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {Batch} from './scenery.js'
-import {moonDirection} from './effects.js'
+import {harbourGrid,harbourVertex,waterLight} from './wave-light.js'
+import {moonDirection,sunDirection} from './effects.js'
 
 const seaLevel=-1.85
 
@@ -140,46 +141,41 @@ function water(scene){
   const clock={value:0},maximum={value:0},overcast={value:0}
   const night={value:false},haze={value:new T.Color()}
   const mat=new T.ShaderMaterial({
-    transparent:true,uniforms:{clock,maximum,overcast,night,haze,moon:{value:moonDirection}},
-    vertexShader:`
-      varying vec3 world;
-      void main(){
-        world=(modelMatrix*vec4(position,1.)).xyz;
-        gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
-      }`,
-    fragmentShader:`
-      uniform float clock,maximum,overcast;
+    transparent:true,uniforms:{time:clock,maximum,rain:overcast,night,haze,
+      moon:{value:moonDirection},sun:{value:sunDirection('monaco')}},
+    vertexShader:harbourVertex,
+    fragmentShader:waterLight+`
+      uniform float time,maximum,rain;
       uniform bool night;
-      uniform vec3 haze,moon;
-      varying vec3 world;
+      uniform vec3 haze,moon,sun;
+      varying vec3 world,swellNormal;
+      varying float waveHeight;
       void main(){
         vec3 eye=normalize(cameraPosition-world);
         float d=length(cameraPosition-world);
-        vec2 p=world.xz;
-        float swell=sin(p.x*2.+p.y*.63+clock)+sin(p.y*3.73-clock*.69);
-        float crest=sin(p.x+7.*p.y+swell+clock*2.)*.48+sin(p.y*11.3-p.x*4.1-clock)*.53;
-        float glitter=smoothstep(.81,.97,crest)*(1.-smoothstep(40.,230.,d));
-        float sky=pow(1.-abs(eye.y),4.);
-        vec3 blue;
-        if(night){
-          vec3 ray=reflect(-eye,normalize(vec3(.033*crest,1.,.025*swell)));
-          float moonlight=pow(max(0.,dot(ray,moon)),510.)*(1.-overcast);
-          blue=mix(vec3(.001,.013,.022),haze,sky)*(.86+.094*swell+.088*crest);
-          blue+=vec3(.24,.36,.57)*moonlight*(.53+glitter);
-        }else{
-          blue=mix(vec3(.006,.19,.25),vec3(.085,.43,.56),sky);
-          blue+=.03*swell+.021*crest+glitter*(.28+.5*maximum);
-          blue=mix(blue,vec3(.125,.24,.29),overcast*.69);
-        }
-        blue=mix(blue,night?haze:vec3(.6,.78,.89),smoothstep(135.,780.,d));
+        float footprint=length(fwidth(world.xz));
+        vec2 wind=windSlope(world.xz,time,rain,footprint);
+        vec3 n=normalize(swellNormal+vec3(wind.x,0.,wind.y));
+        vec3 ray=reflect(-eye,n);
+        float angle=filmFresnel(dot(eye,n),.0204);
+        vec3 horizon=night?haze:mix(vec3(.59,.75,.87),vec3(.39,.48,.54),rain);
+        vec3 upper=night?vec3(.002,.006,.017):mix(vec3(.044,.193,.41),vec3(.13,.19,.26),rain);
+        vec3 sky=mix(horizon,upper,smoothstep(.01,.57,ray.y));
+        float crest=smoothstep(.04,.14,waveHeight);
+        vec3 body=waterBody(mix(vec3(.009,.183,.211),vec3(.019,.094,.132),rain),2.7,crest);
+        if(night)body*=vec3(.07,.11,.16);
+        vec3 blue=mix(body,sky,.12+.88*angle);
+        vec3 tint=night?vec3(.16,.23,.34):vec3(1.09,.98,.79);
+        blue+=tint*seaGloss(n,eye,night?moon:sun,rain,footprint);
+        blue=mix(blue,horizon,smoothstep(135.,780.,d));
         gl_FragColor=vec4(blue,1.-maximum*.31);
         #include <colorspace_fragment>
       }`
   })
-  const mesh=new T.Mesh(new T.PlaneGeometry(3250,3250),mat)
+  const mesh=new T.Mesh(harbourGrid(false),mat)
+  mesh.frustumCulled=false
   mesh.name='Mediterranean · sun glitter'
-  mesh.rotation.x=-Math.PI/2
-  mesh.position.set(400,seaLevel,-130)
+  mesh.position.y=seaLevel
   mesh.renderOrder=-1
   scene.add(mesh)
   const mirror=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})

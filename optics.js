@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {mountRear} from './cameras.js'
+import {clearFinish,coatWear,fresnel} from './surface-light.js'
 import {paintWear,wearNoise} from './paint-wear.js'
 
 // Reuse a single rear camera for the mirrors and the standard clear coat.
@@ -69,21 +70,36 @@ export function lacquer(m,feed){
     shader.fragmentShader=`
       varying float abrasion;
       varying vec3 bodyPoint;
+      #ifndef USE_NORMALMAP_OBJECTSPACE
+        uniform mat3 normalMatrix;
+      #endif
       uniform sampler2D roadFeed;
       uniform float driveMode;
+      ${fresnel}
       ${wearNoise}
-    `+shader.fragmentShader.replace('#include <opaque_fragment>',`
+    `+shader.fragmentShader
+      .replace('#include <clearcoat_normal_fragment_maps>',clearFinish)
+      .replace('#include <lights_physical_fragment>',coatWear)
+      .replace('#include <opaque_fragment>',`
       float ao=smoothstep(.13,.86,bodyPoint.y);
       outgoingLight*=.68+.32*ao;
       #ifndef STREET_CAPTURE
       if(driveMode>.5){
-        vec3 reflected=reflect(-normalize(vViewPosition),normal);
+        vec3 coatNormal=normal;
+        float polish=roughnessFactor;
+        #ifdef USE_CLEARCOAT
+          coatNormal=clearcoatNormal;
+          polish=material.clearcoatRoughness;
+        #endif
+        vec3 eye=normalize(vViewPosition);
+        vec3 reflected=reflect(-eye,coatNormal);
         float facing=smoothstep(.21,.76,reflected.z);
         vec2 xy=reflected.xy/vec2(2.88,1.61)/max(.22,reflected.z);
         vec2 coords=vec2(.5,.52)+xy;
-        vec3 behind=textureLod(roadFeed,clamp(coords,.0,1.),1.85).rgb;
-        float fresnel=pow(1.-abs(dot(normalize(vViewPosition),normal)),3.);
-        outgoingLight=outgoingLight*(.82-.11*facing)+behind*(.17+.63*fresnel)*facing;
+        vec3 behind=textureLod(roadFeed,clamp(coords,.0,1.),.58+7.2*polish).rgb;
+        float film=filmFresnel(abs(dot(eye,coatNormal)),.04);
+        float mirrorWeight=(.11+.69*film)*facing*(1.-.76*abrasion);
+        outgoingLight=mix(outgoingLight*.91,behind,mirrorWeight);
       }
       #endif
       ${paintWear}

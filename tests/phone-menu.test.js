@@ -78,6 +78,20 @@ test('phone Assists follow the active race rule without changing solo preference
   assert.equal(solo.values.crashSimulator, false)
 })
 
+test('phone display settings offer the saved exposure and reject unknown motion blur values', () => {
+  const edits = []
+  const { pick } = garage({ garage: false, paused: true, pauseId: 4, setting: (...args) => edits.push(args) })
+  for (const motionBlur of ['off', 'natural', 'strong']) {
+    const { values } = drivingSettings(4, { volumes: {}, motionBlur }, {}, {})
+    assert.equal(values.motionBlur, motionBlur)
+    pick('setting', [4, 'motionBlur', motionBlur])
+  }
+  assert.deepEqual(edits, [['motionBlur', 'off'], ['motionBlur', 'natural'], ['motionBlur', 'strong']])
+  for (const invalid of [undefined, null, true, 1, 'auto', 'toString', ['strong']]) {
+    assert.equal(menuAction({ do: 'setting', value: [4, 'motionBlur', invalid] }), null)
+  }
+})
+
 test('only an editable results screen accepts the next crash rule from the phone', () => {
   const { game, log, pick } = garage({ garage: false, rematchCrash: value => log.push(value) })
   assert.equal(menuAction({ do: 'rematchCrash', value: 'on' }), null)

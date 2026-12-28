@@ -15,6 +15,9 @@ export async function resolutionTest(page,automatic=false) {
   await press(garageSettings)
   await press('#displayTab')
   assert.equal(await page.isChecked('#automaticPerformance'),automatic)
+  assert.equal(await page.inputValue('#motionBlur'),'natural')
+  await page.selectOption('#motionBlur','strong')
+  assert.equal((await saved(page)).motionBlur,'strong')
   const preview=async()=>{
     const help=await page.textContent('#resolutionHelp')
     const match=help.match(/(\d+) × (\d+)/)
@@ -99,6 +102,7 @@ export async function resolutionTest(page,automatic=false) {
   await page.click('#skipWheel', {timeout:90000})
   await page.waitForSelector('#drive',{timeout:60000})
   assert.equal(await page.isChecked('#automaticPerformance'),false)
+  assert.equal(await page.inputValue('#motionBlur'),'strong')
 }
 
 async function pointer(page) {

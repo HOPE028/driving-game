@@ -79,6 +79,8 @@ const clamp=T.MathUtils.clamp
 export class Driving {
   constructor(world,view,spec,sound,notify){
     this.world=world;this.view=view;this.sound=sound;this.notify=notify
+    this.shot={root:view.root,wheels:view.wheels}
+    this.reducedMotion=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')
     this.car=new Vehicle(spec,view.wheelCenters)
     this.fire=new Afterfire()
     if(spec.exhausts?.length)this.car.onDownshift=rpm=>this.fire.downshift(this.car,rpm)
@@ -188,7 +190,7 @@ export class Driving {
     }else if(this.headlights===enabled)return
     this.headlights=enabled
     this.view.setHeadlights(enabled)
-    track.lighting.set(night,enabled,headlampPosition(this.car.spec))
+    track.lighting.set(night,enabled,headlampPosition(this.car.spec),weather.light,wet)
     rear.invalidate()
   }
   configure(options,starting=false){
@@ -207,6 +209,7 @@ export class Driving {
     }
     if(this.graphics==='max'&&options.graphics!=='max')this.world.track.streets?.camera?.release()
     this.graphics=options.graphics
+    this.motionBlur=options.motionBlur
     this.car.abs=options.abs;this.car.tc=options.tc
     this.car.steeringAssist=options.steeringAssist!==false
     this.car.manual=options.transmission==='manual'
@@ -222,6 +225,9 @@ export class Driving {
   // Replays borrow the model and lighting, never the live vehicle or clock.
   drawPose(car,ride,dt,cockpit,liveTires){
     const {world,view}=this,{weather,track}=world
+    this.shot.car=car
+    this.shot.ride=ride
+    this.shot.dt=dt
     // Only the interpolated or replay car gets the fitted road frame.
     // The live trial keeps its original grade for gravity and tire loads.
     if(track.id==='drift')car.suspension.road=driftRoadFrame(track,car)
@@ -231,7 +237,7 @@ export class Driving {
     if(this.automaticLights&&track.tunnelShade&&!world.scene.userData.night&&this.headlights!==(cover>.24)){
       this.headlights=cover>.24
       view.setHeadlights(this.headlights)
-      track.lighting.set(false,this.headlights,headlampPosition(car.spec))
+      track.lighting.set(false,this.headlights,headlampPosition(car.spec),weather.light,this.wet)
       world.rear.invalidate()
     }
     if(this.headlights)track.lighting.aim(view.chassis)
@@ -276,13 +282,17 @@ export class Driving {
   renderScene(camera=this.world.camera){
     const {renderer,track,scene}=this.world
     const city=track.streets?.camera
+    const shot=this.shot
+    shot.enabled=this.motionBlur!=='off'&&!this.reducedMotion?.matches&&
+      this.graphics!=='performance'&&(scene.userData.quality?.level??0)<3
+    shot.strong=this.motionBlur==='strong'
     const {lenses}=this.view
     const skip=lenses?.cover.visible&&lenses.tail.visible&&lenses.hidden(camera)
     if(skip)lenses.cover.visible=lenses.tail.visible=false
     try{
-      if(city&&this.graphics==='max'&&!renderer.getRenderTarget())city.render(renderer,camera,this.world.weather.scatter,!!this.car.spec.maxRenderPixels)
+      if(city&&this.graphics==='max'&&!renderer.getRenderTarget())city.render(renderer,camera,this.world.weather.scatter,!!this.car.spec.maxRenderPixels,shot)
       else if(!renderer.getRenderTarget())
-        this.world.scaler.draw(renderer,scene,camera,this.world.weather.scatter,scene.userData.quality)
+        this.world.scaler.draw(renderer,scene,camera,this.world.weather.scatter,scene.userData.quality,shot)
       else renderer.render(scene,camera)
     }finally{
       if(skip)lenses.cover.visible=lenses.tail.visible=true

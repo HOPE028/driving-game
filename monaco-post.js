@@ -1,28 +1,5 @@
 import * as T from 'three'
-
-// All the following passes use the main camera's resolved depth. No second
-// draw of the crowd, foliage, car or track. The camera axes are reconstructed
-// from its current projection, including the cockpit and the replay lenses.
-const vertexShader=`
-  varying vec2 screenUV;
-  void main(){
-    screenUV=position.xy*.5+.5;
-    gl_Position=vec4(position.xy,0.,1.);
-  }
-`
-const common=`
-  varying vec2 screenUV;
-  uniform sampler2D still,depthMap;
-  uniform vec2 pixel;
-  uniform vec4 lens;
-  float metres(vec2 uv){
-    return lens.w/(texture2D(depthMap,uv).r*2.-1.+lens.z);
-  }
-  vec3 eyePoint(vec2 uv,float z){
-    return vec3((uv*2.-1.)*lens.xy,-1.)*z;
-  }
-  float luma(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}
-`
+import {frameVertex as vertexShader,frameSampling as common,motionBlur,shutter} from './motion-blur.js'
 
 // Screen-space obscurance at half resolution. Estimate the view normal from
 // the closer depth neighbour on each axis to avoid outlining the silhouette
@@ -75,7 +52,7 @@ const bright=common+`
   }
 `
 
-const print=common+`
+const print=common+motionBlur+`
   uniform sampler2D contactMap,glowMap;
   uniform bool singleSample;
   vec2 obscurance(vec2 delta,float origin){
@@ -85,8 +62,10 @@ const print=common+`
     return vec2(s.x*w,w);
   }
   void main(){
-    vec3 c=texture2D(still,screenUV).rgb;
+    vec3 base=texture2D(still,screenUV).rgb;
     float z=metres(screenUV);
+    float blurred;
+    vec3 c=exposeFrame(base,z,blurred);
     if(z<129.){
       float encoded=log2(1.+z)*.116;
       vec2 filterSum=obscurance(vec2(0.),encoded)*2.;
@@ -102,7 +81,6 @@ const print=common+`
     vec3 w=texture2D(still,screenUV-vec2(pixel.x,0.)).rgb;
     vec3 n=texture2D(still,screenUV+vec2(0.,pixel.y)).rgb;
     vec3 s=texture2D(still,screenUV-vec2(0.,pixel.y)).rgb;
-    vec3 base=texture2D(still,screenUV).rgb;
     vec3 detail=base-(e+w+n+s)*.25;
     vec3 limit=.008+c*.14;
     vec3 sharpen=clamp(detail*.51,-limit,limit);
@@ -118,7 +96,7 @@ const print=common+`
         sharpen=mix(sharpen,(along-base)*.65,edge);
       }
     }
-    c=max(vec3(0.),c+sharpen);
+    c=max(vec3(0.),c+sharpen*(1.-blurred));
     vec3 bloom=textureLod(glowMap,screenUV,1.67).rgb*.039+
       textureLod(glowMap,screenUV,3.5).rgb*.061+
       textureLod(glowMap,screenUV,5.6).rgb*.032;
@@ -140,7 +118,9 @@ const print=common+`
 // quarter and one sixteenth of that area. On memory-limited displays or
 // GPUs without half-float buffers, use hardware sRGB colour storage.
 export function cityCamera(scene){
+  const motion=shutter()
   const uniforms={
+    ...motion.uniforms,
     singleSample:{value:false},taps:{value:16},pixel:{value:new T.Vector2()},lens:{value:new T.Vector4()},
     still:{value:null},depthMap:{value:null},contactMap:{value:null},glowMap:{value:null}
   }
@@ -156,6 +136,7 @@ export function cityCamera(scene){
   const taps=[16,16,12,8,6]
   let frame,ao,flare,halfFloat,compact
   function release(){
+    motion.reset()
     if(!frame)return
     frame.dispose();ao.dispose();flare.dispose()
     frame=ao=flare=null
@@ -197,8 +178,9 @@ export function cityCamera(scene){
     uniforms.contactMap.value=ao.texture
     uniforms.glowMap.value=flare.texture
   }
-  function render(renderer,camera,scatter,limited=false){
+  function render(renderer,camera,scatter,limited=false,shot){
     buffers(renderer,limited)
+    motion.update(camera,shot,scene.userData.quality?.level)
     const p=camera.projectionMatrix.elements
     uniforms.lens.value.set(1/p[0],1/p[5],p[10],p[14])
     const saved=renderer.getRenderTarget()

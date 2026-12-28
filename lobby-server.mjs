@@ -61,7 +61,7 @@ export const allowed = new Set([
     'city-guide','city-drives','city-waypoint','city-junctions','city-rejoin','city-audio','city-horn','city-rain',
     'city-signals','city-cruise',
     'city-sidewalks','city-people','city-trees','tree-contact','city-old-town','city-summits','city-barriers',
-    'night-lighting','headlights','street-lights','race-intro','race-intro-lights',
+    'atmospheric-light','motion-blur','surface-light','erosion','wave-light','night-lighting','headlights','street-lights','race-intro','race-intro-lights',
     'monaco','monaco-scenery','monaco-city','monaco-crowd','monaco-harbour','monaco-audio',
     'max-common','max-textures','max-maps','max-plants','max-leaves','max-surfaces','max-structures','max-landscape',
     'max-paddock','max-circuits','max-eifel','max-stages','max-kirisame','max-life','max-verges',

@@ -83,6 +83,7 @@ prefs.diagnostics=prefs.diagnostics===true
 prefs.energySaverTips=prefs.energySaverTips!==false
 const cameras=Array.from(el('camera').options,option=>option.value)
 if(!cameras.includes(prefs.camera))prefs.camera='chase'
+if(!['off','natural','strong'].includes(prefs.motionBlur))prefs.motionBlur='natural'
 if(prefs.cameraFeel!=='fun')prefs.cameraFeel='simulation'
 if(prefs.lookAroundMode!=='toggle')prefs.lookAroundMode='hold'
 prefs.rivalDetail=normalizeRivalDetail(prefs.rivalDetail)
@@ -495,7 +496,7 @@ function applySettings(){
   hudPanel.dataset.vehicle=game?.car.spec.id??CARS[prefs.car].id
   hudPanel.classList.toggle('cockpit',prefs.camera==='cockpit')
   hudPanel.classList.toggle('formula-cockpit',prefs.camera==='cockpit'&&!!game?.car.spec.openWheel)
-  for(const key of ['camera','cameraFeel','lookAroundMode','transmission','headlights'])el(key).value=settings[key]
+  for(const key of ['camera','cameraFeel','motionBlur','lookAroundMode','transmission','headlights'])el(key).value=settings[key]
   syncDisplay(settings)
   for(const id of Object.keys(keyDefaults)){
     el(id).value=prefs[id]

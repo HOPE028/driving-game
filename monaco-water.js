@@ -1,40 +1,24 @@
 import * as T from 'three'
 import {cullScenery} from './scenery-culling.js'
+import {harbourGrid,harbourVertex,waterLight} from './wave-light.js'
 import {moonDirection} from './effects.js'
 
-// Several families of waves share the prevailing wind direction. Add a
-// shorter, crossing chop and advect both fields before evaluating the normal.
-// Distant highlights broaden as the ripples become smaller than a pixel.
-const waves=`
-  varying vec3 world;
+const waves=waterLight+`
+  varying vec3 world,swellNormal;
+  varying float waveHeight;
   uniform mat4 projection,cityProjection;
   uniform highp sampler2DShadow cityDepth;
   uniform float time,rain,hasMirror;
   uniform vec3 sun,hazeTint;
   uniform bool night;
   uniform sampler2D reflection,noiseMap,skyMap,shelter;
-  vec3 seaNormal(vec2 p,float d){
-    vec2 chop=texture2D(noiseMap,p*vec2(.071,.179)+time*vec2(.019,-.012)).rg;
-    chop.y=texture2D(noiseMap,p.yx*vec2(.39,.17)+time*vec2(.073,.033)).b;
-    vec2 w=p+2.5*chop;
-    vec4 crest=sin(vec4(w.x*1.1+w.y*2.1,w.x*2.5-w.y*1.37,p.x*5.76+p.y*8.31,p.y*14.2-p.x*7.4)
-      +time*vec4(-1.46,-1.81,-2.62,3.21)+vec4(chop.xy,chop.yx)*6.);
-    // Filter the distant swells before their period is smaller than
-    // a pixel. This prevents moving bands along the open tunnel windows.
-    float footprint=length(fwidth(p));
-    float attenuate=(1.-smoothstep(36.,214.,d))*(1.-smoothstep(.12,.49,footprint));
-    vec2 slow=vec2(.47,.88)*crest.x+vec2(.89,-.46)*crest.y;
-    vec2 fast=vec2(.6,.8)*crest.z+vec2(-.45,.9)*crest.w;
-    slow*=1.-smoothstep(.34,1.38,footprint);
-    vec2 slope=(.032*slow+attenuate*(.026*fast+(chop-.23)*.19))*(1.-smoothstep(155.,410.,d));
-    slope*=mix(1.,1.7,rain);
-    return normalize(vec3(slope.x,1.,slope.y));
-  }
   void main(){
     vec3 ray=cameraPosition-world;
     float d=length(ray);
     vec3 eye=normalize(ray);
-    vec3 n=seaNormal(world.xz,d);
+    float footprint=length(fwidth(world.xz));
+    vec2 wind=windSlope(world.xz,time,rain,footprint);
+    vec3 n=normalize(swellNormal+vec3(wind.x,0.,wind.y));
     vec2 berthUV=(world.xz+vec2(48.,560.))/vec2(textureSize(shelter,0));
     float hull=texture2D(shelter,berthUV).r;
     n=normalize(mix(n,vec3(0.,1.,0.),hull*.39));
@@ -43,7 +27,7 @@ const waves=`
     light=mix(1.,light,(1.-rain)*(1.-smoothstep(.45,.5,max(abs(q.x-.5),abs(q.y-.5)))));
     vec3 bounce=reflect(-eye,n);
     float cosine=clamp(dot(n,eye),0.,1.);
-    float angle=.052+.89*pow(1.-cosine,4.6);
+    float angle=filmFresnel(cosine,.0204);
     vec3 image;
     if(night){
       image=mix(hazeTint,vec3(.002,.006,.017),smoothstep(.02,.46,bounce.y));
@@ -56,24 +40,26 @@ const waves=`
     }
     if(hasMirror>.5){
       vec4 p=projection*vec4(world,1.);
-      vec2 uv=p.xy/(2.*p.w)+.5;
+      vec2 uv=p.xy/(2.*max(.001,p.w))+.5;
       vec2 shift=(viewMatrix*vec4(n-vec3(0.,1.,0.),0.)).xy;
-      uv+=vec2(shift.x*.34,(n.x+n.z)*.72)*mix(.87,.31,smoothstep(15.,155.,d));
+      float pitch=dot(n.xz,eye.xz);
+      uv+=vec2(shift.x*.22,pitch*.52)*mix(.87,.31,smoothstep(15.,155.,d));
       float border=max(abs(uv.x-.5),abs(uv.y-.5));
-      float blur=.57+.76*smoothstep(.02,.09,abs(n.x))+1.1*smoothstep(35.,135.,d);
+      float blur=.41+.64*smoothstep(.02,.09,abs(pitch))+.78*rain+1.1*smoothstep(35.,135.,d);
       vec3 reflected=textureLod(reflection,clamp(uv,.001,.999),blur).rgb;
       image=mix(image,reflected,step(.0,p.w)*(1.-smoothstep(.46,.5,border)));
     }
     vec3 shallow=mix(vec3(.004,.113,.136),vec3(.007,.2,.199),cosine);
     float current=texture2D(noiseMap,world.xz*.011+time*.003).g;
-    shallow*=.62+1.26*current;
+    float crest=smoothstep(.034,.145,waveHeight);
+    shallow=waterBody(shallow,1.4+3.*(1.-cosine)+hull,crest)*(.75+1.05*current);
     shallow=mix(shallow,vec3(.018,.07,.096),rain);
     if(night)shallow*=vec3(.075,.095,.16);
-    float glint=max(dot(sun,bounce),.0);
-    vec3 color=mix(shallow*(.46+.54*light),image,.21+.73*angle);
+    float glint=seaGloss(n,eye,sun,rain,footprint);
+    vec3 color=mix(shallow*(.46+.54*light),image,.12+.87*angle);
     color*=1.-.57*hull;
     vec3 rayTint=night?vec3(.16,.23,.34):vec3(1.09,.98,.79);
-    color+=rayTint*(pow(glint,225.)*.45+pow(glint,1970.)*3.)*(1.-rain)*light;
+    color+=rayTint*glint*light*(1.-.77*hull);
     float haze=smoothstep(148.,1020.,d);
     color=mix(color,night?hazeTint:mix(vec3(.53,.715,.83),vec3(.39,.48,.54),rain),haze);
     gl_FragColor=vec4(color,1.);
@@ -142,18 +128,12 @@ export function harbourWater(scene,b,meshes,level){
   }
   const mat=new T.ShaderMaterial({
     uniforms,fragmentShader:waves,
-    vertexShader:`
-      varying vec3 world;
-      void main(){
-        world=(modelMatrix*vec4(position,1.)).xyz;
-        gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
-      }
-    `
+    vertexShader:harbourVertex
   })
-  const surface=new T.Mesh(new T.PlaneGeometry(3250,3250),mat)
+  const surface=new T.Mesh(harbourGrid(true),mat)
+  surface.frustumCulled=false
   surface.name='Port Hercule · coastal water'
-  surface.position.set(400,level,-130)
-  surface.rotation.x=-Math.PI/2
+  surface.position.y=level
   surface.renderOrder=6
   scene.add(surface)
   const visibility=waterVisibility(surface)

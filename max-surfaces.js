@@ -71,13 +71,20 @@ const alpine=forest+`
 const desertRock=stone+`
   // Ripples in the bedding, deep runnels down the face and lighter
   // mineral seams. Fade the finest bands before they alias at speed.
-  float channel=texture2D(cliffsMap,vec2(dot(p.xz,vec2(.79,-.48)),p.y*.091)).r;
+  vec2 shear=streetPoint.xz*.012+vec2(.001,-.003)*streetPoint.y;
+  vec4 fault=texture2D(reliefField,shear);
+  vec2 strataUV=vec2(dot(p.xz,vec2(.79,-.48)),p.y*.091);
+  float channel=texture2D(cliffsMap,strataUV+.17*fault.aa).r;
   float z=streetPoint.y+.022*streetPoint.z+strata*1.56+relief*.49+channel*1.86;
-  float root=sin(z*.27)+sin(z*.93)*.32+sin(z*1.93)*.24;
-  float seam=smoothstep(-.43,.47,root);
-  float sandVein=pow(.5+.5*cos(z*2.43),9.)*(1.-smoothstep(.43,1.54,fwidth(z)));
-  outgoingLight*=mix(vec3(.74,.66,.62),vec3(1.28,1.12,.94),seam)*clamp(.73+1.43*channel,.78,1.21);
-  outgoingLight+=vec3(.08,.054,.03)*sandVein;
+  float folded=z+4.6*fault.a+1.3*sin(.05*streetPoint.x+.071*streetPoint.z);
+  float root=sin(folded*.27)+sin(z*.93)*.32+sin(folded*1.93)*.24;
+  float seam=smoothstep(-.53,.52,root);
+  float veins=sin(folded*1.37)+.47*cos(z*2.3)+.32*channel;
+  float sandVein=smoothstep(1.17,1.57,veins)*(1.-smoothstep(.43,1.54,fwidth(folded)));
+  float varnish=smoothstep(.27,.83,fault.b+.24*channel);
+  outgoingLight*=mix(vec3(.72,.64,.57),vec3(1.24,1.13,.99),seam)*clamp(.76+1.32*channel,.79,1.27);
+  outgoingLight*=mix(vec3(1.),vec3(.53,.49,.46),varnish);
+  outgoingLight+=vec3(.062,.041,.025)*sandVein*(1.-varnish);
 `
 const masonry=projection+`
   vec2 course=uvM*vec2(1.52,2.98);
@@ -108,10 +115,10 @@ const glass=floor=>`
     max(${floor},asin(abs(ray.y))*.635));
   vec3 sky=textureLod(skyMap,uv,1.).rgb;
   vec3 window=texture2D(stuccoMap,streetPoint.xy*.25+streetPoint.z*.36).rgb;
-  float silver=pow(1.-abs(dot(toEye,streetNormal)),3.);
+  float silver=filmFresnel(abs(dot(toEye,streetNormal)),.043);
   float lintel=smoothstep(-.09,.21,ray.y+window.x*.06);
   vec3 reflected=mix(vec3(.045,.063,.069),sky*vec3(.62,.86,.98),lintel);
-  float glint=pow(max(0.,dot(ray,sunAxis)),128.);
+  float glint=min(2.7,directGloss(streetNormal,toEye,sunAxis,.21+.12*window.g,.043));
   vec2 rim=abs(streetUV-.5);
   float shadow=smoothstep(.39,.5,max(rim.x,rim.y));
   outgoingLight=mix(outgoingLight*(.65+window*.5),reflected,.21+silver*.59);

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {skyScatter} from './atmospheric-light.js'
 import {sunGlints} from './sun-glints.js'
 import {replacePrefix} from './buffer-updates.js'
 import {capacity, tireBase, TirePlume} from './tire-plume.js'
@@ -162,6 +163,7 @@ export function atmosphere(scene,trackId='tsukuba',photograph=null,shelter=null)
     uniform vec3 basin;
     uniform bool valley,night;
     uniform vec3 zenith,horizon,rays,sunDir,moonDir,haze;
+    ${skyScatter}
     float n(vec2 uv){return texture2D(noisemap,uv/256.).r;}
     float fbm(vec2 p){
       mat2 rot=mat2(1.62,1.21,-1.21,1.62);
@@ -189,7 +191,8 @@ export function atmosphere(scene,trackId='tsukuba',photograph=null,shelter=null)
       float point=length(fract(p)-(.2+.6*seed.gb))/size;
       float star=smoothstep(.947,1.,seed.r)*exp(-3.*point*point);
       float r=distance(d,moonDir);
-      vec3 glow=vec3(.52,.73,1.)*(.074*exp(-12.*r)+.17*exp(-52.*r));
+      float halo=aerosolPhase(clamp(dot(d,moonDir),-1.,1.),.86);
+      vec3 glow=vec3(.52,.73,1.)*(.0011*halo+.17*exp(-52.*r));
       col+=glow+vec3(.56,.76,1.)*star*.73*veil;
       if(r<.019){
         vec2 uv=(d.xy-moonDir.xy)*1.6+.5;
@@ -200,7 +203,9 @@ export function atmosphere(scene,trackId='tsukuba',photograph=null,shelter=null)
       vec3 vapour=mix(vec3(.026,.041,.082),vec3(.005,.011,.03),edge)+glow*.61;
       return mix(col,vapour,.88*veil*edge);
     }
-    vec3 daySky(vec3 d,float t,float sun,vec3 lo){
+    vec3 daySky(vec3 d,float t,float mu){
+      float sun=max(0.,mu);
+      vec3 airLight=skylight(t,mu);
       #ifdef PHOTOGRAPHIC_SKY
       // Rotate the panorama to the actual shadow direction. Hide the
       // original terrain below the haze and retain the local ridgelines.
@@ -225,7 +230,7 @@ export function atmosphere(scene,trackId='tsukuba',photograph=null,shelter=null)
         float light=dot(photo,vec3(.26,.57,.17));
         vec3 storm=mix(vec3(.071,.098,.133),vec3(.34,.389,.443),
           smoothstep(.18,1.69,cloud*.69+light*.73));
-        col=mix(lo,storm,smoothstep(.0,.32,t));
+        col=mix(airLight,storm,.86*smoothstep(.0,.32,t));
       }else{
         photo*=skyTone;
         if(skyFloor>.5){
@@ -235,22 +240,28 @@ export function atmosphere(scene,trackId='tsukuba',photograph=null,shelter=null)
           vec3 cirrus=mix(vec3(1.18,.75,.41),vec3(.37,.286,.32),smoothstep(.43,.83,vapour));
           photo=mix(photo,cirrus,edge*.64);
         }
-        photo+=rays*(.14*pow(sun,9.)+.68*pow(sun,150.)+4.*pow(sun,2200.));
-        col=mix(lo,photo,smoothstep(.062,.166,t));
+        photo+=rays*(.07*pow(sun,9.)+.34*pow(sun,150.)+3.*pow(sun,2200.));
+        col=mix(airLight,photo,.86*smoothstep(.025,.21,t));
       }
       #else
-      vec3 hi=mix(zenith,vec3(.13,.174,.22),wet);
-      vec3 col=mix(lo,hi,1.-exp(-4.2*t));
+      vec3 col=airLight;
       vec2 p=d.xz*vec2(2.65,4.)/(t+.047);
       vec2 warp=vec2(n(p*1.65),n(p*.83+13.))-.5;
       p+=warp*.52;
-      float water=fbm(p);
-      float clouds=smoothstep(mix(cover,.29,wet),.765,water);
-      float rim=clamp(2.8*(water-fbm(p+sunDir.xz*.38))+.47,0.,1.);
+      // A drifting low deck casts a soft shadow into its own bulk.
+      // Wind shears the wispy boundary faster than the cloud core.
+      p+=vec2(.025,.009)*skyTime;
+      vec2 detail=p*6.7+warp*2.1+vec2(.032,-.013)*skyTime;
+      float fringe=abs(2.*n(detail)-1.)+.48*abs(2.*n(detail*2.3)-1.);
+      float water=fbm(p)-.105*(fringe-.73);
+      float clouds=smoothstep(mix(cover-.045,.25,wet),.73,water);
+      float rim=clamp(3.2*(water-fbm(p+sunDir.xz*.38))+.46,0.,1.);
       vec3 white=mix(vec3(.72,.765,.8),mix(rays,vec3(1.),.59)*1.3,rim);
       white=mix(white,mix(vec3(.22,.265,.322),vec3(.58,.64,.675),rim),wet);
+      white*=1.-.28*smoothstep(.51,.75,water);
+      white+=rays*(.55*rim*pow(sun,12.)*(1.-wet));
       col=mix(col,white,clouds*smoothstep(.02,.18,t));
-      float glare=.39*pow(sun,8.)+.74*pow(sun,96.)+1.45*pow(sun,1200.);
+      float glare=.17*pow(sun,96.)+1.45*pow(sun,1200.);
       col+=(rays*glare+vec3(3.)*smoothstep(.99990,.99995,sun))*(1.-.61*clouds)*(1.-wet);
       #endif
       return col;
@@ -258,9 +269,9 @@ export function atmosphere(scene,trackId='tsukuba',photograph=null,shelter=null)
     void main(){
       vec3 d=normalize(dir);
       float t=max(0.,d.y);
-      float sun=max(0.,dot(d,sunDir));
+      float sun=clamp(dot(d,sunDir),-1.,1.);
       vec3 lo=night?haze:mix(horizon,vec3(.46,.535,.61),wet);
-      vec3 col=night?nightSky(d,t):daySky(d,t,sun,lo);
+      vec3 col=night?nightSky(d,t):daySky(d,t,sun);
       #ifndef PHOTOGRAPHIC_SKY
       if(d.y<maxY){
         vec2 uv=vec2(atan(d.x,-d.z)*.15915494+.5,t/maxY);
@@ -271,8 +282,8 @@ export function atmosphere(scene,trackId='tsukuba',photograph=null,shelter=null)
           float relief=dot(terrain,vec3(.27,.58,.15));
           terrain=lo*(.13+.77*relief+.28*wet);
         }else{
-          terrain=mix(terrain,lo,.10+.13*sun+.47*wet);
-          terrain+=rays*.16*pow(sun,12.)*(1.-wet);
+          terrain=mix(terrain,lo,.10+.13*max(0.,sun)+.47*wet);
+          terrain+=rays*.16*pow(max(0.,sun),12.)*(1.-wet);
         }
         col=mix(col,terrain,ridge.a);
       }
@@ -384,6 +395,7 @@ export function atmosphere(scene,trackId='tsukuba',photograph=null,shelter=null)
   }
   return {
     scatter:glints.scatter,
+    light:sun,
     flyover:uniforms.flyover,
     set(wet,night=false){
       uniforms.wet.value=+wet;uniforms.night.value=night

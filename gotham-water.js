@@ -1,3 +1,4 @@
+import {waterLight} from './wave-light.js'
 import * as T from 'three'
 import {moonDirection} from './effects.js'
 import {waveGrid} from './gotham-water-grid.js'
@@ -73,7 +74,7 @@ export function harborWater(root,light,clock,max,scene,ultra){
         normalWave=vec3(-slope.x,1.,-slope.y);
         gl_Position=projectionMatrix*viewMatrix*vec4(sea,1.);
       }`,
-    fragmentShader:`
+    fragmentShader:waterLight+`
       uniform sampler2D lightPlan;
       uniform vec3 moon,mist;
       #ifdef BANK_MIRROR
@@ -104,10 +105,7 @@ export function harborWater(root,light,clock,max,scene,ultra){
         if(closeUp>0.){
           ripples=sin(p*vec2(3.7,5.2)+clock*vec2(-3.8,4.2)+sin(p.yx*1.4));
           ripples+=.42*cos(p.yx*vec2(8.2,9.6)+clock*vec2(6.9,-6.1)+sin(p*3.6));
-          vec2 wind=vec2(.89,.46);
-          vec2 streaks=vec2(dot(p,wind),dot(p,vec2(-wind.y,wind.x)));
-          vec2 chopWave=sin(streaks*vec2(6.2,15.3)+vec2(5.6,-8.1)*clock+2.1*ripples);
-          n.xz+=(ripples*(.023+.022*rough)+chopWave*(.011+.014*rough))*closeUp*(1.-shore.z*.44);
+          n.xz+=ripples*(.012+.01*rough)*closeUp*(1.-shore.z*.44);
           if(wake.z>0.){
             vec2 wakeDir=p-wake.xy;
             float r=length(wakeDir);
@@ -125,10 +123,10 @@ export function harborWater(root,light,clock,max,scene,ultra){
             n.xz+=wakeDir/max(r,.001)*cos(4.*r-clock*12.)*chop*.23;
           }
         }
+        n.xz+=windSlope(p,clock,rough,footprint)*(1.-.62*shore.z);
         n=normalize(n);
         vec3 ray=reflect(-view,n);
-        float grazing=1.-clamp(dot(n,view),0.,1.);
-        float fresnel=.038+.962*pow(grazing,4.);
+        float fresnel=filmFresnel(dot(n,view),.0204);
         vec3 deep=vec3(.002,.0105,.017);
         vec3 sky=mix(mist,vec3(.003,.007,.021),smoothstep(.018,.5,ray.y));
         vec2 heading=normalize(ray.xz+vec2(.0001));
@@ -157,15 +155,15 @@ export function harborWater(root,light,clock,max,scene,ultra){
           float streak=clamp(.6+2.*n.y*dot(n.xz,heading)+.21*ripples.x,0.,1.);
           color+=lamps*(.09+.53*fresnel)*streak*(1.-smoothstep(255.,380.,dist));
         }
-        float highlight=max(0.,dot(ray,moon));
-        color+=vec3(.36,.59,.87)*(pow(highlight,1510.)+.22*pow(highlight,177.))*(1.-rough);
+        color+=vec3(.21,.35,.61)*seaGloss(n,view,moon,rough,footprint);
         if(shore.y>0.||chop>0.){
           // Follow the displaced surface where it meets the actual
           // slope of the sand, including during the receding phase.
           float depth=(sea.y-tide)+shore.x*beachSlope;
           float wash=shore.y*closeUp*(1.-smoothstep(.02,.25,depth+.043*ripples.x));
           float lace=.56+.35*sin(p.x*5.+sin(p.y*8.)+clock)+.19*ripples.y;
-          color+=vec3(.023,.064,.042)*shore.y*(1.-smoothstep(0.,.47,depth));
+          vec3 sand=waterBody(vec3(.046,.071,.055),max(0.,depth)*4.,crest);
+          color+=sand*shore.y*(1.-smoothstep(.0,.68,depth))*(1.-fresnel);
           color=mix(color,vec3(.55,.79,.86),clamp((wash+chop*.85)*lace,0.,.88));
         }
         color=mix(color,mist,smoothstep(150.,mix(1340.,870.,rough),dist));

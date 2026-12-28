@@ -48,6 +48,7 @@ function streetWear(level,{loft,strap}){
 
 const motion=ankleMotion+`
   attribute vec4 motion,canopy;
+  flat varying float clothDetail;
   vec4 walkAt(float time,float phase,float height){
     return vec4(0.,0.,motion.x,motion.y);
   }
@@ -58,7 +59,7 @@ const motion=ankleMotion+`
 function pedestrians(clock,shade,cloth,night,tenants){
   const material=peopleMaterial(clock,{value:1},{street:true,walkingMotion:motion})
   const base=material.onBeforeCompile
-  material.customProgramCacheKey=()=>tenants?'city-walk-lit-1':'city-walk-1'
+  material.customProgramCacheKey=()=>tenants?'city-walk-lit-2':'city-walk-2'
   material.onBeforeCompile=shader=>{
     base(shader)
     Object.assign(shader.uniforms,{crowdNight:night,clothMap:{value:cloth},streetPlan:shade.streetPlan,
@@ -66,6 +67,7 @@ function pedestrians(clock,shade,cloth,night,tenants){
     shader.fragmentShader=`
       varying vec3 fanWorld,fanLocal,fanNormal;
       varying vec4 fanStyle;
+      flat varying float clothDetail;
       uniform float crowdTime,wetStreets;
       uniform sampler2D clothMap,streetPlan,tenantPlan;
       uniform bool crowdNight;
@@ -84,10 +86,14 @@ function pedestrians(clock,shade,cloth,night,tenants){
     `+shader.fragmentShader.replace('#include <opaque_fragment>',`
       {
         dryCity=crowdNight?0.:1.-wetStreets;
-        if(distance(cameraPosition,fanWorld)<36.){
+        // Evaluate cloth derivatives on a whole primitive. Branching
+        // on each fragment's range made fabric flicker at the cutoff.
+        vec3 distant=outgoingLight*irradiance(daylight(fanWorld)*max(0.,dot(fanNormal,sunAxis)));
+        if(clothDetail>0.){
           ${fanFinish}
+          outgoingLight=mix(distant,outgoingLight,clothDetail);
         }else{
-          outgoingLight*=irradiance(daylight(fanWorld)*max(0.,dot(fanNormal,sunAxis)));
+          outgoingLight=distant;
         }
         if(crowdNight){
           vec3 eye=normalize(cameraPosition-fanWorld);
