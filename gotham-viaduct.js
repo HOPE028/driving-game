@@ -27,13 +27,21 @@ class BridgeBatch extends Batch{
 export function bridgeMetal(max,plus=max){
   const name='Gotham · bridges and viaducts'
   if(!max)return new Batch(name)
-  // Keep casting seams, bolts and drains at the same positions on Max
-  // and Plus. Max needs only a quarter of the texels.
+  return new BridgeBatch(name,bridgeSheet(plus?2048:1024,false))
+}
+
+export function expresswayMetal(max){
+  return new BridgeBatch('Gotham · expressway and bridge',bridgeSheet(max?1024:512,true))
+}
+
+// Keep the same positions at every resolution. The original expressway
+// uses only the three barrier strips and the white texel for plain steel.
+function bridgeSheet(size,panelsOnly){
   const canvas=document.createElement('canvas')
-  canvas.width=plus?2048:1024
-  canvas.height=plus?1024:512
+  canvas.width=size
+  canvas.height=size/2
   const c=canvas.getContext('2d',{alpha:false})
-  if(!plus)c.scale(.5,.5)
+  c.scale(size/2048,size/2048)
   const rng=randomSequence(22838)
   const rect=(x,y,w,h,fill)=>{
     c.fillStyle=fill
@@ -87,7 +95,15 @@ export function bridgeMetal(max,plus=max){
     strip(0,y+6,1376,8,'#ffffff','#6e747444')
     strip(0,y+148,1376,6,'#5a575680','#ffffff75')
     rect(0,y+173,1376,15,'#423c383c')
+    // The county draws its joints as separate geometry up close.
+    // Bake them here so all original ramps share one draw per tile.
+    if(panelsOnly){
+      rect(0,y-8,19,204,'#34343bb5')
+      rect(19,y-8,3.25,204,'#fff5e6')
+      strip(0,y+116,1376,80,'#1d1e2200','#17181d3b')
+    }
   }
+  if(panelsOnly)return texture(c,size/256)
   // Rolled steel, splice plates and bolted diaphragms under each span.
   strip(0,612,1376,204,'#454343','#f1f0e8','#a4acb2','#747d88','#454347')
   streaks(8,625,1360,171,43)
@@ -194,7 +210,7 @@ export function bridgeMetal(max,plus=max){
       c.fill()
     }
   }
-  return new BridgeBatch(name,texture(c,plus?8:4))
+  return texture(c,size/256)
 }
 
 function barrierSkin(a,i,side){

@@ -17,6 +17,7 @@ import {distantLandmark,landmark,entrance,observationWheel,venues} from '../goth
 import {CARS} from '../cars.js'
 import {buildStreets} from '../gotham-streets.js'
 import {buildHighway} from '../gotham-highway.js'
+import {expresswayMetal} from '../gotham-viaduct.js'
 import {elevatedLine} from '../gotham-rail.js'
 import {Box3,Group,Triangle,Vector3} from '../vendor/three.module.min.js'
 
@@ -25,7 +26,7 @@ const hook=registerHooks({resolve(id,ctx,next){
   return {url:new URL('../vendor/three.module.min.js',import.meta.url).href,shortCircuit:true}
 }})
 const {streets}=await import('../city-scenery.js')
-const {buildExpressways,roadClearance}=await import('../gotham-bay-art.js')
+const {buildExpressways,roadClearance,bridgePanels}=await import('../gotham-bay-art.js')
 const {riverDistricts}=await import('../gotham-river-art.js')
 const {spanDetail}=await import('../gotham-spans.js')
 const {bridgeDesign,mainSpan}=await import('../gotham-bridges.js')
@@ -37,13 +38,15 @@ hook.deregister()
 // signs and the light spill textures are irrelevant to a clearance test.
 globalThis.document={createElement(){
   const canvas={getContext:()=>ctx}
-  const ctx=new Proxy({canvas},{get:(obj,key)=>obj[key]??(()=>{})})
+  const ctx=new Proxy({canvas,createLinearGradient:()=>({addColorStop(){}})},
+    {get:(obj,key)=>obj[key]??(()=>{})})
   return canvas
 }}
 
 function scenery(max){
   const b={solids:new CityProps(gotham.heightNear),halo(){},spill(){}}
-  for(const key of ['road','paint','rubber','walk','metal','foundation','city','hardware',
+  b.metal=expresswayMetal(max)
+  for(const key of ['road','paint','rubber','walk','foundation','city','hardware',
     'lights','bloom','water','signs','props','relief'])b[key]=new Batch(key)
   b.frame=streets(b)
   const update=buildStreets(b,max)
@@ -136,8 +139,70 @@ test('waterfront shops and tower walls stay clear of both decks and keep the sam
   assert.ok(phases.size>200,'Give the taller blocks distinct window patterns')
 })
 
+test('Narrows and Aparo concrete panels meet across tapers and keep reflectors inside the collision rails',()=>{
+  for(const rails of [gotham.highway.rails(),gotham.bay.rails()]){
+    const b={metal:new Batch('barriers'),lights:new Batch('reflectors')}
+    const draw=bridgePanels(b,rails)
+    const edges=new Map()
+    const key=p=>p.map(x=>Math.round(x*1e6)).join()
+    for(const rail of rails){
+      const from=b.metal.pos.length,lit=b.lights.pos.length
+      draw(rail)
+      const {a,b:end,median}=rail
+      const dx=end.x-a.x,dz=end.z-a.z,len=Math.hypot(dx,dz),width=median?.28:.23
+      for(let j=lit;j<b.lights.pos.length;j+=12){
+        const p=b.lights.pos
+        const x=(p[j]+p[j+6])*.5-a.x,z=(p[j+2]+p[j+8])*.5-a.z
+        const station=a.s+(x*dx+z*dz)/(len*len)*(end.s-a.s)
+        // Near a joint, leave room for the housing on either side.
+        assert.ok(Math.abs(station%18-9)<.6)
+      }
+      function check(pos,start){
+        for(let j=start;j<pos.length;j+=3){
+          const w=Math.abs((pos[j]-a.x)*dz-(pos[j+2]-a.z)*dx)/len
+          assert.ok(w<=width+1e-6)
+        }
+      }
+      check(b.metal.pos,from)
+      check(b.lights.pos,lit)
+      // Every upright edge must meet the next panel or an end cap.
+      const {pos}=b.metal
+      for(let j=from;j<pos.length;j+=12)for(let k=0;k<4;k++){
+        const l=j+3*k,r=j+3*((k+1)%4)
+        if(Math.abs(pos[l+1]-pos[r+1])<.75||Math.hypot(pos[l]-pos[r],pos[l+2]-pos[r+2])>.25)continue
+        const edge=[key(pos.slice(l,l+3)),key(pos.slice(r,r+3))].sort().join('/')
+        edges.set(edge,(edges.get(edge)??0)+1)
+      }
+    }
+    assert.ok(edges.size>=2*rails.length)
+    assert.ok(b.lights.pos.length>0)
+    for(const [edge,n] of edges)assert.equal(n,2,edge)
+  }
+})
+
+test('reflectors face their own lanes and a station at a joint belongs to just the following panel',()=>{
+  for(const side of [-1,0,1]){
+    const point=s=>({x:s,y:12,z:side*10,s,side})
+    const rails=[[0,9],[9,20],[20,28]].map(([start,end])=>({a:point(start),b:point(end),median:!side}))
+    const b={metal:new Batch('barriers'),lights:new Batch('reflectors')}
+    const draw=bridgePanels(b,rails),{pos}=b.lights
+    draw(rails[0])
+    assert.equal(pos.length,0)
+    draw(rails[1])
+    assert.equal(pos.length,side?12:24)
+    draw(rails[2])
+    assert.equal(pos.length,side?24:48)
+    for(let i=0;i<pos.length;i+=3){
+      if(side)assert.equal(Math.sign(pos[i+2]-side*10),-side)
+      assert.ok(pos[i]>9&&pos[i]<10||Math.abs(pos[i]-27)<.2)
+    }
+  }
+})
+
 for(const max of [false,true])test('Gotham turns and slip roads stay clear at '+(max?'Max':'Performance'),()=>{
   const b=scenery(max)
+  assert.equal(b.metal.mat.map.image.width,max?1024:512)
+  assert.equal(b.metal.mat.map.image.height,max?512:256)
   checkRampLanes(gotham.bay.ramps,3.2,[b.metal,b.foundation,b.hardware,b.directions])
   const {solids}=b
   assert.equal(ramps.filter(r=>!r.access.exit).length,7)

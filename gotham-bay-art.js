@@ -1,6 +1,8 @@
 import {gotham} from './gotham-layout.js'
 import {inEastTunnel} from './gotham-expressway.js'
 import {parapets,cable} from './city-route-art.js'
+import {barrierJoints} from './city-barriers.js'
+import {dividerFace} from './gotham-viaduct.js'
 import {highwayLamp} from './gotham-lamps.js'
 import {directions} from './gotham-signs.js'
 
@@ -82,10 +84,6 @@ function pavement(b,deck){
         if(k>0)strip(b.rubber,-2.57,2.57,-2.57,2.57,.003,white,[0,a.s/42,1,c.s/42])
         if(x>width+1&&i%2)mark(width-.8,width-.8,.122)
       }
-      if(i%4===2&&!deck.opening?.(a,c,k)){
-        const p=b.frame(a.x,a.z,a.nx,a.nz)
-        p.box(x-.23*k,a.y+.83,0,.12,.117,.24,k<0?gold:white,b.lights)
-      }
     }
   }
 }
@@ -125,8 +123,8 @@ function underpass(b,deck,clear,max){
       nextLight+=24
       if(s<18||s>length-18)continue
       const k=(Math.floor(s/24)%2)?1:-1
-      const u=k*((deck.halfAt?.(s,k)??width)-.24)
-      p.box(u,y+.69,0,.055,.16,1.35,ice,b.lights)
+      const u=k*((deck.halfAt?.(s,k)??width)-.16)
+      p.box(u,y+.69,0,.086,.16,1.35,ice,b.lights)
       b.halo(p.at(u,y+.69,0),2.65,ice,.58)
       b.spill(p.at(u*.69,y+.69,0),15,ice,.79)
       continue
@@ -218,13 +216,53 @@ function channel(b){
   }
 }
 
+// The Narrows and Aparo roads share their joints with the collision
+// rails. Both faces meet on the bend, including the cut ends at exits.
+export function bridgePanels(b,rails){
+  const joints=barrierJoints(rails)
+  return ({a,b:end,median})=>{
+    const dx=end.x-a.x,dz=end.z-a.z,len=Math.hypot(dx,dz)
+    const width=median?.28:.23,top=median?.81:.94,height=top+.03
+    const miter=p=>{
+      const n=joints.get(p),d=dx*n.z-dz*n.x<0?-width:width
+      return [d*n.x,d*n.z]
+    }
+    const [ax,az]=miter(a),[bx,bz]=miter(end)
+    const point=(t,side,y,depth=0)=>{
+      const w=side*(1-.47*(y+.03)/height+depth/width)
+      return [a.x+t*dx+w*(ax+t*(bx-ax)),a.y+t*(end.y-a.y)+y,a.z+t*dz+w*(az+t*(bz-az))]
+    }
+    // Only the traffic side needs a marker. Keep the housing on its
+    // own panel when an 18 m station falls right on a casting seam.
+    const station=a.s==null?Infinity:(Math.ceil(a.s/18-.5)+.5)*18
+    for(const side of sides){
+      const at=(t,h)=>point(t,side,h-.03)
+      dividerFace(b,at,a,len,side,median?0xbab7b3:0xb2b5ba,height)
+      if(station<end.s&&(median||side===-a.side)){
+        const t=Math.max(.33/len,Math.min(1-.33/len,(station-a.s)/(end.s-a.s)))
+        const plate=(batch,x,h,depth,tint)=>{
+          const l=t-x/len,r=t+x/len,y=top-.195
+          batch.quad(point(l,side,y-h,depth),point(r,side,y-h,depth),
+            point(r,side,y+h,depth),point(l,side,y+h,depth),tint)
+        }
+        plate(b.metal,.22,.092,.009,0x202330)
+        plate(b.lights,.16,.047,.02,median||a.side<0?gold:white)
+      }
+    }
+    b.metal.quad(point(0,-1,top),point(1,-1,top),point(1,1,top),point(0,1,top),0xbec4c6)
+    for(const t of [0,1])if(joints.get(t?end:a).end){
+      b.metal.quad(point(t,-1,-.03),point(t,1,-.03),point(t,1,top),point(t,-1,top),0x7b8184)
+    }
+  }
+}
+
 export function buildExpressways(b,max,clear){
   for(const road of [highway,...bay.roads]){
     pavement(b,road)
     underpass(b,road,clear,max)
   }
   for(const rails of [highway.rails(),bay.rails()]){
-    parapets(b,b.frame,rails)
+    parapets(b,b.frame,rails,bridgePanels(b,rails))
     for(let i=0;i<rails.length;i++){
       const r=rails[i]
       if(!r.median)continue

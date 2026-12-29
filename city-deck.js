@@ -5,7 +5,9 @@ import {contactOverlap} from './vehicle-contact.js'
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 const mix=(a,b,t)=>a+(b-a)*t
 const clamp=t=>Math.min(1,Math.max(0,t))
-const right=(p,w)=>({x:p.x+p.nx*w,z:p.z+p.nz*w,y:p.y})
+// Keep the distance along the deck and the side of the road so the
+// reflectors can stay aligned across opposing shoulders and exit tapers.
+const right=(p,w)=>({x:p.x+p.nx*w,z:p.z+p.nz*w,y:p.y,s:p.s,side:Math.sign(w)})
 const cell=(x,z)=>Math.floor(x/32)+Math.floor(z/32)*1024
 function index(grid,entry,a,b,pad){
   const x0=Math.floor((Math.min(a.x,b.x)-pad)/32),x1=Math.floor((Math.max(a.x,b.x)+pad)/32)

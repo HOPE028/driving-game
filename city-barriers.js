@@ -74,7 +74,7 @@ function concrete(max){
 // Join both faces on the angle bisector, even at a ramp where the two
 // sections can be ordered in opposite directions. The perpendicular
 // distance to the centre remains the exact physical half-width.
-function joints(rails){
+export function barrierJoints(rails){
   const nodes=new Map(),ends=new Map()
   function join(p,nx,nz){
     const key=[p.x,p.y,p.z].map(v=>Math.round(v*1000)).join('/')
@@ -104,7 +104,7 @@ function joints(rails){
 // clockwise, so arrows across the entry point left around the island.
 export function roadBarriers(b,rails,max){
   const mesh=b.fence=new Batch('Bay · concrete barriers',concrete(max))
-  const ends=joints(rails),arrows=new Map()
+  const ends=barrierJoints(rails),arrows=new Map()
   const random=randomSequence(12790)
   for(const h of circles){
     if(!h.inner)continue

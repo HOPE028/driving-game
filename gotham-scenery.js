@@ -23,6 +23,7 @@ import {elevatedLine} from './gotham-rail.js'
 import {harbor} from './gotham-harbor.js'
 import {landscape} from './gotham-parks.js'
 import {buildExpressways,roadClearance} from './gotham-bay-art.js'
+import {expresswayMetal} from './gotham-viaduct.js'
 import {buildHighway} from './gotham-highway.js'
 import {lamps,illumination,nightPaint,river} from './gotham-light.js'
 
@@ -57,7 +58,7 @@ function gothamScenery(root,max,scene,buildings,scans,photos){
     hardware:new Batch('Gotham · lamp standards and traffic signals'),
     pylons:new Batch('Gotham · delineators'),
     relief:new Batch('Gotham · street furniture'),
-    metal:new Batch('Gotham · expressway and bridge'),
+    metal:expresswayMetal(max),
     // Keep the underside of the bridge out of the wet road mirror.
     foundation:new Batch('Gotham · piers and shoreline'),
     lights:new Batch('Gotham · lamps'),
