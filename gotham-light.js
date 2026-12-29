@@ -1,3 +1,4 @@
+import {puddleVehicle} from './gotham-reflections.js'
 import {waterLight,rainRings} from './wave-light.js'
 import {gothamAir} from './atmospheric-light.js'
 import {moonDirection} from './effects.js'
@@ -6,7 +7,7 @@ import {overheadLight} from './gotham-underpass.js'
 import {lampShader} from './gotham-lamplight.js'
 import {Batch} from './scenery.js'
 import {mapLighting} from './night-lighting.js'
-import {tailLampPosition,reverseLampPosition} from './headlights.js'
+import {headlampPosition,tailLampPosition,reverseLampPosition} from './headlights.js'
 import {cityCamera} from './monaco-post.js'
 import {streetProbe,coat,glazing,wetFinish} from './monaco-reflections.js'
 import {createTunnelEcho} from './monaco-audio.js'
@@ -245,7 +246,7 @@ const rearSpill=`
 const area=texture=>texture.userData.lightArea??new T.Vector4(2330,1840,1/5120,-1/4096)
 
 export function illumination(meshes,map,scans,ultra=false,weather){
-  const detail={}
+  const detail={},puddle=weather?puddleVehicle():null
   const tailLamp={value:new T.Vector4(0,0,0,0)},reverseLamp={value:new T.Vector4(0,0,0,0)}
   for(const [name,image] of Object.entries(scans??{})){
     const tex=new T.Texture(image)
@@ -445,21 +446,25 @@ export function illumination(meshes,map,scans,ultra=false,weather){
       `)
       base.call(mat,shader,renderer)
       if(key==='road'&&weather){
+        puddle.bind(shader)
         shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',lampReflection)
       }
     }
   }
   const lighting=mapLighting(meshes,surfaces.map(key=>meshes[key]))
   // Share the fitted lamp locations with the wet-road projection.
-  const rig={tail:tailLamp.value,reverse:reverseLamp.value,frame:null}
+  const rig={puddle,head:new T.Vector4(),tail:tailLamp.value,reverse:reverseLamp.value,frame:null}
   let vehicle
-  lighting.rear=(car,enabled,chassis)=>{
+  lighting.rear=(car,enabled,chassis,body)=>{
+    rig.body=body
     rig.frame=chassis.matrixWorld
     if(car.spec!==vehicle){
       vehicle=car.spec
+      rig.head.set(...headlampPosition(vehicle),0)
       tailLamp.value.set(...tailLampPosition(vehicle),0)
       reverseLamp.value.set(...reverseLampPosition(vehicle),0)
     }
+    rig.head.w=enabled?.95:0
     tailLamp.value.w=car.braking?2.05:enabled?.215:0
     const reversing=car.reversing??car.gear<0
     // The central reverse light contributes once to the symmetric pair.
@@ -468,7 +473,10 @@ export function illumination(meshes,map,scans,ultra=false,weather){
   }
   return {
     lighting,
-    dispose(){for(const item of Object.values(detail))item.value.dispose()}
+    dispose(){
+      puddle?.dispose()
+      for(const item of Object.values(detail))item.value.dispose()
+    }
   }
 }
 

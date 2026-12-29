@@ -557,6 +557,13 @@ for(const spec of CARS)test(spec.id+' localized damage, repair and race rules',a
     spec.id==='gt3rs' && /^Body_(2|6|7|8|9|11|12|14)$/.test(a.name))
   const ghost=game.ghost.depth.geometry.attributes.position.array
   const cleanGhost=ghost.slice()
+  assert.equal(game.puddle.geometry,game.ghost.depth.geometry)
+  assert.equal(game.puddle.frame,view.root.matrixWorld)
+  assert.equal(game.puddle.color,view.mats.Paint.color)
+  const enamel=game.puddle.geometry.attributes.enamel
+  assert.equal(enamel.count,ghost.length/3)
+  assert.ok(enamel.normalized&&enamel.array.includes(255)&&enamel.array.includes(0),
+    spec.id+' puddle silhouette distinguishes painted panels and trim')
   const times=[]
   function hit(nx,nz,speed,slide=0){
     const start=performance.now()

@@ -106,7 +106,9 @@ For the industrial waterfront, start at **Tricorner Quay**. Open **Full map → 
 
 On the **Trigate Bridge** approach, follow a row of lit windows as you cross the river into Uptown. The same floors stay lit as the window frames come into view. On Performance, look for streetlight reflections travelling across the paint. Max and Plus also reflect the skyline in moving water. Plus adds furnished rooms and reflections from the opposite side of the street.
 
-For a close look at the skyline and shopfronts, select **Theatre District** in rain with **Max Max Max +**. Look for the reflections on the wet road as the billboards change. To see the lights under the stacked expressways, start at **Port Adams** and follow Gotham Parkway.
+For a close look at the shopfronts, select **Theatre District** in rain with **Max Max Max +**. In **Chase**, hold **Z** and move the mouse around the car. Watch the shop lights give way to the car’s reflection in puddles. Swing around to the front and press **L** to see the headlight streaks switch off and on.
+
+To see the lights under the stacked expressways, start at **Port Adams** and follow Gotham Parkway.
 
 **Gotham 4K** is an optional setting for the county map. Choose **Max Max Max +** in City setup, confirm the map and open **Driving settings → Display**. Choose **Max Max Max** graphics, turn off **Automatic performance** and enable **Gotham 4K**. The switch shows the render size for your window. A 16∶9 window at least 1280 pixels wide can reach 3840 × 2160. The setting uses more GPU memory and resets when you reload.
 

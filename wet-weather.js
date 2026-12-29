@@ -48,7 +48,7 @@ function shaderFor(uniforms) {
       uniform vec4 mirrorPlane;
       uniform sampler2D water,reliefField;
       uniform sampler2D reflection;
-      uniform vec4 lampHits,reverseHits,lampStreak;
+      uniform vec4 lampHits,whiteHits,lampStreak;
       uniform vec3 centralLamp;
       float reflectedLamp(vec2 distanceToLight, vec2 jitter, float pool) {
         vec2 axis = lampStreak.xy;
@@ -56,6 +56,12 @@ function shaderFor(uniforms) {
         float across = dot(distanceToLight,vec2(-axis.y,axis.x));
         across += jitter.x*(.16-.11*pool);
         along += jitter.y*.34;
+        #ifdef GOTHAM_PUDDLE
+          // Wet highlights stretch toward the eye at grazing angles.
+          float slope=abs(dot(normalize(cameraPosition-roadPosition),roadTangent.xyz));
+          along*=mix(.51,1.14,smoothstep(.05,.52,slope));
+          across*=1.36+.25*pool;
+        #endif
         float spread = 5.2+1.7*pool;
         float core = exp2(-across*across*spread*spread-along*along*4.3);
         float spill = exp2(-across*across*13.0-along*along*.97);
@@ -95,6 +101,7 @@ function shaderFor(uniforms) {
         vec2 reflectedUV = clip.xy/clip.w*.5+.5;
         vec2 offset = (waterSample.gb-.5)*.022+(drops-.5)*.018;
         offset += (viewMatrix * vec4(filmNormal-up,0.)).xy*.075;
+        vec2 ripple=offset*(1.-pool*.8);
         #ifdef DETAILED_PUDDLES
           // Keep impacts fixed on the ground and fade each ring before
           // it can shimmer. The covered section stays wet without drops.
@@ -126,10 +133,10 @@ function shaderFor(uniforms) {
             #ifdef RAIN_ROOF
               swell*=exposure;
             #endif
-            reflectedUV+=delta*(.064*swell);
+            ripple+=delta*(.064*swell);
           }
         #endif
-        reflectedUV += offset * (1.0-pool*.8);
+        reflectedUV += ripple;
         float lod = .08 + 8.4*film*film;
         vec3 reflected = textureLod(reflection, reflectedUV, lod).rgb;
         // Fade the local mirror back to overcast sky beyond a crest.
@@ -152,25 +159,39 @@ function shaderFor(uniforms) {
           strength = min(.86,strength*1.29);
           outgoingLight*=vec3(.49,.55,.61);
         #endif
+        #ifdef GOTHAM_PUDDLE
+          reflected=vehicleInWater(reflected,roadPosition,ripple,film*film);
+        #endif
         vec3 tar = outgoingLight * (night?vec3(.69,.73,.78):vec3(.31,.36,.41)) * (1.0-.44*pool);
         outgoingLight = mix(tar,reflected,strength);
         #ifdef DETAILED_PUDDLES
           outgoingLight+=swell*vec3(.033,.059,.086);
         #endif
-        // Restrict the light streaks to the patch behind the car.
+        // Restrict the light streaks to the patch facing the lenses.
         vec2 delta = roadPosition.xz-lampHits.xy;
         if(max(lampStreak.z,lampStreak.w)>0. && dot(delta,delta)<16.0) {
           vec2 jitter=waterSample.gb+drops-.999;
+          #ifdef GOTHAM_PUDDLE
+            jitter+=(chips.rg-.5)*(.73-.59*pool);
+          #endif
           float glow=reflectedLamp(delta,jitter,pool)
                     +reflectedLamp(roadPosition.xz-lampHits.zw,jitter,pool);
           if(centralLamp.z>0.0) {
             glow=glow*.41+centralLamp.z*reflectedLamp(roadPosition.xz-centralLamp.xy,jitter,pool);
           }
           float filmLight=(.42+.58*pool)*(.38+waterSample.b);
+          #ifdef GOTHAM_PUDDLE
+            // The aggregate breaks up the streak between deeper pools.
+            float smoothPatch=smoothstep(.24,.81,1.-chips.a+chips.b*.21);
+            filmLight*=mix(.46+smoothPatch*.91,1.,pool);
+            // A second road can share this XZ footprint under a flyover.
+            filmLight*=1.-smoothstep(.45,1.2,offsetY);
+            filmLight*=1.-smoothstep(8.,16.,dot(delta,delta));
+          #endif
           outgoingLight+=vec3(.96,.014,.005)*(glow*lampStreak.z*filmLight);
           if(lampStreak.w>0.){
-            float white=reflectedLamp(roadPosition.xz-reverseHits.xy,jitter,pool)
-                       +reflectedLamp(roadPosition.xz-reverseHits.zw,jitter,pool);
+            float white=reflectedLamp(roadPosition.xz-whiteHits.xy,jitter,pool)
+                       +reflectedLamp(roadPosition.xz-whiteHits.zw,jitter,pool);
             outgoingLight+=vec3(.83,.92,1.)*(white*lampStreak.w*filmLight);
           }
         }
@@ -223,7 +244,7 @@ export function bindWeather(scene,meshes,surface,detailed=false) {
     reliefField, rain:{value:false}, rippleTime:{value:0}, mirrorProjection:{value:new THREE.Matrix4()},
     mirrorPlane:{value:new THREE.Vector4()},
     water:{value:null}, reflection:{value:null},
-    lampHits:{value:new THREE.Vector4()}, reverseHits:{value:new THREE.Vector4()},
+    lampHits:{value:new THREE.Vector4()}, whiteHits:{value:new THREE.Vector4()},
     lampStreak:{value:new THREE.Vector4(0,0,0,0)},
     centralLamp:{value:new THREE.Vector3()},
   };
@@ -275,14 +296,29 @@ export function bindWeather(scene,meshes,surface,detailed=false) {
     const visible=THREE.MathUtils.smoothstep((dx*sx+dz*sz)/d,.12,.68);
     const height=Math.max(.1,plane.distanceToPoint(eye.fromArray(e,12)))
     if(rig){
-      const {tail,reverse,frame}=rig
+      const {head,tail,reverse,frame}=rig
+      // The white reflection follows the lenses facing the viewer.
+      // Headlamps and reversing lights never point at the same eye.
+      if(head?.w){
+        const m=frame.elements
+        const u=eye.x-m[12]-head.z*m[8],v=eye.z-m[14]-head.z*m[10]
+        const length=Math.max(.01,Math.hypot(u,v))
+        const facing=THREE.MathUtils.smoothstep((u*m[8]+v*m[10])/length,.12,.74)
+        if(facing>0){
+          projectPair(uniforms.whiteHits.value,head,frame,height)
+          uniforms.lampHits.value.copy(uniforms.whiteHits.value)
+          uniforms.lampStreak.value.set(u/length,v/length,0,facing*head.w)
+          uniforms.centralLamp.value.z=0
+          return
+        }
+      }
       const red=braking?.93:tail.w>0?.22:0
       const white=reverse.w>0?(reverse.x===0?.27:.5):0
       uniforms.lampStreak.value.set(dx/d,dz/d,visible*red,visible*white)
       projectPair(uniforms.lampHits.value,tail,frame,height)
       // The single-seater uses one central lens in both directions.
-      if(white||formula)projectPair(uniforms.reverseHits.value,reverse,frame,height)
-      const hit=uniforms.reverseHits.value
+      if(white||formula)projectPair(uniforms.whiteHits.value,reverse,frame,height)
+      const hit=uniforms.whiteHits.value
       uniforms.centralLamp.value.set(hit.x,hit.y,formula?1.15:0)
       return
     }
@@ -321,6 +357,7 @@ export function bindWeather(scene,meshes,surface,detailed=false) {
     const previous=renderer.getRenderTarget();
     if(city&&previous&&!previous.isCityView)return;
     if(previousUpdate>-Infinity&&previous&&!previous.isCityView)return;
+    if(!previous||previous.isCityView)lamps?.rig?.puddle?.render(renderer,camera,plane,previous,lamps.rig.body)
     const interval=level>=3?66:level?48:period;
     if(target.width===width&&time-previousUpdate<interval+(quality?.secondary?17:0))return;
     if(quality)quality.secondary=true;

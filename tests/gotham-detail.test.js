@@ -30,7 +30,7 @@ const {trimBatch}=await import('../gotham-trim.js')
 const {scenerySections}=await import('../scenery-culling.js')
 const {Group,Vector3,Box3,DynamicDrawUsage,CanvasTexture,DataTexture,Texture}=await import('three')
 const {CubeCamera,PerspectiveCamera,Scene,Mesh,MeshStandardMaterial,BoxGeometry}=await import('three')
-const {lampGlow}=await import('../headlights.js')
+const {lampGlow,headlampPosition}=await import('../headlights.js')
 const {bindWeather}=await import('../wet-weather.js')
 const {nightPaint,illumination}=await import('../gotham-light.js')
 const {frontLighting}=await import('../batmobile-intakes.js')
@@ -98,7 +98,7 @@ test('Gotham rain projects the fitted lenses and clears the wet highlights when 
   t.after(()=>{weather.dispose();lights.dispose()})
   const shader={uniforms:{},vertexShader:'',fragmentShader:'#include <opaque_fragment>'}
   meshes.road.material.onBeforeCompile(shader)
-  const {lampStreak,reverseHits,lampHits,centralLamp}=shader.uniforms
+  const {lampStreak,whiteHits,lampHits,centralLamp}=shader.uniforms
   const renderer={getRenderTarget:()=>null,setRenderTarget(){},render(){}}
   camera.position.set(17,2,47)
   camera.updateMatrixWorld()
@@ -107,8 +107,8 @@ test('Gotham rain projects the fitted lenses and clears the wet highlights when 
   lights.lighting.aim(chassis)
   weather.setWet(true,true)
   const car={spec:CARS.find(c=>c.id==='raptor'),gear:-1,braking:false}
-  function project(){
-    const rear=lights.lighting.rear(car,false,chassis)
+  function project(enabled=false){
+    const rear=lights.lighting.rear(car,enabled,chassis)
     weather.setRearLights(17,40,0,car.braking,{},car.spec.openWheel,rear)
     scene.onBeforeRender(renderer,scene,camera)
     return lampStreak.value
@@ -117,19 +117,107 @@ test('Gotham rain projects the fitted lenses and clears the wet highlights when 
   assert.ok(streak.z===0&&streak.w>0)
   // The pickup's lenses have different heights and offsets. The eye
   // sees each pair across the road plane at a different distance.
-  assert.ok(Math.abs(reverseHits.value.y-(40+(2.837*2+.957*7)/2.957))<1e-5)
+  assert.ok(Math.abs(whiteHits.value.y-(40+(2.837*2+.957*7)/2.957))<1e-5)
   assert.ok(Math.abs(lampHits.value.y-(40+(2.85*2+1.05*7)/3.05))<1e-5)
   car.braking=true
   project()
   assert.ok(streak.z>0&&streak.w>0)
   car.spec=CARS.find(c=>c.id==='f1')
   project()
-  assert.equal(reverseHits.value.x,reverseHits.value.z)
-  assert.equal(centralLamp.value.y,reverseHits.value.y)
+  assert.equal(whiteHits.value.x,whiteHits.value.z)
+  assert.equal(centralLamp.value.y,whiteHits.value.y)
   car.gear=1
   car.braking=false
   project()
   assert.equal(streak.z+streak.w,0)
+
+  // In front of the car the headlamps replace the reversing lights.
+  // Their reflections cannot shine back into the cockpit.
+  camera.position.z=31
+  camera.updateMatrixWorld()
+  for(const spec of CARS){
+    car.spec=spec
+    const [x,h,z]=headlampPosition(spec)
+    project(true)
+    assert.ok(streak.w>0&&streak.z===0,spec.id)
+    assert.ok(Math.abs(whiteHits.value.y-(40-(z*2+h*9)/(2+h)))<1e-5,spec.id)
+    assert.ok(Math.abs(whiteHits.value.x-(17-x*2/(2+h)))<1e-5,spec.id)
+    assert.ok(whiteHits.value.equals(lampHits.value))
+    assert.equal(centralLamp.value.z,0)
+    project(false)
+    assert.equal(streak.z+streak.w,0)
+  }
+  camera.position.z=40
+  camera.updateMatrixWorld()
+  project(true)
+  assert.equal(streak.z+streak.w,0)
+})
+
+test('Gotham puddles follow the car between street captures and leave secondary cameras alone',t=>{
+  const scene=new Scene(),camera=new PerspectiveCamera(),chassis=new Group()
+  const meshes=streetMeshes(),weather=bindWeather(scene,meshes,null,true)
+  const lights=illumination(meshes,new Texture(),null,false,weather)
+  const shader={uniforms:{},vertexShader:'',fragmentShader:'#include <opaque_fragment>'}
+  meshes.road.material.onBeforeCompile(shader)
+  const {carWater,puddlePixel,carOrigin,roadTangent}=shader.uniforms
+  const surface={isCityView:true,width:1920,height:1080}
+  const geometry=new BoxGeometry(),color=meshes.road.material.color
+  const body={geometry,color,frame:chassis.matrixWorld}
+  const car={spec:CARS[0],gear:1}
+  const road={baseY:9,grade:.12,nx:1,nz:0}
+  let target=surface,alpha=1,draws=0,streets=0,freed=0
+  const clear=color.clone().setHex(0x112233)
+  const renderer={
+    getRenderTarget:()=>target,setRenderTarget(t){target=t},
+    getClearColor:c=>c.copy(clear),getClearAlpha:()=>alpha,
+    setClearColor(c,a){clear.set(c);alpha=a},
+    render(object){
+      if(object===weather.reflected){streets++;return}
+      assert.equal(object.geometry,geometry)
+      assert.equal(target.texture,carWater.value)
+      assert.ok(object.matrixWorld.equals(body.frame))
+      assert.equal(alpha,0)
+      if(!draws)target.addEventListener('dispose',()=>freed++)
+      draws++
+    }
+  }
+  t.after(()=>{weather.dispose();geometry.dispose()})
+  t.mock.method(performance,'now',()=>500)
+  function draw(x){
+    chassis.position.set(x,9.3,4150)
+    lights.lighting.aim(chassis)
+    const rig=lights.lighting.rear(car,true,chassis,body)
+    weather.setRearLights(x,4150,0,false,road,false,rig)
+    camera.position.set(x,11,4157)
+    camera.updateMatrixWorld()
+    scene.onBeforeRender(renderer,scene,camera)
+  }
+  draw(-6000)
+  assert.equal(draws,0,'dry streets need no reflection target')
+  weather.setWet(true,true)
+  draw(-6000)
+  const image=carWater.value
+  draw(-5998)
+  assert.equal(carWater.value,image)
+  assert.equal(draws,2)
+  assert.equal(streets,1)
+  assert.deepEqual(carOrigin.value.toArray(),[-5998,9.3,4150])
+  assert.ok(Math.abs(roadTangent.value.w-.3/Math.hypot(1,.12))<1e-6)
+  assert.deepEqual(puddlePixel.value.toArray(),[1/1920,1/1080])
+  assert.equal(target,surface)
+  assert.equal(alpha,1)
+  assert.equal(clear.getHex(),0x112233)
+  target={width:384,height:216}
+  draw(-5997)
+  assert.equal(draws,2,'the rear mirror does not replace the main capture')
+  target=surface
+  renderer.render=()=>{throw Error('interrupted')}
+  assert.throws(()=>draw(-5996),/interrupted/)
+  assert.equal(target,surface)
+  assert.equal(alpha,1)
+  assert.equal(clear.getHex(),0x112233)
+  lights.dispose()
+  assert.equal(freed,1)
 })
 
 test('Gotham paint keeps the Batmobile headlights distinct from the emissive engine in either draw order',t=>{

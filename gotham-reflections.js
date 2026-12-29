@@ -92,3 +92,103 @@ export function riverMirror(scene,meshes,surface,reflectShore,full=true){
     uniforms.capture.value=0
   }}
 }
+
+// Keep the moving car out of the cached street image. Sample it at
+// the current eye pose, with the same surface distortion as the signs.
+const layer=`
+  #define GOTHAM_PUDDLE
+  uniform sampler2D carWater;
+  uniform vec2 puddlePixel;
+  uniform vec4 roadTangent;
+  uniform vec3 carOrigin,puddleEye;
+  vec3 vehicleInWater(vec3 streetImage,vec3 p,vec2 ripple,float rough){
+    // The paint cube and rear camera also draw the road.
+    if(puddlePixel.x<=0.||any(notEqual(cameraPosition,puddleEye)))return streetImage;
+    vec3 delta=p-carOrigin;
+    float r2=dot(delta,delta);
+    if(r2>169.)return streetImage;
+    float gap=abs(dot(roadTangent,vec4(delta,1.)));
+    if(gap>.45)return streetImage;
+    vec2 uv=gl_FragCoord.xy*puddlePixel+ripple*vec2(1.,-1.);
+    vec4 image=textureLod(carWater,uv,.18+rough*4.5);
+    // Mips carry premultiplied colour at the edge of the silhouette.
+    float weight=(1.-smoothstep(.04,.45,gap))*(1.-smoothstep(64.,169.,r2));
+    return streetImage*(1.-image.a*weight)+image.rgb*weight;
+  }
+`
+
+export function puddleVehicle(){
+  // The silhouette and paint are borrowed from the driver. Only one
+  // small colour target and one unlit draw are needed when it rains.
+  let image,mesh
+  const paint={value:new T.Color()},roadTangent={value:new T.Vector4()}
+  const carWater={value:null},puddlePixel={value:new T.Vector2()},puddleEye={value:new T.Vector3()}
+  const carOrigin={value:new T.Vector3()}
+  const clear=new T.Color()
+  const material=new T.ShaderMaterial({
+    side:T.DoubleSide,uniforms:{paint,roadTangent},
+    vertexShader:`
+      attribute float enamel;
+      uniform vec4 roadTangent;
+      uniform vec3 paint;
+      varying vec3 shade;
+      varying float height;
+      void main(){
+        // Keep the plane relative to the axle midpoint, even
+        // kilometres from the origin on an elevated section.
+        vec4 eye=modelViewMatrix*vec4(position,1.);
+        height=dot(roadTangent,vec4(mat3(modelMatrix)*position,1.));
+        eye.xyz-=2.*height*(mat3(viewMatrix)*roadTangent.xyz);
+        gl_Position=projectionMatrix*eye;
+        float up=.5+.5*normal.y;
+        shade=mix(vec3(.012,.014,.019),paint*.31+.017,enamel)*(.32+1.21*up);
+      }
+    `,
+    fragmentShader:`
+      varying vec3 shade;
+      varying float height;
+      void main(){
+        if(height<-.02)discard;
+        gl_FragColor=vec4(shade*(.29+.71*smoothstep(.06,.64,height)),1.);
+      }
+    `
+  })
+  return {
+    bind(shader){
+      Object.assign(shader.uniforms,{carWater,puddlePixel,roadTangent,carOrigin,puddleEye})
+      shader.fragmentShader=layer+shader.fragmentShader
+    },
+    render(renderer,camera,plane,previous,body){
+      if(!body){
+        puddlePixel.value.set(0,0)
+        return
+      }
+      const {geometry,frame,color}=body
+      if(!image){
+        image=new T.WebGLRenderTarget(384,216,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
+        carWater.value=image.texture
+        mesh=new T.Mesh(geometry,material)
+        mesh.frustumCulled=mesh.matrixAutoUpdate=mesh.matrixWorldAutoUpdate=false
+      }
+      mesh.geometry=geometry
+      mesh.matrixWorld.copy(frame)
+      paint.value.copy(color)
+      carOrigin.value.setFromMatrixPosition(mesh.matrixWorld)
+      roadTangent.value.set(...plane.normal,plane.distanceToPoint(carOrigin.value))
+      puddleEye.value.setFromMatrixPosition(camera.matrixWorld)
+      const {width,height}=previous??renderer.domElement
+      puddlePixel.value.set(1/width,1/height)
+      const alpha=renderer.getClearAlpha()
+      renderer.getClearColor(clear)
+      try{
+        renderer.setRenderTarget(image)
+        renderer.setClearColor(0,0)
+        renderer.render(mesh,camera)
+      }finally{
+        renderer.setRenderTarget(previous)
+        renderer.setClearColor(clear,alpha)
+      }
+    },
+    dispose(){image?.dispose();material.dispose()}
+  }
+}

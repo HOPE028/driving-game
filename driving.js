@@ -29,8 +29,10 @@ export function createWorld(renderer,trackId='tsukuba',map=null){
 }
 
 // Cluster exterior vertices once in car space for personal best ghosts
-// and pass-through multiplayer cars.
-export function silhouette(view){
+// and pass-through multiplayer cars. The driver also shares its shell
+// with Gotham puddles. One byte separates body paint from trim.
+export function silhouette(view,paint=false){
+  const enamel=paint?[]:null
   const cells=new Map(),positions=[],weights=[],indices=[]
   const pos=new T.Vector3(),matrix=new T.Matrix4()
   view.root.updateMatrixWorld(true)
@@ -47,6 +49,7 @@ export function silhouette(view){
       if(j===undefined){
         j=weights.length
         cells.set(key,j);weights.push(0);positions.push(0,0,0)
+        if(enamel)enamel.push(m.material.name==='Paint'?255:0)
       }
       remap[i]=j;weights[j]++
       positions[j*3]+=pos.x;positions[j*3+1]+=pos.y;positions[j*3+2]+=pos.z
@@ -60,6 +63,7 @@ export function silhouette(view){
   for(let i=0;i<positions.length;i++)positions[i]/=weights[Math.floor(i/3)]
   const shell=new T.BufferGeometry()
   shell.setAttribute('position',new T.Float32BufferAttribute(positions,3))
+  if(enamel)shell.setAttribute('enamel',new T.Uint8BufferAttribute(enamel,1,true))
   shell.setIndex(indices)
   shell.computeVertexNormals()
   return shell
@@ -68,7 +72,7 @@ function ghostCar(view){
   const group=new T.Group()
   const material=new T.MeshLambertMaterial({color:0x7edcf9,emissive:0x235274,transparent:true,depthWrite:false,opacity:.4})
   const solid=new T.MeshBasicMaterial({colorWrite:false})
-  const shell=silhouette(view)
+  const shell=silhouette(view,true)
   const depth=new T.Mesh(shell,solid),visible=new T.Mesh(shell,material)
   depth.renderOrder=9;visible.renderOrder=10
   group.add(depth,visible)
@@ -99,6 +103,7 @@ export class Driving {
       this.onKnock?.(speed)
     }
     this.ghost=ghostCar(view)
+    this.puddle={geometry:this.ghost.depth.geometry,frame:view.root.matrixWorld,color:view.mats.Paint.color}
     this.detail=new RivalDetail()
     this.ghost.ride=new Suspension(spec,view.wheelCenters)
     this.replay={suspension:this.ghost.ride}
@@ -186,7 +191,10 @@ export class Driving {
       scene.userData.night=night
       track.setWet(wet,night)
       weather.set(wet,night)
-      this.shadow.material.opacity=night?.48:wet?.54:.76
+      // There is no directional sun shadow in Gotham. Hold contact at
+      // the tyres even when neon signs fill the wet pavement.
+      const nightContact=track.id==='gotham'?.89:.48
+      this.shadow.material.opacity=night?nightContact:wet?.54:.76
     }else if(this.headlights===enabled)return
     this.headlights=enabled
     this.view.setHeadlights(enabled)
@@ -241,7 +249,7 @@ export class Driving {
       world.rear.invalidate()
     }
     if(this.headlights||track.lighting.rear)track.lighting.aim(view.chassis)
-    const rear=track.lighting.rear?.(car,this.headlights,view.chassis)
+    const rear=track.lighting.rear?.(car,this.headlights,view.chassis,this.puddle)
     if(car.wetness)track.setRearLights(car.x,car.z,car.yaw,car.braking,car.suspension.road,car.spec.openWheel,rear)
     this.shadow.pose(car,car.suspension,track)
     const quality=world.scene.userData.quality
