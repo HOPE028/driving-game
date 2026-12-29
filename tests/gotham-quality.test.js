@@ -226,6 +226,35 @@ test('high rises behind Rogers have distinct roofs with stable walls and lit win
   }
 })
 
+test('Performance wraps a continuous row of rooms around each round tower with a distinct starting window',()=>{
+  const starts=new Set()
+  for(let seed=0;seed<500;seed++){
+    const lot=design({seed,x:0,z:0,rx:1,rz:0,width:29,depth:25,inner:true},'coast')
+    if(lot.profile?.group!=='round'||lot.towerPlan)continue
+    const build=draw=>{
+      const b={solid(){},spill(){}}
+      for(const key of ['city','metal','lights','props'])b[key]=new Batch(key)
+      b.frame=streets(b)
+      draw(b,lot)
+      return b.city.coords
+    }
+    const near=build(skyline),far=build(silhouette)
+    assert.deepEqual(near,far)
+    const count=lot.profile.plant?32:24
+    const row=near.slice(-count*4)
+    starts.add(row[0]+'/'+row[1])
+    for(let j=0;j<count;j++){
+      const [u,v,U,V]=row.slice(j*4,j*4+4)
+      assert.equal(u,row[0]+j/8)
+      assert.equal(v,row[1])
+      assert.equal(U-u,1/8)
+      assert.equal((V-v)*8,lot.profile.stories-lot.profile.podium)
+      assert.ok(u>=32&&U<64&&v>=64&&V<96)
+    }
+  }
+  assert.ok(starts.size>6)
+})
+
 test('setback towers leave all four upper walls exposed and keep their silhouette when streamed',()=>{
   for(let i=0;i<300;i++){
     const lot=design({x:0,z:0,rx:1,rz:0,width:35,depth:23,seed:i,street:'Grand'},'central')

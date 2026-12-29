@@ -1,4 +1,4 @@
-import {puddleVehicle} from './gotham-reflections.js'
+import {puddleVehicle,bankReflection,bankUniforms} from './gotham-reflections.js'
 import {waterLight,rainRings} from './wave-light.js'
 import {gothamAir} from './atmospheric-light.js'
 import {moonDirection} from './effects.js'
@@ -133,33 +133,37 @@ export function lamps(b,max){
   return map
 }
 
-// Sample the quayside lights along the reflected view. A few increasingly
-// broad taps give distant lamps a broken streak on the river, without
-// rendering another view of the city in every frame or rear mirror.
-export function river(lights,clock,rain){
-  return new Batch('Gotham · harbour',null,{
+// Both finishes sample the quayside lamps along the reflected view.
+// On Max the channel and harbour also reflect their actual skylines.
+export function river(lights,clock,rough,level){
+  const mirror=level!=null?bankUniforms(clock,rough,level):null
+  const batch=new Batch('Gotham · harbour',null,{
     onBeforeCompile(shader){
-      shader.uniforms.riverTime=clock
-      shader.uniforms.riverRain=rain
+      Object.assign(shader.uniforms,mirror??{clock,rough})
       shader.uniforms.riverMoon={value:moonDirection}
       shader.uniforms.lightPlan={value:lights}
-      const world='varying vec3 tide;\n'
+      const world='varying vec3 sea;\n'
       shader.vertexShader=world+shader.vertexShader.replace('#include <begin_vertex>',
-        '#include <begin_vertex>\ntide=position;')
-      shader.fragmentShader=world+waterLight+rainRings+gothamAir+`
-        uniform float riverTime,riverRain;
+        '#include <begin_vertex>\nsea=position;')
+      shader.fragmentShader=world+waterLight+rainRings+gothamAir+bankReflection+`
+        uniform float clock,rough;
         uniform vec3 riverMoon;
+        #ifdef BANK_MIRROR
+          uniform float tide;
+        #endif
         uniform sampler2D lightPlan;
         vec3 bank(vec2 p,float level){
           vec2 uv=(p+vec2(2330.,1840.))*vec2(1./5120.,-1./4096.)+vec2(0.,1.);
           return textureLod(lightPlan,clamp(uv,.005,.995),level).rgb;
         }
       `+shader.fragmentShader.replace('#include <opaque_fragment>',`
-        vec3 ray=normalize(tide-cameraPosition);
-        vec2 p=tide.xz;
+        vec3 ray=sea-cameraPosition;
+        float dist=length(ray);
+        ray/=max(.001,dist);
+        vec2 p=sea.xz;
         float footprint=length(fwidth(p));
-        vec2 wind=windSlope(p,riverTime,riverRain,footprint);
-        if(riverRain>.5)wind+=rainSlope(p,riverTime,footprint);
+        vec2 wind=windSlope(p,clock,rough,footprint);
+        if(rough>.5)wind+=rainSlope(p,clock,footprint);
         vec3 n=normalize(vec3(wind.x,1.,wind.y));
         vec3 reflected=reflect(ray,n);
         float f=filmFresnel(dot(n,-ray),.0204);
@@ -167,14 +171,39 @@ export function river(lights,clock,rain){
         vec2 span=reflected.xz*clamp(7./h,7.,143.);
         p+=wind*27.;
         vec3 shore=bank(p+span,2.)+.54*bank(p+.6*span,3.)+.32*bank(p+span*1.4,4.);
-        vec3 sky=cityAir(reflected,vec3(.022,.041,.095));
+        #ifdef USE_FOG
+          vec3 sky=cityAir(reflected,fogColor);
+        #else
+          vec3 sky=cityAir(reflected,vec3(.022,.041,.095));
+        #endif
+        #ifdef BANK_MIRROR
+          vec2 heading=normalize(reflected.xz+vec2(.0001));
+          float offshore=smoothstep(.48,3.2,footprint);
+          // The channel slopes down to the harbour at either mouth.
+          float weight=1.-smoothstep(.25,3.7,abs(sea.y-tide));
+          sky=reflectedBank(sky,sea,n,heading,dist,rough,offshore,0.,0.,weight);
+        #endif
         vec3 deep=vec3(.003,.016,.026);
         outgoingLight=mix(deep,sky,.17+.81*f)+shore*(.092+.27*f);
-        outgoingLight+=vec3(.18,.31,.49)*seaGloss(n,-ray,riverMoon,riverRain,footprint);
+        outgoingLight+=vec3(.18,.31,.49)*seaGloss(n,-ray,riverMoon,rough,footprint);
         #include <opaque_fragment>
+      `).replace('#include <fog_fragment>',`
+        #if defined(USE_FOG) && defined(FOG_EXP2)
+          // The far edge of the river meets the same illuminated air as
+          // the low sky. Use the actual path even at the side of the car.
+          float path=fogDensity*dist;
+          gl_FragColor.rgb=mix(cityAir(ray,fogColor),gl_FragColor.rgb,exp(-path*path));
+        #else
+          #include <fog_fragment>
+        #endif
       `)
     }
   })
+  if(mirror){
+    batch.mat.defines={BANK_MIRROR:1,BANK_TAPS:1}
+    batch.bank=mirror
+  }
+  return batch
 }
 
 // Monaco's CC0 scans serve double duty under night lighting. Project

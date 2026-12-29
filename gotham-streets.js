@@ -1,7 +1,7 @@
 import {gotham} from './gotham-layout.js'
 import {rampBracket,signalMast,streetlamp} from './gotham-lamps.js'
 import {signals,arrow} from './city-roads.js'
-import {panel,shop,streetSign} from './gotham-art.js'
+import {panel,windowPanel,shop,streetSign} from './gotham-art.js'
 import {randomSequence} from './scenery.js'
 
 const steel=0x687383,iron=0x303c50,white=0xdfdcca,amber=0xffb535
@@ -190,7 +190,7 @@ function edgeBlocks(b,random){
       }else{
         const h=6+Math.floor(random()*7)*3.6
         p.wall(b.city,u,2.7,0,w,5.4,shop((i+2)%8))
-        p.wall(b.city,u,(h+5.4)/2,0,w,h-5.4,panel(i%7,w/22,(h-5.4)/26))
+        p.wall(b.city,u,(h+5.4)/2,0,w,h-5.4,windowPanel(i%7,w/22,(h-5.4)/26,i))
         p.box(u,h,5,w+.01,.69,10,iron)
         p.box(u,5.48,-.16,w,.27,.58,steel)
         p.box(u-w/2,h/2,5,.41,h,10,iron)

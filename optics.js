@@ -16,7 +16,7 @@ export function rearView(){
       const city=world.track?.mapDetail==='max'&&!world.track.tour
       // The full city has its own complete reflection probe for paint.
       if(city&&!cockpit)return
-      const far=city?world.camera.far:1100
+      const far=city||(cockpit&&world.track?.id==='gotham')?world.camera.far:1100
       if(camera.far!==far){camera.far=far;camera.updateProjectionMatrix()}
       const quality=world.scene.userData.quality
       const level=quality?.level??0

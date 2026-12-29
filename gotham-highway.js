@@ -1,6 +1,7 @@
+import {tideHeight} from './gotham-bay.js'
 import {gotham} from './gotham-layout.js'
 import {tunnelStart,tunnelEnd} from './gotham-expressway.js'
-import {panel,streetSign} from './gotham-art.js'
+import {panel,windowPanel,shop,streetSign} from './gotham-art.js'
 import {cable} from './city-route-art.js'
 import {randomSequence} from './scenery.js'
 
@@ -204,12 +205,79 @@ function tunnel(b,max){
   }
 }
 
+// Continue the same floor spacing past setbacks, so that a service
+// floor or a narrower penthouse never stretches the lit windows.
+function riverTower(b,x,z,width,top,kind,seed,max){
+  const count=Math.round((top+.6)/3.42),pitch=(top+.6)/count
+  const plan=(seed>>>5)%5,stepped=count>22&&plan!==0
+  const shoulder=stepped?count-6-(seed>>>11)%6:count
+  const tint=[0xb3bcce,0xa6b2b9,0xc9bfb2,0x9daacc,0x9ebbbd][plan]
+  const columns=kind===6?4:8
+  let start=0,w=width,u=x
+  function tier(end,scale){
+    w=width*scale
+    if(plan===3)u=x+(width-w)*.38
+    const height=(end-start)*pitch,y=-.6+start*pitch+height/2
+    const bays=Math.round(w/(kind===6?5.65:3.15))
+    const f=b.frame(u,z,1,0),side=b.frame(u,z,0,1)
+    for(const k of sides){
+      const face=key=>windowPanel(kind,bays/columns,(end-start)/8,seed+key+start*831)
+      f.wall(b.city,0,y,k*w/2,w,height,face(k),tint,.81)
+      side.wall(b.city,0,y,k*w/2,w,height,face(k*5),tint)
+      if(max&&plan===2)for(const a of sides){
+        f.box(k*(w/2-.31),y,a*(w/2-.31),1.1,height,1.1,0x685e59,b.metal)
+      }
+    }
+    f.box(0,y+height/2,0,w+.68,.8,w+.68,stone,b.metal)
+    start=end
+  }
+  tier(shoulder,1)
+  if(stepped){
+    if(plan===2||plan===4)tier(count-3,.82)
+    tier(count,plan===2||plan===4?.62:.77)
+  }
+  if(top<79)return
+  const roof=b.frame(u,z,1,0),size=w*(.48+.06*(kind%5)),rise=4.5+kind*.85
+  roof.box(0,top+rise/2,0,size,rise,size,iron,b.metal)
+  if(plan%2===0)roof.box(0,top+rise,0,size+.18,.41,size+.18,iColor(kind),b.lights)
+  if(kind%2){
+    roof.box(0,top+rise+7,0,.51,14,.51,iron,b.metal)
+    roof.box(0,top+rise+14,0,.76,.61,.76,0xff4335,b.lights)
+  }
+}
+
+// A masonry podium at the foot of the high-rise or a separate loft
+// building on the promenade. The same grid meets the return walls.
+function quayside(b,x,z,w,d,stories,seed){
+  const style=[0,1,2,6,7][seed%5],height=3.67+stories*3.42
+  const columns=style===6?4:8
+  const tint=[0xcfc0ac,0xd5b6ae,0x91a5b2,0x98908a][seed%4]
+  for(const k of sides)for(const [dx,dz,width,depth] of [[k,0,w,d],[0,k,d,w]]){
+    const f=b.frame(x,z,dx,dz),v=-depth/2
+    const address=seed+dx*5+dz
+    const bays=Math.round(width/(style===6?5.2:3.2))
+    const skin=windowPanel(style,bays/columns,stories/8,address)
+    f.wall(b.city,0,(height+3.67)/2,v,width,height-3.67,skin,tint)
+    const n=Math.max(1,Math.round(width/12))
+    for(let j=0;j<n;j++){
+      const bay=width/n,u=bay*(j+.5)-width/2
+      const use=(address+3*j)&7
+      const plan=use===0?panel(15,.5,1):shop(use)
+      f.wall(b.city,u,1.52,v,bay+.01,4.4,plan,0xfff0df,use===0?.27:.8)
+    }
+    f.wall(b.metal,0,3.68,v-.1,width,.47,undefined,stone)
+    b.spill(f.at(0,1,v-2),width*.5,address%3?0xffbe70:0x97c6ee,.4)
+  }
+  const p=b.frame(x,z,1,0)
+  p.box(0,height,0,w+.57,.64,d+.57,0x74695c,b.metal)
+}
+
 // Lower East River silhouettes continue behind the bridge. Leave both
 // shorelines open from the driving deck, with lights mirrored below.
-function waterfront(b,max){
+function waterfront(b,max,clear){
   const random=randomSequence(4193)
   const ground=b.frame(0,0,1,0)
-  ground.strip(b.water,350,-80,9600,7300,-5.8,0x101d31)
+  ground.strip(b.water,350,-80,9600,7300,tideHeight,0x101d31)
   // Seat the source buildings on land. Keep the foundation just below
   // the asphalt so the expressway can rise cleanly out of the park.
   const bank=gotham.river.west
@@ -221,23 +289,41 @@ function waterfront(b,max){
   for(const [x,z,dx,dz,length] of banks){
     const p=b.frame(x,z,dx,dz)
     // Give the silhouettes continuous masonry quays down to the tide.
-    p.box(length/2,-3.19,54,length+12,5.11,164,0x1c304c,b.foundation)
+    p.box(length/2,-3.19,60,length+12,5.11,176,0x334457,b.foundation)
+    p.strip(b.props,length/2,53.5,length+11,160,-.59,0x575852)
+    p.strip(b.props,length/2,140,length+11,13,-.54,0x93928c)
+    p.box(length/2,-.49,133.5,length+11,.28,.58,stone,b.metal)
+    p.box(length/2,-.55,147.7,length+12,.52,1.4,stone,b.foundation)
+    for(let u=7;u<length;u+=26){
+      const [a,,c]=p.at(u,0,145.8)
+      if(!clear(a,c,1.3,3.7))continue
+      const lamp=(Math.floor(u/116)+dx)%3?0xffcb83:0xa7d3ff
+      p.box(u,1.14,145.8,.32,3.54,.32,iron,b.metal)
+      p.box(u,3.05,145.8,.96,.53,.96,lamp,b.lights)
+      if(max)p.box(u,-3.07,148,.89,5.33,1.21,0x4d5357,b.foundation)
+      b.spill(p.at(u,1,145.8),11.4,lamp,.79)
+    }
     p.box(length/2,-.55,-27.9,length+12,.49,1.5,stone,b.foundation)
     for(let s=42;s<length;s+=45){
       const w=23+random()*19,h=35+random()**2*219
-      const d=random()*124
+      const d=Math.min(random()*124,131.5-w/2)
       const [cx,,cz]=p.at(s,0,d)
       if(cx<1780&&cx> -240&&cz< -1180&&cz> -1600||cx>1820&&cx<2170&&cz<110||
         Math.abs(cz)<140&&cx<2020||Math.abs(cx)<130&&cz> -1140)continue
-      const kind=Math.floor(random()*8),tower=b.frame(cx,cz,1,0)
-      for(const k of sides){
-        tower.wall(b.city,0,h/2-5,k*w/2,w,h,panel(kind,w/26,h/28),0x95a7c0)
-        b.frame(cx,cz,0,1).wall(b.city,0,h/2-5,k*w/2,w,h,panel(kind,w/26,h/28),0xadb5d0)
-      }
-      tower.box(0,h-5,0,w+.41,1,w+.41,stone,b.metal)
-      if(max&&h>85){
-        tower.box(0,h,0,w*.74,10,w*.74,iron,b.metal)
-        tower.box(0,h+5,0,w*.74,.69,w*.74,iColor(kind),b.lights)
+      const kind=Math.floor(random()*8),seed=Math.round(cx*91+cz*17)
+      riverTower(b,cx,cz,w,h-5,kind,seed,max)
+      if(clear(cx,cz,(w+3)*.71,18))quayside(b,cx,cz,w+2,w+2,2+kind%3,seed>>>0)
+      // Fill the opposite side of deep parcels without blocking the
+      // lane beneath the elevated approaches or the piers at either end.
+      const front=d<70?117:5,width=30+(kind*7)%12,depth=20+(kind*5)%9
+      const [a,,c]=p.at(s,0,front),stories=2+((seed>>>4)%6)
+      if(s+width/2<length&&clear(a,c,Math.hypot(width,depth)*.5+1,8+stories*3.42)){
+        const span=dx?width:depth,run=dx?depth:width
+        quayside(b,a,c,span,run,stories,(seed^0x351d)>>>0)
+        if(max){
+          const q=b.frame(a,c,1,0)
+          q.box(0,5.6+stories*3.42,0,span*.48,3.79,run*.45,iron,b.metal)
+        }
       }
       for(let j=0;j<7;j++){
         const u=s+(random()-.5)*w
@@ -249,8 +335,8 @@ function waterfront(b,max){
   }
 }
 const iColor=i=>i%3===0?0xffcc74:i%3===1?0x88add9:0xe46247
-export function buildHighway(b,max){
+export function buildHighway(b,max,clear){
   narrows(b,max)
   tunnel(b,max)
-  waterfront(b,max)
+  waterfront(b,max,clear)
 }

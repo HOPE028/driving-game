@@ -1,4 +1,5 @@
 import {waterLight,rainRings} from './wave-light.js'
+import {bankUniforms,bankReflection} from './gotham-reflections.js'
 import {gothamAir} from './atmospheric-light.js'
 import * as T from 'three'
 import {moonDirection} from './effects.js'
@@ -26,9 +27,10 @@ export function harborWater(root,light,clock,max,scene,ultra){
   const rough={value:0}
   const water=new T.ShaderMaterial({
     defines:max?{BANK_MIRROR:1,BANK_TAPS:ultra?3:1}:{},
-    uniforms:{shelter:{value:shelter},bankProjection:{value:new T.Matrix4()},bankImage:{value:null},capture:{value:0},
-      moon:{value:moonDirection},mist:{value:scene.fog?.color??new T.Color(0x293957)},clock,beachSlope:{value:-(tide+.04)/sandStart},lightPlan:{value:light},lightArea:{value:light.userData.lightArea},
-      beach:{value:beach},coast:{value:coast},wake:{value:wake},trail:{value:trail},rough,tide:{value:tide}},
+    uniforms:{shelter:{value:shelter},...bankUniforms(clock,rough,tide),
+      moon:{value:moonDirection},mist:{value:scene.fog?.color??new T.Color(0x293957)},
+      beachSlope:{value:-(tide+.04)/sandStart},lightPlan:{value:light},lightArea:{value:light.userData.lightArea},
+      beach:{value:beach},coast:{value:coast},wake:{value:wake},trail:{value:trail}},
     side:T.DoubleSide,
     vertexShader:`
       uniform float clock,tide,rough;
@@ -81,14 +83,9 @@ export function harborWater(root,light,clock,max,scene,ultra){
         normalWave=normalize(cross(dz,dx));
         gl_Position=projectionMatrix*viewMatrix*vec4(sea,1.);
       }`,
-    fragmentShader:waterLight+rainRings+gothamAir+`
+    fragmentShader:waterLight+rainRings+gothamAir+bankReflection+`
       uniform sampler2D lightPlan;
       uniform vec3 moon,mist;
-      #ifdef BANK_MIRROR
-        uniform sampler2D bankImage;
-        uniform mat4 bankProjection;
-        uniform float capture;
-      #endif
       uniform float clock,tide,rough,beachSlope;
       uniform vec4 lightArea,wake,trail;
       varying vec3 sea,normalWave;
@@ -150,28 +147,7 @@ export function harborWater(root,light,clock,max,scene,ultra){
         vec3 sky=cityAir(ray,mist);
         vec2 heading=normalize(ray.xz+vec2(.0001));
         #ifdef BANK_MIRROR
-          if(capture>0.){
-            // Stretch windows along reflected wave crests and break
-            // them up horizontally with the shorter wind ripples.
-            vec4 q=bankProjection*vec4(sea,1.);
-            vec2 uv=q.xy/(2.*max(.01,q.w))+.5;
-            vec2 lateral=vec2(-heading.y,heading.x);
-            float pitch=dot(n.xz,heading);
-            float span=mix(1.,.35,smoothstep(19.,125.,dist))+.44*offshore;
-            uv+=vec2(.142*dot(n.xz,lateral),pitch*.64+.008*ripples.x)*span*(1.-shore.z*.39);
-            float edge=max(abs(uv.x-.5),abs(uv.y-.5));
-            float blur=.26+smoothstep(.04,.18,abs(pitch))+.84*rough+.49*smoothstep(58.,185.,dist);
-            vec3 bank=textureLod(bankImage,clamp(uv,.001,.999),blur).rgb;
-            #if BANK_TAPS > 1
-              // A mix of unresolved ripples stretches the bright windows
-              // along the water. Keep this lobe narrow on the sheltered lake.
-              float streak=(.002+.013*rough+.19*abs(pitch))*span*(1.-.62*shore.z);
-              vec3 longImage=textureLod(bankImage,uv+vec2(0.,streak),blur+.57).rgb
-                +textureLod(bankImage,uv-vec2(0.,streak),blur+.57).rgb;
-              bank=mix(bank,.5*longImage,.29+.22*rough);
-            #endif
-            sky=mix(sky,bank,step(.01,q.w)*(1.-smoothstep(.448,.499,edge)));
-          }
+          sky=reflectedBank(sky,sea,n,heading,dist,rough,offshore,shore.z,ripples.x,1.);
         #endif
         float crest=smoothstep(.04,.28,sea.y-tide);
         vec3 color=mix(deep+crest*vec3(.004,.016,.018),sky,.22+.73*fresnel);

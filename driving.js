@@ -16,13 +16,14 @@ import {Afterfire} from './afterfire.js'
 import {RivalDetail} from './rival-detail.js'
 import {headlampPosition} from './headlights.js'
 
-// Keep overlapping ridges at their actual depth even from the far shore.
-const sightline=map=>map?3400:1150
+// Even on Performance the river crossing and permanent Gotham skyline
+// reach beyond the normal track camera. Fade each before the far plane.
+const sightline=(id,map)=>map||id==='gotham'?3400:1150
 
 export function createWorld(renderer,trackId='tsukuba',map=null){
   const scene=new T.Scene()
   scene.environment=environment(renderer,false)
-  const camera=new T.PerspectiveCamera(57,innerWidth/innerHeight,.12,sightline(map))
+  const camera=new T.PerspectiveCamera(57,innerWidth/innerHeight,.12,sightline(trackId,map))
   const track=createCircuit(scene,trackId,map),weather=atmosphere(scene,trackId,track.streets?.sky,track.streets?.shelter),tires=tireEffects(scene)
   const rear=rearView()
   return {renderer,scene,camera,track,weather,tires,rear,scaler:sceneScaler()}
@@ -121,7 +122,7 @@ export class Driving {
     world.weather.dispose()
     world.renderer.renderLists.dispose()
     world.track=build(world.scene,id,map)
-    world.camera.far=sightline(map)
+    world.camera.far=sightline(id,map)
     world.camera.updateProjectionMatrix()
     world.weather=atmosphere(world.scene,id,world.track.streets?.sky,world.track.streets?.shelter)
     this.trial.setTrack(world.track)

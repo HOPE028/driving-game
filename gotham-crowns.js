@@ -1,5 +1,5 @@
 import {wallMap} from './gotham-facades.js'
-import {panel} from './gotham-art.js'
+import {windowPanel} from './gotham-art.js'
 
 const steel=0x3b485a,pearl=0xb5b5ac,iron=0x263043,limestone=0xcfb992
 const patina=0x44716d,copper=0xb3794a,bronze=0x876345,gold=0xffbd56,ice=0xb7ecff
@@ -37,15 +37,16 @@ export function watersideTower(b,f,lot,close){
   }
   // All corners have their own bank of glazing. Use one continuous
   // suite key on each long elevation, with whole bays around the bends.
-  function block(p,start,end,id,tint,ledge,rails=0){
+  function block(p,start,end,id,tint,ledge,rails=0,wing=0){
     const y=base+start*pitch,Y=base+end*pitch
     const lo=p.map(([x,z])=>at(x,y,z)),hi=p.map(([x,z])=>at(x,Y,z))
     for(let i=0;i<8;i++){
       const j=(i+1)%8
       const [x,z]=p[i],dx=p[j][0]-x,dz=p[j][1]-z
       const len=Math.hypot(dx,dz),bays=Math.max(1,Math.round(len/(id===3?2.37:3.16)))
-      const uv=b.fabric?wallMap(id,bays,end-start,seed+i*2351+start*341):
-        panel(id===0?2:5,bays/8,(end-start)/8,i*.125)
+      const address=seed+i*2351+start*341+wing*10331
+      const uv=b.fabric?wallMap(id,bays,end-start,address):
+        windowPanel(id===0?2:5,bays/8,(end-start)/8,address)
       city.quad(lo[i],lo[j],hi[j],hi[i],tint,uv,i===0||i===2?.99:.82)
       if(!fine||!rails)continue
       const out=rails/len,u=x*1.012,v=z*1.012
@@ -73,8 +74,8 @@ export function watersideTower(b,f,lot,close){
       const x=side*w*.525
       const p=plate(w*.377,d*.694,.39,x),q=plate(w*.314,d*.53,.32,x)
       const r=plate(w*.227,d*.36,.61,x),spire=plate(w*.094,d*.14,.69,x)
-      const step=block(p,m,n,6,0xe7dcd2,pearl,.26)
-      block(q,n,stories,11,0xfbdfb2,bronze,.35)
+      const step=block(p,m,n,6,0xe7dcd2,pearl,.26,side)
+      block(q,n,stories,11,0xfbdfb2,bronze,.35,side)
       ring(q,top,top+3.62,patina,metal,1,r)
       ring(r,top+3.62,top+6.39,gold,lights,1,r,0,.64)
       ring(r,top+6.39,top+12.85,patina,metal,1,spire)

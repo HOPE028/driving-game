@@ -1,7 +1,8 @@
 import {gotham,clip} from './gotham-layout.js'
+import {tideHeight} from './gotham-bay.js'
 import {riverLevel} from './gotham-river.js'
 import {streetlamp} from './gotham-lamps.js'
-import {panel,shop} from './gotham-art.js'
+import {windowPanel,shop} from './gotham-art.js'
 import {cable} from './city-route-art.js'
 import {randomSequence} from './scenery.js'
 
@@ -57,11 +58,11 @@ function apartment(b,x,z,w,d,h,random,max,front,end){
         const u=len*((i+.5)/bays-.5)
         wall(b.city,u,2.72,0,len/bays,5.44,shop((kind+i)%8),0xffffff,.93)
       }
-      const foot=street?5.4:0
-      wall(b.city,0,(base+foot)/2,0,len,base-foot,panel(kind,len/23,(base-foot)/24),accent)
+      const foot=street?5.4:0,seed=Math.round(x*91+z*17+len*11)+k
+      wall(b.city,0,(base+foot)/2,0,len,base-foot,windowPanel(kind,len/23,(base-foot)/24,seed),accent)
       if(street)box(0,5.45,-.32,len+.08,.42,.86,steel)
       if(tower){
-        wall(b.city,0,(base+h)/2,2,len-4,h-base,panel((kind+2)%8,(len-4)/24,(h-base)/26),0xbecbdb)
+        wall(b.city,0,(base+h)/2,2,len-4,h-base,windowPanel((kind+2)%8,(len-4)/24,(h-base)/26,seed+7),0xbecbdb)
         box(0,h-1,1.9,len-3.8,.34,.49,tint,b.lights)
       }
       if(!max||!street)continue
@@ -194,10 +195,11 @@ function viaduct(b,max){
 // elevation as the splash trigger and falls away at the two harbour mouths.
 function channel(b,max){
   const {west,east}=river
+  const surface=b.channel??b.water
   const water=(z,y)=>[[west,y,z],[east,y,z]]
-  for(const [a,h,c,t] of [[-1270,-5.8,-1093,riverLevel],[-1093,riverLevel,883,riverLevel],[883,riverLevel,1040,-5.8]]){
+  for(const [a,h,c,t] of [[-1270,tideHeight,-1093,riverLevel],[-1093,riverLevel,883,riverLevel],[883,riverLevel,1040,tideHeight]]){
     const [l,r]=water(a,h),[u,v]=water(c,t)
-    b.water.quad(l,u,v,r,0x122a42)
+    surface.quad(l,u,v,r,0x122a42)
   }
   for(const {x,a,b:end,side,solid} of river.shore){
     const len=end-a,p=b.frame(x,(a+end)/2,0,side)

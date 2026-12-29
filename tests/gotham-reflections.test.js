@@ -4,6 +4,8 @@ import {registerHooks} from 'node:module'
 import * as T from '../vendor/three.module.min.js'
 import {Batch} from '../scenery.js'
 import {piers,tide,landAt,lakes,shores} from '../gotham-geography.js'
+import {tideHeight} from '../gotham-bay.js'
+import {riverLevel} from '../gotham-river.js'
 import {furnishRooms,roomCount,roomSize} from '../gotham-interiors.js'
 import {oppositeBuildings} from '../gotham-glass.js'
 import {crownMist} from '../gotham-haze.js'
@@ -15,7 +17,8 @@ const hook=registerHooks({resolve(id,context,next){
   return {url:new URL('../vendor/three.module.min.js',import.meta.url).href,shortCircuit:true}
 }})
 const {reflectEye,waterVisibility}=await import('../monaco-water.js')
-const {riverMirror}=await import('../gotham-reflections.js')
+const {riverMirror,shorelineTiles}=await import('../gotham-reflections.js')
+const {river}=await import('../gotham-light.js')
 const {harborWater}=await import('../gotham-water.js')
 const {streets}=await import('../city-scenery.js')
 const {yachtBasin}=await import('../gotham-basin.js')
@@ -194,6 +197,61 @@ test('the water skips hidden streets and secondary views and returns its camera 
   assert.equal(fast.material[0].defines.BANK_MIRROR,undefined)
 })
 
+test('the original river and harbour reflect from their own levels and clip submerged quay walls',()=>{
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera(60,1,.1,3400)
+  const lights=new T.Texture(),clock={value:3},rain={value:0}
+  assert.equal(river(lights,clock,rain).bank,undefined,'Performance uses the lamp plan alone')
+  for(const level of [riverLevel,tideHeight]){
+    const batch=river(lights,clock,rain,level)
+    streets({})(0,0,1,0).strip(batch,0,70,90,100,level,0xffffff)
+    const surface=batch.finish(scene)
+    surface.geometry.computeBoundingBox()
+    const tile=y=>{
+      const box=new T.BoxGeometry(3,1,3).translate(0,y,-60)
+      box.computeBoundingBox()
+      return new T.Mesh(box)
+    }
+    const city=tile(8),metal=tile(4),foundation=tile(level-2)
+    const lamp=tile(7),away=tile(4)
+    away.geometry.translate(150,0,0)
+    city.add(away)
+    const select=shorelineTiles({city,metal,foundation,lights:lamp})
+    const mirror=riverMirror(scene,{},surface,select,false,batch.bank)
+    const {vertexShader,fragmentShader}=T.ShaderLib.basic
+    const shader={vertexShader,fragmentShader,uniforms:{}}
+    surface.material.onBeforeCompile(shader)
+    assert.equal(shader.uniforms.tide.value,level)
+    assert.equal(shader.uniforms.bankImage,batch.bank.bankImage)
+    assert.equal(shader.uniforms.rough,rain)
+    assert.equal(shader.uniforms.clock,clock)
+    let target=null,captures=0
+    const gl={createQuery:()=>({}),deleteQuery(){}}
+    const renderer={
+      getContext:()=>gl,getRenderTarget:()=>target,setRenderTarget:t=>{target=t},
+      render(bank,eye){
+        captures++
+        assert.ok(Math.abs(eye.matrixWorld.elements[13]-(2*level-3))<1e-6)
+        assert.ok(bank.children.includes(metal)&&bank.children.includes(lamp))
+        assert.ok(!bank.children.includes(foundation))
+        assert.equal(bank.children.some(m=>m.geometry===city.geometry),captures===1)
+        assert.ok(!bank.getObjectById(away.id))
+      }
+    }
+    camera.position.set(0,3,0)
+    for(const direction of [-1,1,-1]){
+      camera.lookAt(0,3,direction)
+      camera.updateMatrixWorld()
+      mirror.reflect(renderer,camera)
+      assert.equal(batch.bank.capture.value,direction<0?1:0)
+      assert.equal(target,null)
+      city.layers.disableAll()
+    }
+    assert.equal(captures,2)
+    mirror.dispose()
+    assert.equal(batch.bank.bankImage.value,null)
+  }
+})
+
 test('the 14 moored craft move on the water without cutting into the landing or other boats',()=>{
   const p=piers.find(p=>p.berth==='sail')
   const b={halo(){}}
@@ -322,7 +380,25 @@ test('crown lighting keeps the street shader and uses the live skyline distance 
     assert.equal(shader.vertexShader.includes('towerRay=cameraPosition-position'),key==='lights')
     assert.equal(shader.fragmentShader.includes('localSurface'),key!=='lights')
     assert.match(shader.fragmentShader,/ordinary=exp/)
-    assert.match(shader.fragmentShader,/mix\(horizon,/)
+    assert.match(shader.fragmentShader,/edge=mix\(edge,crown,/)
+    mat.dispose()
+  }
+})
+
+test('the original Gotham skyline keeps an entire tower and its lights in the same bank of mist',()=>{
+  const skyline={value:1850,whole:true}
+  for(const key of ['city','metal','props','lights']){
+    const mat=new T.MeshBasicMaterial()
+    if(key==='city')windowGlass(mat,null,null,skyline)
+    else crownMist(mat,skyline,key)
+    const {vertexShader,fragmentShader}=T.ShaderLib.basic
+    const shader={uniforms:{},vertexShader,fragmentShader}
+    mat.onBeforeCompile(shader)
+    assert.equal(mat.defines.FIXED_SKYLINE,1)
+    if(key!=='city')assert.equal(mat.defines.COUNTY_MIST,1)
+    assert.equal(shader.uniforms.horizon,skyline)
+    assert.match(shader.fragmentShader,/d\/max\(1\.,horizon\)/)
+    assert.doesNotMatch(shader.fragmentShader,/float crown=/)
     mat.dispose()
   }
 })

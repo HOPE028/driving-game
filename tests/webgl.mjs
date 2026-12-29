@@ -15,6 +15,7 @@ import {sceneryTest} from './scenery.mjs'
 import {resolutionTest} from './settings.mjs'
 import {sunGlintsTest} from './sun-glints.mjs'
 import {motionBlurTest} from './motion-blur.mjs'
+import {windowTest} from './gotham-windows.mjs'
 import {lampTest} from './sti-lamps.mjs'
 
 import {localSignaling} from './local-signaling.mjs'
@@ -123,7 +124,11 @@ try{
   if(values.check){
     for(const detail of ['performance','max']){
       await run(motionBlurTest,{car:0,track:'tsukuba',camera:'chase',mapDetail:detail,rain:false})
-      const result=await run(page=>motionBlurTest(page,true),{
+      const result=await run(async page=>{
+        const result=await motionBlurTest(page,true)
+        if(detail==='performance')await windowTest(page)
+        return result
+      },{
         car:0,soloMap:'city',cityDrive:{district:'trigate',traffic:'empty',ultra:detail==='max'},
         graphics:detail,camera:'chase',mapDetail:detail,rain:false
       })

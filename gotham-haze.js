@@ -26,17 +26,19 @@ export function highMist(shader,horizon,key){
         float head=smoothstep(5.,98.,y);
         float source=${lamp?'1.':'smoothstep(.034,.195,max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b)))'};
         float peak=smoothstep(125.,218.,y);
-        // Most towers end below 180 m. Their light must have faded
-        // before their block retires. Only the permanent upper skyline
-        // can carry a visible light all the way to the far plane.
-        float reach=mix(horizon,${skylineReach}.,smoothstep(184.,236.,y));
         // Rooftops clear the street mist. The smaller scattered fraction
         // of an illuminated window remains readable behind that mist.
         float air=fogDensity*d*(1.-.32*head)*(1.-.36*peak);
         float mist=exp(-air*(.33+.68*air));
         float emission=exp(-air*(.25+.18*air));
         mist=mix(mist,emission,source);
-        float edge=1.-smoothstep(.68,.946,d/max(1.,reach));
+        float edge=1.-smoothstep(.68,.946,d/max(1.,horizon));
+        ${horizon.whole?'':`
+        // Blend the two contributions after the fade. A steep change
+        // of range halfway up a tower cuts its top away from the shaft.
+        // Only permanent towers can keep their light above the street.
+        float crown=1.-smoothstep(.68,.946,d/${skylineReach}.);
+        edge=mix(edge,crown,smoothstep(184.,304.,y));`}
         vec3 veil=cityAir(ray,fogColor);
         ${wall?'gl_FragColor.rgb=mix(veil,gl_FragColor.rgb,mist*edge);':`
         float ordinary=exp(-fogDensity*fogDensity*vFogDepth*vFogDepth);
@@ -51,7 +53,10 @@ export function highMist(shader,horizon,key){
 
 export function crownMist(material,horizon,key){
   const base=material.onBeforeCompile
+  // Both maps replace the street fog. Distinguish the two skyline
+  // shaders when switching maps in an existing renderer.
   material.defines={...material.defines,COUNTY_MIST:1}
+  if(horizon.whole)material.defines.FIXED_SKYLINE=1
   material.onBeforeCompile=function(shader,renderer){
     base.call(this,shader,renderer)
     highMist(shader,horizon,key)

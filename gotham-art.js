@@ -7,6 +7,15 @@ export function panel(id,w=1,h=1,x=0,y=0){
   const u=32*(id%4)+x,v=32*(3-(id>>2))+y
   return [u,v,u+w,v+h]
 }
+
+// Choose whole bays and floors. Leave plenty of the 32-unit band for
+// continuous runs around a curved wall or up a high-rise shaft.
+export function windowPanel(id,w,h,seed,first=0){
+  const phase=Math.imul(seed,0x9e3779b1)
+  const x=(phase>>>18)&31,y=phase>>>26
+  return panel(id,w,h,x*.25+first,y*.125)
+}
+
 // A solid case with a single emitting disc. The cockpit's 35 mm near
 // plane can quantize several centimetres of depth into one step. Keep
 // the dial well clear of the tower and share edges with the brass lip.
@@ -36,9 +45,34 @@ export const streetSign=id=>panel(14,.244,.117,(id%4)*.25+.003,.879-(id>>2)*.125
 function atlasShader(shader){
   shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
     vec2 cell=floor(vMapUv/32.);
-    vec2 texel=(cell+.003+fract(vMapUv)*.994)*.25;
     vec2 du=dFdx(vMapUv)*.2485,dv=dFdy(vMapUv)*.2485;
-    if(vMapUv.x<128.)diffuseColor*=textureGrad(map,texel,du,dv);
+    #ifdef GOTHAM_WINDOWS
+      // Two rooms share a strip of blinds and lamps. Choose one per
+      // address and storey, preserving the continuous wall derivatives.
+      if(cell.y>=2.&&cell.x<4.){
+        vec2 strips=vec2(cell.x==2.&&cell.y==2.?2.:4.,8.);
+        vec2 suite=vMapUv*strips;
+        vec3 h=fract(floor(suite).xyx*vec3(.1031,.1030,.0973));
+        h+=dot(h,h.yzx+33.33);
+        vec2 pick=floor(fract((h.xx+h.yz)*h.zy)*strips);
+        vec2 local=(pick+fract(suite))/strips;
+        vec4 art=textureGrad(map,(cell+.003+local*.994)*.25,du,dv);
+        // A pixel on a cut would otherwise read an unrelated neighbour
+        // in the atlas. Soften only that edge into the frame or, when
+        // an entire bay fits in a pixel, into the average emitted light.
+        vec2 span=(abs(du)+abs(dv))/.2485;
+        vec2 border=(.5-abs(fract(suite)-.5))/max(vec2(.001),span*strips);
+        float inside=smoothstep(0.,.33,min(border.x,border.y));
+        bool office=(cell.y==3.&&cell.x==3.)||(cell.y==2.&&cell.x<2.);
+        vec3 middle=office?vec3(.084,.086,.106):vec3(.059,.047,.045);
+        middle*=mix(.22,1.,smoothstep(.04,.76,max(span.x,span.y)*8.));
+        diffuseColor*=vec4(mix(middle,art.rgb,inside),art.a);
+      }else
+    #endif
+    if(vMapUv.x<128.){
+      vec2 texel=(cell+.003+fract(vMapUv)*.994)*.25;
+      diffuseColor*=textureGrad(map,texel,du,dv);
+    }
   `)
 }
 

@@ -7,7 +7,7 @@ import {awning,fascia,signTint,recess,interior,bays,tenant,canopy} from './gotha
 import {addBays,wallMap,finishFor,sideBays,floorHeight,sconceAt} from './gotham-facades.js'
 import {screens,spillColor} from './gotham-broadcast.js'
 import {shopPrint} from './gotham-posters.js'
-import {panel,shop,blade} from './gotham-art.js'
+import {panel,windowPanel,shop,blade} from './gotham-art.js'
 
 const iron=0x3a4355,mortar=0x827e77
 const trim=[0xab9267,0x947960,0x877864,0x55738a,0x456187,0x928e87,0xb3a393,0x6a7886]
@@ -22,8 +22,10 @@ export function tier(b,f,y,width,depth,height,kind,seed,cap,tone=0xffffff,column
   const D=f.at(x,y+height,z),E=f.at(-x,y+height,z)
   const id=lot?finishFor(lot):null
   const up=lot?Math.max(1,Math.round(height/floorHeight(lot))):0
-  const front=lot?wallMap(id,columns||sideBays(lot,width),up,seed):panel(kind,columns?columns/(kind===6?4:8):width/25.6,height/26.88,(seed%4)/4+((seed>>>9)&15),(seed>>>4)%8/8+((seed>>>16)&7))
-  const side=lot?wallMap(id,sideBays(lot,depth),up,seed^0x158cd):panel(kind,depth/25.6,height/26.88,(seed>>>7)%8/8+((seed>>>5)&15),(seed>>>2)%8/8+((seed>>>10)&7))
+  const front=lot?wallMap(id,columns||sideBays(lot,width),up,seed):
+    windowPanel(kind,columns?columns/(kind===6?4:8):width/25.6,height/26.88,seed)
+  const side=lot?wallMap(id,sideBays(lot,depth),up,seed^0x158cd):
+    windowPanel(kind,depth/25.6,height/26.88,seed^0x158cd)
   const light=.88+((seed>>>6)%39)/100
   b.city.quad(a,c,C,A,tone,front,light)
   b.city.quad(c,d,D,C,0xced4e2,side,light)
@@ -92,7 +94,7 @@ function building(b,lot,close){
     return
   }
   const ground=(width,across,lightSeed)=>b.fabric
-    ?wallMap(finishFor(lot),across,1,lightSeed^0x39b5):panel(k,width/22,.18)
+    ?wallMap(finishFor(lot),across,1,lightSeed^0x39b5):windowPanel(k,width/22,.18,lightSeed^0x39b5)
   for(const s of [-1,1]){
     b.frame(x,z,s*rz,-s*rx).wall(b.city,0,2.38,-w/2,d,4.95,ground(d,sideBays(lot,d),seed+s),lot.tone)
   }
@@ -314,7 +316,8 @@ export function frontage(b,lot,max){
 // View-dependent glass and masonry reveals, in the same local bay
 // coordinates as the authored window frames. Signs and shops stay matte.
 export function windowGlass(material,skin,tenants,horizon,suites,opposite){
-  if(skin)material.defines={...material.defines,COUNTY_BAYS:1}
+  material.defines={...material.defines,[skin?'COUNTY_BAYS':'GOTHAM_WINDOWS']:1}
+  if(horizon?.whole)material.defines.FIXED_SKYLINE=1
   if(skin&&tenants)material.defines.COUNTY_INTERIORS=1
   if(skin&&tenants&&suites)material.defines.COUNTY_SUITES=1
   if(opposite)material.defines.COUNTY_OPPOSITE=1
@@ -328,6 +331,7 @@ export function windowGlass(material,skin,tenants,horizon,suites,opposite){
       '#include <begin_vertex>\ntoEye=cameraPosition-position;')
     const walls=skin?addBays(shader,skin,tenants,suites,opposite):''
     shader.fragmentShader=ray+shader.fragmentShader.replace('#include <color_fragment>',`
+      vec3 lamplight=diffuseColor.rgb;
       #include <color_fragment>
       float range2=dot(toEye,toEye);
       vec3 surfaceNormal=cross(dFdx(toEye),dFdy(toEye));
@@ -353,6 +357,11 @@ export function windowGlass(material,skin,tenants,horizon,suites,opposite){
         float inset=opening.x*opening.y;
         float dim=mix(.22,1.16,smoothstep(.06,.48,roomKey));
         vec3 glazingTint=mix(vec3(1.3,1.,.7),vec3(.69,.87,1.19),fract(roomKey*31.));
+        // A lit office takes its colour from the room as well as the
+        // glazing. Keep the original shade on the masonry and blinds.
+        float lamp=smoothstep(.041,.29,max(lamplight.r,max(lamplight.g,lamplight.b)));
+        vec3 neutral=lamplight*dot(vColor.rgb,vec3(.21,.72,.07));
+        diffuseColor.rgb=mix(diffuseColor.rgb,neutral,.79*lamp*inset);
         diffuseColor.rgb*=mix(vec3(1.),dim*glazingTint,inset*detail);
         // Only nearby panes need depth. Follow the eye ray to the
         // first wall, ceiling or floor in a recessed room. The atlas
@@ -381,15 +390,21 @@ export function windowGlass(material,skin,tenants,horizon,suites,opposite){
         }
         vec3 R=reflect(-V,N);
         float facing=clamp(1.-abs(dot(N,V)),0.,1.);
-        vec2 grid=vec2(dot(R.xz,vec2(24.,-33.)),R.y*20.);
+        // Fold the reflected direction around the street. Soften the
+        // reflected skyline in glass, especially across distant arms
+        // of the expressway where a single pane can be subpixel.
+        float az=R.x/max(.001,abs(R.x)+abs(R.z));
+        vec2 grid=vec2((R.z<0.?2.-az:az)*49.,R.y*39.);
         float reveal=1.-smoothstep(0.,.11,frame);
         diffuseColor.rgb*=1.-.34*reveal*detail;
-        float tower=.21+.38*fract(floor(grid.x*.18)*.618);
-        float glow=step(.71,fract(floor(grid.x)*.378+floor(grid.y)*.431));
-        glow*=smoothstep(.08,.19,fract(grid.y))*(1.-smoothstep(.63,.86,fract(grid.y)));
-        vec3 reflection=mix(vec3(.019,.039,.072)+glow*vec3(.23,.19,.143),
-          vec3(.112,.175,.279),smoothstep(tower-.012,tower+.017,R.y));
-        diffuseColor.rgb+=inset*reflection*(.19+.68*pow(facing,3.))*detail;
+        float tower=.13+.39*fract(floor(grid.x/7.)*.618);
+        float glow=step(.69,fract(floor(grid.x)*.378+floor(grid.y)*.431));
+        vec2 pane=fract(grid)-.5;
+        glow*=1.-smoothstep(.013,.214,dot(pane,pane));
+        glow*=1.-smoothstep(3025.,129600.,range2);
+        vec3 reflection=mix(vec3(.019,.036,.064)+glow*vec3(.16,.133,.097),
+          vec3(.075,.13,.212),smoothstep(tower-.079,tower+.087,R.y));
+        diffuseColor.rgb+=inset*reflection*(.14+.72*facing*facing*facing)*detail;
       }
     `)
     if(horizon)highMist(shader,horizon,'city')

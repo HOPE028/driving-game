@@ -1,6 +1,6 @@
 import {watersideTower} from './gotham-crowns.js'
 import {wallMap} from './gotham-facades.js'
-import {panel} from './gotham-art.js'
+import {windowPanel} from './gotham-art.js'
 
 const smoke=0x414b5b,stone=0x90897d,iron=0x303744,copper=0x867554,brass=0xc79654
 const both=[-1,1]
@@ -18,7 +18,7 @@ function drum(b,f,lot,close){
   for(let j=0;j<n;j++){
     const a=at(j,h),c=at(j+1,h)
     b.city.quad(at(j,y),at(j+1,y),c,a,lot.tone,
-      b.fabric?wallMap(profile.plant?4:12,1,count,seed+j):panel(5,.125,count/8,(j%8)*.125),.87)
+      b.fabric?wallMap(profile.plant?4:12,1,count,seed+j):windowPanel(5,.125,count/8,seed,j*.125),.87)
     if(close)b.props.quad(a,c,top,top,smoke)
     if(j%4===0)b.lights.quad(at(j,h-.5,1.031),at(j+1,h-.5,1.031),
       at(j+1,h-.29,1.031),at(j,h-.29,1.031),ice)

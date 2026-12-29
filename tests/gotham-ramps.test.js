@@ -16,6 +16,7 @@ import {landmarks,piers} from '../gotham-geography.js'
 import {distantLandmark,landmark,entrance,observationWheel,venues} from '../gotham-landmarks.js'
 import {CARS} from '../cars.js'
 import {buildStreets} from '../gotham-streets.js'
+import {buildHighway} from '../gotham-highway.js'
 import {elevatedLine} from '../gotham-rail.js'
 import {Box3,Group,Triangle,Vector3} from '../vendor/three.module.min.js'
 
@@ -107,6 +108,33 @@ function checkRampLanes(roads,halfWidth,batches){
 
 const ramps=gotham.bay.ramps.filter(r=>r.access)
 const spec=CARS.find(c=>c.id==='raptor')
+
+test('waterfront shops and tower walls stay clear of both decks and keep the same windows on Performance',()=>{
+  const roads=[gotham.highway,...gotham.bay.roads]
+  const clear=roadClearance()
+  function skyline(max){
+    const b={halo(){},spill(){}}
+    for(const key of ['metal','foundation','city','lights','water','props'])b[key]=new Batch(key)
+    b.frame=streets(b)
+    buildHighway(b,max,clear)
+    return b.city
+  }
+  const walls=skyline(true),light=skyline(false)
+  assert.deepEqual(walls.pos,light.pos)
+  assert.deepEqual(walls.coords,light.coords)
+  for(const width of new Set(roads.map(road=>road.width))){
+    checkRampLanes(roads.filter(road=>road.width===width),width-.8,[walls])
+  }
+  const phases=new Set()
+  for(let j=0;j<walls.coords.length;j+=4){
+    const [u,v,U,V]=walls.coords.slice(j,j+4)
+    if(v<64)continue
+    assert.equal(Math.floor(u/32),Math.floor(U/32))
+    assert.equal(Math.floor(v/32),Math.floor(V/32))
+    if(V-v>=1)phases.add(u+'/'+v)
+  }
+  assert.ok(phases.size>200,'Give the taller blocks distinct window patterns')
+})
 
 for(const max of [false,true])test('Gotham turns and slip roads stay clear at '+(max?'Max':'Performance'),()=>{
   const b=scenery(max)

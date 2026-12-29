@@ -116,6 +116,8 @@ Open the map and zoom in to see exit numbers. Zoom in further to see lane widths
 
 **Midtown · Original map** keeps the thirteen previous Gotham starts in the same district list. Choose **River Drive** on the garage screen or phone to drive north with Midtown on the left and water on the right. Turn onto the bridges at Park South, 54th, 51st or 49th to reach the **East End**. Adams Avenue passes beneath the east flyovers. The striped curb marks an open drop to the water.
 
+Start at **Narrows Bridge** for a view across the river. Look for shopfronts at the foot of the towers and the promenade lights reflected in the water.
+
 For a guided tour, start on **River Drive**, open the map and select **Scenic drives → River and Crosstown**. The six stops take you along the waterfront, through two interchanges and across the 51st and 49th Street bridges on the way to Times Square.
 
 **Crosstown Expressway** has three lanes each way above the avenues. From River Drive, head north past 56th Street and take the right-hand ramp to go east. Heading south, take the ramp after 57th Street to go west. Follow Exit 14 for Seventh Avenue and turn left for Times Square. Staying on the street takes you under the highway.

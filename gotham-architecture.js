@@ -1,6 +1,6 @@
 import {ShapeUtils,Vector2} from 'three'
 import {randomSequence} from './scenery.js'
-import {clockFace,panel,shop,blade} from './gotham-art.js'
+import {clockFace,panel,windowPanel,shop,blade} from './gotham-art.js'
 import {gotham} from './gotham-layout.js'
 import {buildingFaces} from './gotham-buildings.js'
 
@@ -18,7 +18,9 @@ function crown(b,frame,x,z,base,width,depth,h,kind){
     for(const k of sides){
       for(const [dx,dz,size] of [[k,0,w],[0,k,d]]){
         const u=frame(x-dz*w/2,z+dx*d/2,dx,dz)
-        u.wall(b.city,0,base+rise/2,0,size,rise,panel(kind,Math.max(1,Math.round(size/3))/8,rise/26))
+        const seed=Math.round(x*91+z*17+base*199)+dx*5+dz
+        const wall=windowPanel(kind,Math.max(1,Math.round(size/3))/8,rise/26,seed)
+        u.wall(b.city,0,base+rise/2,0,size,rise,wall)
         for(const end of sides){
           u.wall(b.props,end*(size/2-.4),base+rise/2,-.06,.43,rise,undefined,slate)
           u.wall(b.props,end*(size/2-.4),base+rise/2,-.09,.13,rise,undefined,tint)
@@ -306,8 +308,8 @@ export function architecture(b,buildings,max){
       const {dx,dz,w,front}=wall
       const p=b.frame(wall.x,wall.z,dx,dz)
       const bright=.68+.21*dz-.08*dx
-      const windows=panel(type,Math.max(1,Math.round(w/(type===6?5.2:2.8)))/(type===6?4:8),
-        Math.max(1,Math.round((h-5.5)/3.41))/8,Math.floor(random()*8)/8)
+      const windows=windowPanel(type,Math.max(1,Math.round(w/(type===6?5.2:2.8)))/(type===6?4:8),
+        Math.max(1,Math.round((h-5.5)/3.41))/8,Math.floor(random()*65536))
       const entrance=front&&(precinct&&dz>.99&&w>50||bank&&dx>.99&&w>70)
       const retail=front&&w>3.5&&!courthouse&&!entrance
       const base=entrance?10.2:retail?5.36:0

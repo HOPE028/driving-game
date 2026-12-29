@@ -1,18 +1,77 @@
 import * as T from 'three'
 import {waterVisibility,reflectEye} from './monaco-water.js'
 import {copySceneLights} from './monaco-reflections.js'
+import {clipDeck} from './wet-weather.js'
 import {cullScenery} from './scenery-culling.js'
-import {tide} from './gotham-geography.js'
+
+export function bankUniforms(clock,rough,level){
+  return {clock,rough,tide:{value:level},bankProjection:{value:new T.Matrix4()},bankImage:{value:null},capture:{value:0}}
+}
+
+export const bankReflection=`
+  #ifdef BANK_MIRROR
+    uniform sampler2D bankImage;
+    uniform mat4 bankProjection;
+    uniform float capture;
+    vec3 reflectedBank(vec3 sky,vec3 sea,vec3 n,vec2 heading,float dist,float rough,
+      float offshore,float shelter,float ripple,float amount){
+      if(capture<=0.)return sky;
+      // Stretch windows along reflected wave crests and break
+      // them up horizontally with the shorter wind ripples.
+      vec4 q=bankProjection*vec4(sea,1.);
+      vec2 uv=q.xy/(2.*max(.01,q.w))+.5;
+      vec2 lateral=vec2(-heading.y,heading.x);
+      float pitch=dot(n.xz,heading);
+      float span=mix(1.,.35,smoothstep(19.,125.,dist))+.44*offshore;
+      uv+=vec2(.142*dot(n.xz,lateral),pitch*.64+.008*ripple)*span*(1.-shelter*.39);
+      float edge=max(abs(uv.x-.5),abs(uv.y-.5));
+      float blur=.26+smoothstep(.04,.18,abs(pitch))+.84*rough+.49*smoothstep(58.,185.,dist);
+      vec3 bank=textureLod(bankImage,clamp(uv,.001,.999),blur).rgb;
+      #if BANK_TAPS > 1
+        // A mix of unresolved ripples stretches the bright windows
+        // along the water. Keep this lobe narrow on the sheltered lake.
+        float streak=(.002+.013*rough+.19*abs(pitch))*span*(1.-.62*shelter);
+        vec3 longImage=textureLod(bankImage,uv+vec2(0.,streak),blur+.57).rgb
+          +textureLod(bankImage,uv-vec2(0.,streak),blur+.57).rgb;
+        bank=mix(bank,.5*longImage,.29+.22*rough);
+      #endif
+      return mix(sky,bank,amount*step(.01,q.w)*(1.-smoothstep(.448,.499,edge)));
+    }
+  #endif
+`
+
+// The two water levels on the original map can share one list of tiles.
+// Preserve the driver's distance cutoffs and test the tighter tile boxes
+// against the reflected camera before adding anything to its scene.
+export function shorelineTiles(meshes){
+  const tiles=[]
+  for(const key of ['city','metal','lights','foundation']){
+    meshes[key].traverse(tile=>{
+      // The first tile holds the others. Draw it without its children.
+      const mesh=tile.children.length?tile.clone(false):tile
+      mesh.layers=tile.layers
+      tiles.push(mesh)
+    })
+  }
+  return (frustum,add)=>{
+    for(const mesh of tiles){
+      if(mesh.layers.mask&&frustum.intersectsBox(mesh.geometry.boundingBox))add(mesh)
+    }
+  }
+}
 
 // Port Hercule's reflected camera with a much smaller set of objects than
 // the street view. The sky, shoreline and bridge towers are permanent.
 // Borrow just the window walls of streamed blocks for each capture.
-export function riverMirror(scene,meshes,surface,reflectShore,full=true){
-  const {uniforms}=surface.material[0]
+export function riverMirror(scene,meshes,surface,reflectShore,full=true,uniforms=surface.material[0].uniforms){
+  const tide=uniforms.tide.value
   const bank=new T.Scene(),eye=new T.PerspectiveCamera()
   const frustum=new T.Frustum(),projection=uniforms.bankProjection.value
   eye.matrixAutoUpdate=false
   const visibility=waterVisibility(surface)
+  const patch=surface.frustumCulled&&surface.geometry.boundingBox
+  const view=patch&&new T.Matrix4()
+  const plane=patch&&new T.Plane(new T.Vector3(0,1,0),-tide),slice=new T.Vector4()
   for(const name of ['props','metal','lights','city','hardware','quay']){
     const mesh=meshes[name]
     // Large static batches keep the remaining map tiles as children of
@@ -31,6 +90,15 @@ export function riverMirror(scene,meshes,surface,reflectShore,full=true){
     if(!surface.visible||camera.position.y<=tide+.02){
       seen=false
       return
+    }
+    // The inner channel can be completely outside the main view. In
+    // that case its draw never runs an occlusion query.
+    if(patch){
+      frustum.setFromProjectionMatrix(view.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+      if(!surface.layers.test(camera.layers)||!frustum.intersectsBox(patch)){
+        seen=false
+        return
+      }
     }
     const exposed=visibility.check(renderer,time)
     const travel=last.distanceToSquared(camera.position)
@@ -70,6 +138,11 @@ export function riverMirror(scene,meshes,surface,reflectShore,full=true){
     last.copy(camera.position)
     turn.copy(camera.quaternion)
     reflectEye(eye,camera,tide,projection)
+    // Clip the underside of solid quays at the local water level.
+    if(plane){
+      clipDeck(eye,plane,slice)
+      projection.multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse)
+    }
     frustum.setFromProjectionMatrix(projection)
     bank.fog=scene.fog
     bank.background=scene.fog?.color??null

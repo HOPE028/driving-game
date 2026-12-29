@@ -1,6 +1,6 @@
 import {randomSequence} from './scenery.js'
 import {cable} from './city-route-art.js'
-import {panel} from './gotham-art.js'
+import {panel,windowPanel} from './gotham-art.js'
 
 const stone=0x697383,iron=0x29364b,bronze=0x8a6445,cream=0xf9ce8a,ice=0x8bdeff
 const sides=[-1,1]
@@ -23,7 +23,7 @@ function landmark(b,x,z,scale,accent,max){
     for(const k of sides)for(const [dx,dz,span] of [[k,0,w],[0,k,d]]){
       const face=b.frame(x-dz*w/2,z+dx*d/2,dx,dz)
       const bays=Math.max(3,Math.round(span/(scale*4.6)))
-      face.wall(b.city,0,y,0,span,h,panel(6,bays/4,Math.round((top-bottom)/3.48)/8),
+      face.wall(b.city,0,y,0,span,h,windowPanel(6,bays/4,Math.round((top-bottom)/3.48)/8,bottom+dx*5+dz),
         0xe6dbc8,dx===1?.86:.64)
       for(let j=0;j<=bays;j++){
         if(!max&&j&&j<bays)continue
@@ -90,9 +90,10 @@ function embankment(b,p,start,len,rows,clear,max,random){
       const type=Math.floor(random()*8)
       const tint=[0xffead3,0xb6d6fb,0xf9e8db,0xc9d3e6][Math.floor(random()*4)]
       for(const k of sides){
-        q.wall(b.city,0,h/2-.3,k*d/2,w,h,panel(type,w/25,h/28,random(),random()),tint,.87)
+        const front=Math.floor(65536*random()),end=Math.floor(65536*random())
+        q.wall(b.city,0,h/2-.3,k*d/2,w,h,windowPanel(type,w/25,h/28,front),tint,.87)
         const side=b.frame(cx,cz,c-z,x-a)
-        side.wall(b.city,0,h/2-.3,k*w/2,d,h,panel(type,d/25,h/28),tint,.55)
+        side.wall(b.city,0,h/2-.3,k*w/2,d,h,windowPanel(type,d/25,h/28,end),tint,.55)
       }
       q.box(0,h-.22,0,w+.61,.87,d+.61,stone)
       q.box(0,h+2,0,.67*w,4,.68*d,iron)

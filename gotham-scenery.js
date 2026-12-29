@@ -14,6 +14,9 @@ import {buildingRanges,fadeBuilding,trimOrder} from './gotham-detail.js'
 import {crownMist} from './gotham-haze.js'
 import {architecture} from './gotham-architecture.js'
 import {roadworks} from './gotham-pylons.js'
+import {riverMirror,shorelineTiles} from './gotham-reflections.js'
+import {tideHeight} from './gotham-bay.js'
+import {riverLevel} from './gotham-river.js'
 import {riverDistricts} from './gotham-river-art.js'
 import {buildStreets} from './gotham-streets.js'
 import {elevatedLine} from './gotham-rail.js'
@@ -35,7 +38,7 @@ export async function loadGotham(detailed=true){
 function gothamScenery(root,max,scene,buildings,scans,photos){
   const overlay={polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2}
   const city=nightAtlas(max),clock={value:0},rain={value:0}
-  const skyline={value:max?1210:801}
+  const skyline={value:max?1850:1450,whole:true}
   windowGlass(city.mat,null,null,skyline)
   const b={
     road:new Batch('Gotham · asphalt',groundTexture('road','drift')),
@@ -62,11 +65,12 @@ function gothamScenery(root,max,scene,buildings,scans,photos){
   }
   b.frame=streets(b)
   const lightMap=lamps(b,max)
-  b.water=river(lightMap,clock,rain)
+  b.water=river(lightMap,clock,rain,max?tideHeight:null)
+  if(max)b.channel=river(lightMap,clock,rain,riverLevel)
   const signals=buildStreets(b,max)
   architecture(b,buildings,max)
-  buildHighway(b,max)
   const clear=roadClearance()
+  buildHighway(b,max,clear)
   riverDistricts(b,max)
   buildExpressways(b,max,clear)
   harbor(b,max,clear)
@@ -90,20 +94,40 @@ function gothamScenery(root,max,scene,buildings,scans,photos){
   for(const mesh of Object.values(meshes))packScenery(mesh)
   b.solids.bind(meshes)
   b.solids.debris=cityDebris(root,max,gotham.heightNear)
+  // The inner channel sits 4.15 m above the harbour. Draw it first so
+  // only visible water asks for a reflection at its own elevation.
+  const before=scene.onBeforeRender
+  const mirrors=[]
+  if(max){
+    const shore=shorelineTiles(meshes)
+    for(const key of ['channel','water']){
+      meshes[key].renderOrder=key==='channel'?2:3
+      mirrors.push(riverMirror(scene,{},meshes[key],shore,false,b[key].bank))
+    }
+    scene.onBeforeRender=function(renderer,active,camera,...rest){
+      before.call(this,renderer,active,camera,...rest)
+      for(const mirror of mirrors)mirror.reflect(renderer,camera)
+    }
+  }
   const removeCulling=cullScenery(scene,Object.values(meshes),trees.selectTrees)
   const finish=nightPaint(scene,meshes,lightMap,max)
   const ranges=[]
   for(const [key,mesh] of Object.entries(meshes)){
     const near=['hardware','pylons','relief','signals','walk','paint','rubber','bloom'].includes(key)
-    function add(tile,distance){
+    function add(tile,distance,upper=false){
       const {center,radius}=tile.geometry.boundingSphere
+      // High mist takes over from street fog above ten metres. A tile
+      // containing a window wall or raised trim must survive that fade.
+      const top=tile.geometry.boundingBox?.max.y??center.y+radius
+      if(upper&&(key==='city'||top>10))distance=skyline.value
       ranges.push({tile,x:center.x,z:center.z,range:(distance+radius)**2})
     }
-    const far=['city','foundation','props','metal','lights','water'].includes(key)
+    const upper=['city','props','metal','lights'].includes(key)
+    const far=upper||key==='foundation'||key==='water'||key==='channel'
     // The camera can trail the driver between 8 m tile checks. Let
     // the per-vertex fade finish before switching off a whole tile.
-    const limit=key==='relief'?trim.outer+24:near?(max?249:173):far?skyline.value:max?671:479
-    mesh.traverse(tile=>add(tile,limit))
+    const limit=key==='relief'?trim.outer+24:near?(max?249:173):far?(max?1210:801):max?671:479
+    mesh.traverse(tile=>add(tile,limit,upper))
     const mirror=weather.reflected.children.find(m=>m.geometry===mesh.geometry)
     mirror?.traverse(tile=>add(tile,near?83:198))
   }
@@ -126,6 +150,7 @@ function gothamScenery(root,max,scene,buildings,scans,photos){
     },
     dispose(){
       finish.dispose()
+      for(const mirror of mirrors)mirror.dispose()
       removeCulling()
       trees.dispose?.()
       weather.dispose()
