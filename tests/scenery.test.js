@@ -1,12 +1,77 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Box3,Frustum,Matrix4,Scene,PerspectiveCamera,Texture,Vector3,BufferAttribute,BufferGeometry} from '../vendor/three.core.min.js'
-import {Batch,shareColors,localIndices,packScenery} from '../scenery.js'
+import {Batch,shareColors,localIndices,packScenery,packOwnedScenery,reserveQuads} from '../scenery.js'
+import {CityProps} from '../city-props.js'
 import {cullScenery,scenerySections} from '../scenery-culling.js'
 
 function panel(b,x,z,tint=0xffffff,uv=[0,0,1,1]){
   b.quad([x,0,z],[x+1,0,z],[x+1,1,z],[x,1,z],tint,uv)
 }
+
+test('reserved Gotham batches grow without rounding corners or drawing unused faces',()=>{
+  const regular=new Batch('Shop',new Texture()),small=new Batch('Shop',new Texture())
+  const large=new Batch('Shop',new Texture()),empty=new Batch('No shops')
+  const seal=reserveQuads([[small,1],[large,12],[empty,6]])
+  // The first two positions round to the same float. Only identical
+  // doubles may share a corner in the original mesh.
+  for(const b of [regular,small,large]){
+    for(const x of [833.13,833.130001,833.13,966.43,1056]){
+      panel(b,x,110.1,0xd6c798,[64.58,-2,64.81,4.125])
+    }
+  }
+  seal()
+  assert.equal(empty.finish(new Scene()),undefined)
+  panel(empty,0,0)
+  assert.equal(empty.pos.length,12)
+  assert.throws(()=>reserveQuads([[empty,1]]),/before building/)
+  for(const b of [small,large]){
+    for(const key of ['pos','coords','tints'])assert.deepEqual([...b[key]],regular[key])
+  }
+  const reference=regular.finish(new Scene())
+  for(const b of [small,large]){
+    const mesh=b.finish(new Scene())
+    for(const name of ['position','color','uv']){
+      assert.deepEqual(mesh.geometry.attributes[name].array,reference.geometry.attributes[name].array)
+    }
+    assert.deepEqual(mesh.geometry.index.array,reference.geometry.index.array)
+    panel(b,1,0)
+    assert.equal(b.finish(new Scene()).geometry.index.count,6)
+  }
+})
+
+test('Midtown releases replaced buffers while mirrors and breakable lamps share the packed vertices',()=>{
+  const b=new Batch('Gotham · standards',new Texture())
+  const seal=reserveQuads([[b,17002]])
+  const props=new CityProps(()=>0)
+  for(let i=0;i<17000;i++)panel(b,i,0,i%2?0xa0b0c0:0x405060)
+  const lamp=props.fixture('lamp',17000,0,.3,.3,7.8,[b],joint=>{
+    panel(b,17000,0)
+    joint()
+    panel(b,17003,0)
+  })
+  seal()
+  props.tag()
+  assert.ok(b.mat.userData.motionMargin>=22)
+  const scratch=b.pos
+  const mesh=b.finish(new Scene(),true,1000),mirror=mesh.clone()
+  const {position,color}=mesh.geometry.attributes
+  packOwnedScenery(mesh)
+  if(ArrayBuffer.prototype.transfer){
+    for(const source of [scratch,position.array,color.array])assert.equal(source.byteLength,0)
+  }
+  assert.ok(mesh.geometry.attributes.color.palette)
+  props.bind({hardware:mesh})
+  assert.deepEqual(lamp.pieces.map(p=>[p.arm,p.count]),[[false,4],[true,4]])
+  mesh.traverse(({geometry})=>{
+    for(const a of Object.values(geometry.attributes))a.onUploadCallback()
+  })
+  const {position:arm,first}=lamp.pieces[1]
+  assert.equal(arm.getX(first),17003)
+  arm.setY(first,3)
+  assert.equal(mirror.children.at(-1).geometry.attributes.position.getY(first),3)
+  assert.equal(lamp.pieces[0].position.getY(lamp.pieces[0].first),0)
+})
 
 test('a new block starts with an empty corner lookup even at the same address',()=>{
   const batch=new Batch('Streamed shop',new Texture())

@@ -244,6 +244,24 @@ export function packScenery(mesh,palette=true) {
   staticScenery(mesh);
 }
 
+// Release large scratch allocations before driving where the browser
+// supports it. Older engines reclaim them with the next collection.
+function releaseBuffer(array) {
+  if(array.byteLength>=262144)array.buffer.transfer?.(0);
+}
+
+// For freshly built batches whose only other views (e.g. wet road
+// mirrors) share the geometry itself. The palette and local indices
+// can replace every tile's copy of an attribute in a single pass.
+export function packOwnedScenery(mesh) {
+  const attributes=mesh.geometry.attributes;
+  const sources=Object.entries(attributes);
+  packScenery(mesh);
+  for(const [key,{array}] of sources){
+    if(array.buffer!==attributes[key].array.buffer)releaseBuffer(array);
+  }
+}
+
 // Only for immutable surfaces owned by a single map. Keep dimensions
 // after upload, and leave the GPU texture and its version untouched.
 function uploadedSheet(texture) {
@@ -261,6 +279,50 @@ export function staticSheet(texture) {
     texture.onUpdate=uploadedSheet;
   }
   return texture;
+}
+
+// A city can append several million positions to a single batch.
+// Keep the same precision as ordinary arrays for corner comparisons.
+class FaceList {
+  constructor(size) {
+    this.data=new Float64Array(size);
+    this.length=0;
+  }
+  push() {
+    let data=this.data;
+    const first=this.length,end=first+arguments.length;
+    if(end>data.length){
+      const more=new Float64Array(Math.max(end,data.length*2));
+      more.set(data);
+      releaseBuffer(data);
+      this.data=data=more;
+    }
+    for(let i=0;i<arguments.length;i++)data[first+i]=arguments[i];
+    this.length=end;
+  }
+  view() {
+    if(this.length)return this.data.subarray(0,this.length);
+    releaseBuffer(this.data);
+    return [];
+  }
+}
+
+// During construction these batches only append quads and record
+// offsets. Expose just the filled ranges before reading any vertices.
+export function reserveQuads(plan) {
+  for(const [batch,count] of plan){
+    if(batch.pos.length||batch.perCorner)throw new Error('Reserve quads before building the batch');
+    batch.pos=new FaceList(count*12);
+    batch.tints=new FaceList(count*3);
+    batch.coords=new FaceList(count*4);
+  }
+  return ()=>{
+    for(const [batch] of plan){
+      batch.pos=batch.pos.view();
+      batch.tints=batch.tints.view();
+      batch.coords=batch.coords.view();
+    }
+  };
 }
 
 // Static scenery with the same material is collected in a
@@ -331,7 +393,14 @@ export class Batch {
     const mesh=this.buildMeshes(scene,pack(this),tiled,tileSize);
     // Animated scenery can retain references to the batch through its
     // callbacks. Keep the packed attributes and release the build arrays.
-    this.pos.length=this.tints.length=this.coords.length=0;
+    if(this.pos instanceof Float64Array){
+      releaseBuffer(this.pos);
+      releaseBuffer(this.tints);
+      releaseBuffer(this.coords);
+      this.pos=[];
+      this.tints=[];
+      this.coords=[];
+    }else this.pos.length=this.tints.length=this.coords.length=0;
     if(this.indices)this.indices.length=0;
     this.indices=null;
     this.perCorner=false;

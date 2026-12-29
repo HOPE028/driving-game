@@ -1,4 +1,4 @@
-import {Batch,groundTexture,paintDetail,rubberTexture,packScenery} from './scenery.js'
+import {Batch,groundTexture,paintDetail,rubberTexture,reserveQuads,packOwnedScenery} from './scenery.js'
 import {createShadowGround} from './shadow-ground.js'
 import {bindWeather} from './wet-weather.js'
 import {cullScenery} from './scenery-culling.js'
@@ -65,6 +65,12 @@ function gothamScenery(root,max,scene,buildings,scans,photos){
     lights:new Batch('Gotham · lamps'),
     solids:new CityProps(gotham.heightNear)
   }
+  // Midtown and both waterfronts are built together. Start near the
+  // measured face counts so the large arrays rarely have to grow.
+  const finishQuads=reserveQuads([
+    [b.hardware,330000],[b.relief,max?245000:12000],[b.props,max?85000:54000],
+    [b.metal,max?126000:111000],[b.lights,66000],[b.city,30000],[b.foundation,24000]
+  ])
   b.frame=streets(b)
   const lightMap=lamps(b,max)
   b.water=river(lightMap,clock,rain,max?tideHeight:null)
@@ -79,6 +85,7 @@ function gothamScenery(root,max,scene,buildings,scans,photos){
   const trees=landscape(root,b,max&&photos,clear,lightMap)
   roadworks(b,gotham.bay)
   const trains=elevatedLine(root,b,max)
+  finishQuads()
   b.solids.tag()
   const shadowGround=createShadowGround({road:b.road,paint:b.paint,grass:b.walk})
   const meshes={}
@@ -95,7 +102,7 @@ function gothamScenery(root,max,scene,buildings,scans,photos){
   if(meshes.panes)fadeBuilding(meshes.panes.material,glass)
   fadeBuilding(meshes.relief.material,trim,false,true)
   meshes.relief.traverse(tile=>{tile.renderOrder=trimOrder})
-  for(const mesh of Object.values(meshes))packScenery(mesh)
+  for(const mesh of Object.values(meshes))packOwnedScenery(mesh)
   b.solids.bind(meshes)
   b.solids.debris=cityDebris(root,max,gotham.heightNear)
   // The inner channel sits 4.15 m above the harbour. Draw it first so
