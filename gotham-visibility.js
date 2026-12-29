@@ -9,8 +9,9 @@ export function streetView(){
 
   // A deck is two opaque triangles with one continuous boundary.
   // Each edge and the eye define a plane. Only hide a box if it
-  // lies below both triangles and wholly inside all four planes.
-  const decks=[],hull=Array.from({length:4},()=>({}))
+  // lies below the triangles and inside the outer silhouette.
+  const decks=[],starts=new Map(),hull=Array.from({length:4},()=>({}))
+  const startEdge=0,rightEdge=3,endEdge=6,leftEdge=9
   let count=0,headroom
   function point(i,p,w){
     const q=hull[i]
@@ -26,7 +27,8 @@ export function streetView(){
     point(1,a,a.right??road.width)
     point(2,b,b.right??road.width)
     point(3,b,-(b.left??road.width))
-    const face=decks[count]??=new Float64Array(13)
+    const section=decks[count]??={face:new Float64Array(12)}
+    const face=section.face
     for(let i=0,j=0;i<4;i++,j+=3){
       const p=hull[i],q=hull[(i+1)%4],r=hull[(i+2)%4],s=hull[(i+3)%4]
       const nx=q.y*p.z-q.z*p.y,ny=q.z*p.x-q.x*p.z,nz=q.x*p.y-q.y*p.x
@@ -39,21 +41,37 @@ export function streetView(){
       face[j+1]=ny*scale
       face[j+2]=nz*scale
     }
-    face[12]=Math.min(a.y,b.y)-.1
+    section.height=Math.min(a.y,b.y)-.1
+    section.road=road
+    section.end=b
+    starts.set(a,section)
     count++
+  }
+  // The minimum signed distance across all eight corners, or the
+  // maximum when the two bounds are passed in reverse order.
+  function margin(f,j,min,max){
+    const a=f[j],b=f[j+1],c=f[j+2]
+    return a*((a>0?min:max).x-x)+b*((b>0?min:max).y-y)+c*((c>0?min:max).z-z)
   }
   function underneath({min,max}){
     // Upper storeys clear every deck we registered for this eye.
     if(!count||max.y>=y-headroom-.1)return false
-    surfaces:for(let i=0;i<count;i++){
-      const f=decks[i]
-      if(max.y>=f[12])continue
-      for(let j=0;j<12;j+=3){
-        const a=f[j],b=f[j+1],c=f[j+2]
-        const d=a*((a>0?min:max).x-x)+b*((b>0?min:max).y-y)+c*((c>0?min:max).z-z)
-        if(d<=.04)continue surfaces
+    for(let i=0;i<count;i++){
+      const first=decks[i]
+      // Start where the box first overlaps the projected road.
+      if(max.y>=first.height||margin(first.face,startEdge,min,max)<=.04||
+        margin(first.face,endEdge,max,min)<-.04)continue
+      // Two adjacent spans have opposite planes at their shared
+      // edge. Rays missing the end of one enter the start of the
+      // next. Keep both side planes and the height test for each.
+      let section=first
+      for(let steps=0;section&&steps<count;steps++){
+        const f=section.face
+        if(section.road!==first.road||max.y>=section.height)break
+        if(margin(f,rightEdge,min,max)<=.04||margin(f,leftEdge,min,max)<=.04)break
+        if(margin(f,endEdge,min,max)>.04)return true
+        section=starts.get(section.end)
       }
-      return true
     }
     return false
   }
@@ -62,6 +80,7 @@ export function streetView(){
     x=eye.x;y=eye.y;z=eye.z
     near=Math.max(2,clip*3)
     count=0
+    starts.clear()
     headroom=Math.max(.4,clip*3)
     active=false
     depth.fill(Infinity)

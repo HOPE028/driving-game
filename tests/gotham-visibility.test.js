@@ -59,7 +59,7 @@ test('a surveyed wall hides its far windows without covering a recessed storefro
   }
 })
 
-test('a flyover hides only parking boxes fully behind one paved span for this camera',()=>{
+test('a flyover hides only parking boxes fully behind the pavement for this camera',()=>{
   const view=streetView(),eye={x:0,y:11,z:6}
   const a={x:0,y:9,z:0,nx:1,nz:0},b={...a,z:-32}
   const span={road:{kind:'highway',width:13},a,b,mid:{x:0,z:-16}}
@@ -78,6 +78,35 @@ test('a flyover hides only parking boxes fully behind one paved span for this ca
   view.begin({...eye,y:1.7})
   view.deck(span)
   assert.ok(!view.underneath(car(4,-66)),'the driver can see under the deck')
+})
+
+test('adjoining flyover spans hide a row only across continuous pavement',()=>{
+  const view=streetView(),eye={x:0,y:11,z:6}
+  const road={kind:'highway',width:13}
+  const at=z=>({x:0,y:9,z,nx:1,nz:0})
+  const a=at(0),b=at(-32),c=at(-34),d=at(-52)
+  const span=(a,b,route=road)=>({road:route,a,b,mid:{x:0,z:(a.z+b.z)/2}})
+  // The sightlines from the tyres to the roof cross the road at
+  // z = -28 to -38. The middle span covers neither end of the car.
+  const car=bounds(0,-182,0,2.25,2.7)
+  view.begin(eye)
+  view.deck(span(c,d))
+  view.deck(span(a,b))
+  assert.ok(!view.underneath(car),'an unregistered middle span leaves a gap')
+  view.deck(span(b,c))
+  assert.ok(view.underneath(car),'the tile order can differ from the road order')
+  assert.ok(!view.underneath(bounds(60,-182,0,2.25,2.7)),'the roof clears the shoulder')
+  view.begin(eye)
+  view.deck(span(a,b))
+  view.deck(span(c,d))
+  assert.ok(!view.underneath(car),'a second camera must register the middle span too')
+  view.deck(span(b,c,{kind:'ramp',width:4}))
+  assert.ok(!view.underneath(car),'a different road cannot close a gap')
+  view.begin(eye)
+  view.deck(span(a,b))
+  view.deck(span(b,c))
+  view.deck(span(c,{...d,right:2,z:-39}))
+  assert.ok(!view.underneath(bounds(26,-182,0,2.25,2.7)),'the last shoulder narrows')
 })
 
 test('angled facades hide traffic behind the wall but leave the adjacent street visible',()=>{
