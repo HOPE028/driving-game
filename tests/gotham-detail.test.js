@@ -226,13 +226,14 @@ test('Gotham puddles follow the car between street captures and leave secondary 
 test('Midtown prepares hidden trees and the street shaders once in the driving view, before the river mirrors',()=>{
   const scene=new Scene(),root=new Group(),reflected=new Scene(),camera=new PerspectiveCamera()
   const signal=new Mesh(),walk=new Mesh(),park=new InstancedMesh(new BoxGeometry(),new MeshStandardMaterial(),5)
+  const panes=new Mesh(undefined,shopGlass().mat)
   const data=new DataTexture()
   signal.material.map=data
   walk.material.map=data
   park.geometry.setAttribute('botany',park.geometry.attributes.position)
   park.count=0
   park.visible=false
-  root.add(walk,park,signal)
+  root.add(walk,park,signal,panes)
   scene.add(root,new AmbientLight())
   const events=[],draws=[]
   let unloaded=0,treeUploads=0,target
@@ -243,7 +244,7 @@ test('Midtown prepares hidden trees and the street shaders once in the driving v
     compile(group,eye,original){
       assert.equal(eye,camera)
       assert.equal(original,scene)
-      assert.deepEqual(group.children,[walk,signal,park])
+      assert.deepEqual(group.children,[walk,signal,panes,park])
       events.push('shaders')
     },
     initTexture(image){assert.equal(image,data);events.push('image')},
@@ -251,9 +252,10 @@ test('Midtown prepares hidden trees and the street shaders once in the driving v
     render(layers){
       assert.equal(this.autoClear,false)
       const meshes=layers.children.filter(m=>m.isMesh)
-      assert.deepEqual(meshes.map(m=>m.material),[walk.material,signal.material,park.material])
-      const [ground,lights,tree]=meshes
+      assert.deepEqual(meshes.map(m=>m.material),[walk.material,signal.material,panes.material,park.material])
+      const [ground,lights,glass,tree]=meshes
       assert.equal(ground.geometry,lights.geometry)
+      assert.equal(ground.geometry,glass.geometry)
       assert.deepEqual([...ground.geometry.attributes.position.array],Array(9).fill(0))
       assert.equal(tree.geometry,park.geometry)
       assert.equal(tree.count,1)
@@ -269,7 +271,7 @@ test('Midtown prepares hidden trees and the street shaders once in the driving v
   }
   const trees={prepare(){treeUploads++}}
   const mirrors=[{reflect(){events.push('river')}}]
-  const remove=prepareGothamView(scene,{root,meshes:{walk,signals:signal,road:new Mesh()},trees,reflected},mirrors)
+  const remove=prepareGothamView(scene,{root,meshes:{walk,signals:signal,panes,road:new Mesh()},trees,reflected},mirrors)
   function render(t){
     target=t
     scene.onBeforeRender(renderer,scene,camera,t)

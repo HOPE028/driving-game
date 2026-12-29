@@ -39,7 +39,47 @@ export function clockFace(f,signs,body,u,y,v,w,gain=1){
   }
 }
 
-export const shop=i=>panel(8+(i>>1),1,.493,0,i%2?.004:.503)
+// County backs the windows with the same room, but mounts a separate
+// sign above it. The top quarter of each display holds four nameplates.
+export const shop=i=>panel(8+(i>>1),1,.364,0,i%2?.004:.503)
+
+export function storefront(b,p,u,y,v,w,h,style,color=0xffffff,light=1){
+  // Keep a double-width unit on the quays from stretching its doorway.
+  const count=Math.max(1,Math.round(w/12)),span=w/count
+  for(let j=0;j<count;j++){
+    const cx=u+span*(j+.5-count/2),i=(style+j*3)&7
+    const [x,,z]=p.at(cx,0,v)
+    // Adjacent narrow buildings can have the same use. Give their
+    // tenants a stable identity, even around angled street corners.
+    const id=Math.floor((x+z)/6)&3
+    const label=panel(8+(i>>1),.488,.054,.006+.5*(id&1),
+      (i%2?0:.5)+.379+.0625*(id>>1))
+    const foot=y-h*.5,room=h*.744,board=h-room
+    const glow=.76+(Math.round(x*17+z*7)&7)*.055
+    p.wall(b.city,cx,foot+room*.5,v,span,room,shop(i),color,light*glow)
+    p.wall(b.city,cx,foot+room+board*.5,v,span,board,label,color,light)
+    // Bake the same colour and intensity into the pavement and paint
+    // reflections. Each tenant has its own pool across long facades.
+    if(i===7)continue
+    b.spill(p.at(cx,0,v-1.62),Math.min(8.5,span*.69),shopLight[i],.45*light*glow)
+    // The door sits back between two projecting display cases.
+    // The glass finishes below the sign.
+    if(!b.panes)continue
+    const mid=foot+.353*h,height=h*.62,front=v-.29,door=v-.054
+    const pane=(x,d,w)=>p.wall(b.panes,x,mid,d,w,height,undefined,0xbcd8f2)
+    pane(cx,door,.302*span)
+    for(const side of [-1,1]){
+      const frame=cx+side*.153*span
+      pane(cx+side*.307*span,front,.302*span)
+      const edge=(a,t)=>p.at(frame,mid+t*height*.5,a)
+      b.relief.quad(edge(door,-1),edge(front,-1),edge(front,1),edge(door,1),0x41393a)
+      p.wall(b.relief,frame-side*.012,mid,front-.012,.072,height,undefined,0x212331)
+      p.wall(b.relief,frame+side*.034,mid,front-.012,.02,height,undefined,0xb89668)
+      p.wall(b.relief,cx+side*.307*span,foot+h*.053,front-.012,.308*span,h*.088,undefined,0x17202c)
+    }
+  }
+}
+
 export const blade=i=>panel(13,.119,1,(i%8)/8+.003)
 export const streetSign=id=>panel(14,.244,.117,(id%4)*.25+.003,.879-(id>>2)*.125)
 function atlasShader(shader){
@@ -111,19 +151,200 @@ function atlas(name,res,seed){
 }
 
 const storefronts=[
-  ['A T L A S    •    B A N K','#1d2532','#ffc878'],['L U N A    C A F É','#4e141d','#ffb48d'],
-  ['24   /   7     M A R K E T','#184544','#a7fff0'],['O R P H E U M','#201832','#ff79af'],
-  ['B R O A D W A Y   H O T E L','#11213b','#ffdaa0'],['N O R T H   S T A R','#2d283d','#cabaff'],
-  ['G R A N D    L O B B Y','#242939','#deedf8'],['P A R K I N G    ↓','#182434','#9be6ff']
+  [['A T L A S   •   B A N K','CIVIC TRUST','Mercer & Co.','UNION SAVINGS'],'#1d2532','#ffc878'],
+  [['L U N A   C A F É','CORNER DINER','Hazel Bakery','DAWN COFFEE'],'#4e141d','#ffb48d'],
+  [['24  /  7   MARKET','FRESH FOODS','Grove Grocery','QUICK MART'],'#184544','#a7fff0'],
+  [['O R P H E U M','AFTER HOURS','Velvet Room','MARQUEE JAZZ'],'#201832','#ff79af'],
+  [['BROADWAY HOTEL','THE MONARCH','Hotel Crescent','REGENT SUITES'],'#11213b','#ffdaa0'],
+  [['N O R T H   S T A R','CITY RECORDS','Westside Books','PAPER & INK'],'#2d283d','#cabaff'],
+  [['G R A N D   L O B B Y','PARK GALLERY','Crown House','ARTS CENTER'],'#242939','#deedf8'],
+  [['P A R K I N G   ↓','CITY GARAGE','Night Parking','AUTO PARK'],'#182434','#9be6ff']
 ]
+const shopLight=storefronts.map(([,,ink])=>parseInt(ink.slice(1),16))
 const blades=['HOTEL','PALACE','DINER','PARK','JAZZ','GOTHAM','METRO','PLAZA']
 const signs=['9 AV','8 AV','7 AV','6 AV','5 AV','RIVER DR','QUAY ST','EXPWY ↑',
   'PARK S','58 ST','57 ST','56 ST','55 ST','54 ST','53 ST','52 ST',
   '51 ST','50 ST','49 ST','48 ST','47 ST','46 ST','45 ST','MARKET ST',
   'DOCK ST','ADAMS AV','EAST TUNNEL','TIMES SQ  ↑','CROWN ST','FOUNDRY','SHIPWRIGHT','WESTPORT ST']
 
-export function nightAtlas(max){
-  const {c,random,rect,gradient,disc,text,patch,batch}=atlas('Gotham · masonry and glass',max?3072:2048,2109)
+function shopDoor({c,gradient,rect,disc},x,right,i,base,ink,streetFront){
+  // Keep an aisle clear through the middle. The floor joins
+  // and ceiling lights narrow towards the back entrance.
+  c.save()
+  c.translate(x+(right?76:0),0)
+  if(right)c.scale(-1,1)
+  gradient(0,108,76,72,'#554538','#322d35',ink,base)
+  gradient(0,180,76,50,'#795c45','#bb9265','#362d32')
+  for(let j=0;j<4;j++){
+    const a=10+j*12
+    rect(a,116+8*j-j*j*.6,71-a,2,'#fff5d5')
+    rect(a,223-j*17+j*j*2,76-a,1,'#191b287b')
+  }
+  c.save()
+  c.beginPath()
+  c.moveTo(0,107)
+  c.lineTo(49,141)
+  c.lineTo(49,181)
+  c.lineTo(0,227)
+  c.clip()
+  gradient(0,108,50,120,base,ink,'#744436','#191820')
+  for(const a of [7,24,36,44]){
+    rect(a,120,3,105,'#271e26b3')
+    rect(a+3,132,1,67,'#fdce8c')
+  }
+  c.restore()
+  rect(49,141,27,40,'#47323d')
+  gradient(54,144,22,31,ink,base,'#191a23')
+  if(!right){
+    rect(23,169,39,28,'#352126')
+    rect(23,168,39,3,'#f7c18a')
+  }
+  if(i===2||i===5){
+    for(let s=0;s<3;s++){
+      rect(3,151+9*s,21,3,'#4c2a22')
+      rect(5,145+9*s,16,6,ink)
+    }
+  }else if(i===1||i===3){
+    rect(29,112,1,32,'#482424')
+    disc(29,145,4,'#ffdca6')
+  }
+  gradient(0,111,76,114,'#151d3085','#1722394a','#1b233295')
+  for(const a of [25,74])rect(a,108,3,119,'#101522')
+  rect(0,106,76,5,'#171c28')
+  if(streetFront){
+    rect(60,160,6,34,'#12131e')
+    rect(61,161,3,32,ink)
+  }
+  rect(1,225,74,6,'#373640')
+  c.restore()
+}
+
+function shopDisplays(sheet,streetFront){
+  const {c,random,gradient,rect,disc,text,patch}=sheet
+  // Warm storefronts sit behind their own mullions and display plinths.
+  for(let i=0;i<8;i++)patch(8+(i>>1),()=>{
+    c.translate(0,i%2*256)
+    const [names,base,ink]=storefronts[i]
+    gradient(0,0,512,256,'#131723','#494849','#181e2d')
+    // Two rows of two, from the bottom like panel(). Leave enough
+    // space around the letters for the lower mip levels and trim.
+    if(streetFront)for(let j=0;j<4;j++){
+      const x=(j&1)*256,y=j<2?32:0
+      rect(x,y,256,32,base)
+      if(j===0||j===2)for(const edge of [8,29])rect(x+6,y+edge,244,1,ink+'b0')
+      else for(const edge of [10,246])for(let k=0;k<3;k++)disc(x+edge,y+13+k*6,1.34,ink)
+      c.shadowBlur=2
+      c.shadowColor=ink
+      text(names[j],x+128,y+20.5,j===2?14.8:13.6,210,ink,j===2?'italic Georgia':j%2?'bold Arial':'bold Georgia')
+      c.shadowBlur=0
+    }
+    if(i===7){
+      gradient(20,76,472,160,'#131b25','#202330','#0b111c')
+      for(let y=80;y<230;y+=8)rect(20,y,472,2,'#60768c58')
+      for(const x of [30,454])rect(x,98,26,5,'#ffa75b')
+      if(streetFront)text('P',256,151,64,50,'#a6c9dd')
+      return
+    }
+    for(let k=0;k<6;k++){
+      const x=19+79*k
+      const doorway=k===2||k===3
+      const right=k>=3,outer=k===0||k===5
+      gradient(x,78,76,163,'#181824','#735449',ink,base,'#101524')
+      if(i===2||i===5){
+        // Shelves recede into a dark case. Bright chips pick up the
+        // strip lights at the front of each shelf.
+        for(let j=0;j<4;j++){
+          const y=112+j*25
+          gradient(x,y-1,76,22,'#48383b','#201d24')
+          for(let n=0;n<10;n++){
+            const h=5+random()*14,lit=random()
+            rect(x+7*n+2,y+19-h,5,h,lit>.72?ink:lit>.4?'#b17552':'#494557')
+            rect(x+7*n+2,y+22-h,5,1.4,'#e8c691a6')
+          }
+          rect(x,y+18,76,4,'#231f2c')
+          rect(x,y+18,76,1,'#d5a773')
+        }
+      }else if(i===4||i===6||i===0||!streetFront&&i===3){
+        // See the length of a lobby across several panes. A reception
+        // desk and a single clock sit between the end columns.
+        gradient(x,97,76,136,ink,'#996548','#3d3037',base,'#271b23')
+        if(outer){
+          const col=right?49:2
+          gradient(x+col,88,25,142,'#1d1a22','#867157','#362832')
+          rect(x+col+3,90,3,126,ink)
+          rect(x+col+16,90,5,137,'#18151e73')
+          const art=x+(right?5:34)
+          rect(art,122,35,46,'#2e1d19')
+          rect(art+3,125,29,40,'#b47a4d')
+          gradient(art+5,127,25,35,base,'#ceb99c','#503033')
+        }else{
+          rect(x,171,76,27,'#30232a')
+          rect(x,170,76,3,ink)
+          rect(x,175,76,1,'#96775f')
+          for(let t=3;t<76;t+=8)rect(x+t,179,2,17,'#60483b')
+          if(k===1){
+            c.save()
+            c.translate(x+35,129)
+            c.scale(.78,1)
+            disc(0,0,15,'#482c24')
+            disc(0,0,13,ink)
+            c.restore()
+            rect(x+34,119,2,11,'#302536')
+            rect(x+34,128,7,2,'#302536')
+          }else if(k===4){
+            for(const y of [117,124,131,138,145])rect(x+15,y,45,2,'#331f246e')
+            rect(x+20,158,24,13,'#1f202d')
+          }
+        }
+        for(let j=0;j<4;j++)rect(x,209+j*j*2,76,1,'#e7b8824d')
+      }else{
+        // Tables, pendant shades and a backlit counter behind the glass.
+        gradient(x,98,76,137,base,ink,'#6c3836','#1c151d')
+        for(let j=0;j<3;j++){
+          for(let t=0;t<9;t++){
+            const q=(k*7+t*11+j*9)%5
+            rect(x+t*9,142+j*11+q,5,8-q,'#301c27aa')
+            rect(x+t*9+1,139+j*11+q,2,4,'#301c27aa')
+          }
+          rect(x,150+j*11,76,2,'#332031')
+        }
+        const lamp=outer?123:131
+        rect(x+36,87,2,lamp-87,'#121927')
+        disc(x+37,lamp+7,8,'#ffe1ad')
+        gradient(x+21,lamp-4,32,10,base,'#513139')
+        rect(x+13,185,51,5,'#27131b')
+        rect(x+30,190,12,38,'#18111c')
+        for(const u of [1,53]){
+          rect(x+u,176,20,52,'#170f17')
+          rect(x+u,177,20,4,'#ac5b51')
+        }
+      }
+      if(doorway){
+        shopDoor(sheet,x,right,i,base,ink,streetFront)
+      }else if(streetFront&&k===4&&(i===2||i===1)){
+        rect(x+6,121,64,26,'#181524')
+        rect(x+7,122,62,1,ink)
+        rect(x+7,145,62,1,ink)
+        text('OPEN',x+38,135,16,52,'#ffcb8a')
+      }
+      for(const y of [89,100])rect(x+12,y,52,2,'#fff1d7')
+      rect(x,78,76,163,'#11223d33')
+      rect(x+4,80,3,159,'#f5e6ca42')
+      gradient(x,78,76,16,'#090c18','#07101900')
+      rect(x-4,76,4,166,'#1b1c2d')
+      rect(x+16,105,1,128,'#c9e9ff4a')
+    }
+    for(const x of [0,494])gradient(x,64,18,192,base,'#736455','#2a2734')
+    for(let x=36;x<510;x+=44)disc(x,72,2,'#ffddae')
+    rect(0,241,512,15,'#161d2f')
+  })
+}
+
+// In the county, the model supplies the shop signs and door handles.
+// These same rooms sit behind the glass on both layouts.
+export function nightAtlas(max,streetFront=false){
+  const sheet=atlas('Gotham · masonry and glass',max?3072:2048,2109)
+  const {c,random,rect,gradient,disc,text,patch,batch}=sheet
   const stone=['#343746','#463239','#5b5554','#203044','#253343','#162134','#524b43','#393c50']
   for(let type=0;type<8;type++)patch(type,()=>{
     const glass=type>=3&&type<=5,rows=8,cols=type===6?4:8
@@ -196,79 +417,7 @@ export function nightAtlas(max){
     }
   })
 
-  // Warm storefronts sit behind their own mullions and display plinths.
-  for(let i=0;i<8;i++)patch(8+(i>>1),()=>{
-    c.translate(0,i%2*256)
-    const [brand,base,ink]=storefronts[i]
-    gradient(0,0,512,256,'#131723','#494849','#181e2d')
-    rect(6,5,500,65,base)
-    for(const y of [9,65])rect(10,y,492,2,ink)
-    c.shadowBlur=9;c.shadowColor=ink
-    text(brand,256,39,30,440,ink,i%2?'bold Arial':'bold Georgia')
-    c.shadowBlur=0
-    if(i===7){
-      gradient(20,76,472,160,'#131b25','#202330','#0b111c')
-      for(let y=80;y<230;y+=8)rect(20,y,472,2,'#60768c58')
-      for(const x of [30,454])rect(x,98,26,5,'#ffa75b')
-      text('P',256,151,64,50,'#a6c9dd')
-      return
-    }
-    for(let k=0;k<6;k++){
-      const x=19+79*k
-      gradient(x,78,76,163,'#1b2030',ink,base,'#101524')
-      for(let j=0;j<4;j++){
-        const y=112+j*25
-        if(i===2||i===5){
-          for(let n=0;n<10;n++){
-            const h=5+random()*14
-            rect(x+7*n,y+19-h,5,h,random()>.7?ink:'#342b33a0')
-          }
-          rect(x,y+18,74,4,'#231f2c')
-        }
-      }
-      if(i===4||i===6||i===0){
-        // Double-height lobby, illuminated ceiling, stone pilasters.
-        gradient(x,93,76,133,ink,base,'#192030')
-        for(const u of [2,59]){
-          rect(x+u,100,13,111,'#191e27')
-          rect(x+u+3,103,7,105,'#745d50')
-          rect(x+u+4,105,2,99,ink)
-        }
-        rect(x+19,149,36,49,'#121726')
-        rect(x+21,150,32,11,i===4?'#f2bd77':'#909db2')
-        for(const y of [184,192])rect(x+27,y,20,2,'#574234')
-        rect(x,207,76,4,'#cda083')
-        for(let j=0;j<5;j++)rect(x+6,214+j*5,61,2,'#303445')
-        disc(x+37,124,9,ink);disc(x+37,124,7,'#463223')
-        disc(x+37,124,3,ink)
-      }else if(i===3||i===1){
-        // Booths and pendant lights behind the street glass.
-        rect(x+36,87,2,47,'#121927')
-        disc(x+37,136,9,'#ffe1ad')
-        rect(x+19,123,36,13,base)
-        rect(x+28,164,19,27,'#ab705a')
-        rect(x+6,188,63,5,'#2d1927')
-        rect(x+32,192,9,42,'#0e1320')
-        for(const u of [1,53]){
-          rect(x+u,179,20,52,'#170f17')
-          rect(x+u,177,20,4,'#ac5b51')
-        }
-      }
-      rect(x+5,89,62,3,'#fff1d7')
-      rect(x,78,76,163,'#11223d53')
-      rect(x+4,80,3,159,'#f5e6ca42')
-      rect(x,78,76,5,'#080d18')
-      rect(x-4,76,4,166,'#1b1c2d')
-      rect(x+16,105,1,128,'#c9e9ff4a')
-      if(k===2||k===3){
-        gradient(x,78,76,163,'#141928','#3b384099','#1b2332')
-        rect(k===2?x+61:x+10,157,4,37,ink)
-      }
-    }
-    for(const x of [0,494])gradient(x,0,18,256,base,'#736455','#2a2734')
-    for(let x=36;x<510;x+=44)disc(x,72,2,'#ffddae')
-    rect(0,241,512,15,'#161d2f')
-  })
+  shopDisplays(sheet,streetFront)
   patch(12,()=>{
     rect(0,0,512,512,'#383f4e')
     for(let j=0;j<8;j++)for(let k=0;k<4;k++){

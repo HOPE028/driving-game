@@ -115,9 +115,10 @@ function building(b,lot,close){
     const single=n===1
     for(let i=0;i<n;i++){
       const u=-w/2+bay*(i+.5),id=tenant(lot,i,n)
-      const sample=loading?7:id==null?[0,4,6,4][variant]:[1,2,3,5][id%4]
-      const uv=shop(loading||!b.ultra?sample:atlas[interior(lot,id)])
-      uv[3]-=.129
+      // The display and furnished versions share a trade, including
+      // the backdrop left in place when the 3D shelves fade away.
+      const sample=loading?7:id==null?[0,4,6,4][variant]:atlas[interior(lot,id)]
+      const uv=shop(sample)
       f.wall(b.city,u,1.74,edge+recess(b,lot),bay+.01,3.64,uv,lot.tone,loading?.76:b.ultra?.86:1.2)
       if(!close){
         f.wall(b.metal,u,4.19,edge,bay,1.39,undefined,id==null?trim[k]:awning(id))

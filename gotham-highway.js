@@ -1,7 +1,7 @@
 import {tideHeight} from './gotham-bay.js'
 import {gotham} from './gotham-layout.js'
 import {tunnelStart,tunnelEnd} from './gotham-expressway.js'
-import {panel,windowPanel,shop,streetSign} from './gotham-art.js'
+import {panel,windowPanel,storefront,streetSign} from './gotham-art.js'
 import {cable} from './city-route-art.js'
 import {randomSequence} from './scenery.js'
 
@@ -262,8 +262,8 @@ function quayside(b,x,z,w,d,stories,seed){
     for(let j=0;j<n;j++){
       const bay=width/n,u=bay*(j+.5)-width/2
       const use=(address+3*j)&7
-      const plan=use===0?panel(15,.5,1):shop(use)
-      f.wall(b.city,u,1.52,v,bay+.01,4.4,plan,0xfff0df,use===0?.27:.8)
+      if(use===0)f.wall(b.city,u,1.52,v,bay+.01,4.4,panel(15,.5,1),0xfff0df,.27)
+      else storefront(b,f,u,1.52,v,bay+.01,4.4,use,0xfff0df,.8)
     }
     f.wall(b.metal,0,3.68,v-.1,width,.47,undefined,stone)
     b.spill(f.at(0,1,v-2),width*.5,address%3?0xffbe70:0x97c6ee,.4)

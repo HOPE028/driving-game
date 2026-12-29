@@ -2,7 +2,7 @@ import {gotham,clip} from './gotham-layout.js'
 import {tideHeight} from './gotham-bay.js'
 import {riverLevel} from './gotham-river.js'
 import {streetlamp} from './gotham-lamps.js'
-import {windowPanel,shop} from './gotham-art.js'
+import {windowPanel,storefront} from './gotham-art.js'
 import {cable} from './city-route-art.js'
 import {randomSequence} from './scenery.js'
 
@@ -53,11 +53,7 @@ function apartment(b,x,z,w,d,h,random,max,front,end){
       const {box,wall}=p
       // Keep the silhouette and windows above the neighbours, without
       // building hidden awnings and balconies inside a shared wall.
-      const bays=street?Math.max(1,Math.round(len/15)):0
-      for(let i=0;i<bays;i++){
-        const u=len*((i+.5)/bays-.5)
-        wall(b.city,u,2.72,0,len/bays,5.44,shop((kind+i)%8),0xffffff,.93)
-      }
+      if(street)storefront(b,p,0,2.72,0,len,5.44,kind,0xffffff,.93)
       const foot=street?5.4:0,seed=Math.round(x*91+z*17+len*11)+k
       wall(b.city,0,(base+foot)/2,0,len,base-foot,windowPanel(kind,len/23,(base-foot)/24,seed),accent)
       if(street)box(0,5.45,-.32,len+.08,.42,.86,steel)
@@ -179,7 +175,7 @@ function viaduct(b,max){
       p.box(0,10.38,0,w,1.8,25,steel,b.metal)
       for(const k of sides){
         const face=b.frame(x,z+k*9,k,0)
-        face.wall(b.city,0,2.66,-.06,w-.86,5.32,shop(5),0xd1c8c2,.74)
+        storefront(b,face,0,2.66,-.06,w-.86,5.32,5,0xd1c8c2,.74)
         face.box(0,5.58,-.28,w,.43,.73,stone,b.metal)
         face.box(w*.5,4.65,-.33,1.2,9.3,1.02,steel,b.metal)
         if(max){

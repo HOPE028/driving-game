@@ -1,6 +1,6 @@
 import {ShapeUtils,Vector2} from 'three'
 import {randomSequence} from './scenery.js'
-import {clockFace,panel,windowPanel,shop,blade} from './gotham-art.js'
+import {clockFace,panel,windowPanel,storefront,blade} from './gotham-art.js'
 import {gotham} from './gotham-layout.js'
 import {buildingFaces} from './gotham-buildings.js'
 
@@ -42,7 +42,7 @@ function crown(b,frame,x,z,base,width,depth,h,kind){
 // the windows of a whole office block behind this layer.
 function shopFront(b,p,wall,spec,random,max){
   const {w,h,dx,dz,x,z}=wall,{type,store,theatre}=spec
-  const {at,box}=p
+  const {box}=p
   const lit=store===1||store===3||store===4
   const livery=[0xc0a170,0x833246,0x426660,0x87406a,0x293850,0x72667a,0x66666e,0x444755][store]
   box(0,5.29,-.19,w+.04,.54,.63,slate,b.relief)
@@ -78,7 +78,6 @@ function shopFront(b,p,wall,spec,random,max){
       face.wall(b.city,0,10.6,-.19,1.47,7.95,blade(sign),0xffffff,1.35)
     }
   }
-  if(lit&&w>7)b.spill(at(0,0,-3.1),Math.min(11,w*.6),neon[store],.18)
 }
 
 // New York side streets have a finer silhouette than the office towers.
@@ -317,11 +316,7 @@ export function architecture(b,buildings,max){
       if(enclosing||!front)continue
       if(entrance)civicEntrance(b,p,wall,precinct)
       if(retail){
-        const count=Math.max(1,Math.round(w/12))
-        for(let j=0;j<count;j++){
-          const u=w*((j+.5)/count-.5)
-          p.wall(b.city,u,2.68,0,w/count,5.36,shop((store+j*3)%8))
-        }
+        storefront(b,p,0,2.68,0,w,5.36,store)
         shopFront(b,p,wall,{type,store,theatre:times},random,max)
         if(max&&!times&&(type===7||type===1)&&w>8&&h>14)fireEscape(b,p,w,h)
       }
@@ -338,7 +333,10 @@ export function architecture(b,buildings,max){
     if(enclosing)continue
     if(!courthouse&&h>59&&r-l>15&&d-a>15&&ring.length<18){
       crown(b,b.frame,x,z,h,(r-l)*.63,(d-a)*.63,Math.min(h*.52,50),type)
-    }else if(max&&r-l>11&&d-a>12&&random()<.52){
+    }else if(r-l>11&&d-a>12&&random()<.52){
+      // Draw the same random number on both presets so skipping a
+      // rooftop never changes the next building or its tenants.
+      if(!max)continue
       const tower=b.frame(x,z,1,0)
       if((type===1||type===7)&&h<46){
         waterTank(b,tower,h)

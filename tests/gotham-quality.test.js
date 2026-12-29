@@ -2,7 +2,9 @@ import {courtSites} from './gotham-nodes.js'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {registerHooks} from 'node:module'
-import {clockFace} from '../gotham-art.js'
+import {readFileSync} from 'node:fs'
+import {decodeBuildings} from '../gotham-buildings.js'
+import {clockFace,storefront} from '../gotham-art.js'
 import {Batch} from '../scenery.js'
 import {CityProps} from '../city-props.js'
 import {streetTrees,treeTrunk} from '../gotham-avenues.js'
@@ -26,7 +28,81 @@ const hooks=registerHooks({resolve(id,ctx,next){
   return {url:new URL('../vendor/three.module.min.js',import.meta.url).href,shortCircuit:true}
 }})
 const {streets}=await import('../city-scenery.js')
+const {architecture}=await import('../gotham-architecture.js')
 hooks.deregister()
+
+test('Midtown keeps its skyline, signs and lit rooms when rooftop detail changes',()=>{
+  const data=readFileSync(new URL('../models/gotham.bin',import.meta.url))
+  const survey=decodeBuildings(data.buffer.slice(data.byteOffset,data.byteOffset+data.byteLength))
+  function build(max){
+    const ignore={quad(){}},city=new Batch('walls')
+    const b={city,props:ignore,relief:ignore,signs:new Batch('screens'),lights:ignore,
+      panes:max?ignore:null,solids:{addBox(){}},halo(){},spill(){}}
+    b.frame=streets(b)
+    architecture(b,survey,max)
+    return city
+  }
+  const full=build(true),fast=build(false)
+  assert.deepEqual(fast.pos,full.pos)
+  assert.deepEqual(fast.coords,full.coords)
+  assert.deepEqual(fast.tints,full.tints)
+  const labels=new Set()
+  for(let j=0;j<full.coords.length;j+=4){
+    const [u,v,U,V]=full.coords.slice(j,j+4)
+    if(v<32||v>=64||V-v>.06)continue
+    assert.ok(U-u<.5&&Math.floor(u*2)===Math.floor(U*2))
+    assert.equal(Math.floor(v*16),Math.floor(V*16))
+    labels.add(u+','+v)
+  }
+  assert.equal(labels.size,32)
+})
+
+test('street glass fits the display below each sign and clears parking shutters',()=>{
+  const frame=streets({})(0,0,1,0)
+  const city=new Batch('shops'),panes=new Batch('glass'),relief=new Batch('frames')
+  const pools=[]
+  storefront({city,panes,relief,spill:pos=>pools.push(pos)},frame,0,2.68,0,24,5.36,4)
+  // One hotel and one garage share a 24 m frontage.
+  assert.equal(pools.length,1)
+  assert.equal(pools[0][0],-6)
+  assert.equal(city.pos.length,4*12)
+  assert.equal(panes.pos.length,3*12)
+  for(let i=0;i<panes.pos.length;i+=12){
+    assert.ok(panes.pos[i]>-12&&panes.pos[i+3]<0)
+    assert.ok(panes.pos[i+1]>0&&panes.pos[i+7]<city.pos[13])
+    assert.ok(panes.pos[i+2]>city.pos[2])
+  }
+  // Both cases project in front of the central door.
+  assert.ok(panes.pos[14]>panes.pos[2]&&panes.pos[26]>panes.pos[2])
+  for(const x of [0,2]){
+    assert.equal(city.pos[9+x],city.pos[12+x])
+    assert.equal(city.pos[6+x],city.pos[15+x])
+  }
+  assert.ok(Math.abs(city.pos[10]-city.pos[13])<1e-8)
+  assert.ok(city.coords[3]<city.coords[5])
+})
+
+test('county displays keep each trade when the glass, shelves and rooms stream in',()=>{
+  const lot=design({x:0,z:0,rx:1,rz:0,width:9,depth:16,seed:71,street:'Canal'},'night')
+  Object.assign(lot,{use:'store',billboard:false})
+  function display(draw,ultra){
+    const b={ultra,solid(){},spill(){}}
+    for(const key of ['city','metal','lights','props','relief','fascia'])b[key]=new Batch(key)
+    b.frame=streets(b)
+    draw(b,lot)
+    return b.city.coords.slice(-4)
+  }
+  const samples=new Set()
+  for(let id=0;id<16;id++){
+    lot.brand=id
+    const target=display(silhouette,false)
+    assert.deepEqual(display(skyline,false),target)
+    assert.deepEqual(display(silhouette,true),target)
+    assert.deepEqual(display(skyline,true),target)
+    samples.add(target.join(','))
+  }
+  assert.ok(samples.size>=6)
+})
 
 test('the dial and bezel share their rim and stay separated from the clock tower at cockpit depth',()=>{
   const signs=new Batch('clock'),body=new Batch('case'),f=streets({})(0,0,1,0)

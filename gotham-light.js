@@ -543,7 +543,7 @@ function warmMaterials(renderer,scene,camera,target,{root,meshes,trees,reflected
   // launch. Prepare the street details hidden beyond the first bend.
   // The delineators also cover the elevated train's vertex colours.
   const batches=blocks?Object.values(meshes):
-    ['walk','relief','signals','trees','pylons'].map(key=>meshes[key]).filter(Boolean)
+    ['walk','relief','signals','trees','pylons','panes'].map(key=>meshes[key]).filter(Boolean)
   if(blocks){
     // The county also has empty holders for future blocks and separate
     // materials for street detail that fades in on approach.

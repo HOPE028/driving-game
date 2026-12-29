@@ -9,6 +9,7 @@ import {images,loadImages} from './monaco-textures.js'
 import {gotham} from './gotham-layout.js'
 import {loadBuildings} from './gotham-buildings.js'
 import {nightAtlas,screenAtlas} from './gotham-art.js'
+import {shopGlass} from './gotham-finish.js'
 import {windowGlass} from './gotham-skyline.js'
 import {buildingRanges,fadeBuilding,trimOrder} from './gotham-detail.js'
 import {crownMist} from './gotham-haze.js'
@@ -38,7 +39,7 @@ export async function loadGotham(detailed=true){
 
 function gothamScenery(root,max,scene,buildings,scans,photos){
   const overlay={polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2}
-  const city=nightAtlas(max),clock={value:0},rain={value:0}
+  const city=nightAtlas(max,true),clock={value:0},rain={value:0}
   const skyline={value:max?1850:1450,whole:true}
   windowGlass(city.mat,null,null,skyline)
   const b={
@@ -53,7 +54,7 @@ function gothamScenery(root,max,scene,buildings,scans,photos){
         `)
       }
     }),
-    city,signs:screenAtlas(max,clock),
+    city,panes:max?shopGlass():null,signs:screenAtlas(max,clock),
     props:new Batch('Gotham · cornices and streetlights'),
     hardware:new Batch('Gotham · lamp standards and traffic signals'),
     pylons:new Batch('Gotham · delineators'),
@@ -82,7 +83,7 @@ function gothamScenery(root,max,scene,buildings,scans,photos){
   const shadowGround=createShadowGround({road:b.road,paint:b.paint,grass:b.walk})
   const meshes={}
   for(const [key,batch] of Object.entries(b))if(batch instanceof Batch){
-    meshes[key]=batch.finish(root,true,key==='relief'?114:188)
+    meshes[key]=batch.finish(root,true,key==='relief'||key==='panes'?114:188)
   }
   const weather=bindWeather(scene,meshes,null,max)
   weather.reflected.background.setHex(0x202d43)
@@ -90,6 +91,8 @@ function gothamScenery(root,max,scene,buildings,scans,photos){
   const light=illumination(meshes,lightMap,scans,false,weather)
   for(const key of ['props','metal','lights'])crownMist(b[key].mat,skyline,key)
   const trim=buildingRanges(max).street
+  const glass={inner:66,outer:134}
+  if(meshes.panes)fadeBuilding(meshes.panes.material,glass)
   fadeBuilding(meshes.relief.material,trim,false,true)
   meshes.relief.traverse(tile=>{tile.renderOrder=trimOrder})
   for(const mesh of Object.values(meshes))packScenery(mesh)
@@ -123,7 +126,8 @@ function gothamScenery(root,max,scene,buildings,scans,photos){
     const far=upper||key==='foundation'||key==='water'||key==='channel'
     // The camera can trail the driver between 8 m tile checks. Let
     // the per-vertex fade finish before switching off a whole tile.
-    const limit=key==='relief'?trim.outer+24:near?(max?249:173):far?(max?1210:801):max?671:479
+    const band=mesh.material.userData.buildingBand
+    const limit=band?band.outer+24:near?(max?249:173):far?(max?1210:801):max?671:479
     mesh.traverse(tile=>add(tile,limit,upper))
     const mirror=weather.reflected.children.find(m=>m.geometry===mesh.geometry)
     mirror?.traverse(tile=>add(tile,near?83:198))
