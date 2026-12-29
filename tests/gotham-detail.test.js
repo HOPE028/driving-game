@@ -33,6 +33,7 @@ const {CubeCamera,PerspectiveCamera,Scene,Mesh,MeshStandardMaterial,BoxGeometry}
 const {lampGlow,headlampPosition}=await import('../headlights.js')
 const {bindWeather}=await import('../wet-weather.js')
 const {nightPaint,illumination}=await import('../gotham-light.js')
+const {cityCamera}=await import('../monaco-post.js')
 const {frontLighting}=await import('../batmobile-intakes.js')
 hooks.deregister()
 
@@ -218,6 +219,51 @@ test('Gotham puddles follow the car between street captures and leave secondary 
   assert.equal(clear.getHex(),0x112233)
   lights.dispose()
   assert.equal(freed,1)
+})
+
+test('Automatic prepares the single-sample Gotham view once, without presenting it or retaining its depth buffer',()=>{
+  const scene=new Scene(),eye=new PerspectiveCamera(),saved={}
+  const draws=[],frames=[]
+  let target=saved,disposed=0
+  const renderer={
+    getDrawingBufferSize:size=>size.set(1920,1080),
+    getRenderTarget:()=>target,setRenderTarget:t=>{target=t},
+    getContext:()=>null,extensions:{has:()=>false},capabilities:{maxSamples:4},
+    render(object){
+      if(object!==scene)return
+      draws.push(target.samples)
+      if(target.isCityView)frames.push(target)
+      else{
+        const full=frames.at(-1)
+        assert.equal(full.warmReduced,target)
+        assert.equal(target.texture.colorSpace,full.texture.colorSpace)
+        assert.ok(target.depthTexture&&target.width*target.height<=64)
+        target.addEventListener('dispose',()=>disposed++)
+      }
+    }
+  }
+  const scatter=(r,c,frame)=>{
+    assert.equal(frame,frames.at(-1))
+    assert.ok(!frame.warmReduced)
+    assert.equal(target,saved)
+  }
+  const view=cityCamera(scene,true)
+  for(const [level,width] of [[0,1920],[0,1920],[2,1728],[3,1600],[4,1280],[2,1728]]){
+    scene.userData.quality={level,width,height:width*9/16}
+    view.render(renderer,eye,scatter)
+  }
+  assert.deepEqual(draws,[2,0,2,2,0,0,2])
+  assert.equal(disposed,1)
+  view.dispose()
+  draws.length=0
+  const day=cityCamera(scene)
+  day.render(renderer,eye,scatter)
+  day.dispose()
+  const fixed=cityCamera(scene,true)
+  scene.userData.quality=null
+  fixed.render(renderer,eye,scatter,true)
+  fixed.dispose()
+  assert.deepEqual(draws,[2,2])
 })
 
 test('Gotham paint keeps the Batmobile headlights distinct from the emissive engine in either draw order',t=>{

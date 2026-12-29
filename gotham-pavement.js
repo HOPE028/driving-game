@@ -37,13 +37,18 @@ function parapet(b,{a,b:end,type}){
   const color=median?0x9c9990:0x808d9a
   for(const side of sides){
     const t=width*side
-    if(b.ultra){
+    if(b.max){
       const point=(u,h)=>{
         const d=t*(1-.48*h/height)
         return [a.x+u*dx+rx*d,a.y+u*(end.y-a.y)+h,a.z+u*dz+rz*d]
       }
       dividerFace(b,point,a,len,side,median?0xb1aca3:0xa9a9a5,height)
-    }else b.metal.quad(at(a,t,0),at(end,t,0),at(end,t*.52,height),at(a,t*.52,height),color)
+    }else{
+      // A darker foot grounds the untextured barrier on the asphalt.
+      const sill=height*.185,mid=t*(1-.48*.185)
+      b.metal.quad(at(a,t,0),at(end,t,0),at(end,mid,sill),at(a,mid,sill),median?0x665f58:0x515b66)
+      b.metal.quad(at(a,mid,sill),at(end,mid,sill),at(end,t*.52,height),at(a,t*.52,height),color)
+    }
     if(type==='bridge'){
       b.lights.quad(at(a,t*.68,.83),at(end,t*.68,.83),at(end,t*.64,.88),at(a,t*.64,.88),0xffba62)
     }
@@ -208,12 +213,14 @@ function reflectors(b,{a,b:end,type}){
       const d=sign*(width*(1-.48*y/height)+.007+k)
       return [a.x+t*dx+nx*d,a.y+(end.y-a.y)*t+y,a.z+t*dz+nz*d]
     }
-    b.metal.quad(at(0,.16),at(1,.16),at(1,.19),at(0,.19),0x575652)
-    b.metal.quad(at(0,height-.08),at(1,height-.08),at(1,height),at(0,height),0xcbd7dc)
+    if(b.ultra){
+      b.metal.quad(at(0,.16),at(1,.16),at(1,.19),at(0,.19),0x575652)
+      b.metal.quad(at(0,height-.08),at(1,height-.08),at(1,height),at(0,height),0xcbd7dc)
+    }
     for(let i=0;i<count;i++){
       const t=i/count,u=t+.026/len
-      b.metal.quad(at(t,.01),at(u,.01),at(u,height),at(t,height),0x34424e)
-      if(!divider&&i===0&&len>5&&(Math.abs(Math.floor(a.x+3*a.z))%4===0||count>=3)){
+      if(b.max)b.metal.quad(at(t,.01),at(u,.01),at(u,height),at(t,height),0x34424e)
+      if(b.max&&!divider&&i===0&&len>5&&(Math.abs(Math.floor(a.x+3*a.z))%4===0||count>=3)){
         barrierDrain(b.metal,at,.25/count,len)
       }
       if(i%2)continue
@@ -222,7 +229,7 @@ function reflectors(b,{a,b:end,type}){
         const l=v-w/len,r=v+w/len,y=height-.26
         batch.quad(at(l,y-h,k),at(r,y-h,k),at(r,y+h,k),at(l,y+h,k),color)
       }
-      plate(b.metal,.285,.11,.01,0x3c4348)
+      if(b.ultra)plate(b.metal,.285,.11,.01,0x3c4348)
       plate(b.metal,.251,.093,.022,0x16191e)
       plate(b.lights,.168,.043,.036,divider?amber:0xffedbb)
     }
@@ -265,6 +272,7 @@ function onRail(pole,rails){
 export function paving(b,layout,seg,near){
   const {road,a,b:end,water,ds}=seg,{width:w,kind}=road
   const deck=kind==='highway',slip=kind==='ramp'
+  const overhead=(deck||slip||water)&&Math.min(a.y,end.y)>=8.22
   if(slip)forkPaving(b,seg,near)
   const centre=(a.s+end.s)/2
   const mid=road.sample(centre)
@@ -277,17 +285,20 @@ export function paving(b,layout,seg,near){
     if(water||mid.y>.15){
       for(const side of sides){
         const l=side<0?-(a.left??w):a.right??w,r=side<0?-(end.left??w):end.right??w
-        if(b.ultra)girderSkin(b.metal,xyz(a,l,-1.13),xyz(end,r,-1.13),xyz(end,r),xyz(a,l),0x819199)
+        if(b.max)girderSkin(b.metal,xyz(a,l,-1.13),xyz(end,r,-1.13),xyz(end,r),xyz(a,l),0x819199)
         else b.metal.quad(xyz(a,l),xyz(end,r),xyz(end,r,-1.13),xyz(a,l,-1.13),steel)
       }
       ribbon(b.metal,a,end,w,-1.13,0x414852)
+      // Carry the lightweight profile on the span itself. A driver
+      // underneath can see it well before the close fixtures arrive.
+      if(overhead&&!b.ultra)plateGirders(b.metal,seg,true)
       const support=bridgeSupport(layout.network,seg)
       if(support){
         const p=b.frame(mid.x,mid.z,mid.nx,mid.nz)
         const {foot}=support
-        if(b.ultra){
-          viaductPier(b,p,mid,w,foot)
-          for(const s of sides)b.spill(p.at(.64*w*s,mid.y-2,0),13,s<0?0x82c5ff:0xffce96,.62)
+        if(b.max){
+          viaductPier(b,p,mid,w,foot,!b.ultra)
+          if(b.ultra)for(const s of sides)b.spill(p.at(.64*w*s,mid.y-2,0),13,s<0?0x82c5ff:0xffce96,.62)
         }else{
           p.box(0,(foot+mid.y-1.65)/2,0,3.35,mid.y-1.65-foot,3.8,0x656875,b.metal)
           p.box(0,mid.y-1.54,0,w*1.55,1.22,4.22,0x596574,b.metal)
@@ -338,13 +349,13 @@ export function paving(b,layout,seg,near){
     }
     return
   }
-  if(b.ultra&&(deck||slip||water)){
-    if(Math.min(a.y,end.y)>=8.22){
-      plateGirders(b.metal,seg)
+  if(deck||slip||water){
+    if(overhead){
+      if(b.ultra)plateGirders(b.metal,seg)
       crossTies(b,seg)
     }
     for(const rail of layout.pavement.barriers(seg))reflectors(b,rail)
-    if(mid.y>4)for(let s=Math.ceil(a.s/132)*132;s<end.s-.4;s+=132){
+    if(b.ultra&&mid.y>4)for(let s=Math.ceil(a.s/132)*132;s<end.s-.4;s+=132){
       const joint=road.sample(s)
       ribbon(b.paint,joint,road.sample(s+.31),w,.009,0x343c46)
       ribbon(b.paint,road.sample(s+.12),road.sample(s+.19),w,.011,0x12191f)

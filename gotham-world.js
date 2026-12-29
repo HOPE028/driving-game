@@ -328,7 +328,7 @@ function countyWorld(root,max,scene,city,spawn,scans,photos,ultra,buildings,frei
     pylons:new Batch('Gotham · delineators'),
     loose:new Batch('Gotham · loose street furniture'),
     relief:new Batch('Gotham · storefronts'),
-    metal:bridgeMetal(ultra),
+    metal:bridgeMetal(max,ultra),
     lights:new Batch('Gotham · lamps'),
     solids:new CityProps(city.heightNear)
   }
@@ -450,17 +450,42 @@ function countyWorld(root,max,scene,city,spawn,scans,photos,ultra,buildings,frei
       }
       triangle.setIndex([0,1,2])
       layers.fog=scene.fog
-      for(const mesh of layers.children){
-        mesh.geometry=triangle
-        mesh.frustumCulled=false
+      for(const mesh of layers.children)mesh.geometry=triangle
+      for(const mesh of Object.values(meshes)){
+        if(mesh!==meshes.coachwork)layers.add(new T.Mesh(triangle,mesh.material))
       }
+      // The trees and parked cars have their own vertex attributes.
+      // Draw one collapsed instance without touching the live counts.
+      // Traffic models are already drawn by the driving warm-up.
+      for(const mesh of samples.children){
+        if(!mesh.isInstancedMesh)continue
+        const {botany,bodyPaint}=mesh.geometry.attributes
+        if(!botany&&!bodyPaint)continue
+        const sample=new T.InstancedMesh(mesh.geometry,mesh.material,1)
+        sample.scale.setScalar(0)
+        if(mesh.instanceColor)sample.setColorAt(0,new T.Color())
+        layers.add(sample)
+      }
+      for(const mesh of layers.children)mesh.frustumCulled=false
       copySceneLights(scene,layers,weather.reflected)
+      // The rear view, wet road and paint probe use linear RGBA8.
+      // They can see a new block before the driver faces it.
+      const reflection=new T.WebGLRenderTarget(4,4)
       const clear=renderer.autoClear
       try{
         renderer.autoClear=false
         renderer.render(layers,camera)
+        renderer.setRenderTarget(reflection)
+        renderer.render(layers,camera)
+        if(target?.warmReduced){
+          renderer.setRenderTarget(target.warmReduced)
+          renderer.render(layers,camera)
+        }
       }finally{
+        renderer.setRenderTarget(target)
         renderer.autoClear=clear
+        reflection.dispose()
+        for(const mesh of layers.children)if(mesh.isInstancedMesh)mesh.dispose()
         triangle.dispose()
       }
     }

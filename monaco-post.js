@@ -147,6 +147,7 @@ export function cityCamera(scene,nightStreets=false){
   const size=new T.Vector2()
   const taps=[16,16,12,8,6]
   let frame,ao,flare,halfFloat,compact
+  let prepareReduced=nightStreets
   function release(){
     motion.reset()
     if(!frame)return
@@ -196,16 +197,36 @@ export function cityCamera(scene,nightStreets=false){
     const p=camera.projectionMatrix.elements
     uniforms.lens.value.set(1/p[0],1/p[5],p[10],p[14])
     const saved=renderer.getRenderTarget()
+    // Automatic drops MSAA at Reduced. Some drivers compile a second
+    // pipeline for that first draw even with a linked WebGL program.
+    // Use the loading frame's car and traffic, sharing this tiny sRGB
+    // target with the county's off-camera material samples.
+    if(prepareReduced&&scene.userData.quality&&frame.samples){
+      frame.warmReduced=new T.WebGLRenderTarget(4,4,{
+        colorSpace:frame.texture.colorSpace,depthTexture:new T.DepthTexture(4,4)
+      })
+    }
     try{
       renderer.setRenderTarget(frame)
       renderer.render(scene,camera)
+      if(frame.warmReduced){
+        renderer.setRenderTarget(frame.warmReduced)
+        renderer.render(scene,camera)
+        prepareReduced=false
+      }
       screen.material=contact
       renderer.setRenderTarget(ao)
       renderer.render(screen,lens)
       screen.material=glow
       renderer.setRenderTarget(flare)
       renderer.render(screen,lens)
-    }finally{renderer.setRenderTarget(saved)}
+    }finally{
+      renderer.setRenderTarget(saved)
+      if(frame.warmReduced){
+        frame.warmReduced.dispose()
+        frame.warmReduced=null
+      }
+    }
     screen.material=resolve
     renderer.render(screen,lens)
     scatter(renderer,camera,frame)

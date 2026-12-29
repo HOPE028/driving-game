@@ -579,7 +579,9 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
     view.begin(eye,camera.near)
     for(const tile of tiles.values()){
       if(Math.abs(tile.x-eye.x)>size/2+300||Math.abs(tile.z-eye.z)>size/2+300)continue
-      if(fleet&&eye.y>2.9&&tile.distance<180)for(const seg of tile.roads)view.deck(seg)
+      // The pavement also hides ordinary shop and parking meshes on
+      // Max and Performance, where the instanced fleet is absent.
+      if(eye.y>2.9&&tile.distance<180)for(const seg of tile.roads)view.deck(seg)
       for(const lot of tile.lots){
         const shop=!lot.inner&&(lot.brand!=null||lot.use==='lobby'||lot.use==='freight'||lot.use==='yard')
         view.block(lot,shop?recess(b,lot):0)

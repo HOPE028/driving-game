@@ -4,7 +4,7 @@ import {county} from '../gotham-county.js'
 import {bridgeSupport,offset,vacant} from '../gotham-network.js'
 import {courts,insideCourt} from '../gotham-courts.js'
 import {overlaps,parcels} from '../gotham-lots.js'
-import {buildCover,beamStations,coverSize} from '../gotham-underpass.js'
+import {buildCover,beamStations,coverSize,crossTies} from '../gotham-underpass.js'
 import {barrierDrain,bridgeMetal,dividerFace,viaductPier,plateGirders} from '../gotham-viaduct.js'
 import {Batch} from '../scenery.js'
 import {registerHooks} from 'node:module'
@@ -110,23 +110,48 @@ test('the same lamp stations light the pavement on both short ramps and long str
   assert.ok(fixtures>7500&&longChords>50)
 })
 
+test('all three presets place the same lights under a widening deck and leave low ramps clear',()=>{
+  const sample=s=>({x:0,y:8.22,z:s,s,nx:1,nz:0,left:9+s/12,right:13})
+  const road={sample,kind:'highway',width:13}
+  function draw(max,ultra){
+    const lamps=[],metal=new Batch('steel'),lights=new Batch('lenses')
+    const b={metal,lights,max,ultra,halo:([x,y,z])=>lamps.push([x,z])}
+    b.frame=streets(b)
+    // A joint exactly at a lamp belongs to just one of its two spans.
+    for(const [start,end] of [[0,31.5],[31.5,63]]){
+      crossTies(b,{road,a:sample(start),b:sample(end)})
+    }
+    assert.deepEqual(lamps,[4.5,31.5,58.5].flatMap(s=>[[-sample(s).left*.66,s],[13*.66,s]]))
+    for(const batch of [metal,lights]){
+      for(let i=1;i<batch.pos.length;i+=3)assert.ok(batch.pos[i]>=6&&batch.pos[i]<=8.22-1.1)
+    }
+    const size=metal.pos.length+lights.pos.length
+    crossTies(b,{road,a:{...sample(0),y:7.95},b:sample(63)})
+    assert.equal(metal.pos.length+lights.pos.length,size)
+    return size
+  }
+  const light=draw(false,false),max=draw(true,false),plus=draw(true,true)
+  assert.ok(light>0&&light<max&&max<plus)
+})
+
 test('the flange and the service lines meet at a joint with unequal, widening shoulders',()=>{
   const point=(z,left,right,ny=0)=>({x:-12,y:10+z*.03,z,nx:-Math.cos(ny),nz:Math.sin(ny),left,right})
   const a=point(0,9.45,13.65),b=point(33,13.65,17.2,.14),c=point(59,13.65,21,.2)
   const road={kind:'highway',width:13.65}
-  function ends(p,q){
+  function ends(p,q,compact){
     const batch=new Batch('girders'),common=[]
-    plateGirders(batch,{road,a:p,b:q})
+    plateGirders(batch,{road,a:p,b:q},compact)
     for(let i=0;i<batch.pos.length;i+=3){
       const [x,y,z]=batch.pos.slice(i,i+3)
       const along=(x-b.x)*b.nz-(z-b.z)*b.nx
       if(Math.abs(along)<1e-6)common.push([x,y,z])
     }
-    assert.ok(common.length>30)
+    if(compact)assert.equal(common.length,16)
+    else assert.ok(common.length>30)
     assert.ok(batch.coords.every(Number.isFinite))
     return common.sort()
   }
-  assert.deepEqual(ends(a,b),ends(b,c))
+  for(const compact of [false,true])assert.deepEqual(ends(a,b,compact),ends(b,c,compact))
 })
 
 test('cover follows the real shoulder, stores separate fixture heights and stays still on a map step',async()=>{

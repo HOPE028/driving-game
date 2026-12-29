@@ -25,6 +25,20 @@ export function crossTies(b,seg){
   beamStations(seg,(p,left,right,lit)=>{
     const f=b.frame(p.x,p.z,p.nx,p.nz)
     const center=(right-left)*.5,width=right+left
+    // Performance keeps only the ties carrying a lamp. Max adds the
+    // intermediate ties and a housing visible on oblique approaches.
+    if(!b.ultra){
+      f.wall(b.metal,center,p.y-1.415,0,width*.96,.55,undefined,0x414c57)
+      f.strip(b.metal,center,0,width*.96,.33,p.y-1.695,0x5e6d7b)
+      if(lit)luminaires(p,left,right,(x,y,z,u)=>{
+        const lamp=b.max?y:p.y-1.72
+        if(b.max)f.box(u,lamp+.157,0,.49,.324,1.78,0x333a43,b.metal)
+        else f.strip(b.metal,u,0,.49,1.84,lamp,0x232734)
+        f.strip(b.lights,u,0,.275,1.47,lamp-.016,0xbddfff)
+        b.halo([x,lamp-.055,z],1.85,0xb9dcff,.46,true)
+      })
+      return
+    }
     f.box(center,p.y-1.44,0,width*.965,.48,.26,0x4f5c67,b.metal)
     f.strip(b.metal,center,0,width*.966,.41,p.y-1.695,0x37444f)
     if(!lit)return
@@ -38,7 +52,7 @@ export function crossTies(b,seg){
       }
       b.halo([x,y-.05,z],1.97,0xb9dcff,.51,true)
     })
-  })
+  },!b.max)
 }
 
 // Roads are static. Bake only the 64 m cells under or beside a span,

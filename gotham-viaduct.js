@@ -24,13 +24,16 @@ class BridgeBatch extends Batch{
   }
 }
 
-export function bridgeMetal(plus){
+export function bridgeMetal(max,plus=max){
   const name='Gotham · bridges and viaducts'
-  if(!plus)return new Batch(name)
+  if(!max)return new Batch(name)
+  // Keep casting seams, bolts and drains at the same positions on Max
+  // and Plus. Max needs only a quarter of the texels.
   const canvas=document.createElement('canvas')
-  canvas.width=2048
-  canvas.height=1024
+  canvas.width=plus?2048:1024
+  canvas.height=plus?1024:512
   const c=canvas.getContext('2d',{alpha:false})
+  if(!plus)c.scale(.5,.5)
   const rng=randomSequence(22838)
   const rect=(x,y,w,h,fill)=>{
     c.fillStyle=fill
@@ -191,7 +194,7 @@ export function bridgeMetal(plus){
       c.fill()
     }
   }
-  return new BridgeBatch(name,texture(c,8))
+  return new BridgeBatch(name,texture(c,plus?8:4))
 }
 
 function barrierSkin(a,i,side){
@@ -233,11 +236,18 @@ export function girderSkin(batch,p,q,u,v,color,uv=web){
 
 // Hold the same girder count through a taper. Use the independent
 // shoulders at the two stations so both spans share their end vertices.
-export function plateGirders(batch,{road,a,b}){
+export function plateGirders(batch,{road,a,b},compact=false){
   const deck=road.kind==='highway',w=road.width
   const at=(p,x,y)=>[p.x+p.nx*x,p.y-y,p.z+p.nz*x]
   function girder(l,r){
     const A=(u,h)=>at(a,l+u,h),B=(u,h)=>at(b,r+u,h)
+    // Keep the full depth of the web and the highlight on its lower
+    // flange with two faces per chord, even on Performance.
+    if(compact){
+      batch.quad(A(0,1.87),B(0,1.87),B(0,1.12),A(0,1.12),0x526170,web)
+      batch.quad(A(-.195,1.88),B(-.195,1.88),B(.195,1.88),A(.195,1.88),0x95a3ae,flange)
+      return
+    }
     girderSkin(batch,A(0,1.87),B(0,1.87),B(0,1.12),A(0,1.12),0x687179)
     girderSkin(batch,A(-.195,1.88),B(-.195,1.88),B(.195,1.88),A(.195,1.88),0x89939d,flange)
     batch.quad(A(-.31,1.143),B(-.31,1.143),B(.31,1.143),A(.31,1.143),0x30363d)
@@ -246,11 +256,13 @@ export function plateGirders(batch,{road,a,b}){
   for(const side of [-1,1]){
     const l=side<0?-(a.left??w):a.right??w
     const r=side<0?-(b.left??w):b.right??w
-    if(deck){
+    if(deck&&compact)girder(.31*l,.31*r)
+    else if(deck){
       girder(.14*l,.14*r)
       girder(.48*l,.48*r)
     }
     girder(.87*l,.87*r)
+    if(compact)continue
     // Copper and steel services sit behind the fascia, including
     // the shadow line and highlight on the curved underside.
     const A=(d,h)=>at(a,l-side*d,h),B=(d,h)=>at(b,r-side*d,h)
@@ -264,7 +276,7 @@ export function plateGirders(batch,{road,a,b}){
 // Chamfered pier with poured sections and a pair of flared corbels.
 // The footing, downpipe and lamps stay within the three metre radius
 // reserved by the highway builder. Bearings sit behind the edge beam.
-export function viaductPier(b,p,mid,w,foot){
+export function viaductPier(b,p,mid,w,foot,compact=false){
   const {metal}=b
   const H=mid.y,base=foot+.6,top=H-1.91
   const faces=[[-1.45,-1.9],[1.45,-1.9],[1.675,-1.675],[1.675,1.675],[1.45,1.9],[-1.45,1.9],[-1.675,1.675],[-1.675,-1.675]]
@@ -306,7 +318,7 @@ export function viaductPier(b,p,mid,w,foot){
     const line=(x,v,y)=>p.at(sign*x,foot+y,sign*v)
     metal.quad(line(-1.45,-1.93,.74),line(1.45,-1.93,.74),line(1.45,-1.93,1.18),line(-1.45,-1.93,1.18),0xffffff,caution)
     metal.quad(line(1.71,-1.68,.74),line(1.71,1.68,.74),line(1.71,1.68,1.18),line(1.71,-1.68,1.18),0xffffff,caution)
-    if(foot<0||H<6.6)continue
+    if(compact||foot<0||H<6.6)continue
     const faceAt=(x,y)=>p.at(x*sign,y,-1.945*sign)
     const side=id+(sign<0?13:0)
     if(side%5<2){
