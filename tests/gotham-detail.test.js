@@ -2,6 +2,7 @@ import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {registerHooks} from 'node:module'
+import {CARS} from '../cars.js'
 import {Batch,keepOnGPU,staticSheet} from '../scenery.js'
 import {worksFront,workBays} from '../gotham-loading.js'
 import {doorPlate,companyMark,placard,steelRoll,tenants,printRows} from '../gotham-yard-signs.js'
@@ -28,10 +29,108 @@ const {buildingGroups,buildingRanges,buildingFinishes,groupDistance}=await impor
 const {trimBatch}=await import('../gotham-trim.js')
 const {scenerySections}=await import('../scenery-culling.js')
 const {Group,Vector3,Box3,DynamicDrawUsage,CanvasTexture,DataTexture,Texture}=await import('three')
-const {CubeCamera,Scene,Mesh,MeshStandardMaterial,BoxGeometry}=await import('three')
-const {nightPaint}=await import('../gotham-light.js')
+const {CubeCamera,PerspectiveCamera,Scene,Mesh,MeshStandardMaterial,BoxGeometry}=await import('three')
+const {lampGlow}=await import('../headlights.js')
+const {bindWeather}=await import('../wet-weather.js')
+const {nightPaint,illumination}=await import('../gotham-light.js')
 const {frontLighting}=await import('../batmobile-intakes.js')
 hooks.deregister()
+
+function streetMeshes(){
+  const keys=['road','paint','walk','props','city','relief','metal','lawn','hardware','rubber']
+  return Object.fromEntries(keys.map(key=>[key,new Mesh()]))
+}
+
+test('Gotham brake and reverse lamps light the street independently in the tilted chassis frame',()=>{
+  const meshes=streetMeshes()
+  const lights=illumination(meshes,new Texture())
+  const shader=key=>{
+    const data={uniforms:{},vertexShader:'',fragmentShader:'#include <opaque_fragment>'}
+    meshes[key].material.onBeforeCompile(data)
+    return data
+  }
+  const road=shader('road'),{tailLamp,reverseLamp,worldToCar}=road.uniforms
+  assert.ok(road.fragmentShader.includes('rearPool(body,tailLamp)'))
+  assert.equal(shader('paint').uniforms.tailLamp,tailLamp)
+  assert.equal(shader('walk').uniforms.reverseLamp,reverseLamp)
+  assert.equal(shader('city').uniforms.tailLamp,undefined)
+  const chassis=new Group()
+  chassis.position.set(284,17,-803)
+  chassis.rotation.set(.077,2.14,.05)
+  const {lighting}=lights
+  lighting.aim(chassis)
+  for(const spec of CARS){
+    const car={spec,braking:false,gear:1}
+    lighting.rear(car,true,chassis)
+    const running=tailLamp.value.w
+    assert.ok(running>0)
+    assert.equal(reverseLamp.value.w,0)
+    const glow=lampGlow(spec)
+    glow.setLights(false,true,true)
+    const {attributes:{position},drawRange:{start}}=glow.geometry
+    const lens=new Vector3()
+    let red=1
+    while(red<start&&position.getZ(red)>0)red+=2
+    for(const [lamp,index,offset] of [[tailLamp,red,.045],[reverseLamp,start,.01]]){
+      lens.fromBufferAttribute(position,index)
+      lens.z+=offset
+      const local=chassis.localToWorld(lens).applyMatrix4(worldToCar.value)
+      assert.ok(local.distanceTo(lamp.value)<1e-5,spec.id)
+    }
+    glow.geometry.dispose()
+    glow.material.dispose()
+    lighting.rear({...car,braking:true,reversing:true},false,chassis)
+    assert.ok(tailLamp.value.w>running&&reverseLamp.value.w>0)
+    lighting.rear({...car,gear:-1},false,chassis)
+    assert.ok(reverseLamp.value.w>0)
+    assert.equal(tailLamp.value.w,0)
+    lighting.rear(car,false,chassis)
+    assert.equal(reverseLamp.value.w,0)
+  }
+  lights.dispose()
+})
+
+test('Gotham rain projects the fitted lenses and clears the wet highlights when the lights go out',t=>{
+  const scene=new Scene(),camera=new PerspectiveCamera(),chassis=new Group()
+  const meshes=streetMeshes()
+  const weather=bindWeather(scene,meshes)
+  const lights=illumination(meshes,new Texture(),null,false,weather)
+  t.after(()=>{weather.dispose();lights.dispose()})
+  const shader={uniforms:{},vertexShader:'',fragmentShader:'#include <opaque_fragment>'}
+  meshes.road.material.onBeforeCompile(shader)
+  const {lampStreak,reverseHits,lampHits,centralLamp}=shader.uniforms
+  const renderer={getRenderTarget:()=>null,setRenderTarget(){},render(){}}
+  camera.position.set(17,2,47)
+  camera.updateMatrixWorld()
+  chassis.position.set(17,0,40)
+  chassis.rotation.y=Math.PI
+  lights.lighting.aim(chassis)
+  weather.setWet(true,true)
+  const car={spec:CARS.find(c=>c.id==='raptor'),gear:-1,braking:false}
+  function project(){
+    const rear=lights.lighting.rear(car,false,chassis)
+    weather.setRearLights(17,40,0,car.braking,{},car.spec.openWheel,rear)
+    scene.onBeforeRender(renderer,scene,camera)
+    return lampStreak.value
+  }
+  const streak=project()
+  assert.ok(streak.z===0&&streak.w>0)
+  // The pickup's lenses have different heights and offsets. The eye
+  // sees each pair across the road plane at a different distance.
+  assert.ok(Math.abs(reverseHits.value.y-(40+(2.837*2+.957*7)/2.957))<1e-5)
+  assert.ok(Math.abs(lampHits.value.y-(40+(2.85*2+1.05*7)/3.05))<1e-5)
+  car.braking=true
+  project()
+  assert.ok(streak.z>0&&streak.w>0)
+  car.spec=CARS.find(c=>c.id==='f1')
+  project()
+  assert.equal(reverseHits.value.x,reverseHits.value.z)
+  assert.equal(centralLamp.value.y,reverseHits.value.y)
+  car.gear=1
+  car.braking=false
+  project()
+  assert.equal(streak.z+streak.w,0)
+})
 
 test('Gotham paint keeps the Batmobile headlights distinct from the emissive engine in either draw order',t=>{
   t.mock.method(CubeCamera.prototype,'update',()=>{})
@@ -54,6 +153,86 @@ test('Gotham paint keeps the Batmobile headlights distinct from the emissive eng
     assert.equal(lights.material.customProgramCacheKey(),original)
   }
   finish.dispose()
+})
+
+test('Gotham bodywork shares a street probe and releases it when returning to the garage',t=>{
+  t.mock.method(CubeCamera.prototype,'update',()=>{})
+  const scene=new Scene(),sky=new Group(),root=new Group(),geometry=new BoxGeometry()
+  sky.name='Sky'
+  scene.add(sky)
+  function part(name,role,params){
+    const material=new MeshStandardMaterial({name:role,...params})
+    const mesh=new Mesh(geometry,material)
+    mesh.name=name
+    root.add(mesh)
+    return material
+  }
+  const paint=part('Body_Paint','Paint')
+  const glass=part('Body_Windows','Glass',{transparent:true,opacity:.82})
+  const alloy=part('WheelFL_lugs','Alloy',{metalness:.78})
+  const cabin=part('Interior_1','Leather'),tyre=part('WheelFL_tire','Rubber')
+  const stock=paint.onBeforeCompile
+  const view={root},plan=new Texture(),lighting=nightPaint(scene,{},plan)
+  const weather=rain=>lighting.update(0,root.position,'max',0,rain,null,0,null,view)
+  weather(false)
+  const surfaces=[paint,glass,alloy].map(mat=>{
+    const shader={uniforms:{},vertexShader:'#include <project_vertex>',
+      fragmentShader:'#include <aomap_fragment>\n#include <opaque_fragment>'}
+    mat.onBeforeCompile(shader,{toneMapping:0})
+    assert.ok(shader.uniforms.lightArea.value.w<0)
+    assert.match(shader.fragmentShader,/lampPos=mapPos\+ray\.xz\*[^;]+\*lightArea\.zw;/)
+    assert.ok(shader.fragmentShader.includes('texture2D(streetAtlas,mapPos)'))
+    assert.ok(shader.fragmentShader.includes('texture2D(streetAtlas,lampPos)'))
+    assert.ok(shader.fragmentShader.includes('clearcoatSpecularIndirect*='))
+    return shader.uniforms
+  })
+  assert.equal(new Set([paint,glass,alloy].map(mat=>mat.customProgramCacheKey())).size,3)
+  assert.ok(surfaces[0].localProbe.value.isCubeTexture)
+  for(const surface of surfaces){
+    assert.equal(surface.localProbe.value,surfaces[0].localProbe.value)
+    assert.equal(surface.bodyRain.value,false)
+  }
+  weather(true)
+  assert.ok(surfaces.every(surface=>surface.bodyRain.value))
+  assert.equal(glass.opacity,.82)
+  assert.equal(cabin.onBeforeCompile,stock)
+  assert.equal(tyre.onBeforeCompile,stock)
+  lighting.dispose()
+  plan.dispose()
+  for(const mesh of root.children){
+    assert.equal(mesh.material.onBeforeCompile,stock)
+    mesh.material.dispose()
+  }
+  geometry.dispose()
+})
+
+test('Performance paint follows the lamp plan and keeps the rear feed without building a cube',()=>{
+  const scene=new Scene(),root=new Group(),plan=new Texture()
+  const material=new MeshStandardMaterial({name:'Paint'})
+  const body=new Mesh(new BoxGeometry(),material)
+  body.name='Body_Paint'
+  root.add(body)
+  const stock=material.onBeforeCompile
+  const lighting=nightPaint(scene,{},plan,false)
+  assert.equal(lighting.camera,null)
+  assert.equal(lighting.attach,undefined)
+  const view={root}
+  const weather=wet=>lighting.update(0,root.position,'performance',0,wet,null,0,null,view)
+  weather(false)
+  const shader={uniforms:{},vertexShader:'#include <project_vertex>',fragmentShader:'#include <opaque_fragment>'}
+  material.onBeforeCompile(shader,{toneMapping:0})
+  assert.equal(shader.uniforms.streetAtlas.value,plan)
+  assert.equal(shader.uniforms.localProbe,undefined)
+  assert.doesNotMatch(shader.fragmentShader,/STREET_CAPTURE|samplerCube|localProbe/)
+  assert.match(shader.fragmentShader,/texture2D\(streetAtlas,lampPos\)/)
+  assert.equal(shader.uniforms.bodyRain.value,false)
+  weather(true)
+  assert.equal(shader.uniforms.bodyRain.value,true)
+  lighting.dispose()
+  assert.equal(material.onBeforeCompile,stock)
+  body.geometry.dispose()
+  material.dispose()
+  plan.dispose()
 })
 
 function batch(ultra=true){
@@ -105,8 +284,13 @@ test('the base floors and window coordinates stay fixed from skyline to street',
       const far=batch(enhanced),near=batch(enhanced)
       silhouette(far,lot)
       skyline(near,lot)
-      assert.deepEqual(far.city.pos.slice(0,48),near.city.pos.slice(0,48))
-      assert.deepEqual(far.city.coords.slice(0,16),near.city.coords.slice(0,16))
+      // Compare every tier down to the shops. Loading docks have their
+      // own shutter geometry at street level on the top preset.
+      const dock=enhanced&&(lot.use==='freight'||lot.use==='yard')
+      for(const [key,n] of [['pos',48],['coords',32],['tints',48]]){
+        const end=dock?n:near.city[key].length
+        assert.deepEqual(far.city[key].slice(0,end),near.city[key].slice(0,end))
+      }
       const form=batch(enhanced),street=batch(enhanced),fine=batch(enhanced)
       frontage(form,lot,true)
       doorstep(street,lot,'street')
@@ -573,7 +757,7 @@ test('fine window bars blend into solid walls while retaining depth and section 
     assert.equal(mesh.material.transparent,false)
     assert.equal(mesh.material.depthWrite,true)
     assert.notEqual(mesh.material.blending,trim.blending)
-    assert.ok(mesh.renderOrder>0)
+    assert.ok(mesh.renderOrder>8,'Trim blends with the sky behind a railing')
     const shader=fragment(mesh)
     assert.doesNotMatch(shader,/gl_FragCoord/)
     assert.match(shader,/discard;[\s\S]*opaque_fragment>[\s\S]*gl_FragColor.a\*=streetCoverage/)

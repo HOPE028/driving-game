@@ -36,15 +36,15 @@ export function waveGrid(max){
       indices[k++]=b;indices[k++]=b+1;indices[k++]=a+1
     }
   }
-  // The largest combination of storm swell and breakers is below 0.58 m.
+  // Leave room on every side for the horizontal particle orbits too.
   const min={x:0,y:tide-.7,z:0},upper={x:0,y:tide+.7,z:0},box={min,max:upper}
   const count=span*span*6
   function select(frustum,eye,view,dryRadius){
     let used=0,end=-Infinity,group
     for(const patch of patches){
-      if(patch.reach+.1<dryRadius)continue
-      min.x=eye.x+patch.left-.04;upper.x=eye.x+patch.right+.04
-      min.z=eye.z+patch.top-.04;upper.z=eye.z+patch.bottom+.04
+      if(patch.reach+.42<dryRadius)continue
+      min.x=eye.x+patch.left-.42;upper.x=eye.x+patch.right+.42
+      min.z=eye.z+patch.top-.42;upper.z=eye.z+patch.bottom+.42
       if(!frustum.intersectsBox(box)||view.hidden(box))continue
       // Keep short gaps in the draw to avoid trading a few rejected
       // triangles for many WebGL calls. No index uploads on camera cuts.

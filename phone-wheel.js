@@ -1,7 +1,7 @@
 // The computer's side of the phone steering wheel (steering.html): pairing, the newest
 // input and the numbers for the phone's screen. The phone's page is wheel.js.
 import { DirectLink } from './race-link.js'
-import { ClockMatch, PhoneInput, actions, admit, isKey, lostAfter, menuAction, musicAction, namespace, newKey, packMusic, roomFor, validGuide, validTuning, validView } from './wheel-protocol.js'
+import { ClockMatch, PhoneInput, actions, admit, cityLoadDeadline, isKey, lostAfter, menuAction, musicAction, namespace, newKey, packMusic, roomFor, validGuide, validTuning, validView } from './wheel-protocol.js'
 
 const store = 'velocity.wheel.v1'
 // Past this the arms drawn in the F1 car would twist.
@@ -291,7 +291,7 @@ export class PhoneWheel {
   update(now, describe) {
     const { seat } = this
     if (!seat) return
-    if (this.quiet(now) > 8000) return seat.meeting.link.drop(seat.id)
+    if (this.quiet(now) > 8000 && now > (seat.loadingUntil ?? 0)) return seat.meeting.link.drop(seat.id)
     const { relayed } = this
     if (now >= this.nextPing) {
       this.ping = now
@@ -300,7 +300,12 @@ export class PhoneWheel {
     }
     if (now >= this.nextState) {
       this.nextState = now + (relayed ? 110 : 45)
-      this.send({ type: 'state', n: now, ...describe(), m: packMusic(this.music) })
+      const state = describe()
+      // Give the wheel a chance to answer the first update after a
+      // blocked frame. Input expiry and the lost-control pause stay live.
+      seat.loadingUntil = cityLoadDeadline(state, this.heard) ||
+        Math.min(seat.loadingUntil ?? 0, now + lostAfter)
+      this.send({ type: 'state', n: now, ...state, m: packMusic(this.music) })
     }
   }
   // Let the driver feel a knock. Scraping along a wall reports many, so a

@@ -184,7 +184,10 @@ export function compareWindows(samples){
 // when a different line through a corner reveals more of the scenery.
 export function stableGeometry(first,last){
   const prints=last.prints-first.prints
-  return last.geometries-first.geometries<=prints+2||last.created-first.created===prints
+  // Subtract only uploaded county surfaces still attached to the scene.
+  // An unloaded tile that did not dispose its geometry stays in the count.
+  const blocks=(last.residentBlocks??0)-(first.residentBlocks??0)
+  return last.geometries-first.geometries-blocks<=prints+2||last.created-first.created===prints
 }
 
 export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',rain=false,night=false,ai=false,room,city=null,windows=12,seconds=30,offline=false,wheel=false,gpu=false,automatic=false,output,resolution}={}){
@@ -229,7 +232,8 @@ export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',ra
     const {controls,stageDriver}=await import('./tests/lap-driver.js')
     const {forestDriver}=await import('./tests/eifel-drive.mjs')
     const {motionIntervals}=await import('./tests/motion-intervals.js')
-    const {sceneTiming,gpuSamples}=await import('./tests/scene-timing.js')
+    const {sceneTiming,gpuSamples,countyInventory}=await import('./tests/scene-timing.js')
+    const inventory=city?.county?countyInventory(BufferGeometry):null
     const {step,render}=Driving.prototype,canvas=document.querySelector('#view')
     let first,start,prevTime,triangles=0,calls=0,info,scene,lap
     let width,height,economy,layout,detail,graphics,rivalDetail
@@ -338,6 +342,7 @@ export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',ra
         stalls:frameTimes.filter(dt=>dt>30).length,width,height,economy,changed,ghost,
         triangles:Math.round(triangles/frames),calls:Math.round(calls/frames),
         layout,detail,graphics,rivalDetail,night:!!scene.userData.night,prints,created,programs:info.programs.length,...info.memory}
+      if(inventory)stats.residentBlocks=inventory(scene,last)
       stats.over50=frameTimes.filter(dt=>dt>50).length
       for(const ms of frameTimes)histogram[Math.min(10000,Math.round(ms*10))]++
       if(last){
@@ -516,7 +521,7 @@ export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',ra
       damage=c.damage
       invalid=t.hadInvalidLap||t.invalid
     }
-  },{gpu,multiplayer:!!room,automatic,night,city:city&&{rain,district,gotham4K:!!city.gotham4K}})
+  },{gpu,multiplayer:!!room,automatic,night,city:city&&{rain,district,county:!!city.county,gotham4K:!!city.gotham4K}})
   const samples=[]
   const report=row=>console.log(JSON.stringify(room?.seat===undefined?row:{...row,seat:room.seat}))
   // Also time a low-frequency timer outside Chrome. A large delay here
@@ -567,6 +572,7 @@ export async function endurance(page,{car=0,trackId='tsukuba',mapDetail='max',ra
       const row={...stats,timerLagMs,heapMiB:+(heap.usedSize/1048576).toFixed(1),
         buffersMiB:+(heap.backingStorageSize/1048576).toFixed(1),nodes,jsEventListeners,requests}
       report(row)
+      if(city?.county)assert.ok(row.residentBlocks>0&&row.residentBlocks<=row.geometries,'County block inventory')
       assert.equal(row.sizes.reduce((n,s)=>n+s.frames,0),row.frames,'Scene draw count')
       assert.equal(Object.values(row.reflections).reduce((n,r)=>n+r.stalls,0),row.stalls,'Reflection stall count')
       if(wheel)assert.ok(stats.wheel?.turns>0,'No live wheel movement during the sample')

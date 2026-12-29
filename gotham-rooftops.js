@@ -20,13 +20,13 @@ function drum(b,f,lot,close){
     b.city.quad(at(j,y),at(j+1,y),c,a,lot.tone,
       b.fabric?wallMap(profile.plant?4:12,1,count,seed+j):panel(5,.125,count/8,(j%8)*.125),.87)
     if(close)b.props.quad(a,c,top,top,smoke)
+    if(j%4===0)b.lights.quad(at(j,h-.5,1.031),at(j+1,h-.5,1.031),
+      at(j+1,h-.29,1.031),at(j,h-.29,1.031),ice)
     if(!close)continue
     for(const Y of [y+.05,h-.6])b.metal.quad(at(j,Y,1.024),at(j+1,Y,1.024),
       at(j+1,Y+.61,1.024),at(j,Y+.61,1.024),stone)
     if(j%2===0)b.metal.quad(at(j,y,1.01),at(j+.064,y,1.01),
       at(j+.064,h,1.01),at(j,h,1.01),smoke)
-    if(j%4===0)b.lights.quad(at(j,h-.5,1.031),at(j+1,h-.5,1.031),
-      at(j+1,h-.29,1.031),at(j,h-.29,1.031),ice)
   }
   if(profile.plant)penthouse(b,f,0,h,0,w,d,profile.plant,close)
 }
@@ -35,11 +35,11 @@ function penthouse(b,f,x,y,z,w,d,h,close){
   const mat=b.metal
   f.box(x,y+h/2,z,w,h,d,smoke,mat)
   f.box(x,y+h,z,w+.4,.39,d+.38,stone,mat)
-  if(!close)return
   for(const dir of both){
+    f.wall(b.lights,x+dir*w*.41,y+h+2.48,z,.39,.33,undefined,red)
+    if(!close)continue
     for(let j=0;j<6;j++)f.wall(mat,x,y+.54+j*h*.123,z+dir*(d*.5+.066),w-.39,.16,undefined,iron)
     f.box(x+dir*w*.41,y+h+1.19,z,.137,2.44,.137,dir>0?stone:smoke,mat)
-    f.wall(b.lights,x+dir*w*.41,y+h+2.48,z,.39,.33,undefined,red)
   }
 }
 
@@ -59,15 +59,17 @@ export function steppedRoof(b,f,lot,close,tier){
     const [x,,Z]=f.at(0,0,z)
     const t=b.frame(x,Z,lot.rx,lot.rz)
     tier(b,t,Y,w,d,H-Y,kind,seed+index*971,close,tone,null,skin)
+    if(p.middle)for(const sign of both){
+      t.wall(b.lights,0,H-.39,sign*(d/2+.13),w-.27,.14,undefined,seed%2?lamp:ice,.85)
+    }
     if(close){
       t.box(0,H-.05,0,w+.46,.3,d+.46,stone,b.metal)
       if(p.middle){
-        const rise=H-Y,tint=seed%2?lamp:ice
+        const rise=H-Y
         // Separate piers at the corners. A single full-depth plate here
         // would bury both end elevations behind solid concrete.
         for(const sign of both){
           for(const dir of both)t.box(sign*(w*.5-.09),(H+Y)*.5,dir*(d*.5-.09),.44,rise,.44,smoke,b.metal)
-          t.wall(b.lights,0,H-.39,sign*(d/2+.13),w-.27,.14,undefined,tint,.85)
         }
         const steps=Math.round(rise/p.pitch),bands=seed%3+4
         for(let j=bands;j<steps-1;j+=bands){
@@ -91,6 +93,7 @@ function slabOffice(b,f,lot,close){
   const {width:w,depth:d,height:h}=lot
   f.box(0,h+.48,0,w+.63,1.14,d+.64,stone,b.metal)
   penthouse(b,f,w*.16,h+.86,d*.07,w*.36,d*.52,lot.profile.plant,close)
+  for(const dir of both)f.wall(b.lights,0,h+.3,dir*(d*.5+.37),w*.86,.117,undefined,lamp)
   if(!close)return
   // Match the five long banks of glass and three short banks, including
   // the return across the recessed entrance. Keep the glazing unobscured.
@@ -100,7 +103,6 @@ function slabOffice(b,f,lot,close){
       f.box(u,h*.5,-dir*(d*.5+.12),j===0||j===5?.58:.32,h,.52,stone,b.metal)
     }
     for(let j=1;j<3;j++)f.box(dir*(w*.5+.13),h*.5,d*(j/3-.5),.57,h,.29,stone,b.metal)
-    f.wall(b.lights,0,h+.3,dir*(d*.5+.37),w*.86,.117,undefined,lamp)
   }
   f.box(-w*.27,h+1.62,0,w*.2,1.5,d*.33,smoke,b.metal)
 }

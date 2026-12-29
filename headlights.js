@@ -31,6 +31,8 @@ const reverseLenses={
   batmobile: [.892,1.001,-2.393]
 }
 
+export const tailLampPosition=spec=>clusters[spec.id].find(p=>p[2]<0)
+export const reverseLampPosition=spec=>reverseLenses[spec.id]
 export const headlampPosition=spec=>clusters[spec.id][0]
 
 // One depth-tested draw per car, including the cheaper shells in the rear

@@ -1,4 +1,5 @@
 // Usage: NODE_PATH=<existing node_modules> node tests/county-street.mjs "Gotham Museum" [rain] [standard]
+// Sweep all three building ranges with highway=trigate/6270/6.4 approach air [performance|standard] [rain].
 // Pass "dial" for the isolated cockpit-depth test, e.g. "Gotham Courthouse" dial.
 // One county street, the production WebGL environment and a moving camera.
 // This is a close-up art check. It does not measure a full race or endurance.
@@ -11,7 +12,8 @@ import {execFileSync} from 'node:child_process'
 import assert from 'node:assert/strict'
 import {county} from '../gotham-county.js'
 
-const name=process.argv[2],wet=process.argv.includes('rain'),ultra=!process.argv.includes('standard')
+const name=process.argv[2],wet=process.argv.includes('rain')
+const detailed=!process.argv.includes('performance'),ultra=detailed&&!process.argv.includes('standard')
 // "right" or "left" inspects the return, then the rear of the same plot.
 const corner=process.argv.includes('right')?1:process.argv.includes('left')?-1:0
 const dial=process.argv.includes('dial')
@@ -38,6 +40,7 @@ const profile=process.argv.includes('profile')
 // Exercise the same speed with a portal crossing instead of a block sweep.
 const crossing=process.argv.includes('crossing')
 const approach=crossing||process.argv.includes('approach')
+if(!detailed&&(!approach||display||dial||parcel))throw Error('Use performance for a highway or terminal approach')
 if(crossing&&!name.startsWith('highway='))throw Error('Select a highway bridge')
 if(approach&&!/^(highway|terminal)=/.test(name))throw Error('Choose a highway or the terminal for the approach sweep')
 const skyline=process.argv.includes('skyline')
@@ -99,7 +102,7 @@ try{
       return path.startsWith(root)?route.fulfill({path}):route.abort()
     })
     await page.goto(url)
-    const meta=await page.evaluate(async({name,wet,ultra,skyline,dial,corner,arrival,dock,parcel,display,level,approach,profile,uhd,audit,crossing,air})=>{
+    const meta=await page.evaluate(async({name,wet,detailed,ultra,skyline,dial,corner,arrival,dock,parcel,display,level,approach,profile,uhd,audit,crossing,air})=>{
       const T=await import('three')
       const {county}=await import('/gotham-county.js')
       const {landmarks,piers}=await import('/gotham-geography.js')
@@ -233,8 +236,8 @@ try{
       // The initial skyline follows the driver. An inspection camera
       // can face across a park or yard, away from the nearest street.
       const spawn=inside||yard?{...car,yaw:car.yaw+(Number(look)||0)*Math.PI/180}:origin
-      const build=await loadCounty(county,spawn,true,ultra)
-      const city=build(root,true,scene,ultra)
+      const build=await loadCounty(county,spawn,detailed,ultra)
+      const city=build(root,detailed,scene,ultra)
       const weather=air?(await import('/effects.js')).atmosphere(scene,'gotham',null,city.finish?.shelter):null
       if(weather)weather.set(wet,true)
       else{
@@ -243,7 +246,7 @@ try{
         scene.add(sky)
       }
       const {exteriors}=await import('/gotham-addresses.js')
-      if(exteriors.includes(site?.kind)){
+      if(detailed&&exteriors.includes(site?.kind)){
         const model='Gotham · '+site.name
         for(let i=0;i<120&&!root.getObjectByName(model);i++)await new Promise(requestAnimationFrame)
         if(!root.getObjectByName(model))throw Error('Missing exterior '+site.name)
@@ -414,10 +417,10 @@ try{
           calls:renderer.info.render.calls,triangles:renderer.info.render.triangles}
       }
       const quality=scene.userData.quality
-      return {name,street:road.name,county:county.county,wet,ultra,
+      return {name,street:road.name,county:county.county,wet,detailed,ultra,
         ...(uhd?{width:renderer.domElement.width,height:renderer.domElement.height,uhd}:
           display?{width:quality.width,height:quality.height,level}:{})}
-    },{name,wet,ultra,skyline,dial,corner,arrival,dock,parcel,display,level,approach,profile,uhd,audit,crossing,air})
+    },{name,wet,detailed,ultra,skyline,dial,corner,arrival,dock,parcel,display,level,approach,profile,uhd,audit,crossing,air})
     console.log(meta)
     if(uhd)assert.equal(meta.width*meta.height,3840*2160)
     if(dial){
@@ -433,7 +436,8 @@ try{
       assert.ok(results.every(r=>r.bad===0),'Clock face lost illumination')
       return
     }
-    if(!parcel||wallSheets.length)assert.deepEqual(wallSheets,[parcel||ultra?'bays-4k.webp':'bays.webp'],'Expected one wall atlas at the chosen quality')
+    if(!detailed)assert.deepEqual(wallSheets,[],'Performance should use the procedural walls')
+    else if(!parcel||wallSheets.length)assert.deepEqual(wallSheets,[parcel||ultra?'bays-4k.webp':'bays.webp'],'Expected one wall atlas at the chosen quality')
     await page.evaluate(approach?()=>window.sweep(1,0,0,false):()=>window.sweep(.6,-67,-66,false))
     const totals=new Map()
     const runs=approach?[[1,[1.6,0,144,false]],[2,[1.6,144,288,false]],[3,[1.6,288,432,false]]]:

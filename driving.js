@@ -240,8 +240,9 @@ export class Driving {
       track.lighting.set(false,this.headlights,headlampPosition(car.spec),weather.light,this.wet)
       world.rear.invalidate()
     }
-    if(this.headlights)track.lighting.aim(view.chassis)
-    if(car.wetness)track.setRearLights(car.x,car.z,car.yaw,car.braking,car.suspension.road,car.spec.openWheel)
+    if(this.headlights||track.lighting.rear)track.lighting.aim(view.chassis)
+    const rear=track.lighting.rear?.(car,this.headlights,view.chassis)
+    if(car.wetness)track.setRearLights(car.x,car.z,car.yaw,car.braking,car.suspension.road,car.spec.openWheel,rear)
     this.shadow.pose(car,car.suspension,track)
     const quality=world.scene.userData.quality
     if(quality){
@@ -283,8 +284,11 @@ export class Driving {
     const {renderer,track,scene}=this.world
     const city=track.streets?.camera
     const shot=this.shot
+    shot.gotham=track.id==='gotham'
+    shot.lightweight=this.graphics==='performance'
+    const level=scene.userData.quality?.level??0
     shot.enabled=this.motionBlur!=='off'&&!this.reducedMotion?.matches&&
-      this.graphics!=='performance'&&(scene.userData.quality?.level??0)<3
+      (shot.gotham?level<4:!shot.lightweight&&level<3)
     shot.strong=this.motionBlur==='strong'
     const {lenses}=this.view
     const skip=lenses?.cover.visible&&lenses.tail.visible&&lenses.hidden(camera)

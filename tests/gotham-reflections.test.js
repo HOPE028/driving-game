@@ -14,7 +14,7 @@ const hook=registerHooks({resolve(id,context,next){
   if(id!=='three')return next(id,context)
   return {url:new URL('../vendor/three.module.min.js',import.meta.url).href,shortCircuit:true}
 }})
-const {reflectEye}=await import('../monaco-water.js')
+const {reflectEye,waterVisibility}=await import('../monaco-water.js')
 const {riverMirror}=await import('../gotham-reflections.js')
 const {harborWater}=await import('../gotham-water.js')
 const {streets}=await import('../city-scenery.js')
@@ -82,8 +82,43 @@ test('the wind shelter covers each lake and stops inland of all tidal shores',()
   }
 })
 
+test('the bridge can hide the nearest wave patches while the far bank is still reflected',()=>{
+  const surface=new T.Mesh(),geometry=surface.geometry
+  geometry.addGroup(0,6,0)
+  geometry.addGroup(12,6,0)
+  const visibility=waterVisibility(surface)
+  let active=false,visible=false,begun=0,ended=0
+  const gl={
+    QUERY_RESULT_AVAILABLE:1,QUERY_RESULT:2,createQuery:()=>({}),deleteQuery(){},
+    beginQuery(){assert.ok(!active);active=true;visible=false;begun++},
+    endQuery(){assert.ok(active);active=false;ended++},
+    getQueryParameter:(q,key)=>key===1||visible
+  }
+  const renderer={getContext:()=>gl,getRenderTarget:()=>null}
+  function draw(hits){
+    geometry.groups.forEach((group,i)=>{
+      const args=[renderer,null,null,geometry,surface.material,group]
+      surface.onBeforeRender(...args)
+      if(active&&hits[i])visible=true
+      surface.onAfterRender(...args)
+    })
+    assert.equal(active,false)
+  }
+  assert.ok(visibility.check(renderer,0))
+  draw([false,true])
+  assert.ok(visibility.check(renderer,.25))
+  draw([true,false])
+  assert.ok(visibility.check(renderer,.5))
+  draw([false,false])
+  assert.equal(visibility.check(renderer,.51),false)
+  assert.deepEqual([begun,ended],[3,3])
+  visibility.dispose()
+})
+
 test('the water skips hidden streets and secondary views and returns its camera buffer on exit',()=>{
   const scene=new T.Scene(),camera=new T.PerspectiveCamera()
+  const lights=[new T.HemisphereLight(),new T.DirectionalLight()]
+  scene.add(...lights)
   scene.fog=new T.FogExp2(0x293957,.00238)
   const light=new T.Texture(),clock={value:1}
   const {surface}=harborWater(scene,light,clock,true,scene,true)
@@ -126,6 +161,9 @@ test('the water skips hidden streets and secondary views and returns its camera 
   current=null
   frame(1.6)
   assert.equal(frames,2)
+  const reflected=bank.children.filter(item=>item.isLight)
+  assert.deepEqual(reflected.map(light=>light.type),lights.map(light=>light.type))
+  for(const light of lights)assert.equal(light.parent,scene)
   visible=false
   for(let n=0;n<20;n++){
     camera.position.x+=1.8
@@ -141,7 +179,19 @@ test('the water skips hidden streets and secondary views and returns its camera 
   assert.equal(uniforms.capture.value,0)
   mirror.dispose()
   assert.ok(released&&deleted)
+  for(const light of lights)assert.equal(light.parent,scene)
   assert.equal(uniforms.bankImage.value,null)
+  const max=harborWater(scene,light,clock,true,scene,false).surface
+  const standard=riverMirror(scene,{},max,(_,add)=>add(draw),false)
+  visible=true
+  standard.reflect(renderer,camera)
+  const image=max.material[0].uniforms.bankImage.value.image
+  assert.equal(max.material[0].defines.BANK_MIRROR,1)
+  assert.equal(image.width,448)
+  assert.equal(image.height,252)
+  standard.dispose()
+  const fast=harborWater(scene,light,clock,false,scene,false).surface
+  assert.equal(fast.material[0].defines.BANK_MIRROR,undefined)
 })
 
 test('the 14 moored craft move on the water without cutting into the landing or other boats',()=>{
@@ -206,7 +256,7 @@ test('the 14 moored craft move on the water without cutting into the landing or 
 })
 
 test('cornice pools stay fixed to the top storey and the atlas cell through changes in distance',()=>{
-  const shader={uniforms:{},fragmentShader:'if(panelId<7.5&&range2<250000.){'}
+  const shader={uniforms:{},fragmentShader:''}
   addBays(shader,{},{})
   const mix=shader.uniforms.officeMix.value
   assert.equal(mix.length,16)
@@ -279,13 +329,15 @@ test('crown lighting keeps the street shader and uses the live skyline distance 
 
 test('only the top finish uses the furnished room shader and its shared texture',()=>{
   for(const top of [false,true]){
-    const wall=new T.MeshBasicMaterial(),sheet=top?{}:undefined
+    const wall=new T.MeshBasicMaterial(),sheet=top?{}:undefined,lights={}
     const shader={uniforms:{},vertexShader:T.ShaderLib.basic.vertexShader,fragmentShader:T.ShaderLib.basic.fragmentShader}
-    windowGlass(wall,{},top?{}:undefined,{value:1200},sheet)
+    windowGlass(wall,{},lights,{value:1200},sheet)
     wall.onBeforeCompile(shader)
     assert.equal(wall.defines.COUNTY_SUITES,top?1:undefined)
+    assert.equal(shader.uniforms.tenantMap.value,lights)
+    assert.match(shader.fragmentShader,/windowArea\(bay,span,aperture\)/)
     assert.equal(shader.uniforms.suiteSheet?.value,sheet)
-    assert.equal(shader.uniforms.horizon?.value,top?1200:undefined)
+    assert.equal(shader.uniforms.horizon.value,1200,'Both finishes use the live skyline distance')
     wall.dispose()
   }
 })

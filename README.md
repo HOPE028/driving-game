@@ -63,7 +63,7 @@ Click the conditions button next to **Map detail** or **City setup** in the gara
 
 Headlights come on automatically at night. Press **L** to toggle them while driving, or choose **Automatic**, **On** or **Off** under **Display**. You can reassign **L** under **Controls**. The game remembers these settings. The Formula 1 car projects light from the front wing.
 
-White reverse lights come on when the gearbox shifts into **R**, even with the headlights off. The red brake lights still work while you back up.
+White reverse lights come on when the gearbox shifts into **R**, even with the headlights off. The red brake lights still work while you back up. In Gotham, both sets of lights illuminate nearby surfaces and reflect in puddles.
 
 ### Map detail
 
@@ -103,6 +103,8 @@ For a quieter drive, try **Scenic drives → Park lights**. It links West Park B
 For a drive along the water, choose **West River Drive**. Take **Scenic drives → West River to the beach** past Ferry Landing and Mariner Point to the sand beyond Brown Bridge. You can also set a waypoint on **Ocean Avenue** by Amusement Mile or **Harbor Esplanade** by Port Adams.
 
 For the industrial waterfront, start at **Tricorner Quay**. Open **Full map → Freight piers and gates** and pick **Pier 83 · Meridian**. The route ends at the driveway on the quay. Turn onto the pier to drive alongside the freighter. Choose **Gate 7** for the southern approach to the terminal, or **Gate 2** for the weigh lanes by the railway. **Scenic drives → Freight by night** links Port Adams, Dixon Docks and Tricorner.
+
+On the **Trigate Bridge** approach, follow a row of lit windows as you cross the river into Uptown. The same floors stay lit as the window frames come into view. On Performance, look for streetlight reflections travelling across the paint. Max and Plus also reflect the skyline in moving water. Plus adds furnished rooms and reflections from the opposite side of the street.
 
 For a close look at the skyline and shopfronts, select **Theatre District** in rain with **Max Max Max +**. Look for the reflections on the wet road as the billboards change. To see the lights under the stacked expressways, start at **Port Adams** and follow Gotham Parkway.
 
@@ -221,7 +223,7 @@ In either chase view, you can orbit the car. In Cockpit and Hood you can turn le
 
 **Sun glints.** On a clear lap, hold Z in Chase and orbit the car. A bright point with a soft halo sweeps across the paint or glass when it reflects the sun toward the camera. You can catch the same glints in replays. They fade at the entrances to Monaco’s tunnel and disappear in rain.
 
-**Motion blur.** Choose **Driving settings → Display → Motion blur** on the computer or paired phone. Natural is the default. Choose Strong for longer streaks along the edge of the track or Off for a sharp view. In Chase, hold Z and turn to the side to see the spokes blur as the wheels spin. The effect fades out at low speeds and resets on camera cuts. Performance graphics and your device’s reduced motion preference turn it off. Automatic performance can reduce or suspend it under load.
+**Motion blur.** Choose **Driving settings → Display → Motion blur** on the computer or paired phone. Natural is the default. Choose Strong for longer streaks along the edge of the track or Off for a sharp view. In Chase, hold Z and turn to the side to see the spokes blur as the wheels spin. The effect fades out at low speeds and resets on camera cuts. In Gotham the exposure is longer at city speeds and shortens on the expressway. Performance graphics keep a lighter effect in Gotham and turn it off on other maps. Reduced motion turns it off everywhere. Automatic performance can reduce or suspend it under load.
 
 **Light and surface detail.** Orbit the car in Monaco to see the clear coat reflect the buildings along the harbour. Watch the wave crests bend reflections around the hulls. In rain, water collects in the low spots in the asphalt. At Red Mesa, look for darker drainage channels in the cliffs and the way the ridges fade into the haze toward the sun.
 
@@ -317,6 +319,8 @@ The GT-R uses 600 hp and 652 Nm. The 315 km/h limit, temperature curves, aero lo
 
 **Automatic performance** targets 60 FPS and allows faster displays to run above 60. It starts with up to 1920 × 1080 scene pixels (1600 × 900 for Performance graphics). With sustained headroom and GPU timing support, high-density displays can reach 2560 × 1440. The visible canvas and HUD keep their size as the internal image changes. The browser saves the switch separately from the graphics preset.
 
+In Gotham, Automatic performance leaves extra time for loading city blocks and updating reflections. It keeps a lighter motion blur through the Reduced setting and suspends the effect only in Recovery.
+
 Under sustained load, the game first spaces out mirror and reflection updates. It can then lower the scene resolution, ambient occlusion samples and reflection detail. A single long interruption still counts in the frame statistics. Recovery takes at least eight healthy seconds per step. Turning the switch off restores fixed graphics, including Max supersampling up to 3840 × 2160 when both Max settings are selected.
 
 **Show frame rate** displays FPS and internal scene dimensions. **Performance diagnostics** adds the recent 95th-percentile frame times, worst interval, average frame work and GPU time in milliseconds, draw calls, triangles and outgoing multiplayer motion rate. A dash means no GPU sample was available. If the browser loses its graphics context, the game reopens in the garage on recovery. An unfinished race cannot resume.
@@ -411,7 +415,9 @@ node tests/webgl.mjs --track gotham --county --minutes 22 --city-plus --gotham-4
 
 Use `--gotham-4k` with `--track gotham --county --city-plus` and leave Automatic off. The test enables the 4K switch through Display settings and checks the scene size and sample count in every window. At a 1920 × 1080 viewport, the scene should stay at 3840 × 2160 with the game's single-sample edge filter.
 
-`--check` compares [the original scenery and the optimized render](tests/scenery.mjs) pixel for pixel on both detail settings for every course. It checks that the harbour moves with a stationary camera and that [motion blur](tests/motion-blur.mjs) keeps the car sharp and respects reduced motion. It also compares [sun reflections](tests/sun-glints.mjs) with a full-screen scan and exercises [both resolution settings](tests/settings.mjs) at a simulated 20 FPS. Two three-car races on the local lobby server check that shaders are ready when the cars separate. One covers STI lens refraction at Tsukuba on Performance. The other covers mirrors and puddles at wet Monza on Max.
+On the county route, `geometries` includes all uploaded scenery. A dense avenue needs more of it than an open bridge. Each sample also reports `residentBlocks`, the number of uploaded geometries belonging to the blocks currently in the scene. The growth check subtracts those from the total so it can catch buffers left behind after a block unloads.
+
+`--check` compares [the original scenery and the optimized render](tests/scenery.mjs) pixel for pixel on both detail settings for every course. It checks that the harbour moves with a stationary camera and that [motion blur](tests/motion-blur.mjs) starts on Natural, keeps the car sharp and respects reduced motion at Tsukuba and in Gotham. It also compares [sun reflections](tests/sun-glints.mjs) with a full-screen scan and exercises [both resolution settings](tests/settings.mjs) at a simulated 20 FPS. Two three-car races on the local lobby server check that shaders are ready when the cars separate. One covers STI lens refraction at Tsukuba on Performance. The other covers mirrors and puddles at wet Monza on Max.
 
 City Driving has four solo routes. Hikari follows the outer streets west of Central. Gotham starts on Narrows Bridge at night and returns to the expressway by way of East Tunnel and Seventh Avenue. Add `--aparo` to `--track gotham` for a longer loop along the harbor on the Aparo Expressway. Use `--county` for the 25 km loop from Trigate Bridge via the Aparo Expressway, Brown Bridge and Somerset. Allow about 20 minutes for a full pass. Add `--city-plus` for Max Max Max + or omit it to test the garage setting. Set `--traffic` to `empty`, `quiet`, `normal` (default) or `rush`. The driver follows the signals and other cars with steering and pedals. Each window reports trip distance, time stopped and the number of traffic cars in the simulation. The test flags a continuous stop of a minute or more. Completed loops use the same 200 m section report as racing. Checks for shader, texture and geometry growth begin after the first loop. Start a second drive with only one option changed for comparison.
 

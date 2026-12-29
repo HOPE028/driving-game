@@ -499,6 +499,32 @@ async function editLobby(game, phone) {
   assert.equal((await host()).code, before.code)
 }
 
+async function gotham(game, phone) {
+  await phone.tap('[data-kind=city]')
+  await phone.tap('.pGo')
+  for (const [choice, value] of [['cityMap', 'gotham'], ['cityWeather', 'true'], ['cityTraffic', 'rush'], ['cityUltra', 'true']]) {
+    await phone.tap(`[data-choice=${choice}] [data-set=${value}]`)
+  }
+  const seat = await game.evaluateHandle(() => wheel.seat)
+  await phone.tap('.pGo:enabled')
+  await phone.waitForSelector('#face:not(.parked) .gas')
+  for (const angle of [-35, 35]) {
+    await phone.evaluate(value => { window.turn = value }, angle)
+    await game.waitForFunction(value => controls.steer * Math.sign(value) > .2, angle)
+  }
+  // Automatic reconnection can disguise a lost controller at the start.
+  assert.ok(await game.evaluate(before => {
+    const { cityDrive } = JSON.parse(localStorage.getItem('apex.prefs.2'))
+    return wheel.owned && wheel.seat === before && cityDrive.district === 'trigate' &&
+      cityDrive.rain && cityDrive.ultra && cityDrive.traffic === 'rush'
+  }, seat), 'Keep the paired wheel through the Gotham Plus launch')
+  await seat.dispose()
+  await phone.tap('#pauseCap')
+  await game.waitForSelector('#pausePanel')
+  await phone.tap('#stopped button:last-of-type')
+  await game.waitForSelector('#drive')
+}
+
 async function multiplayer(game, phone) {
   await phone.tap('.pRail [data-step=mode]')
   await phone.tap('[data-kind=create]')
@@ -589,6 +615,8 @@ try {
     await driving(game, phone, relay)
     await aiRace(game, phone)
     await multiplayer(game, phone)
+    await gotham(game, phone)
+    console.log('Gotham Plus kept the same wheel through loading and steering')
     await phone.evaluate(() => { window.turn = 0 })
     await phone.tap('#editWheel')
     await phone.tap('#phoneAgain')

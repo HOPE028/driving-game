@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 
-// Run on the GT-R, on a clear Tsukuba approach. Repeat the very same draw
+// Run the GT-R on a clear Tsukuba or Gotham approach. Repeat the same draw
 // without advancing time. The second exposure has zero camera movement.
-export async function motionBlurTest(page) {
-  await page.emulateMedia({reducedMotion: 'reduce'})
+export async function motionBlurTest(page, gotham = false) {
+  await page.emulateMedia({reducedMotion: 'no-preference'})
   await page.waitForSelector('#drive', {timeout: 60000})
   await page.evaluate(async () => {
     const {Driving} = await import('./driving.js')
@@ -18,7 +18,14 @@ export async function motionBlurTest(page) {
   await page.waitForFunction(() => window.blurGame)
   const sample = () => page.evaluate(() => {
     const game = window.blurGame
-    const {renderer} = game.world
+    const {renderer, track} = game.world
+    // A city trip starts parked. Give it a rolling start in its own lane.
+    if (track.id === 'gotham') {
+      const car = game.car
+      car.speed = car.forwardSpeed = 15
+      car.vx = -Math.sin(car.yaw)*car.speed
+      car.vz = -Math.cos(car.yaw)*car.speed
+    }
     const gl = renderer.getContext()
     const {width, height} = renderer.domElement
     const w = Math.floor(width * .075), h = Math.floor(height * .04)
@@ -39,8 +46,7 @@ export async function motionBlurTest(page) {
         return difference / (w*h*3)
       })
     }
-    function compare(setting) {
-      game.motionBlur = setting
+    function compare() {
       game.step(1/60, {})
       game.render()
       game.step(1/60, {})
@@ -67,20 +73,56 @@ export async function motionBlurTest(page) {
       side()
       return difference(drawSide(), drawSide())
     }
-    return {off: compare('off'), natural: compare('natural'), strong: compare('strong'), wheels: wheels()}
+    // Measure the startup choice before changing anything. A selected
+    // menu option alone does not guarantee that the renderer uses it.
+    const initial = game.motionBlur
+    const natural = compare()
+    game.motionBlur = 'off'
+    const off = compare()
+    game.motionBlur = 'strong'
+    const strong = compare()
+    let reduced, recovery
+    if (track.id === 'gotham') {
+      const {userData} = game.world.scene
+      const original = userData.quality
+      game.motionBlur = initial
+      try {
+        userData.quality = {level: 3, width: Math.round(width*5/6), height: Math.round(height*5/6)}
+        reduced = compare()
+        userData.quality = {level: 4, width: Math.round(width*2/3), height: Math.round(height*2/3)}
+        recovery = compare()
+      } finally {
+        userData.quality = original
+      }
+    }
+    const rims = wheels()
+    game.motionBlur = initial
+    return {initial, natural, off, strong, reduced, recovery, wheels: rims, track: track.id, graphics: game.graphics}
   })
+  const active = await sample()
+  assert.equal(active.initial, 'natural', 'A profile without a blur setting starts on Natural')
+  assert.equal(active.track, gotham ? 'gotham' : 'tsukuba')
+  await page.emulateMedia({reducedMotion: 'reduce'})
   const calm = await sample()
+  assert.equal(calm.initial, 'natural')
+  assert.deepEqual(calm.natural, [0,0,0], 'Reduced motion suppresses the default exposure')
   assert.deepEqual(calm.strong, [0,0,0], 'Reduced motion leaves the image sharp')
   assert.deepEqual(calm.wheels, [0,0,0], 'Reduced motion also disables wheel blur')
-  await page.emulateMedia({reducedMotion: 'no-preference'})
-  const active = await sample()
   assert.deepEqual(active.off, [0,0,0], 'Motion blur can be switched off')
-  for (const [road, car, below] of [active.natural, active.strong]) {
+  const exposures = [active.natural, active.strong]
+  if (gotham) {
+    exposures.push(active.reduced)
+    assert.deepEqual(active.recovery, [0,0,0], 'Recovery can still suspend the exposure')
+    assert.deepEqual(calm.reduced, [0,0,0], 'Reduced motion takes priority over automatic graphics')
+  }
+  for (const [road, car, below] of exposures) {
     assert.ok(road > .3 && below > .3, 'Passing road blurs at the edge and below the bumper')
     assert.ok(car < .1, 'Bodywork remains sharp')
   }
   const [front, rear, door] = active.wheels
-  assert.ok(front > .5 && rear > .5, 'Both spinning rims blur in the side view')
+  if (active.graphics === 'performance') {
+    assert.deepEqual(active.wheels, [0,0,0], 'The lighter pass skips rim rotation')
+  } else assert.ok(front > .5 && rear > .5, 'Both spinning rims blur in the side view')
   assert.ok(door < .1, 'Door stays sharp next to the blurred wheels')
   return active
 }

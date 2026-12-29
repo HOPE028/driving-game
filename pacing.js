@@ -22,7 +22,7 @@ export class FramePacing {
     this.evenCadence=false
     this.count=this.span=0
   }
-  record(ms,automatic,gpuMs,canBoost,cpuMs=0){
+  record(ms,automatic,gpuMs,canBoost,cpuMs=0,gotham=false){
     if(!(ms>0))return false
     this.span+=ms
     if(this.count<this.samples.length)this.samples[this.count++]=ms
@@ -76,9 +76,13 @@ export class FramePacing {
       return true
     }
     const severe=rate<43
-    const busy=rate<57||tail>21
+    // Leave room for streaming city blocks and refreshing reflections.
+    // Only drop below Responsive when frames actually fall behind.
+    const pressure=gotham&&this.level<2&&(gpuMs>13.25||cpuMs>12)
+    const busy=rate<57||tail>21||pressure
+    const headroom=gotham&&this.level<3?Math.max(gpuMs||0,cpuMs)<10.5:!gpuMs||gpuMs<13
     this.slow=busy?this.slow+1:0
-    this.healthy=rate>=59&&tail<=18.5&&(!gpuMs||gpuMs<13)?this.healthy+1:0
+    this.healthy=headroom&&rate>=59&&tail<=18.5?this.healthy+1:0
     this.age++
     if(this.cooldown)this.cooldown--
     if(this.backoff)this.backoff--

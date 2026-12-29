@@ -214,10 +214,11 @@ function arcade(a,front,rear){
   }
 }
 
-export function state(s){
+export function* state(s){
   const {near,far,solid,box,glow}=s
   const faces=[s,s.flank(-1),s.flank(1),s.flank(0)]
   shaft(s,faces)
+  if(near)yield
   lantern(s)
   if(far){
     box(0,7,24,83.2,14.1,47.3,pier)
@@ -253,6 +254,10 @@ export function state(s){
     }
     return
   }
+  yield
   concourse(s)
-  for(const a of faces)arcade(a,a===s,a===faces[3])
+  for(const a of faces){
+    yield
+    arcade(a,a===s,a===faces[3])
+  }
 }

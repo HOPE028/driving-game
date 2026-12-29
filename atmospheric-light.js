@@ -65,9 +65,35 @@ export const aerialFog = `
       float forward = aerosolPhase(mu, mix(.72,.45,cloud));
       vec3 inscatter = fogColor * mix(.82 + .15*molecularPhase(mu),1.,cloud);
       inscatter += airTint * (.042 * forward * aerosol * (1.-.84*cloud));
+      #ifdef GOTHAM_GROUND
+        // Carry the skyline glow down to the quays and river mouth.
+        if(range>.18)inscatter = mix(inscatter,cityAir(ray,fogColor),smoothstep(.18,.78,range));
+      #endif
       gl_FragColor.rgb = gl_FragColor.rgb * transmission + inscatter * (1.-transmission);
     }
   #else
     #include <fog_fragment>
   #endif
+`
+
+// The low glow follows the illuminated districts as the driver turns.
+// The same radiance is seen through a distant wall's air column, over
+// the river and in the sky. Work in metres on both Gotham layouts.
+export const gothamAir = `
+  vec3 cityAfterglow(vec3 direction) {
+    vec2 p = (cameraPosition.xz + direction.xz * 1760.) * .00055;
+    vec2 uptown = p - vec2(.41,-1.96);
+    vec2 theatre = p - vec2(.12,1.92);
+    float offices = 1. / (1. + dot(uptown,uptown));
+    float shops = 1. / (1. + dot(theatre,theatre));
+    float river = 1. / (1. + dot(p*vec2(1.4,.54),p*vec2(1.4,.54)));
+    return vec3(.036,.019,.006)*offices + vec3(.051,.013,.012)*shops +
+      vec3(.016,.011,.007)*river;
+  }
+  vec3 cityAir(vec3 direction, vec3 low) {
+    float h = max(0.,direction.y);
+    vec3 light = cityAfterglow(direction);
+    return mix(vec3(.0015,.003,.014),low,exp(-5.8*h)) +
+      light*(.64*exp(-10.*h)+.36*exp(-3.6*h));
+  }
 `

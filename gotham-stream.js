@@ -8,7 +8,7 @@ import {streetView,reflections,detachReflections} from './gotham-visibility.js'
 import {skylineReach,tallLandmark} from './gotham-haze.js'
 import {landmark,distantLandmark,entrance} from './gotham-landmarks.js'
 import {distanceToWater,landmarks,parkOutlook} from './gotham-geography.js'
-import {buildingRanges,buildingGroups,groupDistance,buildingFinishes,fadeBuilding} from './gotham-detail.js'
+import {buildingRanges,buildingGroups,groupDistance,buildingFinishes,fadeBuilding,skylineDistance} from './gotham-detail.js'
 import {trimBatch} from './gotham-trim.js'
 import {parkedFleet} from './gotham-fleet.js'
 import {Batch,keepOnGPU} from './scenery.js'
@@ -30,6 +30,7 @@ import {parkingTrees} from './gotham-parking.js'
 import {gardenTrees} from './gotham-greens.js'
 import {parcels,courtPitch} from './gotham-lots.js'
 import {parkResidences} from './gotham-profiles.js'
+import {recess} from './gotham-retail.js'
 import {skyline,frontage,silhouette} from './gotham-skyline.js'
 import {paving,furnishings,distantDeck,vacant} from './gotham-pavement.js'
 
@@ -87,6 +88,9 @@ const fixed=new Set(['relief','metal','props','hardware','coachwork','city','lig
 // touching individual materials and keep transparent halo margins.
 function submit(list,mesh,key){
   const g=mesh.geometry
+  // The source and its copies in the paint, road and river cameras
+  // share one streamed GPU allocation.
+  mesh.userData.countyBlock=true
   if(!g.boundingBox)g.computeBoundingBox()
   if(mesh.material.transparent){
     g.boundingBox.expandByScalar(8)
@@ -123,10 +127,14 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
   const tiles=new Map(),queue=[],far=new Map(),signals=new Map()
   const batches=Object.entries(b).filter(([,v])=>v instanceof Batch)
   const ranges=buildingRanges(max),radius=ranges.shell,detail=max?257:172
-  const additions=[],finishes=buildingFinishes(b.ultra?b.relief.mat:null)
+  const additions=[],finishes=buildingFinishes(b.relief.mat)
   const fleet=b.coachwork?parkedFleet(root,b,ranges,finishes):null
   const cars=fleet?{...b,sharedCars:true}:b
-  const fineBatches=b.ultra?{...cars,relief:trimBatch(b.relief,true,{local:true})}:b
+  // The largest civic buildings have over 20,000 small trim quads.
+  // Use the same direct vertex writer as the close window joinery.
+  // These two layers never write to its scratch buffer at the same time.
+  const joinery={...cars,relief:trimBatch(b.relief,true,{local:true})}
+  const fineBatches=b.ultra?joinery:b
   for(const node of nodes)for(const a of node.approaches??[]){
     if(a.lead&&!a.yield)continue
     const k=owner(a.point)
@@ -141,7 +149,7 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
   }
   const pools=[]
   b.spill=([x,,z],r,rgb,gain,seed,beam)=>pools.push({x,z,r,rgb,gain,seed,beam})
-  let hereX=Infinity,hereZ=Infinity,shore=0,bankDistance=0
+  let hereX=Infinity,hereZ=Infinity,shore=0,bankDistance=0,viewX,viewZ
   function pack(batch,key,target,layer){
     const mesh=batch.finish(root)
     if(layer&&key!=='bloom')finishes.apply(mesh,layer)
@@ -150,6 +158,7 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
   }
   function packRow(row){
     for(const [key,batch] of batches)if(batch.pos.length)pack(batch,key,row.meshes,row.layer)
+    row.ready=true
   }
   // Keep each new mesh hidden until the entire block is registered for
   // selection. Packing a large material can take as long as its geometry.
@@ -168,7 +177,7 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
   // Keep a tiny shell for tall landmarks independently of nearby city
   // tiles. At each camera pass the detailed tile replaces it as a unit.
   const crowns=[]
-  if(b.ultra)for(const site of landmarks)if(tallLandmark(site)){
+  for(const site of landmarks)if(tallLandmark(site)){
     const meshes=[]
     distantLandmark(b,site)
     finishSkyline(meshes)
@@ -178,7 +187,7 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
   // from a side street with a short ground-level draw distance. Survey
   // just the plots in the skyline, using their actual street orientation.
   // Whole tiles take over at the same boundary as the civic landmarks.
-  if(b.ultra){
+  {
     const groups=new Map()
     for(const {i,j} of parkResidences.values()){
       for(const lot of parcels(layout.network,i*courtPitch,j*courtPitch,2)){
@@ -203,11 +212,11 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
     const nearby=layout.network.segments.around(x,z,size/2+45)
     if(nearby.size||features.has(id)){
       for(const site of features.get(id)??[]){
-        if(site.kind&&!(b.ultra&&tallLandmark(site)))distantLandmark(b,site)
+        if(site.kind&&!tallLandmark(site))distantLandmark(b,site)
       }
       for(const seg of nearby)if(owner(seg.mid)===id)distantDeck(b,seg)
       for(const lot of parcels(layout.network,x,z,size)){
-        if(lot.height>=19&&!(b.ultra&&lot.parkTower))silhouette(b,lot)
+        if(lot.height>=19&&!lot.parkTower)silhouette(b,lot)
       }
       finishSkyline(meshes)
     }
@@ -280,18 +289,9 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
       if(site.dock)pierAccess(b,site,false)
       if(site.ship)freighter(b,site.pier,site.ship,false)
       if(site.trail||site.pathEdge||site.rest)parkFeature(b,site,false)
-      // Start the request with the lit shell. Even at highway speed
-      // the decoder has several seconds before the street comes into view.
       if(b.exterior&&exteriors.includes(site.kind)){
-        tile.exteriors??=[]
-        tile.models??=[]
-        tile.models.push(b.exterior(site,mesh=>{
-          fadeBuilding(mesh.material,ranges.form,true)
-          mesh.visible=false
-          root.add(mesh)
-          tile.exteriors.culled=false
-          submit(tile.exteriors,mesh,'exterior')
-        }))
+        tile.addresses??=[]
+        tile.addresses.push(site)
       }
       if(site.kind||site.ship||site.bridgeSection)yield
       if(site.lamp)b.spill(site.lamp,site.lowLamp?9:22,0xffd7a5,site.lowLamp?.52:.88)
@@ -312,6 +312,28 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
     assembling=null
     reflections(tile,weather,finish)
     return tile
+  }
+  // Plan each scan from the closest point on its actual rotated walls.
+  // A highway can pass within skyline range of the same block twice
+  // without ever seeing the detailed model. Keep the lit shell throughout.
+  function approachModels(tile,x,z){
+    for(let i=tile.addresses.length-1;i>=0;i--){
+      const site=tile.addresses[i],dx=x-site.x,dz=z-site.z
+      const u=Math.max(0,Math.abs(dx*site.rx+dz*site.rz)-site.width/2)
+      const v=Math.max(0,Math.abs(dx*site.rz-dz*site.rx)-site.depth/2)
+      if(u*u+v*v>ranges.form.load**2)continue
+      tile.addresses.splice(i,1)
+      tile.exteriors??=[]
+      tile.models??=[]
+      tile.models.push(b.exterior(site,mesh=>{
+        fadeBuilding(mesh.material,ranges.form,true)
+        mesh.visible=false
+        root.add(mesh)
+        tile.exteriors.culled=false
+        submit(tile.exteriors,mesh,'exterior')
+      }))
+    }
+    if(!tile.addresses.length)tile.addresses=null
   }
   function retireModels(tile){
     for(const close of tile.models??[])close()
@@ -360,15 +382,40 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
       submit(row.meshes,mesh,key)
     }
   }
-  function finishRow(row){
+  // At a bridge start there may be no occupied block on screen yet.
+  // Get the actual fading materials now. All three distances share the
+  // same programs, with the range supplied as a uniform on each draw.
+  function prepareLayers(meshes,add){
+    const form=['walk','props','relief','lights','posters','hardware','contact','metal','city','ashlar']
+    const street=['fascia','panes']
+    for(const [keys,layer] of [[form,ranges.form],[street,ranges.street]]){
+      for(const key of keys){
+        const base=meshes[key]
+        if(!base)continue
+        const sample=new Mesh(base.geometry,base.material)
+        finishes.apply(sample,layer)
+        add(sample)
+      }
+    }
+  }
+  function* finishRow(row){
     const {layer}=row
     if(layer===ranges.form){
       for(const lot of row.lots)frontage(b,lot,max)
       for(const site of row.sites){
         if(site.busStop)shelter(b,site,true)
-        else entrance(b,site,max)
+        else{
+          const parts=entrance(joinery,site,max,true)
+          if(parts)yield* parts
+        }
       }
       for(const site of row.courts)parkedRow(cars,site)
+      // Leave the shared batches private until the next frame if a
+      // large exterior used the budget. The loading pass is synchronous.
+      if(row.sites.length){
+        yield
+        finishTrim(row,joinery.relief,'relief')
+      }
     }else{
       const fine=layer===ranges.fine
       for(const lot of row.lots)doorstep(fine?fineBatches:b,lot,fine?'fine':'street')
@@ -377,9 +424,9 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
       if(row.terminal)for(const site of row.terminal)terminalArt(b,site,true)
     }
     packRow(row)
-    row.ready=true
   }
   function planRows(tile,x,z,sx,sz,warm){
+    if(tile.addresses)approachModels(tile,x,z)
     if(!tile.groups){
       if(tile.distance>ranges.form.load+(spans.get(tile.id)??55))return
       tile.groups=buildingGroups(tile,ranges,features.get(tile.id),b.ultra&&b.fabric)
@@ -397,7 +444,7 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
       // The loading screen covers the first view. Prepare every layer
       // already visible there, including the rear-view camera.
       if(warm&&d<=layer.outer+16){
-        finishRow(row)
+        advance(finishRow(row))
         continue
       }
       const ahead=((row.left+row.right)*.5-x)*sx+((row.top+row.bottom)*.5-z)*sz
@@ -408,15 +455,10 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
     }
   }
   const distance=(u,v,x,z)=>Math.hypot(Math.max(0,Math.abs(u-x)-size/2),Math.max(0,Math.abs(v-z)-size/2))
-  function schedule(x,z,yaw,height,warm){
+  function schedule(x,z,yaw,reach,warm){
     queue.length=0
     additions.length=0
     hereX=x;hereZ=z
-    bankDistance=distanceToWater(x,z)
-    shore=Math.max(b.ultra?parkOutlook(x,z):0,1-bankDistance/920)
-    const open=Math.max(shore,Math.min(1,height/16))
-    const reach=buildingRanges(max,open).horizon
-    b.horizon.value=reach
     const sx=-Math.sin(yaw),sz=-Math.cos(yaw)
     for(const [id,tile] of far){
       if(distance(x,z,tile.x,tile.z)<=reach+120)continue
@@ -468,7 +510,7 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
   // One job owns the shared batches between frames. Complete it before
   // changing neighbourhoods or starting another kind of geometry. A jump
   // drains at most one partial tile before the new location is surveyed.
-  let pending
+  let pending,rowJob
   function* prepare(entry,x,z,yaw){
     let tile=tiles.get(entry.id)
     if(!tile){
@@ -481,21 +523,33 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
   }
   function stream(x,z,yaw,height=0){
     const started=performance.now()
-    const shift=(hereX-x)**2+(hereZ-z)**2
-    if(shift>16**2&&(!pending||shift>32**2)){
-      if(pending){
-        advance(pending)
-        pending=null
-      }
-      schedule(x,z,yaw,height,shift>300**2)
+    // A block survey is spaced 16 m apart. Sample visibility at the
+    // actual position so the fog and skyline never step on that grid.
+    if(viewX!==x||viewZ!==z){
+      viewX=x;viewZ=z
+      bankDistance=distanceToWater(x,z)
+      shore=Math.max(parkOutlook(x,z),1-bankDistance/920)
     }
-    if(!pending&&additions.length){
+    const open=Math.max(shore,Math.min(1,height/16))
+    b.horizon.value=skylineDistance(max,open)
+    const shift=(hereX-x)**2+(hereZ-z)**2
+    if(shift>16**2&&(!pending&&!rowJob||shift>32**2)){
+      if(pending||rowJob){
+        advance(pending??rowJob)
+        pending=rowJob=null
+      }
+      schedule(x,z,yaw,b.horizon.value,shift>300**2)
+    }
+    if(!pending&&(rowJob||additions.length)){
       const until=started+1
-      do finishRow(additions.pop())
-      while(additions.length&&performance.now()<until)
+      do {
+        rowJob??=finishRow(additions.pop())
+        if(!advance(rowJob,until).done)break
+        rowJob=null
+      }while(additions.length&&performance.now()<until)
     }
     const next=queue.at(-1)
-    if(next){
+    if(next&&!rowJob){
       const urgent=next.distance<116
       const deadline=started+2.35
       if(pending||urgent||performance.now()<deadline){
@@ -515,6 +569,8 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
     return shore
   }
   const eye=new Vector3(),view=streetView(),crownBox=new Box3()
+  // The same deck can hide a parking row and street-level shop fronts.
+  const groundView={hidden:box=>view.hidden(box)||view.underneath(box)}
   const treeView={hiddenCrown:sphere=>view.hidden(sphere.getBoundingBox(crownBox))}
   // Each real camera has its own view. The wet-road and paint passes
   // keep independent mesh instances and never inherit this selection.
@@ -523,7 +579,11 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
     view.begin(eye,camera.near)
     for(const tile of tiles.values()){
       if(Math.abs(tile.x-eye.x)>size/2+300||Math.abs(tile.z-eye.z)>size/2+300)continue
-      for(const lot of tile.lots)view.block(lot)
+      if(fleet&&eye.y>2.9&&tile.distance<180)for(const seg of tile.roads)view.deck(seg)
+      for(const lot of tile.lots){
+        const shop=!lot.inner&&(lot.brand!=null||lot.use==='lobby'||lot.use==='freight'||lot.use==='yard')
+        view.block(lot,shop?recess(b,lot):0)
+      }
     }
     // The preload buffer is useful on the CPU only. Submit no triangles
     // for additions still completely outside the camera's blend range.
@@ -538,9 +598,10 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
       const outside=layer&&beyond(list.bounds,limit)||!frustum.intersectsBox(list.bounds)||view.hidden(list.bounds)
       if(outside&&list.culled)return
       list.culled=outside
+      const hidden=layer?box=>beyond(box,limit)||groundView.hidden(box):view.hidden
       for(const {mesh,box,sections} of list){
-        mesh.visible=!outside&&(!layer||!beyond(box,limit))&&frustum.intersectsBox(box)&&!view.hidden(box)
-        if(mesh.visible&&sections)clip?.(sections,view.hidden)
+        mesh.visible=!outside&&frustum.intersectsBox(box)&&!hidden(box)
+        if(mesh.visible&&sections)clip?.(sections,hidden)
       }
     }
     fleet?.begin()
@@ -550,7 +611,7 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
       if(tile.exteriors)visible(tile.exteriors,ranges.form)
       if(tile.groups)for(const row of tile.groups)if(row.ready){
         visible(row.meshes,row.layer)
-        fleet?.collect(row,eye,frustum,view)
+        fleet?.collect(row,eye,frustum,groundView)
       }
     }
     fleet?.end()
@@ -563,9 +624,7 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
       }
     }
     trees?.(frustum,camera,treeView)
-    // The nearest bank was sampled at the last scheduling position.
-    // Shrink its dry circle for both travel since then and camera offset.
-    water?.(frustum,eye,view,bankDistance-Math.hypot(eye.x-hereX,eye.z-hereZ))
+    water?.(frustum,eye,view,bankDistance-Math.hypot(eye.x-viewX,eye.z-viewZ))
   }
   // The river sees the same roofs and lit windows as the driver.
   // Leave masonry relief, street furniture and shop interiors out of
@@ -585,12 +644,12 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
     }
   }
   stream(spawn.x,spawn.z,spawn.yaw,spawn.y)
-  return {stream,select,reflectShore,shadowGround:contactGround(tiles),dispose(){
+  return {stream,select,reflectShore,prepareLayers,shadowGround:contactGround(tiles),dispose(){
     if(assembling){
       retireModels(assembling)
       releaseCourts(assembling)
     }
-    pending=null
+    pending=rowJob=null
     finishes.dispose()
     for(const {meshes} of crowns)release(meshes)
     for(const tile of tiles.values()){

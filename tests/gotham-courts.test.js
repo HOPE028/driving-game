@@ -411,7 +411,8 @@ test('a parking row can span multiple instance buffers and leave the mirror comp
   assert.equal(templates.size,2)
   assert.ok(shown.length>templates.size)
   assert.ok([...templates].some(g=>g.index.count/3<530))
-  assert.equal(shown.filter(m=>m.geometry.index.count/3<530).reduce((n,m)=>n+m.count,0),95)
+  const beyondHubs=site.fleet.filter(car=>car.x>ranges.fine.outer+3).length
+  assert.equal(shown.filter(m=>m.geometry.index.count/3<530).reduce((n,m)=>n+m.count,0),beyondHubs)
   assert.equal(draw(0,{hidden:()=>true}).length,0)
   assert.equal(draw(1200,all).length,0)
   assert.deepEqual(draw(0,all),shown)

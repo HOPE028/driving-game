@@ -141,7 +141,7 @@ function civicWings(s,H,extension){
   }
 }
 
-function hall(s){
+function* hall(s){
   const {w,d,near,far,level,box,art,drum,dome,beam,lit,solid,glow}=s
   const centre=24
   civicWings(s,26,3.42)
@@ -197,10 +197,12 @@ function hall(s){
     }
   }else{
     // A flight split by a broad landing under the portico.
+    yield
     if(s.b.ultra)carpetStair(s,-5.97,55.6,22,.17,.375,9.17,0x162e4b,-21.324,.107)
     else s.stairs(0,-5.97,55.6,22,.17,.375)
     box(0,1.88,-3,55.8,3.76,6.05,limestone)
     if(s.b.ultra)hallCourt(s)
+    yield
     colonnade(s,10,49.95,3.72,-5.27,17.71,.944)
     for(let j=-4;j<=4;j++){
       const u=j*5.55

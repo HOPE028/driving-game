@@ -34,6 +34,7 @@ The following illustrative messages share one input sequence. Sequence numbers a
 - Send the newest state at up to 120 Hz direct or 30 Hz on relay, with periodic snapshots when still. Send touch changes immediately as reliable `edge` snapshots. Send reliable `release` on blur, suspension and mode changes. Its sequence blocks older packets from reviving inputs.
 - Echo the game's `state.p` as `state.q` with the phone's current `t`. The quickest recent round trip estimates the clock offset. The displayed delay estimates transit to the computer. Sensor sampling, rendering and panel scanout add time.
 - Ignore out-of-order input and expire it 250 ms after estimated send time. After a second without readings, pause local driving. An online race continues. Extrapolate by at most 50 ms and 5°, reducing the correction with jitter and age. Stop at neutral and on reversal.
+- When the latest game state has `mode` set to `loading` and `track` set to `gotham`, release the controls and allow up to 45 seconds for the next update while shaders compile. Resume normal connection checks on the first state after loading. Input still expires after 250 ms.
 
 ## Garage, actions and feedback
 
@@ -58,6 +59,6 @@ Read `state.c` with `readCar` and `state.m` with `readMusic`. The game sends `hi
 Run from the repository root with the existing test dependencies.
 
 - `npm test` checks controls, calibration, clock matching, simulated loss, jitter, handover, feedback and menu validation.
-- `node tests/wheel-browser.mjs` pairs two Chrome contexts with synthetic tilt and isolated local signaling on direct and forced relay paths.
+- `node tests/wheel-browser.mjs` pairs two Chrome contexts with synthetic tilt and isolated local signaling on direct and forced relay paths. It checks that the same wheel stays connected through a rainy Gotham Plus start with rush-hour traffic.
 - `node tests/webgl.mjs --wheel --track monaco --minutes 30 --rain --cockpit --opponents 1,4 --gpu --auto` adds a wheel to the scripted wet Max lap test. The lap driver still supplies the trajectory.
 - On a real phone, check permission denial, both grips, turning past 90°, multi-touch, screen lock, reconnect, backgrounding, and pedal release. In Expo Go test crash preview, open the wheel during playback and check that scheduled effects stop.

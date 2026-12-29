@@ -1,3 +1,5 @@
+import {gothamAir} from './atmospheric-light.js'
+
 // The camera sees 3.4 km. Let illuminated crowns clear the denser air
 // on the ground without extending the entire city stream that far.
 export const skylineReach=3072
@@ -15,33 +17,31 @@ export function highMist(shader,horizon,key){
   }
   shader.uniforms.horizon=horizon
   const eye=lamp?'towerRay':wall?'toEye':'localSurface'
-  shader.fragmentShader='uniform float horizon;\n'+shader.fragmentShader.replace('#include <fog_fragment>',`
+  shader.fragmentShader='uniform float horizon;\n'+gothamAir+shader.fragmentShader.replace('#include <fog_fragment>',`
     #if defined(USE_FOG) && defined(FOG_EXP2)
       {
         float y=cameraPosition.y-${eye}.y;
         float d=${wall?'sqrt(range2)':'length('+eye+')'};
-        float head=smoothstep(8.,145.,y);
-        float source=${lamp?'1.':'smoothstep(.058,.29,max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b)))'};
+        vec3 ray=-${eye}/max(.01,d);
+        float head=smoothstep(5.,98.,y);
+        float source=${lamp?'1.':'smoothstep(.034,.195,max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b)))'};
         float peak=smoothstep(125.,218.,y);
-        float reach=mix(horizon,${skylineReach}.,peak);
-        float air=fogDensity*d*(1.-.24*head-.31*source)*(1.-.56*peak);
-        // Street haze lifts over open ground. Retain the short range
-        // in narrow streets and the extra attenuation on rainy nights.
-        float openAir=smoothstep(12.,79.,y)*smoothstep(1290.,2380.,horizon);
-        float highAir=d*(.00062+.24*fogDensity-.00051*source)*(1.-.38*peak);
-        air=mix(air,min(air,highAir),openAir);
-        float mist=exp(-air*air);
-        float edge=1.-smoothstep(.74,.977,d/max(1.,reach));
-        // A roof seen high above the horizon disappears into the darker
-        // zenith, not into a flat rectangle the colour of low-lying haze.
-        float up=max(0.,-${eye}.y/max(1.,d));
-        float deep=(1.-exp(-5.8*up))*head*smoothstep(320.,1020.,d);
-        vec3 veil=mix(fogColor,vec3(.028,.05,.118),deep);
+        // Most towers end below 180 m. Their light must have faded
+        // before their block retires. Only the permanent upper skyline
+        // can carry a visible light all the way to the far plane.
+        float reach=mix(horizon,${skylineReach}.,smoothstep(184.,236.,y));
+        // Rooftops clear the street mist. The smaller scattered fraction
+        // of an illuminated window remains readable behind that mist.
+        float air=fogDensity*d*(1.-.32*head)*(1.-.36*peak);
+        float mist=exp(-air*(.33+.68*air));
+        float emission=exp(-air*(.25+.18*air));
+        mist=mix(mist,emission,source);
+        float edge=1.-smoothstep(.68,.946,d/max(1.,reach));
+        vec3 veil=cityAir(ray,fogColor);
         ${wall?'gl_FragColor.rgb=mix(veil,gl_FragColor.rgb,mist*edge);':`
         float ordinary=exp(-fogDensity*fogDensity*vFogDepth*vFogDepth);
-        float lift=smoothstep(44.,131.,y);
-        gl_FragColor.rgb=mix(mix(fogColor,gl_FragColor.rgb,ordinary),
-          mix(veil,gl_FragColor.rgb,mist*edge),lift);`}
+        float lift=smoothstep(10.,54.,y);
+        gl_FragColor.rgb=mix(veil,gl_FragColor.rgb,mix(ordinary,mist*edge,lift));`}
       }
     #else
       #include <fog_fragment>

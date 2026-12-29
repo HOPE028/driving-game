@@ -12,7 +12,7 @@ import { CarView } from './wheel-car.js'
 import { WheelLink } from './wheel-link.js'
 import { DrivingSettings } from './wheel-settings.js'
 import { WheelMenu } from './wheel-menu.js'
-import { codeFrom, keyFrom, keyHash, readCar, readMusic, validTuning } from './wheel-protocol.js'
+import { cityLoadDeadline, codeFrom, keyFrom, keyHash, readCar, readMusic, validTuning } from './wheel-protocol.js'
 import { Coaching, loadProfile, saveProfile, defaults } from './wheel-profile.js'
 import { buildFace } from './wheel-face.js'
 import { WheelSetup } from './wheel-setup.js'
@@ -30,6 +30,7 @@ const naturallyWide = (innerWidth > innerHeight) === (screenAngle() % 180 === 0)
 // ---- What the computer tells us -------------------------------------------
 const car = {}, target = {}
 let track = { id: '', centerline: [] }
+let loadingUntil = 0
 let mode = '', paint, delay = null, limiterUntil = 0, newest = -1
 
 // Pages change on the phone alone. Music belongs to the computer.
@@ -212,6 +213,7 @@ function receive(packet) {
   }
   if (!(packet.n > newest)) return
   newest = packet.n
+  loadingUntil = cityLoadDeadline(packet, link.heard)
   if (packet.mode !== mode) setMode(packet.mode)
   preview = packet.preview === 1
   allowFeel = packet.feel !== 0
@@ -252,6 +254,7 @@ const link = new WheelLink({
   state(state, detail) {
     if (state === 'live') {
       newest = -1
+      loadingUntil = 0
       tidyAddress()
       if (started && !setup.active) activate(true)
     }
@@ -753,7 +756,7 @@ const lamps = [...el('lights').children], line = el('line'), lineText = line.que
 let before = 0, drawnAngle
 function frame(now) {
   requestAnimationFrame(frame)
-  link.check(now)
+  if (now >= loadingUntil) link.check(now)
   // Some sensors stop dispatching while held steady. A recent reading
   // can finish the neutral check, but cannot stand in for a new turn.
   if (started && setup.active && setup.session.stage === 'center' && !document.hidden &&

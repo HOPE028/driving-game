@@ -50,6 +50,7 @@ export const waterLight = microfacet + `
   // Four crossing bands of wind chop. Filter each band's slope by its
   // projected wavelength. Unresolved energy broadens the specular lobe.
   vec2 windSlope(vec2 p, float time, float wet, float footprint) {
+    if (footprint >= 4.) return vec2(0.);
     vec4 k = vec4(2.37,4.63,8.29,16.31);
     vec4 weight = 1. - smoothstep(vec4(.7),vec4(3.12),footprint*k);
     vec4 along = p.x*vec4(.8,-.6,.28,.96) + p.y*vec4(.6,.8,.96,-.28);
@@ -72,5 +73,24 @@ export const waterLight = microfacet + `
     // and transmitted through the thinner, raised part of the wave.
     vec3 transport = exp(-vec3(.59,.18,.105)*max(.0,path));
     return tint*(.31+.85*transport) + vec3(.009,.073,.057)*crest;
+  }
+`
+
+// A storm on still water needs local impacts even under the bridge's
+// wind shelter. Each cell holds a short, outward-travelling pair of ripples.
+export const rainRings = `
+  vec2 rainSlope(vec2 p, float time, float footprint) {
+    if (footprint >= .039) return vec2(0.);
+    vec2 q = p*1.47;
+    vec3 seed = fract(floor(q).xyx*vec3(.1031,.11369,.13787));
+    seed += dot(seed,seed.zyx+19.19);
+    seed = fract((seed.xxy+seed.yzz)*seed.zyx);
+    vec2 delta = fract(q) - (.33+.34*seed.xy);
+    float radius = length(delta);
+    float age = fract(time*(1.64+seed.y)+seed.z);
+    float ring = radius - .31*age;
+    float fade = (1.-smoothstep(.007,.039,footprint))*(1.-age);
+    float slope = sin(117.*ring)*exp(-340.*ring*ring);
+    return delta/max(.026,radius)*slope*.11*fade;
   }
 `

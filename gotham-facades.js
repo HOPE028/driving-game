@@ -162,7 +162,21 @@ export function addBays(shader,skin,tenants,suites,opposite){
       #endif
       return mix(light*.79,paint*mix(.68,1.,ledge)*shade,closeUp);
     }
-  `+shader.fragmentShader.replace('if(panelId<7.5&&range2<250000.){',`
+    // Integrate the repeating opening over one pixel on each axis. Even
+    // at a grazing angle, several columns can share a pixel while the
+    // individual storeys are still visible. The area survives either way.
+    vec2 litSpan(vec2 x,vec2 lo,vec2 hi){
+      return floor(x)*(hi-lo)+clamp(fract(x)-lo,vec2(0.),hi-lo);
+    }
+    float windowArea(vec2 p,vec2 span,vec4 opening){
+      vec2 halfPixel=span*.5;
+      vec2 a=litSpan(p-halfPixel,opening.xy,opening.zw);
+      vec2 b=litSpan(p+halfPixel,opening.xy,opening.zw);
+      vec2 portion=clamp((b-a)/span,0.,1.);
+      return portion.x*portion.y;
+    }
+  `+shader.fragmentShader
+  return `
     float cityGlass=0.;
     vec2 coord=vMapUv*8.;
     vec2 dx=dFdx(coord),dy=dFdy(coord);
@@ -180,10 +194,13 @@ export function addBays(shader,skin,tenants,suites,opposite){
       float closeUp=(1.-smoothstep(.024,.13,footprint))*(1.-smoothstep(5625.,25600.,range2));
       float visibility=1.-smoothstep(.17,.67,footprint);
       float glass=smoothstep(.39,.97,sampleBay.a);
+      // Preserve the photographed frame up close, then use the measured
+      // opening before the coarse mips start sampling the next material.
+      vec2 span=max(abs(dx)+abs(dy),vec2(.001));
+      float coverage=clamp((sampleBay.a*255.-${masonryAlpha}.)/${255-masonryAlpha}.,0.,1.);
+      glass=mix(glass,coverage,smoothstep(.046,.24,footprint));
+      glass=mix(glass,windowArea(bay,span,aperture),smoothstep(.22,.72,footprint));
       #ifdef COUNTY_INTERIORS
-        // Recover the fraction of glass in the mip before blending subpixel rooms.
-        float coverage=clamp((sampleBay.a*255.-${masonryAlpha}.)/${255-masonryAlpha}.,0.,1.);
-        glass=mix(glass,coverage,smoothstep(.061,.37,footprint));
         cityGlass=glass;
       #endif
       // A shaded north face and a shallower, weathered recess at the rim.
@@ -205,8 +222,10 @@ export function addBays(shader,skin,tenants,suites,opposite){
         // The wall has one continuous finish across bay boundaries.
         // Volume and depth come from the measured sill and the actual
         // adjacent street lights, including the warm lamps in side roads.
-        vec2 across=vec2(N.z,-N.x);
-        vec2 surface=vec2(dot(street.xz,across),street.y);
+        // Use the building's own continuous bay coordinates. A normal
+        // inferred from neighbouring pixels would shift the plaster
+        // against the window frames at the far ends of town.
+        vec2 surface=vec2(coord.x*3.28,street.y);
         vec3 wash=cityLight(street.xz+N.xz*3.5);
         float rise=1.-smoothstep(3.,22.,street.y);
         float grain=texture2D(stuccoMap,surface*vec2(.086,.104)).g;
@@ -260,7 +279,7 @@ export function addBays(shader,skin,tenants,suites,opposite){
               point.x-=pane/256.;
             }
           #endif
-          vec2 uvLights=mix(point,coord/256.,smoothstep(.12,.60,footprint));
+          vec2 uvLights=mix(point,coord/256.,smoothstep(vec2(.21),vec2(.93),span));
           vec4 lampsAt=textureGrad(tenantMap,uvLights,dx/256.,dy/256.);
           vec2 energy=mix(lampsAt.rg,lampsAt.ba,office);
           vec3 lamp=mix(vec3(1.43,.696,.263),vec3(1.13,.805,.527),office);
@@ -342,5 +361,5 @@ export function addBays(shader,skin,tenants,suites,opposite){
       }
       // Coverage is a data channel. Never apply it to the wall's opacity.
       diffuseColor=vec4(mix(wall,interior,glass),1.);
-    }else if(panelId<7.5&&range2<250000.){`)
+    }else `
 }

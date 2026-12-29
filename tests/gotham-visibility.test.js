@@ -40,6 +40,46 @@ test('a second camera, a gap and the angle seam cannot inherit a hidden wall',()
   assert.ok(!view.hidden(bounds(0,-145,0,16)))
 })
 
+test('a surveyed wall hides its far windows without covering a recessed storefront',()=>{
+  const view=streetView(),eye={x:0,y:11,z:0}
+  for(const angle of [0,.45,Math.PI/2,Math.PI,4.87]){
+    const rx=Math.cos(angle),rz=Math.sin(angle)
+    const lot={...tower,x:rz*32,z:-rx*32,rx,rz,baseHeight:38}
+    const row=(distance,height=13)=>bounds(rz*distance,-rx*distance,1,height,.65)
+    view.begin(eye)
+    view.block(lot)
+    assert.ok(view.hidden(row(24)),'the solid front is just 21 m away')
+    assert.ok(view.hidden(row(44)))
+    assert.ok(!view.hidden(row(44,90)),'the upper storeys clear the roofline')
+    view.begin(eye)
+    view.block(lot,4.65)
+    assert.ok(!view.hidden(row(24)),'the display is in front of the recessed wall')
+    assert.ok(view.hidden(row(44)))
+    assert.ok(!view.hidden(row(15)))
+  }
+})
+
+test('a flyover hides only parking boxes fully behind one paved span for this camera',()=>{
+  const view=streetView(),eye={x:0,y:11,z:6}
+  const a={x:0,y:9,z:0,nx:1,nz:0},b={...a,z:-32}
+  const span={road:{kind:'highway',width:13},a,b,mid:{x:0,z:-16}}
+  const car=(x,z)=>bounds(x,z,0,2.25,2.7)
+  view.begin(eye)
+  view.deck(span)
+  assert.ok(view.underneath(car(4,-66)))
+  assert.ok(!view.underneath(car(62,-66)),'the roof is visible past the edge')
+  assert.ok(!view.underneath(car(0,-182)),'the sightline crosses the end of the road')
+  assert.ok(!view.underneath(bounds(0,-66,0,10)),'a truck above the deck is visible')
+  view.begin(eye)
+  assert.ok(!view.underneath(car(4,-66)))
+  view.deck({...span,road:{kind:'ramp',width:4.6},b:{...b,y:8.6}})
+  assert.ok(view.underneath(car(4,-66)))
+  assert.ok(!view.underneath(car(-34,-66)))
+  view.begin({...eye,y:1.7})
+  view.deck(span)
+  assert.ok(!view.underneath(car(4,-66)),'the driver can see under the deck')
+})
+
 test('angled facades hide traffic behind the wall but leave the adjacent street visible',()=>{
   for(const angle of [-Math.PI/4,Math.PI/4,Math.PI/6,0]){
     const props=new CityProps()

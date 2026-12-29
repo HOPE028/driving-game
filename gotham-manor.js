@@ -170,7 +170,7 @@ function porch(a){
 }
 
 
-function estate(s){
+function* estate(s){
   const {near,box,solid,d}=s
   const core=s.wing(0,d*.5,62,51)
   if(!near){
@@ -181,6 +181,7 @@ function estate(s){
   for(const a of [core,core.flank(0)]){
     gallery(a,62,13)
     porch(a)
+    if(near)yield
   }
   for(const k of both){
     const a=s.wing(k*43.25,d*.5,24.5,d)
@@ -192,11 +193,13 @@ function estate(s){
       hip(face,0,16.34,12.25,d+.38,25.2,9.76,d-.77,roof)
     }
     gallery(a.flank(k),d,0,k>0)
+    if(near)yield
     for(const end of [a,a.flank(0)]){
       gallery(end,24.5)
       gable(end,24.47)
     }
     for(const z of [5,d-5]){
+      if(near)yield
       const inner=a.wing(0,z,24.5,10)
       gallery(inner.flank(-k),9.92,0,true)
       const cheek=s.wing(0,z,20.64,10.77).flank(k)

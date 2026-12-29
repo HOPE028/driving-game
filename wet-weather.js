@@ -48,8 +48,7 @@ function shaderFor(uniforms) {
       uniform vec4 mirrorPlane;
       uniform sampler2D water,reliefField;
       uniform sampler2D reflection;
-      uniform vec4 lampHits;
-      uniform vec3 lampStreak;
+      uniform vec4 lampHits,reverseHits,lampStreak;
       uniform vec3 centralLamp;
       float reflectedLamp(vec2 distanceToLight, vec2 jitter, float pool) {
         vec2 axis = lampStreak.xy;
@@ -160,15 +159,20 @@ function shaderFor(uniforms) {
         #endif
         // Restrict the light streaks to the patch behind the car.
         vec2 delta = roadPosition.xz-lampHits.xy;
-        if(lampStreak.z>0.0 && dot(delta,delta)<16.0) {
+        if(max(lampStreak.z,lampStreak.w)>0. && dot(delta,delta)<16.0) {
           vec2 jitter=waterSample.gb+drops-.999;
           float glow=reflectedLamp(delta,jitter,pool)
                     +reflectedLamp(roadPosition.xz-lampHits.zw,jitter,pool);
           if(centralLamp.z>0.0) {
             glow=glow*.41+centralLamp.z*reflectedLamp(roadPosition.xz-centralLamp.xy,jitter,pool);
           }
-          glow *= lampStreak.z*(.42+.58*pool)*(.38+waterSample.b);
-          outgoingLight += vec3(.96,.014,.005)*glow;
+          float filmLight=(.42+.58*pool)*(.38+waterSample.b);
+          outgoingLight+=vec3(.96,.014,.005)*(glow*lampStreak.z*filmLight);
+          if(lampStreak.w>0.){
+            float white=reflectedLamp(roadPosition.xz-reverseHits.xy,jitter,pool)
+                       +reflectedLamp(roadPosition.xz-reverseHits.zw,jitter,pool);
+            outgoingLight+=vec3(.83,.92,1.)*(white*lampStreak.w*filmLight);
+          }
         }
       } else {
         float environment = filmFresnel(1.-grazing,.042) * (1.-.78*asphaltRoughness);
@@ -219,7 +223,8 @@ export function bindWeather(scene,meshes,surface,detailed=false) {
     reliefField, rain:{value:false}, rippleTime:{value:0}, mirrorProjection:{value:new THREE.Matrix4()},
     mirrorPlane:{value:new THREE.Vector4()},
     water:{value:null}, reflection:{value:null},
-    lampHits:{value:new THREE.Vector4()}, lampStreak:{value:new THREE.Vector3()},
+    lampHits:{value:new THREE.Vector4()}, reverseHits:{value:new THREE.Vector4()},
+    lampStreak:{value:new THREE.Vector4(0,0,0,0)},
     centralLamp:{value:new THREE.Vector3()},
   };
   meshes.road.material.onBeforeCompile=shaderFor(uniforms);
@@ -237,23 +242,50 @@ export function bindWeather(scene,meshes,surface,detailed=false) {
   mirror.matrixAutoUpdate=false;
   const prior=scene.onBeforeRender;
   let target, previousUpdate=-Infinity, period=31;
-  let lamps;
-  function setRearLights(x,z,yaw,braking,road,formula=false) {
+  const eye=new THREE.Vector3()
+  let lamps
+  function setRearLights(x,z,yaw,braking,road,formula=false,rig) {
     const sx=Math.sin(yaw), sz=Math.cos(yaw);
     if(road?.grade) plane.normal.set(-road.grade*road.nz,1,road.grade*road.nx).normalize();
     else plane.normal.set(0,1,0);
     plane.constant=-plane.normal.dot(point.set(x,road?.baseY??0,z));
-    const offset=formula?2.65:2.25;
-    lamps={x:x+offset*sx,z:z+offset*sz,sx,sz,braking,formula};
+    const offset=rig?-rig.tail.z:formula?2.65:2.25
+    lamps={x:x+offset*sx,z:z+offset*sz,sx,sz,braking,formula,rig}
+  }
+  // Reflect the mounted lens through the road tangent, then intersect
+  // the line from the eye to its virtual image with that same plane.
+  function projectLens(lens,side,frame,height){
+    point.set(side*lens.x,lens.y,lens.z).applyMatrix4(frame)
+    const h=Math.max(.01,plane.distanceToPoint(point))
+    point.addScaledVector(plane.normal,-2*h).lerp(eye,h/(h+height))
+  }
+  function projectPair(hits,lens,frame,height){
+    projectLens(lens,1,frame,height)
+    hits.x=point.x
+    hits.y=point.z
+    projectLens(lens,-1,frame,height)
+    hits.z=point.x
+    hits.w=point.z
   }
   function projectLamps(camera) {
     if(!lamps) return;
-    const {x,z,sx,sz,braking,formula}=lamps;
+    const {x,z,sx,sz,braking,formula,rig}=lamps
     const e=camera.matrixWorld.elements;
     const dx=e[12]-x,dz=e[14]-z,d=Math.max(.01,Math.hypot(dx,dz));
     const visible=THREE.MathUtils.smoothstep((dx*sx+dz*sz)/d,.12,.68);
-    // Intersection of the ray to a virtual emitter below the road.
-    const height=Math.max(.1,plane.distanceToPoint(point.fromArray(e,12)));
+    const height=Math.max(.1,plane.distanceToPoint(eye.fromArray(e,12)))
+    if(rig){
+      const {tail,reverse,frame}=rig
+      const red=braking?.93:tail.w>0?.22:0
+      const white=reverse.w>0?(reverse.x===0?.27:.5):0
+      uniforms.lampStreak.value.set(dx/d,dz/d,visible*red,visible*white)
+      projectPair(uniforms.lampHits.value,tail,frame,height)
+      // The single-seater uses one central lens in both directions.
+      if(white||formula)projectPair(uniforms.reverseHits.value,reverse,frame,height)
+      const hit=uniforms.reverseHits.value
+      uniforms.centralLamp.value.set(hit.x,hit.y,formula?1.15:0)
+      return
+    }
     // The imported single-seater has two high wing lights and a separate
     // centre light just above the diffuser. Project each at its own height.
     const h=formula?.716:.84, t=h/(height+h);
@@ -266,7 +298,7 @@ export function bindWeather(scene,meshes,surface,detailed=false) {
         x+dx*k-(.075*sx+.385*plane.normal.x)*(1-k),
         z+dz*k-(.075*sz+.385*plane.normal.z)*(1-k),1.15);
     }else uniforms.centralLamp.value.z=0;
-    uniforms.lampStreak.value.set(dx/d,dz/d,visible*(braking ? .93 : .22));
+    uniforms.lampStreak.value.set(dx/d,dz/d,visible*(braking ? .93 : .22),0);
   }
   scene.onBeforeRender=function(renderer,activeScene,camera,...rest) {
     prior.call(this,renderer,activeScene,camera,...rest);
@@ -334,7 +366,9 @@ export function bindWeather(scene,meshes,surface,detailed=false) {
     if(meshes.shadows)meshes.shadows.material.opacity=wet ? .09 : .36;
     meshes.rubber.material.opacity=wet ? .67 : 1;
   }
-  return {reflected,setWet,setRearLights,economy(active){period=active?48:31;},dispose(){
+  // Adjacent masonry can reuse the road's erosion field and rain state.
+  // This binding owns both uniforms for the lifetime of the scenery.
+  return {reflected,reliefField,rain:uniforms.rain,setWet,setRearLights,economy(active){period=active?48:31;},dispose(){
     scene.onBeforeRender=prior;
     removeCulling();
     reflected.clear();

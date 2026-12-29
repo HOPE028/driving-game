@@ -80,8 +80,12 @@ export function waterVisibility(surface){
     writing=true
     sample=false
   }
-  surface.onAfterRender=()=>{
+  surface.onAfterRender=(renderer,scene,camera,geometry,material,group)=>{
     if(!writing)return
+    // Gotham's wave grid draws consecutive groups of one material.
+    // A bridge can cover the entire first group while open water is
+    // visible farther out. Count all groups in the same query.
+    if(group&&group!==geometry.groups.at(-1))return
     gl.endQuery(gl.ANY_SAMPLES_PASSED)
     writing=false
     pending=true

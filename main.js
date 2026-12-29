@@ -777,6 +777,7 @@ function confirmCity(setup,detail){
   prefs.cityDrive=setup
   selectMap(layoutForDistrict(setup.district).id,detail,setup)
 }
+let loadingCity
 async function startCity(choice=cityForMap(prefs)){
   if(mode!=='garage'&&!(mode==='drive'&&game.trial.touring&&panel==='city'))return
   const setup=citySetup(choice,prefs),district=districtFor(setup.district)
@@ -790,11 +791,19 @@ async function startCity(choice=cityForMap(prefs)){
   el('mapLoading').hidden=false
   loadingStatus('Preparing '+district.name)
   try{
+    loadingCity=layout.id
     const {loadCity}=await import('./city-world.js')
     const build=await loadCity({layout,spawn:district.spawn,traffic:setup.traffic,ultra:setup.ultra,full})
     loadingStatus('Building '+cityCourse.name)
+    phone.nextState=0
     await paintLoading()
     changeTrack(cityCourse.id,full,build)
+    // Building Gotham and compiling the night shaders back to back can
+    // starve the paired wheel of updates long enough to make it reconnect.
+    if(layout.id==='gotham'){
+      loadingStatus('Preparing lights and traffic')
+      await paintLoading()
+    }
     cityDisplay={}
     if(setup.ultra&&prefs.mapDetail!=='max')setMapDetail(prefs,'max')
     prefs.soloMap='city'
@@ -810,6 +819,7 @@ async function startCity(choice=cityForMap(prefs)){
     el('loadError').hidden=false
     garage()
   }finally{
+    loadingCity=null
     el('mapLoading').hidden=true
   }
 }
@@ -1828,6 +1838,7 @@ let phoneKerb=0
 function phoneState(){
   const finished=game?.trial.water?.ended||ai?.finish||race.active&&(race.finish||race.leaveReason)
   const packet={feel:+prefs.phoneFeel,preview:+(panel==='phone'||panel==='settings'),mode:mode==='drive'?finished?'finish':menu.open?'pause':'drive':mode}
+  if(loadingCity&&mode==='loading')packet.track=loadingCity
   if(!game||mode==='loading')return packet
   packet.car=game.car.spec.id
   if(game.car.spec.rocket){
@@ -1994,7 +2005,8 @@ function monitor(now){
   measured++
   if(pacing.span+interval>=1000)gpuMs=gpu.read()
   const quality=world.scene.userData.quality
-  if(!pacing.record(interval,prefs.automaticPerformance,gpuMs,quality?.canBoost,work/measured))return
+  const gotham=world.track.id==='gotham'
+  if(!pacing.record(interval,prefs.automaticPerformance,gpuMs,quality?.canBoost,work/measured,gotham))return
   if(pacing.changed)requestSize()
   if(watchPower()&&!menu.open)energyTip.update(now,pacing)
   if(prefs.frameRate||prefs.diagnostics){

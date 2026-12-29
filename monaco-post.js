@@ -42,7 +42,14 @@ const shade=common+`
 const bright=common+`
   vec3 highlights(vec2 uv){
     vec3 c=texture2D(still,uv).rgb;
-    return min(c,vec3(4.))*smoothstep(.68,1.52,luma(c));
+    float light=luma(c);
+    float glow=smoothstep(.68,1.52,light);
+    #ifdef GOTHAM_NIGHT
+      // A smaller halo on lit windows and wet reflections, without
+      // raising the black level or clipping bright signs.
+      glow=mix(glow,smoothstep(.098,.42,light),.41);
+    #endif
+    return min(c,vec3(4.))*glow;
   }
   void main(){
     vec2 s=pixel;
@@ -76,27 +83,31 @@ const print=common+motionBlur+`
       float shadow=filterSum.x/max(.29,filterSum.y);
       c*=1.-shadow*vec3(.91,.93,.96);
     }
-    // Restore subpixel contrast without outlining bright edges.
-    vec3 e=texture2D(still,screenUV+vec2(pixel.x,0.)).rgb;
-    vec3 w=texture2D(still,screenUV-vec2(pixel.x,0.)).rgb;
-    vec3 n=texture2D(still,screenUV+vec2(0.,pixel.y)).rgb;
-    vec3 s=texture2D(still,screenUV-vec2(0.,pixel.y)).rgb;
-    vec3 detail=base-(e+w+n+s)*.25;
-    vec3 limit=.008+c*.14;
-    vec3 sharpen=clamp(detail*.51,-limit,limit);
-    if(singleSample){
-      // UHD keeps one full-size colour and depth attachment.
-      // Reuse the sharpener's gradient to filter along sloping edges only.
-      vec2 tangent=vec2(luma(n-s),luma(w-e));
-      float contrast=max(abs(tangent.x),abs(tangent.y));
-      float edge=smoothstep(.022,.083,contrast);
-      if(edge>0.){
-        vec2 delta=tangent*(.72/contrast)*pixel;
-        vec3 along=(texture2D(still,screenUV+delta).rgb+texture2D(still,screenUV-delta).rgb)*.5;
-        sharpen=mix(sharpen,(along-base)*.65,edge);
+    // A fully exposed pixel has zero sharpening weight. Skip the
+    // neighbouring samples, including the extra UHD edge filter.
+    if(blurred<1.){
+      // Restore subpixel contrast without outlining bright edges.
+      vec3 e=texture2D(still,screenUV+vec2(pixel.x,0.)).rgb;
+      vec3 w=texture2D(still,screenUV-vec2(pixel.x,0.)).rgb;
+      vec3 n=texture2D(still,screenUV+vec2(0.,pixel.y)).rgb;
+      vec3 s=texture2D(still,screenUV-vec2(0.,pixel.y)).rgb;
+      vec3 detail=base-(e+w+n+s)*.25;
+      vec3 limit=.008+c*.14;
+      vec3 sharpen=clamp(detail*.51,-limit,limit);
+      if(singleSample){
+        // UHD keeps one full-size colour and depth attachment.
+        // Reuse the sharpener's gradient to filter along sloping edges only.
+        vec2 tangent=vec2(luma(n-s),luma(w-e));
+        float contrast=max(abs(tangent.x),abs(tangent.y));
+        float edge=smoothstep(.022,.083,contrast);
+        if(edge>0.){
+          vec2 delta=tangent*(.72/contrast)*pixel;
+          vec3 along=(texture2D(still,screenUV+delta).rgb+texture2D(still,screenUV-delta).rgb)*.5;
+          sharpen=mix(sharpen,(along-base)*.65,edge);
+        }
       }
+      c=max(vec3(0.),c+sharpen*(1.-blurred));
     }
-    c=max(vec3(0.),c+sharpen*(1.-blurred));
     vec3 bloom=textureLod(glowMap,screenUV,1.67).rgb*.039+
       textureLod(glowMap,screenUV,3.5).rgb*.061+
       textureLod(glowMap,screenUV,5.6).rgb*.032;
@@ -117,7 +128,7 @@ const print=common+motionBlur+`
 // Keep a single full-size multisample surface. Secondary passes are one
 // quarter and one sixteenth of that area. On memory-limited displays or
 // GPUs without half-float buffers, use hardware sRGB colour storage.
-export function cityCamera(scene){
+export function cityCamera(scene,nightStreets=false){
   const motion=shutter()
   const uniforms={
     ...motion.uniforms,
@@ -129,6 +140,7 @@ export function cityCamera(scene){
   const pass=fragmentShader=>new T.ShaderMaterial({uniforms,vertexShader,fragmentShader,
     depthTest:false,depthWrite:false,toneMapped:false})
   const contact=pass(shade),glow=pass(bright),resolve=pass(print)
+  if(nightStreets)glow.defines.GOTHAM_NIGHT=1
   const lens=new T.OrthographicCamera()
   const screen=new T.Mesh(geometry,contact)
   screen.frustumCulled=false

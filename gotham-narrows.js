@@ -93,7 +93,7 @@ function ward(a,x,v,n,pitch){
   }
 }
 
-function asylum(s){
+function* asylum(s){
   const {box,far,near,lit,solid,drum}=s
   if(!near){
     // The wings project by 8 m at each end. Keep masonry bands, roof
@@ -163,8 +163,10 @@ function asylum(s){
     if(near)for(const z of [5.3,86.7]){
       cladding(s,k*14.53,.03,z,5.39,5.03,37,12,granite)
     }
+    if(near)yield
     ward(side,0,0,8,5.5)
     for(const j of both){
+      if(near)yield
       ward(side,j*34,0,4,6)
       ward(side,j*41.9,134,1,7.8)
       if(near){
@@ -191,7 +193,9 @@ function asylum(s){
   }
   for(const a of [s,s.flank(0)]){
     for(const k of both){
+      if(near)yield
       ward(a,k*38,8,7,5.29)
+      if(near)yield
       ward(a,k*67,0,4,5.11)
       if(near){
         a.stone(k*67,28.58,-.17,20.78,4.72,granite)

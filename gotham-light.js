@@ -1,15 +1,17 @@
-import {waterLight} from './wave-light.js'
+import {waterLight,rainRings} from './wave-light.js'
+import {gothamAir} from './atmospheric-light.js'
 import {moonDirection} from './effects.js'
 import * as T from 'three'
 import {overheadLight} from './gotham-underpass.js'
 import {lampShader} from './gotham-lamplight.js'
 import {Batch} from './scenery.js'
 import {mapLighting} from './night-lighting.js'
+import {tailLampPosition,reverseLampPosition} from './headlights.js'
 import {cityCamera} from './monaco-post.js'
-import {streetProbe} from './monaco-reflections.js'
+import {streetProbe,coat,glazing,wetFinish} from './monaco-reflections.js'
 import {createTunnelEcho} from './monaco-audio.js'
 import {trafficFilm,trafficCoordinates,asphaltFilm,markingFilm} from './gotham-asphalt.js'
-import {pavingLight,reliefLight} from './gotham-finish.js'
+import {pavingLight,reliefLight,concreteWear} from './gotham-finish.js'
 import {inEastTunnel} from './gotham-expressway.js'
 
 // Camera-facing halos share their fixture's position buffer and blackout.
@@ -143,7 +145,7 @@ export function river(lights,clock,rain){
       const world='varying vec3 tide;\n'
       shader.vertexShader=world+shader.vertexShader.replace('#include <begin_vertex>',
         '#include <begin_vertex>\ntide=position;')
-      shader.fragmentShader=world+waterLight+`
+      shader.fragmentShader=world+waterLight+rainRings+gothamAir+`
         uniform float riverTime,riverRain;
         uniform vec3 riverMoon;
         uniform sampler2D lightPlan;
@@ -156,6 +158,7 @@ export function river(lights,clock,rain){
         vec2 p=tide.xz;
         float footprint=length(fwidth(p));
         vec2 wind=windSlope(p,riverTime,riverRain,footprint);
+        if(riverRain>.5)wind+=rainSlope(p,riverTime,footprint);
         vec3 n=normalize(vec3(wind.x,1.,wind.y));
         vec3 reflected=reflect(ray,n);
         float f=filmFresnel(dot(n,-ray),.0204);
@@ -163,7 +166,7 @@ export function river(lights,clock,rain){
         vec2 span=reflected.xz*clamp(7./h,7.,143.);
         p+=wind*27.;
         vec3 shore=bank(p+span,2.)+.54*bank(p+.6*span,3.)+.32*bank(p+span*1.4,4.);
-        vec3 sky=mix(vec3(.033,.052,.098),vec3(.004,.009,.024),smoothstep(.01,.5,h));
+        vec3 sky=cityAir(reflected,vec3(.022,.041,.095));
         vec3 deep=vec3(.003,.016,.026);
         outgoingLight=mix(deep,sky,.17+.81*f)+shore*(.092+.27*f);
         outgoingLight+=vec3(.18,.31,.49)*seaGloss(n,-ray,riverMoon,riverRain,footprint);
@@ -185,8 +188,26 @@ const tar=`
   float sparkle=clamp(dot(facet,normalize(street.xz-cameraPosition.xz+vec2(.0001)))*1.4+.16,0.,.7);
   outgoingLight+=.023*nearAsphalt*lit*sparkle;
 `
+
+// Project a rough reflection onto the streetlamp height. Use the lamp
+// plan above this deck, so a bridge never picks up lights from below it.
+const lampReflection=`
+  {
+    vec3 aggregate=normalize(mix(up,asphaltNormal,.44));
+    vec3 bounce=reflect(-eye,aggregate);
+    float reach=7.4/max(.215,bounce.y);
+    vec2 arc=bounce.xz*reach;
+    vec3 source=cityLight(street.xz+arc);
+    vec3 toward=normalize(vec3(arc.x,7.4,arc.y));
+    float gloss=directGloss(aggregate,eye,toward,asphaltRoughness,.042);
+    float glossWeight=clamp(.62+.44*polish-.23*wearBed.b,.33,1.);
+    float spec=.059*(1.-exp(-gloss*5.2))*glossWeight;
+    outgoingLight+=source*source*spec*(rain?.58:1.);
+  }
+  #include <opaque_fragment>
+`
 const masonry=`
-  vec3 normalStone=abs(normalize(cross(dFdx(street),dFdy(street))));
+  vec3 normalStone=abs(normalize(cross(dFdx(localSurface),dFdy(localSurface))));
   vec2 uvStone=normalStone.y>.72?street.xz:
     vec2(normalStone.z>normalStone.x?street.x:street.z,street.y);
   vec3 stone=texture2D(concreteMap,uvStone*.224).rgb;
@@ -197,12 +218,35 @@ const masonry=`
   outgoingLight*=mix(1.,(.73*porous+.27)*(1.-.43*seam),notLamp);
 `
 
+// Both lenses point back along the chassis, including on grades.
+// Fade the pair at grazing angles and bound the spill to a few metres.
+const rearLamps=`
+  uniform vec4 tailLamp,reverseLamp;
+  float rearPool(vec3 body,vec4 lamp){
+    vec2 side=body.x+vec2(-lamp.x,lamp.x);
+    vec2 offset=body.yz-lamp.yz;
+    vec2 dist2=side*side+dot(offset,offset);
+    vec2 fade=max(vec2(0.),1.-dist2/30.25);
+    float facing=smoothstep(.01,.92,-offset.y);
+    return lamp.w*facing*dot(fade,fade/(.52+dist2));
+  }
+`
+const rearSpill=`
+  vec3 body=(worldToCar*vec4(street,1.)).xyz;
+  if(body.z< -1.8&&body.z> -8.5&&abs(body.x)<6.5){
+    vec3 spill=vec3(1.,.016,.004)*rearPool(body,tailLamp);
+    if(reverseLamp.w>0.)spill+=vec3(.83,.92,1.)*rearPool(body,reverseLamp);
+    outgoingLight+=spill*(.024+daylightColor/(1.+2.*daylightColor));
+  }
+`
+
 // Bake the streetlamp pools between impacts. The standard vehicle lighting pass
 // then adds switchable headlights in car space before wet reflections.
 const area=texture=>texture.userData.lightArea??new T.Vector4(2330,1840,1/5120,-1/4096)
 
-export function illumination(meshes,map,scans,ultra=false){
+export function illumination(meshes,map,scans,ultra=false,weather){
   const detail={}
+  const tailLamp={value:new T.Vector4(0,0,0,0)},reverseLamp={value:new T.Vector4(0,0,0,0)}
   for(const [name,image] of Object.entries(scans??{})){
     const tex=new T.Texture(image)
     tex.colorSpace=name==='aggregate'?T.NoColorSpace:T.SRGBColorSpace
@@ -220,22 +264,30 @@ export function illumination(meshes,map,scans,ultra=false){
   if(meshes.loose)surfaces.push('loose')
   if(meshes.sand)surfaces.push('sand')
   if(meshes.ashlar)surfaces.push('ashlar')
+  if(meshes.foundation)surfaces.push('foundation')
   for(const key of surfaces){
     const mat=meshes[key].material,base=mat.onBeforeCompile
     const county=!!(map.userData.lightArea&&scans?.stucco)
     const stone=county&&['props','relief','metal','hardware','loose','ashlar'].includes(key)
+    const concrete=weather&&['metal','ashlar','foundation','walk'].includes(key)
     const tracks=wear&&key==='road'
     const car=key==='coachwork'
     const cover=key!=='city'&&map.userData.cover
     const floor=['road','paint','walk','lawn','sand'].includes(key)
     const elevated=map.userData.elevated&&['road','paint','metal','hardware'].includes(key)
-    mat.userData.nightEmission='outgoingLight=daylightColor;'
+    const rear=['road','paint','walk','metal','props','hardware'].includes(key)
+    mat.userData.nightEmission='outgoingLight=daylightColor;'+(rear?rearSpill:'')
     mat.customProgramCacheKey=()=>key+(cover?'-covered':'')+'-gotham-light'+(map.userData.lightArea?'-county':'')+(scans?'-scans':'')+(county?'-depth':'')+(ultra?'-ultra':'')+(elevated?'-deck':'')
     mat.onBeforeCompile=(shader,renderer)=>{
       const pos='varying vec3 street,localSurface;\n'+(tracks?'varying vec4 wheelPath;\n':'')
       Object.assign(shader.uniforms,detail)
+      if(rear)Object.assign(shader.uniforms,{tailLamp,reverseLamp})
       shader.uniforms.lightPlan={value:map}
       shader.uniforms.lightArea={value:area(map)}
+      if(concrete){
+        shader.uniforms.castField=weather.reliefField
+        shader.uniforms.castRain=weather.rain
+      }
       // Use the glass probe already updated by the driver's paint.
       // These small parked cars never draw into that same cube.
       if(car)shader.uniforms.parkReflections=meshes.panes.material.userData.streetGlass
@@ -263,8 +315,9 @@ export function illumination(meshes,map,scans,ultra=false){
         ${tracks?trafficCoordinates:''}
       `)
       const fault=floor&&map.userData.fault
-      shader.fragmentShader=pos+lampShader(shader,fault)+`
+      shader.fragmentShader=pos+(rear?rearLamps:'')+(floor?'#define GOTHAM_GROUND\n'+gothamAir:'')+lampShader(shader,fault)+`
         uniform sampler2D lightPlan;
+        ${concrete?'uniform sampler2D castField; uniform bool castRain;':''}
         ${tracks?'uniform sampler2D trafficMap;':''}
         ${car?'uniform samplerCube parkReflections; varying vec4 vehicleFinish;':''}
         ${elevated?'uniform sampler2D elevatedPlan;':''}
@@ -273,10 +326,17 @@ export function illumination(meshes,map,scans,ultra=false){
         ${overheadLight(shader,cover)}
         vec3 cityLight(vec2 p){
           vec2 uv=(p+lightArea.xy)*lightArea.zw+vec2(0.,1.);
+          ${map.userData.lightArea?`
+            // The plan covers 512 m either side of a snapped origin.
+            // Lose direct illumination before a clamped edge can paint
+            // a whole row of distant buildings with one moving lamp.
+            vec2 offset=p-cameraPosition.xz;
+            float pool=1.-smoothstep(332.*332.,421.*421.,dot(offset,offset));
+          `:'float pool=1.;'}
           ${elevated?`
             float ramp=smoothstep(1.,5.,street.y);
-            return mix(texture2D(lightPlan,uv).rgb,texture2D(elevatedPlan,uv).rgb,ramp);
-          `:'return texture2D(lightPlan,uv).rgb;'}
+            return pool*mix(texture2D(lightPlan,uv).rgb,texture2D(elevatedPlan,uv).rgb,ramp);
+          `:'return pool*texture2D(lightPlan,uv).rgb;'}
         }
       `+shader.fragmentShader.replace('#include <opaque_fragment>',`
         vec3 lit=cityLight(street.xz);
@@ -317,6 +377,13 @@ export function illumination(meshes,map,scans,ultra=false){
           float notLamp=1.-smoothstep(.18,.73,max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b)));
           ${elevated?"level=max(level,.69*smoothstep(3.,7.,street.y));":''}
           ${stone?reliefLight:scans&&['props','metal','relief'].includes(key)?masonry:''}
+          ${concrete&&!stone?`
+            // The lightweight bridge has no material scan. Keep direct
+            // light on its upper edge and the road side in soft shadow.
+            vec3 side=normalize(cross(dFdx(localSurface),dFdy(localSurface)));
+            float daylight=.5+.5*dot(side,vec3(-.51,.78,.36));
+            outgoingLight*=vec3(.21,.27,.4)*(.76+.83*daylight)+lit*(.24+.46*daylight);
+          `:''}
           vec3 pool=vec3(.24,.32,.49)+lit*1.28;
           ${key==='city'?`
             #ifdef COUNTY_INTERIORS
@@ -370,27 +437,69 @@ export function illumination(meshes,map,scans,ultra=false){
             float fade=1.-smoothstep(7.,22.,street.y);
             vec3 keyLight=vec3(.22,.3,.44)*(.61+.75*side)+lit*(.48+.49*side)*fade;
             outgoingLight=ao*(outgoingLight*keyLight+sheen*.033*keyLight);
-          `:stone?'':'outgoingLight*=mix(vec3(.85,.9,1.),pool,level*notLamp);'}
+          `:stone||concrete?'':'outgoingLight*=mix(vec3(.85,.9,1.),pool,level*notLamp);'}
         `}
+        ${concrete?(floor?'float notLamp=1.;':'')+concreteWear:''}
         ${cover?'outgoingLight*=1.-ceiling.x*vec3(.27,.29,.37);':''}
         #include <opaque_fragment>
       `)
       base.call(mat,shader,renderer)
+      if(key==='road'&&weather){
+        shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',lampReflection)
+      }
     }
   }
+  const lighting=mapLighting(meshes,surfaces.map(key=>meshes[key]))
+  // Share the fitted lamp locations with the wet-road projection.
+  const rig={tail:tailLamp.value,reverse:reverseLamp.value,frame:null}
+  let vehicle
+  lighting.rear=(car,enabled,chassis)=>{
+    rig.frame=chassis.matrixWorld
+    if(car.spec!==vehicle){
+      vehicle=car.spec
+      tailLamp.value.set(...tailLampPosition(vehicle),0)
+      reverseLamp.value.set(...reverseLampPosition(vehicle),0)
+    }
+    tailLamp.value.w=car.braking?2.05:enabled?.215:0
+    const reversing=car.reversing??car.gear<0
+    // The central reverse light contributes once to the symmetric pair.
+    reverseLamp.value.w=reversing?(reverseLamp.value.x===0?.9:1.8):0
+    return rig
+  }
   return {
-    lighting:mapLighting(meshes,surfaces.map(key=>meshes[key])),
+    lighting,
     dispose(){for(const item of Object.values(detail))item.value.dispose()}
   }
 }
 
-// Use Monaco's rolling street probe on reflective bodywork. Leave wheel,
-// cabin and instrument shaders alone. Restore the original paint before
-// the same model is used again in the showroom.
-export function nightPaint(scene,meshes,plan){
-  const camera=cityCamera(scene)
-  const probe=streetProbe(scene,meshes,[])
-  if(meshes.panes)meshes.panes.material.userData.streetGlass.value=probe.texture
+// Performance keeps the rear camera reflection on the paint. Pick up
+// the colours of the nearby lamps without rendering a six-sided probe.
+const finishes={
+  lamps:`
+    vec3 sky=mix(vec3(.003,.005,.009),vec3(.014,.026,.053),smoothstep(-.17,.47,ray.y));
+    float band=1.-smoothstep(0.,.42,abs(ray.y-.06));
+    vec3 street=sky+lamp*lamp*(.014+.15*band*band);
+    vec3 f0=mix(vec3(.04),diffuseColor.rgb,metalnessFactor);
+    outgoingLight+=street*F_Schlick(f0,1.,1.-rim)*sheenStrength*(bodyRain?1.32:1.);
+  `,
+  paint:coat+wetFinish,
+  glass:glazing+wetFinish,
+  alloy:`
+    vec3 f0=mix(vec3(.04),diffuseColor.rgb,metalnessFactor);
+    outgoingLight+=roadColour*F_Schlick(f0,1.,1.-rim)*sheenStrength;
+  `,
+  trim:`
+    outgoingLight+=roadColour*(.12+.88*pow(rim,4.))*sheenStrength;
+  `
+}
+
+// On Max, share the moving street probe between clear coat, glass and alloys.
+// Cabin, tyres, instrument screens and brake lights keep their own shaders.
+export function nightPaint(scene,meshes,plan,max=true){
+  const camera=max?cityCamera(scene,true):null
+  const probe=max?streetProbe(scene,meshes,[],true):null
+  const bodyRain={value:false}
+  if(probe&&meshes.panes)meshes.panes.material.userData.streetGlass.value=probe.texture
   const active=new Map()
   let owner,echo
   function park(){
@@ -404,54 +513,88 @@ export function nightPaint(scene,meshes,plan){
     }
     active.clear()
     owner=null
-    probe.invalidate()
+    probe?.invalidate()
   }
   function include(mesh){
     const m=mesh.material
-    if(!mesh.isMesh||!m.isMeshStandardMaterial||active.has(m)||!mesh.name.startsWith('Body_'))return
-    if(m.transparent||m.name==='Tail'||m.name==='Brake')return
+    if(!mesh.isMesh||!m.isMeshStandardMaterial||active.has(m))return
+    const alloy=mesh.name.startsWith('Wheel')&&m.metalness>.32&&!m.transparent
+    if(!alloy&&!mesh.name.startsWith('Body_'))return
+    const glass=/Glass|LampCover|Visor|Mirror/.test(m.name)
+    if((m.transparent&&!glass)||m.name==='Tail'||m.name==='Brake')return
+    const finish=!max?'lamps':alloy?'alloy':glass?'glass':m.name==='Paint'||m.name==='Helmet'?'paint':'trim'
     const compile=m.onBeforeCompile,key=m.customProgramCacheKey
     // Three's default key reads onBeforeCompile. Capture it before
     // wrapping, or the engine can reuse the headlamp program (or vice
     // versa) depending on which emissive mesh the camera draws first.
     const base=key.call(m)
     active.set(m,{compile,key})
-    m.customProgramCacheKey=()=>base+'-night-body'+(plan.userData.cover?'-covered':'')+(plan.userData.elevated?'-deck':'')
+    m.customProgramCacheKey=()=>base+'-night-body-'+finish+(plan.userData.cover?'-covered':'')+(plan.userData.elevated?'-deck':'')
     m.onBeforeCompile=(shader,renderer)=>{
       compile.call(m,shader,renderer)
-      shader.uniforms.streetCube={value:probe.texture}
+      if(probe)shader.uniforms.localProbe={value:probe.texture}
+      shader.uniforms.bodyRain=bodyRain
       shader.uniforms.streetAtlas={value:plan}
       shader.uniforms.lightArea={value:area(plan)}
       if(plan.userData.elevated)shader.uniforms.streetUpper={value:plan.userData.elevated}
       if(renderer.toneMapping===T.ACESFilmicToneMapping)return
-      const varying='varying vec3 streetBody;\n'
+      const varying='varying vec3 streetBody,localBody;\n'
       shader.vertexShader=varying+shader.vertexShader.replace('#include <project_vertex>',`
         #include <project_vertex>
         streetBody=(modelMatrix*vec4(transformed,1.)).xyz;
+        localBody=position;
       `)
-      shader.fragmentShader=varying+'uniform samplerCube streetCube;uniform sampler2D streetAtlas,streetUpper;uniform vec4 lightArea;\n'+overheadLight(shader,plan.userData.cover)+shader.fragmentShader
+      shader.fragmentShader=(max?'#define STREET_CAPTURE\n':'')+varying+`
+        ${max?'uniform samplerCube localProbe;':''}
+        uniform bool bodyRain;
+        uniform sampler2D streetAtlas,streetUpper;
+        uniform vec4 lightArea;
+      `+overheadLight(shader,plan.userData.cover)+shader.fragmentShader
+        .replace('#include <aomap_fragment>',`
+          #include <aomap_fragment>
+          // Reserve the sharp part of the reflection for the moving
+          // street. Rough trim still needs the broader sky fill.
+          reflectedLight.indirectDiffuse*=.80;
+          reflectedLight.indirectSpecular*=.47+.23*roughnessFactor;
+          #ifdef USE_CLEARCOAT
+            clearcoatSpecularIndirect*=${max?'.45':'.64'};
+          #endif
+        `)
         .replace('#include <opaque_fragment>',`
-          vec3 normalWorld=inverseTransformDirection(normal,viewMatrix);
-          vec3 sight=normalize(cameraPosition-streetBody);
-          float facing=1.-clamp(dot(normalWorld,sight),0.,1.);
-          vec3 ray=reflect(-sight,normalWorld);
-          vec3 night=textureLod(streetCube,ray,1.05+roughnessFactor*2.24).rgb;
+          {
+          vec3 worldNormal=inverseTransformDirection(normal,viewMatrix);
+          vec3 viewRay=normalize(cameraPosition-streetBody);
+          float rim=1.-clamp(abs(dot(worldNormal,viewRay)),0.,1.);
+          vec3 reflectedStreet=reflect(-viewRay,worldNormal);
+          vec3 ray=reflectedStreet;
+          ${max?'vec3 roadColour=textureLod(localProbe,ray,.53+roughnessFactor*4.1).rgb;':''}
+          // Diffuse light stays under the fixture as the eye turns.
+          // Project only the highlight to lamp height, in world metres
+          // before the atlas flips Z and scales the two axes separately.
           vec2 mapPos=(streetBody.xz+lightArea.xy)*lightArea.zw+vec2(0.,1.);
-          vec3 overhead=texture2D(streetAtlas,mapPos+ray.xz*.0022).rgb;
+          vec2 lampPos=mapPos+ray.xz*min(20.,7.4/max(.14,ray.y))*lightArea.zw;
+          vec3 overhead=texture2D(streetAtlas,mapPos).rgb;
+          vec3 lamp=texture2D(streetAtlas,lampPos).rgb;
           ${plan.userData.elevated?`
-            vec3 deck=texture2D(streetUpper,mapPos+ray.xz*.0022).rgb;
-            overhead=mix(overhead,deck,smoothstep(2.,6.,streetBody.y));
+            float deck=smoothstep(2.,6.,streetBody.y);
+            overhead=mix(overhead,texture2D(streetUpper,mapPos).rgb,deck);
+            lamp=mix(lamp,texture2D(streetUpper,lampPos).rgb,deck);
           `:''}
           ${plan.userData.cover?`
             vec2 ceiling=shelterAt(streetBody);
             overhead+=ceiling.y*vec3(.31,.48,.71);
+            lamp+=ceiling.y*vec3(.31,.48,.71);
             outgoingLight*=1.-.23*ceiling.x;
-            night*=1.-.2*ceiling.x;
+            ${max?'roadColour*=1.-.2*ceiling.x;':''}
           `:''}
-          float polish=1.-.64*roughnessFactor;
-          outgoingLight*=vec3(.61,.67,.79)+.48*overhead;
-          outgoingLight+=night*(.16+.92*pow(facing,3.))*polish;
-          outgoingLight+=overhead*(.014+.22*pow(max(0.,ray.y),4.))*polish;
+          float sheenStrength=1.-.64*roughnessFactor;
+          float top=smoothstep(-.26,.75,worldNormal.y);
+          outgoingLight*=vec3(.59,.65,.76)*(.82+.18*top)+(.34+.52*top)*overhead;
+          ${finishes[finish]}
+          float gloss=1.-smoothstep(.08,.83,roughnessFactor);
+          float highlight=smoothstep(.24,.94,ray.y)*gloss*(.04+.12*gloss);
+          outgoingLight+=(overhead*.009+lamp*lamp*highlight)*sheenStrength;
+          }
           #include <opaque_fragment>
         `)
     }
@@ -464,13 +607,15 @@ export function nightPaint(scene,meshes,plan){
         owner=view
         view.root.traverse(include)
       }
+      bodyRain.value=!!wet
+      if(!probe)return
       const pos=view.root.position
       const covered=!plan.userData.lightArea&&inEastTunnel(pos.x,pos.z)
       if(covered&&sound?.driving&&sound.driveMix)echo??=createTunnelEcho(sound)
       echo?.update(covered)
       probe.update(renderer,pos,wet,graphics==='max')
     },
-    attach:probe.attach,park,camera,
-    dispose(){park();probe.dispose();camera.dispose()}
+    attach:probe?.attach,park,camera,
+    dispose(){park();probe?.dispose();camera?.dispose()}
   }
 }

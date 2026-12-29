@@ -64,6 +64,37 @@ export function sceneTiming({renderer,scene,track,rear},canvas){
   }
 }
 
+// A bridge and an avenue can differ by thousands of resident surfaces.
+// Three registers a disposal listener at the first GPU upload. Watch
+// this during a county benchmark only, without keeping the blocks alive.
+export function countyInventory(Geometry){
+  const prototype=Geometry.prototype
+  const add=prototype.addEventListener,own=Object.hasOwn(prototype,'addEventListener')
+  const uploaded=new WeakSet()
+  function retired(){
+    uploaded.delete(this)
+    this.removeEventListener('dispose',retired)
+  }
+  prototype.addEventListener=function(type,listener){
+    if(type==='dispose'&&!uploaded.has(this)){
+      uploaded.add(this)
+      add.call(this,type,retired)
+    }
+    return add.call(this,type,listener)
+  }
+  return (scene,last)=>{
+    const blocks=new Set()
+    scene.traverse(({userData,geometry})=>{
+      if(userData.countyBlock&&uploaded.has(geometry))blocks.add(geometry)
+    })
+    if(last){
+      if(own)prototype.addEventListener=add
+      else delete prototype.addEventListener
+    }
+    return blocks.size
+  }
+}
+
 export function gpuSamples(){
   const durations=[]
   let groups={}

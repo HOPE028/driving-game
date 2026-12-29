@@ -161,9 +161,12 @@ function cathedralSteps(s){
   }
 }
 
-function cathedral(s){
+function* cathedral(s){
   const {near,far,body,box,beam,solid,w,d,at}=s
-  for(const k of both)belfry(s,k)
+  for(const k of both){
+    belfry(s,k)
+    if(near)yield
+  }
   if(!near){
     box(0,19.43,d/2,26.6,38.9,d,granite)
     box(0,10.15,60,49,20.4,85,stone)
@@ -206,6 +209,7 @@ function cathedral(s){
   }
   rose(s,0,27.47,-.88,8.61)
   for(const k of both){
+    if(near)yield
     const wing=s.flank(k),v=w/2-24.5
     if(!near){
       wing.stone(k*8.5,10.07,v-.21,84.65,20.14)

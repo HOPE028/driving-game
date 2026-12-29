@@ -2,11 +2,20 @@ import * as T from 'three'
 import {shadowMap} from './shadow-target.js'
 import {cullScenery} from './scenery-culling.js'
 
+// Three includes the number and type of lights in the program key,
+// even for baked street materials. Mirror the fixed rig at loading
+// time so secondary cameras can reuse the driving shaders.
+export function copySceneLights(scene,...views){
+  for(const light of scene.children)if(light.isLight){
+    for(const view of views)view.add(light.clone())
+  }
+}
+
 // Capture the environment from the height of the car. The six faces look
 // outward from the road, never through the driver or the body itself.
 // Share the static geometry and shaders, and exclude anything sampling
 // this same target. Rolling updates cover the sides first, then the roof.
-export function streetProbe(scene,meshes,trees){
+export function streetProbe(scene,meshes,trees,matchLights=false){
   const target=new T.WebGLCubeRenderTarget(256,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
   const cube=new T.CubeCamera(.16,195,target)
   const streets=new T.Scene()
@@ -33,6 +42,7 @@ export function streetProbe(scene,meshes,trees){
       if(!sky){
         sky=scene.getObjectByName('Sky').clone()
         streets.add(sky)
+        if(matchLights)copySceneLights(scene,streets)
       }
       const distance=previous.distanceToSquared(position)
       const q=scene.userData.quality
@@ -185,7 +195,7 @@ const leather=`
   outgoingLight+=vec3(.008,.009,.012)*grain;
 `
 
-const coat=`
+export const coat=`
   // Filter each layer at its own roughness. Reflections travel through
   // the clear coat twice on their way to the pigment and back.
   vec3 filmNormal=worldNormal;
@@ -212,13 +222,13 @@ const coat=`
   outgoingLight+=(flakeLight*through+clearImage*reflection)*(.44+.56*lift);
 `
 
-const glazing=`
+export const glazing=`
   float film=F_Schlick(.043,1.,1.-rim);
   vec3 bright=textureLod(localProbe,reflectedStreet,.14+2.4*roughnessFactor).rgb;
   outgoingLight=mix(outgoingLight*.52,bright,.19+.79*film);
 `
 
-const wetFinish=`
+export const wetFinish=`
   if(bodyRain){
     // Resolve individual beads up close. Use the slope of the water cap
     // to turn the reflected scene around the rim of each droplet.

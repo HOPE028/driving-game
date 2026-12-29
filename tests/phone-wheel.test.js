@@ -11,7 +11,7 @@ import { Calibration, Coaching, defaults } from '../wheel-profile.js'
 import { WheelLink } from '../wheel-link.js'
 import { spacing, Taptic } from '../wheel-taptic.js'
 import { gravityReading, grip, lean, pitch, lockRange, Settle, wheelAngle, wheelSteer } from '../wheel-tilt.js'
-import { ClockMatch, PhoneInput, admit, codeFrom, foresight, isKey, joinLink, keyFrom, keyHash, musicAction,
+import { ClockMatch, PhoneInput, admit, cityLoadDeadline, codeFrom, foresight, isKey, joinLink, keyFrom, keyHash, musicAction,
   newKey, validView, validTuning, validGuide, packCar, packMusic, readCar, readMusic, roomFor, silence, version } from '../wheel-protocol.js'
 
 const rad = Math.PI / 180
@@ -614,6 +614,46 @@ test('only ordered setup can open the guide and stale snapshots cannot rewind it
   send({ type: 'state', n: 6 })
   assert.equal(pc.guide, null)
   assert.equal(pc.owned, true)
+})
+
+test('Gotham loading keeps a quiet wheel connected without extending pedal or steering input', () => {
+  const loading = { mode: 'loading', track: 'gotham' }
+  const driving = { mode: 'drive', track: 'gotham' }
+  const makeWheel = () => {
+    const pc = new PhoneWheel({ music: {}, storage: {} })
+    const link = { peers: new Map(), send() {}, drop() { pc.seat = null } }
+    pc.seat = { meeting: { link }, id: 1 }
+    pc.owned = true
+    pc.heard = 100
+    return pc
+  }
+  const pc = makeWheel()
+  pc.input.receive(packet(1, 100, { g: 1, a: 65 }), 100)
+  pc.update(100, () => loading)
+  assert.equal(pc.sample(100, 90).throttle, 1)
+  assert.equal(pc.sample(100 + silence, 90).throttle, 0)
+  assert.equal(pc.sample(100 + silence, 90).steer, 0)
+
+  // Allow a first reply after shader compilation. Further updates sent
+  // by the game cannot stand in for a reply from the controller.
+  pc.watch(12100, true)
+  pc.update(12100, () => driving)
+  pc.update(12700, () => driving)
+  assert.equal(pc.connected, true)
+  assert.equal(pc.dropped(13101), true)
+  pc.update(13101, () => driving)
+  assert.equal(pc.connected, false)
+
+  for (const state of [driving, { mode: 'loading', track: 'city' }, { mode: 'loading' }, loading]) {
+    const wheel = makeWheel()
+    const until = cityLoadDeadline(state, 100)
+    assert.equal(until, state === loading ? 45100 : 0)
+    wheel.update(100, () => state)
+    wheel.update(8101, () => state)
+    assert.equal(wheel.connected, state === loading)
+    wheel.update(45101, () => state)
+    assert.equal(wheel.connected, false)
+  }
 })
 
 test('only the activated phone owns input, view and commands until deliberate takeover', () => {

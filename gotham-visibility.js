@@ -1,63 +1,141 @@
-// A conservative horizon for the current camera, independent of GPU
-// state. Each bin is a narrow vertical slice of the view. A building
-// can block a slice only when its opaque walls fill the entire width.
-// Partial coverage, gaps between buildings and rooflines remain visible.
-const bins=512,scale=bins/(2*Math.PI)
+// Each bin covers an entire angular slice. The nearest opaque
+// building in that slice sets its conservative skyline and near limit.
+const bins=1024,scale=bins/(2*Math.PI)
+const cos=Float64Array.from({length:bins},(_,i)=>Math.cos(i/scale))
+const sin=Float64Array.from({length:bins},(_,i)=>Math.sin(i/scale))
 export function streetView(){
   const depth=new Float32Array(bins),ceiling=new Float32Array(bins)
   let x,y,z,near,active
+
+  // A deck is two opaque triangles with one continuous boundary.
+  // Each edge and the eye define a plane. Only hide a box if it
+  // lies below both triangles and wholly inside all four planes.
+  const decks=[],hull=Array.from({length:4},()=>({}))
+  let count=0,headroom
+  function point(i,p,w){
+    const q=hull[i]
+    q.x=p.x-x+p.nx*w
+    q.y=p.y-y
+    q.z=p.z-z+p.nz*w
+  }
+  function deck({road,a,b,mid}){
+    if(road.kind!=='highway'&&road.kind!=='ramp')return
+    if(Math.min(a.y,b.y)<2.5||Math.max(a.y,b.y)>y-headroom)return
+    if((mid.x-x)**2+(mid.z-z)**2>120**2)return
+    point(0,a,-(a.left??road.width))
+    point(1,a,a.right??road.width)
+    point(2,b,b.right??road.width)
+    point(3,b,-(b.left??road.width))
+    const face=decks[count]??=new Float64Array(13)
+    for(let i=0,j=0;i<4;i++,j+=3){
+      const p=hull[i],q=hull[(i+1)%4],r=hull[(i+2)%4],s=hull[(i+3)%4]
+      const nx=q.y*p.z-q.z*p.y,ny=q.z*p.x-q.x*p.z,nz=q.x*p.y-q.y*p.x
+      // A crest seen edge-on can fold across a diagonal.
+      if(nx*r.x+ny*r.y+nz*r.z<=0||nx*s.x+ny*s.y+nz*s.z<=0)return
+      // Scale once so the distance test can include a 4 cm margin
+      // on each axis of every parking box without expanding the box.
+      const scale=1/(Math.abs(nx)+Math.abs(ny)+Math.abs(nz))
+      face[j]=nx*scale
+      face[j+1]=ny*scale
+      face[j+2]=nz*scale
+    }
+    face[12]=Math.min(a.y,b.y)-.1
+    count++
+  }
+  function underneath({min,max}){
+    // Upper storeys clear every deck we registered for this eye.
+    if(!count||max.y>=y-headroom-.1)return false
+    surfaces:for(let i=0;i<count;i++){
+      const f=decks[i]
+      if(max.y>=f[12])continue
+      for(let j=0;j<12;j+=3){
+        const a=f[j],b=f[j+1],c=f[j+2]
+        const d=a*((a>0?min:max).x-x)+b*((b>0?min:max).y-y)+c*((c>0?min:max).z-z)
+        if(d<=.04)continue surfaces
+      }
+      return true
+    }
+    return false
+  }
+
   function begin(eye,clip=.1){
     x=eye.x;y=eye.y;z=eye.z
     near=Math.max(2,clip*3)
+    count=0
+    headroom=Math.max(.4,clip*3)
     active=false
     depth.fill(Infinity)
   }
-  function block(lot){
+  function block(lot,recess=0){
     const roof=(lot.baseHeight??(lot.crown?lot.height*.72:lot.height))-.2
     if(y<.2||roof<=y)return
-    const u=lot.x-x,v=lot.z-z,r2=u*u+v*v
+    // A storefront can be several metres behind the front of a
+    // tower. Only count the solid core behind that display case.
+    const {rx,rz}=lot
+    const u=lot.x-x+rz*recess*.5,v=lot.z-z-rx*recess*.5,r2=u*u+v*v
     if(r2>300*300)return
+    const a=lot.width*.5-.12,b=(lot.depth-recess)*.5-.12
+    if(a<=0||b<=0)return
     const radius=Math.sqrt(lot.width**2+lot.depth**2)*.5
     const dist=Math.sqrt(r2)
     if(dist<=radius+near)return
     // The extrema of a convex rectangle are at its four corners.
     // Measure relative angles so a facade can straddle the seam at pi.
     const mid=Math.atan2(v,u)*scale
-    const a=lot.width*.5-.12,b=lot.depth*.5-.12
-    const p=(u*lot.rx+v*lot.rz)*a,q=(v*lot.rx-u*lot.rz)*b
-    const l=(u*lot.rz-v*lot.rx)*a,k=(v*lot.rz+u*lot.rx)*b
+    const s=u*rx+v*rz,t=v*rx-u*rz
+    const p=s*a,q=t*b,l=-t*a,k=s*b
     const c0=Math.atan2(l+k,r2+p+q),c1=Math.atan2(l-k,r2+p-q)
     const c2=Math.atan2(k-l,r2-p+q),c3=Math.atan2(-l-k,r2-p-q)
     const left=Math.ceil(mid+scale*Math.min(c0,c1,c2,c3))
     const right=Math.floor(mid+scale*Math.max(c0,c1,c2,c3))
-    const far=dist+radius+.3,top=(roof-y)/far
+    if(left>=right)return
+    // Intersect each bounding ray with the two near slab planes.
+    // The later intersection is the wall. Its greatest distance
+    // across the slice occurs at one of the two bounding rays.
+    const along=Math.abs(s)-a,across=Math.abs(t)-b
+    function enter(i){
+      // Without a measured podium keep the entire footprint as a buffer.
+      if(lot.baseHeight==null)return dist+radius
+      const j=i&(bins-1),dx=cos[j],dz=sin[j]
+      return Math.max(along>0?along/Math.abs(dx*rx+dz*rz):0,
+        across>0?across/Math.abs(dz*rx-dx*rz):0)
+    }
+    let start=enter(left)
     for(let i=left;i<right;i++){
-      const j=i&(bins-1)
+      const j=i&(bins-1),end=enter(i+1)
+      const far=Math.max(start,end)+.3
+      start=end
       if(depth[j]<=far)continue
       depth[j]=far
-      ceiling[j]=top
+      ceiling[j]=(roof-y)/far
       active=true
     }
   }
   function hidden(box){
     if(!active)return false
     const {min,max}=box
-    const u=(min.x+max.x)*.5-x,v=(min.z+max.z)*.5-z
-    const d=Math.sqrt(u*u+v*v),r=Math.sqrt((max.x-min.x)**2+(max.z-min.z)**2)*.5+.15
-    const first=d-r
+    const minX=min.x-x-.1,minZ=min.z-z-.1,maxX=max.x-x+.1,maxZ=max.z-z+.1
+    const dx=Math.max(minX,0,-maxX),dz=Math.max(minZ,0,-maxZ)
+    const first=Math.sqrt(dx*dx+dz*dz)
     if(first<near)return false
     const upper=Math.max(0,max.y+.08-y)/first
-    // A bridge can expose the underside of a deck below ground level.
+    // A road bridge can expose the underside below street level.
     const lower=Math.min(0,min.y-.08-y)/first
-    const mid=Math.atan2(v,u)*scale,span=Math.asin(r/d)*scale
-    const end=Math.ceil(mid+span)
-    for(let i=Math.floor(mid-span);i<end;i++){
+    // Use the actual tangent corners. A circle around a long,
+    // thin row of windows can stick out past both street corners.
+    const closest=minZ>0?minZ:maxZ
+    const lo=minX>0?minZ:maxX<0?maxZ:closest
+    const hi=minX>0?maxZ:maxX<0?minZ:closest
+    const left=Math.floor(Math.atan2(lo,lo>=0?maxX:minX)*scale)
+    let right=Math.ceil(Math.atan2(hi,hi>0?minX:maxX)*scale)
+    if(right<=left)right+=bins
+    for(let i=left;i<right;i++){
       const j=i&(bins-1)
       if(depth[j]>=first||ceiling[j]<=upper||lower*depth[j]<.04-y)return false
     }
     return true
   }
-  return {begin,block,hidden}
+  return {begin,block,deck,hidden,underneath}
 }
 
 // Index the places a driver can see each plant from. The lists retain
@@ -141,7 +219,7 @@ export function reflections(tile,weather,finish,decorated=false){
         item.mirror=mesh.clone(false)
         weather.reflected.add(item.mirror)
       }
-      if(finish&&paintKeys.has(key))item.probe=finish.attach(mesh)
+      if(finish?.attach&&paintKeys.has(key))item.probe=finish.attach(mesh)
     }
     // The source may already be hidden in the main camera.
     if(item.mirror)item.mirror.visible=near

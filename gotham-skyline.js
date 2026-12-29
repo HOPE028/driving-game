@@ -54,20 +54,13 @@ function mass(b,f,lot,close){
     f.box(0,h+length*.5,0,.51,length,.51,iron,b.metal)
     f.wall(b.lights,0,h+length,0,.7,.62,undefined,0xff3826)
   }
-  if(close&&shape!==3)for(const dir of [-1,1]){
+  if(shape!==3)for(const dir of [-1,1]){
     f.wall(b.lights,0,h-.42,dir*(d*v*(top<h?.395:.5)+.05),w*a*(top<h?.72:1),.37,undefined,lamps[seed%8])
   }
 }
 
 export function silhouette(b,lot){
-  const {x,z,rx,rz,depth,width}=lot
-  mass(b,b.frame(x,z,rx,rz),lot,false)
-  // The first residential floor stays at exactly 4.85 m at both
-  // distances. Only the strip underneath changes into a storefront.
-  if(!lot.inner)for(const s of [-1,1]){
-    b.frame(x,z,s*rx,s*rz).wall(b.metal,0,2.385,-depth/2,width,4.93,undefined,iron)
-    b.frame(x,z,s*rz,-s*rx).wall(b.metal,0,2.385,-width/2,depth,4.93,undefined,iron)
-  }
+  building(b,lot,false)
 }
 
 function entranceOffset(lot){
@@ -75,12 +68,18 @@ function entranceOffset(lot){
 }
 
 export function skyline(b,lot){
+  building(b,lot,true)
+}
+
+// Share the view into the windows, including the ground floor. A distant
+// block has no collision, local lamps, sign geometry or street props.
+function building(b,lot,close){
   const {x,z,width:w,depth:d,height:h,kind:k,rx,rz,seed,inner,use,brand,variant}=lot
   const f=b.frame(x,z,rx,rz),edge=-d/2
-  b.solid(x,z,w,d,h,Math.atan2(-rz,rx),lot.baseHeight)
-  mass(b,f,lot,true)
+  if(close)b.solid(x,z,w,d,h,Math.atan2(-rz,rx),lot.baseHeight)
+  mass(b,f,lot,close)
   if(inner){
-    if(b.fabric&&b.ultra){
+    if(close&&b.fabric&&b.ultra){
       const color=seed%3?0xffce88:0xb2ddff
       for(const axis of [false,true])for(const dir of [-1,1]){
         const face=b.frame(x,z,dir*(axis?rz:rx),dir*(axis?-rx:rz))
@@ -98,7 +97,7 @@ export function skyline(b,lot){
     b.frame(x,z,s*rz,-s*rx).wall(b.city,0,2.38,-w/2,d,4.95,ground(d,sideBays(lot,d),seed+s),lot.tone)
   }
   b.frame(x,z,-rx,-rz).wall(b.city,0,2.38,edge,w,4.95,ground(w,lot.columns,seed),lot.tone,.83)
-  if(b.fabric&&b.ultra){
+  if(close&&b.fabric&&b.ultra){
     const color=seed%3?0xffc77d:0xa4d7ff
     for(const s of [-1,1])for(let i=0;i<(d>28?2:1);i++){
       b.spill(f.at(s*(w/2+.9),3.6,s*sconceAt(d,seed,i)),8.72,color,.41)
@@ -107,7 +106,7 @@ export function skyline(b,lot){
   }
   const n=bays(lot),bay=w/n
   const loading=use==='freight'||use==='yard'
-  if(b.ultra&&loading){
+  if(close&&b.ultra&&loading){
     worksFront(b,f,lot,'shell')
   }else if(brand!=null||use==='lobby'||loading){
     const atlas={lobby:4,diner:1,theatre:6,florist:5,studio:3,vinyl:5,market:2,books:2}
@@ -118,6 +117,10 @@ export function skyline(b,lot){
       const uv=shop(loading||!b.ultra?sample:atlas[interior(lot,id)])
       uv[3]-=.129
       f.wall(b.city,u,1.74,edge+recess(b,lot),bay+.01,3.64,uv,lot.tone,loading?.76:b.ultra?.86:1.2)
+      if(!close){
+        f.wall(b.metal,u,4.19,edge,bay,1.39,undefined,id==null?trim[k]:awning(id))
+        continue
+      }
       const light=id==null?lamps[seed%8]:signTint(id)
       f.wall(b.relief,u,4.19,edge,bay,1.39,undefined,id==null?trim[k]:awning(id))
       if(id!=null){
@@ -128,8 +131,9 @@ export function skyline(b,lot){
     }
   }else{
     f.wall(b.city,0,2.38,edge,w,4.95,use==='arcade'?panel(15,Math.max(1,Math.round(w/14))):ground(w,lot.columns,seed+4),lot.tone)
-    b.spill(f.at(entranceOffset(lot),2.9,edge-1),7,0xffcc89,.37)
+    if(close)b.spill(f.at(entranceOffset(lot),2.9,edge-1),7,0xffcc89,.37)
   }
+  if(!close)return
   if(lot.billboard&&b.ultra){
     const panels=screens(lot)
     if(!panels.length)return
@@ -322,16 +326,18 @@ export function windowGlass(material,skin,tenants,horizon,suites,opposite){
     const ray='varying vec3 toEye;\n'
     shader.vertexShader=ray+shader.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\ntoEye=cameraPosition-position;')
+    const walls=skin?addBays(shader,skin,tenants,suites,opposite):''
     shader.fragmentShader=ray+shader.fragmentShader.replace('#include <color_fragment>',`
       #include <color_fragment>
       float range2=dot(toEye,toEye);
       vec3 surfaceNormal=cross(dFdx(toEye),dFdy(toEye));
       float panelId=cell.x+(3.-cell.y)*4.;
-      if(panelId<7.5&&range2<250000.){
+      vec2 glassCoord=vMapUv*vec2(panelId==6.?4.:8.,8.);
+      vec2 pixel=max(fwidth(glassCoord),vec2(.018));
+      ${walls}if(panelId<7.5){
         vec3 V=normalize(toEye),N=normalize(surfaceNormal);
-        float detail=1.-smoothstep(62500.,250000.,range2);
+        float detail=1.-smoothstep(.24,.94,max(pixel.x,pixel.y));
         bool glass=panelId>=3.&&panelId<=5.;
-        vec2 glassCoord=vMapUv*vec2(panelId==6.?4.:8.,8.);
         vec2 bay=fract(glassCoord);
         // A stable integer key for the apartment, including virtual atlas
         // repeats. Each floor can now contain both occupied and dark rooms.
@@ -342,7 +348,8 @@ export function windowGlass(material,skin,tenants,horizon,suites,opposite){
         float room=glass?.052:panelId==6.?.248:.18;
         vec2 edge=vec2(room,glass?.07:.22);
         vec2 extent=vec2(1.-room,glass?.95:.84);
-        vec2 opening=smoothstep(edge-.018,edge+.018,bay)*(1.-smoothstep(extent-.018,extent+.018,bay));
+        vec2 penumbra=max(.57*pixel,vec2(.018));
+        vec2 opening=smoothstep(edge-penumbra,edge+penumbra,bay)*(1.-smoothstep(extent-penumbra,extent+penumbra,bay));
         float inset=opening.x*opening.y;
         float dim=mix(.22,1.16,smoothstep(.06,.48,roomKey));
         vec3 glazingTint=mix(vec3(1.3,1.,.7),vec3(.69,.87,1.19),fract(roomKey*31.));
@@ -385,7 +392,6 @@ export function windowGlass(material,skin,tenants,horizon,suites,opposite){
         diffuseColor.rgb+=inset*reflection*(.19+.68*pow(facing,3.))*detail;
       }
     `)
-    if(skin)addBays(shader,skin,tenants,suites,opposite)
-    if(tenants)highMist(shader,horizon,'city')
+    if(horizon)highMist(shader,horizon,'city')
   }
 }

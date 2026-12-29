@@ -42,8 +42,7 @@ export function sceneScaler() {
       const depth = !!shot?.enabled
       if (target && !!target.depthTexture !== depth) release()
       if (!target) {
-        // Keep colour-only MSAA resolve for Performance, reduced motion
-        // and drivers who turn motion blur off.
+        // Skip the depth resolve whenever the exposure pass is disabled.
         target = new T.WebGLRenderTarget(width, height, {
           depthTexture: depth ? new T.DepthTexture(width, height) : null,
           resolveDepthBuffer: depth, colorSpace: T.SRGBColorSpace,

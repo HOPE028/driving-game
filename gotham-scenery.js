@@ -9,6 +9,9 @@ import {images,loadImages} from './monaco-textures.js'
 import {gotham} from './gotham-layout.js'
 import {loadBuildings} from './gotham-buildings.js'
 import {nightAtlas,screenAtlas} from './gotham-art.js'
+import {windowGlass} from './gotham-skyline.js'
+import {buildingRanges,fadeBuilding,trimOrder} from './gotham-detail.js'
+import {crownMist} from './gotham-haze.js'
 import {architecture} from './gotham-architecture.js'
 import {roadworks} from './gotham-pylons.js'
 import {riverDistricts} from './gotham-river-art.js'
@@ -32,6 +35,8 @@ export async function loadGotham(detailed=true){
 function gothamScenery(root,max,scene,buildings,scans,photos){
   const overlay={polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2}
   const city=nightAtlas(max),clock={value:0},rain={value:0}
+  const skyline={value:max?1210:801}
+  windowGlass(city.mat,null,null,skyline)
   const b={
     road:new Batch('Gotham · asphalt',groundTexture('road','drift')),
     paint:new Batch('Gotham · markings',null,{...overlay,...paintDetail()}),
@@ -77,12 +82,16 @@ function gothamScenery(root,max,scene,buildings,scans,photos){
   const weather=bindWeather(scene,meshes,null,max)
   weather.reflected.background.setHex(0x202d43)
   meshes.road.material.defines=max?{DETAILED_PUDDLES:1,NIGHT_CITY:1}:{NIGHT_CITY:1}
-  const light=illumination(meshes,lightMap,scans)
+  const light=illumination(meshes,lightMap,scans,false,weather)
+  for(const key of ['props','metal','lights'])crownMist(b[key].mat,skyline,key)
+  const trim=buildingRanges(max).street
+  fadeBuilding(meshes.relief.material,trim,false,true)
+  meshes.relief.traverse(tile=>{tile.renderOrder=trimOrder})
   for(const mesh of Object.values(meshes))packScenery(mesh)
   b.solids.bind(meshes)
   b.solids.debris=cityDebris(root,max,gotham.heightNear)
   const removeCulling=cullScenery(scene,Object.values(meshes),trees.selectTrees)
-  const finish=max?nightPaint(scene,meshes,lightMap):null
+  const finish=nightPaint(scene,meshes,lightMap,max)
   const ranges=[]
   for(const [key,mesh] of Object.entries(meshes)){
     const near=['hardware','pylons','relief','signals','walk','paint','rubber','bloom'].includes(key)
@@ -91,7 +100,10 @@ function gothamScenery(root,max,scene,buildings,scans,photos){
       ranges.push({tile,x:center.x,z:center.z,range:(distance+radius)**2})
     }
     const far=['city','foundation','props','metal','lights','water'].includes(key)
-    mesh.traverse(tile=>add(tile,near?(max?249:173):far?(max?1210:801):max?671:479))
+    // The camera can trail the driver between 8 m tile checks. Let
+    // the per-vertex fade finish before switching off a whole tile.
+    const limit=key==='relief'?trim.outer+24:near?(max?249:173):far?skyline.value:max?671:479
+    mesh.traverse(tile=>add(tile,limit))
     const mirror=weather.reflected.children.find(m=>m.geometry===mesh.geometry)
     mirror?.traverse(tile=>add(tile,near?83:198))
   }
@@ -113,7 +125,7 @@ function gothamScenery(root,max,scene,buildings,scans,photos){
       }
     },
     dispose(){
-      finish?.dispose()
+      finish.dispose()
       removeCulling()
       trees.dispose?.()
       weather.dispose()

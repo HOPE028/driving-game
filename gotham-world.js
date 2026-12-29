@@ -9,6 +9,7 @@ import {pedestrianSignals} from './gotham-walk.js'
 import {signals} from './city-roads.js'
 import {wallSheet} from './gotham-photos.js'
 import {images,loadImages} from './monaco-textures.js'
+import {copySceneLights} from './monaco-reflections.js'
 import {nightAtlas,screenAtlas} from './gotham-art.js'
 import {lamplight,lampShader} from './gotham-lamplight.js'
 import {halos,illumination,nightPaint} from './gotham-light.js'
@@ -286,7 +287,7 @@ function countyWorld(root,max,scene,city,spawn,scans,photos,ultra,buildings,frei
   facades.mat.side=T.FrontSide
   const skin=max?buildings:null
   let tenants,suites
-  if(ultra&&skin&&scans?.stucco){
+  if(skin&&scans?.stucco){
     const {bytes,size}=tenantLights()
     tenants=new T.DataTexture(bytes,size,size)
     tenants.wrapS=tenants.wrapT=T.RepeatWrapping
@@ -295,9 +296,11 @@ function countyWorld(root,max,scene,city,spawn,scans,photos,ultra,buildings,frei
     tenants.generateMipmaps=true
     tenants.anisotropy=4
     tenants.needsUpdate=true
-    suites=new T.CanvasTexture(furnishRooms())
-    suites.flipY=false
-    staticSheet(suites)
+    if(ultra){
+      suites=new T.CanvasTexture(furnishRooms())
+      suites.flipY=false
+      staticSheet(suites)
+    }
   }
   const horizon={value:0}
   windowGlass(facades.mat,skin,tenants,horizon,suites,opposite)
@@ -396,12 +399,12 @@ function countyWorld(root,max,scene,city,spawn,scans,photos,ultra,buildings,frei
     shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',
       'diffuseColor*=texture2D(map,street.xz/12.);')
   }
-  const lighting=illumination(meshes,lights.map,scans,ultra)
-  if(ultra)for(const key of ['props','metal','lights'])crownMist(b[key].mat,horizon,key)
+  const lighting=illumination(meshes,lights.map,scans,ultra,weather)
+  for(const key of ['props','metal','lights'])crownMist(b[key].mat,horizon,key)
   marina?.prepare(meshes,lighting.lighting)
   if(max)b.exterior=(site,add)=>streamExterior(site,lighting.lighting,lights.map,add,ready)
-  const finish=max?nightPaint(scene,meshes,lights.map):null
-  if(finish)finish.shelter=shelter
+  const finish=nightPaint(scene,meshes,lights.map,max)
+  finish.shelter=shelter
   const water=harborWater(root,lights.map,clock,max,scene,ultra)
   const {stops,occupied}=busStops(city,trees.sites)
   b.atStop=occupied
@@ -409,14 +412,14 @@ function countyWorld(root,max,scene,city,spawn,scans,photos,ultra,buildings,frei
   // A tree behind the car and a factory around the corner may be
   // invisible at spawn. Compile one example per material in the same
   // colour space as the first driving frame, before the view is culled.
-  const mirror=ultra?riverMirror(scene,meshes,water.surface,blocks.reflectShore):null
+  const mirror=max?riverMirror(scene,meshes,water.surface,blocks.reflectShore,ultra):null
   const before=scene.onBeforeRender
-  let pending=max
+  let pending=true
   function prepare(renderer,active,camera,target){
     if(pending&&(!target||target.isCityView)){
       pending=false
-      const samples=new T.Group(),seen=new Set()
-      root.traverse(mesh=>{
+      const samples=new T.Group(),layers=new T.Scene(),seen=new Set()
+      function include(mesh){
         // The initially empty holders also carry a real, shared material.
         // Compile them now so the first cargo block across a river does
         // not have to link its program during a high-speed crossing.
@@ -424,6 +427,11 @@ function countyWorld(root,max,scene,city,spawn,scans,photos,ultra,buildings,frei
         seen.add(mesh.material)
         // Borrow the drawables without reparenting or cloning them.
         samples.children.push(mesh)
+      }
+      root.traverse(include)
+      blocks.prepareLayers(meshes,mesh=>{
+        include(mesh)
+        layers.add(mesh)
       })
       renderer.compile(samples,camera,scene)
       for(const program of renderer.info.programs)program.getUniforms()
@@ -433,6 +441,28 @@ function countyWorld(root,max,scene,city,spawn,scans,photos,ultra,buildings,frei
       const maps=new Set()
       for(const mat of seen)if(mat.map)maps.add(mat.map)
       for(const map of maps)if(map.image&&!map.isRenderTargetTexture)renderer.initTexture(map)
+      // Some drivers defer the native pipeline until a draw against
+      // the actual target. A triangle with zero area writes no pixels.
+      // Use the same position, colour and UV layout as a new facade.
+      const triangle=new T.BufferGeometry()
+      for(const [key,size] of [['position',3],['color',3],['uv',2]]){
+        triangle.setAttribute(key,new T.BufferAttribute(new Float32Array(3*size),size))
+      }
+      triangle.setIndex([0,1,2])
+      layers.fog=scene.fog
+      for(const mesh of layers.children){
+        mesh.geometry=triangle
+        mesh.frustumCulled=false
+      }
+      copySceneLights(scene,layers,weather.reflected)
+      const clear=renderer.autoClear
+      try{
+        renderer.autoClear=false
+        renderer.render(layers,camera)
+      }finally{
+        renderer.autoClear=clear
+        triangle.dispose()
+      }
     }
     before.call(this,renderer,active,camera,target)
     mirror?.reflect(renderer,camera)
@@ -474,7 +504,7 @@ function countyWorld(root,max,scene,city,spawn,scans,photos,ultra,buildings,frei
         for(const {image} of ready.values())image.close()
         ready.clear()
       }
-      finish?.dispose()
+      finish.dispose()
       trees.dispose?.()
       weather.dispose()
       lighting.dispose()

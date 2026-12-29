@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {skyScatter} from './atmospheric-light.js'
+import {gothamAir,skyScatter} from './atmospheric-light.js'
 import {sunGlints} from './sun-glints.js'
 import {replacePrefix} from './buffer-updates.js'
 import {capacity, tireBase, TirePlume} from './tire-plume.js'
@@ -144,7 +144,7 @@ export function atmosphere(scene,trackId='tsukuba',photograph=null,shelter=null)
     skyFloor:{value:skyPhoto?.floor??.048},sunHeight:{value:skyPhoto?.sunHeight??0}
   }
   const sky=new T.Mesh(new T.SphereGeometry(850,48,24),new T.ShaderMaterial({
-    defines:photograph?{PHOTOGRAPHIC_SKY:1}:trackId==='city'?{CITY_BAY:1}:{},
+    defines:photograph?{PHOTOGRAPHIC_SKY:1}:trackId==='city'?{CITY_BAY:1}:trackId==='gotham'?{GOTHAM_SKY:1}:{},
     side:T.BackSide,depthWrite:false,uniforms,
     vertexShader:`varying vec3 dir;
     void main(){
@@ -164,6 +164,7 @@ export function atmosphere(scene,trackId='tsukuba',photograph=null,shelter=null)
     uniform bool valley,night;
     uniform vec3 zenith,horizon,rays,sunDir,moonDir,haze;
     ${skyScatter}
+    ${trackId==='gotham'?gothamAir:''}
     float n(vec2 uv){return texture2D(noisemap,uv/256.).r;}
     float fbm(vec2 p){
       mat2 rot=mat2(1.62,1.21,-1.21,1.62);
@@ -174,13 +175,26 @@ export function atmosphere(scene,trackId='tsukuba',photograph=null,shelter=null)
       p=rot*p; return a+.038*n(p);
     }
     vec3 nightSky(vec3 d,float t){
-      vec3 col=mix(vec3(.0015,.003,.014),haze,exp(-5.8*t));
+      #ifdef GOTHAM_SKY
+        vec3 col=cityAir(d,haze);
+      #else
+        vec3 col=mix(vec3(.0015,.003,.014),haze,exp(-5.8*t));
+      #endif
       vec2 wind=vec2(.007,.003)*skyTime;
       float cloud=fbm(d.xz*vec2(3.,6.)/(t+.10)+wind);
+      #ifdef GOTHAM_SKY
+        vec2 detail=d.xz/(t+.17);
+        float ragged=fbm(detail*11.+wind*2.4);
+        cloud+=.38*(ragged-.5);
+        vec3 underside=cityAfterglow(d)*exp(-2.5*t)*(.5+ragged);
+      #endif
       float veil=smoothstep(.01,.17,t);
       float edge=smoothstep(.46,.69,cloud);
       if(wet>.5){
         vec3 storm=mix(vec3(.003,.007,.016),haze,smoothstep(.25,.85,cloud));
+        #ifdef GOTHAM_SKY
+          return mix(col,storm+underside,veil);
+        #endif
         return mix(haze,storm,veil);
       }
       // Stereographic coordinates keep the field fixed in the sky with
@@ -201,6 +215,9 @@ export function atmosphere(scene,trackId='tsukuba',photograph=null,shelter=null)
         col=mix(col,disc,1.-smoothstep(.015,.017,r));
       }
       vec3 vapour=mix(vec3(.026,.041,.082),vec3(.005,.011,.03),edge)+glow*.61;
+      #ifdef GOTHAM_SKY
+        vapour+=underside*(.56+.44*edge);
+      #endif
       return mix(col,vapour,.88*veil*edge);
     }
     vec3 daySky(vec3 d,float t,float mu){

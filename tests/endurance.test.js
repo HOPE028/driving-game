@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import {CARS} from '../cars.js'
 import {compareWindows,driveSummary,fixedScene,lapReport,stableGeometry} from './endurance.mjs'
 import {motionIntervals} from './motion-intervals.js'
-import {sceneTiming,gpuSamples} from './scene-timing.js'
+import {sceneTiming,gpuSamples,countyInventory} from './scene-timing.js'
+import {BufferGeometry,Group,Mesh} from '../vendor/three.core.min.js'
 import {renderedDrivers} from './multiplayer-performance.mjs'
 
 const healthy={fps:60,p95:17,p99:18,frames:1800,stalls:1}
@@ -157,6 +158,34 @@ test('new tire prints and first views of existing tiles can coincide without mas
   assert.ok(stableGeometry(warm,last))
   assert.ok(!stableGeometry(warm,{...last,created:450}))
   assert.ok(!stableGeometry(last,{...last,created:450,geometries:776}))
+})
+
+test('a county drive counts each resident GPU block once and catches leaks on both approaches',()=>{
+  class StreetGeometry extends BufferGeometry{}
+  const count=countyInventory(StreetGeometry),scene=new Group()
+  const surface=new Mesh(new StreetGeometry())
+  surface.userData.countyBlock=true
+  const mirror=surface.clone(false),other=new Mesh(new StreetGeometry())
+  scene.add(surface,mirror,other)
+  const release=()=>{}
+  other.geometry.addEventListener('dispose',release)
+  assert.equal(count(scene),0)
+  surface.geometry.addEventListener('dispose',release)
+  assert.equal(count(scene),1)
+  surface.geometry.dispose()
+  assert.equal(count(scene),0)
+  surface.geometry.addEventListener('dispose',release)
+  scene.remove(surface,mirror)
+  assert.equal(count(scene,true),0)
+  assert.ok(!Object.hasOwn(StreetGeometry.prototype,'addEventListener'))
+  surface.geometry.dispose()
+  other.geometry.dispose()
+  const bridge={prints:0,created:10000,geometries:1475,residentBlocks:419}
+  const avenue={prints:0,created:25000,geometries:3402,residentBlocks:2346}
+  assert.ok(stableGeometry(bridge,avenue))
+  assert.ok(!stableGeometry(bridge,{...avenue,geometries:3405}))
+  assert.ok(stableGeometry(avenue,{...bridge,created:40000}))
+  assert.ok(!stableGeometry(avenue,{...bridge,created:40000,geometries:1478}))
 })
 
 test('motion intervals count long gaps across windows exactly once',()=>{

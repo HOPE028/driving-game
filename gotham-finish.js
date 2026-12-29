@@ -118,6 +118,35 @@ export const reliefLight=`
   outgoingLight=wallAO*(textureColor*(ambience+direct)+shine*proximity);
 `
 
+// One continuous field across the pier, the roadway and the parapet.
+// On a vertical face the same carved channels become rain and salt runs.
+export const concreteWear=`
+  {
+    vec3 n=normalize(cross(dFdx(localSurface),dFdy(localSurface)));
+    vec3 v=normalize(localSurface);
+    // Use the normal only to choose a projection. Multiplying it by a
+    // kilometre-scale position amplifies tiny derivative errors into
+    // visible movement along the wall as the camera passes.
+    vec2 wall=vec2(abs(n.z)>abs(n.x)?street.x:street.z,street.y);
+    bool top=abs(n.y)>.7;
+    vec2 uv=top?street.xz:wall;
+    vec4 film=texture2D(castField,uv*(top?vec2(.049):vec2(.15,.032)));
+    vec4 fleck=texture2D(castField,uv*.61+.028*film.aa);
+    float drain=clamp(.86*film.b+.31*fleck.b,0.,1.);
+    float rain=castRain?1.:0.;
+    float grit=clamp(1.+.38*(film.a-.5)+.51*(fleck.a-.5),.62,1.3);
+    float pore=grit*(1.-(.27+.22*rain)*drain);
+    float close=1.-smoothstep(28.,175.,length(localSurface));
+    float dry=.91+.13*film.a;
+    float sheen=pow(clamp(1.-abs(dot(n,v)),0.,1.),4.);
+    float facing=.5+.5*dot(n,vec3(-.51,.78,.36));
+    vec3 tint=outgoingLight*mix(dry,pore,close)*(1.-rain*(.13+.11*drain));
+    vec3 gloss=(vec3(.055,.082,.134)+lit*.26)*(.023+.14*rain+.22*sheen);
+    vec3 finish=tint*(.81+.19*facing)+gloss*close*(1.12-.42*drain);
+    outgoingLight=mix(outgoingLight,finish,.32+.68*notLamp);
+  }
+`
+
 export function pavementFinish(map,stone){
   return new Batch('Gotham · sidewalks',map,{
     onBeforeCompile(shader){

@@ -65,6 +65,53 @@ test('only unsuccessful upgrades incur a longer recovery delay',()=>{
   assert.equal(p.level,0)
 })
 
+test('automatic Gotham rendering reserves time for moving scenery without reacting to a single spike',()=>{
+  const p=new FramePacing()
+  const second=(gpu=10,cpu=6,gotham=true,auto=true)=>{
+    while(!p.record(1000/60,auto,gpu,true,cpu,gotham)){}
+  }
+  for(let i=0;i<8;i++)second(6)
+  assert.ok(p.boost)
+  second(18)
+  second()
+  assert.ok(p.boost)
+  second(16)
+  second(15)
+  assert.ok(!p.boost)
+  assert.equal(p.level,0)
+  for(let i=0;i<10;i++)second(15)
+  // At 60 FPS keep motion blur available at the lighter setting.
+  assert.equal(p.level,2)
+  for(let i=0;i<10;i++)second(12)
+  assert.equal(p.level,2)
+  // The attempted boost failed early. Honour its existing retry delay.
+  for(let i=0;i<9;i++)second(8)
+  assert.equal(p.level,2)
+  second(8)
+  assert.equal(p.level,1)
+  p.reset()
+  for(let i=0;i<10;i++){
+    second(19,14,false)
+    second(19,14,true,false)
+  }
+  assert.equal(p.level,0)
+})
+
+test('Gotham uses CPU work without a GPU timer and still recovers after missed frames',()=>{
+  const p=new FramePacing()
+  function second(ms,work){
+    while(!p.record(ms,true,0,false,work,true)){}
+  }
+  for(let i=0;i<12;i++)second(1000/60,13)
+  assert.equal(p.level,2)
+  // A genuine slowdown can still reach the lowest target.
+  second(40,25)
+  second(40,24)
+  assert.equal(p.level,4)
+  for(let i=0;i<32;i++)second(1000/60,6)
+  assert.equal(p.level,0)
+})
+
 test('high refresh rates are uncapped and extra pixels require GPU headroom',()=>{
   for(const hz of [60,90,120,144]){
     const p=new FramePacing()

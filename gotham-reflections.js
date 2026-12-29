@@ -1,12 +1,13 @@
 import * as T from 'three'
 import {waterVisibility,reflectEye} from './monaco-water.js'
+import {copySceneLights} from './monaco-reflections.js'
 import {cullScenery} from './scenery-culling.js'
 import {tide} from './gotham-geography.js'
 
 // Port Hercule's reflected camera with a much smaller set of objects than
 // the street view. The sky, shoreline and bridge towers are permanent.
 // Borrow just the window walls of streamed blocks for each capture.
-export function riverMirror(scene,meshes,surface,reflectShore){
+export function riverMirror(scene,meshes,surface,reflectShore,full=true){
   const {uniforms}=surface.material[0]
   const bank=new T.Scene(),eye=new T.PerspectiveCamera()
   const frustum=new T.Frustum(),projection=uniforms.bankProjection.value
@@ -48,12 +49,15 @@ export function riverMirror(scene,meshes,surface,reflectShore){
     }
     uniforms.capture.value=1
     const quality=scene.userData.quality
-    if(seen&&!cut&&time-stamp<.154&&travel<5.76&&angle<.042&&Math.abs(lens-focal)<.022)return
+    // The lower resolution reflection can move a few more metres
+    // between captures. The waves reproject its image on every frame.
+    if(seen&&!cut&&time-stamp<(full?.154:.21)&&travel<(full?5.76:12.25)&&angle<.042&&Math.abs(lens-focal)<.022)return
     if(seen&&!cut&&quality&&time-stamp<(quality.level>=2?.092:quality.secondary?.052:0))return
     if(!target){
       const sky=scene.getObjectByName('Sky')
       if(sky)bank.add(sky.clone(false))
-      target=new T.WebGLRenderTarget(832,468,{
+      copySceneLights(scene,bank)
+      target=new T.WebGLRenderTarget(full?832:448,full?468:252,{
         colorSpace:T.SRGBColorSpace,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter
       })
       uniforms.bankImage.value=target.texture

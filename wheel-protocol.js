@@ -109,6 +109,12 @@ export class ClockMatch {
   }
 }
 
+// Cold shader compilation can block both directions while the wheel is
+// parked. Bound the wait even if the computer never finishes loading.
+export function cityLoadDeadline(state, heard) {
+  return state.mode === 'loading' && state.track === 'gotham' ? heard + 45000 : 0
+}
+
 export const silence = 250, lostAfter = 1000
 export const foresight = 50, maxLead = 5
 export function validView({ car, yaw, elevation, zoom, n }) {

@@ -77,6 +77,30 @@ test('slow driving, a paused clock, camera cuts, recovery and a disabled pass le
   assert.ok(advance() > 0)
 })
 
+test('Gotham keeps a short exposure in traffic and uses five samples on Performance', () => {
+  for (const fps of [30, 60, 90]) {
+    const {advance, shot, uniforms} = drive()
+    shot.gotham = true
+    shot.dt = 1/fps
+    shot.car.speed = 0
+    assert.equal(advance(), 0)
+    shot.car.speed = 3
+    assert.equal(advance(), 0)
+    shot.car.speed = 8
+    const town = advance() * shot.dt
+    shot.car.speed = 12
+    assert.ok(town > 0 && town < 1/125)
+    assert.ok(Math.abs(advance() * shot.dt - 1/125) < 1e-9)
+    shot.car.speed = 35
+    assert.ok(Math.abs(advance() * shot.dt - 1/160) < 1e-9)
+    shot.lightweight = true
+    assert.ok(advance() > 0)
+    assert.equal(uniforms.exposure.value.z, 2)
+    shot.enabled = false
+    assert.equal(advance(), 0)
+  }
+})
+
 test('a steered front wheel blurs about its axle while a locked rear wheel stays still', () => {
   const {shot, camera, advance, uniforms} = drive()
   const {axles, hubs} = uniforms

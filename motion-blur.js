@@ -26,6 +26,7 @@ export function shutter() {
   function update(camera, frame, level = 0) {
     if (!frame?.enabled || !frame.ride || !frame.root) return reset()
     const {dt, car, root, strong} = frame
+    if (frame.lightweight) level = Math.max(2, level)
     const {spec, speed} = car
     const continuous = ride === frame.ride && lensCamera === camera &&
       dt > 0 && dt < .1 && Math.abs(fov - camera.fov) < 3 &&
@@ -40,8 +41,13 @@ export function shutter() {
     root.updateWorldMatrix(true, false)
     uniforms.toVehicle.value.copy(root.matrixWorld).invert().multiply(camera.matrixWorld)
     uniforms.vehicleExtent.value.set(spec.width * .5 + .13, spec.height * .5 + .11, spec.length * .5 + .13)
-    const moving = Math.max(0, Math.min(1, (speed - 3) / 12))
-    const fraction = continuous ? Math.min(1, (strong ? 1/88 : 1/160) / dt) * moving : 0
+    // A longer night exposure makes passing lamps register on city
+    // streets. Ease in after crawling and shorten it on the expressway.
+    const moving = Math.max(0, Math.min(1, (speed - 3) / (frame.gotham ? 8 : 12)))
+    const city = frame.gotham ? Math.max(0, Math.min(1, (31-speed)/18)) : 0
+    const seconds = strong ? 1/(88-11*city) : 1/(160-35*city)
+    const fade = frame.gotham ? moving*moving*(3-2*moving) : moving
+    const fraction = continuous ? Math.min(1, seconds / dt) * fade : 0
     // Sample the actual spinning groups so steering, suspension travel,
     // separate front and rear wheel speeds and locked brakes all agree.
     for (let i = 0; i < 4; i++) {

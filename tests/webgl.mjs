@@ -123,8 +123,13 @@ try{
   if(values.check){
     for(const detail of ['performance','max']){
       await run(motionBlurTest,{car:0,track:'tsukuba',camera:'chase',mapDetail:detail,rain:false})
+      const result=await run(page=>motionBlurTest(page,true),{
+        car:0,soloMap:'city',cityDrive:{district:'trigate',traffic:'empty',ultra:detail==='max'},
+        graphics:detail,camera:'chase',mapDetail:detail,rain:false
+      })
+      assert.equal(result.graphics,detail)
     }
-    console.log('Both camera paths kept the player sharp and respected reduced motion.')
+    console.log('Tsukuba and Gotham kept the player sharp and respected reduced motion.')
     const checks=await run(sceneryTest)
     for(const max of [...tracks.map(track=>track.id),'drift']){
       checks.push(...await run(page=>sceneryTest(page,{max})))

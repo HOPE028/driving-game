@@ -1,16 +1,23 @@
 import {MeshBasicMaterial,Vector2,CustomBlending,OneFactor} from 'three'
 
+// Draw after the water and the sky (orders 2 and 8). A rail in front
+// of open sky needs that background in place before blending over it.
+export const trimOrder=9
+
 // The skyline and the lit shells are the first two ranges. Add to these
 // walls rather than swapping complete buildings as the camera moves in.
 // Each closer layer has a runway for construction before its first pixel
 // and a second buffer on departure, so a short reversal needs no rebuild.
+export function skylineDistance(max,open){
+  return max?1105+open*1620:897+open*1040
+}
+
 export function buildingRanges(max,open=0){
-  const shell=max?945:685
-  const horizon=shell+(max?160+open*1620:212+open*235)
+  const shell=max?945:685,horizon=skylineDistance(max,open)
   const layer=(size,outer,inner,lead)=>({size,outer,inner,load:outer+lead,drop:outer+lead+52})
-  const form=max?layer(120,460,345,86):layer(120,310,231,65)
-  const street=max?layer(80,275,203,67):layer(80,188,131,55)
-  const fine=max?layer(40,168,101,53):layer(60,107,66,45)
+  const form=max?layer(120,489,326,91):layer(120,332,219,70)
+  const street=max?layer(80,304,194,70):layer(80,204,128,57)
+  const fine=max?layer(40,183,96,55):layer(60,119,64,46)
   return {horizon,shell,form,street,fine}
 }
 
@@ -80,6 +87,13 @@ export function groupDistance(row,x,z){
 // used to schedule work. No frame counter noise on signs or thin rails.
 export function fadeBuilding(material,layer,streamed=false,trim=false){
   const before=material.onBeforeCompile,key=material.customProgramCacheKey()
+  // Stippling slender rails and mullions makes them sparkle. Blend
+  // their finish over the permanent masonry and keep the depth pass
+  // so the solid surface still masks glass and rain behind it.
+  if(trim){
+    material.blending=CustomBlending
+    material.blendSrcAlpha=OneFactor
+  }
   // An unusually slow download can finish after the car has arrived.
   // Give that exterior a short dissolve over its permanent foundation.
   const arrival={value:1}
@@ -135,18 +149,10 @@ export function buildingFinishes(joinery){
       const key=source.customProgramCacheKey()
       mat.customProgramCacheKey=()=>key
       mat.onBeforeCompile=(shader,renderer)=>source.onBeforeCompile(shader,renderer)
-      // A stipple turns slender railings and mullions into sparkling
-      // dots. Blend their finish over the permanent masonry. Keep the
-      // solid depth pass and section culling. A closed surface still
-      // needs to mask the glass and rain that follow it.
-      if(source===joinery){
-        mat.blending=CustomBlending
-        mat.blendSrcAlpha=OneFactor
-      }
       fadeBuilding(mat,layer,false,source===joinery)
       mats.set(source,mat)
     }
-    if(source===joinery)mesh.renderOrder=1
+    if(source===joinery)mesh.renderOrder=trimOrder
     mesh.material=mat
   }
   return {apply,dispose(){

@@ -83,12 +83,13 @@ function perimeter(t,w){
   wire(t,12.4,-.11,w,n*2)
 }
 
-function prison(s){
+function* prison(s){
   const {box,near,solid,lit,body}=s
   for(const k of both){
     checkpoint(s,k)
     perimeter(s.wing(k*49,7.7,64,3.4),64)
     perimeter(s.flank(k).wing(0,6.7,86,3.4),86)
+    if(near)yield
     watch(s,79*k,7,27)
     watch(s,79*k,91,23)
     watch(s,k*13.41,3,33)
@@ -104,6 +105,7 @@ function prison(s){
       t.box(0,27.56,33,20,2,7,slate)
     }
     for(const face of [t,t.flank(0),t.flank(1),t.flank(-1)]){
+      if(near)yield
       if(!near){
         face.box(0,23.74,0,face.w+.42,.78,1,granite)
         continue
@@ -292,7 +294,7 @@ function stack(s,u,v,H){
 }
 
 const steel=0x8696a5
-function turbineHall(s){
+function* turbineHall(s){
   const {near,far,box,lit}=s
   const w=104,H=29,d=53
   const t=s.wing(0,d/2,w,d)
@@ -316,6 +318,7 @@ function turbineHall(s){
     }
   }
   if(near)for(let j=-1;j<=1;j++){
+    yield
     const u=j*39
     const base=s.wing(u,73.44,4.7,4.29)
     for(const a of [base.flank(0),base.flank(1),base.flank(-1)]){
@@ -333,6 +336,7 @@ function turbineHall(s){
     for(const k of both)box(u+k*2.92,18.43,57.43,.13,.13,9.89,steel)
   }
   for(const f of [t,t.flank(0),t.flank(-1),t.flank(1)]){
+    if(near)yield
     const front=f===t,west=f.w===d
     const n=west?6:11,pitch=f.w/n
     if(near){
@@ -470,10 +474,11 @@ function bonded(s){
   }
 }
 
-function customs(s){
+function* customs(s){
   const {near,lit,box,drum,solid}=s
   for(const k of both){
     bonded(s.wing(k*29.66,29.5,23.68,48))
+    if(near)yield
     bed(s,k*24,-7.25,15.81,5.04,.78,iron)
     bench(s,k*24,-10.48,5.37)
   }
@@ -495,6 +500,7 @@ function customs(s){
     for(const k of both)for(let i=-3;i<=3;i++)s.beam([i*2.26,31.89,29.5],[i*4.95,25.56,29.5+k*30.04],.18,bronze)
   }
   for(const f of [s,s.flank(0)]){
+    if(near)yield
     if(!near){
       f.box(0,1.02,-2.88,32.4,2.04,5.82,granite)
       f.solid(0,-5,32.4,9.92,2)

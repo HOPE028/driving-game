@@ -227,7 +227,7 @@ export async function sceneryTest(page,{max,city=false,ultra=false}={}){
             throw Error(id+' unexpected scene size or MSAA')
           // The detailed post pass always uses depth for contact shadows.
           // The simple path resolves depth only when blur is enabled.
-          const depth=atlas||prefs.motionBlur!=='off'&&prefs.graphics!=='performance'&&
+          const depth=atlas||prefs.motionBlur!=='off'&&(track.id==='gotham'||prefs.graphics!=='performance')&&
             !matchMedia('(prefers-reduced-motion: reduce)').matches
           if(!frame.depthBuffer||frame.resolveDepthBuffer!==depth||!!frame.depthTexture!==depth)
             throw Error(id+' unexpected depth buffer or resolve')

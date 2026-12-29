@@ -32,6 +32,15 @@ export const venues=Object.freeze({
   ...parkland,...transit,...towers,...financial,...municipal,...theatre,...bowery
 })
 
+// Large landmarks yield between wings. The initial view and distant
+// silhouettes still need the complete structure before they can draw.
+function assemble(site,model,incremental=false){
+  const parts=venues[site.kind](model)
+  if(!parts?.next)return
+  if(incremental)return parts
+  while(!parts.next().done){}
+}
+
 export function landmark(b,site){
   const model=workshop(b,site,'shell',b.max)
   const {at,d,approach}=model
@@ -44,15 +53,15 @@ export function landmark(b,site){
     const len=site.landing-reach+1
     model.ground(0,len/2-site.landing,24,len,stone,-.016)
   }
-  venues[site.kind](model)
+  assemble(site,model)
 }
 
 export function distantLandmark(b,site){
-  if(site.height>48)venues[site.kind](workshop(b,site,'far',false))
+  if(site.height>48)assemble(site,workshop(b,site,'far',false))
 }
 
 // The inner tile adds architectural relief. Colliders belong to the
 // shell alone, so driving past a streaming boundary never moves a wall.
-export function entrance(b,site,max){
-  venues[site.kind](workshop(b,site,'detail',max))
+export function entrance(b,site,max,incremental=false){
+  return assemble(site,workshop(b,site,'detail',max),incremental)
 }
