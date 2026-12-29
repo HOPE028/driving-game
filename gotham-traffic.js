@@ -279,10 +279,12 @@ function yieldSpeed(car,other,time,x,z){
     const near=(u+t*du)**2+(v+t*dv)**2
     u=b[i]-a[i];v=b[i+1]-a[i+1]
     if(near>30||Math.abs(a[i+2]-b[i+2])>2.9)continue
-    // At a standstill the forecast has no direction. Use the cars'
-    // headings on the same motorway so parallel lanes can restart.
+    // A stationary forecast has no direction. Use the actual headings
+    // on a motorway or once both opposing cars have entered their turns.
+    // Keep yielding to through traffic before the second turn starts.
     const span=Math.hypot(dx,dz)*Math.hypot(rx,rz)
-    const aligned=span<.001&&car.road===other.road&&car.road.kind==='highway'?
+    const oppositeTurns=car.direction!==other.direction&&car.path?.progress>0&&other.path?.progress>0
+    const aligned=span<.001&&car.road===other.road&&(car.road.kind==='highway'||oppositeTurns)?
       Math.cos(car.yaw-other.yaw):(dx*rx+dz*rz)/Math.max(.001,span)
     if(Math.abs(aligned)>.85&&near>7.8)continue
     const turning=!!car.signal
@@ -295,6 +297,25 @@ function yieldSpeed(car,other,time,x,z){
     return Math.sqrt(5.5*Math.max(0,distance-4))
   }
   return Infinity
+}
+
+// At a shallow crossing, a car on the side street can point almost
+// straight at the player. Stop before its front corner enters the
+// player's lane, then release as the rear of the player clears it.
+function crossingSpeed(car,player,sx,sz,x,z){
+  const px=-Math.sin(player.yaw),pz=-Math.cos(player.yaw)
+  const facing=px*sx+pz*sz,across=px*sz-pz*sx
+  if(!(facing<-.72)||Math.abs(across)<.16)return Infinity
+  // Distances along each heading to the intersection of the two paths.
+  const travel=(px*z-pz*x)/across
+  if(travel<=0)return Infinity
+  const ahead=facing*travel-(px*x+pz*z)
+  const end=.5*player.spec.length+2
+  if(ahead< -end||ahead>end+3*Math.max(0,player.forwardSpeed??0))return Infinity
+  // Project the two half widths and 80 cm of clearance onto this path.
+  const width=.5*(player.spec.width-facing*car.spec.width)+.8
+  const room=travel-width/Math.abs(across)-.5*car.spec.length
+  return Math.sqrt(6*Math.max(0,room-.5))
 }
 
 function ahead(car,road,s,sign){
@@ -516,6 +537,9 @@ export class CountyTraffic{
       if(d< -135||d>146)return
       const sideways=Math.abs(sx*z-sz*x)
       if(sideways>136)return
+      if(other===player&&d>0&&d<72&&(road.kind==='street'||road.kind==='avenue')){
+        goal=Math.min(goal,crossingSpeed(car,player,sx,sz,x,z))
+      }
       if(other!==player&&x*x+z*z<21**2)car.nearby.push(other)
       if(yielding&&other.road!==road&&signal.distance<32&&other.speed>1){
         const ox=signal.node.x-other.x,oz=signal.node.z-other.z

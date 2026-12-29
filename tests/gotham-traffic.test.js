@@ -121,6 +121,93 @@ test('both transfer lanes clear the gore and lead to the corresponding freeway l
   assert.equal(count,60)
 })
 
+// Diamond 5 St crosses the diagonal through Times Square at about
+// 20 degrees, just before the signal on Diamond 5 Ave.
+function diagonal(start){
+  const road=county.network.streets.find(r=>r.name==='Diamond 5 St')
+  const at=road.sample(1062),side=-2.35
+  const x=at.x+side*at.nx,z=at.z+side*at.nz
+  const straight=Math.atan2(-at.nz,at.nx)
+  const player={x,z,yaw:straight,groundY:0,spec:vehicle,speed:0,forwardSpeed:0,vx:0,vz:0}
+  const sim=traffic(player,'quiet')
+  sim.cars.length=1
+  const [car]=sim.cars
+  Object.assign(car,{road,s:at.s+start,direction:-1,side,speed:8,cruise:8,goal:8,path:null})
+  sim.refresh=sim.check=Infinity
+  sim.step(0,player)
+  sim.check=-1
+  return {sim,car,player,at}
+}
+
+test('oncoming cars leave room for the driver to restart at a shallow crossing from either side',()=>{
+  for(const sign of [-1,1]){
+    const {sim,car,player,at}=diagonal(27)
+    player.yaw+=sign*Math.PI/9
+    for(let i=0;i<6*120;i++)sim.step(1/120,player)
+    assert.equal(car.speed,0)
+    assert.ok(car.s>at.s&&car.s<at.s+15)
+    // Pull straight through on green. A stopped car can still have
+    // its front corner sticking into the player's lane.
+    player.speed=player.forwardSpeed=6
+    player.vx=-Math.sin(player.yaw)*player.speed
+    player.vz=-Math.cos(player.yaw)*player.speed
+    for(let i=0;i<6*120;i++){
+      player.x+=player.vx/120
+      player.z+=player.vz/120
+      sim.step(1/120,player)
+      assert.ok(!contactOverlap(car,player))
+    }
+    assert.ok(car.s<at.s-6&&car.speed>7)
+  }
+})
+
+test('a parallel lane, a separate deck and a driver stopped well before the crossing stay clear',()=>{
+  const {sim,car,player,at}=diagonal(12)
+  const {x,z}=player
+  const crossing={...player,yaw:player.yaw-Math.PI/9}
+  const approach={...crossing,x:x+12*Math.sin(crossing.yaw),z:z+12*Math.cos(crossing.yaw)}
+  for(const other of [
+    {...player,x:x+4.7*at.nx,z:z+4.7*at.nz},
+    {...crossing,groundY:6},
+    approach
+  ]){
+    sim.pace(car,other)
+    assert.equal(car.goal,car.cruise)
+  }
+  const speed=8
+  sim.pace(car,{...approach,speed,forwardSpeed:speed,
+    vx:-speed*Math.sin(crossing.yaw),vz:-speed*Math.cos(crossing.yaw)})
+  assert.ok(car.goal<car.cruise)
+})
+
+test('opposing turns can restart together on Reservoir Drive without clipping either car',()=>{
+  const road=county.network.streets.find(r=>r.name==='Reservoir Drive')
+  const sim=traffic(county.starts.find(s=>s.id==='robinson').spawn,'quiet')
+  const {s,node}=road.cuts.find(c=>c.node.arms.some(a=>a.road.name==='East Park 11 St'))
+  sim.cars.length=2
+  const [east,west]=sim.cars
+  for(const [car,direction,progress] of [[east,1,13],[west,-1,7.4]]){
+    Object.assign(car,{road,s:s-40*direction,direction,side:2.35*direction,speed:0,goal:0,cruise:10})
+    car.path=sim.toStreet(car,s,node)
+    car.s=car.path.start
+    car.path.progress=progress
+  }
+  assert.equal(east.path.road.name,'East Park 11 St')
+  assert.equal(west.path.road.name,'South Green')
+  // Both have stopped partway through a turn. There is no movement
+  // to estimate a heading from during the first traffic decision.
+  const player={x:node.x,z:node.z,groundY:30}
+  sim.refresh=sim.check=Infinity
+  sim.step(0,player)
+  sim.check=-1
+  for(let i=0;i<7*120;i++){
+    sim.step(1/120,player)
+    assert.ok(!contactOverlap(east,west))
+  }
+  assert.equal(east.road.name,'East Park 11 St')
+  assert.equal(west.road.name,'South Green')
+})
+
 test('stopped drivers can restart side by side before the highway narrows',()=>{
   for(const road of county.network.highways)for(const [lo,hi] of road.narrows){
     for(const direction of [-1,1]){
