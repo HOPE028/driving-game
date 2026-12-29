@@ -76,11 +76,14 @@ export function tenantLights(){
       const open=home*.55+dim*.45
       const evening=work*.78+dim*.22
       const lamp=watt*(open<.439?.009:open<.537?.28:1)
+      // Keep most office lights cool, with warmer desk lamps in some
+      // suites. Both channels still add up to the original strip power.
+      const deskLamp=Math.max(0,(warm-.36)*1.26+.074*dim)
       const strip=(.17+.61*watt)*(evening<.39?.03:evening<.5?.26:1)
       bytes[i]=Math.round(255*lamp*tungsten)
       bytes[i+1]=Math.round(255*lamp*(1-tungsten))
-      bytes[i+2]=Math.round(255*strip*tungsten*.47)
-      bytes[i+3]=Math.round(255*strip*(1-tungsten*.47))
+      bytes[i+2]=Math.round(255*strip*deskLamp)
+      bytes[i+3]=Math.round(255*strip*(1-deskLamp))
     }
   }
   return {bytes,size}
@@ -107,7 +110,7 @@ export function addBays(shader,skin,tenants,suites,opposite){
 
     // Intersect the eye ray with the first wall, floor or ceiling.
     // Keep the entire interior inside the aperture, including on corners.
-    vec3 roomLight(vec2 p,vec2 ray,float key,vec3 light,float closeUp){
+    vec3 roomLight(vec2 p,vec2 ray,float key,vec3 light){
       vec2 t=mix(p,1.-p,step(vec2(0.),ray))/max(abs(ray),vec2(.001));
       float depth=min(1.,min(t.x,t.y));
       vec2 hit=p+depth*ray;
@@ -160,8 +163,33 @@ export function addBays(shader,skin,tenants,suites,opposite){
         float head=1.-smoothstep(.01,.23,distance(hit,vec2(.5,.97)));
         paint+=head*light*.44;
       #endif
-      return mix(light*.79,paint*mix(.68,1.,ledge)*shade,closeUp);
+      return paint*mix(.68,1.,ledge)*shade;
     }
+    #ifdef COUNTY_INTERIORS
+    // Resolve a ceiling wash, the shadow below the desks and a roller
+    // blind between the full interiors and the average light per room.
+    // Work in projected window pixels. Roof-level windows are often
+    // still several pixels tall across the river, even in a narrow bay.
+    vec3 windowWash(vec2 p,vec2 ray,vec2 pixel,float key,vec3 light,float office){
+      #ifdef COUNTY_SUITES
+        float blind=mix(.14,1.84,fract(key*137.));
+        float mean=mix(.445,.409,office);
+      #else
+        float blind=mix(.34,1.77,fract(key*61.));
+        float mean=.532;
+      #endif
+      float width=max(pixel.y,pixel.x*.46);
+      float focus=1.-smoothstep(.14,.48,width);
+      if(focus<=0.)return light*mean;
+      float h=p.y+clamp(ray.y,-.5,.6)*.24;
+      float lamp=.68+.18*fract(key*39.);
+      float wash=smoothstep(.06-width*.6,.43+width*.6,h);
+      float band=1.-smoothstep(.031,.19+width*.47,abs(h-lamp));
+      float screen=smoothstep(blind-.04-width*.48,blind+.04+width*.48,p.y);
+      float wall=(.43+.71*wash+.67*band)*(1.-.48*screen);
+      return light*(mean*mix(1.,wall,focus));
+    }
+    #endif
     // Integrate the repeating opening over one pixel on each axis. Even
     // at a grazing angle, several columns can share a pixel while the
     // individual storeys are still visible. The area survives either way.
@@ -173,6 +201,10 @@ export function addBays(shader,skin,tenants,suites,opposite){
       vec2 a=litSpan(p-halfPixel,opening.xy,opening.zw);
       vec2 b=litSpan(p+halfPixel,opening.xy,opening.zw);
       vec2 portion=clamp((b-a)/span,0.,1.);
+      // Below five pixels per bay, approach the mean open fraction
+      // independently along each axis. Keep rows on oblique elevations.
+      vec2 unresolved=smoothstep(vec2(.211),vec2(.592),span);
+      portion=mix(portion,opening.zw-opening.xy,unresolved);
       return portion.x*portion.y;
     }
   `+shader.fragmentShader
@@ -186,20 +218,37 @@ export function addBays(shader,skin,tenants,suites,opposite){
       bool customGlass=vMapUv.x>=256.;
       vec2 tile=cell-vec2(4.,0.);
       vec2 uv=(tile+.005+bay*.99)*.25;
-      vec4 sampleBay=customGlass?vec4(.04,.05,.075,1.):textureGrad(baySheet,uv,dx*.2475,dy*.2475);
+      float footprint=max(length(dx),length(dy));
+      // Read the average colour of just this material once a bay is
+      // five pixels wide. The fixed derivatives cover one atlas tile on
+      // both sheets. The lit openings are still resolved independently.
+      float farWall=0.;
+      float visibility=1.-smoothstep(.17,.67,footprint);
+      #ifdef COUNTY_INTERIORS
+        if(!customGlass){
+          farWall=smoothstep(.075,.2,footprint);
+          visibility=1.-farWall;
+        }
+      #endif
+      vec4 sampleBay=vec4(.04,.05,.075,1.);
+      if(!customGlass){
+        if(farWall<1.)sampleBay=textureGrad(baySheet,uv,dx*.2475,dy*.2475);
+        if(farWall>0.){
+          vec4 paint=textureGrad(baySheet,(tile+.5)*.25,vec2(.25,0.),vec2(0.,.25));
+          sampleBay=mix(sampleBay,paint,farWall);
+        }
+      }
       int materialId=clamp(int(panelId)-4,0,15);
       vec4 aperture=customGlass?vec4(0.,0.,1.,1.):openings[materialId];
       vec2 p=clamp((bay-aperture.xy)/(aperture.zw-aperture.xy),0.,1.);
-      float footprint=max(length(dx),length(dy));
       float closeUp=(1.-smoothstep(.024,.13,footprint))*(1.-smoothstep(5625.,25600.,range2));
-      float visibility=1.-smoothstep(.17,.67,footprint);
       float glass=smoothstep(.39,.97,sampleBay.a);
       // Preserve the photographed frame up close, then use the measured
       // opening before the coarse mips start sampling the next material.
       vec2 span=max(abs(dx)+abs(dy),vec2(.001));
       float coverage=clamp((sampleBay.a*255.-${masonryAlpha}.)/${255-masonryAlpha}.,0.,1.);
       glass=mix(glass,coverage,smoothstep(.046,.24,footprint));
-      glass=mix(glass,windowArea(bay,span,aperture),smoothstep(.22,.72,footprint));
+      glass=mix(glass,windowArea(bay,span,aperture),smoothstep(.063,.177,footprint));
       #ifdef COUNTY_INTERIORS
         cityGlass=glass;
       #endif
@@ -215,7 +264,8 @@ export function addBays(shader,skin,tenants,suites,opposite){
       float lower=1.-smoothstep(.006,.073,aperture.y-bay.y);
       float reveal=1.-smoothstep(0.,.073,max(0.,margin));
       float shade=1.-.44*reveal-.19*lower*step(bay.y,aperture.y)*step(sd.x,.04);
-      wall*=mix(1.,shade,visibility);
+      // Keep the average shadow under the sill as the frame narrows.
+      wall*=mix(1.,shade,visibility)-.247*farWall;
       float lip=smoothstep(.0,.09,min(bay.x,1.-bay.x));
       wall*=mix(1.,.78+.22*lip,visibility);
       #ifdef COUNTY_INTERIORS
@@ -270,19 +320,25 @@ export function addBays(shader,skin,tenants,suites,opposite){
         float key=fract((hash.x+hash.y)*hash.z);
         #ifdef COUNTY_INTERIORS
           float office=customGlass?.61:officeMix[materialId];
-          vec2 point=(floor(coord)+.5)/256.;
+          // A pixel crossing a party wall sees a fraction of each room.
+          // Shift the bilinear sample by that fraction. Wider footprints
+          // converge to ordinary continuous coordinates for mipmapping.
+          vec2 scale=1./min(span,vec2(1.));
+          vec2 edge=max(.5-(1.-bay)*scale,0.)-max(.5-bay*scale,0.);
+          vec2 point=floor(coord)+.5+edge;
           #ifdef COUNTY_SUITES
-            // The light belongs to the suite behind both panes. Its
-            // blinds and the reflected street still vary across them.
+            // Both office panes see the same suite. Ease out of its
+            // shared sample at the four edges and on the distant mips.
             if(!customGlass&&office>=.67){
               float pane=mod(floor(coord.x)+mod(floor(coord.y),2.),2.);
-              point.x-=pane/256.;
+              float weight=1.-2.*max(abs(edge.x),abs(edge.y));
+              point.x-=pane*weight*(1.-smoothstep(.27,.82,footprint));
             }
           #endif
-          vec2 uvLights=mix(point,coord/256.,smoothstep(vec2(.21),vec2(.93),span));
+          vec2 uvLights=point/256.;
           vec4 lampsAt=textureGrad(tenantMap,uvLights,dx/256.,dy/256.);
           vec2 energy=mix(lampsAt.rg,lampsAt.ba,office);
-          vec3 lamp=mix(vec3(1.43,.696,.263),vec3(1.13,.805,.527),office);
+          vec3 lamp=mix(vec3(1.43,.696,.263),vec3(1.24,.774,.427),office);
           vec3 tube=mix(vec3(.483,.75,1.09),vec3(.692,.86,1.04),office);
           vec3 light=vec3(.003,.005,.01)+lamp*energy.r+tube*energy.g;
           // Light within the stone return and on the outside sill.
@@ -301,18 +357,29 @@ export function addBays(shader,skin,tenants,suites,opposite){
         #endif
         if(customGlass)light=vec3(.006,.011,.022)+vColor.rgb*(.73+.34*key);
         vec2 dir=-vec2(dot(V,vec3(N.z,0.,-N.x)),V.y)/max(.08,abs(dot(N,V)));
+        // Match the ambient bounce of the furnished room to the same
+        // lit window at the intermediate and distant scales.
         interior=light*.79;
+        #ifdef COUNTY_INTERIORS
+          if(!customGlass)interior=windowWash(p,dir,span/(aperture.zw-aperture.xy),key,light,office);
+        #endif
         #ifdef COUNTY_SUITES
           if(!customGlass){
             float clearView=(1.-smoothstep(.11,.35,footprint))*
               (1.-smoothstep(44100.,202500.,range2));
             if(clearView>.001){
               vec3 suite=throughGlass(p,dir,floor(coord),key,light,office,footprint);
-              interior=mix(light*.55,suite,clearView);
-            }else interior=light*.55;
+              interior=mix(interior,suite*mix(1.37,1.83,office)+light*mix(.077,.126,office),clearView);
+            }
           }else
         #endif
-        if(closeUp>.001)interior=roomLight(p,dir*vec2(1.32,1.05),key,light,closeUp);
+        if(closeUp>.001){
+          vec3 room=roomLight(p,dir*vec2(1.32,1.05),key,light);
+          #ifdef COUNTY_INTERIORS
+            if(!customGlass)room=room*1.34+light*.137;
+          #endif
+          interior=mix(interior,room,closeUp);
+        }
         vec3 R=reflect(-V,N);
         float angle=1.-min(1.,abs(dot(N,V)));
         float fresnel=.22+angle*angle*angle*.78;
@@ -353,6 +420,9 @@ export function addBays(shader,skin,tenants,suites,opposite){
         #endif
         interior+=skyline*fresnel+sampleBay.rgb*.026;
         #ifdef COUNTY_INTERIORS
+          // At a distance the sill, window frames and mullions no longer
+          // mask the light. Keep their average attenuation in the result.
+          if(!customGlass)interior*=1.-.144*farWall-.058*smoothstep(.215,.53,footprint);
           float inset=min(min(p.x,p.y),min(1.-p.x,1.-p.y));
           interior*=1.-.30*visibility*(1.-smoothstep(.005,.057,inset));
         #else

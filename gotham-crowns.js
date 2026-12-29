@@ -5,6 +5,15 @@ const steel=0x3b485a,pearl=0xb5b5ac,iron=0x263043,limestone=0xcfb992
 const patina=0x44716d,copper=0xb3794a,bronze=0x876345,gold=0xffbd56,ice=0xb7ecff
 const both=[-1,1]
 
+// Four profiles for the lantern offices. The setback is measured in
+// floors. Footprint scales are fractions of the shaft, heights in metres.
+const lanterns=[
+  {face:11,tint:0xf9dcc0,cut:.46,setback:4,upper:.81,roof:.62,peak:.19,sill:2.1,glass:5.7,rise:7.4,mast:7.62},
+  {face:3,tint:0xade4eb,cut:.68,setback:2,upper:.71,roof:.39,peak:.11,sill:3.6,glass:3.8,rise:12.3,mast:5.1},
+  {face:4,tint:0xc8dbf1,cut:.26,setback:5,upper:.88,roof:.65,peak:.58,sill:1.3,glass:2.7,rise:2.5,mast:0},
+  {face:12,tint:0xaeccff,cut:.59,setback:0,upper:1,roof:.73,peak:.56,sill:2,glass:4.4,rise:3.3,mast:7.62}
+]
+
 // Above the surveyed podium. The same floor boundaries and lights
 // belong to the skyline and the live block. Only thin hardware drops
 // away in the distance. Each floor plate is a clipped rectangle, with
@@ -39,6 +48,7 @@ export function watersideTower(b,f,lot,close){
   // suite key on each long elevation, with whole bays around the bends.
   function block(p,start,end,id,tint,ledge,rails=0,wing=0){
     const y=base+start*pitch,Y=base+end*pitch
+    const finish=id===0||id===11?2:id===3||id===4?id:5
     const lo=p.map(([x,z])=>at(x,y,z)),hi=p.map(([x,z])=>at(x,Y,z))
     for(let i=0;i<8;i++){
       const j=(i+1)%8
@@ -46,7 +56,7 @@ export function watersideTower(b,f,lot,close){
       const len=Math.hypot(dx,dz),bays=Math.max(1,Math.round(len/(id===3?2.37:3.16)))
       const address=seed+i*2351+start*341+wing*10331
       const uv=b.fabric?wallMap(id,bays,end-start,address):
-        windowPanel(id===0?2:5,bays/8,(end-start)/8,address)
+        windowPanel(finish,bays/8,(end-start)/8,address)
       city.quad(lo[i],lo[j],hi[j],hi[i],tint,uv,i===0||i===2?.99:.82)
       if(!fine||!rails)continue
       const out=rails/len,u=x*1.012,v=z*1.012
@@ -199,17 +209,46 @@ export function watersideTower(b,f,lot,close){
       }
     }
   }else if(plan==='lantern'){
-    // Faceted lantern above a dark office column.
-    const p=plate(w,d,.61),r=plate(w*.72,d*.72,.61),q=plate(w*.67,d*.67,.61)
-    block(p,0,stories,seed%2?12:5,0xaeccff,steel,.25)
-    ring(p,top,top+2,steel,metal,1,r)
-    ring(r,top+2,top+6.4,iron)
-    ring(r,top+2.37,top+5.5,seed%3?0xffce92:0x83d7ee,lights,1.012,r,0,.42)
-    ring(r,top+6.4,top+9.35,steel,metal,1,q)
-    lid(q,top+9.35,iron)
-    if(seed%2)mast(top+9.31,7.62)
-    if(close)for(const [x,z] of r)box(x,top+1.99,z,.62,4.57,.64,iron)
-    if(fine)for(let i=1;i<stories;i+=6)ring(p,base+i*pitch-.22,base+i*pitch+.22,pearl,metal,1.02)
+    // Keep the same crown and mullions in the distant silhouette.
+    const style=(seed>>>10)%lanterns.length
+    const cap=lanterns[style],warm=style===0||style===3
+    const floor=scale=>plate(w*scale,d*scale,cap.cut)
+    const p=floor(1),upper=floor(cap.upper)
+    const m=stories-cap.setback,ledge=warm?bronze:steel
+    const step=block(p,0,m,cap.face,cap.tint,ledge,.26)
+    if(cap.setback){
+      ring(p,step-.89,step+.19,ledge,metal,1.024)
+      block(upper,m,stories,style===0?4:5,0xc0d2e3,ledge)
+    }
+    const roof=floor(cap.roof),q=floor(cap.peak)
+    const low=top+cap.sill,high=low+cap.glass,tip=high+cap.rise
+    ring(upper,top,low,ledge,metal,1,roof)
+    ring(roof,low,high,iron)
+    ring(roof,high,tip,style===0?patina:steel,metal,1,q)
+    lid(q,tip,iron)
+    if(cap.mast)mast(tip-.04,cap.mast)
+    // Leave the frame visible at both edges of every pane.
+    for(let i=0;i<8;i++){
+      const [x,z]=roof[i],[u,v]=roof[(i+1)%8]
+      const n=Math.max(1,Math.round(Math.hypot(x-u,z-v)/1.86))
+      const point=(t,h)=>at((x+(u-x)*t)*1.015,h,(z+(v-z)*t)*1.015)
+      for(let j=0;j<n;j++){
+        const a=(j+.078)/n,c=(j+.922)/n
+        const power=.25+.108*((i*11+j*7+style)%4)
+        lights.quad(point(a,low+.44),point(c,low+.44),point(c,high-.63),point(a,high-.63),
+          warm?0xffc374:ice,undefined,power)
+      }
+    }
+    if(style===0||style===1){
+      ring(roof,high-1.78,high-1.63,bronze,metal,1.023)
+      for(let i=0;i<8;i++){
+        const [x,z]=roof[i],[u,v]=q[i],[nextX,nextZ]=roof[(i+1)%8]
+        const a=(nextX-x)*.041,c=(nextZ-z)*.041
+        metal.quad(at(x*1.012,high,z*1.012),at(x*1.012+a,high,z*1.012+c),
+          at(u*1.024+a,tip,v*1.024+c),at(u*1.024,tip,v*1.024),warm?copper:pearl)
+      }
+    }
+    if(fine)for(let i=1;i<m;i+=6)ring(p,base+i*pitch-.22,base+i*pitch+.22,pearl,metal,1.02)
   }else{
     // A long apartment wing steps back towards its off-centre lift core.
     const sign=seed%2?1:-1,m=Math.round(stories*.57),n=stories-4

@@ -15,7 +15,7 @@ import {sceneryTest} from './scenery.mjs'
 import {resolutionTest} from './settings.mjs'
 import {sunGlintsTest} from './sun-glints.mjs'
 import {motionBlurTest} from './motion-blur.mjs'
-import {windowTest} from './gotham-windows.mjs'
+import {windowTest,officeTest} from './gotham-windows.mjs'
 import {lampTest} from './sti-lamps.mjs'
 
 import {localSignaling} from './local-signaling.mjs'
@@ -127,6 +127,7 @@ try{
       const result=await run(async page=>{
         const result=await motionBlurTest(page,true)
         if(detail==='performance')await windowTest(page)
+        else await officeTest(page)
         return result
       },{
         car:0,soloMap:'city',cityDrive:{district:'trigate',traffic:'empty',ultra:detail==='max'},

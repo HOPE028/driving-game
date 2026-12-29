@@ -226,6 +226,35 @@ test('high rises behind Rogers have distinct roofs with stable walls and lit win
   }
 })
 
+test('the three lantern towers above Trigate have distinct crowns that survive streaming and preset changes',()=>{
+  const profiles=new Set()
+  for(const [i,j] of [[-37,-79],[-33,-83],[-33,-84]]){
+    const [lot]=parcels(county.network,i*courtPitch,j*courtPitch,2)
+    assert.equal(lot.towerPlan,'lantern')
+    function draw(build,fabric,ultra){
+      const b={max:fabric,fabric,ultra,solid(){},spill(){}}
+      for(const key of ['city','lights','metal','props'])b[key]=new Batch(key)
+      b.frame=streets(b)
+      build(b,lot)
+      return b
+    }
+    const distant=draw(silhouette,false,false)
+    const top=Math.max(...distant.lights.pos.filter((_,k)=>k%3===1))
+    profiles.add((top-lot.height).toFixed(2))
+    for(const [fabric,ultra] of [[false,false],[true,false],[true,true]]){
+      const far=draw(silhouette,fabric,ultra),near=draw(skyline,fabric,ultra)
+      assert.deepEqual(far.city.pos,distant.city.pos)
+      assert.deepEqual(near.city.pos,far.city.pos)
+      assert.deepEqual(near.city.coords,far.city.coords)
+      for(const b of [far,near]){
+        assert.deepEqual(b.lights.pos,distant.lights.pos)
+        assert.deepEqual(b.lights.tints,distant.lights.tints)
+      }
+    }
+  }
+  assert.equal(profiles.size,3)
+})
+
 test('Performance wraps a continuous row of rooms around each round tower with a distinct starting window',()=>{
   const starts=new Set()
   for(let seed=0;seed<500;seed++){

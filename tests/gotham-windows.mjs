@@ -62,3 +62,57 @@ export async function windowTest(page){
   assert.ok(Math.abs(stats.repeat)<.45,'Different tenants eight floors apart')
   assert.ok(stats.match>.78,'Keep the same windows lit as the driver gets closer')
 }
+
+// Use the live Plus material, including the uploaded facade and room
+// sheets. Keep fog and the projected window size fixed while the camera
+// moves through the distance at which the furnished rooms fade in.
+export async function officeTest(page){
+  const stats=await page.evaluate(async()=>{
+    const T=await import('three')
+    const {wallMap}=await import('./gotham-facades.js')
+    const {scene,renderer}=window.blurGame.world
+    let material
+    scene.traverse(node=>{
+      if(node.material?.defines?.COUNTY_SUITES)material=node.material
+    })
+    if(!material)throw Error('Missing furnished Gotham walls')
+    const wall=new T.PlaneGeometry(51.2,51.2)
+    const [u,v,U,V]=wallMap(3,16,16,913342)
+    wall.attributes.uv.array.set([u,V,U,V,u,v,U,v])
+    wall.setAttribute('color',new T.BufferAttribute(new Float32Array(12).fill(.8),3))
+    const mesh=new T.Mesh(wall,material)
+    mesh.position.y=60
+    const test=new T.Scene(),camera=new T.PerspectiveCamera(36,1,.1,700)
+    test.add(mesh)
+    const last=renderer.getRenderTarget()
+    const target=new T.WebGLRenderTarget(384,384,{colorSpace:T.SRGBColorSpace})
+    function mean(distance,shift=0){
+      const n=target.width
+      camera.position.set(shift*51.2/n,60,distance)
+      camera.fov=Math.atan(25.6/distance)*360/Math.PI
+      camera.updateProjectionMatrix()
+      renderer.setRenderTarget(target)
+      renderer.render(test,camera)
+      const w=n*14/16,pixels=new Uint8Array(w*w*4)
+      renderer.readRenderTargetPixels(target,n/16,n/16,w,w,pixels)
+      let light=0
+      for(let i=0;i<pixels.length;i+=4)light+=pixels[i]+2*pixels[i+1]+pixels[i+2]
+      return light/(4*w*w)
+    }
+    try{
+      const near=mean(80),far=mean(310)
+      renderer.setRenderTarget(last)
+      target.setSize(64,64)
+      const pan=Array.from({length:9},(_,i)=>mean(310,i/9))
+      return {near,far,pan}
+    }finally{
+      renderer.setRenderTarget(last)
+      target.dispose()
+      wall.dispose()
+    }
+  })
+  const {near,far,pan}=stats
+  assert.ok(far>15,'Office wall is visible')
+  assert.ok(Math.abs(near-far)<.12*far,'Furnished rooms retain their distant exposure')
+  assert.ok(Math.max(...pan)-Math.min(...pan)<.04*pan[0],'Small windows hold their brightness during a pan')
+}
