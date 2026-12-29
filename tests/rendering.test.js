@@ -101,6 +101,35 @@ test('Gotham keeps a short exposure in traffic and uses five samples on Performa
   }
 })
 
+test('Gotham Recovery limits streaks to one sample pair and restores the full exposure on exit', () => {
+  for (const lightweight of [false, true]) {
+    const {advance, shot, uniforms} = drive()
+    shot.gotham = true
+    shot.lightweight = lightweight
+    const exposure = uniforms.exposure.value
+    assert.equal(advance(3), 0)
+    const normal = advance(3), limit = exposure.y
+    assert.ok(normal > 0)
+    assert.equal(exposure.z, 2)
+    assert.equal(advance(4), normal)
+    assert.equal(exposure.z, 1)
+    const recovery = exposure.y
+    assert.ok(recovery > 0 && recovery < limit)
+    shot.strong = true
+    assert.ok(advance(4) > normal)
+    assert.ok(exposure.y > recovery && exposure.y < limit)
+    assert.equal(exposure.z, 1)
+    shot.strong = false
+    assert.equal(advance(0), normal)
+    assert.equal(exposure.y, limit)
+    assert.equal(exposure.z, lightweight ? 2 : 3)
+    shot.ride = {}
+    assert.equal(advance(4), 0, 'A respawn still clears the exposure')
+    shot.enabled = false
+    assert.equal(advance(4), 0)
+  }
+})
+
 test('a steered front wheel blurs about its axle while a locked rear wheel stays still', () => {
   const {shot, camera, advance, uniforms} = drive()
   const {axles, hubs} = uniforms

@@ -229,7 +229,7 @@ In either chase view, you can orbit the car. In Cockpit and Hood you can turn le
 
 **Sun glints.** On a clear lap, hold Z in Chase and orbit the car. A bright point with a soft halo sweeps across the paint or glass when it reflects the sun toward the camera. You can catch the same glints in replays. They fade at the entrances to Monaco’s tunnel and disappear in rain.
 
-**Motion blur.** Choose **Driving settings → Display → Motion blur** on the computer or paired phone. Natural is the default. Choose Strong for longer streaks along the edge of the track or Off for a sharp view. In Chase, hold Z and turn to the side to see the spokes blur as the wheels spin. The effect fades out at low speeds and resets on camera cuts. In Gotham the exposure is longer at city speeds and shortens on the expressway. Performance graphics keep a lighter effect in Gotham and turn it off on other maps. Reduced motion turns it off everywhere. Automatic performance can reduce or suspend it under load.
+**Motion blur.** Choose **Driving settings → Display → Motion blur** on the computer or paired phone. Natural is the default. Choose Strong for longer streaks along the edge of the track or Off for a sharp view. In Chase, hold Z and turn to the side to see the spokes blur as the wheels spin. The effect fades out at low speeds and resets on camera cuts. In Gotham the exposure is longer at city speeds and shortens on the expressway. Performance graphics keep a lighter effect in Gotham and turn it off on other maps. Reduced motion turns it off everywhere.
 
 **Light and surface detail.** Orbit the car in Monaco to see the clear coat reflect the buildings along the harbour. Watch the wave crests bend reflections around the hulls. In rain, water collects in the low spots in the asphalt. At Red Mesa, look for darker drainage channels in the cliffs and the way the ridges fade into the haze toward the sun.
 
@@ -325,7 +325,7 @@ The GT-R uses 600 hp and 652 Nm. The 315 km/h limit, temperature curves, aero lo
 
 **Automatic performance** targets 60 FPS and allows faster displays to run above 60. It starts with up to 1920 × 1080 scene pixels (1600 × 900 for Performance graphics). With sustained headroom and GPU timing support, high-density displays can reach 2560 × 1440. The visible canvas and HUD keep their size as the internal image changes. The browser saves the switch separately from the graphics preset.
 
-In Gotham, Automatic performance leaves extra time for loading city blocks and updating reflections. It keeps a lighter motion blur through the Reduced setting and suspends the effect only in Recovery.
+In Gotham, Automatic performance leaves extra time for loading city blocks and updating reflections. Motion blur continues as the scene resolution changes. In Recovery, shorter streaks keep lane markings readable. On other maps, Automatic can switch blur off under load.
 
 Under sustained load, the game first spaces out mirror and reflection updates. It can then lower the scene resolution, ambient occlusion samples and reflection detail. A single long interruption still counts in the frame statistics. Recovery takes at least eight healthy seconds per step. Turning the switch off restores fixed graphics, including Max supersampling up to 3840 × 2160 when both Max settings are selected.
 

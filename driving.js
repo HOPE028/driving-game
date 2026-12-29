@@ -297,7 +297,7 @@ export class Driving {
     shot.lightweight=this.graphics==='performance'
     const level=scene.userData.quality?.level??0
     shot.enabled=this.motionBlur!=='off'&&!this.reducedMotion?.matches&&
-      (shot.gotham?level<4:!shot.lightweight&&level<3)
+      (shot.gotham||!shot.lightweight&&level<3)
     shot.strong=this.motionBlur==='strong'
     const {lenses}=this.view
     const skip=lenses?.cover.visible&&lenses.tail.visible&&lenses.hidden(camera)

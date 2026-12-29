@@ -46,11 +46,14 @@ export async function motionBlurTest(page, gotham = false) {
         return difference / (w*h*3)
       })
     }
+    function movingFrame() {
+      game.step(1/60, {})
+      return difference(draw(), draw())
+    }
     function compare() {
       game.step(1/60, {})
       game.render()
-      game.step(1/60, {})
-      return difference(draw(), draw())
+      return movingFrame()
     }
     function wheels() {
       const {camera} = game.world, {root} = game.view
@@ -81,23 +84,34 @@ export async function motionBlurTest(page, gotham = false) {
     const off = compare()
     game.motionBlur = 'strong'
     const strong = compare()
-    let reduced, recovery
+    const automatic = {}
     if (track.id === 'gotham') {
       const {userData} = game.world.scene
       const original = userData.quality
       game.motionBlur = initial
       try {
+        // Read the first moving frame after each resize. A warm-up draw
+        // would hide an exposure reset and a one-frame flash of sharp road.
         userData.quality = {level: 3, width: Math.round(width*5/6), height: Math.round(height*5/6)}
-        reduced = compare()
+        automatic.reduced = movingFrame()
         userData.quality = {level: 4, width: Math.round(width*2/3), height: Math.round(height*2/3)}
-        recovery = compare()
+        automatic.recovery = movingFrame()
+        game.motionBlur = 'strong'
+        automatic.recoveryStrong = compare()
+        game.motionBlur = 'off'
+        automatic.recoveryOff = compare()
+        game.motionBlur = initial
+        automatic.sustained = compare()
+        userData.quality = {level: 2, width: Math.round(width*.9), height: Math.round(height*.9)}
+        automatic.restored = movingFrame()
       } finally {
         userData.quality = original
+        game.motionBlur = initial
       }
     }
     const rims = wheels()
     game.motionBlur = initial
-    return {initial, natural, off, strong, reduced, recovery, wheels: rims, track: track.id, graphics: game.graphics}
+    return {initial, natural, off, strong, ...automatic, wheels: rims, track: track.id, graphics: game.graphics}
   })
   const active = await sample()
   assert.equal(active.initial, 'natural', 'A profile without a blur setting starts on Natural')
@@ -111,9 +125,11 @@ export async function motionBlurTest(page, gotham = false) {
   assert.deepEqual(active.off, [0,0,0], 'Motion blur can be switched off')
   const exposures = [active.natural, active.strong]
   if (gotham) {
-    exposures.push(active.reduced)
-    assert.deepEqual(active.recovery, [0,0,0], 'Recovery can still suspend the exposure')
-    assert.deepEqual(calm.reduced, [0,0,0], 'Reduced motion takes priority over automatic graphics')
+    for (const tier of ['reduced', 'recovery', 'recoveryStrong', 'sustained', 'restored']) {
+      exposures.push(active[tier])
+      assert.deepEqual(calm[tier], [0,0,0], 'Reduced motion stays sharp through ' + tier)
+    }
+    assert.deepEqual(active.recoveryOff, [0,0,0], 'Off stays sharp in Recovery')
   }
   for (const [road, car, below] of exposures) {
     assert.ok(road > .3 && below > .3, 'Passing road blurs at the edge and below the bumper')

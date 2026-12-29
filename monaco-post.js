@@ -148,8 +148,8 @@ export function cityCamera(scene,nightStreets=false){
   const taps=[16,16,12,8,6]
   let frame,ao,flare,halfFloat,compact
   let prepareReduced=nightStreets
-  function release(){
-    motion.reset()
+  function release(keepMotion=false){
+    if(!keepMotion)motion.reset()
     if(!frame)return
     frame.dispose();ao.dispose();flare.dispose()
     frame=ao=flare=null
@@ -167,7 +167,9 @@ export function cityCamera(scene,nightStreets=false){
     const lowMemory=limited||!!quality||single
     if(frame&&frame.width===w&&frame.height===h&&compact===lowMemory&&uniforms.singleSample.value===single)return
     uniforms.singleSample.value=single
-    release()
+    // Motion uses the last camera transform, independent of buffer size.
+    // Keep it through automatic resizes so a moving road stays in motion.
+    release(nightStreets&&!!quality)
     compact=lowMemory
     const gl=renderer.getContext()
     halfFloat??=!!(renderer.extensions.has('EXT_color_buffer_float')&&

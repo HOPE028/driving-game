@@ -67,8 +67,12 @@ export function shutter() {
       axles[i].set(m[0]/length, m[1]/length, m[2]/length, turn)
     }
     // Clamp travel as a fraction of frame height, independent of DPR.
-    const pairs = level >= 2 ? 2 : strong ? 5 : 3
-    uniforms.exposure.value.set(fraction, strong ? .025 : .015, pairs, spec.height * .5)
+    // In Gotham's Recovery tier, keep a single depth-tested pair. Limit
+    // its spread so high-contrast stripes still read as one moving line.
+    const recovery = frame.gotham && level >= 4
+    const pairs = recovery ? 1 : level >= 2 ? 2 : strong ? 5 : 3
+    const limit = recovery ? (strong ? .011 : .0085) : strong ? .025 : .015
+    uniforms.exposure.value.set(fraction, limit, pairs, spec.height * .5)
     lastClip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
     position.copy(camera.position)
     rotation.copy(camera.quaternion)
