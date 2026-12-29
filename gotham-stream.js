@@ -128,12 +128,12 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
   const batches=Object.entries(b).filter(([,v])=>v instanceof Batch)
   const ranges=buildingRanges(max),radius=ranges.shell,detail=max?257:172
   const additions=[],finishes=buildingFinishes(b.relief.mat)
-  const fleet=b.coachwork?parkedFleet(root,b,ranges,finishes):null
-  const cars=fleet?{...b,sharedCars:true}:b
+  const fleet=parkedFleet(root,b,ranges,finishes)
+  const cars=b.parkingShade?{...b,contact:b.parkingShade}:b
   // The largest civic buildings have over 20,000 small trim quads.
   // Use the same direct vertex writer as the close window joinery.
   // These two layers never write to its scratch buffer at the same time.
-  const joinery={...cars,relief:trimBatch(b.relief,true,{local:true})}
+  const joinery={...b,relief:trimBatch(b.relief,true,{local:true})}
   const fineBatches=b.ultra?joinery:b
   for(const node of nodes)for(const a of node.approaches??[]){
     if(a.lead&&!a.yield)continue
@@ -386,9 +386,13 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
   // Get the actual fading materials now. All three distances share the
   // same programs, with the range supplied as a uniform on each draw.
   function prepareLayers(meshes,add){
-    const form=['walk','props','relief','lights','posters','hardware','contact','metal','city','ashlar']
+    // The courthouse clock, fountain and freight yard surfaces also
+    // need the fading variants of their otherwise shared materials.
+    const form=['walk','props','relief','lights','signs','posters','hardware',
+      'contact','parkingShade','metal','city','ashlar','spray']
     const street=['fascia','panes']
-    for(const [keys,layer] of [[form,ranges.form],[street,ranges.street]]){
+    const fine=['paint','road']
+    for(const [keys,layer] of [[form,ranges.form],[street,ranges.street],[fine,ranges.fine]]){
       for(const key of keys){
         const base=meshes[key]
         if(!base)continue
@@ -419,7 +423,10 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
     }else{
       const fine=layer===ranges.fine
       for(const lot of row.lots)doorstep(fine?fineBatches:b,lot,fine?'fine':'street')
-      if(max)for(const site of row.courts)courtyard(fineBatches,site,true)
+      for(const site of row.courts){
+        if(max)courtyard(fineBatches,site,true)
+        else if(site.fleet?.length)parkedRow(fineBatches,site,true)
+      }
       if(fine&&b.ultra)finishTrim(row,fineBatches.relief,'relief')
       if(row.terminal)for(const site of row.terminal)terminalArt(b,site,true)
     }
@@ -579,8 +586,7 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
     view.begin(eye,camera.near)
     for(const tile of tiles.values()){
       if(Math.abs(tile.x-eye.x)>size/2+300||Math.abs(tile.z-eye.z)>size/2+300)continue
-      // The pavement also hides ordinary shop and parking meshes on
-      // Max and Performance, where the instanced fleet is absent.
+      // The deck can also hide shop fronts and entire parking rows.
       if(eye.y>2.9&&tile.distance<180)for(const seg of tile.roads)view.deck(seg)
       for(const lot of tile.lots){
         const shop=!lot.inner&&(lot.brand!=null||lot.use==='lobby'||lot.use==='freight'||lot.use==='yard')
@@ -606,17 +612,17 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
         if(mesh.visible&&sections)clip?.(sections,hidden)
       }
     }
-    fleet?.begin()
+    fleet.begin()
     for(const tile of tiles.values()){
       visible(tile.meshes)
       visible(tile.trim)
       if(tile.exteriors)visible(tile.exteriors,ranges.form)
       if(tile.groups)for(const row of tile.groups)if(row.ready){
         visible(row.meshes,row.layer)
-        fleet?.collect(row,eye,frustum,groundView)
+        fleet.collect(row,eye,frustum,groundView)
       }
     }
-    fleet?.end()
+    fleet.end()
     for(const tile of far.values())visible(tile.meshes)
     for(const {id,meshes} of crowns){
       if(!tiles.has(id)&&!beyond(meshes.bounds,skylineReach**2))visible(meshes)

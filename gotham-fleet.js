@@ -94,11 +94,15 @@ export function parkedFleet(root,b,ranges,finishes){
     }
   }
   const shapes=(layer,detail='close')=>Array.from({length:parkedStyles},(_,i)=>family(i,layer,detail))
-  const base=shapes(ranges.form),far=shapes(ranges.form,'distant')
-  const rims=shapes(ranges.fine),middle=shapes(ranges.fine,'middle')
-  // Keep the silhouette and both axles. The near car covers all of
-  // the fine range before the hub detail starts to appear.
-  const full=(ranges.fine.outer+3)**2
+  const base=shapes(ranges.form,b.ultra?'close':'middle')
+  const far=shapes(ranges.form,'distant')
+  const middle=shapes(ranges.fine,'middle')
+  // On Max, keep the same wheels as the middle distance and add seats
+  // before the glass clears at 36 m. Plus also models brakes and spokes.
+  // Performance needs only one set of wheels behind its tinted windows.
+  const rims=b.ultra?shapes(ranges.fine):b.max?shapes(ranges.fine,'cabin'):middle
+  // Start the full shell before the first lamp and plate decals appear.
+  const full=(ranges.fine.outer+3)**2,inside=(b.ultra?65:42)**2
   return {
     begin(){
       for(const mesh of buffers)mesh.count=0
@@ -121,7 +125,7 @@ export function parkedFleet(root,b,ranges,finishes){
           box.min.set(x-2.7,0,z-2.7)
           box.max.set(x+2.7,2.25,z+2.7)
           if(!frustum.intersectsBox(box)||view.hidden(box))continue
-          const group=layer===ranges.form?(d>full?far:base):(d>65**2?middle:rims)
+          const group=layer===ranges.form?(d>full?far:base):(d>inside?middle:rims)
           group[parkedType(k)](x,z,rx*dir,rz*dir,k)
         }
       }

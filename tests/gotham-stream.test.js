@@ -15,13 +15,14 @@ const hook=registerHooks({resolve(id,c,next){
 const {Batch}=await import('../scenery.js')
 const {streets}=await import('../city-scenery.js')
 const {countyStream}=await import('../gotham-stream.js')
+const {buildingRanges}=await import('../gotham-detail.js')
 const {lightPlan}=await import('../gotham-world.js')
 const {Group,Mesh}=await import('three')
 hook.deregister()
 
 function streetBatches(){
   const b={horizon:{value:0},solids:new CityProps(()=>0),solid(){},halo(){},caption(){}}
-  const keys=('walk city metal props lights relief posters signs boards spray panes ashlar contact road '+
+  const keys=('walk city metal props lights relief posters signs boards spray panes ashlar contact road coachwork '+
     'paint rubber sand fascia lawn hardware pylons loose bloom beacon').split(' ')
   for(const key of keys)b[key]=new Batch(key)
   b.frame=streets(b)
@@ -37,25 +38,34 @@ test('a partial block stays hidden through packing, a jump and returning to the 
   const layout={...county,pavement:{...county.pavement,courtyards}}
   const lights={dirty(){},update(x,z,list){tiles=list}}
   const b=streetBatches()
+  b.parkingShade=b.contact
+  b.contact=null
   b.courtPlant=()=>{
     plants++
     return ()=>plants--
   }
   const spawn=county.starts.find(s=>s.id==='county-neon').spawn
   const {stream,prepareLayers,dispose}=countyStream(root,b,layout,false,weather,null,lights,[],spawn)
-  const materials=['walk','props','relief','lights','posters','hardware','contact','panes','fascia']
+  const materials=['walk','props','relief','lights','signs','posters','hardware',
+    'parkingShade','spray','panes','fascia','paint','road']
   const shells=Object.fromEntries(materials.map(k=>[k,new Mesh(undefined,b[k].mat)]))
+  const ranges=buildingRanges(false)
   const warmMaterials=()=>{
     const shaders=[]
+    const pending=new Set(materials)
     prepareLayers(shells,m=>{
       assert.equal(m.parent,null)
-      assert.ok(m.material.userData.buildingBand)
+      const key=materials.find(k=>m.geometry===shells[k].geometry)
+      assert.ok(pending.delete(key),key)
+      const band=['paint','road'].includes(key)?ranges.fine:
+        ['panes','fascia'].includes(key)?ranges.street:ranges.form
+      assert.deepEqual(m.material.userData.buildingBand,band,key)
       shaders.push(m.material)
     })
+    assert.equal(pending.size,0,[...pending].join(', '))
     return shaders
   }
   const prepared=warmMaterials()
-  assert.equal(prepared.length,materials.length)
   warmMaterials().forEach((m,i)=>assert.equal(m,prepared[i]))
   let released=0
   for(const material of prepared)material.addEventListener('dispose',()=>released++)

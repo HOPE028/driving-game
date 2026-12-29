@@ -302,12 +302,14 @@ export function illumination(meshes,map,scans,ultra=false,weather){
     const concrete=weather&&['metal','ashlar','foundation','walk'].includes(key)
     const tracks=wear&&key==='road'
     const car=key==='coachwork'
+    const carGlass=car&&meshes.panes?.material.userData.streetGlass
     const cover=key!=='city'&&map.userData.cover
     const floor=['road','paint','walk','lawn','sand'].includes(key)
     const elevated=map.userData.elevated&&['road','paint','metal','hardware'].includes(key)
     const rear=['road','paint','walk','metal','props','hardware'].includes(key)
     mat.userData.nightEmission='outgoingLight=daylightColor;'+(rear?rearSpill:'')
-    mat.customProgramCacheKey=()=>key+(cover?'-covered':'')+'-gotham-light'+(map.userData.lightArea?'-county':'')+(scans?'-scans':'')+(county?'-depth':'')+(ultra?'-ultra':'')+(elevated?'-deck':'')
+    mat.customProgramCacheKey=()=>key+(cover?'-covered':'')+'-gotham-light'+(map.userData.lightArea?'-county':'')+(scans?'-scans':'')+(county?'-depth':'')+(ultra?'-ultra':'')+
+      (elevated?'-deck':'')+(carGlass?'-probe':'')
     mat.onBeforeCompile=(shader,renderer)=>{
       const pos='varying vec3 street,localSurface;\n'+(tracks?'varying vec4 wheelPath;\n':'')
       Object.assign(shader.uniforms,detail)
@@ -320,7 +322,7 @@ export function illumination(meshes,map,scans,ultra=false,weather){
       }
       // Use the glass probe already updated by the driver's paint.
       // These small parked cars never draw into that same cube.
-      if(car)shader.uniforms.parkReflections=meshes.panes.material.userData.streetGlass
+      if(carGlass)shader.uniforms.parkReflections=carGlass
       if(elevated)shader.uniforms.elevatedPlan={value:map.userData.elevated}
       if(car){
         shader.vertexShader='varying vec4 vehicleFinish;\n#ifdef USE_INSTANCING_COLOR\nattribute float bodyPaint;\n#endif\n'+shader.vertexShader
@@ -349,8 +351,9 @@ export function illumination(meshes,map,scans,ultra=false,weather){
         uniform sampler2D lightPlan;
         ${concrete?'uniform sampler2D castField; uniform bool castRain;':''}
         ${tracks?'uniform sampler2D trafficMap;':''}
-        ${car?'uniform samplerCube parkReflections; varying vec4 vehicleFinish;':''}
+        ${car?'varying vec4 vehicleFinish;':''}
         ${elevated?'uniform sampler2D elevatedPlan;':''}
+        ${carGlass?'uniform samplerCube parkReflections;':''}
         uniform vec4 lightArea;
         uniform sampler2D asphaltMap,aggregateMap,concreteMap,stuccoMap;
         ${overheadLight(shader,cover)}
@@ -440,23 +443,40 @@ export function illumination(meshes,map,scans,ultra=false,weather){
             vec3 ray=reflect(-V,N);
             float enamel=step(.5,vehicleFinish.w);
             float window=1.-step(.4,abs(vehicleFinish.w-2.));
-            // The interior rides on the near wheel instance (65 m).
-            // Reveal it well inside that range under the reflective pane.
-            if(window>.5&&dot(localSurface,localSurface)<36.*36.){
-              float veil=smoothstep(16.,36.,length(localSurface));
-              float grain=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
-              if(grain>=veil)discard;
-            }
+            ${carGlass?`
+              // Only reveal the cabin inside the shorter Max range.
+              // Performance keeps continuous opaque, tinted windows.
+              if(window>.5&&dot(localSurface,localSurface)<36.*36.){
+                float veil=smoothstep(16.,36.,length(localSurface));
+                float grain=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+                if(grain>=veil)discard;
+              }
+            `:''}
             float shine=pow(clamp(1.-dot(V,N),0.,1.),3.);
             float ao=.24+.76*smoothstep(.045,.87,street.y);
             float up=N.y*.5+.5;
-            vec3 gloss=textureLod(parkReflections,ray,2.4-1.3*enamel-.58*window).rgb;
+            ${carGlass?`
+              vec3 gloss=textureLod(parkReflections,ray,2.4-1.3*enamel-.58*window).rgb;
+            `:`
+              // Trace the reflection to the existing streetlamp map.
+              vec2 poolPos=street.xz+ray.xz*min(20.,7.4/max(.14,ray.y));
+              vec3 lamps=cityLight(poolPos);
+              float lightLine=1.-smoothstep(.28,.70,abs(ray.y-.11));
+              vec3 gloss=lamps*lamps*(.12+.31*lightLine);
+              gloss+=vec3(.005,.016,.032)*lightLine;
+            `}
             vec3 keyLight=vec3(.15,.21,.30)*(.71+.73*up)+lit*(.32+.84*up);
             float strip=pow(max(0.,1.-abs(ray.y-.18)),19.);
             float lamp=pow(max(0.,dot(ray,vec3(.23,.934,-.271))),84.);
             vec3 skyline=vec3(.11,.18,.32)*smoothstep(-.38,.84,ray.y);
             vec3 gleam=gloss*2.1+skyline+strip*(.087+.29*lit)+lamp*lit;
             vec3 coat=gleam*(.017+.054*enamel+.119*window+(.076+.43*enamel)*shine);
+            ${carGlass?'':`
+              if(window>.5){
+                outgoingLight*=.45;
+                coat=coat*vec3(.81,.82,.88)+.01*lit;
+              }
+            `}
             outgoingLight=ao*(outgoingLight*keyLight+coat);
           `:key==='cargo'?`
             vec3 normal=normalize(cross(dFdx(localSurface),dFdy(localSurface)));

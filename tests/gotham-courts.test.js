@@ -228,19 +228,18 @@ test('parking geometry streams separately from its contacts and leaves the drive
     const bands=buildingRanges(true)
     const groups=buildingGroups({courts:[site],lots:[]},bands)
     assert.deepEqual(groups.map(g=>g.layer),[bands.form,bands.fine])
-    const front=b.props.pos.length
+    const front=b.props.pos.length,ground=b.contact.pos.length
     parkedRow(b,site)
-    const body=b.props.pos.slice(front)
-    assert.ok(body.length>500&&body.every(Number.isFinite))
-    let bottom=Infinity
-    for(let i=1;i<body.length;i+=3)bottom=Math.min(bottom,body[i])
-    assert.ok(Math.abs(bottom-.014)<.0001)
+    const shade=b.contact.pos.slice(ground)
+    assert.equal(b.props.pos.length,front,'No per-stall copies of the bodywork')
+    assert.equal(shade.length,site.fleet.length*12*12)
+    assert.ok(shade.every(Number.isFinite))
     courtyard(b,site,true)
     assert.equal(b.objects.length,count)
     assert.ok(b.panes.pos.length>0&&b.posters.coords.every(Number.isFinite))
     const again=scene()
     parkedRow(again,site)
-    assert.deepEqual(again.props.pos,body)
+    assert.deepEqual(again.contact.pos,shade)
     assert.equal(again.objects.length,0)
     for(const {x,z,k} of site.fleet){
       styles.add((k>>>17)%6)
@@ -261,7 +260,9 @@ test('parking geometry streams separately from its contacts and leaves the drive
 test('all parking distances keep four tyre patches, bumpers and mirrors within stall clearance',()=>{
   for(let i=0;i<parkedStyles;i++){
     const seed=i<<17,[width,length,height]=parkedSize(seed)
-    for(const [near,lod,budget] of [[false,'close',2300],[false,'distant',530],[true,'close',3000],[true,'middle',810]]){
+    const levels=[[false,'close',2300],[false,'middle',1520],[false,'distant',530],
+      [true,'close',3000],[true,'cabin',940],[true,'middle',810]]
+    for(const [near,lod,budget] of levels){
       const b=scene(),corners=new Set()
       parked(b,b.frame(0,0,1,0),seed,near,lod)
       const pos=(near?b.relief:b.props).pos
@@ -281,7 +282,6 @@ test('parking optics run from the grille to each outer indicator and keep separa
   const rear=[]
   for(let i=0;i<parkedStyles;i++){
     const b=scene()
-    b.sharedCars=true
     parked(b,b.frame(0,0,1,0),i<<17,true)
     const lamp=rearLens(i)
     for(const [u,v,U,V] of rear)assert.ok(lamp[0]>U||lamp[2]<u||lamp[1]>V||lamp[3]<v)
@@ -303,7 +303,6 @@ test('parking optics run from the grille to each outer indicator and keep separa
 test('each curved windscreen spans six sealed panels with a continuous byte-sized UV range',()=>{
   for(let i=0;i<parkedStyles;i++){
     const b=scene()
-    b.sharedCars=true
     parked(b,b.frame(0,0,1,0),i<<17,true)
     const {coords,pos}=b.panes
     assert.ok(coords.every(v=>Number.isInteger(v)&&v>=0&&v<=255))
@@ -331,7 +330,6 @@ test('only metered cabs and service vans have local lettering on the shared park
     const b=scene(),base=i<<17
     const seed=base+9-base%9+(taxi?0:1)
     b.boards=new Batch('boards')
-    b.sharedCars=true
     b.fleetMarks=Array.from({length:8},(_,i)=>[i/8,0,(i+1)/8,1])
     parked(b,b.frame(0,0,1,0),seed,true)
     const cab=taxi&&[0,2,5].includes(i)
@@ -343,6 +341,45 @@ test('only metered cabs and service vans have local lettering on the shared park
 })
 
 const all={intersectsBox:()=>true,hidden:()=>false}
+
+test('Performance and Max keep the same six parked cars across approach, mirror and cabin distances',()=>{
+  for(const max of [false,true]){
+    const root=new Group(),ranges=buildingRanges(max),finishes=buildingFinishes()
+    const b={...scene(),coachwork:new Batch('fleet'),max,ultra:false}
+    const fleet=parkedFleet(root,b,ranges,finishes)
+    const site={rx:1,rz:0,fleet:Array.from({length:parkedStyles},(_,i)=>({x:0,z:0,k:i<<17,dir:1}))}
+    const draw=(distance,view=all)=>{
+      fleet.begin()
+      for(const layer of [ranges.form,ranges.fine])fleet.collect({layer,courts:[site]},{x:distance,z:0},all,view)
+      fleet.end()
+      const meshes=layer=>root.children.filter(m=>m.visible&&m.material.userData.buildingBand===layer)
+      return {shells:meshes(ranges.form),details:meshes(ranges.fine)}
+    }
+    const far=draw(ranges.fine.outer+4),mid=draw(50),near=draw(39)
+    assert.equal(far.details.length,0)
+    assert.equal(far.shells.length,parkedStyles)
+    assert.deepEqual(mid.shells,near.shells)
+    assert.equal(near.details.length,parkedStyles)
+    for(let i=0;i<parkedStyles;i++){
+      const outer=far.shells[i],shell=near.shells[i]
+      assert.ok(outer.geometry.index.count<shell.geometry.index.count)
+      assert.equal(outer.material,shell.material)
+      for(const m of [outer,shell]){
+        const attr=m.geometry.attributes
+        assert.ok(attr.bodyPaint.array.includes(1)&&attr.bodyPaint.array.includes(2))
+        assert.equal(attr.bodyPaint.count,attr.normal.count)
+        const rgb=new Color()
+        m.getColorAt(0,rgb)
+        assert.equal(rgb.getHex(),parkedColor(i<<17))
+      }
+      if(max)assert.ok(near.details[i].geometry.index.count>mid.details[i].geometry.index.count)
+      else assert.equal(near.details[i],mid.details[i])
+    }
+    assert.deepEqual(draw(27,{hidden:()=>true}),{shells:[],details:[]})
+    assert.deepEqual(draw(39),near)
+    finishes.dispose()
+  }
+})
 
 test('shared parking preserves all six shapes, body paints, glass, plates and contact patches',()=>{
   const root=new Group(),b=scene(),ranges=buildingRanges(true),finishes=buildingFinishes()
@@ -384,7 +421,6 @@ test('shared parking preserves all six shapes, body paints, glass, plates and co
       }
     }
     const shared=scene()
-    shared.sharedCars=true
     parkedRow(shared,site)
     assert.deepEqual(shared.contact.pos,check.contact.pos)
     assert.equal(shared.props.pos.length,0)

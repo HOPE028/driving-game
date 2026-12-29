@@ -307,7 +307,7 @@ function countyWorld(root,max,scene,city,spawn,scans,photos,ultra,buildings,frei
     horizon,
     cargo:freight?freightBatch(freight):null,
     fabric:!!skin,
-    max,ultra,spray:fountainSpray(clock),panes:ultra?shopGlass():null,contact:max?contactShade():null,
+    max,ultra,spray:fountainSpray(clock),panes:max?shopGlass():null,contact:max?contactShade():null,
     beacon:max?lighthouseBeam(clock):null,
     city:facades,fascia:marquees(max,ultra),posters:posterSheet(max),signs:screenAtlas(max,clock,ultra),wheel:observationWheel(clock),
     road:new Batch('Gotham · asphalt',groundTexture('road',ultra?'county':'drift')),
@@ -321,7 +321,7 @@ function countyWorld(root,max,scene,city,spawn,scans,photos,ultra,buildings,frei
     }),
     sand:new Batch('Gotham · tidal flats',groundTexture('grass','bahrain')),
     walkLights:pedestrianSignals(signalClock),
-    coachwork:ultra?new Batch('Gotham · parked bodywork'):null,
+    coachwork:new Batch('Gotham · parked bodywork'),
     props:new Batch('Gotham · piers and roof terraces'),
     hardware:new Batch('Gotham · curved standards and signal heads'),
     pylons:new Batch('Gotham · delineators'),
@@ -331,6 +331,9 @@ function countyWorld(root,max,scene,city,spawn,scans,photos,ultra,buildings,frei
     lights:new Batch('Gotham · lamps'),
     solids:new CityProps(city.heightNear)
   }
+  // On Performance only parked cars need soft ground contact. Keep
+  // the rest of the city out of the transparent shadow pass.
+  if(!max)b.parkingShade=contactShade()
   if(max)b.ashlar=new Batch('Gotham · carved masonry',b.posters.mat.map)
   // The walk and ashlar batches reuse the city and poster textures.
   // Exclude live signs, signal phases, light plans and reusable photos.
@@ -418,7 +421,7 @@ function countyWorld(root,max,scene,city,spawn,scans,photos,ultra,buildings,frei
       if(car.wetness)shelter?.update(x,z)
       const tideTime=time+(car.suspension?.road?.plungeTime??0)
       clock.value=tideTime
-      if(ultra)b.panes.mat.userData.strength.value=enhanced?1:.63
+      if(max)b.panes.mat.userData.strength.value=ultra?(enhanced?1:.63):.82
       const shore=blocks.stream(x,z,car.yaw,car.groundY)
       if(scene.fog){
         const open=Math.max(shore,Math.min(1,Math.max(0,(car.groundY??0)/16)))

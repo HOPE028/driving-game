@@ -108,6 +108,8 @@ Cross **Trigate Bridge** into Uptown and look for three office towers on the ben
 
 On Performance, look for streetlight reflections travelling across the paint. Max and Plus also reflect the skyline in moving water.
 
+Start at **Wayne Tower** and look right into the car park. On Performance, watch the light move across the tinted windows. On Max and Plus, get close enough to see the seats through the windscreen. In **Bowery at night**, follow the reflections across the hardware store windows as you drive past.
+
 For a close look at the shopfronts, select **Theatre District** in rain with **Max Max Max +**. In **Chase**, hold **Z** and move the mouse around the car. Watch the shop lights give way to the car’s reflection in puddles. Swing around to the front and press **L** to see the headlight streaks switch off and on.
 
 To see the lights under the stacked expressways, start at **Port Adams** and follow Gotham Parkway.

@@ -34,6 +34,7 @@ const {AmbientLight,InstancedMesh}=await import('three')
 const {lampGlow,headlampPosition}=await import('../headlights.js')
 const {bindWeather}=await import('../wet-weather.js')
 const {nightPaint,illumination,prepareGothamView}=await import('../gotham-light.js')
+const {shopGlass}=await import('../gotham-finish.js')
 const {cityCamera}=await import('../monaco-post.js')
 const {frontLighting}=await import('../batmobile-intakes.js')
 hooks.deregister()
@@ -381,6 +382,40 @@ test('Gotham paint keeps the Batmobile headlights distinct from the emissive eng
     assert.equal(lights.material.customProgramCacheKey(),original)
   }
   finish.dispose()
+})
+
+test('parked glass shares the shop reflections on Max and stays tinted without a cube on Performance',()=>{
+  const keys=new Set()
+  for(const max of [false,true]){
+    const meshes=streetMeshes(),plan=new Texture()
+    const car=meshes.coachwork=new Mesh()
+    if(max)meshes.panes=new Mesh(undefined,shopGlass().mat)
+    const lights=illumination(meshes,plan)
+    const finish=nightPaint(new Scene(),{panes:meshes.panes,coachwork:car},plan,max)
+    const variants=buildingFinishes()
+    variants.apply(car,buildingRanges(max).form)
+    keys.add(car.material.customProgramCacheKey())
+    const shader={uniforms:{},vertexShader:'#include <color_vertex>\n#include <begin_vertex>',
+      fragmentShader:'#include <opaque_fragment>'}
+    car.material.onBeforeCompile(shader)
+    assert.ok(shader.vertexShader.includes('mat3(instanceMatrix)*normal'))
+    const cabin=shader.fragmentShader.includes('smoothstep(16.,36.,length(localSurface))')
+    assert.equal(cabin,max)
+    const probe=shader.uniforms.parkReflections
+    if(max){
+      assert.equal(probe,meshes.panes.material.userData.streetGlass)
+      assert.ok(probe.value.isCubeTexture)
+    }else{
+      assert.equal(probe,undefined)
+      assert.ok(!shader.fragmentShader.includes('samplerCube'))
+      assert.ok(shader.fragmentShader.includes('cityLight(poolPos)'))
+    }
+    variants.dispose()
+    finish.dispose()
+    lights.dispose()
+    plan.dispose()
+  }
+  assert.equal(keys.size,2)
 })
 
 test('Gotham bodywork shares a street probe and releases it when returning to the garage',t=>{

@@ -46,7 +46,16 @@ function wheels(mat,f,p,side,axle,fine,distant,mid){
   if(distant){
     band(1,-tire,1,-.037,rubber,4)
     band(1,-.037,rim,-.018,rubber,4)
-    band(rim,-.018,0,-.018,0x67747e,4)
+    // Match the dark barrel visible before the spokes fade in. Three
+    // quads fill the octagon without a fan of collapsed triangles.
+    const hub=i=>at(i,rim,-.018)
+    for(let i=4;i<28;i+=8)mat.quad(hub(0),hub(i),hub(i+4),hub(i+8),trim)
+    return
+  }
+  if(!fine&&mid){
+    band(1,-tire,1,-.032,rubber)
+    band(1,-.032,rim,-.022,rubber)
+    band(rim,-.022,0,-.055,trim)
     return
   }
   if(!fine){
@@ -97,48 +106,58 @@ function wheels(mat,f,p,side,axle,fine,distant,mid){
 
 // The lips turn around the tyre tread and into a dark wheel well.
 // Keep the body below the hub on the straight sections between wheels.
-function wing(mat,f,p,s,distant){
+function wing(mat,f,p,s,distant,compact){
   const {w,flank,front,rear,shoulder,r,utility}=p
   const at=(z,y,d)=>f.at(s*(w+d),y,z)
   const rail=z=>at(z,shoulder(z)-.075,-.012)
   const mid=r+.014,edge=r+.048,sill=utility?.218:.159
   function skirt(a,b){
-    const span=(z,t)=>at(z,lerp(mid,shoulder(z)-.075,t),-.031)
-    mat.quad(at(a,sill,-.071),at(b,sill,-.071),at(b,sill+.052,-.026),at(a,sill+.052,-.026),utility?trim:paint,undefined,.62)
-    mat.quad(at(a,sill+.052,-.026),at(b,sill+.052,-.026),span(b,0),span(a,0),paint,undefined,.68)
-    mat.quad(span(a,0),span(b,0),rail(b),rail(a),paint,undefined,.87)
+    const lower=z=>at(z,sill,-.071),waist=z=>at(z,mid,-.031)
+    if(distant)mat.quad(lower(a),lower(b),waist(b),waist(a),paint,undefined,.65)
+    else{
+      const fold=z=>at(z,sill+.052,-.026)
+      mat.quad(lower(a),lower(b),fold(b),fold(a),utility?trim:paint,undefined,.62)
+      mat.quad(fold(a),fold(b),waist(b),waist(a),paint,undefined,.68)
+    }
+    mat.quad(waist(a),waist(b),rail(b),rail(a),paint,undefined,.87)
   }
   skirt(-flank,front-edge)
   skirt(front+edge,rear-edge)
   skirt(rear+edge,flank)
+  const step=distant?4:compact?2:1
   for(const center of [front,rear]){
     function lip(i,rad,d){
       const [a,b]=arc[i]
       return at(center+a*rad,mid+b*rad,d)
     }
-    for(let i=0;i<16;i+=distant?4:1){
-      const a=lip(i,edge,.001)
+    const z=j=>center+edge*arc[j][0]
+    for(let i=0;i<16;i+=step){
+      const j=i+step,a=lip(i,edge,.001),b=lip(j,edge,.001)
       if(distant){
-        const j=i+4
-        mat.quad(a,lip(j,edge,.001),rail(center+edge*arc[j][0]),rail(center+edge*arc[i][0]),paint)
+        mat.quad(a,b,rail(z(j)),rail(z(i)),paint)
         continue
       }
-      const b=lip(i+1,edge,.001)
-      const inner=lip(i,r+.025,.004),next=lip(i+1,r+.025,.004)
+      const inner=lip(i,r+.025,.004),next=lip(j,r+.025,.004)
       mat.quad(a,b,next,inner,utility?trim:paint,undefined,1.3)
-      mat.quad(inner,next,lip(i+1,r+.025,-.216),lip(i,r+.025,-.216),well)
-      const z=j=>center+edge*arc[j][0]
-      mat.quad(a,b,rail(z(i+1)),rail(z(i)),paint,undefined,.95+.15*arc[i][1])
+      mat.quad(inner,next,lip(j,r+.025,-.216),lip(i,r+.025,-.216),well)
+      mat.quad(a,b,rail(z(j)),rail(z(i)),paint,undefined,.95+.15*arc[i][1])
     }
     for(const k of [-1,1]){
       const v=center+k*edge
+      if(distant){
+        mat.quad(at(v,sill,-.071),rail(v),at(v,mid,.001),at(v,sill,-.007),paint)
+        continue
+      }
       mat.quad(at(v,sill,-.071),at(v,mid,-.031),at(v,mid,.001),at(v,sill,-.007),paint)
       mat.quad(at(v,mid,-.031),rail(v),at(v,mid,.001),at(v,mid,.001),paint)
       mat.quad(at(v,sill,-.007),at(v,mid,.001),at(v,mid,-.224),at(v,sill,-.224),well)
     }
   }
   const line=(z,d,y)=>at(z,shoulder(z)+y,d)
-  for(const [a,b] of [[-flank,front],[front,rear],[rear,flank]]){
+  if(distant){
+    const top=z=>line(z,-.041,-.011)
+    mat.quad(rail(-flank),rail(flank),top(flank),top(-flank),paint,undefined,1.18)
+  }else for(const [a,b] of [[-flank,front],[front,rear],[rear,flank]]){
     mat.quad(rail(a),rail(b),line(b,-.003,-.047),line(a,-.003,-.047),paint,undefined,.74)
     mat.quad(line(a,-.003,-.047),line(b,-.003,-.047),line(b,-.012,-.031),line(a,-.012,-.031),paint,undefined,1.66)
     mat.quad(line(a,-.012,-.031),line(b,-.012,-.031),line(b,-.041,-.011),line(a,-.041,-.011),paint,undefined,1.24)
@@ -160,7 +179,7 @@ function bumper(p,end,u,t){
   const [y,d]=bands[t]
   return [(w-corner-a*(corner+d)),y,z+end*d*b]
 }
-function valance(mat,f,p,end,distant){
+function valance(mat,f,p,end,distant,compact){
   const {w,corner,flank}=p
   const rings=slices.map(pt=>Array.from({length:10},(_,i)=>bumper(p,end,pt,i)))
   const ridge=(s,j)=>rings[j].map(([x,y,v])=>f.at(s*x,y,v))
@@ -172,13 +191,15 @@ function valance(mat,f,p,end,distant){
     for(let j=0;j<5;j++){
       const a=wraps[path[j]],b=wraps[path[j+1]]
       mat.quad(a[0],b[0],b[3],a[3],p.utility?trim:paint,undefined,.69)
-      mat.quad(a[3],b[3],b[9],a[9],paint)
+      mat.quad(a[3],b[3],b[9],a[9],paint,undefined,.91)
     }
   }
+  const bands=compact?[0,1,3,6,7,9]:[0,1,2,3,4,5,6,7,8,9]
   if(!distant)for(let i=0;i<wraps.length-1;i++){
     const a=wraps[i],b=wraps[i+1]
-    for(let j=0;j<9;j++){
-      mat.quad(a[j],b[j],b[j+1],a[j+1],j<trimHeight?trim:paint,undefined,sheen[j])
+    for(let k=1;k<bands.length;k++){
+      const j=bands[k-1],h=bands[k]
+      mat.quad(a[j],b[j],b[h],a[h],j<trimHeight?trim:paint,undefined,sheen[j])
     }
   }
   const back=end*flank
@@ -202,12 +223,12 @@ function roofLine(p,u,v){
   return p.h-.05*(u/p.top)**4-.039*(2*(v-p.roofA)/(p.roofB-p.roofA)-1)**2
 }
 
-function panels(mat,f,p,distant){
+function panels(mat,f,p,distant,compact){
   const {flank,nose,tail,w,l,bottom,top,roofA,roofB,corner,crown}=p
   const at=(u,v)=>f.at(u,crown(u,v),v)
   for(const s of sides){
-    wing(mat,f,p,s,distant)
-    valance(mat,f,p,s,distant)
+    wing(mat,f,p,s,distant,compact)
+    valance(mat,f,p,s,distant,compact)
     const x=s*(w-.041),mid=s*(w-corner)
     const A=at(x,-flank),B=at(x,flank)
     mat.quad(A,B,at(s*bottom,flank),at(s*bottom,-flank),paint,undefined,1.18)
@@ -227,7 +248,9 @@ function panels(mat,f,p,distant){
       return f.at(u,roofLine(p,u,v),v)
     }
     if(distant){
-      mat.quad(panel(0,0),panel(4,0),panel(4,3),panel(0,3),paint,undefined,1.18)
+      for(let j=0;j<3;j++){
+        mat.quad(panel(0,j),panel(4,j),panel(4,j+1),panel(0,j+1),paint,undefined,1.18)
+      }
       continue
     }
     for(let i=0;i<4;i++)for(let j=0;j<3;j++){
@@ -242,7 +265,9 @@ function panels(mat,f,p,distant){
 function greenhouse(b,f,p,detail,distant){
   const {bottom,top,nose,tail,roofA,roofB,crown,van,type}=p
   const mat=b.props
-  const spans=[-1,-.95,-.86,-.57,0,.57,.86,.95,1]
+  // Keep every pillar at the same station. Only the curvature of
+  // the glazing and the thickness of its seals change with distance.
+  const spans=distant?[-1,-.95,0,.95,1]:[-1,-.95,-.86,-.57,0,.57,.86,.95,1]
   for(const s of sides){
     const v=s<0?nose:tail,edge=s<0?roofA:roofB
     const point=(u,t,lift=0)=>{
@@ -252,8 +277,7 @@ function greenhouse(b,f,p,detail,distant){
     const seal=(a,c,lo,hi,tint,gain=1)=>{
       mat.quad(point(a,lo),point(c,lo),point(c,hi),point(a,hi),tint,undefined,gain)
     }
-    if(distant)seal(-1,1,0,1,van&&s>0?paint:glass)
-    else if(detail){
+    if(detail){
       // Share the six curved sections with the seal below. Use byte-sized
       // U coordinates so the rest of the city's panes stay compact. Side
       // windows use 2–3, windscreens 8–108 and backlights 128–228.
@@ -271,19 +295,13 @@ function greenhouse(b,f,p,detail,distant){
       for(let i=0;i<spans.length-1;i++){
         const a=spans[i],c=spans[i+1]
         seal(a,c,0,.071,rubber)
-        seal(a,c,.071,.93,i===0||i===7?paint:glass,1.07)
+        seal(a,c,.071,.93,i===0||i===spans.length-2?paint:glass,1.07)
         seal(a,c,.93,1,rubber)
       }
     }
     const side=(d,t,lift=0)=>{
       const z=lerp(nose,tail,d),q=lerp(roofA,roofB,d)
       return f.at(s*(lerp(bottom,top,t)+lift),lerp(crown(bottom,z),roofLine(p,top,q),t),lerp(z,q,t))
-    }
-    if(distant){
-      const d=van?.395:1
-      mat.quad(side(0,0),side(d,0),side(d,1),side(0,1),glass)
-      if(van)mat.quad(side(d,0),side(1,0),side(1,1),side(d,1),paint)
-      continue
     }
     const posts=van?[0,.021,.394,.435,1]:type===3?[0,.019,.592,.623,.856,.915,1]:
       [0,.021,.462,.499,.814,.84,.927,.952,1]
@@ -295,17 +313,21 @@ function greenhouse(b,f,p,detail,distant){
         continue
       }
       const seal=(lo,hi,tint,gain=1)=>mat.quad(side(a,lo),side(c,lo),side(c,hi),side(a,hi),tint,undefined,gain)
-      seal(0,.035,van&&i>1?paint:steel)
-      seal(.035,.072,van&&i>1?paint:rubber)
-      seal(.072,.94,pillar?(i===2&&!van?rubber:paint):glass,.94)
-      seal(.94,1,pillar?paint:trim)
+      const tint=pillar?(i===2&&!van?rubber:paint):glass
+      if(distant)seal(0,1,tint,.94)
+      else{
+        seal(0,.035,van&&i>1?paint:steel)
+        seal(.035,.072,van&&i>1?paint:rubber)
+        seal(.072,.94,tint,.94)
+        seal(.94,1,pillar?paint:trim)
+      }
     }
   }
 }
 
 // Sweep the lamp lenses from a flat centre to the curved bumper corners.
 // Break the UVs at the same stations as the painted skin underneath.
-function lamps(b,f,p,s,end,detail){
+function lamps(b,f,p,s,end,detail,distant){
   const {w,corner,type,shoulder,l}=p
   const head=end<0
   const uv=head?poster(headlamp(type)):rearLens(type)
@@ -335,6 +357,10 @@ function lamps(b,f,p,s,end,detail){
         0xffffff,[u(i),uv[1],u(i+1),uv[3]],.69)
     }else{
       const strip=(a,c,d,tint)=>b.props.quad(at(i,a,d),at(i+1,a,d),at(i+1,c,d),at(i,c,d),tint)
+      if(distant){
+        strip(-.52,.52,.004,head?0x495a6d:0x952023)
+        continue
+      }
       strip(-.544,.54,.002,trim)
       strip(-.45,.44,.004,head?0x455568:0x952023)
       strip(.48,.544,.007,head?satin:0xc04e42)
@@ -361,23 +387,20 @@ function badge(mat,f,type,end,l,y){
   }
 }
 
-function trunk(b,f,p,seed,detail,distant){
+function trunk(b,f,p,seed,detail,distant,compact){
   const {w,l,type,utility,shoulder}=p
   const mat=b.props
-  const box=(...args)=>f.box(...args,mat)
+  const box=(u,y,v,w,h,d,color)=>{
+    // Keep the front surface against the same lens or plate decal
+    // when the sides and back are too small to resolve.
+    if(distant||compact&&d<.05)f.wall(mat,u,y,v+Math.sign(v)*d*.5,w,h,undefined,color)
+    else f.box(u,y,v,w,h,d,color,mat)
+  }
   const y=shoulder(-l)-.183
   const full=type===2||type===1
   const gw=w*(full?.662:type===3?.561:.658),gh=full?.28:.212
-  if(distant){
-    f.wall(mat,0,y,-l-.013,gw,gh,undefined,rubber)
-    for(const s of sides){
-      f.wall(mat,s*w*.522,y,-l-.007,w*.337,.146,undefined,steel)
-      f.wall(mat,s*w*.522,shoulder(l)-.18,l+.007,w*.337,.141,undefined,0xa82820)
-    }
-    return
-  }
   for(const end of sides){
-    for(const s of sides)lamps(b,f,p,s,end,detail)
+    for(const s of sides)lamps(b,f,p,s,end,detail,distant)
     const rear=end>0
     const py=rear?.464:Math.max(.428,y-gh*.5-.088)
     const pw=rear?.361:.368
@@ -403,9 +426,9 @@ function trunk(b,f,p,seed,detail,distant){
   box(0,y,-l+.014,gw+.026,gh+.027,.043,rubber)
   box(0,.331,-l+.006,w*1.02,.094,.033,well)
   for(let i=0;i<3;i++)box(0,.302+i*.029,-l-.011,w*.946,.01,.012,steel)
-  badge(mat,f,type,-1,l,y+.004)
+  if(!distant)badge(mat,f,type,-1,l,y+.004)
   box(0,.612,l-.003,w*(type===3?.43:.682),.018,.026,steel)
-  badge(mat,f,type,1,l,shoulder(l)-.182)
+  if(!distant)badge(mat,f,type,1,l,shoulder(l)-.182)
   for(const s of sides){
     box(s*w*.55,.243,l-.043,.146,.075,.127,steel)
     box(s*w*.55,.242,l+.022,.12,.056,.012,well)
@@ -540,15 +563,17 @@ export function coachwork(b,f,profile,seed,near,template){
   const distant=template==='distant',mid=template==='middle'
   if(template){
     const mat=near?b.relief:b.props
-    for(const s of sides)for(const z of [profile.front,profile.rear])wheels(mat,f,profile,s,z,near,distant,mid)
+    for(const s of sides)for(const z of [profile.front,profile.rear]){
+      wheels(mat,f,profile,s,z,near,distant,mid||template==='cabin')
+    }
     if(near&&!mid)cabin(mat,f,profile)
     if(near)brightwork(mat,f,profile)
-    else panels(mat,f,profile,distant)
+    else panels(mat,f,profile,distant,mid)
   }
   // The base model owns the glasshouse and bumper. The nearby
   // street owns the plate, lens and glass quads on their shared sheets.
   if((template&&!near)||(!template&&near)){
     greenhouse(b,f,profile,near,distant)
-    trunk(b,f,profile,seed,near,distant)
+    trunk(b,f,profile,seed,near,distant,mid)
   }
 }
