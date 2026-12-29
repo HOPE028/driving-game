@@ -30,9 +30,10 @@ const {trimBatch}=await import('../gotham-trim.js')
 const {scenerySections}=await import('../scenery-culling.js')
 const {Group,Vector3,Box3,DynamicDrawUsage,CanvasTexture,DataTexture,Texture}=await import('three')
 const {CubeCamera,PerspectiveCamera,Scene,Mesh,MeshStandardMaterial,BoxGeometry}=await import('three')
+const {AmbientLight,InstancedMesh}=await import('three')
 const {lampGlow,headlampPosition}=await import('../headlights.js')
 const {bindWeather}=await import('../wet-weather.js')
-const {nightPaint,illumination}=await import('../gotham-light.js')
+const {nightPaint,illumination,prepareGothamView}=await import('../gotham-light.js')
 const {cityCamera}=await import('../monaco-post.js')
 const {frontLighting}=await import('../batmobile-intakes.js')
 hooks.deregister()
@@ -219,6 +220,99 @@ test('Gotham puddles follow the car between street captures and leave secondary 
   assert.equal(clear.getHex(),0x112233)
   lights.dispose()
   assert.equal(freed,1)
+})
+
+test('Midtown prepares hidden trees and the street shaders once in the driving view, before the river mirrors',()=>{
+  const scene=new Scene(),root=new Group(),reflected=new Scene(),camera=new PerspectiveCamera()
+  const signal=new Mesh(),walk=new Mesh(),park=new InstancedMesh(new BoxGeometry(),new MeshStandardMaterial(),5)
+  const data=new DataTexture()
+  signal.material.map=data
+  walk.material.map=data
+  park.geometry.setAttribute('botany',park.geometry.attributes.position)
+  park.count=0
+  park.visible=false
+  root.add(walk,park,signal)
+  scene.add(root,new AmbientLight())
+  const events=[],draws=[]
+  let unloaded=0,treeUploads=0,target
+  const rear={width:384},main={isCityView:true,warmReduced:{width:4}}
+  const before=scene.onBeforeRender=()=>events.push('weather')
+  const renderer={
+    autoClear:true,info:{programs:[]},
+    compile(group,eye,original){
+      assert.equal(eye,camera)
+      assert.equal(original,scene)
+      assert.deepEqual(group.children,[walk,signal,park])
+      events.push('shaders')
+    },
+    initTexture(image){assert.equal(image,data);events.push('image')},
+    setRenderTarget(t){target=t},
+    render(layers){
+      assert.equal(this.autoClear,false)
+      const meshes=layers.children.filter(m=>m.isMesh)
+      assert.deepEqual(meshes.map(m=>m.material),[walk.material,signal.material,park.material])
+      const [ground,lights,tree]=meshes
+      assert.equal(ground.geometry,lights.geometry)
+      assert.deepEqual([...ground.geometry.attributes.position.array],Array(9).fill(0))
+      assert.equal(tree.geometry,park.geometry)
+      assert.equal(tree.count,1)
+      assert.equal(tree.scale.length(),0)
+      if(target===main){
+        for(const obj of [ground.geometry,tree])obj.addEventListener('dispose',()=>unloaded++)
+      }else if(target!==main.warmReduced){
+        assert.equal(target.width,4)
+        target.addEventListener('dispose',()=>unloaded++)
+      }
+      draws.push(target)
+    }
+  }
+  const trees={prepare(){treeUploads++}}
+  const mirrors=[{reflect(){events.push('river')}}]
+  const remove=prepareGothamView(scene,{root,meshes:{walk,signals:signal,road:new Mesh()},trees,reflected},mirrors)
+  function render(t){
+    target=t
+    scene.onBeforeRender(renderer,scene,camera,t)
+    assert.equal(target,t)
+    assert.equal(renderer.autoClear,true)
+  }
+  render(rear)
+  assert.deepEqual(draws,[])
+  render(main)
+  render(main)
+  assert.deepEqual(events,['weather','river','shaders','image','weather','river','weather','river'])
+  assert.equal(draws.length,3)
+  assert.equal(draws[0],main)
+  assert.equal(draws[2],main.warmReduced)
+  assert.equal(treeUploads,1)
+  assert.equal(unloaded,3)
+  assert.equal(reflected.children.length,1)
+  assert.equal(park.count,0)
+  assert.equal(park.visible,false)
+  assert.ok(root.children.every(m=>m.parent===root))
+  remove()
+  assert.equal(scene.onBeforeRender,before)
+})
+
+test('a failed warm-up draw restores the driving surface and releases the temporary target',()=>{
+  const scene=new Scene(),main={isCityView:true},reflected=new Scene(),root=new Group()
+  const mesh=new Mesh()
+  root.add(mesh)
+  let target=main,disposed=0
+  const renderer={
+    autoClear:true,info:{programs:[]},compile(){},
+    setRenderTarget(t){target=t},
+    render(){
+      if(target===main)return
+      target.addEventListener('dispose',()=>disposed++)
+      throw Error('interrupted')
+    }
+  }
+  const remove=prepareGothamView(scene,{root,meshes:{pylons:mesh},trees:{},reflected},[])
+  assert.throws(()=>scene.onBeforeRender(renderer,scene,new PerspectiveCamera(),main),/interrupted/)
+  assert.equal(renderer.autoClear,true)
+  assert.equal(target,main)
+  assert.equal(disposed,1)
+  remove()
 })
 
 test('Automatic prepares the single-sample Gotham view once, without presenting it or retaining its depth buffer',()=>{

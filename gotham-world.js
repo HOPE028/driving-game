@@ -9,10 +9,9 @@ import {pedestrianSignals} from './gotham-walk.js'
 import {signals} from './city-roads.js'
 import {wallSheet} from './gotham-photos.js'
 import {images,loadImages} from './monaco-textures.js'
-import {copySceneLights} from './monaco-reflections.js'
 import {nightAtlas,screenAtlas} from './gotham-art.js'
 import {lamplight,lampShader} from './gotham-lamplight.js'
-import {halos,illumination,nightPaint} from './gotham-light.js'
+import {halos,illumination,nightPaint,prepareGothamView} from './gotham-light.js'
 import {rainRoof} from './gotham-rain.js'
 import {coverSize,buildCover} from './gotham-underpass.js'
 import {bridgeMetal} from './gotham-viaduct.js'
@@ -409,90 +408,8 @@ function countyWorld(root,max,scene,city,spawn,scans,photos,ultra,buildings,frei
   const {stops,occupied}=busStops(city,trees.sites)
   b.atStop=occupied
   const blocks=countyStream(root,b,city,max,weather,finish,lights,city.junctions.nodes,spawn,[...docks,...trees.sites,...spans,...stops])
-  // A tree behind the car and a factory around the corner may be
-  // invisible at spawn. Compile one example per material in the same
-  // colour space as the first driving frame, before the view is culled.
   const mirror=max?riverMirror(scene,meshes,water.surface,blocks.reflectShore,ultra):null
-  const before=scene.onBeforeRender
-  let pending=true
-  function prepare(renderer,active,camera,target){
-    if(pending&&(!target||target.isCityView)){
-      pending=false
-      const samples=new T.Group(),layers=new T.Scene(),seen=new Set()
-      function include(mesh){
-        // The initially empty holders also carry a real, shared material.
-        // Compile them now so the first cargo block across a river does
-        // not have to link its program during a high-speed crossing.
-        if(!mesh.isMesh||seen.has(mesh.material))return
-        seen.add(mesh.material)
-        // Borrow the drawables without reparenting or cloning them.
-        samples.children.push(mesh)
-      }
-      root.traverse(include)
-      blocks.prepareLayers(meshes,mesh=>{
-        include(mesh)
-        layers.add(mesh)
-      })
-      renderer.compile(samples,camera,scene)
-      for(const program of renderer.info.programs)program.getUniforms()
-      // A linked program can still incur a long first texture upload.
-      // Include maps carried by the empty batches as well.
-      trees.prepare?.(renderer)
-      const maps=new Set()
-      for(const mat of seen)if(mat.map)maps.add(mat.map)
-      for(const map of maps)if(map.image&&!map.isRenderTargetTexture)renderer.initTexture(map)
-      // Some drivers defer the native pipeline until a draw against
-      // the actual target. A triangle with zero area writes no pixels.
-      // Use the same position, colour and UV layout as a new facade.
-      const triangle=new T.BufferGeometry()
-      for(const [key,size] of [['position',3],['color',3],['uv',2]]){
-        triangle.setAttribute(key,new T.BufferAttribute(new Float32Array(3*size),size))
-      }
-      triangle.setIndex([0,1,2])
-      layers.fog=scene.fog
-      for(const mesh of layers.children)mesh.geometry=triangle
-      for(const mesh of Object.values(meshes)){
-        if(mesh!==meshes.coachwork)layers.add(new T.Mesh(triangle,mesh.material))
-      }
-      // The trees and parked cars have their own vertex attributes.
-      // Draw one collapsed instance without touching the live counts.
-      // Traffic models are already drawn by the driving warm-up.
-      for(const mesh of samples.children){
-        if(!mesh.isInstancedMesh)continue
-        const {botany,bodyPaint}=mesh.geometry.attributes
-        if(!botany&&!bodyPaint)continue
-        const sample=new T.InstancedMesh(mesh.geometry,mesh.material,1)
-        sample.scale.setScalar(0)
-        if(mesh.instanceColor)sample.setColorAt(0,new T.Color())
-        layers.add(sample)
-      }
-      for(const mesh of layers.children)mesh.frustumCulled=false
-      copySceneLights(scene,layers,weather.reflected)
-      // The rear view, wet road and paint probe use linear RGBA8.
-      // They can see a new block before the driver faces it.
-      const reflection=new T.WebGLRenderTarget(4,4)
-      const clear=renderer.autoClear
-      try{
-        renderer.autoClear=false
-        renderer.render(layers,camera)
-        renderer.setRenderTarget(reflection)
-        renderer.render(layers,camera)
-        if(target?.warmReduced){
-          renderer.setRenderTarget(target.warmReduced)
-          renderer.render(layers,camera)
-        }
-      }finally{
-        renderer.setRenderTarget(target)
-        renderer.autoClear=clear
-        reflection.dispose()
-        for(const mesh of layers.children)if(mesh.isInstancedMesh)mesh.dispose()
-        triangle.dispose()
-      }
-    }
-    before.call(this,renderer,active,camera,target)
-    mirror?.reflect(renderer,camera)
-  }
-  scene.onBeforeRender=prepare
+  const removeView=prepareGothamView(scene,{root,meshes,trees,reflected:weather.reflected,blocks},mirror?[mirror]:[])
   const removeCulling=cullScenery(scene,Object.values(meshes),(frustum,camera,{clip})=>{
     blocks.select(frustum,camera,water.select,trees.selectTrees,clip)
   })
@@ -524,7 +441,7 @@ function countyWorld(root,max,scene,city,spawn,scans,photos,ultra,buildings,frei
       mirror?.dispose()
       blocks.dispose()
       removeCulling()
-      if(scene.onBeforeRender===prepare)scene.onBeforeRender=before
+      removeView()
       if(ready){
         for(const {image} of ready.values())image.close()
         ready.clear()

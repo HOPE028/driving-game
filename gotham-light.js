@@ -9,7 +9,7 @@ import {Batch} from './scenery.js'
 import {mapLighting} from './night-lighting.js'
 import {headlampPosition,tailLampPosition,reverseLampPosition} from './headlights.js'
 import {cityCamera} from './monaco-post.js'
-import {streetProbe,coat,glazing,wetFinish} from './monaco-reflections.js'
+import {copySceneLights,streetProbe,coat,glazing,wetFinish} from './monaco-reflections.js'
 import {createTunnelEcho} from './monaco-audio.js'
 import {trafficFilm,trafficCoordinates,asphaltFilm,markingFilm} from './gotham-asphalt.js'
 import {pavingLight,reliefLight,concreteWear} from './gotham-finish.js'
@@ -506,6 +506,108 @@ export function illumination(meshes,map,scans,ultra=false,weather){
       puddle?.dispose()
       for(const item of Object.values(detail))item.value.dispose()
     }
+  }
+}
+
+// A first look at a pavement, a traffic light or a tree can otherwise
+// link a shader and upload its textures in the middle of a drive.
+function warmMaterials(renderer,scene,camera,target,{root,meshes,trees,reflected,blocks}){
+  const samples=new T.Group(),layers=new T.Scene(),seen=new Set()
+  function include(mesh){
+    // Borrow one drawable per material without changing its parent.
+    if(!mesh.isMesh||seen.has(mesh.material))return
+    seen.add(mesh.material)
+    samples.children.push(mesh)
+  }
+  // The original map already draws its skyline and pavement base on
+  // launch. Prepare the street details hidden beyond the first bend.
+  // The delineators also cover the elevated train's vertex colours.
+  const batches=blocks?Object.values(meshes):
+    ['walk','relief','signals','trees','pylons'].map(key=>meshes[key]).filter(Boolean)
+  if(blocks){
+    // The county also has empty holders for future blocks and separate
+    // materials for street detail that fades in on approach.
+    root.traverse(include)
+    blocks.prepareLayers(meshes,mesh=>{
+      include(mesh)
+      layers.add(mesh)
+    })
+  }else{
+    // The detailed canopy uses one shader across all tree species.
+    for(const mesh of batches)include(mesh)
+    const canopy=root.children.find(m=>m.isInstancedMesh&&m.geometry.attributes.botany)
+    if(canopy)include(canopy)
+  }
+  renderer.compile(samples,camera,scene)
+  for(const program of renderer.info.programs)program.getUniforms()
+  trees.prepare?.(renderer)
+  const maps=new Set()
+  for(const mat of seen)if(mat.map)maps.add(mat.map)
+  for(const map of maps)if(map.image&&!map.isRenderTargetTexture)renderer.initTexture(map)
+
+  // Some drivers defer the native pipeline until a draw against the
+  // actual target. A triangle with zero area writes no pixels.
+  const triangle=new T.BufferGeometry()
+  for(const [key,size] of [['position',3],['color',3],['uv',2]]){
+    triangle.setAttribute(key,new T.BufferAttribute(new Float32Array(3*size),size))
+  }
+  triangle.setIndex([0,1,2])
+  layers.fog=scene.fog
+  for(const mesh of layers.children)mesh.geometry=triangle
+  for(const mesh of batches){
+    if(mesh!==meshes.coachwork)layers.add(new T.Mesh(triangle,mesh.material))
+  }
+  // Trees and parked cars have their own attributes. Collapse a single
+  // instance without touching the live instance counts or transforms.
+  for(const mesh of samples.children){
+    if(!mesh.isInstancedMesh)continue
+    const {botany,bodyPaint}=mesh.geometry.attributes
+    if(!botany&&!bodyPaint)continue
+    const sample=new T.InstancedMesh(mesh.geometry,mesh.material,1)
+    sample.scale.setScalar(0)
+    if(mesh.instanceColor)sample.setColorAt(0,new T.Color())
+    layers.add(sample)
+  }
+  for(const mesh of layers.children)mesh.frustumCulled=false
+  copySceneLights(scene,layers,reflected)
+  // The rear view, wet road and paint probe use linear RGBA8. They
+  // can see a new block before the driver faces it.
+  const reflection=new T.WebGLRenderTarget(4,4)
+  const clear=renderer.autoClear
+  try{
+    renderer.autoClear=false
+    renderer.render(layers,camera)
+    renderer.setRenderTarget(reflection)
+    renderer.render(layers,camera)
+    if(target?.warmReduced){
+      renderer.setRenderTarget(target.warmReduced)
+      renderer.render(layers,camera)
+    }
+  }finally{
+    renderer.setRenderTarget(target)
+    renderer.autoClear=clear
+    reflection.dispose()
+    for(const mesh of layers.children)if(mesh.isInstancedMesh)mesh.dispose()
+    triangle.dispose()
+  }
+}
+
+// Install before scenery culling. The rear mirror may render first, so
+// wait for the main colour target when preparing the driving shaders.
+export function prepareGothamView(scene,city,mirrors){
+  const before=scene.onBeforeRender
+  let pending=true
+  function prepare(renderer,active,camera,target){
+    if(pending&&(!target||target.isCityView)){
+      pending=false
+      warmMaterials(renderer,scene,camera,target,city)
+    }
+    before.call(this,renderer,active,camera,target)
+    for(const mirror of mirrors)mirror.reflect(renderer,camera)
+  }
+  scene.onBeforeRender=prepare
+  return ()=>{
+    if(scene.onBeforeRender===prepare)scene.onBeforeRender=before
   }
 }
 

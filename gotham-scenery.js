@@ -25,7 +25,7 @@ import {landscape} from './gotham-parks.js'
 import {buildExpressways,roadClearance} from './gotham-bay-art.js'
 import {expresswayMetal} from './gotham-viaduct.js'
 import {buildHighway} from './gotham-highway.js'
-import {lamps,illumination,nightPaint,river} from './gotham-light.js'
+import {lamps,illumination,nightPaint,river,prepareGothamView} from './gotham-light.js'
 
 export async function loadGotham(detailed=true){
   const {asphalt,aggregate,concrete,wood,leaves,cutout}=images
@@ -97,7 +97,6 @@ function gothamScenery(root,max,scene,buildings,scans,photos){
   b.solids.debris=cityDebris(root,max,gotham.heightNear)
   // The inner channel sits 4.15 m above the harbour. Draw it first so
   // only visible water asks for a reflection at its own elevation.
-  const before=scene.onBeforeRender
   const mirrors=[]
   if(max){
     const shore=shorelineTiles(meshes)
@@ -105,11 +104,8 @@ function gothamScenery(root,max,scene,buildings,scans,photos){
       meshes[key].renderOrder=key==='channel'?2:3
       mirrors.push(riverMirror(scene,{},meshes[key],shore,false,b[key].bank))
     }
-    scene.onBeforeRender=function(renderer,active,camera,...rest){
-      before.call(this,renderer,active,camera,...rest)
-      for(const mirror of mirrors)mirror.reflect(renderer,camera)
-    }
   }
+  const removeView=prepareGothamView(scene,{root,meshes,trees,reflected:weather.reflected},mirrors)
   const removeCulling=cullScenery(scene,Object.values(meshes),trees.selectTrees)
   const finish=nightPaint(scene,meshes,lightMap,max)
   const ranges=[]
@@ -153,6 +149,7 @@ function gothamScenery(root,max,scene,buildings,scans,photos){
       finish.dispose()
       for(const mirror of mirrors)mirror.dispose()
       removeCulling()
+      removeView()
       trees.dispose?.()
       weather.dispose()
       light.dispose()
