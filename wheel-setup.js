@@ -1,8 +1,8 @@
 // Both screens preview the same draft. Only Save applies it to the car.
-import { lessons, showLesson } from './wheel-face.js'
+import { buildTilt, lessons, showLesson, tiltPrompt } from './wheel-face.js'
 import { Calibration, defaults } from './wheel-profile.js'
 import { validTuning } from './wheel-protocol.js'
-import { lockRange, practiceAngle, steeringPreview, wrap } from './wheel-tilt.js'
+import { lockRange, practiceAngle, steeringPreview, upright, wrap } from './wheel-tilt.js'
 
 const el = id => document.getElementById(id)
 export class WheelSetup {
@@ -13,6 +13,8 @@ export class WheelSetup {
     this.root = el('training')
     this.face = el('jolt')
     this.root.append(el('tuningPanel').content)
+    this.tilt = el('phoneTilt')
+    buildTilt(this.tilt)
     for (const field of ['lock', 'dead']) {
       const step = field === 'lock' ? lockRange.step : 1
       el(field + 'Down').onclick = () => this.adjust({ [field]: this.session.profile[field] - step })
@@ -92,13 +94,17 @@ export class WheelSetup {
     this.next = now + 32
     const progress = stage === 'center' ? (s.still.since === null ? 0 : (now - s.still.since) / 700)
       : (stage === 'left' ? this.turn : stage === 'right' ? -this.turn : 0) / practiceAngle
-    if (change || force) {
+    const tilt = stage === 'center' && !upright(this.pitch) ? Math.sign(this.pitch) : 0
+    if (change || force || this.lastTilt !== tilt) {
+      this.lastTilt = tilt
+      this.tilt.hidden = !tilt
       showLesson(this.face, stage === 'pedals' ? this.pedals : null)
+      this.root.classList.toggle('practicing', stage === 'pedals')
       this.root.classList.toggle('review', stage === 'review')
       if (stage === 'review') this.renderSettings(profile)
       else if (stage !== 'pedals') {
         el('tStep').textContent = 'Wheel setup'
-        el('tTitle').textContent = 'Follow the guide on the game screen'
+        el('tTitle').textContent = tilt ? tiltPrompt(this.tilt, tilt) : 'Follow the guide on the game screen'
         el('tDetail').textContent = ''
       }
     }

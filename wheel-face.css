@@ -67,3 +67,57 @@
 .teaching .tried::after{content:"✓";position:absolute;right:.45em;top:.4em;color:var(--green)}
 .teaching .target{background:#ffffff24;box-shadow:0 0 0 3px #fff,0 0 22px #ffffff40}
 .teaching #display>:not(#training){visibility:hidden}
+
+/* The screen faces the driver along +Z. Positive pitch puts the top
+   farther away, so bring it forward. Keep the floor in the XZ plane. */
+.tiltDemo{width:100%;aspect-ratio:1.6;position:relative;container-type:inline-size;pointer-events:none}
+.tiltScene{
+  position:absolute;top:72%;left:50%;width:0;height:0;transform-style:preserve-3d;
+  transform:perspective(180cqw) rotateX(-15deg) rotateY(42deg)
+}
+.tiltFloor{
+  position:absolute;left:-65cqw;top:-65cqw;width:130cqw;height:130cqw;
+  transform:rotateX(90deg) translateZ(-.5cqw);
+  background:linear-gradient(#c0d8f452 .25cqw,transparent .25cqw) center/10cqw 10cqw,
+    linear-gradient(90deg,#c0d8f452 .25cqw,transparent .25cqw) center/10cqw 10cqw,
+    radial-gradient(ellipse 36% 12%,#050910 30%,#38628666 66%,transparent);
+  mask-image:radial-gradient(ellipse 39% 35%,#000 36%,transparent)
+}
+.tiltGoal,.tiltPhone{
+  position:absolute;bottom:0;left:-30cqw;width:60cqw;height:29cqw;border-radius:4cqw;box-sizing:border-box
+}
+.tiltGoal{border:.55cqw dashed #60ecab;background:#60ecab0d;transform-style:preserve-3d}
+/* Right-angle marker at the intersection of the screen and the floor. */
+.tiltGoal::after{
+  content:"";position:absolute;bottom:0;left:104%;width:10cqw;height:8cqw;transform-origin:left;transform:rotateY(-90deg);
+  border:.8cqw solid #60ecab
+}
+.tiltDemo::after{content:"90°";position:absolute;left:82%;bottom:35%;font:700 5cqw/1 var(--face,Arial,sans-serif);color:#60ecab}
+.tiltPhone{
+  border:.7cqw solid #edf5fe;box-shadow:-.7cqw .5cqw #7d93ab,inset 0 0 0 1cqw #040911;
+  background:url(wheel-rim.svg) center / 33% auto no-repeat,linear-gradient(130deg,#516985,#16253a 55%,#0d1420);
+  transform-origin:center bottom;transform:translateZ(.6cqw)
+}
+.tiltPhone::before,.tiltPhone::after{
+  content:"";position:absolute;left:6%;width:17%;top:29%;bottom:12%;border-radius:1cqw;
+  background:repeating-linear-gradient(transparent 0 1.5cqw,#04091166 1.5cqw 2.4cqw) center/70% 68% no-repeat,#ff535c
+}
+.tiltPhone::after{left:auto;right:6%;background-color:#40e5a4}
+.tiltPhone i,.tiltPhone b{position:absolute;left:6%;right:6%;top:11%;height:8%;background:repeating-linear-gradient(100deg,#c4d7e7 0 4cqw,transparent 4cqw 5cqw)}
+.tiltPhone b{right:69%;background:repeating-linear-gradient(100deg,#60ecab 0 4cqw,transparent 4cqw 5cqw)}
+@media(prefers-reduced-motion:no-preference){
+  .tiltPhone{animation:tiltToward 3.2s ease-in-out infinite}
+  .faceDown .tiltPhone{animation-name:tiltAway}
+}
+@keyframes tiltToward{
+  0%,100%{opacity:0}
+  0%,15%{transform:translateZ(.6cqw) rotateX(74deg)}
+  9%,88%{opacity:1}
+  60%,100%{transform:translateZ(.6cqw) rotateX(0deg)}
+}
+@keyframes tiltAway{
+  0%,100%{opacity:0}
+  0%,15%{transform:translateZ(.6cqw) rotateX(-48deg)}
+  9%,88%{opacity:1}
+  60%,100%{transform:translateZ(.6cqw) rotateX(0deg)}
+}

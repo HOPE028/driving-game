@@ -60,5 +60,6 @@ Run from the repository root with the existing test dependencies.
 
 - `npm test` checks controls, calibration, clock matching, simulated loss, jitter, handover, feedback and menu validation.
 - `node tests/wheel-browser.mjs` pairs two Chrome contexts with synthetic tilt and isolated local signaling on direct and forced relay paths. It checks that the same wheel stays connected through a rainy Gotham Plus start with rush-hour traffic.
+- `node tests/wheel-scan.mjs` checks home-screen pairing with a stale saved game, a simulated camera showing the game’s QR code, cancellation, manual entry, both tilt directions and reduced motion.
 - `node tests/webgl.mjs --wheel --track monaco --minutes 30 --rain --cockpit --opponents 1,4 --gpu --auto` adds a wheel to the scripted wet Max lap test. The lap driver still supplies the trajectory.
 - On a real phone, check permission denial, both grips, turning past 90°, multi-touch, screen lock, reconnect, backgrounding, and pedal release. In Expo Go test crash preview, open the wheel during playback and check that scheduled effects stop.

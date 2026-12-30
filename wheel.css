@@ -104,6 +104,23 @@ svg{fill:currentColor}
 }
 #code::placeholder{color:#4a4f58}
 #code:focus{outline:0;border-color:#ff4356}
+#codeForm label{display:block;margin:18px 0 10px;text-align:center;color:#d5d9e0}
+#codeForm button{border:1px solid var(--edge);border-radius:6px;background:#ffffff08}
+#setup button[data-scan],#training [data-scan]{display:flex;align-items:center;justify-content:center;gap:10px}
+[data-scan] svg{width:23px;height:23px;flex:none}
+#startTilt{width:min(90%,36vh);margin:0 auto 12px}
+#setup [data-step=start] [data-scan]{border:1px solid #ffffff52;border-radius:6px;color:white}
+#scanner{
+  width:min(90vw,404px);max-height:90dvh;border:1px solid var(--edge);border-radius:16px;
+  padding:20px;color:var(--ink);background:#101b2b;text-align:center
+}
+#scanner::backdrop{background:#040914eb}
+#scanner[open]{display:flex;flex-direction:column;align-items:center;gap:18px}
+#scanVideo{width:min(100%,46dvh);aspect-ratio:1;object-fit:cover;border-radius:9px;background:#05070a}
+#scanner h2{margin:0;font-size:24px}
+#scanStatus{margin:6px auto 16px;max-width:29ch;color:var(--quiet)}
+#scanner button{display:block;min-height:46px;width:100%;touch-action:manipulation;font-weight:600}
+#typeCode{border-radius:6px;border:1px solid var(--edge);background:#ffffff0b}
 #setup ol{list-style:none;margin:0;padding:0;display:grid;gap:18px}
 #setup li{display:grid;grid-template-columns:46px 1fr;gap:14px;align-items:center}
 #setup li :is(svg,img){width:46px;height:46px;border-radius:11px}
@@ -118,6 +135,16 @@ svg{fill:currentColor}
   #setup p[role=status]{margin-top:6px}
   #setup ol{gap:10px}
   #code{height:60px;font-size:36px}
+  #setup [data-step=start]{display:grid;grid-template-columns:37% 1fr;column-gap:4%;max-width:740px;align-items:center}
+  #startTilt{width:100%;grid-row:1/7}
+  #setup [data-step=start]>:not(#startTilt){grid-column:2}
+  #setup [data-step=start] p:not([role=status]){font-size:15px}
+  #setup [data-step=code]{display:grid;grid-template-columns:1fr 1fr;gap:0 28px;align-items:center}
+  #codeForm{grid-column:2;grid-row:1/4}
+  #codeForm label{margin-top:0}
+  #setup [data-step=code] [role=status]{grid-column:1/-1}
+  #scanner[open]{width:fit-content;max-width:90vw;flex-direction:row;gap:24px}
+  #scanVideo{width:min(39vw,73dvh)}
 }
 .silent .taptic,.keys [data-tap=center]{display:none}
 #advice{position:absolute;z-index:5;font:500 calc(17*var(--u))/1.35 var(--face)}
@@ -127,7 +154,18 @@ svg{fill:currentColor}
 
 /* The driver can complete setup without letting go of the phone. */
 #training.review{padding:0}
-#training.review>:not(#phoneSettings),#training:not(.review) #phoneSettings{display:none}
+#training.review:not(.waiting)>:not(#phoneSettings),#training:not(.review) #phoneSettings,
+#training.practicing:not(.waiting) #trainingPair,#training.waiting>:not(#trainingPair),
+#training:not(.waiting) :is(#manualPair,#pairNotice){display:none}
+#trainingPair{display:grid;justify-items:center;gap:6px;font-size:clamp(14px,calc(17*var(--u)),22px)}
+#pairNotice{margin:0 0 .4em;font-weight:700;font-size:1.4em}
+#trainingPair button{min-height:44px;padding:0 1em;font-weight:600}
+#trainingPair [data-scan]{border:1px solid #ffffff52;border-radius:6px}
+#training.waiting [data-scan]{border-color:transparent;background:var(--red)}
+#trainingPair button:disabled{opacity:.5}
+#phoneTilt{grid-row:1;width:72cqh}
+#training:has(#phoneTilt:not([hidden])) #tStep{display:none}
+#training:has(#phoneTilt:not([hidden])) #tTitle{font-size:calc(24*var(--u))}
 #phoneSettings{
   position:absolute;inset:0;display:grid;grid-template-rows:.65fr 1fr 1fr .9fr 1fr;
   gap:2.5cqh;padding:3.5cqh 4cqw;font-size:clamp(12px,min(4.5cqw,5.6cqh),24px);

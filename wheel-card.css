@@ -74,11 +74,7 @@
 #guideArrow[data-direction=""]{display:none}
 #guideArrow[data-direction=left]{transform:scaleX(-1)}
 #guideTilt{position:absolute;inset:0;display:grid;place-items:center}
-#guideTilt i,#guideTilt b{position:absolute;top:10%;height:72%;width:9%;border-radius:9px}
-#guideTilt i{border:2px dashed #60ecab}
-#guideTilt b{background:#161d26;border:3px solid #f7f9fc;transform:rotate(var(--pitch))}
-#guideTilt b::before{content:"";position:absolute;top:4px;left:15%;right:15%;height:10%;background:var(--red);border-radius:4px}
-#guideTilt span{position:absolute;bottom:4%;font-weight:bold;color:#60ecab}
+#guideTilt .tiltDemo{width:110%}
 #wheelStart #guideHint{max-width:36ch;line-height:1.45;margin:10px 0 20px;text-wrap:pretty}
 #guideValue{font-size:clamp(17px,3vh,24px);font-weight:700;font-variant-numeric:tabular-nums}
 #guideProgress{margin-top:14px;background:#ffffff28;height:8px;transform:skew(-15deg)}

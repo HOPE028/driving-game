@@ -1,3 +1,21 @@
+// The floor and the dashed target stay fixed as the phone pivots about
+// its long lower edge. Both displays demonstrate the same landscape grip.
+export function buildTilt(root) {
+  root.innerHTML = `
+    <div class="tiltDemo">
+      <div class="tiltScene">
+        <div class="tiltFloor"></div>
+        <div class="tiltGoal"></div>
+        <div class="tiltPhone"><i></i><b></b></div>
+      </div>
+    </div>`
+}
+
+export function tiltPrompt(root, pitch) {
+  root.classList.toggle('faceDown', pitch < 0)
+  return pitch > 0 ? 'Tilt the top toward you' : 'Tilt the top away from you'
+}
+
 // The desktop lesson uses the actual controller layout and hit targets.
 export function buildFace(root) {
   root.insertAdjacentHTML('afterbegin', `
