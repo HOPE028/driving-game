@@ -4,6 +4,8 @@ import {animate,bodyPoints,canopy,heldPoint} from './gotham-skeleton.js'
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x))
 const radius=[.149,.141,.102,.078,.072,.129,.085,.086,.058,.102,.078,.072,.129,.085,.086,.058,.112]
 const mass=[6,4.8,4,1.7,1,10,4.5,1.2,.6,4,1.7,1,10,4.5,1.2,.6,9]
+const totalMass=mass.reduce((a,b)=>a+b)
+const jointLimit=30
 
 // Sweep the torso through the moving car's local frame, including a
 // sideways skid. Only an actual overlap with a closing surface counts.
@@ -33,10 +35,12 @@ export function pedestrianHit(p,pose,car,dt){
   if(closing<2.35)return
   // A brush with the outer corner transfers less speed than the
   // middle of the bumper. Keep the tangential component on a skid.
-  const offset=clamp(side?Z/l:X/w,-1,1)
+  // Express the offset along the tangent (nz, -nx). Its sign flips
+  // on the opposite face so either bumper deflects outwards.
+  const offset=clamp(side?-Math.sign(U)*Z/l:Math.sign(V)*X/w,-1,1)
   const force=Math.min(22,closing*(.74-.25*offset**2))
   const tangent=clamp((vx*nz-vz*nx)*.23+offset*force*.21,-6,6)
-  return {vx:nx*force+nz*tangent,vz:nz*force-nx*tangent,
+  return {nx,nz,vx:nx*force+nz*tangent,vz:nz*force-nx*tangent,
     lift:Math.min(5.8,.86+force*.32),height:floor+Math.min(1.13,car.spec.height*.55),offset}
 }
 
@@ -71,12 +75,18 @@ export function fallFrom(p,pose,actor,time,wet,hit){
   }
   link(6,13,.62,2.7)
   link(7,14,.33,4.2)
+  // An off-centre hit turns the body about the vertical axis.
+  // A low bumper takes the feet forward while the shoulders lag.
+  const yaw=hit.offset*Math.min(4,hit.lift*.82)
+  const pitch=clamp((hit.height-p.y-scale)*hit.lift*1.6,-3.3,2.2)
   for(let i=0;i<points.length;i++){
     const a=points[i],h=a.y-p.y
     const arm=i===3||i===4||i===10||i===11
     const leverage=1.21-.38*Math.abs(a.y-hit.height)-(arm?.21:0)
-    const spin=((i<9?1:-1)*.23+hit.offset)*Math.min(2.5,hit.lift*.52)
-    velocity[i].set(hit.vx*leverage+spin,hit.lift*(1.18-.31*h)+spin*.45,hit.vz*leverage-spin*.53)
+    const dx=a.x-pose.x,dz=a.z-pose.z
+    velocity[i].set(hit.vx*leverage+yaw*dz+pitch*hit.nx*(h-scale),
+      hit.lift*(1.18-.31*h)-pitch*(dx*hit.nx+dz*hit.nz),
+      hit.vz*leverage-yaw*dx+pitch*hit.nz*(h-scale))
     previous[i].copy(a)
   }
   const umbrella=wet&&!p.covered&&p.coat<.83
@@ -115,19 +125,29 @@ function connect(points,{i,j,min,max,share}){
 }
 
 const right=new Vector3(),up=new Vector3(),front=new Vector3(),offset=new Vector3()
+// The hinge gradient is [-1/2, 1, -1/2] along the chest normal. Share
+// each correction by inverse mass so a bent knee cannot accelerate
+// the whole body when the foot is braced against the ground.
+function hinge(points,i,limit,rate){
+  const a=points[i-1],b=points[i],c=points[i+1]
+  const distance=offset.addVectors(a,c).multiplyScalar(-.5).add(b).dot(front)
+  const delta=limit-distance
+  if(limit<0?delta<=0:delta>=0)return
+  const u=.5/mass[i-1],v=1/mass[i],w=.5/mass[i+1]
+  const correction=rate*delta/(.5*(u+w)+v)
+  a.addScaledVector(front,-u*correction)
+  b.addScaledVector(front, v*correction)
+  c.addScaledVector(front,-w*correction)
+}
 function bends(points){
   right.subVectors(points[2],points[9])
   up.addVectors(points[5],points[12]).multiplyScalar(-.5).add(points[0])
   front.crossVectors(right,up).normalize()
   for(let i=2;i<=9;i+=7){
-    const knee=points[i+4]
     // Knees travel to the front of the hip-to-ankle chord. Elbows
     // bend in the opposite sense. Avoid locking either joint straight.
-    const k=offset.addVectors(points[i+3],points[i+5]).multiplyScalar(-.5).add(knee).dot(front)
-    if(k<-.016)knee.addScaledVector(front,(-.016-k)*.62)
-    const elbow=points[i+1]
-    const e=offset.addVectors(points[i],points[i+2]).multiplyScalar(-.5).add(elbow).dot(front)
-    if(e>.07)elbow.addScaledVector(front,(.07-e)*.43)
+    hinge(points,i+4,-.016,.62)
+    hinge(points,i+1,.07,.43)
   }
 }
 
@@ -136,7 +156,8 @@ function bends(points){
 function obstacle(points,object,scale,car,radii){
   const c=object.cos??Math.cos(object.yaw),s=object.sin??Math.sin(object.yaw)
   const w=object.spec.width*.5,d=object.spec.length*.5
-  const base=object.bottomY??object.baseY??0
+  const base=object.bottomY??object.groundY??object.baseY??0
+  let face=0,depth=0
   for(let i=0;i<points.length;i++){
     const v=points[i],r=radii[i]*scale
     const dx=v.x-object.x,dz=v.z-object.z
@@ -150,10 +171,39 @@ function obstacle(points,object,scale,car,radii){
     else if(u<l){
       const side=x>=0?u:-u
       v.x+=c*side;v.z-=s*side
+      if(car&&u>depth){face=x>=0?1:-1;depth=u}
     }else{
       const end=z>=0?l:-l
       v.x+=s*end;v.z+=c*end
+      if(car&&l>depth){face=z>=0?2:-2;depth=l}
     }
+  }
+  return face
+}
+
+// A flat box can pin a person against a bumper or a skidding
+// door indefinitely. Approximate the rounded ends of the bodywork by
+// deflecting a sustained push along the face toward the nearer corner.
+// Apply it once per step, to all joints together. Never push from a
+// parked or retreating car, a roof contact alone or a glancing blow.
+function rollClear(body,car,face,dt){
+  const c=Math.cos(car.yaw),s=Math.sin(car.yaw),side=Math.abs(face)===1
+  const vx=car.vx??0,vz=car.vz??0
+  const closing=Math.sign(face)*(side?vx*c-vz*s:vx*s+vz*c)
+  const tx=side?s:c,tz=side?c:-s,slide=vx*tx+vz*tz
+  if(closing<.5||Math.abs(slide)>.44*closing)return
+  const p=body.points[0],v=body.velocity[0],along=v.x*tx+v.z*tz
+  const offset=(p.x-car.x)*tx+(p.z-car.z)*tz
+  const relative=along-slide
+  const sign=offset+.6*relative<0?-1:1
+  const target=Math.min(5.8,closing*.7)
+  // Over the joint speed limit the contact solver still has to move
+  // the body with the surface. Redirect part of that excess sideways.
+  const impulse=dt*(4.4+.5*closing)+.25*Math.max(0,closing-jointLimit)
+  const delta=sign*clamp(target-sign*relative,0,impulse)
+  for(const speed of body.velocity){
+    speed.x+=delta*tx
+    speed.z+=delta*tz
   }
 }
 
@@ -172,16 +222,21 @@ function integrate(body,step,terrain,props,vehicles){
   const {points,previous,velocity,links,scale,radii=radius}=body
   body.age+=step
   const x=points[0].x,z=points[0].z
-  const ground=body.ground=terrain(x,z,0)
+  const floors=body.floors??=Float64Array.from(points,v=>terrain(v.x,v.z,0))
   const drag=Math.exp(-(body.umbrella?1.52:.42)*step)
+  let budget=0
   for(let i=0;i<points.length;i++){
     previous[i].copy(points[i])
     const v=velocity[i]
     v.y-=9.81*step
+    if(!body.radii)budget+=mass[i]*v.lengthSq()
     points[i].addScaledVector(v,step)
   }
+  const lastFloors=body.lastFloors??=new Float64Array(points.length)
+  lastFloors.set(floors)
   const walls=[]
   props.query(x-2,z-2,x+2,z+2,box=>walls.push(box))
+  let contact,face
   for(let pass=0;pass<6;pass++){
     for(const link of links)connect(points,link)
     if(!body.radii)bends(points)
@@ -191,14 +246,35 @@ function integrate(body,step,terrain,props,vehicles){
       radii[1]=.012+Math.max(canopy.radius*span,.36*span-.195*axis.y,-canopy.rise*axis.y)
     }
     for(const box of walls)obstacle(points,box,scale,false,radii)
-    for(const car of vehicles)if(Math.abs(car.x-x)<6&&Math.abs(car.z-z)<6)obstacle(points,car,scale,true,radii)
-    for(let i=0;i<points.length;i++)points[i].y=Math.max(points[i].y,ground+radii[i]*scale)
+    for(const car of vehicles)if(Math.abs(car.x-x)<6&&Math.abs(car.z-z)<6){
+      const hit=obstacle(points,car,scale,true,radii)
+      if(hit){contact=car;face=hit}
+    }
+    // A shoulder can be on the sidewalk while the legs are in the
+    // street. Refresh after the first and last horizontal projections.
+    for(let i=0;i<points.length;i++){
+      const v=points[i]
+      const r=radii[i]*scale
+      if(pass===0||pass===5){
+        const y=terrain(v.x,v.z,0),a=previous[i]
+        // A low joint sliding into a vertical riser meets its side.
+        // Lifting it onto the step every tick would make it chatter.
+        const rise=y-lastFloors[i]
+        if(rise>.025&&rise>.6*Math.hypot(v.x-a.x,v.z-a.z)&&v.y<y+.8*r){
+          v.x=a.x;v.z=a.z
+          floors[i]=lastFloors[i]
+        }else floors[i]=y
+      }
+      v.y=Math.max(v.y,floors[i]+r)
+    }
   }
-  let still=true
+  body.ground=floors[0]
+  let still=true,grounded=0
   for(let i=0;i<points.length;i++){
     const a=points[i],v=velocity[i],vy=v.y
     v.subVectors(a,previous[i]).multiplyScalar(drag/step)
-    if(a.y<=ground+radii[i]*scale+.001){
+    if(a.y<=floors[i]+radii[i]*scale+.001){
+      grounded++
       v.y=vy< -1?-vy*.16:0
       const slip=Math.hypot(v.x,v.z)
       const grip=Math.max(0,1-(.48*Math.abs(vy)+step*2.2)/(slip+.0001))
@@ -207,8 +283,22 @@ function integrate(body,step,terrain,props,vehicles){
     // A swept roof can cross a joint within one tick. Its projection
     // is a separation correction, not an unlimited vertical impulse.
     v.y=Math.min(v.y,6.45)
-    v.clampLength(0,30)
+    v.clampLength(0,jointLimit)
     if(v.lengthSq()>.17**2)still=false
   }
-  if((still&&body.age>1||body.age>9)&&points[0].y<ground+.74)body.asleep=true
+  if(contact&&body.age>.3)rollClear(body,contact,face,step)
+  // Separating an overlapping shoe or elbow in one tick can create a
+  // large apparent speed. Constraints redistribute kinetic energy. Only
+  // gravity (already integrated) and a moving vehicle can add to it.
+  if(!body.radii){
+    if(contact)budget=Math.max(budget,1.2*totalMass*((contact.vx??0)**2+(contact.vz??0)**2))
+    let energy=0
+    for(let i=0;i<velocity.length;i++)energy+=mass[i]*velocity[i].lengthSq()
+    let ratio=energy>budget?Math.sqrt(budget/energy):1
+    // Dissipate the last oscillation of a wrist or ankle when the
+    // weight is already on the ground and the slide is ending.
+    if(!contact&&grounded>=3&&energy<totalMass)ratio*=Math.exp(-5*step)
+    if(ratio<1)for(const v of velocity)v.multiplyScalar(ratio)
+  }
+  if((still&&body.age>1||body.age>9)&&points[0].y<body.ground+.74)body.asleep=true
 }

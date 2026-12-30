@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {CARS} from '../cars.js'
 import {CityProps} from '../city-props.js'
 import {strideAt} from '../city-sidewalks.js'
 import {actors,animate,bodyPoints,boneRows,boneCount,headTurn} from '../gotham-skeleton.js'
@@ -95,6 +96,51 @@ test('only a closing surface on the same deck causes an impact, including revers
   }
 })
 
+test('all four corners deflect outwards and turning the street turns the impulse with it',()=>{
+  const p=human(),pose=strideAt(p,0)
+  const hit=vehicle=>pedestrianHit(p,pose,vehicle,stepSize)
+  for(const s of [-1,1]){
+    for(const d of [-1,1]){
+      const end=hit({...car(),x:-.86*s,z:2.4*d,vz:-24*d})
+      const side=hit({...car(),x:d,z:-1.85*s,vx:-24*d,vz:0})
+      assert.ok(s*end.vx>0&&end.vz*d<0)
+      assert.ok(s*side.vz>0&&side.vx*d<0)
+    }
+  }
+  const a=hit({...car(),x:.7})
+  const b=hit({...car(),x:2.4,z:-.7,yaw:Math.PI/2,vx:-24,vz:0})
+  const first=fallFrom(p,pose,actors[0],0,false,a)
+  const turned=fallFrom(p,{...pose,dx:pose.dz,dz:-pose.dx},actors[0],0,false,b)
+  for(const [i,v] of first.velocity.entries()){
+    const w=turned.velocity[i]
+    assert.ok(Math.hypot(v.z-w.x,v.y-w.y,v.x+w.z)<1e-6)
+  }
+})
+
+test('a slow brush or a sustained side skid releases each rig before it can be dragged down the block',()=>{
+  const p=human(),pose=strideAt(p,0),props=new CityProps(ground)
+  for(const actor of actors){
+    for(const [vehicle,range] of [
+      [{...car(),x:.86,vz:-3.5},5],
+      [{...car(),x:-1,z:0,vx:3.5,vz:.2},6],
+      [{...car(),x:-1,z:0,vx:19,vz:.3},42],
+      [{...car(),spec:CARS.find(c=>c.id==='raptor'),x:-1.21,z:0,vx:42,vz:1.1},75]
+    ]){
+      const hit=pedestrianHit(p,pose,vehicle,stepSize)
+      const body=fallFrom(p,pose,actor,0,false,hit)
+      for(let i=0;i<6/stepSize&&!body.asleep;i++){
+        vehicle.x+=vehicle.vx*stepSize
+        vehicle.z+=vehicle.vz*stepSize
+        advanceFall(body,stepSize,ground,props,[vehicle])
+        const {x,z}=body.points[0]
+        assert.ok(Math.hypot(x,z)<range,actor.id+' exceeded '+range+' m')
+        if(body.age>2.5)assert.ok(Math.hypot(vehicle.x-x,vehicle.z-z)>3,actor.id)
+      }
+      assert.ok(body.asleep,actor.id)
+    }
+  }
+})
+
 test('contact starts in the walking pose and a constrained fall lands, slides and settles',()=>{
   const p=human(),pose=strideAt(p,0),props=new CityProps(ground)
   const vehicle=car(),hit=pedestrianHit(p,pose,vehicle,stepSize)
@@ -115,6 +161,25 @@ test('contact starts in the walking pose and a constrained fall lands, slides an
       const length=fall.points[i].distanceTo(fall.points[j])
       assert.ok(length<max+.075&&length>min-.075,actor.id+' '+i+'-'+j)
     }
+  }
+})
+
+test('a fall spanning the curb rests on both the sidewalk and the lower street',()=>{
+  const curb=(x,z)=>z< -2.2?0:.15
+  const p=human(),pose=strideAt(p,0),props=new CityProps(curb)
+  const hit=pedestrianHit(p,pose,{...car(),vz:-3.5},stepSize)
+  const body=fallFrom(p,pose,actors[0],0,true,hit)
+  for(let i=0;i<480;i++){
+    advanceFall(body,stepSize,curb,props,[])
+    for(const {x,y,z} of body.points)assert.ok(y>=curb(x,z))
+  }
+  assert.ok(body.asleep&&body.item.asleep)
+  const [chest]=body.points
+  assert.equal(curb(chest.x,chest.z),.15)
+  for(const i of [8,15]){
+    const toe=body.points[i]
+    assert.equal(curb(toe.x,toe.z),0)
+    assert.ok(toe.y<.10)
   }
 })
 

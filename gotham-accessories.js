@@ -168,9 +168,9 @@ export function streetAccessories(root,reflected,limit){
       if(fall){
         // Keep the moving shadow below the body, fading it in flight.
         for(const i of [0,5,13]){
-          const v=points[i]
-          const size=scale*Math.max(0,1.06-.56*(v.y-fall.ground))
-          if(size>0)shadows.add(v.x,fall.ground+.017,v.z,0,size,1,size)
+          const v=points[i],y=fall.floors?.[i]??fall.ground
+          const size=scale*Math.max(0,1.06-.56*(v.y-y))
+          if(size>0)shadows.add(v.x,y+.017,v.z,0,size,1,size)
         }
       }else if(level<2){
         const y=pose.y??p.y
