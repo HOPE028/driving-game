@@ -27,17 +27,22 @@ export function pedestrianHit(p,pose,car,dt){
   const endX=(Math.sign(U)*w-X)/(U||1),endZ=(Math.sign(V)*l-Z)/(V||1)
   const tx=U?endX:Infinity,tz=V?endZ:Infinity
   const start=Math.max(0,U?tx-2*w/Math.abs(U):0,V?tz-2*l/Math.abs(V):0)
-  if(Math.min(tx,tz)<start)return
-  const side=tx<tz
-  const nx=side?Math.sign(U)*c:Math.sign(V)*s
-  const nz=side?-Math.sign(U)*s:Math.sign(V)*c
+  const entry=Math.min(tx,tz)
+  if(entry<start)return
+  // The leading face counts only if it arrived during this tick.
+  // For an existing overlap, test whether the nearest face is closing.
+  // This lets a driver pull away from someone standing beside a door.
+  const swept=entry<=dt
+  const side=swept?tx<tz:w-Math.abs(X)<l-Math.abs(Z)
+  const sign=side?Math.sign(swept?U:X):Math.sign(swept?V:Z)
+  const nx=sign*(side?c:s),nz=sign*(side?-s:c)
   const closing=vx*nx+vz*nz
   if(closing<2.35)return
   // A brush with the outer corner transfers less speed than the
   // middle of the bumper. Keep the tangential component on a skid.
   // Express the offset along the tangent (nz, -nx). Its sign flips
   // on the opposite face so either bumper deflects outwards.
-  const offset=clamp(side?-Math.sign(U)*Z/l:Math.sign(V)*X/w,-1,1)
+  const offset=clamp(side?-sign*Z/l:sign*X/w,-1,1)
   const force=Math.min(22,closing*(.74-.25*offset**2))
   const tangent=clamp((vx*nz-vz*nx)*.23+offset*force*.21,-6,6)
   return {nx,nz,vx:nx*force+nz*tangent,vz:nz*force-nx*tangent,

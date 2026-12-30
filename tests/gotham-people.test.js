@@ -96,6 +96,23 @@ test('only a closing surface on the same deck causes an impact, including revers
   }
 })
 
+test('a pedestrian already beside the car can watch it pull away or pass without falling',()=>{
+  const p=human(),pose=strideAt(p,0)
+  const hit=other=>pedestrianHit(p,pose,{...car(),...other},stepSize)
+  for(const sign of [-1,1]){
+    // Inside the contact margin behind a departing car, beside a
+    // receding door, or next to a door moving parallel to the curb.
+    assert.equal(hit({z:2.4*sign,vz:24*sign}),undefined)
+    assert.equal(hit({x:1.1*sign,z:0,vx:14*sign,vz:0}),undefined)
+    assert.equal(hit({x:1.1*sign,z:0}),undefined)
+    assert.equal(hit({x:1.1*sign,z:0,vx:-1*sign}),undefined)
+    assert.ok(hit({x:1.1*sign,z:0,vx:-12*sign}))
+    // The front corner has just crossed the walking line, even if
+    // the door is now the nearest surface.
+    assert.ok(hit({x:1.14*sign,z:2.36}))
+  }
+})
+
 test('all four corners deflect outwards and turning the street turns the impulse with it',()=>{
   const p=human(),pose=strideAt(p,0)
   const hit=vehicle=>pedestrianHit(p,pose,vehicle,stepSize)
