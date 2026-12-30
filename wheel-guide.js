@@ -1,5 +1,5 @@
 // Coach on the computer. Fine-tuning controls and Save stay on the phone.
-import { buildFace, showLesson } from './wheel-face.js'
+import { buildFace, buildTilt, showLesson, tiltPrompt } from './wheel-face.js'
 import { lockRange, practiceAngle, practiceTurns, upright, uprightLimit, wheelSteer } from './wheel-tilt.js'
 
 const el = id => document.getElementById(id)
@@ -14,6 +14,7 @@ export class WheelGuide {
     this.wheel = el('guideWheel')
     this.car = el('guideCar')
     this.tilt = el('guideTilt')
+    buildTilt(this.tilt)
     this.arrow = el('guideArrow')
     buildFace(this.face)
     el('training').hidden = false
@@ -58,9 +59,8 @@ export class WheelGuide {
     if (stage === 'center') {
       label('guideStep', 'Wheel setup  /  Center')
       if (tilted) {
-        this.tilt.style.setProperty('--pitch', pitch + 'deg')
-        label('guideTitle', pitch > 0 ? 'Tilt the top toward you' : 'Tilt the top away from you')
-        label('guideHint', 'Hold your phone sideways with the screen facing you. Get within ' + uprightLimit + '° of upright.')
+        label('guideTitle', tiltPrompt(this.tilt, pitch))
+        label('guideHint', 'Hold your phone sideways, screen facing you. Aim for a right angle to the floor. Within ' + uprightLimit + '° of upright is fine.')
         label('guideValue', Math.abs(pitch) + '° from upright')
       } else {
         if (Math.abs(turn) > 25) direction = turn > 0 ? 'right' : 'left'

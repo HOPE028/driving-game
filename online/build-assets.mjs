@@ -27,7 +27,7 @@ function source(name) {
 
 // Cloudflare serves both HTML pages at extensionless URLs. Hash the
 // browser's exact inline source, including import maps and whitespace.
-function pageHeaders(html, paths) {
+function pageHeaders(html, paths, camera = '()') {
   const hashes = []
   for (const [,attributes,body] of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
     if (/\bsrc\s*=/i.test(attributes)) continue
@@ -42,7 +42,12 @@ function pageHeaders(html, paths) {
     "worker-src 'self' blob:", "img-src 'self' data: blob:", "media-src 'self' blob:",
     "connect-src 'self' blob: wss://0.peerjs.com wss://itty.ws"
   ].join('; ')
-  return paths.map(path => path + '\n  X-Frame-Options: DENY\n  Cache-Control: no-cache\n  Content-Security-Policy: ' + policy + '\n').join('')
+  return paths.map(path => `${path}
+  X-Frame-Options: DENY
+  Cache-Control: no-cache
+  Permissions-Policy: camera=${camera}, microphone=(), geolocation=()
+  Content-Security-Policy: ${policy}
+`).join('')
 }
 
 if (!allowed.has('steering.html') || !allowed.has('models/raptor.glb')) throw Error('Incomplete game allowlist')
@@ -70,14 +75,14 @@ ${styles.join('\n')}
 </html>`
 const accountHeaders = ['/account','/account/','/account.html'].map(path => `${path}
   Cache-Control: no-cache
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
   Content-Security-Policy: default-src 'none'; frame-ancestors https://hope028.github.io; base-uri 'none'; form-action 'none'; script-src 'self'; style-src 'self'; connect-src 'self'
 `).join('')
 const headers = `/*
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer
-  Permissions-Policy: camera=(), microphone=(), geolocation=()
 ` + pageHeaders(index, ['/', '/index', '/index.html']) +
-  pageHeaders(steering, ['/steering', '/steering/', '/steering.html']) + accountHeaders
+  pageHeaders(steering, ['/steering', '/steering/', '/steering.html'], '(self)') + accountHeaders
 
 mkdirSync(staging, {recursive:true})
 if (realpathSync(staging) !== staging) throw Error('Unexpected build directory symlink')

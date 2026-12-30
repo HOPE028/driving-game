@@ -16,8 +16,8 @@
 <link rel="stylesheet" href="velocity.css?v=1">
 <link rel="stylesheet" href="carplay.css?v=wheel1">
 <link rel="stylesheet" href="tracks.css?v=grandtour1">
-<link rel="stylesheet" href="wheel-face.css?v=pace1">
-<link rel="stylesheet" href="wheel.css?v=driver1">
+<link rel="stylesheet" href="wheel-face.css?v=upright1">
+<link rel="stylesheet" href="wheel.css?v=scan1">
 <link rel="stylesheet" href="wheel-menu.css?v=gotham1">
 <script type="importmap">
 {"imports":{
@@ -76,12 +76,14 @@
   "./stage-surfaces.js":"./stage-surfaces.js?v=stages3",
   "./tracks.js":"./tracks.js?v=maps1",
   "./wheel-profile.js":"./wheel-profile.js?v=coach2",
-  "./wheel-setup.js":"./wheel-setup.js?v=ipad1",
+  "./wheel-setup.js":"./wheel-setup.js?v=scan1",
+  "./wheel-scan.js":"./wheel-scan.js?v=scan1",
+  "./wheel-qr.js":"./wheel-qr.js?v=scan1",
   "./wheel-dash.js":"./wheel-dash.js?v=ipad1",
   "./wheel-feel.js":"./wheel-feel.js?v=wheel3",
   "./wheel-taptic.js":"./wheel-taptic.js?v=wheel3",
   "./wheel-link.js":"./wheel-link.js?v=coach1",
-  "./wheel-face.js":"./wheel-face.js?v=pace1",
+  "./wheel-face.js":"./wheel-face.js?v=upright1",
   "./wheel-settings.js":"./wheel-settings.js?v=daylight2",
   "./wheel-options.js":"./wheel-options.js?v=gothamNight1",
   "./wheel-protocol.js":"./wheel-protocol.js?v=gothamNight1",
@@ -97,6 +99,12 @@
 </svg>
 
 <template id="tuningPanel">
+  <div id="phoneTilt" hidden aria-hidden="true"></div>
+  <div id="trainingPair">
+    <p id="pairNotice" role="status"></p>
+    <button data-scan><svg aria-hidden="true"><use href="#wc-view"/></svg>Scan QR code</button>
+    <button id="manualPair">Enter code instead</button>
+  </div>
   <div id="phoneSettings">
     <header><b>Fine-tune steering</b><span id="steerPreview"></span></header>
     <div class="adjust">
@@ -141,12 +149,15 @@
   <div class="brand"><i></i>VELOCITY</div>
   <section data-step="code" hidden>
     <h1>Connect to your game</h1>
-    <p>Open Velocity on your iPad or computer. Enter the six digits below the QR code.</p>
+    <p>Open Velocity on your iPad or computer.</p>
+    <button data-scan class="main primary"><svg aria-hidden="true"><use href="#wc-view"/></svg>Scan QR code</button>
     <form id="codeForm">
+      <label for="code">Or enter the six digits below the QR code</label>
       <input id="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]*" maxlength="7" placeholder="000 000" aria-label="Six-digit code" aria-describedby="codeHelp">
-      <button class="main primary">Connect</button>
+      <button class="main">Connect</button>
     </form>
     <p id="codeHelp" role="status"></p>
+    <button id="backToGuide" hidden>Back to wheel setup</button>
   </section>
   <section data-step="install" hidden>
     <h1>Put the wheel on your home screen</h1>
@@ -154,16 +165,18 @@
     <ol>
       <li><svg><use href="#share"/></svg><span>Tap <b>Share</b>. On some iPhones it is inside the <b>•••</b> button.</span></li>
       <li><svg><use href="#add"/></svg><span>Choose <b>Add to Home Screen</b>, then <b>Add</b>.</span></li>
-      <li><img src="wheel-icon-180.png" alt=""><span>Open <b>Velocity Wheel</b>. If it asks, type the code from the game screen.</span></li>
+      <li><img src="wheel-icon-180.png" alt=""><span>Open <b>Velocity Wheel</b>. If it asks, tap <b>Scan QR code</b> or type the code from the game screen.</span></li>
     </ol>
     <button id="skipInstall">Use browser for now</button>
   </section>
   <section data-step="start" hidden>
+    <div id="startTilt" aria-hidden="true"></div>
     <h1>Your phone is the wheel</h1>
-    <p>Hold your phone sideways with the screen facing you. Allow motion access, then turn the phone like a steering wheel.</p>
-    <p>Brake on the left. Gas on the right. Tap Pause for settings. In multiplayer, tap Menu while the race continues.</p>
+    <p>Hold your phone sideways, with the screen facing you at a right angle to the floor. Keep both hands level and allow motion access.</p>
+    <p id="startTips" hidden>Brake on the left. Gas on the right. Tap Pause for settings. In multiplayer, tap Menu while the race continues.</p>
     <button id="start" class="main primary">Start with rotation</button>
     <p id="startHelp" role="status"></p>
+    <button data-scan hidden><svg aria-hidden="true"><use href="#wc-view"/></svg>Scan QR code</button>
     <button id="newCode">Connect to a different device</button>
   </section>
   <section data-step="motion" hidden>
@@ -189,6 +202,15 @@
     <button id="pairInstead">Use this phone as a wheel</button>
   </section>
 </main>
-<script type="module" src="wheel.js?v=gothamNight1"></script>
+<dialog id="scanner" aria-labelledby="scanTitle">
+  <video id="scanVideo" muted playsinline hidden aria-label="Camera preview"></video>
+  <div>
+    <h2 id="scanTitle">Scan QR code</h2>
+    <p id="scanStatus" role="status"></p>
+    <button id="typeCode">Enter code instead</button>
+    <button id="cancelScan" autofocus>Cancel</button>
+  </div>
+</dialog>
+<script type="module" src="wheel.js?v=scan1"></script>
 </body>
 </html>

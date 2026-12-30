@@ -10,11 +10,12 @@ import { appBridge, Feel } from './wheel-feel.js'
 import { Taptic } from './wheel-taptic.js'
 import { CarView } from './wheel-car.js'
 import { WheelLink } from './wheel-link.js'
+import { WheelScanner } from './wheel-scan.js'
 import { DrivingSettings } from './wheel-settings.js'
 import { WheelMenu } from './wheel-menu.js'
 import { cityLoadDeadline, codeFrom, keyFrom, keyHash, readCar, readMusic, validTuning } from './wheel-protocol.js'
 import { Coaching, loadProfile, saveProfile, defaults } from './wheel-profile.js'
-import { buildFace } from './wheel-face.js'
+import { buildFace, buildTilt } from './wheel-face.js'
 import { WheelSetup } from './wheel-setup.js'
 import { gravityReading, grip, lean, pitch, upright, wheelAngle, wrap } from './wheel-tilt.js'
 
@@ -55,6 +56,7 @@ class RemoteCarPlay extends CarPlay {
 const carplay = new RemoteCarPlay()
 const panel = new CarplayPanel(el('carplayPanel'), document.createElement('button'), carplay, drawDash)
 buildFace(el('jolt'))
+buildTilt(el('startTilt'))
 panel.refresh()
 carplay.listen(() => {
   // With in-car apps switched off in settings, only the dash is left.
@@ -248,31 +250,45 @@ function kick(speed) {
 }
 
 // ---- Connection -----------------------------------------------------------
-let started = false
+let started = false, enteringCode = false, codeError = ''
 const link = new WheelLink({
   packet: receive,
   state(state, detail) {
     if (state === 'live') {
+      scanner.close()
+      el('code').value = codeError = ''
       newest = -1
       loadingUntil = 0
       tidyAddress()
-      if (started && !setup.active) activate(true)
+      if (started && setup.active) {
+        step('wheel')
+        setup.sync(performance.now(), true)
+      } else if (started) activate(true)
     }
     if (state === 'live' || state === 'searching') {
-      if (!started) showStart()
+      if (!started && (!enteringCode || state === 'live')) showStart()
     } else if (state === 'unpaired' || state === 'replaced' || state === 'refresh') {
-      stop()
-      if (detail === 'code' && link.key) return link.connect()
       if (state === 'unpaired') {
-        el('codeHelp').textContent = detail === 'code' ? 'That code didn’t work. Check it on the game screen.'
+        codeError = detail === 'code' ? 'That code didn’t work. Check it on the game screen.'
           : detail ? 'This phone is no longer paired. Enter the code on the game screen to reconnect.' : ''
         el('code').value = ''
+        if (detail === 'code' && link.key) return link.connect()
       }
+      stop()
       step(state === 'unpaired' ? 'code' : state)
     }
-    el('codeForm').querySelector('button').disabled = state === 'pairing'
-    if (state === 'pairing') el('codeHelp').textContent = 'Connecting'
-    el('startHelp').textContent = state === 'live' ? 'Connected to your game' : 'Looking for your game. Keep Velocity open on your iPad or computer.'
+    const pairing = state === 'pairing'
+    if (pairing) {
+      codeError = ''
+      if (!started && !enteringCode) step('code')
+    }
+    for (const button of document.querySelectorAll('[data-scan],#codeForm button,#manualPair')) button.disabled = pairing
+    document.querySelector('[data-step=start] [data-scan]').hidden = link.live
+    el('startTips').hidden = !link.live
+    el('training').classList.toggle('waiting', !link.live)
+    el('codeHelp').textContent = pairing ? 'Connecting…' : codeError
+    el('pairNotice').textContent = pairing ? 'Connecting…' : codeError || 'Looking for your game'
+    el('startHelp').textContent = link.live ? 'Connected to your game' : codeError || 'Looking for your game. Keep Velocity open.'
     if (state !== 'live') {
       delay = null
       if (started) release()
@@ -282,7 +298,9 @@ const link = new WheelLink({
 })
 
 // ---- Setup ----------------------------------------------------------------
-function step(name) {
+function step(name, manual = false) {
+  enteringCode = manual
+  el('backToGuide').hidden = !enteringCode || !link.key
   el('wheel').hidden = name !== 'wheel'
   el('setup').hidden = name === 'wheel'
   for (const section of document.querySelectorAll('#setup [data-step]')) section.hidden = section.dataset.step !== name
@@ -294,6 +312,11 @@ function showStart() {
 }
 el('skipInstall').onclick = () => { skipInstall = true; step('start') }
 el('newCode').onclick = () => { link.stop(); link.forget(); link.connect() }
+function enterCode() {
+  step('code', true)
+  el('code').focus()
+}
+el('backToGuide').onclick = () => started ? step('wheel') : showStart()
 el('reload').onclick = () => location.reload()
 el('takeOver').onclick = () => link.connect()
 el('code').oninput = event => {
@@ -367,6 +390,8 @@ function configure(p) {
 const setup = new WheelSetup(configure, () => feel.tick(), (guide, reliable) => {
   link.send({ type: reliable ? 'guide' : 'state', n: serial++, guide })
 })
+const scanner = new WheelScanner(pair, enterCode)
+el('manualPair').onclick = enterCode
 el('editWheel').onclick = () => {
   if (!choosing()) return
   if (keys) return start()
@@ -468,6 +493,7 @@ function drive(steering = 'rotation') {
   showMode()
 }
 function stop() {
+  scanner.close()
   motionSession?.abort()
   if (!started) return
   started = active = false
@@ -491,11 +517,16 @@ const coach = el('coach')
 function steer(now) {
   if (keys) return
   if (setup.active) {
+    // A saved pairing can still be searching when rotation starts. Pointing
+    // the camera at the game must not count as centering or a practice turn.
+    if (scanner.active || enteringCode || !link.live) setup.session.still.since = null
+    if (scanner.active || enteringCode) return
     if (setup.session.stage === 'center') {
       const up = grip(reading, naturallyWide)
       if (up !== null && up !== hold && Math.abs(wheelAngle(reading, up)) < 45) { hold = up; layout() }
     }
-    return setup.update(wheelAngle(reading, hold), pitch(reading), now)
+    if (link.live) setup.update(wheelAngle(reading, hold), pitch(reading), now)
+    return
   }
   if (!active) return
   send()
