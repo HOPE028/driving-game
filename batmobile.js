@@ -6,6 +6,7 @@ import {mergeGeometries} from './vendor/utils/BufferGeometryUtils.js'
 import {frontLighting,sideDucts} from './batmobile-intakes.js'
 import {padded} from './driver-cabin.js'
 import {fitCockpit} from './batmobile-cabin.js'
+import {reverseLampPosition,tailLampPosition} from './headlights.js'
 
 const frame=new T.Matrix4().makeScale(.51,.51,.51).setPosition(0,.62725,-.0754)
 const corners={RuedaDelanteraDecha:'FR',RuedaDelanteraIzq:'FL',RuedaTraseraDecha:'RR',RuedaTraseraIzq:'RL'}
@@ -58,6 +59,29 @@ function armor(model){
   add(model,'Body_Mirror',mergeGeometries(glass),new T.MeshStandardMaterial({name:'Mirror',color:0x8c9fb8,metalness:.94,roughness:.09}))
 }
 
+// Keep the clear segments low in the rear armor. The outer housings
+// stay red when the driver brakes while backing up.
+function tailLights(model){
+  const spec={id:'batmobile'}
+  const [x,y,z]=reverseLampPosition(spec)
+  const [rx,ry,rz]=tailLampPosition(spec)
+  const mounts=[],clear=[],red=[]
+  for(const s of [-1,1]){
+    mounts.push(padded(.165,.062,.048,.01).translate(s*x,y,z+.032),
+      padded(.152,.09,.039,.012).translate(s*rx,ry,rz+.012))
+    for(const u of [-1,0,1]){
+      clear.push(padded(.038,.032,.018,.005).translate(s*x+u*.044,y,z+.006))
+      red.push(padded(.034,.045,.014,.005).translate(s*rx+u*.039,ry,rz-.009))
+    }
+  }
+  add(model,'Body_TailMounts',mergeGeometries(mounts),new T.MeshStandardMaterial({
+    name:'TailMounts',color:0x15181e,roughness:.34,metalness:.57}))
+  add(model,'Body_Reverse',mergeGeometries(clear),new T.MeshStandardMaterial({
+    name:'Reverse',color:0x526071,emissive:0xd8edff,emissiveIntensity:0,roughness:.21}))
+  add(model,'Body_Running',mergeGeometries(red),new T.MeshStandardMaterial({
+    name:'Running',color:0x790405,emissive:0xff0a02,emissiveIntensity:.07,roughness:.17}))
+}
+
 export function prepareBatmobile(scene,remote,emblem){
   const model=new T.Group(),tinted=[]
   model.userData.shell=[]
@@ -89,6 +113,7 @@ export function prepareBatmobile(scene,remote,emblem){
     for(const material of tinted)material.color.copy(finish).multiplyScalar(3).addScalar(.88)
   }
   armor(model)
+  tailLights(model)
   model.add(sideDucts())
   if(!remote)fitCockpit(model,emblem)
   return model

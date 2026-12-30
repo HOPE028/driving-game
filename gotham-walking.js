@@ -1,10 +1,12 @@
 import {strideAt,stepAside,react} from './city-sidewalks.js'
 import {advanceFall,fallFrom,pedestrianHit} from './gotham-falls.js'
+import {StreetCrimes} from './gotham-crimes.js'
 
 const sq=(x,z)=>x*x+z*z
 
 function clear(p){
   p.fall=p.move=p.look=p.facing=p.pose=p.watch=p.glance=p.alarm=p.heard=null
+  p.crime=null
   p.delay=p.offsetX=p.offsetZ=p.steps=0
 }
 
@@ -83,8 +85,10 @@ function notice(p,pose,time,fallen,props){
 // reach them before they have cleared the bonnet.
 export function streetActivity(sidewalks,props,terrain,actor){
   const near=[],vehicles=[],fallen=new Set()
+  const crimes=new StreetCrimes()
   let next=0,lastX=Infinity,lastZ=Infinity,sounding=false
   function reset(){
+    crimes.reset()
     for(const p of near)clear(p)
     for(const p of fallen)clear(p)
     near.length=vehicles.length=next=0
@@ -107,11 +111,12 @@ export function streetActivity(sidewalks,props,terrain,actor){
   }
   function step(dt,car,traffic,horn=false){
     const {time,incidents}=traffic
-    const warning=incidents?.warning()
     const refreshGround=time>=next||sq(car.x-lastX,car.z-lastZ)>8**2
     if(refreshGround)refresh(car,traffic)
     const honked=horn&&!sounding
     sounding=horn
+    crimes.step(time,near,car,props,terrain,actor,incidents,honked)
+    const warning=incidents?.warning()
     for(const p of near){
       if(p.fall)continue
       if(p.look?.until>time)p.delay=(p.delay??0)+dt
@@ -141,6 +146,7 @@ export function streetActivity(sidewalks,props,terrain,actor){
         p.fall=fallFrom(p,pose,character,time,!!car.wetness,hit)
         const force=Math.min(1,(hit.lift-.86)/3.74)
         incidents?.cry(pose,p.y+1.35,character.id,force)
+        if(force>.25)incidents?.responders?.request('medic',{x:pose.x,z:pose.z,y:p.y,yaw:other.yaw})
         if(force>.51)p.fall.voice=character.id
         fallen.add(p)
         break
@@ -163,5 +169,5 @@ export function streetActivity(sidewalks,props,terrain,actor){
       }
     }
   }
-  return {reset,step,fallen}
+  return {reset,step,fallen,crimes}
 }

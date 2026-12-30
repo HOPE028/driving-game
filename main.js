@@ -205,7 +205,7 @@ const phoneMenu=new PhoneMenu({
       settings:this.paused?{...drivingSettings(pauseId,driveSettings(),phone,game),resetCar:resetCarHint()}:undefined,
       repair:mode==='drive'&&!finished&&!el('repairCar').hidden&&!!game.car.parts,
       rematchCrash:this.canSetRematch?el('rematchCrashSimulator').value==='on':undefined,
-      result:game?.trial.water?.ended?['Drive over · Gotham Harbor',1]:finished?[el('resultTitle').textContent,+!!(ai||!el('rematch').hidden)]:null
+      result:game?.trial.water?.ended?[game.trial.water.land?'Drive over · Fatal fall':'Drive over · Gotham Harbor',1]:finished?[el('resultTitle').textContent,+!!(ai||!el('rematch').hidden)]:null
     }
   },
   paint(id,i){
@@ -1089,6 +1089,11 @@ function openPanel(id,condition){
   if(id==='detail'&&!condition&&prefs.soloMap==='city')id='city'
   panel=id
   if(id==='water'){
+    const drop=game.trial.water
+    label('waterPlace',drop.land?'Gotham City':'Gotham Harbor')
+    label('waterText',drop.land?'The fall from the elevated road was fatal.':
+      drop.fall?'Your car went through the barrier and plunged into the water.':
+      'Your car went into the water. Watch for the striped curb along the river and at Dixon Docks.')
     label('waterDistance',(game.trial.distance/1000).toFixed(2)+' km driven')
     phone.nextState=0
   }

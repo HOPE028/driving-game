@@ -354,3 +354,60 @@ test('witnesses flinch at a hard crash but ignore cones, remote streets and othe
   assert.ok(!incidents.warning())
   assert.equal(sim.fallen.size,0)
 })
+
+function streetPair(roll,mode='full'){
+  const a={...human(),x:-.8,role:'talk',partner:{x:1.6,z:0}}
+  const b={...human(),x:.8,dx:-1,role:'talk',partner:{x:-1.6,z:0}}
+  const witness={...human(),x:3.6,z:2.5,role:'phone'}
+  const activity=streetActivity({people:[a,b,witness]},new CityProps(ground),ground,()=>actors[0])
+  const traffic={time:3.18,cars:[]},vehicle={...car(),z:16,vz:0}
+  const events=new StreetIncidents(gotham,[],mode,'normal',()=>roll)
+  events.reset(traffic)
+  const tick=(dt,horn=false)=>{
+    for(let n=0;n<Math.round(dt/stepSize);n++){
+      traffic.time+=stepSize
+      activity.step(stepSize,vehicle,traffic,horn)
+    }
+  }
+  tick(.08)
+  return {a,b,witness,activity,events,tick}
+}
+
+test('all three sidewalk incidents involve an existing pair, alert witnesses and release both actors',()=>{
+  for(const [roll,kind] of [[.1,'snatch'],[.43,'fight'],[.94,'hold-up']]){
+    const {a,b,witness,activity,events,tick}=streetPair(roll)
+    const scene=activity.crimes.scene
+    assert.equal(scene.kind,kind)
+    assert.equal(a.crime,b.crime)
+    assert.equal(a.pose.x,a.x)
+    const p=scene.offender
+    tick(.81)
+    assert.ok(Math.abs(p.pose.x-p.x)>.14)
+    tick(1.3)
+    assert.ok(witness.alarm?.acted)
+    assert.ok(events.cues.some(c=>c.kind==='scream'))
+    assert.equal(events.cues.filter(c=>c.kind==='shot').length,kind==='hold-up'?1:0)
+    assert.equal(!!scene.counter,kind==='fight')
+    tick(1.62)
+    assert.ok(scene.running&&Math.abs(p.pose.x-p.x)>2.5)
+    assert.equal(activity.fallen.size,0)
+    tick(5)
+    assert.ok(!a.crime&&!b.crime&&!activity.crimes.scene)
+    activity.reset()
+    assert.ok(!a.move&&!b.look)
+  }
+})
+
+test('a horn interrupts a hold-up before a shot, and quiet modes leave the conversation alone',()=>{
+  const {activity,events,tick}=streetPair(.9)
+  tick(.6)
+  tick(.1,true)
+  tick(2)
+  assert.ok(activity.crimes.scene.running)
+  assert.ok(!events.shot&&!events.cues.length)
+  for(const mode of ['off','chases']){
+    const {activity,a,b,tick}=streetPair(.9,mode)
+    tick(6)
+    assert.ok(!activity.crimes.scene&&!a.move&&!b.move)
+  }
+})

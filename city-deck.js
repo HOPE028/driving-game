@@ -58,7 +58,8 @@ export function deckRails(decks,circles,divided,guardrail=()=>false,caps=[]){
   function rail(a,b,median=false,open=false){
     const yaw=Math.atan2(b.x-a.x,b.z-a.z)
     const wall={x:(a.x+b.x)/2,z:(a.z+b.z)/2,y:(a.y+b.y)/2,yaw,spec:{width:median?.56:.46,length:dist(a,b)+.04}}
-    rails.push({a,b,median,open})
+    wall.panel={a,b,median,open,breakable:true}
+    rails.push(wall.panel)
     index(wallGrid,wall,a,b,5)
   }
   for(const {line,width,halfAt,opening} of decks)for(let i=1;i<line.length;i++){
@@ -76,14 +77,18 @@ export function deckRails(decks,circles,divided,guardrail=()=>false,caps=[]){
     if(inner)rail(a.inner,b.inner)
     if(!a.mouth||a.mouth!==b.mouth)rail(a.outer,b.outer)
   }
-  return {rails,contact(car){
+  return {rails,contact(car,damage){
     const walls=wallGrid.get(cell(car.x,car.z))
     let best=null
     if(walls)for(const wall of walls){
       // Flyover rails cannot catch a driver on the road underneath.
       if(Math.abs((car.groundY??car.bottomY??car.y??0)-wall.y)>5)continue
+      if(damage?.missing(wall.panel))continue
       const hit=contactOverlap(car,wall)
-      if(hit&&(!best||hit.depth>best.depth))best=hit
+      if(hit&&(!best||hit.depth>best.depth)){
+        best=hit
+        if(damage)hit.panel=wall.panel
+      }
     }
     return best
   }}

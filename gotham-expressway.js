@@ -13,8 +13,8 @@ export function roadSample(line,s){
     else j=m
   }
   const u=line[i],v=line[j],t=Math.min(1,Math.max(0,(s-u.s)/(v.s-u.s)))
-  const mix=k=>u[k]+(v[k]-u[k])*t
-  return {x:mix('x'),z:mix('z'),y:mix('y'),nx:mix('nx'),nz:mix('nz'),grade:mix('grade')}
+  return {x:u.x+(v.x-u.x)*t,z:u.z+(v.z-u.z)*t,y:u.y+(v.y-u.y)*t,
+    nx:u.nx+(v.nx-u.nx)*t,nz:u.nz+(v.nz-u.nz)*t,grade:u.grade+(v.grade-u.grade)*t}
 }
 
 export function expressway(a,b){
@@ -41,5 +41,5 @@ export function expressway(a,b){
   // signals as the grid. Use distance along the curve between junctions.
   const sample=s=>roadSample(line,s)
   return Object.assign(deck,{a,b,north,east,route,ramps,sample,
-    surface:deckSurface(decks),contact:car=>barriers().contact(car),rails:()=>barriers().rails})
+    surface:deckSurface(decks),contact:(car,damage)=>barriers().contact(car,damage),rails:()=>barriers().rails})
 }

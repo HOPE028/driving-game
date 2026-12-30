@@ -154,6 +154,11 @@ export async function cityMapTest(page){
   await click('#chooseDetail')
   assert.equal(await page.inputValue('#cityOrigin'),'carmine')
   assert.equal(await page.inputValue('#cityStreetAction input:checked'),'chases')
+  await cityChoice('action','chaos')
+  assert.match(await page.textContent('#cityActionHelp'),/explosions/)
+  await cityChoice('traffic','empty')
+  assert.match(await page.textContent('#cityActionHelp'),/no pursuits/)
+  await cityChoice('traffic','normal')
   await cityChoice('action','full')
   assert.match(await page.textContent('#cityActionHelp'),/gunfire/)
   await page.selectOption('#cityOrigin','river')
@@ -202,4 +207,18 @@ export async function cityMapTest(page){
   await click('#pauseGarage')
   await page.waitForSelector('#drive')
   assert.deepEqual(await saved(),clearDay)
+
+  // Exercise construction and disposal of both optional effects with
+  // and without traffic. A menu selection alone does not initialise them.
+  for(const [action,density] of [['off','normal'],['chaos','empty'],['chaos','rush']]){
+    await click('#chooseDetail')
+    await cityChoice('action',action)
+    await cityChoice('traffic',density)
+    await launch('Gotham City')
+    await page.keyboard.press('Escape')
+    await click('#pauseGarage')
+    await page.waitForSelector('#drive')
+    assert.deepEqual(await saved(),clearDay)
+    assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('apex.prefs.2')).gothamAction),action)
+  }
 }

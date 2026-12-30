@@ -218,7 +218,7 @@ export const county={
   bay:{plunge,guide(add){crossings().guide(add)}},
   guideRoads(){},
   ramps:[],roads:[],nodes:[],length:0,halfWidth:8.55,
-  locate,wallContact:car=>physics().wallContact(car),
+  locate,wallContact:(car,damage)=>physics().wallContact(car,damage),
   heightNear(x,z,level){const r=locate(x,z,level);return r.baseY+r.height},
   district(x,z,level){return locate(x,z,level).name},
   trafficLevel:car=>car.level??0,barrierMaterial:()=>'concrete',tunnelShade:()=>0,

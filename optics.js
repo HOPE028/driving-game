@@ -9,14 +9,23 @@ export function rearView(){
   const target=new T.WebGLRenderTarget(384,216,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
   const camera=new T.PerspectiveCamera(78,16/9,.1,1100)
   let lastYaw=999,lastX=999,lastZ=999,elapsed=1
-  let lastPitch=0,lastRoll=0,lastLift=0,lastJet=false
+  let lastPitch=0,lastRoll=0,lastLift=0,lastJet=false,lastCockpit=false
   return {target,
     invalidate(){lastYaw=Infinity;elapsed=1},
     update(renderer,world,view,car,dt,cockpit){
       const city=world.track?.mapDetail==='max'&&!world.track.tour
-      // The full city has its own complete reflection probe for paint.
-      if(city&&!cockpit)return
-      const far=city||(cockpit&&world.track?.id==='gotham')?world.camera.far:1100
+      const gotham=world.track?.id==='gotham'
+      // On Max, STREET_CAPTURE samples the city probe instead of roadFeed.
+      // Some models still show the rear texture in their exterior mirrors.
+      if(!cockpit&&(city||gotham&&world.track.streets?.streetLight?.probe&&!view.exteriorMirror&&!world.rival)){
+        lastCockpit=false
+        return
+      }
+      const exterior=gotham&&!cockpit&&!world.rival
+      const finishOnly=exterior&&!view.exteriorMirror
+      camera.userData.finishOnly=finishOnly
+      camera.userData.exterior=exterior
+      const far=exterior?(finishOnly?220:380):city||gotham&&cockpit?world.camera.far:1100
       if(camera.far!==far){camera.far=far;camera.updateProjectionMatrix()}
       const quality=world.scene.userData.quality
       const level=quality?.level??0
@@ -26,9 +35,10 @@ export function rearView(){
         lastYaw=Infinity;elapsed=1
       }
       elapsed+=dt
-      const interval=cockpit?(world.economy?.09:city?(level?.055:.035):.064):(world.economy?.16:.11)
+      const interval=cockpit?(world.economy?.09:city?(level?.055:.035):.064):
+        finishOnly?(Math.abs(car.speed)<.5?.33:.17):(world.economy?.16:.11)
       const jet=cockpit&&!!car.rocketBurn
-      const changed=jet!==lastJet
+      const changed=jet!==lastJet||!!cockpit!==lastCockpit
       if(!changed&&elapsed<interval)return
       const {crashPitch,crashRoll,clearance}=car.suspension
       if(!jet&&!changed&&!world.rival&&!world.track?.tour&&
@@ -36,6 +46,7 @@ export function rearView(){
         Math.abs(crashPitch-lastPitch)+Math.abs(crashRoll-lastRoll)+Math.abs(clearance-lastLift)<.002)return
       if(!changed&&quality?.secondary&&elapsed<interval+.023)return
       lastJet=jet
+      lastCockpit=!!cockpit
       if(quality)quality.secondary=true
       elapsed=0;lastX=car.x;lastZ=car.z;lastYaw=car.yaw
       lastPitch=crashPitch;lastRoll=crashRoll;lastLift=clearance

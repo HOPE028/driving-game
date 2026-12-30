@@ -130,7 +130,7 @@ function clothing({map,normalMap,roughnessMap},uniforms,coarse,id){
 const palette=[0x273d65,0x8f2520,0xe4e0c9,0x626674,0x145751,0xc98631,0x81555f,0x385884,
   0x8e9558,0xa5c0c3,0xe1552d,0x44444a,0x325a63,0x73628c].map(c=>new T.Color(c))
 
-function crowdBatch(root,reflected,actor,shape,mat,limit,level){
+function crowdBatch(root,actor,shape,mat,limit,level){
   const outfit=new T.InstancedBufferAttribute(new Float32Array(4*limit),4)
   outfit.setUsage(T.DynamicDrawUsage)
   const geometry=new T.InstancedBufferGeometry()
@@ -142,24 +142,20 @@ function crowdBatch(root,reflected,actor,shape,mat,limit,level){
   mesh.frustumCulled=false
   mesh.visible=false
   root.add(mesh)
-  const mirror=reflected&&level<2?mesh.clone(false):null
-  if(mirror)reflected.add(mirror)
   let count=0
   return {
     add(p,row){
       const color=palette[Math.floor(p.coat*palette.length)]
       outfit.setXYZW(count++,color.r*1.54,color.g*1.54,color.b*1.54,row)
     },
-    finish(wet){
+    finish(){
       mesh.visible=count>0
       geometry.instanceCount=count
-      if(mirror)mirror.visible=wet&&mesh.visible
       replacePrefix(outfit,count)
       count=0
     },
     dispose(){
       mesh.removeFromParent()
-      mirror?.removeFromParent()
       geometry.dispose()
     }
   }
@@ -176,10 +172,14 @@ export function crowdView(root,reflected,characters,lighting,max){
   const sets=characters.map(character=>{
     const {map,actor,shapes,normalMap,roughnessMap,portrait}=character
     const near=clothing(character,uniforms,false,actor.id),far=clothing(character,uniforms,true,actor.id)
-    const groups=shapes.map((shape,i)=>crowdBatch(root,reflected,actor,shape,i?far:near,limit,i))
-    if(portrait)groups.push(crowdBatch(root,reflected,actor,portrait,near,limit,-1))
-    return {actor,groups,dispose(){
+    const groups=shapes.map((shape,i)=>crowdBatch(root,actor,shape,i?far:near,limit,i))
+    if(portrait)groups.push(crowdBatch(root,actor,portrait,near,limit,-1))
+    // The wet asphalt never resolves clothing seams. Share the middle
+    // mesh and bone rows for all reflected walkers, including portraits.
+    const reflection=reflected&&crowdBatch(reflected,actor,shapes[1],far,limit,1)
+    return {actor,groups,reflection,dispose(){
       for(const g of groups)g.dispose()
+      reflection?.dispose()
       near.dispose()
       far.dispose()
       for(const tex of [map,normalMap,roughnessMap])if(tex){
@@ -212,7 +212,7 @@ export function crowdView(root,reflected,characters,lighting,max){
       item.person=p
       item.low=low
       item.level=levelAt(d,low)
-      item.umbrella=rain&&!p.covered&&!fall&&p.coat<.83
+      item.umbrella=rain&&!p.covered&&!p.crime&&!fall&&p.coat<.83
       item.time=time
       item.fall=fall
       item.solved=false
@@ -247,18 +247,23 @@ export function crowdView(root,reflected,characters,lighting,max){
         const {actor}=set,scale=actor.scale*person.height
         if(!item.solved){
           const body=fall?.points??animate(item.points??=bodyPoints(),actor,person,pose,time,umbrella)
-          const holding=umbrella||!fall&&person.role==='phone'&&!pose.moving
+          const holding=umbrella||!fall&&(person.role==='phone'&&!pose.moving||!!person.crime)
           boneRows(rows,i,actor,body,scale,fall?0:headTurn(person,time),holding)
           item.solved=changed=true
         }
         accessories.add(person,pose,fall?.points??item.points,scale,item.level,umbrella,fall,actor.detailed)
         if(!visible)continue
-        const level=!low&&set.groups[3]&&d<8**2?3:levelAt(d,low)
+        const level=camera.userData.exterior?Math.max(1,levelAt(d,true)):
+          !low&&set.groups[3]&&d<8**2?3:levelAt(d,low)
         set.groups[level].add(person,i)
+        if(mirror&&level!==2)set.reflection?.add(person,i)
       }
       if(changed)bones.needsUpdate=true
       accessories.finish(mirror)
-      for(const {groups} of sets)for(const g of groups)g.finish(mirror)
+      for(const {groups,reflection} of sets){
+        for(const g of groups)g.finish()
+        reflection?.finish()
+      }
     },
     dispose(){
       bones.dispose()

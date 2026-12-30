@@ -77,7 +77,7 @@ export function createShadowGround(batches){
   // Projects XYZ triples in place. Y starts as the expected deck height.
   // Neighbouring contact vertices often use the same fine-grid cell. Only
   // reuse its triangle list, since two queries may hit different decks.
-  function heights(points){
+  function heights(points,maxGap=Infinity){
     let previous=-Infinity,cell
     for(let i=0;i<points.length;i+=3){
       const x=points[i],nearY=points[i+1],z=points[i+2]
@@ -101,6 +101,7 @@ export function createShadowGround(batches){
           const v=(bx*dz-bz*dx)/det
           if(v<-.00001||u+v>1.00001)continue
           const a=data[j+1],y=a+u*(data[j+4]-a)+v*(data[j+7]-a),gap=Math.abs(y-nearY)
+          if(gap>maxGap)continue
           // Prefer the uppermost paint or kerb on the current deck.
           if(gap<bestGap-deckTolerance||gap<bestGap+deckTolerance&&y>best){
             best=y;bestGap=gap

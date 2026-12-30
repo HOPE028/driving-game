@@ -1,4 +1,5 @@
 import {bridgeDesign} from './gotham-bridges.js'
+import {castPanel} from './gotham-barriers.js'
 import {poster} from './gotham-posters.js'
 import {girderSkin} from './gotham-viaduct.js'
 
@@ -254,7 +255,7 @@ function hangers(b,span,road,a,c,first,curve,sites){
   let last
   for(let i=0;i<=count;i++){
     const t=i/count,p=road.sample(mix(a,c,t)),f=frame(b,p)
-    const y=curve(t),panel={x:p.x,z:p.z,bridgeSection:span,p,y,prev:last,
+    const y=curve(t),panel={x:p.x,z:p.z,bridgeSection:span,road,p,y,prev:last,
       marker:curve((i-.5)/count)}
     if(last){
       const from=frame(b,last.p).at
@@ -304,7 +305,7 @@ function stays(b,span,road,a,c,sites){
   let prev={p:head.p}
   for(let j=1;j<=count;j++){
     const t=j/count,p=road.sample(mix(a,c,t)),f=frame(b,p)
-    const row={x:p.x,z:p.z,bridgeSection:span,p,y:2.13,prev}
+    const row={x:p.x,z:p.z,bridgeSection:span,road,p,y:2.13,prev}
     sites.push(row)
     prev={p}
     for(const s of sides){
@@ -401,7 +402,7 @@ function pierTrim(f,d,arch){
 // One maintenance walk along each side. The floor meets the live
 // width at both ends, even when two and three lane sections transition.
 // Detail travels with the street tiles and shares their light/metal batches.
-export function spanDetail(b,site){
+export function spanDetail(b,site,layout){
   const {p,prev,y,bridgeSection:span,tower,arch}=site
   const {width:w,steel,edge:rim,light,style}=span
   const f=frame(b,p)
@@ -440,13 +441,26 @@ export function spanDetail(b,site){
       mat.quad(from(outer,h,0),at(outer,h,0),at(outer,h+thick,0),from(outer,h+thick,0),color)
     }
     chord(-1.91,.212,b.metal,rim)
-    chord(.44,.097,b.metal,rim)
-    chord(1.18,.144,b.metal,rim)
-    const count=b.max?5:2
+    // The handrail beyond the concrete follows a separate survey.
+    // Break its horizontal bars and posts with the adjacent casting.
+    const count=b.max?5:3
+    const a=from(outer,-.16,0),c=at(outer,-.16,0)
+    const point=(t,h)=>[mix(a[0],c[0],t),mix(a[1],c[1],t)+h,mix(a[2],c[2],t)]
     for(let j=1;j<=count;j++){
-      const a=from(outer,-.16,0),c=at(outer,-.16,0)
-      const point=a.map((v,i)=>mix(v,c[i],j/count))
-      rod(b.metal,point,[point[0],point[1]+1.46,point[2]],.079,rim)
+      const l=(j-1)/count,r=j/count
+      const draw=()=>{
+        for(const [h,d] of [[.6,.097],[1.34,.144]])
+          b.metal.quad(point(l,h),point(r,h),point(r,h+d),point(l,h+d),rim)
+        rod(b.metal,point(r,0),point(r,1.46),.079,rim)
+      }
+      let rail
+      if(layout&&b.solids?.barriers){
+        const s=mix(q.s,p.s,(l+r)*.5),v=site.road.sample(s)
+        const seg=layout.network.segments.at(v.x,v.z).find(e=>e.road===site.road&&e.a.s<=s&&e.b.s>=s)
+        if(seg)rail=layout.pavement.barriers(seg).find(e=>e.side===k&&e.start<=s&&e.end>=s)
+      }
+      if(rail)castPanel(b,rail,draw)
+      else draw()
     }
     if(b.ultra){
       if(style==='steel'||style==='lattice'||style==='crane'){

@@ -59,12 +59,13 @@ export function setupCityMenu(confirm){
   }
   el('cityTime').onchange=updateSky
   const traffic=choices(el('cityDensity'),'traffic',trafficChoices)
-  const action=choices(el('cityStreetAction'),'action',[['off','Off'],['chases','Chases'],['full','Full']])
+  const action=choices(el('cityStreetAction'),'action',[['off','Off'],['chases','Chases'],['full','Full'],['chaos','Chaos']])
   function updateAction(){
     const empty=traffic.value==='empty'
     const detail=action.value==='off'?'No pursuits or cries':
-      empty?action.value==='full'?'Pedestrian cries only':'No pursuits with traffic off':
-      action.value==='full'?'Chases, gunfire and screams':'Pursuits and sirens only'
+      empty?action.value==='chases'?'No pursuits with traffic off':'Street crime, no pursuits':
+      action.value==='chaos'?'Frequent crime and explosions':
+      action.value==='full'?'Chases, gunfire and street crime':'Pursuits and sirens only'
     el('cityActionHelp').textContent='Night drive · '+detail
   }
   el('cityDensity').onchange=el('cityStreetAction').onchange=updateAction
@@ -210,7 +211,7 @@ export function setupCityMenu(confirm){
     time.value=setup.night
     weather.value=setup.rain
     traffic.value=setup.traffic
-    action.value=['off','chases'].includes(prefs.gothamAction)?prefs.gothamAction:'full'
+    action.value=['off','chases','chaos'].includes(prefs.gothamAction)?prefs.gothamAction:'full'
     select(setup.district)
     graphics.value=setup.ultra?'ultra':prefs.mapDetail
     el('cityCar').textContent=spec.displayName

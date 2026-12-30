@@ -134,7 +134,8 @@ function paving(d,nx,nz){
   const barrier=Math.max(halfWidth,d)
   const edge=Math.max(0,Math.min(1,(.12-d)/.32))
   return {s:0,index:0,nx,nz,halfWidth,barrier,lateral:barrier-d,baseY:0,grade:0,
-    surface:edge>0&&edge<1?'kerb':d<0?'paving':'asphalt',grip:edge?.83:1,height:edge*.15}
+    surface:edge>0&&edge<1?'kerb':d<0?'paving':'asphalt',grip:edge?.83:1,height:edge*.15,
+    kerb:edge>0&&edge<1?.15:0}
 }
 function locate(x,z,level){
   const {minX,maxX,minZ,maxZ}=bounds
@@ -199,11 +200,11 @@ rail(l,b,kane.x-halfWidth,b)
 rail(kane.x+halfWidth,b,r,b)
 rail(l,a,north.x-width,a)
 rail(north.x+width,a,r,a)
-function wallContact(car){
+function wallContact(car,damage){
   const {x,z}=car
   const y=car.groundY??car.bottomY??car.y??0
   if(x>bounds.minX&&x<bounds.maxX&&z>bounds.minZ&&z<bounds.maxZ){
-    if(Math.abs(z-river.centre)<35)return bay.contact(car)
+    if(Math.abs(z-river.centre)<35)return bay.contact(car,damage)
     return null
   }
   if(y<4)for(const wall of perimeter){
@@ -216,7 +217,7 @@ function wallContact(car){
     const hit=contactOverlap(car,wall)
     if(hit)return hit
   }
-  return highway.contact(car)??bay.contact(car)
+  return highway.contact(car,damage)??bay.contact(car,damage)
 }
 function district(x,z,level=0){
   if(level===0&&Math.abs(x-1450)<9&&Math.abs(z)<80)return 'Adams Avenue'

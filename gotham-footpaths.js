@@ -52,7 +52,10 @@ function party(list,props,random,x,z,y,dx,dz,span,busy,companion=0,clear){
       pair?'talk':role<.77?'phone':'hail')
     p.y=y
     p.rank=rank
-    if(pair)p.partner={x:-2*at*dx,z:-2*at*dz}
+    if(pair){
+      p.partner={x:-2*at*dx,z:-2*at*dz}
+      p.frontage=span
+    }
     list.push(p)
   }
 }

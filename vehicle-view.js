@@ -184,7 +184,7 @@ async function rigVehicle(model,spec,mirrorMap,cabinData,images,remote){
   const mirrors=[]
   const liveMirror=spec.rig!=='sketchfab-r35'&&mirrorMap?new T.MeshBasicMaterial({map:mirrorMap,color:0xc0cede,side:T.DoubleSide}):null
   const headlights={value:0}
-  let stopping
+  let stopping,exteriorMirror=false
   model.traverse(item=>{
     if(!item.isMesh) return
     compactIndices(item.geometry)
@@ -200,7 +200,10 @@ async function rigVehicle(model,spec,mirrorMap,cabinData,images,remote){
       if(spec.rig==='sketchfab-f1')formulaLivery(item,images.layers)
     }
     mats[name]=m
-    if(name==='Mirror'&&spec.id==='r35')mirrorGlass(item,mirrorMap,item.name==='Body_Mirrors')
+    if(name==='Mirror'&&spec.id==='r35'){
+      mirrorGlass(item,mirrorMap,item.name==='Body_Mirrors')
+      exteriorMirror=true
+    }
     if(name==='Mirror'&&liveMirror)mirrors.push([item,m])
     if(name==='Glass'){m.color.set('#071326');m.metalness=.29;m.roughness=.155;m.opacity=.82;m.depthWrite=false}
     if(name==='Paint'||name==='Glass')glossyFinish(m,name==='Paint')
@@ -365,7 +368,7 @@ async function rigVehicle(model,spec,mirrorMap,cabinData,images,remote){
     tablet?.group.traverse(collect)
   }
   return {
-    root,model,chassis,mats,exhaust,wheelCenters,wheels,releaseLenses,
+    root,model,chassis,mats,exhaust,wheelCenters,wheels,releaseLenses,exteriorMirror,
     setHeadlights:lights.switchLights,
     lenses:spec.rig==='sketchfab-sti'?stiLenses(chassis,damage,()=>cockpit):null,
     dispose(){

@@ -12,6 +12,7 @@ import {trafficSpray} from './city-rain.js'
 import {mapLighting} from './night-lighting.js'
 import {StreetIncidents} from './gotham-incidents.js'
 import {emergencyLights} from './gotham-response.js'
+import {explosionView} from './gotham-burst.js'
 
 function release(root){
   root.removeFromParent()
@@ -55,13 +56,15 @@ export async function loadCity(options={}){
     const streets=scenery(root,max,scene,ultra)
     const crowd=pedestrians?.(root,streets,max,city)
     const launch=city.id==='gotham'?{...spawn,groundY:spawn.y??city.locate(spawn.x,spawn.z,spawn.level).baseY}:spawn
-    const projector=signal?.(launch)
+    const projector=signal?.(streets.signalSite,root)
     const aircraft=helicopters?.(root,city,launch,streets.finish.streetLight)
     if(projector)streets.finish.signal=projector
     const tour=new CityTour(models.map(model=>model.spec),streets.props,options)
     if(city.id==='gotham')tour.incidents=new StreetIncidents(city,tour.specs,options.action,options.traffic)
     const puddles=ultra?streets.reflected:null
     const response=tour.incidents?.fleet&&emergencyLights(root,puddles,streets.finish.streetLight,tour.incidents,options.reducedMotion)
+    const fire=tour.incidents?.full?
+      explosionView(root,puddles,streets.finish.streetLight,tour.incidents,options.reducedMotion):null
     tour.activity=crowd?.activity
     tour.guide=waypoints(city)
     const hud=cityHud(tour.guide,city)
@@ -82,7 +85,8 @@ export async function loadCity(options={}){
       }
       streets.daylight?.(renderer,camera,scene.userData.quality,enhanced&&!wet&&!scene.userData.night,tour.traffic.time)
       const hidden=streets.viewFor?.(camera)
-      prepare?.(camera,tour.traffic,blend,detail,economy,scene.userData.night,enhanced&&wet,wet,hidden)
+      const exterior=camera.userData.exterior
+      prepare?.(camera,tour.traffic,blend,detail,economy||exterior,scene.userData.night,enhanced&&wet&&!exterior,wet,hidden)
       crowd?.prepare(renderer,camera,hidden)
       prior.call(this,renderer,active,camera,target,...rest)
     }
@@ -96,6 +100,7 @@ export async function loadCity(options={}){
         response?.update(tour.traffic.time,fraction)
         enhanced=ultra&&graphics==='max'&&!low&&(scene.userData.quality?.level??0)<3
         wet=!!car.wetness
+        fire?.update(tour.traffic.time,car,enhanced&&wet)
         blend=fraction
         detail=tier
         economy=low
@@ -145,6 +150,7 @@ export async function loadCity(options={}){
         hud.dispose()
         prepare?.dispose()
         response?.dispose()
+        fire?.dispose()
         crowd?.dispose()
         projector?.dispose()
         streets.dispose()

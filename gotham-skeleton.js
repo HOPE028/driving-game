@@ -86,14 +86,23 @@ export function animate(points,actor,p,pose,time,umbrella=false){
   const lean=.019*Math.sin(beat*.47)*(1-pace)+.029*weight
   const sway=.019*weight+.009*Math.sin(beat*.6)
   const warning=p.alarm??p.watch
+  const scene=p.crime,attacker=scene?.offender===p
+  const t=scene?time-scene.start:0
+  const sprint=attacker&&scene.running?pace:0
+  const ready=scene&&!scene.running?smooth(clamp((t-.21)*3)):0
+  const guard=scene&&!attacker&&scene.kind==='hold-up'?smooth(clamp((t-.56)*2.3))*
+    (1-smooth(clamp((t-2.95)*1.3))):0
+  const strike=scene?.kind==='fight'?(attacker?1.034:1.871):-10
+  const punch=ready*(1-smooth(clamp(Math.abs(t-strike)*4.3)))
+  const flinch=scene?.kind==='fight'?1-smooth(clamp(Math.abs(t-(attacker?2:1.182))*3.2)):0
   const age=warning?time-warning.start:-1
   const recoil=age<0?0:smooth(clamp(age*5))*(1-smooth(clamp((age-.51)/1.26)))
   const duck=p.alarm?recoil:0
-  const drop=.018+.056*step*step+.008*pace+.062*recoil+.154*duck
+  const drop=.018+.056*step*step+.008*pace+.062*recoil+.154*duck+.042*ready+.069*flinch
   const breathe=.005*Math.sin(beat)
-  const twist=.086*step+.039*Math.sin(beat*.59)
+  const twist=.086*step+.039*Math.sin(beat*.59)-.45*punch+.27*flinch
   const upper=bind[0].y-drop+breathe
-  const forward=bind[0].z+.036*pace-.068*recoil+.138*duck
+  const forward=bind[0].z+.036*pace-.068*recoil+.138*duck+.132*sprint+.093*punch-.149*flinch
   points[0].set(sway+lean,upper,forward)
   points[16].set(sway+lean,upper-.18,forward+.13)
   const phone=p.role==='phone'&&!umbrella&&!pose.moving
@@ -107,7 +116,29 @@ export function animate(points,actor,p,pose,time,umbrella=false){
     shoulder.set(sway+lean+bind[i].x,upper+s*.012*weight,forward-s*twist*.20)
     let swing=-.11-s*step*.35+.036*Math.sin(beat+s)
     let curl=.27+.14*pace,apart=.095
-    if(i===2&&umbrella){
+    if(sprint){
+      swing=-.44-s*step*.66
+      curl=1.37+.11*step
+    }else if(guard){
+      swing+=guard*1.68
+      curl+=guard*1.21
+      apart+=guard*.4
+    }else if(ready&&scene.kind==='fight'){
+      const extend=i===2?punch:0
+      swing+=ready*.674+extend*.91
+      curl+=ready*1.61-extend*1.68
+      apart-=ready*.095
+    }else if(ready&&attacker&&i===2&&scene.kind==='hold-up'){
+      const kick=1-smooth(clamp(Math.abs(t-1.665)*8))
+      swing+=ready*1.48+kick*.34
+      curl+=kick*.124
+      apart-=ready*.25
+    }else if(ready&&scene.kind==='snatch'&&(attacker?i===2:i===9)){
+      const reach=1-smooth(clamp(Math.abs(t-.99)*2.6))
+      swing+=ready*(attacker?.35+.58*reach:.24+.18*reach)
+      curl+=ready*(attacker?.28:.39)
+      apart-=ready*.143
+    }else if(i===2&&umbrella){
       swing=.38;curl=1.58;apart=-.095
     }else if(recoil){
       swing+=recoil*(.77+.12*s)+.51*duck
@@ -128,15 +159,16 @@ export function animate(points,actor,p,pose,time,umbrella=false){
     }
     const a=lengths[i+1],b=lengths[i+2]
     elbow.set(shoulder.x+s*(.033+a*apart),shoulder.y-a*Math.cos(swing),shoulder.z+a*Math.sin(swing))
-    const inward=i===2&&(phone||umbrella)?.092:chat?.042:.004+.111*duck
+    const inward=ready&&scene.kind==='fight'?.12:i===2&&(phone||umbrella)?.092:chat?.042:.004+.111*duck
     hand.set(elbow.x-s*inward,elbow.y-b*Math.cos(swing+curl),elbow.z+b*Math.sin(swing+curl))
 
     const hip=points[i+3],knee=points[i+4],ankle=points[i+5],toe=points[i+6]
     const cycle=(pose.stride+(i===2?0:.5))%1
     const fly=clamp(cycle*2-1),arc=Math.sin(fly*Math.PI)
-    const reach=1.26/actor.scale*pace*(.25-cycle+smooth(fly))
-    const lift=.145*pace*arc*arc
+    const reach=(1.26+.28*sprint)/actor.scale*pace*(.25-cycle+smooth(fly))
+    const lift=(.145+.143*sprint)*pace*arc*arc
     hip.set(bind[i+3].x+sway,bind[i+3].y-drop,bind[i+3].z+s*step*.018)
+    hip.z+=sprint*.059
     ankle.copy(bind[i+5])
     ankle.x*=1-.2*pace
     ankle.z+=reach

@@ -115,43 +115,53 @@ function helicopter(root,geometry,layout,spawn,news,probe,beam){
   group.name=news?'Gotham · channel 8':'Gotham · air patrol'
   group.add(helicopterBody(geometry,uniforms,news,probe),positionLights(uniforms,news),blades(uniforms))
   root.add(group)
-  let start=0,flight=patrolPlan(layout,spawn,news),anchor=spawn,previous=0,retry=0
-  let hold=0
+  const plan=position=>patrolPlan(layout,position,news,Math.random)
+  let start=0,flight=plan(spawn),anchor=spawn,previous=0,retry=0
+  let hold=0,siren=0
   return (time,car,incidents)=>{
-    const dt=Math.max(0,time-previous)
+    const dt=Math.min(.25,Math.max(0,time-previous))
     const dist=(car.x-anchor.x)**2+(car.z-anchor.z)**2
     const out=(car.x-group.position.x)**2+(car.z-group.position.z)**2>850**2
     if(time<previous){
-      flight=patrolPlan(layout,spawn,news)
-      start=retry=hold=0
+      flight=plan(spawn)
+      start=retry=hold=siren=0
       anchor=spawn
     }else if(time>=retry&&(!flight||dist>1024**2&&out)){
-      const next=patrolPlan(layout,car,news)
-      if(next){
+      const next=plan(car)
+      const entry=next?.(0)
+      // Rebase only beyond the old patrol area, with both the rotor
+      // and the landing spot of the searchlight outside the camera.
+      if(entry&&!incidents?.inView?.(entry,10)&&
+          (news||!incidents?.inView?.({x:entry.aimX,y:entry.aimY,z:entry.aimZ},8))){
         flight=next
         anchor={x:car.x,z:car.z}
         start=time
+        hold=siren=0
       }
       retry=time+2
     }
     // Slow into an orbit as ground units approach. Change the patrol
     // clock continuously, so neither the hull nor its sound jumps.
-    const target=incidents?.units[0]
-    const active=target&&!target.loose&&target.speed>2&&Math.hypot(car.x-target.x,car.z-target.z)<278
-    hold+=((active?.87:0)-hold)*(1-Math.exp(-dt*1.6))
+    const target=!news&&incidents?.units[0]
+    const attending=target?.loose&&time-target.struckAt<12
+    const active=target&&(attending||!target.loose&&target.speed>2)&&Math.hypot(car.x-target.x,car.z-target.z)<278
+    const range=active?Math.hypot(target.x-group.position.x,target.z-group.position.z):Infinity
+    const orbit=Math.max(0,Math.min(1,(104-range)/55))
+    hold+=(orbit*.79-hold)*(1-Math.exp(-dt*1.6))
+    siren+=((attending?.24:1)*Math.max(0,Math.min(1,(308-range)/108))-siren)*(1-Math.exp(-dt*2.3))
     start=Math.min(time,start+hold*dt)
     previous=time
     const path=flight?.(time-start)
     if(path){
       path.vx*=1-hold
       path.vz*=1-hold
+      path.siren=siren
       if(target){
         const range=Math.hypot(target.x-path.x,target.z-path.z)
         const focus=Math.min(1,hold*1.32)*Math.max(0,Math.min(1,(96-range)/53))
         path.aimX+=(target.x-path.aimX)*focus
         path.aimZ+=(target.z-path.aimZ)*focus
         path.aimY+=(target.groundY-path.aimY)*focus
-        path.siren=hold*Math.max(0,Math.min(1,(292-range)/108))
       }
       group.position.set(path.x,path.y,path.z)
       group.rotation.set(path.pitch,path.yaw,path.bank,'YXZ')
@@ -175,7 +185,7 @@ export async function loadHelicopters(){
     return {
       update(time,car,incidents){
         this.near=patrol(time,car,incidents)
-        news(time,car)
+        news(time,car,incidents)
       }
     }
   }

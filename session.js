@@ -4,7 +4,7 @@ import { LapRecords } from './lap-records.js'
 import { Pace } from './pace.js'
 import { padRadius } from './drift-layout.js'
 import { CrashDamage, damageStage } from './crash-damage.js'
-import { hull, raceRecovery, settle, syncGround, tripBarrier } from './impact-physics.js'
+import { hull, raceRecovery, settle, speedAfterImpact, syncGround, tripBarrier } from './impact-physics.js'
 
 export const defaultLaps=3, maxLaps=99
 export const validLaps=count=>Number.isInteger(count)&&count>=1&&count<=maxLaps
@@ -380,6 +380,17 @@ export class TimeTrial {
     suspension.sample(this.track,car,this.road,dt)
     car.kerbLoad=suspension.kerbLoad
     car.surfaceGrip=suspension.grip
+    const hit=suspension.kerbStrike
+    if(hit){
+      // A kerb compresses the tyres and takes a little speed out of a
+      // square hit. Preserve motion along the kerb and bypass dent damage.
+      const along=car.vx*hit.nx+car.vz*hit.nz
+      const loss=Math.sign(along)*Math.min(Math.abs(along)*.12,hit.speed*.036)
+      car.vx-=loss*hit.nx
+      car.vz-=loss*hit.nz
+      speedAfterImpact(car)
+      this.onContact?.(hit.across,-hit.along,hit.speed,'kerb',0)
+    }
   }
   impact(localX,localZ,speed,material,slide,contact){
     // Other solid objects can report an impact directly. The car and
@@ -410,6 +421,7 @@ export class TimeTrial {
   step(input){
     if(!this.beginStep(input))return
     this.track.tour?.step(stepSize,this,!!input?.horn)
+    if(this.water)return
     this.vehicleContacts?.(this.raceElapsed+stepSize)
     this.finishStep()
   }

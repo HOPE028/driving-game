@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {BarrierDamage} from './gotham-barriers.js'
 import {Batch,staticScenery,staticSheet,groundTexture,paintDetail,randomSequence} from './scenery.js'
 import {cullScenery} from './scenery-culling.js'
 import {bindWeather} from './wet-weather.js'
@@ -32,6 +33,7 @@ import {countySigns,vacant} from './gotham-pavement.js'
 import {yachtBasin} from './gotham-basin.js'
 import {riverMirror} from './gotham-reflections.js'
 import {harborWater} from './gotham-water.js'
+import {marineTraffic} from './gotham-sailing.js'
 import {tenantLights} from './gotham-facades.js'
 import {furnishRooms} from './gotham-interiors.js'
 import {oppositeBuildings} from './gotham-glass.js'
@@ -331,6 +333,7 @@ function countyWorld(root,max,scene,city,spawn,scans,photos,ultra,buildings,frei
     lights:new Batch('Gotham · lamps'),
     solids:new CityProps(city.heightNear)
   }
+  b.solids.barriers=new BarrierDamage()
   // On Performance only parked cars need soft ground contact. Keep
   // the rest of the city out of the transparent shadow pass.
   if(!max)b.parkingShade=contactShade()
@@ -408,10 +411,14 @@ function countyWorld(root,max,scene,city,spawn,scans,photos,ultra,buildings,frei
   const finish=nightPaint(scene,meshes,lights.map,max)
   finish.shelter=shelter
   const water=harborWater(root,lights.map,clock,max,scene,ultra)
+  const ships=marineTraffic(root,b,water.surface)
   const {stops,occupied}=busStops(city,trees.sites)
   b.atStop=occupied
   const blocks=countyStream(root,b,city,max,weather,finish,lights,city.junctions.nodes,spawn,[...docks,...trees.sites,...spans,...stops])
-  const mirror=max?riverMirror(scene,meshes,water.surface,blocks.reflectShore,ultra):null
+  const mirror=max?riverMirror(scene,meshes,water.surface,(frustum,add)=>{
+    blocks.reflectShore(frustum,add)
+    ships.reflect(frustum,add)
+  },ultra):null
   const removeView=prepareGothamView(scene,{root,meshes,trees,reflected:weather.reflected,blocks},mirror?[mirror]:[])
   const removeCulling=cullScenery(scene,Object.values(meshes),(frustum,camera,{clip})=>{
     blocks.select(frustum,camera,water.select,trees.selectTrees,clip)
@@ -420,8 +427,7 @@ function countyWorld(root,max,scene,city,spawn,scans,photos,ultra,buildings,frei
     lighting:lighting.lighting,props:b.solids,occluders:[],shadowGround:blocks.shadowGround,
     update(time,x,z,traffic,fraction,enhanced,car){
       if(car.wetness)shelter?.update(x,z)
-      const tideTime=time+(car.suspension?.road?.plungeTime??0)
-      clock.value=tideTime
+      clock.value=time
       if(max)b.panes.mat.userData.strength.value=ultra?(enhanced?1:.63):.82
       const shore=blocks.stream(x,z,car.yaw,car.groundY)
       if(scene.fog){
@@ -436,8 +442,9 @@ function countyWorld(root,max,scene,city,spawn,scans,photos,ultra,buildings,frei
         signalSecond=second
       }
       trees.update?.(time,x,z,!!car.wetness)
-      marina?.update(tideTime,x,z,!!car.wetness,meshes)
-      water(tideTime,car,!!car.wetness,shore)
+      marina?.update(time,x,z,!!car.wetness,meshes)
+      water(time,car,!!car.wetness,shore)
+      ships.update(time,x,z,!!car.wetness)
       b.solids.debris.draw(b.solids,x,z)
     },
     dispose(){

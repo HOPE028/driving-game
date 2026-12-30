@@ -22,7 +22,7 @@ const {lerp}=T.MathUtils
 // A signed red component flags the police door treatment in the
 // packed Gotham shader. Other material passes use the positive tint.
 const patrol=new T.Color().setRGB(-.009,.018,.042),plain=new T.Color(0x142135)
-const getaway=new T.Color(0x851c13)
+const getaways=[0x851c13,0x161a22,0xc6c8c9,0x164067,0xec670f,0x304c45,0x584c80].map(c=>new T.Color(c))
 export const trafficModels=['sti','s13','r35','raptor','gt3rs','countach','aventador','laferrari']
 // The source atlas on these three cars also includes bodywork. Pick
 // the bulb behind each cover at its depth in the original chassis.
@@ -35,7 +35,10 @@ export async function loadTrafficModels(city){
     scene.updateMatrixWorld(true)
     return {scene,spec:CARS.find(car=>car.id===id)}
   })
-  if(city?.id==='gotham')imports.push(import('./gotham-motors.js').then(m=>m.loadMotors()))
+  if(city?.id==='gotham'){
+    imports.push(import('./gotham-motors.js').then(m=>m.loadMotors()))
+    imports.push(import('./gotham-haulage.js').then(m=>m.truckModels()))
+  }
   const models=await Promise.allSettled(imports)
   const ready=models.filter(m=>m.status==='fulfilled').flatMap(m=>m.value)
   if(!ready.length)throw models[0].reason
@@ -118,9 +121,10 @@ function fleet(root,{scene,spec,packed},capacity,reflected,lighting,response){
       transform.makeRotationFromEuler(angles.set(pitch,yaw,roll))
       transform.setPosition(x-h*m[4],y+.003+lift+h*(1-m[5]),z-h*m[6])
       if(car.response==='police'){
-        color=packed?patrol:plain
+        color=packed&&['family-sedan','suv'].includes(car.spec.id)?patrol:plain
         response?.write(car,transform,mirror)
-      }else if(car.response==='suspect')color=getaway
+      }else if(car.response==='suspect')color=getaways[car.paint??0]
+      else if(car.spec.service)response?.write(car,transform,mirror)
       ground.makeRotationFromEuler(angles.set(car.groundPitch,yaw,car.groundRoll)).setPosition(x,y+.003,z)
       fade.setX(shadows,1/(1+5*Math.max(0,lift)))
       shadow.setMatrixAt(shadows++,world.multiplyMatrices(ground,shade.matrixWorld))
@@ -185,16 +189,40 @@ function fleet(root,{scene,spec,packed},capacity,reflected,lighting,response){
 export function trafficView(root,models,simulation,props,reflected,layout,lighting,response){
   const fleets=new Map()
   for(const model of models){
-    const count=simulation.cars.filter(car=>!car.response&&car.spec===model.spec).length+
+    const count=simulation.cars.filter(car=>!car.response&&((car.passenger??car.spec)===model.spec||car.cargo===model.spec)).length+
       (simulation.incidents?.capacity(model.spec)??0)
     if(count)fleets.set(model.spec,fleet(root,model,count,reflected,lighting,response))
   }
   const frustum=new T.Frustum(),matrix=new T.Matrix4(),bounds=new T.Sphere(new T.Vector3(),3)
+  // Keep the actual chase, orbit and mirror views. Driver heading
+  // alone is insufficient when the camera is looking down a side road.
+  const views=new Map(),entry=new T.Sphere()
+  if(simulation.incidents)simulation.incidents.inView=(p,radius=4)=>{
+    entry.center.set(p.x,p.y??p.groundY,p.z)
+    entry.radius=radius
+    const now=simulation.incidents.traffic.time
+    for(const {time,volume,eye} of views.values()){
+      if(time>now||now-time>=.5||!volume.intersectsSphere(entry))continue
+      if(radius>4||!props?.hidesCar(eye,entry.center,eye.distanceTo(entry.center)))return true
+    }
+    return false
+  }
   function prepare(camera,traffic,fraction,detail,economy,night,mirror,wet=false,hidden){
     response?.begin()
     camera.updateMatrixWorld()
     frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
     const warm=prepare.warming?new Set():null
+    if(!warm&&traffic.incidents&&!camera.userData.finishOnly){
+      let view=views.get(camera)
+      if(!view){
+        if(views.size>=6)views.delete(views.keys().next().value)
+        view={volume:new T.Frustum(),eye:new T.Vector3()}
+        views.set(camera,view)
+      }
+      view.volume.copy(frustum)
+      view.eye.copy(camera.position)
+      view.time=traffic.time
+    }
     const low=economy||detail==='performance'
     const range=low?153:detail==='quality'?325:220
     const full=low?32:detail==='quality'?82:51
@@ -203,12 +231,13 @@ export function trafficView(root,models,simulation,props,reflected,layout,lighti
       const x=lerp(car.prevX,car.x,fraction),z=lerp(car.prevZ,car.z,fraction)
       const y=lerp(car.prevGroundY,car.groundY,fraction),lift=lerp(car.prevLift,car.lift,fraction)
       bounds.center.set(x,y+lift+car.spec.cgHeight,z)
+      bounds.radius=car.spec.length>6?car.spec.length*.61:3
       const d=bounds.center.distanceToSquared(camera.position)
       if(warm){
         if(warm.has(car.spec))continue
         warm.add(car.spec)
       }else{
-        if(d>range*range||!frustum.intersectsSphere(bounds)||hidden?.(bounds))continue
+        if(d>(car.response?412**2:range*range)||!frustum.intersectsSphere(bounds)||hidden?.(bounds))continue
         if(d>900&&props?.hidesCar(camera.position,bounds.center,Math.sqrt(d)))continue
         if(car.response)car.seenAt=traffic.time
       }
@@ -222,6 +251,10 @@ export function trafficView(root,models,simulation,props,reflected,layout,lighti
     }
     for(const group of fleets.values())group.finish(night,wet)
   }
-  prepare.dispose=()=>{for(const group of fleets.values())group.dispose()}
+  prepare.dispose=()=>{
+    if(simulation.incidents)simulation.incidents.inView=null
+    views.clear()
+    for(const group of fleets.values())group.dispose()
+  }
   return prepare
 }

@@ -1,4 +1,5 @@
 import {laneFits,shoulderSections} from './gotham-lanes.js'
+import {kerbHeight} from './gotham-crossings.js'
 import {parkPlan} from './gotham-trails.js'
 import {courtSurfaces} from './gotham-courts.js'
 import {contactOverlap} from './vehicle-contact.js'
@@ -17,10 +18,10 @@ function ground(x,z,walkAt){
   const bank=sand?.beach??(water?nearestBank(x,z):null)
   const nx=bank?.nx??1,nz=bank?.nz??0
   return {index:0,s:0,nx:any?-nz:nx,nz:any?nx:nz,offshoreX:nx,offshoreZ:nz,lateral:0,halfWidth:6,barrier:6,
-    baseY:height,height:0,grade:sand?.d>0?(tide+.04)/sandStart:0,
+    baseY:height,height:0,grade:sand?.d>0?(tide+.04)/(sandStart*sand.scale):0,
     deepIn:any&&!water?Math.max(1,Math.ceil(shallowsEnd-sand.d)):undefined,
     surface:any?'gravel':runway?'asphalt':grass?'grass':'paving',grip:shallow?.56:any?.71:runway?1:grass?.62:.84,
-    name:sand?.beach.name??runway?.name??park?.name??shore?.name,water,tide,shallow,plungeTime:0,splash:null,wet:-1}
+    name:sand?.beach.name??runway?.name??park?.name??shore?.name,water,tide,shallow,splash:null,wet:-1}
 }
 
 // Resolve vertical ownership before lateral distance. At a flyover the
@@ -73,7 +74,7 @@ export function countySurface(network){
       const p=main.sample(a.u+(b.u-a.u)*f)
       return {index:main.level,s:p.s,baseY:y,height:0,grade:p.grade,curvatureY:0,nx:p.nx,nz:p.nz,
         lateral:side*main.halfAt(p.s,side),halfWidth:main.halfAt(p.s,side),barrier:main.halfAt(p.s,side),surface:'asphalt',grip:1,
-        name:main.name,roadId:main.id,bridge:!landAt(x,z),shallow:false,plungeTime:0,water:false,splash:null,wet:-1}
+        name:main.name,roadId:main.id,bridge:!landAt(x,z),shallow:false,water:false,splash:null,wet:-1}
     }
   }
   function locate(x,z,level=0){
@@ -122,8 +123,14 @@ export function countySurface(network){
     // The loading apron runs up to the first cross section. There is
     // no kerb across the yard entrance at the radial end of the road.
     if(road.gate&&part===0&&a.s===0)return offroad(x,z)
-    if(dist>(w+.25)**2&&!road.level)return offroad(x,z)
-    let edge=road.level?0:clamp((Math.sqrt(dist)-w+.13)/.38)
+    if(dist>(w+.26)**2&&!road.level){
+      const site=offroad(x,z)
+      // Off-road patches have a nominal lateral offset of zero. Keep
+      // sampling the rear axle after the nose crosses the pavement.
+      site.nearKerb=true
+      return site
+    }
+    let edge=road.level?0:clamp((Math.sqrt(dist)-w+.12)/.215)
     if(edge&&network.docks){
       if(drivewayAt(road,a.s+ds*part,Math.sign(lateral),.97))edge=0
       // At an aligned T the radial end of the cross street can be
@@ -135,11 +142,12 @@ export function countySurface(network){
           2*Math.abs(u*plot.rz-v*plot.rx)<plot.depth){edge=0;break}
       }
     }
+    const kerb=edge?kerbHeight(network,chosen,part,Math.sign(lateral)):0
     const grade=a.grade+(b.grade-a.grade)*part
-    return {index:road.level,s:a.s+ds*part,baseY:h,height:edge*.105,
+    return {index:road.level,s:a.s+ds*part,baseY:h,height:edge*kerb,kerb,
       grade,curvatureY:(b.grade-a.grade)/ds,nx:-dz/ds,nz:dx/ds,
-      lateral,halfWidth:w,barrier:w,surface:edge?'kerb':'asphalt',grip:edge?.9:1,
-      name:road.name,bridge:chosen.water,roadId:road.id,shallow:false,plungeTime:0,splash:null,wet:-1}
+      lateral,halfWidth:w,barrier:w,surface:kerb?'kerb':'asphalt',grip:kerb?.9:1,
+      name:road.name,bridge:chosen.water,roadId:road.id,shallow:false,splash:null,wet:-1}
   }
 
   function wall(a,b,type){
@@ -205,7 +213,20 @@ export function countySurface(network){
             }
           }
         }
-        rails.push(wall(u,v,type))
+        // Join the same short castings in both the renderer and the
+        // collision grid. Approach ramps still use their surveyed gaps.
+        const count=Math.max(1,Math.ceil(distance(u,v)/7.6))
+        let from=u
+        for(let i=1;i<=count;i++){
+          const to=i===count?v:at(start+(end-start)*i/count)
+          const panel=wall(from,to,type)
+          panel.breakable=true
+          panel.side=side
+          panel.start=start+(end-start)*(i-1)/count
+          panel.end=start+(end-start)*i/count
+          rails.push(panel)
+          from=to
+        }
       }
       // Clip to the measured opening. Dropping a whole intersecting
       // segment could leave up to 36 metres of unprotected drop.
@@ -215,14 +236,18 @@ export function countySurface(network){
     for(const side of [-1,1])add(side,water?'bridge':'rail')
     return rails
   }
-  function wallContact(car){
+  function wallContact(car,damage){
     const {x,z}=car
     let hit=null
     const y=car.bottomY??car.groundY??car.y??0
     function check(obj){
-      if(Math.abs(y-obj.y)>3.4)return
+      if(Math.abs(y-obj.y)>3.4||Math.abs(x-obj.x)+Math.abs(z-obj.z)>10+obj.spec.length)return
+      if(damage?.missing(obj))return
       const next=contactOverlap(car,obj)
-      if(next&&(!hit||next.depth>hit.depth))hit=next
+      if(next&&(!hit||next.depth>hit.depth)){
+        hit=next
+        if(obj.breakable)hit.panel=obj
+      }
     }
     for(const seg of segments.at(x,z)){
       if(!seg.road.level&&!seg.water)continue
@@ -272,5 +297,5 @@ export function countySurface(network){
     return best
   }
 
-  return {locate,barriers,barricades,wallContact,recoveryLane,courtyards}
+  return {locate,offroad,barriers,barricades,wallContact,recoveryLane,courtyards}
 }

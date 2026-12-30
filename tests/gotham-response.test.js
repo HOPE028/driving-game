@@ -1,0 +1,311 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {CARS} from '../cars.js'
+import {CityTour} from '../city-tour.js'
+import {Vehicle} from '../physics.js'
+import {TimeTrial,stepSize} from '../session.js'
+import {gothamDistricts} from '../city-starts.js'
+import {countyStarts} from '../gotham-county.js'
+import {StreetIncidents} from '../gotham-incidents.js'
+import {heavyVehicles} from '../gotham-trucks.js'
+import {vehicleHit} from '../impact-physics.js'
+import {makeRoom,safeEntry} from '../gotham-dispatch.js'
+import {chasePoint,chaseRoute,extendRoute} from '../gotham-chase-route.js'
+
+const spec=CARS.find(c=>c.id==='r35')
+const civilian=['family-sedan','estate-car','suv','delivery-van','family-minivan'].map(id=>({...spec,id}))
+const fleet=[...civilian,...CARS,...heavyVehicles]
+const starts=[...gothamDistricts,...countyStarts]
+const tanker=heavyVehicles.find(s=>s.freight==='tanker')
+
+function setup(id='county-neon',mode='full',density='normal'){
+  const {layout,spawn}=starts.find(d=>d.id===id)
+  let seed=2
+  const random=()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296)
+  const tour=new CityTour(fleet,null,{layout,spawn,traffic:density})
+  const events=tour.incidents=new StreetIncidents(layout,fleet,mode,density,random)
+  const trial=new TimeTrial(new Vehicle(spec),{...layout,spawn,tour})
+  const {traffic}=tour
+  const player=trial.car
+  function run(seconds){
+    for(let i=0;i<Math.round(seconds/stepSize);i++)trial.step({})
+  }
+  return {tour,events,traffic,trial,player,run}
+}
+
+test('freight starts on highways, leaves a gap ahead and never uses an emergency vehicle as traffic',()=>{
+  for(const id of ['trigate','brown','narrows','county-neon','gotham']){
+    const {traffic,player}=setup(id,'off','rush')
+    const trucks=traffic.cars.filter(c=>c.spec.freight)
+    assert.ok(traffic.cars.every(c=>!c.spec.service),id)
+    for(const car of trucks){
+      assert.ok(car.road?.kind==='highway'||car.lane?.deck,id)
+      assert.ok(!vehicleHit(car,player))
+      assert.ok(car.spec.massKg>=9000)
+    }
+    if(id==='narrows')assert.ok(trucks.some(c=>Math.hypot(player.x-c.x,player.z-c.z)<180))
+    if(id==='trigate'||id==='brown'){
+      const visible=trucks.filter(c=>{
+        const ahead=(player.x-c.x)*Math.sin(player.yaw)+(player.z-c.z)*Math.cos(player.yaw)
+        return ahead>60&&Math.hypot(player.x-c.x,player.z-c.z)<184&&Math.abs(c.groundY-player.groundY)<8
+      })
+      assert.deepEqual(new Set(visible.map(c=>c.spec.freight)),new Set(['box','tanker']),id)
+    }
+  }
+})
+
+test('truck contact checks reach the bumpers and still separate the bridge from the street',()=>{
+  const a={spec:tanker,x:0,z:0,yaw:0,groundY:0}
+  const b={...a,z:9.36}
+  assert.ok(vehicleHit(a,b))
+  assert.ok(!vehicleHit(a,{...b,z:9.6}))
+  assert.ok(!vehicleHit(a,{...b,groundY:4}))
+})
+
+test('successive dispatches change getaway model, formation and route without exceeding model reserves',()=>{
+  const {events,traffic,player}=setup()
+  traffic.cars.length=0
+  const sizes=new Set(),models=new Set(),styles=new Set()
+  for(let n=0;n<26;n++){
+    for(let attempt=0;attempt<20&&!events.route;attempt++)events.dispatch(player)
+    assert.ok(events.route)
+    sizes.add(events.units.length-1)
+    models.add(events.units[0].spec.id)
+    styles.add(events.route.style)
+    for(const car of events.units){
+      assert.ok(events.units.filter(c=>c.spec===car.spec).length<=events.capacity(car.spec))
+      assert.ok(Math.hypot(player.x-car.x,player.z-car.z)>54)
+    }
+    events.clear()
+    assert.equal(traffic.cars.length,0)
+  }
+  assert.deepEqual(sizes,new Set([1,2,3]))
+  assert.ok(models.size>=5)
+  assert.ok(styles.size>=3)
+})
+
+test('cruisers brake at the actual wreck, even when the suspect slides ahead after the hit',()=>{
+  const {events,traffic,player,run}=setup()
+  traffic.cars.length=0
+  for(let i=0;i<15&&!events.route;i++)events.dispatch(player)
+  const [suspect,...patrols]=events.units
+  assert.ok(patrols.length)
+  traffic.dislodge(suspect)
+  const dx=-Math.sin(suspect.yaw),dz=-Math.cos(suspect.yaw)
+  Object.assign(suspect,{vx:dx*5,vz:dz*5,speed:5,forwardSpeed:5,yawRate:0})
+  run(7)
+  assert.ok(events.stop.at>suspect.s+1)
+  assert.equal(events.rounds,0)
+  assert.ok(!events.cues.some(c=>c.kind==='shot'))
+  for(const cop of patrols){
+    assert.ok(!cop.loose)
+    assert.ok(cop.s<=events.stop.at-5)
+    assert.ok(cop.speed<.5)
+    assert.equal(cop.siren,0)
+  }
+})
+
+test('a crushed tanker ignites once and calls for both crews, with no blasts in Off or Chases',()=>{
+  const tankerCar={spec:tanker}
+  const hit={x:3,z:8,closing:16}
+  for(const mode of ['full','chaos','chases','off']){
+    const {traffic,events,player}=setup('county-neon',mode)
+    events.impact({...hit,closing:11},0,null,player,tankerCar)
+    assert.equal(events.blasts.length,0)
+    events.impact(hit,0,null,player,tankerCar)
+    if(!events.full){
+      assert.equal(events.blasts.length,0)
+      assert.ok(!events.responders)
+      continue
+    }
+    assert.deepEqual(new Set(events.responders.calls.keys()),new Set(['fire','medic']))
+    const [blast]=events.blasts
+    assert.ok(blast.power>1.4)
+    assert.equal(events.warning(),blast)
+    traffic.time+=4
+    events.impact(hit,0,null,player,tankerCar)
+    assert.equal(events.blasts.length,1)
+    assert.equal(events.cues.filter(c=>c.kind==='blast').length,1)
+  }
+})
+
+test('a service run starts outside the camera, attends its call and leaves with the siren off',()=>{
+  for(const kind of ['fire','medic']){
+    const {traffic,player,events,run}=setup()
+    traffic.cars.length=0
+    events.next=200
+    const rescue=events.responders
+    rescue.next=200
+    rescue.request(kind,{x:player.x,y:player.groundY,z:player.z,yaw:player.yaw})
+    events.inView=()=>true
+    // With every approach in shot it can only enter beyond the draw limit.
+    run(stepSize)
+    for(const c of rescue.units)assert.ok(Math.hypot(player.x-c.x,player.z-c.z)>440)
+    events.inView=()=>false
+    for(let i=0;i<10&&!rescue.units.length;i++)run(1)
+    const [car]=rescue.units
+    assert.equal(car?.response,kind)
+    run(1)
+    assert.ok(car.siren>.5)
+    for(let i=0;i<30&&car.attending==null;i++)run(1)
+    assert.ok(car.attending!=null,kind)
+    assert.ok(car.speed<1)
+    const at=car.s
+    run(14)
+    assert.ok(car.returning&&car.s>at)
+    assert.equal(car.siren,0)
+    traffic.dislodge(car)
+    events.reset(traffic)
+    assert.equal(rescue.units.length,0)
+    assert.ok(!traffic.cars.includes(car)&&!traffic.loose.has(car))
+    assert.equal(rescue.calls.size,0)
+  }
+})
+
+test('response vehicles wait for crossing traffic before entering but ignore the lower street',()=>{
+  const spec=heavyVehicles.find(s=>s.service==='fire')
+  const engine={spec,x:0,z:100,vx:0,vz:-17,yaw:0,groundY:12}
+  const player={x:0,z:0}
+  const crossing={spec,x:-21,z:74.5,vx:14,vz:0,yaw:-Math.PI/2,groundY:12}
+  assert.equal(safeEntry(engine,player,{cars:[crossing]}),false)
+  assert.equal(safeEntry(engine,player,{cars:[{...crossing,groundY:0}]}),true)
+  assert.equal(safeEntry(engine,{x:1,z:99},{cars:[]}),false)
+})
+
+test('a service call avoids a head-on pursuit corridor but can use the other deck',()=>{
+  const spec=heavyVehicles.find(s=>s.service==='fire')
+  const path=(dir,y)=>Array.from({length:91},(_,i)=>({s:i*3,x:0,y,z:dir*(i*3-135),dx:0,dz:dir}))
+  const route={path:path(1,0)}
+  const player={x:32,z:7}
+  const unit={spec,x:0,z:-135,vx:0,vz:16,yaw:Math.PI,groundY:0,s:0,route}
+  const suspect={spec:tanker,x:0,z:135,vx:0,vz:-23,yaw:0,s:0,response:'suspect',groundY:0}
+  const traffic={cars:[suspect],incidents:{route:{path:path(-1,0)}}}
+  assert.equal(safeEntry(unit,player,traffic),false)
+  // A crew stopping before the overlap will continue after the call.
+  unit.at=37
+  suspect.at=52
+  assert.equal(safeEntry(unit,player,traffic),false)
+  traffic.incidents.route.path=path(-1,12)
+  assert.equal(safeEntry(unit,player,traffic),true)
+})
+
+test('an oncoming fire engine across the median cannot cancel a pull-over for an ambulance',()=>{
+  const car={spec,x:2,z:0,yaw:0,speed:0,groundY:1,lane:{deck:true,offset:-2}}
+  const traffic={cars:[car],time:4}
+  function approach(kind,x,dir,s,speed){
+    const z=dir*(s-100)
+    const unit={response:kind,spec:heavyVehicles.find(v=>v.service===kind),x,z,yaw:dir>0?Math.PI:0,s,speed,groundY:1}
+    const path=Array.from({length:201},(_,s)=>({s,x,z:dir*(s-100),y:1,dx:0,dz:dir}))
+    makeRoom(traffic,[unit],{path,deck:true},{})
+  }
+  approach('medic',4,-1,80,16)
+  assert.ok(car.pull<0)
+  const pull=car.pull
+  assert.ok(car.yieldUntil>traffic.time)
+  approach('fire',-3.2,1,78,0)
+  assert.equal(car.pull,pull)
+})
+
+test('a driver yielding space to a convoy waits before overtaking a stopped car',()=>{
+  const {traffic,player}=setup('narrows','off')
+  const car=traffic.cars.find(c=>c.lane.deck&&c.lane.adjacent&&c.s>90&&c.lane.length-c.s>170)
+  assert.ok(car)
+  const {lane}=car
+  traffic.cars=[car]
+  car.ahead=lane.adjacent.last=null
+  lane.last=car
+  car.speed=13
+  Object.assign(player,{x:car.x-45*Math.sin(car.yaw),z:car.z-45*Math.cos(car.yaw),yaw:car.yaw,groundY:car.groundY})
+  car.giveWay=9
+  car.pull=.6
+  car.yieldUntil=traffic.time+1
+  traffic.step(stepSize,player)
+  assert.equal(car.lane,lane)
+  traffic.time+=2
+  traffic.step(stepSize,player)
+  assert.equal(car.lane===lane.adjacent,true)
+})
+
+test('a pursuit can be followed past the planning distance and out of East Tunnel onto the street',()=>{
+  const {spawn,layout}=starts.find(s=>s.id==='narrows')
+  const route=chaseRoute(layout,spawn,'pass',()=>.42)
+  const plan=route.length
+  const leader={s:plan-305,loose:true}
+  extendRoute(layout,route,leader)
+  assert.equal(route.length,plan)
+  const before=chasePoint(route,leader.s)
+  leader.loose=false
+  extendRoute(layout,route,leader)
+  assert.deepEqual(chasePoint(route,leader.s),before)
+  assert.ok(route.length>plan+1500)
+  assert.ok(chasePoint(route,plan).limit>18)
+  for(let i=0;i<4&&!route.streetAt;i++){
+    leader.s=route.length-315
+    extendRoute(layout,route,leader)
+  }
+  assert.ok(route.streetAt>plan+1700)
+  for(let s=plan-24;s<route.streetAt+260;s+=3){
+    const p=chasePoint(route,s)
+    const road=layout.locate(p.x,p.z,p.level)
+    assert.equal(road.surface,'asphalt')
+    assert.ok(Math.abs(road.baseY-p.y)<.42)
+    assert.ok(p.limit>3)
+    assert.equal(!!layout.wallContact({...p,yaw:Math.atan2(-p.dx,-p.dz),groundY:p.y,spec}),false)
+  }
+})
+
+test('a siren stuck behind the driver releases a distant junction and reserves it on approach',()=>{
+  const front={x:0,z:0,groundY:0,s:0,spec,speed:0,response:'police'}
+  const path=Array.from({length:141},(_,s)=>({x:0,y:0,z:-s,dx:0,dz:-1,s}))
+  const end={node:{x:0,z:-84}}
+  const traffic={time:7,cars:[{spec,x:-20,z:-84,groundY:0,speed:0,yaw:-Math.PI/2,lane:{end}}]}
+  makeRoom(traffic,[front],{path},{})
+  assert.equal(end.yieldUntil,undefined)
+  Object.assign(front,{s:48,z:-48,speed:15})
+  makeRoom(traffic,[front],{path},{})
+  assert.ok(end.yieldUntil>traffic.time)
+  Object.assign(front,{s:76,z:-76,stopped:traffic.time,speed:0})
+  traffic.time+=3
+  makeRoom(traffic,[front],{path},{})
+  assert.ok(end.yieldUntil<traffic.time)
+})
+
+test('a convoy eases around a stopped oncoming bumper and follows a wide car in its own lane',()=>{
+  const front={x:0,z:0,groundY:0,s:0,spec,speed:11,response:'police'}
+  const player={x:2,z:-40,yaw:Math.PI,spec:CARS.find(c=>c.id==='batmobile'),speed:0,groundY:0}
+  const traffic={cars:[front],time:3}
+  for(const [x,yaw] of [[2,Math.PI],[2,0],[0,Math.PI]]){
+    player.x=x
+    player.yaw=yaw
+    const route={path:Array.from({length:101},(_,s)=>({x:0,z:-s,y:0,s,dx:0,dz:-1,grade:0,limit:20}))}
+    makeRoom(traffic,[front],route,player)
+    makeRoom(traffic,[front],route,player)
+    assert.equal(route.path[0].x,0)
+    assert.equal(route.path[80].x,0)
+    if(x&&yaw){
+      assert.equal(front.hold,Infinity)
+      for(let s=34;s<=46;s+=.5){
+        const p=chasePoint(route,s)
+        assert.ok(p.x<-.14&&p.x>-.68)
+        assert.ok(!vehicleHit({...front,...p,yaw:Math.atan2(-p.dx,-p.dz)},player))
+      }
+    }else{
+      assert.ok(front.hold<36)
+      assert.equal(route.path[40].x,0)
+    }
+  }
+})
+
+test('a straight crossing holds its lateral clearance until the fire engine has passed',()=>{
+  const spec=heavyVehicles.find(c=>c.service==='fire')
+  const engine={spec,response:'fire',s:90,x:0,z:10,yaw:0,speed:0,groundY:0}
+  const path=Array.from({length:170},(_,s)=>({x:0,z:100-s,s,y:0,dx:0,dz:-1}))
+  const car={spec:civilian[2],x:2,z:-11,yaw:Math.PI,speed:10,groundY:0,crossing:true,path:{turn:0}}
+  const traffic={time:5,cars:[car]}
+  makeRoom(traffic,[engine],{path},{})
+  assert.ok(car.yieldUntil>traffic.time&&car.pull<-.5)
+  traffic.time+=1
+  car.path.turn=1
+  makeRoom(traffic,[engine],{path},{})
+  assert.ok(car.yieldUntil<traffic.time)
+})

@@ -291,6 +291,12 @@ export const landAt=(x,z)=>lake(x,z)?null:mainland(x,z)
 export const tide=-1.35
 export const sandStart=24
 export const shallowsEnd=34
+// A narrower slope at either headland joins the vertical quay. Work
+// in beach coordinates so the driving surface, surf and buoys agree.
+export function beachScale(s,length){
+  const t=Math.min(1,Math.max(0,Math.min(s,length-s)/54))
+  return .026+.974*(1-(1-t)**2.2)*(1+.087*Math.sin(.052*s)+.036*Math.sin(.156*s+1))
+}
 export const beaches=[
   ['Cape Carmine Beach',554,427],
   ['Amusement Beach',390,176],
@@ -306,7 +312,10 @@ export const beaches=[
   const dx=(b.x-a.x)/length,dz=(b.z-a.z)/length
   const side=landAt((a.x+b.x)*.5-dz,(a.z+b.z)*.5+dx)?-1:1
   const nx=-dz*side,nz=dx*side
-  const point=(s,d)=>({x:a.x+dx*s+nx*d,z:a.z+dz*s+nz*d,y:-.04+(tide+.04)*d/sandStart})
+  const point=(s,d)=>{
+    const across=d>0?d*beachScale(s,length):d
+    return {x:a.x+dx*s+nx*across,z:a.z+dz*s+nz*across,y:-.04+(tide+.04)*Math.max(0,d)/sandStart}
+  }
   return {name,a,b,length,dx,dz,nx,nz,point}
 })
 // Offshore direction at a quay or lake follows the nearest bank.
@@ -331,10 +340,12 @@ export function beachAt(x,z){
   for(const beach of beaches){
     const {a,dx,dz,nx,nz,length}=beach
     const d=(x-a.x)*nx+(z-a.z)*nz
-    if(d< -40||d>shallowsEnd+5)continue
+    if(d< -40||d>(shallowsEnd+5)*1.13)continue
     const s=(x-a.x)*dx+(z-a.z)*dz
     if(s<0||s>length)continue
-    return {beach,s,d}
+    const scale=d>0?beachScale(s,length):1
+    if(d>(shallowsEnd+5)*scale)continue
+    return {beach,s,d:d/scale,scale}
   }
   return null
 }

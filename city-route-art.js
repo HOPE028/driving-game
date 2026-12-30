@@ -55,8 +55,9 @@ function viaducts(b,frame,max){
   }
 }
 
-export function parapets(b,frame,rails=routeRails(),panels){
-  for(const [i,rail] of rails.entries()){
+export function parapets(b,frame,rails=routeRails(),panels,offset=0){
+  for(const [index,rail] of rails.entries()){
+    const i=index+offset
     const {a,b:c,median,open}=rail
     if(!open&&panels){panels(rail,i);continue}
     const dx=c.x-a.x,dz=c.z-a.z,w=(median?.28:.23)/Math.hypot(dx,dz)

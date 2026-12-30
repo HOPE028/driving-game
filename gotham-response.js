@@ -5,11 +5,11 @@ const {clamp}=T.MathUtils
 // The bar, fasteners, LED cells, bumper guard and grille inserts share
 // one draw. The measured roof crown is below the nominal vehicle height.
 function equipment(spec,uniforms){
-  const utility=spec.id==='suv'
-  const top=utility?1.697:spec.id==='family-sedan'?1.48:spec.height+.04
+  const utility=spec.id==='suv',plain=spec.id!=='family-sedan'&&!utility
+  const top=utility?1.697:plain?spec.height-.04:1.48
   const end=utility?2.318:spec.id==='family-sedan'?2.406:spec.length/2
   const nose=utility?.688:.571
-  const tail=utility?1.334:1.018,back=utility?2.242:2.384
+  const tail=utility?1.334:1.018,back=plain?end:utility?2.242:2.384
   const positions=[],zones=[],bulbs=[]
   const cube=new T.BoxGeometry().toNonIndexed()
   const p=cube.attributes.position
@@ -19,21 +19,53 @@ function equipment(spec,uniforms){
       zones.push(channel)
     }
   }
-  box(0,top,.025,1.26,.033,.245)
-  box(0,top+.082,.025,1.26,.019,.23)
-  box(0,top+.046,.025,1.245,.071,.214,.16)
-  box(0,nose+.12,-end,.926,.046,.071)
-  box(0,nose-.16,-end,.926,.061,.071)
-  for(const s of [-1,1]){
-    box(s*.45,top-.052,.025,.084,.105,.166)
-    box(s*.354,nose-.024,-end-.014,.049,.51,.082)
-    box(s*.353,nose+.057,-end-.056,.028,.158,.012,.38)
-    for(let i=0;i<6;i++)box(s*(.146+.085*i),top+.05,.025,.076,.058,.22,s)
-    box(s*.609,top+.05,.025,.03,.057,.161,s)
-    box(s*.247,nose+.049,-end-.036,.147,.039,.031,s)
-    box(s*.336,tail,back,.176,.035,.075,s)
-    bulbs.push([s*.434,top+.05,.025,s,1],[s*.247,nose+.05,-end-.065,s,.42],
-      [s*.336,tail,back+.04,s,.48])
+  if(spec.service){
+    const fire=spec.service==='fire',w=spec.width*.5,l=spec.length*.5
+    const roof=fire?3.066:2.492,back=fire?2.736:2.798
+    const wind=-l+(fire?.83:1.82)
+    box(0,roof-.036,wind,1.845,.052,.27)
+    box(0,roof+.062,wind,1.83,.024,.27)
+    for(const k of [-1,1]){
+      // Forward bar, grille flashers, side repeaters and rear modules
+      // sit on their own actual mounting surfaces.
+      for(let j=0;j<7;j++)box(k*(.228+j*.103),roof+.011,wind,.097,.086,.254,k)
+      box(k*.425,1.036,-l+.006,.173,.069,.031,k)
+      box(k*(w-.188),back,l-.046,.245,.14,.106,k)
+      box(k*(w-.112),1.369,l-.025,.144,.154,.087,-k)
+      bulbs.push([k*.586,roof+.029,wind-.136,k,1.09],[k*.425,1.036,-l-.014,k,.57],
+        [k*(w-.188),back,l+.016,k,.831],[k*(w-.112),1.369,l+.026,-k,.572])
+      for(const u of [-1,1]){
+        const z=u>0?l-.39:-l+(fire?3.78:2.964)
+        box(k*w,back-.045,z,.096,.154,.282)
+        box(k*(w+.054),back-.045,z,.028,.12,.238,k*u)
+        bulbs.push([k*(w+.075),back-.045,z,k*u,.71])
+      }
+    }
+  }else if(plain){
+    // A low profile interceptor carries strobes in its grille and on
+    // the rear deck. The sedan and SUV carry full roof light bars.
+    for(const s of [-1,1]){
+      box(s*.285,.612,-end-.01,.157,.044,.023,s)
+      box(s*.34,.9,back,.16,.03,.04,s)
+      bulbs.push([s*.285,.612,-end-.034,s,.71],[s*.34,.9,back+.009,s,.52])
+    }
+  }else{
+    box(0,top,.025,1.26,.033,.245)
+    box(0,top+.082,.025,1.26,.019,.23)
+    box(0,top+.046,.025,1.245,.071,.214,.16)
+    box(0,nose+.12,-end,.926,.046,.071)
+    box(0,nose-.16,-end,.926,.061,.071)
+    for(const s of [-1,1]){
+      box(s*.45,top-.052,.025,.084,.105,.166)
+      box(s*.354,nose-.024,-end-.014,.049,.51,.082)
+      box(s*.353,nose+.057,-end-.056,.028,.158,.012,.38)
+      for(let i=0;i<6;i++)box(s*(.146+.085*i),top+.05,.025,.076,.058,.22,s)
+      box(s*.609,top+.05,.025,.03,.057,.161,s)
+      box(s*.247,nose+.049,-end-.036,.147,.039,.031,s)
+      box(s*.336,tail,back,.176,.035,.075,s)
+      bulbs.push([s*.434,top+.05,.025,s,1],[s*.247,nose+.05,-end-.065,s,.42],
+        [s*.336,tail,back+.04,s,.48])
+    }
   }
   cube.dispose()
   const geo=new T.BufferGeometry()
@@ -52,12 +84,13 @@ function equipment(spec,uniforms){
       }`,
     fragmentShader:`
       uniform vec2 warning;
+      uniform vec3 secondary;
       varying float section,face;
       void main(){
         vec3 tint=vec3(.036,.049,.066)*face+vec3(.29,.33,.39)*section*section*face;
         if(abs(section)>.5){
           float energy=section<0.?warning.x:warning.y;
-          vec3 lens=section<0.?vec3(1.,.012,.019):vec3(.018,.165,1.);
+          vec3 lens=section<0.?vec3(1.,.012,.019):secondary;
           tint=lens*(.16+energy*4.4)+vec3(.34)*energy*energy;
         }
         gl_FragColor=vec4(tint,1.);
@@ -94,6 +127,7 @@ function halos(bulbs,uniforms){
       varying float energy;
       varying vec3 lens;
       uniform vec2 warning;
+      uniform vec3 secondary;
       void main(){
         vec4 p=modelViewMatrix*vec4(position,1.);
         float d=length(p.xyz);
@@ -103,7 +137,7 @@ function halos(bulbs,uniforms){
         p.xy+=corner*vec2(1.54,1.)*radius;
         float glow=code.x<0.?warning.x:warning.y;
         energy=glow*(1.-smoothstep(100.,288.,d));
-        lens=code.x==0.?vec3(1.,.62,.22):code.x<0.?vec3(1.,.034,.075):vec3(.036,.28,1.);
+        lens=code.x==0.?vec3(1.,.62,.22):code.x<0.?vec3(1.,.034,.075):secondary;
         gl_Position=projectionMatrix*p;
       }`,
     fragmentShader:`
@@ -125,30 +159,35 @@ function halos(bulbs,uniforms){
 }
 
 export function emergencyLights(root,reflected,lighting,incidents,reduced){
-  const {cruiserA,cruiserB,lightCycle,reportLight}=searchlight(lighting.map)
-  const bars=incidents.fleet.slice(1).map((spec,i)=>{
+  const {cruiserA,cruiserB,cruiserC,rescueA,rescueB,lightCycle,reportLight}=searchlight(lighting.map)
+  const beacons=[cruiserA.value,cruiserB.value,cruiserC.value]
+  const rescue=[rescueA.value,rescueB.value]
+  const fleet=incidents.patrolCars.concat(incidents.responders?.services??[])
+  const bars=new Map(fleet.map(spec=>{
     const warning={value:new T.Vector2()}
-    const mesh=equipment(spec,{warning})
+    const secondary={value:spec.service==='fire'?new T.Vector3(1,.368,.043):
+      spec.service?new T.Vector3(.817,.934,1):new T.Vector3(.024,.197,1)}
+    const mesh=equipment(spec,{warning,secondary})
     mesh.visible=false
     root.add(mesh)
     // Both wet and direct passes use the very same lamp phase.
     const mirror=reflected&&mesh.clone()
     if(mirror)reflected.add(mirror)
-    return {mesh,mirror,warning,beacon:i?cruiserB.value:cruiserA.value}
-  })
+    return [spec,{mesh,mirror,warning}]
+  }))
   const blast={value:new T.Vector2()}
-  const flash=halos([[0,0,0,0,.77]],{warning:blast})
+  const flash=halos([[0,0,0,0,.77]],{warning:blast,secondary:{value:new T.Vector3()}})
   flash.visible=false
   root.add(flash)
   return {
     begin(){
-      for(const {mesh,mirror} of bars){
+      for(const {mesh,mirror} of bars.values()){
         mesh.visible=false
         if(mirror)mirror.visible=false
       }
     },
     write(car,matrix,wet){
-      const {mesh,mirror}=bars[car.unit-1]
+      const {mesh,mirror}=bars.get(car.spec)
       mesh.matrix.copy(matrix)
       mesh.matrixWorldNeedsUpdate=mesh.visible=true
       mesh.updateMatrixWorld(true)
@@ -159,19 +198,34 @@ export function emergencyLights(root,reflected,lighting,incidents,reduced){
       }
     },
     update(time,fraction){
-      for(const [i,{warning,beacon}] of bars.entries()){
-        const car=incidents.units[i+1]
+      lightCycle.value.set(0,0,0,0)
+      for(let i=0;i<beacons.length;i++){
+        const beacon=beacons[i],car=incidents.units[i+1]
         if(!car){beacon.w=0;continue}
+        const {warning}=bars.get(car.spec)
         const phase=time*9.1+i*(Math.PI+.78*Math.sin(time*1.42))
         const wave=reduced?0:Math.tanh(2.28*Math.sin(phase))
         const strength=reduced?.44:.52-.15*Math.cos(time*3.7+i)
         warning.value.set(strength*(1-wave),strength*(1+wave))
+        if(i<2){
+          lightCycle.value.setComponent(i*2,warning.value.x)
+          lightCycle.value.setComponent(i*2+1,warning.value.y)
+        }
         const {lerp}=T.MathUtils
         beacon.set(lerp(car.prevX,car.x,fraction),car.groundY+car.lift+car.spec.height,
           lerp(car.prevZ,car.z,fraction),reduced?.54:1)
       }
-      const [a,b]=bars
-      lightCycle.value.set(a.warning.value.x,a.warning.value.y,b.warning.value.x,b.warning.value.y)
+      for(let i=0;i<rescue.length;i++){
+        const beacon=rescue[i],car=incidents.responders?.units[i]
+        if(!car){beacon.w=0;continue}
+        const {warning}=bars.get(car.spec)
+        const wave=reduced?0:Math.tanh(2.2*Math.sin(time*(car.response==='fire'?7.7:10.13)))
+        const strength=car.returning?.096:reduced?.35:.59
+        warning.value.set(strength*(1-wave),strength*(1+wave))
+        const {lerp}=T.MathUtils
+        beacon.set(lerp(car.prevX,car.x,fraction),car.groundY+car.lift+2.8,
+          lerp(car.prevZ,car.z,fraction),strength*(1.32-.91*wave))
+      }
       const shot=incidents.shot
       flash.visible=!!shot&&!reduced&&time-shot.time<.104
       if(flash.visible){
@@ -182,8 +236,8 @@ export function emergencyLights(root,reflected,lighting,incidents,reduced){
       }else reportLight.value.w=0
     },
     dispose(){
-      cruiserA.value.w=cruiserB.value.w=reportLight.value.w=0
-      for(const {mirror} of bars)mirror?.removeFromParent()
+      cruiserA.value.w=cruiserB.value.w=cruiserC.value.w=reportLight.value.w=rescueA.value.w=rescueB.value.w=0
+      for(const {mirror} of bars.values())mirror?.removeFromParent()
     }
   }
 }

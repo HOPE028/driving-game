@@ -126,11 +126,41 @@ function handset(){
   return g
 }
 
+// Small held props use the animated wrist as their origin. A single
+// incident can contribute at most one item to either pass.
+function prop(parts){
+  const cube=new T.BoxGeometry().toNonIndexed()
+  const p=cube.attributes.position,n=cube.attributes.normal
+  const vertices=[],colors=[]
+  for(const [x,y,z,w,h,d,hex] of parts){
+    const c=new T.Color(hex)
+    for(let i=0;i<p.count;i++){
+      const tint=.714+n.getY(i)*.24-n.getX(i)*.083
+      vertices.push(x+w*p.getX(i),y+h*p.getY(i),z+d*p.getZ(i))
+      colors.push(c.r*tint,c.g*tint,c.b*tint)
+    }
+  }
+  cube.dispose()
+  const g=new T.BufferGeometry()
+  g.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
+  g.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+  return g
+}
+
 export function streetAccessories(root,reflected,limit){
   const direction=new T.Vector3(),grip=new T.Vector3()
   const fabric=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.44})
   const covers=batch('umbrellas',root,reflected,parasol(),fabric,limit)
   const phones=batch('phones',root,null,handset(),new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}),limit)
+  const item=(name,parts)=>batch(name,root,reflected,prop(parts),new T.MeshBasicMaterial({vertexColors:true}),1)
+  const satchel=item('leather satchel',[
+    [0,-.246,0,.142,.229,.327,0x804127],[0,-.173,0,.15,.122,.343,0xac6938],
+    [0,-.008,0,.024,.027,.179,0x612e20],
+    ...[-1,1].flatMap(s=>[[0,-.083,s*.077,.024,.161,.021,0x612e20],
+      [s*.079,-.23,0,.015,.054,.044,0xffce77]])
+  ])
+  const sidearm=item('sidearm',[[0,.045,.063,.042,.052,.208,0x40444b],
+    [0,-.028,0,.038,.112,.063,0x232429],[0,.044,.168,.022,.02,.006,0x171a1e]])
   const material=new T.ShaderMaterial({
     transparent:true,depthWrite:false,side:T.DoubleSide,
     vertexShader:`
@@ -151,7 +181,13 @@ export function streetAccessories(root,reflected,limit){
     add(p,pose,points,scale,level,umbrella,fall,detailed){
       const hand=heldPoint(grip,points[4],pose,scale,detailed)
       const angle=Math.atan2(pose.dx,pose.dz)
-      if(fall?.item){
+      const scene=p.crime
+      if(!fall&&scene?.kind==='snatch'&&(scene.offender===p)===!!scene.report){
+        const v=scene.report?hand:points[11]
+        satchel.add(v.x,v.y,v.z,angle,scale,scale,scale,null,pose.pace*.26)
+      }else if(!fall&&scene?.kind==='hold-up'&&scene.offender===p){
+        sidearm.add(hand.x,hand.y,hand.z,angle,scale,scale,scale,null,scene.running?1.2:-.19)
+      }else if(fall?.item){
         const item=fall.item,[a,b]=item.points
         direction.subVectors(b,a).normalize()
         grip.copy(a).addScaledVector(direction,item.grip)
@@ -183,12 +219,16 @@ export function streetAccessories(root,reflected,limit){
       }
     },
     finish(wet){
+      satchel.finish(wet)
+      sidearm.finish(wet)
       covers.finish(wet)
       shadows.finish()
       phones.finish()
     },
     dispose(){
       covers.dispose()
+      satchel.dispose()
+      sidearm.dispose()
       shadows.dispose()
       phones.dispose()
     }

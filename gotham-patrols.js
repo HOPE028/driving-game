@@ -1,4 +1,4 @@
-import {project} from './gotham-network.js'
+import {project,distance} from './gotham-network.js'
 import {roadSample} from './gotham-expressway.js'
 
 const clamp=(t,low,high)=>Math.max(low,Math.min(high,t))
@@ -71,11 +71,66 @@ export function corridor(layout,position){
   return route
 }
 
-// Two independent sorties. On the high bridges the approach is above
-// the water, outside the towers and suspension cables. In street canyons
-// a slow turn at the end stays within the width of the carriageway.
-export function patrolPlan(layout,position,news=false){
-  const route=corridor(layout,position)
+// Meet the driver at a real intersection. In Midtown each side of a
+// block is its own edge. County roads have measured junction stations.
+export function junctions(layout,main,player){
+  const {road,s,dir}=main
+  const choices=[]
+  const look=clamp(44+(player.speed??0)*3.7,44,148)
+  if(layout.county)void layout.junctions
+  const nodes=layout.county?road.cuts:road.line
+  for(const node of nodes??[]){
+    const d=(node.s-s)*dir
+    if(d<17||d>219||node.y>1)continue
+    function cross(r,u){
+      if(!r||r===road||r.service||r.beach||r.level||r.oneWay||r.length<255)return
+      const p=road.sample(node.s),q=r.sample(u)
+      if(distance(p,q)>2||Math.abs(p.nx*q.nx+p.nz*q.nz)>.48)return
+      choices.push({road:r,s:u,d,at:node.s,score:Math.abs(d-look)})
+    }
+    if(layout.county){
+      for(const arm of node.node?.arms??[])cross(arm.road,arm.s)
+    }else{
+      const r=streetLine(layout,node,node.nx,node.nz)
+      const hit=r?.line.find(p=>distance(p,node)<.01)
+      if(hit)cross(r,hit.s)
+    }
+  }
+  return choices.sort((a,b)=>a.score-b.score)
+}
+
+// Enter along a surveyed cross street. At bridges and dead ends, fly
+// up from behind instead. Never cut a diagonal through a tower block.
+function flightLine(layout,position,news,random){
+  const main=corridor(layout,position)
+  if(!main)return
+  const {road,s,dir}=main
+  const deck=road.level||road.kind==='highway'||road.from||road.sample(s).y>2
+  const sign=random()<.5?1:-1
+  if(!deck){
+    const cuts=junctions(layout,main,position)
+    if(news)cuts.reverse()
+    for(const cut of cuts){
+      const want=news?280:177
+      for(const d of [sign,-sign]){
+        const from=d>0?cut.road.length-cut.s:cut.s
+        if(from<want+18||cut.road.length-from<65)continue
+        const p=cut.road.sample(cut.s+d*want)
+        const x=p.x-position.x,z=p.z-position.z
+        const forward=-x*Math.sin(position.yaw)-z*Math.cos(position.yaw)
+        if(forward>.53*Math.hypot(x,z))continue
+        return {road:cut.road,s:cut.s,dir:d,side:true}
+      }
+    }
+  }
+  return {road,s,dir,side:false}
+}
+
+// Travel round a narrow racetrack above the carriageway, opening
+// into a wider arc over the water. The initial phase is on the inbound
+// leg. The news crew has a separate height, heading and flight time.
+export function patrolPlan(layout,position,news=false,random=()=>.42){
+  const route=flightLine(layout,position,news,random)
   if(!route)return
   const {road,s,dir}=route
   const depth=road.sample(s).y
@@ -86,11 +141,13 @@ export function patrolPlan(layout,position,news=false){
   const hi=Math.min(reach,Math.max(0,ahead-15))
   if(hi-lo<78)return
   const middle=(hi+lo)/2,span=(hi-lo)/2
-  const start=clamp(news?393:bridge?174:152,lo+8,hi-5)
-  const offset=Math.asin((start-middle)/span)
-  const frequency=clamp((news?33:19)/span,.032,.19)
-  const side=bridge?(news?118:-64):0
-  const width=bridge?26:Math.min(4.1,Math.max(1.1,road.width*.46))
+  const approach=route.side?1:-1
+  const station=clamp(approach*(news?280+72*random():177+43*random()),lo+7,hi-7)
+  const arc=Math.asin((station-middle)/span)
+  const offset=route.side?arc:Math.PI-arc
+  const frequency=clamp((news?32:bridge?29:21+4*random())/span,.026,.175)
+  const side=bridge?(news?121:-92):0
+  const width=bridge?35:Math.min(4.1,Math.max(1.1,road.width*.46))
   return function at(t){
     const phase=offset-t*frequency
     const station=middle+span*Math.sin(phase)
@@ -98,13 +155,14 @@ export function patrolPlan(layout,position,news=false){
     const dx=q.nz*dir,dz=-q.nx*dir
     const lateral=side-width*Math.cos(phase)
     const x=q.x-dz*lateral,z=q.z+dx*lateral
-    const altitude=news?98:bridge?34:24.4
+    const altitude=news?112:bridge?37:27.4
     const height=Math.max(q.y,depth)+altitude+2.9*Math.sin(t*.32)+2*Math.sin(phase)
     const turn=-Math.cos(phase),across=-.22*Math.sin(phase)
     const yaw=Math.atan2(dx*turn-dz*across,dz*turn+dx*across)
     const bank=.14*Math.sin(phase)+.035*Math.sin(t*.7)
     const pitch=.074*Math.abs(turn)+.031*Math.cos(t*.48)
-    return {x,y:height,z,yaw,bank,pitch,vx:dx*turn*span*frequency,vz:dz*turn*span*frequency,
+    const sweep=-width*frequency*Math.sin(phase),speed=turn*span*frequency
+    return {x,y:height,z,yaw,bank,pitch,vx:dx*speed-dz*sweep,vz:dz*speed+dx*sweep,
       aimX:q.x+dx*(31*turn+12*Math.sin(.61*t))-dz*(bridge?0:5*Math.sin(.54*t)),
       aimY:q.y,aimZ:q.z+dz*(31*turn+12*Math.sin(.61*t))+dx*(bridge?0:5*Math.sin(.54*t))}
   }

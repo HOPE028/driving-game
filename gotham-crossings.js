@@ -237,6 +237,35 @@ export function streetPaint(batch,seg,edges){
 // The tyre model climbs from 13 cm inside the edge to a 10.5 cm lip
 // 25 cm beyond. Keep the gutter and bevel on that same slope and lower
 // the blocks at crossings. Exclude narrow alleys and beach entrances.
+const kerbs=new WeakMap()
+function stoneHeight(road,s){
+  for(const c of road.controls??[])if(c.zebra&&Math.abs(c.bar+2.39*c.dir-s)<2.6)return .024
+  return .105
+}
+
+// Cache the cut-outs on first tyre contact. streetEdges returns one
+// working array, so copy each side before sampling the opposite edge.
+export function kerbHeight(network,seg,t,side){
+  const {road,a,b,ds}=seg
+  if(road.service||road.beach||road.level||seg.water)return 0
+  let cuts=kerbs.get(seg)
+  if(!cuts){
+    const edge=streetEdges(network,seg)
+    const span=u=>edge?edge(a,b,u,.97).slice():[0,1]
+    cuts=[span(-road.width),span(road.width)]
+    kerbs.set(seg,cuts)
+  }
+  const ranges=cuts[side>0?1:0]
+  for(let j=0;j<ranges.length;j+=2){
+    const l=ranges[j],r=ranges[j+1]
+    if(t<l||t>r||(r-l)*ds<.57)continue
+    const n=Math.max(1,Math.round((r-l)*ds/2.13)),step=(r-l)/n
+    const i=Math.min(n-1,Math.floor((t-l)/step))
+    return stoneHeight(road,a.s+ds*(l+(i+.5)*step)-.009)
+  }
+  return 0
+}
+
 export function curbstones(b,seg,edges){
   const {a,b:end,road,ds}=seg
   for(const side of sides){
@@ -250,8 +279,7 @@ export function curbstones(b,seg,edges){
       b.metal.quad(at(l,-.295,.006),at(r,-.295,.006),at(r,-.087,.009),at(l,-.087,.009),0x5d6165)
       for(let i=0;i<n;i++){
         const t=l+i*step,v=t+step-.018/ds,s=a.s+ds*(t+v)*.5
-        let height=.105
-        for(const c of road.controls??[])if(c.zebra&&Math.abs(c.bar+2.39*c.dir-s)<2.6)height=.024
+        const height=stoneHeight(road,s)
         const A=at(t,.095,height),B=at(v,.095,height)
         b.metal.quad(at(t,-.12,.006),at(v,-.12,.006),B,A,0x898888)
         b.metal.quad(A,B,at(v,.253,height),at(t,.253,height),(i+seg.i)%3?0xb5b1a6:0xa5a39b)

@@ -1,4 +1,5 @@
-import {Box3,CanvasTexture,Vector3,Vector4} from 'three'
+import {Box3,CanvasTexture,CylinderGeometry,Mesh,MeshBasicMaterial,Vector3,Vector4} from 'three'
+import {landmarks} from './gotham-geography.js'
 import {streetLoader} from './gotham-models.js'
 
 // Project the supplied steering-wheel emblem through the spotlight.
@@ -38,40 +39,41 @@ export function aperture(scene){
   return map
 }
 
-// The projector, beam and patch of cloud are in world coordinates. A
-// turn leaves the light where it was. Relight from a different bearing
-// only after fading the old beam out of sight.
-export function projector(spawn){
-  const source=new Vector3(),spot=new Vector4()
-  let station,previous=0,away=0,gain=1,dimming=false
-  function lock(x,z,y,yaw){
-    const dx=-Math.sin(yaw),dz=-Math.cos(yaw)
-    const bridge=y>18
-    station={x,z,y,dx,dz,bridge}
-    const side=bridge?514:138
-    source.set(x+dx*784-dz*side,y+51,z+dz*784+dx*side)
-    away=0;dimming=false
+// County drives share a single GCPD roof. The separate Midtown map
+// supplies its own precinct roof from the surveyed building footprint.
+// The same clock always produces the same bearing from every camera.
+export function projector(midtown){
+  const hq=landmarks.find(site=>site.kind==='police')
+  const source=midtown?new Vector3(midtown.x,midtown.y,midtown.z):
+    new Vector3(hq.x+5.3*hq.rx,62.64,hq.z+5.3*hq.rz)
+  const spot=new Vector4()
+  function update(time){
+    const sweep=Math.sin(.137*time)+.23*Math.sin(.411*time)
+    const wind=Math.sin(.087*time)
+    if(midtown)spot.set(-12+18*sweep,228+11*wind,-816+55*wind,1)
+    else spot.set(1530+188*wind,309+36*wind,3206-85*wind+48*sweep,1)
   }
-  function update(time,car){
-    const {x,z,yaw}=car
-    const dt=Math.max(0,Math.min(.25,time-previous))
-    if(!station||time<previous){
-      lock(x,z,car.groundY??car.y??0,yaw)
-      gain=1
-    }
-    if(-Math.sin(yaw)*station.dx-Math.cos(yaw)*station.dz<.81)away+=dt
-    else away=0
-    if(away>1.35||(station.x-x)**2+(station.z-z)**2>440**2)dimming=true
-    gain=Math.max(0,Math.min(1,gain+dt*(dimming?-.96:.91)))
-    if(!gain&&dimming)lock(x,z,car.groundY??0,yaw)
-    const {dx,dz}=station
-    const sweep=(station.bridge?262:-23)+74*Math.sin(time*.214)+20*Math.sin(time*.52)
-    const rise=354+21*Math.sin(time*.243)+12*Math.sin(time*.67)
-    spot.set(station.x+dx*1280-dz*sweep,station.y+rise,station.z+dz*1280+dx*sweep,gain)
-    previous=time
+  update(0)
+  return {source,spot,update}
+}
+
+function lamp(root,source){
+  const base=new Mesh(new CylinderGeometry(.51,.73,1.64,12),new MeshBasicMaterial({color:0x364351}))
+  base.name='Gotham · rooftop projector'
+  base.position.copy(source)
+  base.position.y-=.82
+  const head=new Mesh(new CylinderGeometry(.76,.6,1.24,20),new MeshBasicMaterial({color:0x1e3146}))
+  head.position.y=.82
+  const lens=new Mesh(new CylinderGeometry(.68,.67,.071,20),new MeshBasicMaterial({color:0xe2f1ff}))
+  lens.position.y=.636
+  head.add(lens)
+  base.add(head)
+  root.add(base)
+  const axis=new Vector3(),up=new Vector3(0,1,0)
+  return (spot,car)=>{
+    base.visible=(car.x-source.x)**2+(car.z-source.z)**2<360**2
+    if(base.visible)head.quaternion.setFromUnitVectors(up,axis.copy(spot).sub(source).normalize())
   }
-  update(0,spawn)
-  return {update,spot,source}
 }
 
 // Trace the closest approach of each sky ray to the cone axis. Drawing
@@ -86,10 +88,23 @@ const shader=`
     vec3 base=projectorFoot-cameraPosition;
     vec3 axis=normalize(target);
     float facing=dot(ray,axis);
-    if(facing<.77||signalSpot.w<.001)return vec3(0.);
+    float range=length(target);
+    float size=clamp(range*.068,24.,362.);
+    vec3 beam=target-base;
+    float along=dot(beam,ray);
+    float t=clamp((along*dot(base,ray)-dot(beam,base))/max(1.,dot(beam,beam)-along*along),0.,1.);
+    vec3 middle=base+t*beam;
+    float depth=dot(ray,middle);
+    float w=1.1+t*min(63.,size*.71);
+    float h=length(middle-ray*depth)/w;
+    float edge=(.51*exp(-1.83*h*h)+.49*(1.-smoothstep(.76,1.07,h)));
+    float cone=edge*(.023+.089*(1.-t))*(1.-smoothstep(.81,1.,t))*(.56+wisps)*smoothstep(0.,63.,depth);
+    float dust=1.+wet*.23;
+    vec3 tint=vec3(.82,.91,1.)*signalSpot.w;
+    if(facing<.77)return tint*cone*dust;
     vec3 right=normalize(vec3(-axis.z,0.,axis.x));
     vec3 up=cross(right,axis);
-    vec2 disc=vec2(dot(ray,right),dot(ray,up))*length(target)/(facing*96.);
+    vec2 disc=vec2(dot(ray,right),dot(ray,up))*range/(facing*size);
     disc.y*=1.19;
     float rough=clamp(.42*cloud+.58*wisps,.09,.91);
     float radius=length(disc)+.046*(rough-.5);
@@ -101,25 +116,17 @@ const shader=`
     float stencil=open*.88+vapour*.12;
     float scatter=(lens*stencil+rim+halo)*(.38+1.16*rough);
 
-    vec3 beam=target-base;
-    float along=dot(beam,ray);
-    float t=clamp((along*dot(base,ray)-dot(beam,base))/max(1.,dot(beam,beam)-along*along),0.,1.);
-    vec3 middle=base+t*beam;
-    float w=4.+t*65.;
-    float h=length(middle-ray*dot(ray,middle))/w;
-    float edge=(.51*exp(-1.83*h*h)+.49*(1.-smoothstep(.76,1.07,h)));
-    float cone=edge*(.03+.12*(1.-t))*(1.-smoothstep(.81,1.,t))*(.56+wisps);
-    float dust=1.+wet*.23;
-    return vec3(.82,.91,1.)*(scatter+cone*dust)*signalSpot.w;
+    return tint*(scatter+cone*dust);
   }
 `
 
 export async function loadSignal(){
   const {scene}=await streetLoader().loadAsync('./models/batarang.glb')
   const mask=aperture(scene)
-  return spawn=>{
-    const {source,spot,update}=projector(spawn)
-    return {shader,update,uniforms:{projectorFoot:{value:source},signalSpot:{value:spot},signalMask:{value:mask}},
+  return (site,root)=>{
+    const {source,spot,update}=projector(site)
+    const aim=lamp(root,source)
+    return {shader,update(time,car){update(time);aim(spot,car)},uniforms:{projectorFoot:{value:source},signalSpot:{value:spot},signalMask:{value:mask}},
       dispose(){mask.dispose()}}
   }
 }

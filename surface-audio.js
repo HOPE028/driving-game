@@ -162,7 +162,7 @@ export class SurfaceAudio {
       if (patch?.surface === 'grass' || patch?.surface === 'snow') { grass++; grassSide += side }
       // The front and rear wheels hit a stripe at different times. Using
       // its mesh index makes cadence follow distance even in reverse.
-      const block = patch?.surface === 'kerb' ? patch.index : -1
+      const block = patch?.surface === 'kerb' && !patch.kerb ? patch.index : -1
       if (block >= 0 && block !== this.previous[i] && roll > 0) {
         this.strike(i, roll * (.66 + .16*pace), t)
       }

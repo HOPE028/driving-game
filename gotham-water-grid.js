@@ -10,7 +10,8 @@ export function waveGrid(max){
   const positions=new Float32Array(row*row*3),indices=new Uint16Array(n*n*6)
   for(let i=0;i<row;i++){
     const t=i*2/n-1
-    axis[i]=t*(73+2080*t**6)
+    // Spend more of the same vertex budget at tyre and swash range.
+    axis[i]=t*(42+166*t*t+1945*t**6)
   }
   for(let j=0,p=0;j<row;j++)for(let i=0;i<row;i++){
     positions[p++]=axis[i]
@@ -37,14 +38,14 @@ export function waveGrid(max){
     }
   }
   // Leave room on every side for the horizontal particle orbits too.
-  const min={x:0,y:tide-.7,z:0},upper={x:0,y:tide+.7,z:0},box={min,max:upper}
+  const min={x:0,y:tide-1,z:0},upper={x:0,y:tide+1,z:0},box={min,max:upper}
   const count=span*span*6
   function select(frustum,eye,view,dryRadius){
     let used=0,end=-Infinity,group
     for(const patch of patches){
-      if(patch.reach+.42<dryRadius)continue
-      min.x=eye.x+patch.left-.42;upper.x=eye.x+patch.right+.42
-      min.z=eye.z+patch.top-.42;upper.z=eye.z+patch.bottom+.42
+      if(patch.reach+.8<dryRadius)continue
+      min.x=eye.x+patch.left-.8;upper.x=eye.x+patch.right+.8
+      min.z=eye.z+patch.top-.8;upper.z=eye.z+patch.bottom+.8
       if(!frustum.intersectsBox(box)||view.hidden(box))continue
       // Keep short gaps in the draw to avoid trading a few rejected
       // triangles for many WebGL calls. No index uploads on camera cuts.

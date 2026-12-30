@@ -54,7 +54,8 @@ export function pedestrianHit(p,pose,car,dt){
 // come from this person's bind pose. No animation is restarted at impact.
 export function fallFrom(p,pose,actor,time,wet,hit){
   const scale=actor.scale*p.height
-  const points=animate(bodyPoints(),actor,p,pose,time,wet&&!p.covered&&p.coat<.83)
+  const umbrella=wet&&!p.covered&&!p.crime&&p.coat<.83
+  const points=animate(bodyPoints(),actor,p,pose,time,umbrella)
   const previous=bodyPoints(),velocity=bodyPoints()
   const {bind}=actor,links=[]
   const link=(i,j,low=1,high=low)=>{
@@ -94,7 +95,6 @@ export function fallFrom(p,pose,actor,time,wet,hit){
       hit.vz*leverage-yaw*dx+pitch*hit.nz*(h-scale))
     previous[i].copy(a)
   }
-  const umbrella=wet&&!p.covered&&p.coat<.83
   const item=umbrella||p.role==='phone'&&!pose.moving?
     release(heldPoint(new Vector3(),points[4],pose,scale,actor.detailed),velocity[4],pose,scale,umbrella):null
   return {points,previous,velocity,links,scale,age:0,ground:p.y,asleep:false,item}

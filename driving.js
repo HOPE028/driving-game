@@ -277,8 +277,14 @@ export class Driving {
       const {x,z}=this.pose.car,{nx,nz}=fall
       const drop=Math.min(1,fall.elapsed)
       camera.fov=57
-      camera.position.set(x+nx*4-nz*7,6.8-drop*2,z+nz*4+nx*7)
-      camera.lookAt(x,(fall.tide+.2)*drop*drop,z)
+      if(fall.fall){
+        const y=this.pose.car.groundY
+        camera.position.set(x+nx*6-nz*7,Math.max(y+4.5,fall.tide+3.6),z+nz*6+nx*7)
+        camera.lookAt(x,Math.max(y+.7,fall.tide),z)
+      }else{
+        camera.position.set(x+nx*4-nz*7,6.8-drop*2,z+nz*4+nx*7)
+        camera.lookAt(x,(fall.tide+.2)*drop*drop,z)
+      }
     }else drivingCamera(camera,this.angle,this.pose.car,this.pose.ride,this.view.root,null,this.world.track)
     camera.updateProjectionMatrix()
   }

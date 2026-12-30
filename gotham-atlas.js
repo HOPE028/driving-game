@@ -25,7 +25,7 @@ function polygon(group,points,fill,stroke,width=8){
   element(group,'path',{d:path(points)+'Z',fill,stroke,'stroke-width':width})
 }
 function seal({point,length}){
-  return [point(0,0),point(0,sandStart),point(length,sandStart),point(length,0)]
+  return Array.from({length:33},(_,i)=>point(length*i/32,sandStart))
 }
 
 const sand='#f3c98b',green='#236552',sea='#0d2b42'

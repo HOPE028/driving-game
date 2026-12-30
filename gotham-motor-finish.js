@@ -21,6 +21,7 @@ const vertex=`
       return red*(code==4.?1.:.37)*max(lightState.z,lightState.w);
     }
     if(code==7.)return vec3(1.24,1.06,.66);
+    if(code==11.)return vec3(2.36,.65,.058)*lightState.w;
     return vec3(0.);
   }
 `
@@ -120,6 +121,16 @@ const finish=`
   if(registration)outgoingLight+=badge.rgb*.44;
 `
 
+// Truck lettering and retroreflective stripes are authored on their
+// actual panels. The chassis shares the street paint and lamp shader.
+const truckTrim=`
+  bool registration=panelType==10.;
+  bool face=registration,signBoard=false;
+  vec4 badge=texture2D(map,vMapUv);
+  if(registration)diffuseColor.rgb=badge.rgb;
+  if(panelType==2.&&vMapUv.y>0.)diffuseColor.rgb=badge.rgb*.75;
+`
+
 export function motorFinish(lighting,layer,trimSheet){
   const mirror=layer==='mirror'
   const surface=mirror?new T.MeshBasicMaterial():new T.MeshStandardMaterial({roughness:.66,metalness:.05})
@@ -130,7 +141,7 @@ export function motorFinish(lighting,layer,trimSheet){
   if(!mirror)surface.map=trimSheet.map
   if(probe&&!mirror)surface.defines.STREET_CAPTURE=1
   if(upper&&!mirror)surface.defines.UPPER_ROAD=1
-  surface.customProgramCacheKey=()=>mirror?'gotham-fleet-wet':'gotham-fleet'
+  surface.customProgramCacheKey=()=>mirror?'gotham-fleet-wet':trimSheet.truck?'gotham-trucks':'gotham-fleet'
   surface.onBeforeCompile=shader=>{
     turnWheels(shader)
     shader.vertexShader=varyings+vertex+shader.vertexShader.replace('#include <color_vertex>',`
@@ -164,7 +175,7 @@ export function motorFinish(lighting,layer,trimSheet){
       uniform vec4 cabArea,cabFit;
       uniform vec2 tailCentre;
       uniform bool cabWet;
-    `+shader.fragmentShader.replace('#include <map_fragment>','').replace('#include <color_fragment>','#include <color_fragment>\n'+trim).replace('#include <roughnessmap_fragment>',`
+    `+shader.fragmentShader.replace('#include <map_fragment>','').replace('#include <color_fragment>','#include <color_fragment>\n'+(trimSheet.truck?truckTrim:trim)).replace('#include <roughnessmap_fragment>',`
       #include <roughnessmap_fragment>
       if(panelType==1.)roughnessFactor=cabWet?.21:.32;
       if(panelType==2.||panelType==8.)roughnessFactor=.16;

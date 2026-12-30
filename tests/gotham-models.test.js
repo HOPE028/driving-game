@@ -9,6 +9,7 @@ import {districtsFor} from '../city-starts.js'
 import {patrolPlan} from '../gotham-patrols.js'
 import {CityTraffic} from '../city-traffic.js'
 import {gotham} from '../gotham-layout.js'
+import {heavyVehicles} from '../gotham-trucks.js'
 
 const hook=registerHooks({resolve(id,ctx,next){
   if(id!=='three')return next(id,ctx)
@@ -18,6 +19,7 @@ const {streetLoader}=await import('../gotham-models.js')
 const {bindCharacter,crowdShape}=await import('../gotham-characters.js')
 const {crowdView}=await import('../gotham-crowd.js')
 const {motorModels,motor}=await import('../gotham-motors.js')
+const {truckGeometry}=await import('../gotham-haulage.js')
 const {airframe}=await import('../gotham-airframe.js')
 const {projector}=await import('../gotham-signal.js')
 const {Group,Texture,Matrix4,PerspectiveCamera,PlaneGeometry,Vector3}=await import('three')
@@ -223,23 +225,27 @@ test('each district has two continuous flight paths with a moving beam on its ow
   }
 })
 
-test('the cloud projector sweeps in world space and dims before changing direction',()=>{
-  const spawn={x:0,z:0,yaw:0}
-  const {source,spot,update}=projector(spawn)
-  const base=source.clone(),x=spot.x
-  update(.1,{x:9,z:-8,yaw:Math.PI})
-  assert.deepEqual(source,base)
-  assert.notEqual(spot.x,x)
-  assert.ok(spot.z<0&&spot.w===1)
-  let darkest=1
-  for(let i=2;i<41;i++){
-    update(i*.1,{x:9,z:-8,yaw:Math.PI})
-    darkest=Math.min(darkest,spot.w)
-    if(source.z>0)assert.equal(darkest,0)
+test('the signal sweeps at a lower elevation from one fixed rooftop through turns and restarts',()=>{
+  for(const site of [undefined,{x:21,y:51,z:-41}]){
+    const {source,spot,update}=projector(site)
+    const base=source.clone(),start=spot.clone()
+    if(!site){
+      assert.ok(Math.abs(source.x+1478.59)<.1&&Math.abs(source.z-3650.41)<.1)
+      assert.equal(source.y,62.64)
+    }
+    const witness=projector(site)
+    for(let i=0;i<180;i++){
+      update(i,{x:70*i,z:-44*i,yaw:Math.PI*i/8,groundY:i%32})
+      witness.update(i,{x:0,z:0,yaw:0})
+      assert.deepEqual(source,base)
+      assert.deepEqual(spot,witness.spot)
+      assert.equal(spot.w,1)
+      assert.ok(spot.y<346&&spot.y>215)
+    }
+    assert.notDeepEqual(spot,start)
+    update(0)
+    assert.deepEqual(spot,start)
   }
-  assert.ok(spot.z>0&&spot.w>.99)
-  update(0,spawn)
-  assert.deepEqual(source,base)
 })
 
 test('Light retains Midtown’s old Normal population with increasing counts up to Rush hour',()=>{
@@ -248,4 +254,38 @@ test('Light retains Midtown’s old Normal population with increasing counts up 
   assert.equal(counts[0],0)
   assert.equal(counts[1],403)
   assert.ok(counts[2]>counts[1]*1.5&&counts[3]>counts[2]*1.3)
+})
+
+test('freight and rescue bodies keep the same footprint and wheel pivots at all three levels',()=>{
+  for(const spec of heavyVehicles){
+    let previous=0
+    for(const level of [0,1,2]){
+      const mesh=truckGeometry(spec,level)
+      const {wheelHub,position}=mesh.attributes
+      assert.ok(mesh.index.count>previous)
+      previous=mesh.index.count
+      assert.ok(mesh.index.array.every(i=>i<position.count))
+      for(const attr of Object.values(mesh.attributes)){
+        assert.equal(attr.count,position.count)
+        assert.ok(attr.array.every(Number.isFinite))
+      }
+      mesh.computeBoundingBox()
+      const {min,max}=mesh.boundingBox
+      for(const end of [-min.z,max.z])assert.ok(Math.abs(end-spec.length/2)<.32,spec.id)
+      assert.ok(Math.abs(min.y)<.065)
+      assert.ok(Math.abs(max.y-spec.height)<.33)
+      const pivots=new Set()
+      for(let i=0;i<wheelHub.count;i++){
+        if(!wheelHub.getW(i))continue
+        const x=wheelHub.getX(i),y=wheelHub.getY(i),z=wheelHub.getZ(i)
+        const axle=spec.hubs.findIndex(([u,r,d])=>Math.abs(Math.abs(x)-u)+Math.abs(y-r)+Math.abs(Math.abs(z)-d)<1e-5)
+        assert.ok(axle>=0)
+        assert.equal(wheelHub.getW(i),axle===0?1:-1)
+        assert.equal(Math.sign(z),axle===0?-1:1)
+        pivots.add(axle+':'+Math.sign(x))
+      }
+      assert.equal(pivots.size,spec.hubs.length*2)
+      mesh.dispose()
+    }
+  }
 })

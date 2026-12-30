@@ -39,6 +39,21 @@ test('top paint, gravel and grass stay on the selected deck, even below sea leve
   assert.ok(ground.stats.references<100,'broad infield tiles must not fill the fine road grid')
 })
 
+test('separate streamed tiles keep each contact shadow on its own side of an overpass',()=>{
+  const bridge=batch(),sidewalk=batch()
+  square(bridge,23.35)
+  square(sidewalk,.105,4)
+  const elevated=createShadowGround({road:bridge}),street=createShadowGround({road:sidewalk})
+  for(const order of [[street,elevated],[elevated,street]]){
+    const points=new Float64Array([1,0,1, 2.5,0,1, 1,23.31,1, 0,-1.35,0])
+    for(const tile of order)tile.heights(points,.46)
+    close(points[1],.105)
+    close(points[4],.105)
+    close(points[7],23.35)
+    close(points[10],-1.35)
+  }
+})
+
 test('broad tiles still win when higher, sloped or closer to the requested deck',()=>{
   const road=batch(),grass=batch()
   square(road,1)

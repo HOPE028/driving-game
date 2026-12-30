@@ -73,6 +73,7 @@ export function chooseTraffic(fleet,sample,lane,s){
   let beside=lane.adjacent?.last
   while(beside&&beside.s<s-62)beside=beside.ahead
   function weight(spec){
+    if(spec.freight&&lane.deck&&Math.abs(lane.offset)<4)return 0
     const n=(weights===highway?spec.highwayWeight:spec.streetWeight)??weights[spec.id]??1
     if(lead&&lead.spec===spec&&lead.s-s<104)return n*.1
     for(let other=beside;other&&other.s<s+62;other=other.ahead)
@@ -357,6 +358,9 @@ function clearance(car,other,shift=0){
 // Leave enough road to clear a stationary obstruction before the next
 // crossing. Reserve a gap in the target lane for the entire manoeuvre.
 function pass(car,traffic,room,player){
+  // The overtaking lane may be across the corridor the driver is
+  // making space for. Stay on this side until the last unit passes.
+  if(car.yieldUntil>traffic.time)return false
   const {lane,s}=car,target=lane.adjacent
   if(!target||s<18||lane.length-s<52||car.change||car.realign||room<29||room>58||car.speed<5)return false
   if(car.ahead?.lane===lane&&car.ahead.s-s<33)return false
@@ -540,12 +544,13 @@ function advanceDistrict(car,player,loose,dt,time){
 // the same order when a driver moves between a grid lane and a district.
 function trafficState(spec,s,random){
   return {
-    spec,s,cruise:9.5+random()*4.5,accel:1.8+random()*.8,speed:0,braking:false,
+    spec,s,cruise:spec.freight?8.4+random()*2.1:9.5+random()*4.5,accel:(spec.freight?1.14:1.8)+random()*.8,speed:0,braking:false,
     x:0,z:0,yaw:0,vx:0,vz:0,steering:0,signal:0,
     prevX:0,prevZ:0,prevYaw:0,prevGroundY:0,prevWheelAngle:0,prevLift:0,prevRoll:0,prevPitch:0,
     wheelAngle:0,groundRoll:0,groundPitch:0,groundY:0,lift:0,pitch:0,roll:0,bottomY:0,yawRate:0,
     lane:null,path:null,side:0,entry:-1,merge:-1,detour:0,
     realign:null,recovery:null,body:null,change:null,overturned:false,decided:false,crossing:false,
+    response:null,loose:false,shoulder:0,pull:0,yieldUntil:0,giveWay:0,dents:null,nextBurst:0,
     commute:undefined,ahead:undefined,direction:undefined,limit:undefined,
     slow:undefined,pace:undefined,next:undefined,behind:undefined
   }
@@ -611,6 +616,7 @@ export class CityTraffic{
     this.valley=[]
     const {lanes,districts}=network(layout,coastal&&layout===city&&density!=='empty')
     this.lanes=lanes
+    this.decks=lanes.filter(lane=>lane.deck)
     this.districts=districts
     this.time=0
     let seed=319
@@ -653,7 +659,7 @@ export class CityTraffic{
         }
         if(busy&&pass!=null&&i!==slot&&Math.abs(s-pass)<12)continue
         const car=trafficState(chooseTraffic(fleet,this.random(),lane,s),s,this.random)
-        car.commute=lane.deck?i%3!==0:!!lane.returnPath
+        car.commute=lane.deck?!!car.spec.freight||i%3!==0:!!lane.returnPath
         this.enter(car,lane)
         car.speed=Math.min(car.cruise*(lane.deck?1.9:1),Math.sqrt(2*brake*(lane.length-s-7)))
         initialize(car)
@@ -727,14 +733,16 @@ export class CityTraffic{
   // Replenish a stopped wreck only when both ends are out of sight.
   recycle(car,player){
     if(this.time-car.struckAt<12||car.speed>.5||Math.hypot(car.x-player.x,car.z-player.z)<360)return
-    const lane=this.lanes[Math.floor(this.random()*this.lanes.length)]
-    if(lane.last||Math.hypot(lane.x-player.x,lane.z-player.z)<390||
+    const lanes=car.spec.freight?this.decks:this.lanes
+    const lane=lanes[Math.floor(this.random()*lanes.length)]
+    if(!lane||lane.last&&(!car.spec.freight||lane.last.s<50)||Math.hypot(lane.x-player.x,lane.z-player.z)<390||
       this.cars.some(o=>Math.hypot(lane.x+20*lane.sx-o.x,lane.z+20*lane.sz-o.z)<14))return
     this.enter(car,lane)
     car.s=20
     car.speed=5
     initialize(car)
     car.dents=car.nextBurst=undefined
+    this.incidents?.burned?.delete(car)
     place(car,1)
     car.yawRate=0
     car.loose=car.braking=false
@@ -769,7 +777,8 @@ export class CityTraffic{
     this.time+=dt
     for(const car of this.loose)rejoin(this,car,player,car.recovery?.lane.pack?placeDistrict:place)
     if(this.districts.length)orderDistrictTraffic(this.districts,this.cars,dt,player)
-    for(const car of this.cars){
+    for(let i=0;i<this.cars.length;i++){
+      const car=this.cars[i]
       capture(car)
       if(car.loose||car.response)continue
       if(car.lane.pack)advanceDistrict(car,player,this.loose,dt,this.time)

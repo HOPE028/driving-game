@@ -1,4 +1,5 @@
 import {curbFurniture} from './gotham-sidewalk.js'
+import {BarrierDamage} from './gotham-barriers.js'
 import {Batch,groundTexture,paintDetail,rubberTexture,reserveQuads,packOwnedScenery} from './scenery.js'
 import {createShadowGround} from './shadow-ground.js'
 import {bindWeather} from './wet-weather.js'
@@ -67,6 +68,7 @@ function gothamScenery(root,max,scene,buildings,scans,photos){
     lights:new Batch('Gotham · lamps'),
     solids:new CityProps(gotham.heightNear)
   }
+  b.solids.barriers=new BarrierDamage()
   // Midtown and both waterfronts are built together. Start near the
   // measured face counts so the large arrays rarely have to grow.
   const finishQuads=reserveQuads([
@@ -144,7 +146,7 @@ function gothamScenery(root,max,scene,buildings,scans,photos){
     mirror?.traverse(tile=>add(tile,near?83:198))
   }
   let lastX=Infinity,lastZ=Infinity
-  return {...weather,finish,sidewalks,lighting:light.lighting,shadowGround,occluders:[],props:b.solids,
+  return {...weather,finish,signalSite:b.signalSite,sidewalks,lighting:light.lighting,shadowGround,occluders:[],props:b.solids,
     update(time,x,z,traffic,fraction,enhanced,car){
       clock.value=time
       rain.value=+!!car.wetness

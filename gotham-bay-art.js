@@ -1,4 +1,5 @@
 import {gotham} from './gotham-layout.js'
+import {castPanel} from './gotham-barriers.js'
 import {inEastTunnel} from './gotham-expressway.js'
 import {parapets,cable} from './city-route-art.js'
 import {barrierJoints} from './city-barriers.js'
@@ -262,7 +263,8 @@ export function buildExpressways(b,max,clear){
     underpass(b,road,clear,max)
   }
   for(const rails of [highway.rails(),bay.rails()]){
-    parapets(b,b.frame,rails,bridgePanels(b,rails))
+    const draw=bridgePanels(b,rails)
+    for(const [i,rail] of rails.entries())castPanel(b,rail,()=>parapets(b,b.frame,[rail],draw,i))
     for(let i=0;i<rails.length;i++){
       const r=rails[i]
       if(!r.median)continue

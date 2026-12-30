@@ -247,7 +247,7 @@ export function freighter(b,pier,ship,near){
   manifest(b,f,ship,near)
   bridge(b,f,ship,near)
   deckGear(b,f,ship,near)
-  dockCrane(b,f,pier,ship,near)
+  if(pier)dockCrane(b,f,pier,ship,near)
 }
 
 // Stand on the four existing dock feet. Across the reach of the jib,

@@ -13,11 +13,12 @@ const clusters={
   sti:       [[.568,.649,2.049],[.643,.879,-2.06]],
   raptor:    [[.780,1.085,2.326],[.896,1.05,-2.85]],
   f1:        [[.480,.225,2.326],[.609,.780,-2.65]],
-  batmobile: [[.562,.602,2.150],[.777,.602,2.087],[.875,1.01,-2.40]]
+  batmobile: [[.562,.602,2.150],[.777,.602,2.087],[.909,1.008,-2.399]]
 }
 
 // Clear inserts and inner lenses, in the same chassis frame. On the
 // single-seater use the centre rain light between the two wing lamps.
+// The armored car has its own clear inserts in the lower bumper.
 const reverseLenses={
   r35:       [.480,.849,-2.215],
   laferrari: [.782,.705,-1.989],
@@ -28,7 +29,7 @@ const reverseLenses={
   sti:       [.502,.753,-2.089],
   raptor:    [.888,.957,-2.837],
   f1:        [0,.376,-2.588],
-  batmobile: [.892,1.001,-2.393]
+  batmobile: [.483,.437,-2.347]
 }
 
 export const tailLampPosition=spec=>clusters[spec.id].find(p=>p[2]<0)
@@ -103,6 +104,10 @@ export function lampGlow(spec,traffic){
             rear=1.2;
             metres=.84;
             minimum=10.;
+            #ifdef BAR_LIGHTS
+              metres=.59;
+              rear=.67;
+            #endif
           }
         #endif
         strength=smoothstep(.12,.94,facing)*(front?1.:rear);
@@ -131,6 +136,10 @@ export function lampGlow(spec,traffic){
           if(frontLamp>.5){
             halo=.21*exp(-dot(p*vec2(3.,5.),p*vec2(3.,5.)));
             streak=0.;
+          }else{
+            vec2 lens=p*vec2(4.1,7.2);
+            halo=.43*exp(-dot(lens,lens))+.13*exp(-9.*r*r);
+            streak=.095*exp(-abs(p.y)*68.-r*4.6);
           }
         #endif
         gl_FragColor=vec4(tint,strength*(halo+streak)*(1.-smoothstep(.72,1.,r)));
@@ -187,6 +196,8 @@ export function vehicleLamps(spec,chassis,mats,headlights){
   function update(){
     const on=headlights.value
     glow.setLights(on,braking,reversing)
+    if(mats.Reverse)mats.Reverse.emissiveIntensity=reversing?3.1:0
+    if(mats.Running)mats.Running.emissiveIntensity=braking?4.1:on?1.18:.07
     if(mats.Tail)mats.Tail.emissiveIntensity=braking?5:on?1.12:.42
     // The GT-R rings and the formula rain lamps double as running lights.
     if(mats.Brake)mats.Brake.emissiveIntensity=braking?14:on&&!mats.Tail?1.45:.58

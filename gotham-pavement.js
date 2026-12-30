@@ -13,6 +13,7 @@ import {highwayLamp,signalMast} from './gotham-lamps.js'
 import {dividerCount,dividers} from './gotham-lanes.js'
 import {offset,vacant,bridgeSupport,drivewayAt} from './gotham-network.js'
 import {landAt} from './gotham-geography.js'
+import {castPanel} from './gotham-barriers.js'
 
 const white=0xf5f1dc,amber=0xffbd45,steel=0x687584
 const sides=[-1,1]
@@ -281,7 +282,7 @@ export function paving(b,layout,seg,near){
     if(b.ultra)wearingCourse(b.road,seg,edges)
     else ribbon(b.road,a,end,w,0,0xffffff,[0,a.s/12,((a.left??w)+(a.right??w))/12,end.s/12])
     const rails=layout.pavement.barriers(seg)
-    for(const rail of rails)parapet(b,rail)
+    for(const rail of rails)castPanel(b,rail,()=>parapet(b,rail))
     if(water||mid.y>.15){
       for(const side of sides){
         const l=side<0?-(a.left??w):a.right??w,r=side<0?-(end.left??w):end.right??w
@@ -361,7 +362,7 @@ export function paving(b,layout,seg,near){
       if(b.ultra)plateGirders(b.metal,seg)
       crossTies(b,seg)
     }
-    for(const rail of layout.pavement.barriers(seg))reflectors(b,rail)
+    for(const rail of layout.pavement.barriers(seg))castPanel(b,rail,()=>reflectors(b,rail))
     if(b.ultra&&mid.y>4)for(let s=Math.ceil(a.s/132)*132;s<end.s-.4;s+=132){
       const joint=road.sample(s)
       ribbon(b.paint,joint,road.sample(s+.31),w,.009,0x343c46)

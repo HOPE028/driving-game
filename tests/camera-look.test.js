@@ -146,3 +146,35 @@ test('the last fraction of a look returns to the live chase lag, pan and wall of
     }
   }
 })
+
+test('Gotham skips the spare rear render on Max but still refreshes real mirrors and standard paint',async t=>{
+  const hook=registerHooks({resolve(id,ctx,next){
+    if(id!=='three')return next(id,ctx)
+    return {url:new URL('../vendor/three.module.min.js',import.meta.url).href,shortCircuit:true}
+  }})
+  t.after(()=>hook.deregister())
+  const {rearView}=await import('../optics.js')
+  const rear=rearView(),camera=new PerspectiveCamera(60,16/9,.1,3200)
+  t.after(()=>rear.target.dispose())
+  const car=new Vehicle(CARS[0]),view={root:new Object3D()}
+  const streetLight={probe:{}}
+  const world={camera,track:{id:'gotham',tour:{},streets:{streetLight}},scene:{userData:{}}}
+  const draws=[]
+  const renderer={getRenderTarget(){},setRenderTarget(){},render(scene,lens){
+    draws.push([lens.far,!!lens.userData.finishOnly])
+  }}
+  rear.update(renderer,world,view,car,1,false)
+  assert.equal(draws.length,0)
+  rear.update(renderer,world,view,car,0,true)
+  rear.update(renderer,world,view,car,0,false)
+  rear.update(renderer,world,view,car,0,true)
+  assert.deepEqual(draws,[[3200,false],[3200,false]])
+  view.exteriorMirror=true
+  rear.update(renderer,world,view,car,1,false)
+  assert.deepEqual(draws.at(-1),[380,false])
+  view.exteriorMirror=false
+  streetLight.probe=null
+  rear.update(renderer,world,view,car,1,false)
+  assert.deepEqual(draws.at(-1),[220,true])
+  assert.equal(draws.length,4)
+})

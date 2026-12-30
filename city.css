@@ -304,7 +304,7 @@
 }
 #cityDescription{min-height:3.04em;margin:8px 0 2px;color:#c5d6e6;text-wrap:pretty}
 .cityConditions{display:grid;grid-template-columns:1fr 1fr;gap:14px}
-.cityConditions:has(#cityStreetAction:not([hidden])){grid-template-columns:1.24fr 1fr;gap:10px}
+.cityConditions:has(#cityStreetAction:not([hidden])){grid-template-columns:1.62fr 1fr;gap:8px}
 #cityStreetAction span{padding-inline:3px;font-size:clamp(11px,1.12vw,13px)}
 #cityActionHelp{margin:6px 0 0;font-size:clamp(11px,1.08vw,12px);line-height:1.25;color:#afc8d9}
 .citySetup fieldset{border:none;padding:0;margin:18px 0 0;min-width:0}

@@ -6,7 +6,8 @@ import {districtPins} from '../city-menu.js'
 import {portPlan,countyAnnotations} from '../gotham-atlas.js'
 import {beaches,courtRadius,landAt,landmarks,metre,pierAt,piers,position,reserved,runways,sandStart,shallowsEnd,tide} from '../gotham-geography.js'
 import {outerLane} from '../gotham-lanes.js'
-import {distance,offset,nearest} from '../gotham-network.js'
+import {distance,offset,nearest,bridgeSupport,vacant} from '../gotham-network.js'
+import {sailingPose,shippingLanes} from '../gotham-shipping.js'
 import {parcels} from '../gotham-lots.js'
 import {planTrip} from '../city-guide.js'
 
@@ -217,6 +218,33 @@ test('bridge termini have a matching collision barrier and a clear turning bay',
     assert.ok(!county.wallContact({...bay,yaw:angle+Math.PI/2,spec:car}),road.name)
     assert.ok(!county.wallContact({...p,y:p.y-6,yaw:angle,spec:car}),road.name)
   }
+})
+
+test('ferries and freighters make continuous laps clear of decks, footings and the shallows',()=>{
+  const types=new Set()
+  for(const lane of shippingLanes){
+    types.add(lane.cargo)
+    const period=lane.length/lane.speed
+    const start=sailingPose(lane,0),end=sailingPose(lane,period)
+    assert.ok(distance(start,end)<.001)
+    const r=lane.cargo?48:24
+    for(let i=0;i<128;i++){
+      const t=i*period/128,p=sailingPose(lane,t)
+      assert.ok(Math.abs(distance(p,sailingPose(lane,t+.05))/.05-lane.speed)<.001)
+      assert.ok(!landAt(p.x,p.z)&&!pierAt(p.x,p.z))
+      assert.ok(vacant(network,p.x,p.z,r,tide,lane.cargo?26:12.4))
+      for(const seg of network.segments.around(p.x,p.z,r+24)){
+        if(!seg.water&&!seg.road.level)continue
+        const support=bridgeSupport(network,seg)
+        if(support)assert.ok(distance(support,p)>r+5)
+      }
+      for(const {point,length} of beaches){
+        if(distance(p,point(length/2,0))>450)continue
+        for(let s=0;s<=length;s+=12)assert.ok(distance(p,point(s,shallowsEnd))>r*.6)
+      }
+    }
+  }
+  assert.equal(types.size,2)
 })
 
 test('each beach has a drivable access road, a reversible splash zone and a deep edge',()=>{

@@ -75,7 +75,9 @@ function contactGround(tiles){
     // Each call projects one car's short, contiguous tyre/contact patch.
     const pad=Math.max(64,spans.get(index(cell(x),cell(z)))??0)
     for(let j=cell(z-pad);j<=cell(z+pad);j++)for(let i=cell(x-pad);i<=cell(x+pad);i++){
-      tiles.get(index(i,j))?.ground?.heights(points)
+      // An adjacent tile can contain only the bridge deck. Never
+      // stretch a ground-level contact shadow up to that surface.
+      tiles.get(index(i,j))?.ground?.heights(points,.46)
     }
   }
   return {visit,heights}
@@ -315,7 +317,7 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
     for(const site of features.get(id)??[]){
       if(site.kind)landmark(b,site)
       if(site.busStop)shelter(b,site,false)
-      if(site.bridgeSection)spanDetail(b,site)
+      if(site.bridgeSection)spanDetail(b,site,layout)
       if(site.esplanade)seawall(b,site,false)
       if(site.dock)pierAccess(b,site,false)
       if(site.ship)freighter(b,site.pier,site.ship,false)
@@ -696,7 +698,9 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
     }
     function visible(list,layer){
       if(!list.length)return
-      const limit=layer?layer.outer**2:Infinity
+      // Fine relief and shop interiors are subpixel in the scaled
+      // exterior mirrors. The cockpit still uses the full street.
+      const limit=layer?(camera.userData.exterior?Math.min(40,layer.outer):layer.outer)**2:Infinity
       const outside=layer&&beyond(list.bounds,limit)||!frustum.intersectsBox(list.bounds)||view.hidden(list.bounds)
       if(outside&&list.culled)return
       list.culled=outside

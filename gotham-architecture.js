@@ -298,6 +298,7 @@ export function architecture(b,buildings,max){
     // A reproducible setback and storey count gives these parcels depth.
     const heightHint=height===20?13+random()**2*(times?80:51):height
     const h=courthouse?31:bank?34:Math.max(times?25:6,5.5+3.41*Math.round((heightHint-5.5)/3.41))
+    if(precinct)b.signalSite={x:l+3.1,y:h+1.64,z}
     const type=courthouse?6:h>70?[0,3,4,5,6][Math.floor(random()*5)]:
       [0,1,1,2,3,4,5,6,7][Math.floor(random()*9)]
     const store=Math.floor(random()*8)

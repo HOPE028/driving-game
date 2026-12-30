@@ -70,6 +70,8 @@ export class Suspension {
     this.bumpRate = this.bar.rate*2
     this.bumpDamping = 2*(damping+.06)*Math.sqrt(this.bumpRate)
     this.contacts = Array(4)
+    this.footprints = new Float64Array(8)
+    this.kerbPulse = new Float64Array(4)
     this.roadInput = new Float64Array(4)
     this.support = new Float64Array(4)
     this.velocity = new Float64Array(4)
@@ -86,6 +88,9 @@ export class Suspension {
     this.rear.reset()
     this.bar.reset()
     this.contacts.fill(null)
+    this.footprints.fill(NaN)
+    this.kerbPulse.fill(0)
+    this.kerbStrike=null
     this.roadInput.fill(0)
     this.support.fill(0)
     this.velocity.fill(0)
@@ -189,7 +194,9 @@ export class Suspension {
     }
     this.road = road
     this.kerbLoad = 0
-    const clear = !!road.soil || road.halfWidth - Math.abs(road.lateral) > this.reach
+    this.kerbStrike=null
+    const city=track.id==='gotham'
+    const clear = !!road.soil || !road.nearKerb && road.halfWidth - Math.abs(road.lateral) > this.reach
     // Stage wheels share one material all the way to the wall. Omit baseY
     // so effects project each wheel onto the local tangent.
     const line = road.soil
@@ -203,9 +210,11 @@ export class Suspension {
     for (let i = 0; i < 4; i++) {
       const {across,along} = this.centers[i]
       const x = pose.x + c*across - s*along, z = pose.z - s*across - c*along
-      const patch = clear ? line : track.locate(x,z,road.index,true)
+      let patch = clear ? line : track.locate(x,z,road.index,true)
+      if(city)patch=this.crossKerb(track,road,patch,x,z,i,dt)
       this.contacts[i] = patch
       if (patch?.surface === 'kerb') this.kerbLoad += .25
+      else if(city)this.kerbLoad+=this.kerbPulse[i]*.25
       this.grip += (patch?.grip ?? road.grip) * .25
       // Small pavement undulations in world metres. A following rear tire
       // meets the same bump. Leave the modeled kerb profile exact and keep
@@ -216,6 +225,42 @@ export class Suspension {
         .6*Math.sin(.43*x + .71*z) + .4*Math.sin(1.31*x - 1.07*z))
       if (props?.rubble?.size) this.roadInput[i] += props.bump(x,z,patch?.baseY??pose.groundY)
     }
+  }
+
+  // The body can clear a whole kerbstone between two physics ticks.
+  // Sweep just the tyre whose surface changed, never all four wheels
+  // down the length of a street. Low entrances and raised stones use
+  // the same profile as the rendered pavement.
+  crossKerb(track,road,patch,x,z,i,dt){
+    const previous=this.contacts[i],j=i*2,points=this.footprints
+    const dx=x-points[j],dz=z-points[j+1]
+    points[j]=x
+    points[j+1]=z
+    const travel=dx*dx+dz*dz
+    if(!dt||this.airborne||!Number.isFinite(travel)||travel>4){
+      this.kerbPulse[i]=0
+      return patch
+    }
+    this.kerbPulse[i]=Math.max(0,this.kerbPulse[i]-dt*11)
+    if(previous?.kerb||this.kerbPulse[i])return patch
+    if(!patch?.kerb&&patch&&patch.surface!==(previous?.surface??'asphalt')&&travel>.14**2){
+      const steps=Math.ceil(Math.sqrt(travel)/.14)
+      for(let n=1;n<steps;n++){
+        const sample=track.locate(x-dx*n/steps,z-dz*n/steps,road.index,true)
+        if(sample.kerb){patch=sample;break}
+      }
+    }
+    if(!patch?.kerb)return patch
+    const speed=Math.abs(patch.nx*dx+patch.nz*dz)/dt
+    if(speed<.43)return patch
+    const impact=Math.min(1.32,patch.kerb/.105)*Math.min(1,speed/10)
+    this.kerbPulse[i]=1
+    this.velocity[i]+=Math.min(1.2,1.08*impact)
+    if(!this.kerbStrike||this.kerbStrike.speed<impact*11){
+      const {across,along}=this.centers[i]
+      this.kerbStrike={across,along,speed:impact*11,nx:patch.nx,nz:patch.nz}
+    }
+    return patch
   }
 
   // Resolve inertial loads in axle bounce and body roll, superimposed on

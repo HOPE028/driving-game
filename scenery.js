@@ -219,7 +219,7 @@ function releaseAfterUpload(attr) {
 
 export function keepOnGPU(geometry) {
   if(!geometry.boundingBox||!geometry.boundingSphere)return;
-  releaseAfterUpload(geometry.index);
+  if(!geometry.hasPanels)releaseAfterUpload(geometry.index);
   const attrs=geometry.attributes;
   // Collisions change positions and signal and sign UVs. Yachts
   // move in the shader, but keep their IDs available for inspection.
@@ -405,18 +405,20 @@ export class Batch {
     this.indices=null;
     this.perCorner=false;
     this.parts=null;
+    this.faceOwners=null;
     return mesh;
   }
 
   buildMeshes(scene,{position:pos,color,tex,remap,part},tiled,tileSize) {
     let root;
-    const meshFor = (indices,box) => {
+    const meshFor = (indices,box,first=0,next) => {
       const geometry = new THREE.BufferGeometry();
       geometry.setAttribute('position',pos);
       if(part)geometry.setAttribute(part.name,part);
       if(color)geometry.setAttribute('color',color);
       if(tex)geometry.setAttribute('uv',tex);
       geometry.setIndex(indices);
+      this.faceOwners?.bind(geometry,first,next);
       if (box) {
         geometry.boundingBox=box;
         geometry.boundingSphere=box.getBoundingSphere(new THREE.Sphere());
@@ -463,7 +465,7 @@ export class Batch {
         }
         // 65535 is reserved for primitive restart in a 16-bit draw.
         if(high<65535&&indices instanceof Uint32Array)indices=new Uint16Array(indices);
-        meshFor(new THREE.BufferAttribute(indices,1),box);
+        meshFor(new THREE.BufferAttribute(indices,1),box,start,next);
       }
     } else {
       const indices=pos.count>65535 ? new Uint32Array(length) : new Uint16Array(length);

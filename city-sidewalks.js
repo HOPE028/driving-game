@@ -106,7 +106,7 @@ export function stepAside(p,pose,car,props,time){
   if(Math.abs((car.groundY??0)-(p.y??0))>2)return
   // Move friends together. Make one swept footprint for both so the
   // nearer person cannot step right through their companion.
-  const ux=(p.partner?.x??0)*.5,uz=(p.partner?.z??0)*.5
+  const ux=p.crime?0:(p.partner?.x??0)*.5,uz=p.crime?0:(p.partner?.z??0)*.5
   const dx=pose.x+ux-car.x,dz=pose.z+uz-car.z
   const vx=car.vx||0,vz=car.vz||0,speed=Math.hypot(vx,vz)
   if(Math.abs(dx)>6+Math.abs(vx)*1.15||Math.abs(dz)>6+Math.abs(vz)*1.15||car.lift>2)return
@@ -145,7 +145,8 @@ export function react(p,pose,time,step){
   const dx=targetX-x,dz=targetZ-z
   const d=Math.hypot(dx,dz)
   if(d>.001){
-    const travel=Math.min(d,step*(active?3.8:1.38))
+    const flee=p.crime?.running&&p.crime.offender===p
+    const travel=Math.min(d,step*(active?p.move.scene&&!flee?2.46:3.8:1.38))
     x+=dx*travel/d
     z+=dz*travel/d
     p.offsetX=x
@@ -155,13 +156,13 @@ export function react(p,pose,time,step){
       pose.dx=dx/d
       pose.dz=dz/d
       pose.pace=1
-      pose.stride=p.steps/(1.26*p.height)
+      pose.stride=p.steps/((flee?1.83:1.26)*p.height)
       pose.moving=true
     }
   }
   pose.x+=x
   pose.z+=z
-  if(looking&&!pose.moving){
+  if(looking&&(!pose.moving||p.move?.scene&&p.crime?.victim===p)){
     pose.dx=p.look.x-pose.x
     pose.dz=p.look.z-pose.z
     pose.moving=true

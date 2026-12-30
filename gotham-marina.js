@@ -55,7 +55,7 @@ function yacht(s,size,paint){
   s.body.quad(s.at(.97,flag,z),s.at(3.48,flag-.57,z+.27),s.at(3.48,flag-.57,z+.27),s.at(.97,flag-1,z),paint)
 }
 
-function ferry(s){
+export function ferry(s){
   const {box,lit}=s
   hull(s,43,10.6,2.76,canvas)
   box(0,2.53,5.3,30.72,2.34,8.58,limestone)

@@ -107,43 +107,70 @@ function lanes(add,deck,a,b,end=deck.length){
 
 export const tideHeight=-5.8
 
-// After the chassis clears a low curb the tire solver has no surface.
-// Carry the car through a short ballistic arc, then let the water absorb
-// the remaining momentum. Keep the camera above the tide throughout.
-export function plunge(trial){
-  const {car,road}=trial
-  const nx=road.offshoreX??road.nx,nz=road.offshoreZ??road.nz
+// An elevated deck can span the river, dry land or both. Query the
+// surface below the flight path, never the bridge we just left.
+function landing(track,x,z){
+  if(track.county)return track.pavement.offroad(x,z)
+  const shore=track.river.surface(x,z)
+  if(shore)return shore
+  const {minX,minZ,maxX,maxZ}=track.bounds
+  return {water:x<minX||x>maxX||z<minZ||z>maxZ,tide:tideHeight}
+}
+
+export function plunge(trial,gap){
+  const {car,road,track}=trial
+  const nx=gap?.nx??road.offshoreX??road.nx,nz=gap?.nz??road.offshoreZ??road.nz
   car.cancelRocket()
   car.throttle=car.brake=car.steering=0
   car.braking=false
   car.suspension.clearance=0
-  const tide=road.tide??tideHeight
-  const y=road.baseY+road.height,entry=Math.sqrt(2*Math.max(0,y-tide)/9.81)
+  const y=road.baseY+road.height
   const push=Math.max(0,3-car.vx*nx-car.vz*nz)
   car.vx+=nx*push
   car.vz+=nz*push
   return {
-    elapsed:0,ended:false,nx,nz,tide,
+    elapsed:0,ended:false,nx,nz,tide:road.tide??tideHeight,fall:!!gap,
     step(dt){
       if(this.ended)return
       this.elapsed+=dt
-      const t=this.elapsed,wet=t-entry
-      if(wet>=0&&!this.splash){
-        this.splash={x:car.x,z:car.z}
-        trial.onContact?.(0,0,car.speed,'water',0)
-      }
-      const fade=Math.exp(-dt*(wet>0?10:.15))
+      const t=this.elapsed,tour=track.tour
+      // Keep the city running during the fall. The driver leaves the
+      // collision solver as soon as the deck is clear.
+      tour?.step(dt,trial)
+      const fade=Math.exp(-dt*(this.entry!=null?this.land?21:10:.15))
       car.vx*=fade
       car.vz*=fade
       car.x+=car.vx*dt
       car.z+=car.vz*dt
       car.speed=Math.hypot(car.vx,car.vz)
       car.forwardSpeed*=fade
-      car.rpm*=Math.exp(-dt*(wet>0?6:1))
-      car.suspension.crashPitch=-Math.min(.52,.29*t*t)
-      const baseY=wet<0?y-4.905*t*t:Math.min(y,tide)-2.3*(1-Math.exp(-4.6*wet))
-      car.groundY=baseY
-      car.suspension.road=trial.road={...road,baseY,height:0,grade:0,splash:this.splash,plungeTime:t,wet}
+      car.rpm*=Math.exp(-dt*(this.entry!=null?6:1))
+      let baseY=y-4.905*t*t
+      if(this.entry==null){
+        const site=gap?landing(track,car.x,car.z):road
+        const land=!!gap&&!site.water&&!site.shallow
+        this.tide=land?(site.baseY??0)+(site.height??0):site.tide??tideHeight
+        if(baseY<=this.tide){
+          this.entry=t
+          this.land=land
+          const speed=Math.hypot(car.speed,t*9.81)
+          if(land){
+            trial.impact(0,-car.spec.length*.3,speed,'concrete',car.speed)
+            tour?.props?.debris?.burst?.('car',car.x,this.tide+.32,car.z,nx,nz,speed,false,null,0)
+            if(speed>23)tour?.incidents?.explode(car.x,this.tide+.46,car.z,1.08)
+          }else{
+            this.splash={x:car.x,z:car.z,vx:car.vx,vz:car.vz,speed}
+            trial.onContact?.(0,0,speed,'water',0)
+          }
+        }
+      }
+      const wet=this.entry==null?-1:t-this.entry
+      const pitch=Math.min(.52,.29*t*t)
+      car.suspension.crashPitch=-pitch*(this.land?Math.exp(-7*wet)*Math.cos(14*wet):1)
+      if(wet>=0)baseY=this.land?this.tide+.38*Math.abs(Math.sin(13*wet))*Math.exp(-5*wet):
+        Math.min(y,this.tide)-2.3*(1-Math.exp(-4.6*wet))
+      car.groundY=car.bottomY=baseY
+      car.suspension.road=trial.road={...road,baseY,height:0,grade:0,splash:this.splash,wet:this.land?-1:wet}
       if(wet>.92){
         this.ended=true
         car.vx=car.vz=car.speed=car.forwardSpeed=car.rpm=0
@@ -391,5 +418,5 @@ export function harbour(rows,highway,quays){
   }
   return {artery,bridges,ramps,roads,entrances,approaches,guide,beaches,plunge,
     routes:roads.map(r=>r.route),surface:deckSurface([highway,...roads]),
-    contact:car=>rails().contact(car),rails:()=>rails().rails}
+    contact:(car,damage)=>rails().contact(car,damage),rails:()=>rails().rails}
 }

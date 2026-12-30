@@ -120,7 +120,10 @@ export function hull(car){
 }
 
 export function vehicleHit(a,b){
-  if(Math.abs(a.x-b.x)>7||Math.abs(a.z-b.z)>7)return null
+  // Two rigid trucks can meet nose to tail with centres 9.44 m apart.
+  const dx=Math.abs(a.x-b.x),dz=Math.abs(a.z-b.z)
+  if(dx>10.6||dz>10.6)return null
+  if((dx>7||dz>7)&&a.spec.length<=6&&b.spec.length<=6)return null
   const lowA=a.bottomY??a.groundY??0,lowB=b.bottomY??b.groundY??0
   const highA=a.body?(a.groundY??0)+a.body.top:lowA+a.spec.height
   const highB=b.body?(b.groundY??0)+b.body.top:lowB+b.spec.height

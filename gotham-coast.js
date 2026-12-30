@@ -1,8 +1,10 @@
 import * as T from 'three'
-import {Batch} from './scenery.js'
-import {shores,parks,lakes,beaches,piers,contains,landAt,shallowsEnd,tide,runways} from './gotham-geography.js'
+import {Batch,randomSequence} from './scenery.js'
+import {shores,parks,lakes,beaches,piers,contains,landAt,beachScale,shallowsEnd,tide,runways} from './gotham-geography.js'
 import {cranePier,feeder} from './gotham-shipping.js'
 import {mooring} from './gotham-marina.js'
+import {poster} from './gotham-posters.js'
+import {fascia} from './gotham-retail.js'
 import {pylon} from './gotham-pylons.js'
 
 function slab(batch,points,holes,y,color){
@@ -16,6 +18,64 @@ function slab(batch,points,holes,y,color){
 }
 function cutouts(points){
   return lakes.filter(({points:[p]})=>contains(points,p.x,p.z)).map(lake=>lake.points)
+}
+
+// Carry texture coordinates through every row. Blending wetness per
+// corner keeps the sand continuous across bends, even in headlights.
+function sandBank(b,{point,length},random){
+  const mesh=b.sand
+  const colors=mesh.col,uv=mesh.uv
+  const dune=new T.Color(0xcfc4ab),dry=new T.Color(0xeee3c9),wet=new T.Color(0x948b7e)
+  const rows=[-1,-.8,-.4,0,7,12,16,19,22,25,29,shallowsEnd+6]
+  function edge(s){
+    const width=beachScale(s,length)
+    const inland=Math.min(25,22*width+1.2*Math.sin(.31*s)*width)
+    const tint=dune.clone().lerp(dry,.53+.32*Math.sin(.16*s)+.15*Math.sin(.35*s))
+    return rows.map(row=>{
+      const d=row<0?row*inland:row
+      const {x,y,z}=point(s,d)
+      const ink=tint.clone().lerp(wet,T.MathUtils.smoothstep(d+.76*Math.sin(.37*s),12,25))
+      if(row===-1)ink.lerp(new T.Color(0x888e94),.91)
+      ink.multiplyScalar(.94+.09*random())
+      return {p:[x,y,z],ink,u:s/6+.26*Math.sin(.16*s),v:d*(d>0?width:1)/6+.14*Math.sin(.05*s)}
+    })
+  }
+  const steps=Math.ceil(length/4)
+  let prev=edge(0)
+  for(let i=1;i<=steps;i++){
+    const next=edge(i*length/steps)
+    for(let j=1;j<rows.length;j++){
+      const quad=[prev[j-1],next[j-1],next[j],prev[j]]
+      mesh.quad(...quad.map(v=>v.p))
+      for(let k=0;k<4;k++){
+        const {ink,u,v}=quad[k]
+        ink.toArray(colors,colors.length-12+k*3)
+        const start=uv.length-8+k*2
+        uv[start]=u
+        uv[start+1]=v
+      }
+    }
+    prev=next
+  }
+  // Interlocking granite at the sea wall hides the last steep, narrow
+  // section of the ramp and breaks up the silhouette against the surf.
+  for(const end of [0,length])for(let i=0;i<22;i++){
+    const s=(end?length-1.4:1.4)+(random()-.5)*2.7
+    const {x,y,z}=point(s,1+random()*36)
+    const size=.34+random()*.76
+    const base=y-.36*size,h=size*(.52+random()*.47)
+    const top=[x+.16*size,base+h,z-.16*size]
+    const rock=Array.from({length:6},(_,j)=>{
+      const t=(j+random()*.42)*Math.PI/3,r=size*(.74+random()*.36)
+      return [x+Math.cos(t)*r,base+h*random()*.43,z+Math.sin(t)*r]
+    })
+    for(let j=0;j<6;j++){
+      const a=rock[j],c=rock[(j+1)%6]
+      const brightness=.62+.41*random()
+      b.props.quad(a,c,top,top,0x7b808a,undefined,brightness)
+      b.props.quad([a[0],base-1,a[2]],[c[0],base-1,c[2]],c,a,0x4b5258,undefined,brightness)
+    }
+  }
 }
 
 export function banks(b,layout){
@@ -36,19 +96,8 @@ export function banks(b,layout){
     const a=points[i],c=points[(i+1)%points.length]
     b.lawn.quad([a.x,-.04,a.z],[c.x,-.04,c.z],[c.x,-1.96,c.z],[a.x,-1.96,a.z],0x6c7143)
   }
-  for(const {point,length} of beaches){
-    const p=(s,d)=>{
-      const {x,y,z}=point(s,d)
-      return [x,y,z]
-    }
-    // Longitudinal strips keep wet sand darker under receding foam.
-    for(const [a,c,color] of [[-25,0,0xc29d67],[0,15,0xe6c58a],[15,22,0xc6a375],[22,shallowsEnd+6,0x9a8264]]){
-      if(a<0){
-        const inland=s=>{const q=p(s,a);q[1]=-.039;return q}
-        b.sand.quad(inland(0),inland(length),p(length,0),p(0,0),color,[0,0,length/4,6])
-      }else b.sand.quad(p(0,a),p(length,a),p(length,c),p(0,c),color,[0,0,length/4,(c-a)/4])
-    }
-  }
+  const random=randomSequence(654823)
+  for(const beach of beaches)sandBank(b,beach,random)
   // Inset threshold bars and edge lights leave both runways clear.
   for(const {x,z,rx,rz,width,depth:len} of runways){
     const q=b.frame(x,z,rx,rz)
@@ -90,6 +139,64 @@ export {bridgeTowers} from './gotham-spans.js'
 
 // Distant cranes, markers and dock lights need a silhouette. Bolts,
 // fenders, piles and decking are added only within the detail radius.
+function beachShop(b,sites,p,nx,nz,key){
+  const f=b.frame(p.x,p.z,-nz,nx)
+  const {box,at,wall}=f
+  const shade=[0x0c6963,0xa7352e,0x285281,0xbe652c][key%4]
+  const trade=[0,13,14,11][key%4],name=((key*7+9)%16)*16+trade
+  const counter=['backbar','pantry','greenGrocer','marketHall'][key%4]
+  const ivory=0xffefcc,oak=0x98613d,dark=0x242b32,warm=0xffc16a
+  b.solids.addBox(p.x,p.z,7.52,4.62,4.07,Math.atan2(-nx,-nz),4.07)
+  box(0,.079,0,8.04,.23,5.28,oak)
+  box(0,.61,0,7.51,.96,4.55,shade)
+  box(0,1.66,0,7.42,1.94,2.48,dark)
+  box(0,3.02,0,7.49,1.06,4.52,shade)
+  box(0,3.57,0,7.92,.13,4.94,ivory)
+  box(0,3.73,0,8.14,.21,5.07,dark)
+  box(1.52,3.99,.3,1.19,.45,1.19,0x666c73)
+  box(1.52,4.23,.3,1.28,.076,1.28,dark)
+  for(const k of [-1,1]){
+    box(k*3.69,1.78,0,.23,3.49,4.56,shade)
+    const side=b.frame(p.x-nz*k*3.82,p.z+nx*k*3.82,-nx*k,-nz*k)
+    side.wall(b.posters,0,1.72,-.012,2.85,1.74,poster('hearth'),0xffd096,.88)
+    const v=k*2.28
+    // A serving hatch on the promenade and a second counter overlooking
+    // the water. Flip the far sign to keep the lettering readable.
+    wall(b.fascia,0,3.08,v*1.009,-k*5.93,.73,fascia(name,b.ultra),ivory,1.26)
+    wall(b.posters,0,1.81,k*1.251,-k*7.31,1.49,poster(counter),0xffddad,1.07)
+    box(0,1.11,v,7.7,.16,.72,oak)
+    box(0,2.46,v,7.51,.064,.16,warm,b.lights)
+    box(0,.37,v,7.52,.14,.09,ivory)
+    for(let i=-2;i<=2;i++)box(1.79*i,1.31,v,.111,2.55,.12,ivory)
+    const lamp=at(0,2.51,k*2.86)
+    b.halo(lamp,4.29,0xffbf74,.31)
+    sites.push({x:lamp[0],z:lamp[2],lamp,lowLamp:true})
+    for(let i=0;i<16;i++){
+      const l=-4+i*.5,r=l+.5,color=i%2?shade:ivory
+      b.props.quad(at(l,2.72,v),at(r,2.72,v),at(r,2.45,v+k*1.09),at(l,2.45,v+k*1.09),color)
+      wall(b.props,l+.25,2.37,v+k*1.09,.5,.16,undefined,color)
+      if(i%2)box(l+.25,2.29,v+k*.99,.058,.103,.064,0xffcf85,b.lights)
+    }
+    if(!b.max)continue
+    for(let i=-2;i<=2;i++){
+      box(i*.81,.132,v+k*.696,.793,.25,.899,oak)
+      box(i*.81,.536,v+k*.73,.072,.64,.072,dark)
+      box(i*.81,.838,v+k*.73,.372,.089,.34,shade)
+      box(i*.81,.783,v+k*.73,.357,.044,.32,ivory)
+    }
+    for(let i=-8;i<=8;i++){
+      const a=i*.391
+      box(a,.7,v,.028,.53,.044,0x58524a)
+      const h=.15+.13*Math.abs(Math.sin(i*4+key))
+      box(a,1.19+h*.5,k*2.07,.12,h,.151,[0xeec37a,0x964029,0x286846][(i+9)%3],b.hardware)
+    }
+    for(const u of [-2.73,2.73]){
+      box(u,1.6,v,.89,.89,.11,dark)
+      for(let i=0;i<6;i++)box(u,1.92-i*.113,v+k*.064,i%2?.56:.63,.032,.014,i?ivory:warm,b.lights)
+    }
+  }
+}
+
 export function waterfront(b,layout,clock,vacant){
   const sites=layout.network.docks.walks.slice()
   const seaGlass=b.floats=new Batch('Gotham · navigation buoys',null,{
@@ -104,10 +211,16 @@ export function waterfront(b,layout,clock,vacant){
     }
   })
   seaGlass.mat.userData.vertexMotion=true
-  for(const {nx,nz,point,length} of beaches){
+  for(const [index,{nx,nz,point,length}] of beaches.entries()){
+    // Stay clear of the lifeguard hut and the access road at mid-beach.
+    for(const [i,t] of [.136,.66,.875].entries()){
+      const p=point(length*t,-8.43)
+      if(landAt(p.x,p.z)&&vacant(layout.network,p.x,p.z,5.8,0,5.4))
+        beachShop(b,sites,p,nx,nz,index*3+i)
+    }
     const count=Math.ceil(length/32)
     for(let j=0;j<=count;j++){
-      const p=point(3+(length-6)*j/count,shallowsEnd+.45)
+      const p=point(13+(length-26)*j/count,shallowsEnd+.45)
       const f=b.frame(p.x,p.z,-nz,nx)
       // Orange and white float cans mark the drop. They are not walls.
       for(let k=0;k<8;k++){
