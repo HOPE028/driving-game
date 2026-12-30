@@ -304,6 +304,9 @@
 }
 #cityDescription{min-height:3.04em;margin:8px 0 2px;color:#c5d6e6;text-wrap:pretty}
 .cityConditions{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.cityConditions:has(#cityStreetAction:not([hidden])){grid-template-columns:1.24fr 1fr;gap:10px}
+#cityStreetAction span{padding-inline:3px;font-size:clamp(11px,1.12vw,13px)}
+#cityActionHelp{margin:6px 0 0;font-size:clamp(11px,1.08vw,12px);line-height:1.25;color:#afc8d9}
 .citySetup fieldset{border:none;padding:0;margin:18px 0 0;min-width:0}
 .citySetup fieldset div{display:flex;gap:3px;border-radius:6px;padding:3px;background:#091322a8}
 .citySetup fieldset label{position:relative;flex:auto;text-align:center;cursor:pointer}
@@ -375,6 +378,13 @@
   #cityVisualsHelp{display:none}
   #cityCar{font-size:13px;margin:10px 0 5px}
   #cityStart{height:40px;font-size:15px}
+}
+@media(max-height:410px) and (orientation:landscape){
+  .citySetup:has(#cityStreetAction:not([hidden])){padding-block:5px}
+  .citySetup:has(#cityStreetAction:not([hidden])) fieldset{margin-top:4px}
+  .citySetup:has(#cityStreetAction:not([hidden])) fieldset span{padding-block:8px}
+  #cityActionHelp{margin-top:3px}
+  #cityCar{margin:5px 0 3px}
 }
 @media(max-height:365px) and (orientation:landscape){
   #cityDescription{display:none}

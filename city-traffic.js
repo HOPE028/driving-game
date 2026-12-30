@@ -227,6 +227,18 @@ export function capture(car){
   car.prevPitch=car.pitch
 }
 
+// Apply the offset after lane placement so the lane and its queue
+// keep the same station, even when the lights change during a pursuit.
+export function pullOver(car,time,dt){
+  const target=time<car.yieldUntil?car.pull:0
+  car.shoulder=(car.shoulder??0)+(target-(car.shoulder??0))*(1-Math.exp(-3.2*dt))
+  car.x+=Math.cos(car.yaw)*car.shoulder
+  car.z-=Math.sin(car.yaw)*car.shoulder
+  // Cross traffic has a zero lateral offset for the whole stop.
+  // Preserve its braking order until the tail of the convoy clears.
+  if(time>=car.yieldUntil&&Math.abs(car.shoulder)<.001)car.shoulder=car.yieldUntil=0
+}
+
 // Facing drivers only cut across one another when one goes straight
 // and the other takes the long turn. The short turn and the oncoming
 // long turn exit in separate lanes four metres apart.
@@ -271,6 +283,7 @@ function oncomingPlayer(lane,player,time){
 // traffic, and keep the crossing clear if the destination lane is backed up.
 function canEnter(car,time,distance,player){
   const {lane,path,spec}=car,{end,axis}=lane
+  if(time<end.yieldUntil)return false
   const arrival=Math.min(2,distance/Math.max(1,car.speed))
   if(!green(end.node,axis,time)||!green(end.node,axis,time+arrival))return false
   if(player&&path.turn*lane.offset<0&&oncomingPlayer(lane,player,time))return false
@@ -409,6 +422,7 @@ function advance(car,traffic,dt,player){
   room=Math.min(room,obstruction)
   for(const other of changing)if(car!==other)room=Math.min(room,clearance(car,other))
   target=Math.min(target,Math.sqrt(2*brake*room))
+  if(time<car.yieldUntil)target=Math.min(target,car.giveWay)
   car.speed=Math.min(room/dt,Math.max(speed-6*dt,Math.min(speed+car.accel*dt,target)))
   car.braking=car.speed<speed-.2*dt||car.speed<.1
   const travel=car.speed*dt
@@ -458,7 +472,7 @@ function placeDistrict(car,dt){
   car.steering=Math.atan(car.spec.wheelbase*car.yawRate/Math.max(.1,car.speed))
 }
 
-function advanceDistrict(car,player,loose,dt){
+function advanceDistrict(car,player,loose,dt,time){
   const remaining=car.lane.length-car.s
   let room=player?clearance(car,player):Infinity
   for(const other of loose)room=Math.min(room,clearance(car,other))
@@ -508,7 +522,7 @@ function advanceDistrict(car,player,loose,dt){
     room=Math.min(room,Math.max(0,car.merge-65))
     obstacle=Math.min(obstacle,Math.sqrt(10*room))
   }
-  const target=Math.min(circlePace(car,remaining),obstacle,following,room)
+  const target=Math.min(circlePace(car,remaining),obstacle,following,room,time<car.yieldUntil?car.giveWay:Infinity)
   const speed=car.speed
   car.speed=Math.min(room/dt,Math.max(speed-6*dt,Math.min(speed+2*dt,target)))
   if(car.detour>0)car.detour-=car.speed*dt
@@ -757,8 +771,8 @@ export class CityTraffic{
     if(this.districts.length)orderDistrictTraffic(this.districts,this.cars,dt,player)
     for(const car of this.cars){
       capture(car)
-      if(car.loose)continue
-      if(car.lane.pack)advanceDistrict(car,player,this.loose,dt)
+      if(car.loose||car.response)continue
+      if(car.lane.pack)advanceDistrict(car,player,this.loose,dt,this.time)
       else advance(car,this,dt,player)
       car.wheelAngle-=car.speed*dt/car.spec.wheelRadius
       const {lane,path}=car
@@ -771,6 +785,7 @@ export class CityTraffic{
       if(car.lane.pack)placeDistrict(car,dt)
       else place(car,dt)
       if(car.realign)steerBack(car,dt)
+      if(car.yieldUntil)pullOver(car,this.time,dt)
       if(!car.change&&!car.realign&&this.changing.size)this.changing.delete(car)
     }
   }

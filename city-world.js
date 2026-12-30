@@ -10,6 +10,8 @@ import {waypoints} from './city-waypoint.js'
 import {cityAudio} from './city-audio.js'
 import {trafficSpray} from './city-rain.js'
 import {mapLighting} from './night-lighting.js'
+import {StreetIncidents} from './gotham-incidents.js'
+import {emergencyLights} from './gotham-response.js'
 
 function release(root){
   root.removeFromParent()
@@ -57,6 +59,9 @@ export async function loadCity(options={}){
     const aircraft=helicopters?.(root,city,launch,streets.finish.streetLight)
     if(projector)streets.finish.signal=projector
     const tour=new CityTour(models.map(model=>model.spec),streets.props,options)
+    if(city.id==='gotham')tour.incidents=new StreetIncidents(city,tour.specs,options.action,options.traffic)
+    const puddles=ultra?streets.reflected:null
+    const response=tour.incidents?.fleet&&emergencyLights(root,puddles,streets.finish.streetLight,tour.incidents,options.reducedMotion)
     tour.activity=crowd?.activity
     tour.guide=waypoints(city)
     const hud=cityHud(tour.guide,city)
@@ -87,7 +92,8 @@ export async function loadCity(options={}){
       clipCamera:(car,eye)=>streets.props.clipCamera(car,eye),
       setWet:streets.setWet,economy:streets.economy,setRearLights:streets.setRearLights,
       updateCity(car,fraction,tier,low,graphics,dt=0){
-        prepare??=trafficView(root,models,tour.traffic,streets.props,ultra?streets.reflected:null,city,streets.finish?.streetLight)
+        prepare??=trafficView(root,models,tour.traffic,streets.props,puddles,city,streets.finish?.streetLight,response)
+        response?.update(tour.traffic.time,fraction)
         enhanced=ultra&&graphics==='max'&&!low&&(scene.userData.quality?.level??0)<3
         wet=!!car.wetness
         blend=fraction
@@ -100,7 +106,7 @@ export async function loadCity(options={}){
         streets.people?.update(tour.traffic.time,car,tour.traffic,scene.userData.night,enhanced,low)
         crowd?.update(tour.traffic.time,car,tour.traffic,enhanced,low)
         projector?.update(tour.traffic.time,car)
-        aircraft?.update(tour.traffic.time,car)
+        aircraft?.update(tour.traffic.time,car,tour.incidents)
         if(city.county)return
         if(scene.fog&&city.night){
           const edge=Math.max(-car.x-522,car.x-735,-car.z-557,car.z-553)
@@ -138,6 +144,7 @@ export async function loadCity(options={}){
         spray?.dispose()
         hud.dispose()
         prepare?.dispose()
+        response?.dispose()
         crowd?.dispose()
         projector?.dispose()
         streets.dispose()

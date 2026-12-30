@@ -122,6 +122,7 @@ export function lightPlan(max,fault,clock,opposite,lightBelow){
   function collect(list,u,v,tiles){
     list.length=0
     for(const tile of tiles.values())for(const pool of tile.pools){
+      if(pool.beam?.circuit?.off)continue
       const {x,z,r}=pool
       if(Math.abs(x-u)+r<radius&&Math.abs(z-v)+r<radius)list.push(pool)
     }
@@ -215,8 +216,7 @@ function plantGardens(root,b,city,photos,map){
   const shades=b.ultra?parkShade():null
   function trunk(x,y,z,h,k,ratio){
     if(shades&&y<0)shades.add(x,z,h,ratio)
-    trees.plant(x,y,z,h,k,ratio)
-    treeTrunk(b.solids,x,z,h)
+    treeTrunk(b.solids,x,z,h,()=>trees.plant(x,y,z,h,k,ratio),b.trees,y)
   }
   const walks=parkPlan(city.network)
   b.pathBorder=walks.border

@@ -338,13 +338,20 @@ export function paving(b,layout,seg,near){
         if(mounted&&side&&!onRail(pole,rails))continue
         if(!vacant(layout.network,pole.x,pole.z,.8,p.y,p.y+height,road))continue
         const f=b.frame(pole.x,pole.z,p.nx,p.nz)
+        const lamp={p,pole,side,color,spec}
+        if(!mounted&&!deck&&!slip&&side){
+          lamp.id='lamp/'+road.id+'/'+s
+          lamp.first=b.bloom?.pos.length/3
+        }
         for(const dir of side?[-side]:sides){
           const pos=f.at(dir*length,p.y+height-.23,0)
           const beam={nx:p.nx*dir,nz:p.nz*dir,half,y:p.y}
+          if(lamp.id)beam.circuit=lamp
           b.spill(pos,reach,color,gain,seed,beam)
           b.halo(pos,radius,color,intensity,true)
         }
-        b.poles.push({p,pole,side,color,spec})
+        if(lamp.id)lamp.end=b.bloom?.pos.length/3
+        b.poles.push(lamp)
       }
     }
     return
@@ -539,10 +546,11 @@ export function furnishings(b,layout,poles,signals,max){
   // Reuse the curved steel masts and individually hooded signal lenses.
   // Halos and light pools were already allocated with the pavement.
   const metal={...b,halo(){},spill(){}}
-  for(const {p,pole,side,color,spec} of poles){
+  for(const lamp of poles){
+    const {p,pole,side,color,spec}=lamp
     const f=b.frame(pole.x,pole.z,p.nx,p.nz)
-    if(max)highwayLamp(metal,f,0,p.y,-side,color,spec)
-    else{
+    function draw(){
+      if(max)return highwayLamp(metal,f,0,p.y,-side,color,spec)
       const {height,length}=spec
       f.box(0,p.y+height/2,0,.15,height,.15,steel,b.hardware)
       f.box(-side*length*.5,p.y+height,0,side?length:2*length,.18,.19,steel,b.hardware)
@@ -550,6 +558,11 @@ export function furnishings(b,layout,poles,signals,max){
         f.box(dir*length,p.y+height-.19,0,1.08,.1,.39,color,b.lights)
       }
     }
+    if(lamp.id&&b.post){
+      const obj=b.post('lamp',pole.x,pole.z,.42,p.y+spec.height,[b.hardware,b.lights],draw)
+      obj.streetId=lamp.id
+      obj.baseY=p.y
+    }else draw()
   }
   for(const a of signals){
     const {point:p,road,node,dir,axis}=a
@@ -564,11 +577,17 @@ export function furnishings(b,layout,poles,signals,max){
     if(!mount)continue
     const {u,d,anchor}=mount
     if(mount.pier)frame.box(u-Math.sign(u)*.49,-.44,anchor,1.71,.97,1.53,steel,b.metal)
-    signalMast(b,frame,u,d,node.firstRow+axis,undefined,false,lanes,anchor)
-    const centre=single?2.59:w>7?4:4.95
-    b.streetName(frame,d,centre,a.street)
-    frame.box(centre,6.72,d-.15,1.04,.13,.66,steel,b.hardware)
-    frame.strip(b.lights,centre,d-.34,.88,.26,6.65,0xfff1cb)
+    function display(){
+      signalMast(b,frame,u,d,node.firstRow+axis,undefined,false,lanes,anchor)
+      const centre=single?2.59:w>7?4:4.95
+      b.streetName(frame,d,centre,a.street)
+      frame.box(centre,6.72,d-.15,1.04,.13,.66,steel,b.hardware)
+      frame.strip(b.lights,centre,d-.34,.88,.26,6.65,0xfff1cb)
+    }
+    if(b.post&&!mount.pier&&!slip){
+      const [x,,z]=frame.at(u,0,anchor)
+      b.post('signal',x,z,.35,6.82,[b.hardware,b.signals,b.boards,b.lights],display)
+    }else display()
     // Zebra stripes run across the street, but never the opposing
     // traffic on a through avenue crossing a ramp.
     if(!slip&&a.zebra){

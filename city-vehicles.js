@@ -19,6 +19,10 @@ const colors=[
   0xf5f8fd,0xdf5828,0x40536f,0x16181b,0xb39b81,0xd3d9e0,0x618172,0x463869
 ].map(hex=>new T.Color(hex))
 const {lerp}=T.MathUtils
+// A signed red component flags the police door treatment in the
+// packed Gotham shader. Other material passes use the positive tint.
+const patrol=new T.Color().setRGB(-.009,.018,.042),plain=new T.Color(0x142135)
+const getaway=new T.Color(0x851c13)
 export const trafficModels=['sti','s13','r35','raptor','gt3rs','countach','aventador','laferrari']
 // The source atlas on these three cars also includes bodywork. Pick
 // the bulb behind each cover at its depth in the original chassis.
@@ -40,7 +44,7 @@ export async function loadTrafficModels(city){
 
 // One instance buffer per original primitive, shared by all copies of the
 // same car. A rear mirror and an orbit view have their own visible sets.
-function fleet(root,{scene,spec,packed},capacity,reflected,lighting){
+function fleet(root,{scene,spec,packed},capacity,reflected,lighting,response){
   const parts=[],rig=trafficWheels(spec,capacity)
   const states=instanceValues(capacity,4),panels=trafficPanels(spec,capacity)
   const running={value:0}
@@ -113,6 +117,10 @@ function fleet(root,{scene,spec,packed},capacity,reflected,lighting){
       const h=spec.cgHeight,m=transform.elements
       transform.makeRotationFromEuler(angles.set(pitch,yaw,roll))
       transform.setPosition(x-h*m[4],y+.003+lift+h*(1-m[5]),z-h*m[6])
+      if(car.response==='police'){
+        color=packed?patrol:plain
+        response?.write(car,transform,mirror)
+      }else if(car.response==='suspect')color=getaway
       ground.makeRotationFromEuler(angles.set(car.groundPitch,yaw,car.groundRoll)).setPosition(x,y+.003,z)
       fade.setX(shadows,1/(1+5*Math.max(0,lift)))
       shadow.setMatrixAt(shadows++,world.multiplyMatrices(ground,shade.matrixWorld))
@@ -174,14 +182,16 @@ function fleet(root,{scene,spec,packed},capacity,reflected,lighting){
   }
 }
 
-export function trafficView(root,models,simulation,props,reflected,layout,lighting){
+export function trafficView(root,models,simulation,props,reflected,layout,lighting,response){
   const fleets=new Map()
   for(const model of models){
-    const count=simulation.cars.filter(car=>car.spec===model.spec).length
-    if(count)fleets.set(model.spec,fleet(root,model,count,reflected,lighting))
+    const count=simulation.cars.filter(car=>!car.response&&car.spec===model.spec).length+
+      (simulation.incidents?.capacity(model.spec)??0)
+    if(count)fleets.set(model.spec,fleet(root,model,count,reflected,lighting,response))
   }
   const frustum=new T.Frustum(),matrix=new T.Matrix4(),bounds=new T.Sphere(new T.Vector3(),3)
   function prepare(camera,traffic,fraction,detail,economy,night,mirror,wet=false,hidden){
+    response?.begin()
     camera.updateMatrixWorld()
     frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
     const warm=prepare.warming?new Set():null
@@ -200,6 +210,7 @@ export function trafficView(root,models,simulation,props,reflected,layout,lighti
       }else{
         if(d>range*range||!frustum.intersectsSphere(bounds)||hidden?.(bounds))continue
         if(d>900&&props?.hidesCar(camera.position,bounds.center,Math.sqrt(d)))continue
+        if(car.response)car.seenAt=traffic.time
       }
       const flash=((traffic.time??0)+i*.139)%.76<.38
       // A single make can straddle a tunnel portal. Keep lens glow

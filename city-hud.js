@@ -328,7 +328,13 @@ export function cityHud(guide,layout=city){
       c.save()
       c.translate(other.x,other.z)
       c.rotate(-other.yaw)
-      c.fillRect(-2,-4,4,8)
+      if(other.response==='police'){
+        c.fillStyle='#fc4664';c.fillRect(-4,-5,4,10)
+        c.fillStyle='#53bfff';c.fillRect(0,-5,4,10)
+      }else{
+        if(other.response)c.fillStyle='#ffb538'
+        c.fillRect(-2,-4,4,8)
+      }
       c.restore()
     }
     c.restore()

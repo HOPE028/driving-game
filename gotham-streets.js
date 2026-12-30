@@ -30,7 +30,8 @@ function crossing(b,node,dx,dz,w,end){
   if(gotham.locate(x,v).height<.14)return
   const id=node.id*2+(dx?0:1)
   const suspended=access.some(({end})=>Math.abs(x-end.x)<4&&Math.abs(v-end.z)<13)
-  function display(joint){
+  function display(joint,fixture){
+    if(fixture)fixture.bolted=true
     signalMast(b,p,u,d,id,joint,suspended)
     const sign=dx?(node.avenueSign??node.i):(node.streetSign??node.j+8)
     box(4,5.86,d,3.14,.79,.12,steel)

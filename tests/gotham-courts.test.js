@@ -7,7 +7,8 @@ import {county} from '../gotham-county.js'
 import {parcels,overlaps} from '../gotham-lots.js'
 import {insideCourt,onWalk,courts,courtSurfaces} from '../gotham-courts.js'
 import {busStops,routes} from '../gotham-stops.js'
-import {shelter} from '../gotham-shelters.js'
+import {shelter,stopFurniture} from '../gotham-shelters.js'
+import {CityProps} from '../city-props.js'
 import {streetTrees} from '../gotham-avenues.js'
 import {drivewayAt,vacant} from '../gotham-network.js'
 import {dressStreet} from '../gotham-sidewalk.js'
@@ -504,12 +505,18 @@ test('a stop keeps its support collisions at all detail levels and excludes loos
       b.ultra=ultra
       if(!ultra)b.panes=null
       shelter(b,site,false)
-      const boxes=b.objects.slice()
-      assert.equal(boxes.length,site.local?2:5)
+      const fixtures=[]
+      b.solids=new CityProps()
+      stopFurniture(b,site,fixtures)
+      assert.deepEqual(fixtures.slice(0,2).map(p=>p.kind),['sign','bench'])
+      assert.equal(fixtures.filter(p=>p.kind==='pane').length,site.local?0:site.long?5:4)
+      const boxes=b.objects.concat(fixtures.map(p=>({x:p.x,z:p.z,width:p.spec.width,
+        depth:p.spec.length,height:p.height,rx:p.cos,rz:-p.sin})))
+      assert.equal(b.objects.length,site.local?0:site.long?7:6)
       if(base)assert.deepEqual(boxes,base)
       base=boxes
       shelter(b,site,true)
-      assert.deepEqual(b.objects,base)
+      assert.deepEqual(b.objects,base.slice(0,b.objects.length))
       assert.ok(b.boards.coords.length>=48&&b.boards.coords.every(Number.isFinite))
       for(const batch of [b.props,b.hardware,b.boards,b.panes,b.posters].filter(Boolean)){
         assert.ok(batch.pos.every(Number.isFinite))

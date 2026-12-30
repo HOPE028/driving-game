@@ -214,7 +214,7 @@ export class Suspension {
         patch?.surface === 'kerb' ? 0 : .0035
       this.roadInput[i] = (patch?.height ?? 0) + rolling*amplitude*(
         .6*Math.sin(.43*x + .71*z) + .4*Math.sin(1.31*x - 1.07*z))
-      if (props?.rubble?.size) this.roadInput[i] += props.bump(x,z)
+      if (props?.rubble?.size) this.roadInput[i] += props.bump(x,z,patch?.baseY??pose.groundY)
     }
   }
 

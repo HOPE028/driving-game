@@ -1,4 +1,4 @@
-import {initialize,capture,green,stopLine,chooseTraffic,openingSpeed} from './city-traffic.js'
+import {initialize,capture,green,stopLine,chooseTraffic,openingSpeed,pullOver} from './city-traffic.js'
 import {clamp,offset} from './gotham-network.js'
 import {contactOverlap} from './vehicle-contact.js'
 
@@ -244,6 +244,23 @@ function blocked(car,travel){
     if(Math.abs(next.y-other.groundY)<2.8&&contactOverlap(next,other))return true
   }
   return false
+}
+
+// A driver caught in the emergency corridor may edge out of the
+// junction at walking pace. Check the actual turning arc against the
+// whole queue, including the stopped cruisers and the player's car.
+function canClear(car,cars,player){
+  const spec={length:car.spec.length+.4,width:car.spec.width+.24}
+  for(const travel of [.65,1.55]){
+    const p=travelPoint(car,travel)
+    const next={x:p.x,z:p.z,yaw:Math.atan2(-p.nz,p.nx),spec}
+    for(let i=-1;i<cars.length;i++){
+      const other=i<0?player:cars[i]
+      if(other===car||Math.abs(p.y-other.groundY)>2.8||sq(next,other)>8**2)continue
+      if(contactOverlap(next,other))return false
+    }
+  }
+  return true
 }
 
 // Predict a few seconds of travel only for pairs within braking range.
@@ -525,7 +542,8 @@ export class CountyTraffic{
       const speed=first&&Math.abs(spot.y-(player.y??0))<5&&spot.nx*Math.cos(player.yaw)-spot.nz*Math.sin(player.yaw)>.67?
         openingSpeed(cruise*.76,spot,player):cruise*.76
       Object.assign(car,{road,s,direction,side,pace,cruise,speed,goal:cruise,
-        braking:false,loose:false,dents:null,nextBurst:0,signal:0,steering:0})
+        braking:false,loose:false,dents:null,nextBurst:0,signal:0,steering:0,
+        shoulder:0,yieldUntil:0,clearUntil:0})
       initialize(car)
       car.path=this.plan(car)
       car.nearby.length=0
@@ -581,7 +599,7 @@ export class CountyTraffic{
     const time=this.time
     car.nearby.length=0
     function follow(other){
-      if(other===car||Math.abs(other.groundY-car.groundY)>3.5)return
+      if(other===car||other.response&&!other.loose||Math.abs(other.groundY-car.groundY)>3.5)return
       const x=other.x-car.x,z=other.z-car.z
       if(Math.abs(x)>200||Math.abs(z)>200)return
       const d=sx*x+sz*z
@@ -645,7 +663,8 @@ export class CountyTraffic{
     }
     follow(player)
     for(const other of this.cars)follow(other)
-    car.goal=goal
+    car.goal=time<car.yieldUntil?Math.min(goal,car.giveWay):goal
+    if(time<car.clearUntil&&car.goal<1.9&&canClear(car,this.cars,player))car.goal=1.9
   }
   step(dt,player){
     this.time+=dt
@@ -655,7 +674,7 @@ export class CountyTraffic{
     if(think)this.check=this.time+.09
     for(const car of this.cars){
       capture(car)
-      if(car.loose)continue
+      if(car.loose||car.response)continue
       if(think){
         const d=sq(car,player)
         const range=bandFor(car.index)<5?740:1120
@@ -671,6 +690,7 @@ export class CountyTraffic{
       }
       if(advance(car,car.speed*dt))car.path=this.plan(car)
       pose(car,dt)
+      if(car.yieldUntil)pullOver(car,this.time,dt)
     }
   }
 }

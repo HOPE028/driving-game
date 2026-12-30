@@ -16,6 +16,19 @@ Traffic in Hikari City and Gotham City reuses the existing exterior copies of th
 
 ## Gotham City
 
+### Street recordings
+
+These [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) sound effects are the unmodified high-quality MP3 previews from Freesound. The game selects individual sounds, varies pitch, and mixes direction, distance and reflections during play. The sirens, rotors and falling street furniture use the game’s own synthesizers.
+
+- [Panic](music/gotham-panic.mp3) — [Panic-stricken screaming #1](https://freesound.org/people/Klangkobold/sounds/547961/) by Klangkobold
+- [Shout](music/gotham-shout.mp3) — [WomanScream.wav](https://freesound.org/people/Archeos/sounds/261419/) by Archeos
+- [Gasp](music/gotham-gasp.mp3) — [Female Gasp](https://freesound.org/people/kanyonwyvern/sounds/740310/) by kanyonwyvern
+- [Grunt](music/gotham-grunt.mp3) — [GRUNT 1.wav](https://freesound.org/people/vmgraw/sounds/257710/) by vmgraw
+- [Impact reaction](music/gotham-hurt.mp3) — [Male grunt.MP3](https://freesound.org/people/SoundsForHim/sounds/399626/) by SoundsForHim
+- [Distant reports](music/gotham-reports.mp3) — [gun_9mm_15m_in_front_m10.wav](https://freesound.org/people/johanwestling/sounds/377789/) by johanwestling
+
+### Models and materials
+
 The street and aircraft models in `models/gotham/` are original GLBs from [tevy](https://tevy.dev/) under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Velocity uses v1 LOD1 for the first five vehicles and v1 LOD2 for the minivan and helicopter. The game builds the moving wheels, liveries, glass, lighting, rotors and reflections at runtime.
 
 [Yellow Taxi Cab](https://tevy.dev/models/yellow-taxi), [Estate Car](https://tevy.dev/models/estate-car), [SUV](https://tevy.dev/models/suv), [Delivery Van](https://tevy.dev/models/delivery-van), [Family Sedan](https://tevy.dev/models/family-sedan), [Family Minivan](https://tevy.dev/models/family-minivan), [Light Helicopter](https://tevy.dev/models/light-helicopter).

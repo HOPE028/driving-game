@@ -1,6 +1,7 @@
 import {track} from './audio-nodes.js'
 import {createTunnelEcho} from './monaco-audio.js'
 import {hornBuffer,warningTime} from './city-horn.js'
+import {dispatchAudio} from './gotham-audio.js'
 
 const clamp=(x,lo=0,hi=1)=>Math.min(hi,Math.max(lo,x))
 const range=90
@@ -124,29 +125,63 @@ export function rotorBuffer(ctx){
 // Short overlapping resonances keep the final strikes distinguishable
 // from the chassis thud, even with several poles coming down together.
 const timbres={
+  pylon:[.18,[211,315,670],3],
+  bin:[.32,[130,282,381,1030],8],
+  barrel:[.72,[84,163,310,565],7],
+  crate:[.28,[146,418,762],11],
+  hurdle:[.35,[206,557,1242],7],
+  sack:[.25,[80,112,164],8],
+  sign:[.59,[323,733,1171,1730],9],
+  meter:[.44,[251,544,933,1445],12],
+  crossing:[.58,[225,419,775,1141],14],
+  bollard:[.48,[179,343,721,1320],5],
+  bench:[.38,[148,261,482,815],8],
+  pane:[.24,[643,1179,1671],3],
+  splinter:[.34,[311,627,1058,2117],27],
+  glass:[.64,[854,1447,2288,2756,3843],36],
+  latch:[.214,[368,528,1221],9],
   vending:[.43,[183,337,1750,2650],20],
-  lamp:[.61,[248,491,836,2420],10],
+  lamp:[.81,[248,491,836,2420],10],
   signal:[.52,[157,351,724,1990],16],
   rail:[.39,[282,536,1130],6],
-  tree:[.57,[112,166,329],26],
+  tree:[.93,[89,157,329,236,514],23],
   planter:[.37,[439,903,1292],17]
 }
 export function landingBuffer(ctx,kind){
   const [duration,notes,knocks]=timbres[kind]??timbres.rail
   const rate=ctx.sampleRate
   const buffer=ctx.createBuffer(1,Math.ceil(duration*rate),rate),data=buffer.getChannelData(0)
+  const tree=kind==='tree'
+  const wood=tree||kind==='crate'||kind==='splinter'
+  const soft=kind==='sack'||kind==='pylon'||kind==='bin'
+  const thin=kind==='glass'||kind==='splinter'
   for(let k=0;k<knocks;k++){
     const start=k?Math.floor(data.length*(.02+.72*Math.random()**2)):0
-    const gain=k?.2*(1-start/data.length):.37
+    const gain=k?(thin?.31:.2)*(1-start/data.length):.37
     const hz=notes[k%notes.length]*(.97+Math.random()*.06)
     const w=2*Math.PI*hz/rate
-    const decay=Math.exp(-(k?72:kind==='tree'?34:12)/rate)
+    const damping=kind==='glass'?24+Math.random()*61:k?72:tree?12:wood?34:soft?39:kind==='lamp'?7:12
+    const decay=Math.exp(-damping/rate)
     let level=gain,low=0
     for(let i=0;i+start<data.length&&level>.0001;i++){
-      low+=(Math.random()*2-1-low)*(kind==='tree'?.16:.73)
+      low+=(Math.random()*2-1-low)*(tree?.071:soft?.12:wood?.31:.73)
       const edge=clamp((data.length-start-i)/(.014*rate))
-      data[start+i]+=edge*level*(Math.sin(w*i)+low*(kind==='tree'?3:.59))
+      data[start+i]+=edge*level*(Math.sin(w*i)+low*(wood?2.84:soft?3.76:.59))
       level*=decay
+    }
+  }
+  if(tree){
+    // The trunk arrives first. A broader rustle follows as branches
+    // settle, with the fine noise dying out before the low rumble.
+    let slow=0,fast=0
+    for(let i=0;i<data.length;i++){
+      const t=i/rate
+      const grain=Math.random()*2-1
+      slow+=(grain-slow)*.029
+      fast+=(grain-fast)*.58
+      const shape=Math.min(t*14,1)*clamp((duration-t)*3)
+      const leaves=.81+.11*Math.sin(59*t)+.08*Math.cos(107*t)
+      data[i]+=shape*(2.6*slow*Math.exp(-3.8*t)+.58*(fast-slow)*leaves*Math.exp(-4.7*t))
     }
   }
   // When several pieces land in the same few milliseconds, leave room
@@ -206,13 +241,13 @@ export function cityAudio(sound,props){
   const {ctx}=sound,voices=new Map(),exhausts=new Map(),landings=new Map()
   const near=[],signals=horns(sound,props)
   let ear,cabin,echo,lastTrip,last=-Infinity,lastHit=-Infinity
-  let blades,rotor
+  let blades,rotor,dispatch
   function flyover(t,flight){
     if(flight&&sound.levels.engine){
       const {distance,pan,doppler}=relativeSound(ear,{...flight,groundY:flight.y})
       if(distance<234){
         blades??=loop(ctx,rotor??=rotorBuffer(ctx),sound.channels.engine,'lowpass',0)
-        const volume=.27*clamp((234-distance)/105)/Math.sqrt(1+(distance/35)**2)
+        const volume=(.27+.16*(flight.siren??0))*clamp((234-distance)/105)/Math.sqrt(1+(distance/35)**2)
         blades.mix(t,doppler,Math.max(430,2170-7*distance)*(cabin?.52:1),pan,volume*(cabin?.47:1))
         return
       }
@@ -220,16 +255,33 @@ export function cityAudio(sound,props){
     blades?.close(t)
     blades=null
   }
-  function onLand(kind,x,y,z,speed){
-    if(!ear||!sound.driving||ctx.currentTime-lastHit<.036||!sound.levels.impacts)return
+  function playFixture(kind,x,y,z,speed,scale){
+    if(!ear||!sound.driving||!sound.levels.impacts)return
     const {gain,pan}=relativeSound(ear,{x,z,groundY:y})
     if(gain<.04)return
     if(!landings.has(kind))landings.set(kind,landingBuffer(ctx,kind))
     const buffer=landings.get(kind),rate=.89+.22*Math.random()
-    sound.impacts.play(buffer,gain*clamp(speed/9)*(.79-.23*Number(cabin)),rate,pan,buffer.duration/rate)
-    lastHit=ctx.currentTime
+    sound.impacts.play(buffer,gain*clamp(speed/9)*(.79-.23*Number(cabin))*scale,rate,pan,buffer.duration/rate)
+    return true
   }
-  if(props?.debris)props.debris.onLand=onLand
+  function onLand(kind,x,y,z,speed){
+    if(ctx.currentTime-lastHit<.036)return
+    const light=kind==='lamp'||kind==='signal'||kind==='crossing'
+    const scale=kind==='sack'?.41:kind==='pylon'?.58:light?1.38:1
+    if(!playFixture(kind,x,y,z,speed,scale))return
+    lastHit=ctx.currentTime
+    if(light&&speed>9)playFixture('glass',x,y,z,speed,.76)
+  }
+  function onStrike(kind,x,y,z,speed,fracture,flex){
+    // Chassis contacts are mixed separately. Add the material giving
+    // way here, including when another vehicle was the one to hit it.
+    if(flex)playFixture(kind,x,y,z,speed,.82)
+    else if(fracture||kind==='tree'||kind==='crossing'||kind==='signal'||kind==='vending'||kind==='pane'){
+      const tone=kind==='crate'||kind==='bench'||kind==='tree'?'splinter':kind==='hurdle'||kind==='bin'?'latch':'glass'
+      playFixture(tone,x,y,z,speed,1.06)
+    }else if(kind!=='pylon')playFixture(kind,x,y,z,speed,.71)
+  }
+  if(props?.debris)Object.assign(props.debris,{onLand,onStrike})
   function update(player,traffic,cockpit,cover,held=false,flight){
     ear=player
     cabin=cockpit&&!player.spec.openWheel
@@ -242,6 +294,10 @@ export function cityAudio(sound,props){
     lastTrip=traffic
     last=t
     flyover(t,flight)
+    if(traffic.incidents){
+      dispatch??=dispatchAudio(sound,props,loop,relativeSound)
+      dispatch.update(t,ear,cabin,traffic,flight)
+    }
     near.length=0
     const canWarn=signals.ready(t)
     if(sound.levels.engine||sound.levels.tires)for(const car of traffic.cars){
@@ -249,7 +305,7 @@ export function cityAudio(sound,props){
       if(Math.abs(x)>range||Math.abs(z)>range||car.loose&&car.speed<.2)continue
       const d=x*x+z*z
       if(d>=range**2)continue
-      if(canWarn&&d<48**2)signals.consider(t,player,car)
+      if(canWarn&&!car.response&&d<48**2)signals.consider(t,player,car)
       // Keep a slight preference for an audible engine. A pair of cars
       // creeping side by side should not keep stealing each other's voice.
       const rank=d*(voices.has(car)?.73:1)/(1+clamp(car.speed/18))
@@ -273,11 +329,14 @@ export function cityAudio(sound,props){
   }
   function quiet(){
     signals.clear()
+    dispatch?.quiet()
     flyover(ctx.currentTime)
   }
   return {ctx,update,quiet,dispose(){
     quiet()
+    dispatch?.dispose()
     if(props?.debris?.onLand===onLand)delete props.debris.onLand
+    if(props?.debris?.onStrike===onStrike)delete props.debris.onStrike
     echo?.dispose()
     for(const voice of voices.values())voice.close(ctx.currentTime)
     voices.clear()

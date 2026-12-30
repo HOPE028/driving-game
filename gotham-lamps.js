@@ -49,6 +49,7 @@ export function streetlamp(b,p,u,cool){
   const at=(x,y,d)=>p.at(u+d,y,.87-x)
   const tint=cool?0xc4e7ff:0xffbf79
   p.fixture('lamp',u,.87,.3,.3,7.94,[b.hardware,b.lights,b.bloom],(joint,fixture)=>{
+    fixture.bolted=true
     const batch=b.hardware
     pipe(batch,at,[[0,.14,.218],[0,.37,.215],[0,.48,.147],[0,1.13,.14],[0,1.27,.092]])
     p.box(u,1.07,.87,.29,.08,.29,bronze,batch)

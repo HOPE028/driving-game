@@ -4,6 +4,7 @@ import {CARS} from '../cars.js'
 import {cityAudio,landingBuffer,relativeSound,rotorBuffer,trafficEngine} from '../city-audio.js'
 import {MotorAudio} from '../audio.js'
 import {warningTime,hornBuffer} from '../city-horn.js'
+import {dispatchAudio} from '../gotham-audio.js'
 
 const fleet=['sti','s13','r35','raptor','gt3rs','countach','aventador','laferrari'].map(id=>CARS.find(c=>c.id===id))
 
@@ -104,7 +105,7 @@ test('exhaust pulses wrap into the first two firing cycles without a gap',t=>{
   }
 })
 
-test('all eight traffic engines and six landing materials have bounded, distinct waveforms',()=>{
+test('traffic engines, landing materials and breakage effects have bounded, distinct waveforms',()=>{
   const sound=new MotorAudio()
   sound.ctx=buffers
   sound.v6=buffers.createBuffer(2,48000,24000)
@@ -117,14 +118,16 @@ test('all eight traffic engines and six landing materials have bounded, distinct
     assert.notEqual(loop,sound.v6)
   }
   const durations=new Set()
-  for(const kind of ['lamp','signal','tree','rail','vending','planter']){
+  const materials=['lamp','signal','tree','rail','vending','planter','pylon','bin','barrel','crate','hurdle',
+    'sack','sign','meter','crossing','bollard','pane','bench','splinter','glass','latch']
+  for(const kind of materials){
     const b=landingBuffer(buffers,kind),s=b.getChannelData(0)
     durations.add(s.length)
     assert.ok(s.some(x=>x>.1))
     assert.ok(s.every(x=>Number.isFinite(x)&&Math.abs(x)<=1))
     assert.ok(Math.abs(s.at(-1))<.001)
   }
-  assert.equal(durations.size,6)
+  assert.ok(durations.size>=16)
 })
 
 test('rush hour holds five nearby voices, reuses the exhaust, releases old loops and respects muted impacts',()=>{
@@ -151,7 +154,12 @@ test('rush hour holds five nearby voices, reuses the exhaust, releases old loops
   sound.levels.impacts=0
   ctx.currentTime+=.1
   props.debris.onLand('lamp',3,0,6,9)
+  props.debris.onStrike('crate',3,0,6,23,true)
   assert.equal(hits,1)
+  sound.levels.impacts=1
+  props.debris.onStrike('crate',3,0,6,23,true)
+  props.debris.onLand('lamp',3,0,6,12)
+  assert.equal(hits,4)
   player.x=600
   city.update(player,traffic,true,0)
   assert.equal(started,20)
@@ -160,4 +168,59 @@ test('rush hour holds five nearby voices, reuses the exhaust, releases old loops
   assert.equal(started,stopped)
   city.dispose()
   assert.equal(props.debris.onLand,undefined)
+  assert.equal(props.debris.onStrike,undefined)
+})
+
+test('dispatch mixes two cruisers and the helicopter, and cancels delayed street cues on pause',async t=>{
+  const requests=[],loops=[],samples=[],ends=[]
+  t.mock.method(globalThis,'fetch',async url=>{
+    requests.push(url)
+    return {ok:true,arrayBuffer:async()=>url}
+  })
+  const node=()=>({connect(o){return o},disconnect(){},gain:{},frequency:{},pan:{},Q:{}})
+  const ctx={...buffers,currentTime:10,decodeAudioData:async value=>value,
+    createGain:node,createBiquadFilter:node,createStereoPanner:node,
+    createBufferSource:()=>({...node(),playbackRate:{},
+      start(time){samples.push({time,key:this.buffer})},
+      stop(time){ends.push(time);this.onended()}})}
+  const sound={ctx,channels:{engine:node(),impacts:node()},levels:{engine:1,impacts:1}}
+  function loop(){
+    const voice={mix(t,pitch,hz,pan,volume){Object.assign(this,{pitch,hz,pan,volume})},close(){this.closed=true}}
+    loops.push(voice)
+    return voice
+  }
+  const audio=dispatchAudio(sound,null,loop,relativeSound)
+  const ear={x:0,z:0,yaw:0,groundY:0}
+  const incidents={full:false,cues:[],serial:0,units:[{}, {x:6,z:1,siren:1},{x:-9,z:2,siren:1}]}
+  const traffic={time:4,incidents}
+  const update=()=>audio.update(ctx.currentTime,ear,false,traffic,{x:0,z:0,y:23,siren:.9})
+  update()
+  assert.equal(loops.length,3)
+  assert.ok(loops.every(v=>v.volume>0))
+  assert.ok(loops[0].pan>0&&loops[1].pan<0)
+  assert.deepEqual(requests,[])
+  incidents.full=true
+  update()
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.equal(new Set(requests).size,6)
+  const cue=kind=>incidents.cues.push({id:++incidents.serial,kind,time:4,x:34.3,y:0,z:0,power:.9})
+  cue('shot')
+  cue('scream')
+  update()
+  update()
+  assert.equal(samples.length,3)
+  assert.equal(samples[0].time,10.1)
+  assert.ok(samples[1].time>10.2&&samples[1].key===samples[0].key)
+  assert.ok(samples[2].key.endsWith('panic.mp3'))
+  audio.quiet()
+  assert.deepEqual(ends,[10,10,10])
+  assert.ok(loops.every(v=>v.closed))
+  sound.levels.impacts=sound.levels.engine=0
+  cue('hurt')
+  update()
+  sound.levels.impacts=1
+  update()
+  assert.equal(samples.length,3)
+  assert.equal(loops.length,3)
+  audio.dispose()
 })

@@ -4,8 +4,42 @@ import {advanceFall,fallFrom,pedestrianHit} from './gotham-falls.js'
 const sq=(x,z)=>x*x+z*z
 
 function clear(p){
-  p.fall=p.move=p.look=p.facing=p.pose=p.watch=p.glance=null
+  p.fall=p.move=p.look=p.facing=p.pose=p.watch=p.glance=p.alarm=p.heard=null
   p.delay=p.offsetX=p.offsetZ=p.steps=0
+}
+
+// A shot or crash reaches people at different times. Stay on the
+// pavement and use the same swept clearance check as an evasive step.
+function takeCover(p,pose,incidents,time,props,actor,source){
+  if(source&&p.heard!==source){
+    p.heard=source
+    const dx=pose.x-source.x,dz=pose.z-source.z
+    const d=Math.hypot(dx,dz)
+    if(!p.alarm&&d<(source.radius??42)&&Math.abs(source.y-p.y)<3.4&&!props.hidesCar?.(
+      {x:pose.x,y:p.y+1.42,z:pose.z},source,d)){
+      const start=source.time+d/343+.076+p.coat*.32
+      p.alarm={source,start,until:start+1.48+p.style*1.76}
+    }
+  }
+  const alarm=p.alarm
+  if(!alarm||time<alarm.start)return
+  if(time>=alarm.until){p.alarm=null;return}
+  if(alarm.acted)return
+  alarm.acted=true
+  p.glance=null
+  const {x,z}=alarm.source
+  p.look={x,z,until:alarm.until}
+  const along=(pose.x-x)*p.dx+(pose.z-z)*p.dz
+  const distance=(along<0?-1:1)*(.69+1.43*p.style)
+  const u=p.dx*distance,v=p.dz*distance
+  let blocked=false
+  props.query(pose.x+Math.min(0,u)-.33,pose.z+Math.min(0,v)-.33,
+    pose.x+Math.max(0,u)+.33,pose.z+Math.max(0,v)+.33,()=>{blocked=true})
+  if(!blocked&&!p.move&&!p.partner&&p.span>4&&
+      Math.hypot(pose.x+u-p.x,pose.z+v-p.z)<p.span*.5)p.move={x:u,z:v,until:alarm.until}
+  const gunfire=alarm.source.kind==='shot'
+  if(gunfire||alarm.source.radius>15&&p.style>.69)
+    incidents.cry(pose,p.y+1.35,actor(p).id,gunfire?.65:.38,true)
 }
 
 // Notice a short horn even when audio is muted. The angle is relative
@@ -72,7 +106,8 @@ export function streetActivity(sidewalks,props,terrain,actor){
     }
   }
   function step(dt,car,traffic,horn=false){
-    const {time}=traffic
+    const {time,incidents}=traffic
+    const warning=incidents?.warning()
     const refreshGround=time>=next||sq(car.x-lastX,car.z-lastZ)>8**2
     if(refreshGround)refresh(car,traffic)
     const honked=horn&&!sounding
@@ -82,12 +117,19 @@ export function streetActivity(sidewalks,props,terrain,actor){
       if(p.look?.until>time)p.delay=(p.delay??0)+dt
       const pose=strideAt(p,time-(p.delay??0),p.pose??={})
       if(refreshGround&&sidewalks.height)p.y=terrain(pose.x,pose.z)
+      if(incidents&&(p.alarm||warning))takeCover(p,pose,incidents,time,props,actor,warning)
       for(const other of vehicles){
-        if(other!==car&&!other.loose)continue
+        if(other!==car&&!other.loose&&!other.response)continue
         const radius=p.role==='phone'?5.1:5.7+3.1*p.style
         if(sq(other.x-pose.x,other.z-pose.z)<radius*radius)stepAside(p,pose,other,props,time)
       }
-      if(fallen.size||p.watch)notice(p,pose,time,fallen,props)
+      if(fallen.size||p.watch){
+        notice(p,pose,time,fallen,props)
+        if(p.watch&&!p.watch.called&&time>p.watch.start+.42){
+          p.watch.called=true
+          incidents?.cry(pose,p.y+1.35,actor(p).id,.55,true)
+        }
+      }
       if(p.move||p.look||p.facing!=null)react(p,pose,time,dt)
       if(p.glance&&(p.glance.until<time||pose.moving||p.watch))p.glance=null
       if(honked&&!p.glance&&!pose.moving&&!p.watch)listen(p,pose,car,time,props)
@@ -95,7 +137,11 @@ export function streetActivity(sidewalks,props,terrain,actor){
       for(const other of vehicles){
         const hit=pedestrianHit(p,pose,other,dt)
         if(!hit)continue
-        p.fall=fallFrom(p,pose,actor(p),time,!!car.wetness,hit)
+        const character=actor(p)
+        p.fall=fallFrom(p,pose,character,time,!!car.wetness,hit)
+        const force=Math.min(1,(hit.lift-.86)/3.74)
+        incidents?.cry(pose,p.y+1.35,character.id,force)
+        if(force>.51)p.fall.voice=character.id
         fallen.add(p)
         break
       }
@@ -107,7 +153,14 @@ export function streetActivity(sidewalks,props,terrain,actor){
       if(sq(center.x-car.x,center.z-car.z)>211**2&&sq(p.x-car.x,p.z-car.z)>211**2){
         clear(p)
         fallen.delete(p)
-      }else advanceFall(p.fall,dt,terrain,props,vehicles)
+      }else{
+        const {fall}=p
+        advanceFall(fall,dt,terrain,props,vehicles)
+        if(fall.voice&&fall.age>.86&&center.y-fall.ground<.4){
+          incidents?.cry(center,center.y,fall.voice,.34)
+          fall.voice=null
+        }
+      }
     }
   }
   return {reset,step,fallen}

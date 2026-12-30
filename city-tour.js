@@ -62,6 +62,7 @@ export class CityTour {
     const {traffic,spawn,layout}=this.options
     this.traffic=layout?.county?new CountyTraffic(this.specs,traffic,spawn,layout):
       new CityTraffic(this.specs,true,traffic,spawn,layout)
+    this.incidents?.reset(this.traffic)
     this.cooldown=new WeakMap()
     this.props?.reset()
     this.activity?.reset()
@@ -88,13 +89,15 @@ export class CityTour {
       if(!hit)break
       const {vx,vz}=car
       const result=collide(car,null,hit,this.props)
+      this.incidents?.impact(result,car.groundY,hit.object)
       if(car!==trial.car)this.trafficImpact(trial,car,result,vx,vz)
       if(car!==trial.car)continue
       if(result.closing>1)this.cruise.cancel()
       const s=Math.sin(car.yaw),c=Math.cos(car.yaw)
       const dx=result.x-car.x,dz=result.z-car.z
-      if(hit.object?.kind==='pylon'||hit.object?.streetId){
-        if(result.breaks)trial.onContact?.(dx*c-dz*s,dx*s+dz*c,Math.hypot(vx,vz),hit.object.kind,0)
+      if(hit.object?.kind==='pylon'||hit.object?.streetId&&!hit.object.bolted){
+        const speed=hit.object.kind==='pylon'?Math.hypot(vx,vz):result.closing
+        if(result.breaks)trial.onContact?.(dx*c-dz*s,dx*s+dz*c,speed,hit.object.kind,0)
         continue
       }
       if(result.closing<.2)continue
@@ -108,12 +111,23 @@ export class CityTour {
     const {car,track}=trial,{traffic}=this
     this.props?.step(dt)
     traffic.step(dt,car)
+    this.incidents?.step(dt,car)
     for(const other of traffic.loose){
       coast(other,dt,car.wetness)
-      traffic.recycle(other,car)
+      if(!other.response)traffic.recycle(other,car)
     }
     syncGround(car,track.locate(car.x,car.z,trial.road.index))
     this.activity?.step(dt,car,traffic,horn)
+    // An interrupted pursuit hands both cars to the same rigid-body
+    // solver as a player collision. Neither snaps back to its route.
+    if(this.incidents)for(const unit of this.incidents.units){
+      if(unit.loose)continue
+      for(const other of traffic.cars){
+        if(other===unit||other.loose||!vehicleHit(unit,other))continue
+        traffic.dislodge(unit)
+        break
+      }
+    }
     for(const other of traffic.cars){
       const hit=vehicleHit(car,other)
       if(!hit)continue
@@ -121,6 +135,7 @@ export class CityTour {
       const {vx,vz}=car
       const ox=other.vx,oz=other.vz
       const impact=collide(car,other,hit)
+      this.incidents?.impact(impact,car.groundY)
       if(impact.closing>1)this.cruise.cancel()
       this.trafficImpact(trial,other,impact,ox,oz)
       if(traffic.time<(this.cooldown.get(other)??0))continue
@@ -136,6 +151,7 @@ export class CityTour {
         traffic.dislodge(b)
         const ax=a.vx,az=a.vz,bx=b.vx,bz=b.vz
         const impact=collide(a,b,hit)
+        this.incidents?.impact(impact,a.groundY)
         this.trafficImpact(trial,a,impact,ax,az)
         this.trafficImpact(trial,b,impact,bx,bz)
       }

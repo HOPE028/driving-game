@@ -58,7 +58,7 @@ export function pedestrianSignals(clock){
         float gap=length(fract(p*29.)-.5);
         float lamp=mix(1.6-.65*smoothstep(.25,.49,gap),1.,smoothstep(.018,.095,fwidth(vMapUv.x)));
         if(clearing&&cell==1.&&fract(phase)>.57)lamp*=.15;
-        diffuseColor.rgb=glyph*lamp;
+        diffuseColor.rgb=vMapUv.x<0.?vec3(.008):glyph*lamp;
       `)
     }
   })
@@ -101,18 +101,22 @@ export function walkCorners(b,network,a,p){
   for(const {x,z,u,d,side} of walkSites(network,a)){
     const {point:q,dir}=a
     const f=b.frame(x,z,-dir*side*q.nz,dir*side*q.nx)
-    f.box(0,1.36,0,.112,2.72,.112,iron,steel)
-    f.box(0,.219,0,.27,.437,.27,0x4c5157,steel)
-    if(b.ultra){
-      f.box(0,1.176,-.11,.157,.243,.112,0xe0a846,steel)
-      f.wall(steel,0,1.176,-.174,.074,.092,undefined,iron)
+    function draw(){
+      f.box(0,1.36,0,.112,2.72,.112,iron,steel)
+      f.box(0,.219,0,.27,.437,.27,0x4c5157,steel)
+      if(b.ultra){
+        f.box(0,1.176,-.11,.157,.243,.112,0xe0a846,steel)
+        f.wall(steel,0,1.176,-.174,.074,.092,undefined,iron)
+      }
+      f.box(0,2.511,0,.789,.614,.213,0xd08632,steel)
+      f.box(0,2.823,-.096,.834,.065,.428,iron,steel)
+      f.box(0,2.51,-.132,.743,.556,.082,iron,steel)
+      const row=(a.node.signalOffset+28-14*a.axis)%28
+      f.wall(b.walkLights,0,2.51,-.181,.693,.502,[.005,row+.005,.995,row+.995])
+      if(b.ultra)for(const sign of [-1,1])f.box(sign*.309,2.511,.113,.038,.515,.067,iron,steel)
     }
-    f.box(0,2.511,0,.789,.614,.213,0xd08632,steel)
-    f.box(0,2.823,-.096,.834,.065,.428,iron,steel)
-    f.box(0,2.51,-.132,.743,.556,.082,iron,steel)
-    const row=(a.node.signalOffset+28-14*a.axis)%28
-    f.wall(b.walkLights,0,2.51,-.181,.693,.502,[.005,row+.005,.995,row+.995])
-    if(b.ultra)for(const sign of [-1,1])f.box(sign*.309,2.511,.113,.038,.515,.067,iron,steel)
+    if(b.post)b.post('crossing',x,z,.28,2.86,[steel,b.walkLights],draw)
+    else draw()
     p.strip(b.metal,u,d,.398,.389,.015,0x655f5a)
   }
 }

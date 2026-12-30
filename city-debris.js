@@ -33,10 +33,12 @@ export function cityDebris(root,max,ground){
     if(speed<.55)return
     if(landed)emitter.onLand?.(kind,x,y,z,speed)
     const random=randomSequence((x*779+z*113+speed*17+seq++*911)|0)
-    const tree=kind==='tree',pot=kind==='planter',electric=kind==='signal'||kind==='lamp'
+    const tree=kind==='tree',pot=kind==='planter',electric=kind==='signal'||kind==='lamp'||kind==='crossing'
+    const pane=kind==='pane'
     const leafColors=autumn[wood?.tint-2]??leaves
-    const paint=kind==='wood'?splinters:pot?chips:kind==='vending'||landed&&electric?glass:metal
-    const count=Math.ceil((max?1:.56)*(tree?48:pot?30:landed?18:12)*Math.min(1,.35+speed*.05))
+    const paint=kind==='wood'?splinters:pot?chips:kind==='bin'?[0xf2e6cf,0xabbdd0,0x64868d,0x354051]:
+      kind==='vending'||kind==='meter'||pane||landed&&electric?glass:metal
+    const count=pane?(max?73:42):Math.ceil((max?1:.56)*(tree?48:pot?30:landed?18:12)*Math.min(1,.35+speed*.05))
     for(let i=0;i<count;i++){
       const f=fragments[cursor]??={}
       cursor=(cursor+1)%capacity
@@ -51,8 +53,10 @@ export function cityDebris(root,max,ground){
       color.setHex(tint).multiplyScalar(spark?2.4:.74+random()*.57)
       const crown=wood&&!landed?wood.crowns[i%wood.crowns.length]:null
       const origin=crown?crown.y+r*crown.r:y+(tree&&!landed?1.6+random()*2:0)
-      Object.assign(f,{level,x:x-dz*r*.44+(crown?.x??0),y:origin,z:z+dx*r*.44+(crown?.z??0),
-        vx:dx*push+Math.cos(a)*spray,vy:.8+random()*(landed?1.9:4.3),vz:dz*push+Math.sin(a)*spray,
+      const spread=pane?1.41:.44
+      Object.assign(f,{level,x:x-dz*r*spread+(crown?.x??0),y:pane?y+(random()-.5)*2.26:origin,z:z+dx*r*spread+(crown?.z??0),
+        vx:dx*push+Math.cos(a)*spray,vy:pane?random()*2.1-.6:.8+random()*(landed?1.9:4.3),vz:dz*push+Math.sin(a)*spray,
+        chime:pane&&i%14===0,
         life:(spark?.17:leaf?3.4:2.8)*(1+random()*.75),spark,leaf,size,vein:!!wood,shard:kind==='wood',
         pitch:random()*6,yaw:a,spin:r*26,r:color.r,g:color.g,b:color.b})
     }
@@ -76,6 +80,10 @@ export function cityDebris(root,max,ground){
       if(f.level!=null||f.y<.3){
         const floor=ground(f.x,f.z,f.level)+.012
         if(f.y<floor){
+          if(f.chime){
+            emitter.onLand?.('glass',f.x,floor,f.z,-f.vy*.54)
+            f.chime=false
+          }
           f.y=floor
           f.vy=f.vy<-.72?-f.vy*(f.leaf?.13:.32):0
           f.vx*=.58
@@ -181,7 +189,17 @@ function fallenShadows(root,ground){
     count=0
     for(let i=broken.length-1;i>=0&&count<capacity*6;i--){
       const obj=broken[i],{angle,kind,dx,dz,wood,slide,foot}=obj
-      if(!obj.fallen||Math.abs(obj.x-cx)>85||Math.abs(obj.z-cz)>85)continue
+      if(!obj.fallen||kind==='pane'||Math.abs(obj.x-cx)>85||Math.abs(obj.z-cz)>85)continue
+      if(obj.shards){
+        for(const part of obj.shards){
+          if(!part)continue
+          const {X,Y,Z,c,s}=part
+          const w=part.across?part.h:(part.right-part.left)*.5
+          const d=part.across?(part.back-part.front)*.5:Math.max(part.h,part.r)
+          patch(X,Z,w+.19,d+.19,c,-s,.49/(1+8*Math.max(0,Y-obj.baseY-part.floor)))
+        }
+        if(kind==='crate')continue
+      }
       if(obj.pole){
         for(const {p,radius:r} of obj.pole.patches){
           const high=Math.max(0,p.y-ground(p.x,p.z))

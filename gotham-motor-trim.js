@@ -133,8 +133,54 @@ export function motorTrim(spec){
     g.font='bold 34px Arial'
     g.fillText((taxi?'T':van?'V':'G')+String.fromCharCode(65+n)+' '+(163+n*49),x+64,y+35,119)
   }
+  if(sedan||id==='suv')patrolMarkings(g,sedan?'417':'608')
   const map=new CanvasTexture(canvas)
   map.colorSpace=SRGBColorSpace
   map.anisotropy=4
   return {map,fit:[plate,front,spec.length*.5,van?1:taxi?-1:0],tail:spec.lamps[1].slice(0,2)}
+}
+
+// The strip above the roof UVs is free on the two patrol models.
+// Project from each side independently to keep lettering readable.
+function patrolMarkings(g,unit){
+  g.save()
+  g.globalAlpha=1
+  g.textAlign='center'
+  g.textBaseline='middle'
+  const navy='#0c2038',gold='#ebbc62',paper='#f4f5ee'
+  g.fillStyle=paper
+  g.fillRect(8,6,632,146)
+  g.fillStyle=navy
+  g.fillRect(8,9,632,24)
+  g.fillRect(8,120,632,27)
+  g.fillStyle=gold
+  for(const y of [35,114])g.fillRect(8,y,632,4)
+  g.fillStyle=paper
+  g.font='bold 18px Arial'
+  g.fillText('G O T H A M   C I T Y    •    P O L I C E   D E P A R T M E N T',326,22)
+  g.fillText('SPECIAL OPERATIONS',318,135)
+  g.fillText('911',54,135)
+  g.fillText(unit,590,135)
+  g.font='italic 1000 86px Arial'
+  g.fillStyle=navy
+  g.fillText('P O L I C E',337,82,398)
+  g.font='bold 26px Arial'
+  g.fillText(unit,585,80)
+  g.beginPath()
+  g.moveTo(55,50);g.lineTo(86,42);g.lineTo(117,50)
+  g.bezierCurveTo(118,85,114,96,86,111)
+  g.bezierCurveTo(58,96,54,85,55,50)
+  g.fill()
+  g.lineWidth=4
+  g.strokeStyle=gold
+  g.stroke()
+  g.fillStyle=gold
+  g.font='bold 17px Arial'
+  g.fillText('GCPD',86,61)
+  g.font='bold 33px Arial'
+  g.fillText('★',86,87)
+  g.fillStyle=paper
+  g.font='bold 54px Arial'
+  g.fillText('P O L I C E',837,73,306)
+  g.restore()
 }

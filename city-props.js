@@ -37,12 +37,12 @@ export class CityProps{
     insert(this.grid,box)
     return box
   }
-  removeBox(box){
+  removeBox(box,grid=this.grid){
     for(let i=cell(box.minX);i<=cell(box.maxX);i++)for(let j=cell(box.minZ);j<=cell(box.maxZ);j++){
-      const list=this.grid.get(key(i,j))
+      const list=grid.get(key(i,j))
       const at=list.indexOf(box)
       if(at!==-1)list.splice(at,1)
-      if(!list.length)this.grid.delete(key(i,j))
+      if(!list.length)grid.delete(key(i,j))
     }
   }
   relocate(box,x,z){
@@ -63,13 +63,26 @@ export class CityProps{
     // A cantilever may tear away from its column. Keep the joint in the
     // packed mesh even when the two sections share a corner and material.
     let joint
-    draw(()=>{joint=batches.map(b=>b.pos.length/3)},obj)
+    let sections
+    // Breakable boards and lids share their parent's draw call. Give
+    // each one its own weld boundary so it can separate on impact.
+    function separate(){
+      sections??=[]
+      sections.push(batches.map(b=>b.pos.length/3))
+    }
+    draw(()=>{joint=batches.map(b=>b.pos.length/3)},obj,separate)
     obj.jointed=!!joint
     batches.forEach((b,i)=>{
       let ranges=this.ranges.get(b)
       if(!ranges)this.ranges.set(b,ranges=[])
       const end=b.pos.length/3
-      ranges.push({id,first:starts[i],end:joint?joint[i]:end})
+      if(sections){
+        ranges.push({id,first:starts[i],end:sections[0][i]})
+        sections.forEach((section,n)=>{
+          const key=this.parts.push({owner:obj,section:n+1})-1
+          ranges.push({id:key,first:section[i],end:sections[n+1]?.[i]??end})
+        })
+      }else ranges.push({id,first:starts[i],end:joint?joint[i]:end})
       if(joint)ranges.push({id:id|armBit,first:joint[i],end})
     })
     return obj
@@ -108,10 +121,10 @@ export class CityProps{
         const first=i,id=ids[i++]
         while(i<ids.length&&ids[i]===id)i++
         if(id){
-          const fixture=this.parts[id&~armBit]
-          fixture.pieces.push({position,first,count:i-first,stump:key==='props'&&!!fixture.wood,
+          const part=this.parts[id&~armBit],fixture=part.owner??part
+          fixture.pieces.push({position,first,count:i-first,section:part.section,stump:key==='props'&&!!fixture.wood,
             arm:!!(id&armBit),bulb:key==='lights'||key==='bloom',
-            lens:key==='signals'?g.attributes.uv:null,
+            lens:key==='signals'||key==='walkLights'?g.attributes.uv:null,
             display:key==='city'&&fixture.panel?g.attributes.uv:null})
         }
       }
@@ -122,6 +135,7 @@ export class CityProps{
       const state=this.displaced.get(obj.streetId)
       if(!state)continue
       replaceLoose(obj,state)
+      if(obj.bolted&&!state.shattered)this.settle(obj)
       this.broken.push(obj)
       this.displaced.delete(obj.streetId)
     }
@@ -130,9 +144,10 @@ export class CityProps{
   unloadLoose(objects){
     for(const obj of objects){
       this.removeBox(obj)
+      if(obj.rubble)this.removeBox(obj.rubble,this.rubble)
+      this.moving.delete(obj)
       if(!obj.fallen)continue
       this.displaced.set(obj.streetId,loosePose(obj))
-      this.moving.delete(obj)
       const i=this.broken.indexOf(obj)
       if(i!==-1)this.broken.splice(i,1)
     }
@@ -143,7 +158,7 @@ export class CityProps{
       const list=this.grid.get(key(i,j))
       if(!list)continue
       for(const box of list){
-        if(box.visit===tag||box.fallen||box.maxX<left||box.minX>right||box.maxZ<top||box.minZ>bottom)continue
+        if(box.visit===tag||box.fallen||box.pending||box.maxX<left||box.minX>right||box.maxZ<top||box.minZ>bottom)continue
         box.visit=tag
         check(box)
       }
@@ -218,7 +233,16 @@ export class CityProps{
     return false
   }
   strike(hit,car,closingSpeed){
-    return strikeFixture(this,hit,car,closingSpeed)
+    const o=hit.object
+    const moving=this.moving.has(o)
+    const mass=strikeFixture(this,hit,car,closingSpeed)
+    if(closingSpeed>.65&&!moving&&o.bolted&&!o.fallen&&this.moving.has(o))
+      this.debris?.onStrike?.(o.kind,o.x,(o.baseY??0)+.5,o.z,closingSpeed,false,true)
+    if(closingSpeed>.65&&Number.isFinite(mass)){
+      if(o.kind==='lamp'&&o.streetId)this.outage?.(o.streetId)
+      this.debris?.onStrike?.(o.kind,hit.x??o.x,(o.baseY??0)+.49,hit.z??o.z,closingSpeed,!!o.shards)
+    }
+    return mass
   }
   settle(obj){
     const {kind,slide,spec,dx,dz}=obj
@@ -244,7 +268,10 @@ export class CityProps{
     }
     // Rounded wheel contact along the downed trunk or folded beam.
     // A tire can cross it from either side, even over a cell boundary.
-    let u=dx,v=dz,length=(obj.height-.15)*Math.sin(obj.angle)
+    const baseY=obj.baseY??.15
+    let u=dx,v=dz,length=(obj.height-baseY)*Math.sin(obj.angle)
+    // Only the stem remains here after a sign or meter head tears off.
+    if(obj.shards&&kind!=='bench')length*=kind==='sign'?.8:.72
     if(obj.wood){
       // Rolling across the stump is a second, shorter bump. Only the
       // lower section of a trunk leaning against a shop touches a tire.
@@ -261,18 +288,22 @@ export class CityProps{
       x+=.55*dx-u*length*.5
       z+=.55*dz-v*length*.5
     }
-    const height=kind==='rail'?.047:kind==='lamp'?.082:kind==='signal'?.123:.15
+    const height=kind==='rail'?.047:kind==='lamp'?.082:kind==='signal'?.123:
+      kind==='sign'?.032:kind==='meter'?.049:kind==='crossing'?.064:kind==='bollard'?.093:.15
     const radius=kind==='vending'||kind==='planter'?.68:.3+height
     const endX=x+length*u,endZ=z+length*v
-    insert(this.rubble,{x,z,u,v,length,height,radius,
+    const patch={x,z,u,v,length,height,radius,baseY,
       minX:Math.min(x,endX)-radius,maxX:Math.max(x,endX)+radius,
-      minZ:Math.min(z,endZ)-radius,maxZ:Math.max(z,endZ)+radius})
+      minZ:Math.min(z,endZ)-radius,maxZ:Math.max(z,endZ)+radius}
+    insert(this.rubble,patch)
+    if(obj.streetId)obj.rubble=patch
   }
-  bump(x,z){
+  bump(x,z,y){
     const pieces=this.rubble.get(key(cell(x),cell(z)))
     if(!pieces)return 0
     let lift=0
     for(const p of pieces){
+      if(y!=null&&Math.abs(y-(p.baseY??0))>1.5)continue
       const dx=x-p.x,dz=z-p.z
       const t=Math.max(0,Math.min(p.length,p.u*dx+p.v*dz))
       const d2=(dx-p.u*t)**2+(dz-p.v*t)**2
@@ -285,10 +316,11 @@ export class CityProps{
     for(const obj of this.moving){
       if(!advanceFixture(obj,dt,this.debris))continue
       this.moving.delete(obj)
-      if(obj.fallen&&obj.kind!=='pylon'&&!obj.streetId)this.settle(obj)
+      if(obj.fallen&&obj.kind!=='pylon'&&(!obj.streetId||obj.bolted))this.settle(obj)
     }
   }
   reset(){
+    this.outage?.()
     for(const obj of this.moving)if(!obj.fallen)restoreFixture(obj)
     for(const obj of this.broken){
       restoreFixture(obj)

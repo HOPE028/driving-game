@@ -769,7 +769,8 @@ function startSelected(){
   if(prefs.soloMap==='drift')return startDrift()
   return startCircuit()
 }
-function confirmCity(setup,detail){
+function confirmCity(setup,detail,action){
+  prefs.gothamAction=action
   if(mode==='drive'){
     if(prefs.mapDetail!==detail)setMapDetail(prefs,detail)
     return startCity(setup)
@@ -793,7 +794,8 @@ async function startCity(choice=cityForMap(prefs)){
   try{
     loadingCity=layout.id
     const {loadCity}=await import('./city-world.js')
-    const build=await loadCity({layout,spawn:district.spawn,traffic:setup.traffic,ultra:setup.ultra,full})
+    const build=await loadCity({layout,spawn:district.spawn,traffic:setup.traffic,ultra:setup.ultra,full,
+      action:prefs.gothamAction,reducedMotion:reducedMotion.matches})
     loadingStatus('Building '+cityCourse.name)
     phone.nextState=0
     await paintLoading()

@@ -1,17 +1,24 @@
 import {changed} from './buffer-updates.js'
 import {branchClearance,releaseTree} from './tree-contact.js'
 import {advancePole,releasePole} from './pole-physics.js'
+import {scatter,scatterPose} from './gotham-fragments.js'
 
 // Each prop has a different anchor, centre of mass and stopping surface.
 // Values are in kg, metres and seconds. Yield speed is for a normal hit
 // from a 1.5 tonne car. Spring constants below are mass-normalized.
 const fixtures={
   pylon:  {mass:1.85,bounce:.22,drag:.32,loose:true},
-  bin:    {mass:9.5,bounce:.24,drag:.38,loose:true},
+  bin:    {mass:9.5,bounce:.24,drag:.38,loose:true,fracture:44000},
   barrel: {mass:17,bounce:.28,drag:.26,loose:true},
-  crate:  {mass:6.3,bounce:.18,drag:.53,loose:true},
-  hurdle: {mass:13,bounce:.14,drag:.45,loose:true},
+  crate:  {mass:6.3,bounce:.18,drag:.53,loose:true,fracture:72000},
+  hurdle: {mass:13,bounce:.14,drag:.45,loose:true,fracture:104000},
   sack:   {mass:3.8,bounce:.09,drag:.82,loose:true},
+  sign:   {mass:28,yield:3.8,bounce:.25,hz:4.1,drag:.26,post:true,fracture:143000},
+  meter:  {mass:44,yield:5.1,bounce:.19,hz:4.8,drag:.24,post:true,fracture:188000},
+  bollard:{mass:63,yield:7.5,bounce:.13,hz:5.2,drag:.31,post:true},
+  crossing:{mass:58,yield:4.6,bounce:.16,hz:3.9,drag:.25,post:true},
+  bench:  {mass:72,yield:5.8,bounce:.11,hz:4.4,drag:.29,post:true,fracture:115000},
+  pane:   {mass:13,yield:1.75,bounce:0,hz:6,drag:.35},
   lamp:   {mass:115,yield:1.5, bounce:.19,hz:3.8,drag:.17},
   signal: {mass:245,yield:2.75,bounce:.11,hz:2.7,drag:.23},
   tree:   {mass:190,yield:3.5, bounce:.07,hz:1.9,drag:.18},
@@ -29,7 +36,7 @@ function release(props,obj,car,speed,nx,nz,offset,lean){
   const {x,z,height:h,kind}=obj
   const wall=props.clipCamera(obj,{x:x+nx*(h+6),z:z+nz*(h+6)})
   const space=Math.hypot(wall.x-x,wall.z-z)
-  const post=kind==='lamp'||kind==='signal'
+  const post=kind==='lamp'||kind==='signal'||fixtures[kind].post
   const tree=kind==='tree'
   const drag=post?4.6:tree?8.5:kind==='planter'?6.4:7.3
   const launch=speed*(kind==='lamp'?.92:kind==='signal'?.68:tree?.57:kind==='planter'?.72:.59)
@@ -83,6 +90,7 @@ function slideFoot(p,dt){
 }
 
 function save(obj){
+  if(obj.instance)obj.upright??=obj.instance.matrix
   for(const piece of obj.pieces){
     const {position,first,count}=piece
     piece.rest??=position.array.slice(3*first,3*(first+count))
@@ -90,6 +98,11 @@ function save(obj){
 }
 
 export function restoreFixture(obj){
+  if(obj.upright){
+    obj.instance.matrix=obj.upright
+    obj.instance.bounds=null
+    obj.upright=null
+  }
   for(const piece of obj.pieces){
     const {position,first,count,rest,lens,display}=piece
     if(!rest)continue
@@ -108,6 +121,8 @@ export function restoreFixture(obj){
     piece.rest=piece.travel=null
   }
   obj.fallen=false
+  obj.shards=null
+  obj.rubble=null
   obj.dent=null
   obj.pole=null
   obj.slide=null
@@ -153,19 +168,34 @@ function crushPanel(props,obj,hit,car,speed){
   props.debris?.burst('vending',x-.43*nx-along*nz,1.29,z-.43*nz+along*nx,-nx,-nz,force,true)
 }
 
-// A weighted rubber foot skids while the hollow post tips over it. Even
-// a glancing pass clears the contact, with no second strike on the way out.
-function strikeLoose(props,obj,car,hit,closing){
+function fracture(props,obj,energy,speed){
+  if(energy>=fixtures[obj.kind].fracture){
+    obj.shards=scatter(props,obj,speed)
+    // Shadows can be drawn on the contact tick, before advanceFixture.
+    scatterPose(obj,0)
+    const wood=obj.kind==='crate'||obj.kind==='bench'
+    props.debris?.burst(wood?'wood':obj.kind,obj.x,obj.baseY+.47,obj.z,obj.dx,obj.dz,speed)
+  }
+}
+
+function strikeLoose(props,obj,car,hit,closing,energy){
   const {mass}=fixtures[obj.kind],post=obj.kind==='pylon'
-  const speed=Math.hypot(car.vx,car.vz)
-  const v=Math.min(6,.38*speed)*(post?1:1.22-mass*.033),drag=post?7:5+mass*.28
-  const dx=speed?car.vx/speed:hit.nx,dz=speed?car.vz/speed:hit.nz
+  // Only the normal component can crush a panel. A sideswipe still
+  // drags it along the curb, with less lift and a little extra spin.
+  const tangent=car.vx*hit.nz-car.vz*hit.nx
+  const slide=clamp(tangent*.22,-closing,closing)
+  const length=Math.hypot(closing,slide)
+  const dx=length?(hit.nx*closing+hit.nz*slide)/length:hit.nx
+  const dz=length?(hit.nz*closing-hit.nx*slide)/length:hit.nz
+  const speed=Math.min(46,Math.hypot(Math.sqrt(2*energy/1500),slide*.67))
+  const v=Math.min(post?6:9,.41*speed)*(post?1:1.22-mass*.033),drag=post?7:5+mass*.28
   save(obj)
   const spin=post?0:clamp(((hit.x??obj.x)-obj.x)*dz-((hit.z??obj.z)-obj.z)*dx,-1,1)*Math.min(6,speed*.34)
   Object.assign(obj,{dx,dz,foot:post?.225:Math.min(obj.spec.length,obj.spec.width)*.5,
-    split:0,angle:0,age:0,rate:clamp(2+closing*.7,3,14),
+    split:0,angle:0,age:0,rate:clamp(1.55+speed*.7,1.8,14),
     limit:post?1.74:Math.PI*.5,omega:0,twist:0,twistRate:spin,flex:0,flexRate:0,fallen:true,landed:false,resting:false,
-    slide:{x:0,y:0,z:0,vy:Math.min(2,speed*.047),v,travel:0,length:v*v/(2*drag),u:dx,w:dz,drag}})
+    slide:{x:0,y:0,z:0,vy:Math.min(2.6,speed*.068),v,travel:0,length:v*v/(2*drag),u:dx,w:dz,drag}})
+  fracture(props,obj,energy,speed)
   props.moving.add(obj)
   props.broken.push(obj)
   return mass
@@ -174,33 +204,58 @@ function strikeLoose(props,obj,car,hit,closing){
 // Keep a tiny final transform when the containing tile goes away. Never
 // retain positions or materials from the discarded geometry in this map.
 export function loosePose(obj){
-  return {dx:obj.dx,dz:obj.dz,foot:obj.foot,angle:obj.limit,twist:obj.twist,
+  if(obj.kind==='pane')return {shattered:true}
+  return {dx:obj.dx,dz:obj.dz,foot:obj.foot,angle:obj.limit,twist:obj.twist,shards:obj.shards,
     x:obj.slide.v>0?obj.slide.length*obj.slide.u:obj.slide.x,
     z:obj.slide.v>0?obj.slide.length*obj.slide.w:obj.slide.z}
 }
 export function replaceLoose(obj,state){
   save(obj)
+  if(state.shattered)return shatter(obj)
+  if(obj.kind==='signal'||obj.kind==='crossing')knockOut(obj)
   Object.assign(obj,{dx:state.dx,dz:state.dz,angle:state.angle,limit:state.angle,
-    twist:state.twist,foot:state.foot,split:0,flex:0,fallen:true,resting:true,landed:true,
+    twist:state.twist,foot:state.foot,split:0,flex:0,fallen:true,resting:true,landed:true,shards:state.shards,
     slide:{x:state.x,z:state.z,y:0,length:Math.hypot(state.x,state.z),u:state.dx,w:state.dz}})
   pose(obj)
+  if(obj.shards)scatterPose(obj,Infinity)
+}
+
+// Toughened glass drops in small pieces. Retire the two faces and
+// their safety stripes, keeping the original buffer for a tour reset.
+function shatter(obj){
+  obj.fallen=true
+  for(const {position,first,count} of obj.pieces){
+    for(let i=0;i<count;i++)position.setXYZ(first+i,obj.x,obj.baseY,obj.z)
+    changed(position,first,count)
+  }
 }
 
 export function strikeFixture(props,hit,car,closing){
   const obj=hit.object,{x,z,kind,height:h,spec}=obj
   const body=fixtures[kind]
-  if(body?.loose&&!obj.fallen)return strikeLoose(props,obj,car,hit,closing)
-  if(!body||obj.fallen||closing<.25)return Infinity
-  const post=kind==='lamp'||kind==='signal',cabinet=kind==='planter'||kind==='vending'
+  if(!body||obj.fallen||closing<.08)return Infinity
+  const energy=.5*(car.spec?.massKg??1500)*closing**2
+  if(body.loose)return strikeLoose(props,obj,car,hit,closing,energy)
+  if(closing<.25)return Infinity
+  const post=kind==='lamp'||kind==='signal'||body.post,cabinet=kind==='planter'||kind==='vending'
   // Variation in root stiffness and which mounting bolt tears first.
   // Tie it to the fixture, so replays of a hit give the same result.
   const lean=Math.sin(13.21*x+27.47*z)
   const stiffness=1+(kind==='tree'?.18:post?.075:0)*Math.sin(5.16*x-3.19*z)
   const massFactor=clamp(Math.sqrt((car.spec.massKg??1500)/1500),.68,1.32)
   const speed=closing*massFactor
-  const size=obj.wood?spec.width/.27:1
-  const strength=obj.wood?1.18*size**1.86*obj.wood.strength:kind==='tree'?h/6:1
-  const threshold=body.yield*stiffness*strength
+  const size=obj.wood||obj.avenue?spec.width/.27:1
+  const strength=obj.avenue?1.54*size**1.91:obj.wood?1.18*size**1.86*obj.wood.strength:kind==='tree'?h/6:1
+  const mount=obj.bolted&&kind==='lamp'?6.4:obj.bolted&&kind==='signal'?9.2:body.yield
+  const threshold=mount*stiffness*strength
+  if(kind==='pane'&&speed>=threshold){
+    props.moving.delete(obj)
+    save(obj)
+    shatter(obj)
+    props.broken.push(obj)
+    props.debris?.burst(kind,x,1.27,z,hit.nx,hit.nz,speed,false,null,0)
+    return body.mass
+  }
   const tangent=hit.nx*car.vz-hit.nz*car.vx
   const off=hit.nx*(z-car.z)-hit.nz*(x-car.x)
   const skim=clamp(.24*tangent/closing,-1.5,1.5)
@@ -233,7 +288,8 @@ export function strikeFixture(props,hit,car,closing){
   if(kind==='tree'&&!obj.wood)limit=Math.min(limit,Math.atan2(.77,.29))
   if(kind!=='tree'&&!obj.jointed)for(const {rest:v} of obj.pieces)for(let i=0;i<v.length;i+=3){
     const reach=(v[i]-x)*dx+(v[i+2]-z)*dz-foot
-    if(reach>0&&v[i+1]>h*.5)limit=Math.min(limit,Math.atan2(v[i+1]-footHeight,reach))
+    const base=obj.baseY??footHeight
+    if(reach>0&&v[i+1]>base+(h-base)*.5)limit=Math.min(limit,Math.atan2(v[i+1]-base,reach))
   }
   const lever=post?h*(kind==='lamp'?.48:.38):cabinet?Math.min(h*.5,car.spec.cgHeight*.82):h*.28
   const rate=Math.min(8,3*speed*lever/(h*h*stiffness)*(obj.wood?(split?1.2:.77):1))
@@ -256,11 +312,12 @@ export function strikeFixture(props,hit,car,closing){
     obj.span=clamp(1.45+speed*.23,1.8,5)
   }
   if(!obj.anchor&&!obj.dent)props.broken.push(obj)
-  if(kind==='signal')knockOut(obj)
+  if(kind==='signal'||kind==='crossing')knockOut(obj)
+  fracture(props,obj,energy,speed)
   if(obj.jointed)obj.pole=releasePole(props,obj,speed,car)
   if(split)props.debris?.burst('wood',x,footHeight+split,z,dx,dz,speed)
   props.debris?.burst(kind,contactX,Math.min(h*.6,.8),contactZ,dx,dz,speed,false,obj.wood)
-  return obj.wood?body.mass*clamp(size*size*h/6,.58,5.6)*(split?.91:1.28):body.mass
+  return obj.wood||obj.avenue?body.mass*clamp(size*size*h/6,.58,5.6)*(split?.91:1.28):body.mass
 }
 
 // A cabinet pivots around the far edge. If it has too little energy
@@ -287,7 +344,11 @@ function tip(obj,dt,debris){
       const reach=obj.landing?.along??L*Math.sin(obj.limit),across=obj.landing?.across??0
       const x=obj.x+(obj.slide?.x??0)+obj.dx*reach-obj.dz*across
       const z=obj.z+(obj.slide?.z??0)+obj.dz*reach+obj.dx*across
-      if(!body.loose)debris?.burst(kind,x,obj.landing?.height??.27,z,obj.dx,obj.dz,impact,true,obj.wood)
+      if(body.loose){
+        // A shattered crate has no shell left to produce a second thud.
+        if(kind!=='crate'||!obj.shards)debris?.onLand?.(kind,x,(obj.baseY??footHeight)+.08,z,impact)
+      }
+      else debris?.burst(kind,x,obj.landing?.height??.27,z,obj.dx,obj.dz,impact,true,obj.wood)
       obj.landed=true
     }
     obj.rate*=-body.bounce
@@ -337,16 +398,28 @@ export function advanceFixture(obj,dt,debris){
     if(!obj.fallen&&!obj.anchor&&!obj.dent){restoreFixture(obj);return true}
   }
   pose(obj)
-  return done
+  const scattering=obj.shards&&scatterPose(obj,obj.age,debris)
+  return done&&!scattering
 }
 
 // Use the packed rest pose on every tick. The lower pole can bend below
 // its rigid arm. A rail wrinkles locally instead of pivoting as one unit.
-function pose({x,z,dx,dz,kind,height,baseY=footHeight,foot,angle,flex,twist,pieces,slide,span,impact,anchor,panel,dent,split,wood,limit}){
+function pose({x,z,dx,dz,kind,height,baseY=footHeight,foot,angle,flex,twist,pieces,slide,span,impact,anchor,panel,dent,split,wood,limit,instance,upright,bolted,fallen}){
   const ox=slide?.x??0,oy=slide?.y??0,oz=slide?.z??0
+  if(instance){
+    const bend=clamp(angle+flex,-.11,limit)
+    instance.matrix=upright.clone().makeRotationAxis({x:dz,y:0,z:-dx},bend).multiply(upright)
+    instance.matrix.setPosition(x+ox,baseY+oy+foot*Math.sin(bend),z+oz)
+    instance.bounds=null
+  }
   const ax=anchor?.x??x,az=anchor?.z??z
   const cr=Math.cos(twist),sr=Math.sin(twist)
-  for(const {position,rest,first,count,display,stump,travel} of pieces){
+  for(const {position,rest,first,count,display,stump,travel,bulb} of pieces){
+    if(bolted&&fallen&&bulb){
+      for(let i=0;i<count;i++)position.setXYZ(first+i,x,baseY,z)
+      changed(position,first,count)
+      continue
+    }
     if(split&&stump){
       position.array.set(rest,3*first)
       changed(position,first,count)

@@ -386,6 +386,7 @@ export function createGardens(scene,b,{point,block,randomSequence,indexPlants,su
     const item={matrix,color,level:flora?3:2}
     if(beds[k].nearby?.add)return beds[k].nearby.add(item)
     beds[k].items.push(item)
+    return item
   }
   function potted(position,height,width){
     place(4,position,height,width,pots)
@@ -481,8 +482,10 @@ export function createGardens(scene,b,{point,block,randomSequence,indexPlants,su
       for(let i=0;i<size;i++){
         const item=active[i]
         if(!frustum.intersectsSphere(item.bounds)||hiddenCrown?.(item.bounds))continue
-        if(count>=mesh.count||rows[count]!==item){
-          rows[count]=item
+        // A falling tree replaces its transform in place in the
+        // planting list. Each camera and detail tier owns its cache.
+        if(count>=mesh.count||rows[count]!==item.matrix){
+          rows[count]=item.matrix
           mesh.setMatrixAt(count,item.matrix)
           mesh.setColorAt(count,item.color)
           changed=true

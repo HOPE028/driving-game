@@ -1,3 +1,4 @@
+import {curbFurniture} from './gotham-sidewalk.js'
 import {Batch,groundTexture,paintDetail,rubberTexture,reserveQuads,packOwnedScenery} from './scenery.js'
 import {createShadowGround} from './shadow-ground.js'
 import {bindWeather} from './wet-weather.js'
@@ -85,6 +86,7 @@ function gothamScenery(root,max,scene,buildings,scans,photos){
   harbor(b,max,clear)
   const trees=landscape(root,b,max&&photos,clear,lightMap)
   roadworks(b,gotham.bay)
+  curbFurniture(b,gotham)
   const trains=elevatedLine(root,b,max)
   finishQuads()
   b.solids.tag()

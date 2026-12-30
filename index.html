@@ -66,32 +66,37 @@
 <link rel="stylesheet" href="drift.css?v=maps1">
 <link rel="stylesheet" href="carplay.css?v=wheel1">
 <link rel="stylesheet" href="records.css?v=accounts2">
-<link rel="stylesheet" href="city.css?v=countyLakes1">
+<link rel="stylesheet" href="city.css?v=gothamAction1">
 <link rel="stylesheet" href="crash.css?v=raceparts1">
 <script type="importmap">
 {"imports":{
+  "./gotham-audio.js":"./gotham-audio.js?v=gothamAction1",
+  "./gotham-chase-route.js":"./gotham-chase-route.js?v=gothamAction1",
+  "./gotham-fragments.js":"./gotham-fragments.js?v=gothamAction1",
+  "./gotham-incidents.js":"./gotham-incidents.js?v=gothamAction1",
+  "./gotham-response.js":"./gotham-response.js?v=gothamAction1",
   "./gotham-accessories.js":"./gotham-accessories.js?v=gothamLife2",
-  "./gotham-airframe.js":"./gotham-airframe.js?v=gothamLife1",
+  "./gotham-airframe.js":"./gotham-airframe.js?v=gothamAction1",
   "./gotham-characters.js":"./gotham-characters.js?v=gothamLife1",
   "./gotham-crowd.js":"./gotham-crowd.js?v=gothamLife1",
   "./gotham-falls.js":"./gotham-falls.js?v=gothamLife3",
   "./gotham-footpaths.js":"./gotham-footpaths.js?v=gothamLife1",
-  "./gotham-helicopters.js":"./gotham-helicopters.js?v=gothamLife1",
+  "./gotham-helicopters.js":"./gotham-helicopters.js?v=gothamAction1",
   "./gotham-models.js":"./gotham-models.js?v=gothamLife1",
-  "./gotham-motor-finish.js":"./gotham-motor-finish.js?v=gothamLife1",
-  "./gotham-motor-trim.js":"./gotham-motor-trim.js?v=gothamLife1",
+  "./gotham-motor-finish.js":"./gotham-motor-finish.js?v=gothamAction1",
+  "./gotham-motor-trim.js":"./gotham-motor-trim.js?v=gothamAction1",
   "./gotham-motors.js":"./gotham-motors.js?v=gothamLife1",
-  "./gotham-patrols.js":"./gotham-patrols.js?v=gothamLife1",
+  "./gotham-patrols.js":"./gotham-patrols.js?v=gothamAction1",
   "./gotham-people.js":"./gotham-people.js?v=gothamLife1",
-  "./gotham-searchlight.js":"./gotham-searchlight.js?v=gothamLife1",
+  "./gotham-searchlight.js":"./gotham-searchlight.js?v=gothamAction1",
   "./gotham-signal.js":"./gotham-signal.js?v=gothamLife1",
-  "./gotham-skeleton.js":"./gotham-skeleton.js?v=gothamLife1",
-  "./gotham-walking.js":"./gotham-walking.js?v=gothamLife1",
+  "./gotham-skeleton.js":"./gotham-skeleton.js?v=gothamAction1",
+  "./gotham-walking.js":"./gotham-walking.js?v=gothamAction1",
   "./batmobile-intakes.js":"./batmobile-intakes.js?v=harbor1",
   "./gotham-bay-art.js":"./gotham-bay-art.js?v=gothamNight7",
   "./gotham-river.js":"./gotham-river.js?v=clearRamps1",
   "./gotham-river-art.js":"./gotham-river-art.js?v=gothamNight12",
-  "./gotham-avenues.js":"./gotham-avenues.js?v=lakegates1",
+  "./gotham-avenues.js":"./gotham-avenues.js?v=gothamAction1",
   "./gotham-bays.js":"./gotham-bays.js?v=countyMarquee1",
   "./gotham-blocks.js":"./gotham-blocks.js?v=countyWharf1",
   "./gotham-bowery.js":"./gotham-bowery.js?v=countyCurtain1",
@@ -102,7 +107,7 @@
   "./gotham-masonry.js":"./gotham-masonry.js?v=gcn2",
   "./gotham-posters.js":"./gotham-posters.js?v=cabins1",
   "./gotham-retail.js":"./gotham-retail.js?v=countyBays1",
-  "./gotham-sidewalk.js":"./gotham-sidewalk.js?v=nightTransit2",
+  "./gotham-sidewalk.js":"./gotham-sidewalk.js?v=gothamAction1",
   "./gotham-theatre.js":"./gotham-theatre.js?v=countyCurtain1",
   "./gotham-courts.js":"./gotham-courts.js?v=blocks1",
   "./gotham-courtyard-art.js":"./gotham-courtyard-art.js?v=countyAisles1",
@@ -143,7 +148,7 @@
   "./gotham-greens.js":"./gotham-greens.js?v=countyVerge1",
   "./gotham-parked.js":"./gotham-parked.js?v=gothamNight10",
   "./gotham-crossings.js":"./gotham-crossings.js?v=grand2",
-  "./gotham-walk.js":"./gotham-walk.js?v=countyStone1",
+  "./gotham-walk.js":"./gotham-walk.js?v=gothamAction1",
   "./gotham-viaduct.js":"./gotham-viaduct.js?v=gothamNight7",
   "./gotham-gardens.js":"./gotham-gardens.js?v=lakegates1",
   "./gotham-trails.js":"./gotham-trails.js?v=lakegates1",
@@ -170,7 +175,7 @@
   "./gotham-bodywork.js":"./gotham-bodywork.js?v=gothamNight10",
   "./gotham-liveries.js":"./gotham-liveries.js?v=countyMotors1",
   "./gotham-bus-art.js":"./gotham-bus-art.js?v=nightTransit2",
-  "./gotham-shelters.js":"./gotham-shelters.js?v=nightTransit2",
+  "./gotham-shelters.js":"./gotham-shelters.js?v=gothamAction1",
   "./gotham-stops.js":"./gotham-stops.js?v=nightTransit2",
   "./gotham-photos.js":"./gotham-photos.js?v=countyPhoto3",
   "./gotham-interiors.js":"./gotham-interiors.js?v=openFloors3",
@@ -205,20 +210,20 @@
   "./gotham-junctions.js":"./gotham-junctions.js?v=diamond1",
   "./gotham-lots.js":"./gotham-lots.js?v=parkview2",
   "./gotham-network.js":"./gotham-network.js?v=forkPaint3",
-  "./gotham-pavement.js":"./gotham-pavement.js?v=gothamNight6",
+  "./gotham-pavement.js":"./gotham-pavement.js?v=gothamAction1",
   "./gotham-skyline.js":"./gotham-skyline.js?v=gothamNight12",
-  "./gotham-stream.js":"./gotham-stream.js?v=gothamLife1",
+  "./gotham-stream.js":"./gotham-stream.js?v=gothamAction1",
   "./gotham-surface.js":"./gotham-surface.js?v=forkPaint3",
-  "./gotham-traffic.js":"./gotham-traffic.js?v=gothamLife1",
+  "./gotham-traffic.js":"./gotham-traffic.js?v=gothamAction1",
   "./gotham-water.js":"./gotham-water.js?v=gothamNight4",
-  "./gotham-world.js":"./gotham-world.js?v=gothamLife1",
+  "./gotham-world.js":"./gotham-world.js?v=gothamAction1",
   "./gotham-visibility.js":"./gotham-visibility.js?v=gothamNight2",
   "./gotham-landmarks.js":"./gotham-landmarks.js?v=gothamNight1",
   "./gotham-water-grid.js":"./gotham-water-grid.js?v=gothamNight1",
   "./gotham-bay.js":"./gotham-bay.js?v=clearRamps1",
   "./gotham-chart.js":"./gotham-chart.js?v=county1",
   "./gotham-harbor.js":"./gotham-harbor.js?v=gothamNight4",
-  "./gotham-lamps.js":"./gotham-lamps.js?v=countyOptics4",
+  "./gotham-lamps.js":"./gotham-lamps.js?v=gothamAction1",
   "./gotham-parks.js":"./gotham-parks.js?v=terrace-2",
   "./gotham-pylons.js":"./gotham-pylons.js?v=harbor1",
   "./gotham-signs.js":"./gotham-signs.js?v=clearRamps1",
@@ -256,12 +261,12 @@
   "./gotham-layout.js":"./gotham-layout.js?v=river1",
   "./gotham-light.js":"./gotham-light.js?v=gothamLife1",
   "./gotham-rail.js":"./gotham-rail.js?v=clearRamps1",
-  "./gotham-scenery.js":"./gotham-scenery.js?v=gothamLife1",
-  "./gotham-streets.js":"./gotham-streets.js?v=gothamNight12",
+  "./gotham-scenery.js":"./gotham-scenery.js?v=gothamAction1",
+  "./gotham-streets.js":"./gotham-streets.js?v=gothamAction1",
   "./city-routes.js":"./city-routes.js?v=maple1",
   "./city-port.js":"./city-port.js?v=baylight1",
   "./city-country.js":"./city-country.js?v=baylight1",
-  "./city-menu.js":"./city-menu.js?v=countyGuide1",
+  "./city-menu.js":"./city-menu.js?v=gothamAction1",
   "./city-starts.js":"./city-starts.js?v=maps1",
   "./city-optics.js":"./city-optics.js?v=daylight2",
   "./city-daylight.js":"./city-daylight.js?v=rafters1",
@@ -269,7 +274,7 @@
   "./city-drives.js":"./city-drives.js?v=county1",
   "./city-waypoint.js":"./city-waypoint.js?v=countyPort1",
   "./city-junctions.js":"./city-junctions.js?v=rotary1",
-  "./city-audio.js":"./city-audio.js?v=gothamLife1",
+  "./city-audio.js":"./city-audio.js?v=gothamAction1",
   "./city-rain.js":"./city-rain.js?v=frames32",
   "./city-people.js":"./city-people.js?v=daylight2",
   "./city-sidewalks.js":"./city-sidewalks.js?v=gothamLife1",
@@ -285,23 +290,23 @@
   "./city-route-art.js":"./city-route-art.js?v=rafters1",
   "./city-wheels.js":"./city-wheels.js?v=gothamLife1",
   "./impact-physics.js":"./impact-physics.js?v=impact1",
-  "./city-props.js":"./city-props.js?v=cityLight1",
+  "./city-props.js":"./city-props.js?v=gothamAction1",
   "./pole-physics.js":"./pole-physics.js?v=mast2",
-  "./fixture-motion.js":"./fixture-motion.js?v=countyFreight3",
-  "./city-debris.js":"./city-debris.js?v=fold1",
+  "./fixture-motion.js":"./fixture-motion.js?v=gothamAction1",
+  "./city-debris.js":"./city-debris.js?v=gothamAction1",
   "./city-layout.js":"./city-layout.js?v=lantern1",
-  "./city-world.js":"./city-world.js?v=gothamLife1",
+  "./city-world.js":"./city-world.js?v=gothamAction1",
   "./vehicle-shell.js":"./vehicle-shell.js?v=gothamLife1",
   "./city-fleet-detail.js":"./city-fleet-detail.js?v=gothamLife1",
-  "./city-tour.js":"./city-tour.js?v=gothamLife1",
-  "./city-traffic.js":"./city-traffic.js?v=gothamLife1",
-  "./city-vehicles.js":"./city-vehicles.js?v=gothamLife1",
+  "./city-tour.js":"./city-tour.js?v=gothamAction1",
+  "./city-traffic.js":"./city-traffic.js?v=gothamAction1",
+  "./city-vehicles.js":"./city-vehicles.js?v=gothamAction1",
   "./city-scenery.js":"./city-scenery.js?v=daylight2",
   "./city-art.js":"./city-art.js?v=summit1",
   "./city-roads.js":"./city-roads.js?v=countyOptics4",
   "./city-signals.js":"./city-signals.js?v=countyIntersections1",
   "./city-cruise.js":"./city-cruise.js?v=sweep1",
-  "./city-hud.js":"./city-hud.js?v=laneMap1",
+  "./city-hud.js":"./city-hud.js?v=gothamAction1",
   "./reflections.js":"./reflections.js?v=driver1",
   "./phone-menu.js":"./phone-menu.js?v=crashrace1",
   "./finishes.js":"./finishes.js?v=pits1",
@@ -371,7 +376,7 @@
   "./rain-audio.js":"./rain-audio.js?v=mixer1",
   "./audio.js":"./audio.js?v=flyover1",
   "./jet-score.js":"./jet-score.js?v=dramatic",
-  "./suspension.js":"./suspension.js?v=anchor1",
+  "./suspension.js":"./suspension.js?v=gothamAction1",
   "./motion.js":"./motion.js?v=rocket1",
   "./tire-plume.js":"./tire-plume.js?v=tires1",
   "./physics.js":"./physics.js?v=blower1",
@@ -431,7 +436,7 @@
   "./monaco-reflections.js":"./monaco-reflections.js?v=gothamNight1",
   "./monaco-light.js":"./monaco-light.js?v=frames10",
   "./monaco-architecture.js":"./monaco-architecture.js?v=riviera2",
-  "./monaco-gardens.js":"./monaco-gardens.js?v=countyFreight3",
+  "./monaco-gardens.js":"./monaco-gardens.js?v=gothamAction1",
   "./monaco.js":"./monaco.js?v=monaco1",
   "./monaco-scenery.js":"./monaco-scenery.js?v=fans1",
   "./monaco-city.js":"./monaco-city.js?v=night1",
@@ -1068,8 +1073,10 @@
       <p id="cityDescription" aria-live="polite"></p>
       <div class="cityConditions">
         <fieldset id="cityTime"><legend>Time of day</legend></fieldset>
+        <fieldset id="cityStreetAction" hidden aria-describedby="cityActionHelp"><legend>Street action</legend></fieldset>
         <fieldset id="cityWeather"><legend>Weather</legend></fieldset>
       </div>
+      <p id="cityActionHelp" hidden aria-live="polite"></p>
       <fieldset id="cityDensity"><legend>Traffic</legend></fieldset>
       <fieldset id="cityVisuals" aria-describedby="cityVisualsHelp"><legend>Map detail</legend></fieldset>
       <p id="cityVisualsHelp">Max Max Max + adds sun shadows, fine wind ripples, shop lighting and traffic reflections. It uses more GPU power.</p>
@@ -1426,6 +1433,7 @@
     <p>Dramatic Mode uses an excerpt of “Highway to the Anger Zone” by Michael Giacchino from <i>The Batman (Original Motion Picture Soundtrack)</i>. All rights remain with the respective rights holders.</p>
     <p><a href="https://sketchfab.com/3d-models/batman-begins-batarang-1dbe15338f774d8d8682dc07ce8ac688" target="_blank" rel="noopener">Batman Begins Batarang</a> by Fr3akShow, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Velocity scales, rotates and curves the model, adds a gold finish and mounts it on the Batmobile steering wheel. The same mesh forms the silhouette in Gotham’s moving sky signal.</p>
     <p>Gotham’s six additional traffic vehicles and helicopter come from <a href="https://tevy.dev/models/yellow-taxi" target="_blank" rel="noopener">tevy</a>. The twelve pedestrian models come from <a href="https://mint.gg/free-3d-models/collection/everyday-people" target="_blank" rel="noopener">Mint</a> and <a href="https://grab3d.com/models/characters/business-woman/" target="_blank" rel="noopener">Grab3D</a>. These models use <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0 1.0</a>. Velocity adds animated joints, clothing colours, vehicle markings, lights and motion. See <a href="./CREDITS.md" target="_blank" rel="noopener">model credits</a> for the individual sources.</p>
+    <p>Gotham street sounds use CC0 recordings by Klangkobold, Archeos, kanyonwyvern, vmgraw, SoundsForHim and johanwestling. See <a href="./CREDITS.md#street-recordings" target="_blank" rel="noopener">Freesound credits</a> for the original recordings.</p>
     <p><a href="https://sketchfab.com/3d-models/ford-raptor-2017-890b926aea88487c9c72baae844ae736" target="_blank" rel="noopener">Ford Raptor 2017</a> by Samantha Smith, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Velocity scaled the F-150 Raptor SuperCab, assigned finishes and added working wheels, lights, mirrors, instruments, plates and damage.</p>
     <p><a href="https://sketchfab.com/3d-models/formula-1-2022-car-65dcd974798f4f03be5cdf4f79e228d8" target="_blank" rel="noopener">Formula 1 2022 Car</a> by Luis Adrian V. (luis.adrian.villagrana), <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Velocity scaled and rigged the single-seater and added paint, markings, a helmeted driver, live instruments, mirrors, lights and damage.</p>
     <p>Gotham City uses building outlines adapted from <a href="https://sketchfab.com/3d-models/new-york-central-park-upper-manhattan-usa-4d76236113c843a5ade34ef83cff3ded" target="_blank" rel="noopener">New York (Central Park, Upper Manhattan), USA</a> by Jack M Simmons (jack.simmons), <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Velocity trims and simplifies the outlines, adjusts heights and adds fictional streets, facades, bridges and night lighting.</p>
@@ -1434,7 +1442,7 @@
     <a href="CREDITS.md" target="_blank">Full credits and technical references</a>
   </section>
 </dialog>
-<script type="module" src="main.js?v=gothamNight1" id="gameModule"></script>
+<script type="module" src="main.js?v=gothamAction1" id="gameModule"></script>
 <script>
 // A failed static import prevents main.js from running its own startup handler.
 document.getElementById('gameModule').addEventListener('error',()=>{

@@ -40,10 +40,26 @@ export function streetTrees(city){
   return sites
 }
 
-// Static county trees use a trunk collider. The 'tree' fixture type
-// belongs to other maps and expects a complete breakable branch rig.
-export function treeTrunk(solids,x,z,h){
+// Mature trees and trees without a movable crown remain solid. Small
+// trunks can yield with either an instanced crown or the simple crossed
+// cards used in Performance. Both tiers keep the same diameter.
+export function treeTrunk(solids,x,z,h,plant,batch,baseY=0){
   const diameter=Math.min(.72,h*.048)
+  if(plant&&h<11.4){
+    let box
+    if(batch)box=solids.fixture('tree',x,z,diameter,diameter,h,[batch],plant)
+    else{
+      box=solids.addBox(x,z,diameter,diameter,h)
+      box.kind='tree'
+      box.pieces=[]
+      box.instance=plant()
+    }
+    box.opaqueHeight=0
+    box.baseY=baseY
+    box.avenue=true
+    return box
+  }
+  plant?.()
   const box=solids.addBox(x,z,diameter,diameter,h,0,0)
   box.kind='trunk'
   return box

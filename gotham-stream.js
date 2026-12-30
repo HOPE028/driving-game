@@ -15,7 +15,7 @@ import {Batch,keepOnGPU} from './scenery.js'
 import {exteriors} from './gotham-addresses.js'
 import {scenerySections} from './scenery-culling.js'
 import {createShadowGround} from './shadow-ground.js'
-import {shelter} from './gotham-shelters.js'
+import {shelter,stopFurniture} from './gotham-shelters.js'
 import {dressStreet} from './gotham-sidewalk.js'
 import {countyWalks,openPath,thresholdHeight} from './gotham-footpaths.js'
 import {seawall} from './gotham-seawall.js'
@@ -25,7 +25,6 @@ import {terminalArt} from './gotham-terminal-art.js'
 import {surveyBlock,blockSize as size} from './gotham-courts.js'
 import {courtyard,parkedRow} from './gotham-courtyard-art.js'
 import {shadeEdge} from './gotham-finish.js'
-import {walkSites} from './gotham-walk.js'
 import {parkFeature} from './gotham-gardens.js'
 import {parkingTrees} from './gotham-parking.js'
 import {gardenTrees} from './gotham-greens.js'
@@ -101,10 +100,30 @@ function submit(list,mesh,key){
   list.bounds??=new Box3()
   const box=mesh.userData.streetBounds??g.boundingBox
   list.bounds.union(box)
-  list.push({mesh,key,box,sections:fixed.has(key)?scenerySections(mesh):null})
+  list.push({mesh,key,box,sections:fixed.has(key)&&!g.attributes.fixture?scenerySections(mesh):null})
   // Shared by the main camera, water, paint and wet road. Their CPU
   // side needs only these bounds. Moving parts keep their rest positions.
-  if(!g.attributes.fixture&&key!=='loose')keepOnGPU(g)
+  if(!g.attributes.fixture&&!g.attributes.circuit&&key!=='loose')keepOnGPU(g)
+}
+
+// The glow belongs to the longer-range shell. Retain its four corner
+// UVs independently of the near mast, even as a detailed block retires.
+function setPower(tile,dead){
+  const uv=tile.glow
+  for(const lamp of tile.poles){
+    if(!lamp.id||!!lamp.off===dead.has(lamp.id))continue
+    lamp.off=!lamp.off
+    if(!uv||lamp.start==null)continue
+    const i=lamp.start
+    if(lamp.off){
+      lamp.corners=uv.array.slice(i,lamp.stop)
+      uv.array.fill(0,i,lamp.stop)
+    }else{
+      uv.array.set(lamp.corners,i)
+      lamp.corners=null
+    }
+    uv.needsUpdate=true
+  }
 }
 function release(meshes){
   for(const item of meshes){
@@ -149,6 +168,14 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
     features.get(id).push(site)
   }
   const pools=[]
+  const dead=new Set()
+  b.solids.outage=id=>{
+    if(id)dead.add(id)
+    else if(!dead.size)return
+    else dead.clear()
+    for(const tile of tiles.values())setPower(tile,dead)
+    lights.dirty()
+  }
   b.spill=([x,,z],r,rgb,gain,seed,beam)=>pools.push({x,z,r,rgb,gain,seed,beam})
   let hereX=Infinity,hereZ=Infinity,shore=0,bankDistance=0,viewX,viewZ
   function pack(batch,key,target,layer){
@@ -282,7 +309,6 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
     }
     for(const a of signals.get(id)??[])if(!a.yield||a.road.level){
       const {point:p,dir}=a
-      if(b.walkLights)for(const corner of walkSites(layout.network,a))b.solid(corner.x,corner.z,.28,.28,2.86)
       const [x,,z]=b.frame(p.x,p.z,p.nx*dir,p.nz*dir).at(2.1,0,5)
       b.spill([x,6.6,z],18,0xffe5ba,a.yield?.47:.81)
     }
@@ -304,7 +330,25 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
     if(b.road.pos.length||b.walk.pos.length)tile.ground=createShadowGround({road:b.road,grass:b.walk})
     tile.pools=pools.splice(0)
     for(const pool of tile.pools)if(typeof pool.seed==='number'&&pool.seed)(tile.aging??=[]).push(pool)
+    if(tile.poles.some(p=>p.end>p.first)){
+      const ids=new Uint16Array(b.bloom.pos.length/3)
+      tile.poles.forEach((p,i)=>{if(p.id)ids.fill(i+1,p.first,p.end)})
+      b.bloom.parts={name:'circuit',ids}
+    }
     yield* packBlock(tile.meshes)
+    for(const {mesh} of tile.meshes){
+      const {circuit,uv}=mesh.geometry.attributes
+      if(!circuit)continue
+      tile.glow=uv
+      for(let i=0;i<circuit.count;i++){
+        const lamp=tile.poles[circuit.getX(i)-1]
+        if(!lamp)continue
+        lamp.start??=i*2
+        lamp.stop=i*2+2
+      }
+      mesh.geometry.deleteAttribute('circuit')
+      setPower(tile,dead)
+    }
     // Hold the skyline substitute through the last material. Only the
     // finished tile participates in the main and reflection cameras.
     if(far.has(id)){
@@ -360,11 +404,34 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
       if(site.ship&&b.ultra)freighter(b,site.pier,site.ship,true)
     }
     yield
-    furnishings(b,layout,tile.poles,signals.get(tile.id)??[],max)
+    // Each post spans several materials. Keep it out of queries until
+    // every mesh in this block is ready, including the countdown UVs.
+    const posts=[]
+    function post(kind,x,z,size,h,batches,draw){
+      const obj=b.solids.fixture(kind,x,z,size,size,h,batches,draw)
+      obj.bolted=obj.pending=true
+      obj.baseY=0
+      obj.streetId=kind+'/'+tile.id+'/'+posts.length
+      posts.push(obj)
+      return obj
+    }
+    furnishings({...b,post},layout,tile.poles,signals.get(tile.id)??[],max)
+    for(const site of features.get(tile.id)??[])if(site.busStop)stopFurniture(b,site,posts)
+    if(posts.length)b.solids.tag()
     yield
     const trim=[]
     yield* packBlock(trim)
     tile.trim=trim
+    if(posts.length){
+      const moving={}
+      for(const {mesh,key,box} of trim)if(mesh.geometry.attributes.fixture){
+        moving[key]=mesh
+        box.expandByScalar(15)
+        trim.bounds.union(box)
+      }
+      b.solids.bind(moving)
+      for(const obj of posts)obj.pending=false
+    }
     // Do not suspend between registering breakaway props and binding
     // their vertex ranges. A crash or reset can occur on any tick.
     tile.loose=dressStreet(b,tile,layout.network,features.get(tile.id)??[])
@@ -375,6 +442,7 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
       loose.geometry.boundingBox.expandByScalar(6)
       trim.bounds.union(loose.geometry.boundingBox)
     }
+    tile.loose.push(...posts)
     reflections(tile,weather,finish,true)
     tile.people=countyWalks(tile,features.get(tile.id)??[],layout,b.solids,b.atStop)
     // Street furniture may be owned by the block across a tile seam.
@@ -687,6 +755,7 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
     }
   }}
   return {stream,select,reflectShore,prepareLayers,sidewalks,viewFor,shadowGround:contactGround(tiles),dispose(){
+    delete b.solids.outage
     if(assembling){
       retireModels(assembling)
       releaseCourts(assembling)

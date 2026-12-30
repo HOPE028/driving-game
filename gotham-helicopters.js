@@ -36,15 +36,37 @@ function spotlight(root,map){
   })
   const mesh=new T.Mesh(geometry,material)
   mesh.name='Gotham · patrol searchlight'
-  root.add(mesh)
+  // A gimballed lens under the nose follows the same target as the
+  // shaft. Its housing occludes the light when viewed from above.
+  const pod=new T.Mesh(new T.SphereGeometry(.221,18,12),new T.ShaderMaterial({
+    vertexShader:`
+      varying vec3 axis;
+      void main(){
+        axis=normal;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+      }`,
+    fragmentShader:`
+      varying vec3 axis;
+      void main(){
+        float lat=normalize(axis).y;
+        vec3 paint=vec3(.038,.057,.091)*(.88+.68*lat);
+        if(abs(lat)<.059||abs(lat+.63)<.056)paint=vec3(.25,.32,.37);
+        if(lat<-.72)paint=vec3(1.7,2.5,3.2)*(.65+.35*step(-.97,lat));
+        gl_FragColor=vec4(paint,1.);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`
+  }))
+  pod.name='Gotham · searchlight gimbal'
+  root.add(mesh,pod)
   const down=new T.Vector3(0,-1,0),lens=new T.Vector3(),direction=new T.Vector3()
   return (craft,flight)=>{
-    mesh.visible=craft.visible
+    mesh.visible=pod.visible=craft.visible
     if(!mesh.visible){
       patrolLens.value.w=1e5
       return
     }
-    lens.set(0,.6,1.3).applyQuaternion(craft.quaternion).add(craft.position)
+    lens.set(0,.46,1.3).applyQuaternion(craft.quaternion).add(craft.position)
     const {aimX,aimY,aimZ}=flight
     direction.set(aimX,aimY,aimZ).sub(lens)
     const distance=direction.length(),angle=Math.min(.166,6.5/distance)
@@ -53,6 +75,8 @@ function spotlight(root,map){
     patrolAxis.value.set(direction.x,direction.y,direction.z,angle)
     mesh.position.copy(lens)
     mesh.quaternion.setFromUnitVectors(down,direction)
+    pod.position.copy(lens)
+    pod.quaternion.copy(mesh.quaternion)
     const depth=distance*(1+angle/Math.max(.15,-direction.y))
     mesh.scale.set(angle*depth,depth,angle*depth)
   }
@@ -85,19 +109,21 @@ function blades(uniforms){
   return disc
 }
 
-function helicopter(root,geometry,layout,spawn,news,beam){
+function helicopter(root,geometry,layout,spawn,news,probe,beam){
   const uniforms={beacon:{value:0},flash:{value:0},revolution:{value:0}}
   const group=new T.Group()
   group.name=news?'Gotham · channel 8':'Gotham · air patrol'
-  group.add(helicopterBody(geometry,uniforms,news),positionLights(uniforms,news),blades(uniforms))
+  group.add(helicopterBody(geometry,uniforms,news,probe),positionLights(uniforms,news),blades(uniforms))
   root.add(group)
   let start=0,flight=patrolPlan(layout,spawn,news),anchor=spawn,previous=0,retry=0
-  return (time,car)=>{
+  let hold=0
+  return (time,car,incidents)=>{
+    const dt=Math.max(0,time-previous)
     const dist=(car.x-anchor.x)**2+(car.z-anchor.z)**2
     const out=(car.x-group.position.x)**2+(car.z-group.position.z)**2>850**2
     if(time<previous){
       flight=patrolPlan(layout,spawn,news)
-      start=retry=0
+      start=retry=hold=0
       anchor=spawn
     }else if(time>=retry&&(!flight||dist>1024**2&&out)){
       const next=patrolPlan(layout,car,news)
@@ -108,9 +134,25 @@ function helicopter(root,geometry,layout,spawn,news,beam){
       }
       retry=time+2
     }
+    // Slow into an orbit as ground units approach. Change the patrol
+    // clock continuously, so neither the hull nor its sound jumps.
+    const target=incidents?.units[0]
+    const active=target&&!target.loose&&target.speed>2&&Math.hypot(car.x-target.x,car.z-target.z)<278
+    hold+=((active?.87:0)-hold)*(1-Math.exp(-dt*1.6))
+    start=Math.min(time,start+hold*dt)
     previous=time
     const path=flight?.(time-start)
     if(path){
+      path.vx*=1-hold
+      path.vz*=1-hold
+      if(target){
+        const range=Math.hypot(target.x-path.x,target.z-path.z)
+        const focus=Math.min(1,hold*1.32)*Math.max(0,Math.min(1,(96-range)/53))
+        path.aimX+=(target.x-path.aimX)*focus
+        path.aimZ+=(target.z-path.aimZ)*focus
+        path.aimY+=(target.groundY-path.aimY)*focus
+        path.siren=hold*Math.max(0,Math.min(1,(292-range)/108))
+      }
       group.position.set(path.x,path.y,path.z)
       group.rotation.set(path.pitch,path.yaw,path.bank,'YXZ')
     }
@@ -128,11 +170,11 @@ export async function loadHelicopters(){
   const {scene}=await streetLoader().loadAsync('./models/gotham/light-helicopter.glb')
   const geometry=airframe(scene)
   return (root,city,spawn,lighting)=>{
-    const patrol=helicopter(root,geometry,city,spawn,false,spotlight(root,lighting.map))
-    const news=helicopter(root,geometry,city,spawn,true)
+    const patrol=helicopter(root,geometry,city,spawn,false,lighting.probe,spotlight(root,lighting.map))
+    const news=helicopter(root,geometry,city,spawn,true,lighting.probe)
     return {
-      update(time,car){
-        this.near=patrol(time,car)
+      update(time,car,incidents){
+        this.near=patrol(time,car,incidents)
         news(time,car)
       }
     }

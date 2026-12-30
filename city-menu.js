@@ -59,6 +59,15 @@ export function setupCityMenu(confirm){
   }
   el('cityTime').onchange=updateSky
   const traffic=choices(el('cityDensity'),'traffic',trafficChoices)
+  const action=choices(el('cityStreetAction'),'action',[['off','Off'],['chases','Chases'],['full','Full']])
+  function updateAction(){
+    const empty=traffic.value==='empty'
+    const detail=action.value==='off'?'No pursuits or cries':
+      empty?action.value==='full'?'Pedestrian cries only':'No pursuits with traffic off':
+      action.value==='full'?'Chases, gunfire and screams':'Pursuits and sirens only'
+    el('cityActionHelp').textContent='Night drive · '+detail
+  }
+  el('cityDensity').onchange=el('cityStreetAction').onchange=updateAction
   const graphics=choices(el('cityVisuals'),'visuals',[['performance','Performance'],['max','Max Max Max'],['ultra','Max Max Max +']])
   const switcher=el('cityChoice')
   const buttons=[...switcher.querySelectorAll('button')]
@@ -131,7 +140,10 @@ export function setupCityMenu(confirm){
     if(locked!==el('cityTime').disabled)time.value=locked?true:hikariTime
     updateSky()
     el('cityTime').disabled=locked
-    el('cityTime').querySelector('legend').textContent=locked?'Night drive':'Time of day'
+    el('cityTime').hidden=locked
+    el('cityStreetAction').hidden=el('cityActionHelp').hidden=!locked
+    rows[2]=locked?action:time
+    updateAction()
     help.textContent=layout.county
       ?'Max Max Max + unlocks Gotham 4K in Driving settings → Display. Zoom the map for exits, piers and freight gates. Stay in the shallows. Deep water ends your drive.'
       :locked?'Max Max Max + reflects traffic on wet roads. Orange shorelines mark open water. Entering it ends the drive.':dayHelp
@@ -172,7 +184,7 @@ export function setupCityMenu(confirm){
   el('cityStart').onclick=()=>confirm({
     district:origin.value,traffic:traffic.value,rain:weather.value,
     night:layout.night?hikariTime:time.value,ultra:graphics.value==='ultra'
-  },graphics.value==='performance'?'performance':'max')
+  },graphics.value==='performance'?'performance':'max',action.value)
   let row,direction
   const rows=[{focus:()=>origin.focus(),cycle(step){
     select(list[(origin.selectedIndex+step+list.length)%list.length].id)
@@ -184,11 +196,10 @@ export function setupCityMenu(confirm){
     if(direction===key)return
     direction=key
     if(key<0)return
-    if(key<14){
-      do{row=(row+(key===12?-1:1)+rows.length)%rows.length}while(rows[row]===time&&layout.night)
-    }
+    if(key<14)row=(row+(key===12?-1:1)+rows.length)%rows.length
     else rows[row].cycle(key===14?-1:1)
     if(rows[row]===time)updateSky()
+    if(rows[row]===action||rows[row]===traffic)updateAction()
     rows[row].focus()
   }
   function show(prefs,spec,paused,id){
@@ -197,9 +208,10 @@ export function setupCityMenu(confirm){
     const setup=cityForMap(prefs,id)
     el('cityTime').disabled=false
     time.value=setup.night
-    select(setup.district)
     weather.value=setup.rain
     traffic.value=setup.traffic
+    action.value=['off','chases'].includes(prefs.gothamAction)?prefs.gothamAction:'full'
+    select(setup.district)
     graphics.value=setup.ultra?'ultra':prefs.mapDetail
     el('cityCar').textContent=spec.displayName
     el('cityStart').querySelector('span').textContent=paused?'Start new drive':'Select map'

@@ -5,7 +5,7 @@ const clamp=(t,low,high)=>Math.max(low,Math.min(high,t))
 
 // Find a flight corridor on the actual survey. The original city has
 // independent blocks joined at corners, the county has measured roads.
-function streetLine(layout,position,dx,dz){
+export function streetLine(layout,position,dx,dz){
   const links=layout.roads
   const {x,z}=position
   let closest,score=Infinity
@@ -45,7 +45,7 @@ function streetLine(layout,position,dx,dz){
   return {width:8,length,line,sample:s=>roadSample(line,s)}
 }
 
-function corridor(layout,position){
+export function corridor(layout,position){
   const {x,z,yaw}=position,dx=-Math.sin(yaw),dz=-Math.cos(yaw)
   const y=position.groundY??position.y??layout.locate(x,z,position.level).baseY
   let best=Infinity,route

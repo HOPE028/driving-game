@@ -4,7 +4,8 @@ import {vacant} from './gotham-network.js'
 import {axis} from './gotham-terminal.js'
 import {pylon} from './gotham-pylons.js'
 
-const sizes={barrel:[.57,.57,.94],bin:[.7,.74,1.11],sack:[.64,.54,.68],crate:[.86,.76,.72],hurdle:[1.85,.6,1.04]}
+const sizes={barrel:[.57,.57,.94],bin:[.7,.74,1.11],sack:[.64,.54,.68],crate:[.86,.76,.72],hurdle:[1.85,.6,1.04],
+  sign:[.118,.118,2.75],meter:[.22,.22,1.39],bollard:[.235,.235,.99]}
 const gray=0x394450,black=0x171d28,orange=0xf36927,white=0xefe8d6
 
 // Each object in this tile shares one material. Only the few actually
@@ -20,8 +21,44 @@ export function looseItem(b,id,kind,x,z,rx,rz,base=.08){
   const tint=hash(Math.floor(x),Math.floor(z))
   const box=(u,y,v,W,H,D,color)=>f.box(u,y+base,v,W,H,D,color,mat)
   const wall=(u,y,v,W,H,color)=>f.wall(mat,u,y+base,v,W,H,undefined,color)
-  const obj=b.solids.fixture(kind,x,z,w,d,base+h,[mat],()=>{
-    if(kind==='barrel'){
+  const obj=b.solids.fixture(kind,x,z,w,d,base+h,[mat],(joint,fixture,separate)=>{
+    if(kind==='sign'||kind==='meter'||kind==='bollard'){
+      fixture.bolted=true
+      const steel=0x73808b,silver=0xc4c7be
+      box(0,.042,0,w+.13,.084,d+.13,black)
+      for(const side of [-1,1])for(const k of [-1,1])
+        box(side*w*.49,.093,k*w*.49,.024,.026,.024,steel)
+      if(kind==='bollard'){
+        box(0,.466,0,.208,.86,.208,gray)
+        box(0,.91,0,.228,.116,.228,black)
+        box(0,.972,0,.19,.027,.19,steel)
+        for(const y of [.665,.778])box(0,y,0,.21,.066,.21,tint%2?0xffac1d:white)
+      }else if(kind==='meter'){
+        box(0,.54,0,.105,1.06,.116,steel)
+        box(0,.182,0,.169,.275,.169,black)
+        separate()
+        box(0,1.164,0,.254,.417,.221,gray)
+        box(0,1.315,0,.283,.143,.244,steel)
+        box(0,1.304,0,.234,.104,.266,black)
+        box(-.04,1.304,0,.116,.049,.273,tint%3?0x9de796:0xe6544f)
+        box(0,1.135,0,.172,.036,.233,black)
+        box(.054,1.04,0,.032,.063,.229,silver)
+      }else{
+        box(0,1.114,0,.069,2.21,.071,steel)
+        box(0,.212,0,.112,.378,.112,gray)
+        separate()
+        box(0,2.332,0,.612,.828,.046,silver)
+        for(const k of [-1,1]){
+          box(0,2.332,.026*k,.583,.797,.01,0xe7ebdc)
+          const ink=tint%3?0x18574a:0xb81a27
+          box(0,2.624,.034*k,.553,.152,.011,ink)
+          for(const y of [2.284,2.198,2.139])box(0,y,.034*k,y>2.2?.458:.314,.028,.011,ink)
+          box(0,2.026,.034*k,.478,.046,.011,ink)
+          for(let i=0;i<3;i++)box((.196-i*.027)*k,2.026,.034*k,.038,.066+.046*i,.011,ink)
+        }
+        for(const y of [2.429,2.046])box(0,y,0,.032,.03,.102,gray)
+      }
+    }else if(kind==='barrel'){
       const n=b.ultra?16:10
       const enamel=[0x953f33,0x355e74,0x766433][tint%3]
       const section=[[0,.283],[.043,.283],[.058,.268],[.272,.268],[.283,.285],[.315,.285],
@@ -41,8 +78,6 @@ export function looseItem(b,id,kind,x,z,rx,rz,base=.08){
     }else if(kind==='bin'){
       const body=[0x23574c,0x2c475c,0x565e63][tint%3]
       box(0,.51,0,.61,.91,.64,body)
-      box(0,.99,0,.69,.1,.72,black)
-      box(0,1.044,.02,.53,.065,.59,body)
       for(const u of [-.26,.26]){
         box(u,.128,.25,.1,.21,.22,black)
         box(u,.54,-.33,.033,.7,.054,gray)
@@ -51,12 +86,16 @@ export function looseItem(b,id,kind,x,z,rx,rz,base=.08){
       wall(0,.69,-.327,.27,.24,white)
       wall(0,.69,-.334,.17,.17,body)
       for(let i=0;i<3;i++)wall(0,.47-.052*i,-.33,.18-i*.025,.023,0xabada3)
+      separate()
+      box(0,.99,0,.69,.1,.72,black)
+      box(0,1.044,.02,.53,.065,.59,body)
     }else if(kind==='hurdle'){
       for(const side of [-1,1]){
         box(side*.74,.064,0,.21,.128,d,black)
         box(side*.74,.53,0,.093,.97,.13,orange)
       }
       for(const y of [.35,.8]){
+        separate()
         box(0,y,0,w,.21,.11,white)
         for(const j of [-1,1])for(let i=0;i<5;i++){
           const p=(dx,t)=>f.at(i*.35-.84+dx+.14*t,base+y-.106+t*.212,.059*j)
@@ -65,14 +104,23 @@ export function looseItem(b,id,kind,x,z,rx,rz,base=.08){
       }
     }else if(kind==='crate'){
       const wood=tint%2?0xac7741:0x967053
-      box(0,h/2,0,w-.06,h,d-.11,wood)
+      separate()
+      box(0,.045,0,w-.06,.09,d-.11,wood)
       for(const s of [-1,1]){
-        for(let i=0;i<4;i++)box(0,.12+i*.166,s*.342,w,.133,.06,0xc19263)
-        box(s*.33,.36,0,.083,.72,.761,wood)
-        box(s*.28,h,0,.102,.04,d,wood)
+        for(let i=0;i<4;i++){
+          separate()
+          box(0,.12+i*.166,s*.342,w,.133,.06,0xc19263)
+          if(i===2&&s===-1){
+            wall(.05,.443,-.376,.18,.12,white)
+            for(let j=0;j<5;j++)wall(j*.023,.44,-.383,.012,.077,gray)
+          }
+        }
+        separate()
+        box(s*.371,.36,0,.083,.72,.637,wood)
+        separate()
+        box(s*.207,h,0,.415,.056,d,wood)
+        box(s*.267,h+.041,0,.084,.032,d,0xc19263)
       }
-      wall(.05,.39,-.376,.18,.23,white)
-      for(let i=0;i<5;i++)wall(i*.023,.38,-.383,.012,.11,gray)
     }else{
       const point=(j,r,y)=>f.at(r*Math.sin(j*.785)+.07*y,base+y,.81*r*Math.cos(j*.785))
       for(let i=0;i<8;i++){
@@ -86,6 +134,31 @@ export function looseItem(b,id,kind,x,z,rx,rz,base=.08){
   obj.streetId=id
   obj.baseY=base
   return obj
+}
+
+// Midtown uses a single mesh for temporary objects and cones. Clear
+// the area around signals, station entrances and lamp standards first.
+export function curbFurniture(b,layout){
+  const batch={frame:b.frame,solids:b.solids,loose:b.pylons}
+  const kinds=['sign','meter','bin','bollard','meter','bin','sign','crate']
+  let serial=0
+  for(const {edges,j} of layout.blocks){
+    if(j===2)continue
+    for(const {x,z,dx,dz,len} of edges){
+      if(len<30||dx*dz)continue
+      const frame=b.frame(x,z,-dx,-dz)
+      const count=Math.ceil(len/52)
+      for(let i=0;i<count;i++){
+        const seed=hash(Math.floor(x+.5)+i,Math.floor(z+.5))
+        const kind=kinds[seed%kinds.length]
+        const u=-len*(i+.34+.24*((seed>>>9)%10)/10)/count
+        const [X,,Z]=frame.at(u,0,kind==='crate'?1.16:.86)
+        let busy=false
+        b.solids.query(X-.84,Z-.84,X+.84,Z+.84,()=>{busy=true})
+        if(!busy)looseItem(batch,'midtown/'+serial++,kind,X,Z,-dx,-dz,.15)
+      }
+    }
+  }
 }
 
 export function dressStreet(b,tile,network,sites){
@@ -132,6 +205,11 @@ export function dressStreet(b,tile,network,sites){
     if(lot.inner)continue
     const {width:w,depth:d,address:id,seed}=lot
     const work=lot.service||lot.use==='freight'||lot.use==='yard'
+    if(!work&&w>8&&seed%4===0){
+      const post=['meter','sign','bollard'][Math.floor(seed/4)%3]
+      place(id+'/post',lot,-w*.31,-d/2-3.29,post)
+      if(post==='bollard')place(id+'/post2',lot,-w*.31+1.91,-d/2-3.29,post)
+    }
     if(!work&&seed%5>1)continue
     const u=w*.5-1,v=-d/2-(lot.service?1:2.62)
     const type=work?['crate','bin','hurdle','pylon'][seed%4]:'bin'

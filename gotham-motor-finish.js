@@ -7,7 +7,7 @@ import {patrolLight,searchlight} from './gotham-searchlight.js'
 const varyings=`
   varying vec3 cabWorld,cabNormal,cabLocal,cabLight;
   varying vec3 bodyAxis;
-  flat varying float panelType,booking;
+  flat varying float panelType,booking,patrolCar;
 `
 const vertex=`
   attribute vec4 lightState;
@@ -55,6 +55,24 @@ const trim=`
     diffuseColor.rgb=mix(diffuseColor.rgb,badge.rgb,badge.a);
   }
   if(signBoard&&face)diffuseColor.rgb=badge.rgb;
+  if(patrolCar>.5&&panelType==1.){
+    float belt=tailCentre.y>1.?.71:.618;
+    vec2 markUv=vec2(.5-sign(cabLocal.x)*cabLocal.z/1.98,.5+(belt-cabLocal.y)/.593);
+    if(abs(bodyAxis.x)>.61&&all(greaterThan(markUv,vec2(0.)))&&all(lessThan(markUv,vec2(1.)))){
+      vec2 uv=(vec2(8.,6.)+markUv*vec2(632.,146.))/1024.;
+      vec3 livery=texture2D(map,vec2(uv.x,1.-uv.y)).rgb;
+      diffuseColor.rgb=livery*mix(vec3(.13),vec3(1.),smoothstep(.12,.32,badge.r+1.-badge.a));
+    }
+    if(face&&rear>.5&&!registration){
+      float height=tailCentre.y>1.?1.08:.886;
+      vec2 label=vec2(.5+cabLocal.x/1.11,.5+(height-cabLocal.y)/.244);
+      if(all(greaterThan(label,vec2(0.)))&&all(lessThan(label,vec2(1.)))){
+        vec2 uv=(vec2(675.,39.)+label*vec2(324.,68.))/1024.;
+        vec4 decal=texture2D(map,vec2(uv.x,1.-uv.y));
+        diffuseColor.rgb=mix(diffuseColor.rgb,decal.rgb,decal.a);
+      }
+    }
+  }
 `
 
 const finish=`
@@ -117,7 +135,8 @@ export function motorFinish(lighting,layer,trimSheet){
     turnWheels(shader)
     shader.vertexShader=varyings+vertex+shader.vertexShader.replace('#include <color_vertex>',`
       #include <color_vertex>
-      vColor.rgb=finish==1.?instanceColor.rgb:finish==2.?vec3(.025,.042,.071):color.rgb;
+      patrolCar=instanceColor.r<0.?1.:0.;
+      vColor.rgb=finish==1.?abs(instanceColor.rgb):finish==2.?vec3(.025,.042,.071):color.rgb;
       cabLight=lamps(finish);
       panelType=finish;
       cabLocal=position;

@@ -7,6 +7,7 @@ import {actors,animate,bodyPoints,boneRows,boneCount,headTurn} from '../gotham-s
 import {openPath,midtownWalks,countyWalks,thresholdHeight} from '../gotham-footpaths.js'
 import {pedestrianHit,fallFrom,advanceFall} from '../gotham-falls.js'
 import {streetActivity} from '../gotham-walking.js'
+import {StreetIncidents} from '../gotham-incidents.js'
 import {gotham} from '../gotham-layout.js'
 import {countyStarts} from '../gotham-county.js'
 import {vacant} from '../gotham-network.js'
@@ -224,12 +225,22 @@ test('slow approach allows time to move and a fast contact resets cleanly with a
     const p=human(),vehicle={...car(),z:14,vz:-speed}
     const sim=streetActivity({people:[p]},new CityProps(ground),ground,()=>actors[1])
     const traffic={time:0,cars:[]}
+    const incidents=new StreetIncidents(gotham,[],'full','empty')
+    incidents.reset(traffic)
     for(let i=0;i<480;i++){
       vehicle.z-=speed*stepSize
       traffic.time+=stepSize
       sim.step(stepSize,vehicle,traffic)
     }
     assert.equal(sim.fallen.size,speed===4?0:1)
+    assert.deepEqual(incidents.cues.map(c=>c.kind),speed===4?[]:['scream','hurt'])
+    if(speed===26){
+      const [impact,landing]=incidents.cues
+      assert.equal(impact.voice,actors[1].id)
+      assert.equal(landing.voice,impact.voice)
+      assert.ok(landing.time>impact.time+.8&&landing.y<ground()+.4)
+      assert.ok(landing.z<impact.z)
+    }
     sim.reset()
     assert.equal(sim.fallen.size,0)
     assert.ok(!p.fall&&!p.look&&!p.move&&!p.pose)
@@ -262,6 +273,8 @@ test('witnesses stop and follow the fall while people on a different deck keep w
   const subject=human(),witness={...human(),x:4},above={...human(),x:4,y:8}
   const sim=streetActivity({people:[subject,witness,above]},new CityProps(ground),ground,()=>actors[0])
   const vehicle=car(),traffic={time:0,cars:[]}
+  const incidents=new StreetIncidents(gotham,[],'full','empty')
+  incidents.reset(traffic)
   for(let i=0;i<44;i++){
     vehicle.z-=stepSize*24
     traffic.time+=stepSize
@@ -271,6 +284,73 @@ test('witnesses stop and follow the fall while people on a different deck keep w
   assert.equal(witness.watch.fall,subject.fall)
   assert.ok(witness.look.z<0&&witness.delay>0)
   assert.ok(!above.watch&&!above.look)
+  for(let i=0;i<58;i++){
+    vehicle.z-=stepSize*24
+    traffic.time+=stepSize
+    sim.step(stepSize,vehicle,traffic)
+  }
+  assert.deepEqual(incidents.cues.map(c=>c.kind),['scream','alarm'])
+  assert.equal(incidents.cues[1].x,witness.x)
   sim.reset()
   assert.ok(!witness.watch&&!witness.look)
+})
+
+test('a nearby shot causes one delayed alarm on this street, without an injury or repeated panic',()=>{
+  const p=human(),friend={...p,x:3},above={...p,y:8},far={...p,x:45}
+  const sim=streetActivity({people:[p,friend,above,far]},new CityProps(ground),ground,()=>actors[0])
+  const traffic={time:0,cars:[]},vehicle={...car(),z:10,vz:0}
+  const incidents=new StreetIncidents(gotham,[],'full','normal')
+  incidents.reset(traffic)
+  incidents.shot=incidents.cue('shot',0,1.1,5,1)
+  for(let i=0;i<480;i++){
+    traffic.time+=stepSize
+    sim.step(stepSize,vehicle,traffic)
+    if(i===3)assert.ok(p.alarm&&!p.look)
+    if(i===60){
+      assert.ok(p.alarm.acted&&friend.alarm.acted&&p.look)
+      assert.ok(!above.alarm&&!far.alarm)
+    }
+  }
+  assert.equal(sim.fallen.size,0)
+  assert.deepEqual(incidents.cues.map(c=>c.kind),['shot','alarm'])
+  assert.ok(!p.alarm&&!friend.alarm)
+  sim.reset()
+  assert.ok(!p.heard)
+})
+
+test('a light contact has one short reaction even if a witness just cried out',()=>{
+  for(const mode of ['full','chases','off']){
+    const p=human(),sim=streetActivity({people:[p]},new CityProps(ground),ground,()=>actors[0])
+    const traffic={time:0,cars:[]},vehicle={...car(),vz:-4}
+    const incidents=new StreetIncidents(gotham,[],mode,'empty')
+    incidents.reset(traffic)
+    incidents.cry(p,1.5,actors[1].id,.55,true)
+    for(let i=0;i<240;i++){
+      vehicle.z-=stepSize*4
+      traffic.time+=stepSize
+      sim.step(stepSize,vehicle,traffic)
+    }
+    assert.equal(sim.fallen.size,1)
+    assert.deepEqual(incidents.cues.map(c=>c.kind),mode==='full'?['alarm','hurt']:[])
+  }
+})
+
+test('witnesses flinch at a hard crash but ignore cones, remote streets and other decks',()=>{
+  const person={...human(),style:.74},beyond={...human(),x:25},above={...human(),y:8}
+  const sim=streetActivity({people:[person,beyond,above]},new CityProps(ground),ground,()=>actors[1])
+  const traffic={time:0,cars:[]},vehicle={...car(),z:14,vz:0}
+  const incidents=new StreetIncidents(gotham,[],'full','empty')
+  incidents.reset(traffic)
+  incidents.impact({x:0,z:4,closing:20},0,{kind:'pylon'})
+  incidents.impact({x:0,z:4,closing:2},0,{kind:'lamp',bolted:true})
+  assert.ok(!incidents.warning())
+  incidents.impact({x:0,z:4,closing:20},0,{kind:'lamp',bolted:true})
+  for(let i=0;i<120;i++){
+    traffic.time+=stepSize
+    sim.step(stepSize,vehicle,traffic)
+  }
+  assert.ok(person.alarm.acted&&!above.alarm&&!beyond.alarm)
+  assert.deepEqual(incidents.cues.map(c=>c.kind),['alarm'])
+  assert.ok(!incidents.warning())
+  assert.equal(sim.fallen.size,0)
 })

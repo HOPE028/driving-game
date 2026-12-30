@@ -85,13 +85,15 @@ export function animate(points,actor,p,pose,time,umbrella=false){
   const step=Math.cos(phase)*pace,weight=Math.sin(phase)*pace
   const lean=.019*Math.sin(beat*.47)*(1-pace)+.029*weight
   const sway=.019*weight+.009*Math.sin(beat*.6)
-  const age=p.watch?time-p.watch.start:-1
+  const warning=p.alarm??p.watch
+  const age=warning?time-warning.start:-1
   const recoil=age<0?0:smooth(clamp(age*5))*(1-smooth(clamp((age-.51)/1.26)))
-  const drop=.018+.056*step*step+.008*pace+.062*recoil
+  const duck=p.alarm?recoil:0
+  const drop=.018+.056*step*step+.008*pace+.062*recoil+.154*duck
   const breathe=.005*Math.sin(beat)
   const twist=.086*step+.039*Math.sin(beat*.59)
   const upper=bind[0].y-drop+breathe
-  const forward=bind[0].z+.036*pace-.068*recoil
+  const forward=bind[0].z+.036*pace-.068*recoil+.138*duck
   points[0].set(sway+lean,upper,forward)
   points[16].set(sway+lean,upper-.18,forward+.13)
   const phone=p.role==='phone'&&!umbrella&&!pose.moving
@@ -108,8 +110,8 @@ export function animate(points,actor,p,pose,time,umbrella=false){
     if(i===2&&umbrella){
       swing=.38;curl=1.58;apart=-.095
     }else if(recoil){
-      swing+=recoil*(.77+.12*s)
-      curl+=recoil*(1.69-.14*s)
+      swing+=recoil*(.77+.12*s)+.51*duck
+      curl+=recoil*(1.69-.14*s)+.53*duck
       apart+=.17*recoil
     }else if(i===2&&phone){
       swing=.44;curl=1.98;apart=-.14
@@ -126,7 +128,7 @@ export function animate(points,actor,p,pose,time,umbrella=false){
     }
     const a=lengths[i+1],b=lengths[i+2]
     elbow.set(shoulder.x+s*(.033+a*apart),shoulder.y-a*Math.cos(swing),shoulder.z+a*Math.sin(swing))
-    const inward=i===2&&(phone||umbrella)?.092:chat?.042:.004
+    const inward=i===2&&(phone||umbrella)?.092:chat?.042:.004+.111*duck
     hand.set(elbow.x-s*inward,elbow.y-b*Math.cos(swing+curl),elbow.z+b*Math.sin(swing+curl))
 
     const hip=points[i+3],knee=points[i+4],ankle=points[i+5],toe=points[i+6]
