@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import {createHash} from 'node:crypto'
 import {fileURLToPath} from 'node:url'
 import {resolve} from 'node:path'
 import {readFile} from 'node:fs/promises'
@@ -14,6 +15,43 @@ export async function analyticsTest(page) {
   const root = fileURLToPath(new URL('../', import.meta.url))
   const html = (await readFile(resolve(root, 'index.html'), 'utf8'))
     .replace(/posthogToken: '[^']*'/, "posthogToken: 'phc_test'")
+  const mockSdk = `
+    window.posthog = {
+      hits: [], inits: 0, out: false,
+      init(token, config) {
+        if (token !== 'phc_test') throw new Error('Unexpected configuration')
+        this.inits++
+        this.config = config
+        if (config.capture_pageview === true) this.capture('$pageview')
+        return this
+      },
+      onFeatureFlags(callback) { callback(['velocity-drive-label']); return () => {} },
+      getFeatureFlag() { return 'test' },
+      getActiveMatchingSurveys(callback) {
+        callback([{type:'api', id:crypto.randomUUID(), questions:[
+          {id:crypto.randomUUID(), type:'rating', scale:5, question:'How would you rate Velocity?'}
+        ]}])
+      },
+      capture(event, props = {}) {
+        const result = this.config.before_send({event, properties: {
+          ...props, $current_url: location.href, $referrer: document.referrer, username: 'private'
+        }})
+        if (result) this.hits.push(result)
+      },
+      set_config(changes) { Object.assign(this.config, changes) },
+      has_opted_out_capturing() { return this.out },
+      opt_in_capturing() { this.out = false },
+      opt_out_capturing() { this.out = true },
+      shutdown() { this.stopped = true },
+      stopSessionRecording() { this.stopped = true }
+    }
+  `
+  // Keep the browser's integrity check active for the exact bytes served by the mock.
+  const mockIntegrity = 'sha384-' + createHash('sha384').update(mockSdk).digest('base64')
+  const loader = await readFile(resolve(root, 'analytics.js'), 'utf8')
+  const mockLoader = loader.replace(/const sdkIntegrity = 'sha384-[A-Za-z0-9+/]{64}'/,
+    `const sdkIntegrity = '${mockIntegrity}'`)
+  assert.notEqual(mockLoader, loader, 'Expected a pinned PostHog script in analytics.js')
   const requests = [], scripts = [], errors = []
   let block = false
   // Use the standard performance circuit and a drift-capable car on all reloads.
@@ -30,36 +68,7 @@ export async function analyticsTest(page) {
       return route.abort('blockedbyclient')
     if (url === sdk) {
       scripts.push(await request.allHeaders())
-      return route.fulfill({contentType:'text/javascript', headers:{'access-control-allow-origin':'*'}, body:`
-        window.posthog = {
-          hits: [], inits: 0, out: false,
-          init(token, config) {
-            if (token !== 'phc_test') throw new Error('Unexpected configuration')
-            this.inits++
-            this.config = config
-            if (config.capture_pageview === true) this.capture('$pageview')
-            return this
-          },
-          onFeatureFlags(callback) { callback(['velocity-drive-label']); return () => {} },
-          getFeatureFlag() { return 'test' },
-          getActiveMatchingSurveys(callback) {
-            callback([{type:'api', id:crypto.randomUUID(), questions:[
-              {id:crypto.randomUUID(), type:'rating', scale:5, question:'How would you rate Velocity?'}
-            ]}])
-          },
-          capture(event, props = {}) {
-            const result = this.config.before_send({event, properties: {
-              ...props, $current_url: location.href, $referrer: document.referrer, username: 'private'
-            }})
-            if (result) this.hits.push(result)
-          },
-          set_config(changes) { Object.assign(this.config, changes) },
-          has_opted_out_capturing() { return this.out },
-          opt_in_capturing() { this.out = false },
-          opt_out_capturing() { this.out = true },
-          stopSessionRecording() { this.stopped = true }
-        }
-      `})
+      return route.fulfill({contentType:'text/javascript', headers:{'access-control-allow-origin':'*'}, body:mockSdk})
     }
     if (url === tag) {
       requests.push(await request.allHeaders())
@@ -69,13 +78,14 @@ export async function analyticsTest(page) {
     if (url.startsWith(site)) {
       if (new URL(url).pathname === '/driving-game/') return route.fulfill({contentType:'text/html', body:html})
       const path = resolve(root, new URL(url).pathname.slice('/driving-game/'.length) || 'index.html')
+      if (path === resolve(root, 'analytics.js')) return route.fulfill({contentType:'text/javascript', body:mockLoader})
       if (path.startsWith(root)) return route.fulfill({path})
     }
     errors.push('Unexpected request ' + url)
     await route.abort()
   })
 
-  async function check(total) {
+  async function check(total, expectedInits = 1) {
     if (total) await page.waitForFunction(() => window.posthog?.inits)
     const queue = await page.evaluate(() => Array.from(window.dataLayer || [], args => Array.from(args)))
     assert.deepEqual(errors, [])
@@ -83,8 +93,9 @@ export async function analyticsTest(page) {
     assert.equal(scripts.length, total)
     for (const headers of [...requests, ...scripts]) assert.equal(headers.referer, undefined)
     if (!total) return assert.deepEqual(queue, [])
+    assert.equal(await page.getAttribute(`script[src="${sdk}"]`, 'integrity'), mockIntegrity)
     const {hits,inits} = await page.evaluate(() => ({hits:posthog.hits,inits:posthog.inits}))
-    assert.equal(inits, 1)
+    assert.equal(inits, expectedInits)
     assert.equal(hits[0].event, '$pageview')
     assert.equal(hits[0].properties.$current_url, site)
     assert.doesNotMatch(JSON.stringify(hits), /LocalTrackProbe|private|012345|example\.invalid/i)
@@ -121,20 +132,24 @@ export async function analyticsTest(page) {
   await page.fill('#profileName','LocalTrackProbe')
   await page.click('#saveDriver')
   await page.waitForSelector('#driverLabel:has-text("LocalTrackProbe")')
+  // Opening the garage mixer moves the controls out of the protected settings panel.
+  await page.click('#dismiss')
+  await page.click('#garage [popovertarget=soundMixer]')
+  await page.waitForSelector('#soundMixer #volumeControls')
   // Check real DOM ancestry too, as new garage buttons and lobby rows are
   // assembled in JS. The mock cannot validate the SDK's encoded snapshots.
   const exposed = await page.evaluate(() => {
     const {session_recording:rec, autocapture:auto} = posthog.config
     return ['driverButton','driverLabel','profilePanel','profileName','accountFrame',
       'worldPanel','worldStatus','timesPanel','wheelStart','lobbyPanel','lobbyYou','hud','rivals',
-      'result','view','cityMap'].filter(id => {
+      'controlsPanel','hardware','pausePanel','soundMixer','volumeControls','result','view','cityMap'].filter(id => {
       const node = document.getElementById(id)
       return !node?.closest(rec.blockSelector) || !node.closest(auto.css_selector_ignorelist.join(',')) ||
         node.closest(auto.css_selector_allowlist.join(','))
     })
   })
   assert.deepEqual(exposed, [])
-  await page.click('#dismiss')
+  await page.click('#soundMixer [popovertargetaction=hide]')
   assert.deepEqual(await page.evaluate(() => posthog.hits.map(hit => hit.event)), ['$pageview'])
   await page.click('#chooseTrack')
   await page.click('[data-circuit=city]')
@@ -197,7 +212,7 @@ export async function analyticsTest(page) {
   assert.equal(await page.evaluate(id => window['ga-disable-' + id], id), false)
   assert.ok(await page.evaluate(() => !posthog.out && !posthog.config.disable_persistence))
   assert.equal(await page.evaluate(() => localStorage.getItem('velocity.analytics')), 'allow')
-  await check(1)
+  await check(1, 2)
   if (size) await page.setViewportSize(size)
 
   await page.click('#visitSurvey summary')
@@ -225,7 +240,7 @@ export async function analyticsTest(page) {
   })
   assert.equal(heatmap?.[site]?.length, 1)
   assert.doesNotMatch(JSON.stringify(heatmap), /private|mousemove/)
-  await check(1)
+  await check(1, 2)
 
   // Third-party code must never see arbitrary URL credentials, even with saved allow.
   const referer = 'https://hope028.github.io/private?email=test%40example.invalid'

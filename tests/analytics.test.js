@@ -34,6 +34,8 @@ function page({settings = config, saved, suffix = '', blocked = false, account =
     }
   })
   if (blocked) Object.defineProperty(win, 'localStorage', {get() { throw new Error('Storage blocked') }})
+  // Location exposes the full href but not URL's username/password fields.
+  Object.defineProperties(win.location, {username:{value:undefined}, password:{value:undefined}})
   setupAnalytics(settings, win)
   const toggle = elements.visitToggle
   function choose(checked) {
@@ -47,8 +49,7 @@ function page({settings = config, saved, suffix = '', blocked = false, account =
     document.body.dataset.mode = 'drive'
     emit('velocity:play-start')
   }
-  function load() {
-    let out = false
+  function load({out = false, brokenConsent = false} = {}) {
     win.posthog = {
       init(token, options) { inits.push(token); this.config = options; return this },
       onFeatureFlags(callback) { this.flags = callback; return () => { this.unsubscribed = true } },
@@ -56,12 +57,19 @@ function page({settings = config, saved, suffix = '', blocked = false, account =
       getActiveMatchingSurveys(callback) { this.surveys = callback },
       opt_out_capturing() { out = true },
       opt_in_capturing() { out = false },
-      has_opted_out_capturing() { return out },
+      has_opted_out_capturing() {
+        if (brokenConsent) throw Error('Cannot read SDK preference')
+        return out
+      },
       stopSessionRecording() { this.stopped = true },
+      shutdown() { this.retired = true },
       set_config(options) { Object.assign(this.config, options) },
       capture(...args) { captures.push(args) }
     }
-    scripts.find(script => script.src === sdk).onload()
+    const script = scripts.find(script => script.src === sdk)
+    assert.match(script.integrity, /^sha384-[A-Za-z0-9+/]{64}$/)
+    assert.equal(script.crossOrigin, 'anonymous')
+    script.onload()
   }
   const urls = () => scripts.map(script => script.src).sort()
   return {win, elements, store, toggle, urls, inits, captures, choose, emit, play, load}
@@ -83,8 +91,14 @@ test('default visits load both providers and count only the first drive on this 
   assert.equal(win.posthog.has_opted_out_capturing(), true)
   assert.ok(win.posthog.stopped && win.posthog.config.disable_persistence)
   assert.equal(win.posthog.config.autocapture, false)
-  assert.equal(win.posthog.config.before_send({event:'$snapshot', properties:{}}), null)
+  assert.equal(win.posthog.config.before_send({event:'$pageview', properties:{}}), null)
+  assert.equal(win.posthog.config.before_send({event:'$snapshot', properties:{$snapshot_data:[{}], $snapshot_bytes:2}}), null)
+  const closed = win.posthog.config
+  assert.equal(win.posthog.retired, true)
   choose(true)
+  assert.equal(closed.fetch_options.signal.aborted, true)
+  assert.equal(win.posthog.config.fetch_options.signal.aborted, false)
+  assert.equal(win.posthog.config.capture_pageview, false)
   assert.equal(store.get(preference), 'allow')
   assert.equal(win[disabled], false)
   assert.equal(win.posthog.has_opted_out_capturing(), false)
@@ -93,7 +107,7 @@ test('default visits load both providers and count only the first drive on this 
   assert.ok(win.posthog.config.autocapture)
   play()
   assert.deepEqual(captures, [['game_started']])
-  assert.deepEqual(inits, [config.posthogToken])
+  assert.deepEqual(inits, [config.posthogToken, config.posthogToken])
   assert.deepEqual(urls(), [sdk, tag])
 })
 
@@ -120,6 +134,67 @@ test('withdrawal during SDK loading cancels initialization and any pending drive
   choose(true)
   assert.deepEqual(inits, [config.posthogToken])
   assert.deepEqual(captures, [])
+})
+
+test('a default visit cannot silently undo an existing PostHog opt-out', () => {
+  const {win, load, choose, captures, play} = page()
+  load({out:true})
+  assert.equal(win.posthog.has_opted_out_capturing(), true)
+  assert.equal(win.posthog.config.before_send({event:'$pageview'}), null)
+  play()
+  choose(false)
+  choose(true)
+  assert.equal(win.posthog.has_opted_out_capturing(), false)
+  assert.deepEqual(captures, [])
+  play()
+  assert.deepEqual(captures, [['game_started']])
+})
+
+test('a failed consent read closes the filter, recorder and SDK persistence', () => {
+  const {win, load, choose} = page()
+  load({brokenConsent:true})
+  assert.equal(win.posthog.stopped, true)
+  assert.equal(win.posthog.config.disable_persistence, true)
+  assert.equal(win.posthog.config.before_send({event:'$pageview'}), null)
+  choose(false)
+  assert.equal(win[disabled], true)
+})
+
+test('an invite consumed before the storage event sees the latest opt-out', () => {
+  const {win, store, urls, emit} = page({suffix:'#race=012345'})
+  store.set(preference, 'decline')
+  win.location.hash = ''
+  emit('velocity:invite-consumed')
+  assert.deepEqual(urls(), [])
+})
+
+test('a private history entry blocks capture immediately and a later decline still expires GA cookies', () => {
+  const {win, emit, load, choose} = page()
+  load()
+  win.location.href = 'https://hope028.github.io/account'
+  assert.equal(win.posthog.config.before_send({event:'$pageview'}), null)
+  emit('popstate')
+  assert.equal(win.posthog.stopped, true)
+  assert.equal(win[disabled], true)
+  choose(false)
+  assert.match(win.document.cookie, /Max-Age=0/)
+})
+
+test('a temporary fragment retires the old transport without overriding the saved choice', () => {
+  const {win, store, emit, load, play, captures} = page()
+  load()
+  const old = win.posthog.config
+  win.location.hash = '#private'
+  emit('hashchange')
+  assert.equal(old.fetch_options.signal.aborted, true)
+  assert.equal(store.has(preference), false)
+  assert.equal(win.posthog.has_opted_out_capturing(), false)
+  win.location.hash = ''
+  emit('hashchange')
+  assert.equal(old.before_send({event:'$pageview'}), null)
+  assert.equal(win.posthog.config.capture_pageview, false)
+  play()
+  assert.deepEqual(captures, [['game_started']])
 })
 
 test('an enabled drive before SDK readiness counts once, unless another tab has just declined', () => {
@@ -248,7 +323,8 @@ test('replay and autocapture exclude the login, multiplayer, phone and private d
   assert.equal(autocapture.capture_copied_text, false)
   for (const selector of ['.ph-no-capture', '[data-private]', 'form', 'input', 'select', 'textarea',
     '[contenteditable]', '#driverButton', '#profilePanel', '#worldPanel', '#worldStatus',
-    '#lobbyPanel', '#wheelStart', '#phonePanel', '#hud', '#settingsPanel']) {
+    '#lobbyPanel', '#wheelStart', '#phonePanel', '#hud', '#settingsPanel',
+    '#pausePanel', '#controlsPanel', '#soundMixer']) {
     assert.ok(replay.blockSelector.split(',').includes(selector))
     assert.ok(autocapture.css_selector_ignorelist.includes(selector))
   }

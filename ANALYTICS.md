@@ -19,7 +19,7 @@ posthogToken: ''
 
 An empty token leaves GA4 alone. After approval and testing, put only the Velocity project's **public write-only project token** (`phc_` prefix) in the empty string. Never put a personal key, project secret or account credential in this site. Anyone can inspect a configured token and submit events, so counts are estimates. The controller rejects other hosts and token prefixes.
 
-This static site uses the [official PostHog browser SDK](https://posthog.com/docs/libraries/js), `posthog-js` 1.467.2. No npm installation or build step is required. [analytics.js](analytics.js) appends an asynchronous, anonymous, no-referrer script from [PostHog's pinned US CDN](https://us-assets.i.posthog.com/static/1.467.2/array.js) only when configured and allowed. It rechecks the preference on load before calling `window.posthog.init`. The SDK can request project configuration and versioned recorder code. [Extension integrity checks](https://posthog.com/docs/libraries/js/security) are required. The core URL is version-pinned but has no locally verified integrity hash.
+This static site uses the [official PostHog browser SDK](https://posthog.com/docs/libraries/js), `posthog-js` 1.467.2. No npm installation or build step is required. [analytics.js](analytics.js) appends an asynchronous, anonymous, no-referrer script from [PostHog's pinned US CDN](https://us-assets.i.posthog.com/static/1.467.2/array.js) only when configured and allowed. It rechecks the preference on load before calling `window.posthog.init`. The core script uses the SHA-384 value from the [release manifest](https://us-assets.i.posthog.com/static/1.467.2/integrity.json). The SDK can request project configuration and versioned extensions. [Extension integrity checks](https://posthog.com/docs/libraries/js/security) are required.
 
 ### Diagnosing zero events
 
@@ -58,11 +58,25 @@ Visual experiments that can rewrite arbitrary DOM, site apps, chat, person profi
 
 Ordinary events are rebuilt from an allowlist. Replay uses the recorder's own masking before encoding. The event filter cannot audit encoded replay content, SDK configuration requests or the behavior of third-party scripts. Keep new identity, avatar, pairing and private panels under `.ph-no-capture` or `[data-private]`. Review new DOM surfaces, URL formats and SDK upgrades before release.
 
-On withdrawal, Velocity sets Google's [measurement disable flag](https://developers.google.com/tag-platform/security/guides/privacy), attempts to expire its scoped cookies, drops pending game starts, closes the PostHog event filter, stops recording, opts out and disables SDK persistence and autocapture. Re-enabling reuses loaded scripts. Already sent or in-flight data cannot be recalled. SDK opt-out markers may remain. If preference storage fails, a reload may restore the default.
+On withdrawal, Velocity sets Google's [measurement disable flag](https://developers.google.com/tag-platform/security/guides/privacy), attempts to expire its scoped cookies, drops pending starts, closes the PostHog filter and aborts the SDK's fetch requests. It stops recording, opts out, disables persistence and autocapture, shuts down the client and removes the two project-specific window keys. SDK opt-out markers may remain. A temporary private URL suspends analytics without writing a permanent opt-out. Already delivered data cannot be recalled. If preference storage fails, a reload may restore the default.
+
+The SDK can retry failed requests after the event filter has run. Velocity disables beacon transport and gives each active client its own abort signal. Re-enabling reuses the script with a fresh client so that a retired retry queue never receives the new signal. The first drive and automatic pageview still count at most once per page. A default visit respects an existing SDK opt-out.
 
 ## Verification before activation
 
 1. Run `node --test tests/analytics.test.js` for mocked lifecycle, event and privacy checks.
 2. With the shared browser lock and a disposable browser profile, run [analyticsTest(page)](tests/analytics.mjs). It intercepts requests, uses a fake token in memory and substitutes both scripts.
-3. Before enabling live collection, separately verify the approved pinned SDK with all outbound requests intercepted, including remote config and recorder assets. Inspect decoded event and replay batches with synthetic secret and username markers in forms, lobby, pairing, profile, leaderboard, URLs and referrers. Check for residual requests and storage after opt-out, including queued retries, delayed scripts, tab changes and reloads. Mocks alone cannot verify these behaviors.
+3. Run the [real SDK test](tests/analytics-sdk.mjs) below. Mocks alone cannot verify encoded replay, browser storage or SDK retries.
 4. Confirm project recording, retention and masking settings, GA4 stream settings and the site's privacy notice before activating the public token.
+
+### Offline SDK test
+
+Use existing Playwright and Chrome. Supply a local directory with the approved 1.467.2 release files `integrity.json`, `array.js`, `lazy-recorder.js`, `web-vitals.js` and `dead-clicks-autocapture.js` from the [US CDN](https://us-assets.i.posthog.com/static/1.467.2/integrity.json). Keep these temporary files outside the repository. The test downloads nothing.
+
+```sh
+node tests/analytics-sdk.mjs /path/to/approved-sdk-files
+```
+
+The test verifies the integrity pins and runs a disposable browser under the shared Chrome lock. It uses a fake project token and enables PostHog's automated-browser test option only in the intercepted fixture. The game engine and GA4 are stubbed. All network responses come from local files or synthetic fixtures.
+
+The test decodes event bodies, full DOM snapshots and compressed changes. It checks private markers in forms, driver details, lobby, pairing, leaderboards, controls, URLs, console and network data with replay off and simulated on. It exercises delayed SDK arrival, cross-tab withdrawal, reload, failed requests and immediate re-enabling. Re-run these checks for every SDK or privacy change. They do not establish live delivery or cover future project settings.

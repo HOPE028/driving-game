@@ -1431,7 +1431,7 @@ if (location.origin === 'https://hope028.github.io' &&
     ['/driving-game/', '/driving-game/index.html'].includes(location.pathname)) {
   window.addEventListener('load', () => {
     // Public project token only. Leave blank to run GA4 alone.
-    import('./analytics.js?v=insights2').then(({setupAnalytics}) => setupAnalytics({
+    import('./analytics.js?v=insights3').then(({setupAnalytics}) => setupAnalytics({
       posthogHost: 'https://us.i.posthog.com',
       posthogToken: ''
     })).catch(() => {}) // A content blocker can also block this module.

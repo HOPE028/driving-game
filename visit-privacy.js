@@ -5,7 +5,7 @@ const privateElements = [
   '[contenteditable]', 'output', 'iframe', 'canvas', 'script', 'video', 'img',
   '#driverButton', '#profilePanel', '#worldPanel', '#worldStatus', '#timesPanel',
   '#wheelStart', '#phonePanel', '#lobbyPanel', '#settingsPanel', '#hud', '#replay',
-  '#rivals', '#result', '#notice'
+  '#rivals', '#result', '#notice', '#pausePanel', '#controlsPanel', '#soundMixer'
 ]
 const buttons = ['drive', 'drift', 'city', 'aiRace', 'multiplayer', 'cars', 'nextCar', 'prevCar',
   'chooseTrack', 'chooseDetail', 'weather', 'addWheel']
