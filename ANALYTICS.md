@@ -4,7 +4,7 @@
 
 The [public game](https://hope028.github.io/driving-game/) loads the optional [analytics controller](analytics.js) after page load. The game never waits for it. **Driving settings → Game analytics** controls both services. The existing `velocity.analytics` preference uses `allow` or `decline`. No saved choice means on. A saved decline skips both external scripts and SDK storage. The setting also follows changes in other tabs and restores from the back-forward cache.
 
-Only the public GitHub Pages game root and its `index.html` qualify. The controller waits for a multiplayer invite to be consumed. It skips fragments, URL credentials, queries other than the exact `?v=lobby1` or legacy `?v=frames3` invite versions and incoming referrers with a path or query. This can undercount visits. Do not extend the allowlist to the account host, private API, controller or previews.
+Only the public GitHub Pages game root and its `index.html` qualify. The controller accepts an empty query, the README Play link’s exact `?v=ipad1` or the invite versions `?v=lobby1` and `?v=frames3`. It waits for a multiplayer invite to be consumed and skips fragments, URL credentials, all other queries and incoming referrers with a path or query. This can undercount visits. Do not extend the allowlist to the account host, private API, controller or previews.
 
 ## PostHog configuration
 
@@ -20,6 +20,14 @@ posthogToken: ''
 An empty token leaves GA4 alone. After approval and testing, put only the Velocity project's **public write-only project token** (`phc_` prefix) in the empty string. Never put a personal key, project secret or account credential in this site. Anyone can inspect a configured token and submit events, so counts are estimates. The controller rejects other hosts and token prefixes.
 
 This static site uses the [official PostHog browser SDK](https://posthog.com/docs/libraries/js), `posthog-js` 1.467.2. No npm installation or build step is required. [analytics.js](analytics.js) appends an asynchronous, anonymous, no-referrer script from [PostHog's pinned US CDN](https://us-assets.i.posthog.com/static/1.467.2/array.js) only when configured and allowed. It rechecks the preference on load before calling `window.posthog.init`. The SDK can request project configuration and versioned recorder code. [Extension integrity checks](https://posthog.com/docs/libraries/js/security) are required. The core URL is version-pinned but has no locally verified integrity hash.
+
+### Diagnosing zero events
+
+Check the HTML returned by the [public game](https://hope028.github.io/driving-game/) for the `publicAnalytics` script. GitHub Pages serves these values directly. A blank token skips the SDK request, initialization and every PostHog event, including the [automatic pageview](https://posthog.com/docs/product-analytics/autocapture). Passing the mocked tests does not verify the deployed token or ingestion.
+
+The [Installation Health](https://us.posthog.com/project/832700/web/health) authorized URLs check concerns filters. The public origin is `https://hope028.github.io` and the game path is `/driving-game/`. A passing [reverse proxy](https://posthog.com/docs/advanced/proxy) check cannot establish delivery. This client targets US Cloud directly.
+
+After an approved release, verify the SDK and event requests on a clean direct visit with analytics allowed, then confirm a matching `$pageview` in Velocity. Separately verify a saved decline makes neither provider request. The LAN and account builds strip the public script and its configuration.
 
 ## Enabled when configured
 

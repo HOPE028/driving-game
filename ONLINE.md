@@ -39,7 +39,7 @@ The [production entry point](online/production.js) routes the API and the oversi
 
 ### Releasing an update
 
-Pushing main updates GitHub Pages only. Update the Cloudflare game separately from the same revision. Use existing authorized access. Keep the project token blank and all private configuration and generated assets out of Git.
+Pushing main updates GitHub Pages only. Update the Cloudflare game separately from the same revision. Use existing authorized access. Keep the Pages token blank pending [analytics verification](ANALYTICS.md#verification-before-activation). The account build strips the Pages analytics script and rejects leftover configuration. Keep all private configuration and generated assets out of Git.
 
 1. Use the ignored `online/wrangler.local.jsonc` with [the template](online/wrangler.example.jsonc) as a reference. Set the exact HTTPS origin without a trailing slash and the existing D1 database identifier. Production uses Worker and D1 name `velocity-records`, binding `DB`. Use a separate database and origin for staging. Keep Node compatibility enabled and budget for scrypt. The configured per-request CPU cap is 1,000 ms. The [free CPU allowance](https://developers.cloudflare.com/workers/platform/limits/) is too small to rely on for this workload.
 2. Run `node online/build-assets.mjs` from the project root, then the checks below including the production asset option. Run `wrangler deploy --dry-run --config online/wrangler.local.jsonc` and inspect bindings and the public asset set.

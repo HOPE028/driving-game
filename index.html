@@ -1425,13 +1425,13 @@ document.getElementById('gameModule').addEventListener('error',()=>{
 })
 document.getElementById('reloadGame').addEventListener('click',()=>location.reload())
 </script>
-<script type="module">
-// Keep the optional module out of local, LAN and preview builds.
+<script type="module" id="publicAnalytics">
+// gamePage removes this block from the LAN and account builds.
 if (location.origin === 'https://hope028.github.io' &&
     ['/driving-game/', '/driving-game/index.html'].includes(location.pathname)) {
   window.addEventListener('load', () => {
     // Public project token only. Leave blank to run GA4 alone.
-    import('./analytics.js?v=insights1').then(({setupAnalytics}) => setupAnalytics({
+    import('./analytics.js?v=insights2').then(({setupAnalytics}) => setupAnalytics({
       posthogHost: 'https://us.i.posthog.com',
       posthogToken: ''
     })).catch(() => {}) // A content blocker can also block this module.

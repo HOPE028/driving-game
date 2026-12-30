@@ -52,11 +52,11 @@ export function setupAnalytics({posthogHost, posthogToken}, browser = window) {
   let stopFeatures
 
   // The SDK has channels besides ordinary events (including replay metadata).
-  // Only allow the game's known invite versions. Wait for race-menu to remove
-  // the entire fragment and skip links with arbitrary parameters or userinfo.
+  // Only allow the exact public Play and invite versions. Wait for race-menu
+  // to remove the entire fragment and skip arbitrary parameters or userinfo.
   function allowed() {
     return enabled && !location.hash && !location.username && !location.password &&
-      ['', '?v=lobby1', '?v=frames3'].includes(location.search) &&
+      ['', '?v=ipad1', '?v=lobby1', '?v=frames3'].includes(location.search) &&
       (!document.referrer || /^https?:\/\/[^/?#@]+\/?$/.test(document.referrer))
   }
 

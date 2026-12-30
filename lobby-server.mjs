@@ -22,7 +22,11 @@ function phonePage() {
   return '\n<meta name="velocity-phone-url" content="' + url.href.replace(/[&"<]/g, c => '&#' + c.charCodeAt(0) + ';') + '">'
 }
 export function gamePage(meta) {
-  return readFileSync(resolve(root, 'index.html'), 'utf8').replace('<head>', () => '<head>\n' + meta)
+  // Only GitHub Pages uses this loader. Keep the tag and its configuration
+  // out of the LAN server and account builds, even when Pages is configured.
+  return readFileSync(resolve(root, 'index.html'), 'utf8')
+    .replace(/<script type="module" id="publicAnalytics">[\s\S]*?<\/script>/, '')
+    .replace('<head>', () => '<head>\n' + meta)
 }
 const types = {'.html':'text/html; charset=utf-8', '.css':'text/css', '.js':'text/javascript', '.mjs':'text/javascript', '.svg':'image/svg+xml', '.png':'image/png', '.webmanifest':'application/manifest+json', '.glb':'model/gltf-binary', '.bin':'application/octet-stream', '.woff2':'font/woff2', '.webp':'image/webp', '.jpg':'image/jpeg', '.mp3':'audio/mpeg'}
 export const allowed = new Set([

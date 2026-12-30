@@ -37,7 +37,7 @@ export async function analyticsTest(page) {
             if (token !== 'phc_test') throw new Error('Unexpected configuration')
             this.inits++
             this.config = config
-            this.capture('$pageview')
+            if (config.capture_pageview === true) this.capture('$pageview')
             return this
           },
           onFeatureFlags(callback) { callback(['velocity-drive-label']); return () => {} },
@@ -107,7 +107,7 @@ export async function analyticsTest(page) {
     assert.doesNotMatch(JSON.stringify(queue), /LocalTrackProbe|private|012345|example\.invalid/i)
   }
 
-  await page.goto(site)
+  await page.goto(site + '?v=ipad1')
   await page.waitForFunction(() => window.tagLoaded)
   await check(1)
   assert.equal(await page.textContent('#driveLabel'), 'Start')

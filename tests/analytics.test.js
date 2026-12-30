@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { setupAnalytics } from '../analytics.js'
+import { allowed, gamePage } from '../lobby-server.mjs'
 
 const config = {posthogHost:'https://us.i.posthog.com', posthogToken:'phc_test'}
 const tag = 'https://www.googletagmanager.com/gtag/js?id=G-ESY1LLC47K'
@@ -148,6 +150,34 @@ test('unsafe queries and arbitrary fragments suppress both providers', () => {
     emit('velocity:invite-consumed')
     play()
     assert.deepEqual(urls(), [])
+  }
+})
+
+test('the README Play link works without accepting extra parameters or bypassing a decline', () => {
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8')
+  const site = readme.match(/\[Play [^\]]*\]\((https:\/\/hope028\.github\.io\/driving-game\/[^)]*)\)/)?.[1]
+  assert.ok(site, 'Missing public Play link')
+  const visit = page({site, saved:'allow'})
+  assert.deepEqual(visit.urls(), [sdk, tag])
+  visit.load()
+  const options = visit.win.posthog.config
+  assert.equal(options.capture_pageview, true)
+  const view = options.before_send({event:'$pageview', properties:{$current_url:site}})
+  assert.equal(view.properties.$current_url, 'https://hope028.github.io/driving-game/')
+  assert.deepEqual(page({site, saved:'decline'}).urls(), [])
+  for (const suffix of ['&name=private', '#private', '&v=ipad1']) {
+    assert.deepEqual(page({site, suffix, saved:'allow'}).urls(), [])
+  }
+})
+
+test('LAN and account builds exclude the public analytics loader and its configuration', () => {
+  for (const meta of ['<meta name="apex-lobby">', '<meta name="velocity-online" content="enabled">']) {
+    const html = gamePage(meta)
+    assert.ok(html.includes(meta) && html.includes('id="gameModule"'))
+    assert.ok(!/analytics\.js|setupAnalytics|posthogToken|phc_/.test(html))
+  }
+  for (const file of ['analytics.js', 'visit-privacy.js', 'visit-features.js']) {
+    assert.equal(allowed.has(file), false)
   }
 })
 
@@ -332,12 +362,13 @@ test('a decline in another tab applies on storage events and back-forward cache 
 
 test('missing or invalid PostHog configuration leaves GA4 independent', () => {
   for (const settings of [
-    {}, {posthogToken:config.posthogToken}, {posthogHost:config.posthogHost},
+    {}, {posthogToken:config.posthogToken}, {posthogHost:config.posthogHost}, {...config, posthogToken:''},
     {...config, posthogToken:'phx_private'}, {...config, posthogHost:'http://us.i.posthog.com'},
     {...config, posthogHost:'https://us.i.posthog.com.example.invalid'}
   ]) {
-    const {urls, play} = page({settings})
+    const {urls, play, elements} = page({settings})
     play()
+    assert.equal(elements.visitPosthog.hidden, true)
     assert.deepEqual(urls(), [tag])
   }
 })

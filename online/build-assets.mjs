@@ -48,7 +48,9 @@ function pageHeaders(html, paths) {
 if (!allowed.has('steering.html') || !allowed.has('models/raptor.glb')) throw Error('Incomplete game allowlist')
 source('index.html')
 const index = gamePage('<meta name="velocity-online" content="enabled">')
-if (!index.includes("posthogToken: ''")) throw Error('Check production analytics isolation before building')
+if (/analytics\.js|setupAnalytics|posthogToken|phc_/.test(index) || allowed.has('analytics.js')) {
+  throw Error('Check production analytics isolation before building')
+}
 const steering = readFileSync(source('steering.html'), 'utf8')
 // The public garage can embed only the account form. Reuse the dedicated
 // game's markup without its bootstrap, analytics, or WebGL dependencies.
