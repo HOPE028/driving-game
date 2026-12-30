@@ -103,7 +103,7 @@ test('default visits load both providers and count only the first drive on this 
   assert.equal(win[disabled], false)
   assert.equal(win.posthog.has_opted_out_capturing(), false)
   assert.equal(win.posthog.config.disable_persistence, false)
-  assert.equal(win.posthog.config.disable_session_recording, false)
+  assert.equal(win.posthog.config.disable_session_recording, true)
   assert.ok(win.posthog.config.autocapture)
   play()
   assert.deepEqual(captures, [['game_started']])
@@ -298,22 +298,21 @@ test('page and click events keep only public fields and SDK IDs, with no user pr
   assert.equal(options.before_send({event:'$autocapture', properties:{
     ...input, $elements:[{tag_name:'button',attr__id:'driverButton'}]
   }}), null)
-  const replay = options.before_send({event:'$snapshot', properties:{
-    ...input, $snapshot_data:[{type:3}], $snapshot_bytes:10
-  }})
-  assert.deepEqual(replay.properties.$snapshot_data, [{type:3}])
-  assert.doesNotMatch(JSON.stringify(replay), /private|012345/)
+  assert.equal(options.before_send({event:'$snapshot', properties:{
+    ...input, $snapshot_data:[{type:3, data:{text:'private'}}], $snapshot_bytes:10
+  }}), null)
   const fields = win.dataLayer.find(args => args[0] === 'config')[2]
   assert.equal(fields.page_referrer, '')
   assert.equal(fields.allow_google_signals, false)
   assert.equal(fields.page_location, 'https://hope028.github.io/driving-game/')
 })
 
-test('replay and autocapture exclude the login, multiplayer, phone and private data surfaces', () => {
+test('replay stays off and private surfaces keep their masking and autocapture exclusions', () => {
   const {win,load} = page()
   load()
   const options = win.posthog.config
   const {autocapture, session_recording:replay} = options
+  assert.equal(options.disable_session_recording, true)
   assert.equal(options.api_host, config.posthogHost)
   assert.equal(options.person_profiles, 'never')
   assert.ok(options.mask_all_text && options.mask_all_element_attributes)

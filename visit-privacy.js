@@ -11,7 +11,7 @@ const buttons = ['drive', 'drift', 'city', 'aiRace', 'multiplayer', 'cars', 'nex
   'chooseTrack', 'chooseDetail', 'weather', 'addWheel']
 const garageControls = buttons.map(id => '#garage button#' + id)
 const site = 'https://hope028.github.io/driving-game/'
-const events = new Set(['$pageview', '$pageleave', '$autocapture', '$rageclick', '$snapshot',
+const events = new Set(['$pageview', '$pageleave', '$autocapture', '$rageclick',
   '$$heatmap', '$exception', '$web_vitals', '$feature_flag_called', 'game_started',
   'rating_shown', 'rating_sent', 'rating_dismissed'])
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -76,14 +76,7 @@ function filterEvent(data, token, heatmap) {
   for (const key of ['distinct_id', '$device_id', '$session_id', '$window_id', '$pageview_id']) {
     if (isId(input[key])) properties[key] = input[key]
   }
-  if (data.event === '$snapshot') {
-    // Replay is a separate rrweb stream. Its privacy controls must be applied
-    // at recording time, before the SDK encodes the snapshot chunks.
-    if (!Array.isArray(input.$snapshot_data) || !Number.isFinite(input.$snapshot_bytes)) return null
-    properties.$snapshot_data = input.$snapshot_data
-    properties.$snapshot_bytes = input.$snapshot_bytes
-    properties.$snapshot_host = 'hope028.github.io'
-  } else if (data.event === '$$heatmap') {
+  if (data.event === '$$heatmap') {
     properties.$heatmap_data = heatmap.filter(input.$heatmap_data)
     if (!properties.$heatmap_data) return null
   } else {
@@ -163,9 +156,9 @@ export function posthogOptions(host, token, allowed, heatmap) {
     capture_dead_clicks: false,
     capture_heatmaps: true,
 
-    // Allow the project to enable masked DOM replay. Never record WebGL,
-    // the clipboard, console or network bodies (including /api/velocity/).
-    disable_session_recording: false,
+    // Keep replay off even if remote project settings change. The event
+    // allowlist also excludes snapshots. Retain masking as a precaution.
+    disable_session_recording: true,
     enable_recording_console_log: false,
     session_recording: {
       blockClass: 'ph-no-capture',

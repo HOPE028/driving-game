@@ -8,16 +8,9 @@ Only the public GitHub Pages game root and its `index.html` qualify. The control
 
 ## PostHog configuration
 
-The intended destination is **Velocity, US Cloud, project 832700**. The numeric ID is for checking the project in PostHog. It is never used as the token.
+The destination is **Velocity, US Cloud, project 832700**. Use the numeric ID to check which project is open in PostHog.
 
-The only deployment values are in the `setupAnalytics` call near the bottom of [index.html](index.html). The checked-in values are
-
-```js
-posthogHost: 'https://us.i.posthog.com',
-posthogToken: ''
-```
-
-An empty token leaves GA4 alone. After approval and testing, put only the Velocity project's **public write-only project token** (`phc_` prefix) in the empty string. Never put a personal key, project secret or account credential in this site. Anyone can inspect a configured token and submit events, so counts are estimates. The controller rejects other hosts and token prefixes.
+The `setupAnalytics` call in [index.html](index.html) requires `https://us.i.posthog.com` and Velocity's **public write-only project token** (`phc_` prefix). Never put a personal key, project secret or account credential in this site. Anyone can inspect a configured token and submit events, so counts are estimates. The controller rejects other hosts and token prefixes. An empty token disables PostHog while leaving GA4 independent.
 
 This static site uses the [official PostHog browser SDK](https://posthog.com/docs/libraries/js), `posthog-js` 1.467.2. No npm installation or build step is required. [analytics.js](analytics.js) appends an asynchronous, anonymous, no-referrer script from [PostHog's pinned US CDN](https://us-assets.i.posthog.com/static/1.467.2/array.js) only when configured and allowed. It rechecks the preference on load before calling `window.posthog.init`. The core script uses the SHA-384 value from the [release manifest](https://us-assets.i.posthog.com/static/1.467.2/integrity.json). The SDK can request project configuration and versioned extensions. [Extension integrity checks](https://posthog.com/docs/libraries/js/security) are required.
 
@@ -31,7 +24,7 @@ After an approved release, verify the SDK and event requests on a clean direct v
 
 ## Enabled when configured
 
-Pages with an enabled `velocity-online` meta tag skip both providers even on the public host. Otherwise the shared switch governs the features below. There are no project changes in this implementation. An empty project has no experiments or surveys to show.
+Pages with an enabled `velocity-online` meta tag skip both providers even on the public host. Otherwise the shared switch governs the features below.
 
 | Feature | Data and behavior |
 | --- | --- |
@@ -39,7 +32,7 @@ Pages with an enabled `velocity-online` meta tag skip both providers even on the
 | PostHog product analytics | Automatic page view and leave, plus one `game_started` on the first real drive per page, including a city tour. The start signal carries no game data. Warm-up, reset, replay and resume do not trigger it. Use a Trends insight for unique users of `game_started` over the desired period. Counts represent browsers. Shared devices, multiple devices, cleared storage, blockers and opt-outs affect the estimate. It does not measure live concurrency. |
 | PostHog IDs and transport | The SDK manages random browser, session and window IDs using browser storage. No game account association or person profiles. The [event filter](visit-privacy.js) allows the project token, event name, SDK UUIDs, timestamps, fixed game URL, path and title, numeric screen and viewport sizes and page duration. It requests no GeoIP enrichment. The SDK adds protocol metadata. Requests also expose network IP, browser headers and origin. |
 | [Autocapture](https://posthog.com/docs/product-analytics/autocapture) | Permitted when enabled in the project. Only clicks on the listed garage buttons for driving, modes, car, track, weather and wheel setup qualify. Only a button tag, numeric position and an approved ID if available survive filtering. Text, free-form attributes, form events, values and clipboard capture are excluded. |
-| [Session replay](https://posthog.com/docs/session-replay/privacy) | Permitted when enabled and sampled in the project. Replay sends encoded DOM snapshots, changes, timing and pointer activity with session and window IDs. Text, inputs and source attributes are masked. Account, leaderboards, lobby, pairing, settings, forms, HUD, game replay and canvas are blocked. Replay shows a limited menu reconstruction and cannot reproduce the 3D drive. |
+| [Session replay](https://posthog.com/docs/session-replay/privacy) | Off. The client disables recording even if remote settings request it. The event filter rejects `$snapshot`. Keep recording off in the project too. |
 | [Heatmaps](https://posthog.com/docs/toolbar/heatmaps) and repeated clicks | Heatmaps and rage clicks are enabled. The SDK observes pointers locally. Velocity rebuilds each heatmap under the fixed game URL, keeping only click coordinates and a fixed-position bit that match trusted clicks on public garage buttons. It drops movements, dead clicks and private interactions. The separate rage-click event uses the same masked button format as autocapture. |
 | [Web Vitals](https://posthog.com/docs/web-analytics/web-vitals) | Only numeric CLS, FCP, INP and LCP measurements, with no element attribution, selectors, resource URLs or network timing. These measure the web page, not frame rate. |
 | [Error tracking](https://posthog.com/docs/error-tracking/capture) | Unhandled errors and promise rejections are enabled. Only a known exception class and a fixed generic message survive filtering. Unknown classes become `Error`. This groups failures broadly and loses source-level diagnostics. No exception messages, stacks, console arguments or request context are forwarded. |
@@ -56,18 +49,18 @@ Pages with an enabled `velocity-online` meta tag skip both providers even on the
 
 Visual experiments that can rewrite arbitrary DOM, site apps, chat, person profiles, identification, automatic survey display, unrestricted form or clipboard tracking, standalone dead-click reports and raw pointer trails are off. Console logs, raw error details, request bodies and headers, network timings, frame and canvas recording stay off. No game account or lobby details are supplied to the SDK. The dedicated account host runs neither tag.
 
-Ordinary events are rebuilt from an allowlist. Replay uses the recorder's own masking before encoding. The event filter cannot audit encoded replay content, SDK configuration requests or the behavior of third-party scripts. Keep new identity, avatar, pairing and private panels under `.ph-no-capture` or `[data-private]`. Review new DOM surfaces, URL formats and SDK upgrades before release.
+Ordinary events are rebuilt from an allowlist. The event filter cannot audit SDK configuration requests or the behavior of third-party scripts. Keep new identity, avatar, pairing and private panels under `.ph-no-capture` or `[data-private]`. Review new DOM surfaces, URL formats and SDK upgrades before release.
 
 On withdrawal, Velocity sets Google's [measurement disable flag](https://developers.google.com/tag-platform/security/guides/privacy), attempts to expire its scoped cookies, drops pending starts, closes the PostHog filter and aborts the SDK's fetch requests. It stops recording, opts out, disables persistence and autocapture, shuts down the client and removes the two project-specific window keys. SDK opt-out markers may remain. A temporary private URL suspends analytics without writing a permanent opt-out. Already delivered data cannot be recalled. If preference storage fails, a reload may restore the default.
 
 The SDK can retry failed requests after the event filter has run. Velocity disables beacon transport and gives each active client its own abort signal. Re-enabling reuses the script with a fresh client so that a retired retry queue never receives the new signal. The first drive and automatic pageview still count at most once per page. A default visit respects an existing SDK opt-out.
 
-## Verification before activation
+## Release checks
 
 1. Run `node --test tests/analytics.test.js` for mocked lifecycle, event and privacy checks.
 2. With the shared browser lock and a disposable browser profile, run [analyticsTest(page)](tests/analytics.mjs). It intercepts requests, uses a fake token in memory and substitutes both scripts.
-3. Run the [real SDK test](tests/analytics-sdk.mjs) below. Mocks alone cannot verify encoded replay, browser storage or SDK retries.
-4. Confirm project recording, retention and masking settings, GA4 stream settings and the site's privacy notice before activating the public token.
+3. Run the [real SDK test](tests/analytics-sdk.mjs) below for recording prevention, browser storage and SDK retries.
+4. Check that project recording stays off. Review the site's privacy notice and GA4 stream settings. Verify live delivery and opt-outs after publishing.
 
 ### Offline SDK test
 
@@ -79,4 +72,4 @@ node tests/analytics-sdk.mjs /path/to/approved-sdk-files
 
 The test verifies the integrity pins and runs a disposable browser under the shared Chrome lock. It uses a fake project token and enables PostHog's automated-browser test option only in the intercepted fixture. The game engine and GA4 are stubbed. All network responses come from local files or synthetic fixtures.
 
-The test decodes event bodies, full DOM snapshots and compressed changes. It checks private markers in forms, driver details, lobby, pairing, leaderboards, controls, URLs, console and network data with replay off and simulated on. It exercises delayed SDK arrival, cross-tab withdrawal, reload, failed requests and immediate re-enabling. Re-run these checks for every SDK or privacy change. They do not establish live delivery or cover future project settings.
+The test decodes event bodies and checks for private markers in forms, driver details, lobby, pairing, leaderboards, controls, URLs, console and network data. It verifies that neither simulated project setting starts a recorder, loads the recording extension or sends snapshots. It exercises delayed SDK arrival, cross-tab withdrawal, reload, failed requests and immediate re-enabling. Re-run these checks for every SDK or privacy change. They do not establish live delivery.

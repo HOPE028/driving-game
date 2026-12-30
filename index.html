@@ -1359,7 +1359,7 @@
         <label>Game analytics<input type="checkbox" id="visitToggle" aria-describedby="visitInfo"></label>
         <div id="visitInfo">
           <p>Google Analytics uses session cookies to count visits and measure time on this page.</p>
-          <p id="visitPosthog" hidden>PostHog uses a random browser ID to count players and test features. It measures garage clicks, page performance and error types. It can replay masked menu interactions. Account, lobby and pairing panels, form values and the driving canvas are excluded.</p>
+          <p id="visitPosthog" hidden>PostHog uses a random browser ID to count players and test features. It measures garage clicks, page performance and error types. Session recording is off. Account, lobby and pairing panels, form values and the driving canvas are excluded.</p>
           <p>Analytics services receive browser details and your IP address. Turn this off to stop future collection. This browser remembers your choice when storage is available.</p>
         </div>
         <details id="visitSurvey" class="ph-no-capture" hidden>
@@ -1431,7 +1431,7 @@ if (location.origin === 'https://hope028.github.io' &&
     ['/driving-game/', '/driving-game/index.html'].includes(location.pathname)) {
   window.addEventListener('load', () => {
     // Public project token only. Leave blank to run GA4 alone.
-    import('./analytics.js?v=insights3').then(({setupAnalytics}) => setupAnalytics({
+    import('./analytics.js?v=insights4').then(({setupAnalytics}) => setupAnalytics({
       posthogHost: 'https://us.i.posthog.com',
       posthogToken: ''
     })).catch(() => {}) // A content blocker can also block this module.

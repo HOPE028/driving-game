@@ -64,11 +64,11 @@ function populate() {
   }
 }
 
-async function fixture(browser, {record=false, suffix='', saved, fail=false, referrer, delay} = {}) {
+async function fixture(browser, {projectReplay=false, suffix='', saved, fail=false, referrer, delay} = {}) {
   const context = await browser.newContext({serviceWorkers:'block'})
   const page = await context.newPage()
   const requests = [], events = [], errors = []
-  const cfg = {sessionRecording:record ? {endpoint:'/s/', sampleRate:1, minimumDurationMilliseconds:0,
+  const cfg = {sessionRecording:projectReplay ? {endpoint:'/s/', sampleRate:1, minimumDurationMilliseconds:0,
     consoleLogRecordingEnabled:true, recordCanvas:false, networkPayloadCapture:{recordHeaders:false,recordBody:false}}
     : false, capturePerformance:true, autocapture_opt_out:false, hasFeatureFlags:true,
     supportedCompression:['gzip-js','base64']}
@@ -170,11 +170,17 @@ async function checkBlocked(browser) {
   console.log('Decline, private query, invite, private referrer and late SDK passed.')
 }
 
-async function checkCapture(browser, record) {
-  const {page,context,events,requests,errors} = await fixture(browser,{record,suffix:'?v=ipad1'})
+async function checkCapture(browser, projectReplay) {
+  const {page,context,events,requests,errors} = await fixture(browser,{projectReplay,suffix:'?v=ipad1'})
   const hits = name => events.filter(e=>e.event===name)
-  await waitFor(()=>hits('$pageview').length && requests.includes('/flags/'), 'Expected initial pageview and flags')
-  if (record) await page.waitForFunction(()=>window.posthog?.sessionRecording?.started, null, {timeout:6000})
+  async function checkReplayOff() {
+    assert.equal(await page.evaluate(()=>window.posthog.config.disable_session_recording), true)
+    assert.equal(await page.evaluate(()=>!!window.posthog.sessionRecording?.started), false)
+    assert.equal(hits('$snapshot').length, 0)
+    assert.deepEqual(requests.filter(p=>p.includes('recorder') || p==='/s/'), [])
+  }
+  await waitFor(()=>hits('$pageview').length && requests.includes('/flags/') && requests.some(p=>p.endsWith('/config')),
+    'Expected initial pageview, flags and project configuration')
   await page.locator('#driverButton').click()
   await page.locator('#cars').click()
   await page.evaluate(async ()=>{
@@ -196,14 +202,7 @@ async function checkCapture(browser, record) {
   assert.equal(view.$geoip_disable, true)
   assert.equal(view.$process_person_profile, false)
   assert.match(view.distinct_id, /^[a-f0-9-]{36}$/i)
-  if (record) {
-    await waitFor(()=>hits('$snapshot').length, 'Expected recorder flush')
-    const chunks = hits('$snapshot').flatMap(e=>e.properties.$snapshot_data)
-    assert.ok(chunks.some(s=>s.type===2 && s.data.node?.childNodes?.length), 'Missing decoded DOM')
-    assert.ok(chunks.some(s=>s.type===3), 'No incremental snapshot')
-  } else {
-    assert.equal(requests.some(p=>p.includes('recorder') || p==='/s/'), false)
-  }
+  await checkReplayOff()
   assert.deepEqual(errors, [])
   const other = await context.newPage()
   await other.goto(site+'?private='+marker)
@@ -222,9 +221,10 @@ async function checkCapture(browser, record) {
   await toggle(page)
   await waitFor(()=>hits('$pageview').length===2, 'No pageview after explicit re-enable')
   assert.equal(hits('game_started').length, 1)
+  await checkReplayOff()
   assert.deepEqual(errors, [])
   await context.close()
-  console.log('Pageview, click, drive, cross-tab withdrawal, reload and re-enable passed. Replay fixture', record)
+  console.log('Pageview, click, drive, cross-tab withdrawal, reload and re-enable passed. Replay stayed off with project replay', projectReplay)
 }
 
 async function checkRetries(browser, reenable) {

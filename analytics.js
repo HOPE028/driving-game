@@ -1,4 +1,4 @@
-import {garageHeatmap, posthogOptions} from './visit-privacy.js?v=insights2'
+import {garageHeatmap, posthogOptions} from './visit-privacy.js?v=insights3'
 import {startFeatures} from './visit-features.js?v=insights1'
 
 const id = 'G-ESY1LLC47K'
@@ -55,7 +55,7 @@ export function setupAnalytics({posthogHost, posthogToken}, browser = window) {
   const heatmap = garageHeatmap(browser)
   let stopFeatures
 
-  // The SDK has channels besides ordinary events (including replay metadata).
+  // The SDK has channels besides ordinary events (including feature flags).
   // Only allow the exact public Play and invite versions. Wait for race-menu
   // to remove the entire fragment and skip arbitrary parameters or userinfo.
   function allowed() {
