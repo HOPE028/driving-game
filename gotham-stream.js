@@ -17,6 +17,7 @@ import {scenerySections} from './scenery-culling.js'
 import {createShadowGround} from './shadow-ground.js'
 import {shelter} from './gotham-shelters.js'
 import {dressStreet} from './gotham-sidewalk.js'
+import {countyWalks,openPath,thresholdHeight} from './gotham-footpaths.js'
 import {seawall} from './gotham-seawall.js'
 import {doorstep} from './gotham-fronts.js'
 import {terminal} from './gotham-terminal.js'
@@ -269,7 +270,11 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
       if(site.use!=='yard')plantCourt(tile,site)
       yield
     }
-    for(const lot of tile.lots)skyline(b,lot)
+    for(const lot of tile.lots){
+      const first=tile.boxes.length
+      skyline(b,lot)
+      if(!lot.inner)tile.boxes[first].verge=lot.service?1.42:4.04
+    }
     yield
     for(let i=0;i<tile.roads.length;i++){
       paving(b,layout,tile.roads[i],false)
@@ -371,6 +376,18 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
       trim.bounds.union(loose.geometry.boundingBox)
     }
     reflections(tile,weather,finish,true)
+    tile.people=countyWalks(tile,features.get(tile.id)??[],layout,b.solids,b.atStop)
+    // Street furniture may be owned by the block across a tile seam.
+    // Recheck only the adjacent strips after the last batch arrives.
+    for(const neighbor of tiles.values()){
+      if(neighbor===tile||!neighbor.people)continue
+      if(Math.abs(neighbor.x-tile.x)>size||Math.abs(neighbor.z-tile.z)>size)continue
+      neighbor.people=neighbor.people.filter(p=>{
+        if(Math.abs(p.x-tile.x)>size*.5+68||Math.abs(p.z-tile.z)>size*.5+68)return true
+        if(p.covered||p.role==='wait')return true
+        return openPath(b.solids,p.x,p.z,p.dx,p.dz,p.span)
+      })
+    }
     tile.detailed=true
   }
   // Keep road collisions and loose objects on their original schedule.
@@ -477,6 +494,7 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
       if(tile.distance>detail+79&&tile.detailed){
         if(tile.loose)b.solids.unloadLoose(tile.loose)
         tile.loose=null
+        tile.people=null
         release(tile.trim)
         tile.detailed=false
       }
@@ -579,9 +597,12 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
   // The same deck can hide a parking row and street-level shop fronts.
   const groundView={hidden:box=>view.hidden(box)||view.underneath(box)}
   const treeView={hiddenCrown:sphere=>view.hidden(sphere.getBoundingBox(crownBox))}
-  // Each real camera has its own view. The wet-road and paint passes
-  // keep independent mesh instances and never inherit this selection.
-  function select(frustum,camera,water,trees,clip){
+  // Prepare the skyline and decks once for moving traffic, walkers and
+  // the static blocks. The mirror and the windscreen have separate eyes.
+  let prepared
+  const hidden=sphere=>groundView.hidden(sphere.getBoundingBox(crownBox))
+  function viewFor(camera){
+    prepared=camera
     eye.setFromMatrixPosition(camera.matrixWorld)
     view.begin(eye,camera.near)
     for(const tile of tiles.values()){
@@ -593,6 +614,11 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
         view.block(lot,shop?recess(b,lot):0)
       }
     }
+    return hidden
+  }
+  function select(frustum,camera,water,trees,clip){
+    if(camera!==prepared)viewFor(camera)
+    prepared=null
     // The preload buffer is useful on the CPU only. Submit no triangles
     // for additions still completely outside the camera's blend range.
     function beyond(box,limit){
@@ -652,7 +678,15 @@ export function countyStream(root,b,layout,max,weather,finish,lights,nodes,spawn
     }
   }
   stream(spawn.x,spawn.z,spawn.yaw,spawn.y)
-  return {stream,select,reflectShore,prepareLayers,shadowGround:contactGround(tiles),dispose(){
+  const sidewalks={height:(x,z)=>thresholdHeight(b.solids,x,z),*nearby(x,z,radius){
+    // The owner is the road segment's midpoint. Allow for the longest
+    // segment, the street width and half a walk past the tile boundary.
+    const reach=radius+size*.5+52
+    for(const tile of tiles.values()){
+      if(tile.people&&Math.abs(tile.x-x)<reach&&Math.abs(tile.z-z)<reach)yield* tile.people
+    }
+  }}
+  return {stream,select,reflectShore,prepareLayers,sidewalks,viewFor,shadowGround:contactGround(tiles),dispose(){
     if(assembling){
       retireModels(assembling)
       releaseCourts(assembling)

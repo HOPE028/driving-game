@@ -3,22 +3,72 @@ import assert from 'node:assert/strict'
 import {county} from '../gotham-county.js'
 import {CountyTraffic} from '../gotham-traffic.js'
 import {contactOverlap} from '../vehicle-contact.js'
+import {Vehicle} from '../physics.js'
+import {TimeTrial} from '../session.js'
+import {CARS} from '../cars.js'
+import {CityTour} from '../city-tour.js'
+import {nextLight} from '../city-signals.js'
+import {cityDriver} from './city-driver.js'
 
 const vehicle={width:2.07,length:5.1,wheelRadius:.35,steeringLock:.54,wheelbase:2.85,height:1.61}
 function traffic(spawn,amount='normal'){
   return new CountyTraffic([vehicle],amount,spawn,county)
 }
 
-test('Gotham traffic fills the chosen pool even on the long bridges',()=>{
+test('Gotham fills each pool and keeps a clear lane even on the long bridges',()=>{
   for(const {spawn} of county.starts){
-    const fleet=traffic(spawn,'rush').cars
-    assert.equal(fleet.length,82)
-    for(const car of fleet){
-      assert.ok(Math.hypot(car.x-spawn.x,car.z-spawn.z)>=46)
-      assert.ok(!county.wallContact(car))
+    for(const [level,count] of [['empty',0],['quiet',48],['normal',96],['rush',156]]){
+      const fleet=traffic(spawn,level).cars
+      assert.equal(fleet.length,count)
+      let near=0
+      for(const car of fleet){
+        const dx=car.x-spawn.x,dz=car.z-spawn.z
+        if(Math.hypot(dx,dz)<46){
+          near++
+          assert.ok(Math.abs(dx*Math.cos(spawn.yaw)-dz*Math.sin(spawn.yaw))>=3.45)
+          assert.ok(-dx*Math.sin(spawn.yaw)-dz*Math.cos(spawn.yaw)>=19)
+        }
+        assert.ok(!county.wallContact(car))
+      }
+      if(count<=48)assert.equal(near,0)
+      if(count===156)assert.ok(near>0)
     }
   }
-  assert.equal(traffic(county.spawn,'empty').cars.length,0)
+})
+
+test('drivers approaching Trigate from behind leave enough time for the opening merge',()=>{
+  const {spawn}=county
+  for(const traffic of ['normal','rush']){
+    const spec=CARS.find(c=>c.id==='r35')
+    const tour=new CityTour([spec],null,{layout:county,traffic,spawn})
+    const trial=new TimeTrial(new Vehicle(spec),{...county,spawn,tour})
+    const drive=cityDriver(trial.track,nextLight)
+    for(let i=0;i<1200;i++)trial.step(drive(trial))
+    assert.equal(tour.traffic.loose.size,0)
+    assert.ok(trial.distance>120)
+  }
+})
+
+test('theatre crowds stay in the district as remote cars recycle outside the camera range',()=>{
+  const {spawn}=county.starts.find(s=>s.id==='county-neon')
+  const player={...spawn,groundY:spawn.y??0,spec:vehicle,speed:0,vx:0,vz:0}
+  const sim=traffic(spawn,'rush')
+  const range=c=>Math.hypot(c.x-player.x,c.z-player.z)
+  const local=()=>sim.cars.filter(c=>range(c)<200).length
+  const previous=sim.cars.map(c=>c.x)
+  assert.ok(local()>25)
+  let recycled=0
+  for(let t=0;t<600;t++){
+    sim.step(.1,player)
+    for(const car of sim.cars){
+      if(Math.abs(previous[car.index]-car.x)>5){
+        assert.ok(range(car)>325)
+        recycled++
+      }
+      previous[car.index]=car.x
+    }
+  }
+  assert.ok(recycled>0&&local()>=10)
 })
 
 test('every slip has a clear onward traffic path in the correct direction',()=>{

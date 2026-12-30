@@ -14,6 +14,7 @@ import {createTunnelEcho} from './monaco-audio.js'
 import {trafficFilm,trafficCoordinates,asphaltFilm,markingFilm} from './gotham-asphalt.js'
 import {pavingLight,reliefLight,concreteWear} from './gotham-finish.js'
 import {inEastTunnel} from './gotham-expressway.js'
+import {patrolLight,searchlight} from './gotham-searchlight.js'
 
 // Camera-facing halos share their fixture's position buffer and blackout.
 // Expand in view space so the same batch works in all rear-view cameras.
@@ -313,6 +314,7 @@ export function illumination(meshes,map,scans,ultra=false,weather){
     mat.onBeforeCompile=(shader,renderer)=>{
       const pos='varying vec3 street,localSurface;\n'+(tracks?'varying vec4 wheelPath;\n':'')
       Object.assign(shader.uniforms,detail)
+      if(floor||car)Object.assign(shader.uniforms,searchlight(map))
       if(rear)Object.assign(shader.uniforms,{tailLamp,reverseLamp})
       shader.uniforms.lightPlan={value:map}
       shader.uniforms.lightArea={value:area(map)}
@@ -349,6 +351,7 @@ export function illumination(meshes,map,scans,ultra=false,weather){
       const fault=floor&&map.userData.fault
       shader.fragmentShader=pos+(rear?rearLamps:'')+(floor?'#define GOTHAM_GROUND\n'+gothamAir:'')+lampShader(shader,fault)+`
         uniform sampler2D lightPlan;
+        ${floor||car?patrolLight:''}
         ${concrete?'uniform sampler2D castField; uniform bool castRain;':''}
         ${tracks?'uniform sampler2D trafficMap;':''}
         ${car?'varying vec4 vehicleFinish;':''}
@@ -378,6 +381,7 @@ export function illumination(meshes,map,scans,ultra=false,weather){
           lit+=ceiling.y*vec3(.28,.41,.56);
         `:''}
         ${fault?'if(street.y<.5)lit*=voltage(street.xz,false);':''}
+        ${floor||car?'lit+=searchLight(street);':''}
         ${floor?`
           outgoingLight*=vec3(.092,.121,.185)+lit*vec3(.83,.77,.73);
           ${scans&&key==='road'?tar:''}
@@ -694,6 +698,7 @@ export function nightPaint(scene,meshes,plan,max=true){
       if(probe)shader.uniforms.localProbe={value:probe.texture}
       shader.uniforms.bodyRain=bodyRain
       shader.uniforms.streetAtlas={value:plan}
+      Object.assign(shader.uniforms,searchlight(plan))
       shader.uniforms.lightArea={value:area(plan)}
       if(plan.userData.elevated)shader.uniforms.streetUpper={value:plan.userData.elevated}
       if(renderer.toneMapping===T.ACESFilmicToneMapping)return
@@ -707,6 +712,7 @@ export function nightPaint(scene,meshes,plan,max=true){
         ${max?'uniform samplerCube localProbe;':''}
         uniform bool bodyRain;
         uniform sampler2D streetAtlas,streetUpper;
+        ${patrolLight}
         uniform vec4 lightArea;
       `+overheadLight(shader,plan.userData.cover)+shader.fragmentShader
         .replace('#include <aomap_fragment>',`
@@ -746,6 +752,7 @@ export function nightPaint(scene,meshes,plan,max=true){
             outgoingLight*=1.-.23*ceiling.x;
             ${max?'roadColour*=1.-.2*ceiling.x;':''}
           `:''}
+          overhead+=searchLight(streetBody);
           float sheenStrength=1.-.64*roughnessFactor;
           float top=smoothstep(-.26,.75,worldNormal.y);
           outgoingLight*=vec3(.59,.65,.76)*(.82+.18*top)+(.34+.52*top)*overhead;
@@ -775,6 +782,7 @@ export function nightPaint(scene,meshes,plan,max=true){
       probe.update(renderer,pos,wet,graphics==='max')
     },
     attach:probe?.attach,park,camera,
+    streetLight:{map:plan,area:area(plan),probe:probe?.texture,wet:bodyRain},
     dispose(){park();probe?.dispose();camera?.dispose()}
   }
 }

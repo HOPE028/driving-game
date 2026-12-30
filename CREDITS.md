@@ -16,6 +16,16 @@ Traffic in Hikari City and Gotham City reuses the existing exterior copies of th
 
 ## Gotham City
 
+The street and aircraft models in `models/gotham/` are original GLBs from [tevy](https://tevy.dev/) under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Velocity uses v1 LOD1 for the first five vehicles and v1 LOD2 for the minivan and helicopter. The game builds the moving wheels, liveries, glass, lighting, rotors and reflections at runtime.
+
+[Yellow Taxi Cab](https://tevy.dev/models/yellow-taxi), [Estate Car](https://tevy.dev/models/estate-car), [SUV](https://tevy.dev/models/suv), [Delivery Van](https://tevy.dev/models/delivery-van), [Family Sedan](https://tevy.dev/models/family-sedan), [Family Minivan](https://tevy.dev/models/family-minivan), [Light Helicopter](https://tevy.dev/models/light-helicopter).
+
+The twelve clothed pedestrians in `models/gotham/people/` are unmodified [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) GLBs. Velocity fits a skeleton to each static mesh, animates walking and gestures, simulates contact with vehicles and varies clothing colours at runtime.
+
+Max adds two models from Grab3D, [Business Woman](https://grab3d.com/models/characters/business-woman/) and [Man in T-Shirt and Jeans](https://grab3d.com/models/characters/man-in-t-shirt/). Both use the original `light` GLB variant. The ten models below come from [Mint](https://mint.gg/free-3d-models/) and appear on both quality settings.
+
+[Middle Aged Man](https://mint.gg/free-3d-models/middle-aged-man), [Woman in Casual Clothes](https://mint.gg/free-3d-models/woman-in-casual-clothes), [Man in Winter Jacket](https://mint.gg/free-3d-models/man-in-winter-jacket), [Realistic Young Black Woman](https://mint.gg/free-3d-models/realistic-young-black-woman), [Young Man in White T-Shirt](https://mint.gg/free-3d-models/young-man-in-white-t-shirt), [Young Woman in White T-Shirt](https://mint.gg/free-3d-models/young-woman-in-white-t-shirt), [Man with Afro](https://mint.gg/free-3d-models/man-with-afro), [Realistic Young Indian Woman](https://mint.gg/free-3d-models/realistic-young-indian-woman), [Man in Denim Jacket](https://mint.gg/free-3d-models/man-in-denim-jacket), [Athlete in Tracksuit](https://mint.gg/free-3d-models/athlete-in-tracksuit).
+
 [New York (Central Park, Upper Manhattan), USA](https://sketchfab.com/3d-models/new-york-central-park-upper-manhattan-usa-4d76236113c843a5ade34ef83cff3ded) by [Jack M Simmons (jack.simmons)](https://sketchfab.com/jack.simmons) on Sketchfab. The supplied `new_york_central_park_upper_manhattan_usa.glb` identifies [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Its SHA-256 is `5dcbd23cd563b834e064e48d068879add31ca70d439ead2adfc62aab4d37c241`.
 
 [The packer](model/pack-gotham.mjs) rotates the survey, isolates a Midtown district and nearby skyline, traces roof outlines, trims them to the street grid and rounds the coordinates to decimetres. The resulting [building data](models/gotham.bin) contains 1,474 outlines and heights. Velocity adjusts some heights and builds its own facades, signs, lighting, streets, elevated railway, bridge and tunnel. The road surfaces and masonry reuse the [Poly Haven scans](#monaco-textures). The district is fictional and implies no franchise endorsement.
@@ -84,7 +94,7 @@ Velocity scales and rigs the car at runtime and adds finishes, mirrors, lights, 
 
 Dramatic Mode uses a supplied [17.5-second excerpt](music/jet-ignition.mp3) of “Highway to the Anger Zone” by Michael Giacchino from *The Batman (Original Motion Picture Soundtrack)*. The excerpt starts at 2:03 and includes room for the shutdown fade. The music and recording remain the property of their respective rights holders. Redistribution permission is unverified.
 
-[Batman Begins Batarang](https://sketchfab.com/3d-models/batman-begins-batarang-1dbe15338f774d8d8682dc07ce8ac688) by [Fr3akShow](https://sketchfab.com/Fr3akShow) on Sketchfab. The supplied GLB identifies [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) and is preserved unchanged in `models/batarang.glb`. Velocity scales, rotates and curves the mesh at runtime, gives it a gold finish and mounts it on the steering wheel. The model credit does not confer rights to the underlying emblem or imply endorsement.
+[Batman Begins Batarang](https://sketchfab.com/3d-models/batman-begins-batarang-1dbe15338f774d8d8682dc07ce8ac688) by [Fr3akShow](https://sketchfab.com/Fr3akShow) on Sketchfab. The supplied GLB identifies [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) and is preserved unchanged in `models/batarang.glb`. Velocity scales, rotates and curves the mesh at runtime, gives it a gold finish and mounts it on the steering wheel. In Gotham, the same mesh casts a silhouette on the clouds as the searchlight sweeps overhead. The model credit does not confer rights to the underlying emblem or imply endorsement.
 
 ## Supplied GT-R
 

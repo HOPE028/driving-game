@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {CARS} from '../cars.js'
-import {cityAudio,landingBuffer,relativeSound,trafficEngine} from '../city-audio.js'
+import {cityAudio,landingBuffer,relativeSound,rotorBuffer,trafficEngine} from '../city-audio.js'
 import {MotorAudio} from '../audio.js'
 import {warningTime,hornBuffer} from '../city-horn.js'
 
@@ -51,6 +51,16 @@ const buffers={
     return {length,sampleRate,duration:length/sampleRate,getChannelData:i=>channels[i]}
   }
 }
+
+test('the patrol rotor loop is bounded, repeatable and quiet across its seam',()=>{
+  const blade=rotorBuffer(buffers)
+  const data=blade.getChannelData(0)
+  assert.equal(blade.duration,2)
+  assert.equal(Math.abs(data[0])+Math.abs(data.at(-1)),0)
+  assert.ok(data.every(v=>Number.isFinite(v)&&Math.abs(v)<=1))
+  assert.ok(data.some(v=>v>.3)&&data.some(v=>v<-.3))
+  assert.deepEqual(rotorBuffer(buffers).getChannelData(0),data)
+})
 
 test('the warning horn predicts a collision course, allowing for ordinary braking and separated decks',()=>{
   const driver={x:0,z:0,groundY:0,yaw:0,vx:0,vz:-10,speed:10,spec:fleet[0]}

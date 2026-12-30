@@ -17,16 +17,21 @@ function trim(mesh){
 export function shell(parts,resolution,decals=false,rigged=false){
   const marks=decals?[]:null
   const hubs=rigged?[]:null
+  const surfaces=parts[0]?.finish!=null?[]:null
   const xyz=[],normals=[],colors=[],counts=[],indices=[[],[],[]]
-  for(const {mesh,center} of parts){
+  for(const {mesh,center,finish} of parts){
     const {geometry:g,material:m}=mesh
     const slot=m.name==='Paint'?1:m.name==='Brake'||m.name==='Tail'?2:0
     const tint=trim(mesh)
     const print=m.name==='Wing'?1:m.name==='Sidewall'?2:m.name==='Paint'?3:0
     // Keep small parts (mirrors, badges, wheel nuts and headlamps) intact.
     // They cost little, but a single grid cell can swallow a whole badge.
-    const cells=resolution&&g.index.count>3*400?new Map():null
-    const scale=m.name==='Brake'?85:slot===2?42:resolution
+    // The Gotham GLBs split the rims and chrome into many small
+    // primitives. Keep their lamp lenses, signs and windows intact,
+    // but simplify the individual spokes even in small primitives.
+    const threshold=surfaces&&(finish<2||finish>7)?20:400
+    const cells=resolution&&g.index.count>3*threshold?new Map():null
+    const scale=m.name==='Brake'?85:slot===2?42:finish===1?Math.max(8,resolution):resolution
     const {position:p,normal:n,wheelHub}=g.attributes
     const remap=new Uint32Array(p.count)
     for(let i=0;i<p.count;i++){
@@ -38,6 +43,7 @@ export function shell(parts,resolution,decals=false,rigged=false){
         cells?.set(key,j)
         counts.push(0);xyz.push(0,0,0);normals.push(0,0,0)
         colors.push(tint.r,tint.g,tint.b)
+        if(surfaces)surfaces.push(finish)
         if(hubs){
           if(wheelHub)hubs.push(wheelHub.getX(i),wheelHub.getY(i),wheelHub.getZ(i),wheelHub.getW(i))
           else hubs.push(0,0,0,0)
@@ -67,6 +73,7 @@ export function shell(parts,resolution,decals=false,rigged=false){
   geometry.normalizeNormals()
   geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3))
   if(hubs)geometry.setAttribute('wheelHub',new T.Float32BufferAttribute(hubs,4))
+  if(surfaces)geometry.setAttribute('finish',new T.BufferAttribute(new Uint8Array(surfaces),1))
   if(marks)geometry.setAttribute('racePrint',new T.Float32BufferAttribute(marks,3))
   geometry.setIndex(indices[0].concat(indices[1],indices[2]))
   let start=0

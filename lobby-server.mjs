@@ -43,6 +43,12 @@ export const allowed = new Set([
   'models/county/tubeWorks.bin','models/county/harborMill.bin',
   'models/county/parkBank.bin',
   'models/gotham.bin','models/county/gasoline.bin','models/county/printshop.bin',
+  ...['yellow-taxi','suv','estate-car','delivery-van','family-minivan','family-sedan','light-helicopter']
+    .map(name=>'models/gotham/'+name+'.glb'),
+  ...['middle-aged-man','woman-in-casual-clothes','man-in-winter-jacket','realistic-young-black-woman',
+    'young-man-in-white-t-shirt','young-woman-in-white-t-shirt','man-with-afro','realistic-young-indian-woman',
+    'man-in-denim-jacket','athlete-in-tracksuit','business-woman','man-in-t-shirt']
+    .map(name=>'models/gotham/people/'+name+'.glb'),
   ...CARS.filter(car=>car.rig!=='batmobile').map(car=>'models/phone/'+car.id+'.glb'),
   'carplay.css', 'vendor/carplay-dashboard-LICENSE', 'vendor/meshoptimizer-LICENSE',
   ...Object.values(artwork).map(file=>'textures/tracks/'+file),
@@ -60,6 +66,9 @@ export const allowed = new Set([
     'gotham-network','gotham-addresses','gotham-corners','gotham-mews','gotham-state','gotham-vault','gotham-brick','gotham-forks','gotham-pavement','gotham-viaduct','gotham-underpass','gotham-rain','gotham-bridges','gotham-spans','gotham-trails','gotham-lakes','gotham-gardens','gotham-arch','gotham-skyline','gotham-stream','gotham-detail','gotham-ironwork','gotham-cornice','gotham-trim',
     'gotham-surface','gotham-traffic','gotham-reflections','gotham-basin','gotham-water','gotham-water-grid','gotham-visibility','gotham-world',
     'gotham-layout','gotham-buildings','gotham-expressway','gotham-art','gotham-broadcast','gotham-scenery','gotham-streets',
+    'gotham-models','gotham-motors','gotham-motor-finish','gotham-motor-trim',
+    'gotham-people','gotham-characters','gotham-crowd','gotham-footpaths','gotham-walking','gotham-falls',
+    'gotham-skeleton','gotham-accessories','gotham-signal','gotham-patrols','gotham-helicopters','gotham-airframe','gotham-searchlight',
     'gotham-architecture','gotham-bay','gotham-bay-art','gotham-river','gotham-river-art','gotham-signs','gotham-chart','gotham-parks','gotham-harbor','gotham-lamplight','gotham-optics','gotham-lamps','gotham-pylons','gotham-highway','gotham-light','gotham-rail','city-deck',
     'city-starts','city-menu','city-optics','city-daylight','city-routes','city-route-art','city-landmarks','city-country','city-port','city-wheels','impact-physics','city-props','fixture-motion','pole-physics','city-debris',
     'city-guide','city-drives','city-waypoint','city-junctions','city-rejoin','city-audio','city-horn','city-rain',

@@ -64,6 +64,7 @@ export class CityTour {
       new CityTraffic(this.specs,true,traffic,spawn,layout)
     this.cooldown=new WeakMap()
     this.props?.reset()
+    this.activity?.reset()
     this.guide?.reset()
     this.cruise.release()
   }
@@ -103,7 +104,7 @@ export class CityTour {
         nx:hit.nx*c-hit.nz*s,nz:hit.nx*s+hit.nz*c,slide:result.signedSlide,wall:true})
     }
   }
-  step(dt,trial){
+  step(dt,trial,horn=false){
     const {car,track}=trial,{traffic}=this
     this.props?.step(dt)
     traffic.step(dt,car)
@@ -112,6 +113,7 @@ export class CityTour {
       traffic.recycle(other,car)
     }
     syncGround(car,track.locate(car.x,car.z,trial.road.index))
+    this.activity?.step(dt,car,traffic,horn)
     for(const other of traffic.cars){
       const hit=vehicleHit(car,other)
       if(!hit)continue

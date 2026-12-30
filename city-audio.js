@@ -96,6 +96,30 @@ function passing(sound,car,buffer){
   }
 }
 
+// Three main blades at roughly 370 rpm. Give each passage a pressure
+// pulse with a noisy wake. Two seconds contain exactly 37 pulses.
+export function rotorBuffer(ctx){
+  const rate=ctx.sampleRate
+  const buffer=ctx.createBuffer(1,rate*2,rate),samples=buffer.getChannelData(0)
+  let wind=0,rumble=0,seed=1421
+  for(let i=0;i<samples.length;i++){
+    seed=(Math.imul(1664525,seed)+1013904223)>>>0
+    const noise=seed/2147483648-1
+    wind+=(noise-wind)*.197
+    rumble+=(wind-rumble)*.024
+    const t=i/rate
+    const sweep=2*Math.PI*t
+    const phase=sweep*18.5+.098*Math.sin(sweep)
+    const beat=(.5+.5*Math.cos(phase))**5
+    const slap=Math.sin(3*phase)+.45*Math.sin(5*phase+.63)
+    const rush=(1.38*rumble+.39*wind)*(.28+.67*beat)
+    const turbine=.023*Math.sin(sweep*612+.31*Math.cos(phase))
+    const edge=clamp(Math.min(i,samples.length-1-i)/(.003*rate))
+    samples[i]=edge*clamp((.19+.14*beat)*slap+rush+turbine,-1,1)
+  }
+  return buffer
+}
+
 // A separate sound at the landing point, after the initial bumper hit.
 // Short overlapping resonances keep the final strikes distinguishable
 // from the chassis thud, even with several poles coming down together.
@@ -182,6 +206,20 @@ export function cityAudio(sound,props){
   const {ctx}=sound,voices=new Map(),exhausts=new Map(),landings=new Map()
   const near=[],signals=horns(sound,props)
   let ear,cabin,echo,lastTrip,last=-Infinity,lastHit=-Infinity
+  let blades,rotor
+  function flyover(t,flight){
+    if(flight&&sound.levels.engine){
+      const {distance,pan,doppler}=relativeSound(ear,{...flight,groundY:flight.y})
+      if(distance<234){
+        blades??=loop(ctx,rotor??=rotorBuffer(ctx),sound.channels.engine,'lowpass',0)
+        const volume=.27*clamp((234-distance)/105)/Math.sqrt(1+(distance/35)**2)
+        blades.mix(t,doppler,Math.max(430,2170-7*distance)*(cabin?.52:1),pan,volume*(cabin?.47:1))
+        return
+      }
+    }
+    blades?.close(t)
+    blades=null
+  }
   function onLand(kind,x,y,z,speed){
     if(!ear||!sound.driving||ctx.currentTime-lastHit<.036||!sound.levels.impacts)return
     const {gain,pan}=relativeSound(ear,{x,z,groundY:y})
@@ -192,7 +230,7 @@ export function cityAudio(sound,props){
     lastHit=ctx.currentTime
   }
   if(props?.debris)props.debris.onLand=onLand
-  function update(player,traffic,cockpit,cover,held=false){
+  function update(player,traffic,cockpit,cover,held=false,flight){
     ear=player
     cabin=cockpit&&!player.spec.openWheel
     const t=ctx.currentTime
@@ -203,6 +241,7 @@ export function cityAudio(sound,props){
     if(t-last<.025&&lastTrip===traffic)return
     lastTrip=traffic
     last=t
+    flyover(t,flight)
     near.length=0
     const canWarn=signals.ready(t)
     if(sound.levels.engine||sound.levels.tires)for(const car of traffic.cars){
@@ -226,14 +265,18 @@ export function cityAudio(sound,props){
       voices.delete(car)
     }
     for(const {car} of near){
-      const id=car.spec.id
+      const id=car.spec.voice??car.spec.id
       if(!exhausts.has(id))exhausts.set(id,sound.trafficExhaust(id))
       if(!voices.has(car))voices.set(car,passing(sound,car,exhausts.get(id)))
       voices.get(car).update(t,player,cabin,props)
     }
   }
-  return {ctx,update,quiet:signals.clear,dispose(){
+  function quiet(){
     signals.clear()
+    flyover(ctx.currentTime)
+  }
+  return {ctx,update,quiet,dispose(){
+    quiet()
     if(props?.debris?.onLand===onLand)delete props.debris.onLand
     echo?.dispose()
     for(const voice of voices.values())voice.close(ctx.currentTime)

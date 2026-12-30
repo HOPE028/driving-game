@@ -47,20 +47,33 @@ const levels={
   normal:{lanes:1.12,coast:49},
   rush:{lanes:1.94,coast:84}
 }
+// The original Midtown simulation runs the whole grid, including the
+// two long deck routes. Keep the former Normal layout as Light.
+const midtown={empty:0,quiet:levels.normal.lanes,normal:2.04,rush:3.12}
+
+// The driver starts stationary and may immediately change lanes. Allow
+// for that merge on either side and a comfortable approach at 2.3 m/s².
+export function openingSpeed(speed,spot,spawn){
+  const x=spot.x-spawn.x,z=spot.z-spawn.z
+  const c=Math.cos(spawn.yaw),s=Math.sin(spawn.yaw)
+  const behind=x*s+z*c
+  if(behind<=0||behind>170||Math.abs(x*c-z*s)>9+behind*.06)return speed
+  return Math.min(speed,Math.sqrt(4.6*Math.max(0,behind-18)))
+}
 const street={sti:32,s13:25,r35:17,raptor:14,gt3rs:6,countach:2,aventador:2,laferrari:2}
 const highway={sti:19,s13:21,r35:23,raptor:10,gt3rs:11,countach:5,aventador:7,laferrari:4}
 
 // A launch can place several cars in the same field of view. Favour a
 // different body style to the leader and the nearby cars in the next
 // lane. Keep a small chance of repeats and work with any loaded subset.
-function choose(fleet,sample,lane,s){
+export function chooseTraffic(fleet,sample,lane,s){
   if(fleet.length===1)return fleet[0]
   const weights=lane.road?.limit>20||lane.deck?highway:street
   const lead=lane.last
   let beside=lane.adjacent?.last
   while(beside&&beside.s<s-62)beside=beside.ahead
   function weight(spec){
-    const n=weights[spec.id]??1
+    const n=(weights===highway?spec.highwayWeight:spec.streetWeight)??weights[spec.id]??1
     if(lead&&lead.spec===spec&&lead.s-s<104)return n*.1
     for(let other=beside;other&&other.s<s+62;other=other.ahead)
       if(other.spec===spec)return n*(.1+.005*Math.abs(s-other.s))
@@ -524,6 +537,56 @@ function trafficState(spec,s,random){
   }
 }
 
+// At busy starts, put a passing car in the next lane even if a short
+// block would round down to zero drivers. Project the opening onto the
+// actual road so a deck overhead never counts as the street beside us.
+function passingStart(lane,spawn,y){
+  const c=Math.cos(spawn.yaw),s=Math.sin(spawn.yaw)
+  const ahead=lane.offset===-6?21:lane.deck?26:23
+  const x=spawn.x-s*ahead,z=spawn.z-c*ahead
+  if(lane.deck){
+    const {deck,reverse}=lane
+    if(spawn.level==null)return
+    const dir=reverse?-1:1
+    for(const p of deck.line){
+      const dx=x-p.x,dz=z-p.z
+      if(Math.abs(dx)>28||Math.abs(dz)>28)continue
+      const lateral=dx*p.nx+dz*p.nz+dir*lane.offset
+      if(Math.abs(lateral)<3.4||Math.abs(lateral)>10)continue
+      if(Math.abs(p.nx*c-p.nz*s)<.93||Math.abs(p.y-y)>4)continue
+      const at=p.s+dx*p.nz-dz*p.nx
+      const station=(reverse?deck.length-at:at)-(deck.length-lane.length)/2
+      if(station<=12||station>=lane.length-15)continue
+      // On a bend the projected station can be well away from the
+      // sample used to find it. Test the actual spawn-relative position.
+      const q=deck.sample(at)
+      const u=q.x-q.nx*dir*lane.offset-spawn.x,v=q.z-q.nz*dir*lane.offset-spawn.z
+      if(-u*s-v*c>=19&&Math.abs(u*c-v*s)>3.4)return station
+    }
+    return
+  }
+  if(y>3||Math.abs(lane.dx*s+lane.dz*c)<.96)return
+  const dx=x-lane.x,dz=z-lane.z
+  const side=Math.abs(dx*lane.dz-dz*lane.dx)
+  const station=dx*lane.dx+dz*lane.dz
+  if(side>=3.45&&side<10&&station>7&&station<lane.length-9)return station
+}
+
+// Fill short blocks along the main avenue without increasing the load
+// of every distant side street. Include traffic arriving from behind
+// so the lane keeps moving after the first group passes the driver.
+function avenueBudget(lane,spawn,rush){
+  if(lane.deck||lane.length<43)return 0
+  const x=lane.x+lane.dx*lane.length*.5,z=lane.z+lane.dz*lane.length*.5
+  const u=x-spawn.x,v=z-spawn.z
+  if(Math.abs(u*lane.dz-v*lane.dx)<15&&Math.abs(u*lane.dx+v*lane.dz)<207&&
+    Math.abs(lane.dx*Math.sin(spawn.yaw)+lane.dz*Math.cos(spawn.yaw))>.94){
+    return Math.min(2,lane.length/(rush?42:68))
+  }
+  if(Math.abs(x)<110&&z> -172&&z<424)return Math.min(2,lane.length/(rush?79:135))
+  return 0
+}
+
 export class CityTraffic{
   constructor(spec,coastal=false,density='normal',spawn=city.spawn,layout=city){
     const fleet=Array.isArray(spec)?spec:[spec]
@@ -542,31 +605,50 @@ export class CityTraffic{
       return seed/4294967296
     }
     const level=levels[density]??levels.normal
-    if(!level.lanes)return
-    // Density is a city-wide budget. Keep roughly 400 moving cars on
-    // normal in Gotham as the map expands, with closer highway spacing.
+    const rate=layout.id==='gotham'?midtown[density]??midtown.normal:level.lanes
+    if(!rate)return
+    // Density is a city-wide budget with closer highway spacing.
     const spacing=lane=>lane.deck?278:layout.highway?510:130
     const slots=layout.river?lanes.reduce((total,lane)=>total+lane.length/spacing(lane),0):0
     const densityScale=slots>360?360/slots:1
+    const busy=layout.id==='gotham'&&rate>levels.normal.lanes
+    const elevation=busy?layout.locate(spawn.x,spawn.z,spawn.level).baseY:0
     for(const lane of this.lanes){
       // Show both directions immediately while keeping the spawn clear.
       const here=spawn===city.spawn&&!lane.end.node.x&&lane.z*(lane.z+lane.length*lane.dz)<0
       const square=layout.rightHand&&spawn===layout.spawn&&lane.dz&&lane.z>spawn.z-220&&
         lane.z<spawn.z-32&&(lane.x===-2||lane.x===6)
-      const count=here||square?1:Math.floor(densityScale*level.lanes*lane.length/spacing(lane)+this.random())
+      const budget=Math.max(densityScale*rate*lane.length/spacing(lane),busy?avenueBudget(lane,spawn,density==='rush'):0)
+      const pass=busy?passingStart(lane,spawn,elevation):null
+      const count=here||square&&!busy?1:Math.max(square||pass!=null?1:0,Math.floor(budget+this.random()))
+      const slot=pass==null?-1:Math.min(count-1,Math.max(0,Math.floor((pass-8)*count/(lane.length-22))))
       for(let i=count-1;i>=0;i--){
         const start=lane.dz>0?(lane.offset===2?-42:-20):(lane.offset===2?-35:30)
-        const s=here?(start-lane.z)/lane.dz:8+(i+.27+this.random()*.46)*(lane.length-22)/count
+        const s=i===slot?pass:here?(start-lane.z)/lane.dz:8+(i+.27+this.random()*.46)*(lane.length-22)/count
         if(lane.deck){
-          const p=lane.deck.sample(lane.reverse?lane.deck.length-s:s)
-          if(Math.hypot(p.x-spawn.x,p.z-spawn.z)<31)continue
-        }else if(!here&&Math.hypot(lane.x+s*lane.dx-spawn.x,lane.z+s*lane.dz-spawn.z)<(layout.highway?23:15))continue
-        const car=trafficState(choose(fleet,this.random(),lane,s),s,this.random)
+          const d=s+(busy?(lane.deck.length-lane.length)/2:0)
+          const p=lane.deck.sample(lane.reverse?lane.deck.length-d:d)
+          const offset=busy?(lane.reverse?-1:1)*lane.offset:0
+          const u=p.x-p.nx*offset-spawn.x,v=p.z-p.nz*offset-spawn.z
+          if(Math.hypot(u,v)<(i===slot?19:31))continue
+          if(busy&&Math.abs(u*Math.cos(spawn.yaw)-v*Math.sin(spawn.yaw))<3.4&&Math.hypot(u,v)<42)continue
+        }else if(!here){
+          const u=lane.x+s*lane.dx-spawn.x,v=lane.z+s*lane.dz-spawn.z
+          if(Math.hypot(u,v)<(i===slot?19:layout.highway?23:15))continue
+          if(busy&&Math.abs(u*Math.cos(spawn.yaw)-v*Math.sin(spawn.yaw))<3.4&&Math.hypot(u,v)<42)continue
+        }
+        if(busy&&pass!=null&&i!==slot&&Math.abs(s-pass)<12)continue
+        const car=trafficState(chooseTraffic(fleet,this.random(),lane,s),s,this.random)
         car.commute=lane.deck?i%3!==0:!!lane.returnPath
         this.enter(car,lane)
         car.speed=Math.min(car.cruise*(lane.deck?1.9:1),Math.sqrt(2*brake*(lane.length-s-7)))
         initialize(car)
         place(car,1)
+        if(busy&&Math.abs(car.groundY-elevation)<5&&Math.cos(car.yaw-spawn.yaw)>.67){
+          car.speed=openingSpeed(car.speed,car,spawn)
+          car.vx=-Math.sin(car.yaw)*car.speed
+          car.vz=-Math.cos(car.yaw)*car.speed
+        }
         car.yawRate=0
         capture(car)
         car.index=this.cars.length
@@ -581,7 +663,7 @@ export class CityTraffic{
         const s=12+(i+.14+this.random()*.72)*(length-24)/count
         const pos=road.sample(s)
         if(Math.hypot(pos.x-spawn.x,pos.z-spawn.z)<24)continue
-        const spec=choose(fleet,this.random(),lane,s)
+        const spec=chooseTraffic(fleet,this.random(),lane,s)
         const car=trafficState(spec,s,this.random)
         initialize(car)
         this.enter(car,lane)

@@ -8,7 +8,7 @@ import {trafficPanels} from './city-panels.js'
 import {turnWheels} from './city-wheels.js'
 import {lampGlow} from './headlights.js'
 
-function exterior(node){
+export function exterior(node){
   const {geometry,material,matrixWorld}=node
   const {position,normal,wheelHub}=geometry.attributes
   const p=new T.BufferAttribute(new Float32Array(position.count*3),3)
@@ -81,7 +81,7 @@ export function trafficShell(scene){
   return geometry
 }
 
-export function distantFleet(root,shell,spec,capacity,running,reflected=false){
+export function packedFleet(root,shell,spec,capacity,material,label){
   // Main view and puddles need different visible sets but the exact same
   // exterior. Share the index, wheel pivots and all per-vertex buffers.
   const geometry=new T.BufferGeometry()
@@ -90,26 +90,10 @@ export function distantFleet(root,shell,spec,capacity,running,reflected=false){
   const states=instanceValues(capacity,4),poses=instanceValues(capacity,4)
   geometry.setAttribute('wheelPose',poses)
   geometry.setAttribute('lightState',states)
-  // The puddle pass has a baked sky but no lights. Keep the brake lenses
-  // emissive there and shade each body with the original vertex normals.
-  const Surface=reflected?T.MeshBasicMaterial:T.MeshLambertMaterial
-  const material=new Surface({vertexColors:true,side:T.DoubleSide})
-  material.onBeforeCompile=shader=>{
-    turnWheels(shader)
-    shader.uniforms.runningLights=running
-    shader.vertexShader=lights+'attribute float finish;\n'+shader.vertexShader.replace(
-      '#include <color_vertex>',`
-        #include <color_vertex>
-        vColor.rgb=finish<.5?color.rgb:finish<1.5?instanceColor.rgb:lensColor(position.x);
-        ${reflected?`
-          if(finish<1.5)vColor.rgb*=(.59+.31*normal.y)*mix(vec3(1.),vec3(.11,.16,.24),runningLights);
-        `:''}
-      `)
-  }
   const panels=trafficPanels(spec,capacity)
   panels.bind({geometry,material})
   const mesh=new T.InstancedMesh(geometry,material,capacity)
-  mesh.name=spec.id+(reflected?' · wet reflection':' · distant traffic')
+  mesh.name=spec.id+' · '+label
   mesh.instanceColor=instanceValues(capacity,3)
   mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
   mesh.frustumCulled=false
@@ -151,4 +135,24 @@ export function distantFleet(root,shell,spec,capacity,running,reflected=false){
       count=0
     }
   }
+}
+
+export function distantFleet(root,shell,spec,capacity,running,reflected=false){
+  // The puddle pass has a baked sky but no lights. Keep the brake lenses
+  // emissive there and shade each body with the original vertex normals.
+  const Surface=reflected?T.MeshBasicMaterial:T.MeshLambertMaterial
+  const material=new Surface({vertexColors:true,side:T.DoubleSide})
+  material.onBeforeCompile=shader=>{
+    turnWheels(shader)
+    shader.uniforms.runningLights=running
+    shader.vertexShader=lights+'attribute float finish;\n'+shader.vertexShader.replace(
+      '#include <color_vertex>',`
+        #include <color_vertex>
+        vColor.rgb=finish<.5?color.rgb:finish<1.5?instanceColor.rgb:lensColor(position.x);
+        ${reflected?`
+          if(finish<1.5)vColor.rgb*=(.59+.31*normal.y)*mix(vec3(1.),vec3(.11,.16,.24),runningLights);
+        `:''}
+      `)
+  }
+  return packedFleet(root,shell,spec,capacity,material,reflected?'wet reflection':'distant traffic')
 }

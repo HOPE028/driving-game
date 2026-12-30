@@ -96,6 +96,10 @@ For a longer outing, open the map and pick a **Scenic drive** in the destination
 
 **Gotham City** opens on the county map at night. The county has 21 starts, 21 scenic drives and right-hand traffic. Start at **Trigate Bridge** to cross the river into Uptown. Take Exit 9 for Arkham. Select **Cape Carmine** for a short drive to the beach. Slow down at the beach access sign. Tyres throw spray in the shallows for about ten metres. Turn back before the orange and white buoys. You can also drive onto the piers at Dixon Docks, Port Adams and Tricorner Yards. Deep water beyond the buoys or a pier ends your drive.
 
+On both Gotham maps, **Light** uses the previous Normal traffic density. **Normal** and **Rush hour** put more cars on the road. Try the **Theatre District** in rain or **Times Square** on the original map. Look for the moving signal in the clouds and a helicopter sweeping the road with a searchlight. Turning traffic off clears the AI cars while people and helicopters remain.
+
+People walk in pairs, wait at stops and hail cabs. Tap **B** to sound the horn and watch nearby pedestrians turn their heads. They can step aside on a slow approach. On impact, their limbs, phones and umbrellas react to the speed and direction of contact. Max adds two higher-detail character models for close views.
+
 To see the city lights, start in **Bowery at night** and choose **Scenic drives → Opening night**. The route passes the Iceberg Lounge, Times Square, Diamond Tower, the Orpheum and the opera house on its way to Gotham Plaza. In Times Square look for the live ticker above the **Gotham City News** studio.
 
 For a quieter drive, try **Scenic drives → Park lights**. It links West Park Bank, Robinson Arch, the Reservoir Gatehouse and Robinson Pavilion with Grand Circus. **Robinson Park to the beach** takes the expressway out to Cape Carmine.

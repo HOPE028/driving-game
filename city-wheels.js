@@ -18,7 +18,7 @@ const hubs={
 
 // Same FR, FL, RR, RL ordering as the player's tire contacts.
 export function trafficFootprint(spec){
-  return hubs[spec.id].flatMap(([half,,offset],axle)=>{
+  return (spec.hubs??hubs[spec.id]).flatMap(([half,,offset],axle)=>{
     const along=axle?-offset:offset
     return [{across:half,along},{across:-half,along}]
   })

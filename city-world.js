@@ -36,10 +36,14 @@ function release(root){
 // A failed load leaves the garage and its last race selection intact.
 export async function loadCity(options={}){
   const city=options.layout??hikari
-  const [models,scenery]=await Promise.all([
-    options.traffic==='empty'?[]:loadTrafficModels(),
+  const spawn=options.spawn??city.spawn
+  const [models,scenery,pedestrians,signal,helicopters]=await Promise.all([
+    options.traffic==='empty'?[]:loadTrafficModels(city),
     city.county?import('./gotham-world.js').then(m=>m.loadCounty(city,options.spawn??city.spawn,options.full,options.ultra)):
-    city.id==='gotham'?import('./gotham-scenery.js').then(m=>m.loadGotham(options.full)):cityScenery
+    city.id==='gotham'?import('./gotham-scenery.js').then(m=>m.loadGotham(options.full)):cityScenery,
+    city.id==='gotham'?import('./gotham-people.js').then(m=>m.loadPedestrians(options.full)):null,
+    city.id==='gotham'?import('./gotham-signal.js').then(m=>m.loadSignal()).catch(error=>console.warn('Gotham signal could not load',error)):null,
+    city.id==='gotham'?import('./gotham-helicopters.js').then(m=>m.loadHelicopters()).catch(error=>console.warn('Gotham helicopters could not load',error)):null
   ])
   return (scene,id,max)=>{
     const root=new T.Group()
@@ -47,7 +51,13 @@ export async function loadCity(options={}){
     scene.add(root)
     const ultra=!!options.ultra&&max
     const streets=scenery(root,max,scene,ultra)
+    const crowd=pedestrians?.(root,streets,max,city)
+    const launch=city.id==='gotham'?{...spawn,groundY:spawn.y??city.locate(spawn.x,spawn.z,spawn.level).baseY}:spawn
+    const projector=signal?.(launch)
+    const aircraft=helicopters?.(root,city,launch,streets.finish.streetLight)
+    if(projector)streets.finish.signal=projector
     const tour=new CityTour(models.map(model=>model.spec),streets.props,options)
+    tour.activity=crowd?.activity
     tour.guide=waypoints(city)
     const hud=cityHud(tour.guide,city)
     let landmarks=city===hikari
@@ -66,7 +76,9 @@ export async function loadCity(options={}){
         }
       }
       streets.daylight?.(renderer,camera,scene.userData.quality,enhanced&&!wet&&!scene.userData.night,tour.traffic.time)
-      prepare?.(camera,tour.traffic,blend,detail,economy,scene.userData.night,enhanced&&wet,wet)
+      const hidden=streets.viewFor?.(camera)
+      prepare?.(camera,tour.traffic,blend,detail,economy,scene.userData.night,enhanced&&wet,wet,hidden)
+      crowd?.prepare(renderer,camera,hidden)
       prior.call(this,renderer,active,camera,target,...rest)
     }
     return {...city,spawn:options.spawn??city.spawn,tour,ultra,mapDetail:max?'max':'performance',sunDirection:sunDirection(id),
@@ -75,7 +87,7 @@ export async function loadCity(options={}){
       clipCamera:(car,eye)=>streets.props.clipCamera(car,eye),
       setWet:streets.setWet,economy:streets.economy,setRearLights:streets.setRearLights,
       updateCity(car,fraction,tier,low,graphics,dt=0){
-        prepare??=trafficView(root,models,tour.traffic,streets.props,ultra?streets.reflected:null,city)
+        prepare??=trafficView(root,models,tour.traffic,streets.props,ultra?streets.reflected:null,city,streets.finish?.streetLight)
         enhanced=ultra&&graphics==='max'&&!low&&(scene.userData.quality?.level??0)<3
         wet=!!car.wetness
         blend=fraction
@@ -84,8 +96,11 @@ export async function loadCity(options={}){
         const limit=low?0:enhanced?16:graphics==='max'?10:5
         if(wet&&limit&&models.length)spray??=trafficSpray(root,city)
         spray?.update(car,tour.traffic,fraction,dt,scene.userData.night,limit)
-        streets.people?.update(tour.traffic.time,car,tour.traffic,scene.userData.night,enhanced,low)
         streets.update(tour.traffic.time,car.x,car.z,tour.traffic,fraction,enhanced,car)
+        streets.people?.update(tour.traffic.time,car,tour.traffic,scene.userData.night,enhanced,low)
+        crowd?.update(tour.traffic.time,car,tour.traffic,enhanced,low)
+        projector?.update(tour.traffic.time,car)
+        aircraft?.update(tour.traffic.time,car)
         if(city.county)return
         if(scene.fog&&city.night){
           const edge=Math.max(-car.x-522,car.x-735,-car.z-557,car.z-553)
@@ -114,7 +129,7 @@ export async function loadCity(options={}){
         if(ambience&&ambience.ctx!==sound.ctx){ambience.dispose();ambience=null}
         ambience??=cityAudio(sound,streets.props)
         // The waterfront expressway already has its own tunnel mix.
-        ambience.update(car,tour.traffic,cockpit,city===hikari?city.tunnelShade(car):0,horn)
+        ambience.update(car,tour.traffic,cockpit,city===hikari?city.tunnelShade(car):0,horn,aircraft?.near)
       },
       updateHud(car,trip){hud(car,tour.traffic,trip)},
       dispose(){
@@ -123,6 +138,8 @@ export async function loadCity(options={}){
         spray?.dispose()
         hud.dispose()
         prepare?.dispose()
+        crowd?.dispose()
+        projector?.dispose()
         streets.dispose()
         release(root)
       }

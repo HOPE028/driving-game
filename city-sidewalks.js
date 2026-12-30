@@ -3,17 +3,21 @@ import {randomSequence} from './scenery.js'
 const clamp=x=>Math.min(1,Math.max(0,x))
 const ease=x=>x*x*(3-2*x)
 
+export function pedestrian(random,x,z,dx,dz,span,role,covered=false){
+  const height=.883+.165*random(),speed=1.03+.58*random()
+  const pause=.98+random()*3.1
+  return {x,z,dx,dz,span,role,covered,height,speed,pause,
+    start:random()*2*(span/speed+.48+pause),phase:random()*Math.PI*2,
+    build:.89+.2*random(),style:random(),rank:random(),coat:random(),shade:random()}
+}
+
 // Register the real, uninterrupted lengths while the streets are built.
 // Give each party its own stretch between corners, with gaps for turning.
 // The separate seed leaves every building and shop sign in place.
 export function sidewalks(){
   const random=randomSequence(47228),people=[]
   function add(x,z,dx,dz,span,role,covered=false){
-    const height=.883+.165*random(),speed=1.03+.58*random()
-    const pause=.98+random()*3.1
-    people.push({x,z,dx,dz,span,role,covered,height,speed,pause,
-      start:random()*2*(span/speed+.48+pause),phase:random()*Math.PI*2,
-      build:.89+.2*random(),style:random(),rank:random(),coat:random(),shade:random()})
+    people.push(pedestrian(random,x,z,dx,dz,span,role,covered))
   }
   function street(x,z,rx,rz,length,inset,downtown,park){
     const span=length-2*Math.max(6,inset)
@@ -99,6 +103,7 @@ export function strideAt(p,time,out={}){
 // side, check the other shoulder before moving. No collision boxes are
 // added to the sidewalk, which stays fully drivable.
 export function stepAside(p,pose,car,props,time){
+  if(Math.abs((car.groundY??0)-(p.y??0))>2)return
   // Move friends together. Make one swept footprint for both so the
   // nearer person cannot step right through their companion.
   const ux=(p.partner?.x??0)*.5,uz=(p.partner?.z??0)*.5

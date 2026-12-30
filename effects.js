@@ -126,12 +126,13 @@ export function sunDirection(trackId) {
 // The harbour uses the same direction for the moon's reflection.
 export const moonDirection=new T.Vector3(-.24,.275,-1).normalize()
 
-export function atmosphere(scene,trackId='tsukuba',photograph=null,shelter=null) {
+export function atmosphere(scene,trackId='tsukuba',photograph=null,shelter=null,signal=null) {
   const light=conditions[trackId]??conditions.tsukuba
   const ground={monaco:0x115571,mesa:0xae644c,bahrain:0xc4a06f,kelo:0xa3b6cb}
   const skyPhoto=photograph?.userData??{}
   const {panorama,maxY}=photograph||trackId==='gotham'?{panorama:null,maxY:-1}:horizonTexture(trackId)
   const uniforms={
+    ...signal?.uniforms,
     noisemap:{value:cloudTexture()},wet:{value:0},ridges:{value:panorama},
     valley:{value:trackId==='eifel'||trackId==='drift'||trackId==='mesa'||trackId==='kelo'},
     maxY:{value:maxY},horizon:{value:new T.Color(light.horizon)},
@@ -165,6 +166,7 @@ export function atmosphere(scene,trackId='tsukuba',photograph=null,shelter=null)
     uniform vec3 zenith,horizon,rays,sunDir,moonDir,haze;
     ${skyScatter}
     ${trackId==='gotham'?gothamAir:''}
+    ${signal?.shader??''}
     float n(vec2 uv){return texture2D(noisemap,uv/256.).r;}
     float fbm(vec2 p){
       mat2 rot=mat2(1.62,1.21,-1.21,1.62);
@@ -187,13 +189,14 @@ export function atmosphere(scene,trackId='tsukuba',photograph=null,shelter=null)
         float ragged=fbm(detail*11.+wind*2.4);
         cloud+=.38*(ragged-.5);
         vec3 underside=cityAfterglow(d)*exp(-2.5*t)*(.5+ragged);
+        ${signal?'vec3 beacon=signalLight(d,cloud,ragged);':''}
       #endif
       float veil=smoothstep(.01,.17,t);
       float edge=smoothstep(.46,.69,cloud);
       if(wet>.5){
         vec3 storm=mix(vec3(.003,.007,.016),haze,smoothstep(.25,.85,cloud));
         #ifdef GOTHAM_SKY
-          return mix(col,storm+underside,veil);
+          return mix(col,storm+underside,veil)${signal?'+beacon':''};
         #endif
         return mix(haze,storm,veil);
       }
@@ -218,7 +221,7 @@ export function atmosphere(scene,trackId='tsukuba',photograph=null,shelter=null)
       #ifdef GOTHAM_SKY
         vapour+=underside*(.56+.44*edge);
       #endif
-      return mix(col,vapour,.88*veil*edge);
+      return mix(col,vapour,.88*veil*edge)${signal?'+beacon':''};
     }
     vec3 daySky(vec3 d,float t,float mu){
       float sun=max(0.,mu);

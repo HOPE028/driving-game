@@ -40,7 +40,7 @@ export const headlampPosition=spec=>clusters[spec.id][0]
 // can't shine back into the cockpit, even on a steep hill or during a roll.
 export function lampGlow(spec,traffic){
   const coordinates=[]
-  for(const [x,y,z] of clusters[spec.id]){
+  for(const [x,y,z] of spec.lamps??clusters[spec.id]){
     const offset=z+(z>0?.02:-.045)
     coordinates.push(-x,y,offset,x,y,offset)
   }

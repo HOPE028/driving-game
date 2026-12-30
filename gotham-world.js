@@ -416,7 +416,8 @@ function countyWorld(root,max,scene,city,spawn,scans,photos,ultra,buildings,frei
   const removeCulling=cullScenery(scene,Object.values(meshes),(frustum,camera,{clip})=>{
     blocks.select(frustum,camera,water.select,trees.selectTrees,clip)
   })
-  return {...weather,finish,lighting:lighting.lighting,props:b.solids,occluders:[],shadowGround:blocks.shadowGround,
+  return {...weather,finish,sidewalks:blocks.sidewalks,viewFor:blocks.viewFor,
+    lighting:lighting.lighting,props:b.solids,occluders:[],shadowGround:blocks.shadowGround,
     update(time,x,z,traffic,fraction,enhanced,car){
       if(car.wetness)shelter?.update(x,z)
       const tideTime=time+(car.suspension?.road?.plungeTime??0)

@@ -3,6 +3,7 @@ import {createShadowGround} from './shadow-ground.js'
 import {bindWeather} from './wet-weather.js'
 import {cullScenery} from './scenery-culling.js'
 import {CityProps} from './city-props.js'
+import {midtownWalks} from './gotham-footpaths.js'
 import {cityDebris} from './city-debris.js'
 import {streets} from './city-scenery.js'
 import {images,loadImages} from './monaco-textures.js'
@@ -118,6 +119,7 @@ function gothamScenery(root,max,scene,buildings,scans,photos){
   const removeView=prepareGothamView(scene,{root,meshes,trees,reflected:weather.reflected},mirrors)
   const removeCulling=cullScenery(scene,Object.values(meshes),trees.selectTrees)
   const finish=nightPaint(scene,meshes,lightMap,max)
+  const sidewalks=midtownWalks(gotham,b.solids)
   const ranges=[]
   for(const [key,mesh] of Object.entries(meshes)){
     const near=['hardware','pylons','relief','signals','walk','paint','rubber','bloom'].includes(key)
@@ -140,7 +142,7 @@ function gothamScenery(root,max,scene,buildings,scans,photos){
     mirror?.traverse(tile=>add(tile,near?83:198))
   }
   let lastX=Infinity,lastZ=Infinity
-  return {...weather,finish,lighting:light.lighting,shadowGround,occluders:[],props:b.solids,
+  return {...weather,finish,sidewalks,lighting:light.lighting,shadowGround,occluders:[],props:b.solids,
     update(time,x,z,traffic,fraction,enhanced,car){
       clock.value=time
       rain.value=+!!car.wetness

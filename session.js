@@ -409,7 +409,7 @@ export class TimeTrial {
   }
   step(input){
     if(!this.beginStep(input))return
-    this.track.tour?.step(stepSize,this)
+    this.track.tour?.step(stepSize,this,!!input?.horn)
     this.vehicleContacts?.(this.raceElapsed+stepSize)
     this.finishStep()
   }

@@ -1,8 +1,9 @@
-import {initialize,capture,green,stopLine} from './city-traffic.js'
+import {initialize,capture,green,stopLine,chooseTraffic,openingSpeed} from './city-traffic.js'
 import {clamp,offset} from './gotham-network.js'
 import {contactOverlap} from './vehicle-contact.js'
 
-const density={empty:0,quiet:24,normal:48,rush:82}
+const density={empty:0,quiet:48,normal:96,rush:156}
+const bandFor=index=>index<density.quiet?10:(index-density.quiet)%10
 const sq=(a,b)=>(b.x-a.x)**2+(b.z-a.z)**2
 
 // The survey corners are exact junctions. Round the traffic lanes
@@ -344,6 +345,9 @@ export class CountyTraffic{
     this.check=-1
     this.seed=1959
     this.candidates=[]
+    this.local=[]
+    this.corridor=[]
+    this.approach=[]
     if(!specs.length||!density[amount])return
     // Junctions are lazy. Resolve them before indexing the ramp toes.
     this.junctions=layout.junctions
@@ -355,8 +359,13 @@ export class CountyTraffic{
       this.entries.get(node).push(r)
     }
     this.roadsAt(spawn)
+    // Keep the model draw independent of route choices. A missing exterior
+    // must not move junctions, change the seed or strand a recycled car.
+    const route={deck:spawn.level>0}
+    const variety=Math.abs(Math.floor(spawn.x*31)+Math.floor(spawn.z*17))%997/997
     for(let index=0;index<density[amount];index++){
-      const car={index,nearby:[],spec:specs[(index*13+Math.floor(index/7))%specs.length]}
+      const spec=chooseTraffic(specs,(variety+index*.61803399)%1,route,0)
+      const car={index,nearby:[],spec}
       if(this.respawn(car,spawn,true))this.cars.push(car)
     }
   }
@@ -438,6 +447,10 @@ export class CountyTraffic{
   }
   roadsAt(player){
     this.candidates.length=0
+    this.local.length=this.corridor.length=this.approach.length=0
+    const sx=-Math.sin(player.yaw),sz=-Math.cos(player.yaw)
+    const height=player.groundY??player.y??0
+    const approach=this.time===0,reach=approach?225:650
     const {segments}=this.layout.network
     for(const seg of segments.around(player.x,player.z,1030)){
       if(seg.road.beach||seg.road.length<180)continue
@@ -445,14 +458,35 @@ export class CountyTraffic{
       // Avoid filling a one-lane slip with most of the district's pool.
       if(seg.road.kind==='ramp'&&this.random()<.88)continue
       if(seg.road.service)continue
+      // Collect before thinning secondary streets. Otherwise a whole
+      // neighbourhood can miss its own traffic while a flyover fills up.
+      const x=seg.mid.x-player.x,z=seg.mid.z-player.z
+      const range=x*x+z*z
+      if(range<reach*reach&&(approach||range>355**2)){
+        this.local.push(seg)
+        if(Math.abs(sx*z-sz*x)<24&&Math.abs(seg.a.y-height)<8&&
+          Math.abs(seg.dx*sx+seg.dz*sz)>.84*seg.ds){
+          this.corridor.push(seg)
+          if(approach&&Math.abs(sx*x+sz*z-28)<seg.ds*.5+10)this.approach.push(seg)
+        }
+      }
       if(seg.road.kind==='street'&&this.random()<.49)continue
       this.candidates.push(seg)
     }
     this.refresh=this.time+.95
   }
   respawn(car,player,first){
-    const list=this.candidates
-    for(let i=0;i<60;i++){
+    // Light retains the former Normal distribution. Place some of the
+    // extra drivers on the approach and its side streets, then refill
+    // outside even the 325 m Quality view, including the rear mirror.
+    const band=bandFor(car.index)
+    const close=band<5
+    const extra=car.index>=density.normal
+    const neighbour=first&&[density.quiet,density.normal].some(i=>car.index===i||car.index===i+1)
+    for(let i=0;i<120;i++){
+      const beside=neighbour&&i<32&&this.approach.length
+      const list=beside?this.approach:band<(extra?3:2)&&i<18&&this.corridor.length?this.corridor:
+        close&&i<40&&this.local.length?this.local:this.candidates
       const seg=list[Math.floor(this.random()*list.length)]
       if(!seg)break
       const {road,a,ds}=seg
@@ -467,13 +501,30 @@ export class CountyTraffic{
         if(road.narrows.some(([l,r])=>s>l-252&&s<r+252))continue
       }
       const spot=laneEnd(road,s,direction,side),d=sq(spot,player)
-      if(d<(first?46:525)**2||d>(first&&car.index<8&&i<35?365:1050)**2)continue
-      const space=i<22?26:i<43?20:14
-      if(this.cars.some(other=>other!==car&&sq(spot,other)<space*space&&Math.abs(spot.y-other.groundY)<3))continue
+      if(beside){
+        // Populate neighbouring lanes at launch. The driver's own lane
+        // retains the full 46 m clear run, including on curved bridges.
+        const dx=spot.x-player.x,dz=spot.z-player.z,c=Math.cos(player.yaw),s=Math.sin(player.yaw)
+        const forward=-dx*s-dz*c,side=Math.abs(dx*c-dz*s)
+        if(forward<19||forward>40||side<3.45||side>13||Math.abs(spot.y-(player.y??0))>3)continue
+      }else if(d<(first?46:close?355:525)**2||d>(first&&car.index<8&&i<35?365:1050)**2)continue
+      if(!beside&&first&&band===0&&i<14&&
+        (player.x-spot.x)*Math.sin(player.yaw)+(player.z-spot.z)*Math.cos(player.yaw)<42)continue
+      const space=beside?9:i<22?26:i<43?20:i<60?14:9
+      if(this.cars.some(other=>{
+        if(other===car||Math.abs(spot.y-other.groundY)>=3)return false
+        // On the same road, a long following distance applies along
+        // the lane. Parallel traffic can draw level in the next lane.
+        const parallel=extra&&road===other.road&&Math.abs(side-other.side)>3.4
+        const margin=parallel?8:space
+        return sq(spot,other)<margin*margin
+      }))continue
       if(this.layout.wallContact({...spot,yaw:Math.atan2(-spot.nz,spot.nx),spec:car.spec}))continue
       const pace=this.random()
       const cruise=cruising(road,pace)
-      Object.assign(car,{road,s,direction,side,pace,cruise,speed:cruise*.76,goal:cruise,
+      const speed=first&&Math.abs(spot.y-(player.y??0))<5&&spot.nx*Math.cos(player.yaw)-spot.nz*Math.sin(player.yaw)>.67?
+        openingSpeed(cruise*.76,spot,player):cruise*.76
+      Object.assign(car,{road,s,direction,side,pace,cruise,speed,goal:cruise,
         braking:false,loose:false,dents:null,nextBurst:0,signal:0,steering:0})
       initialize(car)
       car.path=this.plan(car)
@@ -607,7 +658,8 @@ export class CountyTraffic{
       if(car.loose)continue
       if(think){
         const d=sq(car,player)
-        if((d>1120**2||car.speed<.5&&d>520**2)&&this.respawn(car,player,false))continue
+        const range=bandFor(car.index)<5?740:1120
+        if((d>range**2||car.speed<.5&&d>520**2)&&this.respawn(car,player,false))continue
         this.pace(car,player)
       }
       car.braking=car.goal<car.speed-.22
