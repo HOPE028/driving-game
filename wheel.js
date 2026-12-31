@@ -11,7 +11,7 @@ import { Taptic } from './wheel-taptic.js'
 import { CarView } from './wheel-car.js'
 import { WheelLink } from './wheel-link.js'
 import { WheelScanner } from './wheel-scan.js'
-import { DrivingSettings } from './wheel-settings.js'
+import { DrivingSettings, resetLabel } from './wheel-settings.js'
 import { WheelMenu } from './wheel-menu.js'
 import { cityLoadDeadline, codeFrom, difficulties, keyFrom, keyHash, readCar, readMusic, validTuning } from './wheel-protocol.js'
 import { Coaching, loadProfile, saveProfile, defaults } from './wheel-profile.js'
@@ -100,19 +100,25 @@ function setMode(next) {
 }
 function showMode() {
   const online = !!race?.online, quick = !!race?.quick
+  const connected = started && active && link.live && !setup.active
   const [icon, name] = (online && !(quick && mode === 'finish') ? onlineCaps : caps)[mode] ?? ['pause', 'Pause']
   el('pauseCap').querySelector('use').setAttribute('href', '#wc-' + icon)
   el('pauseCap').querySelector('span').textContent = name
   el('face').classList.toggle('choosing', choosing())
   el('face').classList.toggle('parked', mode !== 'drive')
   menu.show(started && active && choosing() && !setup.active, link.live)
-  if (!started || !active || mode !== 'pause' || !link.live || setup.active) drivingSettings.close()
+  if (!connected || mode !== 'pause') drivingSettings.close()
+  const repair = el('driveRepair')
+  repair.hidden = !(connected && mode === 'drive' && !race?.settings && race?.repair)
+  if (!repair.hidden) repair.querySelector('small').textContent = race.repair
   const exit = ['garage', online && !quick ? 'Back to lobby' : 'Back to garage']
   const next = quick ? 'Find new match' : online ? 'Rematch' : race?.result?.[0]?.startsWith('Drive over') ? 'Drive again' : 'Race again'
   const rematch = race?.rematchCrash
   const [title, ...buttons] = {
-    pause: [online ? 'Race still running' : 'Paused', ['resume', online ? 'Keep driving' : 'Resume'],
-      ...(race?.repair && race.settings ? [['repair', 'R', race.settings.pause]] : []),
+    // Mode and menu arrive separately. Don't put Restart under a finger
+    // while the game is still telling us whether Reset car is available.
+    pause: !race?.settings ? ['Paused'] : [online ? 'Race still running' : 'Paused', ['resume', online ? 'Keep driving' : 'Resume'],
+      ...(race.settings.resetCar ? [['repair', 'Reset car', race.settings.pause]] : []),
       ...(online ? [] : [['restart', 'Restart']]), ['settings', 'Driving settings'],
       ...(keys ? [['rotation', 'Enable rotation']] : []), exit],
     finish: [race?.result?.[0] || 'Finished',
@@ -122,7 +128,7 @@ function showMode() {
   }[mode] ?? ['']
   el('stopped').hidden = !title
   const again = mode === 'finish' && race?.raceAgain
-  const text = JSON.stringify([title, buttons, !!race?.settings, again])
+  const text = JSON.stringify([title, buttons, again])
   if (showMode.text === text) return
   showMode.text = text
   if (again) return showRaceAgain(again)
@@ -134,14 +140,12 @@ function showMode() {
       if (name === 'settings') return drivingSettings.open(online, quick)
       pick(name, value)
     }
-    if (name === 'settings') {
-      button.id = 'pauseSettings'
-      button.disabled = !race?.settings
-    }
+    if (name === 'settings') button.id = 'pauseSettings'
     if (name === 'rotation') button.id = 'pauseRotation'
     if (name === 'repair') {
       button.id = 'pauseRepair'
-      button.setAttribute('aria-label', 'Repair car nearby')
+      button.className = 'resetCar'
+      button.innerHTML = resetLabel
     }
     if (name === 'rematchCrash') {
       button.id = 'rematchCrash'
@@ -237,6 +241,7 @@ function receive(packet) {
     menu.receive(packet)
     return showMode()
   }
+  if (packet.type === 'recovery') return hint(packet.repaired ? 'Car repaired' : 'No room nearby · Try again')
   if (packet.type === 'hit' && packet.v > 0 && started && active && !suspended) {
     feel.hit(packet.v, performance.now())
     kick(packet.v)
@@ -687,12 +692,14 @@ const lowered = (dx, dy) => turned === 90 ? -dx : turned === 180 ? -dy : turned 
 // Browsers only make clicks from a single finger, and here one is usually on
 // the gas. Work out every touch ourselves, the screen's buttons included.
 el('wheel').addEventListener('touchstart', event => {
-  // The switch that ticks needs the touch for itself.
-  if (!event.target.closest('.taptic,#pits,#driveSettings,#training,#advice,#pauseRotation')) event.preventDefault()
+  // Reset also works as a second touch while a thumb rests on a pedal.
+  if (event.target.closest('.resetCar') ||
+      !event.target.closest('.taptic,#pits,#driveSettings,#training,#advice,#pauseRotation')) event.preventDefault()
 }, { passive: false })
 el('wheel').addEventListener('contextmenu', event => event.preventDefault())
 el('wheel').addEventListener('pointerdown', event => {
-  if (!link.live || suspended || event.target.closest('#pauseRotation,#driveSettings')) return
+  const reset = event.target.closest('.resetCar')
+  if (!link.live || suspended || (!reset && event.target.closest('#pauseRotation,#driveSettings'))) return
   if (setup.active) return setup.practice(event.target.closest('[data-hold]')?.dataset.hold)
   if (!active) return
   if (choosing()) return
@@ -711,7 +718,7 @@ el('wheel').addEventListener('pointerdown', event => {
   } else if (event.pointerType !== 'mouse') {
     touch.seek = event.target.closest('.cpSeek input')
     touch.list = event.target.closest('.cpSongs')
-    touch.button = event.target.closest('#stopped button, #carplayPanel [data-do], #line button')
+    touch.button = reset ?? event.target.closest('#stopped button, #carplayPanel [data-do], #line button')
     if (touch.seek) seekTo(touch.seek, event)
   }
 })
@@ -746,7 +753,9 @@ el('wheel').addEventListener('pointermove', event => {
     return
   }
   const dy = lowered(event.clientX - touch.x, event.clientY - touch.y)
-  if (Math.hypot(event.clientX - touch.x, event.clientY - touch.y) > 10) touch.button = null
+  if (touch.button?.classList.contains('resetCar')) {
+    if (!touch.button.contains(document.elementFromPoint(event.clientX, event.clientY))) touch.button = null
+  } else if (Math.hypot(event.clientX - touch.x, event.clientY - touch.y) > 10) touch.button = null
   if (touch.list && !touch.button) touch.list.scrollTop -= dy - touch.lastY
   touch.lastY = dy
 })

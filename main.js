@@ -25,7 +25,7 @@ import {createWorld,Driving} from './driving.js'
 import {RaceIntro,introSeconds} from './race-intro.js'
 import {RaceFinish} from './race-finish.js'
 import {crashHud} from './crash-hud.js'
-import {canResetCar} from './crash-recovery.js'
+import {canResetCar,recoveryReason} from './crash-recovery.js'
 import {showTracks,displayTrack,displayGarageMap,showMapTitle,focusTrack,previewTrack} from './track-menu.js'
 import {setupCityMenu} from './city-menu.js'
 import {citySetup,cityForMap,citySettings,districtFor,layoutForDistrict} from './city-starts.js'
@@ -217,7 +217,7 @@ const phoneMenu=new PhoneMenu({
       quick:+!!(race?.active&&race.net.lobby.quick),
       online:+!!(race?.active&&!race.leaveReason),
       settings:this.paused?{...drivingSettings(pauseId,driveSettings(),phone,game),resetCar:resetCarHint()}:undefined,
-      repair:mode==='drive'&&!finished&&!el('repairCar').hidden&&!!game.car.parts,
+      repair:mode==='drive'&&!intro&&!finished?recoveryReason(game.trial,game.recovery):'',
       rematchCrash:this.canSetRematch?el('rematchCrashSimulator').value==='on':undefined,
       result:game?.trial.practice?.result?[el('drillOutcome').textContent,1]:game?.trial.water?.ended?[game.trial.water.land?'Drive over · Fatal fall':'Drive over · Gotham Harbor',1]:finished?[el('resultTitle').textContent,+!!(ai||!el('rematch').hidden)]:null
     }
@@ -1073,7 +1073,9 @@ function resetShortcut(){
 }
 function recoverCar(){
   const rivals=race.active?race.recoveryRivals():ai?.field.rivals()
-  if(!game.recover(rivals)){
+  const repaired=game.recover(rivals)
+  if(phone.owned)phone.send({type:'recovery',repaired})
+  if(!repaired){
     const message=game.trial.countdown>0?'Wait for GO':'No room nearby · Try again'
     if(menu.open){
       resetError=race.active?message:'No room nearby. Resume and try again.'
@@ -1402,6 +1404,11 @@ function action(name,event){
   if(race.active){
     if(name==='garage'||name==='pause'&&(race.finish||race.leaveReason))return garage()
     if(race.finish||race.leaveReason)return
+  }
+  // A delayed wheel tap must never restart a run or repair a healthy car.
+  if(name==='recover'){
+    if(recoveryReason(game.trial,game.recovery))recoverCar()
+    return
   }
   const c=game.car
   if(name==='rocket'){

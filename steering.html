@@ -18,7 +18,7 @@
 <link rel="stylesheet" href="tracks.css?v=grandtour1">
 <link rel="stylesheet" href="wheel-face.css?v=upright1">
 <link rel="stylesheet" href="wheel.css?v=scan1">
-<link rel="stylesheet" href="wheel-menu.css?v=quick1">
+<link rel="stylesheet" href="wheel-menu.css?v=recover1">
 <script type="importmap">
 {"imports":{
   "./batmobile-intakes.js":"./batmobile-intakes.js?v=harbor1",
@@ -84,10 +84,10 @@
   "./wheel-taptic.js":"./wheel-taptic.js?v=wheel3",
   "./wheel-link.js":"./wheel-link.js?v=pair2",
   "./wheel-face.js":"./wheel-face.js?v=upright1",
-  "./wheel-settings.js":"./wheel-settings.js?v=quick1",
-  "./wheel-options.js":"./wheel-options.js?v=presets1",
+  "./wheel-settings.js":"./wheel-settings.js?v=recover1",
+  "./wheel-options.js":"./wheel-options.js?v=recover1",
   "./settings-presets.js":"./settings-presets.js?v=presets1",
-  "./wheel-protocol.js":"./wheel-protocol.js?v=quick1",
+  "./wheel-protocol.js":"./wheel-protocol.js?v=recover1",
   "./wheel-tilt.js":"./wheel-tilt.js?v=practice45"
 }}
 </script>
@@ -135,6 +135,9 @@
   <div id="face"><div id="jolt">
     <div id="display">
       <section id="carplayPanel" aria-label="Screen"></section>
+      <button id="driveRepair" data-tap="recover" hidden>
+        <kbd>R</kbd><span><small></small>Tap to reset</span>
+      </button>
       <div id="stopped" role="group" aria-live="polite" hidden></div>
       <div id="coach" role="status" hidden><svg viewBox="0 0 120 64" aria-hidden="true"><rect x="22" y="8" width="76" height="40" rx="7"/><path d="M8 58h104"/></svg><b></b><span></span></div>
       <p id="line"><i></i><span role="status"></span><button id="goFull" hidden>Full screen</button></p>
@@ -212,6 +215,6 @@
     <button id="cancelScan" autofocus>Cancel</button>
   </div>
 </dialog>
-<script type="module" src="wheel.js?v=quick1"></script>
+<script type="module" src="wheel.js?v=recover1"></script>
 </body>
 </html>

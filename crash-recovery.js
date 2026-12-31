@@ -1,4 +1,5 @@
 import {contactOverlap,hull,syncGround} from './impact-physics.js'
+import {damageStage} from './crash-damage.js'
 
 const rewind=10 // metres
 
@@ -6,6 +7,17 @@ const rewind=10 // metres
 // and AI drivers still wait for critical damage before requesting one.
 export function canResetCar(trial){
   return !trial.water&&(trial.duel?trial.running&&!trial.raceFinished:!(trial.countdown>0))
+}
+
+// Races right a rolled car automatically. In solo drives an overturned
+// car can need help even when the crash simulator is switched off.
+export function recoveryReason(trial,recovery){
+  if(trial.practice||!canResetCar(trial))return ''
+  if(trial.duel)return trial.canRepairRace?'Critical damage':''
+  const {car}=trial
+  if(car.overturned&&(car.parts||car.speed<2))return 'Overturned'
+  if(damageStage(car.parts?.worst)>=2)return 'Critical damage'
+  return recovery?.stuck?'Stuck?':''
 }
 
 // City traffic can move into a previously clear spot while the player is
@@ -126,7 +138,13 @@ export class CrashRecovery {
     this.trail=[]
     this.capture(trial)
   }
-  capture({car,road,drift,touring}){
+  get stuck(){return this.blockedSeconds>=2}
+  capture({car,road,drift,touring},dt=0){
+    // Once pinned against an obstacle, let the driver lift off Gas to
+    // tap R. Moving away, braking or resetting clears the suggestion.
+    if(!dt||car.speed>=.6||car.braking||car.overturned)this.blockedSeconds=0
+    else if(car.throttle>.8)this.blockedSeconds+=dt
+    else if(!this.stuck)this.blockedSeconds=0
     // Streets and the practice pad have no prescribed driving direction.
     // Save by distance so waiting after a crash never erases the approach.
     if(!drift&&!touring)return

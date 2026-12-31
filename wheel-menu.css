@@ -13,7 +13,29 @@
 #stopped button:active{filter:brightness(1.25)}
 #stopped:has(#pauseRepair){display:grid;grid-template-columns:1fr 1fr;align-content:center;justify-items:center}
 #stopped:has(#pauseRepair) :is(b,button:last-child:nth-of-type(odd)){grid-column:1/-1}
-#pauseRepair{color:var(--green)}
+#stopped:has(#pauseRepair) button{min-height:44px}
+#stopped #pauseRepair,#driveSettings header .resetCar{
+  display:flex;align-items:center;justify-content:center;gap:.55em;
+  color:var(--green);background:#103729;border:1px solid #3be49499;font-weight:700
+}
+.resetCar kbd,#driveRepair kbd{
+  display:grid;place-items:center;width:1.45em;aspect-ratio:1;border-radius:.22em;
+  color:var(--void);background:var(--green);font:900 italic 1.1em/1 var(--face)
+}
+/* Keep a fixed hit target as the glow pulses. The grips stay clear. */
+#driveRepair{
+  position:absolute;z-index:2;left:50%;top:50%;transform:translate(-50%,-50%);
+  display:flex;align-items:center;gap:.75em;padding:.6em .95em .6em .6em;
+  border:2px solid var(--yellow);border-radius:.6em;background:#10151e;box-shadow:0 5px 24px #000b;
+  font:800 clamp(17px,calc(22*var(--u)),30px)/1.1 var(--face);white-space:nowrap;text-align:left
+}
+#driveRepair kbd{font-size:1.65em;background:var(--yellow)}
+#driveRepair small{display:block;color:var(--yellow);font-size:.58em;letter-spacing:.07em;text-transform:uppercase;margin-bottom:.32em}
+#driveRepair.held{background:#493d0f}
+@media(prefers-reduced-motion:no-preference){
+  #driveRepair{animation:repairPulse 1.5s ease-in-out infinite}
+  @keyframes repairPulse{50%{box-shadow:0 0 0 6px #ffd00042,0 0 30px #ffd00063,0 5px 24px #000b}}
+}
 #stopped:has(#againLaps){
   display:grid;grid-template-columns:repeat(4,minmax(0,calc(105*var(--u))));align-content:center;gap:calc(7*var(--u))
 }
@@ -231,13 +253,17 @@
 #face:has(#driveSettings:not([hidden])) #jolt{visibility:hidden}
 #driveSettings{
   position:absolute;inset:var(--st) var(--sr) var(--sb) var(--sl);display:grid;
-  grid-template:calc(49*var(--u)) minmax(0,1fr)/calc(158*var(--u)) minmax(0,1fr);
+  grid-template:max(44px,calc(54*var(--u))) minmax(0,1fr)/calc(158*var(--u)) minmax(0,1fr);
   gap:calc(12*var(--u)) calc(18*var(--u));font:700 calc(16*var(--u))/1.16 var(--face)
 }
-#driveSettings header{grid-column:1/-1;display:flex;align-items:stretch;justify-content:space-between}
-#driveSettings h2{font-size:calc(27*var(--u));letter-spacing:-.04em;align-self:center;margin:0}
+#driveSettings header{grid-column:1/-1;display:flex;gap:calc(14*var(--u))}
+#driveSettings header>div:first-of-type{flex:1;align-self:center}
+#driveSettings h2{font-size:calc(23*var(--u));letter-spacing:-.035em;margin:0}
+#resetCarHelp{color:var(--quiet);font-size:.8em;font-weight:500}
 #driveSettings button{border-radius:5px;font:inherit;touch-action:pan-y}
-#driveSettings header button{width:calc(158*var(--u))}
+#driveSettings header button{width:calc(150*var(--u))}
+#driveSettings [data-back]{width:calc(100*var(--u))}
+#driveSettings .resetCar{height:100%;touch-action:none}
 #driveSettings button:not(.primary){background:var(--plate);box-shadow:inset 0 0 0 1px var(--edge)}
 #driveSettings header .primary{font-weight:800;font-style:italic}
 #driveSettings button:active{filter:brightness(1.35)}

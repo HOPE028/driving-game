@@ -1,6 +1,8 @@
 import { groups, validSetting } from './wheel-options.js'
 import { currentPreset, enablePresetDrag, presets, presetValues, presetInfo } from './settings-presets.js'
 
+export const resetLabel = '<kbd>R</kbd> Reset car'
+
 // Keep the list and its scroll position intact when the computer confirms
 // a change. Only the active tab needs controls on the phone.
 export class DrivingSettings {
@@ -9,23 +11,25 @@ export class DrivingSettings {
     this.send = send
     this.tick = tick
     root.innerHTML = `
-      <header><button data-back>‹ Back</button><h2>Driving settings</h2><button class="primary" data-resume>Resume</button></header>
+      <header>
+        <button data-back>‹ Back</button>
+        <div><h2>Driving settings</h2><small id="resetCarHelp" role="status"></small></div>
+        <div data-setting="resetCar" hidden>
+          <button class="resetCar" aria-describedby="resetCarHelp">${resetLabel}</button>
+        </div>
+        <button class="primary" data-resume>Resume</button>
+      </header>
       <nav aria-label="Driving settings categories">
         ${Object.keys(groups).map(name => `<button data-group="${name}">${name}</button>`).join('')}
       </nav>
-      <div class="dsList">
-        <div data-setting="resetCar" hidden>
-          <span>Car recovery<small id="resetCarHelp" role="status"></small></span>
-          <button aria-describedby="resetCarHelp">Reset car</button>
-        </div>
-      </div>
+      <div class="dsList"></div>
       <div class="dsScroll">
         <button data-page="-1" aria-label="Previous settings">⌃</button>
         <button data-page="1" aria-label="More settings">⌄</button>
       </div>`
     this.list = root.querySelector('.dsList')
-    this.resetRow = this.list.querySelector('[data-setting=resetCar]')
-    this.resetHint = this.resetRow.querySelector('small')
+    this.resetRow = root.querySelector('[data-setting=resetCar]')
+    this.resetHint = root.querySelector('#resetCarHelp')
     const [up, down] = root.querySelectorAll('[data-page]')
     this.updateScroll = () => {
       const { scrollTop, scrollHeight, clientHeight } = this.list
@@ -47,7 +51,10 @@ export class DrivingSettings {
         return
       }
       const name = button.closest('[data-setting]').dataset.setting
-      if (name === 'resetCar') return this.send('repair', this.settings.pause)
+      if (name === 'resetCar') {
+        if (this.settings.resetCar) this.send('repair', this.settings.pause)
+        return
+      }
       const { spec } = this.rows.get(name)
       const before = this.settings.values[name]
       const value = !spec ? !before : spec.unit
@@ -90,7 +97,6 @@ export class DrivingSettings {
     for (const b of this.root.querySelectorAll('[data-group]')) b.setAttribute('aria-pressed', b.dataset.group === group)
     this.rows = new Map()
     this.list.replaceChildren()
-    if (group === 'Assists' || group === 'Presets') this.list.append(this.resetRow)
     for (const [name, title, spec, help] of groups[group]) {
       if (this.settings.values[name] === undefined) continue
       const row = document.createElement('div')

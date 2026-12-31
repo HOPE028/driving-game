@@ -30,7 +30,7 @@ export const groups = {
     ['showPace', 'Sector times and live gap', null, 'Compare your pace in time trials.'],
     ['practiceHints', 'Practice braking cues'],
     ['damageEnabled', 'Vehicle damage', null, 'Turning off repairs the car.'],
-    ['crashSimulator', 'Crash simulator', null, 'Impacts damage individual parts. Use Pause to repair nearby.'],
+    ['crashSimulator', 'Crash simulator', null, 'Impacts damage individual parts. Tap R to repair nearby.'],
   ],
   Controls: [
     ['lock', 'Full turn', { ...lockRange, unit: '°' }, 'Lower for quicker steering.'],

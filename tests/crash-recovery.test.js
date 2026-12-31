@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {CARS} from '../cars.js'
 import {CityTour} from '../city-tour.js'
-import {CrashRecovery} from '../crash-recovery.js'
+import {CrashRecovery,recoveryReason} from '../crash-recovery.js'
 import {layoutFor} from '../layout.js'
 import {Vehicle} from '../physics.js'
 import {TimeTrial} from '../session.js'
@@ -10,6 +10,48 @@ import {tracks} from '../tracks.js'
 import {contactOverlap} from '../vehicle-contact.js'
 
 const spec=CARS.find(c=>c.id==='r35')
+
+test('the wheel offers nearby recovery for a stranded solo car, including with damage off',()=>{
+  const car=new Vehicle(spec),trial=new TimeTrial(car,layoutFor('tsukuba'))
+  trial.setDamageEnabled(false)
+  assert.equal(recoveryReason(trial),'')
+  car.overturned=true
+  assert.equal(recoveryReason(trial),'Overturned')
+  assert.ok(new CrashRecovery(trial).recover(trial))
+  assert.equal(recoveryReason(trial),'')
+  trial.setDamageEnabled(true)
+  trial.setCrashSimulator(true)
+  car.parts.mirrors[0]=1
+  car.parts.engine=.649
+  assert.equal(recoveryReason(trial),'')
+  car.parts.engine=.65
+  assert.equal(recoveryReason(trial),'Critical damage')
+  trial.water={ended:false}
+  assert.equal(recoveryReason(trial),'')
+  trial.water=null
+  trial.practice={}
+  assert.equal(recoveryReason(trial),'')
+})
+
+test('holding Gas without moving suggests recovery until the solo car moves or resets',()=>{
+  const car=new Vehicle(spec),trial=new TimeTrial(car,layoutFor('tsukuba'))
+  const recovery=new CrashRecovery(trial)
+  const advance=(seconds,controls)=>{
+    Object.assign(car,controls)
+    for(let i=0;i<seconds*120;i++)recovery.capture(trial,1/120)
+    return recoveryReason(trial,recovery)
+  }
+  assert.equal(advance(3,{throttle:0}),'')
+  assert.equal(advance(3,{throttle:1,braking:true}),'')
+  assert.equal(advance(1,{braking:false}),'')
+  assert.equal(advance(1,{throttle:0}),'')
+  assert.equal(advance(2.1,{throttle:1}),'Stuck?')
+  assert.equal(advance(1,{throttle:0}),'Stuck?')
+  assert.equal(advance(1,{speed:2}),'')
+  assert.equal(advance(3,{speed:0,throttle:1}),'Stuck?')
+  assert.ok(recovery.recover(trial))
+  assert.equal(recoveryReason(trial,recovery),'')
+})
 
 test('recovery places a repaired car facing forward near the impact on every timed course',()=>{
   for(const {id} of tracks){
@@ -159,16 +201,21 @@ test('the race shortcut still needs critical damage and all resets stay between 
     car.parts.engine=.649
     car.parts.mirrors[0]=1
     assert.equal(trial.canRepairRace,false)
+    car.overturned=true
+    assert.equal(recoveryReason(trial),'','Races automatically right overturned cars')
     car.parts.tires[1]=.65
     trial.running=false
+    assert.equal(recoveryReason(trial),'')
     assert.equal(reset.recover(trial),false)
     trial.running=true
+    assert.equal(recoveryReason(trial),'Critical damage')
     assert.ok(trial.canRepairRace&&reset.recover(trial))
     assert.equal(car.parts.worst,0)
     assert.equal(car.parts.mirrors[0],0)
     assert.ok(!trial.raceInvalid&&!trial.canRepairRace)
     car.parts.engine=1
     trial.lap=trial.raceLaps+1
+    assert.equal(recoveryReason(trial),'')
     assert.equal(reset.recover(trial),false)
     assert.ok(car.parts.disabled)
   }

@@ -8,9 +8,9 @@ import { validCitySetup } from './city-starts.js'
 import { defaultDead, practiceTurns, wheelSteer } from './wheel-tilt.js'
 
 // Raise this when the messages change. Mismatched pages ask for a refresh.
-export const version = 9
+export const version = 10
 export const namespace = 'velocity-wheel-v1-'
-export const actions = new Set(['start', 'pause', 'camera', 'rocket'])
+export const actions = new Set(['start', 'pause', 'camera', 'rocket', 'recover'])
 const music = new Set(['toggle', 'next', 'previous', 'shuffle', 'song', 'seek'])
 
 const hex = bytes => Array.from(bytes, n => n.toString(16).padStart(2, '0')).join('')

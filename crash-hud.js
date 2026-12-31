@@ -1,4 +1,5 @@
 import {damageStage} from './crash-damage.js'
+import {recoveryReason} from './crash-recovery.js'
 
 const el=id=>document.getElementById(id)
 const stages=['good','damaged','critical','failed']
@@ -17,7 +18,7 @@ export function crashHud(){
     reset.hidden=el('damage').hidden=!!car.parts
   }
   function update(trial){
-    const {parts,overturned}=trial.car
+    const {parts}=trial.car
     if(!parts)return
     const values=[parts.engine,parts.rear,...parts.tires,...parts.sides,...parts.mirrors]
     let changed=false
@@ -36,8 +37,7 @@ export function crashHud(){
       })
       map.setAttribute('aria-label',faults.join(', ')||'Car in good condition')
     }
-    const available=trial.duel?trial.canRepairRace:
-      !(trial.countdown>0)&&(overturned||damageStage(parts.worst)>=2)
+    const available=!!recoveryReason(trial)
     if(repair.hidden===available)repair.hidden=!available
   }
   return {configure,update}

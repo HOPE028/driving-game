@@ -64,7 +64,9 @@ On pavement, squeeze the brakes hard at high speed and ease off as downforce fal
 
 A hard side hit can lift the wheels or roll a car in Drive, Drift, City Driving, AI races and multiplayer. This works even with damage off. With **No contact**, rivals can pass through each other and barriers still affect every car. Solo replays and best-lap ghosts show the roll.
 
-Open **Pause → Driving settings → Reset car** to repair your car and move it to a clear spot nearby, even at 0% damage or with Crash simulator off. On the phone wheel, open **Driving settings → Assists → Reset car**. A reset keeps completed laps, city trip distance and drift scores. It invalidates the current timed lap or ends the current drift chain.
+Open **Pause → Driving settings → Reset car** to repair your car and move it to a clear spot nearby, even at 0% damage or with Crash simulator off. On the phone wheel, tap **Pause** (or **Menu** in multiplayer), then **R Reset car**. The same button stays at the top of every Driving settings tab. A reset keeps completed laps, city trip distance and drift scores. It invalidates the current timed lap or ends the current drift chain.
+
+When damage is critical, tap the yellow **R** in the middle of the phone wheel to repair without opening the menu. It also appears in solo drives if you overturn or hold Gas for two seconds with almost no movement. The glow stays steady with reduced motion enabled.
 
 Press **R** to recover in solo modes. During AI and multiplayer races an overturned car rights itself in place after about three seconds at rest. The race clock keeps running and the car keeps its damage and lap progress.
 
@@ -81,7 +83,7 @@ A damaged tire sags and makes a rhythmic thump as you drive. A blowout makes a s
 When damage is critical, click **R** on the diagram or press **R** to repair at a clear spot roughly 10 m back. A broken mirror alone won’t trigger the prompt.
 
 - In solo modes the keyboard shortcut also works before critical damage. **Pause → Restart run** starts over.
-- In AI races and multiplayer, **R** requires critical damage. **Reset car** works at any damage level after GO. The clock keeps running and completed laps stand. AI drivers wait two seconds before attempting a repair. If there’s no space, try again once traffic clears.
+- In AI races and multiplayer, the keyboard shortcut and yellow **R** prompt require critical damage. **Reset car** works at any damage level after GO. The clock keeps running and completed laps stand. AI drivers wait two seconds before attempting a repair. If there’s no space, try again once traffic clears.
 
 ### Night mode and headlights
 

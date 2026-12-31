@@ -239,10 +239,7 @@ async function driving(game, phone, relay) {
   assert.equal(stats.relay, relay)
   assert.ok(stats.readings > (relay ? 55 : 100))
   await phone.evaluate(() => { window.waving = false })
-  const session = await phone.context().newCDPSession(phone)
-  const touches = async (type, ...selectors) => session.send('Input.dispatchTouchEvent', {
-    type, touchPoints: await Promise.all(selectors.map(selector => center(phone, selector))),
-  })
+  const touches = await touchControls(phone)
   await touches('touchStart', '.brake', '.gas')
   await game.waitForFunction(() => controls.brake && controls.throttle)
   await touches('touchCancel')
@@ -274,12 +271,15 @@ async function driving(game, phone, relay) {
   await game.waitForFunction(() => controls.rear)
   await phone.tap('#pauseCap')
   await game.waitForSelector('#pausePanel')
-  await phone.waitForSelector('#stopped button')
+  await phone.waitForSelector('#pauseRepair')
   assert.equal(await phone.getAttribute('#rearCap', 'aria-pressed'), 'false')
   assert.deepEqual(await phone.locator('#stopped button').allTextContents(),
-    ['Resume', 'Restart', 'Driving settings', 'Back to garage'])
+    ['Resume', 'R Reset car', 'Restart', 'Driving settings', 'Back to garage'])
   await phone.tap('#pauseSettings')
-  const tab = name => phone.tap('[data-group=' + name + ']')
+  const tab = async name => {
+    await phone.tap('[data-group=' + name + ']')
+    assert.ok(await phone.isVisible('#driveSettings header .resetCar'))
+  }
   const change = (name, option = '[role=switch]') => phone.tap('[data-setting=' + name + '] ' + option)
   assert.equal(await phone.getAttribute('[data-group=Presets]', 'aria-pressed'), 'true')
   await touches('touchStart', '[data-setting=assistPreset] [data-choice=normal]')
@@ -382,7 +382,7 @@ async function driving(game, phone, relay) {
   await game.waitForSelector('#pausePanel')
   await phone.waitForSelector('#pauseRotation')
   assert.deepEqual(await phone.locator('#stopped button').allTextContents(),
-    ['Resume', 'Restart', 'Driving settings', 'Enable rotation', 'Back to garage'])
+    ['Resume', 'R Reset car', 'Restart', 'Driving settings', 'Enable rotation', 'Back to garage'])
   await phone.tap('#pauseSettings')
   await tab('Controls')
   assert.equal(await phone.locator('[data-setting=lock] button:disabled, [data-setting=dead] button:disabled').count(), 4)
@@ -402,13 +402,20 @@ async function driving(game, phone, relay) {
   }
   await phone.tap('#pauseCap')
   await game.waitForSelector('#pausePanel')
-  await phone.tap('#stopped button:nth-of-type(2)')
+  await phone.getByRole('button', { name: 'Restart', exact: true }).tap()
   await game.waitForSelector('#pausePanel', { state: 'hidden' })
   await phone.waitForSelector('#face:not(.parked) .gas')
   await phone.tap('#pauseCap')
   await game.waitForSelector('#pausePanel')
   await phone.tap('#stopped button:last-of-type')
   await game.waitForSelector('#drive')
+}
+
+async function touchControls(phone) {
+  const session = await phone.context().newCDPSession(phone)
+  return async (type, ...selectors) => session.send('Input.dispatchTouchEvent', {
+    type, touchPoints: await Promise.all(selectors.map(selector => center(phone, selector))),
+  })
 }
 
 async function aiRace(game, phone) {
@@ -463,11 +470,43 @@ async function aiRace(game, phone) {
   await phone.tap('#pauseSettings:enabled')
   assert.equal(await game.evaluate(() => aiTrial.car.parts.worst), 0)
   const before = await game.evaluate(() => aiTrial.raceDistance)
-  await phone.tap('[data-setting=resetCar] button')
+  await phone.tap('[data-group=Audio]')
+  const touches = await touchControls(phone)
+  await touches('touchStart', '#driveSettings h2', '[data-setting=resetCar] button')
+  await touches('touchEnd')
   await game.waitForFunction(distance => !document.querySelector('#menu').open && aiTrial.raceDistance < distance, before)
-  await game.evaluate(() => aiTrial.impact(0, -aiTrial.car.spec.length / 2, 24, 'concrete', 0, { wall: true, nx: 0, nz: -1 }))
+  assert.ok(await phone.isHidden('#driveRepair'))
+  const crash = () => game.evaluate(() => aiTrial.impact(0, -aiTrial.car.spec.length / 2, 24, 'concrete', 0, { wall: true, nx: 0, nz: -1 }))
+  await crash()
   await game.waitForSelector('#repairCar')
+  await phone.waitForSelector('#driveRepair')
+  assert.equal(await phone.textContent('#driveRepair small'), 'Critical damage')
+  const animation = () => phone.locator('#driveRepair').evaluate(node => getComputedStyle(node).animationName)
+  assert.equal(await animation(), 'repairPulse')
+  await phone.emulateMedia({ reducedMotion: 'reduce' })
+  assert.equal(await animation(), 'none')
+  await phone.emulateMedia({ reducedMotion: 'no-preference' })
+  await touches('touchStart', '#driveRepair')
+  await touches('touchCancel')
+  await touches('touchStart', '#driveRepair')
+  await touches('touchMove', '#lights')
+  await touches('touchEnd')
+  await game.waitForTimeout(200)
+  assert.ok(await game.evaluate(() => aiTrial.canRepairRace))
+  await touches('touchStart', '.brake', '#driveRepair')
+  await touches('touchEnd')
+  await game.waitForFunction(() => !aiTrial.car.parts.worst && !document.querySelector('#menu').open)
+  await phone.waitForFunction(() => document.querySelector('#line span').textContent === 'Car repaired')
+  await phone.waitForSelector('#driveRepair', { state: 'hidden' })
+  assert.ok(await game.evaluate(() => {
+    const distance = aiTrial.raceDistance
+    wheel.onAction('recover')
+    return aiTrial.raceDistance === distance
+  }), 'A late tap cannot move a healthy car')
+  await crash()
+  await phone.waitForSelector('#driveRepair')
   await phone.tap('#face:not(.parked) #pauseCap')
+  await phone.waitForSelector('#driveRepair', { state: 'hidden' })
   await phone.tap('#pauseRepair')
   await game.waitForFunction(() => !aiTrial.car.parts.worst && aiTrial.raceDistance < 0)
   await game.evaluate(() => { aiTrial.lap = aiTrial.raceLaps + 1 })

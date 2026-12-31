@@ -332,7 +332,7 @@ export class Driving {
       if(this.field)this.field.step(input)
       else{
         trial.step(input)
-        this.recovery.capture(trial)
+        this.recovery.capture(trial,stepSize)
       }
       this.accumulator-=stepSize
       const streetSpray=this.car.wetness&&track.streets?.spray
