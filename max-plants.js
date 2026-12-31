@@ -276,7 +276,7 @@ function crownSelection(mesh){
   }
   instanceMatrix.setUsage(T.DynamicDrawUsage)
   instanceColor.setUsage(T.DynamicDrawUsage)
-  return (frustum,hidden)=>{
+  return (frustum,hidden,hiddenCrown)=>{
     if(!mesh.visible||!frustum.intersectsSphere(mesh.boundingSphere))return
     const planes=frustum.planes
     let visible=0,first=count,end=0
@@ -285,6 +285,11 @@ function crownSelection(mesh){
       for(let k=0;k<planes.length;k++){
         const {normal,constant}=planes[k]
         if(normal.x*x+normal.y*y+normal.z*z+constant< -r)continue outer
+      }
+      if(hiddenCrown){
+        sphere.center.set(x,y,z)
+        sphere.radius=r
+        if(hiddenCrown(sphere))continue
       }
       if(hidden?.(x,z,radiusXZ[i],peak[i]))continue
       if(indices[visible]!==i){
@@ -311,7 +316,7 @@ export function woodland(scene,b,groves,randomSequence,cover){
   const conifer=id==='kelo'||id==='eifel'
   const palette=id==='kelo'?[0x7493ae,0xa3b7c4,0xe5eef7]:
     id==='drift'?[0x994537,0x604b2b,0xc68132]:[0x274838,0x405f2c,0x65823c]
-  const positions=[],colors=[],indices=[]
+  const positions=[],colors=[],indices=[],light=[]
   function vertex(x,y,z,light){
     positions.push(x,y,z)
     colors.push(light,light,light)
@@ -336,6 +341,20 @@ export function woodland(scene,b,groves,randomSequence,cover){
       previous=start
     }
     for(let j=0;j<7;j++)indices.push(previous+j,previous+(j+1)%7,base)
+    // The outer woods begin over 200 m away. A second index range
+    // keeps every treetop and its tint but skips inner conifer folds
+    // and alternate ring vertices when the renderer is under pressure.
+    const first=base+1
+    for(let j=0;j<7;j+=2){
+      const k=j===6?0:j+2
+      light.push(apex,first+j,first+k)
+      for(let u=first;u<previous;){
+        const v=u+(conifer?14:7)
+        light.push(v+j,v+k,u+j,v+k,u+j,u+k)
+        u=v
+      }
+      light.push(previous+j,previous+k,base)
+    }
   }
   const geo=new T.BufferGeometry(),mat=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})
   mat.onBeforeCompile=shader=>{
@@ -359,7 +378,8 @@ export function woodland(scene,b,groves,randomSequence,cover){
   }
   geo.setAttribute('position',new T.Float32BufferAttribute(positions,3))
   geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
-  geo.setIndex(indices)
+  geo.setIndex(indices.concat(light))
+  geo.setDrawRange(0,indices.length)
   const tiles=new Map()
   for(const g of groves){
     const cell=Math.floor(g[0]/494)+128*Math.floor(g[2]/494)
@@ -382,9 +402,11 @@ export function woodland(scene,b,groves,randomSequence,cover){
   }
   const selections=meshes.map(crownSelection)
   return {
-    select(frustum,camera){
+    select(frustum,camera,{hiddenCrown}={},scale=1){
+      if(scale<=.7)geo.setDrawRange(indices.length,light.length)
+      else geo.setDrawRange(0,indices.length)
       const hidden=camera&&cover?.(camera)
-      for(const choose of selections)choose(frustum,hidden)
+      for(const choose of selections)choose(frustum,hidden,hiddenCrown)
     },
     update(seconds,eye){
       for(const mesh of meshes){

@@ -5,6 +5,7 @@ import { asphaltPixels, fieldPixels, fieldSize, fieldSpan, heightSpan, roadSize 
 // often alternate between a few colors or UVs at the same position.
 // Verify every attribute before sharing a vertex across two quads.
 const buckets=8192,ways=4;
+const vertexTint=1,vertexUV=2;
 // Packing is synchronous and no geometry retains the corner lookup.
 // A city block may finish a dozen batches, including very small signs.
 let cornerTable;
@@ -15,7 +16,8 @@ function clearCornerTable() {
 }
 function pack(batch) {
   const {pos,tints:col,coords:uv,mat,shaderInputs,parts,perCorner}=batch;
-  const rgb=i=>3*(perCorner?i:i>>2);
+  const fullTint=perCorner&vertexTint,fullUV=perCorner&vertexUV;
+  const rgb=i=>3*(fullTint?i:i>>2);
   const hook=Object.hasOwn(mat,'onBeforeCompile');
   const custom=!!shaderInputs || hook;
   // Preserve the full vertical coordinate for the lighting test, including
@@ -25,8 +27,8 @@ function pack(batch) {
   const height=plain&&shaderInputs==='height';
   const textured=mat.map || (custom&&!(plain&&shaderInputs==='world'));
   // Rectangle corners read (u,v), (U,v), (U,V), (u,V).
-  const u=i=>uv[perCorner?2*i:(i&~3)+rectU[i&3]];
-  const v=i=>uv[perCorner?2*i+1:(i&~3)+rectV[i&3]];
+  const u=i=>uv[fullUV?2*i:(i&~3)+rectU[i&3]];
+  const v=i=>uv[fullUV?2*i+1:(i&~3)+rectV[i&3]];
   if(!textured&&custom)mat.defaultAttributeValues={uv:[0,0]};
   const tinted=custom || col.some(v=>v!==1);
   // Preserve blend rounding on translucent strips and leave arbitrary
@@ -182,8 +184,12 @@ export function localIndices(mesh) {
     saved+=src.byteLength-dst.byteLength;
     page.tiles.push({g,dst});
   }
+  releaseBuffer(slots);
   // Keep the wide buffers if extra copies across boundaries cost more.
-  if(saved<=(total-count)*stride)return;
+  if(saved<=(total-count)*stride){
+    releaseBuffer(order);
+    return;
+  }
   for(const {tiles,start,end} of pages){
     for(const {g,dst} of tiles)g.setIndex(new THREE.BufferAttribute(dst,1));
     for(const [name,attr] of attrs){
@@ -199,6 +205,7 @@ export function localIndices(mesh) {
       for(const {g} of tiles)g.setAttribute(name,local);
     }
   }
+  releaseBuffer(order);
 }
 
 // Cameras share one WebGL context. Once culling bounds are ready
@@ -253,10 +260,10 @@ function releaseBuffer(array) {
 // For freshly built batches whose only other views (e.g. wet road
 // mirrors) share the geometry itself. The palette and local indices
 // can replace every tile's copy of an attribute in a single pass.
-export function packOwnedScenery(mesh) {
+export function packOwnedScenery(mesh,palette=true) {
   const attributes=mesh.geometry.attributes;
   const sources=Object.entries(attributes);
-  packScenery(mesh);
+  packScenery(mesh,palette);
   for(const [key,{array}] of sources){
     if(array.buffer!==attributes[key].array.buffer)releaseBuffer(array);
   }
@@ -333,7 +340,7 @@ export class Batch {
     this.pos = [];
     this.tints = [];
     this.coords = [];
-    this.perCorner = false;
+    this.perCorner = 0;
     this.indices = null;
     this.mat = new THREE.MeshBasicMaterial({
       vertexColors:true, side:THREE.DoubleSide, map, ...options,
@@ -341,27 +348,27 @@ export class Batch {
     this.mat.forceSinglePass = true;
   }
 
-  // Most batches only need one tint and one UV rectangle per quad.
-  // Expand lazily for builders that author individual corners (e.g.
-  // terrain normals and road lighting). Keep later quads editable too.
-  get col() {this.expandCorners();return this.tints;}
-  get uv() {this.expandCorners();return this.coords;}
+  // Expand only the stream the builder edits. A teak deck needs
+  // individual UVs but a single tint. Terrain normals need the reverse.
+  get col() {this.expandCorners(vertexTint);return this.tints;}
+  get uv() {this.expandCorners(vertexUV);return this.coords;}
 
-  expandCorners() {
-    if(this.perCorner)return;
-    this.perCorner=true;
-    const {tints,coords}=this;
-    this.tints=[];
-    this.coords=[];
-    for(let t=0,i=0;i<coords.length;t+=3,i+=4){
-      this.addCorners(tints[t],tints[t+1],tints[t+2],coords[i],coords[i+1],coords[i+2],coords[i+3]);
+  expandCorners(streams=vertexTint|vertexUV) {
+    const missing=streams&~this.perCorner;
+    if(missing&vertexTint){
+      const a=this.tints;
+      this.tints=[];
+      for(let i=0;i<a.length;i+=3)this.addTint(a[i],a[i+1],a[i+2]);
     }
+    if(missing&vertexUV){
+      const a=this.coords;
+      this.coords=[];
+      for(let i=0;i<a.length;i+=4)this.addUV(a[i],a[i+1],a[i+2],a[i+3]);
+    }
+    this.perCorner|=streams;
   }
-
-  addCorners(r,g,b,u,v,U,V) {
-    for(let k=0;k<4;k++)this.tints.push(r,g,b);
-    this.coords.push(u,v,U,v,U,V,u,V);
-  }
+  addTint(r,g,b) {this.tints.push(r,g,b,r,g,b,r,g,b,r,g,b);}
+  addUV(u,v,U,V) {this.coords.push(u,v,U,v,U,V,u,V);}
 
   // Only surfaces used by the ground shadow lookup need explicit
   // triangles before finish(). Other batches go directly to the tiles.
@@ -380,17 +387,18 @@ export class Batch {
     // here used to allocate a temporary list for every face.
     this.pos.push(a[0],a[1],a[2],b[0],b[1],b[2],c[0],c[1],c[2],d[0],d[1],d[2]);
     shade.setHex(tint).multiplyScalar(intensity);
-    if(this.perCorner)this.addCorners(shade.r,shade.g,shade.b,u,v,U,V);
-    else{
-      this.tints.push(shade.r,shade.g,shade.b);
-      this.coords.push(u,v,U,V);
-    }
+    if(this.perCorner&vertexTint)this.addTint(shade.r,shade.g,shade.b);
+    else this.tints.push(shade.r,shade.g,shade.b);
+    if(this.perCorner&vertexUV)this.addUV(u,v,U,V);
+    else this.coords.push(u,v,U,V);
     if(this.indices)this.indices.push(i,i+1,i+2,i,i+2,i+3);
   }
 
   finish(scene, tiled=false, tileSize=440) {
     if (!this.pos.length || this.indices?.length===0) return;
-    const mesh=this.buildMeshes(scene,pack(this),tiled,tileSize);
+    const packed=pack(this);
+    const mesh=this.buildMeshes(scene,packed,tiled,tileSize);
+    releaseBuffer(packed.remap);
     // Animated scenery can retain references to the batch through its
     // callbacks. Keep the packed attributes and release the build arrays.
     if(this.pos instanceof Float64Array){
@@ -403,7 +411,7 @@ export class Batch {
     }else this.pos.length=this.tints.length=this.coords.length=0;
     if(this.indices)this.indices.length=0;
     this.indices=null;
-    this.perCorner=false;
+    this.perCorner=0;
     this.parts=null;
     this.faceOwners=null;
     return mesh;

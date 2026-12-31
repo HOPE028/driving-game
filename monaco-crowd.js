@@ -502,8 +502,8 @@ const complexions=[0xffcb98,0xc88660,0x8d543a,0xedb486,0xe49b74,0xb27453,0x72443
 const hair=[0x371f18,0xd6a565,0x492d24,0x282024,0x965134,0x584c44]
 
 // Keep each of the three near spectator shapes in the same vertex and
-// index buffers. A seating tile can then change detail with just a draw
-// range, keeping its own instance attributes and WebGL bindings.
+// index buffers. Each draw uses one range and a camera-specific list
+// of people, regardless of how many grandstands are in view.
 function nearSpectators(spectator){
   const shapes=[spectator(0),spectator(1),spectator(2)]
   const vertices=shapes.reduce((n,s)=>n+s.position.count,0)
@@ -524,17 +524,21 @@ function nearSpectators(spectator){
   return result
 }
 
-// Each cell has a single immutable buffer of people. Nearby geometry
-// draws directly from that buffer, while distant blocks share larger draws.
+function people(instances){
+  const attributes={}
+  for(const [i,key] of ['seat','stance','shirt','skin','cap'].entries())
+    attributes[key]=new T.InterleavedBufferAttribute(instances,4,i*4)
+  if(instances.stride===21)attributes.craft=new T.InterleavedBufferAttribute(instances,1,20)
+  return attributes
+}
+
 function geometryFor(shape,instances,bounds) {
   const geometry=new T.InstancedBufferGeometry()
   geometry.setIndex(shape.index)
   geometry.setAttribute('position',shape.position)
   if(shape.normal)geometry.setAttribute('normal',shape.normal)
   geometry.setAttribute('color',shape.color)
-  for(const [i,key] of ['seat','stance','shirt','skin','cap'].entries())
-    geometry.setAttribute(key,new T.InterleavedBufferAttribute(instances,4,i*4))
-  if(instances.stride===21)geometry.setAttribute('craft',new T.InterleavedBufferAttribute(instances,1,20))
+  Object.assign(geometry.attributes,people(instances))
   geometry.boundingSphere=bounds
   geometry.instanceCount=instances.count
   return geometry
@@ -548,7 +552,7 @@ export function createCrowd(scene,b,{point,block,randomSequence},ultra=false) {
   const title=b.map?.title??'Monaco'
   const banks=b.map?.seatBanks(scene,title)
   const shadows=[],walkers=[],groups=[]
-  let shadowShape,levels
+  let shadowShape,roster,records
   const cellWidth=ultra?5:14, districtWidth=ultra?35:84
   const random=randomSequence(1931), pick=list=>list[Math.floor(random()*list.length)]
   const seating=randomSequence(9261)
@@ -769,30 +773,45 @@ export function createCrowd(scene,b,{point,block,randomSequence},ultra=false) {
     }
   }
 
-  // Repack only when a cell crosses a distance threshold. Frustum culling
-  // still applies independently to the driver and each rear-view mirror.
-  const active=new T.Box3()
-  function refresh({tiles,instances,far}) {
-    active.makeEmpty()
-    let cursor=0
-    for(const tile of tiles)if(tile.distant) {
-      active.union(tile.box)
-      instances.array.set(tile.data,cursor)
-      cursor+=tile.data.length
+  // Index the camera positions from which a tile can be seen. Count
+  // possible rows per detail level here so the four instance buffers
+  // need only cover one neighbourhood, even on the longest courses.
+  const stride=ultra?21:20,span=96,grid=new Map(),layers=[],active=[]
+  const limits=ultra?[15,32,62,285]:[26,360]
+  const capacity=limits.map(()=>0)
+  const cell=x=>Math.floor(x/span)
+  let size=0
+  function index(tile){
+    const {bounds:{center:{x,z},radius},start,end}=tile
+    const reach=limits.at(-1)+radius
+    for(let j=cell(z-reach);j<=cell(z+reach);j++){
+      const dz=Math.max(0,Math.abs(z-(j+.5)*span)-span/2)
+      for(let i=cell(x-reach);i<=cell(x+reach);i++){
+        const dx=Math.max(0,Math.abs(x-(i+.5)*span)-span/2)
+        const d=Math.sqrt(dx*dx+dz*dz)-radius
+        if(d>limits.at(-1))continue
+        const key=i+65536*j
+        if(!grid.has(key))grid.set(key,{tiles:[],counts:limits.map(()=>0)})
+        const {tiles,counts}=grid.get(key)
+        tiles.push(tile)
+        for(let k=0;k<limits.length;k++)if(d<=limits[k]){
+          counts[k]+=(end-start)/stride
+          capacity[k]=Math.max(capacity[k],counts[k])
+        }
+      }
     }
-    far.visible=cursor>0
-    far.geometry.instanceCount=cursor/instances.stride
-    if(!cursor)return
-    active.getBoundingSphere(far.geometry.boundingSphere)
-    far.geometry.boundingSphere.radius+=1.9
-    replacePrefix(instances,far.geometry.instanceCount)
   }
-  function draw(shape,instances,bounds,name) {
-    const mesh=new T.Mesh(geometryFor(shape,instances,bounds),material)
-    mesh.matrixAutoUpdate=mesh.matrixWorldAutoUpdate=false
-    mesh.name=name
+  function layer(shape,range,count,far){
+    const instances=new T.InstancedInterleavedBuffer(new Float32Array(count*stride),stride)
+      .setUsage(T.DynamicDrawUsage)
+    const geometry=geometryFor(shape,instances,new T.Sphere(new T.Vector3(),0))
+    if(range)geometry.setDrawRange(range.start,range.count)
+    geometry.instanceCount=0
+    const mesh=new T.Mesh(geometry,material)
+    mesh.matrixAutoUpdate=mesh.matrixWorldAutoUpdate=mesh.frustumCulled=mesh.visible=false
+    mesh.name=title+(far?' distant crowd':' fans & marshals')
     scene.add(mesh)
-    return mesh
+    layers.push({mesh,instances,rows:new Int32Array(count).fill(-1),count:0,changed:false})
   }
   function finish() {
     // Add passers-by last so the seating and crowd colours remain stable.
@@ -802,23 +821,24 @@ export function createCrowd(scene,b,{point,block,randomSequence},ultra=false) {
       scene.add(contacts)
     }
     walkers.length=0
-    const recordSize=ultra?21:20
-    const full=ultra?nearSpectators(b.map.spectator):figure('near'), simple=ultra?b.map.spectator(3):figure('flat')
-    levels=full.ranges
-    for(const {data,box} of cells.values()) {
+    let length=0
+    for(const {data,box} of cells.values()){
       const bounds=box.getBoundingSphere(new T.Sphere())
       bounds.radius+=1.9
-      const instances=new T.InstancedInterleavedBuffer(new Float32Array(data),recordSize)
-      const near=draw(full,instances,bounds,title+' fans & marshals')
-      near.visible=false
       const {x,z}=bounds.center, key=Math.floor(x/districtWidth)+4096*Math.floor(z/districtWidth)
-      if(!districts.has(key))districts.set(key,{tiles:[],box:new T.Box3(),size:0})
+      if(!districts.has(key))districts.set(key,{tiles:[],box:new T.Box3()})
       const district=districts.get(key)
       district.box.union(box)
-      district.size+=data.length
-      district.tiles.push({box,near,bounds,data:instances.array,distant:true})
+      district.tiles.push({bounds,data})
+      length+=data.length
     }
     cells.clear()
+    cloth=flags.mesh()
+    if(cloth)scene.add(cloth)
+    if(!length)return
+    const full=ultra?nearSpectators(b.map.spectator):figure('near'), simple=ultra?b.map.spectator(3):figure('flat')
+    records=new Float32Array(length)
+    roster=people(new T.InstancedInterleavedBuffer(records,stride))
     if(ultra){
       // Fixed, low resolution silhouettes share the remote geometry. Small
       // arm gestures don't need a redraw of the whole street shadow map.
@@ -827,55 +847,86 @@ export function createCrowd(scene,b,{point,block,randomSequence},ultra=false) {
       shadowShape.setAttribute('position',simple.position)
     }
     const transform=new T.Matrix4()
+    let cursor=0
     for(const district of districts.values()) {
-      const bounds=district.box.getBoundingSphere(new T.Sphere())
-      bounds.radius+=1.9
-      district.instances=new T.InstancedInterleavedBuffer(new Float32Array(district.size),recordSize)
-        .setUsage(T.DynamicDrawUsage)
-      // Shadow casters keep the district's original, full bounds.
-      district.far=draw(simple,district.instances,bounds.clone(),title+' distant crowd')
-      refresh(district)
+      const first=cursor
+      for(const {bounds,data} of district.tiles){
+        records.set(data,cursor)
+        index({bounds,start:cursor,end:cursor+data.length,level:0})
+        cursor+=data.length
+      }
       if(ultra){
-        const {array,stride,count}=district.instances
-        const mesh=new T.InstancedMesh(shadowShape,material,count)
-        mesh.boundingSphere=bounds
-        for(let i=0;i<count;i++){
-          const j=i*stride,u=array[j+4],v=array[j+5]
-          const h=array[j+7]>=3?0:array[j+3],w=h*array[j+15]
-          const height=array[j+7]>=2?.8*h:h
-          transform.set(v*w,0,u*h,array[j],0,height,0,array[j+1],-u*w,0,v*h,array[j+2],0,0,0,1)
-          mesh.setMatrixAt(i,transform)
+        const mesh=new T.InstancedMesh(shadowShape,material,(cursor-first)/stride)
+        mesh.boundingSphere=district.box.getBoundingSphere(new T.Sphere())
+        mesh.boundingSphere.radius+=1.9
+        for(let j=first;j<cursor;j+=stride){
+          const u=records[j+4],v=records[j+5]
+          const h=records[j+7]>=3?0:records[j+3],w=h*records[j+15]
+          const height=records[j+7]>=2?.8*h:h
+          transform.set(v*w,0,u*h,records[j],0,height,0,records[j+1],-u*w,0,v*h,records[j+2],0,0,0,1)
+          mesh.setMatrixAt((j-first)/stride,transform)
         }
         shadows.push(mesh)
       }
     }
-    cloth=flags.mesh()
-    if(cloth)scene.add(cloth)
+    districts.clear()
+    const last=capacity.length-1
+    for(let k=0;k<last;k++)layer(full,full.ranges?.[k],capacity[k],false)
+    layer(simple,null,capacity[last],true)
   }
-  function update(seconds,eye,graphics) {
+  function update(seconds,eye,graphics,scale=1) {
     clock.value=seconds
     maximum.value=+(ultra||graphics==='max')
-    const close=ultra?62:maximum.value?26:graphics==='performance'?10:17
-    const reach=ultra?285:maximum.value?360:graphics==='performance'?165:235
+    const close=ultra?62*scale:maximum.value?26:graphics==='performance'?10:17
+    const reach=ultra?Math.min(285,154+157*scale):maximum.value?360:graphics==='performance'?165:235
     material.color.setHex(scene.fog?.density>(ultra?.002:.004)?0xacbed2:0xffffff)
     if(!eye)return
     banks?.update(eye)
-    for(const district of districts.values()) {
-      let changed=false
-      for(const tile of district.tiles) {
-        const {near,bounds}=tile
-        const distance=bounds.center.distanceToSquared(eye)
-        near.visible=distance<(close+bounds.radius*.54)**2
-        if(levels&&near.visible){
-          const level=distance<(15+bounds.radius*.48)**2?0:distance<(32+bounds.radius*.45)**2?1:2
-          const {start,count}=levels[level]
-          near.geometry.setDrawRange(start,count)
-        }
-        const distant=!near.visible&&distance<(reach+bounds.radius)**2
-        if(tile.distant!==distant)changed=true
-        tile.distant=distant
+    size=0
+    const bin=grid.get(cell(eye.x)+65536*cell(eye.z))
+    if(!bin)return
+    for(const tile of bin.tiles){
+      const {center,radius}=tile.bounds
+      const d=center.distanceToSquared(eye)
+      if(d>=(reach+radius)**2)continue
+      tile.level=d>=(close+radius*.54)**2?layers.length-1:
+        !ultra||d<(15*scale+radius*.48)**2?0:d<(32*scale+radius*.45)**2?1:2
+      active[size++]=tile
+    }
+  }
+  // A grandstand can straddle the side of the screen. Test individual
+  // seats only along that boundary. Moving boats and pedestrians keep
+  // their expanded whole-tile bounds. Mirrors select their own rows.
+  const personBounds=new T.Sphere(new T.Vector3(),1.9)
+  function select(frustum,{hiddenCrown}={}){
+    for(const layer of layers)layer.count=0
+    for(let i=0;i<size;i++){
+      const {bounds,start,end,level}=active[i]
+      if(!frustum.intersectsSphere(bounds)||hiddenCrown?.(bounds))continue
+      const layer=layers[level],{rows,instances}=layer
+      let edge=false
+      for(const plane of frustum.planes)if(plane.distanceToPoint(bounds.center)<bounds.radius){
+        edge=true
+        break
       }
-      if(changed)refresh(district)
+      for(let j=start;j<end;j+=stride){
+        if(edge&&records[j+7]<3&&(!ultra||!records[j+20])){
+          personBounds.center.set(records[j],records[j+1]+1,records[j+2])
+          if(!frustum.intersectsSphere(personBounds))continue
+        }
+        const row=layer.count++
+        if(row<layer.mesh.geometry.instanceCount&&rows[row]===j)continue
+        rows[row]=j
+        layer.changed=true
+        for(let k=0,d=row*stride;k<stride;k++)instances.array[d+k]=records[j+k]
+      }
+    }
+    for(const layer of layers){
+      const {mesh,instances,count}=layer
+      mesh.visible=count>0
+      mesh.geometry.instanceCount=count
+      if(layer.changed)replacePrefix(instances,count)
+      layer.changed=false
     }
   }
   function listen(sound,root,speed,inside=false) {
@@ -885,15 +936,13 @@ export function createCrowd(scene,b,{point,block,randomSequence},ultra=false) {
   }
   function dispose() {
     audio?.dispose()
-    for(const {tiles,far} of districts.values()) {
-      far.removeFromParent()
-      far.geometry.dispose()
-      for(const {near} of tiles) {
-        near.removeFromParent()
-        near.geometry.dispose()
-      }
+    for(const {mesh} of layers){
+      mesh.removeFromParent()
+      mesh.geometry.dispose()
     }
-    districts.clear()
+    grid.clear()
+    layers.length=active.length=size=0
+    roster=records=null
     for(const mesh of shadows)mesh.dispose()
     shadowShape?.dispose()
     banks?.dispose()
@@ -904,5 +953,5 @@ export function createCrowd(scene,b,{point,block,randomSequence},ultra=false) {
       mesh.material.dispose()
     }
   }
-  return {stand,row,walk,marshal,flag,finish,update,listen,dispose,material,shadows,get cloth(){return cloth}}
+  return {stand,row,walk,marshal,flag,finish,update,select,listen,dispose,material,shadows,get spectators(){return roster},get cloth(){return cloth}}
 }

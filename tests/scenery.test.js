@@ -221,6 +221,27 @@ test('compact quads match editable corners across tiled edges, UV seams and repe
   for(const array of [colors,uv,indices])assert.equal(array.length,0)
 })
 
+test('editing deck UVs or terrain normals keeps the other stream compact',()=>{
+  for(const edited of ['uv','col']){
+    const small=new Batch('Surface',new Texture()),reference=new Batch('Original',new Texture())
+    reference.expandCorners()
+    for(const b of [small,reference]){
+      panel(b,0,0,0xffaa33)
+      b[edited][0]=.375
+      panel(b,1,0,0x5a8f93,[1,0,2,1])
+      b[edited][b[edited].length-1]=.625
+    }
+    assert.equal(small.tints.length,edited==='col'?24:6)
+    assert.equal(small.coords.length,edited==='uv'?16:8)
+    const {geometry:a}=small.finish(new Scene()),{geometry:b}=reference.finish(new Scene())
+    for(const name of ['position','color','uv'])assert.deepEqual(a.attributes[name].array,b.attributes[name].array)
+    assert.deepEqual(a.index.array,b.index.array)
+    panel(small,0,0)
+    assert.equal(small.tints.length,3)
+    assert.equal(small.coords.length,4)
+  }
+})
+
 test('explicit indices retain a single triangle or remove a whole face',()=>{
   const batch=new Batch('Cut panel')
   panel(batch,0,-4)

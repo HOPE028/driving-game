@@ -11,6 +11,7 @@ export class Pace {
     this.history = []
     this.optimal = []
     this.split = null
+    this.previousReference = null
     this.setBest(best, ghost)
   }
 
@@ -45,6 +46,9 @@ export class Pace {
   finish(lap, seconds, best, ghost) {
     // Compare S3 to the outgoing best before switching to a new reference.
     const sectors = seconds === null ? null : this.current
+    // Keep the outgoing reference beside the last replay. Practice only
+    // projects the new lap into section times if the driver opens the menu.
+    this.previousReference = sectors ? this.reference : null
     if (sectors) {
       this.record(seconds)
       sectors.forEach((ms, i) => {

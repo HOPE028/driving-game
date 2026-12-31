@@ -151,6 +151,7 @@ export class Driving {
     // Keep the grid rule for the whole round, including camera and assist edits.
     this.raceCrash=this.duel&&options.crashSimulator===true
     if(this.duel||warmup||track.id==='drift'||this.trial.touring)this.trial.reset(this.duel,options.raceLaps,this.multiplayer)
+    else if(options.practice)this.trial.startPractice(options.practice)
     else this.trial.startFlyingLap()
     this.view.reset();tires.reset();this.fire.reset()
     track.streets?.spray?.clear()
@@ -358,12 +359,13 @@ export class Driving {
     ghost.group.visible=false
     if(this.showGhost&&trial.replay(replay,Math.max(0,trial.ticks-1+fraction))){
       const distance=Math.hypot(car.x-replay.x,car.z-replay.z)
-      if(distance<215){
+      if(distance<215&&(!trial.practice||distance>.7)){
         ghost.group.visible=true
-        // Retain a visible tint even on the exact same line. Only use the
-        // depth prepass once the ghost is clear of the player's bodywork.
-        ghost.depth.visible=ghost.material.depthTest=distance>car.spec.length+.5
-        ghost.material.opacity=.2+.32*clamp(distance/7,0,1)
+        // Drill launches are identical. Fade in after the paths separate
+        // so the coach never obscures the car during the handover.
+        ghost.depth.visible=distance>car.spec.length+.5
+        ghost.material.depthTest=!!trial.practice||ghost.depth.visible
+        ghost.material.opacity=(.2+.32*clamp(distance/7,0,1))*(trial.practice?clamp((distance-.7)/3,0,1):1)
         ghost.ride.follow(track,replay,dt)
         placeOnRoad(ghost.group,replay,ghost.ride.frame,.012+ghost.ride.heave,ghost.ride)
         placeCrash(ghost.group,car.spec,ghost.ride)

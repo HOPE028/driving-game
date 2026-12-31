@@ -10,13 +10,14 @@ import { plantCircuit } from './vegetation.js';
 import { landmarks } from './landmarks.js';
 import { sunDirection } from './effects.js';
 import {
-  Batch, packScenery, randomSequence, groundTexture, groundRelief, paintDetail, rubberTexture,
+  Batch, packOwnedScenery, randomSequence, groundTexture, groundRelief, paintDetail, rubberTexture,
   wallTexture, fenceTexture, treesTexture, graphics, canopyShadow,
 } from './scenery.js';
 import { createShadowGround } from './shadow-ground.js';
 import { bindWeather } from './wet-weather.js';
 import { mapLighting } from './night-lighting.js';
 import { streetLights } from './street-lights.js';
+import { circuitCover } from './circuit-cover.js';
 import { cullScenery } from './scenery-culling.js';
 
 const sides = [-1,1];
@@ -650,12 +651,18 @@ export function createCircuit(scene,id='tsukuba',variant=null) {
   }
   const weather=bindWeather(scene,meshes,track.surface,!!map);
   streets?.prepare?.(meshes,weather.reflected,shadowGround);
-  // Install after the surface shaders. The lighter harbour map reuses
+  // Shadow and reflection clones share these geometries, so we can release
+  // any replaced attributes immediately. The lighter harbour map reuses
   // its quay geometry with a separate mirror material that reads RGB.
   for(const [key,mesh] of Object.entries(meshes)){
-    packScenery(mesh,map || key!=='quay');
+    packOwnedScenery(mesh,!!map || key!=='quay');
   }
-  const removeCulling=cullScenery(scene,Object.values(meshes),streets?.selectTrees);
+  const cover=streets?.selectTrees&&circuitCover(scene,meshes);
+  const removeCulling=cullScenery(scene,Object.values(meshes),cover?(frustum,camera,helpers)=>{
+    helpers.hiddenCrown=cover(camera,frustum);
+    helpers.hiddenBox=helpers.hiddenCrown?.box;
+    streets.selectTrees(frustum,camera,helpers);
+  }:null);
   const lamps=batches.lamps?.length?streetLights(scene,weather.reflected,batches.lamps,null,id!=='monaco'):null;
   const lighting=mapLighting(meshes,scene.children.slice(firstObject),lamps);
   const gravelBed=track.surface||id==='bahrain' ? movingGravel(scene,track,batches.detail,shadowGround,lighting) : null;

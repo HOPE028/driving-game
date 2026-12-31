@@ -66,21 +66,22 @@ export async function mapDetailTest(page,shot=async()=>{}){
         chairs+=mesh.count
         for(const down of mesh.geometry.attributes.seatOpen.array)open+=down
       }
-      if(mesh.name!=='Monaco fans & marshals')continue
-      const {seat,stance,craft}=mesh.geometry.attributes
-      for(let i=0;i<seat.count;i++){
-        if(craft.getX(i))guests.add(craft.getX(i))
-        const pose=stance.getW(i)
-        if(pose>=2&&pose<3)seated++
-        if(pose<3)continue
-        walking++
-        // Find the nearest point on the entire walk to each road sample.
-        for(const p of track.centerline){
-          const dx=p.x-seat.getX(i),dz=p.z-seat.getZ(i)
-          const u=stance.getX(i),v=stance.getY(i)
-          const d=Math.max(-3.5,Math.min(3.5,dx*u+dz*v))
-          clearance=Math.min(clearance,Math.hypot(dx-u*d,dz-v*d)-p.halfWidth)
-        }
+    }
+    // Draw buffers contain just the rows in the last camera. Check the
+    // original seating plan, including guests outside the current view.
+    const {seat,stance,craft}=track.streets.spectators
+    for(let i=0;i<seat.count;i++){
+      if(craft.getX(i))guests.add(craft.getX(i))
+      const pose=stance.getW(i)
+      if(pose>=2&&pose<3)seated++
+      if(pose<3)continue
+      walking++
+      // Find the nearest point on the entire walk to each road sample.
+      for(const p of track.centerline){
+        const dx=p.x-seat.getX(i),dz=p.z-seat.getZ(i)
+        const u=stance.getX(i),v=stance.getY(i)
+        const d=Math.max(-3.5,Math.min(3.5,dx*u+dz*v))
+        clearance=Math.min(clearance,Math.hypot(dx-u*d,dz-v*d)-p.halfWidth)
       }
     }
     return {chairs,open,seated,walking,clearance,fixed:hullIds.has(0),guests:guests.size,

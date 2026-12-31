@@ -55,6 +55,8 @@ test('sector times add up to the displayed lap and a flying lap beats the standi
   drive(run)
   // A new best must still compare S3 with the outgoing reference.
   const [flying, standing] = p.history.map(row => row.sectors)
+  assert.ok(Math.abs(p.previousReference(strip.length) - standing.reduce((a,b)=>a+b)/1000) < .002)
+  assert.notEqual(p.reference,p.previousReference)
   assert.ok(Math.abs(p.split.delta - (flying[2] - standing[2]) / 1000) < .015)
   assert.deepEqual(p.optimal, flying.map((ms, i) => Math.min(ms, standing[i])))
   for (let i = 0; i < 4; i++) drive(run)
@@ -88,6 +90,7 @@ test('a wrong-way lap leaves no sector bests or reference for the next lap', t =
   assert.ok(run.invalid)
   drive(run)
   assert.equal(run.pace.history[0].sectors, null)
+  assert.equal(run.pace.previousReference, null)
   assert.deepEqual(run.pace.optimal, [])
   assert.deepEqual(run.pace.current, [])
   assert.equal(run.pace.gap(40, 2), null)

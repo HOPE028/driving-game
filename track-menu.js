@@ -12,7 +12,12 @@ export function showMapTitle(id){
   document.title=gameTitle+' · '+mapInfo(id).name
 }
 
-export function showTracks(id,racing){
+export function showTracks(id,racing,select,district){
+  // Building the full picker also constructs the physics meshes, walls
+  // and kerbs of every route. A direct start only needs the chosen one.
+  if(!el('trackOptions').childElementCount)setupTracks(select)
+  const layout=layoutForDistrict(district)
+  cityPreview(el('route-gotham').ownerSVGElement,layout.id==='gotham'?layout:layoutForDistrict(districtsFor('gotham')[0].id))
   el('mapsTitle').textContent=racing?'Choose a track':'Choose a map'
   for(const node of document.querySelectorAll('#tracksPanel [data-solo]'))node.hidden=racing
   for(const card of el('trackOptions').querySelectorAll('[data-circuit]')){
@@ -50,7 +55,7 @@ function moveFocus(event){
   if(next)focusTrack(next)
 }
 
-export function setupTracks(select){
+function setupTracks(select){
   const groups=new Map(),options=el('trackOptions')
   options.addEventListener('keydown',moveFocus)
   for(const info of maps){
@@ -104,7 +109,8 @@ export function setupTracks(select){
 }
 
 function cityPreview(svg,layout){
-  if(svg.hasAttribute('data-county')===!!layout.county&&svg.hasAttribute('viewBox'))return
+  if(svg.dataset.city===layout.id&&svg.hasAttribute('data-county')===!!layout.county)return
+  svg.dataset.city=layout.id
   svg.toggleAttribute('data-county',!!layout.county)
   const bounds=boundsFor(layout)
   svg.style.setProperty('--metre',bounds[2]/1024)
@@ -112,37 +118,32 @@ function cityPreview(svg,layout){
   // Trace the expressways without building the county road network in the garage.
   const lines=layout.county?corridors().map(road=>road.control):layout.routes
   svg.querySelector('path').setAttribute('d',streetPath(layout)+scenicPath(lines))
+  for(const mark of svg.querySelectorAll('.startLine polyline'))mark.removeAttribute('points')
 }
 
-function copyRoute(svg,id){
-  const route=el('route-'+id)
-  svg.style.setProperty('--metre',route.ownerSVGElement.style.getPropertyValue('--metre'))
-  svg.setAttribute('viewBox',route.ownerSVGElement.getAttribute('viewBox'))
-  svg.querySelector('path').setAttribute('d',route.getAttribute('d'))
-  const lines=route.ownerSVGElement.querySelectorAll('polyline')
-  svg.querySelectorAll('.startLine polyline').forEach((line,i)=>line.setAttribute('points',lines[i].getAttribute('points')??''))
+function drawRoute(svg,id,layout){
+  if(layout)return cityPreview(svg,layout)
+  delete svg.dataset.city
+  svg.removeAttribute('data-county')
+  outline(svg,layoutFor(id))
 }
 
 export function previewTrack(id,layout){
   el('mapLoadingName').textContent=mapInfo(id).name
-  if(layout)cityPreview(el('route-'+id).ownerSVGElement,layout)
-  copyRoute(el('mapLoading').querySelector('svg'),id)
+  drawRoute(el('mapLoading').querySelector('svg'),id,layout)
 }
 
 // The garage can select a solo map while the last timed circuit stays
 // available for lap records, AI races and multiplayer.
 export function displayGarageMap(id,district){
   const info=mapInfo(id),city=tourCourse(id),practice=info===driftCourse
-  const savedLayout=layoutForDistrict(district)
-  const gotham=savedLayout.id==='gotham'?savedLayout:layoutForDistrict(districtsFor('gotham')[0].id)
-  cityPreview(el('route-gotham').ownerSVGElement,gotham)
   const button=el('chooseTrack')
   showMapTitle(id)
   button.ariaLabel='Maps, currently '+info.name
   button.querySelector('.flag').dataset.track=id
   button.querySelector('[data-track-name]').textContent=info.name
   el('trackDetail').textContent=city?districtFor(district).name:info.layout+'  ·  '+formatLength(layoutFor(id).length)
-  copyRoute(button.querySelector('.map'),id)
+  drawRoute(button.querySelector('.map'),id,city&&layoutForDistrict(district))
   el('driveLabel').hidden=!!city||practice
   el('modeLabel').hidden=!el('driveLabel').hidden
   el('modeLabel').textContent=city?'Drive City':practice?'Drift':''

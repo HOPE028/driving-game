@@ -45,6 +45,38 @@ test('each camera can recover the original woodland transforms and tints, includ
   assert.equal(scene.children.length,0)
 })
 
+test('lighter woods preserve tree positions and tops and recover their full detail',()=>{
+  for(const id of ['eifel','monza']){
+    const scene=new Scene(),b={track:{id},map:{title:id}}
+    const forest=woodland(scene,b,[[0,0,35,1,.6],[50,0,55,1,.8]],randomSequence)
+    const mesh=scene.children[0],geo=mesh.geometry
+    const original=mesh.instanceMatrix.array.slice(),index=geo.index
+    const full=geo.drawRange.count
+    const all={planes:[],intersectsSphere:()=>true}
+    forest.select(all,null,{hiddenCrown:s=>s.center.x<25},.7)
+    assert.equal(mesh.count,1)
+    assert.equal(mesh.instanceMatrix.array[12],50)
+    const {start,count}=geo.drawRange
+    assert.equal(start,full)
+    assert.equal(start+count,index.count)
+    assert.equal(count%3,0)
+    assert.ok(count<full*.6)
+    assert.ok(index.array.every(i=>i<geo.attributes.position.count))
+    const vertices=new Set(index.array.subarray(start))
+    const stride=geo.attributes.position.count/7
+    for(let i=0;i<7;i++){
+      assert.ok(vertices.has(i*stride),'each crown keeps its peak')
+      assert.ok(vertices.has(i*stride+1),'each crown keeps its base')
+    }
+    forest.select(all)
+    assert.equal(geo.index,index)
+    assert.deepEqual(geo.drawRange,{start:0,count:full})
+    assert.equal(mesh.count,2)
+    assert.deepEqual(mesh.instanceMatrix.array,original)
+    forest.dispose()
+  }
+})
+
 test('distant groves leave the active set and reappear after a long jump or a change of direction',()=>{
   const scene=new Scene(),eye=new Vector3()
   const gardens=createGardens(scene,{},{randomSequence},botany('eifel','Eifelring'))

@@ -51,10 +51,10 @@ function wallDepth(track,car,road,nx,nz,sin,cos){
   return road.soil&&depth>-.2?stageOverlap(track,shape,road,depth,nx,nz,sin,cos):depth
 }
 
-function worldSurfaceLimit(track,patch,x,z){
+function worldSurfaceLimit(track,patch,x,z,allowKerbs){
   const required=track.surface??'asphalt'
   if(required==='asphalt'){
-    if(patch.surface==='kerb')return 'Kerb contact'
+    if(patch.surface==='kerb')return allowKerbs?null:'Kerb contact'
     return patch.surface==='asphalt'&&Math.abs(patch.lateral)<patch.barrier?null:'Off tarmac'
   }
   // Stage materials extend beyond the road in locate(). Check the actual
@@ -282,9 +282,14 @@ export class TimeTrial {
     this.approachTicks=0
     this.running=true
   }
-  resetTiming(duel,raceLaps,multiplayer=false){
+  startPractice(attempt){
+    this.resetTiming(false,undefined,false,attempt)
+    attempt.launch(this)
+  }
+  resetTiming(duel,raceLaps,multiplayer=false,practice=null){
     if(duel&&!validLaps(raceLaps))
       throw new RangeError('Choose a race length of 1 to 99 laps.')
+    this.practice=practice
     this.duel=duel
     this.multiplayer=duel&&multiplayer
     this.vehicleContacts=null
@@ -296,7 +301,7 @@ export class TimeTrial {
     this.drift=this.track.id==='drift'?new DriftRun():null
     // A side-by-side grid start uses a shared wall clock. Keep it out of
     // the solo leaderboard and avoid building a second ghost during a duel.
-    const timed=!duel&&!this.drift&&!this.touring
+    const timed=!duel&&!this.drift&&!this.touring&&!practice
     const saved=timed?this.records.read(this.car.wetness):{times:[],frames:[]}
     this.best=saved.times[0]?.time??Infinity
     this.ghost=saved.frames
@@ -316,10 +321,10 @@ export class TimeTrial {
     this.tickContact??=reason
     if(this.approachTicks===null)this.worldInvalidReason??=reason
   }
-  worldTrackLimit(){
+  worldTrackLimit(allowKerbs=false){
     if(this.tickContact)return this.tickContact
     const {car,track,road}=this
-    const center=worldSurfaceLimit(track,road,car.x,car.z)
+    const center=worldSurfaceLimit(track,road,car.x,car.z,allowKerbs)
     if(center)return center
     const s=Math.sin(car.yaw),c=Math.cos(car.yaw)
     for(let i=0;i<4;i++){
@@ -329,7 +334,7 @@ export class TimeTrial {
       // sample on stages. Always resolve those wheels, even during jumps.
       let patch=car.tireContacts[i]
       if(patch?.lateral===undefined)patch=track.locate(x,z,road.index,true)
-      const reason=worldSurfaceLimit(track,patch,x,z)
+      const reason=worldSurfaceLimit(track,patch,x,z,allowKerbs)
       if(reason)return reason
     }
     return null
@@ -340,19 +345,25 @@ export class TimeTrial {
     this.onLapStart?.()
   }
   // Signed seconds to handoff on the simulation clock. Null once timed.
-  get countdown(){return this.approachTicks===null?null:countdownSeconds-this.approachTicks*stepSize}
-  get raceFinished(){return this.lap>this.raceLaps}
+  get countdown(){
+    if(this.approachTicks===null)return null
+    if(this.practice)return this.practice.countdown(this)
+    return countdownSeconds-this.approachTicks*stepSize
+  }
+  get raceFinished(){return this.lap>this.raceLaps||!!this.practice?.result}
   get canRepairRace(){
     return this.duel&&this.running&&!this.raceFinished&&damageStage(this.car.parts?.worst)>=2
   }
   get raceElapsed(){return (this.completedTicks+this.ticks)*stepSize}
   get raceDistance(){
+    if(this.practice)return Math.min(this.distance,this.practice.lesson.drill.length)
     if(this.raceFinished)return this.raceLaps*this.track.length
     return (this.lap-1)*this.track.length+this.distance
   }
   get raceInvalid(){return this.duel&&(this.hadInvalidLap||this.invalid)}
   get invalidReason(){
     if(!this.invalid)return null
+    if(this.practice)return this.practice.result?.reason
     return this.worldInvalidReason==='Recovery'?'Recovery':'Wrong way'
   }
   get wrongWayLimit(){return this.multiplayer?multiplayerWrongWayMetres:wrongWayMetres}
@@ -445,7 +456,8 @@ export class TimeTrial {
       return false
     }
     this.running=true
-    if(this.countdown>0){
+    if(this.practice&&this.approachTicks!==null)input=this.practice.roll(this)
+    else if(this.countdown>0){
       // Follow the centreline using the same tires, drivetrain and suspension
       // as the driver. Held controls take effect on the first tick after GO.
       const aim=this.track.sample(prev.s+16)
@@ -554,6 +566,9 @@ export class TimeTrial {
     // gear. Ignore a brief rollback or a sliding car facing the wrong way.
     const along=c.vx*r.nz-c.vz*r.nx
     this.wrong=c.speed>2&&along<-1.5
+    // A drill can cross the lap line in either direction. Its own gates
+    // are the only start and finish. Never notify the lap recorders.
+    if(this.practice)return this.practice.advance(this,ds,along)
     if(this.approachTicks!==null){
       this.approachTicks++
       if(crossed&&this.distance>=-.001){
@@ -574,7 +589,10 @@ export class TimeTrial {
       this.backtrack=Math.max(0,this.backtrack-along*stepSize)
     if(this.backtrack>=this.wrongWayLimit)this.invalid=true
     this.ticks++;this.elapsed=this.ticks*stepSize
-    if(!this.invalid)this.pace?.advance(this.distance,ds,this.elapsed,stepSize)
+    if(!this.invalid&&this.pace){
+      this.pace.advance(this.distance,ds,this.elapsed,stepSize)
+      this.pace.focus?.advance(this,ds)
+    }
     if(this.ticks%cadence===0)this.record()
     // Check every simulation tick, independently of ghost sampling. A
     // missed world record must never discard an otherwise valid local best.

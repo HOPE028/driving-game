@@ -20,7 +20,7 @@ export class OnlineLaps {
   begin(trial) {
     this.reset()
     const expectedName = this.getName()
-    if (!expectedName || trial.duel || trial.drift || trial.touring) return
+    if (!expectedName || trial.duel || trial.drift || trial.touring || trial.practice) return
     const setup = lapSetup(trial, this.getLine())
     if (!boardKey(setup)) return
     const run = this.run = {expectedName, setup, crashSimulator:!!trial.car.parts}
@@ -45,7 +45,7 @@ export class OnlineLaps {
     this.check(trial)
     const run = this.run
     this.reset()
-    if (!run || trial.invalid || trial.duel || trial.drift || trial.touring) return
+    if (!run || trial.invalid || trial.duel || trial.drift || trial.touring || trial.practice) return
     if (run.changed) return this.report(run, 'Local only · Driver or setup changed')
     // Capture before the simulation resets state for the next lap.
     const {ticks, worldInvalidReason} = trial

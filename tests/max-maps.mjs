@@ -50,20 +50,19 @@ async function inspect(page,{id,name}){
           if(values)for(const x of values)if(!Number.isFinite(x))invalid++
         }
       }
-      if(o.name!==name+' fans & marshals')return
-      const {seat,stance}=geom.attributes
-      crowds+=seat.count
-      for(let k=0;k<seat.count;k++){
-        if(stance.getW(k)<3)continue
-        walkers++
-        for(const p of track.centerline){
-          const x=p.x-seat.getX(k),z=p.z-seat.getZ(k)
-          const u=stance.getX(k),v=stance.getY(k)
-          const t=Math.max(-3.5,Math.min(3.5,x*u+z*v))
-          clearance=Math.min(clearance,Math.hypot(x-u*t,z-v*t)-p.halfWidth)
-        }
-      }
     })
+    const {seat,stance}=track.streets.spectators
+    crowds=seat.count
+    for(let k=0;k<seat.count;k++){
+      if(stance.getW(k)<3)continue
+      walkers++
+      for(const p of track.centerline){
+        const x=p.x-seat.getX(k),z=p.z-seat.getZ(k)
+        const u=stance.getX(k),v=stance.getY(k)
+        const t=Math.max(-3.5,Math.min(3.5,x*u+z*v))
+        clearance=Math.min(clearance,Math.hypot(x-u*t,z-v*t)-p.halfWidth)
+      }
+    }
     const verge=scene.getObjectByName(name+' · Windblown verge')?.geometry
     const plants=verge&&verge.instanceCount<=verge.getAttribute('root').count&&
       verge.getAttribute('root').data.array.every(Number.isFinite)

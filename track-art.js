@@ -1,19 +1,29 @@
 // Drawings of each circuit, shared by the garage and the phone's menu.
 import {mapStart} from './tracks.js'
 
-// Keep the live markers in metres, even when switching to much longer circuits.
-export function outline(svg,track){
+// The loader, garage, timing sheet and HUD share the same immutable
+// centreline, even when a new scenery pack wraps it in another object.
+const drawings=new WeakMap()
+function drawing(track){
   const points=track.centerline.map(p=>[-p.z,p.x])
   const xs=points.map(p=>p[0]),ys=points.map(p=>p[1])
   const l=Math.min(...xs),t=Math.min(...ys)
   const w=Math.max(...xs)-l,h=Math.max(...ys)-t
   const unit=Math.max(w,h)/550,pad=unit*50
-  svg.style.setProperty('--metre',unit)
-  svg.setAttribute('viewBox',[l-pad,t-pad,w+2*pad,h+2*pad].join(' '))
+  const bounds=[l-pad,t-pad,w+2*pad,h+2*pad].join(' ')
   const route='M'+points.map(p=>p.map(v=>v.toFixed(1)).join(',')).join(' ')+'Z'
-  for(const path of svg.querySelectorAll('path'))path.setAttribute('d',route)
   const line=mapStart(track,unit*31).join(' ')
-  for(const stroke of svg.querySelectorAll('.startLine polyline'))stroke.setAttribute('points',line)
+  return {unit,bounds,route,line}
+}
+
+// Keep the live markers in metres, even when switching to much longer circuits.
+export function outline(svg,track){
+  let art=drawings.get(track.centerline)
+  if(!art)drawings.set(track.centerline,art=drawing(track))
+  svg.style.setProperty('--metre',art.unit)
+  svg.setAttribute('viewBox',art.bounds)
+  for(const path of svg.querySelectorAll('path'))path.setAttribute('d',art.route)
+  for(const stroke of svg.querySelectorAll('.startLine polyline'))stroke.setAttribute('points',art.line)
 }
 
 // The route cards use inline landscapes. Only the selected track builds

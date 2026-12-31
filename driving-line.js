@@ -49,11 +49,11 @@ function ribbon() {
 }
 
 export class DrivingLine {
-  constructor({world, car}) {
+  constructor({world, car, trial}) {
     this.track = world.track
     this.spec = car.spec
     this.wetness = car.wetness
-    this.plan = planLine(world.track, car.spec, car.wetness)
+    this.plan = trial?.practice?.lesson.plan ?? planLine(world.track, car.spec, car.wetness)
     this.mesh = ribbon()
     world.scene.add(this.mesh)
   }

@@ -1,5 +1,6 @@
 import * as T from './vendor/three.core.min.js'
 import {replacePrefix} from './buffer-updates.js'
+import {gardenCells} from './gotham-visibility.js'
 
 const tau=Math.PI*2, goldenAngle=Math.PI*(3-Math.sqrt(5))
 const up=new T.Vector3(0,1,0)
@@ -309,7 +310,7 @@ export function createGardens(scene,b,{point,block,randomSequence,indexPlants,su
   const names=flora?.names??['Date palms','Feather palms','Holm oaks','Italian cypresses','Geraniums']
   const beds=names.map((name,kind)=>{
     const shrubs=flora?flora.small.has(kind):kind===4
-    return {name,items:[],layers:[],shrubs,range:flora?(shrubs?132:423):640}
+    return {name,items:[],layers:[],shrubs,range:flora?(shrubs?132:423):shrubs?118:640}
   })
   const material=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})
   if(flora)material.defines={LEAF_TWIG:1}
@@ -453,7 +454,7 @@ export function createGardens(scene,b,{point,block,randomSequence,indexPlants,su
     for(const [kind,bed] of beds.entries()){
       const {name,items,layers}=bed
       if(!items.length)continue
-      bed.nearby=indexPlants?.(items,bed.range,bed.shrubs)
+      bed.nearby=indexPlants?indexPlants(items,bed.range,bed.shrubs):gardenCells(items,bed.range)
       for(let level=0;level<(!flora&&kind===4?2:3);level++){
         const geometry=plant(kind,level,randomSequence,flora,table)
         const mesh=new T.InstancedMesh(geometry,material,bed.nearby?.capacity??items.length)
@@ -501,7 +502,7 @@ export function createGardens(scene,b,{point,block,randomSequence,indexPlants,su
     }
   }
 
-  function update(seconds,wet,eye){
+  function update(seconds,wet,eye,scale=1){
     clock.value=seconds
     material.color.setHex(wet?0xacbed2:0xffffff)
     if(!eye)return
@@ -511,8 +512,8 @@ export function createGardens(scene,b,{point,block,randomSequence,indexPlants,su
       for(const item of bed.nearby?.at(eye.x,eye.z)??bed.items){
         const m=item.matrix.elements
         const d=(eye.x-m[12])**2+(eye.z-m[14])**2+(shrubs?(eye.y-m[13])**2:0)
-        const close=(shrubs?flora?15:24:flora?31:56)+(item.level===0?5:0)
-        const middle=(shrubs?flora?46:109:flora?83:164)+(item.level<=1?9:0)
+        const close=(shrubs?flora?15:24:flora?31:56)*scale+(item.level===0?5:0)
+        const middle=(shrubs?flora?46:109:flora?83:164)*(bed.layers.length===2?1:scale)+(item.level<=1?9:0)
         const level=d<close*close?0:d<middle*middle?1:d<range*range?2:3
         const layer=bed.layers[level]
         if(layer){

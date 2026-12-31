@@ -24,7 +24,7 @@ import {createWorld,Driving} from './driving.js'
 import {RaceIntro,introSeconds} from './race-intro.js'
 import {crashHud} from './crash-hud.js'
 import {canResetCar} from './crash-recovery.js'
-import {setupTracks,showTracks,displayTrack,displayGarageMap,showMapTitle,focusTrack,previewTrack} from './track-menu.js'
+import {showTracks,displayTrack,displayGarageMap,showMapTitle,focusTrack,previewTrack} from './track-menu.js'
 import {setupCityMenu} from './city-menu.js'
 import {citySetup,cityForMap,citySettings,districtFor,layoutForDistrict} from './city-starts.js'
 import {trackInfo,mapInfo,driftCourse,tourCourse,formatLength} from './tracks.js'
@@ -68,6 +68,7 @@ prefs.damageEnabled=prefs.damageEnabled!==false
 prefs.crashSimulator=prefs.damageEnabled&&prefs.crashSimulator===true
 prefs.aiCrashSimulator=prefs.aiCrashSimulator===true
 prefs.drivingLine=prefs.drivingLine===true
+prefs.practiceLine=prefs.practiceLine!==false
 prefs.night=prefs.night===true
 prefs.rain=prefs.rain===true
 if(prefs.soloMap==='city')prefs.cityDrive=cityForMap(prefs)
@@ -112,7 +113,7 @@ const viewer=replayControls(exitReplay)
 // New tabs, reloading after context loss or a fresh game must
 // never inherit a high-memory output mode from a previous visit.
 let gotham4K=false
-let cityMenu,cityDisplay
+let cityMenu,cityDisplay,drills
 const driveSettings=()=>world.track.tour?citySettings(prefs,cityDisplay):prefs
 const crash=crashHud()
 let pendingView
@@ -157,7 +158,7 @@ let lookAtCar
 let pauseId=0
 const phoneMenu=new PhoneMenu({
   get paused(){
-    return mode==='drive'&&menu.open&&phone.owned&&!phone.guide&&!ai?.finish&&!game.trial.water?.ended
+    return mode==='drive'&&menu.open&&phone.owned&&!phone.guide&&!ai?.finish&&!game.trial.water?.ended&&!game.trial.practice?.result
   },
   get pauseId(){return pauseId},
   setting(name,value){
@@ -205,7 +206,7 @@ const phoneMenu=new PhoneMenu({
       settings:this.paused?{...drivingSettings(pauseId,driveSettings(),phone,game),resetCar:resetCarHint()}:undefined,
       repair:mode==='drive'&&!finished&&!el('repairCar').hidden&&!!game.car.parts,
       rematchCrash:this.canSetRematch?el('rematchCrashSimulator').value==='on':undefined,
-      result:game?.trial.water?.ended?[game.trial.water.land?'Drive over · Fatal fall':'Drive over · Gotham Harbor',1]:finished?[el('resultTitle').textContent,+!!(ai||!el('rematch').hidden)]:null
+      result:game?.trial.practice?.result?[el('drillOutcome').textContent,1]:game?.trial.water?.ended?[game.trial.water.land?'Drive over · Fatal fall':'Drive over · Gotham Harbor',1]:finished?[el('resultTitle').textContent,+!!(ai||!el('rematch').hidden)]:null
     }
   },
   paint(id,i){
@@ -264,7 +265,7 @@ const phoneMenu=new PhoneMenu({
     else if(name==='race'&&!net.submit.hidden)net.submit.click()
     else if(name==='leave'){net.close();closeAll()}
   },
-  resume(){if(mode==='drive'&&menu.open&&!game.trial.water?.ended){closeAll();syncAudio();audioGesture()}},
+  resume(){if(mode==='drive'&&menu.open&&!game.trial.water?.ended&&!game.trial.practice?.result){closeAll();syncAudio();audioGesture()}},
   restart(){if(mode==='drive'&&!race.active)restart()},
   repair:resetFromSettings,
   exit(){if(mode==='drive')garage();else if(mode==='replay')exitReplay()},
@@ -278,7 +279,7 @@ const phoneMenu=new PhoneMenu({
     select.dispatchEvent(new Event('change'))
   },
   again(){
-    if(ai?.finish||game?.trial.water?.ended)restart()
+    if(ai?.finish||game?.trial.water?.ended||game?.trial.practice?.result)restart()
     else if(race.active&&!el('rematch').hidden)el('rematch').click()
   }
 },packet=>phone.send(packet))
@@ -510,7 +511,8 @@ function applySettings(){
   label('lookAroundHelp',cameraControls.toggle
     ?'Press '+prefs.lookAround+' to look around. Press again to smoothly return to your driving view.'
     :'Hold '+prefs.lookAround+' to look around. Release to smoothly return to your driving view.')
-  for(const key of ['audio','dramaticMode','abs','tc','steeringAssist','drivingLine','ghost','showPace','frameRate','energySaverTips','carplayEnabled','phoneFeel','automaticPerformance','diagnostics'])el(key).checked=prefs[key]
+  for(const key of ['audio','dramaticMode','abs','tc','steeringAssist','ghost','showPace','frameRate','energySaverTips','carplayEnabled','phoneFeel','automaticPerformance','diagnostics'])el(key).checked=prefs[key]
+  el('drivingLine').checked=showLine()
   sound.dramaticMode=prefs.dramaticMode
   syncDamageSettings()
   el('fps').hidden=!prefs.frameRate&&!prefs.diagnostics
@@ -732,6 +734,7 @@ function garage(){
   showGarage()
 }
 function showGarage(){
+  drills?.clear()
   drivingLine?.dispose()
   drivingLine=null
   if(ai){ai.close();ai=null}
@@ -760,6 +763,7 @@ function garageMapId(){
   return prefs.soloMap??prefs.track
 }
 function syncGarageMap(){
+  el('chooseDrill').hidden=!!prefs.soloMap
   displayGarageMap(garageMapId(),prefs.cityDrive?.district)
   syncWeather()
   syncMapDetail()
@@ -855,15 +859,18 @@ function driftTip(){
     ? launch+' from a stop for a donut. Lift off to straighten.'
     : launch+'. Steer the other way to catch the slide.')
 }
+function showLine(){
+  return game?.trial.practice?prefs.practiceLine:prefs.drivingLine
+}
 function syncDrivingLine(){
-  const enabled=mode==='drive'&&prefs.drivingLine===true&&!game.trial.drift&&!game.trial.touring
+  const enabled=mode==='drive'&&showLine()&&!game.trial.drift&&!game.trial.touring
   if(enabled&&drivingLine?.matches(game))return
   drivingLine?.dispose()
   drivingLine=enabled ? new DrivingLine(game) : null
 }
 function openIntro(){
   const {track}=world,info=trackInfo(track.id)
-  if(!info||game.multiplayer||reducedMotion.matches)return
+  if(!info||game.multiplayer||game.trial.practice||reducedMotion.matches)return
   intro=new RaceIntro(game)
   label('introTrack',info.name)
   label('introLocation',info.country+'  /  '+formatLength(track.length))
@@ -903,13 +910,26 @@ function driveNotice(){
   else notify('')
 }
 function start(duelRain,raceLaps,difficulty,roomCrash=false){
+  const options=typeof duelRain==='boolean'?{...prefs,duel:true,aiRace:!!difficulty,raceLaps,rain:duelRain,ghost:false,
+    crashSimulator:difficulty?prefs.aiCrashSimulator:roomCrash}:driveSettings()
+  return beginDrive(options,difficulty)
+}
+function beginDrive(options,difficulty){
   const fromGarage=mode==='garage'||mode==='loading'
   closeIntro()
   closeAll()
   renderer.toneMapping=T.NoToneMapping
   records.laps.reset()
-  game.start(typeof duelRain==='boolean'?{...prefs,duel:true,aiRace:!!difficulty,raceLaps,rain:duelRain,ghost:false,
-    crashSimulator:difficulty?prefs.aiCrashSimulator:roomCrash}:driveSettings())
+  game.start(options)
+  const attempt=game.trial.practice
+  el('drillHud').hidden=!attempt
+  el('lapHud').hidden=!!attempt
+  hudPanel.classList.toggle('drilling',!!attempt)
+  if(attempt)drills.enter(attempt)
+  else{
+    drills?.clear()
+    if(!game.trial.touring)label('lapLength',world.track.length)
+  }
   if(difficulty)ai=new AIRace(game,difficulty,prefs.aiContact===true)
   crash.configure(game.car)
   hudPanel.classList.toggle('practice',!!game.trial.drift)
@@ -953,7 +973,7 @@ function start(duelRain,raceLaps,difficulty,roomCrash=false){
 }
 let resetError=''
 function canResetFromSettings(){
-  return mode==='drive'&&menu.open&&!intro&&!ai?.finish&&
+  return mode==='drive'&&menu.open&&!intro&&!ai?.finish&&!game.trial.practice&&
     !(race.active&&(race.finish||race.leaveReason))&&canResetCar(game.trial)
 }
 function resetCarHint(){
@@ -967,7 +987,7 @@ function resetCarHint(){
 }
 function showCarReset(){
   const hint=resetCarHint()
-  el('carReset').hidden=mode!=='drive'||!!game.trial.water
+  el('carReset').hidden=mode!=='drive'||!!game.trial.water||!!game.trial.practice
   el('resetCar').disabled=!hint
   label('resetCarHelp',hint||'Available after GO.')
 }
@@ -975,7 +995,7 @@ function resetFromSettings(){
   if(canResetFromSettings())recoverCar()
 }
 function resetShortcut(){
-  if(!game.car.parts||ai?.finish)return restart()
+  if(game.trial.practice||!game.car.parts||ai?.finish)return restart()
   if(game.duel&&!game.trial.canRepairRace)return
   recoverCar()
 }
@@ -1000,6 +1020,7 @@ function recoverCar(){
 }
 function restart(){
   if(race.active)return
+  if(game.trial.practice)return drills.start(game.trial.practice.lesson)
   if(!ai)return start()
   ai.close()
   ai=null
@@ -1008,7 +1029,7 @@ function restart(){
 function watch(clips){
   if(ai||race.active||!clips.length)return
   closeIntro()
-  returnTo={mode,panel,condition:timesCondition}
+  returnTo={mode,panel,condition:panel==='drills'?drills.lesson.drill.index:timesCondition}
   setMode('replay')
   closeAll()
   renderer.toneMapping=T.NoToneMapping
@@ -1019,7 +1040,7 @@ function exitReplay(){
   viewer.close()
   if(returnTo.mode==='garage'){
     garage()
-    openPanel('times',returnTo.condition)
+    openPanel(returnTo.panel,returnTo.condition)
   }else{
     openPanel(returnTo.panel,returnTo.condition)
     setMode('drive')
@@ -1078,9 +1099,30 @@ function syncTips(){
     key.classList.toggle('held',held.has(code)||held.has(key.dataset.arrow))
   }
 }
+// Load the coach only when requested. A slow import can finish after the
+// player closes the picker or changes cars, so recheck the active menu.
+async function showDrills(index){
+  el('drillLine').checked=prefs.practiceLine
+  el('drillPicker').hidden=true
+  el('drillLoading').hidden=false
+  label('drillLoading','Preparing the coach run…')
+  try{
+    if(!drills){
+      const {PracticeView}=await import('./practice-view.js')
+      if(panel!=='drills')return
+      drills??=new PracticeView(practice=>beginDrive({...driveSettings(),practice}),watch)
+    }
+    drills.open(game,prefs.rain,conditionsLabel(),mode==='drive'?game.trial.road.s:null,index)
+  }catch(error){
+    console.error(error)
+    label('drillLoading','Could not prepare this drill. Close this panel and try again.')
+  }
+}
 function openPanel(id,condition){
   phone.nextState=0
   if(wheelCard.start.open)return
+  if(id==='drills'&&(ai||race?.active||race?.net.visible||!trackInfo(world.track.id)||prefs.soloMap))return
+  if(id==='pause'&&game.trial.practice?.result)id='drillResult'
   if(race)race.net.confirm.hidden=true
   hideDriftAdvice()
   carplayPanel.show(false)
@@ -1122,15 +1164,18 @@ function openPanel(id,condition){
     pausedRate.reset()
     pause.querySelector('h2').textContent=online?'Race menu':'Paused'
     const reset=pause.querySelector('[data-action="reset"]')
-    reset.hidden=online||!!game.car.parts
+    reset.hidden=online||!!game.car.parts&&!game.trial.practice
+    reset.firstChild.nodeValue=game.trial.practice?'Retry drill ':'Restart run '
     const restart=pause.querySelector('[data-action="restart"]')
-    restart.hidden=online||!game.car.parts
+    restart.hidden=online||!game.car.parts||!!game.trial.practice
+    el('pauseDrills').hidden=online||!!ai||!trackInfo(world.track.id)
+    el('pauseDrills').firstChild.nodeValue=game.trial.practice?'Choose another corner ':'Corner practice '
     el('pauseGarage').hidden=online
     el('changeDistrict').hidden=!game.trial.touring
     el('liveRace').hidden=el('leaveRace').hidden=!online
     el('endRace').hidden=!online||!race.net.lobby.host
     const ready=!!(game.trial.lastRecording||game.trial.canReplay)
-    pause.querySelector('[data-open="times"]').hidden=online||!!game.trial.drift||game.trial.touring
+    pause.querySelector('[data-open="times"]').hidden=online||!!game.trial.drift||game.trial.touring||!!game.trial.practice
     el('watchReplay').hidden=online||!!ai||game.trial.touring
     el('watchReplay').disabled=!ready
     el('watchReplay').title=ready?'Watch this run':game.trial.drift?'Drive to begin recording':'Cross the start line to begin recording'
@@ -1142,14 +1187,17 @@ function openPanel(id,condition){
   }
   if(id==='settings'){
     syncDisplay(driveSettings())
+    el('drivingLine').checked=showLine()
     showCarReset()
     el('settingsContent').scrollTop=0
     el('mapDetail').disabled=mode!=='garage'||(race.net.visible&&!race.net.lobby.canEditCar)
     syncDamageSettings()
     for(const setting of ['drivingLine','ghost','showPace'])el(setting).disabled=game.trial.touring
   }
-  if(id==='water')el('driveAgain').focus()
-  else if(id==='tracks')showTracks(race.net.visible?world.track.id:garageMapId(),race.net.visible)
+  if(id==='drills')showDrills(condition)
+  else if(id==='drillResult')el('drillRetry').focus({preventScroll:true})
+  else if(id==='water')el('driveAgain').focus()
+  else if(id==='tracks')showTracks(race.net.visible?world.track.id:garageMapId(),race.net.visible,pickTrack,prefs.cityDrive?.district)
   else if(id==='city')el('cityOrigin').focus({preventScroll:true})
   else if(id==='detail')menu.querySelector('[data-detail][aria-pressed=true]').focus()
   else if(id==='lobby'&&race.net.lobby.link)race.net.status.focus({preventScroll:true})
@@ -1169,6 +1217,10 @@ function closeAll(){
   panel='';last=0
 }
 function back(){
+  if(mode==='drive'&&game.trial.practice?.result){
+    if(panel==='drillResult')return openPanel('drills')
+    return openPanel('drillResult')
+  }
   if(mode==='drive'&&game.trial.water?.ended)return openPanel('water')
   if(race&&!race.net.confirm.hidden)return race.net.cancel()
   if(panel==='lobby'&&race.net.lobby.link)return race.net.status.focus()
@@ -1185,6 +1237,17 @@ function action(name,event){
     return
   }
   if(menu.open){
+    if(panel==='drillResult'){
+      if(name==='garage')return garage()
+      if(name==='start'||name==='reset'||name==='restart')return restart()
+      if(name==='pause')return back()
+      return
+    }
+    if(panel==='drills'){
+      if(name==='start'&&!el('drillPicker').hidden)drills.start()
+      if(name==='pause')back()
+      return
+    }
     if(panel==='water'){
       if(name==='garage')garage()
       if(name==='start'||name==='restart'||name==='reset')restart()
@@ -1299,22 +1362,31 @@ function showDetail(id){
   label('detailTrack',info.name+' · '+info.layout)
   label('detailPreview',info.preview+' Sets graphics and rival detail to maximum.')
 }
-async function loadMap(id,detail,show=true){
+function pickTrack(id){
+  if(!race.net.visible)return openPanel(tourCourse(id)?'city':'detail',id)
+  if(!trackInfo(id))return
+  race.net.lobby.setTrack(id)
+  openPanel('lobby')
+}
+async function loadMap(id,detail,show=true,withCar=false){
+  // At initial load the progress bar belongs to the car. Keep texture
+  // progress on the map itself, including on slow or chunked downloads.
+  const status=withCar?text=>label('mapLoadingDetail',text):loadingStatus
   if(show){
     previewTrack(id)
     label('mapLoadingDetail',detail==='max'?'Max Max Max':'Performance')
     el('mapLoading').hidden=false
-    loadingStatus('Preparing scenery')
+    status('Preparing scenery')
     await paintLoading()
   }
   if(detail!=='max')return null
   try{
-    const progress=show?(done,total)=>loadingStatus(`Loading textures · ${done} / ${total}`):undefined
+    const progress=show?(done,total)=>status(`Loading textures · ${done} / ${total}`):undefined
     const map=id==='monaco'
       ? await (await import('./monaco-max.js')).loadMaxMap(progress)
       : await (await import('./max-maps.js')).loadMaxMap(id,progress)
     if(show){
-      loadingStatus('Building '+mapInfo(id).name)
+      status('Building '+mapInfo(id).name)
       await paintLoading()
     }
     return map
@@ -1572,6 +1644,17 @@ function inputs(){
     save()
   })
   el('raceMenu').onclick=()=>action('pause')
+  function practiceLine(checked){
+    prefs.practiceLine=checked
+    if(game.trial.practice)syncDrivingLine()
+    save()
+  }
+  el('drillLine').onchange=e=>practiceLine(e.target.checked)
+  el('drillLap').onclick=()=>{
+    const {drill}=game.trial.practice.lesson
+    start()
+    drills.follow(game.trial,drill)
+  }
   el('skipIntro').onclick=()=>action('start')
   el('leaveRace').onclick=()=>action('garage')
   cameraControls.lookButton.onpointerdown=e=>{
@@ -1583,6 +1666,7 @@ function inputs(){
     prefs.audio=!prefs.audio;applySettings();audioGesture()
   }
   for(const b of all('#settingsPanel [role=tabpanel] :is(input[type=checkbox],select)'))b.onchange=()=>{
+    if(b.id==='drivingLine'&&game.trial.practice)return practiceLine(b.checked)
     if(b.id==='gotham4K'){
       gotham4K=b.checked&&!b.disabled
       resetMeter(true)
@@ -1622,7 +1706,11 @@ function inputs(){
     }
     applySettings()
   }
-  el('watchReplay').onclick=()=>watch([game.trial.lastRecording,game.trial.recording()].filter(Boolean))
+  el('watchReplay').onclick=()=>{
+    const clip=game.trial.recording()
+    if(clip&&game.trial.practice)clip.name='You · '+game.trial.practice.lesson.drill.name
+    watch([game.trial.lastRecording,clip].filter(Boolean))
+  }
   for(const wet of [false,true]){
     el(wet?'watchWet':'watchDry').onclick=()=>{
       const clip=bestRecording(game.trial.records,wet)
@@ -1720,7 +1808,7 @@ function inputs(){
       if(e.target.closest?.('#carplayPanel')&&(e.code==='Enter'||e.code==='Space'||e.code.startsWith('Arrow')))return
     }
     if(menu.open){
-      if(panel==='pause'&&!e.repeat&&['KeyP','KeyR'].includes(e.code))action(keys[e.code])
+      if((panel==='pause'||panel==='drillResult')&&!e.repeat&&['KeyP','KeyR'].includes(e.code))action(keys[e.code])
       // Try the keys on the steering bar. Menus keep their own letters.
       if(panel==='settings'&&/^Key[AD]$/.test(e.code)&&!e.target.closest?.('select'))held.add(e.code)
       return
@@ -1843,7 +1931,7 @@ function ticks(pad,now){
 // A kerb can come and go between two updates, so keep the most of it.
 let phoneKerb=0
 function phoneState(){
-  const finished=game?.trial.water?.ended||ai?.finish||race.active&&(race.finish||race.leaveReason)
+  const finished=game?.trial.water?.ended||game?.trial.practice?.result||ai?.finish||race.active&&(race.finish||race.leaveReason)
   const packet={feel:+prefs.phoneFeel,preview:+(panel==='phone'||panel==='settings'),mode:mode==='drive'?finished?'finish':menu.open?'pause':'drive':mode}
   if(loadingCity&&mode==='loading')packet.track=loadingCity
   if(!game||mode==='loading')return packet
@@ -1864,9 +1952,9 @@ function phoneState(){
   else if(t.drift)packet.run={chain:Math.floor(t.drift.chain),best:Math.floor(t.drift.best),donuts:t.drift.donuts}
   else{
     const driver=ai?.field.local??race.local
-    const gap=t.duel||t.invalid||t.wrong||t.approachTicks!==null?null:t.pace?.gap(t.distance,t.elapsed)
+    const gap=t.duel||t.invalid||t.wrong||t.approachTicks!==null?null:t.practice?.delta??t.pace?.gap(t.distance,t.elapsed)
     packet.run={
-      lap:t.duel?Math.min(t.lap,t.raceLaps)+' of '+t.raceLaps:String(t.lap),
+      lap:t.practice?'Practice':t.duel?Math.min(t.lap,t.raceLaps)+' of '+t.raceLaps:String(t.lap),
       time:Math.round(1000*(race.active?Math.max(0,(performance.now()-race.deadline)*.001):ai?t.raceElapsed:t.elapsed)),
       best:Number.isFinite(t.best)?Math.round(t.best*1000):null,
       gap:Number.isFinite(gap)?Math.round(gap*1000):null,
@@ -1885,7 +1973,14 @@ function flyingStartHud(trial){
     el('lapInfo').hidden=approaching
   }
   if(approaching)label('toLine',Math.ceil(-trial.distance))
-  const cue=el('startCue'),showCue=approaching&&countdown>-.9
+  startSignal(countdown)
+  // Keep the speed from the crossing visible while the live gauge climbs.
+  const showSpeed=!trial.duel&&!approaching&&trial.lap===1&&trial.elapsed<3
+  if(el('lineSpeed').hidden===showSpeed)el('lineSpeed').hidden=!showSpeed
+  if(showSpeed)label('entrySpeed',Math.round(trial.telemetry[0].speed*3.6))
+}
+function startSignal(countdown){
+  const cue=el('startCue'),showCue=countdown!==null&&countdown>-.9
   if(cue.hidden===showCue)cue.hidden=!showCue
   if(showCue){
     const go=countdown<=0,text=go?'GO':String(Math.ceil(countdown))
@@ -1897,10 +1992,6 @@ function flyingStartHud(trial){
       if(!reducedMotion.matches)count.animate([{scale:'1.16',opacity:.6},{}],{duration:200,easing:'ease-out'})
     }
   }
-  // Keep the speed from the crossing visible while the live gauge climbs.
-  const showSpeed=!trial.duel&&!approaching&&trial.lap===1&&trial.elapsed<3
-  if(el('lineSpeed').hidden===showSpeed)el('lineSpeed').hidden=!showSpeed
-  if(showSpeed)label('entrySpeed',Math.round(trial.telemetry[0].speed*3.6))
 }
 function lapHud(t,now){
   flyingStartHud(t)
@@ -1913,6 +2004,7 @@ function lapHud(t,now){
   if(el('lastLap').hidden!==hideLast)el('lastLap').hidden=hideLast
   if(t.lastLap)label('lastTime',lapTime(t.lastLap))
   paceHud(t,prefs.showPace&&!race.active&&t.approachTicks===null,label)
+  if(t.pace?.focus)drills.splitHud(t,prefs.showPace)
 }
 function driftHud(c,t){
   const d=t.drift
@@ -1939,7 +2031,10 @@ function hud(now){
     world.track.updateHud(c,t.distance)
   }
   else if(t.drift)driftHud(c,t)
-  else lapHud(t,now)
+  else if(t.practice){
+    startSignal(t.countdown??-t.elapsed)
+    drills.hud(t,prefs.showPace)
+  }else lapHud(t,now)
   const rocketHint=el('rocketHint')
   const waitingForGo=t.duel?!t.running:t.countdown>0
   const showRocket=!phone.owned&&!waitingForGo&&c.canFireRocket
@@ -2116,8 +2211,11 @@ function frame(now){
         game.render()
       }finally{drivingLine.mesh.visible=false}
     }else game.render()
-    if(game.trial.water?.ended)openPanel('water')
-    if(finished||game.trial.water)carplayPanel.show(false)
+    if(game.trial.practice?.result){
+      drills.complete(game.trial)
+      openPanel('drillResult')
+    }else if(game.trial.water?.ended)openPanel('water')
+    if(finished||game.trial.water||game.trial.practice?.result)carplayPanel.show(false)
     else if(carplayPanel.visible)carplayPanel.update(game.car,world.track,now,'#'+view.mats.Paint.color.getHexString())
     if(now>=nextHud||game.car.limiterPhase>=0){
       if(!finished)hud(now)
@@ -2158,15 +2256,12 @@ async function init(){
   // retains another full-size colour and depth buffer behind every frame.
   renderer=new T.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance'})
   gpu=gpuMeter(renderer.getContext())
-  setupTracks(id=>{
-    if(!race.net.visible)return openPanel(tourCourse(id)?'city':'detail',id)
-    if(!trackInfo(id))return
-    race.net.lobby.setTrack(id)
-    openPanel('lobby')
-  })
-  const download=prefs.mapDetail==='max'&&!prefs.soloMap?null:downloadCar(CARS[prefs.car])
-  if(!download){
-    garageMap=await loadMap(prefs.track,prefs.mapDetail)
+  const download=downloadCar(CARS[prefs.car])
+  if(prefs.mapDetail==='max'&&!prefs.soloMap){
+    // Handle rejection immediately while the scene loads. chooseCar
+    // awaits the original promise and owns the usual fallback and retry.
+    download.catch(()=>{})
+    garageMap=await loadMap(prefs.track,prefs.mapDetail,true,true)
     if(!garageMap)setMapDetail(prefs,'performance')
   }
   studio=showroom(renderer)
@@ -2186,6 +2281,10 @@ async function init(){
 function openInvitation(){
   if(mode!=='garage'||menu.open)return
   if(location.hash.startsWith('#race='))return action('lobby')
+  if(location.hash==='#practice'&&!wheelCard.start.open){
+    history.replaceState(history.state,'',location.pathname+location.search)
+    return openPanel(prefs.soloMap?'tracks':'drills')
+  }
   if(records.enabled&&['#profile','#world'].includes(location.hash)){
     const destination=location.hash.slice(1)
     history.replaceState(history.state,'',location.pathname+location.search)

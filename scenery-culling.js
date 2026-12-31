@@ -54,10 +54,10 @@ export function boundQuadSections(g){
   if(count>=9*blockSize)sections.set(g,{data,count})
 }
 
-// Only tiles crossing a clip plane can benefit from a finer test.
-// Three rejects tiles outside the view and draws fully enclosed ones.
-function crossesBoundary(planes,{center,radius}){
-  let crossing=false
+// Three rejects tiles outside the view. Only check enclosed tiles when
+// a solid wall might also hide a section inside the frustum.
+function needsClipping(planes,{center,radius},covered){
+  let crossing=covered
   for(const plane of planes){
     const distance=plane.distanceToPoint(center)
     if(distance < -radius)return false
@@ -138,7 +138,8 @@ export function cullScenery(scene,roots,selectInstances){
     selectInstances?.(frustum,camera,helpers)
     for(const batch of batches){
       const {mesh}=batch
-      if(mesh.layers.test(camera.layers)&&crossesBoundary(frustum.planes,mesh.geometry.boundingSphere))clip(batch)
+      if(mesh.layers.test(camera.layers)&&needsClipping(frustum.planes,mesh.geometry.boundingSphere,!!helpers.hiddenBox))
+        clip(batch,helpers.hiddenBox)
     }
   }
   function restore(...args){
@@ -156,7 +157,7 @@ export function cullScenery(scene,roots,selectInstances){
     // A longer-lived observer may have wrapped a hook after the circuit
     // loaded. Release the old meshes without removing that observer.
     batches.length=selected.length=0
-    selectInstances=undefined
+    selectInstances=helpers.hiddenBox=helpers.hiddenCrown=undefined
     if(scene.onBeforeRender===select)scene.onBeforeRender=before
     if(scene.onAfterRender===restore)scene.onAfterRender=after
   }

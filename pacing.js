@@ -197,6 +197,14 @@ export function pauseReport(fps,rate,diagnostics){
   return diagnostics||fps<36?label:''
 }
 
+// Move the existing detail transitions closer when pixel scaling alone
+// cannot keep up. A fixed Max view always keeps the full authored ranges.
+const scenerySteps=[1,.85,.7,.57,.46]
+export function sceneryScale(graphics,quality){
+  const level=Math.max(graphics==='performance'?3:0,quality?.level??0)
+  return scenerySteps[level]??1
+}
+
 // The canvas stays put as quality changes. Scale only the scene texture.
 // A small viewport needn't use the entire laptop's pixel budget.
 export function automaticSize(w,h,dpr,limit,performance,level,boost){

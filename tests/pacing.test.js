@@ -1,6 +1,20 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {FramePacing,EnergySaverTip,PauseRate,pauseReport,automaticSize,gpuMeter} from '../pacing.js'
+import {FramePacing,EnergySaverTip,PauseRate,pauseReport,automaticSize,gpuMeter,sceneryScale} from '../pacing.js'
+
+test('tree and crowd ranges adapt only to active pressure or performance graphics',()=>{
+  assert.equal(sceneryScale('max'),1)
+  assert.equal(sceneryScale('adaptive',null),1)
+  assert.equal(sceneryScale('performance',{level:0}),.57)
+  const p=new FramePacing()
+  for(const expected of [1,.85,.7,.57,.46]){
+    assert.equal(sceneryScale('adaptive',p),expected)
+    windowAt(p,50)
+  }
+  assert.equal(sceneryScale('performance',p),.46)
+  p.reset()
+  assert.equal(sceneryScale('adaptive',p),1)
+})
 
 function windowAt(p,ms,{gpu=10,boost=false,auto=true}={}){
   while(!p.record(ms,auto,gpu,boost)){}

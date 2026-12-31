@@ -5,6 +5,7 @@ import {Batch} from './scenery.js'
 import {driftCourse,trackInfo} from './tracks.js'
 import {loadImages} from './monaco-textures.js'
 import {createGardens} from './monaco-gardens.js'
+import {sceneryScale} from './pacing.js'
 import {createCrowd} from './monaco-crowd.js'
 import {spectator,seatBanks,walkingMotion,footShadows} from './monaco-spectators.js'
 import {lighting} from './monaco-light.js'
@@ -54,16 +55,18 @@ function begin(scene,b,helpers){
   b.stageSite=(p,x)=>sites.push({p,x})
   const camera=cityCamera(scene)
   const spray=b.track.surface?null:tireSpray(scene,b.textures.stucco,false,title)
-  let light,forest,ridges,seconds=0
+  let light,forest,ridges,seconds=0,scale=1
   return {
     sky:b.textures.sky,camera,spray,
-    selectTrees(frustum,eye){
-      gardens.selectTrees(frustum)
+    get spectators(){return crowd.spectators},
+    selectTrees(frustum,eye,helpers){
+      gardens.selectTrees(frustum,eye,helpers)
+      crowd.select(frustum,helpers)
       if(!forest)return
       const mat=ridges?.material
       const solid=eye&&ridges?.visible&&ridges.layers.test(eye.layers)&&mat.visible&&mat.depthWrite&&
         !mat.transparent&&!mat.wireframe&&!mat.alphaTest&&!scene.overrideMaterial&&mat.side===DoubleSide
-      forest.select(frustum,solid?eye:null)
+      forest.select(frustum,solid?eye:null,helpers,scale)
     },
     finish(){
       b.map.build(scene,b,tools,sites)
@@ -100,8 +103,9 @@ function begin(scene,b,helpers){
     park(){light?.park();camera.release();spray?.clear()},
     update(dt,eye,graphics,s,wet,sound,speed,renderer,view){
       seconds+=dt
-      gardens.update(seconds,wet,eye)
-      crowd.update(seconds,eye,'max')
+      scale=sceneryScale(graphics,scene.userData.quality)
+      gardens.update(seconds,wet,eye,scale)
+      crowd.update(seconds,eye,'max',scale)
       crowd.listen(sound,view.root,speed)
       b.life.update(seconds,eye,wet)
       light.update(renderer,eye,wet,view,graphics,s)

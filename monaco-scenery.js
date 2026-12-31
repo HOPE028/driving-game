@@ -1,5 +1,6 @@
 import {Batch,texture} from './scenery.js'
 import {createCity} from './monaco-city.js'
+import {sceneryScale} from './pacing.js'
 import {createCrowd} from './monaco-crowd.js'
 import {createTunnelEcho} from './monaco-audio.js'
 import {harbour} from './monaco-harbour.js'
@@ -418,18 +419,24 @@ export function monacoScenery(scene,b,helpers,map){
       b.berths?.prepare(meshes,crowd)
       port.prepare(meshes)
     },
-    camera,spray,selectTrees:gardens?.selectTrees,
+    camera,spray,
+    get spectators(){return crowd.spectators},
+    selectTrees(frustum,camera,helpers){
+      gardens?.selectTrees(frustum,camera,helpers)
+      crowd.select(frustum,helpers)
+    },
     get lightRival(){return light?.lightRival},
     park(){light?.park();camera?.release();spray?.clear()},
     update(dt,eye,graphics,s,wet,sound,speed,renderer,view){
       seconds+=dt
-      gardens?.update(seconds,wet,eye)
+      const scale=map?sceneryScale(graphics,scene.userData.quality):1
+      gardens?.update(seconds,wet,eye,scale)
       b.berths?.update(seconds,wet)
       light?.update(renderer,eye,wet,view,graphics,s)
       port.update(seconds,graphics,wet,s)
       if(map)graphics='max'
       decorate(seconds,graphics,s,speed)
-      crowd.update(seconds,eye,graphics)
+      crowd.update(seconds,eye,graphics,scale)
       if(sound?.driving&&sound.ctx&&sound.driveMix){
         const inside=inTunnel(s)
         echo??=createTunnelEcho(sound)

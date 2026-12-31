@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Scene} from '../vendor/three.core.min.js'
+import {Scene,Vector3,Plane} from '../vendor/three.core.min.js'
 import {randomSequence} from '../scenery.js'
 import {createCrowd} from '../monaco-crowd.js'
 import {spectator,seatBanks} from '../monaco-spectators.js'
@@ -12,19 +12,26 @@ test('nearby crowd tiles switch between the original spectator meshes without re
   const crowd=createCrowd(scene,{map:{spectator,seatBanks}},{point,randomSequence},true)
   for(const x of [0,24])crowd.marshal({x,z:0,nx:1,nz:0},1,0)
   crowd.finish()
-  const [near,other]=scene.children.filter(mesh=>mesh.name==='Monaco fans & marshals')
-  const {geometry}=near
-  assert.notEqual(other.geometry,geometry)
-  assert.equal(other.geometry.index,geometry.index)
+  const near=scene.children.filter(mesh=>mesh.name==='Monaco fans & marshals')
+  const far=scene.getObjectByName('Monaco distant crowd')
+  assert.equal(near.length,3)
+  const original=near.map(m=>m.geometry)
+  assert.equal(new Set(original).size,3)
+  assert.ok(original.every(g=>g.index===original[0].index))
+  const all={planes:[],intersectsSphere:()=>true}
   const shapes=[spectator(0),spectator(1),spectator(2)]
   for(const [distance,level] of [[0,0],[24,1],[48,2],[90,3],[5,0]]){
-    const eye=geometry.boundingSphere.center.clone()
-    eye.z+=distance
-    crowd.update(0,eye,'max')
-    assert.equal(near.geometry,geometry)
-    assert.equal(near.visible,level!==3)
-    if(distance===0)assert.equal(other.geometry.drawRange.count,shapes[1].index.count)
-    if(!near.visible)continue
+    crowd.update(0,new Vector3(0,1,distance),'max')
+    crowd.select(all)
+    const visible=[...near,far].filter(m=>m.visible)
+    assert.equal(visible.reduce((n,m)=>n+m.geometry.instanceCount,0),2)
+    assert.equal(visible[0].geometry.attributes.seat.getX(0),0)
+    assert.equal(far.visible,level===3)
+    if(level===3)continue
+    const {geometry}=near[level]
+    assert.equal(geometry,original[level])
+    assert.ok(near[level].visible)
+    if(distance===0)assert.equal(near[1].geometry.drawRange.count,shapes[1].index.count)
     const shape=shapes[level],{start,count}=geometry.drawRange
     assert.equal(count,shape.index.count)
     const base=geometry.index.getX(start)-shape.index.getX(0)
@@ -35,6 +42,32 @@ test('nearby crowd tiles switch between the original spectator meshes without re
       assert.deepEqual(data.subarray(3*base,3*base+expected.length),expected)
     }
   }
+  // Under pressure the same seats use a cheaper mesh. Recover the full
+  // detail range without allocating or replacing any draw bindings.
+  const eye=new Vector3(0,1,48)
+  crowd.update(0,eye,'adaptive',.46)
+  crowd.select(all)
+  assert.equal(far.geometry.instanceCount,2)
+  crowd.update(0,eye,'adaptive',1)
+  crowd.select(all)
+  assert.equal(far.visible,false)
+  assert.equal(near[2].geometry,original[2])
+  assert.equal(near[2].geometry.instanceCount,2)
+  // A mirror can select different rows without moving the car. Restore
+  // the entire view and check the same seat data and WebGL bindings.
+  crowd.update(0,new Vector3(0,1,90),'max')
+  const plane=new Plane(new Vector3(1,0,0),-12)
+  const seats=far.geometry.attributes.seat,buffer=seats.data
+  crowd.select({planes:[plane],intersectsSphere:sphere=>plane.intersectsSphere(sphere)||plane.distanceToPoint(sphere.center)>0})
+  assert.equal(far.geometry.instanceCount,1)
+  assert.equal(seats.getX(0),24)
+  crowd.select(all)
+  assert.equal(far.geometry.instanceCount,2)
+  assert.deepEqual([seats.getX(0),seats.getX(1)],[0,24])
+  const version=buffer.version
+  crowd.select(all)
+  assert.equal(buffer.version,version)
+  assert.equal(far.geometry.attributes.seat.data,buffer)
   crowd.dispose()
   assert.equal(scene.children.length,0)
 })
