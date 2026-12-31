@@ -4,6 +4,7 @@ import {CARS} from '../cars.js'
 import {Vehicle} from '../physics.js'
 import {TimeTrial,stepSize} from '../session.js'
 import {CityTour} from '../city-tour.js'
+import {cityDebris} from '../city-debris.js'
 import {gotham} from '../gotham-layout.js'
 import {county} from '../gotham-county.js'
 import {BarrierDamage,castPanel} from '../gotham-barriers.js'
@@ -73,6 +74,26 @@ test('only connected panels share damage until the original crossing clears',()=
   assert.ok(damage.strike(rail(7),end,car,1.1)?.adjacent)
   assert.ok(damage.strike(rail(14),{...end,x:14},car,1.2)?.adjacent)
   assert.equal(damage.strike(rail(21),{...end,x:21},car,1.5),undefined)
+})
+
+test('tumbling divider pieces stay in one bounded draw and settle on their own deck',()=>{
+  const root=new Group()
+  const debris=cityDebris(root,true,(x,z,level)=>level===5?19:0)
+  const {geometry}=root.getObjectByName('Hikari · fragments')
+  for(let i=0;i<20;i++)debris.burst('barrier',i,19.45,0,0,1,32,false,null,5)
+  debris.step(.02)
+  debris.draw()
+  const {position,color}=geometry.attributes
+  const count=geometry.drawRange.count
+  assert.ok(count>0&&count<=position.count)
+  assert.equal(count%3,0)
+  assert.ok(position.array.every(Number.isFinite)&&color.array.every(Number.isFinite))
+  for(let i=0;i<140;i++)debris.step(1/60)
+  debris.draw()
+  assert.ok(geometry.drawRange.count>0)
+  for(let i=0;i<geometry.drawRange.count;i++)assert.ok(position.getY(i)>=19)
+  debris.reset()
+  assert.equal(geometry.drawRange.count,0)
 })
 
 test('a gap removes the matching lamp and metal faces, survives unloading, and resets on a new drive',()=>{

@@ -9,14 +9,14 @@ const autumn=[[0xd14425,0xb83519,0xe8793a,0xfa934b],[0xffd23d,0xcca42a,0xce9322,
 const splinters=[0x876248,0xbf914d,0x76543e,0xf3c688]
 const chips=[0x8b4b2d,0xb07442,0x72402e,0x513626,0xffd65b,0xce424d]
 const metal=[0xf5f1d4,0x6d8088,0x292733,0x8398a6]
-const concrete=[0xb6b9b7,0x73767a,0x969799,0x595965,0xd7d5cb,0x6a6662]
+const concrete=[0x939aa7,0x697181,0x848c9a,0x595f6b,0xb1b1ac,0x676975]
 const glass=[0x393f48,0x7ab3ca,0xd0f0ff,0xf2fff4]
 
 export function cityDebris(root,max,ground){
   const capacity=max?480:192,fragments=[]
   const g=new BufferGeometry()
   function attribute(){
-    return new BufferAttribute(new Float32Array(12*capacity*3),3).setUsage(DynamicDrawUsage)
+    return new BufferAttribute(new Float32Array(36*capacity*3),3).setUsage(DynamicDrawUsage)
   }
   const v=attribute(),colors=attribute()
   g.setAttribute('position',v)
@@ -39,27 +39,30 @@ export function cityDebris(root,max,ground){
     const leafColors=autumn[wood?.tint-2]??leaves
     const paint=barrier?concrete:kind==='wood'?splinters:pot?chips:kind==='bin'?[0xf2e6cf,0xabbdd0,0x64868d,0x354051]:
       kind==='vending'||kind==='meter'||pane||landed&&electric?glass:metal
-    const count=pane?(max?73:42):Math.ceil((max?1:.56)*(barrier?55:tree?48:pot?30:landed?18:12)*Math.min(1,.35+speed*.05))
+    const count=pane?(max?73:42):Math.ceil((max?1:.56)*(barrier?41:tree?48:pot?30:landed?18:12)*Math.min(1,.35+speed*.05))
     for(let i=0;i<count;i++){
       const f=fragments[cursor]??={}
       cursor=(cursor+1)%capacity
       const leaf=tree||pot&&random()<.38
       const spark=!leaf&&!pot&&speed>5&&(electric||kind==='rail'||kind==='car')&&random()<.5
-      const size=barrier?.05+.24*random()**2:leaf?.029+.041*random():spark?.012+.014*random():.024+.075*random()
+      const slab=barrier&&i%6===0
+      const size=slab?.193+.13*random():barrier?.036+.108*random()**2:
+        leaf?.029+.041*random():spark?.012+.014*random():.024+.075*random()
       const r=random()-.5,a=random()*Math.PI*2
       const e=Math.min(9,speed*.52)*(.18+random()*.66)
-      const spray=e*(landed?1.3:.8)
-      const push=landed?.14*e:e*.77
+      const spray=e*(slab?.52:landed?1.3:.8)
+      const push=landed?.14*e:slab?e*.59:e*.77
       const tint=spark?0xffae41:leaf?leafColors[random()*leafColors.length|0]:paint[random()*paint.length|0]
       color.setHex(tint).multiplyScalar(spark?2.4:.74+random()*.57)
       const crown=wood&&!landed?wood.crowns[i%wood.crowns.length]:null
       const origin=crown?crown.y+r*crown.r:y+(tree&&!landed?1.6+random()*2:0)
-      const spread=barrier?4.1:pane?1.41:.44
+      const spread=barrier?5.3:pane?1.41:.44
+      const lift=slab||landed?1.9:4.3
       Object.assign(f,{level,x:x-dz*r*spread+(crown?.x??0),y:pane?y+(random()-.5)*2.26:origin,z:z+dx*r*spread+(crown?.z??0),
-        vx:dx*push+Math.cos(a)*spray,vy:pane?random()*2.1-.6:.8+random()*(landed?1.9:4.3),vz:dz*push+Math.sin(a)*spray,
+        vx:dx*push+Math.cos(a)*spray,vy:pane?random()*2.1-.6:.8+random()*lift,vz:dz*push+Math.sin(a)*spray,
         chime:pane&&i%14===0,
-        life:(spark?.17:leaf?3.4:2.8)*(1+random()*.75),spark,leaf,barrier,size,vein:!!wood,shard:kind==='wood',
-        pitch:random()*6,yaw:a,spin:r*26,r:color.r,g:color.g,b:color.b})
+        life:(spark?.17:leaf?3.4:2.8)*(1+random()*.75),spark,leaf,barrier,slab,size,vein:!!wood,shard:kind==='wood',
+        pitch:random()*6,yaw:a,spin:r*(slab?17:26),r:color.r,g:color.g,b:color.b})
     }
   }
   function step(dt){
@@ -95,20 +98,36 @@ export function cityDebris(root,max,ground){
       }
     }
   }
-  // Four differently lit faces keep a tumbling piece of concrete solid
-  // edge-on. Reuse the fragment buffer and scratch vertices each frame.
-  const corners=new Float32Array(12)
-  const faces=[0,3,6,0,6,9,3,9,6,0,9,3],shades=[.47,.24,.68,.32]
+  // Two chipped profiles share the debris batch. Rotate broken slabs
+  // around their long axis and let the upward faces catch more light.
+  const corners=new Float32Array(24)
+  const profiles=[
+    [-1.4,0,-.74, 1.24,0,-.66, 1.48,0,.5, -.79,0,.67,
+      -.87,.9,-.53, 1.22,.72,-.55, .84,.68,.53, -1.1,1,.38],
+    [-.97,0,-.49, 1.16,0,-.5, .74,0,.64, -.81,0,.87,
+      -.49,.71,-.55, .97,.32,-.39, .62,.64,.47, -.93,.39,.63]
+  ]
+  const faces=[0,1,2,0,2,3,4,6,5,4,7,6,0,4,5,0,5,1,1,5,6,1,6,2,2,6,7,2,7,3,3,7,4,3,4,0]
   function rubble(n,f,x,y,z,u,q,w,pitch){
+    const profile=profiles[f.slab?0:1]
     const c=Math.cos(pitch),s=Math.sin(pitch)
-    corners[0]=x-u;corners[1]=y;corners[2]=z-q
-    corners[3]=x+u;corners[4]=y;corners[5]=z+q
-    corners[6]=x-q*c*1.59;corners[7]=y+w*s*1.59;corners[8]=z+u*c*1.59
-    corners[9]=x+q*s;corners[10]=y+w*c;corners[11]=z-u*s
-    for(let i=0;i<12;i++){
-      const j=faces[i],t=shades[i/3|0]
-      v.setXYZ(n+i,corners[j],corners[j+1],corners[j+2])
-      colors.setXYZ(n+i,f.r*t,f.g*t,f.b*t)
+    for(let i=0;i<24;i+=3){
+      const a=profile[i],b=profile[i+1]-.4,d=profile[i+2]
+      const r=b*s+d*c
+      corners[i]=x+u*a-q*r
+      corners[i+1]=y+w*(.4+b*c-d*s)
+      corners[i+2]=z+q*a+u*r
+    }
+    for(let i=0;i<faces.length;i+=3){
+      const j=faces[i]*3,k=faces[i+1]*3,l=faces[i+2]*3
+      const up=(corners[k+2]-corners[j+2])*(corners[l]-corners[j])-
+        (corners[k]-corners[j])*(corners[l+2]-corners[j+2])
+      const t=.19+Math.max(-.1,Math.min(.24,up*.105/(w*w)))+(i%2)*.024
+      for(let p=n+i;p<n+i+3;p++){
+        const h=faces[p-n]*3
+        v.setXYZ(p,corners[h],corners[h+1],corners[h+2])
+        colors.setXYZ(p,f.r*t,f.g*t,f.b*t)
+      }
     }
   }
   function draw(props,x,z){
@@ -121,8 +140,8 @@ export function cityDebris(root,max,ground){
       const w=f.size*Math.min(1,f.life*(spark?14:3))*(f.shard?.39:1)
       const u=w*Math.cos(yaw),q=w*Math.sin(yaw),a=(f.shard?6.4:1.7)*Math.cos(pitch)
       if(f.barrier){
-        rubble(n,f,x,y+w*.49,z,u,q,w,pitch)
-        n+=12
+        rubble(n,f,x,y,z,u,q,w,pitch)
+        n+=faces.length
         continue
       }
       if(f.vein){
