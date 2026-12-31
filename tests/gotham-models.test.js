@@ -19,7 +19,10 @@ const {streetLoader}=await import('../gotham-models.js')
 const {bindCharacter,crowdShape}=await import('../gotham-characters.js')
 const {crowdView}=await import('../gotham-crowd.js')
 const {motorModels,motor}=await import('../gotham-motors.js')
-const {truckGeometry}=await import('../gotham-haulage.js')
+const {truckGeometry,truckModels}=await import('../gotham-haulage.js')
+const {trafficSpill}=await import('../gotham-running-lights.js')
+const {explosionView}=await import('../gotham-burst.js')
+const {tankParts}=await import('../gotham-tanker.js')
 const {airframe}=await import('../gotham-airframe.js')
 const {projector}=await import('../gotham-signal.js')
 const {Group,Texture,Matrix4,PerspectiveCamera,PlaneGeometry,Vector3}=await import('three')
@@ -254,6 +257,81 @@ test('Light retains Midtown’s old Normal population with increasing counts up 
   assert.equal(counts[0],0)
   assert.equal(counts[1],403)
   assert.ok(counts[2]>counts[1]*1.5&&counts[3]>counts[2]*1.3)
+})
+
+test('traffic shadows and lamp pools are batched and reset between cameras',()=>{
+  const root=new Group(),batch=trafficSpill(root,4)
+  const truck=heavyVehicles.find(s=>s.freight==='tanker')
+  const car={spec:truck,braking:true,groundPitch:.07,groundRoll:0,prevYaw:0,yaw:.8}
+  const draw=batch.contact(truck),pose=new Matrix4().makeTranslation(0,3,-6)
+  draw(pose,0)
+  draw(pose,1)
+  batch.write(car,0,3,-6,.5,.75)
+  batch.finish(true)
+  assert.equal(root.children.length,2)
+  const [shade,light]=root.children
+  assert.equal(shade.count,2)
+  const {body,axles}=shade.geometry.attributes
+  assert.ok(body.getW(1)<body.getW(0))
+  assert.ok(axles.getX(0)>0&&axles.getZ(0)<axles.getY(0)&&axles.getY(0)<0)
+  assert.equal(light.count,1)
+  assert.equal(light.geometry.attributes.lamps.getW(0),1)
+  assert.equal(light.material.uniforms.rain.value,1)
+  light.getMatrixAt(0,pose)
+  assert.ok(Math.abs(pose.elements[0]-Math.cos(.4))<1e-5)
+  batch.finish(false)
+  assert.ok(root.children.every(m=>!m.visible&&m.count===0))
+})
+
+test('every triangle of a torn tanker belongs to just one independently animated part',()=>{
+  const models=truckModels()
+  const root=new Group(),wet=new Group()
+  const rupturable=models.filter(m=>m.broken)
+  assert.deepEqual(rupturable.map(m=>m.spec.id),['fuel-tanker'])
+  const fleet=rupturable[0].broken(root,wet,{map:new Texture()})
+  fleet.finish(true)
+  assert.equal(root.children.length,1)
+  const {geometry}=root.children[0]
+  assert.equal(wet.children[0].geometry,geometry)
+  assert.equal(geometry.drawRange.count,0)
+  const {position,section}=geometry.attributes
+  assert.equal(position.count,section.count)
+  assert.equal(new Set(section.array).size,tankParts.length+1)
+  const {array}=geometry.index
+  for(let i=0;i<array.length;i+=3){
+    const part=section.getX(array[i])
+    assert.equal(part,section.getX(array[i+1]))
+    assert.equal(part,section.getX(array[i+2]))
+  }
+  fleet.finish(false)
+  assert.ok(!root.children[0].visible&&!wet.children[0].visible)
+  fleet.dispose()
+  assert.equal(wet.children.length,0)
+})
+
+test('ordinary impacts never light a fire or leave a flame in the wet reflection',()=>{
+  const root=new Group(),wet=new Group(),map=new Texture()
+  const events={full:true,traffic:{loose:new Set()},blasts:[],contacts:[]}
+  const view=explosionView(root,wet,{map},events,false)
+  const car={x:2,z:1}
+  view.warm(true)
+  assert.ok(root.children.filter(m=>m.visible).every(m=>m.geometry.drawRange.count===0))
+  view.warm(false)
+  events.contacts.push({x:1,y:.6,z:2,time:3,power:.93,vx:12,vz:5,slide:7})
+  view.update(3.1,car,true)
+  assert.equal(map.userData.patrol.blastLight.value.w,0)
+  for(const group of [root,wet]){
+    const visible=group.children.filter(m=>m.visible)
+    assert.equal(visible.length,1)
+    assert.ok(visible[0].name.includes('impact spray'))
+  }
+  events.contacts.length=0
+  events.blasts.push({x:1,y:2,z:2,time:4,power:1.7,id:1,fuel:true})
+  view.update(4.05,car,false)
+  assert.ok(map.userData.patrol.blastLight.value.w>1)
+  assert.ok(!wet.children.some(m=>m.visible))
+  view.dispose()
+  assert.equal(map.userData.patrol.blastLight.value.w,0)
 })
 
 test('freight and rescue bodies keep the same footprint and wheel pivots at all three levels',()=>{

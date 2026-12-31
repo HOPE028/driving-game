@@ -25,10 +25,10 @@ function turbulence(){
   return tex
 }
 
-function particles(){
+function particles(counts){
   const geom=new T.BufferGeometry(),seed=[],uv=[],index=[],type=[]
   // Draw smoke first. Hot knots and trailing embers are in front of it.
-  for(const [kind,count] of [13,11,92,1].entries()){
+  for(const [kind,count] of counts.entries()){
     for(let i=0;i<count;i++){
       const n=seed.length/3
       for(const [u,v] of [[-1,-1],[1,-1],[1,1],[-1,1]]){
@@ -50,6 +50,9 @@ function particles(){
 const vertexShader=`
   attribute float kind;
   uniform vec4 event;
+  // Source type, horizontal velocity and tangential impact speed.
+  uniform vec4 source;
+  uniform vec3 trail[16];
   varying vec2 local,flow;
   varying float phase,layer,energy;
   void main(){
@@ -64,13 +67,74 @@ const vertexShader=`
     flow=r.yz;
     phase=0.;
     energy=1.;
-    if(age<0.){
+    if(source.x>2.5){
+      // Metal, tempered glass and radiator mist. These do not use
+      // the hot smoke, flash or scene lighting of an ignition.
+      float power=scale,slide=min(1.,source.w*.065);
+      vec2 drift=source.yz/(1.+.067*length(source.yz));
+      float t=age-r.y*.057;
+      if(kind<.5){
+        phase=t/(.59+power*(.43+.72*r.z));
+        if(phase<0.||phase>1.||power<.13){gl_Position=vec4(2.,2.,2.,1.);return;}
+        float spread=1.-exp(-4.*t);
+        p.xz=(dir.xz*(.28+r.y*power*1.35)+drift*.34)*spread;
+        p.y=t*(.39+.81*r.z)+spread*r.y*.42;
+        corner*=(.12+spread*(.55+.76*power))*(.52+.63*r.z);
+        flow+=vec2(.09*t,-.14*t);
+        energy=.46*power*smoothstep(0.,.045,phase)*(1.-phase);
+      }else{
+        bool shard=kind<1.5;
+        float show=shard?smoothstep(.18,.96,power):.05+power*.69+slide*.42;
+        phase=t/(shard?.53+.45*r.z:.12+.37*r.z);
+        if(phase<0.||phase>1.||r.y>show){gl_Position=vec4(2.,2.,2.,1.);return;}
+        vec3 velocity=dir*(1.5+power*(3.4+4.1*r.y)+slide*4.6);
+        velocity.y=1.1+r.z*(shard?4.8:3.5)*power;
+        velocity.xz+=drift*(.67+.7*r.y);
+        p=velocity*((1.-exp(-t*1.8))/1.8);
+        p.y-=4.9*t*t;
+        if(p.y<-.46){gl_Position=vec4(2.,2.,2.,1.);return;}
+        vec2 tangent=(mat3(viewMatrix)*(velocity*exp(-t*1.8)-vec3(0.,9.8*t,0.))).xy;
+        float angle=theta+age*(13.+24.*r.y);
+        vec2 axis=shard?vec2(cos(angle),sin(angle)):normalize(tangent+vec2(.0001));
+        vec2 size=shard?vec2(.03+.077*r.z,.012+.05*abs(sin(angle*1.37))):
+          vec2(.018+.024*length(tangent),.009+.012*r.z);
+        corner=axis*uv.x*size.x+vec2(-axis.y,axis.x)*uv.y*size.y;
+        energy=(1.-phase*phase)*(shard?.46+.54*abs(cos(angle)):.68+.28*event.w);
+      }
+      scale=1.;
+    }else if(source.x>1.5){
+      // Small jets venting from the torn tank, with a trailing plume.
+      bool fire=kind>.5;
+      float life=fire?.42+.53*r.z:1.52+1.36*r.z;
+      float t=mod(age+life*r.y,life);
+      float born=age-t;
+      if(born<.19||born>(fire?8.8:11.)){gl_Position=vec4(2.,2.,2.,1.);return;}
+      phase=t/life;
+      // Interpolate previously recorded emission points. The first
+      // sample is only a fraction of a step behind the moving chassis.
+      float first=fract(age*5.);
+      float index=clamp(t*5.-first,0.,14.99);
+      int i=int(index);
+      p=mix(trail[i],trail[i+1],fract(index));
+      p*=smoothstep(0.,max(.0001,first),t*5.);
+      p.xz+=dir.xz*(.2+r.y*.75+t*.24)+t*vec2(.67,-.23);
+      p.y+=t*(fire?1.78+r.y:2.1+r.x)+.16;
+      float radius=fire?.35+.68*(1.-phase):.48+t*(.89+.48*r.y);
+      corner*=radius*vec2(1.,fire?1.54:1.1);
+      flow+=vec2(.113*sin(theta+age),-t*(fire?.83:.24));
+      energy=smoothstep(0.,.12,phase)*(1.-smoothstep(.37,1.,phase));
+      energy*=1.-smoothstep(fire?3.8:6.,fire?8.8:11.,born);
+    }else if(age<0.){
       if(kind<2.5){gl_Position=vec4(2.,2.,2.,1.);return;}
       corner*=.67;
       energy=.84;
     }else if(kind<1.5){
       bool fire=kind>.5;
       float t=age-(fire?.29:.51)*r.y*r.y;
+      // A few burning pockets break through the soot after the first
+      // pressure front, with smaller tongues peeling off the core.
+      bool pocket=source.x>.5&&fire&&r.x<.36;
+      if(pocket)t-=.32;
       phase=t/(fire?.69+.59*r.z:2.24+1.8*r.z);
       if(phase<0.||phase>1.){gl_Position=vec4(2.,2.,2.,1.);return;}
       float spread=1.-exp(-t*(fire?9.:3.3));
@@ -78,6 +142,11 @@ const vertexShader=`
       p.y+=t*(fire?2.35:1.74+1.31*r.x);
       p.xz+=t*vec2(.54+.22*sin(t+theta),-.24);
       float radius=fire?(.48+1.51*spread)*(1.-.55*phase):.3+spread*(1.24+.83*r.z)+.61*t;
+      if(pocket){
+        p.xz*=1.37;
+        p.y+=.88;
+        radius*=.64;
+      }
       corner*=scale*radius*vec2(1.,1.17);
       flow+=vec2(.083*sin(theta+t),-t*(fire?.52:.17));
       energy=smoothstep(0.,fire?.045:.12,phase)*(1.-smoothstep(fire?.46:.32,1.,phase));
@@ -98,7 +167,7 @@ const vertexShader=`
       if(age>.67){gl_Position=vec4(2.,2.,2.,1.);return;}
       p.y=.57+age;
       corner*=scale*(5.+age*8.);
-      energy=exp(-age*6.7)*event.w;
+      energy=exp(-age*8.4)*event.w*(source.x>.5?.65:1.);
     }
     vec4 eye=modelViewMatrix*vec4(p*scale,1.);
     // Passing directly through an event must not blind the driver.
@@ -108,6 +177,7 @@ const vertexShader=`
   }`
 const fragmentShader=`
   uniform sampler2D plume;
+  uniform vec4 source;
   uniform vec4 event;
   varying vec2 local,flow;
   varying float phase,layer,energy;
@@ -116,18 +186,37 @@ const fragmentShader=`
     if(d>1.)discard;
     vec3 tint;
     float alpha=energy;
-    if(layer<1.5){
+    if(source.x>2.5){
+      if(layer<.5){
+        vec2 q=local*.34+flow;
+        float n=texture2D(plume,q).r;
+        float detail=texture2D(plume,q*2.9+flow).r;
+        tint=mix(vec3(.09,.106,.118),vec3(.49,.55,.61),n);
+        alpha*=smoothstep(.15,.66,n+.36*detail-.52*d)*(1.-d);
+      }else if(layer<1.5){
+        if(local.y>local.x*.46+.25||local.y<-.65-local.x*.31)discard;
+        float glint=pow(abs(sin(21.*phase+flow.y*8.)),8.);
+        tint=mix(vec3(.093,.141,.17),vec3(1.9,2.15,2.44),glint);
+      }else{
+        tint=mix(vec3(3.1,.83,.17),vec3(2.7,2.5,2.16),flow.y*flow.y);
+        alpha*=(1.-d*d)*(1.-phase);
+      }
+    }else if(layer<1.5){
       vec2 q=local*.36+flow;
       float n=texture2D(plume,q).r;
       float e=texture2D(plume,2.71*q-flow*.58+n*.29).r;
-      float cloud=.78*n+.49*e-.44*d;
+      float curl=texture2D(plume,q*6.8+e*.24-flow*.67).r;
+      float cloud=.72*n+.44*e+.19*curl-.44*d-.041;
       alpha*=smoothstep(.19,.62,cloud)*(1.-smoothstep(.52,1.,d));
       if(layer<.5){
         tint=mix(vec3(.009,.008,.01),vec3(.118,.123,.143),n*n+phase*.3);
-        tint+=vec3(.69,.124,.022)*exp(-event.x*2.9)*(1.-local.y)*e;
-        alpha*=.76;
+        if(source.x>.5)tint*=.58+.36*phase;
+        float lit=source.x>1.5?.46*exp(-phase*4.):exp(-event.x*2.9);
+        tint+=vec3(.69,.124,.022)*lit*(1.-local.y)*e;
+        alpha*=source.x>1.5?.57:.76;
       }else{
-        float heat=clamp(cloud*1.56+.19-phase*.92-local.y*.21,0.,1.);
+        float heat=clamp(cloud*1.51+.13-phase*.94-local.y*.21,0.,1.);
+        if(source.x>1.5)heat*=.89+.09*sin(17.*event.x+flow.y);
         tint=mix(vec3(.037,.015,.009),vec3(2.2,.186,.005),smoothstep(.07,.48,heat));
         tint+=vec3(3.8,2.05,.19)*pow(heat,4.)+vec3(1.6,1.42,.87)*pow(heat,12.);
         alpha*=.94;
@@ -144,52 +233,91 @@ const fragmentShader=`
     #include <colorspace_fragment>
   }`
 
-// The simulation limits ignitions to one per 1.35 seconds. Reuse a
-// small pool, including the pre-ignition flare. No draw while idle.
+// One draw per visible event. Pool sizes match the simulation limits.
+// All three effects share the same shader and turbulence map.
 export function explosionView(root,reflected,lighting,events,reduced){
   const glow=searchlight(lighting.map).blastLight.value
-  const plume={value:turbulence()},geometry=particles()
-  const pool=Array.from({length:5},()=>{
-    const event={value:new T.Vector4()}
-    const material=new T.ShaderMaterial({uniforms:{plume,event},vertexShader,fragmentShader,
-      transparent:true,depthWrite:false})
-    const mesh=new T.Mesh(geometry,material)
-    mesh.name='Gotham · fire and smoke'
-    mesh.visible=false
-    root.add(mesh)
-    const wet=reflected&&mesh.clone()
-    if(wet)reflected.add(wet)
-    return {mesh,wet,event}
-  })
+  const plume={value:turbulence()}
+  const pool=[]
+  function allocate(count,counts,name){
+    const geometry=particles(counts)
+    for(let i=0;i<count;i++){
+      const event={value:new T.Vector4()},source={value:new T.Vector4()}
+      const trail={value:Array.from({length:16},()=>new T.Vector3())}
+      const material=new T.ShaderMaterial({uniforms:{plume,event,source,trail},vertexShader,fragmentShader,
+        transparent:true,depthWrite:false})
+      const mesh=new T.Mesh(geometry,material)
+      mesh.name='Gotham · '+name
+      mesh.visible=false
+      root.add(mesh)
+      const wet=reflected&&mesh.clone()
+      if(wet)reflected.add(wet)
+      pool.push({mesh,wet,event,source,trail})
+    }
+  }
+  allocate(5,[16,16,92,1],'ignition')
+  allocate(3,[22,16],'residual fire')
+  allocate(6,[8,37,42],'impact spray')
   return {
+    // Compile the shared program and upload the three vertex layouts
+    // before the first collision, without drawing a live effect.
+    warm(active){
+      for(const index of events.full?[0,5,8]:[8]){
+        const {mesh}=pool[index]
+        mesh.visible=active
+        mesh.frustumCulled=!active
+        mesh.geometry.setDrawRange(0,active?0:Infinity)
+      }
+    },
     update(time,car,rain){
-      let i=0
       glow.w=0
-      function draw(x,y,z,age,power,seed){
+      let i=0
+      function draw(x,y,z,age,power,seed,kind,data){
         if((car.x-x)**2+(car.z-z)**2>390**2)return
-        const {mesh,wet,event}=pool[i++]
+        const {mesh,wet,event,source,trail}=pool[i++]
         mesh.position.set(x,y,z)
         mesh.visible=true
         event.value.set(age,power,seed%521,reduced?.19:1)
+        if(kind===3)source.value.set(kind,data.vx,data.vz,data.slide)
+        else source.value.set(kind,0,0,0)
         if(wet){
           wet.position.copy(mesh.position)
           wet.visible=rain
         }
-        const pulse=age<0?.16:power*(reduced?.71:1.56)*Math.exp(-2.53*age)
+        if(kind===3)return
+        let pulse=age<0?.16:power*(reduced?.71:1.56)*Math.exp(-2.53*age)
+        if(kind===2){
+          for(let j=0;j<16;j++)trail.value[j].subVectors(data.trail[j],mesh.position)
+          const flicker=reduced?.37:.47+.073*Math.sin(15*age)+.055*Math.sin(24*age+seed)
+          pulse=flicker*(1-T.MathUtils.smoothstep(age,4,9))
+        }
         if(pulse>glow.w)glow.set(x,y+.36,z,pulse)
       }
-      for(const b of events.blasts)draw(b.x,b.y,b.z,time-b.time,b.power,b.id*.314)
+      function hideTo(end){
+        while(i<end){
+          const {mesh,wet}=pool[i++]
+          mesh.visible=false
+          if(wet)wet.visible=false
+        }
+      }
+      for(const b of events.blasts)draw(b.x,b.y,b.z,time-b.time,b.power,b.id*.314,b.fuel?1:0)
       const f=events.flare
       if(f){
         const t=T.MathUtils.clamp((time-f.time)/(f.end-f.time),0,1)
         const {lerp}=T.MathUtils
-        draw(lerp(f.from.x,f.x,t),lerp(f.from.y+.82,f.y,t)+2*t*(1-t),lerp(f.from.z,f.z,t),-1,1,0)
+        draw(lerp(f.from.x,f.x,t),lerp(f.from.y+.82,f.y,t)+2*t*(1-t),lerp(f.from.z,f.z,t),-1,1,0,0)
       }
-      for(;i<pool.length;i++){
-        const {mesh,wet}=pool[i]
-        mesh.visible=false
-        if(wet)wet.visible=false
+      hideTo(5)
+      if(events.full)for(const unit of events.traffic.loose){
+        const w=unit.wreck
+        if(!w||w.age>=14||w.age<.19)continue
+        const {x,y,z}=w.source
+        draw(x,y,z,w.age,1,w.time*.391,2,w)
+        if(i>=8)break
       }
+      hideTo(8)
+      for(const c of events.contacts)draw(c.x,c.y,c.z,time-c.time,c.power,c.time*.763,3,c)
+      hideTo(pool.length)
     },
     dispose(){
       glow.w=0

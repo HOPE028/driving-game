@@ -439,6 +439,12 @@ function advance(car,traffic,dt,player){
 }
 
 export function initialize(car){
+  // Midtown reuses the same truck. The county pool can already have
+  // assigned a different vehicle to this slot on its next road.
+  if(car.wreck){
+    if(car.spec===car.wreck.chassis)car.spec=car.wreck.loaded
+    car.wreck=null
+  }
   car.roll=car.pitch=car.lift=car.groundY=car.groundPitch=car.groundRoll=car.wheelAngle=0
   car.body=null
   car.bottomY=0

@@ -8,6 +8,8 @@ import {gothamDistricts} from '../city-starts.js'
 import {countyStarts} from '../gotham-county.js'
 import {StreetIncidents} from '../gotham-incidents.js'
 import {heavyVehicles} from '../gotham-trucks.js'
+import {stepWreck,tank,tankParts} from '../gotham-tanker.js'
+import {initialize} from '../city-traffic.js'
 import {vehicleHit} from '../impact-physics.js'
 import {makeRoom,safeEntry} from '../gotham-dispatch.js'
 import {chasePoint,chaseRoute,extendRoute} from '../gotham-chase-route.js'
@@ -127,6 +129,101 @@ test('a crushed tanker ignites once and calls for both crews, with no blasts in 
     assert.equal(events.blasts.length,1)
     assert.equal(events.cues.filter(c=>c.kind==='blast').length,1)
   }
+})
+
+test('a hard crash produces debris and a medical call without setting ordinary vehicles on fire',()=>{
+  for(const mode of ['chaos','full','chases','off']){
+    const {player,traffic,events}=setup('county-neon',mode)
+    const hit={x:player.x,z:player.z,closing:67,slide:4}
+    const suspect={spec:civilian[0],response:'suspect',vx:7,vz:-4}
+    events.impact(hit,0,null,player,suspect)
+    events.impact(hit,0,null,suspect,player)
+    assert.equal(events.contacts.length,1)
+    assert.equal(events.contacts[0].power,1)
+    assert.equal(events.contacts[0].vx,3.5)
+    if(events.full)assert.deepEqual([...events.responders.calls.keys()],['medic'])
+    for(const object of [{kind:'pole',bolted:true},{kind:'rail'},null]){
+      traffic.time+=.25
+      events.impact(hit,0,object,player)
+    }
+    assert.equal(events.blasts.length,0)
+    assert.ok(!events.cues.some(c=>c.kind==='blast'))
+    events.reset(traffic)
+    assert.equal(events.contacts.length,0)
+  }
+})
+
+test('a sliding scrape can spark, a parking nudge stays quiet and the effect pool expires',()=>{
+  const {events,traffic,player}=setup('county-neon','off')
+  events.impact({x:0,z:0,closing:2,slide:.5},0,null,player)
+  assert.equal(events.contacts.length,0)
+  for(let i=0;i<12;i++)events.impact({x:4*i,z:0,closing:2,slide:14},0,null,player)
+  assert.equal(events.contacts.length,6)
+  assert.equal(events.contacts.at(-1).slide,14)
+  assert.equal(events.contacts.at(-1).power,0)
+  traffic.time+=2
+  events.step(stepSize,player)
+  assert.equal(events.contacts.length,0)
+})
+
+test('the tank separates at its real pose and the lighter chassis stays in the collision solver',()=>{
+  const {traffic,events,player,run}=setup('trigate','chaos','rush')
+  events.next=200
+  const truck=traffic.cars.find(c=>c.spec===tanker)
+  assert.ok(truck)
+  traffic.cars=[truck]
+  const {x,z,yaw,groundY,vx,vz}=truck
+  const hit=along=>({x:x+along*Math.sin(yaw),z:z+along*Math.cos(yaw),closing:19})
+  events.impact(hit(-4),groundY,null,player,truck)
+  assert.equal(events.blasts.length,0)
+  events.impact(hit(1),groundY,null,player,truck)
+  assert.ok(truck.loose&&traffic.loose.has(truck))
+  assert.equal(truck.spec,truck.wreck.chassis)
+  assert.equal(truck.wreck.loaded,tanker)
+  assert.ok(truck.spec.massKg<tanker.massKg&&truck.spec.height<tanker.height)
+  assert.equal(truck.spec.length,tanker.length)
+  assert.ok(truck.body.vy>3&&Math.abs(truck.body.wr)>1)
+  assert.ok(Math.hypot(truck.vx-vx,truck.vz-vz)>2)
+  const [blast]=events.blasts
+  assert.ok(blast.fuel)
+  assert.ok(Math.abs(Math.hypot(blast.x-x,blast.z-z)-(tank.front+tank.rear)/2)<.1)
+  const {pieces,source}=truck.wreck
+  assert.equal(pieces.length,tankParts.length)
+  assert.equal(pieces.filter(p=>p.piece.kind==='shell').length,9)
+  assert.equal(pieces.filter(p=>p.piece.kind==='cap').length,2)
+  const start=pieces.map(p=>p.pos.clone())
+  const origin=source.clone()
+  events.impact({...hit(1),closing:59},groundY,null,player,truck)
+  assert.equal(events.blasts.length,1)
+  run(.64)
+  assert.ok(source.distanceTo(origin)>1)
+  assert.ok(truck.wreck.trail[0].distanceTo(truck.wreck.trail.at(-1))>1)
+  assert.ok(pieces.every((p,i)=>p.pos.distanceTo(start[i])>1&&Math.abs(p.rot.length()-1)<1e-5))
+  assert.ok(pieces.some(p=>p.pos.y>groundY+6))
+  run(9)
+  assert.ok(pieces.every(p=>Number.isFinite(p.pos.length())&&p.asleep))
+  assert.ok(pieces.some(p=>p.bounces>0))
+  assert.equal(truck.wreck.moving,false)
+  initialize(truck)
+  assert.equal(truck.spec,tanker)
+  assert.equal(truck.wreck,null)
+})
+
+test('separate tanks can rupture in one impact and fragments disappear at the water surface',()=>{
+  const {traffic,events}=setup('trigate','full','rush')
+  const a=traffic.cars.find(c=>c.spec===tanker)
+  const b={...a,index:400,body:null}
+  traffic.cars.push(b)
+  events.impact({x:a.x,z:a.z,closing:38},a.groundY,null,a,b)
+  assert.equal(events.blasts.length,2)
+  assert.notEqual(a.wreck.pieces[0].pos,b.wreck.pieces[0].pos)
+  const sea={locate:()=>({water:true,tide:.04})}
+  for(let i=0;i<9/stepSize;i++)stepWreck(a,stepSize,sea)
+  assert.ok(a.wreck.pieces.every(p=>p.lost&&p.asleep&&p.pos.y<2))
+  a.spec=spec
+  initialize(a)
+  assert.equal(a.spec,spec)
+  assert.equal(a.wreck,null)
 })
 
 test('a service run starts outside the camera, attends its call and leaves with the siren off',()=>{
@@ -294,6 +391,72 @@ test('a convoy eases around a stopped oncoming bumper and follows a wide car in 
       assert.equal(route.path[40].x,0)
     }
   }
+})
+
+test('a convoy reaching the end of Town Hall continues on the paved fork',()=>{
+  const {layout}=starts.find(s=>s.id==='county-neon')
+  const road=layout.network.streets.find(r=>r.name==='Town Hall')
+  const path=Array.from({length:141},(_,i)=>{
+    const q=road.sample(road.length-429+i*3)
+    return {x:q.x,z:q.z,y:q.y,s:i*3,dx:q.nz,dz:-q.nx,level:0,limit:16}
+  })
+  const route={path,length:420,exit:{road,s:road.length-9,dir:1,ahead:9}}
+  const first=path[0],join=path.at(-1)
+  extendRoute(layout,route,{s:160})
+  assert.equal(path[0],first)
+  assert.ok(route.length>join.s+100)
+  assert.notEqual(route.exit.road,road)
+  for(let i=141;i<161;i++){
+    const a=path[i-1],b=path[i]
+    assert.ok(b.s>a.s&&b.s-a.s<4)
+    assert.equal(layout.locate(b.x,b.z,b.level).surface,'asphalt')
+  }
+})
+
+test('an attending fire engine releases the next crossing and still protects its own lane',()=>{
+  const spec=heavyVehicles.find(c=>c.service==='fire')
+  const engine={spec,response:'fire',s:90,x:0,z:10,yaw:0,speed:0,groundY:0}
+  const path=Array.from({length:170},(_,s)=>({x:0,z:100-s,s,y:0,dx:0,dz:-1}))
+  const crossing={spec:civilian[0],x:-24,z:-19,yaw:-Math.PI/2,speed:8,groundY:0}
+  const traffic={time:5,cars:[crossing]}
+  makeRoom(traffic,[engine],{path},{})
+  assert.ok(crossing.yieldUntil>traffic.time)
+  engine.attending=traffic.time
+  traffic.time+=2
+  makeRoom(traffic,[engine],{path},{})
+  assert.ok(crossing.yieldUntil<traffic.time)
+  crossing.z=9
+  makeRoom(traffic,[engine],{path},{})
+  assert.ok(crossing.yieldUntil>traffic.time)
+})
+
+test('a pursuit leaves room for an oncoming turn to finish before moving off',()=>{
+  const unit={spec,response:'suspect',s:90,x:0,z:10,yaw:0,speed:0,groundY:0}
+  const path=Array.from({length:170},(_,s)=>({x:0,z:100-s,s,y:0,dx:0,dz:-1}))
+  const other={spec:civilian[0],x:1,z:-2,yaw:Math.PI-.55,speed:0,groundY:0,
+    road:{},path:{progress:12,road:{}},nearby:[]}
+  const traffic={time:9,cars:[other]}
+  makeRoom(traffic,[unit],{path},{})
+  assert.equal(unit.hold,unit.s)
+  assert.ok(other.clearUntil>traffic.time)
+  other.x=5
+  traffic.time++
+  makeRoom(traffic,[unit],{path},{})
+  assert.equal(unit.hold,Infinity)
+})
+
+test('a slip turning short of the emergency lane can proceed while a crossing turn yields',()=>{
+  const unit={spec,response:'police',s:90,x:0,z:10,yaw:0,speed:7,groundY:0}
+  const path=Array.from({length:170},(_,s)=>({x:0,z:100-s,s,y:0,dx:0,dz:-1}))
+  const points=[{x:-25,z:2},{x:-12,z:1},{x:-8,z:-6}]
+  const car={spec:civilian[1],x:-30,z:2,yaw:-Math.PI/2,speed:6,groundY:0,
+    direction:1,road:{},s:0,path:{road:{},start:5,progress:0,length:22,points}}
+  const traffic={time:6,cars:[car]}
+  makeRoom(traffic,[unit],{path},{})
+  assert.ok(!car.yieldUntil)
+  points.push({x:2,z:-6})
+  makeRoom(traffic,[unit],{path},{})
+  assert.ok(car.yieldUntil>traffic.time)
 })
 
 test('a straight crossing holds its lateral clearance until the fire engine has passed',()=>{

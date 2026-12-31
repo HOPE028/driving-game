@@ -19,9 +19,10 @@ const crumple=`
     vec2 side=vec2(-inward.y,inward.x);
     vec2 dx=p.xz-hit.xy;
     float end=smoothstep(.51,.9,abs(inward.y));
-    float span=.42+.64*energy+.15*end;
-    float reach=.38+.28*energy+.17*end;
-    float height=shellSize.z*(.22+.25*energy);
+    float crush=end*smoothstep(.57,.98,energy);
+    float span=.42+.64*energy+.15*end+.49*crush;
+    float reach=.38+.28*energy+.17*end+.42*crush;
+    float height=shellSize.z*(.22+.25*energy+.08*crush);
     float u=dot(side,dx)/span;
     float v=(p.y-shellSize.w)/height;
     float d=dot(inward,dx)/reach;
@@ -34,16 +35,24 @@ const crumple=`
     // together. Concentrate the folds at the edge of the contact patch.
     float centre=end*(1.-smoothstep(.14,.5,radius));
     float amount=energy*mask*mix((1.-radius)*(1.-radius),1.,centre);
+    float compression=crush*mask*(1.-smoothstep(.02,.81,abs(d)))*
+                      (1.-smoothstep(.27,.99,radius));
+    amount=max(amount,compression*.81);
     float line=v+.32*u-.36*d;
     float seam=1.-smoothstep(.015,.26,abs(line));
-    float depth=amount*(.16+.18*end);
+    float depth=amount*(.16+.18*end+.165*crush);
     displacement.xz+=inward*depth*mix(.81+.31*seam,.91,centre);
     displacement.y+=depth*mix(.32*end+.26*u-.13*seam,.21,centre);
+    // Heavy end impacts buckle the bonnet or boot lid behind the
+    // bumper. Preserve the axles and the occupied part of the cabin.
+    float ridge=crush*mask*(1.-radius)*smoothstep(.015,.31,d)*smoothstep(-.26,.38,v);
+    displacement.y+=ridge*(.226+.085*sin(17.*d+5.*u))-.065*compression;
+    shading.xz+=ridge*inward*cos(17.*d+5.*u);
     // Tilt the reflection on each flank of the crease. Paint is more
     // abraded along its edge than on the surrounding crushed panel.
     shading.xz+=side*amount*(u+.31*seam);
     shading.y+=amount*(v+.57*seam*sign(line));
-    scuff=max(scuff,amount*(.42+.54*seam));
+    scuff=max(scuff,amount*(.42+.54*seam)+ridge*.48);
   }
 `
 

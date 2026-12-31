@@ -97,7 +97,7 @@ export function motor(id,scene){
   const near=build(0),middle=build(17),far=build(6,distant)
   let trim
   return {spec,packed(parent,count,lighting,layer){
-    const material=motorFinish(lighting,layer,trim??=motorTrim(spec))
+    const material=motorFinish(lighting,layer,trim??=motorTrim(spec),spec)
     const label=layer==='mirror'?'wet reflection':layer==='near'?'city traffic':layer==='middle'?'passing traffic':'distant traffic'
     const body=layer==='near'?near:layer==='middle'?middle:far
     return packedFleet(parent,body,spec,count,material,label)

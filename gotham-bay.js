@@ -157,7 +157,7 @@ export function plunge(trial,gap){
           if(land){
             trial.impact(0,-car.spec.length*.3,speed,'concrete',car.speed)
             tour?.props?.debris?.burst?.('car',car.x,this.tide+.32,car.z,nx,nz,speed,false,null,0)
-            if(speed>23)tour?.incidents?.explode(car.x,this.tide+.46,car.z,1.08)
+            tour?.incidents?.impact({x:car.x,z:car.z,closing:speed,slide:car.speed},this.tide,null,car)
           }else{
             this.splash={x:car.x,z:car.z,vx:car.vx,vz:car.vz,speed}
             trial.onContact?.(0,0,speed,'water',0)

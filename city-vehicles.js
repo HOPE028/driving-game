@@ -10,6 +10,7 @@ import {trafficPanels} from './city-panels.js'
 import {trafficFootprint,trafficWheels} from './city-wheels.js'
 import {headlampPosition,lampGlow,projector} from './headlights.js'
 import {brakeLens,distantFleet,trafficShell,instanceValues,lightState} from './city-fleet-detail.js'
+import {trafficSpill} from './gotham-running-lights.js'
 
 // Only tint the source Paint material. Keep pearls, silvers and dark
 // metallics common and mix in more distinctive colours for passing cars.
@@ -45,9 +46,39 @@ export async function loadTrafficModels(city){
   return ready
 }
 
+function fleetShadow(spec,capacity,add){
+  const wheels=spec.hubs?trafficFootprint(spec):[]
+  if(!spec.hubs)for(const side of [-1,1])for(const axle of [-1,1])
+    wheels.push({across:side*spec.trackWidth/2,along:axle*spec.wheelbase/2})
+  const shade=contactShadow(spec,wheels)
+  shade.material.opacity=.72
+  const fade=new T.InstancedBufferAttribute(new Float32Array(capacity),1).setUsage(T.DynamicDrawUsage)
+  shade.geometry.setAttribute('contactFade',fade)
+  shade.material.onBeforeCompile=shader=>{
+    shader.vertexShader='attribute float contactFade;\n'+shader.vertexShader.replace(
+      '#include <color_vertex>','#include <color_vertex>\nvColor.a*=contactFade;')
+  }
+  shade.updateMatrixWorld()
+  const shadow=add(shade,false,false,false),world=new T.Matrix4()
+  let count=0
+  return {
+    write(ground,lift){
+      fade.setX(count,1/(1+5*Math.max(0,lift)))
+      shadow.setMatrixAt(count++,world.multiplyMatrices(ground,shade.matrixWorld))
+    },
+    finish(){
+      shadow.visible=count>0
+      shadow.count=count
+      replacePrefix(fade,count)
+      replacePrefix(shadow.instanceMatrix,count)
+      count=0
+    }
+  }
+}
+
 // One instance buffer per original primitive, shared by all copies of the
 // same car. A rear mirror and an orbit view have their own visible sets.
-function fleet(root,{scene,spec,packed},capacity,reflected,lighting,response){
+function fleet(root,{scene,spec,packed,broken},capacity,reflected,lighting,response,pools){
   const parts=[],rig=trafficWheels(spec,capacity)
   const states=instanceValues(capacity,4),panels=trafficPanels(spec,capacity)
   const running={value:0}
@@ -90,23 +121,13 @@ function fleet(root,{scene,spec,packed},capacity,reflected,lighting,response){
   })
   const glow=scene&&lampGlow(spec,{...parts[0],states})
   if(glow)parts[0].mesh.add(glow)
-  const wheels=spec.hubs?trafficFootprint(spec):[]
-  if(!spec.hubs)for(const side of [-1,1])for(const axle of [-1,1])
-    wheels.push({across:side*spec.trackWidth/2,along:axle*spec.wheelbase/2})
-  const shade=contactShadow(spec,wheels)
-  shade.material.opacity=.72
-  const fade=new T.InstancedBufferAttribute(new Float32Array(capacity),1).setUsage(T.DynamicDrawUsage)
-  shade.geometry.setAttribute('contactFade',fade)
-  shade.material.onBeforeCompile=shader=>{
-    shader.vertexShader='attribute float contactFade;\n'+shader.vertexShader.replace(
-      '#include <color_vertex>','#include <color_vertex>\nvColor.a*=contactFade;')
-  }
-  shade.updateMatrixWorld()
-  const shadow=add(shade,false,false,false)
+  const shadow=pools?null:fleetShadow(spec,capacity,add)
+  const writeShadow=shadow?.write??pools.contact(spec)
   const transform=new T.Matrix4(),ground=new T.Matrix4(),world=new T.Matrix4(),angles=new T.Euler(0,0,0,'YXZ')
-  let count=0,shadows=0,shell,distant,reflection,lit=false
+  let count=0,shell,distant,reflection,lit=false
   const local=packed?.(root,capacity,lighting,'near')
   const middle=packed?.(root,capacity,lighting,'middle')
+  const wrecks=broken?.(root,reflected,lighting)
   function batch(mirror){
     const parent=mirror?reflected:root
     if(packed)return packed(parent,capacity,lighting,mirror?'mirror':'far')
@@ -117,7 +138,7 @@ function fleet(root,{scene,spec,packed},capacity,reflected,lighting,response){
       const yaw=lerp(car.prevYaw,car.yaw,fraction)
       const pitch=lerp(car.prevPitch,car.pitch,fraction),roll=lerp(car.prevRoll,car.roll,fraction)
       // Rotate the body about its mass centre, not the ground under its tires.
-      const h=spec.cgHeight,m=transform.elements
+      const h=car.spec.cgHeight,m=transform.elements
       transform.makeRotationFromEuler(angles.set(pitch,yaw,roll))
       transform.setPosition(x-h*m[4],y+.003+lift+h*(1-m[5]),z-h*m[6])
       if(car.response==='police'){
@@ -126,8 +147,8 @@ function fleet(root,{scene,spec,packed},capacity,reflected,lighting,response){
       }else if(car.response==='suspect')color=getaways[car.paint??0]
       else if(car.spec.service)response?.write(car,transform,mirror)
       ground.makeRotationFromEuler(angles.set(car.groundPitch,yaw,car.groundRoll)).setPosition(x,y+.003,z)
-      fade.setX(shadows,1/(1+5*Math.max(0,lift)))
-      shadow.setMatrixAt(shadows++,world.multiplyMatrices(ground,shade.matrixWorld))
+      writeShadow(ground,lift)
+      if(car.wreck&&!warm)return wrecks.write(car,transform,color,fraction,mirror)
       const spin=lerp(car.prevWheelAngle,car.wheelAngle,fraction)
       if(mirror&&reflected){
         // One clustered exterior per make serves the wet road even when
@@ -155,7 +176,8 @@ function fleet(root,{scene,spec,packed},capacity,reflected,lighting,response){
       }
       count++
     },
-    finish(night,wet){
+    finish(night,wet,warm){
+      wrecks?.finish(warm)
       if(lamp)lamp.emissiveIntensity=night?6:wet?4:daytime
       if(insert)insert.value=night?7:wet?5:0
       running.value=night?1:0
@@ -168,11 +190,7 @@ function fleet(root,{scene,spec,packed},capacity,reflected,lighting,response){
       middle?.finish()
       distant?.finish()
       reflection?.finish()
-      shadow.visible=shadows>0
-      shadow.count=shadows
-      replacePrefix(fade,shadows)
-      replacePrefix(shadow.instanceMatrix,shadows)
-      shadows=0
+      shadow?.finish()
       rig.finish(count)
       for(const {mesh} of parts){
         mesh.visible=count>0
@@ -182,16 +200,18 @@ function fleet(root,{scene,spec,packed},capacity,reflected,lighting,response){
       }
       count=0
     },
-    dispose(){reflection?.dispose()}
+    dispose(){reflection?.dispose();wrecks?.dispose()}
   }
 }
 
 export function trafficView(root,models,simulation,props,reflected,layout,lighting,response){
   const fleets=new Map()
+  const capacity=simulation.cars.length+(simulation.incidents?.fleet?.length??0)
+  const pools=layout?.id==='gotham'&&capacity?trafficSpill(root,capacity):null
   for(const model of models){
-    const count=simulation.cars.filter(car=>!car.response&&((car.passenger??car.spec)===model.spec||car.cargo===model.spec)).length+
+    const count=simulation.cars.filter(car=>!car.response&&((car.passenger??car.wreck?.loaded??car.spec)===model.spec||car.cargo===model.spec)).length+
       (simulation.incidents?.capacity(model.spec)??0)
-    if(count)fleets.set(model.spec,fleet(root,model,count,reflected,lighting,response))
+    if(count)fleets.set(model.spec,fleet(root,model,count,reflected,lighting,response,pools))
   }
   const frustum=new T.Frustum(),matrix=new T.Matrix4(),bounds=new T.Sphere(new T.Vector3(),3)
   // Keep the actual chase, orbit and mirror views. Driver heading
@@ -226,19 +246,31 @@ export function trafficView(root,models,simulation,props,reflected,layout,lighti
     const low=economy||detail==='performance'
     const range=low?153:detail==='quality'?325:220
     const full=low?32:detail==='quality'?82:51
+    const reach=low?42:detail==='quality'?105:78
     for(let i=0;i<traffic.cars.length;i++){
       const car=traffic.cars[i]
       const x=lerp(car.prevX,car.x,fraction),z=lerp(car.prevZ,car.z,fraction)
       const y=lerp(car.prevGroundY,car.groundY,fraction),lift=lerp(car.prevLift,car.lift,fraction)
       bounds.center.set(x,y+lift+car.spec.cgHeight,z)
-      bounds.radius=car.spec.length>6?car.spec.length*.61:3
+      bounds.radius=car.wreck?32:car.spec.length>6?car.spec.length*.61:3
       const d=bounds.center.distanceToSquared(camera.position)
       if(warm){
-        if(warm.has(car.spec))continue
-        warm.add(car.spec)
+        const spec=car.wreck?.loaded??car.spec
+        if(warm.has(spec))continue
+        warm.add(spec)
       }else{
+        // An approaching car still illuminates the edge of the picture
+        // before its bumper enters the camera frustum.
+        if(pools&&(night||wet)&&d<reach*reach&&!car.loose&&!car.wreck&&lift<.3){
+          bounds.radius+=12
+          if(frustum.intersectsSphere(bounds)){
+            const fade=1-T.MathUtils.smoothstep(d,.35*reach*reach,reach*reach)
+            pools.write(car,x,y,z,fraction,fade*(night?1:.23))
+          }
+          bounds.radius-=12
+        }
         if(d>(car.response?412**2:range*range)||!frustum.intersectsSphere(bounds)||hidden?.(bounds))continue
-        if(d>900&&props?.hidesCar(camera.position,bounds.center,Math.sqrt(d)))continue
+        if(!car.wreck&&d>900&&props?.hidesCar(camera.position,bounds.center,Math.sqrt(d)))continue
         if(car.response)car.seenAt=traffic.time
       }
       const flash=((traffic.time??0)+i*.139)%.76<.38
@@ -247,9 +279,14 @@ export function trafficView(root,models,simulation,props,reflected,layout,lighti
       const level=night?1:Math.max(wet?.8:0,layout?.tunnelShade(car)??0)
       const palette=car.spec.palette??colors
       const paint=palette[(car.index??i)%palette.length]
-      fleets.get(car.spec).write(car,x,z,y,lift,fraction,paint,d>full*full,flash,mirror&&(warm||d<105**2),level,!!warm,d>(low?19:36)**2)
+      // Keep the grilles, wheels and light clusters on larger vehicles
+      // at the same apparent size as those of an approaching sedan.
+      const size=low?1:Math.min(1.52,Math.max(1,car.spec.length/5))
+      const close=low?19:car.response?44:36
+      fleets.get(car.wreck?.loaded??car.spec).write(car,x,z,y,lift,fraction,paint,d>(full*size)**2,flash,mirror&&(warm||d<105**2),level,!!warm,d>(close*size)**2)
     }
-    for(const group of fleets.values())group.finish(night,wet)
+    pools?.finish(wet,!!warm)
+    for(const group of fleets.values())group.finish(night,wet,warm&&traffic.incidents?.full)
   }
   prepare.dispose=()=>{
     if(simulation.incidents)simulation.incidents.inView=null

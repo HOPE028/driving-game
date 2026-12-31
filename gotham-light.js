@@ -15,6 +15,7 @@ import {trafficFilm,trafficCoordinates,asphaltFilm,markingFilm} from './gotham-a
 import {pavingLight,reliefLight,concreteWear} from './gotham-finish.js'
 import {inEastTunnel} from './gotham-expressway.js'
 import {patrolLight,searchlight} from './gotham-searchlight.js'
+import {streetCoat} from './gotham-motor-finish.js'
 
 // Camera-facing halos share their fixture's position buffer and blackout.
 // Expand in view space so the same batch works in all rear-view cameras.
@@ -354,7 +355,7 @@ export function illumination(meshes,map,scans,ultra=false,weather){
         ${floor||car?patrolLight:''}
         ${concrete?'uniform sampler2D castField; uniform bool castRain;':''}
         ${tracks?'uniform sampler2D trafficMap;':''}
-        ${car?'varying vec4 vehicleFinish;':''}
+        ${car?streetCoat+'varying vec4 vehicleFinish;':''}
         ${elevated?'uniform sampler2D elevatedPlan;':''}
         ${carGlass?'uniform samplerCube parkReflections;':''}
         uniform vec4 lightArea;
@@ -445,8 +446,9 @@ export function illumination(meshes,map,scans,ultra=false,weather){
             vec3 N=normalize(dot(raw,raw)<.01?face:raw);
             N=dot(N,V)<0.?-N:N;
             vec3 ray=reflect(-V,N);
-            float enamel=step(.5,vehicleFinish.w);
+            float enamel=1.-step(.4,abs(vehicleFinish.w-1.));
             float window=1.-step(.4,abs(vehicleFinish.w-2.));
+            float metal=step(2.5,vehicleFinish.w);
             ${carGlass?`
               // Only reveal the cabin inside the shorter Max range.
               // Performance keeps continuous opaque, tinted windows.
@@ -456,11 +458,10 @@ export function illumination(meshes,map,scans,ultra=false,weather){
                 if(grain>=veil)discard;
               }
             `:''}
-            float shine=pow(clamp(1.-dot(V,N),0.,1.),3.);
             float ao=.24+.76*smoothstep(.045,.87,street.y);
             float up=N.y*.5+.5;
             ${carGlass?`
-              vec3 gloss=textureLod(parkReflections,ray,2.4-1.3*enamel-.58*window).rgb;
+              vec3 gloss=textureLod(parkReflections,ray,2.7-1.7*enamel-2.27*window-1.55*metal).rgb;
             `:`
               // Trace the reflection to the existing streetlamp map.
               vec2 poolPos=street.xz+ray.xz*min(20.,7.4/max(.14,ray.y));
@@ -470,11 +471,7 @@ export function illumination(meshes,map,scans,ultra=false,weather){
               gloss+=vec3(.005,.016,.032)*lightLine;
             `}
             vec3 keyLight=vec3(.15,.21,.30)*(.71+.73*up)+lit*(.32+.84*up);
-            float strip=pow(max(0.,1.-abs(ray.y-.18)),19.);
-            float lamp=pow(max(0.,dot(ray,vec3(.23,.934,-.271))),84.);
-            vec3 skyline=vec3(.11,.18,.32)*smoothstep(-.38,.84,ray.y);
-            vec3 gleam=gloss*2.1+skyline+strip*(.087+.29*lit)+lamp*lit;
-            vec3 coat=gleam*(.017+.054*enamel+.119*window+(.076+.43*enamel)*shine);
+            vec3 coat=streetCoat(outgoingLight,gloss*2.05,lit,ray,dot(V,N),enamel,window,metal);
             ${carGlass?'':`
               if(window>.5){
                 outgoingLight*=.45;

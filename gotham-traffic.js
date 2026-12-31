@@ -92,7 +92,7 @@ function weave(car,road,end,direction,side){
   const at=drop?end:port.p.s
   const available=(at-car.s)*heading
   const run=drop?Math.min(172,available):Math.min(270,port.run*.78,exit?available:Infinity)
-  if(run<18)return
+  if(run<(drop&&!road.level?10.5:18))return
   const start=drop||exit?at-run*heading:car.road.length
   const finish=drop?end:exit?0:at+heading*run
   const straight=heading*(exit||drop?car.side:side)
@@ -120,7 +120,7 @@ function weave(car,road,end,direction,side){
 }
 
 // Trim both lanes and connect their tyre paths with a tangent curve.
-function link(layout,car,at,road,station,direction,side){
+function link(layout,car,at,road,station,direction,side,node){
   const from=car.road,dir=car.direction
   if(from.kind==='highway'&&road.kind==='ramp'||road.kind==='highway')return weave(car,road,station,direction,side)
   const trim=from.kind==='highway'?17:12
@@ -157,7 +157,10 @@ function link(layout,car,at,road,station,direction,side){
   const signal=from.kind==='highway'&&road.kind==='ramp'?-1:
     from.kind==='ramp'&&road.kind==='highway'?1:Math.abs(turn)>.13?Math.sign(turn):0
   const limit=Math.min(Math.sqrt(3.8/Math.max(bend,.001)),rampLimit(road))
-  return {start,road,end,direction,side,length,points,limit,signal,progress:0,index:1}
+  // At an unlit avenue junction there is no stop bar to break up
+  // oncoming traffic. A shallow fork also needs this gap on green.
+  const crossing=signal>0&&(cosine>.25||from.kind==='avenue'&&!node?.signalised)?at:null
+  return {start,road,end,direction,side,length,points,limit,signal,progress:0,index:1,crossing}
 }
 
 function pathPoint(path,progress=path.progress){
@@ -184,10 +187,10 @@ function advance(car,distance){
       car.s=path.start
       path.progress+=distance-left
       if(path.progress<path.length)return false
+      if(car.road!==path.road)car.cruise=cruising(path.road,car.pace)
       car.road=path.road
       car.direction=path.direction
       car.side=path.side
-      car.cruise=cruising(path.road,car.pace)
       car.s=path.end+(path.progress-path.length)*path.direction
       car.signal=0
       car.path=null
@@ -236,7 +239,7 @@ function travelPoint(car,travel){
 function blocked(car,travel){
   let next
   for(const other of car.nearby){
-    if(other.loose||sq(car,other)>(8+travel)**2)continue
+    if(other.loose||sq(car,other)>(10.6+travel)**2)continue
     if(!next){
       const p=travelPoint(car,travel)
       next={x:p.x,z:p.z,y:p.y,yaw:Math.atan2(-p.nz,p.nx),spec:car.spec}
@@ -246,17 +249,16 @@ function blocked(car,travel){
   return false
 }
 
-// A driver caught in the emergency corridor may edge out of the
-// junction at walking pace. Check the actual turning arc against the
-// whole queue, including the stopped cruisers and the player's car.
-function canClear(car,cars,player){
+// Check the actual turning arc against the queue, including stopped
+// cruisers and the player, before easing out at walking pace.
+function canClear(car,cars,player,cautious=false){
   const spec={length:car.spec.length+.4,width:car.spec.width+.24}
-  for(const travel of [.65,1.55]){
+  for(const travel of cautious?[.65,1.55,2.6,4,5.5]:[.65,1.55]){
     const p=travelPoint(car,travel)
     const next={x:p.x,z:p.z,yaw:Math.atan2(-p.nz,p.nx),spec}
     for(let i=-1;i<cars.length;i++){
       const other=i<0?player:cars[i]
-      if(other===car||Math.abs(p.y-other.groundY)>2.8||sq(next,other)>8**2)continue
+      if(other===car||!other.spec||Math.abs(p.y-other.groundY)>2.8||sq(next,other)>11**2)continue
       if(contactOverlap(next,other))return false
     }
   }
@@ -285,6 +287,10 @@ function forecast(car,time){
   return points
 }
 
+function turningRight(car){
+  return car.signal<0&&car.path?.progress>0&&car.path.road!==car.road&&!car.road.level
+}
+
 // If the paths cross between two samples, compare the closest points
 // at the same instant. Through traffic has priority over a merging car.
 function yieldSpeed(car,other,time,x,z){
@@ -297,19 +303,31 @@ function yieldSpeed(car,other,time,x,z){
     const near=(u+t*du)**2+(v+t*dv)**2
     u=b[i]-a[i];v=b[i+1]-a[i+1]
     if(near>30||Math.abs(a[i+2]-b[i+2])>2.9)continue
-    // A stationary forecast has no direction. Use the actual headings
-    // on a motorway or once both opposing cars have entered their turns.
-    // Keep yielding to through traffic before the second turn starts.
-    const span=Math.hypot(dx,dz)*Math.hypot(rx,rz)
-    const oppositeTurns=car.direction!==other.direction&&car.path?.progress>0&&other.path?.progress>0
-    const aligned=span<.001&&car.road===other.road&&(car.road.kind==='highway'||oppositeTurns)?
-      Math.cos(car.yaw-other.yaw):(dx*rx+dz*rz)/Math.max(.001,span)
+    // A stopped forecast has zero length. Use the driver's heading
+    // there or adjacent lanes look like a perpendicular crossing and
+    // both queues stay stopped when the lights change.
+    const da=Math.hypot(dx,dz),db=Math.hypot(rx,rz)
+    const ax=da>.001?dx/da:-Math.sin(car.yaw),az=da>.001?dz/da:-Math.cos(car.yaw)
+    const bx=db>.001?rx/db:-Math.sin(other.yaw),bz=db>.001?rz/db:-Math.cos(other.yaw)
+    const aligned=ax*bx+az*bz
     if(Math.abs(aligned)>.85&&near>7.8)continue
+    // A stationary car yielding beside a slip can be inside the
+    // forecast circle without occupying the through lane. Test the
+    // remaining lateral gap to its nearest corner.
+    if(db<.02&&other.speed<.4&&other.road.kind==='ramp'&&!other.path?.progress){
+      const extent=Math.abs(aligned)*other.spec.width+Math.abs(ax*bz-az*bx)*other.spec.length
+      if(Math.abs(u*az-v*ax)>(car.spec.width+extent)*.5+.42)continue
+    }
     const turning=!!car.signal
     if(aligned>.66){
       if(x*Math.sin(car.yaw)+z*Math.cos(car.yaw)>0&&!turning)break
     }else if(b[i+3]>1){
-      if(!turning&&other.signal||turning===!!other.signal&&car.index<other.index)break
+      // On a multi-lane approach, give a driver already swinging
+      // right time to clear the outside lane. An indicator alone
+      // does not give a waiting driver priority.
+      if(car.road===other.road&&car.direction===other.direction&&turningRight(car)!==turningRight(other)){
+        if(turningRight(car))break
+      }else if(!turning&&other.signal||turning===!!other.signal&&car.index<other.index)break
     }
     const distance=a[i-1]+t*(a[i+3]-a[i-1])
     return Math.sqrt(5.5*Math.max(0,distance-4))
@@ -336,6 +354,22 @@ function crossingSpeed(car,player,sx,sz,x,z){
   return Math.sqrt(6*Math.max(0,room-.5))
 }
 
+// Some off-ramps reach street level before their final yield sign.
+// If they cross another avenue on the way, wait outside its first
+// lane until the whole carriageway is clear (e.g. Sullivan Island).
+function slipSpeed(car,other,sx,sz,x,z){
+  const ox=-Math.sin(other.yaw),oz=-Math.cos(other.yaw)
+  const cross=sx*oz-sz*ox
+  if(Math.abs(cross)<.5)return Infinity
+  const travel=(x*oz-z*ox)/cross
+  if(travel<0||travel>80||travel>car.road.length-car.s-12)return Infinity
+  const station=(x*sz-z*sx)/cross
+  if(station< -6||station>9+other.speed*(2.7+travel/Math.max(8,car.speed)))return Infinity
+  const centre=travel+other.side*other.direction/cross
+  const room=centre-(other.road.width+.8)/Math.abs(cross)-car.spec.length*.5
+  return room< -1.5?Infinity:Math.sqrt(6*Math.max(0,room))
+}
+
 function ahead(car,road,s,sign){
   const controls=road.controls
   if(!controls)return null
@@ -348,6 +382,82 @@ function ahead(car,road,s,sign){
     best={distance,node:a.node,axis:a.axis,yield:a.yield}
   }
   return best
+}
+
+// Move around a parked car or a wreck on an avenue or freeway. Start
+// before reaching the bumper and finish on the same block. The gap
+// behind must accommodate a faster car arriving in the target lane.
+function passStopped(car,other,cars){
+  const {road,direction,side,s}=car
+  const highway=road.kind==='highway'
+  if(road.level&&!highway||road.width<7.7||road.oneWay||car.path?.progress||other.speed>.35||!other.spec)return
+  const a=laneEnd(road,s,direction,side)
+  const x=other.x-car.x,z=other.z-car.z
+  const along=x*a.nz-z*a.nx
+  const pullOut=!highway&&car.speed<.55&&along>=6&&along<19
+  if((!pullOut&&along<Math.max(highway?24:19,car.speed*1.86))||along>(highway?104:53)||
+      Math.abs(other.groundY-a.y)>2.6)return
+  const angle=other.yaw-car.yaw
+  const span=.5*(car.spec.width+Math.abs(Math.sin(angle))*other.spec.length+Math.abs(Math.cos(angle))*other.spec.width)
+  const across=x*a.nx+z*a.nz
+  if(Math.abs(across)>span+.28)return
+  // Finish changing lanes before reaching a stop bar, so turning off
+  // the current lane cannot skip a signal on the way to the obstacle.
+  const bar=highway?Infinity:ahead(car,road,s,direction)?.distance??Infinity
+  const run=highway?Math.min(87,along-6):Math.min(34,Math.max(10.5,along-5),bar-3)
+  if(run<(pullOut?10.5:14))return
+  const end=s+direction*run
+  if(end<36||road.length-end<36||car.path&&(car.path.start-s)*direction<run+20)return
+  if(road.cuts?.some(c=>(c.s-s)*direction>=-10&&(c.s-s)*direction<run+12))return
+  let lane=Math.abs(side)>5?2.35:6.1
+  let second
+  if(highway){
+    const outer=!car.spec.freight&&!road.narrows.some(([l,r])=>s>l-334&&s<r+334)&&
+      !(direction===1&&road.terminal&&s>road.terminal.p.s-334)
+    lane=Math.abs(side)===6.4?2.5:6.4
+    if(lane===2.5&&outer){lane=10.6;second=2.5}
+  }
+  function free(offset){
+    const gap=offset-direction*side
+    if(Math.abs(across-gap)<span+.42)return false
+    const duration=run/Math.max(pullOut?2.5:6,car.speed)
+    for(const next of cars){
+      if(car===next||next===other||Math.abs(a.y-next.groundY)>2.6)continue
+      const dx=next.x-car.x,dz=next.z-car.z
+      const d=dx*a.nz-dz*a.nx
+      if(d>along+14||d< -118)continue
+      // At a standstill the head of the queue gets the gap first.
+      // Otherwise the second car reserves a merge it cannot reach
+      // and the lead car waits for it to pass indefinitely.
+      if(pullOut&&d>0&&d<along&&next.road===road&&next.side===side&&!next.loose)return false
+      const merging=next.path?.road===road&&next.path.side===direction*offset&&next.path.progress>0
+      if(!merging&&Math.abs(dx*a.nx+dz*a.nz-gap)>3.15)continue
+      const projected=d+duration*(next.vx*a.nz-next.vz*a.nx-car.speed)
+      const space=(car.spec.length+next.spec.length)*.5+3
+      if(Math.min(d,projected)<space+.64*car.speed&&Math.max(d,projected)> -space-.78*next.speed)return false
+    }
+    return true
+  }
+  if(!free(lane)){
+    if(!second||!free(second))return
+    lane=second
+  }
+  const target=direction*lane,b=laneEnd(road,end,direction,target)
+  if(a.nx*b.nx+a.nz*b.nz<(highway?.991:.998))return
+  const path=weave(car,road,end,direction,target)
+  if(!path)return
+  path.signal=Math.sign(side*direction-lane)
+  path.limit=Math.min(car.cruise,pullOut?3.4:run*.41)
+  if(pullOut){
+    // Check both bumpers through the low-speed turn. Only release
+    // the following distance while the obstacle stays in that pose.
+    const spec={length:car.spec.length+.36,width:car.spec.width+.32}
+    for(const p of path.points){
+      if(contactOverlap({x:p.x,z:p.z,yaw:Math.atan2(-p.nz,p.nx),spec},other))return
+    }
+    path.parked={other,x:other.x,z:other.z,yaw:other.yaw}
+  }
+  return path
 }
 
 // A bounded pool follows the active district. Reuse vehicle instances
@@ -365,6 +475,7 @@ export class CountyTraffic{
     this.local=[]
     this.corridor=[]
     this.approach=[]
+    this.inbound=[]
     if(!specs.length||!density[amount])return
     // Junctions are lazy. Resolve them before indexing the ramp toes.
     this.junctions=layout.junctions
@@ -397,8 +508,9 @@ export class CountyTraffic{
   }
   // Pick a legal lane through a real junction. A ramp that meets the
   // end of an avenue can continue along another arm of the same node.
-  toStreet(car,at,node,preferred){
+  toStreet(car,at,node,preferred,mandatory=false){
     const stages=preferred?[{road:preferred.road,s:preferred.p.s},...node.arms]:node.arms
+    let fallback,best=-Infinity
     for(const {road,s} of stages){
       if(road===car.road||road.beach||road.length<90)continue
       const sign=preferred?.road===road?preferred.heading:1
@@ -406,13 +518,23 @@ export class CountyTraffic{
         if(road.oneWay&&dir!==road.oneWay)continue
         if((dir>0?road.length-s:s)<46)continue
         const outside=road.width>7&&Math.abs(car.side)>5
-        const path=link(this.layout,car,at,road,s,dir,road.oneWay?0:dir*(outside?6.1:2.35))
+        const path=link(this.layout,car,at,road,s,dir,road.oneWay?0:dir*(outside?6.1:2.35),node)
         if(!path)continue
-        if(car.road.kind!=='ramp'&&path.signal>0&&Math.abs(car.side)>5)continue
-        if(car.road.kind==='avenue'&&path.signal<0&&Math.abs(car.side)<5)continue
-        return path
+        const wrongLane=car.road.kind!=='ramp'&&path.signal>0&&Math.abs(car.side)>5||
+          car.road.kind==='avenue'&&path.signal<0&&Math.abs(car.side)<5
+        if(!mandatory){
+          if(!wrongLane)return path
+          continue
+        }
+        // Both lanes can be required to turn at the end of a road.
+        // Prefer the straightest continuation in the same lane so a
+        // driver at a fork needn't cut back across an adjacent queue.
+        const a=path.points[0],b=path.points.at(-1)
+        const score=a.nx*b.nx+a.nz*b.nz-(wrongLane?2:0)
+        if(score>best){best=score;fallback=path}
       }
     }
+    return fallback
   }
   plan(car){
     const {road,s,direction:dir}=car
@@ -446,7 +568,7 @@ export class CountyTraffic{
       if(next)return next
       const end=dir>0?road.length:0
       const port=road.ports[dir>0?1:0].find(p=>p.s===end)
-      if(port?.node.arms)return this.toStreet(car,end,port.node)
+      if(port?.node.arms)return this.toStreet(car,end,port.node,null,true)
       return null
     }
     const cuts=road.cuts
@@ -458,22 +580,31 @@ export class CountyTraffic{
       const entries=this.entries.get(node)
       if(entries&&this.random()<.68){
         for(const ramp of entries){
-          const path=link(this.layout,car,at,ramp,0,1,0)
+          const path=link(this.layout,car,at,ramp,0,1,0,node)
           if(path)return path
         }
       }
       if(node.arms.length<2||remaining>65&&this.random()>.19)continue
-      const path=this.toStreet(car,at,node)
+      const path=this.toStreet(car,at,node,null,remaining<26)
       if(path)return path
+    }
+    // Before a cul-de-sac, take the last usable junction even if the
+    // driver originally preferred to go straight through it.
+    for(let i=dir>0?cuts.length-1:0;i>=0&&i<cuts.length;i-=dir){
+      const {node,s:at}=cuts[i]
+      if((at-s)*dir<26)break
+      if(node.arms.length<2)continue
+      const turn=this.toStreet(car,at,node)
+      if(turn)return turn
     }
     return null
   }
   roadsAt(player){
     this.candidates.length=0
-    this.local.length=this.corridor.length=this.approach.length=0
+    this.local.length=this.corridor.length=this.approach.length=this.inbound.length=0
     const sx=-Math.sin(player.yaw),sz=-Math.cos(player.yaw)
     const height=player.groundY??player.y??0
-    const approach=this.time===0,reach=approach?225:650
+    const approach=this.time===0,reach=approach?225:535
     const {segments}=this.layout.network
     for(const seg of segments.around(player.x,player.z,1030)){
       if(seg.road.beach||seg.road.length<180)continue
@@ -487,6 +618,8 @@ export class CountyTraffic{
       const range=x*x+z*z
       if(range<reach*reach&&(approach||range>355**2)){
         this.local.push(seg)
+        if(!approach&&!seg.road.oneWay&&seg.road.kind!=='ramp'&&range<471**2&&
+            Math.abs(seg.a.y-height)<5&&Math.abs(x*seg.dz-z*seg.dx)<118*seg.ds)this.inbound.push(seg)
         if(Math.abs(sx*z-sz*x)<24&&Math.abs(seg.a.y-height)<8&&
           Math.abs(seg.dx*sx+seg.dz*sz)>.84*seg.ds){
           this.corridor.push(seg)
@@ -510,6 +643,7 @@ export class CountyTraffic{
       const beside=neighbour&&i<32&&this.approach.length
       const motorway=car.cargo&&first&&car.index<2&&player.level&&this.corridor.length&&i<42
       const list=motorway?this.corridor:beside?this.approach:band<(extra?3:2)&&i<18&&this.corridor.length?this.corridor:
+        !first&&close&&i<13&&this.inbound.length?this.inbound:
         close&&i<40&&this.local.length?this.local:this.candidates
       const seg=list[Math.floor(this.random()*list.length)]
       if(!seg)break
@@ -519,8 +653,11 @@ export class CountyTraffic{
       const cargo=road.kind==='highway'&&car.cargo
       const spec=cargo||car.passenger||car.spec
       if(motorway&&!cargo)continue
+      // Replenish the district with approaching traffic after the
+      // opening wave leaves. Recycle only beyond the view distance.
+      const inbound=!first&&close&&!ramp&&i<18
       const direction=motorway?Math.sign(seg.dz*Math.cos(player.yaw)+seg.dx*Math.sin(player.yaw))*(car.index?1:-1):
-        road.oneWay??((ramp||this.random()>=.5)?1:-1)
+        road.oneWay??(inbound?Math.sign((player.x-a.x)*seg.dx+(player.z-a.z)*seg.dz)||1:(ramp||this.random()>=.5)?1:-1)
       const side=cargo?6.4*direction:ramp?road.laneOffsets[road.lanes===2&&this.random()>.5?1:0]:road.oneWay?0:direction*(road.level?[2.5,6.4,10.6][Math.floor(this.random()*3)]:
         road.width>7&&this.random()<.48?6.1:2.35)
       if(s<48||road.length-s<48)continue
@@ -558,7 +695,7 @@ export class CountyTraffic{
         openingSpeed(cruise*.76,spot,player):cruise*.76
       Object.assign(car,{road,s,direction,side,pace,cruise,speed,goal:cruise,spec,
         braking:false,loose:false,dents:null,nextBurst:0,signal:0,steering:0,
-        shoulder:0,yieldUntil:0,clearUntil:0})
+        shoulder:0,yieldUntil:0,clearUntil:0,waitingSince:null})
       initialize(car)
       this.incidents?.burned?.delete(car)
       car.path=this.plan(car)
@@ -589,6 +726,15 @@ export class CountyTraffic{
   }
   pace(car,player,positions){
     const {road,s,direction}=car
+    const reach=road.kind==='highway'?107**2:54**2
+    if(this.time>=car.yieldUntil&&sq(car,player)<reach){
+      car.path=passStopped(car,player,this.cars)??car.path
+    }
+    if(this.loose.size&&!car.path?.progress)for(const wreck of this.loose){
+      if(sq(car,wreck)>reach)continue
+      const pass=passStopped(car,wreck,this.cars)
+      if(pass){car.path=pass;break}
+    }
     const remaining=direction>0?road.length-s:s
     const stop=(road.closed&(direction>0?2:1))?33:stopLine+car.spec.length*.5+3
     const {path}=car
@@ -613,24 +759,52 @@ export class CountyTraffic{
     }
     const sx=-Math.sin(car.yaw),sz=-Math.cos(car.yaw)
     const time=this.time
+    const slip=road.kind==='ramp'&&!road.to.road.level&&remaining<125&&!path?.progress
+    const left=!road.level&&path?.crossing!=null&&distance<43&&!path.progress
+    let clearSpeed=goal
     car.nearby.length=0
     function follow(other){
-      if(other===car||other.response&&!other.loose||Math.abs(other.groundY-car.groundY)>3.5)return
+      if(other===car||Math.abs(other.groundY-car.groundY)>3.5)return
       const x=other.x-car.x,z=other.z-car.z
+      const parked=path?.parked
+      if(parked?.other===other&&sq(parked,other)<.01&&Math.abs(parked.yaw-other.yaw)<.025)return
+      if(other.response&&!other.loose){
+        if(other.speed<1&&x*x+z*z<21**2)car.nearby.push(other)
+        return
+      }
       if(Math.abs(x)>200||Math.abs(z)>200)return
       const d=sx*x+sz*z
       if(d< -135||d>146)return
       const sideways=Math.abs(sx*z-sz*x)
       if(sideways>136)return
       if(other===player&&d>0&&d<72&&(road.kind==='street'||road.kind==='avenue')){
-        goal=Math.min(goal,crossingSpeed(car,player,sx,sz,x,z))
+        clearSpeed=Math.min(clearSpeed,crossingSpeed(car,player,sx,sz,x,z))
+        goal=Math.min(goal,clearSpeed)
       }
       if(other!==player&&x*x+z*z<21**2)car.nearby.push(other)
+      // Wait behind the centre line for a gap in both oncoming lanes.
+      // Braking at the predicted point of contact would leave the nose
+      // of a left-turning car in the through lane, blocking both queues.
+      if(left&&other.road===road&&other.direction!==direction&&!other.loose&&
+          !(other.signal>0&&other.index>car.index)){
+        const toJunction=(other.s-path.crossing)*direction
+        const seconds=distance/Math.max(5,car.speed)+path.length/Math.max(5,path.limit)+.8
+        const speed=Math.min(other.cruise,other.speed+seconds*1.32)
+        if(toJunction> -9&&toJunction<8+speed*seconds){
+          clearSpeed=Math.min(clearSpeed,Math.sqrt(6*Math.max(0,distance-1)))
+          goal=Math.min(goal,clearSpeed)
+        }
+      }
+      if(slip&&other.road&&!other.road.level&&other.road!==road.to.road&&!other.loose&&!other.path?.progress){
+        clearSpeed=Math.min(clearSpeed,slipSpeed(car,other,sx,sz,x,z))
+        goal=Math.min(goal,clearSpeed)
+      }
       if(yielding&&other.road!==road&&signal.distance<32&&other.speed>1){
         const ox=signal.node.x-other.x,oz=signal.node.z-other.z
         const eta=(ox*(other.vx??0)+oz*(other.vz??0))/(other.speed**2)
         if(eta>-.35&&eta<3.8&&Math.hypot(ox-eta*other.vx,oz-eta*other.vz)<10){
           goal=Math.min(goal,Math.sqrt(6*Math.max(0,signal.distance-1)))
+          clearSpeed=goal
         }
       }
       // A car joining the outer lane must first let through traffic
@@ -646,7 +820,7 @@ export class CountyTraffic{
           goal=Math.min(goal,Math.max(0,(gap-7)*.72))
         }
       }
-      if(path&&path.road===other.road&&other.side===path.side&&!other.loose){
+      if(path?.road.kind==='highway'&&path.road===other.road&&other.side===path.side&&!other.loose){
         const approach=distance+path.length*.5-path.progress
         const eta=approach/Math.max(4,car.speed)
         const delta=(other.s-path.end)*path.direction+path.length*.5
@@ -672,10 +846,21 @@ export class CountyTraffic{
       const same=road===other.road&&other.side===car.side&&!other.loose&&
         !path?.progress&&!other.path?.progress
       const along=same?Math.min((other.s-s)*direction,Math.hypot(x,z)):d
-      if(along<=0||!same&&sideways>2.55)return
+      if(along<=0)return
+      if(!same&&sideways>2.55){
+        if(other!==player||sideways>6)return
+        // A car stopped across the lane at an angle can project a
+        // bonnet or a rear corner well outside the usual lane width.
+        const angle=other.yaw-car.yaw
+        const span=Math.abs(Math.sin(angle))*other.spec.length+Math.abs(Math.cos(angle))*other.spec.width
+        if(sideways>(span+car.spec.width)*.5+.28)return
+      }
       const gap=along-(car.spec.length+other.spec.length)/2
       const pace=same?other.speed:Math.max(0,(other.vx??0)*sx+(other.vz??0)*sz)
-      goal=Math.min(goal,Math.sqrt(pace*pace+8*Math.max(0,gap-3-pace*.72)),Math.max(0,(gap-2.5)*.85))
+      // Keep enough space to swing out when an adjacent lane opens.
+      const space=(other===player||other.loose)&&other.speed<.35&&!road.level&&road.width>7.7?4:2.5
+      goal=Math.min(goal,Math.sqrt(pace*pace+8*Math.max(0,gap-3-pace*.72)),Math.max(0,(gap-space)*.85))
+      if(same&&gap<3.3||other===player&&gap<5)clearSpeed=goal
     }
     follow(player)
     const cx=car.x,cz=car.z
@@ -684,6 +869,18 @@ export class CountyTraffic{
     }
     car.goal=time<car.yieldUntil?Math.min(goal,car.giveWay):goal
     if(time<car.clearUntil&&car.goal<1.9&&canClear(car,this.cars,player))car.goal=1.9
+    // A slip retains its deck ID even at the street-level junction.
+    // A stopped driver can use the same clearance check there as at
+    // a fork, without creeping on a flyover or through a red light.
+    const surface=!road.level||road.kind==='ramp'&&!road.to.road.level&&car.groundY<.45&&remaining<90
+    if(surface&&car.speed<1.7&&car.goal<1.55&&clearSpeed>1.55&&time>=car.yieldUntil){
+      car.waitingSince??=time
+      const wait=time-car.waitingSince
+      if(wait>4&&canClear(car,car.nearby,player,true))car.goal=1.55
+      // A tighter turn may have only a bumper's length of space.
+      // Inch forward and check that short arc again each decision.
+      else if(wait>9&&canClear(car,car.nearby,player))car.goal=.92
+    }else car.waitingSince=null
   }
   step(dt,player){
     this.time+=dt
@@ -708,7 +905,8 @@ export class CountyTraffic{
       if(car.loose||car.response)continue
       if(think){
         const d=sq(car,player)
-        const range=bandFor(car.index)<5?740:1120
+        const departing=(car.x-player.x)*car.vx+(car.z-player.z)*car.vz>0
+        const range=bandFor(car.index)<5?(departing?432:740):1120
         if((d>range**2||car.speed<.5&&d>520**2)&&this.respawn(car,player,false)){
           this.positions[2*i]=car.x
           this.positions[2*i+1]=car.z
@@ -716,7 +914,7 @@ export class CountyTraffic{
         }
         this.pace(car,player,this.positions)
       }
-      car.braking=car.goal<car.speed-.22
+      car.braking=car.speed<.3||car.goal<car.speed-.22
       const brake=car.speed-car.goal>4?9:6
       car.speed+=clamp(car.goal-car.speed,-dt*brake,dt*2.65)
       if(car.speed&&car.nearby.length&&blocked(car,car.speed*dt)){

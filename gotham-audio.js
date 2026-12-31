@@ -86,12 +86,49 @@ export function blastBuffer(ctx){
   return buffer
 }
 
+// Two unpitched layers for a ruptured tanker. A short metal tear and
+// clattering skin accompany the pressure wave. A separate seamless
+// venting sound follows the sliding chassis and dies away with the fire.
+export function tankerBuffer(ctx,burning){
+  const rate=ctx.sampleRate
+  const buffer=ctx.createBuffer(1,Math.round(rate*(burning?2.46:1.82)),rate)
+  const data=buffer.getChannelData(0)
+  let seed=burning?6713:5497,low=0,mid=0,high=0,pop=0,surge=0
+  const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
+  const filter=hz=>1-Math.exp(-tau*hz/rate)
+  const bass=filter(112),body=filter(712),edge=filter(3910)
+  const decay=Math.exp(-245/rate),gust=filter(6)
+  for(let i=0;i<data.length;i++){
+    const noise=random()*2-1
+    high+=edge*(noise-high)
+    mid+=body*(high-mid)
+    low+=bass*(mid-low)
+    surge+=gust*(low-surge)
+    pop*=decay
+    if(random()<(burning?24:63)/rate)pop+=random()
+    const snap=(noise-mid)*pop
+    const t=i/rate
+    if(burning){
+      const roar=(low*5.3+(mid-low)*.59)*(1+Math.min(1,Math.abs(surge)*51))
+      data[i]=.83*Math.tanh(roar+snap*.92+(high-mid)*.18)
+    }else{
+      const tear=(high-mid+snap*1.3)*Math.exp(-5.2*t)
+      const clang=(mid-low)*(1.1+5*pop)*Math.exp(-t*1.82)
+      const wave=low*(4.7*Math.exp(-t*3)+3.8*Math.exp(-Math.abs(t-.38)*10))
+      const echo=(data[i-Math.round(.043*rate)]||0)*.39+(data[i-Math.round(.123*rate)]||0)*.22
+      data[i]=.91*Math.tanh(tear+clang+wave+echo)
+    }
+    data[i]*=clamp(i/(.004*rate))*clamp((data.length-1-i)/((burning?.004:.19)*rate))
+  }
+  return buffer
+}
+
 export function dispatchAudio(sound,props,loop,relativeSound){
   const {ctx,channels,levels}=sound
   const buffers=new Map(),sirens=new Map(),playing=new Set()
   const choose=voices(buffers)
   const abort=new AbortController()
-  let last,trip,loaded=false,duckUntil=-Infinity
+  let last,trip,burn,loaded=false,duckUntil=-Infinity
   async function load(key){
     try{
       const response=await fetch('./music/gotham-'+key+'.mp3',{signal:abort.signal})
@@ -151,6 +188,25 @@ export function dispatchAudio(sound,props,loop,relativeSound){
     playing.add(source)
     source.start(start,offset,length)
   }
+  function flames(t,ear,cabin,traffic){
+    let nearest,distance=86
+    if(levels.impacts&&traffic.loose?.size)for(const c of traffic.loose){
+      if(!c.wreck||c.wreck.age>9.6)continue
+      const d=Math.hypot(c.x-ear.x,c.z-ear.z,c.groundY-ear.groundY)
+      if(d<distance){distance=d;nearest=c}
+    }
+    if(!nearest){
+      burn?.close(t)
+      burn=null
+      return
+    }
+    const age=nearest.wreck.age
+    const {pan,doppler}=relativeSound(ear,nearest)
+    const blocked=hidden(ear,nearest,distance)
+    const gain=.43*clamp(age*1.6)*clamp((9.6-age)/5)*clamp((86-distance)/29)/Math.sqrt(1+(distance/16)**2)
+    burn??=loop(ctx,buffers.get('flames'),channels.impacts,'lowpass',0)
+    burn.mix(t,doppler,blocked?1060:cabin?2400:6100,pan,gain*(blocked?.4:cabin?.61:1))
+  }
   function effect(t,ear,cabin,cue,elapsed){
     if(!levels.impacts||elapsed>.29)return
     const {distance:d,pan}=relativeSound(ear,{...cue,groundY:cue.y})
@@ -167,6 +223,10 @@ export function dispatchAudio(sound,props,loop,relativeSound){
       duckUntil=Math.max(duckUntil,at+.64)
       play(buffer,at,0,buffer.duration,gain,hz,pan,rate)
       play(buffer,at+.168,0,buffer.duration,gain*.26,Math.min(790,hz),-pan*.76,rate*.87)
+      if(cue.fuel){
+        const steel=buffers.get('rupture')
+        play(steel,at+.051,0,steel.duration,gain*.57,hz,pan,.92)
+      }
       return
     }
     const take=choose(cue)
@@ -183,6 +243,8 @@ export function dispatchAudio(sound,props,loop,relativeSound){
     if(report)play(buffer,at+.113+d*.0006,offset,length,gain*.18,Math.min(hz,1730),-pan*.63,rate*.97)
   }
   function quiet(){
+    burn?.close(ctx.currentTime)
+    burn=null
     for(const voice of sirens.values())voice.close(ctx.currentTime)
     sirens.clear()
     for(const source of playing)source.stop(ctx.currentTime)
@@ -198,7 +260,10 @@ export function dispatchAudio(sound,props,loop,relativeSound){
         loaded=true
         for(const key of Object.keys(takes))load(key)
         buffers.set('blast',blastBuffer(ctx))
+        buffers.set('rupture',tankerBuffer(ctx,false))
+        buffers.set('flames',tankerBuffer(ctx,true))
       }
+      if(loaded)flames(t,ear,cabin,traffic)
       const [,lead,backup,third]=incidents.units
       call(t,ear,cabin,'wail',lead,lead?.siren)
       call(t,ear,cabin,'yelp',backup,backup?.siren)

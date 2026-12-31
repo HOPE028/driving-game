@@ -258,6 +258,205 @@ test('opposing turns can restart together on Reservoir Drive without clipping ei
   assert.equal(west.road.name,'South Green')
 })
 
+test('both Town Hall lanes reach Gotham Plaza without swapping lanes at the terminus',()=>{
+  const sim=traffic(county.spawn,'quiet')
+  const road=county.network.streets.find(r=>r.name==='Town Hall')
+  const {s,node}=road.cuts.at(-1)
+  const player={x:node.x,z:node.z,groundY:30}
+  sim.cars.length=2
+  for(const [i,car] of sim.cars.entries()){
+    Object.assign(car,{road,s:s-42,direction:1,side:i?6.1:2.35,speed:0,goal:0,cruise:10})
+    car.path=sim.plan(car)
+    assert.equal(car.path?.road.name,'Gotham Plaza')
+    assert.equal(car.path.side,car.side)
+  }
+  sim.refresh=sim.check=Infinity
+  sim.step(0,player)
+  sim.check=-1
+  for(let i=0;i<49*120;i++){
+    sim.step(1/120,player)
+    assert.ok(!contactOverlap(...sim.cars))
+    if(sim.cars.every(c=>c.road!==road))break
+  }
+  assert.ok(sim.cars.every(c=>c.road.name==='Gotham Plaza'))
+})
+
+test('a shallow left into Town Hall waits for the opposite green queue to pass',()=>{
+  const sim=traffic(county.spawn,'quiet')
+  const road=county.network.streets.find(r=>r.name==='Gotham Plaza')
+  const {s,node}=road.cuts.find(c=>c.node.arms.some(a=>a.road.name==='Town Hall'))
+  const player={x:node.x,z:node.z,groundY:30}
+  sim.time=18
+  sim.cars.length=2
+  const [turn,through]=sim.cars
+  Object.assign(turn,{road,s:s+71,direction:-1,side:-2.35,speed:14,goal:14,cruise:14})
+  turn.path=sim.toStreet(turn,s,node)
+  Object.assign(through,{road,s:s-33.5,direction:1,side:2.35,speed:0,goal:0,cruise:12,path:null})
+  sim.refresh=sim.check=Infinity
+  sim.step(0,player)
+  sim.check=-1
+  for(let i=0;i<17*120;i++){
+    sim.step(1/120,player)
+    assert.ok(!contactOverlap(turn,through))
+    if(sim.time<21)assert.ok(through.s<=s-33)
+    if(through.s<s+5)assert.equal(turn.path.progress,0)
+  }
+  assert.equal(turn.road.name,'Town Hall')
+  assert.ok(through.s>s+55)
+})
+
+test('turning into Customs 2 Avenue waits for both lanes at the unsignalled crossing',()=>{
+  const sim=traffic(county.spawn,'quiet')
+  const road=county.network.streets.find(r=>r.name==='Gotham Plaza')
+  const {s,node}=road.cuts.find(c=>c.node.arms.some(a=>a.road.name==='Customs 2 Ave'))
+  const player={x:node.x,z:node.z,groundY:30}
+  sim.time=50
+  sim.cars.length=5
+  const [turn,...through]=sim.cars
+  Object.assign(turn,{road,s:s+19,direction:-1,side:-2.35,speed:8.6,goal:8.6,cruise:15})
+  turn.path=sim.toStreet(turn,s,node)
+  for(const [i,car] of through.entries()){
+    const gap=51+Math.floor(i/2)*41+(i%2)*6
+    Object.assign(car,{road,s:s-gap,direction:1,side:i%2?6.1:2.35,speed:14,goal:14,cruise:14,path:null})
+  }
+  sim.refresh=sim.check=Infinity
+  sim.step(0,player)
+  sim.check=-1
+  for(let i=0;i<16*120;i++){
+    sim.step(1/120,player)
+    for(const car of through)assert.ok(!contactOverlap(turn,car))
+    if(through.at(-1).s<s+5)assert.equal(turn.path.progress,0)
+    if(turn.road!==road)break
+  }
+  assert.equal(turn.road.name,'Customs 2 Ave')
+  assert.ok(through.every(c=>c.s>s+15))
+})
+
+test('the outside driver lets a right turn already in progress clear Sullivan Bridge',()=>{
+  const sim=traffic(county.spawn,'quiet')
+  const road=county.network.streets.find(r=>r.name==='Sullivan Bridge')
+  const {s,node}=road.cuts.find(c=>c.node.arms.some(a=>a.road.name==='Customs 2 St'))
+  const player={x:node.x,z:node.z,groundY:30}
+  sim.time=38
+  sim.cars.length=2
+  const [turn,through]=sim.cars
+  Object.assign(turn,{road,s:s+34,direction:-1,side:-2.35,speed:12.4,goal:12.4,cruise:13.2})
+  turn.path=sim.toStreet(turn,s,node)
+  Object.assign(through,{road,s:s+59.5,direction:-1,side:-6.1,speed:12.4,goal:12.4,cruise:12.4,path:null})
+  sim.refresh=sim.check=Infinity
+  sim.step(0,player)
+  sim.check=-1
+  for(let i=0;i<11*120;i++){
+    sim.step(1/120,player)
+    assert.ok(!contactOverlap(through,turn))
+  }
+  assert.equal(turn.road.name,'Customs 2 St')
+  assert.ok(through.s<s-10)
+})
+
+test('a stopped driver waits for the adjacent lane and pulls around a parked car without clipping it',()=>{
+  const sim=traffic(county.spawn,'quiet')
+  const road=county.network.streets.find(r=>r.name==='Times Square')
+  const p=road.sample(545)
+  const player={x:p.x+2.35*p.nx,z:p.z+2.35*p.nz,yaw:Math.atan2(-p.nz,p.nx),
+    groundY:0,spec:vehicle,speed:0,vx:0,vz:0}
+  sim.cars.length=2
+  const [waiting,beside]=sim.cars
+  Object.assign(waiting,{road,s:536,direction:1,side:2.35,speed:0,cruise:11,goal:0,path:null})
+  Object.assign(beside,{road,s:524,direction:1,side:6.1,speed:12,cruise:12,goal:12,path:null})
+  sim.refresh=sim.check=Infinity
+  sim.step(0,player)
+  sim.check=-1
+  for(let i=0;i<11*120;i++){
+    sim.step(1/120,player)
+    if(i<120)assert.ok(!waiting.path&&waiting.s<537)
+    assert.ok(!contactOverlap(waiting,beside))
+    assert.ok(!contactOverlap(waiting,player))
+  }
+  assert.equal(waiting.side,6.1)
+  assert.ok(waiting.s>555)
+})
+
+test('a second stopped car cannot reserve the only way out for the driver in front',()=>{
+  const sim=traffic(county.spawn,'quiet')
+  const road=county.network.streets.find(r=>r.name==='Times Square')
+  const p=road.sample(545)
+  const player={x:p.x+2.35*p.nx,z:p.z+2.35*p.nz,yaw:Math.atan2(-p.nz,p.nx),
+    groundY:0,spec:vehicle,speed:0,vx:0,vz:0}
+  sim.cars.length=2
+  // Update the following driver first to exercise both lane decisions
+  // in the same frame, when neither car has started to move yet.
+  const [rear,front]=sim.cars
+  for(const car of sim.cars){
+    Object.assign(car,{road,s:car===front?536:528,direction:1,side:2.35,speed:0,goal:0,cruise:12,path:null})
+  }
+  sim.refresh=sim.check=Infinity
+  sim.step(0,player)
+  sim.check=-1
+  for(let i=0;i<16*120;i++){
+    sim.step(1/120,player)
+    if(!i)assert.ok(!rear.path&&front.path)
+    assert.ok(!contactOverlap(front,rear))
+    for(const car of sim.cars)assert.ok(!contactOverlap(car,player))
+  }
+  assert.ok(sim.cars.every(c=>c.side===6.1&&c.s>555))
+})
+
+test('Sullivan Island yields outside the avenue without keeping the through lane stopped',()=>{
+  const sim=traffic(county.spawn,'quiet')
+  const ramp=county.network.ramps.find(r=>r.name==='Sullivan Island'&&r.length>550)
+  const road=county.network.streets.find(r=>r.name==='Gotham Plaza')
+  const player={x:1543,z:4776,groundY:30}
+  sim.cars.length=2
+  sim.time=64
+  const [joining,through]=sim.cars
+  Object.assign(joining,{road:ramp,s:526.3,direction:1,side:0,speed:0,goal:0,cruise:12})
+  joining.path=sim.plan(joining)
+  Object.assign(through,{road,s:2351,direction:-1,side:-6.1,speed:0,goal:0,cruise:13,path:null})
+  sim.refresh=sim.check=Infinity
+  sim.step(0,player)
+  sim.check=-1
+  for(let i=0;i<8*120;i++){
+    sim.step(1/120,player)
+    assert.ok(!contactOverlap(through,joining))
+    if(i===3*120)assert.ok(through.s<2342)
+  }
+  assert.ok(through.s<2321)
+  assert.ok(joining.s>539)
+})
+
+test('the Sullivan slip restarts a blocked turn at street height once the player leaves',()=>{
+  const sim=traffic(county.spawn,'quiet')
+  const road=county.network.ramps.find(r=>r.name==='Sullivan Island'&&r.length>550)
+  const player={x:1533,z:4777.7,yaw:2.5,groundY:0,spec:vehicle,speed:0,vx:0,vz:0}
+  sim.cars.length=2
+  const [turn,through]=sim.cars
+  Object.assign(turn,{road,s:526.3,side:0,direction:1,speed:0,goal:0,cruise:12})
+  turn.path=sim.plan(turn)
+  turn.s=turn.path.start
+  turn.path.progress=6
+  Object.assign(through,{road:road.to.road,s:51,side:-6.1,direction:-1,speed:0,goal:0,cruise:13,path:null})
+  sim.time=65
+  sim.refresh=sim.check=Infinity
+  sim.step(0,player)
+  sim.check=-1
+  for(let i=0;i<10*120;i++){
+    sim.step(1/120,player)
+    assert.ok(!contactOverlap(turn,through))
+    assert.ok(!contactOverlap(turn,player)&&!contactOverlap(through,player))
+  }
+  assert.ok(turn.path.progress<7&&through.s>49)
+  player.x=1517
+  player.z=4783
+  for(let i=0;i<24*120;i++){
+    sim.step(1/120,player)
+    assert.ok(!contactOverlap(turn,through))
+    if(turn.road!==road&&through.s<40)break
+  }
+  assert.equal(turn.road,road.to.road)
+  assert.ok(through.s<40)
+})
+
 test('stopped drivers can restart side by side before the highway narrows',()=>{
   for(const road of county.network.highways)for(const [lo,hi] of road.narrows){
     for(const direction of [-1,1]){

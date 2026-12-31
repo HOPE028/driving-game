@@ -1,6 +1,42 @@
 import * as T from 'three'
 import {turnWheels} from './city-wheels.js'
 import {patrolLight,searchlight} from './gotham-searchlight.js'
+import {paintWear,wearNoise} from './paint-wear.js'
+
+// Measured seat rows in the -Z traffic frame. Height, offset from
+// vehicle centre, half spacing of the seats and bottom of the glass.
+const rows={
+  'yellow-taxi':[1.21,.02,.43,.97],
+  'estate-car':[1.22,.04,.44,1.02],
+  'family-sedan':[1.16,.01,.44,.98],
+  'family-minivan':[1.43,-.34,.47,1.15],
+  'delivery-van':[1.74,-1.09,.5,1.28],
+  suv:[1.39,.07,.45,1.12],
+  'box-truck':[2.5,-3.03,.58,1.82],
+  'fuel-tanker':[2.5,-3.29,.58,1.82],
+  'fire-engine':[2.45,-2.94,.58,1.82],
+  ambulance:[1.96,-1.38,.53,1.48]
+}
+
+// Both parked and moving vehicles reflect the same sky, local light
+// field and scene probe. At grazing angles more of the light reflects
+// from the coat before reaching the metallic pigment underneath.
+export const streetCoat=`
+  vec3 streetCoat(vec3 pigment,vec3 sampleLight,vec3 lit,vec3 ray,
+      float cosine,float paint,float glass,float metal){
+    float rim=1.-clamp(cosine,0.,1.);
+    float edge=rim*rim*rim*rim*rim;
+    float film=.042+.958*edge;
+    vec3 sky=vec3(.071,.128,.248)*smoothstep(-.32,.78,ray.y);
+    float strip=pow(max(0.,1.-abs(ray.y-.118)),22.);
+    vec3 image=sampleLight+sky+strip*(.062+.27*lit);
+    vec3 flake=mix(vec3(.048),pigment,.35)*(.92-.56*edge);
+    vec3 weight=vec3(.012+.05*edge);
+    weight+=paint*(film+.76*flake*(1.-film));
+    weight+=glass*(.118+.81*film)+metal*(.29+.49*edge);
+    return image*weight;
+  }
+`
 
 // One draw per body style. The close view and clustered exterior use
 // the same lens colours, roof sign and coating at their handover.
@@ -8,6 +44,49 @@ const varyings=`
   varying vec3 cabWorld,cabNormal,cabLocal,cabLight;
   varying vec3 bodyAxis;
   flat varying float panelType,booking,patrolCar;
+  flat varying vec3 cabinEye;
+  flat varying vec4 panelHit;
+`
+
+// Trace through the tinted glass in vehicle space. Seat backs and
+// occupants then move relative to the pillars as a car passes, with
+// no transparent sorting step or separate draw for every cabin.
+const cabin=`
+  uniform vec4 seat;
+  float silhouette(vec3 p,vec3 d,vec3 radius){
+    vec3 a=p/radius,b=d/radius;
+    vec3 q=a+b*max(0.,-dot(a,b)/dot(b,b));
+    return 1.-smoothstep(.68,1.09,dot(q,q));
+  }
+  vec3 interior(vec3 pane,vec3 lit,float fade){
+    vec3 d=normalize(cabLocal-cabinEye);
+    vec3 p=cabLocal-vec3(0.,seat.x,seat.y);
+    vec3 head=vec3(-seat.z,0.,-.16);
+    float driver=silhouette(p-head,d,vec3(.106,.14,.12));
+    float shoulders=silhouette(p-head+vec3(0.,.26,.014),d,vec3(.239,.186,.19));
+    float rest=max(silhouette(p-vec3(-seat.z,-.031,.04),d,vec3(.139,.147,.086)),
+                   silhouette(p-vec3(seat.z,-.031,.04),d,vec3(.139,.147,.086)));
+    float back=silhouette(p-vec3(seat.z,-.36,.08),d,vec3(.24,.28,.121));
+    float sill=smoothstep(seat.w,seat.w+.21,cabLocal.y);
+    float inside=mix(.13,.44,sill)*(1.-.83*max(back,max(rest,shoulders)));
+    vec3 cabinColor=mix(pane*inside,vec3(.011,.009,.009)*(.52+.34*lit),driver);
+    return mix(pane*.47,cabinColor,fade);
+  }
+  // Cracks keep a fixed origin on the struck pane as the car rolls.
+  float cracks(){
+    bool side=abs(bodyAxis.x)>.71;
+    float depth=side?cabLocal.x:cabLocal.z;
+    float hit=side?panelHit.x:panelHit.y;
+    if(depth*hit<=0.)return 0.;
+    vec2 p=vec2(side?cabLocal.z-panelHit.y:cabLocal.x-panelHit.x*.79,cabLocal.y-seat.x+.09);
+    float r=length(p);
+    float spoke=atan(p.y,p.x+.00001)*2.23;
+    float fork=.16*sin(28.*r+spoke)+.055*sin(79.*r);
+    float star=abs(fract(spoke+fork)-.5)*r;
+    float ring=abs(fract(r*17.+.13*sin(spoke*4.))-.5)*.06;
+    float trace=min(star,ring+.004*r);
+    return (1.-smoothstep(.0004,.0033,trace))*(1.-smoothstep(.065,.41,r));
+  }
 `
 const vertex=`
   attribute vec4 lightState;
@@ -83,7 +162,6 @@ const finish=`
   float paint=panelType==1.?1.:0.;
   float glass=panelType==2.?1.:0.;
   float chrome=panelType==8.?1.:0.;
-  float rim=pow(1.-clamp(abs(dot(v,n)),0.,1.),3.);
   vec2 uv=(cabWorld.xz+cabArea.xy)*cabArea.zw+vec2(0.,1.);
   vec3 lit=texture2D(cabLamps,uv).rgb;
   #ifdef UPPER_ROAD
@@ -92,18 +170,24 @@ const finish=`
   lit+=searchLight(cabWorld);
   float up=clamp(n.y*.5+.5,.0,1.);
   float ao=.29+.71*smoothstep(.03,.82,cabLocal.y);
-  float stripe=pow(max(0.,1.-abs(ray.y-.13)),16.);
-  vec3 sheen=vec3(.086,.13,.25)*smoothstep(-.28,.72,ray.y)+stripe*(.066+.28*lit);
   #ifdef STREET_CAPTURE
-    sheen+=textureLod(cabStreet,ray,2.8-1.5*paint-2.*glass).rgb*1.7;
+    vec3 sheen=textureLod(cabStreet,ray,2.7-1.7*paint-2.27*glass-1.55*chrome).rgb*2.05;
   #else
     vec2 reflection=uv+ray.xz*min(20.,7./max(.15,ray.y))*cabArea.zw;
     vec3 lamp=texture2D(cabLamps,reflection).rgb;
-    sheen+=lamp*lamp*.79;
+    vec3 sheen=lamp*lamp*.79;
   #endif
-  vec3 coat=sheen*(.012+.086*paint+.19*glass+.16*chrome+(.045+.45*paint+.53*glass)*rim);
+  vec3 coat=streetCoat(diffuseColor.rgb,sheen,lit,ray,abs(dot(v,n)),paint,glass,chrome);
   vec3 bath=lit*(.28+.69*up);
-  outgoingLight=ao*(outgoingLight*.72+diffuseColor.rgb*bath*.59+coat*(cabWet?1.21:1.));
+  vec3 pigment=outgoingLight*.72+diffuseColor.rgb*bath*.59;
+  if(glass>.5){
+    float distanceToEye=length(cabinEye-cabLocal);
+    float detail=1.-smoothstep(25.,52.,distanceToEye);
+    if(detail>0.)pigment=interior(pigment,lit,detail);
+    else pigment*=.47;
+    if(detail>0.&&dot(panelHit.zw,panelHit.zw)>.58)coat+=vec3(.32,.36,.41)*cracks()*detail;
+  }
+  outgoingLight=ao*(pigment+coat*(cabWet?1.21:1.));
   vec3 emission=signBoard&&face?cabLight*badge.rgb:cabLight;
   if(panelType==5.||panelType==9.){
     // A brighter LED row behind a ribbed red lens. Filter the ribs as
@@ -117,8 +201,13 @@ const finish=`
     emission*=(.42+.15*ribs+1.41*band+1.59*hot)*edge;
     outgoingLight*=.67+.16*ribs;
   }
-  outgoingLight+=emission;
+  outgoingLight+=emission*(1.-smoothstep(.22,.61,scuff));
   if(registration)outgoingLight+=badge.rgb*.44;
+  if(paint>.5){
+    float abrasion=scuff;
+    vec3 bodyPoint=cabLocal;
+    ${paintWear}
+  }
 `
 
 // Truck lettering and retroreflective stripes are authored on their
@@ -131,7 +220,7 @@ const truckTrim=`
   if(panelType==2.&&vMapUv.y>0.)diffuseColor.rgb=badge.rgb*.75;
 `
 
-export function motorFinish(lighting,layer,trimSheet){
+export function motorFinish(lighting,layer,trimSheet,spec){
   const mirror=layer==='mirror'
   const surface=mirror?new T.MeshBasicMaterial():new T.MeshStandardMaterial({roughness:.66,metalness:.05})
   surface.vertexColors=true
@@ -152,6 +241,8 @@ export function motorFinish(lighting,layer,trimSheet){
       panelType=finish;
       cabLocal=position;
       bodyAxis=normal;
+      cabinEye=(cameraPosition-instanceMatrix[3].xyz)*mat3(instanceMatrix);
+      panelHit=dentA;
       booking=floor(fract(dot(instanceColor.rgb,vec3(91.31,37.41,15.95)))*16.);
     `).replace('#include <project_vertex>',`
       #include <project_vertex>
@@ -166,9 +257,9 @@ export function motorFinish(lighting,layer,trimSheet){
       `)
       return
     }
-    Object.assign(shader.uniforms,searchlight(lighting.map),{cabFit:{value:trimSheet.fit},tailCentre:{value:trimSheet.tail},cabStreet:{value:probe},cabDeck:{value:upper},cabWet:lighting.wet,
+    Object.assign(shader.uniforms,searchlight(lighting.map),{seat:{value:rows[spec.id]},cabFit:{value:trimSheet.fit},tailCentre:{value:trimSheet.tail},cabStreet:{value:probe},cabDeck:{value:upper},cabWet:lighting.wet,
       cabArea:{value:lighting.area},cabLamps:{value:lighting.map}})
-    shader.fragmentShader=varyings+`
+    shader.fragmentShader=varyings+streetCoat+cabin+wearNoise+`
       uniform samplerCube cabStreet;
       uniform sampler2D cabLamps,cabDeck;
       ${patrolLight}

@@ -3,6 +3,8 @@ import {packedFleet} from './city-fleet-detail.js'
 import {motorFinish} from './gotham-motor-finish.js'
 import {truckRows,truckSheet} from './gotham-truck-art.js'
 import {heavyVehicles} from './gotham-trucks.js'
+import {tank as vessel} from './gotham-tanker.js'
+import {tornTank,wreckFleet} from './gotham-wreckage.js'
 
 const sides=[-1,1]
 const rubber=0x191b21,black=0x242833,iron=0x464a53,aluminium=0xc3cbd1,silver=0xabb6bd
@@ -11,16 +13,19 @@ const halfTurn=Math.PI/2
 
 // Build each level once in chassis coordinates. Keep wheel bearings
 // and trim in the same draw, including the extra axle of a loaded truck.
-function workshop(level){
+function workshop(level,wreck=false){
   const pos=[],normals=[],colors=[],codes=[],pivots=[],uv=[],indices=[]
   const tint=new T.Color(),point=new T.Vector3(),n=new T.Vector3(),m=new T.Matrix4(),nm=new T.Matrix3()
   const scratch=new T.Vector3()
   const still=[0,0,0,0]
   let pivot=still
+  const pieces=wreck?[]:null
+  let section=0
   const cube=new T.BoxGeometry()
   const tube=new T.CylinderGeometry(1,1,1,[8,14,26][level])
   const bolt=new T.CylinderGeometry(1,1,1,6)
   function vertex(x,y,z,nx,ny,nz,code,u=0,v=0){
+    if(wreck)pieces.push(section)
     pos.push(x,y,z)
     normals.push(nx,ny,nz)
     codes.push(code)
@@ -69,12 +74,14 @@ function workshop(level){
     for(const [name,data,size] of [['position',pos,3],['normal',normals,3],['uv',uv,2],
       ['color',colors,3],['finish',codes,1],['wheelHub',pivots,4]])
       shell.setAttribute(name,new T.Float32BufferAttribute(data,size))
+    if(wreck)shell.setAttribute('section',new T.Float32BufferAttribute(pieces,1))
     cube.dispose()
     tube.dispose()
     bolt.dispose()
     return shell
   }
-  return {add,box,cylinder,face,sign,finish,near:level===2,mid:level>0,level,
+  return {add,box,cylinder,face,sign,finish,near:level===2,mid:level>0,level,wreck,
+    piece(index){section=index},
     hub(x,y,z,front){pivot=x==null?still:[x,y,z,front?1:-1]}}
 }
 
@@ -88,6 +95,11 @@ function chassis(b,spec){
     const z=i?d:-d
     if(mid)cylinder(0,r,z,.124,x*2,'x',iron)
     for(const s of sides){
+      if(b.wreck&&i===2&&s<0){
+        cylinder(s*(x-.36),r,z,r,.327,'x',rubber)
+        cylinder(s*x,r,z,.128,.207,'x',iron)
+        continue
+      }
       b.hub(x*s,r,z,i===0)
       cylinder(s*x,r,z,r,.34,'x',rubber)
       cylinder(s*(x+.168),r,z,r*.629,.03,'x',silver,8)
@@ -231,15 +243,15 @@ function cab(b,spec,back){
   }
 }
 
-function tank(b,spec,start){
+function tank(b,spec){
   const {box,add,mid,near,cylinder,face,sign}=b
-  const l=spec.length/2,end=l-.53,h=2.273,w=1.111
+  const l=spec.length/2,{front:start,rear:end,height:h,width:w,radius}=vessel
   const centre=(start+end)/2,length=end-start
   const segments=[10,18,32][b.level]
   const barrel=new T.CylinderGeometry(1,1,1,segments,1,true)
   const dome=new T.SphereGeometry(1,segments,Math.ceil(segments*.5))
-  add(barrel,0,h,centre,w,length,1.037,aluminium,8,halfTurn)
-  for(const z of [start,end])add(dome,0,h,z,w,1.037,.251,aluminium,8)
+  add(barrel,0,h,centre,w,length,radius,aluminium,8,halfTurn)
+  for(const z of [start,end])add(dome,0,h,z,w,radius,.251,aluminium,8)
   for(const f of [0,.267,.5,.733,1]){
     const z=start+f*length
     add(barrel,0,h,z,w+.023,.06,1.055,silver,8,halfTurn)
@@ -401,7 +413,7 @@ export function truckGeometry(spec,level){
   const back=-spec.length/2+(spec.service==='fire'?3.43:spec.service==='medic'?2.611:2.407)
   chassis(b,spec)
   cab(b,spec,back)
-  if(spec.freight==='tanker')tank(b,spec,back+.329)
+  if(spec.freight==='tanker')tank(b,spec)
   else if(spec.freight==='box')cargoBox(b,spec,back+.156)
   else rescue(b,spec,back+.053)
   return b.finish()
@@ -413,11 +425,17 @@ export function truckModels(){
     const spec={...data,palette:data.colors.map(c=>new T.Color(c))}
     const trim={truck:true,fit:new T.Vector4(),tail:new T.Vector2(...spec.lamps[1])}
     const levels=[]
-    return {spec,packed(root,count,lighting,layer){
+    function broken(root,reflected,lighting){
+      const b=workshop(1,true)
+      chassis(b,spec)
+      cab(b,spec,-spec.length/2+2.407)
+      return wreckFleet(root,reflected,lighting,tornTank(b),trim.map)
+    }
+    return {spec,broken:spec.freight==='tanker'?broken:null,packed(root,count,lighting,layer){
       const level=layer==='near'?2:layer==='middle'?1:0
       trim.map=map??=truckSheet()
       const geometry=levels[level]??=truckGeometry(spec,level)
-      return packedFleet(root,geometry,spec,count,motorFinish(lighting,layer,trim),layer+' road fleet')
+      return packedFleet(root,geometry,spec,count,motorFinish(lighting,layer,trim,spec),layer+' road fleet')
     }}
   })
 }

@@ -70,7 +70,7 @@ export const allowed = new Set([
     'gotham-surface','gotham-traffic','gotham-reflections','gotham-basin','gotham-water','gotham-water-grid','gotham-visibility','gotham-world',
     'gotham-layout','gotham-buildings','gotham-expressway','gotham-art','gotham-broadcast','gotham-scenery','gotham-streets',
     'gotham-models','gotham-motors','gotham-motor-finish','gotham-motor-trim',
-    'gotham-trucks','gotham-haulage','gotham-truck-art','gotham-dispatch',
+    'gotham-trucks','gotham-haulage','gotham-truck-art','gotham-dispatch','gotham-tanker','gotham-wreckage','gotham-running-lights',
     'gotham-incidents','gotham-chase-route','gotham-audio','gotham-response','gotham-burst','gotham-fragments','gotham-sailing','gotham-barriers',
     'gotham-people','gotham-characters','gotham-crowd','gotham-footpaths','gotham-walking','gotham-falls',
     'gotham-crimes',

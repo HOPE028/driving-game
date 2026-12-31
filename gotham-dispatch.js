@@ -78,6 +78,7 @@ export function makeRoom(traffic,units,route,player){
   // Include approaching vehicles from behind when the responders
   // are stationary. A following truck also needs time to pull out.
   const deck=route.deck&&front.s<(route.streetAt??Infinity)
+  const parked=front.attending!=null||traffic.time-(front.stopped??traffic.time)>2.4
   const behind=deck?58:22
   const start=pathIndex(pathPoints,tail.s-behind)
   for(let i=-1;i<traffic.cars.length;i++){
@@ -117,9 +118,11 @@ export function makeRoom(traffic,units,route,player){
       // when their footprint occupies the corridor. A late swerve can
       // still result in a physical collision.
       if(side<width+.09){
-        // Follow a wide car travelling in the same direction until it
-        // pulls clear. Only pass a stationary, oncoming obstruction.
-        if(car===player&&!deck&&car.speed<1&&alignment<0&&skew<.12&&side>1.62){
+        // Ease around a parked bumper where the avenue or divided
+        // highway is wide enough. Never detour onto a ramp shoulder.
+        const wide=traffic.layout?.county&&route.exit?.road.kind==='highway'
+        if(car===player&&(!deck||wide)&&car.speed<1&&skew<.12&&side>1.62&&
+            (alignment<0||traffic.layout?.county&&car.speed<.1)){
           edgeAround(route,front,at,near,Math.sign(near.dx*z-near.dz*x)*(width+.22-side))
         }
         const clearance=1.4+front.spec.length*.5+.5*(car.spec.length*Math.abs(alignment)+car.spec.width*skew)
@@ -127,6 +130,10 @@ export function makeRoom(traffic,units,route,player){
       }
       continue
     }
+    // A crew waiting at a scene only needs room beside its vehicles.
+    // Release the rest of the intersection, including the next light.
+    // Keep checking for obstacles before pulling away.
+    const local=!parked||at>=tail.s-9&&at<=front.s+11
     if(car.lane&&!car.lane.deck&&!car.crossing){
       const {end}=car.lane
       const offsetX=end.node.x-near.x,offsetZ=end.node.z-near.z
@@ -142,10 +149,34 @@ export function makeRoom(traffic,units,route,player){
     // before the intersection. Look down the planned curve before
     // the driver leaves the parallel lane, while they can still stop.
     const path=car.path
-    if(car.road&&path?.points&&path.length<55&&path.progress<1.75&&side>1.8&&
+    // The convoy can also be the one turning. Drivers in both
+    // directions must brake before drawing level with that turn.
+    if(!deck&&local&&car.road&&Math.abs(alignment)>.85&&side>width+.35&&side<8&&at>tail.s-19){
+      const reach=13+car.speed*car.speed/10
+      let crossing=false
+      for(let j=pathIndex(pathPoints,Math.max(tail.s-4,alignment>0?at:at-reach-10));j<pathPoints.length;j++){
+        const p=pathPoints[j]
+        if(p.s>Math.min(front.s+48,at+reach+10))break
+        const u=p.x-car.x,v=p.z-car.z,along=u*dx+v*dz
+        if(along>2&&along<reach&&Math.abs(u*dz-v*dx)<width+.46&&
+            Math.abs(dx*p.dz-dz*p.dx)>.4){crossing=true;break}
+      }
+      if(crossing){
+        car.pull=0
+        car.giveWay=0
+        car.yieldUntil=traffic.time+.59
+        continue
+      }
+    }
+    if(local&&car.road&&path?.points&&path.length<55&&path.progress<1.75&&side>1.8&&
         (path.start-car.s)*car.direction<37&&Math.abs(alignment)>.85&&
         path.points.some(p=>Math.abs(near.dx*(p.z-near.z)-near.dz*(p.x-near.x))<2.16)){
-      car.pull=0
+      // A driver just starting the turn may already have a front
+      // corner over the centre line. Keep space for the lead vehicle
+      // and its followers even while holding the turn.
+      const gap=side-Math.abs(car.shoulder??0)
+      car.pull=Math.sign(dz*x-dx*z)*clamp(width+.47-gap,0,.92)
+      if(side<width+.14&&at>front.s+2)front.hold=Math.min(front.hold,at-6)
       car.giveWay=0
       car.yieldUntil=traffic.time+.59
       continue
@@ -157,12 +188,19 @@ export function makeRoom(traffic,units,route,player){
       for(const unit of units){
         const approach=unit.spec.service?Math.max(0,-alignment*car.speed)*.48:0
         const space=.5*(car.spec.length+unit.spec.length)+1+approach
+        // An oncoming car partway through a turn still has to swing
+        // its rear clear. Do not accelerate into the space it needs
+        // when both drivers start rolling again.
+        if(alignment<-.58&&path?.progress>0&&path.road!==car.road&&at>unit.s+2&&at<unit.s+19){
+          unit.hold=Math.min(unit.hold,unit.s)
+        }
         if(at>unit.s+2)unit.hold=Math.min(unit.hold,at-Math.max(6,space))
       }
       // A queued turn can already be straddling the centre line when
       // the siren arrives. Let that driver finish the turn while the
       // convoy is stopped, even if the light changed in the meantime.
-      if(car.road&&skew>.24&&at>front.s+2&&at<front.s+14&&front.speed<2){
+      if(car.road&&skew>.24&&at>front.s+2&&
+          (at<front.s+14&&front.speed<2||car.speed>2&&at<front.s+front.speed*3.4)){
         car.clearUntil=traffic.time+.85
         // The last through driver may have stopped across the exit
         // of the turn. Allow that driver to ease forward as well.
@@ -175,8 +213,16 @@ export function makeRoom(traffic,units,route,player){
         continue
       }
     }
+    if(!local)continue
     if(Math.abs(alignment)<.83){
       const along=dx*x+dz*z
+      // A slip can bend away before the emergency lane. Check the
+      // whole planned turn before stopping traffic on a parallel road.
+      if(!deck&&path?.points&&path.road!==car.road&&path.length<55&&along>width+1&&
+          (path.start-car.s)*car.direction<along){
+        const sign=Math.sign(near.dx*z-near.dz*x)
+        if(path.points.every(p=>sign*(near.dx*(near.z-p.z)-near.dz*(near.x-p.x))>width+.7))continue
+      }
       const waiting=car.speed<.8&&side>extent+1.18&&along>0
       if(along>45||(!waiting&&along<5.5+car.speed**2/12))continue
       car.giveWay=0
@@ -233,7 +279,8 @@ export class RescueDispatch{
     if(this.units.some(c=>c.spec===spec))return
     const direction=call?.yaw??player.yaw
     const target=call?{...call,yaw:direction+(this.attempt%3===2?Math.PI*.5:0)}:player
-    const style=call?(this.attempt%2?'approach':'pass'):['cross','away','pass','turn'][this.attempt%4]
+    const backup=call&&this.units.some(c=>Number.isFinite(c.at)&&!c.loose)
+    const style=backup&&!this.attempt?'cross':call?(this.attempt%2?'approach':'pass'):['cross','away','pass','turn'][this.attempt%4]
     const route=chaseRoute(layout,target,style,random,{lead:0,stations:[0],observer:player,inView:events.inView})
     if(!route)return
     let at=Infinity
@@ -259,6 +306,7 @@ export class RescueDispatch{
     traffic.cars.push(unit)
     this.units.push(unit)
     this.calls.delete(unit.response)
+    if(call)this.check=traffic.time+3.8
     this.turn=(this.services.indexOf(spec)+1)%this.services.length
     this.attempt=0
     this.next=traffic.time+(events.chaos?12:22)+random()*(events.chaos?7:13)
@@ -296,7 +344,8 @@ export class RescueDispatch{
       if(!car.loose){
         // Stop short of the wreck, keep the beacons on while attending,
         // then depart under power when traffic clears.
-        if(car.s>=car.at-.36&&car.speed<.65)car.attending??=time
+        if(car.speed<.65&&(car.s>=car.at-.36||
+            car.s>=car.at-12&&car.stopped!=null&&time-car.stopped>1.5))car.attending??=time
         if(car.attending!=null&&time-car.attending>12){
           car.at=Infinity
           car.attending=null

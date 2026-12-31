@@ -89,10 +89,11 @@ function directions(path,start,end=path.length){
 // for the whole convoy. A blocked lane still requires a full stop.
 export function edgeAround(route,front,at,near,shift){
   const space=at-front.s
-  if(space<18||space>58||Math.abs(shift)>.68||Math.abs(at-route.detour)<42)return
+  const wide=route.deck&&route.exit?.road.kind==='highway'
+  if(space<18||space>(wide?90:58)||Math.abs(shift)>(wide?1.06:.68)||Math.abs(at-route.detour)<42)return
   const {path}=route
   // A long wheelbase needs to be parallel before the cabins meet.
-  const span=Math.min(16,space-11)
+  const span=Math.min(wide?42:16,space-11)
   const entry=at-9,leave=at+9
   const i=pathIndex(path,entry-span)
   if(i<1||i===path.length)return
@@ -108,6 +109,42 @@ export function edgeAround(route,front,at,near,shift){
   directions(path,i-1,Math.min(j+1,path.length))
 }
 
+// A county avenue can finish at a fork. Continue through an actual
+// surveyed arm, favouring the straightest paved route. A port on an
+// elevated road is usable only where it reaches street level.
+function continueStreet(layout,exit,join,points){
+  const {road,dir}=exit
+  if(join.y>.6||road.closed&(dir>0?2:1))return
+  const end=dir>0?road.length:0
+  const port=road.ports?.[dir>0?1:0].find(p=>p.s===end)
+  const cut=road.cuts?.at(dir>0?-1:0)
+  const node=port?.node??(dir>0?road.to:road.from)?.node??cut?.node
+  if(!node?.arms||dist(node,join)>17)return
+  let best=-.38,target,arc
+  for(const {road:next,s} of node.arms){
+    if(next===road||next.service||next.beach||next.level)continue
+    for(const sign of [1,-1]){
+      if(next.oneWay&&next.oneWay!==sign||run(next,s,sign)<100)continue
+      const to=line(next,s+sign*13,sign)
+      const b=point(to,0,false),q=next.sample(to.s)
+      const alignment=(join.dx*q.nz-join.dz*q.nx)*sign
+      if(alignment<=best||dist(b,join)>29)continue
+      const curve=[]
+      for(let i=1;i<=12;i++){
+        const t=i/12,u=1-t
+        const x=u*u*join.x+2*u*t*node.x+t*t*b.x
+        const z=u*u*join.z+2*u*t*node.z+t*t*b.z
+        const hit=layout.locate(x,z,0)
+        if(hit.surface!=='asphalt'||Math.abs(hit.baseY)>.8)break
+        curve.push({x,y:hit.baseY,z,level:0})
+      }
+      if(curve.length===12){best=alignment;target=to;arc=curve}
+    }
+  }
+  if(arc)points.push(...arc)
+  return target
+}
+
 // Keep a driver following the convoy from reaching an artificial stop
 // at the end of the original planning distance. Add to the same route
 // so stations, pursuit spacing and the location of a call stay valid.
@@ -121,9 +158,15 @@ export function extendRoute(layout,route,car){
   const join=path[i]
   const points=[join]
   let end=exit.ahead-(road.stop?44:9)
-  if(end<1){
+  if(end<1&&layout.county){
+    exit=continueStreet(layout,exit,join,points)
+    if(!exit){route.exit=null;return}
+    end=exit.ahead-9
+    if(deck)route.streetAt=join.s
+    deck=false
+  }else if(end<1){
     route.exit=null
-    if(layout.county||!deck)return
+    if(!deck)return
     // A Midtown expressway can feed straight onto a surface street.
     // Require an aligned, adjacent continuation at street level.
     const p=road.sample(dir>0?road.length:0)

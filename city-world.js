@@ -63,7 +63,7 @@ export async function loadCity(options={}){
     if(city.id==='gotham')tour.incidents=new StreetIncidents(city,tour.specs,options.action,options.traffic)
     const puddles=ultra?streets.reflected:null
     const response=tour.incidents?.fleet&&emergencyLights(root,puddles,streets.finish.streetLight,tour.incidents,options.reducedMotion)
-    const fire=tour.incidents?.full?
+    const fire=tour.incidents?
       explosionView(root,puddles,streets.finish.streetLight,tour.incidents,options.reducedMotion):null
     tour.activity=crowd?.activity
     tour.guide=waypoints(city)
@@ -132,7 +132,11 @@ export async function loadCity(options={}){
         // here so the first moving car doesn't stall the driving camera.
         spray?.warm()
         prepare.warming=true
-        try{draw()}finally{prepare.warming=false}
+        fire?.warm(true)
+        try{draw()}finally{
+          fire?.warm(false)
+          prepare.warming=false
+        }
       },
       quietHorns(){ambience?.quiet()},
       updateCityAudio(sound,car,cockpit,horn){

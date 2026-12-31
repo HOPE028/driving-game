@@ -2,6 +2,7 @@ import {initialize,capture} from './city-traffic.js'
 import {clamp} from './gotham-network.js'
 import {chaseRoute,chasePoint,extendRoute} from './gotham-chase-route.js'
 import {makeRoom,pose,RescueDispatch,safeEntry} from './gotham-dispatch.js'
+import {rupture,ruptures} from './gotham-tanker.js'
 
 const sq=(a,b)=>(a.x-b.x)**2+(a.z-b.z)**2
 const range=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z,(a.groundY??0)-(b.groundY??0))
@@ -17,6 +18,7 @@ export class StreetIncidents{
     this.units=[]
     this.cues=[]
     this.blasts=[]
+    this.contacts=[]
     this.interval=this.chaos?12:density==='rush'?32:density==='quiet'?71:46
     if(mode==='off'||density==='empty'||!specs.length)return
     const available=names=>names.map(id=>specs.find(s=>s.id===id)).filter(Boolean)
@@ -44,6 +46,7 @@ export class StreetIncidents{
     traffic.incidents=this
     this.cues.length=0
     this.blasts.length=0
+    this.contacts.length=0
     this.burned=new WeakSet()
     this.nextBlast=0
     this.crash=this.disturbance=null
@@ -82,32 +85,45 @@ export class StreetIncidents{
     this.witnessAt=Math.max(this.witnessAt,time+(witness?3.2:.46))
     this.cue(witness?'alarm':power>.51?'scream':'hurt',pose.x,y,pose.z,power,voice)
   }
-  explode(x,y,z,power){
+  explode(x,y,z,power,fuel=false){
     const {time}=this.traffic
-    if(!this.full||time<this.nextBlast)return false
+    if(!this.full||!fuel&&time<this.nextBlast)return false
     this.nextBlast=time+(this.chaos?1.35:3.4)
     const blast=this.cue('blast',x,y,z,power)
+    blast.fuel=fuel
     blast.radius=14+power*18
     this.blasts.push(blast)
+    if(this.blasts.length>4)this.blasts.shift()
     this.responders?.request('fire',blast)
     return true
   }
   impact(hit,y,object,a,b){
     const {time}=this.traffic
-    if(hit.closing<8)return
-    if(this.full&&time>=this.nextBlast){
-      const tanker=a?.spec?.freight==='tanker'?a:b?.spec?.freight==='tanker'?b:null
-      const chase=a?.response?a:b?.response?b:null
-      const electric=hit.breaks&&(object?.kind==='signal'||object?.kind==='lamp')
-      const source=electric?object:tanker??chase??b
-      // A crushed fuel tank, broken transformer or violent pile-up can
-      // ignite once. Scrapes and repeat contacts during settling cannot.
-      const threshold=electric?19:tanker?13:chase?19:this.chaos?24:39
-      if(source&&(!hit.breaks||electric)&&hit.closing>=threshold&&!this.burned.has(source)){
-        const power=electric?.49:tanker?1.56:Math.min(1.16,.62+hit.closing*.011)
-        if(this.explode(hit.x,y+(electric?.28:.57),hit.z,power))this.burned.add(source)
+    if(hit.closing<.4||hit.closing<4&&!(hit.slide>8))return
+    // Chaos schedules more incidents. It does not turn a hard collision
+    // into an incendiary event. A second loaded tanker can rupture even
+    // during the cooldown for unrelated street explosions.
+    let ignited=false
+    if(this.full&&hit.closing>=15){
+      for(const car of [a,b]){
+        if(!ruptures(car,hit)||this.burned.has(car))continue
+        this.burned.add(car)
+        let point={x:hit.x,y:y+1.8,z:hit.z}
+        if(Number.isFinite(car.x+car.z+car.yaw)){
+          this.traffic.dislodge(car)
+          point=rupture(car,hit,time,this.layout)
+        }
+        this.explode(point.x,point.y,point.z,1.56+clamp((hit.closing-20)/105,0,.32),true)
+        ignited=true
       }
     }
+    if(!ignited&&!hit.breaks&&!this.contacts.some(p=>time-p.time<.19&&sq(p,hit)<9)){
+      const power=clamp((hit.closing-4)/26)
+      const vx=((a?.vx??0)+(b?.vx??0))*.5,vz=((a?.vz??0)+(b?.vz??0))*.5
+      this.contacts.push({x:hit.x,y:y+.49,z:hit.z,time,power,vx,vz,slide:hit.slide??0})
+      if(this.contacts.length>6)this.contacts.shift()
+    }
+    if(hit.closing<8)return
     if(hit.closing>13&&(!object||object.bolted))this.responders?.request('medic',{...hit,y,yaw:a?.yaw})
     if(time-this.crash?.time<.35)return
     if(object?.kind==='pylon'||object?.streetId&&!object.bolted&&!object.shards)return
@@ -179,6 +195,7 @@ export class StreetIncidents{
     const {traffic,units,route,random}=this
     const {time}=traffic
     while(this.blasts.length&&time-this.blasts[0].time>4.6)this.blasts.shift()
+    while(this.contacts.length&&time-this.contacts[0].time>1.85)this.contacts.shift()
     if(!this.fleet)return
     this.responders?.step(dt,player)
     if(this.flare&&time>=this.flare.end){

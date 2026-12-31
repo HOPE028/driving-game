@@ -2,6 +2,7 @@ import {CountyTraffic} from './gotham-traffic.js'
 import {CityTraffic} from './city-traffic.js'
 import {CityCruise} from './city-cruise.js'
 import {BarrierDamage} from './gotham-barriers.js'
+import {stepWreck} from './gotham-tanker.js'
 import {noteImpact} from './city-rejoin.js'
 import {applyContactDamage} from './vehicle-contact.js'
 import {collide,hull,settle,speedAfterImpact,syncGround,vehicleHit} from './impact-physics.js'
@@ -79,7 +80,7 @@ export class CityTour {
   trafficImpact(trial,car,hit,vx,vz){
     const {time}=this.traffic
     noteImpact(car,hit,time)
-    if(!trial.damageEnabled)return
+    if(!trial.damageEnabled||car.wreck)return
     const speed=dentTraffic(car,hit,vx,vz)
     if(!(speed>5)||time<(car.nextBurst??0))return
     car.nextBurst=time+.22
@@ -99,7 +100,6 @@ export class CityTour {
         const debris=this.props?.debris
         debris?.burst?.('rail',x,car.groundY+.7,z,nx,nz,closing,false,null,trial.road.index)
         debris?.burst?.('barrier',x,car.groundY+.45,z,nx,nz,closing,false,null,trial.road.index)
-        if(this.incidents?.chaos&&closing>30)this.incidents.explode(x,car.groundY+.36,z,.67)
       }
       this.incidents?.impact(result,car.groundY,hit.object,car)
       if(car!==trial.car)this.trafficImpact(trial,car,result,vx,vz)
@@ -138,6 +138,7 @@ export class CityTour {
     this.incidents?.step(dt,car)
     for(const other of traffic.loose){
       coast(other,dt,car.wetness)
+      if(other.wreck)stepWreck(other,dt,track,this.props?.debris)
       if(!other.response)traffic.recycle(other,car)
     }
     if(!trial.water){

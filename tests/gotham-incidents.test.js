@@ -10,7 +10,7 @@ import {countyStarts} from '../gotham-county.js'
 import {gotham} from '../gotham-layout.js'
 import {chasePoint,chaseRoute} from '../gotham-chase-route.js'
 import {StreetIncidents} from '../gotham-incidents.js'
-import {sirenBuffer} from '../gotham-audio.js'
+import {sirenBuffer,tankerBuffer} from '../gotham-audio.js'
 
 const spec=CARS.find(c=>c.id==='r35')
 const fleet=['estate-car','family-sedan','suv'].map(id=>({...spec,id,width:1.86,length:4.81}))
@@ -216,6 +216,23 @@ test('Off and empty traffic suppress pursuits, Chases retains sirens without gun
     events.cry(car,1.45,'man-with-afro',.9)
     assert.equal(events.cues.some(c=>c.kind==='scream'),mode==='full')
   }
+})
+
+test('the tank tear decays and the separate venting loop closes without a click',()=>{
+  const ctx={sampleRate:24000,createBuffer(_,n){
+    const data=new Float32Array(n)
+    return {getChannelData:()=>data}
+  }}
+  const tear=tankerBuffer(ctx,false).getChannelData(0)
+  const fire=tankerBuffer(ctx,true).getChannelData(0)
+  for(const clip of [tear,fire]){
+    assert.ok(clip.every(n=>Math.abs(n)<.92))
+    assert.ok(clip.some(n=>Math.abs(n)>.43))
+    assert.equal(Math.abs(clip[0])+Math.abs(clip.at(-1)),0)
+  }
+  const energy=samples=>samples.reduce((sum,n)=>sum+n*n,0)
+  assert.ok(energy(tear.slice(0,6000))>energy(tear.slice(-6000))*5)
+  assert.ok(energy(fire.slice(-6000))>energy(fire.slice(0,6000))*.3)
 })
 
 test('patrol wail, yelp and air call have clean loop boundaries and bounded samples',()=>{
