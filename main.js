@@ -199,6 +199,7 @@ const phoneMenu=new PhoneMenu({
   get garage(){return mode==='garage'},
   get loading(){return mode==='loading'},
   get lobby(){return mode==='garage'&&!!race?.net.state&&!race.net.state.setup},
+  get choosingRace(){return panel==='ai'&&!!ai?.finish},
   describe(){
     const finished=ai?.finish||race?.active&&(race.finish||race.leaveReason)
     return {
@@ -207,6 +208,9 @@ const phoneMenu=new PhoneMenu({
       rain:prefs.rain,paints:CARS.map(spec=>prefs.paints[spec.id]??0),
       ai:[el('aiDifficulty').querySelector(`[value="${prefs.aiDifficulty}"]`)?prefs.aiDifficulty:'normal',
         validLaps(prefs.aiLaps)?prefs.aiLaps:defaultLaps,prefs.aiContact===true,prefs.aiCrashSimulator],
+      raceAgain:this.choosingRace?[el('aiDifficulty').value,
+        el('aiLaps').validity.valid?el('aiLaps').valueAsNumber:prefs.aiLaps,
+        el('aiContact').value==='on',el('aiCrashSimulator').value==='on']:undefined,
       error:el('loadError').hidden?'':el('loadError').textContent,
       mapError:!el('loadError').hidden&&el('loadError').dataset.source==='map',
       lobby:mode==='garage'?race?.net.state??null:null,
@@ -226,6 +230,14 @@ const phoneMenu=new PhoneMenu({
     Object.assign(prefs,change)
     save()
     if(panel==='ai')openPanel('ai')
+  },
+  editRace(name,value){
+    if(name==='startAgain')return el('aiStart').click()
+    if(name==='cancelAgain')return back()
+    const id={difficulty:'aiDifficulty',laps:'aiLaps',contact:'aiContact',crashSimulator:'aiCrashSimulator'}[name]
+    if(!id)return
+    el(id).value=typeof value==='boolean'?(value?'on':'off'):value
+    if(name==='laps')syncLapButtons()
   },
   look(kind,id){
     if(kind==='car')return lookAtCar(CARS.findIndex(spec=>spec.id===id))
@@ -273,12 +285,12 @@ const phoneMenu=new PhoneMenu({
     else if(name==='race'&&!net.submit.hidden)net.submit.click()
     else if(name==='leave'){net.close();closeAll()}
   },
-  resume(){if(mode==='drive'&&menu.open&&!game.trial.water?.ended&&!game.trial.practice?.result){closeAll();syncAudio();audioGesture()}},
-  restart(){if(mode==='drive'&&!race.active)restart()},
+  resume(){if(mode==='drive'&&menu.open&&!ai?.finish&&!game.trial.water?.ended&&!game.trial.practice?.result){closeAll();syncAudio();audioGesture()}},
+  restart(){if(mode==='drive'&&!race.active&&!ai?.finish)restart()},
   repair:resetFromSettings,
   exit(){if(mode==='drive')garage();else if(mode==='replay')exitReplay()},
   get canSetRematch(){
-    return !el('rematchCrashRule').hidden&&!!(ai?.finish||race?.active&&race.net.lobby.canEditRematch)
+    return !el('rematchCrashRule').hidden&&race?.active&&race.net.lobby.canEditRematch
   },
   rematchCrash(enabled){
     if(!this.canSetRematch)return
@@ -287,7 +299,8 @@ const phoneMenu=new PhoneMenu({
     select.dispatchEvent(new Event('change'))
   },
   again(){
-    if(ai?.finish||game?.trial.water?.ended||game?.trial.practice?.result)restart()
+    if(ai?.finish&&!menu.open)openPanel('ai')
+    else if(game?.trial.water?.ended||game?.trial.practice?.result)restart()
     else if(race.active&&!el('rematch').hidden)el('rematch').click()
   }
 },packet=>phone.send(packet))
@@ -1051,7 +1064,7 @@ function resetFromSettings(){
   if(canResetFromSettings())recoverCar()
 }
 function resetShortcut(){
-  if(game.trial.practice||!game.car.parts||ai?.finish)return restart()
+  if(game.trial.practice||!game.car.parts)return restart()
   if(game.duel&&!game.trial.canRepairRace)return
   recoverCar()
 }
@@ -1174,6 +1187,11 @@ async function showDrills(index){
     label('drillLoading','Could not prepare this drill. Close this panel and try again.')
   }
 }
+function syncLapButtons(){
+  const laps=el('aiLaps')
+  el('aiFewer').disabled=laps.valueAsNumber<=Number(laps.min)
+  el('aiMore').disabled=laps.valueAsNumber>=Number(laps.max)
+}
 function openPanel(id,condition){
   phone.nextState=0
   if(wheelCard.start.open)return
@@ -1186,6 +1204,8 @@ function openPanel(id,condition){
   if(panel==='phone'&&id!=='phone')wheelCard.close()
   if(id==='detail'&&!condition&&prefs.soloMap==='city')id='city'
   panel=id
+  if(id==='ai')menu.setAttribute('aria-labelledby','aiTitle')
+  else menu.removeAttribute('aria-labelledby')
   if(id==='water'){
     const drop=game.trial.water
     label('waterPlace',drop.land?'Gotham City':'Gotham Harbor')
@@ -1202,9 +1222,12 @@ function openPanel(id,condition){
   }
   if(id==='detail')showDetail(condition??garageMapId())
   if(id==='ai'){
+    label('aiTitle',ai?.finish?'Race again':'AI race')
+    el('aiCancel').hidden=!ai?.finish
     label('aiCar',game.car.spec.displayName)
     label('aiWeather',conditionsLabel())
     el('aiLaps').value=validLaps(prefs.aiLaps)?prefs.aiLaps:defaultLaps
+    syncLapButtons()
     const difficulty=el('aiDifficulty')
     difficulty.value=prefs.aiDifficulty
     if(!difficulty.value)difficulty.value='normal'
@@ -1253,13 +1276,16 @@ function openPanel(id,condition){
   if(id==='settings')el('presetsTab').click()
   else if(id==='drills')showDrills(condition)
   else if(id==='drillResult')el('drillRetry').focus({preventScroll:true})
+  else if(id==='ai'&&ai?.finish)el('aiStart').focus({preventScroll:true})
   else if(id==='water')el('driveAgain').focus()
   else if(id==='tracks')showTracks(race.net.visible?world.track.id:garageMapId(),race.net.visible,pickTrack,prefs.cityDrive?.district)
   else if(id==='city')el('cityOrigin').focus({preventScroll:true})
   else if(id==='detail')menu.querySelector('[data-detail][aria-pressed=true]').focus()
   else if(id==='lobby'&&race.net.lobby.link)race.net.status.focus({preventScroll:true})
   else el('dismiss').focus()
-  menu.scrollTop=0;syncAudio()
+  menu.scrollTop=0
+  // The finish shot owns the engine fade while the next grid is being set up.
+  if(!ai?.finish)syncAudio()
 }
 function closeAll(){
   resetError=''
@@ -1274,6 +1300,11 @@ function closeAll(){
   panel='';last=0
 }
 function back(){
+  if(panel==='ai'&&ai?.finish){
+    closeAll()
+    el('raceAgain').focus({preventScroll:true})
+    return
+  }
   if(mode==='drive'&&game.trial.practice?.result){
     if(panel==='drillResult')return openPanel('drills')
     return openPanel('drillResult')
@@ -1299,6 +1330,11 @@ function action(name,event){
     return
   }
   if(menu.open){
+    if(panel==='ai'&&ai?.finish){
+      if(name==='start')el('aiStart').click()
+      if(name==='pause')back()
+      return
+    }
     if(panel==='drillResult'){
       if(name==='garage')return garage()
       if(name==='start'||name==='reset'||name==='restart')return restart()
@@ -1351,7 +1387,10 @@ function action(name,event){
     return
   }
   if(ai&&(name==='garage'||ai.finish&&name==='pause'))return garage()
-  if(ai?.finish&&name!=='reset')return
+  if(ai?.finish){
+    if(name==='reset'||name==='start')openPanel('ai')
+    return
+  }
   if(race.active){
     if(name==='garage'||name==='pause'&&(race.finish||race.leaveReason))return garage()
     if(race.finish||race.leaveReason)return
@@ -1709,11 +1748,6 @@ function inputs(){
   for(const b of all('[data-action]'))b.onclick=()=>action(b.dataset.action)
   el('repairCar').onclick=()=>action('reset')
   el('resetCar').onclick=resetFromSettings
-  el('rematchCrashSimulator').addEventListener('change',event=>{
-    if(!ai?.finish)return
-    prefs.aiCrashSimulator=event.target.value==='on'
-    save()
-  })
   el('raceMenu').onclick=()=>action('pause')
   function practiceLine(checked){
     prefs.practiceLine=checked
@@ -1792,6 +1826,12 @@ function inputs(){
     }
   }
   el('dismiss').onclick=back
+  el('aiCancel').onclick=back
+  el('aiLaps').oninput=syncLapButtons
+  for(const [id,step] of [['aiFewer',-1],['aiMore',1]])el(id).onclick=()=>{
+    el('aiLaps').stepUp(step)
+    syncLapButtons()
+  }
   el('aiStart').onclick=()=>{
     if(!el('aiLaps').reportValidity())return
     prefs.aiDifficulty=el('aiDifficulty').value
@@ -1799,11 +1839,17 @@ function inputs(){
     prefs.aiContact=el('aiContact').value==='on'
     prefs.aiCrashSimulator=el('aiCrashSimulator').value==='on'
     save()
+    if(ai?.finish)return restart()
     closeAll()
     action('ai')
   }
   el('aiLaps').onkeydown=e=>{
-    if(e.key==='Enter'){e.preventDefault();el('aiStart').click()}
+    if(e.key==='Enter'){
+      // The same Enter must not reach the new race's Skip intro shortcut.
+      e.preventDefault()
+      e.stopPropagation()
+      if(!e.repeat)el('aiStart').click()
+    }
   }
   el('drive').onclick=()=>action('start')
   const pace=el('cruiseButton')
@@ -1858,7 +1904,7 @@ function inputs(){
     if(e.code==='F8'&&(phone.owned||!wheelCard.warning.hidden)){e.preventDefault();manualControls();return}
     // A held key must neither activate the dialog nor reapply a cleared
     // driving input when the dialog closes. Keep arrow navigation in menus.
-    if(race.active&&e.repeat&&(menu.open?['Escape','Enter','Space']:driveKeys).includes(e.code)){
+    if((race.active||ai?.finish)&&e.repeat&&(menu.open?['Escape','Enter','Space']:driveKeys).includes(e.code)){
       e.preventDefault()
       return
     }
@@ -1917,7 +1963,7 @@ function inputs(){
     const command=e.code==='Key'+prefs.shiftUp?'up':e.code==='Key'+prefs.shiftDown?'down':
       e.code==='Key'+prefs.carplay?'carplay':e.code==='Key'+prefs.lamp?'lights':keys[e.code]
     if(command==='controls'){if(!race.active&&!ai?.finish)openPanel('controls');return}
-    if(e.code==='Space'&&e.target.closest?.('#garage footer button'))return
+    if(e.code==='Space'&&e.target.closest?.('#garage footer button,#result button'))return
     if(e.code==='Enter'&&document.activeElement.matches('a[href],button:focus-visible,select'))return
     const hornKey=mode==='drive'&&game.trial.touring&&e.code==='Key'+prefs.horn
     const cruiseKey=mode==='drive'&&game.trial.touring&&!phone.owned&&(e.code==='Digit1'||e.code==='Numpad1')
@@ -2245,7 +2291,7 @@ function frame(now){
       game.renderScene()
       monitor(now)
     }else if(lastSample)resetMeter()
-  }else if(mode==='drive'&&(!menu.open||race.active)){
+  }else if(mode==='drive'&&(!menu.open||race.active||ai?.finish)){
     // Resizing clears the canvas. Apply the monitor's decision immediately
     // before drawing, never after presenting a frame or during a pause.
     if(resizePending)resize()
@@ -2274,7 +2320,7 @@ function frame(now){
     else game.step(dt,input)
     const crossed=ai?.finish||race.active&&race.finish
     const finished=crossed||race.active&&race.leaveReason
-    if(finished&&menu.open)closeAll()
+    if(finished&&menu.open&&panel!=='ai')closeAll()
     if(finished||menu.open||game.trial.water)cameraControls.clear()
     else cameraControls.update(dt,held,phone.owned?phoneRear:pad.lookBehind)
     if(crossed){

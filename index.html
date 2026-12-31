@@ -60,7 +60,7 @@
 <link rel="stylesheet" href="tracks.css?v=maps1">
 <link rel="stylesheet" href="replay.css?v=combined1">
 <link rel="stylesheet" href="pace.css?v=wheel1">
-<link rel="stylesheet" href="ai-race.css?v=maps1">
+<link rel="stylesheet" href="ai-race.css?v=again1">
 <link rel="stylesheet" href="wheel-face.css?v=upright1">
 <link rel="stylesheet" href="wheel-card.css?v=upright1">
 <link rel="stylesheet" href="drift.css?v=maps1">
@@ -329,7 +329,7 @@
   "./city-cruise.js":"./city-cruise.js?v=sweep1",
   "./city-hud.js":"./city-hud.js?v=gothamResponse1",
   "./reflections.js":"./reflections.js?v=driver1",
-  "./phone-menu.js":"./phone-menu.js?v=crashrace1",
+  "./phone-menu.js":"./phone-menu.js?v=again1",
   "./finishes.js":"./finishes.js?v=pits1",
   "./track-art.js":"./track-art.js?v=practice1",
   "./phone-wheel.js":"./phone-wheel.js?v=gothamNight1",
@@ -338,7 +338,7 @@
   "./wheel-face.js":"./wheel-face.js?v=upright1",
   "./wheel-options.js":"./wheel-options.js?v=presets1",
   "./settings-presets.js":"./settings-presets.js?v=presets1",
-  "./wheel-protocol.js":"./wheel-protocol.js?v=gothamNight1",
+  "./wheel-protocol.js":"./wheel-protocol.js?v=again1",
   "./wheel-tilt.js":"./wheel-tilt.js?v=practice45",
   "./vendor/qrcode.mjs":"./vendor/qrcode.mjs?v=wheel1",
   "./scene-scale.js":"./scene-scale.js?v=gothamNight1",
@@ -472,7 +472,7 @@
   "./eifel.js":"./eifel.js?v=monaco1",
   "./eifel-scenery.js":"./eifel-scenery.js?v=grandtour1",
   "./ai-drivers.js":"./ai-drivers.js?v=raceparts1",
-  "./ai-race.js":"./ai-race.js?v=finish1",
+  "./ai-race.js":"./ai-race.js?v=again1",
   "./ai-view.js":"./ai-view.js?v=raceparts1",
   "./cameras.js":"./cameras.js?v=rocket1",
   "./observation-wheel.js":"./observation-wheel.js?v=combined1",
@@ -773,7 +773,7 @@
       </label>
       <button id="resultExit" data-action="garage">Garage</button>
       <button id="rematch" hidden>Rematch</button>
-      <button id="raceAgain" data-action="reset" hidden>Race again</button>
+      <button id="raceAgain" data-open="ai" aria-haspopup="dialog" aria-controls="aiPanel" hidden>Race again</button>
     </div>
   </div>
   <div id="fps" hidden></div>
@@ -1215,7 +1215,7 @@
   </section>
   <section id="aiPanel" hidden>
     <div class="small"><span data-track-name></span> · <span id="aiWeather"></span></div>
-    <h2>AI race</h2>
+    <h2 id="aiTitle">AI race</h2>
     <div class="race-format">Six AI rivals in identical cars <i></i> <strong id="aiCar"></strong></div>
     <div class="ai-options">
       <label>Difficulty
@@ -1226,9 +1226,14 @@
           <option value="pro">Pro</option>
         </select>
       </label>
-      <label>Laps
-        <input id="aiLaps" type="number" inputmode="numeric" min="1" max="99" step="1" value="3" required>
-      </label>
+      <div>
+        <label for="aiLaps">Laps</label>
+        <div class="ai-laps">
+          <button id="aiFewer" aria-label="Fewer laps">−</button>
+          <input id="aiLaps" type="number" inputmode="numeric" min="1" max="99" step="1" value="3" required>
+          <button id="aiMore" aria-label="More laps">+</button>
+        </div>
+      </div>
       <label>Vehicle contact
         <select id="aiContact">
           <option value="off">No contact</option>
@@ -1248,7 +1253,10 @@
       <span>Drivers brake late, hit their marks consistently and take tighter gaps.</span>
       <span>Drivers react in about a tenth of a second and take a precise line through each turn.</span>
     </p>
-    <button id="aiStart" class="primary">Start race <svg aria-hidden="true"><use href="#go"/></svg></button>
+    <div class="ai-actions">
+      <button id="aiCancel" hidden>Cancel</button>
+      <button id="aiStart" class="primary">Start race <svg aria-hidden="true"><use href="#go"/></svg></button>
+    </div>
   </section>
   <section id="phonePanel" aria-labelledby="phoneTitle" hidden></section>
   <section id="waterPanel" aria-labelledby="waterTitle" hidden>
@@ -1600,7 +1608,7 @@
     <a href="CREDITS.md" target="_blank">Full credits and technical references</a>
   </section>
 </dialog>
-<script type="module" src="main.js?v=finish1" id="gameModule"></script>
+<script type="module" src="main.js?v=again1" id="gameModule"></script>
 <script>
 // A failed static import prevents main.js from running its own startup handler.
 document.getElementById('gameModule').addEventListener('error',()=>{

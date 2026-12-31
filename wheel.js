@@ -13,7 +13,7 @@ import { WheelLink } from './wheel-link.js'
 import { WheelScanner } from './wheel-scan.js'
 import { DrivingSettings } from './wheel-settings.js'
 import { WheelMenu } from './wheel-menu.js'
-import { cityLoadDeadline, codeFrom, keyFrom, keyHash, readCar, readMusic, validTuning } from './wheel-protocol.js'
+import { cityLoadDeadline, codeFrom, difficulties, keyFrom, keyHash, readCar, readMusic, validTuning } from './wheel-protocol.js'
 import { Coaching, loadProfile, saveProfile, defaults } from './wheel-profile.js'
 import { buildFace, buildTilt } from './wheel-face.js'
 import { WheelSetup } from './wheel-setup.js'
@@ -120,9 +120,11 @@ function showMode() {
     replay: ['Replay on the game screen', ['garage', 'Exit replay']],
   }[mode] ?? ['']
   el('stopped').hidden = !title
-  const text = JSON.stringify([title, buttons, !!race?.settings])
+  const again = mode === 'finish' && race?.raceAgain
+  const text = JSON.stringify([title, buttons, !!race?.settings, again])
   if (showMode.text === text) return
   showMode.text = text
+  if (again) return showRaceAgain(again)
   el('stopped').replaceChildren(Object.assign(document.createElement('b'), { textContent: title }), ...buttons.map(([name, label, value], index) => {
     const button = Object.assign(document.createElement('button'), { textContent: label })
     button.onclick = () => {
@@ -147,6 +149,37 @@ function showMode() {
     if (index === 0) button.className = 'primary'
     return button
   }))
+}
+// Keep the buttons in place while the game echoes edits from either screen.
+function showRaceAgain([difficulty, laps, contact, simulator]) {
+  const panel = el('stopped')
+  if (!el('againLaps')) panel.innerHTML = `
+    <b>Race again</b>
+    <button id="againLess" aria-label="Fewer laps">−</button>
+    <output id="againLaps"></output>
+    <button id="againMore" aria-label="More laps">+</button>
+    ${difficulties.map(level => `<button data-level="${level}">${level[0].toUpperCase() + level.slice(1)}</button>`).join('')}
+    <button id="againContact">Contact · <span></span></button>
+    <button id="againCrash">Crash simulator · <span></span></button>
+    <button id="cancelAgain">Cancel</button>
+    <button id="startAgain" class="primary">Start race</button>`
+  const send = (name, value) => () => { feel.tick(); pick(name, value) }
+  el('againLaps').value = laps + (laps === 1 ? ' lap' : ' laps')
+  el('againLess').disabled = laps <= 1
+  el('againMore').disabled = laps >= 99
+  el('againLess').onclick = send('laps', laps - 1)
+  el('againMore').onclick = send('laps', laps + 1)
+  for (const button of panel.querySelectorAll('[data-level]')) {
+    button.setAttribute('aria-pressed', String(button.dataset.level === difficulty))
+    button.onclick = send('difficulty', button.dataset.level)
+  }
+  for (const [button, name, on] of [[el('againContact'), 'contact', contact], [el('againCrash'), 'crashSimulator', simulator]]) {
+    button.setAttribute('aria-pressed', String(on))
+    button.querySelector('span').textContent = on ? 'On' : 'Off'
+    button.onclick = send(name, !on)
+  }
+  el('cancelAgain').onclick = send('cancelAgain')
+  el('startAgain').onclick = send('startAgain')
 }
 const pick = (name, value) => link.send({ type: 'pick', do: name, value })
 let turned = 0

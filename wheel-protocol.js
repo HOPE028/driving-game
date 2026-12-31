@@ -8,7 +8,7 @@ import { validCitySetup } from './city-starts.js'
 import { defaultDead, practiceTurns, wheelSteer } from './wheel-tilt.js'
 
 // Raise this when the messages change. Mismatched pages ask for a refresh.
-export const version = 8
+export const version = 9
 export const namespace = 'velocity-wheel-v1-'
 export const actions = new Set(['start', 'pause', 'camera', 'rocket'])
 const music = new Set(['toggle', 'next', 'previous', 'shuffle', 'song', 'seek'])
@@ -73,6 +73,7 @@ const picks = {
   rain: on => typeof on === 'boolean', contact: on => typeof on === 'boolean',
   crashSimulator: on => typeof on === 'boolean',
   rematchCrash: on => typeof on === 'boolean',
+  startAgain: always, cancelAgain: always,
   repair: pause => Number.isSafeInteger(pause) && pause > 0,
   laps: n => Number.isInteger(n) && n >= 1 && n <= 99,
   difficulty: name => difficulties.includes(name),

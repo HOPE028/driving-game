@@ -1,4 +1,4 @@
-# Velocity Wheel protocol v8
+# Velocity Wheel protocol v9
 
 The game owns the vehicle, the race and the garage. The controller owns its grip, calibration and local feedback preferences. The Expo app currently hosts the same HTTPS page as the browser wheel. A future native client can use the same wire messages. See [pairing and transport](MULTIPLAYER.md#phone-steering-wheels) and the validators in [wheel-protocol.js](wheel-protocol.js).
 
@@ -6,7 +6,7 @@ The game owns the vehicle, the race and the garage. The controller owns its grip
 
 Use the existing DirectLink transport in the `velocity-wheel-v1-` namespace. The namespace stays stable so older clients can receive a refresh prompt. Messages are JSON objects. All clocks are monotonic milliseconds relative to each device's own origin. Generate a fresh 32-character lowercase hex phone ID on launch. Keep it through reconnects and transport upgrades.
 
-1. Connect using the six digits on the open pairing card. Send `hello` with `v: 8` and `id`. For a remembered device, use the room returned by `roomFor(key)` and include `key`. Save the key from `welcome` locally. Keep it out of logs and public links.
+1. Connect using the six digits on the open pairing card. Send `hello` with `v: 9` and `id`. For a remembered device, use the room returned by `roomFor(key)` and include `key`. Save the key from `welcome` locally. Keep it out of logs and public links.
 2. Include the phone ID in every message. On the reliable channel, attach an increasing positive integer `command` after the handshake. The receiver ignores duplicates. The unordered `state` stream uses its own ordering.
 3. After setup, send `activate` with full lock in degrees (30–130 in steps of 5), dead zone (1–5), `feel` (feedback enabled), `arrows` (true only for button steering) and the next input sequence number. Wait for `control` with `active: 1`. A desktop takeover sends `active: 0`. Clear all touches and require an explicit start. Set `resume: true` only for automatic reconnects. Desktop takeover takes precedence over automatic resume.
 4. An upgrade from relay to direct uses the same ID and key with `better: true`. Switch on welcome without resetting counters. On `replaced` stop driving. On `forget` or `denied` remove the saved key. On `refresh` match versions before retrying.
@@ -48,7 +48,9 @@ During a pause or in the live race menu, the computer includes `settings` with a
 
 When provided, `graphicsPreset` and `assistPreset` take one [named level](settings-presets.js) per edit. The computer applies all the switches together and reports `custom` for manual combinations. Only display `custom` as a status. The phone always uses automatic gears, and a preset leaves the loaded map detail unchanged. If `settings.touring` is true, omit Normal because it has the same city controls as Beginner.
 
-When the results screen includes a boolean `menu.rematchCrash`, send `rematchCrash` with a boolean to change the next AI race or host’s rematch rule.
+After an AI race, `again` opens **Race again** on both screens. While `menu.raceAgain` is present, show its draft values `[difficulty, laps, contact, crashSimulator]` and use the corresponding picks to edit them. Send `startAgain` to save and start or `cancelAgain` to return to the standings. The game stays in `finish` mode during setup.
+
+When multiplayer results include a boolean `menu.rematchCrash`, the host can send `rematchCrash` with a boolean to change the next race’s rule.
 
 When `menu.settings.resetCar` is present, offer **Reset car** in Driving settings at any damage level. Display the supplied text beside the button. When `menu.repair` is true, also offer the **R** shortcut on the pause screen. Both send a reliable `pick` with `do: "repair"` and the current `settings.pause` as its value. The game checks eligibility and spacing before moving the car. Keep **Restart** separate and available only offline.
 

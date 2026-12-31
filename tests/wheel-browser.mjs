@@ -471,15 +471,40 @@ async function aiRace(game, phone) {
   await phone.tap('#pauseRepair')
   await game.waitForFunction(() => !aiTrial.car.parts.worst && aiTrial.raceDistance < 0)
   await game.evaluate(() => { aiTrial.lap = aiTrial.raceLaps + 1 })
-  for (const value of [false, true]) {
-    await phone.tap('#rematchCrash[aria-pressed=' + !value + ']')
-    await saved('aiCrashSimulator', value)
-    await game.waitForFunction(on => document.querySelector('#rematchCrashSimulator').value === (on ? 'on' : 'off'), value)
-  }
+  const again = phone.getByRole('button', { name: 'Race again', exact: true })
+  await again.waitFor()
+  assert.deepEqual(await phone.locator('#stopped button').allTextContents(), ['Race again', 'Back to garage'])
+  await again.tap()
+  await game.waitForSelector('#menu[open] #aiPanel')
+  await phone.tap('#againLess')
+  await phone.tap('#againCrash[aria-pressed=true]')
+  await game.waitForFunction(() => document.querySelector('#aiLaps').value === '3' &&
+    document.querySelector('#aiCrashSimulator').value === 'off')
+  await phone.tap('#cancelAgain')
+  await again.waitFor()
+  assert.ok(await game.isVisible('#raceAgain'))
+  await saved('aiLaps', 4)
+  await saved('aiCrashSimulator', true)
+  await again.tap()
+  await phone.waitForSelector('#againCrash[aria-pressed=true]')
+  assert.equal(await phone.textContent('#againLaps'), '4 laps')
+  await game.fill('#aiLaps', '1')
+  await phone.waitForSelector('#againLess:disabled')
+  await phone.tap('#againMore')
+  await phone.tap('#stopped [data-level=hard]')
+  await phone.tap('#againContact[aria-pressed=true]')
+  await phone.tap('#againCrash[aria-pressed=true]')
+  await phone.tap('#startAgain')
+  await game.waitForFunction(() => !document.querySelector('#menu').open &&
+    document.querySelector('#resultLaps').textContent === '2 laps · hard')
+  await saved('aiContact', false)
+  await saved('aiCrashSimulator', false)
+  await phone.tap('#face:not(.parked) #pauseCap')
+  await game.waitForSelector('#pausePanel')
   await phone.tap('#stopped button:last-of-type')
   await game.waitForSelector('#drive')
   await rivals.waitFor()
-  assert.equal(await rivals.locator('[data-set=true][aria-pressed=true]').count(), 2)
+  assert.equal(await rivals.locator('[data-set=false][aria-pressed=true]').count(), 2)
 }
 
 async function editLobby(game, phone) {
@@ -597,7 +622,8 @@ try {
   for (const relay of [false, true]) {
     console.log('Checking', relay ? 'relay and portrait' : 'direct and landscape')
     const signal = localSignaling(), errors = []
-    const game = await browser.newPage({ viewport: { width: 1280, height: 720 } })
+    // Skip the flyover so the wheel checks can use the HUD as soon as the grid loads.
+    const game = await browser.newPage({ viewport: { width: 1280, height: 720 }, reducedMotion: 'reduce' })
     game.on('pageerror', error => errors.push(error.message))
     await signal(game)
     await game.route('**/*', route => {

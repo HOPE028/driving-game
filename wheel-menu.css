@@ -14,6 +14,17 @@
 #stopped:has(#pauseRepair){display:grid;grid-template-columns:1fr 1fr;align-content:center;justify-items:center}
 #stopped:has(#pauseRepair) :is(b,button:last-child:nth-of-type(odd)){grid-column:1/-1}
 #pauseRepair{color:var(--green)}
+#stopped:has(#againLaps){
+  display:grid;grid-template-columns:repeat(4,minmax(0,calc(105*var(--u))));align-content:center;gap:calc(7*var(--u))
+}
+#stopped:has(#againLaps) b{grid-column:1/-1}
+#stopped:has(#againLaps) button{width:100%;height:calc(44*var(--u))}
+#stopped :is(#againLaps,#againContact,#againCrash,#cancelAgain,#startAgain){grid-column:span 2}
+#againLaps{text-align:center;font-size:calc(20*var(--u));font-weight:700}
+#stopped :is(#againLess,#againMore){font-size:calc(24*var(--u));line-height:1}
+#stopped :is(#againLess,#againMore):disabled{opacity:.4}
+#stopped [data-level][aria-pressed=true]{background:var(--ink);color:var(--void)}
+#stopped [aria-pressed=true] span{color:var(--green)}
 
 #pits{
   position:absolute;inset:var(--st) var(--sr) var(--sb) var(--sl);font-family:var(--face);font-size:calc(14*var(--u));line-height:1.2;touch-action:none

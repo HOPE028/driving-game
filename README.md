@@ -69,7 +69,7 @@ Press **R** to recover in solo modes. During AI and multiplayer races an overtur
 ### Crash simulator
 
 - **Drive, Drift and City Driving** share a switch under **Driving settings → Assists**. Turning off Vehicle damage turns off the simulator too.
-- **AI race** has a separate switch in race setup and on the results screen. The browser remembers it for the next race. All seven drivers use the same rule.
+- **AI race** has a separate switch in race setup. After a finish, select **Race again** to change it for all seven drivers.
 - **Multiplayer** starts with the simulator off. The host can change it in the lobby or before a rematch. Everyone sees the setting, and it stays fixed for the race.
 
 The car diagram shows where a hit landed. Amber starts at 25% damage, red at 65% and a dashed border marks a failed part. Only another impact makes damage worse. A struggling engine can stay in limp mode indefinitely. A seized engine or failed drivetrain stops the car.
@@ -207,6 +207,8 @@ With the assist off, the front wheels follow your steering through a slide. If y
 **Race intro.** After loading, solo drives and AI races open with a view of the whole course. Lights trace the route over 3.5 seconds, then the camera dives into your chosen view over 3.25 seconds. The three-second countdown brings you to **GO** about 9.75 seconds after loading. Select **Skip intro** or press **Enter** to go straight to the countdown. The game skips the flyover automatically if you prefer reduced motion. The **Impacts** slider controls the sound of the lights switching on.
 
 **Race finish.** In AI races and multiplayer, your time locks in as you cross the line on the last lap. The camera rises overhead as your car coasts to a stop over eight seconds. You can leave or race again as soon as the results allow. With reduced motion enabled, the camera stays in a high chase view.
+
+After an AI race, choose **Race again** to adjust the difficulty, lap count (1–99), vehicle contact and Crash simulator. **Start race** saves those choices and starts another race with the same car, track and weather. **Cancel** or **Esc** returns to the results without saving changes.
 
 **Flying start.** Select **Drive** or press **W**. The car drives itself at about 72 km/h through **3–2–1**. Take control at **GO**, 155 m before the line in Monaco and 310–360 m before it elsewhere. At Tsukuba, prepare for the long right turn. The clock, ghost and replay start when you cross the line. You carry your speed into lap one, and the display shows your crossing speed for three seconds.
 

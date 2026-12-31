@@ -32,6 +32,13 @@ export class PhoneMenu {
     }
     if (name === 'garage') return game.exit()
     if (name === 'resume' || name === 'restart' || name === 'again') return game[name]()
+    if (game.choosingRace) {
+      if (['difficulty', 'laps', 'contact', 'crashSimulator', 'startAgain', 'cancelAgain'].includes(name)) {
+        game.editRace(name, value)
+        this.next = 0
+      }
+      return
+    }
     if (!garage && !game.loading) return
     if (game.lobby) {
       // Garage previews and delayed garage commands never change a live room.

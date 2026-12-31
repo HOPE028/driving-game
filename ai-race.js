@@ -131,13 +131,6 @@ export class AIRace{
     document.body.classList.add('ai-results')
     el('rivals').hidden=true
     el('result').hidden=el('raceAgain').hidden=false
-    // Later finishers redraw the standings. Keep the driver's choice for
-    // the next grid even if another car crosses the line while editing.
-    if(el('rematchCrashRule').hidden){
-      el('rematchCrashSimulator').value=local.car.parts?'on':'off'
-      el('rematchCrashValue').hidden=true
-      el('rematchCrashSimulator').hidden=el('rematchCrashRule').hidden=false
-    }
     const suffix=local.place===2?'nd':local.place===3?'rd':'th'
     let title=local.place+suffix+' place'
     if(local.invalid)title='Race invalid'

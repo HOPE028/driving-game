@@ -92,7 +92,7 @@ test('phone display settings offer the saved exposure and reject unknown motion 
   }
 })
 
-test('only an editable results screen accepts the next crash rule from the phone', () => {
+test('only the multiplayer host can change the crash rule on the results screen', () => {
   const { game, log, pick } = garage({ garage: false, rematchCrash: value => log.push(value) })
   assert.equal(menuAction({ do: 'rematchCrash', value: 'on' }), null)
   pick('rematchCrash', true)
@@ -101,6 +101,25 @@ test('only an editable results screen accepts the next crash rule from the phone
   game.canSetRematch = false
   pick('rematchCrash', true)
   assert.deepEqual(log, [false])
+})
+
+test('the phone can edit and confirm an AI rematch only while setup is open', () => {
+  const { game, log, pick } = garage({ garage: false, editRace: (...args) => log.push(args) })
+  pick('startAgain')
+  pick('laps', 4)
+  game.choosingRace = true
+  pick('laps', 1)
+  pick('difficulty', 'hard')
+  pick('crashSimulator', true)
+  pick('contact', false)
+  pick('rematchCrash', true)
+  pick('track', 'monza')
+  pick('cancelAgain')
+  pick('startAgain')
+  game.choosingRace = false
+  pick('cancelAgain')
+  assert.deepEqual(log, [['laps', 1], ['difficulty', 'hard'], ['crashSimulator', true],
+    ['contact', false], ['cancelAgain', undefined], ['startAgain', undefined]])
 })
 
 test('phone repair is scoped to the current pause and separate from restart', () => {

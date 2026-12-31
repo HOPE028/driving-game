@@ -6,6 +6,7 @@ export async function aiCrashTest(page,shot=async()=>{}){
   const click=selector=>page.click(selector)
   await click('#aiRace')
   assert.equal(await page.inputValue('#aiCrashSimulator'),'off')
+  await page.fill('#aiLaps','2')
   await page.selectOption('#aiCrashSimulator','on')
   await page.selectOption('#aiContact','on')
   await shot('setup')
@@ -18,14 +19,18 @@ export async function aiCrashTest(page,shot=async()=>{}){
     }
   })
   await click('#aiStart')
-  const grid=async enabled=>{
-    await page.waitForFunction(on=>window.aiRun&&!aiRun.finish&&aiRun.field.contact&&
-      aiRun.field.entries.every(driver=>!!driver.car.parts===on),enabled)
+  const grid=async(enabled,laps,contact,difficulty)=>{
+    await page.waitForFunction(()=>window.aiRun&&!aiRun.finish)
+    assert.equal(await page.evaluate(()=>aiRun.field.contact),contact)
+    assert.ok(await page.evaluate(([on,count])=>aiRun.field.entries.every(driver=>
+      !!driver.car.parts===on&&driver.trial.raceLaps===count),[enabled,laps]))
+    assert.equal(await page.textContent('#resultLaps'),laps+(laps===1?' lap':' laps')+' · '+difficulty)
+    assert.equal(await page.isVisible('#aiPanel'),false)
     assert.equal(await page.isVisible('#crashHud'),enabled)
     assert.equal(await page.isVisible('#repairCar'),false)
     assert.equal(await page.isVisible('#rematchCrashRule'),false)
   }
-  await grid(true)
+  await grid(true,2,true,'normal')
   await page.waitForFunction(()=>aiRun.game.trial.running)
   const hit=()=>page.evaluate(()=>{
     const {car,trial}=aiRun.game
@@ -61,21 +66,55 @@ export async function aiCrashTest(page,shot=async()=>{}){
     assert.ok(after[0]>before[0]&&after[1]<before[1])
     assert.deepEqual(after.slice(2),[before[2],0,false])
   }
-  for(const next of ['off','on']){
+  const choices=()=>Promise.all(['CrashSimulator','Laps','Contact','Difficulty'].map(key=>page.inputValue('#ai'+key)))
+  let current=['on','2','on','normal']
+  for(const [next,laps,contact,difficulty] of [['off',1,'on','pro'],['on',4,'off','hard']]){
     await page.waitForFunction(()=>aiRun.game.trial.running)
     await page.evaluate(()=>{
       const {trial}=aiRun.game
       trial.lap=trial.raceLaps+1
     })
-    await page.waitForSelector('#rematchCrashSimulator')
-    assert.equal(await page.inputValue('#rematchCrashSimulator'),next==='off'?'on':'off')
+    await page.waitForSelector('#raceAgain')
+    assert.equal(await page.isVisible('#rematchCrashRule'),false)
     assert.equal(await page.isVisible('#crashHud'),false)
-    if(next==='off')await shot('results')
-    await page.selectOption('#rematchCrashSimulator',next)
+    if(next==='off'){
+      await shot('results')
+      await click('#raceAgain')
+      await page.waitForSelector('#menu[open] #aiPanel')
+      await click('#aiFewer')
+      assert.equal(await page.inputValue('#aiLaps'),'1')
+      assert.ok(await page.isDisabled('#aiFewer'))
+      await page.fill('#aiLaps','98')
+      await click('#aiMore')
+      assert.equal(await page.inputValue('#aiLaps'),'99')
+      assert.ok(await page.isDisabled('#aiMore'))
+      await page.selectOption('#aiCrashSimulator','off')
+      await page.fill('#aiLaps','0')
+      await click('#aiStart')
+      assert.ok(await page.isVisible('#aiPanel'))
+      await page.fill('#aiLaps','7')
+      await click('#aiCancel')
+      await page.waitForSelector('#menu',{state:'hidden'})
+      assert.ok(await page.isVisible('#raceAgain'))
+      await page.keyboard.press('r')
+      await page.waitForSelector('#menu[open] #aiPanel')
+      assert.deepEqual(await choices(),current)
+      await page.keyboard.press('Escape')
+      await page.waitForSelector('#raceAgain:focus')
+    }
+    await click('#raceAgain')
+    await page.waitForSelector('#menu[open] #aiPanel')
+    assert.deepEqual(await choices(),current)
+    await page.fill('#aiLaps',String(laps))
+    await page.selectOption('#aiDifficulty',difficulty)
+    await page.selectOption('#aiContact',contact)
+    await page.selectOption('#aiCrashSimulator',next)
     // The scoreboard updates whenever a trailing driver finishes.
     await page.evaluate(()=>aiRun.results())
-    assert.equal(await page.inputValue('#rematchCrashSimulator'),next)
-    await click('#raceAgain')
-    await grid(next==='on')
+    current=[next,String(laps),contact,difficulty]
+    assert.deepEqual(await choices(),current)
+    if(next==='off')await shot('race-again')
+    await click('#aiStart')
+    await grid(next==='on',laps,contact==='on',difficulty)
   }
 }
