@@ -164,6 +164,9 @@ function shaderFor(uniforms) {
         #endif
         vec3 tar = outgoingLight * (night?vec3(.69,.73,.78):vec3(.31,.36,.41)) * (1.0-.44*pool);
         outgoingLight = mix(tar,reflected,strength);
+        #ifdef GOTHAM_PUDDLE
+          if(jetOrigin.w>0.)outgoingLight+=jetInWater(roadPosition,eye,filmNormal,ripple,pool);
+        #endif
         #ifdef DETAILED_PUDDLES
           outgoingLight+=swell*vec3(.033,.059,.086);
         #endif

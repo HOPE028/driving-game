@@ -37,6 +37,7 @@ const {nightPaint,illumination,prepareGothamView}=await import('../gotham-light.
 const {shopGlass}=await import('../gotham-finish.js')
 const {cityCamera}=await import('../monaco-post.js')
 const {frontLighting}=await import('../batmobile-intakes.js')
+const {exhaustEffects}=await import('../exhaust.js')
 hooks.deregister()
 
 function streetMeshes(){
@@ -91,6 +92,60 @@ test('Gotham brake and reverse lamps light the street independently in the tilte
     assert.equal(reverseLamp.value.w,0)
   }
   lights.dispose()
+})
+
+test('Gotham lights the wet road from the live jet without drawing the flat spill in either camera',t=>{
+  const meshes=streetMeshes(),scene=new Scene(),root=new Group(),chassis=new Group()
+  scene.add(root)
+  root.add(chassis)
+  const weather=bindWeather(scene,meshes)
+  const lights=illumination(meshes,new Texture(),null,false,weather)
+  const spec=CARS.find(c=>c.id==='batmobile')
+  const exhaust=exhaustEffects(chassis,root,spec.exhausts,true)
+  const plume=chassis.children[0],spill=root.children[1]
+  t.after(()=>{
+    for(const m of [plume,spill]){m.geometry.dispose();m.material.dispose();m.dispose()}
+    plume.material.uniforms.noiseMap.value.dispose()
+    lights.dispose()
+    weather.dispose()
+  })
+  const shader=key=>{
+    const data={uniforms:{},vertexShader:'',fragmentShader:'#include <opaque_fragment>'}
+    meshes[key].material.onBeforeCompile(data)
+    return data
+  }
+  const road=shader('road'),{jetOrigin,jetAxis}=road.uniforms
+  assert.ok(road.fragmentShader.includes('jetInWater(roadPosition'))
+  for(const key of ['paint','walk'])assert.equal(shader(key).uniforms.jetOrigin,jetOrigin)
+  assert.equal(shader('city').uniforms.jetOrigin,undefined)
+  const car={spec,speed:38,driftAngle:.28,rocketBurn:10,wetness:1}
+  const draw=cockpit=>{
+    exhaust.update(null,car,cockpit)
+    lights.lighting.rear(car,false,chassis,null,exhaust)
+    assert.ok(!spill.visible)
+  }
+  draw(false)
+  assert.ok(plume.visible)
+  assert.equal(jetOrigin.value.w,1)
+  assert.equal(jetAxis.value.z,-plume.material.uniforms.jetLength.value)
+  assert.ok(jetAxis.value.x>0)
+  // A dent moves the source along with the nozzle.
+  exhaust.tips.setX(0,.25)
+  exhaust.align()
+  car.rocketBurn=.15
+  draw(true)
+  assert.equal(jetOrigin.value.x,.25)
+  assert.ok(jetOrigin.value.w>0&&jetOrigin.value.w<1)
+  exhaust.rear(scene,true)
+  assert.ok(plume.visible&&!spill.visible)
+  exhaust.rear(scene,false)
+  assert.ok(!plume.visible&&!spill.visible)
+  car.rocketBurn=0
+  draw(false)
+  assert.equal(jetOrigin.value.w,0)
+  car.rocketBurn=7
+  exhaust.update(null,car,false)
+  assert.ok(plume.visible&&spill.visible,'circuits without a street shader still light the road')
 })
 
 test('Gotham rain projects the fitted lenses and clears the wet highlights when the lights go out',t=>{

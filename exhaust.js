@@ -6,13 +6,12 @@ import { jetFlutter } from './afterfire.js'
 const jetVertex = `
   varying vec3 start, ray;
   varying float seed, reach;
-  uniform float energy, shot, age, velocity, flare;
+  uniform float energy, shot, age, jetLength;
   void main() {
     vec3 tip = instanceMatrix[3].xyz;
     seed = float(gl_InstanceID) * 13.61 + shot * 5.37;
     #ifdef TURBINE
-    float lengthScale = 1.36 + .58*velocity + .56*flare;
-    reach = lengthScale*max(.025,energy);
+    reach = jetLength;
     #else
     float flicker = .81 + .16*sin(seed*2.58 + age*76.) + .09*cos(seed + age*133.);
     reach = (.105 + .73*energy)*flicker;
@@ -126,7 +125,7 @@ export function exhaustEffects(chassis, root, outlets, turbine = false) {
   const uniforms = {
     noiseMap:{value:noise}, shot:{value:0}, energy:{value:0},
     age:{value:0}, velocity:{value:0}, drift:{value:0}, wet:{value:0},
-    flare:{value:0}, extent:{value:turbine ? .36 : .22}
+    flare:{value:0}, jetLength:{value:.05}, extent:{value:turbine ? .36 : .22}
   }
   function batch(parent, geometry, vertexShader, fragmentShader) {
     const material = new T.ShaderMaterial({
@@ -155,20 +154,32 @@ export function exhaustEffects(chassis, root, outlets, turbine = false) {
     jets.computeBoundingSphere()
     spill.computeBoundingSphere()
   }
-  function visible(active) { jets.visible = spill.visible = active }
+  let projected=false
+  function visible(active) {
+    jets.visible = active
+    spill.visible = active&&!projected
+  }
   align()
   return {
     tips, align,
+    // A street with its own lighting shader takes the nozzle and plume
+    // in chassis coordinates. Keep the fallback off in the mirror too.
+    projectJet(origin,axis){
+      projected=true
+      spill.visible=false
+      origin.set(tips.getX(0),tips.getY(0),tips.getZ(0)+.008,uniforms.energy.value)
+      axis.set(uniforms.drift.value,.095,-uniforms.jetLength.value)
+    },
     // The rear camera hides the body to avoid reflecting the mirrors
     // into themselves. Borrow just the live jet for that render pass.
     rear(scene,active){
       if(!turbine)return
       if(active){
         scene.attach(jets)
-        scene.attach(spill)
+        if(!projected)scene.attach(spill)
       }else{
         chassis.attach(jets)
-        root.attach(spill)
+        if(!projected)root.attach(spill)
       }
       visible(active)
     },
@@ -177,6 +188,7 @@ export function exhaustEffects(chassis, root, outlets, turbine = false) {
     update(fire,car,cockpit) {
       // The central nozzle is dedicated to the turbine.
       if(turbine){
+        projected=false
         if(!car.rocketBurn)return visible(false)
         visible(!cockpit)
         const age=uniforms.age.value=car.spec.rocket.seconds-car.rocketBurn
@@ -184,6 +196,8 @@ export function exhaustEffects(chassis, root, outlets, turbine = false) {
         const rise=T.MathUtils.smoothstep(age,0,.115)
         uniforms.energy.value=rise*T.MathUtils.smoothstep(car.rocketBurn,0,car.spec.rocket.fade)
         uniforms.velocity.value=T.MathUtils.clamp(car.speed*3.6/car.spec.rocket.limitKph,0,1)
+        const scale=1.36+.58*uniforms.velocity.value+.56*uniforms.flare.value
+        uniforms.jetLength.value=scale*Math.max(.025,uniforms.energy.value)
         uniforms.drift.value=T.MathUtils.clamp(car.driftAngle*.16,-.07,.07)
         uniforms.wet.value=car.wetness
         return
