@@ -6,6 +6,7 @@ import { JetScore } from './jet-score.js'
 import { SurfaceAudio } from './surface-audio.js'
 import { ImpactAudio } from './impact-audio.js'
 import { RainAudio } from './rain-audio.js'
+import { lightBuffer, prepareLightSequence } from './light-sequence.js'
 import { LobbyMusic } from './lobby-music.js'
 import { track, disconnectSource, releaseOnEnd } from './audio-nodes.js'
 import { cabinSpeakers } from './stereo.js'
@@ -18,29 +19,6 @@ function noiseBuffer(ctx) {
   for (let ch = 0; ch < 2; ch++) {
     const samples = buffer.getChannelData(ch)
     for (let i = 0; i < samples.length; i++) samples[i] = random()
-  }
-  return buffer
-}
-
-// A floodlight contactor snapping shut, a second contact a few ms later,
-// then a low ballast hum. Bake once and let successive banks overlap.
-function relayBuffer(ctx) {
-  const rate = 24000, buffer = ctx.createBuffer(2, rate * .64, rate)
-  for (let ch = 0; ch < 2; ch++) {
-    const out = buffer.getChannelData(ch)
-    const echo = Math.round(rate * (ch ? .053 : .041))
-    let air = 0
-    for (let i = 0; i < out.length; i++) {
-      const t = i / rate, phase = 2 * Math.PI * t
-      const snap = Math.exp(-240*t) + .6 * Math.exp(-320*Math.abs(t - .017))
-      const metal = .12 * Math.sin(1580*phase) + .24 * random()
-      const thump = .095 * Math.sin(phase * (102 + 65*Math.exp(-45*t))) * Math.exp(-38*t)
-      air += .32 * (random() - air)
-      const charge = Math.sin(phase * (1740 - 1240*Math.exp(-21*t))) + 4.6*air
-      const coil = .041 * (Math.sin(120*phase) + charge) * Math.exp(-8*t)
-      const tail = i >= echo ? .31 * out[i - echo] : 0
-      out[i] = Math.min(1, i/20, (out.length-i)/200) * (snap*metal + thump + coil + tail)
-    }
   }
   return buffer
 }
@@ -317,6 +295,7 @@ function filter(ctx, type, hz, q) {
 // WaveShaper clamps its input to [-1, 1]. Leave room for overlapping
 // exhaust, tire and impact peaks, restoring the gain inside the curve.
 const trim = .25
+const lightTrim = trim * 1.16 // Match the switch sequence to the engine at the default fader levels.
 function outputStage(ctx) {
   const node = ctx.createWaveShaper()
   const curve = new Float32Array(16385)
@@ -340,7 +319,7 @@ export class MotorAudio {
     this.ctx = null
     this.boost = 0
     this.dive = null
-    this.lastLamp = -1
+    this.lightSource = null
   }
 
   // Retry directly from a press or click if the browser blocked autoplay.
@@ -367,6 +346,7 @@ export class MotorAudio {
     channels.master.connect(ctx.destination)
     channels.music.connect(channels.master)
     this.music = new LobbyMusic(ctx, channels.music)
+    if (this.scene === 'garage') prepareLightSequence(ctx)
     this.driveMix = null
     this.setEnabled(this.enabled)
   }
@@ -381,7 +361,7 @@ export class MotorAudio {
       if (name !== 'master' || this.enabled)
         track(this.channels[name].gain, level, this.ctx.currentTime, .015)
       if (name === 'impacts' && this.lamps && this.driving && this.dive !== null)
-        track(this.lamps.gain, trim * level, this.ctx.currentTime, .015)
+        track(this.lamps.gain, lightTrim * level, this.ctx.currentTime, .015)
     }
   }
 
@@ -567,7 +547,7 @@ export class MotorAudio {
     if (this.driveMix) {
       track(this.driveMix.gain, this.driving ? 1 : 0, t, .025)
       if (!this.driving) {
-        track(this.lamps.gain, 0, t, .006)
+        this.stopLights()
         this.score.stop(t)
         for (let i = 0; i < 4; i++) this.stopFlat(i, t)
         this.blown = null // Establish a fresh baseline on unmute.
@@ -606,26 +586,29 @@ export class MotorAudio {
     if (this.driving && this.driveMix) track(this.driveMix.gain, 0, this.ctx.currentTime, .8)
   }
 
-  // The visual timeline owns the clock, including pause, skip and restart.
-  // Never queue catch-up clicks when a slow frame spans multiple banks.
-  intro(dive, lamp = false) {
+  stopLights() {
+    if (!this.lightSource) return
+    const now = this.ctx.currentTime
+    track(this.lamps.gain, 0, now, .004)
+    this.lightSource.stop(now + .02)
+    this.lightSource = null
+  }
+
+  // Start on the first rendered frame. After pause or mute, seek into
+  // the same sequence so the last bass hit still lands on the last bank.
+  intro(dive, elapsed) {
     this.dive = dive
-    if (dive === null) {
-      this.lastLamp = -1
-      if (this.ctx && this.lamps) track(this.lamps.gain, 0, this.ctx.currentTime, .006)
-      return
-    }
-    if (!lamp || !this.driving || !this.ctx || !this.levels.impacts) return
-    const t = this.ctx.currentTime
-    if (t - this.lastLamp < .044) return
-    this.lastLamp = t
-    const source = this.ctx.createBufferSource()
-    source.buffer = this.relay ??= relayBuffer(this.ctx)
-    source.playbackRate.value = 1 + .15 * random()
-    track(this.lamps.gain, trim * this.levels.impacts, t, .001)
+    if (dive === null) return this.stopLights()
+    if (!this.driving || !this.ctx || this.lightSource) return
+    const buffer = lightBuffer(this.ctx)
+    if (elapsed === undefined || elapsed >= buffer.duration) return
+    const source = this.lightSource = this.ctx.createBufferSource()
+    source.buffer = buffer
     source.connect(this.lamps)
     source.onended = disconnectSource
-    source.start(t)
+    const now = this.ctx.currentTime
+    track(this.lamps.gain, lightTrim * this.levels.impacts, now, .002)
+    source.start(now, elapsed)
   }
 
   // Short one-shot for a mechanical clunk.

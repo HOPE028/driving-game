@@ -1,11 +1,12 @@
 import {AdditiveBlending,NormalBlending,Float32BufferAttribute,InstancedBufferAttribute,InstancedBufferGeometry,
   MathUtils,Mesh,ShaderMaterial} from './vendor/three.core.min.js'
+import {lightStarts} from './light-sequence.js'
 
 // The first relays close individually. Later ones bring up longer stretches
 // of the lap at shorter intervals. The sound uses the same switching times.
-const lamps=144, banks=24
-const switches=Array.from({length:banks},(_,i)=>({
-  start:.05+.87*Math.sqrt(i/(banks-1)),
+const lamps=144, banks=lightStarts.length
+const switches=lightStarts.map((start,i)=>({
+  start,
   first:Math.round(i+(lamps-banks)*(i/banks)**2.4)
 }))
 export function lightBank(reveal){
@@ -87,6 +88,7 @@ export function raceIntroLights({scene,track}){
     uniforms.time.value=reveal+dive
     uniforms.opacity.value=1-MathUtils.smoothstep(dive,.10,.52)
     mesh.visible=uniforms.opacity.value>0
+    return count
   }
   update(0)
   return {update,dispose(){

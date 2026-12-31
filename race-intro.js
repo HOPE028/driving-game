@@ -1,10 +1,11 @@
 import {MathUtils, PerspectiveCamera, Vector3} from './vendor/three.core.min.js'
 import {drivingCamera} from './cameras.js'
 import {RenderPose} from './motion.js'
-import {lightBank, raceIntroLights} from './race-intro-lights.js'
+import {raceIntroLights} from './race-intro-lights.js'
+import {revealSeconds} from './light-sequence.js'
 
 const {smoothstep, lerp} = MathUtils
-const revealSeconds = 3.5, diveSeconds = 3.25
+const diveSeconds = 3.25
 export const introSeconds = revealSeconds + diveSeconds
 const aerialFov = 42
 
@@ -142,10 +143,8 @@ export class RaceIntro {
     const {game, camera, pose:{car, ride}} = this
     const {world, sound} = game
     dt = Math.min(dt, .25)
-    const bank = lightBank(reveal)
-    this.lights.update(reveal, dive)
-    sound.intro(dive, bank > this.bank)
-    this.bank = bank
+    this.bank = this.lights.update(reveal, dive)
+    sound.intro(dive, this.time)
     const cockpit = game.cockpit && dive >= .93
     if (cockpit !== this.cockpit) game.view.cockpit(this.cockpit = cockpit)
     approach(game, this.pose, dive)
