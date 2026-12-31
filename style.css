@@ -668,6 +668,26 @@ body.racing .time .record,body.racing #hud [data-action="reset"],body.racing #hu
 #resultTimes .local{color:white;font-weight:700}
 #result button{border:1px solid #fff4;border-radius:4px;margin:8px 5px 0;min-width:110px}
 #result #rematch{background:#e82032}
+/* Keep the finish camera and the live standings visible together. */
+#hud.finished>:not(#duel),#hud.finished #countdown{display:none}
+#hud.finished #result{
+  left:auto;right:3vw;transform:translateY(-50%);width:min(390px,46vw);min-width:0
+}
+@media(max-width:840px),(max-height:500px){
+  #hud.finished #result{padding:10px 12px}
+  #hud.finished #result h2{font-size:22px;margin-top:4px}
+  #hud.finished #resultTimes{margin:6px 0;font-size:13px}
+  #hud.finished #resultTimes>div{padding-block:3px}
+  #hud.finished #result button{min-width:92px;margin:4px 2px 0}
+  #hud.finished #rematchCrashRule{padding:5px 0 0}
+  #hud.finished #rematchCrashSimulator{min-height:30px}
+}
+@media(width < 560px),(orientation:portrait){
+  #hud.finished #result{
+    top:auto;right:50%;bottom:2dvh;transform:translateX(50%);
+    width:min(390px,96vw);max-height:56dvh
+  }
+}
 @media(max-height:690px) and (min-aspect-ratio:11/10){
   #details{--unit:min(1vw,1.34vh)}
   #details .stats{margin-top:2vh}
@@ -822,6 +842,7 @@ body.racing .time .record,body.racing #hud [data-action="reset"],body.racing #hu
   #status:not(:empty){animation:uiDrop .13s var(--ui-ease)}
   #countdown span{animation:uiConfirm .22s var(--ui-ease)}
   #result{animation:uiRise .24s var(--ui-ease)}
+  #hud.finished #result{animation:uiRise .36s var(--ui-ease) .55s backwards}
   #resultTimes>div,#rematch{animation:uiFade .2s ease-out}
 }
 @media(prefers-reduced-motion:reduce){

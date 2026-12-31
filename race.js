@@ -485,10 +485,9 @@ export class Race{
           label('time',lapTime(state.elapsed))
           label('progress',String(this.world.track.length))
           label('notice','')
-          game.sound.setEnabled(false)
         }
         lobby.send(state)
-      }else this.update(game.pose.car,1,dt)
+      }
       const speed=Math.round(car.speed*3.6)
       label('speed',String(speed))
       if(!this.finish && now>=this.nextBoard){
@@ -562,6 +561,6 @@ export class Race{
       }
     }
     el('result').hidden=false
-    if(this.game.sound.enabled)this.game.sound.setEnabled(false)
+    if(reason&&this.game.sound.enabled)this.game.sound.setEnabled(false)
   }
 }

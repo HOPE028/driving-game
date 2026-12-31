@@ -23,6 +23,7 @@ import {showroom} from './showroom.js'
 import {prepareCrowdAudio} from './monaco-audio.js'
 import {createWorld,Driving} from './driving.js'
 import {RaceIntro,introSeconds} from './race-intro.js'
+import {RaceFinish} from './race-finish.js'
 import {crashHud} from './crash-hud.js'
 import {canResetCar} from './crash-recovery.js'
 import {showTracks,displayTrack,displayGarageMap,showMapTitle,focusTrack,previewTrack} from './track-menu.js'
@@ -95,7 +96,7 @@ if(prefs.beforeMonaco){prefs.beforeMax=prefs.beforeMonaco;delete prefs.beforeMon
 if(prefs.mapDetail!=='max')prefs.mapDetail='performance'
 else if(!prefs.beforeMax)setMapDetail(prefs,'max')
 function save(){try{localStorage.setItem('apex.prefs.2',JSON.stringify(prefs))}catch{}}
-let renderer,studio,world,game,view,studioShadow,race,ai,drivingLine,intro
+let renderer,studio,world,game,view,studioShadow,race,ai,drivingLine,intro,finishShot
 let dirty=true,mode='loading',panel='',last=0,showUntil=0,driver
 let nextHud=0,nextTelemetry=0,resizePending=false
 const pacing=new FramePacing(),pausedRate=new PauseRate()
@@ -377,6 +378,8 @@ function resetMeter(restart=false){
   lastSample=measured=work=gpuMs=0
 }
 function setMode(next){
+  finishShot=null
+  hudPanel.classList.remove('finished')
   phone.nextState=0
   hideDriftAdvice()
   carplayPanel.show(false)
@@ -2269,10 +2272,19 @@ function frame(now){
     if(race.active)race.step(now,dt,input)
     else if(ai)ai.step(dt,input)
     else game.step(dt,input)
-    const finished=ai?.finish||race.active&&(race.finish||race.leaveReason)
+    const crossed=ai?.finish||race.active&&race.finish
+    const finished=crossed||race.active&&race.leaveReason
     if(finished&&menu.open)closeAll()
     if(finished||menu.open||game.trial.water)cameraControls.clear()
     else cameraControls.update(dt,held,phone.owned?phoneRear:pad.lookBehind)
+    if(crossed){
+      if(!finishShot){
+        finishShot=new RaceFinish(game)
+        hudPanel.classList.add('finished')
+        // The crossing frame already advanced the car and its effects.
+        finishShot.frame(innerWidth,innerHeight,game.car.yaw)
+      }else finishShot.step(dt,innerWidth,innerHeight)
+    }
     if(cameraControls.behind||cameraControls.look)cameraControls.render(game)
     else if(drivingLine&&!finished){
       // Only the forward view draws guidance. Keep the active camera's rival detail.

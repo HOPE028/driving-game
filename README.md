@@ -206,6 +206,8 @@ With the assist off, the front wheels follow your steering through a slide. If y
 
 **Race intro.** After loading, solo drives and AI races open with a view of the whole course. Lights trace the route over 3.5 seconds, then the camera dives into your chosen view over 3.25 seconds. The three-second countdown brings you to **GO** about 9.75 seconds after loading. Select **Skip intro** or press **Enter** to go straight to the countdown. The game skips the flyover automatically if you prefer reduced motion. The **Impacts** slider controls the sound of the lights switching on.
 
+**Race finish.** In AI races and multiplayer, your time locks in as you cross the line on the last lap. The camera rises overhead as your car coasts to a stop over eight seconds. You can leave or race again as soon as the results allow. With reduced motion enabled, the camera stays in a high chase view.
+
 **Flying start.** Select **Drive** or press **W**. The car drives itself at about 72 km/h through **3–2–1**. Take control at **GO**, 155 m before the line in Monaco and 310–360 m before it elsewhere. At Tsukuba, prepare for the long right turn. The clock, ghost and replay start when you cross the line. You carry your speed into lap one, and the display shows your crossing speed for three seconds.
 
 **Sound mixer.** Select the arrow beside the speaker in the garage or on the track to adjust the mix while you listen. The speaker itself mutes or restores sound without changing your levels. You can also find the mixer in **Driving settings → Audio**. Master controls everything. The other sliders adjust lobby music, engine, rain and wind, tires and road noise (including screech), and impacts and scrapes. This browser remembers your levels. **Reset levels** restores the defaults.

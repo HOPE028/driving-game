@@ -600,6 +600,12 @@ export class MotorAudio {
     }
   }
 
+  // Let the engine wind down as the finish camera pulls away. The next
+  // drive restores the gain through setEnabled, even on an instant rematch.
+  fadeDrive() {
+    if (this.driving && this.driveMix) track(this.driveMix.gain, 0, this.ctx.currentTime, .8)
+  }
+
   // The visual timeline owns the clock, including pause, skip and restart.
   // Never queue catch-up clicks when a slow frame spans multiple banks.
   intro(dive, lamp = false) {

@@ -341,7 +341,7 @@ function sponsorsAndSafety(b) {
 
 function bridge(b) {
   const park=b.track.id==='monza',desert=b.track.id==='bahrain';
-  const p=b.track.sample(park?54:desert?41:28);
+  const p=b.track.sample(b.track.gantry);
   const steel=0x636975, trim=0xd9dcde;
   block(b,p,-.8,7.6,0,22,2.58,1.12,0x202636,true);
   panel(b,'bridge',p,-.8,7.6,.575,21.95,2.55);

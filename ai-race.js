@@ -1,7 +1,7 @@
 import {AIField} from './ai-drivers.js'
 import {AIView} from './ai-view.js'
 import {rankDrivers} from './standings.js'
-import {lapTime} from './session.js'
+import {lapTime,stepSize} from './session.js'
 
 const el=id=>document.getElementById(id)
 function write(node,text){
@@ -63,10 +63,19 @@ export class AIRace{
   step(dt,input){
     const {game,field}=this
     if(this.finish){
-      // The player's place is final. Complete trailing cars in bounded
-      // batches so results fill in without blocking either exit button.
       if(this.remaining){
-        for(let i=0;i<32;i++)field.step()
+        // Keep close finishes at race speed until the line falls out of
+        // view. Then fill in the remaining results in bounded batches.
+        const player=game.shot.car
+        if(player.speed>0&&player.suspension.road.s<22){
+          game.accumulator+=dt
+          while(game.accumulator>=stepSize){
+            if(game.accumulator<2*stepSize)game.world.rival.capture()
+            field.step()
+            game.accumulator-=stepSize
+          }
+          game.world.rival.update(player,game.accumulator/stepSize)
+        }else for(let i=0;i<32;i++)field.step()
         if(field.bots.filter(b=>!b.finish).length!==this.remaining)this.results()
       }
       return
@@ -78,7 +87,6 @@ export class AIRace{
     game.step(Math.max(0,Math.min(dt,this.time)),input)
     if(game.trial.raceFinished){
       this.finish=field.local.finish={elapsed:game.trial.raceElapsed,invalid:game.trial.raceInvalid}
-      game.sound.setEnabled(false)
       this.results()
     }else if(this.time>=this.nextBoard){
       this.nextBoard=this.time+.1

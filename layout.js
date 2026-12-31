@@ -301,7 +301,9 @@ function createLayout({ id, length, sections, dimensions, kerb, gravel, braking,
     if (s < 148 || s > length-47) return 'concrete';
     return id === 'tsukuba' && gravel(s, side) ? 'padding' : 'rail';
   }
-  return { id, surface: courseSurface, length, centerline, sample, locate, heightNear, kerb, kerbStrip, gravel, verge, braking, corners, barrierMaterial, jumps };
+  // The stages put their gate directly over the timing line.
+  const gantry = soil ? 0 : id === 'monza' ? 54 : id === 'bahrain' ? 41 : 28;
+  return { id, surface: courseSurface, length, centerline, sample, locate, heightNear, kerb, kerbStrip, gravel, verge, braking, corners, barrierMaterial, jumps, gantry };
 }
 
 const tsukuba = createLayout({
