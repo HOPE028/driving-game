@@ -2,7 +2,7 @@ import {initialize,capture} from './city-traffic.js'
 import {clamp} from './gotham-network.js'
 import {chaseRoute,chasePoint,extendRoute} from './gotham-chase-route.js'
 import {makeRoom,pose,RescueDispatch,safeEntry} from './gotham-dispatch.js'
-import {rupture,ruptures,scatterTraffic} from './gotham-tanker.js'
+import {broadside,rollTanker,rupture,ruptures,scatterTraffic} from './gotham-tanker.js'
 
 const sq=(a,b)=>(a.x-b.x)**2+(a.z-b.z)**2
 const range=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z,(a.groundY??0)-(b.groundY??0))
@@ -19,6 +19,7 @@ export class StreetIncidents{
     this.cues=[]
     this.blasts=[]
     this.contacts=[]
+    this.rolling=new Map()
     this.interval=this.chaos?12:density==='rush'?32:density==='quiet'?71:46
     if(mode==='off'||density==='empty'||!specs.length)return
     const available=names=>names.map(id=>specs.find(s=>s.id===id)).filter(Boolean)
@@ -48,6 +49,7 @@ export class StreetIncidents{
     this.cues.length=0
     this.blasts.length=0
     this.contacts.length=0
+    this.rolling.clear()
     this.burned=new WeakSet()
     this.nextBlast=0
     this.crash=this.disturbance=this.shot=null
@@ -103,6 +105,43 @@ export class StreetIncidents{
     this.responders?.request('fire',blast)
     return true
   }
+  ignite(car,hit,y){
+    const {time}=this.traffic
+    this.burned.add(car)
+    let point={x:hit.x,y:y+1.8,z:hit.z}
+    const power=1.56+clamp((hit.closing-20)/105,0,.32)
+    if(Number.isFinite(car.x+car.z+car.yaw)){
+      this.traffic.dislodge(car)
+      point=rupture(car,hit,time,this.layout)
+      scatterTraffic(car,point,this.traffic,this.layout,power)
+    }
+    this.explode(point.x,point.y,point.z,power,true,car,hit)
+  }
+  rollovers(dt,time){
+    for(const [car,strike] of this.rolling){
+      if(!car.loose||!car.body||car.wreck||!this.traffic.loose.has(car)||
+        strike.landed==null&&time-strike.time>3){
+        this.rolling.delete(car)
+        continue
+      }
+      const ready=rollTanker(car,strike,time,dt)
+      if(strike.landed===time){
+        this.cue('collision',car.x,car.groundY+.32,car.z,1)
+        this.contact(car.x,car.groundY+.23,car.z,1,car.vx,car.vz,car.speed)
+      }
+      if(!ready)continue
+      this.rolling.delete(car)
+      // Reproject the original hit onto the moving truck for the first seam.
+      const {across,along,closing}=strike
+      const c=Math.cos(car.yaw),s=Math.sin(car.yaw)
+      const x=car.x+c*across+s*along,z=car.z-s*across+c*along
+      this.ignite(car,{x,z,closing},car.groundY)
+    }
+  }
+  contact(x,y,z,power,vx,vz,slide){
+    this.contacts.push({x,y,z,time:this.traffic.time,power,vx,vz,slide})
+    if(this.contacts.length>6)this.contacts.shift()
+  }
   impact(hit,y,object,a,b){
     const {time}=this.traffic
     if(hit.closing<.4||hit.closing<4&&!(hit.slide>8))return
@@ -112,24 +151,24 @@ export class StreetIncidents{
     let ignited=false
     if(this.full&&hit.closing>=15){
       for(const car of [a,b]){
-        if(!ruptures(car,hit)||this.burned.has(car))continue
-        this.burned.add(car)
-        let point={x:hit.x,y:y+1.8,z:hit.z}
-        const power=1.56+clamp((hit.closing-20)/105,0,.32)
-        if(Number.isFinite(car.x+car.z+car.yaw)){
-          this.traffic.dislodge(car)
-          point=rupture(car,hit,time,this.layout)
-          scatterTraffic(car,point,this.traffic,this.layout,power)
+        if(!ruptures(car,hit)||this.burned.has(car)||this.rolling.has(car))continue
+        const strike=broadside(car,car===a?b:a,hit,time)
+        if(strike){
+          if(strike.energy>=100){
+            this.traffic.dislodge(car)
+            car.recovery=null
+            this.rolling.set(car,strike)
+          }
+          continue
         }
-        this.explode(point.x,point.y,point.z,power,true,car,hit)
+        this.ignite(car,hit,y)
         ignited=true
       }
     }
     if(!ignited&&!hit.breaks&&!this.contacts.some(p=>time-p.time<.19&&sq(p,hit)<9)){
       const power=clamp((hit.closing-4)/26)
       const vx=((a?.vx??0)+(b?.vx??0))*.5,vz=((a?.vz??0)+(b?.vz??0))*.5
-      this.contacts.push({x:hit.x,y:y+.49,z:hit.z,time,power,vx,vz,slide:hit.slide??0})
-      if(this.contacts.length>6)this.contacts.shift()
+      this.contact(hit.x,y+.49,hit.z,power,vx,vz,hit.slide??0)
       // The player's own bodywork already has a dedicated impact channel.
       if(a?.loose&&b?.loose&&hit.closing>5)this.cue('collision',hit.x,y+.49,hit.z,power)
     }
@@ -204,6 +243,7 @@ export class StreetIncidents{
     const {time}=traffic
     while(this.blasts.length&&time-this.blasts[0].time>4.6)this.blasts.shift()
     while(this.contacts.length&&time-this.contacts[0].time>1.85)this.contacts.shift()
+    if(this.rolling.size)this.rollovers(dt,time)
     if(!this.fleet)return
     this.responders?.step(dt,player)
     if(this.flare&&time>=this.flare.end){

@@ -54,7 +54,16 @@ function release(piece,pose,center,car,power,random){
     x=(random()-.5)*8
     y=9+random()*3
   }
-  const v=new Vector3(x,y,z).multiplyScalar(power).applyQuaternion(pose)
+  const v=new Vector3(x,y,z).multiplyScalar(power)
+  // A tumbling tank releases a rising panel and a falling panel with
+  // different velocities. Take the tangential motion around the CG
+  // before rotating local coordinates into the street frame.
+  if(car.body){
+    const {wp,wr,r}=car.body
+    const omega=new Vector3(wp*Math.cos(r),-wp*Math.sin(r),wr)
+    v.add(omega.cross(pivot.clone().sub(center)))
+  }
+  v.applyQuaternion(pose)
   v.x+=car.vx+car.yawRate*delta.z
   v.z+=car.vz-car.yawRate*delta.x
   v.y+=(car.body?.vy??0)+(car.body?.rise??0)
@@ -67,6 +76,50 @@ export function ruptures(car,hit){
   if(car?.spec?.freight!=='tanker'||car.wreck||hit.breaks)return false
   const along=(hit.x-car.x)*Math.sin(car.yaw)+(hit.z-car.z)*Math.cos(car.yaw)
   return hit.closing>=(along<front-.25?24:15)
+}
+
+// A broadside loads the wheels on one side, then the sliding tires
+// catch. Match the tip to the energy available in the two vehicles'
+// closing motion. The road solver takes over pitch, roll and landing.
+export function broadside(car,other,hit,time){
+  if(!other?.spec||!car.body)return
+  const s=Math.sin(car.yaw),c=Math.cos(car.yaw)
+  const dx=hit.x-car.x,dz=hit.z-car.z
+  const across=dx*c-dz*s,along=dx*s+dz*c
+  if(Math.abs(across)<car.spec.width*.3||along<front-.25||along>rear+.15)return
+  // Twice the centre-of-mass collision energy per kg of truck.
+  const m=other.spec.massKg
+  const energy=hit.closing**2*m/(m+car.spec.massKg)
+  return {time,across,along,closing:hit.closing,energy,x:car.x,z:car.z,s,c,side:-Math.sign(across)}
+}
+
+export function rollTanker(car,strike,time,dt){
+  const b=car.body
+  const {x,z,s,c,side,energy}=strike
+  const age=time-strike.time
+  if(!strike.tripped){
+    // Absorb the short kick into the suspension before the load shifts
+    // over the far wheels. Keep the sideways speed from the collision.
+    if(b.wr*side>0)b.wr*=Math.exp(-16*dt)
+    const distance=((car.x-x)*c-(car.z-z)*s)*side
+    if(age<.285||distance<2.05&&age<.51)return
+    const {width,height,cgHeight,trackWidth}=car.spec
+    const half=trackWidth*.5
+    const inertia=(width**2+height**2)/12+cgHeight**2+half**2
+    const omega=Math.min(5.42,Math.sqrt(.32*energy/inertia))
+    const slip=car.vx*c-car.vz*s
+    const grip=side*clamp(side*slip*.42,0,2.6)
+    car.vx-=grip*c
+    car.vz+=grip*s
+    speedAfterImpact(car)
+    b.wr=-side*Math.max(-side*b.wr,omega)
+    b.vy=Math.max(b.vy,half*omega*.62)
+    strike.tripped=true
+  }
+  // A truck that rocks back onto its wheels keeps its load. Contact
+  // with the pavement after tipping is what starts the rupture.
+  if(Math.abs(b.r)>1.39&&b.flightY===null)strike.landed??=time
+  return strike.landed!=null&&time-strike.landed>=.18
 }
 
 // The pressure pulse is local to the truck's deck. A light car broadside
@@ -121,6 +174,12 @@ export function rupture(car,hit,time,layout){
   const massKg=6280
   const chassis={...loaded,height:2.74,cgHeight:.98,massKg,yawInertia:loaded.yawInertia*massKg/loaded.massKg}
   const b=car.body
+  // Preserve the chassis pose as its centre of gravity moves down.
+  // On an inverted truck that local change points up in world space.
+  const shift=new Vector3(0,chassis.cgHeight-loaded.cgHeight,0).applyQuaternion(pose)
+  car.x+=shift.x
+  car.z+=shift.z
+  car.lift+=loaded.cgHeight-chassis.cgHeight+shift.y
   car.wreck={time,age:0,loaded,chassis,pieces,level,moving:true,
     source:origin.clone(),trail:Array.from({length:16},()=>origin.clone())}
   car.recovery=null

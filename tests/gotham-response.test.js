@@ -237,6 +237,76 @@ function bridgeCrash(){
   return {...sim,truck,place,ignite}
 }
 
+// Same road, two moving vehicles. Only their starting velocities
+// and clearance are staged. CityTour resolves the impact and landing.
+function sideStrike(side,across,model=CARS.find(c=>c.id==='batmobile')){
+  const sim=bridgeCrash()
+  const {truck,place,trial}=sim
+  const {x,z,yaw}=truck
+  const c=Math.cos(yaw),s=Math.sin(yaw)
+  truck.vx=-21*s
+  truck.vz=-21*c
+  truck.speed=truck.forwardSpeed=truck.goal=truck.cruise=21
+  const forward=33,angle=Math.atan2(across,forward)
+  const gap=.5*(truck.spec.width+model.width*Math.cos(angle)+model.length*Math.sin(angle))+.36
+  const car=place(-1,6.4-gap*side,Math.hypot(across,forward),undefined,model)
+  car.yaw=yaw-angle*side
+  car.vx=side*across*c-forward*s
+  car.vz=-side*across*s-forward*c
+  sim.traffic.dislodge(car)
+  trial.car.wetness=1
+  const slide=()=>((truck.x-x)*c-(truck.z-z)*s)*side
+  return {...sim,car,slide}
+}
+
+test('each tanker flank slides intact then hits the deck before one rupture at its new position',()=>{
+  for(const side of [-1,1]){
+    const {events,truck,car,run,slide,traffic}=sideStrike(side,45)
+    const {x,z}=truck
+    run(.25)
+    assert.ok(truck.loose&&events.rolling.has(truck))
+    assert.equal(truck.spec,tanker)
+    assert.ok(slide()>.76&&Math.abs(truck.roll)<.4)
+    assert.equal(events.blasts.length,0)
+    const first=events.rolling.get(truck)
+    events.impact({x:truck.x,z:truck.z,closing:48},truck.groundY,null,car,truck)
+    assert.equal(events.rolling.get(truck),first,'a pileup cannot restart or bypass the slide')
+    run(.53)
+    assert.ok(-side*truck.roll>1.1)
+    assert.ok(!truck.wreck)
+    assert.equal(events.blasts.length,0)
+    run(.62)
+    assert.ok(truck.wreck&&events.burned.has(truck))
+    assert.equal(events.rolling.size,0)
+    const [blast]=events.blasts
+    assert.ok(first.landed>first.time+.6)
+    assert.ok(blast.time-first.landed>=.18)
+    assert.ok(events.cues.some(c=>c.kind==='collision'&&c.time===first.landed))
+    assert.ok(events.contacts.some(c=>c.time===first.landed&&c.slide>5))
+    assert.ok(Math.hypot(blast.x-x,blast.z-z)>12)
+    assert.ok(truck.wreck.trail.at(-1).distanceTo(blast)<.01)
+    assert.ok(traffic.loose.has(truck)&&!car.wreck)
+    run(1.8)
+    assert.equal(events.blasts.length,1)
+    assert.ok(truck.wreck.pieces.every(p=>Number.isFinite(p.v.lengthSq()+p.pos.lengthSq())))
+  }
+})
+
+test('a light sideswipe can settle upright and a restarted drive cancels an unfinished rollover',()=>{
+  const {events,truck,run}=sideStrike(1,21)
+  run(3.2)
+  assert.ok(truck.loose&&!truck.wreck)
+  assert.equal(events.rolling.size,0)
+  assert.equal(events.blasts.length,0)
+  const heavy=sideStrike(1,21,heavyVehicles.find(c=>c.freight==='box'))
+  heavy.run(.19)
+  assert.ok(heavy.events.rolling.has(heavy.truck),'more striking mass transfers more energy')
+  heavy.events.reset(heavy.traffic)
+  heavy.run(3.2)
+  assert.equal(heavy.events.rolling.size,0)
+  assert.equal(heavy.events.blasts.length,0)
+})
+
 test('a fuel blast can roll a passing car without throwing a heavy truck or traffic across the median or below',()=>{
   const {truck,place,ignite,traffic,run}=bridgeCrash()
   const side=place(-1,10.6,19)
