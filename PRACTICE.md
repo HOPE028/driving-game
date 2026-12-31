@@ -40,7 +40,7 @@ The coach uses the game's suggested path and analog controls with the same 120 H
 
 ## Rendering measurements
 
-The table compares the same 16 dry daytime views per circuit in revisions `da3ee75` and `8020063`. It counts the main WebGL pass using the F1 car, Max map, a 960 × 540 viewport and a 1440 × 810 drawing buffer in Chrome 159 on an Apple M3. Twelve views use the chase camera and four use the cockpit. The Reduced column isolates level 3 of automatic scenery detail at the same resolution.
+The table compares the same 16 dry daytime views per circuit in revisions [da3ee75](https://github.com/HOPE028/driving-game/commit/da3ee754356459bd4e31a89a16e40d7375273bd4) and [ec65bab](https://github.com/HOPE028/driving-game/commit/ec65bab68da9631e385aa5a5176319c81339c534). It counts the main WebGL pass using the F1 car, Max map, a 960 × 540 viewport and a 1440 × 810 drawing buffer in Chrome 159 on an Apple M3. Twelve views use the chase camera and four use the cockpit. The Reduced column isolates level 3 of automatic scenery detail at the same resolution.
 
 | Circuit | Draw calls before → full | Triangles before → full | Triangles at Reduced |
 | --- | ---: | ---: | ---: |
@@ -49,7 +49,24 @@ The table compares the same 16 dry daytime views per circuit in revisions `da3ee
 
 The renderer batches spectators by detail level, skips occluded geometry behind solid walls and reduces distant detail under load. At each of the two detail settings the optimized render matched a same-frame render with the extra visibility checks disabled across all 32 camera positions. These counts describe rendering work. Frame rate also depends on display refresh, GPU load and other work on the device.
 
-The follow-up reduces CPU work between frames. It skips checks inside a strip that will already be drawn in full, reuses unchanged rows of spectators and remembers which part of a ridge hid a grove. Every hidden grove is checked again from the new camera position. Previously visible trees can stay in the draw for up to 8 metres of horizontal or 1 metre of vertical camera movement, even if a ridge has just covered them. Walls and the edges of the view are still checked for each camera.
+Between frames the CPU skips checks inside a strip that will already be drawn in full, reuses unchanged rows of spectators and remembers which part of a ridge hid a grove. Every hidden grove in view is checked again from the new camera position. Previously visible trees can stay in the draw for up to 8 metres of horizontal or 1 metre of vertical camera movement, even if a ridge has just covered them. Walls and the edges of the view are still checked for each camera.
+
+In a separate CPU test I advanced the camera in 0.45 m steps through 16 stretches of each track, 100 positions per stretch. Compared with the first practice build (`8020063`), the follow-up tested 44% fewer scenery blocks on Monaco and 47% fewer on Tsukuba. On Tsukuba it checked 93% fewer ridge cross-sections while submitting 0.26% more distant tree clusters. This counted decisions in the real scenery code with the graphics calls stubbed out.
+
+### Render times
+
+I ran the main pass twice per version at each of the 16 positions. Each sample is the median of three batches of five draws after warm-up, divided by five. Each batch includes one pixel read to wait for the GPU. The table shows the median over the 32 samples per setting. Pixel comparisons ran outside the timed batches.
+
+| Circuit | Scenery | Earlier | Updated | Faster views out of 32 |
+| --- | --- | ---: | ---: | ---: |
+| Monaco | Full | 4.11 ms | 4.08 ms | 18 |
+| Monaco | Reduced | 3.93 ms | 3.54 ms | 29 |
+| Tsukuba | Full | 4.00 ms | 3.95 ms | 16 |
+| Tsukuba | Reduced | 3.68 ms | 3.52 ms | 26 |
+
+Full-detail timings were close and varied between runs. Tsukuba's Reduced median was slower on the first sweep and faster on the second. The most repeatable timing gain was at Reduced detail on Monaco.
+
+I also drove the same dry Monaco start in the chase camera with Max graphics, stepping the simulation at 1/60 s for 500 frames and excluding the first 30. Both drives ended at the same position and speed. Across all passes the average frame went from 368 to 312 draw calls and from 1.28 to 1.14 million triangles. Both builds averaged 60 FPS with an 18.1 ms frame interval at the 95th percentile. This short run establishes a reduction in rendering work at the same frame rate on this machine.
 
 ## Verification
 
@@ -57,4 +74,6 @@ Run `node --test --test-concurrency=1 tests/corner-practice.test.js tests/pace.t
 
 Run `node tests/driving-line-laps.mjs` to check all 140 full laps as well. This checks each car on every timed course in dry and wet conditions, including road limits and wall contacts.
 
-For browser checks, use fresh pages with the wheel prompt dismissed. [practiceTest](tests/practice.mjs) exercises a coach replay, gold attempt, keyboard graph controls, failed retry, next section and return to laps. Pass `{index:1,followUp:true}` with Tsukuba and live gaps enabled to also check the streak and full-lap split. [renderSweep](tests/render-sweep.mjs) counts the main WebGL pass from 16 positions at full and reduced scenery detail. Use the same car, viewport and Max map on each revision. Pass `{pixels:true}` on the current version to compare both detail settings against their unculled frames. [sceneryTest](tests/scenery.mjs) compares the culled view with the complete geometry in dry and wet conditions, including the rear view.
+For browser checks, use fresh pages with the wheel prompt dismissed. [practiceTest](tests/practice.mjs) exercises a coach replay, gold attempt, keyboard graph controls, failed retry, next section and return to laps. Pass `{index:1,followUp:true}` with Tsukuba and live gaps enabled to also check the streak and full-lap split.
+
+[renderSweep](tests/render-sweep.mjs) counts the main WebGL pass at full and reduced scenery detail. Use the same car, viewport and Max map on each revision. Pass `{timings:true}` for the per-view batches in `ms` and the sweep median in `medianMs`. Pass `{pixels:true}` on the current version to compare both detail settings against their unculled frames. [sceneryTest](tests/scenery.mjs) compares the culled view with the complete geometry in dry and wet conditions, including the rear view.
