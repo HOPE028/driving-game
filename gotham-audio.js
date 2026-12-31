@@ -237,6 +237,10 @@ export function dispatchAudio(sound,props,loop,relativeSound){
       if(cue.fuel){
         const steel=buffers.get('rupture')
         play(steel,at+.051,0,steel.duration,gain*.57,hz,pan,.92)
+        // The far seam gives way after the first pressure front.
+        // Follow through with a lower, filtered thump and loose steel.
+        play(buffer,at+.446,.068,.964,gain*.279,Math.min(hz,1170),pan*.73,rate*.76)
+        play(steel,at+.663,.227,.893,gain*.189,hz,-pan*.48,1.19)
       }
       return
     }

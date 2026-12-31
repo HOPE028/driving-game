@@ -9,7 +9,8 @@ import {districtsFor} from '../city-starts.js'
 import {patrolPlan} from '../gotham-patrols.js'
 import {CityTraffic} from '../city-traffic.js'
 import {gotham} from '../gotham-layout.js'
-import {heavyVehicles} from '../gotham-trucks.js'
+import {identifyVehicles} from '../gotham-local.js'
+import {heavyVehicles,tractor} from '../gotham-trucks.js'
 
 const hook=registerHooks({resolve(id,ctx,next){
   if(id!=='three')return next(id,ctx)
@@ -20,6 +21,10 @@ const {bindCharacter,crowdShape}=await import('../gotham-characters.js')
 const {crowdView}=await import('../gotham-crowd.js')
 const {motorModels,motor}=await import('../gotham-motors.js')
 const {truckGeometry,truckModels}=await import('../gotham-haulage.js')
+const {carrier}=await import('../gotham-carrier.js')
+const {interceptor,medic,engine}=await import('../gotham-responders.js')
+const {workVans}=await import('../gotham-work-vans.js')
+const {parkedSize}=await import('../gotham-parked.js')
 const {trafficSpill}=await import('../gotham-running-lights.js')
 const {explosionView}=await import('../gotham-burst.js')
 const {tankParts}=await import('../gotham-tanker.js')
@@ -335,7 +340,7 @@ test('ordinary impacts never light a fire or leave a flame in the wet reflection
 })
 
 test('freight and rescue bodies keep the same footprint and wheel pivots at all three levels',()=>{
-  for(const spec of heavyVehicles){
+  for(const spec of [...heavyVehicles,tractor()]){
     let previous=0
     for(const level of [0,1,2]){
       const mesh=truckGeometry(spec,level)
@@ -366,4 +371,105 @@ test('freight and rescue bodies keep the same footprint and wheel pivots at all 
       mesh.dispose()
     }
   }
+})
+
+async function coaches(name){
+  const {scene,parser}=await source(name)
+  const {author,license,source:url}=parser.json.asset.extras
+  assert.ok(author&&url.startsWith('https://sketchfab.com/3d-models/'))
+  assert.match(license,/CC-BY-4\.0/)
+  const parts=[]
+  scene.updateMatrixWorld(true)
+  scene.traverse(node=>{if(node.isMesh)parts.push(node)})
+  return parts
+}
+
+function checkCoach(spec,g){
+  const {position:p,wheelHub:hub}=g.attributes
+  for(const attr of Object.values(g.attributes)){
+    assert.equal(attr.count,p.count)
+    assert.ok(attr.array.every(Number.isFinite),spec.id)
+  }
+  assert.ok(g.index.array.every(i=>i<p.count))
+  const bearings=new Set()
+  for(let i=0;i<hub.count;i++){
+    if(!hub.getW(i))continue
+    const x=hub.getX(i),y=hub.getY(i),z=hub.getZ(i)
+    const index=spec.hubs.findIndex(([u,r,d])=>Math.abs(Math.abs(x)-u)+Math.abs(y-r)+Math.abs(Math.abs(z)-d)<.001)
+    assert.ok(index>=0,spec.id)
+    assert.equal(Math.sign(hub.getW(i)),index?-1:1)
+    assert.equal(Math.sign(z),index?1:-1)
+    assert.ok(Math.hypot(p.getY(i)-y,p.getZ(i)-z)<y+.109,spec.id+' rotating trim')
+    bearings.add(index+':'+Math.sign(x))
+  }
+  assert.equal(bearings.size,2*spec.hubs.length,spec.id)
+  g.computeBoundingBox()
+  const {min,max}=g.boundingBox
+  assert.ok(Math.abs(min.y)<.102,spec.id+' contact')
+  assert.ok(Math.abs(min.z+spec.length/2)<.25&&Math.abs(max.z-spec.length/2)<.25,spec.id+' length')
+  assert.ok(Math.max(Math.abs(min.x),Math.abs(max.x))<spec.width/2+.34,spec.id+' breadth')
+  assert.ok(Math.abs(max.y-spec.height)<.25,spec.id+' roof')
+}
+
+const palette={map:new Texture(),at:()=>0xefefef}
+test('the three emergency sources stay rigged and correctly scaled across all three traffic distances',async()=>{
+  for(const [name,build] of [['patrol-sedan',interceptor],['ambulance',medic],['fire-engine',engine]]){
+    const {spec,levels}=build(await coaches(name),palette,palette,palette)
+    assert.ok(spec.patrol||spec.service)
+    assert.equal(spec.id,name)
+    assert.equal(levels.length,3)
+    let previous=Infinity
+    for(const g of levels){
+      checkCoach(spec,g)
+      assert.ok(g.index.count<previous)
+      previous=g.index.count
+      for(const code of [3,4,12])assert.ok(g.attributes.finish.array.includes(code))
+    }
+  }
+})
+
+test('the work pack splits into six distinct vehicles and only short vans occupy ordinary stalls',async()=>{
+  const nodes=await coaches('utility-vans')
+  // Supply both source paint swatches in lieu of a browser image decoder.
+  const models=workVans(nodes,{...palette,at:(u,v)=>u<.98?0:v>.91?0xefefef:v>.647&&v<.67?0xa8a8a8:0})
+  assert.equal(new Set(models.map(m=>m.spec.id)).size,6)
+  assert.deepEqual(models.filter(m=>m.parking).map(m=>m.spec.id),['panel-van','bank-van'])
+  for(const {spec,parking,levels} of models){
+    for(const g of levels)checkCoach(spec,g)
+    if(!parking)continue
+    const [width,length,height]=parkedSize(parking.type<<17)
+    for(const g of parking.bodies){
+      g.computeBoundingBox()
+      const size=g.boundingBox.getSize(new Vector3())
+      assert.ok(size.x<width+.42&&Math.abs(size.z-length)<.13&&Math.abs(size.y-height)<.115)
+      assert.ok(g.attributes.bodyPaint.array.includes(1))
+      assert.ok(g.boundingBox.min.y>=.049&&g.boundingBox.min.y<.12)
+    }
+  }
+})
+
+test('the articulated gas carrier fits the rigid frame and the split tank has no intact vessel underneath',async()=>{
+  const fittings=carrier(await coaches('gas-carrier'))
+  const model=truckModels(fittings).find(m=>m.broken)
+  for(const level of [0,1,2])checkCoach(model.spec,truckGeometry(model.spec,level,fittings))
+  const root=new Group()
+  model.broken(root,null,{map:new Texture()}).finish(true)
+  const g=root.children[0].geometry
+  const {section,position:p}=g.attributes
+  assert.equal(new Set(section.array).size,tankParts.length+1)
+  for(let i=0;i<p.count;i++){
+    if(section.getX(i)===0&&p.getZ(i)>-.7)assert.ok(p.getY(i)<2.05)
+  }
+  const ix=g.index.array
+  for(let i=0;i<ix.length;i+=3){
+    assert.equal(section.getX(ix[i]),section.getX(ix[i+1]))
+    assert.equal(section.getX(ix[i]),section.getX(ix[i+2]))
+  }
+})
+
+test('unrelated or altered local models are ignored and the LAN server never serves the private packs',async()=>{
+  const files=await identifyVehicles([{size:6,arrayBuffer(){assert.fail('unrecognized length')}},
+    {size:34556452,async arrayBuffer(){return new ArrayBuffer(50)}}])
+  assert.equal(files.size,0)
+  for(const file of allowed)assert.doesNotMatch(file,/caterpillar|ct680|pack_2\.glb/i)
 })

@@ -1,6 +1,6 @@
 // In the traffic frame the nose faces -Z. The first hub is steerable.
 // These are rigid chassis, so the rear bogie turns with the load.
-function heavy(id,length,width,height,massKg,cgHeight,radius,axles,freight,service,colors){
+export function heavy(id,length,width,height,massKg,cgHeight,radius,axles,freight,service,colors){
   const hubs=axles.map(z=>[width*.5-.195,radius,z])
   const front=axles[0],rear=(axles[1]+axles.at(-1))*.5
   const frontLamp=service==='medic'?.84:.91
@@ -18,3 +18,10 @@ export const heavyVehicles=[
   heavy('ambulance',6.84,2.3,2.98,4920,.98,.416,[2.12,1.86],null,'medic',[0xf0f1ec]),
   heavy('fire-engine',8.76,2.49,3.29,13050,1.18,.488,[2.92,2.63],null,'fire',[0xb41719])
 ]
+
+export function tractor(){
+  const spec=heavy('road-tractor',8.44,2.595,3.62,8310,1.12,.547,[3.402,1.991,3.401],
+    'tractor',null,[0x7b1e28,0x68232a,0x363e4a,0xaca186])
+  spec.lamps=[[.945,1.061,4.106],[1.079,.81,-4.184]]
+  return spec
+}

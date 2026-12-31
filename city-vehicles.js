@@ -29,7 +29,7 @@ export const trafficModels=['sti','s13','r35','raptor','gt3rs','countach','avent
 // the bulb behind each cover at its depth in the original chassis.
 const inserts={r35:['Texture',1.985],gt3rs:['Source15',1.687],laferrari:['Dark',1.890]}
 
-export async function loadTrafficModels(city){
+export async function loadTrafficModels(city,options={}){
   const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
   const imports=trafficModels.map(async id=>{
     const {scene}=await loader.loadAsync('./models/phone/'+id+'.glb')
@@ -38,12 +38,27 @@ export async function loadTrafficModels(city){
   })
   if(city?.id==='gotham'){
     imports.push(import('./gotham-motors.js').then(m=>m.loadMotors()))
-    imports.push(import('./gotham-haulage.js').then(m=>m.truckModels()))
+    const carrier=import('./gotham-carrier.js').then(m=>m.loadCarrier())
+      .catch(error=>console.warn('Using standard fuel tanker',error))
+    imports.push(Promise.all([import('./gotham-haulage.js'),carrier]).then(([m,body])=>m.truckModels(body)))
+    imports.push(import('./gotham-work-vans.js').then(m=>m.loadVans()))
+    imports.push(import('./gotham-garage.js').then(m=>m.garageModels()))
+    if(options.action!=='off'){
+      const ids=options.action==='chases'?['patrol-sedan']:['patrol-sedan','ambulance','fire-engine']
+      for(const id of ids)imports.push(import('./gotham-responders.js').then(m=>m.responder(id)))
+    }
   }
   const models=await Promise.allSettled(imports)
-  const ready=models.filter(m=>m.status==='fulfilled').flatMap(m=>m.value)
-  if(!ready.length)throw models[0].reason
-  return ready
+  // An optional shell may fail to download. Keep the procedural body
+  // in its place and preserve the order used by the seeded traffic pool.
+  const ready=new Map()
+  for(const result of models){
+    if(result.status==='fulfilled'){
+      for(const model of [result.value].flat())ready.set(model.spec.id,model)
+    }else console.warn('Traffic model unavailable',result.reason)
+  }
+  if(!ready.size)throw models[0].reason
+  return [...ready.values()]
 }
 
 function fleetShadow(spec,capacity,add){

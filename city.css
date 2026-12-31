@@ -311,12 +311,21 @@
 .citySetup fieldset div{display:flex;gap:3px;border-radius:6px;padding:3px;background:#091322a8}
 .citySetup fieldset label{position:relative;flex:auto;text-align:center;cursor:pointer}
 .citySetup input{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0}
-.citySetup fieldset span{
+.citySetup fieldset label span{
   display:block;padding:13px 4px;border-radius:4px;font-size:13px;font-weight:650;color:#ccdbe9;white-space:nowrap
 }
 .citySetup input:hover+span{background:#fff2}
 .citySetup input:focus-visible+span{outline:2px solid white;outline-offset:2px}
 .citySetup input:checked+span{background:#89e8f6;color:#0a1621}
+#cityDensity legend{width:100%}
+#cityLocalFleet{float:right;text-transform:none;letter-spacing:normal;line-height:1}
+#cityLocalFleet button{
+  display:inline-block;line-height:18px;font-size:12px;min-height:0;height:auto;
+  font-weight:650;color:#8ceaf1;background:none;border:none;padding:2px 3px;margin:-4px 0;
+  letter-spacing:normal;text-transform:none
+}
+#cityLocalFleet button:hover{text-decoration:underline}
+#cityLocalFleet #clearVehicles{font-size:16px;width:24px}
 #cityVisuals span{font-size:clamp(11px,1.08vw,13px);padding-inline:2px}
 #cityVisualsHelp{font-size:12px;line-height:1.4;margin:7px 0 0;color:#afc8d9}
 #cityCar{display:block;text-align:center;margin:20px 0 10px;font-size:15px}
@@ -326,7 +335,7 @@
   .cityPlan header{padding:12px 18px 4px}
   .citySetup{padding:24px 20px 15px}
   .citySetup fieldset{margin-top:9px}
-  .citySetup fieldset span{padding:10px 4px}
+  .citySetup fieldset label span{padding:10px 4px}
   #cityCar{margin:11px 0 6px}
   #cityOrigin{min-height:40px}
   #cityDescription{font-size:13px}
@@ -339,7 +348,7 @@
   .citySetup{padding:10px 14px 12px}
   .citySetup fieldset{margin-top:7px}
   .citySetup :is(legend,label[for]){margin-bottom:5px}
-  .citySetup fieldset span{padding:11px 3px}
+  .citySetup fieldset label span{padding:11px 3px}
   #cityDescription{font-size:13px;margin:5px 0 0}
   #cityOrigin{min-height:40px}
   #cityCar{margin:10px 0 6px;font-size:13px}
@@ -353,7 +362,7 @@
   #cityAtlas{width:min(100%,34dvh)}
   .cityPlan header{padding:8px 14px 2px}
   #cityDescription{font-size:12px}
-  .citySetup fieldset span{font-size:12px;padding:9px 3px}
+  .citySetup fieldset label span{font-size:12px;padding:9px 3px}
   #cityStart{height:40px}
   #cityCar{margin:6px 0}
 }
@@ -362,7 +371,7 @@
 }
 @media(max-width:770px) and (orientation:portrait) and (min-height:611px) and (max-height:665px){
   .citySetup fieldset{margin-top:4px}
-  .citySetup fieldset span{padding-block:7px}
+  .citySetup fieldset label span{padding-block:7px}
   #cityCar{margin:4px 0}
 }
 @media(max-height:525px) and (orientation:landscape){
@@ -374,7 +383,7 @@
   .citySetup :is(legend,label[for]){margin:0 0 4px;font-size:11px}
   .citySetup fieldset{margin-top:6px}
   #cityDescription{font-size:12px;margin:3px 0 0;min-height:2.05em;line-height:1.18}
-  .citySetup fieldset span{padding:10px 3px;font-size:12px}
+  .citySetup fieldset label span{padding:10px 3px;font-size:12px}
   #cityVisualsHelp{display:none}
   #cityCar{font-size:13px;margin:10px 0 5px}
   #cityStart{height:40px;font-size:15px}
@@ -382,13 +391,13 @@
 @media(max-height:410px) and (orientation:landscape){
   .citySetup:has(#cityStreetAction:not([hidden])){padding-block:5px}
   .citySetup:has(#cityStreetAction:not([hidden])) fieldset{margin-top:4px}
-  .citySetup:has(#cityStreetAction:not([hidden])) fieldset span{padding-block:8px}
+  .citySetup:has(#cityStreetAction:not([hidden])) fieldset label span{padding-block:8px}
   #cityActionHelp{margin-top:3px}
   #cityCar{margin:5px 0 3px}
 }
 @media(max-height:365px) and (orientation:landscape){
   #cityDescription{display:none}
-  .citySetup fieldset span{padding:8px 3px}
+  .citySetup fieldset label span{padding:8px 3px}
   #cityCar{margin:6px 0 3px}
 }
 

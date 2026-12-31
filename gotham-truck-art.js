@@ -34,7 +34,7 @@ export function truckSheet(){
   row(1,white)
   rect(0,10,1024,9,red)
   rect(0,109,1024,9,red)
-  type('TRICORNER',324,68,492,79,navy,true)
+  type('GOTHAM',324,68,492,85,navy,true)
   type('FUEL',713,68,214,79,red,true)
   type('BULK',925,51,110,29,red)
   type('TRANSIT',925,82,110,26,navy)

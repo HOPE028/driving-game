@@ -19,7 +19,41 @@ function equipment(spec,uniforms){
       zones.push(channel)
     }
   }
-  if(spec.service){
+  if(spec.patrol){
+    // The Crown Vic already has a full-width mounting rail and guard.
+    // Fit the emitters inside the two faces of that rail.
+    for(const k of [-1,1]){
+      for(let i=0;i<5;i++)box(k*(.15+.089*i),1.511,.19,.083,.053,.195,k)
+      box(k*.566,1.511,.19,.032,.053,.16,k)
+      box(k*.217,.64,-2.494,.129,.049,.04,k)
+      box(k*.35,.94,2.302,.169,.041,.071,k)
+      bulbs.push([k*.398,1.517,.071,k,.956],[k*.398,1.517,.309,k,.879],
+        [k*.217,.64,-2.518,k,.5],[k*.35,.94,2.359,k,.46])
+    }
+  }else if(spec.coach){
+    const fire=spec.service==='fire'
+    const roof=fire?2.79:2.574,front=fire?-3.60:-1.38
+    const rear=fire?3.997:3.25,back=fire?2.43:2.576
+    for(const k of [-1,1]){
+      if(fire){
+        for(let i=0;i<6;i++)box(k*(.338+.114*i),roof,front,.107,.09,.222,k)
+        bulbs.push([k*.63,roof,front-.12,k,1.07])
+      }else{
+        box(k*.932,roof,front,.277,.202,.052,k)
+        box(k*.404,2.64,front,.295,.102,.052,-k)
+        bulbs.push([k*.932,roof,front-.053,k,.9],[k*.404,2.64,front-.053,-k,.75])
+      }
+      const x=fire?1.22:1.173
+      for(const dir of [-1,1]){
+        const z=dir>0?rear-.358:fire?-.061:-1.033
+        box(k*x,back,z,.066,.162,.257,dir*k)
+        bulbs.push([k*(x+.045),back,z,dir*k,.64])
+      }
+      box(k*.933,back,rear,.238,.153,.067,k)
+      box(k*.927,back-.219,rear,.251,.161,.067,-k)
+      bulbs.push([k*.933,back,rear+.053,k,.84],[k*.927,back-.219,rear+.053,-k,.65])
+    }
+  }else if(spec.service){
     const fire=spec.service==='fire',w=spec.width*.5,l=spec.length*.5
     const roof=fire?3.066:2.492,back=fire?2.736:2.798
     const wind=-l+(fire?.83:1.82)

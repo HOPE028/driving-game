@@ -51,18 +51,21 @@ function wheel(node,hubs){
 
 export const motorModels=vehicles.map(row=>row[0])
 
-export function motor(id,scene){
-  const [,length,width,height,massKg,cgHeight,streetWeight,highwayWeight,palette,lamps]=vehicles.find(row=>row[0]===id)
-  scene.rotation.y=Math.PI
-  scene.updateMatrixWorld(true)
-  const hubs=['wheel_FL','wheel_RL'].map(name=>scene.getObjectByName(name).getWorldPosition(new T.Vector3()).toArray().map(Math.abs))
+export function roadCar([id,length,width,height,massKg,cgHeight,streetWeight,highwayWeight,palette,lamps],hubs){
   const utility=id==='delivery-van'
-  const spec={id,length,width,height,cgHeight,massKg,streetWeight,highwayWeight,palette,lamps,hubs,
+  return {id,length,width,height,cgHeight,massKg,streetWeight,highwayWeight,palette,lamps,hubs,
     yawInertia:massKg*(width*width+length*length)*.074,steeringLock:.55,
     wheelRadius:hubs[0][1],trackWidth:hubs[0][0]+hubs[1][0],wheelbase:hubs[0][2]+hubs[1][2],
     voice:utility?'raptor':id==='estate-car'||id==='yellow-taxi'?'s13':'sti',
     gearRatios:[3.84,2.28,1.52,1.14,.89,.69],finalDrive:utility?3.3:3.74,
     idleRpm:740,redline:utility?4800:6500}
+}
+
+export function motor(id,scene){
+  scene.rotation.y=Math.PI
+  scene.updateMatrixWorld(true)
+  const hubs=['wheel_FL','wheel_RL'].map(name=>scene.getObjectByName(name).getWorldPosition(new T.Vector3()).toArray().map(Math.abs))
+  const spec=roadCar(vehicles.find(row=>row[0]===id),hubs)
   const parts=[]
   scene.traverse(node=>{
     if(!node.isMesh)return

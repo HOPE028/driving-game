@@ -1,3 +1,4 @@
+import {chooseVehicles} from './gotham-local.js'
 import {city,oldTown} from './city-layout.js'
 import {countyLand,countyRoads} from './gotham-atlas.js'
 import {baseMap,highways} from './gotham-chart.js'
@@ -58,6 +59,7 @@ export function setupCityMenu(confirm){
     el('cityWeather').querySelector('span').textContent=time.value?'Clear':'Sunny'
   }
   el('cityTime').onchange=updateSky
+  chooseVehicles(el('chooseVehicles'),el('clearVehicles'),el('localVehicles'))
   const traffic=choices(el('cityDensity'),'traffic',trafficChoices)
   const action=choices(el('cityStreetAction'),'action',[['off','Off'],['chases','Chases'],['full','Full'],['chaos','Chaos']])
   function updateAction(){
@@ -143,6 +145,7 @@ export function setupCityMenu(confirm){
     el('cityTime').disabled=locked
     el('cityTime').hidden=locked
     el('cityStreetAction').hidden=el('cityActionHelp').hidden=!locked
+    el('cityLocalFleet').hidden=!locked||!globalThis.crypto?.subtle
     rows[2]=locked?action:time
     updateAction()
     help.textContent=layout.county

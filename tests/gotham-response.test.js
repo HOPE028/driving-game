@@ -556,3 +556,33 @@ test('a straight crossing holds its lateral clearance until the fire engine has 
   makeRoom(traffic,[engine],{path},{})
   assert.ok(car.yieldUntil<traffic.time)
 })
+
+test('imported cruisers only appear on dispatch and lead every marked formation',()=>{
+  const {spawn,layout}=starts.find(d=>d.id==='county-neon')
+  const patrol={...spec,id:'patrol-sedan',patrol:true}
+  const models=[...fleet,patrol]
+  const tour=new CityTour(models,null,{layout,spawn,traffic:'rush'})
+  const events=tour.incidents=new StreetIncidents(layout,models,'chaos','rush',()=>.55)
+  const trial=new TimeTrial(new Vehicle(spec),{...layout,spawn,tour})
+  assert.ok(tour.traffic.cars.every(c=>c.spec!==patrol&&c.passenger!==patrol))
+  assert.equal(events.capacity(patrol),1)
+  tour.traffic.cars.length=0
+  for(let i=0;i<10&&!events.route;i++)events.dispatch(trial.car)
+  assert.equal(events.units[1]?.spec,patrol)
+  assert.equal(events.units.filter(c=>c.spec===patrol).length,1)
+})
+
+test('a tanker carries the strike into its flame direction and lands without balancing on a bumper',()=>{
+  const {truck,events,player,run}=bridgeCrash()
+  const {x,z,yaw,groundY}=truck
+  events.impact({x:x-2*Math.sin(yaw),z:z-2*Math.cos(yaw),closing:54},groundY,null,player,truck)
+  const blast=events.blasts[0]
+  assert.ok(blast.fuel)
+  assert.equal(blast.yaw,yaw)
+  assert.equal(blast.origin,-1)
+  run(.52)
+  assert.ok(truck.lift>.55)
+  run(4)
+  assert.ok(Math.abs(truck.lift)<1)
+  assert.ok(Math.abs(Math.sin(truck.pitch))<.25)
+})

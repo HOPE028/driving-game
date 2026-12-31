@@ -32,7 +32,7 @@ const mixed={
   aventador:['Source1','Dark'],
   laferrari:['Metal','Dark']
 }
-function separate(index,weights){
+export function separateWheels(index,weights){
   const parent=Uint32Array.from({length:weights.count},(_,i)=>i)
   function root(i){
     while(parent[i]!==i)i=parent[i]=parent[parent[i]]
@@ -77,7 +77,7 @@ function pivots(node,spec){
     point.set(Math.sign(point.x)*x,y,steer?-z:z).applyMatrix4(local)
     data.setXYZW(i,point.x,point.y,point.z,steer?1:-1)
   }
-  if(shared&&!separate(node.geometry.index.array,data))return null
+  if(shared&&!separateWheels(node.geometry.index.array,data))return null
   // Some calipers extend across the axle. Respect the supplied role even
   // when a simple front/back test would tag the whole caliper as a rim.
   if(name==='Caliper'||spec.id==='gt3rs'&&name==='Source22'||low>=0||high<=0){

@@ -33,9 +33,23 @@ These [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) sound effect
 
 ### Models and materials
 
-Velocity builds the tanker, box truck, fire engine and ambulance in [gotham-haulage.js](gotham-haulage.js) with markings drawn by [gotham-truck-art.js](gotham-truck-art.js).
+#### Gotham road and emergency vehicles
 
-The street and aircraft models in `models/gotham/` are original GLBs from [tevy](https://tevy.dev/) under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Velocity uses v1 LOD1 for the first five vehicles and v1 LOD2 for the minivan and helicopter. The game builds the moving wheels, liveries, glass, lighting, rotors and reflections at runtime.
+These user-supplied Sketchfab models in `models/gotham/` are distributed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Their original source files retain the authors’ metadata. Velocity aligns and scales the exteriors, simplifies distant meshes, rigs the wheels and adds working lights, surface reflections and collision damage at runtime.
+
+- [Police car](https://sketchfab.com/3d-models/police-car-9166b13b6ae341f4bfc093edb71d74f4) by [Mateusz Woliński](https://sketchfab.com/jeandiz) supplies the marked pursuit sedan (`patrol-sedan.glb`).
+- [Ambulance](https://sketchfab.com/3d-models/ambulance-b78313c16c9d46a7a67643245cf278d2) by [mk2design](https://sketchfab.com/mk2design) supplies the medical unit (`ambulance.glb`).
+- [Fire Truck](https://sketchfab.com/3d-models/fire-truck-e0fadd42bd3b448eaa0eb660764c170a) by [codexito](https://sketchfab.com/codexito) supplies the fire engine (`fire-engine.glb`).
+- [GAS truck algeria](https://sketchfab.com/3d-models/gas-truck-algeria-36edb511aa82405ea9a0705958dd729a) by [Belmihoub](https://sketchfab.com/belmihoubm1) supplies the cab, wheels and vessel (`gas-carrier.glb`). Velocity straightens the truck, fits a rigid chassis and replaces the original markings with fictional Gotham Fuel branding and breakable panels.
+- [Low Poly Vehicle Mini Pack 7](https://sketchfab.com/3d-models/low-poly-vehicle-mini-pack-7-c8fce59e51874a4182dc20a66cbc6c74) by [Vladek](https://sketchfab.com/vladek27) supplies the panel van, bank van, shuttle, flatbed, courier and recovery trucks (`utility-vans.glb`). Velocity selects and recolours individual models for the road and parking bays.
+
+The optional [Caterpillar CT680](https://sketchfab.com/3d-models/caterpillar-ct680-67cba8df57094b34ab83d4c67680f926) by [geyges](https://sketchfab.com/geyges) and [Low Poly Vehicle Mini Pack 2](https://sketchfab.com/3d-models/low-poly-vehicle-mini-pack-2-36b9cd0d2e19467cbe76d0fbd4182e53) by [Vladek](https://sketchfab.com/vladek27) list [Sketchfab Standard](https://sketchfab.com/licenses). These files remain on the driver’s device. The optional **Local vehicles** picker in Gotham uses the supplied versions for this tab. The default highway tractor is independently drawn in code using measured proportions. Names and marks belong to their respective owners. No endorsement is implied.
+
+Velocity builds the box truck, tractor, tanker chassis and fallback emergency vehicles in [gotham-haulage.js](gotham-haulage.js), with markings drawn by [gotham-truck-art.js](gotham-truck-art.js).
+
+#### Additional street and aircraft models
+
+The following street and aircraft models in `models/gotham/` are original GLBs from [tevy](https://tevy.dev/) under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Velocity uses v1 LOD1 for the first five vehicles and v1 LOD2 for the minivan and helicopter. The game builds the moving wheels, liveries, glass, lighting, rotors and reflections at runtime.
 
 [Yellow Taxi Cab](https://tevy.dev/models/yellow-taxi), [Estate Car](https://tevy.dev/models/estate-car), [SUV](https://tevy.dev/models/suv), [Delivery Van](https://tevy.dev/models/delivery-van), [Family Sedan](https://tevy.dev/models/family-sedan), [Family Minivan](https://tevy.dev/models/family-minivan), [Light Helicopter](https://tevy.dev/models/light-helicopter).
 

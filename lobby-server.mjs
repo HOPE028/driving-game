@@ -46,7 +46,8 @@ export const allowed = new Set([
   'models/county/tubeWorks.bin','models/county/harborMill.bin',
   'models/county/parkBank.bin',
   'models/gotham.bin','models/county/gasoline.bin','models/county/printshop.bin',
-  ...['yellow-taxi','suv','estate-car','delivery-van','family-minivan','family-sedan','light-helicopter']
+  ...['yellow-taxi','suv','estate-car','delivery-van','family-minivan','family-sedan','light-helicopter',
+    'patrol-sedan','fire-engine','ambulance','gas-carrier','utility-vans']
     .map(name=>'models/gotham/'+name+'.glb'),
   ...['middle-aged-man','woman-in-casual-clothes','man-in-winter-jacket','realistic-young-black-woman',
     'young-man-in-white-t-shirt','young-woman-in-white-t-shirt','man-with-afro','realistic-young-indian-woman',
@@ -70,6 +71,11 @@ export const allowed = new Set([
     'gotham-surface','gotham-traffic','gotham-reflections','gotham-basin','gotham-water','gotham-water-grid','gotham-visibility','gotham-world',
     'gotham-layout','gotham-buildings','gotham-expressway','gotham-art','gotham-broadcast','gotham-scenery','gotham-streets',
     'gotham-models','gotham-motors','gotham-motor-finish','gotham-motor-trim',
+    'gotham-responders','gotham-coachbuilder',
+    'gotham-work-vans',
+    'gotham-local',
+    'gotham-garage',
+    'gotham-carrier',
     'gotham-trucks','gotham-haulage','gotham-truck-art','gotham-dispatch','gotham-tanker','gotham-wreckage','gotham-running-lights',
     'gotham-incidents','gotham-chase-route','gotham-audio','gotham-response','gotham-burst','gotham-fragments','gotham-sailing','gotham-barriers',
     'gotham-people','gotham-characters','gotham-crowd','gotham-footpaths','gotham-walking','gotham-falls',

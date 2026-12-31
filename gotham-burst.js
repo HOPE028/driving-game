@@ -50,7 +50,7 @@ function particles(counts){
 const vertexShader=`
   attribute float kind;
   uniform vec4 event;
-  // Source type, horizontal velocity and tangential impact speed.
+  // Impact velocity and slip, or the tank axis and ignition station.
   uniform vec4 source;
   uniform vec3 trail[16];
   varying vec2 local,flow;
@@ -117,7 +117,11 @@ const vertexShader=`
       int i=int(index);
       p=mix(trail[i],trail[i+1],fract(index));
       p*=smoothstep(0.,max(.0001,first),t*5.);
-      p.xz+=dir.xz*(.2+r.y*.75+t*.24)+t*vec2(.67,-.23);
+      // Separate vents at the two ends of the breach. Advect the
+      // column as it rises rather than moving old smoke with the cab.
+      float vent=r.x<.47?-1.:1.;
+      p.xz+=source.yz*vent*(.69+.34*r.z)*(1.-.46*phase);
+      p.xz+=dir.xz*(.18+r.y*.64+t*.24)+t*vec2(.76,-.31);
       p.y+=t*(fire?1.78+r.y:2.1+r.x)+.16;
       float radius=fire?.35+.68*(1.-phase):.48+t*(.89+.48*r.y);
       corner*=radius*vec2(1.,fire?1.54:1.1);
@@ -125,7 +129,7 @@ const vertexShader=`
       energy=smoothstep(0.,.12,phase)*(1.-smoothstep(.37,1.,phase));
       energy*=1.-smoothstep(fire?3.8:6.,fire?8.8:11.,born);
     }else if(age<0.){
-      if(kind<2.5){gl_Position=vec4(2.,2.,2.,1.);return;}
+      if(kind<2.5||kind>3.5){gl_Position=vec4(2.,2.,2.,1.);return;}
       corner*=.67;
       energy=.84;
     }else if(kind<1.5){
@@ -133,8 +137,12 @@ const vertexShader=`
       float t=age-(fire?.29:.51)*r.y*r.y;
       // A few burning pockets break through the soot after the first
       // pressure front, with smaller tongues peeling off the core.
-      bool pocket=source.x>.5&&fire&&r.x<.36;
-      if(pocket)t-=.32;
+      bool fuel=source.x>.5;
+      float station=fract(r.y+.81*r.z)*2.-1.;
+      float front=fuel?abs(station-source.w):0.;
+      t-=front*.085;
+      bool pocket=fuel&&fire&&r.x<.36;
+      if(pocket)t-=.29;
       phase=t/(fire?.69+.59*r.z:2.24+1.8*r.z);
       if(phase<0.||phase>1.){gl_Position=vec4(2.,2.,2.,1.);return;}
       float spread=1.-exp(-t*(fire?9.:3.3));
@@ -142,10 +150,21 @@ const vertexShader=`
       p.y+=t*(fire?2.35:1.74+1.31*r.x);
       p.xz+=t*vec2(.54+.22*sin(t+theta),-.24);
       float radius=fire?(.48+1.51*spread)*(1.-.55*phase):.3+spread*(1.24+.83*r.z)+.61*t;
-      if(pocket){
-        p.xz*=1.37;
-        p.y+=.88;
-        radius*=.64;
+      if(fuel){
+        // A travelling flash along the barrel, then a rolling cap of
+        // smoke. The second pocket escapes from the opposite seam.
+        vec2 axis=source.yz,side=vec2(axis.y,-axis.x);
+        p.xz+=axis*station*(1.49-.51*phase);
+        p.xz+=side*dot(side,dir.xz)*(.42+.49*r.z)*spread;
+        float roll=phase*4.9+theta;
+        p.y+=spread*(.43*sin(roll)+phase*.68);
+        p.xz+=dir.xz*.43*cos(roll)*spread;
+        radius*=fire?.83:.95;
+        if(pocket){
+          p.xz+=side*sign(r.z-.49)*(.48+spread*.54);
+          p.y*=.59;
+          radius*=.72;
+        }
       }
       corner*=scale*radius*vec2(1.,1.17);
       flow+=vec2(.083*sin(theta+t),-t*(fire?.52:.17));
@@ -163,6 +182,23 @@ const vertexShader=`
       vec2 axis=normalize(tangent+vec2(.0001));
       corner=axis*uv.x*(.036+.023*length(tangent))+vec2(-axis.y,axis.x)*uv.y*(.011+.017*r.z);
       energy=1.-phase*phase;
+    }else if(kind>3.5){
+      // A limited shower of glowing fragments moving ballistically
+      // behind the short initial spark streaks. Only a torn tank vents.
+      float t=age-.074-.47*r.z;
+      phase=t/(.82+.93*r.y);
+      if(source.x<.5||phase<0.||phase>1.){gl_Position=vec4(2.,2.,2.,1.);return;}
+      vec3 velocity=dir*(4.8+r.y*5.6);
+      velocity.y=3.2+7.3*r.z;
+      p=velocity*((1.-exp(-t*.67))/.67);
+      p.xz+=source.yz*(r.z-.5)*5.9;
+      p.y-=4.9*t*t;
+      if(p.y< -2.1){gl_Position=vec4(2.,2.,2.,1.);return;}
+      vec2 tangent=(mat3(viewMatrix)*(velocity*exp(-.67*t)-vec3(0.,9.8*t,0.))).xy;
+      vec2 axis=normalize(tangent+vec2(.0001));
+      corner=(axis*uv.x*(.042+.009*length(tangent))+vec2(-axis.y,axis.x)*uv.y*.047)*(1.3-.68*phase);
+      scale=1.;
+      energy=(1.-phase)*(.47+.51*event.w)*(.68+.32*sin(t*27.+theta));
     }else{
       if(age>.67){gl_Position=vec4(2.,2.,2.,1.);return;}
       p.y=.57+age;
@@ -219,14 +255,23 @@ const fragmentShader=`
         if(source.x>1.5)heat*=.89+.09*sin(17.*event.x+flow.y);
         tint=mix(vec3(.037,.015,.009),vec3(2.2,.186,.005),smoothstep(.07,.48,heat));
         tint+=vec3(3.8,2.05,.19)*pow(heat,4.)+vec3(1.6,1.42,.87)*pow(heat,12.);
+        if(source.x>.5){
+          float soot=smoothstep(.26,.91,phase+.32*local.y+.55*(.49-e));
+          tint=mix(tint,vec3(.049,.032,.024)*(.53+n),soot*.84);
+        }
         alpha*=.94;
       }
     }else if(layer<2.5){
       tint=vec3(5.3,1.7,.27)*vec3(1.,1.-phase*.83,1.-phase);
       alpha*=1.-d*d;
     }else{
-      tint=vec3(3.8,1.14,.25)+vec3(2.7,2.8,2.6)*exp(-d*115.);
-      alpha*=exp(-d*5.)*.57+exp(-d*87.);
+      if(layer>3.5){
+        tint=mix(vec3(5.2,1.96,.21),vec3(1.6,.073,.008),phase);
+        alpha*=1.-d;
+      }else{
+        tint=vec3(3.8,1.14,.25)+vec3(2.7,2.8,2.6)*exp(-d*115.);
+        alpha*=exp(-d*5.)*.57+exp(-d*87.);
+      }
     }
     gl_FragColor=vec4(tint,min(1.,alpha));
     #include <tonemapping_fragment>
@@ -255,7 +300,7 @@ export function explosionView(root,reflected,lighting,events,reduced){
       pool.push({mesh,wet,event,source,trail})
     }
   }
-  allocate(5,[16,16,92,1],'ignition')
+  allocate(5,[16,16,92,1,42],'ignition')
   allocate(3,[22,16],'residual fire')
   allocate(6,[8,37,42],'impact spray')
   return {
@@ -272,20 +317,26 @@ export function explosionView(root,reflected,lighting,events,reduced){
     update(time,car,rain){
       glow.w=0
       let i=0
-      function draw(x,y,z,age,power,seed,kind,data){
+      function draw(x,y,z,age,power,seed,kind,data,yaw=data?.yaw??0){
         if((car.x-x)**2+(car.z-z)**2>390**2)return
         const {mesh,wet,event,source,trail}=pool[i++]
         mesh.position.set(x,y,z)
         mesh.visible=true
         event.value.set(age,power,seed%521,reduced?.19:1)
         if(kind===3)source.value.set(kind,data.vx,data.vz,data.slide)
-        else source.value.set(kind,0,0,0)
+        else if(kind===1||kind===2){
+          source.value.set(kind,Math.sin(yaw),Math.cos(yaw),data.origin??0)
+        }else source.value.set(kind,0,0,0)
         if(wet){
           wet.position.copy(mesh.position)
           wet.visible=rain
         }
         if(kind===3)return
         let pulse=age<0?.16:power*(reduced?.71:1.56)*Math.exp(-2.53*age)
+        if(kind===1){
+          const second=(age-.466)*6.2
+          pulse+=Math.exp(-second*second)*power*(reduced?.13:.46)
+        }
         if(kind===2){
           for(let j=0;j<16;j++)trail.value[j].subVectors(data.trail[j],mesh.position)
           const flicker=reduced?.37:.47+.073*Math.sin(15*age)+.055*Math.sin(24*age+seed)
@@ -300,7 +351,7 @@ export function explosionView(root,reflected,lighting,events,reduced){
           if(wet)wet.visible=false
         }
       }
-      for(const b of events.blasts)draw(b.x,b.y,b.z,time-b.time,b.power,b.id*.314,b.fuel?1:0)
+      for(const b of events.blasts)draw(b.x,b.y,b.z,time-b.time,b.power,b.id*.314,b.fuel?1:0,b)
       const f=events.flare
       if(f){
         const t=T.MathUtils.clamp((time-f.time)/(f.end-f.time),0,1)
@@ -312,7 +363,7 @@ export function explosionView(root,reflected,lighting,events,reduced){
         const w=unit.wreck
         if(!w||w.age>=14||w.age<.19)continue
         const {x,y,z}=w.source
-        draw(x,y,z,w.age,1,w.time*.391,2,w)
+        draw(x,y,z,w.age,1,w.time*.391,2,w,unit.yaw)
         if(i>=8)break
       }
       hideTo(8)

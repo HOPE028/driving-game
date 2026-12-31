@@ -58,6 +58,11 @@ assets/
 !/models/gotham/delivery-van.glb
 !/models/gotham/suv.glb
 !/models/gotham/light-helicopter.glb
+!/models/gotham/patrol-sedan.glb
+!/models/gotham/fire-engine.glb
+!/models/gotham/ambulance.glb
+!/models/gotham/gas-carrier.glb
+!/models/gotham/utility-vans.glb
 !/models/gotham/people/*.glb
 !/models/phone/*.glb
 # Early standalone exterior study, unused in this version

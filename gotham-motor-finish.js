@@ -6,6 +6,8 @@ import {paintWear,wearNoise} from './paint-wear.js'
 // Measured seat rows in the -Z traffic frame. Height, offset from
 // vehicle centre, half spacing of the seats and bottom of the glass.
 const rows={
+  'patrol-sedan':[1.17,.11,.43,.91],
+  'road-tractor':[2.12,-.85,.55,1.72],
   'yellow-taxi':[1.21,.02,.43,.97],
   'estate-car':[1.22,.04,.44,1.02],
   'family-sedan':[1.16,.01,.44,.98],
@@ -159,7 +161,7 @@ const finish=`
   vec3 v=normalize(cameraPosition-cabWorld);
   vec3 n=normalize(cabNormal);
   vec3 ray=reflect(-v,n);
-  float paint=panelType==1.?1.:0.;
+  float paint=panelType==1.||panelType==12.||panelType==14.?1.:0.;
   float glass=panelType==2.?1.:0.;
   float chrome=panelType==8.?1.:0.;
   vec2 uv=(cabWorld.xz+cabArea.xy)*cabArea.zw+vec2(0.,1.);
@@ -220,6 +222,18 @@ const truckTrim=`
   if(panelType==2.&&vMapUv.y>0.)diffuseColor.rgb=badge.rgb*.75;
 `
 
+// Textured emergency vehicles retain their original UVs. Windows, metal
+// and working lamps still get the same treatments as the local fleet.
+const sourceTrim=`
+  bool registration=false,face=false,signBoard=false;
+  vec4 badge=texture2D(map,vMapUv);
+  if(panelType==12.||panelType==13.)diffuseColor.rgb=badge.rgb;
+  if(panelType==14.){
+    float neutral=min(badge.r,min(badge.g,badge.b));
+    diffuseColor.rgb=mix(badge.rgb,diffuseColor.rgb*badge.rgb,smoothstep(.21,.48,neutral));
+  }
+`
+
 export function motorFinish(lighting,layer,trimSheet,spec){
   const mirror=layer==='mirror'
   const surface=mirror?new T.MeshBasicMaterial():new T.MeshStandardMaterial({roughness:.66,metalness:.05})
@@ -230,13 +244,13 @@ export function motorFinish(lighting,layer,trimSheet,spec){
   if(!mirror)surface.map=trimSheet.map
   if(probe&&!mirror)surface.defines.STREET_CAPTURE=1
   if(upper&&!mirror)surface.defines.UPPER_ROAD=1
-  surface.customProgramCacheKey=()=>mirror?'gotham-fleet-wet':trimSheet.truck?'gotham-trucks':'gotham-fleet'
+  surface.customProgramCacheKey=()=>mirror?'gotham-fleet-wet':trimSheet.imported?'gotham-livery':trimSheet.truck?'gotham-trucks':'gotham-fleet'
   surface.onBeforeCompile=shader=>{
     turnWheels(shader)
     shader.vertexShader=varyings+vertex+shader.vertexShader.replace('#include <color_vertex>',`
       #include <color_vertex>
       patrolCar=instanceColor.r<0.?1.:0.;
-      vColor.rgb=finish==1.?abs(instanceColor.rgb):finish==2.?vec3(.025,.042,.071):color.rgb;
+      vColor.rgb=finish==1.||finish==14.?abs(instanceColor.rgb):finish==2.?vec3(.025,.042,.071):color.rgb;
       cabLight=lamps(finish);
       panelType=finish;
       cabLocal=position;
@@ -257,7 +271,7 @@ export function motorFinish(lighting,layer,trimSheet,spec){
       `)
       return
     }
-    Object.assign(shader.uniforms,searchlight(lighting.map),{seat:{value:rows[spec.id]},cabFit:{value:trimSheet.fit},tailCentre:{value:trimSheet.tail},cabStreet:{value:probe},cabDeck:{value:upper},cabWet:lighting.wet,
+    Object.assign(shader.uniforms,searchlight(lighting.map),{seat:{value:spec.seat??rows[spec.id]},cabFit:{value:trimSheet.fit},tailCentre:{value:trimSheet.tail},cabStreet:{value:probe},cabDeck:{value:upper},cabWet:lighting.wet,
       cabArea:{value:lighting.area},cabLamps:{value:lighting.map}})
     shader.fragmentShader=varyings+streetCoat+cabin+wearNoise+`
       uniform samplerCube cabStreet;
@@ -266,13 +280,13 @@ export function motorFinish(lighting,layer,trimSheet,spec){
       uniform vec4 cabArea,cabFit;
       uniform vec2 tailCentre;
       uniform bool cabWet;
-    `+shader.fragmentShader.replace('#include <map_fragment>','').replace('#include <color_fragment>','#include <color_fragment>\n'+(trimSheet.truck?truckTrim:trim)).replace('#include <roughnessmap_fragment>',`
+    `+shader.fragmentShader.replace('#include <map_fragment>','').replace('#include <color_fragment>','#include <color_fragment>\n'+(trimSheet.imported?sourceTrim:trimSheet.truck?truckTrim:trim)).replace('#include <roughnessmap_fragment>',`
       #include <roughnessmap_fragment>
-      if(panelType==1.)roughnessFactor=cabWet?.21:.32;
+      if(panelType==1.||panelType==12.||panelType==14.)roughnessFactor=cabWet?.21:.32;
       if(panelType==2.||panelType==8.)roughnessFactor=.16;
     `).replace('#include <metalnessmap_fragment>',`
       #include <metalnessmap_fragment>
-      if(panelType==1.)metalnessFactor=.37;
+      if(panelType==1.||panelType==12.||panelType==14.)metalnessFactor=.37;
       if(panelType==8.)metalnessFactor=.81;
     `).replace('#include <opaque_fragment>',finish+'\n#include <opaque_fragment>')
   }

@@ -132,8 +132,11 @@ export function rupture(car,hit,time,layout){
   car.yawRate=clamp(car.yawRate*.66+side*drive*power*.89,-2,2)
   speedAfterImpact(car)
   const road=layout.locate(car.x,car.z,level)
-  setImpactPose(car,road,car.lift,b?.p??0,b?.r??0,5.65*power+clamp(b?.vy??0,0,2),
-    drive*power*.68+clamp(b?.wp??0,-.4,.4),-side*power*3.55+clamp(b?.wr??0,-.7,.7))
+  // The long wheelbase resists end-over-end rotation. Vent sideways
+  // from the split shell, leaving the heavy front axle close to the road.
+  const pitch=drive*power*.23+clamp(b?.wp??0,-.174,.174)
+  setImpactPose(car,road,car.lift,b?.p??0,b?.r??0,4.42*power+clamp(b?.vy??0,0,1.28),
+    pitch,-side*power*3.67+clamp(b?.wr??0,-.7,.7))
   return origin
 }
 

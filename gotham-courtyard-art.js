@@ -1,4 +1,4 @@
-import {parked,parkedSize} from './gotham-parked.js'
+import {parked,parkedSize,parkedType} from './gotham-parked.js'
 import {stallWidth,parkingPlan} from './gotham-parking.js'
 import {hash} from './gotham-design.js'
 import {garden} from './gotham-greens.js'
@@ -162,7 +162,18 @@ function parking(b,site,f,near,solid){
       if(row.reserved?.i===i||i!==fixed&&k%100>=48+(zone>>>9)%24)continue
       const y=v-side*(.105+(k%8)*.024),[X,,Z]=f.at(x,0,y)
       const dir=k%7<2?-side:side
-      site.fleet.push({x:X,z:Z,dir,k})
+      const bay={x:X,z:Z,dir,k}
+      if(b.parked?.length){
+        // Reserve some of each original silhouette. Use the same
+        // deterministic stall at every streaming distance and on revisit.
+        const type=parkedType(k)
+        let n=0
+        for(let j=0;j<b.parked.length;j++)if(b.parked[j].type===type){
+          n++
+          if((k>>>5)%(n+1)===n)bay.coach=j
+        }
+      }
+      site.fleet.push(bay)
       solid(x,y,...parkedSize(k))
     }
   }
@@ -173,7 +184,8 @@ function parking(b,site,f,near,solid){
 // the bodywork in smaller groups and leave lenses and rims for close up.
 export function parkedRow(b,site,near=false){
   const {rx,rz}=site.parking??site
-  for(const {x,z,dir,k} of site.fleet){
+  for(const {x,z,dir,k,coach} of site.fleet){
+    if(near&&coach!=null)continue
     parked(b,b.frame(x,z,rx*dir,rz*dir),k,near)
   }
 }

@@ -56,7 +56,7 @@ function coast(car,dt,wet){
 export class CityTour {
   constructor(specs,props,options={}){
     this.specs=specs
-    this.civilian=specs.filter(s=>!s.service)
+    this.civilian=specs.filter(s=>!s.service&&!s.patrol)
     this.props=props
     this.options=options
     this.barriers=props?.barriers??(options.layout?.id==='gotham'?new BarrierDamage():null)

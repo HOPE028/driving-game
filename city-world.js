@@ -41,7 +41,7 @@ export async function loadCity(options={}){
   const city=options.layout??hikari
   const spawn=options.spawn??city.spawn
   const [models,scenery,pedestrians,signal,helicopters]=await Promise.all([
-    options.traffic==='empty'?[]:loadTrafficModels(city),
+    options.traffic==='empty'?[]:loadTrafficModels(city,options),
     city.county?import('./gotham-world.js').then(m=>m.loadCounty(city,options.spawn??city.spawn,options.full,options.ultra)):
     city.id==='gotham'?import('./gotham-scenery.js').then(m=>m.loadGotham(options.full)):cityScenery,
     city.id==='gotham'?import('./gotham-people.js').then(m=>m.loadPedestrians(options.full)):null,
@@ -53,7 +53,8 @@ export async function loadCity(options={}){
     root.name=tourCourse(city.id).name
     scene.add(root)
     const ultra=!!options.ultra&&max
-    const streets=scenery(root,max,scene,ultra)
+    const parked=models.map(m=>m.parking).filter(Boolean)
+    const streets=scenery(root,max,scene,ultra,parked)
     const crowd=pedestrians?.(root,streets,max,city)
     const launch=city.id==='gotham'?{...spawn,groundY:spawn.y??city.locate(spawn.x,spawn.z,spawn.level).baseY}:spawn
     const projector=signal?.(streets.signalSite,root)

@@ -23,8 +23,9 @@ export class StreetIncidents{
     if(mode==='off'||density==='empty'||!specs.length)return
     const available=names=>names.map(id=>specs.find(s=>s.id===id)).filter(Boolean)
     this.suspects=available(['estate-car','s13','delivery-van','r35','family-minivan','gt3rs','raptor'])
-    this.patrolCars=available(['family-sedan','suv','sti'])
-    const fallback=specs.find(s=>!s.freight&&!s.service)
+    const marked=specs.find(s=>s.patrol)
+    this.patrolCars=available([marked?.id??'family-sedan','suv','sti'])
+    const fallback=specs.find(s=>!s.freight&&!s.service&&!s.patrol)
     if(!fallback)return
     if(!this.suspects.length)this.suspects.push(fallback)
     if(!this.patrolCars.length)this.patrolCars.push(fallback)
@@ -85,12 +86,17 @@ export class StreetIncidents{
     this.witnessAt=Math.max(this.witnessAt,time+(witness?3.2:.46))
     this.cue(witness?'alarm':power>.51?'scream':'hurt',pose.x,y,pose.z,power,voice)
   }
-  explode(x,y,z,power,fuel=false){
+  explode(x,y,z,power,fuel=false,tanker=null,hit=null){
     const {time}=this.traffic
     if(!this.full||!fuel&&time<this.nextBlast)return false
     this.nextBlast=time+(this.chaos?1.35:3.4)
     const blast=this.cue('blast',x,y,z,power)
     blast.fuel=fuel
+    if(fuel&&Number.isFinite(tanker?.yaw)){
+      blast.yaw=tanker.yaw
+      const along=(hit.x-x)*Math.sin(blast.yaw)+(hit.z-z)*Math.cos(blast.yaw)
+      blast.origin=clamp(along/3,-1,1)
+    }
     blast.radius=14+power*18
     this.blasts.push(blast)
     if(this.blasts.length>4)this.blasts.shift()
@@ -115,7 +121,7 @@ export class StreetIncidents{
           point=rupture(car,hit,time,this.layout)
           scatterTraffic(car,point,this.traffic,this.layout,power)
         }
-        this.explode(point.x,point.y,point.z,power,true)
+        this.explode(point.x,point.y,point.z,power,true,car,hit)
         ignited=true
       }
     }
@@ -308,7 +314,7 @@ function formation(events,player){
   const members=[suspect]
   while(members.length<=count){
     const n=Math.floor(random()*cars.length)
-    members.push(cars.splice(n,1)[0])
+    members.push(cars.splice(members.length===1&&cars[0].patrol?0:n,1)[0])
   }
   const heavy=['delivery-van','family-minivan','raptor'].includes(suspect.id)
   const pace=(heavy?.91:1.04)+random()*.13

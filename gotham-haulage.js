@@ -2,7 +2,7 @@ import * as T from './vendor/three.core.min.js'
 import {packedFleet} from './city-fleet-detail.js'
 import {motorFinish} from './gotham-motor-finish.js'
 import {truckRows,truckSheet} from './gotham-truck-art.js'
-import {heavyVehicles} from './gotham-trucks.js'
+import {heavyVehicles,tractor} from './gotham-trucks.js'
 import {tank as vessel} from './gotham-tanker.js'
 import {tornTank,wreckFleet} from './gotham-wreckage.js'
 
@@ -68,6 +68,13 @@ function workshop(level,wreck=false){
     const pt=(u,v)=>[x+(dir?0:u)*w*.5,y+v*h*.5,z-dir*u*w*.5]
     face(pt(-1,-1),pt(1,-1),pt(1,1),pt(-1,1),white,10,row)
   }
+  function shell(g){
+    const base=pos.length/3,a=g.attributes
+    for(const i of g.index.array)indices.push(i+base)
+    for(const [dest,attr] of [[pos,a.position],[normals,a.normal],[colors,a.color],[codes,a.finish],
+      [pivots,a.wheelHub],[uv,a.uv]])for(const value of attr.array)dest.push(value)
+    if(wreck)for(let i=0;i<a.position.count;i++)pieces.push(section)
+  }
   function finish(){
     const shell=new T.BufferGeometry()
     shell.setIndex(indices)
@@ -80,12 +87,12 @@ function workshop(level,wreck=false){
     bolt.dispose()
     return shell
   }
-  return {add,box,cylinder,face,sign,finish,near:level===2,mid:level>0,level,wreck,
+  return {add,box,cylinder,face,sign,shell,finish,near:level===2,mid:level>0,level,wreck,
     piece(index){section=index},
     hub(x,y,z,front){pivot=x==null?still:[x,y,z,front?1:-1]}}
 }
 
-function chassis(b,spec){
+function chassis(b,spec,carrier){
   const {box,cylinder,near,mid}=b
   const w=spec.width/2,l=spec.length/2
   const dual=spec.hubs.length>2
@@ -94,6 +101,13 @@ function chassis(b,spec){
   for(const [i,[x,r,d]] of spec.hubs.entries()){
     const z=i?d:-d
     if(mid)cylinder(0,r,z,.124,x*2,'x',iron)
+    if(carrier&&!b.wreck){
+      if(mid&&i>0)for(const s of sides){
+        box(s*(w-.277),2*r+.068,z,.606,.074,1.23,iron)
+        if(i===2)box(s*(w-.305),.565,z+r+.1,.626,.75,.04,rubber)
+      }
+      continue
+    }
     for(const s of sides){
       if(b.wreck&&i===2&&s<0){
         cylinder(s*(x-.36),r,z,r,.327,'x',rubber)
@@ -125,6 +139,10 @@ function chassis(b,spec){
         if(i===spec.hubs.length-1||!i)box(s*(w-.171),.565,z+r+.1,.386,.75,.04,rubber)
       }
     }
+  }
+  if(carrier){
+    b.shell(carrier.shells[b.level])
+    if(!b.wreck)b.shell(carrier.tires[b.level])
   }
   if(dual)for(const s of sides){
     cylinder(s*(w-.26),.65,-.825,.282,2.14,'z',aluminium,8)
@@ -243,15 +261,18 @@ function cab(b,spec,back){
   }
 }
 
-function tank(b,spec){
+function tank(b,spec,carrier){
   const {box,add,mid,near,cylinder,face,sign}=b
   const l=spec.length/2,{front:start,rear:end,height:h,width:w,radius}=vessel
   const centre=(start+end)/2,length=end-start
-  const segments=[10,18,32][b.level]
+  const segments=carrier?42:[10,18,32][b.level]
   const barrel=new T.CylinderGeometry(1,1,1,segments,1,true)
   const dome=new T.SphereGeometry(1,segments,Math.ceil(segments*.5))
-  add(barrel,0,h,centre,w,length,radius,aluminium,8,halfTurn)
-  for(const z of [start,end])add(dome,0,h,z,w,radius,.251,aluminium,8)
+  if(carrier)b.shell(carrier.barrel)
+  else{
+    add(barrel,0,h,centre,w,length,radius,aluminium,8,halfTurn)
+    for(const z of [start,end])add(dome,0,h,z,w,radius,.251,aluminium,8)
+  }
   for(const f of [0,.267,.5,.733,1]){
     const z=start+f*length
     add(barrel,0,h,z,w+.023,.06,1.055,silver,8,halfTurn)
@@ -297,6 +318,69 @@ function tank(b,spec){
     if(near)for(const u of [-.234,.234]){
       cylinder(u,1.21,centre,.058,length-.23,'z',aluminium,8)
       box(u,1.25,end,.19,.086,.132,black)
+    }
+  }
+}
+
+// Three-axle highway tractor. A short sleeper, sloping hood, saddle
+// and exposed rear rails keep it distinct from a loaded box truck.
+function highwayTractor(b,spec){
+  const {box,face,cylinder,mid,near,sign}=b
+  const nose=-spec.length/2
+  const shell=(x,y,z,u,v,d,w,h)=>{
+    // Chamfered sheet metal over the engine and the roof.
+    const cross=(s,j,k)=>[s*(x-j*w),y+j*h,z+k*d+j*(k?v:u)]
+    for(const s of sides){
+      face(cross(s,0,0),cross(s,0,1),cross(s,1,1),cross(s,1,0),paint,1)
+      const k=+(s===1)
+      face(cross(-1,0,k),cross(1,0,k),cross(1,1,k),cross(-1,1,k),paint,1)
+    }
+    face(cross(-1,1,0),cross(1,1,0),cross(1,1,1),cross(-1,1,1),paint,1)
+  }
+  box(0,1.208,-1.651,2.095,1.036,2.042,paint,1)
+  shell(1.048,1.701,-2.676,.33,-.043,2.052,.089,1.066)
+  shell(.992,2.755,-2.411,.108,-.083,1.829,.126,.166)
+  shell(.739,.876,nose+.111,.066,-.054,1.69,.112,.839)
+  box(0,1.734,-2.842,1.522,.191,.584,paint,1,.084)
+  box(0,.699,nose+.123,2.477,.347,.257,aluminium,8)
+  box(0,1.235,nose+.147,1.347,1.002,.167,iron)
+  box(0,1.24,nose+.039,1.173,.826,.084,rubber)
+  box(0,1.73,nose+.112,1.288,.073,.163,aluminium,8)
+  box(0,1.302,nose-.014,.212,.146,.057,iron)
+  box(0,1.303,nose-.053,.143,.05,.035,amber)
+  sign(7,0,.673,nose-.007,.544,.147)
+  box(0,1.173,2.69,1.12,.138,1.301,iron)
+  cylinder(0,1.254,2.727,.574,.152,'y',black)
+  box(0,2.153,-.608,1.425,.503,.045,black,2)
+  for(const s of sides){
+    box(s*.643,1.27,nose+.072,.083,.914,.164,aluminium,8)
+    box(s*1.004,1.226,-3.241,.561,.208,1.438,paint,1)
+    box(s*1.008,1.034,nose+.333,.553,.356,.387,paint,1)
+    box(s*.982,1.05,nose+.133,.438,.187,.026,iron)
+    box(s*.945,1.061,nose+.114,.298,.128,.029,white,3)
+    box(s*1.162,1.053,nose+.102,.092,.11,.045,amber,6)
+    const window=(x,y,z)=>[s*x,y,z]
+    face(window(.022,1.865,-2.647),window(.914,1.865,-2.647),
+      window(.889,2.635,-2.407),window(.022,2.635,-2.407),black,2)
+    face(window(1.042,1.864,-2.412),window(1.042,1.864,-1.206),
+      window(.974,2.578,-1.207),window(.974,2.578,-2.212),black,2)
+    cylinder(s*1.181,2.306,-.768,.083,2.57,'y',silver,8)
+    cylinder(s*1.181,1.899,-.768,.124,1.42,'y',iron)
+    cylinder(s*1.152,1.664,-2.589,.148,.85,'y',aluminium,8)
+    box(s*1.26,2.186,-2.214,.227,.461,.144,iron)
+    box(s*1.117,2.104,-2.21,.314,.047,.039,black)
+    if(!mid)continue
+    cylinder(s*.735,.951,.463,.064,3.28,'z',iron)
+    cylinder(s*1.178,3.602,-.768,.062,.013,'y',rubber)
+    box(s*1.258,2.186,-2.138,.182,.402,.022,aluminium,8)
+    box(s*1.064,1.611,-1.407,.035,.067,.236,black)
+    for(const y of [.38,.618,.865])box(s*1.114,y,-1.803,.342,.057,.888,aluminium,8)
+    for(let j=0;j<8;j++)box(s*(.055+.073*j),1.239,nose-.006,.018,.804,.027,silver,8)
+    for(let i=0;i<3;i++)box(s*(.175+i*.301),2.898,-2.348,.104,.059,.082,amber,11)
+    if(near){
+      for(let i=0;i<12;i++)box(s*.39,1.816+i*.067,-.605,.643,.029,.081,paint,1)
+      for(let j=0;j<4;j++)box(s*1.064,1.07+j*.194,-1.134,.017,.163,.013,black)
+      for(let j=0;j<9;j++)cylinder(s*1.152,1.502+j*.042,-2.589,.151,.012,'y',iron)
     }
   }
 }
@@ -408,33 +492,38 @@ function rescue(b,spec,start){
   sign(fire?5:3,0,top-.222,l+.004,1.642,.24)
 }
 
-export function truckGeometry(spec,level){
+export function truckGeometry(spec,level,carrier=null){
   const b=workshop(level)
   const back=-spec.length/2+(spec.service==='fire'?3.43:spec.service==='medic'?2.611:2.407)
-  chassis(b,spec)
-  cab(b,spec,back)
-  if(spec.freight==='tanker')tank(b,spec)
+  chassis(b,spec,carrier)
+  if(spec.freight==='tractor'){
+    highwayTractor(b,spec)
+    return b.finish()
+  }
+  if(!carrier)cab(b,spec,back)
+  if(spec.freight==='tanker')tank(b,spec,carrier)
   else if(spec.freight==='box')cargoBox(b,spec,back+.156)
   else rescue(b,spec,back+.053)
   return b.finish()
 }
 
-export function truckModels(){
+export function truckModels(fitted=null){
   let map
-  return heavyVehicles.map(data=>{
+  return [...heavyVehicles,tractor()].map(data=>{
+    const carrier=data.freight==='tanker'?fitted:null
     const spec={...data,palette:data.colors.map(c=>new T.Color(c))}
     const trim={truck:true,fit:new T.Vector4(),tail:new T.Vector2(...spec.lamps[1])}
     const levels=[]
     function broken(root,reflected,lighting){
       const b=workshop(1,true)
-      chassis(b,spec)
-      cab(b,spec,-spec.length/2+2.407)
+      chassis(b,spec,carrier)
+      if(!carrier)cab(b,spec,-spec.length/2+2.407)
       return wreckFleet(root,reflected,lighting,tornTank(b),trim.map)
     }
     return {spec,broken:spec.freight==='tanker'?broken:null,packed(root,count,lighting,layer){
       const level=layer==='near'?2:layer==='middle'?1:0
       trim.map=map??=truckSheet()
-      const geometry=levels[level]??=truckGeometry(spec,level)
+      const geometry=levels[level]??=truckGeometry(spec,level,carrier)
       return packedFleet(root,geometry,spec,count,motorFinish(lighting,layer,trim,spec),layer+' road fleet')
     }}
   })

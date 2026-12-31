@@ -52,7 +52,7 @@ export async function loadCounty(city,spawn,detailed=true,plus=false){
     loadImages(null,{asphalt,aggregate,concrete,stucco}),loadImages(null,{wood,leaves,cutout}),
     wallSheet(plus),loadFreight(),firstAddresses(landmarks,spawn),plus&&buildCover(city.network)
   ]):[]
-  return (root,max,scene,ultra=false)=>countyWorld(root,max,scene,city,spawn,scans,photos,max&&ultra,buildings,freight,ready,cover)
+  return (root,max,scene,ultra=false,parked=[])=>countyWorld(root,max,scene,city,spawn,scans,photos,max&&ultra,buildings,freight,ready,cover,parked)
 }
 
 // One stable, local pool of light for roads, water, trees and paint.
@@ -278,7 +278,7 @@ function plantGardens(root,b,city,photos,map){
   return trees
 }
 
-function countyWorld(root,max,scene,city,spawn,scans,photos,ultra,buildings,freight,ready,cover){
+function countyWorld(root,max,scene,city,spawn,scans,photos,ultra,buildings,freight,ready,cover,parked){
   const signalClock={value:0}
   const opposite=ultra&&buildings&&scans?.stucco?oppositeBuildings(landmarks):null
   const clock={value:0},fault=max?lamplight():null,lights=lightPlan(max,fault,clock,opposite,ultra&&cover)
@@ -306,7 +306,7 @@ function countyWorld(root,max,scene,city,spawn,scans,photos,ultra,buildings,frei
   const horizon={value:0}
   windowGlass(facades.mat,skin,tenants,horizon,suites,opposite)
   const b={
-    horizon,
+    horizon,parked,
     cargo:freight?freightBatch(freight):null,
     fabric:!!skin,
     max,ultra,spray:fountainSpray(clock),panes:max?shopGlass():null,contact:max?contactShade():null,
