@@ -27,7 +27,7 @@ function highlight(track,drill){
 
 // A single draw for two timing lines, a pair of braking marks and the
 // finish boards. Sample the actual elevation and width on both edges.
-function gates(track,{drill,coach}){
+function gates(track,{drill,coach},hints){
   const positions=[],colors=[],indices=[],tint=new T.Color()
   const white=0xffffff,black=0x101725,mint=0x43ffd0,amber=0xffaa38
   function quad(a,b,c,d,color){
@@ -55,7 +55,7 @@ function gates(track,{drill,coach}){
       const u=i?(near+side)*.5:near,v=i?side:(near+side)*.5
       quad(edge(end,u,.32*j),edge(end,v,.32*j),edge(end,v,.32*(j+1)),edge(end,u,.32*(j+1)),(i+j)%2?black:white)
     }
-    if(coach.brake!==null)for(let i=0;i<3;i++)
+    if(hints&&coach.brake!==null)for(let i=0;i<3;i++)
       paint(start+coach.brake-i*1.45,.4,side*(.72+i*.045),side,amber)
   }
   const geometry=new T.BufferGeometry()
@@ -106,7 +106,8 @@ function comparison(run,lesson){
 
 export class PracticeView {
   book=new PracticeRecords()
-  constructor(begin,watch){
+  constructor(begin,watch,hints=true){
+    this.hints=hints
     this.begin=begin
     el('drillStart').onclick=()=>this.start()
     el('drillDemo').onclick=()=>{
@@ -257,7 +258,7 @@ export class PracticeView {
     const {brake}=lesson.coach
     const toBrake=brake-distance,toFinish=lesson.drill.length-distance
     const cue=el('drillCue')
-    const mark=brake!==null&&toBrake>=-10&&toBrake<=130
+    const mark=this.hints&&brake!==null&&toBrake>=-10&&toBrake<=130
     cue.hidden=trial.approachTicks!==null||(!mark&&toFinish>100)
     if(!cue.hidden){
       cue.classList.toggle('braking',mark)
@@ -294,6 +295,15 @@ export class PracticeView {
     el('drillReplay').hidden=!trial.canReplay
     if(!el('drillGraphs').hidden)comparison(run,lesson)
   }
+  setHints(hints){
+    if(this.hints===hints)return
+    this.hints=hints
+    const lesson=this.onRoad
+    if(lesson){
+      this.showGates()
+      this.showGates(lesson)
+    }
+  }
   showGates(lesson=null){
     if(this.onRoad===lesson)return
     if(this.gates){
@@ -304,7 +314,7 @@ export class PracticeView {
     }
     this.onRoad=lesson
     if(lesson){
-      this.gates=gates(this.track,lesson)
+      this.gates=gates(this.track,lesson,this.hints)
       this.game.world.scene.add(this.gates)
     }
   }

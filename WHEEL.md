@@ -46,6 +46,8 @@ When available, `menu.ai[3]` and `menu.lobby.crashSimulator` show the Crash simu
 
 During a pause or in the live race menu, the computer includes `settings` with a pause ID and current values in `menu`. Send a reliable `pick` with `do: "setting"` and `value: [pauseId, name, value]`. Only accept [supported values](wheel-options.js) for the current pause. Disable any options listed in `settings.locked`. Changes take effect immediately. Persist wheel changes on receipt of `tuning`.
 
+When provided, `graphicsPreset` and `assistPreset` take one [named level](settings-presets.js) per edit. The computer applies all the switches together and reports `custom` for manual combinations. Only display `custom` as a status. The phone always uses automatic gears, and a preset leaves the loaded map detail unchanged. If `settings.touring` is true, omit Normal because it has the same city controls as Beginner.
+
 When the results screen includes a boolean `menu.rematchCrash`, send `rematchCrash` with a boolean to change the next AI race or host’s rematch rule.
 
 When `menu.settings.resetCar` is present, offer **Reset car** in Driving settings at any damage level. Display the supplied text beside the button. When `menu.repair` is true, also offer the **R** shortcut on the pause screen. Both send a reliable `pick` with `do: "repair"` and the current `settings.pause` as its value. The game checks eligibility and spacing before moving the car. Keep **Restart** separate and available only offline.

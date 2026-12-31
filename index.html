@@ -53,7 +53,7 @@
 </script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23ff313b' d='M1 21L8 3h6L7 21zm9 0 7-18h6l-7 18z'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="velocity.css?v=gothamResponse1">
-<link rel="stylesheet" href="style.css?v=reset1">
+<link rel="stylesheet" href="style.css?v=presets1">
 <link rel="stylesheet" href="car-menu.css?v=gallery1">
 <link rel="stylesheet" href="controls.css?v=formula2">
 <link rel="stylesheet" href="race-menu.css?v=raceparts1">
@@ -334,7 +334,8 @@
   "./wheel-guide.js":"./wheel-guide.js?v=upright1",
   "./wheel-card.js":"./wheel-card.js?v=driver1",
   "./wheel-face.js":"./wheel-face.js?v=upright1",
-  "./wheel-options.js":"./wheel-options.js?v=gothamNight1",
+  "./wheel-options.js":"./wheel-options.js?v=presets1",
+  "./settings-presets.js":"./settings-presets.js?v=presets1",
   "./wheel-protocol.js":"./wheel-protocol.js?v=gothamNight1",
   "./wheel-tilt.js":"./wheel-tilt.js?v=practice45",
   "./vendor/qrcode.mjs":"./vendor/qrcode.mjs?v=wheel1",
@@ -384,7 +385,7 @@
   "./supplied-s13.js":"./supplied-s13.js?v=silvia2",
   "./paint-wear.js":"./paint-wear.js?v=fold2",
   "./optics.js":"./optics.js?v=gothamResponse1",
-  "./practice-view.js":"./practice-view.js?v=practice1",
+  "./practice-view.js":"./practice-view.js?v=presets1",
   "./corner-practice.js":"./corner-practice.js?v=practice1",
   "./line-driver.js":"./line-driver.js?v=practice1",
   "./circuit-cover.js":"./circuit-cover.js?v=practice1",
@@ -554,7 +555,7 @@
   </div>
   <div id="loadTip">
     <strong>Tip</strong>
-    <span class="current">Turn traction control, ABS, and countersteer assist on or off in Driving settings → Assists.</span>
+    <span class="current">Try Beginner in Driving settings for automatic gears, the driving line and all driving aids.</span>
     <span>Press <kbd>T</kbd> for Apple CarPlay in your car.</span>
     <span><span id="loadLookAction"></span> <kbd id="loadLookAround"></kbd> to look around.</span>
     <span>Hold <kbd id="loadLookBehind"></kbd> to look behind you.</span>
@@ -1401,14 +1402,32 @@
       <span id="resetCarHelp" role="status"></span>
     </div>
     <div role="tablist" aria-labelledby="settingsTitle">
-      <button role="tab" id="controlsTab" aria-controls="settingsControls" aria-selected="true"><svg aria-hidden="true"><use href="#keyboard"/></svg>Controls</button>
-      <button role="tab" id="assistsTab" aria-controls="settingsAssists" aria-selected="false" tabindex="-1"><svg aria-hidden="true"><use href="#wheel"/></svg>Assists</button>
-      <button role="tab" id="timingTab" aria-controls="settingsTiming" aria-selected="false" tabindex="-1"><svg aria-hidden="true"><use href="#checkered"/></svg>Timing</button>
+      <button role="tab" id="presetsTab" aria-controls="settingsPresets" aria-selected="true"><svg aria-hidden="true"><use href="#gear"/></svg>Presets</button>
       <button role="tab" id="displayTab" aria-controls="settingsDisplay" aria-selected="false" tabindex="-1"><svg aria-hidden="true"><use href="#cam"/></svg>Display</button>
+      <button role="tab" id="assistsTab" aria-controls="settingsAssists" aria-selected="false" tabindex="-1"><svg aria-hidden="true"><use href="#wheel"/></svg>Assists</button>
+      <button role="tab" id="controlsTab" aria-controls="settingsControls" aria-selected="false" tabindex="-1"><svg aria-hidden="true"><use href="#keyboard"/></svg>Controls</button>
       <button role="tab" id="audioTab" aria-controls="settingsAudio" aria-selected="false" tabindex="-1"><svg aria-hidden="true"><use href="#sound"/></svg>Audio</button>
     </div>
     <div id="settingsContent">
-      <div role="tabpanel" id="settingsControls" aria-labelledby="controlsTab">
+      <div role="tabpanel" id="settingsPresets" aria-labelledby="presetsTab">
+        <div class="presetSection">
+          <div class="presetHeading">
+            <h3 id="graphicsPresetTitle">Graphics</h3><span class="customPreset" hidden>Custom</span>
+            <button type="button" id="editGraphics" aria-label="Customize graphics" aria-controls="settingsDisplay">Customize <svg aria-hidden="true" viewBox="0 0 16 16"><path d="m6 3 5 5-5 5"/></svg></button>
+          </div>
+          <div class="presetBar" id="graphicsPreset" role="radiogroup" aria-labelledby="graphicsPresetTitle" aria-describedby="graphicsPresetInfo"></div>
+          <p id="graphicsPresetInfo" aria-live="polite"></p>
+        </div>
+        <div class="presetSection">
+          <div class="presetHeading">
+            <h3 id="assistPresetTitle">Driving assistance</h3><span class="customPreset" hidden>Custom</span>
+            <button type="button" id="editAssists" aria-label="Customize driving assistance" aria-controls="settingsAssists">Customize <svg aria-hidden="true" viewBox="0 0 16 16"><path d="m6 3 5 5-5 5"/></svg></button>
+          </div>
+          <div class="presetBar" id="assistPreset" role="radiogroup" aria-labelledby="assistPresetTitle" aria-describedby="assistPresetInfo"></div>
+          <p id="assistPresetInfo" aria-live="polite"></p>
+        </div>
+      </div>
+      <div role="tabpanel" id="settingsControls" aria-labelledby="controlsTab" hidden>
         <label class="sensitivity">Phone wheel, full steering at
           <input type="range" id="phoneAngle" aria-describedby="phoneHelp">
           <span aria-hidden="true"></span>
@@ -1429,7 +1448,6 @@
         </label>
         <div class="steerBar" aria-hidden="true"><i id="keyBar"></i></div>
         <p id="sensitivityHelp">Lower values soften taps on A/D and the arrow keys. Hold a key to reach full steering.</p>
-        <label>Transmission<select id="transmission"><option value="auto">Automatic</option><option value="manual">Manual</option></select></label>
         <div class="shiftKeys">
           <label>Shift up<select id="shiftUp"></select></label>
           <label>Shift down<select id="shiftDown"></select></label>
@@ -1446,46 +1464,52 @@
         <p>Choosing a key that’s already assigned swaps the two actions.</p>
       </div>
       <div role="tabpanel" id="settingsAssists" aria-labelledby="assistsTab" hidden>
+        <label>Transmission<select id="transmission" aria-describedby="transmissionHelp"><option value="auto">Automatic</option><option value="manual">Manual</option></select></label>
+        <p id="transmissionHelp" hidden>The phone shifts automatically. Switch to desktop controls for manual gears.</p>
         <label>Anti-lock brakes<input type="checkbox" id="abs"></label>
         <label>Traction control<input type="checkbox" id="tc"></label>
         <label>Countersteer assist<input type="checkbox" id="steeringAssist" aria-describedby="steeringHelp"></label>
         <p id="steeringHelp">Turn off to catch slides yourself. If the rear swings left, steer left.</p>
+        <h3 class="settingGroup">Track guidance</h3>
         <label>Suggested driving line<input type="checkbox" id="drivingLine" aria-describedby="drivingLineHelp"></label>
-        <p id="drivingLineHelp">Green arrows suggest accelerating. Ease off through yellow and orange. Brake at red bars. Guidance assumes an undamaged car and a clear track. Practice remembers this switch separately from laps and races.</p>
+        <p id="drivingLineHelp">Accelerate on green, ease off on yellow and brake on red. Practice remembers its own line switch.</p>
+        <label>Personal best ghost<input type="checkbox" id="ghost" aria-describedby="ghostHelp"></label>
+        <p id="ghostHelp">Chase your fastest lap in this car and weather. Practice starts with the coach.</p>
+        <label>Sector times and live gap<input type="checkbox" id="showPace" aria-describedby="paceHelp"></label>
+        <p id="paceHelp">Negative means you’re ahead. Review your splits in Lap times.</p>
+        <label>Practice braking cues<input type="checkbox" id="practiceHints" aria-describedby="practiceHintsHelp"></label>
+        <p id="practiceHintsHelp">Show the coach’s braking marks and distance in corner practice.</p>
+        <h3 class="settingGroup">Damage</h3>
         <label>Vehicle damage<input type="checkbox" id="damageEnabled" aria-describedby="damageHelp"></label>
         <p id="damageHelp">Turn off to repair dents and restore power and grip. Multiplayer and races with Crash simulator require damage.</p>
         <label>Crash simulator<input type="checkbox" id="crashSimulator" aria-describedby="crashHelp"></label>
         <p id="crashHelp">Impacts damage individual parts. Red means critical damage. Press R to repair nearby.</p>
       </div>
-      <div role="tabpanel" id="settingsTiming" aria-labelledby="timingTab" hidden>
-        <label>Personal best ghost<input type="checkbox" id="ghost" aria-describedby="ghostHelp"></label>
-        <p id="ghostHelp">Grass and sand count toward your personal lap only. World laps require staying on the road and avoiding walls, vehicles and obstacles. Driving 3 m backwards along the circuit invalidates it. The fastest lap for each car and weather gets a ghost. In practice you chase the coach until you set a clean time.</p>
-        <label>Sector times and live gap<input type="checkbox" id="showPace" aria-describedby="paceHelp"></label>
-        <p id="paceHelp">In time trials, a minus sign means you’re ahead of your best lap. Each split compares just that sector. Pause and open Lap times to review this run.</p>
-      </div>
       <div role="tabpanel" id="settingsDisplay" aria-labelledby="displayTab" hidden>
+        <label>Graphics<select id="graphics" aria-describedby="graphicsHelp"><option value="adaptive">Standard</option><option value="performance">Performance</option><option value="max" selected>Max Max Max</option></select></label>
+        <p id="graphicsHelp">Performance reduces reflections and distant detail. Max Max Max adds effects and can render above your screen resolution.</p>
+        <label>Automatic performance<input type="checkbox" id="automaticPerformance" aria-describedby="resolutionHelp"></label>
+        <p id="resolutionHelp">Leave off to keep your resolution and effects fixed. Turn on to let the game lower them when targeting 60 FPS.</p>
+        <label hidden>Gotham 4K<input type="checkbox" id="gotham4K" aria-describedby="gotham4KHelp"></label>
+        <p id="gotham4KHelp" hidden></p>
+        <label>Map detail<select id="mapDetail" aria-describedby="mapDetailHelp"><option value="performance">Performance</option><option value="max" selected>Max Max Max</option></select></label>
+        <p id="mapDetailHelp">Change scenery in the garage. Max Max Max also sets graphics and rival detail to their highest levels.</p>
+        <label>Rival car detail<select id="rivalDetail" aria-describedby="rivalDetailHelp"><option value="performance">Performance</option><option value="balanced">Balanced</option><option value="quality" selected>Quality</option></select></label>
+        <p id="rivalDetailHelp">Quality keeps all visible rivals at full detail. In a city, this sets how far you can see traffic.</p>
+        <label>Motion blur<select id="motionBlur" aria-describedby="motionBlurHelp"><option value="off">Off</option><option value="natural" selected>Natural</option><option value="strong">Strong</option></select></label>
+        <p id="motionBlurHelp">Reduced motion turns blur off. Performance graphics keep a lighter effect in Gotham only.</p>
+        <h3 class="settingGroup">Camera and lighting</h3>
         <label>Night mode<input type="checkbox" id="night"></label>
         <label>Headlights<select id="headlights" aria-describedby="lampHelp"><option value="auto">Automatic</option><option value="on">On</option><option value="off">Off</option></select></label>
         <p id="lampHelp">Automatic turns the lights on at night. Press <kbd id="lampTip"></kbd> while driving to switch them on or off.</p>
         <label>Camera<select id="camera"><option value="chase">Chase</option><option value="cockpit">Cockpit</option><option value="hood">Hood</option><option value="high">High chase</option></select></label>
         <label>Camera feel<select id="cameraFeel" aria-describedby="cameraFeelHelp"><option value="simulation">Simulation</option><option value="fun">Fun</option></select></label>
         <p id="cameraFeelHelp">Simulation keeps a steady view. Fun pulls back and widens both chase views as you gain speed.</p>
-        <label>Motion blur<select id="motionBlur" aria-describedby="motionBlurHelp"><option value="off">Off</option><option value="natural" selected>Natural</option><option value="strong">Strong</option></select></label>
-        <p id="motionBlurHelp">Blurs passing scenery at speed. Reduced motion turns it off. Performance graphics use a lighter effect in Gotham and turn it off elsewhere.</p>
         <label>Look around<select id="lookAroundMode" aria-describedby="lookAroundHelp"><option value="hold">Hold</option><option value="toggle">Toggle</option></select></label>
         <p id="lookAroundHelp"></p>
-        <label>Graphics<select id="graphics" aria-describedby="graphicsHelp"><option value="adaptive">Standard</option><option value="performance">Performance</option><option value="max" selected>Max Max Max</option></select></label>
-        <p id="graphicsHelp">Performance lowers resolution, refreshes reflections less often and simplifies distant trees and crowds. Max Max Max can render above the size of your window. It adds camera effects on detailed tracks and in Gotham, and loose stones on Red Mesa.</p>
-        <label>Automatic performance<input type="checkbox" id="automaticPerformance" aria-describedby="resolutionHelp"></label>
-        <p id="resolutionHelp">Leave off to keep your resolution and effects fixed. Turn on to let the game lower them when targeting 60 FPS.</p>
-        <label hidden>Gotham 4K<input type="checkbox" id="gotham4K" aria-describedby="gotham4KHelp"></label>
-        <p id="gotham4KHelp" hidden></p>
-        <label>Map detail<select id="mapDetail" aria-describedby="mapDetailHelp"><option value="performance">Performance</option><option value="max" selected>Max Max Max</option></select></label>
-        <p id="mapDetailHelp">Max Max Max loads detailed scenery for every track, including Kirisame Hills in Drift mode and both Hikari and Gotham in City Driving. It also maximizes graphics and rival detail. You can adjust both while driving.</p>
-        <label>Rival car detail<select id="rivalDetail" aria-describedby="rivalDetailHelp"><option value="performance">Performance</option><option value="balanced">Balanced</option><option value="quality" selected>Quality</option></select></label>
-        <p id="rivalDetailHelp">In AI Race and Multiplayer, Quality keeps visible cars at full detail. Balanced simplifies distant cars. Performance does so sooner. In City Driving this controls how far away you can see traffic.</p>
         <label>In-car apps and music<input type="checkbox" id="carplayEnabled" aria-describedby="carplayHelp"></label>
         <p id="carplayHelp">Velocity Play puts Spootify, Maps and Car on the dash. Turn it off to stop the music and bring back each car’s original display.</p>
+        <h3 class="settingGroup">Performance</h3>
         <label>Performance diagnostics<input type="checkbox" id="diagnostics"></label>
         <label>Show frame rate<input type="checkbox" id="frameRate"></label>
         <label>Chrome Energy Saver tips<input type="checkbox" id="energySaverTips" aria-describedby="energySaverHelp"></label>
@@ -1507,8 +1531,12 @@
         </div>
       </div>
       <div id="visitPrivacy" hidden>
-        <label>Game analytics<input type="checkbox" id="visitToggle" aria-describedby="visitInfo"></label>
-        <div id="visitInfo">
+        <div class="visitPreference">
+          <label for="visitToggle">Game analytics</label>
+          <button type="button" class="link" id="aboutVisits" aria-expanded="false" aria-controls="visitInfo">What’s shared?</button>
+          <input type="checkbox" id="visitToggle" aria-describedby="visitInfo">
+        </div>
+        <div id="visitInfo" hidden>
           <p>Google Analytics uses session cookies to count visits and measure time on this page.</p>
           <p id="visitPosthog" hidden>PostHog uses a random browser ID to count players and test features. It measures garage clicks, page performance and error types. Session recording is off. Account, lobby and pairing panels, form values and the driving canvas are excluded.</p>
           <p>Analytics services receive browser details and your IP address. Turn this off to stop future collection. This browser remembers your choice when storage is available.</p>
@@ -1570,7 +1598,7 @@
     <a href="CREDITS.md" target="_blank">Full credits and technical references</a>
   </section>
 </dialog>
-<script type="module" src="main.js?v=practice1" id="gameModule"></script>
+<script type="module" src="main.js?v=presets1" id="gameModule"></script>
 <script>
 // A failed static import prevents main.js from running its own startup handler.
 document.getElementById('gameModule').addEventListener('error',()=>{

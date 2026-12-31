@@ -93,6 +93,7 @@ export async function lookAroundTest(page) {
 
   await key.press('p')
   await page.click('#pausePanel [data-open=settings]')
+  await page.click('#controlsTab')
   assert.equal(await page.inputValue('#lookAround'),'Z')
   await page.selectOption('#lookAround','V')
   assert.equal(await page.inputValue('#lookBehind'),'Z')

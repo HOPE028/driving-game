@@ -239,7 +239,15 @@
 .dsValue,.dsOptions{display:flex;align-items:center;white-space:nowrap}
 .dsOptions{gap:calc(4*var(--u))}
 #driveSettings .dsOptions button{padding:0 calc(10*var(--u))}
-#driveSettings .dsOptions [aria-pressed=true]{background:var(--ink);color:var(--void)}
+#driveSettings .dsOptions:not(:has(.preview)) [aria-pressed=true]{background:var(--ink);color:var(--void)}
+.dsList .dsPreset{flex-direction:column;align-items:stretch;justify-content:center;min-height:39%;padding-block:calc(8*var(--u))}
+.dsPreset b{float:right;font-size:.88em;color:#ffd28a}
+/* In portrait the wheel rotates 90 degrees. Sliding along a bar is then
+   a vertical swipe in screen coordinates. Let the other rows scroll. */
+.dsPreset .dsOptions{touch-action:none}
+#driveSettings .dsPreset button{flex:1;padding:0}
+#driveSettings .dsPreset .dsOptions:not(:has(.preview)) [aria-pressed=true],
+#driveSettings .dsPreset .preview{color:white;background:#c91930}
 #driveSettings .dsValue button{font-size:1.4em;width:calc(55*var(--u))}
 #driveSettings button:disabled{opacity:.35}
 .dsValue output{width:calc(73*var(--u));text-align:center;font-variant-numeric:tabular-nums}

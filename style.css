@@ -308,50 +308,127 @@ dd{display:flex;gap:5px;justify-content:flex-end}
 #resetCar{flex:none;gap:7px;padding:8px 12px;border:1px solid #ffffff40;border-radius:6px;color:white;font-size:15px;font-weight:600}
 #resetCar svg{width:18px;height:18px}
 #resetCar:disabled{opacity:.5;cursor:default}
-#settingsPanel [role=tablist]{display:flex;border-bottom:1px solid #ffffff24;margin-bottom:8px}
+#menu:has(#settingsPanel:not([hidden])){width:min(94vw,612px);padding:24px 28px 14px;max-height:94dvh}
+#settingsPanel{display:flex;flex-direction:column;max-height:calc(94dvh - 40px)}
+#settingsTitle{margin-bottom:14px}
+#settingsPanel [role=tablist]{display:flex;flex:none;border-bottom:1px solid #ffffff24;margin-bottom:8px}
 #settingsPanel [role=tab]{
   flex:1;flex-direction:column;gap:6px;padding:10px 0 12px;border-radius:6px 6px 0 0;
   font-size:14px;font-weight:600;color:var(--muted)
 }
 #settingsPanel [role=tab][aria-selected=true]{color:#fff;background:#ffffff0c;box-shadow:inset 0 -3px var(--red)}
 #settingsPanel [role=tab][aria-selected=true] svg{color:#ff5962}
-#settingsPanel [role=tabpanel]{min-height:246px}
+/* Keep navigation within reach while the active page scrolls. */
+#settingsContent{min-height:0;overflow:auto;overscroll-behavior:contain;padding-inline:8px;margin-inline:-8px;scrollbar-width:thin}
+#settingsPanel [role=tabpanel]{min-height:268px}
 #settingsPanel [role=tabpanel]>label:first-child{border:0}
 #settingsPanel p{margin:-3px 0 12px;font-size:13px}
-#settingsPanel .link{color:var(--muted);font-size:13px}
+#settingsPanel .link{align-self:flex-start;color:var(--muted);font-size:13px}
+#settingsPanel>.link{margin-top:4px}
+#settingsPanel:has([role=tabpanel]:not(#settingsPresets):not([hidden])) #settingsContent{border-bottom:1px solid #ffffff24}
 #settingsPanel label,#pausePanel button{display:flex;align-items:center;justify-content:space-between;border-top:1px solid #ffffff24;width:100%;padding:11px 0;font-size:15px}
+#settingsPanel .visitPreference{display:flex;gap:12px;align-items:center;border-top:1px solid #ffffff24}
+#settingsPanel .visitPreference label{border:0;width:auto;cursor:pointer;font-size:14px;color:var(--muted)}
+#settingsPanel #aboutVisits{align-self:center;margin-right:auto}
+#settingsPanel #visitInfo{padding-top:6px}
 #settingsPanel .sensitivity{gap:12px;padding-block:6px}
 #steeringSensitivity{flex:1;min-width:60px}
 .sensitivity span{font-size:14px;font-variant-numeric:tabular-nums;min-width:38px;text-align:right}
 #settingsPanel select{background:#ffffff12;border-radius:5px;padding:7px}
 .shiftKeys{display:flex;gap:clamp(14px,4vw,36px);border-top:1px solid #ffffff24}
 #settingsPanel .shiftKeys label{border:0;gap:6px}
-#settingsControls select:not(#transmission){min-width:52px;font-weight:600}
-#settingsPanel input[type=checkbox]{appearance:none;position:relative;width:41px;height:22px;border-radius:20px;background:#475264;margin:0}
-#settingsPanel input:checked{background:var(--red)}
+#settingsControls select{min-width:52px;font-weight:600}
+#settingsPanel input[type=checkbox]{appearance:none;position:relative;flex:none;width:41px;height:22px;border-radius:20px;background:#475264;margin:0}
+#settingsPanel input[type=checkbox]:checked{background:var(--red)}
 #settingsPanel input[type=checkbox]:before{content:"";position:absolute;border-radius:50%;width:16px;height:16px;background:white;top:3px;left:3px}
-#settingsPanel input:checked:before{transform:translateX(19px)}
+#settingsPanel input[type=checkbox]:checked:before{transform:translateX(19px)}
+#settingsPanel .settingGroup{margin:24px 0 8px;color:#c1cddd;font-size:12px;letter-spacing:.1em;text-transform:uppercase}
+.presetSection{padding:9px 0 18px}
+.presetSection+.presetSection{border-top:1px solid #ffffff24;padding-top:14px}
+.presetHeading{display:flex;align-items:center;gap:9px;margin-bottom:5px}
+.presetHeading h3{margin:0;font-size:19px;letter-spacing:-.025em}
+.customPreset{color:#ffd28a;background:#ffb94716;padding:3px 7px;border-radius:4px;font-size:12px;font-weight:600}
+.presetHeading button{margin-left:auto;padding:5px 0 5px 5px;gap:4px;border-radius:5px;color:#d1dcea;font-weight:600;font-size:13px}
+.presetHeading svg{width:15px;height:15px}
+.presetBar{
+  position:relative;isolation:isolate;touch-action:pan-y;display:grid;grid-template-columns:repeat(var(--count,4),minmax(0,1fr));
+  padding:4px;border:1px solid #ffffff29;border-radius:10px;background:#070d16a6
+}
+.presetBar::before{
+  content:"";position:absolute;top:4px;bottom:4px;left:4px;width:calc((100% - 8px)/var(--count,4));
+  opacity:0;transform:translateX(calc(var(--preview,var(--selected,0))*100%));border-radius:6px;
+  background:linear-gradient(#de2536,#bd1023);box-shadow:inset 0 1px #ffffff35,0 2px 6px #0004
+}
+.presetBar:has(input:checked,.preview)::before{opacity:1}
+#settingsPanel .presetBar label{
+  position:relative;justify-content:center;padding:0;min-height:43px;border:0;border-radius:6px;
+  font-size:15px;font-weight:600;color:#bac7d9;cursor:pointer
+}
+.presetBar input{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0}
+.presetBar:not(:has(.preview)) input:checked+span,.presetBar .preview span{color:white;font-weight:700}
+.presetBar label:has(:focus-visible){outline:2px solid #fff;outline-offset:1px}
+@media(hover:hover){.presetBar label:hover{background:#ffffff10}}
+@media(prefers-reduced-motion:no-preference){
+  .presetBar::before{transition:opacity .13s,transform .2s var(--ui-ease)}
+}
+@media(forced-colors:active){
+  .presetBar input:checked+span{text-decoration:underline}
+}
+#settingsPanel .presetSection p{margin:8px 0 0;font-size:14px;line-height:1.45}
 @media(max-width:460px){
   #menu:has(#settingsPanel:not([hidden])){padding-inline:12px}
   #settingsTitle{font-size:24px}
   #settingsPanel [role=tab]{font-size:12px}
+  .presetHeading{gap:6px}
+  .presetHeading h3{font-size:16px}
+  .presetHeading button{font-size:12px;gap:1px}
+  #settingsPanel .presetBar label,#settingsPanel .presetSection p{font-size:13px}
   #settingsPanel .shiftKeys{display:block}
   #settingsPanel .shiftKeys label+label{border-top:1px solid #ffffff24}
+}
+@media(max-width:370px){
+  #settingsPanel [role=tab]{font-size:11px}
+  #settingsPanel .visitPreference{gap:6px}
+  #settingsPanel .visitPreference label,#settingsPanel #aboutVisits{font-size:12px}
+  .presetHeading:has(.customPreset:not([hidden])) h3{font-size:14px}
+  .customPreset{font-size:11px;padding:3px 4px}
+  #settingsPanel .presetBar label{font-size:12px}
 }
 @media(max-height:600px){
   #menu:has(#settingsPanel:not([hidden])){padding-block:12px 6px;max-height:96dvh}
   #settingsPanel{display:flex;flex-direction:column;max-height:calc(96dvh - 20px)}
   #settingsTitle{font-size:24px;margin:0 0 6px}
   #menu:has(#settingsPanel:not([hidden])) #dismiss{top:6px}
-  #settingsPanel [role=tablist]{flex:none;margin:0}
+  #settingsPanel [role=tablist]{margin:0}
   #settingsPanel [role=tab]{padding-block:8px;min-height:42px}
   #settingsPanel [role=tab] svg{display:none}
-  /* Scroll the active tab and the public privacy controls together. */
-  #settingsContent{min-height:0;overflow:auto;overscroll-behavior:contain;padding-inline:8px;margin-inline:-8px}
   #settingsPanel [role=tabpanel]{min-height:0}
   #settingsPanel label{padding-block:7px}
   #settingsPanel p{margin:0 0 6px;line-height:1.4}
-  #settingsPanel .link{align-self:flex-start}
+  .presetSection,.presetSection+.presetSection{padding-block:5px 10px}
+  .presetHeading{margin-bottom:2px}
+  #settingsPanel .presetSection p{font-size:13px;margin-top:5px}
+}
+@media(max-height:520px) and (min-width:560px){
+  #settingsPresets{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+  .presetSection+.presetSection{border:0}
+  .presetHeading h3{font-size:16px}
+  .presetHeading{gap:6px}
+  #settingsPanel .presetBar label{font-size:13px}
+}
+@media(max-height:520px) and (min-width:560px) and (max-width:734px){
+  #settingsPresets{gap:14px}
+  .presetHeading h3{font-size:14px}
+  .presetHeading button{font-size:12px;gap:0}
+  .customPreset{font-size:11px;padding:3px 4px}
+  .presetHeading:has(.customPreset:not([hidden])) button{font-size:0;padding-inline:8px}
+  #settingsPanel .presetBar label{font-size:clamp(11px,1.95vw,13px)}
+  #settingsPanel .presetSection p{font-size:12px}
+}
+@media(max-height:365px){
+  .presetSection,.presetSection+.presetSection{padding-block:2px 6px}
+  .presetHeading button,#settingsPanel>.link{min-height:32px;margin-block:0}
+  #settingsPanel .presetBar label{min-height:38px}
 }
 
 .soundControl{display:flex;align-items:center}

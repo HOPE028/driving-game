@@ -258,6 +258,7 @@ export async function shiftTest(p) {
   await checkShifts(p, 'K','J','E','Q')
   await p.keyboard.press('Escape')
   await p.click('#pausePanel [data-open=settings]')
+  await p.click('#controlsTab')
   const reserved = await p.$$eval('.shiftKeys option', options =>
     options.some(option => 'WASDCHMPR'.includes(option.value)))
   if (reserved) throw Error('A gear selector offers an existing driving shortcut')
@@ -267,6 +268,7 @@ export async function shiftTest(p) {
   if(await p.isVisible('#skipWheel'))await p.click('#skipWheel')
   await checkBindings('J','K')
   await p.click('[data-open=settings]')
+  await p.click('#controlsTab')
   await p.selectOption('#shiftDown', 'J')
   await checkBindings('K','J')
   await p.selectOption('#shiftUp', 'E')

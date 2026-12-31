@@ -306,7 +306,7 @@ export async function lobbyEditTest(host,guest) {
     assert.ok(!await guest.isVisible(selector))
   }
   await guest.click('#lobbySettings')
-  await guest.click('#controlsTab')
+  await guest.click('#assistsTab')
   await guest.selectOption('#transmission','manual')
   await guest.keyboard.press('Escape')
   await ready()

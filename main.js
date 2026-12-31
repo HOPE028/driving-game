@@ -15,6 +15,7 @@ import {drivingSettings,isVolume} from './wheel-options.js'
 import {lockRange} from './wheel-tilt.js'
 import {FramePacing,EnergySaverTip,PauseRate,pauseReport,automaticSize,gpuMeter,levels} from './pacing.js'
 import {maxResolution,setMapDetail,gotham4KSize} from './graphics.js'
+import {presets,presetValues,guidanceKeys,setupPresetBars} from './settings-presets.js'
 import {loadVehicle,finishes,contactShadow} from './vehicle-view.js'
 import {downloadVehicle,downloadModel} from './model-loading.js'
 import {downloadSilviaCabin} from './silvia-loading.js'
@@ -69,6 +70,7 @@ prefs.crashSimulator=prefs.damageEnabled&&prefs.crashSimulator===true
 prefs.aiCrashSimulator=prefs.aiCrashSimulator===true
 prefs.drivingLine=prefs.drivingLine===true
 prefs.practiceLine=prefs.practiceLine!==false
+prefs.practiceHints=prefs.practiceHints!==false
 prefs.night=prefs.night===true
 prefs.rain=prefs.rain===true
 if(prefs.soloMap==='city')prefs.cityDrive=cityForMap(prefs)
@@ -114,6 +116,7 @@ const viewer=replayControls(exitReplay)
 // never inherit a high-memory output mode from a previous visit.
 let gotham4K=false
 let cityMenu,cityDisplay,drills
+const updatePresets=setupPresetBars(choosePreset)
 const driveSettings=()=>world.track.tour?citySettings(prefs,cityDisplay):prefs
 const crash=crashHud()
 let pendingView
@@ -144,8 +147,10 @@ const phone=new PhoneWheel({
       phoneMenu.cancel()
       el('phoneAngle').value=prefs.phoneAngle
       updateSlider(el('phoneAngle'),'°')
-      if(game)game.car.manual=prefs.transmission==='manual'
     }
+    if(game)game.car.manual=!active&&prefs.transmission==='manual'
+    syncTransmission()
+    syncPresets()
     if(active&&panel==='phone')back()
     notify(active?'Phone driving · F8 for desktop':'Desktop controls',3)
   }
@@ -162,6 +167,8 @@ const phoneMenu=new PhoneMenu({
   },
   get pauseId(){return pauseId},
   setting(name,value){
+    if(Object.hasOwn(presets,name))return choosePreset(name,value)
+    if(game.trial.touring&&guidanceKeys.includes(name))return
     if(name==='damageEnabled'&&(race.active||game.raceCrash))return
     if(name==='crashSimulator'&&game.duel)return
     // The protocol has already checked the setting, value and pause.
@@ -482,6 +489,49 @@ function syncWeather(){
 function conditionsLabel(night=prefs.night){
   return (prefs.rain?'Rain':night?'Clear':'Sunny')+' / '+(night?'Night':'Day')
 }
+function presetContext(){
+  const garage=mode==='garage'&&!race.net.visible
+  return {garage,phone:phone.owned,touring:mode==='drive'&&game.trial.touring,
+    practice:mode==='drive'&&!!game.trial.practice,
+    sceneryPending:garage&&!prefs.soloMap&&world.track.mapDetail!==prefs.mapDetail}
+}
+function syncTransmission(){
+  const transmission=phone.owned?'auto':prefs.transmission
+  el('transmission').value=transmission
+  el('transmission').disabled=phone.owned
+  el('transmissionHelp').hidden=!phone.owned
+  return transmission
+}
+function syncPresets(){
+  if(panel==='settings'&&!el('settingsPresets').hidden)updatePresets(driveSettings(),presetContext())
+}
+function choosePreset(group,id){
+  const context=presetContext()
+  const values=presetValues(group,id,context)
+  if(!values)return
+  if(values.mapDetail){
+    // Preserve the garage shortcut's restore point before applying overrides.
+    setMapDetail(prefs,values.mapDetail)
+    if(prefs.soloMap==='city'&&values.mapDetail!=='max')prefs.cityDrive.ultra=false
+  }
+  if(group==='graphicsPreset'&&world.track.tour&&prefs.cityDrive.ultra){
+    // A Plus drive has its own temporary graphics and traffic overrides.
+    cityDisplay.graphics=values.graphics
+    cityDisplay.rivalDetail=values.rivalDetail
+    delete values.graphics
+    delete values.rivalDetail
+  }
+  if('drivingLine' in values)prefs.practiceLine=values.drivingLine
+  Object.assign(prefs,values)
+  if(group==='graphicsPreset'){
+    resetMeter(true)
+    requestSize()
+    if(context.garage)syncMapDetail()
+  }
+  applySettings()
+  if(group==='assistPreset')syncDrivingLine()
+  phone.nextState=0
+}
 function syncDisplay(settings){
   const garage=mode==='garage'&&!race.net.visible
   if(panel==='settings')showResolution(settings,garage)
@@ -497,8 +547,10 @@ function applySettings(){
   hudPanel.dataset.vehicle=game?.car.spec.id??CARS[prefs.car].id
   hudPanel.classList.toggle('cockpit',prefs.camera==='cockpit')
   hudPanel.classList.toggle('formula-cockpit',prefs.camera==='cockpit'&&!!game?.car.spec.openWheel)
-  for(const key of ['camera','cameraFeel','motionBlur','lookAroundMode','transmission','headlights'])el(key).value=settings[key]
+  for(const key of ['camera','cameraFeel','motionBlur','lookAroundMode','headlights'])el(key).value=settings[key]
+  const transmission=syncTransmission()
   syncDisplay(settings)
+  syncPresets()
   for(const id of Object.keys(keyDefaults)){
     el(id).value=prefs[id]
     label(id+'Key',prefs[id])
@@ -511,8 +563,9 @@ function applySettings(){
   label('lookAroundHelp',cameraControls.toggle
     ?'Press '+prefs.lookAround+' to look around. Press again to smoothly return to your driving view.'
     :'Hold '+prefs.lookAround+' to look around. Release to smoothly return to your driving view.')
-  for(const key of ['audio','dramaticMode','abs','tc','steeringAssist','ghost','showPace','frameRate','energySaverTips','carplayEnabled','phoneFeel','automaticPerformance','diagnostics'])el(key).checked=prefs[key]
+  for(const key of ['audio','dramaticMode','abs','tc','steeringAssist','ghost','showPace','practiceHints','frameRate','energySaverTips','carplayEnabled','phoneFeel','automaticPerformance','diagnostics'])el(key).checked=prefs[key]
   el('drivingLine').checked=showLine()
+  drills?.setHints(prefs.practiceHints)
   sound.dramaticMode=prefs.dramaticMode
   syncDamageSettings()
   el('fps').hidden=!prefs.frameRate&&!prefs.diagnostics
@@ -525,7 +578,7 @@ function applySettings(){
   }
   syncWeather()
   if(mode==='drive'){
-    game.configure({...settings,ghost:prefs.ghost&&!game.duel})
+    game.configure({...settings,transmission,ghost:prefs.ghost&&!game.duel})
     if(intro){
       intro.configure()
       introPanel.classList.toggle('day',!intro.night)
@@ -860,7 +913,7 @@ function driftTip(){
     : launch+'. Steer the other way to catch the slide.')
 }
 function showLine(){
-  return game?.trial.practice?prefs.practiceLine:prefs.drivingLine
+  return mode==='drive'&&game.trial.practice?prefs.practiceLine:prefs.drivingLine
 }
 function syncDrivingLine(){
   const enabled=mode==='drive'&&showLine()&&!game.trial.drift&&!game.trial.touring
@@ -1110,7 +1163,7 @@ async function showDrills(index){
     if(!drills){
       const {PracticeView}=await import('./practice-view.js')
       if(panel!=='drills')return
-      drills??=new PracticeView(practice=>beginDrive({...driveSettings(),practice}),watch)
+      drills??=new PracticeView(practice=>beginDrive({...driveSettings(),practice}),watch,prefs.practiceHints)
     }
     drills.open(game,prefs.rain,conditionsLabel(),mode==='drive'?game.trial.road.s:null,index)
   }catch(error){
@@ -1192,9 +1245,10 @@ function openPanel(id,condition){
     el('settingsContent').scrollTop=0
     el('mapDetail').disabled=mode!=='garage'||(race.net.visible&&!race.net.lobby.canEditCar)
     syncDamageSettings()
-    for(const setting of ['drivingLine','ghost','showPace'])el(setting).disabled=game.trial.touring
+    for(const setting of guidanceKeys)el(setting).disabled=game.trial.touring
   }
-  if(id==='drills')showDrills(condition)
+  if(id==='settings')el('presetsTab').click()
+  else if(id==='drills')showDrills(condition)
   else if(id==='drillResult')el('drillRetry').focus({preventScroll:true})
   else if(id==='water')el('driveAgain').focus()
   else if(id==='tracks')showTracks(race.net.visible?world.track.id:garageMapId(),race.net.visible,pickTrack,prefs.cityDrive?.district)
@@ -1227,7 +1281,12 @@ function back(){
   if(panel==='credits')openPanel('settings')
   else if(race.net.visible&&panel!=='lobby')openPanel('lobby')
   else if(mode==='drive'&&panel!=='pause')openPanel('pause')
-  else {closeAll();syncAudio();audioGesture()}
+  else {
+    // A series of quick preset changes should build only the final map.
+    const load=presetContext().sceneryPending
+    closeAll();syncAudio();audioGesture()
+    if(load)return loadCircuit(prefs.track,prefs.mapDetail,false)
+  }
 }
 function action(name,event){
   if(wheelCard.start.open||mode==='loading')return
@@ -1260,8 +1319,12 @@ function action(name,event){
     }
     // Start on the phone drives straight off from its pairing card.
     if(panel==='phone'&&name==='start'){
+      if(mode==='garage'&&!race.net.visible){
+        closeAll()
+        return startSelected()
+      }
       back()
-      if(!race.net.visible)return mode==='garage'?startSelected():back()
+      if(!race.net.visible)return back()
       return
     }
     if(panel==='pause'){
@@ -1516,6 +1579,10 @@ function steeringBars(now,pad){
   for(const [id,steer] of Object.entries(amounts))el(id).style.transform='scaleX('+(-steer).toFixed(3)+')'
 }
 function setupSettingsTabs(){
+  el('aboutVisits').onclick=()=>{
+    el('visitInfo').hidden=!el('visitInfo').hidden
+    el('aboutVisits').setAttribute('aria-expanded',!el('visitInfo').hidden)
+  }
   const tabs=[...all('#settingsPanel [role=tab]')]
   for(const [index,tab] of tabs.entries()){
     tab.onclick=()=>{
@@ -1526,6 +1593,7 @@ function setupSettingsTabs(){
         el(item.getAttribute('aria-controls')).hidden=!selected
       }
       el('settingsContent').scrollTop=0
+      if(tab.id==='presetsTab')syncPresets()
       tab.focus()
     }
     tab.onkeydown=e=>{
@@ -1647,6 +1715,7 @@ function inputs(){
   function practiceLine(checked){
     prefs.practiceLine=checked
     if(game.trial.practice)syncDrivingLine()
+    syncPresets()
     save()
   }
   el('drillLine').onchange=e=>practiceLine(e.target.checked)
@@ -1666,7 +1735,7 @@ function inputs(){
     prefs.audio=!prefs.audio;applySettings();audioGesture()
   }
   for(const b of all('#settingsPanel [role=tabpanel] :is(input[type=checkbox],select)'))b.onchange=()=>{
-    if(b.id==='drivingLine'&&game.trial.practice)return practiceLine(b.checked)
+    if(b.id==='drivingLine'&&mode==='drive'&&game.trial.practice)return practiceLine(b.checked)
     if(b.id==='gotham4K'){
       gotham4K=b.checked&&!b.disabled
       resetMeter(true)
@@ -1697,6 +1766,7 @@ function inputs(){
       records.laps.check(game.trial)
       save()
       syncDrivingLine()
+      syncPresets()
       return
     }
     if(b.id==='energySaverTips')energyTip.reset()
@@ -2281,6 +2351,10 @@ async function init(){
 function openInvitation(){
   if(mode!=='garage'||menu.open)return
   if(location.hash.startsWith('#race='))return action('lobby')
+  if(location.hash==='#settings'&&!wheelCard.start.open){
+    history.replaceState(history.state,'',location.pathname+location.search)
+    return openPanel('settings')
+  }
   if(location.hash==='#practice'&&!wheelCard.start.open){
     history.replaceState(history.state,'',location.pathname+location.search)
     return openPanel(prefs.soloMap?'tracks':'drills')

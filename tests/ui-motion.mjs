@@ -16,6 +16,7 @@ export async function uiMotionTest(page) {
     assert.equal(await animated('[aria-pressed=true] .lapTrace'),!reduced)
     await page.keyboard.press('Escape')
     await page.click('#garage [data-open=settings]')
+    await page.click('#controlsTab')
     await page.selectOption('#shiftUp','E')
     await page.keyboard.press('Escape')
     await page.click('#drive')

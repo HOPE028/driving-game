@@ -127,9 +127,10 @@ export async function settingsTest(page) {
   const press = await pointer(page)
   await press(garageSettings)
   assert.equal(await page.inputValue(slider), '100')
-  await page.focus('#controlsTab')
-  for (const [key, name] of [['ArrowLeft','Audio'], ['Home','Controls'], ['ArrowRight','Assists'],
-    ['ArrowRight','Timing'], ['ArrowRight','Display'], ['End','Audio']]) {
+  assert.equal(await page.getByRole('tab', {selected:true}).innerText(), 'Presets')
+  await page.focus('#presetsTab')
+  for (const [key, name] of [['ArrowLeft','Audio'], ['Home','Presets'], ['ArrowRight','Display'],
+    ['ArrowRight','Assists'], ['ArrowRight','Controls'], ['End','Audio']]) {
     await page.keyboard.press(key)
     assert.equal(await page.getByRole('tab', {selected:true}).innerText(), name)
     assert.equal(await page.getByRole('tabpanel', {name, exact:true}).count(), 1)

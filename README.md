@@ -24,7 +24,29 @@ Open **Change car** or either adjacent arrow to browse pictures of the fleet. Ho
 
 Open **Maps** in the garage to choose a circuit, a loose-surface stage, Kirisame Hills or a city. Each card opens the map’s settings. For a circuit, stage or drift loop, pick the weather and time of day, then select a graphics preset. For a city, choose a district and traffic level as well, then press **Select map**. The main button changes to **Drift** or **Drive City** for those maps. AI races, multiplayer and lap times use the last racing circuit or stage.
 
-Drag the car in the garage to orbit it, scroll to zoom, choose a paint finish and click **Sunny / Day** to choose the weather and time of day. The sliders button opens **Driving settings**, with tabs for Controls, Assists, Timing, Display and Audio. The full-screen button in the garage and driving toolbar enters or exits full screen when your browser supports it.
+Drag the car in the garage to orbit it, scroll to zoom, choose a paint finish and click **Sunny / Day** to choose the weather and time of day. The sliders button opens [Driving settings](https://hope028.github.io/driving-game/?v=presets1#settings). The full-screen button in the garage and driving toolbar enters or exits full screen when your browser supports it.
+
+### Driving presets
+
+Open **Driving settings** in the garage or pause menu. The two bars work independently. Tap a level, drag to it or focus a bar and use the arrow keys. Choose **Customize** to adjust one setting under **Display** or **Assists**. The bar shows **Custom** whenever your choices fall between presets. Your settings save automatically.
+
+| Graphics | Scenery in the garage | Rival detail | Motion blur | Resolution |
+| --- | --- | --- | --- | --- |
+| Low | Performance | Performance | Off | Targets 60 FPS |
+| Balanced | Performance | Balanced | Natural | Targets 60 FPS |
+| High | Max | Quality | Natural | Targets 60 FPS |
+| Max | Max | Quality | Natural | Fixed |
+
+Low uses Performance graphics, Balanced uses Standard and the two highest levels use maximum graphics. The garage loads a changed circuit once you close settings. During a drive or in a lobby the graphics bar leaves the loaded scenery alone. Camera, lighting and the optional Gotham 4K switch stay separate.
+
+| Driving assistance | Shifting | Driving aids | Track guidance |
+| --- | --- | --- | --- |
+| Beginner | Automatic | ABS, traction control and countersteering | Driving line, ghost, live splits and practice braking cues |
+| Normal | Automatic | ABS, traction control and countersteering | Ghost, live splits and practice braking cues |
+| Sport | Automatic | ABS | Live splits |
+| Expert | Manual | Off | Off |
+
+New garages start at **Max** and **Normal**. Existing settings carry over. Expert uses your shift keys (K up and J down by default). A paired phone always shifts automatically. On city drives, Beginner and Normal share one position because there’s no track guidance. Presets leave key bindings, steering sensitivity, damage and race rules alone.
 
 **[Multiplayer](MULTIPLAYER.md).** Join by code or invite link. In the lobby, use **Change car**, pick a paint color, or open **Settings**. The host chooses the track, weather, laps and contact. During a race, press **Esc** for live settings. Your car coasts and the race keeps running. **Back to lobby** keeps your seat and code. Once everyone returns, you can change the setup and race again. If the host leaves the lobby, it closes for everyone.
 
@@ -201,7 +223,7 @@ While the phone drives, keyboard and controller inputs stay out of the way. Pres
 
 The phone remembers wheel settings locally and checks neutral on each new session. Open **Wheel settings** in the garage. Use **−** and **+** on the phone to tune steering. The wheel on the game screen shows the response. Tap **Show car** to see the front tires turn too. Tap **Save settings** on the phone to keep your changes. **Full turn** defaults to 60° and **Ignore up to** defaults to 5°. Lower the first for faster steering or lower the second to detect smaller movements near center. You can also change feedback or tap **Recalibrate** to repeat the tutorial. Repeated steering patterns can trigger a suggestion back in the garage. Choose **Apply** or **Keep**. **Undo** restores the previous settings. No raw motion history is saved.
 
-During a local drive, tap **Pause → Driving settings** on the phone. Choose **Assists**, **Timing**, **Controls**, **Display** or **Audio**. Changes apply immediately. Under **Controls**, adjust full turn, the dead zone and feedback, then tap **Resume**. Keyboard bindings stay on the computer and map detail stays in the garage.
+During a local drive, tap **Pause → Driving settings** on the phone. Choose a preset or open **Display**, **Assists**, **Controls** or **Audio**. Changes apply immediately. Under **Controls**, adjust full turn, the dead zone and feedback, then tap **Resume**. Keyboard bindings stay on the computer and map detail stays in the garage.
 
 The middle screen shows gear, speed, lap time, position, tire temperatures and damage. It also has Spootify, Maps and Car. Songs play on the iPad or computer.
 

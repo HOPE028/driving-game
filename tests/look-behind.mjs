@@ -107,6 +107,7 @@ export async function lookBehindTest(page) {
 
   await key.press('p')
   await page.click('#pausePanel [data-open=settings]')
+  await page.click('#controlsTab')
   assert.equal(await page.locator('#lookBehind option').evaluateAll(options =>
     options.some(o => 'WASDCHMPR'.includes(o.value))),false)
   await page.selectOption('#lookBehind','K')

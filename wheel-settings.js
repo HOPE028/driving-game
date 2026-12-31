@@ -1,4 +1,5 @@
 import { groups, validSetting } from './wheel-options.js'
+import { currentPreset, enablePresetDrag, presets, presetValues, presetInfo } from './settings-presets.js'
 
 // Keep the list and its scroll position intact when the computer confirms
 // a change. Only the active tab needs controls on the phone.
@@ -55,6 +56,12 @@ export class DrivingSettings {
       const edit = [this.settings.pause, name, value]
       if (value === before || !validSetting(edit)) return
       this.settings.values[name] = value
+      // Keep both views in sync until the desktop confirms the edit.
+      const context = { phone: true, touring: this.settings.touring }
+      if (Object.hasOwn(presets, name)) Object.assign(this.settings.values, presetValues(name, value, context))
+      for (const [key] of groups.Presets) {
+        if (key in this.settings.values) this.settings.values[key] = currentPreset(key, this.settings.values, context)
+      }
       if (name === 'crashSimulator' && value) this.settings.values.damageEnabled = true
       if (name === 'damageEnabled' && !value) this.settings.values.crashSimulator = false
       this.render()
@@ -69,7 +76,9 @@ export class DrivingSettings {
     this.root.querySelector('h2').textContent = online ? 'Settings · Race live' : 'Driving settings'
     this.root.querySelector('[data-resume]').textContent = online ? 'Keep driving' : 'Resume'
     this.root.hidden = false
-    this.select('Assists')
+    const quick = 'graphicsPreset' in this.settings.values
+    this.root.querySelector('[data-group=Presets]').hidden = !quick
+    this.select(quick ? 'Presets' : 'Assists')
   }
   receive(settings) {
     this.settings = settings
@@ -80,14 +89,16 @@ export class DrivingSettings {
     for (const b of this.root.querySelectorAll('[data-group]')) b.setAttribute('aria-pressed', b.dataset.group === group)
     this.rows = new Map()
     this.list.replaceChildren()
-    if (group === 'Assists') this.list.append(this.resetRow)
+    if (group === 'Assists' || group === 'Presets') this.list.append(this.resetRow)
     for (const [name, title, spec, help] of groups[group]) {
-      if (name === 'crashSimulator' && this.settings.values[name] === undefined) continue
+      if (this.settings.values[name] === undefined) continue
       const row = document.createElement('div')
       row.dataset.setting = name
+      if (group === 'Presets') row.className = 'dsPreset'
       const rotation = name === 'lock' || name === 'dead'
       const hint = this.online && name === 'damageEnabled' ? 'Always on in multiplayer.'
-        : this.settings.locked?.includes(name) ? name === 'damageEnabled' ? 'Required by Crash simulator.'
+        : this.settings.locked?.includes(name) ? this.settings.touring ? 'Unavailable in the city.'
+          : name === 'damageEnabled' ? 'Required by Crash simulator.'
           : this.online ? 'Chosen by the host.' : 'Chosen in AI race setup.'
         : rotation && this.settings.arrows ? 'Enable rotation in the menu to adjust.' : help
       row.innerHTML = `<span>${title}${hint ? '<small>' + hint + '</small>' : ''}</span>`
@@ -99,11 +110,18 @@ export class DrivingSettings {
           <output></output><button data-delta="1" aria-label="Increase ${title}">+</button>
         </div>`)
       } else {
-        const choices = Object.entries(spec).map(([id, text]) => `<button data-choice="${id}">${text}</button>`)
-        row.insertAdjacentHTML('beforeend', `<div class="dsOptions">${choices.join('')}</div>`)
+        const choices = Object.entries(spec)
+          .filter(([id]) => !(name === 'assistPreset' && this.settings.touring && id === 'normal'))
+          .map(([id, text]) => `<button data-choice="${id}">${text}</button>`)
+        row.insertAdjacentHTML('beforeend', `<div class="dsOptions" role="group" aria-label="${title}">${choices.join('')}</div>`)
+        if (group === 'Presets') {
+          enablePresetDrag(row.querySelector('.dsOptions'))
+          row.querySelector('span').insertAdjacentHTML('afterbegin', '<b hidden>Custom</b>')
+          row.querySelector('span').insertAdjacentHTML('beforeend', '<small aria-live="polite"></small>')
+        }
       }
       this.list.append(row)
-      this.rows.set(name, { spec, rotation, buttons: row.querySelectorAll('button'), output: row.querySelector('output') })
+      this.rows.set(name, { spec, rotation, buttons: row.querySelectorAll('button'), output: row.querySelector('output'), custom: row.querySelector('b') })
     }
     this.list.scrollTop = 0
     this.render()
@@ -113,12 +131,18 @@ export class DrivingSettings {
     const { pause, values, resetCar = '' } = this.settings
     this.resetRow.hidden = !resetCar
     if (this.resetHint.textContent !== resetCar) this.resetHint.textContent = resetCar
-    for (const [name, { spec, rotation, buttons, output }] of this.rows) {
+    for (const [name, { spec, rotation, buttons, output, custom }] of this.rows) {
       const forced = this.online && name === 'damageEnabled'
       const value = forced || values[name]
-      const valid = validSetting([pause, name, value])
+      const valid = (custom && value === 'custom') || validSetting([pause, name, value])
       for (const b of buttons) b.disabled = forced || !valid || !!this.settings.locked?.includes(name)
       if (!valid) continue
+      if (custom) {
+        custom.hidden = value !== 'custom'
+        const info = custom.nextElementSibling
+        const text = presetInfo(name, value, values, { phone:true, touring:this.settings.touring })
+        if (info.textContent !== text) info.textContent = text
+      }
       if (!spec) {
         buttons[0].setAttribute('aria-checked', String(value))
         buttons[0].textContent = value ? 'On' : 'Off'
