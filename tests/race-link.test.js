@@ -2,9 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {DirectLink} from '../race-link.js'
 
-// In-memory invitations. Accept a relay route immediately instead of
-// negotiating WebRTC or sending any data to an external service.
-async function host(t,options) {
+// In-memory invitations. Never send a code or offer to an external service.
+async function register(t,options) {
   const sockets=[], invitations=[], seats=[]
   t.mock.timers.enable({apis:['setTimeout','setInterval']})
   class Signal {
@@ -29,28 +28,63 @@ async function host(t,options) {
     if (original) Object.defineProperty(globalThis,'WebSocket',original)
     else delete globalThis.WebSocket
   })
-  link.describe = async peer=>link.accept(peer,'relay',{type:'hello'})
   const opening=link.open(true)
   sockets[0].receive('OPEN')
   const code=await opening
   assert.equal(sockets[0].id,link.namespace+code)
+  return {link,sockets,invitations,seats,code}
+}
+
+// Accept a relay route immediately for tests of seat and invitation lifetime.
+async function host(t,options) {
+  const {link,sockets,invitations,seats}=await register(t,options)
+  link.describe = async peer=>link.accept(peer,'relay',{type:'hello'})
   const join=n=>link.signal({type:'OFFER',src:link.namespace+'guest-'+n.repeat(24),payload:{
-    type:'data',label:'apex',connectionId:'dc_'+n.repeat(24),publicKey:'a'.repeat(88),
-    sdp:{type:'offer',sdp:'v=0\r\nm=application 0 UDP/DTLS/SCTP webrtc-datachannel\r\n'},relayOnly:true
+    type:'data',label:'apex',connectionId:'dc_'+n.repeat(24),
+    sdp:{type:'offer',sdp:'v=0\r\nm=application 0 UDP/DTLS/SCTP webrtc-datachannel\r\na=velocity-relay:'+'a'.repeat(87)+'=\r\n'}
   }})
   await join('1')
   return {link,sockets,invitations,seats,join}
 }
 
+test('a phone and game negotiate an encrypted relay with PeerServer offer and answer fields only',async t=>{
+  const {link,sockets,code}=await register(t,{namespace:'velocity-wheel-v1-'})
+  const guest=new DirectLink({lost:assert.fail},{namespace:link.namespace})
+  t.after(()=>guest.close())
+  // No WebRTC in this fixture. Stop before either side opens a relay socket.
+  guest.relay=link.relay=peer=>{ peer.relayReady=!!peer.key }
+  const opening=guest.open(false,code)
+  sockets[1].receive('OPEN')
+  await opening
+  async function deliver(socket,recipient,type,fields) {
+    const message=socket.last
+    assert.equal(message.type,type)
+    assert.deepEqual(Object.keys(message.payload).sort(),fields)
+    const {sdp}=message.payload.sdp
+    assert.match(sdp,/^m=application 0 /m)
+    assert.match(sdp,/^a=ice-ufrag:.+/m)
+    assert.match(sdp,/^a=ice-pwd:.+/m)
+    assert.match(sdp,/^a=fingerprint:sha-256 ([0-9A-F]{2}:){31}[0-9A-F]{2}$/m)
+    await recipient.signal({...message,src:socket.id})
+  }
+  await deliver(sockets[1],link,'OFFER',['connectionId','label','reliable','sdp','serialization','type'])
+  await deliver(sockets[0],guest,'ANSWER',['connectionId','sdp','type'])
+  assert.ok(link.peers.get(1).relayReady)
+  assert.ok(guest.peers.get(0).relayReady)
+})
+
 test('online code stays reserved during races and accepts replacement drivers between grids',async t=>{
   const {link,sockets,seats,join}=await host(t)
   link.lock()
   await join('2')
-  assert.equal(sockets[0].last.payload.racing,true)
+  assert.deepEqual(Object.keys(sockets[0].last.payload).sort(),['connectionId','sdp','type'])
+  assert.match(sockets[0].last.payload.sdp.sdp,/^a=velocity-status:racing$/m)
   assert.deepEqual(seats,[1])
   link.unlock()
   await join('2')
   const second=link.peers.get(2)
+  await join('3')
+  assert.match(sockets[0].last.payload.sdp.sdp,/^a=velocity-status:full$/m)
   link.lock()
   link.drop(1)
   await join('3')

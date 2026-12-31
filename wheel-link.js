@@ -1,5 +1,5 @@
-// The phone's side of the connection. It finds the computer by the key from
-// the QR code or by a typed code, then keeps reconnecting on its own.
+// Pair with the six digits from the QR card. Once welcomed, reconnect
+// using only the key the computer gave us.
 import { DirectLink } from './race-link.js'
 import { isKey, namespace, newKey, roomFor, version } from './wheel-protocol.js'
 
@@ -33,21 +33,22 @@ export class WheelLink {
   get live() { return this.state === 'live' }
 
   // Messages count only from the link in use. An upgrade swaps it.
-  join(turn, code, options, hello, welcome) {
+  join(turn, options, hello, welcome) {
     const link = this.makeLink({
       open: () => {
+        if (this.turn !== turn) return
         // The channel is up. The computer still has to accept this phone.
         this.heard = performance.now()
         link.send({ type: 'hello', v: version, id: this.id, ...hello })
       },
       packet: packet => {
         if (this.turn !== turn) return
-        if (this.link === link) this.packet(packet, code)
+        if (this.link === link) this.packet(packet)
         else welcome?.(packet, link)
       },
-      lost: () => {
+      lost: (_, detail) => {
         if (this.turn !== turn) return
-        if (this.link === link) this.lost(code)
+        if (this.link === link) this.lost(detail)
         else welcome?.(null, link)
       },
       retry() {},
@@ -60,10 +61,13 @@ export class WheelLink {
     if (!code && !key) return this.set('unpaired')
     this.set(code ? 'pairing' : 'searching')
     const turn = this.turn = {}
+    // The transport's peer timeout covers neither registration nor the
+    // wait for welcome. Don't leave the scan button disabled indefinitely.
+    this.timer = setTimeout(() => this.lost(), 25000)
     const room = code ? undefined : await roomFor(key)
     if (this.turn !== turn) return
-    const link = this.link = this.join(turn, code, { room }, code ? {} : { key })
-    try { await link.open(false, code) } catch { if (this.turn === turn) this.lost(code) }
+    const link = this.link = this.join(turn, { room }, code ? {} : { key })
+    try { await link.open(false, code) } catch { if (this.turn === turn) this.lost() }
   }
   // The relay sends every reading over the internet and back. Phones often
   // end up there because someone was still answering a permission prompt, so
@@ -79,7 +83,7 @@ export class WheelLink {
         link.close()
         if (this.turn === turn) this.improve(tries + 1)
       }
-      const link = this.trial = this.join(turn, undefined, { room, direct: true }, { key: this.key, better: true }, packet => {
+      const link = this.trial = this.join(turn, { room, direct: true }, { key: this.key, better: true }, packet => {
         if (packet?.type !== 'welcome') return again()
         const old = this.link
         this.trial = null
@@ -92,9 +96,10 @@ export class WheelLink {
       try { await link.open(false) } catch { again() }
     }, Math.min(30000, 1500 * 1.5 ** tries))
   }
-  packet(packet, code) {
+  packet(packet) {
     this.heard = performance.now()
     if (packet.type === 'welcome' && isKey(packet.key)) {
+      clearTimeout(this.timer)
       this.remember(packet.key)
       this.failures = 0
       this.set('live')
@@ -106,9 +111,9 @@ export class WheelLink {
       this.end('unpaired', packet.type)
     } else if (this.live) this.events.packet(packet)
   }
-  lost(code) {
+  lost(detail) {
     this.stop()
-    if (code) return this.set('unpaired', 'code')
+    if (this.state === 'pairing') return this.set('unpaired', detail === 'expired' ? 'expired' : 'connection')
     this.set('searching')
     this.failures = (this.failures ?? 0) + 1
     this.timer = setTimeout(() => this.connect(), Math.min(5000, 400 * 1.6 ** this.failures))

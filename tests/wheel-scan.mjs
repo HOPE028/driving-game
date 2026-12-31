@@ -90,10 +90,33 @@ try {
   await phone.waitForFunction(() => document.querySelector('#scanStatus').textContent.includes('blocked'))
   assert.equal(await phone.evaluate(() => window.cameraRequests), 1)
   await phone.tap('#typeCode')
+  // A valid scan can fail before the game even receives a request.
+  await phone.evaluate(() => {
+    const Socket = window.WebSocket
+    window.WebSocket = class {
+      constructor() {
+        window.WebSocket = Socket
+        throw Error('Signaling unavailable')
+      }
+    }
+  })
+  await phone.fill('#code', code)
+  await phone.waitForFunction(() => document.querySelector('#codeHelp').textContent.includes('internet connection'))
+  assert.equal(await phone.isEnabled('[data-step=code] [data-scan]'), true)
+  const otherCode = code === '000000' ? '000001' : '000000'
+  await phone.fill('#code', otherCode)
+  await phone.waitForFunction(() => document.querySelector('#codeHelp').textContent.includes('No game answered'))
   await phone.fill('#code', code)
   await phone.waitForSelector('#start')
   await game.waitForSelector('#pairReady')
   await checkTilt(phone, '#startTilt', 1)
+
+  // A failed scan for another computer offers a way back to this one.
+  await phone.tap('#newCode')
+  await phone.fill('#code', otherCode)
+  await phone.waitForFunction(() => document.querySelector('#codeHelp').textContent.includes('No game answered'))
+  await phone.getByRole('button', { name: 'Reconnect to saved game' }).tap()
+  await phone.waitForFunction(() => document.querySelector('#startHelp').textContent.includes('Connected'))
 
   // Launch with a stale remembered game. Centering cannot progress while
   // searching, even if the phone stays level for the full settling time.

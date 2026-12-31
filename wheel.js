@@ -250,13 +250,14 @@ function kick(speed) {
 }
 
 // ---- Connection -----------------------------------------------------------
-let started = false, enteringCode = false, codeError = ''
+let started = false, enteringCode = false
 const link = new WheelLink({
   packet: receive,
   state(state, detail) {
+    let codeError = ''
     if (state === 'live') {
       scanner.close()
-      el('code').value = codeError = ''
+      el('code').value = ''
       newest = -1
       loadingUntil = 0
       tidyAddress()
@@ -269,26 +270,26 @@ const link = new WheelLink({
       if (!started && (!enteringCode || state === 'live')) showStart()
     } else if (state === 'unpaired' || state === 'replaced' || state === 'refresh') {
       if (state === 'unpaired') {
-        codeError = detail === 'code' ? 'That code didn’t work. Check it on the game screen.'
+        codeError = detail === 'expired' ? 'No game answered that code. Keep the pairing screen open and scan the current code.'
+          : detail === 'connection' ? 'Couldn’t reach the game. Check your internet connection, refresh both screens and scan again.'
           : detail ? 'This phone is no longer paired. Enter the code on the game screen to reconnect.' : ''
         el('code').value = ''
-        if (detail === 'code' && link.key) return link.connect()
       }
-      stop()
-      step(state === 'unpaired' ? 'code' : state)
+      // A new scan may be for a different game. Let the player choose
+      // whether to reconnect to the previous one after a failed attempt.
+      const saved = state === 'unpaired' && !!link.key
+      if (!saved || !started) stop()
+      step(state === 'unpaired' ? 'code' : state, saved)
     }
     const pairing = state === 'pairing'
-    if (pairing) {
-      codeError = ''
-      if (!started && !enteringCode) step('code')
-    }
-    for (const button of document.querySelectorAll('[data-scan],#codeForm button,#manualPair')) button.disabled = pairing
+    if (pairing && !started && !enteringCode) step('code')
+    for (const button of document.querySelectorAll('[data-scan],#codeForm button,#manualPair,#backToGuide')) button.disabled = pairing
     document.querySelector('[data-step=start] [data-scan]').hidden = link.live
     el('startTips').hidden = !link.live
     el('training').classList.toggle('waiting', !link.live)
     el('codeHelp').textContent = pairing ? 'Connecting…' : codeError
-    el('pairNotice').textContent = pairing ? 'Connecting…' : codeError || 'Looking for your game'
-    el('startHelp').textContent = link.live ? 'Connected to your game' : codeError || 'Looking for your game. Keep Velocity open.'
+    el('pairNotice').textContent = pairing ? 'Connecting…' : 'Looking for your game'
+    el('startHelp').textContent = link.live ? 'Connected to your game' : 'Looking for your game. Keep Velocity open.'
     if (state !== 'live') {
       delay = null
       if (started) release()
@@ -301,6 +302,7 @@ const link = new WheelLink({
 function step(name, manual = false) {
   enteringCode = manual
   el('backToGuide').hidden = !enteringCode || !link.key
+  el('backToGuide').textContent = link.state === 'unpaired' ? 'Reconnect to saved game' : 'Back to wheel setup'
   el('wheel').hidden = name !== 'wheel'
   el('setup').hidden = name === 'wheel'
   for (const section of document.querySelectorAll('#setup [data-step]')) section.hidden = section.dataset.step !== name
@@ -311,12 +313,16 @@ function showStart() {
   step(apple && !installed && !skipInstall ? 'install' : 'start')
 }
 el('skipInstall').onclick = () => { skipInstall = true; step('start') }
-el('newCode').onclick = () => { link.stop(); link.forget(); link.connect() }
+el('newCode').onclick = () => link.end('unpaired')
 function enterCode() {
   step('code', true)
   el('code').focus()
 }
-el('backToGuide').onclick = () => started ? step('wheel') : showStart()
+el('backToGuide').onclick = () => {
+  if (started) step('wheel')
+  else showStart()
+  if (link.state === 'unpaired') link.connect()
+}
 el('reload').onclick = () => location.reload()
 el('takeOver').onclick = () => link.connect()
 el('code').oninput = event => {

@@ -280,6 +280,72 @@ test('an iPhone ticks under a moving thumb, only when there is something to feel
   assert.equal(new Taptic(() => 0, { navigator: { vibrate() {} }, HTMLInputElement: { prototype: { switch: false } } }).works, false)
 })
 
+function pairing(t) {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const states = []
+  let onReconnect
+  const reconnecting = new Promise(resolve => { onReconnect = resolve })
+  const phone = new WheelLink({ state: (...args) => states.push(args) }, {
+    storage: {},
+    makeLink: (events, options) => ({
+      events, options, peers: new Map(),
+      open() { if (options.room) onReconnect(this) },
+      send(packet) { this.sent = packet },
+      close() { this.closed = true },
+    }),
+  })
+  t.after(() => phone.stop())
+  return { phone, states, reconnecting }
+}
+
+test('failed scans distinguish expired codes from connection failures and keep the saved pairing', async t => {
+  const { phone, states } = pairing(t)
+  const key = newKey()
+  phone.remember(key)
+  await phone.connect('012345')
+  phone.link.events.lost('No match', 'expired')
+  assert.deepEqual(states.at(-1), ['unpaired', 'expired'])
+  await phone.connect('123456')
+  phone.link.events.lost('Signaling offline')
+  assert.deepEqual(states.at(-1), ['unpaired', 'connection'])
+  t.mock.timers.tick(60000)
+  assert.equal(phone.link, null)
+  assert.equal(phone.key, key)
+  await phone.connect()
+  assert.equal(phone.link.options.room, await roomFor(key))
+})
+
+test('a stalled pairing times out and its late welcome cannot replace a new scan', async t => {
+  const { phone, states } = pairing(t)
+  await phone.connect('012345')
+  const stalled = phone.link
+  stalled.events.open()
+  t.mock.timers.tick(30000)
+  assert.equal(stalled.closed, true)
+  assert.deepEqual(states.at(-1), ['unpaired', 'connection'])
+  await phone.connect('123456')
+  stalled.events.packet({ type: 'welcome', key: newKey() })
+  assert.equal(phone.state, 'pairing')
+  assert.equal(phone.key, undefined)
+})
+
+test('a disconnect after QR pairing retries automatically using the new key', async t => {
+  const { phone, states, reconnecting } = pairing(t)
+  const key = newKey()
+  await phone.connect('012345')
+  phone.link.events.open()
+  phone.link.events.packet({ type: 'welcome', key })
+  t.mock.timers.tick(30000)
+  assert.equal(phone.live, true)
+  phone.link.events.lost('Relay disconnected')
+  assert.deepEqual(states.map(([state]) => state), ['pairing', 'live', 'searching'])
+  t.mock.timers.tick(1000)
+  const reconnect = await reconnecting
+  reconnect.events.open()
+  assert.equal(reconnect.options.room, await roomFor(key))
+  assert.equal(reconnect.sent.key, key)
+})
+
 test('a phone on the relay moves to a direct path without letting go of the gas', async () => {
   const memory = () => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: k => m.delete(k) } }
   const rooms = new Map(), log = []

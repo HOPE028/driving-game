@@ -29,19 +29,39 @@ function roomCode() {
 }
 // A full room rejects the offered data stream. A browser without WebRTC
 // can likewise signal a disabled stream and use only the encrypted socket.
-// RFC 3264 sections 5.1 and 6 require port zero for this case.
-function disabledStream(type) {
+// RFC 3264 sections 5.1 and 6 require port zero for this case. PeerServer
+// still expects the ICE fields and a fingerprint. With no DTLS channel,
+// fingerprint the ephemeral public key for this session's relay instead.
+async function disabledStream(type,publicKey) {
   const session = crypto.getRandomValues(new Uint32Array(1))[0]
+  const raw = Uint8Array.from(atob(publicKey),c=>c.charCodeAt(0))
+  const digest = await crypto.subtle.digest('SHA-256',raw)
+  const fingerprint = Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join(':').toUpperCase()
   return {type,sdp:[
     'v=0','o=- '+session+' 1 IN IP4 0.0.0.0','s=-','t=0 0',
     'm=application 0 UDP/DTLS/SCTP webrtc-datachannel','c=IN IP4 0.0.0.0',
+    'a=ice-ufrag:'+randomId().slice(0,8),'a=ice-pwd:'+randomId(),'a=ice-options:trickle',
+    'a=fingerprint:sha-256 '+fingerprint,'a=setup:'+(type==='offer'?'actpass':'active'),
     'a=mid:0','a=inactive','a=sctp-port:5000',''
   ].join('\r\n')}
 }
-function validDescription(description, type) {
+// PeerServer rejects extra fields on OFFER and ANSWER. Negotiate the
+// encrypted fallback as a media attribute of the single data channel.
+// Only the public key travels here. The browser owns its DTLS fingerprint.
+function relayDescription({type,sdp},publicKey) {
+  return {type,sdp:sdp.trimEnd()+'\r\na=velocity-relay:'+publicKey+'\r\n'}
+}
+function readDescription(description, type) {
   const sdp = description?.sdp
-  return description?.type === type && typeof sdp === 'string' && sdp.startsWith('v=0') &&
-    /^m=application /m.test(sdp) && sdp.match(/^m=/gm)?.length === 1
+  if (description?.type!==type || typeof sdp!=='string' || !sdp.startsWith('v=0') ||
+      !/^m=application /m.test(sdp) || sdp.match(/^m=/gm)?.length!==1) return
+  const relayOnly = /^m=application 0 /m.test(sdp)
+  const publicKey = sdp.match(/^a=velocity-relay:([a-zA-Z0-9+/]{87}=)$/m)?.[1]
+  if (publicKey) return {publicKey,relayOnly}
+  if (relayOnly && type==='answer') {
+    const rejected = sdp.match(/^a=velocity-status:(racing|full)$/m)?.[1]
+    if (rejected) return {rejected}
+  }
 }
 function decode(data) {
   if (typeof data!=='string' || data.length>2048) return
@@ -125,7 +145,7 @@ export class DirectLink {
           return
         }
         if (m?.type === 'EXPIRE' && !this.host && !this.peers.get(0)?.receiving)
-          return this.events.lost(unavailable)
+          return this.events.lost(unavailable,'expired')
         if (m?.type === 'ERROR') return this.signalLost(id)
         if (!m || typeof m.src !== 'string' || !m.payload) return
         this.signal(m)
@@ -213,21 +233,29 @@ export class DirectLink {
         sdp = pc.localDescription
       } catch { peer.blocked = true }
     }
-    if (this.current(peer)) this.publish(peer,type,{
-      sdp:sdp??disabledStream(type.toLowerCase()),relayOnly:!sdp,publicKey:peer.keys.publicKey,label:'apex',reliable:true,serialization:'raw'
-    })
+    const {publicKey} = peer.keys
+    sdp ??= await disabledStream(type.toLowerCase(),publicKey)
+    if (!this.current(peer)) return
+    const fields = {sdp:relayDescription(sdp,publicKey)}
+    if (type==='OFFER') Object.assign(fields,{label:'apex',reliable:true,serialization:'raw'})
+    this.publish(peer,type,fields)
   }
   async signal({type,src,payload}) {
     if (payload.type!=='data' || (this.locked && type!=='OFFER')) return
     let peer = [...this.peers.values()].find(p => p.id===src)
-    const validOffer = () => typeof payload.publicKey==='string' && payload.publicKey.length===88 &&
-      validDescription(payload.sdp,this.host?'offer':'answer')
+    const description = readDescription(payload.sdp,this.host?'offer':'answer')
     if (!peer && this.host && type==='OFFER') {
       const guest = this.namespace+'guest-'
       if (!src.startsWith(guest) || !/^[0-9a-f]{24}$/.test(src.slice(guest.length)) ||
-          !/^dc_[0-9a-f]{24}$/.test(payload.connectionId) || payload.label!=='apex' || !validOffer()) return
+          !/^dc_[0-9a-f]{24}$/.test(payload.connectionId) || payload.label!=='apex' || !description) return
       if (this.locked || this.peers.size>=2) {
-        this.publish({id:src,connectionId:payload.connectionId},'ANSWER',{full:true,racing:!!this.locked,sdp:disabledStream('answer')})
+        const status = this.locked ? 'racing' : 'full'
+        // No peer or relay is allocated for a rejection.
+        this.rejection ??= handshake().then(({publicKey})=>disabledStream('answer',publicKey))
+        const rejected = await this.rejection
+        this.publish({id:src,connectionId:payload.connectionId},'ANSWER',{
+          sdp:{type:'answer',sdp:rejected.sdp+'a=velocity-status:'+status+'\r\n'}
+        })
         return
       }
       peer = this.connect(this.peers.has(1) ? 2 : 1,src,payload.connectionId)
@@ -241,11 +269,11 @@ export class DirectLink {
       else if (peer.pending.length<48) peer.pending.push(c)
       return
     }
-    if (!this.host && type==='ANSWER' && payload.full)
-      return this.remove(peer,payload.racing ? 'Race in progress. Join between races.' : 'Lobby is full.')
-    if (peer.receiving || type!==(this.host?'OFFER':'ANSWER') || !validOffer()) return
+    if (peer.receiving || type!==(this.host?'OFFER':'ANSWER') || !description) return
+    if (description.rejected)
+      return this.remove(peer,description.rejected==='racing' ? 'Race in progress. Join between races.' : 'Lobby is full.')
     peer.receiving = true
-    if (payload.relayOnly || !pc) peer.blocked = true
+    if (description.relayOnly || !pc) peer.blocked = true
     else {
       try {
         await pc.setRemoteDescription(payload.sdp)
@@ -256,7 +284,7 @@ export class DirectLink {
     try {
       if (this.host) await this.describe(peer,'ANSWER')
       if (!this.current(peer) || peer.live) return
-      peer.key = await peer.keys.sharedKey(payload.publicKey)
+      peer.key = await peer.keys.sharedKey(description.publicKey)
       if (!this.current(peer) || peer.live) return
       if (peer.blocked) this.relay(peer)
       else if (!this.direct) peer.retry = setTimeout(()=>this.relay(peer),3200)
@@ -267,6 +295,7 @@ export class DirectLink {
   directFailed(peer) {
     if (!this.current(peer) || peer.route==='relay') return
     if (peer.live) return this.remove(peer,this.host ? 'A guest left.' : 'The host disconnected.')
+    if (peer.relayFailed) return this.remove(peer,relayError)
     peer.blocked = true
     if (peer.key) this.relay(peer)
   }
@@ -275,7 +304,14 @@ export class DirectLink {
     if (this.direct) return this.remove(peer,unavailable)
     if (!this.host) this.events.retry?.()
     const lost = () => {
-      if (peer.route==='relay' || !peer.live) this.remove(peer,peer.live ? 'Relay disconnected.' : relayError)
+      if (peer.live) {
+        if (peer.route==='relay') this.remove(peer,'Relay disconnected.')
+        return
+      }
+      // A blocked relay must not cancel a slower direct connection.
+      // Its original negotiation deadline still applies.
+      peer.relayFailed = true
+      if (peer.blocked) this.remove(peer,relayError)
     }
     try {
       peer.relay = new Relay(peer.connectionId,this.host,peer.key,{

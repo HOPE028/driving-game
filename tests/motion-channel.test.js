@@ -68,6 +68,24 @@ test('guests use unordered, non-retransmitted poses and reliable control and fin
   assert.equal(control.readyState,'closed')
 })
 
+test('a blocked relay leaves time for a slower direct phone connection',async t=>{
+  const {link,peer,opened}=connection(t,false)
+  const original=Object.getOwnPropertyDescriptor(globalThis,'WebSocket')
+  Object.defineProperty(globalThis,'WebSocket',{configurable:true,value:class { close(){} }})
+  t.after(()=>{
+    if (original) Object.defineProperty(globalThis,'WebSocket',original)
+    else delete globalThis.WebSocket
+  })
+  await link.describe(peer,'OFFER')
+  link.relay(peer)
+  peer.relay.ws.onerror()
+  assert.ok(link.current(peer))
+  peer.channel.readyState='open'
+  peer.channel.onopen()
+  assert.deepEqual(opened,[0])
+  assert.equal(link.mode,'Direct')
+})
+
 test('an unsupported optional stream leaves the guest connected on the reliable path',async t=>{
   const {link,peer,pc}=connection(t,false)
   const create=pc.createDataChannel.bind(pc)

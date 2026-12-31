@@ -1,6 +1,8 @@
 // Playwright endpoints for an isolated race. Chrome still creates the
 // data channels and the game handles negotiation, encryption and motion.
 // Keep offers, candidates and packet contents in memory and out of logs.
+import assert from 'node:assert/strict'
+
 export function localSignaling(){
   const clients=new Map(),channels=new Map()
   let next=0
@@ -14,6 +16,12 @@ export function localSignaling(){
       socket.onMessage(data=>{
         const {type,dst,payload}=JSON.parse(data)
         if(type==='HEARTBEAT')return
+        // Cloud signaling closes the socket on extra negotiation fields.
+        if(type==='OFFER'||type==='ANSWER'){
+          assert.deepEqual(Object.keys(payload).sort(),type==='OFFER'
+            ? ['connectionId','label','reliable','sdp','serialization','type']
+            : ['connectionId','sdp','type'])
+        }
         const target=clients.get(dst)
         if(target)target.send(JSON.stringify({src,type,payload}))
         else if(type==='OFFER')socket.send('{"type":"EXPIRE"}')
