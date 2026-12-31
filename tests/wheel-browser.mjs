@@ -618,6 +618,38 @@ async function multiplayer(game, phone) {
   }
 }
 
+async function quickMatch(game, phone) {
+  await phone.tap('[data-kind=quick]')
+  await phone.tap('.pGo')
+  await phone.waitForSelector('.pQuick')
+  assert.equal(await phone.textContent('.pGo span'), 'Join queue')
+  await phone.tap('.pGo')
+  await phone.waitForSelector('.pLeave')
+  assert.ok(await phone.isHidden('.pGo') && await phone.isHidden('.pCode'))
+  await game.evaluate(async () => {
+    const { Lobby } = await import('./multiplayer.js')
+    window.friend = new Lobby()
+    await friend.findMatch({ car: 'r35', paint: 0 })
+  })
+  try {
+    await game.waitForFunction(() => friend.inRace, null, { timeout: 90000 })
+    await phone.tap('#face:not(.parked) #pauseCap')
+    await phone.waitForSelector('#pauseSettings:enabled')
+    assert.equal(await phone.textContent('#stopped button:last-of-type'), 'Back to garage')
+    await phone.tap('#pauseSettings')
+    await phone.tap('[data-group=Assists]')
+    assert.equal(await phone.textContent('[data-setting=crashSimulator] small'), 'Off in Quick match.')
+    await phone.tap('#driveSettings [data-resume]')
+    await game.waitForSelector('#pausePanel', { state: 'hidden' })
+    await game.evaluate(() => friend.close())
+    await phone.tap('#stopped button:has-text("Find new match")')
+    await phone.tap('.pLeave')
+    await phone.waitForSelector('.pModes')
+  } finally {
+    await game.evaluate(() => { friend.close(); delete window.friend })
+  }
+}
+
 try {
   for (const relay of [false, true]) {
     console.log('Checking', relay ? 'relay and portrait' : 'direct and landscape')
@@ -655,6 +687,7 @@ try {
     await driving(game, phone, relay)
     await aiRace(game, phone)
     await multiplayer(game, phone)
+    await quickMatch(game, phone)
     await gotham(game, phone)
     console.log('Gotham Plus kept the same wheel through loading and steering')
     await phone.evaluate(() => { window.turn = 0 })

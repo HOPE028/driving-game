@@ -1,4 +1,19 @@
-# Two or three drivers
+# Multiplayer
+
+## Quick match
+
+1. Choose your car and paint in the [garage](https://hope028.github.io/driving-game/). Open **Multiplayer** and select **Join queue**. On a paired phone wheel, choose **Quick match**, pick a car and tap **Join queue**.
+2. Keep the game open. The timer shows how long you've been searching. **Cancel search** or **Esc** takes you back to setup. After five minutes without an opponent you can search again.
+3. When a second driver joins, both games load Tsukuba Circuit and the two cars. The countdown starts automatically. It's one dry lap with no vehicle contact and Crash simulator off. Cars can still take damage from barriers.
+4. Select **Find new match** on the results screen to search again, or **Garage** to return to your own map. During a race, use **Race menu → Leave match**. A disconnect before either driver finishes ends the race. Once a driver finishes, their time stands and the other driver can finish even if the first driver leaves.
+
+One queue keeps all cars together. Races are unranked and depend on another real driver being available. There is no account, invitation or AI substitute. On the LAN server the queue includes only drivers on that server.
+
+Online matching uses a separate PeerJS waiting seat. The first driver reserves it and the next driver connects. Extra simultaneous arrivals automatically retry after a short delay. The pair releases the seat before loading cars, so other drivers can match while they race. There is no persistent list, guaranteed queue order or skill rating.
+
+Quick matches leave out profile names and avatars. Each driver sees the other's car, paint and race data. The internet queue always uses the encrypted relay described below, without a direct WebRTC connection to the opponent. Both connection services must be reachable. As in private lobbies, times come from players' browsers and aren't independently verified.
+
+## Private lobbies for two or three drivers
 
 The lobby starts with each driver's garage car and the host's track and weather. You can change the setup before the first race and between races without sharing another code.
 
@@ -19,7 +34,7 @@ After GO, open **Race menu → Driving settings → Reset car** at any damage le
 
 Track barriers work in both modes. The translucent leaderboard below the timer highlights your row in red. Cars are ordered by total distance across all laps. Speeds are in km/h and gaps show distance behind the leader. FIN means finished, INV means invalid race and DNF means the driver left. The fastest valid total time wins. A spin, shove or brief reversal can trigger a wrong-way warning. All backward travel costs distance. In multiplayer only, the race becomes invalid after 25 m of powered wrong-way travel in either gear. Forward progress reduces that total and each new lap starts the counter at zero. An invalid earlier lap still disqualifies the race. Results are separate from solo times and ghosts.
 
-## Play over the internet
+## Invite friends over the internet
 
 1. Everyone should open the [current game](https://hope028.github.io/driving-game/?v=lobby1). Refresh older tabs and create a fresh lobby. Everyone needs the same lobby update.
 2. The host opens **Multiplayer**, uses **−** or **+** or types a lap count, then selects **Create lobby**. Share the same six digits or **Copy link** invitation with one or two friends. On supported devices, **Share** opens the system share sheet.
@@ -39,7 +54,7 @@ If the last guest disconnects during a race, the host can still finish. A lobby 
 
 ## Connections and privacy
 
-[PeerJS Cloud](https://peerjs.com/client/faq) reserves a random six-digit host ID. Each guest exchanges connection details with the host over secure WebSockets. The host checks incoming racing data and forwards it to the other guest. Guests do not need a direct route to one another. Signaling closes for guests once connected. The host keeps the invitation reserved through races. If signaling drops, connected drivers can keep racing while the host tries to restore the same code.
+For a private lobby, [PeerJS Cloud](https://peerjs.com/client/faq) reserves a random six-digit host ID. Each guest exchanges connection details with the host over secure WebSockets. The host checks incoming racing data and forwards it to the other guest. Guests do not need a direct route to one another. Signaling closes for guests once connected. The host keeps the invitation reserved through races. If signaling drops, connected drivers can keep racing while the host tries to restore the same code.
 
 The ready screen shows the connection in use.
 
@@ -102,7 +117,9 @@ Motion updates use a 20 Hz clock. At 30 FPS, for example, updates alternate betw
 
 On LAN, the host sends its own position and forwards each guest’s position to the other guest. The first update leaves immediately. If two or three updates are already waiting for the previous HTTP request to finish, a compatible server can take them together. Each packet keeps its original recipients and counts toward the rate limit. Starts, finishes and other control messages remain separate. Older LAN servers continue to receive one update per request.
 
-Run `npm test` for protocol, encryption and game checks. With an existing Playwright harness, pass fresh pages at the same game URL to the functions in [tests/multiplayer.mjs](tests/multiplayer.mjs). Use separate browsers on one machine for the clock-skew check. Omit the third page for a two-driver run.
+Run `npm test` for protocol, encryption, matchmaking and game checks. With Playwright and Chrome installed, run `node tests/quick-match.mjs` for a two-browser match using local signaling and the encrypted relay protocol. Add `--lan` to use the LAN server or `--full-lap` to steer the whole circuit instead of simulating the final crossing. The test also covers cancellation, a new match, disconnects and a private invitation.
+
+With an existing Playwright harness, pass fresh pages at the same game URL to the functions in [tests/multiplayer.mjs](tests/multiplayer.mjs). Use separate browsers on one machine for the clock-skew check. Omit the third page for a two-driver run.
 
 - `networkTest(host, guest, third)` checks pairing, room capacity, countdown, telemetry between every pair, finishes, rematches and departure. Run against the static game and again on LAN.
 - `contactRaceTest(host, guest)` checks a ghost pass through a stopped rival. Run again with `contactRaceTest(host, guest, true)` to check a host rule change, momentum transfer, separation and damage.

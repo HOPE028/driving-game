@@ -4,7 +4,7 @@ import { CARS, garageCars } from './cars.js'
 import { finishes } from './finishes.js'
 import { layoutFor } from './layout.js'
 import { outline, skyline } from './track-art.js'
-import { cityCourse, driftCourse, formatLength, gothamCourse, tourCourse, trackInfo, tracks } from './tracks.js'
+import { cityCourse, driftCourse, formatLength, gothamCourse, tourCourse, trackInfo, tracks, quickRules } from './tracks.js'
 import { difficulties } from './wheel-protocol.js'
 import { citySetup, districtsFor, districtFor, layoutForDistrict, trafficChoices } from './city-starts.js'
 
@@ -15,10 +15,11 @@ export const paths = {
   ai: ['mode', 'car', 'track', 'race'],
   drift: ['mode', 'car', 'race'],
   city: ['mode', 'car', 'race'],
+  quick: ['mode', 'car', 'lobby'],
   create: ['mode', 'car', 'track', 'lobby'],
   join: ['mode', 'car', 'lobby'],
 }
-const kindNames = { solo: 'Solo drive', ai: 'AI race', drift: 'Drift', city: cityCourse.layout, create: 'Multiplayer', join: 'Multiplayer' }
+const kindNames = { solo: 'Solo drive', ai: 'AI race', drift: 'Drift', city: cityCourse.layout, quick: 'Quick match', create: 'Multiplayer', join: 'Multiplayer' }
 const stepNames = { mode: 'Mode', car: 'Car', track: 'Track', race: 'Race', lobby: 'Lobby' }
 const capital = word => word[0].toUpperCase() + word.slice(1)
 const store = 'velocity.phone.menu'
@@ -62,7 +63,7 @@ export class WheelMenu {
           <button data-kind="ai">${art.ai}<b>AI race</b><span>Six rivals in your car</span></button>
           <button data-kind="drift">${art.drift}<b>Drift</b><span>${driftCourse.name}</span></button>
           <button data-kind="city">${art.city}<b>${cityCourse.layout}</b><span>${cityCourse.short} · ${gothamCourse.short}</span></button>
-          <div class="pMulti">${art.multi}<b>Multiplayer</b><p><button data-kind="create">Create</button><button data-kind="join">Join</button></p></div>
+          <div class="pMulti">${art.multi}<b>Multiplayer</b><p><button data-kind="quick" hidden>Quick match</button><button data-kind="create">Create</button><button data-kind="join">Join</button></p></div>
         </section>
         <section data-page="car" class="pCar" aria-label="Car">
           <header><h2 data-p="carName" aria-live="polite"></h2><span data-p="carSpecs"></span></header>
@@ -102,6 +103,16 @@ export class WheelMenu {
           </div>
         </section>
         <section data-page="lobby" class="pLobby" aria-label="Lobby">
+          <div class="pQuick" hidden>
+            <h2>Quick match</h2>
+            <div><span class="landscape" aria-hidden="true"><svg class="skyline" viewBox="0 0 320 180" preserveAspectRatio="none">${skyline[quickRules.track]}</svg></span>
+              <b>${trackInfo(quickRules.track).name}</b>
+              <span>${quickRules.laps} lap · Dry · No contact</span>
+            </div>
+            <div><ol class="pDrivers"></ol>
+              <p>Race another driver anonymously. The countdown starts when both cars load.</p>
+            </div>
+          </div>
           <div class="pEnter"><h2>Lobby code</h2><output data-p="code"></output><div class="pKeys">${[1, 2, 3, 4, 5, 6, 7, 8, 9, '', 0, '⌫'].map(key => key === '' ? '<i></i>' : `<button data-key="${key}"${key === '⌫' ? ' aria-label="Delete"' : ''}>${key}</button>`).join('')}</div></div>
           <div class="pRoom">
             <div class="pCode"><span>Lobby code</span><strong data-p="room"></strong></div>
@@ -134,7 +145,7 @@ export class WheelMenu {
     const one = selector => root.querySelector(selector)
     this.confirm = one('.pConfirm')
     this.cityPanel = one('.pCity')
-    this.parts = { detail: one('.pDetail'), rail: one('.pRail'), card: one('.pCard'), note: one('.pNote'), go: one('.pGo'), leave: one('.pLeave'), map: one('.pMap'), course: one('.pCourse'), drivers: one('.pDrivers'), enter: one('.pEnter'), room: one('.pRoom'), code: one('.pCode') }
+    this.parts = { detail: one('.pDetail'), rail: one('.pRail'), card: one('.pCard'), note: one('.pNote'), go: one('.pGo'), leave: one('.pLeave'), map: one('.pMap'), course: one('.pCourse'), drivers: one('.pRoom .pDrivers'), enter: one('.pEnter'), room: one('.pRoom'), code: one('.pCode'), quick: one('.pQuick') }
     root.addEventListener('click', event => this.click(event))
     root.addEventListener('contextmenu', event => event.preventDefault())
     this.serial = 0
@@ -146,6 +157,11 @@ export class WheelMenu {
     if (!CARS.some(car => car.id === menu.car) || !trackInfo(menu.track) || !Array.isArray(menu.paints) || !Array.isArray(menu.ai)) return
     const before = this.menu
     this.menu = menu
+    // Older computers don't accept this kind of drive.
+    if (this.kind === 'quick' && menu.quick === undefined) {
+      this.kind = 'solo'
+      this.step = 'mode'
+    }
     if (!this.city || this.step !== 'race' || this.kind !== 'city' || this.sent) this.city = citySetup(menu.city, menu)
     // Follow a change made on the computer, unless the driver is in the
     // middle of looking at something else here.
@@ -158,10 +174,10 @@ export class WheelMenu {
       this.draft = null
       this.step = 'lobby'
     }
-    if (!room?.host || room.drivers.length < 2) this.confirmClose(false)
+    if (room?.quick || !room?.host || room.drivers.length < 2) this.confirmClose(false)
     if (room) {
       clearTimeout(this.following)
-      this.kind = room.host ? 'create' : 'join'
+      this.kind = room.quick ? 'quick' : room.host ? 'create' : 'join'
       if (!this.draft) this.step = 'lobby'
       if (room.drivers.length) this.code = ''
     } else if (before?.lobby && !before.lobby.setup && !menu.online) {
@@ -184,7 +200,7 @@ export class WheelMenu {
   }
   canEdit(step) {
     const { room } = this
-    if (!room || !this.live || this.sent || !this.driver) return false
+    if (!room || room.quick || !this.live || this.sent || !this.driver) return false
     if (step === 'car') return !!room.editCar
     return step === 'track' && !!room.host && !!room.editRules && !!trackInfo(room.track)
   }
@@ -281,14 +297,14 @@ export class WheelMenu {
   forward() {
     if (this.menu?.online || !this.live) return
     if (this.room) {
-      if (!this.draft && this.room.host && this.room.start && !this.sent) this.pick('race')
+      if (!this.room.quick && !this.draft && this.room.host && this.room.start && !this.sent) this.pick('race')
       return
     }
     const path = paths[this.kind], next = path[path.indexOf(this.step) + 1]
     if (next) {
       this.open(next)
       if (this.kind === 'create' && next === 'lobby') this.launch('create', this.look.car)
-    } else if (this.step === 'race') {
+    } else if (this.step === 'race' || this.kind === 'quick') {
       // Older computers only accept the original two fields.
       const go = [this.kind, this.look.car]
       if (this.kind === 'city' && this.menu?.city) {
@@ -347,7 +363,7 @@ export class WheelMenu {
     }
     if (button === this.parts.leave || button.hasAttribute('data-close')) {
       if (!this.room) return
-      if (this.room.host && this.room.drivers.length > 1 && this.confirm.hidden) return this.confirmClose(true)
+      if (!this.room.quick && this.room.host && this.room.drivers.length > 1 && this.confirm.hidden) return this.confirmClose(true)
       this.confirmClose(false)
       this.pick('leave')
     } else if (kind) this.choose(kind)
@@ -462,6 +478,7 @@ export class WheelMenu {
   }
   roomRail() {
     const { room, draft } = this
+    if (room.quick) return '<span class="pRoomTitle"><small>Multiplayer</small><b>1 vs 1</b></span>'
     const title = draft ? this.step === 'car' ? 'Car & paint' : 'Track & weather' : room.host ? 'Host' : 'Guest'
     const heading = `<span class="pRoomTitle"><small>Lobby</small><b>${title}</b></span>`
     if (draft) return heading + `
@@ -492,11 +509,12 @@ export class WheelMenu {
     for (const page of this.pages) page.hidden = page.dataset.page !== step
 
     const said = { mode: kindNames[kind], car: spec.displayName, track: info.short, race: setup ? 'District' : 'Summary',
-      lobby: kind === 'join' ? 'Join' : 'Create' }
+      lobby: kind === 'quick' ? 'Queue' : kind === 'join' ? 'Join' : 'Create' }
     const rail = room ? this.roomRail() : path.map((name, i) => `<button data-step="${name}"${name === step ? ' aria-current="step"' : ''}><i>${i + 1}</i><span><small>${fixed && name === 'race' ? 'Drive' : stepNames[name]}</small><b>${i <= path.indexOf(step) || this.seen ? said[name] : '–'}</b></span></button>`).join('')
     if (step === path.at(-1)) this.seen = true
     if (this.railed !== rail) parts.rail.innerHTML = this.railed = rail
 
+    root.querySelector('[data-kind=quick]').hidden = menu?.quick === undefined
     for (const b of root.querySelectorAll('[data-kind]')) b.setAttribute('aria-pressed', b.dataset.kind === kind)
     this.say('carName', spec.displayName)
     this.say('carSpecs', [spec.horsepower + ' HP', spec.drivetrain, (spec.topSpeedLabel ?? spec.topSpeedKph) + ' km/h'].join('   '))
@@ -546,7 +564,18 @@ export class WheelMenu {
   drawLobby(room) {
     const { parts, kind } = this
     parts.enter.hidden = kind !== 'join' || !!room || this.sent === 'join'
-    parts.room.hidden = !room
+    parts.room.hidden = !room || !!room.quick
+    parts.quick.hidden = kind !== 'quick'
+    if (kind === 'quick') {
+      const course = parts.quick.querySelector('.landscape')
+      if (!course.querySelector('.trackPreview')) course.append(this.map(quickRules.track).svg.cloneNode(true))
+      const car = this.look.car, paint = this.menu.paints[CARS.findIndex(item => item.id === car)] ?? 0
+      const me = this.driver ?? [0, car, paint]
+      const rival = room?.drivers.find(([seat]) => seat !== room.me)
+      parts.quick.querySelector('ol').replaceChildren(this.driverRow(me, 'You'),
+        this.driverRow(rival, 'Rival', room ? 'Waiting for rival' : 'Open seat'))
+      return
+    }
     this.say('code', (this.code + '······').slice(0, 6).replace(/(...)/, '$1 '))
     if (!room) return
     parts.code.hidden = !room.code
@@ -557,15 +586,19 @@ export class WheelMenu {
       this.say(rule, edit ? '' : room[rule] == null ? 'Chosen by host' : room[rule] ? 'On' : 'Off')
     parts.room.classList.toggle('guest', !edit)
     const rows = [0, 1, 2].map(i => {
-      const driver = room.drivers[i], row = document.createElement('li')
-      if (!driver) { row.className = 'empty'; row.textContent = 'Open seat'; return row }
-      const [seat, car, paint] = driver, dot = document.createElement('i'), name = document.createElement('b')
-      dot.style.background = finishes[paint]?.[1] ?? '#888'
-      name.textContent = CARS.find(item => item.id === car)?.displayName ?? 'Unknown car'
-      row.append(dot, name, seat === room.me ? 'You' : seat === 0 ? 'Host' : 'Friend')
-      return row
+      const driver = room.drivers[i], seat = driver?.[0]
+      return this.driverRow(driver, seat === room.me ? 'You' : seat === 0 ? 'Host' : 'Friend')
     })
     parts.drivers.replaceChildren(...rows)
+  }
+  driverRow(driver, role, empty = 'Open seat') {
+    const row = document.createElement('li')
+    if (!driver) { row.className = 'empty'; row.textContent = empty; return row }
+    const [, car, paint] = driver, dot = document.createElement('i'), name = document.createElement('b')
+    dot.style.background = finishes[paint]?.[1] ?? '#888'
+    name.textContent = CARS.find(item => item.id === car)?.displayName ?? 'Unknown car'
+    row.append(dot, name, role)
+    return row
   }
   drawActions() {
     const { parts, menu, room, kind, step, live } = this, { go, note, leave } = parts
@@ -573,17 +606,19 @@ export class WheelMenu {
     let label = 'Next', ready = !!menu && !menu.online && live
     if (step === 'race') label = waiting ? 'Loading' : kind === 'ai' ? 'Start race' : 'Drive'
     else if (step === 'lobby') {
-      if (room) [label, ready] = ['Start race', ready && !!room.start]
+      if (kind === 'quick') label = waiting ? 'Joining' : 'Join queue'
+      else if (room) [label, ready] = ['Start race', ready && !!room.start]
       else if (kind === 'create') label = waiting ? 'Creating' : 'Create lobby'
       else [label, ready] = [waiting ? 'Joining' : 'Join', ready && this.code.length === 6]
     }
     const last = step === 'race' || step === 'lobby'
     go.firstElementChild.textContent = label
     go.disabled = !ready || last && waiting
-    go.hidden = !!room && (!room.host || !!this.draft)
+    go.hidden = !!room && (!!room.quick || !room.host || !!this.draft)
     leave.hidden = !room || !!this.draft
     leave.disabled = !live
-    leave.textContent = room?.host && room.drivers.length > 1 ? 'Close lobby' : 'Leave lobby'
+    leave.textContent = room?.quick ? room.drivers.length > 1 ? 'Leave match' : 'Cancel search'
+      : room?.host && room.drivers.length > 1 ? 'Close lobby' : 'Leave lobby'
     const text = !live ? 'Looking for your game. Keep Velocity open on your iPad or computer.' : !menu ? 'Connecting'
       : this.draft ? 'Apply changes to update the lobby.'
       : room ? room.error || (waiting ? 'Updating lobby…' : room.text) : menu.lobby?.error && step === 'lobby' && !waiting ? menu.lobby.error

@@ -9,6 +9,8 @@ export const tracks = [
   {id:'kelo',preview:'Snow-covered firs and fireside light in lakeside cabins.',name:'Kelo Forest',short:'Kelo',country:'Finland',layout:'Packed snow',character:'Slippery forest bends',group:'Snow',surface:'snow'}
 ].map(track=>({group:'Track',surface:'asphalt',...track}))
 export const trackInfo=id=>tracks.find(track=>track.id===id)
+// Keep both the garage and the phone wheel in sync with the public grid.
+export const quickRules = Object.freeze({track:'tsukuba',rain:false,laps:1,contact:false,crashSimulator:false})
 // A separate practice venue, never a race choice or a saved time-trial track.
 export const driftCourse={id:'drift',name:'Kirisame Hills',short:'Kirisame',layout:'Drift mode',group:'Drift',
   country:'Japan',character:'Donut pad & hill loop',preview:'Lanterns, market stalls, pagodas and falling maple leaves.'}

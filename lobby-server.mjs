@@ -155,10 +155,12 @@ export function lobbyServer() {
   const html = gamePage('<meta name="apex-lobby">' + phonePage())
   const rooms = new Map()
   const players = new Map()
+  let waiting = null
   const expire = code => setTimeout(() => leave(code),300000).unref()
   function leave(code) {
     const room = rooms.get(code)
     if (!room) return
+    if (waiting === code) waiting = null
     rooms.delete(code)
     clearTimeout(room.timer)
     for (const player of room.seats.values()) {
@@ -180,18 +182,25 @@ export function lobbyServer() {
     if (player.stream.writableLength > 65536) return remove(player)
     player.stream.write(JSON.stringify(message)+'\n')
   }
-  function open(code, stream) {
+  function open(code, stream, quick=false) {
     const host = code === null
     if (host) {
       if (rooms.size >= 32) return finish(stream, 503)
-      do { code = roomCode() } while (rooms.has(code))
+      if (quick) {
+        // A server-local key cannot be entered or guessed as a private code.
+        code = waiting = Symbol('quick')
+      } else {
+        do { code = roomCode() } while (rooms.has(code))
+      }
       rooms.set(code, {seats:new Map(), serial:0, timer:expire(code)})
-    } else if (typeof code !== 'string' || !/^[0-9]{6}$/.test(code)) {
+    } else if (!quick && (typeof code !== 'string' || !/^[0-9]{6}$/.test(code))) {
       return finish(stream, 400)
     }
     const room = rooms.get(code)
     if (!room) return finish(stream, 404)
-    if (room.locked || room.seats.size >= 3) return finish(stream, 409)
+    if (room.locked || room.seats.size >= (quick ? 2 : 3)) return finish(stream, 409)
+    // Consume the slot synchronously, before either client hears about the pair.
+    if (quick && !host) waiting = null
     const seat = host ? 0 : room.seats.has(1) ? 2 : 1
     // The host sends to a particular occupant, never a reusable seat alone.
     // Old in-flight packets cannot reach a replacement in the same seat.
@@ -202,7 +211,7 @@ export function lobbyServer() {
     players.set(id,player)
     stream.once('close', () => remove(player))
     stream.writeHead(200, {'Content-Type':'application/x-ndjson', 'X-Accel-Buffering':'no'})
-    write(player,{room:code,id,motionBatch:host})
+    write(player,quick ? {host,id,motionBatch:host} : {room:code,id,motionBatch:host})
     if (!host) {
       clearTimeout(room.timer)
       write(player,{joined:0})
@@ -247,6 +256,7 @@ export function lobbyServer() {
           room.locked = false
           return finish(res,204)
         }
+        if (action === 'lock' && waiting === from.code) return finish(res,400)
         if (action === 'lock') room.locked = true
         else if (action !== 'drop' && (action !== undefined || !isPacket)) return finish(res,400)
       }
@@ -275,7 +285,7 @@ export function lobbyServer() {
     if (req.method === 'GET' || req.method === 'HEAD') return serve(path,res,req.headers.range,html)
     if (req.method !== 'POST' || req.headers.origin !== 'http://' + host ||
         req.headers['content-type'] !== 'application/json') return finish(res,403)
-    if (!['_race/open','_race/send'].includes(path)) return finish(res,404)
+    if (!['_race/open','_race/match','_race/send'].includes(path)) return finish(res,404)
     const length = Number(req.headers['content-length'])
     if (!(length > 0 && length <= 2048)) return finish(res,413)
     let body = ''
@@ -286,6 +296,7 @@ export function lobbyServer() {
       try { data = JSON.parse(body) } catch { return finish(res,400) }
       if (!data || typeof data !== 'object') return finish(res,400)
       if (path === '_race/open') open(data.room,res)
+      else if (path === '_race/match') open(waiting,res,true)
       else send(data,res)
     })
   })

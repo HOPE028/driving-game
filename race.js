@@ -217,7 +217,7 @@ class Rival{
 }
 
 export class Race{
-  constructor(world,openPanel,start,changeTrack,restoreTrack,warmup,returnToLobby,changeCar){
+  constructor(world,openPanel,start,changeTrack,restoreTrack,warmup,returnToLobby,changeCar,nextMatch){
     this.world=world
     this.warmup=warmup
     this.rivals=new Map()
@@ -240,7 +240,9 @@ export class Race{
       },
       onCancel:()=>{this.clear();restoreTrack()},
       onLeave:reason=>{
-        this.leaveReason=reason
+        // Quick matches have no persistent host. Either driver can move
+        // on after finishing without taking the other's finish away.
+        if(!this.net.lobby.quick||!this.entries.some(entry=>entry.finish))this.leaveReason=reason
         this.resultsDirty=true
         label('resultExit','Garage')
         this.clear()
@@ -313,12 +315,13 @@ export class Race{
         trial.road=world.track.locate(car.x,car.z)
         world.rival=this
         document.body.classList.add('racing')
-        label('resultExit','Back to lobby')
+        label('resultExit',lobby.quick?'Garage':'Back to lobby')
+        label('rematch',lobby.quick?'Find new match':'Rematch')
         el('duel').hidden=el('raceMenu').hidden=false
         el('result').hidden=el('rematch').hidden=el('rematchCrashRule').hidden=true
       }
     })
-    el('rematch').onclick=()=>this.net.lobby.start()
+    el('rematch').onclick=()=>this.net.lobby.quick?nextMatch():this.net.lobby.start()
     el('rematchCrashSimulator').addEventListener('change',event=>{
       if(this.active)this.net.lobby.setCrashSimulator(event.target.value==='on')
     })
@@ -502,6 +505,10 @@ export class Race{
   }
   showRematch(lobby,ready){
     const button=el('rematch'),rule=el('rematchCrashRule')
+    if(lobby.quick){
+      button.hidden=false
+      return
+    }
     const show=ready&&lobby.host
     if(button.hidden===show)button.hidden=!show
     if(rule.hidden===ready)rule.hidden=!ready

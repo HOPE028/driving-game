@@ -48,7 +48,9 @@ Low uses Performance graphics, Balanced uses Standard and the two highest levels
 
 New garages start at **Max** and **Normal**. Existing settings carry over. Expert uses your shift keys (K up and J down by default). A paired phone always shifts automatically. On city drives, Beginner and Normal share one position because there’s no track guidance. Presets leave key bindings, steering sensitivity, damage and race rules alone.
 
-**[Multiplayer](MULTIPLAYER.md).** Join by code or invite link. In the lobby, use **Change car**, pick a paint color, or open **Settings**. The host chooses the track, weather, laps and contact. During a race, press **Esc** for live settings. Your car coasts and the race keeps running. **Back to lobby** keeps your seat and code. Once everyone returns, you can change the setup and race again. If the host leaves the lobby, it closes for everyone.
+**[Multiplayer → Quick match](MULTIPLAYER.md#quick-match).** Select **Join queue** to race another player with your garage car. The game pairs two drivers anonymously for one dry lap of Tsukuba with no vehicle contact. The countdown starts when both drivers have loaded. Cancel at any time while searching or select **Find new match** after the race.
+
+**[Private lobby](MULTIPLAYER.md#private-lobbies-for-two-or-three-drivers).** Join by code or invite link. In the lobby, use **Change car**, pick a paint color, or open **Settings**. The host chooses the track, weather, laps and contact. During a race, press **Esc** for live settings. Your car coasts and the race keeps running. **Back to lobby** keeps your seat and code. Once everyone returns, you can change the setup and race again. If the host leaves the lobby, it closes for everyone.
 
 **Nissan Silvia S13 Drift.** Select car **07**. The [imported Silvia by Lexyc16 and myedsu](CREDITS.md#nissan-silvia-s13-drift) sends 400 hp to the rear wheels through a short-geared five-speed. Choose **Maps → Kirisame Hills**, press **Drift** and tap **C** for a right-hand-drive [180SX cockpit by autoNgraphic](CREDITS.md#silvia-cockpit). Follow the yellow steering stripe when countersteering. The small display by the center vents shows drift angle. The twin dials show road speed and engine speed, with shift lights and gear between them.
 
@@ -70,7 +72,7 @@ Press **R** to recover in solo modes. During AI and multiplayer races an overtur
 
 - **Drive, Drift and City Driving** share a switch under **Driving settings → Assists**. Turning off Vehicle damage turns off the simulator too.
 - **AI race** has a separate switch in race setup. After a finish, select **Race again** to change it for all seven drivers.
-- **Multiplayer** starts with the simulator off. The host can change it in the lobby or before a rematch. Everyone sees the setting, and it stays fixed for the race.
+- **Quick match** keeps the simulator off. In a **Private lobby**, the host can change it in the lobby or before a rematch. Everyone sees the setting, and it stays fixed for the race.
 
 The car diagram shows where a hit landed. Amber starts at 25% damage, red at 65% and a dashed border marks a failed part. Only another impact makes damage worse. A struggling engine can stay in limp mode indefinitely. A seized engine or failed drivetrain stops the car.
 

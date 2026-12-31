@@ -88,6 +88,15 @@ export class DirectLink {
     }
     return relayed ? (direct ? 'Direct + relay' : 'Encrypted relay') : direct ? 'Direct' : ''
   }
+  // PeerServer grants one browser the waiting seat. A second browser sees
+  // ID-TAKEN and joins it. Release the seat as soon as that pair connects,
+  // so the next two drivers can match while the first pair loads the track.
+  match() {
+    this.quick = true
+    this.namespace = 'velocity-sprint-v1-'
+    this.room = 'queue'
+    return this.open(true)
+  }
   async open(host, input) {
     const code = host ? '' : this.room ?? inviteCode(input)
     if (!host && !code) throw Error('Enter a six-digit code.')
@@ -99,11 +108,13 @@ export class DirectLink {
       // PeerServer reserves the ID atomically. Never display a code until
       // OPEN confirms that no other host has already claimed it.
       if (!await this.register(id)) {
+        if (this.quick && host && !this.closed) return this.open(false)
         if (this.room) break
         continue
       }
       if (this.closed) return ''
-      if (host) return room
+      if (this.quick) this.events.role(host)
+      if (host) return this.quick ? '' : room
       const hostPeer = this.connect(0,this.namespace+code,'dc_'+randomId())
       await this.describe(hostPeer,'OFFER')
       return ''
@@ -181,12 +192,17 @@ export class DirectLink {
   }
   connect(seat,id,connectionId) {
     let pc
-    try {
-      pc = new RTCPeerConnection({iceServers:[{urls:'stun:stun.cloudflare.com:3478'}]})
-    } catch { /* A browser may disable WebRTC while allowing secure sockets. */ }
+    // Never gather or send ICE candidates to an unknown driver. Quick
+    // matches use the existing encrypted relay from the first packet.
+    if (!this.quick) {
+      try {
+        pc = new RTCPeerConnection({iceServers:[{urls:'stun:stun.cloudflare.com:3478'}]})
+      } catch { /* A browser may disable WebRTC while allowing secure sockets. */ }
+    }
     const peer = {seat,id,connectionId,pc,pending:[],live:false}
     this.peers.set(seat,peer)
-    peer.timer = setTimeout(() => this.remove(peer,peer.receiving ? relayError : unavailable),16000)
+    peer.timer = setTimeout(() => this.remove(peer,peer.receiving ? relayError : unavailable,
+      this.quick && !peer.receiving ? 'expired' : undefined),16000)
     if (pc) {
       pc.onicecandidate = e => {
         if (e.candidate && !peer.live && this.current(peer))
@@ -248,7 +264,7 @@ export class DirectLink {
       const guest = this.namespace+'guest-'
       if (!src.startsWith(guest) || !/^[0-9a-f]{24}$/.test(src.slice(guest.length)) ||
           !/^dc_[0-9a-f]{24}$/.test(payload.connectionId) || payload.label!=='apex' || !description) return
-      if (this.locked || this.peers.size>=2) {
+      if (this.locked || this.peers.size >= (this.quick ? 1 : 2)) {
         const status = this.locked ? 'racing' : 'full'
         // No peer or relay is allocated for a rejection.
         this.rejection ??= handshake().then(({publicKey})=>disabledStream('answer',publicKey))
@@ -271,7 +287,7 @@ export class DirectLink {
     }
     if (peer.receiving || type!==(this.host?'OFFER':'ANSWER') || !description) return
     if (description.rejected)
-      return this.remove(peer,description.rejected==='racing' ? 'Race in progress. Join between races.' : 'Lobby is full.')
+      return this.remove(peer,description.rejected==='racing' ? 'Race in progress. Join between races.' : 'Lobby is full.',description.rejected)
     peer.receiving = true
     if (description.relayOnly || !pc) peer.blocked = true
     else {
@@ -363,6 +379,7 @@ export class DirectLink {
     else peer.relay?.close()
     peer.key = peer.keys = null
     if (!this.host) this.disconnectSignal()
+    else if (this.quick) this.lock()
     this.events.open(peer.seat)
   }
 
@@ -393,7 +410,7 @@ export class DirectLink {
       try { channel.send(data) } catch { this.remove(peer,'Connection lost.') }
     }
   }
-  remove(peer,reason) {
+  remove(peer,reason,kind) {
     if (this.peers.get(peer.seat) !== peer) return
     this.peers.delete(peer.seat)
     clearTimeout(peer.timer)
@@ -403,8 +420,9 @@ export class DirectLink {
     peer.channel?.close()
     peer.pc?.close()
     if (this.closed) return
-    if (!this.host) this.events.lost(reason)
+    if (!this.host) this.events.lost(reason,this.quick ? kind : undefined)
     else if (peer.live) this.events.left(peer.seat)
+    else if (this.quick && !this.locked) this.events.lost(reason,'expired')
   }
   drop(seat) {
     const peer = this.peers.get(seat)
@@ -461,7 +479,15 @@ export class RoomLink {
     this.host = host
     const room = host ? null : inviteCode(code)
     if (!host && !room) throw Error('Enter a six-digit code.')
-    const response = await this.post('open', {room})
+    return this.connect('open',{room})
+  }
+  match() {
+    return this.connect('match',{})
+  }
+  async connect(action,body) {
+    const quick = action === 'match'
+    const response = await this.post(action,body)
+    if (!response.ok && quick) throw Error('LAN matchmaking is unavailable. Check the server and retry.')
     if (!response.ok) throw Error(response.status === 409 ? 'Room is full or racing.' : 'Room unavailable. Check the code and retry.')
     const reader = response.body.getReader()
     const decoder = new TextDecoder()
@@ -478,8 +504,11 @@ export class RoomLink {
       return data
     }
     const seat = await next()
+    if (this.controller.signal.aborted) return ''
+    if (quick) this.host = seat.host
     this.seat = seat.id
-    this.bundle = host && seat.motionBatch === true
+    this.bundle = this.host && seat.motionBatch === true
+    if (quick) this.events.role(this.host)
     const listen = async () => {
       while (!this.controller.signal.aborted) {
         const data = await next()
@@ -497,9 +526,11 @@ export class RoomLink {
       }
     }
     listen().catch(() => {
-      if (!this.controller.signal.aborted) this.events.lost('The LAN room closed. Create another room to race again.')
+      if (!this.controller.signal.aborted) this.events.lost(quick
+        ? 'The LAN match closed. Join the queue again.'
+        : 'The LAN room closed. Create another room to race again.')
     })
-    return host ? seat.room : ''
+    return !quick && this.host ? seat.room : ''
   }
   drop(seat) {
     if (!this.host || !this.peers.has(seat)) return

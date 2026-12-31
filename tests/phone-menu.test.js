@@ -217,6 +217,57 @@ function wheelMenu(send) {
   })
 }
 
+test('quick match waits for the chosen car and explicit queue entry without changing the garage circuit', async () => {
+  const { game, log, pick, loaded } = garage(), wheel = wheelMenu(pick)
+  game.now.track = 'monza'
+  game.now.rain = true
+  wheel.receive({ ...game.describe(), quick: 0 })
+  wheel.choose('quick')
+  wheel.look.car = 's13'
+  wheel.forward()
+  assert.equal(wheel.step, 'lobby')
+  assert.deepEqual(log, ['load s13'])
+  wheel.forward()
+  assert.deepEqual(log, ['load s13'])
+  await loaded()
+  assert.deepEqual(log, ['load s13', 'go quick'])
+  assert.deepEqual(game.now, { car: 's13', track: 'monza', rain: true })
+  for (const value of [['quick'], ['quick', 'unknown'], ['quick', 'r35', 'monza']])
+    assert.equal(menuAction({ do: 'go', value }), null)
+})
+
+test('quick match mirrors either seat, with cancellation and no manual start or lobby edits', () => {
+  for (const host of [0, 1]) {
+    const { game, log, pick } = garage({ lobby: true }), wheel = wheelMenu(pick)
+    const lobby = { setup: 0, quick: 1, host, me: 1 - host, text: 'Searching…', drivers: [] }
+    const update = () => wheel.receive({ ...game.describe(), quick: 0, lobby })
+    wheel.tick = () => {}
+    const leave = { dataset: {}, matches: () => false, hasAttribute: () => false }
+    wheel.parts = { leave, go: { firstElementChild: {} }, note: { classList: { toggle() {} } } }
+    update()
+    wheel.drawActions()
+    assert.equal(wheel.kind, 'quick')
+    assert.equal(wheel.step, 'lobby')
+    assert.equal(wheel.parts.note.textContent, lobby.text)
+    assert.equal(leave.textContent, 'Cancel search')
+    Object.assign(lobby, { drivers: [[0, 'f1', 2], [1, 'r35', 0]], text: 'Loading cars…' })
+    update()
+    wheel.drawActions()
+    assert.ok(wheel.parts.go.hidden && !leave.hidden)
+    assert.equal(leave.textContent, 'Leave match')
+    assert.ok(!wheel.roomRail().includes('data-edit'))
+    wheel.edit('car')
+    wheel.forward()
+    assert.deepEqual(log, [])
+    wheel.click({ target: { closest: () => leave } })
+    assert.deepEqual(log, [['leave', undefined]])
+    wheel.receive({ ...game.describe(), quick: 0 })
+    assert.equal(wheel.step, 'mode')
+    wheel.receive(game.describe()) // An older computer cannot start a match.
+    assert.equal(wheel.kind, 'solo')
+  }
+})
+
 test('the phone edits Crash simulator independently of contact in AI setup and as lobby host', () => {
   const { game, log, pick } = garage(), wheel = wheelMenu(pick)
   wheel.tick = () => {}

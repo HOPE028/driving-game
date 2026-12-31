@@ -71,8 +71,9 @@ export class DrivingSettings {
   close() {
     this.root.hidden = true
   }
-  open(online) {
+  open(online, quickMatch) {
     this.online = online
+    this.quickMatch = quickMatch
     this.root.querySelector('h2').textContent = online ? 'Settings · Race live' : 'Driving settings'
     this.root.querySelector('[data-resume]').textContent = online ? 'Keep driving' : 'Resume'
     this.root.hidden = false
@@ -99,7 +100,7 @@ export class DrivingSettings {
       const hint = this.online && name === 'damageEnabled' ? 'Always on in multiplayer.'
         : this.settings.locked?.includes(name) ? this.settings.touring ? 'Unavailable in the city.'
           : name === 'damageEnabled' ? 'Required by Crash simulator.'
-          : this.online ? 'Chosen by the host.' : 'Chosen in AI race setup.'
+          : this.quickMatch ? 'Off in Quick match.' : this.online ? 'Chosen by the host.' : 'Chosen in AI race setup.'
         : rotation && this.settings.arrows ? 'Enable rotation in the menu to adjust.' : help
       row.innerHTML = `<span>${title}${hint ? '<small>' + hint + '</small>' : ''}</span>`
       if (!spec) {

@@ -214,6 +214,7 @@ const phoneMenu=new PhoneMenu({
       error:el('loadError').hidden?'':el('loadError').textContent,
       mapError:!el('loadError').hidden&&el('loadError').dataset.source==='map',
       lobby:mode==='garage'?race?.net.state??null:null,
+      quick:+!!(race?.active&&race.net.lobby.quick),
       online:+!!(race?.active&&!race.leaveReason),
       settings:this.paused?{...drivingSettings(pauseId,driveSettings(),phone,game),resetCar:resetCarHint()}:undefined,
       repair:mode==='drive'&&!finished&&!el('repairCar').hidden&&!!game.car.parts,
@@ -273,6 +274,7 @@ const phoneMenu=new PhoneMenu({
       return startCircuit()
     }
     await openLobby()
+    if(kind==='quick')return race.net.findMatch()
     race.net.enter(kind==='create',code)
   },
   lobbyAction(name,value){
@@ -474,7 +476,8 @@ function syncDamageSettings(){
   el('damageEnabled').checked=forced||prefs.damageEnabled
   el('crashSimulator').disabled=!!(round||lobby)
   el('crashSimulator').checked=round?game.raceCrash:lobby?!!race.net.state?.crashSimulator:prefs.crashSimulator
-  label('crashHelp',lobby||race?.active?'The host chooses this rule in the lobby or before a rematch.':
+  label('crashHelp',race?.active&&race.net.lobby.quick?'Crash simulator is off in quick matches.':
+    lobby||race?.active?'The host chooses this rule in the lobby or before a rematch.':
     round?'Choose this rule in AI race setup or before racing again.':
     'Impacts damage individual parts. Red means critical damage. Press R to repair nearby.')
 }
@@ -797,7 +800,7 @@ function prepareDrive(rain,rival,other){
 }
 function garage(){
   closeIntro()
-  if(race.active&&race.net.lobby.link)return race.net.lobby.returnToLobby()
+  if(race.active&&race.net.lobby.link&&!race.net.lobby.quick)return race.net.lobby.returnToLobby()
   if(race.active)race.close()
   restoreTrack()
   showGarage()
@@ -1252,7 +1255,8 @@ function openPanel(id,condition){
     el('pauseGarage').hidden=online
     el('changeDistrict').hidden=!game.trial.touring
     el('liveRace').hidden=el('leaveRace').hidden=!online
-    el('endRace').hidden=!online||!race.net.lobby.host
+    label('leaveRace',online&&race.net.lobby.quick?'Leave match':'Back to lobby')
+    el('endRace').hidden=!online||race.net.lobby.quick||!race.net.lobby.host
     const ready=!!(game.trial.lastRecording||game.trial.canReplay)
     pause.querySelector('[data-open="times"]').hidden=online||!!game.trial.drift||game.trial.touring||!!game.trial.practice
     el('watchReplay').hidden=online||!!ai||game.trial.touring
@@ -1311,7 +1315,10 @@ function back(){
   }
   if(mode==='drive'&&game.trial.water?.ended)return openPanel('water')
   if(race&&!race.net.confirm.hidden)return race.net.cancel()
-  if(panel==='lobby'&&race.net.lobby.link)return race.net.status.focus()
+  if(panel==='lobby'&&race.net.lobby.link){
+    if(race.net.lobby.quick)return race.net.reset.click()
+    return race.net.status.focus()
+  }
   if(panel==='credits')openPanel('settings')
   else if(race.net.visible&&panel!=='lobby')openPanel('lobby')
   else if(mode==='drive'&&panel!=='pause')openPanel('pause')
@@ -1326,7 +1333,8 @@ function action(name,event){
   if(wheelCard.start.open||mode==='loading')return
   if(mode==='replay')return viewer.action(name)
   if(race.active&&name==='reset'&&(!game.car.parts||race.finish||race.leaveReason)){
-    if(!menu.open&&!race.finish&&!race.leaveReason)notify('Multiplayer · Use the race menu to return to the lobby')
+    if(!menu.open&&!race.finish&&!race.leaveReason)notify(race.net.lobby.quick?
+      'Quick match · Use the race menu to leave':'Multiplayer · Use the race menu to return to the lobby')
     return
   }
   if(menu.open){
@@ -1514,6 +1522,11 @@ async function startCircuit(aiRace=false){
 async function openLobby(){
   if(world.track.mapDetail!==prefs.mapDetail)await loadCircuit(prefs.track,prefs.mapDetail,false)
   race.net.open({track:prefs.track,car:game.car.spec.id,paint:prefs.paint,rain:prefs.rain,...records.multiplayer()})
+}
+async function nextMatch(){
+  garage()
+  await openLobby()
+  race.net.findMatch()
 }
 function changeTrack(id,map,build){
   const changed=game.changeTrack(id,map,build)
@@ -2395,7 +2408,7 @@ async function init(){
   studio=showroom(renderer)
   world=createWorld(renderer,prefs.track,garageMap)
   el('mapLoading').hidden=true
-  race=new Race(world,openPanel,start,visitTrack,restoreTrack,warmup,showGarage,lobbyCar)
+  race=new Race(world,openPanel,start,visitTrack,restoreTrack,warmup,showGarage,lobbyCar,nextMatch)
   driver=document.querySelector('#mapbox [data-player]')
   syncMapDetail()
   displayTrack(world.track)

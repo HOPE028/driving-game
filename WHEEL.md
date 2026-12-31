@@ -44,6 +44,8 @@ Use reliable `pick` with `do` and optional `value` for the choices in `menuActio
 
 When available, `menu.ai[3]` and `menu.lobby.crashSimulator` show the Crash simulator rule. Send a boolean `crashSimulator` pick from AI setup or the editable host lobby. A null lobby value means the host's selection is still pending. Omit controls for fields an older computer does not send.
 
+Offer **Quick match** when the computer supplies `menu.quick`, including zero. Send a `go` pick with `["quick", car]` to join. While `menu.lobby.quick` is set, show the status and drivers, allow `leave` to cancel and hide setup and start controls. The race starts automatically. On the results screen with `menu.quick` set to one, `again` searches for a new opponent.
+
 During a pause or in the live race menu, the computer includes `settings` with a pause ID and current values in `menu`. Send a reliable `pick` with `do: "setting"` and `value: [pauseId, name, value]`. Only accept [supported values](wheel-options.js) for the current pause. Disable any options listed in `settings.locked`. Changes take effect immediately. Persist wheel changes on receipt of `tuning`.
 
 When provided, `graphicsPreset` and `assistPreset` take one [named level](settings-presets.js) per edit. The computer applies all the switches together and reports `custom` for manual combinations. Only display `custom` as a status. The phone always uses automatic gears, and a preset leaves the loaded map detail unchanged. If `settings.touring` is true, omit Normal because it has the same city controls as Beginner.

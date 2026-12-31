@@ -56,7 +56,7 @@
 <link rel="stylesheet" href="style.css?v=finish1">
 <link rel="stylesheet" href="car-menu.css?v=gallery1">
 <link rel="stylesheet" href="controls.css?v=formula2">
-<link rel="stylesheet" href="race-menu.css?v=raceparts1">
+<link rel="stylesheet" href="race-menu.css?v=quick1">
 <link rel="stylesheet" href="tracks.css?v=maps1">
 <link rel="stylesheet" href="replay.css?v=combined1">
 <link rel="stylesheet" href="pace.css?v=wheel1">
@@ -339,7 +339,7 @@
   "./wheel-face.js":"./wheel-face.js?v=upright1",
   "./wheel-options.js":"./wheel-options.js?v=presets1",
   "./settings-presets.js":"./settings-presets.js?v=presets1",
-  "./wheel-protocol.js":"./wheel-protocol.js?v=again1",
+  "./wheel-protocol.js":"./wheel-protocol.js?v=quick1",
   "./wheel-tilt.js":"./wheel-tilt.js?v=practice45",
   "./vendor/qrcode.mjs":"./vendor/qrcode.mjs?v=wheel1",
   "./scene-scale.js":"./scene-scale.js?v=gothamNight1",
@@ -347,12 +347,12 @@
   "./graphics.js":"./graphics.js?v=countyOutput1",
   "./standings.js":"./standings.js?v=circuits1",
   "./rival-motion.js":"./rival-motion.js?v=impact1",
-  "./race.js":"./race.js?v=lowBeam1",
+  "./race.js":"./race.js?v=quick1",
   "./rival-detail.js":"./rival-detail.js?v=detail1",
-  "./race-menu.js":"./race-menu.js?v=raceparts1",
+  "./race-menu.js":"./race-menu.js?v=quick1",
   "./race-relay.js":"./race-relay.js?v=circuits1",
-  "./race-link.js":"./race-link.js?v=pair2",
-  "./multiplayer.js":"./multiplayer.js?v=reset1",
+  "./race-link.js":"./race-link.js?v=quick1",
+  "./multiplayer.js":"./multiplayer.js?v=quick1",
   "./wet-weather.js":"./wet-weather.js?v=gothamPileup1",
   "./cars.js":"./cars.js?v=cityLight1",
   "./car-menu.js":"./car-menu.js?v=gt2",
@@ -419,7 +419,7 @@
   "./stage-gravel.js":"./stage-gravel.js?v=night1",
   "./aggregate.js":"./aggregate.js?v=summit2",
   "./routes.js":"./routes.js?v=monaco1",
-  "./tracks.js":"./tracks.js?v=maps1",
+  "./tracks.js":"./tracks.js?v=quick1",
   "./track-menu.js":"./track-menu.js?v=practice1",
   "./lap-records.js":"./lap-records.js?v=impact1",
   "./layout.js":"./layout.js?v=finish1",
@@ -1340,7 +1340,7 @@
       <label>Username<input id="loginName" required autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="40"></label>
       <label>Password<input id="loginPassword" type="password" required autocomplete="current-password"></label>
       <p id="registerHelp" hidden>Use 3–20 letters, numbers, _ or - for your username and 8–128 characters for your password. Save it somewhere safe. There’s no password reset.</p>
-      <p>Signed-in solo laps sync automatically. Your username and picture appear in multiplayer and on public leaderboards with your best clean times and setup.</p>
+      <p>Signed-in solo laps sync automatically. Your username and picture appear in private lobbies and on public leaderboards with your best clean times and setup.</p>
       <button id="accountSubmit" class="primary">Sign in</button>
     </form>
     <form method="post" id="driverForm" hidden>
@@ -1609,7 +1609,7 @@
     <a href="CREDITS.md" target="_blank">Full credits and technical references</a>
   </section>
 </dialog>
-<script type="module" src="main.js?v=again1" id="gameModule"></script>
+<script type="module" src="main.js?v=quick1" id="gameModule"></script>
 <script>
 // A failed static import prevents main.js from running its own startup handler.
 document.getElementById('gameModule').addEventListener('error',()=>{

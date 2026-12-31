@@ -3,7 +3,7 @@
 @media(max-width:520px){#lobbyPanel .small{padding-right:30px;flex-wrap:wrap}}
 #lobbyPanel .flag{width:16px;height:11px}
 #menu:has(#lobbyPanel:not([hidden]) #lobbyReset:not([hidden])) #dismiss{display:none}
-#lobbyPanel h2{margin:12px 0 4px}
+#lobbyPanel h2{margin:0 32px 18px 0}
 .race-format{display:flex;align-items:center;gap:11px;color:#c8d3df;font-size:14px}
 .race-format i{display:block;width:3px;height:3px;background:#8593a7;border-radius:50%}
 #lobbyActions{display:flex;gap:7px;margin-top:16px}
@@ -111,11 +111,74 @@ body.racing:not(.ai-racing) #resultTimes span{overflow-wrap:anywhere;text-align:
 @media(max-height:800px){
   #menu:has(#lobbyPanel:not([hidden])){max-height:calc(100dvh - 24px);padding-block:16px}
   #lobbyActions{margin-top:10px}
-  #lobbyPanel h2{margin-top:6px}
   #lobbyPanel .race-grid{margin:11px 0}
   #lobbyPanel .race-grid>div{padding:6px 0}
   #lobbyShare label{margin-top:8px}
   #lobbyShare #lobbyOutput{font-size:32px;margin-bottom:7px}
   #lobbyPanel #lobbyStatus,#lobbyPanel #lobbyReset,#lobbyPanel #lobbySubmit{margin-top:10px}
   #lobbyPanel .primary{min-height:38px;height:40px}
+}
+
+/* Quick match and private invitations share a garage, never a grid. */
+#lobbyPanel h3{font-size:21px;letter-spacing:-.035em;margin:0 0 8px}
+#lobbyPanel:not(.choosing) #privateMatch h3{display:none}
+#privateMatch>.small{margin-bottom:7px}
+#lobbyPanel.choosing #privateMatch{padding-top:20px;margin-top:20px;border-top:1px solid #ffffff24}
+#lobbyPanel.choosing #privateMatch .race-grid{margin:12px 0}
+#lobbyPanel.choosing #privateMatch .race-grid>div{padding:5px 0}
+#lobbyPanel #lobbyHost{background:#344254;border:1px solid #ffffff40;box-shadow:none}
+#lobbyPanel #lobbyHost:hover{background:#46576d}
+#quickMatch{display:flex;flex-direction:column;min-width:0;overflow:hidden;border-radius:8px;
+  background:#0c1420;border:1px solid #ffffff25}
+.quick-course{position:relative;isolation:isolate;display:grid;place-items:center;
+  height:clamp(128px,23vh,186px);background:linear-gradient(#16385f,#729fc6 58%,#ffcfa4)}
+.quick-course .small{position:absolute;top:15px;left:18px;text-shadow:0 1px 5px #112342}
+#lobbyPanel .quick-course .small{color:white;font-size:11px;letter-spacing:.12em}
+#lobbyPanel .quick-course .trackPreview{height:77%;stroke-width:calc(14px * var(--metre))}
+.quick-course .trackPreview path+path{stroke:var(--red);stroke-dasharray:9 100}
+.quick-details{display:flex;flex-direction:column;padding:18px;flex:1}
+.quick-details h3{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.quick-details h3 span{font-size:12px;letter-spacing:.06em;color:#99e5cb;text-transform:uppercase}
+.quick-details p{margin:0 0 16px;font-size:14px}
+.quick-details .race-grid strong{overflow-wrap:anywhere}
+#lobbyPanel #joinQueue{margin-top:auto;min-width:0}
+#lobbyPanel.queued .quick-details p{margin-bottom:0}
+.queued .lobby-progress{display:flex;align-items:center;gap:10px;justify-content:space-between;margin-top:16px}
+#lobbyPanel.queued #lobbyStatus{margin:0}
+#queueTime{font-weight:650;font-variant-numeric:tabular-nums;color:#b9c7d6}
+#lobbyStatus[data-phase=searching]{display:flex;align-items:center;gap:10px}
+#lobbyStatus[data-phase=searching]::before{content:"";width:9px;height:9px;border-radius:50%;background:#80edb6}
+@media(prefers-reduced-motion:no-preference){
+  .queued .trackPreview path+path{animation:traceLap 2.6s linear infinite}
+}
+@media(min-width:770px){
+  #menu:has(#lobbyPanel.choosing:not([hidden])){width:min(94vw,880px);max-height:96dvh}
+  #lobbyPanel.choosing .lobby-modes{display:grid;grid-template-columns:1fr 1fr;gap:32px}
+  #lobbyPanel.choosing #privateMatch{min-width:0;padding:0;margin:0;border:0}
+  .choosing .quick-course{flex:auto;height:auto;min-height:165px}
+  .choosing .quick-course .trackPreview{position:absolute}
+  .choosing .quick-details{flex:none;padding:20px}
+}
+@media(max-width:769px),(max-height:520px){
+  #lobbyPanel:not([hidden]) h2{margin-bottom:14px}
+  .quick-details{padding:14px}
+  .quick-details p{font-size:13px;margin-bottom:12px}
+  #lobbyPanel .quick-details .race-grid{margin:10px 0}
+  #lobbyPanel .quick-details .race-grid>div{padding:7px 0}
+  .quick-course{height:115px}
+  .quick-course .small{top:10px;left:12px}
+  .quick-details h3 span{font-size:11px}
+}
+@media(max-height:520px){
+  .queued .quick-course{height:62px}
+  .queued .quick-course .small{top:50%;transform:translateY(-50%)}
+  #lobbyPanel.queued .trackPreview{margin:0;width:42%;justify-self:end}
+  .queued .quick-details p{display:none}
+  #lobbyPanel.queued .race-grid{margin-bottom:0;border-bottom:0}
+  #lobbyPanel.queued .quick-details{padding-block:10px 4px}
+  #lobbyPanel.queued h2{display:none}
+}
+@media(max-width:370px){
+  #menu:has(#lobbyPanel:not([hidden])){padding-inline:14px}
+  #lobbyPanel.choosing .race-grid select{font-size:13px}
 }

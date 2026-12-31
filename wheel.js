@@ -99,15 +99,16 @@ function setMode(next) {
   showMode()
 }
 function showMode() {
-  const online = !!race?.online
-  const [icon, name] = (online ? onlineCaps : caps)[mode] ?? ['pause', 'Pause']
+  const online = !!race?.online, quick = !!race?.quick
+  const [icon, name] = (online && !(quick && mode === 'finish') ? onlineCaps : caps)[mode] ?? ['pause', 'Pause']
   el('pauseCap').querySelector('use').setAttribute('href', '#wc-' + icon)
   el('pauseCap').querySelector('span').textContent = name
   el('face').classList.toggle('choosing', choosing())
   el('face').classList.toggle('parked', mode !== 'drive')
   menu.show(started && active && choosing() && !setup.active, link.live)
   if (!started || !active || mode !== 'pause' || !link.live || setup.active) drivingSettings.close()
-  const exit = ['garage', online ? 'Back to lobby' : 'Back to garage']
+  const exit = ['garage', online && !quick ? 'Back to lobby' : 'Back to garage']
+  const next = quick ? 'Find new match' : online ? 'Rematch' : race?.result?.[0]?.startsWith('Drive over') ? 'Drive again' : 'Race again'
   const rematch = race?.rematchCrash
   const [title, ...buttons] = {
     pause: [online ? 'Race still running' : 'Paused', ['resume', online ? 'Keep driving' : 'Resume'],
@@ -115,7 +116,7 @@ function showMode() {
       ...(online ? [] : [['restart', 'Restart']]), ['settings', 'Driving settings'],
       ...(keys ? [['rotation', 'Enable rotation']] : []), exit],
     finish: [race?.result?.[0] || 'Finished',
-      ...(race?.result?.[1] ? [['again', online ? 'Rematch' : race.result[0]?.startsWith('Drive over') ? 'Drive again' : 'Race again']] : []),
+      ...(race?.result?.[1] ? [['again', next]] : []),
       ...(typeof rematch === 'boolean' ? [['rematchCrash', 'Crash simulator · ' + (rematch ? 'On' : 'Off'), !rematch]] : []), exit],
     replay: ['Replay on the game screen', ['garage', 'Exit replay']],
   }[mode] ?? ['']
@@ -130,7 +131,7 @@ function showMode() {
     button.onclick = () => {
       feel.tick()
       if (name === 'rotation') return start()
-      if (name === 'settings') return drivingSettings.open(online)
+      if (name === 'settings') return drivingSettings.open(online, quick)
       pick(name, value)
     }
     if (name === 'settings') {

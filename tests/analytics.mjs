@@ -141,7 +141,7 @@ export async function analyticsTest(page) {
   const exposed = await page.evaluate(() => {
     const {session_recording:rec, autocapture:auto} = posthog.config
     return ['driverButton','driverLabel','profilePanel','profileName','accountFrame',
-      'worldPanel','worldStatus','timesPanel','wheelStart','lobbyPanel','lobbyYou','hud','rivals',
+      'worldPanel','worldStatus','timesPanel','wheelStart','lobbyPanel','lobbyYou','quickMatch','joinQueue','quickRival','hud','rivals',
       'controlsPanel','hardware','pausePanel','soundMixer','volumeControls','result','view','cityMap'].filter(id => {
       const node = document.getElementById(id)
       return !node?.closest(rec.blockSelector) || !node.closest(auto.css_selector_ignorelist.join(',')) ||

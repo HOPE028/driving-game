@@ -93,9 +93,79 @@ function relay(t) {
   }
   return {
     open:room => post('open',{room}),
+    match:() => post('match',{}),
     send:(id,params) => post('send',{id,...params})
   }
 }
+
+test('LAN quick matches take consecutive pairs, isolated from private codes and previous races', t => {
+  const {open,match,send} = relay(t)
+  const first = match()
+  const {id,host,room} = first.messages[0]
+  assert.equal(host,true)
+  assert.equal(room,undefined)
+  assert.equal(open(id).status,400)
+  assert.equal(send(id,{action:'lock',to:[]}).status,400)
+  const friends = open(null)
+  const second = match()
+  assert.equal(second.messages[0].host,false)
+  assert.equal(first.messages[1].joined,1)
+  assert.deepEqual(second.messages[1],{joined:0})
+  const third = match()
+  assert.equal(third.messages[0].host,true)
+  assert.equal(first.messages.length,2)
+  const packet = {type:'hello'}
+  assert.equal(send(second.messages[0].id,{packet}).status,204)
+  assert.deepEqual(first.messages[2],{packet,from:1,serial:first.messages[1].serial})
+  assert.equal(friends.messages.length,1)
+  assert.equal(third.messages.length,1)
+  second.end()
+  assert.equal(first.messages.at(-1).left,1)
+  const fourth = match()
+  assert.equal(fourth.messages[0].host,false)
+  assert.equal(third.messages[1].joined,1)
+  assert.equal(match().messages[0].host,true)
+  t.mock.timers.tick(300000)
+  assert.ok(!third.closed && !fourth.closed)
+  third.end()
+  assert.ok(fourth.closed)
+})
+
+test('LAN queue cancellation and expiry release the waiting seat', t => {
+  const {match} = relay(t)
+  const cancelled = match()
+  cancelled.end()
+  const expired = match()
+  assert.equal(expired.messages[0].host,true)
+  t.mock.timers.tick(300000)
+  assert.ok(expired.closed)
+  assert.equal(match().messages[0].host,true)
+  assert.equal(match().messages[0].host,false)
+})
+
+test('LAN clients receive their role before a buffered match notification and never display a code', async t => {
+  const {match} = relay(t)
+  const streams = [match(),match()]
+  for (const [i,stream] of streams.entries()) {
+    const events = []
+    const link = new RoomLink({
+      role:host=>events.push(['role',host]),
+      open:seat=>events.push(['open',seat]),
+      lost:()=>events.push(['lost'])
+    })
+    link.post = async (action,body) => {
+      assert.equal(action,'match')
+      assert.deepEqual(body,{})
+      return new Response(stream.messages.map(m=>JSON.stringify(m)+'\n').join(''))
+    }
+    assert.equal(await link.match(),'')
+    assert.equal(link.host,i===0)
+    assert.equal(link.seat,stream.messages[0].id)
+    await new Promise(resolve=>setImmediate(resolve))
+    assert.deepEqual(events,[['role',i===0],['open',1-i],['lost']])
+    link.close()
+  }
+})
 
 test('LAN accepts six numeric characters including leading zeroes and expires unused codes', t => {
   const {open} = relay(t)

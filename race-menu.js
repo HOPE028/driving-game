@@ -1,13 +1,14 @@
-import {trackInfo,formatLength} from './tracks.js'
+import {trackInfo,formatLength,quickRules} from './tracks.js'
 import {layoutFor} from './layout.js'
+import {outline,skyline} from './track-art.js'
 import { CARS } from './cars.js'
 import { finishes } from './vehicle-view.js'
 import {defaultLaps,maxLaps,validLaps} from './session.js'
 import { Lobby, driverLabel, inviteCode, inviteURL, roomServer } from './multiplayer.js'
 
-const panelMarkup = `
+const privateMarkup = `
+  <h3>Private lobby</h3>
   <div class="small"><i class="flag"></i> <span id="lobbyTrack"></span><span id="lobbyRoute"></span></div>
-  <h2>Multiplayer</h2>
   <div class="race-format"><span id="lobbyCount">2–3 drivers</span> <i></i> <span id="raceDistance"></span></div>
   <div id="lobbyActions" hidden>
     <button id="lobbyCar"><svg aria-hidden="true"><use href="#wheel"/></svg>Change car</button>
@@ -52,7 +53,6 @@ const panelMarkup = `
       <strong id="guestCrashSimulator" aria-live="polite" hidden></strong>
     </div>
   </div>
-  <div role="alert" id="lobbyError" hidden></div>
   <div id="lobbySetup">
     <button class="primary" id="lobbyHost">Create lobby <svg><use href="#go"/></svg></button>
     <form autocomplete="off">
@@ -63,6 +63,36 @@ const panelMarkup = `
         <button id="lobbyJoin" type="submit" disabled>Join</button>
       </div>
     </form>
+  </div>
+`
+
+const panelMarkup = `
+  <h2>Multiplayer</h2>
+  <div role="alert" id="lobbyError" hidden></div>
+  <div class="lobby-modes">
+    <div id="quickMatch">
+      <div class="quick-course">
+        <svg class="skyline" aria-hidden="true" viewBox="0 0 320 180" preserveAspectRatio="none">${skyline[quickRules.track]}</svg>
+        <svg class="trackPreview" aria-hidden="true">
+          <path/><path pathLength="100"/>
+          <g class="startLine"><polyline/><polyline/></g>
+        </svg>
+        <span class="small"><i class="flag" data-track="${quickRules.track}"></i>${trackInfo(quickRules.track).name}</span>
+      </div>
+      <div class="quick-details">
+        <h3>Quick match <span>${roomServer ? 'LAN' : 'Online'} 1v1</span></h3>
+        <div class="race-format">${quickRules.laps} lap <i></i> Dry <i></i> No contact</div>
+        <div class="race-grid">
+          <div id="quickYou"><span>You</span><i></i><strong></strong></div>
+          <div id="quickRival" hidden><span>Rival</span><i></i><strong></strong></div>
+        </div>
+        <p>${roomServer ? 'Race another driver on this LAN.' : 'Race another player anonymously.'} The countdown starts when both cars load.</p>
+        <button class="primary" id="joinQueue">Join queue <svg aria-hidden="true"><use href="#go"/></svg></button>
+      </div>
+    </div>
+    <div id="privateMatch">
+      ${privateMarkup}
+    </div>
   </div>
   <div id="lobbyShare" hidden>
     <label for="lobbyOutput">Lobby code</label>
@@ -75,7 +105,10 @@ const panelMarkup = `
     <small role="status"></small>
     <input id="lobbyLink" aria-label="Invitation link" readonly hidden>
   </div>
-  <div id="lobbyStatus" role="status" tabindex="-1"></div>
+  <div class="lobby-progress">
+    <div id="lobbyStatus" role="status" tabindex="-1"></div>
+    <span id="queueTime" role="timer" aria-label="Time in queue" hidden></span>
+  </div>
   <button id="lobbyRetry" hidden>Retry loading</button>
   <button class="primary" id="lobbySubmit" hidden>Start race <svg><use href="#go"/></svg></button>
   <button id="lobbyEnd" hidden>End race for everyone</button>
@@ -99,6 +132,10 @@ export class RaceMenu {
     this.menu.append(panel)
     const get = selector => panel.querySelector(selector)
     this.status = get('#lobbyStatus')
+    this.quick = get('#quickMatch')
+    this.queueTime = get('#queueTime')
+    this.queueButton = get('#joinQueue')
+    this.queueButton.onclick = () => this.findMatch()
     this.setup = get('#lobbySetup')
     this.share = get('#lobbyShare')
     this.input = get('#lobbyInput')
@@ -193,11 +230,13 @@ export class RaceMenu {
       if (this.lobby.start()) this.setStep('pending','Synchronizing the start…')
     }
     const leave = () => {
+      const quick = this.lobby.quick
       this.lobby.close()
       this.prepare()
+      if (quick) this.queueButton.focus()
     }
     this.reset.onclick = () => {
-      if (this.lobby.host && this.lobby.players.size>1) {
+      if (!this.lobby.quick && this.lobby.host && this.lobby.players.size>1) {
         this.ask(this.reset,'Leaving as host closes this lobby for everyone. Leave lobby?',leave)
       } else leave()
     }
@@ -220,6 +259,7 @@ export class RaceMenu {
         events.openPanel('lobby')
       },
       onStart: (deadline,laps) => {
+        this.stopClock()
         this.output.value = this.link.value = ''
         this.visible = false
         this.racing = true
@@ -262,6 +302,10 @@ export class RaceMenu {
   }
 
   open(info) {
+    if (!this.courseDrawn) {
+      outline(this.quick.querySelector('.trackPreview'),layoutFor(quickRules.track))
+      this.courseDrawn = true
+    }
     this.visible = true
     this.info = {...info, laps:defaultLaps, contact:false, crashSimulator:false}
     this.prepare()
@@ -278,6 +322,7 @@ export class RaceMenu {
   }
 
   close() {
+    this.stopClock()
     this.visible = false
     this.lobby.close()
     this.racing = false
@@ -285,11 +330,38 @@ export class RaceMenu {
   }
 
   prepare() {
+    this.stopClock()
     this.code = ''
     this.weather(this.info.rain)
     this.input.value = ''
     this.join.disabled = true
     this.setStep('setup','')
+  }
+
+  findMatch() {
+    if (!this.visible || this.setup.hidden) return
+    const start = performance.now()
+    this.queueTime.hidden = false
+    this.queueTime.textContent = '0:00'
+    this.clock = setInterval(() => {
+      const seconds = Math.floor((performance.now()-start)/1000)
+      this.queueTime.textContent = Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')
+    },1000)
+    this.lobby.findMatch(this.info).catch(error=>{
+      // Connection errors go through update(). A validation failure can
+      // happen before a link is opened or any status is published.
+      if (this.visible && !this.setup.hidden && this.error.hidden) {
+        this.stopClock()
+        this.report(error.message)
+      }
+    })
+    this.menu.scrollTop = 0
+    this.reset.focus({preventScroll:true})
+  }
+
+  stopClock() {
+    clearInterval(this.clock)
+    this.queueTime.hidden = true
   }
 
   chooseLaps(n) {
@@ -319,13 +391,14 @@ export class RaceMenu {
     const {lobby} = this, setup = !this.setup.hidden
     const {track,laps,contact,crashSimulator} = setup ? this.info : lobby
     return {
+      quick:!setup && lobby.quick ? 1 : undefined,
       setup:+setup, host:+!!lobby.host, code:this.share.hidden ? '' : this.code, text:this.status.textContent,
       error:this.error.hidden ? '' : this.error.textContent,
       edit:+!this.picker.hidden, start:+!this.submit.hidden, me:lobby.seat ?? 0,
       editCar:+!!lobby.canEditCar, editRules:+!!lobby.canEditTrack,
       track:track ?? null, laps:laps ?? null, contact:contact ?? null,
       crashSimulator:crashSimulator ?? null,
-      rain:setup ? this.info.rain : lobby.players.get(0)?.rain ?? null,
+      rain:setup ? this.info.rain : lobby.quick ? quickRules.rain : lobby.players.get(0)?.rain ?? null,
       drivers:setup ? [] : [...lobby.players].sort(([a],[b])=>a-b).map(([seat,{car,paint}]) => [seat,car,paint])
     }
   }
@@ -373,7 +446,7 @@ export class RaceMenu {
     const others = assigned ? [...players.keys()].filter(n=>n!==seat).sort((a,b)=>a-b) : []
     const circuit=trackInfo(assigned ? this.lobby.track : this.info.track)
     this.panel.querySelector('#lobbyTrack').textContent=circuit.name
-    this.panel.querySelector('.flag').dataset.track=circuit.id
+    this.panel.querySelector('#privateMatch .flag').dataset.track=circuit.id
     this.panel.querySelector('#lobbyCount').textContent = assigned ? players.size+' / 3 drivers' : '2–3 drivers'
     this.driver('lobbyYou',assigned ? players.get(seat) : this.info,assigned ? 'D'+(seat+1)+' · You' : 'You')
     for (const [i,id] of ['lobbyRival','lobbyRival2'].entries()) {
@@ -387,7 +460,7 @@ export class RaceMenu {
         const remove = this.panel.querySelector('#'+id+' button')
         remove.hidden = !host || !!pending || inRace
         remove.setAttribute('aria-label','Remove '+driver+' from lobby')
-        remove.onclick = () => this.ask(this.panel.querySelector('.race-grid'),
+        remove.onclick = () => this.ask(this.panel.querySelector('#privateMatch .race-grid'),
           'Remove '+driver+' from this lobby?', () => this.lobby.kick(n))
       }
     }
@@ -395,17 +468,31 @@ export class RaceMenu {
   }
 
   setStep(step, message) {
+    const setup = step==='setup', quick = !setup && this.lobby.quick
+    this.panel.classList.toggle('choosing',setup)
+    this.panel.classList.toggle('queued',quick)
+    this.quick.hidden = !setup && !quick
+    this.queueButton.hidden = !setup
+    this.panel.querySelector('#privateMatch').hidden = quick
+    if (setup || quick) {
+      this.driver('quickYou',quick ? this.lobby.info : {...this.info,name:''},'You')
+      const rival = quick && this.lobby.players.get(this.lobby.host ? 1 : 0)
+      if (rival) this.driver('quickRival',rival,'Rival')
+      else this.panel.querySelector('#quickRival').hidden = true
+      if (quick && step!=='searching') this.stopClock()
+    }
     this.confirm.hidden = true
-    this.showDrivers(step==='setup')
-    this.showRules(step==='setup')
+    if (!quick) this.showDrivers(setup)
+    this.showRules(setup)
     this.error.hidden = true
     this.status.textContent = message
     this.status.dataset.phase = step
     this.retry.hidden = !this.lobby.loadFailed || step==='setup'
     this.panel.querySelector('#lobbyRoute').textContent = step==='ready'
       ? (roomServer ? 'LAN' : this.lobby.link.mode) : ''
-    this.setup.hidden = step !== 'setup'
+    this.setup.hidden = !setup
     this.reset.hidden = !this.setup.hidden
+    this.reset.textContent = quick ? (step==='searching' ? 'Cancel search' : 'Leave match') : 'Leave lobby'
     this.end.hidden = step !== 'racing' || !this.lobby.host
     this.submit.hidden = step !== 'ready' || !this.lobby.host
     this.showInvite(step)
@@ -426,12 +513,13 @@ export class RaceMenu {
       : step === 'racing' ? 'Your seat is saved. Change cars and race options when everyone is back.'
       : roomServer ? 'Use the same LAN server as your friend.'
       : step === 'invite' ? 'Share this code with up to two friends. It expires after 5 minutes without guests.'
-      : 'The host sets the track, weather, laps, contact and Crash simulator. Only join friends you trust.'
+      : 'Private lobbies share your driver profile. Only join friends you trust.'
   }
 
   report(message) {
     this.error.textContent = message
     this.error.hidden = false
+    this.error.scrollIntoView({block:'nearest'})
   }
 
   async copy(field) {
@@ -462,6 +550,7 @@ export class RaceMenu {
   }
 
   update(phase,message) {
+    if (phase === 'searching') this.setStep('searching',message)
     if (phase === 'connecting') this.setStep('pending',message)
     if (phase === 'waiting') this.setStep(this.lobby.host?'invite':'pending',message)
     if (phase === 'connected') this.setStep('ready',message)

@@ -1,5 +1,5 @@
 import {defaultLaps,maxLaps,validLaps} from './session.js'
-import {trackInfo} from './tracks.js'
+import {trackInfo,quickRules} from './tracks.js'
 import {CARS} from './cars.js'
 import {finishes} from './finishes.js'
 import {layoutFor} from './layout.js'
@@ -9,6 +9,8 @@ export { roomServer, inviteURL, inviteCode } from './race-link.js'
 
 const now = () => performance.now()
 const motionInterval = 50
+const queueTimeout = 300000
+const queueExpired = 'No opponent found in five minutes. Join again to keep searching.'
 const valid = (n, bound) => Number.isFinite(n) && Math.abs(n) <= bound
 // Older builds omit the rules they do not support. Only an omitted
 // field may default to false, so a malformed value cannot confirm a start.
@@ -24,9 +26,10 @@ export function driverLabel(info) {
 }
 
 // Never forward arbitrary peer properties to the scene, UI or asset loader.
-function player(info) {
+function player(info, anonymous=false) {
   if (!info || !CARS.some(c=>c.id===info.car) || !Number.isInteger(info.paint) || !finishes[info.paint]) return null
   const safe = {car:info.car, paint:info.paint, rain:!!info.rain}
+  if (anonymous) return safe
   const name = driverName(info.name)
   if (name) {
     safe.name = name
@@ -86,11 +89,16 @@ export class Lobby {
   join(code, info) {
     return this.open(false, code, info)
   }
-  async open(host, code, info) {
+  findMatch({car,paint}) {
+    return this.open(false,'',{car,paint,...quickRules},true)
+  }
+  async open(host, code, info, quick=false) {
     this.close()
-    this.info = player(info)
+    this.quick = quick
+    if (quick) this.searchUntil = now()+queueTimeout
+    this.info = player(info,quick)
     if (!this.info) throw Error('Select a car and paint first.')
-    this.track = host ? (info.track??'tsukuba') : null
+    this.track = host || quick ? (info.track??'tsukuba') : null
     if (host && !trackInfo(this.track)) throw Error('Unknown circuit.')
     const laps = info.laps === undefined ? defaultLaps : info.laps
     if (host && !validLaps(laps)) throw Error(`Choose between 1 and ${maxLaps} laps.`)
@@ -98,9 +106,9 @@ export class Lobby {
     if (host && typeof contact !== 'boolean') throw Error('Choose whether to allow vehicle contact.')
     const crashSimulator = crashMode(info)
     if (host && typeof crashSimulator !== 'boolean') throw Error('Choose whether to use Crash simulator.')
-    this.laps = host ? laps : null
-    this.contact = host ? contact : null
-    this.crashSimulator = host ? crashSimulator : null
+    this.laps = host || quick ? laps : null
+    this.contact = host || quick ? contact : null
+    this.crashSimulator = host || quick ? crashSimulator : null
     this.host = host
     this.seat = host ? 0 : null
     this.players = new Map(host ? [[0,this.info]] : [])
@@ -124,20 +132,30 @@ export class Lobby {
     this.finished = false
     this.results = new Set()
     this.received = new Map()
+    return this.connect(code)
+  }
+  async connect(code,attempt=0) {
+    const {quick} = this
     const Link = roomServer ? RoomLink : DirectLink
     const link = this.link = new Link({
+      role: host => {
+        if (this.link !== link) return
+        this.host = host
+        this.seat = host ? 0 : null
+        this.players = new Map(host ? [[0,this.info]] : [])
+      },
       open: seat => {
         if (this.link !== link) return
-        if (host && (this.pending || this.inRace)) return link.drop(seat)
+        if (this.host && (this.pending || this.inRace || quick && seat!==1)) return link.drop(seat)
         this.lastSeen.set(seat,now())
         this.connected = false
-        this.status('connecting','Loading cars…')
+        this.status('connecting',quick ? 'Match found. Loading cars…' : 'Loading cars…')
         this.timeout(90000,'A driver took too long to load. Try again.')
-        if (!host) link.send({type:'hello',info:this.info,edits:true})
+        if (!this.host) link.send({type:'hello',info:this.info,edits:!quick})
         this.heartbeat ??= setInterval(() => this.checkConnections(),2000)
       },
       retry: () => {
-        if (this.link === link) this.status('connecting','Trying an encrypted relay…')
+        if (this.link === link && !quick) this.status('connecting','Trying an encrypted relay…')
       },
       invitation: available => {
         if (this.link !== link) return
@@ -148,17 +166,30 @@ export class Lobby {
         if (this.link === link) this.receive(message,seat)
       },
       left: seat => {
-        if (this.link === link && host && this.lastSeen.has(seat)) this.leave(seat)
+        if (this.link === link && this.host && this.lastSeen.has(seat)) this.leave(seat)
       },
-      lost: reason => {
-        if (this.link === link) this.end('disconnected',reason)
+      lost: (reason,kind) => {
+        if (this.link !== link) return
+        // More than one driver may see an occupied slot before the pair
+        // releases it. Compete for the next slot after a staggered delay.
+        if (quick && !this.lastSeen.size && ['full','racing','expired'].includes(kind)) {
+          if (attempt>=6) return this.end('disconnected','The queue is busy. Please try again.')
+          link.close()
+          clearTimeout(this.timer)
+          this.timer = setTimeout(()=>this.connect('',attempt+1).catch(()=>{}),
+            (400 + Math.random()*600)*Math.min(4,attempt+1))
+          return
+        }
+        this.end('disconnected',quick && this.inRace ? 'Your opponent disconnected.' : reason)
       }
     })
-    this.status('connecting',host ? 'Creating lobby…' : 'Joining lobby…')
-    this.timeout(15000,'Could not open the lobby. Check the connection and try again.')
+    if (quick) this.status('searching',attempt ? 'Finding an opponent…' : 'Joining the queue…')
+    else this.status('connecting',this.host ? 'Creating lobby…' : 'Joining lobby…')
+    this.timeout(15000,quick ? 'Could not reach matchmaking. Check your connection and retry.' :
+      'Could not open the lobby. Check the connection and try again.')
     try {
-      const invitation = await link.open(host,code)
-      if (this.link !== link) return ''
+      const invitation = await (quick ? link.match() : link.open(this.host,code))
+      if (this.link !== link || link.closed) return ''
       if (!this.lastSeen.size) this.waitForDrivers()
       return invitation
     } catch (error) {
@@ -168,6 +199,12 @@ export class Lobby {
     }
   }
   waitForDrivers() {
+    if (this.quick) {
+      this.status('searching','Finding an opponent…')
+      if (this.host) this.timeout(Math.max(0,this.searchUntil-now()),queueExpired)
+      else this.timeout(18000,'Could not connect to your opponent. Join again to retry.')
+      return
+    }
     this.status('waiting',this.host ? 'Waiting for friends…' : 'Joining lobby…')
     if (this.host) this.timeout(300000,'Code expired. Create another lobby.')
     else this.timeout(18000,'Could not join. Check the code and the connection, then try again.')
@@ -180,7 +217,7 @@ export class Lobby {
     this.lastCheck = time
     for (const [seat,last] of this.lastSeen) {
       if (!stalled && time-last>20000) {
-        if (!this.host) return this.end('disconnected','The host stopped responding.')
+        if (!this.host) return this.end('disconnected',this.quick ? 'Your opponent stopped responding.' : 'The host stopped responding.')
         this.link.drop(seat)
       } else if (this.host) this.link.send({type:'ping'},seat)
     }
@@ -219,7 +256,7 @@ export class Lobby {
     return {laps:this.laps,contact:this.contact,crashSimulator:this.crashSimulator}
   }
   get canEditCar() {
-    return !!this.link && this.editable && !this.pending && !this.inRace && this.players.has(this.seat)
+    return !this.quick && !!this.link && this.editable && !this.pending && !this.inRace && this.players.has(this.seat)
   }
   get canEditRules() {
     return this.canEditCar && this.host
@@ -329,7 +366,7 @@ export class Lobby {
     const players = Array.from(this.players, ([seat,info]) => ({seat,...info}))
     for (const seat of this.players.keys()) {
       if (seat) this.link.send({type:'roster',revision,epoch:this.epoch,seat,players,
-        edits:true,accepted:this.accepted.get(seat)??0,track:this.track,...this.settings},seat)
+        edits:!this.quick,accepted:this.accepted.get(seat)??0,track:this.track,...this.settings},seat)
       // A failed send can remove the seat and publish a new roster.
       if (revision!==this.revision || !this.link) return
     }
@@ -341,12 +378,16 @@ export class Lobby {
         (this.seat!==null && this.seat!==m.seat) || !Array.isArray(m.players) ||
         m.players.length<2 || m.players.length>3) return
     const contact = contactMode(m), crashSimulator = crashMode(m)
+    if (this.quick && (this.revision || m.revision!==1 || m.epoch!==0 || m.seat!==1 || m.players.length!==2 ||
+        m.track!==quickRules.track || m.laps!==quickRules.laps || contact!==quickRules.contact ||
+        crashSimulator!==quickRules.crashSimulator)) return
     if (!trackInfo(m.track) ||
         !validLaps(m.laps) || typeof contact !== 'boolean' || typeof crashSimulator !== 'boolean') return
     const roster = new Map()
     for (const item of m.players) {
-      const info = player(item)
+      const info = player(item,this.quick)
       if (!info || this.events.validCar?.(info)===false || (item.seat!==0 && !guestSeat(item.seat)) || roster.has(item.seat)) return
+      if (this.quick && info.rain!==quickRules.rain) return
       roster.set(item.seat,info)
     }
     if (!roster.has(0) || !roster.has(m.seat)) return
@@ -392,9 +433,9 @@ export class Lobby {
     const loading = !this.trackLoad || !sameCar(this.localCar,this.info) || this.loads.size < this.players.size - 1
     this.loadFailed = false
     this.status('connecting',loading ? 'Loading track and cars…' : 'Updating lobby…')
-    // Heartbeats still detect disconnects. Leave room for a driver to retry
-    // a failed download without expiring the other seats while they wait.
-    clearTimeout(this.timer)
+    // Friends may wait for a retry. In a public match, keep the loading
+    // deadline even if an unready rival continues sending heartbeats.
+    if (!this.quick) clearTimeout(this.timer)
     this.trackLoad ??= load(this.events.onTrack,this.track)
     if (!sameCar(this.localCar,this.info)) {
       this.localCar = this.info
@@ -414,11 +455,13 @@ export class Lobby {
     })
     if (!this.trackLoad || !this.localCar || seats.length!==this.loads.size) {
       this.loadFailed = true
-      return this.status('connecting','Could not load the track or a car. Retry or change your selection.')
+      return this.status('connecting',this.quick ? 'Loading failed. Retry or leave the match.' :
+        'Could not load the track or a car. Retry or change your selection.')
     }
+    this.ready.add(this.seat)
+    if (this.quick) this.status('connecting','Waiting for your opponent to load…')
     if (!this.host) return link.send({type:'ready',revision,...this.settings})
     if (!this.lastSeen.size) return this.waitForDrivers()
-    this.ready.add(0)
     this.checkReady()
   }
   retryLoad() {
@@ -436,6 +479,12 @@ export class Lobby {
   readyToStart() {
     this.connected = true
     clearTimeout(this.timer)
+    if (this.quick) {
+      this.status('connecting','Synchronizing the start…')
+      if (this.host) this.start()
+      else this.timeout(10000,'Could not synchronize the start. Try another match.')
+      return
+    }
     this.status('connected',!this.host ? 'Waiting for the host to start.' :
       this.players.size===3 ? 'All three drivers are ready.' : 'Start now or invite one more driver.')
   }
@@ -451,12 +500,13 @@ export class Lobby {
     if (this.players.delete(seat)) this.unload(seat)
   }
   kick(seat) {
-    if (!this.host || this.inRace || this.pending || !guestSeat(seat) || !this.players.has(seat)) return false
+    if (this.quick || !this.host || this.inRace || this.pending || !guestSeat(seat) || !this.players.has(seat)) return false
     this.link.send({type:'removed'},seat)
     this.link.drop(seat)
     return true
   }
   leave(seat) {
+    if (this.quick) return this.end('disconnected','Your opponent disconnected.')
     this.lastSeen.delete(seat)
     // Once start packets have gone out, guests already know the grid.
     // Keep the same lanes locally, then mark the departing driver DNF.
@@ -487,7 +537,7 @@ export class Lobby {
   // A driver's place in the lobby outlives their place on the track.
   // A waiting host still forwards packets between the other two drivers.
   returnToLobby() {
-    if (!this.inRace || this.pending || this.returned.has(this.seat)) return false
+    if (this.quick || !this.inRace || this.pending || this.returned.has(this.seat)) return false
     if (!this.host) this.link.send({type:'back',id:this.epoch})
     this.markReturned(this.seat)
     return true
@@ -511,6 +561,10 @@ export class Lobby {
   // had already received a countdown when a start was cancelled.
   endRace() {
     if (!this.host || (!this.inRace && !this.pending)) return false
+    if (this.quick) {
+      if (this.pending) this.end('disconnected','Could not synchronize the start. Try another match.')
+      return false
+    }
     if (this.pending?.departed) this.remove(this.pending.departed)
     this.resetRound(this.pending?.id ?? this.epoch)
     this.link.unlock()
@@ -536,7 +590,7 @@ export class Lobby {
   }
   get canStart() {
     return this.connected && this.players.size>=2 && !this.pending &&
-      (!this.inRace || (!this.returned.size && this.finished && this.peerFinished))
+      (!this.inRace || (!this.quick && !this.returned.size && this.finished && this.peerFinished))
   }
   start() {
     if (!this.host || !this.canStart) return false
@@ -583,10 +637,11 @@ export class Lobby {
     if (!m || typeof m.type!=='string' || !this.lastSeen.has(source)) return
     this.lastSeen.set(source,now())
     const link = this.link
+    if (this.quick && ['edit','rematchRule','back','left','removed','defer'].includes(m.type)) return
     if (!this.host && m.type==='ping') return link.send({type:'pong'})
     if (!this.host && m.type==='removed') return this.end('disconnected','The host removed you from the lobby.')
     if (this.host && !this.inRace && !this.pending && m.type==='hello' && !this.players.has(source)) {
-      const peer = player(m.info)
+      const peer = player(m.info,this.quick)
       if (!peer || this.events.validCar?.(peer)===false) return link.drop(source)
       peer.rain = this.info.rain
       if (m.edits!==true) this.legacy.add(source)
@@ -615,7 +670,10 @@ export class Lobby {
         }
         return
       }
-      if (!this.host) return this.readyToStart()
+      if (!this.host) {
+        if (!this.quick || this.ready.has(this.seat)) this.readyToStart()
+        return
+      }
       if (m.crashSimulator===undefined) this.noCrashSupport.add(source)
       else this.noCrashSupport.delete(source)
       this.ready.add(source)
