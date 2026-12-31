@@ -194,7 +194,7 @@ export function tireSpray(scene,grit,tunnel=true,title='Monaco',city=null){
       const first=cursor
       // City driving already renders the local driver's tire plume.
       if(!city)emit(player)
-      rivals?.spray?.(emit)
+      rivals?.forEachSolid?.(emit)
       for(const [key,source] of sources)if(source.frame!==frame)sources.delete(key)
       if(cursor!==first){
         last=clock.value

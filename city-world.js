@@ -87,7 +87,7 @@ export async function loadCity(options={}){
       streets.daylight?.(renderer,camera,scene.userData.quality,enhanced&&!wet&&!scene.userData.night,tour.traffic.time)
       const hidden=streets.viewFor?.(camera)
       const exterior=camera.userData.exterior
-      prepare?.(camera,tour.traffic,blend,detail,economy||exterior,scene.userData.night,enhanced&&wet&&!exterior,wet,hidden)
+      prepare?.(camera,tour.traffic,blend,detail,economy||exterior,scene.userData.night,enhanced&&wet&&!exterior,wet,hidden,enhanced)
       crowd?.prepare(renderer,camera,hidden)
       prior.call(this,renderer,active,camera,target,...rest)
     }

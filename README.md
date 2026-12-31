@@ -87,7 +87,9 @@ Click the conditions button next to **Map detail** or **City setup** in the gara
 
 Headlights come on automatically at night. Press **L** to toggle them while driving, or choose **Automatic**, **On** or **Off** under **Display**. You can reassign **L** under **Controls**. The game remembers these settings. The Formula 1 car projects light from the front wing.
 
-White reverse lights come on when the gearbox shifts into **R**, even with the headlights off. The red brake lights still work while you back up. In Gotham, both sets of lights illuminate nearby surfaces and reflect in puddles.
+The low beams follow the car over hills, with a wide spread close to the car and a brighter patch farther down the road. At night, nearby traffic and race opponents also light the pavement.
+
+White reverse lights come on when the gearbox shifts into **R**, even with the headlights off. The red brake lights still work while you back up. Both sets of lights illuminate nearby surfaces and reflect in wet pavement.
 
 ### Map detail
 

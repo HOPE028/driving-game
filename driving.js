@@ -251,8 +251,9 @@ export class Driving {
       track.lighting.set(false,this.headlights,headlampPosition(car.spec),weather.light,this.wet)
       world.rear.invalidate()
     }
-    if(this.headlights||track.lighting.rear)track.lighting.aim(view.chassis)
-    const rear=track.lighting.rear?.(car,this.headlights,view.chassis,this.puddle,view.exhaust)
+    track.lighting.updateRivals?.(world.scene.userData.night?world.rival:null)
+    track.lighting.aim(view.chassis)
+    const rear=track.lighting.rear(car,this.headlights,view.chassis,this.puddle,view.exhaust)
     if(car.wetness)track.setRearLights(car.x,car.z,car.yaw,car.braking,car.suspension.road,car.spec.openWheel,rear)
     this.shadow.pose(car,car.suspension,track)
     const quality=world.scene.userData.quality

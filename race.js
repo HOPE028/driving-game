@@ -437,7 +437,7 @@ export class Race{
       other=car
     }
   }
-  spray(emit){
+  forEachSolid(emit){
     for(const {car,entry} of this.rivals.values()){
       if(car&&entry&&!entry.finish&&!car.ghost.visible&&!car.ride.airborne)emit(car.pose,car.ride)
     }

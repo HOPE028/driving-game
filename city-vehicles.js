@@ -10,7 +10,7 @@ import {trafficPanels} from './city-panels.js'
 import {trafficFootprint,trafficWheels} from './city-wheels.js'
 import {headlampPosition,lampGlow,projector} from './headlights.js'
 import {brakeLens,distantFleet,trafficShell,instanceValues,lightState} from './city-fleet-detail.js'
-import {trafficSpill} from './gotham-running-lights.js'
+import {trafficSpill,spillReach} from './gotham-running-lights.js'
 
 // Only tint the source Paint material. Keep pearls, silvers and dark
 // metallics common and mix in more distinctive colours for passing cars.
@@ -27,7 +27,7 @@ const getaways=[0x851c13,0x161a22,0xc6c8c9,0x164067,0xec670f,0x304c45,0x584c80].
 export const trafficModels=['sti','s13','r35','raptor','gt3rs','countach','aventador','laferrari']
 // The source atlas on these three cars also includes bodywork. Pick
 // the bulb behind each cover at its depth in the original chassis.
-const inserts={r35:['Texture',1.985],gt3rs:['Source15',1.687],laferrari:['Dark',1.890]}
+const inserts={r35:['Texture',1.980],gt3rs:['Source15',1.687],laferrari:['Dark',1.890]}
 
 export async function loadTrafficModels(city,options={}){
   const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
@@ -123,7 +123,7 @@ function fleet(root,{scene,spec,packed,broken},capacity,reflected,lighting,respo
       // Back out the quantization transform of the -Z forward export.
       const [x,y]=headlampPosition(spec)
       const bulb=new T.Vector3(x,y,-inserts[spec.id][1]).applyMatrix4(node.matrixWorld.clone().invert())
-      insert=projector(m,bulb,node.scale.x)
+      insert=projector(m,bulb,node.scale.x,spec.id==='r35')
     }
     // The light belongs to the imported lens. Give it a solid red core
     // so a driver can see the queue braking even in the rain.
@@ -136,7 +136,7 @@ function fleet(root,{scene,spec,packed,broken},capacity,reflected,lighting,respo
   })
   const glow=scene&&lampGlow(spec,{...parts[0],states})
   if(glow)parts[0].mesh.add(glow)
-  const shadow=pools?null:fleetShadow(spec,capacity,add)
+  const shadow=pools?.contact?null:fleetShadow(spec,capacity,add)
   const writeShadow=shadow?.write??pools.contact(spec)
   const transform=new T.Matrix4(),ground=new T.Matrix4(),world=new T.Matrix4(),angles=new T.Euler(0,0,0,'YXZ')
   let count=0,shell,distant,reflection,lit=false
@@ -197,6 +197,8 @@ function fleet(root,{scene,spec,packed,broken},capacity,reflected,lighting,respo
       if(insert)insert.value=night?7:wet?5:0
       running.value=night?1:0
       if(glow){
+        // In a daytime tunnel only individual instances have lights on.
+        glow.material.uniforms.fallback.value.x=(night||wet)&&(lamp||insert)?0:1
         glow.visible=lit
         glow.geometry.instanceCount=count
       }
@@ -222,7 +224,8 @@ function fleet(root,{scene,spec,packed,broken},capacity,reflected,lighting,respo
 export function trafficView(root,models,simulation,props,reflected,layout,lighting,response){
   const fleets=new Map()
   const capacity=simulation.cars.length+(simulation.incidents?.fleet?.length??0)
-  const pools=layout?.id==='gotham'&&capacity?trafficSpill(root,capacity):null
+  const gotham=layout?.id==='gotham'
+  const pools=capacity&&(gotham||layout?.id==='city')?trafficSpill(root,capacity,gotham):null
   for(const model of models){
     const count=simulation.cars.filter(car=>!car.response&&((car.passenger??car.wreck?.loaded??car.spec)===model.spec||car.cargo===model.spec)).length+
       (simulation.incidents?.capacity(model.spec)??0)
@@ -242,7 +245,7 @@ export function trafficView(root,models,simulation,props,reflected,layout,lighti
     }
     return false
   }
-  function prepare(camera,traffic,fraction,detail,economy,night,mirror,wet=false,hidden){
+  function prepare(camera,traffic,fraction,detail,economy,night,mirror,wet=false,hidden,enhanced=false){
     response?.begin()
     camera.updateMatrixWorld()
     frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
@@ -262,6 +265,8 @@ export function trafficView(root,models,simulation,props,reflected,layout,lighti
     const range=low?153:detail==='quality'?325:220
     const full=low?32:detail==='quality'?82:51
     const reach=low?42:detail==='quality'?105:78
+    // Hikari's detailed night pass lights the pavement in the road shader.
+    const spill=pools&&(gotham||!enhanced||!night)
     for(let i=0;i<traffic.cars.length;i++){
       const car=traffic.cars[i]
       const x=lerp(car.prevX,car.x,fraction),z=lerp(car.prevZ,car.z,fraction)
@@ -269,6 +274,7 @@ export function trafficView(root,models,simulation,props,reflected,layout,lighti
       bounds.center.set(x,y+lift+car.spec.cgHeight,z)
       bounds.radius=car.wreck?32:car.spec.length>6?car.spec.length*.61:3
       const d=bounds.center.distanceToSquared(camera.position)
+      const tunnel=night||d>range*range?0:layout?.tunnelShade?.(car)??0
       if(warm){
         const spec=car.wreck?.loaded??car.spec
         if(warm.has(spec))continue
@@ -276,13 +282,13 @@ export function trafficView(root,models,simulation,props,reflected,layout,lighti
       }else{
         // An approaching car still illuminates the edge of the picture
         // before its bumper enters the camera frustum.
-        if(pools&&(night||wet)&&d<reach*reach&&!car.loose&&!car.wreck&&lift<.3){
-          bounds.radius+=12
+        if(spill&&(night||wet||tunnel)&&d<reach*reach&&!car.loose&&!car.wreck&&!car.overturned&&lift<.3){
+          bounds.radius+=spillReach+1
           if(frustum.intersectsSphere(bounds)){
             const fade=1-T.MathUtils.smoothstep(d,.35*reach*reach,reach*reach)
-            pools.write(car,x,y,z,fraction,fade*(night?1:.23))
+            pools.write(car,x,y,z,fraction,fade*(night?1:Math.max(wet?.23:0,tunnel)))
           }
-          bounds.radius-=12
+          bounds.radius-=spillReach+1
         }
         if(d>(car.response?412**2:range*range)||!frustum.intersectsSphere(bounds)||hidden?.(bounds))continue
         if(!car.wreck&&d>900&&props?.hidesCar(camera.position,bounds.center,Math.sqrt(d)))continue
@@ -291,7 +297,7 @@ export function trafficView(root,models,simulation,props,reflected,layout,lighti
       const flash=((traffic.time??0)+i*.139)%.76<.38
       // A single make can straddle a tunnel portal. Keep lens glow
       // individual, even when all those cars use the same draw.
-      const level=night?1:Math.max(wet?.8:0,layout?.tunnelShade(car)??0)
+      const level=night?1:Math.max(wet?.8:0,tunnel)
       const palette=car.spec.palette??colors
       const paint=palette[(car.index??i)%palette.length]
       // Keep the grilles, wheels and light clusters on larger vehicles

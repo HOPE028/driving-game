@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {replacePrefix} from './buffer-updates.js'
 import {trafficFootprint} from './city-wheels.js'
+import {lampSpacing,trafficBeam} from './road-lamps.js'
 
 // The traffic deck is planar in each car's local road frame. One quad
 // can carry all six tyre contacts and the broader underbody occlusion.
@@ -64,10 +65,14 @@ function contactPatches(root,capacity){
   }
 }
 
-// One pair of tapered footprints per vehicle. Use the road frame so
-// body roll and suspension travel never tilt the beams off the asphalt.
-export function trafficSpill(root,capacity){
-  const patches=contactPatches(root,capacity)
+// The ground quads stay local to the road tangent. Hikari's detailed
+// pavement shader uses the same profile over a longer stretch of road.
+export const spillReach=15
+
+// Use the road frame so body roll and suspension travel never tilt
+// the beams off the asphalt. Hikari already has per-model tyre shadows.
+export function trafficSpill(root,capacity,contacts=true){
+  const patches=contacts?contactPatches(root,capacity):null
   const geometry=new T.BufferGeometry()
   geometry.setAttribute('position',new T.Float32BufferAttribute([
     -1,0,-1, 1,0,-1, -1,1,-1, 1,1,-1,
@@ -78,38 +83,47 @@ export function trafficSpill(root,capacity){
   geometry.setAttribute('lamps',lamps)
   const rain={value:0}
   const mesh=new T.InstancedMesh(geometry,new T.ShaderMaterial({
+    defines:{BEAM_REACH:spillReach.toFixed(1)},
     uniforms:{rain},transparent:true,depthWrite:false,blending:T.AdditiveBlending,
     polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1,
     vertexShader:`
       attribute vec4 lamps;
       uniform float rain;
-      varying vec2 beam;
+      varying vec3 beam;
       varying vec3 light;
       void main(){
         bool front=position.z<0.;
         float t=position.y;
-        float reach=front?11.8:2.7+rain*.95+abs(lamps.w)*.8;
-        float span=lamps.x+(front?1.2+t*3.7:1.05+t*.65);
+        float reach=front?BEAM_REACH:2.7+rain*.95+lamps.w*.8;
+        float span=lamps.x+(front?1.42+t*4.7:1.05+t*.65);
         float x=span*position.x;
-        beam=vec2(x,t);
+        beam=vec3(x,t,span);
         light=vec3(lamps.x,lamps.z*(1.+rain*.38),front?-1.:lamps.w);
         vec3 p=vec3(x,.04,position.z*(lamps.y-.24+t*reach));
         gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(p,1.);
       }`,
     fragmentShader:`
-      varying vec2 beam;
+      ${trafficBeam}
+      varying vec3 beam;
       varying vec3 light;
       void main(){
         float t=beam.y;
-        bool front=light.z<0.;
-        float spread=front?.46+t*2.45:.32+t*.56;
-        float twin=(abs(beam.x)-light.x*(1.+.26*t))/spread;
-        float pool=exp(-twin*twin)*smoothstep(0.,front?.19:.24,t)*(1.-smoothstep(.04,1.,t));
-        vec3 tint=front?vec3(.83,.91,1.)*.079:vec3(1.,.024,.008)*(.033+light.z*.12);
-        gl_FragColor=vec4(tint,pool*light.y);
+        float pool;
+        vec3 tint;
+        if(light.z<0.){
+          pool=trafficBeam(beam.x,t*BEAM_REACH,light.x,BEAM_REACH);
+          tint=vec3(.042,.05,.056);
+        }else{
+          float twin=(abs(beam.x)-light.x*(1.+.26*t))/(.32+t*.56);
+          pool=exp(-twin*twin)*smoothstep(0.,.24,t)*(1.-smoothstep(.04,1.,t));
+          tint=vec3(1.,.002,.0007)*(.012+light.z*.21);
+        }
+        float edge=1.-smoothstep(.74*beam.z,beam.z,abs(beam.x));
+        gl_FragColor=vec4(tint,(light.z<0.?.53:.3)*pool*light.y*edge);
+        #include <colorspace_fragment>
       }`
   }),capacity)
-  mesh.name='Gotham · passing headlights and stop lamps'
+  mesh.name='Traffic · passing headlights and stop lamps'
   mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
   mesh.visible=mesh.frustumCulled=false
   mesh.renderOrder=2
@@ -117,15 +131,15 @@ export function trafficSpill(root,capacity){
   const matrix=new T.Matrix4(),angles=new T.Euler(0,0,0,'YXZ')
   let count=0
   return {
-    contact:patches.bind,
+    contact:patches?.bind,
     write(car,x,y,z,fraction,strength){
       const yaw=T.MathUtils.lerp(car.prevYaw,car.yaw,fraction)
       matrix.makeRotationFromEuler(angles.set(car.groundPitch,yaw,car.groundRoll)).setPosition(x,y,z)
       mesh.setMatrixAt(count,matrix)
-      lamps.setXYZW(count++,car.spec.width*.39,car.spec.length*.5,strength,car.braking?1:0)
+      lamps.setXYZW(count++,lampSpacing(car.spec),car.spec.length*.5,strength,car.braking?1:0)
     },
     finish(wet,warm){
-      patches.finish()
+      patches?.finish()
       rain.value=wet?1:0
       mesh.visible=warm||count>0
       mesh.count=count

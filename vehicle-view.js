@@ -183,8 +183,8 @@ async function rigVehicle(model,spec,mirrorMap,cabinData,images,remote){
     spec.id==='raptor'?raptorDisplay(model):null
   const mirrors=[]
   const liveMirror=spec.rig!=='sketchfab-r35'&&mirrorMap?new T.MeshBasicMaterial({map:mirrorMap,color:0xc0cede,side:T.DoubleSide}):null
-  const headlights={value:0}
-  let stopping,exteriorMirror=false
+  const switches={headlights:{value:0},stopping:{value:0},reverse:{value:0}}
+  let exteriorMirror=false
   model.traverse(item=>{
     if(!item.isMesh) return
     compactIndices(item.geometry)
@@ -208,7 +208,7 @@ async function rigVehicle(model,spec,mirrorMap,cabinData,images,remote){
     if(name==='Glass'){m.color.set('#071326');m.metalness=.29;m.roughness=.155;m.opacity=.82;m.depthWrite=false}
     if(name==='Paint'||name==='Glass')glossyFinish(m,name==='Paint')
     if(name==='LampCover'){m.color.set('#091122');m.metalness=.3;m.roughness=.13;m.opacity=.3;m.depthWrite=false}
-    if(name==='Texture'){stopping=lampInserts(m,headlights);m.clearcoat=.23;m.clearcoatRoughness=.27;m.roughness=.49;m.metalness=.52;m.normalScale.set(.6,.6)}
+    if(name==='Texture'){lampInserts(m,switches);m.clearcoat=.23;m.clearcoatRoughness=.27;m.roughness=.49;m.metalness=.52;m.normalScale.set(.6,.6)}
     if(name==='Carbon'){m.color.set('#777f89');m.roughness=.39;m.metalness=.17}
     if(name==='Glossy_Black'){m.roughness=.31;m.metalness=.28}
     if(name.includes('LEATHER'))m.color.set(name.includes('GREY')?'#474951':'#55565a')
@@ -242,7 +242,7 @@ async function rigVehicle(model,spec,mirrorMap,cabinData,images,remote){
     chassis.add(plate)
     panels.push(plate)
   }
-  const lights=vehicleLamps(spec,chassis,mats,headlights)
+  const lights=vehicleLamps(spec,chassis,mats,switches)
   const exhaust=spec.exhausts?.length?exhaustEffects(chassis,root,spec.exhausts,!!spec.rocket):null
   const damage=remote?{damaged:false,dent(){},repair(){}}:bodyDamage(spec,panels,exhaust)
   const steeringColumn=new T.Group()
@@ -439,7 +439,6 @@ async function rigVehicle(model,spec,mirrorMap,cabinData,images,remote){
       }
       tach.rotation.z=car.rpm/8000*3.58
       speedo.rotation.z=car.speed*3.6/340*5.12
-      if(stopping)stopping.value=+car.braking
       if(ride){
         chassis.position.y=ride.heave
         chassis.rotation.set(ride.pitch,0,ride.roll)

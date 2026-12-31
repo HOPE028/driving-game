@@ -12,7 +12,7 @@ export function trafficSpray(root,layout){
   const ride={road:{},contacts:[],normal:[1,1,1,1]}
   let count=0,blend=1,trip
   const sample=(a,b)=>a+(b-a)*blend
-  const passing={spray(emit){
+  const passing={forEachSolid(emit){
     for(let i=0;i<count;i++){
       const car=closest[i],{spec}=car
       let pose=poses.get(car)

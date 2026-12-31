@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {r35Projectors} from './headlights.js'
 import {mountRear} from './cameras.js'
 import {clearFinish,coatWear,fresnel} from './surface-light.js'
 import {paintWear,wearNoise} from './paint-wear.js'
@@ -161,34 +162,39 @@ export function makePlate(y=.53,z=-2.341){
 
 // Pick the light clusters in the supplied exterior atlas by their location.
 // The original lens, recess and projector geometry remains intact.
-export function lampInserts(material,headlights){
-  const stopping={value:0}
+export function lampInserts(material,switches){
   material.onBeforeCompile=shader=>{
-    shader.uniforms.stopping=stopping
-    shader.uniforms.headlights=headlights
+    Object.assign(shader.uniforms,switches)
     shader.vertexShader='varying vec3 bulb;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nbulb=position;')
-    shader.fragmentShader='varying vec3 bulb;uniform float stopping,headlights;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+    shader.fragmentShader=`
+      varying vec3 bulb;
+      uniform float stopping,headlights,reverse;
+      ${r35Projectors}
+    `+shader.fragmentShader.replace('#include <opaque_fragment>',`
       vec3 p=vec3(abs(bulb.x),bulb.y,bulb.z);
       if(p.z>1.8){
-        float dip=distance(p,vec3(.631,.668,1.985));
+        vec2 face=projectors(p-vec3(.631,.668,1.980));
         float row=.345+(p.x-.725)*.071;
         float y=abs(p.y-row);
         float led=distance(p.xz,vec2(.725,2.126));
         float strip=step(.623,p.x)*step(p.x,.822)*step(led,.113)*step(y,.029);
-        float brightness=(1.-smoothstep(.037,.046,dip))*(1.2+headlights*6.)+strip*1.95;
-        outgoingLight+=vec3(.69,.88,1.)*brightness*smoothstep(.26,.68,diffuseColor.g+.09);
+        float brightness=headlights*dot(face,vec2(3.8,2.1))+strip*1.95;
+        outgoingLight+=vec3(.61,.82,1.)*brightness*smoothstep(.26,.68,diffuseColor.g+.09);
       }
       if(p.z< -2.05){
         float outer=length((p.xy-vec2(.687,.870))*vec2(.94,1.));
         float inner=length((p.xy-vec2(.480,.849))*vec2(.955,1.));
         float lens=min(outer/.095,inner/.074);
         if(lens<1.){
-          outgoingLight*=vec3(.48,.23,.24);
-          outgoingLight+=vec3(1.,.004,.009)*(.09+stopping*.5+smoothstep(.58,.81,lens)*(.25+headlights*.45+stopping*1.6));
+          float ring=smoothstep(.58,.81,lens);
+          float clear=(1.-smoothstep(.029,.037,inner))*smoothstep(.26,.60,diffuseColor.g);
+          outgoingLight*=mix(vec3(.48,.23,.24),vec3(.8),clear);
+          outgoingLight+=vec3(1.,.004,.009)*(.035+stopping*.11+ring*(.25+headlights*.45+stopping*1.6))*(1.-clear);
+          float reflector=.29+1.9*exp2(-3200.*inner*inner);
+          outgoingLight+=vec3(1.,.96,.88)*clear*reverse*reflector;
         }
       }
       #include <opaque_fragment>
     `)
   }
-  return stopping
 }

@@ -15,6 +15,7 @@ import {
 } from './scenery.js';
 import { createShadowGround } from './shadow-ground.js';
 import { bindWeather } from './wet-weather.js';
+import { raceLamps } from './road-lamps.js';
 import { mapLighting } from './night-lighting.js';
 import { streetLights } from './street-lights.js';
 import { circuitCover } from './circuit-cover.js';
@@ -664,7 +665,9 @@ export function createCircuit(scene,id='tsukuba',variant=null) {
     streets.selectTrees(frustum,camera,helpers);
   }:null);
   const lamps=batches.lamps?.length?streetLights(scene,weather.reflected,batches.lamps,null,id!=='monaco'):null;
+  const updateRivals=raceLamps(meshes);
   const lighting=mapLighting(meshes,scene.children.slice(firstObject),lamps);
+  lighting.updateRivals=updateRivals;
   const gravelBed=track.surface||id==='bahrain' ? movingGravel(scene,track,batches.detail,shadowGround,lighting) : null;
   return {...track,...weather,lighting,mapDetail:map?'max':'performance',streets,gravelBed,occluders:batches.occluders,shadowGround,sunDirection:batches.sun,dispose(){
     removeCulling();

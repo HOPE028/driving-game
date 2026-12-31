@@ -1,4 +1,4 @@
-import * as T from 'three'
+import * as T from './vendor/three.core.min.js'
 
 // Measured on the imported lenses in the sprung chassis frame. +X left,
 // +Y up, +Z forward, metres from the axle midpoint. The single-seater has
@@ -39,7 +39,7 @@ export const headlampPosition=spec=>clusters[spec.id][0]
 // One depth-tested draw per car, including the cheaper shells in the rear
 // camera. Fade by viewing angle in chassis space so a driver's own lamps
 // can't shine back into the cockpit, even on a steep hill or during a roll.
-export function lampGlow(spec,traffic){
+export function lampGlow(spec,traffic,{front=false,reverse=false}={}){
   const coordinates=[]
   for(const [x,y,z] of spec.lamps??clusters[spec.id]){
     const offset=z+(z>0?.02:-.045)
@@ -55,7 +55,8 @@ export function lampGlow(spec,traffic){
   const geometry=traffic?new T.InstancedBufferGeometry():new T.BufferGeometry()
   geometry.setAttribute('position',new T.Float32BufferAttribute(coordinates,3))
   const viewport=new T.Vector4()
-  const uniforms={viewport:{value:viewport},stopping:{value:0},reverseStart:{value:reverseStart}}
+  const uniforms={viewport:{value:viewport},stopping:{value:0},reverseStart:{value:reverseStart},
+    fallback:{value:new T.Vector2(front?0:1,reverse?0:1)}}
   if(traffic){
     // Reuse an existing instance stream, undoing the compact export's
     // local transform and half turn to get back to the chassis frame.
@@ -65,7 +66,7 @@ export function lampGlow(spec,traffic){
   }
   const material=new T.ShaderMaterial({
     transparent:true,depthWrite:false,blending:T.AdditiveBlending,
-    uniforms,defines:traffic?{TRAFFIC:1}:spec.id==='batmobile'?{BAR_LIGHTS:1}:{},
+    uniforms,defines:traffic?{TRAFFIC:1}:{},
     vertexShader:`
       #ifdef TRAFFIC
         attribute mat4 trafficPose;
@@ -75,74 +76,62 @@ export function lampGlow(spec,traffic){
       uniform vec4 viewport;
       uniform float stopping;
       uniform int reverseStart;
+      uniform vec2 fallback;
       varying vec3 tint;
-      varying float strength;
-      varying float frontLamp;
+      varying vec2 energy;
       void main(){
         mat4 frame=modelViewMatrix;
         #ifdef TRAFFIC
           frame*=trafficPose*lensBasis;
         #endif
         vec4 p=frame*vec4(position,1.);
-        vec3 axis=normalize(frame[2].xyz)*sign(position.z);
-        float facing=dot(axis,normalize(-p.xyz));
+        vec3 eye=normalize(-p.xyz);
+        float facing=dot(normalize(frame[2].xyz),eye)*sign(position.z);
         bool front=position.z>0.;
-        frontLamp=front?1.:0.;
-        tint=front?vec3(.76,.90,1.):vec3(1.,.006,.002);
-        float rear=.31+.49*stopping;
-        float metres=front?1.82:1.16;
-        float minimum=5.;
+        bool reverse=false;
+        float brake=stopping;
+        float level=1.;
+        bool flash=false;
         #ifdef TRAFFIC
           // The half turn maps +X in this frame to the negative X of
           // the left indicator on the compact traffic exports.
-          bool flash=position.x>0.?lightState.x>.5:lightState.y>.5;
-          if(!front&&flash)tint=vec3(1.,.38,.012);
-          rear=flash?.9:.31+.49*lightState.z;
+          flash=position.x>0.?lightState.x>.5:lightState.y>.5;
+          brake=lightState.z;
+          level=lightState.w;
         #else
-          if(gl_VertexID>=reverseStart){
-            tint=vec3(.9,.96,1.);
-            rear=1.2;
-            metres=.84;
-            minimum=10.;
-            #ifdef BAR_LIGHTS
-              metres=.59;
-              rear=.67;
-            #endif
-          }
+          reverse=gl_VertexID>=reverseStart;
         #endif
-        strength=smoothstep(.12,.94,facing)*(front?1.:rear);
-        p.xyz-=normalize(p.xyz)*.06;
+        tint=flash?vec3(1.,.36,.008):front?vec3(.82,.91,1.):
+             reverse?vec3(1.,.97,.91):vec3(1.,.008,.003);
+
+        // The lens remains visible above the dipped beam. Only the
+        // glare is strongly directional, especially above the cutoff.
+        float elevation=dot(normalize(frame[1].xyz),eye);
+        float direct=smoothstep(.84,.997,facing)*(1.-smoothstep(.015,.22,elevation));
+        float glare=front?.18+.82*direct:reverse?.27:.28+.54*brake;
+        if(flash)glare=.68;
+        float visible=smoothstep(.18,.86,facing)*level*(1.-smoothstep(142.,310.,-p.z));
+        p.xyz+=eye*.012;
         gl_Position=projectionMatrix*p;
-        #ifdef TRAFFIC
-          // Keep a small core visible when an oncoming lamp shrinks
-          // below a pixel. Attenuate the glow into the distance.
-          float farLamp=smoothstep(22.,94.,-p.z);
-          minimum=max(6.,(front?15.:11.)*min(1.85,viewport.w/720.));
-          strength*=lightState.w*(1.+.36*farLamp)*(1.-smoothstep(142.,310.,-p.z));
-        #endif
-        gl_PointSize=clamp(.5*viewport.w*projectionMatrix[1][1]*metres/max(.1,-p.z),minimum,220.);
+        float metres=front?.74:reverse?.36:.49;
+        float pixels=.5*viewport.w*projectionMatrix[1][1]*metres/max(.1,-p.z);
+        gl_PointSize=clamp(pixels,clamp(viewport.w/76.,8.,16.),220.);
+        // Detailed lenses emit their own light. Preserve a small core
+        // on simplified exteriors and when the lens is subpixel.
+        float unresolved=1.-smoothstep(7.,24.,pixels);
+        float core=front?fallback.x*(.64+.46*direct):reverse?.96*fallback.y:0.;
+        float farCore=front?1.32:reverse?1.:glare;
+        energy=visible*vec2(glare,mix(core,farCore,unresolved));
       }`,
     fragmentShader:`
       varying vec3 tint;
-      varying float strength;
-      varying float frontLamp;
+      varying vec2 energy;
       void main(){
         vec2 p=2.*gl_PointCoord-1.;
-        float r=length(p);
-        float halo=.36*exp(-3.4*r)+1.48*exp(-143.*r*r);
-        float streak=.18*exp(-abs(p.y)*50.-r*3.8);
-        #ifdef BAR_LIGHTS
-          // Only a soft spill. The four actual lenses provide the cores.
-          if(frontLamp>.5){
-            halo=.21*exp(-dot(p*vec2(3.,5.),p*vec2(3.,5.)));
-            streak=0.;
-          }else{
-            vec2 lens=p*vec2(4.1,7.2);
-            halo=.43*exp(-dot(lens,lens))+.13*exp(-9.*r*r);
-            streak=.095*exp(-abs(p.y)*68.-r*4.6);
-          }
-        #endif
-        gl_FragColor=vec4(tint,strength*(halo+streak)*(1.-smoothstep(.72,1.,r)));
+        float r2=dot(p,p);
+        float glare=.19/(1.+36.*r2)+.057*exp2(-dot(p*p,vec2(7.,265.)));
+        float core=exp2(-64.*r2);
+        gl_FragColor=vec4(tint,dot(energy,vec2(glare,core))*(1.-smoothstep(.36,1.,r2)));
         #include <colorspace_fragment>
       }`
   })
@@ -162,50 +151,79 @@ export function lampGlow(spec,traffic){
   return points
 }
 
+// Lens faces on the supplied GT-R, in metres relative to the low beam.
+// The outer two sit progressively deeper in the swept-back housing.
+export const r35Projectors=`
+  float projectorFace(vec3 offset,float radius){
+    float r2=dot(offset.xy,offset.xy)/(radius*radius);
+    float bowl=exp2(-3.8*r2)+.09*exp2(-.81*r2);
+    return bowl*(1.-smoothstep(.026,.051,abs(offset.z)));
+  }
+  vec2 projectors(vec3 delta){
+    float dip=projectorFace(delta,.039);
+    float pair=projectorFace(delta-vec3(.067,.024,-.066),.027)
+              +projectorFace(delta-vec3(.129,.035,-.102),.026);
+    return vec2(dip,pair);
+  }
+`
+
 // Shared finishes also cover unrelated body trim. Illuminate just the
-// two projectors, using the local coordinates of the original geometry.
-export function projector(material,center,scale=1){
+// projectors, using the local coordinates of the original geometry.
+export function projector(material,center,scale=1,r35=false){
   const level={value:0}
   // The compact LaFerrari batches a wheel and the projector together.
   const base=material.onBeforeCompile,key=material.customProgramCacheKey()
-  material.customProgramCacheKey=()=>key+'-projector'
+  material.customProgramCacheKey=()=>key+(r35?'-r35-projectors':'-projector')
   material.onBeforeCompile=(shader,renderer)=>{
     base.call(material,shader,renderer)
     shader.uniforms.lampCenter={value:new T.Vector4(center.x,center.y,center.z,scale)}
     shader.uniforms.lampLevel=level
     shader.vertexShader='varying vec3 lensPoint;\n'+shader.vertexShader.replace(
       '#include <begin_vertex>','#include <begin_vertex>\nlensPoint=position;')
-    shader.fragmentShader='uniform vec4 lampCenter; uniform float lampLevel; varying vec3 lensPoint;\n'+
+    shader.fragmentShader=(r35?r35Projectors:'')+'uniform vec4 lampCenter; uniform float lampLevel; varying vec3 lensPoint;\n'+
       shader.fragmentShader.replace('#include <opaque_fragment>',`
         vec3 delta=(vec3(abs(lensPoint.x),lensPoint.yz)-lampCenter.xyz)*lampCenter.w;
-        outgoingLight+=vec3(.72,.88,1.)*lampLevel*(1.-smoothstep(.039,.054,length(delta*vec3(1.,1.,.34))));
+        if(lampLevel>0.&&dot(delta,delta)<.06){
+          ${r35?`
+            // Phone exteriors face -Z. AI shells face +Z.
+            delta.z*=sign(lampCenter.z);
+            float lens=dot(projectors(delta),vec2(.74,.48));
+          `:`
+            vec3 d=delta*vec3(1.,1.,.34);
+            float lens=exp2(-1400.*dot(d,d));
+          `}
+          outgoingLight+=vec3(.66,.84,1.)*lens*lampLevel;
+        }
         #include <opaque_fragment>
       `)
   }
   return level
 }
 
-export function vehicleLamps(spec,chassis,mats,headlights){
-  const glow=lampGlow(spec)
-  chassis.add(glow)
+export function vehicleLamps(spec,chassis,mats,switches){
   const lamp=mats.Headlight??mats.LuzDelantera??(spec.id==='countach'?mats.Source5:null)
   const daytime=lamp?.emissiveIntensity
   const insert=spec.id==='laferrari'?projector(mats.Dark,new T.Vector3(.77,.55,1.890)):
     spec.id==='gt3rs'?projector(mats.Source15,new T.Vector3(.695,.675,1.687)):null
-  let braking=false,reversing=false
+  const glow=lampGlow(spec,null,{
+    front:!!lamp||!!insert||spec.id==='r35'||spec.id==='batmobile',
+    reverse:!!mats.Reverse||spec.id==='r35'
+  })
+  chassis.add(glow)
+  const {headlights,stopping,reverse}=switches
   function update(){
-    const on=headlights.value
+    const on=headlights.value,braking=stopping.value,reversing=reverse.value
     glow.setLights(on,braking,reversing)
     if(mats.Reverse)mats.Reverse.emissiveIntensity=reversing?3.1:0
     if(mats.Running)mats.Running.emissiveIntensity=braking?4.1:on?1.18:.07
     if(mats.Tail)mats.Tail.emissiveIntensity=braking?5:on?1.12:.42
-    // The GT-R rings and the formula rain lamps double as running lights.
-    if(mats.Brake)mats.Brake.emissiveIntensity=braking?14:on&&!mats.Tail?1.45:.58
+    // The formula rain lamps double as running lights.
+    if(mats.Brake)mats.Brake.emissiveIntensity=braking?14:spec.id==='r35'?0:on&&!mats.Tail?1.45:.58
   }
   return {
-    rear(stop,reverse){
-      braking=stop
-      reversing=reverse
+    rear(stop,backing){
+      stopping.value=stop?1:0
+      reverse.value=backing?1:0
       update()
     },
     switchLights(on){

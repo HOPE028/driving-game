@@ -120,12 +120,17 @@ test('moving pools interpolate the nearest eight upright traffic poses and relea
     groundY:9,prevGroundY:8,spec:{length:4,width:2},braking:i===12}))
   cars[14].overturned=true
   cars[13].lift=1
+  cars[12].groundPitch=Math.atan(.08)
+  cars[12].spec.id='r35'
   lamps.update({cars},100,-5,.25)
-  const {nearLights,lightAxes,lightCount}=lamps.uniforms
+  const {nearLights,lightAxes,lightGrades,lightCount}=lamps.uniforms
   assert.equal(lightCount.value,8)
   assert.deepEqual([...nearLights.value.slice(0,4)],[101.25,8.25,-6,1])
   assert.equal(nearLights.value[28],108.25)
   assert.equal(lightAxes.value[1],-1)
+  assert.ok(Math.abs(lightAxes.value[3]-.631)<1e-5)
+  assert.ok(Math.abs(lightGrades.value[0]-.08)<1e-5)
+  assert.equal(lightGrades.value[1],0)
   lamps.update({cars},-10,-5,.25)
   assert.equal(lightCount.value,0)
 })

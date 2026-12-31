@@ -7,7 +7,7 @@ import {RenderPose,wheelSpin} from './motion.js'
 import {formulaWheelAngle} from './formula-physics.js'
 import {ghostOpacity} from './race-contact.js'
 import {shell} from './vehicle-shell.js'
-import {lampGlow} from './headlights.js'
+import {lampGlow,projector} from './headlights.js'
 
 function exterior(view){
   const parts=[]
@@ -81,6 +81,7 @@ export class AIView{
     // Batch distant wheels with the body, including in the rear camera.
     this.far=batched(model,decals)
     this.detail=trimMaterial()
+    if(spec.id==='r35')this.projectors=projector(this.detail,new T.Vector3(.631,.668,1.980),1,true)
     light?.(this.detail,inks)
     const profile=createShadowProfile(playerView)
     this.shade=contactShadow(spec,playerView.wheelCenters)
@@ -94,7 +95,7 @@ export class AIView{
       paint.name='Paint'
       light?.(paint,inks)
       const body=new T.Mesh(this.near,solid)
-      const glow=lampGlow(spec)
+      const glow=lampGlow(spec,null,{front:!!this.projectors})
       body.add(glow)
       const reflection=bot.car.wetness?puddleCar(world.track,body,this.far):null
       group.add(body)
@@ -117,6 +118,7 @@ export class AIView{
   }
   update(player,fraction){
     const night=!!this.world.scene.userData.night
+    if(this.projectors)this.projectors.value=night?5:0
     for(const rival of this.grid){
       const {bot,group,body,tires,shadow,lamps,glow,ghost,solid,pose,reflection}=rival
       // Never interpolate across a repair and sweep through the pack.
@@ -159,7 +161,7 @@ export class AIView{
       }
     }
   }
-  spray(emit){
+  forEachSolid(emit){
     for(const {bot,body,ghost,pose} of this.grid){
       if(!bot.finish&&body.material!==ghost)emit(pose.car)
     }

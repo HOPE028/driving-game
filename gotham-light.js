@@ -7,7 +7,6 @@ import {overheadLight} from './gotham-underpass.js'
 import {lampShader} from './gotham-lamplight.js'
 import {Batch} from './scenery.js'
 import {mapLighting} from './night-lighting.js'
-import {headlampPosition,tailLampPosition,reverseLampPosition} from './headlights.js'
 import {cityCamera} from './monaco-post.js'
 import {copySceneLights,streetProbe,coat,glazing,wetFinish} from './monaco-reflections.js'
 import {createTunnelEcho} from './monaco-audio.js'
@@ -250,28 +249,6 @@ const masonry=`
   outgoingLight*=mix(1.,(.73*porous+.27)*(1.-.43*seam),notLamp);
 `
 
-// Both lenses point back along the chassis, including on grades.
-// Fade the pair at grazing angles and bound the spill to a few metres.
-const rearLamps=`
-  uniform vec4 tailLamp,reverseLamp;
-  float rearPool(vec3 body,vec4 lamp){
-    vec2 side=body.x+vec2(-lamp.x,lamp.x);
-    vec2 offset=body.yz-lamp.yz;
-    vec2 dist2=side*side+dot(offset,offset);
-    vec2 fade=max(vec2(0.),1.-dist2/30.25);
-    float facing=smoothstep(.01,.92,-offset.y);
-    return lamp.w*facing*dot(fade,fade/(.52+dist2));
-  }
-`
-const rearSpill=`
-  vec3 body=(worldToCar*vec4(street,1.)).xyz;
-  if(body.z< -1.8&&body.z> -8.5&&abs(body.x)<6.5){
-    vec3 spill=vec3(1.,.016,.004)*rearPool(body,tailLamp);
-    if(reverseLamp.w>0.)spill+=vec3(.83,.92,1.)*rearPool(body,reverseLamp);
-    outgoingLight+=spill*(.024+daylightColor/(1.+2.*daylightColor));
-  }
-`
-
 // Light the actual road, including stripes and kerbs. The first part
 // of the jet is much hotter, and the tip moves with thrust and drift.
 const jetLamps=`
@@ -324,7 +301,6 @@ const area=texture=>texture.userData.lightArea??new T.Vector4(2330,1840,1/5120,-
 
 export function illumination(meshes,map,scans,ultra=false,weather){
   const detail={},puddle=weather?puddleVehicle():null
-  const tailLamp={value:new T.Vector4(0,0,0,0)},reverseLamp={value:new T.Vector4(0,0,0,0)}
   const jetOrigin={value:new T.Vector4(0,0,0,0)},jetAxis={value:new T.Vector3()}
   for(const [name,image] of Object.entries(scans??{})){
     const tex=new T.Texture(image)
@@ -355,16 +331,14 @@ export function illumination(meshes,map,scans,ultra=false,weather){
     const cover=key!=='city'&&map.userData.cover
     const floor=['road','paint','walk','lawn','sand'].includes(key)
     const elevated=map.userData.elevated&&['road','paint','metal','hardware'].includes(key)
-    const rear=['road','paint','walk','metal','props','hardware'].includes(key)
-    const jet=rear&&floor
-    mat.userData.nightEmission='outgoingLight=daylightColor;'+(rear?rearSpill:'')+(jet?jetSpill:'')
+    const jet=['road','paint','walk'].includes(key)
+    mat.userData.nightEmission='outgoingLight=daylightColor;'+(jet?jetSpill:'')
     mat.customProgramCacheKey=()=>key+(cover?'-covered':'')+'-gotham-light'+(map.userData.lightArea?'-county':'')+(scans?'-scans':'')+(county?'-depth':'')+(ultra?'-ultra':'')+
       (elevated?'-deck':'')+(carGlass?'-probe':'')
     mat.onBeforeCompile=(shader,renderer)=>{
       const pos='varying vec3 street,localSurface;\n'+(tracks?'varying vec4 wheelPath;\n':'')
       Object.assign(shader.uniforms,detail)
       if(floor||car)Object.assign(shader.uniforms,searchlight(map))
-      if(rear)Object.assign(shader.uniforms,{tailLamp,reverseLamp})
       if(jet)Object.assign(shader.uniforms,{jetOrigin,jetAxis})
       shader.uniforms.lightPlan={value:map}
       shader.uniforms.lightArea={value:area(map)}
@@ -399,7 +373,7 @@ export function illumination(meshes,map,scans,ultra=false,weather){
         ${tracks?trafficCoordinates:''}
       `)
       const fault=floor&&map.userData.fault
-      shader.fragmentShader=pos+(rear?rearLamps:'')+(jet?jetLamps:'')+(key==='road'&&weather?jetReflection:'')+
+      shader.fragmentShader=pos+(jet?jetLamps:'')+(key==='road'&&weather?jetReflection:'')+
         (floor?'#define GOTHAM_GROUND\n'+gothamAir:'')+lampShader(shader,fault)+`
         uniform sampler2D lightPlan;
         ${floor||car?patrolLight:''}
@@ -552,25 +526,13 @@ export function illumination(meshes,map,scans,ultra=false,weather){
     }
   }
   const lighting=mapLighting(meshes,surfaces.map(key=>meshes[key]))
-  // Share the fitted lamp locations with the wet-road projection.
-  const rig={puddle,head:new T.Vector4(),tail:tailLamp.value,reverse:reverseLamp.value,frame:null}
-  let vehicle
+  const rear=lighting.rear
   lighting.rear=(car,enabled,chassis,body,exhaust)=>{
     jetOrigin.value.w=0
     if(car.rocketBurn)exhaust?.projectJet(jetOrigin.value,jetAxis.value)
+    const rig=rear(car,enabled,chassis)
     rig.body=body
-    rig.frame=chassis.matrixWorld
-    if(car.spec!==vehicle){
-      vehicle=car.spec
-      rig.head.set(...headlampPosition(vehicle),0)
-      tailLamp.value.set(...tailLampPosition(vehicle),0)
-      reverseLamp.value.set(...reverseLampPosition(vehicle),0)
-    }
-    rig.head.w=enabled?.95:0
-    tailLamp.value.w=car.braking?2.05:enabled?.215:0
-    const reversing=car.reversing??car.gear<0
-    // The central reverse light contributes once to the symmetric pair.
-    reverseLamp.value.w=reversing?(reverseLamp.value.x===0?.9:1.8):0
+    rig.puddle=puddle
     return rig
   }
   return {

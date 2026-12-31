@@ -96,7 +96,7 @@ test('rain emission follows elapsed time and shares one bounded buffer across a 
   function simulate(hz){
     const f=fixture(),{car,spray}=f
     const cars=Array.from({length:6},(_,i)=>driver(3*(i+1)))
-    const rivals={spray(emit){
+    const rivals={forEachSolid(emit){
       for(const bot of cars)emit(bot,bot.suspension)
     }}
     for(let i=0;i<hz;i++)spray.update(car,1/hz,rivals)

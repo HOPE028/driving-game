@@ -1,6 +1,7 @@
 import {waterLight} from './wave-light.js'
 import {DataTexture,LinearFilter,LinearMipmapLinearFilter,RepeatWrapping} from './vendor/three.core.min.js'
 import {sunDirection,moonDirection} from './effects.js'
+import {lampLimit,movingLamps,passingLamps} from './road-lamps.js'
 
 // Storefront light on the pavement. Bake the actual tenant colours and
 // locations into a two-metre grid once. No per-shop draw calls or lights.
@@ -39,17 +40,15 @@ export function tenantLight(){
 
 // Work on the closest vehicles only. The same interpolated axle centres
 // drive the render instances, pools on the ground and wet light streaks.
-const limit=8
 export function trafficLamps(){
-  const lights=new Float32Array(limit*4),axes=new Float32Array(limit*4)
-  const closest=new Array(limit),ranges=new Float32Array(limit)
-  const uniforms={nearLights:{value:lights},lightAxes:{value:axes},lightCount:{value:0}}
-  return {uniforms,update(traffic,x,z,alpha){
+  const batch=movingLamps()
+  const closest=new Array(lampLimit),ranges=new Float32Array(lampLimit)
+  return {uniforms:batch.uniforms,update(traffic,x,z,alpha){
     let count=0
     for(const car of traffic.cars){
       const d=(car.x-x)**2+(car.z-z)**2
-      if(d>84**2||car.overturned||car.lift>.28||count===limit&&d>=ranges[limit-1])continue
-      let i=Math.min(count,limit-1)
+      if(d>84**2||car.overturned||car.lift>.28||count===lampLimit&&d>=ranges[lampLimit-1])continue
+      let i=Math.min(count,lampLimit-1)
       while(i>0&&d<ranges[i-1]){
         closest[i]=closest[i-1]
         ranges[i]=ranges[i-1]
@@ -57,56 +56,28 @@ export function trafficLamps(){
       }
       closest[i]=car
       ranges[i]=d
-      if(count<limit)count++
+      if(count<lampLimit)count++
     }
-    uniforms.lightCount.value=count
+    batch.reset()
     for(let i=0;i<count;i++){
-      const car=closest[i],j=4*i
+      const car=closest[i]
       const sample=(last,now)=>last+(now-last)*alpha
-      const yaw=sample(car.prevYaw,car.yaw)
-      lights[j]=sample(car.prevX,car.x)
-      lights[j+1]=sample(car.prevGroundY,car.groundY)
-      lights[j+2]=sample(car.prevZ,car.z)
-      lights[j+3]=car.braking?1:.23
-      axes[j]=-Math.sin(yaw)
-      axes[j+1]=-Math.cos(yaw)
-      axes[j+2]=car.spec.length*.48
-      axes[j+3]=car.spec.width*.35
+      batch.add(car.spec,car.braking,sample(car.prevX,car.x),sample(car.prevGroundY,car.groundY),
+        sample(car.prevZ,car.z),sample(car.prevYaw,car.yaw),Math.tan(car.groundPitch??0))
     }
   }}
 }
 
 const pools=`
+  ${passingLamps}
   uniform sampler2D tenantPlan;
-  uniform vec4 nearLights[${limit}],lightAxes[${limit}];
-  uniform int lightCount;
   vec3 pavementLight(vec3 p,vec3 albedo,float wet){
     vec3 colour=vec3(0.);
     if(max(abs(p.x),abs(p.z))<723.){
       vec3 tenant=texture2D(tenantPlan,.5+p.xz/1536.).rgb;
       colour+=tenant*(.035+.034*wet+albedo*.59);
     }
-    for(int i=0;i<${limit};i++){
-      if(i>=lightCount)break;
-      vec4 lamp=nearLights[i];
-      vec3 delta=p-lamp.xyz;
-      if(dot(delta.xz,delta.xz)>39.*39.||abs(delta.y)>3.)continue;
-      vec4 axis=lightAxes[i];
-      float depth=dot(delta.xz,axis.xy);
-      float across=abs(dot(delta.xz,vec2(-axis.y,axis.x)));
-      float s=depth-axis.z;
-      if(s>0.){
-        float w=.63+.21*s;
-        float u=(across-axis.w)/w;
-        float beam=exp2(-2.5*u*u)*(1.-smoothstep(7.,36.,s))*smoothstep(.3,3.6,s);
-        colour+=beam*(albedo*.74+.024)*vec3(.76,.91,1.);
-      }else if(depth< -axis.z){
-        float a=depth+axis.z,b=across-axis.w;
-        float red=exp2(-a*a*.45-b*b*1.62)*lamp.w;
-        colour+=vec3(.36,.014,.007)*red*(.75+wet);
-      }
-    }
-    return colour;
+    return colour+passingLight(p,albedo,wet);
   }
 `
 

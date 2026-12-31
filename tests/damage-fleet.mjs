@@ -483,17 +483,30 @@ function checkLamps(spec,view){
   const car=new Vehicle(spec,view.wheelCenters)
   const rear=view.mats.Tail??view.mats.Brake
   const glow=view.chassis.getObjectByName('Lamp glow')
+  const inserts={uniforms:{},vertexShader:'',fragmentShader:''}
+  if(spec.id==='r35'){
+    view.mats.Texture.onBeforeCompile(inserts)
+    assert.deepEqual(glow.material.uniforms.fallback.value.toArray(),[0,0])
+  }
   view.pose(car)
   const low=rear.emissiveIntensity
   assert.equal(glow.visible,false)
   view.setHeadlights(true)
   const lit=rear.emissiveIntensity
   assert.ok(glow.visible&&lit>low)
+  if(spec.id==='r35'){
+    assert.equal(inserts.uniforms.headlights.value,1)
+    assert.equal(view.mats.Brake.emissiveIntensity,0)
+  }
   const {drawRange,attributes:{position}}=glow.geometry
   const running=drawRange.count
   car.braking=true
   view.pose(car)
   assert.ok(rear.emissiveIntensity>lit)
+  if(spec.id==='r35'){
+    assert.equal(inserts.uniforms.stopping.value,1)
+    assert.ok(view.mats.Brake.emissiveIntensity>lit)
+  }
   car.braking=false
   view.pose(car)
   assert.equal(rear.emissiveIntensity,lit)
@@ -511,6 +524,7 @@ function checkLamps(spec,view){
   assert.ok(car.braking&&!glow.visible)
   drive(60,{brake:1})
   assert.ok(car.gear<0&&glow.visible)
+  if(spec.id==='r35')assert.equal(inserts.uniforms.reverse.value,1)
   assert.equal(rear.emissiveIntensity,low)
   const count=spec.openWheel?1:2
   assert.deepEqual(drawRange,{start:running,count})
@@ -526,6 +540,7 @@ function checkLamps(spec,view){
   assert.ok(car.gear>0&&!glow.visible)
   view.pose({...car,gear:-1})
   view.driving(false)
+  if(spec.id==='r35')assert.equal(inserts.uniforms.reverse.value,0)
   assert.equal(glow.visible,false)
 }
 

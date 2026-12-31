@@ -21,6 +21,53 @@ globalThis.document={createElement:()=>({getContext:()=>({beginPath(){},roundRec
 const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
 const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-5,`${a} differs from ${b}`)
 
+test('Hikari switches between road and instanced beams without changing tyre shadows',async()=>{
+  const file=await readFile(new URL('../models/phone/r35.glb',import.meta.url))
+  const {scene}=await loader.parseAsync(file.buffer.slice(file.byteOffset,file.byteOffset+file.length),'')
+  scene.updateMatrixWorld(true)
+  const spec=CARS.find(s=>s.id==='r35'),grade=Math.atan(.08)
+  const car={spec,x:0,z:-14,prevX:0,prevZ:-16,groundY:2,prevGroundY:1,prevYaw:0,yaw:0,
+    lift:0,prevLift:0,pitch:.18,prevPitch:.17,groundPitch:grade,groundRoll:0,prevRoll:0,roll:.12,
+    wheelAngle:0,prevWheelAngle:0,steering:0,braking:true}
+  const traffic={cars:[car]},root=new Group(),camera=new PerspectiveCamera()
+  let shade=0
+  const prepare=trafficView(root,[{spec,scene}],traffic,null,null,{id:'city',tunnelShade:()=>shade})
+  const draw=(night,enhanced=false,wet=false)=>prepare(camera,traffic,.5,'quality',false,night,false,wet,null,enhanced)
+  const pool=root.children.find(m=>m.geometry.attributes.lamps)
+  const shadow=root.children.find(m=>m.geometry.attributes.contactFade)
+  assert.equal(root.children.length,scene.children.length+2)
+  draw(true)
+  assert.equal(shadow.count,1)
+  assert.equal(pool.count,1)
+  const {lamps}=pool.geometry.attributes
+  near(lamps.getX(0),.631)
+  near(lamps.getW(0),1)
+  const matrix=new Matrix4()
+  pool.getMatrixAt(0,matrix)
+  const ahead=new Vector3(0,0,-10).applyMatrix4(matrix)
+  near(ahead.y,1.5+10*Math.sin(grade))
+  near(ahead.z,-15-10*Math.cos(grade))
+  draw(true,true,true)
+  assert.ok(!pool.visible&&!pool.count)
+  assert.equal(shadow.count,1)
+  draw(false)
+  assert.ok(!pool.visible)
+  shade=.6
+  draw(false,true)
+  near(lamps.getZ(0),.6)
+  shade=0
+  draw(false,false,true)
+  near(lamps.getZ(0),.23)
+  assert.equal(pool.material.uniforms.rain.value,1)
+  car.x=car.prevX=12
+  draw(true)
+  assert.ok(!shadow.visible&&pool.visible,'an approaching car can light the road before entering the picture')
+  car.overturned=true
+  draw(true)
+  assert.ok(!pool.visible)
+  prepare.dispose()
+})
+
 const counts={sti:10,s13:6,r35:18,gt3rs:2,countach:6,aventador:6,laferrari:6,raptor:5}
 for(const id of trafficModels){
   const expected=counts[id]

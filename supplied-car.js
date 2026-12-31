@@ -39,9 +39,9 @@ function splitGlass(mesh) {
 
 function brakeLights(model) {
   const lamp = new T.MeshStandardMaterial({color:0xb50005,emissive:0xff0203})
-  lamp.name = 'Brake'
-  const add = geometry => {
-    const mesh = new T.Mesh(geometry, lamp)
+  lamp.name = 'Tail'
+  const add = (geometry, material=lamp) => {
+    const mesh = new T.Mesh(geometry, material)
     mesh.name = 'Body_LED'
     model.add(mesh)
   }
@@ -50,7 +50,10 @@ function brakeLights(model) {
       add(new T.TorusGeometry(r, .0075, 8, 48).rotateY(-side * tilt).translate(x * side, y, z))
     }
   }
-  add(new T.BoxGeometry(.309,.011,.006).translate(0,1.02,-2.279))
+  // Only the four rings double as running lights.
+  const stop = lamp.clone()
+  stop.name = 'Brake'
+  add(new T.BoxGeometry(.309,.011,.006).translate(0,1.02,-2.279), stop)
 }
 
 export function prepareR35(scene) {
