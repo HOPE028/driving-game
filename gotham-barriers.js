@@ -7,6 +7,12 @@ function key(rail){
   return rail.panelKey??=[a.x,a.y,a.z,b.x,b.y,b.z].map(x=>Math.round(x*1000)).join('/')
 }
 
+// A glancing crossing can reach the end of the next casting several
+// metres from the initial impact. Only share damage across a real joint.
+function joined(a,b){
+  return a===b||Math.abs(a.x-b.x)+Math.abs(a.y-b.y)+Math.abs(a.z-b.z)<.03
+}
+
 function change(piece,broken){
   const {geometry,start,count}=piece,index=geometry.index
   if(broken){
@@ -91,13 +97,18 @@ export class BarrierDamage{
     const dx=(b.x-a.x)/length,dz=(b.z-a.z)/length
     const normal=car.vz*dx-car.vx*dz,speed=Math.abs(normal)
     const nx=-dz*Math.sign(normal),nz=dx*Math.sign(normal)
-    if(hit.nx*nx+hit.nz*nz<.49)return
     const median=rail.median||rail.type==='divider'
-    // Only energy directed into the panel can shear its anchors.
-    // An impact on a seam can take two adjacent panels in one blow.
+    // Breaking the first panel needs enough energy normal to its face.
+    // The exposed end at a freshly sheared joint can then give way even
+    // when the contact solver reports a lengthwise normal on that end.
     const last=this.last
-    const adjacent=last&&time-last.time<.22&&Math.hypot(last.x-hit.x,last.z-hit.z)<5.8&&
-      last.nx*nx+last.nz*nz>.93
+    let end
+    if(last&&time>=last.time&&time<last.clear&&last.median===median&&last.nx*nx+last.nz*nz>.93){
+      if(joined(last.a,a)||joined(last.a,b))end='a'
+      else if(joined(last.b,a)||joined(last.b,b))end='b'
+    }
+    const adjacent=!!end
+    if(!adjacent&&hit.nx*nx+hit.nz*nz<.49)return
     const resistance=rail.open?168000:median?385000:302000
     const threshold=2*resistance/car.spec.massKg
     if(speed<4||!adjacent&&speed*speed<threshold)return
@@ -105,8 +116,18 @@ export class BarrierDamage{
     const gap={x:hit.x,z:hit.z,y:(a.y+b.y)*.5,nx,nz,dx,dz,length,median,time,a}
     this.open.set(id,gap)
     for(const p of this.pieces.get(id)??[])change(p,true)
-    if(!adjacent)this.last=gap
+    // A seam impact can open the gap in either order. Extend only the
+    // end that broke, keeping the original impact time and direction.
     const loss=adjacent?speed*.04:speed-Math.sqrt(speed*speed-.78*threshold)
+    if(adjacent)last[end]=joined(last[end],a)?b:a
+    else{
+      // Use the projected car length across the divider and the speed
+      // left after impact. A shallow crossing takes longer to clear.
+      const s=Math.sin(car.yaw),c=Math.cos(car.yaw)
+      const span=Math.abs(s*nx+c*nz)*car.spec.length+Math.abs(c*nx-s*nz)*car.spec.width
+      const clear=time+Math.min(.5,(span+(rail.spec?.width??.6))/(speed-loss))
+      this.last={a,b,nx,nz,median,time,clear}
+    }
     car.vx-=nx*loss
     car.vz-=nz*loss
     speedAfterImpact(car)

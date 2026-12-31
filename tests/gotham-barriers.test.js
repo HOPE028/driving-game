@@ -11,15 +11,15 @@ import {Batch} from '../scenery.js'
 import {Group} from '../vendor/three.core.min.js'
 
 const spec=CARS.find(c=>c.id==='batmobile')
-function run(layout,road,fraction,speed,side=5,direction=1){
+function run(layout,road,fraction,speed,side=5,direction=1,yaw){
   const p=road.sample(road.length*fraction)
-  const spawn={x:p.x+p.nx*side,z:p.z+p.nz*side,yaw:Math.atan2(-p.nx*direction,-p.nz*direction),level:road.level}
+  const spawn={x:p.x+p.nx*side,z:p.z+p.nz*side,yaw:yaw??Math.atan2(-p.nx*direction,-p.nz*direction),level:road.level}
   const tour=new CityTour([spec],null,{layout,spawn,traffic:'empty'})
   const trial=new TimeTrial(new Vehicle(spec),{...layout,spawn,tour})
   const {car}=trial,hits=[]
   trial.onContact=(x,z,v,kind)=>hits.push({x,z,v,kind})
-  car.vx=p.nx*speed*direction
-  car.vz=p.nz*speed*direction
+  car.vx=-Math.sin(spawn.yaw)*speed
+  car.vz=-Math.cos(spawn.yaw)*speed
   car.speed=car.forwardSpeed=speed
   car.gear=3
   car.rpm=car.roadRpm(3)
@@ -45,6 +45,34 @@ test('a scrape stays solid, but enough energy perpendicular to the casting shear
   assert.ok(car.vz>0&&car.vz<18)
   assert.ok(damage.missing(rail))
   assert.equal(damage.strike(rail,contact,car,3.1),undefined)
+})
+
+test('an angled Trigate breach clears the whole car across panel ends and seams',()=>{
+  const h=county.highway
+  for(const [s,speed,angle] of [[3388,61,.422],[3300,54,.397],[3388,69,.29]]){
+    const p=h.sample(s)
+    const yaw=Math.atan2(p.nz,-p.nx)+angle
+    const cross=run(county,h,s/h.length,speed,-11.46,1,yaw)
+    cross.step(Math.round(.89/stepSize))
+    assert.ok(cross.tour.barriers.open.size>=2)
+    assert.ok(cross.hits.every(h=>h.kind==='rail'),s+' should not catch the next panel end')
+    assert.ok(cross.car.speed>speed*.75)
+    assert.ok(cross.lateral()>2)
+  }
+})
+
+test('only connected panels share damage until the original crossing clears',()=>{
+  const damage=new BarrierDamage()
+  const rail=(x,y=9)=>({a:{x,y,z:0},b:{x:x+7,y,z:0},breakable:true,median:true})
+  const car={vx:62,vz:21,yaw:-1.9,spec}
+  const end={x:7,z:0,nx:1,nz:0}
+  assert.equal(damage.strike(rail(7),end,car,.98),undefined)
+  assert.ok(damage.strike(rail(0),{x:.8,z:0,nx:0,nz:1},car,1))
+  assert.equal(damage.strike(rail(7,16),end,car,1.1),undefined)
+  assert.equal(damage.strike(rail(7.75),end,car,1.1),undefined)
+  assert.ok(damage.strike(rail(7),end,car,1.1)?.adjacent)
+  assert.ok(damage.strike(rail(14),{...end,x:14},car,1.2)?.adjacent)
+  assert.equal(damage.strike(rail(21),{...end,x:21},car,1.5),undefined)
 })
 
 test('a gap removes the matching lamp and metal faces, survives unloading, and resets on a new drive',()=>{
