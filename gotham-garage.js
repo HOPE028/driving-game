@@ -5,8 +5,17 @@ import {parkCoach} from './gotham-work-vans.js'
 import {localVehicles} from './gotham-local.js'
 import {tractor} from './gotham-trucks.js'
 
-// Fittings for two optional, privately loaded models. Select one version
-// of each vehicle rather than all four identical copies in the yard.
+// Fittings for the two optional local models. Each vehicle has four
+// copies in the source yard. We load one of each.
+// The pack bakes the windows into the same texture as the body. These
+// half-open spans are complete, disconnected panes on the verified
+// source meshes. Mark them before simplification for both driving and parking.
+const glazing={
+  'street-coupe':[[125,131],[3196,3216],[3402,3414]],
+  'trail-suv':[[4286,4363]],
+  'cab-over':[[3935,3979],[11962,11974]]
+}
+
 async function pack(file){
   const {parts:nodes,parser}=await readCoach(await file.arrayBuffer())
   const vehicles=[
@@ -43,6 +52,8 @@ async function pack(file){
         return 14
       },0,fixed?null:(x,y,z)=>hub[z<0?0:1][x<0?0:1])
     })
+    const finish=parts[0].attributes.finish.array
+    for(const [begin,end] of glazing[id])finish.fill(2,begin,end)
     const model=coachModel(spec,parts,sheet.map,42)
     if(bay!==null)parkCoach(model,bay)
     result.push(model)
