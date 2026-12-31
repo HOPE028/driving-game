@@ -97,7 +97,6 @@ test('cruisers brake at the actual wreck, even when the suspect slides ahead aft
   Object.assign(suspect,{vx:dx*5,vz:dz*5,speed:5,forwardSpeed:5,yawRate:0})
   run(7)
   assert.ok(events.stop.at>suspect.s+1)
-  assert.equal(events.rounds,0)
   assert.ok(!events.cues.some(c=>c.kind==='shot'))
   for(const cop of patrols){
     assert.ok(!cop.loose)

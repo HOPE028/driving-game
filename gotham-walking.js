@@ -7,6 +7,7 @@ const sq=(x,z)=>x*x+z*z
 function clear(p){
   p.fall=p.move=p.look=p.facing=p.pose=p.watch=p.glance=p.alarm=p.heard=null
   p.crime=null
+  p.hooded=false
   p.delay=p.offsetX=p.offsetZ=p.steps=0
 }
 

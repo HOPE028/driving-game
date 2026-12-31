@@ -50,7 +50,7 @@ export class StreetIncidents{
     this.contacts.length=0
     this.burned=new WeakSet()
     this.nextBlast=0
-    this.crash=this.disturbance=null
+    this.crash=this.disturbance=this.shot=null
     this.serial=this.voiceAt=this.witnessAt=0
     this.previous=this.pending=null
     this.first=true
@@ -69,7 +69,7 @@ export class StreetIncidents{
   }
   clear(){
     this.remove(this.units)
-    this.route=this.shot=this.stop=this.flare=null
+    this.route=this.stop=this.flare=null
   }
   cue(kind,x,y,z,power,voice){
     const cue={kind,x,y,z,power,voice,time:this.traffic.time,id:++this.serial}
@@ -195,9 +195,6 @@ export class StreetIncidents{
     this.units.push(...convoy)
     traffic.cars.push(...convoy)
     this.start=this.think=traffic.time
-    this.fireAt=traffic.time+1.1
-    this.rounds=this.full&&(this.chaos||this.first||random()<.61)?1+Math.floor(random()*(this.chaos?5:3)):0
-    this.fireRange=42+random()*16
     this.diversions=this.full?(this.chaos?2:this.first||random()<.49?1:0):0
     this.dropAt=traffic.time+1.2
     this.first=false
@@ -242,7 +239,6 @@ export class StreetIncidents{
     // Follow the actual stopping spot, even when it is outside the lane.
     // The rear units continue to respect the officer ahead of them.
     if(suspect.loose){
-      this.rounds=0
       const stop=this.stop??={at:suspect.s,point:{},time}
       if((stop.x!==suspect.x||stop.z!==suspect.z)&&time>=stop.time){
         stop.x=suspect.x
@@ -280,13 +276,6 @@ export class StreetIncidents{
         const fade=car.loose?time-car.struckAt:time-(car.stopped??time)
         car.siren=clamp(1-age/95)*clamp(1-fade/3)*clamp(age*2)
       }
-    }
-    if(this.rounds&&time>=this.fireAt&&!suspect.loose&&suspect.speed>8&&age<24&&range(player,suspect)<this.fireRange){
-      const side=random()<.5?-1:1
-      this.shot=this.cue('shot',suspect.x+Math.cos(suspect.yaw)*side,
-        suspect.groundY+1.12,suspect.z-Math.sin(suspect.yaw)*side,.9+random()*.1)
-      this.fireAt=time+.25+random()*.43
-      this.rounds--
     }
     if(this.diversions&&!suspect.loose&&suspect.speed>10&&time>=this.dropAt&&time>=this.nextBlast&&
         range(player,suspect)<(this.chaos?76:52)){

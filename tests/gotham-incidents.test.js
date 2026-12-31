@@ -195,8 +195,8 @@ test('a wreck is retained in view and only retired when stationary and out of si
   assert.ok(events.next>sim.time)
 })
 
-test('Off and empty traffic suppress pursuits, Chases retains sirens without gunfire or cries',()=>{
-  for(const [mode,density] of [['off','rush'],['full','empty'],['chases','quiet'],['full','normal']]){
+test('pursuits sound sirens without firing from an empty window, even in Chaos',()=>{
+  for(const [mode,density] of [['off','rush'],['full','empty'],['chases','quiet'],['full','normal'],['chaos','rush']]){
     const events=new StreetIncidents(gotham,fleet,mode,density,fixed)
     const sim={time:0,cars:[],loose:new Set()}
     const car={...gotham.spawn,spec,speed:0,groundY:0}
@@ -208,13 +208,10 @@ test('Off and empty traffic suppress pursuits, Chases retains sirens without gun
       if(events.units[1]?.siren>.5)lit=true
     }
     assert.equal(lit,mode!=='off'&&density!=='empty')
-    const fire=events.cues.filter(c=>c.kind==='shot')
-    if(mode==='full'&&density!=='empty'){
-      assert.ok(fire.length>0&&fire.length<=3)
-      assert.ok(fire.every(c=>Math.hypot(c.x-car.x,c.z-car.z)<64))
-    }else assert.equal(fire.length,0)
+    assert.equal(events.shot,null)
+    assert.ok(!events.cues.some(c=>c.kind==='shot'))
     events.cry(car,1.45,'man-with-afro',.9)
-    assert.equal(events.cues.some(c=>c.kind==='scream'),mode==='full')
+    assert.equal(events.cues.some(c=>c.kind==='scream'),mode==='full'||mode==='chaos')
   }
 })
 

@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {replacePrefix} from './buffer-updates.js'
-import {animate,bodyPoints,boneCount,boneRows,headTurn} from './gotham-skeleton.js'
+import {animate,bodyPoints,boneCount,boneRows,handsUp,headTurn} from './gotham-skeleton.js'
+import {disguise} from './gotham-disguise.js'
 import {streetAccessories} from './gotham-accessories.js'
 import {patrolLight,searchlight} from './gotham-searchlight.js'
 
@@ -18,7 +19,8 @@ function clothing({map,normalMap,roughnessMap},uniforms,coarse,id){
   const dye=new T.Color(fabricColors[id]??0)
   dye.multiplyScalar(1/Math.max(.01,dye.r,dye.g,dye.b))
   return new T.ShaderMaterial({
-    defines:{...(coarse?{DISTANT:1}:roughnessMap?{FABRIC_DETAIL:1}:{}),
+    vertexColors:id==='hood',side:id==='hood'?T.DoubleSide:T.FrontSide,
+    defines:{...(id==='hood'?{HOOD:1}:{}),...(coarse?{DISTANT:1}:roughnessMap?{FABRIC_DETAIL:1}:{}),
       ...(!coarse&&normalMap?{WEAVE:1}:{}),
       ...(id==='athlete-in-tracksuit'?{FULL_SUIT:1}:id.includes('white-t-shirt')?{WHITE_TEE:1}:{})},
     uniforms:{...uniforms,atlas:{value:map},dye:{value:dye},weave:{value:normalMap},surface:{value:roughnessMap}},fog:true,
@@ -45,7 +47,11 @@ function clothing({map,normalMap,roughnessMap},uniforms,coarse,id){
         vec4 mvPosition=modelViewMatrix*vec4(worldPos,1.);
         gl_Position=projectionMatrix*mvPosition;
         st=uv;
-        tint=outfit.xyz;
+        #ifdef HOOD
+          tint=color;
+        #else
+          tint=outfit.xyz;
+        #endif
         shirt=1.-smoothstep(1.51,1.553,position.y);
         #ifdef WHITE_TEE
           shirt*=smoothstep(.807,.913,position.y);
@@ -74,6 +80,9 @@ function clothing({map,normalMap,roughnessMap},uniforms,coarse,id){
         varying vec3 fabric;
       #endif
       void main(){
+        #ifdef HOOD
+          vec3 albedo=tint*(gl_FrontFacing?1.:.23);
+        #else
         #ifndef DISTANT
           vec3 fabric=texture2D(atlas,st).rgb;
         #endif
@@ -83,7 +92,11 @@ function clothing({map,normalMap,roughnessMap},uniforms,coarse,id){
           mask*=smoothstep(.058,.18,fabric.g);
         #endif
         vec3 albedo=mix(fabric,dot(fabric,vec3(.27,.58,.15))*tint,mask*shirt);
+        #endif
         vec3 n=normalize(skinNormal);
+        #ifdef HOOD
+          if(!gl_FrontFacing)n=-n;
+        #endif
         vec3 eye=normalize(cameraPosition-worldPos);
         #ifdef WEAVE
           // Derive the tangent basis after skinning. The same woven
@@ -127,6 +140,7 @@ function clothing({map,normalMap,roughnessMap},uniforms,coarse,id){
   })
 }
 
+const charcoal=new T.Color(0x232530)
 const palette=[0x273d65,0x8f2520,0xe4e0c9,0x626674,0x145751,0xc98631,0x81555f,0x385884,
   0x8e9558,0xa5c0c3,0xe1552d,0x44444a,0x325a63,0x73628c].map(c=>new T.Color(c))
 
@@ -145,7 +159,7 @@ function crowdBatch(root,actor,shape,mat,limit,level){
   let count=0
   return {
     add(p,row){
-      const color=palette[Math.floor(p.coat*palette.length)]
+      const color=p.hooded?charcoal:palette[Math.floor(p.coat*palette.length)]
       outfit.setXYZW(count++,color.r*1.54,color.g*1.54,color.b*1.54,row)
     },
     finish(){
@@ -189,7 +203,13 @@ export function crowdView(root,reflected,characters,lighting,max){
     }}
   })
   const standard=sets.filter(s=>!s.actor.detailed),detailed=sets.filter(s=>s.actor.detailed)
+  const coat=sets.find(s=>s.actor.id==='man-in-winter-jacket')
+  const hood=coat&&clothing({},uniforms,false,'hood')
+  const shape=coat&&disguise()
+  const mask=coat&&crowdBatch(root,coat.actor,shape,hood,limit,0)
+  const echo=mask&&reflected&&crowdBatch(reflected,coat.actor,shape,hood,limit,1)
   function select(p){
+    if(coat&&p.hooded)return coat
     const list=detailed.length&&(!standard.length||p.build>1.05)?detailed:standard
     return list[Math.floor(p.style*list.length)]
   }
@@ -247,19 +267,27 @@ export function crowdView(root,reflected,characters,lighting,max){
         const {actor}=set,scale=actor.scale*person.height
         if(!item.solved){
           const body=fall?.points??animate(item.points??=bodyPoints(),actor,person,pose,time,umbrella)
-          const holding=umbrella||!fall&&(person.role==='phone'&&!pose.moving||!!person.crime)
-          boneRows(rows,i,actor,body,scale,fall?0:headTurn(person,time),holding)
+          const raised=fall?0:handsUp(person,time)
+          const holding=umbrella||!fall&&(person.role==='phone'&&!pose.moving||
+            !!person.crime&&(person.crime.kind!=='hold-up'||person.crime.offender===person))
+          boneRows(rows,i,actor,body,scale,fall?0:headTurn(person,time),holding,raised)
           item.solved=changed=true
         }
-        accessories.add(person,pose,fall?.points??item.points,scale,item.level,umbrella,fall,actor.detailed)
+        accessories.add(person,pose,fall?.points??item.points,scale,item.level,umbrella,fall,actor.detailed,time)
         if(!visible)continue
         const level=camera.userData.exterior?Math.max(1,levelAt(d,true)):
           !low&&set.groups[3]&&d<8**2?3:levelAt(d,low)
         set.groups[level].add(person,i)
+        if(person.hooded&&mask){
+          mask.add(person,i)
+          if(mirror&&level!==2)echo?.add(person,i)
+        }
         if(mirror&&level!==2)set.reflection?.add(person,i)
       }
       if(changed)bones.needsUpdate=true
       accessories.finish(mirror)
+      mask?.finish()
+      echo?.finish()
       for(const {groups,reflection} of sets){
         for(const g of groups)g.finish()
         reflection?.finish()
@@ -267,6 +295,9 @@ export function crowdView(root,reflected,characters,lighting,max){
     },
     dispose(){
       bones.dispose()
+      mask?.dispose()
+      echo?.dispose()
+      hood?.dispose()
       for(const set of sets)set.dispose()
       accessories.dispose()
     }

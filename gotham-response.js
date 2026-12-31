@@ -210,7 +210,7 @@ export function emergencyLights(root,reflected,lighting,incidents,reduced){
     return [spec,{mesh,mirror,warning}]
   }))
   const blast={value:new T.Vector2()}
-  const flash=halos([[0,0,0,0,.77]],{warning:blast,secondary:{value:new T.Vector3()}})
+  const flash=halos([[0,0,0,0,.394]],{warning:blast,secondary:{value:new T.Vector3()}})
   flash.visible=false
   root.add(flash)
   return {
@@ -261,9 +261,9 @@ export function emergencyLights(root,reflected,lighting,incidents,reduced){
           lerp(car.prevZ,car.z,fraction),strength*(1.32-.91*wave))
       }
       const shot=incidents.shot
-      flash.visible=!!shot&&!reduced&&time-shot.time<.104
+      flash.visible=!!shot&&!reduced&&time-shot.time<.072
       if(flash.visible){
-        const power=clamp(1-(time-shot.time)/.104,0,1)
+        const power=clamp(1-(time-shot.time)/.072,0,1)
         flash.position.set(shot.x,shot.y,shot.z)
         blast.value.set(0,power*2.8)
         reportLight.value.set(shot.x,shot.y,shot.z,power)

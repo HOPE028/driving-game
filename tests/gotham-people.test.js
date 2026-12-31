@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {CARS} from '../cars.js'
 import {CityProps} from '../city-props.js'
 import {strideAt} from '../city-sidewalks.js'
-import {actors,animate,bodyPoints,boneRows,boneCount,headTurn} from '../gotham-skeleton.js'
+import {actors,animate,bodyPoints,boneRows,boneCount,headTurn,fingers,handsUp} from '../gotham-skeleton.js'
 import {openPath,midtownWalks,countyWalks,thresholdHeight} from '../gotham-footpaths.js'
 import {pedestrianHit,fallFrom,advanceFall} from '../gotham-falls.js'
 import {streetActivity} from '../gotham-walking.js'
@@ -372,6 +372,63 @@ function streetPair(roll,mode='full'){
   tick(.08)
   return {a,b,witness,activity,events,tick}
 }
+
+test('a hold-up raises two open palms with bent elbows across the full range of character builds',()=>{
+  const p={...human(),role:'talk',dx:0,dz:1}
+  p.crime={victim:p,offender:{},kind:'hold-up',start:2}
+  const pose={x:p.x,y:p.y,z:p.z,dx:0,dz:1,pace:0,stride:0}
+  assert.equal(handsUp(p,2.3),0)
+  const raised=handsUp(p,3.3)
+  assert.equal(raised,1)
+  const rows=new Float32Array(boneCount*12)
+  for(const actor of actors){
+    const {scale,lengths}=actor
+    const points=animate(bodyPoints(),actor,p,pose,3.3)
+    // An accidental grip request must not close either raised hand.
+    boneRows(rows,0,actor,points,scale,0,true,raised)
+    for(const [i,side,forearm] of [[2,1,3],[9,-1,8]]){
+      const [shoulder,elbow,wrist]=points.slice(i,i+3)
+      assert.ok(elbow.y<shoulder.y&&elbow.x*side>wrist.x*side)
+      assert.ok(wrist.y>shoulder.y+.14&&wrist.x*side>.19)
+      assert.ok(Math.abs(elbow.distanceTo(shoulder)-lengths[i+1]*scale)<1e-6)
+      assert.ok(Math.abs(wrist.distanceTo(elbow)-lengths[i+2]*scale)<1e-6)
+      // The inner face of each palm points forward after the twist.
+      assert.ok(-side*rows[forearm*12+8]>.72,actor.id)
+    }
+    if(actor.grip)for(const bone of [fingers,fingers+1]){
+      for(let j=0;j<12;j++)assert.ok(Math.abs(rows[bone*12+j]-rows[3*12+j])<1e-5)
+    }
+  }
+  p.crime.fled=2.66
+  const interrupted=handsUp(p,2.66)
+  assert.ok(interrupted>0&&interrupted<1)
+  assert.ok(handsUp(p,2.81)<interrupted)
+  assert.equal(handsUp(p,3.7),0)
+})
+
+test('the masked figure keeps both hands on the prop and the flash follows its tip',()=>{
+  const {activity,events,tick}=streetPair(.9)
+  const scene=activity.crimes.scene
+  const {offender,victim}=scene
+  assert.ok(offender.hooded&&!victim.hooded)
+  tick(1.22)
+  const actor=actors[0],points=bodyPoints()
+  animate(points,actor,offender,offender.pose,scene.start+1.28)
+  assert.ok(points[4].distanceTo(points[11])<.11)
+  assert.equal(handsUp(offender,scene.start+1.28),0)
+  tick(.34)
+  const shot=events.shot
+  assert.ok(shot)
+  animate(points,actor,offender,offender.pose,shot.time)
+  const hand=points[4]
+  assert.ok(shot.x>hand.x+.17&&shot.x<hand.x+.22)
+  assert.ok(shot.y>hand.y&&shot.y<hand.y+.09)
+  assert.ok(Math.abs(shot.z-hand.z)<.02)
+  tick(6.25)
+  assert.ok(!offender.crime&&offender.hooded)
+  activity.reset()
+  assert.equal(offender.hooded,false)
+})
 
 test('all three sidewalk incidents involve an existing pair, alert witnesses and release both actors',()=>{
   for(const [roll,kind] of [[.1,'snatch'],[.43,'fight'],[.94,'hold-up']]){

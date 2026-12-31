@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {replacePrefix} from './buffer-updates.js'
-import {canopy,heldPoint} from './gotham-skeleton.js'
+import {canopy,heldPoint,propTilt} from './gotham-skeleton.js'
 
 const colors=[0x344562,0xafc4ce,0xda4944,0xf0af32,0x9fb3c4,0x175460,0x253039,0xebded0].map(c=>new T.Color(c))
 const axis=new T.Object3D()
@@ -159,8 +159,19 @@ export function streetAccessories(root,reflected,limit){
     ...[-1,1].flatMap(s=>[[0,-.083,s*.077,.024,.161,.021,0x612e20],
       [s*.079,-.23,0,.015,.054,.044,0xffce77]])
   ])
-  const sidearm=item('sidearm',[[0,.045,.063,.042,.052,.208,0x40444b],
-    [0,-.028,0,.038,.112,.063,0x232429],[0,.044,.168,.022,.02,.006,0x171a1e]])
+  const sidearm=item('sidearm',[
+    [0,-.023,-.003,.035,.111,.051,0x181d24],[0,-.079,-.009,.039,.012,.057,0x252931],
+    [0,.028,.036,.038,.024,.148,0x262b32],[0,.033,.129,.032,.017,.052,0x1d232d],
+    [0,.054,.071,.037,.031,.204,0x424750],[0,.071,.071,.028,.005,.2,0x59616f],
+    [0,.079,-.018,.025,.011,.015,0x191d21],[0,.077,.162,.006,.008,.009,0x232832],
+    [0,.055,.177,.022,.021,.008,0x252934],[0,.055,.182,.013,.013,.003,0x080a10],
+    [0,.007,.07,.022,.024,.006,0x16191e],[0,-.005,.048,.023,.006,.043,0x262830],
+    ...[-1,1].flatMap(s=>[
+      [s*.018,.047,.067,.003,.005,.195,0x20242c],
+      [s*.018,.065,.074,.0026,.0017,.189,0x697182],
+      ...Array.from({length:7},(_,i)=>[s*.0187,.056,-.021+i*.005,.002,.015,.0021,0x282d33])
+    ])
+  ])
   const material=new T.ShaderMaterial({
     transparent:true,depthWrite:false,side:T.DoubleSide,
     vertexShader:`
@@ -178,7 +189,7 @@ export function streetAccessories(root,reflected,limit){
   })
   const shadows=batch('pedestrian shadows',root,null,new T.PlaneGeometry().rotateX(-Math.PI*.5),material,limit*3)
   return {
-    add(p,pose,points,scale,level,umbrella,fall,detailed){
+    add(p,pose,points,scale,level,umbrella,fall,detailed,time){
       const hand=heldPoint(grip,points[4],pose,scale,detailed)
       const angle=Math.atan2(pose.dx,pose.dz)
       const scene=p.crime
@@ -186,7 +197,7 @@ export function streetAccessories(root,reflected,limit){
         const v=scene.report?hand:points[11]
         satchel.add(v.x,v.y,v.z,angle,scale,scale,scale,null,pose.pace*.26)
       }else if(!fall&&scene?.kind==='hold-up'&&scene.offender===p){
-        sidearm.add(hand.x,hand.y,hand.z,angle,scale,scale,scale,null,scene.running?1.2:-.19)
+        sidearm.add(hand.x,hand.y,hand.z,angle,scale,scale,scale,null,propTilt(scene,time))
       }else if(fall?.item){
         const item=fall.item,[a,b]=item.points
         direction.subVectors(b,a).normalize()

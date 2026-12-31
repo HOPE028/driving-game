@@ -1,5 +1,8 @@
 import {openPath} from './gotham-footpaths.js'
+import {animate,bodyPoints,heldPoint,propTilt} from './gotham-skeleton.js'
 
+const joints=bodyPoints()
+const origin=joints[4].clone()
 const kinds=['snatch','fight','hold-up']
 const sq=(x,z)=>x*x+z*z
 
@@ -73,6 +76,7 @@ export class StreetCrimes{
       this.last=kind
       if(events.random()<.5)party.reverse()
       const [offender,victim]=party
+      if(kind==='hold-up')offender.hooded=true
       const d=Math.hypot(victim.x-offender.x,victim.z-offender.z)
       const dx=(victim.x-offender.x)/d,dz=(victim.z-offender.z)/d
       const run=escape(offender,-dx,-dz,people,props,terrain)
@@ -104,8 +108,16 @@ export class StreetCrimes{
       scene.report=true
       const pos=b.pose??b
       if(hold){
-        const origin=a.pose??a
-        const shot=events.shot=events.cue('shot',origin.x+.46*dx,a.y+1.66,origin.z+.46*dz,.89)
+        // Follow the same animated wrist as the street prop, including
+        // the turn toward the other person and the beginning of recoil.
+        const body=actor(a),scale=body.scale*a.height
+        const pose=a.pose??{x:a.x,y:a.y,z:a.z,dx,dz,stride:0,pace:0}
+        animate(joints,body,a,pose,time)
+        heldPoint(origin,joints[4],pose,scale,body.detailed)
+        const tilt=propTilt(scene,time),c=Math.cos(tilt),s=Math.sin(tilt)
+        const reach=(.183*c+.052*s)*scale
+        const shot=events.shot=events.cue('shot',origin.x+reach*pose.dx,
+          origin.y+(.052*c-.183*s)*scale,origin.z+reach*pose.dz,.89)
         shot.radius=32
         a.heard=b.heard=shot
       }else{

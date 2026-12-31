@@ -79,7 +79,7 @@ export const allowed = new Set([
     'gotham-trucks','gotham-haulage','gotham-truck-art','gotham-dispatch','gotham-tanker','gotham-wreckage','gotham-running-lights',
     'gotham-incidents','gotham-chase-route','gotham-audio','gotham-response','gotham-burst','gotham-fragments','gotham-sailing','gotham-barriers',
     'gotham-people','gotham-characters','gotham-crowd','gotham-footpaths','gotham-walking','gotham-falls',
-    'gotham-crimes',
+    'gotham-crimes','gotham-disguise',
     'gotham-skeleton','gotham-accessories','gotham-signal','gotham-patrols','gotham-helicopters','gotham-airframe','gotham-searchlight',
     'gotham-architecture','gotham-bay','gotham-bay-art','gotham-river','gotham-river-art','gotham-signs','gotham-chart','gotham-parks','gotham-harbor','gotham-lamplight','gotham-optics','gotham-lamps','gotham-pylons','gotham-highway','gotham-light','gotham-rail','city-deck',
     'city-starts','city-menu','city-optics','city-daylight','city-routes','city-route-art','city-landmarks','city-country','city-port','city-wheels','impact-physics','city-props','fixture-motion','pole-physics','city-debris',
