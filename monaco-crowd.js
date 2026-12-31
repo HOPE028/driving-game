@@ -909,6 +909,15 @@ export function createCrowd(scene,b,{point,block,randomSequence},ultra=false) {
         edge=true
         break
       }
+      if(!edge){
+        // No rows from another tile can interleave this one. A complete
+        // span is unchanged if its first and last seat are still in place.
+        const count=(end-start)/stride,first=layer.count,last=first+count-1
+        if(last<layer.mesh.geometry.instanceCount&&rows[first]===start&&rows[last]===end-stride){
+          layer.count+=count
+          continue
+        }
+      }
       for(let j=start;j<end;j+=stride){
         if(edge&&records[j+7]<3&&(!ultra||!records[j+20])){
           personBounds.center.set(records[j],records[j+1]+1,records[j+2])

@@ -596,6 +596,39 @@ test('streamed shop detail uses the camera and intervening walls without trimmin
   assert.equal(scenerySections(mesh),undefined)
 })
 
+test('probing ahead preserves the linear draw ranges for every 14-block visibility pattern',()=>{
+  const scene=new Scene(),camera=new PerspectiveCamera(75,1,.1,200),batch=new Batch('Arcade')
+  // A short last block also checks the end of the index buffer.
+  for(let i=0;i<14;i++)for(let j=0;j<(i===13?11:128);j++)panel(batch,0,-10-i)
+  const mesh=batch.finish(scene),base=mesh.material,g=mesh.geometry
+  const section=scenerySections(mesh),size=768
+  camera.updateMatrixWorld()
+  let mask,seen
+  const release=cullScenery(scene,[],(frustum,eye,{clip})=>{
+    clip(section,box=>{
+      const bit=1<<Math.round(-box.min.z-10)
+      assert.equal(seen&bit,0,'each block is tested at most once')
+      seen|=bit
+      return !(mask&bit)
+    })
+  })
+  for(mask=0;mask<1<<14;mask++){
+    seen=0
+    const expected=[]
+    for(let i=0;i<14;i++)if(mask&(1<<i)){
+      const start=i*size,end=Math.min(start+size,g.index.count),last=expected.at(-1)
+      if(last&&start-last[0]-last[1]<6*size)last[1]=end-last[0]
+      else expected.push([start,end-start])
+    }
+    scene.onBeforeRender(null,scene,camera)
+    const actual=mesh.material===base?[[0,g.index.count]]:g.groups.map(({start,count})=>[start,count])
+    assert.deepEqual(actual,expected,mask.toString(2))
+    scene.onAfterRender()
+  }
+  assert.equal(seen,1|1<<6|1<<12|1<<13,'a fully visible strip takes four probes')
+  release()
+})
+
 test('static scenery keeps tile bounds and draw metadata after its first upload',()=>{
   const batch=new Batch('Town'),scene=new Scene()
   for(let i=0;i<3000;i++)panel(batch,i,0)

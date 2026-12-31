@@ -72,6 +72,33 @@ test('nearby crowd tiles switch between the original spectator meshes without re
   assert.equal(scene.children.length,0)
 })
 
+test('complete crowd tiles recover their middle rows after a cropped camera pass',()=>{
+  for(const ultra of [false,true]){
+    const scene=new Scene(),point=p=>[p.x,0,p.z]
+    const crowd=createCrowd(scene,{map:{spectator,seatBanks}},{point,randomSequence},ultra)
+    const seats=[0,1,2,3,4,20,21,22,23,24]
+    for(const x of seats)crowd.marshal({x,z:0,nx:1,nz:0},1,0)
+    crowd.finish()
+    crowd.update(0,new Vector3(0,1,90),'max')
+    const {geometry}=scene.getObjectByName('Monaco distant crowd')
+    const buffer=geometry.attributes.seat
+    function check(min,max){
+      const planes=[new Plane(new Vector3(1,0,0),-min),new Plane(new Vector3(-1,0,0),max)]
+      crowd.select({planes,intersectsSphere:s=>planes.every(p=>p.distanceToPoint(s.center)>=-s.radius)})
+      const active=Array.from({length:geometry.instanceCount},(_,i)=>buffer.getX(i))
+      assert.deepEqual(active,seats.filter(x=>x+1.9>=min&&x-1.9<=max))
+    }
+    for(const [min,max] of [[3,21],[-10,2],[23,25],[9,15],[-10,25]]){
+      check(min,max)
+      check(-10,40)
+      const version=buffer.data.version
+      check(-10,40)
+      assert.equal(buffer.data.version,version)
+    }
+    crowd.dispose()
+  }
+})
+
 test('every Monaco crowd level retains articulated arms and a solid silhouette',()=>{
   let cost=Infinity
   for(let i=0;i<4;i++){

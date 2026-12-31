@@ -31,6 +31,12 @@ test('a ridge must cover the whole cone to the treetops and clear the near plane
   // rises above the ridge. A taller one can peek over the crest.
   assert.ok(hidden(296,135,12,49))
   assert.ok(!hidden(296,135,12,80))
+  for(let slice=1;slice<16;slice++){
+    const prior=Uint8Array.of(slice)
+    assert.ok(hidden(296,135,12,49,prior,0))
+    assert.ok(!hidden(296,135,12,80,prior,0))
+    assert.ok(!hidden(296,135,72,15,prior,0))
+  }
   assert.ok(!hidden(296,135,72,15))
   assert.ok(!hidden(80,135,12,15))
   const gap=heights.slice()

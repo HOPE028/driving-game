@@ -76,24 +76,36 @@ function intersects(planes,data,i){
   return true
 }
 
-// Skip only whole blocks outside a clip plane. Include short gaps to
-// avoid turning small pieces of an otherwise continuous strip into draws.
+function visibleBlock(planes,data,i,hidden,box){
+  if(!intersects(planes,data,i))return false
+  if(!hidden)return true
+  box.min.fromArray(data,i)
+  box.max.fromArray(data,i+3)
+  return !hidden(box)
+}
+
+// Two visible blocks with a gap smaller than minGap share a draw.
+// Probe the farthest possible neighbour first. Once it passes, all the
+// blocks in between will be drawn anyway. Never retest a failed probe.
 function visibleGroups({data,count},planes,groups,pool,hidden,box){
-  let used=0,end=-Infinity,group
-  for(let i=0,start=0;i<data.length;i+=6,start+=blockSize){
-    if(!intersects(planes,data,i))continue
-    if(hidden){
-      box.min.fromArray(data,i)
-      box.max.fromArray(data,i+3)
-      if(hidden(box))continue
+  const stride=6,reach=stride*(minGap/blockSize)
+  let used=0
+  for(let i=0;i<data.length;i+=stride){
+    if(!visibleBlock(planes,data,i,hidden,box))continue
+    const group=pool[used]??={materialIndex:0}
+    groups[used++]=group
+    group.start=i/stride*blockSize
+    let end=i
+    while(i+stride<data.length){
+      const limit=Math.min(end+reach,data.length-stride)
+      let next=limit
+      while(next>i&&!visibleBlock(planes,data,next,hidden,box))next-=stride
+      const gap=next<=i
+      i=limit
+      if(gap)break
+      end=next
     }
-    if(start-end>=minGap){
-      group=pool[used]??={materialIndex:0}
-      group.start=start
-      groups[used++]=group
-    }
-    end=Math.min(start+blockSize,count)
-    group.count=end-group.start
+    group.count=Math.min((end/stride+1)*blockSize,count)-group.start
   }
   groups.length=used
 }

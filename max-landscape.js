@@ -163,10 +163,13 @@ export function terrainCover(vertices,cols,x1,z1,step){
   const rows=heights.length/cols,inv=1/step
   let x,y,z
 
-  function hidden(cx,cz,r,peak){
+  function hidden(cx,cz,r,peak,prior,index){
     const dx=(cx-x1)*inv-x,dz=(cz-z1)*inv-z
     if(dx*dx+dz*dz<16)return false
-    section:for(let i=1;i<16;i++){
+    // The same ridge often still hides a grove on the next frame.
+    // Try its previous cross-section first. Still test the full footprint.
+    let i=prior?.[index]||1
+    section:for(let n=1;n<16;n++,i=i===15?1:i+1){
       const t=i/16,a=x+t*dx,b=z+t*dz
       const ceiling=y+t*(peak-y)+.25
       if(floor[Math.floor(b*split)*width+Math.floor(a*split)]<ceiling)continue
@@ -178,6 +181,7 @@ export function terrainCover(vertices,cols,x1,z1,step){
         const sample=floor[v*width+u]
         if(sample<ceiling||!Number.isFinite(sample))continue section
       }
+      if(prior)prior[index]=i
       return true
     }
     return false

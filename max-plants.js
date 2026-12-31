@@ -256,6 +256,7 @@ function crownSelection(mesh){
   const matrix=new T.Matrix4(),color=new T.Color(),sphere=new T.Sphere()
   if(!mesh.geometry.boundingBox)mesh.geometry.computeBoundingBox()
   const peak=new Float32Array(count),radiusXZ=new Float32Array(count)
+  const open=new Uint32Array(count),ridge=new Uint8Array(count)
   // A ridge must cover the entire horizontal footprint.
   // The frustum still tests the complete three-dimensional sphere.
   const {position}=mesh.geometry.attributes,center=mesh.geometry.boundingSphere.center
@@ -276,7 +277,7 @@ function crownSelection(mesh){
   }
   instanceMatrix.setUsage(T.DynamicDrawUsage)
   instanceColor.setUsage(T.DynamicDrawUsage)
-  return (frustum,hidden,hiddenCrown)=>{
+  return (frustum,hidden,hiddenCrown,epoch)=>{
     if(!mesh.visible||!frustum.intersectsSphere(mesh.boundingSphere))return
     const planes=frustum.planes
     let visible=0,first=count,end=0
@@ -291,7 +292,10 @@ function crownSelection(mesh){
         sphere.radius=r
         if(hiddenCrown(sphere))continue
       }
-      if(hidden?.(x,z,radiusXZ[i],peak[i]))continue
+      if(hidden&&open[i]!==epoch){
+        if(hidden(x,z,radiusXZ[i],peak[i],ridge,i))continue
+        open[i]=epoch
+      }
       if(indices[visible]!==i){
         indices[visible]=i
         first=Math.min(first,visible)
@@ -400,13 +404,24 @@ export function woodland(scene,b,groves,randomSequence,cover){
     scene.add(mesh)
     meshes.push(mesh)
   }
+  // Reuse only the decision to draw a crown. A nearby camera might now
+  // have a ridge in front of it, which just adds a few covered triangles.
+  // Re-test every hidden crown, including after a reversal or a mirror pass.
   const selections=meshes.map(crownSelection)
+  let epoch=0,x=Infinity,y=Infinity,z=Infinity
   return {
     select(frustum,camera,{hiddenCrown}={},scale=1){
       if(scale<=.7)geo.setDrawRange(indices.length,light.length)
       else geo.setDrawRange(0,indices.length)
       const hidden=camera&&cover?.(camera)
-      for(const choose of selections)choose(frustum,hidden,hiddenCrown)
+      if(hidden){
+        const e=camera.matrixWorld.elements
+        if((e[12]-x)**2+(e[14]-z)**2>64||Math.abs(e[13]-y)>1){
+          x=e[12];y=e[13];z=e[14]
+          epoch++
+        }
+      }
+      for(const choose of selections)choose(frustum,hidden,hiddenCrown,epoch)
     },
     update(seconds,eye){
       for(const mesh of meshes){

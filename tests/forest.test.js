@@ -45,6 +45,32 @@ test('each camera can recover the original woodland transforms and tints, includ
   assert.equal(scene.children.length,0)
 })
 
+test('nearby cameras reuse open terrain but immediately recover any newly visible trees',()=>{
+  const scene=new Scene(),camera=new OrthographicCamera()
+  let checks=0,blocked=true
+  const cover=()=>()=>{checks++;return blocked}
+  const forest=woodland(scene,{track:{id:'eifel'},map:{title:'Hills'}},[[0,0,35,1,.8]],randomSequence,cover)
+  const all={planes:[],intersectsSphere:()=>true}
+  function draw(x,y,wall=false){
+    camera.position.set(x,y,0)
+    camera.updateMatrixWorld()
+    forest.select(all,camera,{hiddenCrown:()=>wall})
+    return [scene.children[0].count,checks]
+  }
+  assert.deepEqual(draw(0,2),[0,1])
+  blocked=false
+  assert.deepEqual(draw(.1,2),[1,2])
+  blocked=true
+  assert.deepEqual(draw(1,2),[1,2])
+  assert.deepEqual(draw(2,2,true),[0,2],'a wall still hides the crown')
+  assert.deepEqual(draw(8.1,2),[0,3])
+  blocked=false
+  assert.deepEqual(draw(8,2),[1,4])
+  blocked=true
+  assert.deepEqual(draw(8,3.1),[0,5])
+  forest.dispose()
+})
+
 test('lighter woods preserve tree positions and tops and recover their full detail',()=>{
   for(const id of ['eifel','monza']){
     const scene=new Scene(),b={track:{id},map:{title:id}}

@@ -1,6 +1,6 @@
 # Corner practice
 
-[Open practice in Velocity](https://hope028.github.io/driving-game/?v=practice1#practice) on a computer or iPad. Continue past the wheel prompt. If you last selected a city or the drift venue, the link opens Maps so you can choose a timed course first.
+[Open practice in Velocity](https://hope028.github.io/driving-game/?v=practice2#practice) on a computer or iPad. Continue past the wheel prompt. If you last selected a city or the drift venue, the link opens Maps so you can choose a timed course first.
 
 Choose Tsukuba Circuit in **Maps**, then open **Practice → First hairpin**. Watch the coach, then take the rolling start. Brake at the amber marks, release the brake as you turn and try to beat the coach to the checkered boards. A run includes the corner exit, so getting back on the throttle cleanly matters.
 
@@ -40,7 +40,7 @@ The coach uses the game's suggested path and analog controls with the same 120 H
 
 ## Rendering measurements
 
-The table compares the same 16 dry daytime views per circuit against revision `da3ee75`. It counts the main WebGL pass using the F1 car, Max map, a 960 × 540 viewport and a 1440 × 810 drawing buffer in Chrome 159 on an Apple M3. Twelve views use the chase camera and four use the cockpit. The Reduced column isolates level 3 of automatic scenery detail at the same resolution.
+The table compares the same 16 dry daytime views per circuit in revisions `da3ee75` and `8020063`. It counts the main WebGL pass using the F1 car, Max map, a 960 × 540 viewport and a 1440 × 810 drawing buffer in Chrome 159 on an Apple M3. Twelve views use the chase camera and four use the cockpit. The Reduced column isolates level 3 of automatic scenery detail at the same resolution.
 
 | Circuit | Draw calls before → full | Triangles before → full | Triangles at Reduced |
 | --- | ---: | ---: | ---: |
@@ -49,9 +49,11 @@ The table compares the same 16 dry daytime views per circuit against revision `d
 
 The renderer batches spectators by detail level, skips occluded geometry behind solid walls and reduces distant detail under load. At each of the two detail settings the optimized render matched a same-frame render with the extra visibility checks disabled across all 32 camera positions. These counts describe rendering work. Frame rate also depends on display refresh, GPU load and other work on the device.
 
+The follow-up reduces CPU work between frames. It skips checks inside a strip that will already be drawn in full, reuses unchanged rows of spectators and remembers which part of a ridge hid a grove. Every hidden grove is checked again from the new camera position. Previously visible trees can stay in the draw for up to 8 metres of horizontal or 1 metre of vertical camera movement, even if a ridge has just covered them. Walls and the edges of the view are still checked for each camera.
+
 ## Verification
 
-Run `node --test --test-concurrency=1 tests/corner-practice.test.js tests/pace.test.js tests/circuit-cover.test.js tests/monaco-detail.test.js tests/forest.test.js tests/pacing.test.js tests/scenery.test.js`. The coach check covers all 28 sections, 10 cars and two grip conditions. It also checks storage failures, invalid attempts, retries, lap isolation and interpolation at the last partial sample.
+Run `node --test --test-concurrency=1 tests/corner-practice.test.js tests/pace.test.js tests/circuit-cover.test.js tests/monaco-detail.test.js tests/forest.test.js tests/max-maps.test.js tests/pacing.test.js tests/scenery.test.js`. The coach check covers all 28 sections, 10 cars and two grip conditions. It also checks storage failures, invalid attempts, retries, lap isolation and interpolation at the last partial sample. The scenery check compares every visibility pattern for 14 blocks against a linear scan.
 
 Run `node tests/driving-line-laps.mjs` to check all 140 full laps as well. This checks each car on every timed course in dry and wet conditions, including road limits and wall contacts.
 
