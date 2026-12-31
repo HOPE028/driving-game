@@ -244,7 +244,7 @@ function blocked(car,travel){
       const p=travelPoint(car,travel)
       next={x:p.x,z:p.z,y:p.y,yaw:Math.atan2(-p.nz,p.nx),spec:car.spec}
     }
-    if(Math.abs(next.y-other.groundY)<2.8&&contactOverlap(next,other))return true
+    if(Math.abs(next.y-other.groundY)<2.8&&contactOverlap(next,other))return other
   }
   return false
 }
@@ -695,7 +695,7 @@ export class CountyTraffic{
         openingSpeed(cruise*.76,spot,player):cruise*.76
       Object.assign(car,{road,s,direction,side,pace,cruise,speed,goal:cruise,spec,
         braking:false,loose:false,dents:null,nextBurst:0,signal:0,steering:0,
-        shoulder:0,yieldUntil:0,clearUntil:0,waitingSince:null})
+        shoulder:0,yieldUntil:0,clearUntil:0,waitingSince:null,reactAt:0,hazardUntil:0})
       initialize(car)
       this.incidents?.burned?.delete(car)
       car.path=this.plan(car)
@@ -717,6 +717,21 @@ export class CountyTraffic{
     car.loose=car.braking=true
     car.struckAt=this.time
     this.loose.add(car)
+  }
+  // A sudden crash leaves less stopping distance than a predictable
+  // queue. Followers notice it at different times. A secondary impact
+  // must never restart the reaction delay of a driver already braking.
+  alertDrivers(x,y,z){
+    for(const car of this.cars){
+      if(car.loose||car.response||car.road?.kind!=='highway'||car.speed<4)continue
+      const dx=x-car.x,dz=z-car.z
+      if(Math.abs(y-car.groundY)>2.6||dx*dx+dz*dz>145**2)continue
+      const s=Math.sin(car.yaw),c=Math.cos(car.yaw)
+      const ahead=-dx*s-dz*c,across=dx*c-dz*s
+      if(ahead<=0||ahead>car.speed*5.5||Math.abs(across)>9||across< -Math.abs(car.side))continue
+      if(this.time>=car.hazardUntil)car.reactAt=this.time+.52+.55*car.pace
+      car.hazardUntil=this.time+5
+    }
   }
   recycle(car,player){
     if(this.time-car.struckAt<10||sq(car,player)<430**2)return
@@ -912,12 +927,27 @@ export class CountyTraffic{
           this.positions[2*i+1]=car.z
           continue
         }
-        this.pace(car,player,this.positions)
+        if(this.time<car.reactAt){
+          // Maintain contact candidates even while the driver still
+          // has the old pedal position. A queue can form in one second.
+          car.nearby.length=0
+          for(const other of cars)if(other!==car&&sq(car,other)<21**2)car.nearby.push(other)
+        }else this.pace(car,player,this.positions)
       }
       car.braking=car.speed<.3||car.goal<car.speed-.22
-      const brake=car.speed-car.goal>4?9:6
-      car.speed+=clamp(car.goal-car.speed,-dt*brake,dt*2.65)
-      if(car.speed&&car.nearby.length&&blocked(car,car.speed*dt)){
+      const emergency=this.time<car.hazardUntil
+      const brake=emergency?(car.spec.freight?6.2:8.4)*(player.wetness?.66:1):
+        car.speed-car.goal>4?9:6
+      car.speed+=clamp(car.goal-car.speed,-dt*brake,this.time<car.reactAt?0:dt*2.65)
+      const obstruction=car.speed&&car.nearby.length&&blocked(car,car.speed*dt)
+      if(obstruction){
+        // The parking-speed guard cannot erase a motorway impact.
+        // Hand off before advancing: CityTour integrates this tick once.
+        const closing=car.speed+obstruction.vx*Math.sin(car.yaw)+obstruction.vz*Math.cos(car.yaw)
+        if(emergency&&closing>3){
+          this.dislodge(car)
+          continue
+        }
         car.braking=true
         car.speed=car.goal=0
       }

@@ -209,6 +209,90 @@ test('the tank separates at its real pose and the lighter chassis stays in the c
   assert.equal(truck.wreck,null)
 })
 
+// Start a controlled group in the same lanes that the live rush-hour
+// simulation uses. Only the initial positions and speeds are staged.
+function bridgeCrash(){
+  const sim=setup('trigate','chaos','rush')
+  const {events,traffic,player}=sim
+  events.next=events.responders.next=200
+  const truck=traffic.cars.find(c=>c.spec===tanker)
+  const {road,direction,s}=truck
+  const pool=traffic.cars.filter(c=>!c.spec.freight)
+  traffic.cars=[]
+  function place(along,side,speed,car=pool.pop(),type=spec){
+    const station=s+along*direction,p=road.sample(station)
+    const yaw=Math.atan2(-p.nz*direction,p.nx*direction)
+    Object.assign(car,{road,direction,s:station,level:road.level,path:null,side:side*direction,
+      spec:type,yaw,speed,goal:speed,cruise:speed,pace:.6,x:p.x+p.nx*direction*side,z:p.z+p.nz*direction*side,
+      forwardSpeed:speed,vx:-speed*Math.sin(yaw),vz:-speed*Math.cos(yaw)})
+    initialize(car)
+    car.groundY=car.bottomY=p.y
+    traffic.cars.push(car)
+    return car
+  }
+  place(0,6.4,0,truck,tanker)
+  function ignite(){
+    const {x,z,yaw,groundY}=truck
+    events.impact({x:x+Math.sin(yaw),z:z+Math.cos(yaw),closing:36},groundY,null,player,truck)
+  }
+  return {...sim,truck,place,ignite}
+}
+
+test('a fuel blast can roll a passing car without throwing a heavy truck or traffic across the median or below',()=>{
+  const {truck,place,ignite,traffic,run}=bridgeCrash()
+  const side=place(-1,10.6,19)
+  const heavy=place(-1,2.5,18,undefined,heavyVehicles.find(s=>s.freight==='box'))
+  const beneath=place(-4,10.6,22)
+  beneath.groundY-=10
+  const opposite=place(0,-2.5,24)
+  opposite.direction*=-1
+  const far=place(34,10.6,24)
+  ignite()
+  assert.ok(side.loose&&side.body.vy>2&&Math.abs(side.body.wr)>3)
+  assert.ok((heavy.body?.vy??0)<side.body.vy*.4)
+  assert.ok(side.forwardSpeed>17,'blast preserves traffic momentum')
+  assert.ok(!beneath.loose&&!opposite.loose&&!far.loose)
+  traffic.cars=[side,heavy,truck]
+  run(.44)
+  assert.ok(side.overturned)
+  assert.ok(!heavy.overturned)
+  run(8)
+  assert.ok(side.speed<.1&&Math.abs(side.body.vy)<.3)
+})
+
+test('a Trigate tanker wreck takes successive real hits from the queue without detonating the cars',()=>{
+  const {place,ignite,events,traffic,run}=bridgeCrash()
+  const first=place(-23,6.4,27),next=place(-35,6.4,27),last=place(-48,6.4,27)
+  ignite()
+  run(.4)
+  assert.ok(first.speed>26&&!first.loose&&first.reactAt>traffic.time)
+  const deadline=next.reactAt
+  traffic.alertDrivers(first.x,first.groundY,first.z)
+  assert.equal(next.reactAt,deadline)
+  run(2.1)
+  assert.ok(first.loose&&next.loose)
+  assert.ok(last.speed<27)
+  assert.ok(events.cues.filter(c=>c.kind==='collision').length>=2)
+  assert.equal(events.blasts.length,1)
+  assert.ok([first,next,last].every(c=>!c.wreck&&Number.isFinite(c.speed+c.yaw+c.lift)))
+})
+
+test('a driver too close to a new motorway queue hits it while a driver with room brakes safely',()=>{
+  for(const speed of [12,31]){
+    const {traffic,truck,place,run}=bridgeCrash()
+    const follower=place(-29,6.4,speed)
+    traffic.alertDrivers(truck.x,truck.groundY,truck.z)
+    run(1.3)
+    if(speed===31){
+      assert.ok(follower.loose&&truck.loose)
+      assert.ok(truck.speed>1,'momentum reaches the stopped truck')
+    }else{
+      assert.ok(!follower.loose&&!truck.loose)
+      assert.ok(follower.speed<speed)
+    }
+  }
+})
+
 test('separate tanks can rupture in one impact and fragments disappear at the water surface',()=>{
   const {traffic,events}=setup('trigate','full','rush')
   const a=traffic.cars.find(c=>c.spec===tanker)

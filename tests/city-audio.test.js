@@ -233,5 +233,12 @@ test('dispatch mixes two cruisers and the helicopter, and cancels delayed street
   assert.notEqual(samples[7].key,samples[8].key)
   assert.equal(samples[9].key.duration,2.82)
   assert.ok(samples[10].time>samples[9].time)
+  audio.quiet()
+  sound.impacts={body:{duration:.46},panels:{car:{duration:.52}}}
+  cue('collision')
+  update()
+  update()
+  assert.deepEqual(samples.slice(11).map(s=>s.key),[sound.impacts.body,sound.impacts.panels.car])
+  assert.ok(samples[12].time>samples[11].time)
   audio.dispose()
 })

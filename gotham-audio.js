@@ -210,10 +210,21 @@ export function dispatchAudio(sound,props,loop,relativeSound){
   function effect(t,ear,cabin,cue,elapsed){
     if(!levels.impacts||elapsed>.29)return
     const {distance:d,pan}=relativeSound(ear,{...cue,groundY:cue.y})
-    const blast=cue.kind==='blast',report=cue.kind==='shot'
-    if(d>(blast?330:report?168:58))return
+    const blast=cue.kind==='blast',report=cue.kind==='shot',collision=cue.kind==='collision'
+    if(d>(blast?330:report?168:collision?105:58))return
     const blocked=hidden(ear,cue,d)
     const at=t+Math.max(0,d/343-elapsed)
+    if(collision){
+      const impacts=sound.impacts
+      if(!impacts)return
+      const gain=(.32+cue.power)*(cabin?.6:1)*(blocked?.38:1)/Math.sqrt(1+(d/19)**2)
+      const hz=(blocked?1050:8000-54*d)*(cabin?.61:1)
+      const rate=1.14-.23*cue.power
+      play(impacts.body,at,0,impacts.body.duration,gain,hz,pan,rate)
+      const metal=impacts.panels.car
+      play(metal,at+.018,0,metal.duration,gain*.95,hz,pan,rate*.92)
+      return
+    }
     if(blast){
       const buffer=buffers.get('blast')
       if(!buffer)return

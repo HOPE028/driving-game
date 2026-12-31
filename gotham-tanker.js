@@ -69,6 +69,36 @@ export function ruptures(car,hit){
   return hit.closing>=(along<front-.25?24:15)
 }
 
+// The pressure pulse is local to the truck's deck. A light car broadside
+// to the tank can tip over, while a truck a lane away mostly keeps rolling.
+// Release each affected driver once, preserving their forward momentum.
+export function scatterTraffic(truck,origin,traffic,layout,power){
+  for(const car of traffic.cars){
+    if(car===truck||car.wreck||Math.abs(car.groundY-truck.groundY)>2.5)continue
+    const x=car.x-origin.x,z=car.z-origin.z,r2=x*x+z*z
+    if(r2>=14*14||r2<.01)continue
+    if(truck.road?.kind==='highway'){
+      if(car.road!==truck.road||car.direction!==truck.direction)continue
+    }
+    const d=Math.sqrt(r2),nx=x/d,nz=z/d,s=Math.sin(car.yaw),c=Math.cos(car.yaw)
+    const side=nx*c-nz*s,rear=nx*s+nz*c
+    const exposure=.6+.4*Math.abs(side)
+    const kick=Math.min(10,power*exposure*(1-d/14)**2*14600/car.spec.massKg)
+    if(!(kick>.72))continue
+    traffic.dislodge(car)
+    const b=car.body
+    const road=layout.locate(car.x,car.z,layout.trafficLevel?.(car)??0)
+    car.vx+=nx*kick
+    car.vz+=nz*kick
+    car.yawRate=clamp(car.yawRate+side*rear*kick*.81,-5,5)
+    speedAfterImpact(car)
+    const lift=kick*(.21+.43*Math.abs(side))
+    setImpactPose(car,road,car.lift,b?.p??0,b?.r??0,
+      Math.min(7,(b?.vy??0)+lift),clamp((b?.wp??0)+rear*kick*.24,-5,5),
+      clamp((b?.wr??0)-side*kick*1.06,-9,9))
+  }
+}
+
 export function rupture(car,hit,time,layout){
   const loaded=car.spec
   const c=Math.cos(car.yaw),s=Math.sin(car.yaw)

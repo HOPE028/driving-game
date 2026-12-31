@@ -2,7 +2,7 @@ import {initialize,capture} from './city-traffic.js'
 import {clamp} from './gotham-network.js'
 import {chaseRoute,chasePoint,extendRoute} from './gotham-chase-route.js'
 import {makeRoom,pose,RescueDispatch,safeEntry} from './gotham-dispatch.js'
-import {rupture,ruptures} from './gotham-tanker.js'
+import {rupture,ruptures,scatterTraffic} from './gotham-tanker.js'
 
 const sq=(a,b)=>(a.x-b.x)**2+(a.z-b.z)**2
 const range=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z,(a.groundY??0)-(b.groundY??0))
@@ -109,11 +109,13 @@ export class StreetIncidents{
         if(!ruptures(car,hit)||this.burned.has(car))continue
         this.burned.add(car)
         let point={x:hit.x,y:y+1.8,z:hit.z}
+        const power=1.56+clamp((hit.closing-20)/105,0,.32)
         if(Number.isFinite(car.x+car.z+car.yaw)){
           this.traffic.dislodge(car)
           point=rupture(car,hit,time,this.layout)
+          scatterTraffic(car,point,this.traffic,this.layout,power)
         }
-        this.explode(point.x,point.y,point.z,1.56+clamp((hit.closing-20)/105,0,.32),true)
+        this.explode(point.x,point.y,point.z,power,true)
         ignited=true
       }
     }
@@ -122,8 +124,11 @@ export class StreetIncidents{
       const vx=((a?.vx??0)+(b?.vx??0))*.5,vz=((a?.vz??0)+(b?.vz??0))*.5
       this.contacts.push({x:hit.x,y:y+.49,z:hit.z,time,power,vx,vz,slide:hit.slide??0})
       if(this.contacts.length>6)this.contacts.shift()
+      // The player's own bodywork already has a dedicated impact channel.
+      if(a?.loose&&b?.loose&&hit.closing>5)this.cue('collision',hit.x,y+.49,hit.z,power)
     }
     if(hit.closing<8)return
+    if(!hit.breaks)this.traffic.alertDrivers?.(hit.x,y,hit.z)
     if(hit.closing>13&&(!object||object.bolted))this.responders?.request('medic',{...hit,y,yaw:a?.yaw})
     if(time-this.crash?.time<.35)return
     if(object?.kind==='pylon'||object?.streetId&&!object.bolted&&!object.shards)return
